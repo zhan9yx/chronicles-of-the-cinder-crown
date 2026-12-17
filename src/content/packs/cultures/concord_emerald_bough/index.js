@@ -21,6 +21,9 @@ import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { EMERALD_BOUGH_ASSET_SPECS } from './emeraldBoughAssets.js';
 import { buildEmeraldBoughVisual } from './emeraldBoughVoxelMesher.js';
 import { upgradeEmeraldBoughEntry } from './mastercraftPart1.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './b6_p2_silver_crest_songbird.js';
+import * as _p2Mod1 from './at4_p2_c3_eb_furn_vine_inlaid_silk_display_rack.js';
 
 const BASE_CLASS_CTORS = Object.freeze({
   ArchitecturalMassingAndDecayBase,
@@ -127,7 +130,7 @@ const BASE_CLASSES_USED = Object.freeze([
   'NaturalFaunaSizeTierArchetypeBase',
 ]);
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c3_culture_concord_emerald_bough',
   packVersion: '1.0.0',
@@ -175,5 +178,11 @@ export const pack = Object.freeze({
 
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c3_eb_fauna_silver_crest_songbird: Object.freeze({ mod: _p2Mod0, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.3892, y: 0.0, z: -0.392 }), max: Object.freeze({ x: 0.3892, y: 0.504, z: 0.392 }) }) }),
+  c3_eb_furn_vine_inlaid_silk_display_rack: Object.freeze({ mod: _p2Mod1, vs: 0.018, span: Object.freeze([88, 108, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.675, y: 0.0, z: -0.342 }), max: Object.freeze({ x: 0.675, y: 1.944, z: 0.342 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

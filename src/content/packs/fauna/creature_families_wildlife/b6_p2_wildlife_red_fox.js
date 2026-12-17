@@ -1,0 +1,598 @@
+/**
+ * @file src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_red_fox.js
+ * Session 5 Phase 2 - Wave P2F15 Seat neon03:
+ * `c4_wildlife_red_fox` (packId: `pack_fauna_creature_families_wildlife`)
+ * 林缘赤狐 / Red Fox.
+ *
+ * Creature V3.2 (Skills 04 + 11 + 17) mastercraft:
+ * - Sleek, agile canid red fox lofted continuously via `axialProfile` +
+ *   `sculptor` + `loftSocketPlug` from the lush 2-segment white-tipped brush tail
+ *   (`tail_1 -> tail_2`) through the lithe waist, deep narrow chest with cream-white
+ *   ruff, alert neck, triangular white-cheeked head, and sharp tapering muzzle.
+ * - Authentic red fox markings: rich russet-orange and burnt-sienna dorsal coat,
+ *   crisp white cheeks, throat bib, belly, and brush tail tip, pointed jet-black-backed
+ *   ears (`ear_L`, `ear_R`), golden-amber slit-pupil eyes, and signature dark charcoal
+ *   lower leg stockings.
+ * - Sharp biting canid mouth carved via `oralSculpt` with articulated `jaw` hinge
+ *   and slender canines (`oral: mouth.meta`).
+ * - Four slender 3-segment canid legs (`leg_{FL,FR,BL,BR}_upper -> lower -> paw_{FL,FR,BL,BR}`)
+ *   strictly grounded at `y = 0` (`groundOffsetY = 0`) with calibrated `motionFit`
+ *   (`preset: 'canid'`, `contacts: FL/FR/BL/BR`).
+ */
+
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+
+export const ASSET_ID = 'c4_wildlife_red_fox';
+export const PACK_ID = 'pack_fauna_creature_families_wildlife';
+const VOXEL_SIZE = 0.011; // 1.1cm per voxel (~0.57m tall at ear tips, ~1.06m nose-to-tail)
+
+/* ============================================================================
+ * 1. Coherent Red Fox Coat & Anatomy Palettes
+ * ========================================================================== */
+
+const FUR_RUSSET = paint('fur', 0xc45624);
+const FUR_SIENNA = paint('fur', 0x9e3d18);
+const FUR_BRIGHT = paint('fur', 0xd96e32);
+const FUR_WHITE = paint('fur', 0xf2ece0);
+const FUR_CREAM = paint('fur', 0xe6dac4);
+const FUR_SOCK_BLACK = paint('fur', 0x1e1d20);
+const FUR_SOCK_DARK = paint('fur', 0x332d2b);
+const CLAW_DARK = paint('ashlar', 0x181618);
+const NOSE_BLACK = 0x151417;
+const EYE_AMBER = 0xe8a428;
+const EYE_PUPIL = 0x18130e;
+const FANG_WHITE = 0xf6f3ea;
+
+const ORAL_GUM = 0xa8525e;
+const ORAL_PALATE = 0xbe6470;
+const ORAL_TONGUE = 0xd47480;
+
+/* ============================================================================
+ * 2. Canid Motion Profile, Contact Fit & Action Repertoire
+ * ========================================================================== */
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'prowl',
+  hearing: 'hound',
+  strideHz: 2.05,
+  sway: 0.042,
+  lateral: 0.018,
+  counter: 0.072,
+  tailLag: 0.62,
+  crestLag: 0.24,
+  breathHz: 0.64,
+  breath: 0.014,
+  curiosity: 0.34,
+  windup: 0.3,
+  strike: 0.14,
+  recovery: 0.36,
+});
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'prowl',
+  'graze',
+  'backstep',
+  'attack_bite',
+  'attack_pounce',
+  'attack_charge',
+  'special',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+// All four canid paw pivots sit at y = 4 voxels, soles strictly at y = 0 (-4 * 0.011 = -0.044m)
+const SOLE_Y_M = Number((-4 * VOXEL_SIZE).toFixed(5));
+const SOLE_Z_M = Number((2 * VOXEL_SIZE).toFixed(5));
+const UP_AXIS = Object.freeze([0, 1, 0]);
+const FWD_AXIS = Object.freeze([0, 0, 1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'canid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
+      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
+      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
+      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
+      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, Number((-2.0 * VOXEL_SIZE).toFixed(5)), Number((15 * VOXEL_SIZE).toFixed(5))]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+});
+
+/* ============================================================================
+ * 3. Continuous Sleek Red Fox Axial Profile (Rump -> Chest Ruff -> Sharp Snout)
+ * ========================================================================== */
+
+const BODY_PROFILE = axialProfile([
+  [-24, 24.5, 3.6, 3.8],
+  [-17, 26.8, 7.6, 7.4],
+  [-6, 26.0, 7.2, 6.8],
+  [6, 25.8, 8.0, 8.2],
+  [14, 27.8, 6.4, 6.8],
+  [19, 32.8, 4.8, 5.0],
+  [24, 35.8, 6.2, 5.8],
+  [30, 34.4, 3.4, 3.4],
+  [37, 33.4, 1.8, 1.9],
+]);
+
+const MOUTH_LIP = (z) => 32.6 - Math.max(0, (z - 26) * 0.04);
+
+function shadeFoxCoat(x, y, z, v, u) {
+  // Crisp white cheeks, upper lip sides, throat ruff, chest bib, and ventral belly
+  if (z >= 21 && v < -0.05) return FUR_WHITE(x, y, z);
+  if (z >= 4 && z < 21 && v < -0.22) return FUR_WHITE(x, y, z);
+  if (v < -0.35) return FUR_CREAM(x, y, z);
+
+  // Subtle dark tear-stripe / whisker line along the muzzle bridge
+  if (z >= 28 && z <= 34 && Math.abs(u) > 0.65 && v >= -0.05 && v < 0.2) {
+    return FUR_SOCK_DARK(x, y, z);
+  }
+  // Rich russet dorsal saddle with burnt-sienna spine shading and bright orange flanks
+  const grain = Math.sin(x * 0.72 + z * 0.45);
+  if (v > 0.35 && Math.abs(u) < 0.45) {
+    return grain > 0.2 ? FUR_SIENNA(x, y, z) : FUR_RUSSET(x, y, z);
+  }
+  if (Math.abs(u) > 0.55) {
+    return grain < -0.2 ? FUR_BRIGHT(x, y, z) : FUR_RUSSET(x, y, z);
+  }
+  return FUR_RUSSET(x, y, z);
+}
+
+/* ============================================================================
+ * 4. Sculpt Helpers (Slender Fox Legs, Pointed Ears, Bushy Brush Tail)
+ * ========================================================================== */
+
+function fillTaperedLimb(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn) {
+  const steps = Math.max(8, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 1.6));
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const cx = x0 + (x1 - x0) * t;
+    const cy = y0 + (y1 - y0) * t;
+    const cz = z0 + (z1 - z0) * t;
+    const r = r0 + (r1 - r0) * t;
+    const ir = Math.ceil(r);
+    for (let dy = -ir; dy <= ir; dy += 1) {
+      for (let dz = -ir; dz <= ir; dz += 1) {
+        for (let dx = -ir; dx <= ir; dx += 1) {
+          if (dx * dx + dy * dy + dz * dz <= r * r) {
+            const px = Math.round(cx + dx);
+            const py = Math.round(cy + dy);
+            const pz = Math.round(cz + dz);
+            const col = shadeFn(px, py, pz, t);
+            if (col != null) point(px, py, pz, col);
+          }
+        }
+      }
+    }
+  }
+}
+
+/* ============================================================================
+ * 5. Articulated Red Fox Rig Builder (Lazy)
+ * ========================================================================== */
+
+export function build(ctx = {}) {
+  const mouth = oralSculpt(BODY_PROFILE, {
+    hinge: [0, 32.4, 26],
+    lip: MOUTH_LIP,
+    tip: 36,
+    skin: shadeFoxCoat,
+    gum: ORAL_GUM,
+    palate: ORAL_PALATE,
+    tongue: ORAL_TONGUE,
+  });
+
+  const torsoToNeckPlug = loftSocketPlug(BODY_PROFILE, 15, 1, 0.26, 2);
+  const neckToTorsoPlug = loftSocketPlug(BODY_PROFILE, 15, -1, 0.26, 2);
+  const neckToHeadPlug = loftSocketPlug(BODY_PROFILE, 22, 1, 0.26, 2);
+  const headToNeckPlug = loftSocketPlug(BODY_PROFILE, 22, -1, 0.26, 2);
+  const tail1ToTorsoPlug = loftSocketPlug(BODY_PROFILE, -21, 1, 0.26, 2);
+
+  const builder = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
+    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    oral: mouth.meta,
+    solve(n, t, clip) {
+      const isPounce = clip === 'attack_pounce' || clip === 'special';
+      const isBite = clip === 'attack_bite' || clip === 'roar';
+
+      if (n.name === 'ear_L' || n.name === 'ear_R') {
+        const s = n.name === 'ear_R' ? 1 : -1;
+        n.rotation.y += s * 0.16 * Math.sin(t * 2.2 + (s > 0 ? 0 : 1.1));
+        if (isPounce) n.rotation.x += 0.18;
+      } else if (n.name === 'tail_1') {
+        n.rotation.y += (isPounce ? 0.22 : 0.14) * Math.sin(t * 3.1);
+      } else if (n.name === 'tail_2') {
+        n.rotation.y += (isPounce ? 0.3 : 0.18) * Math.sin(t * 3.1 - 0.8);
+      } else if (n.name === 'jaw' && isBite) {
+        n.rotation.x += 0.42 * Math.max(0, Math.sin(t * 7.0));
+      }
+    },
+  });
+
+  const add = sculptor(builder);
+
+  // 1. Torso: Sleek Russet Fox Body with Fluffy White Chest Ruff
+  add('torso', 'root', [0, 26, -3], [-10, 15, -25], [10, 36, 20], ({ loft }) => {
+    loft(BODY_PROFILE, -22, 15, shadeFoxCoat);
+    torsoToNeckPlug.draw(loft, FUR_RUSSET);
+  });
+
+  // 2. Neck: Lithe Alert Fox Neck with Crisp White Throat Bib
+  add('neck', 'torso', [0, 29, 15], [-8, 21, 10], [8, 41, 27], ({ loft }) => {
+    loft(BODY_PROFILE, 15, 22, shadeFoxCoat);
+    neckToTorsoPlug.draw(loft, FUR_RUSSET);
+    neckToHeadPlug.draw(loft, FUR_RUSSET);
+  });
+
+  // 3. Head: Triangular White-Cheeked Fox Skull, Golden Eyes & Sharp Upper Muzzle
+  add('head', 'neck', [0, 35, 22], [-8, 30, 17], [8, 43, 39], ({ point, loft }) => {
+    loft(BODY_PROFILE, 22, 37, mouth.upper);
+    mouth.dentition({ point }, true);
+    headToNeckPlug.draw(loft, FUR_RUSSET);
+
+    // Sharp amber fox eyes with vertical slit pupils
+    for (const sx of [-1, 1]) {
+      const ex = sx * 4;
+      point(ex, 37, 27, EYE_AMBER);
+      point(ex + sx, 37, 27, EYE_AMBER);
+      point(ex, 37, 28, EYE_PUPIL);
+      point(ex, 36, 28, EYE_PUPIL);
+    }
+
+    // Glossy black pointed fox nose & slender upper canines
+    for (let dx = -1; dx <= 1; dx += 1) {
+      point(dx, 34, 37, NOSE_BLACK);
+    }
+    point(0, 33, 38, NOSE_BLACK);
+    point(-2, 32, 34, FANG_WHITE);
+    point(2, 32, 34, FANG_WHITE);
+  });
+
+  // 4. Jaw: Articulated Biting Lower Fox Jaw
+  add('jaw', 'head', [0, 32, 26], [-5, 29, 25], [5, 34, 36], ({ point, rod, loft }) => {
+    mouth.condyle({ rod });
+    loft(BODY_PROFILE, 26, 36, mouth.lower);
+    mouth.dentition({ point }, false);
+    point(-2, 33, 33, FANG_WHITE);
+    point(2, 33, 33, FANG_WHITE);
+  });
+
+  // 5. Pointed Black-Backed Fox Ears (`ear_L`, `ear_R`)
+  for (const [sideName, sx] of [
+    ['L', -1],
+    ['R', 1],
+  ]) {
+    const bx = sx * 4;
+    add(
+      `ear_${sideName}`,
+      'head',
+      [bx, 40, 24],
+      [bx - 4, 39, 20],
+      [bx + 4, 53, 27],
+      ({ point }) => {
+        const steps = 14;
+        for (let i = 0; i <= steps; i += 1) {
+          const t = i / steps;
+          const cy = 40 + t * 11.5;
+          const cx = bx + sx * (t * 1.4);
+          const cz = 24 - t * 1.5;
+          const halfW = 2.6 * (1 - t * 0.78);
+          const depthZ = 1.6 * (1 - t * 0.62);
+          for (let dx = -Math.ceil(halfW); dx <= Math.ceil(halfW); dx += 1) {
+            for (let dz = -Math.ceil(depthZ); dz <= Math.ceil(depthZ); dz += 1) {
+              const nx = dx / Math.max(0.5, halfW);
+              const nz = dz / Math.max(0.5, depthZ);
+              if (nx * nx + nz * nz > 1.05) continue;
+              const px = Math.round(cx + dx);
+              const py = Math.round(cy);
+              const pz = Math.round(cz + dz);
+              // Iconic jet-black outer/rear ear backs, white inner ear tufts
+              let col;
+              if (t > 0.72 || dz < 0) {
+                col = FUR_SOCK_BLACK(px, py, pz);
+              } else if (dz > 0 && Math.abs(nx) < 0.65 && t < 0.68) {
+                col = FUR_WHITE(px, py, pz);
+              } else {
+                col = FUR_RUSSET(px, py, pz);
+              }
+              point(px, py, pz, col);
+            }
+          }
+        }
+      },
+    );
+  }
+
+  // 6. Bushy 2-Segment White-Tipped Brush Tail (`tail_1 -> tail_2`)
+  add('tail_1', 'torso', [0, 25, -21], [-7, 15, -42], [7, 32, -16], ({ point, loft }) => {
+    tail1ToTorsoPlug.draw(loft, FUR_RUSSET);
+    fillTaperedLimb(point, 0, 25, -21, 0, 21, -40, 3.6, 5.2, (x, y, z) =>
+      y < 20 ? FUR_BRIGHT(x, y, z) : FUR_RUSSET(x, y, z),
+    );
+  });
+
+  add('tail_2', 'tail_1', [0, 21, -40], [-7, 12, -60], [7, 27, -37], ({ point }) => {
+    fillTaperedLimb(point, 0, 21, -40, 0, 17, -58, 5.0, 1.8, (x, y, z, t) => {
+      // Crisp snow-white brush tail tip
+      if (t >= 0.48) return FUR_WHITE(x, y, z);
+      if (t >= 0.36) return FUR_SIENNA(x, y, z);
+      return FUR_RUSSET(x, y, z);
+    });
+  });
+
+  // 7. Four Slender 3-Segment Canid Legs with Signature Black Stockings (`leg_* -> paw_*`)
+  const legSpecs = [
+    ['FL', -1, 10, 21, 10, 12, 9, 4, 11],
+    ['FR', 1, 10, 21, 10, 12, 9, 4, 11],
+    ['BL', -1, -15, 22, -15, 13, -18, 4, -15],
+    ['BR', 1, -15, 22, -15, 13, -18, 4, -15],
+  ];
+
+  for (const [sideName, sx, hipZ, hipY, kneeZ, kneeY, ankZ, ankY, pawZ] of legSpecs) {
+    const isFront = sideName.startsWith('F');
+    const lx = sx * (isFront ? 6 : 7);
+
+    add(
+      `leg_${sideName}_upper`,
+      'torso',
+      [lx, hipY, hipZ],
+      [lx - 4, kneeY - 2, Math.min(hipZ, kneeZ) - 5],
+      [lx + 4, hipY + 5, Math.max(hipZ, kneeZ) + 5],
+      ({ point }) => {
+        fillTaperedLimb(
+          point,
+          lx,
+          hipY + 1,
+          hipZ,
+          lx,
+          kneeY,
+          isFront ? hipZ - 1 : hipZ - 3,
+          isFront ? 2.7 : 3.6,
+          2.0,
+          (x, y, z, t) => (t > 0.78 ? FUR_SOCK_DARK(x, y, z) : FUR_RUSSET(x, y, z)),
+        );
+      },
+    );
+
+    add(
+      `leg_${sideName}_lower`,
+      `leg_${sideName}_upper`,
+      [lx, kneeY, isFront ? hipZ - 1 : hipZ - 3],
+      [lx - 3, ankY - 2, Math.min(ankZ, pawZ) - 4],
+      [lx + 3, kneeY + 2, Math.max(ankZ, pawZ) + 4],
+      ({ point }) => {
+        // Signature jet-black lower fox stocking
+        fillTaperedLimb(
+          point,
+          lx,
+          kneeY,
+          isFront ? hipZ - 1 : hipZ - 3,
+          lx,
+          ankY,
+          pawZ,
+          1.9,
+          1.4,
+          (x, y, z) => FUR_SOCK_BLACK(x, y, z),
+        );
+      },
+    );
+
+    add(
+      `paw_${sideName}`,
+      `leg_${sideName}_lower`,
+      [lx, ankY, pawZ],
+      [lx - 3, 0, pawZ - 2],
+      [lx + 3, ankY + 1, pawZ + 6],
+      ({ point }) => {
+        // Neat dark-furred canid paw pad resting strictly on y = 0
+        for (let y = 0; y <= 3; y += 1) {
+          for (let z = pawZ - 1; z <= pawZ + 4; z += 1) {
+            for (let dx = -2; dx <= 2; dx += 1) {
+              if (Math.abs(dx) === 2 && (y >= 2 || z === pawZ + 4)) continue;
+              const col =
+                z === pawZ + 4 && y <= 1
+                  ? CLAW_DARK(lx + dx, y, z)
+                  : FUR_SOCK_BLACK(lx + dx, y, z);
+              point(lx + dx, y, z, col);
+            }
+          }
+        }
+      },
+    );
+  }
+
+  const handle = builder.complete();
+  handle.groundOffsetY = 0;
+  return handle;
+}
+
+/* ============================================================================
+ * 6. Lazy Pack Entry & Standard Polymorphic Exports
+ * ========================================================================== */
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.14, y: 0, z: -0.66 }),
+  max: Object.freeze({ x: 0.14, y: 0.58, z: 0.43 }),
+});
+
+const COLLIDERS = Object.freeze([
+  Object.freeze({
+    kind: 'box',
+    purpose: 'solid',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -0.13, y: 0, z: -0.34 }),
+      max: Object.freeze({ x: 0.13, y: 0.54, z: 0.4 }),
+    }),
+  }),
+]);
+
+const CREATURE_SOCKETS = Object.freeze({
+  muzzle: Object.freeze({
+    bone: 'head',
+    offset: Object.freeze([0, Number((-2.0 * VOXEL_SIZE).toFixed(5)), Number((15 * VOXEL_SIZE).toFixed(5))]),
+  }),
+  tail_tip: Object.freeze({ bone: 'tail_2', offset: Object.freeze([0, -0.044, -0.198]) }),
+});
+
+const BUDGET = Object.freeze({
+  voxelSizeMeters: VOXEL_SIZE,
+  maxVertices: 95000,
+  maxDrawCalls: 24,
+});
+
+const ICON_RECIPE = Object.freeze({
+  recipeId: 'icon_c4_wildlife_red_fox',
+  kind: 'creature_portrait',
+  coatHex: 0xc45624,
+  eyeHex: 0xe8a428,
+});
+
+const CREATURE_META = Object.freeze({
+  rigCategory: 'quadruped',
+  sizeTier: 'small_predator',
+  voxelSizeMeters: VOXEL_SIZE,
+  sockets: CREATURE_SOCKETS,
+  colliders: COLLIDERS,
+  animateStates: AVAILABLE_ACTIONS,
+});
+
+export function buildVisual(ctx = {}) {
+  const handle = build({
+    ...ctx,
+    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+  });
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance() {
+  return new ArticulatedCreatureSculptBase({
+    id: ASSET_ID,
+    name: '林缘赤狐',
+    nameEn: 'Red Fox',
+    lore: '机敏轻捷的林缘犬科赤狐，赤橙亮毛配雪白颊胸与蓬松白尖双段大尾，黑背尖耳与墨黑纤细四袜轻踏林地伺机扑猎。',
+    icon: ICON_RECIPE.recipeId,
+    tags: ['fauna', 'wildlife', 'fox', 'canid', 'predator', 'quadruped'],
+    rigCategory: 'quadruped',
+    voxelSize: VOXEL_SIZE,
+    buildRigFn() {
+      return build({
+        lodLevel: 0,
+        motionProfile: MOTION_PROFILE,
+        availableActions: AVAILABLE_ACTIONS,
+        motionFit: MOTION_FIT,
+      });
+    },
+    animateRigFn(handle, animState = 'idle', elapsed = 0) {
+      if (handle && typeof handle.animate === 'function') {
+        handle.animate(elapsed, animState);
+      }
+    },
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '林缘赤狐',
+  nameEn: 'Red Fox',
+  lore: '机敏轻捷的林缘犬科赤狐，赤橙亮毛配雪白颊胸与蓬松白尖双段大尾，黑背尖耳与墨黑纤细四袜轻踏林地伺机扑猎。',
+  category: 'fauna',
+  subCategory: 'canid',
+  domain: 'fauna',
+  baseClass: 'ArticulatedCreatureSculptBase',
+  craftTier: MASTER,
+  creatureFamily: Object.freeze({
+    version: 1,
+    id: 'red_fox',
+    ranks: Object.freeze(['adult', 'young']),
+    forms: Object.freeze(['base', 'brush_tail']),
+  }),
+  tags: Object.freeze([
+    'fauna',
+    'wildlife',
+    'fox',
+    'canid',
+    'predator',
+    'quadruped',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: COLLIDERS,
+  budget: BUDGET,
+  iconRecipe: ICON_RECIPE,
+  creatureMeta: CREATURE_META,
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  createInstance,
+  buildVisual,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

@@ -1,0 +1,31 @@
+{
+  "session": "S5_PHASE2",
+  "wave": "P2F09",
+  "baseCommit": "f69eefe",
+  "entries": [
+    {
+      "id": "c2_fauna_pine_red_squirrel",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/fauna/b6_p2_pine_red_squirrel.js"
+    },
+    {
+      "id": "c2_fauna_plow_water_ox",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/fauna/b6_p2_plow_water_ox.js"
+    },
+    {
+      "id": "c2_fauna_pond_green_frog",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/fauna/b6_p2_pond_green_frog.js"
+    },
+    {
+      "id": "c2_fauna_reed_mallard_duck",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/fauna/b6_p2_reed_mallard_duck.js"
+    }
+  ]
+}

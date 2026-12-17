@@ -1,0 +1,691 @@
+/**
+ * @file src/content/packs/monsters/mh_monster_ecology_parts/b6_p2_mire_king_crab.js
+ * S5_PHASE2 Wave P2F29 Seat neon04:
+ * `c6_mhe_mire_king_crab` (packId: `pack_c6_mh_monster_ecology_parts`)
+ * 沼泥蟹王 / Mire Carapace King Crab.
+ *
+ * Creature V3.2 upgrades:
+ * - Monster-Hunter-tier giant mire crustacean lofted continuously (`axialProfile` + `sculptor`
+ *   + `loftSocketPlug`) with a high-domed spiny dark-umber and moss-mottled mudstone carapace
+ *   (`body`), serrated anterolateral armor rims, and towering articulated twin eyestalks
+ *   (`eyestalk_L`, `eyestalk_R`) with luminous amber compound eyes.
+ * - Heavy articulated buccal mandibles (`head` + `jaw` via `oralSculpt`, `oral: mouth.meta`,
+ *   `mouth.upper`, `mouth.lower`, `mouth.condyle`, `mouth.dentition`) with sealed rear buccal wall.
+ * - Asymmetric giant pincer chelae: massive left serrated hammer-crusher claw
+ *   (`arm_L_upper -> claw_L`, breakable crusher chela) paired with a sleeker right shearing
+ *   cutter claw (`arm_R_upper -> claw_R`), supporting heavy overhead claw-slam attacks.
+ * - Four pairs of thick spiny multi-segment walking legs (`leg_{L,R}{1..4}_upper -> lower`)
+ *   strictly flush at `y = 0` on both LOD0 and LOD1, paired with `JointConstraints`
+ *   (`jointLimits`), `motionFit` (`preset: 'heavy'`), and sideways scuttle gait kinematics.
+ */
+
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+
+export const ASSET_ID = 'c6_mhe_mire_king_crab';
+export const PACK_ID = 'pack_c6_mh_monster_ecology_parts';
+const VOXEL_SIZE_M = 0.032; // 3.2cm per voxel (~1.05m tall spiny carapace, ~2.1m leg span)
+
+const evenLo = (v) => Math.floor(v / 2) * 2;
+
+function hash3(x, y, z) {
+  let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/* ============================================================================
+ * 1. Mire Carapace King Crab Palette (Dark Umber Chitin, Bog Moss, Calcified Spines)
+ * ========================================================================== */
+
+const PAL = Object.freeze({
+  shellUmber: paint('ashlar', 0x4e3629),
+  shellDark: paint('ashlar', 0x33221a),
+  shellRidge: paint('ashlar', 0x6b4a34),
+  shellRust: paint('ashlar', 0x7c4328),
+  mossDark: paint('fur', 0x3d5432),
+  mossBright: paint('fur', 0x5c7a44),
+  mudCrust: paint('plaster', 0x5c5346),
+  underCore: paint('ashlar', 0x3d2c22),
+  plastron: paint('plaster', 0xb8a88c),
+  plastronShadow: paint('plaster', 0x8f7f66),
+  spineBone: paint('plaster', 0xc9bfa8),
+  legUpper: paint('ashlar', 0x5c3c29),
+  legBand: paint('ashlar', 0x382419),
+  legLower: paint('ashlar', 0x754b32),
+  legTip: paint('ashlar', 0x261a14),
+  clawCrusher: paint('ashlar', 0x6e3522),
+  clawHighlight: paint('ashlar', 0x944a2e),
+  clawDark: paint('ashlar', 0x422117),
+  clawTooth: paint('plaster', 0xdfd5be),
+  stalkArmor: paint('ashlar', 0x6b4d38),
+  eyeAmber: paint('glaze', 0xf59e0b),
+  eyePupil: 0x161210,
+  eyeGlint: 0xfef08a,
+  throat: 0x351d29,
+  palate: 0x7d3a42,
+  gum: 0x9e4b52,
+  tongue: 0xc2656c,
+});
+
+/* ============================================================================
+ * 2. Motion Profile, Joint Limits, Heavy Crustacean Contact Fit & Actions
+ * ========================================================================== */
+
+export const MIRE_CRAB_MOTION_PROFILE = Object.freeze({
+  archetype: 'crustacean_arachnid',
+  idle: 'guard',
+  strideHz: 1.65,
+  sway: 0.052,
+  lateral: 0.058,
+  counter: 0.036,
+  tailLag: 0.22,
+  crestLag: 0.16,
+  breathHz: 0.42,
+  breath: 0.008,
+  curiosity: 0.2,
+  windup: 0.34,
+  strike: 0.14,
+  recovery: 0.38,
+});
+
+export const MIRE_CRAB_AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'attack_claw_l',
+  'attack_claw_r',
+  'roar',
+  'graze',
+  'backstep',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+export const MIRE_CRAB_JOINT_LIMITS = Object.freeze({
+  head: jointLimits('head', false, { rx: [-0.22, 0.22], ry: [-0.18, 0.18], rz: [-0.12, 0.12] }),
+  eyestalk_L: jointLimits('eyestalk_L', false, { rx: [-0.36, 0.36], ry: [-0.42, 0.42], rz: [-0.32, 0.32] }),
+  eyestalk_R: jointLimits('eyestalk_R', false, { rx: [-0.36, 0.36], ry: [-0.42, 0.42], rz: [-0.32, 0.32] }),
+  arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-0.62, 0.72], ry: [-0.65, 0.65], rz: [-0.48, 0.48] }),
+  arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-0.56, 0.64], ry: [-0.65, 0.65], rz: [-0.48, 0.48] }),
+});
+
+// High-domed spiny mire king crab carapace + heavy buccal mandibles [z, centreY, rx, ry]
+const MIRE_CRAB_SECTIONS = axialProfile([
+  [-17, 13.0, 10.2, 5.4],
+  [-10, 14.8, 18.6, 8.2],
+  [-1, 15.6, 20.4, 9.4],
+  [6, 15.2, 15.2, 9.2],
+  [11, 15.0, 9.6, 8.8],
+  [16, 14.4, 7.6, 7.6],
+  [20, 13.6, 5.0, 5.0],
+]);
+
+const FIT_FRAME = Object.freeze({
+  up: Object.freeze([0, 1, 0]),
+  forward: Object.freeze([0, 0, 1]),
+});
+
+export const MIRE_CRAB_MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'heavy',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_L1_upper', 'leg_L1_lower']),
+      at: Object.freeze([-5 * VOXEL_SIZE_M, -13 * VOXEL_SIZE_M, 0]),
+      ...FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_R1_upper', 'leg_R1_lower']),
+      at: Object.freeze([5 * VOXEL_SIZE_M, -13 * VOXEL_SIZE_M, 0]),
+      ...FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_L4_upper', 'leg_L4_lower']),
+      at: Object.freeze([-5 * VOXEL_SIZE_M, -13 * VOXEL_SIZE_M, 0]),
+      ...FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_R4_upper', 'leg_R4_lower']),
+      at: Object.freeze([5 * VOXEL_SIZE_M, -13 * VOXEL_SIZE_M, 0]),
+      ...FIT_FRAME,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, 0.0, 0.24]),
+      ...FIT_FRAME,
+    }),
+  ]),
+});
+
+/* ============================================================================
+ * 3. Procedural Mud-Crusted Carapace & Moss Shading Helpers
+ * ========================================================================== */
+
+function shadeMireCarapace(x, y, z, v = 0, u = 0, depth = 0) {
+  if (depth > 2.6) return PAL.underCore;
+  const ax = Math.abs(x);
+  const n = hash3(x >> 1, y >> 1, z >> 1);
+  // Dirty ochre-ivory ventral plastron
+  if (v < -0.34) {
+    return n > 0.4 ? PAL.plastron : PAL.plastronShadow;
+  }
+  // Sculpted H-shaped armored carapace grooves & cardiac ridges
+  if (v > 0.42 && (Math.abs(z + 2) <= 1 || (Math.abs(ax - 6) <= 1 && z >= -9 && z <= 4))) {
+    return PAL.shellDark;
+  }
+  // Encrusted bog moss & lichen patches on upper carapace slopes
+  const mossPatch = hash3((x + 17) >> 2, (y + 3) >> 2, (z + 11) >> 2);
+  if (v > 0.22 && mossPatch > 0.64) {
+    return n > 0.5 ? PAL.mossBright : PAL.mossDark;
+  }
+  // Hardened mire mudstone crust flecks
+  if (v > 0.35 && n > 0.78) return PAL.mudCrust;
+  if (v > 0.2) return n > 0.48 ? PAL.shellRust : PAL.shellRidge;
+  return n > 0.42 ? PAL.shellUmber : PAL.shellDark;
+}
+
+function shadeMireMouthpart(x, y, z) {
+  const n = hash3(x, y, z);
+  if (y <= 11) return PAL.plastronShadow;
+  if (z >= 17) return n > 0.45 ? PAL.shellRidge : PAL.plastron;
+  return n > 0.45 ? PAL.shellUmber : PAL.shellDark;
+}
+
+function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
+  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
+  for (let z = Math.floor(cz - rz); z <= Math.ceil(cz + rz); z++) {
+    const dz = (z - cz) / rz;
+    for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+      const dy = (y - cy) / ry;
+      for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+        const dx = (x - cx) / rx;
+        if (dx * dx + dy * dy + dz * dz <= 1) {
+          const c = fn(x, y, z);
+          if (c != null) point(x, y, z, c);
+        }
+      }
+    }
+  }
+}
+
+/* ============================================================================
+ * 4. Creature V3.2 Visual Builder
+ * ========================================================================== */
+
+export function buildVisual(ctx = {}) {
+  const jawHinge = [0, 13, 2];
+  const mouth = oralSculpt(MIRE_CRAB_SECTIONS, {
+    hinge: jawHinge,
+    lip: () => 14,
+    tip: 20,
+    baleen: false,
+    skin: shadeMireMouthpart,
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'arachnid', ctx, {
+    lodStep: 2,
+    oral: mouth.meta,
+    limits: MIRE_CRAB_JOINT_LIMITS,
+    motionFit: ctx.motionFit ?? MIRE_CRAB_MOTION_FIT,
+    motionProfile: ctx.motionProfile ?? MIRE_CRAB_MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? MIRE_CRAB_AVAILABLE_ACTIONS,
+    solve(n, t, clip) {
+      const isScuttle = clip === 'walk' || clip === 'run';
+      const isLeftSlam = clip === 'attack' || clip === 'attack_claw_l' || clip === 'special';
+      const isRightSnap = clip === 'attack_claw_r' || clip === 'attack' || clip === 'special';
+
+      // Sideways crab scuttle gait across all 4 pairs of spiny walking legs
+      if (n.name.startsWith('leg_')) {
+        const isLeft = n.name.includes('_L');
+        const idx = Number(n.name.charAt(5) || 1);
+        const s = isLeft ? -1 : 1;
+        const speed = clip === 'run' ? 10.5 : 7.0;
+        const phase = t * speed + idx * 1.45 + (isLeft ? 0 : Math.PI);
+        if (isScuttle) {
+          if (n.name.endsWith('_upper')) {
+            n.rotation.z += s * (0.17 * Math.sin(phase));
+            n.rotation.y += 0.13 * Math.cos(phase);
+          } else if (n.name.endsWith('_lower')) {
+            n.rotation.z += s * (-0.19 * Math.max(0, Math.sin(phase)));
+          }
+        }
+      }
+
+      // Massive left hammer-crusher claw slam & right shearing cutter snap
+      if (n.name === 'arm_L_upper') {
+        const slam = isLeftSlam ? Math.sin(t * 7.2) : 0.08 * Math.sin(t * 2.1);
+        n.rotation.x = isLeftSlam ? -0.45 + 0.58 * slam : -0.1 + 0.05 * slam;
+        n.rotation.y = isLeftSlam ? -0.22 * slam : -0.06 * Math.sin(t * 1.8);
+      }
+      if (n.name === 'arm_R_upper') {
+        const snap = isRightSnap ? Math.sin(t * 8.6 + 0.7) : 0.08 * Math.sin(t * 2.3 + 1.0);
+        n.rotation.x = isRightSnap ? -0.32 + 0.28 * snap : -0.08 + 0.05 * snap;
+        n.rotation.y = isRightSnap ? 0.26 * snap : 0.06 * Math.sin(t * 2.0);
+      }
+      if (n.name === 'claw_L') {
+        n.rotation.y = isLeftSlam ? -0.32 * Math.sin(t * 8.8) : -0.06 * Math.sin(t * 2.4);
+      }
+      if (n.name === 'claw_R') {
+        n.rotation.y = isRightSnap ? 0.36 * Math.sin(t * 10.4) : 0.07 * Math.sin(t * 2.8);
+      }
+
+      // Towering eyestalk alertness
+      if (n.name === 'eyestalk_L' || n.name === 'eyestalk_R') {
+        const s = n.name === 'eyestalk_L' ? -1 : 1;
+        n.rotation.z = s * (0.09 * Math.sin(t * 2.2 + s));
+      }
+    },
+  });
+
+  const part = sculptor(rigHandle);
+
+  // --------------------------------------------------------------------------
+  // 1. HIGH-DOMED SPINY MUD-CRUSTED CARAPACE (`body` on `root`)
+  // --------------------------------------------------------------------------
+  part(
+    'body',
+    'root',
+    [0, 15, -4],
+    [evenLo(-25), evenLo(6), evenLo(-20)],
+    [25, 31, 12],
+    ({ point, loft, rod }) => {
+      loft(MIRE_CRAB_SECTIONS, -17, 9, (x, y, z, v, u, depth) =>
+        shadeMireCarapace(x, y, z, v, u, depth)
+      );
+
+      // Towering dorsal carapace armor spikes (Monster-Hunter silhouette)
+      const dorsalSpines = [
+        [0, 24, -4, 0, 29.5, -6, 1.9],
+        [-7, 23, -3, -9.5, 28.0, -5, 1.7],
+        [7, 23, -3, 9.5, 28.0, -5, 1.7],
+        [-11, 21, 2, -14.2, 25.5, 1, 1.5],
+        [11, 21, 2, 14.2, 25.5, 1, 1.5],
+        [-6, 21, -11, -8.2, 25.5, -13.5, 1.5],
+        [6, 21, -11, 8.2, 25.5, -13.5, 1.5],
+      ];
+      for (const [x0, y0, z0, x1, y1, z1, r0] of dorsalSpines) {
+        rod(
+          [
+            [x0, y0, z0, r0],
+            [x1, y1, z1, 0.7],
+          ],
+          (x, y) => (y >= y1 - 2 ? PAL.spineBone : PAL.shellDark)
+        );
+      }
+
+      // Serrated anterolateral carapace margin spikes
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 4; i++) {
+          const sz = -7 + i * 4;
+          const sx = s * (19 + (i === 1 || i === 2 ? 2 : 0));
+          rod(
+            [
+              [sx - s * 2, 15, sz, 1.6],
+              [sx + s * 2.5, 16.5, sz + 1.5, 0.7],
+            ],
+            (x) => (Math.abs(x) >= Math.abs(sx) + 1 ? PAL.spineBone : PAL.shellRidge)
+          );
+        }
+      }
+
+      // Thick bog-moss tufts clinging to rear carapace crest
+      for (const [mx, my, mz] of [[-5, 23, -8], [4, 24, -6], [10, 20, -4]]) {
+        fillEllipsoid(point, mx, my, mz, 2.2, 1.4, 2.2, (x, y, z) =>
+          hash3(x, y, z) > 0.45 ? PAL.mossBright : PAL.mossDark
+        );
+      }
+    }
+  );
+
+  // --------------------------------------------------------------------------
+  // 2. ANTERIOR CARAPACE & UPPER BUCCAL MANDIBLE SHIELD (`head` on `body`)
+  // --------------------------------------------------------------------------
+  const headPlug = loftSocketPlug(MIRE_CRAB_SECTIONS, 2, -1, 0.32, 2);
+  part(
+    'head',
+    'body',
+    [0, 14, 2],
+    [evenLo(-21), evenLo(5), evenLo(Math.min(-6, headPlug.from))],
+    [21, 26, 23],
+    ({ point, loft, rod }) => {
+      headPlug.draw(loft, PAL.underCore);
+      // Generous solid posterior buccal housing behind & below jaw hinge (zero throat leaks/tears)
+      fillEllipsoid(point, 0, 13.5, 1.0, 12.2, 8.8, 7.6, (x, y, z) =>
+        z <= jawHinge[2] ? PAL.throat : null
+      );
+
+      loft(MIRE_CRAB_SECTIONS, 2, 20, (x, y, z, v, u, depth) => {
+        if (z >= jawHinge[2] && z <= 20) {
+          return mouth.upper(x, y, z, v, u, depth);
+        }
+        return shadeMireCarapace(x, y, z, v, u, depth);
+      });
+
+      mouth.dentition({ point }, true);
+
+      // Serrated calcified rostrum horns jutting between eye sockets
+      for (const rx of [-4, 0, 4]) {
+        rod(
+          [
+            [rx, 19.5, 14.5, 1.3],
+            [rx, 20.5, 18.0, 0.6],
+          ],
+          (x, y, z) => (z >= 17 ? PAL.spineBone : PAL.shellRidge)
+        );
+      }
+    }
+  );
+
+  // --------------------------------------------------------------------------
+  // 3. HEAVY ARTICULATED LOWER MANDIBLES / MAXILLIPEDS (`jaw` on `head`)
+  // --------------------------------------------------------------------------
+  part(
+    'jaw',
+    'head',
+    jawHinge,
+    [evenLo(-17), evenLo(4), evenLo(-4)],
+    [17, 20, 22],
+    ({ point, loft, rod }) => {
+      mouth.condyle({ rod });
+      loft(MIRE_CRAB_SECTIONS, jawHinge[2], 20, (x, y, z, v, u, depth) =>
+        mouth.lower(x, y, z, v, u, depth)
+      );
+      mouth.dentition({ point }, false);
+    }
+  );
+
+  // --------------------------------------------------------------------------
+  // 4. TOWERING TWIN STALKED COMPOUND EYES (`eyestalk_L`, `eyestalk_R` on `head`)
+  // --------------------------------------------------------------------------
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const ex = s * 7;
+    part(
+      `eyestalk_${side}`,
+      'head',
+      [ex, 20, 12],
+      [evenLo(ex - 4), evenLo(18), evenLo(9)],
+      [ex + 4, 30, 17],
+      ({ point, rod }) => {
+        rod(
+          [
+            [ex, 19.5, 12.0, 1.6],
+            [ex + s * 1.5, 26.5, 13.5, 1.3],
+          ],
+          PAL.stalkArmor
+        );
+        // Glowing fiery-amber compound eye bulb atop tall stalk
+        const bx = Math.round(ex + s * 1.5);
+        for (let dy = 0; dy <= 2; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            point(bx + dx, 26 + dy, 13, PAL.eyeAmber);
+            point(bx + dx, 26 + dy, 14, dy === 1 && dx === 0 ? PAL.eyePupil : PAL.eyeAmber);
+          }
+        }
+        point(bx, 28, 14, PAL.eyeGlint);
+      }
+    );
+  }
+
+  // --------------------------------------------------------------------------
+  // 5. ASYMMETRIC GIANT PINCER CHELAE:
+  //    Left (`arm_L_upper -> claw_L`) = MASSIVE SERRATED HAMMER-CRUSHER CHELA
+  //    Right (`arm_R_upper -> claw_R`) = SLEEKER SERRATED SHEARING CUTTER CHELA
+  // --------------------------------------------------------------------------
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const isCrusher = s < 0; // Left giant crusher chela (per lore)
+    const shX = s * 16;
+    const shZ = 8;
+    const wrX = s * (isCrusher ? 23 : 20);
+    const wrZ = 17;
+
+    part(
+      `arm_${side}_upper`,
+      'body',
+      [shX, 13, shZ],
+      [evenLo(Math.min(shX, wrX) - 7), evenLo(7), evenLo(shZ - 6)],
+      [Math.max(shX, wrX) + 7, 22, wrZ + 6],
+      ({ rod }) => {
+        const rBase = isCrusher ? 4.0 : 3.2;
+        rod(
+          [
+            [shX - s * 4, 13.5, shZ - 3, rBase + 0.5],
+            [shX, 13.5, shZ, rBase],
+            [wrX + s * 2, 13.8, (shZ + wrZ) * 0.5, rBase * 0.92],
+            [wrX, 13.4, wrZ, rBase * 0.95],
+          ],
+          (x, y, z) => ((Math.round(z) & 2) === 0 ? PAL.clawCrusher : PAL.clawDark)
+        );
+        // Elbow armor spike
+        rod(
+          [
+            [wrX + s * 2, 15.5, (shZ + wrZ) * 0.5, 1.5],
+            [wrX + s * 5.2, 18.5, (shZ + wrZ) * 0.5 - 1, 0.7],
+          ],
+          PAL.spineBone
+        );
+      }
+    );
+
+    part(
+      `claw_${side}`,
+      `arm_${side}_upper`,
+      [wrX, 13, wrZ],
+      [evenLo(Math.min(s * 6, wrX) - 8), evenLo(5), evenLo(wrZ - 6)],
+      [Math.max(s * 6, wrX) + 8, 25, wrZ + (isCrusher ? 21 : 17)],
+      ({ point, rod }) => {
+        const palmR = isCrusher ? 5.6 : 3.7;
+        const reach = isCrusher ? 12 : 9;
+        const tipX = s * (isCrusher ? 13 : 12);
+
+        // Massive armored chela palm (hammer-club crusher on left, sleeker cutter on right)
+        rod(
+          [
+            [wrX, 13.4, wrZ, isCrusher ? 3.8 : 2.9],
+            [wrX - s * 2, 14.0, wrZ + Math.round(reach * 0.45), palmR],
+            [tipX + s * 3, 14.2, wrZ + reach, palmR * 0.88],
+          ],
+          (x, y, z) => {
+            if (y >= 17) return PAL.clawHighlight;
+            if (hash3(x, y, z) > 0.78) return PAL.mudCrust;
+            return PAL.clawCrusher;
+          }
+        );
+
+        // Armored dorsal knuckle spines on the giant crusher hammer
+        if (isCrusher) {
+          for (const kz of [wrZ + 4, wrZ + 8, wrZ + 11]) {
+            rod(
+              [
+                [wrX - s * 2, 18.5, kz, 1.6],
+                [wrX - s * 3, 22.0, kz + 0.8, 0.7],
+              ],
+              PAL.spineBone
+            );
+          }
+        }
+
+        // Upper fixed pincer finger curving sharply inward
+        rod(
+          [
+            [tipX + s * 3, 16.5, wrZ + reach, isCrusher ? 2.6 : 1.9],
+            [tipX - s * 3, 16.8, wrZ + reach + (isCrusher ? 7 : 5), isCrusher ? 1.5 : 1.1],
+          ],
+          (x, y, z) => (z >= wrZ + reach + 3 ? PAL.clawTooth : PAL.clawHighlight)
+        );
+
+        // Lower movable pincer dactyl curving inward with crushing molar gap
+        rod(
+          [
+            [tipX + s * 3, 11.4, wrZ + reach, isCrusher ? 2.4 : 1.7],
+            [tipX - s * 3, 12.0, wrZ + reach + (isCrusher ? 7 : 5), isCrusher ? 1.4 : 1.0],
+          ],
+          (x, y, z) => (z >= wrZ + reach + 3 ? PAL.clawTooth : PAL.clawDark)
+        );
+
+        // Heavy serrated inner crushing molar denticles
+        for (let d = 1; d <= 3; d++) {
+          const dz = wrZ + reach + d * 2 - 1;
+          const dx = tipX + s * (2 - d);
+          point(dx, 14, dz, PAL.clawTooth);
+          point(dx, 15, dz, PAL.clawTooth);
+        }
+      }
+    );
+  }
+
+  // --------------------------------------------------------------------------
+  // 6. FOUR PAIRS OF THICK SPINY WALKING LEGS (grounded strictly flush at y = 0)
+  //    leg_{L,R}{1..4}_upper -> leg_{L,R}{1..4}_lower
+  // --------------------------------------------------------------------------
+  const legZOffsets = [4, -2, -8, -13];
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    for (let i = 0; i < 4; i++) {
+      const num = i + 1;
+      const zRoot = legZOffsets[i];
+      const zKnee = zRoot + (i === 0 ? 3 : i === 3 ? -4 : 0);
+      const zFoot = zKnee + (i === 0 ? 3 : i === 3 ? -4 : 0);
+      const xRoot = s * (i === 3 ? 13 : 17);
+      const xKnee = s * (i === 3 ? 25 : 29);
+      const xFoot = s * (i === 3 ? 30 : 34);
+
+      // Thick armored merus segment arching outward with knee spike
+      part(
+        `leg_${side}${num}_upper`,
+        'body',
+        [xRoot, 12, zRoot],
+        [evenLo(Math.min(xRoot, xKnee) - 5), evenLo(7), evenLo(Math.min(zRoot, zKnee) - 5)],
+        [Math.max(xRoot, xKnee) + 5, 22, Math.max(zRoot, zKnee) + 5],
+        ({ rod }) => {
+          rod(
+            [
+              [xRoot - s * 3, 12.5, zRoot, 3.0],
+              [xRoot, 13.0, zRoot, 2.7],
+              [xKnee, 14.5, zKnee, 2.4],
+            ],
+            (x) => ((Math.abs(Math.round(x)) & 2) === 0 ? PAL.legUpper : PAL.legBand)
+          );
+          // Sharp dorsal knee armor spike
+          rod(
+            [
+              [xKnee, 15.5, zKnee, 1.3],
+              [xKnee + s * 1.5, 19.2, zKnee, 0.6],
+            ],
+            PAL.spineBone
+          );
+        }
+      );
+
+      // Spiny lower propodus + pointed dactyl tip descending strictly flush to y = 0..1
+      part(
+        `leg_${side}${num}_lower`,
+        `leg_${side}${num}_upper`,
+        [xKnee, 14, zKnee],
+        [evenLo(Math.min(xKnee, xFoot) - 4), 0, evenLo(Math.min(zKnee, zFoot) - 4)],
+        [Math.max(xKnee, xFoot) + 4, 18, Math.max(zKnee, zFoot) + 4],
+        ({ point, rod }) => {
+          rod(
+            [
+              [xKnee, 14.5, zKnee, 2.3],
+              [Math.round((xKnee + xFoot) * 0.5), 7.5, Math.round((zKnee + zFoot) * 0.5), 2.0],
+              [xFoot, 1.8, zFoot, 1.7],
+            ],
+            (x, y) => (y <= 4 ? PAL.legTip : PAL.legLower)
+          );
+          // Grounded dark chitin dactyl tip pad at y = 0..1 (survives LOD1 step=2)
+          for (let dx = -1; dx <= 1; dx++) {
+            for (let dz = -1; dz <= 1; dz++) {
+              point(xFoot + dx, 0, zFoot + dz, PAL.legTip);
+              point(xFoot + dx, 1, zFoot + dz, PAL.legLower);
+            }
+          }
+        }
+      );
+    }
+  }
+
+  return rigHandle.complete();
+}
+
+/* ============================================================================
+ * 5. Asset Registry Entry & Polymorphic Archetype Exports
+ * ========================================================================== */
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '沼泥蟹王',
+  nameEn: 'Mire Carapace King Crab',
+  lore: '潜伏芦苇腐泥深潭，背负硬化泥岩甲壳横行，用锤武器敲碎左巨螯关节可逼其吐泡僵直。',
+  category: 'creature',
+  baseClass: 'IsekaiMonsterEcologyArchetypeBase',
+  rigCategory: 'arachnid',
+  sizeTier: 'large_beast',
+  threatRank: 'B',
+  habitatBiome: 'reed_peat_mire',
+  breakableParts: Object.freeze(['crusher_giant_chela', 'mud_crusted_carapace']),
+  weaknessDamageType: 'bludgeoning_thunder',
+  dietCategory: 'omnivore',
+  trophicTier: 3,
+  circadianHabit: 'nocturnal',
+  voxelSizeMeters: VOXEL_SIZE_M,
+  craftTier: MASTER,
+  contractVersion: CONTRACT_VERSION,
+  coordinateSystem: CANONICAL_COORDINATES,
+  units: CANONICAL_UNITS,
+  tags: Object.freeze([
+    'monster',
+    'ecology',
+    'crustacean',
+    'mire_king_crab',
+    'giant_chela',
+    'creature_v3_2',
+  ]),
+  buildVisual,
+  createInstance,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export function createInstance(ctx = {}) {
+  return new IsekaiMonsterEcologyArchetypeBase({
+    ...ASSET_ENTRY,
+    ...ctx,
+    buildVisual,
+  });
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export default ASSET_ENTRY;

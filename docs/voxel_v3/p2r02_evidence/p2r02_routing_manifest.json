@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2R02",
+  "generatedAt": "2026-12-17T02:03:03.587Z",
+  "entries": [
+    {
+      "id": "c5_civ_bridgehead_customs_guardhouse",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/r18_c5_civ_bridgehead_customs_guardhouse.js",
+      "bytes": 27152,
+      "sha256": "cf2fe389266028680d3ade85a770b242191e84ee1a8343e30fd105c1299d86b6"
+    },
+    {
+      "id": "c5_civ_carillon_astronomic_clocktower",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_civic/r18_c5_civ_carillon_astronomic_clocktower.js",
+      "bytes": 34232,
+      "sha256": "e0fdc4c53a6b9565b00bbc0e6eded6e14570e06bc6403a7440037abd92fd9c53"
+    },
+    {
+      "id": "c5_civ_masonry_sewer_sluice_gate_vault",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_civic/r18_c5_civ_masonry_sewer_sluice_gate_vault.js",
+      "bytes": 26637,
+      "sha256": "0020500a5dcfc9447c32371ba98416ce3898ef0de54117e29f8e7873a6c1cb3b"
+    },
+    {
+      "id": "c5_civ_twin_turret_portcullis_gatehouse",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/r18_c5_civ_twin_turret_portcullis_gatehouse.js",
+      "bytes": 23021,
+      "sha256": "0d61728341929f29d7702f208f8006b6e4879e197cbfb8b7a35148f9e579ddb4"
+    }
+  ]
+}

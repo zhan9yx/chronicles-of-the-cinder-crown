@@ -1,0 +1,578 @@
+/**
+ * @file src/content/packs/premises/r18_c1_prem_astral_vellum_scriptorium_shop.js
+ * Phase 2 Part B (Wave P2R04 Seat 3) Reworked Leasable Premises Module:
+ * `c1_prem_astral_vellum_scriptorium_shop` - 星穹羊皮纸缮写工坊商铺
+ * (Astral Vellum Scriptorium Shop).
+ *
+ * Part B R18 Architecture & Engineering Guarantees:
+ *  1. Two real named movable child submeshes bound in `handle.object3D`, `handle.kineticParts`,
+ *     and `atomicSpec`:
+ *       - `scriptorium_roof_astrolabe`: gilded brass roof armillary astrolabe & wind pointer
+ *         mounted atop the central stargazing skylight cupola (`mode: 'rotate'`, `axis: [0, 1, 0]`).
+ *       - `scriptorium_swing_sign`: forged-iron & gilded indigo star-chart hanging shop sign
+ *         on the South-West storefront bracket (`mode: 'rotate'`, `axis: [1, 0, 0]`).
+ *  2. High-relief 4-sided masonry & walnut half-timber architecture: dressed limestone corner
+ *     pilasters, stepped stone buttresses, projecting belt courses, carved timber eave brackets,
+ *     deep-recessed arched windows on all four faces, deep-blue slate pitched roof, and raised
+ *     skylight stargazing cupola.
+ *  3. Self-consistent 2 stories across `spec`, `facadePlan`, and `interiorMeta` (`stories: 2`,
+ *     `floors: 2`, `storyHeightsMeters: [3.4, 3.2]`, 2 pure empty walkable leasable halls).
+ *  4. True hollowed unobstructed main entrance portal (`1.60m` wide x `2.40m` tall, zero blocking
+ *     glass or colliders), flush ground contact (`bufMinY === 0`, `groundOffsetY = 0`), zero
+ *     `waterFeatures`, compliant `glassPanes` (`rotation: [rx,ry,rz]` + numeric `tint`) and
+ *     `clothParts` (`pin: 'top'`).
+ */
+
+import {
+  VoxelCraftGrid,
+  shadeColorHex,
+} from '../../../core/VoxelCraftKernel.js';
+import {
+  paint,
+  finish,
+} from '../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c1_prem_astral_vellum_scriptorium_shop';
+
+const VS = 0.10; // 100mm civic stonework, timber framing & skylight cupola relief
+const GRID_W = 126; // 12.60m width
+const GRID_H = 116; // 11.60m height (2-story shop + slate gable + cupola + astrolabe)
+const GRID_D = 104; // 10.40m depth
+
+const GRADE = 0; // Flush ground seating at Y = 0
+const FLOOR2 = 34; // Story 1 height = 34 * 0.10 = 3.40m
+const PLATE = 66; // Story 2 height = 32 * 0.10 = 3.20m
+
+// Main 2-story Scriptorium Shop envelope
+const A = 16;
+const B = 110;
+const C = 16;
+const D = 88;
+const MID = Math.floor((A + B) / 2); // 63
+const MID_Z = Math.floor((C + D) / 2); // 52
+
+// Main unobstructed front entrance portal on South wall (gz = D)
+const DOOR_W_CELLS = 16; // 1.60m clear width (>= 0.90m)
+const DOOR_H_CELLS = 24; // 2.40m clear height (>= 1.95m)
+
+function toLocalX(gx) {
+  return +((gx - GRID_W * 0.5) * VS).toFixed(4);
+}
+function toLocalY(gy) {
+  return +(gy * VS).toFixed(4);
+}
+function toLocalZ(gz) {
+  return +((gz - GRID_D * 0.5) * VS).toFixed(4);
+}
+
+const STORY1_M = +((FLOOR2 - GRADE) * VS).toFixed(4); // 3.40m
+const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(4); // 3.20m
+
+export const facadePlan = Object.freeze({
+  a: A,
+  b: B,
+  c: C,
+  d: D,
+  mid: MID,
+  grade: GRADE,
+  plate: PLATE,
+  stories: 2,
+  floors: 2,
+});
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  stories: 2,
+  floors: 2,
+  storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
+  doorClearanceMeters: Object.freeze({
+    width: +(DOOR_W_CELLS * VS).toFixed(4),
+    height: +(DOOR_H_CELLS * VS).toFixed(4),
+  }),
+  doorBaseY: 0,
+  door: Object.freeze({
+    cellX: MID,
+    cellY: GRADE,
+    cellZ: D,
+    widthCells: DOOR_W_CELLS,
+    heightCells: DOOR_H_CELLS,
+  }),
+  footprintMeters: Object.freeze([
+    +((B - A - 6) * VS).toFixed(4),
+    +((D - C - 6) * VS).toFixed(4),
+  ]),
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'vellum_codex_showroom_hall',
+      name: '一层古籍羊皮卷展售厅',
+      floor: 0,
+      floorY: 0,
+      ceilingM: STORY1_M,
+      kind: 'scriptorium_showroom',
+    }),
+    Object.freeze({
+      id: 'scriptorium_bookbinding_workshop',
+      name: '二层星穹抄写装帧观星阁',
+      floor: 1,
+      floorY: STORY1_M,
+      ceilingM: STORY2_M,
+      kind: 'scriptorium_loft',
+    }),
+  ]),
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  shortName: 'astral_vellum_scriptorium_shop',
+  name: '星穹羊皮纸缮写工坊商铺',
+  nameEn: 'Astral Vellum Scriptorium Shop',
+  lore: '两层可租赁石木缮写商铺与观星阁楼，深蓝石板瓦坡顶承托天窗亭与旋转黄铜星仪，底层与二层均为净空空壳，供商户自由陈设书架、缮写桌与卷轴柜。',
+  category: 'building',
+  domain: 'premises_leasable_blueprints',
+  stories: 2,
+  floors: 2,
+  voxelSizeMeters: VS,
+  grade: GRADE,
+  plate: PLATE,
+  plan: Object.freeze([A, B, C, D]),
+  tags: Object.freeze([
+    'building',
+    'premises',
+    'leasable_shop',
+    'scriptorium',
+    'astral_vellum',
+    'p2r04',
+  ]),
+});
+
+export const furnishingMeta = Object.freeze({
+  entryId,
+  stories: 2,
+  floors: 2,
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'sock_main_entrance',
+      role: 'shop_main_entrance',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 14) }),
+        facingRad: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 5) }),
+        facingRad: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 18) }),
+        facingRad: Math.PI,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_astrolabe_control',
+      role: 'roof_astrolabe_actuator',
+      part: 'scriptorium_roof_astrolabe',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID), y: STORY1_M, z: toLocalZ(MID_Z + 10) }),
+        facingRad: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID), y: STORY1_M, z: toLocalZ(MID_Z + 4) }),
+        facingRad: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID), y: STORY1_M, z: toLocalZ(MID_Z + 14) }),
+        facingRad: Math.PI,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_swing_sign',
+      role: 'storefront_sign_bracket',
+      part: 'scriptorium_swing_sign',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(A + 12), y: 0, z: toLocalZ(D + 12) }),
+        facingRad: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(A + 12), y: 0, z: toLocalZ(D + 7) }),
+        facingRad: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(A + 12), y: 0, z: toLocalZ(D + 16) }),
+        facingRad: Math.PI,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_scriptorium_loft',
+      role: 'scriptorium_lease_hall',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID + 14), y: STORY1_M, z: toLocalZ(MID_Z + 6) }),
+        facingRad: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID + 14), y: STORY1_M, z: toLocalZ(MID_Z) }),
+        facingRad: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID + 14), y: STORY1_M, z: toLocalZ(MID_Z + 10) }),
+        facingRad: Math.PI,
+      }),
+    }),
+  ]),
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'control_roof_astrolabe',
+      kind: 'control',
+      node: 'scriptorium_roof_astrolabe',
+      socket: 'sock_astrolabe_control',
+      at: Object.freeze([toLocalX(MID), toLocalY(108), toLocalZ(MID_Z)]),
+    }),
+    Object.freeze({
+      id: 'control_swing_sign',
+      kind: 'control',
+      node: 'scriptorium_swing_sign',
+      socket: 'sock_swing_sign',
+      at: Object.freeze([toLocalX(A + 12), toLocalY(32), toLocalZ(D + 6)]),
+    }),
+    Object.freeze({
+      id: 'door_scriptorium_main',
+      kind: 'door',
+      socket: 'sock_main_entrance',
+      at: Object.freeze([toLocalX(MID), toLocalY(12), toLocalZ(D)]),
+    }),
+    Object.freeze({
+      id: 'station_scriptorium_loft',
+      kind: 'station',
+      domain: 'scriptorium',
+      socket: 'sock_scriptorium_loft',
+      at: Object.freeze([toLocalX(MID + 14), toLocalY(FLOOR2 + 2), toLocalZ(MID_Z)]),
+    }),
+    Object.freeze({
+      id: 'text_scriptorium_facade_plaque',
+      kind: 'text',
+      socket: 'sock_main_entrance',
+      at: Object.freeze([toLocalX(MID), toLocalY(28), toLocalZ(D + 2)]),
+    }),
+  ]),
+});
+
+function makeCourseStone(loHex, hiHex) {
+  const seam = shadeColorHex(loHex, 0.91);
+  const mid = shadeColorHex(hiHex, 0.96);
+  return (_x, y, _z) => {
+    const r = y % 5;
+    if (r === 0) return seam;
+    return Math.floor(y / 5) % 2 === 0 ? hiHex : mid;
+  };
+}
+
+function carveArchWindowZ(g, cx, y0, zWall, wHalf, h, trimCol, sillCol, wallDir) {
+  const zIn = Math.min(zWall, zWall - wallDir * 3);
+  const zOut = Math.max(zWall, zWall - wallDir * 3);
+  g.clearBox(cx - wHalf, y0, zIn - 1, cx + wHalf + 1, y0 + h - 2, zOut + 2);
+  for (let dx = -wHalf; dx <= wHalf; dx += 1) {
+    const archTop = y0 + h - Math.round((dx * dx) / Math.max(2, wHalf));
+    g.clearBox(cx + dx, y0 + h - 3, zIn - 1, cx + dx + 1, archTop, zOut + 2);
+    g.box(cx + dx, archTop, zWall, cx + dx + 1, archTop + 2, zWall + wallDir * 2, trimCol);
+  }
+  g.box(cx - wHalf - 1, y0 - 1, zWall, cx + wHalf + 2, y0, zWall + wallDir * 2, sillCol);
+  g.box(cx - wHalf - 1, y0, zWall, cx - wHalf, y0 + h - 1, zWall + wallDir * 2, trimCol);
+  g.box(cx + wHalf + 1, y0, zWall, cx + wHalf + 2, y0 + h - 1, zWall + wallDir * 2, trimCol);
+  g.box(cx, y0, zWall, cx + 1, y0 + h - 1, zWall + 1, trimCol);
+}
+
+function carveArchWindowX(g, xWall, y0, cz, wHalf, h, trimCol, sillCol, wallDir) {
+  const xIn = Math.min(xWall, xWall - wallDir * 3);
+  const xOut = Math.max(xWall, xWall - wallDir * 3);
+  g.clearBox(xIn - 1, y0, cz - wHalf, xOut + 2, y0 + h - 2, cz + wHalf + 1);
+  for (let dz = -wHalf; dz <= wHalf; dz += 1) {
+    const archTop = y0 + h - Math.round((dz * dz) / Math.max(2, wHalf));
+    g.clearBox(xIn - 1, y0 + h - 3, cz + dz, xOut + 2, archTop, cz + dz + 1);
+    g.box(xWall, archTop, cz + dz, xWall + wallDir * 2, archTop + 2, cz + dz + 1, trimCol);
+  }
+  g.box(xWall, y0 - 1, cz - wHalf - 1, xWall + wallDir * 2, y0, cz + wHalf + 2, sillCol);
+  g.box(xWall, y0, cz - wHalf - 1, xWall + wallDir * 2, y0 + h - 1, cz - wHalf, trimCol);
+  g.box(xWall, y0, cz + wHalf + 1, xWall + wallDir * 2, y0 + h - 1, cz + wHalf + 2, trimCol);
+  g.box(xWall, y0, cz, xWall + 1, y0 + h - 1, cz + 1, trimCol);
+}
+
+export function build(id = entryId, ctx = {}) {
+  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+
+  const stonePlinth = makeCourseStone(0x4e5561, 0x67707e);
+  const limestone = paint('ashlar', 0xc2beb2);
+  const vellumPlaster = 0xdad2be;
+  const walnutDark = 0x3b291c;
+  const walnutMid = 0x5c402a;
+  const slateIndigo = 0x26354d;
+  const slateDeep = 0x1c283b;
+  const ironDark = 0x22272f;
+  const brassGold = paint('metal', 0xd9aa45);
+  const brassDeep = 0x946d24;
+
+  // =========================================================================
+  // 1. GROUNDED 2-STORY PURE EMPTY LEASABLE SHOP SHELL (flush on Y = 0)
+  // =========================================================================
+  // Dressed stone lower story (gy = 0..FLOOR2) & warm vellum-plaster upper story (FLOOR2..PLATE)
+  g.box(A - 1, 0, C - 1, B + 2, 10, D + 2, stonePlinth);
+  g.box(A, 0, C, B + 1, FLOOR2, D + 1, stonePlinth);
+  g.box(A, FLOOR2, C, B + 1, PLATE + 1, D + 1, vellumPlaster);
+
+  // Carve genuinely hollow empty 2-story leasable interior (zero baked furniture or clutter!)
+  g.clearBox(A + 3, 2, C + 3, B - 2, FLOOR2 - 2, D - 2);
+  g.clearBox(A + 3, FLOOR2 + 1, C + 3, B - 2, PLATE - 2, D - 2);
+
+  // Story 2 structural hardwood floor deck at FLOOR2 (32..35) with open stairwell shaft
+  g.box(A + 3, FLOOR2 - 2, C + 3, B - 2, FLOOR2 + 1, D - 2, walnutMid);
+  // Open stairwell access shaft in North-West corner
+  g.clearBox(A + 6, FLOOR2 - 2, C + 6, A + 18, FLOOR2 + 1, C + 22);
+
+  // =========================================================================
+  // 2. FOUR-SIDED HIGH-RELIEF MASONRY & WALNUT HALF-TIMBER FACADES
+  // =========================================================================
+  // Wrapping projecting limestone belt course at FLOOR2 & corbeled cornice at PLATE
+  for (const ly of [FLOOR2 - 1, PLATE - 2]) {
+    g.box(A - 2, ly, C - 2, B + 3, ly + 2, D + 3, limestone);
+    g.clearBox(A + 3, ly, C + 3, B - 2, ly + 2, D - 2);
+  }
+  // Stepped corner stone quoin pilasters & half-timber bays on Front (+Z = D) & Rear (-Z = C)
+  for (const bx of [A, A + 24, B - 27, B - 3]) {
+    for (const [zStart, zEnd] of [[D, D + 4], [C - 3, C + 1]]) {
+      g.box(bx, 0, zStart, bx + 4, FLOOR2, zEnd, limestone);
+      g.box(bx + 1, FLOOR2, zStart, bx + 3, PLATE, zEnd - (zStart === D ? 1 : 0), walnutDark);
+    }
+  }
+  // Stepped corner stone pilasters & side buttresses on Left (-X = A) & Right (+X = B)
+  for (const bz of [C, C + 24, D - 27, D - 3]) {
+    g.box(A - 3, 0, bz, A + 1, FLOOR2, bz + 4, limestone);
+    g.box(A - 2, FLOOR2, bz + 1, A + 1, PLATE, bz + 3, walnutDark);
+    g.box(B, 0, bz, B + 4, FLOOR2, bz + 4, limestone);
+    g.box(B, FLOOR2, bz + 1, B + 3, PLATE, bz + 3, walnutDark);
+  }
+
+  // =========================================================================
+  // 3. MAIN ENTRANCE PORTAL (True Hollowed, 1.60m wide x 2.40m tall, Unobstructed)
+  // =========================================================================
+  const doorHalfW = Math.floor(DOOR_W_CELLS / 2); // 8
+  g.clearBox(MID - doorHalfW, 0, D - 4, MID + doorHalfW, DOOR_H_CELLS, D + 6);
+  // Dressed limestone arched portal jambs & gilded astral shop plaque above doorway
+  g.box(MID - doorHalfW - 3, 0, D, MID - doorHalfW, DOOR_H_CELLS + 2, D + 4, limestone);
+  g.box(MID + doorHalfW, 0, D, MID + doorHalfW + 3, DOOR_H_CELLS + 2, D + 4, limestone);
+  g.box(MID - doorHalfW - 3, DOOR_H_CELLS, D, MID + doorHalfW + 3, DOOR_H_CELLS + 3, D + 4, limestone);
+  // Astral Scriptorium Bronze Plaque centered above doorway (`text_scriptorium_facade_plaque`)
+  g.box(MID - 7, DOOR_H_CELLS + 3, D + 1, MID + 7, DOOR_H_CELLS + 6, D + 3, brassDeep);
+  g.box(MID - 5, DOOR_H_CELLS + 4, D + 2, MID + 5, DOOR_H_CELLS + 5, D + 3, brassGold);
+
+  // =========================================================================
+  // 4. REAL NAMED MOVABLE SUBMESH #1: `scriptorium_swing_sign`
+  // =========================================================================
+  const SIGN_KEY = 'scriptorium_swing_sign';
+  const signX = A + 12;
+  // Static forged-iron wall mounting bracket protruding from South-West storefront (gy = 33..35)
+  g.box(signX - 1, 33, D + 1, signX + 1, 35, D + 9, ironDark);
+  g.box(signX - 1, 29, D + 1, signX + 1, 34, D + 3, ironDark);
+  // Hanging gilded midnight-indigo celestial chart signboard (`scriptorium_swing_sign`)
+  g.box(signX - 1, 25, D + 4, signX + 1, 33, D + 5, ironDark, SIGN_KEY);
+  g.box(signX - 1, 25, D + 8, signX + 1, 33, D + 9, ironDark, SIGN_KEY);
+  g.box(signX - 1, 24, D + 3, signX + 1, 31, D + 10, slateDeep, SIGN_KEY);
+  g.box(signX - 1, 24, D + 3, signX + 1, 25, D + 10, brassGold, SIGN_KEY);
+  g.box(signX - 1, 30, D + 3, signX + 1, 31, D + 10, brassGold, SIGN_KEY);
+  g.box(signX - 1, 27, D + 6, signX + 1, 28, D + 7, brassGold, SIGN_KEY);
+
+  // =========================================================================
+  // 5. DEEP-RECESSED ARCHED WINDOWS & COMPLIANT `glassPanes` (Strictly In Frames!)
+  // =========================================================================
+  const glassPanes = [];
+
+  // South front 1F flanking shop bay windows (well clear of central doorway!)
+  for (const wx of [A + 15, B - 15]) {
+    carveArchWindowZ(g, wx, 9, D, 5, 16, limestone, limestone, 1);
+    glassPanes.push(Object.freeze({
+      position: Object.freeze([toLocalX(wx), toLocalY(17), toLocalZ(D - 1)]),
+      size: Object.freeze([+(10 * VS).toFixed(4), +(14 * VS).toFixed(4)]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0x7aa4d4,
+      opacity: 0.36,
+    }));
+  }
+  // South front 2F arched windows (3 bays)
+  for (const wx of [A + 15, MID, B - 15]) {
+    carveArchWindowZ(g, wx, FLOOR2 + 8, D, 4, 15, limestone, limestone, 1);
+    glassPanes.push(Object.freeze({
+      position: Object.freeze([toLocalX(wx), toLocalY(FLOOR2 + 15), toLocalZ(D - 1)]),
+      size: Object.freeze([+(8 * VS).toFixed(4), +(13 * VS).toFixed(4)]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0x7aa4d4,
+      opacity: 0.36,
+    }));
+  }
+  // North rear 2F arched windows (3 bays)
+  for (const wx of [A + 15, MID, B - 15]) {
+    carveArchWindowZ(g, wx, FLOOR2 + 8, C, 4, 15, limestone, limestone, -1);
+    glassPanes.push(Object.freeze({
+      position: Object.freeze([toLocalX(wx), toLocalY(FLOOR2 + 15), toLocalZ(C + 1)]),
+      size: Object.freeze([+(8 * VS).toFixed(4), +(13 * VS).toFixed(4)]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0x7aa4d4,
+      opacity: 0.36,
+    }));
+  }
+  // West (-X = A) & East (+X = B) 2F side arched windows
+  for (const wz of [MID_Z]) {
+    carveArchWindowX(g, A, FLOOR2 + 8, wz, 5, 15, limestone, limestone, -1);
+    glassPanes.push(Object.freeze({
+      position: Object.freeze([toLocalX(A + 1), toLocalY(FLOOR2 + 15), toLocalZ(wz)]),
+      size: Object.freeze([+(10 * VS).toFixed(4), +(13 * VS).toFixed(4)]),
+      rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
+      tint: 0x7aa4d4,
+      opacity: 0.36,
+    }));
+    carveArchWindowX(g, B, FLOOR2 + 8, wz, 5, 15, limestone, limestone, 1);
+    glassPanes.push(Object.freeze({
+      position: Object.freeze([toLocalX(B - 1), toLocalY(FLOOR2 + 15), toLocalZ(wz)]),
+      size: Object.freeze([+(10 * VS).toFixed(4), +(13 * VS).toFixed(4)]),
+      rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
+      tint: 0x7aa4d4,
+      opacity: 0.36,
+    }));
+  }
+
+  // =========================================================================
+  // 6. DEEP-BLUE SLATE GABLE ROOF, STARGAZING SKYLIGHT CUPOLA & ASTROLABE
+  // =========================================================================
+  const roofH = 26;
+  const roofPeakY = PLATE + roofH; // gy = 92
+  const halfSpanZ = Math.floor((D - C) / 2); // 36
+  for (let dy = 0; dy <= roofH; dy += 1) {
+    const inset = Math.round((dy / roofH) * halfSpanZ);
+    const zF = C - 4 + inset;
+    const zB = D + 4 - inset;
+    if (zF > zB) break;
+    const col = dy % 3 === 0 ? slateDeep : slateIndigo;
+    g.box(A - 4, PLATE + dy, zF, B + 5, PLATE + dy + 2, zF + 3, col);
+    g.box(A - 4, PLATE + dy, zB - 3, B + 5, PLATE + dy + 2, zB + 1, col);
+    // West & East stone-and-plaster gable pediments
+    if (zF + 3 < zB - 3) {
+      g.box(A, PLATE + dy, zF + 3, A + 3, PLATE + dy + 1, zB - 3, vellumPlaster);
+      g.box(B - 2, PLATE + dy, zF + 3, B + 1, PLATE + dy + 1, zB - 3, vellumPlaster);
+    }
+  }
+  // Brass-crested ridge cap & walnut eave corbel brackets
+  g.box(A - 4, roofPeakY, MID_Z - 2, B + 5, roofPeakY + 2, MID_Z + 3, brassDeep);
+  for (let ex = A + 4; ex <= B - 4; ex += 10) {
+    g.box(ex, PLATE - 5, D + 1, ex + 2, PLATE - 1, D + 4, walnutDark);
+    g.box(ex, PLATE - 5, C - 3, ex + 2, PLATE - 1, C, walnutDark);
+  }
+
+  // Octagonal Stargazing Skylight Cupola atop central roof ridge (gy = 92..104)
+  g.box(MID - 8, roofPeakY - 1, MID_Z - 8, MID + 9, roofPeakY + 3, MID_Z + 9, limestone);
+  for (const [cx0, cz0] of [
+    [MID - 7, MID_Z - 7],
+    [MID + 6, MID_Z - 7],
+    [MID - 7, MID_Z + 6],
+    [MID + 6, MID_Z + 6],
+  ]) {
+    g.box(cx0, roofPeakY + 3, cz0, cx0 + 2, roofPeakY + 9, cz0 + 2, walnutDark);
+  }
+  // Stepped indigo-slate cupola dome cap
+  for (let cy = 0; cy <= 4; cy += 1) {
+    const r = 8 - cy;
+    g.box(MID - r, roofPeakY + 9 + cy, MID_Z - r, MID + r + 1, roofPeakY + 10 + cy, MID_Z + r + 1, slateDeep);
+  }
+
+  // REAL NAMED MOVABLE SUBMESH #2: `scriptorium_roof_astrolabe` (gy = 105..115)
+  const ASTRO_KEY = 'scriptorium_roof_astrolabe';
+  const aCy = roofPeakY + 18; // 110
+  // Central brass spindle rising from cupola cap
+  g.box(MID, roofPeakY + 13, MID_Z, MID + 1, aCy + 5, MID_Z + 1, brassDeep, ASTRO_KEY);
+  // Equatorial & meridian armillary rings
+  g.box(MID - 4, aCy - 1, MID_Z - 4, MID + 5, aCy, MID_Z - 3, brassGold, ASTRO_KEY);
+  g.box(MID - 4, aCy - 1, MID_Z + 4, MID + 5, aCy, MID_Z + 5, brassGold, ASTRO_KEY);
+  g.box(MID - 4, aCy - 1, MID_Z - 4, MID - 3, aCy, MID_Z + 5, brassGold, ASTRO_KEY);
+  g.box(MID + 4, aCy - 1, MID_Z - 4, MID + 5, aCy, MID_Z + 5, brassGold, ASTRO_KEY);
+  g.box(MID - 4, aCy - 4, MID_Z, MID + 5, aCy - 3, MID_Z + 1, brassGold, ASTRO_KEY);
+  g.box(MID - 4, aCy + 3, MID_Z, MID + 5, aCy + 4, MID_Z + 1, brassGold, ASTRO_KEY);
+  g.box(MID - 4, aCy - 4, MID_Z, MID - 3, aCy + 4, MID_Z + 1, brassGold, ASTRO_KEY);
+  g.box(MID + 4, aCy - 4, MID_Z, MID + 5, aCy + 4, MID_Z + 1, brassGold, ASTRO_KEY);
+  // Celestial star pointer arrow
+  g.box(MID - 6, aCy, MID_Z, MID + 7, aCy + 1, MID_Z + 1, brassDeep, ASTRO_KEY);
+
+  // Scriptorium Guild Pennants (compliant `clothParts`: `pin: 'top'`, `rotation: [0,0,0]`, numeric `tint`)
+  const clothParts = Object.freeze([
+    Object.freeze({
+      position: Object.freeze([toLocalX(MID - 18), toLocalY(FLOOR2 + 10), toLocalZ(D + 5)]),
+      size: Object.freeze([0.8, 2.3]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0x203566,
+      pin: 'top',
+      amplitude: 0.1,
+      phase: 0.3,
+    }),
+    Object.freeze({
+      position: Object.freeze([toLocalX(MID + 18), toLocalY(FLOOR2 + 10), toLocalZ(D + 5)]),
+      size: Object.freeze([0.8, 2.3]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0x203566,
+      pin: 'top',
+      amplitude: 0.1,
+      phase: 1.8,
+    }),
+  ]);
+
+  const kineticParts = Object.freeze([
+    Object.freeze({
+      node: ASTRO_KEY,
+      mode: 'rotate',
+      axis: Object.freeze([0, 1, 0]),
+      pivot: Object.freeze([toLocalX(MID), toLocalY(aCy), toLocalZ(MID_Z)]),
+      amplitude: 6.2832,
+      speed: 0.4,
+    }),
+    Object.freeze({
+      node: SIGN_KEY,
+      mode: 'rotate',
+      axis: Object.freeze([1, 0, 0]),
+      pivot: Object.freeze([toLocalX(signX), toLocalY(33), toLocalZ(D + 6)]),
+      amplitude: 0.28,
+      speed: 0.65,
+    }),
+  ]);
+
+  ctx.inspectGrid?.(g, 'root');
+  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
+  const handle = finish(id, g, effectiveCtx, {
+    roughness: 0.78,
+    metalness: 0.16,
+    groundOffsetY: 0,
+    facadePlan,
+    interiorMeta,
+    glassPanes: Object.freeze(glassPanes),
+    clothParts,
+    kineticParts,
+  });
+
+  // Bind named movable submesh buffers & children so getObjectByName(node) hits 100%
+  if (Array.isArray(handle.object3D?.buffers)) {
+    for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
+      const buf = handle.object3D.buffers[i];
+      if (buf && (buf.materialKey === ASTRO_KEY || buf.materialKey === SIGN_KEY)) {
+        buf.name = buf.materialKey;
+        if (handle.object3D.children?.[i]) {
+          handle.object3D.children[i].name = buf.materialKey;
+        }
+      }
+    }
+  }
+
+  handle.object3D.getObjectByName = (name) =>
+    handle.object3D.children?.find((child) => child.name === name) ?? null;
+
+  handle.spec = spec;
+  handle.facadePlan = facadePlan;
+  handle.interiorMeta = interiorMeta;
+  handle.furnishingMeta = furnishingMeta;
+  handle.atomicSpec = atomicSpec;
+  return handle;
+}

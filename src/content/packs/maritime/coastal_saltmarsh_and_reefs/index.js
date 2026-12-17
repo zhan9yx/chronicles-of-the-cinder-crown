@@ -22,6 +22,8 @@ import {
 } from './coastalSaltmarshVoxelBuilder.js';
 import { upgradeCoastalPart1Entry } from './mastercraftPart1.js';
 import { upgradeCoastalPart2Entry } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './cul_p2_wooden_saltrake_rack.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -283,7 +285,7 @@ export const COASTAL_SALTMARSH_AND_REEFS_ENTRIES = Object.freeze(
   )
 );
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c10_coastal_saltmarsh_and_reefs',
   packVersion: '1.0.0',
@@ -341,5 +343,10 @@ export {
   SHARED_COASTAL_MATERIAL_KEYS,
   inspectCoastalClusterMetrics,
 };
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c10_cst_wooden_saltrake_rack: Object.freeze({ mod: _p2Mod0, vs: 0.012, span: Object.freeze([92, 96, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.528, y: 0.0, z: -0.24 }), max: Object.freeze({ x: 0.528, y: 1.152, z: 0.24 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

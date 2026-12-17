@@ -1,0 +1,639 @@
+/**
+ * @file src/content/packs/flora/seasonal_crops_orchards_fish/b6_p2_largemouth_black_bass.js
+ * Session 5 Phase 2 - Wave P2F25 Seat neon03:
+ * `c7_life_largemouth_black_bass` (packId: `pack_c7_seasonal_crops_orchards_fish`)
+ * 宽口黑鲈 / Largemouth Dark-Back River Bass.
+ *
+ * Creature V3.2 (Skills 04 + 11 + 17) mastercraft:
+ * - Muscular ambush-predator largemouth black bass lofted continuously via
+ *   `axialProfile` + `sculptor` + `loftSocketPlug` across a streamlined
+ *   olive-green dorsal back, jagged dark-umber lateral stripe, silvery-white
+ *   belly, and deeply cleft gaping predator jaw with slightly projecting lower lip.
+ * - Multi-segment flexible aquatic spine chain
+ *   (`spine_0 -> spine_1 -> spine_2 -> spine_3 -> tail_0 -> tail_1 -> tail_2`)
+ *   paired with articulated dual dorsal fins (`fin_dorsal_front` spiny anterior
+ *   and `fin_dorsal_rear` soft-ray posterior), paired pectoral fins
+ *   (`fin_pectoral_L`, `fin_pectoral_R`), paired pelvic fins
+ *   (`fin_pelvic_L`, `fin_pelvic_R`), anal fin (`fin_anal`), and broad fan tail.
+ * - Deeply cleft ambush mouth articulated via `oralSculpt` with hinged `jaw`
+ *   (`oral: mouth.meta`) for sudden suction-strike gulps.
+ * - Strictly grounded at `y = 0` (`groundOffsetY = 0`) with aquatic
+ *   `motionFit` (`preset: 'gel'`, ventral contact + `muzzle` and
+ *   `dorsal_crest` anchors).
+ */
+
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+
+export const ASSET_ID = 'c7_life_largemouth_black_bass';
+export const PACK_ID = 'pack_c7_seasonal_crops_orchards_fish';
+const VOXEL_SIZE = 0.0076; // 7.6mm per voxel (~0.57m long, ~0.22m tall, ~0.27m pectoral span)
+
+/* ============================================================================
+ * 1. Coherent Largemouth Black Bass Scale, Stripe & Fin Palettes
+ * ========================================================================== */
+
+const BACK_OLIVE_DARK = paint('ashlar', 0x263b22);
+const BACK_OLIVE = paint('ashlar', 0x3b5830);
+const FLANK_SAGE = paint('ashlar', 0x6f875c);
+const STRIPE_UMBER = paint('ashlar', 0x1d2318);
+const STRIPE_BLOTCH = paint('ashlar', 0x2a3322);
+const BELLY_SILVER = paint('ashlar', 0xd6dfd8);
+const BELLY_CREAM = paint('ashlar', 0xe8efe8);
+const FIN_OLIVE = paint('ashlar', 0x34462c);
+const FIN_SPINE = paint('ashlar', 0x4f6444);
+const FIN_EDGE = paint('ashlar', 0x202b1b);
+const GILL_DARK = paint('ashlar', 0x1b2617);
+const JAW_EDGE = paint('ashlar', 0x4e6046);
+const EYE_GOLD = 0xd6a632;
+const EYE_PUPIL = 0x101210;
+
+const ORAL_GUM = 0xb47478;
+const ORAL_PALATE = 0xc88a8e;
+const ORAL_TONGUE = 0xdc9ca0;
+
+/* ============================================================================
+ * 2. Predatory Aquatic Motion Profile, Ventral Contact Fit & Actions
+ * ========================================================================== */
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'aquatic',
+  idle: 'coil',
+  strideHz: 1.9,
+  sway: 0.056,
+  lateral: 0.018,
+  counter: 0.048,
+  tailLag: 0.66,
+  crestLag: 0.2,
+  breathHz: 0.72,
+  breath: 0.006,
+  curiosity: 0.34,
+  windup: 0.2,
+  strike: 0.11,
+  recovery: 0.26,
+});
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'swim',
+  'dive',
+  'surface',
+  'bank',
+  'attack_bite',
+  'attack_tail_sweep',
+  'special',
+  'hit_flinch',
+  'sleep',
+  'death',
+]);
+
+// Ventral belly keel rests strictly at y = 0 (spine_0 pivot at y = 10 => -10 * 0.0076 = -0.076m)
+const KEEL_Y_M = Number((-10 * VOXEL_SIZE).toFixed(5));
+const UP_AXIS = Object.freeze([0, 1, 0]);
+const FWD_AXIS = Object.freeze([0, 0, 1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'gel',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'base',
+      chain: Object.freeze(['spine_0']),
+      at: Object.freeze([0, KEEL_Y_M, 0]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([
+        0,
+        Number((-0.6 * VOXEL_SIZE).toFixed(5)),
+        Number((15 * VOXEL_SIZE).toFixed(5)),
+      ]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'dorsal_crest',
+      bone: 'fin_dorsal_front',
+      at: Object.freeze([
+        0,
+        Number((7 * VOXEL_SIZE).toFixed(5)),
+        0,
+      ]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+});
+
+/* ============================================================================
+ * 3. Continuous Streamlined Black Bass Axial Profile (Peduncle -> Gaping Jaw)
+ * ========================================================================== */
+
+const BODY_PROFILE = axialProfile([
+  [-29, 10.8, 1.6, 3.4],
+  [-22, 11.0, 2.8, 5.0],
+  [-14, 11.0, 4.4, 6.8],
+  [-5, 10.8, 6.2, 8.6],
+  [4, 10.5, 7.2, 9.8],
+  [13, 10.6, 7.4, 9.8],
+  [21, 10.8, 6.4, 8.2],
+  [28, 10.6, 4.8, 6.0],
+  [34, 10.4, 3.0, 3.8],
+]);
+
+// Deeply cleft bass mouth sloping slightly up toward the jutting lower jaw tip
+const MOUTH_LIP = (z) => 9.8 + Math.max(0, (z - 23) * 0.08);
+
+function shadeBlackBassScale(x, y, z, v, u) {
+  // Deeply cleft predator jaw margins
+  if (z >= 32) {
+    return JAW_EDGE(x, y, z);
+  }
+  // Operculum gill crease & dark cheek bar
+  if (Math.abs(u) > 0.72 && Math.abs(z - 19 + Math.round((y - 10) * 0.2)) <= 0) {
+    return GILL_DARK(x, y, z);
+  }
+  // Silvery-white lower belly
+  if (v < -0.4) {
+    return v < -0.68 ? BELLY_CREAM(x, y, z) : BELLY_SILVER(x, y, z);
+  }
+  // Iconic jagged dark-umber lateral stripe running from gill to tail base
+  const jag = 0.08 * Math.sin(z * 0.55) + 0.05 * Math.cos(z * 1.15);
+  if (Math.abs(u) > 0.5 && Math.abs(v - jag) < 0.2) {
+    return ((z + y) & 2) === 0 ? STRIPE_UMBER(x, y, z) : STRIPE_BLOTCH(x, y, z);
+  }
+  // Dark mottled olive-green dorsal back
+  if (v > 0.42) {
+    const mottle = Math.sin(z * 0.42 + x * 0.65) > 0.15;
+    return mottle ? BACK_OLIVE_DARK(x, y, z) : BACK_OLIVE(x, y, z);
+  }
+  // Upper-flank olive-sage scales
+  return v > 0.15 ? BACK_OLIVE(x, y, z) : FLANK_SAGE(x, y, z);
+}
+
+/* ============================================================================
+ * 4. Sculpt Helpers (Spiny/Soft Dual Dorsal Fins, Lateral Fins & Broad Tail)
+ * ========================================================================== */
+
+function fillVerticalBassFin(point, zStart, zEnd, yBaseFn, heightFn, spiny, thick) {
+  const zMin = Math.min(zStart, zEnd);
+  const zMax = Math.max(zStart, zEnd);
+  const span = Math.max(1, zMax - zMin);
+  for (let z = zMin; z <= zMax; z += 1) {
+    const u = (z - zMin) / span;
+    const yBase = Math.round(yBaseFn(u));
+    const hRaw = heightFn(u);
+    const dir = hRaw >= 0 ? 1 : -1;
+    const steps = Math.max(1, Math.round(Math.abs(hRaw)));
+    const isSpineCol = spiny && (Math.abs(z) % 2 === 0);
+
+    for (let i = 0; i <= steps; i += 1) {
+      // Sawtooth spiny tips along the front dorsal crest
+      if (spiny && !isSpineCol && i === steps && steps > 2) continue;
+      const py = yBase + dir * i;
+      if (py < 0) continue;
+      const isEdge = i === steps;
+      const halfT = i <= 1 ? thick : 0;
+      for (let dx = -halfT; dx <= halfT; dx += 1) {
+        const col = isEdge
+          ? FIN_EDGE(dx, py, z)
+          : isSpineCol || (Math.abs(z) % 2 === 0)
+            ? FIN_SPINE(dx, py, z)
+            : FIN_OLIVE(dx, py, z);
+        point(dx, py, z, col);
+      }
+    }
+  }
+}
+
+function fillPairedBassFin(point, sx, xBase, yBase, zBase, spanX, chordZ, droopY) {
+  for (let ix = 0; ix <= spanX; ix += 1) {
+    const u = ix / Math.max(1, spanX);
+    const x = xBase + sx * ix;
+    const localChord = Math.max(2, Math.round(chordZ * (1.0 - 0.4 * u * u)));
+    const zLead = Math.round(zBase - u * 3.8);
+    const yCenter = Math.max(0, Math.round(yBase - droopY * u));
+
+    for (let iz = 0; iz < localChord; iz += 1) {
+      const z = zLead - iz;
+      const v = iz / Math.max(1, localChord - 1);
+      const isEdge = u > 0.85 || v > 0.85;
+      const isRay = iz % 2 === 0;
+      const col = isEdge
+        ? FIN_EDGE(x, yCenter, z)
+        : isRay
+          ? FIN_SPINE(x, yCenter, z)
+          : FIN_OLIVE(x, yCenter, z);
+      point(x, yCenter, z, col);
+      if (u < 0.3 && iz < localChord - 1) {
+        point(x, yCenter + 1, z, FIN_OLIVE(x, yCenter + 1, z));
+      }
+    }
+  }
+}
+
+/* ============================================================================
+ * 5. Articulated Largemouth Black Bass Rig Builder (Lazy)
+ * ========================================================================== */
+
+export function build(ctx = {}) {
+  const mouth = oralSculpt(BODY_PROFILE, {
+    hinge: [0, 9.6, 23],
+    lip: MOUTH_LIP,
+    tip: 34,
+    skin: shadeBlackBassScale,
+    gum: ORAL_GUM,
+    palate: ORAL_PALATE,
+    tongue: ORAL_TONGUE,
+  });
+
+  // Seamless socket plugs across all 7 spine segments + head
+  const s0ToHeadPlug = loftSocketPlug(BODY_PROFILE, 18, 1, 0.2, 2);
+  const headToS0Plug = loftSocketPlug(BODY_PROFILE, 18, -1, 0.2, 2);
+  const s0ToS1Plug = loftSocketPlug(BODY_PROFILE, 4, -1, 0.2, 2);
+  const s1ToS0Plug = loftSocketPlug(BODY_PROFILE, 4, 1, 0.2, 2);
+  const s1ToS2Plug = loftSocketPlug(BODY_PROFILE, -5, -1, 0.2, 2);
+  const s2ToS1Plug = loftSocketPlug(BODY_PROFILE, -5, 1, 0.2, 2);
+  const s2ToS3Plug = loftSocketPlug(BODY_PROFILE, -14, -1, 0.2, 2);
+  const s3ToS2Plug = loftSocketPlug(BODY_PROFILE, -14, 1, 0.2, 2);
+  const s3ToT0Plug = loftSocketPlug(BODY_PROFILE, -21, -1, 0.2, 2);
+  const t0ToS3Plug = loftSocketPlug(BODY_PROFILE, -21, 1, 0.2, 2);
+  const t0ToT1Plug = loftSocketPlug(BODY_PROFILE, -26, -1, 0.18, 2);
+
+  const builder = rig(ASSET_ID, VOXEL_SIZE, 'serpentine_aquatic', ctx, {
+    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    oral: mouth.meta,
+    solve(n, t, clip) {
+      const isAmbush = clip === 'run' || clip === 'attack' || clip === 'attack_bite' || clip === 'attack_tail_sweep' || clip === 'special';
+      const isDive = clip === 'dive';
+      const isSurface = clip === 'surface';
+      const isBite = clip === 'attack' || clip === 'attack_bite';
+      const freq = isAmbush ? 8.2 : clip === 'swim' ? 4.8 : clip === 'sleep' ? 1.2 : 2.8;
+      const amp = isAmbush ? 0.28 : clip === 'swim' ? 0.18 : clip === 'sleep' ? 0.04 : 0.09;
+
+      if (n.name === 'spine_0') {
+        n.rotation.y += amp * 0.24 * Math.sin(t * freq);
+        if (isDive) n.rotation.x += 0.36;
+        else if (isSurface) n.rotation.x -= 0.34;
+        else if (clip === 'bank') n.rotation.z += 0.3 * Math.sin(t * 2.4);
+      } else if (n.name === 'spine_1') {
+        n.rotation.y += amp * 0.46 * Math.sin(t * freq - 0.5);
+      } else if (n.name === 'spine_2') {
+        n.rotation.y += amp * 0.68 * Math.sin(t * freq - 1.0);
+      } else if (n.name === 'spine_3') {
+        n.rotation.y += amp * 0.86 * Math.sin(t * freq - 1.5);
+      } else if (n.name === 'tail_0') {
+        n.rotation.y += amp * 1.0 * Math.sin(t * freq - 2.0);
+      } else if (n.name === 'tail_1') {
+        n.rotation.y += amp * 1.18 * Math.sin(t * freq - 2.5);
+      } else if (n.name === 'tail_2') {
+        n.rotation.y += amp * 1.35 * Math.sin(t * freq - 3.0);
+      } else if (n.name === 'fin_pectoral_L' || n.name === 'fin_pectoral_R') {
+        const s = n.name.endsWith('_R') ? 1 : -1;
+        n.rotation.y += s * (0.24 * Math.sin(t * freq * 0.8 + (s > 0 ? 0.45 : 0)));
+        n.rotation.z += s * (0.14 * Math.cos(t * freq * 0.8));
+      } else if (n.name === 'fin_pelvic_L' || n.name === 'fin_pelvic_R') {
+        const s = n.name.endsWith('_R') ? 1 : -1;
+        n.rotation.z += s * 0.14 * Math.sin(t * freq * 0.7 - 0.5);
+      } else if (n.name === 'fin_dorsal_front') {
+        // Flare spiny dorsal crest upright during ambush strike
+        n.rotation.x -= isAmbush ? 0.18 : 0.04 * Math.sin(t * freq);
+      } else if (n.name === 'fin_dorsal_rear') {
+        n.rotation.z += 0.1 * Math.sin(t * freq - 0.9);
+      } else if (n.name === 'jaw') {
+        // Signature wide gaping suction-strike jaw drop
+        const gape = isBite
+          ? 0.54 * (0.5 + 0.5 * Math.sin(t * 7.8))
+          : 0.1 * (0.5 + 0.5 * Math.sin(t * 2.4));
+        n.rotation.x += gape;
+      }
+    },
+  });
+
+  const add = sculptor(builder);
+
+  // 1. Spine 0 (Anterior Predator Thorax & Grounded Belly Keel at y = 0)
+  add('spine_0', 'root', [0, 10, 11], [-9, 0, 1], [9, 21, 22], ({ point, loft }) => {
+    loft(BODY_PROFILE, 4, 18, shadeBlackBassScale);
+    s0ToHeadPlug.draw(loft, BACK_OLIVE);
+    s0ToS1Plug.draw(loft, BACK_OLIVE);
+    // Guarantee exact y = 0 contact across both LOD0 and LOD1
+    for (let z = 6; z <= 14; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        point(x, 0, z, BELLY_CREAM(x, 0, z));
+      }
+    }
+  });
+
+  // 2. Head: Streamlined Predator Skull, Golden Eyes & Deeply Cleft Upper Jaw
+  add('head', 'spine_0', [0, 11, 18], [-8, 3, 15], [8, 20, 35], ({ point, loft }) => {
+    loft(BODY_PROFILE, 18, 34, mouth.upper);
+    mouth.dentition({ point }, true);
+    headToS0Plug.draw(loft, BACK_OLIVE);
+
+    // Fierce golden-amber predator eyes set high above the deep mouth cleft
+    for (const sx of [-1, 1]) {
+      const ex = sx * 5;
+      point(ex, 13, 25, EYE_GOLD);
+      point(ex, 14, 25, EYE_GOLD);
+      point(ex, 13, 26, EYE_PUPIL);
+      point(ex, 14, 26, EYE_GOLD);
+      // Dark maxillary cheek stripe extending behind eye
+      point(sx * 6, 10, 22, GILL_DARK(sx * 6, 10, 22));
+      point(sx * 6, 9, 21, GILL_DARK(sx * 6, 9, 21));
+    }
+  });
+
+  // 3. Jaw: Deeply Cleft Wide Lower Mandible with Slightly Jutting Chin Tip
+  add('jaw', 'head', [0, 9.5, 23], [-5, 5, 22], [5, 12, 36], ({ point, rod, loft }) => {
+    mouth.condyle({ rod });
+    loft(BODY_PROFILE, 23, 34, mouth.lower);
+    mouth.dentition({ point }, false);
+    // Signature slightly projecting lower bass lip at z = 35
+    for (let dx = -2; dx <= 2; dx += 1) {
+      point(dx, 10, 35, JAW_EDGE(dx, 10, 35));
+      if (Math.abs(dx) <= 1) {
+        point(dx, 9, 35, BELLY_SILVER(dx, 9, 35));
+      }
+    }
+  });
+
+  // 4. Spine 1 (Mid-Body Lateral Stripe Segment)
+  add('spine_1', 'spine_0', [0, 11, 4], [-8, 1, -8], [8, 21, 7], ({ loft }) => {
+    loft(BODY_PROFILE, -5, 4, shadeBlackBassScale);
+    s1ToS0Plug.draw(loft, BACK_OLIVE);
+    s1ToS2Plug.draw(loft, BACK_OLIVE);
+  });
+
+  // 5. Spine 2 (Posterior Muscular Flanks)
+  add('spine_2', 'spine_1', [0, 11, -5], [-7, 2, -17], [7, 20, -2], ({ loft }) => {
+    loft(BODY_PROFILE, -14, -5, shadeBlackBassScale);
+    s2ToS1Plug.draw(loft, BACK_OLIVE);
+    s2ToS3Plug.draw(loft, BACK_OLIVE);
+  });
+
+  // 6. Spine 3 (Pre-Peduncle Taper)
+  add('spine_3', 'spine_2', [0, 11, -14], [-5, 4, -24], [5, 18, -11], ({ loft }) => {
+    loft(BODY_PROFILE, -21, -14, shadeBlackBassScale);
+    s3ToS2Plug.draw(loft, BACK_OLIVE);
+    s3ToT0Plug.draw(loft, BACK_OLIVE_DARK);
+  });
+
+  // 7. Tail 0 (Caudal Peduncle)
+  add('tail_0', 'spine_3', [0, 11, -21], [-4, 5, -29], [4, 17, -18], ({ loft }) => {
+    loft(BODY_PROFILE, -26, -21, shadeBlackBassScale);
+    t0ToS3Plug.draw(loft, BACK_OLIVE_DARK);
+    t0ToT1Plug.draw(loft, BACK_OLIVE_DARK);
+  });
+
+  // 8. Tail 1 (Caudal Fin Root)
+  add('tail_1', 'tail_0', [0, 11, -26], [-3, 3, -33], [3, 19, -24], ({ point, loft }) => {
+    loft(BODY_PROFILE, -29, -26, shadeBlackBassScale);
+    for (let z = -32; z <= -28; z += 1) {
+      const u = (-28 - z) / 4;
+      const halfH = Math.round(3.5 + 4.5 * u);
+      for (let dy = -halfH; dy <= halfH; dy += 1) {
+        const py = 11 + dy;
+        const col = Math.abs(dy) % 2 === 0 ? FIN_SPINE(0, py, z) : FIN_OLIVE(0, py, z);
+        point(0, py, z, col);
+        if (Math.abs(dy) <= 2 && z >= -30) {
+          point(-1, py, z, FIN_OLIVE(-1, py, z));
+          point(1, py, z, FIN_OLIVE(1, py, z));
+        }
+      }
+    }
+  });
+
+  // 9. Tail 2 (Broad Powerful Fan Caudal Fin with Gentle Shallow Notch)
+  add('tail_2', 'tail_1', [0, 11, -32], [-2, 1, -42], [2, 22, -30], ({ point }) => {
+    for (let z = -41; z <= -31; z += 1) {
+      const u = (-31 - z) / 10;
+      const outerH = Math.round(8.0 + 3.2 * u);
+      const notchH = u > 0.6 ? Math.round((u - 0.6) * 7.5) : 0;
+      for (let dy = -outerH; dy <= outerH; dy += 1) {
+        if (Math.abs(dy) < notchH) continue;
+        const py = 11 + dy;
+        if (py < 1 || py > 21) continue;
+        const isEdge = z === -41 || Math.abs(dy) === outerH || Math.abs(dy) === notchH;
+        const isRay = Math.abs(dy) % 2 === 0;
+        const col = isEdge
+          ? FIN_EDGE(0, py, z)
+          : isRay
+            ? FIN_SPINE(0, py, z)
+            : FIN_OLIVE(0, py, z);
+        point(0, py, z, col);
+      }
+    }
+  });
+
+  // 10a. Anterior Spiny Dorsal Fin (`fin_dorsal_front`)
+  add('fin_dorsal_front', 'spine_0', [0, 20, 8], [-2, 18, 0], [2, 29, 15], ({ point }) => {
+    fillVerticalBassFin(
+      point,
+      2,
+      14,
+      () => 19.5,
+      (u) => 3 + 5.2 * Math.sin(u * Math.PI * 0.9),
+      true,
+      1,
+    );
+  });
+
+  // 10b. Posterior Soft-Ray Dorsal Fin (`fin_dorsal_rear`)
+  add('fin_dorsal_rear', 'spine_2', [0, 19, -8], [-2, 16, -16], [2, 28, -1], ({ point }) => {
+    fillVerticalBassFin(
+      point,
+      -15,
+      -2,
+      (u) => 17.8 + 1.4 * u,
+      (u) => 3.5 + 4.5 * Math.sin(u * Math.PI),
+      false,
+      1,
+    );
+  });
+
+  // 11. Paired Pectoral Fins (`fin_pectoral_L`, `fin_pectoral_R`)
+  for (const [sideName, sx] of [
+    ['L', -1],
+    ['R', 1],
+  ]) {
+    const xBase = sx * 6;
+    add(
+      `fin_pectoral_${sideName}`,
+      'spine_0',
+      [xBase, 6, 15],
+      [Math.min(xBase, xBase + sx * 10) - 1, 1, 5],
+      [Math.max(xBase, xBase + sx * 10) + 1, 10, 17],
+      ({ point }) => {
+        fillPairedBassFin(point, sx, xBase, 6, 15, 9, 6, 2.8);
+      },
+    );
+  }
+
+  // 12. Paired Pelvic Fins (`fin_pelvic_L`, `fin_pelvic_R`)
+  for (const [sideName, sx] of [
+    ['L', -1],
+    ['R', 1],
+  ]) {
+    const xBase = sx * 4;
+    add(
+      `fin_pelvic_${sideName}`,
+      'spine_1',
+      [xBase, 3, 5],
+      [Math.min(xBase, xBase + sx * 7) - 1, 0, -4],
+      [Math.max(xBase, xBase + sx * 7) + 1, 6, 7],
+      ({ point }) => {
+        fillPairedBassFin(point, sx, xBase, 3, 5, 6, 5, 2.2);
+      },
+    );
+  }
+
+  // 13. Anal Fin (`fin_anal`)
+  add('fin_anal', 'spine_3', [0, 5, -14], [-2, 1, -22], [2, 8, -10], ({ point }) => {
+    fillVerticalBassFin(
+      point,
+      -20,
+      -11,
+      () => 5.5,
+      (u) => -(2.2 + 3.2 * Math.sin(u * Math.PI)),
+      false,
+      0,
+    );
+  });
+
+  const handle = builder.complete();
+  handle.groundOffsetY = 0;
+  return handle;
+}
+
+/* ============================================================================
+ * 6. Lazy-Load Catalog Exports
+ * ========================================================================== */
+
+export const DEFAULT_BOUNDS = Object.freeze({
+  width: 0.27,
+  height: 0.22,
+  depth: 0.59,
+});
+
+export const COLLIDERS = Object.freeze([
+  Object.freeze({
+    type: 'capsule',
+    radius: 0.12,
+    height: 0.58,
+    offset: Object.freeze({ x: 0, y: 0.11, z: 0 }),
+  }),
+]);
+
+export const BUDGET = Object.freeze({
+  maxVertices: 45000,
+  maxTriangles: 32000,
+  maxDrawCalls: 22,
+});
+
+export const ICON_RECIPE = Object.freeze({
+  cameraOffset: Object.freeze([0.46, 0.24, 0.5]),
+  targetOffset: Object.freeze([0, 0.1, -0.02]),
+  fov: 34,
+});
+
+export const CREATURE_META = Object.freeze({
+  ecologicalGroup: 'river_ambush_predator',
+  polityId: 'concord_emerald_bough',
+  sizeTier: 'small_fauna',
+  bodySizeM: 0.4,
+  rigCategory: 'serpentine_aquatic',
+  habitatMedium: 'amphibious',
+  dietType: 'predator',
+  sculptMode: 'fish_deep_carp_bream',
+});
+
+export function buildVisual(ctx = {}) {
+  return build(ctx);
+}
+
+export function createInstance(config = {}) {
+  return new ArticulatedCreatureSculptBase({
+    id: ASSET_ID,
+    packId: PACK_ID,
+    name: ASSET_ENTRY.name,
+    nameEn: ASSET_ENTRY.nameEn,
+    category: ASSET_ENTRY.category,
+    subCategory: ASSET_ENTRY.subCategory,
+    bounds: DEFAULT_BOUNDS,
+    colliders: COLLIDERS,
+    config,
+    buildRigFn() {
+      return build({
+        lodLevel: 0,
+        motionProfile: MOTION_PROFILE,
+        availableActions: AVAILABLE_ACTIONS,
+        motionFit: MOTION_FIT,
+      });
+    },
+    animateRigFn(handle, animState = 'idle', elapsed = 0) {
+      if (handle && typeof handle.animate === 'function') {
+        handle.animate(elapsed, animState);
+      }
+    },
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '宽口黑鲈',
+  nameEn: 'Largemouth Dark-Back River Bass',
+  lore: '潜伏在沉木与水草阴影处伏击小鱼的凶猛江鲈，背呈墨绿且口裂宽阔，中钩后挣扎猛烈，清蒸蒜瓣肉无小刺。',
+  category: 'fauna',
+  subCategory: 'freshwater_fish',
+  domain: 'fauna',
+  baseClass: 'ArticulatedCreatureSculptBase',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'flora',
+    'aquatic',
+    'fish',
+    'black_bass',
+    'river_predator',
+    'slow_life',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: COLLIDERS,
+  budget: BUDGET,
+  iconRecipe: ICON_RECIPE,
+  creatureMeta: CREATURE_META,
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  createInstance,
+  buildVisual,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2A13",
+  "generatedAt": "2026-12-16T17:39:55.202Z",
+  "entries": [
+    {
+      "id": "c8_fest_autumn_archery_hoop_stall",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/at4_p2_c8_fest_autumn_archery_hoop_stall.js",
+      "bytes": 16991,
+      "sha256": "87850fecb18b36bf10f0ce18c10feb50cfa0b982ed2c3d4ea1e2dc81cefcb607"
+    },
+    {
+      "id": "c8_fest_autumn_new_cask_tapping_bar",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/at4_p2_c8_fest_autumn_new_cask_tapping_bar.js",
+      "bytes": 20328,
+      "sha256": "fbb6c8f4d042fdfb99c81d357581c2b027164711e7ad858e690bcbd6f2f592d0"
+    },
+    {
+      "id": "c8_fest_autumn_tasting_banquet_table",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/at4_p2_c8_fest_autumn_tasting_banquet_table.js",
+      "bytes": 17638,
+      "sha256": "a6da83401e910226b354a05493746c9eca155f45471ac802d22ddc37236df80a"
+    },
+    {
+      "id": "c8_fest_spring_flower_basket_stall",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/at4_p2_c8_fest_spring_flower_basket_stall.js",
+      "bytes": 13448,
+      "sha256": "0715430b6e9669203ca73104487e715173cab7b2c7c664008a34c7b375666cea"
+    }
+  ]
+}

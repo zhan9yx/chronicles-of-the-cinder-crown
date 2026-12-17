@@ -1,0 +1,580 @@
+/**
+ * @file src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_sand_crab.js
+ * S5_PHASE2 | Wave P2F15 | Seat neon04
+ *
+ * Asset: `c4_wildlife_sand_crab`
+ * Pack: `pack_fauna_creature_families_wildlife`
+ * Name: 潮滩沙蟹 / Tidal Sand Crab
+ *
+ * V3.2 Coastal Crustacean Craft & Rig Highlights:
+ * - Sculpted wide ridged sand-crab carapace lofted via `axialProfile` + `loft` + `loftSocketPlug`:
+ *   warm sand-ochre to terracotta-orange dorsal gradient with dark mottling, serrated anterolateral
+ *   carapace spines, pale ivory plastron underside, twin articulated eyestalks (`eyestalk_L`, `eyestalk_R`),
+ *   and articulated mandible/mouthparts (`head` + `jaw` via `oralSculpt`, `oral: mouth.meta`).
+ * - Prominent jointed twin pincer chelae (`arm_L_upper -> claw_L` cutter and `arm_R_upper -> claw_R`
+ *   larger crusher) raised cleanly off the sand with serrated ivory gripping tips.
+ * - Four pairs of multi-segment scuttling walking legs (`leg_{L,R}{1..4}_upper -> lower`) grounded
+ *   flush at y = 0 on both LOD0 and LOD1, paired with `JointConstraints` (`jointLimits`),
+ *   `motionFit` (`preset: 'heavy'`, 4-corner leg contacts + `muzzle` anchor), and sideways scuttle kinematics.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+
+export const ASSET_ID = 'c4_wildlife_sand_crab';
+export const PACK_ID = 'pack_fauna_creature_families_wildlife';
+const VOXEL_SIZE_M = 0.008;
+
+function hash3(x, y, z) {
+  let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function evenLo(v) {
+  return v - (Math.abs(v) % 2);
+}
+
+// Coastal Tidal Sand Crab palette (never 0)
+const PAL = Object.freeze({
+  // Domed ridged sand-ochre to warm coral-orange carapace
+  shellBright: 0xd99b5e,
+  shellOchre: 0xc27a42,
+  shellCoral: 0xb85832,
+  shellRidge: 0x8f4324,
+  shellMottle: 0x703923,
+  underCore: 0x8c6345,
+  // Pale ivory-sand underside plastron
+  plastron: 0xe6dac4,
+  plastronShadow: 0xc9b99d,
+  // Banded walking legs & dactyl tips
+  legUpper: 0xc98449,
+  legBand: 0x8c4a26,
+  legLower: 0xd49d66,
+  legTip: 0x5c3720,
+  // Asymmetric pincer chelae (coral shell + ivory serrated tips)
+  clawShell: 0xc75e34,
+  clawHighlight: 0xe07b48,
+  clawTip: 0xede2cc,
+  // Twin eyestalks & glossy dark compound eyes
+  stalkTan: 0xd6ad7c,
+  eyeDark: 0x161418,
+  eyeGlint: 0xe6eff7,
+  // Oral cavity / buccal mandible anatomy (matching oralSculpt throat 0x351d29)
+  throat: 0x351d29,
+  palate: 0x8f434a,
+  gum: 0xb55d62,
+  tongue: 0xd97a7e,
+});
+
+function shadeCarapace(x, y, z, v = 0) {
+  const ax = Math.abs(x);
+  const n = hash3(x >> 1, y >> 1, z >> 1);
+  // Pale ivory plastron on ventral underside
+  if (v < -0.32) {
+    return n > 0.35 ? PAL.plastron : PAL.plastronShadow;
+  }
+  // Sculpted H-shaped cervical & cardiac dorsal carapace ridges
+  if (v > 0.45 && (Math.abs(z + 2) <= 1 || (Math.abs(ax - 5) <= 1 && z >= -7 && z <= 4))) {
+    return PAL.shellRidge;
+  }
+  // Warm coral-terracotta mottling along carapace crown
+  if (v > 0.3 && n > 0.72) return PAL.shellMottle;
+  if (v > 0.15) return n > 0.45 ? PAL.shellCoral : PAL.shellOchre;
+  return n > 0.35 ? PAL.shellBright : PAL.shellOchre;
+}
+
+function shadeMouthpart(x, y, z) {
+  const n = hash3(x, y, z);
+  if (y <= 9) return PAL.plastron;
+  if (z >= 14) return n > 0.45 ? PAL.shellBright : PAL.plastronShadow;
+  return n > 0.4 ? PAL.shellOchre : PAL.shellCoral;
+}
+
+export const CRAB_MOTION_PROFILE = Object.freeze({
+  archetype: 'crustacean_arachnid',
+  idle: 'forage',
+  strideHz: 2.1,
+  sway: 0.045,
+  lateral: 0.042,
+  counter: 0.03,
+  tailLag: 0.25,
+  crestLag: 0.18,
+  breathHz: 0.45,
+  breath: 0.005,
+  curiosity: 0.18,
+  windup: 0.24,
+  strike: 0.11,
+  recovery: 0.28,
+});
+
+export const CRAB_AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'attack_claw_l',
+  'attack_claw_r',
+  'graze',
+  'backstep',
+  'hit_flinch',
+  'sleep',
+  'death',
+]);
+
+export const CRAB_JOINT_LIMITS = Object.freeze({
+  head: jointLimits('head', false, { rx: [-0.2, 0.2], ry: [-0.15, 0.15], rz: [-0.1, 0.1] }),
+  eyestalk_L: jointLimits('eyestalk_L', false, { rx: [-0.35, 0.35], ry: [-0.4, 0.4], rz: [-0.3, 0.3] }),
+  eyestalk_R: jointLimits('eyestalk_R', false, { rx: [-0.35, 0.35], ry: [-0.4, 0.4], rz: [-0.3, 0.3] }),
+  arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-0.5, 0.6], ry: [-0.65, 0.65], rz: [-0.45, 0.45] }),
+  arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-0.5, 0.6], ry: [-0.65, 0.65], rz: [-0.45, 0.45] }),
+});
+
+// Wide domed crab carapace + anterior buccal frame [z, centreY, rx, ry] from rear rim (-15) to mandibles (+17)
+const CRAB_SECTIONS = axialProfile([
+  [-15, 11.4, 8.8, 4.4],
+  [-8, 12.2, 16.4, 6.4],
+  [0, 12.4, 17.6, 7.2],
+  [6, 12.0, 12.6, 6.8],
+  [10, 12.2, 7.2, 6.4],
+  [14, 12.0, 5.6, 5.6],
+  [17, 11.8, 3.8, 4.0],
+]);
+
+// Four-corner ground contact motionFit (`preset: 'heavy'`) anchored on front & rear walking leg pairs
+const FIT_FRAME = Object.freeze({
+  up: Object.freeze([0, 1, 0]),
+  forward: Object.freeze([0, 0, 1]),
+});
+
+export const CRAB_MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'heavy',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_L1_upper', 'leg_L1_lower']),
+      at: Object.freeze([-4 * VOXEL_SIZE_M, -11 * VOXEL_SIZE_M, 0]),
+      ...FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_R1_upper', 'leg_R1_lower']),
+      at: Object.freeze([4 * VOXEL_SIZE_M, -11 * VOXEL_SIZE_M, 0]),
+      ...FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_L4_upper', 'leg_L4_lower']),
+      at: Object.freeze([-4 * VOXEL_SIZE_M, -11 * VOXEL_SIZE_M, 0]),
+      ...FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_R4_upper', 'leg_R4_lower']),
+      at: Object.freeze([4 * VOXEL_SIZE_M, -11 * VOXEL_SIZE_M, 0]),
+      ...FIT_FRAME,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, 0.0, 0.13]),
+      ...FIT_FRAME,
+    }),
+  ]),
+});
+
+function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
+  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
+  for (let z = Math.floor(cz - rz); z <= Math.ceil(cz + rz); z++) {
+    const dz = (z - cz) / rz;
+    for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+      const dy = (y - cy) / ry;
+      for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+        const dx = (x - cx) / rx;
+        if (dx * dx + dy * dy + dz * dz <= 1) {
+          const c = fn(x, y, z);
+          if (c != null) point(x, y, z, c);
+        }
+      }
+    }
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const jawHinge = [0, 10, 0];
+  const mouth = oralSculpt(CRAB_SECTIONS, {
+    hinge: jawHinge,
+    lip: () => 11,
+    tip: 17,
+    baleen: false,
+    skin: shadeMouthpart,
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'arachnid', ctx, {
+    lodStep: 2,
+    oral: mouth.meta,
+    limits: CRAB_JOINT_LIMITS,
+    motionFit: ctx.motionFit ?? CRAB_MOTION_FIT,
+    motionProfile: ctx.motionProfile ?? CRAB_MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? CRAB_AVAILABLE_ACTIONS,
+    solve(n, t, clip) {
+      const isScuttle = clip === 'walk' || clip === 'run';
+      const isAttack =
+        clip === 'attack' ||
+        clip === 'attack_claw_l' ||
+        clip === 'attack_claw_r' ||
+        clip === 'special';
+
+      // Sideways crab scuttle across all 4 pairs of multi-segment walking legs
+      if (n.name.startsWith('leg_')) {
+        const isLeft = n.name.includes('_L');
+        const idx = Number(n.name.charAt(5) || 1);
+        const s = isLeft ? -1 : 1;
+        const speed = clip === 'run' ? 12.0 : 8.0;
+        const phase = t * speed + idx * 1.45 + (isLeft ? 0 : Math.PI);
+        if (isScuttle) {
+          if (n.name.endsWith('_upper')) {
+            n.rotation.z += s * (0.16 * Math.sin(phase));
+            n.rotation.y += 0.12 * Math.cos(phase);
+          } else if (n.name.endsWith('_lower')) {
+            n.rotation.z += s * (-0.18 * Math.max(0, Math.sin(phase)));
+          }
+        }
+      }
+
+      // Defensive twin pincer raise & snap
+      if (n.name === 'arm_L_upper' || n.name === 'arm_R_upper') {
+        const s = n.name === 'arm_L_upper' ? -1 : 1;
+        const snap = isAttack ? Math.sin(t * 9.0) : 0.08 * Math.sin(t * 2.4 + s);
+        n.rotation.x = isAttack ? -0.35 + 0.25 * snap : -0.08 + 0.05 * snap;
+        n.rotation.y = s * (isAttack ? 0.22 * snap : 0.06 * Math.sin(t * 2.0));
+      }
+      if (n.name === 'claw_L' || n.name === 'claw_R') {
+        const s = n.name === 'claw_L' ? -1 : 1;
+        n.rotation.y = s * (isAttack ? 0.3 * Math.sin(t * 11.0) : 0.06 * Math.sin(t * 2.8));
+      }
+
+      // Subtle eyestalk scanning
+      if (n.name === 'eyestalk_L' || n.name === 'eyestalk_R') {
+        const s = n.name === 'eyestalk_L' ? -1 : 1;
+        n.rotation.z = s * (0.08 * Math.sin(t * 2.2 + s));
+      }
+    },
+  });
+
+  const part = sculptor(rigHandle);
+
+  // 1. WIDE RIDGED CARAPACE BODY (`body` on `root`)
+  part(
+    'body',
+    'root',
+    [0, 12, -4],
+    [evenLo(-21), evenLo(5), evenLo(-17)],
+    [21, 20, 10],
+    ({ point, loft }) => {
+      loft(CRAB_SECTIONS, -15, 8, (x, y, z, v) => shadeCarapace(x, y, z, v));
+
+      // Serrated anterolateral carapace spines along left & right rims
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 4; i++) {
+          const sz = -6 + i * 3;
+          const sx = s * (16 + (i === 1 || i === 2 ? 2 : 1));
+          point(sx, 12, sz, PAL.shellRidge);
+          point(sx + s, 12, sz + 1, PAL.shellBright);
+          point(sx, 13, sz, PAL.shellCoral);
+        }
+      }
+    }
+  );
+
+  // 2. ANTERIOR CARAPACE & UPPER BUCCAL MANDIBLE SHIELD (`head` on `body`, `oralSculpt.upper`)
+  const headPlug = loftSocketPlug(CRAB_SECTIONS, 0, -1, 0.32, 2);
+  part(
+    'head',
+    'body',
+    [0, 11, 0],
+    [evenLo(-19), evenLo(4), evenLo(Math.min(-7, headPlug.from))],
+    [19, 20, 19],
+    ({ point, loft }) => {
+      headPlug.draw(loft, PAL.underCore);
+      // Solid posterior buccal housing behind jawHinge (zero throat tear)
+      fillEllipsoid(point, 0, 12, -1, 10.8, 7.2, 6.8, (x, y, z) => (z <= jawHinge[2] ? PAL.throat : null));
+
+      loft(CRAB_SECTIONS, 0, 17, (x, y, z, v, u, depth) => {
+        if (z >= jawHinge[2] && z <= 17) {
+          return mouth.upper(x, y, z, v, u, depth);
+        }
+        return shadeCarapace(x, y, z, v);
+      });
+
+      mouth.dentition({ point }, true);
+
+      // Serrated rostrum teeth between eye sockets
+      for (let rx = -3; rx <= 3; rx += 2) {
+        point(rx, 15, 13, PAL.shellRidge);
+        point(rx, 15, 14, PAL.shellBright);
+      }
+    }
+  );
+
+  // 3. ARTICULATED LOWER MANDIBLES / MAXILLIPEDS (`jaw` on `head`, `oralSculpt.lower` + condyle)
+  part(
+    'jaw',
+    'head',
+    jawHinge,
+    [evenLo(-15), evenLo(4), evenLo(-5)],
+    [15, 16, 19],
+    ({ point, loft, rod }) => {
+      mouth.condyle({ rod });
+      loft(CRAB_SECTIONS, jawHinge[2], 17, (x, y, z, v, u, depth) =>
+        mouth.lower(x, y, z, v, u, depth)
+      );
+      mouth.dentition({ point }, false);
+    }
+  );
+
+  // 4. TWIN ARTICULATED STALKED EYES (`eyestalk_L`, `eyestalk_R` on `head`)
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const ex = s * 6;
+    part(
+      `eyestalk_${side}`,
+      'head',
+      [ex, 16, 10],
+      [evenLo(ex - 3), evenLo(14), evenLo(7)],
+      [ex + 3, 23, 14],
+      ({ point, rod }) => {
+        rod(
+          [
+            [ex, 15.5, 10, 1.3],
+            [ex + s * 1.2, 20.5, 11.2, 1.1],
+          ],
+          PAL.stalkTan
+        );
+        // Glossy dark compound eye bulb atop stalk
+        const bx = Math.round(ex + s * 1.2);
+        for (let dy = 0; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            point(bx + dx, 20 + dy, 11, PAL.eyeDark);
+            point(bx + dx, 20 + dy, 12, PAL.eyeDark);
+          }
+        }
+        point(bx, 21, 12, PAL.eyeGlint);
+      }
+    );
+  }
+
+  // 5. PROMINENT JOINTED TWIN PINCER CHELAE: `arm_L_upper -> claw_L` (cutter) & `arm_R_upper -> claw_R` (crusher)
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const isCrusher = s > 0;
+    const shX = s * 14;
+    const shZ = 7;
+    const wrX = s * (isCrusher ? 18 : 16);
+    const wrZ = 14;
+
+    part(
+      `arm_${side}_upper`,
+      'body',
+      [shX, 10, shZ],
+      [evenLo(Math.min(shX, wrX) - 5), evenLo(6), evenLo(shZ - 5)],
+      [Math.max(shX, wrX) + 5, 16, wrZ + 5],
+      ({ rod }) => {
+        rod(
+          [
+            [shX - s * 4, 10.8, shZ - 3, 3.2],
+            [shX, 10.5, shZ, 2.7],
+            [wrX + s * 1.5, 10.5, (shZ + wrZ) * 0.5, 2.5],
+            [wrX, 10.2, wrZ, 2.6],
+          ],
+          (x, y, z) => ((Math.round(z) & 2) === 0 ? PAL.clawShell : PAL.legBand)
+        );
+      }
+    );
+
+    part(
+      `claw_${side}`,
+      `arm_${side}_upper`,
+      [wrX, 10, wrZ],
+      [evenLo(Math.min(s * 6, wrX) - 5), evenLo(5), evenLo(wrZ - 4)],
+      [Math.max(s * 6, wrX) + 5, 17, wrZ + 14],
+      ({ point, rod }) => {
+        const palmR = isCrusher ? 3.6 : 2.9;
+        const tipX = s * (isCrusher ? 11 : 10);
+        // Sculpted curved chela palm
+        rod(
+          [
+            [wrX, 10.2, wrZ, 2.5],
+            [wrX - s * 2, 10.5, wrZ + 4, palmR],
+            [tipX + s * 2, 10.5, wrZ + 8, palmR * 0.85],
+          ],
+          (x, y) => (y >= 12 ? PAL.clawHighlight : PAL.clawShell)
+        );
+        // Upper fixed pincer finger curving inward
+        rod(
+          [
+            [tipX + s * 2, 11.8, wrZ + 8, 1.8],
+            [tipX - s * 2, 12.2, wrZ + 11, 1.2],
+          ],
+          PAL.clawTip
+        );
+        // Lower movable pincer finger curving inward with serrated teeth gap
+        rod(
+          [
+            [tipX + s * 2, 9.0, wrZ + 8, 1.6],
+            [tipX - s * 2, 9.4, wrZ + 11, 1.1],
+          ],
+          PAL.clawTip
+        );
+        // Serrated inner crushing denticles
+        point(tipX, 10, wrZ + 9, PAL.clawTip);
+        point(tipX - s, 11, wrZ + 10, PAL.clawTip);
+      }
+    );
+  }
+
+  // 6. FOUR PAIRS OF MULTI-SEGMENT SCUTTLING WALKING LEGS (grounded flush at y = 0)
+  // leg_{L,R}{1..4}_upper -> leg_{L,R}{1..4}_lower
+  const legZOffsets = [3, -2, -7, -11];
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    for (let i = 0; i < 4; i++) {
+      const num = i + 1;
+      const zRoot = legZOffsets[i];
+      const zKnee = zRoot + (i === 0 ? 2 : i === 3 ? -3 : 0);
+      const zFoot = zKnee + (i === 0 ? 2 : i === 3 ? -3 : 0);
+      const xRoot = s * (i === 3 ? 11 : 14);
+      const xKnee = s * (i === 3 ? 20 : 23);
+      const xFoot = s * (i === 3 ? 24 : 27);
+
+      // Upper merus segment arching up and outward from carapace
+      part(
+        `leg_${side}${num}_upper`,
+        'body',
+        [xRoot, 10, zRoot],
+        [evenLo(Math.min(xRoot, xKnee) - 4), evenLo(6), evenLo(Math.min(zRoot, zKnee) - 4)],
+        [Math.max(xRoot, xKnee) + 4, 16, Math.max(zRoot, zKnee) + 4],
+        ({ rod }) => {
+          rod(
+            [
+              [xRoot - s * 2, 10.2, zRoot, 2.2],
+              [xRoot, 10.5, zRoot, 2.0],
+              [xKnee, 11.5, zKnee, 1.8],
+            ],
+            (x) => ((Math.abs(Math.round(x)) & 2) === 0 ? PAL.legUpper : PAL.legBand)
+          );
+        }
+      );
+
+      // Lower propodus + dactyl tip descending cleanly to y = 0..1 (survives LOD1 step=2 at y = 0)
+      part(
+        `leg_${side}${num}_lower`,
+        `leg_${side}${num}_upper`,
+        [xKnee, 11, zKnee],
+        [evenLo(Math.min(xKnee, xFoot) - 3), 0, evenLo(Math.min(zKnee, zFoot) - 3)],
+        [Math.max(xKnee, xFoot) + 3, 14, Math.max(zKnee, zFoot) + 3],
+        ({ point, rod }) => {
+          rod(
+            [
+              [xKnee, 11.5, zKnee, 1.8],
+              [Math.round((xKnee + xFoot) * 0.5), 6.0, Math.round((zKnee + zFoot) * 0.5), 1.6],
+              [xFoot, 1.5, zFoot, 1.4],
+            ],
+            (x, y) => (y <= 3 ? PAL.legTip : PAL.legLower)
+          );
+          // Grounded dactyl claw pad at y = 0..1
+          for (let dx = -1; dx <= 1; dx++) {
+            for (let dz = -1; dz <= 1; dz++) {
+              point(xFoot + dx, 0, zFoot + dz, PAL.legTip);
+              point(xFoot + dx, 1, zFoot + dz, PAL.legLower);
+            }
+          }
+        }
+      );
+    }
+  }
+
+  return rigHandle.complete();
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function createInstance() {
+  return new NaturalFaunaSizeTierArchetypeBase({
+    id: ASSET_ID,
+    name: '潮滩沙蟹',
+    nameEn: 'Tidal Sand Crab',
+    lore: '栖息于退潮沙滩与礁石浅洼的灵巧沙蟹，宽阔隆起的砂赭背甲密布棱脊与前侧棘齿，双柄复眼警觉转动，舞动一大一小两只锯齿双螯横行疾走。',
+    icon: `icon_${ASSET_ID}`,
+    tags: ['fauna', 'wildlife', 'crab', 'crustacean', 'coastal', 'beach'],
+    sizeTier: 'small_fauna',
+    bodySizeM: 0.44,
+    rigCategory: 'arachnid',
+    voxelSize: VOXEL_SIZE_M,
+    habitatMedium: 'amphibious',
+    dietType: 'omnivore',
+    buildRigFn() {
+      return buildVisual({
+        lodLevel: 0,
+        motionProfile: CRAB_MOTION_PROFILE,
+        availableActions: CRAB_AVAILABLE_ACTIONS,
+      });
+    },
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '潮滩沙蟹',
+  nameEn: 'Tidal Sand Crab',
+  category: 'fauna',
+  subCategory: 'coastal_crustacean',
+  baseClass: 'NaturalFaunaSizeTierArchetypeBase',
+  rigCategory: 'arachnid',
+  sizeTier: 'small_fauna',
+  contractVersion: CONTRACT_VERSION,
+  voxelSizeMeters: VOXEL_SIZE_M,
+  creatureFamily: Object.freeze({
+    version: 1,
+    id: 'sand_crab',
+    ranks: Object.freeze(['adult', 'young']),
+    forms: Object.freeze(['base', 'broad_carapace']),
+  }),
+  tags: Object.freeze(['fauna', 'wildlife', 'crab', 'crustacean', 'coastal', 'beach']),
+  motionProfile: CRAB_MOTION_PROFILE,
+  availableActions: CRAB_AVAILABLE_ACTIONS,
+  createInstance,
+  buildVisual(ctx = {}) {
+    const handle = buildVisual(ctx);
+    if (ctx.scope?.onDispose) {
+      const dispose = handle.dispose.bind(handle);
+      const cancel = ctx.scope.onDispose(dispose);
+      handle.dispose = () => {
+        cancel?.();
+        dispose();
+      };
+    }
+    return handle;
+  },
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

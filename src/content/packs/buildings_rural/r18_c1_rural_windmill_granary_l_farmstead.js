@@ -1,0 +1,834 @@
+/**
+ * @file src/content/packs/buildings_rural/r18_c1_rural_windmill_granary_l_farmstead.js
+ * Phase 2 Part B (Wave P2R10 Seat 3) Reworked Rural Building Module:
+ * `c1_rural_windmill_granary_l_farmstead` - 风车谷仓L形农庄
+ * (Golden-Ear Windmill Granary L-Wing Farmstead).
+ *
+ * Part B R18 Architecture & Engineering Guarantees:
+ *  1. Two real named movable child submeshes bound in `handle.object3D`, `handle.kineticParts`,
+ *     and `atomicSpec`:
+ *       - `windmill_farmstead_sail_rotor`: four-blade timber-lattice and linen-canvas windmill
+ *         sail rotor mounted to the south face of the rotating timber cap (`mode: 'rotate'`,
+ *         `axis: [0, 0, 1]`).
+ *       - `windmill_farmstead_grain_hoist`: cantilevered oak and forged-iron loft pulley hoist
+ *         arm projecting from the south L-wing granary gable (`mode: 'rotate'`, `axis: [0, 1, 0]`).
+ *  2. High-relief 4-sided L-plan rural farmstead massing: tapered octagonal stone-masonry
+ *     windmill tower with cantilevered timber gallery and rotating domed cap at the SE angle,
+ *     joined to a 2-story stone-and-half-timbered L-wing granary barn with intersecting pitched
+ *     shingle roofs and deep-recessed mullion windows on all four elevations.
+ *  3. Self-consistent 2 stories across `spec`, `facadePlan`, `interiorMeta`, and `furnishingMeta`
+ *     (`stories: 2`, `floors: 2`, `storyHeightsMeters: [3.4, 3.0]`, pure empty walkable interior
+ *     shell with zero baked grain sacks or millstone clutter).
+ *  4. True hollowed unobstructed entrances (main south loading portal `1.80m` wide x `2.50m`
+ *     tall and courtyard portal `1.40m` wide x `2.30m` tall, zero blocking glass or colliders),
+ *     flush ground seating (`bufMinY === 0`, `groundOffsetY = 0`), zero `waterFeatures`,
+ *     compliant `glassPanes` (`rotation: [rx,ry,rz]` + numeric `tint`) and `clothParts`
+ *     (`pin: 'top'`).
+ */
+
+import {
+  VoxelCraftGrid,
+} from '../../../core/VoxelCraftKernel.js';
+import {
+  paint,
+  finish,
+} from '../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c1_rural_windmill_granary_l_farmstead';
+
+const VS = 0.10; // 100mm rural stone masonry, half-timber framing & windmill tower craft
+const GRID_W = 148; // 14.80m width
+const GRID_H = 138; // 13.80m height (2-story L-granary + octagonal windmill tower + cap + sails)
+const GRID_D = 128; // 12.80m depth (L-plan north barn + south-west loading wing + SE tower)
+
+const GRADE = 0; // Flush ground seating at Y = 0
+const FLOOR2 = 34; // Story 1 ceiling = 3.40m
+const PLATE = 64; // Story 2 eave plate = 6.40m
+
+// L-Plan footprint bounds
+const A = 14; // West outer wall
+const B = 134; // East outer wall
+const C = 16; // North outer wall
+const D_MAIN = 66; // South wall of horizontal north granary bar
+const W_EAST = 70; // East wall of south-west L-wing
+const D = 112; // South wall of south-west L-wing
+const MID = Math.floor((A + B) / 2); // 74
+
+// Tapered octagonal windmill tower center (SE angle of the L-courtyard)
+const TOWER_CX = 108;
+const TOWER_CZ = 90;
+const TOWER_CAP_Y = 94;
+
+// Main unobstructed granary loading portal on South L-wing facade (gx = 42, gz = D)
+const DOOR_CX = 42;
+const DOOR_W_CELLS = 18; // 1.80m clear width (>= 1.20m)
+const DOOR_H_CELLS = 25; // 2.50m clear height (>= 2.10m)
+
+// Secondary unobstructed courtyard entrance on L-wing East facade (gx = W_EAST, gz = 88)
+const COURT_DOOR_CZ = 88;
+const COURT_DOOR_W_CELLS = 14; // 1.40m clear width (>= 1.20m)
+const COURT_DOOR_H_CELLS = 23; // 2.30m clear height (>= 2.10m)
+
+function toLocalX(gx) {
+  return +((gx - GRID_W * 0.5) * VS).toFixed(4);
+}
+function toLocalY(gy) {
+  return +(gy * VS).toFixed(4);
+}
+function toLocalZ(gz) {
+  return +((gz - GRID_D * 0.5) * VS).toFixed(4);
+}
+
+const STORY1_M = +((FLOOR2 - GRADE) * VS).toFixed(4); // 3.40m
+const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(4); // 3.00m
+
+export const facadePlan = Object.freeze({
+  a: A,
+  b: B,
+  c: C,
+  d: D,
+  mid: MID,
+  grade: GRADE,
+  plate: PLATE,
+  stories: 2,
+  floors: 2,
+});
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  stories: 2,
+  floors: 2,
+  storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
+  doorClearanceMeters: Object.freeze({
+    width: +(DOOR_W_CELLS * VS).toFixed(4),
+    height: +(DOOR_H_CELLS * VS).toFixed(4),
+  }),
+  doorBaseY: 0,
+  door: Object.freeze({
+    cellX: DOOR_CX,
+    cellY: GRADE,
+    cellZ: D,
+    widthCells: DOOR_W_CELLS,
+    heightCells: DOOR_H_CELLS,
+  }),
+  footprintMeters: Object.freeze([
+    +((B - A - 6) * VS).toFixed(4),
+    +((D - C - 6) * VS).toFixed(4),
+  ]),
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'granary_north_main_hall',
+      name: '风车农庄北翼谷仓主厅',
+      floor: 0,
+      floorY: 0,
+      ceilingM: STORY1_M,
+      kind: 'granary_main_hall',
+    }),
+    Object.freeze({
+      id: 'lwing_south_loading_bay',
+      name: '西L翼谷物装卸前厅',
+      floor: 0,
+      floorY: 0,
+      ceilingM: STORY1_M,
+      kind: 'granary_loading_bay',
+    }),
+    Object.freeze({
+      id: 'windmill_tower_octagonal_millroom',
+      name: '八角石砌风车塔底层石磨室',
+      floor: 0,
+      floorY: 0,
+      ceilingM: STORY1_M,
+      kind: 'windmill_millroom',
+    }),
+    Object.freeze({
+      id: 'granary_upper_drying_loft',
+      name: '二层木构干粮储藏阁楼',
+      floor: 1,
+      floorY: STORY1_M,
+      ceilingM: STORY2_M,
+      kind: 'granary_drying_loft',
+    }),
+  ]),
+  doors: Object.freeze([
+    Object.freeze({
+      id: 'granary_main_loading_door',
+      face: 'south',
+      floor: 0,
+      clearWidthMeters: +(DOOR_W_CELLS * VS).toFixed(4),
+      clearHeightMeters: +(DOOR_H_CELLS * VS).toFixed(4),
+    }),
+    Object.freeze({
+      id: 'lwing_courtyard_mill_door',
+      face: 'east',
+      floor: 0,
+      clearWidthMeters: +(COURT_DOOR_W_CELLS * VS).toFixed(4),
+      clearHeightMeters: +(COURT_DOOR_H_CELLS * VS).toFixed(4),
+    }),
+  ]),
+});
+
+// Real named kinetic node keys (100% bound to object3D buffers/children, kineticParts, and atomicSpec)
+const ROTOR_NODE = 'windmill_farmstead_sail_rotor';
+const HOIST_NODE = 'windmill_farmstead_grain_hoist';
+
+// Windmill sail rotor hub on South side of domed cap (gx = TOWER_CX, gy = 102, gz = TOWER_CZ + 17)
+const ROTOR_PIVOT_X = toLocalX(TOWER_CX);
+const ROTOR_PIVOT_Y = toLocalY(102);
+const ROTOR_PIVOT_Z = toLocalZ(TOWER_CZ + 17);
+
+// Granary loft pulley hoist beam projecting from South L-wing gable (gx = DOOR_CX, gy = 67, gz = D + 1)
+const HOIST_PIVOT_X = toLocalX(DOOR_CX);
+const HOIST_PIVOT_Y = toLocalY(67);
+const HOIST_PIVOT_Z = toLocalZ(D + 1);
+
+function makeSocketPose(x, y, z, yaw = 0) {
+  return Object.freeze({
+    position: Object.freeze({ x: +x.toFixed(4), y: +y.toFixed(4), z: +z.toFixed(4) }),
+    yaw,
+  });
+}
+
+const INTERACTION_SOCKETS = Object.freeze([
+  Object.freeze({
+    id: 'sock_windmill_sail_rotor',
+    kind: 'control',
+    label: '操控风车叶轮制动闸',
+    part: ROTOR_NODE,
+    approachLocal: makeSocketPose(toLocalX(TOWER_CX), 0, toLocalZ(TOWER_CZ + 25), Math.PI),
+    contactLocal: makeSocketPose(toLocalX(TOWER_CX), 1.3, toLocalZ(TOWER_CZ + 20), Math.PI),
+    exitLocal: makeSocketPose(toLocalX(TOWER_CX), 0, toLocalZ(TOWER_CZ + 28), 0),
+  }),
+  Object.freeze({
+    id: 'sock_granary_grain_hoist',
+    kind: 'control',
+    label: '操作谷仓山墙吊袋滑车',
+    part: HOIST_NODE,
+    approachLocal: makeSocketPose(toLocalX(DOOR_CX + 12), 0, toLocalZ(D + 10), Math.PI),
+    contactLocal: makeSocketPose(toLocalX(DOOR_CX + 10), 1.3, toLocalZ(D + 4), Math.PI),
+    exitLocal: makeSocketPose(toLocalX(DOOR_CX + 12), 0, toLocalZ(D + 13), 0),
+  }),
+  Object.freeze({
+    id: 'sock_granary_main_entrance',
+    kind: 'door',
+    label: '进入风车谷仓南翼装卸大门',
+    approachLocal: makeSocketPose(toLocalX(DOOR_CX), 0, toLocalZ(D + 10), Math.PI),
+    contactLocal: makeSocketPose(toLocalX(DOOR_CX), 0, toLocalZ(D), Math.PI),
+    exitLocal: makeSocketPose(toLocalX(DOOR_CX), 0, toLocalZ(D - 10), Math.PI),
+  }),
+  Object.freeze({
+    id: 'sock_courtyard_mill_door',
+    kind: 'door',
+    label: '穿过农庄中庭侧门',
+    approachLocal: makeSocketPose(toLocalX(W_EAST + 10), 0, toLocalZ(COURT_DOOR_CZ), -Math.PI * 0.5),
+    contactLocal: makeSocketPose(toLocalX(W_EAST), 0, toLocalZ(COURT_DOOR_CZ), -Math.PI * 0.5),
+    exitLocal: makeSocketPose(toLocalX(W_EAST - 10), 0, toLocalZ(COURT_DOOR_CZ), -Math.PI * 0.5),
+  }),
+  Object.freeze({
+    id: 'sock_farmstead_ledger_plaque',
+    kind: 'text',
+    label: '阅读金穗谷仓磨坊告示牌',
+    approachLocal: makeSocketPose(toLocalX(DOOR_CX - 14), 0, toLocalZ(D + 9), Math.PI),
+    contactLocal: makeSocketPose(toLocalX(DOOR_CX - 14), 1.45, toLocalZ(D + 2), Math.PI),
+    exitLocal: makeSocketPose(toLocalX(DOOR_CX - 14), 0, toLocalZ(D + 12), 0),
+  }),
+  Object.freeze({
+    id: 'sock_millstone_grinding_station',
+    kind: 'station',
+    label: '使用风车石磨脱壳工位',
+    approachLocal: makeSocketPose(toLocalX(TOWER_CX - 12), 0, toLocalZ(TOWER_CZ), 0),
+    contactLocal: makeSocketPose(toLocalX(TOWER_CX - 6), 0, toLocalZ(TOWER_CZ), 0),
+    exitLocal: makeSocketPose(toLocalX(TOWER_CX - 14), 0, toLocalZ(TOWER_CZ), Math.PI),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  entryId,
+  stories: 2,
+  floors: 2,
+  isPureEmptyShell: true,
+  interactionSockets: INTERACTION_SOCKETS,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'windmill_sail_rotor_control',
+      kind: 'control',
+      socket: 'sock_windmill_sail_rotor',
+      node: ROTOR_NODE,
+      at: Object.freeze([ROTOR_PIVOT_X, ROTOR_PIVOT_Y, ROTOR_PIVOT_Z]),
+    }),
+    Object.freeze({
+      id: 'granary_hoist_control',
+      kind: 'control',
+      socket: 'sock_granary_grain_hoist',
+      node: HOIST_NODE,
+      at: Object.freeze([HOIST_PIVOT_X, HOIST_PIVOT_Y, HOIST_PIVOT_Z]),
+    }),
+    Object.freeze({
+      id: 'granary_main_entrance',
+      kind: 'door',
+      socket: 'sock_granary_main_entrance',
+      at: Object.freeze([toLocalX(DOOR_CX), 0, toLocalZ(D)]),
+    }),
+    Object.freeze({
+      id: 'courtyard_mill_door',
+      kind: 'door',
+      socket: 'sock_courtyard_mill_door',
+      at: Object.freeze([toLocalX(W_EAST), 0, toLocalZ(COURT_DOOR_CZ)]),
+    }),
+    Object.freeze({
+      id: 'farmstead_ledger_plaque',
+      kind: 'text',
+      socket: 'sock_farmstead_ledger_plaque',
+      at: Object.freeze([toLocalX(DOOR_CX - 14), 1.45, toLocalZ(D + 2)]),
+    }),
+    Object.freeze({
+      id: 'millstone_grinding_station',
+      kind: 'station',
+      domain: 'milling',
+      socket: 'sock_millstone_grinding_station',
+      at: Object.freeze([toLocalX(TOWER_CX - 6), 0, toLocalZ(TOWER_CZ)]),
+    }),
+  ]),
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  name: '金穗风车谷仓L翼农庄',
+  nameEn: 'Golden-Ear Windmill Granary L-Wing Farmstead',
+  pack: 'pack_c1_buildings_rural_massing',
+  buildingRole: 'windmill_granary_farmstead',
+  massingTopology: 'L_wing',
+  stories: 2,
+  floors: 2,
+  groundOffsetY: 0,
+  voxelSizeMeters: VS,
+  dimensionsM: Object.freeze({
+    width: +(GRID_W * VS).toFixed(2),
+    height: +(GRID_H * VS).toFixed(2),
+    depth: +(GRID_D * VS).toFixed(2),
+  }),
+  doorClearanceM: Object.freeze({
+    width: +(DOOR_W_CELLS * VS).toFixed(2),
+    height: +(DOOR_H_CELLS * VS).toFixed(2),
+  }),
+  facadePlan,
+  interiorMeta,
+  furnishingMeta,
+  atomicSpec,
+});
+
+// Rural Morning-Star palette (warm limestone, cream plaster, seasoned oak, weathered shingles, canvas)
+const PAL = Object.freeze({
+  plinthStone: 0x6f6c64,
+  fieldStoneA: 0x9b9282,
+  fieldStoneB: 0x8a8171,
+  quoinStone: 0xb1a795,
+  plasterMain: 0xdccfba,
+  plasterWarm: 0xd1c2a9,
+  oakDark: 0x4f3827,
+  oakMid: 0x6a4b33,
+  oakLight: 0x856243,
+  shingleMain: 0x5c4637,
+  shingleRidge: 0x433328,
+  capShingle: 0x4e3c30,
+  ironDark: 0x35393e,
+  copperTrim: 0x6e8b7d,
+  sailWood: 0x765336,
+  sailCanvas: 0xe6dcc5,
+  hoistRope: 0x9c8258,
+  floorStone: 0x7b766c,
+  loftPlank: 0x7c5a3c,
+});
+
+/**
+ * Helper: test if (gx, gz) is inside an octagon centered at (cx, cz) with apothem r.
+ */
+function inOctagon(gx, gz, cx, cz, r) {
+  const dx = Math.abs(gx - cx);
+  const dz = Math.abs(gz - cz);
+  return dx <= r && dz <= r && (dx + dz) <= Math.floor(r * 1.414);
+}
+
+/**
+ * Carve a recessed timber-framed window opening on a North/South wall.
+ */
+function carveWindowNS(g, cx, y0, y1, wallZ, halfW, matTimber, matSill) {
+  g.clearBox(cx - halfW, y0, wallZ - 3, cx + halfW, y1, wallZ + 3);
+  g.box(cx - halfW - 1, y0 - 1, wallZ - 1, cx + halfW + 1, y0, wallZ + 2, matSill);
+  g.box(cx - halfW - 1, y1, wallZ - 1, cx + halfW + 1, y1 + 1, wallZ + 2, matTimber);
+  g.box(cx - halfW - 1, y0, wallZ - 1, cx - halfW, y1, wallZ + 1, matTimber);
+  g.box(cx + halfW, y0, wallZ - 1, cx + halfW + 1, y1, wallZ + 1, matTimber);
+  // Central vertical mullion & transom bar
+  g.box(cx, y0 + 1, wallZ, cx, y1 - 1, wallZ, matTimber);
+  const midY = Math.floor((y0 + y1) / 2);
+  g.box(cx - halfW + 1, midY, wallZ, cx + halfW - 1, midY, wallZ, matTimber);
+}
+
+/**
+ * Carve a recessed timber-framed window opening on an East/West wall.
+ */
+function carveWindowEW(g, wallX, y0, y1, cz, halfW, matTimber, matSill) {
+  g.clearBox(wallX - 3, y0, cz - halfW, wallX + 3, y1, cz + halfW);
+  g.box(wallX - 1, y0 - 1, cz - halfW - 1, wallX + 2, y0, cz + halfW + 1, matSill);
+  g.box(wallX - 1, y1, cz - halfW - 1, wallX + 2, y1 + 1, cz + halfW + 1, matTimber);
+  g.box(wallX - 1, y0, cz - halfW - 1, wallX + 1, y1, cz - halfW, matTimber);
+  g.box(wallX - 1, y0, cz + halfW, wallX + 1, y1, cz + halfW + 1, matTimber);
+  g.box(wallX, y0 + 1, cz, wallX, y1 - 1, cz, matTimber);
+  const midY = Math.floor((y0 + y1) / 2);
+  g.box(wallX, midY, cz - halfW + 1, wallX, midY, cz + halfW - 1, matTimber);
+}
+
+/**
+ * Lazy builder for `c1_rural_windmill_granary_l_farmstead`.
+ */
+export function build(id = entryId, ctx = {}) {
+  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, {
+    voxelSizeMeters: VS,
+    defaultRoughness: 0.86,
+  });
+
+  // Horizontal-only course banding for crisp stone & plaster while preserving greedy face-merging
+  const fieldStoneBand = (_x, y, _z) => (Math.floor(y / 4) % 2 === 0 ? PAL.fieldStoneA : PAL.fieldStoneB);
+  const plasterBand = (_x, y, _z) => (Math.floor(y / 6) % 2 === 0 ? PAL.plasterMain : PAL.plasterWarm);
+  const quoinAshlar = paint('ashlar', PAL.quoinStone);
+  const ironMetal = paint('metal', PAL.ironDark);
+
+  // =========================================================================
+  // 1. FLUSH GROUND PLINTH & WALKABLE FLOORS (Y = 0..1)
+  // =========================================================================
+  // North horizontal granary bar floor slab
+  g.box(A, 0, C, B, 1, D_MAIN, PAL.floorStone);
+  // South-West L-wing floor slab
+  g.box(A, 0, D_MAIN, W_EAST, 1, D, PAL.floorStone);
+  // Grounded stone threshold aprons at both doorways (Y = 0 only, flush with ground)
+  g.box(DOOR_CX - 12, 0, D, DOOR_CX + 12, 0, D + 8, PAL.plinthStone);
+  g.box(W_EAST, 0, COURT_DOOR_CZ - 10, W_EAST + 8, 0, COURT_DOOR_CZ + 10, PAL.plinthStone);
+  // Stone base apron connecting courtyard to octagonal windmill tower
+  g.box(W_EAST, 0, D_MAIN, B - 4, 0, D - 2, PAL.plinthStone);
+
+  // =========================================================================
+  // 2. NORTH GRANARY WING (2 STORIES: GROUND STONE + UPPER HALF-TIMBER)
+  // =========================================================================
+  const T = 3; // 300mm thick exterior masonry walls
+  // Ground story perimeter walls (y = 1..FLOOR2)
+  g.box(A, 1, C, B, FLOOR2, C + T, fieldStoneBand); // North wall
+  g.box(A, 1, D_MAIN - T, B, FLOOR2, D_MAIN, fieldStoneBand); // South wall
+  g.box(A, 1, C, A + T, FLOOR2, D_MAIN, fieldStoneBand); // West wall
+  g.box(B - T, 1, C, B, FLOOR2, D_MAIN, fieldStoneBand); // East wall
+
+  // Ground plinth skirt around north wing
+  g.box(A - 1, 0, C - 1, B + 1, 5, C + 1, PAL.plinthStone);
+  g.box(A - 1, 0, D_MAIN - 1, B + 1, 5, D_MAIN + 1, PAL.plinthStone);
+  g.box(A - 1, 0, C - 1, A + 1, 5, D_MAIN + 1, PAL.plinthStone);
+  g.box(B - 1, 0, C - 1, B + 1, 5, D_MAIN + 1, PAL.plinthStone);
+
+  // Corner quoins on North wing ground floor
+  for (let y = 2; y < FLOOR2; y += 6) {
+    g.box(A - 1, y, C - 1, A + 3, y + 3, C + 3, quoinAshlar);
+    g.box(B - 3, y, C - 1, B + 1, y + 3, C + 3, quoinAshlar);
+    g.box(B - 3, y, D_MAIN - 3, B + 1, y + 3, D_MAIN + 1, quoinAshlar);
+  }
+
+  // Heavy oak belt-course beam at FLOOR2 (y = 33..35)
+  g.box(A - 1, FLOOR2 - 1, C - 1, B + 1, FLOOR2 + 1, D_MAIN + 1, PAL.oakDark);
+  // Hollow interior of North wing ground & upper floor, leaving pure empty loft slab
+  g.clearBox(A + T + 1, 2, C + T + 1, B - T - 1, FLOOR2 - 1, D_MAIN - T - 1);
+  // Second floor timber deck (y = 33..34)
+  g.box(A + T, FLOOR2 - 1, C + T, B - T, FLOOR2, D_MAIN - T, PAL.loftPlank);
+
+  // Second story half-timbered perimeter walls (y = FLOOR2+1..PLATE)
+  g.box(A, FLOOR2 + 1, C, B, PLATE, C + T, plasterBand);
+  g.box(A, FLOOR2 + 1, D_MAIN - T, B, PLATE, D_MAIN, plasterBand);
+  g.box(A, FLOOR2 + 1, C, A + T, PLATE, D_MAIN, plasterBand);
+  g.box(B - T, FLOOR2 + 1, C, B, PLATE, D_MAIN, plasterBand);
+  g.clearBox(A + T + 1, FLOOR2 + 1, C + T + 1, B - T - 1, PLATE + 14, D_MAIN - T - 1);
+
+  // Half-timber vertical posts & top eave plate on North wing
+  g.box(A - 1, PLATE - 1, C - 1, B + 1, PLATE + 1, C + 2, PAL.oakDark);
+  g.box(A - 1, PLATE - 1, D_MAIN - 2, B + 1, PLATE + 1, D_MAIN + 1, PAL.oakDark);
+  g.box(A - 1, PLATE - 1, C - 1, A + 2, PLATE + 1, D_MAIN + 1, PAL.oakDark);
+  g.box(B - 2, PLATE - 1, C - 1, B + 1, PLATE + 1, D_MAIN + 1, PAL.oakDark);
+  for (let gx = A; gx <= B; gx += 20) {
+    g.box(gx - 1, FLOOR2 + 1, C - 1, gx + 1, PLATE, C + 1, PAL.oakMid);
+    g.box(gx - 1, FLOOR2 + 1, D_MAIN - 1, gx + 1, PLATE, D_MAIN + 1, PAL.oakMid);
+  }
+  for (let gz = C; gz <= D_MAIN; gz += 16) {
+    g.box(A - 1, FLOOR2 + 1, gz - 1, A + 1, PLATE, gz + 1, PAL.oakMid);
+    g.box(B - 1, FLOOR2 + 1, gz - 1, B + 1, PLATE, gz + 1, PAL.oakMid);
+  }
+
+  // =========================================================================
+  // 3. SOUTH-WEST L-WING LOADING BARN (2 STORIES, INTERSECTING NORTH WING)
+  // =========================================================================
+  // Ground story perimeter walls (y = 1..FLOOR2)
+  g.box(A, 1, D_MAIN, A + T, FLOOR2, D, fieldStoneBand); // West wall
+  g.box(W_EAST - T, 1, D_MAIN, W_EAST, FLOOR2, D, fieldStoneBand); // East courtyard wall
+  g.box(A, 1, D - T, W_EAST, FLOOR2, D, fieldStoneBand); // South loading facade
+
+  // Plinth skirt on L-wing
+  g.box(A - 1, 0, D_MAIN, A + 1, 5, D + 1, PAL.plinthStone);
+  g.box(W_EAST - 1, 0, D_MAIN, W_EAST + 1, 5, D + 1, PAL.plinthStone);
+  g.box(A - 1, 0, D - 1, W_EAST + 1, 5, D + 1, PAL.plinthStone);
+
+  // Corner quoins on L-wing South corners
+  for (let y = 2; y < FLOOR2; y += 6) {
+    g.box(A - 1, y, D - 3, A + 3, y + 3, D + 1, quoinAshlar);
+    g.box(W_EAST - 3, y, D - 3, W_EAST + 1, y + 3, D + 1, quoinAshlar);
+  }
+
+  // Belt course & upper loft deck for L-wing
+  g.box(A - 1, FLOOR2 - 1, D_MAIN - 1, W_EAST + 1, FLOOR2 + 1, D + 1, PAL.oakDark);
+  g.clearBox(A + T + 1, 2, D_MAIN - T - 1, W_EAST - T - 1, FLOOR2 - 1, D - T - 1);
+  g.box(A + T, FLOOR2 - 1, D_MAIN - T, W_EAST - T, FLOOR2, D - T, PAL.loftPlank);
+
+  // Second story half-timber walls for L-wing (y = FLOOR2+1..PLATE)
+  g.box(A, FLOOR2 + 1, D_MAIN, A + T, PLATE, D, plasterBand);
+  g.box(W_EAST - T, FLOOR2 + 1, D_MAIN, W_EAST, PLATE, D, plasterBand);
+  g.box(A, FLOOR2 + 1, D - T, W_EAST, PLATE, D, plasterBand);
+  // Open interior archway between North wing and West L-wing on both floors
+  g.clearBox(A + T + 2, 2, D_MAIN - T - 2, W_EAST - T - 2, FLOOR2 - 2, D_MAIN + 2);
+  g.clearBox(A + T + 2, FLOOR2 + 1, D_MAIN - T - 2, W_EAST - T - 2, PLATE - 2, D_MAIN + 2);
+  g.clearBox(A + T + 1, FLOOR2 + 1, D_MAIN, W_EAST - T - 1, PLATE + 12, D - T - 1);
+
+  // Half-timber posts & eave plates on L-wing
+  g.box(A - 1, PLATE - 1, D_MAIN, A + 2, PLATE + 1, D + 1, PAL.oakDark);
+  g.box(W_EAST - 2, PLATE - 1, D_MAIN, W_EAST + 1, PLATE + 1, D + 1, PAL.oakDark);
+  g.box(A - 1, PLATE - 1, D - 2, W_EAST + 1, PLATE + 1, D + 1, PAL.oakDark);
+  for (let gx = A; gx <= W_EAST; gx += 18) {
+    g.box(gx - 1, FLOOR2 + 1, D - 1, gx + 1, PLATE, D + 1, PAL.oakMid);
+  }
+  for (let gz = D_MAIN; gz <= D; gz += 15) {
+    g.box(A - 1, FLOOR2 + 1, gz - 1, A + 1, PLATE, gz + 1, PAL.oakMid);
+    g.box(W_EAST - 1, FLOOR2 + 1, gz - 1, W_EAST + 1, PLATE, gz + 1, PAL.oakMid);
+  }
+
+  // =========================================================================
+  // 4. INTERSECTING PITCHED SHINGLE ROOFS (NORTH BAR + L-WING GABLE)
+  // =========================================================================
+  const NORTH_ROOF_MID_Z = Math.floor((C + D_MAIN) / 2); // 41
+  const NORTH_HALF_SPAN = Math.floor((D_MAIN - C) / 2) + 4; // 29
+  for (let step = 0; step <= NORTH_HALF_SPAN; step++) {
+    const ry = PLATE + Math.floor(step * 0.92);
+    const zN = C - 4 + step;
+    const zS = D_MAIN + 4 - step;
+    if (zN > zS) break;
+    // Shingle slope planks
+    g.box(A - 4, ry, zN, B + 4, ry + 2, zN + 2, PAL.shingleMain);
+    g.box(A - 4, ry, zS - 2, B + 4, ry + 2, zS, PAL.shingleMain);
+    // East & West gable infill walls
+    if (step >= 4 && zN + 2 < zS - 2) {
+      g.box(A, ry, zN + 2, A + T, ry + 1, zS - 2, plasterBand);
+      g.box(B - T, ry, zN + 2, B, ry + 1, zS - 2, plasterBand);
+    }
+  }
+  // North barn ridge beam
+  const NORTH_RIDGE_Y = PLATE + Math.floor(NORTH_HALF_SPAN * 0.92);
+  g.box(A - 5, NORTH_RIDGE_Y, NORTH_ROOF_MID_Z - 1, B + 5, NORTH_RIDGE_Y + 3, NORTH_ROOF_MID_Z + 1, PAL.shingleRidge);
+
+  // West L-Wing North-South Pitched Gable Roof (running gz = NORTH_ROOF_MID_Z..D+4)
+  const LWING_MID_X = Math.floor((A + W_EAST) / 2); // 42
+  const LWING_HALF_SPAN = Math.floor((W_EAST - A) / 2) + 4; // 32
+  for (let step = 0; step <= LWING_HALF_SPAN; step++) {
+    const ry = PLATE + Math.floor(step * 0.85);
+    const xW = A - 4 + step;
+    const xE = W_EAST + 4 - step;
+    if (xW > xE) break;
+    g.box(xW, ry, NORTH_ROOF_MID_Z, xW + 2, ry + 2, D + 4, PAL.shingleMain);
+    g.box(xE - 2, ry, NORTH_ROOF_MID_Z, xE, ry + 2, D + 4, PAL.shingleMain);
+    // South gable infill wall
+    if (step >= 4 && xW + 2 < xE - 2) {
+      g.box(xW + 2, ry, D - T, xE - 2, ry + 1, D, plasterBand);
+    }
+  }
+  const LWING_RIDGE_Y = PLATE + Math.floor(LWING_HALF_SPAN * 0.85);
+  g.box(LWING_MID_X - 1, LWING_RIDGE_Y, NORTH_ROOF_MID_Z, LWING_MID_X + 1, LWING_RIDGE_Y + 3, D + 5, PAL.shingleRidge);
+
+  // Keep both upper loft interiors clear beneath the pitched roofs
+  g.clearBox(A + T + 1, FLOOR2 + 1, C + T + 1, B - T - 1, PLATE - 1, D_MAIN - T - 1);
+  g.clearBox(A + T + 1, FLOOR2 + 1, D_MAIN - T - 1, W_EAST - T - 1, PLATE - 1, D - T - 1);
+
+  // =========================================================================
+  // 5. TAPERED OCTAGONAL STONE WINDMILL TOWER + TIMBER GALLERY + DOMED CAP
+  // =========================================================================
+  for (let gy = 0; gy <= TOWER_CAP_Y; gy++) {
+    const t = gy / TOWER_CAP_Y;
+    const rOuter = Math.round(20 - t * 5); // Tapers from 2.0m radius to 1.5m radius
+    const rInner = Math.max(8, rOuter - 3);
+    const wallColor = gy <= 5
+      ? PAL.plinthStone
+      : (Math.floor(gy / 5) % 2 === 0 ? PAL.fieldStoneA : PAL.fieldStoneB);
+
+    for (let gx = TOWER_CX - rOuter; gx <= TOWER_CX + rOuter; gx++) {
+      for (let gz = TOWER_CZ - rOuter; gz <= TOWER_CZ + rOuter; gz++) {
+        if (!inOctagon(gx, gz, TOWER_CX, TOWER_CZ, rOuter)) continue;
+        if (gy === 0 || gy === 1) {
+          g.set(gx, gy, gz, PAL.floorStone);
+        } else if (!inOctagon(gx, gz, TOWER_CX, TOWER_CZ, rInner)) {
+          g.set(gx, gy, gz, wallColor);
+        }
+      }
+    }
+  }
+
+  // Timber structural ring beams on the octagonal windmill tower
+  for (const ringY of [34, 56, 76, TOWER_CAP_Y - 1]) {
+    const t = ringY / TOWER_CAP_Y;
+    const rRing = Math.round(20 - t * 5) + 1;
+    for (let gx = TOWER_CX - rRing; gx <= TOWER_CX + rRing; gx++) {
+      for (let gz = TOWER_CZ - rRing; gz <= TOWER_CZ + rRing; gz++) {
+        if (inOctagon(gx, gz, TOWER_CX, TOWER_CZ, rRing) && !inOctagon(gx, gz, TOWER_CX, TOWER_CZ, rRing - 2)) {
+          g.set(gx, ringY, gz, PAL.oakDark);
+          g.set(gx, ringY + 1, gz, PAL.oakDark);
+        }
+      }
+    }
+  }
+
+  // Cantilevered octagonal timber gallery walkway around the tower (y = 55..63)
+  const GAL_R_OUT = 22;
+  const GAL_R_IN = 16;
+  for (let gx = TOWER_CX - GAL_R_OUT; gx <= TOWER_CX + GAL_R_OUT; gx++) {
+    for (let gz = TOWER_CZ - GAL_R_OUT; gz <= TOWER_CZ + GAL_R_OUT; gz++) {
+      if (!inOctagon(gx, gz, TOWER_CX, TOWER_CZ, GAL_R_OUT)) continue;
+      if (inOctagon(gx, gz, TOWER_CX, TOWER_CZ, GAL_R_IN)) continue;
+      g.set(gx, 55, gz, PAL.oakMid);
+      g.set(gx, 56, gz, PAL.oakLight);
+      // Outer parapet rail ring
+      if (!inOctagon(gx, gz, TOWER_CX, TOWER_CZ, GAL_R_OUT - 1)) {
+        g.set(gx, 62, gz, PAL.oakDark);
+        if ((gx + gz) % 4 === 0) {
+          for (let py = 57; py <= 61; py++) g.set(gx, py, gz, PAL.oakMid);
+        }
+      }
+    }
+  }
+
+  // Vaulted stone connecting passage joining North granary hall to Octagonal windmill millroom
+  g.box(TOWER_CX - 10, 0, D_MAIN - 2, TOWER_CX + 10, 1, TOWER_CZ - 14, PAL.floorStone);
+  g.box(TOWER_CX - 10, 1, D_MAIN - 2, TOWER_CX - 7, 32, TOWER_CZ - 14, fieldStoneBand);
+  g.box(TOWER_CX + 7, 1, D_MAIN - 2, TOWER_CX + 10, 32, TOWER_CZ - 14, fieldStoneBand);
+  g.box(TOWER_CX - 10, 30, D_MAIN - 2, TOWER_CX + 10, 34, TOWER_CZ - 14, PAL.oakDark);
+  // Carve wide unobstructed connecting archway from North granary into windmill millroom
+  g.clearBox(TOWER_CX - 6, 2, D_MAIN - 6, TOWER_CX + 6, 26, TOWER_CZ - 6);
+
+  // Rotating domed timber windmill cap (y = TOWER_CAP_Y..116)
+  for (let gy = TOWER_CAP_Y; gy <= 116; gy++) {
+    const dt = (gy - TOWER_CAP_Y) / 22;
+    const rCap = Math.max(2, Math.round(16 * Math.cos(dt * Math.PI * 0.46)));
+    for (let gx = TOWER_CX - rCap; gx <= TOWER_CX + rCap; gx++) {
+      for (let gz = TOWER_CZ - rCap; gz <= TOWER_CZ + rCap; gz++) {
+        if (inOctagon(gx, gz, TOWER_CX, TOWER_CZ, rCap)) {
+          g.set(gx, gy, gz, gy === TOWER_CAP_Y ? PAL.oakDark : PAL.capShingle);
+        }
+      }
+    }
+  }
+  // Cap rear tailpole brace (facing North) & wrought-iron weathervane finial
+  g.box(TOWER_CX - 1, 98, TOWER_CZ - 21, TOWER_CX + 1, 100, TOWER_CZ - 14, PAL.oakMid);
+  g.box(TOWER_CX - 1, 116, TOWER_CZ - 1, TOWER_CX + 1, 125, TOWER_CZ + 1, ironMetal);
+  g.box(TOWER_CX - 4, 122, TOWER_CZ, TOWER_CX + 4, 123, TOWER_CZ, PAL.copperTrim);
+  // Axle housing boss protruding South from windmill cap
+  g.box(TOWER_CX - 2, 100, TOWER_CZ + 12, TOWER_CX + 2, 104, TOWER_CZ + 16, PAL.oakDark);
+
+  // =========================================================================
+  // 6. REAL NAMED MOVABLE SUBMESHES (100% BOUND TO object3D & kineticParts)
+  // =========================================================================
+  // (A) `windmill_farmstead_sail_rotor` — 4-blade timber-lattice & canvas windmill rotor
+  // Hub at (TOWER_CX = 108, gy = 102, gz = TOWER_CZ + 17 = 107), blade span = 34 cells (3.4m)
+  // Lowest blade tip reaches y = 102 - 34 = 68 (6.8m above ground), safely clearing courtyard!
+  const HUB_Y = 102;
+  const HUB_Z = TOWER_CZ + 17; // 107
+  g.box(TOWER_CX - 2, HUB_Y - 2, HUB_Z - 1, TOWER_CX + 2, HUB_Y + 2, HUB_Z + 2, PAL.oakDark, ROTOR_NODE);
+
+  // Vertical Up & Down blades (wooden spar + linen canvas lattice sail)
+  g.box(TOWER_CX - 1, HUB_Y + 2, HUB_Z, TOWER_CX + 1, HUB_Y + 34, HUB_Z + 1, PAL.sailWood, ROTOR_NODE);
+  g.box(TOWER_CX + 2, HUB_Y + 8, HUB_Z, TOWER_CX + 8, HUB_Y + 33, HUB_Z, PAL.sailCanvas, ROTOR_NODE);
+  g.box(TOWER_CX - 1, HUB_Y - 34, HUB_Z, TOWER_CX + 1, HUB_Y - 2, HUB_Z + 1, PAL.sailWood, ROTOR_NODE);
+  g.box(TOWER_CX - 8, HUB_Y - 33, HUB_Z, TOWER_CX - 2, HUB_Y - 8, HUB_Z, PAL.sailCanvas, ROTOR_NODE);
+
+  // Horizontal Left & Right blades (wooden spar + linen canvas lattice sail)
+  g.box(TOWER_CX + 2, HUB_Y - 1, HUB_Z, TOWER_CX + 34, HUB_Y + 1, HUB_Z + 1, PAL.sailWood, ROTOR_NODE);
+  g.box(TOWER_CX + 8, HUB_Y - 8, HUB_Z, TOWER_CX + 33, HUB_Y - 2, HUB_Z, PAL.sailCanvas, ROTOR_NODE);
+  g.box(TOWER_CX - 34, HUB_Y - 1, HUB_Z, TOWER_CX - 2, HUB_Y + 1, HUB_Z + 1, PAL.sailWood, ROTOR_NODE);
+  g.box(TOWER_CX - 33, HUB_Y + 2, HUB_Z, TOWER_CX - 8, HUB_Y + 8, HUB_Z, PAL.sailCanvas, ROTOR_NODE);
+
+  // (B) `windmill_farmstead_grain_hoist` — Cantilevered loft pulley hoist arm on South L-wing gable
+  // Pivot at (DOOR_CX = 42, gy = 67, gz = D + 1 = 113)
+  g.box(DOOR_CX - 1, 66, D, DOOR_CX + 1, 69, D + 11, PAL.oakDark, HOIST_NODE); // Main cantilevered oak beam
+  g.box(DOOR_CX - 1, 62, D + 1, DOOR_CX + 1, 66, D + 5, PAL.oakMid, HOIST_NODE); // Diagonal support knee
+  g.box(DOOR_CX - 2, 62, D + 8, DOOR_CX + 2, 66, D + 11, PAL.ironDark, HOIST_NODE); // Forged-iron pulley housing
+  g.box(DOOR_CX, 54, D + 9, DOOR_CX, 62, D + 10, PAL.hoistRope, HOIST_NODE); // Suspended hoist rope & hook
+
+  // =========================================================================
+  // 7. TRUE HOLLOWED UNOBSTRUCTED DOORWAYS & FOUR-SIDED RECESSED WINDOWS
+  // =========================================================================
+  // Main South L-Wing Granary Loading Portal (1.80m wide x 2.50m tall, zero obstruction)
+  const doorX0 = DOOR_CX - Math.floor(DOOR_W_CELLS / 2); // 33
+  const doorX1 = doorX0 + DOOR_W_CELLS - 1; // 50
+  g.clearBox(doorX0, 2, D - 6, doorX1, 1 + DOOR_H_CELLS, D + 6);
+  // Heavy oak jambs, lintel beam & carved timber arch trim
+  g.box(doorX0 - 2, 1, D - 2, doorX0 - 1, 2 + DOOR_H_CELLS, D + 2, PAL.oakDark);
+  g.box(doorX1 + 1, 1, D - 2, doorX1 + 2, 2 + DOOR_H_CELLS, D + 2, PAL.oakDark);
+  g.box(doorX0 - 3, 2 + DOOR_H_CELLS, D - 2, doorX1 + 3, 5 + DOOR_H_CELLS, D + 3, PAL.oakDark);
+  // Ledger notice plaque mounted beside main portal (matched to text port)
+  g.box(DOOR_CX - 17, 12, D, DOOR_CX - 11, 18, D + 2, PAL.oakMid);
+
+  // Secondary Courtyard Portal on L-Wing East Wall (1.40m wide x 2.30m tall, zero obstruction)
+  const courtZ0 = COURT_DOOR_CZ - Math.floor(COURT_DOOR_W_CELLS / 2); // 81
+  const courtZ1 = courtZ0 + COURT_DOOR_W_CELLS - 1; // 94
+  g.clearBox(W_EAST - 6, 2, courtZ0, W_EAST + 6, 1 + COURT_DOOR_H_CELLS, courtZ1);
+  g.box(W_EAST - 2, 1, courtZ0 - 2, W_EAST + 2, 2 + COURT_DOOR_H_CELLS, courtZ0 - 1, PAL.oakDark);
+  g.box(W_EAST - 2, 1, courtZ1 + 1, W_EAST + 2, 2 + COURT_DOOR_H_CELLS, courtZ1 + 2, PAL.oakDark);
+  g.box(W_EAST - 2, 2 + COURT_DOOR_H_CELLS, courtZ0 - 3, W_EAST + 3, 5 + COURT_DOOR_H_CELLS, courtZ1 + 3, PAL.oakDark);
+
+  // Upper South Loft Loading Shutter Opening (above main portal, below hoist arm)
+  g.clearBox(DOOR_CX - 6, FLOOR2 + 4, D - 4, DOOR_CX + 6, FLOOR2 + 22, D + 4);
+  g.box(DOOR_CX - 8, FLOOR2 + 3, D - 1, DOOR_CX - 7, FLOOR2 + 23, D + 2, PAL.oakDark);
+  g.box(DOOR_CX + 7, FLOOR2 + 3, D - 1, DOOR_CX + 8, FLOOR2 + 23, D + 2, PAL.oakDark);
+  g.box(DOOR_CX - 8, FLOOR2 + 23, D - 1, DOOR_CX + 8, FLOOR2 + 25, D + 2, PAL.oakDark);
+
+  // Four-sided deep-recessed timber mullion windows (strictly away from doorways)
+  // North facade (ground & upper)
+  carveWindowNS(g, 38, 12, 24, C, 5, PAL.oakDark, PAL.quoinStone);
+  carveWindowNS(g, 74, 12, 24, C, 5, PAL.oakDark, PAL.quoinStone);
+  carveWindowNS(g, 110, 12, 24, C, 5, PAL.oakDark, PAL.quoinStone);
+  carveWindowNS(g, 38, 42, 54, C, 5, PAL.oakDark, PAL.oakMid);
+  carveWindowNS(g, 74, 42, 54, C, 5, PAL.oakDark, PAL.oakMid);
+  carveWindowNS(g, 110, 42, 54, C, 5, PAL.oakDark, PAL.oakMid);
+
+  // West facade (ground & upper across North bar and L-wing)
+  carveWindowEW(g, A, 12, 24, 41, 5, PAL.oakDark, PAL.quoinStone);
+  carveWindowEW(g, A, 12, 24, 88, 5, PAL.oakDark, PAL.quoinStone);
+  carveWindowEW(g, A, 42, 54, 41, 5, PAL.oakDark, PAL.oakMid);
+  carveWindowEW(g, A, 42, 54, 88, 5, PAL.oakDark, PAL.oakMid);
+
+  // East facade (North bar ground & upper)
+  carveWindowEW(g, B, 12, 24, 41, 5, PAL.oakDark, PAL.quoinStone);
+  carveWindowEW(g, B, 42, 54, 41, 5, PAL.oakDark, PAL.oakMid);
+
+  // Small arched stone tower windows on Windmill Tower (South & East faces, upper level)
+  g.clearBox(TOWER_CX - 3, 66, TOWER_CZ + 11, TOWER_CX + 3, 76, TOWER_CZ + 20);
+  g.clearBox(TOWER_CX + 11, 66, TOWER_CZ - 3, TOWER_CX + 20, 76, TOWER_CZ + 3);
+
+  // =========================================================================
+  // 8. COMPLIANT GLASS PANES, CLOTH PARTS & KINETIC PARTS (STRICT SCHEMA)
+  // =========================================================================
+  const glassPanes = Object.freeze([
+    // North facade (6 panes)
+    Object.freeze({ position: Object.freeze([toLocalX(38), toLocalY(18), toLocalZ(C)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0x9eb8c4, opacity: 0.38 }),
+    Object.freeze({ position: Object.freeze([toLocalX(74), toLocalY(18), toLocalZ(C)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0x9eb8c4, opacity: 0.38 }),
+    Object.freeze({ position: Object.freeze([toLocalX(110), toLocalY(18), toLocalZ(C)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0x9eb8c4, opacity: 0.38 }),
+    Object.freeze({ position: Object.freeze([toLocalX(38), toLocalY(48), toLocalZ(C)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0x9eb8c4, opacity: 0.38 }),
+    Object.freeze({ position: Object.freeze([toLocalX(74), toLocalY(48), toLocalZ(C)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0x9eb8c4, opacity: 0.38 }),
+    Object.freeze({ position: Object.freeze([toLocalX(110), toLocalY(48), toLocalZ(C)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0x9eb8c4, opacity: 0.38 }),
+    // West facade (4 panes)
+    Object.freeze({ position: Object.freeze([toLocalX(A), toLocalY(18), toLocalZ(41)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: 0x9eb8c4, opacity: 0.38 }),
+    Object.freeze({ position: Object.freeze([toLocalX(A), toLocalY(18), toLocalZ(88)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: 0x9eb8c4, opacity: 0.38 }),
+    Object.freeze({ position: Object.freeze([toLocalX(A), toLocalY(48), toLocalZ(41)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: 0x9eb8c4, opacity: 0.38 }),
+    Object.freeze({ position: Object.freeze([toLocalX(A), toLocalY(48), toLocalZ(88)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: 0x9eb8c4, opacity: 0.38 }),
+    // East facade (2 panes)
+    Object.freeze({ position: Object.freeze([toLocalX(B), toLocalY(18), toLocalZ(41)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: 0x9eb8c4, opacity: 0.38 }),
+    Object.freeze({ position: Object.freeze([toLocalX(B), toLocalY(48), toLocalZ(41)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: 0x9eb8c4, opacity: 0.38 }),
+  ]);
+
+  const clothParts = Object.freeze([
+    // Harvest-gold farmstead banner flanking South loading facade
+    Object.freeze({
+      position: Object.freeze([toLocalX(DOOR_CX + 16), toLocalY(48), toLocalZ(D + 2)]),
+      size: Object.freeze([0.75, 1.65]),
+      rotation: Object.freeze([0, 0, 0]),
+      pin: 'top',
+      tint: 0xc89a3e,
+      amplitude: 0.11,
+      phase: 0.3,
+    }),
+    // Linen mill pennant hanging below windmill gallery on South-East side
+    Object.freeze({
+      position: Object.freeze([toLocalX(TOWER_CX + 14), toLocalY(50), toLocalZ(TOWER_CZ + 14)]),
+      size: Object.freeze([0.70, 1.50]),
+      rotation: Object.freeze([0, +(Math.PI * 0.25).toFixed(5), 0]),
+      pin: 'top',
+      tint: 0xd9ccb2,
+      amplitude: 0.12,
+      phase: 1.5,
+    }),
+  ]);
+
+  const kineticParts = Object.freeze([
+    Object.freeze({
+      node: ROTOR_NODE,
+      mode: 'rotate',
+      axis: Object.freeze([0, 0, 1]),
+      pivot: Object.freeze([ROTOR_PIVOT_X, ROTOR_PIVOT_Y, ROTOR_PIVOT_Z]),
+      amplitude: 6.2832,
+      speed: 0.45,
+    }),
+    Object.freeze({
+      node: HOIST_NODE,
+      mode: 'rotate',
+      axis: Object.freeze([0, 1, 0]),
+      pivot: Object.freeze([HOIST_PIVOT_X, HOIST_PIVOT_Y, HOIST_PIVOT_Z]),
+      amplitude: 0.42,
+      speed: 0.7,
+    }),
+  ]);
+
+  // Mandatory grid inspection hook
+  ctx.inspectGrid?.(g, 'root');
+  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
+
+  const handle = finish(id, g, effectiveCtx, {
+    roughness: 0.84,
+    metalness: 0.14,
+    groundOffsetY: 0,
+    facadePlan,
+    interiorMeta,
+    glassPanes,
+    clothParts,
+    kineticParts,
+  });
+
+  // Bind named submesh identifiers onto object3D buffers & children for 100% getObjectByName hit
+  if (Array.isArray(handle.object3D?.buffers)) {
+    for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
+      const buf = handle.object3D.buffers[i];
+      if (buf && (buf.materialKey === ROTOR_NODE || buf.materialKey === HOIST_NODE)) {
+        buf.name = buf.materialKey;
+        if (handle.object3D.children?.[i]) {
+          handle.object3D.children[i].name = buf.materialKey;
+        }
+      }
+    }
+  }
+
+  if (handle.object3D && typeof handle.object3D.getObjectByName !== 'function') {
+    handle.object3D.getObjectByName = function getObjectByName(name) {
+      if (!name) return undefined;
+      const walk = (node) => {
+        if (!node) return undefined;
+        if (node.name === name) return node;
+        if (Array.isArray(node.children)) {
+          for (const ch of node.children) {
+            const hit = walk(ch);
+            if (hit) return hit;
+          }
+        }
+        return undefined;
+      };
+      return walk(this);
+    };
+  }
+
+  handle.spec = spec;
+  handle.facadePlan = facadePlan;
+  handle.interiorMeta = interiorMeta;
+  handle.furnishingMeta = furnishingMeta;
+  handle.atomicSpec = atomicSpec;
+
+  return handle;
+}
+
+export default build;

@@ -1,0 +1,545 @@
+/**
+ * @file src/content/packs/monsters/b6_p2_crimson_miasma_carrion_roc.js
+ * S5 Phase 2 (Wave P2F05 / Seat neon02) standalone V3.2 giant raptor module:
+ * `c2_mon_crimson_miasma_carrion_roc` (pack_c2_monsters_isekai_ecology).
+ *
+ * V3.2 four-segment folded-wing giant raptor craft:
+ * - Four-segment articulated folded wings (`wing_{L,R}_shoulder` -> `_inner` ->
+ *   `_wrist` -> `_tip`) with continuous chord-filled camber panels sharing each
+ *   Z-hinge line, layered crimson dark coverts, and miasma-violet primary tips.
+ * - Continuous `axialProfile` + `loft` + `loftSocketPlug` avian torso, hunched
+ *   vulture-roc neck (`neck_0` -> `neck_1`), hooked iron-bone raptor beak with
+ *   `oralSculpt` oral cavity and articulated lower beak `jaw` (`oral: mouth.meta`),
+ *   plus 3-segment fanned tail plumage (`tail_0..2`).
+ * - Bipedal raptor legs (`leg_{L,R}_upper` -> `_lower` -> `foot_{L,R}`) with
+ *   calibrated `motionFit: { preset: 'humanoid', contacts: ['L', 'R'] }` grounded
+ *   cleanly at `y = 0` on both LOD0 and LOD1.
+ */
+
+import { rig } from '../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
+import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../contracts/validators.js';
+import { ArticulatedCreatureSculptBase } from '../../../registry/PolymorphicBaseClasses.js';
+
+export const ITEM_ID = 'c2_mon_crimson_miasma_carrion_roc';
+export const PACK_ID = 'pack_c2_monsters_isekai_ecology';
+export const VOXEL_SIZE_M = 0.022;
+
+export const motionProfile = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'perch',
+  strideHz: 1.24,
+  wingLag: 0.62,
+  glideRatio: 0.56,
+  tailLag: 0.68,
+  crestLag: 0.25,
+  breathHz: 0.36,
+  breath: 0.011,
+  sway: 0.046,
+  counter: 0.058,
+  curiosity: 0.14,
+  windup: 0.56,
+  strike: 0.20,
+  recovery: 0.62,
+});
+
+export const availableActions = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'prowl',
+  'backstep',
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'land',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_wing_gust',
+  'hit_flinch',
+  'stagger',
+  'roar',
+  'sleep',
+  'death',
+]);
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+// Foot pivots sit at y = 7 voxels (0.154m); flat raptor talon soles sit at global y = 0.
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -7 * VOXEL_SIZE_M, 4 * VOXEL_SIZE_M]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -7 * VOXEL_SIZE_M, 4 * VOXEL_SIZE_M]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([]),
+});
+
+const PALETTE = Object.freeze({
+  plumeDark: 0x3b1824,
+  plumeCrimson: 0x7e1f2d,
+  plumeRust: 0xa33238,
+  plumeRuff: 0x5c2434,
+  plumeBreast: 0x59212c,
+  miasmaDeep: 0x4c1d63,
+  miasmaTip: 0x8f3cb8,
+  miasmaGlow: 0xc26ce6,
+  skinBare: 0x9c3d46,
+  skinWrinkle: 0x6b2530,
+  beakBase: 0x4a3d42,
+  beakIron: 0x2b252a,
+  beakHook: 0x1a171c,
+  eyeAmber: 0xf7b933,
+  eyePupil: 0x140d12,
+  legScale: 0x6f5a46,
+  legDark: 0x47382c,
+  talonIvory: 0x221d20,
+  talonTip: 0x3d353a,
+  wingSpar: 0x4b1b26,
+  gum: 0x732434,
+  palate: 0x8f3445,
+  tongue: 0xc95566,
+});
+
+// Continuous raptor spine from tail fan tip (-86) through keeled breast to hooked beak tip (+94).
+const rocProfile = axialProfile([
+  [-86, 41, 3.0, 1.4],
+  [-68, 43, 6.2, 2.4],
+  [-48, 46, 7.6, 4.2],
+  [-28, 49, 10.2, 9.4],
+  [-12, 51, 13.8, 13.6],
+  [4, 54, 16.4, 16.8],
+  [20, 58, 17.6, 18.2],
+  [33, 64, 13.0, 13.8],
+  [46, 74, 8.8, 9.6],
+  [58, 83, 8.2, 8.8],
+  [66, 86, 9.6, 9.6],
+  [76, 85, 8.4, 8.0],
+  [85, 82, 5.8, 5.6],
+  [91, 79, 3.6, 3.8],
+  [94, 77, 2.2, 2.6],
+]);
+
+function shadeRocBody(x, y, z, v, u) {
+  // Hooked iron-bone raptor beak for z >= 76
+  if (z >= 76) {
+    if (z >= 88) return PALETTE.beakHook;
+    return v > 0.35 ? PALETTE.beakIron : PALETTE.beakBase;
+  }
+  // Bare wrinkled crimson carrion head & upper neck
+  if (z >= 52 && z < 76) {
+    return Math.floor((z + y) / 3) % 2 === 0 ? PALETTE.skinBare : PALETTE.skinWrinkle;
+  }
+  // Shaggy carrion ruff collar around lower neck base
+  if (z >= 26 && z < 52) {
+    if (v > 0.35 && Math.abs(u) > 0.4) return PALETTE.miasmaDeep;
+    return Math.floor((x + z) / 3) % 2 === 0 ? PALETTE.plumeRuff : PALETTE.plumeCrimson;
+  }
+  // Tail plumage fading into miasma-violet feather tips
+  if (z <= -36) {
+    if (z <= -72) return PALETTE.miasmaTip;
+    if (z <= -54) return Math.abs(u) > 0.55 ? PALETTE.miasmaDeep : PALETTE.plumeDark;
+    return PALETTE.plumeCrimson;
+  }
+  // Keeled breast and dark crimson back feathers
+  if (v < -0.45) return Math.floor(z / 5) % 2 === 0 ? PALETTE.plumeBreast : PALETTE.plumeDark;
+  if (v > 0.72 && Math.abs(u) < 0.35) return PALETTE.plumeDark;
+  return Math.floor((y + z * 0.5) / 5) % 3 === 0 ? PALETTE.plumeRust : PALETTE.plumeCrimson;
+}
+
+function buildFourFoldRaptorWing(part, s, side) {
+  const names = ['shoulder', 'inner', 'wrist', 'tip'];
+  const cuts = [14, 34, 58, 82, 108];
+  const chordAt = (u, along) =>
+    Math.floor(
+      Math.min(
+        13 + 1.2 * (u - 14),
+        5 + Math.pow(Math.max(0.02, 1 - (u - 14) / 98), 0.55) * (46 - 8 * Math.sin(Math.PI * along)),
+      ),
+    );
+  const ridge = (u) => 66 + Math.round(9 * Math.sin((u - 14) * 0.038));
+  const edge = (u) => 22 + Math.round(7 * Math.sin((u - 14) * 0.040) - 0.19 * (u - 14));
+
+  for (let i = 0; i < 4; i++) {
+    const start = cuts[i];
+    const end = cuts[i + 1];
+    const bonePrefix = `wing_${side}_`;
+    const parent = i === 0 ? 'torso' : `${bonePrefix}${names[i - 1]}`;
+    const xLo = s < 0 ? -end - 1 : start - 1;
+    const xHi = s < 0 ? 1 - start : end + 1;
+
+    part(
+      `${bonePrefix}${names[i]}`,
+      parent,
+      [s * start, ridge(start), edge(start)],
+      [xLo, 42, -40],
+      [xHi, 84, 34],
+      ({ point, rod }) => {
+        // Fill every chord across the span with shared Z-hinge lines and layered wing plumage
+        for (let u = start - 1; u <= end; u++) {
+          const along = (u - start) / (end - start);
+          const chord = chordAt(u, along);
+          const top = ridge(u);
+          const front = edge(u);
+          let previous = top;
+          // Slotted outer primary pinion feather notches on wing tip
+          const pinionNotch = i === 3 && (u % 4 === 0) ? 4 : 0;
+          const effChord = Math.max(4, chord - pinionNotch);
+
+          for (let z = 0; z <= effChord; z++) {
+            const camber = Math.max(0, Math.sin(Math.PI * along));
+            const y = top - camber * (4.2 * (z / effChord) + 2.6 * Math.sin((Math.PI * z) / effChord));
+            const ratio = z / effChord;
+            const tint =
+              z < 4
+                ? PALETTE.plumeRust
+                : ratio > 0.80
+                  ? (i >= 2 ? PALETTE.miasmaGlow : PALETTE.miasmaTip)
+                  : ratio > 0.56
+                    ? PALETTE.miasmaDeep
+                    : ratio > 0.30
+                      ? PALETTE.plumeCrimson
+                      : PALETTE.plumeDark;
+            const next = Math.round(y);
+            for (let j = Math.min(previous, next) - 1; j <= Math.max(previous, next); j++) {
+              point(s * u, j, front - z, tint);
+            }
+            previous = next;
+          }
+        }
+        // Leading feathered wing spar
+        rod(
+          [
+            [s * start, ridge(start), edge(start), 2.8],
+            [s * end, ridge(end), edge(end), 1.5],
+          ],
+          PALETTE.wingSpar,
+        );
+        // Secondary covert quill shaft along each hinge
+        const reach = chordAt(start, 0);
+        rod(
+          [
+            [s * start, ridge(start), edge(start), 1.9],
+            [s * (start + 2), ridge(start) - 1, edge(start) - reach + 5, 1.0],
+          ],
+          PALETTE.plumeDark,
+        );
+      },
+    );
+  }
+}
+
+function buildRaptorLeg(part, s, side) {
+  const hip = [s * 11, 46, -4];
+  const knee = [s * 13, 25, -10];
+  const ankle = [s * 13, 7, -4];
+  const xLo = s < 0 ? -24 : 3;
+  const xHi = s < 0 ? -3 : 24;
+
+  // Feathered upper drumstick thigh
+  part(`leg_${side}_upper`, 'pelvis', hip, [xLo, 20, -18], [xHi, 54, 6], ({ rod }) => {
+    rod([[...hip, 6.4], [s * 12, 36, -7, 5.2], [...knee, 3.8]], PALETTE.plumeDark);
+    rod([[s * 12, 42, -2, 4.4], [s * 13, 30, -8, 3.4]], PALETTE.plumeCrimson);
+  });
+
+  // Scaly avian tarsometatarsus stopping cleanly at y >= 7 (zero ground penetration)
+  part(`leg_${side}_lower`, `leg_${side}_upper`, knee, [xLo, 7, -15], [xHi, 30, 2], ({ rod }) => {
+    rod([[...knee, 3.4], [ankle[0], 8.8, ankle[2], 2.8]], PALETTE.legScale);
+    rod([[...knee, 2.2], [s * 13, 16, -7, 2.0]], PALETTE.legDark);
+  });
+
+  // Grounded 4-talon raptor foot resting flat on y = 0
+  part(`foot_${side}`, `leg_${side}_lower`, ankle, [xLo, 0, -16], [xHi, 11, 14], ({ rod, point }) => {
+    rod([[...ankle, 2.8], [ankle[0], 3.0, ankle[2] + 2, 3.0]], PALETTE.legScale);
+    // Flat central plantar pad at y = 0..2
+    for (let y = 0; y <= 2; y++) {
+      for (let dx = -3; dx <= 3; dx++) {
+        for (let dz = -2; dz <= 4; dz++) {
+          point(ankle[0] + dx, y, ankle[2] + dz, y === 0 ? PALETTE.legDark : PALETTE.legScale);
+        }
+      }
+    }
+    // Three forward-splayed raptor toes with curved talons at y = 0..1
+    for (const [dx, len] of [[-4, 10], [0, 13], [4, 10]]) {
+      rod(
+        [
+          [ankle[0] + dx * 0.4, 2.4, ankle[2] + 3, 1.5],
+          [ankle[0] + dx, 1.4, ankle[2] + len - 2, 1.3],
+        ],
+        PALETTE.legScale,
+      );
+      rod(
+        [
+          [ankle[0] + dx, 1.4, ankle[2] + len - 2, 1.2],
+          [ankle[0] + dx * 1.15, 0.5, ankle[2] + len + 2, 0.9],
+        ],
+        PALETTE.talonIvory,
+      );
+    }
+    // Rear grasping hallux talon
+    rod(
+      [
+        [ankle[0], 2.4, ankle[2] - 2, 1.4],
+        [ankle[0], 0.8, ankle[2] - 8, 1.0],
+      ],
+      PALETTE.talonTip,
+    );
+  });
+}
+
+export function buildVisual(ctx = {}) {
+  const hinge = [0, 81, 69];
+  const mouth = oralSculpt(rocProfile, {
+    hinge,
+    lip: (z) => Math.round(82.5 - Math.max(0, z - 69) * 0.22),
+    tip: 93,
+    baleen: false,
+    skin: shadeRocBody,
+    gum: PALETTE.gum,
+    palate: PALETTE.palate,
+    tongue: PALETTE.tongue,
+  });
+
+  const model = rig(ITEM_ID, VOXEL_SIZE_M, 'winged_drake', ctx, {
+    oral: mouth.meta,
+    lodStep: 2,
+    motionProfile,
+    motionFit,
+    availableActions,
+  });
+  const part = sculptor(model);
+
+  // 1. Continuous Raptor Spine (pelvis, keeled torso, dual-segment hunched neck, 3-segment fan tail)
+  const spineChain = [
+    ['pelvis', 'root', -28, -1, -14],
+    ['torso', 'pelvis', 0, 32, 0],
+    ['neck_0', 'torso', 33, 47, 33],
+    ['neck_1', 'neck_0', 48, 61, 48],
+    ['tail_0', 'pelvis', -48, -29, -29],
+    ['tail_1', 'tail_0', -68, -49, -49],
+    ['tail_2', 'tail_1', -86, -69, -69],
+  ];
+
+  for (const [name, parent, from, to, pivot] of spineChain) {
+    const isTail = name.startsWith('tail');
+    const plug =
+      parent === 'root'
+        ? null
+        : loftSocketPlug(rocProfile, pivot, isTail ? 1 : -1, isTail ? 0.40 : name === 'torso' ? 0.24 : 0.36);
+    const pivotY = Math.round(rocProfile(pivot)[0]);
+    const zLo = Math.min(from - 6, plug?.from ?? from);
+    const zHi = Math.max(to + 2, plug?.to ?? to);
+    const xSpan = isTail ? 24 : 20;
+
+    part(name, parent, [0, pivotY, pivot], [-xSpan, 30, zLo], [xSpan, 100, zHi], ({ loft, rod }) => {
+      plug?.draw(loft, () => PALETTE.plumeDark);
+      loft(rocProfile, from, to, shadeRocBody);
+
+      // Ruffled carrion feather hackles around lower neck and shoulders
+      if (name === 'torso' || name === 'neck_0') {
+        for (let z = Math.max(20, from); z < Math.min(44, to); z += 6) {
+          const [cy, rx, ry] = rocProfile(z);
+          for (const s of [-1, 1]) {
+            rod(
+              [
+                [s * (rx - 2), cy + ry * 0.4, z, 2.2],
+                [s * (rx + 3), cy + ry * 0.8, z - 5, 1.1],
+              ],
+              PALETTE.plumeRuff,
+            );
+          }
+        }
+      }
+
+      // Layered fan-tail rectrices spreading outward on `tail_1` and `tail_2`
+      if (name === 'tail_1' || name === 'tail_2') {
+        const fanBaseZ = name === 'tail_1' ? -50 : -69;
+        const fanTipZ = name === 'tail_1' ? -68 : -86;
+        const spread = name === 'tail_1' ? 12 : 20;
+        for (const frac of [-1, -0.5, 0, 0.5, 1]) {
+          rod(
+            [
+              [frac * (spread * 0.45), 44, fanBaseZ, 2.0],
+              [frac * spread, 41, fanTipZ, 1.3],
+            ],
+            Math.abs(frac) > 0.6 ? PALETTE.miasmaTip : PALETTE.plumeCrimson,
+          );
+        }
+      }
+    });
+  }
+
+  // 2. Carrion Roc Head with Hooked Iron-Bone Beak, Miasma Crest, Eyes and Oral Upper Cavity
+  part('head', 'neck_1', [0, 84, 62], [-14, 70, 48], [14, 102, 98], ({ loft, rod, point }) => {
+    loftSocketPlug(rocProfile, 62, -1, 0.44).draw(loft, PALETTE.skinWrinkle);
+    rod([[0, 84, 62, 7.6], [0, 83, 61, 6.8]], PALETTE.skinWrinkle);
+    loft(rocProfile, 62, 94, mouth.upper);
+
+    // Sharp downward-hooked raptor beak tip overhanging lower mandible
+    rod(
+      [
+        [0, 79.0, 91.0, 2.6],
+        [0, 76.5, 95.0, 1.9],
+        [0, 72.5, 96.2, 1.1],
+      ],
+      PALETTE.beakHook,
+    );
+
+    // Swept-back miasma-plume occipital crest
+    for (const s of [-1, 0, 1]) {
+      rod(
+        [
+          [s * 3.2, 92.0, 65.0, 1.9],
+          [s * 5.0, 96.5, 57.0, 1.4],
+          [s * 6.2, 99.0, 50.5, 0.9],
+        ],
+        s === 0 ? PALETTE.miasmaGlow : PALETTE.miasmaTip,
+      );
+    }
+
+    // Fierce overhanging brow ridge and piercing amber raptor eyes
+    for (const s of [-1, 1]) {
+      rod([[s * 7.0, 89.5, 74.0, 1.8], [s * 8.6, 89.0, 68.0, 1.5]], PALETTE.skinWrinkle);
+      point(s * 8, 87, 73, PALETTE.eyeAmber);
+      point(s * 8, 87, 74, PALETTE.eyeAmber);
+      point(s * 8, 86, 73, PALETTE.eyePupil);
+      point(s * 8, 88, 73, PALETTE.skinWrinkle);
+    }
+  });
+
+  // 3. Articulated Lower Beak (`jaw`) with Oral Cavity, Tongue, and Condyle Plug
+  part('jaw', 'head', hinge, [-10, 71, 64], [10, 85, 94], ({ loft, rod }) => {
+    mouth.condyle({ rod });
+    const mandible = (z) => {
+      const [cy, w, h] = rocProfile(z);
+      return [cy - 1.5, w * 0.92, h + 1.5];
+    };
+    loft(mandible, 70, 92, mouth.lower);
+  });
+
+  // 4. Four-Segment Folded Raptor Wings and Bipedal Taloned Legs
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    buildFourFoldRaptorWing(part, s, side);
+    buildRaptorLeg(part, s, side);
+  }
+
+  const handle = model.complete();
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -2.42, y: 0, z: -2.05 }),
+  max: Object.freeze({ x: 2.42, y: 2.25, z: 2.20 }),
+});
+
+const DEFAULT_COLLIDER = Object.freeze({
+  type: 'capsule',
+  radius: 0.92,
+  height: 2.20,
+  center: Object.freeze({ x: 0, y: 1.10, z: 0 }),
+});
+
+export function createInstance() {
+  return new ArticulatedCreatureSculptBase({
+    id: ITEM_ID,
+    name: '绯红瘴气食腐巨鹏',
+    nameEn: 'Crimson Miasma Carrion Roc',
+    lore: '盘旋于瘴气裂谷上空的巨型食腐猛禽，展开四段折翼时绯红暗羽与瘴紫羽梢蔽日生风，铁钩巨喙与四趾利爪可撕裂重甲。',
+    icon: `icon_${ITEM_ID}`,
+    tags: ['monster', 'raptor', 'roc', 'carrion', 'miasma', 'winged_drake', 'avian'],
+    rigCategory: 'winged_drake',
+    voxelSize: VOXEL_SIZE_M,
+    buildRigFn() {
+      return buildVisual({ lodLevel: 0 });
+    },
+    animateRigFn(handle, animState = 'idle', elapsed = 0) {
+      if (handle && typeof handle.animate === 'function') {
+        handle.animate(elapsed, animState);
+      }
+    },
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  id: ITEM_ID,
+  i18nKey: `pack.monsters.${ITEM_ID}.name`,
+  i18nLoreKey: `pack.monsters.${ITEM_ID}.lore`,
+  name: '绯红瘴气食腐巨鹏',
+  nameEn: 'Crimson Miasma Carrion Roc',
+  lore: '盘旋于瘴气裂谷上空的巨型食腐猛禽，展开四段折翼时绯红暗羽与瘴紫羽梢蔽日生风，铁钩巨喙与四趾利爪可撕裂重甲。',
+  category: 'monster',
+  domain: 'monsters',
+  baseClass: 'ArticulatedCreatureSculptBase',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'monster',
+    'raptor',
+    'roc',
+    'carrion',
+    'miasma',
+    'winged_drake',
+    'avian',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: Object.freeze([DEFAULT_COLLIDER]),
+  motionProfile,
+  motionFit,
+  availableActions,
+  creatureMeta: Object.freeze({
+    rigCategory: 'winged_drake',
+    sizeTier: 'huge',
+    voxelSizeMeters: VOXEL_SIZE_M,
+    plainNamingVerified: true,
+    animateStates: availableActions,
+  }),
+  createInstance,
+  buildVisual,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

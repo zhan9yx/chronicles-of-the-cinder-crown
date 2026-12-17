@@ -1,0 +1,651 @@
+/**
+ * @file src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/b6_p2_magma_amethyst_lizard.js
+ * Session 5 Phase 2 - Wave P2F50 Seat neon03:
+ * `c9_dws_mon_magma_amethyst_lizard` (packId: `pack_c9_deepwell_secret_floors_and_bosses`)
+ * 熔脉紫晶蜥王 / Magma-Vein Amethyst Drake-Lizard (Colossal Megafauna).
+ *
+ * Creature V3.2 (Skills 04 + 11 + 17) mastercraft:
+ * - Geothermal crystal-vein colossal drake-lizard lofted continuously via
+ *   `axialProfile` + `sculptor` + `loftSocketPlug` in the official
+ *   `MPAL_MAGMA_LIZARD` palette: heavy basalt-plum armored scales, terracotta
+ *   plated underbelly scutes, incandescent magma-vein fissures, and staggered
+ *   clusters of glowing amethyst crystal dorsal spires.
+ * - Broad armored reptile cranium and fanged lithovore jaws carved via
+ *   `oralSculpt` (`oral: mouth.meta`), swept amethyst brow horns, glowing
+ *   molten-gold eyes, and a heavy 4-segment crystal-studded sweeping tail
+ *   (`tail_0 -> tail_1 -> tail_2 -> tail_3`) tipped with a superheated amethyst
+ *   crystal fan.
+ * - Muscular sprawling quadruped reptile limbs (`leg_{FL,FR,BL,BR}_{upper,lower}`
+ *   + `foot_{FL,FR,BL,BR}`) strictly grounded at `y = 0` (`groundOffsetY = 0`)
+ *   with `motionFit` (`preset: 'heavy'`, FL/FR/BL/BR contacts).
+ */
+
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+
+export const ASSET_ID = 'c9_dws_mon_magma_amethyst_lizard';
+export const PACK_ID = 'pack_c9_deepwell_secret_floors_and_bosses';
+const VOXEL_SIZE = 0.028; // 28mm per voxel (colossal megafauna ~3.9m long, ~1.4m tall)
+
+/* ============================================================================
+ * 1. Official MPAL_MAGMA_LIZARD Palette (Basalt Scales, Amethyst & Magma)
+ * ========================================================================== */
+
+const SCALE_DARK = paint('scale', 0x291e26);
+const SCALE_MID = paint('scale', 0x3d2c38);
+const SCALE_LIGHT = paint('scale', 0x543c4d);
+
+const SCUTE_UMBER = paint('ashlar', 0x6b473b);
+const SCUTE_TERRA = paint('ashlar', 0x875845);
+const SCUTE_SAND = paint('ashlar', 0xa36c52);
+
+const AMETHYST_DEEP = paint('ashlar', 0x7a3eb8);
+const AMETHYST_BRIGHT = 0xa654f2;
+
+const MAGMA_ORANGE = 0xff6229;
+const MAGMA_GOLD = 0xffa838;
+const MAGMA_CORE = 0xffe885;
+
+const CLAW_BASALT = paint('ashlar', 0x291e26);
+const FANG_HEAT = 0xffe885;
+const EYE_MOLTEN = 0xffa838;
+const EYE_PUPIL = 0x291e26;
+
+const ORAL_GUM = 0x6b473b;
+const ORAL_PALATE = 0x543c4d;
+const ORAL_TONGUE = 0xff6229;
+
+/* ============================================================================
+ * 2. Colossal Geothermal Drake-Lizard Motion Profile, Heavy Fit & Actions
+ * ========================================================================== */
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'prowl',
+  strideHz: 1.24,
+  sway: 0.082,
+  lateral: 0.044,
+  counter: 0.072,
+  tailLag: 0.68,
+  crestLag: 0.16,
+  breathHz: 0.36,
+  breath: 0.015,
+  curiosity: 0.24,
+  windup: 0.36,
+  strike: 0.15,
+  recovery: 0.42,
+});
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_tail_sweep',
+  'attack_charge',
+  'attack_breath',
+  'roar',
+  'special',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+// Wide sprawling reptile clawed feet pivot at y = 3 voxels, soles strictly at y = 0 (-3 * 0.028 = -0.084m)
+const SOLE_Y_M = Number((-3 * VOXEL_SIZE).toFixed(5));
+const SOLE_Z_M = Number((3 * VOXEL_SIZE).toFixed(5));
+const UP_AXIS = Object.freeze([0, 1, 0]);
+const FWD_AXIS = Object.freeze([0, 0, 1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'heavy',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'foot_FL']),
+      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'foot_FR']),
+      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'foot_BL']),
+      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'foot_BR']),
+      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([
+        0,
+        Number((-1.5 * VOXEL_SIZE).toFixed(5)),
+        Number((16 * VOXEL_SIZE).toFixed(5)),
+      ]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'amethyst_ridge',
+      bone: 'torso',
+      at: Object.freeze([
+        0,
+        Number((18 * VOXEL_SIZE).toFixed(5)),
+        Number((6 * VOXEL_SIZE).toFixed(5)),
+      ]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'crystal_tail_tip',
+      bone: 'tail_3',
+      at: Object.freeze([
+        0,
+        Number((2 * VOXEL_SIZE).toFixed(5)),
+        Number((-12 * VOXEL_SIZE).toFixed(5)),
+      ]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+});
+
+/* ============================================================================
+ * 3. Continuous Low-Slung Heavy Drake-Lizard Axial Profile
+ * ========================================================================== */
+
+const BODY_PROFILE = axialProfile([
+  [-30, 18.6, 8.2, 6.4],
+  [-20, 20.0, 12.0, 8.6],
+  [-6, 20.8, 13.8, 9.6],
+  [9, 21.8, 14.6, 10.2],
+  [20, 22.8, 12.2, 9.0],
+  [28, 24.4, 9.4, 7.6],
+  [36, 25.0, 8.8, 6.8],
+  [44, 24.0, 6.8, 5.4],
+  [51, 22.8, 4.6, 4.0],
+]);
+
+const MOUTH_LIP = (z) => 22.4 - Math.max(0, (z - 39) * 0.07);
+
+function shadeMagmaLizard(x, y, z, v, u) {
+  // Warm terracotta-sand segmented belly scutes
+  if (v < -0.44) {
+    return (z % 4 === 0) ? SCUTE_UMBER(x, y, z) : (Math.abs(u) < 0.45 ? SCUTE_SAND(x, y, z) : SCUTE_TERRA(x, y, z));
+  }
+  // Incandescent magma vein fissures pulsing across heavy flank plates
+  const magmaVein = Math.abs((z * 2 + Math.round(y * 3) - Math.round(Math.abs(x) * 2)) % 17) === 0;
+  if (magmaVein && v > -0.25 && v < 0.52 && z > -26 && z < 34) {
+    return (Math.abs(x) + z) % 3 === 0 ? MAGMA_GOLD : MAGMA_ORANGE;
+  }
+  // Armored basalt-plum dorsal carapace with subtle amethyst-dusted ridge seams
+  if (v > 0.56) {
+    if (Math.abs(u) < 0.25 && ((z + 30) % 6 === 0)) {
+      return AMETHYST_DEEP(x, y, z);
+    }
+    return (z % 5 === 0) ? SCALE_LIGHT(x, y, z) : SCALE_DARK(x, y, z);
+  }
+  // Heavy overlapping lateral scales
+  const scaleRow = Math.abs((z + Math.round(y * 0.5)) % 5);
+  if (scaleRow === 0) return SCALE_LIGHT(x, y, z);
+  return scaleRow === 2 ? SCALE_DARK(x, y, z) : SCALE_MID(x, y, z);
+}
+
+/* ============================================================================
+ * 4. Sculpt Helpers (Tapered Tubes, Amethyst Crystal Spires, Reptile Claws)
+ * ========================================================================== */
+
+function fillTaperedTube(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn) {
+  const steps = Math.max(8, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 1.5));
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const cx = x0 + (x1 - x0) * t;
+    const cy = y0 + (y1 - y0) * t;
+    const cz = z0 + (z1 - z0) * t;
+    const r = r0 + (r1 - r0) * t;
+    const ir = Math.ceil(r);
+    for (let dy = -ir; dy <= ir; dy += 1) {
+      for (let dz = -ir; dz <= ir; dz += 1) {
+        for (let dx = -ir; dx <= ir; dx += 1) {
+          if (dx * dx + dy * dy + dz * dz <= r * r) {
+            const px = Math.round(cx + dx);
+            const py = Math.round(cy + dy);
+            const pz = Math.round(cz + dz);
+            const col = shadeFn(px, py, pz, t);
+            if (col != null) point(px, py, pz, col);
+          }
+        }
+      }
+    }
+  }
+}
+
+function addAmethystSpire(point, x0, y0, z0, x1, y1, z1, rBase = 2.4) {
+  fillTaperedTube(point, x0, y0, z0, x1, y1, z1, rBase, 0.55, (x, y, z, t) => {
+    if (t < 0.22) return MAGMA_ORANGE;
+    if (t > 0.8) return MAGMA_CORE;
+    if (t > 0.55) return AMETHYST_BRIGHT;
+    return AMETHYST_DEEP(x, y, z);
+  });
+}
+
+function addDorsalCrystalCluster(point, cx, cy, cz, height, leanZ = -4) {
+  // Central towering amethyst spire + twin splayed flanking crystals
+  addAmethystSpire(point, cx, cy, cz, cx, cy + height, cz + leanZ, 2.5);
+  for (const sx of [-1, 1]) {
+    addAmethystSpire(
+      point,
+      cx + sx * 3.5,
+      cy - 1,
+      cz,
+      cx + sx * (5.5 + height * 0.32),
+      cy + height * 0.72,
+      cz + leanZ * 0.85,
+      1.9,
+    );
+  }
+}
+
+function fillReptileClawFoot(point, footX, footZ, sx) {
+  // Broad heavy sprawling drake-lizard foot strictly grounded at y = 0..3
+  for (let y = 0; y <= 3; y += 1) {
+    const rx = y <= 1 ? 4.2 : 3.4;
+    const rz = y <= 1 ? 4.4 : 3.6;
+    for (let dz = -4; dz <= 5; dz += 1) {
+      for (let dx = -5; dx <= 5; dx += 1) {
+        const d = (dx * dx) / (rx * rx) + ((dz - 0.5) * (dz - 0.5)) / (rz * rz);
+        if (d <= 1.0) {
+          const px = footX + dx;
+          const pz = footZ + dz;
+          const col = y === 0
+            ? SCALE_DARK(px, y, pz)
+            : y === 3
+              ? SCALE_MID(px, y, pz)
+              : SCUTE_UMBER(px, y, pz);
+          point(px, y, pz, col);
+        }
+      }
+    }
+  }
+  // 4 heavy splayed molten-tipped volcanic reptile claws resting on y = 0..2
+  for (const [ox, oz] of [
+    [-3, 4],
+    [-1, 5],
+    [1, 5],
+    [3, 4],
+  ]) {
+    const cx = footX + ox + sx * 0.5;
+    point(Math.round(cx), 2, footZ + oz, CLAW_BASALT(Math.round(cx), 2, footZ + oz));
+    point(Math.round(cx), 1, footZ + oz + 1, CLAW_BASALT(Math.round(cx), 1, footZ + oz + 1));
+    point(Math.round(cx), 0, footZ + oz + 1, MAGMA_ORANGE);
+    point(Math.round(cx), 0, footZ + oz + 2, MAGMA_GOLD);
+  }
+}
+
+/* ============================================================================
+ * 5. Articulated V3.2 Rig Builder (Lazy)
+ * ========================================================================== */
+
+export function build(ctx = {}) {
+  const mouth = oralSculpt(BODY_PROFILE, {
+    hinge: [0, 22.8, 39],
+    lip: MOUTH_LIP,
+    tip: 50,
+    skin: shadeMagmaLizard,
+    gum: ORAL_GUM,
+    palate: ORAL_PALATE,
+    tongue: ORAL_TONGUE,
+  });
+
+  // Seamless socket plugs across pelvis -> torso -> neck -> head
+  const pelvisToTorsoPlug = loftSocketPlug(BODY_PROFILE, -10, 1, 0.2, 2);
+  const torsoToPelvisPlug = loftSocketPlug(BODY_PROFILE, -10, -1, 0.2, 2);
+  const torsoToNeckPlug = loftSocketPlug(BODY_PROFILE, 21, 1, 0.2, 2);
+  const neckToTorsoPlug = loftSocketPlug(BODY_PROFILE, 21, -1, 0.2, 2);
+  const neckToHeadPlug = loftSocketPlug(BODY_PROFILE, 33, 1, 0.2, 2);
+  const headToNeckPlug = loftSocketPlug(BODY_PROFILE, 33, -1, 0.2, 2);
+
+  const builder = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
+    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    oral: mouth.meta,
+    solve(n, t, clip) {
+      const isRoar = clip === 'roar' || clip === 'special' || clip === 'attack_breath';
+      const isBite = clip === 'attack_bite' || clip === 'attack_charge';
+      const isSweep = clip === 'attack_tail_sweep' || clip === 'special';
+      const tailFreq = isSweep ? 7.4 : 2.3;
+      const tailAmp = isSweep ? 0.52 : 0.2;
+
+      if (n.name === 'jaw') {
+        n.rotation.x += isRoar || isBite
+          ? 0.58 * (0.5 + 0.5 * Math.sin(t * 5.6))
+          : 0.05 * (0.5 + 0.5 * Math.sin(t * 1.5));
+      } else if (n.name === 'neck' && isRoar) {
+        n.rotation.x -= 0.22 * (0.5 + 0.5 * Math.sin(t * 3.4));
+      } else if (n.name === 'tail_0') {
+        n.rotation.y += tailAmp * Math.sin(t * tailFreq);
+      } else if (n.name === 'tail_1') {
+        n.rotation.y += tailAmp * 1.3 * Math.sin(t * tailFreq - 0.55);
+      } else if (n.name === 'tail_2') {
+        n.rotation.y += tailAmp * 1.6 * Math.sin(t * tailFreq - 1.1);
+      } else if (n.name === 'tail_3') {
+        n.rotation.y += tailAmp * 1.85 * Math.sin(t * tailFreq - 1.65);
+        n.rotation.x += 0.08 * Math.sin(t * 2.6);
+      }
+    },
+  });
+
+  const add = sculptor(builder);
+
+  // 1. Heavy-Scaled Pelvis with Rear Amethyst Crystal Cluster (`pelvis`, z = -30..-10)
+  add('pelvis', 'root', [0, 20, -20], [-16, 11, -33], [16, 42, -6], ({ point, loft }) => {
+    loft(BODY_PROFILE, -30, -10, shadeMagmaLizard);
+    pelvisToTorsoPlug.draw(loft, SCALE_MID);
+    addDorsalCrystalCluster(point, 0, 28, -20, 11, -4);
+  });
+
+  // 2. Massive Geothermal Torso with Clustered Glowing Amethyst Dorsal Spires (`torso`, z = -10..21)
+  add('torso', 'pelvis', [0, 21, -10], [-20, 10, -15], [20, 48, 25], ({ point, loft }) => {
+    loft(BODY_PROFILE, -10, 21, shadeMagmaLizard);
+    torsoToPelvisPlug.draw(loft, SCALE_MID);
+    torsoToNeckPlug.draw(loft, SCALE_MID);
+
+    // Towering staggered amethyst crystal spire clusters absorbing geothermal heat
+    addDorsalCrystalCluster(point, 0, 30, -4, 14, -4);
+    addDorsalCrystalCluster(point, 0, 31, 6, 16, -4);
+    addDorsalCrystalCluster(point, 0, 31, 15, 13, -3);
+
+    // Flank magma-amethyst shoulder crystal spurs
+    for (const sx of [-1, 1]) {
+      addAmethystSpire(point, sx * 12, 23, 12, sx * 18, 29, 7, 2.0);
+    }
+  });
+
+  // 3. Thick Armored Drake-Lizard Neck (`neck`, z = 21..33)
+  add('neck', 'torso', [0, 23, 21], [-14, 14, 17], [14, 42, 36], ({ point, loft }) => {
+    loft(BODY_PROFILE, 21, 33, shadeMagmaLizard);
+    neckToTorsoPlug.draw(loft, SCALE_MID);
+    neckToHeadPlug.draw(loft, SCALE_DARK);
+    addDorsalCrystalCluster(point, 0, 31, 26, 9, -3);
+  });
+
+  // 4. Broad Armored Drake-Lizard Head, Amethyst Brow Horns & Molten Eyes (`head`, z = 33..51)
+  add('head', 'neck', [0, 25, 33], [-14, 17, 29], [14, 39, 53], ({ point, loft }) => {
+    loft(BODY_PROFILE, 33, 51, mouth.upper);
+    mouth.dentition({ point }, true);
+    headToNeckPlug.draw(loft, SCALE_DARK);
+
+    // Central nasal amethyst crystal horn
+    addAmethystSpire(point, 0, 28, 44, 0, 33, 47, 1.5);
+
+    for (const sx of [-1, 1]) {
+      // Swept amethyst crown horns curving back from brow
+      addAmethystSpire(point, sx * 6, 29, 38, sx * 11, 37, 30, 2.0);
+      // Glowing molten-gold reptile eyes under heavy basalt brow ridge
+      for (let dz = 41; dz <= 44; dz += 1) {
+        point(sx * 7, 28, dz, SCALE_DARK(sx * 7, 28, dz));
+      }
+      point(sx * 7, 26, 42, EYE_MOLTEN);
+      point(sx * 7, 27, 42, EYE_MOLTEN);
+      point(sx * 7, 26, 43, EYE_MOLTEN);
+      point(sx * 7, 27, 43, EYE_PUPIL);
+
+      // Heavy conical lithovore upper fangs
+      point(sx * 4, 22, 48, FANG_HEAT);
+      point(sx * 4, 21, 48, FANG_HEAT);
+      point(sx * 3, 22, 45, FANG_HEAT);
+      point(sx * 3, 21, 45, FANG_HEAT);
+    }
+  });
+
+  // 5. Articulated Heavy Lower Reptile Jaw (`jaw`)
+  add('jaw', 'head', [0, 23, 39], [-7, 17, 38], [7, 25, 51], ({ point, rod, loft }) => {
+    mouth.condyle({ rod });
+    loft(BODY_PROFILE, 39, 50, mouth.lower);
+    mouth.dentition({ point }, false);
+    for (const sx of [-1, 1]) {
+      point(sx * 3, 23, 47, FANG_HEAT);
+      point(sx * 3, 24, 47, FANG_HEAT);
+    }
+  });
+
+  // 6. 4-Segment Heavy Sweeping Crystal-Studded Drake Tail (`tail_0..tail_3`)
+  add('tail_0', 'pelvis', [0, 18, -30], [-10, 10, -49], [10, 33, -28], ({ point }) => {
+    fillTaperedTube(point, 0, 18, -29, 0, 16, -47, 6.2, 4.8, (x, y, z) =>
+      y < 14 ? SCUTE_TERRA(x, y, z) : ((z + Math.abs(x)) % 7 === 0 ? MAGMA_ORANGE : SCALE_MID(x, y, z)),
+    );
+    addAmethystSpire(point, 0, 22, -38, 0, 31, -43, 2.0);
+  });
+
+  add('tail_1', 'tail_0', [0, 16, -47], [-10, 9, -66], [10, 30, -45], ({ point }) => {
+    fillTaperedTube(point, 0, 16, -46, 0, 14, -64, 4.8, 3.6, (x, y, z) =>
+      y < 12 ? SCUTE_UMBER(x, y, z) : ((z + Math.abs(x)) % 6 === 0 ? MAGMA_ORANGE : SCALE_DARK(x, y, z)),
+    );
+    addAmethystSpire(point, 0, 19, -55, 0, 28, -60, 1.8);
+    for (const sx of [-1, 1]) {
+      addAmethystSpire(point, sx * 3, 15, -56, sx * 8, 18, -61, 1.4);
+    }
+  });
+
+  add('tail_2', 'tail_1', [0, 14, -64], [-10, 8, -81], [10, 27, -62], ({ point }) => {
+    fillTaperedTube(point, 0, 14, -63, 0, 13, -79, 3.6, 2.5, (x, y, z) =>
+      (z % 5 === 0) ? MAGMA_GOLD : SCALE_MID(x, y, z),
+    );
+    addAmethystSpire(point, 0, 16, -71, 0, 24, -76, 1.5);
+    for (const sx of [-1, 1]) {
+      addAmethystSpire(point, sx * 2, 13, -72, sx * 8, 15, -77, 1.3);
+    }
+  });
+
+  add('tail_3', 'tail_2', [0, 13, -79], [-11, 7, -96], [11, 25, -77], ({ point }) => {
+    fillTaperedTube(point, 0, 13, -78, 0, 13, -91, 2.5, 1.4, (x, y, z) =>
+      SCALE_DARK(x, y, z),
+    );
+    // Superheated sweeping amethyst crystal mace-fan at tail tip
+    addAmethystSpire(point, 0, 13, -86, 0, 16, -95, 1.8);
+    for (const sx of [-1, 1]) {
+      addAmethystSpire(point, sx * 1.5, 13, -84, sx * 9, 15, -92, 1.6);
+      addAmethystSpire(point, sx * 1.5, 14, -82, sx * 7, 21, -88, 1.4);
+    }
+  });
+
+  // 7. Sprawling Heavy-Clawed Quadruped Reptile Limbs (Grounded strictly at y = 0)
+  const legDefs = [
+    { key: 'FL', parent: 'torso', isFront: true, sx: -1, hipX: -12, hipY: 18, hipZ: 12, kneeX: -17, kneeY: 11, kneeZ: 15, footX: -17, footZ: 17 },
+    { key: 'FR', parent: 'torso', isFront: true, sx: 1, hipX: 12, hipY: 18, hipZ: 12, kneeX: 17, kneeY: 11, kneeZ: 15, footX: 17, footZ: 17 },
+    { key: 'BL', parent: 'pelvis', isFront: false, sx: -1, hipX: -11, hipY: 18, hipZ: -19, kneeX: -17, kneeY: 11, kneeZ: -22, footX: -17, footZ: -19 },
+    { key: 'BR', parent: 'pelvis', isFront: false, sx: 1, hipX: 11, hipY: 18, hipZ: -19, kneeX: 17, kneeY: 11, kneeZ: -22, footX: 17, footZ: -19 },
+  ];
+
+  for (const l of legDefs) {
+    add(
+      `leg_${l.key}_upper`,
+      l.parent,
+      [l.hipX, l.hipY, l.hipZ],
+      [Math.min(l.hipX, l.kneeX) - 6, l.kneeY - 4, Math.min(l.hipZ, l.kneeZ) - 6],
+      [Math.max(l.hipX, l.kneeX) + 6, l.hipY + 6, Math.max(l.hipZ, l.kneeZ) + 6],
+      ({ point }) => {
+        fillTaperedTube(point, l.hipX, l.hipY, l.hipZ, l.kneeX, l.kneeY, l.kneeZ, 4.8, 3.8, (x, y, z) =>
+          (y + z) % 7 === 0 ? MAGMA_ORANGE : SCALE_MID(x, y, z),
+        );
+        // Outer amethyst elbow/knee crystal spur
+        addAmethystSpire(point, l.kneeX, l.kneeY + 1, l.kneeZ, l.kneeX + l.sx * 4, l.kneeY + 5, l.kneeZ - 3, 1.5);
+      },
+    );
+
+    add(
+      `leg_${l.key}_lower`,
+      `leg_${l.key}_upper`,
+      [l.kneeX, l.kneeY, l.kneeZ],
+      [Math.min(l.kneeX, l.footX) - 5, 2, Math.min(l.kneeZ, l.footZ) - 5],
+      [Math.max(l.kneeX, l.footX) + 5, l.kneeY + 4, Math.max(l.kneeZ, l.footZ) + 5],
+      ({ point }) => {
+        fillTaperedTube(point, l.kneeX, l.kneeY, l.kneeZ, l.footX, 3, l.footZ, 3.6, 3.1, (x, y, z) =>
+          z > l.footZ ? SCALE_DARK(x, y, z) : SCALE_MID(x, y, z),
+        );
+      },
+    );
+
+    add(
+      `foot_${l.key}`,
+      `leg_${l.key}_lower`,
+      [l.footX, 3, l.footZ],
+      [l.footX - 6, 0, l.footZ - 5],
+      [l.footX + 6, 4, l.footZ + 8],
+      ({ point }) => {
+        fillReptileClawFoot(point, l.footX, l.footZ, l.sx);
+      },
+    );
+  }
+
+  const handle = builder.complete();
+  handle.groundOffsetY = 0;
+  return handle;
+}
+
+/* ============================================================================
+ * 6. Lazy-Load Catalog Exports
+ * ========================================================================== */
+
+export const DEFAULT_BOUNDS = Object.freeze({
+  width: 1.4,
+  height: 1.4,
+  depth: 4.2,
+});
+
+export const COLLIDERS = Object.freeze([
+  Object.freeze({
+    type: 'box',
+    size: Object.freeze({ x: 1.35, y: 1.35, z: 4.0 }),
+    offset: Object.freeze({ x: 0, y: 0.68, z: -0.4 }),
+  }),
+]);
+
+export const BUDGET = Object.freeze({
+  maxVertices: 135000,
+  maxTriangles: 95000,
+  maxDrawCalls: 26,
+});
+
+export const ICON_RECIPE = Object.freeze({
+  cameraOffset: Object.freeze([2.6, 1.65, 2.8]),
+  targetOffset: Object.freeze([0, 0.65, -0.2]),
+  fov: 38,
+});
+
+export const CREATURE_META = Object.freeze({
+  ecologicalGroup: 'deepwell_geothermal_apex_lizard',
+  polityId: 'commonwealth_copperanvil',
+  pairedRelicId: 'c9_dws_rel_amethyst_magma_spine',
+  secretFloorRange: Object.freeze([68, 86]),
+  sizeTier: 'colossal_megafauna',
+  bodySizeM: 4.1,
+  rigCategory: 'quadruped_reptile',
+  habitatMedium: 'terrestrial_geothermal',
+  dietType: 'lithovore',
+  magicStoneTier: 'B',
+  sculptMode: 'amethyst_magma_drake',
+});
+
+export function buildVisual(ctx = {}) {
+  return build(ctx);
+}
+
+export function createInstance(config = {}) {
+  return new IsekaiMonsterEcologyArchetypeBase({
+    id: ASSET_ID,
+    packId: PACK_ID,
+    name: ASSET_ENTRY.name,
+    nameEn: ASSET_ENTRY.nameEn,
+    category: ASSET_ENTRY.category,
+    subCategory: ASSET_ENTRY.subCategory,
+    bounds: DEFAULT_BOUNDS,
+    colliders: COLLIDERS,
+    config,
+    buildRigFn() {
+      return build({
+        lodLevel: 0,
+        motionProfile: MOTION_PROFILE,
+        availableActions: AVAILABLE_ACTIONS,
+        motionFit: MOTION_FIT,
+      });
+    },
+    animateRigFn(handle, animState = 'idle', elapsed = 0) {
+      if (handle && typeof handle.animate === 'function') {
+        handle.animate(elapsed, animState);
+      }
+    },
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '熔脉紫晶蜥王',
+  nameEn: 'Magma-Vein Amethyst Drake-Lizard',
+  lore: '盘踞地热晶脉交汇暗室的重鳞巨蜥，脊背簇生吸蓄炉热的紫晶尖棘，甩尾横扫时会溅射滚烫晶屑。',
+  category: 'creature',
+  subCategory: 'deepwell_secret_drake_lizard',
+  domain: 'monsters',
+  baseClass: 'IsekaiMonsterEcologyArchetypeBase',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'labyrinth_structures',
+    'c9_secret_monster',
+    'amethyst_lizard',
+    'geothermal_apex',
+    'quadruped_reptile',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: COLLIDERS,
+  budget: BUDGET,
+  iconRecipe: ICON_RECIPE,
+  creatureMeta: CREATURE_META,
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  createInstance,
+  buildVisual,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

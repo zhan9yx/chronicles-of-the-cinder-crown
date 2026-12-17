@@ -1,0 +1,173 @@
+{
+  "wave": "P2A12",
+  "status": "PASS",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c8_str_firewood_stack_corner",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/at4_p2_c8_str_firewood_stack_corner.js",
+      "bytes": 12967,
+      "sha256": "99695c8f834edf6c71103e34629ebece06d05b25d0a5ed915b81077ae5b425c3",
+      "lod0": {
+        "vertices": 62928,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 30552,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.45,
+      "atomic": {
+        "kind": "host",
+        "portCount": 5,
+        "portKinds": [
+          "storage",
+          "cargo",
+          "display",
+          "text"
+        ],
+        "surfaceTopY": 0.198,
+        "storageKind": "firewood_shed_rack",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_str_pottery_wicker_stall",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/at4_p2_c8_str_pottery_wicker_stall.js",
+      "bytes": 14832,
+      "sha256": "3c33bffce21958c8b990c76fea1ea659f87f372396004b1ddf408beaf2467d69",
+      "lod0": {
+        "vertices": 95016,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 65448,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.77,
+      "atomic": {
+        "kind": "host",
+        "portCount": 10,
+        "portKinds": [
+          "station",
+          "display",
+          "surface",
+          "storage",
+          "text"
+        ],
+        "surfaceTopY": 0.828,
+        "storageKind": "pottery_wicker_stall",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 1,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_str_sloped_cellar_hatch",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/at4_p2_c8_str_sloped_cellar_hatch.js",
+      "bytes": 15452,
+      "sha256": "f840289187ea0dbeb67a67b29dcec1d8497b2cd1d56e4575e1883003cb93fa6b",
+      "lod0": {
+        "vertices": 61016,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 19872,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 2.48,
+      "atomic": {
+        "kind": "host",
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "storage",
+          "surface",
+          "text"
+        ],
+        "surfaceTopY": 0.799,
+        "storageKind": "sloped_cellar_vault",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_str_used_book_curio_stall",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/at4_p2_c8_str_used_book_curio_stall.js",
+      "bytes": 14045,
+      "sha256": "486abacb77e20b21f05a61c097321c3ebe66d379b0b1435368dd49e5773a0421",
+      "lod0": {
+        "vertices": 42488,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 24896,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.5,
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "station",
+          "display",
+          "surface",
+          "storage",
+          "text"
+        ],
+        "surfaceTopY": 0.836,
+        "storageKind": "book_curio_stall",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon04"
+    }
+  ]
+}

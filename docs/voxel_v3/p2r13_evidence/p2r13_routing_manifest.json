@@ -1,0 +1,31 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2R13",
+  "generatedAt": "2026-12-17T02:04:24.050Z",
+  "entries": [
+    {
+      "id": "c9_fpt_airship_mooring_bridge",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_airship_mooring_bridge.js",
+      "bytes": 33212,
+      "sha256": "5f02174360c373dbb32213fc2a7139368507383a78ce68a790dbcc8517b7d65e"
+    },
+    {
+      "id": "c9_fpt_deepwell_collar_plaza",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_deepwell_collar_plaza.js",
+      "bytes": 30808,
+      "sha256": "da006e2988ef1f3a73b95830fc834853ef3b37aa505097116305126b8dfe5b8b"
+    },
+    {
+      "id": "c9_fpt_grand_adventurers_guild",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_grand_adventurers_guild.js",
+      "bytes": 38668,
+      "sha256": "5e9af3713c513bec22aea0982d37f11aafd48aa0069f35d041ac52f38cf0a6ae"
+    }
+  ]
+}

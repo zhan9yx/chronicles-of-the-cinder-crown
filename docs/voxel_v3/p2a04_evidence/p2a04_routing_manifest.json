@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2A04",
+  "generatedAt": "2026-12-16T17:23:22.407Z",
+  "entries": [
+    {
+      "id": "c10_urb_twowheel_plank_handcart",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_twowheel_plank_handcart.js",
+      "bytes": 17590,
+      "sha256": "e5234fcfcd8cffdcb701bd0430fcc8f0ae32b742f96675c1a738fb379aebd011"
+    },
+    {
+      "id": "c10_urb_vented_bread_hamper",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_vented_bread_hamper.js",
+      "bytes": 14608,
+      "sha256": "8c32cbb4ee103176cc74ed96d4e6eba5825e508ab95ca8752fc89ad0175edcb2"
+    },
+    {
+      "id": "c10_urb_wicker_flower_basket",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_wicker_flower_basket.js",
+      "bytes": 15311,
+      "sha256": "855de920e3df5bc54455968633532110c1bf7b23ca7f1ff2c8e50d42031d37b3"
+    },
+    {
+      "id": "c11_mch_hand_crank_butter_churn",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/at4_p2_c11_mch_hand_crank_butter_churn.js",
+      "bytes": 14953,
+      "sha256": "6dab4203fd3884b98e2954ca4e9724b6d56ee0b6f115587c8f4a08597def5017"
+    }
+  ]
+}

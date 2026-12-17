@@ -21,6 +21,11 @@ import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { ESTATE_AND_BRANCH_ENTRIES } from './estateAndBranchBlueprints.js';
 import { RENEWAL_AND_FESTIVAL_ENTRIES } from './renewalAndFestivalVariants.js';
 import { countUnsupportedFloatingVoxels } from './blueprintVoxelEngine.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './r18_c9_blp_baycliff_belvedere_villa.js';
+import * as _p2Mod1 from './r18_c9_blp_rebraced_timber_granary.js';
+import * as _p2Mod2 from './r18_c9_blp_reopened_hearth_smithy.js';
+import * as _p2Mod3 from './r18_c9_blp_silk_dyehouse_branch.js';
 
 export const PACK_ID = 'pack_c9_world_event_and_estate_blueprints';
 export const PACK_VERSION = '1.0.0';
@@ -48,7 +53,7 @@ export const WORLD_EVENT_AND_ESTATE_BLUEPRINT_ENTRIES = Object.freeze([
 
 export const entries = WORLD_EVENT_AND_ESTATE_BLUEPRINT_ENTRIES;
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: PACK_VERSION,
@@ -86,5 +91,13 @@ export {
   RENEWAL_AND_FESTIVAL_ENTRIES,
   countUnsupportedFloatingVoxels,
 };
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c9_blp_baycliff_belvedere_villa: Object.freeze({ mod: _p2Mod0, vs: 0.0625, span: Object.freeze([220, 192, 168]), bounds: Object.freeze({ min: Object.freeze({ x: -6.0313, y: 0.0, z: -4.5625 }), max: Object.freeze({ x: 6.0313, y: 11.0, z: 4.5625 }) }), kineticParts: [{"node": "belvedere_villa_iron_gate", "mode": "hinge", "axis": "y"}, {"node": "belvedere_villa_weathervane", "mode": "hinge", "axis": "y"}], furnishingMeta: {"entryId": "c9_blp_baycliff_belvedere_villa", "interactionSockets": [{"id": "socket_villa_main_portal", "actionId": "enter_baycliff_belvedere_villa", "role": "door", "actorAnchor": "feet", "contactLocal": {"position": {"x": 0, "y": 0.1875, "z": 2.125}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": 0, "y": 0.1875, "z": 3}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": 0, "y": 0.1875, "z": 3}, "yawRad": 3.141592653589793}}, {"id": "socket_villa_iron_gate", "actionId": "toggle_villa_iron_gate", "role": "control", "actorAnchor": "feet", "contactLocal": {"position": {"x": 0, "y": 0, "z": 4.25}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": 0, "y": 0, "z": 4.75}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": 0, "y": 0, "z": 4.75}, "yawRad": 3.141592653589793}}, {"id": "socket_villa_weathervane", "actionId": "inspect_villa_weathervane", "role": "control", "actorAnchor": "feet", "contactLocal": {"position": {"x": 0, "y": 3.5, "z": 2.75}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": 0, "y": 3.5, "z": 3.25}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": 0, "y": 3.5, "z": 3.25}, "yawRad": 3.141592653589793}}, {"id": "socket_villa_estate_crest", "actionId": "read_villa_estate_plaque", "role": "text", "actorAnchor": "feet", "contactLocal": {"position": {"x": 1.5, "y": 0, "z": 4.25}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": 1.5, "y": 0, "z": 4.75}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": 1.5, "y": 0, "z": 4.75}, "yawRad": 3.141592653589793}}]} }),
+  c9_blp_rebraced_timber_granary: Object.freeze({ mod: _p2Mod1, vs: 0.08, span: Object.freeze([168, 158, 140]), bounds: Object.freeze({ min: Object.freeze({ x: -5.88, y: 0.0, z: -4.6 }), max: Object.freeze({ x: 5.88, y: 11.6, z: 4.6 }) }), kineticParts: [{"node": "timber_granary_hoist_arm", "mode": "pendulum", "axis": [0, 1, 0]}, {"node": "timber_granary_ridge_vent", "mode": "hinge", "axis": [1, 0, 0]}, {"node": "timber_granary_front_door", "mode": "hinge", "axis": [0, 1, 0]}] }),
+  c9_blp_reopened_hearth_smithy: Object.freeze({ mod: _p2Mod2, vs: 0.1, span: Object.freeze([136, 112, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -6.1, y: 0.0, z: -4.15 }), max: Object.freeze({ x: 6.1, y: 11.0, z: 4.15 }) }), kineticParts: [{"node": "hearth_smithy_flue_damper", "mode": "rotate", "axis": [1, 0, 0]}, {"node": "hearth_smithy_swing_sign", "mode": "rotate", "axis": [1, 0, 0]}] }),
+  c9_blp_silk_dyehouse_branch: Object.freeze({ mod: _p2Mod3, vs: 0.1, span: Object.freeze([140, 114, 122]), bounds: Object.freeze({ min: Object.freeze({ x: -6.15, y: 0.0, z: -5.1 }), max: Object.freeze({ x: 6.15, y: 10.7, z: 5.1 }) }), kineticParts: [{"node": "dyehouse_branch_drying_rack", "mode": "translate", "axis": [0, 1, 0]}, {"node": "dyehouse_branch_swing_sign", "mode": "rotate", "axis": [1, 0, 0]}] }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

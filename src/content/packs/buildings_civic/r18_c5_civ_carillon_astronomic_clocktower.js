@@ -1,0 +1,975 @@
+/**
+ * @file src/content/packs/buildings_civic/r18_c5_civ_carillon_astronomic_clocktower.js
+ * Phase 2 Part B (`r18`) rework for `c5_civ_carillon_astronomic_clocktower` (编钟天文钟楼).
+ * Grounded 3-story walkable civic astronomical clocktower (`VS = 1/8 = 0.125m`, `bufMinY = 0`,
+ * `groundOffsetY = 0`) with octagonal stepped masonry plinth, four-sided stepped buttresses,
+ * unobstructed arched main doorway (`2.125m x 2.75m`), pure empty walkable interior shells,
+ * four large 3D gilded astronomical dials, open double-eave bronze carillon belfry, verdigris
+ * copper spire, real named kinetic sub-meshes (`clocktower_dial_hand`, `clocktower_hour_hand`,
+ * `carillon_bell_main`) bound 1:1 to `kineticParts` and `atomicSpec.ports`.
+ */
+
+import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
+
+export const entryId = 'c5_civ_carillon_astronomic_clocktower';
+
+const VS = 1 / 8; // 0.125m
+const DIM_X = 96;
+const DIM_Y = 148;
+const DIM_Z = 96;
+
+const MID = 48;
+const PLAN_A = 16;
+const PLAN_B = 80;
+const PLAN_C = 16;
+const PLAN_D = 80;
+
+const GRADE = 0;
+const FLOOR_1 = 5; // 0.625m raised plinth floor top (ceremonial steps descend to y = 0)
+const FLOOR_2 = 38; // 4.75m story 2 floor slab top
+const FLOOR_3 = 72; // 9.00m story 3 belfry floor slab top
+const PLATE = 102; // 12.75m belfry roof eave plate
+
+const STORY_1_CLEAR_M = +((FLOOR_2 - 2 - FLOOR_1) * VS).toFixed(4); // 3.875m
+const STORY_2_CLEAR_M = +((FLOOR_3 - 2 - FLOOR_2) * VS).toFixed(4); // 4.000m
+const STORY_3_CLEAR_M = +((PLATE - 2 - FLOOR_3) * VS).toFixed(4); // 3.500m
+
+const DIAL_Y = 55;
+const DIAL_R = 9;
+
+export const facadePlan = Object.freeze({
+  a: PLAN_A,
+  b: PLAN_B,
+  c: PLAN_C,
+  d: PLAN_D,
+  mid: MID,
+  grade: GRADE,
+  plate: PLATE,
+  stories: 3,
+  floors: 3,
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  name: '编钟天文钟楼',
+  nameEn: 'Octagonal Astronomic Carillon Clocktower',
+  shortName: 'carillon_astronomic_clocktower',
+  category: 'building',
+  stories: 3,
+  floors: 3,
+  voxelSizeMeters: VS,
+  grade: GRADE,
+  plate: PLATE,
+  plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
+  minY: 0,
+  groundOffsetY: 0,
+  footprintW: 10,
+  footprintD: 10,
+  heightM: +(146 * VS).toFixed(3),
+  tags: Object.freeze(['civic', 'landmark', 'clocktower', 'carillon_bells', 'astronomic_dial', 'r18_rework']),
+});
+
+function nominalLocal(gx, gy, gz) {
+  return [
+    +((gx - MID) * VS).toFixed(4),
+    +(gy * VS).toFixed(4),
+    +((gz - MID) * VS).toFixed(4),
+  ];
+}
+
+function buildInteractionSockets(localFn) {
+  const floor1Y = +(FLOOR_1 * VS).toFixed(4);
+  const floor3Y = +(FLOOR_3 * VS).toFixed(4);
+  const doorApproach = localFn(MID, 0, PLAN_D + 12);
+  const doorContact = localFn(MID, FLOOR_1, PLAN_D + 2);
+  const doorExit = localFn(MID, 0, PLAN_D + 14);
+
+  const driveApproach = localFn(MID + 8, FLOOR_1, MID + 6);
+  const driveContact = localFn(MID + 13, FLOOR_1, MID + 6);
+  const driveExit = localFn(MID + 6, FLOOR_1, MID + 6);
+
+  const bellApproach = localFn(MID, FLOOR_3, MID + 8);
+  const bellContact = localFn(MID, FLOOR_3, MID + 13);
+  const bellExit = localFn(MID, FLOOR_3, MID + 6);
+
+  return Object.freeze([
+    Object.freeze({
+      id: 'clocktower_main_portal',
+      role: 'door',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: doorApproach[0], y: 0, z: doorApproach[2] }),
+        yaw: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: doorContact[0], y: floor1Y, z: doorContact[2] }),
+        yaw: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: doorExit[0], y: 0, z: doorExit[2] }),
+        yaw: Math.PI,
+      }),
+    }),
+    Object.freeze({
+      id: 'horologist_escapement_console',
+      role: 'workstation',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: driveApproach[0], y: floor1Y, z: driveApproach[2] }),
+        yaw: Math.PI * 0.5,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: driveContact[0], y: floor1Y, z: driveContact[2] }),
+        yaw: Math.PI * 0.5,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: driveExit[0], y: floor1Y, z: driveExit[2] }),
+        yaw: -Math.PI * 0.5,
+      }),
+    }),
+    Object.freeze({
+      id: 'carillon_bell_rope',
+      role: 'workstation',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: bellApproach[0], y: floor3Y, z: bellApproach[2] }),
+        yaw: 0,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: bellContact[0], y: floor3Y, z: bellContact[2] }),
+        yaw: 0,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: bellExit[0], y: floor3Y, z: bellExit[2] }),
+        yaw: Math.PI,
+      }),
+    }),
+  ]);
+}
+
+function buildAtomicSpec(localFn) {
+  return Object.freeze({
+    version: 1,
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'door_clocktower_main_portal',
+        kind: 'door',
+        socket: 'clocktower_main_portal',
+        at: Object.freeze(localFn(MID, FLOOR_1 + 10, PLAN_D + 2)),
+      }),
+      Object.freeze({
+        id: 'control_clocktower_dial_hand',
+        kind: 'control',
+        socket: 'horologist_escapement_console',
+        node: 'clocktower_dial_hand',
+        at: Object.freeze(localFn(MID + 13, FLOOR_1 + 8, MID + 6)),
+      }),
+      Object.freeze({
+        id: 'control_carillon_bell_main',
+        kind: 'control',
+        socket: 'carillon_bell_rope',
+        node: 'carillon_bell_main',
+        at: Object.freeze(localFn(MID, FLOOR_3 + 8, MID + 13)),
+      }),
+      Object.freeze({
+        id: 'text_clocktower_dedication_plaque',
+        kind: 'text',
+        socket: 'clocktower_main_portal',
+        at: Object.freeze(localFn(MID - 12, FLOOR_1 + 9, PLAN_D + 3)),
+      }),
+    ]),
+  });
+}
+
+function buildInteriorMeta(localFn) {
+  const center = localFn(MID, 0, MID);
+  const doorPos = localFn(MID, FLOOR_1, PLAN_D);
+  const floor1Y = +(FLOOR_1 * VS).toFixed(4);
+  const floor2Y = +(FLOOR_2 * VS).toFixed(4);
+  const floor3Y = +(FLOOR_3 * VS).toFixed(4);
+
+  return Object.freeze({
+    plan: facadePlan,
+    stories: 3,
+    floors: 3,
+    storyHeightsMeters: Object.freeze([STORY_1_CLEAR_M, STORY_2_CLEAR_M, STORY_3_CLEAR_M]),
+    door: Object.freeze({
+      face: 'front',
+      x: doorPos[0],
+      y: floor1Y,
+      z: doorPos[2],
+      widthMeters: +(17 * VS).toFixed(4), // 2.125m >= 0.90m
+      heightMeters: +(22 * VS).toFixed(4), // 2.750m >= 1.95m
+    }),
+    rooms: Object.freeze([
+      Object.freeze({
+        roomId: 1,
+        name: '一层天文钟塔门厅与重锤井',
+        story: 1,
+        floorId: 0,
+        floorY: floor1Y,
+        ceiling: STORY_1_CLEAR_M,
+        kind: 'tower_hall',
+        x: center[0],
+        z: center[2],
+        hx: 3.1,
+        hz: 3.1,
+      }),
+      Object.freeze({
+        roomId: 2,
+        name: '二层星象机芯与四向表盘室',
+        story: 2,
+        floorId: 1,
+        floorY: floor2Y,
+        ceiling: STORY_2_CLEAR_M,
+        kind: 'clockworks_chamber',
+        x: center[0],
+        z: center[2],
+        hx: 2.8,
+        hz: 2.8,
+      }),
+      Object.freeze({
+        roomId: 3,
+        name: '三层敞轩铜钟编钟亭',
+        story: 3,
+        floorId: 2,
+        floorY: floor3Y,
+        ceiling: STORY_3_CLEAR_M,
+        kind: 'carillon_belfry',
+        x: center[0],
+        z: center[2],
+        hx: 2.4,
+        hz: 2.4,
+      }),
+    ]),
+  });
+}
+
+export const interiorMeta = buildInteriorMeta(nominalLocal);
+export const atomicSpec = buildAtomicSpec(nominalLocal);
+export const furnishingMeta = Object.freeze({
+  interactionSockets: buildInteractionSockets(nominalLocal),
+});
+
+function buildPalette() {
+  return {
+    plinthDark: shadeColorHex(0x52565b, 0.96),
+    plinthLight: shadeColorHex(0x666a70, 1.0),
+    stoneWall: shadeColorHex(0xa39d90, 1.0),
+    stoneUpper: shadeColorHex(0xb8b1a1, 1.0),
+    stoneAshlar: paint('ashlar', 0xa7a194),
+    stoneDark: shadeColorHex(0x6d6960, 0.92),
+    trim: shadeColorHex(0xd2cab9, 1.0),
+    floorStone: shadeColorHex(0x8c877c, 0.96),
+    oakTimber: shadeColorHex(0x5e412b, 1.0),
+    dialEnamel: shadeColorHex(0x1b2b4a, 1.0),
+    gold: shadeColorHex(0xd8a842, 1.0),
+    bronze: shadeColorHex(0x8e6b3c, 1.0),
+    copper: shadeColorHex(0x3f7a6d, 1.0),
+    copperHi: shadeColorHex(0x4c8c7e, 1.0),
+    iron: shadeColorHex(0x2d3337, 1.0),
+    lamp: 0xffd274,
+  };
+}
+
+function measureOccupied(g) {
+  const { cells, dimX, dimY, dimZ } = g;
+  const strideY = dimX * dimZ;
+  let minX = dimX;
+  let maxX = -1;
+  let minY = dimY;
+  let maxY = -1;
+  let minZ = dimZ;
+  let maxZ = -1;
+  for (let y = 0; y < dimY; y += 1) {
+    const yOff = y * strideY;
+    for (let z = 0; z < dimZ; z += 1) {
+      const zOff = yOff + z * dimX;
+      for (let x = 0; x < dimX; x += 1) {
+        if (cells[zOff + x] !== 0) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return {
+    minX,
+    maxX,
+    minY,
+    maxY,
+    minZ,
+    maxZ,
+    cx: (minX + maxX + 1) * 0.5,
+    cz: (minZ + maxZ + 1) * 0.5,
+  };
+}
+
+function stampOctagonalShell(g, cx, cz, y0, y1, radius, wallThick, fill) {
+  const cut = Math.floor(radius * 1.44);
+  const innerR = wallThick > 0 ? radius - wallThick : -1;
+  const innerCut = innerR > 0 ? Math.floor(innerR * 1.44) : -1;
+  for (let dz = -radius; dz <= radius; dz += 1) {
+    const az = Math.abs(dz);
+    const maxDx = Math.min(radius, cut - az);
+    if (maxDx < 0) continue;
+    if (innerR > 0 && az <= innerR) {
+      const innerMaxDx = Math.min(innerR, innerCut - az);
+      if (innerMaxDx >= 0) {
+        if (-maxDx <= -innerMaxDx - 1) {
+          g.box(cx - maxDx, y0, cz + dz, cx - innerMaxDx - 1, y1, cz + dz, fill);
+        }
+        if (innerMaxDx + 1 <= maxDx) {
+          g.box(cx + innerMaxDx + 1, y0, cz + dz, cx + maxDx, y1, cz + dz, fill);
+        }
+        continue;
+      }
+    }
+    g.box(cx - maxDx, y0, cz + dz, cx + maxDx, y1, cz + dz, fill);
+  }
+}
+
+function cutArchedLancet(
+  g,
+  glassSpecs,
+  { axis, wallOuter, inwardSign, centerU, y0, halfU = 3, height = 15, frameFill, sillFill, tint = 0xaecde0, isHighDetail = true }
+) {
+  const d0 = Math.min(wallOuter - inwardSign * 1, wallOuter + inwardSign * 5);
+  const d1 = Math.max(wallOuter - inwardSign * 1, wallOuter + inwardSign * 5);
+  const u0 = centerU - halfU;
+  const u1 = centerU + halfU;
+  const rectH = height - halfU;
+  const archY = y0 + rectH;
+  const mullionPlane = wallOuter + inwardSign * 1;
+  const trimOut = wallOuter - inwardSign * 1;
+  const sillOut = wallOuter - inwardSign * 2;
+
+  if (axis === 'z') {
+    for (let u = u0; u <= u1; u += 1) {
+      const du = (u - centerU) / halfU;
+      const top = archY + Math.round(Math.sqrt(Math.max(0, 1 - du * du)) * halfU);
+      g.clearBox(u, y0, d0, u, top, d1);
+      g.box(u, top + 1, Math.min(trimOut, wallOuter), u, top + 1, Math.max(trimOut, wallOuter), frameFill);
+    }
+    g.box(u0 - 1, y0 - 1, Math.min(sillOut, wallOuter), u1 + 1, y0 - 1, Math.max(sillOut, wallOuter), sillFill);
+    g.box(u0 - 1, y0, Math.min(trimOut, wallOuter), u0 - 1, archY, Math.max(trimOut, wallOuter), frameFill);
+    g.box(u1 + 1, y0, Math.min(trimOut, wallOuter), u1 + 1, archY, Math.max(trimOut, wallOuter), frameFill);
+    if (isHighDetail) {
+      g.box(centerU, y0, mullionPlane, centerU, y0 + height - 2, mullionPlane, frameFill);
+    }
+
+    glassSpecs.push({
+      axis: 'z',
+      cellX: centerU + 0.5,
+      cellY: y0 + height * 0.45,
+      cellZ: wallOuter + inwardSign * 1.6 + 0.5,
+      wCells: u1 - u0 + 1,
+      hCells: height - 2,
+      tint,
+    });
+  } else {
+    for (let u = u0; u <= u1; u += 1) {
+      const du = (u - centerU) / halfU;
+      const top = archY + Math.round(Math.sqrt(Math.max(0, 1 - du * du)) * halfU);
+      g.clearBox(d0, y0, u, d1, top, u);
+      g.box(Math.min(trimOut, wallOuter), top + 1, u, Math.max(trimOut, wallOuter), top + 1, u, frameFill);
+    }
+    g.box(Math.min(sillOut, wallOuter), y0 - 1, u0 - 1, Math.max(sillOut, wallOuter), y0 - 1, u1 + 1, sillFill);
+    g.box(Math.min(trimOut, wallOuter), y0, u0 - 1, Math.max(trimOut, wallOuter), archY, u0 - 1, frameFill);
+    g.box(Math.min(trimOut, wallOuter), y0, u1 + 1, Math.max(trimOut, wallOuter), archY, u1 + 1, frameFill);
+    if (isHighDetail) {
+      g.box(mullionPlane, y0, centerU, mullionPlane, y0 + height - 2, centerU, frameFill);
+    }
+
+    glassSpecs.push({
+      axis: 'x',
+      cellX: wallOuter + inwardSign * 1.6 + 0.5,
+      cellY: y0 + height * 0.45,
+      cellZ: centerU + 0.5,
+      wCells: u1 - u0 + 1,
+      hCells: height - 2,
+      tint,
+    });
+  }
+}
+
+function stampAstronomicDial(g, face, plane, cu, cy, radius, mat, { omitStaticHands = false, isHighDetail = true } = {}) {
+  const side = face === 'left' || face === 'right';
+  const sign = face === 'left' || face === 'rear' ? -1 : 1;
+  const setP = (u, v, d, col, tag) => {
+    const x = side ? plane + sign * d : u;
+    const z = side ? u : plane + sign * d;
+    g.set(x, v, z, typeof col === 'function' ? col(x, v, z) : col, tag);
+  };
+
+  for (let dv = -radius - 2; dv <= radius + 2; dv += 1) {
+    for (let du = -radius - 2; du <= radius + 2; du += 1) {
+      const r = Math.hypot(du, dv);
+      if (r > radius + 2.1) continue;
+      if (r >= radius) {
+        const depth = r < radius + 1.2 ? 3 : 2;
+        for (let d = 0; d <= depth; d += 1) {
+          setP(cu + du, cy + dv, d, d >= 2 ? mat.gold : mat.trim);
+        }
+      } else {
+        for (let d = 0; d <= 1; d += 1) {
+          const isInnerRing = isHighDetail && Math.abs(r - radius * 0.52) < 0.85;
+          setP(cu + du, cy + dv, d, isInnerRing ? mat.gold : mat.dialEnamel);
+        }
+      }
+    }
+  }
+
+  if (isHighDetail) {
+    for (let h = 0; h < 12; h += 1) {
+      const ang = (h / 12) * Math.PI * 2;
+      for (let rr = radius - 3; rr <= radius - 1; rr += 1) {
+        const mu = Math.round(Math.sin(ang) * rr);
+        const mv = Math.round(Math.cos(ang) * rr);
+        setP(cu + mu, cy + mv, 2, mat.gold);
+      }
+    }
+  }
+
+  for (let dv = -1; dv <= 1; dv += 1) {
+    for (let du = -1; du <= 1; du += 1) {
+      if (Math.hypot(du, dv) <= 1.4) {
+        setP(cu + du, cy + dv, 2, mat.bronze);
+      }
+    }
+  }
+
+  if (!omitStaticHands && isHighDetail) {
+    for (let h = 0; h < 6; h += 1) {
+      const ang = (h / 6) * Math.PI * 2;
+      for (let rr = 2; rr <= Math.floor(radius * 0.62); rr += 1) {
+        const mu = Math.round(Math.sin(ang) * rr);
+        const mv = Math.round(Math.cos(ang) * rr);
+        setP(cu + mu, cy + mv, 2, mat.gold);
+      }
+    }
+  }
+}
+
+function stampSideBell(g, cx, topY, cz, radius, height, mat) {
+  g.box(cx, topY - 1, cz, cx, topY + 3, cz, mat.iron, 'forged_metal');
+  for (let dy = 0; dy <= height; dy += 1) {
+    const t = dy / height;
+    const r = Math.max(1, Math.round(radius * (0.45 + 0.55 * Math.pow(t, 1.45))));
+    const y = topY - dy;
+    for (let dz = -r; dz <= r; dz += 1) {
+      for (let dx = -r; dx <= r; dx += 1) {
+        const dist = Math.hypot(dx, dz);
+        if (dist <= r + 0.25 && (dy <= 1 || dist >= r - 1.2)) {
+          g.set(cx + dx, y, cz + dz, mat.bronze, 'forged_metal');
+        }
+      }
+    }
+  }
+  g.box(cx, topY - height - 1, cz, cx, topY - height, cz, mat.iron, 'forged_metal');
+}
+
+function stampLantern(g, cx, cy, cz, mat) {
+  g.box(cx - 1, cy + 2, cz - 1, cx + 1, cy + 2, cz + 1, mat.iron, 'forged_metal');
+  g.box(cx - 1, cy, cz - 1, cx + 1, cy + 1, cz + 1, mat.lamp, 'emissive_lamp');
+  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy - 1, cz + 1, mat.gold, 'forged_metal');
+}
+
+function buildNamedBoxSubmesh(name, boxes) {
+  const positions = [];
+  const normals = [];
+  const colors = [];
+  const indices = [];
+  let vBase = 0;
+
+  const pushFace = (verts, nx, ny, nz, r, gr, b) => {
+    for (const v of verts) {
+      positions.push(v[0], v[1], v[2]);
+      normals.push(nx, ny, nz);
+      colors.push(r, gr, b);
+    }
+    indices.push(vBase, vBase + 1, vBase + 2, vBase, vBase + 2, vBase + 3);
+    vBase += 4;
+  };
+
+  for (const box of boxes) {
+    const { x0, y0, z0, x1, y1, z1, hex } = box;
+    const r = ((hex >> 16) & 255) / 255;
+    const gr = ((hex >> 8) & 255) / 255;
+    const b = (hex & 255) / 255;
+    pushFace([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], 0, 0, 1, r, gr, b);
+    pushFace([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], 0, 0, -1, r, gr, b);
+    pushFace([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], 1, 0, 0, r, gr, b);
+    pushFace([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], -1, 0, 0, r, gr, b);
+    pushFace([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], 0, 1, 0, r, gr, b);
+    pushFace([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], 0, -1, 0, r, gr, b);
+  }
+
+  const posArr = new Float32Array(positions);
+  const normArr = new Float32Array(normals);
+  const colArr = new Float32Array(colors);
+  const idxArr = new Uint32Array(indices);
+  return {
+    name,
+    type: 'Mesh',
+    materialKey: 'forged_metal',
+    positions: posArr,
+    normals: normArr,
+    colors: colArr,
+    indices: idxArr,
+    geometry: {
+      attributes: {
+        position: { array: posArr, count: posArr.length / 3 },
+        normal: { array: normArr, count: normArr.length / 3 },
+        color: { array: colArr, count: colArr.length / 3 },
+      },
+      index: { array: idxArr, count: idxArr.length },
+    },
+    children: [],
+  };
+}
+
+function buildClockHandMesh(name, pivot, lengthM, halfWidthM, depthM, zOffsetM, hex, tipHex) {
+  const [px, py, pz] = pivot;
+  const z0 = pz + zOffsetM;
+  const z1 = z0 + depthM;
+  return buildNamedBoxSubmesh(name, [
+    { x0: px - halfWidthM * 1.4, y0: py - lengthM * 0.22, z0, x1: px + halfWidthM * 1.4, y1: py + halfWidthM * 1.4, z1, hex: tipHex },
+    { x0: px - halfWidthM, y0: py + halfWidthM, z0, x1: px + halfWidthM, y1: py + lengthM * 0.82, z1, hex },
+    { x0: px - halfWidthM * 0.65, y0: py + lengthM * 0.82, z0, x1: px + halfWidthM * 0.65, y1: py + lengthM, z1, hex: tipHex },
+  ]);
+}
+
+function buildCarillonBellMesh(name, pivot) {
+  const [px, py, pz] = pivot;
+  const bronzeDark = 0x7c5a2f;
+  const bronzeMid = 0x9b743f;
+  const bronzeRim = 0xba904c;
+  const ironCol = 0x2c3236;
+  return buildNamedBoxSubmesh(name, [
+    { x0: px - 0.52, y0: py - 0.08, z0: pz - 0.16, x1: px + 0.52, y1: py + 0.14, z1: pz + 0.16, hex: ironCol },
+    { x0: px - 0.24, y0: py - 0.30, z0: pz - 0.24, x1: px + 0.24, y1: py - 0.08, z1: pz + 0.24, hex: bronzeDark },
+    { x0: px - 0.42, y0: py - 0.64, z0: pz - 0.42, x1: px + 0.42, y1: py - 0.30, z1: pz + 0.42, hex: bronzeMid },
+    { x0: px - 0.56, y0: py - 1.12, z0: pz - 0.56, x1: px + 0.56, y1: py - 0.64, z1: pz + 0.56, hex: bronzeMid },
+    { x0: px - 0.76, y0: py - 1.54, z0: pz - 0.76, x1: px + 0.76, y1: py - 1.12, z1: pz + 0.76, hex: bronzeRim },
+    { x0: px - 0.84, y0: py - 1.66, z0: pz - 0.84, x1: px + 0.84, y1: py - 1.54, z1: pz + 0.84, hex: bronzeDark },
+    { x0: px - 0.12, y0: py - 1.88, z0: pz - 0.12, x1: px + 0.12, y1: py - 1.56, z1: pz + 0.12, hex: ironCol },
+  ]);
+}
+
+export function build(id = entryId, ctx = {}) {
+  const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
+  const isHighDetail = lodLevel === 0;
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const mat = buildPalette();
+  const glassSpecs = [];
+
+  // 1. Grounded octagonal stepped stone plinth (100% solid down to y = 0, bufMinY = 0)
+  stampOctagonalShell(g, MID, MID, 0, 2, 38, 0, mat.plinthDark);
+  stampOctagonalShell(g, MID, MID, 3, 4, 36, 0, mat.plinthLight);
+  stampOctagonalShell(g, MID, MID, 5, FLOOR_1, 34, 0, mat.trim);
+  stampOctagonalShell(g, MID, MID, FLOOR_1, FLOOR_1, 28, 0, mat.floorStone);
+
+  // 2. Story 1 octagonal masonry tower shaft (y = FLOOR_1 + 1 .. FLOOR_2 - 1, radius 32, wall thick 4)
+  const lowerWallFill = isHighDetail ? mat.stoneAshlar : mat.stoneWall;
+  stampOctagonalShell(g, MID, MID, FLOOR_1 + 1, FLOOR_2 - 1, 32, 4, lowerWallFill);
+
+  // 3. Story 2 astronomical dial tier (y = FLOOR_2 .. FLOOR_3 - 1, radius 29, wall thick 4)
+  stampOctagonalShell(g, MID, MID, FLOOR_2 - 2, FLOOR_2, 34, 7, mat.trim);
+  stampOctagonalShell(g, MID, MID, FLOOR_2 + 1, FLOOR_2 + 2, 33, 5, mat.copper);
+  stampOctagonalShell(g, MID, MID, FLOOR_2 + 1, FLOOR_3 - 1, 29, 4, mat.stoneUpper);
+
+  // 4. Story 3 open double-eave carillon belfry (y = FLOOR_3 .. PLATE, radius 25)
+  stampOctagonalShell(g, MID, MID, FLOOR_3 - 2, FLOOR_3, 33, 8, mat.trim);
+  stampOctagonalShell(g, MID, MID, FLOOR_3 - 3, FLOOR_3 - 2, 35, 4, mat.copper);
+  // Parapet stone balustrade
+  stampOctagonalShell(g, MID, MID, FLOOR_3 + 1, FLOOR_3 + 6, 32, 2, mat.trim);
+  if (isHighDetail) {
+    for (let u = MID - 18; u <= MID + 18; u += 6) {
+      g.clearBox(u - 1, FLOOR_3 + 2, MID + 30, u + 1, FLOOR_3 + 4, MID + 34);
+      g.clearBox(u - 1, FLOOR_3 + 2, MID - 34, u + 1, FLOOR_3 + 4, MID - 30);
+      g.clearBox(MID + 30, FLOOR_3 + 2, u - 1, MID + 34, FLOOR_3 + 4, u + 1);
+      g.clearBox(MID - 34, FLOOR_3 + 2, u - 1, MID - 30, FLOOR_3 + 4, u + 1);
+    }
+  }
+  stampOctagonalShell(g, MID, MID, FLOOR_3, PLATE, 25, 4, mat.stoneUpper);
+  // Four tall open belfry arches
+  g.clearBox(MID - 10, FLOOR_3 + 2, MID + 19, MID + 10, PLATE - 7, MID + 28);
+  g.clearBox(MID - 10, FLOOR_3 + 2, MID - 28, MID + 10, PLATE - 7, MID - 19);
+  g.clearBox(MID + 19, FLOOR_3 + 2, MID - 10, MID + 28, PLATE - 7, MID + 10);
+  g.clearBox(MID - 28, FLOOR_3 + 2, MID - 10, MID - 19, PLATE - 7, MID + 10);
+
+  for (const wf of [
+    wallFrame(g, 'front', MID + 25),
+    wallFrame(g, 'rear', MID - 25),
+    wallFrame(g, 'left', MID - 25),
+    wallFrame(g, 'right', MID + 25),
+  ]) {
+    archRing(wf, {
+      center: MID,
+      spring: PLATE - 13,
+      radius: 10,
+      thickness: 3,
+      depth: 3,
+      stone: mat.trim,
+      joint: mat.iron,
+      key: mat.gold,
+    });
+  }
+
+  // 5. Clean empty walkable 3-story interior floor slabs & minimal stairwell cutouts (zero clutter)
+  stampOctagonalShell(g, MID, MID, FLOOR_2 - 2, FLOOR_2 - 1, 27, 0, mat.oakTimber);
+  stampOctagonalShell(g, MID, MID, FLOOR_3 - 2, FLOOR_3 - 1, 24, 0, mat.oakTimber);
+  g.clearBox(MID - 22, FLOOR_2 - 2, MID - 13, MID - 14, FLOOR_2 + 1, MID + 13);
+  g.clearBox(MID + 14, FLOOR_3 - 2, MID - 13, MID + 22, FLOOR_3 + 1, MID + 13);
+  if (isHighDetail) {
+    for (let i = 0; i < 16; i += 1) {
+      const sy1 = FLOOR_1 + 1 + i * 2;
+      const sz1 = MID + 12 - Math.round(i * 1.45);
+      g.box(MID - 21, sy1, sz1 - 1, MID - 15, sy1 + 1, sz1 + 1, mat.oakTimber);
+      const sy2 = FLOOR_2 + 1 + i * 2;
+      const sz2 = MID - 12 + Math.round(i * 1.45);
+      g.box(MID + 15, sy2, sz2 - 1, MID + 21, sy2 + 1, sz2 + 1, mat.oakTimber);
+    }
+  }
+
+  // 6. Four-sided ArchitecturalRelief stepped buttresses grounded to y = 0 + main arched portal
+  const frontWall = wallFrame(g, 'front', PLAN_D);
+  const rearWall = wallFrame(g, 'rear', PLAN_C);
+  const leftWall = wallFrame(g, 'left', PLAN_A);
+  const rightWall = wallFrame(g, 'right', PLAN_B);
+
+  for (const wf of [frontWall, rearWall, leftWall, rightWall]) {
+    for (const u of [MID - 20, MID - 11, MID + 11, MID + 20]) {
+      wf(u - 2, 0, -1, u + 2, FLOOR_1, 3, mat.plinthDark);
+      steppedPier(wf, {
+        center: u,
+        base: FLOOR_1,
+        spring: FLOOR_2 - 3,
+        half: 2,
+        stone: mat.stoneWall,
+        trim: mat.trim,
+      });
+    }
+  }
+
+  // Unobstructed main sanctuary doorway (17 voxels = 2.125m wide, 22 voxels = 2.75m high, zero glass)
+  g.clearBox(MID - 8, FLOOR_1 + 1, PLAN_D - 7, MID + 8, FLOOR_1 + 22, PLAN_D + 7);
+  archRing(frontWall, {
+    center: MID,
+    spring: FLOOR_1 + 14,
+    radius: 8,
+    thickness: 3,
+    depth: 3,
+    stone: mat.trim,
+    joint: mat.iron,
+    key: mat.gold,
+  });
+  // Ceremonial front stone steps descending from FLOOR_1 (y = 5) to street grade (y = 0)
+  for (let s = 0; s < 5; s += 1) {
+    const stepTop = Math.max(1, FLOOR_1 - s);
+    g.box(MID - 11 - s, 0, PLAN_D + 1 + s * 2, MID + 11 + s, stepTop, PLAN_D + 3 + s * 2, s === 0 ? mat.trim : mat.plinthLight);
+  }
+  // Bronze astrolabe dedication plaque beside front portal
+  g.box(MID - 14, FLOOR_1 + 7, PLAN_D + 2, MID - 11, FLOOR_1 + 11, PLAN_D + 3, mat.bronze, 'forged_metal');
+
+  // Story 1 arched lancet windows (11 real glass panes)
+  for (const ux of [MID - 16, MID + 16]) {
+    cutArchedLancet(g, glassSpecs, {
+      axis: 'z',
+      wallOuter: PLAN_D,
+      inwardSign: -1,
+      centerU: ux,
+      y0: FLOOR_1 + 9,
+      halfU: 2,
+      height: 15,
+      frameFill: mat.trim,
+      sillFill: mat.plinthDark,
+      isHighDetail,
+    });
+  }
+  for (const ux of [MID - 16, MID, MID + 16]) {
+    cutArchedLancet(g, glassSpecs, {
+      axis: 'z',
+      wallOuter: PLAN_C,
+      inwardSign: 1,
+      centerU: ux,
+      y0: FLOOR_1 + 9,
+      halfU: ux === MID ? 4 : 2,
+      height: ux === MID ? 18 : 15,
+      frameFill: mat.trim,
+      sillFill: mat.plinthDark,
+      isHighDetail,
+    });
+  }
+  for (const uz of [MID - 16, MID, MID + 16]) {
+    cutArchedLancet(g, glassSpecs, {
+      axis: 'x',
+      wallOuter: PLAN_A,
+      inwardSign: 1,
+      centerU: uz,
+      y0: FLOOR_1 + 9,
+      halfU: uz === MID ? 4 : 2,
+      height: uz === MID ? 18 : 15,
+      frameFill: mat.trim,
+      sillFill: mat.plinthDark,
+      isHighDetail,
+    });
+    cutArchedLancet(g, glassSpecs, {
+      axis: 'x',
+      wallOuter: PLAN_B,
+      inwardSign: -1,
+      centerU: uz,
+      y0: FLOOR_1 + 9,
+      halfU: uz === MID ? 4 : 2,
+      height: uz === MID ? 18 : 15,
+      frameFill: mat.trim,
+      sillFill: mat.plinthDark,
+      isHighDetail,
+    });
+  }
+
+  // 7. Story 2: Four projecting 3D gilded astronomical clock dials (front uses live named kinetic sub-meshes)
+  stampAstronomicDial(g, 'front', MID + 29, MID, DIAL_Y, DIAL_R, mat, { omitStaticHands: true, isHighDetail });
+  stampAstronomicDial(g, 'rear', MID - 29, MID, DIAL_Y, DIAL_R, mat, { isHighDetail });
+  stampAstronomicDial(g, 'left', MID - 29, MID, DIAL_Y, DIAL_R, mat, { isHighDetail });
+  stampAstronomicDial(g, 'right', MID + 29, MID, DIAL_Y, DIAL_R, mat, { isHighDetail });
+
+  // Story 2 flanking arched lancet windows (8 glass panes)
+  for (const offset of [-15, 15]) {
+    cutArchedLancet(g, glassSpecs, {
+      axis: 'z',
+      wallOuter: MID + 29,
+      inwardSign: -1,
+      centerU: MID + offset,
+      y0: FLOOR_2 + 8,
+      halfU: 2,
+      height: 15,
+      frameFill: mat.trim,
+      sillFill: mat.copper,
+      isHighDetail,
+    });
+    cutArchedLancet(g, glassSpecs, {
+      axis: 'z',
+      wallOuter: MID - 29,
+      inwardSign: 1,
+      centerU: MID + offset,
+      y0: FLOOR_2 + 8,
+      halfU: 2,
+      height: 15,
+      frameFill: mat.trim,
+      sillFill: mat.copper,
+      isHighDetail,
+    });
+    cutArchedLancet(g, glassSpecs, {
+      axis: 'x',
+      wallOuter: MID - 29,
+      inwardSign: 1,
+      centerU: MID + offset,
+      y0: FLOOR_2 + 8,
+      halfU: 2,
+      height: 15,
+      frameFill: mat.trim,
+      sillFill: mat.copper,
+      isHighDetail,
+    });
+    cutArchedLancet(g, glassSpecs, {
+      axis: 'x',
+      wallOuter: MID + 29,
+      inwardSign: -1,
+      centerU: MID + offset,
+      y0: FLOOR_2 + 8,
+      halfU: 2,
+      height: 15,
+      frameFill: mat.trim,
+      sillFill: mat.copper,
+      isHighDetail,
+    });
+  }
+
+  // 8. Story 3 open carillon belfry: heavy oak yoke crossbeams + 4 flanking static bronze chimes
+  // (Center main carillon bell is mounted as real named kinetic child mesh `carillon_bell_main`)
+  g.box(MID - 22, PLATE - 5, MID - 2, MID + 22, PLATE - 3, MID + 2, mat.oakTimber);
+  g.box(MID - 2, PLATE - 5, MID - 22, MID + 2, PLATE - 3, MID + 22, mat.oakTimber);
+  if (isHighDetail) {
+    stampSideBell(g, MID - 12, PLATE - 6, MID, 3, 7, mat);
+    stampSideBell(g, MID + 12, PLATE - 6, MID, 3, 7, mat);
+    stampSideBell(g, MID, PLATE - 6, MID - 12, 3, 7, mat);
+    stampSideBell(g, MID, PLATE - 6, MID + 12, 3, 7, mat);
+  }
+
+  for (const [axis, wallOuter, inwardSign] of [
+    ['z', MID + 25, -1],
+    ['z', MID - 25, 1],
+    ['x', MID - 25, 1],
+    ['x', MID + 25, -1],
+  ]) {
+    glassSpecs.push({
+      axis,
+      cellX: axis === 'z' ? MID + 0.5 : wallOuter + inwardSign * 1.6 + 0.5,
+      cellY: PLATE - 8,
+      cellZ: axis === 'z' ? wallOuter + inwardSign * 1.6 + 0.5 : MID + 0.5,
+      wCells: 12,
+      hCells: 5,
+      tint: 0xf4d284,
+    });
+  }
+
+  // 9. Double-eave upturned verdigris-copper octagonal spire & gilded armillary finial
+  stampOctagonalShell(g, MID, MID, PLATE - 2, PLATE + 1, 32, 7, mat.copper);
+  stampOctagonalShell(g, MID, MID, PLATE + 2, PLATE + 3, 29, 5, mat.gold);
+
+  const spireH = 32;
+  const spireStep = isHighDetail ? 1 : 2;
+  for (let dy = 0; dy <= spireH; dy += spireStep) {
+    const t = dy / spireH;
+    const r = Math.max(3, Math.round(26 * Math.pow(1 - t, 0.88)));
+    const y0 = PLATE + 4 + dy;
+    const y1 = Math.min(PLATE + 4 + spireH, y0 + spireStep - 1);
+    const isBand = dy === 0 || dy === 10 || dy === 20 || dy >= spireH - 1;
+    stampOctagonalShell(g, MID, MID, y0, y1, r, 3, isBand ? mat.gold : isHighDetail && dy % 4 === 0 ? mat.copperHi : mat.copper);
+  }
+  g.box(MID - 1, PLATE + 37, MID - 1, MID + 1, PLATE + 44, MID + 1, mat.gold, 'forged_metal');
+  g.box(MID - 4, PLATE + 40, MID - 1, MID + 4, PLATE + 41, MID + 1, mat.gold, 'forged_metal');
+  g.box(MID - 1, PLATE + 40, MID - 4, MID + 1, PLATE + 41, MID + 4, mat.gold, 'forged_metal');
+
+  // 10. Warm eave lanterns (`emissive_lamp`) + 4 ceremonial banners (`clothParts`)
+  if (isHighDetail) {
+    for (const s of [-1, 1]) {
+      stampLantern(g, MID + s * 13, FLOOR_2 - 4, PLAN_D + 3, mat);
+      stampLantern(g, MID + s * 13, FLOOR_2 - 4, PLAN_C - 3, mat);
+      stampLantern(g, PLAN_A - 3, FLOOR_2 - 4, MID + s * 13, mat);
+      stampLantern(g, PLAN_B + 3, FLOOR_2 - 4, MID + s * 13, mat);
+    }
+  }
+
+  const bannerAnchors = [
+    { x: MID - 16, y: FLOOR_3 - 2, z: MID + 33, tint: 0x244673, w: 0.85, h: 2.2, rotY: 0, phase: 0.2 },
+    { x: MID + 16, y: FLOOR_3 - 2, z: MID + 33, tint: 0x244673, w: 0.85, h: 2.2, rotY: 0, phase: 1.0 },
+    { x: MID - 16, y: FLOOR_3 - 2, z: MID - 33, tint: 0xb8862e, w: 0.85, h: 2.2, rotY: Math.PI, phase: 1.8 },
+    { x: MID + 16, y: FLOOR_3 - 2, z: MID - 33, tint: 0xb8862e, w: 0.85, h: 2.2, rotY: Math.PI, phase: 2.6 },
+  ];
+  for (const b of bannerAnchors) {
+    g.box(b.x - 3, b.y, b.z - 1, b.x + 3, b.y + 1, b.z + 1, mat.iron, 'forged_metal');
+  }
+
+  // 11. Materialize exact coordinates & invoke mandatory inspectGrid hook
+  const occ = measureOccupied(g);
+  const local = (gx, gy, gz) => [
+    +((gx - occ.cx) * VS).toFixed(4),
+    +(gy * VS).toFixed(4),
+    +((gz - occ.cz) * VS).toFixed(4),
+  ];
+
+  ctx?.inspectGrid?.(g, 'root');
+
+  const glassPanes = Object.freeze(
+    glassSpecs.map((s) =>
+      Object.freeze({
+        position: Object.freeze(local(s.cellX, s.cellY, s.cellZ)),
+        size: Object.freeze([+(s.wCells * VS).toFixed(4), +(s.hCells * VS).toFixed(4)]),
+        rotation: Object.freeze(s.axis === 'x' ? [0, +(Math.PI * 0.5).toFixed(6), 0] : [0, 0, 0]),
+        tint: s.tint,
+      })
+    )
+  );
+
+  const clothParts = Object.freeze(
+    bannerAnchors.map((b) => {
+      const p = local(b.x + 0.5, b.y, b.z + 0.5);
+      return Object.freeze({
+        position: Object.freeze([p[0], +(p[1] - b.h * 0.5).toFixed(4), p[2]]),
+        size: Object.freeze([b.w, b.h]),
+        rotation: Object.freeze([0, +b.rotY.toFixed(6), 0]),
+        tint: b.tint,
+        pin: 'top',
+        amplitude: 0.11,
+        phase: b.phase,
+      });
+    })
+  );
+
+  const dialPivot = Object.freeze(local(MID + 0.5, DIAL_Y + 0.5, MID + 31.6));
+  const bellPivot = Object.freeze(local(MID + 0.5, PLATE - 5, MID + 0.5));
+
+  const kineticParts = Object.freeze([
+    Object.freeze({
+      node: 'clocktower_dial_hand',
+      mode: 'clock',
+      axis: Object.freeze([0, 0, 1]),
+      pivot: dialPivot,
+      periodHours: 1,
+    }),
+    Object.freeze({
+      node: 'clocktower_hour_hand',
+      mode: 'clock',
+      axis: Object.freeze([0, 0, 1]),
+      pivot: dialPivot,
+      periodHours: 12,
+    }),
+    Object.freeze({
+      node: 'carillon_bell_main',
+      mode: 'pendulum',
+      axis: Object.freeze([1, 0, 0]),
+      pivot: bellPivot,
+      amplitude: 0.24,
+      periodSeconds: 3.0,
+    }),
+  ]);
+
+  const resolvedInteriorMeta = buildInteriorMeta(local);
+  const resolvedAtomicSpec = buildAtomicSpec(local);
+  const resolvedFurnishingMeta = Object.freeze({
+    interactionSockets: buildInteractionSockets(local),
+  });
+
+  const shellSpec = Object.freeze({
+    mode: 'procedural',
+    culture: 'morningstar',
+    wealthTier: 4,
+    stories: 3,
+    floors: 3,
+    rooms: resolvedInteriorMeta.rooms,
+  });
+
+  const handle = finish(id, g, ctx, {
+    interiorMode: 'procedural',
+    interiorMeta: resolvedInteriorMeta,
+    facadePlan,
+    shellSpec,
+    atomicSpec: resolvedAtomicSpec,
+    furnishingMeta: resolvedFurnishingMeta,
+    glassPanes,
+    clothParts,
+    kineticParts,
+    groundOffsetY: 0,
+  });
+
+  // Mount real named kinetic child meshes on handle.object3D for 100% getObjectByName hit rate
+  const dialHandMesh = buildClockHandMesh('clocktower_dial_hand', dialPivot, 0.96, 0.055, 0.06, 0.08, 0xd8a842, 0xf2cf72);
+  const hourHandMesh = buildClockHandMesh('clocktower_hour_hand', dialPivot, 0.68, 0.075, 0.06, 0.01, 0x8e6b3c, 0xd8a842);
+  const mainBellMesh = buildCarillonBellMesh('carillon_bell_main', bellPivot);
+
+  if (!Array.isArray(handle.object3D.children)) {
+    handle.object3D.children = [];
+  }
+  handle.object3D.children.push(dialHandMesh, hourHandMesh, mainBellMesh);
+  const prevGet = typeof handle.object3D.getObjectByName === 'function'
+    ? handle.object3D.getObjectByName.bind(handle.object3D)
+    : null;
+  handle.object3D.getObjectByName = (targetName) => {
+    for (const ch of handle.object3D.children) {
+      if (ch && ch.name === targetName) return ch;
+    }
+    return prevGet ? prevGet(targetName) : null;
+  };
+  handle.atomicSpec = resolvedAtomicSpec;
+  handle.furnishingMeta = resolvedFurnishingMeta;
+  handle.kineticParts = kineticParts;
+  handle.groundOffsetY = 0;
+
+  return handle;
+}

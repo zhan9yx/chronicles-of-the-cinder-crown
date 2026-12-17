@@ -1,0 +1,606 @@
+/**
+ * @file src/content/packs/labyrinth_structures/r18_c1_lab_enclave_sporelight_myconid_wharf.js
+ * Phase 2 Part B (Wave P2R08 Seat 2) Reworked Labyrinth Enclave Module:
+ * `c1_lab_enclave_sporelight_myconid_wharf` - 孢光蕈人迷宫码头聚落建筑
+ * (Sporelight Myconid Wharf).
+ *
+ * Part B R18 Architecture & Engineering Guarantees:
+ *  1. Two real named movable child submeshes bound in `handle.object3D`, `handle.kineticParts`,
+ *     and `atomicSpec`:
+ *       - `myconid_wharf_spore_crane`: lakeside fungal-wood & bronze cantilevered spore-lantern
+ *         wharf jib crane overlooking the dry boat slip (`mode: 'rotate'`, `axis: [0, 1, 0]`).
+ *       - `myconid_wharf_mooring_winch`: fungal-wood & bronze-geared boat mooring capstan winch
+ *         seated on the South-East quay apron (`mode: 'rotate'`, `axis: [0, 1, 0]`).
+ *  2. High-relief 4-sided subterranean Myconid wharf architecture: grounded mossy-basalt wharf
+ *     pier deck, dry subterranean boat slip (`waterLayout` v2, zero legacy `waterFeatures`),
+ *     fluted mycelium rib pilasters, four-sided arched fungal-wood windows, and overhanging
+ *     tiered bioluminescent mushroom-cap roof with radial underside gills.
+ *  3. Self-consistent 1 story across `spec`, `facadePlan`, and `interiorMeta` (`stories: 1`,
+ *     `floors: 1`, `storyHeightsMeters: [3.84]`, 1 pure empty walkable wharf hall).
+ *  4. True hollowed wide unobstructed fungal-arch entrance portal (`1.76m` wide x `2.56m` tall,
+ *     zero blocking glass or colliders), flush ground contact (`bufMinY === 0`,
+ *     `groundOffsetY = 0`), compliant `glassPanes` (`rotation: [rx,ry,rz]` + numeric `tint`)
+ *     and `clothParts` (`pin: 'top'`).
+ */
+
+import {
+  VoxelCraftGrid,
+  shadeColorHex,
+} from '../../../core/VoxelCraftKernel.js';
+import {
+  paint,
+  finish,
+} from '../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c1_lab_enclave_sporelight_myconid_wharf';
+
+const VS = 0.08; // 80mm subterranean basalt quay, mycelium ribs & tiered fungal cap
+const GRID_W = 148; // 11.84m width
+const GRID_H = 112; // 8.96m height
+const GRID_D = 144; // 11.52m depth (including South subterranean river quay & dry boat slip)
+
+const GRADE = 0; // Flush basalt foundation seating at Y = 0
+const QUAY_Y = 8; // Wharf apron deck level (+0.64m)
+const PLATE = 56; // Main fungal-cap eaves plate (clear story height = 48 * 0.08 = 3.84m)
+
+// Main 1-story Myconid Wharf Hall envelope
+const A = 20;
+const B = 128;
+const C = 18;
+const D = 98;
+const MID = Math.floor((A + B) / 2); // 74
+const MID_Z = Math.floor((C + D) / 2); // 58
+
+// Wide unobstructed main fungal-arch portal on South wall above quay (gz = D)
+const DOOR_W_CELLS = 22; // 1.76m clear width (>= 1.20m)
+const DOOR_H_CELLS = 32; // 2.56m clear height (>= 2.20m)
+
+function toLocalX(gx) {
+  return +((gx - GRID_W * 0.5) * VS).toFixed(4);
+}
+function toLocalY(gy) {
+  return +(gy * VS).toFixed(4);
+}
+function toLocalZ(gz) {
+  return +((gz - GRID_D * 0.5) * VS).toFixed(4);
+}
+
+const STORY1_M = +((PLATE - QUAY_Y) * VS).toFixed(4); // 3.84m
+
+export const facadePlan = Object.freeze({
+  a: A,
+  b: B,
+  c: C,
+  d: D,
+  mid: MID,
+  grade: GRADE,
+  plate: PLATE,
+  stories: 1,
+  floors: 1,
+});
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  stories: 1,
+  floors: 1,
+  storyHeightsMeters: Object.freeze([STORY1_M]),
+  doorClearanceMeters: Object.freeze({
+    width: +(DOOR_W_CELLS * VS).toFixed(4),
+    height: +(DOOR_H_CELLS * VS).toFixed(4),
+  }),
+  doorBaseY: toLocalY(QUAY_Y),
+  door: Object.freeze({
+    cellX: MID,
+    cellY: QUAY_Y,
+    cellZ: D,
+    widthCells: DOOR_W_CELLS,
+    heightCells: DOOR_H_CELLS,
+  }),
+  footprintMeters: Object.freeze([
+    +((B - A - 6) * VS).toFixed(4),
+    +((D - C - 6) * VS).toFixed(4),
+  ]),
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'myconid_wharf_barter_hall',
+      name: '地底暗河孢光码头聚落主厅',
+      floor: 0,
+      floorY: toLocalY(QUAY_Y),
+      ceilingM: STORY1_M,
+      kind: 'myconid_wharf_hall',
+    }),
+  ]),
+});
+
+const WATER_LAYOUT_V2 = Object.freeze({
+  version: 2,
+  basins: Object.freeze([
+    Object.freeze({
+      id: 'myconid_subterranean_boat_slip',
+      kind: 'subterranean_river_slip',
+      minLocal: Object.freeze([toLocalX(18), toLocalY(2), toLocalZ(106)]),
+      maxLocal: Object.freeze([toLocalX(56), toLocalY(7), toLocalZ(134)]),
+      surfaceY: toLocalY(6),
+      drainable: false,
+    }),
+  ]),
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  shortName: 'sporelight_myconid_wharf',
+  name: '孢光蕈人迷宫码头聚落建筑',
+  nameEn: 'Sporelight Myconid Wharf',
+  lore: '地底迷宫暗河畔的蕈人聚落码头建筑，苔石栈台与荧光巨菌伞盖屋顶相映，临水设孢灯悬挑吊臂与菌木系泊绞盘，内部为纯空聚落交汇主厅。',
+  category: 'building',
+  domain: 'labyrinth_structures_enclaves',
+  stories: 1,
+  floors: 1,
+  voxelSizeMeters: VS,
+  grade: GRADE,
+  plate: PLATE,
+  plan: Object.freeze([A, B, C, D]),
+  waterLayout: WATER_LAYOUT_V2,
+  tags: Object.freeze([
+    'building',
+    'labyrinth',
+    'enclave',
+    'myconid',
+    'sporelight',
+    'wharf',
+    'p2r08',
+  ]),
+});
+
+export const furnishingMeta = Object.freeze({
+  entryId,
+  stories: 1,
+  floors: 1,
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'sock_main_entrance',
+      role: 'wharf_main_entrance',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(136) }),
+        facingRad: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID), y: toLocalY(QUAY_Y), z: toLocalZ(D + 8) }),
+        facingRad: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(140) }),
+        facingRad: Math.PI,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_spore_crane',
+      role: 'wharf_spore_crane_control',
+      part: 'myconid_wharf_spore_crane',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(22), y: toLocalY(QUAY_Y), z: toLocalZ(104) }),
+        facingRad: 0,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(18), y: toLocalY(QUAY_Y), z: toLocalZ(108) }),
+        facingRad: 0,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(26), y: toLocalY(QUAY_Y), z: toLocalZ(102) }),
+        facingRad: 0,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_mooring_winch',
+      role: 'wharf_mooring_capstan',
+      part: 'myconid_wharf_mooring_winch',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(110), y: toLocalY(QUAY_Y), z: toLocalZ(114) }),
+        facingRad: 0,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(114), y: toLocalY(QUAY_Y), z: toLocalZ(118) }),
+        facingRad: 0,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(106), y: toLocalY(QUAY_Y), z: toLocalZ(110) }),
+        facingRad: 0,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_wharf_enclave',
+      role: 'myconid_enclave_hub',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID + 14), y: toLocalY(QUAY_Y), z: toLocalZ(MID_Z + 8) }),
+        facingRad: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID + 14), y: toLocalY(QUAY_Y), z: toLocalZ(MID_Z) }),
+        facingRad: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID + 14), y: toLocalY(QUAY_Y), z: toLocalZ(MID_Z + 12) }),
+        facingRad: Math.PI,
+      }),
+    }),
+  ]),
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'control_spore_crane',
+      kind: 'control',
+      node: 'myconid_wharf_spore_crane',
+      socket: 'sock_spore_crane',
+      at: Object.freeze([toLocalX(16), toLocalY(38), toLocalZ(112)]),
+    }),
+    Object.freeze({
+      id: 'control_mooring_winch',
+      kind: 'control',
+      node: 'myconid_wharf_mooring_winch',
+      socket: 'sock_mooring_winch',
+      at: Object.freeze([toLocalX(114), toLocalY(18), toLocalZ(120)]),
+    }),
+    Object.freeze({
+      id: 'door_wharf_main',
+      kind: 'door',
+      socket: 'sock_main_entrance',
+      at: Object.freeze([toLocalX(MID), toLocalY(QUAY_Y + 14), toLocalZ(D)]),
+    }),
+    Object.freeze({
+      id: 'station_wharf_enclave',
+      kind: 'station',
+      domain: 'wharf_enclave',
+      socket: 'sock_wharf_enclave',
+      at: Object.freeze([toLocalX(MID + 14), toLocalY(QUAY_Y + 2), toLocalZ(MID_Z)]),
+    }),
+    Object.freeze({
+      id: 'text_sporelight_wharf_plaque',
+      kind: 'text',
+      socket: 'sock_main_entrance',
+      at: Object.freeze([toLocalX(MID), toLocalY(QUAY_Y + 35), toLocalZ(D + 3)]),
+    }),
+  ]),
+});
+
+function makeMyceliumWall(loHex, hiHex) {
+  const seam = shadeColorHex(loHex, 0.9);
+  return (_x, y, _z) => (y % 6 === 0 ? seam : hiHex);
+}
+
+function carveFungalWindowZ(g, cx, y0, zWall, wHalf, h, ribCol, glowCol, wallDir) {
+  const zIn = Math.min(zWall, zWall - wallDir * 3);
+  const zOut = Math.max(zWall, zWall - wallDir * 3);
+  g.clearBox(cx - wHalf, y0, zIn - 1, cx + wHalf + 1, y0 + h - 3, zOut + 2);
+  for (let dx = -wHalf; dx <= wHalf; dx += 1) {
+    const topY = y0 + h - Math.round((dx * dx) / Math.max(2, wHalf));
+    g.clearBox(cx + dx, y0 + h - 4, zIn - 1, cx + dx + 1, topY, zOut + 2);
+    g.box(cx + dx, topY, zWall, cx + dx + 1, topY + 2, zWall + wallDir * 2, ribCol);
+  }
+  g.box(cx - wHalf - 2, y0 - 2, zWall, cx + wHalf + 3, y0, zWall + wallDir * 2, glowCol);
+  g.box(cx - wHalf - 2, y0, zWall, cx - wHalf, y0 + h - 2, zWall + wallDir * 2, ribCol);
+  g.box(cx + wHalf + 1, y0, zWall, cx + wHalf + 3, y0 + h - 2, zWall + wallDir * 2, ribCol);
+  g.box(cx, y0, zWall, cx + 1, y0 + h - 2, zWall + 1, ribCol);
+}
+
+function carveFungalWindowX(g, xWall, y0, cz, wHalf, h, ribCol, glowCol, wallDir) {
+  const xIn = Math.min(xWall, xWall - wallDir * 3);
+  const xOut = Math.max(xWall, xWall - wallDir * 3);
+  g.clearBox(xIn - 1, y0, cz - wHalf, xOut + 2, y0 + h - 3, cz + wHalf + 1);
+  for (let dz = -wHalf; dz <= wHalf; dz += 1) {
+    const topY = y0 + h - Math.round((dz * dz) / Math.max(2, wHalf));
+    g.clearBox(xIn - 1, y0 + h - 4, cz + dz, xOut + 2, topY, cz + dz + 1);
+    g.box(xWall, topY, cz + dz, xWall + wallDir * 2, topY + 2, cz + dz + 1, ribCol);
+  }
+  g.box(xWall, y0 - 2, cz - wHalf - 2, xWall + wallDir * 2, y0, cz + wHalf + 3, glowCol);
+  g.box(xWall, y0, cz - wHalf - 2, xWall + wallDir * 2, y0 + h - 2, cz - wHalf, ribCol);
+  g.box(xWall, y0, cz + wHalf + 1, xWall + wallDir * 2, y0 + h - 2, cz + wHalf + 3, ribCol);
+  g.box(xWall, y0, cz, xWall + 1, y0 + h - 2, cz + 1, ribCol);
+}
+
+export function build(id = entryId, ctx = {}) {
+  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+
+  const mossyBasalt = paint('ashlar', 0x3f4c4c);
+  const stoneCoping = 0x5c6d6c;
+  const fungalWall = makeMyceliumWall(0x6d685c, 0x878173);
+  const myceliumRib = 0x51465c;
+  const gillCream = 0xd2cbb8;
+  const capIndigo = 0x3b355e;
+  const capPlum = 0x4f3f72;
+  const sporeCyan = 0x4fd2c8;
+  const sporeGlow = 0x7df2e6;
+  const bronzeDeep = 0x856430;
+  const bronzeGold = paint('metal', 0xc99c4a);
+
+  // =========================================================================
+  // 1. SUBTERRANEAN MOSSY-BASALT WHARF APRON & DRY BOAT SLIP (flush on Y = 0)
+  // =========================================================================
+  // Grounded basalt wharf deck apron (gy = 0..QUAY_Y = 8)
+  g.box(10, 0, 14, 138, QUAY_Y + 1, 134, mossyBasalt);
+  g.box(10, QUAY_Y, 14, 138, QUAY_Y + 1, 134, stoneCoping);
+  // Carve dry subterranean boat slip cavity on South-West quay (zero baked water!)
+  g.clearBox(18, 2, 106, 56, QUAY_Y + 2, 135);
+  // Gentle basalt ramp ascending from Y = 0 on South edge directly to main entrance (gx = MID-11..MID+11)
+  for (let s = 0; s < 4; s += 1) {
+    const sy = QUAY_Y - s * 2;
+    const sz = 128 + s * 2;
+    g.box(MID - 11, 0, sz, MID + 12, sy, sz + 2, stoneCoping);
+  }
+  // Mooring bollards along East & West boat-slip rims
+  for (const bz of [112, 126]) {
+    g.box(12, QUAY_Y + 1, bz, 16, QUAY_Y + 6, bz + 4, myceliumRib);
+    g.box(58, QUAY_Y + 1, bz, 62, QUAY_Y + 6, bz + 4, myceliumRib);
+  }
+
+  // =========================================================================
+  // 2. PURE EMPTY 1-STORY MYCONID WHARF HALL (gy = QUAY_Y..PLATE)
+  // =========================================================================
+  g.box(A, QUAY_Y, C, B + 1, PLATE + 1, D + 1, fungalWall);
+  // Carve genuinely hollow empty enclave hall (zero baked crates, mushroom baskets, or clutter!)
+  g.clearBox(A + 3, QUAY_Y + 1, C + 3, B - 2, PLATE - 1, D - 2);
+
+  // Four-sided fluted mycelium rib pilasters & stepped mossy-basalt piers
+  for (const bx of [A, A + 26, MID - 16, MID + 13, B - 29, B - 3]) {
+    for (const [zStart, zEnd] of [[D, D + 4], [C - 3, C + 1]]) {
+      g.box(bx, QUAY_Y, zStart, bx + 4, QUAY_Y + 12, zEnd, mossyBasalt);
+      g.box(bx, QUAY_Y + 12, zStart, bx + 4, PLATE + 1, zEnd, myceliumRib);
+    }
+  }
+  for (const bz of [C, C + 26, D - 29, D - 3]) {
+    g.box(A - 3, QUAY_Y, bz, A + 1, QUAY_Y + 12, bz + 4, mossyBasalt);
+    g.box(A - 3, QUAY_Y + 12, bz, A + 1, PLATE + 1, bz + 4, myceliumRib);
+    g.box(B, QUAY_Y, bz, B + 4, QUAY_Y + 12, bz + 4, mossyBasalt);
+    g.box(B, QUAY_Y + 12, bz, B + 4, PLATE + 1, bz + 4, myceliumRib);
+  }
+  // Wrapping bioluminescent spore-trim ring below eaves
+  g.box(A - 2, PLATE - 3, C - 2, B + 3, PLATE - 1, D + 3, sporeCyan);
+  g.clearBox(A + 3, PLATE - 3, C + 3, B - 2, PLATE - 1, D - 2);
+
+  // =========================================================================
+  // 3. WIDE UNOBSTRUCTED FUNGAL-ARCH PORTAL (1.76m wide x 2.56m tall)
+  // =========================================================================
+  const doorHalfW = Math.floor(DOOR_W_CELLS / 2); // 11
+  g.clearBox(MID - doorHalfW, QUAY_Y + 1, D - 4, MID + doorHalfW, QUAY_Y + DOOR_H_CELLS + 1, D + 6);
+  // Carved fungal-rib arch jambs & bioluminescent wharf emblem plaque above doorway
+  g.box(MID - doorHalfW - 3, QUAY_Y + 1, D, MID - doorHalfW, QUAY_Y + DOOR_H_CELLS + 2, D + 4, myceliumRib);
+  g.box(MID + doorHalfW, QUAY_Y + 1, D, MID + doorHalfW + 3, QUAY_Y + DOOR_H_CELLS + 2, D + 4, myceliumRib);
+  g.box(MID - doorHalfW - 3, QUAY_Y + DOOR_H_CELLS + 1, D, MID + doorHalfW + 3, QUAY_Y + DOOR_H_CELLS + 4, D + 4, myceliumRib);
+  // Sporelight Wharf Bronze & Spore-Glass Plaque (`text_sporelight_wharf_plaque`)
+  g.box(MID - 8, QUAY_Y + DOOR_H_CELLS + 4, D + 1, MID + 8, QUAY_Y + DOOR_H_CELLS + 8, D + 4, bronzeDeep);
+  g.box(MID - 5, QUAY_Y + DOOR_H_CELLS + 5, D + 2, MID + 5, QUAY_Y + DOOR_H_CELLS + 7, D + 4, sporeGlow);
+
+  // =========================================================================
+  // 4. REAL NAMED MOVABLE SUBMESH #1: `myconid_wharf_spore_crane`
+  // =========================================================================
+  const CRANE_KEY = 'myconid_wharf_spore_crane';
+  const cX = 14;
+  const cZ = 112;
+  // Static mossy-basalt crane plinth on West slip edge (gy = QUAY_Y+1..QUAY_Y+8)
+  g.box(cX - 2, QUAY_Y + 1, cZ - 2, cX + 5, QUAY_Y + 8, cZ + 5, mossyBasalt);
+  // Rotating fungal-wood & bronze spore-lantern wharf loading jib crane (`myconid_wharf_spore_crane`)
+  g.box(cX, QUAY_Y + 8, cZ, cX + 3, 44, cZ + 3, myceliumRib, CRANE_KEY);
+  g.box(cX - 1, 20, cZ - 1, cX + 4, 22, cZ + 4, bronzeDeep, CRANE_KEY);
+  // Cantilevered jib boom extending East over the dry boat slip (gx = cX..cX+22)
+  g.box(cX, 41, cZ, cX + 22, 44, cZ + 3, myceliumRib, CRANE_KEY);
+  g.box(cX + 2, 34, cZ + 1, cX + 12, 37, cZ + 2, bronzeDeep, CRANE_KEY);
+  // Suspended bioluminescent spore-orb wharf lantern hanging from crane tip
+  g.box(cX + 19, 34, cZ + 1, cX + 21, 41, cZ + 2, bronzeGold, CRANE_KEY);
+  g.box(cX + 17, 28, cZ - 1, cX + 23, 34, cZ + 4, sporeGlow, CRANE_KEY);
+  g.box(cX + 18, 27, cZ, cX + 22, 28, cZ + 3, bronzeDeep, CRANE_KEY);
+
+  // =========================================================================
+  // 5. REAL NAMED MOVABLE SUBMESH #2: `myconid_wharf_mooring_winch`
+  // =========================================================================
+  const WINCH_KEY = 'myconid_wharf_mooring_winch';
+  const wX = 114;
+  const wZ = 120;
+  // Static stone capstan footing on South-East quay apron
+  g.box(wX - 4, QUAY_Y + 1, wZ - 4, wX + 5, QUAY_Y + 5, wZ + 5, mossyBasalt);
+  // Rotating fungal-wood & bronze mooring capstan winch drum + 4 turnstile bars
+  g.box(wX - 2, QUAY_Y + 5, wZ - 2, wX + 3, QUAY_Y + 16, wZ + 3, myceliumRib, WINCH_KEY);
+  g.box(wX - 3, QUAY_Y + 7, wZ - 3, wX + 4, QUAY_Y + 9, wZ + 4, bronzeDeep, WINCH_KEY);
+  g.box(wX - 3, QUAY_Y + 14, wZ - 3, wX + 4, QUAY_Y + 16, wZ + 4, bronzeGold, WINCH_KEY);
+  // Four radial capstan push-bars
+  g.box(wX - 8, QUAY_Y + 12, wZ, wX + 9, QUAY_Y + 14, wZ + 1, bronzeGold, WINCH_KEY);
+  g.box(wX, QUAY_Y + 12, wZ - 8, wX + 1, QUAY_Y + 14, wZ + 9, bronzeGold, WINCH_KEY);
+
+  // =========================================================================
+  // 6. FOUR-SIDED ARCHED FUNGAL-WOOD WINDOWS & COMPLIANT `glassPanes`
+  // =========================================================================
+  const glassPanes = [];
+
+  // South front flanking arched windows (well clear of central doorway!)
+  for (const wx of [A + 15, B - 15]) {
+    carveFungalWindowZ(g, wx, QUAY_Y + 14, D, 6, 18, myceliumRib, sporeCyan, 1);
+    glassPanes.push(Object.freeze({
+      position: Object.freeze([toLocalX(wx), toLocalY(QUAY_Y + 23), toLocalZ(D - 1)]),
+      size: Object.freeze([+(12 * VS).toFixed(4), +(16 * VS).toFixed(4)]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0x4fd2c8,
+      opacity: 0.36,
+    }));
+  }
+  // North rear arched windows (2 bays)
+  for (const wx of [A + 28, B - 28]) {
+    carveFungalWindowZ(g, wx, QUAY_Y + 14, C, 7, 18, myceliumRib, sporeCyan, -1);
+    glassPanes.push(Object.freeze({
+      position: Object.freeze([toLocalX(wx), toLocalY(QUAY_Y + 23), toLocalZ(C + 1)]),
+      size: Object.freeze([+(14 * VS).toFixed(4), +(16 * VS).toFixed(4)]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0x4fd2c8,
+      opacity: 0.36,
+    }));
+  }
+  // West (-X = A) & East (+X = B) side arched windows (2 bays each)
+  for (const wz of [C + 24, D - 24]) {
+    carveFungalWindowX(g, A, QUAY_Y + 14, wz, 6, 18, myceliumRib, sporeCyan, -1);
+    glassPanes.push(Object.freeze({
+      position: Object.freeze([toLocalX(A + 1), toLocalY(QUAY_Y + 23), toLocalZ(wz)]),
+      size: Object.freeze([+(12 * VS).toFixed(4), +(16 * VS).toFixed(4)]),
+      rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
+      tint: 0x4fd2c8,
+      opacity: 0.36,
+    }));
+    carveFungalWindowX(g, B, QUAY_Y + 14, wz, 6, 18, myceliumRib, sporeCyan, 1);
+    glassPanes.push(Object.freeze({
+      position: Object.freeze([toLocalX(B - 1), toLocalY(QUAY_Y + 23), toLocalZ(wz)]),
+      size: Object.freeze([+(12 * VS).toFixed(4), +(16 * VS).toFixed(4)]),
+      rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
+      tint: 0x4fd2c8,
+      opacity: 0.36,
+    }));
+  }
+
+  // =========================================================================
+  // 7. TIERED BIOLUMINESCENT MUSHROOM-CAP ROOF & UPPER SPORE CUPOLA
+  // =========================================================================
+  // Underside pale-cream radial gill rim overhanging all 4 facades (gy = PLATE..PLATE+3)
+  g.box(A - 10, PLATE, C - 10, B + 11, PLATE + 3, D + 11, gillCream);
+  g.clearBox(A + 4, PLATE, C + 4, B - 3, PLATE + 3, D - 3);
+  // Domed curved giant mushroom-cap canopy (gy = PLATE+3..PLATE+38 = 59..94)
+  const capH = 34;
+  for (let dy = 0; dy <= capH; dy += 2) {
+    const t = dy / capH;
+    const curve = Math.pow(t, 1.45);
+    const insetX = Math.round(curve * 50);
+    const insetZ = Math.round(curve * 38);
+    const xL = A - 11 + insetX;
+    const xR = B + 12 - insetX;
+    const zF = C - 11 + insetZ;
+    const zB = D + 12 - insetZ;
+    if (xL >= xR || zF >= zB) break;
+    const col = dy % 6 === 0 ? capIndigo : capPlum;
+    g.box(xL, PLATE + 3 + dy, zF, xR, PLATE + 5 + dy, zB, col);
+    if (xL + 4 < xR - 4 && zF + 4 < zB - 4) {
+      g.clearBox(xL + 4, PLATE + 3 + dy, zF + 4, xR - 4, PLATE + 5 + dy, zB - 4);
+    }
+    // Glowing cyan spore-spot accents rimming the stepped fungal cap tiers
+    if (dy > 2 && dy < capH - 4 && dy % 8 === 4) {
+      g.box(xL, PLATE + 4 + dy, MID_Z - 3, xL + 2, PLATE + 6 + dy, MID_Z + 4, sporeGlow);
+      g.box(xR - 2, PLATE + 4 + dy, MID_Z - 3, xR, PLATE + 6 + dy, MID_Z + 4, sporeGlow);
+      g.box(MID - 4, PLATE + 4 + dy, zB - 2, MID + 5, PLATE + 6 + dy, zB, sporeGlow);
+      g.box(MID - 4, PLATE + 4 + dy, zF, MID + 5, PLATE + 6 + dy, zF + 2, sporeGlow);
+    }
+  }
+  // Secondary small bioluminescent upper cap cupola atop crown (gy = 92..108)
+  g.box(MID - 7, 92, MID_Z - 7, MID + 8, 98, MID_Z + 8, gillCream);
+  for (let cy = 0; cy <= 8; cy += 2) {
+    const r = 12 - cy;
+    g.box(MID - r, 98 + cy, MID_Z - r, MID + r + 1, 100 + cy, MID_Z + r + 1, cy % 4 === 0 ? capIndigo : capPlum);
+  }
+  g.box(MID - 2, 107, MID_Z - 2, MID + 3, 110, MID_Z + 3, sporeGlow);
+
+  // Mycelium-woven Wharf Signal Banners & Awnings (compliant `clothParts`: `pin: 'top'`, numeric `tint`)
+  const clothParts = Object.freeze([
+    Object.freeze({
+      position: Object.freeze([toLocalX(MID - 18), toLocalY(PLATE - 4), toLocalZ(D + 6)]),
+      size: Object.freeze([0.9, 2.2]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0x3b5e68,
+      pin: 'top',
+      amplitude: 0.11,
+      phase: 0.3,
+    }),
+    Object.freeze({
+      position: Object.freeze([toLocalX(MID + 18), toLocalY(PLATE - 4), toLocalZ(D + 6)]),
+      size: Object.freeze([0.9, 2.2]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0x3b5e68,
+      pin: 'top',
+      amplitude: 0.11,
+      phase: 1.8,
+    }),
+    Object.freeze({
+      position: Object.freeze([toLocalX(A - 4), toLocalY(PLATE - 4), toLocalZ(MID_Z)]),
+      size: Object.freeze([1.6, 1.5]),
+      rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
+      tint: 0x5a4678,
+      pin: 'top',
+      amplitude: 0.10,
+      phase: 0.9,
+    }),
+    Object.freeze({
+      position: Object.freeze([toLocalX(B + 4), toLocalY(PLATE - 4), toLocalZ(MID_Z)]),
+      size: Object.freeze([1.6, 1.5]),
+      rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
+      tint: 0x5a4678,
+      pin: 'top',
+      amplitude: 0.10,
+      phase: 2.2,
+    }),
+  ]);
+
+  const kineticParts = Object.freeze([
+    Object.freeze({
+      node: CRANE_KEY,
+      mode: 'rotate',
+      axis: Object.freeze([0, 1, 0]),
+      pivot: Object.freeze([toLocalX(cX + 1), toLocalY(26), toLocalZ(cZ + 1)]),
+      amplitude: 0.85,
+      speed: 0.4,
+    }),
+    Object.freeze({
+      node: WINCH_KEY,
+      mode: 'rotate',
+      axis: Object.freeze([0, 1, 0]),
+      pivot: Object.freeze([toLocalX(wX), toLocalY(QUAY_Y + 12), toLocalZ(wZ)]),
+      amplitude: 3.1416,
+      speed: 0.5,
+    }),
+  ]);
+
+  ctx.inspectGrid?.(g, 'root');
+  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
+  const handle = finish(id, g, effectiveCtx, {
+    roughness: 0.82,
+    metalness: 0.14,
+    groundOffsetY: 0,
+    facadePlan,
+    interiorMeta,
+    waterLayout: WATER_LAYOUT_V2,
+    glassPanes: Object.freeze(glassPanes),
+    clothParts,
+    kineticParts,
+  });
+
+  // Bind named movable submesh buffers & children so getObjectByName(node) hits 100%
+  if (Array.isArray(handle.object3D?.buffers)) {
+    for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
+      const buf = handle.object3D.buffers[i];
+      if (buf && (buf.materialKey === CRANE_KEY || buf.materialKey === WINCH_KEY)) {
+        buf.name = buf.materialKey;
+        if (handle.object3D.children?.[i]) {
+          handle.object3D.children[i].name = buf.materialKey;
+        }
+      }
+    }
+  }
+
+  if (handle.object3D && typeof handle.object3D.getObjectByName !== 'function') {
+    handle.object3D.getObjectByName = function getObjectByName(name) {
+      if (!name) return undefined;
+      const walk = (node) => {
+        if (!node) return undefined;
+        if (node.name === name) return node;
+        if (Array.isArray(node.children)) {
+          for (const ch of node.children) {
+            const hit = walk(ch);
+            if (hit) return hit;
+          }
+        }
+        return undefined;
+      };
+      return walk(this);
+    };
+  }
+
+  handle.spec = spec;
+  handle.facadePlan = facadePlan;
+  handle.interiorMeta = interiorMeta;
+  handle.furnishingMeta = furnishingMeta;
+  handle.atomicSpec = atomicSpec;
+  return handle;
+}

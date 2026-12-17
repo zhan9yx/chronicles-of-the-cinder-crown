@@ -1,0 +1,31 @@
+{
+  "session": "S5_PHASE2",
+  "wave": "P2F11",
+  "baseCommit": "f69eefe",
+  "entries": [
+    {
+      "id": "c2_fauna_tundra_antler_elk",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/fauna/b6_p2_tundra_antler_elk.js"
+    },
+    {
+      "id": "c5_fau_cliff_mountain_goat",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/fauna/b6_p2_cliff_mountain_goat.js"
+    },
+    {
+      "id": "c5_fau_meadow_brown_hare",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/fauna/b6_p2_meadow_brown_hare.js"
+    },
+    {
+      "id": "c5_fau_pond_white_goose",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/fauna/b6_p2_pond_white_goose.js"
+    }
+  ]
+}

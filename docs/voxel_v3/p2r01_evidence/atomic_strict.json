@@ -1,0 +1,152 @@
+{
+  "wave": "P2R01",
+  "status": "PASS",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c1_civic_dawn_crown_twin_belfry_sanctuary",
+      "modulePath": "src/content/packs/buildings_civic/r18_c1_civic_dawn_crown_twin_belfry_sanctuary.js",
+      "bytes": 35426,
+      "sha256": "cf9fc3e8802dea279043aada840acacd622fb70c0cf01ce49a50ae2c0d43b61c",
+      "lod0": {
+        "vertices": 238000,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 73760,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 234.16,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 25,
+        "clothParts": 6,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_fpt_octagonal_auction_hall",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_octagonal_auction_hall.js",
+      "bytes": 36619,
+      "sha256": "b8ea87920582b3c308fcd1a2046caef7951f2a0f277a1945b568ccef32fe2ee1",
+      "lod0": {
+        "vertices": 259432,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 164328,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 240.55,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 27,
+        "clothParts": 4,
+        "kineticParts": 3
+      },
+      "errors": [],
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_civic_emeraldbough_conservatory_herbarium",
+      "modulePath": "src/content/packs/buildings_civic/r18_c1_civic_emeraldbough_conservatory_herbarium.js",
+      "bytes": 28196,
+      "sha256": "f721c6eabf0e43f5ae890ca01d59710f2e39dc8bdba7b1718a2918ebb443dae8",
+      "lod0": {
+        "vertices": 80648,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 49892,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 91.05,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "door",
+          "text",
+          "control"
+        ]
+      },
+      "channels": {
+        "glassPanes": 23,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_civic_greyharbor_gantry_drydock_shipyard",
+      "modulePath": "src/content/packs/buildings_civic/r18_c1_civic_greyharbor_gantry_drydock_shipyard.js",
+      "bytes": 28099,
+      "sha256": "65563bcd820bd90d39c64d26197a1c58213f33e9ba5ba6da8896f89e3f026cea",
+      "lod0": {
+        "vertices": 159600,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 75064,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 190.86,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "control",
+          "door",
+          "cargo",
+          "station",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 2,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon04"
+    }
+  ]
+}

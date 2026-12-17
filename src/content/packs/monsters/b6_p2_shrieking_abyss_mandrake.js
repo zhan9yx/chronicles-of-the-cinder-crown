@@ -1,0 +1,429 @@
+/**
+ * @file src/content/packs/monsters/b6_p2_shrieking_abyss_mandrake.js
+ * S5 Phase 2 (Wave P2F06 / Seat neon02) standalone V3.2 monster module:
+ * `c2_mon_shrieking_abyss_mandrake` (pack_c2_monsters_isekai_ecology).
+ *
+ * V3.2 continuous-loft shrieking root-fiend craft:
+ * - Continuous `axialProfile` + `loft` + `loftSocketPlug` gnarled taproot body
+ *   (`pelvis` -> `torso` -> `head`) topped by a bioluminescent abyssal leaf
+ *   crown (`crest`).
+ * - Wide shrieking maw sculpted with `oralSculpt` (deep abyssal-violet pharynx,
+ *   woody dentition, tongue, condyle plug, and articulated `jaw` hinge, passed
+ *   as `oral: mouth.meta`).
+ * - Tendril root arms (`arm_{L,R}_upper/lower`) and bipedal root legs
+ *   (`leg_{L,R}_upper/lower` + `foot_{L,R}`) with `motionFit: { preset:
+ *   'humanoid', contacts: ['L', 'R'] }` grounded cleanly at `y = 0` on LOD0/LOD1.
+ */
+
+import { rig } from '../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
+import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../contracts/validators.js';
+import { ArticulatedCreatureSculptBase } from '../../../registry/PolymorphicBaseClasses.js';
+
+export const ITEM_ID = 'c2_mon_shrieking_abyss_mandrake';
+export const PACK_ID = 'pack_c2_monsters_isekai_ecology';
+export const VOXEL_SIZE_M = 0.015;
+
+export const motionProfile = Object.freeze({
+  archetype: 'biped',
+  idle: 'guard',
+  strideHz: 1.38,
+  crestLag: 0.35,
+  breathHz: 0.44,
+  breath: 0.008,
+  sway: 0.064,
+  counter: 0.088,
+  tailLag: 0.48,
+  curiosity: 0.16,
+  windup: 0.42,
+  strike: 0.19,
+  recovery: 0.48,
+});
+
+export const availableActions = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'prowl',
+  'backstep',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'hit_flinch',
+  'stagger',
+  'roar',
+  'sleep',
+  'death',
+]);
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+// Root-foot pivots sit at y = 5 voxels (0.075m); splayed root soles rest flat at y = 0.
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -5 * VOXEL_SIZE_M, 2 * VOXEL_SIZE_M]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -5 * VOXEL_SIZE_M, 2 * VOXEL_SIZE_M]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([]),
+});
+
+const PALETTE = Object.freeze({
+  barkBase: 0x5c4632,
+  barkWarm: 0x785c42,
+  barkDark: 0x3b2c20,
+  barkGroove: 0x291e16,
+  sapVein: 0x7b3db8,
+  sapGlow: 0xb46ef0,
+  mossPatch: 0x3a6136,
+  mossBright: 0x57874b,
+  leafDeep: 0x1e4d3a,
+  leafMid: 0x2c7858,
+  leafGlow: 0x5ce0a8,
+  leafTipViolet: 0x9f5ce6,
+  eyeHollow: 0x120a18,
+  eyeGlow: 0xe68aff,
+  woodTooth: 0xd9cca8,
+  gum: 0x421a4f,
+  palate: 0x592266,
+  tongue: 0x993d8c,
+  rootClaw: 0x302218,
+});
+
+function barkHash(x, y, z) {
+  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+// Bulbous lower taproot pelvis loft along Z
+const pelvisProfile = axialProfile([
+  [-11, 23.0, 4.2, 3.8],
+  [-7, 23.8, 9.2, 7.2],
+  [0, 24.4, 11.4, 8.2],
+  [7, 23.8, 9.6, 7.2],
+  [11, 23.0, 4.4, 3.8],
+]);
+
+// Gnarled woody root-stalk torso loft along Z (leaning subtly forward)
+const torsoProfile = axialProfile([
+  [-12, 33.5, 4.5, 4.4],
+  [-7, 35.0, 10.6, 8.8],
+  [0, 36.2, 12.6, 10.0],
+  [7, 35.8, 10.8, 9.0],
+  [12, 34.4, 5.2, 4.8],
+]);
+
+// Broad shrieking mandrake head loft along Z (+Z wide gaping snout/mouth)
+const headProfile = axialProfile([
+  [-9, 46.5, 5.4, 5.2],
+  [-4, 48.0, 10.4, 8.8],
+  [2, 48.6, 12.2, 9.6],
+  [8, 48.2, 11.4, 8.8],
+  [14, 47.4, 9.2, 7.2],
+  [17, 46.8, 6.2, 5.0],
+]);
+
+function shadeBark(x, y, z, v, u) {
+  const n = barkHash(x + 5, y + 13, z + 29);
+  // Twisted vertical root-bark ridges and abyssal sap fissures
+  const ridge = Math.sin(x * 0.55 + y * 0.25 + z * 0.35);
+  if (ridge > 0.86 && n > 0.62) return PALETTE.sapGlow;
+  if (ridge > 0.72 && n > 0.50) return PALETTE.sapVein;
+  if (v > 0.52 && n > 0.70) return PALETTE.mossPatch;
+  if (v > 0.68 && n > 0.82) return PALETTE.mossBright;
+  if (ridge < -0.58) return PALETTE.barkGroove;
+  if (Math.abs(u) > 0.72 && n < 0.35) return PALETTE.barkDark;
+  return n < 0.36 ? PALETTE.barkWarm : PALETTE.barkBase;
+}
+
+function buildTendrilArm(part, s, side) {
+  const sh = [s * 12, 39, 1];
+  const elbow = [s * 17, 29, 4];
+  const wrist = [s * 16, 19, 10];
+  const xLo = s < 0 ? -24 : 8;
+  const xHi = s < 0 ? -8 : 24;
+
+  part(`arm_${side}_upper`, 'torso', sh, [xLo, 25, -4], [xHi, 43, 9], ({ rod }) => {
+    rod([[...sh, 3.6], [s * 15, 34, 2.5, 3.1], [...elbow, 2.7]], PALETTE.barkBase);
+    rod([[s * 13.5, 36, 2.5, 1.4], [s * 16.5, 31, 4.5, 1.1]], PALETTE.sapVein);
+  });
+
+  part(`arm_${side}_lower`, `arm_${side}_upper`, elbow, [xLo, 14, 0], [xHi, 33, 18], ({ rod }) => {
+    rod([[...elbow, 2.6], [s * 17, 24, 7, 2.3], [...wrist, 2.0]], PALETTE.barkDark);
+    // Three gnarled claw-tendril root fingers
+    for (const [dx, dy, dz] of [[-2.5, -3.0, 5.5], [0, -3.5, 6.8], [2.5, -2.8, 5.2]]) {
+      rod(
+        [
+          [...wrist, 1.3],
+          [wrist[0] + dx, wrist[1] + dy, wrist[2] + dz, 0.8],
+        ],
+        PALETTE.rootClaw,
+      );
+    }
+  });
+}
+
+function buildRootLeg(part, s, side) {
+  const hip = [s * 7, 21, 0];
+  const knee = [s * 8, 12, 1];
+  const ankle = [s * 8, 5, 0];
+  const xLo = s < 0 ? -16 : 2;
+  const xHi = s < 0 ? -2 : 16;
+
+  part(`leg_${side}_upper`, 'pelvis', hip, [xLo, 10, -6], [xHi, 25, 7], ({ rod }) => {
+    rod([[...hip, 4.4], [s * 7.5, 16.5, 0.5, 3.6], [...knee, 3.1]], PALETTE.barkBase);
+    rod([[s * 6.5, 19, 1.5, 1.5], [s * 8.0, 14, 2.0, 1.1]], PALETTE.mossPatch);
+  });
+
+  // Lower root-shin stops cleanly at y >= 5 so distal leg never penetrates floor
+  part(`leg_${side}_lower`, `leg_${side}_upper`, knee, [xLo, 5, -5], [xHi, 15, 6], ({ rod }) => {
+    rod([[...knee, 3.0], [ankle[0], 6.4, ankle[2], 2.5]], PALETTE.barkDark);
+  });
+
+  // Splayed gnarled root-foot resting flat on y = 0
+  part(`foot_${side}`, `leg_${side}_lower`, ankle, [xLo, 0, -7], [xHi, 8, 10], ({ rod, point }) => {
+    rod([[...ankle, 2.6], [ankle[0], 2.4, ankle[2] + 1, 2.8]], PALETTE.barkDark);
+    // Flat basal root sole at y = 0..2
+    for (let y = 0; y <= 2; y++) {
+      for (let dx = -3; dx <= 3; dx++) {
+        for (let dz = -2; dz <= 4; dz++) {
+          point(ankle[0] + dx, y, ankle[2] + dz, y === 0 ? PALETTE.barkGroove : PALETTE.barkDark);
+        }
+      }
+    }
+    // Three forward root-toes and one rear stabilizing taproot spur at y = 0..1
+    for (const [dx, len] of [[-3.2, 7.5], [0, 8.8], [3.2, 7.5]]) {
+      rod(
+        [
+          [ankle[0] + dx * 0.4, 2.0, ankle[2] + 2, 1.4],
+          [ankle[0] + dx, 0.8, ankle[2] + len, 0.9],
+        ],
+        PALETTE.rootClaw,
+      );
+    }
+    rod([[ankle[0], 2.0, ankle[2] - 2, 1.3], [ankle[0], 0.8, ankle[2] - 6, 0.9]], PALETTE.rootClaw);
+  });
+}
+
+export function buildVisual(ctx = {}) {
+  const hinge = [0, 44, 4];
+  const mouth = oralSculpt(headProfile, {
+    hinge,
+    lip: () => 46,
+    tip: 17,
+    baleen: false,
+    skin: shadeBark,
+    gum: PALETTE.gum,
+    palate: PALETTE.palate,
+    tongue: PALETTE.tongue,
+  });
+
+  const model = rig(ITEM_ID, VOXEL_SIZE_M, 'biped', ctx, {
+    oral: mouth.meta,
+    lodStep: 2,
+    motionProfile,
+    motionFit,
+    availableActions,
+  });
+  const part = sculptor(model);
+
+  // 1. Bulbous Taproot Pelvis (main translating root child)
+  part('pelvis', 'root', [0, 22, 0], [-14, 15, -13], [14, 33, 13], ({ loft, rod }) => {
+    loft(pelvisProfile, -11, 11, shadeBark);
+    // Hanging tangled rootlets around hip rim
+    for (const [rx, rz] of [[-8, -7], [8, -7], [-10, 4], [10, 4]]) {
+      rod([[rx, 22, rz, 1.6], [rx * 1.15, 17, rz * 1.1, 0.9]], PALETTE.barkGroove);
+    }
+  });
+
+  // 2. Gnarled Root-Stalk Torso (socket-plugged into pelvis)
+  const torsoPlug = loftSocketPlug(pelvisProfile, 0, -1, 0.25, 2);
+  part('torso', 'pelvis', [0, 30, 0], [-15, 23, -14], [15, 47, 14], ({ loft, rod }) => {
+    torsoPlug.draw(loft, () => PALETTE.barkDark);
+    loft(torsoProfile, -12, 12, shadeBark);
+    // Glowing abyssal-sap core knot embedded on chest
+    rod([[0, 36, 9.5, 2.6], [0, 36, 11.2, 1.5]], PALETTE.sapGlow);
+    rod([[-3.5, 34, 8.8, 1.3], [3.5, 34, 8.8, 1.3]], PALETTE.sapVein);
+  });
+
+  // 3. Shrieking Mandrake Head with Deep Oral Cavity, Woody Teeth and Glowing Hollow Eyes
+  const headPlug = loftSocketPlug(headProfile, 2, -1, 0.36, 2);
+  part('head', 'torso', [0, 44, 2], [-15, 37, -11], [15, 60, 19], ({ loft, rod, point }) => {
+    headPlug.draw(loft, () => PALETTE.barkDark);
+    loft(headProfile, -9, 17, mouth.upper);
+    mouth.dentition({ point }, true);
+
+    // Gnarled furrowed brow and glowing violet-magenta abyssal eyes
+    for (const s of [-1, 1]) {
+      rod([[s * 5.0, 52.8, 12.0, 2.0], [s * 8.5, 51.6, 9.5, 1.6]], PALETTE.barkDark);
+      rod([[s * 5.5, 50.2, 13.0, 1.8], [s * 6.5, 50.2, 12.2, 1.5]], PALETTE.eyeHollow);
+      point(s * 6, 50, 14, PALETTE.eyeGlow);
+      point(s * 5, 50, 14, PALETTE.eyeGlow);
+    }
+  });
+
+  // 4. Articulated Lower Root-Jaw (`jaw`) with Condyle Plug, Tongue, and Woody Lower Teeth
+  part('jaw', 'head', hinge, [-13, 37, 0], [13, 49, 18], ({ loft, rod, point }) => {
+    mouth.condyle({ rod });
+    const mandible = (z) => {
+      const [cy, w, h] = headProfile(z);
+      return [cy - 1.5, w * 0.96, h + 1.5];
+    };
+    loft(mandible, 4, 17, mouth.lower);
+    mouth.dentition({ point }, false);
+  });
+
+  // 5. Bioluminescent Abyssal Leaf Crown (`crest`, radiating rosette atop head)
+  part('crest', 'head', [0, 55, 1], [-18, 52, -16], [18, 70, 16], ({ rod }) => {
+    // Central woody crown stem & glowing bud
+    rod([[0, 53.5, 1, 3.2], [0, 59.0, 1, 2.4]], PALETTE.leafDeep);
+    rod([[0, 59.0, 1, 2.0], [0, 65.5, 1, 1.2]], PALETTE.leafTipViolet);
+
+    // Six broad arching abyssal mandrake leaves fanning around the crown
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3 + 0.25;
+      const cx = Math.cos(a);
+      const cz = Math.sin(a);
+      rod(
+        [
+          [cx * 2.5, 56.5, 1 + cz * 2.5, 2.4],
+          [cx * 8.5, 62.5, 1 + cz * 8.5, 2.6],
+          [cx * 14.5, 65.5, 1 + cz * 14.5, 1.7],
+        ],
+        i % 2 === 0 ? PALETTE.leafMid : PALETTE.leafDeep,
+      );
+      rod(
+        [
+          [cx * 11.0, 64.0, 1 + cz * 11.0, 1.6],
+          [cx * 16.0, 66.5, 1 + cz * 16.0, 1.0],
+        ],
+        i % 2 === 0 ? PALETTE.leafGlow : PALETTE.leafTipViolet,
+      );
+    }
+  });
+
+  // 6. Tendril Arms and Grounded Root Legs
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    buildTendrilArm(part, s, side);
+    buildRootLeg(part, s, side);
+  }
+
+  const handle = model.complete();
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.35, y: 0, z: -0.28 }),
+  max: Object.freeze({ x: 0.35, y: 1.04, z: 0.30 }),
+});
+
+const DEFAULT_COLLIDER = Object.freeze({
+  type: 'capsule',
+  radius: 0.32,
+  height: 1.02,
+  center: Object.freeze({ x: 0, y: 0.51, z: 0 }),
+});
+
+export function createInstance() {
+  return new ArticulatedCreatureSculptBase({
+    id: ITEM_ID,
+    name: '深渊尖啸曼德拉草',
+    nameEn: 'Shrieking Abyss Mandrake',
+    lore: '扎根深渊腐殖岩缝的魔化根茎怪，顶生荧光深渊叶冠，拔土现身时大张深紫木齿巨口发出震慑心神的尖啸，须根双臂可抽打缠绕猎物。',
+    icon: `icon_${ITEM_ID}`,
+    tags: ['monster', 'plant', 'mandrake', 'abyss', 'shrieker', 'biped'],
+    rigCategory: 'biped',
+    voxelSize: VOXEL_SIZE_M,
+    buildRigFn() {
+      return buildVisual({ lodLevel: 0 });
+    },
+    animateRigFn(handle, animState = 'idle', elapsed = 0) {
+      if (handle && typeof handle.animate === 'function') {
+        handle.animate(elapsed, animState);
+      }
+    },
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  id: ITEM_ID,
+  i18nKey: `pack.monsters.${ITEM_ID}.name`,
+  i18nLoreKey: `pack.monsters.${ITEM_ID}.lore`,
+  name: '深渊尖啸曼德拉草',
+  nameEn: 'Shrieking Abyss Mandrake',
+  lore: '扎根深渊腐殖岩缝的魔化根茎怪，顶生荧光深渊叶冠，拔土现身时大张深紫木齿巨口发出震慑心神的尖啸，须根双臂可抽打缠绕猎物。',
+  category: 'monster',
+  domain: 'monsters',
+  baseClass: 'ArticulatedCreatureSculptBase',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'monster',
+    'plant',
+    'mandrake',
+    'abyss',
+    'shrieker',
+    'biped',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: Object.freeze([DEFAULT_COLLIDER]),
+  motionProfile,
+  motionFit,
+  availableActions,
+  creatureMeta: Object.freeze({
+    rigCategory: 'biped',
+    sizeTier: 'small_fauna',
+    voxelSizeMeters: VOXEL_SIZE_M,
+    plainNamingVerified: true,
+    animateStates: availableActions,
+  }),
+  createInstance,
+  buildVisual,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

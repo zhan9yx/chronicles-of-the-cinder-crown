@@ -1,0 +1,643 @@
+/**
+ * @file src/content/packs/monsters/mh_subspecies_and_endgame_gear/b6_p2_rediron_moltencrab.js
+ * S5 Phase 2 (Wave P2F47 / Seat neon02) standalone V3.2 colossal endgame crustacean module:
+ * `c8_end_rediron_moltencrab` (pack_c8_mh_subspecies_and_endgame_gear).
+ *
+ * Rediron Molten-Shell Crab (S-tier colossal_megafauna hydrothermal decapod) V3.2 sculpt:
+ * - Massive forged red-iron fortress carapace (`pelvis`, `torso`) with glowing hydrothermal
+ *   magma chimney vents, slag-obsidian ventral plates, and incandescent orange-gold magma seams.
+ * - Armored crab rostrum (`head`) with stalked glowing magma eyes and serrated arthropod
+ *   maxilliped mandibles (`jaw`) sculpted via `OralSculpt` (`oral: mouth.meta`).
+ * - Asymmetric giant molten-iron chelipeds: an oversized left hammer-crusher claw
+ *   (`arm_L_upper` -> `claw_L` -> articulated hinged `pincer_L`) and a jagged right ripper claw
+ *   (`arm_R_upper` -> `claw_R` -> articulated hinged `pincer_R`) with glowing magma hinges.
+ * - Full 8-legged decapod walking array: 4 primary `motionFit` legs (`FL/FR/BL/BR`) plus
+ *   2 pairs of mid-carapace articulated crab legs (`M1L/M1R`, `M2L/M2R`), all dark-obsidian
+ *   tarsal tips planted strictly flush at `y = 0`.
+ * - Calibrated `JointConstraints`, `motionFit` (`preset: 'heavy'`), dual LOD (`LOD0` / `LOD1`),
+ *   and dynamic pincer-snap + crab-scuttle animation overlay.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ITEM_ID = 'c8_end_rediron_moltencrab';
+export const PACK_ID = 'pack_c8_mh_subspecies_and_endgame_gear';
+export const VOXEL_SIZE_M = 0.044;
+
+export const availableActions = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'prowl',
+  'backstep',
+  'swim',
+  'roar',
+  'attack',
+  'special',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_stomp',
+  'attack_charge',
+  'attack_breath',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+export const motionProfile = Object.freeze({
+  archetype: 'crustacean_arachnid',
+  idle: 'guard',
+  strideHz: 1.32,
+  tailLag: 0.45,
+  sway: 0.10,
+  lateral: 0.036,
+  counter: 0.08,
+  crestLag: 0.30,
+  breathHz: 0.38,
+  breath: 0.012,
+  curiosity: 0.14,
+  jawOpen: 0.52,
+  windup: 0.44,
+  strike: 0.18,
+  recovery: 0.48,
+  availableActions,
+});
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+// Crustacean tarsal claw contacts: ankle pivots at y = 4 voxels, tarsal tips flush at y = 0.
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'heavy',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE_M, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE_M, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE_M, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE_M, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const CRAB_JOINT_LIMITS = Object.freeze({
+  pelvis: jointLimits('pelvis', false, { rx: [-0.10, 0.12], ry: [-0.14, 0.14], rz: [-0.10, 0.10], bend: 0.16 }),
+  torso: jointLimits('torso', false, { rx: [-0.10, 0.12], ry: [-0.14, 0.14], rz: [-0.10, 0.10], bend: 0.16 }),
+  head: jointLimits('head', false, { rx: [-0.18, 0.18], ry: [-0.22, 0.22], rz: [-0.12, 0.12], bend: 0.24 }),
+  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.58], ry: [-0.06, 0.06], rz: [-0.04, 0.04], bend: 0.58 }),
+  arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-0.62, 0.56], ry: [-0.48, 0.48], rz: [-0.36, 0.42], bend: 0.68 }),
+  claw_L: jointLimits('claw_L', false, { rx: [-0.52, 0.52], ry: [-0.44, 0.44], rz: [-0.32, 0.32], bend: 0.58 }),
+  pincer_L: jointLimits('pincer_L', false, { rx: [-0.68, 0.12], ry: [-0.14, 0.14], rz: [-0.10, 0.10], bend: 0.70 }),
+  arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-0.66, 0.58], ry: [-0.52, 0.52], rz: [-0.42, 0.36], bend: 0.72 }),
+  claw_R: jointLimits('claw_R', false, { rx: [-0.56, 0.56], ry: [-0.48, 0.48], rz: [-0.34, 0.34], bend: 0.62 }),
+  pincer_R: jointLimits('pincer_R', false, { rx: [-0.72, 0.12], ry: [-0.14, 0.14], rz: [-0.10, 0.10], bend: 0.74 }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.56, 0.56], ry: [-0.36, 0.36], rz: [-0.38, 0.42], bend: 0.62 }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.68, 0.38], ry: [-0.20, 0.20], rz: [-0.24, 0.24], bend: 0.70 }),
+  paw_FL: jointLimits('paw_FL', false, { rx: [-0.42, 0.42], ry: [-0.22, 0.22], rz: [-0.20, 0.20], bend: 0.46 }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.56, 0.56], ry: [-0.36, 0.36], rz: [-0.42, 0.38], bend: 0.62 }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.68, 0.38], ry: [-0.20, 0.20], rz: [-0.24, 0.24], bend: 0.70 }),
+  paw_FR: jointLimits('paw_FR', false, { rx: [-0.42, 0.42], ry: [-0.22, 0.22], rz: [-0.20, 0.20], bend: 0.46 }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.56, 0.56], ry: [-0.36, 0.36], rz: [-0.38, 0.42], bend: 0.62 }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.68, 0.38], ry: [-0.20, 0.20], rz: [-0.24, 0.24], bend: 0.70 }),
+  paw_BL: jointLimits('paw_BL', false, { rx: [-0.42, 0.42], ry: [-0.22, 0.22], rz: [-0.20, 0.20], bend: 0.46 }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.56, 0.56], ry: [-0.36, 0.36], rz: [-0.42, 0.38], bend: 0.62 }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.68, 0.38], ry: [-0.20, 0.20], rz: [-0.24, 0.24], bend: 0.70 }),
+  paw_BR: jointLimits('paw_BR', false, { rx: [-0.42, 0.42], ry: [-0.22, 0.22], rz: [-0.20, 0.20], bend: 0.46 }),
+  leg_M1L: jointLimits('leg_M1L', false, { rx: [-0.32, 0.32], ry: [-0.32, 0.32], rz: [-0.28, 0.34], bend: 0.38 }),
+  leg_M1R: jointLimits('leg_M1R', false, { rx: [-0.32, 0.32], ry: [-0.32, 0.32], rz: [-0.34, 0.28], bend: 0.38 }),
+  leg_M2L: jointLimits('leg_M2L', false, { rx: [-0.32, 0.32], ry: [-0.32, 0.32], rz: [-0.28, 0.34], bend: 0.38 }),
+  leg_M2R: jointLimits('leg_M2R', false, { rx: [-0.32, 0.32], ry: [-0.32, 0.32], rz: [-0.34, 0.28], bend: 0.38 }),
+});
+
+// Hydrothermal red-iron & incandescent magma palette grounded in endgameMonsterSpecs.js.
+const PAL = Object.freeze({
+  SLAG_DARK: 0x18181b,
+  SLAG_MID: 0x27272a,
+  IRON_ABYSS: 0x450a0a,
+  IRON_DARK: 0x7f1d1d,
+  IRON_MID: 0x991b1b,
+  IRON_BRIGHT: 0xb91c1c,
+  IRON_REDHOT: 0xdc2626,
+  MAGMA_ORANGE: 0xea580c,
+  MAGMA_GLOW: 0xf97316,
+  MAGMA_GOLD: 0xfacc15,
+  MAGMA_WHITE: 0xfef08a,
+  GUM: 0x7c2d12,
+  PALATE: 0x450a0a,
+  TONGUE: 0xea580c,
+});
+
+// Broad elliptical volcanic fortress crab carapace profile (z = -18..26).
+const CRAB_PROFILE = axialProfile([
+  [-18, 11.4, 5.2, 3.6],
+  [-12, 12.6, 12.2, 6.2],
+  [-4, 13.4, 16.4, 7.6],
+  [4, 13.6, 17.2, 7.8],
+  [11, 13.0, 15.2, 6.8],
+  [16, 12.2, 11.2, 5.4],
+  [21, 11.4, 7.2, 4.2],
+  [25, 10.8, 3.8, 2.8],
+  [26, 10.6, 2.0, 1.8],
+]);
+
+function shadeRedIronCarapace(x, y, z) {
+  const [cy, rx, ry] = CRAB_PROFILE(z);
+  const nx = rx > 0.01 ? Math.abs(x) / rx : 0;
+  const ny = ry > 0.01 ? (y - cy) / ry : 0;
+  if (ny < -0.42) {
+    return PAL.SLAG_MID;
+  }
+  const crack = Math.sin(x * 0.45 + z * 0.35) * Math.cos(x * 0.25 - z * 0.55);
+  if (ny > 0.35 && crack > 0.68) {
+    return crack > 0.84 ? PAL.MAGMA_GOLD : PAL.MAGMA_ORANGE;
+  }
+  if (ny > 0.62) {
+    return PAL.IRON_DARK;
+  }
+  if (nx > 0.78 && ny > -0.10) {
+    return PAL.IRON_REDHOT;
+  }
+  return Math.floor(z + x) % 3 === 0 ? PAL.IRON_MID : PAL.IRON_BRIGHT;
+}
+
+function drawHydrothermalVent(draw, vx, vy, vz, height, radius) {
+  // Volcanic basalt chimney stack with incandescent magma core glowing at the rim
+  draw.rod(
+    [
+      [vx, vy - 0.8, vz, radius],
+      [vx, vy + height * 0.55, vz - 0.5, radius * 0.82],
+      [vx, vy + height, vz - 1.0, radius * 0.65],
+    ],
+    (x, y, z) => (y > vy + height * 0.70 ? PAL.MAGMA_ORANGE : PAL.SLAG_MID)
+  );
+  // Incandescent vent crater glow
+  draw.point(Math.round(vx), Math.round(vy + height + 0.6), Math.round(vz - 1.0), PAL.MAGMA_WHITE);
+  draw.point(Math.round(vx + 1), Math.round(vy + height), Math.round(vz - 1.0), PAL.MAGMA_GOLD);
+  draw.point(Math.round(vx - 1), Math.round(vy + height), Math.round(vz - 1.0), PAL.MAGMA_GOLD);
+}
+
+function drawArmUpper(draw, shoulder, elbow, side, scale) {
+  const mid = [
+    (shoulder[0] + elbow[0]) * 0.5 + side * 1.4,
+    (shoulder[1] + elbow[1]) * 0.5 - 0.6,
+    (shoulder[2] + elbow[2]) * 0.5 - 0.6,
+  ];
+  draw.rod(
+    [
+      [shoulder[0], shoulder[1], shoulder[2], 3.4 * scale],
+      [mid[0], mid[1], mid[2], 3.0 * scale],
+      [elbow[0], elbow[1], elbow[2], 3.4 * scale],
+    ],
+    PAL.IRON_DARK
+  );
+  // Glowing red-hot iron hinge collar at elbow
+  draw.rod(
+    [
+      [elbow[0] - side * 0.8, elbow[1] + 0.5, elbow[2] - 0.8, 2.2 * scale],
+      [elbow[0] + side * 0.8, elbow[1] + 0.5, elbow[2] + 0.8, 2.0 * scale],
+    ],
+    PAL.MAGMA_ORANGE
+  );
+}
+
+function drawChelipedPalm(draw, pivot, side, isCrusher) {
+  // Massive forged red-iron crab claw palm (propodus) + fixed lower crushing jaw
+  const sc = isCrusher ? 1.24 : 0.94;
+  const px = pivot[0];
+  const py = pivot[1];
+  const pz = pivot[2];
+
+  // Heavy bulbous red-iron palm body
+  draw.rod(
+    [
+      [px, py, pz, 4.0 * sc],
+      [px - side * 1.6 * sc, py + 0.4, pz + 5.0 * sc, 5.4 * sc],
+      [px - side * 3.8 * sc, py + 0.2, pz + 10.0 * sc, 4.6 * sc],
+    ],
+    (x, y, z) => {
+      if (y < py - 2.2 * sc) return PAL.SLAG_MID;
+      const glow = Math.sin(z * 0.5 + x * 0.4);
+      if (glow > 0.72) return PAL.MAGMA_GLOW;
+      return isCrusher ? PAL.IRON_REDHOT : PAL.IRON_BRIGHT;
+    }
+  );
+  // Fixed lower pincer jaw curving inward
+  draw.rod(
+    [
+      [px - side * 3.8 * sc, py - 1.6 * sc, pz + 9.8 * sc, 2.8 * sc],
+      [px - side * 6.8 * sc, py - 1.8 * sc, pz + 14.2 * sc, 2.1 * sc],
+      [px - side * 9.8 * sc, py - 1.0 * sc, pz + 17.0 * sc, 1.2 * sc],
+    ],
+    PAL.IRON_DARK
+  );
+  // Serrated crushing molar teeth along lower jaw rim
+  for (let i = 0; i < 3; i++) {
+    const t = (i + 1) / 4;
+    const tx = Math.round(px - side * (3.8 + 6.0 * t) * sc);
+    const ty = Math.round(py - 0.5 * sc);
+    const tz = Math.round(pz + (10.0 + 7.0 * t) * sc);
+    draw.point(tx, ty, tz, PAL.MAGMA_GOLD);
+  }
+  // Glowing molten hinge seam where the movable upper pincer mounts
+  draw.point(Math.round(px - side * 3.6 * sc), Math.round(py + 2.2 * sc), Math.round(pz + 10.2 * sc), PAL.MAGMA_WHITE);
+}
+
+function drawMovablePincer(draw, hinge, side, isCrusher) {
+  // Articulated upper dactyl (movable pincer blade) curving down to meet the fixed lower jaw
+  const sc = isCrusher ? 1.24 : 0.94;
+  const hx = hinge[0];
+  const hy = hinge[1];
+  const hz = hinge[2];
+  draw.rod(
+    [
+      [hx, hy, hz, 2.4 * sc],
+      [hx - side * 3.2 * sc, hy + 1.4 * sc, hz + 3.8 * sc, 2.0 * sc],
+      [hx - side * 6.2 * sc, hy - 0.2 * sc, hz + 6.8 * sc, 1.3 * sc],
+      [hx - side * 7.2 * sc, hy - 1.6 * sc, hz + 7.6 * sc, 0.8 * sc],
+    ],
+    (x, y) => (y > hy + 0.8 * sc ? PAL.IRON_REDHOT : PAL.MAGMA_ORANGE)
+  );
+  // Glowing white-hot cutting tip
+  draw.point(
+    Math.round(hx - side * 7.3 * sc),
+    Math.round(hy - 1.8 * sc),
+    Math.round(hz + 7.8 * sc),
+    PAL.MAGMA_WHITE
+  );
+}
+
+function drawCrabLegUpper(draw, hip, knee) {
+  draw.rod(
+    [
+      [hip[0], hip[1], hip[2], 2.5],
+      [(hip[0] + knee[0]) * 0.5, (hip[1] + knee[1]) * 0.5 + 1.2, (hip[2] + knee[2]) * 0.5, 2.2],
+      [knee[0], knee[1], knee[2], 2.0],
+    ],
+    PAL.IRON_DARK
+  );
+  draw.point(Math.round(knee[0]), Math.round(knee[1] + 1.8), Math.round(knee[2]), PAL.MAGMA_ORANGE);
+}
+
+function drawCrabLegLower(draw, knee, ankle) {
+  draw.rod(
+    [
+      [knee[0], knee[1], knee[2], 1.9],
+      [(knee[0] + ankle[0]) * 0.5, (knee[1] + ankle[1]) * 0.5, (knee[2] + ankle[2]) * 0.5, 1.6],
+      [ankle[0], ankle[1], ankle[2], 1.4],
+    ],
+    PAL.IRON_MID
+  );
+}
+
+function drawCrabTarsus(draw, ankle, side) {
+  // Ankle at y = 4; sharp dark-obsidian crab tarsal spike planted strictly flush at y = 0.
+  const ax = ankle[0];
+  const az = ankle[2];
+  draw.rod(
+    [
+      [ax, 4.0, az, 1.35],
+      [ax + side * 1.0, 2.0, az, 1.05],
+      [ax + side * 1.6, 0.6, az, 0.70],
+    ],
+    PAL.SLAG_DARK
+  );
+  draw.point(Math.round(ax + side * 1.6), 0, Math.round(az), PAL.SLAG_DARK);
+}
+
+function drawMidCrabLeg(draw, hip, knee, foot, side) {
+  drawCrabLegUpper(draw, hip, knee);
+  drawCrabLegLower(draw, knee, [foot[0] - side * 1.4, 4.0, foot[2]]);
+  drawCrabTarsus(draw, [foot[0] - side * 1.4, 4.0, foot[2]], side);
+}
+
+export function buildVisual(ctx = {}) {
+  const hinge = [0, 10.6, 17];
+  const mouth = oralSculpt(CRAB_PROFILE, {
+    hinge,
+    lip: (z) => 10.8 - Math.max(0, z - 17) * 0.08,
+    tip: 25.5,
+    baleen: false,
+    skin: shadeRedIronCarapace,
+    gum: PAL.GUM,
+    palate: PAL.PALATE,
+    tongue: PAL.TONGUE,
+  });
+
+  const plugTorso = loftSocketPlug(CRAB_PROFILE, 0, -1, 0.30, 3);
+  const plugHead = loftSocketPlug(CRAB_PROFILE, 16, -1, 0.34, 3);
+
+  const model = rig(ITEM_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
+    oral: mouth.meta,
+    limits: CRAB_JOINT_LIMITS,
+    motionProfile,
+    motionFit,
+    availableActions,
+    lodStep: 2,
+  });
+
+  const part = sculptor(model);
+
+  // --- VOLCANIC RED-IRON FORTRESS CARAPACE (pelvis -> torso) ---
+  part('pelvis', 'root', [0, 12, -8], [-19, 4, -21], [19, 28, 3], (draw) => {
+    draw.loft(CRAB_PROFILE, -18, 0, shadeRedIronCarapace);
+    // Twin rear hydrothermal magma chimney vents
+    drawHydrothermalVent(draw, 0, 19.6, -6.5, 6.2, 2.8);
+    for (const side of [-1, 1]) {
+      drawHydrothermalVent(draw, side * 8.2, 17.8, -8.0, 4.8, 2.2);
+      // Rear jagged iron carapace armor spikes
+      draw.rod(
+        [
+          [side * 12.0, 13.0, -10.5, 1.8],
+          [side * 15.2, 14.2, -13.5, 0.9],
+        ],
+        PAL.IRON_DARK
+      );
+    }
+  });
+
+  part('torso', 'pelvis', [0, 13, 0], [-20, 4, -4], [20, 30, 19], (draw) => {
+    plugTorso.draw(draw.loft, PAL.SLAG_DARK);
+    draw.loft(CRAB_PROFILE, 0, 16, shadeRedIronCarapace);
+    // Towering central volcanic magma vent + flanking iron heat-vents
+    drawHydrothermalVent(draw, 0, 20.6, 4.5, 7.0, 3.2);
+    for (const side of [-1, 1]) {
+      drawHydrothermalVent(draw, side * 9.5, 18.6, 5.5, 5.2, 2.3);
+      // Heavy lateral forged red-iron carapace flanges
+      draw.rod(
+        [
+          [side * 15.8, 13.2, 3.0, 2.2],
+          [side * 18.6, 14.5, 1.5, 1.1],
+        ],
+        PAL.IRON_REDHOT
+      );
+      draw.rod(
+        [
+          [side * 14.6, 13.0, 10.0, 2.0],
+          [side * 17.2, 14.0, 11.2, 1.0],
+        ],
+        PAL.IRON_REDHOT
+      );
+    }
+  });
+
+  // --- ARMORED CRAB ROSTRUM & MAXILLIPED ORAL SCULPT (head, jaw) ---
+  part('head', 'torso', [0, 12.0, 16], [-12, 6, 12], [12, 22, 28], (draw) => {
+    plugHead.draw(draw.loft, PAL.SLAG_DARK);
+    draw.loft(CRAB_PROFILE, 16, 26, mouth.upper);
+    mouth.dentition(draw, true);
+    mouth.condyle(draw);
+    // Twin stalked glowing hydrothermal eyes & serrated brow horns
+    for (const side of [-1, 1]) {
+      draw.rod(
+        [
+          [side * 4.8, 15.0, 20.5, 1.2],
+          [side * 6.0, 18.4, 22.0, 1.0],
+        ],
+        PAL.IRON_DARK
+      );
+      draw.point(Math.round(side * 6.0), 19, 23, PAL.MAGMA_WHITE);
+      draw.point(Math.round(side * 6.0), 19, 22, PAL.MAGMA_GOLD);
+      draw.point(Math.round(side * 6.0), 18, 23, PAL.SLAG_DARK);
+      // Frontal rostrum iron spikes
+      draw.rod(
+        [
+          [side * 2.4, 13.6, 23.0, 1.1],
+          [side * 2.8, 14.4, 26.2, 0.55],
+        ],
+        PAL.IRON_REDHOT
+      );
+    }
+  });
+
+  part('jaw', 'head', hinge, [-7, 6, 16], [7, 13, 27], (draw) => {
+    draw.loft(CRAB_PROFILE, 17, 26, mouth.lower);
+    mouth.dentition(draw, false);
+  });
+
+  // --- ASYMMETRIC GIANT MOLTEN-IRON CHELIPEDS WITH HINGED PINCERS ---
+  // Left: Massive Crusher Hammer-Claw (scale 1.24)
+  const lShoulder = [13.8, 11.2, 12.5];
+  const lElbow = [21.5, 10.6, 21.0];
+  const lHinge = [21.5 - 3.6 * 1.24, 10.6 + 2.2 * 1.24, 21.0 + 10.2 * 1.24];
+  part('arm_L_upper', 'torso', lShoulder, [10, 4, 8], [27, 18, 26], (draw) => {
+    drawArmUpper(draw, lShoulder, lElbow, 1, 1.18);
+  });
+  part('claw_L', 'arm_L_upper', lElbow, [4, 2, 16], [28, 22, 46], (draw) => {
+    drawChelipedPalm(draw, lElbow, 1, true);
+  });
+  part('pincer_L', 'claw_L', lHinge, [2, 6, 29], [24, 23, 47], (draw) => {
+    drawMovablePincer(draw, lHinge, 1, true);
+  });
+
+  // Right: Jagged Serrated Ripper-Claw (scale 0.94)
+  const rShoulder = [-13.8, 11.2, 12.5];
+  const rElbow = [-20.0, 10.6, 20.5];
+  const rHinge = [-20.0 + 3.6 * 0.94, 10.6 + 2.2 * 0.94, 20.5 + 10.2 * 0.94];
+  part('arm_R_upper', 'torso', rShoulder, [-26, 4, 8], [-10, 18, 25], (draw) => {
+    drawArmUpper(draw, rShoulder, rElbow, -1, 0.95);
+  });
+  part('claw_R', 'arm_R_upper', rElbow, [-26, 3, 16], [-4, 20, 41], (draw) => {
+    drawChelipedPalm(draw, rElbow, -1, false);
+  });
+  part('pincer_R', 'claw_R', rHinge, [-22, 6, 26], [-4, 21, 42], (draw) => {
+    drawMovablePincer(draw, rHinge, -1, false);
+  });
+
+  // --- FOUR PRIMARY MOTIONFIT CRAB WALKING LEGS (FL, FR, BL, BR) ---
+  const primaryLegs = [
+    { id: 'FL', parent: 'torso', side: 1, hip: [14.5, 10.4, 8.5], knee: [23.5, 14.8, 11.5], ankle: [26.8, 4, 13.0] },
+    { id: 'FR', parent: 'torso', side: -1, hip: [-14.5, 10.4, 8.5], knee: [-23.5, 14.8, 11.5], ankle: [-26.8, 4, 13.0] },
+    { id: 'BL', parent: 'pelvis', side: 1, hip: [13.0, 10.0, -10.0], knee: [22.2, 14.2, -13.5], ankle: [25.5, 4, -15.5] },
+    { id: 'BR', parent: 'pelvis', side: -1, hip: [-13.0, 10.0, -10.0], knee: [-22.2, 14.2, -13.5], ankle: [-25.5, 4, -15.5] },
+  ];
+
+  for (const l of primaryLegs) {
+    const xMin = Math.floor(Math.min(l.hip[0], l.knee[0], l.ankle[0]) - 5);
+    const xMax = Math.ceil(Math.max(l.hip[0], l.knee[0], l.ankle[0]) + 5);
+    const zMin = Math.floor(Math.min(l.hip[2], l.knee[2], l.ankle[2]) - 5);
+    const zMax = Math.ceil(Math.max(l.hip[2], l.knee[2], l.ankle[2]) + 5);
+
+    part(`leg_${l.id}_upper`, l.parent, l.hip, [xMin, 6, zMin], [xMax, 20, zMax], (draw) => {
+      drawCrabLegUpper(draw, l.hip, l.knee);
+    });
+    part(`leg_${l.id}_lower`, `leg_${l.id}_upper`, l.knee, [xMin, 2, zMin], [xMax, 18, zMax], (draw) => {
+      drawCrabLegLower(draw, l.knee, l.ankle);
+    });
+    part(`paw_${l.id}`, `leg_${l.id}_lower`, l.ankle, [xMin, 0, zMin], [xMax, 7, zMax], (draw) => {
+      drawCrabTarsus(draw, l.ankle, l.side);
+    });
+  }
+
+  // --- TWO PAIRS OF MID-CARAPACE ARTICULATED CRAB LEGS (M1L/R, M2L/R) ---
+  const midLegs = [
+    { name: 'leg_M1L', parent: 'torso', side: 1, hip: [15.5, 10.4, 2.5], knee: [24.8, 15.0, 3.2], foot: [29.2, 0, 3.8] },
+    { name: 'leg_M1R', parent: 'torso', side: -1, hip: [-15.5, 10.4, 2.5], knee: [-24.8, 15.0, 3.2], foot: [-29.2, 0, 3.8] },
+    { name: 'leg_M2L', parent: 'pelvis', side: 1, hip: [14.8, 10.2, -4.0], knee: [24.0, 14.6, -5.2], foot: [28.4, 0, -6.2] },
+    { name: 'leg_M2R', parent: 'pelvis', side: -1, hip: [-14.8, 10.2, -4.0], knee: [-24.0, 14.6, -5.2], foot: [-28.4, 0, -6.2] },
+  ];
+
+  for (const ml of midLegs) {
+    const xMin = Math.floor(Math.min(ml.hip[0], ml.knee[0], ml.foot[0]) - 4);
+    const xMax = Math.ceil(Math.max(ml.hip[0], ml.knee[0], ml.foot[0]) + 4);
+    const zMin = Math.floor(Math.min(ml.hip[2], ml.knee[2], ml.foot[2]) - 4);
+    const zMax = Math.ceil(Math.max(ml.hip[2], ml.knee[2], ml.foot[2]) + 4);
+    part(ml.name, ml.parent, ml.hip, [xMin, 0, zMin], [xMax, 19, zMax], (draw) => {
+      drawMidCrabLeg(draw, ml.hip, ml.knee, ml.foot, ml.side);
+    });
+  }
+
+  const handle = model.complete();
+  handle.availableActions = availableActions;
+  handle.groundOffsetY = 0;
+
+  // Dynamic hinged pincer-snap, asymmetric crusher-claw slam & mid-leg crab scuttle overlay.
+  const baseAnimate = handle.animate.bind(handle);
+  handle.animate = (timeSec, action = 'idle', dtSec = 1 / 60) => {
+    baseAnimate(timeSec, action, dtSec);
+    const j = handle.joints;
+    if (!j?.pincer_L || !j?.pincer_R) return;
+
+    const isAttack =
+      action === 'attack' ||
+      action === 'attack_claw_l' ||
+      action === 'attack_claw_r' ||
+      action === 'attack_stomp' ||
+      action === 'special' ||
+      action === 'roar';
+    const isMoving = action === 'walk' || action === 'run' || action === 'prowl' || action === 'swim';
+    const isSleep = action === 'sleep' || action === 'death';
+
+    // Hinged pincer snapping
+    if (isSleep) {
+      j.pincer_L.rotation.x = 0.04;
+      j.pincer_R.rotation.x = 0.04;
+    } else if (isAttack) {
+      j.pincer_L.rotation.x = -0.32 - 0.28 * Math.abs(Math.sin(timeSec * 7.5));
+      j.pincer_R.rotation.x = -0.34 - 0.30 * Math.abs(Math.cos(timeSec * 8.2));
+      j.arm_L_upper.rotation.x = -0.26 * Math.sin(timeSec * 5.2);
+      j.arm_R_upper.rotation.x = -0.28 * Math.cos(timeSec * 5.2);
+    } else {
+      j.pincer_L.rotation.x = -0.10 - 0.08 * Math.sin(timeSec * 2.2);
+      j.pincer_R.rotation.x = -0.12 - 0.08 * Math.cos(timeSec * 2.4);
+    }
+
+    // Mid-carapace crab legs alternating scuttle
+    if (j.leg_M1L && j.leg_M1R && j.leg_M2L && j.leg_M2R) {
+      const amp = isMoving ? 0.22 : isAttack ? 0.10 : 0.03;
+      const spd = action === 'run' ? 9.5 : 5.8;
+      const s1 = Math.sin(timeSec * spd) * amp;
+      const s2 = Math.sin(timeSec * spd + Math.PI) * amp;
+      j.leg_M1L.rotation.y = s1;
+      j.leg_M1R.rotation.y = -s2;
+      j.leg_M2L.rotation.y = s2;
+      j.leg_M2R.rotation.y = -s1;
+    }
+  };
+
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    ctx.scope.onDispose(() => dispose());
+  }
+
+  return handle;
+}
+
+export function build(opts = {}) {
+  return buildVisual(opts);
+}
+
+export class RedironMoltencrabAsset extends IsekaiMonsterEcologyArchetypeBase {
+  constructor() {
+    super({
+      id: ITEM_ID,
+      packId: PACK_ID,
+      name: '赤铁熔甲蟹',
+      nameEn: 'Rediron Molten-Shell Crab',
+      lore: '栖居海底火山热泉口的变异巨蟹，甲壳吸饱赤铁矿浆通红发烫，水冰重锤连击铰链冷却脆化后可敲断巨蟹螯。',
+      ecosystemBiome: 'hydrothermal_magma_vent',
+      threatTier: 'S',
+      rigCategory: 'arachnid',
+      sizeTier: 'colossal_megafauna',
+      voxelSizeMeters: VOXEL_SIZE_M,
+      dietCategory: 'lithovore',
+      trophicTier: 5,
+      circadianHabit: 'subterranean_aseasonal',
+      weaknessTag: 'water_ice_bludgeoning',
+      rarityTier: 4,
+      climateTags: ['abyssal', 'volcanic_vent'],
+      tags: ['monster', 'subspecies', 'endgame', 'rediron_moltencrab', 'molten_crustacean'],
+      availableActions,
+      motionProfile,
+      motionFit,
+      surfaceCraftTier: MASTER,
+      contractVersion: CONTRACT_VERSION,
+      canonicalUnits: CANONICAL_UNITS,
+      canonicalCoordinates: CANONICAL_COORDINATES,
+    });
+  }
+
+  buildVisual(opts = {}) {
+    return buildVisual(opts);
+  }
+}
+
+export function createInstance() {
+  return new RedironMoltencrabAsset();
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ITEM_ID,
+  packId: PACK_ID,
+  name: '赤铁熔甲蟹',
+  nameEn: 'Rediron Molten-Shell Crab',
+  domain: 'monsters',
+  ecosystemBiome: 'hydrothermal_magma_vent',
+  threatTier: 'S',
+  rigCategory: 'arachnid',
+  sizeTier: 'colossal_megafauna',
+  voxelSizeMeters: VOXEL_SIZE_M,
+  availableActions,
+  motionProfile,
+  motionFit,
+  buildVisual,
+  build,
+  createInstance,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

@@ -37,6 +37,9 @@ import {
   buildWorkshopVisualHandle,
   inspectWorkshopFacadeRelief,
 } from './workshopVoxelMesher.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './at4_p2_c11_mch_hand_crank_butter_churn.js';
+import * as _p2Mod1 from './at4_p2_c11_mch_tailor_steam_press_board.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -788,7 +791,7 @@ export const ARTISAN_WORKSHOPS_AND_MACHINES_ENTRIES = Object.freeze(
   })
 );
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c11_artisan_workshops_and_machines',
   packVersion: '1.0.0',
@@ -852,5 +855,11 @@ export {
   WORKSHOP_SHARED_MATERIAL_KEYS,
   inspectWorkshopFacadeRelief,
 };
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c11_mch_hand_crank_butter_churn: Object.freeze({ mod: _p2Mod0, vs: 0.015, span: Object.freeze([90, 90, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.5475, y: 0.0, z: -0.345 }), max: Object.freeze({ x: 0.5475, y: 1.35, z: 0.345 }) }) }),
+  c11_mch_tailor_steam_press_board: Object.freeze({ mod: _p2Mod1, vs: 0.0165, span: Object.freeze([112, 78, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8085, y: 0.0, z: -0.3053 }), max: Object.freeze({ x: 0.8085, y: 1.254, z: 0.3053 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

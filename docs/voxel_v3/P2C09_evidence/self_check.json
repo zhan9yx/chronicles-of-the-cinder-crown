@@ -1,0 +1,70 @@
+{
+  "wave": "P2C09",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c6_feast_salted_cod_fillet_steak",
+      "status": "PASS",
+      "lod0V": 18452,
+      "lod1V": 4816,
+      "draws": 2,
+      "colors": 175,
+      "minY": 0,
+      "size": [
+        0.318,
+        0.078,
+        0.234
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c6_feast_smoked_salmon_platter",
+      "status": "PASS",
+      "lod0V": 17552,
+      "lod1V": 4712,
+      "draws": 2,
+      "colors": 206,
+      "minY": 0,
+      "size": [
+        0.378,
+        0.078,
+        0.27
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c6_feast_spiced_mulled_wine_pewter_cup",
+      "status": "PASS",
+      "lod0V": 11404,
+      "lod1V": 2768,
+      "draws": 3,
+      "colors": 76,
+      "minY": 0,
+      "size": [
+        0.156,
+        0.174,
+        0.126
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c6_feast_spicy_grilled_sand_scorpion",
+      "status": "PASS",
+      "lod0V": 27732,
+      "lod1V": 7208,
+      "draws": 1,
+      "colors": 152,
+      "minY": 0,
+      "size": [
+        0.36,
+        0.096,
+        0.276
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

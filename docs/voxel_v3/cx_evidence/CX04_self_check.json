@@ -1,0 +1,74 @@
+{
+  "wave": "CX04",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "cx_palace_precinct_gate",
+      "file": "src/content/packs/complex_prototypes/cx_palace_precinct_gate.js",
+      "status": "PASS",
+      "lod0V": 22080,
+      "lod1V": 5312,
+      "lod2V": 1160,
+      "draws": 3,
+      "colors": 92,
+      "minY": 0,
+      "size": [
+        8,
+        4,
+        8
+      ],
+      "errors": []
+    },
+    {
+      "id": "cx_palace_precinct_hall",
+      "file": "src/content/packs/complex_prototypes/cx_palace_precinct_hall.js",
+      "status": "PASS",
+      "lod0V": 30936,
+      "lod1V": 11432,
+      "lod2V": 1276,
+      "draws": 2,
+      "colors": 93,
+      "minY": 0,
+      "size": [
+        8,
+        4,
+        8
+      ],
+      "errors": []
+    },
+    {
+      "id": "cx_palace_precinct_court",
+      "file": "src/content/packs/complex_prototypes/cx_palace_precinct_court.js",
+      "status": "PASS",
+      "lod0V": 24320,
+      "lod1V": 6384,
+      "lod2V": 1876,
+      "draws": 3,
+      "colors": 209,
+      "minY": 0,
+      "size": [
+        8,
+        4,
+        8
+      ],
+      "errors": []
+    },
+    {
+      "id": "cx_palace_precinct_spire",
+      "file": "src/content/packs/complex_prototypes/cx_palace_precinct_spire.js",
+      "status": "PASS",
+      "lod0V": 27888,
+      "lod1V": 10008,
+      "lod2V": 1492,
+      "draws": 1,
+      "colors": 141,
+      "minY": 0,
+      "size": [
+        8,
+        4,
+        8
+      ],
+      "errors": []
+    }
+  ]
+}

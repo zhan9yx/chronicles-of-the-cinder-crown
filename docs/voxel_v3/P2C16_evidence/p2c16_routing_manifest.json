@@ -1,0 +1,46 @@
+{
+  "wave": "P2C16",
+  "generatedAt": "2026-12-16T17:41:34.829Z",
+  "count": 2,
+  "status": "PASS",
+  "entries": [
+    {
+      "entryId": "c9_har_painted_porcelain_rack",
+      "modulePath": "src/content/packs/flora/rare_crops_orchards_and_crafts/cul_p2_painted_porcelain_rack.js",
+      "bytes": 16525,
+      "sha256": "9cb055dee6feb51b28c162ef76441cc6def9416a025097fc5b1581006b52553f",
+      "lod0Vertices": 38308,
+      "lod1Vertices": 15580,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 230,
+      "atomic": {
+        "kind": "host",
+        "portCount": 3,
+        "portKinds": [
+          "storage",
+          "surface"
+        ]
+      }
+    },
+    {
+      "entryId": "c9_clu_triple_locked_iron_chest",
+      "modulePath": "src/content/packs/biomes/rare_encounter_clue_sites/cul_p2_triple_locked_iron_chest.js",
+      "bytes": 15702,
+      "sha256": "a15d3564f3f4323ceb18a7649bd2315f81864d296d7e8fa8d242581b0c96364d",
+      "lod0Vertices": 30940,
+      "lod1Vertices": 8764,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 182,
+      "atomic": {
+        "kind": "host",
+        "portCount": 2,
+        "portKinds": [
+          "storage",
+          "clue"
+        ]
+      }
+    }
+  ]
+}

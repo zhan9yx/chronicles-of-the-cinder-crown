@@ -28,6 +28,8 @@ import { INSTRUMENT_COLLECTIBLE_SPECS } from './instrumentsSpecs.js';
 import { TEA_AND_BOARDGAME_SPECS } from './teaAndBoardgameSpecs.js';
 import { upgradeCollectiblePart1Entry } from './mastercraftPart1.js';
 import { MASTER, upgradeCollectiblePart2Entry } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './cul_p2_gilt_tiered_pastry_stand.js';
 
 export {
   INSTRUMENT_COLLECTIBLE_SPECS,
@@ -318,7 +320,7 @@ const ALL_ENTRIES = Object.freeze([
   ...TEA_AND_BOARDGAME_ENTRIES,
 ]);
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   craftTier: MASTER,
   packId: PACK_ID,
@@ -365,5 +367,10 @@ export const pack = Object.freeze({
 
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c11_col_gilt_tiered_pastry_stand: Object.freeze({ mod: _p2Mod0, vs: 0.006, span: Object.freeze([54, 68, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.147, y: 0.0, z: -0.147 }), max: Object.freeze({ x: 0.147, y: 0.402, z: 0.147 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

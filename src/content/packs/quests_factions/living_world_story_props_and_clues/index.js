@@ -21,6 +21,10 @@ import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { CLUE_PALETTE, countUnsupportedFloatingVoxels } from './storyPropVoxelEngine.js';
 import { JOURNEY_AND_URBAN_CLUE_ENTRIES } from './journeyAndUrbanClues.js';
 import { GUILD_AND_HEARTFELT_CLUE_ENTRIES } from './guildAndHeartfeltClues.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './cul_p2_locked_empty_bank_casket.js';
+import * as _p2Mod1 from './cul_p2_orphanage_charity_coffer.js';
+import * as _p2Mod2 from './cul_p2_unclaimed_waystation_trunk.js';
 
 export const PACK_ID = 'pack_c11_living_world_story_props_and_clues';
 export const PACK_VERSION = '1.0.0';
@@ -57,7 +61,7 @@ const BASE_CLASS_TO_REGISTRY_METHOD = Object.freeze({
   IsekaiRelicAndGuildArtifactBase: 'registerIsekaiRelicOrArtifact',
 });
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: PACK_VERSION,
@@ -112,5 +116,12 @@ export {
   GUILD_AND_HEARTFELT_CLUE_ENTRIES,
   countUnsupportedFloatingVoxels,
 };
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c11_sty_locked_empty_bank_casket: Object.freeze({ mod: _p2Mod0, vs: 0.006, span: Object.freeze([66, 36, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.174, y: 0.0, z: -0.111 }), max: Object.freeze({ x: 0.174, y: 0.21, z: 0.111 }) }) }),
+  c11_sty_orphanage_charity_coffer: Object.freeze({ mod: _p2Mod1, vs: 0.008, span: Object.freeze([54, 62, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.192, y: 0.0, z: -0.144 }), max: Object.freeze({ x: 0.192, y: 0.472, z: 0.144 }) }) }),
+  c11_sty_unclaimed_waystation_trunk: Object.freeze({ mod: _p2Mod2, vs: 0.012, span: Object.freeze([72, 44, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.39, y: 0.0, z: -0.222 }), max: Object.freeze({ x: 0.39, y: 0.492, z: 0.222 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

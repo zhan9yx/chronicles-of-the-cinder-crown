@@ -1,0 +1,175 @@
+{
+  "wave": "P2A05",
+  "status": "PASS",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c11_mch_tailor_steam_press_board",
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/at4_p2_c11_mch_tailor_steam_press_board.js",
+      "bytes": 17950,
+      "sha256": "0c4d10df310607af0d65a3851e82cef93ea5244518ddc7c156d71e2161c58200",
+      "lod0": {
+        "vertices": 63160,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 25816,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 0.99,
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "station",
+          "surface",
+          "input",
+          "output",
+          "fuel",
+          "storage",
+          "control"
+        ],
+        "surfaceTopY": 0.8415,
+        "storageKind": "press_table_shelf",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "qst_white_falcon_dry_hold",
+      "modulePath": "src/content/packs/quests_factions/quest_bespoke_props/at4_p2_qst_white_falcon_dry_hold.js",
+      "bytes": 15000,
+      "sha256": "9cd8e067b0e34122dd0d88d7229142f14751850119f54c97009e65125a4073ef",
+      "lod0": {
+        "vertices": 53680,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 46072,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.47,
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "storage",
+          "cargo",
+          "surface",
+          "text"
+        ],
+        "surfaceTopY": 1.072,
+        "storageKind": "dry_hold_locker",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c12_quest_bespoke_props",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_furn_apothecary_herb_drawer_cabinet",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c1_furn_apothecary_herb_drawer_cabinet.js",
+      "bytes": 16096,
+      "sha256": "43a7c0bd434ae5b3a05ce1cd0d0c9e333864ae8597f1a41c702ba8447e62955d",
+      "lod0": {
+        "vertices": 41544,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 22872,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 0.96,
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "station",
+          "storage",
+          "surface",
+          "display",
+          "text"
+        ],
+        "surfaceTopY": 0.896,
+        "storageKind": "apothecary_drawer_cabinet",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_furn_ironwood_riveted_bar_counter",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c1_furn_ironwood_riveted_bar_counter.js",
+      "bytes": 19119,
+      "sha256": "8e2b785e96c2577fb53fcc6b53498dd8f2a8d642540de54bbc7e8e805cb24506",
+      "lod0": {
+        "vertices": 46224,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 18072,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.43,
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "station",
+          "surface",
+          "display",
+          "storage",
+          "text"
+        ],
+        "surfaceTopY": 1.116,
+        "storageKind": "bar_counter_shelf",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon04"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2A02",
+  "generatedAt": "2026-12-16T17:18:15.794Z",
+  "entries": [
+    {
+      "id": "c10_urb_ironband_street_bin",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_ironband_street_bin.js",
+      "bytes": 12281,
+      "sha256": "5b6ed41fda2737e658e869ecd19514a29a88eacf597aea47359e97d702ca1933"
+    },
+    {
+      "id": "c10_urb_oak_ale_cask_stack",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_oak_ale_cask_stack.js",
+      "bytes": 16446,
+      "sha256": "96d15ce3c8c91a81d54243a1c632fce2374b57d99bf788137fe022426d2fdfa7"
+    },
+    {
+      "id": "c10_urb_rainwater_copper_vat",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_rainwater_copper_vat.js",
+      "bytes": 17827,
+      "sha256": "1ab24b944c4528463fa5e93954975bc4fe280bfca711ceeb2aec977b719ac7c7"
+    },
+    {
+      "id": "c10_urb_roped_cargo_crate_pile",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_roped_cargo_crate_pile.js",
+      "bytes": 15856,
+      "sha256": "27261b274f966d99fb17f388aa3a36666c67842b2a6793a808420bc3639bc148"
+    }
+  ]
+}

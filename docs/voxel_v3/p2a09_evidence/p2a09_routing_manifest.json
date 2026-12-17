@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2A09",
+  "generatedAt": "2026-12-16T17:31:37.438Z",
+  "entries": [
+    {
+      "id": "c5_furn_navigator_octagonal_globe_chart_chest",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c5_furn_navigator_octagonal_globe_chart_chest.js",
+      "bytes": 15622,
+      "sha256": "5bac2e3869f4833a18e605df155ec1d51bdfbb2f4678f9a0dfbbaf6d17be0854"
+    },
+    {
+      "id": "c5_furn_scholar_bookcase_scattered_scrolls",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c5_furn_scholar_bookcase_scattered_scrolls.js",
+      "bytes": 14694,
+      "sha256": "ec601a4ed9d2866dacc72aa8ef53ba84fb95e48f0c5a3d4a755932d8603874ac"
+    },
+    {
+      "id": "c5_furn_tavern_double_cask_tankard_rack",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c5_furn_tavern_double_cask_tankard_rack.js",
+      "bytes": 18399,
+      "sha256": "c9f7266e7d7271df41c7e34b5dd5579c30abdd9292952d9689671aeb6c27b804"
+    },
+    {
+      "id": "c3_cw_furn_relic_specimen_glass_vitrine",
+      "packId": "pack_c3_culture_clockwork_relic_expedition",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/neutral_clockwork_relic_expedition/at4_p2_c3_cw_furn_relic_specimen_glass_vitrine.js",
+      "bytes": 17847,
+      "sha256": "cd141584b4034dc5a6f26352166e56a9b8ef1edfce8fb066dc283de603bcfeee"
+    }
+  ]
+}

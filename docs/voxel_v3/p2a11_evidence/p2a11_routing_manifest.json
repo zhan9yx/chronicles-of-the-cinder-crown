@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2A11",
+  "generatedAt": "2026-12-16T17:36:14.056Z",
+  "entries": [
+    {
+      "id": "c4_mf_furn_hundred_herb_drawer_cabinet",
+      "packId": "pack_c4_culture_mistfen_spore_alchemists_market",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/mistfen_spore_alchemists_market/at4_p2_c4_mf_furn_hundred_herb_drawer_cabinet.js",
+      "bytes": 12969,
+      "sha256": "9990a4f8a49a9d988d99faf10d740a83a7b04e347ceceee302e1ca30998a6301"
+    },
+    {
+      "id": "c8_str_alley_clothesline_rack",
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/at4_p2_c8_str_alley_clothesline_rack.js",
+      "bytes": 13136,
+      "sha256": "5c0baf2a3f298310bb39474d9e365c8d0e5fda14de6f79f72ebff7f5ba08d28c"
+    },
+    {
+      "id": "c8_str_backalley_crate_pile",
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/at4_p2_c8_str_backalley_crate_pile.js",
+      "bytes": 15740,
+      "sha256": "4c6ab1ad08566e522596326e10004eb0850d35967299825d93dc2b4a72480f19"
+    },
+    {
+      "id": "c8_str_dawn_veggie_stalls",
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/at4_p2_c8_str_dawn_veggie_stalls.js",
+      "bytes": 20780,
+      "sha256": "e485429e527ecbaa57e3553351c80e866819eafac8c16fad347ad2f40217796a"
+    }
+  ]
+}

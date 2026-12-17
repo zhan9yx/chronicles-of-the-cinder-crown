@@ -1,0 +1,441 @@
+/**
+ * @file src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_salted_cod_fillet_steak.js
+ * Pack: pack_c6_camp_feasts_and_tavern_dishes
+ * Coastal pan-roasted salted cod fillet steak: sea-blue glazed stoneware oval plate
+ * grounded flat at gy = 0, sauteed dark-green spinach bed, thick flaky pearl-white
+ * pan-roasted salted cod loin with crispy golden-seared top crust and layered side
+ * flake grain, golden lemon-butter glaze pool, roasted baby potatoes, glossy black
+ * olives, fresh lemon wedge, and coarse sea-salt crystals.
+ */
+
+import { grid, paint, lathe, strand, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c6_feast_salted_cod_fillet_steak';
+
+export const spec = Object.freeze({
+  id: entryId,
+  name: '盐烤鳕鱼排',
+  category: 'small_prop',
+  subCategory: 'culinary_feast',
+  voxelSizeMeters: 0.006,
+  thermal: Object.freeze({ state: 'hot', foodSurfaceY: 0.054 }),
+  serving: Object.freeze({ portions: 1, style: 'single_plate' }),
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  item: Object.freeze({
+    tags: Object.freeze(['plate', 'roast_platter', 'small_prop']),
+    mounts: Object.freeze([
+      Object.freeze({
+        kind: 'surface',
+        at: Object.freeze([0, 0, 0]),
+        rotation: Object.freeze([0, 0, 0, 1]),
+        sizeM: Object.freeze([0.34, 0.09, 0.26]),
+      }),
+      Object.freeze({
+        kind: 'display',
+        at: Object.freeze([0, 0, 0]),
+        rotation: Object.freeze([0, 0, 0, 1]),
+        sizeM: Object.freeze([0.34, 0.09, 0.26]),
+      }),
+    ]),
+  }),
+});
+
+const VS = 0.006;
+const GRID_W = 56;
+const GRID_H = 16;
+const GRID_D = 44;
+const CX = 28;
+const CZ = 22;
+
+function hash2D(x, z, seed) {
+  let h = ((Math.round(x) * 374761393) ^ (Math.round(z) * 668265263) ^ (seed * 1442695041)) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/**
+ * Builds the flat grounded sea-blue glazed coastal stoneware oval plate
+ * (gy = 0..5, bufMinY = 0).
+ */
+function buildCoastalStonewarePlate(g, pal) {
+  // Strictly flat grounded stoneware foot ring at gy = 0
+  for (let dz = -15; dz <= 15; dz += 1) {
+    for (let dx = -20; dx <= 20; dx += 1) {
+      const dOut = Math.hypot(dx / 18.6, dz / 13.4);
+      const dIn = Math.hypot(dx / 14.0, dz / 9.4);
+      if (dOut <= 1.0 && dIn >= 1.0) {
+        g.set(CX + dx, 0, CZ + dz, pal.clayFoot(CX + dx, 0, CZ + dz));
+      }
+    }
+  }
+
+  // Smooth oval plate body and pale sea-mist well floor (gy = 1..2)
+  for (let y = 1; y <= 2; y += 1) {
+    const rx = y === 1 ? 21.4 : 23.0;
+    const rz = y === 1 ? 15.6 : 16.8;
+    for (let dz = -18; dz <= 18; dz += 1) {
+      for (let dx = -24; dx <= 24; dx += 1) {
+        const d = Math.hypot(dx / rx, dz / rz);
+        if (d > 1.0) continue;
+        const x = CX + dx;
+        const z = CZ + dz;
+        const isSpeck = y === 2 && hash2D(x, z, 13) > 0.93;
+        const col = isSpeck
+          ? pal.seaBlueMid(x, y, z)
+          : d > 0.85
+            ? pal.seaMistRim(x, y, z)
+            : pal.seaMistFloor(x, y, z);
+        g.set(x, y, z, col, 'glazed_ceramic');
+      }
+    }
+  }
+
+  // Flared oval stoneware rim dipped in rich coastal sea-blue glaze (gy = 3..5)
+  for (let y = 3; y <= 5; y += 1) {
+    const t = (y - 3) / 2;
+    const rOutX = 24.0 + t * 2.2;
+    const rOutZ = 17.6 + t * 2.0;
+    const rInX = 19.8 + t * 3.8;
+    const rInZ = 14.2 + t * 3.2;
+
+    for (let dz = -21; dz <= 21; dz += 1) {
+      for (let dx = -27; dx <= 27; dx += 1) {
+        const dOut = Math.hypot(dx / rOutX, dz / rOutZ);
+        const dIn = Math.hypot(dx / rInX, dz / rInZ);
+        if (dOut > 1.0 || dIn < 1.0) continue;
+
+        const x = CX + dx;
+        const z = CZ + dz;
+        const isOuterRim = y === 5 && dOut > 0.92;
+        const isBlueBand = y >= 4 || dOut > 0.88;
+        let col;
+        if (isOuterRim) {
+          col = pal.seaBlueDeep(x, y, z);
+        } else if (isBlueBand) {
+          col = hash2D(x, z, 29) > 0.72 ? pal.seaBlueLight(x, y, z) : pal.seaBlueMid(x, y, z);
+        } else {
+          col = pal.seaMistRim(x, y, z);
+        }
+        g.set(x, y, z, col, 'glazed_ceramic');
+      }
+    }
+  }
+}
+
+/**
+ * Coats the open plate floor with a glossy golden lemon-butter glaze pool
+ * and builds a wilted bed of sauteed dark-green spinach beneath the cod fillet.
+ */
+function buildLemonButterAndSpinach(g, pal, isLod1) {
+  // 1. Golden lemon-butter glaze pool across the center of the plate floor (gy = 3)
+  for (let dz = -11; dz <= 11; dz += 1) {
+    for (let dx = -16; dx <= 15; dx += 1) {
+      const d = Math.hypot((dx + 1) / 14.5, (dz - 0.5) / 10.2);
+      const ripple = 0.14 * Math.sin(dx * 0.55 - dz * 0.68);
+      if (d + ripple > 1.0) continue;
+      if (Math.hypot(dx / 20.0, dz / 14.2) > 1.0) continue;
+
+      const x = CX + dx;
+      const z = CZ + dz;
+      const isHighlight = hash2D(x, z, 37) > 0.78;
+      const col = isHighlight
+        ? pal.butterGloss(x, 3, z)
+        : d > 0.76
+          ? pal.butterAmber(x, 3, z)
+          : pal.butterGold(x, 3, z);
+      g.set(x, 3, z, col, 'glazed_ceramic');
+    }
+  }
+
+  // 2. Sauteed dark-green spinach leaf bed under and around the cod fillet (gy = 3..5)
+  const sx = CX - 4;
+  const sz = CZ + 1;
+  for (let dz = -9; dz <= 9; dz += 1) {
+    for (let dx = -13; dx <= 11; dx += 1) {
+      const d = Math.hypot(dx / 12.2, dz / 8.4);
+      const leafLobe = 0.18 * Math.sin(Math.atan2(dz, dx) * 5 + 0.5);
+      if (d + leafLobe > 1.0) continue;
+
+      const x = sx + dx;
+      const z = sz + dz;
+      if (Math.hypot((x - CX) / 19.8, (z - CZ) / 14.0) > 1.0) continue;
+
+      const fold = Math.sin(dx * 0.8 + dz * 0.9);
+      const topY = d < 0.65 && fold > 0.15 ? 5 : 4;
+      for (let y = 3; y <= topY; y += 1) {
+        const isOilGloss = y === topY && fold > 0.55;
+        let col = pal.spinachMid(x, y, z);
+        if (fold < -0.45) col = pal.spinachDark(x, y, z);
+        else if (isOilGloss) col = pal.spinachBright(x, y, z);
+        g.set(x, y, z, col, isOilGloss ? 'glazed_ceramic' : 1);
+      }
+    }
+  }
+
+  // Micro herb specks floating in the lemon-butter glaze pool (LOD0 only)
+  if (!isLod1) {
+    for (let dz = -9; dz <= 9; dz += 2) {
+      for (let dx = -14; dx <= 13; dx += 2) {
+        const x = CX + dx;
+        const z = CZ + dz;
+        if (g.isSolid(x, 4, z) || !g.isSolid(x, 3, z)) continue;
+        if (hash2D(x, z, 67) > 0.86) {
+          g.set(x, 3, z, pal.herbBright(x, 3, z));
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Sculpts the thick flaky pearl-white pan-roasted salted cod fillet with
+ * crispy golden-seared top crust, layered side flake grain, and coarse
+ * sea-salt crystals (LOD0).
+ */
+function buildSaltedCodFillet(g, pal, isLod1) {
+  const fx = CX - 3.5;
+  const fz = CZ - 1.0;
+  const cosA = Math.cos(-0.18);
+  const sinA = Math.sin(-0.18);
+
+  for (let z = CZ - 10; z <= CZ + 9; z += 1) {
+    for (let x = CX - 16; x <= CX + 10; x += 1) {
+      const dx = x - fx;
+      const dz = z - fz;
+      const u = dx * cosA - dz * sinA; // along loin length (-9.5 .. +9.5)
+      const v = dx * sinA + dz * cosA; // across loin width
+
+      // Natural cod loin profile: thick broad head-end (-u), gently tapering tail (+u)
+      const uNorm = u / 9.8;
+      if (Math.abs(uNorm) > 1.0) continue;
+      const halfW = (5.4 - 1.25 * uNorm) * Math.sqrt(Math.max(0, 1.0 - Math.pow(uNorm, 4)));
+      if (Math.abs(v) > halfW) continue;
+
+      const edgeRatio = Math.max(Math.abs(uNorm), Math.abs(v) / Math.max(0.5, halfW));
+      const dome = Math.max(0, 1.0 - edgeRatio * edgeRatio);
+      // Thick loin cut: gy = 4..9 (peaking at gy = 10 on the thick shoulder)
+      const shoulderBoost = uNorm < 0 ? 0.65 * (-uNorm) : 0;
+      const topY = Math.min(10, Math.round(7.4 + 2.15 * Math.sqrt(dome) + shoulderBoost));
+
+      // Diagonal myomere flake seam phase along the fillet
+      const flakePhase = (((u * 0.72 + v * 0.28) % 2.8) + 2.8) % 2.8;
+      const isFlakeSeam = flakePhase < 0.45;
+
+      for (let y = 4; y <= topY; y += 1) {
+        const isTopCrust = y === topY;
+        const isSubCrust = y === topY - 1 && edgeRatio > 0.72;
+
+        let col;
+        let mat = 1;
+        if (isTopCrust) {
+          // Crispy golden-seared pan crust with blistered brown highlights
+          const searNoise = Math.sin(u * 0.85 - v * 0.65);
+          if (edgeRatio > 0.76) {
+            col = pal.crustDeep(x, y, z);
+          } else if (searNoise > 0.45) {
+            col = pal.crustCrisp(x, y, z);
+            if (hash2D(x, z, 43) > 0.62) mat = 'glazed_ceramic';
+          } else if (searNoise < -0.42) {
+            col = pal.crustBrown(x, y, z);
+          } else {
+            col = pal.crustGold(x, y, z);
+          }
+        } else if (isSubCrust) {
+          col = pal.crustGold(x, y, z);
+        } else {
+          // Flaky pearl-white cod flesh showing layered side grain
+          if (isFlakeSeam) {
+            col = pal.codFlakeShadow(x, y, z);
+          } else if ((y + Math.floor(u * 0.5)) % 2 === 0) {
+            col = pal.codPearl(x, y, z);
+          } else {
+            col = pal.codIvory(x, y, z);
+          }
+        }
+
+        g.set(x, y, z, col, mat);
+      }
+
+      // Coarse flaky sea-salt crystals & micro dill/herb specks on top crust (LOD0 only)
+      if (!isLod1 && topY + 1 < GRID_H - 1 && edgeRatio < 0.84) {
+        const h = hash2D(x, z, 91);
+        if (h > 0.915) {
+          g.set(x, topY + 1, z, pal.saltCrystal(x, topY + 1, z));
+        } else if (h < 0.055) {
+          g.set(x, topY + 1, z, pal.herbBright(x, topY + 1, z));
+        }
+      }
+    }
+  }
+
+  // Fresh green herb sprig resting diagonally across the center of the cod crust
+  strand(
+    g,
+    [
+      [CX - 6, 11, CZ - 2],
+      [CX - 3, 11, CZ - 1],
+      [CX + 0, 11, CZ - 1],
+    ],
+    pal.herbDark,
+    0
+  );
+  g.set(CX - 5, 11, CZ - 1, pal.herbBright(CX - 5, 11, CZ - 1));
+  g.set(CX - 2, 11, CZ - 2, pal.herbBright(CX - 2, 11, CZ - 2));
+  if (!isLod1) {
+    g.set(CX - 4, 12, CZ - 2, pal.herbBright(CX - 4, 12, CZ - 2));
+    g.set(CX - 1, 12, CZ - 1, pal.saltCrystal(CX - 1, 12, CZ - 1));
+  }
+}
+
+/**
+ * Sculpts golden roasted baby potatoes, glossy black olives, and a fresh
+ * lemon wedge arranged around the right and back-right of the plate.
+ */
+function buildSidesAndGarnish(g, pal, isLod1) {
+  // 1. Three golden roasted baby potatoes (back-right & right rim well)
+  const potatoes = [
+    { x: CX + 11, z: CZ - 6, r0: 2.6, r1: 2.9, r2: 2.2, topY: 7, halved: true },
+    { x: CX + 15, z: CZ - 1, r0: 2.5, r1: 2.8, r2: 2.1, topY: 7, halved: false },
+    { x: CX + 6, z: CZ - 9, r0: 2.4, r1: 2.7, r2: 2.0, topY: 7, halved: true },
+  ];
+
+  for (const p of potatoes) {
+    lathe(
+      g,
+      p.x,
+      p.z,
+      [
+        [3, p.r0],
+        [4, p.r1],
+        [5, p.r1 - 0.25],
+        [p.topY, p.r2],
+      ],
+      pal.potatoSkin
+    );
+
+    if (p.halved) {
+      g.ellipsoid(p.x, p.topY, p.z, p.r2 - 0.25, 0.55, p.r2 - 0.25, pal.potatoFlesh);
+      g.set(p.x + 1, p.topY, p.z - 1, pal.potatoCrisp(p.x + 1, p.topY, p.z - 1));
+    } else {
+      g.ellipsoid(p.x, p.topY + 0.4, p.z, p.r2 - 0.3, 0.65, p.r2 - 0.3, pal.potatoCrisp);
+    }
+
+    if (!isLod1) {
+      g.set(p.x, p.topY + 1, p.z, pal.herbDark(p.x, p.topY + 1, p.z));
+      g.set(p.x - 1, p.topY + 1, p.z + 1, pal.saltCrystal(p.x - 1, p.topY + 1, p.z + 1));
+    }
+  }
+
+  // 2. Five glossy black Kalamata olives scattered around the cod and potatoes
+  const olives = [
+    { x: CX + 8, y: 4.5, z: CZ - 1, rx: 1.5, ry: 1.2, rz: 1.2 },
+    { x: CX + 11, y: 4.5, z: CZ + 3, rx: 1.3, ry: 1.2, rz: 1.5 },
+    { x: CX + 4, y: 4.5, z: CZ + 9, rx: 1.5, ry: 1.2, rz: 1.2 },
+    { x: CX - 10, y: 4.8, z: CZ - 8, rx: 1.4, ry: 1.2, rz: 1.3 },
+    { x: CX - 13, y: 4.6, z: CZ + 6, rx: 1.3, ry: 1.2, rz: 1.5 },
+  ];
+  for (const o of olives) {
+    g.ellipsoid(o.x, o.y, o.z, o.rx, o.ry, o.rz, pal.oliveBlack, 'glazed_ceramic');
+    g.set(o.x, Math.round(o.y + 1), o.z, pal.oliveGloss(o.x, Math.round(o.y + 1), o.z), 'glazed_ceramic');
+  }
+
+  // 3. Fresh curved yellow lemon wedge on the front-right of the plate
+  const lx = CX + 11;
+  const ly = 5.4;
+  const lz = CZ + 7;
+  const cosY = Math.cos(-0.62);
+  const sinY = Math.sin(-0.62);
+  for (let u = -3.8; u <= 3.8; u += 0.7) {
+    const arcR = Math.sqrt(Math.max(0, 15.0 - u * u));
+    for (let v = 0; v <= arcR; v += 0.75) {
+      for (let h = -1.3; h <= 1.5; h += 0.8) {
+        if (v < 0.8 && h > 0.7) continue;
+        const wx = Math.round(lx + u * cosY - v * sinY);
+        const wy = Math.round(ly + h + v * 0.22);
+        const wz = Math.round(lz + u * sinY + v * cosY);
+        if (wy < 3 || wy >= GRID_H - 1) continue;
+
+        const distFromRind = arcR - v;
+        if (distFromRind < 0.85) {
+          g.set(wx, wy, wz, pal.lemonRind(wx, wy, wz));
+        } else if (distFromRind < 1.55) {
+          g.set(wx, wy, wz, pal.lemonPith(wx, wy, wz));
+        } else {
+          g.set(wx, wy, wz, pal.lemonPulp(wx, wy, wz), 'glazed_ceramic');
+        }
+      }
+    }
+  }
+}
+
+export function build(id = entryId, ctx = {}) {
+  const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
+  const g = grid(GRID_W, GRID_H, GRID_D, VS);
+
+  const pal = {
+    clayFoot: paint('ashlar', 0xb8a890),
+    seaMistFloor: paint('glaze', 0xe6eff2),
+    seaMistRim: paint('glaze', 0xc9dce3),
+    seaBlueMid: paint('glaze', 0x2f6d8c),
+    seaBlueDeep: paint('glaze', 0x1d4d69),
+    seaBlueLight: paint('glaze', 0x5293b3),
+
+    butterGold: paint('glaze', 0xebd059),
+    butterGloss: paint('glaze', 0xfce688),
+    butterAmber: paint('glaze', 0xd6a631),
+
+    spinachDark: paint('silk', 0x1a4720),
+    spinachMid: paint('silk', 0x2b692f),
+    spinachBright: paint('glaze', 0x428c3e),
+
+    codPearl: paint('silk', 0xf7f4eb),
+    codIvory: paint('silk', 0xebe5d5),
+    codFlakeShadow: paint('plaster', 0xcfc7b4),
+    crustGold: paint('plaster', 0xd99636),
+    crustCrisp: paint('plaster', 0xf0be59),
+    crustBrown: paint('plaster', 0xb36d1c),
+    crustDeep: paint('ashlar', 0x874a10),
+
+    potatoSkin: paint('plaster', 0xc48636),
+    potatoCrisp: paint('plaster', 0x9c601e),
+    potatoFlesh: paint('silk', 0xf2dc94),
+
+    oliveBlack: paint('glaze', 0x221a29),
+    oliveGloss: paint('glaze', 0x574863),
+
+    lemonRind: paint('plaster', 0xf2cf29),
+    lemonPith: paint('silk', 0xf7f3e4),
+    lemonPulp: paint('glaze', 0xfae878),
+
+    herbDark: paint('silk', 0x245e22),
+    herbBright: paint('silk', 0x52b846),
+    saltCrystal: paint('plaster', 0xfcfbf7),
+  };
+
+  // 1. Flat grounded sea-blue glazed stoneware oval plate (gy = 0)
+  buildCoastalStonewarePlate(g, pal);
+
+  // 2. Golden lemon-butter glaze pool & sauteed spinach bed
+  buildLemonButterAndSpinach(g, pal, isLod1);
+
+  // 3. Thick flaky pearl-white salted cod fillet with crispy golden crust
+  buildSaltedCodFillet(g, pal, isLod1);
+
+  // 4. Roasted baby potatoes, glossy black olives & fresh lemon wedge
+  buildSidesAndGarnish(g, pal, isLod1);
+
+  const handle = finish(id, g, ctx, {
+    spec,
+    atomicSpec,
+    groundOffsetY: 0,
+    kineticParts: [],
+  });
+  handle.spec = spec;
+  handle.atomicSpec = atomicSpec;
+  handle.groundOffsetY = 0;
+  handle.kineticParts = [];
+  return handle;
+}

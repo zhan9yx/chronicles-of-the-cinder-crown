@@ -1,0 +1,629 @@
+/**
+ * @file src/content/packs/fauna/creature_families_core/b6_p2_skeleton_crypt_warden.js
+ * S5_PHASE2 | Wave P2F03 | Seat neon04 (Batch 2 P1 / Turn 16 Revision)
+ *
+ * Asset: `cfam_skeleton_crypt_warden`
+ * Pack: `pack_fauna_creature_families_core`
+ * Name: 古墓骷髅守卫 / Crypt Skeleton Boundary Warden
+ *
+ * Batch 2 P1 / Turn 16 Craft & Rig Highlights:
+ * - Unarmed bipedal skeletal frame (`pelvis -> torso -> neck_0 -> head + jaw`,
+ *   `arm_L/R_upper -> arm_L/R_lower`, `leg_L/R_upper -> leg_L/R_lower -> foot_L/R`)
+ *   so `FittedMotion` drives natural contralateral arm swing without weapon interference.
+ * - `motionFit` declares `preset: 'humanoid'`, exact foot contacts `['L', 'R']` flush at
+ *   y = 0, and calibrated `seat` (on `pelvis`) + `back` (on `torso`) posture support anchors
+ *   for smooth `crouch`, `sit`, and `lie_down` enter/hold/exit transitions.
+ * - `axialProfile` + `loft` + `loftSocketPlug` for cranial vault, pelvis, and ribcage
+ *   continuity; `oralSculpt` carves the skeletal oral cavity & hinged `jaw` (`oral: mouth.meta`).
+ * - Declares `creatureFamily` (`id: 'skeleton'`, `ranks: ['common', 'veteran']`,
+ *   `forms: ['base', 'cracked_rib']`) and valid `CreatureActions.js` action keys.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+
+export const ASSET_ID = 'cfam_skeleton_crypt_warden';
+export const PACK_ID = 'pack_fauna_creature_families_core';
+const VOXEL_SIZE_M = 0.016;
+
+function hash3(x, y, z) {
+  let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function evenLo(v) {
+  return v - (Math.abs(v) % 2);
+}
+
+// Aged crypt-bone, verdigris bronze, tattered cloth & spectral ember palette (never 0)
+const PAL = Object.freeze({
+  boneLight: 0xe7dec8,
+  boneMid: 0xd4c7ab,
+  boneAged: 0xb9aa8c,
+  boneShadow: 0x8f8168,
+  boneMarrow: 0x5c5042,
+  // Corroded crypt bronze armor remnants
+  bronzeDark: 0x453928,
+  bronzeMid: 0x6e5938,
+  bronzeBright: 0x94794b,
+  verdigris: 0x4f7c6e,
+  // Ancient burial shroud / waist strap leather
+  clothDark: 0x2c2832,
+  clothMid: 0x3e3846,
+  leatherDark: 0x3a261a,
+  // Oral cavity anatomy (matching oralSculpt throat 0x351d29)
+  throat: 0x351d29,
+  palate: 0x5d4c41,
+  gum: 0x7b6a5a,
+  tongue: 0x4d373d,
+  // Sunken socket & spectral soul-fire embers
+  socketVoid: 0x1b1922,
+  soulCyan: 0x4fd1c5,
+  soulGlow: 0x9ef7ee,
+  // Grounded bone sole accent
+  soleBone: 0xa4967a,
+});
+
+function shadeBone(x, y, z) {
+  const n = hash3(x >> 1, y >> 1, z >> 1);
+  if (n > 0.78) return PAL.boneLight;
+  if (n > 0.36) return PAL.boneMid;
+  if (n > 0.14) return PAL.boneAged;
+  return PAL.boneShadow;
+}
+
+function shadeBronze(x, y, z, veteran = false) {
+  const n = hash3(x, y, z);
+  if (n > 0.8) return PAL.verdigris;
+  if (veteran && n > 0.52) return PAL.bronzeBright;
+  if (n > 0.35) return PAL.bronzeMid;
+  return PAL.bronzeDark;
+}
+
+export const CREATURE_FAMILY = Object.freeze({
+  id: 'skeleton',
+  ranks: Object.freeze(['common', 'veteran']),
+  forms: Object.freeze(['base', 'cracked_rib']),
+});
+
+export const SKELETON_MOTION_PROFILE = Object.freeze({
+  archetype: 'biped',
+  idle: 'guard',
+  strideHz: 1.52,
+  sway: 0.036,
+  lateral: 0.028,
+  counter: 0.055,
+  tailLag: 0.2,
+  crestLag: 0.18,
+  breathHz: 0.32,
+  breath: 0.006,
+  curiosity: 0.26,
+  windup: 0.34,
+  strike: 0.14,
+  recovery: 0.42,
+});
+
+// Valid action keys verified against CreatureActions.js
+export const SKELETON_AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'roar',
+  'backstep',
+  'attack_claw_l',
+  'attack_claw_r',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+// Humanoid motionFit with exact L/R foot contacts at y = 0 and seat/back posture anchors
+const FIT_FRAME = Object.freeze({
+  up: Object.freeze([0, 1, 0]),
+  forward: Object.freeze([0, 0, 1]),
+});
+
+export const SKELETON_MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -6 * VOXEL_SIZE_M, 0.03]),
+      ...FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -6 * VOXEL_SIZE_M, 0.03]),
+      ...FIT_FRAME,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'seat',
+      bone: 'pelvis',
+      at: Object.freeze([0, -6 * VOXEL_SIZE_M, 0]),
+      ...FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'back',
+      bone: 'torso',
+      at: Object.freeze([0, 10 * VOXEL_SIZE_M, -7 * VOXEL_SIZE_M]),
+      ...FIT_FRAME,
+    }),
+  ]),
+});
+
+// Cranial & oral profile along Z (z from -10 occiput to +12 maxilla/chin)
+const SKULL_ORAL_PROFILE = axialProfile([
+  [-10, 100.5, 6.4, 7.2],
+  [-6, 100.5, 9.0, 10.0],
+  [-2, 100.0, 9.2, 10.6],
+  [4, 98.5, 8.6, 9.8],
+  [10, 96.8, 7.6, 8.6],
+  [16, 95.8, 5.2, 6.2],
+]);
+
+// Pelvic basin profile along Z (for axialProfile + loft continuity)
+const PELVIS_PROFILE = axialProfile([
+  [-7, 56.0, 7.6, 5.2],
+  [-3, 56.0, 10.6, 6.2],
+  [2, 56.0, 10.2, 5.8],
+  [6, 55.5, 7.4, 4.8],
+]);
+
+// Ribcage profile along Z (hollowed inside to form distinct ribs + dorsal spine)
+const RIBCAGE_PROFILE = axialProfile([
+  [-8, 74.0, 8.6, 10.2],
+  [-4, 74.5, 11.4, 11.4],
+  [2, 74.5, 11.2, 11.0],
+  [7, 74.0, 8.2, 9.4],
+]);
+
+function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
+  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
+  for (let z = Math.floor(cz - rz); z <= Math.ceil(cz + rz); z++) {
+    const dz = (z - cz) / rz;
+    for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+      const dy = (y - cy) / ry;
+      for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+        const dx = (x - cx) / rx;
+        if (dx * dx + dy * dy + dz * dz <= 1) {
+          const c = fn(x, y, z);
+          if (c != null) point(x, y, z, c);
+        }
+      }
+    }
+  }
+}
+
+function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn) {
+  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
+  for (let z = z0; z <= z1; z++) {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const c = fn(x, y, z);
+        if (c != null) point(x, y, z, c);
+      }
+    }
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const veteran = ctx.rank === 'veteran';
+  const crackedRib = ctx.form === 'cracked_rib';
+
+  const jawHinge = [0, 94, -2];
+  const mouth = oralSculpt(SKULL_ORAL_PROFILE, {
+    hinge: jawHinge,
+    lip: () => 95,
+    tip: 16,
+    baleen: false,
+    skin: (x, y, z) => shadeBone(x, y, z),
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'biped', ctx, {
+    lodStep: 2,
+    oral: mouth.meta,
+    motionFit: ctx.motionFit ?? SKELETON_MOTION_FIT,
+    motionProfile: ctx.motionProfile ?? SKELETON_MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? SKELETON_AVAILABLE_ACTIONS,
+  });
+
+  const part = sculptor(rigHandle);
+  const skullPlug = loftSocketPlug(SKULL_ORAL_PROFILE, -2, -1, 0.32, 2);
+
+  // 1. PELVIS: Sculpted iliac basin + sacrum + corroded crypt belt & waist fauld
+  part('pelvis', 'root', [0, 56, 0], [evenLo(-13), evenLo(48), evenLo(-10)], [13, 64, 10], ({ point, loft, rod }) => {
+    loft(PELVIS_PROFILE, -7, 6, (x, y, z) => {
+      // Carve hollow pelvic bowl interior while keeping solid iliac crests, sacrum & pubis
+      const isHollowCenter = Math.abs(x) <= 5 && z >= -3 && z <= 3 && y >= 54 && y <= 59;
+      if (isHollowCenter) return null;
+      // Corroded bronze waist belt & central crypt buckle
+      if (y >= 59 && y <= 61 && (Math.abs(x) >= 8 || Math.abs(z) >= 4)) {
+        if (z >= 4 && Math.abs(x) <= 2) return PAL.bronzeBright;
+        return shadeBronze(x, y, z, veteran);
+      }
+      return shadeBone(x, y, z);
+    });
+
+    // Sacral spine bridge rising cleanly into torso lumbar socket
+    rod(
+      [
+        [0, 52, -4, 3.0],
+        [0, 58, -4, 2.8],
+        [0, 62, -4, 2.6],
+      ],
+      shadeBone
+    );
+
+    // Tattered dark burial-shroud side faulds
+    for (const s of [-1, 1]) {
+      fillBox(point, s * 9, 50, -3, s * 10, 58, 3, (x, y, z) =>
+        (y + z) % 3 === 0 ? PAL.clothMid : PAL.clothDark
+      );
+    }
+  });
+
+  // 2. TORSO: Lumbar & thoracic spine, hollow sculpted ribcage, clavicles, scapulae & crypt remnant armor
+  part('torso', 'pelvis', [0, 62, 0], [evenLo(-16), evenLo(60), evenLo(-11)], [16, 86, 10], ({ point, loft, rod }) => {
+    // Central dorsal vertebral column from lumbar (y=61) through upper thoracic (y=85)
+    rod(
+      [
+        [0, 61, -4, 2.6],
+        [0, 72, -5, 2.8],
+        [0, 84, -4, 2.5],
+      ],
+      shadeBone
+    );
+    // Spinous processes along the back for clear silhouette & back-anchor contact
+    for (let y = 63; y <= 83; y += 3) {
+      fillBox(point, -1, y, -7, 1, y + 1, -5, PAL.boneAged);
+    }
+
+    // Hollowed ribcage loft using RIBCAGE_PROFILE: 6 distinct horizontal rib hoops + sternum
+    loft(RIBCAGE_PROFILE, -8, 7, (x, y, z) => {
+      if (y < 64 || y > 84) return null;
+      // Interior thoracic void
+      const rNorm = (x / 9.2) ** 2 + (z / 6.2) ** 2;
+      if (rNorm < 0.56) return null;
+      // Sternum bone plate down the front center
+      if (z >= 4 && Math.abs(x) <= 2 && y >= 68 && y <= 82) {
+        return veteran && y >= 74 && y <= 80 ? shadeBronze(x, y, z, true) : shadeBone(x, y, z);
+      }
+      // Cracked-rib form fractures lower-left ribs for family silhouette variety
+      if (crackedRib && x <= -4 && y >= 66 && y <= 73 && z >= 0) return null;
+      // Rib spacing: 2 voxels solid bone, 1 voxel intercostal air gap
+      if ((y - 64) % 3 === 2 && z > -5) return null;
+      return shadeBone(x, y, z);
+    });
+
+    // Broad clavicles & shoulder blades anchoring the unarmed arms
+    for (const s of [-1, 1]) {
+      rod(
+        [
+          [s * 2, 82, 3, 1.8],
+          [s * 8, 83, 2, 1.9],
+          [s * 14, 82, 0, 2.4],
+        ],
+        shadeBone
+      );
+      // Scapula wing plate on upper back
+      fillBox(point, s * 3, 75, -7, s * 9, 82, -5, shadeBone);
+      // Weathered bronze crypt shoulder pauldron cap
+      fillEllipsoid(point, s * 13, 83, 0, 3.6, 2.6, 4.2, (x, y, z) =>
+        shadeBronze(x, y, z, veteran)
+      );
+    }
+
+    // Cracked bronze gorget/chest remnant across upper collarbone
+    fillBox(point, -5, 81, 3, 5, 83, 5, (x, y, z) => shadeBronze(x, y, z, veteran));
+  });
+
+  // 3. NECK_0: Stacked cervical vertebrae column
+  part('neck_0', 'torso', [0, 84, 0], [evenLo(-6), evenLo(82), evenLo(-6)], [6, 94, 6], ({ point, rod }) => {
+    rod(
+      [
+        [0, 83, -2, 2.6],
+        [0, 88, -1, 2.4],
+        [0, 93, 0, 2.6],
+      ],
+      shadeBone
+    );
+    // Vertebral rings & corroded bronze neck collar
+    for (let y = 85; y <= 91; y += 2) {
+      fillEllipsoid(point, 0, y, -1, 2.8, 0.9, 2.6, PAL.boneAged);
+    }
+    fillBox(point, -4, 84, -3, 4, 85, 3, (x, y, z) => shadeBronze(x, y, z, veteran));
+  });
+
+  // 4. HEAD: Sculpted crypt skull with vaulted oral cavity (`oralSculpt.upper`), sunken soul-fire sockets & bronze brow circlet
+  part('head', 'neck_0', [0, 92, 0], [evenLo(-11), evenLo(88), evenLo(-12)], [11, 112, 17], ({ point, loft }) => {
+    skullPlug.draw(loft, PAL.boneShadow);
+
+    // Loft cranium & upper maxilla using oralSculpt.upper
+    // Solid cranial base & temporal condyle housing so jaw hinge never exposes rear throat
+    fillEllipsoid(point, 0, 94, -3, 9.0, 6.6, 6.6, PAL.throat);
+    loft(SKULL_ORAL_PROFILE, -10, 16, (x, y, z, v, u, depth) => {
+      // Sunken dark orbital sockets (x = +-3..5, y = 100..104, z >= 6)
+      if (z >= 6 && y >= 100 && y <= 104 && Math.abs(Math.abs(x) - 3.6) <= 1.8) {
+        if (z >= 8) return null;
+        return Math.abs(Math.abs(x) - 3.5) <= 0.8 && y === 102 ? PAL.soulGlow : PAL.socketVoid;
+      }
+      // Inverted-V nasal cavity (x = -1..1, y = 97..100, z >= 8)
+      if (z >= 8 && Math.abs(x) <= 1 && y >= 97 && y <= 99) {
+        return z >= 10 ? null : PAL.socketVoid;
+      }
+      if (z >= jawHinge[2] && z <= 16) {
+        return mouth.upper(x, y, z, v, u, depth);
+      }
+      // Veteran bronze crypt brow circlet
+      if (veteran && y >= 105 && y <= 107 && z >= 2 && Math.abs(x) <= 7) {
+        return shadeBronze(x, y, z, true);
+      }
+      return shadeBone(x, y, z);
+    });
+
+    // Upper skeletal teeth via oralSculpt.dentition
+    mouth.dentition({ point }, true);
+
+    // Spectral cyan soul-fire pinpoint glints inside the deep eye sockets
+    for (const s of [-1, 1]) {
+      point(s * 3, 102, 7, PAL.soulCyan);
+      point(s * 4, 102, 7, PAL.soulGlow);
+    }
+
+    // Zygomatic cheekbones framing the eye sockets
+    for (const s of [-1, 1]) {
+      fillBox(point, s * 5, 98, 5, s * 7, 100, 8, PAL.boneLight);
+    }
+  });
+
+  // 5. JAW: Independent articulated skeletal mandible (`oralSculpt.lower` + lower teeth + condyle)
+  part('jaw', 'head', jawHinge, [evenLo(-10), evenLo(86), evenLo(-6)], [10, 98, 17], ({ point, loft, rod }) => {
+    mouth.condyle({ rod });
+    loft(SKULL_ORAL_PROFILE, jawHinge[2], 16, (x, y, z, v, u, depth) =>
+      mouth.lower(x, y, z, v, u, depth)
+    );
+    mouth.dentition({ point }, false);
+  });
+
+  // 6. UNARMED ARMS: arm_L/R_upper -> arm_L/R_lower (clean contralateral swing via FittedMotion)
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const shX = s * 14;
+    const elX = s * 15;
+
+    part(
+      `arm_${side}_upper`,
+      'torso',
+      [shX, 82, 0],
+      [evenLo(shX - 5), evenLo(61), evenLo(-5)],
+      [shX + 5, 86, 5],
+      ({ point, rod }) => {
+        // Humeral head + shaft + elbow condyle
+        fillEllipsoid(point, shX, 82, 0, 2.8, 2.8, 2.8, PAL.boneLight);
+        rod(
+          [
+            [shX, 82, 0, 2.2],
+            [elX, 73, 0, 1.8],
+            [elX, 64, 0, 2.3],
+          ],
+          shadeBone
+        );
+      }
+    );
+
+    part(
+      `arm_${side}_lower`,
+      `arm_${side}_upper`,
+      [elX, 64, 0],
+      [evenLo(elX - 5), evenLo(44), evenLo(-5)],
+      [elX + 5, 68, 6],
+      ({ point, rod }) => {
+        // Twin radius + ulna forearm bones
+        rod(
+          [
+            [elX, 64, -1, 1.6],
+            [elX, 55, -1, 1.4],
+            [elX, 50, 0, 1.8],
+          ],
+          shadeBone
+        );
+        rod(
+          [
+            [elX, 64, 1, 1.5],
+            [elX, 55, 1, 1.3],
+            [elX, 50, 1, 1.6],
+          ],
+          PAL.boneAged
+        );
+        // Corroded bronze wrist bracer
+        fillBox(point, elX - 2, 52, -2, elX + 2, 56, 2, (x, y, z) =>
+          shadeBronze(x, y, z, veteran)
+        );
+        // Unarmed skeletal carpal palm & open bony fingers
+        fillBox(point, elX - 1, 47, -1, elX + 1, 50, 2, PAL.boneMid);
+        for (const fz of [-1, 0, 1, 2]) {
+          point(elX, 46, fz, PAL.boneLight);
+          point(elX, 45, fz, PAL.boneAged);
+        }
+      }
+    );
+  }
+
+  // 7. BIPEDAL LEGS: leg_L/R_upper -> leg_L/R_lower -> foot_L/R (grounded flush at y = 0)
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const hipX = s * 7;
+
+    part(
+      `leg_${side}_upper`,
+      'pelvis',
+      [hipX, 54, 0],
+      [evenLo(hipX - 5), evenLo(28), evenLo(-5)],
+      [hipX + 5, 58, 5],
+      ({ point, rod }) => {
+        fillEllipsoid(point, hipX, 54, 0, 3.0, 2.8, 2.8, PAL.boneLight);
+        rod(
+          [
+            [hipX, 54, 0, 2.6],
+            [hipX, 42, 0, 2.1],
+            [hipX, 30, 0, 2.6],
+          ],
+          shadeBone
+        );
+        // Patella kneecap
+        fillEllipsoid(point, hipX, 30, 2, 2.0, 2.0, 1.5, PAL.boneLight);
+      }
+    );
+
+    part(
+      `leg_${side}_lower`,
+      `leg_${side}_upper`,
+      [hipX, 30, 0],
+      [evenLo(hipX - 5), evenLo(4), evenLo(-5)],
+      [hipX + 5, 33, 5],
+      ({ point, rod }) => {
+        // Tibia + fibula shin bones
+        rod(
+          [
+            [hipX, 30, 0, 2.4],
+            [hipX, 18, 0, 1.9],
+            [hipX, 6, 0, 2.3],
+          ],
+          shadeBone
+        );
+        rod(
+          [
+            [hipX + s * 2, 28, -1, 1.2],
+            [hipX + s * 2, 16, -1, 1.1],
+            [hipX + s * 2, 7, -1, 1.3],
+          ],
+          PAL.boneAged
+        );
+        // Weathered bronze crypt greave plate on front shin
+        fillBox(point, hipX - 2, 12, 1, hipX + 2, 24, 3, (x, y, z) =>
+          shadeBronze(x, y, z, veteran)
+        );
+      }
+    );
+
+    // Skeletal foot with flat grounded sole at y = 0..1 (survives LOD1 step=2 at y = 0)
+    part(
+      `foot_${side}`,
+      `leg_${side}_lower`,
+      [hipX, 6, 0],
+      [evenLo(hipX - 5), 0, evenLo(-6)],
+      [hipX + 5, 9, 10],
+      ({ point, rod }) => {
+        // Ankle talus & heel calcaneus
+        rod(
+          [
+            [hipX, 6, 0, 2.4],
+            [hipX, 3, -2, 2.2],
+            [hipX, 2, 4, 2.4],
+          ],
+          shadeBone
+        );
+        // Flat grounded sole spanning y = 0..2 from heel (-4) to toes (+8)
+        fillBox(point, hipX - 3, 0, -4, hipX + 3, 1, 8, (x, y, z) => {
+          if (Math.abs(x - hipX) === 3 && (z <= -3 || z >= 7)) return null;
+          return y === 0 ? PAL.soleBone : shadeBone(x, y, z);
+        });
+        // Individual skeletal toe phalanges along front edge
+        for (const tx of [-2, 0, 2]) {
+          point(hipX + tx, 2, 7, PAL.boneLight);
+          point(hipX + tx, 1, 9, PAL.boneMid);
+        }
+      }
+    );
+  }
+
+  return rigHandle.complete();
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function createInstance() {
+  return new ArticulatedCreatureSculptBase({
+    id: ASSET_ID,
+    name: '古墓骷髅守卫',
+    nameEn: 'Crypt Skeleton Boundary Warden',
+    lore: '在古旧巡道、矿坑与墓室中静伏守界的白骨构骸，空手对侧摆臂巡行归位，中空肋笼与关节骨榫清晰可辨，可依墓室石台静坐或仰卧休眠。',
+    icon: `icon_${ASSET_ID}`,
+    tags: ['creature', 'skeleton', 'undead_construct', 'crypt_warden', 'biped', 'creature_family'],
+    rigCategory: 'biped',
+    voxelSize: VOXEL_SIZE_M,
+    buildRigFn() {
+      return buildVisual({
+        lodLevel: 0,
+        motionProfile: SKELETON_MOTION_PROFILE,
+        availableActions: SKELETON_AVAILABLE_ACTIONS,
+      });
+    },
+    animateRigFn(handle, animState = 'idle', elapsed = 0) {
+      if (handle && typeof handle.animate === 'function') {
+        handle.animate(elapsed, animState);
+      }
+    },
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '古墓骷髅守卫',
+  nameEn: 'Crypt Skeleton Boundary Warden',
+  category: 'creature',
+  baseClass: 'ArticulatedCreatureSculptBase',
+  rigCategory: 'biped',
+  sizeTier: 'medium',
+  contractVersion: CONTRACT_VERSION,
+  voxelSizeMeters: VOXEL_SIZE_M,
+  tags: Object.freeze([
+    'creature',
+    'skeleton',
+    'undead_construct',
+    'crypt_warden',
+    'biped',
+    'creature_family',
+  ]),
+  creatureFamily: CREATURE_FAMILY,
+  motionProfile: SKELETON_MOTION_PROFILE,
+  availableActions: SKELETON_AVAILABLE_ACTIONS,
+  createInstance,
+  buildVisual(ctx = {}) {
+    const handle = buildVisual(ctx);
+    if (ctx.scope?.onDispose) {
+      const dispose = handle.dispose.bind(handle);
+      const cancel = ctx.scope.onDispose(dispose);
+      handle.dispose = () => {
+        cancel?.();
+        dispose();
+      };
+    }
+    return handle;
+  },
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

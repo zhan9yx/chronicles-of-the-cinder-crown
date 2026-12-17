@@ -1,0 +1,454 @@
+import { rig } from '../../../core/VoxelV3RigKernel.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
+import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../contracts/validators.js';
+import { IsekaiMonsterEcologyArchetypeBase } from '../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c2_mon_aquifer_frostjaw_sea_serpent';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c2_monsters_isekai_ecology';
+export const VOXEL_SIZE = 0.024;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'swim',
+  'dive',
+  'surface',
+  'bank',
+  'attack_bite',
+  'attack_tail_sweep',
+  'attack_breath',
+  'hit_flinch',
+  'stagger',
+  'roar',
+  'sleep',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'aquatic',
+  idle: 'coil',
+  tailLag: 0.92,
+  strideHz: 1.25,
+  sway: 0.14,
+  bob: 0.028,
+  jawOpen: 0.62,
+  availableActions: AVAILABLE_ACTIONS,
+});
+
+export const JOINT_LIMITS = Object.freeze({
+  spine_0: jointLimits('spine_0', false, { rx: [-0.28, 0.28], ry: [-0.42, 0.42], rz: [-0.24, 0.24] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.42, 0.36], ry: [-0.48, 0.48], rz: [-0.25, 0.25] }),
+  head: jointLimits('head', false, { rx: [-0.38, 0.34], ry: [-0.45, 0.45], rz: [-0.24, 0.24] }),
+  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.68], ry: [-0.06, 0.06], rz: [-0.05, 0.05] }),
+  segment_1: jointLimits('segment_1', false, { rx: [-0.28, 0.28], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
+  segment_2: jointLimits('segment_2', false, { rx: [-0.32, 0.32], ry: [-0.52, 0.52], rz: [-0.26, 0.26] }),
+  segment_3: jointLimits('segment_3', false, { rx: [-0.34, 0.34], ry: [-0.55, 0.55], rz: [-0.28, 0.28] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.36, 0.36], ry: [-0.58, 0.58], rz: [-0.3, 0.3] }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.4, 0.4], ry: [-0.62, 0.62], rz: [-0.32, 0.32] }),
+  tail_2: jointLimits('tail_2', false, { rx: [-0.45, 0.45], ry: [-0.68, 0.68], rz: [-0.35, 0.35] }),
+});
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'gel',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'base',
+      chain: Object.freeze(['spine_0']),
+      at: Object.freeze([0, -14 * VOXEL_SIZE, 0]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+});
+
+const PAL = Object.freeze({
+  scaleAbyss: 0x183247,
+  scaleDeep: 0x224863,
+  scaleMid: 0x2f6080,
+  scaleRim: 0x528eae,
+  bellyPale: 0xcbe0eb,
+  bellyMid: 0xa5c3d4,
+  bellySeam: 0x7a9cb3,
+  frostGlow: 0x62eaff,
+  frostBright: 0xb2f8ff,
+  iceCore: 0xe2fdff,
+  iceDeep: 0x3da4cc,
+  finMembrane: 0x3b86ab,
+  finTip: 0x7ceeff,
+  finSpine: 0x1a3852,
+  gum: 0x4c3466,
+  palate: 0x2b1d40,
+  tongue: 0x68cfe8,
+  eyeGlow: 0xc2fdff,
+  eyeRim: 0x0f1c29,
+});
+
+function hash3(x, y, z) {
+  const n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 2147483647);
+  const m = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((m ^ (m >>> 16)) >>> 0) / 4294967295;
+}
+
+function serpentShade(x, y, z, ny = 0, nx = 0) {
+  const n = hash3(x, y, z);
+  // Segmented frosted ventral belly scutes
+  if (ny < -0.45 && Math.abs(nx) < 0.78) {
+    if (Math.abs(z) % 4 === 0) return PAL.bellySeam;
+    return n > 0.55 ? PAL.bellyPale : PAL.bellyMid;
+  }
+  // Glowing frost-vein lateral stripe
+  if (Math.abs(ny + 0.08) < 0.14 && Math.abs(nx) > 0.75) {
+    return (z + 200) % 5 === 0 ? PAL.frostBright : PAL.frostGlow;
+  }
+  // Armored dorsal ridge scales
+  if (ny > 0.62 && Math.abs(nx) < 0.45) {
+    return (z + 200) % 3 === 0 ? PAL.scaleRim : PAL.scaleAbyss;
+  }
+  const checker = (Math.floor(z * 0.5) + Math.floor(y * 0.5)) % 2 === 0;
+  return checker ? (n > 0.7 ? PAL.scaleMid : PAL.scaleDeep) : n < 0.25 ? PAL.scaleAbyss : PAL.scaleDeep;
+}
+
+function fillBox({ point }, x0, y0, z0, x1, y1, z1, shadeFn) {
+  const ix0 = Math.floor(Math.min(x0, x1));
+  const ix1 = Math.ceil(Math.max(x0, x1));
+  const iy0 = Math.floor(Math.min(y0, y1));
+  const iy1 = Math.ceil(Math.max(y0, y1));
+  const iz0 = Math.floor(Math.min(z0, z1));
+  const iz1 = Math.ceil(Math.max(z0, z1));
+  for (let z = iz0; z <= iz1; z++) {
+    for (let y = iy0; y <= iy1; y++) {
+      for (let x = ix0; x <= ix1; x++) {
+        const c = typeof shadeFn === 'function' ? shadeFn(x, y, z) : shadeFn;
+        if (c != null) point(x, y, z, c);
+      }
+    }
+  }
+}
+
+function buildSerpentProfile() {
+  // Single unified continuous serpentine spine from caudal fin tip (-104) to snout tip (+68)
+  return axialProfile([
+    [-104, 16.0, 1.3, 2.0],
+    [-96, 16.5, 2.0, 3.4],
+    [-86, 17.0, 3.0, 4.4],
+    [-74, 16.0, 4.2, 5.0],
+    [-62, 15.0, 5.4, 5.8],
+    [-48, 14.0, 6.8, 6.8],
+    [-32, 13.5, 8.2, 7.8],
+    [-14, 13.5, 9.6, 8.6],
+    [4, 14.5, 10.6, 9.2],
+    [18, 17.5, 11.2, 9.6],
+    [28, 22.0, 9.6, 8.6],
+    [36, 26.5, 8.2, 7.6],
+    [44, 29.0, 7.6, 7.2],
+    [48, 30.2, 9.4, 8.2],
+    [54, 29.8, 9.0, 7.8],
+    [60, 28.6, 7.0, 6.4],
+    [65, 27.6, 4.8, 4.8],
+    [68, 27.0, 3.0, 3.2],
+  ]);
+}
+
+function drawDorsalFin(draw, profile, zStart, zEnd, maxHeight, ventralToo = false) {
+  for (let z = zStart; z <= zEnd; z++) {
+    const [cy, , ry] = profile(z);
+    const crestWave = 0.72 + 0.28 * Math.sin(z * 0.45);
+    const h = Math.max(2, Math.round(maxHeight * crestWave));
+    const baseTop = Math.floor(cy + ry) - 1;
+    const isSpine = Math.abs(z) % 4 === 0;
+    for (let dy = 0; dy <= h; dy++) {
+      const y = baseTop + dy;
+      const t = dy / h;
+      const col = isSpine ? (t > 0.75 ? PAL.iceCore : PAL.finSpine) : t > 0.72 ? PAL.finTip : PAL.finMembrane;
+      draw.point(0, y, z, col);
+      if (dy <= 2) {
+        draw.point(-1, y, z, PAL.scaleAbyss);
+        draw.point(1, y, z, PAL.scaleAbyss);
+      }
+    }
+    if (ventralToo) {
+      const baseBot = Math.ceil(cy - ry) + 1;
+      const vh = Math.max(2, Math.round(maxHeight * 0.78 * crestWave));
+      for (let dy = 0; dy <= vh; dy++) {
+        const y = baseBot - dy;
+        const t = dy / vh;
+        const col = isSpine ? PAL.finSpine : t > 0.7 ? PAL.finTip : PAL.finMembrane;
+        draw.point(0, y, z, col);
+      }
+    }
+  }
+}
+
+function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
+  const profile = buildSerpentProfile();
+  const lodStep = ctx.lodLevel >= 1 ? 2 : 1;
+
+  // Frost-fanged oral cavity carved into the serpent head
+  const mouth = oralSculpt(profile, {
+    hinge: [0, 25, 50],
+    lip: (z) => 25.4 + 0.08 * (z - 50),
+    tip: 67,
+    skin: (x, y, z, ny, nx) => serpentShade(x, y, z, ny, nx),
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  // Overlap socket plugs at every inter-vertebral joint to eliminate gaps during undulation
+  const plugNeck = loftSocketPlug(profile, 28, -1, 0.42, 3);
+  const plugHead = loftSocketPlug(profile, 44, -1, 0.42, 3);
+  const plugSeg1 = loftSocketPlug(profile, 12, 1, 0.42, 3);
+  const plugSeg2 = loftSocketPlug(profile, -6, 1, 0.42, 3);
+  const plugSeg3 = loftSocketPlug(profile, -24, 1, 0.42, 3);
+  const plugTail0 = loftSocketPlug(profile, -42, 1, 0.42, 3);
+  const plugTail1 = loftSocketPlug(profile, -62, 1, 0.42, 3);
+  const plugTail2 = loftSocketPlug(profile, -82, 1, 0.42, 3);
+
+  const kernel = rig(id, VOXEL_SIZE, 'serpentine_aquatic', ctx, {
+    oral: mouth.meta,
+    motionProfile: MOTION_PROFILE,
+    availableActions: AVAILABLE_ACTIONS,
+    limits: JOINT_LIMITS,
+    motionFit: MOTION_FIT,
+    lodStep: 2,
+  });
+
+  const part = sculptor(kernel);
+
+  // 1. SPINE_0 (main anterior trunk + pectoral hydro-fins + dorsal fin crest)
+  part('spine_0', 'root', [0, 18, 20], [-20, 4, 8], [20, 40, 32], (draw) => {
+    draw.loft(profile, 12, 28, serpentShade);
+    drawDorsalFin(draw, profile, 12, 28, 7, false);
+
+    // Swept-back pectoral hydro-fins on anterior flanks
+    for (const side of [-1, 1]) {
+      for (let i = 0; i <= 10; i++) {
+        const t = i / 10;
+        const fx = Math.round(side * (10 + t * 9));
+        const fz = Math.round(22 - t * 11);
+        const fy = Math.round(13 - t * 3);
+        const spanZ = Math.max(1, Math.round(4 - t * 2.5));
+        for (let dz = -spanZ; dz <= spanZ; dz++) {
+          const isRay = i % 3 === 0 && dz === 0;
+          draw.point(fx, fy, fz + dz, isRay ? PAL.finSpine : t > 0.65 ? PAL.finTip : PAL.finMembrane);
+          if (t < 0.5) draw.point(fx, fy + 1, fz + dz, PAL.scaleDeep);
+        }
+      }
+    }
+  });
+
+  // 2. NECK_0 (arching elevated serpent neck + glacial dorsal crest)
+  part('neck_0', 'spine_0', [0, 22, 28], [-12, 12, 18], [12, 46, 47], (draw) => {
+    plugNeck.draw(draw.loft, PAL.scaleDeep);
+    draw.loft(profile, 28, 44, serpentShade);
+    drawDorsalFin(draw, profile, 28, 44, 8, false);
+  });
+
+  // 3. HEAD (oralSculpt upper frost-jaw cavity, crystalline brow horns, glowing cyan eyes, frost fangs)
+  part('head', 'neck_0', [0, 29, 44], [-15, 19, 34], [15, 47, 70], (draw) => {
+    plugHead.draw(draw.loft, PAL.scaleDeep);
+    draw.loft(profile, 44, 68, mouth.upper);
+    mouth.dentition(draw, true);
+    drawDorsalFin(draw, profile, 44, 52, 6, false);
+
+    // Swept-back crystalline glacier brow horns & cheek fin spines
+    for (const side of [-1, 1]) {
+      draw.rod(
+        [
+          [side * 6, 35, 50, 2.2],
+          [side * 10, 40, 44, 1.6],
+          [side * 12, 44, 37, 0.9],
+        ],
+        PAL.frostBright,
+      );
+      draw.rod(
+        [
+          [side * 8, 29, 49, 1.6],
+          [side * 12, 28, 42, 1.0],
+        ],
+        PAL.iceDeep,
+      );
+      // Piercing glowing frost eyes beneath armored brow
+      fillBox(draw, side * 7 - 1, 30, 54, side * 7 + 1, 32, 57, (x, y, z) => {
+        if (y === 31 && z >= 55 && z <= 56) return PAL.eyeGlow;
+        return PAL.eyeRim;
+      });
+      // Twin elongated glacial ice fangs descending from upper jaw
+      draw.rod(
+        [
+          [side * 4, 26, 62, 1.1],
+          [side * 4, 22, 63, 0.7],
+        ],
+        PAL.iceCore,
+      );
+    }
+  });
+
+  // 4. JAW (independent articulated lower frost jaw carved by oralSculpt + chin ice spikes)
+  part('jaw', 'head', [0, 25, 50], [-10, 17, 48], [10, 29, 69], (draw) => {
+    draw.loft(profile, 49, 67, mouth.lower);
+    mouth.dentition(draw, false);
+    mouth.condyle(draw);
+    // Frosted chin ice-crest barbels
+    draw.rod(
+      [
+        [0, 21, 61, 1.3],
+        [0, 19, 57, 0.8],
+      ],
+      PAL.frostBright,
+    );
+  });
+
+  // 5. SEGMENT_1 (parent: spine_0, z = -6..12)
+  part('segment_1', 'spine_0', [0, 15, 12], [-13, 3, -9], [13, 36, 22], (draw) => {
+    plugSeg1.draw(draw.loft, PAL.scaleDeep);
+    draw.loft(profile, -6, 12, serpentShade);
+    drawDorsalFin(draw, profile, -6, 12, 7, false);
+  });
+
+  // 6. SEGMENT_2 (parent: segment_1, z = -24..-6)
+  part('segment_2', 'segment_1', [0, 14, -6], [-12, 3, -27], [12, 34, 4], (draw) => {
+    plugSeg2.draw(draw.loft, PAL.scaleDeep);
+    draw.loft(profile, -24, -6, serpentShade);
+    drawDorsalFin(draw, profile, -24, -6, 7, false);
+  });
+
+  // 7. SEGMENT_3 (parent: segment_2, z = -42..-24)
+  part('segment_3', 'segment_2', [0, 14, -24], [-11, 3, -45], [11, 33, -15], (draw) => {
+    plugSeg3.draw(draw.loft, PAL.scaleDeep);
+    draw.loft(profile, -42, -24, serpentShade);
+    drawDorsalFin(draw, profile, -42, -24, 6, false);
+  });
+
+  // 8. TAIL_0 (parent: segment_3, z = -62..-42)
+  part('tail_0', 'segment_3', [0, 15, -42], [-9, 4, -65], [9, 32, -33], (draw) => {
+    plugTail0.draw(draw.loft, PAL.scaleDeep);
+    draw.loft(profile, -62, -42, serpentShade);
+    drawDorsalFin(draw, profile, -62, -42, 6, false);
+  });
+
+  // 9. TAIL_1 (parent: tail_0, z = -82..-62, dorsal + emerging ventral caudal fin)
+  part('tail_1', 'tail_0', [0, 16, -62], [-8, 3, -85], [8, 33, -54], (draw) => {
+    plugTail1.draw(draw.loft, PAL.scaleDeep);
+    draw.loft(profile, -82, -62, serpentShade);
+    drawDorsalFin(draw, profile, -82, -62, 7, true);
+  });
+
+  // 10. TAIL_2 (parent: tail_1, z = -102..-82, broad bioluminescent caudal tail fin fan)
+  part('tail_2', 'tail_1', [0, 17, -82], [-6, 1, -106], [6, 36, -75], (draw) => {
+    plugTail2.draw(draw.loft, PAL.scaleDeep);
+    draw.loft(profile, -102, -82, serpentShade);
+    drawDorsalFin(draw, profile, -102, -82, 11, true);
+
+    // Sweeping vertical tail fin blade extending past z = -102 to -105
+    for (let z = -105; z <= -95; z++) {
+      const t = (-95 - z) / 10;
+      const halfY = Math.round(6 + t * 8);
+      for (let dy = -halfY; dy <= halfY; dy++) {
+        const y = 16 + dy;
+        const edge = Math.abs(dy) >= halfY - 1 || z <= -104;
+        const isRay = Math.abs(dy) % 3 === 0;
+        draw.point(0, y, z, edge ? PAL.frostBright : isRay ? PAL.finSpine : PAL.finMembrane);
+      }
+    }
+  });
+
+  const handle = kernel.complete();
+  handle.lodLevel = ctx.lodLevel ?? 0;
+  handle.lodStep = lodStep;
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  const handle = buildFrostjawSeaSerpentRig(ASSET_ID, ctx);
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const MONSTER_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchetypeBase({
+  id: ASSET_ID,
+  name: '含水层寒颌海蛇',
+  nameEn: 'Aquifer Frostjaw Sea Serpent',
+  rigCategory: 'serpentine_aquatic',
+  voxelSizeMeters: VOXEL_SIZE,
+  packId: PACK_ID,
+  buildRigFn(materials, voxelSize = VOXEL_SIZE) {
+    return buildFrostjawSeaSerpentRig(ASSET_ID, {
+      lodLevel: 0,
+      voxelSizeMeters: voxelSize,
+      materials,
+    });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      rigHandle.animate(elapsed, animState);
+    }
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  packId: PACK_ID,
+  name: '含水层寒颌海蛇',
+  nameEn: 'Aquifer Frostjaw Sea Serpent',
+  lore: '栖息于地下含水层深渊的寒颌巨蛇，通体覆有深海青灰鳞甲与发光冰纹，颌部生有晶化霜牙并沿连续多段脊柱延展背鳍与宽阔尾鳍。',
+  category: 'creature',
+  domain: 'monsters',
+  baseClass: 'IsekaiMonsterEcologyArchetypeBase',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  tags: Object.freeze(['monster', 'isekai_ecology', 'aquatic', 'sea_serpent', 'frostjaw', 'serpentine_aquatic']),
+  geometrySpec: Object.freeze({
+    geometryId: `geom_${ASSET_ID}`,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    declaredPrimitives: 128,
+    maxPrimitives: 160,
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'frost_crystal', 'emissive_eye']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
+  }),
+  creatureMeta: Object.freeze({
+    rigCategory: 'serpentine_aquatic',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'aquifer_frostjaw_sea_serpent',
+  }),
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  polymorphicInstance: MONSTER_ARCHETYPE_INSTANCE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

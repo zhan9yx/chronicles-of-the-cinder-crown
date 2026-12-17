@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2A01",
+  "generatedAt": "2026-12-16T17:15:43.825Z",
+  "entries": [
+    {
+      "id": "c10_urb_bamboo_redfruit_stand",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_bamboo_redfruit_stand.js",
+      "bytes": 15653,
+      "sha256": "f2e3833e113cfcd87546535ba5a31b8deb9651264edeb8eeb1dc75370003be07"
+    },
+    {
+      "id": "c10_urb_burlap_grain_pallet",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_burlap_grain_pallet.js",
+      "bytes": 16395,
+      "sha256": "d352d16ac1bd28aa0a64bfaafe41e214be2a3f2bb08b21004686972881c897e9"
+    },
+    {
+      "id": "c10_urb_clayjar_pickle_counter",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_clayjar_pickle_counter.js",
+      "bytes": 21853,
+      "sha256": "81c72614e66f2cd169b383787990932014e9deecfc3c4fe7a7860fac14c32709"
+    },
+    {
+      "id": "c10_urb_cloth_bolt_upright_rack",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_cloth_bolt_upright_rack.js",
+      "bytes": 16267,
+      "sha256": "2664b93a786a4798164446c0f548c40ac314271368735c2c3edf362fba116df6"
+    }
+  ]
+}

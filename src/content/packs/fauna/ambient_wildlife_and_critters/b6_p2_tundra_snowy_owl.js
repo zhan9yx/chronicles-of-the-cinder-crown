@@ -1,0 +1,690 @@
+/**
+ * @file src/content/packs/fauna/ambient_wildlife_and_critters/b6_p2_tundra_snowy_owl.js
+ * Session 5 Phase 2 - Wave P2F23 Seat neon03:
+ * `c10_amb_tundra_snowy_owl` (packId: `pack_c10_ambient_wildlife_and_critters`)
+ * 冻原白雪鸮 / Tundra White Snowy Owl.
+ *
+ * Creature V3.2 (Skills 04 + 11 + 17) mastercraft:
+ * - Heavy-plumaged arctic snowy owl lofted continuously via `axialProfile` +
+ *   `sculptor` + `loftSocketPlug` across a plump upright raptor torso, dense
+ *   snow-white plumage barred with dark brown-slate speckles, broad rounded
+ *   facial disc with piercing golden eyes, and hooked obsidian-black beak.
+ * - Strict 4-segment broad silent-flight wings on both sides
+ *   (`wing_{L,R}_shoulder -> wing_{L,R}_inner -> wing_{L,R}_wrist -> wing_{L,R}_tip`)
+ *   with crisp brown-black barring across the upper coverts and primaries.
+ * - Hooked raptor beak articulated via `oralSculpt` with hinged `jaw`
+ *   (`oral: mouth.meta`) for screeching and prey tearing.
+ * - Heavily feathered snow-boot legs (`leg_{L,R}_upper -> leg_{L,R}_lower -> foot_{L,R}`)
+ *   ending in strong curved black raptor talons strictly grounded at `y = 0`
+ *   (`groundOffsetY = 0`) and bipedal `motionFit` (`preset: 'humanoid'`).
+ */
+
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+
+export const ASSET_ID = 'c10_amb_tundra_snowy_owl';
+export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
+const VOXEL_SIZE = 0.011; // 11mm per voxel (~0.60m tall, ~0.46m deep, ~1.05m wingspan)
+
+/* ============================================================================
+ * 1. Coherent Arctic Snowy Owl Plumage & Raptor Palettes
+ * ========================================================================== */
+
+const PLUME_SNOW = paint('fur', 0xf7f9fc);
+const PLUME_DOWN = paint('fur', 0xedf1f6);
+const PLUME_FROST = paint('fur', 0xd6dfe8);
+const BAR_UMBER = paint('fur', 0x4b3a30);
+const BAR_CHARCOAL = paint('fur', 0x2f2b2a);
+const DISC_RING = paint('fur', 0xc9d3df);
+const BEAK_OBSIDIAN = paint('ashlar', 0x1d1f24);
+const BEAK_HIGHLIGHT = paint('ashlar', 0x353942);
+const TALON_BLACK = paint('ashlar', 0x17181c);
+const TALON_BASE = paint('ashlar', 0x3b3835);
+const EYE_GOLD = 0xf4c422;
+const EYE_AMBER = 0xdc9814;
+const EYE_PUPIL = 0x101114;
+
+const ORAL_GUM = 0xb85e68;
+const ORAL_PALATE = 0xcf727c;
+const ORAL_TONGUE = 0xe48892;
+
+/* ============================================================================
+ * 2. Snowy Owl Motion Profile, Bipedal Contact Fit & Action Repertoire
+ * ========================================================================== */
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'perch',
+  strideHz: 2.05,
+  sway: 0.048,
+  lateral: 0.015,
+  counter: 0.052,
+  tailLag: 0.45,
+  crestLag: 0.22,
+  breathHz: 0.54,
+  breath: 0.01,
+  curiosity: 0.44,
+  windup: 0.22,
+  strike: 0.13,
+  recovery: 0.28,
+});
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'graze',
+  'backstep',
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'land',
+  'attack_bite',
+  'attack_wing_gust',
+  'roar',
+  'special',
+  'hit_flinch',
+  'sleep',
+  'death',
+]);
+
+// Feathered owl feet pivots sit at y = 2 voxels, soles strictly at y = 0 (-2 * 0.011 = -0.022m)
+const SOLE_Y_M = Number((-2 * VOXEL_SIZE).toFixed(5));
+const SOLE_Z_M = Number((2.0 * VOXEL_SIZE).toFixed(5));
+const UP_AXIS = Object.freeze([0, 1, 0]);
+const FWD_AXIS = Object.freeze([0, 0, 1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([
+        0,
+        Number((-2.2 * VOXEL_SIZE).toFixed(5)),
+        Number((8.5 * VOXEL_SIZE).toFixed(5)),
+      ]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'crown',
+      bone: 'head',
+      at: Object.freeze([
+        0,
+        Number((6.5 * VOXEL_SIZE).toFixed(5)),
+        Number((0.5 * VOXEL_SIZE).toFixed(5)),
+      ]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+});
+
+/* ============================================================================
+ * 3. Continuous Snowy Owl Axial Profile (Rump -> Plump Torso -> Round Head -> Hooked Beak)
+ * ========================================================================== */
+
+const BODY_PROFILE = axialProfile([
+  [-15, 18.5, 4.0, 3.6],
+  [-9, 21.5, 8.2, 7.8],
+  [-2, 24.5, 10.6, 10.8],
+  [5, 29.0, 9.8, 10.2],
+  [9, 36.5, 7.6, 7.6],
+  [12, 44.5, 8.2, 7.8],
+  [16, 44.0, 6.2, 5.8],
+  [19, 41.8, 2.2, 2.6],
+  [22, 39.2, 1.1, 1.5],
+]);
+
+const MOUTH_LIP = (z) => 41.0 - Math.max(0, (z - 18) * 0.45);
+
+function shadeSnowyOwlPlumage(x, y, z, v, u) {
+  // Hooked obsidian-black raptor beak protruding from center of facial disc
+  if (z >= 19) {
+    return y >= 41 ? BEAK_HIGHLIGHT(x, y, z) : BEAK_OBSIDIAN(x, y, z);
+  }
+  // Pure fluffy white facial disc & upper chest ruff
+  if (z >= 14 && y >= 37) {
+    const dist = Math.hypot(x, y - 44.5);
+    if (dist > 6.2 && dist < 7.6) return DISC_RING(x, y, z);
+    return PLUME_SNOW(x, y, z);
+  }
+  // Snow-white fluffy breast with sparse subtle dark barring on lower flanks
+  if (z >= 4 && y >= 20 && y <= 38 && Math.abs(x) <= 5) {
+    return PLUME_SNOW(x, y, z);
+  }
+  // Signature snowy owl dark brown-charcoal horizontal barring across mantle, crown & flanks
+  const barBand = (Math.floor((y + z * 0.35) / 3) % 2 === 0) && ((Math.abs(x) + Math.abs(z)) % 3 === 0);
+  if (barBand && (v > -0.1 || Math.abs(u) > 0.45)) {
+    return ((x + y) & 1) === 0 ? BAR_UMBER(x, y, z) : BAR_CHARCOAL(x, y, z);
+  }
+  if (v < -0.55) {
+    return PLUME_FROST(x, y, z);
+  }
+  return ((x + y + z) & 3) === 0 ? PLUME_DOWN(x, y, z) : PLUME_SNOW(x, y, z);
+}
+
+/* ============================================================================
+ * 4. Sculpt Helpers (Tapered Tubes, Broad 4-Segment Owl Wings, Feathered Talons)
+ * ========================================================================== */
+
+function fillTaperedTube(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn) {
+  const steps = Math.max(8, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 1.6));
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const cx = x0 + (x1 - x0) * t;
+    const cy = y0 + (y1 - y0) * t;
+    const cz = z0 + (z1 - z0) * t;
+    const r = r0 + (r1 - r0) * t;
+    const ir = Math.ceil(r);
+    for (let dy = -ir; dy <= ir; dy += 1) {
+      for (let dz = -ir; dz <= ir; dz += 1) {
+        for (let dx = -ir; dx <= ir; dx += 1) {
+          if (dx * dx + dy * dy + dz * dz <= r * r) {
+            const px = Math.round(cx + dx);
+            const py = Math.round(cy + dy);
+            const pz = Math.round(cz + dz);
+            const col = shadeFn(px, py, pz, t);
+            if (col != null) point(px, py, pz, col);
+          }
+        }
+      }
+    }
+  }
+}
+
+function fillBroadOwlWingSegment(point, x0, x1, yTop, zLead0, zLead1, chord0, chord1, thick, isTip) {
+  const xMin = Math.min(x0, x1);
+  const xMax = Math.max(x0, x1);
+  const span = Math.max(1, xMax - xMin);
+  for (let x = xMin; x <= xMax; x += 1) {
+    const u = x0 <= x1 ? (x - xMin) / span : (xMax - x) / span;
+    const zLead = Math.round(zLead0 + (zLead1 - zLead0) * u);
+    const chord = Math.max(3, Math.round(chord0 + (chord1 - chord0) * u));
+    const zTrail = zLead - chord + 1;
+    const camber = Math.round(Math.sin(u * Math.PI) * (isTip ? 0.5 : 1.1));
+
+    for (let z = zTrail; z <= zLead; z += 1) {
+      const v = (z - zTrail) / Math.max(1, zLead - zTrail);
+      const localThick = v > 0.45 ? thick : 1;
+      for (let dy = 0; dy < localThick; dy += 1) {
+        const py = yTop + camber - dy;
+        let col;
+        if (dy === 0 && ((Math.abs(x) % 4 === 1 && v > 0.2 && v < 0.85) || (isTip && v < 0.25 && Math.abs(x) % 3 === 0))) {
+          col = ((x + z) & 1) === 0 ? BAR_UMBER(x, py, z) : BAR_CHARCOAL(x, py, z);
+        } else if (dy === localThick - 1 && v < 0.7) {
+          col = PLUME_FROST(x, py, z);
+        } else {
+          col = ((x + z) & 3) === 0 ? PLUME_DOWN(x, py, z) : PLUME_SNOW(x, py, z);
+        }
+        point(x, py, z, col);
+      }
+    }
+
+    // Soft serrated silent-flight primary feather tips
+    if (isTip && (Math.abs(x - x0) % 2 === 0)) {
+      const tipY = yTop + camber;
+      point(x, tipY, zTrail - 1, BAR_UMBER(x, tipY, zTrail - 1));
+      point(x, tipY, zTrail - 2, PLUME_SNOW(x, tipY, zTrail - 2));
+    }
+  }
+}
+
+function fillFeatheredOwlFoot(point, heelX, heelZ) {
+  // Thick fluffy white feathered tarsus-to-toe snow boots covering top of foot (y = 1..3)
+  for (let dx = -2; dx <= 2; dx += 1) {
+    for (let dz = -2; dz <= 2; dz += 1) {
+      if (dx * dx + dz * dz <= 5) {
+        point(heelX + dx, 0, heelZ + dz, TALON_BASE(heelX + dx, 0, heelZ + dz));
+        point(heelX + dx, 1, heelZ + dz, PLUME_DOWN(heelX + dx, 1, heelZ + dz));
+        point(heelX + dx, 2, heelZ + dz, PLUME_SNOW(heelX + dx, 2, heelZ + dz));
+      }
+    }
+  }
+
+  // Three strong feathered forward toes ending in sharp curved obsidian talons at y = 0
+  const forwardToes = [
+    [heelX - 3, heelZ + 5],
+    [heelX, heelZ + 6],
+    [heelX + 3, heelZ + 5],
+  ];
+  for (const [tx, tz] of forwardToes) {
+    const steps = 6;
+    for (let i = 1; i <= steps; i += 1) {
+      const t = i / steps;
+      const px = Math.round(heelX + (tx - heelX) * t);
+      const pz = Math.round(heelZ + (tz - heelZ) * t);
+      const isClaw = t > 0.68;
+      point(px, 0, pz, isClaw ? TALON_BLACK(px, 0, pz) : TALON_BASE(px, 0, pz));
+      if (!isClaw) {
+        point(px, 1, pz, PLUME_SNOW(px, 1, pz));
+      } else if (i === steps - 1) {
+        point(px, 1, pz, TALON_BLACK(px, 1, pz));
+      }
+    }
+  }
+
+  // Strong rear hallux talon for gripping prey
+  for (let i = 1; i <= 4; i += 1) {
+    const pz = heelZ - i;
+    const isClaw = i >= 3;
+    point(heelX, 0, pz, isClaw ? TALON_BLACK(heelX, 0, pz) : TALON_BASE(heelX, 0, pz));
+    if (!isClaw) point(heelX, 1, pz, PLUME_SNOW(heelX, 1, pz));
+  }
+}
+
+/* ============================================================================
+ * 5. Articulated Tundra White Snowy Owl Rig Builder (Lazy)
+ * ========================================================================== */
+
+export function build(ctx = {}) {
+  const mouth = oralSculpt(BODY_PROFILE, {
+    hinge: [0, 40.6, 18],
+    lip: MOUTH_LIP,
+    tip: 22,
+    skin: shadeSnowyOwlPlumage,
+    gum: ORAL_GUM,
+    palate: ORAL_PALATE,
+    tongue: ORAL_TONGUE,
+  });
+
+  const torsoToNeckPlug = loftSocketPlug(BODY_PROFILE, 7, 1, 0.2, 2);
+  const neckToTorsoPlug = loftSocketPlug(BODY_PROFILE, 7, -1, 0.2, 2);
+  const neckToHeadPlug = loftSocketPlug(BODY_PROFILE, 11, 1, 0.2, 2);
+  const headToNeckPlug = loftSocketPlug(BODY_PROFILE, 11, -1, 0.2, 2);
+  const tailToTorsoPlug = loftSocketPlug(BODY_PROFILE, -12, 1, 0.2, 2);
+
+  const builder = rig(ASSET_ID, VOXEL_SIZE, 'avian', ctx, {
+    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    oral: mouth.meta,
+    solve(n, t, clip) {
+      const isAir =
+        clip === 'fly' ||
+        clip === 'fly_flap' ||
+        clip === 'fly_glide' ||
+        clip === 'takeoff' ||
+        clip === 'land';
+      const isStrike = clip === 'attack' || clip === 'attack_bite' || clip === 'special';
+      const isRoar = clip === 'roar' || clip === 'attack_wing_gust';
+
+      if (n.name.startsWith('wing_')) {
+        const s = n.name.includes('_R_') ? 1 : -1;
+        if (isAir || clip === 'attack_wing_gust') {
+          const flap =
+            clip === 'fly_glide'
+              ? 0.06 * Math.sin(t * 1.4)
+              : 0.58 * Math.sin(t * 5.4);
+          if (n.name.endsWith('_shoulder')) {
+            n.rotation.z += s * flap;
+          } else if (n.name.endsWith('_inner')) {
+            n.rotation.z += s * flap * 0.46;
+          } else if (n.name.endsWith('_wrist')) {
+            n.rotation.z += s * (flap * 0.38 - 0.06);
+          } else if (n.name.endsWith('_tip')) {
+            n.rotation.z += s * flap * 0.26;
+          }
+        } else {
+          // Broad snowy owl wings folded snugly like a thick white cloak
+          if (n.name.endsWith('_shoulder')) {
+            n.rotation.y -= s * 1.24;
+            n.rotation.z -= s * 0.62;
+          } else if (n.name.endsWith('_inner')) {
+            n.rotation.y += s * 0.26;
+          } else if (n.name.endsWith('_wrist')) {
+            n.rotation.y -= s * 0.44;
+            n.rotation.z -= s * 0.14;
+          } else if (n.name.endsWith('_tip')) {
+            n.rotation.y -= s * 0.18;
+          }
+        }
+      } else if (n.name === 'head') {
+        if (clip === 'idle' || clip === 'graze') {
+          // Signature wide owl head swivel scanning the tundra
+          n.rotation.y += 0.58 * Math.sin(t * 0.9);
+          n.rotation.z += 0.1 * Math.sin(t * 1.3);
+        } else if (isStrike) {
+          n.rotation.x += 0.32 * Math.sin(t * 6.0);
+        }
+      } else if (n.name === 'neck') {
+        if (isAir) {
+          n.rotation.x += 0.36;
+        } else if (clip === 'graze') {
+          n.rotation.x += 0.42;
+        }
+      } else if (n.name === 'jaw' && (isStrike || isRoar)) {
+        n.rotation.x += 0.32 * (0.5 + 0.5 * Math.sin(t * 7.5));
+      } else if (n.name === 'tail' && isAir) {
+        n.rotation.x += 0.16;
+      }
+    },
+  });
+
+  const add = sculptor(builder);
+
+  // 1. Torso: Plump Upright Arctic Owl Thorax & Thick Snow-White Breast
+  add('torso', 'root', [0, 26, -1], [-12, 13, -17], [12, 41, 13], ({ loft }) => {
+    loft(BODY_PROFILE, -14, 7, shadeSnowyOwlPlumage);
+    torsoToNeckPlug.draw(loft, PLUME_SNOW);
+  });
+
+  // 2. Neck: Thick Plush Snow-White Owl Collar Ruff
+  add('neck', 'torso', [0, 35, 7], [-9, 31, 1], [9, 44, 15], ({ loft }) => {
+    loft(BODY_PROFILE, 7, 11, shadeSnowyOwlPlumage);
+    neckToTorsoPlug.draw(loft, PLUME_SNOW);
+    neckToHeadPlug.draw(loft, PLUME_SNOW);
+  });
+
+  // 3. Head: Broad Rounded Facial Disc, Golden Eyes, Brow Feathers & Hooked Black Beak
+  add('head', 'neck', [0, 43, 11], [-10, 36, 4], [10, 54, 24], ({ point, loft }) => {
+    loft(BODY_PROFILE, 11, 22, mouth.upper);
+    mouth.dentition({ point }, true);
+    headToNeckPlug.draw(loft, PLUME_SNOW);
+
+    // Sculpt broad rounded facial disc rim and fluffy white cheek ruffs
+    for (const sx of [-1, 1]) {
+      for (let dy = -4; dy <= 4; dy += 1) {
+        const dx = Math.round(Math.sqrt(Math.max(0, 18 - dy * dy)));
+        const px = sx * (dx + 2);
+        const py = 44 + dy;
+        point(px, py, 16, DISC_RING(px, py, 16));
+        point(px - sx, py, 17, PLUME_SNOW(px - sx, py, 17));
+      }
+      // Prominent overhanging snow-white brow ridge above each golden eye
+      for (let bx = 2; bx <= 6; bx += 1) {
+        point(sx * bx, 48, 18, PLUME_SNOW(sx * bx, 48, 18));
+        point(sx * bx, 47, 18, PLUME_DOWN(sx * bx, 47, 18));
+      }
+      // Large piercing golden-yellow owl eyes with dark pupils
+      for (let ey = 44; ey <= 46; ey += 1) {
+        for (let ex = 3; ex <= 5; ex += 1) {
+          const isPupil = ex === 4 && ey === 45;
+          const isRim = ex === 5 && ey === 44;
+          point(sx * ex, ey, 18, isPupil ? EYE_PUPIL : isRim ? EYE_AMBER : EYE_GOLD);
+        }
+      }
+      // Subtle dark-tipped crown flecks
+      point(sx * 3, 52, 12, BAR_UMBER(sx * 3, 52, 12));
+      point(sx * 5, 51, 10, BAR_CHARCOAL(sx * 5, 51, 10));
+    }
+
+    // Hooked obsidian beak tip curving cleanly downward
+    point(0, 39, 22, BEAK_OBSIDIAN(0, 39, 22));
+    point(0, 38, 22, BEAK_OBSIDIAN(0, 38, 22));
+  });
+
+  // 4. Jaw: Articulated Lower Beak Mandible
+  add('jaw', 'head', [0, 40.5, 18], [-3, 37, 17], [3, 42, 22], ({ point, rod, loft }) => {
+    mouth.condyle({ rod });
+    loft(BODY_PROFILE, 18, 21, mouth.lower);
+    mouth.dentition({ point }, false);
+  });
+
+  // 5. Tail: Broad Layered White Owl Tail with Crisp Dark Brown Barring
+  add('tail', 'torso', [0, 19, -14], [-8, 10, -27], [8, 23, -10], ({ point, loft }) => {
+    tailToTorsoPlug.draw(loft, PLUME_DOWN);
+    for (const [ox, oy, oz, r0, r1] of [
+      [0, 14, -25, 3.0, 1.8],
+      [-3, 14, -24, 2.6, 1.6],
+      [3, 14, -24, 2.6, 1.6],
+      [-5, 15, -22, 2.2, 1.3],
+      [5, 15, -22, 2.2, 1.3],
+    ]) {
+      fillTaperedTube(point, ox * 0.45, 19, -14, ox, oy, oz, r0, r1, (x, y, z) => {
+        const isBar = z === -18 || z === -21 || z === -24;
+        return isBar ? BAR_UMBER(x, y, z) : PLUME_SNOW(x, y, z);
+      });
+    }
+  });
+
+  // 6. Strict 4-Segment Broad Folding Wings (`wing_{L,R}_shoulder -> inner -> wrist -> tip`)
+  for (const [sideName, sx] of [
+    ['L', -1],
+    ['R', 1],
+  ]) {
+    const shX = sx * 9;
+    const inX = sx * 16;
+    const wrX = sx * 27;
+    const tpX = sx * 38;
+    const endX = sx * 48;
+
+    add(
+      `wing_${sideName}_shoulder`,
+      'torso',
+      [shX, 30, 1],
+      [Math.min(shX, inX) - 1, 25, -13],
+      [Math.max(shX, inX) + 1, 34, 6],
+      ({ point }) => {
+        fillBroadOwlWingSegment(point, shX, inX, 31, 4, 3, 14, 15, 3, false);
+      },
+    );
+
+    add(
+      `wing_${sideName}_inner`,
+      `wing_${sideName}_shoulder`,
+      [inX, 30, 0],
+      [Math.min(inX, wrX) - 1, 25, -15],
+      [Math.max(inX, wrX) + 1, 34, 5],
+      ({ point }) => {
+        fillBroadOwlWingSegment(point, inX, wrX, 31, 3, 2, 15, 14, 3, false);
+      },
+    );
+
+    add(
+      `wing_${sideName}_wrist`,
+      `wing_${sideName}_inner`,
+      [wrX, 30, -1],
+      [Math.min(wrX, tpX) - 1, 26, -16],
+      [Math.max(wrX, tpX) + 1, 34, 3],
+      ({ point }) => {
+        fillBroadOwlWingSegment(point, wrX, tpX, 31, 2, 0, 14, 11, 2, false);
+      },
+    );
+
+    add(
+      `wing_${sideName}_tip`,
+      `wing_${sideName}_wrist`,
+      [tpX, 30, -2],
+      [Math.min(tpX, endX) - 1, 27, -16],
+      [Math.max(tpX, endX) + 1, 33, 1],
+      ({ point }) => {
+        fillBroadOwlWingSegment(point, tpX, endX, 31, 0, -3, 11, 5, 2, true);
+      },
+    );
+  }
+
+  // 7. Heavily Feathered Raptor Legs & Strong Curved Black Talons (Grounded at y = 0)
+  for (const [sideName, sx] of [
+    ['L', -1],
+    ['R', 1],
+  ]) {
+    const hipX = sx * 5;
+
+    // 7a. Upper leg (thick fluffy white feathered thigh trousers)
+    add(
+      `leg_${sideName}_upper`,
+      'torso',
+      [hipX, 18, 0],
+      [hipX - 4, 8, -4],
+      [hipX + 4, 21, 5],
+      ({ point }) => {
+        fillTaperedTube(point, hipX, 19, 0, hipX, 9, 0, 3.2, 2.4, (x, y, z) =>
+          ((x + y) & 3) === 0 ? PLUME_DOWN(x, y, z) : PLUME_SNOW(x, y, z),
+        );
+      },
+    );
+
+    // 7b. Lower leg (plush feathered tarsus snow boots down to y = 2)
+    add(
+      `leg_${sideName}_lower`,
+      `leg_${sideName}_upper`,
+      [hipX, 9, 0],
+      [hipX - 3, 1, -3],
+      [hipX + 3, 11, 4],
+      ({ point }) => {
+        fillTaperedTube(point, hipX, 9, 0, hipX, 2, 1, 2.3, 2.0, (x, y, z) =>
+          y <= 3 ? PLUME_DOWN(x, y, z) : PLUME_SNOW(x, y, z),
+        );
+      },
+    );
+
+    // 7c. Feathered raptor foot with strong curved obsidian talons strictly grounded at y = 0
+    add(
+      `foot_${sideName}`,
+      `leg_${sideName}_lower`,
+      [hipX, 2, 1],
+      [hipX - 4, 0, -4],
+      [hipX + 4, 4, 8],
+      ({ point }) => {
+        fillFeatheredOwlFoot(point, hipX, 1);
+      },
+    );
+  }
+
+  const handle = builder.complete();
+  handle.groundOffsetY = 0;
+  return handle;
+}
+
+/* ============================================================================
+ * 6. Lazy-Load Catalog Exports
+ * ========================================================================== */
+
+export const DEFAULT_BOUNDS = Object.freeze({
+  width: 1.05,
+  height: 0.6,
+  depth: 0.56,
+});
+
+export const COLLIDERS = Object.freeze([
+  Object.freeze({
+    type: 'capsule',
+    radius: 0.2,
+    height: 0.6,
+    offset: Object.freeze({ x: 0, y: 0.3, z: 0 }),
+  }),
+]);
+
+export const BUDGET = Object.freeze({
+  maxVertices: 50000,
+  maxTriangles: 36000,
+  maxDrawCalls: 24,
+});
+
+export const ICON_RECIPE = Object.freeze({
+  cameraOffset: Object.freeze([0.52, 0.44, 0.62]),
+  targetOffset: Object.freeze([0, 0.32, 0.04]),
+  fov: 34,
+});
+
+export const CREATURE_META = Object.freeze({
+  ecologicalGroup: 'alpine_arid_nocturnal',
+  polityId: 'neutral_astral_monastic_order',
+  sizeTier: 'small_fauna',
+  bodySizeM: 0.6,
+  rigCategory: 'avian',
+  habitatMedium: 'arboreal_avian',
+  dietType: 'predator',
+  sculptMode: 'wading_waterfowl',
+});
+
+export function buildVisual(ctx = {}) {
+  return build(ctx);
+}
+
+export function createInstance(config = {}) {
+  return new ArticulatedCreatureSculptBase({
+    id: ASSET_ID,
+    packId: PACK_ID,
+    name: ASSET_ENTRY.name,
+    nameEn: ASSET_ENTRY.nameEn,
+    category: ASSET_ENTRY.category,
+    subCategory: ASSET_ENTRY.subCategory,
+    bounds: DEFAULT_BOUNDS,
+    colliders: COLLIDERS,
+    config,
+    buildRigFn() {
+      return build({
+        lodLevel: 0,
+        motionProfile: MOTION_PROFILE,
+        availableActions: AVAILABLE_ACTIONS,
+        motionFit: MOTION_FIT,
+      });
+    },
+    animateRigFn(handle, animState = 'idle', elapsed = 0) {
+      if (handle && typeof handle.animate === 'function') {
+        handle.animate(elapsed, animState);
+      }
+    },
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '冻原白雪鸮',
+  nameEn: 'Tundra White Snowy Owl',
+  lore: '栖立在苔原风化冻岩上的厚羽猛禽，通体雪白仅缀灰黑横斑，金黄双目在极昼寒风中静默搜寻雪下旅鼠。',
+  category: 'fauna',
+  subCategory: 'raptor',
+  domain: 'fauna',
+  baseClass: 'ArticulatedCreatureSculptBase',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'fauna',
+    'c10_ambient_wildlife',
+    'snowy_owl',
+    'owl',
+    'raptor',
+    'avian',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: COLLIDERS,
+  budget: BUDGET,
+  iconRecipe: ICON_RECIPE,
+  creatureMeta: CREATURE_META,
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  createInstance,
+  buildVisual,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

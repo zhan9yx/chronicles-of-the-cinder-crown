@@ -1,0 +1,573 @@
+/**
+ * @file src/content/packs/pets/rare_color_morph_companions/b6_p2_goldcrest_dawn_finch.js
+ * S5 Phase 2 (Wave P2F52 / Seat neon02) standalone V3.2 rare companion avian module:
+ * `c9_pet_goldcrest_dawn_finch` (pack_c9_rare_color_morph_companions).
+ *
+ * Gold-Crested Dawn Finch (tiny_critter rare-morph songbird companion) V3.2 sculpt:
+ * - Plump songbird torso (`spine_0..spine_2`, `neck`) with a vibrant crimson-coral breast,
+ *   warm cream ventral plumage, and clear sky-blue dorsal mantle.
+ * - Rounded songbird head (`head`) crowned with a radiant sunburst golden feather crest,
+ *   glossy dark eyes with bright catchlights, and a conical seed-cracking finch beak (`jaw`)
+ *   sculpted via `OralSculpt` (`oral: mouth.meta`).
+ * - Full 4-segment articulated folding avian wings (`wing_{L,R}_{shoulder,inner,wrist,tip}`)
+ *   patterned with distinct gold, tangerine-orange, and sky-blue tricolored wing bars.
+ * - Slender perching avian legs (`leg_{L,R}_{upper,lower}`, `talon_{L,R}`) grounded flush at
+ *   `y = 0`, featuring a tiny copper chime-bell ankle band wrapped around the right tarsus.
+ * - Sleek 2-segment forked songbird tail (`tail_0`, `tail_1`) with `loftSocketPlug` overlaps.
+ * - Calibrated `JointConstraints`, `motionFit` (`preset: 'humanoid'`), dual LOD (`LOD0` / `LOD1`),
+ *   and full flight/perch/chirp companion action set.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { TameablePetArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ITEM_ID = 'c9_pet_goldcrest_dawn_finch';
+export const PACK_ID = 'pack_c9_rare_color_morph_companions';
+export const VOXEL_SIZE_M = 0.014;
+
+export const availableActions = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'backstep',
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'bank',
+  'dive',
+  'land',
+  'roar',
+  'attack',
+  'special',
+  'attack_bite',
+  'attack_wing_gust',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+export const motionProfile = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'preen',
+  strideHz: 2.85,
+  wingAsymmetry: 0.06,
+  glideRatio: 0.36,
+  wingLag: 0.48,
+  tailLag: 0.64,
+  sway: 0.08,
+  lateral: 0.016,
+  counter: 0.05,
+  crestLag: 0.34,
+  breathHz: 0.85,
+  breath: 0.012,
+  curiosity: 0.38,
+  jawOpen: 0.56,
+  windup: 0.24,
+  strike: 0.12,
+  recovery: 0.28,
+  availableActions,
+});
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+// Slender songbird perching feet: ankle pivots at y = 4 voxels, perching toes strictly flush at y = 0.
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'talon_L']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE_M, 1 * VOXEL_SIZE_M]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'talon_R']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE_M, 1 * VOXEL_SIZE_M]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const FINCH_JOINT_LIMITS = Object.freeze({
+  spine_0: jointLimits('spine_0', false, { rx: [-0.24, 0.26], ry: [-0.28, 0.28], rz: [-0.16, 0.16], bend: 0.28 }),
+  spine_1: jointLimits('spine_1', false, { rx: [-0.24, 0.26], ry: [-0.28, 0.28], rz: [-0.16, 0.16], bend: 0.28 }),
+  spine_2: jointLimits('spine_2', false, { rx: [-0.24, 0.26], ry: [-0.28, 0.28], rz: [-0.16, 0.16], bend: 0.28 }),
+  neck: jointLimits('neck', false, { rx: [-0.40, 0.40], ry: [-0.52, 0.52], rz: [-0.26, 0.26], bend: 0.54 }),
+  head: jointLimits('head', false, { rx: [-0.44, 0.40], ry: [-0.58, 0.58], rz: [-0.28, 0.28], bend: 0.60 }),
+  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.60], ry: [-0.04, 0.04], rz: [-0.04, 0.04], bend: 0.60 }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.65, 0.65], ry: [-0.55, 0.55], rz: [-1.25, 1.15], bend: 1.25 }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.40, 0.40], ry: [-0.45, 0.45], rz: [-0.85, 0.85], bend: 0.85 }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.35, 0.35], ry: [-0.50, 0.50], rz: [-0.75, 0.75], bend: 0.75 }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.30, 0.30], ry: [-0.40, 0.40], rz: [-0.60, 0.60], bend: 0.60 }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.65, 0.65], ry: [-0.55, 0.55], rz: [-1.15, 1.25], bend: 1.25 }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.40, 0.40], ry: [-0.45, 0.45], rz: [-0.85, 0.85], bend: 0.85 }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.35, 0.35], ry: [-0.50, 0.50], rz: [-0.75, 0.75], bend: 0.75 }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.30, 0.30], ry: [-0.40, 0.40], rz: [-0.60, 0.60], bend: 0.60 }),
+  leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.74, 0.70], ry: [-0.26, 0.26], rz: [-0.22, 0.28], bend: 0.76 }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.82, 0.44], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.84 }),
+  talon_L: jointLimits('talon_L', false, { rx: [-0.52, 0.52], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.54 }),
+  leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.74, 0.70], ry: [-0.26, 0.26], rz: [-0.28, 0.22], bend: 0.76 }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.82, 0.44], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.84 }),
+  talon_R: jointLimits('talon_R', false, { rx: [-0.52, 0.52], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.54 }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.34, 0.34], ry: [-0.42, 0.42], rz: [-0.22, 0.22], bend: 0.46 }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.40, 0.40], ry: [-0.52, 0.52], rz: [-0.26, 0.26], bend: 0.56 }),
+});
+
+// Exact palette from rareCritterSpecs.js for c9_pet_goldcrest_dawn_finch.
+const PAL = Object.freeze({
+  CLAW_BROWN: 0x78350f,
+  LEG_AMBER: 0xd97706,
+  BELLY_CREAM: 0xfef3c7,
+  BREAST_CORAL: 0xfb7185,
+  BREAST_CRIMSON: 0xf43f5e,
+  WING_ORANGE: 0xf97316,
+  SKY_DEEP: 0x0284c7,
+  SKY_BRIGHT: 0x38bdf8,
+  CREST_GOLD: 0xfacc15,
+  CREST_BRIGHT: 0xfde047,
+  CREST_TIP: 0xfef9c3,
+  BEAK_DARK: 0x451a03,
+  EYE_DARK: 0x0f172a,
+  EYE_GLINT: 0xffffff,
+  BELL_COPPER: 0x92400e,
+  BELL_GOLD: 0xfbbf24,
+  GUM: 0xfb7185,
+  PALATE: 0xf43f5e,
+  TONGUE: 0xfde047,
+});
+
+// Plump songbird silhouette from tail tip (z = -24) through rounded chest to conical finch beak (z = 26).
+const FINCH_PROFILE = axialProfile([
+  [-24, 10.6, 1.4, 0.9],
+  [-17, 11.4, 2.8, 1.4],
+  [-10, 12.6, 4.4, 3.2],
+  [-3, 14.2, 6.4, 5.8],
+  [4, 15.8, 7.2, 6.8],
+  [10, 18.2, 6.2, 5.8],
+  [14, 21.4, 4.8, 4.4],
+  [18, 24.0, 5.0, 4.8],
+  [21, 23.8, 3.4, 3.2],
+  [24, 23.0, 1.8, 1.8],
+  [26, 22.6, 0.9, 0.9],
+]);
+
+function shadeDawnFinch(x, y, z) {
+  const [cy, rx, ry] = FINCH_PROFILE(z);
+  const nx = rx > 0.01 ? Math.abs(x) / rx : 0;
+  const ny = ry > 0.01 ? (y - cy) / ry : 0;
+  // Conical seed-cracker beak zone
+  if (z >= 21.5) {
+    return z >= 24.5 ? PAL.BEAK_DARK : PAL.LEG_AMBER;
+  }
+  // Golden facial mask & crown cap on head
+  if (z >= 14.5 && ny > 0.25) {
+    return ny > 0.65 ? PAL.CREST_GOLD : PAL.CREST_BRIGHT;
+  }
+  // Vibrant crimson-coral breast & warm cream lower belly
+  if (ny < -0.35 && z < 4) {
+    return PAL.BELLY_CREAM;
+  }
+  if (ny < 0.05 && z >= 1 && z < 21) {
+    return ny < -0.35 ? PAL.BREAST_CORAL : PAL.BREAST_CRIMSON;
+  }
+  // Clear sky-blue dorsal back & rump plumage
+  if (ny > 0.35) {
+    return Math.floor(z + x) % 3 === 0 ? PAL.SKY_BRIGHT : PAL.SKY_DEEP;
+  }
+  return PAL.WING_ORANGE;
+}
+
+function drawTricolorWing(draw, xStart, xEnd, yStart, yEnd, zLeadStart, zLeadEnd, chordStart, chordEnd, bandStyle) {
+  // Tricolored gold / tangerine-orange / sky-blue layered songbird wing feathers
+  draw.rod(
+    [
+      [xStart, yStart, zLeadStart, 1.25],
+      [(xStart + xEnd) * 0.5, (yStart + yEnd) * 0.5 + 0.3, (zLeadStart + zLeadEnd) * 0.5, 1.1],
+      [xEnd, yEnd, zLeadEnd, 0.9],
+    ],
+    bandStyle === 'shoulder' ? PAL.CREST_GOLD : bandStyle === 'inner' ? PAL.WING_ORANGE : PAL.SKY_DEEP
+  );
+
+  const steps = Math.max(7, Math.ceil(Math.abs(xEnd - xStart) * 1.5));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const x = xStart + (xEnd - xStart) * t;
+    const yLead = yStart + (yEnd - yStart) * t;
+    const zLead = zLeadStart + (zLeadEnd - zLeadStart) * t;
+    const chord = chordStart + (chordEnd - chordStart) * t;
+    const featherNotch = 1.0 - 0.14 * Math.abs(Math.sin(t * Math.PI * 3));
+    const localChord = Math.max(2.2, chord * featherNotch);
+
+    for (let c = 1; c <= localChord; c += 0.85) {
+      const cf = c / localChord;
+      const z = zLead - c;
+      const y = yLead - cf * 1.2;
+      // Distinct tricolored wing bars: golden covert bar -> orange median bar -> sky-blue flight feathers
+      let col = PAL.SKY_DEEP;
+      if (cf < 0.28) {
+        col = bandStyle === 'tip' ? PAL.WING_ORANGE : PAL.CREST_GOLD;
+      } else if (cf < 0.56) {
+        col = PAL.WING_ORANGE;
+      } else if (cf > 0.84) {
+        col = PAL.SKY_BRIGHT;
+      } else {
+        col = PAL.SKY_DEEP;
+      }
+      draw.point(Math.round(x), Math.round(y), Math.round(z), col);
+    }
+  }
+}
+
+function drawFinchLegUpper(draw, hip, knee) {
+  draw.rod(
+    [
+      [hip[0], hip[1], hip[2], 1.8],
+      [(hip[0] + knee[0]) * 0.5, (hip[1] + knee[1]) * 0.5, (hip[2] + knee[2]) * 0.5, 1.4],
+      [knee[0], knee[1], knee[2], 1.05],
+    ],
+    PAL.BELLY_CREAM
+  );
+}
+
+function drawFinchLegLower(draw, knee, ankle, hasCopperBell) {
+  draw.rod(
+    [
+      [knee[0], knee[1] + 0.4, knee[2], 0.9],
+      [(knee[0] + ankle[0]) * 0.5, (knee[1] + ankle[1]) * 0.5, (knee[2] + ankle[2]) * 0.5 - 0.6, 0.78],
+      [ankle[0], ankle[1] + 0.3, ankle[2], 0.72],
+    ],
+    PAL.LEG_AMBER
+  );
+  // Tiny copper chime-bell ankle band around the right tarsus per lore
+  if (hasCopperBell) {
+    const bx = ankle[0];
+    const by = ankle[1] + 1.8;
+    const bz = ankle[2] - 0.2;
+    // Fine copper ankle ring
+    draw.rod(
+      [
+        [bx - 1.0, by, bz, 0.65],
+        [bx + 1.0, by, bz, 0.65],
+      ],
+      PAL.BELL_COPPER
+    );
+    // Tiny gleaming copper-gold chime bell hanging at the outer ankle
+    draw.rod(
+      [
+        [bx - 1.3, by - 0.3, bz + 0.6, 1.05],
+        [bx - 1.5, by - 0.8, bz + 1.1, 0.95],
+      ],
+      PAL.BELL_GOLD
+    );
+    draw.point(Math.round(bx - 1.5), Math.round(by - 1.2), Math.round(bz + 1.3), PAL.BEAK_DARK);
+  }
+}
+
+function drawFinchTalon(draw, ankle, side) {
+  // Ankle at y = 4; delicate 3-forward + 1-rear perching songbird toes flush at y = 0.
+  const ax = ankle[0];
+  const az = ankle[2];
+  draw.rod(
+    [
+      [ax, 4.0, az, 0.85],
+      [ax, 1.2, az + 0.5, 0.85],
+    ],
+    PAL.LEG_AMBER
+  );
+  for (const [tx, tz] of [[-1.6 * side, 2.8], [0.0, 3.6], [1.6 * side, 2.8]]) {
+    draw.rod(
+      [
+        [ax + tx * 0.35, 1.1, az + tz * 0.35, 0.65],
+        [ax + tx * 0.95, 0.5, az + tz * 0.95, 0.48],
+      ],
+      PAL.LEG_AMBER
+    );
+    draw.point(Math.round(ax + tx * 1.05), 0, Math.round(az + tz * 1.05), PAL.CLAW_BROWN);
+  }
+  // Rear perching hallux toe flush at y = 0
+  draw.rod(
+    [
+      [ax, 1.1, az - 0.4, 0.6],
+      [ax, 0.4, az - 2.2, 0.45],
+    ],
+    PAL.LEG_AMBER
+  );
+  draw.point(Math.round(ax), 0, Math.round(az - 2.5), PAL.CLAW_BROWN);
+}
+
+export function buildVisual(ctx = {}) {
+  const hinge = [0, 23.0, 20.5];
+  const mouth = oralSculpt(FINCH_PROFILE, {
+    hinge,
+    lip: (z) => 23.2 - Math.max(0, z - 20.5) * 0.12,
+    tip: 25.6,
+    baleen: false,
+    skin: shadeDawnFinch,
+    gum: PAL.GUM,
+    palate: PAL.PALATE,
+    tongue: PAL.TONGUE,
+  });
+
+  const plugS1 = loftSocketPlug(FINCH_PROFILE, -2, -1, 0.34, 2);
+  const plugS2 = loftSocketPlug(FINCH_PROFILE, 5, -1, 0.34, 2);
+  const plugNeck = loftSocketPlug(FINCH_PROFILE, 11, -1, 0.36, 2);
+  const plugHead = loftSocketPlug(FINCH_PROFILE, 15, -1, 0.38, 2);
+  const plugT0 = loftSocketPlug(FINCH_PROFILE, -10, 1, 0.36, 2);
+  const plugT1 = loftSocketPlug(FINCH_PROFILE, -17, 1, 0.38, 2);
+
+  const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
+    oral: mouth.meta,
+    limits: FINCH_JOINT_LIMITS,
+    motionProfile,
+    motionFit,
+    availableActions,
+    lodStep: 2,
+  });
+
+  const part = sculptor(model);
+
+  // --- PLUMP SONGBIRD TORSO & NECK (spine_0 -> spine_1 -> spine_2 -> neck) ---
+  part('spine_0', 'root', [0, 13.8, -6], [-9, 7, -12], [9, 22, 1], (draw) => {
+    draw.loft(FINCH_PROFILE, -10, -2, shadeDawnFinch);
+  });
+
+  part('spine_1', 'spine_0', [0, 15.2, -2], [-10, 8, -5], [10, 24, 8], (draw) => {
+    plugS1.draw(draw.loft, PAL.SKY_DEEP);
+    draw.loft(FINCH_PROFILE, -2, 5, shadeDawnFinch);
+  });
+
+  part('spine_2', 'spine_1', [0, 17.0, 5], [-9, 9, 2], [9, 26, 14], (draw) => {
+    plugS2.draw(draw.loft, PAL.SKY_DEEP);
+    draw.loft(FINCH_PROFILE, 5, 11, shadeDawnFinch);
+  });
+
+  part('neck', 'spine_2', [0, 19.6, 11], [-7, 14, 8], [7, 27, 18], (draw) => {
+    plugNeck.draw(draw.loft, PAL.BREAST_CRIMSON);
+    draw.loft(FINCH_PROFILE, 11, 15, shadeDawnFinch);
+  });
+
+  // --- SUNBURST GOLD-CRESTED FINCH HEAD & BEAK (head, jaw) ---
+  part('head', 'neck', [0, 23.0, 15], [-7, 18, 9], [7, 35, 28], (draw) => {
+    plugHead.draw(draw.loft, PAL.CREST_GOLD);
+    draw.loft(FINCH_PROFILE, 15, 26, mouth.upper);
+    mouth.condyle(draw);
+    // Radiant fan-shaped sunburst golden crown feather crest
+    const crestPlumes = [
+      [0, 28.0, 19.5, 0, 32.8, 17.5],
+      [0, 28.2, 17.8, 0, 33.8, 14.5],
+      [0, 27.6, 16.0, 0, 32.0, 11.2],
+      [1.8, 27.6, 17.5, 3.0, 31.4, 13.8],
+      [-1.8, 27.6, 17.5, -3.0, 31.4, 13.8],
+    ];
+    for (const [x0, y0, z0, x1, y1, z1] of crestPlumes) {
+      draw.rod(
+        [
+          [x0, y0, z0, 1.15],
+          [(x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5, 0.85],
+          [x1, y1, z1, 0.50],
+        ],
+        (x, y) => (y > y1 - 1.2 ? PAL.CREST_TIP : PAL.CREST_GOLD)
+      );
+      draw.point(Math.round(x1), Math.round(y1 + 0.5), Math.round(z1), PAL.CREST_TIP);
+    }
+    // Bright glossy dark songbird eyes with crisp white catchlights
+    for (const side of [-1, 1]) {
+      draw.point(side * 4, 25, 20, PAL.EYE_DARK);
+      draw.point(side * 4, 25, 21, PAL.EYE_DARK);
+      draw.point(side * 4, 26, 20, PAL.EYE_GLINT);
+    }
+  });
+
+  part('jaw', 'head', hinge, [-4, 19, 19], [4, 25, 27], (draw) => {
+    draw.loft(FINCH_PROFILE, 20.5, 26, mouth.lower);
+  });
+
+  // --- 4-SEGMENT ARTICULATED FOLDING AVIAN WINGS (wing_{L,R}_{shoulder,inner,wrist,tip}) ---
+  for (const w of [
+    { suffix: 'L', side: 1 },
+    { suffix: 'R', side: -1 },
+  ]) {
+    const s = w.side;
+    const x0 = s * 6.0;
+    const x1 = s * 11.5;
+    const x2 = s * 17.5;
+    const x3 = s * 23.0;
+    const x4 = s * 28.0;
+
+    part(
+      `wing_${w.suffix}_shoulder`,
+      'spine_2',
+      [x0, 17.6, 8.0],
+      [Math.min(x0, x1) - 2, 10, -4],
+      [Math.max(x0, x1) + 2, 23, 12],
+      (draw) => {
+        drawTricolorWing(draw, x0, x1, 17.6, 18.8, 8.0, 9.2, 7.5, 9.5, 'shoulder');
+      }
+    );
+
+    part(
+      `wing_${w.suffix}_inner`,
+      `wing_${w.suffix}_shoulder`,
+      [x1, 18.8, 9.2],
+      [Math.min(x1, x2) - 2, 11, -5],
+      [Math.max(x1, x2) + 2, 24, 13],
+      (draw) => {
+        drawTricolorWing(draw, x1, x2, 18.8, 20.2, 9.2, 10.0, 9.5, 10.5, 'inner');
+      }
+    );
+
+    part(
+      `wing_${w.suffix}_wrist`,
+      `wing_${w.suffix}_inner`,
+      [x2, 20.2, 10.0],
+      [Math.min(x2, x3) - 2, 12, -4],
+      [Math.max(x2, x3) + 2, 25, 13],
+      (draw) => {
+        drawTricolorWing(draw, x2, x3, 20.2, 20.8, 10.0, 8.4, 10.5, 8.0, 'wrist');
+      }
+    );
+
+    part(
+      `wing_${w.suffix}_tip`,
+      `wing_${w.suffix}_wrist`,
+      [x3, 20.8, 8.4],
+      [Math.min(x3, x4) - 2, 12, -2],
+      [Math.max(x3, x4) + 2, 25, 11],
+      (draw) => {
+        drawTricolorWing(draw, x3, x4, 20.8, 20.0, 8.4, 4.8, 8.0, 3.2, 'tip');
+      }
+    );
+  }
+
+  // --- SLENDER PERCHING AVIAN LEGS + RIGHT ANKLE COPPER CHIME-BELL ---
+  for (const leg of [
+    { suffix: 'L', side: 1, bell: false },
+    { suffix: 'R', side: -1, bell: true },
+  ]) {
+    const s = leg.side;
+    const hip = [s * 3.8, 11.4, -1.0];
+    const knee = [s * 4.4, 7.6, -2.6];
+    const ankle = [s * 4.2, 4.0, -0.5];
+    const xMin = Math.floor(Math.min(hip[0], knee[0], ankle[0]) - 4);
+    const xMax = Math.ceil(Math.max(hip[0], knee[0], ankle[0]) + 4);
+
+    part(`leg_${leg.suffix}_upper`, 'spine_0', hip, [xMin, 5, -6], [xMax, 14, 3], (draw) => {
+      drawFinchLegUpper(draw, hip, knee);
+    });
+    part(`leg_${leg.suffix}_lower`, `leg_${leg.suffix}_upper`, knee, [xMin, 2, -6], [xMax, 10, 4], (draw) => {
+      drawFinchLegLower(draw, knee, ankle, leg.bell);
+    });
+    part(`talon_${leg.suffix}`, `leg_${leg.suffix}_lower`, ankle, [xMin, 0, -5], [xMax, 6, 5], (draw) => {
+      drawFinchTalon(draw, ankle, s);
+    });
+  }
+
+  // --- TWO-SEGMENT FORKED SONGBIRD TAIL (tail_0 -> tail_1) ---
+  part('tail_0', 'spine_0', [0, 12.2, -10], [-6, 8, -19], [6, 16, -8], (draw) => {
+    plugT0.draw(draw.loft, PAL.SKY_DEEP);
+    draw.loft(FINCH_PROFILE, -17, -10, shadeDawnFinch);
+  });
+
+  part('tail_1', 'tail_0', [0, 11.4, -17], [-7, 8, -28], [7, 15, -15], (draw) => {
+    plugT1.draw(draw.loft, PAL.SKY_DEEP);
+    draw.loft(FINCH_PROFILE, -24, -17, shadeDawnFinch);
+    // Forked swallow-finch tail feathers edged in golden-orange
+    for (const side of [-1, 1]) {
+      draw.rod(
+        [
+          [side * 1.4, 11.2, -19.0, 1.0],
+          [side * 3.0, 10.8, -24.0, 0.85],
+          [side * 4.2, 10.6, -27.2, 0.50],
+        ],
+        (x, y, z) => (z < -24.5 ? PAL.CREST_GOLD : PAL.SKY_BRIGHT)
+      );
+    }
+  });
+
+  const handle = model.complete();
+  handle.availableActions = availableActions;
+  handle.groundOffsetY = 0;
+
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    ctx.scope.onDispose(() => dispose());
+  }
+
+  return handle;
+}
+
+export function build(opts = {}) {
+  return buildVisual(opts);
+}
+
+export class GoldcrestDawnFinchAsset extends TameablePetArchetypeBase {
+  constructor() {
+    super({
+      id: ITEM_ID,
+      packId: PACK_ID,
+      name: '金冠报晓雀',
+      nameEn: 'Gold-Crested Dawn Finch',
+      lore: '晨星果园偶见的灿金羽冠绯胸小鸣雀，翼羽交织金橙晴蓝三色斑纹，脚系细铜音铃，拂晓啼鸣清脆悦耳。',
+      companionRole: 'companion',
+      rigCategory: 'avian',
+      sizeTier: 'tiny_critter',
+      voxelSizeMeters: VOXEL_SIZE_M,
+      habitatMedium: 'air',
+      dietType: 'omnivore',
+      rarityTier: 2,
+      tags: ['pet', 'companion', 'rare_morph', 'goldcrest_dawn_finch', 'tiny_critter'],
+      availableActions,
+      motionProfile,
+      motionFit,
+      surfaceCraftTier: MASTER,
+      contractVersion: CONTRACT_VERSION,
+      canonicalUnits: CANONICAL_UNITS,
+      canonicalCoordinates: CANONICAL_COORDINATES,
+    });
+  }
+
+  buildVisual(opts = {}) {
+    return buildVisual(opts);
+  }
+}
+
+export function createInstance() {
+  return new GoldcrestDawnFinchAsset();
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ITEM_ID,
+  packId: PACK_ID,
+  name: '金冠报晓雀',
+  nameEn: 'Gold-Crested Dawn Finch',
+  domain: 'pets',
+  companionRole: 'companion',
+  rigCategory: 'avian',
+  sizeTier: 'tiny_critter',
+  voxelSizeMeters: VOXEL_SIZE_M,
+  availableActions,
+  motionProfile,
+  motionFit,
+  buildVisual,
+  build,
+  createInstance,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

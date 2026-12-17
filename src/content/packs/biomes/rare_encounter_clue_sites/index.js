@@ -35,6 +35,8 @@ import {
 } from './clueVoxelMesher.js';
 import { upgradeCluePart1Entry } from './mastercraftPart1.js';
 import { upgradeCluePart2Entry } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './cul_p2_triple_locked_iron_chest.js';
 
 export const C9_CLUE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -335,7 +337,7 @@ export const C9_RARE_CLUE_ENTRIES = Object.freeze(
   )
 );
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c9_rare_encounter_clue_sites',
   packVersion: '1.0.0',
@@ -376,5 +378,10 @@ export const pack = Object.freeze({
 
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c9_clu_triple_locked_iron_chest: Object.freeze({ mod: _p2Mod0, vs: 0.012, span: Object.freeze([72, 48, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.378, y: 0.0, z: -0.24 }), max: Object.freeze({ x: 0.378, y: 0.528, z: 0.24 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

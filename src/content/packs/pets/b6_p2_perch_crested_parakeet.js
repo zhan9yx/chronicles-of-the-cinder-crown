@@ -1,0 +1,668 @@
+/**
+ * @file src/content/packs/pets/b6_p2_perch_crested_parakeet.js
+ * Creature V3.2 avian companion module: Perch Crested Parakeet (长尾鹦鹉, c5_pet_perch_crested_parakeet).
+ * Bright emerald-teal and sunlit-yellow plumage, expressive swept head feather crest,
+ * curved parrot hookbill articulated via oralSculpt, mandatory 4-segment folded wings
+ * (wing_{L,R}_{shoulder,inner,wrist,tip}), long tapered tail feathers, and zygodactyl gripping toes.
+ */
+
+import { rig } from '../../../core/VoxelV3RigKernel.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
+import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../contracts/validators.js';
+import { ArticulatedCreatureSculptBase } from '../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c5_pet_perch_crested_parakeet';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c2_pets_companions';
+export const VOXEL_SIZE = 0.008;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'backstep',
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'land',
+  'attack_bite',
+  'attack_wing_gust',
+  'hit_flinch',
+  'stagger',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'graze',
+  wingLag: 0.36,
+  glideRatio: 0.34,
+  strideHz: 2.8,
+  sway: 0.044,
+  bob: 0.016,
+  headBob: 0.062,
+  jawOpen: 0.32,
+  tailLag: 0.4,
+  availableActions: AVAILABLE_ACTIONS,
+});
+
+const PARAKEET_JOINT_LIMITS = Object.freeze({
+  neck_0: jointLimits('neck_0', false, { rx: [-0.52, 0.54], ry: [-0.5, 0.5], rz: [-0.26, 0.26], bend: 0.54 }),
+  head: jointLimits('head', false, { rx: [-0.5, 0.5], ry: [-0.58, 0.58], rz: [-0.32, 0.32], bend: 0.56 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.4], ry: [0, 0], rz: [0, 0] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.36, 0.36], ry: [-0.28, 0.28], rz: [-0.18, 0.18], bend: 0.36 }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.42, 0.42], ry: [-0.32, 0.32], rz: [-0.2, 0.2], bend: 0.42 }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.5, 0.5], ry: [-0.55, 0.55], rz: [-1.1, 1.1] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.5, 0.5], ry: [-0.55, 0.55], rz: [-1.1, 1.1] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-0.9, 0.9] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-0.9, 0.9] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.35, 0.35], ry: [-0.6, 0.6], rz: [-0.85, 0.85] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.35, 0.35], ry: [-0.6, 0.6], rz: [-0.85, 0.85] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.3, 0.3], ry: [-0.5, 0.5], rz: [-0.7, 0.7] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.3, 0.3], ry: [-0.5, 0.5], rz: [-0.7, 0.7] }),
+});
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -2 * VOXEL_SIZE, 0]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -2 * VOXEL_SIZE, 0]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'beak_tip',
+      bone: 'head',
+      at: Object.freeze([0, -2 * VOXEL_SIZE, 10 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+});
+
+const PAL = Object.freeze({
+  // Bright emerald-teal plumage
+  emeraldBright: 0x2fd96c,
+  emeraldMain: 0x1eb858,
+  emeraldDeep: 0x159447,
+  tealBright: 0x17a69b,
+  tealMain: 0x0f7f78,
+  tealDeep: 0x0b5d5a,
+  // Sunlit yellow head mask, crest, and wing highlights
+  yellowBright: 0xfff3a1,
+  yellowMain: 0xfce055,
+  yellowGold: 0xeec22e,
+  cheekOrange: 0xf47421,
+  cheekLight: 0xff9340,
+  // Flight pinions & tail gradient
+  pinionDark: 0x1c2b33,
+  pinionTeal: 0x134e57,
+  // Curved parrot hookbill beak & cere
+  cereWarm: 0xe8b97e,
+  beakGold: 0xe69f2e,
+  beakShade: 0xc27a1b,
+  beakTip: 0x6e4416,
+  // Glossy dark eyes
+  eyeRing: 0xf5f0dc,
+  eyePupil: 0x14151a,
+  eyeGlint: 0xffffff,
+  // Oral cavity
+  throat: 0x351d29,
+  palate: 0x944850,
+  gum: 0xb85f68,
+  tongue: 0xdf828a,
+  // Zygodactyl scaly legs, claws, and brass ankle ring
+  legScale: 0x7c746c,
+  legLight: 0x9c9288,
+  clawDark: 0x292524,
+  brassRing: 0xe8b830,
+  brassGlint: 0xfae06b,
+});
+
+function hash3(x, y, z) {
+  const n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 2147483647);
+  const m = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((m ^ (m >>> 16)) >>> 0) / 4294967295;
+}
+
+function fillEllipsoid({ point }, cx, cy, cz, rx, ry, rz, shadeFn) {
+  const ix0 = Math.floor(cx - rx);
+  const ix1 = Math.ceil(cx + rx);
+  const iy0 = Math.floor(cy - ry);
+  const iy1 = Math.ceil(cy + ry);
+  const iz0 = Math.floor(cz - rz);
+  const iz1 = Math.ceil(cz + rz);
+  for (let z = iz0; z <= iz1; z++) {
+    const dz = (z - cz) / rz;
+    for (let y = iy0; y <= iy1; y++) {
+      const dy = (y - cy) / ry;
+      for (let x = ix0; x <= ix1; x++) {
+        const dx = (x - cx) / rx;
+        if (dx * dx + dy * dy + dz * dz <= 1) {
+          const c = typeof shadeFn === 'function' ? shadeFn(x, y, z, dx, dy, dz) : shadeFn;
+          if (c != null) point(x, y, z, c);
+        }
+      }
+    }
+  }
+}
+
+function shadeBodyPlumage(x, y, z, ny = 0) {
+  const h = hash3(x, y, z);
+  // Warm sunlit yellow collar transitioning upward toward the neck
+  if (y >= 31 && z >= 3) {
+    return h > 0.55 ? PAL.yellowMain : PAL.yellowGold;
+  }
+  // Teal-washed mantle along the upper back
+  if (ny > 0.35 && z < 4) {
+    return h > 0.6 ? PAL.tealBright : h < 0.25 ? PAL.tealDeep : PAL.tealMain;
+  }
+  // Bright emerald-green breast and flanks
+  if (ny < -0.35) {
+    return h > 0.6 ? PAL.emeraldBright : PAL.emeraldMain;
+  }
+  return h > 0.72 ? PAL.emeraldBright : h < 0.24 ? PAL.emeraldDeep : PAL.emeraldMain;
+}
+
+function shadeHeadPlumage(x, y, z, ny = 0, nx = 0) {
+  const h = hash3(x, y, z);
+  // Vibrant coral-orange parakeet cheek patch on each side
+  if (Math.abs(x) >= 3 && z >= 10 && z <= 14 && y >= 35 && y <= 39) {
+    return h > 0.5 ? PAL.cheekLight : PAL.cheekOrange;
+  }
+  // Emerald-teal nape accent at the back of the head
+  if (z <= 8 && ny < 0.25) {
+    return h > 0.5 ? PAL.emeraldMain : PAL.tealMain;
+  }
+  // Sunlit yellow face mask and crown
+  if (ny > 0.45) return h > 0.45 ? PAL.yellowBright : PAL.yellowMain;
+  return h > 0.65 ? PAL.yellowMain : PAL.yellowGold;
+}
+
+function buildProfiles() {
+  // Sleek upright perched parakeet torso rising smoothly into neck (z = -14..13)
+  const body = axialProfile([
+    [-14, 15.0, 2.8, 3.0],
+    [-10, 17.6, 5.0, 5.2],
+    [-5, 20.6, 6.8, 6.8],
+    [0, 23.8, 7.6, 7.8],
+    [5, 27.6, 7.2, 7.4],
+    [9, 32.0, 5.6, 5.8],
+    [13, 35.8, 4.6, 4.8],
+  ]);
+
+  // Rounded sunlit-yellow head tapering into curved parrot hookbill beak (z = 5..24)
+  const head = axialProfile([
+    [5, 36.2, 4.4, 4.4],
+    [9, 38.6, 5.6, 5.6],
+    [13, 39.0, 5.4, 5.4],
+    [16, 38.2, 4.2, 4.4],
+    [19, 37.2, 2.8, 3.4],
+    [22, 35.8, 1.9, 2.4],
+    [24, 34.4, 1.2, 1.5],
+  ]);
+
+  // Long tapered parakeet tail extending gracefully downward-back (z = -34..-9)
+  const tail = axialProfile([
+    [-34, 6.4, 1.1, 0.9],
+    [-28, 9.2, 1.9, 1.2],
+    [-22, 11.8, 2.8, 1.6],
+    [-16, 14.2, 3.5, 2.1],
+    [-12, 15.6, 3.6, 2.4],
+    [-9, 16.8, 3.4, 2.5],
+  ]);
+
+  return { body, head, tail };
+}
+
+function buildParakeetRig(id = ASSET_ID, ctx = {}) {
+  const { body, head, tail } = buildProfiles();
+  const lodStep = ctx.lodLevel >= 1 ? 2 : 1;
+
+  // Articulated curved parrot hookbill via oralSculpt
+  const hinge = [0, 35, 15];
+  const mouth = oralSculpt(head, {
+    hinge,
+    lip: (z) => 35.4 - 0.14 * (z - 15),
+    tip: 23,
+    baleen: false,
+    skin: (x, y, z, ny, nx) => {
+      // Waxy cere bridge at beak base
+      if (z >= 16 && z <= 18 && ny > 0.35 && Math.abs(nx) < 0.7) return PAL.cereWarm;
+      if (z >= 22) return PAL.beakTip;
+      if (z >= 17) return ny > 0.15 ? PAL.beakGold : PAL.beakShade;
+      return shadeHeadPlumage(x, y, z, ny, nx);
+    },
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  const plugNeckTorso = loftSocketPlug(body, 6, -1, 0.34, 2);
+  const plugHeadNeck = loftSocketPlug(head, 10, -1, 0.36, 2);
+  const plugTailTorso = loftSocketPlug(tail, -13, 1, 0.32, 2);
+
+  const kernel = rig(id, VOXEL_SIZE, 'avian', ctx, {
+    oral: mouth.meta,
+    limits: PARAKEET_JOINT_LIMITS,
+    motionFit: MOTION_FIT,
+    motionProfile: MOTION_PROFILE,
+    availableActions: AVAILABLE_ACTIONS,
+    lodStep: 2,
+  });
+
+  const part = sculptor(kernel);
+
+  // 1. TORSO (emerald-teal perched parakeet body)
+  part('torso', 'root', [0, 22, 0], [-9, 11, -16], [9, 34, 11], (draw) => {
+    draw.loft(body, -14, 9, shadeBodyPlumage);
+  });
+
+  // 2. NECK_0 (emerald-to-yellow feathered collar with socket plug into torso)
+  part('neck_0', 'torso', [0, 31, 6], [-8, 24, plugNeckTorso.from], [8, 39, 14], (draw) => {
+    plugNeckTorso.draw(draw.loft, (x, y, z) => (hash3(x, y, z) > 0.5 ? PAL.emeraldDeep : PAL.tealMain));
+    draw.loft(body, 6, 13, shadeBodyPlumage);
+  });
+
+  // 3. HEAD (sunlit yellow head, orange cheeks, expressive feather crest, curved upper hookbill)
+  part('head', 'neck_0', [0, 37, 10], [-8, 30, plugHeadNeck.from], [8, 53, 26], (draw) => {
+    plugHeadNeck.draw(draw.loft, (x, y, z) => (y > 35 ? PAL.yellowGold : PAL.emeraldMain));
+    draw.loft(head, 9, 23, (x, y, z, ny, nx, depth) => {
+      // Recessed orbital eye sockets
+      if (Math.abs(x) >= 4 && (z - 13) ** 2 + (y - 39) ** 2 <= 2) return null;
+      return mouth.upper(x, y, z, ny, nx, depth);
+    });
+
+    // Solid throat seal enclosing the jaw hinge
+    for (let z = hinge[2] - 3; z <= mouth.meta.back; z++) {
+      for (let x = -3; x <= 3; x++) {
+        for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
+          if (Math.abs(x) <= 1 && z >= hinge[2]) {
+            draw.point(x, y, z, PAL.throat);
+          } else if (z <= hinge[2]) {
+            draw.point(x, y, z, PAL.yellowGold);
+          }
+        }
+      }
+    }
+
+    // Curved parrot hookbill tip sweeping cleanly downward past the lower mandible
+    draw.rod(
+      [
+        [0, 36.8, 21.0, 1.5],
+        [0, 35.4, 23.2, 1.2],
+        [0, 33.4, 24.0, 0.85],
+        [0, 32.0, 23.4, 0.65],
+      ],
+      (x, y, z) => (y <= 33.5 ? PAL.beakTip : y <= 35.5 ? PAL.beakShade : PAL.beakGold),
+    );
+
+    // Expressive multi-plume head feather crest (tall arched sunlit-yellow plumes with emerald tips)
+    const crestPlumes = [
+      // Central tall swept plume
+      [
+        [0, 43.2, 12.2, 1.5],
+        [0, 46.6, 10.6, 1.3],
+        [0, 49.6, 8.2, 1.05],
+        [0, 51.4, 5.4, 0.8],
+      ],
+      // Secondary mid-rear plume
+      [
+        [0, 42.6, 10.2, 1.3],
+        [0, 45.2, 8.2, 1.1],
+        [0, 47.4, 5.8, 0.85],
+      ],
+      // Left & right flanking crest plumes for crisp silhouette from every angle
+      [
+        [-1.6, 43.0, 11.4, 1.05],
+        [-2.2, 46.0, 9.4, 0.9],
+        [-2.4, 48.2, 7.0, 0.7],
+      ],
+      [
+        [1.6, 43.0, 11.4, 1.05],
+        [2.2, 46.0, 9.4, 0.9],
+        [2.4, 48.2, 7.0, 0.7],
+      ],
+    ];
+    for (const plume of crestPlumes) {
+      draw.rod(plume, (x, y, z) => {
+        if (y >= 49 || z <= 6.5) return PAL.emeraldBright;
+        return hash3(x, y, z) > 0.45 ? PAL.yellowBright : PAL.yellowMain;
+      });
+    }
+
+    // Glossy dark parakeet eyes framed by pale eye-ring
+    for (const s of [-1, 1]) {
+      draw.point(s * 4, 40, 13, PAL.eyeRing);
+      draw.point(s * 4, 38, 13, PAL.eyeRing);
+      draw.point(s * 4, 39, 12, PAL.eyeRing);
+      draw.point(s * 4, 39, 14, PAL.eyeRing);
+      draw.rod([[s * 4.2, 39, 13, 1.1], [s * 4.8, 39, 13, 0.9]], PAL.eyePupil);
+      draw.point(s * 5, 39, 14, PAL.eyeGlint);
+    }
+  });
+
+  // 4. JAW (articulated curved lower parrot beak & thick pink tongue)
+  part('jaw', 'head', hinge, [-5, 30, hinge[2] - 2], [5, 38, 22], (draw) => {
+    draw.rod([[-1.5, hinge[1], hinge[2], 1.4], [1.5, hinge[1], hinge[2], 1.4]], PAL.gum);
+    draw.loft(head, hinge[2] + 1, 21, (x, y, z, ny, nx, depth) => {
+      if (z <= mouth.meta.back && (ny < -0.45 || Math.abs(nx) > 0.85)) return null;
+      return mouth.lower(x, y, z, ny, nx, depth);
+    });
+    // Thick rounded parrot tongue inside lower beak scoop
+    for (let z = mouth.meta.back + 1; z <= 19; z++) {
+      draw.point(0, 34, z, PAL.tongue);
+      draw.point(0, 35, z, PAL.tongue);
+    }
+  });
+
+  // 5-12. MANDATORY 4-SEGMENT FOLDED WINGS (wing_{L,R}_shoulder -> inner -> wrist -> tip)
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? -1 : 1;
+    const xPad = (a, b) => (s < 0 ? [-b, -a] : [a, b]);
+
+    // Segment 1: wing_{L,R}_shoulder (emerald lesser coverts anchored cleanly to torso flank)
+    const [sx0, sx1] = xPad(4, 11);
+    part(`wing_${side}_shoulder`, 'torso', [s * 6, 26, 3], [sx0, 20, -4], [sx1, 31, 8], (draw) => {
+      fillEllipsoid(draw, s * 7.2, 25.8, 2.0, 2.8, 4.2, 4.6, (x, y, z) => {
+        const h = hash3(x, y, z);
+        if (y > 27) return h > 0.5 ? PAL.emeraldBright : PAL.emeraldMain;
+        return h > 0.55 ? PAL.tealBright : PAL.emeraldMain;
+      });
+    });
+
+    // Segment 2: wing_{L,R}_inner (teal & yellow-scalloped secondary coverts)
+    const [ix0, ix1] = xPad(5, 13);
+    part(`wing_${side}_inner`, `wing_${side}_shoulder`, [s * 8, 24, -1], [ix0, 15, -10], [ix1, 29, 4], (draw) => {
+      // Hinge overlap plug into shoulder
+      fillEllipsoid(draw, s * 7.8, 24.4, -0.5, 2.2, 3.2, 3.0, PAL.emeraldDeep);
+      // Chorded feather blade sweeping backward-downward along torso side
+      for (let z = -9; z <= 2; z++) {
+        const t = (2 - z) / 11;
+        const yTop = Math.round(27.5 - t * 6.0);
+        const yBot = Math.round(21.0 - t * 5.2);
+        const xCenter = s * (8.4 + Math.sin(t * Math.PI) * 1.1);
+        for (let y = yBot; y <= yTop; y++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const x = Math.round(xCenter) + dx;
+            const scallop = (y + z) % 3 === 0 && y < yTop - 1;
+            const col = scallop ? PAL.yellowMain : y > yTop - 2 ? PAL.emeraldMain : PAL.tealMain;
+            draw.point(x, y, z, col);
+          }
+        }
+      }
+    });
+
+    // Segment 3: wing_{L,R}_wrist (alula fold & dark teal-slate secondary flight feathers)
+    const [wx0, wx1] = xPad(5, 13);
+    part(`wing_${side}_wrist`, `wing_${side}_inner`, [s * 9, 20, -7], [wx0, 11, -17], [wx1, 24, -3], (draw) => {
+      fillEllipsoid(draw, s * 8.8, 20.2, -6.8, 2.0, 2.8, 2.6, PAL.tealDeep);
+      for (let z = -16; z <= -5; z++) {
+        const t = (-5 - z) / 11;
+        const yTop = Math.round(22.2 - t * 6.0);
+        const yBot = Math.round(16.6 - t * 4.8);
+        const xCenter = s * (8.6 - t * 1.4);
+        for (let y = yBot; y <= yTop; y++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const x = Math.round(xCenter) + dx;
+            const isEdge = y === yBot || y === yBot + 1;
+            const col = isEdge ? PAL.yellowGold : y > yTop - 2 ? PAL.tealBright : PAL.pinionTeal;
+            draw.point(x, y, z, col);
+          }
+        }
+      }
+    });
+
+    // Segment 4: wing_{L,R}_tip (tapered dark primary pinions crossing neatly over the rump)
+    const [tx0, tx1] = xPad(2, 11);
+    part(`wing_${side}_tip`, `wing_${side}_wrist`, [s * 7, 15, -14], [tx0, 8, -24], [tx1, 19, -11], (draw) => {
+      fillEllipsoid(draw, s * 7.2, 15.2, -13.8, 1.8, 2.2, 2.2, PAL.pinionTeal);
+      for (let z = -23; z <= -13; z++) {
+        const t = (-13 - z) / 10;
+        const yTop = Math.round(16.8 - t * 5.2);
+        const yBot = Math.round(13.2 - t * 4.4);
+        const xCenter = s * (7.2 - t * 3.4);
+        const halfThick = t > 0.65 ? 0 : 1;
+        for (let y = yBot; y <= yTop; y++) {
+          for (let dx = -halfThick; dx <= halfThick; dx++) {
+            const x = Math.round(xCenter) + dx;
+            const col = t > 0.55 ? PAL.pinionDark : y === yTop ? PAL.tealMain : PAL.pinionTeal;
+            draw.point(x, y, z, col);
+          }
+        }
+      }
+    });
+  }
+
+  // 13-14. LONG TAPERED GRADUATED TAIL FEATHERS (tail_0 -> tail_1, staying cleanly above y = 3)
+  part('tail_0', 'torso', [0, 15, -13], [-6, 10, -23], [6, 20, plugTailTorso.to + 1], (draw) => {
+    plugTailTorso.draw(draw.loft, PAL.emeraldDeep);
+    draw.loft(tail, -22, -13, (x, y, z) => {
+      const h = hash3(x, y, z);
+      if (Math.abs(x) >= 2) return PAL.tealMain;
+      return h > 0.5 ? PAL.emeraldBright : PAL.emeraldMain;
+    });
+  });
+
+  part('tail_1', 'tail_0', [0, 12, -21], [-5, 4, -36], [5, 15, -18], (draw) => {
+    // Socket overlap into tail_0
+    draw.loft(tail, -34, -19, (x, y, z) => {
+      if (z <= -30) return PAL.yellowMain;
+      if (Math.abs(x) === 0) return z <= -25 ? PAL.tealBright : PAL.emeraldBright;
+      return PAL.pinionTeal;
+    });
+    // Central elongated streamer feather tip
+    draw.rod(
+      [
+        [0, 6.8, -33.5, 0.9],
+        [0, 5.2, -35.5, 0.7],
+      ],
+      PAL.yellowBright,
+    );
+  });
+
+  // 15-20. ZYGODACTYL GRIPPING FEET (leg_{L,R}_upper -> leg_{L,R}_lower -> foot_{L,R}, grounded at y = 0)
+  for (const [side, s] of [['L', -1], ['R', 1]]) {
+    const xLeg = s * 3.5;
+    const zLeg = -0.5;
+    const cx = Math.round(xLeg);
+    const cz = Math.round(zLeg);
+
+    // Feathered emerald drumstick thigh
+    part(
+      `leg_${side}_upper`,
+      'torso',
+      [xLeg, 15, zLeg],
+      [cx - 4, 8, cz - 4],
+      [cx + 4, 21, cz + 4],
+      (draw) => {
+        fillEllipsoid(draw, xLeg, 15.2, zLeg, 2.6, 3.6, 2.8, (x, y, z) =>
+          hash3(x, y, z) > 0.5 ? PAL.emeraldMain : PAL.emeraldDeep,
+        );
+        draw.rod(
+          [
+            [xLeg, 14.5, zLeg, 1.8],
+            [xLeg, 10.0, zLeg - 0.5, 1.35],
+          ],
+          (x, y) => (y >= 11.5 ? PAL.emeraldDeep : PAL.legScale),
+        );
+      },
+    );
+
+    // Slender scaly tarsus (with tiny brass companion ankle ring on right leg)
+    part(
+      `leg_${side}_lower`,
+      `leg_${side}_upper`,
+      [xLeg, 10, zLeg - 0.5],
+      [cx - 3, 2, cz - 3],
+      [cx + 3, 12, cz + 3],
+      (draw) => {
+        draw.rod(
+          [
+            [xLeg, 10.6, zLeg - 0.5, 1.25],
+            [xLeg, 6.2, zLeg, 1.1],
+            [xLeg, 2.6, zLeg + 0.3, 1.2],
+          ],
+          (x, y, z) => {
+            if (side === 'R' && y >= 5 && y <= 6) {
+              return (x + z) % 2 === 0 ? PAL.brassGlint : PAL.brassRing;
+            }
+            return hash3(x, y, z) > 0.55 ? PAL.legLight : PAL.legScale;
+          },
+        );
+      },
+    );
+
+    // Zygodactyl gripping foot: 2 splayed forward toes + 2 splayed backward toes flush at y = 0
+    part(
+      `foot_${side}`,
+      `leg_${side}_lower`,
+      [xLeg, 2, zLeg + 0.3],
+      [cx - 4, 0, cz - 5],
+      [cx + 4, 4, cz + 6],
+      (draw) => {
+        // Central ankle pad at y = 0..2
+        for (let y = 0; y <= 2; y++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            for (let dz = -1; dz <= 1; dz++) {
+              draw.point(cx + dx, y, cz + dz, y === 2 ? PAL.legLight : PAL.legScale);
+            }
+          }
+        }
+        // Two forward splayed toes (inner & outer) flush at y = 0..1 with dark curved claw tips
+        const toes = [
+          // Forward outer toe
+          [[cx + s, 1, cz + 1], [cx + s, 0, cz + 2], [cx + s * 2, 0, cz + 3], [cx + s * 2, 0, cz + 4]],
+          // Forward inner toe
+          [[cx - s, 1, cz + 1], [cx - s, 0, cz + 2], [cx - s, 0, cz + 3], [cx - s, 0, cz + 4]],
+          // Backward outer toe (zygodactyl rear grip)
+          [[cx + s, 1, cz - 1], [cx + s, 0, cz - 2], [cx + s * 2, 0, cz - 3], [cx + s * 2, 0, cz - 4]],
+          // Backward inner toe (zygodactyl rear grip)
+          [[cx - s, 1, cz - 1], [cx - s, 0, cz - 2], [cx - s, 0, cz - 3]],
+        ];
+        for (const toe of toes) {
+          for (let i = 0; i < toe.length; i++) {
+            const [tx, ty, tz] = toe[i];
+            const isClaw = i === toe.length - 1;
+            draw.point(tx, ty, tz, isClaw ? PAL.clawDark : PAL.legScale);
+            if (!isClaw && ty === 0) {
+              draw.point(tx, 1, tz, PAL.legLight);
+            }
+          }
+        }
+      },
+    );
+  }
+
+  const handle = kernel.complete();
+  handle.lodLevel = ctx.lodLevel ?? 0;
+  handle.lodStep = lodStep;
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  const handle = buildParakeetRig(ASSET_ID, ctx);
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const PARAKEET_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
+  id: ASSET_ID,
+  name: '长尾鹦鹉',
+  nameEn: 'Crested Long-Tailed Parakeet',
+  rigCategory: 'avian',
+  voxelSizeMeters: VOXEL_SIZE,
+  packId: PACK_ID,
+  buildRigFn(materials, voxelSize = VOXEL_SIZE) {
+    return buildParakeetRig(ASSET_ID, {
+      lodLevel: 0,
+      voxelSizeMeters: voxelSize,
+      materials,
+    });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      rigHandle.animate(elapsed, animState);
+    }
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ITEM_ID,
+  packId: PACK_ID,
+  name: '长尾鹦鹉',
+  nameEn: 'Crested Long-Tailed Parakeet',
+  lore: '南洋港市与船舱常见的聪慧长尾鹦鹉，翠绿青碧羽衣配明黄羽冠与脸颊橘斑，勾喙灵动、尾羽修长渐变，对趾利爪稳抓枝头，右踝套有精巧黄铜脚环。',
+  category: 'pets',
+  subCategory: 'avian_companion',
+  domain: 'pets',
+  baseClass: 'ArticulatedCreatureSculptBase',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  worldSize: Object.freeze({ w: 0.27, h: 0.41, d: 0.49 }),
+  tags: Object.freeze(['pet', 'companion', 'avian', 'parakeet', 'parrot', 'crested', 'winged', 'zygodactyl']),
+  geometrySpec: Object.freeze({
+    geometryId: `geom_${ASSET_ID}`,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    declaredPrimitives: 112,
+    maxPrimitives: 164,
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'emerald_plumage', 'keratin_beak', 'brass_ring']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
+  }),
+  creatureMeta: Object.freeze({
+    rigCategory: 'avian',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'crested_parakeet',
+  }),
+  motionProfile: MOTION_PROFILE,
+  availableActions: AVAILABLE_ACTIONS,
+  motionFit: MOTION_FIT,
+  polymorphicInstance: PARAKEET_ARCHETYPE_INSTANCE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

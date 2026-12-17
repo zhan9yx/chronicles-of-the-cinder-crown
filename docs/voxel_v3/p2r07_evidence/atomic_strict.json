@@ -1,0 +1,151 @@
+{
+  "wave": "P2R07",
+  "status": "PASS",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c9_fpt_expedition_supply_vault",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_expedition_supply_vault.js",
+      "bytes": 35116,
+      "sha256": "69e76237a36bb8087bd706e82b6d97cbfb22df58999d76b93cbe2b2a132d097f",
+      "lod0": {
+        "vertices": 143528,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 74168,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 162.8,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "control",
+          "door",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 23,
+        "clothParts": 3,
+        "kineticParts": 3
+      },
+      "errors": [],
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_fpt_seafront_grand_tavern",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_seafront_grand_tavern.js",
+      "bytes": 43961,
+      "sha256": "990cb83564f24ec61b5ab0127402cfd816b366482266db305412d7d01c021900",
+      "lod0": {
+        "vertices": 135508,
+        "draws": 9,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 83180,
+        "draws": 9,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 153.99,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 36,
+        "clothParts": 6,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_civic_astral_orrery_alchemical_spire",
+      "modulePath": "src/content/packs/buildings_civic/r18_c1_civic_astral_orrery_alchemical_spire.js",
+      "bytes": 31107,
+      "sha256": "83e29668faf301cefb647ca7c027f724c91f43c49dff340ac0014caf767be2ca",
+      "lod0": {
+        "vertices": 184520,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 173168,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 90.19,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 19,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_civic_ironthorn_bastion_magistrate_ward",
+      "modulePath": "src/content/packs/buildings_civic/r18_c1_civic_ironthorn_bastion_magistrate_ward.js",
+      "bytes": 24363,
+      "sha256": "ce0c1824ed9b524adbca58399e65c8edadc0ace4949d198109ebb0836ec86973",
+      "lod0": {
+        "vertices": 135712,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 68736,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 130.95,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "door",
+          "station",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 2,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon04"
+    }
+  ]
+}

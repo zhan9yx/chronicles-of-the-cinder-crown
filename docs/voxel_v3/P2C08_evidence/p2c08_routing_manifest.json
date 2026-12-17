@@ -1,0 +1,102 @@
+{
+  "wave": "P2C08",
+  "generatedAt": "2026-12-16T17:23:39.499Z",
+  "count": 4,
+  "status": "PASS",
+  "entries": [
+    {
+      "entryId": "c6_feast_mushroom_cheese_fondue_pot",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_mushroom_cheese_fondue_pot.js",
+      "bytes": 17183,
+      "sha256": "2e2714655da30856f17ba3995433064bab204a8a3cd623159b54c973dc7b1d71",
+      "lod0Vertices": 27200,
+      "lod1Vertices": 7372,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 170,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "bowl",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_oak_malt_ale_keg",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_oak_malt_ale_keg.js",
+      "bytes": 13306,
+      "sha256": "1d3152f2a3f81bc454b347c2e4982ec576e319f4b792870a88b8f7ec2d872945",
+      "lod0Vertices": 42700,
+      "lod1Vertices": 12536,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 168,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "supply_barrel",
+          "bottle",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_pan_seared_river_trout",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_pan_seared_river_trout.js",
+      "bytes": 11338,
+      "sha256": "5e97a084e41dc3489c8bb892e957a6161799df45027b4000eb8679ca892fd28c",
+      "lod0Vertices": 19528,
+      "lod1Vertices": 4700,
+      "draws": 2,
+      "bufMinY": 0,
+      "uniqueColors": 68,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "plate",
+          "roast_platter",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_red_braised_wyvern_stew",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_red_braised_wyvern_stew.js",
+      "bytes": 12959,
+      "sha256": "d59154be2a51ba9700d518d2c8ba0eb4e74ecc30c47c16974586978c543524fd",
+      "lod0Vertices": 29748,
+      "lod1Vertices": 7624,
+      "draws": 1,
+      "bufMinY": 0,
+      "uniqueColors": 223,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "bowl",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    }
+  ]
+}

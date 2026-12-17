@@ -1,0 +1,84 @@
+{
+  "wave": "P2C11",
+  "generatedAt": "2026-12-16T17:30:59.352Z",
+  "count": 4,
+  "status": "PASS",
+  "entries": [
+    {
+      "entryId": "c10_frm_thatched_beehive_rack",
+      "modulePath": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/cul_p2_thatched_beehive_rack.js",
+      "bytes": 14222,
+      "sha256": "2150c1189a957b6c271d7d0eefd15c5c55773678325d8fdcae0948792c6bfb6f",
+      "lod0Vertices": 47920,
+      "lod1Vertices": 16376,
+      "draws": 2,
+      "bufMinY": 0,
+      "uniqueColors": 128,
+      "atomic": {
+        "kind": "host",
+        "portCount": 2,
+        "portKinds": [
+          "resource",
+          "surface"
+        ]
+      }
+    },
+    {
+      "entryId": "c10_rdw_peddler_awning_pack_stall",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/cul_p2_peddler_awning_pack_stall.js",
+      "bytes": 16016,
+      "sha256": "dfc738bcfcd3b859aee973a3c4297ef3b69b097529f618599a94b8aa74c7b612",
+      "lod0Vertices": 57204,
+      "lod1Vertices": 20356,
+      "draws": 2,
+      "bufMinY": 0,
+      "uniqueColors": 183,
+      "atomic": {
+        "kind": "host",
+        "portCount": 3,
+        "portKinds": [
+          "counter",
+          "surface"
+        ]
+      }
+    },
+    {
+      "entryId": "c11_sty_locked_empty_bank_casket",
+      "modulePath": "src/content/packs/quests_factions/living_world_story_props_and_clues/cul_p2_locked_empty_bank_casket.js",
+      "bytes": 12349,
+      "sha256": "76f76f2be022a18da3cf0fa0928f7fc4fba19de9f5760dad28bc19906e9a8d1a",
+      "lod0Vertices": 22672,
+      "lod1Vertices": 7516,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 68,
+      "atomic": {
+        "kind": "host",
+        "portCount": 2,
+        "portKinds": [
+          "storage",
+          "clue"
+        ]
+      }
+    },
+    {
+      "entryId": "c11_sty_orphanage_charity_coffer",
+      "modulePath": "src/content/packs/quests_factions/living_world_story_props_and_clues/cul_p2_orphanage_charity_coffer.js",
+      "bytes": 11955,
+      "sha256": "d1eb5b714617af2fd73ce609799a0d874aed49feebcaf6aa71311b8e1e3c71ae",
+      "lod0Vertices": 8244,
+      "lod1Vertices": 3868,
+      "draws": 1,
+      "bufMinY": 0,
+      "uniqueColors": 106,
+      "atomic": {
+        "kind": "host",
+        "portCount": 2,
+        "portKinds": [
+          "storage",
+          "text"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "wave": "P2C01",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c2_dish_feast_greyharbor_seafood_paella_pan",
+      "status": "PASS",
+      "lod0V": 42676,
+      "lod1V": 9904,
+      "draws": 2,
+      "colors": 63,
+      "minY": 0,
+      "size": [
+        0.42,
+        0.12,
+        0.342
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c2_dish_feast_morningstar_truffle_pheasant",
+      "status": "PASS",
+      "lod0V": 34220,
+      "lod1V": 8352,
+      "draws": 3,
+      "colors": 138,
+      "minY": 0,
+      "size": [
+        0.444,
+        0.144,
+        0.282
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c2_dish_feast_steppe_roast_lamb_kumis_tray",
+      "status": "PASS",
+      "lod0V": 36696,
+      "lod1V": 9548,
+      "draws": 3,
+      "colors": 142,
+      "minY": 0,
+      "size": [
+        0.468,
+        0.192,
+        0.312
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c2_dish_ing_deshelled_armor_abalone_tray",
+      "status": "PASS",
+      "lod0V": 29620,
+      "lod1V": 8132,
+      "draws": 2,
+      "colors": 310,
+      "minY": 0,
+      "size": [
+        0.372,
+        0.09,
+        0.288
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

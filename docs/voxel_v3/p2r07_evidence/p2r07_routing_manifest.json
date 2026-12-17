@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2R07",
+  "generatedAt": "2026-12-17T02:03:39.630Z",
+  "entries": [
+    {
+      "id": "c9_fpt_expedition_supply_vault",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_expedition_supply_vault.js",
+      "bytes": 35116,
+      "sha256": "69e76237a36bb8087bd706e82b6d97cbfb22df58999d76b93cbe2b2a132d097f"
+    },
+    {
+      "id": "c9_fpt_seafront_grand_tavern",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_seafront_grand_tavern.js",
+      "bytes": 43961,
+      "sha256": "990cb83564f24ec61b5ab0127402cfd816b366482266db305412d7d01c021900"
+    },
+    {
+      "id": "c1_civic_astral_orrery_alchemical_spire",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_civic/r18_c1_civic_astral_orrery_alchemical_spire.js",
+      "bytes": 31107,
+      "sha256": "83e29668faf301cefb647ca7c027f724c91f43c49dff340ac0014caf767be2ca"
+    },
+    {
+      "id": "c1_civic_ironthorn_bastion_magistrate_ward",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/r18_c1_civic_ironthorn_bastion_magistrate_ward.js",
+      "bytes": 24363,
+      "sha256": "ce0c1824ed9b524adbca58399e65c8edadc0ace4949d198109ebb0836ec86973"
+    }
+  ]
+}

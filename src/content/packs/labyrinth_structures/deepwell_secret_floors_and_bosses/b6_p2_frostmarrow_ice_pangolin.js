@@ -1,0 +1,582 @@
+/**
+ * @file src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/b6_p2_frostmarrow_ice_pangolin.js
+ * S5 Phase 2 (Wave P2F50 / Seat neon02) standalone V3.2 deepwell secret-floor monster module:
+ * `c9_dws_mon_frostmarrow_ice_pangolin` (pack_c9_deepwell_secret_floors_and_bosses).
+ *
+ * Frost-Marrow Ice-Quill Pangolinbeast (large_beast subterranean cryo-armored quadruped) V3.2 sculpt:
+ * - Arched permafrost-armored torso (`spine_0..spine_2`) and hunched neck (`spine_3`) clad in
+ *   overlapping angular frost-crystal armor scales with jagged swept-back glacial ice-quills
+ *   and luminous cyan-white frost-marrow cryo vents along the shoulders and flanks.
+ * - Conical frost-plated pangolin skull (`head`) and tapered lower mandible (`jaw`) sculpted
+ *   via `OralSculpt` (`oral: mouth.meta`) with crystalline snout-horn and cryo-frost tongue.
+ * - Heavy burrowing forelimbs (`leg_{FL,FR}_{upper,lower}`, `paw_{FL,FR}`) armed with oversized
+ *   curved ice-crystal digging foreclaws and stout armored hindlimbs (`leg_{BL,BR}_{upper,lower}`,
+ *   `paw_{BL,BR}`), all planted strictly flush at `y = 0`.
+ * - Heavy curling 4-segment frost-armored pangolin tail (`tail_0..tail_3`) with angular ice
+ *   shingle plates, glowing marrow seams, lateral ice-blades, and seamless `loftSocketPlug` overlaps.
+ * - Calibrated `JointConstraints`, `motionFit` (`preset: 'heavy'`), dual LOD (`LOD0` / `LOD1`),
+ *   and full burrowing/ice-ramming action support.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ITEM_ID = 'c9_dws_mon_frostmarrow_ice_pangolin';
+export const PACK_ID = 'pack_c9_deepwell_secret_floors_and_bosses';
+export const VOXEL_SIZE_M = 0.036;
+
+export const availableActions = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'prowl',
+  'backstep',
+  'roar',
+  'attack',
+  'special',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_tail_sweep',
+  'attack_charge',
+  'attack_stomp',
+  'attack_breath',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+export const motionProfile = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'forage',
+  strideHz: 1.12,
+  tailLag: 0.72,
+  sway: 0.11,
+  lateral: 0.025,
+  counter: 0.08,
+  crestLag: 0.28,
+  breathHz: 0.42,
+  breath: 0.012,
+  curiosity: 0.16,
+  jawOpen: 0.54,
+  windup: 0.42,
+  strike: 0.16,
+  recovery: 0.46,
+  availableActions,
+});
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+// Armored frost-burrower paws: paw pivots at y = 3 voxels, soles & ice-digging claws flush at y = 0.
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'heavy',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE_M, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE_M, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE_M, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE_M, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const FROST_PANGO_JOINT_LIMITS = Object.freeze({
+  spine_0: jointLimits('spine_0', false, { rx: [-0.14, 0.24], ry: [-0.16, 0.16], rz: [-0.10, 0.10], bend: 0.26 }),
+  spine_1: jointLimits('spine_1', false, { rx: [-0.16, 0.28], ry: [-0.18, 0.18], rz: [-0.12, 0.12], bend: 0.30 }),
+  spine_2: jointLimits('spine_2', false, { rx: [-0.18, 0.28], ry: [-0.20, 0.20], rz: [-0.12, 0.12], bend: 0.30 }),
+  spine_3: jointLimits('spine_3', false, { rx: [-0.30, 0.34], ry: [-0.34, 0.34], rz: [-0.18, 0.18], bend: 0.38 }),
+  head: jointLimits('head', false, { rx: [-0.34, 0.34], ry: [-0.40, 0.40], rz: [-0.20, 0.20], bend: 0.42 }),
+  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.66], ry: [-0.03, 0.03], rz: [-0.03, 0.03], bend: 0.66 }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.66, 0.62], ry: [-0.26, 0.26], rz: [-0.24, 0.30], bend: 0.70 }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.74, 0.38], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.76 }),
+  paw_FL: jointLimits('paw_FL', false, { rx: [-0.44, 0.44], ry: [-0.20, 0.20], rz: [-0.18, 0.18], bend: 0.46 }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.66, 0.62], ry: [-0.26, 0.26], rz: [-0.30, 0.24], bend: 0.70 }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.74, 0.38], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.76 }),
+  paw_FR: jointLimits('paw_FR', false, { rx: [-0.44, 0.44], ry: [-0.20, 0.20], rz: [-0.18, 0.18], bend: 0.46 }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.62, 0.58], ry: [-0.24, 0.24], rz: [-0.22, 0.28], bend: 0.66 }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.70, 0.36], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.72 }),
+  paw_BL: jointLimits('paw_BL', false, { rx: [-0.42, 0.42], ry: [-0.20, 0.20], rz: [-0.18, 0.18], bend: 0.44 }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.62, 0.58], ry: [-0.24, 0.24], rz: [-0.28, 0.22], bend: 0.66 }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.70, 0.36], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.72 }),
+  paw_BR: jointLimits('paw_BR', false, { rx: [-0.42, 0.42], ry: [-0.20, 0.20], rz: [-0.18, 0.18], bend: 0.44 }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.24, 0.28], ry: [-0.38, 0.38], rz: [-0.18, 0.18], bend: 0.42 }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.28, 0.32], ry: [-0.46, 0.46], rz: [-0.22, 0.22], bend: 0.50 }),
+  tail_2: jointLimits('tail_2', false, { rx: [-0.34, 0.36], ry: [-0.54, 0.54], rz: [-0.26, 0.26], bend: 0.58 }),
+  tail_3: jointLimits('tail_3', false, { rx: [-0.38, 0.40], ry: [-0.62, 0.62], rz: [-0.28, 0.28], bend: 0.66 }),
+});
+
+// MPAL_FROST_PANGOLIN exact palette from secretMonsterAndRelicSpecs.js.
+const PAL = Object.freeze({
+  PERMA_ABYSS: 0x1f2b38,
+  PERMA_DARK: 0x2f4154,
+  STEEL_DARK: 0x425b73,
+  STEEL_MID: 0x587894,
+  STEEL_LIGHT: 0x7394b0,
+  ICE_MID: 0x91b3cf,
+  ICE_PALE: 0xb5cfe6,
+  MARROW_CYAN: 0x4cc4f0,
+  MARROW_GLOW: 0x85e3ff,
+  FROST_BRIGHT: 0xc7f6ff,
+  RIME_WHITE: 0xffffff,
+  GUM: 0x2f4154,
+  PALATE: 0x1f2b38,
+  TONGUE: 0x85e3ff,
+});
+
+// Continuous axial profile from heavy curling armored tail (z = -56) through arched back to pointed snout (z = 52).
+const FROST_PROFILE = axialProfile([
+  [-56, 12.6, 2.2, 1.7],
+  [-46, 12.2, 4.2, 3.0],
+  [-34, 13.0, 6.4, 4.4],
+  [-22, 14.4, 8.4, 5.8],
+  [-10, 16.0, 10.2, 7.4],
+  [0, 18.0, 11.6, 9.0],
+  [10, 19.4, 12.4, 10.0],
+  [20, 18.4, 11.4, 9.0],
+  [28, 16.6, 9.0, 7.2],
+  [35, 15.8, 6.6, 5.4],
+  [41, 15.4, 5.4, 4.4],
+  [46, 14.8, 3.8, 3.2],
+  [50, 14.0, 2.3, 2.0],
+  [52, 13.6, 1.4, 1.2],
+]);
+
+function shadeFrostArmor(x, y, z) {
+  const [cy, rx, ry] = FROST_PROFILE(z);
+  const nx = rx > 0.01 ? Math.abs(x) / rx : 0;
+  const ny = ry > 0.01 ? (y - cy) / ry : 0;
+  if (ny < -0.45 && nx < 0.72) {
+    return Math.floor(z) % 3 === 0 ? PAL.PERMA_DARK : PAL.STEEL_DARK;
+  }
+  // Angular imbricated frost-crystal shingle scale pattern
+  const row = Math.floor(z / 4);
+  const phaseX = x + (row % 2 === 0 ? 0 : 2.5);
+  const localZ = ((z % 4) + 4) % 4;
+  const localX = ((phaseX % 5) + 5) % 5;
+  const isEdge = localZ === 0 || Math.abs(localX - 2.5) > 2.0;
+  if (isEdge) {
+    return ny > 0.30 ? PAL.FROST_BRIGHT : PAL.ICE_PALE;
+  }
+  if (localZ === 3) {
+    return PAL.PERMA_ABYSS;
+  }
+  if (ny > 0.52) {
+    return localZ === 1 ? PAL.ICE_MID : PAL.STEEL_LIGHT;
+  }
+  return localZ === 1 ? PAL.STEEL_MID : PAL.STEEL_DARK;
+}
+
+function drawFrostQuillArmor(draw, zStart, zEnd, step, scale, withMarrowVents) {
+  for (let z = zStart; z <= zEnd; z += step) {
+    const [cy, rx, ry] = FROST_PROFILE(z);
+    // Tall angular dorsal ice-quill swept backward
+    const baseY = cy + ry * 0.88;
+    const tipY = baseY + 4.4 * scale;
+    const tipZ = z - 2.8 * scale;
+    draw.rod(
+      [
+        [0, baseY - 0.6, z + 0.8, 1.7 * scale],
+        [0, baseY + 2.0 * scale, z - 1.0 * scale, 1.1 * scale],
+        [0, tipY, tipZ, 0.50 * scale],
+      ],
+      (x, y) => (y > baseY + 2.5 * scale ? PAL.FROST_BRIGHT : PAL.ICE_MID)
+    );
+    draw.point(0, Math.round(tipY), Math.round(tipZ), PAL.RIME_WHITE);
+
+    // Paired angular flank ice-quills & recessed glowing frost-marrow cryo vents
+    for (const side of [-1, 1]) {
+      const fx = side * rx * 0.60;
+      const fy = cy + ry * 0.54;
+      draw.rod(
+        [
+          [fx, fy, z + 0.6, 1.45 * scale],
+          [fx + side * 2.0 * scale, fy + 2.0 * scale, z - 2.4 * scale, 0.78 * scale],
+        ],
+        PAL.ICE_PALE
+      );
+      draw.point(
+        Math.round(fx + side * 2.1 * scale),
+        Math.round(fy + 2.1 * scale),
+        Math.round(z - 2.6 * scale),
+        PAL.RIME_WHITE
+      );
+
+      // Glowing frost-marrow vent slit tucked beneath the angular shoulder/flank plates
+      if (withMarrowVents) {
+        const vx = Math.round(side * rx * 0.82);
+        const vy = Math.round(cy + ry * 0.16);
+        draw.point(vx, vy, z, PAL.MARROW_CYAN);
+        draw.point(vx, vy, z + 1, PAL.MARROW_GLOW);
+        draw.point(vx, vy + 1, z, PAL.RIME_WHITE);
+      }
+
+      // Lower-flank angular frost-blade scale
+      const lx = side * rx * 0.94;
+      const ly = cy + ry * 0.02;
+      draw.rod(
+        [
+          [lx, ly, z + 0.5, 1.15 * scale],
+          [lx + side * 1.6 * scale, ly - 0.3, z - 1.8 * scale, 0.65 * scale],
+        ],
+        PAL.STEEL_LIGHT
+      );
+      draw.point(
+        Math.round(lx + side * 1.7 * scale),
+        Math.round(ly - 0.3),
+        Math.round(z - 2.0 * scale),
+        PAL.FROST_BRIGHT
+      );
+    }
+  }
+}
+
+function drawLimbUpper(draw, hip, knee, isFront) {
+  const mid = [
+    (hip[0] + knee[0]) * 0.5 + Math.sign(hip[0]) * 0.8,
+    (hip[1] + knee[1]) * 0.5 + 0.4,
+    (hip[2] + knee[2]) * 0.5 + (isFront ? 0.6 : -0.5),
+  ];
+  draw.rod(
+    [
+      [hip[0], hip[1], hip[2], isFront ? 4.4 : 4.6],
+      [mid[0], mid[1], mid[2], isFront ? 3.8 : 4.0],
+      [knee[0], knee[1], knee[2], isFront ? 3.2 : 3.2],
+    ],
+    PAL.STEEL_DARK
+  );
+  // Angular frost-plated shoulder/thigh shield + marrow glow seam
+  draw.rod(
+    [
+      [hip[0] + Math.sign(hip[0]) * 1.6, hip[1] + 0.8, hip[2] + 0.4, 2.3],
+      [mid[0] + Math.sign(hip[0]) * 1.5, mid[1] + 0.4, mid[2] - 0.6, 1.8],
+    ],
+    PAL.ICE_MID
+  );
+  draw.point(Math.round(hip[0] + Math.sign(hip[0]) * 2.4), Math.round(hip[1]), Math.round(hip[2]), PAL.MARROW_GLOW);
+}
+
+function drawLimbLower(draw, knee, ankle, isFront) {
+  const mid = [
+    (knee[0] + ankle[0]) * 0.5,
+    (knee[1] + ankle[1]) * 0.5,
+    (knee[2] + ankle[2]) * 0.5 + (isFront ? 0.8 : -0.3),
+  ];
+  draw.rod(
+    [
+      [knee[0], knee[1] + 0.8, knee[2], isFront ? 3.2 : 3.2],
+      [mid[0], mid[1], mid[2], isFront ? 2.8 : 2.6],
+      [ankle[0], ankle[1] + 0.4, ankle[2], isFront ? 2.5 : 2.3],
+    ],
+    PAL.STEEL_MID
+  );
+  // Ice-quill forearm spur
+  draw.rod(
+    [
+      [knee[0] + Math.sign(knee[0]) * 1.3, knee[1] - 0.2, knee[2] - 0.8, 1.3],
+      [mid[0] + Math.sign(knee[0]) * 1.3, mid[1] - 0.4, mid[2] - 1.2, 0.9],
+    ],
+    PAL.FROST_BRIGHT
+  );
+}
+
+function drawFrostDiggingPaw(draw, ankle, side, isFront) {
+  const ax = ankle[0];
+  const az = ankle[2];
+  draw.rod(
+    [
+      [ax, 2.6, az - 0.8, 2.6],
+      [ax, 1.5, az + 1.0, 2.7],
+      [ax, 1.1, az + 2.4, 2.2],
+    ],
+    PAL.PERMA_DARK
+  );
+  // Broad flat sole strictly flush at y = 0..1
+  for (let dx = -2; dx <= 2; dx++) {
+    for (let dz = -1; dz <= 3; dz++) {
+      if (dx * dx + (dz - 1) * (dz - 1) <= 6) {
+        draw.point(Math.round(ax + dx), 0, Math.round(az + dz), PAL.PERMA_ABYSS);
+        draw.point(Math.round(ax + dx), 1, Math.round(az + dz), PAL.STEEL_DARK);
+      }
+    }
+  }
+  // Three massive curved glacial ice-excavating claws (extra-long on foreclaws)
+  const clawReach = isFront ? 6.0 : 3.6;
+  const toeX = [-2.0 * side, 0.0, 2.0 * side];
+  for (let i = 0; i < toeX.length; i++) {
+    const tx = toeX[i];
+    const len = i === 1 ? clawReach + 1.0 : clawReach;
+    draw.rod(
+      [
+        [ax + tx * 0.7, 1.6, az + 2.0, 1.15],
+        [ax + tx * 0.9, 1.2, az + 2.0 + len * 0.55, 0.85],
+        [ax + tx * 1.0, 0.4, az + 2.0 + len, 0.50],
+      ],
+      isFront ? PAL.MARROW_GLOW : PAL.ICE_PALE
+    );
+    draw.point(Math.round(ax + tx), 0, Math.round(az + 2.0 + len + 0.5), PAL.RIME_WHITE);
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const hinge = [0, 14.2, 39];
+  const mouth = oralSculpt(FROST_PROFILE, {
+    hinge,
+    lip: (z) => 14.6 - Math.max(0, z - 39) * 0.11,
+    tip: 51.5,
+    baleen: false,
+    skin: shadeFrostArmor,
+    gum: PAL.GUM,
+    palate: PAL.PALATE,
+    tongue: PAL.TONGUE,
+  });
+
+  const plugS1 = loftSocketPlug(FROST_PROFILE, 0, -1, 0.34, 3);
+  const plugS2 = loftSocketPlug(FROST_PROFILE, 14, -1, 0.34, 3);
+  const plugS3 = loftSocketPlug(FROST_PROFILE, 26, -1, 0.36, 3);
+  const plugHead = loftSocketPlug(FROST_PROFILE, 36, -1, 0.38, 3);
+  const plugT0 = loftSocketPlug(FROST_PROFILE, -10, 1, 0.36, 3);
+  const plugT1 = loftSocketPlug(FROST_PROFILE, -22, 1, 0.38, 3);
+  const plugT2 = loftSocketPlug(FROST_PROFILE, -34, 1, 0.40, 3);
+  const plugT3 = loftSocketPlug(FROST_PROFILE, -46, 1, 0.42, 3);
+
+  const model = rig(ITEM_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
+    oral: mouth.meta,
+    limits: FROST_PANGO_JOINT_LIMITS,
+    motionProfile,
+    motionFit,
+    availableActions,
+    lodStep: 2,
+  });
+
+  const part = sculptor(model);
+
+  // --- FROST-QUILL ARMORED TORSO & NECK (spine_0..spine_3) ---
+  part('spine_0', 'root', [0, 16, -5], [-15, 7, -14], [15, 32, 4], (draw) => {
+    draw.loft(FROST_PROFILE, -10, 0, shadeFrostArmor);
+    drawFrostQuillArmor(draw, -9, -1, 4, 1.05, true);
+  });
+
+  part('spine_1', 'spine_0', [0, 18, 0], [-16, 7, -4], [16, 37, 18], (draw) => {
+    plugS1.draw(draw.loft, PAL.PERMA_ABYSS);
+    draw.loft(FROST_PROFILE, 0, 14, shadeFrostArmor);
+    drawFrostQuillArmor(draw, 1, 13, 4, 1.25, true);
+  });
+
+  part('spine_2', 'spine_1', [0, 18, 14], [-16, 7, 10], [16, 36, 30], (draw) => {
+    plugS2.draw(draw.loft, PAL.PERMA_ABYSS);
+    draw.loft(FROST_PROFILE, 14, 26, shadeFrostArmor);
+    drawFrostQuillArmor(draw, 15, 25, 4, 1.18, true);
+  });
+
+  part('spine_3', 'spine_2', [0, 16.5, 26], [-11, 8, 22], [11, 29, 39], (draw) => {
+    plugS3.draw(draw.loft, PAL.PERMA_ABYSS);
+    draw.loft(FROST_PROFILE, 26, 36, shadeFrostArmor);
+    drawFrostQuillArmor(draw, 27, 35, 4, 0.90, false);
+  });
+
+  // --- CONICAL FROST-PLATED SKULL & CRYO ORAL SCULPT (head, jaw) ---
+  part('head', 'spine_3', [0, 15.6, 36], [-9, 9, 32], [9, 26, 54], (draw) => {
+    plugHead.draw(draw.loft, PAL.PERMA_ABYSS);
+    draw.loft(FROST_PROFILE, 36, 52, mouth.upper);
+    mouth.condyle(draw);
+    // Angular glacial cranial crest & snout ice-horn
+    draw.rod(
+      [
+        [0, 20.0, 37.5, 2.0],
+        [0, 19.0, 43.0, 1.6],
+        [0, 17.2, 48.0, 1.2],
+        [0, 15.6, 51.5, 0.75],
+      ],
+      PAL.ICE_PALE
+    );
+    draw.point(0, 16, 52, PAL.RIME_WHITE);
+    for (const side of [-1, 1]) {
+      draw.rod(
+        [
+          [side * 4.4, 18.4, 39.0, 1.3],
+          [side * 6.2, 20.2, 35.8, 0.80],
+        ],
+        PAL.FROST_BRIGHT
+      );
+      draw.point(side * 4, 17, 43, PAL.MARROW_GLOW);
+      draw.point(side * 5, 17, 44, PAL.RIME_WHITE);
+    }
+  });
+
+  part('jaw', 'head', hinge, [-6, 9, 38], [6, 18, 59], (draw) => {
+    draw.loft(FROST_PROFILE, 39, 52, mouth.lower);
+    // Projecting frost-marrow cryo tongue
+    draw.rod(
+      [
+        [0, 13.6, 46.0, 0.8],
+        [0, 13.3, 52.5, 0.65],
+        [0, 12.6, 57.0, 0.45],
+      ],
+      PAL.TONGUE
+    );
+  });
+
+  // --- FOUR FROST-BURROWING LIMBS (FL, FR, BL, BR) ---
+  const limbSpecs = [
+    { id: 'FL', parent: 'spine_2', side: 1, hip: [9.8, 15.6, 20.5], knee: [11.6, 9.2, 22.0], ankle: [11.4, 3, 24.0], front: true },
+    { id: 'FR', parent: 'spine_2', side: -1, hip: [-9.8, 15.6, 20.5], knee: [-11.6, 9.2, 22.0], ankle: [-11.4, 3, 24.0], front: true },
+    { id: 'BL', parent: 'spine_0', side: 1, hip: [9.6, 15.2, -3.5], knee: [11.4, 9.0, -5.5], ankle: [11.2, 3, -3.5], front: false },
+    { id: 'BR', parent: 'spine_0', side: -1, hip: [-9.6, 15.2, -3.5], knee: [-11.4, 9.0, -5.5], ankle: [-11.2, 3, -3.5], front: false },
+  ];
+
+  for (const l of limbSpecs) {
+    const xMin = Math.floor(Math.min(l.hip[0], l.knee[0], l.ankle[0]) - 6);
+    const xMax = Math.ceil(Math.max(l.hip[0], l.knee[0], l.ankle[0]) + 6);
+    const zMin = Math.floor(Math.min(l.hip[2], l.knee[2], l.ankle[2]) - 6);
+    const zMax = Math.ceil(Math.max(l.hip[2], l.knee[2], l.ankle[2]) + (l.front ? 12 : 9));
+
+    part(`leg_${l.id}_upper`, l.parent, l.hip, [xMin, 5, zMin], [xMax, 22, zMax], (draw) => {
+      drawLimbUpper(draw, l.hip, l.knee, l.front);
+    });
+    part(`leg_${l.id}_lower`, `leg_${l.id}_upper`, l.knee, [xMin, 1, zMin], [xMax, 14, zMax], (draw) => {
+      drawLimbLower(draw, l.knee, l.ankle, l.front);
+    });
+    part(`paw_${l.id}`, `leg_${l.id}_lower`, l.ankle, [xMin, 0, zMin], [xMax, 6, zMax], (draw) => {
+      drawFrostDiggingPaw(draw, l.ankle, l.side, l.front);
+    });
+  }
+
+  // --- FOUR-SEGMENT HEAVY CURLING FROST-ARMORED TAIL (tail_0..tail_3) ---
+  const tailSegments = [
+    { name: 'tail_0', parent: 'spine_0', pivot: [0, 15.5, -10], z0: -22, z1: -10, plug: plugT0, scale: 1.00, vents: true },
+    { name: 'tail_1', parent: 'tail_0', pivot: [0, 14.0, -22], z0: -34, z1: -22, plug: plugT1, scale: 0.85, vents: true },
+    { name: 'tail_2', parent: 'tail_1', pivot: [0, 12.8, -34], z0: -46, z1: -34, plug: plugT2, scale: 0.70, vents: false },
+    { name: 'tail_3', parent: 'tail_2', pivot: [0, 12.2, -46], z0: -56, z1: -46, plug: plugT3, scale: 0.55, vents: false },
+  ];
+
+  for (const seg of tailSegments) {
+    part(seg.name, seg.parent, seg.pivot, [-12, 6, seg.z0 - 5], [12, 28, seg.z1 + 4], (draw) => {
+      seg.plug.draw(draw.loft, PAL.PERMA_ABYSS);
+      draw.loft(FROST_PROFILE, seg.z0, seg.z1, shadeFrostArmor);
+      drawFrostQuillArmor(draw, seg.z0 + 2, seg.z1 - 1, 4, seg.scale, seg.vents);
+      if (seg.name === 'tail_3') {
+        // Curling crystalline frost-ram blade tip
+        draw.rod(
+          [
+            [0, 12.6, -52, 2.0],
+            [0, 13.8, -56, 1.5],
+            [0, 15.2, -59, 0.85],
+          ],
+          PAL.MARROW_GLOW
+        );
+        draw.point(0, 16, -59, PAL.RIME_WHITE);
+      }
+    });
+  }
+
+  const handle = model.complete();
+  handle.availableActions = availableActions;
+  handle.groundOffsetY = 0;
+
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    ctx.scope.onDispose(() => dispose());
+  }
+
+  return handle;
+}
+
+export function build(opts = {}) {
+  return buildVisual(opts);
+}
+
+export class FrostmarrowIcePangolinAsset extends IsekaiMonsterEcologyArchetypeBase {
+  constructor() {
+    super({
+      id: ITEM_ID,
+      packId: PACK_ID,
+      name: '寒髓冰穿山兽',
+      nameEn: 'Frost-Marrow Ice-Quill Pangolinbeast',
+      lore: '潜行于深层冻土冰脉的披甲掘地兽，周身叠生凝结寒霜的棱角冰鳞，受惊蜷缩冲撞可撞碎厚重冰墙。',
+      ecosystemBiome: 'permafrost_cryo_vein',
+      threatTier: 'B',
+      rigCategory: 'quadruped_armored',
+      sizeTier: 'large_beast',
+      voxelSizeMeters: VOXEL_SIZE_M,
+      dietCategory: 'omnivore',
+      trophicTier: 3,
+      circadianHabit: 'subterranean_aseasonal',
+      weaknessTag: 'fire_bludgeoning',
+      rarityTier: 3,
+      climateTags: ['subterranean', 'cryo_permafrost'],
+      tags: ['labyrinth_structures', 'c9_secret_monster', 'ice_pangolin', 'frost_burrower'],
+      availableActions,
+      motionProfile,
+      motionFit,
+      surfaceCraftTier: MASTER,
+      contractVersion: CONTRACT_VERSION,
+      canonicalUnits: CANONICAL_UNITS,
+      canonicalCoordinates: CANONICAL_COORDINATES,
+    });
+  }
+
+  buildVisual(opts = {}) {
+    return buildVisual(opts);
+  }
+}
+
+export function createInstance() {
+  return new FrostmarrowIcePangolinAsset();
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ITEM_ID,
+  packId: PACK_ID,
+  name: '寒髓冰穿山兽',
+  nameEn: 'Frost-Marrow Ice-Quill Pangolinbeast',
+  domain: 'labyrinth_structures',
+  ecosystemBiome: 'permafrost_cryo_vein',
+  threatTier: 'B',
+  rigCategory: 'quadruped_armored',
+  sizeTier: 'large_beast',
+  voxelSizeMeters: VOXEL_SIZE_M,
+  availableActions,
+  motionProfile,
+  motionFit,
+  buildVisual,
+  build,
+  createInstance,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

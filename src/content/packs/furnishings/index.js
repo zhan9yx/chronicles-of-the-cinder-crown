@@ -23,6 +23,24 @@ import {
   buildFurnishingVisualHandle,
   instantiateFurnishingMeshData,
 } from './voxelFurnishingMesher.js';
+import { applyPhase2Pack } from '../phase2Wire.js';
+import * as _p2Mod0 from './at4_p2_c1_furn_apothecary_herb_drawer_cabinet.js';
+import * as _p2Mod1 from './at4_p2_c1_furn_ironwood_riveted_bar_counter.js';
+import * as _p2Mod2 from './at4_p2_c1_furn_mithril_clasped_camphor_chest.js';
+import * as _p2Mod3 from './at4_p2_c1_furn_oak_abacus_shop_counter.js';
+import * as _p2Mod4 from './at4_p2_c1_furn_octagonal_oak_ale_cask_rack.js';
+import * as _p2Mod5 from './at4_p2_c1_furn_tiered_curio_display_shelf.js';
+import * as _p2Mod6 from './at4_p2_c1_furn_trestle_feast_dining_table.js';
+import * as _p2Mod7 from './at4_p2_c5_furn_apothecary_rafter_herb_drying_frame.js';
+import * as _p2Mod8 from './at4_p2_c5_furn_bakery_tiered_pastry_cooling_rack.js';
+import * as _p2Mod9 from './at4_p2_c5_furn_entryway_cloak_lantern_boot_bench.js';
+import * as _p2Mod10 from './at4_p2_c5_furn_guild_abacus_ledger_teller_counter.js';
+import * as _p2Mod11 from './at4_p2_c5_furn_heraldic_tapestry_polearm_rack.js';
+import * as _p2Mod12 from './at4_p2_c5_furn_kitchen_hanging_copper_pans_hutch.js';
+import * as _p2Mod13 from './at4_p2_c5_furn_larder_waxed_cheese_cured_ham_rack.js';
+import * as _p2Mod14 from './at4_p2_c5_furn_navigator_octagonal_globe_chart_chest.js';
+import * as _p2Mod15 from './at4_p2_c5_furn_scholar_bookcase_scattered_scrolls.js';
+import * as _p2Mod16 from './at4_p2_c5_furn_tavern_double_cask_tankard_rack.js';
 
 export const NINE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -2197,7 +2215,7 @@ for (let i = 0; i < FURNISHING_SLOT_TYPES.length; i += 1) {
   }
 }
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c1_furnishings_interior_fixtures',
   packVersion: '1.0.0',
@@ -2227,5 +2245,26 @@ export const pack = Object.freeze({
   },
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c1_furn_apothecary_herb_drawer_cabinet: Object.freeze({ mod: _p2Mod0, vs: 0.016, span: Object.freeze([96, 128, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.728, y: 0.0, z: -0.328 }), max: Object.freeze({ x: 0.728, y: 1.984, z: 0.328 }) }) }),
+  c1_furn_ironwood_riveted_bar_counter: Object.freeze({ mod: _p2Mod1, vs: 0.018, span: Object.freeze([128, 66, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -1.017, y: 0.0, z: -0.351 }), max: Object.freeze({ x: 1.017, y: 1.116, z: 0.351 }) }) }),
+  c1_furn_mithril_clasped_camphor_chest: Object.freeze({ mod: _p2Mod2, vs: 0.015, span: Object.freeze([96, 54, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.6675, y: 0.0, z: -0.3225 }), max: Object.freeze({ x: 0.6675, y: 0.795, z: 0.3225 }) }) }),
+  c1_furn_oak_abacus_shop_counter: Object.freeze({ mod: _p2Mod3, vs: 0.016, span: Object.freeze([134, 68, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -1.0, y: 0.0, z: -0.344 }), max: Object.freeze({ x: 1.0, y: 0.992, z: 0.344 }) }) }),
+  c1_furn_octagonal_oak_ale_cask_rack: Object.freeze({ mod: _p2Mod4, vs: 0.016, span: Object.freeze([76, 96, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -0.536, y: 0.0, z: -0.536 }), max: Object.freeze({ x: 0.536, y: 1.536, z: 0.536 }) }) }),
+  c1_furn_tiered_curio_display_shelf: Object.freeze({ mod: _p2Mod5, vs: 0.016, span: Object.freeze([90, 128, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.696, y: 0.0, z: -0.28 }), max: Object.freeze({ x: 0.696, y: 2.016, z: 0.28 }) }) }),
+  c1_furn_trestle_feast_dining_table: Object.freeze({ mod: _p2Mod6, vs: 0.016, span: Object.freeze([136, 54, 68]), bounds: Object.freeze({ min: Object.freeze({ x: -1.0, y: 0.0, z: -0.456 }), max: Object.freeze({ x: 1.0, y: 0.832, z: 0.456 }) }) }),
+  c5_furn_apothecary_rafter_herb_drying_frame: Object.freeze({ mod: _p2Mod7, vs: 0.015, span: Object.freeze([96, 128, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.6825, y: 0.0, z: -0.2625 }), max: Object.freeze({ x: 0.6825, y: 1.905, z: 0.2625 }) }) }),
+  c5_furn_bakery_tiered_pastry_cooling_rack: Object.freeze({ mod: _p2Mod8, vs: 0.017, span: Object.freeze([84, 108, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -0.6035, y: 0.0, z: -0.238 }), max: Object.freeze({ x: 0.6035, y: 1.836, z: 0.238 }) }) }),
+  c5_furn_entryway_cloak_lantern_boot_bench: Object.freeze({ mod: _p2Mod9, vs: 0.016, span: Object.freeze([90, 128, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.68, y: 0.0, z: -0.296 }), max: Object.freeze({ x: 0.68, y: 1.984, z: 0.296 }) }) }),
+  c5_furn_guild_abacus_ledger_teller_counter: Object.freeze({ mod: _p2Mod10, vs: 0.019, span: Object.freeze([114, 92, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -1.0355, y: 0.0, z: -0.3325 }), max: Object.freeze({ x: 1.0355, y: 1.748, z: 0.3325 }) }) }),
+  c5_furn_heraldic_tapestry_polearm_rack: Object.freeze({ mod: _p2Mod11, vs: 0.016, span: Object.freeze([90, 128, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.648, y: 0.0, z: -0.248 }), max: Object.freeze({ x: 0.648, y: 2.032, z: 0.248 }) }) }),
+  c5_furn_kitchen_hanging_copper_pans_hutch: Object.freeze({ mod: _p2Mod12, vs: 0.016, span: Object.freeze([132, 122, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.968, y: 0.0, z: -0.304 }), max: Object.freeze({ x: 0.968, y: 1.936, z: 0.304 }) }) }),
+  c5_furn_larder_waxed_cheese_cured_ham_rack: Object.freeze({ mod: _p2Mod13, vs: 0.016, span: Object.freeze([90, 118, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.664, y: 0.0, z: -0.248 }), max: Object.freeze({ x: 0.664, y: 1.84, z: 0.248 }) }) }),
+  c5_furn_navigator_octagonal_globe_chart_chest: Object.freeze({ mod: _p2Mod14, vs: 0.016, span: Object.freeze([76, 84, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -0.536, y: 0.0, z: -0.536 }), max: Object.freeze({ x: 0.536, y: 1.328, z: 0.536 }) }) }),
+  c5_furn_scholar_bookcase_scattered_scrolls: Object.freeze({ mod: _p2Mod15, vs: 0.016, span: Object.freeze([132, 136, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -1.0, y: 0.0, z: -0.312 }), max: Object.freeze({ x: 1.0, y: 2.176, z: 0.312 }) }) }),
+  c5_furn_tavern_double_cask_tankard_rack: Object.freeze({ mod: _p2Mod16, vs: 0.016, span: Object.freeze([96, 122, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.712, y: 0.0, z: -0.32 }), max: Object.freeze({ x: 0.712, y: 1.936, z: 0.32 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

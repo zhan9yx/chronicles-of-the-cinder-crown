@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2R04",
+  "generatedAt": "2026-12-17T02:03:18.092Z",
+  "entries": [
+    {
+      "id": "c5_prem_indigo_loom_silk_dyeworks",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/premises/r18_c5_prem_indigo_loom_silk_dyeworks.js",
+      "bytes": 30540,
+      "sha256": "793aefc8c1c120350221296859de6bba0870ef5520cecd9fb17adee2d8825785"
+    },
+    {
+      "id": "c5_prem_sunlit_bay_florist_conservatory",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/premises/r18_c5_prem_sunlit_bay_florist_conservatory.js",
+      "bytes": 25266,
+      "sha256": "c569ff0f7546237f155f250355811ac50bc212d4b12e600b0c09f84301f069bd"
+    },
+    {
+      "id": "c1_prem_astral_vellum_scriptorium_shop",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/premises/r18_c1_prem_astral_vellum_scriptorium_shop.js",
+      "bytes": 23533,
+      "sha256": "462fc3b5ae7158429dfefe2f4b269334d58349f65fb03216b17c80b1eb650409"
+    },
+    {
+      "id": "c6_guild_carpenter_sawmill_yard",
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/r18_c6_guild_carpenter_sawmill_yard.js",
+      "bytes": 31672,
+      "sha256": "79da5a818c4497f420e9657ed5ae97b68ac2f387f64c578ca1cc61d2417fec85"
+    }
+  ]
+}

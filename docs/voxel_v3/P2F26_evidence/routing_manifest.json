@@ -1,0 +1,31 @@
+{
+  "session": "S5_PHASE2",
+  "wave": "P2F26",
+  "baseCommit": "f69eefe",
+  "entries": [
+    {
+      "id": "c7_life_mottled_swimming_crab",
+      "packId": "pack_c7_seasonal_crops_orchards_fish",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/flora/seasonal_crops_orchards_fish/b6_p2_mottled_swimming_crab.js"
+    },
+    {
+      "id": "c7_life_redspot_brook_trout",
+      "packId": "pack_c7_seasonal_crops_orchards_fish",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/flora/seasonal_crops_orchards_fish/b6_p2_redspot_brook_trout.js"
+    },
+    {
+      "id": "c7_life_silverbelly_sea_bass",
+      "packId": "pack_c7_seasonal_crops_orchards_fish",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/flora/seasonal_crops_orchards_fish/b6_p2_silverbelly_sea_bass.js"
+    },
+    {
+      "id": "c7_life_silverscale_minnow",
+      "packId": "pack_c7_seasonal_crops_orchards_fish",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/flora/seasonal_crops_orchards_fish/b6_p2_silverscale_minnow.js"
+    }
+  ]
+}

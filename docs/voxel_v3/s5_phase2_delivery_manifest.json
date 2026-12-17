@@ -1,0 +1,482 @@
+{
+  "session": "S5_PHASE2",
+  "waves": [
+    {
+      "id": "P2F01",
+      "ids": [
+        "cfam_goblin_elite_hierarchy",
+        "c5_fau_forest_spotted_deer",
+        "c2_mon_colonial_living_plate_armor",
+        "c2_mon_treasure_chest_hermit_mimic"
+      ]
+    },
+    {
+      "id": "P2F02",
+      "ids": [
+        "c2_mon_sporelight_walking_myconid_guard",
+        "c6_mnt_dapple_saddle_horse",
+        "c8_rnch_banded_wash_raccoon",
+        "c6_mhe_part_mossback_bear"
+      ]
+    },
+    {
+      "id": "P2F03",
+      "ids": [
+        "c6_mnt_short_leg_hound",
+        "cfam_slime_mire_gel",
+        "c10_amb_broadleaf_wild_boar",
+        "cfam_skeleton_crypt_warden"
+      ]
+    },
+    {
+      "id": "P2F04",
+      "ids": [
+        "c2_mon_aquifer_frostjaw_sea_serpent",
+        "c2_mon_boss_cinder_crown_chimera_lord",
+        "c2_mon_boss_frostspine_ironclad_behemoth",
+        "c2_mon_boss_karst_abyss_hydra_matriarch"
+      ]
+    },
+    {
+      "id": "P2F05",
+      "ids": [
+        "c2_mon_boss_sunken_belfry_bronze_colossus",
+        "c2_mon_crimson_miasma_carrion_roc",
+        "c2_mon_golden_belfry_gargoyle_sentry",
+        "c2_mon_magma_crucible_salamander"
+      ]
+    },
+    {
+      "id": "P2F06",
+      "ids": [
+        "c2_mon_petrifying_crest_cockatrice",
+        "c2_mon_shrieking_abyss_mandrake",
+        "c2_mon_stalactite_amber_gel_slime",
+        "c2_fauna_bramble_wild_boar"
+      ]
+    },
+    {
+      "id": "P2F07",
+      "ids": [
+        "c2_fauna_coastal_humpback_whale",
+        "c2_fauna_forest_sika_deer",
+        "c2_fauna_frost_woolly_mammoth",
+        "c2_fauna_highland_wool_sheep"
+      ]
+    },
+    {
+      "id": "P2F08",
+      "ids": [
+        "c2_fauna_meadow_grey_hare",
+        "c2_fauna_mountain_brown_bear",
+        "c2_fauna_northern_grey_wolf",
+        "c2_fauna_pelagic_reef_turtle"
+      ]
+    },
+    {
+      "id": "P2F09",
+      "ids": [
+        "c2_fauna_pine_red_squirrel",
+        "c2_fauna_plow_water_ox",
+        "c2_fauna_pond_green_frog",
+        "c2_fauna_reed_mallard_duck"
+      ]
+    },
+    {
+      "id": "P2F10",
+      "ids": [
+        "c2_fauna_speckled_farm_hen",
+        "c2_fauna_thicket_hedgehog",
+        "c2_fauna_tidal_sand_crab",
+        "c2_fauna_tree_sparrow"
+      ]
+    },
+    {
+      "id": "P2F11",
+      "ids": [
+        "c2_fauna_tundra_antler_elk",
+        "c5_fau_cliff_mountain_goat",
+        "c5_fau_meadow_brown_hare",
+        "c5_fau_pond_white_goose"
+      ]
+    },
+    {
+      "id": "P2F12",
+      "ids": [
+        "c5_fau_riverbank_otter",
+        "c5_fau_thicket_hedgehog",
+        "c5_fau_wetland_grey_crane",
+        "c5_fau_woodland_red_fox"
+      ]
+    },
+    {
+      "id": "P2F13",
+      "ids": [
+        "c4_wildlife_brook_fish",
+        "c4_wildlife_cattle",
+        "c4_wildlife_chicken",
+        "c4_wildlife_deer"
+      ]
+    },
+    {
+      "id": "P2F14",
+      "ids": [
+        "c4_wildlife_donkey",
+        "c4_wildlife_duck",
+        "c4_wildlife_frog",
+        "c4_wildlife_goat"
+      ]
+    },
+    {
+      "id": "P2F15",
+      "ids": [
+        "c4_wildlife_hare",
+        "c4_wildlife_pig",
+        "c4_wildlife_red_fox",
+        "c4_wildlife_sand_crab"
+      ]
+    },
+    {
+      "id": "P2F16",
+      "ids": [
+        "c4_wildlife_sheep",
+        "c2_pet_royal_homing_dove",
+        "c2_pet_steppe_redtail_falcon",
+        "c5_pet_carrier_homing_pigeon"
+      ]
+    },
+    {
+      "id": "P2F17",
+      "ids": [
+        "c5_pet_perch_crested_parakeet",
+        "c6_mnt_ash_feather_wood_owl",
+        "c6_mnt_magma_saddle_drake",
+        "c6_mnt_stormfeather_hippogriff"
+      ]
+    },
+    {
+      "id": "P2F18",
+      "ids": [
+        "c6_mnt_strider_featherbeast",
+        "c8_rnch_carrier_grey_homing_pigeon",
+        "c8_rnch_jade_plume_herald_finch",
+        "c8_rnch_mallard_puddle_duck"
+      ]
+    },
+    {
+      "id": "P2F19",
+      "ids": [
+        "c8_rnch_nocturnal_glider_squirrel",
+        "c8_rnch_red_comb_barred_hen",
+        "c8_rnch_white_plume_grey_goose",
+        "c8_rnch_whitecrest_sun_cockatoo"
+      ]
+    },
+    {
+      "id": "P2F20",
+      "ids": [
+        "c10_amb_cliff_grey_rockdove",
+        "c10_amb_eave_house_swallows",
+        "c10_amb_gobi_longleg_jerboa",
+        "c10_amb_hollow_woodpecker"
+      ]
+    },
+    {
+      "id": "P2F21",
+      "ids": [
+        "c10_amb_nightwood_longear_bat",
+        "c10_amb_plaza_white_doves",
+        "c10_amb_reed_green_mallard",
+        "c10_amb_reef_white_seagull"
+      ]
+    },
+    {
+      "id": "P2F22",
+      "ids": [
+        "c10_amb_ridge_tree_sparrows",
+        "c10_amb_riverbend_white_goose",
+        "c10_amb_shoal_white_egret",
+        "c10_amb_slope_little_marmot"
+      ]
+    },
+    {
+      "id": "P2F23",
+      "ids": [
+        "c10_amb_snowfield_ptarmigan",
+        "c10_amb_stream_red_koi",
+        "c10_amb_tundra_snowy_owl",
+        "c10_amb_woodland_pheasant"
+      ]
+    },
+    {
+      "id": "P2F24",
+      "ids": [
+        "c7_life_blind_cave_whitefish",
+        "c7_life_blueback_mackerel",
+        "c7_life_broadback_black_carp",
+        "c7_life_coldspring_taimen"
+      ]
+    },
+    {
+      "id": "P2F25",
+      "ids": [
+        "c7_life_goldfin_sea_bream",
+        "c7_life_goldwhisker_river_carp",
+        "c7_life_largemouth_black_bass",
+        "c7_life_longwhisker_catfish"
+      ]
+    },
+    {
+      "id": "P2F26",
+      "ids": [
+        "c7_life_mottled_swimming_crab",
+        "c7_life_redspot_brook_trout",
+        "c7_life_silverbelly_sea_bass",
+        "c7_life_silverscale_minnow"
+      ]
+    },
+    {
+      "id": "P2F27",
+      "ids": [
+        "c7_life_yellowbelly_pond_loach",
+        "c6_mhe_abyss_lantern_shark",
+        "c6_mhe_cragback_lizard",
+        "c6_mhe_frosthorn_stag"
+      ]
+    },
+    {
+      "id": "P2F28",
+      "ids": [
+        "c6_mhe_gale_crest_hawk",
+        "c6_mhe_gloomglow_medusa",
+        "c6_mhe_goldhorn_sandwyrm",
+        "c6_mhe_greywing_stonebeast"
+      ]
+    },
+    {
+      "id": "P2F29",
+      "ids": [
+        "c6_mhe_ironscale_pangolin",
+        "c6_mhe_jadescale_waterbeast",
+        "c6_mhe_magmacore_tortoise",
+        "c6_mhe_mire_king_crab"
+      ]
+    },
+    {
+      "id": "P2F30",
+      "ids": [
+        "c6_mhe_mist_scythe_mantis",
+        "c6_mhe_mossback_bear",
+        "c6_mhe_obsidian_boar",
+        "c6_mhe_prism_beetle"
+      ]
+    },
+    {
+      "id": "P2F31",
+      "ids": [
+        "c6_mhe_redhorn_aurochs",
+        "c6_mhe_redscale_wyvern",
+        "c6_mhe_sandstone_boa",
+        "c6_mhe_shadow_strigibear"
+      ]
+    },
+    {
+      "id": "P2F32",
+      "ids": [
+        "c6_mhe_silversilk_spider",
+        "c6_mhe_thorn_sand_scorpion",
+        "c6_mhe_thunder_mane_lion",
+        "c6_mhe_venomcrest_salamander"
+      ]
+    },
+    {
+      "id": "P2F33",
+      "ids": [
+        "c6_mhe_whitefur_snow_ape",
+        "c11_mhb_mon_ashthroat_firejet_salamander",
+        "c11_mhb_mon_biolume_venomsilk_spider",
+        "c11_mhb_mon_blind_hookclaw_olm"
+      ]
+    },
+    {
+      "id": "P2F34",
+      "ids": [
+        "c11_mhb_mon_chillcrest_white_ape",
+        "c11_mhb_mon_coral_thornback_turtle",
+        "c11_mhb_mon_crimsonmane_crag_lion",
+        "c11_mhb_mon_crystalback_burrow_beetle"
+      ]
+    },
+    {
+      "id": "P2F35",
+      "ids": [
+        "c11_mhb_mon_frostfang_tundra_wolf",
+        "c11_mhb_mon_goldscale_rattle_python",
+        "c11_mhb_mon_ironmane_splitwood_boar",
+        "c11_mhb_mon_ironplume_strike_eagle"
+      ]
+    },
+    {
+      "id": "P2F36",
+      "ids": [
+        "c11_mhb_mon_lodestone_rockplate_beast",
+        "c11_mhb_mon_magmashell_rollrock_beast",
+        "c11_mhb_mon_miasma_bonespike_newt",
+        "c11_mhb_mon_mistwood_mimic_mantis"
+      ]
+    },
+    {
+      "id": "P2F37",
+      "ids": [
+        "c11_mhb_mon_mossback_maul_bear",
+        "c11_mhb_mon_mudarmor_gator_tortoise",
+        "c11_mhb_mon_obsidian_bonecrush_hound",
+        "c11_mhb_mon_redrock_ramhorn_drake"
+      ]
+    },
+    {
+      "id": "P2F38",
+      "ids": [
+        "c11_mhb_mon_rimeplate_boulder_armadillo",
+        "c11_mhb_mon_saltcrust_waterjet_beast",
+        "c11_mhb_mon_sanddive_sickle_scorpion",
+        "c11_mhb_mon_sawclaw_reef_giantcrab"
+      ]
+    },
+    {
+      "id": "P2F39",
+      "ids": [
+        "c11_mhb_mon_snowpeak_hooktalon_vulture",
+        "c11_mhb_mon_sulfur_twinhorn_bull",
+        "c11_mhb_mon_thermgale_wingsand_ray",
+        "c11_mhb_mon_thunderhoof_gallop_beast"
+      ]
+    },
+    {
+      "id": "P2F40",
+      "ids": [
+        "c11_mhb_mon_twintail_gale_weasel",
+        "c11_mhb_mon_venomsac_bellow_toad",
+        "c11_mhb_mon_venomthorn_crest_lizard",
+        "c11_mhb_mon_voltfin_tiger_landshark"
+      ]
+    },
+    {
+      "id": "P2F41",
+      "ids": [
+        "c11_mhb_mon_windblade_horned_drake",
+        "c7_apex_ashplume_firebird",
+        "c7_apex_avalanche_sabertooth",
+        "c7_apex_blacksteel_taildrake"
+      ]
+    },
+    {
+      "id": "P2F42",
+      "ids": [
+        "c7_apex_brimstone_twinsalamander",
+        "c7_apex_coralback_seaturtle",
+        "c7_apex_crystalcluster_blinddrake",
+        "c7_apex_darkmagnet_armorrhino"
+      ]
+    },
+    {
+      "id": "P2F43",
+      "ids": [
+        "c7_apex_frostwing_icedrake",
+        "c7_apex_gloomfungus_scythebug",
+        "c7_apex_icecrown_mammoth",
+        "c7_apex_ironbeak_hammershark"
+      ]
+    },
+    {
+      "id": "P2F44",
+      "ids": [
+        "c7_apex_magmacrown_tyrant",
+        "c7_apex_redsand_frilldrake",
+        "c7_apex_riptide_seawyrm",
+        "c7_apex_sandstorm_hornwhale"
+      ]
+    },
+    {
+      "id": "P2F45",
+      "ids": [
+        "c8_end_abyssjaw_lanternwhale",
+        "c8_end_blackmire_polyboa",
+        "c8_end_embermane_flamelion",
+        "c8_end_frostbone_archmammoth"
+      ]
+    },
+    {
+      "id": "P2F46",
+      "ids": [
+        "c8_end_galewing_dunefish",
+        "c8_end_jadeplate_pangolord",
+        "c8_end_obsidian_magmaape",
+        "c8_end_prismhorn_monocular"
+      ]
+    },
+    {
+      "id": "P2F47",
+      "ids": [
+        "c8_end_quicksand_goldmantis",
+        "c8_end_rediron_moltencrab",
+        "c8_end_rimefeather_nightstrigid",
+        "c8_end_silvercrest_galehawk"
+      ]
+    },
+    {
+      "id": "P2F48",
+      "ids": [
+        "c8_end_starfall_prismdrake",
+        "c8_end_storm_azurewyvern",
+        "c8_end_thunderhoof_violetstag",
+        "c8_end_venomfog_plumeserpent"
+      ]
+    },
+    {
+      "id": "P2F49",
+      "ids": [
+        "c9_dws_mon_ancient_stalactite_tortoise",
+        "c9_dws_mon_biolume_spore_crab",
+        "c9_dws_mon_blind_echo_giantbat",
+        "c9_dws_mon_cinder_twinhead_hound"
+      ]
+    },
+    {
+      "id": "P2F50",
+      "ids": [
+        "c9_dws_mon_darkriver_lure_wyrm",
+        "c9_dws_mon_frostmarrow_ice_pangolin",
+        "c9_dws_mon_magma_amethyst_lizard",
+        "c9_dws_mon_starhusk_refraction_mantis"
+      ]
+    },
+    {
+      "id": "P2F51",
+      "ids": [
+        "c9_dws_mon_thunder_magstorm_ray",
+        "c9_dws_mon_umbral_scythe_spider",
+        "c9_dws_mon_verdigris_ironeater_golem",
+        "c9_pet_amber_glider_beast"
+      ]
+    },
+    {
+      "id": "P2F52",
+      "ids": [
+        "c9_pet_crystalwing_rock_gecko",
+        "c9_pet_goldcrest_dawn_finch",
+        "c9_pet_jadeplume_chickadee",
+        "c9_pet_nightglow_gold_owl"
+      ]
+    },
+    {
+      "id": "P2F53",
+      "ids": [
+        "c9_pet_redplume_swift_strider",
+        "c3_eb_fauna_silver_crest_songbird",
+        "c4_eb_pet_emerald_glade_fawn",
+        "c4_gh_pet_harbor_scarlet_macaw"
+      ]
+    }
+  ]
+}

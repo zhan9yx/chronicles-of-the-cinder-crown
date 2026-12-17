@@ -1,0 +1,151 @@
+{
+  "wave": "P2R03",
+  "status": "PASS",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c5_prem_brass_pendulum_clockmaker_shop",
+      "modulePath": "src/content/packs/premises/r18_c5_prem_brass_pendulum_clockmaker_shop.js",
+      "bytes": 32716,
+      "sha256": "3b4d5cfbb7105d13cfcff559db93f7eb47a39d6c79633db390c7ac9ea2ed2f02",
+      "lod0": {
+        "vertices": 101312,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 66808,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 77.78,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "control",
+          "door",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 3,
+        "kineticParts": 3
+      },
+      "errors": [],
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_fpt_counterweight_winch_tower",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_counterweight_winch_tower.js",
+      "bytes": 25001,
+      "sha256": "e0f1f9f78db7dc5c190a70a1363b8cd897b89605ebf03903fc6da17979a208ab",
+      "lod0": {
+        "vertices": 54040,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 37560,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 113.36,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 20,
+        "clothParts": 2,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_it_bld_timber_hotspring_bath_barracks",
+      "modulePath": "src/content/packs/cultures/ironthorn_frostpass_garrison/r18_c4_it_bld_timber_hotspring_bath_barracks.js",
+      "bytes": 25661,
+      "sha256": "c33b18560cd180c2512e9bd06863a43797e3e560b86a2fc67e181b9024b947bb",
+      "lod0": {
+        "vertices": 112808,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 58392,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 111.25,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "door",
+          "station",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 10,
+        "clothParts": 2,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c4_culture_ironthorn_frostpass_garrison",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c5_prem_antiquarian_vellum_bookshop",
+      "modulePath": "src/content/packs/premises/r18_c5_prem_antiquarian_vellum_bookshop.js",
+      "bytes": 36999,
+      "sha256": "aa058f10426f35d59a75ff72970189c95eb4eec4489af7f477635e9f1c47d9e5",
+      "lod0": {
+        "vertices": 146320,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 96464,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 103.69,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 23,
+        "clothParts": 6,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon04"
+    }
+  ]
+}

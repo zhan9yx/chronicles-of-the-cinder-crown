@@ -1,0 +1,70 @@
+{
+  "wave": "P2C03",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c6_feast_black_pepper_thick_steak",
+      "status": "PASS",
+      "lod0V": 17228,
+      "lod1V": 4084,
+      "draws": 3,
+      "colors": 194,
+      "minY": 0,
+      "size": [
+        0.33,
+        0.078,
+        0.234
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c6_feast_braised_meat_platter_bowl",
+      "status": "PASS",
+      "lod0V": 29580,
+      "lod1V": 7824,
+      "draws": 2,
+      "colors": 300,
+      "minY": 0,
+      "size": [
+        0.348,
+        0.138,
+        0.3
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c6_feast_cast_iron_camp_cauldron",
+      "status": "PASS",
+      "lod0V": 38472,
+      "lod1V": 10112,
+      "draws": 2,
+      "colors": 79,
+      "minY": 0,
+      "size": [
+        0.288,
+        0.288,
+        0.27
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c6_feast_charcoal_fish_grill_net",
+      "status": "PASS",
+      "lod0V": 24200,
+      "lod1V": 8824,
+      "draws": 1,
+      "colors": 170,
+      "minY": 0,
+      "size": [
+        0.474,
+        0.084,
+        0.216
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

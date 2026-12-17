@@ -1,0 +1,31 @@
+{
+  "session": "S5_PHASE2",
+  "wave": "P2F19",
+  "baseCommit": "f69eefe",
+  "entries": [
+    {
+      "id": "c8_rnch_nocturnal_glider_squirrel",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/b6_p2_nocturnal_glider_squirrel.js"
+    },
+    {
+      "id": "c8_rnch_red_comb_barred_hen",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/b6_p2_red_comb_barred_hen.js"
+    },
+    {
+      "id": "c8_rnch_white_plume_grey_goose",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/b6_p2_white_plume_grey_goose.js"
+    },
+    {
+      "id": "c8_rnch_whitecrest_sun_cockatoo",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/b6_p2_whitecrest_sun_cockatoo.js"
+    }
+  ]
+}

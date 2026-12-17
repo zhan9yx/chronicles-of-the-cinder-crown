@@ -1,0 +1,553 @@
+/**
+ * @file src/content/packs/cultures/concord_emerald_bough/b6_p2_silver_crest_songbird.js
+ * S5 Phase 2 (Wave P2F53 / Seat neon02) standalone V3.2 arboreal woodland fauna module:
+ * `c3_eb_fauna_silver_crest_songbird` (pack_c3_culture_concord_emerald_bough).
+ *
+ * Silver-Crested Woodland Warbler (tiny_critter arboreal canopy songbird) V3.2 sculpt:
+ * - Graceful woodland warbler torso (`spine_0..spine_2`, `neck`) with refined mossy-emerald
+ *   dorsal plumage, warm pale-cream belly, and a softly puffed singing throat.
+ * - Delicate songbird head (`head`) crowned with an erect silver-white fine feather crest,
+ *   pale silver eye-rings framing glossy dark eyes, and a slender articulated insectivore
+ *   warbler beak (`jaw`) sculpted via `OralSculpt` (`oral: mouth.meta`).
+ * - Full 4-segment articulated folding avian wings (`wing_{L,R}_{shoulder,inner,wrist,tip}`)
+ *   with mossy-emerald coverts, delicate silver-white wing bars, and deep woodland-olive primaries.
+ * - Slender perching avian legs (`leg_{L,R}_{upper,lower}`, `talon_{L,R}`) with 3 forward toes
+ *   and rear hallux grounded strictly flush at `y = 0`.
+ * - Sleek 2-segment woodland warbler tail (`tail_0`, `tail_1`) with silver-edged outer feathers
+ *   and seamless `loftSocketPlug` overlaps.
+ * - Calibrated `JointConstraints`, `motionFit` (`preset: 'humanoid'`), dual LOD (`LOD0` / `LOD1`),
+ *   and full arboreal perch/sing/flight action support.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ITEM_ID = 'c3_eb_fauna_silver_crest_songbird';
+export const PACK_ID = 'pack_c3_culture_concord_emerald_bough';
+export const VOXEL_SIZE_M = 0.014;
+
+export const availableActions = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'backstep',
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'bank',
+  'dive',
+  'land',
+  'roar',
+  'attack',
+  'special',
+  'attack_bite',
+  'attack_wing_gust',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+export const motionProfile = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'preen',
+  strideHz: 2.95,
+  wingAsymmetry: 0.05,
+  glideRatio: 0.34,
+  wingLag: 0.46,
+  tailLag: 0.62,
+  sway: 0.08,
+  lateral: 0.015,
+  counter: 0.05,
+  crestLag: 0.32,
+  breathHz: 0.90,
+  breath: 0.012,
+  curiosity: 0.40,
+  jawOpen: 0.58,
+  windup: 0.22,
+  strike: 0.12,
+  recovery: 0.26,
+  availableActions,
+});
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+// Delicate perching warbler talons: ankle pivots at y = 4 voxels, toes flush at y = 0.
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'talon_L']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE_M, 1 * VOXEL_SIZE_M]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'talon_R']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE_M, 1 * VOXEL_SIZE_M]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const WARBLER_JOINT_LIMITS = Object.freeze({
+  spine_0: jointLimits('spine_0', false, { rx: [-0.24, 0.26], ry: [-0.28, 0.28], rz: [-0.16, 0.16], bend: 0.28 }),
+  spine_1: jointLimits('spine_1', false, { rx: [-0.24, 0.26], ry: [-0.28, 0.28], rz: [-0.16, 0.16], bend: 0.28 }),
+  spine_2: jointLimits('spine_2', false, { rx: [-0.24, 0.26], ry: [-0.28, 0.28], rz: [-0.16, 0.16], bend: 0.28 }),
+  neck: jointLimits('neck', false, { rx: [-0.42, 0.42], ry: [-0.54, 0.54], rz: [-0.26, 0.26], bend: 0.56 }),
+  head: jointLimits('head', false, { rx: [-0.44, 0.40], ry: [-0.58, 0.58], rz: [-0.28, 0.28], bend: 0.60 }),
+  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.62], ry: [-0.04, 0.04], rz: [-0.04, 0.04], bend: 0.62 }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.65, 0.65], ry: [-0.55, 0.55], rz: [-1.25, 1.15], bend: 1.25 }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.40, 0.40], ry: [-0.45, 0.45], rz: [-0.85, 0.85], bend: 0.85 }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.35, 0.35], ry: [-0.50, 0.50], rz: [-0.75, 0.75], bend: 0.75 }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.30, 0.30], ry: [-0.40, 0.40], rz: [-0.60, 0.60], bend: 0.60 }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.65, 0.65], ry: [-0.55, 0.55], rz: [-1.15, 1.25], bend: 1.25 }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.40, 0.40], ry: [-0.45, 0.45], rz: [-0.85, 0.85], bend: 0.85 }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.35, 0.35], ry: [-0.50, 0.50], rz: [-0.75, 0.75], bend: 0.75 }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.30, 0.30], ry: [-0.40, 0.40], rz: [-0.60, 0.60], bend: 0.60 }),
+  leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.74, 0.70], ry: [-0.26, 0.26], rz: [-0.22, 0.28], bend: 0.76 }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.82, 0.44], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.84 }),
+  talon_L: jointLimits('talon_L', false, { rx: [-0.52, 0.52], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.54 }),
+  leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.74, 0.70], ry: [-0.26, 0.26], rz: [-0.28, 0.22], bend: 0.76 }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.82, 0.44], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.84 }),
+  talon_R: jointLimits('talon_R', false, { rx: [-0.52, 0.52], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.54 }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.36, 0.36], ry: [-0.44, 0.44], rz: [-0.22, 0.22], bend: 0.48 }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.42, 0.42], ry: [-0.54, 0.54], rz: [-0.26, 0.26], bend: 0.58 }),
+});
+
+// Refined mossy-emerald & silver-white canopy warbler palette.
+const PAL = Object.freeze({
+  MOSS_DEEP: 0x166534,
+  MOSS_MID: 0x15803d,
+  MOSS_OLIVE: 0x4d7c0f,
+  MOSS_SOFT: 0x65a30d,
+  MOSS_LIGHT: 0x86efac,
+  FLANK_SAGE: 0xd9f99d,
+  BELLY_CREAM: 0xfefce8,
+  THROAT_WARM: 0xfef3c7,
+  CREST_BASE: 0xcbd5e1,
+  CREST_SILVER: 0xe2e8f0,
+  CREST_WHITE: 0xf8fafc,
+  BEAK_UMBER: 0x78350f,
+  LEG_BARK: 0x92400e,
+  CLAW_DARK: 0x3b180c,
+  EYE_DARK: 0x0f172a,
+  EYE_GLINT: 0xffffff,
+  GUM: 0xfda4af,
+  PALATE: 0xf43f5e,
+  TONGUE: 0xfb7185,
+});
+
+// Sleek arboreal warbler profile from slender tail (z = -25) through curved torso to pointed insectivore beak (z = 27).
+const WARBLER_PROFILE = axialProfile([
+  [-25, 11.4, 1.3, 0.85],
+  [-18, 12.0, 2.6, 1.3],
+  [-10, 12.8, 4.2, 3.0],
+  [-3, 14.2, 6.0, 5.4],
+  [4, 15.8, 6.6, 6.2],
+  [10, 18.2, 5.6, 5.2],
+  [14, 21.4, 4.4, 4.0],
+  [18, 24.0, 4.6, 4.4],
+  [21, 23.8, 3.0, 2.8],
+  [24, 23.2, 1.5, 1.4],
+  [27, 22.8, 0.75, 0.75],
+]);
+
+function shadeWoodlandWarbler(x, y, z) {
+  const [cy, rx, ry] = WARBLER_PROFILE(z);
+  const nx = rx > 0.01 ? Math.abs(x) / rx : 0;
+  const ny = ry > 0.01 ? (y - cy) / ry : 0;
+  // Slender pointed insectivore beak
+  if (z >= 21.5) {
+    return z >= 25.0 ? PAL.CLAW_DARK : PAL.BEAK_UMBER;
+  }
+  // Silver-white crown strip on top of head
+  if (z >= 14.5 && ny > 0.58 && nx < 0.42) {
+    return PAL.CREST_SILVER;
+  }
+  // Pale warm cream belly & singing throat
+  if (ny < -0.18 && nx < 0.78) {
+    return z >= 8 ? PAL.THROAT_WARM : PAL.BELLY_CREAM;
+  }
+  // Soft sage-tinted flanks
+  if (ny < 0.18 && nx >= 0.65) {
+    return PAL.FLANK_SAGE;
+  }
+  // Refined mossy-emerald dorsal plumage
+  if (ny > 0.50) {
+    return Math.floor(z + x) % 3 === 0 ? PAL.MOSS_SOFT : PAL.MOSS_MID;
+  }
+  return Math.floor(z) % 2 === 0 ? PAL.MOSS_OLIVE : PAL.MOSS_DEEP;
+}
+
+function drawWarblerWing(draw, xStart, xEnd, yStart, yEnd, zLeadStart, zLeadEnd, chordStart, chordEnd, bandStyle) {
+  // Mossy-emerald coverts, delicate silver-white wing bars, and woodland-olive primaries
+  draw.rod(
+    [
+      [xStart, yStart, zLeadStart, 1.2],
+      [(xStart + xEnd) * 0.5, (yStart + yEnd) * 0.5 + 0.3, (zLeadStart + zLeadEnd) * 0.5, 1.05],
+      [xEnd, yEnd, zLeadEnd, 0.85],
+    ],
+    bandStyle === 'shoulder' ? PAL.MOSS_SOFT : PAL.MOSS_MID
+  );
+
+  const steps = Math.max(7, Math.ceil(Math.abs(xEnd - xStart) * 1.5));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const x = xStart + (xEnd - xStart) * t;
+    const yLead = yStart + (yEnd - yStart) * t;
+    const zLead = zLeadStart + (zLeadEnd - zLeadStart) * t;
+    const chord = chordStart + (chordEnd - chordStart) * t;
+    const featherNotch = 1.0 - 0.14 * Math.abs(Math.sin(t * Math.PI * 3));
+    const localChord = Math.max(2.2, chord * featherNotch);
+
+    for (let c = 1; c <= localChord; c += 0.85) {
+      const cf = c / localChord;
+      const z = zLead - c;
+      const y = yLead - cf * 1.15;
+      let col = PAL.MOSS_DEEP;
+      if (cf < 0.25) {
+        col = PAL.MOSS_SOFT;
+      } else if (cf >= 0.32 && cf <= 0.44 && bandStyle !== 'tip') {
+        col = PAL.CREST_SILVER;
+      } else if (cf > 0.86) {
+        col = PAL.CREST_WHITE;
+      } else if (cf < 0.65) {
+        col = PAL.MOSS_MID;
+      } else {
+        col = PAL.MOSS_OLIVE;
+      }
+      draw.point(Math.round(x), Math.round(y), Math.round(z), col);
+    }
+  }
+}
+
+function drawWarblerLegUpper(draw, hip, knee) {
+  draw.rod(
+    [
+      [hip[0], hip[1], hip[2], 1.65],
+      [(hip[0] + knee[0]) * 0.5, (hip[1] + knee[1]) * 0.5, (hip[2] + knee[2]) * 0.5, 1.3],
+      [knee[0], knee[1], knee[2], 0.95],
+    ],
+    PAL.BELLY_CREAM
+  );
+}
+
+function drawWarblerLegLower(draw, knee, ankle) {
+  draw.rod(
+    [
+      [knee[0], knee[1] + 0.4, knee[2], 0.85],
+      [(knee[0] + ankle[0]) * 0.5, (knee[1] + ankle[1]) * 0.5, (knee[2] + ankle[2]) * 0.5 - 0.6, 0.72],
+      [ankle[0], ankle[1] + 0.3, ankle[2], 0.68],
+    ],
+    PAL.LEG_BARK
+  );
+}
+
+function drawWarblerTalon(draw, ankle, side) {
+  // Ankle at y = 4; delicate 3-forward + 1-rear arboreal perching toes strictly flush at y = 0.
+  const ax = ankle[0];
+  const az = ankle[2];
+  draw.rod(
+    [
+      [ax, 4.0, az, 0.8],
+      [ax, 1.2, az + 0.5, 0.8],
+    ],
+    PAL.LEG_BARK
+  );
+  for (const [tx, tz] of [[-1.6 * side, 2.8], [0.0, 3.6], [1.6 * side, 2.8]]) {
+    draw.rod(
+      [
+        [ax + tx * 0.35, 1.1, az + tz * 0.35, 0.62],
+        [ax + tx * 0.95, 0.5, az + tz * 0.95, 0.46],
+      ],
+      PAL.LEG_BARK
+    );
+    draw.point(Math.round(ax + tx * 1.05), 0, Math.round(az + tz * 1.05), PAL.CLAW_DARK);
+  }
+  // Rear perching hallux flush at y = 0
+  draw.rod(
+    [
+      [ax, 1.1, az - 0.4, 0.58],
+      [ax, 0.4, az - 2.2, 0.44],
+    ],
+    PAL.LEG_BARK
+  );
+  draw.point(Math.round(ax), 0, Math.round(az - 2.5), PAL.CLAW_DARK);
+}
+
+export function buildVisual(ctx = {}) {
+  const hinge = [0, 23.0, 20.5];
+  const mouth = oralSculpt(WARBLER_PROFILE, {
+    hinge,
+    lip: (z) => 23.2 - Math.max(0, z - 20.5) * 0.08,
+    tip: 26.6,
+    baleen: false,
+    skin: shadeWoodlandWarbler,
+    gum: PAL.GUM,
+    palate: PAL.PALATE,
+    tongue: PAL.TONGUE,
+  });
+
+  const plugS1 = loftSocketPlug(WARBLER_PROFILE, -2, -1, 0.34, 2);
+  const plugS2 = loftSocketPlug(WARBLER_PROFILE, 5, -1, 0.34, 2);
+  const plugNeck = loftSocketPlug(WARBLER_PROFILE, 11, -1, 0.36, 2);
+  const plugHead = loftSocketPlug(WARBLER_PROFILE, 15, -1, 0.38, 2);
+  const plugT0 = loftSocketPlug(WARBLER_PROFILE, -10, 1, 0.36, 2);
+  const plugT1 = loftSocketPlug(WARBLER_PROFILE, -18, 1, 0.38, 2);
+
+  const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
+    oral: mouth.meta,
+    limits: WARBLER_JOINT_LIMITS,
+    motionProfile,
+    motionFit,
+    availableActions,
+    lodStep: 2,
+  });
+
+  const part = sculptor(model);
+
+  // --- DELICATE WOODLAND WARBLER TORSO & SINGING THROAT (spine_0..spine_2, neck) ---
+  part('spine_0', 'root', [0, 13.8, -6], [-8, 7, -12], [8, 21, 1], (draw) => {
+    draw.loft(WARBLER_PROFILE, -10, -2, shadeWoodlandWarbler);
+  });
+
+  part('spine_1', 'spine_0', [0, 15.2, -2], [-9, 8, -5], [9, 23, 8], (draw) => {
+    plugS1.draw(draw.loft, PAL.MOSS_DEEP);
+    draw.loft(WARBLER_PROFILE, -2, 5, shadeWoodlandWarbler);
+  });
+
+  part('spine_2', 'spine_1', [0, 17.0, 5], [-9, 9, 2], [9, 25, 14], (draw) => {
+    plugS2.draw(draw.loft, PAL.MOSS_DEEP);
+    draw.loft(WARBLER_PROFILE, 5, 11, shadeWoodlandWarbler);
+  });
+
+  part('neck', 'spine_2', [0, 19.6, 11], [-7, 14, 8], [7, 27, 18], (draw) => {
+    plugNeck.draw(draw.loft, PAL.THROAT_WARM);
+    draw.loft(WARBLER_PROFILE, 11, 15, shadeWoodlandWarbler);
+  });
+
+  // --- ERECT SILVER-WHITE CRESTED WARBLER HEAD & POINTED BEAK (head, jaw) ---
+  part('head', 'neck', [0, 23.0, 15], [-7, 18, 10], [7, 36, 29], (draw) => {
+    plugHead.draw(draw.loft, PAL.MOSS_MID);
+    draw.loft(WARBLER_PROFILE, 15, 27, mouth.upper);
+    mouth.condyle(draw);
+    // Erect silver-white fine feather crest standing delicately atop the crown
+    const silverPlumes = [
+      [0, 27.6, 19.2, 0, 33.4, 18.0],
+      [0, 27.8, 17.6, 0, 34.4, 15.6],
+      [0, 27.4, 16.0, 0, 32.2, 13.0],
+      [1.3, 27.4, 17.8, 2.0, 31.8, 15.6],
+      [-1.3, 27.4, 17.8, -2.0, 31.8, 15.6],
+    ];
+    for (const [x0, y0, z0, x1, y1, z1] of silverPlumes) {
+      draw.rod(
+        [
+          [x0, y0, z0, 0.95],
+          [(x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5, 0.72],
+          [x1, y1, z1, 0.45],
+        ],
+        (x, y) => (y > y1 - 1.4 ? PAL.CREST_WHITE : PAL.CREST_SILVER)
+      );
+      draw.point(Math.round(x1), Math.round(y1 + 0.5), Math.round(z1), PAL.CREST_WHITE);
+    }
+    // Glossy dark eyes framed by delicate pale silver eye-rings
+    for (const side of [-1, 1]) {
+      draw.point(side * 4, 25, 20, PAL.EYE_DARK);
+      draw.point(side * 4, 25, 21, PAL.EYE_DARK);
+      draw.point(side * 4, 26, 20, PAL.EYE_GLINT);
+      draw.point(side * 4, 24, 20, PAL.CREST_SILVER);
+      draw.point(side * 4, 25, 19, PAL.CREST_SILVER);
+    }
+  });
+
+  part('jaw', 'head', hinge, [-4, 19, 19], [4, 25, 28], (draw) => {
+    draw.loft(WARBLER_PROFILE, 20.5, 27, mouth.lower);
+  });
+
+  // --- 4-SEGMENT ARTICULATED FOLDING AVIAN WINGS (wing_{L,R}_{shoulder,inner,wrist,tip}) ---
+  for (const w of [
+    { suffix: 'L', side: 1 },
+    { suffix: 'R', side: -1 },
+  ]) {
+    const s = w.side;
+    const x0 = s * 5.6;
+    const x1 = s * 11.0;
+    const x2 = s * 17.0;
+    const x3 = s * 22.4;
+    const x4 = s * 27.2;
+
+    part(
+      `wing_${w.suffix}_shoulder`,
+      'spine_2',
+      [x0, 17.6, 8.0],
+      [Math.min(x0, x1) - 2, 10, -4],
+      [Math.max(x0, x1) + 2, 23, 12],
+      (draw) => {
+        drawWarblerWing(draw, x0, x1, 17.6, 18.8, 8.0, 9.2, 7.2, 9.2, 'shoulder');
+      }
+    );
+
+    part(
+      `wing_${w.suffix}_inner`,
+      `wing_${w.suffix}_shoulder`,
+      [x1, 18.8, 9.2],
+      [Math.min(x1, x2) - 2, 11, -5],
+      [Math.max(x1, x2) + 2, 24, 13],
+      (draw) => {
+        drawWarblerWing(draw, x1, x2, 18.8, 20.2, 9.2, 10.0, 9.2, 10.2, 'inner');
+      }
+    );
+
+    part(
+      `wing_${w.suffix}_wrist`,
+      `wing_${w.suffix}_inner`,
+      [x2, 20.2, 10.0],
+      [Math.min(x2, x3) - 2, 12, -4],
+      [Math.max(x2, x3) + 2, 25, 13],
+      (draw) => {
+        drawWarblerWing(draw, x2, x3, 20.2, 20.8, 10.0, 8.4, 10.2, 7.8, 'wrist');
+      }
+    );
+
+    part(
+      `wing_${w.suffix}_tip`,
+      `wing_${w.suffix}_wrist`,
+      [x3, 20.8, 8.4],
+      [Math.min(x3, x4) - 2, 12, -2],
+      [Math.max(x3, x4) + 2, 25, 11],
+      (draw) => {
+        drawWarblerWing(draw, x3, x4, 20.8, 20.0, 8.4, 4.8, 7.8, 3.0, 'tip');
+      }
+    );
+  }
+
+  // --- DELICATE PERCHING WOODLAND WARBLER LEGS & TALONS ---
+  for (const leg of [
+    { suffix: 'L', side: 1 },
+    { suffix: 'R', side: -1 },
+  ]) {
+    const s = leg.side;
+    const hip = [s * 3.6, 11.4, -1.0];
+    const knee = [s * 4.2, 7.6, -2.6];
+    const ankle = [s * 4.0, 4.0, -0.5];
+    const xMin = Math.floor(Math.min(hip[0], knee[0], ankle[0]) - 4);
+    const xMax = Math.ceil(Math.max(hip[0], knee[0], ankle[0]) + 4);
+
+    part(`leg_${leg.suffix}_upper`, 'spine_0', hip, [xMin, 5, -6], [xMax, 14, 3], (draw) => {
+      drawWarblerLegUpper(draw, hip, knee);
+    });
+    part(`leg_${leg.suffix}_lower`, `leg_${leg.suffix}_upper`, knee, [xMin, 2, -6], [xMax, 10, 4], (draw) => {
+      drawWarblerLegLower(draw, knee, ankle);
+    });
+    part(`talon_${leg.suffix}`, `leg_${leg.suffix}_lower`, ankle, [xMin, 0, -5], [xMax, 6, 5], (draw) => {
+      drawWarblerTalon(draw, ankle, s);
+    });
+  }
+
+  // --- TWO-SEGMENT SILVER-EDGED WARBLER TAIL (tail_0 -> tail_1) ---
+  part('tail_0', 'spine_0', [0, 12.6, -10], [-6, 8, -20], [6, 16, -8], (draw) => {
+    plugT0.draw(draw.loft, PAL.MOSS_DEEP);
+    draw.loft(WARBLER_PROFILE, -18, -10, shadeWoodlandWarbler);
+  });
+
+  part('tail_1', 'tail_0', [0, 12.0, -18], [-7, 9, -29], [7, 16, -16], (draw) => {
+    plugT1.draw(draw.loft, PAL.MOSS_DEEP);
+    draw.loft(WARBLER_PROFILE, -25, -18, shadeWoodlandWarbler);
+    // Slender silver-edged outer warbler tail feathers
+    for (const side of [-1, 1]) {
+      draw.rod(
+        [
+          [side * 1.2, 11.6, -19.5, 0.95],
+          [side * 2.6, 11.4, -24.5, 0.80],
+          [side * 3.6, 11.2, -28.0, 0.45],
+        ],
+        (x, y, z) => (z < -25.0 ? PAL.CREST_WHITE : PAL.MOSS_LIGHT)
+      );
+    }
+  });
+
+  const handle = model.complete();
+  handle.availableActions = availableActions;
+  handle.groundOffsetY = 0;
+
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    ctx.scope.onDispose(() => dispose());
+  }
+
+  return handle;
+}
+
+export function build(opts = {}) {
+  return buildVisual(opts);
+}
+
+export class SilverCrestSongbirdAsset extends NaturalFaunaSizeTierArchetypeBase {
+  constructor() {
+    super({
+      id: ITEM_ID,
+      packId: PACK_ID,
+      name: '银冠林莺',
+      nameEn: 'Silver-Crested Woodland Warbler',
+      lore: '栖息于翠环古木花冠层的娇小鸣禽，头顶立有银白细羽小冠，背部呈淡雅青苔绿，清晨常立于茶轩藤拱枝头婉转啼鸣。',
+      rigCategory: 'avian',
+      sizeTier: 'tiny_critter',
+      bodySizeM: 0.24,
+      voxelSizeMeters: VOXEL_SIZE_M,
+      habitatMedium: 'arboreal_avian',
+      dietType: 'insectivore',
+      tags: ['cultures', 'concord_emerald_bough', 'fauna', 'tiny_critter', 'arboreal_avian', 'songbird'],
+      availableActions,
+      motionProfile,
+      motionFit,
+      surfaceCraftTier: MASTER,
+      contractVersion: CONTRACT_VERSION,
+      canonicalUnits: CANONICAL_UNITS,
+      canonicalCoordinates: CANONICAL_COORDINATES,
+    });
+  }
+
+  buildVisual(opts = {}) {
+    return buildVisual(opts);
+  }
+}
+
+export function createInstance() {
+  return new SilverCrestSongbirdAsset();
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ITEM_ID,
+  packId: PACK_ID,
+  name: '银冠林莺',
+  nameEn: 'Silver-Crested Woodland Warbler',
+  domain: 'cultures',
+  rigCategory: 'avian',
+  sizeTier: 'tiny_critter',
+  voxelSizeMeters: VOXEL_SIZE_M,
+  availableActions,
+  motionProfile,
+  motionFit,
+  buildVisual,
+  build,
+  createInstance,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

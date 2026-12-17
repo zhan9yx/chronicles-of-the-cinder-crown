@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2R09",
+  "generatedAt": "2026-12-17T02:03:54.437Z",
+  "entries": [
+    {
+      "id": "c1_rural_copperanvil_kiln_t_stonehouse",
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_rural/r18_c1_rural_copperanvil_kiln_t_stonehouse.js",
+      "bytes": 25426,
+      "sha256": "098d6b3b8e14d688da7fe53e87118f61f20707969da02d9876995006b4bf6ed1"
+    },
+    {
+      "id": "c1_rural_creek_sawmill_lean_to_workshop",
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_rural/r18_c1_rural_creek_sawmill_lean_to_workshop.js",
+      "bytes": 32170,
+      "sha256": "ca827cd9a030a9d7c2fbb44e1e876113f801232ad5f02472a40478ac30777f64"
+    },
+    {
+      "id": "c1_rural_crossroad_jettied_waystation_inn",
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_rural/r18_c1_rural_crossroad_jettied_waystation_inn.js",
+      "bytes": 36001,
+      "sha256": "53e7094314dd00661146e099585559fbac9c0783bdf58229137f6715cb33a3e5"
+    },
+    {
+      "id": "c1_rural_emeraldbough_apiary_curved_lodge",
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_rural/r18_c1_rural_emeraldbough_apiary_curved_lodge.js",
+      "bytes": 23530,
+      "sha256": "b9da66ab17ee0f33be8d190189e08d048e78ef1b563dd235b58b617cf81b2192"
+    }
+  ]
+}

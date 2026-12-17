@@ -24,6 +24,9 @@ import {
   isCompactFishBucketHomeland,
 } from './homelandVillagesBVoxelBuilder.js';
 import { upgradeHomelandBEntry } from './mastercraftPart1.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './r18_c7_homeb_lizardfolk_smokefish_bamboo_hut.js';
+import * as _p2Mod1 from './r18_c7_homeb_ridgeborn_boulder_windbreak_hall.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -525,7 +528,7 @@ export const HOMELAND_VILLAGES_B_ENTRIES = Object.freeze(
   )
 );
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c7_homeland_micro_villages_b',
   packVersion: '1.0.0',
@@ -582,5 +585,11 @@ export {
   inspectHomelandMeshReliefMetrics,
   isCompactFishBucketHomeland,
 };
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c7_homeb_lizardfolk_smokefish_bamboo_hut: Object.freeze({ mod: _p2Mod0, vs: 0.08, span: Object.freeze([148, 104, 124]), bounds: Object.freeze({ min: Object.freeze({ x: -5.2, y: 0.0, z: -4.48 }), max: Object.freeze({ x: 5.2, y: 8.08, z: 4.48 }) }), kineticParts: [{"node": "bamboo_hut_smoke_vent", "mode": "rotate", "axis": [1, 0, 0]}, {"node": "bamboo_hut_drying_arm", "mode": "rotate", "axis": [0, 1, 0]}] }),
+  c7_homeb_ridgeborn_boulder_windbreak_hall: Object.freeze({ mod: _p2Mod1, vs: 0.0625, span: Object.freeze([188, 128, 140]), bounds: Object.freeze({ min: Object.freeze({ x: -5.0938, y: 0.0, z: -3.5625 }), max: Object.freeze({ x: 5.0938, y: 7.625, z: 3.5625 }) }), kineticParts: [{"node": "windbreak_hall_smoke_damper", "mode": "hinge", "axis": [1, 0, 0]}, {"node": "windbreak_hall_wind_vane", "mode": "hinge", "axis": [0, 1, 0]}], furnishingMeta: {"id": "c7_homeb_ridgeborn_boulder_windbreak_hall", "name": "岭裔巨石挡风长厅", "nameEn": "Ridgeborn Boulder Windbreak Hall", "category": "building", "groundOffsetY": 0, "interactionSockets": [{"id": "socket_windbreak_main_portal", "actionId": "enter_ridgeborn_windbreak_hall", "role": "door", "actorAnchor": "feet", "contactLocal": {"position": {"x": 0, "y": 0, "z": 3.625}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": 0, "y": 0, "z": 4.125}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": 0, "y": 0, "z": 4.125}, "yawRad": 3.141592653589793}}, {"id": "socket_smoke_damper_chain", "actionId": "adjust_hearth_smoke_damper", "role": "control", "actorAnchor": "feet", "contactLocal": {"position": {"x": 0, "y": 0.125, "z": 0.75}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": 0, "y": 0.125, "z": 1.375}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": 0, "y": 0.125, "z": 1.375}, "yawRad": 3.141592653589793}}, {"id": "socket_wind_vane_inspect", "actionId": "check_alpine_wind_vane", "role": "control", "actorAnchor": "feet", "contactLocal": {"position": {"x": 1.25, "y": 0, "z": 3.625}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": 1.25, "y": 0, "z": 4.125}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": 1.25, "y": 0, "z": 4.125}, "yawRad": 3.141592653589793}}, {"id": "socket_ridgeborn_clan_plaque", "actionId": "read_ridgeborn_clan_plaque", "role": "text", "actorAnchor": "feet", "contactLocal": {"position": {"x": -1.375, "y": 0, "z": 3.625}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": -1.375, "y": 0, "z": 4.125}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": -1.375, "y": 0, "z": 4.125}, "yawRad": 3.141592653589793}}]} }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

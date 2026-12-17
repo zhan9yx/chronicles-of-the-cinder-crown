@@ -1,0 +1,31 @@
+{
+  "session": "S5_PHASE2",
+  "wave": "P2F08",
+  "baseCommit": "f69eefe",
+  "entries": [
+    {
+      "id": "c2_fauna_meadow_grey_hare",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/fauna/b6_p2_meadow_grey_hare.js"
+    },
+    {
+      "id": "c2_fauna_mountain_brown_bear",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/fauna/b6_p2_mountain_brown_bear.js"
+    },
+    {
+      "id": "c2_fauna_northern_grey_wolf",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/fauna/b6_p2_northern_grey_wolf.js"
+    },
+    {
+      "id": "c2_fauna_pelagic_reef_turtle",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/fauna/b6_p2_pelagic_reef_turtle.js"
+    }
+  ]
+}

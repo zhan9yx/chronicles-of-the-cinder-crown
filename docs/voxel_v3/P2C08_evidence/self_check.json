@@ -1,0 +1,70 @@
+{
+  "wave": "P2C08",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c6_feast_mushroom_cheese_fondue_pot",
+      "status": "PASS",
+      "lod0V": 27200,
+      "lod1V": 7372,
+      "draws": 3,
+      "colors": 170,
+      "minY": 0,
+      "size": [
+        0.3,
+        0.222,
+        0.24
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c6_feast_oak_malt_ale_keg",
+      "status": "PASS",
+      "lod0V": 41188,
+      "lod1V": 12136,
+      "draws": 2,
+      "colors": 163,
+      "minY": 0,
+      "size": [
+        0.222,
+        0.282,
+        0.324
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c6_feast_pan_seared_river_trout",
+      "status": "PASS",
+      "lod0V": 19528,
+      "lod1V": 4700,
+      "draws": 2,
+      "colors": 68,
+      "minY": 0,
+      "size": [
+        0.39,
+        0.078,
+        0.222
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c6_feast_red_braised_wyvern_stew",
+      "status": "PASS",
+      "lod0V": 29748,
+      "lod1V": 7624,
+      "draws": 1,
+      "colors": 223,
+      "minY": 0,
+      "size": [
+        0.288,
+        0.132,
+        0.276
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

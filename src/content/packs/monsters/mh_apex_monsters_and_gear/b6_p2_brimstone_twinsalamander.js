@@ -1,0 +1,745 @@
+/**
+ * @file src/content/packs/monsters/mh_apex_monsters_and_gear/b6_p2_brimstone_twinsalamander.js
+ * S5_PHASE2 Wave P2F42 Seat neon01:
+ * `c7_apex_brimstone_twinsalamander` (packId: `pack_c7_mh_apex_monsters_and_gear`)
+ * 硫炎双首蝾螈 / 硫火双头鲵 / Brimstone Twinsalamander (Apex).
+ *
+ * Creature V3.2 upgrades:
+ * - Volcanic apex giant amphibian lofted continuously (`axialProfile` + `sculptor` +
+ *   `loftSocketPlug`) with charred obsidian-brown and volcanic-violet hide crisscrossed by
+ *   molten lava fissures and bright sulfur-yellow dorsal crests.
+ * - Authentic twin branching heads (`neck_0 -> head -> jaw` and `neck_R -> head_R -> jaw_R`)
+ *   with alternating inflated sulfur-yellow flame throat sac and glowing violet venom throat
+ *   sac, swept volcanic gill frills, and articulated fanged jaws via `oralSculpt`
+ *   (`oral: mouthFlame.meta`).
+ * - Long flexible 4-segment swimming paddle tail (`tail_0 -> tail_1 -> tail_2 -> tail_3`)
+ *   crowned with a tall glowing purple-and-sulfur dorsal swim fin.
+ * - Heavy outward-splayed amphibian limbs (`leg_{FL,FR,BL,BR}_{upper,lower} -> paw_*`)
+ *   strictly flush at `y = 0` on both LOD0 and LOD1, paired with `JointConstraints` and
+ *   `motionFit` (`preset: 'heavy'`).
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c7_apex_brimstone_twinsalamander';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c7_mh_apex_monsters_and_gear';
+export const VOXEL_SIZE = 0.026;
+
+const evenLo = (v) => Math.floor(v / 2) * 2;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'prowl',
+  'backstep',
+  'roar',
+  'attack',
+  'attack_bite',
+  'attack_charge',
+  'attack_stomp',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'special',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'guard',
+  strideHz: 1.42,
+  sway: 0.062,
+  lateral: 0.026,
+  counter: 0.044,
+  tailLag: 0.64,
+  crestLag: 0.18,
+  curiosity: 0.22,
+  breathHz: 0.44,
+  breath: 0.018,
+  jawOpen: 0.52,
+  windup: 0.36,
+  strike: 0.16,
+  recovery: 0.42,
+  availableActions: AVAILABLE_ACTIONS,
+});
+
+const SALAMANDER_JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', false, { rx: [-0.22, 0.24], ry: [-0.28, 0.28], rz: [-0.16, 0.16] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.38, 0.44], ry: [-0.42, 0.42], rz: [-0.22, 0.22], bend: 0.42 }),
+  head: jointLimits('head', false, { rx: [-0.38, 0.46], ry: [-0.46, 0.46], rz: [-0.22, 0.22], bend: 0.44 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.52], ry: [0, 0], rz: [0, 0] }),
+  neck_R: jointLimits('neck_R', false, { rx: [-0.38, 0.44], ry: [-0.42, 0.42], rz: [-0.22, 0.22], bend: 0.42 }),
+  head_R: jointLimits('head_R', false, { rx: [-0.38, 0.46], ry: [-0.46, 0.46], rz: [-0.22, 0.22], bend: 0.44 }),
+  jaw_R: jointLimits('jaw_R', false, { rx: [0, 0.52], ry: [0, 0], rz: [0, 0] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.28, 0.32], ry: [-0.48, 0.48], rz: [-0.18, 0.18], bend: 0.42 }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.3, 0.34], ry: [-0.54, 0.54], rz: [-0.2, 0.2], bend: 0.48 }),
+  tail_2: jointLimits('tail_2', false, { rx: [-0.32, 0.36], ry: [-0.6, 0.6], rz: [-0.22, 0.22], bend: 0.54 }),
+  tail_3: jointLimits('tail_3', false, { rx: [-0.34, 0.38], ry: [-0.66, 0.66], rz: [-0.24, 0.24], bend: 0.58 }),
+});
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'heavy',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, -1 * VOXEL_SIZE, 15 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+});
+
+// Grounded in official apexMonsterSpecs.js (c7_apex_brimstone_twinsalamander)
+const PAL = Object.freeze({
+  // Charred volcanic obsidian-brown & deep venom-violet amphibian hide
+  hideChar: paint('scale', 0x22161c),
+  hideUmber: paint('scale', 0x3b231d),
+  hidePlum: paint('scale', 0x3b0764),
+  hideViolet: paint('scale', 0x581c87),
+  hideEmberBrown: paint('scale', 0x78350f),
+  hideAmberRust: paint('scale', 0x92400e),
+  // Pale sulfur belly
+  bellySulfur: paint('scale', 0xfde68a),
+  // Molten lava fissures, sulfur dorsal ridge & inflated throat sacs
+  lavaOrange: paint('glaze', 0xf97316),
+  sulfurYellow: paint('glaze', 0xfacc15),
+  sulfurBright: paint('glaze', 0xfef08a),
+  venomPurple: paint('glaze', 0xa855f7),
+  venomGlow: paint('glaze', 0xc084fc),
+  // Eyes & volcanic fangs
+  eyeFire: 0xf97316,
+  eyeSulfur: 0xfef08a,
+  eyePupil: 0x120d14,
+  eyeGlint: 0xffffff,
+  fangBone: 0xfde68a,
+  fangVenom: 0xe9d5ff,
+  // Oral cavities
+  throat: 0x361420,
+  palateFlame: 0x9a3412,
+  gumFlame: 0xc2410c,
+  tongueFlame: 0xf97316,
+  palateVenom: 0x581c87,
+  gumVenom: 0x7e22ce,
+  tongueVenom: 0xa855f7,
+  // Heavy amber-obsidian amphibian claws
+  clawBase: paint('ashlar', 0x2c1b12),
+  clawTip: 0xd97706,
+});
+
+function evalColor(c, x, y, z, t = 0) {
+  return typeof c === 'function' ? c(x, y, z, t) : c;
+}
+
+function shadeBodyHide(x, y, z, ny = 0) {
+  if (ny < -0.3) return evalColor(PAL.bellySulfur, x, y, z);
+
+  // Glowing molten sulfur-lava cracks threading the dark volcanic hide
+  const crackA = Math.sin(z * 0.36 + x * 0.28);
+  const crackB = Math.cos(z * 0.24 - Math.abs(x) * 0.46);
+  if (Math.abs(crackA) < 0.11 && ny > 0.05) {
+    return evalColor(crackB > 0 ? PAL.lavaOrange : PAL.sulfurYellow, x, y, z);
+  }
+  if (ny > 0.64 && Math.abs(x) < 2.6) {
+    return evalColor(PAL.sulfurYellow, x, y, z);
+  }
+  // Subtle left/right volcanic-ember vs venom-violet transition toward the shoulders
+  if (z > 4) {
+    return evalColor(x >= 0 ? PAL.hideEmberBrown : PAL.hideViolet, x, y, z);
+  }
+  return evalColor(ny > 0.35 ? PAL.hideChar : PAL.hidePlum, x, y, z);
+}
+
+function shadeFlameHead(x, y, z, ny = 0) {
+  if (ny < -0.28) return evalColor(PAL.sulfurYellow, x, y, z);
+  if (Math.abs(Math.sin(z * 0.45 + x * 0.35)) < 0.14 && ny > 0.1) {
+    return evalColor(PAL.lavaOrange, x, y, z);
+  }
+  return evalColor(ny > 0.35 ? PAL.hideUmber : PAL.hideAmberRust, x, y, z);
+}
+
+function shadeVenomHead(x, y, z, ny = 0) {
+  if (ny < -0.28) return evalColor(PAL.venomGlow, x, y, z);
+  if (Math.abs(Math.sin(z * 0.45 - x * 0.35)) < 0.14 && ny > 0.1) {
+    return evalColor(PAL.venomPurple, x, y, z);
+  }
+  return evalColor(ny > 0.35 ? PAL.hidePlum : PAL.hideViolet, x, y, z);
+}
+
+function fillEllipsoid(draw, cx, cy, cz, rx, ry, rz, shadeFn) {
+  const x0 = Math.floor(cx - rx);
+  const x1 = Math.ceil(cx + rx);
+  const y0 = Math.floor(cy - ry);
+  const y1 = Math.ceil(cy + ry);
+  const z0 = Math.floor(cz - rz);
+  const z1 = Math.ceil(cz + rz);
+  const invX = 1 / Math.max(0.5, rx);
+  const invY = 1 / Math.max(0.5, ry);
+  const invZ = 1 / Math.max(0.5, rz);
+  for (let z = z0; z <= z1; z++) {
+    const dz = (z - cz) * invZ;
+    const dz2 = dz * dz;
+    if (dz2 > 1) continue;
+    for (let y = y0; y <= y1; y++) {
+      const dy = (y - cy) * invY;
+      const dyz2 = dy * dy + dz2;
+      if (dyz2 > 1) continue;
+      for (let x = x0; x <= x1; x++) {
+        const dx = (x - cx) * invX;
+        if (dx * dx + dyz2 <= 1) {
+          draw.point(x, y, z, evalColor(shadeFn, x, y, z));
+        }
+      }
+    }
+  }
+}
+
+function fillCapsule(draw, a, b, rA, rB, shadeFn, steps = 14) {
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const cx = a[0] + (b[0] - a[0]) * t;
+    const cy = a[1] + (b[1] - a[1]) * t;
+    const cz = a[2] + (b[2] - a[2]) * t;
+    const r = rA + (rB - rA) * t;
+    fillEllipsoid(draw, cx, cy, cz, r, r, r, (x, y, z) => evalColor(shadeFn, x, y, z, t));
+  }
+}
+
+function loftShifted(draw, profile, z0, z1, dx, shadeFn) {
+  for (let z = Math.ceil(z0); z <= Math.floor(z1); z++) {
+    const [cy, w, h] = profile(z);
+    const ix0 = Math.floor(-w);
+    const ix1 = Math.ceil(w);
+    const iy0 = Math.floor(cy - h);
+    const iy1 = Math.ceil(cy + h);
+    for (let y = iy0; y <= iy1; y++) {
+      const v = (y - cy) / h;
+      const v2 = v * v;
+      if (v2 > 1) continue;
+      for (let lx = ix0; lx <= ix1; lx++) {
+        const u = lx / w;
+        const r2 = u * u + v2;
+        if (r2 > 1) continue;
+        const depth = Math.max(0, (1 - Math.sqrt(r2)) * Math.min(w, h));
+        const col = shadeFn(lx, y, z, v, u, depth);
+        if (col != null) draw.point(lx + dx, y, z, col);
+      }
+    }
+  }
+}
+
+function paintSulfurSpike(draw, base, tip, rBase, isVenom = false) {
+  fillCapsule(
+    draw,
+    base,
+    tip,
+    rBase,
+    0.55,
+    (x, y, z, t) =>
+      t > 0.65
+        ? isVenom
+          ? PAL.venomGlow(x, y, z)
+          : PAL.sulfurBright(x, y, z)
+        : t < 0.28
+          ? PAL.hideChar(x, y, z)
+          : isVenom
+            ? PAL.venomPurple(x, y, z)
+            : PAL.sulfurYellow(x, y, z),
+    8
+  );
+}
+
+function buildProfiles() {
+  // Broad low-slung volcanic giant salamander trunk (z = -22..+20, strictly ascending)
+  const body = axialProfile([
+    [-22, 11.4, 7.2, 5.4],
+    [-14, 12.6, 10.6, 7.0],
+    [-4, 13.6, 12.6, 8.2],
+    [6, 14.2, 13.8, 8.8],
+    [14, 14.4, 14.4, 8.6],
+    [20, 14.0, 12.6, 7.4],
+  ]);
+
+  // Individual salamander head profile (used for both left & right twin heads via dx shift, z = 22..44)
+  const head = axialProfile([
+    [22, 18.6, 5.8, 4.8],
+    [28, 18.4, 6.8, 5.2],
+    [34, 17.6, 6.2, 4.8],
+    [40, 16.8, 5.0, 4.0],
+    [44, 16.2, 3.8, 3.2],
+  ]);
+
+  // Long flexible 4-segment laterally-compressed swimming paddle tail (z = -66..-16, strictly ascending)
+  const tail = axialProfile([
+    [-66, 9.2, 1.8, 4.2],
+    [-54, 9.8, 2.8, 5.2],
+    [-42, 10.4, 4.0, 5.8],
+    [-30, 11.0, 5.4, 6.0],
+    [-16, 11.8, 7.6, 5.8],
+    [-10, 12.2, 8.2, 6.0],
+  ]);
+
+  return { body, head, tail };
+}
+
+function buildBrimstoneTwinsalamanderRig(assetId, options = {}) {
+  const {
+    lodLevel = 0,
+    motionProfile = MOTION_PROFILE,
+    availableActions = AVAILABLE_ACTIONS,
+    motionFit = MOTION_FIT,
+  } = options;
+
+  const { body, head, tail } = buildProfiles();
+
+  const mouthFlame = oralSculpt(head, {
+    hinge: [0, 16.8, 27.0],
+    lip: (z) => 16.6 - (z - 27.0) * 0.05,
+    tip: 43.2,
+    baleen: false,
+    skin: (x, y, z, v) => shadeFlameHead(x, y, z, v),
+    gum: PAL.gumFlame,
+    palate: PAL.palateFlame,
+    tongue: PAL.tongueFlame,
+  });
+
+  const mouthVenom = oralSculpt(head, {
+    hinge: [0, 16.8, 27.0],
+    lip: (z) => 16.6 - (z - 27.0) * 0.05,
+    tip: 43.2,
+    baleen: false,
+    skin: (x, y, z, v) => shadeVenomHead(x, y, z, v),
+    gum: PAL.gumVenom,
+    palate: PAL.palateVenom,
+    tongue: PAL.tongueVenom,
+  });
+
+  const kernel = rig(
+    assetId,
+    VOXEL_SIZE,
+    'quadruped',
+    { lodLevel },
+    {
+      oral: mouthFlame.meta,
+      limits: SALAMANDER_JOINT_LIMITS,
+      motionFit,
+      motionProfile,
+      availableActions,
+      lodStep: 2,
+    }
+  );
+  const part = sculptor(kernel);
+
+  // 1. Broad volcanic pelvis & sulfur dorsal ridge (z = -22..0)
+  part('pelvis', 'root', [0, 13, -10], [-16, 4, -24], [16, 26, 4], (draw) => {
+    draw.loft(body, -22, 0, (x, y, z, ny) => shadeBodyHide(x, y, z, ny));
+    for (const sz of [-18, -12, -6]) {
+      paintSulfurSpike(draw, [0, 19.6, sz], [0, 24.4, sz - 2.2], 1.7, false);
+    }
+  });
+
+  // 2. Flexible 4-segment swimming paddle tail with glowing purple-sulfur dorsal fin
+  const tail0Plug = loftSocketPlug(tail, -20, 1, 0.36, 2);
+  part('tail_0', 'pelvis', [0, 11, -20], [-10, 4, -34], [10, 24, -16], (draw) => {
+    draw.loft(tail, -32, -18, (x, y, z, ny) => shadeBodyHide(x, y, z, ny));
+    tail0Plug.draw(draw.loft, (x, y, z, ny) => shadeBodyHide(x, y, z, ny));
+    // Tall glowing dorsal swim fin
+    fillCapsule(draw, [0, 16.8, -20.0], [0, 21.8, -31.0], 1.8, 1.5, (x, y, z, t) =>
+      y > 19.6 ? PAL.sulfurYellow(x, y, z) : PAL.venomPurple(x, y, z), 10);
+  });
+
+  const tail1Plug = loftSocketPlug(tail, -32, 1, 0.38, 2);
+  part('tail_1', 'tail_0', [0, 11, -32], [-8, 4, -46], [8, 24, -28], (draw) => {
+    draw.loft(tail, -44, -32, (x, y, z, ny) => shadeBodyHide(x, y, z, ny));
+    tail1Plug.draw(draw.loft, (x, y, z, ny) => shadeBodyHide(x, y, z, ny));
+    fillCapsule(draw, [0, 16.2, -32.0], [0, 21.4, -43.5], 1.6, 1.4, (x, y, z) =>
+      y > 19.2 ? PAL.sulfurYellow(x, y, z) : PAL.venomPurple(x, y, z), 10);
+  });
+
+  const tail2Plug = loftSocketPlug(tail, -44, 1, 0.38, 2);
+  part('tail_2', 'tail_1', [0, 10, -44], [-6, 4, -58], [6, 22, -40], (draw) => {
+    draw.loft(tail, -56, -44, (x, y, z, ny) => shadeBodyHide(x, y, z, ny));
+    tail2Plug.draw(draw.loft, (x, y, z, ny) => shadeBodyHide(x, y, z, ny));
+    fillCapsule(draw, [0, 15.0, -44.0], [0, 19.8, -55.0], 1.4, 1.2, (x, y, z) =>
+      y > 17.8 ? PAL.sulfurYellow(x, y, z) : PAL.venomPurple(x, y, z), 10);
+  });
+
+  const tail3Plug = loftSocketPlug(tail, -56, 1, 0.38, 2);
+  part('tail_3', 'tail_2', [0, 9, -56], [-6, 4, -70], [6, 20, -52], (draw) => {
+    draw.loft(tail, -66, -56, (x, y, z, ny) => shadeBodyHide(x, y, z, ny));
+    tail3Plug.draw(draw.loft, (x, y, z, ny) => shadeBodyHide(x, y, z, ny));
+    // Glowing paddle tip fin
+    fillEllipsoid(draw, 0, 11.4, -64.0, 1.3, 5.4, 4.2, (x, y, z) =>
+      y > 14.5 ? PAL.sulfurBright(x, y, z) : PAL.venomPurple(x, y, z)
+    );
+  });
+
+  // 3. Heavy volcanic torso & twin-shoulder bifurcation (z = 0..20)
+  const torsoPlug = loftSocketPlug(body, 0, -1, 0.34, 2);
+  part('torso', 'pelvis', [0, 14, 0], [-18, 4, -4], [18, 28, 22], (draw) => {
+    draw.loft(body, 0, 20, (x, y, z, ny) => shadeBodyHide(x, y, z, ny));
+    torsoPlug.draw(draw.loft, (x, y, z, ny) => shadeBodyHide(x, y, z, ny));
+    // Dual parallel sulfur dorsal ridges splitting toward the twin necks
+    for (const sz of [2, 8, 14]) {
+      paintSulfurSpike(draw, [2.8, 22.0, sz], [3.6, 26.8, sz - 1.8], 1.6, false);
+      paintSulfurSpike(draw, [-2.8, 22.0, sz], [-3.6, 26.8, sz - 1.8], 1.6, true);
+    }
+  });
+
+  // 4. Twin Branching Heads:
+  //    Left (+X): Sulfur-Flame Head (`neck_0 -> head -> jaw`) with glowing yellow brimstone throat sac
+  //    Right (-X): Venom-Brimstone Head (`neck_R -> head_R -> jaw_R`) with glowing violet venom throat sac
+  const twinHeads = [
+    {
+      dx: 10,
+      neckName: 'neck_0',
+      headName: 'head',
+      jawName: 'jaw',
+      mouth: mouthFlame,
+      isVenom: false,
+      neckShade: PAL.hideEmberBrown,
+      sacGlow: PAL.sulfurYellow,
+      sacHighlight: PAL.sulfurBright,
+      eyeColor: PAL.eyeFire,
+      fangColor: PAL.fangBone,
+      frillColor: PAL.lavaOrange,
+    },
+    {
+      dx: -10,
+      neckName: 'neck_R',
+      headName: 'head_R',
+      jawName: 'jaw_R',
+      mouth: mouthVenom,
+      isVenom: true,
+      neckShade: PAL.hideViolet,
+      sacGlow: PAL.venomGlow,
+      sacHighlight: PAL.venomPurple,
+      eyeColor: PAL.eyeSulfur,
+      fangColor: PAL.fangVenom,
+      frillColor: PAL.venomPurple,
+    },
+  ];
+
+  for (const h of twinHeads) {
+    const sx = h.dx > 0 ? 1 : -1;
+    const neckStart = [sx * 5.0, 15.2, 16.5];
+    const neckEnd = [h.dx, 18.6, 27.0];
+
+    part(
+      h.neckName,
+      'torso',
+      [sx * 5, 15, 17],
+      [evenLo(Math.min(neckStart[0], neckEnd[0]) - 6), 8, 12],
+      [Math.ceil(Math.max(neckStart[0], neckEnd[0]) + 6), 28, 30],
+      (draw) => {
+        fillCapsule(draw, neckStart, neckEnd, 5.2, 4.8, h.neckShade, 12);
+        // Swept amphibian external gill-frills flanking the neck
+        for (const gz of [21.0, 24.5]) {
+          paintSulfurSpike(
+            draw,
+            [h.dx + sx * 3.8, 18.6, gz],
+            [h.dx + sx * 8.6, 21.8, gz - 3.6],
+            1.4,
+            h.isVenom
+          );
+        }
+      }
+    );
+
+    part(
+      h.headName,
+      h.neckName,
+      [h.dx, 19, 27],
+      [evenLo(h.dx - 10), 10, 22],
+      [Math.ceil(h.dx + 10), 30, 46],
+      (draw) => {
+        loftShifted(draw, head, 24, 44, h.dx, h.mouth.upper);
+        // Swept brow ridges, glowing eyes & volcanic gill-horns
+        for (const esx of [-1, 1]) {
+          draw.point(h.dx + esx * 5.2, 20.4, 33.4, h.eyeColor);
+          draw.point(h.dx + esx * 5.2, 20.4, 34.4, PAL.eyePupil);
+          draw.point(h.dx + esx * 5.3, 21.0, 33.6, PAL.eyeGlint);
+
+          // Upper interlocking fangs
+          for (const fz of [35.0, 38.2, 41.0]) {
+            draw.point(h.dx + esx * 3.4, 15.8, fz, h.fangColor);
+            draw.point(h.dx + esx * 3.4, 14.8, fz, h.fangColor);
+          }
+        }
+        // Swept dorsal crown gill-crests
+        paintSulfurSpike(draw, [h.dx, 22.6, 28.0], [h.dx + sx * 1.4, 27.6, 23.0], 1.5, h.isVenom);
+        paintSulfurSpike(draw, [h.dx + sx * 4.4, 21.2, 27.5], [h.dx + sx * 9.0, 24.4, 22.6], 1.35, h.isVenom);
+      }
+    );
+
+    part(
+      h.jawName,
+      h.headName,
+      [h.dx, 17, 27],
+      [evenLo(h.dx - 8), 6, 24],
+      [Math.ceil(h.dx + 8), 20, 45],
+      (draw) => {
+        loftShifted(draw, head, 26, 43, h.dx, h.mouth.lower);
+        // Signature inflated glowing sulfur/venom throat sac beneath the mandible
+        fillEllipsoid(draw, h.dx, 11.4, 32.8, 5.2, 4.2, 5.6, (x, y, z) =>
+          y < 10.2 ? h.sacHighlight(x, y, z) : h.sacGlow(x, y, z)
+        );
+        // Lower fangs
+        for (const esx of [-1, 1]) {
+          draw.point(h.dx + esx * 3.0, 16.0, 39.4, h.fangColor);
+          draw.point(h.dx + esx * 3.2, 16.0, 36.2, h.fangColor);
+        }
+      }
+    );
+  }
+
+  // 5. Four heavy outward-splayed amphibian limbs strictly grounded at y = 0
+  const limbs = [
+    {
+      prefix: 'FL',
+      parent: 'torso',
+      sx: 1,
+      hip: [12, 12, 11],
+      knee: [17, 8, 12],
+      ankle: [16, 4, 14],
+    },
+    {
+      prefix: 'FR',
+      parent: 'torso',
+      sx: -1,
+      hip: [-12, 12, 11],
+      knee: [-17, 8, 12],
+      ankle: [-16, 4, 14],
+    },
+    {
+      prefix: 'BL',
+      parent: 'pelvis',
+      sx: 1,
+      hip: [11, 12, -11],
+      knee: [16, 8, -13],
+      ankle: [15, 4, -11],
+    },
+    {
+      prefix: 'BR',
+      parent: 'pelvis',
+      sx: -1,
+      hip: [-11, 12, -11],
+      knee: [-16, 8, -13],
+      ankle: [-15, 4, -11],
+    },
+  ];
+
+  for (const l of limbs) {
+    const { prefix, parent, sx, hip, knee, ankle } = l;
+    const isLeft = sx > 0;
+
+    part(
+      `leg_${prefix}_upper`,
+      parent,
+      hip,
+      [evenLo(Math.min(hip[0], knee[0]) - 5), 4, evenLo(Math.min(hip[2], knee[2]) - 5)],
+      [Math.ceil(Math.max(hip[0], knee[0]) + 5), 18, Math.ceil(Math.max(hip[2], knee[2]) + 5)],
+      (draw) => {
+        fillCapsule(draw, hip, knee, 4.4, 3.6, isLeft ? PAL.hideEmberBrown : PAL.hideViolet, 10);
+      }
+    );
+
+    part(
+      `leg_${prefix}_lower`,
+      `leg_${prefix}_upper`,
+      knee,
+      [evenLo(Math.min(knee[0], ankle[0]) - 5), 2, evenLo(Math.min(knee[2], ankle[2]) - 5)],
+      [Math.ceil(Math.max(knee[0], ankle[0]) + 5), 13, Math.ceil(Math.max(knee[2], ankle[2]) + 5)],
+      (draw) => {
+        fillCapsule(draw, knee, ankle, 3.5, 2.9, PAL.hideUmber, 10);
+      }
+    );
+
+    part(
+      `paw_${prefix}`,
+      `leg_${prefix}_lower`,
+      ankle,
+      [evenLo(ankle[0] - 5), 0, evenLo(ankle[2] - 5)],
+      [Math.ceil(ankle[0] + 5), 7, Math.ceil(ankle[2] + 9)],
+      (draw) => {
+        fillEllipsoid(draw, ankle[0], 2.0, ankle[2] + 0.8, 3.4, 2.0, 3.6, PAL.hideUmber);
+        // Flat grounded amphibian sole pad at y = 0 and y = 1
+        for (let pz = Math.floor(ankle[2] - 2); pz <= Math.ceil(ankle[2] + 3); pz++) {
+          for (let px = Math.floor(ankle[0] - 3); px <= Math.ceil(ankle[0] + 3); px++) {
+            draw.point(px, 0, pz, evalColor(PAL.hideChar, px, 0, pz));
+            draw.point(px, 1, pz, evalColor(PAL.hideUmber, px, 1, pz));
+          }
+        }
+        // Three splayed volcanic amber claws
+        for (const offsetX of [-2.4, 0, 2.4]) {
+          const cx = ankle[0] + offsetX;
+          const baseZ = ankle[2] + 3.0;
+          const tipZ = baseZ + 3.8;
+          fillCapsule(
+            draw,
+            [cx, 1.8, baseZ],
+            [cx + offsetX * 0.2, 0.4, tipZ],
+            1.1,
+            0.55,
+            (x, y, z, t) => (t > 0.5 ? PAL.clawTip : PAL.clawBase(x, y, z)),
+            7
+          );
+          draw.point(Math.round(cx + offsetX * 0.2), 0, Math.round(tipZ), PAL.clawTip);
+        }
+      }
+    );
+  }
+
+  return kernel.complete();
+}
+
+export function buildVisual(options = {}) {
+  return buildBrimstoneTwinsalamanderRig(ASSET_ID, {
+    lodLevel: 0,
+    motionProfile: MOTION_PROFILE,
+    availableActions: AVAILABLE_ACTIONS,
+    motionFit: MOTION_FIT,
+    ...options,
+  });
+}
+
+export function createInstance(options = {}) {
+  return buildVisual(options);
+}
+
+export function build(options = {}) {
+  return buildVisual(options);
+}
+
+export const BRIMSTONE_TWINSALAMANDER_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchetypeBase({
+  id: ASSET_ID,
+  name: '硫炎双首蝾螈',
+  nameEn: 'Brimstone Twinsalamander',
+  packId: PACK_ID,
+  speciesId: 'brimstone_twinsalamander',
+  rigCategory: 'quadruped',
+  sizeTier: 'apex_beast',
+  threatRank: 'A',
+  habitatBiome: 'volcanic_magma_rift',
+  breakableParts: ['sulfur_flame_sac', 'venom_brimstone_sac', 'paddle_tail_fin'],
+  weaknessDamageType: 'ice_piercing',
+  voxelSize: VOXEL_SIZE,
+  buildRigFn(opts = {}) {
+    return buildBrimstoneTwinsalamanderRig(ASSET_ID, {
+      lodLevel: 0,
+      motionProfile: MOTION_PROFILE,
+      availableActions: AVAILABLE_ACTIONS,
+      motionFit: MOTION_FIT,
+      ...opts,
+    });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      rigHandle.animate(elapsed, animState);
+    }
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ITEM_ID,
+  packId: PACK_ID,
+  name: '硫炎双首蝾螈',
+  nameEn: 'Brimstone Twinsalamander',
+  lore: '盘踞火山沸腾硫磺毒泉的霸主级两栖巨螈，暗褐焦黑厚皮遍布熔岩裂纹与明黄硫磺背脊，左右双头分别鼓起硫黄火囊与紫毒喉囊，外展四肢配长节紫黄尾鳍，可交替喷吐毒火。',
+  category: 'creature',
+  domain: 'monsters',
+  baseClass: 'IsekaiMonsterEcologyArchetypeBase',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  worldSize: Object.freeze({ w: 1.12, h: 0.78, d: 2.94 }),
+  tags: Object.freeze([
+    'monsters',
+    'apex',
+    'volcanic_magma_rift',
+    'brimstone_twinsalamander',
+    'twin_amphibian',
+    'quadruped',
+  ]),
+  geometrySpec: Object.freeze({
+    geometryId: `geom_${ASSET_ID}`,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    declaredPrimitives: 176,
+    maxPrimitives: 244,
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'volcanic_hide', 'sulfur_sac', 'venom_fin']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
+  }),
+  creatureMeta: Object.freeze({
+    rigCategory: 'quadruped',
+    sizeTier: 'apex_beast',
+    threatRank: 'A',
+    habitatBiome: 'volcanic_magma_rift',
+    breakableParts: Object.freeze(['sulfur_flame_sac', 'venom_brimstone_sac', 'paddle_tail_fin']),
+    weaknessDamageType: 'ice_piercing',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'brimstone_twinsalamander',
+  }),
+  motionProfile: MOTION_PROFILE,
+  availableActions: AVAILABLE_ACTIONS,
+  motionFit: MOTION_FIT,
+  polymorphicInstance: BRIMSTONE_TWINSALAMANDER_ARCHETYPE_INSTANCE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

@@ -1,0 +1,555 @@
+/**
+ * @file src/content/packs/flora/seasonal_crops_orchards_fish/b6_p2_mottled_swimming_crab.js
+ * Creature V3.2 coastal crustacean module: Mottled Swimming Crab (花纹梭子蟹, c7_life_mottled_swimming_crab).
+ * Wide spindle-shaped teal-olive carapace with sharp lateral spines and cream-white mottling,
+ * upright stalked compound eyes, articulated crustacean mouthparts via oralSculpt, paired
+ * serrated pincer chelipeds (arm_{L,R}_upper -> lower -> claw_{L,R}), three pairs of jointed
+ * walking legs grounded flush at y = 0, and trailing flat paddle swimming legs.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c7_life_mottled_swimming_crab';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c7_seasonal_crops_orchards_fish';
+export const VOXEL_SIZE = 0.008;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'swim',
+  'dive',
+  'surface',
+  'backstep',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_bite',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'crustacean_arachnid',
+  idle: 'forage',
+  strideHz: 2.2,
+  lateral: 0.048,
+  sway: 0.036,
+  bob: 0.014,
+  jawOpen: 0.32,
+  availableActions: AVAILABLE_ACTIONS,
+});
+
+const CRAB_JOINT_LIMITS = Object.freeze({
+  head: jointLimits('head', false, { rx: [-0.22, 0.22], ry: [-0.24, 0.24], rz: [-0.14, 0.14], bend: 0.24 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.36], ry: [0, 0], rz: [0, 0] }),
+  arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-0.5, 0.5], ry: [-0.55, 0.55], rz: [-0.5, 0.5] }),
+  arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-0.5, 0.5], ry: [-0.55, 0.55], rz: [-0.5, 0.5] }),
+  arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-0.45, 0.45], ry: [-0.6, 0.6], rz: [-0.45, 0.45] }),
+  arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-0.45, 0.45], ry: [-0.6, 0.6], rz: [-0.45, 0.45] }),
+  claw_L: jointLimits('claw_L', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-0.4, 0.4] }),
+  claw_R: jointLimits('claw_R', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-0.4, 0.4] }),
+  paddle_L_upper: jointLimits('paddle_L_upper', false, { rx: [-0.5, 0.5], ry: [-0.65, 0.65], rz: [-0.5, 0.5] }),
+  paddle_R_upper: jointLimits('paddle_R_upper', false, { rx: [-0.5, 0.5], ry: [-0.65, 0.65], rz: [-0.5, 0.5] }),
+  paddle_L_fin: jointLimits('paddle_L_fin', false, { rx: [-0.45, 0.45], ry: [-0.7, 0.7], rz: [-0.55, 0.55] }),
+  paddle_R_fin: jointLimits('paddle_R_fin', false, { rx: [-0.45, 0.45], ry: [-0.7, 0.7], rz: [-0.55, 0.55] }),
+});
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'canid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_L1_upper', 'leg_L1_lower']),
+      at: Object.freeze([-6 * VOXEL_SIZE, -8 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_R1_upper', 'leg_R1_lower']),
+      at: Object.freeze([6 * VOXEL_SIZE, -8 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_L3_upper', 'leg_L3_lower']),
+      at: Object.freeze([-6 * VOXEL_SIZE, -8 * VOXEL_SIZE, -2 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_R3_upper', 'leg_R3_lower']),
+      at: Object.freeze([6 * VOXEL_SIZE, -8 * VOXEL_SIZE, -2 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'mouth_front',
+      bone: 'head',
+      at: Object.freeze([0, 0, 5 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+});
+
+const PAL = Object.freeze({
+  // Teal-olive mottled carapace with cream-white spots
+  shellDeep: 0x1d4754,
+  shellTeal: 0x2c6878,
+  shellOlive: 0x3f5b52,
+  mottleCream: 0xeef3eb,
+  mottlePale: 0xcbe0e4,
+  bellyIvory: 0xf7f6f0,
+  bellyShade: 0xdedcd2,
+  // Sharp lateral spines & serrated frontal teeth
+  spineTip: 0xd9c9a8,
+  // Cheliped claws: teal-blue base blending to coral-orange serrated tips
+  clawBlue: 0x2a7691,
+  clawLight: 0x6cb4cc,
+  clawCoral: 0xc95224,
+  clawTip: 0xe67b3c,
+  clawTooth: 0xf5ecd8,
+  // Walking legs & flat swimming paddles
+  legTeal: 0x357688,
+  legJoint: 0xd17e47,
+  legTip: 0x8f4e28,
+  paddleBlue: 0x38849c,
+  paddleRim: 0xaadcf0,
+  // Stalked compound eyes & antennae
+  eyeStalk: 0xc9d6d0,
+  eyeDark: 0x13161c,
+  eyeGlint: 0xffffff,
+  antenna: 0xc26c38,
+  // Oral cavity
+  throat: 0x452b34,
+  palate: 0x8a5860,
+  gum: 0xb87e82,
+  tongue: 0xd69ea2,
+});
+
+function hash3(x, y, z) {
+  const n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 2147483647);
+  const m = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((m ^ (m >>> 16)) >>> 0) / 4294967295;
+}
+
+function fillEllipsoid({ point }, cx, cy, cz, rx, ry, rz, shadeFn) {
+  const ix0 = Math.floor(cx - rx);
+  const ix1 = Math.ceil(cx + rx);
+  const iy0 = Math.floor(cy - ry);
+  const iy1 = Math.ceil(cy + ry);
+  const iz0 = Math.floor(cz - rz);
+  const iz1 = Math.ceil(cz + rz);
+  for (let z = iz0; z <= iz1; z++) {
+    const dz = (z - cz) / rz;
+    for (let y = iy0; y <= iy1; y++) {
+      const dy = (y - cy) / ry;
+      for (let x = ix0; x <= ix1; x++) {
+        const dx = (x - cx) / rx;
+        if (dx * dx + dy * dy + dz * dz <= 1) {
+          const c = typeof shadeFn === 'function' ? shadeFn(x, y, z, dx, dy, dz) : shadeFn;
+          if (c != null) point(x, y, z, c);
+        }
+      }
+    }
+  }
+}
+
+function shadeCarapace(x, y, z, ny = 0, nx = 0) {
+  const h = hash3(x, y, z);
+  // Smooth ivory-cream ventral sternum plate
+  if (ny < -0.25) {
+    return h > 0.6 ? PAL.bellyShade : PAL.bellyIvory;
+  }
+  // Organic mottled cream-white patches scattered across dorsal teal-olive shell
+  const cluster = Math.sin(x * 0.55 + z * 0.45) * Math.cos(x * 0.35 - z * 0.65);
+  if (ny > 0.2 && (cluster > 0.58 || h > 0.86)) {
+    return cluster > 0.72 ? PAL.mottleCream : PAL.mottlePale;
+  }
+  if (Math.abs(nx) > 0.85) return PAL.shellDeep;
+  return h > 0.62 ? PAL.shellOlive : h < 0.26 ? PAL.shellDeep : PAL.shellTeal;
+}
+
+function buildProfiles() {
+  // Wide spindle-shaped swimming crab carapace (rx >> ry, widest at z = 0..2)
+  const carapace = axialProfile([
+    [-12, 8.8, 7.2, 2.4],
+    [-8, 9.2, 12.2, 3.8],
+    [-3, 9.6, 15.8, 4.6],
+    [2, 9.8, 16.6, 4.8],
+    [6, 9.4, 13.4, 4.2],
+    [9, 9.0, 9.0, 3.4],
+    [11, 8.6, 6.2, 2.6],
+  ]);
+
+  // Compact anterior frontal rostrum & mouthpart frame (z = 4..13)
+  const front = axialProfile([
+    [4, 9.0, 7.0, 3.2],
+    [8, 8.8, 6.2, 3.0],
+    [11, 8.6, 5.2, 2.4],
+    [13, 8.4, 3.6, 1.8],
+  ]);
+
+  return { carapace, front };
+}
+
+function buildCrabRig(id = ASSET_ID, ctx = {}) {
+  const { carapace, front } = buildProfiles();
+  const lodStep = ctx.lodLevel >= 1 ? 2 : 1;
+
+  // Articulated crustacean mouthparts / mandibles via oralSculpt
+  const hinge = [0, 8, 9];
+  const mouth = oralSculpt(front, {
+    hinge,
+    lip: (z) => 8.2 - 0.04 * (z - 9),
+    tip: 12,
+    baleen: false,
+    skin: shadeCarapace,
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  const plugFront = loftSocketPlug(front, 8, -1, 0.28, 2);
+
+  const kernel = rig(id, VOXEL_SIZE, 'arachnid', ctx, {
+    oral: mouth.meta,
+    limits: CRAB_JOINT_LIMITS,
+    motionFit: MOTION_FIT,
+    motionProfile: MOTION_PROFILE,
+    availableActions: AVAILABLE_ACTIONS,
+    lodStep: 2,
+  });
+
+  const part = sculptor(kernel);
+
+  // 1. TORSO (wide mottled spindle carapace with sharp lateral spines & anterolateral teeth)
+  part('torso', 'root', [0, 9, 0], [-25, 4, -14], [25, 16, 11], (draw) => {
+    draw.loft(carapace, -12, 9, shadeCarapace);
+
+    // Signature sharp spindle lateral spines extending out to x = +-23 at z = 1..2
+    for (const s of [-1, 1]) {
+      draw.rod(
+        [
+          [s * 15.5, 9.6, 1.8, 2.2],
+          [s * 19.5, 9.8, 2.2, 1.4],
+          [s * 23.0, 10.0, 2.5, 0.75],
+        ],
+        (x) => (Math.abs(x) >= 21 ? PAL.spineTip : PAL.shellDeep),
+      );
+      // Anterolateral serrated carapace margin teeth (z = 4, 6, 8)
+      draw.point(s * 15, 10, 4, PAL.spineTip);
+      draw.point(s * 13, 10, 6, PAL.spineTip);
+      draw.point(s * 11, 10, 8, PAL.spineTip);
+    }
+  });
+
+  // 2. HEAD (frontal rostrum teeth, upright stalked compound eyes, antennae & upper mouthparts)
+  part('head', 'torso', [0, 9, 8], [-8, 5, plugFront.from], [8, 17, 17], (draw) => {
+    plugFront.draw(draw.loft, PAL.shellDeep);
+    draw.loft(front, 8, 12, mouth.upper);
+
+    // Upright stalked compound eyes perched cleanly above the frontal sockets
+    for (const s of [-1, 1]) {
+      draw.rod(
+        [
+          [s * 3.8, 10.8, 10.5, 0.9],
+          [s * 4.6, 13.6, 11.6, 0.85],
+        ],
+        PAL.eyeStalk,
+      );
+      fillEllipsoid(draw, s * 4.8, 14.5, 12.0, 1.3, 1.3, 1.3, PAL.eyeDark);
+      draw.point(s * 5, 15, 13, PAL.eyeGlint);
+
+      // Fine forward sensory antennae
+      draw.rod(
+        [
+          [s * 1.8, 9.6, 12.2, 0.65],
+          [s * 3.4, 10.0, 15.2, 0.55],
+        ],
+        PAL.antenna,
+      );
+    }
+    // Four tiny rostral frontal teeth between the eye stalks
+    draw.point(-2, 10, 12, PAL.spineTip);
+    draw.point(-1, 10, 13, PAL.spineTip);
+    draw.point(1, 10, 13, PAL.spineTip);
+    draw.point(2, 10, 12, PAL.spineTip);
+  });
+
+  // 3. JAW (articulated lower crustacean mouthparts / maxillipeds)
+  part('jaw', 'head', hinge, [-5, 5, hinge[2] - 2], [5, 10, 13], (draw) => {
+    draw.loft(front, hinge[2] + 1, 12, mouth.lower);
+    mouth.condyle(draw);
+  });
+
+  // 4-9. PAIRED STRONG SERRATED CHELIPED CLAWS (arm_{L,R}_upper -> arm_{L,R}_lower -> claw_{L,R})
+  for (const [side, s] of [['L', -1], ['R', 1]]) {
+    const xPad = (a, b) => (s < 0 ? [-b, -a] : [a, b]);
+
+    // Merus (arm_{L,R}_upper) sweeping outward-forward from anterolateral carapace
+    const [ux0, ux1] = xPad(8, 22);
+    part(`arm_${side}_upper`, 'torso', [s * 10, 8, 7], [ux0, 5, 5], [ux1, 13, 16], (draw) => {
+      draw.rod(
+        [
+          [s * 10.0, 8.4, 7.2, 2.2],
+          [s * 15.0, 8.8, 10.5, 2.1],
+          [s * 19.5, 9.2, 13.5, 1.9],
+        ],
+        (x, y, z) => {
+          const h = hash3(x, y, z);
+          if (h > 0.82) return PAL.mottleCream;
+          return y < 8 ? PAL.bellyIvory : PAL.clawBlue;
+        },
+      );
+      // Inner merus spines along leading edge
+      draw.point(s * 14, 9, 13, PAL.spineTip);
+      draw.point(s * 17, 9, 15, PAL.spineTip);
+    });
+
+    // Carpus (arm_{L,R}_lower) elbow curving sharply inward-forward
+    const [lx0, lx1] = xPad(11, 22);
+    part(`arm_${side}_lower`, `arm_${side}_upper`, [s * 19, 9, 13], [lx0, 6, 11], [lx1, 14, 21], (draw) => {
+      draw.rod(
+        [
+          [s * 19.5, 9.2, 13.5, 2.1],
+          [s * 17.5, 9.6, 17.0, 2.3],
+          [s * 14.5, 9.8, 19.0, 2.2],
+        ],
+        (x, y, z) => (hash3(x, y, z) > 0.78 ? PAL.clawLight : PAL.clawBlue),
+      );
+    });
+
+    // Strong serrated pincer claw (claw_{L,R}) with upper movable dactyl & lower fixed finger
+    const [cx0, cx1] = xPad(2, 18);
+    part(`claw_${side}`, `arm_${side}_lower`, [s * 15, 10, 19], [cx0, 5, 16], [cx1, 15, 27], (draw) => {
+      // Heavy mottled palm
+      fillEllipsoid(draw, s * 13.0, 9.8, 20.4, 3.0, 2.6, 2.8, (x, y, z) =>
+        y < 8 ? PAL.bellyIvory : hash3(x, y, z) > 0.72 ? PAL.clawLight : PAL.clawBlue,
+      );
+      // Upper pincer finger (coral-orange tip + ivory inner teeth)
+      draw.rod(
+        [
+          [s * 11.4, 11.2, 21.8, 1.5],
+          [s * 8.0, 11.4, 23.6, 1.2],
+          [s * 4.8, 10.6, 24.4, 0.9],
+        ],
+        (x) => (Math.abs(x) <= 8 ? PAL.clawTip : PAL.clawCoral),
+      );
+      // Lower pincer finger (fixed propodus with serrated inner teeth)
+      draw.rod(
+        [
+          [s * 11.2, 8.2, 21.6, 1.5],
+          [s * 7.8, 8.2, 23.4, 1.2],
+          [s * 4.6, 8.8, 24.2, 0.9],
+        ],
+        (x) => (Math.abs(x) <= 8 ? PAL.clawTip : PAL.clawCoral),
+      );
+      // Crisp ivory serration teeth lining the pincer gap
+      draw.point(s * 9, 10, 23, PAL.clawTooth);
+      draw.point(s * 7, 10, 24, PAL.clawTooth);
+      draw.point(s * 8, 9, 23, PAL.clawTooth);
+    });
+  }
+
+  // 10-21. THREE PAIRS OF JOINTED WALKING LEGS (leg_{L,R}{1,2,3}_upper -> _lower, flush at y = 0)
+  const legRows = [
+    { idx: 1, zHip: 3.5, zKnee: 5.0, zTip: 6.5 },
+    { idx: 2, zHip: -0.5, zKnee: -0.5, zTip: -0.5 },
+    { idx: 3, zHip: -4.5, zKnee: -6.0, zTip: -7.5 },
+  ];
+
+  for (const row of legRows) {
+    for (const [side, s] of [['L', -1], ['R', 1]]) {
+      const xHip = s * 11.5;
+      const xKnee = s * 20.5;
+      const xTip = s * 25.0;
+      const xPad = (a, b) => (s < 0 ? [-b, -a] : [a, b]);
+
+      // Upper walking segment (merus arching up-outward)
+      const [ux0, ux1] = xPad(9, 23);
+      part(
+        `leg_${side}${row.idx}_upper`,
+        'torso',
+        [xHip, 7, row.zHip],
+        [ux0, 5, Math.floor(Math.min(row.zHip, row.zKnee) - 3)],
+        [ux1, 13, Math.ceil(Math.max(row.zHip, row.zKnee) + 3)],
+        (draw) => {
+          draw.rod(
+            [
+              [xHip, 7.4, row.zHip, 1.5],
+              [s * 16.5, 10.2, (row.zHip + row.zKnee) * 0.5, 1.35],
+              [xKnee, 9.6, row.zKnee, 1.3],
+            ],
+            (x, y, z) => (Math.abs(x) >= 19 ? PAL.legJoint : hash3(x, y, z) > 0.78 ? PAL.mottlePale : PAL.legTeal),
+          );
+        },
+      );
+
+      // Lower walking segment (propodus + dactylus curving down cleanly to y = 0)
+      const [lx0, lx1] = xPad(18, 28);
+      part(
+        `leg_${side}${row.idx}_lower`,
+        `leg_${side}${row.idx}_upper`,
+        [xKnee, 9, row.zKnee],
+        [lx0, 0, Math.floor(Math.min(row.zKnee, row.zTip) - 3)],
+        [lx1, 12, Math.ceil(Math.max(row.zKnee, row.zTip) + 3)],
+        (draw) => {
+          draw.rod(
+            [
+              [xKnee, 9.6, row.zKnee, 1.3],
+              [s * 23.0, 5.2, (row.zKnee + row.zTip) * 0.5, 1.1],
+              [xTip, 1.2, row.zTip, 0.95],
+            ],
+            (x, y) => (y <= 2.5 ? PAL.legTip : y >= 8 ? PAL.legJoint : PAL.legTeal),
+          );
+          // Crisp grounded walking toe pad at y = 0..1 (ensures exact y = 0 on both LOD0 and LOD1)
+          const tx = Math.round(xTip);
+          const tz = Math.round(row.zTip);
+          draw.point(tx, 0, tz, PAL.legTip);
+          draw.point(tx - s, 0, tz, PAL.legTip);
+          draw.point(tx, 1, tz, PAL.legJoint);
+          draw.point(tx - s, 1, tz, PAL.legTeal);
+        },
+      );
+    }
+  }
+
+  // 22-25. TRAILING FLAT PADDLE SWIMMING LEGS (paddle_{L,R}_upper -> paddle_{L,R}_fin)
+  for (const [side, s] of [['L', -1], ['R', 1]]) {
+    const xPad = (a, b) => (s < 0 ? [-b, -a] : [a, b]);
+
+    // Upper swimming leg shaft angling back-outward
+    const [ux0, ux1] = xPad(7, 20);
+    part(`paddle_${side}_upper`, 'torso', [s * 9, 7, -8], [ux0, 4, -16], [ux1, 12, -6], (draw) => {
+      draw.rod(
+        [
+          [s * 9.0, 7.6, -8.2, 1.5],
+          [s * 14.0, 8.2, -11.5, 1.3],
+          [s * 17.5, 7.6, -14.0, 1.25],
+        ],
+        (x, y, z) => (z <= -13 ? PAL.legJoint : hash3(x, y, z) > 0.75 ? PAL.mottlePale : PAL.paddleBlue),
+      );
+    });
+
+    // Signature broad flat oval swimming paddle blade (staying above y = 2)
+    const [fx0, fx1] = xPad(14, 28);
+    part(`paddle_${side}_fin`, `paddle_${side}_upper`, [s * 18, 8, -14], [fx0, 4, -24], [fx1, 11, -12], (draw) => {
+      fillEllipsoid(draw, s * 21.5, 7.4, -18.2, 4.6, 1.2, 4.4, (x, y, z, dx, dy, dz) => {
+        const r2 = dx * dx + dz * dz;
+        if (r2 > 0.72) return PAL.paddleRim;
+        return hash3(x, y, z) > 0.75 ? PAL.mottlePale : PAL.paddleBlue;
+      });
+    });
+  }
+
+  const handle = kernel.complete();
+  handle.lodLevel = ctx.lodLevel ?? 0;
+  handle.lodStep = lodStep;
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  const handle = buildCrabRig(ASSET_ID, ctx);
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const CRAB_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
+  id: ASSET_ID,
+  name: '花纹梭子蟹',
+  nameEn: 'Mottled Sharp-Spined Swimming Crab',
+  rigCategory: 'arachnid',
+  voxelSizeMeters: VOXEL_SIZE,
+  packId: PACK_ID,
+  buildRigFn(materials, voxelSize = VOXEL_SIZE) {
+    return buildCrabRig(ASSET_ID, {
+      lodLevel: 0,
+      voxelSizeMeters: voxelSize,
+      materials,
+    });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      rigHandle.animate(elapsed, animState);
+    }
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ITEM_ID,
+  packId: PACK_ID,
+  name: '花纹梭子蟹',
+  nameEn: 'Mottled Sharp-Spined Swimming Crab',
+  lore: '甲壳两端尖如织梭的青褐花斑大游蟹，竖立双柄眼与强壮锯齿螯钳威武灵动，三对关节步足善横行，末对扁平桨状游泳足可在海湾迅捷划水。',
+  category: 'fauna',
+  subCategory: 'coastal_crustacean',
+  domain: 'flora',
+  baseClass: 'ArticulatedCreatureSculptBase',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  worldSize: Object.freeze({ w: 0.44, h: 0.14, d: 0.41 }),
+  tags: Object.freeze(['flora', 'aquatic', 'crustacean', 'swimming_crab', 'tidal_bay', 'slow_life']),
+  geometrySpec: Object.freeze({
+    geometryId: `geom_${ASSET_ID}`,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    declaredPrimitives: 122,
+    maxPrimitives: 176,
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'mottled_carapace', 'coral_claw', 'paddle_fin']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
+  }),
+  creatureMeta: Object.freeze({
+    rigCategory: 'arachnid',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'mottled_swimming_crab',
+  }),
+  motionProfile: MOTION_PROFILE,
+  availableActions: AVAILABLE_ACTIONS,
+  motionFit: MOTION_FIT,
+  polymorphicInstance: CRAB_ARCHETYPE_INSTANCE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

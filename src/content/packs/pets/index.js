@@ -34,6 +34,11 @@ import {
   PET_COMPANION_SPECS,
 } from './petSpecs.js';
 import { upgradePetCompanionEntry } from './mastercraftPart1.js';
+import { applyPhase2Pack } from '../phase2Wire.js';
+import * as _p2Mod0 from './b6_p2_royal_homing_dove.js';
+import * as _p2Mod1 from './b6_p2_steppe_redtail_falcon.js';
+import * as _p2Mod2 from './b6_p2_carrier_homing_pigeon.js';
+import * as _p2Mod3 from './b6_p2_perch_crested_parakeet.js';
 
 function round3(n) {
   return Math.round(n * 1000) / 1000;
@@ -1114,7 +1119,7 @@ function buildAllPetEntries() {
 
 const PET_ENTRIES = buildAllPetEntries();
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: 1,
   packId: 'pack_c2_pets_companions',
   packVersion: '1.0.0',
@@ -1155,5 +1160,13 @@ export const pack = Object.freeze({
   },
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c2_pet_royal_homing_dove: Object.freeze({ mod: _p2Mod0, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.076, y: 0.0, z: -0.22 }), max: Object.freeze({ x: 0.076, y: 0.256, z: 0.22 }) }) }),
+  c2_pet_steppe_redtail_falcon: Object.freeze({ mod: _p2Mod1, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.444, y: 0.0, z: -0.244 }), max: Object.freeze({ x: 0.444, y: 0.384, z: 0.244 }) }) }),
+  c5_pet_carrier_homing_pigeon: Object.freeze({ mod: _p2Mod2, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.324, y: 0.0, z: -0.24 }), max: Object.freeze({ x: 0.324, y: 0.312, z: 0.24 }) }) }),
+  c5_pet_perch_crested_parakeet: Object.freeze({ mod: _p2Mod3, creature: true, vs: 0.008, bounds: Object.freeze({ min: Object.freeze({ x: -0.084, y: 0.0, z: -0.244 }), max: Object.freeze({ x: 0.084, y: 0.424, z: 0.244 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

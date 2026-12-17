@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2A03",
+  "generatedAt": "2026-12-16T17:21:58.278Z",
+  "entries": [
+    {
+      "id": "c10_urb_salted_fish_drying_rack",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_salted_fish_drying_rack.js",
+      "bytes": 12430,
+      "sha256": "8d7dcb8dbf65003d6d9262302997a9ebe7281c567b31280ee4661286059889a5"
+    },
+    {
+      "id": "c10_urb_slanted_veggie_stall",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_slanted_veggie_stall.js",
+      "bytes": 15878,
+      "sha256": "b9e524901736f9f769b527b13e395882be9f4abbb5ea2a7118bcb7a30983a618"
+    },
+    {
+      "id": "c10_urb_stepped_cap_notice_pillar",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_stepped_cap_notice_pillar.js",
+      "bytes": 20589,
+      "sha256": "510f6a54ee6018a37659572ac48d0d8a7746ca22633b9358e85752534ae3dabd"
+    },
+    {
+      "id": "c10_urb_stoneslab_alley_bench",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_stoneslab_alley_bench.js",
+      "bytes": 18243,
+      "sha256": "8257cc69870a5a56d6b3d95194cb0bb5b6e2da9a52cc3e6dc02e6db4be44924c"
+    }
+  ]
+}

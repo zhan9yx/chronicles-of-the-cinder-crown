@@ -17,6 +17,8 @@ import { WAYSTATIONS_AND_WATERWORKS_ENTRIES as RAW_WAYSTATIONS_AND_WATERWORKS_EN
 import { upgradePart1RoadwayEntry } from './mastercraftPart1.js';
 import { upgradePart2RoadwayEntry } from './mastercraftPart2.js';
 import { pruneAndCountFloatingRoadVoxels } from './roadWaystationVoxelEngine.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './cul_p2_peddler_awning_pack_stall.js';
 
 export const PACK_ID = 'pack_c10_roads_bridges_and_waystations';
 export const PACK_VERSION = '1.0.0';
@@ -54,7 +56,7 @@ export const ROADS_BRIDGES_WAYSTATIONS_ENTRIES = Object.freeze([
 
 export const entries = ROADS_BRIDGES_WAYSTATIONS_ENTRIES;
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: PACK_VERSION,
@@ -112,5 +114,10 @@ export const pack = Object.freeze({
 export {
   pruneAndCountFloatingRoadVoxels,
 };
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c10_rdw_peddler_awning_pack_stall: Object.freeze({ mod: _p2Mod0, vs: 0.016, span: Object.freeze([84, 110, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.648, y: 0.0, z: -0.328 }), max: Object.freeze({ x: 0.648, y: 1.68, z: 0.328 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

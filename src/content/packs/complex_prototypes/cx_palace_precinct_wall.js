@@ -1,0 +1,295 @@
+/**
+ * Palace Precinct Rampart Wall Span (宫城高墙马道标准跨)
+ * Skill 19 Complex Prototype — 8m x 4m x 4m modular fortress wall & rampart walk span.
+ *
+ * Architectural features:
+ * - Thick battered granite plinth and warm sandstone ashlar exterior wall (+Z) with 3 buttress piers
+ * - Projecting machicolated cornice with carved stone rainwater drainage spouts (吐水石槽)
+ * - Crenelated stone battlements (雉堞垛口女墙) reaching exact 4.0m with pierced arrow-slit loopholes
+ * - Unobstructed east-west (+/-X) guard rampart walkway (2.2m x 2.6m portal) paved in bluestone slabs
+ * - Inner palace-side (-Z) safety parapet with limestone coping, stone drainage channel & guard weapon rack
+ * - True 3-tier LODs (0.10m / 0.20m / 0.25m) preserving exact 8x4x4m outer envelope
+ */
+
+import { grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
+
+const ENTRY_ID = 'cx_palace_precinct_wall';
+
+const COMPLEX_META = Object.freeze({
+  planId: 'palace_precinct',
+  revision: 1,
+  moduleId: 'wall',
+  interfaceId: 'wall',
+  sizeM: Object.freeze([8, 4, 4]),
+  portals: Object.freeze([
+    Object.freeze({
+      face: '-X',
+      centerM: Object.freeze([-4, 1.5, 0]),
+      widthM: 2.2,
+      heightM: 2.6,
+      role: 'rampart_walk',
+    }),
+    Object.freeze({
+      face: '+X',
+      centerM: Object.freeze([4, 1.5, 0]),
+      widthM: 2.2,
+      heightM: 2.6,
+      role: 'rampart_walk',
+    }),
+  ]),
+  walkSurfaces: Object.freeze(['rampart_wall_walk']),
+});
+
+function clampVoxel(v, maxIdx) {
+  return Math.max(0, Math.min(maxIdx, v));
+}
+
+function makeMeterHelpers(g, vs, dimX, dimY, dimZ) {
+  const toVX = (mx) => Math.round((mx + 4.0) / vs);
+  const toVY = (my) => Math.round(my / vs);
+  const toVZ = (mz) => Math.round((mz + 2.0) / vs);
+
+  function boxM(x0, y0, z0, x1, y1, z1, brush, mat = 'matte_voxel') {
+    const vx0 = clampVoxel(toVX(Math.min(x0, x1)), dimX - 1);
+    const vx1 = clampVoxel(toVX(Math.max(x0, x1)) - 1, dimX - 1);
+    const vy0 = clampVoxel(toVY(Math.min(y0, y1)), dimY - 1);
+    const vy1 = clampVoxel(toVY(Math.max(y0, y1)) - 1, dimY - 1);
+    const vz0 = clampVoxel(toVZ(Math.min(z0, z1)), dimZ - 1);
+    const vz1 = clampVoxel(toVZ(Math.max(z0, z1)) - 1, dimZ - 1);
+    if (vx1 < vx0 || vy1 < vy0 || vz1 < vz0) return;
+    g.box(vx0, vy0, vz0, vx1, vy1, vz1, brush, mat);
+  }
+
+  function clearM(x0, y0, z0, x1, y1, z1) {
+    const vx0 = clampVoxel(toVX(Math.min(x0, x1)), dimX - 1);
+    const vx1 = clampVoxel(toVX(Math.max(x0, x1)) - 1, dimX - 1);
+    const vy0 = clampVoxel(toVY(Math.min(y0, y1)), dimY - 1);
+    const vy1 = clampVoxel(toVY(Math.max(y0, y1)) - 1, dimY - 1);
+    const vz0 = clampVoxel(toVZ(Math.min(z0, z1)), dimZ - 1);
+    const vz1 = clampVoxel(toVZ(Math.max(z0, z1)) - 1, dimZ - 1);
+    if (vx1 < vx0 || vy1 < vy0 || vz1 < vz0) return;
+    g.clearBox(vx0, vy0, vz0, vx1, vy1, vz1);
+  }
+
+  return { boxM, clearM };
+}
+
+/**
+ * Builds the 8m x 4m granite foundation slab and dressed bluestone rampart walkway
+ * with an inner rainwater drainage channel along the -Z parapet edge.
+ */
+function buildRampartWalkwayDeck(m, pal) {
+  const { boxM } = m;
+
+  // Full 8m x 4m granite foundation slab (y = 0..0.2)
+  boxM(-4.0, 0.0, -2.0, 4.0, 0.2, 2.0, pal.graniteDark);
+
+  // Dressed bluestone & warm sandstone rampart walkway paving (y = 0.2..0.3, aligned with corner/gatehouse)
+  boxM(-4.0, 0.2, -2.0, 4.0, 0.3, 2.0, (x, y, z) => {
+    const slabX = Math.floor(x / 5);
+    const slabZ = Math.floor((z + (slabX & 1) * 2) / 4);
+    const seam = x % 5 === 0 || (z + (slabX & 1) * 2) % 4 === 0;
+    if (seam) return pal.graniteDark(x, y, z);
+    return ((slabX + slabZ) & 1) === 0 ? pal.bluestoneLight(x, y, z) : pal.bluestoneDark(x, y, z);
+  });
+
+  // Recessed-tone stone rainwater gutter channel along the inner walkway edge (z = -1.35..-1.1)
+  boxM(-4.0, 0.2, -1.35, 4.0, 0.3, -1.1, pal.graniteWorn);
+}
+
+/**
+ * Builds the +Z monumental fortress wall face with buttress piers, ashlar masonry courses,
+ * corbeled machicolation cornice, projecting rainwater spouts (吐水石槽), and battlements (雉堞).
+ */
+function buildOuterWallAndBattlements(m, pal, lod) {
+  const { boxM, clearM } = m;
+
+  // 1. Lower battered granite plinth along +Z (y = 0.4..1.05, z = 1.1..2.0)
+  boxM(-4.0, 0.3, 1.1, 4.0, 1.05, 2.0, pal.graniteMid);
+  // Mid warm sandstone ashlar wall body (y = 1.05..2.55, z = 1.1..1.85)
+  boxM(-4.0, 1.05, 1.1, 4.0, 2.55, 1.85, pal.sandstoneAshlar);
+  // Horizontal limestone stringcourse molding (y = 1.8..1.95)
+  boxM(-4.0, 1.8, 1.8, 4.0, 1.95, 1.95, pal.limestoneLight);
+
+  // 2. Three heavy exterior buttress piers (扶壁石墩) at x = -4.0..-3.2, -0.45..+0.45, +3.2..+4.0
+  const buttresses = [
+    [-4.0, -3.2],
+    [-0.45, 0.45],
+    [3.2, 4.0],
+  ];
+  for (const [bx0, bx1] of buttresses) {
+    boxM(bx0, 0.4, 1.5, bx1, 2.55, 2.0, pal.graniteMid);
+    // Stepped sandstone cap weathering on each buttress
+    boxM(bx0, 2.35, 1.75, bx1, 2.55, 2.0, pal.limestoneLight);
+    if (lod === 0) {
+      // Rusticated dark granite quoin bands on the buttress face
+      boxM(bx0, 1.2, 1.88, bx1, 1.45, 2.0, pal.graniteDark);
+      boxM(bx0, 1.8, 1.88, bx1, 2.05, 2.0, pal.graniteDark);
+    }
+  }
+
+  // 3. Corbeled cornice band along the top of the wall body (y = 2.55..2.85, z = 1.1..2.0)
+  boxM(-4.0, 2.55, 1.1, 4.0, 2.85, 1.95, pal.limestoneLight);
+  if (lod <= 1) {
+    // Stepped granite machicolation corbels underneath the cornice
+    for (let cx = -3.6; cx <= 3.6; cx += 0.8) {
+      boxM(cx - 0.15, 2.35, 1.75, cx + 0.15, 2.55, 1.98, pal.graniteDark);
+    }
+  }
+
+  // 4. Projecting carved stone rainwater drainage spouts (吐水石槽) at x = -1.8 and +1.8
+  for (const sx of [-1.8, 1.8]) {
+    boxM(sx - 0.25, 2.45, 1.2, sx + 0.25, 2.8, 2.0, pal.graniteDark);
+    // Carved top water trough groove (clearM)
+    clearM(sx - 0.1, 2.68, 1.35, sx + 0.1, 2.85, 2.0);
+  }
+
+  // 5. Continuous battlement breastwork parapet (y = 2.85..3.35, z = 1.1..1.85)
+  boxM(-4.0, 2.85, 1.1, 4.0, 3.35, 1.85, pal.sandstoneAshlar);
+  // Inner firing step (banquette) along the +Z parapet base (y = 0.4..0.75, z = 0.95..1.15)
+  boxM(-4.0, 0.3, 0.95, 4.0, 0.65, 1.15, pal.graniteMid);
+
+  // 6. Crenelated merlons (雉堞垛口) reaching exact y = 4.0m
+  const merlons = [
+    [-4.0, -2.65],
+    [-1.75, -0.35],
+    [0.35, 1.75],
+    [2.65, 4.0],
+  ];
+  for (const [mx0, mx1] of merlons) {
+    // Merlon masonry block (y = 3.35..3.85)
+    boxM(mx0, 3.35, 1.15, mx1, 3.85, 1.85, pal.sandstoneAshlar);
+    // Molded limestone coping cap reaching exact y = 4.0m
+    boxM(mx0, 3.85, 1.1, mx1, 4.0, 1.9, pal.limestoneLight);
+
+    // Pierced vertical arrow-slit loophole (箭眼) through the center of each merlon
+    const mMid = (mx0 + mx1) * 0.5;
+    if (lod <= 1) {
+      clearM(mMid - 0.12, 3.05, 1.1, mMid + 0.12, 3.65, 1.55);
+      clearM(mMid - 0.06, 3.1, 1.5, mMid + 0.06, 3.6, 1.9);
+    }
+  }
+
+  // 7. Ceremonial bronze palace emblem on the central buttress & unlit iron banner sockets
+  boxM(-0.3, 1.45, 1.9, 0.3, 2.15, 2.0, pal.bronzeTrim, 'gilded_trim');
+  if (lod <= 1) {
+    boxM(-0.18, 1.58, 1.94, 0.18, 2.02, 2.0, pal.royalCrimson);
+    // Unlit wrought-iron banner sockets flanking the central crenel
+    for (const bx of [-0.55, 0.55]) {
+      boxM(bx - 0.08, 3.45, 1.1, bx + 0.08, 3.8, 1.25, pal.ironHardware, 'hammered_iron');
+    }
+  }
+}
+
+/**
+ * Builds the inner palace-side (-Z) safety parapet wall, corner anchor piers,
+ * and a tucked-in walnut & iron guard weapon rack clear of the 2.2m walkway.
+ */
+function buildInnerParapetAndGuardRack(m, pal, lod) {
+  const { boxM, clearM } = m;
+
+  // 1. Continuous inner safety parapet along -Z (z = -2.0..-1.35, y = 0.4..1.45)
+  boxM(-4.0, 0.3, -2.0, 4.0, 0.85, -1.35, pal.graniteMid);
+  boxM(-4.0, 0.85, -2.0, 4.0, 1.35, -1.38, pal.sandstoneAshlar);
+  // Molded limestone coping rail along the top of the inner parapet (y = 1.35..1.55)
+  boxM(-4.0, 1.35, -2.0, 4.0, 1.55, -1.3, pal.limestoneLight);
+
+  // 2. Corner & mid-span stone balustrade piers anchoring the -Z edge (z = -2.0..-1.3)
+  for (const [px0, px1] of [
+    [-4.0, -3.3],
+    [-0.35, 0.35],
+    [3.3, 4.0],
+  ]) {
+    boxM(px0, 0.3, -2.0, px1, 1.85, -1.3, pal.graniteMid);
+    boxM(px0, 1.85, -2.0, px1, 2.0, -1.3, pal.limestoneLight);
+    if (lod <= 1) {
+      boxM((px0 + px1) * 0.5 - 0.12, 2.0, -1.78, (px0 + px1) * 0.5 + 0.12, 2.15, -1.52, pal.bronzeTrim, 'gilded_trim');
+    }
+  }
+
+  // 3. Guard walnut weapon & shield rack tucked against the inner parapet (x = 0.7..2.7, z = -1.38..-1.12)
+  boxM(0.7, 0.3, -1.38, 2.7, 1.45, -1.15, pal.walnutDark);
+  if (lod <= 1) {
+    // Forged-iron halberd & spear shafts resting vertically in the guard rack
+    for (const sx of [1.0, 1.5, 2.0, 2.4]) {
+      boxM(sx - 0.05, 0.45, -1.28, sx + 0.05, 2.15, -1.15, pal.ironHardware, 'hammered_iron');
+    }
+  }
+
+  // 4. Guarantee +/-X rampart_walk portals (width 2.2m: z = -1.1..+1.1, height 2.6m: y = 0.4..3.0) are 100% clear
+  clearM(-4.0, 0.3, -1.1, 4.0, 2.9, 1.1);
+}
+
+function build(options = {}) {
+  const lod = Math.max(0, Math.min(2, Math.round(options.lod ?? options.lodLevel ?? 0)));
+  // VoxelCraftGrid clamps voxelSizeMeters at 0.25m (including inside downsample()),
+  // so LOD0=0.1m (80x40x40), LOD1=0.2m (40x20x20), LOD2=0.25m (32x16x16) with exact 8x4x4m span.
+  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.4;
+  const dimX = Math.round(8.0 / vs);
+  const dimY = Math.round(4.0 / vs);
+  const dimZ = Math.round(4.0 / vs);
+
+  const g = grid(dimX, dimY, dimZ, vs);
+  g.voxelSizeMeters = vs;
+
+  const pal = {
+    graniteDark: paint('ashlar', 0x4d4b48),
+    graniteMid: paint('ashlar', 0x6b6863),
+    graniteWorn: paint('tile', 0x575552),
+    sandstoneAshlar: paint('ashlar', 0xc2aa88),
+    limestoneLight: paint('plaster', 0xd9ccb4),
+
+    bluestoneDark: paint('tile', 0x676f75),
+    bluestoneLight: paint('tile', 0x899299),
+
+    walnutDark: paint('timber', 0x4f321e),
+    royalCrimson: paint('silk', 0x852026),
+
+    ironHardware: paint('metal', 0x2b2f36),
+    bronzeTrim: paint('metal', 0xc99a3e),
+  };
+
+  const m = makeMeterHelpers(g, vs, dimX, dimY, dimZ);
+
+  if (lod === 2) {
+    // Lean LOD2 rampart wall silhouette (exact 8x4x4m, bufMinY === 0, single material, <= 1,600 verts)
+    const { boxM } = m;
+    boxM(-4.0, 0.0, -2.0, 4.0, 0.4, 2.0, pal.bluestoneDark);
+    boxM(-4.0, 0.4, 1.2, 4.0, 3.2, 2.0, pal.sandstoneAshlar);
+    for (const [mx0, mx1] of [[-4.0, -2.8], [-1.6, -0.4], [0.4, 1.6], [2.8, 4.0]]) {
+      boxM(mx0, 3.2, 1.2, mx1, 4.0, 2.0, pal.limestoneLight);
+    }
+    boxM(-4.0, 0.4, -2.0, 4.0, 1.6, -1.2, pal.graniteMid);
+  } else {
+    // 1. 8m x 4m granite base & dressed bluestone rampart walkway
+    buildRampartWalkwayDeck(m, pal);
+
+    // 2. +Z monumental exterior fortress wall, buttress piers, drainage spouts & battlements
+    buildOuterWallAndBattlements(m, pal, lod);
+
+    // 3. -Z inner safety parapet, guard weapon rack & unobstructed +/-X rampart_walk portals
+    buildInnerParapetAndGuardRack(m, pal, lod);
+  }
+
+  options?.inspectGrid?.(g, 'root');
+
+  const handle = buildCraftAssetHandle(ENTRY_ID, g, { lodLevel: 0 });
+  handle.groundOffsetY = 0;
+  handle.complexMeta = COMPLEX_META;
+  handle.kineticParts = [];
+  if (handle.object3D) {
+    handle.object3D.name = ENTRY_ID;
+  }
+  return handle;
+}
+
+export default Object.freeze({
+  id: ENTRY_ID,
+  name: '宫城高墙马道标准跨',
+  pack: 'pack_cx_complex_prototypes',
+  category: 'complex_prototype',
+  groundOffsetY: 0,
+  complexMeta: COMPLEX_META,
+  build,
+});

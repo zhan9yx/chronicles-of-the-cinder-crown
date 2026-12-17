@@ -1,0 +1,151 @@
+{
+  "wave": "P2R08",
+  "status": "PASS",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c1_civic_morningstar_stepped_vault_auction_hall",
+      "modulePath": "src/content/packs/buildings_civic/r18_c1_civic_morningstar_stepped_vault_auction_hall.js",
+      "bytes": 31365,
+      "sha256": "0b2e6fa699c72884eb6935f0a328554bc3a44147e2e3117599097dcef9ace61f",
+      "lod0": {
+        "vertices": 89848,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 61888,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 178.83,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_lab_enclave_sporelight_myconid_wharf",
+      "modulePath": "src/content/packs/labyrinth_structures/r18_c1_lab_enclave_sporelight_myconid_wharf.js",
+      "bytes": 24699,
+      "sha256": "4f7af9da4b3018a1373736a709afbae2cf27b798b628b2ed08d0b0f2aa173185",
+      "lod0": {
+        "vertices": 66432,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 41736,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 109.82,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "door",
+          "station",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c1_labyrinth_structures_enclaves",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_prem_canal_hearth_two_story_tavern",
+      "modulePath": "src/content/packs/premises/r18_c1_prem_canal_hearth_two_story_tavern.js",
+      "bytes": 37672,
+      "sha256": "167ee65d2d61db36401304cea4241dc122b4e7e6e9f6a31e3fe6583b0c69952d",
+      "lod0": {
+        "vertices": 88804,
+        "draws": 9,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 52792,
+        "draws": 9,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 93.7,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 19,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_prem_mistfen_skylight_apothecary_lab",
+      "modulePath": "src/content/packs/premises/r18_c1_prem_mistfen_skylight_apothecary_lab.js",
+      "bytes": 34312,
+      "sha256": "6210daf71e8371cb5c33faf533d5421f8d061b4798b65601ba09fb3a9ba7d284",
+      "lod0": {
+        "vertices": 91584,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 63944,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 99.98,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 18,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon04"
+    }
+  ]
+}

@@ -1,0 +1,169 @@
+{
+  "wave": "P2A10",
+  "status": "PASS",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c3_eb_furn_vine_inlaid_silk_display_rack",
+      "modulePath": "src/content/packs/cultures/concord_emerald_bough/at4_p2_c3_eb_furn_vine_inlaid_silk_display_rack.js",
+      "bytes": 13597,
+      "sha256": "94318d8b177dd8ce82a92d786a7315c9a77c6337201454dd68d7c45ecb6cc9c8",
+      "lod0": {
+        "vertices": 35408,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 16784,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 0.92,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "display",
+          "surface",
+          "storage",
+          "text"
+        ],
+        "surfaceTopY": 0.216,
+        "storageKind": "silk_display_rack",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c3_culture_concord_emerald_bough",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_ms_furn_royal_seal_oak_high_desk",
+      "modulePath": "src/content/packs/cultures/kingdom_morningstar/at4_p2_c3_ms_furn_royal_seal_oak_high_desk.js",
+      "bytes": 15417,
+      "sha256": "c056af4ac5c24f8c6013e6a67ff09c8a78fdd534a2ec6c8edf40bf2221105bf0",
+      "lod0": {
+        "vertices": 44768,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 38856,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.29,
+      "atomic": {
+        "kind": "host",
+        "portCount": 9,
+        "portKinds": [
+          "station",
+          "surface",
+          "display",
+          "storage",
+          "text"
+        ],
+        "surfaceTopY": 0.976,
+        "storageKind": "chancery_high_desk",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c3_culture_kingdom_morningstar",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_as_furn_meteor_sand_clepsydra_stand",
+      "modulePath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/at4_p2_c4_as_furn_meteor_sand_clepsydra_stand.js",
+      "bytes": 17003,
+      "sha256": "667f9d312a66635f82530bdbdad8ece40e607f7e417d718349439c0efcff1aee",
+      "lod0": {
+        "vertices": 68360,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 25592,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 0.46,
+      "atomic": {
+        "kind": "host",
+        "portCount": 5,
+        "portKinds": [
+          "display",
+          "surface",
+          "text"
+        ],
+        "surfaceTopY": 0.495,
+        "storageKind": null,
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c4_culture_astral_order_scriptorium_sanctuary",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_it_furn_halberd_shield_armory_stand",
+      "modulePath": "src/content/packs/cultures/ironthorn_frostpass_garrison/at4_p2_c4_it_furn_halberd_shield_armory_stand.js",
+      "bytes": 16042,
+      "sha256": "ecdd82aa9bd5777f3207e6b1c5ecf20b7ef06c5de82b01c6e4cbb30ed25b0190",
+      "lod0": {
+        "vertices": 41400,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 19448,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 0.68,
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "display",
+          "storage",
+          "text"
+        ],
+        "surfaceTopY": 0.256,
+        "storageKind": "garrison_armory_stand",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c4_culture_ironthorn_frostpass_garrison",
+      "owner": "neon04"
+    }
+  ]
+}

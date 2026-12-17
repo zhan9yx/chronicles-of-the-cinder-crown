@@ -1,0 +1,59 @@
+{
+  "session": "S4N_PHASE2_BONUS_CX",
+  "skill": "19_COMPLEX_BUILDINGS_AND_PRECINCTS",
+  "baselineHead": "f69eefe",
+  "waves": [
+    {
+      "id": "CX01",
+      "ids": [
+        "cx_courtyard_hotel_stair",
+        "cx_courtyard_hotel_turn",
+        "cx_courtyard_hotel_lobby",
+        "cx_courtyard_hotel_service"
+      ]
+    },
+    {
+      "id": "CX02",
+      "ids": [
+        "cx_courtyard_hotel_gallery",
+        "cx_courtyard_hotel_shop",
+        "cx_courtyard_hotel_crown",
+        "cx_courtyard_hotel_twin"
+      ]
+    },
+    {
+      "id": "CX03",
+      "ids": [
+        "cx_courtyard_hotel_suite",
+        "cx_courtyard_hotel_accessible",
+        "cx_courtyard_hotel_landing",
+        "cx_palace_precinct_corner"
+      ]
+    },
+    {
+      "id": "CX04",
+      "ids": [
+        "cx_palace_precinct_gate",
+        "cx_palace_precinct_hall",
+        "cx_palace_precinct_court",
+        "cx_palace_precinct_spire"
+      ]
+    },
+    {
+      "id": "CX05",
+      "ids": [
+        "cx_palace_precinct_stair",
+        "cx_palace_precinct_arcade",
+        "cx_palace_precinct_roof",
+        "cx_palace_precinct_sanctum"
+      ]
+    },
+    {
+      "id": "CX06",
+      "ids": [
+        "cx_palace_precinct_wall",
+        "cx_palace_precinct_gatehouse"
+      ]
+    }
+  ]
+}

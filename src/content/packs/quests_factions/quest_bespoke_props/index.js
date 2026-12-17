@@ -32,6 +32,8 @@ import {
 } from './bespoke.js';
 import { upgrade as _atFwUpgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
 import * as _atFwMod0 from '../../furnishings/at4_09_splitjaw_overturned_cart.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './at4_p2_qst_white_falcon_dry_hold.js';
 
 export const PACK_ID = 'pack_c12_quest_bespoke_props';
 export const PACK_VERSION = '1.0.0';
@@ -550,7 +552,7 @@ const BASE_CLASS_TO_REGISTRY_METHOD = Object.freeze({
   PlaceableInteriorFurnishingBase: 'registerPlaceableInteriorFurnishing',
 });
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: PACK_VERSION,
@@ -610,5 +612,10 @@ export const pack = Object.freeze({
 export function verifyQuestBespokePropsContract() {
   return validateAssetPackDescriptor(pack);
 }
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  qst_white_falcon_dry_hold: Object.freeze({ mod: _p2Mod0, vs: 0.016, span: Object.freeze([112, 78, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -0.808, y: 0.0, z: -0.456 }), max: Object.freeze({ x: 0.808, y: 1.2, z: 0.456 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

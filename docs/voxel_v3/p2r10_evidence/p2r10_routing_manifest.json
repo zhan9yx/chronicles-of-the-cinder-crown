@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2R10",
+  "generatedAt": "2026-12-17T02:04:01.891Z",
+  "entries": [
+    {
+      "id": "c1_rural_ironthorn_larch_snowroof_cabin",
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_rural/r18_c1_rural_ironthorn_larch_snowroof_cabin.js",
+      "bytes": 35953,
+      "sha256": "7d8c97e2b4f06a4d95eb1d88d1d1881af9aef61ae8b30042e7468aa0388b697e"
+    },
+    {
+      "id": "c1_rural_orchard_cider_courtyard_homestead",
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_rural/r18_c1_rural_orchard_cider_courtyard_homestead.js",
+      "bytes": 34302,
+      "sha256": "3301b6fc5ca01e3e89fb2b54fd87b202c38dacfcb7c74596ce4dfb6c0cfe4225"
+    },
+    {
+      "id": "c1_rural_windmill_granary_l_farmstead",
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_rural/r18_c1_rural_windmill_granary_l_farmstead.js",
+      "bytes": 37969,
+      "sha256": "dada4c82fedde1d922871f5247b0cd79ce8bc78613ac2144d1a74ba0e704affc"
+    },
+    {
+      "id": "c6_guild_lord_council_chamber",
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/r18_c6_guild_lord_council_chamber.js",
+      "bytes": 36843,
+      "sha256": "afe6cdfcf0ecfb3e27cad883761fe3bdcecaf1f568ca3571ea8a216b3501ffe4"
+    }
+  ]
+}

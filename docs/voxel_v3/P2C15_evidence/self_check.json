@@ -1,0 +1,70 @@
+{
+  "wave": "P2C15",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c8_chr_realm_chronicle_rack",
+      "status": "PASS",
+      "lod0V": 27636,
+      "lod1V": 12048,
+      "draws": 2,
+      "colors": 140,
+      "minY": 0,
+      "size": [
+        1.095,
+        1.56,
+        0.51
+      ],
+      "atomic": "host",
+      "errors": []
+    },
+    {
+      "id": "c8_rnch_mineral_salt_lick_rack",
+      "status": "PASS",
+      "lod0V": 40452,
+      "lod1V": 14368,
+      "draws": 3,
+      "colors": 166,
+      "minY": 0,
+      "size": [
+        0.684,
+        1.044,
+        0.444
+      ],
+      "atomic": "host",
+      "errors": []
+    },
+    {
+      "id": "c8_fest_spring_pinwheel_prayer_rack",
+      "status": "PASS",
+      "lod0V": 43328,
+      "lod1V": 11136,
+      "draws": 3,
+      "colors": 104,
+      "minY": 0,
+      "size": [
+        1.35,
+        1.89,
+        0.504
+      ],
+      "atomic": "host",
+      "errors": []
+    },
+    {
+      "id": "c8_fest_summer_firework_mortar_rack",
+      "status": "PASS",
+      "lod0V": 44944,
+      "lod1V": 15856,
+      "draws": 1,
+      "colors": 134,
+      "minY": 0,
+      "size": [
+        0.96,
+        0.768,
+        0.456
+      ],
+      "atomic": "host",
+      "errors": []
+    }
+  ]
+}

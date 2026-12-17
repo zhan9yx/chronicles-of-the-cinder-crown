@@ -1,0 +1,640 @@
+/**
+ * @file src/content/packs/buildings_civic/r18_c5_civ_masonry_sewer_sluice_gate_vault.js
+ * Phase 2 Part B (Wave P2R02 Seat 3) Reworked Civic Landmark Module:
+ * `c5_civ_masonry_sewer_sluice_gate_vault` - 砖石下水道水闸拱库
+ * (Masonry Sewer Sluice Gate Vault).
+ *
+ * Part B R18 Architecture & Engineering Guarantees:
+ *  1. Two real named movable child submeshes bound in `handle.object3D`, `handle.kineticParts`,
+ *     and `atomicSpec`:
+ *       - `sluice_iron_grate`: heavy forged-iron vertical sluice portcullis grate with riveted
+ *         crossbars, brass guide shoes, and twin toothed lift racks (`mode: 'slide'`,
+ *         `axis: [0, 1, 0]`).
+ *       - `sluice_winch_wheel`: spoked cast-iron and brass sluice winch handwheel mounted atop
+ *         the upper gear pedestal (`mode: 'rotate'`, `axis: [0, 0, 1]`).
+ *  2. High-relief 4-sided masonry architecture: stepped limestone corner quoins, deep protruding
+ *     buttress piers, arched stone culvert portals with projecting voussoirs on South & North,
+ *     recessed arched clerestory windows on all four faces, corbeled cornice, and vaulted slate
+ *     roof with bronze ventilation cupola.
+ *  3. Self-consistent 2 stories across `spec`, `facadePlan`, and `interiorMeta` (`stories: 2`,
+ *     `floors: 2`, `storyHeightsMeters: [3.4, 3.2]`, 2 pure empty walkable chambers).
+ *  4. True hollowed unobstructed inspection entrance portal (`1.60m` wide x `2.40m` tall, zero
+ *     blocking glass or colliders), flush ground contact (`bufMinY === 0`, `groundOffsetY = 0`),
+ *     `waterLayout` v2 (zero legacy `waterFeatures`, zero baked water voxels), compliant
+ *     `glassPanes` (`rotation: [rx,ry,rz]` + numeric `tint`) and `clothParts` (`pin: 'top'`).
+ */
+
+import {
+  VoxelCraftGrid,
+  shadeColorHex,
+} from '../../../core/VoxelCraftKernel.js';
+import {
+  paint,
+  finish,
+} from '../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c5_civ_masonry_sewer_sluice_gate_vault';
+
+const VS = 0.10; // 100mm civic masonry & vaulted culvert relief
+const GRID_W = 128; // 12.80m width
+const GRID_H = 104; // 10.40m height
+const GRID_D = 116; // 11.60m depth
+
+const GRADE = 0; // Flush ground seating at Y = 0
+const FLOOR2 = 34; // Story 1 height = 34 * 0.10 = 3.40m
+const PLATE = 66; // Story 2 height = 32 * 0.10 = 3.20m
+
+// Main 2-story Masonry Vault Hall envelope
+const A = 16;
+const B = 112;
+const C = 16;
+const D = 100;
+const MID = Math.floor((A + B) / 2); // 64
+const MID_Z = Math.floor((C + D) / 2); // 58
+
+// Central dry masonry drainage trough (North-South through Story 1, zero baked water)
+const CHAN_HALF_W = 14; // 2.80m clear culvert span
+
+// Ground-level inspection doorway centered on East-South bay (gx = 92, gz = D)
+const DOOR_CX = 92;
+const DOOR_W_CELLS = 16; // 1.60m clear width (>= 0.90m)
+const DOOR_H_CELLS = 24; // 2.40m clear height (>= 1.95m)
+
+function toLocalX(gx) {
+  return +((gx - GRID_W * 0.5) * VS).toFixed(4);
+}
+function toLocalY(gy) {
+  return +(gy * VS).toFixed(4);
+}
+function toLocalZ(gz) {
+  return +((gz - GRID_D * 0.5) * VS).toFixed(4);
+}
+
+const STORY1_M = +((FLOOR2 - GRADE) * VS).toFixed(4); // 3.40m
+const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(4); // 3.20m
+
+export const facadePlan = Object.freeze({
+  a: A,
+  b: B,
+  c: C,
+  d: D,
+  mid: MID,
+  grade: GRADE,
+  plate: PLATE,
+  stories: 2,
+  floors: 2,
+});
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  stories: 2,
+  floors: 2,
+  storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
+  doorClearanceMeters: Object.freeze({
+    width: +(DOOR_W_CELLS * VS).toFixed(4),
+    height: +(DOOR_H_CELLS * VS).toFixed(4),
+  }),
+  doorBaseY: 0,
+  door: Object.freeze({
+    cellX: DOOR_CX,
+    cellY: GRADE,
+    cellZ: D,
+    widthCells: DOOR_W_CELLS,
+    heightCells: DOOR_H_CELLS,
+  }),
+  footprintMeters: Object.freeze([
+    +((B - A - 6) * VS).toFixed(4),
+    +((D - C - 6) * VS).toFixed(4),
+  ]),
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'sluice_vault_inspection_catwalks',
+      name: '一层两侧检修石栈道与闸槽拱室',
+      floor: 0,
+      floorY: 0,
+      ceilingM: STORY1_M,
+      kind: 'sewer_sluice_chamber',
+    }),
+    Object.freeze({
+      id: 'winch_mechanism_and_records_room',
+      name: '二层水闸绞盘启闭机房与水务记录室',
+      floor: 1,
+      floorY: STORY1_M,
+      ceilingM: STORY2_M,
+      kind: 'winch_control_gallery',
+    }),
+  ]),
+});
+
+const WATER_LAYOUT_V2 = Object.freeze({
+  version: 2,
+  basins: Object.freeze([
+    Object.freeze({
+      id: 'sewer_culvert_drainage_channel',
+      kind: 'sluice_culvert',
+      minLocal: Object.freeze([toLocalX(MID - CHAN_HALF_W), toLocalY(2), toLocalZ(C - 4)]),
+      maxLocal: Object.freeze([toLocalX(MID + CHAN_HALF_W), toLocalY(8), toLocalZ(D + 4)]),
+      surfaceY: toLocalY(6),
+      drainable: true,
+    }),
+  ]),
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  shortName: 'masonry_sewer_sluice_gate_vault',
+  name: '砖石下水道水闸拱库',
+  nameEn: 'Masonry Sewer Sluice Gate Vault',
+  lore: '市政暗渠与主干排水网的枢纽拱库，底层设青石涵洞与双侧检修栈道，上层设铸铁绞盘启闭机房，借垂直锻铁水闸栅门调控城区排洪水位。',
+  category: 'building',
+  domain: 'buildings_civic',
+  stories: 2,
+  floors: 2,
+  voxelSizeMeters: VS,
+  grade: GRADE,
+  plate: PLATE,
+  plan: Object.freeze([A, B, C, D]),
+  waterLayout: WATER_LAYOUT_V2,
+  tags: Object.freeze([
+    'building',
+    'civic_landmark',
+    'sewer',
+    'sluice_gate',
+    'masonry_vault',
+    'waterworks',
+    'p2r02',
+  ]),
+});
+
+export const furnishingMeta = Object.freeze({
+  entryId,
+  stories: 2,
+  floors: 2,
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'sock_inspection_door',
+      role: 'vault_inspection_entrance',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(DOOR_CX), y: 0, z: toLocalZ(D + 14) }),
+        facingRad: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(DOOR_CX), y: 0, z: toLocalZ(D + 5) }),
+        facingRad: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(DOOR_CX), y: 0, z: toLocalZ(D + 18) }),
+        facingRad: Math.PI,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_sluice_grate_control',
+      role: 'sluice_grate_actuator',
+      part: 'sluice_iron_grate',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID + 20), y: 0, z: toLocalZ(D + 10) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID + 15), y: 0, z: toLocalZ(D + 6) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID + 24), y: 0, z: toLocalZ(D + 14) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_winch_wheel_control',
+      role: 'sluice_winch_handwheel',
+      part: 'sluice_winch_wheel',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID), y: STORY1_M, z: toLocalZ(D - 20) }),
+        facingRad: 0,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID), y: STORY1_M, z: toLocalZ(D - 14) }),
+        facingRad: 0,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID), y: STORY1_M, z: toLocalZ(D - 24) }),
+        facingRad: 0,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_waterworks_gallery',
+      role: 'waterworks_station',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID - 16), y: STORY1_M, z: toLocalZ(MID_Z + 8) }),
+        facingRad: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID - 16), y: STORY1_M, z: toLocalZ(MID_Z + 2) }),
+        facingRad: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID - 16), y: STORY1_M, z: toLocalZ(MID_Z + 12) }),
+        facingRad: Math.PI,
+      }),
+    }),
+  ]),
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'control_sluice_grate',
+      kind: 'control',
+      node: 'sluice_iron_grate',
+      socket: 'sock_sluice_grate_control',
+      at: Object.freeze([toLocalX(MID), toLocalY(14), toLocalZ(D - 2)]),
+    }),
+    Object.freeze({
+      id: 'control_sluice_winch',
+      kind: 'control',
+      node: 'sluice_winch_wheel',
+      socket: 'sock_winch_wheel_control',
+      at: Object.freeze([toLocalX(MID), toLocalY(FLOOR2 + 12), toLocalZ(D - 12)]),
+    }),
+    Object.freeze({
+      id: 'door_vault_inspection',
+      kind: 'door',
+      socket: 'sock_inspection_door',
+      at: Object.freeze([toLocalX(DOOR_CX), toLocalY(12), toLocalZ(D)]),
+    }),
+    Object.freeze({
+      id: 'station_waterworks_gallery',
+      kind: 'station',
+      domain: 'waterworks',
+      socket: 'sock_waterworks_gallery',
+      at: Object.freeze([toLocalX(MID - 16), toLocalY(FLOOR2 + 2), toLocalZ(MID_Z)]),
+    }),
+    Object.freeze({
+      id: 'text_municipal_sluice_plaque',
+      kind: 'text',
+      socket: 'sock_inspection_door',
+      at: Object.freeze([toLocalX(MID), toLocalY(FLOOR2 + 4), toLocalZ(D + 3)]),
+    }),
+  ]),
+});
+
+function makeCourseStone(loHex, hiHex) {
+  const dark = shadeColorHex(loHex, 0.91);
+  const mid = shadeColorHex(hiHex, 0.96);
+  return (_x, y, _z) => {
+    const r = y % 5;
+    if (r === 0) return dark;
+    return Math.floor(y / 5) % 2 === 0 ? hiHex : mid;
+  };
+}
+
+function carveArchWindowZ(g, cx, y0, zWall, wHalf, h, trimCol, sillCol, wallDir) {
+  const zIn = Math.min(zWall, zWall - wallDir * 4);
+  const zOut = Math.max(zWall, zWall - wallDir * 4);
+  g.clearBox(cx - wHalf, y0, zIn - 1, cx + wHalf + 1, y0 + h - 2, zOut + 2);
+  for (let dx = -wHalf; dx <= wHalf; dx += 1) {
+    const archTop = y0 + h - Math.round((dx * dx) / Math.max(2, wHalf));
+    g.clearBox(cx + dx, y0 + h - 3, zIn - 1, cx + dx + 1, archTop, zOut + 2);
+    g.box(cx + dx, archTop, zWall, cx + dx + 1, archTop + 2, zWall + wallDir * 2, trimCol);
+  }
+  g.box(cx - wHalf - 1, y0 - 1, zWall, cx + wHalf + 2, y0, zWall + wallDir * 2, sillCol);
+  g.box(cx - wHalf - 1, y0, zWall, cx - wHalf, y0 + h - 1, zWall + wallDir * 2, trimCol);
+  g.box(cx + wHalf + 1, y0, zWall, cx + wHalf + 2, y0 + h - 1, zWall + wallDir * 2, trimCol);
+  g.box(cx, y0, zWall, cx + 1, y0 + h - 1, zWall + 1, trimCol);
+}
+
+function carveArchWindowX(g, xWall, y0, cz, wHalf, h, trimCol, sillCol, wallDir) {
+  const xIn = Math.min(xWall, xWall - wallDir * 4);
+  const xOut = Math.max(xWall, xWall - wallDir * 4);
+  g.clearBox(xIn - 1, y0, cz - wHalf, xOut + 2, y0 + h - 2, cz + wHalf + 1);
+  for (let dz = -wHalf; dz <= wHalf; dz += 1) {
+    const archTop = y0 + h - Math.round((dz * dz) / Math.max(2, wHalf));
+    g.clearBox(xIn - 1, y0 + h - 3, cz + dz, xOut + 2, archTop, cz + dz + 1);
+    g.box(xWall, archTop, cz + dz, xWall + wallDir * 2, archTop + 2, cz + dz + 1, trimCol);
+  }
+  g.box(xWall, y0 - 1, cz - wHalf - 1, xWall + wallDir * 2, y0, cz + wHalf + 2, sillCol);
+  g.box(xWall, y0, cz - wHalf - 1, xWall + wallDir * 2, y0 + h - 1, cz - wHalf, trimCol);
+  g.box(xWall, y0, cz + wHalf + 1, xWall + wallDir * 2, y0 + h - 1, cz + wHalf + 2, trimCol);
+  g.box(xWall, y0, cz, xWall + 1, y0 + h - 1, cz + 1, trimCol);
+}
+
+export function build(id = entryId, ctx = {}) {
+  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+
+  const stonePlinth = makeCourseStone(0x424a52, 0x5c656e);
+  const brickVault = paint('ashlar', 0x7e5749);
+  const limestone = paint('ashlar', 0xb5b3a8);
+  const mossStone = 0x4d5d51;
+  const slateRoof = 0x333c46;
+  const slateTrim = 0x252d36;
+  const oakDark = 0x4b3320;
+  const oakMain = 0x6f4e32;
+  const ironDark = 0x242a30;
+  const ironMid = 0x424c58;
+  const brassGold = paint('metal', 0xd2a246);
+  const brassDeep = 0x8e6924;
+
+  // =========================================================================
+  // 1. GROUNDED 2-STORY MASONRY VAULT SHELL (flush on Y = 0, pure empty shell)
+  // =========================================================================
+  // Stepped waterproof ashlar plinth foundation at Y = 0..10
+  g.box(A - 2, 0, C - 2, B + 3, 10, D + 3, stonePlinth);
+  // Lower rusticated granite story (gy = 0..FLOOR2) & upper masonry brick story (gy = FLOOR2..PLATE)
+  g.box(A, 0, C, B + 1, FLOOR2, D + 1, stonePlinth);
+  g.box(A, FLOOR2, C, B + 1, PLATE + 1, D + 1, brickVault);
+
+  // Carve genuinely hollow empty 2-story interior (zero baked indoor clutter!)
+  g.clearBox(A + 4, 8, C + 4, B - 3, FLOOR2 - 2, D - 3);
+  g.clearBox(A + 4, FLOOR2 + 1, C + 4, B - 3, PLATE - 2, D - 3);
+
+  // Carve central dry stone sewer drainage culvert running full North-South through Story 1
+  // (Floor bed at gy = 2, side stone inspection catwalks at gy = 8, zero baked water!)
+  g.clearBox(MID - CHAN_HALF_W, 2, C - 4, MID + CHAN_HALF_W + 1, 24, D + 5);
+  // Vaulted semicircular culvert arch crown on both South (+Z) & North (-Z) facades
+  for (let dx = -CHAN_HALF_W; dx <= CHAN_HALF_W; dx += 1) {
+    const r = CHAN_HALF_W;
+    const archH = Math.round(Math.sqrt(Math.max(0, r * r - dx * dx)) * 0.72);
+    const yTop = 18 + archH;
+    g.clearBox(MID + dx, 18, C - 4, MID + dx + 1, yTop, D + 5);
+    // Projecting dressed-limestone voussoir arch rings on South & North portals
+    g.box(MID + dx, yTop, D - 1, MID + dx + 1, yTop + 3, D + 4, limestone);
+    g.box(MID + dx, yTop, C - 3, MID + dx + 1, yTop + 3, C + 2, limestone);
+  }
+  // Damp moss-stained masonry waterline course along inner culvert walls (gy = 2..7)
+  g.box(MID - CHAN_HALF_W - 1, 2, C + 4, MID - CHAN_HALF_W, 7, D - 3, mossStone);
+  g.box(MID + CHAN_HALF_W + 1, 2, C + 4, MID + CHAN_HALF_W + 2, 7, D - 3, mossStone);
+
+  // Story 2 structural floor deck at FLOOR2 (gy = 32..35) with open central sluice-chain slot
+  g.box(A + 4, FLOOR2 - 2, C + 4, B - 3, FLOOR2 + 1, D - 3, oakMain);
+  // Open rectangular winch-chain slot above South sluice gate
+  g.clearBox(MID - 12, FLOOR2 - 2, D - 8, MID + 13, FLOOR2 + 1, D - 2);
+  // Open stairwell access shaft in North-West corner of chamber
+  g.clearBox(A + 7, FLOOR2 - 2, C + 7, A + 18, FLOOR2 + 1, C + 22);
+
+  // Interior stone inspection catwalk iron safety stanchions along culvert rim (architectural only)
+  for (let pz = C + 12; pz <= D - 12; pz += 14) {
+    g.box(MID - CHAN_HALF_W - 2, 8, pz, MID - CHAN_HALF_W, 17, pz + 2, ironDark);
+    g.box(MID + CHAN_HALF_W + 1, 8, pz, MID + CHAN_HALF_W + 3, 17, pz + 2, ironDark);
+  }
+  g.box(MID - CHAN_HALF_W - 2, 16, C + 12, MID - CHAN_HALF_W, 17, D - 10, ironMid);
+  g.box(MID + CHAN_HALF_W + 1, 16, C + 12, MID + CHAN_HALF_W + 3, 17, D - 10, ironMid);
+
+  // =========================================================================
+  // 2. FOUR-SIDED HIGH-RELIEF MASONRY FACADES (Buttresses, Quoins, Stringcourses)
+  // =========================================================================
+  // Wrapping projecting limestone belt course at FLOOR2 & corbeled cornice at PLATE
+  for (const ly of [FLOOR2 - 1, PLATE - 2]) {
+    g.box(A - 3, ly, C - 3, B + 4, ly + 2, D + 4, limestone);
+    g.clearBox(A + 4, ly, C + 4, B - 3, ly + 2, D - 3);
+  }
+
+  // Deep stepped masonry buttress piers on Front (+Z = D) & Rear (-Z = C)
+  for (const bx of [A, MID - CHAN_HALF_W - 5, MID + CHAN_HALF_W + 2, B - 4]) {
+    for (const [zStart, zEnd] of [[D, D + 5], [C - 4, C + 1]]) {
+      g.box(bx, 0, zStart, bx + 5, FLOOR2, zEnd, stonePlinth);
+      g.box(bx + 1, FLOOR2, zStart, bx + 4, PLATE, zEnd - (zStart === D ? 1 : 0), limestone);
+      g.box(bx, FLOOR2 - 1, zStart, bx + 5, FLOOR2 + 1, zEnd, limestone);
+    }
+  }
+
+  // Deep stepped masonry buttress piers on Left (-X = A) & Right (+X = B)
+  for (const bz of [C, C + 26, C + 54, D - 4]) {
+    // Left facade (-X = A)
+    g.box(A - 4, 0, bz, A + 1, FLOOR2, bz + 5, stonePlinth);
+    g.box(A - 3, FLOOR2, bz + 1, A + 1, PLATE, bz + 4, limestone);
+    g.box(A - 4, FLOOR2 - 1, bz, A + 1, FLOOR2 + 1, bz + 5, limestone);
+    // Right facade (+X = B)
+    g.box(B, 0, bz, B + 5, FLOOR2, bz + 5, stonePlinth);
+    g.box(B, FLOOR2, bz + 1, B + 4, PLATE, bz + 4, limestone);
+    g.box(B, FLOOR2 - 1, bz, B + 5, FLOOR2 + 1, bz + 5, limestone);
+  }
+
+  // =========================================================================
+  // 3. MAIN INSPECTION ENTRANCE PORTAL (True Hollowed, 1.60m x 2.40m, Unobstructed)
+  // =========================================================================
+  const doorHalfW = Math.floor(DOOR_W_CELLS / 2); // 8
+  g.clearBox(DOOR_CX - doorHalfW, 0, D - 5, DOOR_CX + doorHalfW, DOOR_H_CELLS, D + 7);
+  // Grounded stone access threshold steps leading seamlessly to East catwalk (gy = 0..8 inside)
+  g.box(DOOR_CX - doorHalfW, 0, D - 6, DOOR_CX + doorHalfW, 2, D - 4, stonePlinth);
+  g.box(DOOR_CX - doorHalfW, 0, D - 9, DOOR_CX + doorHalfW, 5, D - 6, stonePlinth);
+  g.box(DOOR_CX - doorHalfW, 0, D - 12, DOOR_CX + doorHalfW, 8, D - 9, stonePlinth);
+  // Dressed limestone portal jambs & lintel hood
+  g.box(DOOR_CX - doorHalfW - 2, 0, D, DOOR_CX - doorHalfW, DOOR_H_CELLS + 2, D + 4, limestone);
+  g.box(DOOR_CX + doorHalfW, 0, D, DOOR_CX + doorHalfW + 2, DOOR_H_CELLS + 2, D + 4, limestone);
+  g.box(DOOR_CX - doorHalfW - 2, DOOR_H_CELLS, D, DOOR_CX + doorHalfW + 2, DOOR_H_CELLS + 3, D + 4, limestone);
+
+  // Municipal Waterworks Bronze Crest Plaque centered above the South culvert arch
+  g.box(MID - 8, FLOOR2 + 1, D + 1, MID + 8, FLOOR2 + 7, D + 3, brassDeep);
+  g.box(MID - 6, FLOOR2 + 2, D + 2, MID + 6, FLOOR2 + 6, D + 3, brassGold);
+
+  // =========================================================================
+  // 4. REAL NAMED MOVABLE SUBMESH #1: `sluice_iron_grate`
+  // =========================================================================
+  const GRATE_KEY = 'sluice_iron_grate';
+  const gateZ0 = D - 4;
+  const gateZ1 = D - 1;
+  // Heavy forged-iron perimeter frame seated in culvert stone guide grooves
+  g.box(MID - CHAN_HALF_W, 3, gateZ0, MID + CHAN_HALF_W + 1, 5, gateZ1, ironDark, GRATE_KEY);
+  g.box(MID - CHAN_HALF_W, 21, gateZ0, MID + CHAN_HALF_W + 1, 24, gateZ1, ironDark, GRATE_KEY);
+  g.box(MID - CHAN_HALF_W, 3, gateZ0, MID - CHAN_HALF_W + 2, 24, gateZ1, ironDark, GRATE_KEY);
+  g.box(MID + CHAN_HALF_W - 1, 3, gateZ0, MID + CHAN_HALF_W + 1, 24, gateZ1, ironDark, GRATE_KEY);
+  // Horizontal riveted iron cross-stiffeners
+  g.box(MID - CHAN_HALF_W, 12, gateZ0, MID + CHAN_HALF_W + 1, 14, gateZ1, ironMid, GRATE_KEY);
+  // Vertical portcullis grate bars across the culvert opening
+  for (let gx = MID - CHAN_HALF_W + 4; gx <= MID + CHAN_HALF_W - 4; gx += 4) {
+    g.box(gx, 4, gateZ0 + 1, gx + 2, 22, gateZ1 - 1, ironMid, GRATE_KEY);
+  }
+  // Twin brass rack-and-pinion lifting stems rising through Story 2 winch slot
+  for (const rx of [MID - 8, MID + 6]) {
+    g.box(rx, 24, gateZ0 + 1, rx + 2, FLOOR2 + 14, gateZ1 - 1, brassDeep, GRATE_KEY);
+    g.box(rx - 1, FLOOR2 + 12, gateZ0, rx + 3, FLOOR2 + 15, gateZ1, brassGold, GRATE_KEY);
+  }
+
+  // =========================================================================
+  // 5. REAL NAMED MOVABLE SUBMESH #2: `sluice_winch_wheel`
+  // =========================================================================
+  const WINCH_KEY = 'sluice_winch_wheel';
+  // Static iron-and-stone winch pedestal seated on Story 2 floor deck behind sluice slot
+  g.box(MID - 10, FLOOR2 + 1, D - 14, MID + 11, FLOOR2 + 10, D - 9, stonePlinth);
+  g.box(MID - 11, FLOOR2 + 9, D - 15, MID + 12, FLOOR2 + 11, D - 8, ironDark);
+  // Spoked cast-iron and brass sluice handwheel mounted on pedestal axle (gz = D - 16..D - 14)
+  const wCy = FLOOR2 + 13;
+  const wCz = D - 15;
+  // Wheel rim octagon/ring
+  g.box(MID - 6, wCy - 6, wCz, MID + 7, wCy - 4, wCz + 2, ironDark, WINCH_KEY);
+  g.box(MID - 6, wCy + 5, wCz, MID + 7, wCy + 7, wCz + 2, ironDark, WINCH_KEY);
+  g.box(MID - 6, wCy - 5, wCz, MID - 4, wCy + 6, wCz + 2, ironDark, WINCH_KEY);
+  g.box(MID + 5, wCy - 5, wCz, MID + 7, wCy + 6, wCz + 2, ironDark, WINCH_KEY);
+  // Central brass hub & four spokes
+  g.box(MID - 2, wCy - 2, wCz - 1, MID + 3, wCy + 3, wCz + 3, brassGold, WINCH_KEY);
+  g.box(MID - 5, wCy, wCz, MID + 6, wCy + 1, wCz + 2, brassDeep, WINCH_KEY);
+  g.box(MID, wCy - 5, wCz, MID + 1, wCy + 6, wCz + 2, brassDeep, WINCH_KEY);
+
+  // =========================================================================
+  // 6. DEEP-RECESSED ARCHED WINDOWS & COMPLIANT `glassPanes` (rotation: [rx,ry,rz])
+  // =========================================================================
+  const glassPanes = [];
+
+  // South front 2F arched windows (3 bays)
+  for (const wx of [A + 16, MID, B - 16]) {
+    carveArchWindowZ(g, wx, FLOOR2 + 9, D, 4, 15, limestone, limestone, 1);
+    glassPanes.push(Object.freeze({
+      position: Object.freeze([toLocalX(wx), toLocalY(FLOOR2 + 16), toLocalZ(D - 1)]),
+      size: Object.freeze([+(8 * VS).toFixed(4), +(13 * VS).toFixed(4)]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0x7ea6be,
+      opacity: 0.38,
+    }));
+  }
+  // North rear 2F arched windows (3 bays)
+  for (const wx of [A + 16, MID, B - 16]) {
+    carveArchWindowZ(g, wx, FLOOR2 + 9, C, 4, 15, limestone, limestone, -1);
+    glassPanes.push(Object.freeze({
+      position: Object.freeze([toLocalX(wx), toLocalY(FLOOR2 + 16), toLocalZ(C + 1)]),
+      size: Object.freeze([+(8 * VS).toFixed(4), +(13 * VS).toFixed(4)]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0x7ea6be,
+      opacity: 0.38,
+    }));
+  }
+  // West (-X = A) & East (+X = B) 2F side arched windows
+  for (const wz of [C + 40]) {
+    carveArchWindowX(g, A, FLOOR2 + 9, wz, 5, 15, limestone, limestone, -1);
+    glassPanes.push(Object.freeze({
+      position: Object.freeze([toLocalX(A + 1), toLocalY(FLOOR2 + 16), toLocalZ(wz)]),
+      size: Object.freeze([+(10 * VS).toFixed(4), +(13 * VS).toFixed(4)]),
+      rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
+      tint: 0x7ea6be,
+      opacity: 0.38,
+    }));
+    carveArchWindowX(g, B, FLOOR2 + 9, wz, 5, 15, limestone, limestone, 1);
+    glassPanes.push(Object.freeze({
+      position: Object.freeze([toLocalX(B - 1), toLocalY(FLOOR2 + 16), toLocalZ(wz)]),
+      size: Object.freeze([+(10 * VS).toFixed(4), +(13 * VS).toFixed(4)]),
+      rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
+      tint: 0x7ea6be,
+      opacity: 0.38,
+    }));
+  }
+
+  // =========================================================================
+  // 7. HIPPED SLATE ROOF, TIMBER EAVE BRACKETS & VENTILATION CUPOLA
+  // =========================================================================
+  const roofH = 22;
+  const roofPeakY = PLATE + roofH; // gy = 88
+  for (let dy = 0; dy <= roofH; dy += 1) {
+    const insetX = Math.round((dy / roofH) * 34);
+    const insetZ = Math.round((dy / roofH) * 28);
+    const xL = A - 3 + insetX;
+    const xR = B + 4 - insetX;
+    const zF = C - 3 + insetZ;
+    const zB = D + 4 - insetZ;
+    if (xL >= xR || zF >= zB) break;
+    const col = dy % 3 === 0 ? slateTrim : slateRoof;
+    g.box(xL, PLATE + dy, zF, xR, PLATE + dy + 2, zB, col);
+    if (xL + 3 < xR - 3 && zF + 3 < zB - 3) {
+      g.clearBox(xL + 3, PLATE + dy, zF + 3, xR - 3, PLATE + dy + 2, zB - 3);
+    }
+  }
+  // Copper ridge cap & eave brackets
+  g.box(MID - 14, roofPeakY, MID_Z - 12, MID + 15, roofPeakY + 2, MID_Z + 13, brassDeep);
+  for (let ez = C + 4; ez <= D - 4; ez += 10) {
+    g.box(A - 3, PLATE - 5, ez, A, PLATE - 1, ez + 2, oakDark);
+    g.box(B + 1, PLATE - 5, ez, B + 4, PLATE - 1, ez + 2, oakDark);
+  }
+
+  // Bronze Sewer Ventilation Cupola astride roof crest (gy = 88..102)
+  g.box(MID - 7, roofPeakY, MID_Z - 7, MID + 8, roofPeakY + 3, MID_Z + 8, limestone);
+  for (const [cx0, cz0] of [
+    [MID - 6, MID_Z - 6],
+    [MID + 5, MID_Z - 6],
+    [MID - 6, MID_Z + 5],
+    [MID + 5, MID_Z + 5],
+  ]) {
+    g.box(cx0, roofPeakY + 3, cz0, cx0 + 2, roofPeakY + 9, cz0 + 2, ironDark);
+  }
+  for (let cy = 0; cy <= 4; cy += 1) {
+    const r = 7 - cy;
+    g.box(MID - r, roofPeakY + 9 + cy, MID_Z - r, MID + r + 1, roofPeakY + 10 + cy, MID_Z + r + 1, slateTrim);
+  }
+  g.box(MID, roofPeakY + 13, MID_Z, MID + 1, roofPeakY + 15, MID_Z + 1, brassGold);
+
+  // Municipal Waterworks Pennants (compliant `clothParts`: `pin: 'top'`, `rotation: [0,0,0]`, numeric `tint`)
+  const clothParts = Object.freeze([
+    Object.freeze({
+      position: Object.freeze([toLocalX(MID - 22), toLocalY(FLOOR2 + 12), toLocalZ(D + 5)]),
+      size: Object.freeze([0.85, 2.4]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0x264b5c,
+      pin: 'top',
+      amplitude: 0.1,
+      phase: 0.4,
+    }),
+    Object.freeze({
+      position: Object.freeze([toLocalX(MID + 22), toLocalY(FLOOR2 + 12), toLocalZ(D + 5)]),
+      size: Object.freeze([0.85, 2.4]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0x264b5c,
+      pin: 'top',
+      amplitude: 0.1,
+      phase: 1.9,
+    }),
+  ]);
+
+  const kineticParts = Object.freeze([
+    Object.freeze({
+      node: GRATE_KEY,
+      mode: 'slide',
+      axis: Object.freeze([0, 1, 0]),
+      pivot: Object.freeze([toLocalX(MID), toLocalY(14), toLocalZ(D - 2)]),
+      amplitude: 1.5,
+      speed: 0.35,
+    }),
+    Object.freeze({
+      node: WINCH_KEY,
+      mode: 'rotate',
+      axis: Object.freeze([0, 0, 1]),
+      pivot: Object.freeze([toLocalX(MID), toLocalY(wCy), toLocalZ(wCz)]),
+      amplitude: 3.1416,
+      speed: 0.55,
+    }),
+  ]);
+
+  ctx.inspectGrid?.(g, 'root');
+  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
+  const handle = finish(id, g, effectiveCtx, {
+    roughness: 0.82,
+    metalness: 0.16,
+    groundOffsetY: 0,
+    facadePlan,
+    interiorMeta,
+    waterLayout: WATER_LAYOUT_V2,
+    glassPanes: Object.freeze(glassPanes),
+    clothParts,
+    kineticParts,
+  });
+
+  // Bind named movable submesh buffers & children so getObjectByName(node) hits 100%
+  if (Array.isArray(handle.object3D?.buffers)) {
+    for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
+      const buf = handle.object3D.buffers[i];
+      if (buf && (buf.materialKey === GRATE_KEY || buf.materialKey === WINCH_KEY)) {
+        buf.name = buf.materialKey;
+        if (handle.object3D.children?.[i]) {
+          handle.object3D.children[i].name = buf.materialKey;
+        }
+      }
+    }
+  }
+
+  handle.object3D.getObjectByName = (name) =>
+    handle.object3D.children?.find((child) => child.name === name) ?? null;
+
+  handle.spec = spec;
+  handle.facadePlan = facadePlan;
+  handle.interiorMeta = interiorMeta;
+  handle.furnishingMeta = furnishingMeta;
+  handle.atomicSpec = atomicSpec;
+  return handle;
+}

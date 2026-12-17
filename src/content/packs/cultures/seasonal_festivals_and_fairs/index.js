@@ -34,6 +34,16 @@ import {
   FESTIVAL_SHARED_MATERIAL_KEYS,
   buildFestivalVisualHandle,
 } from './festivalVoxelMesher.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './at4_p2_c8_fest_autumn_archery_hoop_stall.js';
+import * as _p2Mod1 from './at4_p2_c8_fest_autumn_new_cask_tapping_bar.js';
+import * as _p2Mod2 from './at4_p2_c8_fest_autumn_tasting_banquet_table.js';
+import * as _p2Mod3 from './at4_p2_c8_fest_spring_flower_basket_stall.js';
+import * as _p2Mod4 from './cul_p2_spring_pinwheel_prayer_rack.js';
+import * as _p2Mod5 from './at4_p2_c8_fest_spring_tea_tasting_stall.js';
+import * as _p2Mod6 from './cul_p2_summer_firework_mortar_rack.js';
+import * as _p2Mod7 from './at4_p2_c8_fest_summer_iced_fruit_stall.js';
+import * as _p2Mod8 from './at4_p2_c8_fest_summer_mask_bazaar_stall.js';
 
 export const C8_FESTIVAL_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -394,7 +404,7 @@ export const C8_SEASONAL_FESTIVAL_ENTRIES = Object.freeze(
   )
 );
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c8_seasonal_festivals_and_fairs',
   packVersion: '1.0.0',
@@ -436,5 +446,18 @@ export const pack = Object.freeze({
 
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c8_fest_autumn_archery_hoop_stall: Object.freeze({ mod: _p2Mod0, vs: 0.017, span: Object.freeze([128, 124, 92]), bounds: Object.freeze({ min: Object.freeze({ x: -1.0285, y: 0.0, z: -0.6545 }), max: Object.freeze({ x: 1.0285, y: 2.057, z: 0.6545 }) }) }),
+  c8_fest_autumn_new_cask_tapping_bar: Object.freeze({ mod: _p2Mod1, vs: 0.018, span: Object.freeze([120, 124, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -1.008, y: 0.0, z: -0.585 }), max: Object.freeze({ x: 1.008, y: 2.232, z: 0.585 }) }) }),
+  c8_fest_autumn_tasting_banquet_table: Object.freeze({ mod: _p2Mod2, vs: 0.018, span: Object.freeze([148, 56, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -1.224, y: 0.0, z: -0.621 }), max: Object.freeze({ x: 1.224, y: 0.828, z: 0.621 }) }) }),
+  c8_fest_spring_flower_basket_stall: Object.freeze({ mod: _p2Mod3, vs: 0.019, span: Object.freeze([104, 114, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.893, y: 0.0, z: -0.437 }), max: Object.freeze({ x: 0.893, y: 2.128, z: 0.437 }) }) }),
+  c8_fest_spring_pinwheel_prayer_rack: Object.freeze({ mod: _p2Mod4, vs: 0.018, span: Object.freeze([84, 106, 34]), bounds: Object.freeze({ min: Object.freeze({ x: -0.675, y: 0.0, z: -0.252 }), max: Object.freeze({ x: 0.675, y: 1.89, z: 0.252 }) }) }),
+  c8_fest_spring_tea_tasting_stall: Object.freeze({ mod: _p2Mod5, vs: 0.017, span: Object.freeze([124, 122, 82]), bounds: Object.freeze({ min: Object.freeze({ x: -1.0115, y: 0.0, z: -0.6035 }), max: Object.freeze({ x: 1.0115, y: 2.04, z: 0.6035 }) }) }),
+  c8_fest_summer_firework_mortar_rack: Object.freeze({ mod: _p2Mod6, vs: 0.012, span: Object.freeze([88, 74, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.48, y: 0.0, z: -0.228 }), max: Object.freeze({ x: 0.48, y: 0.768, z: 0.228 }) }) }),
+  c8_fest_summer_iced_fruit_stall: Object.freeze({ mod: _p2Mod7, vs: 0.017, span: Object.freeze([128, 122, 78]), bounds: Object.freeze({ min: Object.freeze({ x: -0.9605, y: 0.0, z: -0.4845 }), max: Object.freeze({ x: 0.9605, y: 2.023, z: 0.4845 }) }) }),
+  c8_fest_summer_mask_bazaar_stall: Object.freeze({ mod: _p2Mod8, vs: 0.019, span: Object.freeze([104, 114, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.9405, y: 0.0, z: -0.3895 }), max: Object.freeze({ x: 0.9405, y: 2.128, z: 0.3895 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

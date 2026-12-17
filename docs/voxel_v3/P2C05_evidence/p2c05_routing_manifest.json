@@ -1,0 +1,104 @@
+{
+  "wave": "P2C05",
+  "generatedAt": "2026-12-16T17:17:06.184Z",
+  "count": 4,
+  "status": "PASS",
+  "entries": [
+    {
+      "entryId": "c6_feast_crispy_roast_goose_leg",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_crispy_roast_goose_leg.js",
+      "bytes": 16435,
+      "sha256": "42008cfdf4cbdf1751af336ebeee7dad132b4a0b3e367eabcfc67933e304e2e4",
+      "lod0Vertices": 21512,
+      "lod1Vertices": 5468,
+      "draws": 2,
+      "bufMinY": 0,
+      "uniqueColors": 189,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "plate",
+          "roast_platter",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_crispy_skin_whole_roast_chicken",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_crispy_skin_whole_roast_chicken.js",
+      "bytes": 20404,
+      "sha256": "02719c789b5faeb8345a202546f0010f6044f5ce4d73ec252d03e1b8a66f800b",
+      "lod0Vertices": 28172,
+      "lod1Vertices": 6972,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 255,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "roast_platter",
+          "plate",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_cumin_lamb_chop_skewers",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_cumin_lamb_chop_skewers.js",
+      "bytes": 10683,
+      "sha256": "c035fce62bf6779159a8da52336aac8604434754a9ed2d96fd87df5505091f96",
+      "lod0Vertices": 35776,
+      "lod1Vertices": 10208,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 88,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "roast_platter",
+          "plate",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_garlic_roasted_shrimp_tails",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_garlic_roasted_shrimp_tails.js",
+      "bytes": 12461,
+      "sha256": "a7231fb6cfcddacb235f91c3a4f79a68e0491936704e0240fb6105a63616e5c2",
+      "lod0Vertices": 17372,
+      "lod1Vertices": 4452,
+      "draws": 1,
+      "bufMinY": 0,
+      "uniqueColors": 191,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "plate",
+          "roast_platter",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    }
+  ]
+}

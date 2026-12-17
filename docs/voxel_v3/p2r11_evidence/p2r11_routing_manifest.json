@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2R11",
+  "generatedAt": "2026-12-17T02:04:09.502Z",
+  "entries": [
+    {
+      "id": "c6_guild_stone_windmill_gristmill",
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/r18_c6_guild_stone_windmill_gristmill.js",
+      "bytes": 35235,
+      "sha256": "dc86001a0359af9058247f6b1a24a9c9320e7e5a2deecdd52f71d3ef2866198b"
+    },
+    {
+      "id": "c9_blp_baycliff_belvedere_villa",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/r18_c9_blp_baycliff_belvedere_villa.js",
+      "bytes": 35869,
+      "sha256": "032fa25df688b71e2ab51febc9caa07c23130ea629319f1ec39168eaa14cfc5b"
+    },
+    {
+      "id": "c9_blp_rebraced_timber_granary",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/r18_c9_blp_rebraced_timber_granary.js",
+      "bytes": 35376,
+      "sha256": "3104f6a8afea7b0314ca0e5f9b645b06877b7c9703a671bd8ba621a3e8fc72e1"
+    },
+    {
+      "id": "c9_blp_reopened_hearth_smithy",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/r18_c9_blp_reopened_hearth_smithy.js",
+      "bytes": 30002,
+      "sha256": "a9c63ba834945bc2c6a5e16c0f0fff82e77915359fccc883f759acbed20dec59"
+    }
+  ]
+}

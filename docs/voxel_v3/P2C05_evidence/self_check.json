@@ -1,0 +1,70 @@
+{
+  "wave": "P2C05",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c6_feast_crispy_roast_goose_leg",
+      "status": "PASS",
+      "lod0V": 21512,
+      "lod1V": 5468,
+      "draws": 2,
+      "colors": 189,
+      "minY": 0,
+      "size": [
+        0.318,
+        0.114,
+        0.234
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c6_feast_crispy_skin_whole_roast_chicken",
+      "status": "PASS",
+      "lod0V": 28172,
+      "lod1V": 6972,
+      "draws": 2,
+      "colors": 255,
+      "minY": 0,
+      "size": [
+        0.39,
+        0.162,
+        0.282
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c6_feast_cumin_lamb_chop_skewers",
+      "status": "PASS",
+      "lod0V": 35776,
+      "lod1V": 10208,
+      "draws": 3,
+      "colors": 88,
+      "minY": 0,
+      "size": [
+        0.396,
+        0.072,
+        0.252
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c6_feast_garlic_roasted_shrimp_tails",
+      "status": "PASS",
+      "lod0V": 17372,
+      "lod1V": 4452,
+      "draws": 1,
+      "colors": 191,
+      "minY": 0,
+      "size": [
+        0.312,
+        0.078,
+        0.24
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

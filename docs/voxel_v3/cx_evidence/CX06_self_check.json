@@ -1,0 +1,40 @@
+{
+  "wave": "CX06",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "cx_palace_precinct_wall",
+      "file": "src/content/packs/complex_prototypes/cx_palace_precinct_wall.js",
+      "status": "PASS",
+      "lod0V": 9628,
+      "lod1V": 3196,
+      "lod2V": 580,
+      "draws": 3,
+      "colors": 81,
+      "minY": 0,
+      "size": [
+        8,
+        4,
+        4
+      ],
+      "errors": []
+    },
+    {
+      "id": "cx_palace_precinct_gatehouse",
+      "file": "src/content/packs/complex_prototypes/cx_palace_precinct_gatehouse.js",
+      "status": "PASS",
+      "lod0V": 32432,
+      "lod1V": 11264,
+      "lod2V": 4128,
+      "draws": 2,
+      "colors": 94,
+      "minY": 0,
+      "size": [
+        8,
+        4,
+        8
+      ],
+      "errors": []
+    }
+  ]
+}

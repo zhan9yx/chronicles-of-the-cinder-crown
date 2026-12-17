@@ -1,0 +1,1027 @@
+/**
+ * @file src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_octagonal_auction_hall.js
+ * Phase 2 Part B (Wave P2R01 Seat 2) - Mastercraft Building Geometry & Kinetic Remaster:
+ * `c9_fpt_octagonal_auction_hall` (自由港八角大拍卖厅 / Three-Story Octagonal Auction Hall)
+ *
+ * Key Remaster Improvements:
+ * - Slimmed vertex budget strictly within 0 < LOD1 < LOD0 <= 300,000 (target ~180k-250k LOD0)
+ * - Four-facade deep architectural relief: stepped corner buttresses, diagonal flying buttresses,
+ *   grand south colonnade portico, projecting high-relief north escrow apse with Juliet loggia &
+ *   rose tracery window (eliminating low_relief:rear), and gabled east/west lateral pavilions
+ * - Pure empty enterable 3-story octagonal shell (zero baked tables, chairs, lecterns, crates, or lamps)
+ * - Grounded flush at Y = 0 (bufMinY = 0, groundOffsetY = 0) with stepped threshold aprons
+ * - Truly hollowed unobstructed main south portal (clearWidth = 2.89m, clearHeight = 3.74m)
+ *   and rear escrow arch (clearWidth = 2.04m, clearHeight = 3.06m)
+ * - Three real named kinetic sub-meshes bound in object3D & atomicSpec:
+ *   `auction_door_left`, `auction_door_right` (hinged open against portal jambs), and `auction_bell`
+ */
+
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { FREEPORT_DISTRICT_PALETTES } from './freeportLandmarkSpecs.js';
+
+export const entryId = 'c9_fpt_octagonal_auction_hall';
+
+const VS = 0.085;
+const DIM_X = 192;
+const DIM_Y = 196;
+const DIM_Z = 186;
+const CX = 96;
+const CZ = 93;
+
+const GRADE = 6;
+const FLOOR2 = 52;
+const FLOOR3 = 94;
+const PLATE = 136;
+
+const RX = 78;
+const RZ = 74;
+const R_DIAG = 110;
+const CHAMFER_STEP = 6;
+
+const r4 = (n) => Number(n.toFixed(4));
+
+const STORY1_M = r4((FLOOR2 - GRADE) * VS);
+const STORY2_M = r4((FLOOR3 - FLOOR2) * VS);
+const STORY3_M = r4((PLATE - FLOOR3) * VS);
+
+export const facadePlan = Object.freeze({
+  a: CX - RX,
+  b: CX + RX,
+  c: CZ - RZ,
+  d: CZ + RZ,
+  grade: GRADE,
+  plate: PLATE,
+  stories: 3,
+  floors: 3,
+  storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M, STORY3_M]),
+});
+
+const SHELL_SPEC = Object.freeze({
+  stories: 3,
+  floors: 3,
+  storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M, STORY3_M]),
+  groundOffsetY: 0,
+  plinthHeightM: r4(GRADE * VS),
+  plateHeightM: r4(PLATE * VS),
+  footprintMeters: Object.freeze([r4(RX * 2 * VS), r4(RZ * 2 * VS)]),
+  mainPortal: Object.freeze({
+    id: 'main_south_portal',
+    face: 'front',
+    clearWidthM: r4(34 * VS),
+    clearHeightM: r4(44 * VS),
+    thresholdY: r4(GRADE * VS),
+  }),
+  rearPortal: Object.freeze({
+    id: 'rear_escrow_arch',
+    face: 'rear',
+    clearWidthM: r4(24 * VS),
+    clearHeightM: r4(36 * VS),
+    thresholdY: r4(GRADE * VS),
+  }),
+});
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  stories: 3,
+  floors: 3,
+  storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M, STORY3_M]),
+  shellSpec: SHELL_SPEC,
+  rooms: Object.freeze([
+    Object.freeze({
+      roomId: 1,
+      floorId: 0,
+      kind: 'auction_rotunda',
+      floorY: r4(GRADE * VS),
+      ceilingY: r4((FLOOR2 - 2) * VS),
+      x: 0,
+      z: 0,
+      hx: r4((RX - 8) * VS),
+      hz: r4((RZ - 8) * VS),
+    }),
+    Object.freeze({
+      roomId: 2,
+      floorId: 1,
+      kind: 'vip_box_gallery',
+      floorY: r4(FLOOR2 * VS),
+      ceilingY: r4((FLOOR3 - 2) * VS),
+      x: 0,
+      z: 0,
+      hx: r4((RX - 8) * VS),
+      hz: r4((RZ - 8) * VS),
+      atriumRadiusM: r4(38 * VS),
+    }),
+    Object.freeze({
+      roomId: 3,
+      floorId: 2,
+      kind: 'clerestory_upper_gallery',
+      floorY: r4(FLOOR3 * VS),
+      ceilingY: r4((PLATE - 2) * VS),
+      x: 0,
+      z: 0,
+      hx: r4((RX - 8) * VS),
+      hz: r4((RZ - 8) * VS),
+      atriumRadiusM: r4(42 * VS),
+    }),
+  ]),
+  stairs: Object.freeze([
+    Object.freeze({
+      id: 'stair_nw_1_to_2',
+      fromFloor: 0,
+      toFloor: 1,
+      x: r4(-42 * VS),
+      z: r4(-36 * VS),
+      widthM: r4(12 * VS),
+      runM: r4(42 * VS),
+    }),
+    Object.freeze({
+      id: 'stair_ne_1_to_2',
+      fromFloor: 0,
+      toFloor: 1,
+      x: r4(42 * VS),
+      z: r4(-36 * VS),
+      widthM: r4(12 * VS),
+      runM: r4(42 * VS),
+    }),
+    Object.freeze({
+      id: 'stair_nw_2_to_3',
+      fromFloor: 1,
+      toFloor: 2,
+      x: r4(-46 * VS),
+      z: r4(-36 * VS),
+      widthM: r4(12 * VS),
+      runM: r4(38 * VS),
+    }),
+    Object.freeze({
+      id: 'stair_ne_2_to_3',
+      fromFloor: 1,
+      toFloor: 2,
+      x: r4(46 * VS),
+      z: r4(-36 * VS),
+      widthM: r4(12 * VS),
+      runM: r4(38 * VS),
+    }),
+  ]),
+  doors: Object.freeze([
+    Object.freeze({
+      id: 'main_south_portal',
+      face: 'front',
+      x: 0,
+      y: r4(GRADE * VS),
+      z: r4((RZ + 8) * VS),
+      clearWidthM: r4(34 * VS),
+      clearHeightM: r4(44 * VS),
+    }),
+    Object.freeze({
+      id: 'rear_escrow_arch',
+      face: 'rear',
+      x: 0,
+      y: r4(GRADE * VS),
+      z: r4(-(RZ + 8) * VS),
+      clearWidthM: r4(24 * VS),
+      clearHeightM: r4(36 * VS),
+    }),
+  ]),
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  packId: 'pack_c9_grand_freeport_landmarks',
+  name: '八角大拍卖厅',
+  nameEn: 'Three-Story Octagonal Auction Hall',
+  lore: '白砂岩与红松梁构筑的三层八角挑空拍卖大厅空壳，四向飞扶壁与南北拱廊高浮雕对称呼应，主入口与后侧交割拱门通透敞开，二三层环廊俯瞰中央挑空中庭，檐顶挂有可动开拍铜钟与双扇鎏金大门。',
+  category: 'complex',
+  baseClass: 'ArchitecturalComplexBase',
+  districtId: 'freeport_royal_auction_promenade',
+  paletteKey: 'promenade_sandstone_gilt',
+  silhouetteType: 'octagonal_rotunda',
+  stories: 3,
+  floors: 3,
+  storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M, STORY3_M]),
+  footprintW: 15.6,
+  footprintD: 15.0,
+  wallHeightM: 11.4,
+  doorClearWidthM: r4(34 * VS),
+  doorClearHeightM: r4(44 * VS),
+  voxelSizeMeters: VS,
+  gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
+  groundOffsetY: 0,
+  tags: Object.freeze(['freeport', 'landmark', 'auction', 'rotunda', 'commerce', 'r18_remaster']),
+});
+
+function makeSocket(id, action, approach, contact, exit, yawRad = 0) {
+  return Object.freeze({
+    id,
+    action,
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: approach[0], y: approach[1], z: approach[2] }),
+      yawRad,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: contact[0], y: contact[1], z: contact[2] }),
+      yawRad,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: exit[0], y: exit[1], z: exit[2] }),
+      yawRad,
+    }),
+  });
+}
+
+export const furnishingMeta = Object.freeze({
+  id: entryId,
+  name: spec.name,
+  nameEn: spec.nameEn,
+  category: 'civic_auction_hall',
+  stories: 3,
+  interactionSockets: Object.freeze([
+    makeSocket('main_south_portal', 'open_portal_door', [0, 0, 8.2], [0, 0, 7.1], [0, 0, 8.5], Math.PI),
+    makeSocket('belfry_bell_pull', 'ring_auction_bell', [0, 0.51, 6.2], [0, 0.51, 6.9], [0, 0.51, 5.9], 0),
+    makeSocket('charter_plaque_face', 'read_text', [-2.55, 0, 8.1], [-2.55, 0, 7.45], [-2.55, 0, 8.4], Math.PI),
+  ]),
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'south_portal_door_left',
+      kind: 'door',
+      node: 'auction_door_left',
+      socket: 'main_south_portal',
+      at: Object.freeze([-1.53, r4(GRADE * VS), r4((RZ + 4) * VS)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'south_portal_door_right',
+      kind: 'door',
+      node: 'auction_door_right',
+      socket: 'main_south_portal',
+      at: Object.freeze([1.53, r4(GRADE * VS), r4((RZ + 4) * VS)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'auction_belfry_bell',
+      kind: 'control',
+      node: 'auction_bell',
+      socket: 'belfry_bell_pull',
+      at: Object.freeze([0, r4((PLATE + 8) * VS), r4((RZ + 10) * VS)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'auction_charter_plaque',
+      kind: 'text',
+      socket: 'charter_plaque_face',
+      at: Object.freeze([-2.55, r4((GRADE + 18) * VS), r4((RZ + 13) * VS)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+  ]),
+});
+
+function octHalfX(dz, rx, rz, diag, step = CHAMFER_STEP) {
+  const az = Math.abs(dz);
+  if (az > rz) return -1;
+  const qz = Math.floor(az / step) * step;
+  const rawMaxX = Math.min(rx, diag - qz);
+  if (rawMaxX < 0) return -1;
+  return Math.min(rx, Math.floor(rawMaxX / step) * step + (step - 1));
+}
+
+function createMaterials() {
+  const pal = FREEPORT_DISTRICT_PALETTES.promenade_sandstone_gilt;
+  return {
+    pal,
+    plinthA: pal.foundationA,
+    plinthB: pal.foundationB,
+    plinthTrim: pal.foundationTrim,
+    wallMain: pal.wallPrimary,
+    wallWarm: pal.wallSecondary,
+    pilaster: pal.pilasterStone,
+    cornice: pal.corniceTrim,
+    quoinDark: pal.quoinDark,
+    floorStone: 0xc9bc9e,
+    floorSlate: 0x5c646d,
+    oakDark: pal.timberFrame,
+    oakPlank: pal.timberPlank,
+    domeMain: pal.roofPrimary,
+    domeSub: pal.roofSecondary,
+    verdigris: pal.verdigrisHex,
+    bronze: pal.bronzeMid,
+    gilt: pal.bronzeBright,
+    doorBronze: 0x6c4c2a,
+    plaqueFace: paint('endgrain', 0xdfc89c),
+  };
+}
+
+function fillOctagonLayer(g, y0, y1, rx, rz, diag, mat, step = CHAMFER_STEP) {
+  for (let dz = -rz; dz <= rz; dz += step) {
+    const z0 = CZ + dz;
+    const z1 = Math.min(CZ + rz, z0 + step - 1);
+    const hx = octHalfX(dz, rx, rz, diag, step);
+    if (hx < 0) continue;
+    g.box(CX - hx, y0, z0, CX + hx, y1, z1, mat);
+  }
+}
+
+function fillOctagonRing(g, y0, y1, rxOut, rzOut, diagOut, rxIn, rzIn, diagIn, mat, step = CHAMFER_STEP) {
+  for (let dz = -rzOut; dz <= rzOut; dz += step) {
+    const z0 = CZ + dz;
+    const z1 = Math.min(CZ + rzOut, z0 + step - 1);
+    const hxOut = octHalfX(dz, rxOut, rzOut, diagOut, step);
+    if (hxOut < 0) continue;
+    const hxIn = octHalfX(dz, rxIn, rzIn, diagIn, step);
+    if (hxIn < 0) {
+      g.box(CX - hxOut, y0, z0, CX + hxOut, y1, z1, mat);
+    } else if (hxOut > hxIn) {
+      g.box(CX - hxOut, y0, z0, CX - hxIn - 1, y1, z1, mat);
+      g.box(CX + hxIn + 1, y0, z0, CX + hxOut, y1, z1, mat);
+    }
+  }
+}
+
+function buildPlinthAndFloors(g, m, isHighDetail) {
+  // Grounded stepped octagonal sandstone plinth flush at y = 0..GRADE
+  fillOctagonLayer(g, 0, 2, RX + 6, RZ + 6, R_DIAG + 8, m.plinthA);
+  fillOctagonLayer(g, 3, GRADE - 1, RX + 3, RZ + 3, R_DIAG + 4, m.plinthB);
+  fillOctagonLayer(g, GRADE, GRADE, RX + 1, RZ + 1, R_DIAG + 2, m.floorStone);
+  fillOctagonRing(g, GRADE, GRADE, RX + 3, RZ + 3, R_DIAG + 4, RX - 1, RZ - 1, R_DIAG - 1, m.plinthTrim);
+
+  if (isHighDetail) {
+    fillOctagonRing(g, GRADE, GRADE, 46, 44, 64, 42, 40, 58, m.floorSlate);
+    fillOctagonRing(g, GRADE, GRADE, 22, 22, 30, 19, 19, 26, m.gilt);
+  }
+}
+
+function buildOctagonalShellAndButtresses(g, m, isHighDetail) {
+  const inRx = RX - 6;
+  const inRz = RZ - 6;
+  const inDiag = R_DIAG - 8;
+
+  // Story 1 rusticated sandstone walls (y = GRADE+1 .. FLOOR2-1)
+  fillOctagonRing(g, GRADE + 1, FLOOR2 - 1, RX, RZ, R_DIAG, inRx, inRz, inDiag, m.wallMain);
+  // Story 2 warm ashlar walls (y = FLOOR2 .. FLOOR3-1)
+  fillOctagonRing(g, FLOOR2, FLOOR3 - 1, RX - 1, RZ - 1, R_DIAG - 1, inRx, inRz, inDiag, m.wallWarm);
+  // Story 3 clerestory drum walls (y = FLOOR3 .. PLATE-1)
+  fillOctagonRing(g, FLOOR3, PLATE - 1, RX - 2, RZ - 2, R_DIAG - 2, inRx, inRz, inDiag, m.wallMain);
+
+  // Bold projecting stone stringcourses & gilt belt moldings at each story line
+  for (const sy of [FLOOR2 - 2, FLOOR3 - 2, PLATE - 2]) {
+    fillOctagonRing(g, sy, sy + 2, RX + 2, RZ + 2, R_DIAG + 3, inRx, inRz, inDiag, m.cornice);
+    if (isHighDetail) {
+      fillOctagonRing(g, sy + 3, sy + 3, RX + 2, RZ + 2, R_DIAG + 3, RX - 1, RZ - 1, R_DIAG - 1, m.gilt);
+    }
+  }
+  // Crown parapet along PLATE
+  fillOctagonRing(g, PLATE, PLATE + 5, RX + 1, RZ + 1, R_DIAG + 2, RX - 4, RZ - 4, R_DIAG - 6, m.cornice);
+
+  // Eight monumental stepped corner piers + pinnacles at octagonal vertices
+  const vxOff = R_DIAG - RZ;
+  const vzOff = R_DIAG - RX;
+  const cornerVerts = [
+    [RX, vzOff],
+    [RX, -vzOff],
+    [-RX, vzOff],
+    [-RX, -vzOff],
+    [vxOff, RZ],
+    [-vxOff, RZ],
+    [vxOff, -RZ],
+    [-vxOff, -RZ],
+  ];
+  for (const [vx, vz] of cornerVerts) {
+    const px = CX + vx;
+    const pz = CZ + vz;
+    g.box(px - 4, 0, pz - 4, px + 4, FLOOR2, pz + 4, m.quoinDark);
+    g.box(px - 3, FLOOR2 + 1, pz - 3, px + 3, FLOOR3, pz + 3, m.pilaster);
+    g.box(px - 2, FLOOR3 + 1, pz - 2, px + 2, PLATE + 12, pz + 2, m.pilaster);
+    if (isHighDetail) {
+      g.box(px - 3, PLATE + 4, pz - 3, px + 3, PLATE + 6, pz + 3, m.cornice);
+      g.box(px - 1, PLATE + 13, pz - 1, px + 1, PLATE + 17, pz + 1, m.gilt);
+    }
+  }
+
+  // Four sculptural diagonal flying buttresses bracing the 3F drum & dome (NE, NW, SE, SW)
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const outerX = CX + sx * 56;
+      const outerZ = CZ + sz * 54;
+      g.box(outerX - 3, 0, outerZ - 3, outerX + 3, FLOOR3 + 14, outerZ + 3, m.quoinDark);
+      g.box(outerX - 2, FLOOR3 + 15, outerZ - 2, outerX + 2, PLATE + 4, outerZ + 2, m.pilaster);
+      if (isHighDetail) {
+        g.box(outerX - 1, PLATE + 5, outerZ - 1, outerX + 1, PLATE + 10, outerZ + 1, m.gilt);
+      }
+      for (let i = 0; i <= 10; i += 2) {
+        const fx = Math.round(outerX - sx * i * 1.1);
+        const fz = Math.round(outerZ - sz * i * 1.05);
+        const fy = FLOOR3 + 6 + Math.round(i * 2.6);
+        g.box(fx - 2, fy, fz - 2, fx + 2, fy + 4, fz + 2, m.cornice);
+      }
+    }
+  }
+}
+
+function carveDiagonalFacetWindows(g, m, glassSpecList, isHighDetail) {
+  const diagCenters = [
+    { sx: 1, sz: 1, rotY: Math.PI / 4 },
+    { sx: -1, sz: 1, rotY: -Math.PI / 4 },
+    { sx: 1, sz: -1, rotY: (3 * Math.PI) / 4 },
+    { sx: -1, sz: -1, rotY: (-3 * Math.PI) / 4 },
+  ];
+  for (const { sx, sz, rotY } of diagCenters) {
+    const wx = CX + sx * 54;
+    const wz = CZ + sz * 52;
+    for (const baseY of [FLOOR2 + 8, FLOOR3 + 8]) {
+      g.clearBox(wx - 6, baseY, wz - 6, wx + 6, baseY + 22, wz + 6);
+      g.box(wx - 7, baseY - 2, wz - 7, wx + 7, baseY - 1, wz + 7, m.cornice);
+      g.box(wx - 7, baseY + 23, wz - 7, wx + 7, baseY + 25, wz + 7, m.cornice);
+      if (isHighDetail) {
+        g.box(wx - 1, baseY, wz - 1, wx + 1, baseY + 22, wz + 1, m.pilaster);
+      }
+      glassSpecList.push({
+        vx: wx,
+        vy: baseY + 11,
+        vz: wz,
+        wVox: 11,
+        hVox: 20,
+        rotY,
+        tint: 0xdcf0ff,
+      });
+    }
+  }
+}
+
+function buildSouthGrandPortico(g, m, glassSpecList, clothSpecList, isHighDetail) {
+  const zWall = CZ + RZ;
+  const zFront = zWall + 14;
+
+  // Grounded stepped grand entry podium & front staircase descending smoothly to y = 0
+  g.box(CX - 34, 0, zWall - 2, CX + 34, GRADE, zFront + 2, m.plinthA);
+  for (let s = 0; s < GRADE; s += 2) {
+    const stepZ = zFront + 2 + (GRADE - s) * 2;
+    g.box(CX - 28, 0, zFront + 2, CX + 28, s + 1, stepZ, m.plinthTrim);
+  }
+  for (const sx of [-1, 1]) {
+    g.box(CX + sx * 29 - 2, 0, zFront + 2, CX + sx * 29 + 2, GRADE + 6, zFront + 14, m.quoinDark);
+    g.box(CX + sx * 29 - 2, GRADE + 7, zFront + 2, CX + sx * 29 + 2, GRADE + 8, zFront + 14, m.gilt);
+  }
+
+  // Four monumental portico columns rising to FLOOR3 + 6
+  const colXs = [CX - 29, CX - 19, CX + 19, CX + 29];
+  for (const cx of colXs) {
+    g.box(cx - 3, GRADE, zFront - 3, cx + 3, GRADE + 5, zFront + 3, m.quoinDark);
+    g.box(cx - 2, GRADE + 6, zFront - 2, cx + 2, FLOOR3 + 4, zFront + 2, m.pilaster);
+    g.box(cx - 3, FLOOR3 + 5, zFront - 3, cx + 3, FLOOR3 + 8, zFront + 3, m.gilt);
+  }
+
+  // Portico entablature & deep projecting cornice (y = FLOOR3+9 .. FLOOR3+16)
+  g.box(CX - 34, FLOOR3 + 9, zWall - 2, CX + 34, FLOOR3 + 15, zFront + 4, m.cornice);
+  g.box(CX - 35, FLOOR3 + 16, zWall - 2, CX + 35, FLOOR3 + 17, zFront + 5, m.gilt);
+
+  // Sculpted classical triangular pediment with recessed belfry arch (y = FLOOR3+18 .. PLATE+18)
+  for (let dy = 0; dy <= 22; dy += 2) {
+    const hw = Math.max(8, 34 - Math.round(dy * 1.25));
+    g.box(CX - hw, FLOOR3 + 18 + dy, zWall, CX + hw, FLOOR3 + 19 + dy, zFront + 2, m.wallWarm);
+    g.box(CX - hw - 2, FLOOR3 + 18 + dy, zFront + 2, CX - hw + 2, FLOOR3 + 20 + dy, zFront + 4, m.cornice);
+    g.box(CX + hw - 2, FLOOR3 + 18 + dy, zFront + 2, CX + hw + 2, FLOOR3 + 20 + dy, zFront + 4, m.cornice);
+  }
+  // Hollow out central belfry arch inside pediment for the real kinetic auction bell
+  g.clearBox(CX - 8, FLOOR3 + 18, zWall + 2, CX + 8, PLATE + 14, zFront + 4);
+  g.box(CX - 10, FLOOR3 + 18, zFront - 2, CX - 9, PLATE + 14, zFront + 3, m.pilaster);
+  g.box(CX + 9, FLOOR3 + 18, zFront - 2, CX + 10, PLATE + 14, zFront + 3, m.pilaster);
+  g.box(CX - 10, PLATE + 14, zFront - 2, CX + 10, PLATE + 16, zFront + 3, m.gilt);
+
+  // Real named kinetic Auction Bell (`auction_bell`) suspended inside belfry arch
+  const bellZ = zFront - 2;
+  g.box(CX - 1, PLATE + 9, bellZ - 1, CX + 1, PLATE + 14, bellZ + 1, m.bronze, 'auction_bell');
+  g.box(CX - 3, PLATE + 5, bellZ - 3, CX + 3, PLATE + 9, bellZ + 3, m.gilt, 'auction_bell');
+  g.box(CX - 5, PLATE + 1, bellZ - 5, CX + 5, PLATE + 5, bellZ + 5, m.gilt, 'auction_bell');
+  g.box(CX - 1, PLATE - 1, bellZ - 1, CX + 1, PLATE + 1, bellZ + 1, m.bronze, 'auction_bell');
+
+  // Truly hollowed unobstructed Main South Portal (clearWidth = 34 vox = 2.89m, clearHeight = 44 vox = 3.74m)
+  g.clearBox(CX - 17, GRADE + 1, zWall - 12, CX + 17, GRADE + 44, zWall + 6);
+  g.box(CX - 20, GRADE + 1, zWall - 2, CX - 18, GRADE + 45, zWall + 3, m.pilaster);
+  g.box(CX + 18, GRADE + 1, zWall - 2, CX + 20, GRADE + 45, zWall + 3, m.pilaster);
+  g.box(CX - 20, GRADE + 45, zWall - 2, CX + 20, GRADE + 48, zWall + 4, m.cornice);
+  g.box(CX - 3, GRADE + 45, zWall + 2, CX + 3, GRADE + 51, zWall + 5, m.gilt);
+
+  // Real named kinetic Double Bronze Doors (`auction_door_left`, `auction_door_right`)
+  // Hinged open along the inside jamb walls so the 34-vox central doorway stays 100% clear!
+  g.box(CX - 19, GRADE + 1, zWall - 11, CX - 18, GRADE + 42, zWall - 1, m.doorBronze, 'auction_door_left');
+  if (isHighDetail) {
+    g.box(CX - 18, GRADE + 10, zWall - 10, CX - 18, GRADE + 12, zWall - 2, m.gilt, 'auction_door_left');
+    g.box(CX - 18, GRADE + 30, zWall - 10, CX - 18, GRADE + 32, zWall - 2, m.gilt, 'auction_door_left');
+  }
+  g.box(CX + 18, GRADE + 1, zWall - 11, CX + 19, GRADE + 42, zWall - 1, m.doorBronze, 'auction_door_right');
+  if (isHighDetail) {
+    g.box(CX + 18, GRADE + 10, zWall - 10, CX + 18, GRADE + 12, zWall - 2, m.gilt, 'auction_door_right');
+    g.box(CX + 18, GRADE + 30, zWall - 10, CX + 18, GRADE + 32, zWall - 2, m.gilt, 'auction_door_right');
+  }
+
+  // 2F Grand Portico Clerestory Window above portal
+  g.clearBox(CX - 12, FLOOR2 + 8, zWall - 7, CX + 12, FLOOR2 + 30, zWall + 2);
+  g.box(CX - 14, FLOOR2 + 6, zWall - 1, CX + 14, FLOOR2 + 7, zWall + 3, m.cornice);
+  g.box(CX - 14, FLOOR2 + 31, zWall - 1, CX + 14, FLOOR2 + 33, zWall + 3, m.cornice);
+  glassSpecList.push({
+    vx: CX,
+    vy: FLOOR2 + 19,
+    vz: zWall - 1,
+    wVox: 22,
+    hVox: 21,
+    rotY: 0,
+    tint: 0xdff2ff,
+  });
+
+  // Carved gilded stone Auction Charter Plaque beside west portico cheek
+  g.box(CX - 34, GRADE + 14, zFront + 1, CX - 24, GRADE + 26, zFront + 3, m.bronze);
+  g.box(CX - 33, GRADE + 15, zFront + 2, CX - 25, GRADE + 25, zFront + 3, isHighDetail ? m.plaqueFace : m.cornice);
+  if (isHighDetail) {
+    g.box(CX - 34, GRADE + 26, zFront + 1, CX - 24, GRADE + 27, zFront + 4, m.gilt);
+  }
+
+  // Flanking crimson-and-gold auction heraldic banners (clothParts)
+  for (const sx of [-1, 1]) {
+    clothSpecList.push({
+      vx: CX + sx * 24,
+      vy: FLOOR2 + 24,
+      vz: zFront + 3.5,
+      wM: 1.05,
+      hM: 3.1,
+      rot: [0, 0, 0],
+      tint: sx < 0 ? 0x9e2524 : 0xc58d2c,
+      pin: 'top',
+      amp: 0.11,
+    });
+  }
+}
+
+function buildNorthHighReliefEscrowApse(g, m, glassSpecList, isHighDetail) {
+  // High-relief projecting North Escrow Apse & Juliet Loggia (-Z face) — eliminates low_relief:rear!
+  const zWall = CZ - RZ;
+  const zRear = zWall - 12;
+
+  g.box(CX - 32, 0, zRear - 2, CX + 32, GRADE, zWall + 2, m.plinthA);
+  for (let s = 0; s < GRADE; s += 2) {
+    const stepZ = zRear - 2 - (GRADE - s) * 2;
+    g.box(CX - 18, 0, stepZ, CX + 18, s + 1, zRear - 2, m.plinthTrim);
+  }
+
+  for (const sx of [-1, 1]) {
+    const bx = CX + sx * 26;
+    g.box(bx - 5, 0, zRear, bx + 5, FLOOR2, zWall + 2, m.quoinDark);
+    g.box(bx - 4, FLOOR2 + 1, zRear + 1, bx + 4, FLOOR3, zWall + 2, m.pilaster);
+    g.box(bx - 3, FLOOR3 + 1, zRear + 2, bx + 3, PLATE + 8, zWall + 2, m.pilaster);
+    g.box(bx - 4, FLOOR2 - 2, zRear - 1, bx + 4, FLOOR2, zWall + 2, m.cornice);
+    g.box(bx - 4, FLOOR3 - 2, zRear, bx + 4, FLOOR3, zWall + 2, m.cornice);
+    if (isHighDetail) {
+      g.box(bx - 2, PLATE + 9, zRear + 3, bx + 2, PLATE + 14, zWall - 4, m.gilt);
+    }
+  }
+
+  // Rear projecting escrow apse walls & deep arched Rear Escrow Portal (24 vox = 2.04m wide, 36 vox = 3.06m tall)
+  g.box(CX - 22, GRADE, zRear + 2, CX + 22, FLOOR2 - 2, zWall + 2, m.wallMain);
+  g.clearBox(CX - 12, GRADE + 1, zRear, CX + 12, GRADE + 36, zWall + 6);
+  g.box(CX - 15, GRADE + 1, zRear, CX - 13, GRADE + 37, zRear + 3, m.pilaster);
+  g.box(CX + 13, GRADE + 1, zRear, CX + 15, GRADE + 37, zRear + 3, m.pilaster);
+  g.box(CX - 16, GRADE + 37, zRear - 1, CX + 16, GRADE + 40, zRear + 4, m.cornice);
+  g.box(CX - 3, GRADE + 38, zRear - 2, CX + 3, GRADE + 42, zRear + 1, m.gilt);
+
+  // 2F Cantilevered Juliet Loggia Balcony with carved stone balustrade & triple arched windows
+  g.box(CX - 23, FLOOR2 - 3, zRear - 3, CX + 23, FLOOR2, zWall + 2, m.cornice);
+  for (let kx = CX - 20; kx <= CX + 20; kx += 8) {
+    g.box(kx - 1, FLOOR2 - 7, zRear - 2, kx + 1, FLOOR2 - 4, zRear + 2, m.quoinDark);
+  }
+  g.box(CX - 22, FLOOR2 + 1, zRear - 2, CX + 22, FLOOR2 + 2, zRear, m.pilaster);
+  g.box(CX - 22, FLOOR2 + 9, zRear - 2, CX + 22, FLOOR2 + 11, zRear, m.cornice);
+  for (let bx = CX - 20; bx <= CX + 20; bx += 5) {
+    g.box(bx, FLOOR2 + 3, zRear - 2, bx + 1, FLOOR2 + 8, zRear - 1, m.pilaster);
+  }
+  for (const wx of [CX - 14, CX, CX + 14]) {
+    g.clearBox(wx - 4, FLOOR2 + 8, zWall - 2, wx + 4, FLOOR2 + 32, zWall + 7);
+    g.box(wx - 5, FLOOR2 + 33, zWall - 3, wx + 5, FLOOR2 + 35, zWall + 1, m.cornice);
+    glassSpecList.push({
+      vx: wx,
+      vy: FLOOR2 + 20,
+      vz: zWall + 1,
+      wVox: 8,
+      hVox: 23,
+      rotY: Math.PI,
+      tint: 0xdcf0ff,
+    });
+  }
+
+  // 3F Deep-recessed Octagonal Rose-Tracery Window & Crowned Rear Pediment Gable
+  g.clearBox(CX - 12, FLOOR3 + 8, zWall - 2, CX + 12, FLOOR3 + 32, zWall + 7);
+  g.box(CX - 14, FLOOR3 + 6, zWall - 4, CX + 14, FLOOR3 + 8, zWall + 1, m.cornice);
+  g.box(CX - 14, FLOOR3 + 32, zWall - 4, CX + 14, FLOOR3 + 34, zWall + 1, m.cornice);
+  g.box(CX - 14, FLOOR3 + 8, zWall - 4, CX - 12, FLOOR3 + 32, zWall + 1, m.pilaster);
+  g.box(CX + 12, FLOOR3 + 8, zWall - 4, CX + 14, FLOOR3 + 32, zWall + 1, m.pilaster);
+  if (isHighDetail) {
+    g.box(CX - 1, FLOOR3 + 8, zWall - 2, CX + 1, FLOOR3 + 32, zWall, m.gilt);
+    g.box(CX - 12, FLOOR3 + 19, zWall - 2, CX + 12, FLOOR3 + 21, zWall, m.gilt);
+  }
+  glassSpecList.push({
+    vx: CX,
+    vy: FLOOR3 + 20,
+    vz: zWall + 1,
+    wVox: 22,
+    hVox: 22,
+    rotY: Math.PI,
+    tint: 0xffe4b0,
+  });
+
+  for (let dy = 0; dy <= 16; dy += 2) {
+    const hw = Math.max(6, 26 - Math.round(dy * 1.25));
+    g.box(CX - hw, PLATE + dy, zWall - 4, CX + hw, PLATE + dy + 1, zWall + 2, m.cornice);
+  }
+  if (isHighDetail) {
+    g.box(CX - 2, PLATE + 17, zWall - 3, CX + 2, PLATE + 21, zWall, m.gilt);
+  }
+}
+
+function buildLateralPavilions(g, m, glassSpecList, clothSpecList, isHighDetail) {
+  for (const sx of [-1, 1]) {
+    const xWall = CX + sx * RX;
+    const xOut = xWall + sx * 10;
+    const x0 = Math.min(xWall, xOut);
+    const x1 = Math.max(xWall, xOut);
+    const rotY = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
+
+    g.box(x0 - 1, 0, CZ - 26, x1 + 1, GRADE, CZ + 26, m.plinthA);
+    for (const sz of [-22, 22]) {
+      g.box(x0, 0, CZ + sz - 3, x1, FLOOR3 + 8, CZ + sz + 3, m.quoinDark);
+      g.box(x0, FLOOR3 + 9, CZ + sz - 2, x1, PLATE + 6, CZ + sz + 2, m.pilaster);
+    }
+
+    for (const [wy, wh] of [
+      [GRADE + 12, 24],
+      [FLOOR2 + 8, 24],
+      [FLOOR3 + 8, 22],
+    ]) {
+      g.clearBox(xWall - 6, wy, CZ - 12, xWall + 6, wy + wh, CZ + 12);
+      g.box(xWall + sx * 1, wy - 2, CZ - 14, xWall + sx * 4, wy - 1, CZ + 14, m.cornice);
+      g.box(xWall + sx * 1, wy + wh + 1, CZ - 14, xWall + sx * 4, wy + wh + 3, CZ + 14, m.cornice);
+      if (isHighDetail) {
+        g.box(xWall + sx * 1, wy, CZ - 1, xWall + sx * 2, wy + wh, CZ + 1, m.pilaster);
+      }
+      glassSpecList.push({
+        vx: xWall + sx * 1,
+        vy: wy + Math.floor(wh / 2),
+        vz: CZ,
+        wVox: 22,
+        hVox: wh - 2,
+        rotY,
+        tint: 0xdcf0ff,
+      });
+    }
+
+    for (let dy = 0; dy <= 12; dy += 2) {
+      const hw = Math.max(6, 24 - dy * 1.4);
+      g.box(xWall - 2, PLATE + dy, CZ - hw, xWall + 2, PLATE + dy + 1, CZ + hw, m.cornice);
+    }
+
+    clothSpecList.push({
+      vx: xOut + sx * 2,
+      vy: FLOOR2 - 2,
+      vz: CZ,
+      wM: 3.1,
+      hM: 1.3,
+      rot: [-0.42, rotY, 0],
+      tint: sx > 0 ? m.pal.awningA : m.pal.awningB,
+      pin: 'top',
+      amp: 0.08,
+    });
+  }
+}
+
+function buildEmptyInteriorGalleriesAndStairs(g, m, isHighDetail) {
+  // Pure empty 3-story structural interior shell — ZERO baked auction tables, chairs, lecterns, or crates!
+  const colR = 40;
+  for (let i = 0; i < 8; i += 1) {
+    const ang = (i + 0.5) * (Math.PI / 4);
+    const colX = CX + Math.round(Math.cos(ang) * colR);
+    const colZ = CZ + Math.round(Math.sin(ang) * colR);
+    g.box(colX - 2, GRADE + 1, colZ - 2, colX + 2, GRADE + 5, colZ + 2, m.quoinDark);
+    g.box(colX - 1, GRADE + 6, colZ - 1, colX + 1, PLATE - 2, colZ + 1, m.pilaster);
+    if (isHighDetail) {
+      for (const capY of [FLOOR2 - 4, FLOOR3 - 4, PLATE - 4]) {
+        g.box(colX - 2, capY, colZ - 2, colX + 2, capY + 2, colZ + 2, m.gilt);
+      }
+    }
+  }
+
+  // Empty 2nd-floor octagonal ring gallery deck & balustrade
+  fillOctagonRing(g, FLOOR2 - 2, FLOOR2 - 1, RX - 6, RZ - 6, R_DIAG - 8, 38, 36, 52, m.oakDark);
+  fillOctagonRing(g, FLOOR2, FLOOR2, RX - 6, RZ - 6, R_DIAG - 8, 38, 36, 52, m.oakPlank);
+  fillOctagonRing(g, FLOOR2 + 1, FLOOR2 + 9, 40, 38, 56, 36, 34, 50, m.oakDark);
+  if (isHighDetail) {
+    fillOctagonRing(g, FLOOR2 + 10, FLOOR2 + 11, 40, 38, 56, 36, 34, 50, m.gilt);
+  }
+
+  // Empty 3rd-floor octagonal ring gallery deck & balustrade
+  fillOctagonRing(g, FLOOR3 - 2, FLOOR3 - 1, RX - 7, RZ - 7, R_DIAG - 9, 42, 40, 58, m.oakDark);
+  fillOctagonRing(g, FLOOR3, FLOOR3, RX - 7, RZ - 7, R_DIAG - 9, 42, 40, 58, m.oakPlank);
+  fillOctagonRing(g, FLOOR3 + 1, FLOOR3 + 9, 44, 42, 62, 40, 38, 56, m.oakDark);
+  if (isHighDetail) {
+    fillOctagonRing(g, FLOOR3 + 10, FLOOR3 + 11, 44, 42, 62, 40, 38, 56, m.gilt);
+  }
+
+  // Symmetrical NW & NE open architectural staircases (structural circulation only)
+  for (const sx of [-1, 1]) {
+    const x0 = sx < 0 ? CX - 56 : CX + 44;
+    const x1 = sx < 0 ? CX - 44 : CX + 56;
+    const steps1 = 23;
+    for (let i = 0; i < steps1; i += 1) {
+      const sy = GRADE + 1 + i * 2;
+      const sz = CZ - 12 - Math.round(i * 1.7);
+      g.clearBox(x0, sy + 2, sz - 2, x1, Math.min(FLOOR2 + 22, sy + 26), sz + 2);
+      g.box(x0, Math.max(GRADE, sy - 2), sz - 1, x1, sy, sz + 1, m.wallWarm);
+      g.box(x0, sy + 1, sz - 1, x1, sy + 1, sz + 1, m.oakPlank);
+    }
+
+    const ux0 = sx < 0 ? CX - 64 : CX + 52;
+    const ux1 = sx < 0 ? CX - 52 : CX + 64;
+    const steps2 = 21;
+    for (let i = 0; i < steps2; i += 1) {
+      const sy = FLOOR2 + 1 + i * 2;
+      const sz = CZ - 50 + Math.round(i * 1.7);
+      g.clearBox(ux0, sy + 2, sz - 2, ux1, Math.min(FLOOR3 + 20, sy + 24), sz + 2);
+      g.box(ux0, Math.max(FLOOR2, sy - 2), sz - 1, ux1, sy, sz + 1, m.oakDark);
+      g.box(ux0, sy + 1, sz - 1, ux1, sy + 1, sz + 1, m.oakPlank);
+    }
+  }
+}
+
+function buildOctagonalDomeAndOculus(g, m, glassSpecList, isHighDetail) {
+  const domeH = 38;
+  const baseRx = RX - 3;
+  const baseRz = RZ - 3;
+  const topR = 18;
+  const yStep = isHighDetail ? 4 : 6;
+
+  for (let dy = 0; dy <= domeH; dy += yStep) {
+    const t = dy / domeH;
+    const curve = Math.cos(t * Math.PI * 0.48);
+    const rx = Math.max(topR, Math.round((topR + (baseRx - topR) * Math.pow(curve, 0.86)) / 6) * 6);
+    const rz = Math.max(topR, Math.round((topR + (baseRz - topR) * Math.pow(curve, 0.86)) / 6) * 6);
+    const diag = Math.round(((rx + rz) * 0.71) / 6) * 6;
+    const y0 = PLATE + dy;
+    const y1 = Math.min(PLATE + domeH, y0 + yStep - 1);
+
+    const rxIn = Math.max(topR - 4, rx - 5);
+    const rzIn = Math.max(topR - 4, rz - 5);
+    const diagIn = Math.max(Math.round((topR - 4) * 1.41), diag - 7);
+
+    const courseCol = dy % 12 === 0 ? m.verdigris : dy % 8 === 0 ? m.domeSub : m.domeMain;
+    fillOctagonRing(g, y0, y1, rx, rz, diag, rxIn, rzIn, diagIn, courseCol);
+
+    // 4 cardinal gilt-bronze structural dome ribs
+    g.box(CX - 2, y0, CZ - rz - 1, CX + 2, y1, CZ - rz + 2, m.gilt);
+    g.box(CX - 2, y0, CZ + rz - 2, CX + 2, y1, CZ + rz + 1, m.gilt);
+    g.box(CX - rx - 1, y0, CZ - 2, CX - rx + 2, y1, CZ + 2, m.gilt);
+    g.box(CX + rx - 2, y0, CZ - 2, CX + rx + 1, y1, CZ + 2, m.gilt);
+  }
+
+  // Stepped collar ring at crown of dome (y = 172..175)
+  fillOctagonRing(g, 172, 174, 22, 22, 30, 14, 14, 20, m.cornice);
+  fillOctagonRing(g, 175, 175, 22, 22, 30, 14, 14, 20, m.gilt);
+
+  // Octagonal Glazed Oculus Lantern (y = 176..187)
+  const lR = 16;
+  const lDiag = 22;
+  const lanternVerts = [
+    [lR, lDiag - lR],
+    [lR, -(lDiag - lR)],
+    [-lR, lDiag - lR],
+    [-lR, -(lDiag - lR)],
+    [lDiag - lR, lR],
+    [-(lDiag - lR), lR],
+    [lDiag - lR, -lR],
+    [-(lDiag - lR), -lR],
+  ];
+  for (const [vx, vz] of lanternVerts) {
+    g.box(CX + vx - 1, 175, CZ + vz - 1, CX + vx + 1, 187, CZ + vz + 1, m.pilaster);
+  }
+  for (let i = 0; i < 8; i += 1) {
+    const ang = i * (Math.PI / 4);
+    glassSpecList.push({
+      vx: CX + Math.sin(ang) * (lR - 1),
+      vy: 181,
+      vz: CZ + Math.cos(ang) * (lR - 1),
+      wVox: 10,
+      hVox: 11,
+      rotY: ang,
+      tint: 0xffe4a8,
+    });
+  }
+
+  // Lantern cornice, verdigris cupola & gilt finial spire (y = 187..195)
+  fillOctagonLayer(g, 187, 188, 18, 18, 25, m.cornice);
+  fillOctagonLayer(g, 189, 190, 13, 13, 18, m.verdigris);
+  fillOctagonLayer(g, 191, 192, 8, 8, 11, m.bronze);
+  g.box(CX - 2, 193, CZ - 2, CX + 2, 193, CZ + 2, m.gilt);
+  g.box(CX - 1, 194, CZ - 1, CX + 1, 195, CZ + 1, m.gilt);
+}
+
+function measureOffsets(g) {
+  let minX = g.dimX;
+  let maxX = -1;
+  let minY = g.dimY;
+  let maxY = -1;
+  let minZ = g.dimZ;
+  let maxZ = -1;
+  const cells = g.cells;
+  const sy = g.dimX * g.dimZ;
+  const sz = g.dimX;
+  for (let y = 0; y < g.dimY; y += 1) {
+    const by = y * sy;
+    for (let z = 0; z < g.dimZ; z += 1) {
+      const bz = by + z * sz;
+      for (let x = 0; x < g.dimX; x += 1) {
+        if (!cells[bz + x]) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+  }
+  const offX = -((minX + maxX + 1) * 0.5) * VS;
+  const offY = -(minY * VS);
+  const offZ = -((minZ + maxZ + 1) * 0.5) * VS;
+  return { offX, offY, offZ };
+}
+
+function alignBuffersGroundZero(handle) {
+  const bufs = handle?.object3D?.buffers || [];
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const b of bufs) {
+    const pos = b?.positions;
+    if (!pos?.length) continue;
+    for (let i = 1; i < pos.length; i += 3) {
+      if (pos[i] < minY) minY = pos[i];
+      if (pos[i] > maxY) maxY = pos[i];
+    }
+  }
+  if (!Number.isFinite(minY)) return;
+  if (Math.abs(minY) > 1e-6) {
+    for (const b of bufs) {
+      const pos = b?.positions;
+      if (!pos?.length) continue;
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] -= minY;
+      }
+    }
+    if (handle.bounds?.min && handle.bounds?.max) {
+      handle.bounds.min.y = 0;
+      handle.bounds.max.y = r4(maxY - minY);
+    }
+    if (handle.object3D?.bounds?.min && handle.object3D?.bounds?.max) {
+      handle.object3D.bounds.min.y = 0;
+      handle.object3D.bounds.max.y = r4(maxY - minY);
+    }
+  } else {
+    if (handle.bounds?.min) handle.bounds.min.y = 0;
+    if (handle.object3D?.bounds?.min) handle.object3D.bounds.min.y = 0;
+  }
+  handle.groundOffsetY = 0;
+}
+
+function bindNamedKineticNodes(handle, kineticParts) {
+  const obj = handle?.object3D;
+  if (!obj) return;
+  const targetNames = new Set(kineticParts.map((k) => k.node));
+  const bufs = obj.buffers || [];
+  const namedMap = new Map();
+
+  for (let i = 0; i < bufs.length; i += 1) {
+    const buf = bufs[i];
+    if (buf && targetNames.has(buf.materialKey)) {
+      buf.name = buf.materialKey;
+      if (obj.children?.[i]) {
+        obj.children[i].name = buf.materialKey;
+        namedMap.set(buf.materialKey, obj.children[i]);
+      } else {
+        namedMap.set(buf.materialKey, buf);
+      }
+    }
+  }
+
+  if (typeof obj.getObjectByName !== 'function') {
+    obj.getObjectByName = (name) => {
+      if (obj.name === name) return obj;
+      if (namedMap.has(name)) return namedMap.get(name);
+      if (Array.isArray(obj.children)) {
+        for (const c of obj.children) {
+          if (c?.name === name) return c;
+        }
+      }
+      for (const b of bufs) {
+        if (b?.name === name) return b;
+      }
+      return null;
+    };
+  }
+}
+
+export function build(id = entryId, ctx = {}) {
+  const lod = ctx?.lod ?? ctx?.lodLevel ?? 0;
+  const isHighDetail = lod === 0;
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const m = createMaterials();
+  const glassSpecs = [];
+  const clothSpecs = [];
+
+  buildPlinthAndFloors(g, m, isHighDetail);
+  buildOctagonalShellAndButtresses(g, m, isHighDetail);
+  carveDiagonalFacetWindows(g, m, glassSpecs, isHighDetail);
+  buildSouthGrandPortico(g, m, glassSpecs, clothSpecs, isHighDetail);
+  buildNorthHighReliefEscrowApse(g, m, glassSpecs, isHighDetail);
+  buildLateralPavilions(g, m, glassSpecs, clothSpecs, isHighDetail);
+  buildEmptyInteriorGalleriesAndStairs(g, m, isHighDetail);
+  buildOctagonalDomeAndOculus(g, m, glassSpecs, isHighDetail);
+
+  const { offX, offY, offZ } = measureOffsets(g);
+  const mX = (vx) => r4((vx + 0.5) * VS + offX);
+  const mY = (vy) => r4(vy * VS + offY);
+  const mZ = (vz) => r4((vz + 0.5) * VS + offZ);
+
+  const glassPanes = Object.freeze(
+    glassSpecs.map((p) => {
+      const item = {
+        position: Object.freeze([mX(p.vx), mY(p.vy), mZ(p.vz)]),
+        size: Object.freeze([r4(p.wVox * VS), r4(p.hVox * VS)]),
+        tint: p.tint,
+      };
+      item.rotation = Object.freeze([0, r4(p.rotY || 0), 0]);
+      return Object.freeze(item);
+    })
+  );
+
+  const clothParts = Object.freeze(
+    clothSpecs.map((c) =>
+      Object.freeze({
+        position: Object.freeze([mX(c.vx), mY(c.vy), mZ(c.vz)]),
+        size: Object.freeze([r4(c.wM), r4(c.hM)]),
+        rotation: Object.freeze(c.rot.map(r4)),
+        tint: c.tint,
+        pin: c.pin || 'top',
+        amplitude: c.amp ?? 0.09,
+      })
+    )
+  );
+
+  const zWall = CZ + RZ;
+  const kineticParts = Object.freeze([
+    Object.freeze({
+      node: 'auction_door_left',
+      mode: 'hinge',
+      axis: Object.freeze([0, 1, 0]),
+      pivot: Object.freeze([mX(CX - 18), mY(GRADE + 1), mZ(zWall - 1)]),
+      amplitude: 0.45,
+      speed: 0.9,
+    }),
+    Object.freeze({
+      node: 'auction_door_right',
+      mode: 'hinge',
+      axis: Object.freeze([0, 1, 0]),
+      pivot: Object.freeze([mX(CX + 18), mY(GRADE + 1), mZ(zWall - 1)]),
+      amplitude: -0.45,
+      speed: 0.9,
+    }),
+    Object.freeze({
+      node: 'auction_bell',
+      mode: 'pendulum',
+      axis: Object.freeze([1, 0, 0]),
+      pivot: Object.freeze([mX(CX), mY(PLATE + 14), mZ(zWall + 12)]),
+      amplitude: 0.32,
+      speed: 1.8,
+    }),
+  ]);
+
+  ctx.inspectGrid?.(g, 'root');
+
+  const handle = finish(id, g, { ...ctx, lodLevel: lod }, {
+    facadePlan,
+    interiorMeta,
+    shellSpec: SHELL_SPEC,
+    furnishingMeta,
+    atomicSpec,
+    glassPanes,
+    clothParts,
+    kineticParts,
+    groundOffsetY: 0,
+  });
+
+  alignBuffersGroundZero(handle);
+  bindNamedKineticNodes(handle, kineticParts);
+
+  handle.spec = spec;
+  handle.facadePlan = facadePlan;
+  handle.interiorMeta = interiorMeta;
+  handle.furnishingMeta = furnishingMeta;
+  handle.atomicSpec = atomicSpec;
+  handle.groundOffsetY = 0;
+
+  return handle;
+}

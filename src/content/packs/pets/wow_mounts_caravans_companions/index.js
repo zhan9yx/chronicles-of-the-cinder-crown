@@ -33,6 +33,13 @@ import {
 } from './voxelMountCaravanMesher.js';
 import { upgradeMountCompanionPart1Entry } from './mastercraftPart1.js';
 import { upgradeMountCompanionPart2Entry } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './b6_p2_ash_feather_wood_owl.js';
+import * as _p2Mod1 from './b6_p2_dapple_saddle_horse.js';
+import * as _p2Mod2 from './b6_p2_magma_saddle_drake.js';
+import * as _p2Mod3 from './b6_p2_short_leg_hound.js';
+import * as _p2Mod4 from './b6_p2_stormfeather_hippogriff.js';
+import * as _p2Mod5 from './b6_p2_strider_featherbeast.js';
 
 export { NINE_POLITY_IDS };
 
@@ -316,7 +323,7 @@ const MOUNT_CARAVAN_ENTRIES = Object.freeze(
 
 const activePackRecords = new Set();
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c6_wow_mounts_caravans_companions',
   packVersion: '1.0.0',
@@ -407,5 +414,15 @@ export const pack = Object.freeze({
     activePackRecords.clear();
   },
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c6_mnt_ash_feather_wood_owl: Object.freeze({ mod: _p2Mod0, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.1155, y: 0.0, z: -0.253 }), max: Object.freeze({ x: 0.1155, y: 0.484, z: 0.253 }) }) }),
+  c6_mnt_dapple_saddle_horse: Object.freeze({ mod: _p2Mod1, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.27, y: 0.0, z: -1.3 }), max: Object.freeze({ x: 0.27, y: 1.88, z: 1.3 }) }) }),
+  c6_mnt_magma_saddle_drake: Object.freeze({ mod: _p2Mod2, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.9125, y: 0.0, z: -1.725 }), max: Object.freeze({ x: 1.9125, y: 1.675, z: 1.725 }) }) }),
+  c6_mnt_short_leg_hound: Object.freeze({ mod: _p2Mod3, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.165, y: 0.0, z: -0.375 }), max: Object.freeze({ x: 0.165, y: 0.38, z: 0.375 }) }) }),
+  c6_mnt_stormfeather_hippogriff: Object.freeze({ mod: _p2Mod4, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.595, y: 0.0, z: -1.056 }), max: Object.freeze({ x: 1.595, y: 1.782, z: 1.056 }) }) }),
+  c6_mnt_strider_featherbeast: Object.freeze({ mod: _p2Mod5, creature: true, vs: 0.02, bounds: Object.freeze({ min: Object.freeze({ x: -0.31, y: 0.0, z: -0.91 }), max: Object.freeze({ x: 0.31, y: 1.92, z: 0.91 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

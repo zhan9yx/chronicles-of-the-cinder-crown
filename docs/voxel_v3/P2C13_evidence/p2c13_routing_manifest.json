@@ -1,0 +1,106 @@
+{
+  "wave": "P2C13",
+  "generatedAt": "2026-12-16T17:35:12.869Z",
+  "count": 4,
+  "status": "PASS",
+  "entries": [
+    {
+      "entryId": "c4_as_dish_osmanthus_crystal_mooncake_tray",
+      "modulePath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/cul_p2_osmanthus_crystal_mooncake_tray.js",
+      "bytes": 15459,
+      "sha256": "e597189823c1aa44e5edaac10c7273c2bf96c09016eb2aad19b18593a3624c29",
+      "lod0Vertices": 20824,
+      "lod1Vertices": 7392,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 166,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "pastry",
+          "tea_tray",
+          "plate",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c4_gh_dish_sea_salt_lemon_oyster_ice_platter",
+      "modulePath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/cul_p2_sea_salt_lemon_oyster_ice_platter.js",
+      "bytes": 15528,
+      "sha256": "7393a320a237c421ff6f5ba469d399d452da728f28f29cc60c7281b9d2cdcb7f",
+      "lod0Vertices": 44388,
+      "lod1Vertices": 9964,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 250,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "plate",
+          "roast_platter",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c4_it_dish_smoked_arctic_char_slate_platter",
+      "modulePath": "src/content/packs/cultures/ironthorn_frostpass_garrison/cul_p2_smoked_arctic_char_slate_platter.js",
+      "bytes": 11120,
+      "sha256": "e8d0d51e4a3cba70c482f092788b9900f554b75af35cee2c6f436bbe75f77256",
+      "lod0Vertices": 16728,
+      "lod1Vertices": 4172,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 66,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "plate",
+          "roast_platter",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c4_pi_dish_taro_coconut_pudding_pandanus_tray",
+      "modulePath": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/cul_p2_taro_coconut_pudding_pandanus_tray.js",
+      "bytes": 10956,
+      "sha256": "bb28515a45abf7096f615af54c7eefa3f03354f42f3c57e08601a973c5fddeca",
+      "lod0Vertices": 16136,
+      "lod1Vertices": 4272,
+      "draws": 1,
+      "bufMinY": 0,
+      "uniqueColors": 170,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "pastry",
+          "tea_tray",
+          "plate",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    }
+  ]
+}

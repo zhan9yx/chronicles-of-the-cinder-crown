@@ -31,6 +31,20 @@ import {
   buildSlowLifeVisualHandle,
   measureSlowLifeDefaultLod0,
 } from './voxelSlowLifeMesher.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './b6_p2_blind_cave_whitefish.js';
+import * as _p2Mod1 from './b6_p2_blueback_mackerel.js';
+import * as _p2Mod2 from './b6_p2_broadback_black_carp.js';
+import * as _p2Mod3 from './b6_p2_coldspring_taimen.js';
+import * as _p2Mod4 from './b6_p2_goldfin_sea_bream.js';
+import * as _p2Mod5 from './b6_p2_goldwhisker_river_carp.js';
+import * as _p2Mod6 from './b6_p2_largemouth_black_bass.js';
+import * as _p2Mod7 from './b6_p2_longwhisker_catfish.js';
+import * as _p2Mod8 from './b6_p2_mottled_swimming_crab.js';
+import * as _p2Mod9 from './b6_p2_redspot_brook_trout.js';
+import * as _p2Mod10 from './b6_p2_silverbelly_sea_bass.js';
+import * as _p2Mod11 from './b6_p2_silverscale_minnow.js';
+import * as _p2Mod12 from './b6_p2_yellowbelly_pond_loach.js';
 
 export { VALID_GROWTH_STAGES };
 
@@ -283,7 +297,7 @@ const SLOW_LIFE_ENTRIES = Object.freeze(
 
 const activePackRecords = new Set();
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c7_seasonal_crops_orchards_fish',
   packVersion: '1.0.0',
@@ -371,5 +385,22 @@ export const pack = Object.freeze({
     activePackRecords.clear();
   },
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c7_life_blind_cave_whitefish: Object.freeze({ mod: _p2Mod0, creature: true, vs: 0.006, bounds: Object.freeze({ min: Object.freeze({ x: -0.099, y: 0.0, z: -0.246 }), max: Object.freeze({ x: 0.099, y: 0.186, z: 0.246 }) }) }),
+  c7_life_blueback_mackerel: Object.freeze({ mod: _p2Mod1, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.0625, y: 0.0, z: -0.1975 }), max: Object.freeze({ x: 0.0625, y: 0.125, z: 0.1975 }) }) }),
+  c7_life_broadback_black_carp: Object.freeze({ mod: _p2Mod2, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.1665, y: 0.0, z: -0.342 }), max: Object.freeze({ x: 0.1665, y: 0.27, z: 0.342 }) }) }),
+  c7_life_coldspring_taimen: Object.freeze({ mod: _p2Mod3, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.161, y: 0.0, z: -0.3818 }), max: Object.freeze({ x: 0.161, y: 0.2852, z: 0.3818 }) }) }),
+  c7_life_goldfin_sea_bream: Object.freeze({ mod: _p2Mod4, creature: true, vs: 0.007, bounds: Object.freeze({ min: Object.freeze({ x: -0.098, y: 0.0, z: -0.2485 }), max: Object.freeze({ x: 0.098, y: 0.259, z: 0.2485 }) }) }),
+  c7_life_goldwhisker_river_carp: Object.freeze({ mod: _p2Mod5, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.087, y: 0.0, z: -0.24 }), max: Object.freeze({ x: 0.087, y: 0.168, z: 0.24 }) }) }),
+  c7_life_largemouth_black_bass: Object.freeze({ mod: _p2Mod6, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.1178, y: 0.0, z: -0.2926 }), max: Object.freeze({ x: 0.1178, y: 0.2204, z: 0.2926 }) }) }),
+  c7_life_longwhisker_catfish: Object.freeze({ mod: _p2Mod7, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.189, y: 0.0, z: -0.3444 }), max: Object.freeze({ x: 0.189, y: 0.2184, z: 0.3444 }) }) }),
+  c7_life_mottled_swimming_crab: Object.freeze({ mod: _p2Mod8, creature: true, vs: 0.008, bounds: Object.freeze({ min: Object.freeze({ x: -0.204, y: 0.0, z: -0.192 }), max: Object.freeze({ x: 0.204, y: 0.128, z: 0.192 }) }) }),
+  c7_life_redspot_brook_trout: Object.freeze({ mod: _p2Mod9, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.05825, y: 0.0, z: -0.17925 }), max: Object.freeze({ x: 0.05825, y: 0.1215, z: 0.17925 }) }) }),
+  c7_life_silverbelly_sea_bass: Object.freeze({ mod: _p2Mod10, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.1102, y: 0.0, z: -0.304 }), max: Object.freeze({ x: 0.1102, y: 0.2128, z: 0.304 }) }) }),
+  c7_life_silverscale_minnow: Object.freeze({ mod: _p2Mod11, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.0756, y: 0.0, z: -0.2352 }), max: Object.freeze({ x: 0.0756, y: 0.1624, z: 0.2352 }) }) }),
+  c7_life_yellowbelly_pond_loach: Object.freeze({ mod: _p2Mod12, creature: true, vs: 0.0055, bounds: Object.freeze({ min: Object.freeze({ x: -0.0605, y: 0.0, z: -0.24475 }), max: Object.freeze({ x: 0.0605, y: 0.11, z: 0.24475 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

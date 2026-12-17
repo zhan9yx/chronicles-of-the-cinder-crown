@@ -1,0 +1,151 @@
+{
+  "wave": "P2R05",
+  "status": "PASS",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c6_guild_river_wharf_depot",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/r18_c6_guild_river_wharf_depot.js",
+      "bytes": 35862,
+      "sha256": "6d41108d7a9e94911445924b7bac61cd223716da314cf229e87f0a258a63af7e",
+      "lod0": {
+        "vertices": 128696,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 81216,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 127.94,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 23,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_homeland_demon_ravine_watchpost",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/r18_c6_homeland_demon_ravine_watchpost.js",
+      "bytes": 23627,
+      "sha256": "3c1224cb3ecf362bfc44e34c0282d549672d5f06a40a63b00c3fa0fa4a6d66a3",
+      "lod0": {
+        "vertices": 47472,
+        "draws": 5,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 34032,
+        "draws": 5,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 59.49,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 10,
+        "clothParts": 2,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_homeland_dragon_basalt_dwelling",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/r18_c6_homeland_dragon_basalt_dwelling.js",
+      "bytes": 22930,
+      "sha256": "0be628f785ace4e579ff0f5ed1276d8de48d5fb5df491957d216a183e4b576a3",
+      "lod0": {
+        "vertices": 85592,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 41648,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 82.62,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "door",
+          "station",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 10,
+        "clothParts": 2,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_homeland_harbor_hawser_waystation",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/r18_c6_homeland_harbor_hawser_waystation.js",
+      "bytes": 30733,
+      "sha256": "ee644309fee72fbfe87eb71d22f7443991bfcb4c971d5c8a0d2303386bca982e",
+      "lod0": {
+        "vertices": 103400,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 61896,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 78.76,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "control",
+          "door",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 15,
+        "clothParts": 3,
+        "kineticParts": 3
+      },
+      "errors": [],
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon04"
+    }
+  ]
+}

@@ -1,0 +1,478 @@
+/**
+ * @file src/content/packs/flora/seasonal_crops_orchards_fish/b6_p2_yellowbelly_pond_loach.js
+ * Creature V3.2 freshwater benthic module: Yellow-Belly Pond Loach (黄腹泥鳅, c7_life_yellowbelly_pond_loach).
+ * Slender cylindrical benthic loach with olive-brown densely mottled back, warm pale-yellow belly,
+ * multiple pairs of short sensory mouth barbels, articulated benthic mouth via oralSculpt,
+ * continuous 8-segment flexible spine (spine_0..spine_4 + tail_0..tail_2), paired pectoral and
+ * pelvic fins, rear-set small dorsal fin, and rounded fan caudal fin grounded flush at y = 0.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c7_life_yellowbelly_pond_loach';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c7_seasonal_crops_orchards_fish';
+export const VOXEL_SIZE = 0.0055;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'swim',
+  'dive',
+  'surface',
+  'bank',
+  'attack_charge',
+  'attack_bite',
+  'attack_tail_sweep',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'aquatic',
+  idle: 'coil',
+  tailLag: 0.96,
+  strideHz: 2.55,
+  sway: 0.19,
+  bob: 0.014,
+  jawOpen: 0.34,
+  availableActions: AVAILABLE_ACTIONS,
+});
+
+const LOACH_JOINT_LIMITS = Object.freeze({
+  head: jointLimits('head', false, { rx: [-0.24, 0.24], ry: [-0.32, 0.32], rz: [-0.16, 0.16], bend: 0.32 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.38], ry: [0, 0], rz: [0, 0] }),
+  spine_1: jointLimits('spine_1', false, { rx: [-0.2, 0.2], ry: [-0.34, 0.34], rz: [-0.14, 0.14], bend: 0.36 }),
+  spine_2: jointLimits('spine_2', false, { rx: [-0.22, 0.22], ry: [-0.38, 0.38], rz: [-0.16, 0.16], bend: 0.4 }),
+  spine_3: jointLimits('spine_3', false, { rx: [-0.24, 0.24], ry: [-0.42, 0.42], rz: [-0.18, 0.18], bend: 0.44 }),
+  spine_4: jointLimits('spine_4', false, { rx: [-0.24, 0.24], ry: [-0.46, 0.46], rz: [-0.18, 0.18], bend: 0.48 }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.26, 0.26], ry: [-0.52, 0.52], rz: [-0.2, 0.2], bend: 0.54 }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.26, 0.26], ry: [-0.56, 0.56], rz: [-0.22, 0.22], bend: 0.58 }),
+  tail_2: jointLimits('tail_2', false, { rx: [-0.26, 0.26], ry: [-0.62, 0.62], rz: [-0.24, 0.24], bend: 0.64 }),
+  fin_L: jointLimits('fin_L', false, { rx: [-0.46, 0.46], ry: [-0.5, 0.5], rz: [-0.55, 0.55] }),
+  fin_R: jointLimits('fin_R', false, { rx: [-0.46, 0.46], ry: [-0.5, 0.5], rz: [-0.55, 0.55] }),
+  pelvic_fin_L: jointLimits('pelvic_fin_L', false, { rx: [-0.36, 0.36], ry: [-0.38, 0.38], rz: [-0.4, 0.4] }),
+  pelvic_fin_R: jointLimits('pelvic_fin_R', false, { rx: [-0.36, 0.36], ry: [-0.38, 0.38], rz: [-0.4, 0.4] }),
+  dorsal_fin: jointLimits('dorsal_fin', false, { rx: [-0.2, 0.2], ry: [-0.3, 0.3], rz: [-0.32, 0.32] }),
+});
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'gel',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'base',
+      chain: Object.freeze(['spine_0']),
+      at: Object.freeze([0, -9 * VOXEL_SIZE, 0]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'snout_tip',
+      bone: 'head',
+      at: Object.freeze([0, -1 * VOXEL_SIZE, 16 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+});
+
+const PAL = Object.freeze({
+  // Olive-brown back densely mottled with dark cloud spots
+  backOlive: 0x524732,
+  backWarm: 0x735e3c,
+  backMid: 0x625136,
+  mottleDark: 0x26221c,
+  mottleUmber: 0x3b3225,
+  // Warm pale-yellow to golden loach belly
+  bellyBright: 0xfbe585,
+  bellyYellow: 0xf4cc44,
+  bellyGold: 0xdfb234,
+  // Sensory mouth barbels & gill accent
+  barbelWarm: 0xc99c5e,
+  barbelTip: 0xebd09b,
+  gillShadow: 0x382d22,
+  // Rounded translucent-amber fins with dark speckles & golden edge
+  finAmber: 0xa67335,
+  finPale: 0xcfa45a,
+  finEdge: 0xf8df7a,
+  finSpot: 0x2e261d,
+  // Small golden-ringed dark loach eyes
+  eyeGold: 0xe3bd44,
+  eyePupil: 0x141315,
+  eyeGlint: 0xffffff,
+  // Oral cavity
+  throat: 0x6b3a44,
+  palate: 0xa65f68,
+  gum: 0xd48e94,
+  tongue: 0xe3a8ad,
+});
+
+function hash3(x, y, z) {
+  const n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 2147483647);
+  const m = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((m ^ (m >>> 16)) >>> 0) / 4294967295;
+}
+
+function loachShade(x, y, z, ny = 0, nx = 0) {
+  const h = hash3(x, y, z);
+  // Signature black caudal-base spot right above the tail peduncle (z = -31..-28, ny > 0.25)
+  if (z >= -31 && z <= -28 && ny > 0.2 && Math.abs(nx) > 0.35) {
+    return PAL.mottleDark;
+  }
+  // Gill slit behind head (z = 21)
+  if (z === 21 && Math.abs(nx) > 0.6 && ny < 0.2) return PAL.gillShadow;
+  // Warm pale-yellow ventral belly
+  if (ny < -0.25) {
+    return ny < -0.55 ? PAL.bellyBright : h > 0.5 ? PAL.bellyYellow : PAL.bellyGold;
+  }
+  // Olive-brown dorsal & lateral flanks densely mottled with dark cloud blotches
+  const cloud = Math.sin(z * 0.42 + x * 0.65) * Math.cos(z * 0.24 - y * 0.55);
+  if (cloud > 0.42 || h > 0.8) {
+    return cloud > 0.65 || h > 0.9 ? PAL.mottleDark : PAL.mottleUmber;
+  }
+  if (ny > 0.35) return h > 0.55 ? PAL.backOlive : PAL.backMid;
+  return h > 0.5 ? PAL.backWarm : PAL.backMid;
+}
+
+function buildBodyProfile() {
+  // Slender cylindrical pond loach (rx ~ ry along the trunk, gently compressed at tail peduncle)
+  return axialProfile([
+    [-34, 9.0, 1.3, 2.6],
+    [-26, 9.0, 2.0, 3.0],
+    [-18, 9.0, 2.8, 3.4],
+    [-8, 9.0, 3.4, 3.8],
+    [2, 9.0, 3.8, 4.0],
+    [12, 9.0, 3.9, 4.1],
+    [20, 9.0, 3.8, 4.0],
+    [27, 8.8, 3.3, 3.5],
+    [32, 8.4, 2.5, 2.7],
+    [35, 8.0, 1.7, 1.9],
+    [37, 7.8, 1.1, 1.2],
+  ]);
+}
+
+function buildLoachRig(id = ASSET_ID, ctx = {}) {
+  const profile = buildBodyProfile();
+  const lodStep = ctx.lodLevel >= 1 ? 2 : 1;
+
+  // Articulated benthic mud-foraging mouth via oralSculpt
+  const hinge = [0, 7, 28];
+  const mouth = oralSculpt(profile, {
+    hinge,
+    lip: (z) => 7.2 + 0.04 * (z - 28),
+    tip: 36,
+    baleen: false,
+    skin: loachShade,
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  const plugHead = loftSocketPlug(profile, 20, -1, 0.32, 2);
+  const plugS1 = loftSocketPlug(profile, 11, 1, 0.34, 2);
+  const plugS2 = loftSocketPlug(profile, 2, 1, 0.36, 2);
+  const plugS3 = loftSocketPlug(profile, -8, 1, 0.4, 2);
+  const plugS4 = loftSocketPlug(profile, -17, 1, 0.42, 2);
+  const plugT0 = loftSocketPlug(profile, -25, 1, 0.46, 2);
+
+  const kernel = rig(id, VOXEL_SIZE, 'serpentine_aquatic', ctx, {
+    oral: mouth.meta,
+    limits: LOACH_JOINT_LIMITS,
+    motionFit: MOTION_FIT,
+    motionProfile: MOTION_PROFILE,
+    availableActions: AVAILABLE_ACTIONS,
+    lodStep: 2,
+  });
+
+  const part = sculptor(kernel);
+
+  // 1. SPINE_0 (anterior cylindrical trunk behind gills, z = 11..21)
+  part('spine_0', 'root', [0, 9, 16], [-6, 3, 9], [6, 15, 23], (draw) => {
+    draw.loft(profile, 11, 21, loachShade);
+  });
+
+  // 2. HEAD (blunt snout, small high-set golden eyes, 3 pairs of short sensory barbels, oralSculpt mouth)
+  part('head', 'spine_0', [0, 9, 20], [-7, 3, plugHead.from], [7, 15, 41], (draw) => {
+    plugHead.draw(draw.loft, PAL.backOlive);
+    draw.loft(profile, 20, 36, mouth.upper);
+
+    // Small high-set golden-ringed eyes
+    for (const s of [-1, 1]) {
+      draw.point(s * 2, 11, 29, PAL.eyeGold);
+      draw.point(s * 2, 11, 30, PAL.eyeGold);
+      draw.point(s * 3, 11, 30, PAL.eyePupil);
+      draw.point(s * 3, 12, 30, PAL.eyeGlint);
+    }
+
+    // Three pairs of short sensory mud-foraging barbels around the snout & mouth corners
+    for (const s of [-1, 1]) {
+      // Pair 1: Anterior rostral barbels pointing forward-downward
+      draw.rod(
+        [
+          [s * 1.2, 7.6, 36.2, 0.65],
+          [s * 2.4, 6.2, 39.2, 0.55],
+        ],
+        (x, y, z) => (z >= 38 ? PAL.barbelTip : PAL.barbelWarm),
+      );
+      // Pair 2: Lateral maxillary corner barbels sweeping outward-downward
+      draw.rod(
+        [
+          [s * 2.0, 7.4, 34.4, 0.7],
+          [s * 4.8, 6.0, 36.4, 0.55],
+        ],
+        (x) => (Math.abs(x) >= 4 ? PAL.barbelTip : PAL.barbelWarm),
+      );
+      // Pair 3: Short ventral chin feeler barbels
+      draw.rod(
+        [
+          [s * 1.4, 6.6, 33.2, 0.6],
+          [s * 2.8, 4.8, 34.2, 0.5],
+        ],
+        PAL.barbelTip,
+      );
+    }
+  });
+
+  // 3. JAW (articulated ventral mud-foraging lower jaw)
+  part('jaw', 'head', hinge, [-4, 4, hinge[2] - 2], [4, 10, 37], (draw) => {
+    draw.loft(profile, hinge[2], 35, mouth.lower);
+    mouth.condyle(draw);
+    for (let z = mouth.meta.back + 1; z <= 33; z++) {
+      draw.point(0, 6, z, PAL.tongue);
+    }
+  });
+
+  // 4-5. ROUNDED PECTORAL FINS (`fin_L`, `fin_R`)
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    const x0 = s < 0 ? -12 : 3;
+    const x1 = s < 0 ? -3 : 12;
+    part(`fin_${tag}`, 'spine_0', [s * 4, 6, 19], [x0, 2, 10], [x1, 9, 21], (draw) => {
+      for (let i = 0; i <= 7; i++) {
+        const t = i / 7;
+        const x = Math.round(s * (4 + t * 6.5));
+        const y = Math.round(6.2 - t * 2.2);
+        const zLead = Math.round(19.5 - t * 2.5);
+        const chord = Math.max(2, Math.round(5.5 * Math.sin((t * 0.8 + 0.15) * Math.PI)));
+        for (let dz = 0; dz <= chord; dz++) {
+          const z = zLead - dz;
+          const col = dz === chord ? PAL.finEdge : dz === 0 ? PAL.finPale : PAL.finAmber;
+          draw.point(x, y, z, col);
+        }
+      }
+    });
+  }
+
+  // 6. SPINE_1 (mid-anterior cylindrical segment, z = 2..11)
+  part('spine_1', 'spine_0', [0, 9, 11], [-5, 4, 0], [5, 14, plugS1.to + 1], (draw) => {
+    plugS1.draw(draw.loft, PAL.backMid);
+    draw.loft(profile, 2, 11, loachShade);
+  });
+
+  // 7. SPINE_2 (mid-body supporting rear-set small dorsal fin & paired pelvic fins, z = -8..2)
+  part('spine_2', 'spine_1', [0, 9, 2], [-5, 4, -10], [5, 14, plugS2.to + 1], (draw) => {
+    plugS2.draw(draw.loft, PAL.backMid);
+    draw.loft(profile, -8, 2, loachShade);
+  });
+
+  // 8. DORSAL_FIN (small rounded rear-set loach dorsal fin with fine dark speckles)
+  part('dorsal_fin', 'spine_2', [0, 13, -3], [-2, 11, -13], [2, 21, 1], (draw) => {
+    for (let z = -11; z <= -1; z++) {
+      const t = (-1 - z) / 10;
+      const h = Math.round(Math.sin(t * Math.PI) * 5.8 + 1.4);
+      for (let dy = 0; dy <= h; dy++) {
+        const y = 12 + dy;
+        const isSpot = dy > 1 && dy < h && (z + dy) % 3 === 0;
+        const col = dy === h ? PAL.finEdge : isSpot ? PAL.finSpot : PAL.finAmber;
+        draw.point(0, y, z, col);
+      }
+    }
+  });
+
+  // 9-10. PAIRED PELVIC FINS (`pelvic_fin_L`, `pelvic_fin_R`) touching y = 0 cleanly for dual-LOD grounding
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    const x0 = s < 0 ? -8 : 0;
+    const x1 = s < 0 ? 0 : 8;
+    part(`pelvic_fin_${tag}`, 'spine_2', [s * 2, 5, -4], [x0, 0, -12], [x1, 7, -1], (draw) => {
+      for (let i = 0; i <= 4; i++) {
+        const t = i / 4;
+        const x = Math.round(s * (1 + t * 4.5));
+        const yBot = Math.max(0, Math.round(4.5 - t * 4.5));
+        const zLead = Math.round(-3 - t * 2.5);
+        const chord = Math.max(2, Math.round(4.5 * (1 - t * 0.2)));
+        for (let dz = 0; dz <= chord; dz++) {
+          const z = zLead - dz;
+          const col = dz === chord ? PAL.finEdge : dz === 0 ? PAL.finPale : PAL.finAmber;
+          draw.point(x, yBot, z, col);
+          if (yBot + 1 <= 5) draw.point(x, yBot + 1, z, PAL.finPale);
+        }
+      }
+    });
+  }
+
+  // 11. SPINE_3 (mid-posterior slender segment, z = -17..-8)
+  part('spine_3', 'spine_2', [0, 9, -8], [-5, 4, -19], [5, 14, plugS3.to + 1], (draw) => {
+    plugS3.draw(draw.loft, PAL.backOlive);
+    draw.loft(profile, -17, -8, loachShade);
+  });
+
+  // 12. SPINE_4 (posterior segment with small rounded anal fin, z = -25..-17)
+  part('spine_4', 'spine_3', [0, 9, -17], [-4, 2, -27], [4, 14, plugS4.to + 1], (draw) => {
+    plugS4.draw(draw.loft, PAL.backOlive);
+    draw.loft(profile, -25, -17, loachShade);
+    // Small rounded ventral anal fin
+    for (let z = -24; z <= -18; z++) {
+      const t = (-18 - z) / 6;
+      const depth = Math.round(Math.sin(t * Math.PI) * 3.4 + 1.0);
+      for (let dy = 0; dy <= depth; dy++) {
+        draw.point(0, 6 - dy, z, dy === depth ? PAL.finEdge : PAL.finAmber);
+      }
+    }
+  });
+
+  // 13. TAIL_0 (slightly compressed caudal peduncle with dorsal/ventral adipose keel, z = -34..-25)
+  part('tail_0', 'spine_4', [0, 9, -25], [-4, 4, -35], [4, 14, plugT0.to + 1], (draw) => {
+    plugT0.draw(draw.loft, PAL.backOlive);
+    draw.loft(profile, -34, -25, loachShade);
+  });
+
+  // 14. TAIL_1 (inner half of rounded fan caudal fin, z = -41..-33)
+  part('tail_1', 'tail_0', [0, 9, -34], [-2, 3, -42], [2, 15, -32], (draw) => {
+    for (let z = -41; z <= -33; z++) {
+      const t = (-33 - z) / 8;
+      const halfH = Math.round(2.6 + t * 2.8);
+      for (let dy = -halfH; dy <= halfH; dy++) {
+        const y = 9 + dy;
+        const isDot = z % 2 === 0 && Math.abs(dy) % 2 === 1;
+        const col = Math.abs(dy) === halfH ? PAL.finEdge : isDot ? PAL.finSpot : PAL.finAmber;
+        draw.point(0, y, z, col);
+        if (t < 0.3 && Math.abs(dy) <= 1) {
+          draw.point(-1, y, z, PAL.backMid);
+          draw.point(1, y, z, PAL.backMid);
+        }
+      }
+    }
+  });
+
+  // 15. TAIL_2 (rounded fan caudal fin tip with speckled vertical bars & golden rim, z = -49..-40)
+  part('tail_2', 'tail_1', [0, 9, -41], [-2, 2, -50], [2, 16, -39], (draw) => {
+    for (let z = -49; z <= -40; z++) {
+      const t = (-40 - z) / 9;
+      // Rounded semicircular fan contour (no fork notch)
+      const halfH = Math.max(1, Math.round(5.4 * Math.sqrt(Math.max(0.05, 1 - t * t * 0.92))));
+      for (let dy = -halfH; dy <= halfH; dy++) {
+        const y = 9 + dy;
+        const isRim = Math.abs(dy) === halfH || z <= -48;
+        const isSpeckleBar = (z === -43 || z === -46) && Math.abs(dy) % 2 === 0;
+        const col = isRim ? PAL.finEdge : isSpeckleBar ? PAL.finSpot : dy % 2 === 0 ? PAL.finPale : PAL.finAmber;
+        draw.point(0, y, z, col);
+      }
+    }
+  });
+
+  const handle = kernel.complete();
+  handle.lodLevel = ctx.lodLevel ?? 0;
+  handle.lodStep = lodStep;
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  const handle = buildLoachRig(ASSET_ID, ctx);
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const LOACH_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
+  id: ASSET_ID,
+  name: '黄腹泥鳅',
+  nameEn: 'Yellow-Belly Reed-Mud Loach',
+  rigCategory: 'serpentine_aquatic',
+  voxelSizeMeters: VOXEL_SIZE,
+  packId: PACK_ID,
+  buildRigFn(materials, voxelSize = VOXEL_SIZE) {
+    return buildLoachRig(ASSET_ID, {
+      lodLevel: 0,
+      voxelSizeMeters: voxelSize,
+      materials,
+    });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      rigHandle.animate(elapsed, animState);
+    }
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ITEM_ID,
+  packId: PACK_ID,
+  name: '黄腹泥鳅',
+  nameEn: 'Yellow-Belly Reed-Mud Loach',
+  lore: '荷塘与稻田软泥中钻行的细长圆柱泥鳅，青褐背部密布深色云纹，腹部温暖淡黄，口周生多对短触须，配靠后小背鳍与圆扇形斑纹尾鳍。',
+  category: 'fauna',
+  subCategory: 'freshwater_benthic',
+  domain: 'flora',
+  baseClass: 'ArticulatedCreatureSculptBase',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  worldSize: Object.freeze({ w: 0.13, h: 0.12, d: 0.5 }),
+  tags: Object.freeze(['flora', 'aquatic', 'fish', 'pond_loach', 'marsh_mud', 'slow_life']),
+  geometrySpec: Object.freeze({
+    geometryId: `geom_${ASSET_ID}`,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    declaredPrimitives: 106,
+    maxPrimitives: 160,
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'mottled_olive_skin', 'yellow_belly', 'amber_fin']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
+  }),
+  creatureMeta: Object.freeze({
+    rigCategory: 'serpentine_aquatic',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'yellowbelly_pond_loach',
+  }),
+  motionProfile: MOTION_PROFILE,
+  availableActions: AVAILABLE_ACTIONS,
+  motionFit: MOTION_FIT,
+  polymorphicInstance: LOACH_ARCHETYPE_INSTANCE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

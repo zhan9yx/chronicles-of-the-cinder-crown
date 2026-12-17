@@ -34,6 +34,22 @@ import {
 } from './voxelUrbanMesher.js';
 import { upgradePart1UrbanEntry } from './mastercraftPart1.js';
 import { upgradePart2UrbanEntry } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './at4_p2_c10_urb_bamboo_redfruit_stand.js';
+import * as _p2Mod1 from './at4_p2_c10_urb_burlap_grain_pallet.js';
+import * as _p2Mod2 from './at4_p2_c10_urb_clayjar_pickle_counter.js';
+import * as _p2Mod3 from './at4_p2_c10_urb_cloth_bolt_upright_rack.js';
+import * as _p2Mod4 from './at4_p2_c10_urb_ironband_street_bin.js';
+import * as _p2Mod5 from './at4_p2_c10_urb_oak_ale_cask_stack.js';
+import * as _p2Mod6 from './at4_p2_c10_urb_rainwater_copper_vat.js';
+import * as _p2Mod7 from './at4_p2_c10_urb_roped_cargo_crate_pile.js';
+import * as _p2Mod8 from './at4_p2_c10_urb_salted_fish_drying_rack.js';
+import * as _p2Mod9 from './at4_p2_c10_urb_slanted_veggie_stall.js';
+import * as _p2Mod10 from './at4_p2_c10_urb_stepped_cap_notice_pillar.js';
+import * as _p2Mod11 from './at4_p2_c10_urb_stoneslab_alley_bench.js';
+import * as _p2Mod12 from './at4_p2_c10_urb_twowheel_plank_handcart.js';
+import * as _p2Mod13 from './at4_p2_c10_urb_vented_bread_hamper.js';
+import * as _p2Mod14 from './at4_p2_c10_urb_wicker_flower_basket.js';
 
 export { NINE_POLITY_IDS, URBAN_FAMILY_IDS };
 
@@ -222,7 +238,7 @@ export const entries = Object.freeze(
 
 const activePackRecords = new Set();
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: PACK_VERSION,
@@ -300,5 +316,24 @@ export const pack = Object.freeze({
     activePackRecords.clear();
   },
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c10_urb_bamboo_redfruit_stand: Object.freeze({ mod: _p2Mod0, vs: 0.017, span: Object.freeze([112, 116, 78]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8245, y: 0.0, z: -0.527 }), max: Object.freeze({ x: 0.8245, y: 1.921, z: 0.527 }) }) }),
+  c10_urb_burlap_grain_pallet: Object.freeze({ mod: _p2Mod1, vs: 0.016, span: Object.freeze([104, 56, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -0.76, y: 0.0, z: -0.6 }), max: Object.freeze({ x: 0.76, y: 0.8, z: 0.6 }) }) }),
+  c10_urb_clayjar_pickle_counter: Object.freeze({ mod: _p2Mod2, vs: 0.017, span: Object.freeze([122, 126, 66]), bounds: Object.freeze({ min: Object.freeze({ x: -0.9775, y: 0.0, z: -0.4845 }), max: Object.freeze({ x: 0.9775, y: 2.057, z: 0.4845 }) }) }),
+  c10_urb_cloth_bolt_upright_rack: Object.freeze({ mod: _p2Mod3, vs: 0.016, span: Object.freeze([104, 112, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -0.744, y: 0.0, z: -0.376 }), max: Object.freeze({ x: 0.744, y: 1.776, z: 0.376 }) }) }),
+  c10_urb_ironband_street_bin: Object.freeze({ mod: _p2Mod4, vs: 0.014, span: Object.freeze([60, 76, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.287, y: 0.0, z: -0.266 }), max: Object.freeze({ x: 0.287, y: 1.036, z: 0.266 }) }) }),
+  c10_urb_oak_ale_cask_stack: Object.freeze({ mod: _p2Mod5, vs: 0.016, span: Object.freeze([96, 76, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -0.68, y: 0.0, z: -0.4 }), max: Object.freeze({ x: 0.68, y: 1.04, z: 0.4 }) }) }),
+  c10_urb_rainwater_copper_vat: Object.freeze({ mod: _p2Mod6, vs: 0.021, span: Object.freeze([64, 58, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.5985, y: 0.0, z: -0.5985 }), max: Object.freeze({ x: 0.5985, y: 1.113, z: 0.5985 }) }) }),
+  c10_urb_roped_cargo_crate_pile: Object.freeze({ mod: _p2Mod7, vs: 0.016, span: Object.freeze([104, 76, 82]), bounds: Object.freeze({ min: Object.freeze({ x: -0.736, y: 0.0, z: -0.552 }), max: Object.freeze({ x: 0.736, y: 1.168, z: 0.552 }) }) }),
+  c10_urb_salted_fish_drying_rack: Object.freeze({ mod: _p2Mod8, vs: 0.018, span: Object.freeze([114, 104, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.927, y: 0.0, z: -0.423 }), max: Object.freeze({ x: 0.927, y: 1.818, z: 0.423 }) }) }),
+  c10_urb_slanted_veggie_stall: Object.freeze({ mod: _p2Mod9, vs: 0.017, span: Object.freeze([98, 112, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.765, y: 0.0, z: -0.4335 }), max: Object.freeze({ x: 0.765, y: 1.853, z: 0.4335 }) }) }),
+  c10_urb_stepped_cap_notice_pillar: Object.freeze({ mod: _p2Mod10, vs: 0.018, span: Object.freeze([72, 140, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -0.513, y: 0.0, z: -0.513 }), max: Object.freeze({ x: 0.513, y: 2.484, z: 0.513 }) }) }),
+  c10_urb_stoneslab_alley_bench: Object.freeze({ mod: _p2Mod11, vs: 0.015, span: Object.freeze([128, 52, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8175, y: 0.0, z: -0.2175 }), max: Object.freeze({ x: 0.8175, y: 0.72, z: 0.2175 }) }) }),
+  c10_urb_twowheel_plank_handcart: Object.freeze({ mod: _p2Mod12, vs: 0.018, span: Object.freeze([68, 54, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -0.576, y: 0.0, z: -0.801 }), max: Object.freeze({ x: 0.576, y: 0.882, z: 0.801 }) }) }),
+  c10_urb_vented_bread_hamper: Object.freeze({ mod: _p2Mod13, vs: 0.012, span: Object.freeze([80, 68, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.414, y: 0.0, z: -0.252 }), max: Object.freeze({ x: 0.414, y: 0.792, z: 0.252 }) }) }),
+  c10_urb_wicker_flower_basket: Object.freeze({ mod: _p2Mod14, vs: 0.015, span: Object.freeze([64, 68, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.4125, y: 0.0, z: -0.285 }), max: Object.freeze({ x: 0.4125, y: 0.9, z: 0.285 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

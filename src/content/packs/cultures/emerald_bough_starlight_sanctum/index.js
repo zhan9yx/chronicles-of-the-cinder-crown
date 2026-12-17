@@ -25,6 +25,8 @@ import {
 import { STARLIGHT_SANCTUM_ASSET_SPECS } from './starlightSanctumAssets.js';
 import { buildStarlightSanctumVisual } from './starlightSanctumMesher.js';
 import { upgradeStarlightSanctumEntry } from './mastercraftPart1.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './b6_p2_emerald_glade_fawn.js';
 
 const BASE_CLASS_CTORS = Object.freeze({
   ArchitecturalMassingAndDecayBase,
@@ -135,7 +137,7 @@ const BASE_CLASSES_USED = Object.freeze([
   'VolumetricWeatherCurtainProfileBase',
 ]);
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c4_culture_emerald_bough_starlight_sanctum',
   packVersion: '1.0.0',
@@ -183,6 +185,11 @@ export const pack = Object.freeze({
 
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c4_eb_pet_emerald_glade_fawn: Object.freeze({ mod: _p2Mod0, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.16675, y: 0.0, z: -0.4427 }), max: Object.freeze({ x: 0.16675, y: 0.69, z: 0.4427 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;
 

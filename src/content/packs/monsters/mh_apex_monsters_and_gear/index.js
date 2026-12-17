@@ -36,6 +36,22 @@ import {
   upgradeApexPart2GearEntry,
   upgradeApexPart2MonsterEntry,
 } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './b6_p2_ashplume_firebird.js';
+import * as _p2Mod1 from './b6_p2_avalanche_sabertooth.js';
+import * as _p2Mod2 from './b6_p2_blacksteel_taildrake.js';
+import * as _p2Mod3 from './b6_p2_brimstone_twinsalamander.js';
+import * as _p2Mod4 from './b6_p2_coralback_seaturtle.js';
+import * as _p2Mod5 from './b6_p2_crystalcluster_blinddrake.js';
+import * as _p2Mod6 from './b6_p2_darkmagnet_armorrhino.js';
+import * as _p2Mod7 from './b6_p2_frostwing_icedrake.js';
+import * as _p2Mod8 from './b6_p2_gloomfungus_scythebug.js';
+import * as _p2Mod9 from './b6_p2_icecrown_mammoth.js';
+import * as _p2Mod10 from './b6_p2_ironbeak_hammershark.js';
+import * as _p2Mod11 from './b6_p2_magmacrown_tyrant.js';
+import * as _p2Mod12 from './b6_p2_redsand_frilldrake.js';
+import * as _p2Mod13 from './b6_p2_riptide_seawyrm.js';
+import * as _p2Mod14 from './b6_p2_sandstorm_hornwhale.js';
 
 export { APEX_MONSTER_SPECS, APEX_PART_SPECS, APEX_GEAR_SPECS };
 
@@ -507,7 +523,7 @@ const ALL_ENTRIES = Object.freeze([
   ...APEX_GEAR_ENTRIES,
 ]);
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: '1.0.0',
@@ -558,6 +574,25 @@ export const pack = Object.freeze({
 
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c7_apex_ashplume_firebird: Object.freeze({ mod: _p2Mod0, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.872, y: 0.0, z: -1.488 }), max: Object.freeze({ x: 1.872, y: 1.472, z: 1.488 }) }) }),
+  c7_apex_avalanche_sabertooth: Object.freeze({ mod: _p2Mod1, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.5, y: 0.0, z: -1.55 }), max: Object.freeze({ x: 0.5, y: 1.4, z: 1.55 }) }) }),
+  c7_apex_blacksteel_taildrake: Object.freeze({ mod: _p2Mod2, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.693, y: 0.0, z: -2.31 }), max: Object.freeze({ x: 0.693, y: 2.394, z: 2.31 }) }) }),
+  c7_apex_brimstone_twinsalamander: Object.freeze({ mod: _p2Mod3, creature: true, vs: 0.026, bounds: Object.freeze({ min: Object.freeze({ x: -0.533, y: 0.0, z: -1.469 }), max: Object.freeze({ x: 0.533, y: 0.728, z: 1.469 }) }) }),
+  c7_apex_coralback_seaturtle: Object.freeze({ mod: _p2Mod4, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.278, y: 0.0, z: -1.386 }), max: Object.freeze({ x: 1.278, y: 1.404, z: 1.386 }) }) }),
+  c7_apex_crystalcluster_blinddrake: Object.freeze({ mod: _p2Mod5, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -2.145, y: 0.0, z: -2.015 }), max: Object.freeze({ x: 2.145, y: 1.534, z: 2.015 }) }) }),
+  c7_apex_darkmagnet_armorrhino: Object.freeze({ mod: _p2Mod6, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.735, y: 0.0, z: -1.827 }), max: Object.freeze({ x: 0.735, y: 2.31, z: 1.827 }) }) }),
+  c7_apex_frostwing_icedrake: Object.freeze({ mod: _p2Mod7, creature: true, vs: 0.028, bounds: Object.freeze({ min: Object.freeze({ x: -1.946, y: 0.0, z: -1.596 }), max: Object.freeze({ x: 1.946, y: 1.232, z: 1.596 }) }) }),
+  c7_apex_gloomfungus_scythebug: Object.freeze({ mod: _p2Mod8, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.705, y: 0.0, z: -1.35 }), max: Object.freeze({ x: 0.705, y: 1.14, z: 1.35 }) }) }),
+  c7_apex_icecrown_mammoth: Object.freeze({ mod: _p2Mod9, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.752, y: 0.0, z: -1.76 }), max: Object.freeze({ x: 0.752, y: 2.528, z: 1.76 }) }) }),
+  c7_apex_ironbeak_hammershark: Object.freeze({ mod: _p2Mod10, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.206, y: 0.0, z: -2.178 }), max: Object.freeze({ x: 1.206, y: 1.8, z: 2.178 }) }) }),
+  c7_apex_magmacrown_tyrant: Object.freeze({ mod: _p2Mod11, creature: true, vs: 0.03, bounds: Object.freeze({ min: Object.freeze({ x: -0.495, y: 0.0, z: -1.935 }), max: Object.freeze({ x: 0.495, y: 1.83, z: 1.935 }) }) }),
+  c7_apex_redsand_frilldrake: Object.freeze({ mod: _p2Mod12, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.848, y: 0.0, z: -1.92 }), max: Object.freeze({ x: 0.848, y: 1.44, z: 1.92 }) }) }),
+  c7_apex_riptide_seawyrm: Object.freeze({ mod: _p2Mod13, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.742, y: 0.0, z: -2.436 }), max: Object.freeze({ x: 0.742, y: 1.344, z: 2.436 }) }) }),
+  c7_apex_sandstorm_hornwhale: Object.freeze({ mod: _p2Mod14, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.575, y: 0.0, z: -3.129 }), max: Object.freeze({ x: 1.575, y: 1.386, z: 3.129 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;
 

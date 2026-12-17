@@ -17,6 +17,9 @@
 import { validateAssetPackDescriptor } from '../../../../contracts/validators.js';
 import { WARFRONT_BUILDING_ENTRIES } from './warfrontBuildings.js';
 import { WARFRONT_SETPIECE_PROP_ENTRIES } from './warfrontSetpieceProps.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './r18_c8_war_beacon_signal_tower.js';
+import * as _p2Mod1 from './r18_c8_war_refugee_relief_shelter.js';
 
 export { WARFRONT_BUILDING_ENTRIES, WARFRONT_SETPIECE_PROP_ENTRIES };
 
@@ -54,7 +57,7 @@ export const WARFRONT_BASE_CLASSES_USED = Object.freeze([
   'SeafaringVesselArchetypeBase',
 ]);
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: 1,
   packId: 'pack_c8_warfront_and_calamity_setpieces',
   packVersion: '1.0.0',
@@ -93,5 +96,11 @@ export const pack = Object.freeze({
 export function verifyWarfrontSetpiecesPackContract() {
   return validateAssetPackDescriptor(pack);
 }
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c8_war_beacon_signal_tower: Object.freeze({ mod: _p2Mod0, vs: 0.125, span: Object.freeze([88, 120, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -3.8125, y: 0.0, z: -4.1875 }), max: Object.freeze({ x: 3.8125, y: 14.375, z: 4.1875 }) }), kineticParts: [{"node": "beacon_signal_semaphore", "mode": "oscillate", "axis": [0, 0, 1]}, {"node": "beacon_brazier_shutter", "mode": "hinge", "axis": [1, 0, 0]}] }),
+  c8_war_refugee_relief_shelter: Object.freeze({ mod: _p2Mod1, vs: 0.08, span: Object.freeze([160, 92, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -5.68, y: 0.0, z: -3.64 }), max: Object.freeze({ x: 5.68, y: 7.04, z: 3.64 }) }), kineticParts: [{"node": "relief_shelter_lantern_arm", "mode": "rotate", "axis": [0, 1, 0]}, {"node": "relief_shelter_vent_shutter", "mode": "rotate", "axis": [1, 0, 0]}] }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

@@ -27,6 +27,16 @@ import {
   SHARED_RANCH_MATERIALS,
   buildRanchVisualHandle,
 } from './voxelRanchMesher.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './b6_p2_banded_wash_raccoon.js';
+import * as _p2Mod1 from './b6_p2_carrier_grey_homing_pigeon.js';
+import * as _p2Mod2 from './b6_p2_jade_plume_herald_finch.js';
+import * as _p2Mod3 from './b6_p2_mallard_puddle_duck.js';
+import * as _p2Mod4 from './cul_p2_mineral_salt_lick_rack.js';
+import * as _p2Mod5 from './b6_p2_nocturnal_glider_squirrel.js';
+import * as _p2Mod6 from './b6_p2_red_comb_barred_hen.js';
+import * as _p2Mod7 from './b6_p2_white_plume_grey_goose.js';
+import * as _p2Mod8 from './b6_p2_whitecrest_sun_cockatoo.js';
 
 export const NINE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -295,7 +305,7 @@ const RANCH_ENTRIES = Object.freeze(ALL_36_SPECS.map((spec) => upgradeRanchPart2
 
 const activePackRecords = new Set();
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c8_ranch_livestock_pets_and_coops',
   packVersion: '1.0.0',
@@ -382,5 +392,18 @@ export const pack = Object.freeze({
     activePackRecords.clear();
   },
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c8_rnch_banded_wash_raccoon: Object.freeze({ mod: _p2Mod0, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.1282, y: 0.0, z: -0.4988 }), max: Object.freeze({ x: 0.1282, y: 0.399, z: 0.4988 }) }) }),
+  c8_rnch_carrier_grey_homing_pigeon: Object.freeze({ mod: _p2Mod1, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.076, y: 0.0, z: -0.22 }), max: Object.freeze({ x: 0.076, y: 0.256, z: 0.22 }) }) }),
+  c8_rnch_jade_plume_herald_finch: Object.freeze({ mod: _p2Mod2, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.1725, y: 0.0, z: -0.13 }), max: Object.freeze({ x: 0.1725, y: 0.19, z: 0.13 }) }) }),
+  c8_rnch_mallard_puddle_duck: Object.freeze({ mod: _p2Mod3, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.42275, y: 0.0, z: -0.2992 }), max: Object.freeze({ x: 0.42275, y: 0.3895, z: 0.2992 }) }) }),
+  c8_rnch_mineral_salt_lick_rack: Object.freeze({ mod: _p2Mod4, vs: 0.012, span: Object.freeze([68, 88, 50]), bounds: Object.freeze({ min: Object.freeze({ x: -0.342, y: 0.0, z: -0.222 }), max: Object.freeze({ x: 0.342, y: 1.044, z: 0.222 }) }) }),
+  c8_rnch_nocturnal_glider_squirrel: Object.freeze({ mod: _p2Mod5, creature: true, vs: 0.008, bounds: Object.freeze({ min: Object.freeze({ x: -0.18, y: 0.0, z: -0.276 }), max: Object.freeze({ x: 0.18, y: 0.216, z: 0.276 }) }) }),
+  c8_rnch_red_comb_barred_hen: Object.freeze({ mod: _p2Mod6, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.115, y: 0.0, z: -0.25 }), max: Object.freeze({ x: 0.115, y: 0.43, z: 0.25 }) }) }),
+  c8_rnch_white_plume_grey_goose: Object.freeze({ mod: _p2Mod7, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.5885, y: 0.0, z: -0.3905 }), max: Object.freeze({ x: 0.5885, y: 0.715, z: 0.3905 }) }) }),
+  c8_rnch_whitecrest_sun_cockatoo: Object.freeze({ mod: _p2Mod8, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.34, y: 0.0, z: -0.244 }), max: Object.freeze({ x: 0.34, y: 0.44, z: 0.244 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

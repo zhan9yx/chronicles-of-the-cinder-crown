@@ -1,0 +1,85 @@
+{
+  "wave": "P2C15",
+  "generatedAt": "2026-12-16T17:40:42.699Z",
+  "count": 4,
+  "status": "PASS",
+  "entries": [
+    {
+      "entryId": "c8_chr_realm_chronicle_rack",
+      "modulePath": "src/content/packs/quests_factions/guild_commissions_and_chronicles/cul_p2_realm_chronicle_rack.js",
+      "bytes": 16231,
+      "sha256": "e030d8241d43d852fdddf7911669638c5598010e4a92c5140202dbe5dc0b84b0",
+      "lod0Vertices": 27636,
+      "lod1Vertices": 12048,
+      "draws": 2,
+      "bufMinY": 0,
+      "uniqueColors": 140,
+      "atomic": {
+        "kind": "host",
+        "portCount": 3,
+        "portKinds": [
+          "storage",
+          "surface",
+          "clue"
+        ]
+      }
+    },
+    {
+      "entryId": "c8_rnch_mineral_salt_lick_rack",
+      "modulePath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/cul_p2_mineral_salt_lick_rack.js",
+      "bytes": 15513,
+      "sha256": "cc1d997b03ccadf69ca03ed9bc98276946ba3dc74bfe3682007fb823276ad829",
+      "lod0Vertices": 48012,
+      "lod1Vertices": 16536,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 196,
+      "atomic": {
+        "kind": "host",
+        "portCount": 3,
+        "portKinds": [
+          "storage",
+          "surface"
+        ]
+      }
+    },
+    {
+      "entryId": "c8_fest_spring_pinwheel_prayer_rack",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/cul_p2_spring_pinwheel_prayer_rack.js",
+      "bytes": 11017,
+      "sha256": "fa2048aa3500e10a87685ea55f53e9f147ee339ec5f2ecec32e84d8e0b537978",
+      "lod0Vertices": 43328,
+      "lod1Vertices": 11136,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 104,
+      "atomic": {
+        "kind": "host",
+        "portCount": 2,
+        "portKinds": [
+          "storage",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c8_fest_summer_firework_mortar_rack",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/cul_p2_summer_firework_mortar_rack.js",
+      "bytes": 12219,
+      "sha256": "e57317e5ae9590d52231575b270ef2bd7d978f5531d47bfe0c68bf5bdfa931f6",
+      "lod0Vertices": 56780,
+      "lod1Vertices": 18292,
+      "draws": 1,
+      "bufMinY": 0,
+      "uniqueColors": 133,
+      "atomic": {
+        "kind": "host",
+        "portCount": 2,
+        "portKinds": [
+          "storage",
+          "display"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,791 @@
+/**
+ * @file src/content/packs/monsters/mh_subspecies_and_endgame_gear/b6_p2_starfall_prismdrake.js
+ * S5_PHASE2 Wave P2F48 Seat neon01:
+ * `c8_end_starfall_prismdrake` (packId: `pack_c8_mh_subspecies_and_endgame_gear`)
+ * 星陨晶脊龙 / Starfall Prism-Spine Drake (SSS-Tier Colossal Elder Drake).
+ *
+ * Creature V3.2 upgrades:
+ * - Colossal crater-leyline elder drake lofted continuously (`axialProfile` + `sculptor` +
+ *   `loftSocketPlug`) with abyssal night-indigo scales, luminous periwinkle ventral scutes,
+ *   an exposed radiant star-cyan/prism-magenta chest mana-core furnace, and towering
+ *   staggered star-blue dorsal crystal clusters.
+ * - Swept indigo-to-cyan crystalline elder horns, piercing starlight-gold eyes, and a
+ *   mana-charged draconic maw articulated via `oralSculpt` (`oral: mouth.meta`, `mouth.upper`,
+ *   `mouth.lower`).
+ * - Mandatory 4-segment foldable elder-drake wings (`wing_{L,R}_{shoulder,inner,wrist,tip}`)
+ *   with indigo wing spars, prism carpal hook claws, and cosmic-blue star-edged membranes
+ *   spanning 5 crystalline wing fingers.
+ * - Four-segment crystal-spined tail (`tail_0 -> tail_1 -> tail_2 -> tail_3`) ending in a
+ *   radiant starfall prism crystal tail mace, plus muscular 3-segment digitigrade hindlegs
+ *   (`leg_{L,R}_upper -> leg_{L,R}_lower -> foot_{L,R}`) resting strictly flush at `y = 0`
+ *   on both LOD0 and LOD1, paired with `JointConstraints` and `motionFit`.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c8_end_starfall_prismdrake';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c8_mh_subspecies_and_endgame_gear';
+export const VOXEL_SIZE = 0.032;
+
+const evenLo = (v) => Math.floor(v / 2) * 2;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'land',
+  'attack',
+  'attack_bite',
+  'attack_charge',
+  'attack_wing_gust',
+  'backstep',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'special',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'guard',
+  wingLag: 0.38,
+  glideRatio: 0.56,
+  strideHz: 1.48,
+  sway: 0.046,
+  bob: 0.022,
+  headBob: 0.038,
+  jawOpen: 0.56,
+  tailLag: 0.56,
+  crestLag: 0.16,
+  windup: 0.38,
+  strike: 0.16,
+  recovery: 0.44,
+  availableActions: AVAILABLE_ACTIONS,
+});
+
+const PRISMDRAKE_JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', false, { rx: [-0.26, 0.32], ry: [-0.26, 0.26], rz: [-0.18, 0.18] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.46, 0.52], ry: [-0.5, 0.5], rz: [-0.24, 0.24], bend: 0.5 }),
+  head: jointLimits('head', false, { rx: [-0.42, 0.48], ry: [-0.54, 0.54], rz: [-0.24, 0.24], bend: 0.48 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.56], ry: [0, 0], rz: [0, 0] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.32, 0.36], ry: [-0.44, 0.44], rz: [-0.18, 0.18], bend: 0.4 }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.34, 0.38], ry: [-0.5, 0.5], rz: [-0.2, 0.2], bend: 0.44 }),
+  tail_2: jointLimits('tail_2', false, { rx: [-0.36, 0.4], ry: [-0.56, 0.56], rz: [-0.22, 0.22], bend: 0.48 }),
+  tail_3: jointLimits('tail_3', false, { rx: [-0.36, 0.4], ry: [-0.62, 0.62], rz: [-0.22, 0.22], bend: 0.52 }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.52, 0.52], ry: [-0.54, 0.54], rz: [-1.18, 1.18] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.52, 0.52], ry: [-0.54, 0.54], rz: [-1.18, 1.18] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-0.94, 0.94] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-0.94, 0.94] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.36, 0.36], ry: [-0.56, 0.56], rz: [-0.88, 0.88] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.36, 0.36], ry: [-0.56, 0.56], rz: [-0.88, 0.88] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.32, 0.32], ry: [-0.5, 0.5], rz: [-0.74, 0.74] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.32, 0.32], ry: [-0.5, 0.5], rz: [-0.74, 0.74] }),
+});
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, -1 * VOXEL_SIZE, 16 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+});
+
+// Grounded in official endgameMonsterSpecs.js (c8_end_starfall_prismdrake)
+const PAL = Object.freeze({
+  // Abyssal midnight-indigo & crater-obsidian elder scales
+  scaleAbyss: paint('scale', 0x0f172a),
+  scaleMidnight: paint('scale', 0x1e1b4b),
+  scaleSlate: paint('scale', 0x1e293b),
+  scaleIndigo: paint('scale', 0x312e81),
+  // Periwinkle-lavender ventral plates & indigo wing spars
+  sparIndigo: paint('scale', 0x4f46e5),
+  sparBright: paint('scale', 0x6366f1),
+  bellyPeriwinkle: paint('scale', 0x818cf8),
+  jawMist: paint('scale', 0xc7d2fe),
+  // Cosmic blue wing membrane & starfall cyan-magenta prism crystal glow
+  wingDeep: paint('glaze', 0x1d4ed8),
+  wingRoyal: paint('glaze', 0x2563eb),
+  prismCyan: paint('glaze', 0x38bdf8),
+  prismIce: paint('glaze', 0xa5f3fc),
+  prismMagenta: paint('glaze', 0xf0abfc),
+  prismWhite: paint('glaze', 0xfaf5ff),
+  // Piercing starlight-gold eyes & crystalline fangs
+  eyeGold: 0xfef08a,
+  eyeAmber: 0xfacc15,
+  eyePupil: 0x0f172a,
+  fangCrystal: 0xe0e7ff,
+  // Mana-charged oral cavity
+  throat: 0x1e1b4b,
+  palate: 0x3730a3,
+  gum: 0x6366f1,
+  tongue: 0xf0abfc,
+  // Abyssal indigo talons
+  talonDark: paint('ashlar', 0x1e1b4b),
+  talonEdge: 0x818cf8,
+});
+
+function evalColor(c, x, y, z, t = 0) {
+  return typeof c === 'function' ? c(x, y, z, t) : c;
+}
+
+function shadeStarfallScale(x, y, z, ny = 0) {
+  if (ny < -0.24) {
+    const scute = ((Math.round(z) % 3) + 3) % 3;
+    return evalColor(scute === 0 ? PAL.sparBright : PAL.bellyPeriwinkle, x, y, z);
+  }
+  const row = ((Math.round(z + Math.abs(x) * 0.45) % 4) + 4) % 4;
+  if (ny > 0.62 && Math.abs(x) < 2.8) {
+    return evalColor(row === 0 ? PAL.prismCyan : PAL.scaleIndigo, x, y, z);
+  }
+  if (row === 0) return evalColor(PAL.scaleAbyss, x, y, z);
+  if (row === 3 && ny > 0.12) return evalColor(PAL.sparIndigo, x, y, z);
+  return evalColor(ny > 0.3 ? PAL.scaleIndigo : PAL.scaleMidnight, x, y, z);
+}
+
+function shadeStarfallHead(x, y, z, ny = 0) {
+  if (ny < -0.22) return evalColor(PAL.jawMist, x, y, z);
+  if (ny > 0.45 && Math.abs(x) < 2.4) return evalColor(PAL.scaleIndigo, x, y, z);
+  if (z > 29 && ny > 0.1) return evalColor(PAL.sparBright, x, y, z);
+  return evalColor(ny > 0.22 ? PAL.scaleMidnight : PAL.scaleSlate, x, y, z);
+}
+
+function fillEllipsoid(draw, cx, cy, cz, rx, ry, rz, shadeFn) {
+  const x0 = Math.floor(cx - rx);
+  const x1 = Math.ceil(cx + rx);
+  const y0 = Math.floor(cy - ry);
+  const y1 = Math.ceil(cy + ry);
+  const z0 = Math.floor(cz - rz);
+  const z1 = Math.ceil(cz + rz);
+  const invX = 1 / Math.max(0.5, rx);
+  const invY = 1 / Math.max(0.5, ry);
+  const invZ = 1 / Math.max(0.5, rz);
+  for (let z = z0; z <= z1; z++) {
+    const dz = (z - cz) * invZ;
+    const dz2 = dz * dz;
+    if (dz2 > 1) continue;
+    for (let y = y0; y <= y1; y++) {
+      const dy = (y - cy) * invY;
+      const dyz2 = dy * dy + dz2;
+      if (dyz2 > 1) continue;
+      for (let x = x0; x <= x1; x++) {
+        const dx = (x - cx) * invX;
+        if (dx * dx + dyz2 <= 1) {
+          draw.point(x, y, z, evalColor(shadeFn, x, y, z));
+        }
+      }
+    }
+  }
+}
+
+function fillCapsule(draw, a, b, rA, rB, shadeFn, steps = 14) {
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const cx = a[0] + (b[0] - a[0]) * t;
+    const cy = a[1] + (b[1] - a[1]) * t;
+    const cz = a[2] + (b[2] - a[2]) * t;
+    const r = rA + (rB - rA) * t;
+    fillEllipsoid(draw, cx, cy, cz, r, r, r, (x, y, z) => evalColor(shadeFn, x, y, z, t));
+  }
+}
+
+function paintCosmicMembrane(draw, rootPt, tipPt, width, thick, shadeFn, steps = 12) {
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const cx = rootPt[0] + (tipPt[0] - rootPt[0]) * t;
+    const cy = rootPt[1] + (tipPt[1] - rootPt[1]) * t;
+    const cz = rootPt[2] + (tipPt[2] - rootPt[2]) * t;
+    const taper = 1 - t * 0.4;
+    fillEllipsoid(
+      draw,
+      cx,
+      cy,
+      cz,
+      Math.max(0.85, width * taper),
+      Math.max(0.7, thick * (1 - t * 0.25)),
+      Math.max(0.85, width * 0.78 * taper),
+      (x, y, z) => evalColor(shadeFn, x, y, z, t)
+    );
+  }
+}
+
+function paintPrismSpire(draw, base, tip, rBase) {
+  fillCapsule(
+    draw,
+    base,
+    tip,
+    rBase,
+    0.55,
+    (x, y, z, t) =>
+      t > 0.72
+        ? PAL.prismMagenta(x, y, z)
+        : t > 0.34
+          ? PAL.prismCyan(x, y, z)
+          : PAL.sparIndigo(x, y, z),
+    10
+  );
+}
+
+function buildProfiles() {
+  // Colossal SSS elder-drake keeled trunk (z = -22..+18, strictly ascending)
+  const body = axialProfile([
+    [-22, 20.5, 6.2, 5.4],
+    [-14, 22.8, 9.2, 8.0],
+    [-4, 25.2, 11.0, 9.6],
+    [4, 27.2, 11.8, 10.2],
+    [12, 28.6, 9.2, 8.2],
+    [18, 29.8, 6.6, 6.0],
+  ]);
+
+  // Noble elder-drake neck & horned draconic skull (z = 12..39, strictly ascending)
+  const head = axialProfile([
+    [12, 30.6, 5.6, 5.2],
+    [18, 33.2, 5.4, 5.0],
+    [24, 34.4, 6.2, 5.6],
+    [31, 33.2, 5.0, 4.6],
+    [39, 32.0, 3.4, 3.2],
+  ]);
+
+  // Heavy 4-segment crystal-spined mace tail (z = -68..-10, strictly ascending)
+  const tail = axialProfile([
+    [-68, 15.8, 2.2, 2.0],
+    [-54, 16.6, 3.2, 2.8],
+    [-40, 17.8, 4.4, 3.8],
+    [-26, 19.4, 5.8, 5.0],
+    [-10, 21.4, 7.4, 6.2],
+  ]);
+
+  return { body, head, tail };
+}
+
+function buildStarfallPrismdrakeRig(assetId, options = {}) {
+  const {
+    lodLevel = 0,
+    motionProfile = MOTION_PROFILE,
+    availableActions = AVAILABLE_ACTIONS,
+    motionFit = MOTION_FIT,
+  } = options;
+
+  const { body, head, tail } = buildProfiles();
+
+  const mouth = oralSculpt(head, {
+    hinge: [0, 32.6, 24.0],
+    lip: (z) => 32.4 - (z - 24.0) * 0.08,
+    tip: 38.2,
+    baleen: false,
+    skin: (x, y, z, v) => shadeStarfallHead(x, y, z, v),
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  const kernel = rig(
+    assetId,
+    VOXEL_SIZE,
+    'avian',
+    { lodLevel },
+    {
+      oral: mouth.meta,
+      limits: PRISMDRAKE_JOINT_LIMITS,
+      motionFit,
+      motionProfile,
+      availableActions,
+      lodStep: 2,
+    }
+  );
+  const part = sculptor(kernel);
+
+  // 1. Armored elder-drake pelvis & twin staggered starfall dorsal crystal clusters (z = -22..0)
+  part('pelvis', 'root', [0, 23, -10], [-14, 12, -24], [14, 42, 4], (draw) => {
+    draw.loft(body, -22, 0, (x, y, z, ny) => shadeStarfallScale(x, y, z, ny));
+    paintPrismSpire(draw, [0, 30.8, -13.5], [0, 38.0, -18.5], 2.0);
+    paintPrismSpire(draw, [0, 33.0, -5.0], [0, 40.6, -9.8], 2.2);
+    for (const sx of [-1, 1]) {
+      paintPrismSpire(draw, [sx * 4.5, 29.8, -9.0], [sx * 7.8, 35.4, -12.6], 1.45);
+    }
+  });
+
+  // 2. Four-segment crystal-spined tail ending in a radiant starfall prism mace
+  const tail0Plug = loftSocketPlug(tail, -20, 1, 0.34, 2);
+  part('tail_0', 'pelvis', [0, 20, -20], [-10, 12, -34], [10, 32, -14], (draw) => {
+    draw.loft(tail, -32, -18, (x, y, z, ny) => shadeStarfallScale(x, y, z, ny));
+    tail0Plug.draw(draw.loft, (x, y, z, ny) => shadeStarfallScale(x, y, z, ny));
+    paintPrismSpire(draw, [0, 24.0, -22.5], [0, 29.6, -27.0], 1.6);
+    paintPrismSpire(draw, [0, 22.8, -29.5], [0, 27.8, -33.4], 1.45);
+  });
+
+  const tail1Plug = loftSocketPlug(tail, -32, 1, 0.36, 2);
+  part('tail_1', 'tail_0', [0, 18, -32], [-8, 12, -46], [8, 30, -28], (draw) => {
+    draw.loft(tail, -44, -32, (x, y, z, ny) => shadeStarfallScale(x, y, z, ny));
+    tail1Plug.draw(draw.loft, (x, y, z, ny) => shadeStarfallScale(x, y, z, ny));
+    paintPrismSpire(draw, [0, 21.4, -36.0], [0, 26.2, -40.2], 1.35);
+    paintPrismSpire(draw, [0, 20.4, -42.0], [0, 24.8, -45.6], 1.25);
+  });
+
+  const tail2Plug = loftSocketPlug(tail, -44, 1, 0.36, 2);
+  part('tail_2', 'tail_1', [0, 17, -44], [-8, 10, -58], [8, 28, -40], (draw) => {
+    draw.loft(tail, -56, -44, (x, y, z, ny) => shadeStarfallScale(x, y, z, ny));
+    tail2Plug.draw(draw.loft, (x, y, z, ny) => shadeStarfallScale(x, y, z, ny));
+    paintPrismSpire(draw, [0, 19.6, -48.5], [0, 23.8, -52.2], 1.2);
+    paintPrismSpire(draw, [0, 18.8, -54.0], [0, 22.6, -57.2], 1.15);
+  });
+
+  const tail3Plug = loftSocketPlug(tail, -56, 1, 0.36, 2);
+  part('tail_3', 'tail_2', [0, 16, -56], [-12, 8, -76], [12, 26, -52], (draw) => {
+    draw.loft(tail, -68, -56, (x, y, z, ny) => shadeStarfallScale(x, y, z, ny));
+    tail3Plug.draw(draw.loft, (x, y, z, ny) => shadeStarfallScale(x, y, z, ny));
+    // Radiant starfall prism crystal tail mace (star-cyan core + prism-magenta crown spikes)
+    fillEllipsoid(draw, 0, 16.0, -68.0, 5.2, 4.6, 5.2, (x, y, z) =>
+      y >= 17.5 ? PAL.prismMagenta(x, y, z) : z <= -70 ? PAL.prismIce(x, y, z) : PAL.prismCyan(x, y, z)
+    );
+    for (const sx of [-1, 1]) {
+      paintPrismSpire(draw, [sx * 3.8, 16.2, -67.0], [sx * 9.6, 18.2, -71.5], 1.5);
+    }
+    paintPrismSpire(draw, [0, 19.4, -67.5], [0, 24.4, -71.0], 1.5);
+    paintPrismSpire(draw, [0, 16.2, -70.0], [0, 17.4, -75.6], 1.4);
+  });
+
+  // 3. Colossal elder-drake torso: exposed glowing dragon-crystal chest core + towering dorsal spires
+  const torsoPlug = loftSocketPlug(body, 0, -1, 0.34, 2);
+  part('torso', 'pelvis', [0, 25, 0], [-16, 14, -4], [16, 46, 22], (draw) => {
+    draw.loft(body, 0, 18, (x, y, z, ny) => shadeStarfallScale(x, y, z, ny));
+    torsoPlug.draw(draw.loft, (x, y, z, ny) => shadeStarfallScale(x, y, z, ny));
+
+    // Exposed radiant dragon-crystal chest mana-core furnace (glowing cyan -> magenta -> starlight core)
+    fillEllipsoid(draw, 0, 22.8, 13.8, 5.2, 5.4, 4.2, (x, y, z) => {
+      const dist = Math.hypot(x, y - 22.8);
+      if (dist <= 2.1 && z >= 15.2) return PAL.prismWhite(x, y, z);
+      return y >= 23.8 ? PAL.prismMagenta(x, y, z) : PAL.prismCyan(x, y, z);
+    });
+    // Dark indigo rib-cage framing bars flanking the glowing chest core
+    for (const sx of [-1, 1]) {
+      fillCapsule(draw, [sx * 5.2, 26.8, 12.6], [sx * 4.4, 19.2, 14.8], 1.4, 1.2, PAL.scaleAbyss, 8);
+      // Lateral dorsal shoulder prism clusters
+      paintPrismSpire(draw, [sx * 5.8, 34.4, 6.0], [sx * 10.6, 41.2, 1.5], 1.75);
+    }
+    // Towering central starfall dorsal crystal ridge
+    paintPrismSpire(draw, [0, 35.4, 2.5], [0, 44.6, -2.5], 2.4);
+    paintPrismSpire(draw, [0, 36.2, 10.5], [0, 44.2, 5.2], 2.2);
+  });
+
+  // 4. Sinuous armored elder-drake neck (neck_0) with crystal crest
+  const neckPlug = loftSocketPlug(body, 15, -1, 0.34, 2);
+  part('neck_0', 'torso', [0, 30, 15], [-10, 22, 10], [10, 44, 24], (draw) => {
+    draw.loft(head, 12, 21, (x, y, z, ny) => shadeStarfallScale(x, y, z, ny));
+    neckPlug.draw(draw.loft, (x, y, z, ny) => shadeStarfallScale(x, y, z, ny));
+    paintPrismSpire(draw, [0, 37.2, 16.5], [0, 43.2, 11.8], 1.7);
+  });
+
+  // 5. Starfall elder-drake head, swept indigo-cyan prism horns & mana-charged upper jaw
+  const headPlug = loftSocketPlug(head, 19, -1, 0.32, 2);
+  part('head', 'neck_0', [0, 33, 20], [-16, 24, 16], [16, 50, 43], (draw) => {
+    draw.loft(head, 18, 39, mouth.upper);
+    headPlug.draw(draw.loft, (x, y, z, ny) => shadeStarfallHead(x, y, z, ny));
+
+    for (const sx of [-1, 1]) {
+      // Swept starfall elder-dragon crystal horn (indigo base -> cyan shaft -> starlight ice tip)
+      fillCapsule(
+        draw,
+        [sx * 4.4, 38.4, 24.0],
+        [sx * 9.8, 43.8, 16.0],
+        2.2,
+        1.25,
+        (x, y, z, t) =>
+          t > 0.62 ? PAL.prismIce(x, y, z) : t < 0.28 ? PAL.sparIndigo(x, y, z) : PAL.prismCyan(x, y, z),
+        12
+      );
+      fillCapsule(
+        draw,
+        [sx * 9.8, 43.8, 16.0],
+        [sx * 13.4, 48.6, 9.0],
+        1.2,
+        0.55,
+        (x, y, z, t) => (t > 0.45 ? PAL.prismMagenta(x, y, z) : PAL.prismIce(x, y, z)),
+        8
+      );
+      // Secondary lateral prism crown tine
+      paintPrismSpire(draw, [sx * 8.4, 42.0, 18.4], [sx * 14.0, 44.6, 14.4], 1.3);
+
+      // Piercing starlight-gold elder eyes
+      draw.point(sx * 5.4, 36.0, 28.0, PAL.eyeGold);
+      draw.point(sx * 5.4, 36.0, 29.0, PAL.eyePupil);
+      draw.point(sx * 5.5, 36.6, 28.2, PAL.eyeAmber);
+
+      // Crystalline fangs along upper jaw
+      for (const tz of [30.2, 33.4, 36.4]) {
+        draw.point(sx * 3.1, 31.2, tz, PAL.fangCrystal);
+        draw.point(sx * 3.1, 30.2, tz, PAL.fangCrystal);
+      }
+    }
+
+    // Nasal prism prow horn
+    paintPrismSpire(draw, [0, 34.8, 36.0], [0, 38.4, 41.2], 1.3);
+  });
+
+  // 6. Articulated lower jaw via oralSculpt (reinforced armored chin keel for solid LOD1)
+  part('jaw', 'head', [0, 32, 24], [-8, 24, 20], [8, 36, 41], (draw) => {
+    draw.loft(head, 23, 38, mouth.lower);
+    fillCapsule(
+      draw,
+      [0, 29.4, 25.5],
+      [0, 28.8, 37.0],
+      2.7,
+      1.35,
+      (x, y, z, t) => (t > 0.72 ? PAL.prismCyan(x, y, z) : PAL.jawMist(x, y, z)),
+      10
+    );
+    paintPrismSpire(draw, [0, 28.0, 32.5], [0, 25.2, 36.8], 1.15);
+    for (const sx of [-1, 1]) {
+      draw.point(sx * 2.7, 31.6, 35.0, PAL.fangCrystal);
+      draw.point(sx * 2.9, 31.6, 31.6, PAL.fangCrystal);
+    }
+  });
+
+  // 7. Colossal 4-segment foldable elder-drake wings:
+  //    wing_{L,R}_shoulder -> wing_{L,R}_inner -> wing_{L,R}_wrist -> wing_{L,R}_tip
+  for (const side of [
+    { key: 'L', sx: 1 },
+    { key: 'R', sx: -1 },
+  ]) {
+    const { key, sx } = side;
+    const pSh = [sx * 10, 30, 7];
+    const pIn = [sx * 24, 34, 3];
+    const pWr = [sx * 40, 36, 7];
+    const pTp = [sx * 56, 33, 2];
+
+    // Segment 1: wing_{L,R}_shoulder
+    part(
+      `wing_${key}_shoulder`,
+      'torso',
+      pSh,
+      [evenLo(Math.min(pSh[0], pIn[0]) - 4), 16, -12],
+      [Math.ceil(Math.max(pSh[0], pIn[0]) + 4), 44, 14],
+      (draw) => {
+        fillCapsule(draw, pSh, pIn, 3.8, 3.2, PAL.scaleIndigo, 10);
+        for (let i = 0; i < 3; i++) {
+          const t = i / 2;
+          const bx = pSh[0] + (pIn[0] - pSh[0]) * t;
+          const by = pSh[1] + (pIn[1] - pSh[1]) * t;
+          const bz = pSh[2] + (pIn[2] - pSh[2]) * t;
+          paintCosmicMembrane(
+            draw,
+            [bx, by, bz],
+            [bx + sx * 1.8, by - 4.4, bz - 12.2],
+            2.7,
+            0.95,
+            (x, y, z, ft) => (ft > 0.7 ? PAL.prismCyan(x, y, z) : PAL.wingDeep(x, y, z)),
+            9
+          );
+        }
+      }
+    );
+
+    // Segment 2: wing_{L,R}_inner
+    part(
+      `wing_${key}_inner`,
+      `wing_${key}_shoulder`,
+      pIn,
+      [evenLo(Math.min(pIn[0], pWr[0]) - 4), 14, -18],
+      [Math.ceil(Math.max(pIn[0], pWr[0]) + 4), 46, 14],
+      (draw) => {
+        fillCapsule(draw, pIn, pWr, 3.1, 2.6, PAL.sparIndigo, 10);
+        for (let i = 0; i < 5; i++) {
+          const t = i / 4;
+          const bx = pIn[0] + (pWr[0] - pIn[0]) * t;
+          const by = pIn[1] + (pWr[1] - pIn[1]) * t;
+          const bz = pIn[2] + (pWr[2] - pIn[2]) * t;
+          paintCosmicMembrane(
+            draw,
+            [bx, by, bz],
+            [bx + sx * 2.2, by - 5.2, bz - 15.6],
+            2.5,
+            0.95,
+            (x, y, z, ft) =>
+              ft > 0.78
+                ? PAL.prismCyan(x, y, z)
+                : ft > 0.42
+                  ? PAL.wingRoyal(x, y, z)
+                  : PAL.wingDeep(x, y, z),
+            10
+          );
+        }
+      }
+    );
+
+    // Segment 3: wing_{L,R}_wrist (carpal prism thumb claw + radiating cosmic finger spars)
+    part(
+      `wing_${key}_wrist`,
+      `wing_${key}_inner`,
+      pWr,
+      [evenLo(Math.min(pWr[0], pTp[0]) - 4), 12, -20],
+      [Math.ceil(Math.max(pWr[0], pTp[0]) + 4), 46, 18],
+      (draw) => {
+        fillCapsule(draw, pWr, pTp, 2.5, 1.9, PAL.sparBright, 10);
+        // Carpal prism thumb-claw spike
+        paintPrismSpire(draw, [pWr[0], pWr[1] + 1.0, pWr[2] + 1.2], [pWr[0] + sx * 2.6, pWr[1] + 5.8, pWr[2] + 7.2], 1.5);
+        for (let i = 0; i < 4; i++) {
+          const t = i / 3;
+          const bx = pWr[0] + (pTp[0] - pWr[0]) * t;
+          const by = pWr[1] + (pTp[1] - pWr[1]) * t;
+          const bz = pWr[2] + (pTp[2] - pWr[2]) * t;
+          paintCosmicMembrane(
+            draw,
+            [bx, by, bz],
+            [bx + sx * 2.6, by - 5.6, bz - 16.8],
+            2.3,
+            0.9,
+            (x, y, z, ft) =>
+              ft > 0.72
+                ? PAL.prismCyan(x, y, z)
+                : ft > 0.35
+                  ? PAL.wingRoyal(x, y, z)
+                  : PAL.wingDeep(x, y, z),
+            10
+          );
+        }
+      }
+    );
+
+    // Segment 4: wing_{L,R}_tip (sweeping crystal-tipped wing-finger fan)
+    const pEnd = [sx * 70, 29, -5];
+    part(
+      `wing_${key}_tip`,
+      `wing_${key}_wrist`,
+      pTp,
+      [evenLo(Math.min(pTp[0], pEnd[0]) - 4), 12, -22],
+      [Math.ceil(Math.max(pTp[0], pEnd[0]) + 4), 40, 10],
+      (draw) => {
+        fillCapsule(draw, pTp, pEnd, 1.8, 0.9, PAL.prismCyan, 9);
+        for (let i = 0; i < 3; i++) {
+          const t = i / 2;
+          const bx = pTp[0] + (pEnd[0] - pTp[0]) * t;
+          const by = pTp[1] + (pEnd[1] - pTp[1]) * t;
+          const bz = pTp[2] + (pEnd[2] - pTp[2]) * t;
+          paintCosmicMembrane(
+            draw,
+            [bx, by, bz],
+            [bx + sx * 2.2, by - 4.4, bz - 13.5],
+            2.0,
+            0.85,
+            (x, y, z, ft) =>
+              ft > 0.65 ? PAL.prismMagenta(x, y, z) : PAL.prismCyan(x, y, z),
+            9
+          );
+        }
+      }
+    );
+  }
+
+  // 8. Muscular 3-segment digitigrade elder-drake hindlegs strictly flush at y = 0 (LOD0 & LOD1)
+  for (const side of [
+    { key: 'L', sx: 1 },
+    { key: 'R', sx: -1 },
+  ]) {
+    const { key, sx } = side;
+    const pHip = [sx * 9, 22, -6];
+    const pKnee = [sx * 12, 13, -1];
+    const pAnkle = [sx * 11, 5, -5];
+
+    part(
+      `leg_${key}_upper`,
+      'pelvis',
+      pHip,
+      [evenLo(Math.min(pHip[0], pKnee[0]) - 6), evenLo(8), evenLo(-14)],
+      [Math.ceil(Math.max(pHip[0], pKnee[0]) + 6), 28, 6],
+      (draw) => {
+        fillCapsule(draw, pHip, pKnee, 4.6, 3.6, PAL.scaleIndigo, 10);
+        paintPrismSpire(draw, [sx * 12.2, 17.0, -3.0], [sx * 16.0, 21.0, -6.4], 1.35);
+      }
+    );
+
+    part(
+      `leg_${key}_lower`,
+      `leg_${key}_upper`,
+      pKnee,
+      [evenLo(Math.min(pKnee[0], pAnkle[0]) - 5), evenLo(2), evenLo(-10)],
+      [Math.ceil(Math.max(pKnee[0], pAnkle[0]) + 5), 18, 4],
+      (draw) => {
+        fillCapsule(draw, pKnee, pAnkle, 3.4, 2.7, PAL.scaleSlate, 10);
+      }
+    );
+
+    part(
+      `foot_${key}`,
+      `leg_${key}_lower`,
+      pAnkle,
+      [evenLo(pAnkle[0] - 6), 0, evenLo(-11)],
+      [Math.ceil(pAnkle[0] + 6), 8, 8],
+      (draw) => {
+        // Armored ankle & heel pad flush at y = 0..1 on both LOD0 and LOD1
+        fillCapsule(draw, pAnkle, [pAnkle[0], 1.5, -2.0], 2.7, 2.4, PAL.scaleMidnight, 6);
+        for (const [dx, dz] of [
+          [-2.8, 5.2],
+          [0, 6.2],
+          [2.8, 5.2],
+        ]) {
+          fillCapsule(
+            draw,
+            [pAnkle[0] + dx * 0.4, 1.6, -1.5],
+            [pAnkle[0] + dx, 1.0, dz],
+            1.4,
+            0.9,
+            (x, y, z, t) => (t > 0.65 ? PAL.talonEdge : PAL.talonDark(x, y, z)),
+            6
+          );
+          // Ground-contact claw pads strictly at y = 0 and y = 1
+          const fx = Math.round(pAnkle[0] + dx);
+          const fz = Math.round(dz);
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oz = -1; oz <= 1; oz++) {
+              draw.point(fx + ox, 0, fz + oz, PAL.talonDark(fx + ox, 0, fz + oz));
+              draw.point(fx + ox, 1, fz + oz, PAL.talonEdge);
+            }
+          }
+        }
+        // Rear hallux spur flush at y = 0..1
+        fillCapsule(draw, [pAnkle[0], 1.8, -4.5], [pAnkle[0], 1.0, -9.0], 1.3, 0.85, PAL.talonDark, 5);
+        for (let ox = -1; ox <= 1; ox++) {
+          draw.point(pAnkle[0] + ox, 0, -9, PAL.talonDark(pAnkle[0] + ox, 0, -9));
+          draw.point(pAnkle[0] + ox, 1, -9, PAL.talonEdge);
+        }
+      }
+    );
+  }
+
+  return kernel.complete();
+}
+
+export function buildVisual(ctx = {}) {
+  return buildStarfallPrismdrakeRig(ASSET_ID, {
+    lodLevel: ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0),
+    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+  });
+}
+
+export function createInstance(ctx = {}) {
+  return new IsekaiMonsterEcologyArchetypeBase({
+    ...ASSET_ENTRY,
+    ...ctx,
+    buildVisual,
+  });
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const STARFALL_PRISMDRAKE_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchetypeBase({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '星陨晶脊龙',
+  nameEn: 'Starfall Prism-Spine Drake',
+  category: 'creature',
+  rigCategory: 'biped',
+  sizeTier: 'colossal_megafauna',
+  habitatBiome: 'starfall_crater_leyline',
+  threatRank: 'SSS',
+  weaknessDamageType: 'bludgeoning_dragon',
+  dietCategory: 'mana_parasite',
+  trophicTier: 5,
+  circadianHabit: 'mana_tide_cycle',
+  voxelSizeMeters: VOXEL_SIZE,
+  craftTier: MASTER,
+  contractVersion: CONTRACT_VERSION,
+  coordinateSystem: CANONICAL_COORDINATES,
+  units: CANONICAL_UNITS,
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '星陨晶脊龙',
+  nameEn: 'Starfall Prism-Spine Drake',
+  lore: '盘踞陨石坑晶化地脉的高阶古龙种，背脊星蓝晶簇蓄满魔素光流，趁其喷吐光束后力竭倒伏时敲击胸腔取龙晶核。',
+  category: 'creature',
+  baseClass: 'IsekaiMonsterEcologyArchetypeBase',
+  rigCategory: 'biped',
+  sizeTier: 'colossal_megafauna',
+  endgameSpeciesSlug: 'starfall_prismdrake',
+  variantClassification: 'abyssal_apex',
+  habitatBiome: 'starfall_crater_leyline',
+  threatTier: 'SSS',
+  weaknessDamageType: 'bludgeoning_dragon',
+  dietCategory: 'mana_parasite',
+  trophicTier: 5,
+  circadianHabit: 'mana_tide_cycle',
+  voxelSizeMeters: VOXEL_SIZE,
+  craftTier: MASTER,
+  contractVersion: CONTRACT_VERSION,
+  coordinateSystem: CANONICAL_COORDINATES,
+  units: CANONICAL_UNITS,
+  tags: Object.freeze([
+    'monster',
+    'subspecies',
+    'endgame',
+    'starfall_prismdrake',
+    'starfall_drake',
+    'creature_v3_2',
+  ]),
+  metadata: Object.freeze({
+    threatRank: 'SSS',
+    habitatBiome: 'starfall_crater_leyline',
+    breakableParts: Object.freeze(['chest_dragon_crystal_core', 'starfall_dorsal_spires', 'prism_tail_mace']),
+    weaknessDamageType: 'bludgeoning_dragon',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'starfall_prismdrake',
+  }),
+  motionProfile: MOTION_PROFILE,
+  availableActions: AVAILABLE_ACTIONS,
+  motionFit: MOTION_FIT,
+  polymorphicInstance: STARFALL_PRISMDRAKE_ARCHETYPE_INSTANCE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

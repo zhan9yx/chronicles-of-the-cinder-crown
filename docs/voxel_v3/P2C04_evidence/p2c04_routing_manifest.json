@@ -1,0 +1,103 @@
+{
+  "wave": "P2C04",
+  "generatedAt": "2026-12-16T17:14:44.856Z",
+  "count": 4,
+  "status": "PASS",
+  "entries": [
+    {
+      "entryId": "c6_feast_cinnamon_apple_lattice_pie",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_cinnamon_apple_lattice_pie.js",
+      "bytes": 15721,
+      "sha256": "a01657b464b5f49cd3206bdb4fcc0b9db27a99a57f8a5c33dc59ddf6c4f8bbda",
+      "lod0Vertices": 27940,
+      "lod1Vertices": 5432,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 164,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "pastry",
+          "plate",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_crab_roe_baked_rice_crock",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_crab_roe_baked_rice_crock.js",
+      "bytes": 18124,
+      "sha256": "02b3d6dfbfe90ca89f6066a61d413c51713cb1af8619a0abde7fe03ae36d3861",
+      "lod0Vertices": 27348,
+      "lod1Vertices": 6692,
+      "draws": 2,
+      "bufMinY": 0,
+      "uniqueColors": 260,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "bowl",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_crag_lizard_ragu_pasta",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_crag_lizard_ragu_pasta.js",
+      "bytes": 10528,
+      "sha256": "d47a206dd434ad53fc1616c968573d7f78a2f93e2e02b6688523904d81c56d31",
+      "lod0Vertices": 24552,
+      "lod1Vertices": 6152,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 60,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "plate",
+          "bowl",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_cream_wild_mushroom_soup",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_cream_wild_mushroom_soup.js",
+      "bytes": 14128,
+      "sha256": "c82558fa1b2af1a69a3f6c288d380a3b5982aeb14fdcd17864e9007564123bd0",
+      "lod0Vertices": 18168,
+      "lod1Vertices": 4708,
+      "draws": 1,
+      "bufMinY": 0,
+      "uniqueColors": 198,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "bowl",
+          "plate",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    }
+  ]
+}

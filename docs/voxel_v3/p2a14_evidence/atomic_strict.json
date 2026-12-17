@@ -1,0 +1,132 @@
+{
+  "wave": "P2A14",
+  "status": "PASS",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c8_fest_spring_tea_tasting_stall",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/at4_p2_c8_fest_spring_tea_tasting_stall.js",
+      "bytes": 17231,
+      "sha256": "b43af5f45552464f07e93acaeae06319bde6b14d3479c44bc6586e522c0fef1a",
+      "lod0": {
+        "vertices": 103280,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 40840,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 2.44,
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "station",
+          "surface",
+          "display",
+          "storage",
+          "text"
+        ],
+        "surfaceTopY": 0.952,
+        "storageKind": "spring_tea_stall_cabinet",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_fest_summer_iced_fruit_stall",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/at4_p2_c8_fest_summer_iced_fruit_stall.js",
+      "bytes": 19997,
+      "sha256": "7fbba7d7e07b67822599bb72df69302ee36ceb3c3d713abf34fdea95a015257a",
+      "lod0": {
+        "vertices": 87032,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 42784,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.86,
+      "atomic": {
+        "kind": "host",
+        "portCount": 10,
+        "portKinds": [
+          "station",
+          "display",
+          "surface",
+          "storage",
+          "text"
+        ],
+        "surfaceTopY": 0.782,
+        "storageKind": "iced_fruit_stall_under_bay",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 1,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_fest_summer_mask_bazaar_stall",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/at4_p2_c8_fest_summer_mask_bazaar_stall.js",
+      "bytes": 15298,
+      "sha256": "1d74b2dedd8570ddaeb285c2e2cfa4d1c21274957b65839b3487db808a0d79e7",
+      "lod0": {
+        "vertices": 48520,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 23472,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.47,
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "station",
+          "display",
+          "surface",
+          "storage",
+          "text"
+        ],
+        "surfaceTopY": 0.836,
+        "storageKind": "mask_bazaar_cabinet",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "owner": "neon03"
+    }
+  ]
+}

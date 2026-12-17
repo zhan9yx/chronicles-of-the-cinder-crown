@@ -1,0 +1,886 @@
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'cfam_goblin_elite_hierarchy';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_fauna_creature_families_core';
+export const VOXEL_SIZE = 0.015;
+
+export const RANKS = Object.freeze(['specialist', 'chief', 'lord']);
+export const FORMS = Object.freeze(['base', 'short_ear']);
+export const SPECIALTIES = Object.freeze(['archer', 'heavy', 'mage', 'shaman']);
+export const COATS = Object.freeze([null, 'dust_coat']);
+
+export const DEFAULT_LOOK = Object.freeze({
+  familyId: 'goblin',
+  rank: 'chief',
+  specialty: null,
+  form: 'base',
+  regional: null,
+});
+
+const EXPLICIT_LOOKS = (() => {
+  const rows = [];
+  for (const form of FORMS) {
+    for (const regional of COATS) {
+      for (const specialty of SPECIALTIES) {
+        rows.push(Object.freeze({ familyId: 'goblin', rank: 'specialist', specialty, form, regional }));
+      }
+      rows.push(Object.freeze({ familyId: 'goblin', rank: 'chief', specialty: null, form, regional }));
+      rows.push(Object.freeze({ familyId: 'goblin', rank: 'lord', specialty: null, form, regional }));
+    }
+  }
+  return Object.freeze(rows);
+})();
+
+export const VARIANT_MATRIX = Object.freeze({
+  ranks: RANKS,
+  forms: FORMS,
+  specialties: SPECIALTIES,
+  regional: COATS,
+  looks: EXPLICIT_LOOKS,
+});
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'prowl',
+  'backstep',
+  'attack_charge',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_stomp',
+  'hit_flinch',
+  'stagger',
+  'roar',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'biped',
+  idle: 'guard',
+  strideHz: 1.38,
+  sway: 0.056,
+  stanceRoll: 0.032,
+  bob: 0.022,
+  headBob: 0.048,
+  jawOpen: 0.44,
+  earTwitch: 0.22,
+  availableActions: AVAILABLE_ACTIONS,
+});
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'weapon_r',
+      bone: 'arm_R_lower',
+      at: Object.freeze([-1 * VOXEL_SIZE, -10 * VOXEL_SIZE, 6 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'shield_l',
+      bone: 'arm_L_lower',
+      at: Object.freeze([1 * VOXEL_SIZE, -8 * VOXEL_SIZE, 5 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'mouth_origin',
+      bone: 'head',
+      at: Object.freeze([0, -5 * VOXEL_SIZE, 9 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+});
+
+const CREATURE_SOCKETS = Object.freeze({
+  root: Object.freeze([0, 0, 0]),
+  pelvis: Object.freeze([0, 31 * VOXEL_SIZE, -7 * VOXEL_SIZE]),
+  torso: Object.freeze([0, 39 * VOXEL_SIZE, -3 * VOXEL_SIZE]),
+  neck: Object.freeze([0, 54 * VOXEL_SIZE, 5 * VOXEL_SIZE]),
+  head: Object.freeze([0, 61 * VOXEL_SIZE, 10 * VOXEL_SIZE]),
+  jaw: Object.freeze([0, 56 * VOXEL_SIZE, 12 * VOXEL_SIZE]),
+  weapon_r: Object.freeze([15 * VOXEL_SIZE, 27 * VOXEL_SIZE, 8 * VOXEL_SIZE]),
+  shield_l: Object.freeze([-15 * VOXEL_SIZE, 29 * VOXEL_SIZE, 7 * VOXEL_SIZE]),
+});
+
+function resolveLook(ctx = {}) {
+  const raw = ctx.look ?? ctx.variant ?? ctx;
+  const rank = RANKS.includes(raw?.rank) ? raw.rank : DEFAULT_LOOK.rank;
+  const form = FORMS.includes(raw?.form) ? raw.form : DEFAULT_LOOK.form;
+  const regional = COATS.includes(raw?.regional) ? raw.regional : DEFAULT_LOOK.regional;
+  const specialty = SPECIALTIES.includes(raw?.specialty)
+    ? raw.specialty
+    : rank === 'specialist'
+      ? 'heavy'
+      : null;
+  return { familyId: 'goblin', rank, specialty, form, regional };
+}
+
+function hash3(x, y, z) {
+  const n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 2147483647);
+  const m = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((m ^ (m >>> 16)) >>> 0) / 4294967295;
+}
+
+function makePalette(look) {
+  const dusty = look.regional === 'dust_coat';
+  const lord = look.rank === 'lord';
+  const chief = look.rank === 'chief';
+  const shaman = look.specialty === 'shaman';
+  const mage = look.specialty === 'mage';
+  const archer = look.specialty === 'archer';
+
+  return {
+    skinBase: dusty ? 0x7b7c4e : lord ? 0x4c6838 : chief ? 0x56743c : 0x628044,
+    skinLight: dusty ? 0x979361 : lord ? 0x67844c : 0x769454,
+    skinDark: dusty ? 0x5c5b37 : lord ? 0x354b27 : 0x3f572c,
+    skinBelly: dusty ? 0xa59a6a : 0x869a5c,
+    earInner: dusty ? 0x8e6b56 : 0x7d584b,
+    wart: dusty ? 0x4f4e30 : 0x394b25,
+    gum: 0x7a3438,
+    palate: 0x5c2429,
+    tongue: 0x9b4448,
+    tooth: 0xdfd3b4,
+    tusk: 0xe8ddc2,
+    eyeGlow: mage ? 0x55d8ff : shaman ? 0x7bf064 : lord ? 0xff4b2b : 0xffaa28,
+    eyeRim: 0x241b17,
+    ironDark: dusty ? 0x554c44 : 0x3b3d42,
+    ironMid: dusty ? 0x72675c : 0x575b63,
+    ironEdge: dusty ? 0x998e7e : 0x858b94,
+    rust: 0x733f26,
+    bronze: lord ? 0xc29346 : 0x966e3a,
+    leatherDark: dusty ? 0x634b34 : 0x432e20,
+    leatherMid: dusty ? 0x826546 : 0x63432d,
+    clothPrimary: dusty
+      ? 0xb59b72
+      : lord
+        ? 0x7e2020
+        : chief
+          ? 0x6b2c24
+          : mage
+            ? 0x3b2c68
+            : shaman
+              ? 0x2c5c4a
+              : archer
+                ? 0x3c4d31
+                : 0x5a3b2c,
+    clothShade: dusty
+      ? 0x8c7451
+      : lord
+        ? 0x541313
+        : mage
+          ? 0x251a46
+          : 0x3a241b,
+    bone: 0xd9ceb2,
+    boneShade: 0xb0a384,
+    woodDark: 0x4a311f,
+    woodMid: 0x6d4a2e,
+    warpaint: shaman ? 0xe5dec9 : mage ? 0x4cb8e8 : 0xb33824,
+    magicCore: mage ? 0x66e6ff : shaman ? 0x88ff66 : 0xff6b2b,
+    claw: 0x3a3228,
+  };
+}
+
+function buildProfiles(look) {
+  const scaleW = look.rank === 'lord' ? 1.12 : look.rank === 'chief' ? 1.04 : 0.96;
+
+  // Continuous hunched axial spine from pelvis (-14) through ribcage (+5) to neck (+12)
+  const spine = axialProfile([
+    [-14, 30, 7.2 * scaleW, 5.2],
+    [-10, 31, 9.6 * scaleW, 6.8],
+    [-6, 33, 10.2 * scaleW, 7.6],
+    [-2, 38, 10.8 * scaleW, 9.2],
+    [1, 44, 12.2 * scaleW, 10.4],
+    [4, 49, 12.6 * scaleW, 9.8],
+    [6, 53, 8.2 * scaleW, 6.4],
+    [8, 55, 5.6, 4.9],
+    [11, 58, 5.2, 4.6],
+    [13, 60, 4.8, 4.4],
+  ]);
+
+  // Prognathous goblin skull and snout running along +Z (z = 6..25)
+  const head = axialProfile([
+    [2, 58.0, 5.0, 4.6],
+    [6, 61.5, 6.8, 6.2],
+    [9, 63.0, 8.8, 7.8],
+    [12, 63.2, 9.2, 8.2],
+    [15, 62.2, 8.6, 7.5],
+    [18, 60.6, 7.0, 6.2],
+    [21, 59.4, 5.2, 4.9],
+    [23, 58.6, 3.8, 3.8],
+    [25, 58.0, 2.4, 2.6],
+  ]);
+
+  return { spine, head, scaleW };
+}
+
+function fillBox({ point }, x0, y0, z0, x1, y1, z1, shadeFn) {
+  const ix0 = Math.floor(Math.min(x0, x1));
+  const ix1 = Math.ceil(Math.max(x0, x1));
+  const iy0 = Math.floor(Math.min(y0, y1));
+  const iy1 = Math.ceil(Math.max(y0, y1));
+  const iz0 = Math.floor(Math.min(z0, z1));
+  const iz1 = Math.ceil(Math.max(z0, z1));
+  for (let z = iz0; z <= iz1; z++) {
+    for (let y = iy0; y <= iy1; y++) {
+      for (let x = ix0; x <= ix1; x++) {
+        const c = typeof shadeFn === 'function' ? shadeFn(x, y, z) : shadeFn;
+        if (c != null) point(x, y, z, c);
+      }
+    }
+  }
+}
+
+function fillEllipsoid({ point }, cx, cy, cz, rx, ry, rz, shadeFn) {
+  const ix0 = Math.floor(cx - rx);
+  const ix1 = Math.ceil(cx + rx);
+  const iy0 = Math.floor(cy - ry);
+  const iy1 = Math.ceil(cy + ry);
+  const iz0 = Math.floor(cz - rz);
+  const iz1 = Math.ceil(cz + rz);
+  for (let z = iz0; z <= iz1; z++) {
+    const dz = (z - cz) / rz;
+    for (let y = iy0; y <= iy1; y++) {
+      const dy = (y - cy) / ry;
+      for (let x = ix0; x <= ix1; x++) {
+        const dx = (x - cx) / rx;
+        if (dx * dx + dy * dy + dz * dz <= 1) {
+          const c = typeof shadeFn === 'function' ? shadeFn(x, y, z, dx, dy, dz) : shadeFn;
+          if (c != null) point(x, y, z, c);
+        }
+      }
+    }
+  }
+}
+
+function buildGoblinEliteRig(id = ASSET_ID, ctx = {}) {
+  const look = resolveLook(ctx);
+  const pal = makePalette(look);
+  const { spine, head, scaleW } = buildProfiles(look);
+  const lodStep = ctx.lodLevel >= 1 ? 2 : 1;
+
+  const skinShade = (x, y, z, ny = 0, nx = 0) => {
+    const n = hash3(x, y, z);
+    if (ny < -0.45 && Math.abs(nx) < 0.65) return n > 0.35 ? pal.skinBelly : pal.skinLight;
+    if (ny > 0.55) return n > 0.72 ? pal.wart : pal.skinDark;
+    return n > 0.65 ? pal.skinLight : n < 0.22 ? pal.skinDark : pal.skinBase;
+  };
+
+  const mouth = oralSculpt(head, {
+    hinge: [0, 56, 12],
+    lip: (z) => 56.6 + 0.08 * (z - 12),
+    tip: 24,
+    skin: (x, y, z, ny, nx) => skinShade(x, y, z, ny, nx),
+    gum: pal.gum,
+    palate: pal.palate,
+    tongue: pal.tongue,
+  });
+
+  const plugPelvisTorso = loftSocketPlug(spine, -4, -1, 0.42, 3);
+  const plugTorsoNeck = loftSocketPlug(spine, 6, -1, 0.45, 3);
+  const plugNeckHead = loftSocketPlug(head, 10, -1, 0.42, 3);
+
+  const kernel = rig(id, VOXEL_SIZE, 'biped', ctx, {
+    oral: mouth.meta,
+    motionFit: MOTION_FIT,
+    motionProfile: MOTION_PROFILE,
+    availableActions: AVAILABLE_ACTIONS,
+    lodStep: 2,
+  });
+
+  const part = sculptor(kernel);
+
+  // 1. PELVIS (main root child, sculpted via axial loft + studded war-belt & tassets)
+  part('pelvis', 'root', [0, 31, -7], [-15, 21, -17], [15, 40, 4], (draw) => {
+    draw.loft(spine, -14, -3, (x, y, z, ny, nx) => {
+      if (y >= 29 && y <= 34) {
+        if (Math.abs(x) <= 3 && z >= -5) return look.rank === 'lord' ? pal.bronze : pal.ironMid;
+        return (x + z) % 3 === 0 ? pal.ironDark : pal.leatherDark;
+      }
+      if (y < 29) {
+        return Math.abs(x) < 4 ? pal.clothPrimary : pal.leatherMid;
+      }
+      return skinShade(x, y, z, ny, nx);
+    });
+
+    // Front & rear armored loincloth / war-skirt flaps
+    fillBox(draw, -4, 22, -4, 4, 30, -1, (x, y, z) => {
+      if (y === 22 && (x + 10) % 2 === 0) return null;
+      if (Math.abs(x) === 4) return look.rank === 'lord' ? pal.bronze : pal.leatherDark;
+      return y % 3 === 0 ? pal.clothShade : pal.clothPrimary;
+    });
+    fillBox(draw, -5, 24, -14, 5, 30, -11, (x, y) => (y === 24 && Math.abs(x) > 3 ? null : pal.clothShade));
+
+    // Belt trophy skull for chief/lord
+    if (look.rank !== 'specialist') {
+      fillEllipsoid(draw, 8, 29, -4, 2.4, 2.5, 2.4, (x, y, z) => (y === 29 && z > -2 && Math.abs(x - 8) === 1 ? pal.eyeRim : pal.bone));
+    }
+  });
+
+  // 2. TORSO (hunched ribcage loft + socket plug + rank armor / dust mantle / archer quiver)
+  part('torso', 'pelvis', [0, 39, -3], [-17, 29, -15], [17, 63, 14], (draw) => {
+    plugPelvisTorso.draw(draw.loft, pal.skinDark);
+    draw.loft(spine, -4, 6, (x, y, z, ny, nx) => {
+      const absX = Math.abs(x);
+      // Armored chestplate / lamellar cuirass
+      if (look.rank === 'lord' && y >= 37 && y <= 55) {
+        if (absX <= 2 && z > 2) return pal.bronze;
+        if (y % 4 === 0) return pal.ironEdge;
+        return hash3(x, y, z) > 0.78 ? pal.rust : pal.ironDark;
+      }
+      if ((look.rank === 'chief' || look.specialty === 'heavy') && y >= 38 && y <= 53 && absX <= 11) {
+        if (y === 52 || y === 39) return pal.ironEdge;
+        return (x + y) % 5 === 0 ? pal.rust : pal.ironMid;
+      }
+      // Dust coat regional desert mantle draped across upper back and shoulders
+      if (look.regional === 'dust_coat' && y >= 45 && z <= 3) {
+        return hash3(x, y, z) > 0.45 ? pal.clothPrimary : pal.clothShade;
+      }
+      // Leather cross-straps for specialist / shaman / mage / archer
+      if (Math.abs(x - (y - 44) * 0.7) < 1.8 || Math.abs(x + (y - 44) * 0.7) < 1.8) {
+        return pal.leatherDark;
+      }
+      if (look.specialty === 'shaman' && y >= 41 && y <= 50 && z > 1 && (y % 3 === 0)) {
+        return pal.warpaint;
+      }
+      return skinShade(x, y, z, ny, nx);
+    });
+
+    // Iron / leather gorget collar
+    fillEllipsoid(draw, 0, 53, 3, 9.5 * scaleW, 2.8, 7.5, (x, y, z, dx, dy, dz) => {
+      if (dx * dx + dz * dz < 0.45) return null;
+      return look.rank === 'lord' && y >= 54 ? pal.bronze : pal.ironDark;
+    });
+
+    // Rank/specialty back attachments
+    if (look.rank === 'lord') {
+      // Twin iron war-banner poles rising behind shoulders with skull finials
+      for (const side of [-1, 1]) {
+        draw.rod(
+          [
+            [side * 8, 46, -6, 1.3],
+            [side * 10, 56, -8, 1.2],
+            [side * 11, 61, -9, 1.1],
+          ],
+          pal.ironDark,
+        );
+        fillEllipsoid(draw, side * 11, 60, -9, 2.2, 2.2, 2.2, pal.bone);
+      }
+      // Ragged crimson war-cape
+      fillBox(draw, -9, 31, -13, 9, 51, -11, (x, y) => {
+        if (y < 34 && (x + 12) % 3 === 0) return null;
+        return Math.abs(x) >= 8 ? pal.clothShade : pal.clothPrimary;
+      });
+    } else if (look.specialty === 'archer') {
+      // Back quiver with fletched arrows
+      draw.rod(
+        [
+          [-4, 38, -8, 2.6],
+          [5, 53, -8, 2.9],
+        ],
+        pal.leatherMid,
+      );
+      fillBox(draw, 4, 53, -10, 8, 59, -7, (x, y) => (y >= 57 ? pal.bone : pal.woodMid));
+    } else if (look.specialty === 'shaman') {
+      // Bone-feather shoulder rack
+      for (const side of [-1, 1]) {
+        draw.rod(
+          [
+            [side * 7, 49, -6, 1.2],
+            [side * 11, 58, -8, 1.0],
+          ],
+          pal.bone,
+        );
+      }
+    }
+  });
+
+  // 3. NECK (forward-thrusting muscular goblin neck with socket plug)
+  part('neck', 'torso', [0, 54, 5], [-9, 49, 0], [9, 64, 15], (draw) => {
+    plugTorsoNeck.draw(draw.loft, pal.skinDark);
+    draw.loft(spine, 5, 13, (x, y, z, ny, nx) => {
+      if (look.regional === 'dust_coat' && y <= 57) return pal.clothPrimary;
+      if (look.specialty === 'mage' && y <= 58) return pal.clothPrimary;
+      return skinShade(x, y, z, ny, nx);
+    });
+  });
+
+  // 4. HEAD (continuous loft with oralSculpt upper cavity, hooked nose, glowing eyes, helm/crown)
+  part('head', 'neck', [0, 61, 10], [-13, 52, 2], [13, 80, 28], (draw) => {
+    plugNeckHead.draw(draw.loft, pal.skinDark);
+    draw.loft(head, 6, 25, (x, y, z, ny, nx, localY) => {
+      const c = mouth.upper(x, y, z, ny, nx, localY);
+      if (c == null) return null;
+      // Shaman warpaint stripes on cheeks & brow
+      if (look.specialty === 'shaman' && z >= 14 && z <= 20 && Math.abs(x) >= 4 && y >= 59 && y <= 64 && y % 2 === 0) {
+        return pal.warpaint;
+      }
+      return c;
+    });
+    mouth.dentition(draw, true);
+
+    // Prominent hooked goblin nose bridge & overhanging brow ridge
+    draw.rod(
+      [
+        [0, 63, 18, 2.3],
+        [0, 61, 23, 2.0],
+        [0, 58, 26, 1.3],
+      ],
+      pal.skinLight,
+    );
+    fillBox(draw, -7, 64, 16, 7, 66, 20, (x, y, z) => (Math.abs(x) <= 1 && y === 64 ? pal.skinDark : pal.skinBase));
+
+    // Deep-set glowing eyes under heavy brow
+    for (const side of [-1, 1]) {
+      fillBox(draw, side * 4 - 1, 61, 17, side * 4 + 1, 63, 20, (x, y, z) => {
+        if (z >= 19 && y === 62 && Math.abs(x - side * 4) <= 1) return pal.eyeGlow;
+        return pal.eyeRim;
+      });
+    }
+
+    // Rank & specialty headgear
+    if (look.rank === 'lord') {
+      // Spiked horned iron war-crown
+      fillEllipsoid(draw, 0, 68, 12, 9.6, 5.2, 8.8, (x, y, z, dx, dy) => {
+        if (dy < -0.15) return null;
+        return y <= 67 ? pal.bronze : hash3(x, y, z) > 0.8 ? pal.rust : pal.ironDark;
+      });
+      for (const side of [-1, 1]) {
+        draw.rod(
+          [
+            [side * 7, 70, 13, 2.0],
+            [side * 11, 74, 14, 1.5],
+            [side * 12, 79, 16, 0.9],
+          ],
+          pal.bone,
+        );
+      }
+      fillBox(draw, -1, 71, 13, 1, 77, 15, pal.bronze);
+    } else if (look.rank === 'chief') {
+      // Riveted iron skullcap with crest spike
+      fillEllipsoid(draw, 0, 68, 12, 9.2, 4.6, 8.4, (x, y, z, dx, dy) => {
+        if (dy < -0.1) return null;
+        return (x + z) % 4 === 0 ? pal.ironEdge : pal.ironMid;
+      });
+      draw.rod(
+        [
+          [0, 71, 12, 1.8],
+          [0, 76, 11, 0.9],
+        ],
+        pal.ironEdge,
+      );
+    } else if (look.specialty === 'mage') {
+      // Pointed arcane cowl hood
+      fillEllipsoid(draw, 0, 68, 11, 9.8, 5.8, 9.4, (x, y, z, dx, dy) => (dy < -0.25 ? null : pal.clothPrimary));
+      draw.rod(
+        [
+          [0, 71, 9, 4.2],
+          [0, 75, 5, 2.2],
+        ],
+        pal.clothShade,
+      );
+    } else if (look.specialty === 'shaman') {
+      // Bone-skull headdress
+      fillEllipsoid(draw, 0, 69, 13, 8.5, 4.2, 8.0, (x, y, z, dx, dy) => (dy < 0 ? null : pal.bone));
+      for (const side of [-1, 1]) {
+        draw.rod(
+          [
+            [side * 5, 71, 12, 1.4],
+            [side * 9, 76, 10, 0.8],
+          ],
+          pal.boneShade,
+        );
+      }
+    } else {
+      // Iron brow-band for specialist (archer/heavy)
+      fillBox(draw, -9, 65, 9, 9, 68, 19, (x, y, z) => {
+        if (Math.abs(x) < 7 && z > 10 && z < 17) return null;
+        return pal.ironDark;
+      });
+    }
+  });
+
+  // 5. JAW (independent articulated lower jaw carved by oralSculpt + tusks)
+  part('jaw', 'head', [0, 56, 12], [-9, 50, 10], [9, 60, 26], (draw) => {
+    draw.loft(head, 11, 24, mouth.lower);
+    mouth.dentition(draw, false);
+    mouth.condyle(draw);
+
+    // Protruding lower goblin tusks
+    for (const side of [-1, 1]) {
+      draw.rod(
+        [
+          [side * 3, 55, 21, 1.1],
+          [side * 3.5, 59, 23, 0.7],
+        ],
+        pal.tusk,
+      );
+    }
+  });
+
+  // 6. EARS (ear_L and ear_R, differentiated by form: 'base' vs 'short_ear')
+  for (const side of [-1, 1]) {
+    const earName = side < 0 ? 'ear_L' : 'ear_R';
+    const px = side * 9;
+    const isShort = look.form === 'short_ear';
+    const tipX = side * (isShort ? 14 : 22);
+    const tipY = isShort ? 66 : 70;
+    const tipZ = isShort ? 9 : 4;
+    const loX = Math.min(px, tipX) - 2;
+    const hiX = Math.max(px, tipX) + 2;
+
+    part(earName, 'head', [px, 63, 12], [loX, 59, tipZ - 2], [hiX, tipY + 2, 16], (draw) => {
+      draw.rod(
+        [
+          [px, 63, 12, 2.2],
+          [side * (isShort ? 12 : 16), isShort ? 64 : 66, isShort ? 10 : 8, 1.7],
+          [tipX, tipY, tipZ, isShort ? 1.1 : 0.8],
+        ],
+        pal.skinBase,
+      );
+      // Inner ear cartilage tint
+      draw.rod(
+        [
+          [px + side * 1, 63, 13, 1.2],
+          [side * (isShort ? 12 : 17), isShort ? 64 : 67, isShort ? 11 : 8, 0.8],
+        ],
+        pal.earInner,
+      );
+      // Ear cuff / brass ring
+      fillBox(draw, side * 12 - 1, 61, 10, side * 12 + 1, 63, 12, look.rank === 'lord' ? pal.bronze : pal.ironEdge);
+    });
+  }
+
+  // 7. ARMS (arm_L_upper, arm_L_lower, arm_R_upper, arm_R_lower)
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'L' : 'R';
+    const shX = Math.round(side * (13 * scaleW));
+    const elX = Math.round(side * (16 * scaleW));
+    const haX = Math.round(side * (15 * scaleW));
+
+    part(
+      `arm_${tag}_upper`,
+      'torso',
+      [shX, 51, 2],
+      [Math.min(shX, elX) - 6, 34, -6],
+      [Math.max(shX, elX) + 6, 59, 10],
+      (draw) => {
+        draw.rod(
+          [
+            [shX, 51, 2, 3.6],
+            [Math.round((shX + elX) * 0.5), 44, 2, 3.1],
+            [elX, 37, 2, 2.8],
+          ],
+          pal.skinBase,
+        );
+        // Layered pauldron on shoulder
+        const pRad = look.rank === 'lord' ? 5.2 : look.rank === 'chief' ? 4.4 : 3.6;
+        fillEllipsoid(draw, shX + side * 1, 52, 2, pRad, 4.0, 4.8, (x, y, z, dx, dy) => {
+          if (dy < -0.35) return null;
+          if (look.rank === 'lord' && Math.abs(dy) < 0.2) return pal.bronze;
+          return look.specialty === 'mage' || look.regional === 'dust_coat' ? pal.clothPrimary : pal.ironMid;
+        });
+        if (look.rank !== 'specialist' || look.specialty === 'heavy') {
+          draw.rod(
+            [
+              [shX + side * 3, 54, 2, 1.3],
+              [shX + side * 6, 57, 2, 0.7],
+            ],
+            pal.ironEdge,
+          );
+        }
+      },
+    );
+
+    // Lower arm + weapon (R) or shield / bow / focus (L)
+    const isRight = side > 0;
+    const minX = Math.min(elX, haX) - (isRight ? 7 : 10);
+    const maxX = Math.max(elX, haX) + (isRight ? 10 : 7);
+    const minY = isRight ? 12 : 16;
+    const maxY = isRight ? 62 : 52;
+    const minZ = -4;
+    const maxZ = isRight ? 34 : 24;
+
+    part(`arm_${tag}_lower`, `arm_${tag}_upper`, [elX, 37, 2], [minX, minY, minZ], [maxX, maxY, maxZ], (draw) => {
+      // Forearm & leather/iron bracer
+      draw.rod(
+        [
+          [elX, 37, 2, 2.7],
+          [Math.round((elX + haX) * 0.5), 32, 5, 2.5],
+          [haX, 27, 8, 2.4],
+        ],
+        pal.skinBase,
+      );
+      fillEllipsoid(draw, Math.round((elX + haX) * 0.5), 31, 5, 3.0, 3.6, 3.0, pal.leatherDark);
+      // Clawed gauntlet fist
+      fillEllipsoid(draw, haX, 26, 9, 2.7, 2.6, 2.9, pal.skinLight);
+
+      if (isRight) {
+        if (look.specialty === 'mage' || look.specialty === 'shaman') {
+          // Gnarled staff with arcane crystal or shaman totem skull
+          draw.rod(
+            [
+              [haX, 14, 7, 1.4],
+              [haX, 34, 10, 1.5],
+              [haX, 54, 13, 1.3],
+            ],
+            pal.woodMid,
+          );
+          if (look.specialty === 'mage') {
+            fillEllipsoid(draw, haX, 57, 13, 2.8, 3.4, 2.8, pal.magicCore);
+            fillBox(draw, haX - 3, 52, 11, haX + 3, 54, 15, pal.bronze);
+          } else {
+            fillEllipsoid(draw, haX, 57, 13, 3.0, 3.2, 3.0, pal.bone);
+            fillBox(draw, haX - 1, 57, 15, haX + 1, 58, 16, pal.magicCore);
+          }
+        } else if (look.specialty === 'archer') {
+          // Drawn arrow / short hunting dagger in right hand
+          draw.rod(
+            [
+              [haX, 26, 6, 0.9],
+              [haX, 27, 20, 0.8],
+            ],
+            pal.woodMid,
+          );
+          fillBox(draw, haX - 1, 26, 20, haX + 1, 28, 23, pal.ironEdge);
+        } else {
+          // Jagged goblin war-cleaver / lord greatsword
+          const bladeLen = look.rank === 'lord' ? 24 : 18;
+          draw.rod(
+            [
+              [haX, 25, 5, 1.4],
+              [haX, 27, 12, 1.5],
+            ],
+            pal.woodDark,
+          );
+          fillBox(draw, haX - 2, 24, 12, haX + 2, 30, 14, look.rank === 'lord' ? pal.bronze : pal.ironDark);
+          fillBox(draw, haX - 1, 26, 14, haX + 1, 32, 14 + bladeLen, (x, y, z) => {
+            if (y === 32 && z % 4 === 0) return null;
+            if (y >= 31 || z >= 12 + bladeLen) return pal.ironEdge;
+            return hash3(x, y, z) > 0.78 ? pal.rust : pal.ironMid;
+          });
+        }
+      } else {
+        if (look.specialty === 'archer') {
+          // Sinew-backed recurve bow in left hand
+          draw.rod(
+            [
+              [haX, 18, 10, 1.2],
+              [haX, 27, 13, 1.5],
+              [haX, 38, 13, 1.4],
+              [haX, 47, 10, 1.1],
+            ],
+            pal.woodMid,
+          );
+          fillBox(draw, haX, 19, 9, haX, 46, 9, pal.bone);
+        } else if (look.specialty === 'mage' || look.specialty === 'shaman') {
+          // Glowing ritual focus orb / bone rattle
+          fillEllipsoid(draw, haX - 1, 28, 12, 2.8, 2.8, 2.8, look.specialty === 'mage' ? pal.magicCore : pal.bone);
+        } else {
+          // Iron-rimmed notched goblin war shield
+          const shR = look.rank === 'lord' || look.specialty === 'heavy' ? 8.5 : 6.8;
+          fillEllipsoid(draw, haX - 3, 29, 10, 2.2, shR, shR, (x, y, z, dx, dy, dz) => {
+            const r2 = dy * dy + dz * dz;
+            if (r2 > 0.72) return look.rank === 'lord' ? pal.bronze : pal.ironEdge;
+            if (r2 < 0.16) return pal.ironDark;
+            return (y + z) % 3 === 0 ? pal.woodDark : pal.woodMid;
+          });
+        }
+      }
+    });
+  }
+
+  // 8. LEGS & FEET (leg_L_upper, leg_L_lower, foot_L, leg_R_upper, leg_R_lower, foot_R)
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'L' : 'R';
+    const hipX = side * 7;
+
+    part(`leg_${tag}_upper`, 'pelvis', [hipX, 30, -2], [hipX - 6, 15, -7], [hipX + 6, 34, 7], (draw) => {
+      draw.rod(
+        [
+          [hipX, 31, -2, 4.4],
+          [hipX, 24, 0, 3.8],
+          [hipX, 17, 3, 3.2],
+        ],
+        pal.skinBase,
+      );
+      // Leather thigh guard / tasset plates
+      fillEllipsoid(draw, hipX + side * 1, 25, 0, 4.2, 5.2, 4.4, (x, y, z, dx) => {
+        if (dx * side < -0.2) return null;
+        return look.rank === 'lord' ? pal.ironMid : pal.leatherMid;
+      });
+    });
+
+    part(`leg_${tag}_lower`, `leg_${tag}_upper`, [hipX, 17, 3], [hipX - 5, 3, -4], [hipX + 5, 20, 8], (draw) => {
+      draw.rod(
+        [
+          [hipX, 17, 3, 3.1],
+          [hipX, 11, 1, 2.8],
+          [hipX, 4, 0, 2.5],
+        ],
+        pal.skinDark,
+      );
+      // Iron/leather shin greave & knee cap
+      fillEllipsoid(draw, hipX, 17, 4, 3.2, 2.6, 2.4, pal.ironDark);
+      fillBox(draw, hipX - 3, 6, 1, hipX + 3, 15, 4, (x, y) => (y % 3 === 0 ? pal.leatherDark : pal.ironMid));
+    });
+
+    part(`foot_${tag}`, `leg_${tag}_lower`, [hipX, 4, 1], [hipX - 5, 0, -4], [hipX + 5, 6, 11], (draw) => {
+      // Grounded sole at exact y === 0
+      fillBox(draw, hipX - 3, 0, -2, hipX + 3, 3, 7, (x, y, z) => {
+        if (y === 0) return pal.leatherDark;
+        if (z >= 5) return pal.ironMid;
+        return pal.leatherMid;
+      });
+      // Three clawed toes extending forward at y = 0..2
+      for (const tx of [-2, 0, 2]) {
+        fillBox(draw, hipX + tx, 0, 7, hipX + tx, 1, 9, pal.claw);
+      }
+      // Ankle wrap
+      fillEllipsoid(draw, hipX, 4, 1, 2.8, 2.2, 2.8, pal.leatherDark);
+    });
+  }
+
+  const handle = kernel.complete();
+  handle.look = Object.freeze({ ...look });
+  handle.lodLevel = ctx.lodLevel ?? 0;
+  handle.lodStep = lodStep;
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  const handle = buildGoblinEliteRig(ASSET_ID, ctx);
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const CREATURE_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
+  id: ASSET_ID,
+  name: '哥布林精英族群体系',
+  nameEn: 'Goblin Elite Hierarchy',
+  rigCategory: 'biped',
+  voxelSizeMeters: VOXEL_SIZE,
+  packId: PACK_ID,
+  buildRigFn(materials, voxelSize = VOXEL_SIZE, variantSeed = 0) {
+    const idx = Math.abs(Number(variantSeed) || 0) % EXPLICIT_LOOKS.length;
+    return buildGoblinEliteRig(ASSET_ID, {
+      lodLevel: 0,
+      look: EXPLICIT_LOOKS[idx],
+      voxelSizeMeters: voxelSize,
+      materials,
+    });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      rigHandle.animate(elapsed, animState);
+    }
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  packId: PACK_ID,
+  name: '哥布林精英族群体系',
+  englishName: 'Goblin Elite Hierarchy',
+  category: 'creature',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  geometrySpec: Object.freeze({
+    geometryId: `geom_${ASSET_ID}`,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    declaredPrimitives: 128,
+    maxPrimitives: 160,
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'forged_metal', 'emissive_eye']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
+  }),
+  iconRecipe: Object.freeze({
+    recipeId: `icon_${ASSET_ID}`,
+    assetId: ASSET_ID,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId: `geom_${ASSET_ID}`,
+    bakeResolutionPx: 256,
+    outputSizePx: 128,
+    cameraFramingRatio: 0.84,
+    safePaddingRatio: 0.08,
+    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
+  }),
+  creatureMeta: Object.freeze({
+    rigCategory: 'biped',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'goblin_scavenger',
+    sockets: CREATURE_SOCKETS,
+  }),
+  creatureFamily: Object.freeze({
+    version: 1,
+    id: 'goblin',
+    ranks: RANKS,
+    forms: FORMS,
+    specialties: SPECIALTIES,
+    regional: COATS,
+    looks: EXPLICIT_LOOKS,
+  }),
+  motionProfile: MOTION_PROFILE,
+  availableActions: AVAILABLE_ACTIONS,
+  motionFit: MOTION_FIT,
+  polymorphicInstance: CREATURE_ARCHETYPE_INSTANCE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

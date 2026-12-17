@@ -1,0 +1,557 @@
+/**
+ * @file src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_duck.js
+ * S5 Phase 2 (Wave P2F14 / Seat neon02) standalone V3.2 fauna module:
+ * `c4_wildlife_duck` (pack_fauna_creature_families_wildlife).
+ *
+ * Avian waterfowl pond duck V3.2 sculpt:
+ * - Mandatory 4-segment folded wings (`wing_{L,R}_{shoulder,inner,wrist,tip}`)
+ *   with layered coverts, iridescent cobalt speculum patch, white wing-bars,
+ *   and dark tapering primary tips.
+ * - Sleek curved S-neck (`neck_0` -> `neck_1`) with crisp white collar ring,
+ *   iridescent emerald head, chestnut breast, finely banded cream-gray flanks,
+ *   upturned drake tail curl (`tail_0`), and articulated broad flat orange bill
+ *   via `oralSculpt` (`oral: mouth.meta`, supports `base` and `broad_bill` forms).
+ * - Bipedal orange fan-webbed feet (`foot_L`, `foot_R`) grounded flat at `y = 0`,
+ *   `motionFit` (`preset: 'humanoid'` L/R contacts), dual LOD (`LOD0` / `LOD1`),
+ *   and full terrestrial, swimming, and avian flight animations.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ITEM_ID = 'c4_wildlife_duck';
+export const PACK_ID = 'pack_fauna_creature_families_wildlife';
+export const VOXEL_SIZE_M = 0.012;
+
+export const motionProfile = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'preen',
+  strideHz: 1.95,
+  wingAsymmetry: 0.08,
+  glideRatio: 0.22,
+  breathHz: 0.42,
+  breath: 0.005,
+  sway: 0.055,
+  counter: 0.075,
+  curiosity: 0.20,
+  tailLag: 0.36,
+  crestLag: 0.18,
+  windup: 0.44,
+  strike: 0.20,
+  recovery: 0.46,
+});
+
+export const availableActions = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'swim',
+  'dive',
+  'surface',
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'land',
+  'graze',
+  'attack',
+  'special',
+  'backstep',
+  'hit_flinch',
+  'sleep',
+  'death',
+]);
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+// Bipedal webbed foot pivots sit at y = 3 voxels (0.036m); broad webs rest flat at y = 0.
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE_M, 2 * VOXEL_SIZE_M]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE_M, 2 * VOXEL_SIZE_M]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([]),
+});
+
+const PALETTE = Object.freeze({
+  headGreen: 0x1d6a49,
+  headGreenHi: 0x2b8c62,
+  headGreenDeep: 0x124731,
+  neckRing: 0xf4f2ec,
+  chestBrown: 0x7d3d24,
+  chestDark: 0x5c2b18,
+  bodyLight: 0xded9cf,
+  bodyMid: 0xc4beb2,
+  bodyStripe: 0x9b9487,
+  backSlate: 0x625d55,
+  rumpDark: 0x2d2c2e,
+  tailCurl: 0x1a2622,
+  wingCovert: 0x7a7165,
+  wingMid: 0x5c554c,
+  wingBarWhite: 0xf0ede6,
+  speculumBlue: 0x1f4ca8,
+  speculumHi: 0x356cd4,
+  primaryDark: 0x343235,
+  billOrange: 0xe69c24,
+  billBright: 0xf2b53c,
+  billEdge: 0xc27a18,
+  billNail: 0x382a1e,
+  footOrange: 0xe07824,
+  footWeb: 0xd4671c,
+  footShade: 0xb05214,
+  eyeDark: 0x121010,
+  eyeRim: 0x3f8f6b,
+  gum: 0xc97b74,
+  palate: 0xd98f86,
+  tongue: 0xe89b94,
+});
+
+function featherHash(x, y, z) {
+  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+// Boat-shaped buoyant waterfowl body (-Z upturned rump to +Z rounded chestnut breast).
+const trunkProfile = axialProfile([
+  [-21, 17.6, 3.4, 3.0],
+  [-17, 17.2, 6.8, 5.6],
+  [-11, 16.6, 9.6, 7.6],
+  [-3, 16.4, 10.6, 8.2],
+  [5, 17.0, 10.2, 8.2],
+  [12, 18.2, 8.8, 7.4],
+  [17, 19.6, 6.4, 5.8],
+  [20, 20.8, 4.4, 4.4],
+]);
+
+// Sleek curved waterfowl neck with generous rear margin for loftSocketPlug.
+const neckProfile = axialProfile([
+  [8, 18.8, 5.4, 5.2],
+  [13, 20.4, 4.8, 4.8],
+  [17, 23.2, 4.2, 4.2],
+  [19, 26.8, 3.8, 3.8],
+  [20, 30.2, 3.6, 3.6],
+  [21, 32.8, 3.8, 3.8],
+]);
+
+function makeHeadProfile(isBroad) {
+  const bw = isBroad ? 1.4 : 0;
+  return axialProfile([
+    [13, 31.8, 4.2, 4.2],
+    [17, 32.8, 4.8, 4.6],
+    [21, 33.4, 5.2, 4.8],
+    [25, 32.8, 4.4, 3.8],
+    [28, 31.8, 3.4 + bw * 0.4, 2.2],
+    [32, 31.4, 3.6 + bw * 0.9, 1.9],
+    [36, 31.1, 3.5 + bw * 1.1, 1.7],
+    [39, 31.0, 2.6 + bw * 0.6, 1.4],
+  ]);
+}
+
+function shadeDuckBody(x, y, z, v, u) {
+  const n = featherHash(x + 7, y + 19, z + 31);
+  // Crisp chestnut-mahogany breast at the front
+  if (z >= 7) {
+    if (z >= 14 && v > 0.35) return PALETTE.chestDark;
+    return n > 0.56 ? PALETTE.chestDark : PALETTE.chestBrown;
+  }
+  // Dark rump near tail base
+  if (z <= -15) return PALETTE.rumpDark;
+  // Charcoal-slate upper mantle back
+  if (v > 0.48 && Math.abs(u) < 0.65) {
+    return n > 0.52 ? PALETTE.backSlate : PALETTE.wingMid;
+  }
+  // Finely penciled cream-gray flank plumage banding
+  const band = (Math.floor(y * 1.2 + z * 0.4) & 1) === 0;
+  if (v < -0.35) return PALETTE.bodyLight;
+  if (band && n > 0.38) return PALETTE.bodyStripe;
+  return n > 0.55 ? PALETTE.bodyLight : PALETTE.bodyMid;
+}
+
+function shadeDuckNeck(x, y, z, v) {
+  const n = featherHash(x + 3, y + 11, z + 17);
+  // Signature crisp white collar ring encircling the mid-upper neck
+  if (y >= 26 && y <= 28) return PALETTE.neckRing;
+  if (y > 28) {
+    if (v > 0.35) return PALETTE.headGreenHi;
+    return n > 0.58 ? PALETTE.headGreenDeep : PALETTE.headGreen;
+  }
+  return n > 0.55 ? PALETTE.chestDark : PALETTE.chestBrown;
+}
+
+function shadeDuckHead(x, y, z, v, u) {
+  const n = featherHash(x + 5, y + 13, z + 23);
+  // Broad flat orange-yellow bill from z >= 26
+  if (z >= 26) {
+    if (z >= 37 && Math.abs(u) < 0.45 && v > 0.1) return PALETTE.billNail;
+    if (v > 0.25 && Math.abs(u) < 0.65) return PALETTE.billBright;
+    if (Math.abs(u) > 0.80 || v < -0.35) return PALETTE.billEdge;
+    return PALETTE.billOrange;
+  }
+  // Iridescent emerald-green drake head
+  if (v > 0.45 && Math.abs(u) < 0.55) return PALETTE.headGreenHi;
+  if (v < -0.40) return PALETTE.headGreenDeep;
+  return n > 0.60 ? PALETTE.headGreenHi : PALETTE.headGreen;
+}
+
+function sculptFourFoldWing(part, s) {
+  const tag = s < 0 ? 'L' : 'R';
+  const shoulder = `wing_${tag}_shoulder`;
+  const inner = `wing_${tag}_inner`;
+  const wrist = `wing_${tag}_wrist`;
+  const tip = `wing_${tag}_tip`;
+
+  // 1. Wing Shoulder (parented to torso, hugging upper flank)
+  const shXLo = s < 0 ? -13 : 6;
+  const shXHi = s < 0 ? -6 : 13;
+  part(shoulder, 'torso', [s * 9, 19, 6], [shXLo, 14, 0], [shXHi, 24, 11], (draw) => {
+    for (let z = 1; z <= 9; z++) {
+      for (let y = 16; y <= 22; y++) {
+        const dx = Math.abs(y - 19) * 0.32;
+        const xBase = s * Math.round(9.4 + (1.4 - dx));
+        draw.point(xBase, y, z, y >= 21 ? PALETTE.backSlate : PALETTE.wingCovert);
+        draw.point(xBase - s, y, z, PALETTE.wingMid);
+      }
+    }
+  });
+
+  // 2. Wing Inner (secondary coverts + iridescent cobalt speculum patch + white wing-bars)
+  const inXLo = s < 0 ? -14 : 7;
+  const inXHi = s < 0 ? -7 : 14;
+  part(inner, shoulder, [s * 10, 19, 1], [inXLo, 13, -10], [inXHi, 24, 4], (draw) => {
+    for (let z = -9; z <= 2; z++) {
+      for (let y = 15; y <= 22; y++) {
+        const arch = Math.max(0, 1.3 - Math.abs(y - 18.5) * 0.28);
+        const xOut = s * Math.round(9.8 + arch);
+        let col = PALETTE.wingCovert;
+        // Signature iridescent blue speculum patch framed by white feather bars
+        if (z >= -6 && z <= -1 && y >= 16 && y <= 19) {
+          if (z === -6 || z === -1) col = PALETTE.wingBarWhite;
+          else col = y === 18 ? PALETTE.speculumHi : PALETTE.speculumBlue;
+        } else if (y >= 21) {
+          col = PALETTE.wingMid;
+        }
+        draw.point(xOut, y, z, col);
+        draw.point(xOut - s, y, z, PALETTE.wingMid);
+      }
+    }
+  });
+
+  // 3. Wing Wrist (folded alula & outer secondary overlap tapering toward tail)
+  const wrXLo = s < 0 ? -13 : 6;
+  const wrXHi = s < 0 ? -6 : 13;
+  part(wrist, inner, [s * 9, 18, -9], [wrXLo, 13, -17], [wrXHi, 22, -7], (draw) => {
+    for (let z = -16; z <= -8; z++) {
+      const t = (-8 - z) / 8;
+      const yMin = Math.round(15 + t * 2);
+      const yMax = Math.round(21 - t * 1.5);
+      const xOut = s * Math.round(9.4 - t * 2.0);
+      for (let y = yMin; y <= yMax; y++) {
+        draw.point(xOut, y, z, y === yMin ? PALETTE.wingBarWhite : PALETTE.wingMid);
+        draw.point(xOut - s, y, z, PALETTE.primaryDark);
+      }
+    }
+  });
+
+  // 4. Wing Tip (dark tapering primary flight feathers resting neatly above rump)
+  const tpXLo = s < 0 ? -10 : 3;
+  const tpXHi = s < 0 ? -3 : 10;
+  part(tip, wrist, [s * 7, 18, -16], [tpXLo, 15, -23], [tpXHi, 22, -14], (draw) => {
+    draw.rod(
+      [
+        [s * 7.2, 18.4, -15.5, 1.9],
+        [s * 5.6, 18.8, -18.8, 1.5],
+        [s * 4.0, 19.2, -21.8, 1.0],
+      ],
+      PALETTE.primaryDark,
+    );
+  });
+}
+
+function sculptWebbedFoot(draw, cx, cz) {
+  // Ankle joint at y = 3 descending cleanly to broad orange webbed sole at y = 0
+  draw.rod(
+    [
+      [cx, 3.6, cz, 1.3],
+      [cx, 1.2, cz + 0.6, 1.4],
+    ],
+    PALETTE.footOrange,
+  );
+  // Fan-shaped orange webbing resting flat at y = 0..1
+  for (let dz = -1; dz <= 6; dz++) {
+    const t = Math.max(0, dz / 6);
+    const halfW = Math.round(1.2 + t * 2.8);
+    for (let dx = -halfW; dx <= halfW; dx++) {
+      const isToe = Math.abs(dx) === halfW || dx === 0;
+      const col = isToe ? PALETTE.footOrange : PALETTE.footWeb;
+      draw.point(cx + dx, 0, cz + dz, col);
+      if (isToe && dz <= 4) {
+        draw.point(cx + dx, 1, cz + dz, PALETTE.footShade);
+      }
+    }
+  }
+  // Tiny rear hallux toe
+  draw.point(cx, 0, cz - 2, PALETTE.footShade);
+  draw.point(cx, 1, cz - 2, PALETTE.footShade);
+}
+
+export function buildVisual(ctx = {}) {
+  const isBroad = ctx.form === 'broad_bill';
+  const headProfile = makeHeadProfile(isBroad);
+  const hinge = [0, 31, 26];
+  const mouth = oralSculpt(headProfile, {
+    hinge,
+    lip: (z) => Math.round(31.4 - Math.max(0, z - 26) * 0.04),
+    tip: 38,
+    baleen: false,
+    skin: shadeDuckHead,
+    gum: PALETTE.gum,
+    palate: PALETTE.palate,
+    tongue: PALETTE.tongue,
+  });
+
+  const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
+    oral: mouth.meta,
+    lodStep: 2,
+    motionProfile,
+    motionFit,
+    availableActions,
+  });
+  const part = sculptor(model);
+
+  // 1. Buoyant Rear Hull / Pelvis
+  part('pelvis', 'root', [0, 16, -8], [-12, 8, -23], [12, 26, 4], (draw) => {
+    draw.loft(trunkProfile, -21, 2, shadeDuckBody);
+  });
+
+  // 2. Boat-Shaped Torso & Chestnut Breast
+  const torsoPlug = loftSocketPlug(trunkProfile, -2, -1, 0.26, 2);
+  part('torso', 'pelvis', [0, 17, -2], [-12, 8, -10], [12, 27, 22], (draw) => {
+    draw.loft(trunkProfile, -2, 20, shadeDuckBody);
+    torsoPlug.draw(draw.loft, PALETTE.bodyMid);
+  });
+
+  // 3. Upturned Duck Tail with Signature Curled Drake Plume
+  part('tail_0', 'pelvis', [0, 18, -20], [-5, 14, -29], [5, 25, -17], (draw) => {
+    draw.rod(
+      [
+        [0, 17.8, -19.5, 3.0],
+        [0, 18.8, -23.0, 2.3],
+        [0, 20.2, -26.5, 1.5],
+        [0, 21.0, -28.0, 0.9],
+      ],
+      PALETTE.rumpDark,
+    );
+    // Curled iridescent-black drake tail feather arching forward over the rump
+    draw.point(0, 22, -25, PALETTE.tailCurl);
+    draw.point(0, 23, -24, PALETTE.tailCurl);
+    draw.point(0, 23, -23, PALETTE.tailCurl);
+    draw.point(0, 22, -22, PALETTE.tailCurl);
+  });
+
+  // 4. Lower Curved Neck (`neck_0`)
+  const neck0Plug = loftSocketPlug(neckProfile, 14, -1, 0.36, 2);
+  part('neck_0', 'torso', [0, 21, 14], [-6, 15, 8], [6, 29, 21], (draw) => {
+    draw.loft(neckProfile, 12, 19, shadeDuckNeck);
+    neck0Plug.draw(draw.loft, PALETTE.chestDark);
+  });
+
+  // 5. Upper Curved Neck (`neck_1`) with Crisp White Collar Ring
+  const neck1Plug = loftSocketPlug(neckProfile, 18, -1, 0.36, 2);
+  part('neck_1', 'neck_0', [0, 26, 18], [-6, 22, 13], [6, 36, 24], (draw) => {
+    draw.loft(neckProfile, 17, 21, shadeDuckNeck);
+    neck1Plug.draw(draw.loft, PALETTE.chestBrown);
+  });
+
+  // 6. Iridescent Emerald Head + Upper Broad Flat Orange Bill
+  const headPlug = loftSocketPlug(headProfile, 19, -1, 0.40, 2);
+  part('head', 'neck_1', [0, 32, 19], [-7, 27, 13], [7, 39, 41], (draw) => {
+    draw.loft(headProfile, 16, 39, mouth.upper);
+    headPlug.draw(draw.loft, PALETTE.headGreenDeep);
+    // Nostrils near the upper bill base
+    draw.point(-1, 33, 29, PALETTE.billNail);
+    draw.point(1, 33, 29, PALETTE.billNail);
+    // Glossy dark duck eyes with subtle emerald eye-rim
+    for (const s of [-1, 1]) {
+      draw.point(s * 5, 34, 22, PALETTE.eyeDark);
+      draw.point(s * 5, 34, 23, PALETTE.eyeDark);
+      draw.point(s * 5, 35, 22, PALETTE.eyeRim);
+    }
+  });
+
+  // 7. Articulated Lower Flat Bill (`jaw`) with Condyle Plug and Tongue
+  part('jaw', 'head', hinge, [-6, 27, 23], [6, 33, 40], (draw) => {
+    mouth.condyle({ rod: draw.rod });
+    draw.loft(headProfile, 25, 38, mouth.lower);
+  });
+
+  // 8-15. Mandatory 4-Segment Folded Wings on Left and Right Sides
+  sculptFourFoldWing(part, -1);
+  sculptFourFoldWing(part, 1);
+
+  // 16-21. Bipedal Waterfowl Legs & Orange Webbed Feet grounded strictly at y = 0
+  // Natural avian backward knee bend (hipZ -> kneeZ -> footZ) provides a clean non-degenerate IK plane.
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    const cx = s * 5;
+    const hipZ = -2;
+    const kneeZ = -4;
+    const footZ = -1;
+    const upperName = `leg_${tag}_upper`;
+    const lowerName = `leg_${tag}_lower`;
+    const footName = `foot_${tag}`;
+
+    part(upperName, 'pelvis', [cx, 12, hipZ], [cx - 4, 7, kneeZ - 3], [cx + 4, 16, hipZ + 4], (draw) => {
+      draw.rod(
+        [
+          [cx, 13.8, hipZ, 2.8],
+          [cx, 10.8, hipZ - 1.0, 2.2],
+          [cx, 8.4, kneeZ, 1.7],
+        ],
+        PALETTE.bodyMid,
+      );
+    });
+
+    // Lower orange tarsus slopes forward from avian ankle to foot, ending cleanly at y >= 4
+    part(lowerName, upperName, [cx, 8, kneeZ], [cx - 3, 4, kneeZ - 2], [cx + 3, 10, footZ + 3], (draw) => {
+      draw.rod(
+        [
+          [cx, 8.8, kneeZ, 1.5],
+          [cx, 6.4, (kneeZ + footZ) * 0.5, 1.4],
+          [cx, 4.8, footZ - 0.5, 1.3],
+        ],
+        PALETTE.footOrange,
+      );
+    });
+
+    part(footName, lowerName, [cx, 3, footZ], [cx - 5, 0, footZ - 3], [cx + 5, 5, footZ + 8], (draw) => {
+      sculptWebbedFoot(draw, cx, footZ);
+    });
+  }
+
+  const handle = model.complete();
+  handle.availableActions = availableActions;
+  handle.groundOffsetY = 0;
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.18, y: 0, z: -0.36 }),
+  max: Object.freeze({ x: 0.18, y: 0.48, z: 0.50 }),
+});
+
+const DEFAULT_COLLIDER = Object.freeze({
+  type: 'capsule',
+  radius: 0.20,
+  height: 0.46,
+  center: Object.freeze({ x: 0, y: 0.23, z: 0 }),
+});
+
+export function createInstance() {
+  return new NaturalFaunaSizeTierArchetypeBase({
+    id: ITEM_ID,
+    name: '池畔家鸭',
+    nameEn: 'Pond Duck',
+    lore: '游弋于浅溪芦苇与池塘岸边的彩羽水禽，翠绿虹彩头颈配雪白领环与栗红胸羽，四段折叠翼间藏有钴蓝翼镜，扁阔橙喙频频戏水啄食，橙色大蹼稳健涉水迈步。',
+    icon: `icon_${ITEM_ID}`,
+    tags: ['fauna', 'small_fauna', 'terrestrial', 'duck', 'waterfowl', 'avian'],
+    rigCategory: 'avian_winged',
+    sizeTier: 'small_fauna',
+    bodySizeM: 0.58,
+    voxelSize: VOXEL_SIZE_M,
+    habitatMedium: 'terrestrial',
+    dietType: 'omnivore',
+    enforcePlainNaming: true,
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  id: ITEM_ID,
+  i18nKey: `pack.fauna.${ITEM_ID}.name`,
+  i18nLoreKey: `pack.fauna.${ITEM_ID}.lore`,
+  name: '池畔家鸭',
+  nameEn: 'Pond Duck',
+  lore: '游弋于浅溪芦苇与池塘岸边的彩羽水禽，翠绿虹彩头颈配雪白领环与栗红胸羽，四段折叠翼间藏有钴蓝翼镜，扁阔橙喙频频戏水啄食，橙色大蹼稳健涉水迈步。',
+  category: 'fauna',
+  subCategory: 'waterfowl',
+  domain: 'fauna',
+  baseClass: 'NaturalFaunaSizeTierArchetypeBase',
+  craftTier: MASTER,
+  creatureFamily: Object.freeze({
+    version: 1,
+    id: 'duck',
+    ranks: Object.freeze(['adult']),
+    forms: Object.freeze(['base', 'broad_bill']),
+  }),
+  tags: Object.freeze([
+    'fauna',
+    'small_fauna',
+    'terrestrial',
+    'duck',
+    'waterfowl',
+    'avian',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: Object.freeze([DEFAULT_COLLIDER]),
+  motionProfile,
+  motionFit,
+  availableActions,
+  creatureMeta: Object.freeze({
+    rigCategory: 'avian_winged',
+    sizeTier: 'small_fauna',
+    bodySizeM: 0.58,
+    withersHeightM: 0.44,
+    shoulderHeightM: 0.44,
+    voxelSizeMeters: VOXEL_SIZE_M,
+    plainNamingVerified: true,
+    animateStates: availableActions,
+  }),
+  createInstance,
+  buildVisual,
+  build,
+});
+
+export const entry = ASSET_ENTRY;
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

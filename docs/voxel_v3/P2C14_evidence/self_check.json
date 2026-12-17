@@ -1,0 +1,70 @@
+{
+  "wave": "P2C14",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c4_sk_dish_dried_curd_boortsog_wooden_platter",
+      "status": "PASS",
+      "lod0V": 24748,
+      "lod1V": 7016,
+      "draws": 3,
+      "colors": 147,
+      "minY": 0,
+      "size": [
+        0.366,
+        0.09,
+        0.27
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c6_lab_trap_decoy_chest",
+      "status": "PASS",
+      "lod0V": 26264,
+      "lod1V": 7912,
+      "draws": 3,
+      "colors": 113,
+      "minY": 0,
+      "size": [
+        0.708,
+        0.552,
+        0.444
+      ],
+      "atomic": "host",
+      "errors": []
+    },
+    {
+      "id": "c6_enc_stolen_tax_chest",
+      "status": "PASS",
+      "lod0V": 25232,
+      "lod1V": 6836,
+      "draws": 3,
+      "colors": 72,
+      "minY": 0,
+      "size": [
+        0.816,
+        0.516,
+        0.48
+      ],
+      "atomic": "host",
+      "errors": []
+    },
+    {
+      "id": "c7_tav_white_porcelain_tea_service",
+      "status": "PASS",
+      "lod0V": 19344,
+      "lod1V": 6172,
+      "draws": 1,
+      "colors": 196,
+      "minY": 0,
+      "size": [
+        0.396,
+        0.156,
+        0.276
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

@@ -45,6 +45,8 @@ import {
 } from './rareHarvestVoxelMesher.js';
 import { upgradePart1RareHarvestEntry } from './mastercraftPart1.js';
 import { upgradePart2RareHarvestEntry } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './cul_p2_painted_porcelain_rack.js';
 
 export {
   VALID_GROWTH_STAGES,
@@ -354,7 +356,7 @@ export const ALL_RARE_HARVEST_ENTRIES = Object.freeze([
   ...MASTERCRAFT_BLUEPRINT_ENTRIES,
 ]);
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c9_rare_crops_orchards_and_crafts',
   packVersion: '1.0.0',
@@ -395,5 +397,10 @@ export const pack = Object.freeze({
 export function verifyRareHarvestPackContract() {
   return validateAssetPackDescriptor(pack);
 }
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c9_har_painted_porcelain_rack: Object.freeze({ mod: _p2Mod0, vs: 0.015, span: Object.freeze([78, 104, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.5625, y: 0.0, z: -0.1875 }), max: Object.freeze({ x: 0.5625, y: 1.53, z: 0.1875 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

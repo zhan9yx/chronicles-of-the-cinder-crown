@@ -1,0 +1,654 @@
+/**
+ * @file src/content/packs/fauna/b6_p2_meadow_brown_hare.js
+ * Session 5 Phase 2 - Wave P2F11 Seat neon03:
+ * `c5_fau_meadow_brown_hare` (packId: `pack_c2_fauna_natural_wildlife`)
+ * 草甸棕野兔 / Meadow Brown Hare.
+ *
+ * Creature V3.2 (Skills 04 + 11 + 17) mastercraft:
+ * - Agile, lean meadow brown hare lofted continuously via `axialProfile` +
+ *   `sculptor` + `loftSocketPlug` from the high-arched haunches through the
+ *   tucked waist, deep narrow chest, alert upright neck, and compact cleft snout.
+ * - Distinct warm chestnut-brown and ochre-amber dorsal coat with mottled dark
+ *   brown guard-hair ticking, tawny flanks, cream-white throat/chest/belly and
+ *   eye-ring, tall upright black-tipped ears (`ear_L`, `ear_R`), and short fluffy
+ *   scut tail (`tail`) with black upper surface and snow-white underside.
+ * - Delicate gnawing/nibbling lagomorph mouth carved via `oralSculpt` with
+ *   articulated `jaw` hinge and front chisel incisors (`oral: mouth.meta`).
+ * - Powerful folded-haunch hind legs (`leg_B{L,R}_upper -> lower -> paw_B{L,R}`)
+ *   and slender alert forelegs (`leg_F{L,R}_upper -> lower -> paw_F{L,R}`) strictly
+ *   grounded at `y = 0` (`groundOffsetY = 0`) with calibrated `motionFit`
+ *   (`preset: 'canid'`, `contacts: FL/FR/BL/BR`).
+ */
+
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../contracts/validators.js';
+import { ArticulatedCreatureSculptBase } from '../../../registry/PolymorphicBaseClasses.js';
+import { rig } from '../../../core/VoxelV3RigKernel.js';
+import { MASTER, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
+
+export const ASSET_ID = 'c5_fau_meadow_brown_hare';
+export const PACK_ID = 'pack_c2_fauna_natural_wildlife';
+const VOXEL_SIZE = 0.008; // 8mm per voxel (~0.53m tall at alert ear tips, ~0.51m nose-to-tail)
+
+/* ============================================================================
+ * 1. Coherent Meadow Brown Hare Coat & Anatomy Palettes
+ * ========================================================================== */
+
+const FUR_CHESTNUT = paint('fur', 0x8c5832);
+const FUR_OCHRE = paint('fur', 0xb27a44);
+const FUR_GUARD_DARK = paint('fur', 0x422a1a);
+const FUR_TAWNY = paint('fur', 0xc7955c);
+const FUR_CREAM = paint('fur', 0xf0e7d6);
+const FUR_TIP_BLACK = paint('fur', 0x1e1b18);
+const EAR_INNER = paint('fur', 0xd8a898);
+const PAW_TAWNY = paint('fur', 0xa67446);
+const CLAW_DARK = paint('ashlar', 0x26201c);
+const NOSE_PINK = 0xd68c8c;
+const EYE_AMBER = 0xd89028;
+const EYE_PUPIL = 0x18130e;
+const INCISOR_WHITE = 0xf5f2e8;
+
+const ORAL_GUM = 0xae5b66;
+const ORAL_PALATE = 0xc4707a;
+const ORAL_TONGUE = 0xd9808a;
+
+/* ============================================================================
+ * 2. Lagomorph Motion Profile, Contact Fit & Action Repertoire
+ * ========================================================================== */
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'graze',
+  hearing: 'hound',
+  strideHz: 2.35,
+  sway: 0.036,
+  lateral: 0.014,
+  counter: 0.068,
+  tailLag: 0.34,
+  crestLag: 0.28,
+  breathHz: 0.85,
+  breath: 0.015,
+  curiosity: 0.34,
+  windup: 0.26,
+  strike: 0.14,
+  recovery: 0.32,
+});
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'graze',
+  'prowl',
+  'backstep',
+  'attack_bite',
+  'attack_pounce',
+  'special',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+// All four paw pivots sit at y = 4 voxels, soles strictly resting at y = 0 (-4 * 0.008 = -0.032m)
+const SOLE_Y_M = Number((-4 * VOXEL_SIZE).toFixed(5));
+const FRONT_SOLE_Z_M = Number((2 * VOXEL_SIZE).toFixed(5));
+const HIND_SOLE_Z_M = Number((7 * VOXEL_SIZE).toFixed(5));
+const UP_AXIS = Object.freeze([0, 1, 0]);
+const FWD_AXIS = Object.freeze([0, 0, 1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'canid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
+      at: Object.freeze([0, SOLE_Y_M, FRONT_SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
+      at: Object.freeze([0, SOLE_Y_M, FRONT_SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
+      at: Object.freeze([0, SOLE_Y_M, HIND_SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
+      at: Object.freeze([0, SOLE_Y_M, HIND_SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, Number((-1.5 * VOXEL_SIZE).toFixed(5)), Number((12 * VOXEL_SIZE).toFixed(5))]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+});
+
+/* ============================================================================
+ * 3. Continuous High-Haunched Hare Axial Profile (Rump -> Alert Neck -> Snout)
+ * ========================================================================== */
+
+const BODY_PROFILE = axialProfile([
+  [-24, 24.0, 4.5, 4.2],
+  [-16, 28.0, 9.8, 9.5],
+  [-6, 27.5, 9.2, 8.8],
+  [4, 25.5, 7.2, 7.6],
+  [12, 26.5, 7.5, 8.0],
+  [17, 32.0, 5.2, 5.4],
+  [21, 37.5, 5.4, 5.5],
+  [25, 39.0, 6.2, 5.8],
+  [29, 37.5, 4.5, 4.2],
+  [33, 35.8, 2.8, 2.6],
+]);
+
+const MOUTH_LIP = (z) => 34.4 + (z - 26) * 0.06;
+
+function shadeHareCoat(x, y, z, v, u) {
+  // Cream-white ventral belly, chest bib, and chin
+  if (v < -0.35) return FUR_CREAM(x, y, z);
+  // Subtle cream cheek/throat transition on lower sides
+  if (v < -0.05 && Math.abs(u) > 0.55) return FUR_TAWNY(x, y, z);
+  // Mottled dark-brown guard hair ticking across warm chestnut & ochre back
+  const tick = Math.sin(x * 1.15 + z * 0.72) + Math.cos(x * 0.65 - z * 1.05);
+  if (v > 0.22 && z <= 25) {
+    if (tick > 0.85) return FUR_GUARD_DARK(x, y, z);
+    if (tick < -0.55) return FUR_OCHRE(x, y, z);
+    return FUR_CHESTNUT(x, y, z);
+  }
+  if (z > 25 && v > 0.1) {
+    return tick > 0.6 ? FUR_CHESTNUT(x, y, z) : FUR_OCHRE(x, y, z);
+  }
+  return tick > 0.4 ? FUR_OCHRE(x, y, z) : FUR_TAWNY(x, y, z);
+}
+
+/* ============================================================================
+ * 4. Sculpt Helpers (Muscular Legs, Folded Haunches, Tall Ears, Scut Tail)
+ * ========================================================================== */
+
+function fillTaperedLimb(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn) {
+  const steps = Math.max(8, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 1.55));
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const cx = x0 + (x1 - x0) * t;
+    const cy = y0 + (y1 - y0) * t;
+    const cz = z0 + (z1 - z0) * t;
+    const r = r0 + (r1 - r0) * t;
+    const ir = Math.ceil(r);
+    for (let dy = -ir; dy <= ir; dy += 1) {
+      for (let dz = -ir; dz <= ir; dz += 1) {
+        for (let dx = -ir; dx <= ir; dx += 1) {
+          if (dx * dx + dy * dy + dz * dz <= r * r) {
+            const px = Math.round(cx + dx);
+            const py = Math.round(cy + dy);
+            const pz = Math.round(cz + dz);
+            const col = shadeFn(px, py, pz, t);
+            if (col != null) point(px, py, pz, col);
+          }
+        }
+      }
+    }
+  }
+}
+
+function fillHarePaw(point, cx, zBack, zFront, halfW, heightY, isHind) {
+  for (let y = 0; y <= heightY; y += 1) {
+    for (let z = zBack; z <= zFront; z += 1) {
+      const zt = (z - zBack) / Math.max(1, zFront - zBack);
+      const w = halfW * (isHind ? 0.78 + 0.28 * Math.sin(zt * Math.PI) : 0.85 + 0.15 * Math.sin(zt * Math.PI));
+      const topLimit = heightY * (1 - 0.35 * Math.pow(zt, 1.5));
+      if (y > topLimit) continue;
+      for (let dx = -Math.ceil(w); dx <= Math.ceil(w); dx += 1) {
+        const nx = dx / Math.max(0.5, w);
+        const ny = y / Math.max(1, topLimit);
+        if (nx * nx + ny * ny * 0.65 > 1.15) continue;
+        const px = cx + dx;
+        let col = PAW_TAWNY(px, y, z);
+        if (y === 0) col = FUR_CREAM(px, y, z);
+        else if (z >= zFront - 1 && y <= 1 && Math.abs(dx) <= Math.floor(w)) {
+          col = CLAW_DARK(px, y, z);
+        } else if (y >= 2) {
+          col = FUR_OCHRE(px, y, z);
+        }
+        point(px, y, z, col);
+      }
+    }
+  }
+}
+
+/* ============================================================================
+ * 5. Articulated Meadow Brown Hare Rig Builder (Lazy)
+ * ========================================================================== */
+
+export function build(ctx = {}) {
+  const mouth = oralSculpt(BODY_PROFILE, {
+    hinge: [0, 34.5, 26],
+    lip: MOUTH_LIP,
+    tip: 32,
+    skin: shadeHareCoat,
+    gum: ORAL_GUM,
+    palate: ORAL_PALATE,
+    tongue: ORAL_TONGUE,
+  });
+
+  const torsoToNeckPlug = loftSocketPlug(BODY_PROFILE, 15, 1, 0.28, 2);
+  const neckToTorsoPlug = loftSocketPlug(BODY_PROFILE, 15, -1, 0.28, 2);
+  const neckToHeadPlug = loftSocketPlug(BODY_PROFILE, 21, 1, 0.28, 2);
+  const headToNeckPlug = loftSocketPlug(BODY_PROFILE, 21, -1, 0.28, 2);
+  const tailToTorsoPlug = loftSocketPlug(BODY_PROFILE, -22, 1, 0.28, 2);
+
+  const builder = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
+    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    oral: mouth.meta,
+    solve(n, t, clip) {
+      const isHop = clip === 'hop' || clip === 'run' || clip === 'special' || clip === 'attack_pounce';
+      const isAlert = clip === 'alert';
+      const isGraze = clip === 'graze';
+
+      if (n.name === 'ear_L' || n.name === 'ear_R') {
+        const s = n.name === 'ear_R' ? 1 : -1;
+        if (isHop) {
+          // Stream ears back during fast bounding hops
+          n.rotation.x -= 0.42 + 0.08 * Math.sin(t * 9.0);
+          n.rotation.z += s * 0.14;
+        } else if (isAlert) {
+          // Tall radar-like ear swivels
+          n.rotation.x += 0.12;
+          n.rotation.y += s * (0.28 * Math.sin(t * 2.6 + (s > 0 ? 0 : 1.1)));
+        } else {
+          // Natural independent twitching
+          n.rotation.y += s * 0.14 * Math.sin(t * 2.1 + (s > 0 ? 0 : 1.5));
+          n.rotation.x += 0.05 * Math.cos(t * 1.7);
+        }
+      } else if (n.name === 'torso') {
+        if (isAlert) {
+          n.rotation.x -= 0.22;
+        } else if (isHop) {
+          n.rotation.x += 0.18 * Math.sin(t * 9.0);
+          n.position.y += Math.max(0, Math.sin(t * 9.0)) * 0.045;
+        }
+      } else if (n.name === 'neck') {
+        if (isGraze) {
+          n.rotation.x += 0.48 + 0.06 * Math.sin(t * 3.8);
+        } else if (isAlert) {
+          n.rotation.x -= 0.16;
+          n.rotation.y += 0.22 * Math.sin(t * 1.8);
+        }
+      } else if (n.name === 'jaw' && isGraze) {
+        n.rotation.x += 0.14 * (0.5 + 0.5 * Math.sin(t * 8.5));
+      } else if (n.name === 'tail') {
+        n.rotation.x += (isHop ? 0.24 : 0.08) * Math.sin(t * (isHop ? 9.0 : 3.0));
+      }
+    },
+  });
+
+  const add = sculptor(builder);
+
+  // 1. Torso: High-Arched Haunches -> Tucked Waist -> Deep Narrow Chest
+  add('torso', 'root', [0, 26, -4], [-13, 14, -26], [13, 39, 20], ({ loft }) => {
+    loft(BODY_PROFILE, -23, 15, shadeHareCoat);
+    torsoToNeckPlug.draw(loft, FUR_CHESTNUT);
+  });
+
+  // 2. Neck: Alert Upright Hare Neck with Cream Throat Bib
+  add('neck', 'torso', [0, 29, 15], [-9, 20, 10], [9, 44, 26], ({ loft }) => {
+    loft(BODY_PROFILE, 15, 21, shadeHareCoat);
+    neckToTorsoPlug.draw(loft, FUR_CHESTNUT);
+    neckToHeadPlug.draw(loft, FUR_OCHRE);
+  });
+
+  // 3. Head: Compact Alert Hare Skull, Golden Amber Eyes, Cleft Snout & Upper Oral Cavity
+  add('head', 'neck', [0, 38, 21], [-9, 31, 16], [9, 47, 35], ({ point, loft }) => {
+    loft(BODY_PROFILE, 21, 33, mouth.upper);
+    mouth.dentition({ point }, true);
+    headToNeckPlug.draw(loft, FUR_OCHRE);
+
+    // Large lateral amber-hazel hare eyes with pale cream eye-ring
+    for (const sx of [-1, 1]) {
+      const ex = sx * 6;
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (let dz = -1; dz <= 1; dz += 1) {
+          if (Math.abs(dy) + Math.abs(dz) === 2) {
+            point(ex, 40 + dy, 26 + dz, FUR_CREAM(ex, 40 + dy, 26 + dz));
+          } else {
+            point(ex, 40 + dy, 26 + dz, EYE_AMBER);
+          }
+        }
+      }
+      point(ex + sx, 40, 27, EYE_PUPIL);
+      point(ex, 40, 27, EYE_PUPIL);
+    }
+
+    // Pink cleft hare nose & white upper chisel incisors
+    for (let dx = -1; dx <= 1; dx += 1) {
+      point(dx, 36, 33, NOSE_PINK);
+    }
+    point(0, 35, 33, NOSE_PINK);
+    point(-1, 34, 32, INCISOR_WHITE);
+    point(1, 34, 32, INCISOR_WHITE);
+  });
+
+  // 4. Jaw: Articulated Small Gnawing Lower Jaw
+  add('jaw', 'head', [0, 34, 26], [-6, 31, 25], [6, 36, 33], ({ point, rod, loft }) => {
+    mouth.condyle({ rod });
+    loft(BODY_PROFILE, 26, 32, mouth.lower);
+    mouth.dentition({ point }, false);
+    point(-1, 34, 31, INCISOR_WHITE);
+    point(1, 34, 31, INCISOR_WHITE);
+  });
+
+  // 5. Tall Upright Black-Tipped Hare Ears (`ear_L`, `ear_R`)
+  for (const [sideName, sx] of [
+    ['L', -1],
+    ['R', 1],
+  ]) {
+    const bx = sx * 3;
+    add(
+      `ear_${sideName}`,
+      'head',
+      [bx, 43, 24],
+      [bx - 6, 42, 14],
+      [bx + 6, 68, 28],
+      ({ point }) => {
+        const steps = 24;
+        for (let i = 0; i <= steps; i += 1) {
+          const t = i / steps;
+          const cy = 43 + t * 23;
+          const cx = bx + sx * (t * 2.6);
+          const cz = 24 - t * 5.8;
+          const halfW = 1.1 + 1.45 * Math.sin(t * Math.PI * 0.92);
+          const depthZ = 0.8 + 0.9 * Math.sin(t * Math.PI * 0.88);
+          const isBlackTip = t >= 0.76;
+
+          for (let dx = -Math.ceil(halfW); dx <= Math.ceil(halfW); dx += 1) {
+            for (let dz = -Math.ceil(depthZ); dz <= Math.ceil(depthZ); dz += 1) {
+              const nx = dx / Math.max(0.5, halfW);
+              const nz = dz / Math.max(0.5, depthZ);
+              if (nx * nx + nz * nz > 1.05) continue;
+              const px = Math.round(cx + dx);
+              const py = Math.round(cy);
+              const pz = Math.round(cz + dz);
+              // Cupped front face shows dusty-rose inner ear; rear/outer shows chestnut-ochre; tip is jet-black
+              let col;
+              if (isBlackTip) {
+                col = FUR_TIP_BLACK(px, py, pz);
+              } else if (dz > 0 && Math.abs(nx) < 0.65 && t > 0.12 && t < 0.74) {
+                col = EAR_INNER(px, py, pz);
+              } else if (Math.abs(nx) > 0.75) {
+                col = FUR_CREAM(px, py, pz);
+              } else {
+                col = FUR_CHESTNUT(px, py, pz);
+              }
+              point(px, py, pz, col);
+            }
+          }
+        }
+      },
+    );
+  }
+
+  // 6. Fluffy Short Scut Tail (`tail`: black upper surface, snow-white underside)
+  add('tail', 'torso', [0, 24, -22], [-6, 20, -33], [6, 33, -16], ({ point, loft }) => {
+    tailToTorsoPlug.draw(loft, FUR_CHESTNUT);
+    fillTaperedLimb(point, 0, 24, -22, 0, 29, -30, 3.0, 2.2, (x, y, z, t) => {
+      // Signature European/meadow brown hare tail: black dorsal top, bright white fluffy bottom
+      const midY = 24 + t * 5;
+      if (y >= midY + 0.6) return FUR_TIP_BLACK(x, y, z);
+      return FUR_CREAM(x, y, z);
+    });
+  });
+
+  // 7. Slender Alert Forelegs (`leg_FL/FR_upper -> lower -> paw_FL/FR`)
+  for (const [sideName, sx] of [
+    ['FL', -1],
+    ['FR', 1],
+  ]) {
+    const lx = sx * 7;
+    add(
+      `leg_${sideName}_upper`,
+      'torso',
+      [lx, 23, 11],
+      [lx - 4, 11, 5],
+      [lx + 4, 27, 15],
+      ({ point }) => {
+        fillTaperedLimb(point, lx, 24, 11, lx, 13, 8, 2.9, 2.1, (x, y, z, t) =>
+          t < 0.45 ? FUR_CHESTNUT(x, y, z) : FUR_OCHRE(x, y, z),
+        );
+      },
+    );
+
+    add(
+      `leg_${sideName}_lower`,
+      `leg_${sideName}_upper`,
+      [lx, 13, 8],
+      [lx - 3, 2, 6],
+      [lx + 3, 15, 13],
+      ({ point }) => {
+        fillTaperedLimb(point, lx, 13, 8, lx, 4, 10, 2.0, 1.5, (x, y, z) =>
+          PAW_TAWNY(x, y, z),
+        );
+      },
+    );
+
+    add(
+      `paw_${sideName}`,
+      `leg_${sideName}_lower`,
+      [lx, 4, 10],
+      [lx - 3, 0, 8],
+      [lx + 3, 5, 16],
+      ({ point }) => {
+        fillHarePaw(point, lx, 9, 15, 2.0, 4, false);
+      },
+    );
+  }
+
+  // 8. Powerful Folded-Haunch Hindlegs (`leg_BL/BR_upper -> lower -> paw_BL/BR`)
+  for (const [sideName, sx] of [
+    ['BL', -1],
+    ['BR', 1],
+  ]) {
+    const lx = sx * 9;
+    add(
+      `leg_${sideName}_upper`,
+      'torso',
+      [lx, 25, -13],
+      [lx - 5, 12, -20],
+      [lx + 5, 31, -2],
+      ({ point }) => {
+        // Broad muscular hare thigh sweeping forward-down to knee
+        fillTaperedLimb(point, lx, 26, -14, lx, 15, -6, 4.6, 2.8, (x, y, z, t) => {
+          if (x * sx < lx * sx - 1) return FUR_CREAM(x, y, z);
+          return t < 0.5 ? FUR_CHESTNUT(x, y, z) : FUR_OCHRE(x, y, z);
+        });
+      },
+    );
+
+    add(
+      `leg_${sideName}_lower`,
+      `leg_${sideName}_upper`,
+      [lx, 15, -6],
+      [lx - 4, 2, -22],
+      [lx + 4, 17, -4],
+      ({ point }) => {
+        // Long angled tibia sweeping sharply backward-down to hock/ankle
+        fillTaperedLimb(point, lx, 15, -6, lx, 4, -19, 2.6, 1.7, (x, y, z) =>
+          FUR_TAWNY(x, y, z),
+        );
+      },
+    );
+
+    add(
+      `paw_${sideName}`,
+      `leg_${sideName}_lower`,
+      [lx, 4, -19],
+      [lx - 4, 0, -21],
+      [lx + 4, 6, -4],
+      ({ point }) => {
+        // Long powerful snowshoe-like hare hind foot flat on y = 0
+        fillHarePaw(point, lx, -20, -5, 2.4, 4, true);
+      },
+    );
+  }
+
+  const handle = builder.complete();
+  handle.groundOffsetY = 0;
+  return handle;
+}
+
+/* ============================================================================
+ * 6. Lazy Pack Entry & Standard Polymorphic Exports
+ * ========================================================================== */
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.11, y: 0, z: -0.26 }),
+  max: Object.freeze({ x: 0.11, y: 0.54, z: 0.28 }),
+});
+
+const COLLIDERS = Object.freeze([
+  Object.freeze({
+    kind: 'box',
+    purpose: 'solid',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -0.1, y: 0, z: -0.22 }),
+      max: Object.freeze({ x: 0.1, y: 0.42, z: 0.25 }),
+    }),
+  }),
+]);
+
+const CREATURE_SOCKETS = Object.freeze({
+  muzzle: Object.freeze({
+    bone: 'head',
+    offset: Object.freeze([0, Number((-1.5 * VOXEL_SIZE).toFixed(5)), Number((12 * VOXEL_SIZE).toFixed(5))]),
+  }),
+  tail_tip: Object.freeze({ bone: 'tail', offset: Object.freeze([0, 0.04, -0.064]) }),
+});
+
+const BUDGET = Object.freeze({
+  voxelSizeMeters: VOXEL_SIZE,
+  maxVertices: 90000,
+  maxDrawCalls: 22,
+});
+
+const ICON_RECIPE = Object.freeze({
+  recipeId: 'icon_c5_fau_meadow_brown_hare',
+  kind: 'creature_portrait',
+  coatHex: 0x8c5832,
+  eyeHex: 0xd89028,
+});
+
+const CREATURE_META = Object.freeze({
+  rigCategory: 'quadruped',
+  sizeTier: 'small_critter',
+  voxelSizeMeters: VOXEL_SIZE,
+  sockets: CREATURE_SOCKETS,
+  colliders: COLLIDERS,
+  animateStates: AVAILABLE_ACTIONS,
+});
+
+export function buildVisual(ctx = {}) {
+  const handle = build({
+    ...ctx,
+    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+  });
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance() {
+  return new ArticulatedCreatureSculptBase({
+    id: ASSET_ID,
+    name: '草甸棕野兔',
+    nameEn: 'Meadow Brown Hare',
+    lore: '敏捷修长的原野棕兔，暖栗棕与赭琥珀背毛缀深褐护毛斑驳，奶油白胸腹配修长黑尖直立大耳与折叠蓄力长后腿，遇险可瞬间弹跳疾驰。',
+    icon: ICON_RECIPE.recipeId,
+    tags: ['fauna', 'natural_wildlife', 'hare', 'lagomorph', 'meadow', 'quadruped'],
+    rigCategory: 'quadruped',
+    voxelSize: VOXEL_SIZE,
+    buildRigFn() {
+      return build({
+        lodLevel: 0,
+        motionProfile: MOTION_PROFILE,
+        availableActions: AVAILABLE_ACTIONS,
+        motionFit: MOTION_FIT,
+      });
+    },
+    animateRigFn(handle, animState = 'idle', elapsed = 0) {
+      if (handle && typeof handle.animate === 'function') {
+        handle.animate(elapsed, animState);
+      }
+    },
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '草甸棕野兔',
+  nameEn: 'Meadow Brown Hare',
+  lore: '敏捷修长的原野棕兔，暖栗棕与赭琥珀背毛缀深褐护毛斑驳，奶油白胸腹配修长黑尖直立大耳与折叠蓄力长后腿，遇险可瞬间弹跳疾驰。',
+  category: 'fauna',
+  domain: 'fauna',
+  baseClass: 'ArticulatedCreatureSculptBase',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'fauna',
+    'natural_wildlife',
+    'hare',
+    'lagomorph',
+    'meadow',
+    'quadruped',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: COLLIDERS,
+  budget: BUDGET,
+  iconRecipe: ICON_RECIPE,
+  creatureMeta: CREATURE_META,
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  createInstance,
+  buildVisual,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

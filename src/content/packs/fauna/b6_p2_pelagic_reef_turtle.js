@@ -1,0 +1,595 @@
+/**
+ * @file src/content/packs/fauna/b6_p2_pelagic_reef_turtle.js
+ * S5_PHASE2 | Wave P2F08 | Seat neon04
+ *
+ * Asset: `c2_fauna_pelagic_reef_turtle`
+ * Pack: `pack_c2_fauna_natural_wildlife`
+ * Name: 远洋礁海龟 / Pelagic Reef Turtle
+ *
+ * V3.2 Aquatic Sea-Turtle Craft & Rig Highlights:
+ * - Streamlined domed carapace sculpted via `axialProfile` + `loft` + `loftSocketPlug`
+ *   with procedural hexagonal olive-jade & amber-tortoiseshell scute mosaic, serrated
+ *   marginal rim, and pale cream-ivory plastron.
+ * - Long wing-like two-segment rowing fore-flippers (`flipper_FL_inner -> flipper_FL_tip`,
+ *   `flipper_FR_inner -> flipper_FR_tip`) and rudder hind-flippers (`flipper_BL`, `flipper_BR`)
+ *   with smooth stroke kinematics in `solve()`, grounded flush at y = 0 on both LOD0 and LOD1.
+ * - Mottled scaled retractable neck (`neck_0`), hooked-beak turtle skull (`head`) and
+ *   independent `jaw` hinge sculpted via `oralSculpt` (`oral: mouth.meta`), plus short `tail_0`.
+ * - Configured with `JointConstraints` (`jointLimits`) and `motionFit` (`preset: 'heavy'`).
+ */
+
+import { rig } from '../../../core/VoxelV3RigKernel.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
+import { NaturalFaunaSizeTierArchetypeBase } from '../../../registry/PolymorphicBaseClasses.js';
+import { CONTRACT_VERSION } from '../../../contracts/validators.js';
+
+export const ASSET_ID = 'c2_fauna_pelagic_reef_turtle';
+export const PACK_ID = 'pack_c2_fauna_natural_wildlife';
+const VOXEL_SIZE_M = 0.016;
+
+function hash3(x, y, z) {
+  let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function evenLo(v) {
+  return v - (Math.abs(v) % 2);
+}
+
+// Olive-jade carapace, amber tortoiseshell scutes, cream plastron & spotted sea-turtle skin (never 0)
+const PAL = Object.freeze({
+  // Hexagonal tortoiseshell carapace scutes
+  scuteSeam: 0x262118,
+  oliveDeep: 0x2c4a34,
+  oliveJade: 0x3f6b47,
+  amberTort: 0x9c6b2f,
+  amberGold: 0xc99442,
+  rimEdge: 0x6e5c3b,
+  // Pale cream-ivory plastron belly shell
+  plastronLight: 0xe8dec2,
+  plastronMid: 0xd4c6a3,
+  plastronSeam: 0xa89976,
+  underCore: 0x3b4d3c,
+  // Mottled olive-teal & sandy sea-turtle skin & flipper scales
+  skinDark: 0x2e453b,
+  skinOlive: 0x4b6b58,
+  skinSpot: 0x7e8f6b,
+  skinBelly: 0xc2b895,
+  flipperTip: 0x243830,
+  // Hooked keratin beak & eyes
+  beakHorn: 0x8f7a56,
+  beakEdge: 0x5c4c34,
+  eyeRim: 0x1b2420,
+  eyeDark: 0x13181a,
+  eyeGlint: 0x8fd6d1,
+  // Oral cavity anatomy (matching oralSculpt throat 0x351d29)
+  throat: 0x351d29,
+  palate: 0x7d3a45,
+  gum: 0xa4545e,
+  tongue: 0xc76d78,
+});
+
+// Procedural hexagonal scute pattern on the domed carapace
+function shadeCarapace(x, y, z, v = 0) {
+  // Pale cream-ivory plastron on the flat bottom
+  if (y <= 5 || v < -0.52) {
+    if (Math.abs(x) <= 1 || z % 10 === 0) return PAL.plastronSeam;
+    return hash3(x >> 1, y, z >> 1) > 0.45 ? PAL.plastronLight : PAL.plastronMid;
+  }
+  // Marginal rim border around shell perimeter
+  if (y <= 9 && (Math.abs(x) >= 21 || z <= -28 || z >= 21)) {
+    return (x + z) % 5 === 0 ? PAL.scuteSeam : PAL.rimEdge;
+  }
+  // Hexagonal scute grid in (x, z)
+  const qx = x / 9.5;
+  const qz = z / 10.5;
+  const row = Math.round(qz);
+  const offset = (row & 1) * 0.5;
+  const col = Math.round(qx - offset);
+  const dx = Math.abs(qx - (col + offset));
+  const dz = Math.abs(qz - row);
+  const hexDist = Math.max(dx * 0.866 + dz * 0.5, dz);
+  if (hexDist > 0.45) return PAL.scuteSeam;
+  const cellHash = hash3(col + 17, 3, row + 29);
+  const localN = hash3(x >> 1, y >> 1, z >> 1);
+  if (hexDist > 0.34) return cellHash > 0.45 ? PAL.amberTort : PAL.oliveDeep;
+  if (cellHash > 0.55) {
+    return localN > 0.55 ? PAL.amberGold : PAL.amberTort;
+  }
+  return localN > 0.5 ? PAL.oliveJade : PAL.oliveDeep;
+}
+
+function shadeTurtleSkin(x, y, z, v = 0) {
+  const n = hash3(x >> 1, y >> 1, z >> 1);
+  if (v < -0.4) return PAL.skinBelly;
+  if (((x * 3 + z * 5) & 7) === 0 && n > 0.4) return PAL.skinSpot;
+  if (n > 0.62) return PAL.skinOlive;
+  return PAL.skinDark;
+}
+
+export const TURTLE_MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'guard',
+  strideHz: 1.18,
+  sway: 0.04,
+  lateral: 0.032,
+  counter: 0.036,
+  tailLag: 0.55,
+  crestLag: 0.2,
+  breathHz: 0.34,
+  breath: 0.01,
+  curiosity: 0.28,
+  windup: 0.36,
+  strike: 0.16,
+  recovery: 0.42,
+});
+
+export const TURTLE_AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'swim',
+  'dive',
+  'surface',
+  'attack',
+  'attack_bite',
+  'backstep',
+  'hit_flinch',
+  'sleep',
+  'death',
+]);
+
+export const TURTLE_JOINT_LIMITS = Object.freeze({
+  neck_0: jointLimits('neck_0', false, { rx: [-0.35, 0.35], ry: [-0.55, 0.55], rz: [-0.2, 0.2] }),
+  head: jointLimits('head', false, { rx: [-0.3, 0.35], ry: [-0.45, 0.45], rz: [-0.18, 0.18] }),
+  flipper_FL_inner: jointLimits('flipper_FL_inner', false, { rx: [-0.65, 0.65], ry: [-0.75, 0.75], rz: [-0.55, 0.55] }),
+  flipper_FR_inner: jointLimits('flipper_FR_inner', false, { rx: [-0.65, 0.65], ry: [-0.75, 0.75], rz: [-0.55, 0.55] }),
+  flipper_FL_tip: jointLimits('flipper_FL_tip', false, { rx: [-0.55, 0.55], ry: [-0.45, 0.45], rz: [-0.45, 0.45] }),
+  flipper_FR_tip: jointLimits('flipper_FR_tip', false, { rx: [-0.55, 0.55], ry: [-0.45, 0.45], rz: [-0.45, 0.45] }),
+});
+
+// Continuous streamlined reef turtle axial profile [z, centreY, rx, ry] from short tail (-42) to hooked beak (+50)
+const TURTLE_SECTIONS = axialProfile([
+  [-42, 7.5, 2.2, 2.2],
+  [-34, 9.0, 9.5, 5.2],
+  [-24, 13.0, 21.0, 11.2],
+  [-8, 15.2, 25.5, 13.8],
+  [8, 15.0, 24.8, 13.4],
+  [22, 12.2, 17.5, 9.6],
+  [28, 11.5, 7.2, 6.4],
+  [35, 12.8, 8.2, 7.6],
+  [43, 12.6, 7.6, 7.2],
+  [52, 11.8, 4.8, 5.0],
+]);
+
+// Heavy motionFit with FL/FR/BL/BR flipper contacts grounded at y = 0 + muzzle beak anchor
+const FIT_FRAME = Object.freeze({
+  up: Object.freeze([0, 1, 0]),
+  forward: Object.freeze([0, 0, 1]),
+});
+
+export const TURTLE_MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'heavy',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['flipper_FL_inner', 'flipper_FL_tip']),
+      at: Object.freeze([-0.14, -5 * VOXEL_SIZE_M, 0.04]),
+      ...FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['flipper_FR_inner', 'flipper_FR_tip']),
+      at: Object.freeze([0.14, -5 * VOXEL_SIZE_M, 0.04]),
+      ...FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['flipper_BL_base', 'flipper_BL']),
+      at: Object.freeze([-0.06, -5 * VOXEL_SIZE_M, -0.06]),
+      ...FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['flipper_BR_base', 'flipper_BR']),
+      at: Object.freeze([0.06, -5 * VOXEL_SIZE_M, -0.06]),
+      ...FIT_FRAME,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, -0.02, 0.28]),
+      ...FIT_FRAME,
+    }),
+  ]),
+});
+
+function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
+  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
+  for (let z = Math.floor(cz - rz); z <= Math.ceil(cz + rz); z++) {
+    const dz = (z - cz) / rz;
+    for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+      const dy = (y - cy) / ry;
+      for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+        const dx = (x - cx) / rx;
+        if (dx * dx + dy * dy + dz * dz <= 1) {
+          const c = fn(x, y, z);
+          if (c != null) point(x, y, z, c);
+        }
+      }
+    }
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const jawHinge = [0, 11, 33];
+  const mouth = oralSculpt(TURTLE_SECTIONS, {
+    hinge: jawHinge,
+    lip: () => 12,
+    tip: 51,
+    baleen: false,
+    skin: (x, y, z, v) => (z >= 45 ? PAL.beakHorn : shadeTurtleSkin(x, y, z, v)),
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
+    lodStep: 2,
+    oral: mouth.meta,
+    limits: TURTLE_JOINT_LIMITS,
+    motionFit: ctx.motionFit ?? TURTLE_MOTION_FIT,
+    motionProfile: ctx.motionProfile ?? TURTLE_MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? TURTLE_AVAILABLE_ACTIONS,
+    solve(n, t, clip) {
+      // Graceful figure-8 sea-turtle flipper rowing during swim/walk/run/idle
+      const isSwim = clip === 'swim' || clip === 'dive' || clip === 'surface';
+      const amp = isSwim ? 0.42 : clip === 'run' ? 0.36 : clip === 'walk' ? 0.24 : 0.05;
+      const freq = isSwim ? 3.2 : clip === 'run' ? 5.2 : 2.6;
+      const phase = t * freq;
+      if (n.name === 'flipper_FL_inner' || n.name === 'flipper_FR_inner') {
+        const s = n.side;
+        n.rotation.z += s * amp * Math.sin(phase);
+        n.rotation.y += s * amp * 0.55 * Math.cos(phase);
+      } else if (n.name === 'flipper_FL_tip' || n.name === 'flipper_FR_tip') {
+        const s = n.side;
+        n.rotation.z += s * amp * 0.65 * Math.sin(phase - 0.65);
+      } else if (n.name === 'flipper_BL' || n.name === 'flipper_BR') {
+        n.rotation.x += amp * 0.35 * Math.sin(phase + n.side * 0.6);
+      }
+    },
+  });
+
+  const part = sculptor(rigHandle);
+
+  // 1. AXIAL CARAPACE & RETRACTABLE NECK: pelvis -> torso -> neck_0 + tail_0
+  const axialSpecs = [
+    { name: 'pelvis', parent: 'root', from: -34, to: -6, pivot: -18, bend: 0.24 },
+    { name: 'torso', parent: 'pelvis', from: -6, to: 22, pivot: -6, bend: 0.22 },
+    { name: 'neck_0', parent: 'torso', from: 22, to: 33, pivot: 22, bend: 0.42 },
+    { name: 'tail_0', parent: 'pelvis', from: -42, to: -34, pivot: -34, bend: 0.46 },
+  ];
+
+  for (const { name, parent, from, to, pivot, bend } of axialSpecs) {
+    const isTail = name === 'tail_0';
+    const isShell = name === 'pelvis' || name === 'torso';
+    const plug =
+      parent === 'root'
+        ? null
+        : loftSocketPlug(TURTLE_SECTIONS, pivot, isTail ? 1 : -1, bend, 2);
+    const [pivotCy] = TURTLE_SECTIONS(pivot);
+    const zLo = evenLo(Math.min(from - 4, plug?.from ?? from));
+    const zHi = Math.max(to + 4, plug?.to ?? to);
+
+    part(
+      name,
+      parent,
+      [0, Math.round(pivotCy), pivot],
+      [evenLo(-28), 0, zLo],
+      [28, 34, zHi],
+      ({ point, loft, rod }) => {
+        plug?.draw(loft, PAL.underCore);
+        if (parent !== 'root') {
+          const [cy, w, h] = TURTLE_SECTIONS(pivot);
+          const hubR = Math.max(2.4, Math.min(w, h) - 0.8);
+          const dir = isTail ? 1 : -1;
+          const pZ = Math.max(-42, Math.min(52, pivot + dir * 4));
+          const [pCy] = TURTLE_SECTIONS(pZ);
+          rod(
+            [
+              [0, cy, pivot, hubR],
+              [0, pCy, pZ, hubR * 0.9],
+            ],
+            PAL.underCore
+          );
+        }
+
+        loft(TURTLE_SECTIONS, from, to, (x, y, z, v) => {
+          if (isShell) {
+            // Flatten bottom plastron cleanly at y = 2..5
+            if (y < 2) return null;
+            return shadeCarapace(x, y, z, v);
+          }
+          return shadeTurtleSkin(x, y, z, v);
+        });
+
+        // Serrated marginal scute rim flaring gently along carapace flanks
+        if (isShell) {
+          for (let z = from; z <= to; z += 4) {
+            const [, rx] = TURTLE_SECTIONS(z);
+            const edgeX = Math.round(rx);
+            for (const s of [-1, 1]) {
+              fillEllipsoid(point, s * edgeX, 6, z, 2.2, 1.8, 2.0, PAL.rimEdge);
+            }
+          }
+          // Grounded cream-ivory plastron keel resting solidly down to y = 0..2
+          for (let z = Math.max(-20, from); z <= Math.min(16, to); z++) {
+            for (let x = -14; x <= 14; x++) {
+              const r2 = (x / 14.5) ** 2 + (z / 21) ** 2;
+              if (r2 <= 1) {
+                point(x, 0, z, PAL.plastronMid);
+                point(x, 1, z, PAL.plastronLight);
+              }
+            }
+          }
+        }
+      }
+    );
+  }
+
+  // 2. HEAD: Hooked-beak sea turtle skull with vaulted chewing oral cavity (`oralSculpt.upper`) & dark glossy eyes
+  const headPlug = loftSocketPlug(TURTLE_SECTIONS, 33, -1, 0.4, 2);
+  part(
+    'head',
+    'neck_0',
+    [0, 12, 33],
+    [evenLo(-11), evenLo(4), evenLo(Math.min(28, headPlug.from))],
+    [11, 24, 54],
+    ({ point, loft }) => {
+      headPlug.draw(loft, PAL.underCore);
+      // Solid cranial throat housing behind jaw hinge
+      fillEllipsoid(point, 0, 11, 32, 9.0, 6.6, 6.4, PAL.throat);
+
+      loft(TURTLE_SECTIONS, 33, 52, (x, y, z, v, u, depth) => {
+        if (z >= jawHinge[2] && z <= 51) {
+          return mouth.upper(x, y, z, v, u, depth);
+        }
+        return z >= 45 ? PAL.beakHorn : shadeTurtleSkin(x, y, z, v);
+      });
+
+      mouth.dentition({ point }, true);
+
+      // Hooked sea-turtle keratin beak tip curving downward at z = 49..51
+      for (let x = -2; x <= 2; x++) {
+        point(x, 11, 52, PAL.beakHorn);
+        point(x, 10, 53, PAL.beakEdge);
+      }
+
+      // Glossy deep-sea turtle eyes with pale aqua glint
+      for (const s of [-1, 1]) {
+        fillEllipsoid(point, s * 6, 15, 40, 1.8, 1.8, 1.8, PAL.eyeRim);
+        point(s * 7, 15, 41, PAL.eyeDark);
+        point(s * 7, 16, 41, PAL.eyeGlint);
+      }
+    }
+  );
+
+  // 3. JAW: Independent hinged lower turtle beak mandible (`oralSculpt.lower` + condyle)
+  part(
+    'jaw',
+    'head',
+    jawHinge,
+    [evenLo(-10), evenLo(4), evenLo(29)],
+    [10, 16, 53],
+    ({ point, loft, rod }) => {
+      mouth.condyle({ rod });
+      loft(TURTLE_SECTIONS, jawHinge[2], 51, (x, y, z, v, u, depth) =>
+        mouth.lower(x, y, z, v, u, depth)
+      );
+      mouth.dentition({ point }, false);
+    }
+  );
+
+  // 4. LONG WING-LIKE TWO-SEGMENT FORE-FLIPPERS: flipper_FL/FR_inner -> flipper_FL/FR_tip
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'FL' : 'FR';
+    const shX = s * 18;
+    const midX = s * 34;
+    const tipX = s * 48;
+
+    part(
+      `flipper_${side}_inner`,
+      'torso',
+      [shX, 7, 14],
+      [evenLo(Math.min(shX, midX) - 5), 0, evenLo(4)],
+      [Math.max(shX, midX) + 5, 13, 24],
+      ({ point, rod }) => {
+        // Broad hydrofoil inner flipper blade
+        rod(
+          [
+            [shX, 7, 14, 4.4],
+            [s * 26, 6, 16, 3.8],
+            [midX, 5, 14, 3.4],
+          ],
+          shadeTurtleSkin
+        );
+        // Leading-edge hydrofoil camber scales & flattened blade
+        for (let i = 0; i <= 16; i++) {
+          const t = i / 16;
+          const bx = Math.round(shX + (midX - shX) * t);
+          const bz = Math.round(14 + Math.sin(t * Math.PI) * 3);
+          const chord = Math.round(5.5 - t * 1.2);
+          for (let dz = -chord; dz <= chord; dz++) {
+            const col = dz >= chord - 1 ? PAL.skinSpot : shadeTurtleSkin(bx, 5, bz + dz, 0);
+            point(bx, 5, bz + dz, col);
+            point(bx, 6, bz + dz, col);
+          }
+        }
+      }
+    );
+
+    part(
+      `flipper_${side}_tip`,
+      `flipper_${side}_inner`,
+      [midX, 5, 14],
+      [evenLo(Math.min(midX, tipX) - 4), 0, evenLo(0)],
+      [Math.max(midX, tipX) + 4, 10, 22],
+      ({ point, rod }) => {
+        // Swept-back tapering outer rowing wingtip with grounded leading pad at y = 0..2
+        rod(
+          [
+            [midX, 5, 14, 3.2],
+            [s * 41, 3, 10, 2.4],
+            [tipX, 1, 4, 1.4],
+          ],
+          (x, y, z) => (Math.abs(x) >= 44 ? PAL.flipperTip : shadeTurtleSkin(x, y, z, 0))
+        );
+        for (let i = 0; i <= 14; i++) {
+          const t = i / 14;
+          const bx = Math.round(midX + (tipX - midX) * t);
+          const by = Math.max(0, Math.round(4 - t * 4));
+          const bz = Math.round(14 - t * 10);
+          const chord = Math.max(1, Math.round(4.2 * (1 - t * 0.65)));
+          for (let dz = -chord; dz <= chord; dz++) {
+            point(bx, by, bz + dz, t > 0.7 ? PAL.flipperTip : shadeTurtleSkin(bx, by, bz + dz, 0));
+            point(bx, by + 1, bz + dz, shadeTurtleSkin(bx, by + 1, bz + dz, 0));
+          }
+        }
+        // Flat grounded contact patch at y = 0..1 under outer flipper elbow
+        for (let dz = -2; dz <= 2; dz++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            point(s * 42 + dx, 0, 9 + dz, PAL.skinBelly);
+            point(s * 42 + dx, 1, 9 + dz, PAL.skinDark);
+          }
+        }
+      }
+    );
+  }
+
+  // 5. RUDDER HIND-FLIPPERS: flipper_BL_base -> flipper_BL, flipper_BR_base -> flipper_BR
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'BL' : 'BR';
+    const hipX = s * 14;
+    const midX = s * 20;
+
+    part(
+      `flipper_${side}_base`,
+      'pelvis',
+      [hipX, 6, -24],
+      [evenLo(Math.min(hipX, midX) - 4), 0, evenLo(-30)],
+      [Math.max(hipX, midX) + 4, 10, -18],
+      ({ rod }) => {
+        rod(
+          [
+            [hipX, 6, -24, 3.4],
+            [midX, 5, -27, 2.8],
+          ],
+          shadeTurtleSkin
+        );
+      }
+    );
+
+    part(
+      `flipper_${side}`,
+      `flipper_${side}_base`,
+      [midX, 5, -27],
+      [evenLo(Math.min(midX, s * 28) - 4), 0, evenLo(-40)],
+      [Math.max(midX, s * 28) + 4, 9, -23],
+      ({ point, rod }) => {
+        // Broad paddle-shaped rudder hind flipper resting flush at y = 0..2
+        rod(
+          [
+            [midX, 5, -27, 2.8],
+            [s * 24, 3, -32, 2.4],
+            [s * 26, 1, -37, 1.8],
+          ],
+          shadeTurtleSkin
+        );
+        for (let z = -37; z <= -28; z++) {
+          for (let x = Math.min(s * 20, s * 27); x <= Math.max(s * 20, s * 27); x++) {
+            const dx = (x - s * 23.5) / 4.2;
+            const dz = (z - -32.5) / 5.2;
+            if (dx * dx + dz * dz <= 1) {
+              point(x, 0, z, PAL.skinBelly);
+              point(x, 1, z, shadeTurtleSkin(x, 1, z, 0));
+              point(x, 2, z, PAL.skinOlive);
+            }
+          }
+        }
+      }
+    );
+  }
+
+  return rigHandle.complete();
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function createInstance() {
+  return new NaturalFaunaSizeTierArchetypeBase({
+    id: ASSET_ID,
+    name: '远洋礁海龟',
+    nameEn: 'Pelagic Reef Turtle',
+    lore: '巡游于珊瑚礁与暖流外海的流线海龟，背甲覆满橄榄翠玉与琥珀玳瑁色六边形盾片，双翼前鳍舒展划水如飞，鹰钩喙专啄海绵与礁藻。',
+    icon: `icon_${ASSET_ID}`,
+    tags: ['fauna', 'wildlife', 'turtle', 'aquatic', 'reef', 'pelagic'],
+    sizeTier: 'medium_fauna',
+    bodySizeM: 1.5,
+    rigCategory: 'quadruped',
+    voxelSize: VOXEL_SIZE_M,
+    habitatMedium: 'aquatic',
+    dietType: 'omnivore',
+    buildRigFn() {
+      return buildVisual({
+        lodLevel: 0,
+        motionProfile: TURTLE_MOTION_PROFILE,
+        availableActions: TURTLE_AVAILABLE_ACTIONS,
+      });
+    },
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '远洋礁海龟',
+  nameEn: 'Pelagic Reef Turtle',
+  category: 'fauna',
+  baseClass: 'NaturalFaunaSizeTierArchetypeBase',
+  rigCategory: 'quadruped',
+  sizeTier: 'medium_fauna',
+  contractVersion: CONTRACT_VERSION,
+  voxelSizeMeters: VOXEL_SIZE_M,
+  tags: Object.freeze(['fauna', 'wildlife', 'turtle', 'aquatic', 'reef', 'pelagic']),
+  motionProfile: TURTLE_MOTION_PROFILE,
+  availableActions: TURTLE_AVAILABLE_ACTIONS,
+  createInstance,
+  buildVisual(ctx = {}) {
+    const handle = buildVisual(ctx);
+    if (ctx.scope?.onDispose) {
+      const dispose = handle.dispose.bind(handle);
+      const cancel = ctx.scope.onDispose(dispose);
+      handle.dispose = () => {
+        cancel?.();
+        dispose();
+      };
+    }
+    return handle;
+  },
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

@@ -25,6 +25,8 @@ import {
   computeMistfenMarketBounds,
 } from './mistfenMarketMesher.js';
 import { MASTER, upgradeMistfenMarketEntry } from './mastercraftPart1.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './at4_p2_c4_mf_furn_hundred_herb_drawer_cabinet.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -802,7 +804,7 @@ const REGISTRY_METHOD_BY_BASE = Object.freeze({
   IsekaiMonsterEcologyArchetypeBase: 'registerIsekaiMonsterEcology',
 });
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   craftTier: MASTER,
   packId: 'pack_c4_culture_mistfen_spore_alchemists_market',
@@ -856,5 +858,10 @@ export {
   MISTFEN_MARKET_MATERIALS,
   MISTFEN_POLITY_ID,
 };
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c4_mf_furn_hundred_herb_drawer_cabinet: Object.freeze({ mod: _p2Mod0, vs: 0.018, span: Object.freeze([104, 106, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.891, y: 0.0, z: -0.324 }), max: Object.freeze({ x: 0.891, y: 1.908, z: 0.324 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

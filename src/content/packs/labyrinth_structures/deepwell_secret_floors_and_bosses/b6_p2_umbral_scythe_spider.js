@@ -1,0 +1,620 @@
+/**
+ * @file src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/b6_p2_umbral_scythe_spider.js
+ * S5 Phase 2 (Wave P2F51 / Seat neon02) standalone V3.2 deepwell secret-floor arachnid module:
+ * `c9_dws_mon_umbral_scythe_spider` (pack_c9_deepwell_secret_floors_and_bosses).
+ *
+ * Umbral Web-Spinning Scythe Arachnid (large_beast subterranean ambush spider) V3.2 sculpt:
+ * - Low-slung flattened black-violet cephalothorax (`pelvis`, `torso`) and broad flattened
+ *   patterned abdomen (`abdomen_0`, `abdomen_1`) with plum-violet silk-gland belly, glowing
+ *   umbral-violet chevron runes, and triple web-spinning spinneret cones.
+ * - Armored spider head (`head`) featuring a cluster of 6 luminous violet-white eyes and
+ *   venomous upper/lower chelicerae fangs (`jaw`) sculpted via `OralSculpt` (`oral: mouth.meta`).
+ * - Pair of evolved inward-curved bone-scythe raptorial forelimbs (`arm_{L,R}_upper`,
+ *   `scythe_{L,R}`) with pale bone-silver curved blades and glowing violet venom edges.
+ * - Full 8-legged high-arched arachnid walking array (4 primary `motionFit` legs `FL/FR/BL/BR`
+ *   plus 2 pairs of mid-thorax spider legs `M1L/M1R`, `M2L/M2R`), all tarsal tips grounded flush at `y = 0`.
+ * - Calibrated `JointConstraints`, `motionFit` (`preset: 'heavy'`), dual LOD (`LOD0` / `LOD1`),
+ *   and dynamic bone-scythe slash + arachnid scuttle animation overlay.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ITEM_ID = 'c9_dws_mon_umbral_scythe_spider';
+export const PACK_ID = 'pack_c9_deepwell_secret_floors_and_bosses';
+export const VOXEL_SIZE_M = 0.036;
+
+export const availableActions = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'prowl',
+  'backstep',
+  'roar',
+  'attack',
+  'special',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_pounce',
+  'attack_charge',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+export const motionProfile = Object.freeze({
+  archetype: 'crustacean_arachnid',
+  idle: 'prowl',
+  strideHz: 1.85,
+  tailLag: 0.56,
+  sway: 0.12,
+  lateral: 0.036,
+  counter: 0.09,
+  crestLag: 0.36,
+  breathHz: 0.48,
+  breath: 0.011,
+  curiosity: 0.22,
+  jawOpen: 0.62,
+  windup: 0.32,
+  strike: 0.14,
+  recovery: 0.38,
+  availableActions,
+});
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+// High-arched arachnid tarsal tips: ankle pivots at y = 4 voxels, tips strictly flush at y = 0.
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'heavy',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE_M, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE_M, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE_M, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE_M, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const SPIDER_JOINT_LIMITS = Object.freeze({
+  pelvis: jointLimits('pelvis', false, { rx: [-0.12, 0.14], ry: [-0.18, 0.18], rz: [-0.12, 0.12], bend: 0.20 }),
+  torso: jointLimits('torso', false, { rx: [-0.14, 0.16], ry: [-0.20, 0.20], rz: [-0.12, 0.12], bend: 0.22 }),
+  head: jointLimits('head', false, { rx: [-0.24, 0.24], ry: [-0.30, 0.30], rz: [-0.16, 0.16], bend: 0.32 }),
+  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.64], ry: [-0.06, 0.06], rz: [-0.04, 0.04], bend: 0.64 }),
+  abdomen_0: jointLimits('abdomen_0', false, { rx: [-0.22, 0.26], ry: [-0.24, 0.24], rz: [-0.16, 0.16], bend: 0.28 }),
+  abdomen_1: jointLimits('abdomen_1', false, { rx: [-0.26, 0.28], ry: [-0.28, 0.28], rz: [-0.18, 0.18], bend: 0.32 }),
+  arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-0.72, 0.64], ry: [-0.56, 0.56], rz: [-0.42, 0.46], bend: 0.78 }),
+  scythe_L: jointLimits('scythe_L', false, { rx: [-0.62, 0.54], ry: [-0.52, 0.52], rz: [-0.36, 0.36], bend: 0.68 }),
+  arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-0.72, 0.64], ry: [-0.56, 0.56], rz: [-0.46, 0.42], bend: 0.78 }),
+  scythe_R: jointLimits('scythe_R', false, { rx: [-0.62, 0.54], ry: [-0.52, 0.52], rz: [-0.36, 0.36], bend: 0.68 }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.60, 0.60], ry: [-0.40, 0.40], rz: [-0.42, 0.46], bend: 0.66 }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.72, 0.42], ry: [-0.22, 0.22], rz: [-0.24, 0.24], bend: 0.74 }),
+  paw_FL: jointLimits('paw_FL', false, { rx: [-0.44, 0.44], ry: [-0.22, 0.22], rz: [-0.20, 0.20], bend: 0.48 }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.60, 0.60], ry: [-0.40, 0.40], rz: [-0.46, 0.42], bend: 0.66 }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.72, 0.42], ry: [-0.22, 0.22], rz: [-0.24, 0.24], bend: 0.74 }),
+  paw_FR: jointLimits('paw_FR', false, { rx: [-0.44, 0.44], ry: [-0.22, 0.22], rz: [-0.20, 0.20], bend: 0.48 }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.60, 0.60], ry: [-0.40, 0.40], rz: [-0.42, 0.46], bend: 0.66 }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.72, 0.42], ry: [-0.22, 0.22], rz: [-0.24, 0.24], bend: 0.74 }),
+  paw_BL: jointLimits('paw_BL', false, { rx: [-0.44, 0.44], ry: [-0.22, 0.22], rz: [-0.20, 0.20], bend: 0.48 }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.60, 0.60], ry: [-0.40, 0.40], rz: [-0.46, 0.42], bend: 0.66 }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.72, 0.42], ry: [-0.22, 0.22], rz: [-0.24, 0.24], bend: 0.74 }),
+  paw_BR: jointLimits('paw_BR', false, { rx: [-0.44, 0.44], ry: [-0.22, 0.22], rz: [-0.20, 0.20], bend: 0.48 }),
+  leg_M1L: jointLimits('leg_M1L', false, { rx: [-0.34, 0.34], ry: [-0.34, 0.34], rz: [-0.30, 0.36], bend: 0.40 }),
+  leg_M1R: jointLimits('leg_M1R', false, { rx: [-0.34, 0.34], ry: [-0.34, 0.34], rz: [-0.36, 0.30], bend: 0.40 }),
+  leg_M2L: jointLimits('leg_M2L', false, { rx: [-0.34, 0.34], ry: [-0.34, 0.34], rz: [-0.30, 0.36], bend: 0.40 }),
+  leg_M2R: jointLimits('leg_M2R', false, { rx: [-0.34, 0.34], ry: [-0.34, 0.34], rz: [-0.36, 0.30], bend: 0.40 }),
+});
+
+// MPAL_SHADOW_SPIDER exact palette from secretMonsterAndRelicSpecs.js.
+const PAL = Object.freeze({
+  UMBRAL_ABYSS: 0x1c1b24,
+  UMBRAL_DARK: 0x2b2938,
+  UMBRAL_MID: 0x3c394f,
+  UMBRAL_LIGHT: 0x504c69,
+  PLUM_DARK: 0x452d3d,
+  PLUM_MID: 0x613f56,
+  PLUM_LIGHT: 0x7d526e,
+  BONE_SILVER: 0x9fa8ba,
+  VIOLET_GLOW: 0x9d6eff,
+  VIOLET_PALE: 0xd4b8ff,
+  BONE_WHITE: 0xf2f5fa,
+  GUM: 0x452d3d,
+  PALATE: 0x1c1b24,
+  TONGUE: 0x9d6eff,
+});
+
+// Low-slung flattened spider silhouette: broad flat abdomen (z = -34..-4) -> narrow waist -> flat cephalothorax & chelicerae (z = 4..26).
+const SPIDER_PROFILE = axialProfile([
+  [-34, 12.6, 3.0, 2.2],
+  [-28, 13.0, 9.5, 4.4],
+  [-19, 13.2, 13.6, 5.4],
+  [-10, 12.8, 11.4, 4.8],
+  [-4, 12.0, 5.2, 3.4],
+  [2, 11.8, 4.8, 3.4],
+  [8, 12.0, 9.2, 4.6],
+  [14, 11.8, 9.4, 4.6],
+  [19, 11.4, 7.2, 4.0],
+  [23, 10.8, 4.6, 3.2],
+  [26, 10.4, 2.2, 2.0],
+]);
+
+function shadeUmbralSpider(x, y, z) {
+  const [cy, rx, ry] = SPIDER_PROFILE(z);
+  const nx = rx > 0.01 ? Math.abs(x) / rx : 0;
+  const ny = ry > 0.01 ? (y - cy) / ry : 0;
+  // Plum-violet silk-gland underside on abdomen
+  if (z < -4 && ny < -0.38) {
+    return Math.floor(z) % 3 === 0 ? PAL.PLUM_LIGHT : PAL.PLUM_MID;
+  }
+  // Glowing umbral-violet chevron runes along the flat dorsal abdomen
+  if (z < -6 && z > -30 && ny > 0.58) {
+    const chev = Math.abs(Math.abs(x) * 0.85 + ((z + 18) % 7) - 3.5);
+    if (chev < 1.1 && nx < 0.72) {
+      return nx < 0.25 ? PAL.VIOLET_PALE : PAL.VIOLET_GLOW;
+    }
+    if (nx < 0.30 && Math.abs(z + 18) < 2.2) {
+      return PAL.VIOLET_PALE;
+    }
+  }
+  if (ny > 0.55) {
+    return Math.floor(z + x) % 4 === 0 ? PAL.UMBRAL_LIGHT : PAL.UMBRAL_MID;
+  }
+  if (ny < -0.30) {
+    return PAL.PLUM_DARK;
+  }
+  return Math.floor(z) % 2 === 0 ? PAL.UMBRAL_DARK : PAL.UMBRAL_ABYSS;
+}
+
+function drawScytheArmUpper(draw, shoulder, elbow, side) {
+  draw.rod(
+    [
+      [shoulder[0], shoulder[1], shoulder[2], 2.6],
+      [(shoulder[0] + elbow[0]) * 0.5 + side * 1.4, (shoulder[1] + elbow[1]) * 0.5 + 1.6, (shoulder[2] + elbow[2]) * 0.5, 2.3],
+      [elbow[0], elbow[1], elbow[2], 2.2],
+    ],
+    PAL.UMBRAL_MID
+  );
+  // Plum-violet raptorial elbow spur
+  draw.point(Math.round(elbow[0] + side * 1.6), Math.round(elbow[1] + 1.4), Math.round(elbow[2]), PAL.VIOLET_GLOW);
+}
+
+function drawInwardBoneScythe(draw, elbow, side) {
+  // Evolved inward-curved bone-ivory scythe blade sweeping forward & hooking sharply inward
+  const ex = elbow[0];
+  const ey = elbow[1];
+  const ez = elbow[2];
+  // Armored dark forearm haft
+  draw.rod(
+    [
+      [ex, ey, ez, 2.2],
+      [ex + side * 1.8, ey - 1.2, ez + 5.0, 2.0],
+      [ex + side * 1.0, ey - 2.6, ez + 10.5, 1.8],
+    ],
+    PAL.UMBRAL_DARK
+  );
+  // Razor-sharp inward-curving bone scythe blade (outer bone spine + glowing violet inner cutting edge)
+  const bladePts = [
+    [ex + side * 1.0, ey - 2.6, ez + 10.5, 1.7],
+    [ex - side * 1.2, ey - 3.6, ez + 16.5, 1.45],
+    [ex - side * 5.8, ey - 4.4, ez + 20.8, 1.1],
+    [ex - side * 10.8, ey - 4.8, ez + 21.6, 0.72],
+    [ex - side * 13.6, ey - 5.0, ez + 19.6, 0.45],
+  ];
+  draw.rod(bladePts, (x, y, z) => (z > ez + 18.0 ? PAL.BONE_WHITE : PAL.BONE_SILVER));
+  // Inner serrated glowing violet-white cutting edge
+  draw.rod(
+    [
+      [ex - side * 0.2, ey - 3.2, ez + 12.2, 0.85],
+      [ex - side * 4.5, ey - 4.0, ez + 17.8, 0.75],
+      [ex - side * 9.5, ey - 4.5, ez + 19.2, 0.55],
+    ],
+    PAL.VIOLET_GLOW
+  );
+  draw.point(Math.round(ex - side * 14.0), Math.round(ey - 5.0), Math.round(ez + 19.2), PAL.BONE_WHITE);
+}
+
+function drawSpiderLegUpper(draw, hip, knee) {
+  draw.rod(
+    [
+      [hip[0], hip[1], hip[2], 2.0],
+      [(hip[0] + knee[0]) * 0.5, (hip[1] + knee[1]) * 0.5 + 1.5, (hip[2] + knee[2]) * 0.5, 1.7],
+      [knee[0], knee[1], knee[2], 1.5],
+    ],
+    PAL.UMBRAL_DARK
+  );
+  draw.point(Math.round(knee[0]), Math.round(knee[1] + 1.4), Math.round(knee[2]), PAL.VIOLET_GLOW);
+}
+
+function drawSpiderLegLower(draw, knee, ankle) {
+  draw.rod(
+    [
+      [knee[0], knee[1], knee[2], 1.45],
+      [(knee[0] + ankle[0]) * 0.5, (knee[1] + ankle[1]) * 0.5, (knee[2] + ankle[2]) * 0.5, 1.2],
+      [ankle[0], ankle[1], ankle[2], 1.0],
+    ],
+    PAL.UMBRAL_MID
+  );
+}
+
+function drawSpiderTarsus(draw, ankle, side) {
+  const ax = ankle[0];
+  const az = ankle[2];
+  draw.rod(
+    [
+      [ax, 4.0, az, 0.95],
+      [ax + side * 1.2, 2.0, az, 0.78],
+      [ax + side * 2.0, 0.5, az, 0.55],
+    ],
+    PAL.UMBRAL_ABYSS
+  );
+  draw.point(Math.round(ax + side * 2.1), 0, Math.round(az), PAL.BONE_SILVER);
+}
+
+function drawMidSpiderLeg(draw, hip, knee, foot, side) {
+  drawSpiderLegUpper(draw, hip, knee);
+  drawSpiderLegLower(draw, knee, [foot[0] - side * 1.8, 4.0, foot[2]]);
+  drawSpiderTarsus(draw, [foot[0] - side * 1.8, 4.0, foot[2]], side);
+}
+
+export function buildVisual(ctx = {}) {
+  const hinge = [0, 10.2, 19];
+  const mouth = oralSculpt(SPIDER_PROFILE, {
+    hinge,
+    lip: (z) => 10.5 - Math.max(0, z - 19) * 0.08,
+    tip: 25.5,
+    baleen: false,
+    skin: shadeUmbralSpider,
+    gum: PAL.GUM,
+    palate: PAL.PALATE,
+    tongue: PAL.TONGUE,
+  });
+
+  const plugTorso = loftSocketPlug(SPIDER_PROFILE, 4, -1, 0.34, 3);
+  const plugHead = loftSocketPlug(SPIDER_PROFILE, 18, -1, 0.36, 3);
+  const plugAbd0 = loftSocketPlug(SPIDER_PROFILE, -4, 1, 0.36, 3);
+  const plugAbd1 = loftSocketPlug(SPIDER_PROFILE, -19, 1, 0.36, 3);
+
+  const model = rig(ITEM_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
+    oral: mouth.meta,
+    limits: SPIDER_JOINT_LIMITS,
+    motionProfile,
+    motionFit,
+    availableActions,
+    lodStep: 2,
+  });
+
+  const part = sculptor(model);
+
+  // --- PEDICEL WAIST & FLATTENED CEPHALOTHORAX (pelvis -> torso) ---
+  part('pelvis', 'root', [0, 12.0, -1], [-8, 7, -7], [8, 17, 7], (draw) => {
+    draw.loft(SPIDER_PROFILE, -4, 4, shadeUmbralSpider);
+  });
+
+  part('torso', 'pelvis', [0, 12.0, 4], [-12, 6, 1], [12, 19, 21], (draw) => {
+    plugTorso.draw(draw.loft, PAL.UMBRAL_ABYSS);
+    draw.loft(SPIDER_PROFILE, 4, 18, shadeUmbralSpider);
+    // Low dorsal chitin ridge & violet-glowing carapace seams
+    draw.rod(
+      [
+        [0, 16.4, 7.0, 1.3],
+        [0, 16.6, 13.0, 1.2],
+        [0, 15.8, 17.5, 0.9],
+      ],
+      PAL.UMBRAL_LIGHT
+    );
+    for (const side of [-1, 1]) {
+      draw.point(side * 5, 16, 11, PAL.VIOLET_GLOW);
+      draw.point(side * 6, 15, 15, PAL.VIOLET_GLOW);
+    }
+  });
+
+  // --- CLUSTERED LUMINOUS EYES & VENOMOUS CHELICERAE (head, jaw) ---
+  part('head', 'torso', [0, 11.4, 18], [-9, 6, 15], [9, 18, 28], (draw) => {
+    plugHead.draw(draw.loft, PAL.UMBRAL_ABYSS);
+    draw.loft(SPIDER_PROFILE, 18, 26, mouth.upper);
+    mouth.dentition(draw, true);
+    mouth.condyle(draw);
+    // Cluster of 6 glowing umbral-violet spider eyes across the front brow
+    draw.point(2, 14, 24, PAL.VIOLET_PALE);
+    draw.point(-2, 14, 24, PAL.VIOLET_PALE);
+    draw.point(2, 14, 25, PAL.BONE_WHITE);
+    draw.point(-2, 14, 25, PAL.BONE_WHITE);
+    draw.point(4, 13, 23, PAL.VIOLET_GLOW);
+    draw.point(-4, 13, 23, PAL.VIOLET_GLOW);
+    draw.point(5, 14, 21, PAL.VIOLET_GLOW);
+    draw.point(-5, 14, 21, PAL.VIOLET_GLOW);
+    // Curved bone-white venomous chelicerae fangs
+    for (const side of [-1, 1]) {
+      draw.rod(
+        [
+          [side * 2.8, 10.6, 24.5, 1.1],
+          [side * 2.4, 8.6, 26.2, 0.8],
+          [side * 1.6, 7.2, 26.6, 0.45],
+        ],
+        PAL.BONE_WHITE
+      );
+    }
+  });
+
+  part('jaw', 'head', hinge, [-6, 6, 18], [6, 13, 27], (draw) => {
+    draw.loft(SPIDER_PROFILE, 19, 26, mouth.lower);
+    mouth.dentition(draw, false);
+  });
+
+  // --- BROAD FLATTENED PATTERNED ABDOMEN & WEB SPINNERETS (abdomen_0 -> abdomen_1) ---
+  part('abdomen_0', 'pelvis', [0, 12.6, -4], [-16, 6, -22], [16, 21, 0], (draw) => {
+    plugAbd0.draw(draw.loft, PAL.UMBRAL_ABYSS);
+    draw.loft(SPIDER_PROFILE, -19, -4, shadeUmbralSpider);
+    // Lateral armored chitin flange spurs on flat abdomen
+    for (const side of [-1, 1]) {
+      draw.rod(
+        [
+          [side * 12.6, 13.0, -14.0, 1.4],
+          [side * 15.2, 13.4, -17.5, 0.8],
+        ],
+        PAL.PLUM_MID
+      );
+    }
+  });
+
+  part('abdomen_1', 'abdomen_0', [0, 13.0, -19], [-15, 7, -39], [15, 20, -15], (draw) => {
+    plugAbd1.draw(draw.loft, PAL.UMBRAL_ABYSS);
+    draw.loft(SPIDER_PROFILE, -34, -19, shadeUmbralSpider);
+    // Triple web-spinning spinneret cones + glowing silk-gland tips
+    const spinnerets = [
+      [0, 12.4, -34.0, 0, 12.0, -37.8],
+      [2.8, 12.2, -33.2, 4.4, 11.6, -37.0],
+      [-2.8, 12.2, -33.2, -4.4, 11.6, -37.0],
+    ];
+    for (const [x0, y0, z0, x1, y1, z1] of spinnerets) {
+      draw.rod(
+        [
+          [x0, y0, z0, 1.3],
+          [x1, y1, z1, 0.65],
+        ],
+        PAL.PLUM_LIGHT
+      );
+      draw.point(Math.round(x1), Math.round(y1), Math.round(z1 - 0.5), PAL.VIOLET_PALE);
+    }
+  });
+
+  // --- EVOLVED INWARD-CURVED BONE-SCYTHE FORELIMBS (arm_{L,R}_upper -> scythe_{L,R}) ---
+  for (const sc of [
+    { suffix: 'L', side: 1 },
+    { suffix: 'R', side: -1 },
+  ]) {
+    const s = sc.side;
+    const sh = [s * 8.4, 12.4, 15.5];
+    const el = [s * 14.5, 14.2, 23.0];
+    part(
+      `arm_${sc.suffix}_upper`,
+      'torso',
+      sh,
+      [Math.min(sh[0], el[0]) - 4, 8, 12],
+      [Math.max(sh[0], el[0]) + 4, 19, 27],
+      (draw) => {
+        drawScytheArmUpper(draw, sh, el, s);
+      }
+    );
+    part(
+      `scythe_${sc.suffix}`,
+      `arm_${sc.suffix}_upper`,
+      el,
+      [Math.min(el[0], el[0] - s * 15) - 3, 6, 20],
+      [Math.max(el[0], el[0] - s * 15) + 4, 18, 47],
+      (draw) => {
+        drawInwardBoneScythe(draw, el, s);
+      }
+    );
+  }
+
+  // --- FOUR PRIMARY MOTIONFIT ARACHNID WALKING LEGS (FL, FR, BL, BR) ---
+  const primaryLegs = [
+    { id: 'FL', parent: 'torso', side: 1, hip: [8.6, 11.6, 13.5], knee: [19.5, 20.4, 18.5], ankle: [25.0, 4, 21.5] },
+    { id: 'FR', parent: 'torso', side: -1, hip: [-8.6, 11.6, 13.5], knee: [-19.5, 20.4, 18.5], ankle: [-25.0, 4, 21.5] },
+    { id: 'BL', parent: 'torso', side: 1, hip: [7.8, 11.4, 5.5], knee: [18.8, 19.6, -5.0], ankle: [24.2, 4, -12.0] },
+    { id: 'BR', parent: 'torso', side: -1, hip: [-7.8, 11.4, 5.5], knee: [-18.8, 19.6, -5.0], ankle: [-24.2, 4, -12.0] },
+  ];
+
+  for (const l of primaryLegs) {
+    const xMin = Math.floor(Math.min(l.hip[0], l.knee[0], l.ankle[0]) - 5);
+    const xMax = Math.ceil(Math.max(l.hip[0], l.knee[0], l.ankle[0]) + 5);
+    const zMin = Math.floor(Math.min(l.hip[2], l.knee[2], l.ankle[2]) - 5);
+    const zMax = Math.ceil(Math.max(l.hip[2], l.knee[2], l.ankle[2]) + 5);
+
+    part(`leg_${l.id}_upper`, l.parent, l.hip, [xMin, 8, zMin], [xMax, 24, zMax], (draw) => {
+      drawSpiderLegUpper(draw, l.hip, l.knee);
+    });
+    part(`leg_${l.id}_lower`, `leg_${l.id}_upper`, l.knee, [xMin, 2, zMin], [xMax, 23, zMax], (draw) => {
+      drawSpiderLegLower(draw, l.knee, l.ankle);
+    });
+    part(`paw_${l.id}`, `leg_${l.id}_lower`, l.ankle, [xMin, 0, zMin], [xMax, 7, zMax], (draw) => {
+      drawSpiderTarsus(draw, l.ankle, l.side);
+    });
+  }
+
+  // --- TWO PAIRS OF MID-THORAX HIGH-ARCHED SPIDER LEGS (M1L/R, M2L/R) ---
+  const midLegs = [
+    { name: 'leg_M1L', parent: 'torso', side: 1, hip: [9.0, 11.6, 10.5], knee: [21.0, 21.0, 10.0], foot: [28.4, 0, 9.5] },
+    { name: 'leg_M1R', parent: 'torso', side: -1, hip: [-9.0, 11.6, 10.5], knee: [-21.0, 21.0, 10.0], foot: [-28.4, 0, 9.5] },
+    { name: 'leg_M2L', parent: 'torso', side: 1, hip: [8.4, 11.5, 7.8], knee: [20.4, 20.4, 1.8], foot: [27.6, 0, -2.0] },
+    { name: 'leg_M2R', parent: 'torso', side: -1, hip: [-8.4, 11.5, 7.8], knee: [-20.4, 20.4, 1.8], foot: [-27.6, 0, -2.0] },
+  ];
+
+  for (const ml of midLegs) {
+    const xMin = Math.floor(Math.min(ml.hip[0], ml.knee[0], ml.foot[0]) - 4);
+    const xMax = Math.ceil(Math.max(ml.hip[0], ml.knee[0], ml.foot[0]) + 4);
+    const zMin = Math.floor(Math.min(ml.hip[2], ml.knee[2], ml.foot[2]) - 4);
+    const zMax = Math.ceil(Math.max(ml.hip[2], ml.knee[2], ml.foot[2]) + 4);
+    part(ml.name, ml.parent, ml.hip, [xMin, 0, zMin], [xMax, 24, zMax], (draw) => {
+      drawMidSpiderLeg(draw, ml.hip, ml.knee, ml.foot, ml.side);
+    });
+  }
+
+  const handle = model.complete();
+  handle.availableActions = availableActions;
+  handle.groundOffsetY = 0;
+
+  // Dynamic bone-scythe slash, web-abdomen pulse & alternating arachnid leg scuttle overlay.
+  const baseAnimate = handle.animate.bind(handle);
+  handle.animate = (timeSec, action = 'idle', dtSec = 1 / 60) => {
+    baseAnimate(timeSec, action, dtSec);
+    const j = handle.joints;
+    if (!j?.scythe_L || !j?.scythe_R) return;
+
+    const isAttack =
+      action === 'attack' ||
+      action === 'attack_claw_l' ||
+      action === 'attack_claw_r' ||
+      action === 'attack_pounce' ||
+      action === 'special' ||
+      action === 'roar';
+    const isMoving = action === 'walk' || action === 'run' || action === 'prowl';
+    const isSleep = action === 'sleep' || action === 'death';
+
+    if (isSleep) {
+      j.arm_L_upper.rotation.x = 0.25;
+      j.arm_R_upper.rotation.x = 0.25;
+      j.scythe_L.rotation.y = 0.22;
+      j.scythe_R.rotation.y = -0.22;
+    } else if (isAttack) {
+      const slashL = Math.sin(timeSec * 8.5);
+      const slashR = Math.cos(timeSec * 8.5);
+      j.arm_L_upper.rotation.x = -0.30 + slashL * 0.28;
+      j.arm_R_upper.rotation.x = -0.30 + slashR * 0.28;
+      j.scythe_L.rotation.y = -0.22 - Math.abs(slashL) * 0.28;
+      j.scythe_R.rotation.y = 0.22 + Math.abs(slashR) * 0.28;
+    } else {
+      const sway = Math.sin(timeSec * 2.6) * 0.08;
+      j.arm_L_upper.rotation.x = -0.08 + sway;
+      j.arm_R_upper.rotation.x = -0.08 - sway;
+      j.scythe_L.rotation.y = -0.06 + sway * 0.5;
+      j.scythe_R.rotation.y = 0.06 - sway * 0.5;
+    }
+
+    if (j.abdomen_0 && j.abdomen_1) {
+      const pulse = Math.sin(timeSec * (isAttack ? 5.0 : 1.8)) * 0.06;
+      j.abdomen_0.rotation.x = pulse;
+      j.abdomen_1.rotation.x = pulse * 1.2;
+    }
+
+    if (j.leg_M1L && j.leg_M1R && j.leg_M2L && j.leg_M2R) {
+      const amp = isMoving ? 0.24 : isAttack ? 0.12 : 0.03;
+      const spd = action === 'run' ? 11.5 : 7.0;
+      const s1 = Math.sin(timeSec * spd) * amp;
+      const s2 = Math.sin(timeSec * spd + Math.PI) * amp;
+      j.leg_M1L.rotation.y = s1;
+      j.leg_M1R.rotation.y = -s2;
+      j.leg_M2L.rotation.y = s2;
+      j.leg_M2R.rotation.y = -s1;
+    }
+  };
+
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    ctx.scope.onDispose(() => dispose());
+  }
+
+  return handle;
+}
+
+export function build(opts = {}) {
+  return buildVisual(opts);
+}
+
+export class UmbralScytheSpiderAsset extends IsekaiMonsterEcologyArchetypeBase {
+  constructor() {
+    super({
+      id: ITEM_ID,
+      packId: PACK_ID,
+      name: '幽影织网镰蛛',
+      nameEn: 'Umbral Web-Spinning Scythe Arachnid',
+      lore: '隐匿于侧井拱顶死角的扁腹黑紫巨蛛，前肢进化成内弯骨镰，善拉设极细吸光韧丝绊锁疾行探险者。',
+      ecosystemBiome: 'deepwell_vault_shadow',
+      threatTier: 'B',
+      rigCategory: 'arachnid_weaver',
+      sizeTier: 'large_beast',
+      voxelSizeMeters: VOXEL_SIZE_M,
+      dietCategory: 'carnivore',
+      trophicTier: 4,
+      circadianHabit: 'subterranean_aseasonal',
+      weaknessTag: 'fire_slashing',
+      rarityTier: 3,
+      climateTags: ['subterranean', 'umbral_vault'],
+      tags: ['labyrinth_structures', 'c9_secret_monster', 'scythe_spider', 'silk_trap'],
+      availableActions,
+      motionProfile,
+      motionFit,
+      surfaceCraftTier: MASTER,
+      contractVersion: CONTRACT_VERSION,
+      canonicalUnits: CANONICAL_UNITS,
+      canonicalCoordinates: CANONICAL_COORDINATES,
+    });
+  }
+
+  buildVisual(opts = {}) {
+    return buildVisual(opts);
+  }
+}
+
+export function createInstance() {
+  return new UmbralScytheSpiderAsset();
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ITEM_ID,
+  packId: PACK_ID,
+  name: '幽影织网镰蛛',
+  nameEn: 'Umbral Web-Spinning Scythe Arachnid',
+  domain: 'labyrinth_structures',
+  ecosystemBiome: 'deepwell_vault_shadow',
+  threatTier: 'B',
+  rigCategory: 'arachnid_weaver',
+  sizeTier: 'large_beast',
+  voxelSizeMeters: VOXEL_SIZE_M,
+  availableActions,
+  motionProfile,
+  motionFit,
+  buildVisual,
+  build,
+  createInstance,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

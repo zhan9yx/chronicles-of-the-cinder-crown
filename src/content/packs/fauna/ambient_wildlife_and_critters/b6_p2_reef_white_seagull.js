@@ -1,0 +1,693 @@
+/**
+ * @file src/content/packs/fauna/ambient_wildlife_and_critters/b6_p2_reef_white_seagull.js
+ * S5_PHASE2 Wave P2F21 Seat neon04:
+ * `c10_amb_reef_white_seagull` (packId: `pack_c10_ambient_wildlife_and_critters`)
+ * 礁岸白海鸥 / Rocky Coast White Seagull.
+ *
+ * Creature V3.2 upgrades:
+ * - Unified axial body loft (`axialProfile` + `sculptor` + `loftSocketPlug`) from broad
+ *   square white tail (`tail_0`) through streamlined coastal body, upright white neck (`neck_0`),
+ *   and crisp snow-white gull head (`head`).
+ * - Hooked golden-yellow gull bill with iconic crimson gonys spot on the lower mandible,
+ *   articulated via `oralSculpt` (`oral: mouth.meta`, `mouth.upper`, `mouth.lower`, `mouth.condyle`).
+ * - Mandatory 4-segment folded long-span gull wings (`wing_{L,R}_{shoulder,inner,wrist,tip}`)
+ *   with silver-grey mantle/coverts, crisp white trailing edge, and jet-black primary wingtips
+ *   punctuated by bright white primary mirrors.
+ * - Golden-yellow webbed feet (`foot_L`, `foot_R`) strictly flush at `y = 0` on both LOD0 and
+ *   LOD1, paired with `JointConstraints` (`jointLimits`) and bipedal `motionFit`
+ *   (`preset: 'humanoid'`, L/R contacts + `muzzle` bill anchor).
+ */
+
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+
+export const ASSET_ID = 'c10_amb_reef_white_seagull';
+export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
+const VOXEL_SIZE_M = 0.0095; // 9.5mm per voxel (~0.40m tall coastal gull, ~0.72m wingspan)
+
+const evenLo = (v) => Math.floor(v / 2) * 2;
+
+/* ============================================================================
+ * 1. Coastal Gull Palette (Snow White, Silver-Grey Mantle, Black Tips, Gold Bill)
+ * ========================================================================== */
+
+const PAL = Object.freeze({
+  whiteSnow: paint('feather', 0xf6f9fc),
+  whitePearl: paint('feather', 0xe8edf3),
+  whiteShade: paint('feather', 0xd2dae3),
+  underCore: paint('feather', 0xdbe2ea),
+  mantleSilver: paint('feather', 0x8e9cae),
+  mantleLight: paint('feather', 0xa2afc0),
+  mantleShade: paint('feather', 0x768496),
+  wingtipBlack: paint('feather', 0x20252e),
+  wingtipSlate: paint('feather', 0x313845),
+  billYellow: paint('ashlar', 0xf0b530),
+  billGold: paint('ashlar', 0xdc9c1f),
+  billSpotRed: paint('glaze', 0xd92b26),
+  eyeIris: 0xf4df7a,
+  eyePupil: 0x101318,
+  eyeRingRed: 0xc94238,
+  throat: 0x59262d,
+  gum: 0xa1545f,
+  palate: 0xb66570,
+  tongue: 0xd17984,
+  footYellow: paint('scale', 0xe8a72a),
+  footWeb: paint('scale', 0xd4911d),
+  footLight: paint('scale', 0xf3bc48),
+  clawDark: paint('ashlar', 0x2a2724),
+});
+
+/* ============================================================================
+ * 2. Motion Profile, Joint Limits, Bipedal Contact Fit & Action Contracts
+ * ========================================================================== */
+
+export const SEAGULL_MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'guard',
+  strideHz: 2.15,
+  sway: 0.056,
+  lateral: 0.015,
+  counter: 0.048,
+  wingLag: 0.58,
+  wingAsymmetry: 0.08,
+  glideRatio: 0.68,
+  tailLag: 0.58,
+  crestLag: 0.26,
+  curiosity: 0.27,
+  breathHz: 0.62,
+  breath: 0.008,
+  windup: 0.3,
+  strike: 0.15,
+  recovery: 0.36,
+});
+
+export const SEAGULL_AVAILABLE_ACTIONS = Object.freeze([
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'land',
+  'attack_bite',
+  'attack_wing_gust',
+  'backstep',
+  'graze',
+  'hit_flinch',
+  'sleep',
+  'death',
+]);
+
+export const SEAGULL_JOINT_LIMITS = Object.freeze({
+  neck_0: jointLimits('neck_0', false, { rx: [-0.46, 0.58], ry: [-0.72, 0.72], rz: [-0.3, 0.3] }),
+  head: jointLimits('head', false, { rx: [-0.45, 0.55], ry: [-0.68, 0.68], rz: [-0.28, 0.28] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.42, 0.42], ry: [-0.52, 0.52], rz: [-1.15, 0.95] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.42, 0.42], ry: [-0.52, 0.52], rz: [-0.95, 1.15] }),
+});
+
+// Streamlined coastal seagull axial profile [z, centreY, rx, ry] from square white tail (-26) to hooked bill (+33)
+const SEAGULL_SECTIONS = axialProfile([
+  [-26, 17.5, 4.4, 1.1],
+  [-21, 17.2, 4.8, 1.4],
+  [-16, 17.2, 4.6, 2.5],
+  [-10, 17.8, 6.2, 5.2],
+  [-3, 19.2, 7.6, 6.8],
+  [4, 21.0, 7.8, 7.2],
+  [10, 24.4, 5.8, 5.6],
+  [13, 29.0, 4.5, 4.4],
+  [15, 33.8, 5.1, 4.9],
+  [19, 35.6, 5.4, 5.1],
+  [22, 35.4, 4.3, 4.1],
+  [25, 35.2, 2.9, 3.1],
+  [29, 35.0, 2.0, 2.3],
+  [32, 35.0, 1.3, 1.5],
+  [33, 35.0, 1.0, 1.1],
+]);
+
+const FIT_FRAME = Object.freeze({
+  up: Object.freeze([0, 1, 0]),
+  forward: Object.freeze([0, 0, 1]),
+});
+
+export const SEAGULL_MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE_M, 0.015]),
+      ...FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE_M, 0.015]),
+      ...FIT_FRAME,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, 0.0, 0.16]),
+      ...FIT_FRAME,
+    }),
+  ]),
+});
+
+/* ============================================================================
+ * 3. Coastal Gull Plumage & Bill Shaders
+ * ========================================================================== */
+
+function shadeSeagullBody(x, y, z, v) {
+  // Crisp snow-white chest, belly, neck, and lower flanks
+  if (z >= 9 || v < 0.05) {
+    return (Math.abs(x + y) % 5 === 0) ? PAL.whitePearl : PAL.whiteSnow;
+  }
+  // Smooth silver-grey gull mantle over back and upper scapulars
+  if (z >= -13 && z <= 8 && v >= 0.22) {
+    if (Math.abs(x + z) % 5 === 0) return PAL.mantleLight;
+    if (v >= 0.65) return PAL.mantleSilver;
+    return PAL.mantleShade;
+  }
+  return v >= 0.05 ? PAL.whitePearl : PAL.whiteSnow;
+}
+
+function shadeSeagullHead(x, y, z) {
+  // Golden-yellow hooked gull bill with crimson gonys spot on lower bill tip
+  if (z >= 23) {
+    if (y <= 35 && z >= 28 && z <= 31) return PAL.billSpotRed;
+    if (z >= 31) return PAL.billGold;
+    return y >= 36 ? PAL.billYellow : PAL.billGold;
+  }
+  // Crisp snow-white head & crown
+  return (Math.abs(x + y + z) % 6 === 0) ? PAL.whitePearl : PAL.whiteSnow;
+}
+
+function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
+  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
+  for (let z = Math.floor(cz - rz); z <= Math.ceil(cz + rz); z++) {
+    const dz = (z - cz) / rz;
+    for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+      const dy = (y - cy) / ry;
+      for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+        const dx = (x - cx) / rx;
+        if (dx * dx + dy * dy + dz * dz <= 1) {
+          const c = fn(x, y, z);
+          if (c != null) point(x, y, z, c);
+        }
+      }
+    }
+  }
+}
+
+/* ============================================================================
+ * 4. Metadata, Bounds, Colliders, Budget & Icon Recipe
+ * ========================================================================== */
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.37, y: 0.0, z: -0.27 }),
+  max: Object.freeze({ x: 0.37, y: 0.42, z: 0.34 }),
+});
+
+const COLLIDERS = Object.freeze([
+  Object.freeze({
+    kind: 'capsule',
+    name: 'seagull_body',
+    center: Object.freeze({ x: 0, y: 0.2, z: 0.03 }),
+    radius: 0.11,
+    height: 0.36,
+  }),
+]);
+
+const BUDGET = Object.freeze({
+  maxVertices: 52000,
+  maxTriangles: 30000,
+  maxDrawCalls: 4,
+  lodLevels: 2,
+});
+
+const ICON_RECIPE = Object.freeze({
+  recipeId: `icon_${ASSET_ID}`,
+  category: 'fauna',
+  palette: Object.freeze(['#f6f9fc', '#8e9cae', '#20252e', '#f0b530']),
+  silhouette: 'avian_coastal_seagull',
+});
+
+const CREATURE_META = Object.freeze({
+  ecologicalGroup: 'plaza_coast_wetland',
+  polityId: 'kingdom_greyharbor_south',
+  sizeTier: 'small_fauna',
+  bodySizeM: 0.52,
+  rigCategory: 'avian',
+  habitatMedium: 'arboreal_avian',
+  dietType: 'predator',
+  familyId: 'fam_c10_coastal_seabird',
+  biomeTags: Object.freeze(['rocky_coast', 'harbor_wharf']),
+  climateTags: Object.freeze(['maritime', 'windy']),
+});
+
+/* ============================================================================
+ * 5. Primary Voxel V3.2 Builder (`buildVisual` & `build`)
+ * ========================================================================== */
+
+export function buildVisual(ctx = {}) {
+  const jawHinge = [0, 34, 15];
+  const mouth = oralSculpt(SEAGULL_SECTIONS, {
+    hinge: jawHinge,
+    lip: () => 35,
+    tip: 32,
+    baleen: false,
+    skin: shadeSeagullHead,
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
+    lodStep: 2,
+    oral: mouth.meta,
+    limits: SEAGULL_JOINT_LIMITS,
+    motionFit: ctx.motionFit ?? SEAGULL_MOTION_FIT,
+    motionProfile: ctx.motionProfile ?? SEAGULL_MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? SEAGULL_AVAILABLE_ACTIONS,
+    solve(n, t, clip) {
+      const isFly =
+        clip === 'fly' ||
+        clip === 'fly_flap' ||
+        clip === 'takeoff' ||
+        clip === 'attack_wing_gust';
+      const isGlide = clip === 'fly_glide';
+      const isCall = clip === 'special' || clip === 'attack_bite' || clip === 'attack';
+
+      // Long-span 4-segment coastal gull wingbeat & soaring dihedral
+      if (n.name.startsWith('wing_')) {
+        const s = n.side;
+        const beat = isFly
+          ? Math.sin(t * 7.8)
+          : isGlide
+            ? 0.05 * Math.sin(t * 1.6)
+            : 0.03 * Math.sin(t * 2.0);
+        if (n.name.endsWith('_shoulder')) {
+          n.rotation.z = s * (isFly ? 0.56 * beat : isGlide ? 0.16 : -0.14 + 0.03 * beat);
+        } else if (n.name.endsWith('_inner')) {
+          n.rotation.z = s * (isFly ? 0.44 * Math.sin(t * 7.8 - 0.52) : isGlide ? -0.06 : 0);
+        } else if (n.name.endsWith('_wrist')) {
+          n.rotation.z = s * (isFly ? 0.38 * Math.sin(t * 7.8 - 1.04) : isGlide ? -0.12 : 0);
+        } else if (n.name.endsWith('_tip')) {
+          n.rotation.z = s * (isFly ? 0.32 * Math.sin(t * 7.8 - 1.56) : isGlide ? -0.08 : 0);
+        }
+      }
+
+      // Coastal seagull head-toss squawk on special / bite
+      if (isCall && n.name === 'neck_0') {
+        n.rotation.x = -0.22 + 0.1 * Math.sin(t * 6.0);
+      }
+      if (isCall && n.name === 'head') {
+        n.rotation.x = -0.18 + 0.12 * Math.sin(t * 6.0);
+      }
+      if (isCall && n.name === 'jaw') {
+        n.rotation.x = 0.28 * Math.max(0, Math.sin(t * 6.0));
+      }
+      if (n.name === 'tail_0') {
+        n.rotation.x = isGlide ? 0.06 : 0.04 * Math.sin(t * 2.2);
+      }
+    },
+  });
+
+  const part = sculptor(rigHandle);
+
+  // --------------------------------------------------------------------------
+  // 1. AXIAL BODY CHAIN: tail_0 <- pelvis -> torso -> neck_0
+  // --------------------------------------------------------------------------
+  const axialSpecs = [
+    { name: 'pelvis', parent: 'root', pivot: -9, from: -16, to: -3, plugDir: 0 },
+    { name: 'tail_0', parent: 'pelvis', pivot: -16, from: -26, to: -16, plugDir: 1, isTail: true },
+    { name: 'torso', parent: 'pelvis', pivot: -3, from: -3, to: 10, plugDir: -1 },
+    { name: 'neck_0', parent: 'torso', pivot: 10, from: 10, to: 15, plugDir: -1 },
+  ];
+
+  for (const { name, parent, pivot, from, to, plugDir, isTail } of axialSpecs) {
+    const plug = plugDir !== 0 ? loftSocketPlug(SEAGULL_SECTIONS, pivot, plugDir, 0.36, 2) : null;
+    const zLo = evenLo(Math.min(from, plug ? plug.from : from) - 2);
+    const zHi = Math.max(to, plug ? plug.to : to) + 2;
+    const [py] = SEAGULL_SECTIONS(pivot);
+
+    part(
+      name,
+      parent,
+      [0, Math.round(py), pivot],
+      [evenLo(-12), evenLo(10), zLo],
+      [12, 40, zHi],
+      ({ loft, rod }) => {
+        plug?.draw(loft, PAL.underCore);
+        if (parent !== 'root') {
+          const [cy, w, h] = SEAGULL_SECTIONS(pivot);
+          const hubR = Math.max(2.0, Math.min(w, h) - 0.8);
+          const dir = isTail ? 1 : -1;
+          const pZ = Math.max(-26, Math.min(33, pivot + dir * 3));
+          const [pCy] = SEAGULL_SECTIONS(pZ);
+          rod(
+            [
+              [0, cy, pivot, hubR],
+              [0, pCy, pZ, hubR * 0.9],
+            ],
+            PAL.underCore
+          );
+        }
+
+        loft(SEAGULL_SECTIONS, from, to, (x, y, z, v) => {
+          if (isTail) {
+            // Broad crisp square snow-white gull tail
+            return v < -0.15 ? PAL.whitePearl : PAL.whiteSnow;
+          }
+          return shadeSeagullBody(x, y, z, v);
+        });
+      }
+    );
+  }
+
+  // --------------------------------------------------------------------------
+  // 2. HEAD & HOOKED YELLOW BILL (`oralSculpt.upper`)
+  // --------------------------------------------------------------------------
+  const headPlug = loftSocketPlug(SEAGULL_SECTIONS, 15, -1, 0.36, 2);
+  part(
+    'head',
+    'neck_0',
+    [0, 34, 15],
+    [evenLo(-10), evenLo(26), evenLo(Math.min(9, headPlug.from))],
+    [10, 44, 36],
+    ({ point, loft }) => {
+      headPlug.draw(loft, PAL.whitePearl);
+      // Solid cranial throat housing behind jaw hinge (zero throat leaks)
+      fillEllipsoid(point, 0, 35, 14, 8.8, 7.6, 6.4, (x, y, z) =>
+        z <= jawHinge[2] ? PAL.throat : null
+      );
+
+      loft(SEAGULL_SECTIONS, 15, 33, (x, y, z, v, u, depth) => {
+        if (z >= jawHinge[2] && z <= 32) {
+          return mouth.upper(x, y, z, v, u, depth);
+        }
+        return shadeSeagullHead(x, y, z);
+      });
+
+      // Downward-hooked golden gull bill tip (z = 33..34, y = 33..35)
+      point(0, 35, 33, PAL.billYellow);
+      point(0, 34, 33, PAL.billGold);
+      point(0, 34, 34, PAL.billGold);
+      point(0, 33, 34, PAL.billGold);
+
+      mouth.dentition({ point }, true);
+
+      // Sharp yellow gull iris, dark pupil, and coastal crimson orbital ring
+      for (const s of [-1, 1]) {
+        point(s * 5, 37, 20, PAL.eyePupil);
+        point(s * 5, 38, 20, PAL.eyeIris);
+        point(s * 5, 37, 21, PAL.eyeIris);
+        point(s * 5, 36, 20, PAL.eyeRingRed);
+      }
+    }
+  );
+
+  // --------------------------------------------------------------------------
+  // 3. JAW: Hinged lower yellow bill with crimson gonys spot (`oralSculpt.lower`)
+  // --------------------------------------------------------------------------
+  part(
+    'jaw',
+    'head',
+    jawHinge,
+    [evenLo(-8), evenLo(26), evenLo(10)],
+    [8, 38, 34],
+    ({ point, loft, rod }) => {
+      mouth.condyle({ rod });
+      loft(SEAGULL_SECTIONS, jawHinge[2], 32, (x, y, z, v, u, depth) =>
+        mouth.lower(x, y, z, v, u, depth)
+      );
+      mouth.dentition({ point }, false);
+    }
+  );
+
+  // --------------------------------------------------------------------------
+  // 4. MANDATORY 4-SEGMENT LONG-SPAN GULL WINGS (`wing_{L,R}_{shoulder,inner,wrist,tip}`)
+  //    Silver-grey mantle coverts, crisp white trailing edge, black primary tips with white mirrors
+  // --------------------------------------------------------------------------
+  const shadeGullWing = (x, y, z, segIdx, u) => {
+    const ax = Math.abs(x);
+    if (segIdx <= 1) {
+      // Inner wing: smooth silver-grey coverts above, crisp white trailing edge & underwing
+      if (z <= -7) return PAL.whiteSnow;
+      if (y < 21.5) return PAL.whitePearl;
+      return (Math.abs(x + z) % 5 === 0) ? PAL.mantleLight : PAL.mantleSilver;
+    }
+    if (segIdx === 2) {
+      // Wrist transition from silver-grey to jet-black outer primaries with white trailing trim
+      if (z <= -7) return PAL.whiteSnow;
+      if (u >= 0.55) return PAL.wingtipBlack;
+      return y < 21.5 ? PAL.whitePearl : PAL.mantleSilver;
+    }
+    // Outer primary wingtips: jet black with bright white primary mirrors near tip!
+    if (ax >= 30 && ax <= 33 && z >= -5 && z <= -1) return PAL.whiteSnow;
+    if (ax >= 35 && z >= -4 && z <= -1) return PAL.whiteSnow;
+    return (Math.abs(x + z) % 4 === 0) ? PAL.wingtipSlate : PAL.wingtipBlack;
+  };
+
+  const WING_SEGS = [
+    { name: 'shoulder', x0: 7, x1: 14, y0: 22.0, y1: 23.2, z0: 3.0, z1: 2.0, chord: 11.0, thick: 2.3 },
+    { name: 'inner', x0: 14, x1: 21, y0: 23.2, y1: 23.8, z0: 2.0, z1: 0.5, chord: 10.2, thick: 2.0 },
+    { name: 'wrist', x0: 21, x1: 29, y0: 23.8, y1: 23.0, z0: 0.5, z1: -1.5, chord: 8.6, thick: 1.65 },
+    { name: 'tip', x0: 29, x1: 37, y0: 23.0, y1: 21.6, z0: -1.5, z1: -3.5, chord: 6.2, thick: 1.25 },
+  ];
+
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    let parentName = 'torso';
+
+    for (let idx = 0; idx < WING_SEGS.length; idx++) {
+      const seg = WING_SEGS[idx];
+      const partName = `wing_${side}_${seg.name}`;
+      const px = s * seg.x0;
+      const py = Math.round(seg.y0);
+      const pz = Math.round(seg.z0);
+
+      const minX = evenLo(Math.min(s * seg.x0, s * seg.x1) - 3);
+      const maxX = Math.max(s * seg.x0, s * seg.x1) + 3;
+      const minY = evenLo(Math.min(seg.y0, seg.y1) - 4);
+      const maxY = Math.ceil(Math.max(seg.y0, seg.y1) + 4);
+      const minZ = evenLo(Math.min(seg.z0, seg.z1) - seg.chord - 2);
+      const maxZ = Math.ceil(Math.max(seg.z0, seg.z1) + 4);
+
+      part(partName, parentName, [px, py, pz], [minX, minY, minZ], [maxX, maxY, maxZ], ({ rod }) => {
+        // Leading-edge wing spar & joint socket overlap
+        rod(
+          [
+            [s * (seg.x0 - 1.4), seg.y0, seg.z0 + 1.0, seg.thick],
+            [s * ((seg.x0 + seg.x1) * 0.5), (seg.y0 + seg.y1) * 0.5, (seg.z0 + seg.z1) * 0.5 + 0.8, seg.thick * 0.92],
+            [s * (seg.x1 + (idx < 3 ? 1.2 : 0.0)), seg.y1, seg.z1 + 0.4, seg.thick * 0.78],
+          ],
+          (x, y, z) => shadeGullWing(x, y, z, idx, 0.5)
+        );
+
+        // Sweeping gull flight-feather vane
+        const steps = 7;
+        for (let k = 0; k <= steps; k++) {
+          const u = k / steps;
+          const fx = s * (seg.x0 + (seg.x1 - seg.x0) * u);
+          const fy = seg.y0 + (seg.y1 - seg.y0) * u;
+          const fz = seg.z0 + (seg.z1 - seg.z0) * u;
+          const localChord = seg.chord * (1.0 - (idx === 3 ? u * 0.62 : u * 0.14));
+          const vaneThick = Math.max(0.85, seg.thick * 0.62);
+
+          rod(
+            [
+              [fx, fy, fz + 0.5, vaneThick],
+              [fx, fy - 0.3, fz - localChord * 0.5, vaneThick * 0.85],
+              [fx, fy - 0.6, fz - localChord, Math.max(0.7, vaneThick * 0.65)],
+            ],
+            (x, y, z) => shadeGullWing(x, y, z, idx, u)
+          );
+        }
+      });
+
+      parentName = partName;
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 5. BIPEDAL COASTAL LEGS & GOLDEN-YELLOW WEBBED FEET (Flush at y = 0)
+  // --------------------------------------------------------------------------
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const lx = s * 4;
+
+    part(
+      `leg_${side}_upper`,
+      'pelvis',
+      [lx, 15, -1],
+      [evenLo(lx - 4), evenLo(7), evenLo(-6)],
+      [lx + 4, 18, 4],
+      ({ rod }) => {
+        rod(
+          [
+            [lx, 15.5, -1.0, 2.3],
+            [lx, 8.5, -2.5, 1.4],
+          ],
+          (x, y) => (y >= 11 ? PAL.whiteSnow : PAL.footYellow)
+        );
+      }
+    );
+
+    part(
+      `leg_${side}_lower`,
+      `leg_${side}_upper`,
+      [lx, 8, -2],
+      [evenLo(lx - 3), evenLo(3), evenLo(-6)],
+      [lx + 3, 10, 2],
+      ({ rod }) => {
+        rod(
+          [
+            [lx, 8.5, -2.5, 1.35],
+            [lx, 4.0, -1.0, 1.25],
+          ],
+          PAL.footYellow
+        );
+      }
+    );
+
+    // Golden-yellow webbed gull foot (3 splayed forward webbed toes + rear hallux) at y = 0..1
+    part(
+      `foot_${side}`,
+      `leg_${side}_lower`,
+      [lx, 4, -1],
+      [evenLo(lx - 4), 0, evenLo(-5)],
+      [lx + 4, 6, 7],
+      ({ point, rod }) => {
+        rod(
+          [
+            [lx, 4.0, -1.0, 1.25],
+            [lx, 1.0, -1.0, 1.25],
+          ],
+          PAL.footYellow
+        );
+        // Rear hallux spur
+        point(lx, 0, -2, PAL.footYellow);
+        point(lx, 1, -2, PAL.footLight);
+        point(lx, 0, -3, PAL.clawDark);
+
+        // Splayed golden-yellow webbed paddle extending forward (z = -1..4, y = 0..1)
+        for (let dz = 0; dz <= 5; dz++) {
+          const halfW = dz <= 1 ? 1 : dz <= 3 ? 2 : 3;
+          for (let dx = -halfW; dx <= halfW; dx++) {
+            const isToe = dx === 0 || Math.abs(dx) === halfW;
+            const isTip = dz === 5 && isToe;
+            const col0 = isTip ? PAL.clawDark : isToe ? PAL.footYellow : PAL.footWeb;
+            const col1 = isTip ? PAL.clawDark : isToe ? PAL.footLight : PAL.footYellow;
+            point(lx + dx, 0, -1 + dz, col0);
+            if (isToe || dz <= 3) {
+              point(lx + dx, 1, -1 + dz, col1);
+            }
+          }
+        }
+      }
+    );
+  }
+
+  const handle = rigHandle.complete();
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function createInstance() {
+  return new ArticulatedCreatureSculptBase({
+    id: ASSET_ID,
+    name: '礁岸白海鸥',
+    nameEn: 'Rocky Coast White Seagull',
+    lore: '迎着海风立在潮湿礁石与码头缆桩上的灰背白鸥，退潮时成群掠过浪花浅滩，啄食搁浅小鱼与贝肉。',
+    icon: ICON_RECIPE.recipeId,
+    tags: [
+      'fauna',
+      'c10_ambient_wildlife',
+      'plaza_coast_wetland',
+      'seagull',
+      'avian',
+      'coastal',
+    ],
+    rigCategory: 'avian',
+    voxelSize: VOXEL_SIZE_M,
+    buildRigFn(opts = {}) {
+      return build({
+        lodLevel: 0,
+        motionProfile: SEAGULL_MOTION_PROFILE,
+        availableActions: SEAGULL_AVAILABLE_ACTIONS,
+        motionFit: SEAGULL_MOTION_FIT,
+        ...opts,
+      });
+    },
+    animateRigFn(handle, animState = 'idle', elapsed = 0) {
+      if (handle && typeof handle.animate === 'function') {
+        handle.animate(elapsed, animState);
+      }
+    },
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '礁岸白海鸥',
+  nameEn: 'Rocky Coast White Seagull',
+  lore: '迎着海风立在潮湿礁石与码头缆桩上的灰背白鸥，退潮时成群掠过浪花浅滩，啄食搁浅小鱼与贝肉。',
+  category: 'fauna',
+  domain: 'fauna',
+  baseClass: 'ArticulatedCreatureSculptBase',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'fauna',
+    'c10_ambient_wildlife',
+    'plaza_coast_wetland',
+    'seagull',
+    'avian',
+    'coastal',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: COLLIDERS,
+  budget: BUDGET,
+  iconRecipe: ICON_RECIPE,
+  creatureMeta: CREATURE_META,
+  motionProfile: SEAGULL_MOTION_PROFILE,
+  motionFit: SEAGULL_MOTION_FIT,
+  availableActions: SEAGULL_AVAILABLE_ACTIONS,
+  createInstance,
+  buildVisual,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

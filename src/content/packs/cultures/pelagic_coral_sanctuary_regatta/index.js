@@ -27,6 +27,8 @@ import {
   REGATTA_DISH_ENTRIES,
   REGATTA_MARITIME_ENTRIES,
 } from './regattaFestivalAndVoyage.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './cul_p2_taro_coconut_pudding_pandanus_tray.js';
 
 export const PACK_ID = 'pack_c4_culture_pelagic_coral_sanctuary_regatta';
 
@@ -59,7 +61,7 @@ const BASE_CLASS_TO_REGISTRY_METHOD = Object.freeze({
   OffshoreIslandAndSeaEncounterBase: 'registerOffshoreIslandOrSeaEncounter',
 });
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: '1.0.0',
@@ -120,5 +122,10 @@ export const pack = Object.freeze({
     // Stateless pack descriptor; all runtime 3D meshes release via BuiltAssetHandle.dispose().
   },
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c4_pi_dish_taro_coconut_pudding_pandanus_tray: Object.freeze({ mod: _p2Mod0, vs: 0.006, span: Object.freeze([60, 18, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.174, y: 0.0, z: -0.126 }), max: Object.freeze({ x: 0.174, y: 0.078, z: 0.126 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

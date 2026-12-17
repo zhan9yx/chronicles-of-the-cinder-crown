@@ -1,0 +1,105 @@
+{
+  "wave": "P2C09",
+  "generatedAt": "2026-12-16T17:25:39.429Z",
+  "count": 4,
+  "status": "PASS",
+  "entries": [
+    {
+      "entryId": "c6_feast_salted_cod_fillet_steak",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_salted_cod_fillet_steak.js",
+      "bytes": 15087,
+      "sha256": "3e52eae2d78f87eccd5d4e5db2bfeb2885d2e96763350b242e97559c30196716",
+      "lod0Vertices": 18452,
+      "lod1Vertices": 4816,
+      "draws": 2,
+      "bufMinY": 0,
+      "uniqueColors": 175,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "plate",
+          "roast_platter",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_smoked_salmon_platter",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_smoked_salmon_platter.js",
+      "bytes": 16638,
+      "sha256": "6cb80c4764bddc89beb8d1d49b75c3abf40b670e1da4c366ee3c430a450c8f62",
+      "lod0Vertices": 17552,
+      "lod1Vertices": 4712,
+      "draws": 2,
+      "bufMinY": 0,
+      "uniqueColors": 206,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "plate",
+          "roast_platter",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_spiced_mulled_wine_pewter_cup",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_spiced_mulled_wine_pewter_cup.js",
+      "bytes": 8373,
+      "sha256": "13ec2ebba1f1ed389c0c7de9e1fe08afab2b37f171125130eec3dc139397b9ca",
+      "lod0Vertices": 11404,
+      "lod1Vertices": 2768,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 76,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "cup",
+          "mug",
+          "tankard",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_spicy_grilled_sand_scorpion",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_spicy_grilled_sand_scorpion.js",
+      "bytes": 14217,
+      "sha256": "7304093cb4c67d0c48b40bf10822a9ff470a88d8513f15acf0f12d59716103ee",
+      "lod0Vertices": 27732,
+      "lod1Vertices": 7208,
+      "draws": 1,
+      "bufMinY": 0,
+      "uniqueColors": 152,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "roast_platter",
+          "plate",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    }
+  ]
+}

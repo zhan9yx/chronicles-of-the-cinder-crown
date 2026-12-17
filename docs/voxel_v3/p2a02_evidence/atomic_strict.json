@@ -1,0 +1,170 @@
+{
+  "wave": "P2A02",
+  "status": "PASS",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c10_urb_ironband_street_bin",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_ironband_street_bin.js",
+      "bytes": 12281,
+      "sha256": "5b6ed41fda2737e658e869ecd19514a29a88eacf597aea47359e97d702ca1933",
+      "lod0": {
+        "vertices": 50912,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 15408,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 0.31,
+      "atomic": {
+        "kind": "host",
+        "portCount": 3,
+        "portKinds": [
+          "storage",
+          "surface",
+          "text"
+        ],
+        "surfaceTopY": 0.812,
+        "storageKind": "street_bin",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_urb_oak_ale_cask_stack",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_oak_ale_cask_stack.js",
+      "bytes": 16446,
+      "sha256": "96d15ce3c8c91a81d54243a1c632fce2374b57d99bf788137fe022426d2fdfa7",
+      "lod0": {
+        "vertices": 66144,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 54208,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.09,
+      "atomic": {
+        "kind": "host",
+        "portCount": 9,
+        "portKinds": [
+          "cargo",
+          "display",
+          "surface",
+          "storage",
+          "text"
+        ],
+        "surfaceTopY": 0.704,
+        "storageKind": "cask_rack",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_urb_rainwater_copper_vat",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_rainwater_copper_vat.js",
+      "bytes": 17827,
+      "sha256": "1ab24b944c4528463fa5e93954975bc4fe280bfca711ceeb2aec977b719ac7c7",
+      "lod0": {
+        "vertices": 137800,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 34456,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.43,
+      "atomic": {
+        "kind": "host",
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "storage",
+          "surface",
+          "text"
+        ],
+        "surfaceTopY": 1.092,
+        "storageKind": "rainwater_vat",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_urb_roped_cargo_crate_pile",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_roped_cargo_crate_pile.js",
+      "bytes": 15856,
+      "sha256": "27261b274f966d99fb17f388aa3a36666c67842b2a6793a808420bc3639bc148",
+      "lod0": {
+        "vertices": 36880,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 21160,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.63,
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "cargo",
+          "storage",
+          "surface",
+          "text"
+        ],
+        "surfaceTopY": 0.752,
+        "storageKind": "cargo_crate_stack",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon04"
+    }
+  ]
+}

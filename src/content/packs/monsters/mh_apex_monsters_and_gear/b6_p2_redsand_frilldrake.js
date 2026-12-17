@@ -1,0 +1,707 @@
+/**
+ * @file src/content/packs/monsters/mh_apex_monsters_and_gear/b6_p2_redsand_frilldrake.js
+ * S5 Phase 2 (Wave P2F44 / Seat neon02) standalone V3.2 apex desert drake module:
+ * `c7_apex_redsand_frilldrake` (pack_c7_mh_apex_monsters_and_gear).
+ *
+ * Redsand Frill-Necked Drake (A-tier desert apex quadruped drake) V3.2 sculpt:
+ * - Agile red-sandstone armored torso (`spine_0..spine_2`) and sweeping muscular neck (`spine_3`)
+ *   with layered terracotta osteoderms, dorsal bone spines, and pale sand-toned ventral plates.
+ * - Twin wide deployable pleated neck-frill fans (`frill_L`, `frill_R`) sculpted with radial
+ *   cartilage ribs, corrugated crimson-to-orange-to-gold pleated membranes, and terracotta backing,
+ *   driven by a dynamic flare/tremor overlay during roar, heat-breath, and sprint states.
+ * - Armored drake skull (`head`) with swept brow horns, slit amber eyes, and wide fanged jaws
+ *   (`jaw`) sculpted via `OralSculpt` (`oral: mouth.meta`) with serrated fangs and forked tongue.
+ * - Four muscular clawed desert-runner limbs (`leg_{FL,FR,BL,BR}_{upper,lower}`, `paw_{FL,FR,BL,BR}`)
+ *   with splayed clawed toes planted flush at `y = 0`.
+ * - Four-segment flexible spiny desert whip-tail (`tail_0..tail_3`) with seamless `loftSocketPlug`
+ *   overlaps and bladed terracotta ridge spines.
+ * - Calibrated `JointConstraints`, `motionFit` (`preset: 'plantigrade'`), dual LOD (`LOD0` / `LOD1`),
+ *   and full desert predator action set.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ITEM_ID = 'c7_apex_redsand_frilldrake';
+export const PACK_ID = 'pack_c7_mh_apex_monsters_and_gear';
+export const VOXEL_SIZE_M = 0.032;
+
+export const availableActions = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'prowl',
+  'backstep',
+  'roar',
+  'attack',
+  'special',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_tail_sweep',
+  'attack_charge',
+  'attack_pounce',
+  'attack_breath',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+export const motionProfile = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'prowl',
+  strideHz: 1.48,
+  tailLag: 0.72,
+  sway: 0.14,
+  lateral: 0.032,
+  counter: 0.11,
+  crestLag: 0.24,
+  breathHz: 0.56,
+  breath: 0.016,
+  curiosity: 0.22,
+  jawOpen: 0.74,
+  windup: 0.34,
+  strike: 0.14,
+  recovery: 0.38,
+  availableActions,
+});
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+// Clawed desert quadruped paws: paw pivots at y = 3 voxels, soles flush at y = 0.
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'plantigrade',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE_M, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE_M, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE_M, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE_M, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const FRILLDRAKE_JOINT_LIMITS = Object.freeze({
+  spine_0: jointLimits('spine_0', false, { rx: [-0.14, 0.16], ry: [-0.20, 0.20], rz: [-0.12, 0.12], bend: 0.22 }),
+  spine_1: jointLimits('spine_1', false, { rx: [-0.16, 0.18], ry: [-0.24, 0.24], rz: [-0.14, 0.14], bend: 0.26 }),
+  spine_2: jointLimits('spine_2', false, { rx: [-0.18, 0.20], ry: [-0.24, 0.24], rz: [-0.14, 0.14], bend: 0.28 }),
+  spine_3: jointLimits('spine_3', false, { rx: [-0.34, 0.36], ry: [-0.42, 0.42], rz: [-0.20, 0.20], bend: 0.44 }),
+  head: jointLimits('head', false, { rx: [-0.38, 0.38], ry: [-0.48, 0.48], rz: [-0.24, 0.24], bend: 0.48 }),
+  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.88], ry: [-0.04, 0.04], rz: [-0.03, 0.03], bend: 0.88 }),
+  frill_L: jointLimits('frill_L', false, { rx: [-0.20, 0.20], ry: [-0.62, 0.45], rz: [-0.28, 0.24], bend: 0.65 }),
+  frill_R: jointLimits('frill_R', false, { rx: [-0.20, 0.20], ry: [-0.45, 0.62], rz: [-0.24, 0.28], bend: 0.65 }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.72, 0.68], ry: [-0.32, 0.32], rz: [-0.26, 0.34], bend: 0.76 }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.82, 0.42], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.84 }),
+  paw_FL: jointLimits('paw_FL', false, { rx: [-0.48, 0.48], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.50 }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.72, 0.68], ry: [-0.32, 0.32], rz: [-0.34, 0.26], bend: 0.76 }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.82, 0.42], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.84 }),
+  paw_FR: jointLimits('paw_FR', false, { rx: [-0.48, 0.48], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.50 }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.76, 0.72], ry: [-0.30, 0.30], rz: [-0.26, 0.34], bend: 0.80 }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.84, 0.46], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.86 }),
+  paw_BL: jointLimits('paw_BL', false, { rx: [-0.50, 0.50], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.52 }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.76, 0.72], ry: [-0.30, 0.30], rz: [-0.34, 0.26], bend: 0.80 }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.84, 0.46], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.86 }),
+  paw_BR: jointLimits('paw_BR', false, { rx: [-0.50, 0.50], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.52 }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.28, 0.32], ry: [-0.42, 0.42], rz: [-0.22, 0.22], bend: 0.46 }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.34, 0.36], ry: [-0.52, 0.52], rz: [-0.26, 0.26], bend: 0.56 }),
+  tail_2: jointLimits('tail_2', false, { rx: [-0.40, 0.42], ry: [-0.60, 0.60], rz: [-0.30, 0.30], bend: 0.64 }),
+  tail_3: jointLimits('tail_3', false, { rx: [-0.46, 0.46], ry: [-0.68, 0.68], rz: [-0.34, 0.34], bend: 0.72 }),
+});
+
+// Red-sandstone desert drake palette grounded in apexMonsterSpecs.js.
+const PAL = Object.freeze({
+  SC_DARK: 0x5c1f0e,
+  SC_MID: 0x7c2d12,
+  SC_RUST: 0x9a3412,
+  SC_WARM: 0xc2410c,
+  SC_HIGHLIGHT: 0xd97706,
+  BELLY: 0xf5d0a9,
+  BELLY_SHADE: 0xd9a87c,
+  FRILL_DARK: 0x991b1b,
+  FRILL_RED: 0xdc2626,
+  FRILL_ORANGE: 0xf97316,
+  FRILL_GOLD: 0xfacc15,
+  HORN_BONE: 0xf5deb3,
+  HORN_BASE: 0xb45309,
+  CLAW_DARK: 0x3b180c,
+  EYE_GOLD: 0xfbbf24,
+  EYE_PUPIL: 0x1c1917,
+  GUM: 0x9f1239,
+  PALATE: 0x881337,
+  TONGUE: 0xe11d48,
+});
+
+// Continuous axial body profile from whip-tail tip (z = -56) through torso and neck to snout tip (z = 62).
+const DRAKE_PROFILE = axialProfile([
+  [-56, 13.5, 1.1, 1.1],
+  [-48, 14.2, 1.9, 1.9],
+  [-40, 15.0, 2.8, 2.7],
+  [-30, 16.0, 3.9, 3.6],
+  [-19, 17.0, 5.1, 4.7],
+  [-9, 18.0, 6.8, 5.8],
+  [0, 18.8, 8.2, 6.7],
+  [10, 19.2, 8.8, 7.2],
+  [20, 19.8, 9.6, 7.8],
+  [28, 20.6, 8.4, 7.0],
+  [34, 22.8, 6.2, 5.5],
+  [39, 25.8, 5.5, 5.0],
+  [43, 28.4, 6.0, 5.1],
+  [46, 29.0, 6.8, 5.4],
+  [50, 28.5, 6.0, 4.8],
+  [55, 27.6, 4.9, 4.0],
+  [59, 26.8, 3.5, 3.0],
+  [62, 26.4, 1.9, 1.7],
+]);
+
+function shadeRedSandScale(x, y, z) {
+  const [cy, rx, ry] = DRAKE_PROFILE(z);
+  const nx = rx > 0.01 ? Math.abs(x) / rx : 0;
+  const ny = ry > 0.01 ? (y - cy) / ry : 0;
+  const band = Math.sin(z * 0.55 + Math.abs(x) * 0.22);
+  if (ny < -0.46 && nx < 0.72) {
+    return Math.floor(z) % 3 === 0 ? PAL.BELLY_SHADE : PAL.BELLY;
+  }
+  if (ny > 0.55 && nx < 0.36) {
+    return PAL.SC_DARK;
+  }
+  if (band > 0.35 && ny > -0.15) {
+    return PAL.SC_WARM;
+  }
+  if (ny < -0.15) {
+    return PAL.SC_RUST;
+  }
+  return PAL.SC_MID;
+}
+
+function drawDorsalSpineRidge(draw, zStart, zEnd, step, heightScale) {
+  for (let z = zStart; z <= zEnd; z += step) {
+    const [cy, rx, ry] = DRAKE_PROFILE(z);
+    const baseY = cy + ry * 0.90;
+    const tipY = baseY + 3.2 * heightScale;
+    const tipZ = z - 1.4 * heightScale;
+    draw.rod(
+      [
+        [0, baseY - 0.5, z + 0.5, 1.35 * heightScale],
+        [0, baseY + 1.4 * heightScale, z - 0.4 * heightScale, 0.95 * heightScale],
+        [0, tipY, tipZ, 0.48 * heightScale],
+      ],
+      PAL.SC_DARK
+    );
+    draw.point(0, Math.round(tipY), Math.round(tipZ), PAL.HORN_BONE);
+    // Flanking sandstone osteoderm ridges
+    const flankX = rx * 0.52;
+    const flankY = cy + ry * 0.62;
+    for (const side of [-1, 1]) {
+      draw.rod(
+        [
+          [side * flankX, flankY, z + 0.4, 0.95 * heightScale],
+          [side * (flankX + 0.6), flankY + 1.0 * heightScale, z - 0.8, 0.55 * heightScale],
+        ],
+        PAL.SC_WARM
+      );
+    }
+  }
+}
+
+function drawPleatedFrill(draw, side) {
+  // Semi-circular wide pleated neck frill radiating outward from the throat/nape collar.
+  const rootX = side * 4.6;
+  const rootY = 26.8;
+  const rootZ = 39.2;
+  const minAngle = -0.88;
+  const maxAngle = 1.24;
+  const maxRadius = 21.5;
+
+  // 1. Corrugated pleated membrane with crimson -> fiery orange -> gold border.
+  for (let aStep = 0; aStep <= 52; aStep++) {
+    const tA = aStep / 52;
+    const ang = minAngle + (maxAngle - minAngle) * tA;
+    // Scalloped outer edge between the 7 radial cartilage ribs
+    const ribPhase = tA * 6 * Math.PI;
+    const scallop = 0.88 + 0.12 * Math.abs(Math.cos(ribPhase));
+    const pleatWave = Math.sin(tA * 6 * Math.PI * 2);
+    const outerR = maxRadius * (0.86 + 0.14 * Math.cos((tA - 0.48) * Math.PI)) * scallop;
+
+    for (let r = 2.0; r <= outerR; r += 0.85) {
+      const frac = r / outerR;
+      const x = rootX + side * (r * Math.cos(ang * 0.45) * 0.92 + 0.8);
+      const y = rootY + r * Math.sin(ang) * 0.94;
+      const zCup = -2.2 * frac * frac + 1.15 * pleatWave * (0.35 + 0.65 * frac);
+      const z = rootZ + zCup;
+
+      let col = PAL.FRILL_RED;
+      if (frac > 0.84) {
+        col = PAL.FRILL_GOLD;
+      } else if (frac > 0.56) {
+        col = pleatWave > 0.25 ? PAL.FRILL_GOLD : PAL.FRILL_ORANGE;
+      } else if (pleatWave < -0.35) {
+        col = PAL.FRILL_DARK;
+      }
+
+      const ix = Math.round(x);
+      const iy = Math.round(y);
+      const iz = Math.round(z);
+      draw.point(ix, iy, iz, col);
+      // Terracotta armored scale backing on the rear face of the frill
+      draw.point(ix, iy, iz - 1, frac > 0.80 ? PAL.SC_WARM : PAL.SC_MID);
+    }
+  }
+
+  // 2. Seven thick radial cartilage bone struts bracing the open frill fan.
+  for (let rib = 0; rib < 7; rib++) {
+    const tA = rib / 6;
+    const ang = minAngle + (maxAngle - minAngle) * tA;
+    const outerR = maxRadius * (0.88 + 0.12 * Math.cos((tA - 0.48) * Math.PI));
+    const pts = [];
+    for (let k = 0; k <= 4; k++) {
+      const frac = k / 4;
+      const r = 1.5 + (outerR - 1.0) * frac;
+      const x = rootX + side * (r * Math.cos(ang * 0.45) * 0.92 + 0.8);
+      const y = rootY + r * Math.sin(ang) * 0.94;
+      const z = rootZ - 2.2 * frac * frac + 0.7;
+      pts.push([x, y, z, 1.05 - 0.55 * frac]);
+    }
+    draw.rod(pts, rib === 0 || rib === 6 ? PAL.HORN_BONE : PAL.FRILL_GOLD);
+    const tip = pts[pts.length - 1];
+    draw.point(Math.round(tip[0] + side * 0.8), Math.round(tip[1]), Math.round(tip[2]), PAL.HORN_BONE);
+  }
+}
+
+function drawLimbUpper(draw, hip, knee, isFront) {
+  const mid = [
+    (hip[0] + knee[0]) * 0.5 + Math.sign(hip[0]) * 0.6,
+    (hip[1] + knee[1]) * 0.5 + 0.4,
+    (hip[2] + knee[2]) * 0.5 + (isFront ? 0.5 : -0.6),
+  ];
+  draw.rod(
+    [
+      [hip[0], hip[1], hip[2], isFront ? 4.2 : 4.8],
+      [mid[0], mid[1], mid[2], isFront ? 3.5 : 4.0],
+      [knee[0], knee[1], knee[2], isFront ? 2.8 : 3.0],
+    ],
+    PAL.SC_MID
+  );
+  // Outer sandstone armor plates on upper limb
+  draw.rod(
+    [
+      [hip[0] + Math.sign(hip[0]) * 1.4, hip[1] + 0.8, hip[2] + 0.6, 2.2],
+      [mid[0] + Math.sign(hip[0]) * 1.3, mid[1] + 0.5, mid[2], 1.8],
+    ],
+    PAL.SC_WARM
+  );
+}
+
+function drawLimbLower(draw, knee, ankle, isFront) {
+  const mid = [
+    (knee[0] + ankle[0]) * 0.5,
+    (knee[1] + ankle[1]) * 0.5,
+    (knee[2] + ankle[2]) * 0.5 + (isFront ? 0.6 : -0.4),
+  ];
+  draw.rod(
+    [
+      [knee[0], knee[1] + 0.8, knee[2], isFront ? 2.8 : 3.0],
+      [mid[0], mid[1], mid[2], 2.3],
+      [ankle[0], ankle[1] + 0.4, ankle[2], 2.1],
+    ],
+    PAL.SC_RUST
+  );
+  // Forearm / shin sandstone spur ridge
+  draw.rod(
+    [
+      [knee[0] + Math.sign(knee[0]) * 1.1, knee[1] - 0.4, knee[2] - 0.8, 1.2],
+      [mid[0] + Math.sign(knee[0]) * 1.0, mid[1] - 0.2, mid[2] - 0.9, 0.95],
+    ],
+    PAL.SC_DARK
+  );
+}
+
+function drawClawedPaw(draw, ankle, side) {
+  // Ankle sits at y = 3; paw pad and clawed toes rest flush at y = 0.
+  const ax = ankle[0];
+  const az = ankle[2];
+  draw.rod(
+    [
+      [ax, 2.6, az - 0.6, 2.2],
+      [ax, 1.5, az + 1.0, 2.3],
+      [ax, 1.1, az + 2.4, 1.9],
+    ],
+    PAL.SC_MID
+  );
+  // Flatten sole contact at y = 0..1
+  for (let dx = -2; dx <= 2; dx++) {
+    for (let dz = -1; dz <= 3; dz++) {
+      if (dx * dx + (dz - 1) * (dz - 1) <= 6) {
+        draw.point(Math.round(ax + dx), 0, Math.round(az + dz), PAL.SC_DARK);
+        draw.point(Math.round(ax + dx), 1, Math.round(az + dz), PAL.SC_RUST);
+      }
+    }
+  }
+  // 4 splayed clawed desert toes touching y = 0
+  const toeOffsets = [
+    [-2.4 * side, 3.4],
+    [-0.8 * side, 4.6],
+    [1.0 * side, 4.4],
+    [2.6 * side, 3.0],
+  ];
+  for (const [tx, tz] of toeOffsets) {
+    draw.rod(
+      [
+        [ax + tx * 0.45, 1.4, az + tz * 0.45, 1.05],
+        [ax + tx * 0.85, 0.9, az + tz * 0.85, 0.85],
+        [ax + tx * 1.18, 0.4, az + tz * 1.12, 0.55],
+      ],
+      PAL.SC_WARM
+    );
+    draw.point(Math.round(ax + tx * 1.25), 0, Math.round(az + tz * 1.22), PAL.CLAW_DARK);
+    draw.point(Math.round(ax + tx * 1.32), 0, Math.round(az + tz * 1.32), PAL.CLAW_DARK);
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const hinge = [0, 26.8, 46];
+  const mouth = oralSculpt(DRAKE_PROFILE, {
+    hinge,
+    lip: (z) => 27.6 - Math.max(0, z - 46) * 0.12,
+    tip: 61,
+    baleen: false,
+    skin: shadeRedSandScale,
+    gum: PAL.GUM,
+    palate: PAL.PALATE,
+    tongue: PAL.TONGUE,
+  });
+
+  // Seamless socket plugs across torso, neck, skull, and 4-segment whip-tail
+  const plugS1 = loftSocketPlug(DRAKE_PROFILE, 5, -1, 0.34, 3);
+  const plugS2 = loftSocketPlug(DRAKE_PROFILE, 18, -1, 0.34, 3);
+  const plugS3 = loftSocketPlug(DRAKE_PROFILE, 31, -1, 0.36, 3);
+  const plugHead = loftSocketPlug(DRAKE_PROFILE, 43, -1, 0.38, 3);
+  const plugT0 = loftSocketPlug(DRAKE_PROFILE, -7, 1, 0.36, 3);
+  const plugT1 = loftSocketPlug(DRAKE_PROFILE, -19, 1, 0.38, 3);
+  const plugT2 = loftSocketPlug(DRAKE_PROFILE, -31, 1, 0.40, 3);
+  const plugT3 = loftSocketPlug(DRAKE_PROFILE, -43, 1, 0.42, 3);
+
+  const model = rig(ITEM_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
+    oral: mouth.meta,
+    limits: FRILLDRAKE_JOINT_LIMITS,
+    motionProfile,
+    motionFit,
+    availableActions,
+    lodStep: 2,
+  });
+
+  const part = sculptor(model);
+
+  // --- SPINE CHAIN (spine_0 -> spine_1 -> spine_2 -> spine_3) ---
+  part('spine_0', 'root', [0, 18, -2], [-10, 10, -10], [10, 30, 8], (draw) => {
+    draw.loft(DRAKE_PROFILE, -7, 5, shadeRedSandScale);
+    drawDorsalSpineRidge(draw, -6, 4, 3, 1.0);
+  });
+
+  part('spine_1', 'spine_0', [0, 19, 5], [-11, 10, 1], [11, 32, 21], (draw) => {
+    plugS1.draw(draw.loft, PAL.SC_DARK);
+    draw.loft(DRAKE_PROFILE, 5, 18, shadeRedSandScale);
+    drawDorsalSpineRidge(draw, 6, 17, 3, 1.15);
+  });
+
+  part('spine_2', 'spine_1', [0, 20, 18], [-12, 11, 14], [12, 34, 33], (draw) => {
+    plugS2.draw(draw.loft, PAL.SC_DARK);
+    draw.loft(DRAKE_PROFILE, 18, 31, shadeRedSandScale);
+    drawDorsalSpineRidge(draw, 19, 30, 3, 1.25);
+    // Broad red-sandstone shoulder pauldrons
+    for (const side of [-1, 1]) {
+      draw.rod(
+        [
+          [side * 7.8, 22.4, 21.0, 2.8],
+          [side * 8.6, 21.6, 25.5, 2.5],
+          [side * 7.2, 22.8, 28.8, 1.8],
+        ],
+        PAL.SC_WARM
+      );
+    }
+  });
+
+  part('spine_3', 'spine_2', [0, 22, 31], [-9, 15, 27], [9, 38, 45], (draw) => {
+    plugS3.draw(draw.loft, PAL.SC_DARK);
+    draw.loft(DRAKE_PROFILE, 31, 43, shadeRedSandScale);
+    drawDorsalSpineRidge(draw, 32, 41, 3, 1.0);
+    // Throat heat-vent pouch ridge in fiery orange/red
+    draw.rod(
+      [
+        [0, 19.2, 34.0, 2.4],
+        [0, 21.2, 38.0, 2.6],
+        [0, 23.4, 41.5, 2.1],
+      ],
+      PAL.FRILL_ORANGE
+    );
+  });
+
+  // --- ARTICULATED PLEATED NECK FRILLS (frill_L, frill_R) ---
+  part('frill_L', 'spine_3', [4.6, 26.8, 39.2], [2, 6, 32], [28, 49, 44], (draw) => {
+    drawPleatedFrill(draw, 1);
+  });
+
+  part('frill_R', 'spine_3', [-4.6, 26.8, 39.2], [-28, 6, 32], [-2, 49, 44], (draw) => {
+    drawPleatedFrill(draw, -1);
+  });
+
+  // --- HEAD & FANGED ORAL SCULPT (head, jaw) ---
+  part('head', 'spine_3', [0, 28.4, 43], [-10, 20, 39], [10, 41, 64], (draw) => {
+    plugHead.draw(draw.loft, PAL.SC_DARK);
+    draw.loft(DRAKE_PROFILE, 43, 62, mouth.upper);
+    mouth.dentition(draw, true);
+    mouth.condyle(draw);
+    // Armored red-sandstone snout ridge & nasal crest
+    draw.rod(
+      [
+        [0, 33.8, 44.5, 2.0],
+        [0, 32.8, 50.5, 1.8],
+        [0, 31.2, 56.5, 1.5],
+        [0, 29.6, 60.5, 1.1],
+      ],
+      PAL.SC_DARK
+    );
+    // Swept-back drake brow horns & cheek spikes
+    for (const side of [-1, 1]) {
+      draw.rod(
+        [
+          [side * 4.4, 33.0, 46.5, 1.55],
+          [side * 6.2, 35.4, 43.2, 1.15],
+          [side * 7.8, 37.6, 39.6, 0.65],
+        ],
+        PAL.HORN_BONE
+      );
+      draw.rod(
+        [
+          [side * 5.6, 29.5, 45.0, 1.2],
+          [side * 7.4, 29.0, 42.0, 0.75],
+        ],
+        PAL.HORN_BASE
+      );
+      // Slit amber-gold predator eyes tucked beneath armored brow
+      draw.point(side * 5, 31, 49, PAL.EYE_GOLD);
+      draw.point(side * 5, 31, 50, PAL.EYE_GOLD);
+      draw.point(side * 6, 31, 50, PAL.EYE_PUPIL);
+      draw.point(side * 5, 32, 49, PAL.SC_DARK);
+      draw.point(side * 5, 32, 50, PAL.SC_DARK);
+    }
+  });
+
+  part('jaw', 'head', hinge, [-7, 20, 45], [7, 30, 63], (draw) => {
+    draw.loft(DRAKE_PROFILE, 46, 62, mouth.lower);
+    mouth.dentition(draw, false);
+    // Chin sandstone keel
+    draw.rod(
+      [
+        [0, 23.6, 48.0, 1.5],
+        [0, 23.8, 54.0, 1.3],
+        [0, 24.4, 59.5, 0.95],
+      ],
+      PAL.SC_WARM
+    );
+  });
+
+  // --- FOUR CLAWED DESERT LIMBS (FL, FR, BL, BR) ---
+  const limbSpecs = [
+    { id: 'FL', parent: 'spine_2', side: 1, hip: [8.4, 18.2, 23.5], knee: [11.2, 10.6, 21.5], ankle: [11.4, 3, 24.8], front: true },
+    { id: 'FR', parent: 'spine_2', side: -1, hip: [-8.4, 18.2, 23.5], knee: [-11.2, 10.6, 21.5], ankle: [-11.4, 3, 24.8], front: true },
+    { id: 'BL', parent: 'spine_0', side: 1, hip: [8.2, 18.0, -3.5], knee: [11.4, 10.2, -7.2], ankle: [11.6, 3, -3.2], front: false },
+    { id: 'BR', parent: 'spine_0', side: -1, hip: [-8.2, 18.0, -3.5], knee: [-11.4, 10.2, -7.2], ankle: [-11.6, 3, -3.2], front: false },
+  ];
+
+  for (const l of limbSpecs) {
+    const xMin = Math.floor(Math.min(l.hip[0], l.knee[0], l.ankle[0]) - 6);
+    const xMax = Math.ceil(Math.max(l.hip[0], l.knee[0], l.ankle[0]) + 6);
+    const zMin = Math.floor(Math.min(l.hip[2], l.knee[2], l.ankle[2]) - 6);
+    const zMax = Math.ceil(Math.max(l.hip[2], l.knee[2], l.ankle[2]) + 8);
+
+    part(`leg_${l.id}_upper`, l.parent, l.hip, [xMin, 6, zMin], [xMax, 24, zMax], (draw) => {
+      drawLimbUpper(draw, l.hip, l.knee, l.front);
+    });
+
+    part(`leg_${l.id}_lower`, `leg_${l.id}_upper`, l.knee, [xMin, 1, zMin], [xMax, 15, zMax], (draw) => {
+      drawLimbLower(draw, l.knee, l.ankle, l.front);
+    });
+
+    part(`paw_${l.id}`, `leg_${l.id}_lower`, l.ankle, [xMin, 0, zMin], [xMax, 6, zMax + 4], (draw) => {
+      drawClawedPaw(draw, l.ankle, l.side);
+    });
+  }
+
+  // --- FOUR-SEGMENT SPINY DESERT TAIL (tail_0..tail_3) ---
+  const tailSegments = [
+    { name: 'tail_0', parent: 'spine_0', pivot: [0, 17.6, -7], z0: -19, z1: -7, plug: plugT0, scale: 0.95 },
+    { name: 'tail_1', parent: 'tail_0', pivot: [0, 16.8, -19], z0: -31, z1: -19, plug: plugT1, scale: 0.80 },
+    { name: 'tail_2', parent: 'tail_1', pivot: [0, 15.8, -31], z0: -43, z1: -31, plug: plugT2, scale: 0.65 },
+    { name: 'tail_3', parent: 'tail_2', pivot: [0, 14.8, -43], z0: -56, z1: -43, plug: plugT3, scale: 0.50 },
+  ];
+
+  for (const seg of tailSegments) {
+    part(seg.name, seg.parent, seg.pivot, [-8, 9, seg.z0 - 3], [8, 26, seg.z1 + 4], (draw) => {
+      seg.plug.draw(draw.loft, PAL.SC_DARK);
+      draw.loft(DRAKE_PROFILE, seg.z0, seg.z1, shadeRedSandScale);
+      if (seg.name === 'tail_3') {
+        // Bladed terracotta heat-rudder tip on tail_3
+        draw.rod(
+          [
+            [0, 14.5, -49, 1.3],
+            [0, 15.6, -53, 1.1],
+            [0, 14.2, -57, 0.65],
+          ],
+          PAL.SC_WARM
+        );
+      }
+      drawDorsalSpineRidge(draw, seg.z0 + 2, seg.z1 - 1, 3, seg.scale);
+    });
+  }
+
+  const handle = model.complete();
+  handle.availableActions = availableActions;
+  handle.groundOffsetY = 0;
+
+  // Dynamic pleated neck-frill deployment overlay (flares wide & vibrates on roar/breath/attack/run).
+  const baseAnimate = handle.animate.bind(handle);
+  handle.animate = (timeSec, action = 'idle', dtSec = 1 / 60) => {
+    baseAnimate(timeSec, action, dtSec);
+    const frillL = handle.joints?.frill_L;
+    const frillR = handle.joints?.frill_R;
+    if (!frillL || !frillR) return;
+
+    let flare = 0.08;
+    let pulse = Math.sin(timeSec * 2.2) * 0.04;
+    if (action === 'roar' || action === 'attack_breath' || action === 'special') {
+      flare = 0.46;
+      pulse = Math.sin(timeSec * 18.0) * 0.065;
+    } else if (
+      action === 'attack' ||
+      action === 'attack_bite' ||
+      action === 'attack_claw_l' ||
+      action === 'attack_claw_r' ||
+      action === 'attack_pounce' ||
+      action === 'attack_charge' ||
+      action === 'run'
+    ) {
+      flare = 0.34;
+      pulse = Math.sin(timeSec * 11.0) * 0.05;
+    } else if (action === 'sleep' || action === 'death') {
+      flare = -0.32;
+      pulse = 0;
+    } else if (action === 'prowl' || action === 'walk') {
+      flare = 0.14;
+      pulse = Math.sin(timeSec * 4.5) * 0.045;
+    }
+
+    const yaw = flare + pulse;
+    const roll = flare * 0.28;
+    frillL.rotation.y = yaw;
+    frillR.rotation.y = -yaw;
+    frillL.rotation.z = roll;
+    frillR.rotation.z = -roll;
+  };
+
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    ctx.scope.onDispose(() => dispose());
+  }
+
+  return handle;
+}
+
+export function build(opts = {}) {
+  return buildVisual(opts);
+}
+
+export class RedsandFrilldrakeAsset extends IsekaiMonsterEcologyArchetypeBase {
+  constructor() {
+    super({
+      id: ITEM_ID,
+      packId: PACK_ID,
+      name: '赤砂扇颈龙',
+      nameEn: 'Redsand Frill-Necked Drake',
+      lore: '疾奔于灼热红砂盆地，颈周宽大扇褶充血张开即喷吐热风前兆，冰箭射穿张开的扇骨脉络可完整剥取隔热褶。',
+      ecosystemBiome: 'great_sand_sea',
+      threatTier: 'A',
+      rigCategory: 'quadruped',
+      sizeTier: 'large_beast',
+      voxelSizeMeters: VOXEL_SIZE_M,
+      dietCategory: 'carnivore',
+      trophicTier: 4,
+      circadianHabit: 'diurnal',
+      weaknessTag: 'ice_piercing',
+      rarityTier: 3,
+      climateTags: ['arid', 'desert_heat'],
+      tags: ['monster', 'apex', 'great_sand_sea', 'redsand_frilldrake', 'frill_drake'],
+      availableActions,
+      motionProfile,
+      motionFit,
+      surfaceCraftTier: MASTER,
+      contractVersion: CONTRACT_VERSION,
+      canonicalUnits: CANONICAL_UNITS,
+      canonicalCoordinates: CANONICAL_COORDINATES,
+    });
+  }
+
+  buildVisual(opts = {}) {
+    return buildVisual(opts);
+  }
+}
+
+export function createInstance() {
+  return new RedsandFrilldrakeAsset();
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ITEM_ID,
+  packId: PACK_ID,
+  name: '赤砂扇颈龙',
+  nameEn: 'Redsand Frill-Necked Drake',
+  domain: 'monsters',
+  ecosystemBiome: 'great_sand_sea',
+  threatTier: 'A',
+  rigCategory: 'quadruped',
+  sizeTier: 'large_beast',
+  voxelSizeMeters: VOXEL_SIZE_M,
+  availableActions,
+  motionProfile,
+  motionFit,
+  buildVisual,
+  build,
+  createInstance,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

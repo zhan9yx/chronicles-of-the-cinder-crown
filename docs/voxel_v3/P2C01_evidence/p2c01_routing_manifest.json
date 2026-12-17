@@ -1,0 +1,104 @@
+{
+  "wave": "P2C01",
+  "generatedAt": "2026-12-16T17:05:53.097Z",
+  "count": 4,
+  "status": "PASS",
+  "entries": [
+    {
+      "entryId": "c2_dish_feast_greyharbor_seafood_paella_pan",
+      "modulePath": "src/content/packs/culinary_tableware/cul_p2_greyharbor_seafood_paella_pan.js",
+      "bytes": 7620,
+      "sha256": "6f754f9431bd49d0ac42c14b7342502abcad0f61282a8d0d7be913428f10c2bd",
+      "lod0Vertices": 42676,
+      "lod1Vertices": 9904,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 63,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "roast_platter",
+          "plate",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c2_dish_feast_morningstar_truffle_pheasant",
+      "modulePath": "src/content/packs/culinary_tableware/cul_p2_morningstar_truffle_pheasant.js",
+      "bytes": 16422,
+      "sha256": "57e896c2527086d483585cc8fd147ccd8205a3b5c05cf1efa5e1981e890a37be",
+      "lod0Vertices": 34220,
+      "lod1Vertices": 8352,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 138,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "roast_platter",
+          "plate",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c2_dish_feast_steppe_roast_lamb_kumis_tray",
+      "modulePath": "src/content/packs/culinary_tableware/cul_p2_steppe_roast_lamb_kumis_tray.js",
+      "bytes": 18252,
+      "sha256": "1e1b53b680817c2e8dffb08a193ff01676ab2c5ccd2c7e53525fb7f4e7a1f7e2",
+      "lod0Vertices": 36696,
+      "lod1Vertices": 9548,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 142,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "roast_platter",
+          "tea_tray",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c2_dish_ing_deshelled_armor_abalone_tray",
+      "modulePath": "src/content/packs/culinary_tableware/cul_p2_deshelled_armor_abalone_tray.js",
+      "bytes": 20404,
+      "sha256": "9c09a327075c26f05fa4bd7b97f0e343a6db6f60f5bfc5e1183248790e465e9e",
+      "lod0Vertices": 29620,
+      "lod1Vertices": 8132,
+      "draws": 2,
+      "bufMinY": 0,
+      "uniqueColors": 310,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "plate",
+          "roast_platter",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,170 @@
+{
+  "wave": "P2A11",
+  "status": "PASS",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c4_mf_furn_hundred_herb_drawer_cabinet",
+      "modulePath": "src/content/packs/cultures/mistfen_spore_alchemists_market/at4_p2_c4_mf_furn_hundred_herb_drawer_cabinet.js",
+      "bytes": 12969,
+      "sha256": "9990a4f8a49a9d988d99faf10d740a83a7b04e347ceceee302e1ca30998a6301",
+      "lod0": {
+        "vertices": 45024,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 17336,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.15,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "storage",
+          "surface",
+          "display",
+          "text"
+        ],
+        "surfaceTopY": 0.864,
+        "storageKind": "apothecary_herb_cabinet",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c4_culture_mistfen_spore_alchemists_market",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_str_alley_clothesline_rack",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/at4_p2_c8_str_alley_clothesline_rack.js",
+      "bytes": 13136,
+      "sha256": "5c0baf2a3f298310bb39474d9e365c8d0e5fda14de6f79f72ebff7f5ba08d28c",
+      "lod0": {
+        "vertices": 37776,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 36272,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.39,
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "display",
+          "surface",
+          "storage"
+        ],
+        "surfaceTopY": 0.27,
+        "storageKind": "clothesline_rack",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_str_backalley_crate_pile",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/at4_p2_c8_str_backalley_crate_pile.js",
+      "bytes": 15740,
+      "sha256": "4c6ab1ad08566e522596326e10004eb0850d35967299825d93dc2b4a72480f19",
+      "lod0": {
+        "vertices": 36720,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 20536,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 2.03,
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "storage",
+          "cargo",
+          "surface",
+          "text"
+        ],
+        "surfaceTopY": 0.765,
+        "storageKind": "backalley_crate_pallet",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_str_dawn_veggie_stalls",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/at4_p2_c8_str_dawn_veggie_stalls.js",
+      "bytes": 20780,
+      "sha256": "e485429e527ecbaa57e3553351c80e866819eafac8c16fad347ad2f40217796a",
+      "lod0": {
+        "vertices": 100120,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 47872,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 2.07,
+      "atomic": {
+        "kind": "host",
+        "portCount": 12,
+        "portKinds": [
+          "station",
+          "display",
+          "surface",
+          "storage",
+          "text"
+        ],
+        "surfaceTopY": 0.738,
+        "storageKind": "market_stall_under_rack",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 1,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon04"
+    }
+  ]
+}

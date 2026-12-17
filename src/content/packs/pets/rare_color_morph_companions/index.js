@@ -30,6 +30,13 @@ import { RARE_CRITTER_SPECS } from './rareCritterSpecs.js';
 import { RARE_MOUNT_SPECS } from './rareMountSpecs.js';
 import { upgradeC9RareCompanionPart1Entry } from './mastercraftPart1.js';
 import { upgradeC9RareCompanionPart2Entry } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './b6_p2_amber_glider_beast.js';
+import * as _p2Mod1 from './b6_p2_crystalwing_rock_gecko.js';
+import * as _p2Mod2 from './b6_p2_goldcrest_dawn_finch.js';
+import * as _p2Mod3 from './b6_p2_jadeplume_chickadee.js';
+import * as _p2Mod4 from './b6_p2_nightglow_gold_owl.js';
+import * as _p2Mod5 from './b6_p2_redplume_swift_strider.js';
 
 export { RARE_MOUNT_SPECS, RARE_CRITTER_SPECS };
 
@@ -291,7 +298,7 @@ const ALL_ENTRIES = Object.freeze([...RARE_MOUNT_ENTRIES, ...RARE_CRITTER_ENTRIE
 
 const activePackRecords = new Set();
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: '1.0.0',
@@ -357,5 +364,15 @@ export const pack = Object.freeze({
     activePackRecords.clear();
   },
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c9_pet_amber_glider_beast: Object.freeze({ mod: _p2Mod0, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.695, y: 0.0, z: -1.2 }), max: Object.freeze({ x: 1.695, y: 1.23, z: 1.2 }) }) }),
+  c9_pet_crystalwing_rock_gecko: Object.freeze({ mod: _p2Mod1, creature: true, vs: 0.008, bounds: Object.freeze({ min: Object.freeze({ x: -0.292, y: 0.0, z: -0.3 }), max: Object.freeze({ x: 0.292, y: 0.24, z: 0.3 }) }) }),
+  c9_pet_goldcrest_dawn_finch: Object.freeze({ mod: _p2Mod2, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.399, y: 0.0, z: -0.378 }), max: Object.freeze({ x: 0.399, y: 0.49, z: 0.378 }) }) }),
+  c9_pet_jadeplume_chickadee: Object.freeze({ mod: _p2Mod3, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.1897, y: 0.0, z: -0.18145 }), max: Object.freeze({ x: 0.1897, y: 0.242, z: 0.18145 }) }) }),
+  c9_pet_nightglow_gold_owl: Object.freeze({ mod: _p2Mod4, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.678, y: 0.0, z: -0.378 }), max: Object.freeze({ x: 0.678, y: 0.756, z: 0.378 }) }) }),
+  c9_pet_redplume_swift_strider: Object.freeze({ mod: _p2Mod5, creature: true, vs: 0.032, bounds: Object.freeze({ min: Object.freeze({ x: -0.464, y: 0.0, z: -1.248 }), max: Object.freeze({ x: 0.464, y: 1.984, z: 1.248 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

@@ -21,6 +21,21 @@ import {
 } from './articulatedMonsterMesher.js';
 import { MONSTER_SCULPT_SPECS } from './monsterSculpts.js';
 import { upgradeIsekaiEcologyMonsterEntry } from './mastercraftPart1.js';
+import { applyPhase2Pack } from '../phase2Wire.js';
+import * as _p2Mod0 from './b6_p2_aquifer_frostjaw_sea_serpent.js';
+import * as _p2Mod1 from './b6_p2_boss_cinder_crown_chimera_lord.js';
+import * as _p2Mod2 from './b6_p2_boss_frostspine_ironclad_behemoth.js';
+import * as _p2Mod3 from './b6_p2_boss_karst_abyss_hydra_matriarch.js';
+import * as _p2Mod4 from './b6_p2_boss_sunken_belfry_bronze_colossus.js';
+import * as _p2Mod5 from './b6_p2_colonial_living_plate_armor.js';
+import * as _p2Mod6 from './b6_p2_crimson_miasma_carrion_roc.js';
+import * as _p2Mod7 from './b6_p2_golden_belfry_gargoyle_sentry.js';
+import * as _p2Mod8 from './b6_p2_magma_crucible_salamander.js';
+import * as _p2Mod9 from './b6_p2_petrifying_crest_cockatrice.js';
+import * as _p2Mod10 from './b6_p2_shrieking_abyss_mandrake.js';
+import * as _p2Mod11 from './b6_p2_sporelight_walking_myconid_guard.js';
+import * as _p2Mod12 from './b6_p2_stalactite_amber_gel_slime.js';
+import * as _p2Mod13 from './b6_p2_treasure_chest_hermit_mimic.js';
 
 export const NINE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -235,7 +250,7 @@ const MONSTER_ENTRIES = Object.freeze(
   )
 );
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c2_monsters_isekai_ecology',
   packVersion: '1.0.0',
@@ -282,5 +297,23 @@ export const pack = Object.freeze({
   },
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c2_mon_aquifer_frostjaw_sea_serpent: Object.freeze({ mod: _p2Mod0, creature: true, vs: 0.024, bounds: Object.freeze({ min: Object.freeze({ x: -0.468, y: 0.0, z: -2.088 }), max: Object.freeze({ x: 0.468, y: 1.032, z: 2.088 }) }) }),
+  c2_mon_boss_cinder_crown_chimera_lord: Object.freeze({ mod: _p2Mod1, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -2.5875, y: 0.0, z: -2.6625 }), max: Object.freeze({ x: 2.5875, y: 2.975, z: 2.6625 }) }) }),
+  c2_mon_boss_frostspine_ironclad_behemoth: Object.freeze({ mod: _p2Mod2, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.6875, y: 0.0, z: -2.525 }), max: Object.freeze({ x: 0.6875, y: 2.6, z: 2.525 }) }) }),
+  c2_mon_boss_karst_abyss_hydra_matriarch: Object.freeze({ mod: _p2Mod3, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.7625, y: 0.0, z: -2.2125 }), max: Object.freeze({ x: 0.7625, y: 2.25, z: 2.2125 }) }) }),
+  c2_mon_boss_sunken_belfry_bronze_colossus: Object.freeze({ mod: _p2Mod4, creature: true, vs: 0.024, bounds: Object.freeze({ min: Object.freeze({ x: -0.732, y: 0.0, z: -0.6 }), max: Object.freeze({ x: 0.732, y: 2.304, z: 0.6 }) }) }),
+  c2_mon_colonial_living_plate_armor: Object.freeze({ mod: _p2Mod5, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.432, y: 0.0, z: -0.568 }), max: Object.freeze({ x: 0.432, y: 1.824, z: 0.568 }) }) }),
+  c2_mon_crimson_miasma_carrion_roc: Object.freeze({ mod: _p2Mod6, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -2.409, y: 0.0, z: -2.035 }), max: Object.freeze({ x: 2.409, y: 2.2, z: 2.035 }) }) }),
+  c2_mon_golden_belfry_gargoyle_sentry: Object.freeze({ mod: _p2Mod7, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.665, y: 0.0, z: -0.675 }), max: Object.freeze({ x: 1.665, y: 1.872, z: 0.675 }) }) }),
+  c2_mon_magma_crucible_salamander: Object.freeze({ mod: _p2Mod8, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.513, y: 0.0, z: -1.413 }), max: Object.freeze({ x: 0.513, y: 0.756, z: 1.413 }) }) }),
+  c2_mon_petrifying_crest_cockatrice: Object.freeze({ mod: _p2Mod9, creature: true, vs: 0.017, bounds: Object.freeze({ min: Object.freeze({ x: -0.9265, y: 0.0, z: -0.969 }), max: Object.freeze({ x: 0.9265, y: 1.36, z: 0.969 }) }) }),
+  c2_mon_shrieking_abyss_mandrake: Object.freeze({ mod: _p2Mod10, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.2925, y: 0.0, z: -0.2475 }), max: Object.freeze({ x: 0.2925, y: 1.02, z: 0.2475 }) }) }),
+  c2_mon_sporelight_walking_myconid_guard: Object.freeze({ mod: _p2Mod11, creature: true, vs: 0.017, bounds: Object.freeze({ min: Object.freeze({ x: -0.4335, y: 0.0, z: -0.425 }), max: Object.freeze({ x: 0.4335, y: 1.581, z: 0.425 }) }) }),
+  c2_mon_stalactite_amber_gel_slime: Object.freeze({ mod: _p2Mod12, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.376, y: 0.0, z: -0.376 }), max: Object.freeze({ x: 0.376, y: 0.736, z: 0.376 }) }) }),
+  c2_mon_treasure_chest_hermit_mimic: Object.freeze({ mod: _p2Mod13, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.552, y: 0.0, z: -0.464 }), max: Object.freeze({ x: 0.552, y: 0.752, z: 0.464 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

@@ -1,0 +1,147 @@
+{
+  "session": "S4N_PHASE2",
+  "waves": [
+    {
+      "id": "P2C01",
+      "ids": [
+        "c2_dish_feast_greyharbor_seafood_paella_pan",
+        "c2_dish_feast_morningstar_truffle_pheasant",
+        "c2_dish_feast_steppe_roast_lamb_kumis_tray",
+        "c2_dish_ing_deshelled_armor_abalone_tray"
+      ]
+    },
+    {
+      "id": "P2C02",
+      "ids": [
+        "c2_dish_platter_roast_cockatrice_herbed_leg",
+        "c5_cul_campfire_rack_grilled_trout_skewers",
+        "c5_cul_silver_platter_herb_roast_goose",
+        "c6_feast_berry_cream_tart"
+      ]
+    },
+    {
+      "id": "P2C03",
+      "ids": [
+        "c6_feast_black_pepper_thick_steak",
+        "c6_feast_braised_meat_platter_bowl",
+        "c6_feast_cast_iron_camp_cauldron",
+        "c6_feast_charcoal_fish_grill_net"
+      ]
+    },
+    {
+      "id": "P2C04",
+      "ids": [
+        "c6_feast_cinnamon_apple_lattice_pie",
+        "c6_feast_crab_roe_baked_rice_crock",
+        "c6_feast_crag_lizard_ragu_pasta",
+        "c6_feast_cream_wild_mushroom_soup"
+      ]
+    },
+    {
+      "id": "P2C05",
+      "ids": [
+        "c6_feast_crispy_roast_goose_leg",
+        "c6_feast_crispy_skin_whole_roast_chicken",
+        "c6_feast_cumin_lamb_chop_skewers",
+        "c6_feast_garlic_roasted_shrimp_tails"
+      ]
+    },
+    {
+      "id": "P2C06",
+      "ids": [
+        "c6_feast_golden_fried_shrimp_basket",
+        "c6_feast_hand_crank_roast_spit",
+        "c6_feast_herbal_simmered_venison",
+        "c6_feast_honey_glazed_boar_ribs"
+      ]
+    },
+    {
+      "id": "P2C07",
+      "ids": [
+        "c6_feast_honey_waffle_grid_cakes",
+        "c6_feast_iced_peach_nectar_pitcher",
+        "c6_feast_long_spout_copper_teapot",
+        "c6_feast_mud_sealed_fruit_wine_jar"
+      ]
+    },
+    {
+      "id": "P2C08",
+      "ids": [
+        "c6_feast_mushroom_cheese_fondue_pot",
+        "c6_feast_oak_malt_ale_keg",
+        "c6_feast_pan_seared_river_trout",
+        "c6_feast_red_braised_wyvern_stew"
+      ]
+    },
+    {
+      "id": "P2C09",
+      "ids": [
+        "c6_feast_salted_cod_fillet_steak",
+        "c6_feast_smoked_salmon_platter",
+        "c6_feast_spiced_mulled_wine_pewter_cup",
+        "c6_feast_spicy_grilled_sand_scorpion"
+      ]
+    },
+    {
+      "id": "P2C10",
+      "ids": [
+        "c6_feast_stew_terracotta_pot",
+        "c6_feast_three_tier_flatbread_rack",
+        "c6_feast_wheat_ear_round_boule",
+        "c10_cst_wooden_saltrake_rack"
+      ]
+    },
+    {
+      "id": "P2C11",
+      "ids": [
+        "c10_frm_thatched_beehive_rack",
+        "c10_rdw_peddler_awning_pack_stall",
+        "c11_sty_locked_empty_bank_casket",
+        "c11_sty_orphanage_charity_coffer"
+      ]
+    },
+    {
+      "id": "P2C12",
+      "ids": [
+        "c11_sty_unclaimed_waystation_trunk",
+        "c11_col_gilt_tiered_pastry_stand",
+        "c11_snk_harvest_eighttreasure_platter",
+        "c3_sk_dish_brass_tray_whole_roast_lamb"
+      ]
+    },
+    {
+      "id": "P2C13",
+      "ids": [
+        "c4_as_dish_osmanthus_crystal_mooncake_tray",
+        "c4_gh_dish_sea_salt_lemon_oyster_ice_platter",
+        "c4_it_dish_smoked_arctic_char_slate_platter",
+        "c4_pi_dish_taro_coconut_pudding_pandanus_tray"
+      ]
+    },
+    {
+      "id": "P2C14",
+      "ids": [
+        "c4_sk_dish_dried_curd_boortsog_wooden_platter",
+        "c6_lab_trap_decoy_chest",
+        "c6_enc_stolen_tax_chest",
+        "c7_tav_white_porcelain_tea_service"
+      ]
+    },
+    {
+      "id": "P2C15",
+      "ids": [
+        "c8_chr_realm_chronicle_rack",
+        "c8_rnch_mineral_salt_lick_rack",
+        "c8_fest_spring_pinwheel_prayer_rack",
+        "c8_fest_summer_firework_mortar_rack"
+      ]
+    },
+    {
+      "id": "P2C16",
+      "ids": [
+        "c9_har_painted_porcelain_rack",
+        "c9_clu_triple_locked_iron_chest"
+      ]
+    }
+  ]
+}

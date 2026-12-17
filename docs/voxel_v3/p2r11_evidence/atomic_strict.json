@@ -1,0 +1,150 @@
+{
+  "wave": "P2R11",
+  "status": "PASS",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c6_guild_stone_windmill_gristmill",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/r18_c6_guild_stone_windmill_gristmill.js",
+      "bytes": 35235,
+      "sha256": "dc86001a0359af9058247f6b1a24a9c9320e7e5a2deecdd52f71d3ef2866198b",
+      "lod0": {
+        "vertices": 227648,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 98168,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 144.38,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 17,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_blp_baycliff_belvedere_villa",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/r18_c9_blp_baycliff_belvedere_villa.js",
+      "bytes": 35869,
+      "sha256": "032fa25df688b71e2ab51febc9caa07c23130ea629319f1ec39168eaa14cfc5b",
+      "lod0": {
+        "vertices": 77660,
+        "draws": 7,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 51816,
+        "draws": 7,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 110.07,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 21,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_blp_rebraced_timber_granary",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/r18_c9_blp_rebraced_timber_granary.js",
+      "bytes": 35376,
+      "sha256": "3104f6a8afea7b0314ca0e5f9b645b06877b7c9703a671bd8ba621a3e8fc72e1",
+      "lod0": {
+        "vertices": 133912,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 69944,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 108.19,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "control",
+          "door",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 21,
+        "clothParts": 3,
+        "kineticParts": 3
+      },
+      "errors": [],
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_blp_reopened_hearth_smithy",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/r18_c9_blp_reopened_hearth_smithy.js",
+      "bytes": 30002,
+      "sha256": "a9c63ba834945bc2c6a5e16c0f0fff82e77915359fccc883f759acbed20dec59",
+      "lod0": {
+        "vertices": 100528,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 52128,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 101.26,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 11,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon04"
+    }
+  ]
+}

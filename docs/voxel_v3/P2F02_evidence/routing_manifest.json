@@ -1,0 +1,31 @@
+{
+  "session": "S5_PHASE2",
+  "wave": "P2F02",
+  "baseCommit": "f69eefe",
+  "entries": [
+    {
+      "id": "c2_mon_sporelight_walking_myconid_guard",
+      "packId": "pack_c2_monsters_isekai_ecology",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/monsters/b6_p2_sporelight_walking_myconid_guard.js"
+    },
+    {
+      "id": "c6_mnt_dapple_saddle_horse",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/pets/wow_mounts_caravans_companions/b6_p2_dapple_saddle_horse.js"
+    },
+    {
+      "id": "c8_rnch_banded_wash_raccoon",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/b6_p2_banded_wash_raccoon.js"
+    },
+    {
+      "id": "c6_mhe_part_mossback_bear",
+      "packId": "pack_c6_mh_monster_ecology_parts",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/monsters/mh_monster_ecology_parts/b6_p2_mossback_bear.js"
+    }
+  ]
+}

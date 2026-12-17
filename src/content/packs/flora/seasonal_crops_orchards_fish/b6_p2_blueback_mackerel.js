@@ -1,0 +1,525 @@
+/**
+ * @file src/content/packs/flora/seasonal_crops_orchards_fish/b6_p2_blueback_mackerel.js
+ * S5 Phase 2 (Wave P2F24 / Seat neon02) standalone V3.2 pelagic fauna module:
+ * `c7_life_blueback_mackerel` (pack_c7_seasonal_crops_orchards_fish).
+ *
+ * Wave-striped blueback mackerel (pelagic scombrid) V3.2 sculpt:
+ * - Compact high-speed fusiform torpedo body with deep indigo-blue dorsal back
+ *   crossed by bold wavy tiger-stripe bars, iridescent cyan-teal lateral sheen,
+ *   and bright metallic silver-white flanks and belly.
+ * - Pointed pelagic snout with sculpted operculum gill plates, silver-rimmed eyes,
+ *   and articulated predator jaw via `oralSculpt` (`oral: mouth.meta`).
+ * - Continuous multi-segment flexible spine (`spine_0..spine_3` + `tail_0..tail_2`)
+ *   with seamless `loftSocketPlug` overlaps, swept pectoral fins (`fin_L`, `fin_R`),
+ *   ventral pelvic fins (`pelvic_L`, `pelvic_R`), anterior spiny dorsal fin (`dorsal_fin`),
+ *   rear dorsal/anal fins, distinctive dorsal and ventral caudal finlets, and a deep
+ *   V-notched crescent lunate tail fin (`tail_2`).
+ * - Calibrated `JointConstraints`, `motionFit`, dual LOD (`LOD0` / `LOD1`), and
+ *   fast pelagic `idle`, `swim`, `dash`, `run`, `dive`, `surface`, and `attack` actions.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ITEM_ID = 'c7_life_blueback_mackerel';
+export const PACK_ID = 'pack_c7_seasonal_crops_orchards_fish';
+export const VOXEL_SIZE_M = 0.005;
+
+const RIG_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'swim',
+  'dive',
+  'surface',
+  'bank',
+  'attack',
+  'special',
+  'attack_bite',
+  'attack_tail_sweep',
+  'attack_charge',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+export const availableActions = Object.freeze([
+  ...RIG_ACTIONS,
+  'dash',
+]);
+
+export const motionProfile = Object.freeze({
+  archetype: 'aquatic',
+  idle: 'coil',
+  tailLag: 0.84,
+  strideHz: 2.85,
+  sway: 0.14,
+  bob: 0.014,
+  jawOpen: 0.40,
+  curiosity: 0.12,
+  availableActions: RIG_ACTIONS,
+});
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'gel',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'base',
+      chain: Object.freeze(['spine_0']),
+      at: Object.freeze([0, -12 * VOXEL_SIZE_M, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([]),
+});
+
+const MACKEREL_JOINT_LIMITS = Object.freeze({
+  head: jointLimits('head', false, { rx: [-0.18, 0.18], ry: [-0.24, 0.24], rz: [-0.12, 0.12], bend: 0.26 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.42], ry: [0, 0], rz: [0, 0] }),
+  spine_1: jointLimits('spine_1', false, { rx: [-0.18, 0.18], ry: [-0.30, 0.30], rz: [-0.12, 0.12], bend: 0.32 }),
+  spine_2: jointLimits('spine_2', false, { rx: [-0.20, 0.20], ry: [-0.36, 0.36], rz: [-0.14, 0.14], bend: 0.38 }),
+  spine_3: jointLimits('spine_3', false, { rx: [-0.22, 0.22], ry: [-0.42, 0.42], rz: [-0.16, 0.16], bend: 0.44 }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.24, 0.24], ry: [-0.48, 0.48], rz: [-0.18, 0.18], bend: 0.50 }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.24, 0.24], ry: [-0.54, 0.54], rz: [-0.20, 0.20], bend: 0.56 }),
+  tail_2: jointLimits('tail_2', false, { rx: [-0.26, 0.26], ry: [-0.62, 0.62], rz: [-0.22, 0.22], bend: 0.64 }),
+  fin_L: jointLimits('fin_L', false, { rx: [-0.42, 0.42], ry: [-0.48, 0.48], rz: [-0.52, 0.52] }),
+  fin_R: jointLimits('fin_R', false, { rx: [-0.42, 0.42], ry: [-0.48, 0.48], rz: [-0.52, 0.52] }),
+  pelvic_L: jointLimits('pelvic_L', false, { rx: [-0.30, 0.30], ry: [-0.34, 0.34], rz: [-0.34, 0.34] }),
+  pelvic_R: jointLimits('pelvic_R', false, { rx: [-0.30, 0.30], ry: [-0.34, 0.34], rz: [-0.34, 0.34] }),
+  dorsal_fin: jointLimits('dorsal_fin', false, { rx: [-0.12, 0.12], ry: [-0.24, 0.24], rz: [-0.20, 0.20] }),
+});
+
+const PALETTE = Object.freeze({
+  indigoDeep: 0x0f254f,
+  indigoMain: 0x1a4385,
+  indigoBright: 0x265cb0,
+  tigerStripe: 0x0a152e,
+  tealSheen: 0x2f8eb8,
+  cyanHighlight: 0x62bddb,
+  silverBright: 0xf0f5fa,
+  silverMain: 0xdce5f0,
+  silverShade: 0xbcc8d8,
+  gillPlate: 0xc5d3e3,
+  gillCleft: 0x16243b,
+  finDarkEdge: 0x1b2c47,
+  finSlate: 0x5c718a,
+  finSilver: 0xaab9cc,
+  finletTip: 0x3b5878,
+  eyeSilver: 0xdbe6f2,
+  eyePupil: 0x0d1017,
+  eyeGlint: 0xfafcff,
+  gum: 0xb56e78,
+  palate: 0x8c4c58,
+  tongue: 0xcf848c,
+});
+
+function scaleHash(x, y, z) {
+  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+// High-speed torpedo scombrid body: razor-thin caudal peduncle (-35) to pointed snout (+34).
+const mackerelProfile = axialProfile([
+  [-36, 12.0, 0.8, 1.0],
+  [-31, 12.0, 1.1, 1.4],
+  [-25, 12.0, 1.8, 2.3],
+  [-18, 12.2, 3.0, 3.8],
+  [-10, 12.5, 4.3, 5.2],
+  [-2, 12.8, 5.2, 6.2],
+  [6, 13.0, 5.6, 6.6],
+  [14, 12.8, 5.4, 6.2],
+  [21, 12.4, 4.4, 4.8],
+  [27, 12.0, 3.0, 3.3],
+  [31, 11.7, 1.8, 2.0],
+  [34, 11.5, 1.0, 1.1],
+]);
+
+function shadeMackerelBody(x, y, z, ny = 0, nx = 0) {
+  const n = scaleHash(x + 11, y + 23, z + 37);
+  // Crisp pelagic operculum gill curve
+  if (z >= 16 && z <= 19 && Math.abs(nx) > 0.72 && ny < 0.35) {
+    return z === 16 ? PALETTE.gillCleft : PALETTE.gillPlate;
+  }
+  // Deep indigo-blue dorsal mantle with wavy dark navy tiger-bar markings
+  if (ny > 0.14) {
+    const wave = Math.sin(z * 0.72 + Math.sin(y * 0.65) * 1.6 + Math.abs(x) * 0.35);
+    if (wave > 0.48 && z < 26 && z > -28) return PALETTE.tigerStripe;
+    if (ny > 0.62) return n > 0.55 ? PALETTE.indigoDeep : PALETTE.indigoMain;
+    return n > 0.52 ? PALETTE.indigoBright : PALETTE.indigoMain;
+  }
+  // Iridescent cyan-teal lateral shimmer band separating back and silver flanks
+  if (ny >= -0.06 && ny <= 0.14) {
+    return n > 0.45 ? PALETTE.tealSheen : PALETTE.cyanHighlight;
+  }
+  // Bright metallic chrome-silver flanks & ventral belly
+  if (ny < -0.52) return n > 0.55 ? PALETTE.silverShade : PALETTE.silverBright;
+  return n > 0.50 ? PALETTE.silverBright : PALETTE.silverMain;
+}
+
+function resolveActionName(action) {
+  if (action === 'dash') return 'run';
+  return action;
+}
+
+export function buildVisual(ctx = {}) {
+  const hinge = [0, 10, 24];
+  const mouth = oralSculpt(mackerelProfile, {
+    hinge,
+    lip: (z) => 10.9 + 0.06 * (z - 24),
+    tip: 34,
+    baleen: false,
+    skin: shadeMackerelBody,
+    gum: PALETTE.gum,
+    palate: PALETTE.palate,
+    tongue: PALETTE.tongue,
+  });
+
+  // Seamless socket plugs across all continuous flexible spine & tail segments
+  const plugHead = loftSocketPlug(mackerelProfile, 16, -1, 0.34, 3);
+  const plugS1 = loftSocketPlug(mackerelProfile, 6, 1, 0.36, 3);
+  const plugS2 = loftSocketPlug(mackerelProfile, -2, 1, 0.38, 3);
+  const plugS3 = loftSocketPlug(mackerelProfile, -10, 1, 0.40, 3);
+  const plugT0 = loftSocketPlug(mackerelProfile, -18, 1, 0.42, 3);
+  const plugT1 = loftSocketPlug(mackerelProfile, -25, 1, 0.42, 3);
+  const plugT2 = loftSocketPlug(mackerelProfile, -31, 1, 0.44, 3);
+
+  const model = rig(ITEM_ID, VOXEL_SIZE_M, 'serpentine_aquatic', ctx, {
+    oral: mouth.meta,
+    limits: MACKEREL_JOINT_LIMITS,
+    motionProfile,
+    motionFit,
+    availableActions: RIG_ACTIONS,
+    lodStep: 2,
+  });
+
+  const part = sculptor(model);
+
+  // 1. SPINE_0 (anterior muscular shoulder trunk, z = 6..16)
+  part('spine_0', 'root', [0, 13, 11], [-7, 4, 4], [7, 21, 18], (draw) => {
+    draw.loft(mackerelProfile, 6, 16, shadeMackerelBody);
+  });
+
+  // 2. HEAD (pointed pelagic snout, silver-rimmed eyes, operculum, upper jaw)
+  part('head', 'spine_0', [0, 13, 16], [-7, 5, 10], [7, 20, 36], (draw) => {
+    plugHead.draw(draw.loft, PALETTE.indigoDeep);
+    draw.loft(mackerelProfile, 16, 34, mouth.upper);
+
+    // Bright metallic silver-rimmed pelagic eyes
+    for (const s of [-1, 1]) {
+      const ex = s * 4;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          const y = 13 + dy;
+          const z = 25 + dz;
+          const col = dy === 0 && dz === 0
+            ? PALETTE.eyePupil
+            : dy === 1 && dz === 0
+              ? PALETTE.eyeGlint
+              : PALETTE.eyeSilver;
+          draw.point(ex, y, z, col);
+        }
+      }
+    }
+  });
+
+  // 3. JAW (articulated pointed lower jaw via oralSculpt)
+  part('jaw', 'head', hinge, [-4, 6, 22], [4, 14, 35], (draw) => {
+    mouth.condyle({ rod: draw.rod });
+    draw.loft(mackerelProfile, 23, 33, mouth.lower);
+  });
+
+  // 4-5. PAIRED PECTORAL FINS (`fin_L`, `fin_R`) — sharp swept-back sickle fins
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    const xLo = s < 0 ? -14 : 4;
+    const xHi = s < 0 ? -4 : 14;
+    part(`fin_${tag}`, 'spine_0', [s * 5, 10, 13], [xLo, 5, 2], [xHi, 13, 15], (draw) => {
+      for (let i = 0; i <= 7; i++) {
+        const t = i / 7;
+        const x = s * (5 + i);
+        const y = Math.round(10.0 - t * 2.2);
+        const zLead = Math.round(13.5 - t * 5.2);
+        const chord = Math.max(1, Math.round(4.0 * (1 - t * 0.72)));
+        for (let dz = 0; dz <= chord; dz++) {
+          const z = zLead - dz;
+          const col = dz === 0
+            ? PALETTE.finDarkEdge
+            : dz === chord
+              ? PALETTE.finSilver
+              : PALETTE.finSlate;
+          draw.point(x, y, z, col);
+        }
+      }
+    });
+  }
+
+  // 6. SPINE_1 (anterior mid-body, z = -2..6)
+  part('spine_1', 'spine_0', [0, 13, 6], [-7, 4, -4], [7, 21, 13], (draw) => {
+    plugS1.draw(draw.loft, PALETTE.indigoDeep);
+    draw.loft(mackerelProfile, -2, 6, shadeMackerelBody);
+  });
+
+  // 7. FIRST DORSAL FIN (`dorsal_fin`, sharp triangular spiny crest parented to `spine_1`)
+  part('dorsal_fin', 'spine_1', [0, 19, 5], [-2, 16, -6], [2, 28, 7], (draw) => {
+    for (let z = -4; z <= 6; z++) {
+      const t = (6 - z) / 10;
+      const height = Math.max(1, Math.round(6.8 * Math.sin(Math.min(1, t * 1.1) * Math.PI * 0.65) * (1 - t * 0.45) + 1));
+      const [cy, , ry] = mackerelProfile(z);
+      const baseY = Math.floor(cy + ry) - 1;
+      for (let dy = 0; dy <= height; dy++) {
+        const col = z === 6 || dy === height
+          ? PALETTE.finDarkEdge
+          : z % 2 === 0
+            ? PALETTE.finSlate
+            : PALETTE.finSilver;
+        draw.point(0, baseY + dy, z, col);
+      }
+    }
+  });
+
+  // 8-9. PAIRED VENTRAL PELVIC FINS (`pelvic_L`, `pelvic_R`) touching y = 0 cleanly
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    const xLo = s < 0 ? -8 : 1;
+    const xHi = s < 0 ? -1 : 8;
+    part(`pelvic_${tag}`, 'spine_1', [s * 2, 6, 2], [xLo, 0, -7], [xHi, 8, 4], (draw) => {
+      for (let i = 0; i <= 4; i++) {
+        const t = i / 4;
+        const x = s * Math.round(2.0 + t * 3.5);
+        const y = Math.max(0, Math.round(5.2 - t * 5.2));
+        const chord = Math.max(1, Math.round(3.8 - t * 1.8));
+        for (let dz = 0; dz <= chord; dz++) {
+          const z = 2 - Math.round(t * 2.5) - dz;
+          const col = dz === 0 ? PALETTE.finDarkEdge : PALETTE.finSilver;
+          draw.point(x, y, z, col);
+        }
+      }
+    });
+  }
+
+  // 10. SPINE_2 (mid-posterior body, z = -10..-2)
+  part('spine_2', 'spine_1', [0, 13, -2], [-6, 4, -12], [6, 20, 5], (draw) => {
+    plugS2.draw(draw.loft, PALETTE.indigoDeep);
+    draw.loft(mackerelProfile, -10, -2, shadeMackerelBody);
+  });
+
+  // 11. SPINE_3 (posterior trunk + second dorsal fin & opposing ventral anal fin, z = -18..-10)
+  part('spine_3', 'spine_2', [0, 12, -10], [-5, 2, -20], [5, 22, -4], (draw) => {
+    plugS3.draw(draw.loft, PALETTE.indigoDeep);
+    draw.loft(mackerelProfile, -18, -10, shadeMackerelBody);
+
+    // Second smaller swept dorsal fin & symmetric ventral anal fin
+    for (let z = -17; z <= -11; z++) {
+      const t = (-11 - z) / 6;
+      const h = Math.max(1, Math.round(3.8 * (1 - t * 0.65)));
+      const [cy, , ry] = mackerelProfile(z);
+      const topY = Math.floor(cy + ry);
+      const botY = Math.ceil(cy - ry);
+      for (let dy = 0; dy <= h; dy++) {
+        const col = z === -11 ? PALETTE.finDarkEdge : PALETTE.finSlate;
+        draw.point(0, topY + dy, z, col);
+        draw.point(0, Math.max(1, botY - dy), z, dy === h ? PALETTE.finSilver : PALETTE.finSlate);
+      }
+    }
+  });
+
+  // 12. TAIL_0 (slender posterior trunk with dorsal & ventral scombrid finlets, z = -25..-18)
+  part('tail_0', 'spine_3', [0, 12, -18], [-4, 5, -27], [4, 19, -12], (draw) => {
+    plugT0.draw(draw.loft, PALETTE.indigoDeep);
+    draw.loft(mackerelProfile, -25, -18, shadeMackerelBody);
+
+    // Signature mackerel dorsal & ventral finlets (小离鳍) at z = -20, -23
+    for (const fz of [-20, -23]) {
+      const [cy, , ry] = mackerelProfile(fz);
+      const topY = Math.floor(cy + ry);
+      const botY = Math.ceil(cy - ry);
+      draw.point(0, topY + 1, fz, PALETTE.finletTip);
+      draw.point(0, topY + 2, fz - 1, PALETTE.finDarkEdge);
+      draw.point(0, botY - 1, fz, PALETTE.finSilver);
+      draw.point(0, botY - 2, fz - 1, PALETTE.finletTip);
+    }
+  });
+
+  // 13. TAIL_1 (razor-thin high-speed caudal peduncle + trailing finlets & keel, z = -31..-25)
+  part('tail_1', 'tail_0', [0, 12, -25], [-4, 7, -33], [4, 17, -19], (draw) => {
+    plugT1.draw(draw.loft, PALETTE.indigoDeep);
+    draw.loft(mackerelProfile, -31, -25, shadeMackerelBody);
+
+    // Trailing finlets at z = -26, -29 + subtle lateral stability keel
+    for (const fz of [-26, -29]) {
+      const [cy, , ry] = mackerelProfile(fz);
+      const topY = Math.floor(cy + ry);
+      const botY = Math.ceil(cy - ry);
+      draw.point(0, topY + 1, fz, PALETTE.finletTip);
+      draw.point(0, topY + 2, fz - 1, PALETTE.finDarkEdge);
+      draw.point(0, botY - 1, fz, PALETTE.finSilver);
+      draw.point(0, botY - 2, fz - 1, PALETTE.finletTip);
+    }
+    for (let z = -31; z <= -27; z++) {
+      draw.point(-2, 12, z, PALETTE.finDarkEdge);
+      draw.point(2, 12, z, PALETTE.finDarkEdge);
+    }
+  });
+
+  // 14. TAIL_2 (deep V-notched crescent lunate caudal tail fin, z = -44..-31)
+  part('tail_2', 'tail_1', [0, 12, -31], [-4, 0, -46], [4, 24, -25], (draw) => {
+    plugT2.draw(draw.loft, PALETTE.indigoDeep);
+    draw.loft(mackerelProfile, -34, -31, shadeMackerelBody);
+
+    // Deep V crescent lunate scombrid fork: narrow swept upper & lower blades
+    for (let z = -44; z <= -31; z++) {
+      const t = (-31 - z) / 13;
+      const outerY = Math.round(1.6 + Math.pow(t, 0.85) * 10.2);
+      const innerY = Math.max(0, Math.round(Math.max(0, t - 0.16) * 9.2));
+      for (let dy = -outerY; dy <= outerY; dy++) {
+        const ady = Math.abs(dy);
+        if (ady < innerY) continue; // deep V lunate fork cutout
+        const y = 12 + dy;
+        if (y < 0) continue;
+        const isLeadEdge = ady >= outerY - 1;
+        const isInnerEdge = ady === innerY;
+        const col = isLeadEdge
+          ? PALETTE.finDarkEdge
+          : isInnerEdge
+            ? PALETTE.finSilver
+            : PALETTE.finSlate;
+        draw.point(0, y, z, col);
+      }
+    }
+  });
+
+  const handle = model.complete();
+  const baseAnimate = handle.animate.bind(handle);
+  handle.animate = (timeSec, action = 'idle', dtSec) => baseAnimate(timeSec, resolveActionName(action), dtSec);
+  if (typeof handle.bindMotion === 'function') {
+    const baseBind = handle.bindMotion.bind(handle);
+    handle.bindMotion = (opts = {}) => {
+      const ctrl = baseBind(opts);
+      if (ctrl && typeof ctrl.setAction === 'function') {
+        const baseSet = ctrl.setAction.bind(ctrl);
+        ctrl.setAction = (action, ...rest) => baseSet(resolveActionName(action), ...rest);
+      }
+      return ctrl;
+    };
+  }
+  handle.availableActions = availableActions;
+  handle.groundOffsetY = 0;
+
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.07, y: 0, z: -0.23 }),
+  max: Object.freeze({ x: 0.07, y: 0.14, z: 0.18 }),
+});
+
+const DEFAULT_COLLIDER = Object.freeze({
+  type: 'capsule',
+  radius: 0.07,
+  height: 0.38,
+  center: Object.freeze({ x: 0, y: 0.07, z: -0.02 }),
+});
+
+export function createInstance() {
+  return new NaturalFaunaSizeTierArchetypeBase({
+    id: ITEM_ID,
+    name: '蓝背鲭鱼',
+    nameEn: 'Wave-Striped Blueback Mackerel',
+    lore: '外海表层高速巡游的紧致纺锤形海鱼，深靛青蓝背部布满水波虎斑纹，银白闪亮侧腹配尖吻、背尾小离鳍与深V新月叉尾，破浪疾游迅猛灵活。',
+    icon: `icon_${ITEM_ID}`,
+    tags: [
+      'flora',
+      'fauna',
+      'aquatic',
+      'fish',
+      'blue_mackerel',
+      'pelagic_school',
+      'slow_life',
+    ],
+    rigCategory: 'serpentine_aquatic',
+    sizeTier: 'tiny_critter',
+    bodySizeM: 0.35,
+    voxelSize: VOXEL_SIZE_M,
+    habitatMedium: 'marine_pelagic',
+    dietType: 'predator',
+    enforcePlainNaming: true,
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  id: ITEM_ID,
+  i18nKey: `pack.c7_slow_life.${ITEM_ID}.name`,
+  i18nLoreKey: `pack.c7_slow_life.${ITEM_ID}.lore`,
+  name: '蓝背鲭鱼',
+  nameEn: 'Wave-Striped Blueback Mackerel',
+  lore: '外海表层高速巡游的紧致纺锤形海鱼，深靛青蓝背部布满水波虎斑纹，银白闪亮侧腹配尖吻、背尾小离鳍与深V新月叉尾，破浪疾游迅猛灵活。',
+  category: 'fauna',
+  subCategory: 'pelagic_fish',
+  domain: 'fauna',
+  baseClass: 'NaturalFaunaSizeTierArchetypeBase',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'flora',
+    'fauna',
+    'aquatic',
+    'fish',
+    'blue_mackerel',
+    'pelagic_school',
+    'slow_life',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: Object.freeze([DEFAULT_COLLIDER]),
+  motionProfile,
+  motionFit,
+  availableActions,
+  creatureMeta: Object.freeze({
+    rigCategory: 'serpentine_aquatic',
+    sizeTier: 'tiny_critter',
+    bodySizeM: 0.35,
+    withersHeightM: 0.13,
+    shoulderHeightM: 0.13,
+    voxelSizeMeters: VOXEL_SIZE_M,
+    plainNamingVerified: true,
+    animateStates: availableActions,
+  }),
+  createInstance,
+  buildVisual,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

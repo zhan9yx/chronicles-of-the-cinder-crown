@@ -28,6 +28,23 @@ import {
   makeEndgameEnvelopeBounds,
   resolveEndgameMaterials,
 } from './endgameVoxelMesher.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './b6_p2_abyssjaw_lanternwhale.js';
+import * as _p2Mod1 from './b6_p2_blackmire_polyboa.js';
+import * as _p2Mod2 from './b6_p2_embermane_flamelion.js';
+import * as _p2Mod3 from './b6_p2_frostbone_archmammoth.js';
+import * as _p2Mod4 from './b6_p2_galewing_dunefish.js';
+import * as _p2Mod5 from './b6_p2_jadeplate_pangolord.js';
+import * as _p2Mod6 from './b6_p2_obsidian_magmaape.js';
+import * as _p2Mod7 from './b6_p2_prismhorn_monocular.js';
+import * as _p2Mod8 from './b6_p2_quicksand_goldmantis.js';
+import * as _p2Mod9 from './b6_p2_rediron_moltencrab.js';
+import * as _p2Mod10 from './b6_p2_rimefeather_nightstrigid.js';
+import * as _p2Mod11 from './b6_p2_silvercrest_galehawk.js';
+import * as _p2Mod12 from './b6_p2_starfall_prismdrake.js';
+import * as _p2Mod13 from './b6_p2_storm_azurewyvern.js';
+import * as _p2Mod14 from './b6_p2_thunderhoof_violetstag.js';
+import * as _p2Mod15 from './b6_p2_venomfog_plumeserpent.js';
 
 export { ENDGAME_MONSTER_SPECS, ENDGAME_PART_SPECS, ENDGAME_GEAR_SPECS };
 
@@ -517,7 +534,7 @@ const ALL_ENTRIES = Object.freeze([
   ...ENDGAME_GEAR_ENTRIES,
 ]);
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: '1.0.0',
@@ -569,5 +586,25 @@ export const pack = Object.freeze({
 
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c8_end_abyssjaw_lanternwhale: Object.freeze({ mod: _p2Mod0, creature: true, vs: 0.03, bounds: Object.freeze({ min: Object.freeze({ x: -1.185, y: 0.0, z: -2.16 }), max: Object.freeze({ x: 1.185, y: 0.99, z: 2.16 }) }) }),
+  c8_end_blackmire_polyboa: Object.freeze({ mod: _p2Mod1, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.9108, y: 0.0, z: -2.838 }), max: Object.freeze({ x: 0.9108, y: 1.804, z: 2.838 }) }) }),
+  c8_end_embermane_flamelion: Object.freeze({ mod: _p2Mod2, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.4875, y: 0.0, z: -1.6625 }), max: Object.freeze({ x: 0.4875, y: 1.45, z: 1.6625 }) }) }),
+  c8_end_frostbone_archmammoth: Object.freeze({ mod: _p2Mod3, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.902, y: 0.0, z: -1.98 }), max: Object.freeze({ x: 0.902, y: 2.772, z: 1.98 }) }) }),
+  c8_end_galewing_dunefish: Object.freeze({ mod: _p2Mod4, creature: true, vs: 0.016, bounds: Object.freeze({ min: Object.freeze({ x: -1.08, y: 0.0, z: -0.928 }), max: Object.freeze({ x: 1.08, y: 0.352, z: 0.928 }) }) }),
+  c8_end_jadeplate_pangolord: Object.freeze({ mod: _p2Mod5, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.527, y: 0.0, z: -2.006 }), max: Object.freeze({ x: 0.527, y: 1.122, z: 2.006 }) }) }),
+  c8_end_obsidian_magmaape: Object.freeze({ mod: _p2Mod6, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.882, y: 0.0, z: -0.77 }), max: Object.freeze({ x: 0.882, y: 1.904, z: 0.77 }) }) }),
+  c8_end_prismhorn_monocular: Object.freeze({ mod: _p2Mod7, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.62, y: 0.0, z: -1.48 }), max: Object.freeze({ x: 0.62, y: 1.92, z: 1.48 }) }) }),
+  c8_end_quicksand_goldmantis: Object.freeze({ mod: _p2Mod8, creature: true, vs: 0.022, bounds: Object.freeze({ min: Object.freeze({ x: -0.715, y: 0.0, z: -1.001 }), max: Object.freeze({ x: 0.715, y: 1.716, z: 1.001 }) }) }),
+  c8_end_rediron_moltencrab: Object.freeze({ mod: _p2Mod9, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.342, y: 0.0, z: -1.364 }), max: Object.freeze({ x: 1.342, y: 1.32, z: 1.364 }) }) }),
+  c8_end_rimefeather_nightstrigid: Object.freeze({ mod: _p2Mod10, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.8625, y: 0.0, z: -1.375 }), max: Object.freeze({ x: 1.8625, y: 1.375, z: 1.375 }) }) }),
+  c8_end_silvercrest_galehawk: Object.freeze({ mod: _p2Mod11, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.764, y: 0.0, z: -0.972 }), max: Object.freeze({ x: 1.764, y: 1.824, z: 0.972 }) }) }),
+  c8_end_starfall_prismdrake: Object.freeze({ mod: _p2Mod12, creature: true, vs: 0.032, bounds: Object.freeze({ min: Object.freeze({ x: -2.352, y: 0.0, z: -1.872 }), max: Object.freeze({ x: 2.352, y: 1.472, z: 1.872 }) }) }),
+  c8_end_storm_azurewyvern: Object.freeze({ mod: _p2Mod13, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -2.277, y: 0.0, z: -2.53 }), max: Object.freeze({ x: 2.277, y: 1.98, z: 2.53 }) }) }),
+  c8_end_thunderhoof_violetstag: Object.freeze({ mod: _p2Mod14, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.588, y: 0.0, z: -1.152 }), max: Object.freeze({ x: 0.588, y: 2.04, z: 1.152 }) }) }),
+  c8_end_venomfog_plumeserpent: Object.freeze({ mod: _p2Mod15, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -2.16, y: 0.0, z: -1.872 }), max: Object.freeze({ x: 2.16, y: 1.664, z: 1.872 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

@@ -1,0 +1,580 @@
+/**
+ * @file src/content/packs/fauna/ambient_wildlife_and_critters/b6_p2_cliff_grey_rockdove.js
+ * Creature V3.2 ambient wildlife module: Cliff Grey Rockdove (山崖灰岩鸽, c10_amb_cliff_grey_rockdove).
+ * Wild slate-grey rock dove with iridescent emerald-violet neck sheen, crisp white rump patch,
+ * mandatory 4-segment folded wings (wing_{L,R}_{shoulder,inner,wrist,tip}) displaying twin
+ * charcoal wing bars, slender beak articulated via oralSculpt, dark-tipped fan tail,
+ * and coral-pink 3-toed avian feet grounded flush at y = 0.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c10_amb_cliff_grey_rockdove';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
+export const VOXEL_SIZE = 0.0085;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'land',
+  'attack',
+  'attack_bite',
+  'attack_wing_gust',
+  'backstep',
+  'graze',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'special',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'graze',
+  wingLag: 0.34,
+  glideRatio: 0.42,
+  strideHz: 2.6,
+  sway: 0.04,
+  bob: 0.016,
+  headBob: 0.068,
+  jawOpen: 0.3,
+  tailLag: 0.32,
+  availableActions: AVAILABLE_ACTIONS,
+});
+
+const ROCKDOVE_JOINT_LIMITS = Object.freeze({
+  neck_0: jointLimits('neck_0', false, { rx: [-0.5, 0.56], ry: [-0.56, 0.56], rz: [-0.26, 0.26], bend: 0.54 }),
+  head: jointLimits('head', false, { rx: [-0.46, 0.5], ry: [-0.6, 0.6], rz: [-0.26, 0.26], bend: 0.52 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.38], ry: [0, 0], rz: [0, 0] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.36, 0.36], ry: [-0.28, 0.28], rz: [-0.18, 0.18], bend: 0.36 }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.48, 0.48], ry: [-0.52, 0.52], rz: [-1.1, 1.1] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.48, 0.48], ry: [-0.52, 0.52], rz: [-1.1, 1.1] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.38, 0.38], ry: [-0.48, 0.48], rz: [-0.9, 0.9] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.38, 0.38], ry: [-0.48, 0.48], rz: [-0.9, 0.9] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.34, 0.34], ry: [-0.55, 0.55], rz: [-0.85, 0.85] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.34, 0.34], ry: [-0.55, 0.55], rz: [-0.85, 0.85] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.3, 0.3], ry: [-0.48, 0.48], rz: [-0.7, 0.7] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.3, 0.3], ry: [-0.48, 0.48], rz: [-0.7, 0.7] }),
+});
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'beak_tip',
+      bone: 'head',
+      at: Object.freeze([0, -1 * VOXEL_SIZE, 11 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+});
+
+const PAL = Object.freeze({
+  // Slate-grey cliff rockdove plumage
+  slateLight: 0x99a7b8,
+  slateMain: 0x738296,
+  slateDeep: 0x4f5c6e,
+  breastMist: 0x8493a6,
+  // Signature crisp white rump patch
+  rumpWhite: 0xf2f5f8,
+  rumpShade: 0xd8e0e8,
+  // Iridescent emerald-green & violet-magenta neck sheen
+  neckEmerald: 0x188c6c,
+  neckTeal: 0x1b7e86,
+  neckViolet: 0x723cb4,
+  neckMagenta: 0x943c92,
+  // Double charcoal wing bars, dark flight pinions & terminal tail band
+  wingBarCharcoal: 0x1c222b,
+  flightSlate: 0x2a3340,
+  tailBandDark: 0x181d26,
+  // Slender dark beak, pale waxy cere & amber-orange eyes
+  cereWhite: 0xf0ebe2,
+  beakDark: 0x2e333c,
+  beakTip: 0x1b1e24,
+  eyeAmber: 0xee7820,
+  eyePupil: 0x151418,
+  eyeGlint: 0xf8fbff,
+  // Oral cavity
+  throat: 0x351d29,
+  palate: 0x8f444c,
+  gum: 0xb65e64,
+  tongue: 0xda7c80,
+  // Coral-pink avian legs & feet
+  footCoral: 0xd96870,
+  footBright: 0xec868e,
+  footShadow: 0xb04d56,
+  clawDark: 0x342b2e,
+});
+
+function hash3(x, y, z) {
+  const n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 2147483647);
+  const m = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((m ^ (m >>> 16)) >>> 0) / 4294967295;
+}
+
+function fillEllipsoid({ point }, cx, cy, cz, rx, ry, rz, shadeFn) {
+  const ix0 = Math.floor(cx - rx);
+  const ix1 = Math.ceil(cx + rx);
+  const iy0 = Math.floor(cy - ry);
+  const iy1 = Math.ceil(cy + ry);
+  const iz0 = Math.floor(cz - rz);
+  const iz1 = Math.ceil(cz + rz);
+  for (let z = iz0; z <= iz1; z++) {
+    const dz = (z - cz) / rz;
+    for (let y = iy0; y <= iy1; y++) {
+      const dy = (y - cy) / ry;
+      for (let x = ix0; x <= ix1; x++) {
+        const dx = (x - cx) / rx;
+        if (dx * dx + dy * dy + dz * dz <= 1) {
+          const c = typeof shadeFn === 'function' ? shadeFn(x, y, z, dx, dy, dz) : shadeFn;
+          if (c != null) point(x, y, z, c);
+        }
+      }
+    }
+  }
+}
+
+function shadeIridescentNeck(x, y, z) {
+  const h = hash3(x, y, z);
+  const band = (y + Math.abs(x)) % 4;
+  if (band === 0) return h > 0.45 ? PAL.neckEmerald : PAL.neckTeal;
+  if (band === 1) return h > 0.45 ? PAL.neckViolet : PAL.neckMagenta;
+  if (band === 2) return PAL.neckTeal;
+  return PAL.slateDeep;
+}
+
+function shadeDoveBody(x, y, z, ny = 0, nx = 0) {
+  const h = hash3(x, y, z);
+  // Crisp white rump patch across dorsal lower back (z = -15..-7)
+  if (z >= -15 && z <= -7 && ny > 0.25 && Math.abs(nx) < 0.78) {
+    return h > 0.65 ? PAL.rumpShade : PAL.rumpWhite;
+  }
+  // Soft pale mist breast
+  if (ny < -0.3) {
+    return h > 0.55 ? PAL.slateLight : PAL.breastMist;
+  }
+  return h > 0.7 ? PAL.slateLight : h < 0.24 ? PAL.slateDeep : PAL.slateMain;
+}
+
+function buildProfiles() {
+  // Plump streamlined cliff rockdove torso rising smoothly into neck (z = -18..14)
+  const body = axialProfile([
+    [-18, 16.5, 4.2, 4.0],
+    [-12, 17.6, 7.6, 6.8],
+    [-4, 18.6, 9.2, 8.2],
+    [4, 20.6, 9.0, 8.2],
+    [10, 24.4, 6.6, 6.6],
+    [14, 28.4, 5.4, 5.4],
+  ]);
+
+  // Sleek dove head tapering into slender dark beak with white cere (z = 8..31)
+  const head = axialProfile([
+    [8, 28.2, 5.0, 5.0],
+    [13, 30.8, 5.6, 5.6],
+    [18, 31.2, 5.2, 5.0],
+    [22, 30.6, 3.6, 3.6],
+    [26, 29.8, 2.0, 2.2],
+    [29, 29.4, 1.3, 1.5],
+    [31, 29.1, 0.9, 1.0],
+  ]);
+
+  // Broad flat rockdove fan tail extending behind rump (z = -31..-12)
+  const tail = axialProfile([
+    [-31, 14.0, 5.6, 1.2],
+    [-25, 15.2, 5.2, 1.6],
+    [-19, 16.2, 4.6, 2.6],
+    [-12, 17.2, 4.4, 3.6],
+  ]);
+
+  return { body, head, tail };
+}
+
+function buildRockdoveRig(id = ASSET_ID, ctx = {}) {
+  const { body, head, tail } = buildProfiles();
+  const lodStep = ctx.lodLevel >= 1 ? 2 : 1;
+
+  // Slender articulated rockdove beak via oralSculpt
+  const hinge = [0, 29, 20];
+  const mouth = oralSculpt(head, {
+    hinge,
+    lip: (z) => 29.2 - 0.03 * (z - 20),
+    tip: 30,
+    baleen: false,
+    skin: (x, y, z, ny, nx) => {
+      // Pale waxy white cere over upper beak base
+      if (z >= 22 && z <= 24 && ny > 0.28 && Math.abs(nx) < 0.72) return PAL.cereWhite;
+      if (z >= 29) return PAL.beakTip;
+      if (z >= 23) return PAL.beakDark;
+      return hash3(x, y, z) > 0.65 ? PAL.slateLight : PAL.slateMain;
+    },
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  const plugNeckTorso = loftSocketPlug(body, 9, -1, 0.34, 2);
+  const plugHeadNeck = loftSocketPlug(head, 13, -1, 0.36, 2);
+  const plugTailTorso = loftSocketPlug(tail, -17, 1, 0.32, 2);
+
+  const kernel = rig(id, VOXEL_SIZE, 'avian', ctx, {
+    oral: mouth.meta,
+    limits: ROCKDOVE_JOINT_LIMITS,
+    motionFit: MOTION_FIT,
+    motionProfile: MOTION_PROFILE,
+    availableActions: AVAILABLE_ACTIONS,
+    lodStep: 2,
+  });
+
+  const part = sculptor(kernel);
+
+  // 1. TORSO (slate-grey rockdove body with bright white rump patch)
+  part('torso', 'root', [0, 19, 0], [-11, 10, -20], [11, 30, 12], (draw) => {
+    draw.loft(body, -18, 10, shadeDoveBody);
+  });
+
+  // 2. NECK_0 (iridescent emerald-green & violet-magenta neck sheen collar)
+  part('neck_0', 'torso', [0, 24, 9], [-8, 18, plugNeckTorso.from], [8, 32, 16], (draw) => {
+    plugNeckTorso.draw(draw.loft, PAL.slateDeep);
+    draw.loft(body, 9, 14, (x, y, z) => {
+      if (y >= 22 && y <= 29) return shadeIridescentNeck(x, y, z);
+      return shadeDoveBody(x, y, z, 0.1, 0);
+    });
+  });
+
+  // 3. HEAD (slate-grey dove head, white waxy cere, slender dark upper beak, amber-orange eyes)
+  part('head', 'neck_0', [0, 29, 13], [-7, 24, plugHeadNeck.from], [7, 37, 33], (draw) => {
+    plugHeadNeck.draw(draw.loft, (x, y, z) => (y <= 29 ? shadeIridescentNeck(x, y, z) : PAL.slateMain));
+    draw.loft(head, 12, 30, (x, y, z, ny, nx, depth) => {
+      // Recessed orbital eye sockets
+      if (Math.abs(x) >= 3 && (z - 18) ** 2 + (y - 31) ** 2 <= 2) return null;
+      return mouth.upper(x, y, z, ny, nx, depth);
+    });
+
+    // Solid throat seal enclosing the jaw hinge
+    for (let z = hinge[2] - 3; z <= mouth.meta.back; z++) {
+      for (let x = -3; x <= 3; x++) {
+        for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
+          if (Math.abs(x) <= 1 && z >= hinge[2]) {
+            draw.point(x, y, z, PAL.throat);
+          } else if (z <= hinge[2]) {
+            draw.point(x, y, z, PAL.slateDeep);
+          }
+        }
+      }
+    }
+
+    // Prominent white waxy cere saddle on upper beak base
+    draw.point(0, 32, 23, PAL.cereWhite);
+    draw.point(-1, 32, 23, PAL.cereWhite);
+    draw.point(1, 32, 23, PAL.cereWhite);
+    draw.point(0, 32, 24, PAL.cereWhite);
+
+    // Bright amber-orange rockdove eyes with dark pupil & crisp highlight
+    for (const s of [-1, 1]) {
+      draw.rod([[s * 3.8, 31, 18, 1.2], [s * 4.5, 31, 18, 0.95]], PAL.eyeAmber);
+      draw.point(s * 5, 31, 18, PAL.eyePupil);
+      draw.point(s * 5, 31, 19, PAL.eyeGlint);
+    }
+  });
+
+  // 4. JAW (slender articulated lower beak & tongue)
+  part('jaw', 'head', hinge, [-5, 25, hinge[2] - 2], [5, 31, 30], (draw) => {
+    draw.rod([[-1.4, hinge[1], hinge[2], 1.3], [1.4, hinge[1], hinge[2], 1.3]], PAL.gum);
+    draw.loft(head, hinge[2] + 1, 29, (x, y, z, ny, nx, depth) => {
+      if (z <= mouth.meta.back && (ny < -0.42 || Math.abs(nx) > 0.85)) return null;
+      return mouth.lower(x, y, z, ny, nx, depth);
+    });
+    for (let z = mouth.meta.back + 1; z <= 26; z++) {
+      draw.point(0, 28, z, PAL.tongue);
+    }
+  });
+
+  // 5-12. MANDATORY 4-SEGMENT FOLDED WINGS WITH DOUBLE CHARCOAL WING BARS
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? -1 : 1;
+    const xPad = (a, b) => (s < 0 ? [-b, -a] : [a, b]);
+
+    // Segment 1: wing_{L,R}_shoulder (slate-grey lesser coverts anchored cleanly to torso flank)
+    const [sx0, sx1] = xPad(6, 13);
+    part(`wing_${side}_shoulder`, 'torso', [s * 8, 21, 3], [sx0, 16, -4], [sx1, 26, 9], (draw) => {
+      fillEllipsoid(draw, s * 9.0, 21.0, 2.5, 2.8, 3.8, 4.6, (x, y, z) =>
+        y > 22 ? PAL.slateLight : PAL.slateMain,
+      );
+    });
+
+    // Segment 2: wing_{L,R}_inner (slate-grey median coverts crossed by 1st bold charcoal wing bar)
+    const [ix0, ix1] = xPad(6, 14);
+    part(`wing_${side}_inner`, `wing_${side}_shoulder`, [s * 10, 20, -2], [ix0, 14, -12], [ix1, 25, 3], (draw) => {
+      fillEllipsoid(draw, s * 9.8, 20.0, -1.6, 2.2, 3.0, 2.8, PAL.slateDeep);
+      for (let z = -11; z <= 1; z++) {
+        const t = (1 - z) / 12;
+        const yTop = Math.round(23.5 - t * 3.4);
+        const yBot = Math.round(16.8 - t * 2.8);
+        const xCenter = s * (10.2 + Math.sin(t * Math.PI) * 0.9);
+        // 1st signature charcoal rockdove wing bar at z = -6..-4
+        const isBar1 = z >= -6 && z <= -4;
+        for (let y = yBot; y <= yTop; y++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const x = Math.round(xCenter) + dx;
+            const col = isBar1 ? PAL.wingBarCharcoal : y > yTop - 2 ? PAL.slateLight : PAL.slateMain;
+            draw.point(x, y, z, col);
+          }
+        }
+      }
+    });
+
+    // Segment 3: wing_{L,R}_wrist (greater coverts crossed by 2nd bold charcoal wing bar)
+    const [wx0, wx1] = xPad(6, 14);
+    part(`wing_${side}_wrist`, `wing_${side}_inner`, [s * 10, 18, -9], [wx0, 12, -20], [wx1, 22, -6], (draw) => {
+      fillEllipsoid(draw, s * 10.0, 18.2, -9.2, 2.0, 2.6, 2.4, PAL.slateMain);
+      for (let z = -19; z <= -8; z++) {
+        const t = (-8 - z) / 11;
+        const yTop = Math.round(20.6 - t * 3.0);
+        const yBot = Math.round(15.2 - t * 2.6);
+        const xCenter = s * (9.8 - t * 1.8);
+        // 2nd signature charcoal rockdove wing bar at z = -13..-11
+        const isBar2 = z >= -13 && z <= -11;
+        for (let y = yBot; y <= yTop; y++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const x = Math.round(xCenter) + dx;
+            const col = isBar2 ? PAL.wingBarCharcoal : z <= -16 ? PAL.flightSlate : PAL.slateMain;
+            draw.point(x, y, z, col);
+          }
+        }
+      }
+    });
+
+    // Segment 4: wing_{L,R}_tip (dark charcoal primary flight pinions tapering neatly over tail base)
+    const [tx0, tx1] = xPad(3, 12);
+    part(`wing_${side}_tip`, `wing_${side}_wrist`, [s * 8, 16, -17], [tx0, 11, -27], [tx1, 20, -14], (draw) => {
+      fillEllipsoid(draw, s * 8.0, 16.2, -16.8, 1.8, 2.1, 2.0, PAL.flightSlate);
+      for (let z = -26; z <= -16; z++) {
+        const t = (-16 - z) / 10;
+        const yTop = Math.round(18.2 - t * 2.8);
+        const yBot = Math.round(14.2 - t * 2.4);
+        const xCenter = s * (8.0 - t * 3.6);
+        const halfThick = t > 0.65 ? 0 : 1;
+        for (let y = yBot; y <= yTop; y++) {
+          for (let dx = -halfThick; dx <= halfThick; dx++) {
+            const x = Math.round(xCenter) + dx;
+            const col = t > 0.45 ? PAL.wingBarCharcoal : PAL.flightSlate;
+            draw.point(x, y, z, col);
+          }
+        }
+      }
+    });
+  }
+
+  // 13. BROAD FAN TAIL WITH DARK CHARCOAL TERMINAL BAND (tail_0)
+  part('tail_0', 'torso', [0, 17, -17], [-8, 11, -33], [8, 21, plugTailTorso.to + 1], (draw) => {
+    plugTailTorso.draw(draw.loft, PAL.rumpWhite);
+    draw.loft(tail, -31, -17, (x, y, z) => {
+      // Signature dark charcoal terminal tail band on outer tip (z <= -26)
+      if (z <= -26) return PAL.tailBandDark;
+      if (z >= -19 && y >= 17) return PAL.rumpWhite;
+      return hash3(x, y, z) > 0.55 ? PAL.slateLight : PAL.slateMain;
+    });
+  });
+
+  // 14-19. CORAL-PINK 3-TOED AVIAN FEET (leg_{L,R}_upper -> lower -> foot_{L,R}, flush at y = 0)
+  for (const [side, s] of [['L', -1], ['R', 1]]) {
+    const xLeg = s * 4.2;
+    const zLeg = -1.5;
+    const cx = Math.round(xLeg);
+    const cz = Math.round(zLeg);
+
+    part(
+      `leg_${side}_upper`,
+      'torso',
+      [xLeg, 13, zLeg],
+      [cx - 4, 7, cz - 4],
+      [cx + 4, 18, cz + 4],
+      (draw) => {
+        fillEllipsoid(draw, xLeg, 13.5, zLeg, 2.6, 3.4, 2.8, PAL.slateLight);
+        draw.rod(
+          [
+            [xLeg, 13.0, zLeg, 1.9],
+            [xLeg, 8.5, zLeg - 0.8, 1.4],
+          ],
+          (x, y) => (y >= 10.5 ? PAL.slateMain : PAL.footCoral),
+        );
+      },
+    );
+
+    part(
+      `leg_${side}_lower`,
+      `leg_${side}_upper`,
+      [xLeg, 8, zLeg - 0.8],
+      [cx - 3, 2, cz - 3],
+      [cx + 3, 10, cz + 3],
+      (draw) => {
+        draw.rod(
+          [
+            [xLeg, 8.8, zLeg - 0.8, 1.35],
+            [xLeg, 5.2, zLeg, 1.2],
+            [xLeg, 2.4, zLeg + 0.4, 1.3],
+          ],
+          (x, y, z) => (hash3(x, y, z) > 0.55 ? PAL.footBright : PAL.footCoral),
+        );
+      },
+    );
+
+    // 3 forward toes + rear hallux in coral-pink with dark claws flush at y = 0
+    part(
+      `foot_${side}`,
+      `leg_${side}_lower`,
+      [cx, 2, cz],
+      [cx - 4, 0, cz - 5],
+      [cx + 4, 5, cz + 6],
+      (draw) => {
+        // Solid ankle pad at y = 0..2
+        for (let y = 0; y <= 2; y++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            for (let dz = -1; dz <= 1; dz++) {
+              draw.point(cx + dx, y, cz + dz, y === 0 ? PAL.footShadow : PAL.footCoral);
+            }
+          }
+        }
+        // Center forward toe & rear hallux
+        for (let dz = -4; dz <= 5; dz++) {
+          const isClaw = dz === -4 || dz === 5;
+          draw.point(cx, 0, cz + dz, isClaw ? PAL.clawDark : PAL.footCoral);
+          draw.point(cx, 1, cz + dz, isClaw ? PAL.clawDark : PAL.footBright);
+        }
+        // Left & right splayed forward toes
+        for (const ts of [-1, 1]) {
+          for (let i = 1; i <= 4; i++) {
+            const tx = cx + ts * (i >= 3 ? 2 : 1);
+            const tz = cz + i;
+            const isClaw = i === 4;
+            draw.point(tx, 0, tz, isClaw ? PAL.clawDark : PAL.footCoral);
+            draw.point(tx, 1, tz, isClaw ? PAL.clawDark : PAL.footBright);
+          }
+        }
+      },
+    );
+  }
+
+  const handle = kernel.complete();
+  handle.lodLevel = ctx.lodLevel ?? 0;
+  handle.lodStep = lodStep;
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  const handle = buildRockdoveRig(ASSET_ID, ctx);
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const ROCKDOVE_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
+  id: ASSET_ID,
+  name: '山崖灰岩鸽',
+  nameEn: 'Crag-Ledge Slate Grey Rock Dove',
+  rigCategory: 'avian',
+  voxelSizeMeters: VOXEL_SIZE,
+  packId: PACK_ID,
+  buildRigFn(materials, voxelSize = VOXEL_SIZE) {
+    return buildRockdoveRig(ASSET_ID, {
+      lodLevel: 0,
+      voxelSizeMeters: voxelSize,
+      materials,
+    });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      rigHandle.animate(elapsed, animState);
+    }
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ITEM_ID,
+  packId: PACK_ID,
+  name: '山崖灰岩鸽',
+  nameEn: 'Crag-Ledge Slate Grey Rock Dove',
+  lore: '营巢于陡峭石灰岩山崖风蚀凹槽中的野生岩鸽，青灰羽衣配翠紫虹彩颈环与雪白腰斑，双翅横贯两道炭黑翅纹，尾端黑带分明。',
+  category: 'fauna',
+  subCategory: 'alpine_arid_nocturnal',
+  domain: 'fauna',
+  baseClass: 'ArticulatedCreatureSculptBase',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  worldSize: Object.freeze({ w: 0.24, h: 0.31, d: 0.54 }),
+  tags: Object.freeze(['fauna', 'c10_ambient_wildlife', 'alpine_arid_nocturnal', 'rock_dove', 'avian', 'winged']),
+  geometrySpec: Object.freeze({
+    geometryId: `geom_${ASSET_ID}`,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    declaredPrimitives: 112,
+    maxPrimitives: 164,
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'slate_plumage', 'iridescent_neck', 'coral_foot']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
+  }),
+  creatureMeta: Object.freeze({
+    rigCategory: 'avian',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'cliff_grey_rockdove',
+  }),
+  motionProfile: MOTION_PROFILE,
+  availableActions: AVAILABLE_ACTIONS,
+  motionFit: MOTION_FIT,
+  polymorphicInstance: ROCKDOVE_ARCHETYPE_INSTANCE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

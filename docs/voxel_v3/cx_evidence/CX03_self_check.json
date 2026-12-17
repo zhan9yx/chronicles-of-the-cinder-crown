@@ -1,0 +1,74 @@
+{
+  "wave": "CX03",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "cx_courtyard_hotel_suite",
+      "file": "src/content/packs/complex_prototypes/cx_courtyard_hotel_suite.js",
+      "status": "PASS",
+      "lod0V": 33272,
+      "lod1V": 8864,
+      "lod2V": 684,
+      "draws": 3,
+      "colors": 146,
+      "minY": 0,
+      "size": [
+        8,
+        4,
+        8
+      ],
+      "errors": []
+    },
+    {
+      "id": "cx_courtyard_hotel_accessible",
+      "file": "src/content/packs/complex_prototypes/cx_courtyard_hotel_accessible.js",
+      "status": "PASS",
+      "lod0V": 24268,
+      "lod1V": 9800,
+      "lod2V": 3444,
+      "draws": 3,
+      "colors": 163,
+      "minY": 0,
+      "size": [
+        8,
+        4,
+        8
+      ],
+      "errors": []
+    },
+    {
+      "id": "cx_courtyard_hotel_landing",
+      "file": "src/content/packs/complex_prototypes/cx_courtyard_hotel_landing.js",
+      "status": "PASS",
+      "lod0V": 27040,
+      "lod1V": 9228,
+      "lod2V": 3556,
+      "draws": 3,
+      "colors": 186,
+      "minY": 0,
+      "size": [
+        8,
+        4,
+        8
+      ],
+      "errors": []
+    },
+    {
+      "id": "cx_palace_precinct_corner",
+      "file": "src/content/packs/complex_prototypes/cx_palace_precinct_corner.js",
+      "status": "PASS",
+      "lod0V": 33456,
+      "lod1V": 13580,
+      "lod2V": 1432,
+      "draws": 1,
+      "colors": 134,
+      "minY": 0,
+      "size": [
+        8,
+        4,
+        8
+      ],
+      "errors": []
+    }
+  ]
+}

@@ -17,6 +17,8 @@ import { GATES_AND_TRAPS_ENTRIES as RAW_GATES_AND_TRAPS_ENTRIES } from './gatesA
 import { countUnsupportedFloatingVoxels } from './labyrinthVoxelEngine.js';
 import { upgradeLabyrinthPart1Entry } from './mastercraftPart1.js';
 import { upgradeLabyrinthPart2Entry } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './cul_p2_trap_decoy_chest.js';
 
 export const PACK_ID = 'pack_c6_labyrinth_floors_and_ff_crystals';
 export const PACK_VERSION = '1.0.0';
@@ -54,7 +56,7 @@ export const entries = Object.freeze([
   ...GATES_AND_TRAPS_ENTRIES,
 ]);
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: PACK_VERSION,
@@ -86,5 +88,10 @@ export const pack = Object.freeze({
 });
 
 export { countUnsupportedFloatingVoxels };
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c6_lab_trap_decoy_chest: Object.freeze({ mod: _p2Mod0, vs: 0.012, span: Object.freeze([68, 48, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.354, y: 0.0, z: -0.222 }), max: Object.freeze({ x: 0.354, y: 0.552, z: 0.222 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

@@ -1,0 +1,96 @@
+{
+  "wave": "P2C14",
+  "generatedAt": "2026-12-16T17:37:32.793Z",
+  "count": 4,
+  "status": "PASS",
+  "entries": [
+    {
+      "entryId": "c4_sk_dish_dried_curd_boortsog_wooden_platter",
+      "modulePath": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/cul_p2_dried_curd_boortsog_wooden_platter.js",
+      "bytes": 13776,
+      "sha256": "503a1d95398a40d7b3acbae3ff506f66aac78848b776c6311e91a598487c1df2",
+      "lod0Vertices": 24748,
+      "lod1Vertices": 7016,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 147,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "pastry",
+          "plate",
+          "tea_tray",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_lab_trap_decoy_chest",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/cul_p2_trap_decoy_chest.js",
+      "bytes": 14622,
+      "sha256": "e479d69bd2e3514ec094bc2af0609f121cb8f78768df4132e54cdab86b54d151",
+      "lod0Vertices": 26264,
+      "lod1Vertices": 7912,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 113,
+      "atomic": {
+        "kind": "host",
+        "portCount": 2,
+        "portKinds": [
+          "storage",
+          "clue"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_enc_stolen_tax_chest",
+      "modulePath": "src/content/packs/quests_factions/random_encounters_and_copy_audit/cul_p2_stolen_tax_chest.js",
+      "bytes": 12281,
+      "sha256": "d6d272f3d3e6e1405e7673a1238347481b2091807a30cbb60c51a5def73597a5",
+      "lod0Vertices": 25232,
+      "lod1Vertices": 6836,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 72,
+      "atomic": {
+        "kind": "host",
+        "portCount": 2,
+        "portKinds": [
+          "storage",
+          "clue"
+        ]
+      }
+    },
+    {
+      "entryId": "c7_tav_white_porcelain_tea_service",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/cul_p2_white_porcelain_tea_service.js",
+      "bytes": 12417,
+      "sha256": "71fb0ef882eeb7f72a33bcb829bba0bfc584630d64b8acd78c9704333329c829",
+      "lod0Vertices": 19344,
+      "lod1Vertices": 6172,
+      "draws": 1,
+      "bufMinY": 0,
+      "uniqueColors": 196,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "tea_tray",
+          "teapot",
+          "teacup",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,172 @@
+{
+  "wave": "P2A01",
+  "status": "PASS",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c10_urb_bamboo_redfruit_stand",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_bamboo_redfruit_stand.js",
+      "bytes": 15653,
+      "sha256": "f2e3833e113cfcd87546535ba5a31b8deb9651264edeb8eeb1dc75370003be07",
+      "lod0": {
+        "vertices": 133160,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 58440,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.74,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "display",
+          "surface",
+          "storage",
+          "station",
+          "text"
+        ],
+        "surfaceTopY": 0.816,
+        "storageKind": "crate_shelf",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 1,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_urb_burlap_grain_pallet",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_burlap_grain_pallet.js",
+      "bytes": 16395,
+      "sha256": "d352d16ac1bd28aa0a64bfaafe41e214be2a3f2bb08b21004686972881c897e9",
+      "lod0": {
+        "vertices": 43432,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 31480,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.82,
+      "atomic": {
+        "kind": "host",
+        "portCount": 9,
+        "portKinds": [
+          "cargo",
+          "surface",
+          "storage",
+          "text"
+        ],
+        "surfaceTopY": 0.192,
+        "storageKind": "cargo_pallet",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_urb_clayjar_pickle_counter",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_clayjar_pickle_counter.js",
+      "bytes": 21853,
+      "sha256": "81c72614e66f2cd169b383787990932014e9deecfc3c4fe7a7860fac14c32709",
+      "lod0": {
+        "vertices": 101752,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 36376,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.89,
+      "atomic": {
+        "kind": "host",
+        "portCount": 9,
+        "portKinds": [
+          "station",
+          "display",
+          "surface",
+          "storage",
+          "text"
+        ],
+        "surfaceTopY": 0.816,
+        "storageKind": "counter_locker",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_urb_cloth_bolt_upright_rack",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_cloth_bolt_upright_rack.js",
+      "bytes": 16267,
+      "sha256": "2664b93a786a4798164446c0f548c40ac314271368735c2c3edf362fba116df6",
+      "lod0": {
+        "vertices": 75832,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 22472,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.12,
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "display",
+          "storage",
+          "surface",
+          "text"
+        ],
+        "surfaceTopY": 0.24,
+        "storageKind": "bolt_rack",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon04"
+    }
+  ]
+}

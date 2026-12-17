@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2R08",
+  "generatedAt": "2026-12-17T02:03:46.829Z",
+  "entries": [
+    {
+      "id": "c1_civic_morningstar_stepped_vault_auction_hall",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/r18_c1_civic_morningstar_stepped_vault_auction_hall.js",
+      "bytes": 31365,
+      "sha256": "0b2e6fa699c72884eb6935f0a328554bc3a44147e2e3117599097dcef9ace61f"
+    },
+    {
+      "id": "c1_lab_enclave_sporelight_myconid_wharf",
+      "packId": "pack_c1_labyrinth_structures_enclaves",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/r18_c1_lab_enclave_sporelight_myconid_wharf.js",
+      "bytes": 24699,
+      "sha256": "4f7af9da4b3018a1373736a709afbae2cf27b798b628b2ed08d0b0f2aa173185"
+    },
+    {
+      "id": "c1_prem_canal_hearth_two_story_tavern",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/premises/r18_c1_prem_canal_hearth_two_story_tavern.js",
+      "bytes": 37672,
+      "sha256": "167ee65d2d61db36401304cea4241dc122b4e7e6e9f6a31e3fe6583b0c69952d"
+    },
+    {
+      "id": "c1_prem_mistfen_skylight_apothecary_lab",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/premises/r18_c1_prem_mistfen_skylight_apothecary_lab.js",
+      "bytes": 34312,
+      "sha256": "6210daf71e8371cb5c33faf533d5421f8d061b4798b65601ba09fb3a9ba7d284"
+    }
+  ]
+}

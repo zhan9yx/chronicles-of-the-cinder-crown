@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2A05",
+  "generatedAt": "2026-12-16T17:25:08.190Z",
+  "entries": [
+    {
+      "id": "c11_mch_tailor_steam_press_board",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/at4_p2_c11_mch_tailor_steam_press_board.js",
+      "bytes": 17950,
+      "sha256": "0c4d10df310607af0d65a3851e82cef93ea5244518ddc7c156d71e2161c58200"
+    },
+    {
+      "id": "qst_white_falcon_dry_hold",
+      "packId": "pack_c12_quest_bespoke_props",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/quests_factions/quest_bespoke_props/at4_p2_qst_white_falcon_dry_hold.js",
+      "bytes": 15000,
+      "sha256": "9cd8e067b0e34122dd0d88d7229142f14751850119f54c97009e65125a4073ef"
+    },
+    {
+      "id": "c1_furn_apothecary_herb_drawer_cabinet",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c1_furn_apothecary_herb_drawer_cabinet.js",
+      "bytes": 16096,
+      "sha256": "43a7c0bd434ae5b3a05ce1cd0d0c9e333864ae8597f1a41c702ba8447e62955d"
+    },
+    {
+      "id": "c1_furn_ironwood_riveted_bar_counter",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c1_furn_ironwood_riveted_bar_counter.js",
+      "bytes": 19119,
+      "sha256": "8e2b785e96c2577fb53fcc6b53498dd8f2a8d642540de54bbc7e8e805cb24506"
+    }
+  ]
+}

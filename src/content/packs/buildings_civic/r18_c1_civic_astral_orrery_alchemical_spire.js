@@ -1,0 +1,867 @@
+/**
+ * @file src/content/packs/buildings_civic/r18_c1_civic_astral_orrery_alchemical_spire.js
+ * Phase 2 Part B (`r18`) rework for `c1_civic_astral_orrery_alchemical_spire` (星穹浑仪炼金尖塔).
+ * Grounded 4-story walkable octagonal Gothic-astronomical spire (`VS = 1/8 = 0.125m`, `bufMinY = 0`,
+ * `groundOffsetY = 0`) with pure empty 4-story walkable interior shell (zero baked alchemy tables,
+ * crucibles, or clutter), unobstructed pointed main doorway (`2.125m x 2.75m`, zero glass blocking),
+ * stepped flying buttresses, hollow-flue alchemical chimney, gilded Gothic lancet frames, openwork
+ * verdigris-copper observatory dome, and real named kinetic sub-meshes (`orrery_spire_brass_ring`,
+ * `orrery_spire_dome_shutter`) bound 1:1 to `kineticParts` and `atomicSpec.ports`.
+ */
+
+import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
+import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
+
+export const entryId = 'c1_civic_astral_orrery_alchemical_spire';
+
+const VS = 1 / 8; // 0.125m
+const DIM_X = 96;
+const DIM_Y = 160;
+const DIM_Z = 96;
+const MID = 48;
+
+const PLAN_A = 18;
+const PLAN_B = 78;
+const PLAN_C = 18;
+const PLAN_D = 78;
+
+const GRADE = 0;
+const FLOOR_1 = 5; // 0.625m raised octagonal stone plinth top
+const FLOOR_2 = 33; // 4.125m story 2 floor deck top
+const FLOOR_3 = 61; // 7.625m story 3 floor deck top
+const FLOOR_4 = 89; // 11.125m story 4 observatory floor deck top
+const PLATE = 115; // 14.375m observatory dome ring plate
+
+const STORY_1_CLEAR_M = +((FLOOR_2 - 2 - FLOOR_1) * VS).toFixed(4); // 3.25m
+const STORY_2_CLEAR_M = +((FLOOR_3 - 2 - FLOOR_2) * VS).toFixed(4); // 3.25m
+const STORY_3_CLEAR_M = +((FLOOR_4 - 2 - FLOOR_3) * VS).toFixed(4); // 3.25m
+const STORY_4_CLEAR_M = +((PLATE - 2 - FLOOR_4) * VS).toFixed(4); // 3.00m
+
+export const facadePlan = Object.freeze({
+  a: PLAN_A,
+  b: PLAN_B,
+  c: PLAN_C,
+  d: PLAN_D,
+  mid: MID,
+  grade: GRADE,
+  plate: PLATE,
+  stories: 4,
+  floors: 4,
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  name: '星穹浑仪炼金尖塔',
+  nameEn: 'Starfall Brass Orrery Alchemical Spire',
+  shortName: 'astral_orrery_alchemical_spire',
+  category: 'building',
+  stories: 4,
+  floors: 4,
+  voxelSizeMeters: VS,
+  grade: GRADE,
+  plate: PLATE,
+  plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
+  minY: 0,
+  groundOffsetY: 0,
+  footprintW: 10,
+  footprintD: 10,
+  heightM: +(154 * VS).toFixed(3),
+  tags: Object.freeze(['civic', 'arcane', 'alchemy_spire', 'brass_orrery', 'observatory', 'r18_rework']),
+});
+
+function nominalLocal(gx, gy, gz) {
+  return [
+    +((gx - MID) * VS).toFixed(4),
+    +(gy * VS).toFixed(4),
+    +((gz - MID) * VS).toFixed(4),
+  ];
+}
+
+function buildInteractionSockets(localFn) {
+  const floor1Y = +(FLOOR_1 * VS).toFixed(4);
+  const floor4Y = +(FLOOR_4 * VS).toFixed(4);
+
+  const doorApproach = localFn(MID, 0, PLAN_D + 12);
+  const doorContact = localFn(MID, FLOOR_1, PLAN_D + 2);
+  const doorExit = localFn(MID, 0, PLAN_D + 14);
+
+  const orreryApproach = localFn(MID, FLOOR_4, MID + 10);
+  const orreryContact = localFn(MID, FLOOR_4, MID + 6);
+  const orreryExit = localFn(MID, FLOOR_4, MID + 12);
+
+  const shutterApproach = localFn(MID + 8, FLOOR_4, MID + 8);
+  const shutterContact = localFn(MID + 12, FLOOR_4, MID + 8);
+  const shutterExit = localFn(MID + 6, FLOOR_4, MID + 8);
+
+  return Object.freeze([
+    Object.freeze({
+      id: 'orrery_main_portal',
+      role: 'door',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: doorApproach[0], y: 0, z: doorApproach[2] }),
+        yaw: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: doorContact[0], y: floor1Y, z: doorContact[2] }),
+        yaw: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: doorExit[0], y: 0, z: doorExit[2] }),
+        yaw: Math.PI,
+      }),
+    }),
+    Object.freeze({
+      id: 'orrery_observatory_console',
+      role: 'workstation',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: orreryApproach[0], y: floor4Y, z: orreryApproach[2] }),
+        yaw: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: orreryContact[0], y: floor4Y, z: orreryContact[2] }),
+        yaw: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: orreryExit[0], y: floor4Y, z: orreryExit[2] }),
+        yaw: 0,
+      }),
+    }),
+    Object.freeze({
+      id: 'orrery_dome_shutter_winch',
+      role: 'workstation',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: shutterApproach[0], y: floor4Y, z: shutterApproach[2] }),
+        yaw: Math.PI * 0.5,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: shutterContact[0], y: floor4Y, z: shutterContact[2] }),
+        yaw: Math.PI * 0.5,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: shutterExit[0], y: floor4Y, z: shutterExit[2] }),
+        yaw: -Math.PI * 0.5,
+      }),
+    }),
+  ]);
+}
+
+function buildAtomicSpec(localFn) {
+  return Object.freeze({
+    version: 1,
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'door_orrery_main_portal',
+        kind: 'door',
+        socket: 'orrery_main_portal',
+        at: Object.freeze(localFn(MID, FLOOR_1 + 10, PLAN_D + 2)),
+      }),
+      Object.freeze({
+        id: 'control_orrery_brass_ring',
+        kind: 'control',
+        socket: 'orrery_observatory_console',
+        node: 'orrery_spire_brass_ring',
+        at: Object.freeze(localFn(MID, FLOOR_4 + 8, MID + 6)),
+      }),
+      Object.freeze({
+        id: 'control_orrery_dome_shutter',
+        kind: 'control',
+        socket: 'orrery_dome_shutter_winch',
+        node: 'orrery_spire_dome_shutter',
+        at: Object.freeze(localFn(MID + 12, FLOOR_4 + 8, MID + 8)),
+      }),
+      Object.freeze({
+        id: 'text_orrery_starfall_plaque',
+        kind: 'text',
+        socket: 'orrery_main_portal',
+        at: Object.freeze(localFn(MID - 12, FLOOR_1 + 9, PLAN_D + 3)),
+      }),
+    ]),
+  });
+}
+
+function buildInteriorMeta(localFn) {
+  const center = localFn(MID, 0, MID);
+  const doorPos = localFn(MID, FLOOR_1, PLAN_D);
+  const floor1Y = +(FLOOR_1 * VS).toFixed(4);
+  const floor2Y = +(FLOOR_2 * VS).toFixed(4);
+  const floor3Y = +(FLOOR_3 * VS).toFixed(4);
+  const floor4Y = +(FLOOR_4 * VS).toFixed(4);
+
+  return Object.freeze({
+    plan: facadePlan,
+    stories: 4,
+    floors: 4,
+    storyHeightsMeters: Object.freeze([STORY_1_CLEAR_M, STORY_2_CLEAR_M, STORY_3_CLEAR_M, STORY_4_CLEAR_M]),
+    door: Object.freeze({
+      face: 'front',
+      x: doorPos[0],
+      y: floor1Y,
+      z: doorPos[2],
+      widthMeters: +(17 * VS).toFixed(4), // 2.125m >= 1.20m
+      heightMeters: +(22 * VS).toFixed(4), // 2.750m >= 2.20m
+    }),
+    rooms: Object.freeze([
+      Object.freeze({
+        roomId: 1,
+        id: 'ground_astral_reception_hall',
+        name: '一层星象迎宾空置圆厅',
+        story: 1,
+        floorId: 0,
+        floorY: floor1Y,
+        ceiling: STORY_1_CLEAR_M,
+        kind: 'astral_reception_hall',
+        x: center[0],
+        z: center[2],
+        hx: 2.9,
+        hz: 2.9,
+      }),
+      Object.freeze({
+        roomId: 2,
+        id: 'second_alchemical_distillation_chamber',
+        name: '二层炼金工坊空置石室',
+        story: 2,
+        floorId: 1,
+        floorY: floor2Y,
+        ceiling: STORY_2_CLEAR_M,
+        kind: 'alchemical_chamber',
+        x: center[0],
+        z: center[2],
+        hx: 2.7,
+        hz: 2.7,
+      }),
+      Object.freeze({
+        roomId: 3,
+        id: 'third_star_chart_archive_instrument_room',
+        name: '三层星图档案空置高阁',
+        story: 3,
+        floorId: 2,
+        floorY: floor3Y,
+        ceiling: STORY_3_CLEAR_M,
+        kind: 'star_chart_archive',
+        x: center[0],
+        z: center[2],
+        hx: 2.5,
+        hz: 2.5,
+      }),
+      Object.freeze({
+        roomId: 4,
+        id: 'fourth_octagonal_orrery_observatory_dome',
+        name: '四层八角浑仪观星穹顶空置厅',
+        story: 4,
+        floorId: 3,
+        floorY: floor4Y,
+        ceiling: STORY_4_CLEAR_M,
+        kind: 'orrery_observatory',
+        x: center[0],
+        z: center[2],
+        hx: 2.3,
+        hz: 2.3,
+      }),
+    ]),
+  });
+}
+
+export const interiorMeta = buildInteriorMeta(nominalLocal);
+export const atomicSpec = buildAtomicSpec(nominalLocal);
+export const furnishingMeta = Object.freeze({
+  interactionSockets: buildInteractionSockets(nominalLocal),
+});
+
+function buildPalette() {
+  return {
+    plinthDark: shadeColorHex(0x474c56, 1.0),
+    plinthLight: shadeColorHex(0x5c626e, 1.0),
+    stoneBase: shadeColorHex(0x888d96, 1.0),
+    stoneUpper: shadeColorHex(0x9ca1aa, 1.0),
+    stoneTrim: shadeColorHex(0xc8cbd0, 1.0),
+    floorStone: shadeColorHex(0x747982, 1.0),
+    timberDeck: shadeColorHex(0x58402d, 1.0),
+    timberDark: shadeColorHex(0x3c2b1e, 1.0),
+    copper: shadeColorHex(0x3a766a, 1.0),
+    copperHi: shadeColorHex(0x498a7c, 1.0),
+    brass: shadeColorHex(0xd6a642, 1.0),
+    bronze: shadeColorHex(0x916c3a, 1.0),
+    midnightBlue: shadeColorHex(0x1f3254, 1.0),
+    iron: shadeColorHex(0x2a3036, 1.0),
+    lamp: 0xffe096,
+  };
+}
+
+function measureOccupied(g) {
+  const { cells, dimX, dimY, dimZ } = g;
+  const strideY = dimX * dimZ;
+  let minX = dimX;
+  let maxX = -1;
+  let minZ = dimZ;
+  let maxZ = -1;
+  for (let y = 0; y < dimY; y += 1) {
+    const yOff = y * strideY;
+    for (let z = 0; z < dimZ; z += 1) {
+      const zOff = yOff + z * dimX;
+      for (let x = 0; x < dimX; x += 1) {
+        if (cells[zOff + x] !== 0) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return {
+    cx: (minX + maxX + 1) * 0.5,
+    cz: (minZ + maxZ + 1) * 0.5,
+  };
+}
+
+function stampOctagonalShell(g, cx, cz, y0, y1, radius, wallThick, fill) {
+  const cut = Math.floor(radius * 1.44);
+  const innerR = wallThick > 0 ? radius - wallThick : -1;
+  const innerCut = innerR > 0 ? Math.floor(innerR * 1.44) : -1;
+  for (let dz = -radius; dz <= radius; dz += 1) {
+    const az = Math.abs(dz);
+    const maxDx = Math.min(radius, cut - az);
+    if (maxDx < 0) continue;
+    if (innerR > 0 && az <= innerR) {
+      const innerMaxDx = Math.min(innerR, innerCut - az);
+      if (innerMaxDx >= 0) {
+        if (-maxDx <= -innerMaxDx - 1) {
+          g.box(cx - maxDx, y0, cz + dz, cx - innerMaxDx - 1, y1, cz + dz, fill);
+        }
+        if (innerMaxDx + 1 <= maxDx) {
+          g.box(cx + innerMaxDx + 1, y0, cz + dz, cx + maxDx, y1, cz + dz, fill);
+        }
+        continue;
+      }
+    }
+    g.box(cx - maxDx, y0, cz + dz, cx + maxDx, y1, cz + dz, fill);
+  }
+}
+
+function cutPointedLancet(
+  g,
+  glassSpecs,
+  { axis, wallOuter, inwardSign, centerU, y0, halfU = 3, height = 16, frameFill, goldFill, tint = 0x9ac6e2, isHighDetail = true }
+) {
+  const d0 = Math.min(wallOuter - inwardSign * 1, wallOuter + inwardSign * 5);
+  const d1 = Math.max(wallOuter - inwardSign * 1, wallOuter + inwardSign * 5);
+  const u0 = centerU - halfU;
+  const u1 = centerU + halfU;
+  const archRise = Math.min(5, halfU + 1);
+  const springY = y0 + height - archRise;
+  const trimOut = wallOuter - inwardSign * 1;
+  const panePlane = wallOuter + inwardSign * 1;
+
+  if (axis === 'z') {
+    for (let u = u0; u <= u1; u += 1) {
+      const du = Math.abs(u - centerU);
+      const top = springY + Math.round((1 - du / (halfU + 1)) * archRise);
+      g.clearBox(u, y0, d0, u, top, d1);
+      g.box(u, top + 1, Math.min(trimOut, wallOuter), u, top + 1, Math.max(trimOut, wallOuter), goldFill);
+    }
+    g.box(u0 - 1, y0 - 1, Math.min(trimOut, wallOuter), u1 + 1, y0 - 1, Math.max(trimOut, wallOuter), frameFill);
+    g.box(u0 - 1, y0, Math.min(trimOut, wallOuter), u0 - 1, springY, Math.max(trimOut, wallOuter), frameFill);
+    g.box(u1 + 1, y0, Math.min(trimOut, wallOuter), u1 + 1, springY, Math.max(trimOut, wallOuter), frameFill);
+    if (isHighDetail) {
+      g.box(centerU, y0, panePlane, centerU, y0 + height - 2, panePlane, goldFill, 'forged_metal');
+    }
+    glassSpecs.push({
+      axis: 'z',
+      cellX: centerU + 0.5,
+      cellY: y0 + height * 0.45,
+      cellZ: panePlane + 0.5,
+      wCells: u1 - u0 + 1,
+      hCells: height - 2,
+      tint,
+    });
+  } else {
+    for (let u = u0; u <= u1; u += 1) {
+      const du = Math.abs(u - centerU);
+      const top = springY + Math.round((1 - du / (halfU + 1)) * archRise);
+      g.clearBox(d0, y0, u, d1, top, u);
+      g.box(Math.min(trimOut, wallOuter), top + 1, u, Math.max(trimOut, wallOuter), top + 1, u, goldFill);
+    }
+    g.box(Math.min(trimOut, wallOuter), y0 - 1, u0 - 1, Math.max(trimOut, wallOuter), y0 - 1, u1 + 1, frameFill);
+    g.box(Math.min(trimOut, wallOuter), y0, u0 - 1, Math.max(trimOut, wallOuter), springY, u0 - 1, frameFill);
+    g.box(Math.min(trimOut, wallOuter), y0, u1 + 1, Math.max(trimOut, wallOuter), springY, u1 + 1, frameFill);
+    if (isHighDetail) {
+      g.box(panePlane, y0, centerU, panePlane, y0 + height - 2, centerU, goldFill, 'forged_metal');
+    }
+    glassSpecs.push({
+      axis: 'x',
+      cellX: panePlane + 0.5,
+      cellY: y0 + height * 0.45,
+      cellZ: centerU + 0.5,
+      wCells: u1 - u0 + 1,
+      hCells: height - 2,
+      tint,
+    });
+  }
+}
+
+function stampLantern(g, cx, cy, cz, mat) {
+  g.box(cx - 1, cy + 2, cz - 1, cx + 1, cy + 2, cz + 1, mat.iron, 'forged_metal');
+  g.box(cx - 1, cy, cz - 1, cx + 1, cy + 1, cz + 1, mat.lamp, 'emissive_lamp');
+  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy - 1, cz + 1, mat.brass, 'forged_metal');
+}
+
+function buildNamedBoxSubmesh(name, boxes) {
+  const positions = [];
+  const normals = [];
+  const colors = [];
+  const indices = [];
+  let vBase = 0;
+
+  const pushFace = (verts, nx, ny, nz, r, gr, b) => {
+    for (const v of verts) {
+      positions.push(v[0], v[1], v[2]);
+      normals.push(nx, ny, nz);
+      colors.push(r, gr, b);
+    }
+    indices.push(vBase, vBase + 1, vBase + 2, vBase, vBase + 2, vBase + 3);
+    vBase += 4;
+  };
+
+  for (const box of boxes) {
+    const { x0, y0, z0, x1, y1, z1, hex } = box;
+    const r = ((hex >> 16) & 255) / 255;
+    const gr = ((hex >> 8) & 255) / 255;
+    const b = (hex & 255) / 255;
+    pushFace([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], 0, 0, 1, r, gr, b);
+    pushFace([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], 0, 0, -1, r, gr, b);
+    pushFace([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], 1, 0, 0, r, gr, b);
+    pushFace([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], -1, 0, 0, r, gr, b);
+    pushFace([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], 0, 1, 0, r, gr, b);
+    pushFace([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], 0, -1, 0, r, gr, b);
+  }
+
+  const posArr = new Float32Array(positions);
+  const normArr = new Float32Array(normals);
+  const colArr = new Float32Array(colors);
+  const idxArr = new Uint32Array(indices);
+  return {
+    name,
+    type: 'Mesh',
+    materialKey: 'forged_metal',
+    positions: posArr,
+    normals: normArr,
+    colors: colArr,
+    indices: idxArr,
+    geometry: {
+      attributes: {
+        position: { array: posArr, count: posArr.length / 3 },
+        normal: { array: normArr, count: normArr.length / 3 },
+        color: { array: colArr, count: colArr.length / 3 },
+      },
+      index: { array: idxArr, count: idxArr.length },
+    },
+    children: [],
+  };
+}
+
+function buildOrreryBrassRingMesh(name, pivot) {
+  const [px, py, pz] = pivot;
+  const brassCol = 0xd6a642;
+  const goldHi = 0xf2cc6a;
+  const bronzeCol = 0x8f6b3a;
+  const boxes = [];
+  const R = 1.45;
+  const segs = 12;
+  for (let i = 0; i < segs; i += 1) {
+    const a = (i / segs) * Math.PI * 2;
+    const cx = px + Math.cos(a) * R;
+    const cz = pz + Math.sin(a) * R;
+    boxes.push({
+      x0: cx - 0.12,
+      y0: py - 0.10,
+      z0: cz - 0.12,
+      x1: cx + 0.12,
+      y1: py + 0.10,
+      z1: cz + 0.12,
+      hex: i % 3 === 0 ? goldHi : brassCol,
+    });
+    // Tilted ecliptic meridian arch segments
+    const ey = py + Math.sin(a) * 1.15;
+    const ex = px + Math.cos(a) * 1.15;
+    boxes.push({
+      x0: ex - 0.09,
+      y0: ey - 0.09,
+      z0: pz - 0.09,
+      x1: ex + 0.09,
+      y1: ey + 0.09,
+      z1: pz + 0.09,
+      hex: brassCol,
+    });
+  }
+  // Central gilded solar orb & cardinal astrolabe pointers
+  boxes.push({ x0: px - 0.26, y0: py - 0.26, z0: pz - 0.26, x1: px + 0.26, y1: py + 0.26, z1: pz + 0.26, hex: goldHi });
+  boxes.push({ x0: px - 1.55, y0: py - 0.05, z0: pz - 0.05, x1: px + 1.55, y1: py + 0.05, z1: pz + 0.05, hex: bronzeCol });
+  boxes.push({ x0: px - 0.05, y0: py - 0.05, z0: pz - 1.55, x1: px + 0.05, y1: py + 0.05, z1: pz + 1.55, hex: bronzeCol });
+  return buildNamedBoxSubmesh(name, boxes);
+}
+
+function buildDomeShutterMesh(name, pivot) {
+  const [px, py, pz] = pivot;
+  const copperCol = 0x3a766a;
+  const brassCol = 0xd6a642;
+  const ironCol = 0x2a3036;
+  return buildNamedBoxSubmesh(name, [
+    // Transverse brass hinge bar spanning observatory slit
+    { x0: px - 0.72, y0: py - 0.06, z0: pz - 0.06, x1: px + 0.72, y1: py + 0.06, z1: pz + 0.06, hex: brassCol },
+    // Curved segmented verdigris-copper observatory shutter hood
+    { x0: px - 0.66, y0: py + 0.04, z0: pz - 0.08, x1: px + 0.66, y1: py + 0.56, z1: pz + 0.14, hex: copperCol },
+    { x0: px - 0.62, y0: py + 0.54, z0: pz - 0.34, x1: px + 0.62, y1: py + 0.96, z1: pz - 0.04, hex: copperCol },
+    // Gilded side ribs & gear rack
+    { x0: px - 0.70, y0: py + 0.02, z0: pz - 0.36, x1: px - 0.62, y1: py + 0.98, z1: pz + 0.16, hex: brassCol },
+    { x0: px + 0.62, y0: py + 0.02, z0: pz - 0.36, x1: px + 0.70, y1: py + 0.98, z1: pz + 0.16, hex: brassCol },
+    { x0: px - 0.06, y0: py - 0.16, z0: pz - 0.08, x1: px + 0.06, y1: py + 0.06, z1: pz + 0.24, hex: ironCol },
+  ]);
+}
+
+export function build(id = entryId, ctx = {}) {
+  const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
+  const isHighDetail = lodLevel === 0;
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const mat = buildPalette();
+  const glassSpecs = [];
+
+  // 1. Stepped Octagonal Stone Plinth grounded 100% flush to y = 0 (`bufMinY = 0`)
+  stampOctagonalShell(g, MID, MID, 0, 2, 36, 0, mat.plinthDark);
+  stampOctagonalShell(g, MID, MID, 3, 4, 34, 0, mat.plinthLight);
+  stampOctagonalShell(g, MID, MID, 5, FLOOR_1, 32, 0, mat.stoneTrim);
+  stampOctagonalShell(g, MID, MID, FLOOR_1, FLOOR_1, 26, 0, mat.floorStone);
+
+  // 2. Tapered 4-Story Octagonal Stone Tower Shell (smooth greedy-mesh-friendly stone spans)
+  // Story 1 (radius 30, thick 4)
+  stampOctagonalShell(g, MID, MID, FLOOR_1 + 1, FLOOR_2 - 1, 30, 4, mat.stoneBase);
+  // Story 2 (radius 28, thick 4) + cornice band
+  stampOctagonalShell(g, MID, MID, FLOOR_2 - 1, FLOOR_2, 32, 6, mat.stoneTrim);
+  stampOctagonalShell(g, MID, MID, FLOOR_2 + 1, FLOOR_3 - 1, 28, 4, mat.stoneBase);
+  // Story 3 (radius 26, thick 4) + gilded astronomic belt course
+  stampOctagonalShell(g, MID, MID, FLOOR_3 - 1, FLOOR_3, 30, 6, mat.stoneTrim);
+  stampOctagonalShell(g, MID, MID, FLOOR_3 + 1, FLOOR_3 + 1, 29, 4, mat.brass);
+  stampOctagonalShell(g, MID, MID, FLOOR_3 + 1, FLOOR_4 - 1, 26, 4, mat.stoneUpper);
+  // Story 4 observatory tier (radius 24, thick 4) + cantilevered observatory gallery ring
+  stampOctagonalShell(g, MID, MID, FLOOR_4 - 1, FLOOR_4, 29, 7, mat.stoneTrim);
+  stampOctagonalShell(g, MID, MID, FLOOR_4 + 1, FLOOR_4 + 5, 29, 2, mat.stoneTrim);
+  stampOctagonalShell(g, MID, MID, FLOOR_4 + 1, PLATE, 24, 4, mat.stoneUpper);
+
+  // 3. Pure Empty 4-Story Walkable Interior (ZERO baked alchemy tables, crucibles, or retorts!)
+  stampOctagonalShell(g, MID, MID, FLOOR_2 - 2, FLOOR_2 - 1, 26, 0, mat.timberDeck);
+  stampOctagonalShell(g, MID, MID, FLOOR_3 - 2, FLOOR_3 - 1, 24, 0, mat.timberDeck);
+  stampOctagonalShell(g, MID, MID, FLOOR_4 - 2, FLOOR_4 - 1, 22, 0, mat.timberDeck);
+  // Compact interior stairwell openings tucked cleanly along alternating side walls
+  g.clearBox(MID - 20, FLOOR_2 - 2, MID - 10, MID - 13, FLOOR_2 + 1, MID + 10);
+  g.clearBox(MID + 13, FLOOR_3 - 2, MID - 10, MID + 20, FLOOR_3 + 1, MID + 10);
+  g.clearBox(MID - 18, FLOOR_4 - 2, MID - 9, MID - 12, FLOOR_4 + 1, MID + 9);
+  if (isHighDetail) {
+    for (let s = 0; s < 13; s += 1) {
+      const sz1 = MID + 9 - Math.round(s * 1.4);
+      g.box(MID - 19, FLOOR_1 + 1 + s * 2, sz1 - 1, MID - 14, FLOOR_1 + 2 + s * 2, sz1, mat.timberDark);
+      const sz2 = MID - 9 + Math.round(s * 1.4);
+      g.box(MID + 14, FLOOR_2 + 1 + s * 2, sz2 - 1, MID + 19, FLOOR_2 + 2 + s * 2, sz2, mat.timberDark);
+      const sz3 = MID + 8 - Math.round(s * 1.3);
+      g.box(MID - 17, FLOOR_3 + 1 + s * 2, sz3 - 1, MID - 13, FLOOR_3 + 2 + s * 2, sz3, mat.timberDark);
+    }
+  }
+
+  // 4. Four-Facade Flying Buttresses, Stepped Piers, Hollow Alchemical Chimney & Main Pointed Portal
+  const frontWall = wallFrame(g, 'front', PLAN_D);
+  const rearWall = wallFrame(g, 'rear', PLAN_C);
+  const leftWall = wallFrame(g, 'left', PLAN_A);
+  const rightWall = wallFrame(g, 'right', PLAN_B);
+
+  for (const wf of [frontWall, rearWall, leftWall, rightWall]) {
+    for (const u of [MID - 12, MID + 12]) {
+      wf(u - 2, 0, -1, u + 2, FLOOR_1, 3, mat.plinthDark);
+      steppedPier(wf, {
+        center: u,
+        base: FLOOR_1,
+        spring: FLOOR_2 - 2,
+        half: 2,
+        stone: mat.stoneBase,
+        trim: mat.stoneTrim,
+      });
+    }
+  }
+
+  // Four cardinal Gothic flying buttress arches springing from outer plinth piers to Story 2 walls
+  for (const [dx, dz] of [[0, -1], [-1, 0], [1, 0]]) {
+    const px = MID + dx * 34;
+    const pz = MID + dz * 34;
+    g.box(px - 2, 0, pz - 2, px + 2, FLOOR_2 - 4, pz + 2, mat.plinthLight);
+    g.box(px - 1, FLOOR_2 - 3, pz - 1, px + 1, FLOOR_2 + 4, pz + 1, mat.stoneTrim);
+    if (isHighDetail) {
+      for (let i = 0; i <= 6; i += 1) {
+        const bx = Math.round(px - dx * i);
+        const bz = Math.round(pz - dz * i);
+        const by = FLOOR_2 - 6 + i;
+        g.box(bx - 1, by, bz - 1, bx + 1, by + 1, bz + 1, mat.stoneTrim);
+      }
+    }
+  }
+
+  // Slender hollow-flue alchemical distillation chimney attached to west-rear octagonal flank (grounded to y = 0)
+  const chimX = PLAN_A - 3;
+  const chimZ = PLAN_C + 6;
+  g.box(chimX - 3, 0, chimZ - 3, chimX + 3, FLOOR_3 + 16, chimZ + 3, mat.plinthLight);
+  g.box(chimX - 4, FLOOR_3 + 14, chimZ - 4, chimX + 4, FLOOR_3 + 16, chimZ + 4, mat.brass, 'forged_metal');
+  g.clearBox(chimX - 1, FLOOR_1 + 6, chimZ - 1, chimX + 1, FLOOR_3 + 18, chimZ + 1);
+
+  // Unobstructed Pointed Main Portal (17 voxels = 2.125m wide, 22 voxels = 2.75m high, zero glass!)
+  g.clearBox(MID - 8, FLOOR_1 + 1, PLAN_D - 7, MID + 8, FLOOR_1 + 22, PLAN_D + 7);
+  archRing(frontWall, {
+    center: MID,
+    spring: FLOOR_1 + 14,
+    radius: 8,
+    thickness: 3,
+    depth: 3,
+    stone: mat.stoneTrim,
+    joint: mat.iron,
+    key: mat.brass,
+  });
+  // Ceremonial front stone steps descending from FLOOR_1 (y = 5) to street grade (y = 0)
+  for (let s = 0; s < 5; s += 1) {
+    const topY = Math.max(1, FLOOR_1 - s);
+    g.box(MID - 11 - s, 0, PLAN_D + 1 + s * 2, MID + 11 + s, topY, PLAN_D + 3 + s * 2, s === 0 ? mat.stoneTrim : mat.plinthLight);
+  }
+  // Bronze Starfall Order dedication plaque beside main portal
+  g.box(MID - 14, FLOOR_1 + 7, PLAN_D + 2, MID - 11, FLOOR_1 + 11, PLAN_D + 3, mat.brass, 'forged_metal');
+
+  // 5. Gilded Gothic Pointed Lancet Windows across all 4 Facades (19 real glass panes)
+  // Story 1 (Rear, Left, Right — front is doorway)
+  for (const [axis, wallOuter, inwardSign] of [
+    ['z', PLAN_C, 1],
+    ['x', PLAN_A, 1],
+    ['x', PLAN_B, -1],
+  ]) {
+    cutPointedLancet(g, glassSpecs, {
+      axis,
+      wallOuter,
+      inwardSign,
+      centerU: MID,
+      y0: FLOOR_1 + 8,
+      halfU: 3,
+      height: 15,
+      frameFill: mat.stoneTrim,
+      goldFill: mat.brass,
+      isHighDetail,
+    });
+  }
+
+  // Story 2 (4 cardinal faces x 2 flanking lancets = 8 panes)
+  for (const [axis, wallOuter, inwardSign] of [
+    ['z', MID + 28, -1],
+    ['z', MID - 28, 1],
+    ['x', MID - 28, 1],
+    ['x', MID + 28, -1],
+  ]) {
+    for (const off of [-8, 8]) {
+      cutPointedLancet(g, glassSpecs, {
+        axis,
+        wallOuter,
+        inwardSign,
+        centerU: MID + off,
+        y0: FLOOR_2 + 6,
+        halfU: 2,
+        height: 15,
+        frameFill: mat.stoneTrim,
+        goldFill: mat.brass,
+        isHighDetail,
+      });
+    }
+  }
+
+  // Story 3 (4 tall central gilded astronomic lancets = 4 panes)
+  for (const [axis, wallOuter, inwardSign] of [
+    ['z', MID + 26, -1],
+    ['z', MID - 26, 1],
+    ['x', MID - 26, 1],
+    ['x', MID + 26, -1],
+  ]) {
+    cutPointedLancet(g, glassSpecs, {
+      axis,
+      wallOuter,
+      inwardSign,
+      centerU: MID,
+      y0: FLOOR_3 + 5,
+      halfU: 3,
+      height: 17,
+      frameFill: mat.stoneTrim,
+      goldFill: mat.brass,
+      tint: 0xb6d6f0,
+      isHighDetail,
+    });
+  }
+
+  // Story 4 observatory tall clerestory windows (4 panes)
+  for (const [axis, wallOuter, inwardSign] of [
+    ['z', MID + 24, -1],
+    ['z', MID - 24, 1],
+    ['x', MID - 24, 1],
+    ['x', MID + 24, -1],
+  ]) {
+    cutPointedLancet(g, glassSpecs, {
+      axis,
+      wallOuter,
+      inwardSign,
+      centerU: MID,
+      y0: FLOOR_4 + 6,
+      halfU: 3,
+      height: 14,
+      frameFill: mat.stoneTrim,
+      goldFill: mat.brass,
+      tint: 0xd8e8f8,
+      isHighDetail,
+    });
+  }
+
+  // 6. Openwork Verdigris-Copper Observatory Dome with Stargazing Slit & Brass Pedestal
+  stampOctagonalShell(g, MID, MID, PLATE - 1, PLATE + 1, 27, 6, mat.copper);
+  stampOctagonalShell(g, MID, MID, PLATE + 2, PLATE + 3, 25, 5, mat.brass);
+
+  const domeH = 24;
+  const domeStep = isHighDetail ? 1 : 2;
+  for (let dy = 0; dy <= domeH; dy += domeStep) {
+    const t = dy / domeH;
+    const r = Math.max(5, Math.round(23 * Math.cos(t * Math.PI * 0.46)));
+    const y0 = PLATE + 4 + dy;
+    const y1 = Math.min(PLATE + 4 + domeH, y0 + domeStep - 1);
+    const isBand = dy === 0 || dy === 12 || dy >= domeH - 1;
+    stampOctagonalShell(g, MID, MID, y0, y1, r, 3, isBand ? mat.brass : isHighDetail && dy % 4 === 0 ? mat.copperHi : mat.copper);
+  }
+  // Open front stargazing telescope slit carved into upper copper dome (paired with real kinetic `orrery_spire_dome_shutter`)
+  g.clearBox(MID - 5, PLATE + 6, MID + 10, MID + 5, PLATE + 23, MID + 26);
+
+  // Brass orrery summit pedestal spire supporting real rotating `orrery_spire_brass_ring`
+  g.box(MID - 3, PLATE + domeH + 4, MID - 3, MID + 3, PLATE + domeH + 8, MID + 3, mat.bronze, 'forged_metal');
+  g.box(MID - 1, PLATE + domeH + 8, MID - 1, MID + 1, PLATE + domeH + 15, MID + 1, mat.brass, 'forged_metal');
+
+  // Warm astral lanterns (`emissive_lamp`) + 4 Astral Order banners (`clothParts`, `pin: 'top'`)
+  if (isHighDetail) {
+    stampLantern(g, MID - 11, FLOOR_1 + 19, PLAN_D + 3, mat);
+    stampLantern(g, MID + 11, FLOOR_1 + 19, PLAN_D + 3, mat);
+    stampLantern(g, MID - 14, FLOOR_4 + 8, MID + 29, mat);
+    stampLantern(g, MID + 14, FLOOR_4 + 8, MID + 29, mat);
+  }
+
+  const bannerSpecs = [
+    { gx: MID - 12, gy: FLOOR_3 - 2, gz: MID + 31, w: 0.85, h: 2.2, tint: 0x1f3254, rotY: 0, phase: 0.3 },
+    { gx: MID + 12, gy: FLOOR_3 - 2, gz: MID + 31, w: 0.85, h: 2.2, tint: 0x1f3254, rotY: 0, phase: 1.1 },
+    { gx: MID - 12, gy: FLOOR_3 - 2, gz: MID - 31, w: 0.85, h: 2.2, tint: 0xb8862e, rotY: Math.PI, phase: 1.9 },
+    { gx: MID + 12, gy: FLOOR_3 - 2, gz: MID - 31, w: 0.85, h: 2.2, tint: 0xb8862e, rotY: Math.PI, phase: 2.7 },
+  ];
+  for (const b of bannerSpecs) {
+    g.box(b.gx - 3, b.gy, b.gz - 1, b.gx + 3, b.gy + 1, b.gz + 1, mat.iron, 'forged_metal');
+  }
+
+  // 7. Compute occupied center, invoke mandatory inspectGrid hook, and assemble channels
+  const occ = measureOccupied(g);
+  const local = (gx, gy, gz) => [
+    +((gx - occ.cx) * VS).toFixed(4),
+    +(gy * VS).toFixed(4),
+    +((gz - occ.cz) * VS).toFixed(4),
+  ];
+
+  ctx?.inspectGrid?.(g, 'root');
+
+  const glassPanes = Object.freeze(
+    glassSpecs.map((s) =>
+      Object.freeze({
+        position: Object.freeze(local(s.cellX, s.cellY, s.cellZ)),
+        size: Object.freeze([+(s.wCells * VS).toFixed(4), +(s.hCells * VS).toFixed(4)]),
+        rotation: Object.freeze(s.axis === 'x' ? [0, +(Math.PI * 0.5).toFixed(6), 0] : [0, 0, 0]),
+        tint: s.tint,
+      })
+    )
+  );
+
+  const clothParts = Object.freeze(
+    bannerSpecs.map((b) => {
+      const p = local(b.gx + 0.5, b.gy, b.gz + 0.5);
+      return Object.freeze({
+        position: Object.freeze([p[0], +(p[1] - b.h * 0.5).toFixed(4), p[2]]),
+        size: Object.freeze([b.w, b.h]),
+        rotation: Object.freeze([0, +b.rotY.toFixed(6), 0]),
+        tint: b.tint,
+        pin: 'top',
+        amplitude: 0.11,
+        phase: b.phase,
+      });
+    })
+  );
+
+  const orreryPivot = Object.freeze(local(MID + 0.5, PLATE + domeH + 15, MID + 0.5));
+  const shutterPivot = Object.freeze(local(MID + 0.5, PLATE + 12, MID + 20.5));
+
+  const kineticParts = Object.freeze([
+    Object.freeze({
+      node: 'orrery_spire_brass_ring',
+      mode: 'spin',
+      axis: Object.freeze([0, 1, 0]),
+      pivot: orreryPivot,
+      speed: 0.45,
+    }),
+    Object.freeze({
+      node: 'orrery_spire_dome_shutter',
+      mode: 'hinge',
+      axis: Object.freeze([1, 0, 0]),
+      pivot: shutterPivot,
+      amplitude: 0.48,
+      periodSeconds: 5.5,
+    }),
+  ]);
+
+  const resolvedInteriorMeta = buildInteriorMeta(local);
+  const resolvedAtomicSpec = buildAtomicSpec(local);
+  const resolvedFurnishingMeta = Object.freeze({
+    interactionSockets: buildInteractionSockets(local),
+  });
+
+  const shellSpec = Object.freeze({
+    mode: 'procedural',
+    culture: 'astral_order',
+    wealthTier: 4,
+    stories: 4,
+    floors: 4,
+    rooms: resolvedInteriorMeta.rooms,
+  });
+
+  const handle = finish(id, g, ctx, {
+    interiorMode: 'procedural',
+    interiorMeta: resolvedInteriorMeta,
+    facadePlan,
+    shellSpec,
+    atomicSpec: resolvedAtomicSpec,
+    furnishingMeta: resolvedFurnishingMeta,
+    glassPanes,
+    clothParts,
+    kineticParts,
+    groundOffsetY: 0,
+  });
+
+  // Mount real named kinetic child meshes on handle.object3D for 100% getObjectByName hit rate
+  const orreryRingMesh = buildOrreryBrassRingMesh('orrery_spire_brass_ring', orreryPivot);
+  const domeShutterMesh = buildDomeShutterMesh('orrery_spire_dome_shutter', shutterPivot);
+
+  if (!Array.isArray(handle.object3D.children)) {
+    handle.object3D.children = [];
+  }
+  handle.object3D.children.push(orreryRingMesh, domeShutterMesh);
+  const prevGet = typeof handle.object3D.getObjectByName === 'function'
+    ? handle.object3D.getObjectByName.bind(handle.object3D)
+    : null;
+  handle.object3D.getObjectByName = (targetName) => {
+    for (const ch of handle.object3D.children) {
+      if (ch && ch.name === targetName) return ch;
+    }
+    return prevGet ? prevGet(targetName) : null;
+  };
+  handle.atomicSpec = resolvedAtomicSpec;
+  handle.furnishingMeta = resolvedFurnishingMeta;
+  handle.kineticParts = kineticParts;
+  handle.groundOffsetY = 0;
+
+  return handle;
+}

@@ -1,0 +1,102 @@
+{
+  "wave": "P2C03",
+  "generatedAt": "2026-12-16T17:12:28.684Z",
+  "count": 4,
+  "status": "PASS",
+  "entries": [
+    {
+      "entryId": "c6_feast_black_pepper_thick_steak",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_black_pepper_thick_steak.js",
+      "bytes": 22891,
+      "sha256": "5f1477e37dd2afcb9bde6e53a9700b1f842317abd78d791ab88cf92bd5d1e668",
+      "lod0Vertices": 17228,
+      "lod1Vertices": 4084,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 194,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "plate",
+          "roast_platter",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_braised_meat_platter_bowl",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_braised_meat_platter_bowl.js",
+      "bytes": 22286,
+      "sha256": "31f7f2308529079aaff2bbf864766c87d2692aec668fc47cabaf343023930e8a",
+      "lod0Vertices": 29580,
+      "lod1Vertices": 7824,
+      "draws": 2,
+      "bufMinY": 0,
+      "uniqueColors": 300,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "bowl",
+          "roast_platter",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_cast_iron_camp_cauldron",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_cast_iron_camp_cauldron.js",
+      "bytes": 11995,
+      "sha256": "0f3d4a98e9b553da27deecce0765c3346249450e11e9d4fcdd124095f1cf8e23",
+      "lod0Vertices": 38472,
+      "lod1Vertices": 10112,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 79,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "bowl",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_charcoal_fish_grill_net",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_charcoal_fish_grill_net.js",
+      "bytes": 14425,
+      "sha256": "df39618116b3c098f95b56cc8f2489360bf004d2f2484cb31cabfcb5aee144cc",
+      "lod0Vertices": 24200,
+      "lod1Vertices": 8824,
+      "draws": 1,
+      "bufMinY": 0,
+      "uniqueColors": 170,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "roast_platter",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    }
+  ]
+}

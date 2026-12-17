@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2R06",
+  "generatedAt": "2026-12-17T02:03:31.559Z",
+  "entries": [
+    {
+      "id": "c7_homeb_lizardfolk_smokefish_bamboo_hut",
+      "packId": "pack_c7_homeland_micro_villages_b",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/r18_c7_homeb_lizardfolk_smokefish_bamboo_hut.js",
+      "bytes": 23582,
+      "sha256": "c29bc5ca82d7959bbd91cfe308fd805ff46f8ee69c424d934d0c46544f54d281"
+    },
+    {
+      "id": "c7_homeb_ridgeborn_boulder_windbreak_hall",
+      "packId": "pack_c7_homeland_micro_villages_b",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/r18_c7_homeb_ridgeborn_boulder_windbreak_hall.js",
+      "bytes": 21156,
+      "sha256": "8eca693e08ff5b4b99a3476c78e80da071c2b49e7122edbbb53d44881da643da"
+    },
+    {
+      "id": "c8_war_beacon_signal_tower",
+      "packId": "pack_c8_warfront_and_calamity_setpieces",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/r18_c8_war_beacon_signal_tower.js",
+      "bytes": 29529,
+      "sha256": "b699a80663020a75916c8d2ee02be20f56f9e0f3a17d5f15c3b31a0c332f818b"
+    },
+    {
+      "id": "c8_war_refugee_relief_shelter",
+      "packId": "pack_c8_warfront_and_calamity_setpieces",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/r18_c8_war_refugee_relief_shelter.js",
+      "bytes": 21805,
+      "sha256": "ad12b117e3655ef9ea01db6527c3239e81795bee1e077f848daf882b7435abce"
+    }
+  ]
+}

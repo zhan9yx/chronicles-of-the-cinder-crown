@@ -1,0 +1,524 @@
+/**
+ * @file src/content/packs/fauna/ranch_livestock_pets_and_coops/b6_p2_carrier_grey_homing_pigeon.js
+ * S5 Phase 2 (Wave P2F18 / Seat neon02) standalone V3.2 ranch companion module:
+ * `c8_rnch_carrier_grey_homing_pigeon` (pack_c8_ranch_livestock_pets_and_coops).
+ *
+ * Ranch grey carrier homing pigeon V3.2 sculpt:
+ * - Mandatory 4-segment folded wings (`wing_{L,R}_{shoulder,inner,wrist,tip}`)
+ *   with slate-grey covert plumage, crisp double dark-charcoal wing bars, and
+ *   dark tapering primary tips.
+ * - Subtle iridescent emerald-violet neck collar, pale grey-white rump,
+ *   fanned slate tail feathers with dark terminal band (`tail_0`), prominent
+ *   white waxy cere, orange-amber eyes, and slender beak articulated via
+ *   `oralSculpt` (`oral: mouth.meta`).
+ * - Perched rose-red avian feet (`foot_L`, `foot_R`) grounded flat at `y = 0`,
+ *   with a small brown leather message strap and bamboo scroll band on the
+ *   right ankle.
+ * - Calibrated `motionFit` (`preset: 'humanoid'`, L/R foot contacts), dual
+ *   LOD (`LOD0` / `LOD1`), and full avian perch/flight animations.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { TameablePetArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ITEM_ID = 'c8_rnch_carrier_grey_homing_pigeon';
+export const PACK_ID = 'pack_c8_ranch_livestock_pets_and_coops';
+export const VOXEL_SIZE_M = 0.008;
+
+export const motionProfile = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'preen',
+  strideHz: 2.30,
+  wingAsymmetry: 0.06,
+  glideRatio: 0.34,
+  wingLag: 0.52,
+  breathHz: 0.48,
+  breath: 0.004,
+  sway: 0.045,
+  counter: 0.065,
+  curiosity: 0.24,
+  tailLag: 0.34,
+  crestLag: 0.16,
+  windup: 0.40,
+  strike: 0.18,
+  recovery: 0.42,
+});
+
+export const availableActions = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'land',
+  'graze',
+  'attack',
+  'special',
+  'backstep',
+  'hit_flinch',
+  'sleep',
+  'death',
+]);
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+// Perched avian foot pivots sit at y = 3 voxels (0.024m); toes rest flat at y = 0.
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE_M, 1 * VOXEL_SIZE_M]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE_M, 1 * VOXEL_SIZE_M]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([]),
+});
+
+const PALETTE = Object.freeze({
+  slateLight: 0x9aa4b2,
+  slateMid: 0x7b8594,
+  slateDeep: 0x5c6675,
+  slateHead: 0x535d6c,
+  rumpPale: 0xd2d8e0,
+  collarTeal: 0x3b7a6c,
+  collarViolet: 0x6c4c7a,
+  collarEmerald: 0x2f6b58,
+  wingBarDark: 0x1e2228,
+  primaryDark: 0x2d333d,
+  tailBandDark: 0x222730,
+  cereWhite: 0xe6e8ec,
+  beakDark: 0x343840,
+  beakTip: 0x1d2026,
+  eyeDark: 0x141212,
+  eyeOrange: 0xe07a24,
+  footRed: 0xc25458,
+  footShade: 0x963b40,
+  clawDark: 0x2b2624,
+  strapLeather: 0x6e4326,
+  tubeBamboo: 0xc9a86b,
+  bandBuckle: 0xd4a43a,
+  gum: 0xc27670,
+  palate: 0xd48a84,
+  tongue: 0xe09892,
+});
+
+function featherHash(x, y, z) {
+  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+// Streamlined carrier pigeon torso (-Z pale rump to +Z rounded chest).
+const trunkProfile = axialProfile([
+  [-16, 15.6, 2.8, 2.6],
+  [-12, 16.0, 5.6, 5.0],
+  [-6, 16.2, 7.8, 6.8],
+  [1, 16.8, 8.4, 7.6],
+  [7, 17.8, 7.6, 7.2],
+  [12, 19.2, 5.6, 5.4],
+  [15, 20.6, 3.8, 3.8],
+]);
+
+// Upright pigeon neck with generous rear margin for loftSocketPlug.
+const neckProfile = axialProfile([
+  [4, 18.0, 4.6, 4.4],
+  [9, 19.8, 4.2, 4.2],
+  [12, 22.4, 3.8, 3.8],
+  [14, 25.0, 3.5, 3.5],
+  [15, 27.2, 3.6, 3.6],
+]);
+
+// Smooth slate pigeon head tapering into a slender dark beak (+Z).
+const headProfile = axialProfile([
+  [8, 26.2, 3.8, 3.8],
+  [12, 27.2, 4.3, 4.2],
+  [15, 27.6, 4.4, 4.2],
+  [18, 27.0, 3.4, 3.2],
+  [21, 26.2, 2.0, 1.8],
+  [24, 25.8, 1.4, 1.4],
+  [27, 25.5, 0.9, 1.0],
+]);
+
+function shadePigeonBody(x, y, z, v, u) {
+  const n = featherHash(x + 9, y + 19, z + 31);
+  // Pale grey-white rock-pigeon rump patch
+  if (z <= -8 && v > 0.15) return PALETTE.rumpPale;
+  // Subtle iridescent collar bleed at the upper chest
+  if (z >= 9 && v > 0.05) {
+    return n > 0.55 ? PALETTE.collarViolet : PALETTE.collarTeal;
+  }
+  if (v < -0.50) return PALETTE.slateDeep;
+  if (v > 0.45 && Math.abs(u) < 0.55) return PALETTE.slateLight;
+  return n > 0.54 ? PALETTE.slateLight : PALETTE.slateMid;
+}
+
+function shadePigeonNeck(x, y, z, v) {
+  const n = featherHash(x + 5, y + 13, z + 23);
+  // Subtle iridescent green-violet collar band encircling the neck
+  if (y >= 20 && y <= 24) {
+    if (y >= 22) return n > 0.48 ? PALETTE.collarTeal : PALETTE.collarEmerald;
+    return n > 0.45 ? PALETTE.collarViolet : PALETTE.collarTeal;
+  }
+  if (v < -0.35) return PALETTE.slateDeep;
+  return n > 0.52 ? PALETTE.slateHead : PALETTE.slateDeep;
+}
+
+function shadePigeonHead(x, y, z, v) {
+  const n = featherHash(x + 7, y + 17, z + 29);
+  // Prominent white waxy cere at upper beak base
+  if (z >= 19 && z <= 21 && v > 0.12) return PALETTE.cereWhite;
+  // Slender dark pigeon beak
+  if (z >= 20) {
+    return z >= 25 ? PALETTE.beakTip : PALETTE.beakDark;
+  }
+  return n > 0.58 ? PALETTE.slateMid : PALETTE.slateHead;
+}
+
+function sculptFourFoldPigeonWing(part, s) {
+  const tag = s < 0 ? 'L' : 'R';
+  const shoulder = `wing_${tag}_shoulder`;
+  const inner = `wing_${tag}_inner`;
+  const wrist = `wing_${tag}_wrist`;
+  const tip = `wing_${tag}_tip`;
+
+  // 1. Wing Shoulder (parented to torso, smooth slate-grey covert curve)
+  const shXLo = s < 0 ? -11 : 4;
+  const shXHi = s < 0 ? -4 : 11;
+  part(shoulder, 'torso', [s * 7, 18, 4], [shXLo, 13, -1], [shXHi, 23, 9], (draw) => {
+    for (let z = 0; z <= 8; z++) {
+      for (let y = 15; y <= 21; y++) {
+        const arch = Math.max(0, 1.2 - Math.abs(y - 18) * 0.30);
+        const xOut = s * Math.round(7.6 + arch);
+        draw.point(xOut, y, z, y >= 20 ? PALETTE.slateLight : PALETTE.slateMid);
+        draw.point(xOut - s, y, z, PALETTE.slateDeep);
+      }
+    }
+  });
+
+  // 2. Wing Inner (slate-grey coverts with signature double dark charcoal wing bars)
+  const inXLo = s < 0 ? -12 : 5;
+  const inXHi = s < 0 ? -5 : 12;
+  part(inner, shoulder, [s * 8, 18, 0], [inXLo, 13, -9], [inXHi, 23, 2], (draw) => {
+    for (let z = -8; z <= 1; z++) {
+      for (let y = 15; y <= 21; y++) {
+        const arch = Math.max(0, 1.3 - Math.abs(y - 18) * 0.28);
+        const xOut = s * Math.round(7.8 + arch);
+        let col = PALETTE.slateLight;
+        // Double bold dark wing bars running vertically across the folded wing coverts
+        if (z === -6 || z === -5 || z === -2) col = PALETTE.wingBarDark;
+        else if (y <= 16) col = PALETTE.slateMid;
+        draw.point(xOut, y, z, col);
+        draw.point(xOut - s, y, z, PALETTE.slateDeep);
+      }
+    }
+  });
+
+  // 3. Wing Wrist (sleek tapering outer secondaries hugging the flank)
+  const wrXLo = s < 0 ? -10 : 4;
+  const wrXHi = s < 0 ? -4 : 10;
+  part(wrist, inner, [s * 7, 17, -8], [wrXLo, 13, -15], [wrXHi, 21, -6], (draw) => {
+    for (let z = -14; z <= -7; z++) {
+      const t = (-7 - z) / 7;
+      const yMin = Math.round(14 + t * 2);
+      const yMax = Math.round(20 - t * 1.4);
+      const xOut = s * Math.round(7.5 - t * 1.8);
+      for (let y = yMin; y <= yMax; y++) {
+        draw.point(xOut, y, z, y === yMin ? PALETTE.wingBarDark : PALETTE.slateDeep);
+        draw.point(xOut - s, y, z, PALETTE.primaryDark);
+      }
+    }
+  });
+
+  // 4. Wing Tip (dark slate primary flight feathers crossing above the tail base)
+  const tpXLo = s < 0 ? -8 : 2;
+  const tpXHi = s < 0 ? -2 : 8;
+  part(tip, wrist, [s * 5, 17, -14], [tpXLo, 14, -22], [tpXHi, 20, -12], (draw) => {
+    draw.rod(
+      [
+        [s * 5.6, 17.2, -13.5, 1.6],
+        [s * 4.2, 16.8, -17.2, 1.3],
+        [s * 2.6, 16.4, -20.8, 0.9],
+      ],
+      PALETTE.primaryDark,
+    );
+  });
+}
+
+function sculptPerchedPigeonFoot(draw, cx, cz) {
+  // Ankle at y = 3 descending cleanly into three forward toes + rear hallux flat at y = 0
+  draw.rod(
+    [
+      [cx, 3.6, cz, 1.1],
+      [cx, 1.0, cz + 0.4, 1.1],
+    ],
+    PALETTE.footRed,
+  );
+  for (const [dxEnd, dzEnd] of [[-2, 4], [0, 5], [2, 4]]) {
+    for (let k = 0; k <= 4; k++) {
+      const t = k / 4;
+      const px = Math.round(cx + dxEnd * t);
+      const pz = Math.round(cz + dzEnd * t);
+      draw.point(px, 0, pz, k === 4 ? PALETTE.clawDark : PALETTE.footRed);
+    }
+  }
+  draw.point(cx, 0, cz - 1, PALETTE.footShade);
+  draw.point(cx, 0, cz - 2, PALETTE.footRed);
+  draw.point(cx, 0, cz - 3, PALETTE.clawDark);
+}
+
+export function buildVisual(ctx = {}) {
+  const hinge = [0, 26, 20];
+  const mouth = oralSculpt(headProfile, {
+    hinge,
+    lip: (z) => Math.round(25.8 - Math.max(0, z - 20) * 0.06),
+    tip: 26,
+    baleen: false,
+    skin: shadePigeonHead,
+    gum: PALETTE.gum,
+    palate: PALETTE.palate,
+    tongue: PALETTE.tongue,
+  });
+
+  const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
+    oral: mouth.meta,
+    lodStep: 2,
+    motionProfile,
+    motionFit,
+    availableActions,
+  });
+  const part = sculptor(model);
+
+  // 1. Streamlined Rear Body / Pelvis
+  part('pelvis', 'root', [0, 16, -6], [-10, 9, -18], [10, 25, 4], (draw) => {
+    draw.loft(trunkProfile, -16, 2, shadePigeonBody);
+  });
+
+  // 2. Rounded Slate-Grey Carrier Pigeon Torso
+  const torsoPlug = loftSocketPlug(trunkProfile, -2, -1, 0.26, 2);
+  part('torso', 'pelvis', [0, 17, -2], [-10, 9, -9], [10, 26, 17], (draw) => {
+    draw.loft(trunkProfile, -2, 15, shadePigeonBody);
+    torsoPlug.draw(draw.loft, PALETTE.slateDeep);
+  });
+
+  // 3. Fanned Slate-Grey Tail Feathers with Broad Dark Terminal Band (`tail_0`)
+  part('tail_0', 'pelvis', [0, 16, -15], [-9, 11, -29], [9, 20, -13], (draw) => {
+    for (let z = -27; z <= -14; z++) {
+      const t = (-14 - z) / 13;
+      const halfW = Math.round(2.4 + t * 5.0);
+      const yMid = Math.round(15.6 - t * 2.2);
+      const isTerminalBand = z <= -24;
+      for (let x = -halfW; x <= halfW; x++) {
+        const col = isTerminalBand
+          ? PALETTE.tailBandDark
+          : Math.abs(x) % 2 === 0
+            ? PALETTE.slateMid
+            : PALETTE.slateDeep;
+        draw.point(x, yMid, z, col);
+        if (Math.abs(x) < halfW) {
+          draw.point(x, yMid + 1, z, isTerminalBand ? PALETTE.tailBandDark : PALETTE.slateLight);
+        }
+      }
+    }
+  });
+
+  // 4. Lower Neck (`neck_0`) with Iridescent Collar Sheen
+  const neck0Plug = loftSocketPlug(neckProfile, 10, -1, 0.36, 2);
+  part('neck_0', 'torso', [0, 20, 10], [-6, 15, 5], [6, 26, 16], (draw) => {
+    draw.loft(neckProfile, 8, 13, shadePigeonNeck);
+    neck0Plug.draw(draw.loft, PALETTE.slateDeep);
+  });
+
+  // 5. Upper Neck (`neck_1`)
+  const neck1Plug = loftSocketPlug(neckProfile, 13, -1, 0.36, 2);
+  part('neck_1', 'neck_0', [0, 24, 13], [-5, 20, 9], [5, 30, 18], (draw) => {
+    draw.loft(neckProfile, 12, 15, shadePigeonNeck);
+    neck1Plug.draw(draw.loft, PALETTE.collarTeal);
+  });
+
+  // 6. Slate-Grey Pigeon Head + White Waxy Cere + Slender Upper Beak + Orange-Amber Eyes
+  const headPlug = loftSocketPlug(headProfile, 14, -1, 0.40, 2);
+  part('head', 'neck_1', [0, 27, 14], [-6, 22, 9], [6, 33, 29], (draw) => {
+    draw.loft(headProfile, 11, 27, mouth.upper);
+    headPlug.draw(draw.loft, PALETTE.slateHead);
+    for (const s of [-1, 1]) {
+      draw.point(s * 4, 28, 16, PALETTE.eyeDark);
+      draw.point(s * 4, 28, 17, PALETTE.eyeDark);
+      draw.point(s * 4, 29, 16, PALETTE.eyeOrange);
+    }
+  });
+
+  // 7. Articulated Slender Lower Beak (`jaw`) with Condyle Plug and Tongue
+  part('jaw', 'head', hinge, [-4, 23, 18], [4, 27, 28], (draw) => {
+    mouth.condyle({ rod: draw.rod });
+    draw.loft(headProfile, 19, 26, mouth.lower);
+  });
+
+  // 8-15. Mandatory 4-Segment Folded Wings on Left and Right Sides
+  sculptFourFoldPigeonWing(part, -1);
+  sculptFourFoldPigeonWing(part, 1);
+
+  // 16-21. Perched Avian Legs & Feet with Small Leather Message Band on Right Ankle
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    const cx = s * 3;
+    const hipZ = -1;
+    const kneeZ = -3;
+    const footZ = 0;
+    const upperName = `leg_${tag}_upper`;
+    const lowerName = `leg_${tag}_lower`;
+    const footName = `foot_${tag}`;
+
+    part(upperName, 'pelvis', [cx, 12, hipZ], [cx - 3, 7, kneeZ - 2], [cx + 3, 15, hipZ + 3], (draw) => {
+      draw.rod(
+        [
+          [cx, 13.4, hipZ, 2.2],
+          [cx, 10.6, hipZ - 1.0, 1.7],
+          [cx, 8.4, kneeZ, 1.3],
+        ],
+        PALETTE.slateMid,
+      );
+    });
+
+    // Lower rose-red tarsus ends cleanly above ankle y >= 4; right ankle wears leather message band
+    part(lowerName, upperName, [cx, 8, kneeZ], [cx - 3, 4, kneeZ - 2], [cx + 3, 10, footZ + 3], (draw) => {
+      draw.rod(
+        [
+          [cx, 8.6, kneeZ, 1.1],
+          [cx, 6.4, (kneeZ + footZ) * 0.5, 1.0],
+          [cx, 4.6, footZ - 0.5, 1.0],
+        ],
+        PALETTE.footRed,
+      );
+      if (tag === 'R') {
+        // Small brown leather strap + miniature bamboo message tube on right ankle
+        draw.point(cx, 6, -1, PALETTE.strapLeather);
+        draw.point(cx, 7, -2, PALETTE.strapLeather);
+        draw.point(cx + 1, 6, -1, PALETTE.tubeBamboo);
+        draw.point(cx + 1, 7, -1, PALETTE.tubeBamboo);
+        draw.point(cx + 1, 5, -1, PALETTE.strapLeather);
+        draw.point(cx + 1, 6, -2, PALETTE.bandBuckle);
+      }
+    });
+
+    part(footName, lowerName, [cx, 3, footZ], [cx - 3, 0, footZ - 4], [cx + 3, 5, footZ + 6], (draw) => {
+      sculptPerchedPigeonFoot(draw, cx, footZ);
+    });
+  }
+
+  const handle = model.complete();
+  handle.availableActions = availableActions;
+  handle.groundOffsetY = 0;
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.11, y: 0, z: -0.24 }),
+  max: Object.freeze({ x: 0.11, y: 0.28, z: 0.24 }),
+});
+
+const DEFAULT_COLLIDER = Object.freeze({
+  type: 'capsule',
+  radius: 0.12,
+  height: 0.28,
+  center: Object.freeze({ x: 0, y: 0.14, z: 0 }),
+});
+
+export function createInstance() {
+  return new TameablePetArchetypeBase({
+    id: ITEM_ID,
+    name: '传书灰信鸽',
+    nameEn: 'Carrier Grey Homing Pigeon',
+    lore: '认巢本领极强的牧场传书灰信鸽，石板灰双翼缀有两道清晰墨黑翼斑，颈间泛着微弱翠紫虹彩，喂过剥壳火麻仁后便能系上细皮带与竹信筒往返邻镇驿站。',
+    icon: `icon_${ITEM_ID}`,
+    tags: ['pet', 'avian', 'pigeon', 'homing_pigeon', 'ranch', 'messenger_bird'],
+    rigCategory: 'avian',
+    sizeTier: 'tiny_critter',
+    bodySizeM: 0.34,
+    voxelSize: VOXEL_SIZE_M,
+    habitatMedium: 'arboreal_avian',
+    dietType: 'herbivore',
+    enforcePlainNaming: true,
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  id: ITEM_ID,
+  i18nKey: `pack.ranch.${ITEM_ID}.name`,
+  i18nLoreKey: `pack.ranch.${ITEM_ID}.lore`,
+  name: '传书灰信鸽',
+  nameEn: 'Carrier Grey Homing Pigeon',
+  lore: '认巢本领极强的牧场传书灰信鸽，石板灰双翼缀有两道清晰墨黑翼斑，颈间泛着微弱翠紫虹彩，喂过剥壳火麻仁后便能系上细皮带与竹信筒往返邻镇驿站。',
+  category: 'pet',
+  domain: 'fauna',
+  baseClass: 'TameablePetArchetypeBase',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'pet',
+    'avian',
+    'pigeon',
+    'homing_pigeon',
+    'ranch',
+    'messenger_bird',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: Object.freeze([DEFAULT_COLLIDER]),
+  motionProfile,
+  motionFit,
+  availableActions,
+  creatureMeta: Object.freeze({
+    rigCategory: 'avian',
+    sizeTier: 'tiny_critter',
+    bodySizeM: 0.34,
+    withersHeightM: 0.26,
+    shoulderHeightM: 0.26,
+    voxelSizeMeters: VOXEL_SIZE_M,
+    plainNamingVerified: true,
+    animateStates: availableActions,
+  }),
+  createInstance,
+  buildVisual,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

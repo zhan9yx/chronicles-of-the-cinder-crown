@@ -1,0 +1,151 @@
+{
+  "wave": "P2R12",
+  "status": "PASS",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c9_blp_silk_dyehouse_branch",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/r18_c9_blp_silk_dyehouse_branch.js",
+      "bytes": 32804,
+      "sha256": "ded6451da2a964902a229f7b2ce6f8465652d28dd971580c471c8bd3c14fcc7d",
+      "lod0": {
+        "vertices": 82048,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 50944,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 125.46,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "control",
+          "door",
+          "text",
+          "station"
+        ]
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 5,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_cap_dc_knights_concord_keep",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/r18_c9_cap_dc_knights_concord_keep.js",
+      "bytes": 35366,
+      "sha256": "2e10395115fadec2f10420a5e238265236b2b96896850be1c16be44983bba6b7",
+      "lod0": {
+        "vertices": 73352,
+        "draws": 9,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 48936,
+        "draws": 9,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 149.54,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 26,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_cap_dc_sun_crown_chancery",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/r18_c9_cap_dc_sun_crown_chancery.js",
+      "bytes": 37791,
+      "sha256": "bc50af8adeb2a5a74208b8de0662e6e363160aa32fe09bc87f17450383b04602",
+      "lod0": {
+        "vertices": 118664,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 74328,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 185.86,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "control",
+          "door",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 26,
+        "clothParts": 3,
+        "kineticParts": 3
+      },
+      "errors": [],
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_cap_wb_rootwoven_council_spire",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/r18_c9_cap_wb_rootwoven_council_spire.js",
+      "bytes": 28957,
+      "sha256": "0099f48d6b658f83638b7666ea2c2c1f27405c377adf614a961aa2f0cebf2529",
+      "lod0": {
+        "vertices": 249720,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 96784,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 111.47,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon04"
+    }
+  ]
+}

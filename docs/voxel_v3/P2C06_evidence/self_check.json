@@ -1,0 +1,70 @@
+{
+  "wave": "P2C06",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c6_feast_golden_fried_shrimp_basket",
+      "status": "PASS",
+      "lod0V": 30268,
+      "lod1V": 7512,
+      "draws": 2,
+      "colors": 163,
+      "minY": 0,
+      "size": [
+        0.294,
+        0.126,
+        0.21
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c6_feast_hand_crank_roast_spit",
+      "status": "PASS",
+      "lod0V": 44284,
+      "lod1V": 13116,
+      "draws": 3,
+      "colors": 208,
+      "minY": 0,
+      "size": [
+        0.656,
+        0.504,
+        0.328
+      ],
+      "atomic": "host",
+      "errors": []
+    },
+    {
+      "id": "c6_feast_herbal_simmered_venison",
+      "status": "PASS",
+      "lod0V": 24852,
+      "lod1V": 6812,
+      "draws": 2,
+      "colors": 94,
+      "minY": 0,
+      "size": [
+        0.33,
+        0.126,
+        0.234
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c6_feast_honey_glazed_boar_ribs",
+      "status": "PASS",
+      "lod0V": 18508,
+      "lod1V": 5068,
+      "draws": 1,
+      "colors": 220,
+      "minY": 0,
+      "size": [
+        0.432,
+        0.126,
+        0.276
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

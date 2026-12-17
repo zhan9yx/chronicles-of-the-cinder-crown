@@ -32,6 +32,24 @@ import {
   PLAZA_COAST_WETLAND_WILDLIFE_SPECS,
   computeExactSculptBounds,
 } from './ambientWildlifeSpecs.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './b6_p2_broadleaf_wild_boar.js';
+import * as _p2Mod1 from './b6_p2_cliff_grey_rockdove.js';
+import * as _p2Mod2 from './b6_p2_eave_house_swallows.js';
+import * as _p2Mod3 from './b6_p2_gobi_longleg_jerboa.js';
+import * as _p2Mod4 from './b6_p2_hollow_woodpecker.js';
+import * as _p2Mod5 from './b6_p2_nightwood_longear_bat.js';
+import * as _p2Mod6 from './b6_p2_plaza_white_doves.js';
+import * as _p2Mod7 from './b6_p2_reed_green_mallard.js';
+import * as _p2Mod8 from './b6_p2_reef_white_seagull.js';
+import * as _p2Mod9 from './b6_p2_ridge_tree_sparrows.js';
+import * as _p2Mod10 from './b6_p2_riverbend_white_goose.js';
+import * as _p2Mod11 from './b6_p2_shoal_white_egret.js';
+import * as _p2Mod12 from './b6_p2_slope_little_marmot.js';
+import * as _p2Mod13 from './b6_p2_snowfield_ptarmigan.js';
+import * as _p2Mod14 from './b6_p2_stream_red_koi.js';
+import * as _p2Mod15 from './b6_p2_tundra_snowy_owl.js';
+import * as _p2Mod16 from './b6_p2_woodland_pheasant.js';
 
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
 export const PACK_VERSION = '1.0.0';
@@ -278,7 +296,7 @@ export const entries = Object.freeze([
   ...ALPINE_ARID_NOCTURNAL_WILDLIFE_ENTRIES,
 ]);
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: PACK_VERSION,
@@ -323,6 +341,27 @@ export const pack = Object.freeze({
 
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c10_amb_broadleaf_wild_boar: Object.freeze({ mod: _p2Mod0, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.2325, y: 0.0, z: -0.735 }), max: Object.freeze({ x: 0.2325, y: 0.945, z: 0.735 }) }) }),
+  c10_amb_cliff_grey_rockdove: Object.freeze({ mod: _p2Mod1, creature: true, vs: 0.0085, bounds: Object.freeze({ min: Object.freeze({ x: -0.10625, y: 0.0, z: -0.26355 }), max: Object.freeze({ x: 0.10625, y: 0.3145, z: 0.26355 }) }) }),
+  c10_amb_eave_house_swallows: Object.freeze({ mod: _p2Mod2, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.045, y: 0.0, z: -0.153 }), max: Object.freeze({ x: 0.045, y: 0.144, z: 0.153 }) }) }),
+  c10_amb_gobi_longleg_jerboa: Object.freeze({ mod: _p2Mod3, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.0525, y: 0.0, z: -0.195 }), max: Object.freeze({ x: 0.0525, y: 0.26, z: 0.195 }) }) }),
+  c10_amb_hollow_woodpecker: Object.freeze({ mod: _p2Mod4, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.2074, y: 0.0, z: -0.2074 }), max: Object.freeze({ x: 0.2074, y: 0.3128, z: 0.2074 }) }) }),
+  c10_amb_nightwood_longear_bat: Object.freeze({ mod: _p2Mod5, creature: true, vs: 0.008, bounds: Object.freeze({ min: Object.freeze({ x: -0.108, y: 0.0, z: -0.176 }), max: Object.freeze({ x: 0.108, y: 0.36, z: 0.176 }) }) }),
+  c10_amb_plaza_white_doves: Object.freeze({ mod: _p2Mod6, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.084, y: 0.0, z: -0.228 }), max: Object.freeze({ x: 0.084, y: 0.256, z: 0.228 }) }) }),
+  c10_amb_reed_green_mallard: Object.freeze({ mod: _p2Mod7, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.388, y: 0.0, z: -0.252 }), max: Object.freeze({ x: 0.388, y: 0.328, z: 0.252 }) }) }),
+  c10_amb_reef_white_seagull: Object.freeze({ mod: _p2Mod8, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.3562, y: 0.0, z: -0.2898 }), max: Object.freeze({ x: 0.3562, y: 0.4085, z: 0.2898 }) }) }),
+  c10_amb_ridge_tree_sparrows: Object.freeze({ mod: _p2Mod9, creature: true, vs: 0.007, bounds: Object.freeze({ min: Object.freeze({ x: -0.0805, y: 0.0, z: -0.1785 }), max: Object.freeze({ x: 0.0805, y: 0.231, z: 0.1785 }) }) }),
+  c10_amb_riverbend_white_goose: Object.freeze({ mod: _p2Mod10, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.1725, y: 0.0, z: -0.4425 }), max: Object.freeze({ x: 0.1725, y: 0.645, z: 0.4425 }) }) }),
+  c10_amb_shoal_white_egret: Object.freeze({ mod: _p2Mod11, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.4005, y: 0.0, z: -0.2925 }), max: Object.freeze({ x: 0.4005, y: 0.729, z: 0.2925 }) }) }),
+  c10_amb_slope_little_marmot: Object.freeze({ mod: _p2Mod12, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.1035, y: 0.0, z: -0.2925 }), max: Object.freeze({ x: 0.1035, y: 0.297, z: 0.2925 }) }) }),
+  c10_amb_snowfield_ptarmigan: Object.freeze({ mod: _p2Mod13, creature: true, vs: 0.009, bounds: Object.freeze({ min: Object.freeze({ x: -0.1215, y: 0.0, z: -0.2475 }), max: Object.freeze({ x: 0.1215, y: 0.315, z: 0.2475 }) }) }),
+  c10_amb_stream_red_koi: Object.freeze({ mod: _p2Mod14, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.081, y: 0.0, z: -0.237 }), max: Object.freeze({ x: 0.081, y: 0.162, z: 0.237 }) }) }),
+  c10_amb_tundra_snowy_owl: Object.freeze({ mod: _p2Mod15, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.5335, y: 0.0, z: -0.2695 }), max: Object.freeze({ x: 0.5335, y: 0.583, z: 0.2695 }) }) }),
+  c10_amb_woodland_pheasant: Object.freeze({ mod: _p2Mod16, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.3308, y: 0.0, z: -0.4463 }), max: Object.freeze({ x: 0.3308, y: 0.4515, z: 0.4463 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;
 

@@ -1,0 +1,537 @@
+/**
+ * @file src/content/packs/monsters/mh_monster_ecology_parts/b6_p2_silversilk_spider.js
+ * S5_PHASE2 Wave P2F32 Seat neon01:
+ * `c6_mhe_silversilk_spider` (packId: `pack_c6_mh_monster_ecology_parts`)
+ * 银丝巨蛛 / 银丝洞蛛 / Silversilk Cavern Spider.
+ *
+ * Creature V3.2 upgrades:
+ * - Giant cave-weaving silversilk spider lofted continuously (`axialProfile` + `sculptor` +
+ *   `loftSocketPlug`) across plump silver-filigree segmented abdomen, narrow pedicel waist,
+ *   and vaulted armored cephalothorax.
+ * - Charcoal-black & dark amethyst-violet chitin exoskeleton adorned with cool silver silk
+ *   chevron markings, posterior spinneret cluster (`tail_0`), glowing 8-eye spectral-blue
+ *   ocular cluster, twin sensory pedipalps, and venomous chelicerae articulated via `oralSculpt`
+ *   (`oral: mouth.meta`, `mouth.upper`, `mouth.lower`, `mouth.condyle`).
+ * - Eight multi-segment high-arched arachnid walking legs (4 left/right pairs: `FL/FR`,
+ *   `ML1/MR1`, `ML2/MR2`, `BL/BR`, 3 segments each) with silver-ringed joints and tarsal claws
+ *   strictly flush at `y = 0` on both LOD0 and LOD1, paired with `JointConstraints` and
+ *   `motionFit` (`preset: 'plantigrade'`).
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c6_mhe_silversilk_spider';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c6_mh_monster_ecology_parts';
+export const VOXEL_SIZE = 0.022;
+
+const evenLo = (v) => Math.floor(v / 2) * 2;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'prowl',
+  'backstep',
+  'attack',
+  'attack_bite',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'special',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'guard',
+  strideHz: 2.35,
+  sway: 0.046,
+  lateral: 0.028,
+  counter: 0.036,
+  tailLag: 0.24,
+  curiosity: 0.26,
+  breathHz: 0.68,
+  breath: 0.015,
+  jawOpen: 0.42,
+  windup: 0.24,
+  strike: 0.12,
+  recovery: 0.3,
+  availableActions: AVAILABLE_ACTIONS,
+});
+
+const SPIDER_JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', false, { rx: [-0.22, 0.26], ry: [-0.24, 0.24], rz: [-0.16, 0.16] }),
+  head: jointLimits('head', false, { rx: [-0.24, 0.3], ry: [-0.26, 0.26], rz: [-0.16, 0.16], bend: 0.26 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.44], ry: [0, 0], rz: [0, 0] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.24, 0.28], ry: [-0.22, 0.22], rz: [-0.14, 0.14], bend: 0.24 }),
+});
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'plantigrade',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
+      at: Object.freeze([0, -2 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
+      at: Object.freeze([0, -2 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
+      at: Object.freeze([0, -2 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
+      at: Object.freeze([0, -2 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'fangs',
+      bone: 'head',
+      at: Object.freeze([0, -2 * VOXEL_SIZE, 10 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+});
+
+const PAL = Object.freeze({
+  // Charcoal-black & dark violet arachnid carapace with cool silver silk patterns
+  chitinBlack: paint('scale', 0x1e1b24),
+  chitinViolet: paint('scale', 0x3b2a4d),
+  chitinDeep: paint('ashlar', 0x131118),
+  silverSilk: paint('glaze', 0xd6e6f2),
+  silverDim: paint('scale', 0x8ea2b8),
+  spinneretSilver: 0xe8f4ff,
+  // Luminous spectral-blue 8-eye cluster
+  eyeBlue: 0x38d0ff,
+  eyeCore: 0x0e4d7a,
+  eyeGlint: 0xf2fcff,
+  // Venomous chelicerae & fangs
+  fangObsidian: paint('ashlar', 0x18171c),
+  venomTip: 0x62f2c8,
+  // Oral cavity
+  throat: 0x241428,
+  palate: 0x522a5c,
+  gum: 0x6b3a78,
+  tongue: 0x8c5299,
+});
+
+function evalColor(c, x, y, z) {
+  return typeof c === 'function' ? c(x, y, z) : c;
+}
+
+function shadeAbdomen(x, y, z, ny = 0) {
+  const ax = Math.abs(x);
+  // Ventral dark violet sternum
+  if (ny < -0.35) return evalColor(PAL.chitinDeep, x, y, z);
+
+  // Segmented horizontal abdomen bands
+  const seg = ((Math.round(z) % 6) + 6) % 6;
+  if (seg === 0 && ny > -0.1) return evalColor(PAL.chitinDeep, x, y, z);
+
+  // Signature cool silver-silk chevron & dorsal filigree on abdomen
+  const chevron = Math.abs((z + 18) * 0.55 + ax * 0.85);
+  const onChevron = Math.abs((chevron % 5.5) - 2.75) < 0.65 && ny > 0.25 && z > -29 && z < -7;
+  const onSpine = ax < 1.4 && ny > 0.72 && z > -28 && z < -8;
+  if (onChevron || onSpine) {
+    return evalColor(PAL.silverSilk, x, y, z);
+  }
+  if (ny > 0.35 && seg === 3) {
+    return evalColor(PAL.chitinViolet, x, y, z);
+  }
+  return evalColor(PAL.chitinBlack, x, y, z);
+}
+
+function shadeCephalothorax(x, y, z, ny = 0) {
+  const ax = Math.abs(x);
+  if (ny < -0.35) return evalColor(PAL.chitinDeep, x, y, z);
+  if (ny > 0.68 && ax < 1.5 && z > -1 && z < 11) return evalColor(PAL.silverDim, x, y, z);
+  if (ny > 0.25) return evalColor(PAL.chitinViolet, x, y, z);
+  return evalColor(PAL.chitinBlack, x, y, z);
+}
+
+function fillEllipsoid(draw, cx, cy, cz, rx, ry, rz, shadeFn) {
+  const x0 = Math.floor(cx - rx);
+  const x1 = Math.ceil(cx + rx);
+  const y0 = Math.floor(cy - ry);
+  const y1 = Math.ceil(cy + ry);
+  const z0 = Math.floor(cz - rz);
+  const z1 = Math.ceil(cz + rz);
+  const invX = 1 / Math.max(0.5, rx);
+  const invY = 1 / Math.max(0.5, ry);
+  const invZ = 1 / Math.max(0.5, rz);
+  for (let z = z0; z <= z1; z++) {
+    const dz = (z - cz) * invZ;
+    const dz2 = dz * dz;
+    if (dz2 > 1) continue;
+    for (let y = y0; y <= y1; y++) {
+      const dy = (y - cy) * invY;
+      const dyz2 = dy * dy + dz2;
+      if (dyz2 > 1) continue;
+      for (let x = x0; x <= x1; x++) {
+        const dx = (x - cx) * invX;
+        if (dx * dx + dyz2 <= 1) {
+          draw.point(x, y, z, evalColor(shadeFn, x, y, z));
+        }
+      }
+    }
+  }
+}
+
+function fillCapsule(draw, a, b, rA, rB, shadeFn, steps = 14) {
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const cx = a[0] + (b[0] - a[0]) * t;
+    const cy = a[1] + (b[1] - a[1]) * t;
+    const cz = a[2] + (b[2] - a[2]) * t;
+    const r = rA + (rB - rA) * t;
+    fillEllipsoid(draw, cx, cy, cz, r, r, r, shadeFn);
+  }
+}
+
+function buildProfiles() {
+  // Plump segmented spider abdomen -> narrow pedicel waist -> vaulted cephalothorax (z = -32..+18)
+  const body = axialProfile([
+    [-32, 16.5, 3.4, 3.0],
+    [-26, 18.4, 9.2, 8.0],
+    [-18, 19.2, 11.4, 9.8],
+    [-10, 17.6, 8.6, 7.6],
+    [-4, 14.8, 3.6, 3.4],
+    [2, 15.0, 7.6, 5.8],
+    [8, 14.8, 8.4, 6.2],
+    [14, 14.2, 6.6, 5.2],
+    [18, 13.6, 4.4, 4.0],
+  ]);
+
+  // Frontal ocular carapace & chelicerae base (z = 8..21)
+  const head = axialProfile([
+    [8, 14.8, 7.2, 5.6],
+    [12, 14.5, 6.8, 5.4],
+    [16, 13.8, 5.2, 4.6],
+    [19, 13.0, 3.6, 3.6],
+    [21, 12.2, 2.4, 2.8],
+  ]);
+
+  return { body, head };
+}
+
+export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
+  const { body, head } = buildProfiles();
+  const lodLevel = ctx.lodLevel ?? 0;
+  const vs = ctx.voxelSizeMeters ?? VOXEL_SIZE;
+
+  // Venomous chelicerae & lower mouthparts articulated via oralSculpt
+  const hinge = [0, 12, 15];
+  const mouth = oralSculpt(head, {
+    hinge,
+    lip: (z) => 12.2 - 0.12 * Math.max(0, z - 15),
+    tip: 20,
+    baleen: false,
+    skin: (x, y, z, ny) => shadeCephalothorax(x, y, z, ny),
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  const plugTorsoPelvis = loftSocketPlug(body, -4, -1, 0.24, 2);
+  const plugHeadTorso = loftSocketPlug(head, 12, -1, 0.28, 2);
+
+  const kernel = rig(assetId, vs, 'arachnid', ctx, {
+    oral: mouth.meta,
+    limits: SPIDER_JOINT_LIMITS,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
+    lodStep: 2,
+  });
+
+  const part = sculptor(kernel);
+
+  // 1. Pelvis (plump segmented silver-silk filigree abdomen)
+  part('pelvis', 'root', [0, 18, -17], [-13, 8, -33], [13, 30, -2], (draw) => {
+    draw.loft(body, -31, -3, shadeAbdomen);
+    // Raised dorsal violet-silver armor ridges on abdomen
+    for (const s of [-1, 1]) {
+      for (let z = -26; z <= -12; z += 5) {
+        fillEllipsoid(draw, s * 5.2, 26.2 - Math.abs(z + 18) * 0.22, z, 1.4, 1.2, 1.8, PAL.silverDim);
+      }
+    }
+  });
+
+  // 2. Tail_0 (posterior silversilk spinneret cluster)
+  part('tail_0', 'pelvis', [0, 16, -31], [-5, 11, -38], [5, 21, -29], (draw) => {
+    fillEllipsoid(draw, 0, 16.0, -31.8, 3.2, 2.6, 2.2, PAL.chitinViolet);
+    // 3 pairs of protruding silk-spinning nozzles
+    for (const s of [-1, 1]) {
+      fillCapsule(draw, [s * 1.8, 16.8, -32.2], [s * 2.8, 17.6, -36.5], 1.1, 0.65, PAL.silverSilk, 8);
+      fillCapsule(draw, [s * 1.5, 14.8, -32.2], [s * 2.2, 14.0, -36.0], 1.0, 0.6, PAL.spinneretSilver, 8);
+    }
+    fillCapsule(draw, [0, 15.8, -32.8], [0, 15.6, -37.2], 0.9, 0.55, PAL.spinneretSilver, 8);
+  });
+
+  // 3. Torso (vaulted armored cephalothorax leg hub)
+  part('torso', 'pelvis', [0, 15, 4], [-10, 8, plugTorsoPelvis.from], [10, 23, 15], (draw) => {
+    plugTorsoPelvis.draw(draw.loft, evalColor(PAL.chitinBlack, 0, 15, -4));
+    draw.loft(body, -4, 14, shadeCephalothorax);
+    // Vaulted carapace ridge & radial leg socket armor
+    fillEllipsoid(draw, 0, 19.6, 5.5, 5.2, 2.2, 6.2, PAL.chitinViolet);
+  });
+
+  // 4. Head (ocular turret with 8 spectral-blue eyes, twin pedipalps & upper venomous chelicerae)
+  part('head', 'torso', [0, 14, 12], [-11, 8, plugHeadTorso.from], [11, 22, 26], (draw) => {
+    plugHeadTorso.draw(draw.loft, evalColor(PAL.chitinViolet, 0, 14, 12));
+    draw.loft(head, 11, 20, (x, y, z, ny, nx, depth) => mouth.upper(x, y, z, ny, nx, depth));
+
+    // Seal back wall of oral cavity
+    for (let z = hinge[2] - 2; z <= mouth.meta.back; z++) {
+      for (let x = -3; x <= 3; x++) {
+        for (let y = hinge[1] - 1; y <= hinge[1] + 2; y++) {
+          draw.point(x, y, z, z >= hinge[2] ? PAL.throat : evalColor(PAL.chitinDeep, x, y, z));
+        }
+      }
+    }
+
+    // Iconic 8-eye spectral-blue arachnid ocular cluster
+    for (const s of [-1, 1]) {
+      // 2 large anterior median eyes (AME)
+      fillEllipsoid(draw, s * 1.8, 16.4, 18.8, 1.1, 1.15, 1.1, PAL.eyeBlue);
+      draw.point(s * 2, 17, 19, PAL.eyeGlint);
+      // 2 anterior lateral eyes (ALE)
+      fillEllipsoid(draw, s * 4.2, 15.8, 17.6, 0.85, 0.9, 0.85, PAL.eyeBlue);
+      // 2 posterior median eyes (PME)
+      fillEllipsoid(draw, s * 2.4, 18.0, 16.8, 0.8, 0.8, 0.8, PAL.eyeBlue);
+      // 2 posterior lateral eyes (PLE)
+      fillEllipsoid(draw, s * 4.8, 17.4, 15.4, 0.75, 0.75, 0.75, PAL.eyeCore);
+
+      // Twin articulated sensory pedipalps curving forward & down
+      fillCapsule(draw, [s * 5.2, 13.4, 15.6], [s * 8.4, 14.8, 20.6], 1.35, 1.1, PAL.chitinViolet, 10);
+      fillCapsule(draw, [s * 8.4, 14.8, 20.6], [s * 7.2, 10.6, 24.4], 1.05, 0.7, PAL.silverDim, 10);
+
+      // Upper bulbous venomous chelicerae bases
+      fillCapsule(draw, [s * 2.4, 13.6, 18.6], [s * 2.6, 11.4, 21.8], 1.55, 1.15, PAL.chitinBlack, 8);
+    }
+  });
+
+  // 5. Jaw (lower chelicerae & curved venomous obsidian fangs via oralSculpt)
+  part('jaw', 'head', hinge, [-5, 7, 15], [5, 13, 25], (draw) => {
+    draw.loft(head, 15, 20, mouth.lower);
+    mouth.condyle(draw);
+    // Curved venomous obsidian fangs with glowing venom tips
+    for (const s of [-1, 1]) {
+      fillCapsule(draw, [s * 2.4, 11.4, 20.2], [s * 1.8, 9.0, 23.4], 0.95, 0.65, PAL.fangObsidian, 8);
+      fillCapsule(draw, [s * 1.8, 9.0, 23.4], [s * 1.0, 8.2, 22.0], 0.65, 0.45, PAL.venomTip, 6);
+    }
+  });
+
+  // 6. Eight Multi-Segment High-Arched Spider Legs (4 pairs, strictly flush at y = 0)
+  const legSpecs = [
+    // Pair 1 (Front): FL / FR
+    { side: 'FL', hip: [-6, 14, 10], knee: [-18, 27, 17], foot: [-24, 2, 20] },
+    { side: 'FR', hip: [6, 14, 10], knee: [18, 27, 17], foot: [24, 2, 20] },
+    // Pair 2 (Mid-Front): ML1 / MR1
+    { side: 'ML1', hip: [-7, 14, 6], knee: [-22, 29, 7], foot: [-30, 2, 6] },
+    { side: 'MR1', hip: [7, 14, 6], knee: [22, 29, 7], foot: [30, 2, 6] },
+    // Pair 3 (Mid-Back): ML2 / MR2
+    { side: 'ML2', hip: [-7, 14, 2], knee: [-22, 29, -6], foot: [-30, 2, -10] },
+    { side: 'MR2', hip: [7, 14, 2], knee: [22, 29, -6], foot: [30, 2, -10] },
+    // Pair 4 (Rear): BL / BR
+    { side: 'BL', hip: [-6, 14, -2], knee: [-18, 27, -18], foot: [-24, 2, -24] },
+    { side: 'BR', hip: [6, 14, -2], knee: [18, 27, -18], foot: [24, 2, -24] },
+  ];
+
+  for (const lg of legSpecs) {
+    const kx = evenLo(lg.knee[0]);
+    const kz = evenLo(lg.knee[2]);
+    const fx = evenLo(lg.foot[0]);
+    const fz = evenLo(lg.foot[2]);
+
+    // Upper femur rising sharply to high-arched arachnid knee
+    const uxMin = Math.min(lg.hip[0], kx) - 3;
+    const uxMax = Math.max(lg.hip[0], kx) + 3;
+    const uzMin = Math.min(lg.hip[2], kz) - 3;
+    const uzMax = Math.max(lg.hip[2], kz) + 3;
+    part(`leg_${lg.side}_upper`, 'torso', lg.hip, [uxMin, 11, uzMin], [uxMax, 33, uzMax], (draw) => {
+      fillCapsule(draw, lg.hip, [kx, lg.knee[1], kz], 2.1, 1.55, (x, y, z) =>
+        ((Math.round(y) & 3) === 0) ? PAL.chitinViolet(x, y, z) : PAL.chitinBlack(x, y, z)
+      );
+      // Silver-ringed patella knee joint cap
+      fillEllipsoid(draw, kx, lg.knee[1], kz, 1.85, 1.85, 1.85, PAL.silverDim);
+    });
+
+    // Long slender tibia/metatarsus plunging cleanly to tarsal ankle
+    const lxMin = Math.min(kx, fx) - 3;
+    const lxMax = Math.max(kx, fx) + 3;
+    const lzMin = Math.min(kz, fz) - 3;
+    const lzMax = Math.max(kz, fz) + 3;
+    part(`leg_${lg.side}_lower`, `leg_${lg.side}_upper`, [kx, lg.knee[1], kz], [lxMin, 1, lzMin], [lxMax, 31, lzMax], (draw) => {
+      fillCapsule(draw, [kx, lg.knee[1], kz], [fx, 2.6, fz], 1.5, 1.05, (x, y, z) =>
+        (Math.abs(y - 16) < 1.2 || Math.abs(y - 8) < 1.0) ? PAL.silverSilk(x, y, z) : PAL.chitinBlack(x, y, z)
+      );
+    });
+
+    // Tarsal claw foot strictly grounded at y = 0 on both LOD0 and LOD1
+    part(`paw_${lg.side}`, `leg_${lg.side}_lower`, [fx, 2, fz], [fx - 3, 0, fz - 3], [fx + 3, 4, fz + 3], (draw) => {
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          draw.point(fx + dx, 0, fz + dz, evalColor(PAL.chitinDeep, fx + dx, 0, fz + dz));
+          draw.point(fx + dx, 1, fz + dz, evalColor(PAL.chitinBlack, fx + dx, 1, fz + dz));
+          draw.point(fx + dx, 2, fz + dz, evalColor(PAL.silverDim, fx + dx, 2, fz + dz));
+        }
+      }
+      // Sharp outer tarsal hook tip at y = 0
+      const outX = fx + (fx < 0 ? -2 : 2);
+      draw.point(outX, 0, fz, evalColor(PAL.silverSilk, outX, 0, fz));
+    });
+  }
+
+  const handle = kernel.complete();
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return Object.assign(handle, {
+    oral: mouth.meta,
+    availableActions: AVAILABLE_ACTIONS,
+    motionProfile: MOTION_PROFILE,
+    motionFit: MOTION_FIT,
+    lodLevel,
+  });
+}
+
+export function buildVisual(ctx = {}) {
+  return buildSilversilkSpiderRig(ASSET_ID, ctx);
+}
+
+export function createInstance(ctx = {}) {
+  return buildSilversilkSpiderRig(ASSET_ID, ctx);
+}
+
+export function build(ctx = {}) {
+  return buildSilversilkSpiderRig(ASSET_ID, ctx);
+}
+
+const SPIDER_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchetypeBase({
+  id: ASSET_ID,
+  name: '银丝巨蛛',
+  nameEn: 'Silversilk Cavern Spider',
+  lore: '倒悬于钟乳暗洞织设韧丝陷阱的大型银丝巨蛛，炭黑与暗紫甲壳绘有冷银丝纹，头胸具八目幽蓝眼簇与毒螯口器，配八条高拱多节细长步足。',
+  tags: [
+    'monster',
+    'ecology',
+    'arachnid',
+    'silversilk_spider',
+    'silk_weaver',
+  ],
+  rigCategory: 'arachnid',
+  sizeTier: 'large_beast',
+  threatRank: 'C',
+  habitatBiome: 'karst_stalactite_cavern',
+  breakableParts: ['silversilk_spinneret_sac', 'venom_chelicerae'],
+  weaknessDamageType: 'fire_slashing',
+  voxelSize: VOXEL_SIZE,
+  buildRigFn(opts = {}) {
+    return buildSilversilkSpiderRig(ASSET_ID, {
+      lodLevel: 0,
+      motionProfile: MOTION_PROFILE,
+      availableActions: AVAILABLE_ACTIONS,
+      motionFit: MOTION_FIT,
+      ...opts,
+    });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      rigHandle.animate(elapsed, animState);
+    }
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ITEM_ID,
+  packId: PACK_ID,
+  name: '银丝巨蛛',
+  nameEn: 'Silversilk Cavern Spider',
+  lore: '倒悬于钟乳暗洞织设韧丝陷阱的大型银丝巨蛛，炭黑与暗紫甲壳绘有冷银丝纹，头胸具八目幽蓝眼簇与毒螯口器，配八条高拱多节细长步足。',
+  category: 'creature',
+  domain: 'monsters',
+  baseClass: 'IsekaiMonsterEcologyArchetypeBase',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  worldSize: Object.freeze({ w: 1.42, h: 0.68, d: 1.38 }),
+  tags: Object.freeze([
+    'monster',
+    'ecology',
+    'arachnid',
+    'silversilk_spider',
+    'silk_weaver',
+  ]),
+  geometrySpec: Object.freeze({
+    geometryId: `geom_${ASSET_ID}`,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    declaredPrimitives: 156,
+    maxPrimitives: 220,
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'obsidian_chitin', 'silver_silk', 'spectral_eye']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
+  }),
+  creatureMeta: Object.freeze({
+    rigCategory: 'arachnid',
+    sizeTier: 'large_beast',
+    threatRank: 'C',
+    habitatBiome: 'karst_stalactite_cavern',
+    breakableParts: Object.freeze(['silversilk_spinneret_sac', 'venom_chelicerae']),
+    weaknessDamageType: 'fire_slashing',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'silversilk_spider',
+  }),
+  motionProfile: MOTION_PROFILE,
+  availableActions: AVAILABLE_ACTIONS,
+  motionFit: MOTION_FIT,
+  polymorphicInstance: SPIDER_ARCHETYPE_INSTANCE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

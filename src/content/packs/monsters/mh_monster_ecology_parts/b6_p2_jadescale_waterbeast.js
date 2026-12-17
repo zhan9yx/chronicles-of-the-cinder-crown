@@ -1,0 +1,622 @@
+/**
+ * @file src/content/packs/monsters/mh_monster_ecology_parts/b6_p2_jadescale_waterbeast.js
+ * S5 Phase 2 (Wave P2F29 / Seat neon02) standalone V3.2 monster ecology module:
+ * `c6_mhe_jadescale_waterbeast` (pack_c6_mh_monster_ecology_parts).
+ *
+ * Jadescale Marsh Waterbeast (large amphibious leviathan monster) V3.2 sculpt:
+ * - Elongated emerald-jade scaled amphibious torso with glossy jade dorsal ridges,
+ *   pale cream-ochre ventral armor, and thick porous pale-yellow spongy water-retaining
+ *   mane ruff wrapping the neck and shoulders (`spine_2`, `spine_3`).
+ * - Long crocodilian-leviathan head (`head`) and fanged articulated jaw (`jaw`)
+ *   sculpted via `OralSculpt` (`oral: mouth.meta`) with conical ivory teeth and
+ *   amber-slit predator eyes.
+ * - Continuous multi-segment flexible spine (`spine_0..spine_3`) and 4-segment
+ *   fin-crested swimming tail (`tail_0..tail_3`) with seamless `loftSocketPlug`
+ *   overlaps, plus four sturdy amphibious limbs ending in broad webbed clawed paws
+ *   (`paw_{FL,FR,BL,BR}`) grounded flush at `y = 0`.
+ * - Calibrated `JointConstraints`, `motionFit` (`preset: 'plantigrade'`), dual LOD
+ *   (`LOD0` / `LOD1`), and full terrestrial + aquatic animations (`idle`, `walk`, `run`,
+ *   `swim`, `dive`, `surface`, `prowl`, `roar`, `attack`, `special`).
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ITEM_ID = 'c6_mhe_jadescale_waterbeast';
+export const PACK_ID = 'pack_c6_mh_monster_ecology_parts';
+export const VOXEL_SIZE_M = 0.028;
+
+export const availableActions = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'prowl',
+  'swim',
+  'dive',
+  'surface',
+  'roar',
+  'attack',
+  'special',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_tail_sweep',
+  'attack_charge',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+export const motionProfile = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'prowl',
+  strideHz: 1.45,
+  tailLag: 0.78,
+  sway: 0.10,
+  counter: 0.08,
+  breathHz: 0.40,
+  breath: 0.008,
+  curiosity: 0.18,
+  jawOpen: 0.56,
+  availableActions,
+});
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+// Broad webbed amphibious paws have ankle/wrist pivots at y = 4 voxels; soles sit flush at y = 0.
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'plantigrade',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE_M, 1 * VOXEL_SIZE_M]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE_M, 1 * VOXEL_SIZE_M]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE_M, 1 * VOXEL_SIZE_M]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE_M, 1 * VOXEL_SIZE_M]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([]),
+});
+
+const WATERBEAST_JOINT_LIMITS = Object.freeze({
+  head: jointLimits('head', false, { rx: [-0.26, 0.26], ry: [-0.34, 0.34], rz: [-0.16, 0.16], bend: 0.32 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.58], ry: [0, 0], rz: [0, 0] }),
+  spine_1: jointLimits('spine_1', false, { rx: [-0.18, 0.18], ry: [-0.28, 0.28], rz: [-0.14, 0.14], bend: 0.30 }),
+  spine_2: jointLimits('spine_2', false, { rx: [-0.18, 0.18], ry: [-0.30, 0.30], rz: [-0.14, 0.14], bend: 0.32 }),
+  spine_3: jointLimits('spine_3', false, { rx: [-0.22, 0.22], ry: [-0.34, 0.34], rz: [-0.16, 0.16], bend: 0.36 }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.22, 0.22], ry: [-0.42, 0.42], rz: [-0.18, 0.18], bend: 0.44 }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.24, 0.24], ry: [-0.48, 0.48], rz: [-0.20, 0.20], bend: 0.50 }),
+  tail_2: jointLimits('tail_2', false, { rx: [-0.26, 0.26], ry: [-0.54, 0.54], rz: [-0.22, 0.22], bend: 0.56 }),
+  tail_3: jointLimits('tail_3', false, { rx: [-0.28, 0.28], ry: [-0.60, 0.60], rz: [-0.24, 0.24], bend: 0.62 }),
+});
+
+const PALETTE = Object.freeze({
+  jadeDeep: 0x165947,
+  jadeMain: 0x227d60,
+  jadeBright: 0x36a37c,
+  tealHighlight: 0x52c7a4,
+  scaleDark: 0x0f3d31,
+  bellyCream: 0xe6e0b8,
+  bellyOchre: 0xcfc493,
+  spongeBright: 0xf7e38d,
+  spongeMain: 0xe8cc68,
+  spongePore: 0xb89639,
+  spongeDeep: 0x99792a,
+  finMembrane: 0x45b899,
+  finRay: 0x1a634f,
+  finEdge: 0x7ce6c4,
+  webTeal: 0x3b8f74,
+  clawDark: 0x2e2a24,
+  clawTip: 0x5c5446,
+  toothIvory: 0xf4efe2,
+  eyeAmber: 0xf0ad29,
+  eyeSlit: 0x14120e,
+  gum: 0xa64e58,
+  palate: 0x7d3640,
+  tongue: 0xc46872,
+});
+
+function scaleHash(x, y, z) {
+  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+// Elongated amphibious leviathan profile: paddle tail tip (-54) -> torso -> spongy ruff -> crocodilian snout (+42).
+const beastProfile = axialProfile([
+  [-54, 10.5, 0.9, 1.4],
+  [-44, 11.2, 1.8, 2.5],
+  [-34, 12.0, 3.0, 3.8],
+  [-24, 12.8, 4.4, 5.2],
+  [-14, 13.6, 6.2, 6.4],
+  [-4, 14.0, 7.2, 6.8],
+  [6, 14.4, 7.8, 7.2],
+  [16, 15.2, 7.2, 6.8],
+  [24, 16.4, 5.4, 5.2],
+  [30, 16.6, 4.8, 4.4],
+  [36, 15.6, 3.6, 3.0],
+  [42, 14.8, 2.2, 2.0],
+]);
+
+function shadeJadeHide(x, y, z, ny = 0, nx = 0) {
+  const n = scaleHash(x + 11, y + 23, z + 37);
+  // Pale cream-ochre segmented ventral belly
+  if (ny < -0.42) {
+    return (z % 3 === 0) ? PALETTE.bellyOchre : PALETTE.bellyCream;
+  }
+  // Glossy emerald-jade dorsal scute ridge
+  if (ny > 0.55) {
+    if (Math.abs(x) <= 1 && (z % 2 === 0)) return PALETTE.tealHighlight;
+    return n > 0.52 ? PALETTE.jadeDeep : PALETTE.jadeMain;
+  }
+  // Lateral jade scale shimmer
+  if (Math.abs(nx) > 0.65 && (z + y) % 4 === 0) return PALETTE.jadeBright;
+  return n > 0.54 ? PALETTE.jadeMain : PALETTE.scaleDark;
+}
+
+function shadeSpongeMane(x, y, z) {
+  const n = scaleHash(x + 19, y + 31, z + 43);
+  // Porous water-retaining yellow sponge dimples
+  if (n > 0.80) return PALETTE.spongePore;
+  if (n > 0.66) return PALETTE.spongeDeep;
+  return n > 0.34 ? PALETTE.spongeMain : PALETTE.spongeBright;
+}
+
+function fillEllipsoid(draw, cx, cy, cz, rx, ry, rz, colorFn) {
+  const x0 = Math.floor(cx - rx);
+  const x1 = Math.ceil(cx + rx);
+  const y0 = Math.floor(cy - ry);
+  const y1 = Math.ceil(cy + ry);
+  const z0 = Math.floor(cz - rz);
+  const z1 = Math.ceil(cz + rz);
+  for (let x = x0; x <= x1; x++) {
+    const dx = (x - cx) / rx;
+    for (let y = y0; y <= y1; y++) {
+      const dy = (y - cy) / ry;
+      for (let z = z0; z <= z1; z++) {
+        const dz = (z - cz) / rz;
+        if (dx * dx + dy * dy + dz * dz <= 1.0) {
+          const col = typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn;
+          draw.point(x, y, z, col);
+        }
+      }
+    }
+  }
+}
+
+function sculptWebbedAmphibiousPaw(draw, wx, wz) {
+  // Thick ankle cuff & scaly palm resting at y = 1..4
+  fillEllipsoid(draw, wx, 2.8, wz + 0.5, 3.4, 2.2, 3.6, shadeJadeHide);
+  // Flat webbed palm pad flush at y = 0..1
+  for (let z = wz - 2; z <= wz + 4; z++) {
+    for (let x = wx - 3; x <= wx + 3; x++) {
+      draw.point(x, 0, z, PALETTE.webTeal);
+      draw.point(x, 1, z, PALETTE.jadeDeep);
+    }
+  }
+  // Four splayed clawed toes connected by olive-teal swimming webbing at y = 0
+  const toeXs = [-3, -1, 1, 3];
+  for (const dx of toeXs) {
+    const zLen = Math.abs(dx) === 3 ? 5 : 6;
+    for (let dz = 2; dz <= zLen; dz++) {
+      const isClaw = dz === zLen;
+      draw.point(wx + dx, 0, wz + dz, isClaw ? PALETTE.clawTip : PALETTE.jadeMain);
+      if (!isClaw && dz <= zLen - 1) draw.point(wx + dx, 1, wz + dz, PALETTE.jadeBright);
+    }
+    // Webbing membrane between adjacent toes at y = 0
+    if (dx < 3) {
+      for (let dz = 2; dz <= 4; dz++) {
+        draw.point(wx + dx + 1, 0, wz + dz, PALETTE.webTeal);
+      }
+    }
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const hinge = [0, 15, 29];
+  const mouth = oralSculpt(beastProfile, {
+    hinge,
+    lip: (z) => 15.2 - Math.max(0, z - 29) * 0.06,
+    tip: 42,
+    baleen: false,
+    skin: shadeJadeHide,
+    gum: PALETTE.gum,
+    palate: PALETTE.palate,
+    tongue: PALETTE.tongue,
+  });
+
+  // Seamless socket plugs across all continuous flexible spine & tail joints
+  const plugS1 = loftSocketPlug(beastProfile, -4, -1, 0.34, 3);
+  const plugS2 = loftSocketPlug(beastProfile, 6, -1, 0.34, 3);
+  const plugS3 = loftSocketPlug(beastProfile, 16, -1, 0.34, 3);
+  const plugHead = loftSocketPlug(beastProfile, 26, -1, 0.34, 3);
+  const plugT0 = loftSocketPlug(beastProfile, -14, 1, 0.36, 3);
+  const plugT1 = loftSocketPlug(beastProfile, -24, 1, 0.38, 3);
+  const plugT2 = loftSocketPlug(beastProfile, -34, 1, 0.40, 3);
+  const plugT3 = loftSocketPlug(beastProfile, -44, 1, 0.42, 3);
+
+  const model = rig(ITEM_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
+    oral: mouth.meta,
+    limits: WATERBEAST_JOINT_LIMITS,
+    motionProfile,
+    motionFit,
+    availableActions,
+    lodStep: 2,
+  });
+
+  const part = sculptor(model);
+
+  // 1. SPINE_0 (posterior hip/pelvis trunk, parented to root, z = -14..-4)
+  part('spine_0', 'root', [0, 14, -9], [-9, 6, -16], [9, 23, -2], (draw) => {
+    draw.loft(beastProfile, -14, -4, shadeJadeHide);
+  });
+
+  // 2. SPINE_1 (mid-torso with emerald dorsal crest, z = -4..6)
+  part('spine_1', 'spine_0', [0, 14, -4], [-10, 6, -10], [10, 24, 8], (draw) => {
+    plugS1.draw(draw.loft, PALETTE.jadeDeep);
+    draw.loft(beastProfile, -4, 6, shadeJadeHide);
+    // Low emerald dorsal crest spikes along mid-back
+    for (let z = -3; z <= 5; z += 2) {
+      draw.point(0, 22, z, PALETTE.tealHighlight);
+      draw.point(0, 21, z, PALETTE.jadeBright);
+    }
+  });
+
+  // 3. SPINE_2 (broad chest/shoulders with rear spongy yellow water-mane lobes, z = 6..16)
+  part('spine_2', 'spine_1', [0, 15, 6], [-13, 6, 0], [13, 27, 19], (draw) => {
+    plugS2.draw(draw.loft, PALETTE.jadeDeep);
+    draw.loft(beastProfile, 6, 16, shadeJadeHide);
+    // Rear shoulder spongy yellow water-retaining lobes wrapping upper back & sides
+    for (const s of [-1, 1]) {
+      fillEllipsoid(draw, s * 8.2, 16.5, 14.2, 4.2, 5.2, 4.6, shadeSpongeMane);
+      fillEllipsoid(draw, s * 5.2, 21.4, 14.8, 3.8, 4.0, 4.2, shadeSpongeMane);
+    }
+    fillEllipsoid(draw, 0, 22.8, 14.5, 4.6, 3.6, 4.4, shadeSpongeMane);
+  });
+
+  // 4. SPINE_3 (neck completely framed by iconic thick pale-yellow spongy water-mane ruff, z = 16..26)
+  part('spine_3', 'spine_2', [0, 16, 16], [-13, 8, 10], [13, 28, 28], (draw) => {
+    plugS3.draw(draw.loft, PALETTE.jadeDeep);
+    draw.loft(beastProfile, 16, 26, shadeJadeHide);
+    // Iconic Royal-Ludroth-style puffy porous yellow sponge collar (7 radial sponge cushions)
+    for (let i = 0; i < 7; i++) {
+      const ang = -Math.PI * 0.12 + (i / 6) * Math.PI * 1.24; // wraps sides and over top of neck
+      const mx = Math.cos(ang) * 8.4;
+      const my = 16.8 + Math.sin(ang) * 7.6;
+      const mz = 21.0 + (i % 2 === 0 ? 1.2 : -1.0);
+      fillEllipsoid(draw, mx, my, mz, 3.8, 3.8, 4.8, shadeSpongeMane);
+    }
+    // Lower chin-ruff sponge cushions under throat
+    for (const s of [-1, 1]) {
+      fillEllipsoid(draw, s * 5.5, 12.2, 20.5, 3.2, 2.8, 4.0, shadeSpongeMane);
+    }
+  });
+
+  // 5. HEAD (long crocodilian-leviathan fanged head, golden-slit eyes, armored jade brow)
+  part('head', 'spine_3', [0, 16, 26], [-7, 10, 20], [7, 24, 44], (draw) => {
+    plugHead.draw(draw.loft, PALETTE.jadeDeep);
+    draw.loft(beastProfile, 26, 42, mouth.upper);
+    mouth.dentition(draw, true);
+
+    // Armored jade supraorbital brow ridges & amber-slit predator eyes
+    for (const s of [-1, 1]) {
+      draw.rod(
+        [
+          [s * 3.6, 20.4, 28.5, 1.3],
+          [s * 3.8, 20.8, 31.5, 1.2],
+          [s * 3.2, 19.6, 34.5, 1.0],
+        ],
+        PALETTE.jadeBright,
+      );
+      draw.point(s * 4, 18, 31, PALETTE.eyeAmber);
+      draw.point(s * 4, 18, 32, PALETTE.eyeSlit);
+      draw.point(s * 4, 19, 31, PALETTE.eyeAmber);
+
+      // Conical ivory upper fangs protruding down along crocodilian snout
+      for (let z = 32; z <= 40; z += 2) {
+        const w = Math.max(1, Math.round(3.4 - (z - 32) * 0.25));
+        draw.point(s * w, 14, z, PALETTE.toothIvory);
+        draw.point(s * w, 13, z, PALETTE.toothIvory);
+      }
+      // Raised nostrils near snout tip
+      draw.point(s * 1, 17, 40, PALETTE.scaleDark);
+    }
+  });
+
+  // 6. JAW (articulated crocodilian lower jaw with ivory fangs via oralSculpt)
+  part('jaw', 'head', hinge, [-5, 10, 27], [5, 17, 43], (draw) => {
+    mouth.condyle({ rod: draw.rod });
+    draw.loft(beastProfile, 29, 41, mouth.lower);
+    mouth.dentition(draw, false);
+
+    for (const s of [-1, 1]) {
+      for (let z = 33; z <= 39; z += 2) {
+        const w = Math.max(1, Math.round(2.8 - (z - 33) * 0.24));
+        draw.point(s * w, 15, z, PALETTE.toothIvory);
+      }
+    }
+  });
+
+  // 7-10. FOUR-SEGMENT FLEXIBLE SWIMMING TAIL WITH DORSAL FIN (`tail_0..tail_3`)
+  part('tail_0', 'spine_0', [0, 13, -14], [-7, 6, -26], [7, 25, -8], (draw) => {
+    plugT0.draw(draw.loft, PALETTE.jadeDeep);
+    draw.loft(beastProfile, -24, -14, shadeJadeHide);
+    for (let z = -23; z <= -15; z++) {
+      const [cy, , ry] = beastProfile(z);
+      const topY = Math.floor(cy + ry);
+      for (let dy = 0; dy <= 3; dy++) {
+        draw.point(0, topY + dy, z, dy === 3 ? PALETTE.finEdge : z % 2 === 0 ? PALETTE.finRay : PALETTE.finMembrane);
+      }
+    }
+  });
+
+  part('tail_1', 'tail_0', [0, 12, -24], [-6, 5, -36], [6, 25, -18], (draw) => {
+    plugT1.draw(draw.loft, PALETTE.jadeDeep);
+    draw.loft(beastProfile, -34, -24, shadeJadeHide);
+    for (let z = -33; z <= -25; z++) {
+      const [cy, , ry] = beastProfile(z);
+      const topY = Math.floor(cy + ry);
+      const botY = Math.ceil(cy - ry);
+      for (let dy = 0; dy <= 5; dy++) {
+        draw.point(0, topY + dy, z, dy === 5 ? PALETTE.finEdge : z % 2 === 0 ? PALETTE.finRay : PALETTE.finMembrane);
+      }
+      draw.point(0, Math.max(2, botY - 1), z, PALETTE.finMembrane);
+    }
+  });
+
+  part('tail_2', 'tail_1', [0, 11, -34], [-5, 4, -46], [5, 24, -28], (draw) => {
+    plugT2.draw(draw.loft, PALETTE.jadeDeep);
+    draw.loft(beastProfile, -44, -34, shadeJadeHide);
+    for (let z = -43; z <= -35; z++) {
+      const [cy, , ry] = beastProfile(z);
+      const topY = Math.floor(cy + ry);
+      const botY = Math.ceil(cy - ry);
+      for (let dy = 0; dy <= 6; dy++) {
+        draw.point(0, topY + dy, z, dy === 6 ? PALETTE.finEdge : z % 2 === 0 ? PALETTE.finRay : PALETTE.finMembrane);
+      }
+      for (let dy = 1; dy <= 3; dy++) {
+        draw.point(0, Math.max(2, botY - dy), z, dy === 3 ? PALETTE.finEdge : PALETTE.finMembrane);
+      }
+    }
+  });
+
+  part('tail_3', 'tail_2', [0, 11, -44], [-4, 4, -58], [4, 22, -38], (draw) => {
+    plugT3.draw(draw.loft, PALETTE.jadeDeep);
+    draw.loft(beastProfile, -54, -44, shadeJadeHide);
+    // Broad undulating emerald-teal swimming tail paddle blade
+    for (let z = -56; z <= -45; z++) {
+      const t = (-45 - z) / 11;
+      const halfY = Math.max(1, Math.round(5.5 * Math.sin(Math.min(1, t * 0.92 + 0.08) * Math.PI) + 1.5));
+      for (let dy = -halfY; dy <= halfY; dy++) {
+        const y = 11 + dy;
+        if (y < 2) continue;
+        const isEdge = Math.abs(dy) >= halfY - 1;
+        const col = isEdge ? PALETTE.finEdge : (z % 2 === 0 ? PALETTE.finRay : PALETTE.finMembrane);
+        draw.point(0, y, z, col);
+      }
+    }
+  });
+
+  // 11-22. FOUR STURDY AMPHIBIOUS WEBBED LIMBS (FL, FR, BL, BR) grounded flush at y = 0
+  const limbs = [
+    { id: 'FL', s: -1, parent: 'spine_2', hipZ: 11, midZ: 9, pawZ: 13 },
+    { id: 'FR', s: 1, parent: 'spine_2', hipZ: 11, midZ: 9, pawZ: 13 },
+    { id: 'BL', s: -1, parent: 'spine_0', hipZ: -9, midZ: -12, pawZ: -8 },
+    { id: 'BR', s: 1, parent: 'spine_0', hipZ: -9, midZ: -12, pawZ: -8 },
+  ];
+
+  for (const { id, s, parent, hipZ, midZ, pawZ } of limbs) {
+    const hipX = s * 8;
+    const midX = s * 11;
+    const pawX = s * 11;
+
+    // Upper sprawling amphibious thigh/humerus
+    part(
+      `leg_${id}_upper`,
+      parent,
+      [hipX, 12, hipZ],
+      [Math.min(hipX, midX) - 5, 5, Math.min(hipZ, midZ) - 5],
+      [Math.max(hipX, midX) + 5, 17, Math.max(hipZ, midZ) + 5],
+      (draw) => {
+        draw.rod(
+          [
+            [hipX, 13.0, hipZ, 3.6],
+            [(hipX + midX) * 0.5, 10.6, (hipZ + midZ) * 0.5, 3.1],
+            [midX, 8.6, midZ, 2.7],
+          ],
+          shadeJadeHide,
+        );
+      },
+    );
+
+    // Lower sturdy forearm/shin angling forward to wrist/ankle above y = 4
+    part(
+      `leg_${id}_lower`,
+      `leg_${id}_upper`,
+      [midX, 8, midZ],
+      [Math.min(midX, pawX) - 4, 3, Math.min(midZ, pawZ) - 4],
+      [Math.max(midX, pawX) + 4, 12, Math.max(midZ, pawZ) + 4],
+      (draw) => {
+        draw.rod(
+          [
+            [midX, 8.8, midZ, 2.6],
+            [pawX, 6.4, (midZ + pawZ) * 0.5, 2.3],
+            [pawX, 4.4, pawZ, 2.2],
+          ],
+          shadeJadeHide,
+        );
+      },
+    );
+
+    // Broad webbed clawed amphibious paw grounded flush at y = 0
+    part(
+      `paw_${id}`,
+      `leg_${id}_lower`,
+      [pawX, 4, pawZ],
+      [pawX - 5, 0, pawZ - 4],
+      [pawX + 5, 6, pawZ + 8],
+      (draw) => {
+        sculptWebbedAmphibiousPaw(draw, pawX, pawZ);
+      },
+    );
+  }
+
+  const handle = model.complete();
+  handle.availableActions = availableActions;
+  handle.groundOffsetY = 0;
+
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.45, y: 0, z: -1.62 }),
+  max: Object.freeze({ x: 0.45, y: 0.80, z: 1.24 }),
+});
+
+const DEFAULT_COLLIDER = Object.freeze({
+  type: 'capsule',
+  radius: 0.42,
+  height: 2.70,
+  center: Object.freeze({ x: 0, y: 0.40, z: -0.18 }),
+});
+
+export function createInstance() {
+  const inst = new IsekaiMonsterEcologyArchetypeBase({
+    id: ITEM_ID,
+    name: '翠鳞水兽',
+    nameEn: 'Jadescale Marsh Waterbeast',
+    lore: '栖居大泽芦苇泥滩的大型两栖水兽，翡翠青绿亮鳞修长躯干环绕厚实淡黄海绵储水褶领，配备长吻利齿鳄颌、强壮蹼爪四肢与带背鳍的柔性泳尾。',
+    tags: ['monster', 'ecology', 'leviathan', 'jadescale_waterbeast', 'amphibious'],
+    icon: `icon_${ITEM_ID}`,
+    rigCategory: 'quadruped',
+    voxelSize: VOXEL_SIZE_M,
+    combatStats: {
+      level: 8,
+      maxHp: 136,
+      ac: 17,
+      speed: 8.5,
+      abilities: { STR: 18, DEX: 14, CON: 18, INT: 5, WIS: 12, CHA: 9 },
+      actions: ['attack_bite', 'attack_claw_l', 'attack_claw_r', 'attack_tail_sweep', 'attack_charge', 'roar'],
+      xpReward: 560,
+    },
+    primaryStratumIndex: 2,
+    habitatStrata: ['reed_delta_mudflats', 'river_estuary_marsh'],
+    dietCategory: 'carnivore',
+    trophicTier: 3,
+    preyIds: ['goldwhisker_river_carp', 'marsh_crab'],
+    predatorIds: [],
+    circadianHabit: 'diurnal',
+    magicStoneTier: 'B',
+    ecologicalWeaknesses: [
+      {
+        id: 'wk_waterbeast_dry_sponge_mane',
+        mechanismType: 'fire_dehydrate_water_mane',
+        triggerTags: ['fire', 'thunder', 'flame'],
+        requiredToolOrElement: 'fire_thunder',
+        checkSkill: '自然',
+        checkDc: 14,
+        damageMultiplier: 1.55,
+      },
+    ],
+  });
+  inst.sizeTier = 'large_beast';
+  return inst;
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  id: ITEM_ID,
+  i18nKey: `pack.c6_mh_ecology.${ITEM_ID}.name`,
+  i18nLoreKey: `pack.c6_mh_ecology.${ITEM_ID}.lore`,
+  name: '翠鳞水兽',
+  nameEn: 'Jadescale Marsh Waterbeast',
+  lore: '栖居大泽芦苇泥滩的大型两栖水兽，翡翠青绿亮鳞修长躯干环绕厚实淡黄海绵储水褶领，配备长吻利齿鳄颌、强壮蹼爪四肢与带背鳍的柔性泳尾。',
+  category: 'monster',
+  subCategory: 'amphibious_leviathan_monster',
+  domain: 'monsters',
+  baseClass: 'IsekaiMonsterEcologyArchetypeBase',
+  craftTier: MASTER,
+  rigCategory: 'quadruped',
+  sizeTier: 'large_beast',
+  voxelSizeMeters: VOXEL_SIZE_M,
+  tags: Object.freeze([
+    'monster',
+    'ecology',
+    'leviathan',
+    'jadescale_waterbeast',
+    'amphibious',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: Object.freeze([DEFAULT_COLLIDER]),
+  motionProfile,
+  motionFit,
+  availableActions,
+  creatureMeta: Object.freeze({
+    rigCategory: 'quadruped',
+    sizeTier: 'large_beast',
+    bodySizeM: 2.75,
+    withersHeightM: 0.78,
+    shoulderHeightM: 0.78,
+    voxelSizeMeters: VOXEL_SIZE_M,
+    plainNamingVerified: true,
+    animateStates: availableActions,
+  }),
+  createInstance,
+  buildVisual,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

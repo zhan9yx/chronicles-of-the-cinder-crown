@@ -1,0 +1,846 @@
+/**
+ * @file src/content/packs/monsters/mh_monster_ecology_parts/b6_p2_greywing_stonebeast.js
+ * S5_PHASE2 Wave P2F28 Seat neon04:
+ * `c6_mhe_greywing_stonebeast` (packId: `pack_c6_mh_monster_ecology_parts`)
+ * 灰翼石兽 / Greywing Gargoyle Stonebeast.
+ *
+ * Creature V3.2 upgrades:
+ * - Monster-Hunter-tier winged granite gargoyle stonebeast lofted continuously (`axialProfile`
+ *   + `sculptor` + `loftSocketPlug`) from a 3-segment stone-mace tail (`tail_0 -> tail_1 -> tail_2`)
+ *   through muscular stone-armored pelvis, broad ridge-spined chest (`torso`), thick stone-maned
+ *   neck (`neck_0 -> neck_1`), and heavy leonine horned skull (`head`).
+ * - Swept calcified granite brow horns (`horn_L`, `horn_R`), luminous amber-gold eyes, and heavy
+ *   fanged jaws articulated via `oralSculpt` (`oral: mouth.meta`, `mouth.upper`, `mouth.lower`,
+ *   `mouth.condyle`, `mouth.dentition`) with sealed cranial throat wall.
+ * - Mandatory 4-segment articulated broad grey stone-membrane wings
+ *   (`wing_{L,R}_shoulder -> inner -> wrist -> tip`) with calcified bone leading-edge spars,
+ *   wrist thumb spurs, and scalloped granite-slate wing membranes.
+ * - Four heavy clawed stone limbs (`leg_{FL,FR,BL,BR}_upper -> lower -> paw_{FL,FR,BL,BR}`)
+ *   strictly flush at `y = 0` on both LOD0 and LOD1, paired with `JointConstraints`
+ *   (`jointLimits`) and `motionFit` (`preset: 'heavy'`, FL/FR/BL/BR contacts + `muzzle` anchor).
+ */
+
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+
+export const ASSET_ID = 'c6_mhe_greywing_stonebeast';
+export const PACK_ID = 'pack_c6_mh_monster_ecology_parts';
+const VOXEL_SIZE_M = 0.024; // 2.4cm per voxel (~1.65m tall hunched gargoyle, ~3.4m wingspan)
+
+const evenLo = (v) => Math.floor(v / 2) * 2;
+
+function hash3(x, y, z) {
+  let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/* ============================================================================
+ * 1. Greywing Gargoyle Stonebeast Palette (Granite Armor, Bone Spars, Amber Eyes)
+ * ========================================================================== */
+
+const PAL = Object.freeze({
+  graniteMid: paint('ashlar', 0x6b7280),
+  graniteLight: paint('ashlar', 0x949ba6),
+  graniteDark: paint('ashlar', 0x454b54),
+  graniteSlate: paint('ashlar', 0x58606d),
+  graniteDeep: paint('ashlar', 0x333840),
+  mossDust: paint('plaster', 0x7c857a),
+  bellyStone: paint('plaster', 0x8a919c),
+  underCore: paint('ashlar', 0x4b525c),
+  hornBone: paint('plaster', 0xbab4a8),
+  hornShadow: paint('ashlar', 0x7d7a72),
+  hornTip: paint('ashlar', 0x32363d),
+  wingSpar: paint('plaster', 0xa6acb6),
+  wingMembrane: paint('ashlar', 0x505662),
+  wingMembraneDark: paint('ashlar', 0x3c414b),
+  wingMembraneInner: paint('plaster', 0x69707d),
+  clawObsidian: paint('ashlar', 0x262930),
+  eyeAmber: paint('glaze', 0xf59e0b),
+  eyeGlint: 0xfef08a,
+  eyePupil: 0x1a120a,
+  noseStone: 0x2c3038,
+  throat: 0x381d25,
+  gum: 0x7f3d44,
+  palate: 0x693038,
+  tongue: 0xa14f58,
+  fang: 0xeae5dc,
+});
+
+/* ============================================================================
+ * 2. Motion Profile, Joint Limits, Heavy Quadruped Contact Fit & Actions
+ * ========================================================================== */
+
+export const GREYWING_MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'guard',
+  strideHz: 1.48,
+  sway: 0.048,
+  lateral: 0.022,
+  counter: 0.056,
+  tailLag: 0.54,
+  crestLag: 0.2,
+  curiosity: 0.26,
+  breathHz: 0.44,
+  breath: 0.012,
+  windup: 0.36,
+  strike: 0.16,
+  recovery: 0.4,
+});
+
+export const GREYWING_AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'land',
+  'attack',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_wing_gust',
+  'roar',
+  'backstep',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+export const GREYWING_JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', false, { rx: [-0.24, 0.26], ry: [-0.22, 0.22], rz: [-0.15, 0.15] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.42, 0.56], ry: [-0.46, 0.46], rz: [-0.22, 0.22] }),
+  neck_1: jointLimits('neck_1', false, { rx: [-0.38, 0.52], ry: [-0.48, 0.48], rz: [-0.22, 0.22] }),
+  head: jointLimits('head', false, { rx: [-0.4, 0.48], ry: [-0.55, 0.55], rz: [-0.24, 0.24] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.36, 0.44], ry: [-0.55, 0.55], rz: [-0.25, 0.25] }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.38, 0.46], ry: [-0.6, 0.6], rz: [-0.28, 0.28] }),
+  tail_2: jointLimits('tail_2', false, { rx: [-0.42, 0.5], ry: [-0.65, 0.65], rz: [-0.3, 0.3] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.44, 0.44], ry: [-0.52, 0.52], rz: [-1.18, 0.96] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.44, 0.44], ry: [-0.52, 0.52], rz: [-0.96, 1.18] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.36, 0.36], ry: [-0.46, 0.46], rz: [-0.92, 0.92] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.36, 0.36], ry: [-0.46, 0.46], rz: [-0.92, 0.92] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.34, 0.34], ry: [-0.42, 0.42], rz: [-0.85, 0.85] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.34, 0.34], ry: [-0.42, 0.42], rz: [-0.85, 0.85] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.3, 0.3], ry: [-0.36, 0.36], rz: [-0.74, 0.74] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.3, 0.3], ry: [-0.36, 0.36], rz: [-0.74, 0.74] }),
+});
+
+// Gargoyle stonebeast axial profile [z, centreY, rx, ry] from mace-tail (-52) to lion muzzle (+42)
+const STONEBEAST_SECTIONS = axialProfile([
+  [-52, 24.0, 2.2, 2.2],
+  [-46, 24.5, 4.4, 4.4],
+  [-41, 25.5, 2.8, 2.8],
+  [-34, 27.5, 3.4, 3.4],
+  [-26, 30.5, 4.4, 4.4],
+  [-20, 32.5, 8.8, 8.2],
+  [-12, 33.5, 10.2, 9.4],
+  [-4, 34.5, 9.8, 9.2],
+  [4, 37.0, 11.4, 10.6],
+  [12, 39.5, 12.2, 11.2],
+  [17, 42.5, 10.0, 9.6],
+  [21, 45.5, 8.2, 8.0],
+  [25, 48.0, 7.6, 7.6],
+  [29, 50.8, 9.4, 9.4],
+  [35, 50.2, 8.8, 8.6],
+  [41, 48.8, 7.4, 7.0],
+  [46, 47.6, 4.8, 4.6],
+]);
+
+const FIT_FRAME = Object.freeze({
+  up: Object.freeze([0, 1, 0]),
+  forward: Object.freeze([0, 0, 1]),
+});
+
+export const GREYWING_MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'heavy',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
+      at: Object.freeze([0, -5 * VOXEL_SIZE_M, 0.024]),
+      ...FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
+      at: Object.freeze([0, -5 * VOXEL_SIZE_M, 0.024]),
+      ...FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
+      at: Object.freeze([0, -5 * VOXEL_SIZE_M, 0.024]),
+      ...FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
+      at: Object.freeze([0, -5 * VOXEL_SIZE_M, 0.024]),
+      ...FIT_FRAME,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, -2 * VOXEL_SIZE_M, 13 * VOXEL_SIZE_M]),
+      ...FIT_FRAME,
+    }),
+  ]),
+});
+
+/* ============================================================================
+ * 3. Procedural Granite & Stone-Armor Shading Helpers
+ * ========================================================================== */
+
+function shadeStoneBody(x, y, z, v = 0, u = 0, depth = 0) {
+  if (depth > 2.4) return PAL.underCore;
+  const ax = Math.abs(x);
+  const n = hash3(x >> 1, y >> 1, z >> 1);
+  // Chiseled granite seam cracks & weathered ashlar mottling
+  const isCrack = ((x * 5 + y * 7 + z * 3) & 31) === 0 && n > 0.58;
+  if (isCrack) return PAL.graniteDeep;
+  // Dorsal ridge plating along spine
+  if (v > 0.62 && ax <= 3) return n > 0.42 ? PAL.graniteLight : PAL.hornBone;
+  // Lichen / parapet weathering on upper flanks
+  if (v > 0.25 && n > 0.84) return PAL.mossDust;
+  // Armored rib-plate chest & belly
+  if (z >= 4 && z <= 16 && v < -0.22) {
+    return (z & 2) === 0 ? PAL.bellyStone : PAL.graniteMid;
+  }
+  if (v < -0.45) return PAL.bellyStone;
+  if (v > 0.32) return n > 0.45 ? PAL.graniteSlate : PAL.graniteDark;
+  return n > 0.52 ? PAL.graniteMid : PAL.graniteSlate;
+}
+
+function shadeStoneHead(x, y, z) {
+  const ax = Math.abs(x);
+  const n = hash3(x, y, z);
+  // Broad dark stone nose bridge & snout tip
+  if (z >= 39 && ax <= 3 && y >= 47 && y <= 50) return PAL.noseStone;
+  // Heavy chiseled stone lion brow & cheekbone ridges
+  if (y >= 52 && z >= 28 && z <= 36) return n > 0.4 ? PAL.graniteLight : PAL.graniteMid;
+  // Chiseled stone mane collar framing rear skull
+  if (z <= 28 && (ax >= 5 || y >= 53)) return n > 0.45 ? PAL.graniteDark : PAL.graniteSlate;
+  if (n > 0.82) return PAL.mossDust;
+  return n > 0.48 ? PAL.graniteMid : PAL.graniteSlate;
+}
+
+function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
+  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
+  for (let z = Math.floor(cz - rz); z <= Math.ceil(cz + rz); z++) {
+    const dz = (z - cz) / rz;
+    for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+      const dy = (y - cy) / ry;
+      for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+        const dx = (x - cx) / rx;
+        if (dx * dx + dy * dy + dz * dz <= 1) {
+          const c = fn(x, y, z);
+          if (c != null) point(x, y, z, c);
+        }
+      }
+    }
+  }
+}
+
+/* ============================================================================
+ * 4. Creature V3.2 Visual Builder
+ * ========================================================================== */
+
+export function buildVisual(ctx = {}) {
+  const jawHinge = [0, 47, 29];
+  const mouth = oralSculpt(STONEBEAST_SECTIONS, {
+    hinge: jawHinge,
+    lip: () => 48.0,
+    tip: 46,
+    baleen: false,
+    skin: shadeStoneHead,
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+    fang: PAL.fang,
+  });
+
+  const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
+    lodStep: 2,
+    oral: mouth.meta,
+    limits: GREYWING_JOINT_LIMITS,
+    motionFit: ctx.motionFit ?? GREYWING_MOTION_FIT,
+    motionProfile: ctx.motionProfile ?? GREYWING_MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? GREYWING_AVAILABLE_ACTIONS,
+    solve(n, t, clip) {
+      const isFly =
+        clip === 'fly' ||
+        clip === 'fly_flap' ||
+        clip === 'takeoff' ||
+        clip === 'attack_wing_gust' ||
+        clip === 'special';
+      const isGlide = clip === 'fly_glide';
+      const isAttack =
+        clip === 'attack' ||
+        clip === 'attack_bite' ||
+        clip === 'attack_tail_slam' ||
+        clip === 'roar';
+
+      // Broad 4-segment grey granite membrane wing kinematics
+      if (n.name.startsWith('wing_')) {
+        const s = n.side;
+        const beat = isFly
+          ? Math.sin(t * 5.6)
+          : isGlide
+            ? 0.09 * Math.sin(t * 1.6)
+            : isAttack
+              ? 0.35 * Math.sin(t * 7.2)
+              : 0.04 * Math.sin(t * 1.8);
+        if (n.name.endsWith('_shoulder')) {
+          n.rotation.z = s * (isFly ? 0.56 * beat : isGlide ? 0.14 : -0.18 + 0.06 * beat);
+        } else if (n.name.endsWith('_inner')) {
+          n.rotation.z = s * (isFly ? 0.44 * Math.sin(t * 5.6 - 0.45) : -0.06);
+        } else if (n.name.endsWith('_wrist')) {
+          n.rotation.z = s * (isFly ? 0.38 * Math.sin(t * 5.6 - 0.9) : -0.08);
+        } else if (n.name.endsWith('_tip')) {
+          n.rotation.z = s * (isFly ? 0.32 * Math.sin(t * 5.6 - 1.35) : -0.05);
+        }
+      }
+
+      // Heavy stone mace-tail counterbalance & slam sweep
+      if (n.name.startsWith('tail_')) {
+        const idx = Number(n.name.split('_')[1] || 0);
+        const amp = clip === 'attack_tail_slam' || clip === 'special' ? 0.36 : 0.14;
+        const spd = clip === 'attack_tail_slam' ? 6.2 : 2.6;
+        n.rotation.y += Math.sin(t * spd - idx * 0.55) * amp;
+        if (clip === 'attack_tail_slam') {
+          n.rotation.x += Math.cos(t * spd - idx * 0.4) * 0.18;
+        }
+      }
+    },
+  });
+
+  const part = sculptor(rigHandle);
+
+  // --------------------------------------------------------------------------
+  // 1. AXIAL BODY: Pelvis, Spined Granite Torso, Armored Neck & 3-Segment Mace Tail
+  // --------------------------------------------------------------------------
+  const axialSpecs = [
+    { name: 'pelvis', parent: 'root', from: -22, to: -4, pivot: -12, bend: 0.24 },
+    { name: 'torso', parent: 'pelvis', from: -4, to: 16, pivot: -4, bend: 0.26 },
+    { name: 'neck_0', parent: 'torso', from: 16, to: 22, pivot: 16, bend: 0.36 },
+    { name: 'neck_1', parent: 'neck_0', from: 22, to: 28, pivot: 22, bend: 0.38 },
+    { name: 'tail_0', parent: 'pelvis', from: -31, to: -22, pivot: -22, bend: 0.42 },
+    { name: 'tail_1', parent: 'tail_0', from: -41, to: -31, pivot: -31, bend: 0.44 },
+    { name: 'tail_2', parent: 'tail_1', from: -52, to: -41, pivot: -41, bend: 0.46 },
+  ];
+
+  for (const { name, parent, from, to, pivot, bend } of axialSpecs) {
+    const isTail = name.startsWith('tail_');
+    const isTorso = name === 'torso';
+    const isPelvis = name === 'pelvis';
+    const isNeck = name.startsWith('neck_');
+    const plug =
+      parent === 'root'
+        ? null
+        : loftSocketPlug(STONEBEAST_SECTIONS, pivot, isTail ? 1 : -1, bend, 2);
+    const [pivotCy] = STONEBEAST_SECTIONS(pivot);
+    const zLo = evenLo(Math.min(from - 4, plug?.from ?? from));
+    const zHi = Math.max(to + 4, plug?.to ?? to);
+    const [cyFrom, rxFrom, ryFrom] = STONEBEAST_SECTIONS(from);
+    const [cyTo, rxTo, ryTo] = STONEBEAST_SECTIONS(to);
+    const rxMax = Math.ceil(Math.max(rxFrom, rxTo)) + (isTorso ? 6 : 5);
+    const yLo = evenLo(Math.floor(Math.min(cyFrom - ryFrom, cyTo - ryTo)) - 5);
+    const yHi = Math.ceil(Math.max(cyFrom + ryFrom, cyTo + ryTo)) + (isTorso ? 9 : 7);
+
+    part(name, parent, [0, Math.round(pivotCy), pivot], [evenLo(-rxMax), yLo, zLo], [rxMax, yHi, zHi], ({ point, loft, rod }) => {
+      if (plug) plug.draw(loft, PAL.graniteDark);
+      loft(STONEBEAST_SECTIONS, from, to, (x, y, z, v, u, depth) =>
+        shadeStoneBody(x, y, z, v, u, depth)
+      );
+
+      // Torso: jagged granite dorsal spine plates & broad armored shoulder pauldrons
+      if (isTorso) {
+        for (const sz of [-1, 4, 9, 14]) {
+          const [cy, , ry] = STONEBEAST_SECTIONS(sz);
+          const topY = Math.round(cy + ry);
+          rod(
+            [
+              [0, topY - 1, sz, 2.0],
+              [0, topY + 4.2, sz - 1.4, 1.3],
+              [0, topY + 6.5, sz - 2.6, 0.7],
+            ],
+            (x, y) => (y >= topY + 4 ? PAL.hornBone : PAL.graniteLight)
+          );
+        }
+        // Shoulder granite ridge spikes framing wing roots
+        for (const s of [-1, 1]) {
+          rod(
+            [
+              [s * 10, 44, 11, 2.8],
+              [s * 13.5, 48.5, 10, 2.0],
+              [s * 15.0, 51.0, 8.5, 1.1],
+            ],
+            (x, y) => (y >= 49 ? PAL.hornBone : PAL.graniteLight)
+          );
+        }
+      }
+
+      // Pelvis: rear dorsal granite ridge plate
+      if (isPelvis) {
+        for (const sz of [-16, -9]) {
+          const [cy, , ry] = STONEBEAST_SECTIONS(sz);
+          const topY = Math.round(cy + ry);
+          rod(
+            [
+              [0, topY - 1, sz, 1.8],
+              [0, topY + 3.6, sz - 1.2, 0.9],
+            ],
+            PAL.graniteLight
+          );
+        }
+      }
+
+      // Neck: thick chiseled stone lion mane collar plates
+      if (isNeck) {
+        const zMid = Math.round((from + to) * 0.5);
+        const [cy, rx, ry] = STONEBEAST_SECTIONS(zMid);
+        for (const s of [-1, 1]) {
+          rod(
+            [
+              [s * (rx * 0.72), cy + ry * 0.25, zMid, 2.4],
+              [s * (rx * 0.98), cy + ry * 0.45, zMid - 2.2, 1.5],
+            ],
+            PAL.graniteDark
+          );
+        }
+      }
+
+      // Tail tip (`tail_2`): heavy spiked granite hammer-mace club
+      if (name === 'tail_2') {
+        fillEllipsoid(point, 0, 24.5, -47.0, 5.2, 4.8, 5.0, (x, y, z) => {
+          const n = hash3(x, y, z);
+          if (Math.abs(x) >= 4 || y >= 28) return PAL.graniteLight;
+          return n > 0.45 ? PAL.graniteDark : PAL.graniteSlate;
+        });
+        // Lateral & dorsal mace spikes
+        for (const s of [-1, 1]) {
+          rod(
+            [
+              [s * 4.2, 24.5, -47.0, 1.7],
+              [s * 7.8, 25.0, -47.5, 0.8],
+            ],
+            PAL.hornBone
+          );
+        }
+        rod(
+          [
+            [0, 28.0, -47.0, 1.6],
+            [0, 31.8, -48.2, 0.8],
+          ],
+          PAL.hornBone
+        );
+      }
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // 2. HEAD: Heavy Leonine Gargoyle Skull, Glowing Amber Eyes & Upper Jaw
+  // --------------------------------------------------------------------------
+  const headPlug = loftSocketPlug(STONEBEAST_SECTIONS, 28, -1, 0.36, 2);
+  part(
+    'head',
+    'neck_1',
+    [0, 49, 28],
+    [evenLo(-11), evenLo(38), evenLo(Math.min(22, headPlug.from))],
+    [11, 62, 49],
+    ({ point, loft }) => {
+      headPlug.draw(loft, PAL.graniteDark);
+      // Generous solid cranial throat housing behind & below jaw hinge (zero throat leaks/tears)
+      fillEllipsoid(point, 0, 46.5, 28.5, 8.8, 8.6, 7.4, (x, y, z) =>
+        z <= jawHinge[2] ? PAL.throat : null
+      );
+
+      loft(STONEBEAST_SECTIONS, 28, 46, (x, y, z, v, u, depth) => {
+        if (z >= jawHinge[2] && z <= 46) {
+          return mouth.upper(x, y, z, v, u, depth);
+        }
+        return shadeStoneHead(x, y, z);
+      });
+
+      mouth.dentition({ point }, true);
+
+      // Luminous amber-gold gargoyle eyes tucked under heavy granite brow plates
+      for (const s of [-1, 1]) {
+        point(s * 6, 51, 34, PAL.eyeAmber);
+        point(s * 6, 51, 35, PAL.eyeAmber);
+        point(s * 6, 51, 36, PAL.eyePupil);
+        point(s * 6, 52, 35, PAL.eyeGlint);
+        // Heavy jutting granite supraorbital brow ridge
+        for (let bz = 33; bz <= 37; bz++) {
+          point(s * 6, 53, bz, PAL.graniteLight);
+          point(s * 7, 53, bz, PAL.graniteDark);
+        }
+      }
+    }
+  );
+
+  // --------------------------------------------------------------------------
+  // 3. JAW: Independent Articulated Lower Stone Jaw (`oralSculpt.lower` + condyle)
+  // --------------------------------------------------------------------------
+  part(
+    'jaw',
+    'head',
+    jawHinge,
+    [evenLo(-9), evenLo(38), evenLo(24)],
+    [9, 52, 48],
+    ({ point, loft, rod }) => {
+      mouth.condyle({ rod });
+      loft(STONEBEAST_SECTIONS, jawHinge[2], 46, (x, y, z, v, u, depth) =>
+        mouth.lower(x, y, z, v, u, depth)
+      );
+      mouth.dentition({ point }, false);
+    }
+  );
+
+  // --------------------------------------------------------------------------
+  // 4. SWEPT CALCIFIED GRANITE BROW HORNS (`horn_L`, `horn_R` on `head`)
+  // --------------------------------------------------------------------------
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const hx = s * 5;
+    part(
+      `horn_${side}`,
+      'head',
+      [hx, 55, 31],
+      [evenLo(Math.min(hx, s * 16) - 3), evenLo(53), evenLo(14)],
+      [Math.max(hx, s * 16) + 3, 69, 34],
+      ({ rod }) => {
+        rod(
+          [
+            [hx, 55.0, 31.0, 2.8],
+            [s * 8.5, 59.0, 27.5, 2.4],
+            [s * 12.0, 62.5, 22.5, 1.9],
+            [s * 14.5, 65.5, 17.5, 1.2],
+            [s * 15.2, 67.2, 15.5, 0.7],
+          ],
+          (x, y, z) => {
+            if (z <= 18) return PAL.hornTip;
+            return ((Math.round(y) + Math.round(z)) & 2) === 0 ? PAL.hornBone : PAL.hornShadow;
+          }
+        );
+      }
+    );
+  }
+
+  // --------------------------------------------------------------------------
+  // 5. MANDATORY 4-SEGMENT ARTICULATED GREY GRANITE MEMBRANE WINGS:
+  //    wing_{L,R}_shoulder -> wing_{L,R}_inner -> wing_{L,R}_wrist -> wing_{L,R}_tip
+  // --------------------------------------------------------------------------
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const x0 = s * 11;
+    const x1 = s * 26;
+    const x2 = s * 42;
+    const x3 = s * 58;
+    const x4 = s * 72;
+
+    // Segment 1: wing shoulder (muscular granite scapular mount & leading bone spar)
+    part(
+      `wing_${side}_shoulder`,
+      'torso',
+      [x0, 46, 9],
+      [evenLo(Math.min(x0, x1) - 4), evenLo(39), evenLo(-6)],
+      [Math.max(x0, x1) + 4, 53, 16],
+      ({ point, rod }) => {
+        rod(
+          [
+            [x0, 46, 9, 3.8],
+            [x1, 49, 6, 3.3],
+          ],
+          (x, y) => (y >= 48 ? PAL.wingSpar : PAL.graniteDark)
+        );
+        for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) {
+          const t = Math.abs(x - x0) / Math.max(1, Math.abs(x1 - x0));
+          const yBase = Math.round(46 + t * 3);
+          for (let z = -3; z <= 9; z++) {
+            point(x, yBase - 1, z, PAL.wingMembraneInner);
+            point(x, yBase, z, z >= 5 ? PAL.wingSpar : PAL.wingMembrane);
+          }
+        }
+      }
+    );
+
+    // Segment 2: wing inner (heavy calcified forearm spar & broad stone membrane)
+    part(
+      `wing_${side}_inner`,
+      `wing_${side}_shoulder`,
+      [x1, 49, 6],
+      [evenLo(Math.min(x1, x2) - 4), evenLo(41), evenLo(-16)],
+      [Math.max(x1, x2) + 4, 56, 13],
+      ({ point, rod }) => {
+        rod(
+          [
+            [x1, 49, 6, 3.2],
+            [x2, 51, 5, 2.8],
+          ],
+          PAL.wingSpar
+        );
+        // Secondary trailing finger rib
+        rod(
+          [
+            [x1 + s * 4, 49, 4, 1.4],
+            [x1 + s * 9, 48, -12, 1.0],
+          ],
+          PAL.graniteDark
+        );
+        for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
+          const t = Math.abs(x - x1) / Math.max(1, Math.abs(x2 - x1));
+          const yBase = Math.round(49 + t * 2);
+          const scallop = Math.round(Math.sin(t * Math.PI) * 3);
+          const zMin = -13 + scallop;
+          for (let z = zMin; z <= 6; z++) {
+            const col = z <= zMin + 1 ? PAL.wingMembraneDark : z >= 3 ? PAL.wingSpar : PAL.wingMembrane;
+            point(x, yBase - 1, z, PAL.wingMembraneInner);
+            point(x, yBase, z, col);
+          }
+        }
+      }
+    );
+
+    // Segment 3: wing wrist (calcified wrist knuckle with thumb claw spur & scalloped membrane)
+    part(
+      `wing_${side}_wrist`,
+      `wing_${side}_inner`,
+      [x2, 51, 5],
+      [evenLo(Math.min(x2, x3) - 4), evenLo(43), evenLo(-18)],
+      [Math.max(x2, x3) + 4, 58, 14],
+      ({ point, rod }) => {
+        rod(
+          [
+            [x2, 51, 5, 2.7],
+            [x3, 50, 2, 2.2],
+          ],
+          PAL.wingSpar
+        );
+        // Forward-curving gargoyle wing thumb spur at wrist joint
+        rod(
+          [
+            [x2, 52, 6, 1.8],
+            [x2 + s * 2, 55, 10, 1.3],
+            [x2 + s * 3, 56, 12, 0.8],
+          ],
+          (x, y, z) => (z >= 10 ? PAL.clawObsidian : PAL.hornBone)
+        );
+        // Structural wing finger rib sweeping back
+        rod(
+          [
+            [x2 + s * 2, 50, 3, 1.4],
+            [x2 + s * 8, 49, -14, 0.9],
+          ],
+          PAL.graniteDark
+        );
+        for (let x = Math.min(x2, x3); x <= Math.max(x2, x3); x++) {
+          const t = Math.abs(x - x2) / Math.max(1, Math.abs(x3 - x2));
+          const yBase = Math.round(51 - t);
+          const scallop = Math.round(Math.sin(t * Math.PI) * 3);
+          const zMin = -15 + Math.round(t * 3) + scallop;
+          for (let z = zMin; z <= 4; z++) {
+            const col = z <= zMin + 1 ? PAL.wingMembraneDark : z >= 2 ? PAL.wingSpar : PAL.wingMembrane;
+            point(x, yBase - 1, z, PAL.wingMembraneInner);
+            point(x, yBase, z, col);
+          }
+        }
+      }
+    );
+
+    // Segment 4: wing tip (tapering calcified pinion spar & ragged granite membrane tip)
+    part(
+      `wing_${side}_tip`,
+      `wing_${side}_wrist`,
+      [x3, 50, 2],
+      [evenLo(Math.min(x3, x4) - 3), evenLo(43), evenLo(-14)],
+      [Math.max(x3, x4) + 3, 54, 7],
+      ({ point, rod }) => {
+        rod(
+          [
+            [x3, 50, 2, 2.0],
+            [x4, 48, -3, 1.0],
+          ],
+          (x, y, z) => (z <= -1 ? PAL.graniteDark : PAL.wingSpar)
+        );
+        for (let x = Math.min(x3, x4); x <= Math.max(x3, x4); x++) {
+          const t = Math.abs(x - x3) / Math.max(1, Math.abs(x4 - x3));
+          const yBase = Math.round(50 - t * 2);
+          const zMin = Math.round(-11 + t * 7);
+          const zMax = Math.round(2 - t * 4);
+          for (let z = zMin; z <= zMax; z++) {
+            const col = z <= zMin + 1 ? PAL.wingMembraneDark : PAL.wingMembrane;
+            point(x, yBase - 1, z, PAL.wingMembraneInner);
+            point(x, yBase, z, col);
+          }
+        }
+      }
+    );
+  }
+
+  // --------------------------------------------------------------------------
+  // 6. FOUR POWERFUL CLAWED STONE LIMBS (FL, FR, BL, BR grounded flush at y = 0)
+  // --------------------------------------------------------------------------
+  const legSpecs = [
+    { id: 'FL', parent: 'torso', s: -1, sx: -10, hipY: 36, z: 10, kneeZ: 9, pawZ: 12 },
+    { id: 'FR', parent: 'torso', s: 1, sx: 10, hipY: 36, z: 10, kneeZ: 9, pawZ: 12 },
+    { id: 'BL', parent: 'pelvis', s: -1, sx: -9, hipY: 31, z: -13, kneeZ: -16, pawZ: -13 },
+    { id: 'BR', parent: 'pelvis', s: 1, sx: 9, hipY: 31, z: -13, kneeZ: -16, pawZ: -13 },
+  ];
+
+  for (const { id, parent, sx, hipY, z, kneeZ, pawZ } of legSpecs) {
+    const isFront = id.startsWith('F');
+    const kneeY = isFront ? 19 : 17;
+
+    // Upper stone leg
+    part(
+      `leg_${id}_upper`,
+      parent,
+      [sx, hipY, z],
+      [evenLo(sx - 6), evenLo(kneeY - 3), evenLo(Math.min(z, kneeZ) - 6)],
+      [sx + 6, hipY + 7, Math.max(z, kneeZ) + 6],
+      ({ rod }) => {
+        rod(
+          [
+            [sx, hipY + 2, z, isFront ? 4.4 : 4.2],
+            [sx, Math.round((hipY + kneeY) * 0.5), Math.round((z + kneeZ) * 0.5), 3.6],
+            [sx, kneeY, kneeZ, 3.0],
+          ],
+          (x, y, zz) => {
+            const n = hash3(x, y, zz);
+            return n > 0.55 ? PAL.graniteMid : PAL.graniteSlate;
+          }
+        );
+      }
+    );
+
+    // Lower stone shin with jagged stone ankle spur
+    part(
+      `leg_${id}_lower`,
+      `leg_${id}_upper`,
+      [sx, kneeY, kneeZ],
+      [evenLo(sx - 5), evenLo(4), evenLo(Math.min(kneeZ, pawZ) - 5)],
+      [sx + 5, kneeY + 4, Math.max(kneeZ, pawZ) + 5],
+      ({ rod }) => {
+        rod(
+          [
+            [sx, kneeY + 1, kneeZ, 2.9],
+            [sx, Math.round((kneeY + 5) * 0.5), Math.round((kneeZ + pawZ) * 0.5), 2.5],
+            [sx, 5, pawZ, 2.4],
+          ],
+          (x, y) => (y <= 8 ? PAL.graniteDark : PAL.graniteSlate)
+        );
+      }
+    );
+
+    // Heavy splayed 3-toed stone paw with curved obsidian claws resting flush at y = 0..1
+    part(
+      `paw_${id}`,
+      `leg_${id}_lower`,
+      [sx, 5, pawZ],
+      [evenLo(sx - 6), 0, evenLo(pawZ - 5)],
+      [sx + 6, 7, pawZ + 8],
+      ({ point, rod }) => {
+        rod(
+          [
+            [sx, 5, pawZ, 2.5],
+            [sx, 2, pawZ + 1, 2.8],
+          ],
+          PAL.graniteDark
+        );
+        // Solid stone palm resting flush at y = 0..2
+        for (let dx = -3; dx <= 3; dx++) {
+          for (let dz = -2; dz <= 3; dz++) {
+            point(sx + dx, 0, pawZ + dz, PAL.graniteDeep);
+            point(sx + dx, 1, pawZ + dz, PAL.graniteSlate);
+            point(sx + dx, 2, pawZ + dz, PAL.graniteMid);
+          }
+        }
+        // Three heavy forward stone toes with dark obsidian claws at y = 0..1
+        for (const txOff of [-3, 0, 3]) {
+          for (let dz = 3; dz <= 6; dz++) {
+            const isClaw = dz >= 5;
+            const col = isClaw ? PAL.clawObsidian : PAL.graniteLight;
+            point(sx + txOff, 0, pawZ + dz, col);
+            point(sx + txOff, 1, pawZ + dz, col);
+          }
+        }
+      }
+    );
+  }
+
+  return rigHandle.complete();
+}
+
+/* ============================================================================
+ * 5. Asset Registry Entry & Polymorphic Archetype Exports
+ * ========================================================================== */
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '灰翼石兽',
+  nameEn: 'Greywing Gargoyle Stonebeast',
+  lore: '常伪装成古堡残垣风化石像，灰岩翼膜拍击掀起砂尘，重锤猛砸钙化翼骨关节可使其无法腾空。',
+  category: 'creature',
+  baseClass: 'IsekaiMonsterEcologyArchetypeBase',
+  rigCategory: 'winged_wyvern',
+  sizeTier: 'large_beast',
+  threatRank: 'A',
+  habitatBiome: 'ruined_citadel_parapets',
+  breakableParts: Object.freeze(['calcified_wing_spars', 'granite_brow_horns']),
+  weaknessDamageType: 'bludgeoning_water',
+  dietCategory: 'lithovore',
+  trophicTier: 4,
+  circadianHabit: 'nocturnal',
+  voxelSizeMeters: VOXEL_SIZE_M,
+  craftTier: MASTER,
+  contractVersion: CONTRACT_VERSION,
+  coordinateSystem: CANONICAL_COORDINATES,
+  units: CANONICAL_UNITS,
+  tags: Object.freeze([
+    'monster',
+    'ecology',
+    'gargoyle',
+    'greywing_stonebeast',
+    'stone_wing',
+    'winged_wyvern',
+    'creature_v3_2',
+  ]),
+  buildVisual,
+  createInstance,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export function createInstance(ctx = {}) {
+  return new IsekaiMonsterEcologyArchetypeBase({
+    ...ASSET_ENTRY,
+    ...ctx,
+    buildVisual,
+  });
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export default ASSET_ENTRY;

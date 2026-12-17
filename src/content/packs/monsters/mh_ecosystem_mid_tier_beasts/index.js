@@ -35,6 +35,39 @@ import {
 } from './midTierTrackAndPartSpecs.js';
 import { upgradeMidTierBeastPart1Entry } from './mastercraftPart1.js';
 import { upgradeMidTierBeastPart2Entry } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './b6_p2_ashthroat_firejet_salamander.js';
+import * as _p2Mod1 from './b6_p2_biolume_venomsilk_spider.js';
+import * as _p2Mod2 from './b6_p2_blind_hookclaw_olm.js';
+import * as _p2Mod3 from './b6_p2_chillcrest_white_ape.js';
+import * as _p2Mod4 from './b6_p2_coral_thornback_turtle.js';
+import * as _p2Mod5 from './b6_p2_crimsonmane_crag_lion.js';
+import * as _p2Mod6 from './b6_p2_crystalback_burrow_beetle.js';
+import * as _p2Mod7 from './b6_p2_frostfang_tundra_wolf.js';
+import * as _p2Mod8 from './b6_p2_goldscale_rattle_python.js';
+import * as _p2Mod9 from './b6_p2_ironmane_splitwood_boar.js';
+import * as _p2Mod10 from './b6_p2_ironplume_strike_eagle.js';
+import * as _p2Mod11 from './b6_p2_lodestone_rockplate_beast.js';
+import * as _p2Mod12 from './b6_p2_magmashell_rollrock_beast.js';
+import * as _p2Mod13 from './b6_p2_miasma_bonespike_newt.js';
+import * as _p2Mod14 from './b6_p2_mistwood_mimic_mantis.js';
+import * as _p2Mod15 from './b6_p2_mossback_maul_bear.js';
+import * as _p2Mod16 from './b6_p2_mudarmor_gator_tortoise.js';
+import * as _p2Mod17 from './b6_p2_obsidian_bonecrush_hound.js';
+import * as _p2Mod18 from './b6_p2_redrock_ramhorn_drake.js';
+import * as _p2Mod19 from './b6_p2_rimeplate_boulder_armadillo.js';
+import * as _p2Mod20 from './b6_p2_saltcrust_waterjet_beast.js';
+import * as _p2Mod21 from './b6_p2_sanddive_sickle_scorpion.js';
+import * as _p2Mod22 from './b6_p2_sawclaw_reef_giantcrab.js';
+import * as _p2Mod23 from './b6_p2_snowpeak_hooktalon_vulture.js';
+import * as _p2Mod24 from './b6_p2_sulfur_twinhorn_bull.js';
+import * as _p2Mod25 from './b6_p2_thermgale_wingsand_ray.js';
+import * as _p2Mod26 from './b6_p2_thunderhoof_gallop_beast.js';
+import * as _p2Mod27 from './b6_p2_twintail_gale_weasel.js';
+import * as _p2Mod28 from './b6_p2_venomsac_bellow_toad.js';
+import * as _p2Mod29 from './b6_p2_venomthorn_crest_lizard.js';
+import * as _p2Mod30 from './b6_p2_voltfin_tiger_landshark.js';
+import * as _p2Mod31 from './b6_p2_windblade_horned_drake.js';
 
 export {
   EIGHT_ECOSYSTEM_BIOMES,
@@ -505,7 +538,7 @@ export const entries = Object.freeze([
   ...MID_TIER_CARVED_PART_ENTRIES,
 ]);
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: PACK_VERSION,
@@ -538,5 +571,41 @@ export const pack = Object.freeze({
 
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c11_mhb_mon_ashthroat_firejet_salamander: Object.freeze({ mod: _p2Mod0, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.455, y: 0.0, z: -1.378 }), max: Object.freeze({ x: 0.455, y: 0.728, z: 1.378 }) }) }),
+  c11_mhb_mon_biolume_venomsilk_spider: Object.freeze({ mod: _p2Mod1, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.99, y: 0.0, z: -0.87 }), max: Object.freeze({ x: 0.99, y: 0.82, z: 0.87 }) }) }),
+  c11_mhb_mon_blind_hookclaw_olm: Object.freeze({ mod: _p2Mod2, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.588, y: 0.0, z: -1.308 }), max: Object.freeze({ x: 0.588, y: 0.864, z: 1.308 }) }) }),
+  c11_mhb_mon_chillcrest_white_ape: Object.freeze({ mod: _p2Mod3, creature: true, vs: 0.025, bounds: Object.freeze({ min: Object.freeze({ x: -0.5875, y: 0.0, z: -0.7125 }), max: Object.freeze({ x: 0.5875, y: 1.525, z: 0.7125 }) }) }),
+  c11_mhb_mon_coral_thornback_turtle: Object.freeze({ mod: _p2Mod4, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.546, y: 0.0, z: -1.05 }), max: Object.freeze({ x: 0.546, y: 1.064, z: 1.05 }) }) }),
+  c11_mhb_mon_crimsonmane_crag_lion: Object.freeze({ mod: _p2Mod5, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.429, y: 0.0, z: -1.331 }), max: Object.freeze({ x: 0.429, y: 1.21, z: 1.331 }) }) }),
+  c11_mhb_mon_crystalback_burrow_beetle: Object.freeze({ mod: _p2Mod6, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.871, y: 0.0, z: -0.949 }), max: Object.freeze({ x: 0.871, y: 1.248, z: 0.949 }) }) }),
+  c11_mhb_mon_frostfang_tundra_wolf: Object.freeze({ mod: _p2Mod7, creature: true, vs: 0.023, bounds: Object.freeze({ min: Object.freeze({ x: -0.2645, y: 0.0, z: -1.104 }), max: Object.freeze({ x: 0.2645, y: 1.196, z: 1.104 }) }) }),
+  c11_mhb_mon_goldscale_rattle_python: Object.freeze({ mod: _p2Mod8, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.325, y: 0.0, z: -1.664 }), max: Object.freeze({ x: 0.325, y: 0.624, z: 1.664 }) }) }),
+  c11_mhb_mon_ironmane_splitwood_boar: Object.freeze({ mod: _p2Mod9, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.319, y: 0.0, z: -1.012 }), max: Object.freeze({ x: 0.319, y: 1.21, z: 1.012 }) }) }),
+  c11_mhb_mon_ironplume_strike_eagle: Object.freeze({ mod: _p2Mod10, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.764, y: 0.0, z: -0.888 }), max: Object.freeze({ x: 1.764, y: 1.728, z: 0.888 }) }) }),
+  c11_mhb_mon_lodestone_rockplate_beast: Object.freeze({ mod: _p2Mod11, creature: true, vs: 0.025, bounds: Object.freeze({ min: Object.freeze({ x: -0.4375, y: 0.0, z: -1.15 }), max: Object.freeze({ x: 0.4375, y: 1.15, z: 1.15 }) }) }),
+  c11_mhb_mon_magmashell_rollrock_beast: Object.freeze({ mod: _p2Mod12, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.462, y: 0.0, z: -1.176 }), max: Object.freeze({ x: 0.462, y: 0.868, z: 1.176 }) }) }),
+  c11_mhb_mon_miasma_bonespike_newt: Object.freeze({ mod: _p2Mod13, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.539, y: 0.0, z: -1.584 }), max: Object.freeze({ x: 0.539, y: 0.77, z: 1.584 }) }) }),
+  c11_mhb_mon_mistwood_mimic_mantis: Object.freeze({ mod: _p2Mod14, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.548, y: 0.0, z: -0.888 }), max: Object.freeze({ x: 1.548, y: 1.776, z: 0.888 }) }) }),
+  c11_mhb_mon_mossback_maul_bear: Object.freeze({ mod: _p2Mod15, creature: true, vs: 0.025, bounds: Object.freeze({ min: Object.freeze({ x: -0.4875, y: 0.0, z: -0.825 }), max: Object.freeze({ x: 0.4875, y: 1.3, z: 0.825 }) }) }),
+  c11_mhb_mon_mudarmor_gator_tortoise: Object.freeze({ mod: _p2Mod16, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.518, y: 0.0, z: -1.414 }), max: Object.freeze({ x: 0.518, y: 0.84, z: 1.414 }) }) }),
+  c11_mhb_mon_obsidian_bonecrush_hound: Object.freeze({ mod: _p2Mod17, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.25, y: 0.0, z: -1.16 }), max: Object.freeze({ x: 0.25, y: 1.02, z: 1.16 }) }) }),
+  c11_mhb_mon_redrock_ramhorn_drake: Object.freeze({ mod: _p2Mod18, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.688, y: 0.0, z: -1.44 }), max: Object.freeze({ x: 0.688, y: 1.6, z: 1.44 }) }) }),
+  c11_mhb_mon_rimeplate_boulder_armadillo: Object.freeze({ mod: _p2Mod19, creature: true, vs: 0.025, bounds: Object.freeze({ min: Object.freeze({ x: -0.4625, y: 0.0, z: -0.9625 }), max: Object.freeze({ x: 0.4625, y: 0.925, z: 0.9625 }) }) }),
+  c11_mhb_mon_saltcrust_waterjet_beast: Object.freeze({ mod: _p2Mod20, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.455, y: 0.0, z: -1.378 }), max: Object.freeze({ x: 0.455, y: 0.806, z: 1.378 }) }) }),
+  c11_mhb_mon_sanddive_sickle_scorpion: Object.freeze({ mod: _p2Mod21, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.91, y: 0.0, z: -1.07 }), max: Object.freeze({ x: 0.91, y: 1.28, z: 1.07 }) }) }),
+  c11_mhb_mon_sawclaw_reef_giantcrab: Object.freeze({ mod: _p2Mod22, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.302, y: 0.0, z: -0.994 }), max: Object.freeze({ x: 1.302, y: 1.232, z: 0.994 }) }) }),
+  c11_mhb_mon_snowpeak_hooktalon_vulture: Object.freeze({ mod: _p2Mod23, creature: true, vs: 0.024, bounds: Object.freeze({ min: Object.freeze({ x: -1.38, y: 0.0, z: -0.888 }), max: Object.freeze({ x: 1.38, y: 0.96, z: 0.888 }) }) }),
+  c11_mhb_mon_sulfur_twinhorn_bull: Object.freeze({ mod: _p2Mod24, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.518, y: 0.0, z: -1.036 }), max: Object.freeze({ x: 0.518, y: 1.316, z: 1.036 }) }) }),
+  c11_mhb_mon_thermgale_wingsand_ray: Object.freeze({ mod: _p2Mod25, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.419, y: 0.0, z: -1.43 }), max: Object.freeze({ x: 1.419, y: 0.374, z: 1.43 }) }) }),
+  c11_mhb_mon_thunderhoof_gallop_beast: Object.freeze({ mod: _p2Mod26, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.35, y: 0.0, z: -1.358 }), max: Object.freeze({ x: 0.35, y: 2.184, z: 1.358 }) }) }),
+  c11_mhb_mon_twintail_gale_weasel: Object.freeze({ mod: _p2Mod27, creature: true, vs: 0.022, bounds: Object.freeze({ min: Object.freeze({ x: -0.473, y: 0.0, z: -0.99 }), max: Object.freeze({ x: 0.473, y: 0.704, z: 0.99 }) }) }),
+  c11_mhb_mon_venomsac_bellow_toad: Object.freeze({ mod: _p2Mod28, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.507, y: 0.0, z: -0.793 }), max: Object.freeze({ x: 0.507, y: 0.728, z: 0.793 }) }) }),
+  c11_mhb_mon_venomthorn_crest_lizard: Object.freeze({ mod: _p2Mod29, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.43, y: 0.0, z: -1.4 }), max: Object.freeze({ x: 0.43, y: 0.72, z: 1.4 }) }) }),
+  c11_mhb_mon_voltfin_tiger_landshark: Object.freeze({ mod: _p2Mod30, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.592, y: 0.0, z: -1.68 }), max: Object.freeze({ x: 0.592, y: 1.504, z: 1.68 }) }) }),
+  c11_mhb_mon_windblade_horned_drake: Object.freeze({ mod: _p2Mod31, creature: true, vs: 0.025, bounds: Object.freeze({ min: Object.freeze({ x: -1.5125, y: 0.0, z: -1.1875 }), max: Object.freeze({ x: 1.5125, y: 1.025, z: 1.1875 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

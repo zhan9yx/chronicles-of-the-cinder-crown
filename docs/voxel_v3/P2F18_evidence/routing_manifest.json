@@ -1,0 +1,31 @@
+{
+  "session": "S5_PHASE2",
+  "wave": "P2F18",
+  "baseCommit": "f69eefe",
+  "entries": [
+    {
+      "id": "c6_mnt_strider_featherbeast",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/pets/wow_mounts_caravans_companions/b6_p2_strider_featherbeast.js"
+    },
+    {
+      "id": "c8_rnch_carrier_grey_homing_pigeon",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/b6_p2_carrier_grey_homing_pigeon.js"
+    },
+    {
+      "id": "c8_rnch_jade_plume_herald_finch",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/b6_p2_jade_plume_herald_finch.js"
+    },
+    {
+      "id": "c8_rnch_mallard_puddle_duck",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/b6_p2_mallard_puddle_duck.js"
+    }
+  ]
+}

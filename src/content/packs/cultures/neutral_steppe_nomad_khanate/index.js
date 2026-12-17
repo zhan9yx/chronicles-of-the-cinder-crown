@@ -18,6 +18,8 @@ import {
   eulerToUnitQuat,
 } from './steppeVoxelEngine.js';
 import { STEPPE_KHANATE_ENTRIES } from './steppeAssets.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './cul_p2_brass_tray_whole_roast_lamb.js';
 
 export {
   STEPPE_PALETTE,
@@ -38,7 +40,7 @@ export const BASE_CLASSES_USED = Object.freeze([
   'NaturalFaunaSizeTierArchetypeBase',
 ]);
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c3_culture_steppe_nomad_khanate',
   packVersion: '1.0.0',
@@ -70,5 +72,10 @@ export const pack = Object.freeze({
 
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c3_sk_dish_brass_tray_whole_roast_lamb: Object.freeze({ mod: _p2Mod0, vs: 0.008, span: Object.freeze([96, 36, 62]), bounds: Object.freeze({ min: Object.freeze({ x: -0.344, y: 0.0, z: -0.2 }), max: Object.freeze({ x: 0.344, y: 0.216, z: 0.2 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

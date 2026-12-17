@@ -19,6 +19,8 @@ import {
 } from './tavernVoxelMesher.js';
 import { upgradePart1TavernEntry } from './mastercraftPart1.js';
 import { upgradePart2TavernEntry } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './cul_p2_white_porcelain_tea_service.js';
 
 export const C7_TAVERN_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -207,7 +209,7 @@ export const C7_TAVERN_FEAST_ENTRIES = Object.freeze(
   C7_TAVERN_CATALOG_SPECS.map((spec) => upgradePart2TavernEntry(upgradePart1TavernEntry(createTavernCraftEntry(spec))))
 );
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c7_tavern_feasts_brewing_crafts',
   packVersion: '1.0.0',
@@ -245,5 +247,10 @@ export const pack = Object.freeze({
 
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c7_tav_white_porcelain_tea_service: Object.freeze({ mod: _p2Mod0, vs: 0.006, span: Object.freeze([70, 28, 50]), bounds: Object.freeze({ min: Object.freeze({ x: -0.198, y: 0.0, z: -0.138 }), max: Object.freeze({ x: 0.198, y: 0.156, z: 0.138 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

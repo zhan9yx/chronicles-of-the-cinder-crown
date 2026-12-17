@@ -19,6 +19,8 @@ import {
   eulerToUnitQuat,
 } from './naadamVoxelEngine.js';
 import { NAADAM_BAZAAR_ENTRIES } from './naadamAssets.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './cul_p2_dried_curd_boortsog_wooden_platter.js';
 
 export {
   NAADAM_PALETTE,
@@ -41,7 +43,7 @@ export const BASE_CLASSES_USED = Object.freeze([
   'QuestChainGraphBase',
 ]);
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c4_culture_steppe_naadam_caravan_bazaar',
   packVersion: '1.0.0',
@@ -73,5 +75,10 @@ export const pack = Object.freeze({
 
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c4_sk_dish_dried_curd_boortsog_wooden_platter: Object.freeze({ mod: _p2Mod0, vs: 0.006, span: Object.freeze([64, 20, 50]), bounds: Object.freeze({ min: Object.freeze({ x: -0.183, y: 0.0, z: -0.135 }), max: Object.freeze({ x: 0.183, y: 0.09, z: 0.135 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

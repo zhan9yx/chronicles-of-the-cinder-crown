@@ -23,6 +23,8 @@ import {
   SHARED_BANQUET_MATERIAL_KEYS,
   buildBanquetVisualHandle,
 } from './voxelBanquetMesher.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './cul_p2_harvest_eighttreasure_platter.js';
 
 export const NINE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -267,7 +269,7 @@ export const entries = Object.freeze(
 
 const activePackRecords = new Set();
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: PACK_VERSION,
@@ -346,5 +348,10 @@ export const pack = Object.freeze({
     activePackRecords.clear();
   },
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c11_snk_harvest_eighttreasure_platter: Object.freeze({ mod: _p2Mod0, vs: 0.006, span: Object.freeze([64, 18, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.183, y: 0.0, z: -0.183 }), max: Object.freeze({ x: 0.183, y: 0.078, z: 0.183 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

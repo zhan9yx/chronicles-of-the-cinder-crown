@@ -33,6 +33,20 @@ import { entry as goatRaw } from './fam_goat.js';
 import { entry as pigRaw } from './fam_pig.js';
 import { entry as chickenRaw } from './fam_chicken.js';
 import { entry as duckRaw } from './fam_duck.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './b6_p2_wildlife_brook_fish.js';
+import * as _p2Mod1 from './b6_p2_wildlife_cattle.js';
+import * as _p2Mod2 from './b6_p2_wildlife_chicken.js';
+import * as _p2Mod3 from './b6_p2_wildlife_deer.js';
+import * as _p2Mod4 from './b6_p2_wildlife_donkey.js';
+import * as _p2Mod5 from './b6_p2_wildlife_duck.js';
+import * as _p2Mod6 from './b6_p2_wildlife_frog.js';
+import * as _p2Mod7 from './b6_p2_wildlife_goat.js';
+import * as _p2Mod8 from './b6_p2_wildlife_hare.js';
+import * as _p2Mod9 from './b6_p2_wildlife_pig.js';
+import * as _p2Mod10 from './b6_p2_wildlife_red_fox.js';
+import * as _p2Mod11 from './b6_p2_wildlife_sand_crab.js';
+import * as _p2Mod12 from './b6_p2_wildlife_sheep.js';
 
 export const PACK_ID = 'pack_fauna_creature_families_wildlife';
 export const PACK_VERSION = '1.0.0';
@@ -442,7 +456,7 @@ export const entriesByFamilyId = Object.freeze(
   Object.fromEntries(entries.map((entry) => [entry.creatureFamily.id, entry]))
 );
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: PACK_VERSION,
@@ -491,5 +505,22 @@ export const pack = Object.freeze({
 
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c4_wildlife_brook_fish: Object.freeze({ mod: _p2Mod0, creature: true, vs: 0.005, bounds: Object.freeze({ min: Object.freeze({ x: -0.0725, y: 0.0, z: -0.2125 }), max: Object.freeze({ x: 0.0725, y: 0.145, z: 0.2125 }) }) }),
+  c4_wildlife_cattle: Object.freeze({ mod: _p2Mod1, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.45, y: 0.0, z: -1.15 }), max: Object.freeze({ x: 0.45, y: 1.38, z: 1.15 }) }) }),
+  c4_wildlife_chicken: Object.freeze({ mod: _p2Mod2, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.292, y: 0.0, z: -0.2 }), max: Object.freeze({ x: 0.292, y: 0.368, z: 0.2 }) }) }),
+  c4_wildlife_deer: Object.freeze({ mod: _p2Mod3, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.279, y: 0.0, z: -0.72 }), max: Object.freeze({ x: 0.279, y: 1.566, z: 0.72 }) }) }),
+  c4_wildlife_donkey: Object.freeze({ mod: _p2Mod4, creature: true, vs: 0.02, bounds: Object.freeze({ min: Object.freeze({ x: -0.23, y: 0.0, z: -0.86 }), max: Object.freeze({ x: 0.23, y: 1.58, z: 0.86 }) }) }),
+  c4_wildlife_duck: Object.freeze({ mod: _p2Mod5, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.138, y: 0.0, z: -0.408 }), max: Object.freeze({ x: 0.138, y: 0.468, z: 0.408 }) }) }),
+  c4_wildlife_frog: Object.freeze({ mod: _p2Mod6, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.0925, y: 0.0, z: -0.1075 }), max: Object.freeze({ x: 0.0925, y: 0.12, z: 0.1075 }) }) }),
+  c4_wildlife_goat: Object.freeze({ mod: _p2Mod7, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.216, y: 0.0, z: -0.584 }), max: Object.freeze({ x: 0.216, y: 1.12, z: 0.584 }) }) }),
+  c4_wildlife_hare: Object.freeze({ mod: _p2Mod8, creature: true, vs: 0.008, bounds: Object.freeze({ min: Object.freeze({ x: -0.084, y: 0.0, z: -0.212 }), max: Object.freeze({ x: 0.084, y: 0.416, z: 0.212 }) }) }),
+  c4_wildlife_pig: Object.freeze({ mod: _p2Mod9, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.248, y: 0.0, z: -0.632 }), max: Object.freeze({ x: 0.248, y: 0.688, z: 0.632 }) }) }),
+  c4_wildlife_red_fox: Object.freeze({ mod: _p2Mod10, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.1155, y: 0.0, z: -0.539 }), max: Object.freeze({ x: 0.1155, y: 0.583, z: 0.539 }) }) }),
+  c4_wildlife_sand_crab: Object.freeze({ mod: _p2Mod11, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.228, y: 0.0, z: -0.18 }), max: Object.freeze({ x: 0.228, y: 0.176, z: 0.18 }) }) }),
+  c4_wildlife_sheep: Object.freeze({ mod: _p2Mod12, creature: true, vs: 0.02, bounds: Object.freeze({ min: Object.freeze({ x: -0.27, y: 0.0, z: -0.6 }), max: Object.freeze({ x: 0.27, y: 0.96, z: 0.6 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

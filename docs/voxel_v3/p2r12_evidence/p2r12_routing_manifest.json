@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2R12",
+  "generatedAt": "2026-12-17T02:04:17.635Z",
+  "entries": [
+    {
+      "id": "c9_blp_silk_dyehouse_branch",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/r18_c9_blp_silk_dyehouse_branch.js",
+      "bytes": 32804,
+      "sha256": "ded6451da2a964902a229f7b2ce6f8465652d28dd971580c471c8bd3c14fcc7d"
+    },
+    {
+      "id": "c9_cap_dc_knights_concord_keep",
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/r18_c9_cap_dc_knights_concord_keep.js",
+      "bytes": 35366,
+      "sha256": "2e10395115fadec2f10420a5e238265236b2b96896850be1c16be44983bba6b7"
+    },
+    {
+      "id": "c9_cap_dc_sun_crown_chancery",
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/r18_c9_cap_dc_sun_crown_chancery.js",
+      "bytes": 37791,
+      "sha256": "bc50af8adeb2a5a74208b8de0662e6e363160aa32fe09bc87f17450383b04602"
+    },
+    {
+      "id": "c9_cap_wb_rootwoven_council_spire",
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/r18_c9_cap_wb_rootwoven_council_spire.js",
+      "bytes": 28957,
+      "sha256": "0099f48d6b658f83638b7666ea2c2c1f27405c377adf614a961aa2f0cebf2529"
+    }
+  ]
+}

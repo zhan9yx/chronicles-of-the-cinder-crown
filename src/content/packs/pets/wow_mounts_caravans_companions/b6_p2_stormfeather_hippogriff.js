@@ -1,0 +1,840 @@
+/**
+ * @file src/content/packs/pets/wow_mounts_caravans_companions/b6_p2_stormfeather_hippogriff.js
+ * S5_PHASE2 | Wave P2F17 | Seat neon04
+ *
+ * Asset: `c6_mnt_stormfeather_hippogriff`
+ * Pack: `pack_c6_wow_mounts_caravans_companions`
+ * Name: 雷羽角鹰 / Storm-Feather Bridled Hippogriff
+ *
+ * V3.2 Winged Riding Mount Craft & Rig Highlights:
+ * - Hybrid eagle-and-steed hippogriff mount lofted continuously via `axialProfile` + `loft` + `loftSocketPlug`:
+ *   storm-blue and frost-silver feathered eagle forequarters, swept feathered crest plumes (`crest_L`, `crest_R`),
+ *   hooked golden eagle beak articulated via `oralSculpt` (`oral: mouth.meta`) with independent `jaw`,
+ *   dappled storm-roan equine hindquarters with flowing 3-segment tail (`tail_0 -> tail_1 -> tail_2`),
+ *   and a fitted brass-trimmed mahogany leather riding saddle with storm-blue saddlecloth on `torso`.
+ * - Mandatory 4-segment articulated storm-blue/silver feathered wings (`wing_L/R_shoulder -> inner -> wrist -> tip`).
+ * - Hybrid limbs: raptor forelimbs with curved obsidian talons (`leg_FL/FR_upper -> lower -> claw_FL/FR`)
+ *   and equine hindlimbs with iron-shod hooves (`leg_BL/BR_upper -> lower -> hoof_BL/BR`), all resting
+ *   flush at y = 0 on both LOD0 and LOD1, paired with `JointConstraints` and `motionFit` (`preset: 'ungulate'`).
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+
+export const ASSET_ID = 'c6_mnt_stormfeather_hippogriff';
+export const PACK_ID = 'pack_c6_wow_mounts_caravans_companions';
+const VOXEL_SIZE_M = 0.022;
+
+function hash3(x, y, z) {
+  let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function evenLo(v) {
+  return v - (Math.abs(v) % 2);
+}
+
+// Stormfeather Hippogriff palette (never 0)
+const PAL = Object.freeze({
+  // Storm-blue, deep indigo & frost-silver eagle plumage
+  stormDeep: 0x1e2c4a,
+  stormBlue: 0x2f4d7a,
+  stormCyan: 0x4b82b5,
+  silverLight: 0xd8e2ed,
+  silverMid: 0x9fb0c4,
+  featherWhite: 0xf0f4f8,
+  underCore: 0x3b4861,
+  // Equine storm-roan hindquarters & flowing tail
+  roanSilver: 0x9aa4b2,
+  roanSlate: 0x677282,
+  roanDark: 0x414a57,
+  tailIndigo: 0x263554,
+  tailSilver: 0xcbd5e3,
+  // Hooked golden eagle beak & fierce raptor eyes
+  beakGold: 0xe6a829,
+  beakBright: 0xf7c548,
+  beakShadow: 0xb87b16,
+  beakTip: 0x2b241d,
+  eyeGold: 0xffc233,
+  eyePupil: 0x141216,
+  eyeGlint: 0xf4f8fc,
+  // Raptor talons & equine iron-shod hooves
+  talonGold: 0xd99b29,
+  talonShadow: 0xa66e14,
+  clawBlack: 0x1c1b20,
+  hoofDark: 0x232226,
+  hoofIron: 0x5c6470,
+  // Fitted brass-trimmed leather riding saddle & breastplate harness
+  leatherRich: 0x6e321a,
+  leatherDark: 0x4a2010,
+  saddlePad: 0x23426e,
+  brassGold: 0xe3b23c,
+  brassBright: 0xf7d263,
+  // Oral cavity anatomy (matching oralSculpt throat 0x351d29)
+  throat: 0x351d29,
+  palate: 0x8f434a,
+  gum: 0xb55d62,
+  tongue: 0xd97a7e,
+});
+
+function shadeHippogriffBody(x, y, z, v = 0) {
+  const ax = Math.abs(x);
+  const n = hash3(x >> 1, y >> 1, z >> 1);
+
+  // Brass-trimmed leather breastplate strap across eagle chest (z = 11..15)
+  if (z >= 12 && z <= 14 && v < 0.25 && v > -0.45) {
+    if (ax <= 2 && z === 13) return PAL.brassBright;
+    return PAL.leatherRich;
+  }
+
+  // Fitted saddlecloth & cinch girth wrapping mid-torso (z = -6..6)
+  if (z >= -6 && z <= 6) {
+    if (v > 0.22) {
+      if (Math.abs(z) === 6 || (v < 0.32 && (z & 1) === 0)) return PAL.brassGold;
+      return PAL.saddlePad;
+    }
+    // Leather cinch strap under belly at z = -1..1
+    if (z >= -1 && z <= 1 && v < -0.1) {
+      return ax === 0 ? PAL.brassGold : PAL.leatherDark;
+    }
+  }
+
+  // Eagle feathered forequarters (z >= 2)
+  if (z >= 2) {
+    if (v < -0.35) return n > 0.35 ? PAL.featherWhite : PAL.silverLight;
+    if (v > 0.45) return n > 0.45 ? PAL.stormDeep : PAL.stormBlue;
+    return ((x + z) & 2) === 0 ? PAL.stormCyan : PAL.stormBlue;
+  }
+
+  // Dappled storm-roan equine hindquarters (z < 2)
+  if (v < -0.45) return PAL.silverLight;
+  if (v > 0.65 && ax <= 2) return PAL.roanDark;
+  if (n > 0.72) return PAL.silverLight;
+  return n > 0.3 ? PAL.roanSilver : PAL.roanSlate;
+}
+
+function shadeEagleHead(x, y, z) {
+  const ax = Math.abs(x);
+  const n = hash3(x, y, z);
+  // Hooked golden eagle beak (z >= 35)
+  if (z >= 35) {
+    if (z >= 43 && y <= 67 && ax <= 2) return PAL.beakTip;
+    if (y >= 68) return PAL.beakBright;
+    return y <= 65 ? PAL.beakShadow : PAL.beakGold;
+  }
+  // Frost-white eagle crown & face with storm-blue nape feathers
+  if (z <= 29 && y >= 68) return n > 0.4 ? PAL.stormBlue : PAL.stormDeep;
+  return n > 0.35 ? PAL.featherWhite : PAL.silverLight;
+}
+
+export const HIPPOGRIFF_MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'guard',
+  strideHz: 1.55,
+  sway: 0.055,
+  lateral: 0.048,
+  counter: 0.065,
+  tailLag: 0.46,
+  crestLag: 0.25,
+  breathHz: 0.48,
+  breath: 0.01,
+  curiosity: 0.32,
+  windup: 0.28,
+  strike: 0.13,
+  recovery: 0.32,
+});
+
+export const HIPPOGRIFF_AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'land',
+  'attack',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_wing_gust',
+  'backstep',
+  'hit_flinch',
+  'sleep',
+  'death',
+]);
+
+export const HIPPOGRIFF_JOINT_LIMITS = Object.freeze({
+  neck_0: jointLimits('neck_0', false, { rx: [-0.4, 0.55], ry: [-0.5, 0.5], rz: [-0.22, 0.22] }),
+  neck_1: jointLimits('neck_1', false, { rx: [-0.42, 0.52], ry: [-0.55, 0.55], rz: [-0.24, 0.24] }),
+  head: jointLimits('head', false, { rx: [-0.36, 0.46], ry: [-0.58, 0.58], rz: [-0.22, 0.22] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.42, 0.42], ry: [-0.52, 0.52], rz: [-1.15, 0.95] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.42, 0.42], ry: [-0.52, 0.52], rz: [-0.95, 1.15] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.4, 0.55], ry: [-0.55, 0.55], rz: [-0.25, 0.25] }),
+});
+
+// Continuous regal hippogriff axial profile [z, centreY, rx, ry] from flowing equine tail (-50) to eagle beak (+44)
+const HIPPOGRIFF_SECTIONS = axialProfile([
+  [-50, 34.0, 2.4, 2.8],
+  [-41, 40.5, 4.4, 4.8],
+  [-32, 46.5, 4.8, 5.2],
+  [-24, 48.0, 10.6, 10.2],
+  [-8, 46.5, 11.4, 10.4],
+  [8, 48.5, 12.2, 11.2],
+  [16, 54.5, 8.2, 8.6],
+  [22, 62.5, 6.8, 7.2],
+  [28, 67.5, 7.6, 7.6],
+  [35, 67.2, 6.2, 6.0],
+  [40, 66.8, 4.6, 4.4],
+  [44, 66.2, 3.0, 2.8],
+]);
+
+// Native quadrupedal ungulate motionFit (`preset: 'ungulate'`, FL/FR raptor talons + BL/BR hooves at y = 0)
+const FIT_FRAME = Object.freeze({
+  up: Object.freeze([0, 1, 0]),
+  forward: Object.freeze([0, 0, 1]),
+});
+
+export const HIPPOGRIFF_MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'ungulate',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'claw_FL']),
+      at: Object.freeze([0, -5 * VOXEL_SIZE_M, 0.02]),
+      ...FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'claw_FR']),
+      at: Object.freeze([0, -5 * VOXEL_SIZE_M, 0.02]),
+      ...FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']),
+      at: Object.freeze([0, -5 * VOXEL_SIZE_M, 0.01]),
+      ...FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']),
+      at: Object.freeze([0, -5 * VOXEL_SIZE_M, 0.01]),
+      ...FIT_FRAME,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, 0.0, 0.36]),
+      ...FIT_FRAME,
+    }),
+  ]),
+});
+
+const MOUNT_SOCKETS = Object.freeze([
+  Object.freeze({
+    socketId: 'saddle_rider_primary',
+    parentBoneId: 'torso',
+    position: Object.freeze({ x: 0, y: 0.28, z: 0.0 }),
+    rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
+    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
+    inheritScale: false,
+  }),
+  Object.freeze({
+    socketId: 'bridle.head',
+    parentBoneId: 'head',
+    position: Object.freeze({ x: 0, y: -0.1, z: 0.32 }),
+    rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
+    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
+    inheritScale: false,
+  }),
+]);
+
+function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
+  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
+  for (let z = Math.floor(cz - rz); z <= Math.ceil(cz + rz); z++) {
+    const dz = (z - cz) / rz;
+    for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+      const dy = (y - cy) / ry;
+      for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+        const dx = (x - cx) / rx;
+        if (dx * dx + dy * dy + dz * dz <= 1) {
+          const c = fn(x, y, z);
+          if (c != null) point(x, y, z, c);
+        }
+      }
+    }
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const jawHinge = [0, 66, 26];
+  const mouth = oralSculpt(HIPPOGRIFF_SECTIONS, {
+    hinge: jawHinge,
+    lip: () => 67,
+    tip: 43,
+    baleen: false,
+    skin: shadeEagleHead,
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
+    lodStep: 2,
+    oral: mouth.meta,
+    limits: HIPPOGRIFF_JOINT_LIMITS,
+    motionFit: ctx.motionFit ?? HIPPOGRIFF_MOTION_FIT,
+    motionProfile: ctx.motionProfile ?? HIPPOGRIFF_MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? HIPPOGRIFF_AVAILABLE_ACTIONS,
+    solve(n, t, clip) {
+      const isFly =
+        clip === 'fly' ||
+        clip === 'fly_flap' ||
+        clip === 'takeoff' ||
+        clip === 'attack_wing_gust';
+      const isGlide = clip === 'fly_glide';
+
+      // Broad 4-segment storm-feathered wing kinematics
+      if (n.name.startsWith('wing_')) {
+        const s = n.side;
+        const beat = isFly ? Math.sin(t * 6.4) : isGlide ? 0.1 * Math.sin(t * 1.8) : 0.04 * Math.sin(t * 2.0);
+        if (n.name.endsWith('_shoulder')) {
+          n.rotation.z = s * (isFly ? 0.58 * beat : isGlide ? 0.16 : -0.14 + 0.05 * beat);
+        } else if (n.name.endsWith('_inner')) {
+          n.rotation.z = s * (isFly ? 0.46 * Math.sin(t * 6.4 - 0.46) : 0);
+        } else if (n.name.endsWith('_wrist')) {
+          n.rotation.z = s * (isFly ? 0.4 * Math.sin(t * 6.4 - 0.92) : 0);
+        } else if (n.name.endsWith('_tip')) {
+          n.rotation.z = s * (isFly ? 0.34 * Math.sin(t * 6.4 - 1.38) : 0);
+        }
+      }
+
+      // Sweeping crest feathers & flowing equine tail lag
+      if (n.name === 'crest_L' || n.name === 'crest_R') {
+        const s = n.name === 'crest_L' ? -1 : 1;
+        n.rotation.z = s * (0.06 * Math.sin(t * 2.6 + s));
+      }
+      if (n.name.startsWith('tail_')) {
+        const idx = Number(n.name.split('_')[1] || 0);
+        n.rotation.y += Math.sin(t * 3.0 - idx * 0.55) * 0.14;
+      }
+    },
+  });
+
+  const part = sculptor(rigHandle);
+
+  // 1. AXIAL HYBRID BODY + FITTED BRASS-TRIMMED LEATHER SADDLE + FLOWING 3-SEGMENT EQUINE TAIL
+  const axialSpecs = [
+    { name: 'pelvis', parent: 'root', from: -28, to: -6, pivot: -16, bend: 0.26 },
+    { name: 'torso', parent: 'pelvis', from: -6, to: 16, pivot: -6, bend: 0.26 },
+    { name: 'neck_0', parent: 'torso', from: 16, to: 22, pivot: 16, bend: 0.38 },
+    { name: 'neck_1', parent: 'neck_0', from: 22, to: 27, pivot: 22, bend: 0.4 },
+    { name: 'tail_0', parent: 'pelvis', from: -35, to: -28, pivot: -28, bend: 0.44 },
+    { name: 'tail_1', parent: 'tail_0', from: -43, to: -35, pivot: -35, bend: 0.44 },
+    { name: 'tail_2', parent: 'tail_1', from: -50, to: -43, pivot: -43, bend: 0.44 },
+  ];
+
+  for (const { name, parent, from, to, pivot, bend } of axialSpecs) {
+    const isTail = name.startsWith('tail_');
+    const isNeck = name.startsWith('neck_');
+    const isTorso = name === 'torso';
+    const plug =
+      parent === 'root'
+        ? null
+        : loftSocketPlug(HIPPOGRIFF_SECTIONS, pivot, isTail ? 1 : -1, bend, 2);
+    const [pivotCy] = HIPPOGRIFF_SECTIONS(pivot);
+    const zLo = evenLo(Math.min(from - 4, plug?.from ?? from));
+    const zHi = Math.max(to + 4, plug?.to ?? to);
+    const [cyFrom] = HIPPOGRIFF_SECTIONS(from);
+    const [cyTo] = HIPPOGRIFF_SECTIONS(to);
+    const yLo = evenLo(Math.min(cyFrom, cyTo, pivotCy) - 14);
+    const yHi = Math.ceil(Math.max(cyFrom, cyTo, pivotCy) + (isTorso ? 18 : 14));
+
+    part(
+      name,
+      parent,
+      [0, Math.round(pivotCy), pivot],
+      [evenLo(-15), Math.max(24, yLo), zLo],
+      [15, Math.min(80, yHi), zHi],
+      ({ point, loft, rod }) => {
+        plug?.draw(loft, PAL.underCore);
+        if (parent !== 'root') {
+          const [cy, w, h] = HIPPOGRIFF_SECTIONS(pivot);
+          const hubR = Math.max(2.4, Math.min(w, h) - 0.8);
+          const dir = isTail ? 1 : -1;
+          const pZ = Math.max(-50, Math.min(44, pivot + dir * 3));
+          const [pCy] = HIPPOGRIFF_SECTIONS(pZ);
+          rod(
+            [
+              [0, cy, pivot, hubR],
+              [0, pCy, pZ, hubR * 0.9],
+            ],
+            isTail ? PAL.tailIndigo : PAL.underCore
+          );
+        }
+
+        loft(HIPPOGRIFF_SECTIONS, from, to, (x, y, z, v) => {
+          if (isTail) {
+            return ((Math.abs(x) + Math.round(z)) & 2) === 0 ? PAL.tailSilver : PAL.tailIndigo;
+          }
+          if (isNeck) {
+            if (v < -0.35) return PAL.featherWhite;
+            return ((x + y) & 2) === 0 ? PAL.stormCyan : PAL.stormBlue;
+          }
+          return shadeHippogriffBody(x, y, z, v);
+        });
+
+        // Sculpted fitted brass-trimmed mahogany leather riding saddle on `torso`
+        if (isTorso) {
+          // Contoured saddle seat & padded side flaps (z = -5..5)
+          for (let z = -5; z <= 5; z++) {
+            for (let x = -9; x <= 9; x++) {
+              const ax = Math.abs(x);
+              if (ax <= 6) {
+                // Raised cantle back (z = -5..-4) & front pommel horn (z = 4..5)
+                const rimLift = z <= -4 ? 3 : z >= 4 ? 2 : 0;
+                const yTop = 58 + rimLift - Math.floor(ax * 0.35);
+                for (let y = 56; y <= yTop; y++) {
+                  const isTrim = (z === -5 || z === 5 || ax === 6) && y === yTop;
+                  point(x, y, z, isTrim ? PAL.brassGold : y === yTop ? PAL.leatherRich : PAL.leatherDark);
+                }
+              } else if (z >= -3 && z <= 3) {
+                // Saddle side skirts & brass stirrup rings
+                const skirtY = 55 - (ax - 6) * 2;
+                for (let y = skirtY - 3; y <= skirtY; y++) {
+                  const isBuckle = ax === 9 && Math.abs(z) <= 1 && y === skirtY - 2;
+                  point(x, y, z, isBuckle ? PAL.brassBright : PAL.leatherRich);
+                }
+              }
+            }
+          }
+        }
+      }
+    );
+  }
+
+  // 2. HEAD: Eagle skull, fierce golden eyes, hooked golden upper beak (`oralSculpt.upper`)
+  const headPlug = loftSocketPlug(HIPPOGRIFF_SECTIONS, 26, -1, 0.36, 2);
+  part(
+    'head',
+    'neck_1',
+    [0, 67, 26],
+    [evenLo(-11), evenLo(57), evenLo(Math.min(18, headPlug.from))],
+    [11, 78, 47],
+    ({ point, loft }) => {
+      headPlug.draw(loft, PAL.stormDeep);
+      // Solid cranial throat housing behind jaw hinge (zero throat tear)
+      fillEllipsoid(point, 0, 67, 25, 9.2, 7.8, 6.8, (x, y, z) => (z <= jawHinge[2] ? PAL.throat : null));
+
+      loft(HIPPOGRIFF_SECTIONS, 26, 44, (x, y, z, v, u, depth) => {
+        if (z >= jawHinge[2] && z <= 43) {
+          return mouth.upper(x, y, z, v, u, depth);
+        }
+        return shadeEagleHead(x, y, z);
+      });
+
+      // Signature downward-hooked eagle beak tip (z = 44..45, y = 65..67)
+      for (let x = -1; x <= 1; x++) {
+        point(x, 66, 44, PAL.beakGold);
+        point(x, 65, 45, PAL.beakTip);
+        point(x, 66, 45, PAL.beakTip);
+      }
+
+      mouth.dentition({ point }, true);
+
+      // Fierce golden eagle eyes with dark brow ridge & crisp glint
+      for (const s of [-1, 1]) {
+        point(s * 6, 70, 33, PAL.eyeGold);
+        point(s * 6, 70, 34, PAL.eyePupil);
+        point(s * 6, 71, 34, PAL.eyeGlint);
+        point(s * 6, 72, 33, PAL.stormDeep);
+        point(s * 6, 72, 34, PAL.stormDeep);
+      }
+    }
+  );
+
+  // 3. JAW: Independent hinged lower eagle beak (`oralSculpt.lower` + condyle)
+  part(
+    'jaw',
+    'head',
+    jawHinge,
+    [evenLo(-9), evenLo(57), evenLo(21)],
+    [9, 71, 45],
+    ({ point, loft, rod }) => {
+      mouth.condyle({ rod });
+      loft(HIPPOGRIFF_SECTIONS, jawHinge[2], 43, (x, y, z, v, u, depth) =>
+        mouth.lower(x, y, z, v, u, depth)
+      );
+      mouth.dentition({ point }, false);
+    }
+  );
+
+  // 4. SWEPT FEATHERED EAGLE CREST PLUMES (`crest_L`, `crest_R` on `head`)
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const cx = s * 5;
+    part(
+      `crest_${side}`,
+      'head',
+      [cx, 73, 27],
+      [evenLo(Math.min(cx, s * 10) - 2), evenLo(71), evenLo(16)],
+      [Math.max(cx, s * 10) + 2, 82, 30],
+      ({ rod }) => {
+        rod(
+          [
+            [cx, 73.0, 27.0, 1.8],
+            [s * 7.2, 76.8, 22.5, 1.5],
+            [s * 9.0, 79.5, 18.0, 1.0],
+          ],
+          (x, y, z) => (z <= 20 ? PAL.featherWhite : y >= 76 ? PAL.stormCyan : PAL.stormBlue)
+        );
+      }
+    );
+  }
+
+  // 5. MANDATORY 4-SEGMENT ARTICULATED STORM-BLUE & SILVER FEATHERED WINGS:
+  // wing_{L,R}_shoulder -> wing_{L,R}_inner -> wing_{L,R}_wrist -> wing_{L,R}_tip
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const x0 = s * 11;
+    const x1 = s * 25;
+    const x2 = s * 41;
+    const x3 = s * 57;
+    const x4 = s * 71;
+
+    // Segment 1: wing shoulder (deep storm-indigo scapular coverts)
+    part(
+      `wing_${side}_shoulder`,
+      'torso',
+      [x0, 53, 8],
+      [evenLo(Math.min(x0, x1) - 4), evenLo(47), evenLo(-6)],
+      [Math.max(x0, x1) + 4, 59, 16],
+      ({ point, rod }) => {
+        rod(
+          [
+            [x0, 53, 8, 3.8],
+            [x1, 54, 5, 3.3],
+          ],
+          PAL.stormDeep
+        );
+        for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) {
+          for (let z = -3; z <= 11; z++) {
+            point(x, 52, z, PAL.silverMid);
+            point(x, 53, z, z <= 1 ? PAL.stormCyan : PAL.stormDeep);
+            point(x, 54, z, z >= 6 ? PAL.stormDeep : PAL.stormBlue);
+          }
+        }
+      }
+    );
+
+    // Segment 2: wing inner (layered storm-blue & frost-silver secondary coverts)
+    part(
+      `wing_${side}_inner`,
+      `wing_${side}_shoulder`,
+      [x1, 54, 5],
+      [evenLo(Math.min(x1, x2) - 4), evenLo(47), evenLo(-14)],
+      [Math.max(x1, x2) + 4, 59, 13],
+      ({ point, rod }) => {
+        rod(
+          [
+            [x1, 54, 5, 3.1],
+            [x2, 54, 3, 2.7],
+          ],
+          PAL.stormBlue
+        );
+        for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
+          for (let z = -11; z <= 8; z++) {
+            let col = PAL.stormBlue;
+            if (z <= -9) col = PAL.featherWhite;
+            else if (z <= -5) col = PAL.silverLight;
+            else if (z <= -1) col = PAL.stormCyan;
+            else if (z >= 4) col = PAL.stormDeep;
+            point(x, 52, z, PAL.silverMid);
+            point(x, 53, z, col);
+            point(x, 54, z, col);
+          }
+        }
+      }
+    );
+
+    // Segment 3: wing wrist (broad storm-cyan & silver flight feathers)
+    part(
+      `wing_${side}_wrist`,
+      `wing_${side}_inner`,
+      [x2, 54, 3],
+      [evenLo(Math.min(x2, x3) - 4), evenLo(47), evenLo(-16)],
+      [Math.max(x2, x3) + 4, 58, 10],
+      ({ point, rod }) => {
+        rod(
+          [
+            [x2, 54, 3, 2.5],
+            [x3, 54, 0, 2.1],
+          ],
+          PAL.stormDeep
+        );
+        for (let x = Math.min(x2, x3); x <= Math.max(x2, x3); x++) {
+          const t = Math.abs(x - x2) / Math.max(1, Math.abs(x3 - x2));
+          const zMin = Math.round(-13 + t * 3);
+          for (let z = zMin; z <= 5; z++) {
+            const col = z <= zMin + 2 ? PAL.featherWhite : z <= -4 ? PAL.silverLight : PAL.stormBlue;
+            point(x, 53, z, PAL.silverMid);
+            point(x, 54, z, col);
+          }
+        }
+      }
+    );
+
+    // Segment 4: wing tip (tapering storm-indigo & silver primary pinions)
+    part(
+      `wing_${side}_tip`,
+      `wing_${side}_wrist`,
+      [x3, 54, 0],
+      [evenLo(Math.min(x3, x4) - 3), evenLo(48), evenLo(-13)],
+      [Math.max(x3, x4) + 3, 57, 6],
+      ({ point, rod }) => {
+        rod(
+          [
+            [x3, 54, 0, 1.9],
+            [x4, 54, -4, 1.1],
+          ],
+          PAL.stormDeep
+        );
+        for (let x = Math.min(x3, x4); x <= Math.max(x3, x4); x++) {
+          const t = Math.abs(x - x3) / Math.max(1, Math.abs(x4 - x3));
+          const zMin = Math.round(-10 + t * 4);
+          for (let z = zMin; z <= 2; z++) {
+            const col = z <= zMin + 1 ? PAL.featherWhite : t > 0.6 ? PAL.stormDeep : PAL.stormCyan;
+            point(x, 53, z, PAL.stormDeep);
+            point(x, 54, z, col);
+          }
+        }
+      }
+    );
+  }
+
+  // 6. EAGLE FOREQUARTERS: RAPTOR FORELIMBS WITH CURVED TALONS (FL, FR grounded flush at y = 0)
+  for (const [id, s] of [['FL', -1], ['FR', 1]]) {
+    const sx = s * 8;
+    const z = 11;
+    const kneeZ = 10;
+    const talonZ = 12;
+
+    part(
+      `leg_${id}_upper`,
+      'torso',
+      [sx, 41, z],
+      [evenLo(sx - 5), evenLo(21), evenLo(z - 5)],
+      [sx + 5, 47, z + 6],
+      ({ rod }) => {
+        rod(
+          [
+            [sx, 43, z, 3.8],
+            [sx, 32, z, 3.1],
+            [sx, 23, kneeZ, 2.4],
+          ],
+          (x, y) => (y >= 28 ? PAL.stormBlue : PAL.silverLight)
+        );
+      }
+    );
+
+    part(
+      `leg_${id}_lower`,
+      `leg_${id}_upper`,
+      [sx, 23, kneeZ],
+      [evenLo(sx - 4), evenLo(4), evenLo(kneeZ - 4)],
+      [sx + 4, 26, talonZ + 4],
+      ({ rod }) => {
+        rod(
+          [
+            [sx, 24, kneeZ, 2.3],
+            [sx, 13, talonZ - 1, 2.0],
+            [sx, 5, talonZ, 1.9],
+          ],
+          (x, y) => (y >= 17 ? PAL.silverLight : PAL.talonGold)
+        );
+      }
+    );
+
+    // Splayed golden eagle foretalons with curved obsidian claws resting flush at y = 0..1
+    part(
+      `claw_${id}`,
+      `leg_${id}_lower`,
+      [sx, 5, talonZ],
+      [evenLo(sx - 5), 0, evenLo(talonZ - 5)],
+      [sx + 5, 7, talonZ + 8],
+      ({ point, rod }) => {
+        rod(
+          [
+            [sx, 5, talonZ, 1.9],
+            [sx, 1, talonZ, 2.0],
+          ],
+          PAL.talonShadow
+        );
+        // Center forward toe & rear hallux talon
+        for (let dz = -4; dz <= 6; dz++) {
+          const isClaw = dz <= -3 || dz >= 5;
+          const col = isClaw ? PAL.clawBlack : PAL.talonGold;
+          point(sx, 0, talonZ + dz, col);
+          point(sx, 1, talonZ + dz, col);
+        }
+        // Left & right splayed raptor toes with dark hooked claws
+        for (const ts of [-1, 1]) {
+          for (let i = 1; i <= 5; i++) {
+            const tx = sx + ts * (i >= 3 ? 3 : i >= 2 ? 2 : 1);
+            const tz = talonZ + i;
+            const col = i >= 4 ? PAL.clawBlack : PAL.talonGold;
+            point(tx, 0, tz, col);
+            point(tx, 1, tz, col);
+          }
+        }
+      }
+    );
+  }
+
+  // 7. EQUINE HINDQUARTERS: SLENDER STAG/HORSE HINDLIMBS WITH IRON-SHOD HOOVES (BL, BR flush at y = 0)
+  for (const [id, s] of [['BL', -1], ['BR', 1]]) {
+    const sx = s * 8;
+    const z = -20;
+    const hockZ = -24;
+    const hoofZ = -21;
+
+    part(
+      `leg_${id}_upper`,
+      'pelvis',
+      [sx, 41, z],
+      [evenLo(sx - 5), evenLo(21), evenLo(hockZ - 4)],
+      [sx + 5, 48, z + 6],
+      ({ rod }) => {
+        rod(
+          [
+            [sx, 44, z, 4.2],
+            [sx, 33, z - 1, 3.3],
+            [sx, 23, hockZ, 2.5],
+          ],
+          (x, y) => (y >= 32 ? PAL.roanSilver : PAL.roanSlate)
+        );
+      }
+    );
+
+    part(
+      `leg_${id}_lower`,
+      `leg_${id}_upper`,
+      [sx, 23, hockZ],
+      [evenLo(sx - 4), evenLo(4), evenLo(hockZ - 4)],
+      [sx + 4, 26, hoofZ + 4],
+      ({ rod }) => {
+        rod(
+          [
+            [sx, 24, hockZ, 2.4],
+            [sx, 13, hoofZ, 2.0],
+            [sx, 5, hoofZ, 2.0],
+          ],
+          PAL.roanDark
+        );
+      }
+    );
+
+    // Iron-shod equine hind hoof resting flush at y = 0..1 (survives LOD1 step=2 at y = 0)
+    part(
+      `hoof_${id}`,
+      `leg_${id}_lower`,
+      [sx, 5, hoofZ],
+      [evenLo(sx - 4), 0, evenLo(hoofZ - 4)],
+      [sx + 4, 7, hoofZ + 5],
+      ({ point, rod }) => {
+        rod(
+          [
+            [sx, 5, hoofZ, 2.0],
+            [sx, 2, hoofZ, 2.1],
+          ],
+          (x, y) => (y >= 4 ? PAL.roanDark : PAL.hoofDark)
+        );
+        for (let dz = -2; dz <= 3; dz++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            point(sx + dx, 0, hoofZ + dz, Math.abs(dx) === 2 || dz === 3 ? PAL.hoofIron : PAL.hoofDark);
+            point(sx + dx, 1, hoofZ + dz, PAL.hoofDark);
+          }
+        }
+      }
+    );
+  }
+
+  return rigHandle.complete();
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function createInstance() {
+  return new NaturalFaunaSizeTierArchetypeBase({
+    id: ASSET_ID,
+    name: '雷羽角鹰',
+    nameEn: 'Storm-Feather Bridled Hippogriff',
+    lore: '前爪如雕后躯似骏马的青羽有翼坐骑，配黄铜镶边皮鞍与胸带，宽大四段雷羽拍击可借峡谷上升气流振翅滑翔。',
+    icon: `icon_${ASSET_ID}`,
+    polityId: 'neutral_astral_monastic_order',
+    tags: ['pets', 'mount', 'creature', 'hippogriff', 'winged_mount', 'glider'],
+    sizeTier: 'large_fauna',
+    bodySizeM: 2.15,
+    rigCategory: 'quadruped',
+    voxelSize: VOXEL_SIZE_M,
+    habitatMedium: 'arboreal_avian',
+    dietType: 'omnivore',
+    buildRigFn() {
+      return buildVisual({
+        lodLevel: 0,
+        motionProfile: HIPPOGRIFF_MOTION_PROFILE,
+        availableActions: HIPPOGRIFF_AVAILABLE_ACTIONS,
+      });
+    },
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '雷羽角鹰',
+  nameEn: 'Storm-Feather Bridled Hippogriff',
+  category: 'creature',
+  subCategory: 'winged_riding_mount',
+  baseClass: 'ArticulatedCreatureSculptBase',
+  polityId: 'neutral_astral_monastic_order',
+  rigCategory: 'quadruped',
+  sizeTier: 'large_fauna',
+  contractVersion: CONTRACT_VERSION,
+  voxelSizeMeters: VOXEL_SIZE_M,
+  sockets: MOUNT_SOCKETS,
+  tags: Object.freeze(['pets', 'mount', 'creature', 'hippogriff', 'winged_mount', 'glider']),
+  motionProfile: HIPPOGRIFF_MOTION_PROFILE,
+  availableActions: HIPPOGRIFF_AVAILABLE_ACTIONS,
+  createInstance,
+  buildVisual(ctx = {}) {
+    const handle = buildVisual(ctx);
+    if (ctx.scope?.onDispose) {
+      const dispose = handle.dispose.bind(handle);
+      const cancel = ctx.scope.onDispose(dispose);
+      handle.dispose = () => {
+        cancel?.();
+        dispose();
+      };
+    }
+    return handle;
+  },
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2A06",
+  "generatedAt": "2026-12-16T17:26:45.076Z",
+  "entries": [
+    {
+      "id": "c1_furn_mithril_clasped_camphor_chest",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c1_furn_mithril_clasped_camphor_chest.js",
+      "bytes": 14220,
+      "sha256": "f3e70187561ee050ec1cd28332632c7dfae8e22a4554d2efcc015fbde4bcfa22"
+    },
+    {
+      "id": "c1_furn_oak_abacus_shop_counter",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c1_furn_oak_abacus_shop_counter.js",
+      "bytes": 14697,
+      "sha256": "8f6d1a9c842e6aee16ca89b79aad78af95e36ca93d8a64a1311e3b712b6d5516"
+    },
+    {
+      "id": "c1_furn_octagonal_oak_ale_cask_rack",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c1_furn_octagonal_oak_ale_cask_rack.js",
+      "bytes": 15323,
+      "sha256": "8d7f62d5df1e913fe9d3a82b214393b84b76141ebfd5ffd276373cbc6f74ad80"
+    },
+    {
+      "id": "c1_furn_tiered_curio_display_shelf",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c1_furn_tiered_curio_display_shelf.js",
+      "bytes": 16963,
+      "sha256": "e1ecd05e1994771190e490823851cb8e3c1c942b220e0a4660b4a74d7c39710e"
+    }
+  ]
+}

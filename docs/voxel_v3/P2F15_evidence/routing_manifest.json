@@ -1,0 +1,31 @@
+{
+  "session": "S5_PHASE2",
+  "wave": "P2F15",
+  "baseCommit": "f69eefe",
+  "entries": [
+    {
+      "id": "c4_wildlife_hare",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_hare.js"
+    },
+    {
+      "id": "c4_wildlife_pig",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_pig.js"
+    },
+    {
+      "id": "c4_wildlife_red_fox",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_red_fox.js"
+    },
+    {
+      "id": "c4_wildlife_sand_crab",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_sand_crab.js"
+    }
+  ]
+}

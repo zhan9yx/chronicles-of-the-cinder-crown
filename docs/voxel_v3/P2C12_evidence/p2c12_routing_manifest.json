@@ -1,0 +1,94 @@
+{
+  "wave": "P2C12",
+  "generatedAt": "2026-12-16T17:33:11.138Z",
+  "count": 4,
+  "status": "PASS",
+  "entries": [
+    {
+      "entryId": "c11_sty_unclaimed_waystation_trunk",
+      "modulePath": "src/content/packs/quests_factions/living_world_story_props_and_clues/cul_p2_unclaimed_waystation_trunk.js",
+      "bytes": 16246,
+      "sha256": "89d0017a4146762498c92a28c0bc380fb666fbaa36f1ca55cea5f819c8fe4fb4",
+      "lod0Vertices": 16748,
+      "lod1Vertices": 6364,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 146,
+      "atomic": {
+        "kind": "host",
+        "portCount": 2,
+        "portKinds": [
+          "storage",
+          "clue"
+        ]
+      }
+    },
+    {
+      "entryId": "c11_col_gilt_tiered_pastry_stand",
+      "modulePath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/cul_p2_gilt_tiered_pastry_stand.js",
+      "bytes": 10344,
+      "sha256": "7e4a81d19cda32d7315296a9adb5e505d2385edf45ed997f98156bde5a02d516",
+      "lod0Vertices": 29688,
+      "lod1Vertices": 11312,
+      "draws": 2,
+      "bufMinY": 0,
+      "uniqueColors": 79,
+      "atomic": {
+        "kind": "host",
+        "portCount": 3,
+        "portKinds": [
+          "surface"
+        ]
+      }
+    },
+    {
+      "entryId": "c11_snk_harvest_eighttreasure_platter",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/cul_p2_harvest_eighttreasure_platter.js",
+      "bytes": 13703,
+      "sha256": "2f428a28cb58d529bf34c468450e6f1c6ce90264d556bfa980cadffaff6782c4",
+      "lod0Vertices": 41772,
+      "lod1Vertices": 9676,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 99,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "plate",
+          "pastry",
+          "tea_tray",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c3_sk_dish_brass_tray_whole_roast_lamb",
+      "modulePath": "src/content/packs/cultures/neutral_steppe_nomad_khanate/cul_p2_brass_tray_whole_roast_lamb.js",
+      "bytes": 14964,
+      "sha256": "6b7917250609f02af52a1ec33244902f85baf184bc34f6af1ce1f1a25fcf8a43",
+      "lod0Vertices": 56136,
+      "lod1Vertices": 15892,
+      "draws": 1,
+      "bufMinY": 0,
+      "uniqueColors": 166,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "roast_platter",
+          "plate",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    }
+  ]
+}

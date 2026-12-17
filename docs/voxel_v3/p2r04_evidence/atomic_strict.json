@@ -1,0 +1,151 @@
+{
+  "wave": "P2R04",
+  "status": "PASS",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c5_prem_indigo_loom_silk_dyeworks",
+      "modulePath": "src/content/packs/premises/r18_c5_prem_indigo_loom_silk_dyeworks.js",
+      "bytes": 30540,
+      "sha256": "793aefc8c1c120350221296859de6bba0870ef5520cecd9fb17adee2d8825785",
+      "lod0": {
+        "vertices": 97856,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 64760,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 81.05,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "control",
+          "door",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 15,
+        "clothParts": 6,
+        "kineticParts": 3
+      },
+      "errors": [],
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c5_prem_sunlit_bay_florist_conservatory",
+      "modulePath": "src/content/packs/premises/r18_c5_prem_sunlit_bay_florist_conservatory.js",
+      "bytes": 25266,
+      "sha256": "c569ff0f7546237f155f250355811ac50bc212d4b12e600b0c09f84301f069bd",
+      "lod0": {
+        "vertices": 57716,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 40692,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 67.97,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 21,
+        "clothParts": 2,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_prem_astral_vellum_scriptorium_shop",
+      "modulePath": "src/content/packs/premises/r18_c1_prem_astral_vellum_scriptorium_shop.js",
+      "bytes": 23533,
+      "sha256": "462fc3b5ae7158429dfefe2f4b269334d58349f65fb03216b17c80b1eb650409",
+      "lod0": {
+        "vertices": 89480,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 45960,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 90.48,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "door",
+          "station",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 10,
+        "clothParts": 2,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_guild_carpenter_sawmill_yard",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/r18_c6_guild_carpenter_sawmill_yard.js",
+      "bytes": 31672,
+      "sha256": "79da5a818c4497f420e9657ed5ae97b68ac2f387f64c578ca1cc61d2417fec85",
+      "lod0": {
+        "vertices": 103768,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 72144,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 98.59,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "control",
+          "door",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 11,
+        "clothParts": 1,
+        "kineticParts": 3
+      },
+      "errors": [],
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon04"
+    }
+  ]
+}

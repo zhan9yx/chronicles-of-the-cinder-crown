@@ -25,6 +25,14 @@ import {
   CULINARY_VOXEL_SIZE_M,
   buildCulinaryVisualHandle,
 } from './voxelCulinaryMesher.js';
+import { applyPhase2Pack } from '../phase2Wire.js';
+import * as _p2Mod0 from './cul_p2_greyharbor_seafood_paella_pan.js';
+import * as _p2Mod1 from './cul_p2_morningstar_truffle_pheasant.js';
+import * as _p2Mod2 from './cul_p2_steppe_roast_lamb_kumis_tray.js';
+import * as _p2Mod3 from './cul_p2_deshelled_armor_abalone_tray.js';
+import * as _p2Mod4 from './cul_p2_roast_cockatrice_herbed_leg.js';
+import * as _p2Mod5 from './cul_p2_campfire_rack_grilled_trout_skewers.js';
+import * as _p2Mod6 from './cul_p2_silver_platter_herb_roast_goose.js';
 
 export const NINE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -1154,7 +1162,7 @@ export const CULINARY_ENTRIES = Object.freeze(
   [...CULINARY_SPECS, ...C5_CULINARY_SPECS].map((spec) => masterEntry(createCulinaryEntry(spec)))
 );
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c2_culinary_tableware_feasts',
   packVersion: '1.0.0',
@@ -1184,6 +1192,17 @@ export const pack = Object.freeze({
   },
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c2_dish_feast_greyharbor_seafood_paella_pan: Object.freeze({ mod: _p2Mod0, vs: 0.006, span: Object.freeze([70, 26, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.21, y: 0.0, z: -0.171 }), max: Object.freeze({ x: 0.21, y: 0.12, z: 0.171 }) }) }),
+  c2_dish_feast_morningstar_truffle_pheasant: Object.freeze({ mod: _p2Mod1, vs: 0.006, span: Object.freeze([74, 32, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.222, y: 0.0, z: -0.141 }), max: Object.freeze({ x: 0.222, y: 0.144, z: 0.141 }) }) }),
+  c2_dish_feast_steppe_roast_lamb_kumis_tray: Object.freeze({ mod: _p2Mod2, vs: 0.006, span: Object.freeze([80, 36, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -0.234, y: 0.0, z: -0.156 }), max: Object.freeze({ x: 0.234, y: 0.192, z: 0.156 }) }) }),
+  c2_dish_ing_deshelled_armor_abalone_tray: Object.freeze({ mod: _p2Mod3, vs: 0.006, span: Object.freeze([64, 22, 50]), bounds: Object.freeze({ min: Object.freeze({ x: -0.186, y: 0.0, z: -0.144 }), max: Object.freeze({ x: 0.186, y: 0.09, z: 0.144 }) }) }),
+  c2_dish_platter_roast_cockatrice_herbed_leg: Object.freeze({ mod: _p2Mod4, vs: 0.006, span: Object.freeze([70, 28, 50]), bounds: Object.freeze({ min: Object.freeze({ x: -0.207, y: 0.0, z: -0.135 }), max: Object.freeze({ x: 0.207, y: 0.126, z: 0.135 }) }) }),
+  c5_cul_campfire_rack_grilled_trout_skewers: Object.freeze({ mod: _p2Mod5, vs: 0.008, span: Object.freeze([76, 60, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.284, y: 0.0, z: -0.164 }), max: Object.freeze({ x: 0.284, y: 0.456, z: 0.164 }) }) }),
+  c5_cul_silver_platter_herb_roast_goose: Object.freeze({ mod: _p2Mod6, vs: 0.006, span: Object.freeze([80, 36, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.237, y: 0.0, z: -0.153 }), max: Object.freeze({ x: 0.237, y: 0.162, z: 0.153 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;
 

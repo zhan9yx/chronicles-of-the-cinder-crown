@@ -1,0 +1,151 @@
+{
+  "wave": "P2R10",
+  "status": "PASS",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c1_rural_ironthorn_larch_snowroof_cabin",
+      "modulePath": "src/content/packs/buildings_rural/r18_c1_rural_ironthorn_larch_snowroof_cabin.js",
+      "bytes": 35953,
+      "sha256": "7d8c97e2b4f06a4d95eb1d88d1d1881af9aef61ae8b30042e7468aa0388b697e",
+      "lod0": {
+        "vertices": 122328,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 60512,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 119.7,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 13,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_rural_orchard_cider_courtyard_homestead",
+      "modulePath": "src/content/packs/buildings_rural/r18_c1_rural_orchard_cider_courtyard_homestead.js",
+      "bytes": 34302,
+      "sha256": "3301b6fc5ca01e3e89fb2b54fd87b202c38dacfcb7c74596ce4dfb6c0cfe4225",
+      "lod0": {
+        "vertices": 64356,
+        "draws": 9,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 38772,
+        "draws": 9,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 117.24,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 15,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_rural_windmill_granary_l_farmstead",
+      "modulePath": "src/content/packs/buildings_rural/r18_c1_rural_windmill_granary_l_farmstead.js",
+      "bytes": 37969,
+      "sha256": "dada4c82fedde1d922871f5247b0cd79ce8bc78613ac2144d1a74ba0e704affc",
+      "lod0": {
+        "vertices": 175696,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 81112,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 150.08,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "control",
+          "door",
+          "text",
+          "station"
+        ]
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 2,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_guild_lord_council_chamber",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/r18_c6_guild_lord_council_chamber.js",
+      "bytes": 36843,
+      "sha256": "afe6cdfcf0ecfb3e27cad883761fe3bdcecaf1f568ca3571ea8a216b3501ffe4",
+      "lod0": {
+        "vertices": 123728,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 77168,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 165.73,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "control",
+          "door",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 24,
+        "clothParts": 3,
+        "kineticParts": 3
+      },
+      "errors": [],
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon04"
+    }
+  ]
+}

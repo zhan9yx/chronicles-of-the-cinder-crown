@@ -1,0 +1,70 @@
+{
+  "wave": "P2C04",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c6_feast_cinnamon_apple_lattice_pie",
+      "status": "PASS",
+      "lod0V": 27940,
+      "lod1V": 5432,
+      "draws": 2,
+      "colors": 164,
+      "minY": 0,
+      "size": [
+        0.282,
+        0.09,
+        0.27
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c6_feast_crab_roe_baked_rice_crock",
+      "status": "PASS",
+      "lod0V": 27348,
+      "lod1V": 6692,
+      "draws": 2,
+      "colors": 260,
+      "minY": 0,
+      "size": [
+        0.258,
+        0.138,
+        0.258
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c6_feast_crag_lizard_ragu_pasta",
+      "status": "PASS",
+      "lod0V": 24552,
+      "lod1V": 6152,
+      "draws": 2,
+      "colors": 60,
+      "minY": 0,
+      "size": [
+        0.306,
+        0.084,
+        0.306
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c6_feast_cream_wild_mushroom_soup",
+      "status": "PASS",
+      "lod0V": 18168,
+      "lod1V": 4708,
+      "draws": 1,
+      "colors": 198,
+      "minY": 0,
+      "size": [
+        0.264,
+        0.102,
+        0.264
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,502 @@
+/**
+ * @file src/content/packs/fauna/ranch_livestock_pets_and_coops/b6_p2_red_comb_barred_hen.js
+ * S5 Phase 2 (Wave P2F19 / Seat neon02) standalone V3.2 ranch livestock module:
+ * `c8_rnch_red_comb_barred_hen` (pack_c8_ranch_livestock_pets_and_coops).
+ *
+ * Ranch red-comb barred Plymouth Rock hen V3.2 sculpt:
+ * - Mandatory 4-segment folded wings (`wing_{L,R}_{shoulder,inner,wrist,tip}`)
+ *   with crisp charcoal-and-white transverse barred plumage.
+ * - Plump rounded barred body, proud upright barred tail fan (`tail_0`),
+ *   bright crimson serrated comb crowning the head, twin crimson wattles
+ *   beneath the jaw, bright amber eyes, and articulated golden pecking beak
+ *   via `oralSculpt` (`oral: mouth.meta`).
+ * - Fluffy drumsticks, scaled yellow shanks, and 3-toed yellow scratching feet
+ *   (`foot_L`, `foot_R`) grounded flat at `y = 0`.
+ * - Calibrated `motionFit` (`preset: 'humanoid'`, L/R foot contacts), dual
+ *   LOD (`LOD0` / `LOD1`), and full pecking/foraging/flutter animations.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ITEM_ID = 'c8_rnch_red_comb_barred_hen';
+export const PACK_ID = 'pack_c8_ranch_livestock_pets_and_coops';
+export const VOXEL_SIZE_M = 0.010;
+
+export const motionProfile = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'graze',
+  strideHz: 2.35,
+  wingAsymmetry: 0.08,
+  glideRatio: 0.14,
+  wingLag: 0.48,
+  breathHz: 0.46,
+  breath: 0.005,
+  sway: 0.052,
+  counter: 0.072,
+  curiosity: 0.26,
+  tailLag: 0.34,
+  crestLag: 0.22,
+  windup: 0.38,
+  strike: 0.18,
+  recovery: 0.40,
+});
+
+export const availableActions = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'graze',
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'land',
+  'attack',
+  'special',
+  'backstep',
+  'hit_flinch',
+  'sleep',
+  'death',
+]);
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+// Yellow scratching foot pivots sit at y = 3 voxels (0.030m); 3 toes rest flat at y = 0.
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE_M, 1 * VOXEL_SIZE_M]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE_M, 1 * VOXEL_SIZE_M]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([]),
+});
+
+const PALETTE = Object.freeze({
+  barCharcoal: 0x26292e,
+  barSlate: 0x3e444d,
+  barWhite: 0xe6e8ec,
+  barSilver: 0xc2c8d1,
+  combRed: 0xc9242b,
+  combHi: 0xe33940,
+  combDeep: 0x94161c,
+  beakGold: 0xe0a82e,
+  beakTip: 0xb37e1c,
+  eyeDark: 0x151210,
+  eyeAmber: 0xd97d1c,
+  legYellow: 0xe3b136,
+  legShade: 0xbd8d22,
+  clawHorn: 0x8f7a5a,
+  gum: 0xc4726e,
+  palate: 0xd68682,
+  tongue: 0xe39692,
+});
+
+function barPattern(x, y, z) {
+  // Crisp Plymouth Rock charcoal-and-white transverse feather barring
+  const stripe = Math.floor(z * 0.72 + y * 0.48 + Math.abs(x) * 0.18) & 3;
+  if (stripe === 0) return PALETTE.barWhite;
+  if (stripe === 1) return PALETTE.barCharcoal;
+  if (stripe === 2) return PALETTE.barSilver;
+  return PALETTE.barSlate;
+}
+
+// Plump rounded laying hen body (-Z fluffy rump to +Z full breast).
+const trunkProfile = axialProfile([
+  [-16, 17.6, 3.8, 3.6],
+  [-12, 18.0, 7.6, 7.0],
+  [-5, 18.0, 10.2, 9.2],
+  [2, 18.6, 10.6, 9.6],
+  [9, 20.0, 9.4, 8.8],
+  [14, 21.8, 7.0, 6.8],
+  [17, 23.6, 4.8, 4.8],
+]);
+
+// Upright hen neck with generous rear margin for loftSocketPlug.
+const neckProfile = axialProfile([
+  [4, 20.4, 5.8, 5.6],
+  [9, 22.8, 5.2, 5.2],
+  [13, 26.2, 4.6, 4.6],
+  [15, 29.8, 4.1, 4.1],
+  [16, 32.8, 4.0, 4.0],
+]);
+
+// Compact hen head tapering into a sturdy golden pecking beak (+Z).
+const headProfile = axialProfile([
+  [7, 31.8, 4.2, 4.2],
+  [11, 33.0, 4.6, 4.5],
+  [15, 33.6, 4.8, 4.6],
+  [18, 33.0, 3.8, 3.6],
+  [21, 32.2, 2.2, 2.2],
+  [24, 31.8, 1.4, 1.5],
+  [26, 31.5, 0.9, 1.0],
+]);
+
+function shadeHenBody(x, y, z, v) {
+  if (v < -0.62) return (Math.floor(z * 0.7) & 1) === 0 ? PALETTE.barSilver : PALETTE.barSlate;
+  return barPattern(x, y, z);
+}
+
+function shadeHenHead(x, y, z) {
+  if (z >= 20) {
+    return z >= 25 ? PALETTE.beakTip : PALETTE.beakGold;
+  }
+  return barPattern(x, y, z);
+}
+
+function sculptFourFoldHenWing(part, s) {
+  const tag = s < 0 ? 'L' : 'R';
+  const shoulder = `wing_${tag}_shoulder`;
+  const inner = `wing_${tag}_inner`;
+  const wrist = `wing_${tag}_wrist`;
+  const tip = `wing_${tag}_tip`;
+
+  // 1. Wing Shoulder (parented to torso, plump barred shoulder)
+  const shXLo = s < 0 ? -13 : 6;
+  const shXHi = s < 0 ? -6 : 13;
+  part(shoulder, 'torso', [s * 9, 20, 4], [shXLo, 14, -1], [shXHi, 25, 9], (draw) => {
+    for (let z = 0; z <= 8; z++) {
+      for (let y = 16; y <= 23; y++) {
+        const arch = Math.max(0, 1.4 - Math.abs(y - 19.5) * 0.28);
+        const xOut = s * Math.round(9.4 + arch);
+        draw.point(xOut, y, z, barPattern(xOut, y, z));
+        draw.point(xOut - s, y, z, PALETTE.barSlate);
+      }
+    }
+  });
+
+  // 2. Wing Inner (rounded barred covert plumage)
+  const inXLo = s < 0 ? -14 : 7;
+  const inXHi = s < 0 ? -7 : 14;
+  part(inner, shoulder, [s * 10, 19, 0], [inXLo, 13, -9], [inXHi, 25, 2], (draw) => {
+    for (let z = -8; z <= 1; z++) {
+      for (let y = 15; y <= 23; y++) {
+        const arch = Math.max(0, 1.4 - Math.abs(y - 19) * 0.26);
+        const xOut = s * Math.round(9.8 + arch);
+        draw.point(xOut, y, z, barPattern(xOut, y, z));
+        draw.point(xOut - s, y, z, PALETTE.barCharcoal);
+      }
+    }
+  });
+
+  // 3. Wing Wrist (tapering barred secondary feathers curving toward rump)
+  const wrXLo = s < 0 ? -12 : 5;
+  const wrXHi = s < 0 ? -5 : 12;
+  part(wrist, inner, [s * 9, 18, -8], [wrXLo, 13, -15], [wrXHi, 22, -6], (draw) => {
+    for (let z = -14; z <= -7; z++) {
+      const t = (-7 - z) / 7;
+      const yMin = Math.round(14 + t * 2);
+      const yMax = Math.round(21 - t * 1.5);
+      const xOut = s * Math.round(9.2 - t * 2.0);
+      for (let y = yMin; y <= yMax; y++) {
+        draw.point(xOut, y, z, barPattern(xOut, y, z));
+        draw.point(xOut - s, y, z, PALETTE.barCharcoal);
+      }
+    }
+  });
+
+  // 4. Wing Tip (short rounded barred primary tips tucked cleanly by the tail base)
+  const tpXLo = s < 0 ? -9 : 3;
+  const tpXHi = s < 0 ? -3 : 9;
+  part(tip, wrist, [s * 7, 18, -14], [tpXLo, 15, -19], [tpXHi, 21, -12], (draw) => {
+    draw.rod(
+      [
+        [s * 7.2, 18.2, -13.5, 1.8],
+        [s * 5.8, 18.6, -16.2, 1.4],
+        [s * 4.4, 19.0, -18.2, 1.0],
+      ],
+      PALETTE.barCharcoal,
+    );
+  });
+}
+
+function sculptScratchingFoot(draw, cx, cz) {
+  // Ankle at y = 3 descending cleanly into 3-toed yellow scratching foot flat at y = 0
+  draw.rod(
+    [
+      [cx, 3.6, cz, 1.2],
+      [cx, 1.0, cz + 0.4, 1.2],
+    ],
+    PALETTE.legYellow,
+  );
+  // Three splayed yellow scratching toes resting flat at y = 0
+  for (const [dxEnd, dzEnd] of [[-2, 4], [0, 5], [2, 4]]) {
+    for (let k = 0; k <= 4; k++) {
+      const t = k / 4;
+      const px = Math.round(cx + dxEnd * t);
+      const pz = Math.round(cz + dzEnd * t);
+      draw.point(px, 0, pz, k === 4 ? PALETTE.clawHorn : PALETTE.legYellow);
+    }
+  }
+  // Rear hallux toe
+  draw.point(cx, 0, cz - 1, PALETTE.legShade);
+  draw.point(cx, 0, cz - 2, PALETTE.legYellow);
+  draw.point(cx, 0, cz - 3, PALETTE.clawHorn);
+}
+
+export function buildVisual(ctx = {}) {
+  const hinge = [0, 32, 20];
+  const mouth = oralSculpt(headProfile, {
+    hinge,
+    lip: (z) => Math.round(31.8 - Math.max(0, z - 20) * 0.08),
+    tip: 25,
+    baleen: false,
+    skin: shadeHenHead,
+    gum: PALETTE.gum,
+    palate: PALETTE.palate,
+    tongue: PALETTE.tongue,
+  });
+
+  const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
+    oral: mouth.meta,
+    lodStep: 2,
+    motionProfile,
+    motionFit,
+    availableActions,
+  });
+  const part = sculptor(model);
+
+  // 1. Fluffy Barred Rear / Pelvis
+  part('pelvis', 'root', [0, 18, -6], [-12, 9, -18], [12, 29, 4], (draw) => {
+    draw.loft(trunkProfile, -16, 2, shadeHenBody);
+  });
+
+  // 2. Plump Barred Plymouth Rock Torso
+  const torsoPlug = loftSocketPlug(trunkProfile, -2, -1, 0.26, 2);
+  part('torso', 'pelvis', [0, 19, -2], [-12, 9, -9], [12, 31, 19], (draw) => {
+    draw.loft(trunkProfile, -2, 17, shadeHenBody);
+    torsoPlug.draw(draw.loft, PALETTE.barSlate);
+  });
+
+  // 3. Full Upright Barred Hen Tail Fan (`tail_0`)
+  part('tail_0', 'pelvis', [0, 21, -15], [-6, 17, -26], [6, 36, -13], (draw) => {
+    for (let k = 0; k <= 12; k++) {
+      const t = k / 12;
+      const zMid = Math.round(-15 - t * 8.5);
+      const yMid = Math.round(21 + t * 12.5);
+      const halfW = Math.round(2.0 + t * 2.4);
+      for (let x = -halfW; x <= halfW; x++) {
+        const yOff = Math.round(Math.abs(x) * 0.35);
+        draw.point(x, yMid - yOff, zMid, barPattern(x, yMid, zMid));
+        draw.point(x, yMid - yOff, zMid + 1, barPattern(x, yMid, zMid + 1));
+      }
+    }
+  });
+
+  // 4. Lower Neck (`neck_0`, barred hackle feathers)
+  const neck0Plug = loftSocketPlug(neckProfile, 11, -1, 0.36, 2);
+  part('neck_0', 'torso', [0, 23, 11], [-7, 17, 5], [7, 32, 18], (draw) => {
+    draw.loft(neckProfile, 9, 15, shadeHenBody);
+    neck0Plug.draw(draw.loft, PALETTE.barSlate);
+  });
+
+  // 5. Upper Neck (`neck_1`)
+  const neck1Plug = loftSocketPlug(neckProfile, 14, -1, 0.36, 2);
+  part('neck_1', 'neck_0', [0, 29, 14], [-6, 24, 9], [6, 37, 20], (draw) => {
+    draw.loft(neckProfile, 13, 16, shadeHenBody);
+    neck1Plug.draw(draw.loft, PALETTE.barCharcoal);
+  });
+
+  // 6. Barred Hen Head + Bright Crimson Serrated Comb + Golden Upper Beak + Amber Eyes
+  const headPlug = loftSocketPlug(headProfile, 14, -1, 0.40, 2);
+  part('head', 'neck_1', [0, 33, 14], [-6, 28, 9], [6, 44, 28], (draw) => {
+    draw.loft(headProfile, 11, 26, mouth.upper);
+    headPlug.draw(draw.loft, PALETTE.barSlate);
+    // Iconic bright crimson 5-point serrated comb crowning the head
+    const combPoints = [
+      [11, 39], [13, 41], [15, 42], [17, 41], [19, 39],
+    ];
+    for (let z = 11; z <= 19; z++) {
+      for (let y = 37; y <= 38; y++) {
+        draw.point(0, y, z, PALETTE.combRed);
+      }
+    }
+    for (const [cz, cy] of combPoints) {
+      for (let y = 39; y <= cy; y++) {
+        draw.point(0, y, cz, y === cy ? PALETTE.combHi : PALETTE.combRed);
+      }
+    }
+    // Bright amber eyes and small crimson cheek earlobes
+    for (const s of [-1, 1]) {
+      draw.point(s * 4, 34, 16, PALETTE.eyeDark);
+      draw.point(s * 4, 34, 17, PALETTE.eyeDark);
+      draw.point(s * 4, 35, 16, PALETTE.eyeAmber);
+      draw.point(s * 4, 32, 15, PALETTE.combRed);
+    }
+  });
+
+  // 7. Articulated Lower Pecking Beak (`jaw`) + Twin Hanging Crimson Wattles
+  part('jaw', 'head', hinge, [-4, 26, 17], [4, 33, 27], (draw) => {
+    mouth.condyle({ rod: draw.rod });
+    draw.loft(headProfile, 19, 25, mouth.lower);
+    // Twin pendulous crimson wattles hanging neatly beneath the throat/chin
+    for (const s of [-1, 1]) {
+      draw.point(s * 2, 30, 19, PALETTE.combRed);
+      draw.point(s * 2, 29, 19, PALETTE.combRed);
+      draw.point(s * 2, 28, 19, PALETTE.combDeep);
+      draw.point(s * 2, 29, 20, PALETTE.combHi);
+    }
+  });
+
+  // 8-15. Mandatory 4-Segment Folded Wings on Left and Right Sides
+  sculptFourFoldHenWing(part, -1);
+  sculptFourFoldHenWing(part, 1);
+
+  // 16-21. Fluffy Barred Drumsticks, Yellow Shanks, and 3-Toed Scratching Feet
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    const cx = s * 4;
+    const hipZ = -1;
+    const kneeZ = -3;
+    const footZ = 0;
+    const upperName = `leg_${tag}_upper`;
+    const lowerName = `leg_${tag}_lower`;
+    const footName = `foot_${tag}`;
+
+    part(upperName, 'pelvis', [cx, 13, hipZ], [cx - 4, 7, kneeZ - 2], [cx + 4, 17, hipZ + 3], (draw) => {
+      draw.rod(
+        [
+          [cx, 15.0, hipZ, 3.0],
+          [cx, 11.4, hipZ - 1.0, 2.3],
+          [cx, 8.6, kneeZ, 1.6],
+        ],
+        PALETTE.barSlate,
+      );
+    });
+
+    // Scaled yellow shank slopes forward cleanly above ankle y >= 4
+    part(lowerName, upperName, [cx, 8, kneeZ], [cx - 3, 4, kneeZ - 2], [cx + 3, 10, footZ + 3], (draw) => {
+      draw.rod(
+        [
+          [cx, 8.8, kneeZ, 1.2],
+          [cx, 6.4, (kneeZ + footZ) * 0.5, 1.1],
+          [cx, 4.6, footZ - 0.5, 1.1],
+        ],
+        PALETTE.legYellow,
+      );
+    });
+
+    part(footName, lowerName, [cx, 3, footZ], [cx - 3, 0, footZ - 4], [cx + 3, 5, footZ + 6], (draw) => {
+      sculptScratchingFoot(draw, cx, footZ);
+    });
+  }
+
+  const handle = model.complete();
+  handle.availableActions = availableActions;
+  handle.groundOffsetY = 0;
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.14, y: 0, z: -0.26 }),
+  max: Object.freeze({ x: 0.14, y: 0.44, z: 0.27 }),
+});
+
+const DEFAULT_COLLIDER = Object.freeze({
+  type: 'capsule',
+  radius: 0.16,
+  height: 0.44,
+  center: Object.freeze({ x: 0, y: 0.22, z: 0 }),
+});
+
+export function createInstance() {
+  return new NaturalFaunaSizeTierArchetypeBase({
+    id: ITEM_ID,
+    name: '红冠芦花鸡',
+    nameEn: 'Red-Comb Barred Hen',
+    lore: '圆润健壮的农家红冠芦花母鸡，黑白相间芦花横纹羽衣层叠分明，鲜红锯齿肉冠与下垂肉髯醒目挺拔，常以三趾黄爪刨土觅食碎粟与草籽。',
+    icon: `icon_${ITEM_ID}`,
+    tags: ['fauna', 'small_fauna', 'terrestrial', 'poultry', 'hen', 'ranch', 'livestock'],
+    rigCategory: 'avian',
+    sizeTier: 'small_fauna',
+    bodySizeM: 0.46,
+    voxelSize: VOXEL_SIZE_M,
+    habitatMedium: 'terrestrial',
+    dietType: 'omnivore',
+    enforcePlainNaming: true,
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  id: ITEM_ID,
+  i18nKey: `pack.ranch.${ITEM_ID}.name`,
+  i18nLoreKey: `pack.ranch.${ITEM_ID}.lore`,
+  name: '红冠芦花鸡',
+  nameEn: 'Red-Comb Barred Hen',
+  lore: '圆润健壮的农家红冠芦花母鸡，黑白相间芦花横纹羽衣层叠分明，鲜红锯齿肉冠与下垂肉髯醒目挺拔，常以三趾黄爪刨土觅食碎粟与草籽。',
+  category: 'fauna',
+  subCategory: 'poultry',
+  domain: 'fauna',
+  baseClass: 'NaturalFaunaSizeTierArchetypeBase',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'fauna',
+    'small_fauna',
+    'terrestrial',
+    'poultry',
+    'hen',
+    'ranch',
+    'livestock',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: Object.freeze([DEFAULT_COLLIDER]),
+  motionProfile,
+  motionFit,
+  availableActions,
+  creatureMeta: Object.freeze({
+    rigCategory: 'avian',
+    sizeTier: 'small_fauna',
+    bodySizeM: 0.46,
+    withersHeightM: 0.42,
+    shoulderHeightM: 0.42,
+    voxelSizeMeters: VOXEL_SIZE_M,
+    plainNamingVerified: true,
+    animateStates: availableActions,
+  }),
+  createInstance,
+  buildVisual,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

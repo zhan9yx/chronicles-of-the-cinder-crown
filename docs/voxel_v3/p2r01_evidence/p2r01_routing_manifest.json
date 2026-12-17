@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2R01",
+  "generatedAt": "2026-12-17T02:02:56.130Z",
+  "entries": [
+    {
+      "id": "c1_civic_dawn_crown_twin_belfry_sanctuary",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/r18_c1_civic_dawn_crown_twin_belfry_sanctuary.js",
+      "bytes": 35426,
+      "sha256": "cf9fc3e8802dea279043aada840acacd622fb70c0cf01ce49a50ae2c0d43b61c"
+    },
+    {
+      "id": "c9_fpt_octagonal_auction_hall",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_octagonal_auction_hall.js",
+      "bytes": 36619,
+      "sha256": "b8ea87920582b3c308fcd1a2046caef7951f2a0f277a1945b568ccef32fe2ee1"
+    },
+    {
+      "id": "c1_civic_emeraldbough_conservatory_herbarium",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_civic/r18_c1_civic_emeraldbough_conservatory_herbarium.js",
+      "bytes": 28196,
+      "sha256": "f721c6eabf0e43f5ae890ca01d59710f2e39dc8bdba7b1718a2918ebb443dae8"
+    },
+    {
+      "id": "c1_civic_greyharbor_gantry_drydock_shipyard",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/r18_c1_civic_greyharbor_gantry_drydock_shipyard.js",
+      "bytes": 28099,
+      "sha256": "65563bcd820bd90d39c64d26197a1c58213f33e9ba5ba6da8896f89e3f026cea"
+    }
+  ]
+}

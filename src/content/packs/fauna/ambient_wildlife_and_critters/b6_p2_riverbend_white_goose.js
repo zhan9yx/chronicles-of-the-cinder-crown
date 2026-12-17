@@ -1,0 +1,558 @@
+/**
+ * @file src/content/packs/fauna/ambient_wildlife_and_critters/b6_p2_riverbend_white_goose.js
+ * S5 Phase 2 (Wave P2F22 / Seat neon02) standalone V3.2 ambient fauna module:
+ * `c10_amb_riverbend_white_goose` (pack_c10_ambient_wildlife_and_critters).
+ *
+ * Riverbend white goose V3.2 sculpt:
+ * - Mandatory 4-segment folded wings (`wing_{L,R}_{shoulder,inner,wrist,tip}`)
+ *   with snow-white layered plumage and subtle cream-grey covert shading.
+ * - Broad buoyant waterfowl torso, long graceful S-arched neck (`neck_0`, `neck_1`),
+ *   distinctive frontal orange-amber bill knob, and bright orange goose bill with
+ *   pale serrated tomia articulated via `oralSculpt` (`oral: mouth.meta`).
+ * - Crisp upturned white tail feathers (`tail_0`) and broad webbed orange feet
+ *   (`foot_L`, `foot_R`) grounded flat at `y = 0`.
+ * - Calibrated `motionFit` (`preset: 'humanoid'`, L/R webbed foot contacts),
+ *   dual LOD (`LOD0` / `LOD1`), and full amphibious wading, swimming, grazing,
+ *   honking, and flight animations.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ITEM_ID = 'c10_amb_riverbend_white_goose';
+export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
+export const VOXEL_SIZE_M = 0.015;
+
+export const motionProfile = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'preen',
+  strideHz: 1.85,
+  wingAsymmetry: 0.05,
+  glideRatio: 0.42,
+  wingLag: 0.54,
+  breathHz: 0.42,
+  breath: 0.005,
+  sway: 0.055,
+  counter: 0.072,
+  curiosity: 0.28,
+  tailLag: 0.30,
+  crestLag: 0.14,
+  windup: 0.42,
+  strike: 0.20,
+  recovery: 0.42,
+});
+
+export const availableActions = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'swim',
+  'dive',
+  'surface',
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'land',
+  'graze',
+  'roar',
+  'attack',
+  'special',
+  'backstep',
+  'hit_flinch',
+  'sleep',
+  'death',
+]);
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+// Webbed orange foot pivots sit at y = 3 voxels (0.045m); webs rest flat at y = 0.
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE_M, 1 * VOXEL_SIZE_M]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE_M, 1 * VOXEL_SIZE_M]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([]),
+});
+
+const PALETTE = Object.freeze({
+  snowWhite: 0xfcfcf9,
+  creamWhite: 0xf4f1e8,
+  wingCream: 0xe6e2d8,
+  wingShadow: 0xd1ccc0,
+  bellyShade: 0xdad7ce,
+  tailBright: 0xfafaf6,
+  billOrange: 0xea741c,
+  billHighlight: 0xf7942e,
+  billKnob: 0xd95f14,
+  billSerration: 0xf2cfa6,
+  billNail: 0xb85614,
+  eyeBlueDark: 0x1a2636,
+  eyeRing: 0xe38a3b,
+  footOrange: 0xe46d1e,
+  footWeb: 0xf08532,
+  footShade: 0xb85214,
+  clawPale: 0xd9c8b4,
+  gum: 0xd67c6a,
+  palate: 0xe39484,
+  tongue: 0xeb9e90,
+});
+
+function featherHash(x, y, z) {
+  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+// Broad buoyant riverbend goose torso (-Z upturned rump to +Z proud chest).
+const trunkProfile = axialProfile([
+  [-18, 17.8, 3.0, 2.8],
+  [-14, 17.0, 6.2, 5.4],
+  [-7, 16.4, 8.8, 7.6],
+  [0, 16.8, 9.4, 8.2],
+  [7, 17.8, 8.6, 7.8],
+  [12, 19.6, 6.4, 6.0],
+  [16, 21.8, 4.4, 4.4],
+]);
+
+// Long graceful S-arched goose neck with generous rear margin for loftSocketPlug.
+const neckProfile = axialProfile([
+  [4, 18.8, 4.6, 4.5],
+  [9, 20.6, 4.2, 4.2],
+  [13, 24.4, 3.6, 3.6],
+  [15, 29.0, 3.3, 3.3],
+  [16, 33.6, 3.2, 3.2],
+  [17, 37.8, 3.3, 3.3],
+]);
+
+// Sculpted goose head with prominent orange bill knob & broad flat serrated bill (+Z).
+const headProfile = axialProfile([
+  [8, 36.6, 3.4, 3.4],
+  [13, 37.8, 3.9, 3.8],
+  [17, 38.4, 4.1, 3.9],
+  [20, 38.0, 3.3, 3.2],
+  [22, 37.4, 2.7, 2.5],
+  [25, 36.8, 2.5, 2.1],
+  [28, 36.4, 2.2, 1.8],
+  [30, 36.2, 1.6, 1.4],
+]);
+
+function shadeGooseBody(x, y, z, v, u) {
+  const n = featherHash(x + 13, y + 23, z + 37);
+  if (v > 0.42 && Math.abs(u) < 0.65) return PALETTE.snowWhite;
+  if (v < -0.52) return n > 0.50 ? PALETTE.wingCream : PALETTE.bellyShade;
+  if (v < -0.18) return n > 0.50 ? PALETTE.creamWhite : PALETTE.wingCream;
+  return n > 0.52 ? PALETTE.snowWhite : PALETTE.creamWhite;
+}
+
+function shadeGooseNeck(x, y, z, v) {
+  const n = featherHash(x + 5, y + 17, z + 29);
+  if (v > 0.35) return PALETTE.snowWhite;
+  return n > 0.45 ? PALETTE.creamWhite : PALETTE.wingCream;
+}
+
+function shadeGooseHead(x, y, z, v, u) {
+  // Bright orange goose bill with pale serrations along tomia and darker nail at tip
+  if (z >= 29) return PALETTE.billNail;
+  if (z >= 22) {
+    // Subtle pale serration edge along lower lip of upper bill
+    if (v <= -0.15 && z >= 23 && z <= 28 && z % 2 === 1 && Math.abs(u) > 0.55) {
+      return PALETTE.billSerration;
+    }
+    if (v > 0.35) return PALETTE.billHighlight;
+    return PALETTE.billOrange;
+  }
+  // Frontal knob base transition
+  if (z >= 20 && v > 0.15 && Math.abs(u) < 0.60) return PALETTE.billKnob;
+  if (v > 0.30) return PALETTE.snowWhite;
+  return v < -0.25 ? PALETTE.wingCream : PALETTE.creamWhite;
+}
+
+function sculptFourFoldGooseWing(part, s) {
+  const tag = s < 0 ? 'L' : 'R';
+  const shoulder = `wing_${tag}_shoulder`;
+  const inner = `wing_${tag}_inner`;
+  const wrist = `wing_${tag}_wrist`;
+  const tip = `wing_${tag}_tip`;
+
+  // 1. Wing Shoulder (parented to torso, broad snow-white covert arch)
+  const shXLo = s < 0 ? -13 : 4;
+  const shXHi = s < 0 ? -4 : 13;
+  part(shoulder, 'torso', [s * 8, 18, 4], [shXLo, 14, -2], [shXHi, 23, 10], (draw) => {
+    for (let z = -1; z <= 9; z++) {
+      for (let y = 15; y <= 21; y++) {
+        const xOut = s * Math.round(9.0 + (y >= 17 && y <= 19 ? 1.0 : 0.2));
+        const col = y >= 20 ? PALETTE.snowWhite : y <= 16 ? PALETTE.wingShadow : PALETTE.creamWhite;
+        draw.point(xOut, y, z, col);
+        draw.point(xOut - s, y, z, PALETTE.wingCream);
+      }
+    }
+    draw.rod(
+      [
+        [s * 8.0, 19.0, 6.8, 1.9],
+        [s * 9.4, 18.2, 3.2, 2.1],
+        [s * 9.2, 17.4, -0.6, 1.8],
+      ],
+      PALETTE.snowWhite,
+    );
+  });
+
+  // 2. Wing Inner (layered snow-white coverts with cream-grey lower edge shadows)
+  const inXLo = s < 0 ? -13 : 5;
+  const inXHi = s < 0 ? -5 : 13;
+  part(inner, shoulder, [s * 9, 17, 0], [inXLo, 12, -11], [inXHi, 22, 2], (draw) => {
+    for (let z = -10; z <= 1; z++) {
+      const yTop = Math.round(20.2 + (z + 4) * 0.10);
+      const yBot = Math.round(13.4 - (z + 4) * 0.08);
+      for (let y = yBot; y <= yTop; y++) {
+        const xOut = s * Math.round(9.4 + (y >= 16 && y <= 19 ? 0.8 : 0));
+        const layeredEdge = y === yBot || (z % 3 === 0 && y < 16);
+        const col = layeredEdge
+          ? PALETTE.wingShadow
+          : y >= yTop - 1
+            ? PALETTE.snowWhite
+            : PALETTE.creamWhite;
+        draw.point(xOut, y, z, col);
+        draw.point(xOut - s, y, z, PALETTE.wingCream);
+      }
+    }
+  });
+
+  // 3. Wing Wrist (secondary remiges sweeping slightly upward toward upturned rump)
+  const wrXLo = s < 0 ? -12 : 4;
+  const wrXHi = s < 0 ? -4 : 12;
+  part(wrist, inner, [s * 8, 17, -10], [wrXLo, 13, -19], [wrXHi, 22, -8], (draw) => {
+    for (let z = -18; z <= -9; z++) {
+      const t = (-9 - z) / 9;
+      const xOut = s * Math.round(9.0 - t * 2.4);
+      const yTop = Math.round(19.6 + t * 0.6);
+      const yBot = Math.round(14.2 + t * 1.4);
+      for (let y = yBot; y <= yTop; y++) {
+        const col = y === yBot ? PALETTE.wingShadow : y >= yTop - 1 ? PALETTE.snowWhite : PALETTE.wingCream;
+        draw.point(xOut, y, z, col);
+        draw.point(xOut - s, y, z, PALETTE.creamWhite);
+      }
+    }
+  });
+
+  // 4. Wing Tip (crossed snow-white primary tips resting cleanly over tail base)
+  const tpXLo = s < 0 ? -8 : 1;
+  const tpXHi = s < 0 ? -1 : 8;
+  part(tip, wrist, [s * 6, 18, -18], [tpXLo, 15, -26], [tpXHi, 22, -16], (draw) => {
+    for (let i = 0; i <= 7; i++) {
+      const z = -18 - i;
+      const xOut = s * Math.max(2, Math.round(6.0 - i * 0.45));
+      const yMid = Math.round(18.0 + i * 0.28);
+      draw.point(xOut, yMid, z, i > 4 ? PALETTE.wingShadow : PALETTE.creamWhite);
+      draw.point(xOut, yMid + 1, z, PALETTE.snowWhite);
+      if (i < 5) draw.point(xOut, yMid - 1, z, PALETTE.wingCream);
+    }
+  });
+}
+
+function sculptUpturnedGooseTail(draw) {
+  // Crisp upturned white tail fan characteristic of domestic/riverbend geese
+  const featherXs = [-4, -2, -1, 0, 1, 2, 4];
+  for (let i = 0; i < featherXs.length; i++) {
+    const endX = featherXs[i];
+    const outer = Math.abs(endX) >= 3;
+    const endZ = outer ? -26 : -28;
+    const endY = outer ? 21.0 : 22.2;
+    draw.rod(
+      [
+        [endX * 0.35, 17.8, -16.0, 1.3],
+        [endX * 0.72, 19.6, -21.5, 1.1],
+        [endX, endY, endZ, 0.90],
+      ],
+      outer ? PALETTE.wingCream : PALETTE.tailBright,
+    );
+    if (!outer) {
+      draw.point(Math.round(endX), Math.round(endY) - 1, endZ + 1, PALETTE.wingShadow);
+    }
+  }
+}
+
+function sculptWebbedOrangeFoot(draw, cx, footZ) {
+  // Orange ankle pad above webbed foot
+  for (let x = cx - 1; x <= cx + 1; x++) {
+    for (let y = 1; y <= 3; y++) {
+      for (let z = footZ - 1; z <= footZ + 1; z++) {
+        draw.point(x, y, z, y === 1 ? PALETTE.footShade : PALETTE.footOrange);
+      }
+    }
+  }
+  // Full triangular webbed orange paddle resting flat at y = 0
+  for (let dz = 1; dz <= 6; dz++) {
+    const halfSpan = Math.min(3, Math.round((dz / 6) * 3.2));
+    for (let dx = -halfSpan; dx <= halfSpan; dx++) {
+      const isToe = dx === 0 || Math.abs(dx) === halfSpan;
+      const isClaw = dz === 6 && isToe;
+      const col = isClaw ? PALETTE.clawPale : isToe ? PALETTE.footOrange : PALETTE.footWeb;
+      draw.point(cx + dx, 0, footZ + dz, col);
+      if (isToe && dz <= 3) draw.point(cx + dx, 1, footZ + dz, PALETTE.footOrange);
+    }
+  }
+  // Rear hallux spur resting flat at y = 0
+  draw.point(cx, 0, footZ - 2, PALETTE.footShade);
+  draw.point(cx, 0, footZ - 3, PALETTE.clawPale);
+}
+
+export function buildVisual(ctx = {}) {
+  const hinge = [0, 37, 21];
+  const mouth = oralSculpt(headProfile, {
+    hinge,
+    lip: (z) => Math.round(36.7 - Math.max(0, z - 21) * 0.08),
+    tip: 30,
+    baleen: false,
+    skin: shadeGooseHead,
+    gum: PALETTE.gum,
+    palate: PALETTE.palate,
+    tongue: PALETTE.tongue,
+  });
+
+  const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
+    oral: mouth.meta,
+    lodStep: 2,
+    motionProfile,
+    motionFit,
+    availableActions,
+  });
+
+  const part = sculptor(model);
+
+  // 1. Pelvis / Buoyant Rear Rump (parented to root)
+  part('pelvis', 'root', [0, 16, -7], [-11, 8, -19], [11, 25, 3], (draw) => {
+    draw.loft(trunkProfile, -18, 1, shadeGooseBody);
+  });
+
+  // 2. Broad Waterfowl Torso / Breast (parented to pelvis)
+  const torsoPlug = loftSocketPlug(trunkProfile, -3, -1, 0.28, 2);
+  part('torso', 'pelvis', [0, 17, -2], [-11, 8, -10], [11, 27, 18], (draw) => {
+    draw.loft(trunkProfile, -3, 16, shadeGooseBody);
+    torsoPlug.draw(draw.loft, PALETTE.wingShadow);
+  });
+
+  // 3. Crisp Upturned White Tail (`tail_0`)
+  part('tail_0', 'pelvis', [0, 18, -16], [-7, 14, -30], [7, 25, -13], (draw) => {
+    draw.loft(trunkProfile, -18, -14, shadeGooseBody);
+    sculptUpturnedGooseTail(draw);
+  });
+
+  // 4. Lower Long Arched Neck (`neck_0`) with Socket Plug
+  const neck0Plug = loftSocketPlug(neckProfile, 10, -1, 0.34, 2);
+  part('neck_0', 'torso', [0, 21, 11], [-6, 16, 4], [6, 33, 19], (draw) => {
+    draw.loft(neckProfile, 9, 15, shadeGooseNeck);
+    neck0Plug.draw(draw.loft, PALETTE.wingCream);
+  });
+
+  // 5. Upper Long Arched Neck (`neck_1`) with Socket Plug
+  const neck1Plug = loftSocketPlug(neckProfile, 14, -1, 0.32, 2);
+  part('neck_1', 'neck_0', [0, 29, 15], [-5, 25, 9], [5, 40, 21], (draw) => {
+    draw.loft(neckProfile, 13, 17, shadeGooseNeck);
+    neck1Plug.draw(draw.loft, PALETTE.wingCream);
+  });
+
+  // 6. Goose Head (`head`) with Prominent Orange Frontal Knob, Glossy Eyes & Upper Bill
+  const headPlug = loftSocketPlug(headProfile, 14, -1, 0.34, 2);
+  part('head', 'neck_1', [0, 37, 16], [-6, 32, 8], [6, 44, 32], (draw) => {
+    draw.loft(headProfile, 13, 30, mouth.upper);
+    headPlug.draw(draw.loft, PALETTE.wingCream);
+
+    // Signature prominent orange-amber frontal knob (肉瘤) on forehead/bill base
+    draw.rod(
+      [
+        [0, 39.6, 20.5, 1.85],
+        [0, 40.4, 21.8, 1.55],
+        [0, 39.2, 22.8, 1.25],
+      ],
+      PALETTE.billKnob,
+    );
+    draw.point(0, 41, 21, PALETTE.billHighlight);
+    draw.point(0, 41, 22, PALETTE.billHighlight);
+
+    // Alert dark-blue goose eyes with warm orange-gold eye ring
+    for (const s of [-1, 1]) {
+      draw.point(s * 4, 38, 18, PALETTE.eyeBlueDark);
+      draw.point(s * 4, 38, 19, PALETTE.eyeBlueDark);
+      draw.point(s * 4, 39, 18, PALETTE.eyeRing);
+      draw.point(s * 4, 37, 18, PALETTE.eyeRing);
+    }
+  });
+
+  // 7. Articulated Orange Lower Bill (`jaw`) with Condyle Plug & Serrations
+  part('jaw', 'head', hinge, [-4, 33, 19], [4, 38, 31], (draw) => {
+    mouth.condyle({ rod: draw.rod });
+    draw.loft(headProfile, 21, 30, mouth.lower);
+  });
+
+  // 8-15. Mandatory 4-Segment Folded Wings on Left and Right Sides
+  sculptFourFoldGooseWing(part, -1);
+  sculptFourFoldGooseWing(part, 1);
+
+  // 16-21. Feathered Thighs, Sturdy Orange Tarsi & Webbed Feet (grounded at y = 0)
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    const cx = s * 4;
+    const hipZ = -2;
+    const kneeZ = -4;
+    const footZ = 0;
+    const upperName = `leg_${tag}_upper`;
+    const lowerName = `leg_${tag}_lower`;
+    const footName = `foot_${tag}`;
+
+    // Feathered drumstick with natural backward knee bend
+    part(upperName, 'pelvis', [cx, 11, hipZ], [cx - 3, 6, kneeZ - 3], [cx + 3, 15, hipZ + 3], (draw) => {
+      draw.rod(
+        [
+          [cx, 13.0, hipZ, 2.5],
+          [cx, 10.4, hipZ - 1.0, 2.0],
+          [cx, 8.2, kneeZ, 1.4],
+        ],
+        PALETTE.creamWhite,
+      );
+    });
+
+    // Sturdy orange tarsus angling forward above ankle y >= 4
+    part(lowerName, upperName, [cx, 8, kneeZ], [cx - 2, 4, kneeZ - 2], [cx + 2, 10, footZ + 2], (draw) => {
+      draw.rod(
+        [
+          [cx, 8.6, kneeZ, 1.2],
+          [cx, 6.4, (kneeZ + footZ) * 0.5, 1.1],
+          [cx, 4.4, footZ - 0.5, 1.1],
+        ],
+        PALETTE.footOrange,
+      );
+    });
+
+    // Broad webbed orange foot resting flat at y = 0
+    part(footName, lowerName, [cx, 3, footZ], [cx - 4, 0, footZ - 4], [cx + 4, 4, footZ + 8], (draw) => {
+      sculptWebbedOrangeFoot(draw, cx, footZ);
+    });
+  }
+
+  const handle = model.complete();
+  handle.availableActions = availableActions;
+  handle.groundOffsetY = 0;
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.18, y: 0, z: -0.46 }),
+  max: Object.freeze({ x: 0.18, y: 0.66, z: 0.48 }),
+});
+
+const DEFAULT_COLLIDER = Object.freeze({
+  type: 'capsule',
+  radius: 0.22,
+  height: 0.66,
+  center: Object.freeze({ x: 0, y: 0.33, z: 0 }),
+});
+
+export function createInstance() {
+  return new NaturalFaunaSizeTierArchetypeBase({
+    id: ITEM_ID,
+    name: '河湾大白鹅',
+    nameEn: 'Riverbend Orange-Billed White Goose',
+    lore: '昂首阔步巡游在村口河湾草滩与木桥浅岸的大白鹅，雪白层羽微带乳灰翼影，修长弯颈顶着橙黄肉瘤与锯齿橙喙，迈着橙色大蹼掌警戒四周，遇陌生旅人便伸颈高声鸣叫。',
+    icon: `icon_${ITEM_ID}`,
+    tags: [
+      'fauna',
+      'small_fauna',
+      'amphibious',
+      'c10_ambient_wildlife',
+      'plaza_coast_wetland',
+      'white_goose',
+    ],
+    rigCategory: 'avian',
+    sizeTier: 'small_fauna',
+    bodySizeM: 0.78,
+    voxelSize: VOXEL_SIZE_M,
+    habitatMedium: 'amphibious',
+    dietType: 'herbivore',
+    enforcePlainNaming: true,
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  id: ITEM_ID,
+  i18nKey: `pack.ambient.${ITEM_ID}.name`,
+  i18nLoreKey: `pack.ambient.${ITEM_ID}.lore`,
+  name: '河湾大白鹅',
+  nameEn: 'Riverbend Orange-Billed White Goose',
+  lore: '昂首阔步巡游在村口河湾草滩与木桥浅岸的大白鹅，雪白层羽微带乳灰翼影，修长弯颈顶着橙黄肉瘤与锯齿橙喙，迈着橙色大蹼掌警戒四周，遇陌生旅人便伸颈高声鸣叫。',
+  category: 'fauna',
+  subCategory: 'ambient_waterfowl',
+  domain: 'fauna',
+  baseClass: 'NaturalFaunaSizeTierArchetypeBase',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'fauna',
+    'small_fauna',
+    'amphibious',
+    'c10_ambient_wildlife',
+    'plaza_coast_wetland',
+    'white_goose',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: Object.freeze([DEFAULT_COLLIDER]),
+  motionProfile,
+  motionFit,
+  availableActions,
+  creatureMeta: Object.freeze({
+    rigCategory: 'avian',
+    sizeTier: 'small_fauna',
+    bodySizeM: 0.78,
+    withersHeightM: 0.36,
+    shoulderHeightM: 0.36,
+    voxelSizeMeters: VOXEL_SIZE_M,
+    plainNamingVerified: true,
+    animateStates: availableActions,
+  }),
+  createInstance,
+  buildVisual,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

@@ -1,0 +1,550 @@
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import { TameablePetArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c6_mnt_short_leg_hound';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c6_wow_mounts_caravans_companions';
+export const VOXEL_SIZE = 0.01;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack_pounce',
+  'roar',
+  'attack',
+  'special',
+  'prowl',
+  'backstep',
+  'attack_bite',
+  'hit_flinch',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  hearing: 'hound',
+  idle: 'prowl',
+  strideHz: 2.15,
+  sway: 0.036,
+  stanceRoll: 0.022,
+  bob: 0.014,
+  headBob: 0.035,
+  earTwitch: 0.34,
+  jawOpen: 0.38,
+  availableActions: AVAILABLE_ACTIONS,
+});
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'canid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'pet_head',
+      bone: 'head',
+      at: Object.freeze([0, 8 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'nose_tip',
+      bone: 'head',
+      at: Object.freeze([0, 1 * VOXEL_SIZE, 17 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+});
+
+const PAL = Object.freeze({
+  tanMain: 0xb87638,
+  tanLight: 0xd69a5c,
+  tanShade: 0x945a28,
+  mantleDark: 0x3b281c,
+  mantleMid: 0x543927,
+  white: 0xf4ede2,
+  whiteShade: 0xd9cfc0,
+  earOuter: 0x5a3820,
+  earDark: 0x412715,
+  earInner: 0x915e46,
+  nose: 0x1d1816,
+  eyeDark: 0x261710,
+  eyeIris: 0x7a441e,
+  sclera: 0xf7f2e8,
+  gum: 0xb35d67,
+  palate: 0x803743,
+  tongue: 0xd97380,
+  collarRed: 0x8f2924,
+  brassBright: 0xdeb04a,
+  brassDark: 0xa67b26,
+  bagBody: 0x6f4324,
+  bagShade: 0x533018,
+  bagFlap: 0x8e5b36,
+  bagStitch: 0xb5865a,
+  strapDark: 0x362113,
+  pawPad: 0x2f2520,
+  claw: 0x3b332c,
+});
+
+function hash3(x, y, z) {
+  const n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 2147483647);
+  const m = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((m ^ (m >>> 16)) >>> 0) / 4294967295;
+}
+
+function furShade(x, y, z, ny = 0, nx = 0) {
+  const n = hash3(x, y, z);
+  // Dark espresso saddleback mantle along upper spine
+  if (ny > 0.42 && Math.abs(nx) < 0.72 && z > -21 && z < 16) {
+    return n > 0.68 ? PAL.mantleMid : PAL.mantleDark;
+  }
+  // Creamy white chest blaze and underside
+  if (ny < -0.42 || (z > 10 && ny < 0.05 && Math.abs(nx) < 0.55)) {
+    return n > 0.65 ? PAL.whiteShade : PAL.white;
+  }
+  return n > 0.68 ? PAL.tanLight : n < 0.24 ? PAL.tanShade : PAL.tanMain;
+}
+
+function fillBox({ point }, x0, y0, z0, x1, y1, z1, shadeFn) {
+  const ix0 = Math.floor(Math.min(x0, x1));
+  const ix1 = Math.ceil(Math.max(x0, x1));
+  const iy0 = Math.floor(Math.min(y0, y1));
+  const iy1 = Math.ceil(Math.max(y0, y1));
+  const iz0 = Math.floor(Math.min(z0, z1));
+  const iz1 = Math.ceil(Math.max(z0, z1));
+  for (let z = iz0; z <= iz1; z++) {
+    for (let y = iy0; y <= iy1; y++) {
+      for (let x = ix0; x <= ix1; x++) {
+        const c = typeof shadeFn === 'function' ? shadeFn(x, y, z) : shadeFn;
+        if (c != null) point(x, y, z, c);
+      }
+    }
+  }
+}
+
+function fillEllipsoid({ point }, cx, cy, cz, rx, ry, rz, shadeFn) {
+  const ix0 = Math.floor(cx - rx);
+  const ix1 = Math.ceil(cx + rx);
+  const iy0 = Math.floor(cy - ry);
+  const iy1 = Math.ceil(cy + ry);
+  const iz0 = Math.floor(cz - rz);
+  const iz1 = Math.ceil(cz + rz);
+  for (let z = iz0; z <= iz1; z++) {
+    const dz = (z - cz) / rz;
+    for (let y = iy0; y <= iy1; y++) {
+      const dy = (y - cy) / ry;
+      for (let x = ix0; x <= ix1; x++) {
+        const dx = (x - cx) / rx;
+        if (dx * dx + dy * dy + dz * dz <= 1) {
+          const c = typeof shadeFn === 'function' ? shadeFn(x, y, z, dx, dy, dz) : shadeFn;
+          if (c != null) point(x, y, z, c);
+        }
+      }
+    }
+  }
+}
+
+function buildProfiles() {
+  // Long, low-slung barrel-chested hound body continuing smoothly into neck (z = -25..24)
+  const body = axialProfile([
+    [-25, 20.0, 4.2, 4.4],
+    [-21, 20.4, 7.6, 7.0],
+    [-16, 20.2, 9.2, 8.2],
+    [-10, 19.6, 9.4, 8.4],
+    [-2, 19.2, 9.8, 8.8],
+    [6, 19.8, 10.2, 9.2],
+    [13, 21.4, 9.2, 8.6],
+    [17, 23.6, 7.0, 6.8],
+    [21, 26.8, 6.0, 5.8],
+    [24, 29.0, 5.6, 5.4],
+  ]);
+
+  // Hound cranium tapering cleanly into tracking muzzle along +Z (z = 16..39)
+  const head = axialProfile([
+    [13, 26.8, 5.2, 4.8],
+    [16, 28.0, 5.6, 5.2],
+    [20, 30.2, 7.2, 6.6],
+    [24, 30.6, 7.8, 7.0],
+    [28, 29.6, 6.6, 5.8],
+    [32, 28.2, 4.8, 4.4],
+    [36, 27.6, 3.8, 3.6],
+    [39, 27.4, 2.6, 2.6],
+  ]);
+
+  // Perky upward-curved hound tail (z = -35..-20)
+  const tail = axialProfile([
+    [-35, 34.0, 1.5, 1.5],
+    [-32, 31.4, 2.2, 2.2],
+    [-28, 27.4, 2.8, 2.8],
+    [-24, 23.6, 3.2, 3.2],
+    [-20, 21.2, 3.6, 3.6],
+    [-15, 20.4, 4.0, 4.0],
+  ]);
+
+  return { body, head, tail };
+}
+
+function buildShortLegHoundRig(id = ASSET_ID, ctx = {}) {
+  const { body, head, tail } = buildProfiles();
+  const lodStep = ctx.lodLevel >= 1 ? 2 : 1;
+
+  const mouth = oralSculpt(head, {
+    hinge: [0, 26, 25],
+    lip: (z) => 26.2 + 0.04 * (z - 25),
+    tip: 38,
+    skin: (x, y, z, ny, nx) => {
+      if (z >= 36 && ny > 0.1 && Math.abs(nx) < 0.65) return PAL.nose;
+      if (z >= 29 && ny < 0.15) return PAL.white;
+      return furShade(x, y, z, ny, nx);
+    },
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  const plugTorsoNeck = loftSocketPlug(body, 15, -1, 0.42, 3);
+  const plugNeckHead = loftSocketPlug(head, 22, -1, 0.4, 3);
+  const plugTorsoTail = loftSocketPlug(tail, -22, 1, 0.42, 3);
+
+  const kernel = rig(id, VOXEL_SIZE, 'quadruped', ctx, {
+    oral: mouth.meta,
+    motionFit: MOTION_FIT,
+    motionProfile: MOTION_PROFILE,
+    availableActions: AVAILABLE_ACTIONS,
+    lodStep: 2,
+  });
+
+  const part = sculptor(kernel);
+
+  // 1. TORSO (long low-slung hound trunk + tightly fitted twin leather pack pouches with flap, straps & brass buckles)
+  part('torso', 'root', [0, 19, 0], [-18, 9, -27], [18, 31, 18], (draw) => {
+    draw.loft(body, -25, 16, (x, y, z, ny, nx) => {
+      // Leather belly girth & chest harness straps hugging torso tightly
+      if ((Math.abs(z - 4) <= 1 || Math.abs(z + 8) <= 1) && y <= 27) {
+        return Math.abs(x) <= 1 && y < 13 ? PAL.brassBright : PAL.strapDark;
+      }
+      // Leather pack-bridge pad across upper back (thin harness pad, NOT a rideable saddle/seat)
+      if (z >= -11 && z <= 6 && ny > 0.72) {
+        return z === -11 || z === 6 ? PAL.strapDark : PAL.bagShade;
+      }
+      return furShade(x, y, z, ny, nx);
+    });
+
+    // Twin fitted leather pack pouches hugging left & right ribcage flanks (z = -12..+5, y = 13..26)
+    for (const side of [-1, 1]) {
+      const innerX = side * 9;
+      const outerX = side * 15;
+      const minX = Math.min(innerX, outerX);
+      const maxX = Math.max(innerX, outerX);
+
+      // Main curved leather pouch body
+      fillBox(draw, minX, 13, -11, maxX, 24, 4, (x, y, z) => {
+        // Round pouch corners softly
+        const edgeZ = z === -11 || z === 4;
+        const edgeY = y === 13 || y === 24;
+        if (edgeZ && edgeY) return null;
+        if (x === outerX && (edgeZ || edgeY)) return null;
+
+        // Vertical cinch straps wrapping each pouch
+        if (Math.abs(z + 7) <= 0 || Math.abs(z - 0) <= 0) {
+          // Gleaming brass buckles centered on the outer face of each cinch strap
+          if (Math.abs(x - outerX) <= 1 && y >= 17 && y <= 19) {
+            return y === 18 && x === outerX ? PAL.brassBright : PAL.brassDark;
+          }
+          return PAL.strapDark;
+        }
+
+        // Stitched leather flap lid covering upper half of pouch (y = 20..24)
+        if (y >= 20) {
+          if (y === 20 && x === outerX) return PAL.bagStitch;
+          return hash3(x, y, z) > 0.7 ? PAL.bagStitch : PAL.bagFlap;
+        }
+        return hash3(x, y, z) > 0.75 ? PAL.bagShade : PAL.bagBody;
+      });
+
+      // Raised outer flap overhang & brass buckle pin
+      fillBox(draw, outerX + side, 20, -10, outerX + side, 24, 3, (x, y, z) => {
+        if (y === 20 && (z === -10 || z === 3)) return null;
+        if (z === -7 || z === 0) return PAL.strapDark;
+        return y === 20 ? PAL.bagStitch : PAL.bagFlap;
+      });
+      // Brass buckle studs standing proud on outer strap
+      for (const bz of [-7, 0]) {
+        draw.point(outerX + side, 18, bz, PAL.brassBright);
+        draw.point(outerX + side, 19, bz, PAL.brassDark);
+      }
+    }
+  });
+
+  // 2. NECK_0 (alert muscular neck + crimson leather collar & brass tag)
+  part('neck_0', 'torso', [0, 23, 15], [-9, 16, 10], [9, 34, 25], (draw) => {
+    plugTorsoNeck.draw(draw.loft, PAL.tanShade);
+    draw.loft(body, 14, 24, (x, y, z, ny, nx) => {
+      // Red leather collar band around neck
+      if (z >= 17 && z <= 20 && Math.abs(y - (24 + (z - 17) * 0.8)) <= 4.8) {
+        if (z >= 18 && z <= 19) return PAL.collarRed;
+      }
+      return furShade(x, y, z, ny, nx);
+    });
+    // Hanging brass collar tag beneath throat
+    fillBox(draw, -1, 18, 19, 1, 20, 21, PAL.brassBright);
+  });
+
+  // 3. HEAD (continuous loft with oralSculpt upper cavity, tracking nose, expressive eyes, pet_head crown)
+  part('head', 'neck_0', [0, 29, 22], [-10, 22, 15], [10, 38, 40], (draw) => {
+    plugNeckHead.draw(draw.loft, PAL.tanShade);
+    draw.loft(head, 19, 39, mouth.upper);
+    mouth.dentition(draw, true);
+
+    // Wet sculpted nose leather at snout tip
+    fillEllipsoid(draw, 0, 28, 38, 2.4, 1.9, 1.9, PAL.nose);
+
+    // Expressive dark hound eyes with sclera glint & tan eyebrows
+    for (const side of [-1, 1]) {
+      fillBox(draw, side * 5 - 1, 30, 27, side * 5 + 1, 32, 30, (x, y, z) => {
+        if (z === 30 && y === 31 && x === side * 5) return PAL.eyeDark;
+        if (z === 30 && y === 31) return PAL.sclera;
+        return PAL.eyeIris;
+      });
+      // Soft golden eyebrow dot
+      fillBox(draw, side * 4, 33, 28, side * 5, 33, 30, PAL.tanLight);
+    }
+  });
+
+  // 4. JAW (independent articulated lower jaw carved by oralSculpt)
+  part('jaw', 'head', [0, 26, 25], [-7, 21, 23], [7, 29, 39], (draw) => {
+    draw.loft(head, 24, 38, mouth.lower);
+    mouth.dentition(draw, false);
+    mouth.condyle(draw);
+  });
+
+  // 5. EARS (ear_L and ear_R: independent velvety hound ears for hearing: 'hound' alert twitching)
+  for (const side of [-1, 1]) {
+    const earName = side < 0 ? 'ear_L' : 'ear_R';
+    const px = side * 7;
+    const minX = Math.min(px, side * 12) - 1;
+    const maxX = Math.max(px, side * 12) + 1;
+
+    part(earName, 'head', [px, 34, 22], [minX, 20, 17], [maxX, 37, 27], (draw) => {
+      // Ear flap curving out from temple and hanging softly down beside cheek
+      for (let y = 22; y <= 35; y++) {
+        const ty = (y - 22) / 13;
+        const cx = side * (8.2 + Math.sin(ty * Math.PI) * 2.4);
+        const halfZ = 2.0 + Math.sin(ty * Math.PI * 0.85) * 1.8;
+        for (let dz = -Math.ceil(halfZ); dz <= Math.ceil(halfZ); dz++) {
+          const z = Math.round(22 + dz);
+          for (let dx = -1; dx <= 1; dx++) {
+            const x = Math.round(cx + dx);
+            const isInner = dx * side < 0 && y > 24 && y < 33;
+            draw.point(x, y, z, isInner ? PAL.earInner : y < 25 ? PAL.earDark : PAL.earOuter);
+          }
+        }
+      }
+    });
+  }
+
+  // 6. TAIL (tail_0 -> tail_1 continuous loft with white tip)
+  part('tail_0', 'torso', [0, 22, -22], [-5, 18, -31], [5, 31, -18], (draw) => {
+    plugTorsoTail.draw(draw.loft, PAL.mantleDark);
+    draw.loft(tail, -29, -20, (x, y, z, ny) => (ny > 0.2 ? PAL.mantleDark : PAL.tanMain));
+  });
+
+  part('tail_1', 'tail_0', [0, 29, -29], [-4, 26, -36], [4, 36, -27], (draw) => {
+    draw.loft(tail, -35, -28, (x, y, z) => (z <= -32 ? PAL.white : PAL.tanLight));
+  });
+
+  // 7. FOUR SHORT GROUNDED LEGS & PAWS (leg_{FL,FR,BL,BR}_upper -> lower -> paw_{FL,FR,BL,BR})
+  const limbs = [
+    { id: 'FL', side: -1, hipZ: 12, kneeZ: 12, ankleZ: 13, isFront: true },
+    { id: 'FR', side: 1, hipZ: 12, kneeZ: 12, ankleZ: 13, isFront: true },
+    { id: 'BL', side: -1, hipZ: -16, kneeZ: -18, ankleZ: -16, isFront: false },
+    { id: 'BR', side: 1, hipZ: -16, kneeZ: -18, ankleZ: -16, isFront: false },
+  ];
+
+  for (const l of limbs) {
+    const lx = l.side * 7;
+    const hipY = l.isFront ? 15 : 16;
+    const kneeY = l.isFront ? 8 : 9;
+
+    part(
+      `leg_${l.id}_upper`,
+      'torso',
+      [lx, hipY, l.hipZ],
+      [lx - 4, kneeY - 2, Math.min(l.hipZ, l.kneeZ) - 4],
+      [lx + 4, hipY + 4, Math.max(l.hipZ, l.kneeZ) + 4],
+      (draw) => {
+        draw.rod(
+          [
+            [lx, hipY + 1, l.hipZ, l.isFront ? 3.2 : 3.6],
+            [lx, kneeY, l.kneeZ, 2.5],
+          ],
+          PAL.tanMain,
+        );
+      },
+    );
+
+    part(
+      `leg_${l.id}_lower`,
+      `leg_${l.id}_upper`,
+      [lx, kneeY, l.kneeZ],
+      [lx - 4, 2, Math.min(l.kneeZ, l.ankleZ) - 4],
+      [lx + 4, kneeY + 3, Math.max(l.kneeZ, l.ankleZ) + 4],
+      (draw) => {
+        draw.rod(
+          [
+            [lx, kneeY, l.kneeZ, 2.4],
+            [lx, 3, l.ankleZ, 2.1],
+          ],
+          PAL.tanLight,
+        );
+      },
+    );
+
+    // Padded hound paw flat on exact y === 0
+    part(
+      `paw_${l.id}`,
+      `leg_${l.id}_lower`,
+      [lx, 3, l.ankleZ],
+      [lx - 4, 0, l.ankleZ - 3],
+      [lx + 4, 5, l.ankleZ + 6],
+      (draw) => {
+        fillBox(draw, lx - 2, 0, l.ankleZ - 2, lx + 2, 3, l.ankleZ + 3, (x, y, z) => {
+          if (y === 0) return PAL.pawPad;
+          return z >= l.ankleZ + 1 ? PAL.white : PAL.tanLight;
+        });
+        // Claws & white toes touching y = 0..1
+        for (const tx of [-2, 0, 2]) {
+          draw.point(lx + tx, 0, l.ankleZ + 4, PAL.claw);
+          draw.point(lx + tx, 1, l.ankleZ + 4, PAL.white);
+        }
+      },
+    );
+  }
+
+  const handle = kernel.complete();
+  handle.lodLevel = ctx.lodLevel ?? 0;
+  handle.lodStep = lodStep;
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  const handle = buildShortLegHoundRig(ASSET_ID, ctx);
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const PET_ARCHETYPE_INSTANCE = new TameablePetArchetypeBase({
+  id: ASSET_ID,
+  name: '短腿驼袋猎犬',
+  nameEn: 'Short-Legged Pack Hound',
+  rigCategory: 'quadruped',
+  voxelSizeMeters: VOXEL_SIZE,
+  packId: PACK_ID,
+  buildRigFn(materials, voxelSize = VOXEL_SIZE) {
+    return buildShortLegHoundRig(ASSET_ID, {
+      lodLevel: 0,
+      voxelSizeMeters: voxelSize,
+      materials,
+    });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      rigHandle.animate(elapsed, animState);
+    }
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  packId: PACK_ID,
+  name: '短腿驼袋猎犬',
+  nameEn: 'Short-Legged Pack Hound',
+  lore: '躯干低矮修长、双侧紧贴皮革驼袋与黄铜扣的追踪猎犬，双耳灵敏警觉且头顶保留拍头互动锚点，四足短腿稳健接地。',
+  category: 'pet',
+  domain: 'pets',
+  baseClass: 'TameablePetArchetypeBase',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  tags: Object.freeze(['pets', 'companion', 'pet', 'trail_hound', 'pack_pouch', 'tracker', 'quadruped']),
+  geometrySpec: Object.freeze({
+    geometryId: `geom_${ASSET_ID}`,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    declaredPrimitives: 96,
+    maxPrimitives: 160,
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'leather_pouch', 'brass_buckle']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
+  }),
+  creatureMeta: Object.freeze({
+    rigCategory: 'quadruped',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'short_leg_hound',
+  }),
+  motionProfile: MOTION_PROFILE,
+  availableActions: AVAILABLE_ACTIONS,
+  motionFit: MOTION_FIT,
+  polymorphicInstance: PET_ARCHETYPE_INSTANCE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

@@ -45,6 +45,14 @@ import {
   POLITY_RURAL_PALETTES,
   RURAL_BUILDING_SPECS,
 } from './ruralSpecs.js';
+import { applyPhase2Pack } from '../phase2Wire.js';
+import * as _p2Mod0 from './r18_c1_rural_copperanvil_kiln_t_stonehouse.js';
+import * as _p2Mod1 from './r18_c1_rural_creek_sawmill_lean_to_workshop.js';
+import * as _p2Mod2 from './r18_c1_rural_crossroad_jettied_waystation_inn.js';
+import * as _p2Mod3 from './r18_c1_rural_emeraldbough_apiary_curved_lodge.js';
+import * as _p2Mod4 from './r18_c1_rural_ironthorn_larch_snowroof_cabin.js';
+import * as _p2Mod5 from './r18_c1_rural_orchard_cider_courtyard_homestead.js';
+import * as _p2Mod6 from './r18_c1_rural_windmill_granary_l_farmstead.js';
 
 const VOXEL_SIZE_M = 0.125; // <= 0.125m building craft ceiling
 const PLINTH_TOP_VY = 17; // (17 + 1) * 0.125m = 2.25m submerged plinth (-2.25m .. 0.00m <= -2.2m)
@@ -1596,7 +1604,7 @@ function buildAllRuralEntries() {
 
 const RURAL_ENTRIES = buildAllRuralEntries();
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: 1,
   packId: 'pack_c1_buildings_rural_massing',
   packVersion: '1.0.0',
@@ -1638,6 +1646,17 @@ export const pack = Object.freeze({
   },
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c1_rural_copperanvil_kiln_t_stonehouse: Object.freeze({ mod: _p2Mod0, vs: 0.1, span: Object.freeze([136, 112, 124]), bounds: Object.freeze({ min: Object.freeze({ x: -5.9, y: 0.0, z: -5.2 }), max: Object.freeze({ x: 5.9, y: 11.0, z: 5.2 }) }), kineticParts: [{"node": "copperanvil_kiln_damper", "mode": "rotate", "axis": [1, 0, 0]}, {"node": "copperanvil_swing_sign", "mode": "rotate", "axis": [1, 0, 0]}] }),
+  c1_rural_creek_sawmill_lean_to_workshop: Object.freeze({ mod: _p2Mod1, vs: 0.0625, span: Object.freeze([212, 148, 168]), bounds: Object.freeze({ min: Object.freeze({ x: -6.0313, y: 0.0, z: -4.3438 }), max: Object.freeze({ x: 6.0313, y: 8.6875, z: 4.3438 }) }), kineticParts: [{"node": "creek_sawmill_waterwheel", "mode": "spin", "axis": "x"}, {"node": "creek_sawmill_log_hoist", "mode": "slide", "axis": "z"}], furnishingMeta: {"entryId": "c1_rural_creek_sawmill_lean_to_workshop", "interactionSockets": [{"id": "socket_sawmill_main_portal", "actionId": "enter_creek_sawmill_workshop", "role": "door", "actorAnchor": "feet", "contactLocal": {"position": {"x": -2, "y": 0.1875, "z": 3.5}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": -2, "y": 0, "z": 4.5}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": -2, "y": 0, "z": 4.5}, "yawRad": 3.141592653589793}}, {"id": "socket_sawmill_waterwheel_clutch", "actionId": "engage_sawmill_waterwheel", "role": "control", "actorAnchor": "feet", "contactLocal": {"position": {"x": 4.125, "y": 0.1875, "z": 0}, "yawRad": 1.5707963267948966}, "approachLocal": {"position": {"x": 2.875, "y": 0.1875, "z": 0}, "yawRad": 1.5707963267948966}, "exitLocal": {"position": {"x": 2.875, "y": 0.1875, "z": 0}, "yawRad": 1.5707963267948966}}, {"id": "socket_sawmill_log_hoist_control", "actionId": "operate_sawmill_log_hoist", "role": "control", "actorAnchor": "feet", "contactLocal": {"position": {"x": 2.875, "y": 0.1875, "z": 1}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": 2.875, "y": 0.1875, "z": 3.625}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": 2.875, "y": 0.1875, "z": 3.625}, "yawRad": 3.141592653589793}}, {"id": "socket_sawmill_tally_board", "actionId": "read_sawmill_timber_tally", "role": "text", "actorAnchor": "feet", "contactLocal": {"position": {"x": -0.75, "y": 0.1875, "z": 3.625}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": -0.75, "y": 0, "z": 4.5}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": -0.75, "y": 0, "z": 4.5}, "yawRad": 3.141592653589793}}]} }),
+  c1_rural_crossroad_jettied_waystation_inn: Object.freeze({ mod: _p2Mod2, vs: 0.08, span: Object.freeze([164, 152, 144]), bounds: Object.freeze({ min: Object.freeze({ x: -5.48, y: 0.0, z: -4.72 }), max: Object.freeze({ x: 5.48, y: 11.52, z: 4.72 }) }), kineticParts: [{"node": "waystation_inn_swing_sign", "mode": "pendulum", "axis": [0, 0, 1]}, {"node": "waystation_inn_weathervane", "mode": "spin", "axis": [0, 1, 0]}, {"node": "waystation_inn_front_door", "mode": "hinge", "axis": [0, 1, 0]}] }),
+  c1_rural_emeraldbough_apiary_curved_lodge: Object.freeze({ mod: _p2Mod3, vs: 0.1, span: Object.freeze([132, 112, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -5.7, y: 0.0, z: -4.55 }), max: Object.freeze({ x: 5.7, y: 11.2, z: 4.55 }) }), kineticParts: [{"node": "apiary_lodge_ridge_vent", "mode": "rotate", "axis": [1, 0, 0]}, {"node": "apiary_lodge_swing_sign", "mode": "rotate", "axis": [1, 0, 0]}] }),
+  c1_rural_ironthorn_larch_snowroof_cabin: Object.freeze({ mod: _p2Mod4, vs: 0.1, span: Object.freeze([132, 112, 120]), bounds: Object.freeze({ min: Object.freeze({ x: -5.7, y: 0.0, z: -5.25 }), max: Object.freeze({ x: 5.7, y: 10.8, z: 5.25 }) }), kineticParts: [{"node": "snowroof_cabin_flue_cap", "mode": "rotate", "axis": [0, 1, 0]}, {"node": "snowroof_cabin_porch_lantern", "mode": "rotate", "axis": [1, 0, 0]}] }),
+  c1_rural_orchard_cider_courtyard_homestead: Object.freeze({ mod: _p2Mod5, vs: 0.0625, span: Object.freeze([204, 152, 180]), bounds: Object.freeze({ min: Object.freeze({ x: -5.7188, y: 0.0, z: -5.125 }), max: Object.freeze({ x: 5.7188, y: 8.6875, z: 5.125 }) }), kineticParts: [{"node": "cider_homestead_yard_gate", "mode": "hinge", "axis": "y"}, {"node": "cider_homestead_weathervane", "mode": "hinge", "axis": "y"}], furnishingMeta: {"entryId": "c1_rural_orchard_cider_courtyard_homestead", "interactionSockets": [{"id": "socket_homestead_main_portal", "actionId": "enter_orchard_cider_homestead", "role": "door", "actorAnchor": "feet", "contactLocal": {"position": {"x": 0, "y": 0.1875, "z": -0.125}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": 0, "y": 0.1875, "z": 0.625}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": 0, "y": 0.1875, "z": 0.625}, "yawRad": 3.141592653589793}}, {"id": "socket_homestead_yard_gate", "actionId": "toggle_homestead_yard_gate", "role": "control", "actorAnchor": "feet", "contactLocal": {"position": {"x": 0, "y": 0, "z": 5}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": 0, "y": 0, "z": 5.75}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": 0, "y": 0, "z": 5.75}, "yawRad": 3.141592653589793}}, {"id": "socket_homestead_weathervane", "actionId": "inspect_homestead_weathervane", "role": "control", "actorAnchor": "feet", "contactLocal": {"position": {"x": 0, "y": 0.1875, "z": 1}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": 0, "y": 0.1875, "z": 1.5}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": 0, "y": 0.1875, "z": 1.5}, "yawRad": 3.141592653589793}}, {"id": "socket_homestead_orchard_sign", "actionId": "read_orchard_harvest_sign", "role": "text", "actorAnchor": "feet", "contactLocal": {"position": {"x": 1.375, "y": 0, "z": 5}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": 1.375, "y": 0, "z": 5.75}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": 1.375, "y": 0, "z": 5.75}, "yawRad": 3.141592653589793}}]} }),
+  c1_rural_windmill_granary_l_farmstead: Object.freeze({ mod: _p2Mod6, vs: 0.1, span: Object.freeze([148, 138, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -6.7, y: 0.0, z: -5.6 }), max: Object.freeze({ x: 6.7, y: 13.7, z: 5.6 }) }), kineticParts: [{"node": "windmill_farmstead_sail_rotor", "mode": "rotate", "axis": [0, 0, 1]}, {"node": "windmill_farmstead_grain_hoist", "mode": "rotate", "axis": [0, 1, 0]}] }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;
 

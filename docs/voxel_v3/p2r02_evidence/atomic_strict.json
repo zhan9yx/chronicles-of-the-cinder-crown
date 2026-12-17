@@ -1,0 +1,151 @@
+{
+  "wave": "P2R02",
+  "status": "PASS",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c5_civ_bridgehead_customs_guardhouse",
+      "modulePath": "src/content/packs/buildings_civic/r18_c5_civ_bridgehead_customs_guardhouse.js",
+      "bytes": 27152,
+      "sha256": "cf2fe389266028680d3ade85a770b242191e84ee1a8343e30fd105c1299d86b6",
+      "lod0": {
+        "vertices": 45152,
+        "draws": 5,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 31724,
+        "draws": 5,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 81.09,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 17,
+        "clothParts": 2,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c5_civ_carillon_astronomic_clocktower",
+      "modulePath": "src/content/packs/buildings_civic/r18_c5_civ_carillon_astronomic_clocktower.js",
+      "bytes": 34232,
+      "sha256": "e0fdc4c53a6b9565b00bbc0e6eded6e14570e06bc6403a7440037abd92fd9c53",
+      "lod0": {
+        "vertices": 277592,
+        "draws": 9,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 227736,
+        "draws": 7,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 98.66,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 23,
+        "clothParts": 4,
+        "kineticParts": 3
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c5_civ_masonry_sewer_sluice_gate_vault",
+      "modulePath": "src/content/packs/buildings_civic/r18_c5_civ_masonry_sewer_sluice_gate_vault.js",
+      "bytes": 26637,
+      "sha256": "0020500a5dcfc9447c32371ba98416ce3898ef0de54117e29f8e7873a6c1cb3b",
+      "lod0": {
+        "vertices": 108224,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 55480,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 99.64,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "door",
+          "station",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 2,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c5_civ_twin_turret_portcullis_gatehouse",
+      "modulePath": "src/content/packs/buildings_civic/r18_c5_civ_twin_turret_portcullis_gatehouse.js",
+      "bytes": 23021,
+      "sha256": "0d61728341929f29d7702f208f8006b6e4879e197cbfb8b7a35148f9e579ddb4",
+      "lod0": {
+        "vertices": 138252,
+        "draws": 5,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 63516,
+        "draws": 5,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 103.31,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 4,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon04"
+    }
+  ]
+}

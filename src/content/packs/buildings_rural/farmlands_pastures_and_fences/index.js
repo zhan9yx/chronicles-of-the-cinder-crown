@@ -44,6 +44,8 @@ import {
 } from './farmlandVoxelEngine.js';
 import { upgradePart1RuralEntry } from './mastercraftPart1.js';
 import { upgradePart2RuralEntry } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './cul_p2_thatched_beehive_rack.js';
 
 export { FARMLAND_PLOTS_AND_FENCES_SPECS, RURAL_LABOR_AND_BUILDINGS_SPECS };
 
@@ -462,7 +464,7 @@ export const ALL_FARMLAND_RURAL_ENTRIES = Object.freeze([
   ...RURAL_LABOR_AND_BUILDING_ENTRIES,
 ]);
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c10_farmlands_pastures_and_fences',
   packVersion: '1.0.0',
@@ -502,5 +504,10 @@ export const pack = Object.freeze({
 export function verifyFarmlandsPackContract() {
   return validateAssetPackDescriptor(pack);
 }
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c10_frm_thatched_beehive_rack: Object.freeze({ mod: _p2Mod0, vs: 0.014, span: Object.freeze([82, 86, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.504, y: 0.0, z: -0.273 }), max: Object.freeze({ x: 0.504, y: 1.19, z: 0.273 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

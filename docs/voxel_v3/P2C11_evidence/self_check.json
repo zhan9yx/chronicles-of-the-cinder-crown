@@ -1,0 +1,70 @@
+{
+  "wave": "P2C11",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c10_frm_thatched_beehive_rack",
+      "status": "PASS",
+      "lod0V": 44344,
+      "lod1V": 15308,
+      "draws": 2,
+      "colors": 122,
+      "minY": 0,
+      "size": [
+        1.008,
+        1.19,
+        0.546
+      ],
+      "atomic": "host",
+      "errors": []
+    },
+    {
+      "id": "c10_rdw_peddler_awning_pack_stall",
+      "status": "PASS",
+      "lod0V": 44852,
+      "lod1V": 16060,
+      "draws": 2,
+      "colors": 171,
+      "minY": 0,
+      "size": [
+        1.296,
+        1.68,
+        0.656
+      ],
+      "atomic": "host",
+      "errors": []
+    },
+    {
+      "id": "c11_sty_locked_empty_bank_casket",
+      "status": "PASS",
+      "lod0V": 22672,
+      "lod1V": 7516,
+      "draws": 3,
+      "colors": 68,
+      "minY": 0,
+      "size": [
+        0.348,
+        0.21,
+        0.222
+      ],
+      "atomic": "host",
+      "errors": []
+    },
+    {
+      "id": "c11_sty_orphanage_charity_coffer",
+      "status": "PASS",
+      "lod0V": 8244,
+      "lod1V": 3868,
+      "draws": 1,
+      "colors": 106,
+      "minY": 0,
+      "size": [
+        0.384,
+        0.472,
+        0.288
+      ],
+      "atomic": "host",
+      "errors": []
+    }
+  ]
+}

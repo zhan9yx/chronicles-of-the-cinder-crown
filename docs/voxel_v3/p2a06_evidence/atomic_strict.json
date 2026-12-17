@@ -1,0 +1,170 @@
+{
+  "wave": "P2A06",
+  "status": "PASS",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c1_furn_mithril_clasped_camphor_chest",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c1_furn_mithril_clasped_camphor_chest.js",
+      "bytes": 14220,
+      "sha256": "f3e70187561ee050ec1cd28332632c7dfae8e22a4554d2efcc015fbde4bcfa22",
+      "lod0": {
+        "vertices": 41336,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 20088,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 0.86,
+      "atomic": {
+        "kind": "host",
+        "portCount": 4,
+        "portKinds": [
+          "storage",
+          "surface",
+          "text"
+        ],
+        "surfaceTopY": 0.78,
+        "storageKind": "camphor_chest",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_furn_oak_abacus_shop_counter",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c1_furn_oak_abacus_shop_counter.js",
+      "bytes": 14697,
+      "sha256": "8f6d1a9c842e6aee16ca89b79aad78af95e36ca93d8a64a1311e3b712b6d5516",
+      "lod0": {
+        "vertices": 44744,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 39048,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.38,
+      "atomic": {
+        "kind": "host",
+        "portCount": 10,
+        "portKinds": [
+          "station",
+          "surface",
+          "display",
+          "storage",
+          "text"
+        ],
+        "surfaceTopY": 0.992,
+        "storageKind": "shop_counter_drawer",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_furn_octagonal_oak_ale_cask_rack",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c1_furn_octagonal_oak_ale_cask_rack.js",
+      "bytes": 15323,
+      "sha256": "8d7f62d5df1e913fe9d3a82b214393b84b76141ebfd5ffd276373cbc6f74ad80",
+      "lod0": {
+        "vertices": 98200,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 40600,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.15,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "cargo",
+          "display",
+          "storage",
+          "surface",
+          "text"
+        ],
+        "surfaceTopY": 0.704,
+        "storageKind": "octagonal_cask_rack",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_furn_tiered_curio_display_shelf",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c1_furn_tiered_curio_display_shelf.js",
+      "bytes": 16963,
+      "sha256": "e1ecd05e1994771190e490823851cb8e3c1c942b220e0a4660b4a74d7c39710e",
+      "lod0": {
+        "vertices": 72920,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 41640,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 0.78,
+      "atomic": {
+        "kind": "host",
+        "portCount": 9,
+        "portKinds": [
+          "display",
+          "surface",
+          "storage"
+        ],
+        "surfaceTopY": 0.48,
+        "storageKind": "curio_base_cabinet",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon04"
+    }
+  ]
+}

@@ -22,6 +22,14 @@ import {
   resolveBlueprintVoxelSizeMeters,
 } from './premisesGreedyVoxelBuilder.js';
 import { upgradePremisesEntry } from './mastercraftPart1.js';
+import { applyPhase2Pack } from '../phase2Wire.js';
+import * as _p2Mod0 from './r18_c1_prem_astral_vellum_scriptorium_shop.js';
+import * as _p2Mod1 from './r18_c1_prem_canal_hearth_two_story_tavern.js';
+import * as _p2Mod2 from './r18_c1_prem_mistfen_skylight_apothecary_lab.js';
+import * as _p2Mod3 from './r18_c5_prem_antiquarian_vellum_bookshop.js';
+import * as _p2Mod4 from './r18_c5_prem_brass_pendulum_clockmaker_shop.js';
+import * as _p2Mod5 from './r18_c5_prem_indigo_loom_silk_dyeworks.js';
+import * as _p2Mod6 from './r18_c5_prem_sunlit_bay_florist_conservatory.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -627,7 +635,7 @@ const PREMISES_ENTRIES = Object.freeze(
   )
 );
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c1_premises_leasable_blueprints',
   packVersion: '1.0.0',
@@ -675,5 +683,16 @@ export {
   PREMISES_BLUEPRINT_SPECS,
   SHARED_PREMISES_MATERIAL_KEYS,
 };
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c1_prem_astral_vellum_scriptorium_shop: Object.freeze({ mod: _p2Mod0, vs: 0.1, span: Object.freeze([126, 116, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -5.2, y: 0.0, z: -4.35 }), max: Object.freeze({ x: 5.2, y: 11.6, z: 4.35 }) }), kineticParts: [{"node": "scriptorium_roof_astrolabe", "mode": "rotate", "axis": [0, 1, 0]}, {"node": "scriptorium_swing_sign", "mode": "rotate", "axis": [1, 0, 0]}] }),
+  c1_prem_canal_hearth_two_story_tavern: Object.freeze({ mod: _p2Mod1, vs: 0.0625, span: Object.freeze([200, 176, 164]), bounds: Object.freeze({ min: Object.freeze({ x: -5.5938, y: 0.0, z: -4.1875 }), max: Object.freeze({ x: 5.5938, y: 10.1875, z: 4.1875 }) }), kineticParts: [{"node": "canal_tavern_swing_sign", "mode": "hinge", "axis": "z"}, {"node": "canal_tavern_chimney_vane", "mode": "hinge", "axis": "y"}], furnishingMeta: {"entryId": "c1_prem_canal_hearth_two_story_tavern", "interactionSockets": [{"id": "socket_canal_tavern_portal", "actionId": "enter_canal_hearth_tavern", "role": "door", "actorAnchor": "feet", "contactLocal": {"position": {"x": 0, "y": 0.1875, "z": 2.375}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": 0, "y": 0, "z": 3.625}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": 0, "y": 0, "z": 3.625}, "yawRad": 3.141592653589793}}, {"id": "socket_canal_tavern_sign_control", "actionId": "toggle_canal_tavern_swing_sign", "role": "control", "actorAnchor": "feet", "contactLocal": {"position": {"x": -4.125, "y": 0, "z": 3}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": -4.125, "y": 0, "z": 3.625}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": -4.125, "y": 0, "z": 3.625}, "yawRad": 3.141592653589793}}, {"id": "socket_canal_tavern_chimney_vane", "actionId": "inspect_canal_tavern_chimney_vane", "role": "control", "actorAnchor": "feet", "contactLocal": {"position": {"x": -2.25, "y": 3.625, "z": -3}, "yawRad": 0}, "approachLocal": {"position": {"x": -2.25, "y": 3.625, "z": -2.5}, "yawRad": 0}, "exitLocal": {"position": {"x": -2.25, "y": 3.625, "z": -2.5}, "yawRad": 0}}, {"id": "socket_canal_tavern_lease_plaque", "actionId": "read_canal_tavern_plaque", "role": "text", "actorAnchor": "feet", "contactLocal": {"position": {"x": 1.375, "y": 0.1875, "z": 2.5}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": 1.375, "y": 0, "z": 3.625}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": 1.375, "y": 0, "z": 3.625}, "yawRad": 3.141592653589793}}]} }),
+  c1_prem_mistfen_skylight_apothecary_lab: Object.freeze({ mod: _p2Mod2, vs: 0.125, span: Object.freeze([96, 96, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -5.0625, y: 0.0, z: -4.9375 }), max: Object.freeze({ x: 5.0625, y: 11.5, z: 4.9375 }) }), kineticParts: [{"node": "apothecary_skylight_vent", "mode": "hinge", "axis": [1, 0, 0]}, {"node": "apothecary_swing_sign", "mode": "pendulum", "axis": [1, 0, 0]}] }),
+  c5_prem_antiquarian_vellum_bookshop: Object.freeze({ mod: _p2Mod3, vs: 0.125, span: Object.freeze([96, 104, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -4.9375, y: 0.0, z: -5.25 }), max: Object.freeze({ x: 4.9375, y: 11.375, z: 5.25 }) }), kineticParts: [{"node": "bookshop_swing_sign", "mode": "pendulum", "axis": [1, 0, 0]}, {"node": "bookshop_attic_shutter", "mode": "hinge", "axis": [0, 1, 0]}] }),
+  c5_prem_brass_pendulum_clockmaker_shop: Object.freeze({ mod: _p2Mod4, vs: 0.0625, span: Object.freeze([176, 164, 152]), bounds: Object.freeze({ min: Object.freeze({ x: -4.75, y: 0.0, z: -4.0938 }), max: Object.freeze({ x: 4.75, y: 10.25, z: 4.0938 }) }), kineticParts: [{"node": "clockmaker_facade_pendulum", "mode": "pendulum", "axis": [0, 0, 1]}, {"node": "clockmaker_dial_hand", "mode": "spin", "axis": [0, 0, 1]}, {"node": "clockmaker_shop_door", "mode": "hinge", "axis": [0, 1, 0]}] }),
+  c5_prem_indigo_loom_silk_dyeworks: Object.freeze({ mod: _p2Mod5, vs: 0.0625, span: Object.freeze([184, 160, 152]), bounds: Object.freeze({ min: Object.freeze({ x: -4.875, y: 0.0, z: -4.1563 }), max: Object.freeze({ x: 4.875, y: 10.0, z: 4.1563 }) }), kineticParts: [{"node": "dyeworks_drying_hoist_bar", "mode": "actuator", "axis": [0, 1, 0]}, {"node": "dyeworks_swing_sign", "mode": "pendulum", "axis": [1, 0, 0]}, {"node": "dyeworks_shop_door", "mode": "hinge", "axis": [0, 1, 0]}] }),
+  c5_prem_sunlit_bay_florist_conservatory: Object.freeze({ mod: _p2Mod6, vs: 0.0625, span: Object.freeze([176, 166, 164]), bounds: Object.freeze({ min: Object.freeze({ x: -4.2813, y: 0.0, z: -3.9688 }), max: Object.freeze({ x: 4.2813, y: 10.0625, z: 3.9688 }) }), kineticParts: [{"node": "florist_roof_vent_leaf", "mode": "hinge", "axis": [1, 0, 0]}, {"node": "florist_swing_sign", "mode": "hinge", "axis": [0, 0, 1]}], furnishingMeta: {"id": "c5_prem_sunlit_bay_florist_conservatory", "name": "晴湾花艺温室商铺", "nameEn": "Sunlit Bay Florist Conservatory", "category": "building", "groundOffsetY": 0, "interactionSockets": [{"id": "socket_florist_main_portal", "actionId": "enter_sunlit_bay_florist", "role": "door", "actorAnchor": "feet", "contactLocal": {"position": {"x": 0, "y": 0, "z": 4}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": 0, "y": 0, "z": 4.5}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": 0, "y": 0, "z": 4.5}, "yawRad": 3.141592653589793}}, {"id": "socket_florist_roof_vent_control", "actionId": "toggle_conservatory_roof_vent", "role": "control", "actorAnchor": "feet", "contactLocal": {"position": {"x": 0, "y": 3.375, "z": -0.25}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": 0, "y": 3.375, "z": 0.5}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": 0, "y": 3.375, "z": 0.5}, "yawRad": 3.141592653589793}}, {"id": "socket_florist_swing_sign", "actionId": "inspect_florist_swing_sign", "role": "control", "actorAnchor": "feet", "contactLocal": {"position": {"x": -1.25, "y": 0, "z": 4}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": -1.25, "y": 0, "z": 4.5}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": -1.25, "y": 0, "z": 4.5}, "yawRad": 3.141592653589793}}, {"id": "socket_florist_sign_read", "actionId": "read_florist_shop_sign", "role": "text", "actorAnchor": "feet", "contactLocal": {"position": {"x": 1.25, "y": 0, "z": 4}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": 1.25, "y": 0, "z": 4.5}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": 1.25, "y": 0, "z": 4.5}, "yawRad": 3.141592653589793}}]} }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

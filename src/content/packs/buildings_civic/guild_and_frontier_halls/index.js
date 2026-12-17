@@ -23,6 +23,11 @@ import {
   inspectFacilityMeshReliefMetrics,
 } from './guildFrontierVoxelBuilder.js';
 import { upgradeGuildFrontierEntry } from './mastercraftPart1.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './r18_c6_guild_carpenter_sawmill_yard.js';
+import * as _p2Mod1 from './r18_c6_guild_lord_council_chamber.js';
+import * as _p2Mod2 from './r18_c6_guild_river_wharf_depot.js';
+import * as _p2Mod3 from './r18_c6_guild_stone_windmill_gristmill.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -547,7 +552,7 @@ export const GUILD_AND_FRONTIER_HALL_ENTRIES = Object.freeze(
   GUILD_FRONTIER_SPECS.map((spec, idx) => upgradeGuildFrontierEntry(createGuildFacilityEntryDescriptor(spec, idx + 1)))
 );
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c6_guild_and_frontier_halls',
   packVersion: '1.0.0',
@@ -604,5 +609,13 @@ export {
   SHARED_GUILD_FRONTIER_MATERIAL_KEYS,
   inspectFacilityMeshReliefMetrics,
 };
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c6_guild_carpenter_sawmill_yard: Object.freeze({ mod: _p2Mod0, vs: 0.0625, span: Object.freeze([192, 160, 156]), bounds: Object.freeze({ min: Object.freeze({ x: -5.5938, y: 0.0, z: -4.4063 }), max: Object.freeze({ x: 5.5938, y: 10.0, z: 4.4063 }) }), kineticParts: [{"node": "sawmill_drive_waterwheel", "mode": "spin", "axis": [1, 0, 0]}, {"node": "sawmill_carriage_hoist", "mode": "actuator", "axis": [0, 1, 0]}, {"node": "sawmill_yard_gate_door", "mode": "hinge", "axis": [0, 1, 0]}] }),
+  c6_guild_lord_council_chamber: Object.freeze({ mod: _p2Mod1, vs: 0.08, span: Object.freeze([176, 178, 180]), bounds: Object.freeze({ min: Object.freeze({ x: -6.24, y: 0.0, z: -6.64 }), max: Object.freeze({ x: 6.24, y: 14.24, z: 6.64 }) }), kineticParts: [{"node": "council_chamber_summon_bell", "mode": "pendulum", "axis": [1, 0, 0]}, {"node": "council_chamber_crest_vane", "mode": "spin", "axis": [0, 1, 0]}, {"node": "council_chamber_front_door", "mode": "hinge", "axis": [0, 1, 0]}] }),
+  c6_guild_river_wharf_depot: Object.freeze({ mod: _p2Mod2, vs: 0.125, span: Object.freeze([112, 96, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -5.5625, y: 0.0, z: -5.75 }), max: Object.freeze({ x: 5.5625, y: 11.125, z: 5.75 }) }), kineticParts: [{"node": "wharf_depot_cargo_crane", "mode": "oscillate", "axis": [0, 1, 0]}, {"node": "wharf_depot_hoist_drum", "mode": "spin", "axis": [1, 0, 0]}] }),
+  c6_guild_stone_windmill_gristmill: Object.freeze({ mod: _p2Mod3, vs: 0.125, span: Object.freeze([148, 144, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -7.5, y: 0.0, z: -4.8125 }), max: Object.freeze({ x: 7.5, y: 15.75, z: 4.8125 }) }), kineticParts: [{"node": "gristmill_windmill_rotor", "mode": "rotate", "axis": [0, 0, 1]}, {"node": "gristmill_cap_fantail", "mode": "rotate", "axis": [1, 0, 0]}] }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

@@ -1,0 +1,152 @@
+{
+  "wave": "P2R06",
+  "status": "PASS",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c7_homeb_lizardfolk_smokefish_bamboo_hut",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/r18_c7_homeb_lizardfolk_smokefish_bamboo_hut.js",
+      "bytes": 23582,
+      "sha256": "c29bc5ca82d7959bbd91cfe308fd805ff46f8ee69c424d934d0c46544f54d281",
+      "lod0": {
+        "vertices": 85208,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 48128,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 93.18,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "door",
+          "station",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 2,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c7_homeland_micro_villages_b",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_homeb_ridgeborn_boulder_windbreak_hall",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/r18_c7_homeb_ridgeborn_boulder_windbreak_hall.js",
+      "bytes": 21156,
+      "sha256": "8eca693e08ff5b4b99a3476c78e80da071c2b49e7122edbbb53d44881da643da",
+      "lod0": {
+        "vertices": 40124,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 24984,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 72.59,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 2,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c7_homeland_micro_villages_b",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_war_beacon_signal_tower",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/r18_c8_war_beacon_signal_tower.js",
+      "bytes": 29529,
+      "sha256": "b699a80663020a75916c8d2ee02be20f56f9e0f3a17d5f15c3b31a0c332f818b",
+      "lod0": {
+        "vertices": 69184,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 41256,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 63.86,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 15,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c8_warfront_and_calamity_setpieces",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_war_refugee_relief_shelter",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/r18_c8_war_refugee_relief_shelter.js",
+      "bytes": 21805,
+      "sha256": "ad12b117e3655ef9ea01db6527c3239e81795bee1e077f848daf882b7435abce",
+      "lod0": {
+        "vertices": 71408,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 36648,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 82.7,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "door",
+          "station",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c8_warfront_and_calamity_setpieces",
+      "owner": "neon04"
+    }
+  ]
+}

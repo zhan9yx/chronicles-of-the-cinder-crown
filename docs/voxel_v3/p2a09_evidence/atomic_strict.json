@@ -1,0 +1,171 @@
+{
+  "wave": "P2A09",
+  "status": "PASS",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c5_furn_navigator_octagonal_globe_chart_chest",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c5_furn_navigator_octagonal_globe_chart_chest.js",
+      "bytes": 15622,
+      "sha256": "5bac2e3869f4833a18e605df155ec1d51bdfbb2f4678f9a0dfbbaf6d17be0854",
+      "lod0": {
+        "vertices": 43320,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 17464,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.15,
+      "atomic": {
+        "kind": "host",
+        "portCount": 5,
+        "portKinds": [
+          "surface",
+          "display",
+          "storage",
+          "text"
+        ],
+        "surfaceTopY": 0.864,
+        "storageKind": "chart_drawer_chest",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c5_furn_scholar_bookcase_scattered_scrolls",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c5_furn_scholar_bookcase_scattered_scrolls.js",
+      "bytes": 14694,
+      "sha256": "ec601a4ed9d2866dacc72aa8ef53ba84fb95e48f0c5a3d4a755932d8603874ac",
+      "lod0": {
+        "vertices": 80840,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 69768,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.25,
+      "atomic": {
+        "kind": "host",
+        "portCount": 10,
+        "portKinds": [
+          "display",
+          "surface",
+          "storage",
+          "text"
+        ],
+        "surfaceTopY": 0.64,
+        "storageKind": "scholar_bookcase",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c5_furn_tavern_double_cask_tankard_rack",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c5_furn_tavern_double_cask_tankard_rack.js",
+      "bytes": 18399,
+      "sha256": "c9f7266e7d7271df41c7e34b5dd5579c30abdd9292952d9689671aeb6c27b804",
+      "lod0": {
+        "vertices": 59504,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 28984,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 0.91,
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "cargo",
+          "surface",
+          "display",
+          "storage",
+          "text"
+        ],
+        "surfaceTopY": 0.992,
+        "storageKind": "tavern_cask_tankard_rack",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_cw_furn_relic_specimen_glass_vitrine",
+      "modulePath": "src/content/packs/cultures/neutral_clockwork_relic_expedition/at4_p2_c3_cw_furn_relic_specimen_glass_vitrine.js",
+      "bytes": 17847,
+      "sha256": "cd141584b4034dc5a6f26352166e56a9b8ef1edfce8fb066dc283de603bcfeee",
+      "lod0": {
+        "vertices": 46784,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 23384,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 0.74,
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "display",
+          "surface",
+          "storage",
+          "text"
+        ],
+        "surfaceTopY": 0.8,
+        "storageKind": "specimen_drawer_vitrine",
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 4,
+        "clothParts": 0,
+        "kineticParts": 0
+      },
+      "errors": [],
+      "packId": "pack_c3_culture_clockwork_relic_expedition",
+      "owner": "neon04"
+    }
+  ]
+}

@@ -13,6 +13,8 @@
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { COMMISSION_PROP_AND_RELIC_ENTRIES } from './commissionPropsAndRelics.js';
 import { COMMISSION_NARRATIVE_ENTRIES } from './commissionNarratives.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './cul_p2_realm_chronicle_rack.js';
 
 export const PACK_ID = 'pack_c8_guild_commissions_and_chronicles';
 
@@ -42,7 +44,7 @@ const BASE_CLASS_TO_REGISTRY_METHOD = Object.freeze({
   IsekaiRelicAndGuildArtifactBase: 'registerIsekaiRelicOrArtifact',
 });
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: '1.0.0',
@@ -107,5 +109,10 @@ export const pack = Object.freeze({
     // Stateless descriptor; runtime visual meshes dispose via BuiltAssetHandle.dispose().
   },
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c8_chr_realm_chronicle_rack: Object.freeze({ mod: _p2Mod0, vs: 0.015, span: Object.freeze([76, 104, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -0.5475, y: 0.0, z: -0.255 }), max: Object.freeze({ x: 0.5475, y: 1.56, z: 0.255 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

@@ -1,0 +1,152 @@
+{
+  "wave": "P2R09",
+  "status": "PASS",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c1_rural_copperanvil_kiln_t_stonehouse",
+      "modulePath": "src/content/packs/buildings_rural/r18_c1_rural_copperanvil_kiln_t_stonehouse.js",
+      "bytes": 25426,
+      "sha256": "098d6b3b8e14d688da7fe53e87118f61f20707969da02d9876995006b4bf6ed1",
+      "lod0": {
+        "vertices": 82344,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 44576,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 122.72,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "door",
+          "station",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 10,
+        "clothParts": 2,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_rural_creek_sawmill_lean_to_workshop",
+      "modulePath": "src/content/packs/buildings_rural/r18_c1_rural_creek_sawmill_lean_to_workshop.js",
+      "bytes": 32170,
+      "sha256": "ca827cd9a030a9d7c2fbb44e1e876113f801232ad5f02472a40478ac30777f64",
+      "lod0": {
+        "vertices": 79464,
+        "draws": 9,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 41880,
+        "draws": 11,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 104.8,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_rural_crossroad_jettied_waystation_inn",
+      "modulePath": "src/content/packs/buildings_rural/r18_c1_rural_crossroad_jettied_waystation_inn.js",
+      "bytes": 36001,
+      "sha256": "53e7094314dd00661146e099585559fbac9c0783bdf58229137f6715cb33a3e5",
+      "lod0": {
+        "vertices": 129288,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 70120,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 103.46,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "control",
+          "door",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 19,
+        "clothParts": 3,
+        "kineticParts": 3
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_rural_emeraldbough_apiary_curved_lodge",
+      "modulePath": "src/content/packs/buildings_rural/r18_c1_rural_emeraldbough_apiary_curved_lodge.js",
+      "bytes": 23530,
+      "sha256": "b9da66ab17ee0f33be8d190189e08d048e78ef1b563dd235b58b617cf81b2192",
+      "lod0": {
+        "vertices": 83256,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 39984,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 103.74,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "door",
+          "station",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 10,
+        "clothParts": 2,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon04"
+    }
+  ]
+}

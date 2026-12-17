@@ -1,0 +1,115 @@
+{
+  "wave": "P2R13",
+  "status": "PASS",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c9_fpt_airship_mooring_bridge",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_airship_mooring_bridge.js",
+      "bytes": 33212,
+      "sha256": "5f02174360c373dbb32213fc2a7139368507383a78ce68a790dbcc8517b7d65e",
+      "lod0": {
+        "vertices": 65400,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 41656,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 161.74,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "control",
+          "door",
+          "text",
+          "station"
+        ]
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_fpt_deepwell_collar_plaza",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_deepwell_collar_plaza.js",
+      "bytes": 30808,
+      "sha256": "da006e2988ef1f3a73b95830fc834853ef3b37aa505097116305126b8dfe5b8b",
+      "lod0": {
+        "vertices": 48708,
+        "draws": 11,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 30248,
+        "draws": 11,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 217.93,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "errors": [],
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_fpt_grand_adventurers_guild",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_grand_adventurers_guild.js",
+      "bytes": 38668,
+      "sha256": "5e9af3713c513bec22aea0982d37f11aafd48aa0069f35d041ac52f38cf0a6ae",
+      "lod0": {
+        "vertices": 157128,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 90584,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 183.03,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "control",
+          "door",
+          "text"
+        ]
+      },
+      "channels": {
+        "glassPanes": 21,
+        "clothParts": 3,
+        "kineticParts": 3
+      },
+      "errors": [],
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon03"
+    }
+  ]
+}

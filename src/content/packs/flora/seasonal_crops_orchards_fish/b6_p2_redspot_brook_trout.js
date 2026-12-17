@@ -1,0 +1,553 @@
+/**
+ * @file src/content/packs/flora/seasonal_crops_orchards_fish/b6_p2_redspot_brook_trout.js
+ * S5 Phase 2 (Wave P2F26 / Seat neon02) standalone V3.2 freshwater fauna module:
+ * `c7_life_redspot_brook_trout` (pack_c7_seasonal_crops_orchards_fish).
+ *
+ * Red-spotted mountain brook trout (Salvelinus fontinalis) V3.2 sculpt:
+ * - Sleek coldwater stream salmonid silhouette with deep olive-green vermiculated
+ *   marbled back, silver-sage flanks dotted with crimson spots ringed in pale sky-blue
+ *   halos, and warm golden-peach ventral belly.
+ * - Articulated insect-snapping trout jaw via `oralSculpt` (`oral: mouth.meta`),
+ *   sculpted operculum gill covers, and bright golden eyes.
+ * - Continuous multi-segment flexible spine (`spine_0..spine_3` + `tail_0..tail_2`)
+ *   with seamless `loftSocketPlug` overlaps, orange-red pectoral (`fin_L`, `fin_R`),
+ *   pelvic (`pelvic_L`, `pelvic_R`), and anal fins trimmed with signature crisp
+ *   white-and-black leading edges, mottled dorsal fin (`dorsal_fin`), dedicated
+ *   fleshy salmonid adipose fin (`adipose_fin`), and slightly concave squared caudal
+ *   tail fin (`tail_2`).
+ * - Calibrated `JointConstraints`, `motionFit`, dual LOD (`LOD0` / `LOD1`), and
+ *   agile coldstream `idle`, `swim`, `dash`, `run`, `dive`, `surface`, and `attack` actions.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ITEM_ID = 'c7_life_redspot_brook_trout';
+export const PACK_ID = 'pack_c7_seasonal_crops_orchards_fish';
+export const VOXEL_SIZE_M = 0.0045;
+
+const RIG_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'swim',
+  'dive',
+  'surface',
+  'bank',
+  'attack',
+  'special',
+  'attack_bite',
+  'attack_tail_sweep',
+  'attack_charge',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+export const availableActions = Object.freeze([
+  ...RIG_ACTIONS,
+  'dash',
+]);
+
+export const motionProfile = Object.freeze({
+  archetype: 'aquatic',
+  idle: 'coil',
+  tailLag: 0.86,
+  strideHz: 2.55,
+  sway: 0.15,
+  bob: 0.015,
+  jawOpen: 0.42,
+  curiosity: 0.14,
+  availableActions: RIG_ACTIONS,
+});
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'gel',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'base',
+      chain: Object.freeze(['spine_0']),
+      at: Object.freeze([0, -12 * VOXEL_SIZE_M, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([]),
+});
+
+const TROUT_JOINT_LIMITS = Object.freeze({
+  head: jointLimits('head', false, { rx: [-0.20, 0.20], ry: [-0.26, 0.26], rz: [-0.12, 0.12], bend: 0.28 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.44], ry: [0, 0], rz: [0, 0] }),
+  spine_1: jointLimits('spine_1', false, { rx: [-0.18, 0.18], ry: [-0.32, 0.32], rz: [-0.12, 0.12], bend: 0.34 }),
+  spine_2: jointLimits('spine_2', false, { rx: [-0.20, 0.20], ry: [-0.38, 0.38], rz: [-0.14, 0.14], bend: 0.40 }),
+  spine_3: jointLimits('spine_3', false, { rx: [-0.22, 0.22], ry: [-0.44, 0.44], rz: [-0.16, 0.16], bend: 0.46 }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.24, 0.24], ry: [-0.48, 0.48], rz: [-0.18, 0.18], bend: 0.50 }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.24, 0.24], ry: [-0.54, 0.54], rz: [-0.20, 0.20], bend: 0.56 }),
+  tail_2: jointLimits('tail_2', false, { rx: [-0.26, 0.26], ry: [-0.60, 0.60], rz: [-0.22, 0.22], bend: 0.62 }),
+  fin_L: jointLimits('fin_L', false, { rx: [-0.44, 0.44], ry: [-0.48, 0.48], rz: [-0.54, 0.54] }),
+  fin_R: jointLimits('fin_R', false, { rx: [-0.44, 0.44], ry: [-0.48, 0.48], rz: [-0.54, 0.54] }),
+  pelvic_L: jointLimits('pelvic_L', false, { rx: [-0.32, 0.32], ry: [-0.34, 0.34], rz: [-0.34, 0.34] }),
+  pelvic_R: jointLimits('pelvic_R', false, { rx: [-0.32, 0.32], ry: [-0.34, 0.34], rz: [-0.34, 0.34] }),
+  dorsal_fin: jointLimits('dorsal_fin', false, { rx: [-0.12, 0.12], ry: [-0.24, 0.24], rz: [-0.20, 0.20] }),
+  adipose_fin: jointLimits('adipose_fin', false, { rx: [-0.10, 0.10], ry: [-0.22, 0.22], rz: [-0.18, 0.18] }),
+});
+
+const PALETTE = Object.freeze({
+  oliveDeep: 0x22381c,
+  oliveMain: 0x335228,
+  oliveVermic: 0x6f914c,
+  flankSage: 0x7d9e85,
+  flankSilver: 0x9eb8a5,
+  spotCrimson: 0xd93524,
+  spotBlueHalo: 0x78bddb,
+  bellyCream: 0xf2dfb6,
+  bellyOrange: 0xe6a86a,
+  gillPlate: 0x8ea390,
+  gillCleft: 0x1c2b21,
+  finWhiteEdge: 0xf7f5ed,
+  finBlackBar: 0x1b1d1c,
+  finOrangeRed: 0xd95929,
+  finRusset: 0xb5441d,
+  dorsalOlive: 0x526b3a,
+  dorsalSpot: 0x21301b,
+  tailOlive: 0x6e6844,
+  tailDarkBar: 0x2a2b20,
+  tailWarmEdge: 0xc25b2d,
+  eyeGold: 0xe5be42,
+  eyePupil: 0x121414,
+  eyeGlint: 0xfafaf5,
+  gum: 0xb86d70,
+  palate: 0x8a4c52,
+  tongue: 0xd48a8c,
+});
+
+function scaleHash(x, y, z) {
+  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+// Streamlined coldwater brook trout profile: muscular peduncle (-35) to agile snout (+33).
+const troutProfile = axialProfile([
+  [-36, 12.0, 1.1, 1.7],
+  [-31, 12.0, 1.6, 2.4],
+  [-25, 12.2, 2.3, 3.2],
+  [-18, 12.4, 3.3, 4.4],
+  [-10, 12.6, 4.4, 5.5],
+  [-2, 12.8, 5.2, 6.3],
+  [6, 13.0, 5.6, 6.7],
+  [14, 12.8, 5.4, 6.2],
+  [21, 12.4, 4.4, 4.8],
+  [27, 11.9, 3.2, 3.5],
+  [31, 11.6, 2.1, 2.3],
+  [33, 11.4, 1.3, 1.4],
+]);
+
+// Curated crimson-red spot centers with sky-blue halos along both trout flanks
+const RED_SPOTS = Object.freeze([
+  [11, 12],
+  [5, 13],
+  [-1, 12],
+  [-7, 13],
+  [-13, 12],
+  [-19, 12],
+  [-24, 12],
+  [8, 10],
+  [-4, 10],
+  [-16, 10],
+]);
+
+function shadeBrookTrout(x, y, z, ny = 0, nx = 0) {
+  const n = scaleHash(x + 13, y + 29, z + 41);
+  // Sculpted operculum gill plate
+  if (z >= 16 && z <= 19 && Math.abs(nx) > 0.72 && ny < 0.35) {
+    return z === 16 ? PALETTE.gillCleft : PALETTE.gillPlate;
+  }
+  // Warm golden-peach & cream ventral belly
+  if (ny < -0.52) return n > 0.50 ? PALETTE.bellyCream : PALETTE.bellyOrange;
+  if (ny < -0.28) return n > 0.45 ? PALETTE.bellyOrange : PALETTE.flankSilver;
+
+  // Deep olive-green marbled vermiculations across dorsal ridge
+  if (ny > 0.32) {
+    const vermic = Math.sin(z * 0.62 + Math.cos(x * 0.95) * 2.0 + y * 0.45);
+    if (vermic > 0.56) return PALETTE.oliveVermic;
+    return n > 0.55 ? PALETTE.oliveDeep : PALETTE.oliveMain;
+  }
+
+  // Signature crimson-red spots ringed by pale sky-blue halos on silver-sage flanks
+  if (Math.abs(nx) > 0.62 && z > -28 && z < 15) {
+    for (let i = 0; i < RED_SPOTS.length; i++) {
+      const [sz, sy] = RED_SPOTS[i];
+      const d = Math.hypot(z - sz, y - sy);
+      if (d <= 0.85) return PALETTE.spotCrimson;
+      if (d <= 1.55) return PALETTE.spotBlueHalo;
+    }
+  }
+  return n > 0.50 ? PALETTE.flankSilver : PALETTE.flankSage;
+}
+
+function resolveActionName(action) {
+  if (action === 'dash') return 'run';
+  return action;
+}
+
+export function buildVisual(ctx = {}) {
+  const hinge = [0, 10, 23];
+  const mouth = oralSculpt(troutProfile, {
+    hinge,
+    lip: (z) => 10.6 + 0.06 * (z - 23),
+    tip: 33,
+    baleen: false,
+    skin: shadeBrookTrout,
+    gum: PALETTE.gum,
+    palate: PALETTE.palate,
+    tongue: PALETTE.tongue,
+  });
+
+  // Seamless socket plugs across all continuous flexible spine & tail joints
+  const plugHead = loftSocketPlug(troutProfile, 16, -1, 0.34, 3);
+  const plugS1 = loftSocketPlug(troutProfile, 6, 1, 0.36, 3);
+  const plugS2 = loftSocketPlug(troutProfile, -2, 1, 0.38, 3);
+  const plugS3 = loftSocketPlug(troutProfile, -10, 1, 0.40, 3);
+  const plugT0 = loftSocketPlug(troutProfile, -18, 1, 0.42, 3);
+  const plugT1 = loftSocketPlug(troutProfile, -25, 1, 0.42, 3);
+  const plugT2 = loftSocketPlug(troutProfile, -31, 1, 0.44, 3);
+
+  const model = rig(ITEM_ID, VOXEL_SIZE_M, 'serpentine_aquatic', ctx, {
+    oral: mouth.meta,
+    limits: TROUT_JOINT_LIMITS,
+    motionProfile,
+    motionFit,
+    availableActions: RIG_ACTIONS,
+    lodStep: 2,
+  });
+
+  const part = sculptor(model);
+
+  // 1. SPINE_0 (anterior trunk behind operculum, z = 6..16)
+  part('spine_0', 'root', [0, 13, 11], [-7, 4, 4], [7, 21, 18], (draw) => {
+    draw.loft(troutProfile, 6, 16, shadeBrookTrout);
+  });
+
+  // 2. HEAD (operculum gill covers, golden eyes, vermiculated crown, upper snapping jaw)
+  part('head', 'spine_0', [0, 13, 16], [-7, 5, 10], [7, 20, 35], (draw) => {
+    plugHead.draw(draw.loft, PALETTE.oliveDeep);
+    draw.loft(troutProfile, 16, 33, mouth.upper);
+
+    // Bright golden trout eyes with black pupil & white glint
+    for (const s of [-1, 1]) {
+      const ex = s * 4;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          const y = 13 + dy;
+          const z = 24 + dz;
+          const col = dy === 0 && dz === 0
+            ? PALETTE.eyePupil
+            : dy === 1 && dz === 0
+              ? PALETTE.eyeGlint
+              : PALETTE.eyeGold;
+          draw.point(ex, y, z, col);
+        }
+      }
+    }
+  });
+
+  // 3. JAW (articulated snapping lower trout jaw via oralSculpt)
+  part('jaw', 'head', hinge, [-4, 6, 21], [4, 14, 34], (draw) => {
+    mouth.condyle({ rod: draw.rod });
+    draw.loft(troutProfile, 22, 32, mouth.lower);
+  });
+
+  // 4-5. PAIRED PECTORAL FINS (`fin_L`, `fin_R`) — orange-red with crisp white-black leading edge
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    const xLo = s < 0 ? -14 : 4;
+    const xHi = s < 0 ? -4 : 14;
+    part(`fin_${tag}`, 'spine_0', [s * 5, 8, 13], [xLo, 3, 2], [xHi, 12, 16], (draw) => {
+      for (let i = 0; i <= 7; i++) {
+        const t = i / 7;
+        const x = s * (5 + i);
+        const y = Math.round(8.2 - t * 2.8);
+        const zLead = Math.round(13.5 - t * 3.0);
+        const chord = Math.max(2, Math.round(5.0 - Math.abs(t - 0.45) * 3.8));
+        for (let dz = 0; dz <= chord; dz++) {
+          const z = zLead - dz;
+          const col = dz === 0
+            ? PALETTE.finWhiteEdge
+            : dz === 1
+              ? PALETTE.finBlackBar
+              : dz === chord
+                ? PALETTE.finRusset
+                : PALETTE.finOrangeRed;
+          draw.point(x, y, z, col);
+        }
+      }
+    });
+  }
+
+  // 6. SPINE_1 (anterior mid-body, z = -2..6)
+  part('spine_1', 'spine_0', [0, 13, 6], [-7, 4, -4], [7, 21, 13], (draw) => {
+    plugS1.draw(draw.loft, PALETTE.oliveDeep);
+    draw.loft(troutProfile, -2, 6, shadeBrookTrout);
+  });
+
+  // 7. DORSAL FIN (`dorsal_fin`, olive vermiculated brook-trout dorsal crest)
+  part('dorsal_fin', 'spine_1', [0, 19, 4], [-2, 16, -10], [2, 28, 6], (draw) => {
+    for (let z = -8; z <= 4; z++) {
+      const t = (4 - z) / 12;
+      const height = Math.max(2, Math.round(5.8 * Math.sin(Math.min(1, t * 1.1) * Math.PI * 0.78) + 1.5));
+      const [cy, , ry] = troutProfile(z);
+      const baseY = Math.floor(cy + ry) - 1;
+      for (let dy = 0; dy <= height; dy++) {
+        const col = z === 4
+          ? PALETTE.finWhiteEdge
+          : z === 3
+            ? PALETTE.finBlackBar
+            : (z + dy * 2) % 3 === 0
+              ? PALETTE.dorsalSpot
+              : PALETTE.dorsalOlive;
+        draw.point(0, baseY + dy, z, col);
+      }
+    }
+  });
+
+  // 8-9. PAIRED VENTRAL PELVIC FINS (`pelvic_L`, `pelvic_R`) — tricolor white/black/orange-red, grounded at y = 0
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    const xLo = s < 0 ? -9 : 1;
+    const xHi = s < 0 ? -1 : 9;
+    part(`pelvic_${tag}`, 'spine_1', [s * 2, 6, 1], [xLo, 0, -8], [xHi, 8, 3], (draw) => {
+      for (let i = 0; i <= 5; i++) {
+        const t = i / 5;
+        const x = s * Math.round(2.0 + t * 4.2);
+        const y = Math.max(0, Math.round(5.2 - t * 5.2));
+        const chord = Math.max(2, Math.round(4.6 - t * 1.6));
+        for (let dz = 0; dz <= chord; dz++) {
+          const z = 1 - Math.round(t * 2.2) - dz;
+          const col = dz === 0
+            ? PALETTE.finWhiteEdge
+            : dz === 1
+              ? PALETTE.finBlackBar
+              : PALETTE.finOrangeRed;
+          draw.point(x, y, z, col);
+        }
+      }
+    });
+  }
+
+  // 10. SPINE_2 (mid-posterior body, z = -10..-2)
+  part('spine_2', 'spine_1', [0, 13, -2], [-6, 4, -12], [6, 20, 5], (draw) => {
+    plugS2.draw(draw.loft, PALETTE.oliveDeep);
+    draw.loft(troutProfile, -10, -2, shadeBrookTrout);
+  });
+
+  // 11. SPINE_3 (posterior flank + tricolor ventral anal fin, z = -18..-10)
+  part('spine_3', 'spine_2', [0, 12, -10], [-5, 1, -20], [5, 20, -4], (draw) => {
+    plugS3.draw(draw.loft, PALETTE.oliveDeep);
+    draw.loft(troutProfile, -18, -10, shadeBrookTrout);
+
+    // Signature brook trout ventral anal fin (white-black leading edge + orange-red body)
+    for (let z = -18; z <= -11; z++) {
+      const t = (-11 - z) / 7;
+      const h = Math.round(2.6 + Math.sin(t * Math.PI * 0.82) * 3.0);
+      const [cy, , ry] = troutProfile(z);
+      const botY = Math.ceil(cy - ry);
+      for (let dy = 0; dy <= h; dy++) {
+        const y = Math.max(1, botY - dy);
+        const col = z === -11
+          ? PALETTE.finWhiteEdge
+          : z === -12
+            ? PALETTE.finBlackBar
+            : dy === h
+              ? PALETTE.finRusset
+              : PALETTE.finOrangeRed;
+        draw.point(0, y, z, col);
+      }
+    }
+  });
+
+  // 12. TAIL_0 (anterior caudal peduncle, z = -25..-18)
+  part('tail_0', 'spine_3', [0, 12, -18], [-5, 6, -27], [5, 19, -12], (draw) => {
+    plugT0.draw(draw.loft, PALETTE.oliveDeep);
+    draw.loft(troutProfile, -25, -18, shadeBrookTrout);
+  });
+
+  // 13. DEDICATED SALMONID ADIPOSE FIN (`adipose_fin`, parented to `tail_0`)
+  part('adipose_fin', 'tail_0', [0, 16, -21], [-2, 14, -27], [2, 21, -19], (draw) => {
+    for (let z = -25; z <= -20; z++) {
+      const t = (-20 - z) / 5;
+      const h = Math.max(1, Math.round(2.4 + Math.sin(t * Math.PI) * 1.4));
+      const [cy, , ry] = troutProfile(z);
+      const topY = Math.floor(cy + ry) - 1;
+      for (let dy = 0; dy <= h; dy++) {
+        const col = dy === h ? PALETTE.oliveDeep : PALETTE.oliveVermic;
+        draw.point(0, topY + dy, z, col);
+      }
+    }
+  });
+
+  // 14. TAIL_1 (muscular salmonid caudal peduncle base, z = -31..-25)
+  part('tail_1', 'tail_0', [0, 12, -25], [-4, 7, -33], [4, 17, -19], (draw) => {
+    plugT1.draw(draw.loft, PALETTE.oliveDeep);
+    draw.loft(troutProfile, -31, -25, shadeBrookTrout);
+  });
+
+  // 15. TAIL_2 (slightly concave squared-off brook trout caudal tail fin, z = -43..-31)
+  part('tail_2', 'tail_1', [0, 12, -31], [-4, 1, -45], [4, 24, -25], (draw) => {
+    plugT2.draw(draw.loft, PALETTE.oliveDeep);
+    draw.loft(troutProfile, -34, -31, shadeBrookTrout);
+
+    // Classic brook trout "squaretail" (微凹方尾鳍): broad squared profile with subtle center indent
+    for (let z = -43; z <= -31; z++) {
+      const t = (-31 - z) / 12;
+      const halfY = Math.round(2.2 + t * 8.2);
+      for (let dy = -halfY; dy <= halfY; dy++) {
+        const ay = Math.abs(dy) / Math.max(1, halfY);
+        if (z < -43 + 1.8 * (1 - ay)) continue; // shallow concave squaretail curve
+        const y = 12 + dy;
+        if (y < 1) continue;
+        const isEdge = Math.abs(dy) >= halfY - 1;
+        const isBar = (z + Math.abs(dy)) % 3 === 0;
+        const col = isEdge
+          ? PALETTE.tailWarmEdge
+          : isBar
+            ? PALETTE.tailDarkBar
+            : PALETTE.tailOlive;
+        draw.point(0, y, z, col);
+      }
+    }
+  });
+
+  const handle = model.complete();
+  const baseAnimate = handle.animate.bind(handle);
+  handle.animate = (timeSec, action = 'idle', dtSec) => baseAnimate(timeSec, resolveActionName(action), dtSec);
+  if (typeof handle.bindMotion === 'function') {
+    const baseBind = handle.bindMotion.bind(handle);
+    handle.bindMotion = (opts = {}) => {
+      const ctrl = baseBind(opts);
+      if (ctrl && typeof ctrl.setAction === 'function') {
+        const baseSet = ctrl.setAction.bind(ctrl);
+        ctrl.setAction = (action, ...rest) => baseSet(resolveActionName(action), ...rest);
+      }
+      return ctrl;
+    };
+  }
+  handle.availableActions = availableActions;
+  handle.groundOffsetY = 0;
+
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.065, y: 0, z: -0.20 }),
+  max: Object.freeze({ x: 0.065, y: 0.13, z: 0.16 }),
+});
+
+const DEFAULT_COLLIDER = Object.freeze({
+  type: 'capsule',
+  radius: 0.065,
+  height: 0.34,
+  center: Object.freeze({ x: 0, y: 0.065, z: -0.02 }),
+});
+
+export function createInstance() {
+  return new NaturalFaunaSizeTierArchetypeBase({
+    id: ITEM_ID,
+    name: '红点溪鳟',
+    nameEn: 'Red-Spotted Mountain Brook Trout',
+    lore: '栖息于富氧高寒山溪乱石急流中的冷水鳟鱼，深橄榄绿大理石虫纹背脊配银绿体侧与蓝晕朱红圆斑，胸腹臀鳍镶白黑前缘，具独立脂鳍与微凹方尾。',
+    icon: `icon_${ITEM_ID}`,
+    tags: [
+      'flora',
+      'fauna',
+      'aquatic',
+      'fish',
+      'brook_trout',
+      'stream',
+      'slow_life',
+    ],
+    rigCategory: 'serpentine_aquatic',
+    sizeTier: 'tiny_critter',
+    bodySizeM: 0.31,
+    voxelSize: VOXEL_SIZE_M,
+    habitatMedium: 'amphibious',
+    dietType: 'predator',
+    enforcePlainNaming: true,
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  id: ITEM_ID,
+  i18nKey: `pack.c7_slow_life.${ITEM_ID}.name`,
+  i18nLoreKey: `pack.c7_slow_life.${ITEM_ID}.lore`,
+  name: '红点溪鳟',
+  nameEn: 'Red-Spotted Mountain Brook Trout',
+  lore: '栖息于富氧高寒山溪乱石急流中的冷水鳟鱼，深橄榄绿大理石虫纹背脊配银绿体侧与蓝晕朱红圆斑，胸腹臀鳍镶白黑前缘，具独立脂鳍与微凹方尾。',
+  category: 'fauna',
+  subCategory: 'freshwater_fish',
+  domain: 'fauna',
+  baseClass: 'NaturalFaunaSizeTierArchetypeBase',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'flora',
+    'fauna',
+    'aquatic',
+    'fish',
+    'brook_trout',
+    'stream',
+    'slow_life',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: Object.freeze([DEFAULT_COLLIDER]),
+  motionProfile,
+  motionFit,
+  availableActions,
+  creatureMeta: Object.freeze({
+    rigCategory: 'serpentine_aquatic',
+    sizeTier: 'tiny_critter',
+    bodySizeM: 0.31,
+    withersHeightM: 0.12,
+    shoulderHeightM: 0.12,
+    voxelSizeMeters: VOXEL_SIZE_M,
+    plainNamingVerified: true,
+    animateStates: availableActions,
+  }),
+  createInstance,
+  buildVisual,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

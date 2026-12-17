@@ -1,0 +1,74 @@
+{
+  "wave": "CX05",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "cx_palace_precinct_stair",
+      "file": "src/content/packs/complex_prototypes/cx_palace_precinct_stair.js",
+      "status": "PASS",
+      "lod0V": 25284,
+      "lod1V": 8032,
+      "lod2V": 956,
+      "draws": 3,
+      "colors": 81,
+      "minY": 0,
+      "size": [
+        8,
+        4,
+        8
+      ],
+      "errors": []
+    },
+    {
+      "id": "cx_palace_precinct_arcade",
+      "file": "src/content/packs/complex_prototypes/cx_palace_precinct_arcade.js",
+      "status": "PASS",
+      "lod0V": 25840,
+      "lod1V": 8364,
+      "lod2V": 3284,
+      "draws": 2,
+      "colors": 74,
+      "minY": 0,
+      "size": [
+        8,
+        4,
+        8
+      ],
+      "errors": []
+    },
+    {
+      "id": "cx_palace_precinct_roof",
+      "file": "src/content/packs/complex_prototypes/cx_palace_precinct_roof.js",
+      "status": "PASS",
+      "lod0V": 31744,
+      "lod1V": 11900,
+      "lod2V": 3716,
+      "draws": 3,
+      "colors": 135,
+      "minY": 0,
+      "size": [
+        8,
+        4,
+        8
+      ],
+      "errors": []
+    },
+    {
+      "id": "cx_palace_precinct_sanctum",
+      "file": "src/content/packs/complex_prototypes/cx_palace_precinct_sanctum.js",
+      "status": "PASS",
+      "lod0V": 37168,
+      "lod1V": 12852,
+      "lod2V": 544,
+      "draws": 1,
+      "colors": 103,
+      "minY": 0,
+      "size": [
+        8,
+        4,
+        8
+      ],
+      "errors": []
+    }
+  ]
+}

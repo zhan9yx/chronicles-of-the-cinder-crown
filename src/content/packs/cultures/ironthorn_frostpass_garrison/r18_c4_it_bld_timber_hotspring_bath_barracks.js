@@ -1,0 +1,615 @@
+/**
+ * @file src/content/packs/cultures/ironthorn_frostpass_garrison/r18_c4_it_bld_timber_hotspring_bath_barracks.js
+ * Phase 2 Part B (Wave P2R03 Seat 3) Reworked Cultural Building Module:
+ * `c4_it_bld_timber_hotspring_bath_barracks` - 铁棘霜隘木构温泉浴营房
+ * (Ironthorn Frostpass Timber Hotspring Bath Barracks).
+ *
+ * Part B R18 Architecture & Engineering Guarantees:
+ *  1. Two real named movable child submeshes bound in `handle.object3D`, `handle.kineticParts`,
+ *     and `atomicSpec`:
+ *       - `hotspring_inlet_valve_wheel`: spoked cast-iron and bronze hot-spring inlet valve wheel
+ *         mounted on the basalt spring conduit manifold (`mode: 'rotate'`, `axis: [0, 0, 1]`).
+ *       - `bathhouse_steam_louver`: hinged timber-and-bronze ridge steam exhaust louver assembly
+ *         in the raised roof vent cupola (`mode: 'rotate'`, `axis: [1, 0, 0]`).
+ *  2. High-relief 4-sided Northern Ironthorn timber & basalt architecture: dark basalt foundation
+ *     plinth with stepped corner piers, interlocking frost-pine log walls with projecting corner
+ *     notches, covered South timber veranda, tall East basalt steam chimney with open flue,
+ *     recessed framed windows on all four faces, and steep snow-capped gable roof.
+ *  3. Self-consistent 2 stories across `spec`, `facadePlan`, and `interiorMeta` (`stories: 2`,
+ *     `floors: 2`, `storyHeightsMeters: [3.4, 3.0]`, 2 pure empty walkable halls).
+ *  4. True hollowed unobstructed main entrance portal (`1.80m` wide x `2.40m` tall, zero blocking
+ *     glass or colliders), flush ground contact (`bufMinY === 0`, `groundOffsetY = 0`),
+ *     `waterLayout` v2 (zero legacy `waterFeatures`, zero baked water voxels), compliant
+ *     `glassPanes` (`rotation: [rx,ry,rz]` + numeric `tint`) and `clothParts` (`pin: 'top'`).
+ */
+
+import {
+  VoxelCraftGrid,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
+import {
+  paint,
+  finish,
+} from '../../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c4_it_bld_timber_hotspring_bath_barracks';
+
+const VS = 0.10; // 100mm northern logwork, basalt masonry & snow-gable relief
+const GRID_W = 144; // 14.40m width (including East basalt steam chimney)
+const GRID_H = 112; // 11.20m height (steep snow gable + ridge steam louver + chimney)
+const GRID_D = 104; // 10.40m depth (including South covered log veranda)
+
+const GRADE = 0; // Flush ground seating at Y = 0
+const FLOOR2 = 34; // Story 1 height = 34 * 0.10 = 3.40m
+const PLATE = 64; // Story 2 height = 30 * 0.10 = 3.00m
+
+// Main 2-story Timber Bath Barracks envelope
+const A = 14;
+const B = 122;
+const C = 14;
+const D = 84;
+const MID = Math.floor((A + B) / 2); // 68
+const MID_Z = Math.floor((C + D) / 2); // 49
+
+// Main unobstructed front entrance portal on South wall (gz = D)
+const DOOR_W_CELLS = 18; // 1.80m clear width (>= 0.90m)
+const DOOR_H_CELLS = 24; // 2.40m clear height (>= 1.95m)
+
+function toLocalX(gx) {
+  return +((gx - GRID_W * 0.5) * VS).toFixed(4);
+}
+function toLocalY(gy) {
+  return +(gy * VS).toFixed(4);
+}
+function toLocalZ(gz) {
+  return +((gz - GRID_D * 0.5) * VS).toFixed(4);
+}
+
+const STORY1_M = +((FLOOR2 - GRADE) * VS).toFixed(4); // 3.40m
+const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(4); // 3.00m
+
+export const facadePlan = Object.freeze({
+  a: A,
+  b: B,
+  c: C,
+  d: D,
+  mid: MID,
+  grade: GRADE,
+  plate: PLATE,
+  stories: 2,
+  floors: 2,
+});
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  stories: 2,
+  floors: 2,
+  storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
+  doorClearanceMeters: Object.freeze({
+    width: +(DOOR_W_CELLS * VS).toFixed(4),
+    height: +(DOOR_H_CELLS * VS).toFixed(4),
+  }),
+  doorBaseY: 0,
+  door: Object.freeze({
+    cellX: MID,
+    cellY: GRADE,
+    cellZ: D,
+    widthCells: DOOR_W_CELLS,
+    heightCells: DOOR_H_CELLS,
+  }),
+  footprintMeters: Object.freeze([
+    +((B - A - 6) * VS).toFixed(4),
+    +((D - C - 6) * VS).toFixed(4),
+  ]),
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'frostpass_hotspring_bath_hall',
+      name: '一层干砌玄武岩温泉浴池厅与锅炉灶室',
+      floor: 0,
+      floorY: 0,
+      ceilingM: STORY1_M,
+      kind: 'hotspring_bathhouse',
+    }),
+    Object.freeze({
+      id: 'frostpass_garrison_bunk_gallery',
+      name: '二层边防兵营歇脚通铺与寒松木廊',
+      floor: 1,
+      floorY: STORY1_M,
+      ceilingM: STORY2_M,
+      kind: 'garrison_barracks_loft',
+    }),
+  ]),
+});
+
+const WATER_LAYOUT_V2 = Object.freeze({
+  version: 2,
+  basins: Object.freeze([
+    Object.freeze({
+      id: 'frostpass_hotspring_stone_basin',
+      kind: 'hotspring_pool',
+      minLocal: Object.freeze([toLocalX(24), toLocalY(2), toLocalZ(24)]),
+      maxLocal: Object.freeze([toLocalX(62), toLocalY(9), toLocalZ(68)]),
+      surfaceY: toLocalY(7),
+      drainable: true,
+    }),
+  ]),
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  shortName: 'timber_hotspring_bath_barracks',
+  name: '铁棘霜隘木构温泉浴营房',
+  nameEn: 'Ironthorn Frostpass Timber Hotspring Bath Barracks',
+  lore: '铁棘霜隘边防驻军的寒松原木温泉浴屋与二层兵营，玄武岩基座承托干砌地热石池，东侧厚重石砌蒸汽烟囱与屋脊排汽百叶窗调控室内寒热。',
+  category: 'building',
+  domain: 'culture_ironthorn_frostpass_garrison',
+  stories: 2,
+  floors: 2,
+  voxelSizeMeters: VS,
+  grade: GRADE,
+  plate: PLATE,
+  plan: Object.freeze([A, B, C, D]),
+  waterLayout: WATER_LAYOUT_V2,
+  tags: Object.freeze([
+    'building',
+    'ironthorn_frostpass',
+    'hotspring',
+    'bathhouse',
+    'barracks',
+    'nordic_timber',
+    'p2r03',
+  ]),
+});
+
+export const furnishingMeta = Object.freeze({
+  entryId,
+  stories: 2,
+  floors: 2,
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'sock_main_entrance',
+      role: 'bathhouse_main_entrance',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 16) }),
+        facingRad: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 6) }),
+        facingRad: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 20) }),
+        facingRad: Math.PI,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_inlet_valve',
+      role: 'hotspring_valve_actuator',
+      part: 'hotspring_inlet_valve_wheel',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(43), y: 0, z: toLocalZ(28) }),
+        facingRad: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(43), y: 0, z: toLocalZ(23) }),
+        facingRad: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(43), y: 0, z: toLocalZ(32) }),
+        facingRad: Math.PI,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_steam_louver',
+      role: 'ridge_steam_louver_control',
+      part: 'bathhouse_steam_louver',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID), y: STORY1_M, z: toLocalZ(MID_Z + 10) }),
+        facingRad: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID), y: STORY1_M, z: toLocalZ(MID_Z + 4) }),
+        facingRad: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID), y: STORY1_M, z: toLocalZ(MID_Z + 14) }),
+        facingRad: Math.PI,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_bathhouse_hearth',
+      role: 'boiler_hearth_station',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(B - 14), y: 0, z: toLocalZ(MID_Z) }),
+        facingRad: Math.PI * 0.5,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(B - 9), y: 0, z: toLocalZ(MID_Z) }),
+        facingRad: Math.PI * 0.5,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(B - 18), y: 0, z: toLocalZ(MID_Z) }),
+        facingRad: Math.PI * 0.5,
+      }),
+    }),
+  ]),
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'control_hotspring_valve',
+      kind: 'control',
+      node: 'hotspring_inlet_valve_wheel',
+      socket: 'sock_inlet_valve',
+      at: Object.freeze([toLocalX(43), toLocalY(14), toLocalZ(20)]),
+    }),
+    Object.freeze({
+      id: 'control_steam_louver',
+      kind: 'control',
+      node: 'bathhouse_steam_louver',
+      socket: 'sock_steam_louver',
+      at: Object.freeze([toLocalX(MID), toLocalY(98), toLocalZ(MID_Z)]),
+    }),
+    Object.freeze({
+      id: 'door_bathhouse_main',
+      kind: 'door',
+      socket: 'sock_main_entrance',
+      at: Object.freeze([toLocalX(MID), toLocalY(12), toLocalZ(D)]),
+    }),
+    Object.freeze({
+      id: 'station_bathhouse_hearth',
+      kind: 'station',
+      domain: 'bathhouse',
+      socket: 'sock_bathhouse_hearth',
+      at: Object.freeze([toLocalX(B - 6), toLocalY(6), toLocalZ(MID_Z)]),
+    }),
+    Object.freeze({
+      id: 'text_garrison_bath_plaque',
+      kind: 'text',
+      socket: 'sock_main_entrance',
+      at: Object.freeze([toLocalX(MID), toLocalY(28), toLocalZ(D + 2)]),
+    }),
+  ]),
+});
+
+function makeLogCourse(loHex, hiHex) {
+  const seam = shadeColorHex(loHex, 0.86);
+  const mid = shadeColorHex(hiHex, 0.95);
+  return (_x, y, _z) => {
+    const r = y % 4;
+    if (r === 0) return seam;
+    return Math.floor(y / 4) % 2 === 0 ? hiHex : mid;
+  };
+}
+
+function carveTimberWindowZ(g, cx, y0, zWall, wHalf, h, frameCol, sillCol, wallDir) {
+  const zIn = Math.min(zWall, zWall - wallDir * 3);
+  const zOut = Math.max(zWall, zWall - wallDir * 3);
+  g.clearBox(cx - wHalf, y0, zIn - 1, cx + wHalf + 1, y0 + h, zOut + 2);
+  g.box(cx - wHalf - 2, y0 - 1, zWall, cx + wHalf + 3, y0, zWall + wallDir * 2, sillCol);
+  g.box(cx - wHalf - 2, y0 + h, zWall, cx + wHalf + 3, y0 + h + 2, zWall + wallDir * 2, frameCol);
+  g.box(cx - wHalf - 2, y0, zWall, cx - wHalf, y0 + h, zWall + wallDir * 2, frameCol);
+  g.box(cx + wHalf + 1, y0, zWall, cx + wHalf + 3, y0 + h, zWall + wallDir * 2, frameCol);
+  // Cross muntins
+  g.box(cx, y0, zWall, cx + 1, y0 + h, zWall + 1, frameCol);
+  g.box(cx - wHalf, y0 + Math.floor(h / 2), zWall, cx + wHalf + 1, y0 + Math.floor(h / 2) + 1, zWall + 1, frameCol);
+}
+
+function carveTimberWindowX(g, xWall, y0, cz, wHalf, h, frameCol, sillCol, wallDir) {
+  const xIn = Math.min(xWall, xWall - wallDir * 3);
+  const xOut = Math.max(xWall, xWall - wallDir * 3);
+  g.clearBox(xIn - 1, y0, cz - wHalf, xOut + 2, y0 + h, cz + wHalf + 1);
+  g.box(xWall, y0 - 1, cz - wHalf - 2, xWall + wallDir * 2, y0, cz + wHalf + 3, sillCol);
+  g.box(xWall, y0 + h, cz - wHalf - 2, xWall + wallDir * 2, y0 + h + 2, cz + wHalf + 3, frameCol);
+  g.box(xWall, y0, cz - wHalf - 2, xWall + wallDir * 2, y0 + h, cz - wHalf, frameCol);
+  g.box(xWall, y0, cz + wHalf + 1, xWall + wallDir * 2, y0 + h, cz + wHalf + 3, frameCol);
+  g.box(xWall, y0, cz, xWall + 1, y0 + h, cz + 1, frameCol);
+  g.box(xWall, y0 + Math.floor(h / 2), cz - wHalf, xWall + 1, y0 + Math.floor(h / 2) + 1, cz + wHalf + 1, frameCol);
+}
+
+export function build(id = entryId, ctx = {}) {
+  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+
+  const basalt = paint('ashlar', 0x3b424b);
+  const basaltCap = 0x5c6570;
+  const pineLog = makeLogCourse(0x5b3f28, 0x7a5738);
+  const pineDark = 0x3f2a19;
+  const pineTrim = 0x8f6944;
+  const slateRoof = 0x2c343e;
+  const snowWhite = 0xdfe6ee;
+  const snowShade = 0xc5d1de;
+  const ironDark = 0x23282e;
+  const ironMid = 0x414b56;
+  const brassGold = paint('metal', 0xd29d42);
+  const brassDeep = 0x8a6422;
+
+  // =========================================================================
+  // 1. BASALT PLINTH & 2-STORY FROST-PINE LOG SHELL (flush on Y = 0)
+  // =========================================================================
+  // Stepped frost-basalt foundation plinth grounded flush on Y = 0..14
+  g.box(A - 2, 0, C - 2, B + 3, 14, D + 3, basalt);
+  g.box(A - 2, 13, C - 2, B + 3, 15, D + 3, basaltCap);
+  // Frost-pine interlocking timber walls rising from gy = 14..PLATE (64)
+  g.box(A, 14, C, B + 1, PLATE + 1, D + 1, pineLog);
+
+  // Carve genuinely hollow empty 2-story interior (zero baked indoor clutter!)
+  g.clearBox(A + 4, 2, C + 4, B - 3, FLOOR2 - 2, D - 3);
+  g.clearBox(A + 4, FLOOR2 + 1, C + 4, B - 3, PLATE - 2, D - 3);
+
+  // Story 1 dry masonry hot-spring bath basin (West half: gx = 24..62, gz = 24..68)
+  // Zero baked water voxels; stepped dry basalt coping & inner stone bench ledges
+  g.box(21, 2, 21, 65, 9, 71, basalt);
+  g.box(21, 8, 21, 65, 10, 71, basaltCap);
+  g.clearBox(24, 2, 24, 62, 12, 68);
+  // Inner submerged stone seating shelf along South & West basin walls
+  g.box(24, 2, 24, 28, 5, 68, basalt);
+  g.box(24, 2, 64, 62, 5, 68, basalt);
+
+  // Story 2 hardwood frost-pine floor deck at FLOOR2 (32..35) with open stairwell shaft
+  g.box(A + 4, FLOOR2 - 2, C + 4, B - 3, FLOOR2 + 1, D - 3, pineTrim);
+  // Open stairwell shaft in North-East corner
+  g.clearBox(B - 20, FLOOR2 - 2, C + 6, B - 6, FLOOR2 + 1, C + 22);
+  // Open steam-draft ceiling well above hot-spring pool (allows warm steam up to ridge louver)
+  g.clearBox(34, FLOOR2 - 2, 36, 52, FLOOR2 + 1, 56);
+
+  // =========================================================================
+  // 2. FOUR-SIDED HIGH-RELIEF NORTHERN TIMBER & BASALT ARCHITECTURE
+  // =========================================================================
+  // Interlocking projecting log-end corner notches on all 4 corners (classic Nordic logwork)
+  for (let ly = 16; ly <= PLATE - 2; ly += 4) {
+    for (const [cx, cz] of [[A, C], [B, C], [A, D], [B, D]]) {
+      const dx = cx === A ? -3 : 1;
+      const dz = cz === C ? -3 : 1;
+      g.box(cx + dx, ly, cz - 1, cx + dx + 3, ly + 2, cz + 2, pineDark);
+      g.box(cx - 1, ly + 2, cz + dz, cx + 2, ly + 4, cz + dz + 3, pineDark);
+    }
+  }
+  // Wrapping projecting timber belt course at FLOOR2 & eave fascia at PLATE
+  for (const ty of [FLOOR2 - 1, PLATE - 2]) {
+    g.box(A - 3, ty, C - 3, B + 4, ty + 2, D + 4, pineDark);
+    g.clearBox(A + 4, ty, C + 4, B - 3, ty + 2, D - 3);
+  }
+  // Heavy stepped basalt buttresses on North (-Z = C), West (-X = A), and East (+X = B)
+  for (const bx of [A + 22, MID, B - 24]) {
+    g.box(bx - 2, 0, C - 5, bx + 3, 24, C + 1, basalt);
+    g.box(bx - 1, 22, C - 4, bx + 2, 25, C, basaltCap);
+  }
+  for (const bz of [C + 20, D - 22]) {
+    g.box(A - 5, 0, bz - 2, A + 1, 24, bz + 3, basalt);
+    g.box(A - 4, 22, bz - 1, A, 25, bz + 2, basaltCap);
+  }
+
+  // Tall East Basalt Boiler Hearth & Steam Chimney Stack (gx = B..B+10, gy = 0..108)
+  g.box(B - 2, 0, MID_Z - 9, B + 10, 32, MID_Z + 10, basalt);
+  g.box(B, 32, MID_Z - 7, B + 9, 72, MID_Z + 8, basalt);
+  g.box(B + 1, 72, MID_Z - 5, B + 8, 108, MID_Z + 6, basalt);
+  g.box(B, 106, MID_Z - 6, B + 9, 109, MID_Z + 7, basaltCap);
+  // Open boiler firebox cavity on interior East wall + vertical chimney flue clear to top
+  g.clearBox(B - 4, 3, MID_Z - 5, B + 4, 18, MID_Z + 6);
+  g.clearBox(B + 3, 16, MID_Z - 2, B + 6, 110, MID_Z + 3);
+
+  // Covered South Timber Veranda Porch (gz = D..D+11 = 84..95, flush on Y = 0)
+  g.box(A, 0, D + 1, B + 1, 3, D + 12, basalt);
+  // Clear approach ramp/step aligned with main entrance portal
+  g.clearBox(MID - 10, 1, D + 10, MID + 10, 3, D + 13);
+  for (const px of [A + 4, A + 28, MID - 13, MID + 12, B - 30, B - 6]) {
+    g.box(px, 0, D + 9, px + 3, 6, D + 12, basalt);
+    g.box(px, 6, D + 9, px + 3, FLOOR2 - 2, D + 12, pineDark);
+  }
+  // Sloped snow-capped veranda roof & Story 2 overhanging timber balcony balustrade
+  g.box(A - 2, FLOOR2 - 3, D + 1, B + 3, FLOOR2, D + 13, pineDark);
+  g.box(A - 2, FLOOR2, D + 1, B + 3, FLOOR2 + 1, D + 12, snowWhite);
+  for (let rx = A + 6; rx <= B - 6; rx += 8) {
+    g.box(rx, FLOOR2 + 1, D + 9, rx + 2, FLOOR2 + 9, D + 11, pineTrim);
+  }
+  g.box(A + 4, FLOOR2 + 8, D + 9, B - 4, FLOOR2 + 10, D + 11, pineDark);
+
+  // =========================================================================
+  // 3. MAIN ENTRANCE PORTAL (True Hollowed, 1.80m wide x 2.40m tall, Unobstructed)
+  // =========================================================================
+  const doorHalfW = Math.floor(DOOR_W_CELLS / 2); // 9
+  g.clearBox(MID - doorHalfW, 0, D - 4, MID + doorHalfW, DOOR_H_CELLS, D + 8);
+  // Heavy carved timber portal jambs, iron-bound lintel & garrison bronze bathhouse crest
+  g.box(MID - doorHalfW - 3, 0, D, MID - doorHalfW, DOOR_H_CELLS + 2, D + 3, pineDark);
+  g.box(MID + doorHalfW, 0, D, MID + doorHalfW + 3, DOOR_H_CELLS + 2, D + 3, pineDark);
+  g.box(MID - doorHalfW - 3, DOOR_H_CELLS, D, MID + doorHalfW + 3, DOOR_H_CELLS + 3, D + 3, pineDark);
+  g.box(MID - 6, DOOR_H_CELLS + 3, D + 1, MID + 6, DOOR_H_CELLS + 6, D + 3, brassDeep);
+  g.box(MID - 4, DOOR_H_CELLS + 4, D + 2, MID + 4, DOOR_H_CELLS + 5, D + 3, brassGold);
+
+  // =========================================================================
+  // 4. REAL NAMED MOVABLE SUBMESH #1: `hotspring_inlet_valve_wheel`
+  // =========================================================================
+  const VALVE_KEY = 'hotspring_inlet_valve_wheel';
+  // Static basalt thermal spring conduit & bronze spout on North basin wall (gx = 38..48, gz = 19..24)
+  g.box(38, 2, 18, 48, 16, 23, basalt);
+  g.box(41, 9, 23, 45, 12, 26, brassDeep);
+  // Spoked cast-iron and bronze inlet valve handwheel mounted at (gx = 43, gy = 14, gz = 23..25)
+  const vCx = 43;
+  const vCy = 14;
+  const vCz = 23;
+  g.box(vCx - 4, vCy - 4, vCz, vCx + 5, vCy - 3, vCz + 2, ironDark, VALVE_KEY);
+  g.box(vCx - 4, vCy + 4, vCz, vCx + 5, vCy + 5, vCz + 2, ironDark, VALVE_KEY);
+  g.box(vCx - 4, vCy - 3, vCz, vCx - 3, vCy + 4, vCz + 2, ironDark, VALVE_KEY);
+  g.box(vCx + 4, vCy - 3, vCz, vCx + 5, vCy + 4, vCz + 2, ironDark, VALVE_KEY);
+  g.box(vCx - 1, vCy - 1, vCz - 1, vCx + 2, vCy + 2, vCz + 3, brassGold, VALVE_KEY);
+  g.box(vCx - 3, vCy, vCz, vCx + 4, vCy + 1, vCz + 2, brassDeep, VALVE_KEY);
+  g.box(vCx, vCy - 3, vCz, vCx + 1, vCy + 4, vCz + 2, brassDeep, VALVE_KEY);
+
+  // =========================================================================
+  // 5. DEEP-RECESSED TIMBER WINDOWS & COMPLIANT `glassPanes` (rotation: [rx,ry,rz])
+  // =========================================================================
+  const glassPanes = [];
+
+  // South front 2F windows (3 bays)
+  for (const wx of [A + 20, MID, B - 20]) {
+    carveTimberWindowZ(g, wx, FLOOR2 + 12, D, 5, 13, pineDark, pineTrim, 1);
+    glassPanes.push(Object.freeze({
+      position: Object.freeze([toLocalX(wx), toLocalY(FLOOR2 + 18), toLocalZ(D - 1)]),
+      size: Object.freeze([+(10 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0xd8a866,
+      opacity: 0.42,
+    }));
+  }
+  // North rear 2F windows (3 bays)
+  for (const wx of [A + 20, MID, B - 20]) {
+    carveTimberWindowZ(g, wx, FLOOR2 + 10, C, 5, 13, pineDark, pineTrim, -1);
+    glassPanes.push(Object.freeze({
+      position: Object.freeze([toLocalX(wx), toLocalY(FLOOR2 + 16), toLocalZ(C + 1)]),
+      size: Object.freeze([+(10 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0xd8a866,
+      opacity: 0.42,
+    }));
+  }
+  // West (-X = A) 1F & 2F windows
+  for (const wy of [18, FLOOR2 + 10]) {
+    carveTimberWindowX(g, A, wy, MID_Z, 5, 12, pineDark, pineTrim, -1);
+    glassPanes.push(Object.freeze({
+      position: Object.freeze([toLocalX(A + 1), toLocalY(wy + 6), toLocalZ(MID_Z)]),
+      size: Object.freeze([+(10 * VS).toFixed(4), +(11 * VS).toFixed(4)]),
+      rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
+      tint: 0xd8a866,
+      opacity: 0.42,
+    }));
+  }
+  // East (+X = B) flanking 2F windows around basalt chimney
+  for (const wz of [C + 16, D - 16]) {
+    carveTimberWindowX(g, B, FLOOR2 + 10, wz, 4, 12, pineDark, pineTrim, 1);
+    glassPanes.push(Object.freeze({
+      position: Object.freeze([toLocalX(B - 1), toLocalY(FLOOR2 + 16), toLocalZ(wz)]),
+      size: Object.freeze([+(8 * VS).toFixed(4), +(11 * VS).toFixed(4)]),
+      rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
+      tint: 0xd8a866,
+      opacity: 0.42,
+    }));
+  }
+
+  // =========================================================================
+  // 6. STEEP SNOW-CAPPED GABLE ROOF & REAL NAMED SUBMESH #2: `bathhouse_steam_louver`
+  // =========================================================================
+  const roofH = 32;
+  const roofPeakY = PLATE + roofH; // gy = 96
+  const halfSpanZ = Math.floor((D - C) / 2); // 35
+  for (let dy = 0; dy <= roofH; dy += 1) {
+    const inset = Math.round((dy / roofH) * halfSpanZ);
+    const zF = C - 4 + inset;
+    const zB = D + 4 - inset;
+    if (zF > zB) break;
+    // Steep dark slate pitched roof slopes with heavy northern snow drifts atop
+    g.box(A - 4, PLATE + dy, zF, B + 5, PLATE + dy + 2, zF + 3, slateRoof);
+    g.box(A - 4, PLATE + dy, zB - 3, B + 5, PLATE + dy + 2, zB + 1, slateRoof);
+    g.box(A - 4, PLATE + dy + 2, zF, B + 5, PLATE + dy + 3, zF + 2, dy % 3 === 0 ? snowShade : snowWhite);
+    g.box(A - 4, PLATE + dy + 2, zB - 2, B + 5, PLATE + dy + 3, zB + 1, dy % 3 === 0 ? snowShade : snowWhite);
+    // West & East timber gable pediment walls
+    if (zF + 3 < zB - 3) {
+      g.box(A, PLATE + dy, zF + 3, A + 3, PLATE + dy + 1, zB - 3, pineLog);
+      g.box(B - 2, PLATE + dy, zF + 3, B + 1, PLATE + dy + 1, zB - 3, pineLog);
+    }
+  }
+  // Carved timber ridge beam & crossed Ironthorn gable prow finials
+  g.box(A - 5, roofPeakY, MID_Z - 2, B + 6, roofPeakY + 3, MID_Z + 3, pineDark);
+  g.box(A - 6, roofPeakY + 2, MID_Z - 1, A - 3, roofPeakY + 7, MID_Z + 2, brassDeep);
+  g.box(B + 4, roofPeakY + 2, MID_Z - 1, B + 7, roofPeakY + 7, MID_Z + 2, brassDeep);
+
+  // Raised Ridge Steam-Vent Cupola Frame (gx = MID-16..MID+16, gy = 96..106)
+  g.box(MID - 16, roofPeakY, MID_Z - 6, MID + 17, roofPeakY + 3, MID_Z + 7, pineDark);
+  for (const lx of [MID - 15, MID, MID + 14]) {
+    g.box(lx, roofPeakY + 3, MID_Z - 5, lx + 2, roofPeakY + 10, MID_Z - 3, pineDark);
+    g.box(lx, roofPeakY + 3, MID_Z + 4, lx + 2, roofPeakY + 10, MID_Z + 6, pineDark);
+  }
+  // Snow-draped cupola cap roof
+  g.box(MID - 18, roofPeakY + 10, MID_Z - 7, MID + 19, roofPeakY + 12, MID_Z + 8, slateRoof);
+  g.box(MID - 17, roofPeakY + 12, MID_Z - 6, MID + 18, roofPeakY + 13, MID_Z + 7, snowWhite);
+
+  // REAL NAMED MOVABLE SUBMESH #2: `bathhouse_steam_louver` (hinged timber & bronze vent slats)
+  const LOUVER_KEY = 'bathhouse_steam_louver';
+  for (const ly of [roofPeakY + 4, roofPeakY + 7]) {
+    g.box(MID - 13, ly, MID_Z - 6, MID + 14, ly + 2, MID_Z - 4, pineTrim, LOUVER_KEY);
+    g.box(MID - 13, ly, MID_Z + 5, MID + 14, ly + 2, MID_Z + 7, pineTrim, LOUVER_KEY);
+  }
+  // Bronze louver actuator bar & central hinge boss
+  g.box(MID - 13, roofPeakY + 5, MID_Z - 7, MID + 14, roofPeakY + 6, MID_Z - 6, brassGold, LOUVER_KEY);
+  g.box(MID - 13, roofPeakY + 5, MID_Z + 7, MID + 14, roofPeakY + 6, MID_Z + 8, brassGold, LOUVER_KEY);
+  g.box(MID - 1, roofPeakY + 4, MID_Z - 5, MID + 2, roofPeakY + 9, MID_Z + 6, ironMid, LOUVER_KEY);
+
+  // Ironthorn Frostpass Garrison Banners (compliant `clothParts`: `pin: 'top'`, `rotation: [0,0,0]`, numeric `tint`)
+  const clothParts = Object.freeze([
+    Object.freeze({
+      position: Object.freeze([toLocalX(MID - 16), toLocalY(FLOOR2 - 4), toLocalZ(D + 12)]),
+      size: Object.freeze([0.85, 2.2]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0x7c2828,
+      pin: 'top',
+      amplitude: 0.12,
+      phase: 0.3,
+    }),
+    Object.freeze({
+      position: Object.freeze([toLocalX(MID + 16), toLocalY(FLOOR2 - 4), toLocalZ(D + 12)]),
+      size: Object.freeze([0.85, 2.2]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0x7c2828,
+      pin: 'top',
+      amplitude: 0.12,
+      phase: 1.6,
+    }),
+  ]);
+
+  const kineticParts = Object.freeze([
+    Object.freeze({
+      node: VALVE_KEY,
+      mode: 'rotate',
+      axis: Object.freeze([0, 0, 1]),
+      pivot: Object.freeze([toLocalX(vCx), toLocalY(vCy), toLocalZ(vCz)]),
+      amplitude: 3.1416,
+      speed: 0.5,
+    }),
+    Object.freeze({
+      node: LOUVER_KEY,
+      mode: 'rotate',
+      axis: Object.freeze([1, 0, 0]),
+      pivot: Object.freeze([toLocalX(MID), toLocalY(roofPeakY + 6), toLocalZ(MID_Z)]),
+      amplitude: 0.55,
+      speed: 0.35,
+    }),
+  ]);
+
+  ctx.inspectGrid?.(g, 'root');
+  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
+  const handle = finish(id, g, effectiveCtx, {
+    roughness: 0.80,
+    metalness: 0.14,
+    groundOffsetY: 0,
+    facadePlan,
+    interiorMeta,
+    waterLayout: WATER_LAYOUT_V2,
+    glassPanes: Object.freeze(glassPanes),
+    clothParts,
+    kineticParts,
+  });
+
+  // Bind named movable submesh buffers & children so getObjectByName(node) hits 100%
+  if (Array.isArray(handle.object3D?.buffers)) {
+    for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
+      const buf = handle.object3D.buffers[i];
+      if (buf && (buf.materialKey === VALVE_KEY || buf.materialKey === LOUVER_KEY)) {
+        buf.name = buf.materialKey;
+        if (handle.object3D.children?.[i]) {
+          handle.object3D.children[i].name = buf.materialKey;
+        }
+      }
+    }
+  }
+
+  handle.object3D.getObjectByName = (name) =>
+    handle.object3D.children?.find((child) => child.name === name) ?? null;
+
+  handle.spec = spec;
+  handle.facadePlan = facadePlan;
+  handle.interiorMeta = interiorMeta;
+  handle.furnishingMeta = furnishingMeta;
+  handle.atomicSpec = atomicSpec;
+  return handle;
+}

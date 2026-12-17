@@ -1,0 +1,492 @@
+/**
+ * @file src/content/packs/fauna/ambient_wildlife_and_critters/b6_p2_eave_house_swallows.js
+ * S5 Phase 2 (Wave P2F20 / Seat neon02) standalone V3.2 ambient fauna module:
+ * `c10_amb_eave_house_swallows` (pack_c10_ambient_wildlife_and_critters).
+ *
+ * Eave house swallow (barn swallow) V3.2 sculpt:
+ * - Mandatory 4-segment folded swept wings (`wing_{L,R}_{shoulder,inner,wrist,tip}`)
+ *   with glossy indigo-blue coverts and long swept-back dark primary tips.
+ * - Glossy indigo-blue crown and back, warm chestnut-red forehead and throat,
+ *   crisp dark indigo chest band, creamy-white belly, and deeply forked
+ *   twin-streamer scissor tail (`tail_0`) with subtle white inner spots.
+ * - Nimble insect-catching beak articulated via `oralSculpt` (`oral: mouth.meta`),
+ *   tiny perched passerine feet (`foot_L`, `foot_R`) grounded flat at `y = 0`,
+ *   `motionFit` (`preset: 'humanoid'`, L/R foot contacts), dual LOD (`LOD0` / `LOD1`),
+ *   and full aerial banking/gliding/perch animations.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ITEM_ID = 'c10_amb_eave_house_swallows';
+export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
+export const VOXEL_SIZE_M = 0.006;
+
+export const motionProfile = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'perch',
+  strideHz: 2.75,
+  wingAsymmetry: 0.07,
+  glideRatio: 0.46,
+  wingLag: 0.50,
+  breathHz: 0.54,
+  breath: 0.004,
+  sway: 0.046,
+  counter: 0.068,
+  curiosity: 0.28,
+  tailLag: 0.36,
+  crestLag: 0.18,
+  windup: 0.36,
+  strike: 0.16,
+  recovery: 0.38,
+});
+
+export const availableActions = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'land',
+  'bank',
+  'attack',
+  'special',
+  'backstep',
+  'hit_flinch',
+  'sleep',
+  'death',
+]);
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+// Tiny perched passerine foot pivots sit at y = 3 voxels (0.018m); toes rest flat at y = 0.
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE_M, 1 * VOXEL_SIZE_M]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE_M, 1 * VOXEL_SIZE_M]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([]),
+});
+
+const PALETTE = Object.freeze({
+  indigoGloss: 0x1d2f5e,
+  indigoSheen: 0x2c4785,
+  indigoDeep: 0x121d3b,
+  chestBand: 0x172447,
+  chestnutRed: 0xa63c24,
+  chestnutDeep: 0x802a18,
+  bellyCream: 0xf2e9d8,
+  bellyWarm: 0xe3d5be,
+  primaryBlack: 0x161a26,
+  tailSpotWhite: 0xeaeef5,
+  beakBlack: 0x1a1c20,
+  beakEdge: 0x353840,
+  eyeDark: 0x0e0e10,
+  eyeGlint: 0x5c6885,
+  footDark: 0x363230,
+  clawDark: 0x1c1a18,
+  gum: 0xc2706c,
+  palate: 0xd4847e,
+  tongue: 0xe0948e,
+});
+
+function featherHash(x, y, z) {
+  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+// Sleek aerodynamic barn swallow torso (-Z tapered rump to +Z chest).
+const trunkProfile = axialProfile([
+  [-13, 13.4, 2.2, 2.0],
+  [-9, 13.8, 4.6, 4.0],
+  [-3, 14.2, 6.2, 5.4],
+  [3, 14.8, 6.4, 5.8],
+  [8, 15.8, 5.4, 5.2],
+  [12, 16.8, 4.0, 4.0],
+]);
+
+// Short streamlined swallow neck with generous rear margin for loftSocketPlug.
+const neckProfile = axialProfile([
+  [0, 15.2, 4.2, 4.0],
+  [5, 16.2, 4.0, 3.8],
+  [9, 17.4, 3.6, 3.6],
+  [12, 18.8, 3.4, 3.4],
+]);
+
+// Compact rounded swallow head tapering into a short nimble insect-catching beak (+Z).
+const headProfile = axialProfile([
+  [2, 18.2, 3.6, 3.4],
+  [7, 19.2, 4.0, 3.8],
+  [11, 19.8, 4.2, 3.8],
+  [14, 19.6, 3.6, 3.2],
+  [16, 19.0, 2.2, 1.8],
+  [18, 18.8, 1.4, 1.3],
+  [20, 18.6, 0.8, 0.9],
+]);
+
+function shadeSwallowBody(x, y, z, v, u) {
+  const n = featherHash(x + 7, y + 17, z + 29);
+  // Crisp dark indigo chest band across upper front breast
+  if (z >= 6 && z <= 10 && v <= 0.10) return PALETTE.chestBand;
+  // Warm chestnut-red throat bleeding into upper neck base
+  if (z > 10 && v <= 0.05) return PALETTE.chestnutRed;
+  // Creamy-white belly underneath
+  if (v < -0.08) return n > 0.55 ? PALETTE.bellyWarm : PALETTE.bellyCream;
+  // Glossy indigo-blue dorsal back with metallic blue sheen
+  if (v > 0.45 && Math.abs(u) < 0.55 && n > 0.48) return PALETTE.indigoSheen;
+  return n > 0.65 ? PALETTE.indigoDeep : PALETTE.indigoGloss;
+}
+
+function shadeSwallowNeck(x, y, z, v) {
+  // Warm chestnut-red throat in front, glossy indigo nape behind
+  if (v < 0.08) return PALETTE.chestnutRed;
+  return v > 0.50 ? PALETTE.indigoSheen : PALETTE.indigoGloss;
+}
+
+function shadeSwallowHead(x, y, z, v, u) {
+  // Nimble dark insect-catching beak
+  if (z >= 16) return v < -0.20 ? PALETTE.beakEdge : PALETTE.beakBlack;
+  // Warm chestnut-red forehead & throat mask
+  if (z >= 13 && Math.abs(u) < 0.72 && v < 0.58) {
+    return v < -0.15 ? PALETTE.chestnutDeep : PALETTE.chestnutRed;
+  }
+  // Glossy indigo-blue crown & nape
+  if (v > 0.45 && Math.abs(u) < 0.55) return PALETTE.indigoSheen;
+  return PALETTE.indigoGloss;
+}
+
+function sculptFourFoldSwallowWing(part, s) {
+  const tag = s < 0 ? 'L' : 'R';
+  const shoulder = `wing_${tag}_shoulder`;
+  const inner = `wing_${tag}_inner`;
+  const wrist = `wing_${tag}_wrist`;
+  const tip = `wing_${tag}_tip`;
+
+  // 1. Wing Shoulder (parented to torso, sleek aerodynamic indigo arch)
+  const shXLo = s < 0 ? -9 : 3;
+  const shXHi = s < 0 ? -3 : 9;
+  part(shoulder, 'torso', [s * 6, 15, 4], [shXLo, 12, -1], [shXHi, 19, 8], (draw) => {
+    for (let z = 0; z <= 7; z++) {
+      for (let y = 13; y <= 17; y++) {
+        const xOut = s * Math.round(6.2 + (y === 15 ? 0.8 : 0));
+        draw.point(xOut, y, z, y >= 16 ? PALETTE.indigoSheen : PALETTE.indigoGloss);
+        draw.point(xOut - s, y, z, PALETTE.indigoDeep);
+      }
+    }
+  });
+
+  // 2. Wing Inner (glossy swept-back coverts hugging the streamlined flank)
+  const inXLo = s < 0 ? -10 : 4;
+  const inXHi = s < 0 ? -4 : 10;
+  part(inner, shoulder, [s * 6, 15, 0], [inXLo, 12, -9], [inXHi, 19, 2], (draw) => {
+    for (let z = -8; z <= 1; z++) {
+      for (let y = 13; y <= 17; y++) {
+        const xOut = s * Math.round(6.4 + (y === 15 ? 0.8 : 0));
+        draw.point(xOut, y, z, y >= 16 ? PALETTE.indigoSheen : PALETTE.indigoGloss);
+        draw.point(xOut - s, y, z, PALETTE.indigoDeep);
+      }
+    }
+  });
+
+  // 3. Wing Wrist (long swept secondaries tapering neatly past the rump)
+  const wrXLo = s < 0 ? -9 : 3;
+  const wrXHi = s < 0 ? -3 : 9;
+  part(wrist, inner, [s * 6, 15, -8], [wrXLo, 12, -16], [wrXHi, 18, -6], (draw) => {
+    for (let z = -15; z <= -7; z++) {
+      const t = (-7 - z) / 8;
+      const yMin = Math.round(13 + t * 1.4);
+      const yMax = Math.round(17 - t * 1.0);
+      const xOut = s * Math.round(6.2 - t * 1.8);
+      for (let y = yMin; y <= yMax; y++) {
+        draw.point(xOut, y, z, PALETTE.indigoDeep);
+        draw.point(xOut - s, y, z, PALETTE.primaryBlack);
+      }
+    }
+  });
+
+  // 4. Wing Tip (long scythe-pointed dark primary tips extending over tail base)
+  const tpXLo = s < 0 ? -7 : 1;
+  const tpXHi = s < 0 ? -1 : 7;
+  part(tip, wrist, [s * 4, 15, -15], [tpXLo, 13, -24], [tpXHi, 17, -13], (draw) => {
+    draw.rod(
+      [
+        [s * 4.4, 15.0, -14.5, 1.3],
+        [s * 3.2, 14.8, -18.5, 1.0],
+        [s * 2.0, 14.6, -22.5, 0.7],
+      ],
+      PALETTE.primaryBlack,
+    );
+  });
+}
+
+function sculptTinyPerchedFoot(draw, cx, cz) {
+  draw.rod(
+    [
+      [cx, 3.4, cz, 0.9],
+      [cx, 1.0, cz + 0.3, 0.9],
+    ],
+    PALETTE.footDark,
+  );
+  // Three slender forward toes + rear hallux flat at y = 0
+  for (const [dxEnd, dzEnd] of [[-1, 3], [0, 4], [1, 3]]) {
+    for (let k = 0; k <= 3; k++) {
+      const t = k / 3;
+      draw.point(Math.round(cx + dxEnd * t), 0, Math.round(cz + dzEnd * t), k === 3 ? PALETTE.clawDark : PALETTE.footDark);
+    }
+  }
+  draw.point(cx, 0, cz - 1, PALETTE.footDark);
+  draw.point(cx, 0, cz - 2, PALETTE.clawDark);
+}
+
+export function buildVisual(ctx = {}) {
+  const hinge = [0, 19, 15];
+  const mouth = oralSculpt(headProfile, {
+    hinge,
+    lip: (z) => Math.round(18.8 - Math.max(0, z - 15) * 0.06),
+    tip: 19,
+    baleen: false,
+    skin: shadeSwallowHead,
+    gum: PALETTE.gum,
+    palate: PALETTE.palate,
+    tongue: PALETTE.tongue,
+  });
+
+  const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
+    oral: mouth.meta,
+    lodStep: 2,
+    motionProfile,
+    motionFit,
+    availableActions,
+  });
+  const part = sculptor(model);
+
+  // 1. Sleek Tapered Rear / Pelvis
+  part('pelvis', 'root', [0, 14, -5], [-8, 8, -15], [8, 21, 3], (draw) => {
+    draw.loft(trunkProfile, -13, 2, shadeSwallowBody);
+  });
+
+  // 2. Aerodynamic Swallow Torso
+  const torsoPlug = loftSocketPlug(trunkProfile, -2, -1, 0.26, 2);
+  part('torso', 'pelvis', [0, 15, -2], [-8, 8, -8], [8, 22, 14], (draw) => {
+    draw.loft(trunkProfile, -2, 12, shadeSwallowBody);
+    torsoPlug.draw(draw.loft, PALETTE.indigoDeep);
+  });
+
+  // 3. Deeply Forked Twin-Streamer Scissor Tail (`tail_0`) with White Inner Spots
+  part('tail_0', 'pelvis', [0, 13, -12], [-8, 8, -32], [8, 16, -10], (draw) => {
+    // Short central forked base feathers (-12..-18)
+    for (let z = -18; z <= -12; z++) {
+      const t = (-12 - z) / 6;
+      const halfW = Math.round(2.0 + t * 1.4);
+      const yMid = Math.round(13.2 - t * 1.0);
+      for (let x = -halfW; x <= halfW; x++) {
+        if (z <= -16 && Math.abs(x) <= 1) continue; // deep V-fork notch
+        const isSpot = z === -16 && Math.abs(x) === 2;
+        draw.point(x, yMid, z, isSpot ? PALETTE.tailSpotWhite : PALETTE.indigoDeep);
+      }
+    }
+    // Signature twin long slender outer scissor-tail streamers (-17..-30)
+    for (const s of [-1, 1]) {
+      draw.rod(
+        [
+          [s * 2.5, 12.6, -15.5, 1.1],
+          [s * 3.8, 12.0, -20.5, 0.9],
+          [s * 5.0, 11.4, -25.5, 0.75],
+          [s * 6.0, 10.8, -30.0, 0.6],
+        ],
+        PALETTE.primaryBlack,
+      );
+      draw.point(s * 3, 12, -19, PALETTE.tailSpotWhite);
+    }
+  });
+
+  // 4. Short Streamlined Neck (`neck_0`)
+  const neck0Plug = loftSocketPlug(neckProfile, 8, -1, 0.36, 2);
+  part('neck_0', 'torso', [0, 17, 8], [-5, 12, 2], [5, 22, 13], (draw) => {
+    draw.loft(neckProfile, 6, 12, shadeSwallowNeck);
+    neck0Plug.draw(draw.loft, PALETTE.indigoDeep);
+  });
+
+  // 5. Glossy Indigo Swallow Head + Chestnut Forehead/Throat + Nimble Upper Beak
+  const headPlug = loftSocketPlug(headProfile, 10, -1, 0.40, 2);
+  part('head', 'neck_0', [0, 19, 10], [-5, 15, 4], [5, 25, 22], (draw) => {
+    draw.loft(headProfile, 8, 20, mouth.upper);
+    headPlug.draw(draw.loft, PALETTE.indigoDeep);
+    for (const s of [-1, 1]) {
+      draw.point(s * 4, 20, 12, PALETTE.eyeDark);
+      draw.point(s * 4, 20, 13, PALETTE.eyeDark);
+      draw.point(s * 4, 21, 12, PALETTE.eyeGlint);
+    }
+  });
+
+  // 6. Articulated Nimble Lower Beak (`jaw`) with Condyle Plug and Tongue
+  part('jaw', 'head', hinge, [-3, 16, 13], [3, 20, 21], (draw) => {
+    mouth.condyle({ rod: draw.rod });
+    draw.loft(headProfile, 14, 19, mouth.lower);
+  });
+
+  // 7-14. Mandatory 4-Segment Folded Swept Wings on Left and Right Sides
+  sculptFourFoldSwallowWing(part, -1);
+  sculptFourFoldSwallowWing(part, 1);
+
+  // 15-20. Tiny Perched Swallow Legs & Feet grounded strictly at y = 0
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    const cx = s * 3;
+    const hipZ = -1;
+    const kneeZ = -3;
+    const footZ = 0;
+    const upperName = `leg_${tag}_upper`;
+    const lowerName = `leg_${tag}_lower`;
+    const footName = `foot_${tag}`;
+
+    part(upperName, 'pelvis', [cx, 10, hipZ], [cx - 3, 6, kneeZ - 2], [cx + 3, 13, hipZ + 3], (draw) => {
+      draw.rod(
+        [
+          [cx, 11.4, hipZ, 1.8],
+          [cx, 9.0, hipZ - 1.0, 1.4],
+          [cx, 7.4, kneeZ, 1.1],
+        ],
+        PALETTE.bellyWarm,
+      );
+    });
+
+    // Slender lower tarsus slopes forward cleanly above ankle y >= 4
+    part(lowerName, upperName, [cx, 7, kneeZ], [cx - 2, 4, kneeZ - 2], [cx + 2, 9, footZ + 2], (draw) => {
+      draw.rod(
+        [
+          [cx, 7.6, kneeZ, 0.9],
+          [cx, 5.8, (kneeZ + footZ) * 0.5, 0.85],
+          [cx, 4.4, footZ - 0.5, 0.85],
+        ],
+        PALETTE.footDark,
+      );
+    });
+
+    part(footName, lowerName, [cx, 3, footZ], [cx - 2, 0, footZ - 3], [cx + 2, 4, footZ + 5], (draw) => {
+      sculptTinyPerchedFoot(draw, cx, footZ);
+    });
+  }
+
+  const handle = model.complete();
+  handle.availableActions = availableActions;
+  handle.groundOffsetY = 0;
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.06, y: 0, z: -0.20 }),
+  max: Object.freeze({ x: 0.06, y: 0.16, z: 0.14 }),
+});
+
+const DEFAULT_COLLIDER = Object.freeze({
+  type: 'capsule',
+  radius: 0.09,
+  height: 0.18,
+  center: Object.freeze({ x: 0, y: 0.09, z: 0 }),
+});
+
+export function createInstance() {
+  return new NaturalFaunaSizeTierArchetypeBase({
+    id: ITEM_ID,
+    name: '屋檐家燕群',
+    nameEn: 'Roof-Eave Barn Swallow Flock',
+    lore: '在村镇骑楼木梁与青瓦屋檐下衔泥筑巢的剪尾小鸟，背羽绀青带金属光泽而额喉栗红，胸横暗蓝羽带配乳白腹羽，双叉剪尾灵动，雨前常低空掠水捕食飞虫。',
+    icon: `icon_${ITEM_ID}`,
+    tags: ['fauna', 'tiny_critter', 'arboreal_avian', 'swallow', 'ambient', 'village_eaves'],
+    rigCategory: 'avian',
+    sizeTier: 'tiny_critter',
+    bodySizeM: 0.30,
+    voxelSize: VOXEL_SIZE_M,
+    habitatMedium: 'arboreal_avian',
+    dietType: 'omnivore',
+    enforcePlainNaming: true,
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  id: ITEM_ID,
+  i18nKey: `pack.ambient.${ITEM_ID}.name`,
+  i18nLoreKey: `pack.ambient.${ITEM_ID}.lore`,
+  name: '屋檐家燕群',
+  nameEn: 'Roof-Eave Barn Swallow Flock',
+  lore: '在村镇骑楼木梁与青瓦屋檐下衔泥筑巢的剪尾小鸟，背羽绀青带金属光泽而额喉栗红，胸横暗蓝羽带配乳白腹羽，双叉剪尾灵动，雨前常低空掠水捕食飞虫。',
+  category: 'fauna',
+  subCategory: 'ambient_avian',
+  domain: 'fauna',
+  baseClass: 'NaturalFaunaSizeTierArchetypeBase',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'fauna',
+    'tiny_critter',
+    'arboreal_avian',
+    'swallow',
+    'ambient',
+    'village_eaves',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: Object.freeze([DEFAULT_COLLIDER]),
+  motionProfile,
+  motionFit,
+  availableActions,
+  creatureMeta: Object.freeze({
+    rigCategory: 'avian',
+    sizeTier: 'tiny_critter',
+    bodySizeM: 0.30,
+    withersHeightM: 0.15,
+    shoulderHeightM: 0.15,
+    voxelSizeMeters: VOXEL_SIZE_M,
+    plainNamingVerified: true,
+    animateStates: availableActions,
+  }),
+  createInstance,
+  buildVisual,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

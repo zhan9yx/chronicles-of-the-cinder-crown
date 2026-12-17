@@ -1,0 +1,31 @@
+{
+  "session": "S5_PHASE2",
+  "wave": "P2F25",
+  "baseCommit": "f69eefe",
+  "entries": [
+    {
+      "id": "c7_life_goldfin_sea_bream",
+      "packId": "pack_c7_seasonal_crops_orchards_fish",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/flora/seasonal_crops_orchards_fish/b6_p2_goldfin_sea_bream.js"
+    },
+    {
+      "id": "c7_life_goldwhisker_river_carp",
+      "packId": "pack_c7_seasonal_crops_orchards_fish",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/flora/seasonal_crops_orchards_fish/b6_p2_goldwhisker_river_carp.js"
+    },
+    {
+      "id": "c7_life_largemouth_black_bass",
+      "packId": "pack_c7_seasonal_crops_orchards_fish",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/flora/seasonal_crops_orchards_fish/b6_p2_largemouth_black_bass.js"
+    },
+    {
+      "id": "c7_life_longwhisker_catfish",
+      "packId": "pack_c7_seasonal_crops_orchards_fish",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/flora/seasonal_crops_orchards_fish/b6_p2_longwhisker_catfish.js"
+    }
+  ]
+}

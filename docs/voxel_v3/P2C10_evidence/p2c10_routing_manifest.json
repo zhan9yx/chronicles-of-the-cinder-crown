@@ -1,0 +1,92 @@
+{
+  "wave": "P2C10",
+  "generatedAt": "2026-12-16T17:27:50.742Z",
+  "count": 4,
+  "status": "PASS",
+  "entries": [
+    {
+      "entryId": "c6_feast_stew_terracotta_pot",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_stew_terracotta_pot.js",
+      "bytes": 14390,
+      "sha256": "521f200c34f23a94a65c7c5af0605ab692c9b6ee7bcf6f53bc1c2bc6d99a115d",
+      "lod0Vertices": 41360,
+      "lod1Vertices": 9792,
+      "draws": 2,
+      "bufMinY": 0,
+      "uniqueColors": 167,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "bowl",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_three_tier_flatbread_rack",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_three_tier_flatbread_rack.js",
+      "bytes": 12667,
+      "sha256": "c0cd3e57ed4f5d37cf8b54c2eecb91b50c3e9e413d0a185a1201edb36f285b02",
+      "lod0Vertices": 35688,
+      "lod1Vertices": 8648,
+      "draws": 2,
+      "bufMinY": 0,
+      "uniqueColors": 127,
+      "atomic": {
+        "kind": "host",
+        "portCount": 3,
+        "portKinds": [
+          "surface"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_wheat_ear_round_boule",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_wheat_ear_round_boule.js",
+      "bytes": 10456,
+      "sha256": "2d1711587b7602389857a021728739cde06ac2bec44a8662372c6816fe1ee49b",
+      "lod0Vertices": 19980,
+      "lod1Vertices": 4524,
+      "draws": 2,
+      "bufMinY": 0,
+      "uniqueColors": 72,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "pastry",
+          "plate",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c10_cst_wooden_saltrake_rack",
+      "modulePath": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/cul_p2_wooden_saltrake_rack.js",
+      "bytes": 11203,
+      "sha256": "6c7df2ef5a786ae8dff99c4457132341c4ffe4499774ff69cdc5f7389114538f",
+      "lod0Vertices": 20460,
+      "lod1Vertices": 9000,
+      "draws": 1,
+      "bufMinY": 0,
+      "uniqueColors": 83,
+      "atomic": {
+        "kind": "host",
+        "portCount": 4,
+        "portKinds": [
+          "display",
+          "surface"
+        ]
+      }
+    }
+  ]
+}

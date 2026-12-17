@@ -40,6 +40,10 @@ import {
 } from './homelandSpecs.js';
 import { upgradeHomelandPart1Entry } from './mastercraftPart1.js';
 import { upgradeHomelandPart2Entry } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './r18_c6_homeland_demon_ravine_watchpost.js';
+import * as _p2Mod1 from './r18_c6_homeland_dragon_basalt_dwelling.js';
+import * as _p2Mod2 from './r18_c6_homeland_harbor_hawser_waystation.js';
 
 const PACK_ID = 'pack_c6_homeland_spawns_villages';
 const PACK_DOMAIN = 'buildings_rural';
@@ -1996,7 +2000,7 @@ function buildAllHomelandEntries() {
 
 const HOMELAND_ENTRIES = buildAllHomelandEntries();
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: 1,
   packId: PACK_ID,
   packVersion: '1.0.0',
@@ -2042,5 +2046,12 @@ export const pack = Object.freeze({
   },
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c6_homeland_demon_ravine_watchpost: Object.freeze({ mod: _p2Mod0, vs: 0.0625, span: Object.freeze([180, 172, 148]), bounds: Object.freeze({ min: Object.freeze({ x: -4.4063, y: 0.0, z: -3.375 }), max: Object.freeze({ x: 4.4063, y: 10.5625, z: 3.375 }) }), kineticParts: [{"node": "watchpost_alarm_bell", "mode": "hinge", "axis": [1, 0, 0]}, {"node": "watchpost_signal_arm", "mode": "hinge", "axis": [0, 0, 1]}], furnishingMeta: {"id": "c6_homeland_demon_ravine_watchpost", "name": "裂谷魔裔哨所", "nameEn": "Demonfolk Ravine Watchpost", "category": "building", "groundOffsetY": 0, "interactionSockets": [{"id": "socket_watchpost_main_portal", "actionId": "enter_demon_ravine_watchpost", "role": "door", "actorAnchor": "feet", "contactLocal": {"position": {"x": 0, "y": 0, "z": 3.375}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": 0, "y": 0, "z": 4}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": 0, "y": 0, "z": 4}, "yawRad": 3.141592653589793}}, {"id": "socket_alarm_bell_pull", "actionId": "ring_watchpost_alarm_bell", "role": "control", "actorAnchor": "feet", "contactLocal": {"position": {"x": 0, "y": 3.375, "z": 0.5}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": 0, "y": 3.375, "z": 1.125}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": 0, "y": 3.375, "z": 1.125}, "yawRad": 3.141592653589793}}, {"id": "socket_signal_arm_lever", "actionId": "operate_watchpost_signal_arm", "role": "control", "actorAnchor": "feet", "contactLocal": {"position": {"x": 3.375, "y": 3.375, "z": 0}, "yawRad": -1.5707963267948966}, "approachLocal": {"position": {"x": 2.75, "y": 3.375, "z": 0}, "yawRad": -1.5707963267948966}, "exitLocal": {"position": {"x": 2.75, "y": 3.375, "z": 0}, "yawRad": -1.5707963267948966}}, {"id": "socket_garrison_edict_plaque", "actionId": "read_ravine_watchpost_edict", "role": "text", "actorAnchor": "feet", "contactLocal": {"position": {"x": -1.375, "y": 0, "z": 3.375}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": -1.375, "y": 0, "z": 4}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": -1.375, "y": 0, "z": 4}, "yawRad": 3.141592653589793}}]} }),
+  c6_homeland_dragon_basalt_dwelling: Object.freeze({ mod: _p2Mod1, vs: 0.1, span: Object.freeze([128, 108, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -5.1, y: 0.0, z: -4.05 }), max: Object.freeze({ x: 5.1, y: 10.8, z: 4.05 }) }), kineticParts: [{"node": "basalt_dwelling_flue_damper", "mode": "rotate", "axis": [1, 0, 0]}, {"node": "basalt_dwelling_porch_chime", "mode": "rotate", "axis": [0, 0, 1]}] }),
+  c6_homeland_harbor_hawser_waystation: Object.freeze({ mod: _p2Mod2, vs: 0.0625, span: Object.freeze([176, 160, 152]), bounds: Object.freeze({ min: Object.freeze({ x: -4.4688, y: 0.0, z: -4.4063 }), max: Object.freeze({ x: 4.4688, y: 10.0, z: 4.4063 }) }), kineticParts: [{"node": "waystation_hawser_capstan", "mode": "spin", "axis": [0, 1, 0]}, {"node": "waystation_harbor_vane", "mode": "pendulum", "axis": [0, 1, 0]}, {"node": "waystation_front_door", "mode": "hinge", "axis": [0, 1, 0]}] }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

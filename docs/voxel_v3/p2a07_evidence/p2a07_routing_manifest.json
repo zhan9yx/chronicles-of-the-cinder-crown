@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2A07",
+  "generatedAt": "2026-12-16T17:28:21.247Z",
+  "entries": [
+    {
+      "id": "c1_furn_trestle_feast_dining_table",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c1_furn_trestle_feast_dining_table.js",
+      "bytes": 15845,
+      "sha256": "e69c4ae141e00c7494e2b02f2b2c976669ac4f598f669743da95749105a34737"
+    },
+    {
+      "id": "c5_furn_apothecary_rafter_herb_drying_frame",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c5_furn_apothecary_rafter_herb_drying_frame.js",
+      "bytes": 14947,
+      "sha256": "499c5c9252654589914048c6f0a41955177f8abea8de0dece9676a7eca421f0f"
+    },
+    {
+      "id": "c5_furn_bakery_tiered_pastry_cooling_rack",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c5_furn_bakery_tiered_pastry_cooling_rack.js",
+      "bytes": 12894,
+      "sha256": "54406a7cc5bdbbbbfade24b648f52e9be02e64b2f841be3ceac3209b6b113b64"
+    },
+    {
+      "id": "c5_furn_entryway_cloak_lantern_boot_bench",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c5_furn_entryway_cloak_lantern_boot_bench.js",
+      "bytes": 14794,
+      "sha256": "7df94e8f3db47f344b66f7292561fc3275e61dfd0b41091a0bada173cc5e1b7c"
+    }
+  ]
+}

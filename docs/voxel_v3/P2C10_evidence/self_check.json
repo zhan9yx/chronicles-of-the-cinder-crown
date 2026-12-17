@@ -1,0 +1,70 @@
+{
+  "wave": "P2C10",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c6_feast_stew_terracotta_pot",
+      "status": "PASS",
+      "lod0V": 41360,
+      "lod1V": 9792,
+      "draws": 2,
+      "colors": 167,
+      "minY": 0,
+      "size": [
+        0.282,
+        0.198,
+        0.252
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c6_feast_three_tier_flatbread_rack",
+      "status": "PASS",
+      "lod0V": 35688,
+      "lod1V": 8648,
+      "draws": 2,
+      "colors": 127,
+      "minY": 0,
+      "size": [
+        0.48,
+        0.656,
+        0.336
+      ],
+      "atomic": "host",
+      "errors": []
+    },
+    {
+      "id": "c6_feast_wheat_ear_round_boule",
+      "status": "PASS",
+      "lod0V": 19980,
+      "lod1V": 4524,
+      "draws": 2,
+      "colors": 72,
+      "minY": 0,
+      "size": [
+        0.3,
+        0.114,
+        0.264
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c10_cst_wooden_saltrake_rack",
+      "status": "PASS",
+      "lod0V": 20460,
+      "lod1V": 9000,
+      "draws": 1,
+      "colors": 83,
+      "minY": 0,
+      "size": [
+        1.056,
+        1.152,
+        0.48
+      ],
+      "atomic": "host",
+      "errors": []
+    }
+  ]
+}

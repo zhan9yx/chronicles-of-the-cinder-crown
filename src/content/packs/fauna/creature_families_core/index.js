@@ -52,6 +52,10 @@ import {
   VARIANT_MATRIX as horseDomesticVariants,
   sculptDetachableGearBuffers as sculptHorseGear,
 } from './fam_horse_domestic.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './b6_p2_goblin_elite_hierarchy.js';
+import * as _p2Mod1 from './b6_p2_skeleton_crypt_warden.js';
+import * as _p2Mod2 from './b6_p2_slime_mire_gel.js';
 
 export const NINE_CANONICAL_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -115,7 +119,7 @@ export function sculptCreatureFamilyGearBuffers(itemId, lodLevel = 0) {
   return null;
 }
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_fauna_creature_families_core',
   packVersion: '1.0.0',
@@ -175,5 +179,12 @@ export const pack = Object.freeze({
 
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  cfam_goblin_elite_hierarchy: Object.freeze({ mod: _p2Mod0, creature: true, vs: 0.015, bounds: Object.freeze({ min: Object.freeze({ x: -0.3375, y: 0.0, z: -0.3525 }), max: Object.freeze({ x: 0.3375, y: 1.155, z: 0.3525 }) }) }),
+  cfam_skeleton_crypt_warden: Object.freeze({ mod: _p2Mod1, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.28, y: 0.0, z: -0.216 }), max: Object.freeze({ x: 0.28, y: 1.776, z: 0.216 }) }) }),
+  cfam_slime_mire_gel: Object.freeze({ mod: _p2Mod2, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.3675, y: 0.0, z: -0.3375 }), max: Object.freeze({ x: 0.3675, y: 0.63, z: 0.3375 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

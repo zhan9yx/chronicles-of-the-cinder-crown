@@ -1,0 +1,31 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2A14",
+  "generatedAt": "2026-12-16T17:40:20.961Z",
+  "entries": [
+    {
+      "id": "c8_fest_spring_tea_tasting_stall",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/at4_p2_c8_fest_spring_tea_tasting_stall.js",
+      "bytes": 17231,
+      "sha256": "b43af5f45552464f07e93acaeae06319bde6b14d3479c44bc6586e522c0fef1a"
+    },
+    {
+      "id": "c8_fest_summer_iced_fruit_stall",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/at4_p2_c8_fest_summer_iced_fruit_stall.js",
+      "bytes": 19997,
+      "sha256": "7fbba7d7e07b67822599bb72df69302ee36ceb3c3d713abf34fdea95a015257a"
+    },
+    {
+      "id": "c8_fest_summer_mask_bazaar_stall",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/at4_p2_c8_fest_summer_mask_bazaar_stall.js",
+      "bytes": 15298,
+      "sha256": "1d74b2dedd8570ddaeb285c2e2cfa4d1c21274957b65839b3487db808a0d79e7"
+    }
+  ]
+}

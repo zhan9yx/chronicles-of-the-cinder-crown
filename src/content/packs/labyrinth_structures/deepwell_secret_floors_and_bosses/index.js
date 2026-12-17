@@ -59,6 +59,18 @@ import { upgrade as _wtHmUpgrade } from '../../../../core/VoxelV3SurfaceCraft.js
 import * as _wtHmMod0 from './wt_03_broken_chain_zipline_well.js';
 import * as _wtHmMod1 from './hm_04_counterweight_secret_lift.js';
 import * as _wtHmMod2 from './wt_03_darkriver_siphon_sluice.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './b6_p2_ancient_stalactite_tortoise.js';
+import * as _p2Mod1 from './b6_p2_biolume_spore_crab.js';
+import * as _p2Mod2 from './b6_p2_blind_echo_giantbat.js';
+import * as _p2Mod3 from './b6_p2_cinder_twinhead_hound.js';
+import * as _p2Mod4 from './b6_p2_darkriver_lure_wyrm.js';
+import * as _p2Mod5 from './b6_p2_frostmarrow_ice_pangolin.js';
+import * as _p2Mod6 from './b6_p2_magma_amethyst_lizard.js';
+import * as _p2Mod7 from './b6_p2_starhusk_refraction_mantis.js';
+import * as _p2Mod8 from './b6_p2_thunder_magstorm_ray.js';
+import * as _p2Mod9 from './b6_p2_umbral_scythe_spider.js';
+import * as _p2Mod10 from './b6_p2_verdigris_ironeater_golem.js';
 
 export const PACK_ID = 'pack_c9_deepwell_secret_floors_and_bosses';
 export const PACK_VERSION = '1.0.0';
@@ -1257,7 +1269,7 @@ export const entries = Object.freeze([
   ...BREAKABLE_RELIC_ENTRIES,
 ]);
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: PACK_VERSION,
@@ -1288,5 +1300,20 @@ export const pack = Object.freeze({
   },
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c9_dws_mon_ancient_stalactite_tortoise: Object.freeze({ mod: _p2Mod0, creature: true, vs: 0.032, bounds: Object.freeze({ min: Object.freeze({ x: -0.752, y: 0.0, z: -1.296 }), max: Object.freeze({ x: 0.752, y: 1.92, z: 1.296 }) }) }),
+  c9_dws_mon_biolume_spore_crab: Object.freeze({ mod: _p2Mod1, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.083, y: 0.0, z: -1.14 }), max: Object.freeze({ x: 1.083, y: 1.292, z: 1.14 }) }) }),
+  c9_dws_mon_blind_echo_giantbat: Object.freeze({ mod: _p2Mod2, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.8625, y: 0.0, z: -0.9125 }), max: Object.freeze({ x: 1.8625, y: 1.775, z: 0.9125 }) }) }),
+  c9_dws_mon_cinder_twinhead_hound: Object.freeze({ mod: _p2Mod3, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.576, y: 0.0, z: -1.476 }), max: Object.freeze({ x: 0.576, y: 1.548, z: 1.476 }) }) }),
+  c9_dws_mon_darkriver_lure_wyrm: Object.freeze({ mod: _p2Mod4, creature: true, vs: 0.028, bounds: Object.freeze({ min: Object.freeze({ x: -0.658, y: 0.0, z: -2.212 }), max: Object.freeze({ x: 0.658, y: 1.176, z: 2.212 }) }) }),
+  c9_dws_mon_frostmarrow_ice_pangolin: Object.freeze({ mod: _p2Mod5, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.558, y: 0.0, z: -2.106 }), max: Object.freeze({ x: 0.558, y: 1.26, z: 2.106 }) }) }),
+  c9_dws_mon_magma_amethyst_lizard: Object.freeze({ mod: _p2Mod6, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.602, y: 0.0, z: -2.058 }), max: Object.freeze({ x: 0.602, y: 1.344, z: 2.058 }) }) }),
+  c9_dws_mon_starhusk_refraction_mantis: Object.freeze({ mod: _p2Mod7, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.04, y: 0.0, z: -1.44 }), max: Object.freeze({ x: 1.04, y: 2.368, z: 1.44 }) }) }),
+  c9_dws_mon_thunder_magstorm_ray: Object.freeze({ mod: _p2Mod8, creature: true, vs: 0.022, bounds: Object.freeze({ min: Object.freeze({ x: -1.353, y: 0.0, z: -1.419 }), max: Object.freeze({ x: 1.353, y: 0.968, z: 1.419 }) }) }),
+  c9_dws_mon_umbral_scythe_spider: Object.freeze({ mod: _p2Mod9, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.062, y: 0.0, z: -1.512 }), max: Object.freeze({ x: 1.062, y: 0.828, z: 1.512 }) }) }),
+  c9_dws_mon_verdigris_ironeater_golem: Object.freeze({ mod: _p2Mod10, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.91, y: 0.0, z: -0.672 }), max: Object.freeze({ x: 0.91, y: 1.932, z: 0.672 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

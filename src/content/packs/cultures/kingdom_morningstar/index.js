@@ -33,6 +33,8 @@ import {
 } from './voxelCultureEngine.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { upgradeMorningstarEntry } from './mastercraftPart1.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './at4_p2_c3_ms_furn_royal_seal_oak_high_desk.js';
 
 const POLITY_ID = 'kingdom_morningstar';
 const PACK_DOMAIN = 'cultures';
@@ -1534,7 +1536,7 @@ const BASE_CLASSES_USED = Object.freeze([
 
 const activePackDisposers = new Set();
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: 1,
   packId: 'pack_c3_culture_kingdom_morningstar',
   packVersion: '1.0.0',
@@ -1612,5 +1614,10 @@ export const pack = Object.freeze({
     activePackDisposers.clear();
   },
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c3_ms_furn_royal_seal_oak_high_desk: Object.freeze({ mod: _p2Mod0, vs: 0.016, span: Object.freeze([116, 88, 62]), bounds: Object.freeze({ min: Object.freeze({ x: -0.84, y: 0.0, z: -0.384 }), max: Object.freeze({ x: 0.84, y: 1.392, z: 0.384 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

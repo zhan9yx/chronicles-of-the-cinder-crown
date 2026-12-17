@@ -1,0 +1,580 @@
+/**
+ * @file src/content/packs/monsters/mh_subspecies_and_endgame_gear/b6_p2_jadeplate_pangolord.js
+ * S5 Phase 2 (Wave P2F46 / Seat neon02) standalone V3.2 endgame elemental subspecies module:
+ * `c8_end_jadeplate_pangolord` (pack_c8_mh_subspecies_and_endgame_gear).
+ *
+ * Jadeplate Emerald Pangolord (S-tier large_beast armored quadruped) V3.2 sculpt:
+ * - Arched heavy pangolin torso (`spine_0..spine_2`) and plated hunched neck (`spine_3`)
+ *   clad in imbricated overlapping crystalline emerald-jade shingle scales with glowing
+ *   mint-jade beveled rims and protruding dorsal crystal spires.
+ * - Conical armored pangolin skull (`head`) and narrow pointed mandible (`jaw`) sculpted
+ *   via `OralSculpt` (`oral: mouth.meta`) with a long projecting crimson mineral-foraging tongue.
+ * - Powerful rock-excavating forelimbs (`leg_{FL,FR}_{upper,lower}`, `paw_{FL,FR}`) armed with
+ *   oversized curved emerald-crystal digging claws, plus stout armored hindlimbs
+ *   (`leg_{BL,BR}_{upper,lower}`, `paw_{BL,BR}`), all planted flush at `y = 0`.
+ * - Broad, heavy 4-segment armored pangolin tail (`tail_0..tail_3`) with imbricated jade plates,
+ *   lateral crystal flange blades, and seamless `loftSocketPlug` overlaps.
+ * - Calibrated `JointConstraints`, `motionFit` (`preset: 'heavy'`), dual LOD (`LOD0` / `LOD1`),
+ *   and full burrowing/armored-charge action set.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ITEM_ID = 'c8_end_jadeplate_pangolord';
+export const PACK_ID = 'pack_c8_mh_subspecies_and_endgame_gear';
+export const VOXEL_SIZE_M = 0.034;
+
+export const availableActions = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'prowl',
+  'backstep',
+  'roar',
+  'attack',
+  'special',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_tail_sweep',
+  'attack_charge',
+  'attack_stomp',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+export const motionProfile = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'forage',
+  strideHz: 1.08,
+  tailLag: 0.70,
+  sway: 0.11,
+  lateral: 0.024,
+  counter: 0.08,
+  crestLag: 0.26,
+  breathHz: 0.42,
+  breath: 0.012,
+  curiosity: 0.16,
+  jawOpen: 0.56,
+  windup: 0.42,
+  strike: 0.17,
+  recovery: 0.46,
+  availableActions,
+});
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+// Heavy excavating quadruped paws: paw pivots at y = 3 voxels, soles & digging claws flush at y = 0.
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'heavy',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE_M, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE_M, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE_M, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE_M, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const PANGOLORD_JOINT_LIMITS = Object.freeze({
+  spine_0: jointLimits('spine_0', false, { rx: [-0.14, 0.22], ry: [-0.16, 0.16], rz: [-0.10, 0.10], bend: 0.24 }),
+  spine_1: jointLimits('spine_1', false, { rx: [-0.16, 0.26], ry: [-0.18, 0.18], rz: [-0.12, 0.12], bend: 0.28 }),
+  spine_2: jointLimits('spine_2', false, { rx: [-0.18, 0.28], ry: [-0.20, 0.20], rz: [-0.12, 0.12], bend: 0.30 }),
+  spine_3: jointLimits('spine_3', false, { rx: [-0.30, 0.34], ry: [-0.34, 0.34], rz: [-0.18, 0.18], bend: 0.38 }),
+  head: jointLimits('head', false, { rx: [-0.34, 0.34], ry: [-0.40, 0.40], rz: [-0.20, 0.20], bend: 0.42 }),
+  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.68], ry: [-0.03, 0.03], rz: [-0.03, 0.03], bend: 0.68 }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.66, 0.62], ry: [-0.26, 0.26], rz: [-0.24, 0.30], bend: 0.70 }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.74, 0.38], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.76 }),
+  paw_FL: jointLimits('paw_FL', false, { rx: [-0.44, 0.44], ry: [-0.20, 0.20], rz: [-0.18, 0.18], bend: 0.46 }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.66, 0.62], ry: [-0.26, 0.26], rz: [-0.30, 0.24], bend: 0.70 }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.74, 0.38], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.76 }),
+  paw_FR: jointLimits('paw_FR', false, { rx: [-0.44, 0.44], ry: [-0.20, 0.20], rz: [-0.18, 0.18], bend: 0.46 }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.62, 0.58], ry: [-0.24, 0.24], rz: [-0.22, 0.28], bend: 0.66 }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.70, 0.36], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.72 }),
+  paw_BL: jointLimits('paw_BL', false, { rx: [-0.42, 0.42], ry: [-0.20, 0.20], rz: [-0.18, 0.18], bend: 0.44 }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.62, 0.58], ry: [-0.24, 0.24], rz: [-0.28, 0.22], bend: 0.66 }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.70, 0.36], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.72 }),
+  paw_BR: jointLimits('paw_BR', false, { rx: [-0.42, 0.42], ry: [-0.20, 0.20], rz: [-0.18, 0.18], bend: 0.44 }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.22, 0.26], ry: [-0.36, 0.36], rz: [-0.18, 0.18], bend: 0.40 }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.26, 0.30], ry: [-0.44, 0.44], rz: [-0.22, 0.22], bend: 0.48 }),
+  tail_2: jointLimits('tail_2', false, { rx: [-0.32, 0.34], ry: [-0.52, 0.52], rz: [-0.26, 0.26], bend: 0.56 }),
+  tail_3: jointLimits('tail_3', false, { rx: [-0.36, 0.38], ry: [-0.60, 0.60], rz: [-0.28, 0.28], bend: 0.64 }),
+});
+
+// Crystalline emerald-jade & deep karst-stone palette grounded in endgameMonsterSpecs.js.
+const PAL = Object.freeze({
+  JADE_ABYSS: 0x022c22,
+  JADE_DARK: 0x064e3b,
+  JADE_MID: 0x065f46,
+  JADE_RICH: 0x047857,
+  JADE_BRIGHT: 0x059669,
+  JADE_EMERALD: 0x10b981,
+  JADE_CRYSTAL: 0x34d399,
+  JADE_MINT: 0x6ee7b7,
+  JADE_GLINT: 0xa7f3d0,
+  BELLY_DARK: 0x334155,
+  BELLY_STONE: 0x475569,
+  BELLY_PALE: 0x94a3b8,
+  EYE_AMBER: 0xfbbf24,
+  EYE_PUPIL: 0x0f172a,
+  GUM: 0x881337,
+  PALATE: 0x4c0519,
+  TONGUE: 0xf43f5e,
+});
+
+// Continuous axial profile from heavy broad armored tail tip (z = -56) through arched dome to pointed pangolin snout (z = 52).
+const PANGO_PROFILE = axialProfile([
+  [-56, 11.2, 2.0, 1.5],
+  [-46, 12.2, 4.0, 2.8],
+  [-34, 13.4, 6.2, 4.2],
+  [-22, 14.6, 8.2, 5.6],
+  [-10, 16.0, 10.0, 7.2],
+  [0, 17.8, 11.4, 8.8],
+  [10, 19.2, 12.2, 9.8],
+  [20, 18.4, 11.2, 8.8],
+  [28, 16.6, 8.8, 7.2],
+  [35, 15.8, 6.6, 5.4],
+  [41, 15.6, 5.6, 4.5],
+  [46, 15.0, 4.0, 3.4],
+  [50, 14.2, 2.4, 2.1],
+  [52, 13.8, 1.4, 1.3],
+]);
+
+function shadeJadeArmor(x, y, z) {
+  const [cy, rx, ry] = PANGO_PROFILE(z);
+  const nx = rx > 0.01 ? Math.abs(x) / rx : 0;
+  const ny = ry > 0.01 ? (y - cy) / ry : 0;
+  if (ny < -0.45 && nx < 0.72) {
+    return Math.floor(z) % 3 === 0 ? PAL.BELLY_DARK : PAL.BELLY_STONE;
+  }
+  // Imbricated diamond shingle scale pattern
+  const row = Math.floor(z / 4);
+  const phaseX = x + (row % 2 === 0 ? 0 : 2.5);
+  const localZ = ((z % 4) + 4) % 4;
+  const localX = ((phaseX % 5) + 5) % 5;
+  const isEdge = localZ === 0 || Math.abs(localX - 2.5) > 2.0;
+  if (isEdge) {
+    return ny > 0.25 ? PAL.JADE_CRYSTAL : PAL.JADE_EMERALD;
+  }
+  if (localZ === 3) {
+    return PAL.JADE_ABYSS;
+  }
+  if (ny > 0.50) {
+    return localZ === 1 ? PAL.JADE_BRIGHT : PAL.JADE_RICH;
+  }
+  return localZ === 1 ? PAL.JADE_MID : PAL.JADE_DARK;
+}
+
+function drawImbricatedJadePlates(draw, zStart, zEnd, step, scale) {
+  // Raised overlapping crystal shingle plates + protruding emerald spires along spine & flanks
+  for (let z = zStart; z <= zEnd; z += step) {
+    const [cy, rx, ry] = PANGO_PROFILE(z);
+    // Central dorsal crystal spire tilted backward
+    const baseY = cy + ry * 0.88;
+    const tipY = baseY + 3.4 * scale;
+    const tipZ = z - 2.2 * scale;
+    draw.rod(
+      [
+        [0, baseY - 0.6, z + 0.8, 1.8 * scale],
+        [0, baseY + 1.5 * scale, z - 0.8 * scale, 1.2 * scale],
+        [0, tipY, tipZ, 0.55 * scale],
+      ],
+      PAL.JADE_BRIGHT
+    );
+    draw.point(0, Math.round(tipY), Math.round(tipZ), PAL.JADE_MINT);
+
+    // Paired upper-flank overlapping jade armor shingles
+    for (const side of [-1, 1]) {
+      const fx = side * rx * 0.62;
+      const fy = cy + ry * 0.54;
+      draw.rod(
+        [
+          [fx, fy, z + 0.6, 1.5 * scale],
+          [fx + side * 1.4 * scale, fy + 1.2 * scale, z - 1.8 * scale, 0.9 * scale],
+        ],
+        PAL.JADE_EMERALD
+      );
+      draw.point(
+        Math.round(fx + side * 1.5 * scale),
+        Math.round(fy + 1.3 * scale),
+        Math.round(z - 2.0 * scale),
+        PAL.JADE_CRYSTAL
+      );
+
+      // Lower-flank razor jade edge plates
+      const lx = side * rx * 0.92;
+      const ly = cy + ry * 0.05;
+      draw.rod(
+        [
+          [lx, ly, z + 0.5, 1.2 * scale],
+          [lx + side * 1.5 * scale, ly - 0.4, z - 1.6 * scale, 0.7 * scale],
+        ],
+        PAL.JADE_RICH
+      );
+      draw.point(
+        Math.round(lx + side * 1.6 * scale),
+        Math.round(ly - 0.4),
+        Math.round(z - 1.8 * scale),
+        PAL.JADE_MINT
+      );
+    }
+  }
+}
+
+function drawLimbUpper(draw, hip, knee, isFront) {
+  const mid = [
+    (hip[0] + knee[0]) * 0.5 + Math.sign(hip[0]) * 0.8,
+    (hip[1] + knee[1]) * 0.5 + 0.4,
+    (hip[2] + knee[2]) * 0.5 + (isFront ? 0.6 : -0.5),
+  ];
+  draw.rod(
+    [
+      [hip[0], hip[1], hip[2], isFront ? 4.4 : 4.6],
+      [mid[0], mid[1], mid[2], isFront ? 3.8 : 4.0],
+      [knee[0], knee[1], knee[2], isFront ? 3.2 : 3.2],
+    ],
+    PAL.JADE_DARK
+  );
+  // Armored jade shoulder/thigh shingle caps
+  draw.rod(
+    [
+      [hip[0] + Math.sign(hip[0]) * 1.6, hip[1] + 0.8, hip[2] + 0.4, 2.4],
+      [mid[0] + Math.sign(hip[0]) * 1.5, mid[1] + 0.4, mid[2] - 0.6, 1.9],
+    ],
+    PAL.JADE_EMERALD
+  );
+}
+
+function drawLimbLower(draw, knee, ankle, isFront) {
+  const mid = [
+    (knee[0] + ankle[0]) * 0.5,
+    (knee[1] + ankle[1]) * 0.5,
+    (knee[2] + ankle[2]) * 0.5 + (isFront ? 0.8 : -0.3),
+  ];
+  draw.rod(
+    [
+      [knee[0], knee[1] + 0.8, knee[2], isFront ? 3.2 : 3.2],
+      [mid[0], mid[1], mid[2], isFront ? 2.8 : 2.6],
+      [ankle[0], ankle[1] + 0.4, ankle[2], isFront ? 2.5 : 2.3],
+    ],
+    PAL.JADE_MID
+  );
+  // Crystal forearm bracer ridge
+  draw.rod(
+    [
+      [knee[0] + Math.sign(knee[0]) * 1.3, knee[1] - 0.2, knee[2] - 0.8, 1.3],
+      [mid[0] + Math.sign(knee[0]) * 1.2, mid[1] - 0.4, mid[2] - 0.8, 1.0],
+    ],
+    PAL.JADE_CRYSTAL
+  );
+}
+
+function drawExcavatingPaw(draw, ankle, side, isFront) {
+  // Ankle sits at y = 3; heavy pad & oversized curved crystal digging claws rest flush at y = 0.
+  const ax = ankle[0];
+  const az = ankle[2];
+  draw.rod(
+    [
+      [ax, 2.6, az - 0.8, 2.6],
+      [ax, 1.5, az + 1.0, 2.7],
+      [ax, 1.1, az + 2.4, 2.2],
+    ],
+    PAL.JADE_DARK
+  );
+  // Broad flat sole strictly at y = 0..1
+  for (let dx = -2; dx <= 2; dx++) {
+    for (let dz = -1; dz <= 3; dz++) {
+      if (dx * dx + (dz - 1) * (dz - 1) <= 6) {
+        draw.point(Math.round(ax + dx), 0, Math.round(az + dz), PAL.JADE_ABYSS);
+        draw.point(Math.round(ax + dx), 1, Math.round(az + dz), PAL.JADE_MID);
+      }
+    }
+  }
+  // Three massive curved crystal excavating claws (extra-long on forepaws!)
+  const clawReach = isFront ? 5.8 : 3.6;
+  const toeX = [-2.0 * side, 0.0, 2.0 * side];
+  for (let i = 0; i < toeX.length; i++) {
+    const tx = toeX[i];
+    const len = i === 1 ? clawReach + 1.0 : clawReach;
+    draw.rod(
+      [
+        [ax + tx * 0.7, 1.6, az + 2.0, 1.15],
+        [ax + tx * 0.9, 1.2, az + 2.0 + len * 0.55, 0.85],
+        [ax + tx * 1.0, 0.4, az + 2.0 + len, 0.50],
+      ],
+      isFront ? PAL.JADE_MINT : PAL.JADE_GLINT
+    );
+    draw.point(Math.round(ax + tx), 0, Math.round(az + 2.0 + len + 0.5), PAL.JADE_GLINT);
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const hinge = [0, 14.4, 39];
+  const mouth = oralSculpt(PANGO_PROFILE, {
+    hinge,
+    lip: (z) => 14.8 - Math.max(0, z - 39) * 0.11,
+    tip: 51.5,
+    baleen: false,
+    skin: shadeJadeArmor,
+    gum: PAL.GUM,
+    palate: PAL.PALATE,
+    tongue: PAL.TONGUE,
+  });
+
+  // Seamless socket plugs across heavy pangolin dome, neck, skull, and armored tail
+  const plugS1 = loftSocketPlug(PANGO_PROFILE, 0, -1, 0.34, 3);
+  const plugS2 = loftSocketPlug(PANGO_PROFILE, 14, -1, 0.34, 3);
+  const plugS3 = loftSocketPlug(PANGO_PROFILE, 26, -1, 0.36, 3);
+  const plugHead = loftSocketPlug(PANGO_PROFILE, 36, -1, 0.38, 3);
+  const plugT0 = loftSocketPlug(PANGO_PROFILE, -10, 1, 0.36, 3);
+  const plugT1 = loftSocketPlug(PANGO_PROFILE, -22, 1, 0.38, 3);
+  const plugT2 = loftSocketPlug(PANGO_PROFILE, -34, 1, 0.40, 3);
+  const plugT3 = loftSocketPlug(PANGO_PROFILE, -46, 1, 0.42, 3);
+
+  const model = rig(ITEM_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
+    oral: mouth.meta,
+    limits: PANGOLORD_JOINT_LIMITS,
+    motionProfile,
+    motionFit,
+    availableActions,
+    lodStep: 2,
+  });
+
+  const part = sculptor(model);
+
+  // --- ARCHED JADE-SHINGLE TORSO & NECK (spine_0..spine_3) ---
+  part('spine_0', 'root', [0, 16, -5], [-14, 7, -14], [14, 30, 4], (draw) => {
+    draw.loft(PANGO_PROFILE, -10, 0, shadeJadeArmor);
+    drawImbricatedJadePlates(draw, -9, -1, 4, 1.05);
+  });
+
+  part('spine_1', 'spine_0', [0, 18, 0], [-16, 7, -4], [16, 35, 18], (draw) => {
+    plugS1.draw(draw.loft, PAL.JADE_ABYSS);
+    draw.loft(PANGO_PROFILE, 0, 14, shadeJadeArmor);
+    drawImbricatedJadePlates(draw, 1, 13, 4, 1.25);
+  });
+
+  part('spine_2', 'spine_1', [0, 18, 14], [-15, 7, 10], [15, 34, 30], (draw) => {
+    plugS2.draw(draw.loft, PAL.JADE_ABYSS);
+    draw.loft(PANGO_PROFILE, 14, 26, shadeJadeArmor);
+    drawImbricatedJadePlates(draw, 15, 25, 4, 1.15);
+  });
+
+  part('spine_3', 'spine_2', [0, 16.5, 26], [-11, 8, 22], [11, 28, 39], (draw) => {
+    plugS3.draw(draw.loft, PAL.JADE_ABYSS);
+    draw.loft(PANGO_PROFILE, 26, 36, shadeJadeArmor);
+    drawImbricatedJadePlates(draw, 27, 35, 4, 0.90);
+  });
+
+  // --- CONICAL ARMORED PANGOLIN SKULL & POINTED ORAL SCULPT (head, jaw) ---
+  part('head', 'spine_3', [0, 15.8, 36], [-9, 9, 32], [9, 25, 54], (draw) => {
+    plugHead.draw(draw.loft, PAL.JADE_ABYSS);
+    draw.loft(PANGO_PROFILE, 36, 52, mouth.upper);
+    mouth.condyle(draw);
+    // Pointed jade cranial shield & nose crystal horn
+    draw.rod(
+      [
+        [0, 20.2, 37.5, 2.0],
+        [0, 19.2, 43.0, 1.6],
+        [0, 17.4, 48.0, 1.2],
+        [0, 15.8, 51.5, 0.75],
+      ],
+      PAL.JADE_EMERALD
+    );
+    draw.point(0, 16, 52, PAL.JADE_MINT);
+    for (const side of [-1, 1]) {
+      // Swept jade ear-crest plates & deep-set amber eyes
+      draw.rod(
+        [
+          [side * 4.4, 18.6, 39.0, 1.3],
+          [side * 6.0, 20.0, 36.2, 0.85],
+        ],
+        PAL.JADE_CRYSTAL
+      );
+      draw.point(side * 4, 17, 43, PAL.EYE_AMBER);
+      draw.point(side * 5, 17, 44, PAL.EYE_PUPIL);
+    }
+  });
+
+  part('jaw', 'head', hinge, [-6, 9, 38], [6, 18, 60], (draw) => {
+    draw.loft(PANGO_PROFILE, 39, 52, mouth.lower);
+    // Long projecting crimson mineral-foraging pangolin tongue
+    draw.rod(
+      [
+        [0, 13.8, 46.0, 0.8],
+        [0, 13.5, 52.5, 0.65],
+        [0, 12.8, 57.5, 0.45],
+      ],
+      PAL.TONGUE
+    );
+  });
+
+  // --- FOUR ARMORED EXCAVATING LIMBS (FL, FR, BL, BR) ---
+  const limbSpecs = [
+    { id: 'FL', parent: 'spine_2', side: 1, hip: [9.8, 15.6, 20.5], knee: [11.6, 9.2, 22.0], ankle: [11.4, 3, 24.0], front: true },
+    { id: 'FR', parent: 'spine_2', side: -1, hip: [-9.8, 15.6, 20.5], knee: [-11.6, 9.2, 22.0], ankle: [-11.4, 3, 24.0], front: true },
+    { id: 'BL', parent: 'spine_0', side: 1, hip: [9.6, 15.2, -3.5], knee: [11.4, 9.0, -5.5], ankle: [11.2, 3, -3.5], front: false },
+    { id: 'BR', parent: 'spine_0', side: -1, hip: [-9.6, 15.2, -3.5], knee: [-11.4, 9.0, -5.5], ankle: [-11.2, 3, -3.5], front: false },
+  ];
+
+  for (const l of limbSpecs) {
+    const xMin = Math.floor(Math.min(l.hip[0], l.knee[0], l.ankle[0]) - 6);
+    const xMax = Math.ceil(Math.max(l.hip[0], l.knee[0], l.ankle[0]) + 6);
+    const zMin = Math.floor(Math.min(l.hip[2], l.knee[2], l.ankle[2]) - 6);
+    const zMax = Math.ceil(Math.max(l.hip[2], l.knee[2], l.ankle[2]) + (l.front ? 12 : 9));
+
+    part(`leg_${l.id}_upper`, l.parent, l.hip, [xMin, 5, zMin], [xMax, 22, zMax], (draw) => {
+      drawLimbUpper(draw, l.hip, l.knee, l.front);
+    });
+
+    part(`leg_${l.id}_lower`, `leg_${l.id}_upper`, l.knee, [xMin, 1, zMin], [xMax, 14, zMax], (draw) => {
+      drawLimbLower(draw, l.knee, l.ankle, l.front);
+    });
+
+    part(`paw_${l.id}`, `leg_${l.id}_lower`, l.ankle, [xMin, 0, zMin], [xMax, 6, zMax], (draw) => {
+      drawExcavatingPaw(draw, l.ankle, l.side, l.front);
+    });
+  }
+
+  // --- FOUR-SEGMENT HEAVY ARMORED PANGOLIN TAIL (tail_0..tail_3) ---
+  const tailSegments = [
+    { name: 'tail_0', parent: 'spine_0', pivot: [0, 15.5, -10], z0: -22, z1: -10, plug: plugT0, scale: 1.00 },
+    { name: 'tail_1', parent: 'tail_0', pivot: [0, 14.2, -22], z0: -34, z1: -22, plug: plugT1, scale: 0.85 },
+    { name: 'tail_2', parent: 'tail_1', pivot: [0, 13.0, -34], z0: -46, z1: -34, plug: plugT2, scale: 0.70 },
+    { name: 'tail_3', parent: 'tail_2', pivot: [0, 11.8, -46], z0: -56, z1: -46, plug: plugT3, scale: 0.55 },
+  ];
+
+  for (const seg of tailSegments) {
+    part(seg.name, seg.parent, seg.pivot, [-12, 6, seg.z0 - 4], [12, 26, seg.z1 + 4], (draw) => {
+      seg.plug.draw(draw.loft, PAL.JADE_ABYSS);
+      draw.loft(PANGO_PROFILE, seg.z0, seg.z1, shadeJadeArmor);
+      drawImbricatedJadePlates(draw, seg.z0 + 2, seg.z1 - 1, 4, seg.scale);
+      if (seg.name === 'tail_3') {
+        // Crystalline emerald mace-tip blade on tail_3
+        draw.rod(
+          [
+            [0, 11.6, -52, 2.0],
+            [0, 12.2, -56, 1.5],
+            [0, 11.4, -59, 0.85],
+          ],
+          PAL.JADE_CRYSTAL
+        );
+        draw.point(0, 12, -59, PAL.JADE_GLINT);
+      }
+    });
+  }
+
+  const handle = model.complete();
+  handle.availableActions = availableActions;
+  handle.groundOffsetY = 0;
+
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    ctx.scope.onDispose(() => dispose());
+  }
+
+  return handle;
+}
+
+export function build(opts = {}) {
+  return buildVisual(opts);
+}
+
+export class JadeplatePangolordAsset extends IsekaiMonsterEcologyArchetypeBase {
+  constructor() {
+    super({
+      id: ITEM_ID,
+      packId: PACK_ID,
+      name: '翠甲穿山兽',
+      nameEn: 'Jadeplate Emerald Pangolord',
+      lore: '啃食翡翠原石变异的巨型穿山甲兽，通体叠覆青翠晶化硬鳞，待其蜷滚撞岩弹开仰翻时重击肩背可撬落叠鳞片。',
+      ecosystemBiome: 'emerald_vein_karst',
+      threatTier: 'S',
+      rigCategory: 'quadruped',
+      sizeTier: 'large_beast',
+      voxelSizeMeters: VOXEL_SIZE_M,
+      dietCategory: 'lithovore',
+      trophicTier: 4,
+      circadianHabit: 'subterranean_aseasonal',
+      weaknessTag: 'bludgeoning_thunder',
+      rarityTier: 4,
+      climateTags: ['subterranean', 'karst'],
+      tags: ['monster', 'subspecies', 'endgame', 'jadeplate_pangolord', 'jade_pangolin'],
+      availableActions,
+      motionProfile,
+      motionFit,
+      surfaceCraftTier: MASTER,
+      contractVersion: CONTRACT_VERSION,
+      canonicalUnits: CANONICAL_UNITS,
+      canonicalCoordinates: CANONICAL_COORDINATES,
+    });
+  }
+
+  buildVisual(opts = {}) {
+    return buildVisual(opts);
+  }
+}
+
+export function createInstance() {
+  return new JadeplatePangolordAsset();
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ITEM_ID,
+  packId: PACK_ID,
+  name: '翠甲穿山兽',
+  nameEn: 'Jadeplate Emerald Pangolord',
+  domain: 'monsters',
+  ecosystemBiome: 'emerald_vein_karst',
+  threatTier: 'S',
+  rigCategory: 'quadruped',
+  sizeTier: 'large_beast',
+  voxelSizeMeters: VOXEL_SIZE_M,
+  availableActions,
+  motionProfile,
+  motionFit,
+  buildVisual,
+  build,
+  createInstance,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE2",
+  "wave": "P2A08",
+  "generatedAt": "2026-12-16T17:29:57.138Z",
+  "entries": [
+    {
+      "id": "c5_furn_guild_abacus_ledger_teller_counter",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c5_furn_guild_abacus_ledger_teller_counter.js",
+      "bytes": 14634,
+      "sha256": "290b6bc7c3cc00319755eb0410a2fd495dcd0e61cfd5ea283582c8d23c8c88d0"
+    },
+    {
+      "id": "c5_furn_heraldic_tapestry_polearm_rack",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c5_furn_heraldic_tapestry_polearm_rack.js",
+      "bytes": 13195,
+      "sha256": "de79d894266ff1db0e9ecc6d227147d2f46390f2385ef7bfaab73b539bc40975"
+    },
+    {
+      "id": "c5_furn_kitchen_hanging_copper_pans_hutch",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c5_furn_kitchen_hanging_copper_pans_hutch.js",
+      "bytes": 17512,
+      "sha256": "17dde9cba994121c7f6b9de4f1116628317f60616945b7bfd419a8231f4653e6"
+    },
+    {
+      "id": "c5_furn_larder_waxed_cheese_cured_ham_rack",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/furnishings/at4_p2_c5_furn_larder_waxed_cheese_cured_ham_rack.js",
+      "bytes": 16015,
+      "sha256": "aa18d171735261069302c96871730544c306bffe0fe53cf7da18b3ff7973e89c"
+    }
+  ]
+}

@@ -26,6 +26,8 @@ import {
   WEAPON_AND_INSTRUMENT_ENTRIES,
   AUTOMATON_AND_RELIC_ENTRIES,
 } from './gearAutomatonAndRelics.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './at4_p2_c3_cw_furn_relic_specimen_glass_vitrine.js';
 
 export {
   ARCHITECTURE_ENTRIES,
@@ -47,7 +49,7 @@ const ALL_ENTRIES = Object.freeze([
   ...AUTOMATON_AND_RELIC_ENTRIES,
 ]);
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c3_culture_clockwork_relic_expedition',
   packVersion: '1.0.0',
@@ -106,5 +108,10 @@ export const pack = Object.freeze({
 
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c3_cw_furn_relic_specimen_glass_vitrine: Object.freeze({ mod: _p2Mod0, vs: 0.016, span: Object.freeze([90, 128, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.664, y: 0.0, z: -0.28 }), max: Object.freeze({ x: 0.664, y: 2.0, z: 0.28 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

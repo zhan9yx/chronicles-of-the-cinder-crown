@@ -1,0 +1,98 @@
+{
+  "wave": "P2C02",
+  "generatedAt": "2026-12-16T17:09:22.944Z",
+  "count": 4,
+  "status": "PASS",
+  "entries": [
+    {
+      "entryId": "c2_dish_platter_roast_cockatrice_herbed_leg",
+      "modulePath": "src/content/packs/culinary_tableware/cul_p2_roast_cockatrice_herbed_leg.js",
+      "bytes": 19427,
+      "sha256": "bb21678b84fb86d244b30ca6cdafce2aa3c16e723016e6d1d0b578e73d1cf75e",
+      "lod0Vertices": 26752,
+      "lod1Vertices": 6640,
+      "draws": 2,
+      "bufMinY": 0,
+      "uniqueColors": 91,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "roast_platter",
+          "plate",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c5_cul_campfire_rack_grilled_trout_skewers",
+      "modulePath": "src/content/packs/culinary_tableware/cul_p2_campfire_rack_grilled_trout_skewers.js",
+      "bytes": 15781,
+      "sha256": "0f82a9caf2f98b38aade0314907a48f455a38e1937d18b226c00ff4e1702d392",
+      "lod0Vertices": 36788,
+      "lod1Vertices": 10924,
+      "draws": 2,
+      "bufMinY": 0,
+      "uniqueColors": 114,
+      "atomic": {
+        "kind": "host",
+        "portCount": 2,
+        "portKinds": [
+          "surface"
+        ]
+      }
+    },
+    {
+      "entryId": "c5_cul_silver_platter_herb_roast_goose",
+      "modulePath": "src/content/packs/culinary_tableware/cul_p2_silver_platter_herb_roast_goose.js",
+      "bytes": 19480,
+      "sha256": "da1ffa6df924bdab6a5f15280d8ee7402730a6e7a979a51c7cad43f7cecfb3aa",
+      "lod0Vertices": 41112,
+      "lod1Vertices": 9800,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 163,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "roast_platter",
+          "plate",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_berry_cream_tart",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_berry_cream_tart.js",
+      "bytes": 20744,
+      "sha256": "1532ecc16204e6abee0cb2277812c27e91db8914fd5420b309cf689903e8c700",
+      "lod0Vertices": 22600,
+      "lod1Vertices": 5636,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 178,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "pastry",
+          "plate",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    }
+  ]
+}

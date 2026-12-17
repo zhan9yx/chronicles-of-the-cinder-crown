@@ -1,0 +1,246 @@
+{
+  "session": "S2_PHASE2",
+  "waves": [
+    {
+      "id": "P2A01",
+      "ids": [
+        "c10_urb_bamboo_redfruit_stand",
+        "c10_urb_burlap_grain_pallet",
+        "c10_urb_clayjar_pickle_counter",
+        "c10_urb_cloth_bolt_upright_rack"
+      ]
+    },
+    {
+      "id": "P2A02",
+      "ids": [
+        "c10_urb_ironband_street_bin",
+        "c10_urb_oak_ale_cask_stack",
+        "c10_urb_rainwater_copper_vat",
+        "c10_urb_roped_cargo_crate_pile"
+      ]
+    },
+    {
+      "id": "P2A03",
+      "ids": [
+        "c10_urb_salted_fish_drying_rack",
+        "c10_urb_slanted_veggie_stall",
+        "c10_urb_stepped_cap_notice_pillar",
+        "c10_urb_stoneslab_alley_bench"
+      ]
+    },
+    {
+      "id": "P2A04",
+      "ids": [
+        "c10_urb_twowheel_plank_handcart",
+        "c10_urb_vented_bread_hamper",
+        "c10_urb_wicker_flower_basket",
+        "c11_mch_hand_crank_butter_churn"
+      ]
+    },
+    {
+      "id": "P2A05",
+      "ids": [
+        "c11_mch_tailor_steam_press_board",
+        "qst_white_falcon_dry_hold",
+        "c1_furn_apothecary_herb_drawer_cabinet",
+        "c1_furn_ironwood_riveted_bar_counter"
+      ]
+    },
+    {
+      "id": "P2A06",
+      "ids": [
+        "c1_furn_mithril_clasped_camphor_chest",
+        "c1_furn_oak_abacus_shop_counter",
+        "c1_furn_octagonal_oak_ale_cask_rack",
+        "c1_furn_tiered_curio_display_shelf"
+      ]
+    },
+    {
+      "id": "P2A07",
+      "ids": [
+        "c1_furn_trestle_feast_dining_table",
+        "c5_furn_apothecary_rafter_herb_drying_frame",
+        "c5_furn_bakery_tiered_pastry_cooling_rack",
+        "c5_furn_entryway_cloak_lantern_boot_bench"
+      ]
+    },
+    {
+      "id": "P2A08",
+      "ids": [
+        "c5_furn_guild_abacus_ledger_teller_counter",
+        "c5_furn_heraldic_tapestry_polearm_rack",
+        "c5_furn_kitchen_hanging_copper_pans_hutch",
+        "c5_furn_larder_waxed_cheese_cured_ham_rack"
+      ]
+    },
+    {
+      "id": "P2A09",
+      "ids": [
+        "c5_furn_navigator_octagonal_globe_chart_chest",
+        "c5_furn_scholar_bookcase_scattered_scrolls",
+        "c5_furn_tavern_double_cask_tankard_rack",
+        "c3_cw_furn_relic_specimen_glass_vitrine"
+      ]
+    },
+    {
+      "id": "P2A10",
+      "ids": [
+        "c3_eb_furn_vine_inlaid_silk_display_rack",
+        "c3_ms_furn_royal_seal_oak_high_desk",
+        "c4_as_furn_meteor_sand_clepsydra_stand",
+        "c4_it_furn_halberd_shield_armory_stand"
+      ]
+    },
+    {
+      "id": "P2A11",
+      "ids": [
+        "c4_mf_furn_hundred_herb_drawer_cabinet",
+        "c8_str_alley_clothesline_rack",
+        "c8_str_backalley_crate_pile",
+        "c8_str_dawn_veggie_stalls"
+      ]
+    },
+    {
+      "id": "P2A12",
+      "ids": [
+        "c8_str_firewood_stack_corner",
+        "c8_str_pottery_wicker_stall",
+        "c8_str_sloped_cellar_hatch",
+        "c8_str_used_book_curio_stall"
+      ]
+    },
+    {
+      "id": "P2A13",
+      "ids": [
+        "c8_fest_autumn_archery_hoop_stall",
+        "c8_fest_autumn_new_cask_tapping_bar",
+        "c8_fest_autumn_tasting_banquet_table",
+        "c8_fest_spring_flower_basket_stall"
+      ]
+    },
+    {
+      "id": "P2A14",
+      "ids": [
+        "c8_fest_spring_tea_tasting_stall",
+        "c8_fest_summer_iced_fruit_stall",
+        "c8_fest_summer_mask_bazaar_stall"
+      ]
+    },
+    {
+      "id": "P2R01",
+      "ids": [
+        "c1_civic_dawn_crown_twin_belfry_sanctuary",
+        "c9_fpt_octagonal_auction_hall",
+        "c1_civic_emeraldbough_conservatory_herbarium",
+        "c1_civic_greyharbor_gantry_drydock_shipyard"
+      ]
+    },
+    {
+      "id": "P2R02",
+      "ids": [
+        "c5_civ_bridgehead_customs_guardhouse",
+        "c5_civ_carillon_astronomic_clocktower",
+        "c5_civ_masonry_sewer_sluice_gate_vault",
+        "c5_civ_twin_turret_portcullis_gatehouse"
+      ]
+    },
+    {
+      "id": "P2R03",
+      "ids": [
+        "c5_prem_brass_pendulum_clockmaker_shop",
+        "c9_fpt_counterweight_winch_tower",
+        "c4_it_bld_timber_hotspring_bath_barracks",
+        "c5_prem_antiquarian_vellum_bookshop"
+      ]
+    },
+    {
+      "id": "P2R04",
+      "ids": [
+        "c5_prem_indigo_loom_silk_dyeworks",
+        "c5_prem_sunlit_bay_florist_conservatory",
+        "c1_prem_astral_vellum_scriptorium_shop",
+        "c6_guild_carpenter_sawmill_yard"
+      ]
+    },
+    {
+      "id": "P2R05",
+      "ids": [
+        "c6_guild_river_wharf_depot",
+        "c6_homeland_demon_ravine_watchpost",
+        "c6_homeland_dragon_basalt_dwelling",
+        "c6_homeland_harbor_hawser_waystation"
+      ]
+    },
+    {
+      "id": "P2R06",
+      "ids": [
+        "c7_homeb_lizardfolk_smokefish_bamboo_hut",
+        "c7_homeb_ridgeborn_boulder_windbreak_hall",
+        "c8_war_beacon_signal_tower",
+        "c8_war_refugee_relief_shelter"
+      ]
+    },
+    {
+      "id": "P2R07",
+      "ids": [
+        "c9_fpt_expedition_supply_vault",
+        "c9_fpt_seafront_grand_tavern",
+        "c1_civic_astral_orrery_alchemical_spire",
+        "c1_civic_ironthorn_bastion_magistrate_ward"
+      ]
+    },
+    {
+      "id": "P2R08",
+      "ids": [
+        "c1_civic_morningstar_stepped_vault_auction_hall",
+        "c1_lab_enclave_sporelight_myconid_wharf",
+        "c1_prem_canal_hearth_two_story_tavern",
+        "c1_prem_mistfen_skylight_apothecary_lab"
+      ]
+    },
+    {
+      "id": "P2R09",
+      "ids": [
+        "c1_rural_copperanvil_kiln_t_stonehouse",
+        "c1_rural_creek_sawmill_lean_to_workshop",
+        "c1_rural_crossroad_jettied_waystation_inn",
+        "c1_rural_emeraldbough_apiary_curved_lodge"
+      ]
+    },
+    {
+      "id": "P2R10",
+      "ids": [
+        "c1_rural_ironthorn_larch_snowroof_cabin",
+        "c1_rural_orchard_cider_courtyard_homestead",
+        "c1_rural_windmill_granary_l_farmstead",
+        "c6_guild_lord_council_chamber"
+      ]
+    },
+    {
+      "id": "P2R11",
+      "ids": [
+        "c6_guild_stone_windmill_gristmill",
+        "c9_blp_baycliff_belvedere_villa",
+        "c9_blp_rebraced_timber_granary",
+        "c9_blp_reopened_hearth_smithy"
+      ]
+    },
+    {
+      "id": "P2R12",
+      "ids": [
+        "c9_blp_silk_dyehouse_branch",
+        "c9_cap_dc_knights_concord_keep",
+        "c9_cap_dc_sun_crown_chancery",
+        "c9_cap_wb_rootwoven_council_spire"
+      ]
+    },
+    {
+      "id": "P2R13",
+      "ids": [
+        "c9_fpt_airship_mooring_bridge",
+        "c9_fpt_deepwell_collar_plaza",
+        "c9_fpt_grand_adventurers_guild"
+      ]
+    }
+  ]
+}

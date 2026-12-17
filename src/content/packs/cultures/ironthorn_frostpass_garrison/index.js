@@ -43,6 +43,10 @@ import {
   FROSTPASS_WEAPON_INSTRUMENT_SPECS,
 } from './frostpassSpecs.js';
 import { MASTER, upgradeFrostpassEntry } from './mastercraftPart1.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './r18_c4_it_bld_timber_hotspring_bath_barracks.js';
+import * as _p2Mod1 from './cul_p2_smoked_arctic_char_slate_platter.js';
+import * as _p2Mod2 from './at4_p2_c4_it_furn_halberd_shield_armory_stand.js';
 
 const PACK_ID = 'pack_c4_culture_ironthorn_frostpass_garrison';
 const PACK_DOMAIN = 'cultures';
@@ -2058,7 +2062,7 @@ function buildAllFrostpassEntries() {
 
 const FROSTPASS_ENTRIES = buildAllFrostpassEntries();
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: 1,
   packId: PACK_ID,
   packVersion: '1.0.0',
@@ -2104,5 +2108,12 @@ export const pack = Object.freeze({
   },
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c4_it_bld_timber_hotspring_bath_barracks: Object.freeze({ mod: _p2Mod0, vs: 0.1, span: Object.freeze([144, 112, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -6.25, y: 0.0, z: -4.45 }), max: Object.freeze({ x: 6.25, y: 11.0, z: 4.45 }) }), kineticParts: [{"node": "hotspring_inlet_valve_wheel", "mode": "rotate", "axis": [0, 0, 1]}, {"node": "bathhouse_steam_louver", "mode": "rotate", "axis": [1, 0, 0]}] }),
+  c4_it_dish_smoked_arctic_char_slate_platter: Object.freeze({ mod: _p2Mod1, vs: 0.006, span: Object.freeze([70, 16, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.204, y: 0.0, z: -0.114 }), max: Object.freeze({ x: 0.204, y: 0.078, z: 0.114 }) }) }),
+  c4_it_furn_halberd_shield_armory_stand: Object.freeze({ mod: _p2Mod2, vs: 0.016, span: Object.freeze([90, 112, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.648, y: 0.0, z: -0.264 }), max: Object.freeze({ x: 0.648, y: 1.712, z: 0.264 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

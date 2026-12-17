@@ -1,0 +1,103 @@
+{
+  "wave": "P2C07",
+  "generatedAt": "2026-12-16T17:21:36.751Z",
+  "count": 4,
+  "status": "PASS",
+  "entries": [
+    {
+      "entryId": "c6_feast_honey_waffle_grid_cakes",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_honey_waffle_grid_cakes.js",
+      "bytes": 14916,
+      "sha256": "a404e3da631b6fc9a7f65d5303f05a1e9f1e48731249ec99e6176a2198476774",
+      "lod0Vertices": 22936,
+      "lod1Vertices": 5960,
+      "draws": 2,
+      "bufMinY": 0,
+      "uniqueColors": 163,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "pastry",
+          "plate",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_iced_peach_nectar_pitcher",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_iced_peach_nectar_pitcher.js",
+      "bytes": 15180,
+      "sha256": "7edbf5bbbf286fc063b5104202a9e741753e312c8994a2070b7000b16cb27f98",
+      "lod0Vertices": 22024,
+      "lod1Vertices": 5824,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 198,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "bottle",
+          "teapot",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_long_spout_copper_teapot",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_long_spout_copper_teapot.js",
+      "bytes": 9503,
+      "sha256": "4f106a545fcb696c74080ab15d6ae20d0137958cede94abaca7620d0a7a81df6",
+      "lod0Vertices": 20840,
+      "lod1Vertices": 5548,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 62,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "teapot",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_mud_sealed_fruit_wine_jar",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_mud_sealed_fruit_wine_jar.js",
+      "bytes": 11798,
+      "sha256": "de55636b8b90614b74a0cbf21132da178894bb04e42345e155df8d7f8062f8c8",
+      "lod0Vertices": 35472,
+      "lod1Vertices": 7164,
+      "draws": 1,
+      "bufMinY": 0,
+      "uniqueColors": 133,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "bottle",
+          "specimen_jar",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    }
+  ]
+}

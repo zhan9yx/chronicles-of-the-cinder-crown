@@ -1,0 +1,779 @@
+/**
+ * @file src/content/packs/monsters/mh_apex_monsters_and_gear/b6_p2_frostwing_icedrake.js
+ * S5_PHASE2 Wave P2F43 Seat neon01:
+ * `c7_apex_frostwing_icedrake` (packId: `pack_c7_mh_apex_monsters_and_gear`)
+ * 霜翼冰龙 / 霜翼冰脊龙 / Frostwing Icedrake (S-Tier Apex).
+ *
+ * Creature V3.2 upgrades:
+ * - Polar S-tier apex wyvern lofted continuously (`axialProfile` + `sculptor` +
+ *   `loftSocketPlug`) with abyssal-navy and snow-silver scaled armor, radiant glacial-cyan
+ *   dorsal crystal spines, and pale frosted ventral chest plates.
+ * - Swept bifurcated ice-crown horns, piercing golden-amber eyes, and frost-breath fanged
+ *   jaws articulated via `oralSculpt` (`oral: mouth.meta`, `mouth.upper`, `mouth.lower`,
+ *   `mouth.condyle`).
+ * - Mandatory 4-segment folded frost-crystal wings (`wing_{L,R}_{shoulder,inner,wrist,tip}`)
+ *   with snow-silver bone spars, carpal ice-hook thumb claws, and crystalline cyan wing
+ *   membranes radiating across 5 frost-bone wing fingers.
+ * - Four-segment ice-spined whip tail (`tail_0 -> tail_1 -> tail_2 -> tail_3`) terminating
+ *   in a glowing crystalline ice-halberd tail fan, plus muscular digitigrade wyvern hindlegs
+ *   strictly flush at `y = 0` on both LOD0 and LOD1, paired with `JointConstraints` and
+ *   `motionFit`.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c7_apex_frostwing_icedrake';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c7_mh_apex_monsters_and_gear';
+export const VOXEL_SIZE = 0.028;
+
+const evenLo = (v) => Math.floor(v / 2) * 2;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'land',
+  'attack',
+  'attack_bite',
+  'attack_charge',
+  'attack_wing_gust',
+  'backstep',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'special',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'guard',
+  wingLag: 0.36,
+  glideRatio: 0.54,
+  strideHz: 1.62,
+  sway: 0.048,
+  bob: 0.024,
+  headBob: 0.04,
+  jawOpen: 0.52,
+  tailLag: 0.52,
+  crestLag: 0.18,
+  windup: 0.34,
+  strike: 0.16,
+  recovery: 0.4,
+  availableActions: AVAILABLE_ACTIONS,
+});
+
+const ICEDRAKE_JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', false, { rx: [-0.26, 0.32], ry: [-0.26, 0.26], rz: [-0.18, 0.18] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.46, 0.52], ry: [-0.5, 0.5], rz: [-0.24, 0.24], bend: 0.5 }),
+  head: jointLimits('head', false, { rx: [-0.42, 0.48], ry: [-0.54, 0.54], rz: [-0.24, 0.24], bend: 0.48 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.52], ry: [0, 0], rz: [0, 0] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.32, 0.36], ry: [-0.44, 0.44], rz: [-0.18, 0.18], bend: 0.4 }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.34, 0.38], ry: [-0.5, 0.5], rz: [-0.2, 0.2], bend: 0.44 }),
+  tail_2: jointLimits('tail_2', false, { rx: [-0.36, 0.4], ry: [-0.56, 0.56], rz: [-0.22, 0.22], bend: 0.48 }),
+  tail_3: jointLimits('tail_3', false, { rx: [-0.36, 0.4], ry: [-0.62, 0.62], rz: [-0.22, 0.22], bend: 0.52 }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.52, 0.52], ry: [-0.54, 0.54], rz: [-1.18, 1.18] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.52, 0.52], ry: [-0.54, 0.54], rz: [-1.18, 1.18] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-0.94, 0.94] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-0.94, 0.94] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.36, 0.36], ry: [-0.56, 0.56], rz: [-0.88, 0.88] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.36, 0.36], ry: [-0.56, 0.56], rz: [-0.88, 0.88] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.32, 0.32], ry: [-0.5, 0.5], rz: [-0.74, 0.74] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.32, 0.32], ry: [-0.5, 0.5], rz: [-0.74, 0.74] }),
+});
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, -1 * VOXEL_SIZE, 16 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+});
+
+// Grounded in official apexMonsterSpecs.js (c7_apex_frostwing_icedrake)
+const PAL = Object.freeze({
+  // Abyssal glacial-navy & steel-blue armored scales
+  scaleNavy: paint('scale', 0x1b2d48),
+  scaleSlate: paint('scale', 0x2c4663),
+  scaleGlacier: paint('scale', 0x3b5b7e),
+  // Snow-silver & frosted pale-blue ventral plates & wing bone spars
+  silverMid: paint('scale', 0x94a3b8),
+  silverLight: paint('scale', 0xcbd5e1),
+  bellyFrost: paint('scale', 0xdbeafe),
+  // Radiant crystalline glacial-cyan & ice-white spines, horns & wing membranes
+  iceCyan: paint('glaze', 0x38bdf8),
+  iceSky: paint('glaze', 0x7dd3fc),
+  icePale: paint('glaze', 0xbae6fd),
+  iceWhite: paint('glaze', 0xe0f2fe),
+  // Piercing golden-amber eyes & frost fangs
+  eyeGold: 0xfacc15,
+  eyeCore: 0xfef9c3,
+  eyePupil: 0x0f172a,
+  fangIce: 0xf8fafc,
+  // Frost-breath oral cavity
+  throat: 0x172554,
+  palate: 0x1e40af,
+  gum: 0x3b82f6,
+  tongue: 0x7dd3fc,
+  // Obsidian-navy wyvern talons
+  talonDark: paint('ashlar', 0x0f172a),
+  talonEdge: 0x64748b,
+});
+
+function evalColor(c, x, y, z, t = 0) {
+  return typeof c === 'function' ? c(x, y, z, t) : c;
+}
+
+function shadeIceScale(x, y, z, ny = 0) {
+  if (ny < -0.24) {
+    const scute = ((Math.round(z) % 3) + 3) % 3;
+    return evalColor(scute === 0 ? PAL.silverLight : PAL.bellyFrost, x, y, z);
+  }
+  const row = ((Math.round(z + Math.abs(x) * 0.4) % 4) + 4) % 4;
+  if (ny > 0.62 && Math.abs(x) < 2.6) {
+    return evalColor(row === 0 ? PAL.iceCyan : PAL.scaleNavy, x, y, z);
+  }
+  if (row === 0) return evalColor(PAL.scaleNavy, x, y, z);
+  if (row === 3 && ny > 0.15) return evalColor(PAL.silverMid, x, y, z);
+  return evalColor(ny > 0.35 ? PAL.scaleSlate : PAL.scaleGlacier, x, y, z);
+}
+
+function shadeHeadIce(x, y, z, ny = 0) {
+  if (ny < -0.22) return evalColor(PAL.silverLight, x, y, z);
+  if (ny > 0.45 && Math.abs(x) < 2.4) return evalColor(PAL.scaleNavy, x, y, z);
+  if (z > 28 && ny > 0.1) return evalColor(PAL.icePale, x, y, z);
+  return evalColor(ny > 0.25 ? PAL.scaleSlate : PAL.scaleGlacier, x, y, z);
+}
+
+function fillEllipsoid(draw, cx, cy, cz, rx, ry, rz, shadeFn) {
+  const x0 = Math.floor(cx - rx);
+  const x1 = Math.ceil(cx + rx);
+  const y0 = Math.floor(cy - ry);
+  const y1 = Math.ceil(cy + ry);
+  const z0 = Math.floor(cz - rz);
+  const z1 = Math.ceil(cz + rz);
+  const invX = 1 / Math.max(0.5, rx);
+  const invY = 1 / Math.max(0.5, ry);
+  const invZ = 1 / Math.max(0.5, rz);
+  for (let z = z0; z <= z1; z++) {
+    const dz = (z - cz) * invZ;
+    const dz2 = dz * dz;
+    if (dz2 > 1) continue;
+    for (let y = y0; y <= y1; y++) {
+      const dy = (y - cy) * invY;
+      const dyz2 = dy * dy + dz2;
+      if (dyz2 > 1) continue;
+      for (let x = x0; x <= x1; x++) {
+        const dx = (x - cx) * invX;
+        if (dx * dx + dyz2 <= 1) {
+          draw.point(x, y, z, evalColor(shadeFn, x, y, z));
+        }
+      }
+    }
+  }
+}
+
+function fillCapsule(draw, a, b, rA, rB, shadeFn, steps = 14) {
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const cx = a[0] + (b[0] - a[0]) * t;
+    const cy = a[1] + (b[1] - a[1]) * t;
+    const cz = a[2] + (b[2] - a[2]) * t;
+    const r = rA + (rB - rA) * t;
+    fillEllipsoid(draw, cx, cy, cz, r, r, r, (x, y, z) => evalColor(shadeFn, x, y, z, t));
+  }
+}
+
+function paintFrostMembrane(draw, rootPt, tipPt, width, thick, shadeFn, steps = 12) {
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const cx = rootPt[0] + (tipPt[0] - rootPt[0]) * t;
+    const cy = rootPt[1] + (tipPt[1] - rootPt[1]) * t;
+    const cz = rootPt[2] + (tipPt[2] - rootPt[2]) * t;
+    const taper = 1 - t * 0.4;
+    fillEllipsoid(
+      draw,
+      cx,
+      cy,
+      cz,
+      Math.max(0.85, width * taper),
+      Math.max(0.7, thick * (1 - t * 0.25)),
+      Math.max(0.85, width * 0.78 * taper),
+      (x, y, z) => evalColor(shadeFn, x, y, z, t)
+    );
+  }
+}
+
+function paintIceCrystal(draw, base, tip, rBase) {
+  fillCapsule(
+    draw,
+    base,
+    tip,
+    rBase,
+    0.55,
+    (x, y, z, t) =>
+      t > 0.62 ? PAL.iceWhite(x, y, z) : t < 0.26 ? PAL.scaleSlate(x, y, z) : PAL.iceCyan(x, y, z),
+    10
+  );
+}
+
+function buildProfiles() {
+  // Majestic keeled S-tier polar wyvern trunk (z = -22..+18, strictly ascending)
+  const body = axialProfile([
+    [-22, 20.0, 5.8, 5.2],
+    [-14, 22.4, 8.8, 7.6],
+    [-4, 24.8, 10.6, 9.2],
+    [4, 26.8, 11.2, 9.8],
+    [12, 28.2, 8.8, 7.8],
+    [18, 29.4, 6.4, 5.8],
+  ]);
+
+  // Sinuous glacial wyvern neck & horned draconic skull (z = 12..38, strictly ascending)
+  const head = axialProfile([
+    [12, 30.2, 5.4, 5.0],
+    [18, 32.8, 5.2, 4.8],
+    [24, 34.0, 6.0, 5.4],
+    [31, 32.8, 4.8, 4.4],
+    [38, 31.8, 3.2, 3.2],
+  ]);
+
+  // Long 4-segment ice-spined whip tail (z = -68..-10, strictly ascending)
+  const tail = axialProfile([
+    [-68, 15.6, 2.0, 1.8],
+    [-54, 16.4, 3.0, 2.6],
+    [-40, 17.6, 4.2, 3.6],
+    [-26, 19.2, 5.6, 4.8],
+    [-10, 21.2, 7.2, 6.0],
+  ]);
+
+  return { body, head, tail };
+}
+
+function buildFrostwingIcedrakeRig(assetId, options = {}) {
+  const {
+    lodLevel = 0,
+    motionProfile = MOTION_PROFILE,
+    availableActions = AVAILABLE_ACTIONS,
+    motionFit = MOTION_FIT,
+  } = options;
+
+  const { body, head, tail } = buildProfiles();
+
+  const mouth = oralSculpt(head, {
+    hinge: [0, 32.2, 24.0],
+    lip: (z) => 32.0 - (z - 24.0) * 0.08,
+    tip: 37.2,
+    baleen: false,
+    skin: (x, y, z, v) => shadeHeadIce(x, y, z, v),
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  const kernel = rig(
+    assetId,
+    VOXEL_SIZE,
+    'avian',
+    { lodLevel },
+    {
+      oral: mouth.meta,
+      limits: ICEDRAKE_JOINT_LIMITS,
+      motionFit,
+      motionProfile,
+      availableActions,
+      lodStep: 2,
+    }
+  );
+  const part = sculptor(kernel);
+
+  // 1. Muscular wyvern pelvis & dorsal glacial spines (z = -22..0)
+  part('pelvis', 'root', [0, 23, -10], [-14, 12, -24], [14, 38, 4], (draw) => {
+    draw.loft(body, -22, 0, (x, y, z, ny) => shadeIceScale(x, y, z, ny));
+    paintIceCrystal(draw, [0, 30.2, -13.0], [0, 35.8, -17.5], 1.8);
+    paintIceCrystal(draw, [0, 32.6, -5.0], [0, 38.4, -9.2], 2.0);
+  });
+
+  // 2. Four-segment ice-spined whip tail ending in a glowing ice-halberd fan
+  const tail0Plug = loftSocketPlug(tail, -20, 1, 0.34, 2);
+  part('tail_0', 'pelvis', [0, 20, -20], [-10, 12, -34], [10, 30, -14], (draw) => {
+    draw.loft(tail, -32, -18, (x, y, z, ny) => shadeIceScale(x, y, z, ny));
+    tail0Plug.draw(draw.loft, (x, y, z, ny) => shadeIceScale(x, y, z, ny));
+    paintIceCrystal(draw, [0, 23.6, -22.5], [0, 28.0, -26.8], 1.5);
+    paintIceCrystal(draw, [0, 22.4, -29.5], [0, 26.4, -33.2], 1.4);
+  });
+
+  const tail1Plug = loftSocketPlug(tail, -32, 1, 0.36, 2);
+  part('tail_1', 'tail_0', [0, 18, -32], [-8, 12, -46], [8, 28, -28], (draw) => {
+    draw.loft(tail, -44, -32, (x, y, z, ny) => shadeIceScale(x, y, z, ny));
+    tail1Plug.draw(draw.loft, (x, y, z, ny) => shadeIceScale(x, y, z, ny));
+    paintIceCrystal(draw, [0, 21.0, -36.0], [0, 25.0, -40.0], 1.3);
+    paintIceCrystal(draw, [0, 20.0, -42.0], [0, 23.8, -45.5], 1.2);
+  });
+
+  const tail2Plug = loftSocketPlug(tail, -44, 1, 0.36, 2);
+  part('tail_2', 'tail_1', [0, 17, -44], [-8, 10, -58], [8, 26, -40], (draw) => {
+    draw.loft(tail, -56, -44, (x, y, z, ny) => shadeIceScale(x, y, z, ny));
+    tail2Plug.draw(draw.loft, (x, y, z, ny) => shadeIceScale(x, y, z, ny));
+    paintIceCrystal(draw, [0, 19.2, -48.5], [0, 22.8, -52.2], 1.15);
+    paintIceCrystal(draw, [0, 18.6, -54.0], [0, 21.8, -57.2], 1.1);
+  });
+
+  const tail3Plug = loftSocketPlug(tail, -56, 1, 0.36, 2);
+  part('tail_3', 'tail_2', [0, 16, -56], [-14, 10, -74], [14, 24, -52], (draw) => {
+    draw.loft(tail, -68, -56, (x, y, z, ny) => shadeIceScale(x, y, z, ny));
+    tail3Plug.draw(draw.loft, (x, y, z, ny) => shadeIceScale(x, y, z, ny));
+    // Glowing crystalline ice-halberd tail fan
+    for (const sx of [-1, 1]) {
+      paintFrostMembrane(
+        draw,
+        [sx * 1.4, 15.8, -58.0],
+        [sx * 10.6, 16.4, -70.5],
+        2.8,
+        1.0,
+        (x, y, z, t) => (t > 0.55 ? PAL.iceWhite(x, y, z) : PAL.iceCyan(x, y, z)),
+        10
+      );
+    }
+    paintIceCrystal(draw, [0, 17.2, -63.0], [0, 19.8, -73.0], 1.3);
+  });
+
+  // 3. Deep keeled polar wyvern torso & dorsal glacier crest (z = 0..18)
+  const torsoPlug = loftSocketPlug(body, 0, -1, 0.34, 2);
+  part('torso', 'pelvis', [0, 25, 0], [-16, 14, -4], [16, 42, 20], (draw) => {
+    draw.loft(body, 0, 18, (x, y, z, ny) => shadeIceScale(x, y, z, ny));
+    torsoPlug.draw(draw.loft, (x, y, z, ny) => shadeIceScale(x, y, z, ny));
+
+    // Tall crystalline dorsal glacier ridge
+    paintIceCrystal(draw, [0, 34.4, 3.0], [0, 41.2, -1.8], 2.2);
+    paintIceCrystal(draw, [0, 35.4, 10.5], [0, 41.6, 5.8], 2.0);
+    // Frosted silver armored breast keel
+    fillEllipsoid(draw, 0, 19.2, 8.2, 7.2, 3.2, 7.6, PAL.bellyFrost);
+  });
+
+  // 4. Sinuous armored glacier neck (neck_0)
+  const neckPlug = loftSocketPlug(body, 15, -1, 0.34, 2);
+  part('neck_0', 'torso', [0, 30, 15], [-10, 22, 10], [10, 42, 24], (draw) => {
+    draw.loft(head, 12, 21, (x, y, z, ny) => shadeIceScale(x, y, z, ny));
+    neckPlug.draw(draw.loft, (x, y, z, ny) => shadeIceScale(x, y, z, ny));
+    paintIceCrystal(draw, [0, 36.6, 16.5], [0, 41.4, 12.2], 1.6);
+  });
+
+  // 5. Ice-crowned wyvern head, swept bifurcated glacial horns & upper frost-breath jaw
+  const headPlug = loftSocketPlug(head, 19, -1, 0.32, 2);
+  part('head', 'neck_0', [0, 33, 20], [-16, 24, 16], [16, 48, 42], (draw) => {
+    draw.loft(head, 18, 38, mouth.upper);
+    headPlug.draw(draw.loft, (x, y, z, ny) => shadeHeadIce(x, y, z, ny));
+
+    // Twin swept bifurcated glacial ice-crown horns
+    for (const sx of [-1, 1]) {
+      // Main swept silver-ice horn shaft
+      fillCapsule(
+        draw,
+        [sx * 4.4, 37.8, 23.8],
+        [sx * 9.6, 42.4, 16.0],
+        2.1,
+        1.15,
+        (x, y, z, t) =>
+          t > 0.6 ? PAL.iceWhite(x, y, z) : t < 0.28 ? PAL.silverMid(x, y, z) : PAL.icePale(x, y, z),
+        12
+      );
+      fillCapsule(
+        draw,
+        [sx * 9.6, 42.4, 16.0],
+        [sx * 12.8, 46.8, 9.2],
+        1.1,
+        0.55,
+        (x, y, z, t) => (t > 0.4 ? PAL.iceWhite(x, y, z) : PAL.icePale(x, y, z)),
+        8
+      );
+      // Secondary outward glowing cyan ice-crown tine
+      paintIceCrystal(draw, [sx * 8.2, 41.0, 18.2], [sx * 13.8, 43.2, 14.6], 1.25);
+
+      // Piercing golden-amber wyvern eyes
+      draw.point(sx * 5.2, 35.6, 27.6, PAL.eyeGold);
+      draw.point(sx * 5.2, 35.6, 28.6, PAL.eyePupil);
+      draw.point(sx * 5.3, 36.2, 27.8, PAL.eyeCore);
+
+      // Interlocking frost fangs along upper jaw
+      for (const tz of [29.8, 32.8, 35.6]) {
+        draw.point(sx * 3.0, 30.8, tz, PAL.fangIce);
+        draw.point(sx * 3.0, 29.8, tz, PAL.fangIce);
+      }
+    }
+
+    // Nasal frost-crystal prow spike
+    paintIceCrystal(draw, [0, 34.4, 35.4], [0, 37.4, 40.0], 1.2);
+  });
+
+  // 6. Articulated lower frost-breath jaw via oralSculpt
+  part('jaw', 'head', [0, 32, 24], [-8, 24, 20], [8, 36, 40], (draw) => {
+    draw.loft(head, 23, 37, mouth.lower);
+    // Armored frost-silver chin keel & beard crystal spike (guarantees solid LOD1)
+    fillCapsule(
+      draw,
+      [0, 29.2, 25.5],
+      [0, 28.6, 36.2],
+      2.6,
+      1.3,
+      (x, y, z, t) => (t > 0.72 ? PAL.iceWhite(x, y, z) : PAL.silverLight(x, y, z)),
+      10
+    );
+    paintIceCrystal(draw, [0, 27.8, 32.0], [0, 25.4, 35.8], 1.1);
+    for (const sx of [-1, 1]) {
+      draw.point(sx * 2.6, 31.2, 34.4, PAL.fangIce);
+      draw.point(sx * 2.8, 31.2, 31.2, PAL.fangIce);
+    }
+  });
+
+  // 7. Colossal 4-segment folded frost-crystal wyvern wings (wing_{L,R}_{shoulder,inner,wrist,tip})
+  for (const side of [
+    { key: 'L', sx: 1 },
+    { key: 'R', sx: -1 },
+  ]) {
+    const { key, sx } = side;
+    const pSh = [sx * 10, 29, 7];
+    const pIn = [sx * 23, 33, 3];
+    const pWr = [sx * 38, 35, 7];
+    const pTp = [sx * 54, 32, 2];
+
+    // Segment 1: wing_{L,R}_shoulder (glacial-steel humerus + frosted inner patagium)
+    part(
+      `wing_${key}_shoulder`,
+      'torso',
+      pSh,
+      [evenLo(Math.min(pSh[0], pIn[0]) - 4), 16, -12],
+      [Math.ceil(Math.max(pSh[0], pIn[0]) + 4), 42, 14],
+      (draw) => {
+        fillCapsule(draw, pSh, pIn, 3.8, 3.2, PAL.scaleSlate, 10);
+        for (let i = 0; i < 3; i++) {
+          const t = i / 2;
+          const bx = pSh[0] + (pIn[0] - pSh[0]) * t;
+          const by = pSh[1] + (pIn[1] - pSh[1]) * t;
+          const bz = pSh[2] + (pIn[2] - pSh[2]) * t;
+          paintFrostMembrane(
+            draw,
+            [bx, by, bz],
+            [bx + sx * 1.8, by - 4.4, bz - 11.8],
+            2.6,
+            0.95,
+            (x, y, z, ft) => (ft > 0.65 ? PAL.iceSky(x, y, z) : PAL.iceCyan(x, y, z)),
+            9
+          );
+        }
+      }
+    );
+
+    // Segment 2: wing_{L,R}_inner (snow-silver forearm spar + radiant crystalline ice membrane)
+    part(
+      `wing_${key}_inner`,
+      `wing_${key}_shoulder`,
+      pIn,
+      [evenLo(Math.min(pIn[0], pWr[0]) - 4), 14, -16],
+      [Math.ceil(Math.max(pIn[0], pWr[0]) + 4), 44, 14],
+      (draw) => {
+        fillCapsule(draw, pIn, pWr, 3.0, 2.5, PAL.silverMid, 10);
+        for (let i = 0; i < 5; i++) {
+          const t = i / 4;
+          const bx = pIn[0] + (pWr[0] - pIn[0]) * t;
+          const by = pIn[1] + (pWr[1] - pIn[1]) * t;
+          const bz = pIn[2] + (pWr[2] - pIn[2]) * t;
+          paintFrostMembrane(
+            draw,
+            [bx, by, bz],
+            [bx + sx * 2.0, by - 4.6, bz - 15.2],
+            2.5,
+            0.9,
+            (x, y, z, ft) =>
+              ft < 0.22 ? PAL.silverLight(x, y, z) : ft > 0.76 ? PAL.iceWhite(x, y, z) : PAL.iceCyan(x, y, z),
+            10
+          );
+        }
+      }
+    );
+
+    // Segment 3: wing_{L,R}_wrist (carpal joint + prominent ice-hook thumb claw + outer membrane)
+    part(
+      `wing_${key}_wrist`,
+      `wing_${key}_inner`,
+      pWr,
+      [evenLo(Math.min(pWr[0], pTp[0]) - 4), 14, -16],
+      [Math.ceil(Math.max(pWr[0], pTp[0]) + 4), 44, 18],
+      (draw) => {
+        fillCapsule(draw, pWr, pTp, 2.5, 1.9, PAL.silverLight, 10);
+        // Carpal ice-hook thumb claw curving forward & upward
+        paintIceCrystal(draw, [pWr[0], pWr[1] + 0.8, pWr[2] + 1.2], [pWr[0] + sx * 4.2, pWr[1] + 5.0, pWr[2] + 9.2], 1.6);
+        for (let i = 0; i < 4; i++) {
+          const t = i / 3;
+          const bx = pWr[0] + (pTp[0] - pWr[0]) * t;
+          const by = pWr[1] + (pTp[1] - pWr[1]) * t;
+          const bz = pWr[2] + (pTp[2] - pWr[2]) * t;
+          paintFrostMembrane(
+            draw,
+            [bx, by, bz],
+            [bx + sx * 3.6, by - 4.0, bz - 14.8],
+            2.4,
+            0.85,
+            (x, y, z, ft) => (ft > 0.7 ? PAL.iceWhite(x, y, z) : PAL.iceSky(x, y, z)),
+            10
+          );
+        }
+      }
+    );
+
+    // Segment 4: wing_{L,R}_tip (5 radiating frost-bone wing fingers & crystal tips)
+    const tipMinX = evenLo(Math.min(pTp[0] - 4, pTp[0] + sx * 16));
+    const tipMaxX = Math.ceil(Math.max(pTp[0] + 4, pTp[0] + sx * 16));
+    part(
+      `wing_${key}_tip`,
+      `wing_${key}_wrist`,
+      pTp,
+      [tipMinX, 16, -18],
+      [tipMaxX, 42, 10],
+      (draw) => {
+        fillEllipsoid(draw, pTp[0], pTp[1], pTp[2], 2.2, 1.6, 2.2, PAL.silverLight);
+        for (let i = 0; i < 5; i++) {
+          const spread = (i - 1.5) * 0.25;
+          const len = 15.2 - i * 1.2;
+          const tipX = pTp[0] + sx * len * Math.cos(spread);
+          const tipY = pTp[1] + 2.0 - i * 0.9;
+          const tipZ = pTp[2] - len * Math.sin(spread) - i * 2.0;
+          paintFrostMembrane(
+            draw,
+            [pTp[0], pTp[1], pTp[2] - i * 0.5],
+            [tipX, tipY, tipZ],
+            1.85,
+            0.85,
+            (x, y, z, ft) =>
+              i === 0 && ft > 0.4 ? PAL.iceWhite(x, y, z) : ft > 0.72 ? PAL.icePale(x, y, z) : PAL.iceCyan(x, y, z),
+            10
+          );
+        }
+      }
+    );
+  }
+
+  // 8. Powerful digitigrade wyvern hindlegs strictly grounded at y = 0 on both LOD0 and LOD1
+  for (const side of [
+    { key: 'L', sx: 1 },
+    { key: 'R', sx: -1 },
+  ]) {
+    const { key, sx } = side;
+    const hip = [sx * 8, 20, -4];
+    const knee = [sx * 9, 11, -7];
+    const ankle = [sx * 9, 4, -3];
+
+    part(
+      `leg_${key}_upper`,
+      'pelvis',
+      hip,
+      [evenLo(hip[0] - 5), 6, -12],
+      [Math.ceil(hip[0] + 5), 26, 4],
+      (draw) => {
+        fillCapsule(draw, hip, knee, 4.6, 3.2, PAL.scaleSlate, 10);
+        paintIceCrystal(draw, [knee[0] + sx * 1.4, knee[1] + 2.2, knee[2] - 1.2], [knee[0] + sx * 3.4, knee[1] + 4.0, knee[2] - 5.6], 1.2);
+      }
+    );
+
+    part(
+      `leg_${key}_lower`,
+      `leg_${key}_upper`,
+      knee,
+      [evenLo(knee[0] - 4), 2, -12],
+      [Math.ceil(knee[0] + 4), 15, 2],
+      (draw) => {
+        fillCapsule(draw, knee, ankle, 2.8, 2.3, PAL.scaleNavy, 10);
+      }
+    );
+
+    part(
+      `foot_${key}`,
+      `leg_${key}_lower`,
+      ankle,
+      [evenLo(ankle[0] - 6), 0, -10],
+      [Math.ceil(ankle[0] + 6), 8, 12],
+      (draw) => {
+        fillEllipsoid(draw, ankle[0], 2.0, ankle[2] + 0.6, 3.0, 2.0, 3.2, PAL.scaleNavy);
+        // Flat sole pad anchored at y = 0 and y = 1 for exact dual-LOD grounding
+        for (let pz = Math.floor(ankle[2] - 2); pz <= Math.ceil(ankle[2] + 3); pz++) {
+          for (let px = Math.floor(ankle[0] - 2); px <= Math.ceil(ankle[0] + 2); px++) {
+            draw.point(px, 0, pz, evalColor(PAL.talonDark, px, 0, pz));
+            draw.point(px, 1, pz, evalColor(PAL.scaleNavy, px, 1, pz));
+          }
+        }
+
+        // Three splayed obsidian hook-talons + rear dewclaw
+        for (const toe of [
+          { dx: -2.8, dz: 7.0 },
+          { dx: 0, dz: 8.6 },
+          { dx: 2.8, dz: 7.0 },
+        ]) {
+          const midX = ankle[0] + toe.dx * 0.68;
+          const midZ = ankle[2] + toe.dz * 0.64;
+          const tipX = ankle[0] + toe.dx;
+          const tipZ = ankle[2] + toe.dz;
+          fillCapsule(draw, [ankle[0], 1.6, ankle[2] + 1.0], [midX, 1.4, midZ], 1.25, 0.95, PAL.silverMid, 7);
+          fillCapsule(
+            draw,
+            [midX, 1.4, midZ],
+            [tipX, 0.4, tipZ],
+            0.95,
+            0.55,
+            (x, y, z, t) => (t > 0.45 ? PAL.talonDark(x, y, z) : PAL.talonEdge),
+            7
+          );
+          draw.point(Math.round(tipX), 0, Math.round(tipZ), evalColor(PAL.talonDark, tipX, 0, tipZ));
+        }
+
+        fillCapsule(draw, [ankle[0], 1.6, ankle[2] - 1.2], [ankle[0], 0.4, ankle[2] - 6.0], 1.05, 0.55, PAL.talonDark, 6);
+        draw.point(Math.round(ankle[0]), 0, Math.round(ankle[2] - 6.0), evalColor(PAL.talonDark, ankle[0], 0, ankle[2] - 6));
+      }
+    );
+  }
+
+  return kernel.complete();
+}
+
+export function buildVisual(options = {}) {
+  return buildFrostwingIcedrakeRig(ASSET_ID, {
+    lodLevel: 0,
+    motionProfile: MOTION_PROFILE,
+    availableActions: AVAILABLE_ACTIONS,
+    motionFit: MOTION_FIT,
+    ...options,
+  });
+}
+
+export function createInstance(options = {}) {
+  return buildVisual(options);
+}
+
+export function build(options = {}) {
+  return buildVisual(options);
+}
+
+export const FROSTWING_ICEDRAKE_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchetypeBase({
+  id: ASSET_ID,
+  name: '霜翼冰龙',
+  nameEn: 'Frostwing Icedrake',
+  packId: PACK_ID,
+  speciesId: 'frostwing_icedrake',
+  rigCategory: 'avian',
+  sizeTier: 'apex_megafauna',
+  threatRank: 'S',
+  habitatBiome: 'tundra_permafrost',
+  breakableParts: ['frost_wing_membranes', 'ice_crown_horns', 'halberd_tail_fan'],
+  weaknessDamageType: 'fire_slashing',
+  voxelSize: VOXEL_SIZE,
+  buildRigFn(opts = {}) {
+    return buildFrostwingIcedrakeRig(ASSET_ID, {
+      lodLevel: 0,
+      motionProfile: MOTION_PROFILE,
+      availableActions: AVAILABLE_ACTIONS,
+      motionFit: MOTION_FIT,
+      ...opts,
+    });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      rigHandle.animate(elapsed, animState);
+    }
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ITEM_ID,
+  packId: PACK_ID,
+  name: '霜翼冰龙',
+  nameEn: 'Frostwing Icedrake',
+  lore: '盘踞极地冰川裂隙高崖的 S 级寒冰霸主飞龙，冰晶蓝与雪银鳞甲遍覆背脊冰棘，分叉冰冠双角与寒息利齿极具威压，四段巨型霜翼挥展间析出白霜结晶，长尾末端生有冰戟尾扇。',
+  category: 'creature',
+  domain: 'monsters',
+  baseClass: 'IsekaiMonsterEcologyArchetypeBase',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  worldSize: Object.freeze({ w: 3.92, h: 1.32, d: 3.2 }),
+  tags: Object.freeze([
+    'monsters',
+    'apex',
+    'tundra_permafrost',
+    'frostwing_icedrake',
+    'icedrake',
+    'winged',
+  ]),
+  geometrySpec: Object.freeze({
+    geometryId: `geom_${ASSET_ID}`,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    declaredPrimitives: 184,
+    maxPrimitives: 256,
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glacial_scale', 'frost_membrane', 'ice_crystal']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
+  }),
+  creatureMeta: Object.freeze({
+    rigCategory: 'avian',
+    sizeTier: 'apex_megafauna',
+    threatRank: 'S',
+    habitatBiome: 'tundra_permafrost',
+    breakableParts: Object.freeze(['frost_wing_membranes', 'ice_crown_horns', 'halberd_tail_fan']),
+    weaknessDamageType: 'fire_slashing',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'frostwing_icedrake',
+  }),
+  motionProfile: MOTION_PROFILE,
+  availableActions: AVAILABLE_ACTIONS,
+  motionFit: MOTION_FIT,
+  polymorphicInstance: FROSTWING_ICEDRAKE_ARCHETYPE_INSTANCE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

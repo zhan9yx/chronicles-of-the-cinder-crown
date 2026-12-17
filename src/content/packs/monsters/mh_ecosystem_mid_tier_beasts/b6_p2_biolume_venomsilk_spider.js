@@ -1,0 +1,540 @@
+/**
+ * @file src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/b6_p2_biolume_venomsilk_spider.js
+ * Session 5 Phase 2 - Wave P2F33 Seat neon03:
+ * `c11_mhb_mon_biolume_venomsilk_spider` (packId: `pack_c11_mh_ecosystem_mid_tier_beasts`)
+ * 荧光毒丝蛛 / Biolume Venom-Silk Cavern Spider.
+ *
+ * Creature V3.2 (Skills 04 + 11 + 17) mastercraft:
+ * - Deep-cavern bioluminescent venom-silk spider lofted continuously via
+ *   `axialProfile` + `sculptor` + `loftSocketPlug` across a plump bulbous
+ *   abdomen patterned with glowing cyan-emerald venom markings, articulated
+ *   silk-spinning spinnerets (`spinneret`), and a midnight-indigo armored
+ *   cephalothorax.
+ * - Eight-eyed glowing ocelli cluster, articulated venom-dripping chelicerae,
+ *   and pharyngeal oral apparatus sculpted via `oralSculpt`
+ *   (`oral: mouth.meta`).
+ * - Eight multi-jointed slender obsidian carapace legs
+ *   (`leg_{L,R}{1..4}_upper -> leg_{L,R}{1..4}_lower`) with glowing emerald
+ *   joint rings, all eight tarsi strictly grounded at `y = 0`
+ *   (`groundOffsetY = 0`) and arachnid 4-corner `motionFit` (`preset: 'heavy'`).
+ */
+
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+
+export const ASSET_ID = 'c11_mhb_mon_biolume_venomsilk_spider';
+export const PACK_ID = 'pack_c11_mh_ecosystem_mid_tier_beasts';
+const VOXEL_SIZE = 0.02; // 20mm per voxel (~1.92m leg span, ~0.88m tall, ~1.72m deep)
+
+/* ============================================================================
+ * 1. Coherent Midnight-Indigo Carapace & Bioluminescent Venom-Emerald Palettes
+ * ========================================================================== */
+
+const CHITIN_INDIGO = paint('ashlar', 0x181c2b);
+const CHITIN_DEEP = paint('ashlar', 0x10131f);
+const CHITIN_SHEEN = paint('ashlar', 0x2b334d);
+const VENTRAL_SLATE = paint('ashlar', 0x22283a);
+const BIOLUME_CYAN = 0x2ef2c8;
+const VENOM_EMERALD = 0x24d474;
+const VENOM_DEEP = 0x127a52;
+const SILK_GLOW = 0x8efce6;
+const FANG_OBSIDIAN = paint('ashlar', 0x14161e);
+const EYE_GLOW = 0x48ffd8;
+const EYE_CORE = 0xd8fff6;
+
+const ORAL_GUM = 0x3b2c4e;
+const ORAL_PALATE = 0x4d3a64;
+const ORAL_TONGUE = 0x26b888;
+
+/* ============================================================================
+ * 2. Arachnid Motion Profile, 4-Corner Ground Fit & Action Repertoire
+ * ========================================================================== */
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'crustacean_arachnid',
+  idle: 'prowl',
+  strideHz: 1.94,
+  sway: 0.04,
+  lateral: 0.044,
+  counter: 0.05,
+  tailLag: 0.54,
+  crestLag: 0.22,
+  breathHz: 0.44,
+  breath: 0.008,
+  curiosity: 0.24,
+  windup: 0.22,
+  strike: 0.1,
+  recovery: 0.26,
+});
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'attack_bite',
+  'attack_pounce',
+  'attack_breath',
+  'roar',
+  'special',
+  'hit_flinch',
+  'sleep',
+  'death',
+]);
+
+// Corner arachnid lower-leg knees sit at y = 26 voxels, tips strictly at y = 0 (-26 * 0.02 = -0.52m)
+const UP_AXIS = Object.freeze([0, 1, 0]);
+const FWD_AXIS = Object.freeze([0, 0, 1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'heavy',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_L1_upper', 'leg_L1_lower']),
+      at: Object.freeze([Number((-16 * VOXEL_SIZE).toFixed(5)), Number((-26 * VOXEL_SIZE).toFixed(5)), Number((12 * VOXEL_SIZE).toFixed(5))]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_R1_upper', 'leg_R1_lower']),
+      at: Object.freeze([Number((16 * VOXEL_SIZE).toFixed(5)), Number((-26 * VOXEL_SIZE).toFixed(5)), Number((12 * VOXEL_SIZE).toFixed(5))]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_L4_upper', 'leg_L4_lower']),
+      at: Object.freeze([Number((-16 * VOXEL_SIZE).toFixed(5)), Number((-26 * VOXEL_SIZE).toFixed(5)), Number((-14 * VOXEL_SIZE).toFixed(5))]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_R4_upper', 'leg_R4_lower']),
+      at: Object.freeze([Number((16 * VOXEL_SIZE).toFixed(5)), Number((-26 * VOXEL_SIZE).toFixed(5)), Number((-14 * VOXEL_SIZE).toFixed(5))]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([
+        0,
+        Number((-2.0 * VOXEL_SIZE).toFixed(5)),
+        Number((12 * VOXEL_SIZE).toFixed(5)),
+      ]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'spinneret_tip',
+      bone: 'spinneret',
+      at: Object.freeze([
+        0,
+        Number((-1.0 * VOXEL_SIZE).toFixed(5)),
+        Number((-6 * VOXEL_SIZE).toFixed(5)),
+      ]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+});
+
+/* ============================================================================
+ * 3. Continuous Spider Axial Profile (Plump Bulbous Abdomen -> Pedicel -> Cephalothorax)
+ * ========================================================================== */
+
+const BODY_PROFILE = axialProfile([
+  [-38, 22.0, 5.2, 5.0],
+  [-30, 24.5, 13.8, 12.6],
+  [-18, 25.5, 16.5, 14.5],
+  [-6, 23.0, 12.2, 10.6],
+  [2, 19.5, 4.4, 4.2],
+  [10, 19.8, 10.2, 7.6],
+  [20, 19.6, 9.6, 7.0],
+  [27, 19.0, 6.8, 5.2],
+  [33, 18.2, 4.2, 3.6],
+]);
+
+const MOUTH_LIP = (z) => 17.6 - Math.max(0, (z - 25) * 0.12);
+
+function shadeBiolumeSpider(x, y, z, v, u) {
+  // Ventral dark-slate sternum and underside
+  if (v < -0.45) {
+    return VENTRAL_SLATE(x, y, z);
+  }
+  // Bulbous abdomen glowing cyan-emerald bioluminescent chevron markings (z <= 0)
+  if (z <= 0) {
+    const chev = Math.abs((z + Math.round(Math.abs(x) * 0.75)) % 9);
+    if (v > 0.12 && chev === 0 && Math.abs(x) <= 13) {
+      return Math.abs(x) <= 5 ? BIOLUME_CYAN : VENOM_EMERALD;
+    }
+    if (v > 0.2 && chev === 1 && Math.abs(x) <= 11) {
+      return VENOM_DEEP;
+    }
+    // Glowing dorsal central hourglass dot
+    if (v > 0.65 && Math.abs(x) <= 2 && Math.abs(z + 20) <= 5) {
+      return BIOLUME_CYAN;
+    }
+    return ((x + z) & 2) === 0 ? CHITIN_DEEP(x, y, z) : CHITIN_INDIGO(x, y, z);
+  }
+  // Cephalothorax armored midnight carapace with subtle emerald chevron ribs
+  if (v > 0.45 && Math.abs(x) <= 2 && (z % 4 === 0)) {
+    return VENOM_EMERALD;
+  }
+  return v > 0.3 ? CHITIN_SHEEN(x, y, z) : CHITIN_INDIGO(x, y, z);
+}
+
+/* ============================================================================
+ * 4. Sculpt Helpers (Tapered Tubes & Slender Multi-Joint Arachnid Legs)
+ * ========================================================================== */
+
+function fillTaperedTube(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn) {
+  const steps = Math.max(8, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 1.5));
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const cx = x0 + (x1 - x0) * t;
+    const cy = y0 + (y1 - y0) * t;
+    const cz = z0 + (z1 - z0) * t;
+    const r = r0 + (r1 - r0) * t;
+    const ir = Math.ceil(r);
+    for (let dy = -ir; dy <= ir; dy += 1) {
+      for (let dz = -ir; dz <= ir; dz += 1) {
+        for (let dx = -ir; dx <= ir; dx += 1) {
+          if (dx * dx + dy * dy + dz * dz <= r * r) {
+            const px = Math.round(cx + dx);
+            const py = Math.round(cy + dy);
+            const pz = Math.round(cz + dz);
+            const col = shadeFn(px, py, pz, t);
+            if (col != null) point(px, py, pz, col);
+          }
+        }
+      }
+    }
+  }
+}
+
+/* ============================================================================
+ * 5. Articulated Biolume Venom-Silk Spider Rig Builder (Lazy)
+ * ========================================================================== */
+
+export function build(ctx = {}) {
+  const mouth = oralSculpt(BODY_PROFILE, {
+    hinge: [0, 17.4, 24],
+    lip: MOUTH_LIP,
+    tip: 32,
+    skin: shadeBiolumeSpider,
+    gum: ORAL_GUM,
+    palate: ORAL_PALATE,
+    tongue: ORAL_TONGUE,
+  });
+
+  // Seamless socket plugs across cephalothorax <-> abdomen and cephalothorax <-> head
+  const cephToAbdPlug = loftSocketPlug(BODY_PROFILE, 2, -1, 0.2, 2);
+  const abdToCephPlug = loftSocketPlug(BODY_PROFILE, 2, 1, 0.2, 2);
+  const cephToHeadPlug = loftSocketPlug(BODY_PROFILE, 22, 1, 0.2, 2);
+  const headToCephPlug = loftSocketPlug(BODY_PROFILE, 22, -1, 0.2, 2);
+
+  const builder = rig(ASSET_ID, VOXEL_SIZE, 'arachnid', ctx, {
+    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    oral: mouth.meta,
+    solve(n, t, clip) {
+      const isScuttle = clip === 'walk' || clip === 'run' || clip === 'prowl' || clip === 'backstep';
+      const isStrike = clip === 'attack' || clip === 'attack_bite' || clip === 'attack_pounce';
+      const isWeb = clip === 'attack_breath' || clip === 'special';
+      const freq = clip === 'run' ? 9.5 : 5.4;
+
+      if (n.name === 'abdomen') {
+        n.rotation.x += isWeb
+          ? 0.28 + 0.1 * Math.sin(t * 8.0)
+          : 0.05 * Math.sin(t * 2.2);
+      } else if (n.name === 'spinneret') {
+        n.rotation.y += (isWeb ? 0.35 : 0.08) * Math.sin(t * (isWeb ? 12.0 : 2.6));
+      } else if (n.name === 'jaw') {
+        n.rotation.x += isStrike || clip === 'roar'
+          ? 0.44 * (0.5 + 0.5 * Math.sin(t * 7.8))
+          : 0.06 * (0.5 + 0.5 * Math.sin(t * 2.2));
+      } else if (n.name.startsWith('leg_')) {
+        const isRight = n.name.includes('_R');
+        const idx = Number(n.name.charAt(5)) || 1;
+        const s = isRight ? 1 : -1;
+        // Classic alternating tetrapod wave gait across 8 arachnid legs
+        const phase = t * freq + idx * 1.15 + (isRight ? Math.PI : 0);
+        if (n.name.endsWith('_upper')) {
+          if (isStrike && idx === 1) {
+            // Rear up front legs menacingly on strike
+            n.rotation.z -= s * 0.55;
+            n.rotation.y += s * 0.3 * Math.sin(t * 7.0);
+          } else if (isScuttle) {
+            n.rotation.y += s * 0.22 * Math.sin(phase);
+            n.rotation.z -= s * 0.18 * Math.max(0, Math.cos(phase));
+          } else {
+            n.rotation.z -= s * 0.04 * Math.sin(t * 2.0 + idx);
+          }
+        } else if (n.name.endsWith('_lower') && isScuttle) {
+          n.rotation.z += s * 0.16 * Math.max(0, Math.cos(phase));
+        }
+      }
+    },
+  });
+
+  const add = sculptor(builder);
+
+  // 1. Cephalothorax (Root Hub Supporting All 8 Arachnid Legs)
+  add('cephalothorax', 'root', [0, 19, 13], [-12, 11, 0], [12, 29, 25], ({ loft }) => {
+    loft(BODY_PROFILE, 2, 22, shadeBiolumeSpider);
+    cephToAbdPlug.draw(loft, CHITIN_INDIGO);
+    cephToHeadPlug.draw(loft, CHITIN_INDIGO);
+  });
+
+  // 2. Bulbous Bioluminescent Venom-Patterned Abdomen
+  add('abdomen', 'cephalothorax', [0, 20, 2], [-18, 10, -40], [18, 42, 5], ({ point, loft }) => {
+    loft(BODY_PROFILE, -38, 2, shadeBiolumeSpider);
+    abdToCephPlug.draw(loft, CHITIN_INDIGO);
+    // Glowing dorsal venom pustules along posterior abdomen ridge
+    for (const [px, py, pz] of [
+      [-6, 36, -16],
+      [6, 36, -16],
+      [-5, 35, -26],
+      [5, 35, -26],
+      [0, 38, -21],
+    ]) {
+      point(px, py, pz, BIOLUME_CYAN);
+      point(px, py + 1, pz, SILK_GLOW);
+    }
+  });
+
+  // 3. Articulated Silk-Spinning Spinnerets (`spinneret`) at Abdomen Tip
+  add('spinneret', 'abdomen', [0, 21, -38], [-6, 16, -46], [6, 26, -36], ({ point }) => {
+    for (const [ox, oy] of [
+      [-3, 21],
+      [3, 21],
+      [0, 19],
+    ]) {
+      fillTaperedTube(point, ox * 0.5, oy, -37, ox, oy - 1, -44, 1.8, 0.9, (x, y, z, t) =>
+        t > 0.72 ? SILK_GLOW : t > 0.4 ? BIOLUME_CYAN : CHITIN_SHEEN(x, y, z),
+      );
+    }
+  });
+
+  // 4. Head: 8-Eyed Glowing Ocelli Cluster, Venom Chelicerae & Pedipalps
+  add('head', 'cephalothorax', [0, 19, 22], [-10, 12, 20], [10, 26, 38], ({ point, loft }) => {
+    loft(BODY_PROFILE, 22, 33, mouth.upper);
+    mouth.dentition({ point }, true);
+    headToCephPlug.draw(loft, CHITIN_INDIGO);
+
+    // Eight glowing cyan-emerald spider ocelli arranged in twin arcs
+    for (const sx of [-1, 1]) {
+      // Main anterior median eyes
+      point(sx * 2, 21, 31, EYE_CORE);
+      point(sx * 2, 20, 31, EYE_GLOW);
+      // Secondary lateral & posterior eyes
+      point(sx * 4, 21, 30, EYE_GLOW);
+      point(sx * 5, 22, 28, EYE_GLOW);
+      point(sx * 3, 23, 28, VENOM_EMERALD);
+
+      // Curved venom-dripping obsidian chelicerae fangs
+      fillTaperedTube(point, sx * 3, 18, 32, sx * 4, 14, 35, 1.8, 0.8, (x, y, z, t) =>
+        t > 0.68 ? BIOLUME_CYAN : FANG_OBSIDIAN(x, y, z),
+      );
+
+      // Forward sensory pedipalps
+      fillTaperedTube(point, sx * 6, 18, 28, sx * 8, 17, 36, 1.4, 0.9, (x, y, z, t) =>
+        t > 0.75 ? VENOM_EMERALD : CHITIN_SHEEN(x, y, z),
+      );
+    }
+  });
+
+  // 5. Jaw: Articulated Lower Labium & Venom Atrium
+  add('jaw', 'head', [0, 17, 24], [-5, 13, 23], [5, 19, 33], ({ point, rod, loft }) => {
+    mouth.condyle({ rod });
+    loft(BODY_PROFILE, 24, 32, mouth.lower);
+    mouth.dentition({ point }, false);
+  });
+
+  // 6. Eight Multi-Jointed Slender Obsidian Carapace Legs (All Grounded Strictly at y = 0)
+  const legPairs = [
+    { idx: 1, hipZ: 20, kneeX: 28, kneeY: 29, kneeZ: 30, footX: 44, footZ: 42 },
+    { idx: 2, hipZ: 16, kneeX: 32, kneeY: 29, kneeZ: 18, footX: 49, footZ: 22 },
+    { idx: 3, hipZ: 12, kneeX: 32, kneeY: 28, kneeZ: 4, footX: 49, footZ: -2 },
+    { idx: 4, hipZ: 8, kneeX: 28, kneeY: 28, kneeZ: -12, footX: 44, footZ: -26 },
+  ];
+
+  for (const [sideName, sx] of [
+    ['L', -1],
+    ['R', 1],
+  ]) {
+    for (const lp of legPairs) {
+      const hx = sx * 9;
+      const kx = sx * lp.kneeX;
+      const fx = sx * lp.footX;
+
+      // 6a. Upper arching femur rising high above the carapace with glowing emerald knee ring
+      add(
+        `leg_${sideName}${lp.idx}_upper`,
+        'cephalothorax',
+        [hx, 18, lp.hipZ],
+        [Math.min(hx, kx) - 3, 15, Math.min(lp.hipZ, lp.kneeZ) - 3],
+        [Math.max(hx, kx) + 3, lp.kneeY + 4, Math.max(lp.hipZ, lp.kneeZ) + 3],
+        ({ point }) => {
+          fillTaperedTube(point, hx, 18, lp.hipZ, kx, lp.kneeY, lp.kneeZ, 2.3, 1.7, (x, y, z, t) =>
+            t > 0.85 ? BIOLUME_CYAN : t > 0.72 ? VENOM_EMERALD : CHITIN_INDIGO(x, y, z),
+          );
+        },
+      );
+
+      // 6b. Lower slender tibia-tarsus descending steeply to sharp ground claw at y = 0
+      add(
+        `leg_${sideName}${lp.idx}_lower`,
+        `leg_${sideName}${lp.idx}_upper`,
+        [kx, lp.kneeY, lp.kneeZ],
+        [Math.min(kx, fx) - 3, 0, Math.min(lp.kneeZ, lp.footZ) - 3],
+        [Math.max(kx, fx) + 3, lp.kneeY + 3, Math.max(lp.kneeZ, lp.footZ) + 3],
+        ({ point }) => {
+          fillTaperedTube(point, kx, lp.kneeY, lp.kneeZ, fx, 0, lp.footZ, 1.7, 0.9, (x, y, z, t) => {
+            if (t > 0.42 && t < 0.54) return VENOM_EMERALD;
+            if (y <= 1) return FANG_OBSIDIAN(x, y, z);
+            return CHITIN_DEEP(x, y, z);
+          });
+          // Guarantee clean y = 0 tarsus claw contact across both LOD0 and LOD1
+          point(fx, 0, lp.footZ, FANG_OBSIDIAN(fx, 0, lp.footZ));
+          point(fx, 1, lp.footZ, CHITIN_SHEEN(fx, 1, lp.footZ));
+        },
+      );
+    }
+  }
+
+  const handle = builder.complete();
+  handle.groundOffsetY = 0;
+  return handle;
+}
+
+/* ============================================================================
+ * 6. Lazy-Load Catalog Exports
+ * ========================================================================== */
+
+export const DEFAULT_BOUNDS = Object.freeze({
+  width: 2.0,
+  height: 0.82,
+  depth: 1.8,
+});
+
+export const COLLIDERS = Object.freeze([
+  Object.freeze({
+    type: 'box',
+    size: Object.freeze({ x: 1.9, y: 0.8, z: 1.75 }),
+    offset: Object.freeze({ x: 0, y: 0.4, z: 0 }),
+  }),
+]);
+
+export const BUDGET = Object.freeze({
+  maxVertices: 100000,
+  maxTriangles: 72000,
+  maxDrawCalls: 28,
+});
+
+export const ICON_RECIPE = Object.freeze({
+  cameraOffset: Object.freeze([1.85, 1.25, 1.85]),
+  targetOffset: Object.freeze([0, 0.38, 0]),
+  fov: 36,
+});
+
+export const CREATURE_META = Object.freeze({
+  ecosystemBiome: 'underworld_deep_cavern',
+  polityId: 'marches_ironthorn',
+  sizeTier: 'large',
+  bodySizeM: 1.85,
+  rigCategory: 'arachnid',
+  habitatMedium: 'terrestrial',
+  dietCategory: 'carnivore',
+  sculptMode: 'carapace_arthropod',
+});
+
+export function buildVisual(ctx = {}) {
+  return build(ctx);
+}
+
+export function createInstance(config = {}) {
+  return new ArticulatedCreatureSculptBase({
+    id: ASSET_ID,
+    packId: PACK_ID,
+    name: ASSET_ENTRY.name,
+    nameEn: ASSET_ENTRY.nameEn,
+    category: ASSET_ENTRY.category,
+    subCategory: ASSET_ENTRY.subCategory,
+    bounds: DEFAULT_BOUNDS,
+    colliders: COLLIDERS,
+    config,
+    buildRigFn() {
+      return build({
+        lodLevel: 0,
+        motionProfile: MOTION_PROFILE,
+        availableActions: AVAILABLE_ACTIONS,
+        motionFit: MOTION_FIT,
+      });
+    },
+    animateRigFn(handle, animState = 'idle', elapsed = 0) {
+      if (handle && typeof handle.animate === 'function') {
+        handle.animate(elapsed, animState);
+      }
+    },
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '荧光毒丝蛛',
+  nameEn: 'Biolume Venom-Silk Cavern Spider',
+  lore: '在幽暗竖井顶部张挂青绿荧光蛛网的八足猎手，喷射黏丝束缚猎物后注入麻痹毒素，举火烧毁丝网即可断其退路。',
+  category: 'creature',
+  subCategory: 'arachnid_monster',
+  domain: 'monsters',
+  baseClass: 'ArticulatedCreatureSculptBase',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'monster',
+    'c11_mh_mid_tier_beasts',
+    'spider',
+    'arachnid',
+    'biolume',
+    'cavern',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: COLLIDERS,
+  budget: BUDGET,
+  iconRecipe: ICON_RECIPE,
+  creatureMeta: CREATURE_META,
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  createInstance,
+  buildVisual,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

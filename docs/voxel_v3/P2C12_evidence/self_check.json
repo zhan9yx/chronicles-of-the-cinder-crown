@@ -1,0 +1,70 @@
+{
+  "wave": "P2C12",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c11_sty_unclaimed_waystation_trunk",
+      "status": "PASS",
+      "lod0V": 16748,
+      "lod1V": 6364,
+      "draws": 3,
+      "colors": 146,
+      "minY": 0,
+      "size": [
+        0.78,
+        0.492,
+        0.444
+      ],
+      "atomic": "host",
+      "errors": []
+    },
+    {
+      "id": "c11_col_gilt_tiered_pastry_stand",
+      "status": "PASS",
+      "lod0V": 29688,
+      "lod1V": 11312,
+      "draws": 2,
+      "colors": 79,
+      "minY": 0,
+      "size": [
+        0.294,
+        0.402,
+        0.294
+      ],
+      "atomic": "host",
+      "errors": []
+    },
+    {
+      "id": "c11_snk_harvest_eighttreasure_platter",
+      "status": "PASS",
+      "lod0V": 41772,
+      "lod1V": 9676,
+      "draws": 3,
+      "colors": 99,
+      "minY": 0,
+      "size": [
+        0.366,
+        0.078,
+        0.366
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c3_sk_dish_brass_tray_whole_roast_lamb",
+      "status": "PASS",
+      "lod0V": 44908,
+      "lod1V": 13408,
+      "draws": 1,
+      "colors": 154,
+      "minY": 0,
+      "size": [
+        0.688,
+        0.216,
+        0.4
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

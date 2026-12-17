@@ -10,6 +10,9 @@ import { MASTER, upgradeAdmiraltyEntry } from './admiraltyVoxelMesher.js';
 import { upgrade as _laUpgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
 import * as _la28_la33GhBldDrydockGantryRopewalkShed from './la33_gh_bld_drydock_gantry_ropewalk_shed.js';
 import * as _la28_la33GhBldMaritimePrizeAuctionRotunda from './la33_gh_bld_maritime_prize_auction_rotunda.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p2Mod0 from './cul_p2_sea_salt_lemon_oyster_ice_platter.js';
+import * as _p2Mod1 from './b6_p2_harbor_scarlet_macaw.js';
 
 export const PACK_ID = 'pack_c4_culture_greyharbor_shipyard_admiralty';
 export const PACK_VERSION = '1.0.0';
@@ -398,7 +401,7 @@ export const GREYHARBOR_ADMIRALTY_ENTRIES = Object.freeze(
 
 export const entries = GREYHARBOR_ADMIRALTY_ENTRIES;
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: PACK_VERSION,
@@ -427,5 +430,11 @@ export const pack = Object.freeze({
   },
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c4_gh_dish_sea_salt_lemon_oyster_ice_platter: Object.freeze({ mod: _p2Mod0, vs: 0.006, span: Object.freeze([64, 20, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.183, y: 0.0, z: -0.183 }), max: Object.freeze({ x: 0.183, y: 0.09, z: 0.183 }) }) }),
+  c4_gh_pet_harbor_scarlet_macaw: Object.freeze({ mod: _p2Mod1, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.6215, y: 0.0, z: -0.473 }), max: Object.freeze({ x: 0.6215, y: 0.627, z: 0.473 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

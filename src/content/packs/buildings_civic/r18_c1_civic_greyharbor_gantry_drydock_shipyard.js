@@ -1,0 +1,698 @@
+/**
+ * @file src/content/packs/buildings_civic/r18_c1_civic_greyharbor_gantry_drydock_shipyard.js
+ * Phase 2 Part B (Wave P2R01 Seat 4) Reworked Civic Landmark Module:
+ * `c1_civic_greyharbor_gantry_drydock_shipyard` - 灰港龙门吊干船坞造船厂
+ * (Greyharbor Gantry Drydock Shipyard).
+ *
+ * Part B R18 Architecture & Engineering Guarantees:
+ *  1. Two real named movable child submeshes bound in `handle.object3D`, `handle.kineticParts`,
+ *     and `atomicSpec`:
+ *       - `gantry_crane_trolley`: overhead riveted iron-and-brass gantry bridge trolley with dual
+ *         winch drums, sheave block, and forged hoist hook (`mode: 'slide'`, `axis: [0, 0, 1]`).
+ *       - `drydock_sluice_gate`: iron-banded oak caisson sluice gate in the South harbor mouth
+ *         stone grooves (`mode: 'slide'`, `axis: [0, 1, 0]`).
+ *  2. High-relief 4-sided masonry & maritime timber facades (deep protruding stepped stone
+ *     buttresses, recessed stone-quoin arched window bays, projecting stringcourse ledges,
+ *     riveted iron gantry trusses, and timber eave brackets on Front, Rear, Left, and Right).
+ *  3. Self-consistent 3 stories across `spec`, `facadePlan`, and `interiorMeta` (`stories: 3`,
+ *     `floors: 3`, `storyHeightsMeters: [3.36, 3.36, 3.12]`, 3 empty walkable rooms).
+ *  4. True hollowed main entrance portal (`1.92m` wide x `2.64m` tall, zero blocking glass or
+ *     colliders), pure empty interior shell, flush ground contact (`bufMinY === 0`,
+ *     `groundOffsetY = 0`), `waterLayout` v2 (zero legacy `waterFeatures`), compliant
+ *     `glassPanes` (`rotation: [rx,ry,rz]` + numeric `tint`) and `clothParts` (`pin: 'top'`).
+ */
+
+import {
+  VoxelCraftGrid,
+  shadeColorHex,
+} from '../../../core/VoxelCraftKernel.js';
+import {
+  paint,
+  strand,
+  finish,
+} from '../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c1_civic_greyharbor_gantry_drydock_shipyard';
+
+const VS = 0.12; // 120mm civic masonry, braced gantry trusses & deep facade relief
+const GRID_W = 144; // 17.28m width (West drydock + East 3-story shipyard hall)
+const GRID_H = 126; // 15.12m height (3-story hall + gable roof + bell cupola)
+const GRID_D = 108; // 12.96m depth
+
+const GRADE = 0; // Flush ground seating at Y = 0
+const FLOOR2 = 28; // Story 1 height = 28 * 0.12 = 3.36m
+const FLOOR3 = 56; // Story 2 height = 28 * 0.12 = 3.36m
+const PLATE = 82; // Story 3 height = 26 * 0.12 = 3.12m
+
+// Main 3-story East Shipyard Hall envelope
+const A = 72;
+const B = 138;
+const C = 10;
+const D = 96;
+const MID = Math.floor((A + B) / 2); // 105
+
+function toLocalX(gx) {
+  return +((gx - GRID_W * 0.5) * VS).toFixed(4);
+}
+function toLocalY(gy) {
+  return +(gy * VS).toFixed(4);
+}
+function toLocalZ(gz) {
+  return +((gz - GRID_D * 0.5) * VS).toFixed(4);
+}
+
+const STORY1_M = +((FLOOR2 - GRADE) * VS).toFixed(4); // 3.36m
+const STORY2_M = +((FLOOR3 - FLOOR2) * VS).toFixed(4); // 3.36m
+const STORY3_M = +((PLATE - FLOOR3) * VS).toFixed(4); // 3.12m
+
+const DOOR_W_CELLS = 16; // 1.92m clear width (>= 0.90m)
+const DOOR_H_CELLS = 22; // 2.64m clear height (>= 1.95m)
+
+export const facadePlan = Object.freeze({
+  a: A,
+  b: B,
+  c: C,
+  d: D,
+  mid: MID,
+  grade: GRADE,
+  plate: PLATE,
+  stories: 3,
+  floors: 3,
+});
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  stories: 3,
+  floors: 3,
+  storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M, STORY3_M]),
+  doorClearanceMeters: Object.freeze({
+    width: +(DOOR_W_CELLS * VS).toFixed(4),
+    height: +(DOOR_H_CELLS * VS).toFixed(4),
+  }),
+  doorBaseY: 0,
+  door: Object.freeze({
+    cellX: MID,
+    cellY: GRADE,
+    cellZ: D,
+    widthCells: DOOR_W_CELLS,
+    heightCells: DOOR_H_CELLS,
+  }),
+  footprintMeters: Object.freeze([
+    +((B - A - 4) * VS).toFixed(4),
+    +((D - C - 4) * VS).toFixed(4),
+  ]),
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'keel_ironwork_shop',
+      name: '龙骨加工与铁作车间',
+      floor: 0,
+      floorY: 0,
+      ceilingM: STORY1_M,
+      kind: 'shipyard_workshop',
+    }),
+    Object.freeze({
+      id: 'sail_rigging_loft',
+      name: '制帆与绳索放样厅',
+      floor: 1,
+      floorY: STORY1_M,
+      ceilingM: STORY2_M,
+      kind: 'sail_loft',
+    }),
+    Object.freeze({
+      id: 'shipwright_drafting_loft',
+      name: '船坞总督造绘图阁楼',
+      floor: 2,
+      floorY: +(STORY1_M + STORY2_M).toFixed(4),
+      ceilingM: STORY3_M,
+      kind: 'drafting_study',
+    }),
+  ]),
+});
+
+const WATER_LAYOUT_V2 = Object.freeze({
+  version: 2,
+  basins: Object.freeze([
+    Object.freeze({
+      id: 'greyharbor_drydock_basin',
+      kind: 'drydock_slipway',
+      minLocal: Object.freeze([toLocalX(16), toLocalY(2), toLocalZ(16)]),
+      maxLocal: Object.freeze([toLocalX(62), toLocalY(10), toLocalZ(90)]),
+      surfaceY: toLocalY(8),
+      drainable: true,
+    }),
+  ]),
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  shortName: 'greyharbor_drydock_shipyard',
+  name: '灰港龙门吊干船坞造船厂',
+  nameEn: 'Greyharbor Gantry Drydock Shipyard',
+  lore: '灰港海防与商船建造核心地标，西翼设阶梯青石干船坞、闸门与跨坞龙门桁架行车，东翼为三层高浮雕石木船厂大厅，净空空壳供造船与舾装作业。',
+  category: 'complex',
+  domain: 'buildings_civic',
+  stories: 3,
+  floors: 3,
+  voxelSizeMeters: VS,
+  grade: GRADE,
+  plate: PLATE,
+  plan: Object.freeze([A, B, C, D]),
+  waterLayout: WATER_LAYOUT_V2,
+  tags: Object.freeze([
+    'building',
+    'civic_landmark',
+    'greyharbor',
+    'shipyard',
+    'drydock',
+    'gantry_crane',
+    'p2r01',
+  ]),
+});
+
+export const furnishingMeta = Object.freeze({
+  entryId,
+  stories: 3,
+  floors: 3,
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'sock_main_entrance',
+      role: 'shipyard_main_entrance',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 14) }),
+        facingRad: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 5) }),
+        facingRad: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 18) }),
+        facingRad: Math.PI,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_gantry_control',
+      role: 'gantry_trolley_winch',
+      part: 'gantry_crane_trolley',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(66), y: 0, z: toLocalZ(53) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(62), y: 0, z: toLocalZ(53) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(70), y: 0, z: toLocalZ(53) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_sluice_winch',
+      role: 'drydock_sluice_actuator',
+      part: 'drydock_sluice_gate',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(39), y: 0, z: toLocalZ(103) }),
+        facingRad: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(39), y: 0, z: toLocalZ(98) }),
+        facingRad: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(39), y: 0, z: toLocalZ(106) }),
+        facingRad: Math.PI,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_drydock_quay',
+      role: 'drydock_keel_bay',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(67), y: 0, z: toLocalZ(74) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(63), y: 0, z: toLocalZ(74) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(70), y: 0, z: toLocalZ(74) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+    }),
+  ]),
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'control_gantry_trolley',
+      kind: 'control',
+      node: 'gantry_crane_trolley',
+      socket: 'sock_gantry_control',
+      at: Object.freeze([toLocalX(39), toLocalY(96), toLocalZ(53)]),
+    }),
+    Object.freeze({
+      id: 'control_sluice_gate',
+      kind: 'control',
+      node: 'drydock_sluice_gate',
+      socket: 'sock_sluice_winch',
+      at: Object.freeze([toLocalX(39), toLocalY(10), toLocalZ(93)]),
+    }),
+    Object.freeze({
+      id: 'door_shipyard_main',
+      kind: 'door',
+      socket: 'sock_main_entrance',
+      at: Object.freeze([toLocalX(MID), toLocalY(11), toLocalZ(D)]),
+    }),
+    Object.freeze({
+      id: 'cargo_drydock_keel_bay',
+      kind: 'cargo',
+      socket: 'sock_drydock_quay',
+      at: Object.freeze([toLocalX(39), toLocalY(4), toLocalZ(53)]),
+      accepts: Object.freeze([
+        'ship_hull_frame',
+        'timber_keel',
+        'naval_cannon',
+        'cargo_crate',
+        'anchor_assembly',
+      ]),
+      clearanceM: Object.freeze([4.2, 4.8, 7.6]),
+    }),
+    Object.freeze({
+      id: 'station_shipwright_hall',
+      kind: 'station',
+      domain: 'shipbuilding',
+      socket: 'sock_main_entrance',
+      at: Object.freeze([toLocalX(MID), toLocalY(2), toLocalZ(D - 10)]),
+    }),
+    Object.freeze({
+      id: 'text_harbor_shipyard_plaque',
+      kind: 'text',
+      socket: 'sock_main_entrance',
+      at: Object.freeze([toLocalX(MID), toLocalY(25), toLocalZ(D + 2)]),
+    }),
+  ]),
+});
+
+function makeCourseAshlar(loHex, hiHex) {
+  // Horizontal masonry courses allow greedy meshing along X/Z while preserving crisp course lines
+  const dark = shadeColorHex(loHex, 0.92);
+  const mid = shadeColorHex(hiHex, 0.97);
+  return (_x, y, _z) => {
+    const r = y % 5;
+    if (r === 0) return dark;
+    return Math.floor(y / 5) % 2 === 0 ? hiHex : mid;
+  };
+}
+
+function carveArchWindowZ(g, cx, y0, zWall, wHalf, h, trimCol, sillCol, wallDir) {
+  const zIn = Math.min(zWall, zWall - wallDir * 3);
+  const zOut = Math.max(zWall, zWall - wallDir * 3);
+  g.clearBox(cx - wHalf, y0, zIn - 1, cx + wHalf + 1, y0 + h - 2, zOut + 2);
+  for (let dx = -wHalf; dx <= wHalf; dx += 1) {
+    const archTop = y0 + h - Math.round((dx * dx) / Math.max(2, wHalf));
+    g.clearBox(cx + dx, y0 + h - 3, zIn - 1, cx + dx + 1, archTop, zOut + 2);
+    g.box(cx + dx, archTop, zWall, cx + dx + 1, archTop + 2, zWall + wallDir * 2, trimCol);
+  }
+  g.box(cx - wHalf - 1, y0 - 1, zWall, cx + wHalf + 2, y0, zWall + wallDir * 2, sillCol);
+  g.box(cx - wHalf - 1, y0, zWall, cx - wHalf, y0 + h - 1, zWall + wallDir * 2, trimCol);
+  g.box(cx + wHalf + 1, y0, zWall, cx + wHalf + 2, y0 + h - 1, zWall + wallDir * 2, trimCol);
+  g.box(cx, y0, zWall, cx + 1, y0 + h - 1, zWall + 1, trimCol);
+}
+
+function carveArchWindowX(g, xWall, y0, cz, wHalf, h, trimCol, sillCol, wallDir) {
+  const xIn = Math.min(xWall, xWall - wallDir * 3);
+  const xOut = Math.max(xWall, xWall - wallDir * 3);
+  g.clearBox(xIn - 1, y0, cz - wHalf, xOut + 2, y0 + h - 2, cz + wHalf + 1);
+  for (let dz = -wHalf; dz <= wHalf; dz += 1) {
+    const archTop = y0 + h - Math.round((dz * dz) / Math.max(2, wHalf));
+    g.clearBox(xIn - 1, y0 + h - 3, cz + dz, xOut + 2, archTop, cz + dz + 1);
+    g.box(xWall, archTop, cz + dz, xWall + wallDir * 2, archTop + 2, cz + dz + 1, trimCol);
+  }
+  g.box(xWall, y0 - 1, cz - wHalf - 1, xWall + wallDir * 2, y0, cz + wHalf + 2, sillCol);
+  g.box(xWall, y0, cz - wHalf - 1, xWall + wallDir * 2, y0 + h - 1, cz - wHalf, trimCol);
+  g.box(xWall, y0, cz + wHalf + 1, xWall + wallDir * 2, y0 + h - 1, cz + wHalf + 2, trimCol);
+  g.box(xWall, y0, cz, xWall + 1, y0 + h - 1, cz + 1, trimCol);
+}
+
+export function build(id = entryId, ctx = {}) {
+  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+
+  const stoneBase = makeCourseAshlar(0x4b535e, 0x67717e);
+  const stoneUpper = makeCourseAshlar(0x6d7580, 0x8b949e);
+  const limestone = 0xb6b9b4;
+  const slateRoof = 0x35404d;
+  const slateTrim = 0x27303b;
+  const oakMain = 0x6f4d30;
+  const oakDark = 0x4a311d;
+  const oakLight = 0x8d6642;
+  const ironDark = 0x262c34;
+  const ironMid = 0x454f5e;
+  const brassGold = paint('metal', 0xd6a642);
+  const brassDeep = 0x946b22;
+
+  // =========================================================================
+  // 1. WEST DRYDOCK WING: Stepped Stone Quay Walls, Empty Basin & Keel Blocks
+  // =========================================================================
+  // Quay apron grounded flush on Y = 0 (gy = 0..16)
+  g.box(6, 0, 10, 72, 16, 96, stoneBase);
+  // Carve genuinely open stepped drydock basin cavity (floor flush at gy = 2, zero baked water!)
+  g.clearBox(16, 2, 16, 62, 18, 97);
+  // Stepped drydock stone altars descending along West & East basin walls
+  g.box(16, 2, 16, 20, 10, 90, stoneBase);
+  g.box(16, 2, 16, 23, 5, 90, stoneBase);
+  g.box(58, 2, 16, 62, 10, 90, stoneBase);
+  g.box(55, 2, 16, 62, 5, 90, stoneBase);
+  // Limestone quay coping rim & iron mooring bollards along West & North quays
+  g.box(6, 15, 10, 72, 17, 16, limestone);
+  g.box(6, 15, 10, 16, 17, 96, limestone);
+  g.box(62, 15, 10, 72, 17, 96, limestone);
+  for (const bz of [24, 46, 68, 88]) {
+    g.box(9, 17, bz, 12, 20, bz + 3, ironDark);
+    g.box(8, 19, bz - 1, 13, 21, bz + 4, ironMid);
+  }
+  // Empty oak keel-block plinths aligned down drydock centerline (zero baked ship hull!)
+  for (let kz = 24; kz <= 80; kz += 10) {
+    g.box(33, 2, kz, 45, 4, kz + 3, oakDark);
+    g.box(35, 4, kz + 1, 43, 5, kz + 2, oakMain);
+  }
+  // Deep stone buttresses along West exterior harbor wall (Left facade relief!)
+  for (let bz = 14; bz <= 90; bz += 16) {
+    g.box(2, 0, bz, 6, 16, bz + 5, stoneBase);
+    g.box(3, 13, bz + 1, 6, 17, bz + 4, limestone);
+  }
+
+  // =========================================================================
+  // 2. TOWERING TIMBER-AND-IRON GANTRY CRANE FRAME (gy = 0..100)
+  // =========================================================================
+  const towerPositions = [
+    [7, 18],
+    [7, 80],
+    [62, 18],
+    [62, 80],
+  ];
+  for (const [tx, tz] of towerPositions) {
+    // Stepped stone gantry pier footing flush on Y = 0..18
+    g.box(tx - 1, 0, tz - 1, tx + 7, 18, tz + 7, stoneBase);
+    g.box(tx, 17, tz, tx + 6, 19, tz + 6, limestone);
+    // Four-post braced timber-and-iron lattice tower rising to gy = 98
+    for (const [ox, oz] of [[0, 0], [4, 0], [0, 4], [4, 4]]) {
+      g.box(tx + ox, 19, tz + oz, tx + ox + 2, 98, tz + oz + 2, oakDark);
+    }
+    // Horizontal iron tie collars & diagonal X-bracing every 16 voxels
+    for (let ty = 28; ty <= 88; ty += 16) {
+      g.box(tx, ty, tz, tx + 6, ty + 2, tz + 6, ironDark);
+      strand(g, [[tx + 1, ty, tz + 1], [tx + 5, ty + 14, tz + 1]], ironMid, 0.8);
+      strand(g, [[tx + 5, ty, tz + 1], [tx + 1, ty + 14, tz + 1]], ironMid, 0.8);
+      strand(g, [[tx + 1, ty, tz + 5], [tx + 5, ty + 14, tz + 5]], ironMid, 0.8);
+      strand(g, [[tx + 5, ty, tz + 5], [tx + 1, ty + 14, tz + 5]], ironMid, 0.8);
+    }
+  }
+  // Twin longitudinal riveted iron overhead crane bridge rails (West & East sides, gz = 16..92)
+  for (const gx0 of [7, 62]) {
+    g.box(gx0, 92, 16, gx0 + 6, 98, 92, ironDark);
+    g.clearBox(gx0 + 1, 93, 18, gx0 + 5, 97, 90);
+    for (let rz = 18; rz <= 88; rz += 8) {
+      g.box(gx0, 93, rz, gx0 + 6, 97, rz + 2, ironMid);
+    }
+  }
+  // Twin transverse cross-gantry bridge girders tying West & East towers
+  for (const gz0 of [18, 80]) {
+    g.box(7, 93, gz0, 68, 98, gz0 + 6, ironDark);
+    g.box(9, 94, gz0 + 1, 66, 97, gz0 + 5, ironMid);
+  }
+  // Overhead steel gantry trolley track rails spanning North-South at gy = 98..100
+  g.box(11, 98, 16, 13, 100, 92, brassDeep);
+  g.box(62, 98, 16, 64, 100, 92, brassDeep);
+
+  // =========================================================================
+  // 3. REAL NAMED MOVABLE SUBMESH #1: `gantry_crane_trolley`
+  // =========================================================================
+  const TROLLEY_KEY = 'gantry_crane_trolley';
+  // Spanning mobile bridge beam riding atop longitudinal rails at gz = 49..57
+  g.box(10, 99, 50, 65, 103, 56, ironDark, TROLLEY_KEY);
+  g.box(12, 100, 51, 63, 102, 55, ironMid, TROLLEY_KEY);
+  // Four flanged brass rail wheels seated on the overhead rails
+  for (const wx of [11, 62]) {
+    for (const wz of [50, 54]) {
+      g.box(wx, 98, wz, wx + 2, 101, wz + 2, brassGold, TROLLEY_KEY);
+    }
+  }
+  // Central geared winch house & dual brass cable drums (gx = 32..46, gy = 98..107)
+  g.box(32, 98, 49, 46, 107, 57, ironDark, TROLLEY_KEY);
+  g.box(34, 100, 50, 44, 105, 56, brassGold, TROLLEY_KEY);
+  // Twin suspended iron hoist chains descending to heavy brass pulley block & forged iron hook
+  g.box(37, 74, 52, 38, 98, 54, ironMid, TROLLEY_KEY);
+  g.box(40, 74, 52, 41, 98, 54, ironMid, TROLLEY_KEY);
+  g.box(35, 70, 51, 43, 75, 55, brassDeep, TROLLEY_KEY);
+  g.box(36, 71, 52, 42, 74, 54, brassGold, TROLLEY_KEY);
+  // Heavy forged iron cargo hook
+  g.box(38, 66, 52, 40, 70, 54, ironDark, TROLLEY_KEY);
+  g.box(37, 65, 52, 40, 67, 54, ironMid, TROLLEY_KEY);
+
+  // =========================================================================
+  // 4. REAL NAMED MOVABLE SUBMESH #2: `drydock_sluice_gate`
+  // =========================================================================
+  const SLUICE_KEY = 'drydock_sluice_gate';
+  // Heavy iron-banded oak caisson sluice gate in South harbor mouth grooves (gx = 22..56, gz = 92..95)
+  g.box(22, 2, 92, 56, 16, 95, oakDark, SLUICE_KEY);
+  g.box(24, 3, 93, 54, 15, 94, oakMain, SLUICE_KEY);
+  // Three horizontal riveted iron reinforcing bands across sluice gate
+  for (const sy of [4, 9, 14]) {
+    g.box(22, sy, 91, 56, sy + 1, 96, ironDark, SLUICE_KEY);
+  }
+  // Twin vertical brass rack-and-pinion lift stems rising above gate crest
+  for (const rx of [28, 48]) {
+    g.box(rx, 16, 93, rx + 2, 22, 94, brassDeep, SLUICE_KEY);
+    g.box(rx - 1, 20, 92, rx + 3, 22, 95, brassGold, SLUICE_KEY);
+  }
+
+  // =========================================================================
+  // 5. EAST 3-STORY SHIPYARD HALL: Pure Empty Shell + 4-Sided High-Relief Facades
+  // =========================================================================
+  // Grounded stone & timber shell (gx = A..B = 72..138, gz = C..D = 10..96, gy = 0..PLATE = 82)
+  g.box(A, 0, C, B + 1, FLOOR2, D + 1, stoneBase);
+  g.box(A, FLOOR2, C, B + 1, PLATE + 1, D + 1, stoneUpper);
+
+  // Carve genuinely hollow empty 3-story interior (zero baked indoor clutter!)
+  g.clearBox(A + 3, 2, C + 3, B - 2, FLOOR2 - 1, D - 2);
+  g.clearBox(A + 3, FLOOR2 + 1, C + 3, B - 2, FLOOR3 - 1, D - 2);
+  g.clearBox(A + 3, FLOOR3 + 1, C + 3, B - 2, PLATE - 1, D - 2);
+
+  // Structural hardwood floor decks at FLOOR2 (28) and FLOOR3 (56) with open stairwell shaft
+  g.box(A + 3, FLOOR2 - 1, C + 3, B - 2, FLOOR2 + 1, D - 2, oakMain);
+  g.box(A + 3, FLOOR3 - 1, C + 3, B - 2, FLOOR3 + 1, D - 2, oakMain);
+  // Open stairwell shaft in North-West corner of hall
+  g.clearBox(A + 6, FLOOR2 - 1, C + 6, A + 16, FLOOR2 + 1, C + 22);
+  g.clearBox(A + 6, FLOOR3 - 1, C + 6, A + 16, FLOOR3 + 1, C + 22);
+
+  // Interior structural timber columns (pure architecture, no clutter)
+  for (const colX of [A + 22, B - 22]) {
+    for (const colZ of [C + 24, D - 24]) {
+      g.box(colX, 2, colZ, colX + 3, PLATE - 1, colZ + 3, oakDark);
+    }
+  }
+
+  // HIGH-RELIEF FOUR-SIDED FACADES: Stepped Stone Buttresses, Stringcourses & Quoin Arches
+  // Horizontal projecting limestone stringcourse ledges wrapping all 4 faces at FLOOR2, FLOOR3 & PLATE
+  for (const ly of [FLOOR2 - 1, FLOOR3 - 1, PLATE - 1]) {
+    g.box(A - 2, ly, C - 2, B + 3, ly + 2, D + 3, limestone);
+    g.clearBox(A + 3, ly, C + 3, B - 2, ly + 2, D - 2);
+  }
+
+  // Front (+Z = D) & Rear (-Z = C) deep protruding stepped stone buttress piers (4 voxels deep!)
+  for (const bx of [A, A + 16, MID - 11, MID + 9, B - 18, B - 3]) {
+    for (const [zStart, zEnd] of [[D, D + 4], [C - 3, C + 1]]) {
+      g.box(bx, 0, zStart, bx + 4, FLOOR2, zEnd, stoneBase);
+      g.box(bx + 1, FLOOR2, zStart, bx + 3, PLATE, zEnd - (zStart === D ? 1 : 0), stoneUpper);
+      g.box(bx, FLOOR2 - 1, zStart, bx + 4, FLOOR2 + 1, zEnd, limestone);
+      g.box(bx, FLOOR3 - 1, zStart, bx + 4, FLOOR3 + 1, zEnd, limestone);
+    }
+  }
+
+  // Right (+X = B) & Left (+X = A above quay) deep stepped stone buttress piers
+  for (const bz of [C, C + 20, C + 42, C + 64, D - 4]) {
+    // East outer wall (Right facade)
+    g.box(B, 0, bz, B + 4, FLOOR2, bz + 4, stoneBase);
+    g.box(B, FLOOR2, bz + 1, B + 3, PLATE, bz + 3, stoneUpper);
+    g.box(B, FLOOR2 - 1, bz, B + 4, FLOOR2 + 1, bz + 4, limestone);
+    g.box(B, FLOOR3 - 1, bz, B + 4, FLOOR3 + 1, bz + 4, limestone);
+    // West hall wall overlooking drydock (Left facade of hall)
+    g.box(A - 3, 16, bz, A + 1, FLOOR2, bz + 4, stoneBase);
+    g.box(A - 2, FLOOR2, bz + 1, A + 1, PLATE, bz + 3, stoneUpper);
+  }
+
+  // =========================================================================
+  // 6. MAIN ENTRANCE PORTAL (True Hollowed, 1.92m wide x 2.64m tall, Unobstructed)
+  // =========================================================================
+  const doorHalfW = Math.floor(DOOR_W_CELLS / 2); // 8
+  g.clearBox(MID - doorHalfW, 0, D - 4, MID + doorHalfW, DOOR_H_CELLS, D + 6);
+  // Stepped dressed-stone grand arch portal surround & keystone plaque above doorway
+  g.box(MID - doorHalfW - 3, 0, D, MID - doorHalfW, DOOR_H_CELLS + 2, D + 4, limestone);
+  g.box(MID + doorHalfW, 0, D, MID + doorHalfW + 3, DOOR_H_CELLS + 2, D + 4, limestone);
+  g.box(MID - doorHalfW - 3, DOOR_H_CELLS, D, MID + doorHalfW + 3, DOOR_H_CELLS + 3, D + 4, limestone);
+  // Harbor Shipyard Bronze Plaque centered above portal (`text_harbor_shipyard_plaque`)
+  g.box(MID - 7, DOOR_H_CELLS + 3, D + 1, MID + 7, DOOR_H_CELLS + 6, D + 3, brassDeep);
+  g.box(MID - 5, DOOR_H_CELLS + 4, D + 2, MID + 5, DOOR_H_CELLS + 5, D + 3, brassGold);
+
+  // =========================================================================
+  // 7. DEEP-RECESSED ARCHED WINDOWS & COMPLIANT `glassPanes` (rotation: [rx,ry,rz])
+  // =========================================================================
+  const glassPanes = [];
+
+  // South front windows (2F & 3F flanking + center)
+  for (const wy of [FLOOR2 + 6, FLOOR3 + 6]) {
+    for (const wx of [A + 10, MID, B - 10]) {
+      carveArchWindowZ(g, wx, wy, D, 4, 14, limestone, limestone, 1);
+      glassPanes.push(Object.freeze({
+        position: Object.freeze([toLocalX(wx), toLocalY(wy + 7), toLocalZ(D - 1)]),
+        size: Object.freeze([+(8 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
+        rotation: Object.freeze([0, 0, 0]),
+        tint: 0x8cb8d4,
+        opacity: 0.36,
+      }));
+    }
+  }
+  // North rear windows (2F & 3F)
+  for (const wy of [FLOOR2 + 6, FLOOR3 + 6]) {
+    for (const wx of [A + 14, B - 14]) {
+      carveArchWindowZ(g, wx, wy, C, 4, 14, limestone, limestone, -1);
+      glassPanes.push(Object.freeze({
+        position: Object.freeze([toLocalX(wx), toLocalY(wy + 7), toLocalZ(C + 1)]),
+        size: Object.freeze([+(8 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
+        rotation: Object.freeze([0, 0, 0]),
+        tint: 0x8cb8d4,
+        opacity: 0.36,
+      }));
+    }
+  }
+  // East side wall windows (2F)
+  for (const wz of [C + 31, C + 53]) {
+    carveArchWindowX(g, B, FLOOR2 + 6, wz, 4, 14, limestone, limestone, 1);
+    glassPanes.push(Object.freeze({
+      position: Object.freeze([toLocalX(B - 1), toLocalY(FLOOR2 + 13), toLocalZ(wz)]),
+      size: Object.freeze([+(8 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
+      rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
+      tint: 0x8cb8d4,
+      opacity: 0.36,
+    }));
+  }
+
+  // =========================================================================
+  // 8. PITCHED SLATE GABLE ROOF, TIMBER EAVE BRACKETS & HARBOR BELL CUPOLA
+  // =========================================================================
+  const roofPeakY = PLATE + 28; // gy = 110
+  const halfSpanX = Math.floor((B - A) / 2); // 33
+  for (let dy = 0; dy <= 28; dy += 1) {
+    const inset = Math.round((dy / 28) * halfSpanX);
+    const xL = A - 3 + inset;
+    const xR = B + 3 - inset;
+    if (xL > xR) break;
+    g.box(xL, PLATE + dy, C - 3, xL + 3, PLATE + dy + 2, D + 4, dy % 3 === 0 ? slateTrim : slateRoof);
+    g.box(xR - 3, PLATE + dy, C - 3, xR + 1, PLATE + dy + 2, D + 4, dy % 3 === 0 ? slateTrim : slateRoof);
+    if (xL + 3 < xR - 3) {
+      g.box(xL + 3, PLATE + dy, D - 1, xR - 3, PLATE + dy + 1, D + 1, stoneUpper);
+      g.box(xL + 3, PLATE + dy, C, xR - 3, PLATE + dy + 1, C + 2, stoneUpper);
+    }
+  }
+  // Copper-trimmed ridge cap beam & timber roof eave brackets
+  g.box(MID - 2, roofPeakY, C - 3, MID + 2, roofPeakY + 2, D + 4, brassDeep);
+  for (let ez = C; ez <= D; ez += 8) {
+    g.box(B + 1, PLATE - 4, ez, B + 4, PLATE, ez + 2, oakDark);
+    g.box(A - 3, PLATE - 4, ez, A, PLATE, ez + 2, oakDark);
+  }
+
+  // Harbor Bell-Lantern Cupola astride the central ridge (gy = 110..124)
+  g.box(MID - 6, roofPeakY - 1, 47, MID + 7, roofPeakY + 3, 59, oakDark);
+  for (const [cx0, cz0] of [[MID - 5, 48], [MID + 4, 48], [MID - 5, 57], [MID + 4, 57]]) {
+    g.box(cx0, roofPeakY + 3, cz0, cx0 + 2, roofPeakY + 9, cz0 + 2, oakLight);
+  }
+  // Bronze harbor bell suspended inside cupola
+  g.box(MID - 2, roofPeakY + 4, 51, MID + 3, roofPeakY + 8, 55, brassGold);
+  // Pyramidal cupola cap & brass weathervane finial
+  for (let cy = 0; cy <= 4; cy += 1) {
+    const r = 6 - cy;
+    g.box(MID - r, roofPeakY + 9 + cy, 53 - r, MID + r + 1, roofPeakY + 10 + cy, 53 + r + 1, slateTrim);
+  }
+  g.box(MID, roofPeakY + 13, 53, MID + 1, roofPeakY + 15, 54, brassGold);
+
+  // Harbor heraldic banners (compliant `clothParts`: `pin: 'top'`, `rotation: [0,0,0]`, numeric `tint`)
+  const clothParts = Object.freeze([
+    Object.freeze({
+      position: Object.freeze([toLocalX(MID - 14), toLocalY(FLOOR3 + 6), toLocalZ(D + 5)]),
+      size: Object.freeze([1.05, 3.0]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0x1f4970,
+      pin: 'top',
+      amplitude: 0.12,
+      phase: 0.2,
+    }),
+    Object.freeze({
+      position: Object.freeze([toLocalX(MID + 14), toLocalY(FLOOR3 + 6), toLocalZ(D + 5)]),
+      size: Object.freeze([1.05, 3.0]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0x1f4970,
+      pin: 'top',
+      amplitude: 0.12,
+      phase: 1.7,
+    }),
+  ]);
+
+  const kineticParts = Object.freeze([
+    Object.freeze({
+      node: TROLLEY_KEY,
+      mode: 'slide',
+      axis: Object.freeze([0, 0, 1]),
+      pivot: Object.freeze([toLocalX(39), toLocalY(101), toLocalZ(53)]),
+      amplitude: 2.4,
+      speed: 0.45,
+    }),
+    Object.freeze({
+      node: SLUICE_KEY,
+      mode: 'slide',
+      axis: Object.freeze([0, 1, 0]),
+      pivot: Object.freeze([toLocalX(39), toLocalY(9), toLocalZ(93)]),
+      amplitude: 1.6,
+      speed: 0.35,
+    }),
+  ]);
+
+  ctx.inspectGrid?.(g, 'root');
+  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
+  const handle = finish(id, g, effectiveCtx, {
+    roughness: 0.78,
+    metalness: 0.18,
+    groundOffsetY: 0,
+    facadePlan,
+    interiorMeta,
+    waterLayout: WATER_LAYOUT_V2,
+    glassPanes: Object.freeze(glassPanes),
+    clothParts,
+    kineticParts,
+  });
+
+  // Bind named movable submesh buffers & children so getObjectByName(node) hits 100%
+  if (Array.isArray(handle.object3D?.buffers)) {
+    for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
+      const buf = handle.object3D.buffers[i];
+      if (buf && (buf.materialKey === TROLLEY_KEY || buf.materialKey === SLUICE_KEY)) {
+        buf.name = buf.materialKey;
+        if (handle.object3D.children?.[i]) {
+          handle.object3D.children[i].name = buf.materialKey;
+        }
+      }
+    }
+  }
+
+  handle.object3D.getObjectByName = (name) =>
+    handle.object3D.children?.find((child) => child.name === name) ?? null;
+
+  handle.spec = spec;
+  handle.facadePlan = facadePlan;
+  handle.interiorMeta = interiorMeta;
+  handle.furnishingMeta = furnishingMeta;
+  handle.atomicSpec = atomicSpec;
+  return handle;
+}

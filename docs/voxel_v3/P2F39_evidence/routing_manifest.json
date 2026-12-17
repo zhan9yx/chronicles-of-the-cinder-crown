@@ -1,0 +1,31 @@
+{
+  "session": "S5_PHASE2",
+  "wave": "P2F39",
+  "baseCommit": "f69eefe",
+  "entries": [
+    {
+      "id": "c11_mhb_mon_snowpeak_hooktalon_vulture",
+      "packId": "pack_c11_mh_ecosystem_mid_tier_beasts",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/b6_p2_snowpeak_hooktalon_vulture.js"
+    },
+    {
+      "id": "c11_mhb_mon_sulfur_twinhorn_bull",
+      "packId": "pack_c11_mh_ecosystem_mid_tier_beasts",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/b6_p2_sulfur_twinhorn_bull.js"
+    },
+    {
+      "id": "c11_mhb_mon_thermgale_wingsand_ray",
+      "packId": "pack_c11_mh_ecosystem_mid_tier_beasts",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/b6_p2_thermgale_wingsand_ray.js"
+    },
+    {
+      "id": "c11_mhb_mon_thunderhoof_gallop_beast",
+      "packId": "pack_c11_mh_ecosystem_mid_tier_beasts",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/b6_p2_thunderhoof_gallop_beast.js"
+    }
+  ]
+}

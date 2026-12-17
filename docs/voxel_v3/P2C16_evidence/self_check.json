@@ -1,0 +1,38 @@
+{
+  "wave": "P2C16",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c9_har_painted_porcelain_rack",
+      "status": "PASS",
+      "lod0V": 36860,
+      "lod1V": 15112,
+      "draws": 3,
+      "colors": 227,
+      "minY": 0,
+      "size": [
+        1.125,
+        1.53,
+        0.375
+      ],
+      "atomic": "host",
+      "errors": []
+    },
+    {
+      "id": "c9_clu_triple_locked_iron_chest",
+      "status": "PASS",
+      "lod0V": 30940,
+      "lod1V": 8764,
+      "draws": 3,
+      "colors": 182,
+      "minY": 0,
+      "size": [
+        0.756,
+        0.528,
+        0.48
+      ],
+      "atomic": "host",
+      "errors": []
+    }
+  ]
+}

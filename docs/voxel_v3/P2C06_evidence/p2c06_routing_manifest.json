@@ -1,0 +1,98 @@
+{
+  "wave": "P2C06",
+  "generatedAt": "2026-12-16T17:19:40.301Z",
+  "count": 4,
+  "status": "PASS",
+  "entries": [
+    {
+      "entryId": "c6_feast_golden_fried_shrimp_basket",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_golden_fried_shrimp_basket.js",
+      "bytes": 17060,
+      "sha256": "9fb3fa5c0236ddd213661cfc2fb90f2a0bef26ce6447fc3aed1a4c3ab72a99bd",
+      "lod0Vertices": 30268,
+      "lod1Vertices": 7512,
+      "draws": 2,
+      "bufMinY": 0,
+      "uniqueColors": 163,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "bowl",
+          "plate",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_hand_crank_roast_spit",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_hand_crank_roast_spit.js",
+      "bytes": 18029,
+      "sha256": "47a82077937dd207466050828b4cb0f9a77ba44671cfb2fa20e5afa2c6b84721",
+      "lod0Vertices": 44292,
+      "lod1Vertices": 13108,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 206,
+      "atomic": {
+        "kind": "host",
+        "portCount": 2,
+        "portKinds": [
+          "surface"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_herbal_simmered_venison",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_herbal_simmered_venison.js",
+      "bytes": 11338,
+      "sha256": "2ec7428206dabe5c446e98778a9d61527ad9177bb9468cb7f486c9b550b7ecce",
+      "lod0Vertices": 24852,
+      "lod1Vertices": 6812,
+      "draws": 3,
+      "bufMinY": 0,
+      "uniqueColors": 94,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "bowl",
+          "plate",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    },
+    {
+      "entryId": "c6_feast_honey_glazed_boar_ribs",
+      "modulePath": "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/cul_p2_honey_glazed_boar_ribs.js",
+      "bytes": 11783,
+      "sha256": "1235ec2610f1695e3c4b5165f7a9f996591ffe495cdd334ac8d1403205f42d02",
+      "lod0Vertices": 18508,
+      "lod1Vertices": 5068,
+      "draws": 1,
+      "bufMinY": 0,
+      "uniqueColors": 220,
+      "atomic": {
+        "kind": "item",
+        "tags": [
+          "roast_platter",
+          "plate",
+          "small_prop"
+        ],
+        "mountCount": 2,
+        "mountKinds": [
+          "surface",
+          "display"
+        ]
+      }
+    }
+  ]
+}
