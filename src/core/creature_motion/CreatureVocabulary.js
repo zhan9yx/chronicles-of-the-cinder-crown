@@ -1029,10 +1029,13 @@ function readAppendageJointGraph(binding) {
     for (let i = 0; i < keys.length; i += 1) {
       const key = keys[i];
       if (typeof key !== 'string') return { ok: false };
-      const prop = readOwnDataProperty(rawJoints, key);
-      if (!prop.ok) return { ok: false };
+      const desc = Object.getOwnPropertyDescriptor(rawJoints, key);
+      if (!desc || !hasOwn(desc, 'value')) return { ok: false };
+      // Skip non-enumerable data aliases (e.g. VoxelV3RigKernel wing_L_outer/wing_R_outer)
+      // without invoking accessors or duplicating the underlying wrist joint.
+      if (!desc.enumerable) continue;
       if (!isSafeKey(key)) continue;
-      if (!register(key, prop.value, true, null)) return { ok: false };
+      if (!register(key, desc.value, true, null)) return { ok: false };
     }
   } else {
     return { ok: false };
@@ -1730,11 +1733,14 @@ function readBinding(binding) {
       for (let i = 0; i < jKeys.length; i += 1) {
         const name = jKeys[i];
         if (typeof name !== 'string') return null;
-        const jProp = readOwnDataProperty(rawJointsVal, name);
-        if (!jProp.ok) return null;
+        const jDesc = Object.getOwnPropertyDescriptor(rawJointsVal, name);
+        if (!jDesc || !hasOwn(jDesc, 'value')) return null;
+        // Skip non-enumerable data aliases (e.g. VoxelV3RigKernel wing_L_outer/wing_R_outer)
+        // without invoking accessors or duplicating the underlying wrist joint.
+        if (!jDesc.enumerable) continue;
         if (!isSafeKey(name)) continue;
         jointNames.add(name);
-        const node = jProp.value;
+        const node = jDesc.value;
         if (isPlainRecord(node) && !hasOwnAccessor(node, 'parentId') && node.parentId !== undefined) {
           parentOf.set(name, node.parentId);
         }
