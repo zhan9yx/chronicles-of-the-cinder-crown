@@ -252,8 +252,24 @@ export const atomicSpec = Object.freeze({
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
+      id: 'south_portal_door_left_control',
+      kind: 'control',
+      node: 'auction_door_left',
+      socket: 'main_south_portal',
+      at: Object.freeze([-1.53, r4(GRADE * VS), r4((RZ + 4) * VS)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
       id: 'south_portal_door_right',
       kind: 'door',
+      node: 'auction_door_right',
+      socket: 'main_south_portal',
+      at: Object.freeze([1.53, r4(GRADE * VS), r4((RZ + 4) * VS)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'south_portal_door_right_control',
+      kind: 'control',
       node: 'auction_door_right',
       socket: 'main_south_portal',
       at: Object.freeze([1.53, r4(GRADE * VS), r4((RZ + 4) * VS)]),
@@ -338,17 +354,12 @@ function fillOctagonRing(g, y0, y1, rxOut, rzOut, diagOut, rxIn, rzIn, diagIn, m
   }
 }
 
-function buildPlinthAndFloors(g, m, isHighDetail) {
-  // Grounded stepped octagonal sandstone plinth flush at y = 0..GRADE
+function buildPlinthAndFloors(g, m) {
+  // Grounded stepped octagonal sandstone plinth flush at y = 0..GRADE-1 (topY = GRADE = 6 -> 0.51m)
   fillOctagonLayer(g, 0, 2, RX + 6, RZ + 6, R_DIAG + 8, m.plinthA);
-  fillOctagonLayer(g, 3, GRADE - 1, RX + 3, RZ + 3, R_DIAG + 4, m.plinthB);
-  fillOctagonLayer(g, GRADE, GRADE, RX + 1, RZ + 1, R_DIAG + 2, m.floorStone);
-  fillOctagonRing(g, GRADE, GRADE, RX + 3, RZ + 3, R_DIAG + 4, RX - 1, RZ - 1, R_DIAG - 1, m.plinthTrim);
-
-  if (isHighDetail) {
-    fillOctagonRing(g, GRADE, GRADE, 46, 44, 64, 42, 40, 58, m.floorSlate);
-    fillOctagonRing(g, GRADE, GRADE, 22, 22, 30, 19, 19, 26, m.gilt);
-  }
+  fillOctagonLayer(g, 3, GRADE - 2, RX + 3, RZ + 3, R_DIAG + 4, m.plinthB);
+  fillOctagonLayer(g, GRADE - 1, GRADE - 1, RX + 1, RZ + 1, R_DIAG + 2, m.floorStone);
+  fillOctagonRing(g, GRADE - 1, GRADE - 1, RX + 3, RZ + 3, R_DIAG + 4, RX - 1, RZ - 1, R_DIAG - 1, m.plinthTrim);
 }
 
 function buildOctagonalShellAndButtresses(g, m, isHighDetail) {
@@ -356,8 +367,8 @@ function buildOctagonalShellAndButtresses(g, m, isHighDetail) {
   const inRz = RZ - 6;
   const inDiag = R_DIAG - 8;
 
-  // Story 1 rusticated sandstone walls (y = GRADE+1 .. FLOOR2-1)
-  fillOctagonRing(g, GRADE + 1, FLOOR2 - 1, RX, RZ, R_DIAG, inRx, inRz, inDiag, m.wallMain);
+  // Story 1 rusticated sandstone walls (y = GRADE .. FLOOR2-1)
+  fillOctagonRing(g, GRADE, FLOOR2 - 1, RX, RZ, R_DIAG, inRx, inRz, inDiag, m.wallMain);
   // Story 2 warm ashlar walls (y = FLOOR2 .. FLOOR3-1)
   fillOctagonRing(g, FLOOR2, FLOOR3 - 1, RX - 1, RZ - 1, R_DIAG - 1, inRx, inRz, inDiag, m.wallWarm);
   // Story 3 clerestory drum walls (y = FLOOR3 .. PLATE-1)
@@ -453,7 +464,7 @@ function buildSouthGrandPortico(g, m, glassSpecList, clothSpecList, isHighDetail
   const zFront = zWall + 14;
 
   // Grounded stepped grand entry podium & front staircase descending smoothly to y = 0
-  g.box(CX - 34, 0, zWall - 2, CX + 34, GRADE, zFront + 2, m.plinthA);
+  g.box(CX - 34, 0, zWall - 2, CX + 34, GRADE - 1, zFront + 2, m.plinthA);
   for (let s = 0; s < GRADE; s += 2) {
     const stepZ = zFront + 2 + (GRADE - s) * 2;
     g.box(CX - 28, 0, zFront + 2, CX + 28, s + 1, stepZ, m.plinthTrim);
@@ -496,7 +507,7 @@ function buildSouthGrandPortico(g, m, glassSpecList, clothSpecList, isHighDetail
   g.box(CX - 1, PLATE - 1, bellZ - 1, CX + 1, PLATE + 1, bellZ + 1, m.bronze, 'auction_bell');
 
   // Truly hollowed unobstructed Main South Portal (clearWidth = 34 vox = 2.89m, clearHeight = 44 vox = 3.74m)
-  g.clearBox(CX - 17, GRADE + 1, zWall - 12, CX + 17, GRADE + 44, zWall + 6);
+  g.clearBox(CX - 17, GRADE, zWall - 12, CX + 17, GRADE + 44, zWall + 6);
   g.box(CX - 20, GRADE + 1, zWall - 2, CX - 18, GRADE + 45, zWall + 3, m.pilaster);
   g.box(CX + 18, GRADE + 1, zWall - 2, CX + 20, GRADE + 45, zWall + 3, m.pilaster);
   g.box(CX - 20, GRADE + 45, zWall - 2, CX + 20, GRADE + 48, zWall + 4, m.cornice);
@@ -557,7 +568,7 @@ function buildNorthHighReliefEscrowApse(g, m, glassSpecList, isHighDetail) {
   const zWall = CZ - RZ;
   const zRear = zWall - 12;
 
-  g.box(CX - 32, 0, zRear - 2, CX + 32, GRADE, zWall + 2, m.plinthA);
+  g.box(CX - 32, 0, zRear - 2, CX + 32, GRADE - 1, zWall + 2, m.plinthA);
   for (let s = 0; s < GRADE; s += 2) {
     const stepZ = zRear - 2 - (GRADE - s) * 2;
     g.box(CX - 18, 0, stepZ, CX + 18, s + 1, zRear - 2, m.plinthTrim);
@@ -577,7 +588,7 @@ function buildNorthHighReliefEscrowApse(g, m, glassSpecList, isHighDetail) {
 
   // Rear projecting escrow apse walls & deep arched Rear Escrow Portal (24 vox = 2.04m wide, 36 vox = 3.06m tall)
   g.box(CX - 22, GRADE, zRear + 2, CX + 22, FLOOR2 - 2, zWall + 2, m.wallMain);
-  g.clearBox(CX - 12, GRADE + 1, zRear, CX + 12, GRADE + 36, zWall + 6);
+  g.clearBox(CX - 12, GRADE, zRear, CX + 12, GRADE + 36, zWall + 6);
   g.box(CX - 15, GRADE + 1, zRear, CX - 13, GRADE + 37, zRear + 3, m.pilaster);
   g.box(CX + 13, GRADE + 1, zRear, CX + 15, GRADE + 37, zRear + 3, m.pilaster);
   g.box(CX - 16, GRADE + 37, zRear - 1, CX + 16, GRADE + 40, zRear + 4, m.cornice);
@@ -656,8 +667,10 @@ function buildLateralPavilions(g, m, glassSpecList, clothSpecList, isHighDetail)
       [FLOOR3 + 8, 22],
     ]) {
       g.clearBox(xWall - 6, wy, CZ - 12, xWall + 6, wy + wh, CZ + 12);
-      g.box(xWall + sx * 1, wy - 2, CZ - 14, xWall + sx * 4, wy - 1, CZ + 14, m.cornice);
-      g.box(xWall + sx * 1, wy + wh + 1, CZ - 14, xWall + sx * 4, wy + wh + 3, CZ + 14, m.cornice);
+      const sxIn = Math.min(xWall - sx * 2, xWall + sx * 4);
+      const sxOut = Math.max(xWall - sx * 2, xWall + sx * 4);
+      g.box(sxIn, wy - 2, CZ - 14, sxOut, wy - 1, CZ + 14, m.cornice);
+      g.box(sxIn, wy + wh + 1, CZ - 14, sxOut, wy + wh + 3, CZ + 14, m.cornice);
       if (isHighDetail) {
         g.box(xWall + sx * 1, wy, CZ - 1, xWall + sx * 2, wy + wh, CZ + 1, m.pilaster);
       }
@@ -698,7 +711,7 @@ function buildEmptyInteriorGalleriesAndStairs(g, m, isHighDetail) {
     const ang = (i + 0.5) * (Math.PI / 4);
     const colX = CX + Math.round(Math.cos(ang) * colR);
     const colZ = CZ + Math.round(Math.sin(ang) * colR);
-    g.box(colX - 2, GRADE + 1, colZ - 2, colX + 2, GRADE + 5, colZ + 2, m.quoinDark);
+    g.box(colX - 2, GRADE, colZ - 2, colX + 2, GRADE + 5, colZ + 2, m.quoinDark);
     g.box(colX - 1, GRADE + 6, colZ - 1, colX + 1, PLATE - 2, colZ + 1, m.pilaster);
     if (isHighDetail) {
       for (const capY of [FLOOR2 - 4, FLOOR3 - 4, PLATE - 4]) {
@@ -707,45 +720,65 @@ function buildEmptyInteriorGalleriesAndStairs(g, m, isHighDetail) {
     }
   }
 
-  // Empty 2nd-floor octagonal ring gallery deck & balustrade
-  fillOctagonRing(g, FLOOR2 - 2, FLOOR2 - 1, RX - 6, RZ - 6, R_DIAG - 8, 38, 36, 52, m.oakDark);
-  fillOctagonRing(g, FLOOR2, FLOOR2, RX - 6, RZ - 6, R_DIAG - 8, 38, 36, 52, m.oakPlank);
-  fillOctagonRing(g, FLOOR2 + 1, FLOOR2 + 9, 40, 38, 56, 36, 34, 50, m.oakDark);
-  if (isHighDetail) {
-    fillOctagonRing(g, FLOOR2 + 10, FLOOR2 + 11, 40, 38, 56, 36, 34, 50, m.gilt);
+  // Empty 2nd-floor octagonal ring gallery deck & balustrade (topY = FLOOR2 = 52 -> 4.42m)
+  fillOctagonRing(g, FLOOR2 - 2, FLOOR2 - 1, RX - 6, RZ - 6, R_DIAG - 8, 38, 36, 52, m.oakPlank);
+  fillOctagonRing(g, FLOOR2, FLOOR2 + 8, 40, 38, 56, 36, 34, 50, m.oakDark);
+
+  // Empty 3rd-floor octagonal ring gallery deck & balustrade (topY = FLOOR3 = 94 -> 7.99m)
+  fillOctagonRing(g, FLOOR3 - 2, FLOOR3 - 1, RX - 7, RZ - 7, R_DIAG - 9, 42, 40, 58, m.oakPlank);
+  fillOctagonRing(g, FLOOR3, FLOOR3 + 8, 44, 42, 62, 40, 38, 56, m.oakDark);
+
+  // Continuous LOD0/LOD1-walkable L-staircases (rise=2, run=4, width=12, even-aligned)
+  // 1F (topY=6) -> 2F (topY=52): West-North grand staircase (23 steps)
+  // Flight 1A: West gallery (x=42..53), South->North z=123..64 (15 steps, topY=8..36)
+  g.clearBox(40, FLOOR2 - 3, 44, 55, FLOOR3 - 4, 125);
+  for (let s = 0; s < 15; s += 1) {
+    const zHi = 123 - s * 4;
+    const zLo = zHi - 3;
+    const yTop = GRADE + 2 + s * 2;
+    const yBot = Math.max(GRADE - 2, yTop - 4);
+    g.clearBox(40, yTop, zLo, 55, FLOOR3 - 4, zHi);
+    g.box(42, yBot, zLo, 53, yTop - 1, zHi, m.oakPlank);
+  }
+  // NW mid-landing (x=42..55, z=46..63, topY=36)
+  g.clearBox(40, 36, 44, 55, FLOOR3 - 4, 63);
+  g.box(42, 33, 46, 55, 35, 63, m.oakPlank);
+  g.box(42, GRADE, 46, 43, 32, 47, m.oakDark);
+  // Flight 1B: North gallery (z=46..57), West->East x=56..87 (8 steps, topY=38..52)
+  g.clearBox(54, FLOOR2 - 3, 44, 87, FLOOR3 - 4, 59);
+  for (let s = 0; s < 8; s += 1) {
+    const xLo = 56 + s * 4;
+    const xHi = xLo + 3;
+    const yTop = 38 + s * 2;
+    const yBot = yTop - 4;
+    g.clearBox(xLo, yTop, 44, xHi, FLOOR3 - 4, 59);
+    g.box(xLo, yBot, 46, xHi, yTop - 1, 57, m.oakPlank);
   }
 
-  // Empty 3rd-floor octagonal ring gallery deck & balustrade
-  fillOctagonRing(g, FLOOR3 - 2, FLOOR3 - 1, RX - 7, RZ - 7, R_DIAG - 9, 42, 40, 58, m.oakDark);
-  fillOctagonRing(g, FLOOR3, FLOOR3, RX - 7, RZ - 7, R_DIAG - 9, 42, 40, 58, m.oakPlank);
-  fillOctagonRing(g, FLOOR3 + 1, FLOOR3 + 9, 44, 42, 62, 40, 38, 56, m.oakDark);
-  if (isHighDetail) {
-    fillOctagonRing(g, FLOOR3 + 10, FLOOR3 + 11, 44, 42, 62, 40, 38, 56, m.gilt);
+  // 2F (topY=52) -> 3F (topY=94): East-North grand staircase (21 steps)
+  // Flight 2A: East gallery (x=142..153), South->North z=115..64 (13 steps, topY=54..78)
+  g.clearBox(140, FLOOR3 - 3, 44, 155, 114, 117);
+  for (let s = 0; s < 13; s += 1) {
+    const zHi = 115 - s * 4;
+    const zLo = zHi - 3;
+    const yTop = FLOOR2 + 2 + s * 2;
+    const yBot = Math.max(FLOOR2 - 2, yTop - 4);
+    g.clearBox(140, yTop, zLo, 155, 114, zHi);
+    g.box(142, yBot, zLo, 153, yTop - 1, zHi, m.oakPlank);
   }
-
-  // Symmetrical NW & NE open architectural staircases (structural circulation only)
-  for (const sx of [-1, 1]) {
-    const x0 = sx < 0 ? CX - 56 : CX + 44;
-    const x1 = sx < 0 ? CX - 44 : CX + 56;
-    const steps1 = 23;
-    for (let i = 0; i < steps1; i += 1) {
-      const sy = GRADE + 1 + i * 2;
-      const sz = CZ - 12 - Math.round(i * 1.7);
-      g.clearBox(x0, sy + 2, sz - 2, x1, Math.min(FLOOR2 + 22, sy + 26), sz + 2);
-      g.box(x0, Math.max(GRADE, sy - 2), sz - 1, x1, sy, sz + 1, m.wallWarm);
-      g.box(x0, sy + 1, sz - 1, x1, sy + 1, sz + 1, m.oakPlank);
-    }
-
-    const ux0 = sx < 0 ? CX - 64 : CX + 52;
-    const ux1 = sx < 0 ? CX - 52 : CX + 64;
-    const steps2 = 21;
-    for (let i = 0; i < steps2; i += 1) {
-      const sy = FLOOR2 + 1 + i * 2;
-      const sz = CZ - 50 + Math.round(i * 1.7);
-      g.clearBox(ux0, sy + 2, sz - 2, ux1, Math.min(FLOOR3 + 20, sy + 24), sz + 2);
-      g.box(ux0, Math.max(FLOOR2, sy - 2), sz - 1, ux1, sy, sz + 1, m.oakDark);
-      g.box(ux0, sy + 1, sz - 1, ux1, sy + 1, sz + 1, m.oakPlank);
-    }
+  // NE mid-landing (x=140..153, z=46..63, topY=78)
+  g.clearBox(140, 78, 44, 155, 114, 63);
+  g.box(140, 75, 46, 153, 77, 63, m.oakPlank);
+  g.box(152, FLOOR2, 46, 153, 74, 47, m.oakDark);
+  // Flight 2B: North gallery (z=46..57), East->West x=139..108 (8 steps, topY=80..94)
+  g.clearBox(108, FLOOR3 - 3, 44, 139, PLATE - 1, 59);
+  for (let s = 0; s < 8; s += 1) {
+    const xHi = 139 - s * 4;
+    const xLo = xHi - 3;
+    const yTop = 80 + s * 2;
+    const yBot = yTop - 4;
+    g.clearBox(xLo, yTop, 44, xHi, PLATE - 1, 59);
+    g.box(xLo, yBot, 46, xHi, yTop - 1, 57, m.oakPlank);
   }
 }
 
@@ -765,9 +798,14 @@ function buildOctagonalDomeAndOculus(g, m, glassSpecList, isHighDetail) {
     const y0 = PLATE + dy;
     const y1 = Math.min(PLATE + domeH, y0 + yStep - 1);
 
-    const rxIn = Math.max(topR - 4, rx - 5);
-    const rzIn = Math.max(topR - 4, rz - 5);
-    const diagIn = Math.max(Math.round((topR - 4) * 1.41), diag - 7);
+    const nextT = Math.min(1, (dy + yStep) / domeH);
+    const nextCurve = Math.cos(nextT * Math.PI * 0.48);
+    const nextRx = Math.max(topR, Math.round((topR + (baseRx - topR) * Math.pow(nextCurve, 0.86)) / 6) * 6);
+    const nextRz = Math.max(topR, Math.round((topR + (baseRz - topR) * Math.pow(nextCurve, 0.86)) / 6) * 6);
+    const nextDiag = Math.round(((nextRx + nextRz) * 0.71) / 6) * 6;
+    const rxIn = Math.max(topR - 4, Math.min(rx - 5, nextRx - 2));
+    const rzIn = Math.max(topR - 4, Math.min(rz - 5, nextRz - 2));
+    const diagIn = Math.max(Math.round((topR - 4) * 1.41), Math.min(diag - 7, nextDiag - 3));
 
     const courseCol = dy % 12 === 0 ? m.verdigris : dy % 8 === 0 ? m.domeSub : m.domeMain;
     fillOctagonRing(g, y0, y1, rx, rz, diag, rxIn, rzIn, diagIn, courseCol);
@@ -975,7 +1013,8 @@ export function build(id = entryId, ctx = {}) {
   const kineticParts = Object.freeze([
     Object.freeze({
       node: 'auction_door_left',
-      mode: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([mX(CX - 18), mY(GRADE + 1), mZ(zWall - 1)]),
       amplitude: 0.45,
@@ -983,7 +1022,8 @@ export function build(id = entryId, ctx = {}) {
     }),
     Object.freeze({
       node: 'auction_door_right',
-      mode: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([mX(CX + 18), mY(GRADE + 1), mZ(zWall - 1)]),
       amplitude: -0.45,
@@ -991,7 +1031,7 @@ export function build(id = entryId, ctx = {}) {
     }),
     Object.freeze({
       node: 'auction_bell',
-      mode: 'pendulum',
+      mode: 'oscillate',
       axis: Object.freeze([1, 0, 0]),
       pivot: Object.freeze([mX(CX), mY(PLATE + 14), mZ(zWall + 12)]),
       amplitude: 0.32,

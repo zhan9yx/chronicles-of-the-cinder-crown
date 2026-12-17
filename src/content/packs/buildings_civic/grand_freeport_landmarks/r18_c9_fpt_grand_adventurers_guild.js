@@ -247,6 +247,14 @@ export const atomicSpec = Object.freeze({
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
+      id: 'guild_main_portal_door_control',
+      kind: 'control',
+      node: 'adventurers_guild_front_door',
+      socket: 'guild_main_portal_socket',
+      at: Object.freeze([r4((CX - MAIN_DOOR_HW - 1 - CX) * VS), r4((GRADE + 19) * VS), r4((PLAN_D - 12 - CZ) * VS)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
       id: 'guild_charter_plaque',
       kind: 'text',
       socket: 'guild_charter_plaque_socket',
@@ -394,8 +402,9 @@ function buildGranitePlinthAndTwinWingShell(g) {
   box(g, PLAN_A + 14, GRADE - 1, PLAN_C + 14, PLAN_B - 14, GRADE - 1, PLAN_C + 17, C.floorBorder);
   box(g, PLAN_A + 14, GRADE - 1, PLAN_D - 17, PLAN_B - 14, GRADE - 1, PLAN_D - 14, C.floorBorder);
 
-  // Interior Story 2 perimeter ship-oak overlook gallery around central double-height guild atrium
-  box(g, PLAN_A + 5, FLOOR2 - 2, PLAN_C + 5, PLAN_B - 5, FLOOR2 - 1, PLAN_D - 5, C.timberPlank);
+  // Interior Story 2 perimeter ship-oak overlook gallery around central double-height guild atrium (topY = FLOOR2 = 58)
+  clear(g, J_A + 4, FLOOR2, J_C + 4, J_B - 4, FLOOR2, J_D - 4);
+  box(g, J_A + 4, FLOOR2 - 2, J_C + 4, J_B - 4, FLOOR2 - 1, J_D - 4, C.timberPlank);
   clear(g, CX - 36, FLOOR2 - 3, CZ - 20, CX + 36, FLOOR2, CZ + 20);
   box(g, CX - 37, FLOOR2, CZ - 21, CX + 37, FLOOR2 + 1, CZ - 20, C.timberDark);
   box(g, CX - 37, FLOOR2, CZ + 20, CX + 37, FLOOR2 + 1, CZ + 21, C.timberDark);
@@ -405,10 +414,20 @@ function buildGranitePlinthAndTwinWingShell(g) {
   box(g, CX - 37, FLOOR2 + 7, CZ + 20, CX + 37, FLOOR2 + 8, CZ + 21, C.timberDark);
   box(g, CX - 37, FLOOR2 + 7, CZ - 21, CX - 36, FLOOR2 + 8, CZ + 21, C.timberDark);
   box(g, CX + 36, FLOOR2 + 7, CZ - 21, CX + 37, FLOOR2 + 8, CZ + 21, C.timberDark);
+  // Newel posts anchoring the atrium handrail to the curb
+  for (let bx = CX - 37; bx <= CX + 36; bx += 18) {
+    box(g, bx, FLOOR2 + 2, CZ - 21, bx + 1, FLOOR2 + 6, CZ - 20, C.timberDark);
+    box(g, bx, FLOOR2 + 2, CZ + 20, bx + 1, FLOOR2 + 6, CZ + 21, C.timberDark);
+  }
+  for (const bx of [CX - 37, CX + 36]) {
+    for (const bz of [CZ - 21, CZ - 1, CZ + 20]) {
+      box(g, bx, FLOOR2 + 2, bz, bx + 1, FLOOR2 + 6, bz + 1, C.timberDark);
+    }
+  }
 
-  // Heavy interior timber ceiling trusses at PLATE - 2
+  // Heavy interior timber ceiling trusses seated into jettied 2F walls at PLATE - 2
   for (let x = PLAN_A + 18; x <= PLAN_B - 18; x += 22) {
-    box(g, x - 1, PLATE - 3, PLAN_C + 5, x + 1, PLATE - 1, PLAN_D - 5, C.timberDark);
+    box(g, x - 1, PLATE - 3, J_C + 2, x + 1, PLATE - 1, J_D - 2, C.timberDark);
   }
 }
 
@@ -544,7 +563,7 @@ function buildGrandPorticoGableCrestAndNorthPortal(g, clothSpecs) {
       box(g, CX - hw + 1, y, pZ1 - 2, CX + hw - 1, y, pZ1 + 1, C.plasterMain);
     }
   }
-  box(g, CX - 1, PLATE + gH + 2, PLAN_D - 20, CX + 1, PLATE + gH + 4, pZ1 + 4, C.bronzeMid);
+  box(g, CX - 1, PLATE + gH, PLAN_D - 20, CX + 1, PLATE + gH + 4, pZ1 + 4, C.bronzeMid);
 
   // Open Arched Bell Niche carved cleanly in the front gable (`y = PLATE + 8 .. PLATE + 25`)
   clear(g, CX - 8, PLATE + 8, pZ1 - 10, CX + 8, PLATE + 24, pZ1 + 4);
@@ -888,6 +907,31 @@ export function build(id = entryId, ctx = {}) {
   buildTwinFlankingCornerTurrets(g, glassSpecs);
   buildGrandPorticoGableCrestAndNorthPortal(g, clothSpecs);
   buildFourFacadeWindowsAndWestChimney(g, glassSpecs);
+  // Continuous LOD0/LOD1-walkable L-staircase in NE quadrant (rise=2, run=4, width=12, 25 steps: 8 -> 58)
+  // Flight A: East gallery (x=152..163), South->North z=109..54 (14 steps, topY=10..36)
+  clear(g, 150, FLOOR2 - 3, 36, 165, PLATE - 4, 111);
+  for (let s = 0; s < 14; s += 1) {
+    const zHi = 109 - s * 4;
+    const zLo = zHi - 3;
+    const yTop = GRADE + 2 + s * 2;
+    const yBot = Math.max(GRADE - 2, yTop - 4);
+    clear(g, 150, yTop, zLo, 165, PLATE - 4, zHi);
+    box(g, 152, yBot, zLo, 163, yTop - 1, zHi, C.timberPlank);
+  }
+  // NE mid-landing (x=150..163, z=38..53, topY=36)
+  clear(g, 150, 36, 36, 165, PLATE - 4, 53);
+  box(g, 150, 33, 38, 163, 35, 53, C.timberPlank);
+  box(g, 162, GRADE, 38, 163, 32, 39, C.timberDark);
+  // Flight B: North wall (z=38..49), East->West x=149..106 (11 steps, topY=38..58)
+  clear(g, 106, FLOOR2 - 3, 36, 149, PLATE - 4, 51);
+  for (let s = 0; s < 11; s += 1) {
+    const xHi = 149 - s * 4;
+    const xLo = xHi - 3;
+    const yTop = 38 + s * 2;
+    const yBot = yTop - 4;
+    clear(g, xLo, yTop, 36, xHi, PLATE - 4, 51);
+    box(g, xLo, yBot, 38, xHi, yTop - 1, 49, C.timberPlank);
+  }
   buildSteepSlateRoofAndCompassCupola(g);
   buildKineticMechanisms(g);
 
@@ -924,7 +968,7 @@ export function build(id = entryId, ctx = {}) {
   const kineticParts = Object.freeze([
     Object.freeze({
       node: 'adventurers_guild_call_bell',
-      mode: 'pendulum',
+      mode: 'oscillate',
       axis: Object.freeze([1, 0, 0]),
       pivot: Object.freeze([mX(CX), mY(PLATE + 23), mZ(PLAN_D + 12)]),
       amplitude: 0.34,
@@ -932,7 +976,7 @@ export function build(id = entryId, ctx = {}) {
     }),
     Object.freeze({
       node: 'adventurers_guild_compass_vane',
-      mode: 'spin',
+      mode: 'rotate',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([mX(CX), mY(PLATE + 63), mZ(CZ)]),
       amplitude: 6.2832,
@@ -940,7 +984,8 @@ export function build(id = entryId, ctx = {}) {
     }),
     Object.freeze({
       node: 'adventurers_guild_front_door',
-      mode: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([mX(CX - MAIN_DOOR_HW - 1), mY(GRADE + 1), mZ(PLAN_D - 3)]),
       amplitude: 0.45,

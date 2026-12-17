@@ -243,6 +243,14 @@ export const atomicSpec = Object.freeze({
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
+      id: 'vault_armored_portal_control',
+      kind: 'control',
+      node: 'supply_vault_front_door',
+      socket: 'vault_main_portal_socket',
+      at: Object.freeze([r4((CX - MAIN_DOOR_HW - 2 - CX) * VS), r4((GRADE + 18) * VS), r4((PLAN_D - 12 - CZ) * VS)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
       id: 'vault_quartermaster_plaque',
       kind: 'text',
       socket: 'vault_plaque_socket',
@@ -833,6 +841,31 @@ export function build(id = entryId, ctx = {}) {
   buildCornerBastionsAndButtresses(g);
   buildFrontAndRearPorticos(g, clothSpecs);
   buildFourFacadeReliefAndWindows(g, glassSpecs);
+  // Continuous LOD0/LOD1-walkable L-staircase in NE quadrant (rise=2, run=4, width=12, 23 steps: 6 -> 52)
+  // Flight A: East wall (x=144..155), South->North z=115..52 (16 steps, topY=8..38)
+  clear(g, 142, FLOOR2 - 3, 34, 156, PLATE - 4, 117);
+  for (let s = 0; s < 16; s += 1) {
+    const zHi = 115 - s * 4;
+    const zLo = zHi - 3;
+    const yTop = GRADE + 2 + s * 2;
+    const yBot = Math.max(GRADE - 2, yTop - 4);
+    clear(g, 142, yTop, zLo, 156, PLATE - 4, zHi);
+    box(g, 144, yBot, zLo, 155, yTop - 1, zHi, C.timberPlank);
+  }
+  // NE corner mid-landing (x=142..155, z=36..51, topY=38)
+  clear(g, 142, 38, 34, 156, PLATE - 4, 51);
+  box(g, 142, 35, 36, 155, 37, 51, C.timberPlank);
+  box(g, 154, GRADE, 36, 155, 34, 37, C.timberDark);
+  // Flight B: North wall (z=36..47), East->West x=141..114 (7 steps, topY=40..52)
+  clear(g, 114, FLOOR2 - 3, 34, 141, PLATE - 4, 49);
+  for (let s = 0; s < 7; s += 1) {
+    const xHi = 141 - s * 4;
+    const xLo = xHi - 3;
+    const yTop = 40 + s * 2;
+    const yBot = yTop - 4;
+    clear(g, xLo, yTop, 34, xHi, PLATE - 4, 49);
+    box(g, xLo, yBot, 36, xHi, yTop - 1, 47, C.timberPlank);
+  }
   buildCopperCladRoofAndCupola(g, glassSpecs);
   buildKineticMechanisms(g);
 
@@ -869,7 +902,7 @@ export function build(id = entryId, ctx = {}) {
   const kineticParts = Object.freeze([
     Object.freeze({
       node: 'supply_vault_lock_wheel',
-      mode: 'spin',
+      mode: 'rotate',
       axis: Object.freeze([1, 0, 0]),
       pivot: Object.freeze([mX(CX - MAIN_DOOR_HW + 1), mY(GRADE + 18), mZ(PLAN_D - 13)]),
       amplitude: 6.2832,
@@ -877,7 +910,7 @@ export function build(id = entryId, ctx = {}) {
     }),
     Object.freeze({
       node: 'supply_vault_hoist_boom',
-      mode: 'pendulum',
+      mode: 'oscillate',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([mX(CX), mY(PLATE + 14), mZ(PLAN_D + 2)]),
       amplitude: 0.32,
@@ -885,7 +918,8 @@ export function build(id = entryId, ctx = {}) {
     }),
     Object.freeze({
       node: 'supply_vault_front_door',
-      mode: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([mX(CX - MAIN_DOOR_HW - 2), mY(GRADE + 1), mZ(PLAN_D - 3)]),
       amplitude: 0.45,

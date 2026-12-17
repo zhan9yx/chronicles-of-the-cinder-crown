@@ -372,19 +372,25 @@ export function build(id = entryId, ctx = {}) {
   fillOctagon(g, CX, CZ, 0, 3, R1 + 4, 0, plinthStone);
   fillOctagon(g, CX, CZ, 3, 5, R1 + 2, R1 - 4, birchTrim);
 
-  // Story 1 hollow white-stone octagon (gy = 2..FLOOR2) + flush birch floor deck
+  // Story 1 hollow white-stone octagon (gy = 2..FLOOR2) + flush birch floor deck (topY = 2 -> 0.25m)
   fillOctagon(g, CX, CZ, 2, FLOOR2, R1, R1 - 4, whiteLimestone);
-  fillOctagon(g, CX, CZ, 0, 2, R1 - 4, 0, birchFloor);
+  for (let x = CX - (R1 - 4); x <= CX + (R1 - 4); x += 1) {
+    const dx = x - CX;
+    for (let z = CZ - (R1 - 4); z <= CZ + (R1 - 4); z += 1) {
+      if (inOctagon(dx, z - CZ, R1 - 4)) {
+        g.clearBox(x, 2, z, x + 1, 3, z + 1);
+      }
+    }
+  }
+  fillOctagon(g, CX, CZ, 0, 1, R1 - 4, 0, birchFloor);
 
-  // Story 2 tapered hollow white-stone octagon (gy = FLOOR2..FLOOR3) + floor deck with open stair cutout
+  // Story 2 tapered hollow white-stone octagon (gy = FLOOR2..FLOOR3) + floor deck (topY = 34 -> 4.25m)
   fillOctagon(g, CX, CZ, FLOOR2, FLOOR3, R2, R2 - 4, whiteLimestone);
-  fillOctagon(g, CX, CZ, FLOOR2 - 2, FLOOR2, R2 - 3, 0, birchFloor);
-  g.clearBox(CX - 16, FLOOR2 - 2, CZ - 7, CX - 8, FLOOR2 + 1, CZ + 7);
+  fillOctagon(g, CX, CZ, FLOOR2 - 2, FLOOR2 - 1, R2 - 3, 0, birchFloor);
 
-  // Story 3 starlight council rotunda (gy = FLOOR3..PLATE) + floor deck with open stair cutout
+  // Story 3 starlight council rotunda (gy = FLOOR3..PLATE) + floor deck (topY = 64 -> 8.00m)
   fillOctagon(g, CX, CZ, FLOOR3, PLATE, R3, R3 - 3, whiteLimestone);
-  fillOctagon(g, CX, CZ, FLOOR3 - 2, FLOOR3, R3 - 2, 0, birchFloor);
-  g.clearBox(CX + 6, FLOOR3 - 2, CZ - 6, CX + 13, FLOOR3 + 1, CZ + 6);
+  fillOctagon(g, CX, CZ, FLOOR3 - 2, FLOOR3 - 1, R3 - 2, 0, birchFloor);
 
   // =========================================================================
   // 2. EIGHT SWEEPING INTERTWINED LIVING-ROOT BUTTRESS PIERS & CANOPY GALLERIES
@@ -450,8 +456,8 @@ export function build(id = entryId, ctx = {}) {
 
   // True hollowed unobstructed South grand doorway (2.50m x 3.25m) & portico walkway
   g.clearBox(CX - southHalf, 2, D - 7, CX + southHalf, 2 + SOUTH_DOOR_H, PORT_Z + 4);
-  // Flush white-stone ceremonial threshold step
-  g.box(CX - southHalf - 2, 0, D, CX + southHalf + 2, 2, PORT_Z + 5, birchTrim);
+  // Flush white-stone ceremonial threshold step (topY = 2 -> 0.25m)
+  g.box(CX - southHalf - 2, 0, D, CX + southHalf + 2, 1, PORT_Z + 5, birchTrim);
   // Carved council plaque above South arch lintel (matches text_council_plaque)
   g.box(CX - 8, 2 + SOUTH_DOOR_H + 1, D + 2, CX + 8, 2 + SOUTH_DOOR_H + 4, D + 4, goldLeaf);
 
@@ -460,7 +466,7 @@ export function build(id = entryId, ctx = {}) {
   g.box(CX - northHalf - 2, 0, C - 2, CX - northHalf, 2 + NORTH_DOOR_H + 2, C + 1, rootDark);
   g.box(CX + northHalf, 0, C - 2, CX + northHalf + 2, 2 + NORTH_DOOR_H + 2, C + 1, rootDark);
   g.box(CX - northHalf - 3, 2 + NORTH_DOOR_H, C - 2, CX + northHalf + 3, 2 + NORTH_DOOR_H + 3, C + 1, birchTrim);
-  g.box(CX - northHalf - 2, 0, C - 5, CX + northHalf + 2, 2, C - 1, birchTrim);
+  g.box(CX - northHalf - 2, 0, C - 5, CX + northHalf + 2, 1, C - 1, birchTrim);
 
   // Movable submesh 2: `rootwoven_spire_chime_bell` (bronze & gold elder council wind-chime bell in portico)
   // Static bronze suspension yoke at top of portico arch
@@ -601,6 +607,44 @@ export function build(id = entryId, ctx = {}) {
     tint: 0x8fd6c0,
     opacity: 0.42,
   }));
+
+  // Continuous LOD0/LOD1-walkable interior staircases (rise=2, run=2, width=8, even-aligned)
+  // 1F (topY=2) -> 2F (topY=34): straight flight along West rotunda (x=50..57, z=79..48, 16 steps)
+  g.clearBox(48, FLOOR2 - 2, 48, 59, FLOOR3 - 3, 81);
+  for (let s = 0; s < 16; s += 1) {
+    const zLo = 78 - s * 2;
+    const zHi = zLo + 1;
+    const yTop = 4 + s * 2;
+    const yBot = Math.max(0, yTop - 4);
+    g.clearBox(48, yTop, zLo, 59, Math.min(FLOOR3 - 3, yTop + 18), zHi);
+    g.box(50, yBot, zLo, 57, yTop - 1, zHi, birchFloor);
+  }
+
+  // 2F (topY=34) -> 3F (topY=64): L-stair in East-North rotunda (15 steps total)
+  // Flight 2A (East, x=64..71, z=75..58, 9 steps: 36..52)
+  g.clearBox(62, FLOOR3 - 2, 50, 73, PLATE - 2, 77);
+  for (let s = 0; s < 9; s += 1) {
+    const zLo = 74 - s * 2;
+    const zHi = zLo + 1;
+    const yTop = 36 + s * 2;
+    const yBot = Math.max(FLOOR2 - 2, yTop - 3);
+    g.clearBox(62, yTop, zLo, 73, Math.min(PLATE - 2, yTop + 18), zHi);
+    g.box(64, yBot, zLo, 71, yTop - 1, zHi, birchFloor);
+  }
+  // Mid-landing 2 (x=64..71, z=50..57, topY=52)
+  g.clearBox(62, 52, 48, 73, PLATE - 2, 59);
+  g.box(64, 50, 50, 71, 51, 57, birchFloor);
+  g.box(70, FLOOR2, 50, 71, 49, 51, rootDark);
+  // Flight 2B (North, z=50..57, x=63..52, 6 steps: 54..64)
+  g.clearBox(50, FLOOR3 - 2, 48, 63, PLATE - 2, 59);
+  for (let s = 0; s < 6; s += 1) {
+    const xLo = 62 - s * 2;
+    const xHi = xLo + 1;
+    const yTop = 54 + s * 2;
+    const yBot = yTop - 3;
+    g.clearBox(xLo, yTop, 48, xHi, Math.min(PLATE - 2, yTop + 18), 59);
+    g.box(xLo, yBot, 50, xHi, yTop - 1, 57, birchFloor);
+  }
 
   // Sylvan verdant & gold ceremonial council banners (`pin: 'top'`, numeric `tint`)
   const clothParts = Object.freeze([

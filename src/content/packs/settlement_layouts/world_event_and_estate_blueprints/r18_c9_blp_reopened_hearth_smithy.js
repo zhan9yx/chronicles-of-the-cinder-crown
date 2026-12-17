@@ -369,7 +369,7 @@ export function build(id = entryId, ctx = {}) {
   // =========================================================================
   // Heavy grounded fieldstone plinth under main hall (gy = 0..8) & stone apron under East forging shed (gy = 0..2)
   g.box(A - 2, 0, C - 2, B + 3, 8, D + 3, plinthBasalt);
-  g.box(B, 0, SHED_Z0 - 2, SHED_X1 + 2, 2, SHED_Z1 + 2, plinthBasalt);
+  g.box(B, 0, SHED_Z0 - 2, SHED_X1 + 2, 1, SHED_Z1 + 2, plinthBasalt);
 
   // Main 2-story heavy stone smithy shell (gy = 0..PLATE = 62)
   g.box(A, 0, C, B + 1, PLATE + 1, D + 1, rubbleStone);
@@ -392,12 +392,11 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // Carve genuinely hollow, pure empty 2-story smithy interior (zero baked anvils/bellows/weapon racks)
-  g.clearBox(A + 4, 2, C + 4, B - 3, FLOOR2 - 2, D - 3);
-  g.clearBox(A + 4, FLOOR2 + 1, C + 4, B - 3, PLATE - 2, D - 3);
-  // Story 1 flagstone floor (gy = 0..2) & Story 2 oak loft deck with NE stairwell opening
-  g.box(A + 4, 0, C + 4, B - 3, 2, D - 3, plinthBasalt);
-  g.box(A + 4, FLOOR2 - 2, C + 4, B - 3, FLOOR2 + 1, D - 3, oakPlank);
-  g.clearBox(B - 18, FLOOR2 - 2, C + 6, B - 6, FLOOR2 + 1, C + 20);
+  g.clearBox(A + 4, 2, C + 4, B - 3, FLOOR2 - 3, D - 3);
+  g.clearBox(A + 4, FLOOR2, C + 4, B - 3, PLATE - 2, D - 3);
+  // Story 1 flagstone floor (gy = 0..1, topY = 2 -> 0.20m) & Story 2 oak loft deck (gy = 32..33, topY = 34 -> 3.40m)
+  g.box(A + 4, 0, C + 4, B - 3, 1, D - 3, plinthBasalt);
+  g.box(A + 4, FLOOR2 - 2, C + 4, B - 3, FLOOR2 - 1, D - 3, oakPlank);
 
   // =========================================================================
   // 2. EAST HEAVY-TIMBER OPEN FORGING SHED WITH DIAGONAL KNEE BRACES
@@ -452,14 +451,14 @@ export function build(id = entryId, ctx = {}) {
   // Smithy signboard plaque above main doorway (matches text_smithy_plaque)
   g.box(MAIN_DOOR_CX - 8, 2 + MAIN_DOOR_H + 2, D + 2, MAIN_DOOR_CX + 8, 2 + MAIN_DOOR_H + 5, D + 3, oakDark);
   // Flush stone threshold step
-  g.box(MAIN_DOOR_CX - mainHalf - 2, 0, D + 1, MAIN_DOOR_CX + mainHalf + 2, 2, D + 5, plinthBasalt);
+  g.box(MAIN_DOOR_CX - mainHalf - 2, 0, D + 1, MAIN_DOOR_CX + mainHalf + 2, 1, D + 5, plinthBasalt);
 
   // North rear coal-yard portal (1.60m x 2.40m)
   g.clearBox(REAR_DOOR_CX - rearHalf, 2, C - 5, REAR_DOOR_CX + rearHalf, 2 + REAR_DOOR_H, C + 6);
   g.box(REAR_DOOR_CX - rearHalf - 2, 0, C - 2, REAR_DOOR_CX - rearHalf, 2 + REAR_DOOR_H + 2, C + 1, quoinAshlar);
   g.box(REAR_DOOR_CX + rearHalf, 0, C - 2, REAR_DOOR_CX + rearHalf + 2, 2 + REAR_DOOR_H + 2, C + 1, quoinAshlar);
   g.box(REAR_DOOR_CX - rearHalf - 3, 2 + REAR_DOOR_H, C - 2, REAR_DOOR_CX + rearHalf + 3, 2 + REAR_DOOR_H + 3, C + 1, quoinAshlar);
-  g.box(REAR_DOOR_CX - rearHalf - 2, 0, C - 5, REAR_DOOR_CX + rearHalf + 2, 2, C - 1, plinthBasalt);
+  g.box(REAR_DOOR_CX - rearHalf - 2, 0, C - 5, REAR_DOOR_CX + rearHalf + 2, 1, C - 1, plinthBasalt);
 
   // Wide unobstructed East archway connecting main forge hall to East open forging shed (2.20m x 2.60m)
   g.clearBox(B - 5, 2, 35, B + 5, 2 + MAIN_DOOR_H, 57);
@@ -601,6 +600,32 @@ export function build(id = entryId, ctx = {}) {
   // Re-assert chimney masonry & hollow flue shaft cleanly through the North slate roof slope
   g.box(CHIMNEY_CX - 6, PLATE, CHIMNEY_CZ - 5, CHIMNEY_CX + 7, CHIMNEY_TOP_Y, CHIMNEY_CZ + 6, rebuildBrick);
   g.clearBox(CHIMNEY_CX - 3, 10, CHIMNEY_CZ - 3, CHIMNEY_CX + 3, CHIMNEY_TOP_Y + 2, CHIMNEY_CZ + 3);
+
+  // Continuous LOD0/LOD1-walkable L-staircase (rise=2, run=4, width=10, 16 steps: 2 -> 34)
+  // Flight A: West wall (x=20..29), South->North z=63..40 (6 steps, topY=4..14)
+  g.clearBox(18, FLOOR2 - 2, 28, 31, PLATE - 3, 45);
+  for (let s = 0; s < 6; s += 1) {
+    const zHi = 63 - s * 4;
+    const zLo = zHi - 3;
+    const yTop = 4 + s * 2;
+    const yBot = Math.max(0, yTop - 4);
+    g.clearBox(18, yTop, zLo, 31, Math.min(PLATE - 3, yTop + 20), zHi);
+    g.box(20, yBot, zLo, 29, yTop - 1, zHi, oakPlank);
+  }
+  // Mid-landing clear of NW chimney hearth (x=20..31, z=30..39, topY=14)
+  g.clearBox(18, 14, 28, 31, PLATE - 3, 41);
+  g.box(20, 11, 30, 31, 13, 39, oakPlank);
+  g.box(20, 1, 30, 21, 10, 31, oakDark);
+  // Flight B: North-center (z=30..39), West->East x=32..71 (10 steps, topY=16..34)
+  g.clearBox(30, FLOOR2 - 2, 28, 71, PLATE - 3, 41);
+  for (let s = 0; s < 10; s += 1) {
+    const xLo = 32 + s * 4;
+    const xHi = xLo + 3;
+    const yTop = 16 + s * 2;
+    const yBot = yTop - 4;
+    g.clearBox(xLo, yTop, 28, xHi, Math.min(PLATE - 3, yTop + 20), 41);
+    g.box(xLo, yBot, 30, xHi, yTop - 1, 39, oakPlank);
+  }
 
   // Crimson reopening banners flanking front porch & East forging shed (`pin: 'top'`, numeric `tint`)
   const clothParts = Object.freeze([

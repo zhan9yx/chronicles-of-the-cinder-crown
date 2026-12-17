@@ -242,6 +242,14 @@ export const atomicSpec = Object.freeze({
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
+      id: 'granary_freight_portal_door_control',
+      kind: 'control',
+      node: 'timber_granary_front_door',
+      socket: 'granary_main_portal_socket',
+      at: Object.freeze([r4((CX - MAIN_DOOR_HW - 1 - CX) * VS), r4((GRADE + 16) * VS), r4((PLAN_D - 11 - CZ) * VS)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
       id: 'granary_tally_board_plaque',
       kind: 'text',
       socket: 'granary_tally_plaque_socket',
@@ -512,9 +520,9 @@ function buildFourFacadeLouversAndWindows(g, glassSpecs) {
     // Timber frame & projecting rain hood
     box(g, wx - wHalf - 2, wy - 2, wz + (dirZ > 0 ? -1 : -2), wx + wHalf + 2, wy - 1, wz + (dirZ > 0 ? 2 : 1), C.pineDark);
     box(g, wx - wHalf - 2, wy + hTotal + 1, wz + (dirZ > 0 ? -1 : -3), wx + wHalf + 2, wy + hTotal + 3, wz + (dirZ > 0 ? 3 : 1), C.pineDark);
-    // Horizontal angled ventilation louver slats
+    // Horizontal angled ventilation louver slats anchored into flanking jambs
     for (let ly = wy + 2; ly <= wy + hTotal - 2; ly += 3) {
-      box(g, wx - wHalf + 1, ly, wz, wx + wHalf - 1, ly, wz, C.pineMid);
+      box(g, wx - wHalf - 1, ly, wz, wx + wHalf + 1, ly, wz, C.pineMid);
     }
     if (addGlass) {
       glassSpecs.push({
@@ -537,7 +545,7 @@ function buildFourFacadeLouversAndWindows(g, glassSpecs) {
     box(g, wx + (dirX > 0 ? -1 : -2), wy - 2, wz - wHalf - 2, wx + (dirX > 0 ? 2 : 1), wy - 1, wz + wHalf + 2, C.pineDark);
     box(g, wx + (dirX > 0 ? -1 : -3), wy + hTotal + 1, wz - wHalf - 2, wx + (dirX > 0 ? 3 : 1), wy + hTotal + 3, wz + wHalf + 2, C.pineDark);
     for (let ly = wy + 2; ly <= wy + hTotal - 2; ly += 3) {
-      box(g, wx, ly, wz - wHalf + 1, wx, ly, wz + wHalf - 1, C.pineMid);
+      box(g, wx, ly, wz - wHalf - 1, wx, ly, wz + wHalf + 1, C.pineMid);
     }
     if (addGlass) {
       glassSpecs.push({
@@ -812,6 +820,31 @@ export function build(id = entryId, ctx = {}) {
   buildRodentProofStonePlinthAndShell(g, clothSpecs);
   buildRebracedExternalTimberTrusses(g);
   buildFourFacadeLouversAndWindows(g, glassSpecs);
+  // Continuous LOD0/LOD1-walkable L-staircase in NE quadrant (rise=2, run=4, width=12, 21 steps: 8 -> 50)
+  // Flight A: East wall (x=130..141), South->North z=87..44 (11 steps, topY=10..30)
+  clear(g, 128, FLOOR2 - 3, 26, 143, PLATE - 4, 89);
+  for (let s = 0; s < 11; s += 1) {
+    const zHi = 87 - s * 4;
+    const zLo = zHi - 3;
+    const yTop = GRADE + 2 + s * 2;
+    const yBot = Math.max(GRADE - 2, yTop - 4);
+    clear(g, 128, yTop, zLo, 143, PLATE - 4, zHi);
+    box(g, 130, yBot, zLo, 141, yTop - 1, zHi, C.floorPlank);
+  }
+  // NE corner mid-landing (x=128..141, z=28..43, topY=30)
+  clear(g, 128, 30, 26, 143, PLATE - 4, 43);
+  box(g, 128, 27, 28, 141, 29, 43, C.floorPlank);
+  box(g, 140, GRADE, 28, 141, 26, 29, C.pineDark);
+  // Flight B: North wall (z=28..39), East->West x=127..88 (10 steps, topY=32..50)
+  clear(g, 88, FLOOR2 - 3, 26, 127, PLATE - 4, 41);
+  for (let s = 0; s < 10; s += 1) {
+    const xHi = 127 - s * 4;
+    const xLo = xHi - 3;
+    const yTop = 32 + s * 2;
+    const yBot = yTop - 4;
+    clear(g, xLo, yTop, 26, xHi, PLATE - 4, 41);
+    box(g, xLo, yBot, 28, xHi, yTop - 1, 39, C.floorPlank);
+  }
   buildSteepShingleRoofAndRidgeMonitor(g);
   buildKineticMechanisms(g);
 
@@ -848,7 +881,7 @@ export function build(id = entryId, ctx = {}) {
   const kineticParts = Object.freeze([
     Object.freeze({
       node: 'timber_granary_hoist_arm',
-      mode: 'pendulum',
+      mode: 'oscillate',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([mX(CX), mY(PLATE + 16), mZ(PLAN_D + 2)]),
       amplitude: 0.28,
@@ -856,7 +889,8 @@ export function build(id = entryId, ctx = {}) {
     }),
     Object.freeze({
       node: 'timber_granary_ridge_vent',
-      mode: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
       axis: Object.freeze([1, 0, 0]),
       pivot: Object.freeze([mX(CX), mY(PLATE + 47), mZ(CZ + 7)]),
       amplitude: 0.35,
@@ -864,7 +898,8 @@ export function build(id = entryId, ctx = {}) {
     }),
     Object.freeze({
       node: 'timber_granary_front_door',
-      mode: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([mX(CX - MAIN_DOOR_HW - 1), mY(GRADE + 1), mZ(PLAN_D - 3)]),
       amplitude: 0.45,

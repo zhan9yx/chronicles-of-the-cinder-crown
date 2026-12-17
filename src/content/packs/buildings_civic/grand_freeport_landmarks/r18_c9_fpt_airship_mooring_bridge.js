@@ -436,9 +436,9 @@ export function build(id = entryId, ctx = {}) {
   // =========================================================================
   const SKY_Z0 = 24;
   const SKY_Z1 = 86;
-  // Continuous riveted iron floor girder & teak concourse deck across both piers and central span
-  g.box(WEST_X0 - 1, FLOOR2 - 1, SKY_Z0 - 1, EAST_X1 + 1, FLOOR2 + 1, SKY_Z1 + 1, PAL.ironDark);
-  g.box(WEST_X0 + 2, FLOOR2, SKY_Z0 + 2, EAST_X1 - 2, FLOOR2 + 1, SKY_Z1 - 2, PAL.teakDeck);
+  // Continuous riveted iron floor girder & teak concourse deck (topY = FLOOR2 = 34 -> 4.08m)
+  g.box(WEST_X0 - 1, FLOOR2 - 2, SKY_Z0 - 1, EAST_X1 + 1, FLOOR2 - 1, SKY_Z1 + 1, PAL.ironDark);
+  g.box(WEST_X0 + 2, FLOOR2 - 1, SKY_Z0 + 2, EAST_X1 - 2, FLOOR2 - 1, SKY_Z1 - 2, PAL.teakDeck);
 
   // Twin pier stone walls continuing up through Story 2
   for (const [px0, px1] of [[WEST_X0, WEST_X1], [EAST_X0, EAST_X1]]) {
@@ -461,21 +461,21 @@ export function build(id = entryId, ctx = {}) {
     g.box(gx - 1, FLOOR2 + 8, SKY_Z1, gx + 1, FLOOR2 + 10, SKY_Z1 + 1, PAL.brassGold);
   }
   // Clear full continuous Story 2 passenger concourse interior from West pier to East pier
-  g.clearBox(WEST_X0 + T + 1, FLOOR2 + 2, SKY_Z0 + T + 1, EAST_X1 - T - 1, FLOOR3 - 1, SKY_Z1 - T - 1);
+  g.clearBox(WEST_X0 + T + 1, FLOOR2, SKY_Z0 + T + 1, EAST_X1 - T - 1, FLOOR3 - 1, SKY_Z1 - T - 1);
 
   // =========================================================================
   // 4. STORY 3 SKY-MOORING BOARDING DECK, CANTILEVERED JETTY & TWIN TURRETS
   // =========================================================================
-  // Heavy iron deck girder & teak boarding deck at FLOOR3 (y = 63..65)
-  g.box(WEST_X0 - 1, FLOOR3 - 1, SKY_Z0 - 1, EAST_X1 + 1, FLOOR3 + 1, SKY_Z1 + 1, PAL.ironDark);
-  g.box(WEST_X0 + 2, FLOOR3, SKY_Z0 + 2, EAST_X1 - 2, FLOOR3 + 1, SKY_Z1 - 2, PAL.teakDeck);
+  // Heavy iron deck girder & teak boarding deck at FLOOR3 (topY = 64 -> 7.68m)
+  g.box(WEST_X0 - 1, FLOOR3 - 2, SKY_Z0 - 1, EAST_X1 + 1, FLOOR3 - 1, SKY_Z1 + 1, PAL.ironDark);
+  g.box(WEST_X0 + 2, FLOOR3 - 1, SKY_Z0 + 2, EAST_X1 - 2, FLOOR3 - 1, SKY_Z1 - 2, PAL.teakDeck);
 
   // Cantilevered South Airship Boarding Jetty (gx = 46..94, gz = SKY_Z1..106)
   const JETTY_X0 = 46;
   const JETTY_X1 = 94;
   const JETTY_Z1 = 105;
-  g.box(JETTY_X0, FLOOR3 - 1, SKY_Z1, JETTY_X1, FLOOR3, JETTY_Z1, PAL.ironDark);
-  g.box(JETTY_X0 + 1, FLOOR3, SKY_Z1, JETTY_X1 - 1, FLOOR3 + 1, JETTY_Z1 - 1, PAL.teakDeck);
+  g.box(JETTY_X0, FLOOR3 - 2, SKY_Z1, JETTY_X1, FLOOR3 - 1, JETTY_Z1, PAL.ironDark);
+  g.box(JETTY_X0 + 1, FLOOR3 - 1, SKY_Z1, JETTY_X1 - 1, FLOOR3 - 1, JETTY_Z1 - 1, PAL.teakDeck);
   // Diagonal riveted iron cantilever struts under boarding jetty
   for (const jx of [JETTY_X0 + 3, MID - 12, MID + 12, JETTY_X1 - 3]) {
     g.box(jx - 1, FLOOR3 - 10, SKY_Z1, jx + 1, FLOOR3 - 1, SKY_Z1 + 5, PAL.ironDark);
@@ -485,19 +485,19 @@ export function build(id = entryId, ctx = {}) {
   g.box(JETTY_X0, FLOOR3 + 7, SKY_Z1, JETTY_X0 + 1, FLOOR3 + 8, JETTY_Z1, PAL.brassGold);
   g.box(JETTY_X1 - 1, FLOOR3 + 7, SKY_Z1, JETTY_X1, FLOOR3 + 8, JETTY_Z1, PAL.brassGold);
   for (let gz = SKY_Z1 + 2; gz <= JETTY_Z1; gz += 5) {
-    g.box(JETTY_X0, FLOOR3 + 1, gz, JETTY_X0 + 1, FLOOR3 + 7, gz + 1, PAL.ironDark);
-    g.box(JETTY_X1 - 1, FLOOR3 + 1, gz, JETTY_X1, FLOOR3 + 7, gz + 1, PAL.ironDark);
+    g.box(JETTY_X0, FLOOR3, gz, JETTY_X0 + 1, FLOOR3 + 7, gz + 1, PAL.ironDark);
+    g.box(JETTY_X1 - 1, FLOOR3, gz, JETTY_X1, FLOOR3 + 7, gz + 1, PAL.ironDark);
   }
 
-  // Twin Stone-and-Bronze Bridgehead Turrets (Story 3: y = FLOOR3+1..PLATE, capped with verdigris domes)
+  // Twin Stone-and-Bronze Bridgehead Turrets (Story 3: y = FLOOR3..PLATE, capped with verdigris domes)
   const TUR_Z0 = 32;
   const TUR_Z1 = 78;
   for (const [tx0, tx1] of [[WEST_X0 + 2, WEST_X1 - 2], [EAST_X0 + 2, EAST_X1 - 2]]) {
-    g.box(tx0, FLOOR3 + 1, TUR_Z0, tx1, PLATE, TUR_Z0 + T, harborStoneBand);
-    g.box(tx0, FLOOR3 + 1, TUR_Z1 - T, tx1, PLATE, TUR_Z1, harborStoneBand);
-    g.box(tx0, FLOOR3 + 1, TUR_Z0, tx0 + T, PLATE, TUR_Z1, harborStoneBand);
-    g.box(tx1 - T, FLOOR3 + 1, TUR_Z0, tx1, PLATE, TUR_Z1, harborStoneBand);
-    g.clearBox(tx0 + T + 1, FLOOR3 + 2, TUR_Z0 + T + 1, tx1 - T - 1, PLATE - 1, TUR_Z1 - T - 1);
+    g.box(tx0, FLOOR3, TUR_Z0, tx1, PLATE, TUR_Z0 + T, harborStoneBand);
+    g.box(tx0, FLOOR3, TUR_Z1 - T, tx1, PLATE, TUR_Z1, harborStoneBand);
+    g.box(tx0, FLOOR3, TUR_Z0, tx0 + T, PLATE, TUR_Z1, harborStoneBand);
+    g.box(tx1 - T, FLOOR3, TUR_Z0, tx1, PLATE, TUR_Z1, harborStoneBand);
+    g.clearBox(tx0 + T + 1, FLOOR3, TUR_Z0 + T + 1, tx1 - T - 1, PLATE - 1, TUR_Z1 - T - 1);
     // Brass cornice band at PLATE
     g.box(tx0 - 1, PLATE - 1, TUR_Z0 - 1, tx1 + 1, PLATE + 1, TUR_Z1 + 1, PAL.ironDark);
     g.box(tx0 - 1, PLATE + 1, TUR_Z0 - 1, tx1 + 1, PLATE + 2, TUR_Z1 + 1, PAL.brassGold);
@@ -515,19 +515,22 @@ export function build(id = entryId, ctx = {}) {
   // Central Level 3 Overhead Iron Gantry Archway Canopy connecting the two turrets (y = FLOOR3+1..PLATE)
   g.box(WEST_X1 - 2, PLATE - 4, SKY_Z0 + 6, EAST_X0 + 2, PLATE, SKY_Z1 - 6, PAL.ironDark);
   g.box(WEST_X1 - 2, PLATE, SKY_Z0 + 8, EAST_X0 + 2, PLATE + 2, SKY_Z1 - 8, PAL.verdigrisDome);
-  // Central South boarding portal arch framing (y = FLOOR3+1..PLATE-4)
-  g.box(WEST_X1 - 2, FLOOR3 + 1, SKY_Z1 - 6, MID - 11, PLATE - 4, SKY_Z1 - 4, PAL.ironMid);
-  g.box(MID + 11, FLOOR3 + 1, SKY_Z1 - 6, EAST_X0 + 2, PLATE - 4, SKY_Z1 - 4, PAL.ironMid);
+  // Central South boarding portal arch framing (y = FLOOR3..PLATE-4)
+  g.box(WEST_X1 - 2, FLOOR3, SKY_Z1 - 6, MID - 11, PLATE - 4, SKY_Z1 - 4, PAL.ironMid);
+  g.box(MID + 11, FLOOR3, SKY_Z1 - 6, EAST_X0 + 2, PLATE - 4, SKY_Z1 - 4, PAL.ironMid);
   // Ensure upper boarding concourse portal (2.40m x 2.88m) is 100% clear
-  g.clearBox(MID - 10, FLOOR3 + 1, SKY_Z1 - 10, MID + 10, FLOOR3 + BOARD_H_CELLS, SKY_Z1 + 2);
+  g.clearBox(MID - 10, FLOOR3, SKY_Z1 - 10, MID + 10, FLOOR3 + BOARD_H_CELLS, SKY_Z1 + 2);
+  // Connect both 3F bridgehead turrets to the central 3F boarding concourse deck
+  g.clearBox(WEST_X1 - 7, FLOOR3, 48, WEST_X1 - 1, FLOOR3 + 22, 62);
+  g.clearBox(EAST_X0 + 1, FLOOR3, 48, EAST_X0 + 7, FLOOR3 + 22, 62);
 
   // =========================================================================
   // 5. REAL NAMED MOVABLE SUBMESHES (100% BOUND TO object3D & kineticParts)
   // =========================================================================
   // (A) `airship_bridge_mooring_winch` — Heavy brass & iron mooring cable winch drum on 3F South jetty
   // Centered at (gx = MID = 70, gy = 70, gz = 99)
-  g.box(MID - 6, 65, 97, MID - 4, 73, 101, PAL.ironDark, WINCH_NODE); // West winch pedestal
-  g.box(MID + 4, 65, 97, MID + 6, 73, 101, PAL.ironDark, WINCH_NODE); // East winch pedestal
+  g.box(MID - 6, FLOOR3, 97, MID - 4, 73, 101, PAL.ironDark, WINCH_NODE); // West winch pedestal
+  g.box(MID + 4, FLOOR3, 97, MID + 6, 73, 101, PAL.ironDark, WINCH_NODE); // East winch pedestal
   g.box(MID - 5, 68, 98, MID + 5, 72, 100, PAL.brassGold, WINCH_NODE); // Central grooved brass cable drum
   g.box(MID - 7, 67, 98, MID - 6, 73, 100, PAL.brassGold, WINCH_NODE); // West spoked handwheel
   g.box(MID + 6, 67, 98, MID + 7, 73, 100, PAL.brassGold, WINCH_NODE); // East spoked handwheel
@@ -578,6 +581,28 @@ export function build(id = entryId, ctx = {}) {
   // East outer elevation (Story 1 & Story 2)
   carveNauticalWindowEW(g, EAST_X1, 12, 24, 55, 5, PAL.ironDark, PAL.brassGold);
   carveNauticalWindowEW(g, EAST_X1, 44, 54, 55, 5, PAL.ironDark, PAL.brassGold);
+
+  // Continuous LOD0/LOD1-walkable pier staircases (rise=2, run=2, width=10, even-aligned)
+  // 1F (topY=2) -> 2F (topY=34): West pier straight flight (x=20..29, z=75..44, 16 steps)
+  g.clearBox(18, FLOOR2 - 2, 44, 31, FLOOR3 - 3, 77);
+  for (let s = 0; s < 16; s += 1) {
+    const zLo = 74 - s * 2;
+    const zHi = zLo + 1;
+    const yTop = 4 + s * 2;
+    const yBot = Math.max(0, yTop - 4);
+    g.clearBox(18, yTop, zLo, 31, Math.min(FLOOR3 - 3, yTop + 18), zHi);
+    g.box(20, yBot, zLo, 29, yTop - 1, zHi, PAL.teakDeck);
+  }
+  // 2F (topY=34) -> 3F (topY=64): East pier straight flight (x=108..117, z=71..42, 15 steps)
+  g.clearBox(106, FLOOR3 - 2, 42, 119, PLATE - 2, 73);
+  for (let s = 0; s < 15; s += 1) {
+    const zLo = 70 - s * 2;
+    const zHi = zLo + 1;
+    const yTop = 36 + s * 2;
+    const yBot = Math.max(FLOOR2 - 2, yTop - 4);
+    g.clearBox(106, yTop, zLo, 119, Math.min(PLATE - 2, yTop + 18), zHi);
+    g.box(108, yBot, zLo, 117, yTop - 1, zHi, PAL.teakDeck);
+  }
 
   // =========================================================================
   // 7. COMPLIANT GLASS PANES, WIND PENNANTS & KINETIC PARTS

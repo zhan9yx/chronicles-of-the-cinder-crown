@@ -408,10 +408,10 @@ export function build(id = entryId, ctx = {}) {
     g.box(B - 3, y, D - 3, B + 1, y + 3, D + 1, quoinAshlar);
   }
 
-  // Heavy lacquered cedar belt-course & 2nd-floor timber loft deck
+  // Heavy lacquered cedar belt-course & 2nd-floor timber loft deck (topY = FLOOR2 = 34 -> 3.40m)
   g.box(A - 1, FLOOR2 - 1, C - 1, B + 1, FLOOR2 + 1, D + 1, PAL.cedarDark);
-  g.clearBox(A + T + 1, 2, C + T + 1, B - T - 1, FLOOR2 - 1, D - T - 1);
-  g.box(A + T, FLOOR2 - 1, C + T, B - T, FLOOR2, D - T, PAL.loftPlank);
+  g.clearBox(A + T + 1, 2, C + T + 1, B - T - 1, FLOOR2 - 3, D - T - 1);
+  g.box(A + T, FLOOR2 - 2, C + T, B - T, FLOOR2 - 1, D - T, PAL.loftPlank);
 
   // Second story stucco perimeter walls (y = FLOOR2+1..PLATE)
   g.box(A, FLOOR2 + 1, C, B, PLATE, C + T, stuccoBand);
@@ -419,7 +419,7 @@ export function build(id = entryId, ctx = {}) {
   g.box(A, FLOOR2 + 1, C, A + T, PLATE, D, stuccoBand);
   g.box(B - T, FLOOR2 + 1, C, B, PLATE, D, stuccoBand);
   // Pure empty walkable 2nd-floor loft interior
-  g.clearBox(A + T + 1, FLOOR2 + 1, C + T + 1, B - T - 1, PLATE + 10, D - T - 1);
+  g.clearBox(A + T + 1, FLOOR2, C + T + 1, B - T - 1, PLATE + 10, D - T - 1);
 
   // Lacquered cedar timber framing & gilded frieze trim on 2nd story
   g.box(A - 1, PLATE - 1, C - 1, B + 1, PLATE + 1, C + 2, PAL.cedarDark);
@@ -457,8 +457,8 @@ export function build(id = entryId, ctx = {}) {
   const BAL_X0 = 36;
   const BAL_X1 = 104;
   const BAL_Z1 = D + 13; // 111
-  // Balcony timber deck slab (y = FLOOR2-1..FLOOR2)
-  g.box(BAL_X0, FLOOR2 - 1, D, BAL_X1, FLOOR2, BAL_Z1, PAL.cedarMid);
+  // Balcony timber deck slab (y = FLOOR2-2..FLOOR2-1, topY = 34)
+  g.box(BAL_X0, FLOOR2 - 2, D, BAL_X1, FLOOR2 - 1, BAL_Z1, PAL.cedarMid);
   // Diagonal carved timber corbel brackets underneath balcony
   for (const bx of [BAL_X0 + 2, BAL_X0 + 18, MID - 14, MID + 14, BAL_X1 - 18, BAL_X1 - 2]) {
     g.box(bx - 1, FLOOR2 - 7, D, bx + 1, FLOOR2 - 1, D + 4, PAL.cedarDark);
@@ -469,11 +469,11 @@ export function build(id = entryId, ctx = {}) {
   g.box(BAL_X0, FLOOR2 + 9, D, BAL_X0 + 1, FLOOR2 + 10, BAL_Z1, PAL.cedarDark);
   g.box(BAL_X1 - 1, FLOOR2 + 9, D, BAL_X1, FLOOR2 + 10, BAL_Z1, PAL.cedarDark);
   for (let gx = BAL_X0; gx <= BAL_X1; gx += 6) {
-    g.box(gx, FLOOR2 + 1, BAL_Z1 - 1, gx + 1, FLOOR2 + 9, BAL_Z1, PAL.cedarLight);
+    g.box(gx, FLOOR2, BAL_Z1 - 1, gx + 1, FLOOR2 + 9, BAL_Z1, PAL.cedarLight);
   }
   // Side pulley guide posts supporting the cantilevered overhead drying rack
-  g.box(BAL_X0 + 8, FLOOR2 + 1, BAL_Z1 - 2, BAL_X0 + 10, PLATE - 2, BAL_Z1, PAL.cedarDark);
-  g.box(BAL_X1 - 10, FLOOR2 + 1, BAL_Z1 - 2, BAL_X1 - 8, PLATE - 2, BAL_Z1, PAL.cedarDark);
+  g.box(BAL_X0 + 8, FLOOR2, BAL_Z1 - 2, BAL_X0 + 10, PLATE - 2, BAL_Z1, PAL.cedarDark);
+  g.box(BAL_X1 - 10, FLOOR2, BAL_Z1 - 2, BAL_X1 - 8, PLATE - 2, BAL_Z1, PAL.cedarDark);
 
   // =========================================================================
   // 5. GLAZED-TILE PITCHED ROOF WITH UPTURNED EAVES & STEAM BOILER CHIMNEY
@@ -562,7 +562,7 @@ export function build(id = entryId, ctx = {}) {
   g.box(rearX0 - 3, 2 + REAR_DOOR_H_CELLS, C - 2, rearX1 + 3, 5 + REAR_DOOR_H_CELLS, C + 2, PAL.cedarDark);
 
   // 2F Balcony Doorway opening from upper drying loft onto South balcony
-  g.clearBox(MID - 6, FLOOR2 + 1, D - 4, MID + 6, FLOOR2 + 22, D + 4);
+  g.clearBox(MID - 6, FLOOR2, D - 4, MID + 6, FLOOR2 + 22, D + 4);
   g.box(MID - 8, FLOOR2 + 1, D - 1, MID - 7, FLOOR2 + 23, D + 1, PAL.cedarDark);
   g.box(MID + 7, FLOOR2 + 1, D - 1, MID + 8, FLOOR2 + 23, D + 1, PAL.cedarDark);
   g.box(MID - 8, FLOOR2 + 22, D - 1, MID + 8, FLOOR2 + 24, D + 2, PAL.cedarDark);
@@ -587,6 +587,32 @@ export function build(id = entryId, ctx = {}) {
   // East facade (ground & 2F, clear of NE chimney stack)
   carveArchedWindowEW(g, B, 12, 24, 72, 6, PAL.cedarDark, PAL.quoinStone);
   carveArchedWindowEW(g, B, 42, 54, 72, 6, PAL.cedarDark, PAL.cedarMid);
+
+  // Continuous LOD0/LOD1-walkable L-staircase (rise=2, run=4, width=10, 16 steps: 2 -> 34)
+  // Flight A: West wall (x=22..31), South->North z=81..50 (8 steps, topY=4..18)
+  g.clearBox(20, FLOOR2 - 2, 38, 33, PLATE - 2, 83);
+  for (let s = 0; s < 8; s += 1) {
+    const zHi = 81 - s * 4;
+    const zLo = zHi - 3;
+    const yTop = 4 + s * 2;
+    const yBot = Math.max(0, yTop - 4);
+    g.clearBox(20, yTop, zLo, 33, Math.min(PLATE - 2, yTop + 20), zHi);
+    g.box(22, yBot, zLo, 31, yTop - 1, zHi, PAL.loftPlank);
+  }
+  // NW mid-landing (x=22..33, z=40..49, topY=18)
+  g.clearBox(20, 18, 38, 33, PLATE - 2, 51);
+  g.box(22, 15, 40, 33, 17, 49, PAL.loftPlank);
+  g.box(22, 1, 40, 23, 14, 41, PAL.cedarDark);
+  // Flight B: North wall (z=40..49), West->East x=34..65 (8 steps, topY=20..34)
+  g.clearBox(32, FLOOR2 - 2, 38, 65, PLATE - 2, 51);
+  for (let s = 0; s < 8; s += 1) {
+    const xLo = 34 + s * 4;
+    const xHi = xLo + 3;
+    const yTop = 20 + s * 2;
+    const yBot = yTop - 4;
+    g.clearBox(xLo, yTop, 38, xHi, Math.min(PLATE - 2, yTop + 20), 51);
+    g.box(xLo, yBot, 40, xHi, yTop - 1, 49, PAL.loftPlank);
+  }
 
   // =========================================================================
   // 8. COMPLIANT GLASS PANES, DYED SILK CLOTH PARTS & KINETIC PARTS
@@ -662,7 +688,8 @@ export function build(id = entryId, ctx = {}) {
   const kineticParts = Object.freeze([
     Object.freeze({
       node: RACK_NODE,
-      mode: 'translate',
+      mode: 'actuator',
+      travel: 'slide',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([RACK_PIVOT_X, RACK_PIVOT_Y, RACK_PIVOT_Z]),
       amplitude: 0.55,
