@@ -43,6 +43,22 @@ const forageKeys = new Set(['sip', 'peck', 'root']);
 const postureKeys = new Set(['crouch', 'sit', 'lie_down']);
 const rigidContactEnforceKeys = new Set(['sip', 'peck', 'sit', 'lie_down']);
 const travellingClips = new Set(['walk', 'run', 'backstep', 'prowl', 'trot', 'gallop']);
+const compositeChains = new Set(['legs', 'hind_legs', 'arms', 'ears', 'wings']);
+const compositeMemberKeys = Object.freeze({
+  ears: Object.freeze(['ear_L', 'ear_R']),
+  arms: Object.freeze(['arm_L', 'arm_R']),
+  wings: Object.freeze(['wing_L', 'wing_R']),
+  hind_legs: Object.freeze(['leg_BL', 'leg_BR', 'leg_L', 'leg_R']),
+  legs: Object.freeze(['leg_L', 'leg_R', 'leg_FL', 'leg_FR', 'leg_BL', 'leg_BR']),
+});
+const bilateralPairs = Object.freeze([
+  Object.freeze(['ear_L', 'ear_R', 'ears', false]),
+  Object.freeze(['arm_L', 'arm_R', 'arms', false]),
+  Object.freeze(['wing_L', 'wing_R', 'wings', false]),
+  Object.freeze(['leg_L', 'leg_R', 'legs', true]),
+  Object.freeze(['leg_FL', 'leg_FR', 'legs', false]),
+  Object.freeze(['leg_BL', 'leg_BR', 'legs', true]),
+]);
 const hardWithdrawReasons = new Set([
   'missing_equipment',
   'disallowed_equipment',
@@ -168,6 +184,47 @@ function hasDangerousOwnKey(obj) {
 function hasOwnAccessor(obj, key) {
   const desc = Object.getOwnPropertyDescriptor(obj, key);
   return Boolean(desc && (typeof desc.get === 'function' || typeof desc.set === 'function'));
+}
+
+function readOwnData(obj, key) {
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc || typeof desc.get === 'function' || typeof desc.set === 'function') {
+    return { ok: false, value: undefined };
+  }
+  return { ok: true, value: desc.value };
+}
+
+function isContiguousChain(bones, jointByName) {
+  for (let i = 1; i < bones.length; i += 1) {
+    if (jointByName.get(bones[i])?.joint.parentId !== bones[i - 1]) return false;
+  }
+  return true;
+}
+
+function hasBrokenSubchainInSet(boneSet, jointByName) {
+  for (const name of boneSet) {
+    if (name.endsWith('_lower')) {
+      const upper = `${name.slice(0, -6)}_upper`;
+      if (boneSet.has(upper) && jointByName.get(name)?.joint.parentId !== upper) return true;
+      continue;
+    }
+    if (name.endsWith('_hand')) {
+      const lower = `${name.slice(0, -5)}_lower`;
+      if (boneSet.has(lower) && jointByName.get(name)?.joint.parentId !== lower) return true;
+      continue;
+    }
+    if (name === 'hand_L' || name === 'hand_R') {
+      const lower = `arm_${name.slice(5)}_lower`;
+      if (boneSet.has(lower) && jointByName.get(name)?.joint.parentId !== lower) return true;
+      continue;
+    }
+    const endMatch = /^(?:foot|paw|hoof)_(.+)$/.exec(name);
+    if (endMatch) {
+      const lower = `leg_${endMatch[1]}_lower`;
+      if (boneSet.has(lower) && jointByName.get(name)?.joint.parentId !== lower) return true;
+    }
+  }
+  return false;
 }
 
 function smooth(u) {
@@ -696,9 +753,12 @@ export class CreatureMotionDriver {
     this._cachedLegacyWrappers = null;
     this._cachedHandleBodyBinding = undefined;
     this._cachedSockets = undefined;
+    this._cachedSocketMapSnapshot = null;
     this._cachedAnchors = undefined;
     this._cachedOrientedTorso = undefined;
     this._cachedIndependentEars = undefined;
+    this._dupBilateral = new Set();
+    this._brokenChains = new Set();
     this._solverBinding = null;
     this._solverBindingNoDynamic = null;
     this._staticEquipment = undefined;
@@ -934,10 +994,26 @@ export class CreatureMotionDriver {
       }
       this._cachedHandleBodyBinding = this.handle.bodyBinding;
     }
+    const sockets = this.handle.sockets;
+    let socketsChanged = sockets !== this._cachedSockets;
+    if (!socketsChanged && sockets instanceof Map) {
+      const prev = this._cachedSocketMapSnapshot;
+      if (!prev || sockets.size !== prev.length) {
+        socketsChanged = true;
+      } else {
+        for (let i = 0; i < prev.length; i += 1) {
+          const pair = prev[i];
+          if (!Map.prototype.has.call(sockets, pair[0]) || Map.prototype.get.call(sockets, pair[0]) !== pair[1]) {
+            socketsChanged = true;
+            break;
+          }
+        }
+      }
+    }
     if (
       this.handle.availableActions !== this._cachedAvailableActions ||
       this.handle.legacyWrappers !== this._cachedLegacyWrappers ||
-      this.handle.sockets !== this._cachedSockets ||
+      socketsChanged ||
       this.handle.anchors !== this._cachedAnchors ||
       this.handle.orientedTorso !== this._cachedOrientedTorso ||
       this.handle.independentEars !== this._cachedIndependentEars
@@ -956,6 +1032,7 @@ export class CreatureMotionDriver {
     this._cachedLegacyWrappers = handle.legacyWrappers;
     this._cachedHandleBodyBinding = handle.bodyBinding;
     this._cachedSockets = handle.sockets;
+    this._cachedSocketMapSnapshot = handle.sockets instanceof Map ? [...Map.prototype.entries.call(handle.sockets)] : null;
     this._cachedAnchors = handle.anchors;
     this._cachedOrientedTorso = handle.orientedTorso;
     this._cachedIndependentEars = handle.independentEars;
@@ -1094,11 +1171,33 @@ export class CreatureMotionDriver {
         dupSet.add('arm_R');
       }
       if (
+        sameRef('wing_L', 'wing_R') ||
         sameRef('wing_L_shoulder', 'wing_R_shoulder') ||
         sameRef('wing_L_inner', 'wing_R_inner') ||
-        sameRef('wing_L_wrist', 'wing_R_wrist')
+        sameRef('wing_L_wrist', 'wing_R_wrist') ||
+        sameRef('wing_L_tip', 'wing_R_tip')
       ) {
         dupSet.add('wings');
+        dupSet.add('wing_L');
+        dupSet.add('wing_R');
+      }
+      for (const [leftTag, rightTag, isHind] of [['L', 'R', true], ['FL', 'FR', false], ['BL', 'BR', true]]) {
+        const leftKey = `leg_${leftTag}`;
+        const rightKey = `leg_${rightTag}`;
+        if (
+          sameRef(`${leftKey}_upper`, `${rightKey}_upper`) ||
+          sameRef(`${leftKey}_lower`, `${rightKey}_lower`) ||
+          sameRef(`${leftKey}_upper`, `${rightKey}_lower`) ||
+          sameRef(`${leftKey}_lower`, `${rightKey}_upper`) ||
+          sameRef(`foot_${leftTag}`, `foot_${rightTag}`) ||
+          sameRef(`paw_${leftTag}`, `paw_${rightTag}`) ||
+          sameRef(`hoof_${leftTag}`, `hoof_${rightTag}`)
+        ) {
+          dupSet.add(leftKey);
+          dupSet.add(rightKey);
+          dupSet.add('legs');
+          if (isHind) dupSet.add('hind_legs');
+        }
       }
     }
 
@@ -1108,16 +1207,28 @@ export class CreatureMotionDriver {
       : isPlainRecord(handle.chains)
         ? handle.chains
         : null;
+    const isCompiledBodyBinding = Boolean(
+      binding && rawChains === binding.chains && isPlainRecord(binding.skeleton) && Array.isArray(binding.skeleton.joints),
+    );
     let chainsObj = null;
     const setChainNull = (ck) => {
       chainsObj ??= {};
       chainsObj[ck] = null;
     };
+    const compositeDeferred = [];
     if (rawChains && !hasDangerousOwnKey(rawChains)) {
       chainsObj = {};
-      const unordered = new Set(['ears', 'appendages', 'legs', 'hind_legs', 'arms', 'wings']);
-      for (const [ck, val] of Object.entries(rawChains)) {
+      const keys = Object.keys(rawChains);
+      for (let ki = 0; ki < keys.length; ki += 1) {
+        const ck = keys[ki];
         if (!isSafeKey(ck)) continue;
+        const prop = readOwnData(rawChains, ck);
+        if (!prop.ok) continue;
+        const val = prop.value;
+        if (compositeChains.has(ck)) {
+          compositeDeferred.push([ck, val]);
+          continue;
+        }
         if (val === null || val === false) {
           chainsObj[ck] = null;
           continue;
@@ -1130,24 +1241,31 @@ export class CreatureMotionDriver {
           chainsObj[ck] = null;
           continue;
         }
-        const checkParent = !unordered.has(ck);
+        const checkParent = ck !== 'appendages';
         let ok = true;
         let broken = false;
-        const seen = new Set();
+        const seenNames = new Set();
+        const seenNodes = new Set();
         const verified = [];
         for (let i = 0; i < val.length; i += 1) {
           const boneName = val[i];
-          if (!isSafeKey(boneName) || seen.has(boneName) || !this.jointByName.has(boneName) || emptySet.has(boneName)) {
+          const bone = isSafeKey(boneName) ? this.jointByName.get(boneName) : null;
+          if (!bone || emptySet.has(boneName)) {
             ok = false;
-            if (seen.has(boneName)) broken = true;
             break;
           }
-          if (i > 0 && checkParent && this.jointByName.get(boneName).joint.parentId !== val[i - 1]) {
+          if (seenNames.has(boneName) || seenNodes.has(bone.joint)) {
             ok = false;
             broken = true;
             break;
           }
-          seen.add(boneName);
+          if (i > 0 && checkParent && bone.joint.parentId !== val[i - 1]) {
+            ok = false;
+            broken = true;
+            break;
+          }
+          seenNames.add(boneName);
+          seenNodes.add(bone.joint);
           verified.push(boneName);
         }
         if (ok) {
@@ -1157,34 +1275,147 @@ export class CreatureMotionDriver {
           if (broken) brokenSet.add(ck);
         }
       }
-      // Bilateral overlap check on explicit chains.
-      const overlaps = (a, b) => Array.isArray(a) && Array.isArray(b) && a.some((x) => b.includes(x));
-      if (overlaps(chainsObj.arm_L, chainsObj.arm_R)) {
-        dupSet.add('arms');
-        dupSet.add('arm_L');
-        dupSet.add('arm_R');
-        chainsObj.arm_L = null;
-        chainsObj.arm_R = null;
-        chainsObj.arms = null;
+      // Bilateral overlap check on explicit individual chains (name or underlying joint reference).
+      const overlaps = (a, b) => {
+        if (!Array.isArray(a) || !Array.isArray(b)) return false;
+        const bNames = new Set(b);
+        const bNodes = new Set(b.map((x) => this.jointByName.get(x)?.joint ?? x));
+        for (let i = 0; i < a.length; i += 1) {
+          const name = a[i];
+          if (bNames.has(name) || bNodes.has(this.jointByName.get(name)?.joint ?? name)) return true;
+        }
+        return false;
+      };
+      for (let pi = 0; pi < bilateralPairs.length; pi += 1) {
+        const [leftKey, rightKey, pairKey, isHind] = bilateralPairs[pi];
+        if (overlaps(chainsObj[leftKey], chainsObj[rightKey])) {
+          dupSet.add(pairKey);
+          dupSet.add(leftKey);
+          dupSet.add(rightKey);
+          chainsObj[leftKey] = null;
+          chainsObj[rightKey] = null;
+          chainsObj[pairKey] = null;
+          if (isHind) {
+            dupSet.add('hind_legs');
+            chainsObj.hind_legs = null;
+          }
+        }
       }
-      if (overlaps(chainsObj.ear_L, chainsObj.ear_R)) {
-        dupSet.add('ears');
-        chainsObj.ear_L = null;
-        chainsObj.ear_R = null;
-        chainsObj.ears = null;
-      }
-      if (overlaps(chainsObj.wing_L, chainsObj.wing_R)) {
-        dupSet.add('wings');
-        chainsObj.wing_L = null;
-        chainsObj.wing_R = null;
-        chainsObj.wings = null;
+      // Verify composite collection keys (legs, hind_legs, arms, ears, wings) separately
+      // from linear parent-child chains while rejecting missing, broken, or duplicated bones.
+      for (let ci = 0; ci < compositeDeferred.length; ci += 1) {
+        const [ck, val] = compositeDeferred[ci];
+        if (val === null || val === false) {
+          chainsObj[ck] = null;
+          continue;
+        }
+        if (val === true) {
+          chainsObj[ck] = dupSet.has(ck) || brokenSet.has(ck) ? null : true;
+          continue;
+        }
+        if (!Array.isArray(val) || val.length === 0) {
+          chainsObj[ck] = null;
+          continue;
+        }
+        let missing = false;
+        let duplicated = false;
+        const seenNames = new Set();
+        const seenNodes = new Set();
+        const verified = [];
+        for (let i = 0; i < val.length; i += 1) {
+          const boneName = val[i];
+          const bone = isSafeKey(boneName) ? this.jointByName.get(boneName) : null;
+          if (!bone || emptySet.has(boneName)) {
+            missing = true;
+            break;
+          }
+          if (seenNames.has(boneName) || seenNodes.has(bone.joint)) {
+            duplicated = true;
+            break;
+          }
+          seenNames.add(boneName);
+          seenNodes.add(bone.joint);
+          verified.push(boneName);
+        }
+        if (duplicated) {
+          dupSet.add(ck);
+          chainsObj[ck] = null;
+          continue;
+        }
+        if (missing) {
+          chainsObj[ck] = null;
+          continue;
+        }
+        const members = compositeMemberKeys[ck];
+        if (dupSet.has(ck) || members.some((m) => dupSet.has(m))) {
+          dupSet.add(ck);
+          chainsObj[ck] = null;
+          continue;
+        }
+        if (brokenSet.has(ck) || members.some((m) => brokenSet.has(m))) {
+          brokenSet.add(ck);
+          chainsObj[ck] = null;
+          continue;
+        }
+        if (hasBrokenSubchainInSet(seenNames, this.jointByName)) {
+          brokenSet.add(ck);
+          chainsObj[ck] = null;
+          continue;
+        }
+        const hasExplicitMembers = members.some((m) => hasOwn(rawChains, m));
+        if (hasExplicitMembers) {
+          const isStrictPair = ck === 'ears' || ck === 'arms' || ck === 'wings';
+          if (isStrictPair && members.some((m) => hasOwn(rawChains, m) && !Array.isArray(chainsObj[m]) && chainsObj[m] !== true)) {
+            chainsObj[ck] = null;
+            continue;
+          }
+          const memberBoneSet = new Set();
+          let validMemberCount = 0;
+          for (let mi = 0; mi < members.length; mi += 1) {
+            const list = chainsObj[members[mi]];
+            if (!Array.isArray(list)) continue;
+            validMemberCount += 1;
+            for (let bi = 0; bi < list.length; bi += 1) memberBoneSet.add(list[bi]);
+          }
+          const allowExtraRawLegs = isCompiledBodyBinding && ck === 'legs';
+          const allCovered = verified.every((b) => memberBoneSet.has(b) || (allowExtraRawLegs && /^leg_/.test(b)));
+          if (!allCovered || verified.length < 2 || (!isStrictPair && validMemberCount > 0 && validMemberCount < 2 && !allowExtraRawLegs)) {
+            chainsObj[ck] = null;
+            continue;
+          }
+          if (isStrictPair) {
+            const leftList = Array.isArray(chainsObj[members[0]]) ? chainsObj[members[0]] : null;
+            const rightList = Array.isArray(chainsObj[members[1]]) ? chainsObj[members[1]] : null;
+            if ((leftList && !leftList.some((b) => seenNames.has(b))) || (rightList && !rightList.some((b) => seenNames.has(b)))) {
+              chainsObj[ck] = null;
+              continue;
+            }
+          }
+          chainsObj[ck] = Object.freeze(verified);
+        } else if (isCompiledBodyBinding && verified.length >= 2) {
+          chainsObj[ck] = Object.freeze(verified);
+        } else if (isContiguousChain(verified, this.jointByName)) {
+          chainsObj[ck] = Object.freeze(verified);
+        } else {
+          brokenSet.add(ck);
+          chainsObj[ck] = null;
+        }
       }
     }
-    if (dupSet.has('ears')) setChainNull('ears');
-    if (dupSet.has('arm_L')) setChainNull('arm_L');
-    if (dupSet.has('arm_R')) setChainNull('arm_R');
-    if (dupSet.has('arms')) setChainNull('arms');
-    if (dupSet.has('wings')) setChainNull('wings');
+    // Propagate member broken/duplicate flags to their enclosing composite keys.
+    for (let pi = 0; pi < bilateralPairs.length; pi += 1) {
+      const [leftKey, rightKey, pairKey, isHind] = bilateralPairs[pi];
+      if (dupSet.has(leftKey) || dupSet.has(rightKey)) {
+        dupSet.add(pairKey);
+        if (isHind) dupSet.add('hind_legs');
+      }
+      if (brokenSet.has(leftKey) || brokenSet.has(rightKey)) {
+        brokenSet.add(pairKey);
+        if (isHind) brokenSet.add('hind_legs');
+      }
+    }
+    for (const ck of dupSet) setChainNull(ck);
+    for (const ck of brokenSet) setChainNull(ck);
 
     // Also tag channel overrides from explicit verified chains.
     if (chainsObj) {
@@ -1266,7 +1497,35 @@ export class CreatureMotionDriver {
       root: this._rootIndex >= 0 ? 'root' : null,
       main: this._mainName,
     });
+    this._dupBilateral = dupSet;
+    this._brokenChains = brokenSet;
     const frozenChains = chainsObj ? Object.freeze(chainsObj) : null;
+    let solverChains = null;
+    if (chainsObj) {
+      const out = {};
+      let hasAny = false;
+      for (const [ck, val] of Object.entries(chainsObj)) {
+        if (compositeChains.has(ck)) {
+          if (dupSet.has(ck) || brokenSet.has(ck)) {
+            out[ck] = false;
+            hasAny = true;
+            continue;
+          }
+          if (
+            Array.isArray(val) &&
+            (isCompiledBodyBinding || (rawChains !== null && compositeMemberKeys[ck].some((m) => hasOwn(rawChains, m))))
+          ) {
+            // CreatureVocabulary validates array chains as linear parent-child runs;
+            // omit valid concatenated bilateral composite sets so it checks individual
+            // chains and joints without triggering false broken_chain rejections.
+            continue;
+          }
+        }
+        out[ck] = val;
+        hasAny = true;
+      }
+      solverChains = hasAny ? Object.freeze(out) : null;
+    }
 
     // Validate explicit anchorAliases (never silently alias saddle -> seat).
     const rawAliases =
@@ -1318,17 +1577,135 @@ export class CreatureMotionDriver {
     if (Array.isArray(handle.anchors)) for (const a of handle.anchors) pushAnchor(a);
     const frozenAnchors = Object.freeze(rawAnchors);
 
-    // Collect sockets.
+    // Collect sockets (Array, Set, read-only Map, or plain-object dictionary with strict descriptor checks).
     const rawSockets = [];
     const socketIds = new Set();
-    const pushSocket = (s) => {
-      const sid = isSafeKey(s) ? s : isPlainRecord(s) && isSafeKey(s.socketId) ? s.socketId : null;
-      if (!sid || socketIds.has(sid)) return;
-      socketIds.add(sid);
-      rawSockets.push(s);
+    const rawGroup =
+      handle.group !== undefined ? handle.group : handle.object3D !== undefined ? handle.object3D : null;
+    const groupObj =
+      rawGroup && typeof rawGroup === 'object' && !hasOwnAccessor(rawGroup, 'isObject3D') && rawGroup.isObject3D === true
+        ? rawGroup
+        : null;
+    const pushSocketItem = (s) => {
+      if (isSafeKey(s)) {
+        if (!socketIds.has(s)) {
+          socketIds.add(s);
+          rawSockets.push(s);
+        }
+        return;
+      }
+      if (!isPlainRecord(s) || hasDangerousOwnKey(s)) return;
+      const idProp = readOwnData(s, 'socketId');
+      if (!idProp.ok || !isSafeKey(idProp.value) || socketIds.has(idProp.value)) return;
+      let parentBoneId;
+      if (hasOwn(s, 'parentBoneId')) {
+        const pb = readOwnData(s, 'parentBoneId');
+        if (!pb.ok || !isSafeKey(pb.value)) return;
+        parentBoneId = pb.value;
+      }
+      let parentIndex;
+      if (hasOwn(s, 'parentIndex')) {
+        const pi = readOwnData(s, 'parentIndex');
+        if (!pi.ok || !Number.isInteger(pi.value) || pi.value < 0) return;
+        parentIndex = pi.value;
+      }
+      socketIds.add(idProp.value);
+      const clean = { socketId: idProp.value };
+      if (parentBoneId !== undefined) clean.parentBoneId = parentBoneId;
+      if (parentIndex !== undefined) clean.parentIndex = parentIndex;
+      rawSockets.push(Object.freeze(clean));
     };
-    if (Array.isArray(binding?.sockets)) for (const s of binding.sockets) pushSocket(s);
-    if (Array.isArray(handle.sockets)) for (const s of handle.sockets) pushSocket(s);
+    const resolveLiveSocketBone = (node) => {
+      if (node === groupObj) return null;
+      const visited = new Set();
+      let cur = node;
+      let depth = 0;
+      let attachedToGroup = false;
+      let parentBoneId = null;
+      while (cur && typeof cur === 'object') {
+        if (visited.has(cur) || depth > 64) return null;
+        if (hasOwnAccessor(cur, 'parent') || hasOwnAccessor(cur, 'userData') || hasOwnAccessor(cur, 'name')) return null;
+        visited.add(cur);
+        depth += 1;
+        if (groupObj && cur === groupObj) {
+          attachedToGroup = true;
+          break;
+        }
+        if (parentBoneId === null) {
+          const ud = cur.userData;
+          const canon =
+            ud && typeof ud === 'object' && !hasOwnAccessor(ud, 'canonicalBoneId') && isSafeKey(ud.canonicalBoneId)
+              ? ud.canonicalBoneId
+              : null;
+          if (canon && this.jointByName.has(canon) && !emptySet.has(canon) && (cur !== node || cur.parent != null)) {
+            parentBoneId = canon;
+          } else if (cur !== node && isSafeKey(cur.name) && this.jointByName.has(cur.name) && !emptySet.has(cur.name)) {
+            parentBoneId = cur.name;
+          } else if (cur === node && cur.parent != null && isSafeKey(cur.name) && this.jointByName.has(cur.name) && !emptySet.has(cur.name)) {
+            parentBoneId = cur.name;
+          }
+        }
+        cur = cur.parent;
+      }
+      if (groupObj && !attachedToGroup) return null;
+      return parentBoneId;
+    };
+    const pushSocketEntry = (key, val) => {
+      if (!isSafeKey(key) || socketIds.has(key) || val === null || val === undefined || typeof val !== 'object') return;
+      if (!hasOwnAccessor(val, 'isObject3D') && val.isObject3D === true) {
+        const parentBoneId = resolveLiveSocketBone(val);
+        if (!parentBoneId) return;
+        socketIds.add(key);
+        rawSockets.push(Object.freeze({ socketId: key, parentBoneId }));
+        return;
+      }
+      if (!isPlainRecord(val) || hasDangerousOwnKey(val)) return;
+      const hasId = hasOwn(val, 'socketId');
+      const hasPb = hasOwn(val, 'parentBoneId');
+      if (!hasId && !hasPb) return;
+      if (hasId) {
+        const idProp = readOwnData(val, 'socketId');
+        if (!idProp.ok || !isSafeKey(idProp.value) || idProp.value !== key) return;
+      }
+      let parentBoneId;
+      if (hasPb) {
+        const pb = readOwnData(val, 'parentBoneId');
+        if (!pb.ok || !isSafeKey(pb.value) || !this.jointByName.has(pb.value) || emptySet.has(pb.value)) return;
+        parentBoneId = pb.value;
+      }
+      let parentIndex;
+      if (hasOwn(val, 'parentIndex')) {
+        const pi = readOwnData(val, 'parentIndex');
+        if (!pi.ok || !Number.isInteger(pi.value) || pi.value < 0) return;
+        parentIndex = pi.value;
+      }
+      socketIds.add(key);
+      const clean = { socketId: key };
+      if (parentBoneId !== undefined) clean.parentBoneId = parentBoneId;
+      if (parentIndex !== undefined) clean.parentIndex = parentIndex;
+      rawSockets.push(Object.freeze(clean));
+    };
+    const collectSockets = (src) => {
+      if (src === null || src === undefined) return;
+      if (Array.isArray(src)) {
+        for (let i = 0; i < src.length; i += 1) pushSocketItem(src[i]);
+      } else if (src instanceof Set) {
+        for (const s of Set.prototype.values.call(src)) pushSocketItem(s);
+      } else if (src instanceof Map) {
+        for (const [k, v] of Map.prototype.entries.call(src)) pushSocketEntry(k, v);
+      } else if (isPlainRecord(src) && !hasDangerousOwnKey(src)) {
+        const keys = Object.keys(src);
+        for (let i = 0; i < keys.length; i += 1) {
+          const k = keys[i];
+          if (!isSafeKey(k)) continue;
+          const prop = readOwnData(src, k);
+          if (!prop.ok) continue;
+          pushSocketEntry(k, prop.value);
+        }
+      }
+    };
+    collectSockets(binding?.sockets);
+    collectSockets(handle.sockets);
     const frozenSockets = Object.freeze(rawSockets);
 
     // Build implementation list (respect explicit bodyBinding/handle list, intersected with real driver solvers).
@@ -1395,11 +1772,13 @@ export class CreatureMotionDriver {
           : null;
 
     const independentEars =
-      binding?.independentEars !== undefined
-        ? binding.independentEars
-        : handle.independentEars !== undefined
-          ? handle.independentEars
-          : !dupSet.has('ears') && this.jointByName.has('ear_L') && this.jointByName.has('ear_R');
+      dupSet.has('ears')
+        ? false
+        : binding?.independentEars !== undefined
+          ? binding.independentEars
+          : handle.independentEars !== undefined
+            ? handle.independentEars
+            : this.jointByName.has('ear_L') && this.jointByName.has('ear_R');
     const orientedTorso =
       binding?.orientedTorso !== undefined
         ? binding.orientedTorso
@@ -1421,7 +1800,7 @@ export class CreatureMotionDriver {
       joints: frozenJointsArr,
       jointCount: frozenJointsArr.length,
       skeleton,
-      chains: frozenChains,
+      chains: solverChains,
       implementations: frozenImpls,
       independentEars,
       orientedTorso,
@@ -1490,6 +1869,40 @@ export class CreatureMotionDriver {
     });
   }
 
+  _refineChainRejection(reason, missing) {
+    if (reason !== 'missing_chain' && reason !== 'missing_hand' && reason !== 'missing_independent_ears') {
+      return reason;
+    }
+    const dup = this._dupBilateral;
+    const broken = this._brokenChains;
+    if (dup.size === 0 && broken.size === 0) return reason;
+    if (reason === 'missing_independent_ears') {
+      if (dup.has('ears')) return 'duplicate_bilateral_bone';
+      if (broken.has('ears') || broken.has('ear_L') || broken.has('ear_R')) return 'broken_chain';
+      return reason;
+    }
+    if (reason === 'missing_hand') {
+      if (dup.has('arms') || dup.has('arm_L') || dup.has('arm_R')) return 'duplicate_bilateral_bone';
+      if (broken.has('arms') || broken.has('arm_L') || broken.has('arm_R')) return 'broken_chain';
+      return reason;
+    }
+    if (Array.isArray(missing)) {
+      let sawBroken = false;
+      for (let i = 0; i < missing.length; i += 1) {
+        const ch = missing[i];
+        if (ch === 'free_hand') {
+          if (dup.has('arms') || dup.has('arm_L') || dup.has('arm_R')) return 'duplicate_bilateral_bone';
+          if (broken.has('arms') || broken.has('arm_L') || broken.has('arm_R')) sawBroken = true;
+          continue;
+        }
+        if (dup.has(ch)) return 'duplicate_bilateral_bone';
+        if (broken.has(ch)) sawBroken = true;
+      }
+      if (sawBroken) return 'broken_chain';
+    }
+    return reason;
+  }
+
   resolveAction(key, context = empty, baseClip) {
     this._syncHandleReferences();
     if (!isSafeKey(key)) return Object.freeze({ ok: false, reason: 'invalid_request', fallback: null });
@@ -1516,12 +1929,17 @@ export class CreatureMotionDriver {
         category: 'base',
       });
     }
-    return creatureVocabulary.resolve({
+    const res = creatureVocabulary.resolve({
       key,
       baseClip,
       binding: this._solverBinding,
       context,
     });
+    if (!res.ok) {
+      const refined = this._refineChainRejection(res.reason, res.missing);
+      if (refined !== res.reason) return Object.freeze({ ...res, reason: refined });
+    }
+    return res;
   }
 
   canPlay(key, context = empty, baseClip) {
@@ -1593,7 +2011,7 @@ export class CreatureMotionDriver {
   _collectRequests(params, clipOverlaySpec, rejectedOut) {
     const list = [];
     const seenIds = new Set();
-    const pushItem = (raw, fallbackKey) => {
+    const pushItem = (raw, fallbackKey, fromCue = false) => {
       if (raw === null || raw === undefined) return;
       if (!isPlainRecord(raw)) {
         rejectedOut.push(Object.freeze({ id: null, key: fallbackKey ?? null, solver: null, reason: 'invalid_overlay', fallback: null }));
@@ -1621,7 +2039,7 @@ export class CreatureMotionDriver {
             : key;
       if (seenIds.has(id)) return;
       seenIds.add(id);
-      list.push({ id, key, raw, order: list.length });
+      list.push({ id, key, raw, order: list.length, fromCue });
     };
 
     if (clipOverlaySpec) pushItem(clipOverlaySpec, clipOverlaySpec.key);
@@ -1637,9 +2055,9 @@ export class CreatureMotionDriver {
       const cueKey = isPlainRecord(params.cue)
         ? (isSafeKey(params.cue.key) ? params.cue.key : isSafeKey(params.cue.primitive) ? params.cue.primitive : params.primitive)
         : undefined;
-      if (cueKey !== undefined) pushItem(params.cue, cueKey);
+      if (cueKey !== undefined) pushItem(params.cue, cueKey, true);
     } else if (isSafeKey(params.primitive) && !clipOverlaySpec) {
-      pushItem({ key: params.primitive, id: `primitive:${params.primitive}` }, params.primitive);
+      pushItem({ key: params.primitive, id: `primitive:${params.primitive}` }, params.primitive, true);
     }
     if (params.cues !== undefined) {
       if (!Array.isArray(params.cues)) {
@@ -1671,7 +2089,8 @@ export class CreatureMotionDriver {
     }
     if (params.cue && typeof params.cue === 'object') {
       const ck = params.cue.key ?? params.cue.primitive ?? params.primitive ?? '';
-      if (ck) sig += `Q:${params.cue.sourceId ?? ck}:${ck}:${params.cue.phase ?? ''}|`;
+      const tlCancelled = params.cue.timeline?.cancelled || (params.cue.timeline === undefined && params.timeline?.cancelled);
+      if (ck) sig += `Q:${params.cue.sourceId ?? ck}:${ck}:${params.cue.phase ?? ''}:${tlCancelled ? 1 : 0}|`;
     } else if (typeof params.primitive === 'string') {
       sig += `P:${params.primitive}|`;
     }
@@ -1761,11 +2180,15 @@ export class CreatureMotionDriver {
 
     for (const req of requests) {
       const raw = req.raw;
-      if (raw.interrupt === true || raw.cancelled === true || raw.timeline?.cancelled === true) {
+      const inheritOuterReq = raw.fromClip === true || req.fromCue === true;
+      const tlCancelled =
+        raw.timeline?.cancelled === true ||
+        (inheritOuterReq && raw.timeline === undefined && params.timeline?.cancelled === true);
+      if (raw.interrupt === true || raw.cancelled === true || tlCancelled) {
         if (this._activeOverlays.has(req.id)) {
           this._activeOverlays.delete(req.id);
         }
-        const reason = raw.timeline?.cancelled === true ? 'timeline_cancelled' : 'interrupted';
+        const reason = tlCancelled ? 'timeline_cancelled' : 'interrupted';
         interrupted.push(Object.freeze({ id: req.id, key: req.key, reason }));
         rejected.push(Object.freeze({ id: req.id, key: req.key, solver: null, reason, fallback: 'idle' }));
         continue;
@@ -1896,6 +2319,7 @@ export class CreatureMotionDriver {
         raw,
         weight,
         exiting: false,
+        fromCue: req.fromCue === true,
         order: req.order,
         layerWeight: layerWeights[entry.layer] ?? 10,
       });
@@ -1938,6 +2362,7 @@ export class CreatureMotionDriver {
         raw: track.lastSpec.raw,
         weight: track.lastSpec.weight,
         exiting: true,
+        fromCue: false,
         order: 10000,
         layerWeight: layerWeights[entry.layer] ?? 10,
       });
@@ -2042,15 +2467,16 @@ export class CreatureMotionDriver {
 
     for (let cIdx = 0; cIdx < candidates.length; cIdx += 1) {
       const cand = candidates[cIdx];
-      const { id, key, entry, solver, track, raw, weight, exiting } = cand;
+      const { id, key, entry, solver, track, raw, weight, exiting, fromCue } = cand;
       const spec = track.lastSpec;
       const fromClip = raw.fromClip === true;
+      const inheritOuter = fromClip || fromCue === true;
 
       // Resolve three-phase timing (enter / hold / exit).
       let phase = 'hold';
       let u = 0;
       let done = false;
-      let timeline = exiting ? undefined : (raw.timeline !== undefined ? raw.timeline : fromClip ? params.timeline : undefined);
+      let timeline = exiting ? undefined : (raw.timeline !== undefined ? raw.timeline : inheritOuter ? params.timeline : undefined);
       let phaseRadForLoop =
         typeof raw.phaseRad === 'number' && Number.isFinite(raw.phaseRad)
           ? raw.phaseRad
@@ -2210,9 +2636,9 @@ export class CreatureMotionDriver {
         ? mergeOccupied(effOccupied !== undefined ? effOccupied : this._staticOccupiedHands, this._claimedHands, this._mergedOccupied)
         : undefined;
 
-      const rawTarget = exiting ? spec.targetLocal : (raw.targetLocal !== undefined ? raw.targetLocal : (fromClip ? params.targetLocal : undefined));
+      const rawTarget = exiting ? spec.targetLocal : (raw.targetLocal !== undefined ? raw.targetLocal : (inheritOuter ? params.targetLocal : undefined));
       const targetLocal = normalizeTargetVec3(rawTarget, this._targetBuf);
-      const surface = exiting ? spec.surface : (raw.surface !== undefined ? raw.surface : (fromClip ? params.surface : undefined));
+      const surface = exiting ? spec.surface : (raw.surface !== undefined ? raw.surface : (inheritOuter ? params.surface : undefined));
       const itemBaseClip = exiting ? spec.baseClip : (raw.baseClip !== undefined ? raw.baseClip : baseClip);
 
       this._resetStage();
@@ -2357,7 +2783,8 @@ export class CreatureMotionDriver {
 
       if (!res || res.ok !== true || this._stageInvalid) {
         this._resetStage();
-        const reason = this._stageInvalid ? this._stageInvalidReason : (res?.reason ?? 'rejected');
+        const rawReason = this._stageInvalid ? this._stageInvalidReason : (res?.reason ?? 'rejected');
+        const reason = this._stageInvalid ? rawReason : this._refineChainRejection(rawReason, res?.missing);
         const row = {
           id,
           key,

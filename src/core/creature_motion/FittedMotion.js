@@ -366,14 +366,21 @@ export function createFittedMotion({fit,nodes,bounds,variants,anchorAliases:init
           const checkFeet=footContacts.length>0 && info.supports.length>0 &&
             (overlayRes.touchedLegs || overlayRes.touchedLoaded);
           if (checks.length>0 || checkFeet) {
+            const hasLockedTrunk=Boolean(info.forage?.target) ||
+              (humanoid && (clip==='sit' || clip==='lie_down')) ||
+              checks.length>0;
+            const canLowerMain=checkFeet && !overlayRes.skipReground && !hasLockedTrunk;
+            const preRegroundPose=canLowerMain?clonePose(pose):null;
+            const constraints=checkFeet
+              ? info.supports.map(row=>row.stance && row.weight>0?{...row,weight:1}:row)
+              : emptyList;
             if (checkFeet && !overlayRes.skipReground) {
-              const constraints=info.supports.map(row=>row.stance && row.weight>0?{...row,weight:1}:row);
               const reground=solveGroundPose({...input,pose,supports:constraints,allowMain:false,
                 clearSwing:moving.has(clip)});
               pose=reground.pose;
               info.residuals=reground.residuals;
             }
-            const checkedWorld=poseWorldByBone({...input,pose});
+            let checkedWorld=poseWorldByBone({...input,pose});
             const failures=[];
             const measured=[];
             for (const cc of checks) {
@@ -406,27 +413,48 @@ export function createFittedMotion({fit,nodes,bounds,variants,anchorAliases:init
             }
             if (checkFeet) {
               const maxFootDriftM=overlayRes.maxFootDriftM??.001;
-              for (const row of info.supports) {
-                if (!row.stance || !(row.weight>0) || !row.at || row.status==='unverified') continue;
-                const contact=contactById.get(row.id);
-                if (!contact) continue;
-                const endBone=contact.chain[contact.chain.length-1];
-                if (!checkedWorld[endBone]) continue;
-                const pad=point(contact.at,checkedWorld[endBone]);
-                const driftM=pad.distanceTo(new Vector3(row.at[0],row.at[1],row.at[2]));
-                const baseDist=baseFootResiduals.get(contact.id)??0;
-                if (!Number.isFinite(driftM) || (driftM>maxFootDriftM && driftM>baseDist+1e-5)) {
-                  failures.push(Object.freeze({
-                    id:null,
-                    key:null,
-                    reason:'unplanted_foot',
-                    contactId:contact.id,
-                    distanceM:driftM,
-                    maxFootDriftM,
-                    fallback:'idle',
-                  }));
+              const measureFootFailures=world=>{
+                const out=[];
+                for (const row of info.supports) {
+                  if (!row.stance || !(row.weight>0) || !row.at || row.status==='unverified') continue;
+                  const contact=contactById.get(row.id);
+                  if (!contact) continue;
+                  const endBone=contact.chain[contact.chain.length-1];
+                  if (!world[endBone]) continue;
+                  const pad=point(contact.at,world[endBone]);
+                  const driftM=pad.distanceTo(new Vector3(row.at[0],row.at[1],row.at[2]));
+                  const baseDist=baseFootResiduals.get(contact.id)??0;
+                  if (!Number.isFinite(driftM) || (driftM>maxFootDriftM && driftM>baseDist+1e-5)) {
+                    out.push(Object.freeze({
+                      id:null,
+                      key:null,
+                      reason:'unplanted_foot',
+                      contactId:contact.id,
+                      distanceM:driftM,
+                      maxFootDriftM,
+                      fallback:'idle',
+                    }));
+                  }
+                }
+                return out;
+              };
+              let footFailures=measureFootFailures(checkedWorld);
+              // When an overlay rotates a loaded trunk bone and lifts a hip past limb reach,
+              // retry once with lowerToReach (main bone only, root untouched) and adopt it
+              // only if every stance foot lands within the strict tolerance.
+              if (footFailures.length>0 && preRegroundPose) {
+                const lowered=solveGroundPose({...input,pose:preRegroundPose,supports:constraints,
+                  allowMain:true,clearSwing:moving.has(clip)});
+                const loweredWorld=poseWorldByBone({...input,pose:lowered.pose});
+                const loweredFailures=measureFootFailures(loweredWorld);
+                if (loweredFailures.length===0) {
+                  pose=lowered.pose;
+                  info.residuals=lowered.residuals;
+                  checkedWorld=loweredWorld;
+                  footFailures=loweredFailures;
                 }
               }
+              for (const f of footFailures) failures.push(f);
             }
             if (failures.length>0) {
               pose=safePose;

@@ -897,3 +897,338 @@ test('real p3f_holstein_dairy_cow jointLimits compatibility check', async (t) =>
   assert.ok(cow.jointLimitsCompat.some((c) => c.joint === 'head' && c.status === 'adopted'));
   assert.deepEqual([...cow.joints.head.limits.rx], [-0.34, 0.42]);
 });
+
+test('composite bilateral chains (legs, hind_legs, arms, ears, wings) resolve cleanly on real frogs while rejecting broken, missing, and duplicate chains', async (t) => {
+  const { ASSET_ENTRY: pondFrog } = await import('../src/content/packs/fauna/b6_p2_pond_green_frog.js');
+  const { ASSET_ENTRY: wildFrog } = await import('../src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_frog.js');
+
+  for (const [label, entry, lodLevel, wrap] of [
+    ['pond_lod0', pondFrog, 0, true],
+    ['pond_lod1', pondFrog, 1, true],
+    ['wild_lod0', wildFrog, 0, false],
+    ['wild_lod1', wildFrog, 1, false],
+  ]) {
+    const frog = await entry.buildVisual({ lodLevel, instanceId: `u2_${label}` });
+    t.after(() => frog.dispose());
+    const boundEntry = wrap ? { ...entry, creatureFamily: { version: 1, id: 'frog', ranks: ['adult'], forms: ['base'] } } : entry;
+    const resolved = compiledFamilyBindings.resolve({ entry: boundEntry, variant: {}, nodes: Object.values(frog.joints) });
+    frog.setBodyBinding(resolved);
+
+    // Capabilities preserve full verified composite arrays alongside individual legs.
+    assert.equal(frog.capabilities.chains.legs.length, 12, `${label} legs array preserved`);
+    assert.equal(frog.capabilities.chains.hind_legs.length, 6, `${label} hind_legs array preserved`);
+    assert.equal(Array.isArray(frog.capabilities.chains.leg_BL), true);
+    assert.equal(Array.isArray(frog.capabilities.chains.leg_BR), true);
+
+    // Vocabulary resolves hop cleanly without false broken_chain across concatenated sides.
+    const hopRes = frog.resolveAction('hop', { landing: [0, 0, 0.4], grounded: true });
+    assert.equal(hopRes.ok, true, `${label} hop resolve: ${hopRes.reason}`);
+    assert.equal(frog.canPlay('hop', { landing: [0, 0, 0.4], grounded: true }), true);
+    const clone = frog.bindMotion(null, undefined, `u2_clone_${label}`);
+    t.after(() => clone.dispose());
+    assert.equal(clone.resolveAction('hop', { landing: [0, 0, 0.4], grounded: true }).ok, true);
+    assert.ok(clone.listCapabilities({ landing: [0, 0, 0.4], grounded: true }).supported.some((row) => row.key === 'hop'));
+
+    // Full enter / hold / exit execution drives hind legs without moving root and stays within 1 mm.
+    frog.animate(1.0, 'idle');
+    const rootPos = { ...frog.joints.root.position };
+    const legRx = [];
+    for (const [phase, u] of [['enter', 0.5], ['hold', 0.2], ['hold', 0.45], ['hold', 0.5], ['exit', 0.5]]) {
+      frog.clearOverlays();
+      frog.animate(1.0, 'idle', { overlays: [{ key: 'hop', phase, u, weight: 1, landing: [0, 0, 0.4], grounded: true }] });
+      assert.equal(frog.motionState.composition.applied[0]?.key, 'hop', `${label} hop ${phase}:${u} applied`);
+      assert.deepEqual(frog.joints.root.position, rootPos, `${label} root unchanged on ${phase}:${u}`);
+      for (const r of frog.motionState.residuals) {
+        assert.ok(r.distanceM <= 0.001 + 1e-9, `${label} ${phase}:${u} ${r.id} drift ${r.distanceM}`);
+      }
+      legRx.push(frog.joints.leg_BL_upper.rotation.x);
+    }
+    assert.ok(Math.abs(legRx[2] - legRx[0]) > 0.05, `${label} push phase rotates hind leg`);
+  }
+
+  // Real broken chain: detached leg_BL_lower after compiling rejects hop with broken_chain.
+  const brokenFrog = await pondFrog.buildVisual({ lodLevel: 0, instanceId: 'u2_broken_frog' });
+  t.after(() => brokenFrog.dispose());
+  const frogResolved = compiledFamilyBindings.resolve({
+    entry: { ...pondFrog, creatureFamily: { version: 1, id: 'frog', ranks: ['adult'], forms: ['base'] } },
+    variant: {},
+    nodes: Object.values(brokenFrog.joints),
+  });
+  brokenFrog.joints.leg_BL_lower.parentId = 'pelvis';
+  brokenFrog.setBodyBinding(frogResolved);
+  assert.ok(brokenFrog.capabilities.brokenChains.includes('leg_BL'));
+  assert.ok(brokenFrog.capabilities.brokenChains.includes('hind_legs'));
+  assert.ok(brokenFrog.capabilities.brokenChains.includes('legs'));
+  const brokenHop = brokenFrog.resolveAction('hop', { landing: [0, 0, 0.4], grounded: true });
+  assert.equal(brokenHop.ok, false);
+  assert.equal(brokenHop.reason, 'broken_chain');
+
+  // Missing bone in composite array rejects with missing_chain; ad-hoc disconnected chain rejects broken_chain.
+  const quad = makeQuadruped('u2_quad_chains', { withFit: false });
+  t.after(() => quad.dispose());
+  quad.setBodyBinding({ chains: { legs: ['leg_FL_upper', 'no_such_bone'] } });
+  assert.equal(quad.resolveAction('hop', { landing: [0, 0, 0.4], grounded: true }).reason, 'missing_chain');
+  quad.setBodyBinding({ chains: { legs: ['leg_FL_upper', 'head'] } });
+  assert.equal(quad.resolveAction('hop', { landing: [0, 0, 0.4], grounded: true }).reason, 'broken_chain');
+  quad.setBodyBinding({ chains: { legs: ['leg_BL_upper', 'leg_BL_upper'] } });
+  assert.equal(quad.resolveAction('hop', { landing: [0, 0, 0.4], grounded: true }).reason, 'duplicate_bilateral_bone');
+
+  // Valid member-backed ears composite passes alert; overlapping bilateral arms/legs reject duplicate_bilateral_bone.
+  quad.variants = { hearing: 'deer', clips: ['alert'] };
+  quad.setBodyBinding({
+    chains: {
+      ear_L: ['ear_L'],
+      ear_R: ['ear_R'],
+      ears: ['ear_L', 'ear_R'],
+      leg_BL: ['leg_BL_upper', 'leg_BL_lower', 'paw_BL'],
+      leg_BR: ['leg_BR_upper', 'leg_BR_lower', 'paw_BR'],
+      hind_legs: ['leg_BL_upper', 'leg_BL_lower', 'paw_BL', 'leg_BR_upper', 'leg_BR_lower', 'paw_BR'],
+    },
+  });
+  assert.equal(quad.resolveAction('alert', {}).ok, true);
+  assert.equal(quad.resolveAction('hop', { landing: [0, 0, 0.4], grounded: true }).ok, true);
+
+  quad.setBodyBinding({
+    chains: {
+      leg_BL: ['leg_BL_upper', 'leg_BL_lower'],
+      leg_BR: ['leg_BL_upper', 'leg_BL_lower'],
+      legs: ['leg_BL_upper', 'leg_BL_lower'],
+    },
+  });
+  assert.equal(quad.resolveAction('hop', { landing: [0, 0, 0.4], grounded: true }).reason, 'duplicate_bilateral_bone');
+
+  const biped = makeBiped('u2_biped_arms', { withFit: false });
+  t.after(() => biped.dispose());
+  biped.setBodyBinding({
+    chains: {
+      arm_L: ['arm_L_upper', 'arm_L_lower'],
+      arm_R: ['arm_L_upper', 'arm_L_lower'],
+      arms: ['arm_L_upper', 'arm_L_lower'],
+    },
+  });
+  assert.equal(biped.resolveAction('offer', { targetLocal: [0, 1, 1] }).reason, 'duplicate_bilateral_bone');
+
+  // Detached arm_R_lower breaks draw_bow while intact arm_L still serves one-handed offer.
+  biped.joints.arm_R_lower.parentId = 'torso';
+  biped.setBodyBinding({
+    chains: {
+      arm_L: ['arm_L_upper', 'arm_L_lower'],
+      arm_R: ['arm_R_upper', 'arm_R_lower'],
+      arms: ['arm_L_upper', 'arm_L_lower', 'arm_R_upper', 'arm_R_lower'],
+    },
+  });
+  assert.equal(
+    biped.resolveAction('draw_bow', { equipment: ['bow'], authorizedSkills: ['bow_projectile'], timeline: makeTimeline(300) }).reason,
+    'broken_chain',
+  );
+  assert.equal(biped.resolveAction('offer', { targetLocal: [0, 1, 1] }).ok, true);
+
+  // Valid wings composite passes fan; overlapping wing_L/wing_R rejects duplicate_bilateral_bone.
+  const bird = rig('u2_bird', 0.05, 'avian_winged', {}, { motionProfile: { archetype: 'avian_winged', strideHz: 1.2 } });
+  bird.bone('root', null, [0, 0, 0]);
+  bird.bone('torso', 'root', [0, 6, 0], [2, 2, 2], [0, 0, 0], unitBox);
+  bird.bone('wing_L_shoulder', 'torso', [-2, 6, 0], [2, 2, 2], [0, 0, 0], unitBox);
+  bird.bone('wing_L_inner', 'wing_L_shoulder', [-4, 6, 0], [2, 2, 2], [0, 0, 0], unitBox);
+  bird.bone('wing_R_shoulder', 'torso', [2, 6, 0], [2, 2, 2], [0, 0, 0], unitBox);
+  bird.bone('wing_R_inner', 'wing_R_shoulder', [4, 6, 0], [2, 2, 2], [0, 0, 0], unitBox);
+  const bh = bird.complete();
+  t.after(() => bh.dispose());
+  bh.setBodyBinding({
+    chains: {
+      wing_L: ['wing_L_shoulder', 'wing_L_inner'],
+      wing_R: ['wing_R_shoulder', 'wing_R_inner'],
+      wings: ['wing_L_shoulder', 'wing_L_inner', 'wing_R_shoulder', 'wing_R_inner'],
+    },
+  });
+  assert.equal(bh.resolveAction('fan', {}).ok, true);
+  bh.setBodyBinding({
+    chains: {
+      wing_L: ['wing_L_shoulder', 'wing_L_inner'],
+      wing_R: ['wing_L_shoulder', 'wing_L_inner'],
+    },
+  });
+  assert.equal(bh.resolveAction('fan', {}).reason, 'duplicate_bilateral_bone');
+});
+
+test('read-only Map and plain-object dictionary sockets reach CreatureVocabulary and SocialPose with strict validation', (t) => {
+  const h = makeBiped('u2_map_sockets', { withFit: false, ctx: { instanceId: 'ms1' } });
+  t.after(() => h.dispose());
+
+  // Without any horn socket, horn is rejected with missing_socket.
+  h.sockets = [];
+  const before = h.resolveAction('horn', { equipment: ['horn'], publicEvidence: true });
+  assert.equal(before.ok, false);
+  assert.equal(before.reason, 'missing_socket');
+
+  // Attach a live Object3D socket under the head bone in a read-only Map alongside invalid entries.
+  const sceneRig = makeGroupWithSpies(h);
+  const headNode = sceneRig.nodes.get('head');
+  assert.ok(headNode);
+  const hornObj = new Object3D();
+  hornObj.name = 'horn_tip';
+  headNode.add(hornObj);
+  const detachedObj = new Object3D();
+  detachedObj.name = 'head';
+  const cyclicObj = { isObject3D: true, name: 'head', userData: {} };
+  cyclicObj.parent = cyclicObj;
+
+  const sockMap = new Map([
+    ['horn', hornObj],
+    ['weapon_r', detachedObj],
+    ['hand_r', cyclicObj],
+    ['__proto__', { socketId: '__proto__', parentBoneId: 'head' }],
+    ['tool', { socketId: 'mismatch', parentBoneId: 'head' }],
+    ['hand_l', { parentBoneId: 'missing_bone' }],
+    ['shield_l', {}],
+  ]);
+  h.sockets = sockMap;
+  assert.deepEqual([...h.capabilities.sockets], ['horn']);
+  assert.equal(sockMap.size, 7);
+
+  // Vocabulary and SocialPose both see the Map-provided horn socket.
+  assert.equal(h.resolveAction('horn', { equipment: ['horn'], publicEvidence: true }).ok, true);
+  h.animate(0.5, 'idle', {
+    overlays: [{ key: 'horn', phase: 'hold', u: 0.5, equipment: ['horn'], publicEvidence: true }],
+  });
+  assert.equal(h.motionState.composition.applied[0]?.key, 'horn');
+  assert.equal(h.motionState.composition.applied[0]?.solver, 'social');
+
+  // Steady frames cause 0 recompiles; in-place Map mutation refreshes capabilities cleanly.
+  const c0 = h.capabilities.compileCount;
+  for (let i = 1; i <= 10; i += 1) h.animate(0.5 + i * 0.05, 'idle');
+  assert.equal(h.capabilities.compileCount, c0);
+  sockMap.delete('horn');
+  assert.equal(h.resolveAction('horn', { equipment: ['horn'], publicEvidence: true }).reason, 'missing_socket');
+  assert.equal(h.capabilities.compileCount, c0 + 1);
+
+  // Plain-object dictionary accepts valid descriptor and rejects accessor/dangerous keys without invoking getters.
+  let getterCalled = 0;
+  const dict = { horn: { socketId: 'horn', parentBoneId: 'head' } };
+  Object.defineProperty(dict, 'hand_r', {
+    enumerable: true,
+    get() {
+      getterCalled += 1;
+      return { parentBoneId: 'arm_R_lower' };
+    },
+  });
+  h.sockets = dict;
+  assert.equal(getterCalled, 0);
+  assert.deepEqual([...h.capabilities.sockets], ['horn']);
+  assert.equal(h.resolveAction('horn', { equipment: ['horn'], publicEvidence: true }).ok, true);
+
+  const polluted = JSON.parse('{"__proto__":{"parentBoneId":"head"},"horn":{"parentBoneId":"head"}}');
+  h.sockets = polluted;
+  assert.deepEqual([...h.capabilities.sockets], []);
+
+  // Direct driver with handle.group rejects an Object3D parented to a separate unattached Group.
+  const strayGroup = new Group();
+  const strayHead = new Object3D();
+  strayHead.name = 'head';
+  const strayHorn = new Object3D();
+  strayHead.add(strayHorn);
+  strayGroup.add(strayHead);
+  const directDriver = new CreatureMotionDriver(
+    {
+      assetId: 'u2_stray_group',
+      archetype: 'biped',
+      group: sceneRig.group,
+      joints: h.joints,
+      sockets: new Map([['horn', strayHorn], ['tool', hornObj]]),
+      animate() {},
+    },
+    { archetype: 'biped' },
+    'sg1',
+  );
+  t.after(() => directDriver.dispose());
+  assert.deepEqual([...directDriver.capabilities.sockets], ['tool']);
+});
+
+test('non-clip cue inherits outer timeline, targetLocal, and surface without mutating cue or overriding embedded fields', (t) => {
+  const h = makeBiped('u2_cue_fallback', { withFit: false, ctx: { instanceId: 'cf1' } });
+  const ref = makeBiped('u2_cue_ref', { withFit: false, ctx: { instanceId: 'cf1' } });
+  t.after(() => {
+    h.dispose();
+    ref.dispose();
+  });
+
+  // Frozen cue without embedded fields inherits outer timeline and targetLocal cleanly.
+  const frozenGlance = Object.freeze({ sourceId: 'cue_g1', primitive: 'glance' });
+  const outerTl = makeTimeline(400);
+  ref.animate(1.0, 'idle');
+  h.animate(1.0, 'idle', { cue: frozenGlance, timeline: outerTl, targetLocal: [2, 1, 1] });
+  const appRight = h.motionState.composition.applied[0];
+  assert.equal(appRight?.key, 'glance');
+  assert.equal(appRight?.phase, 'hold');
+  assert.deepEqual(Object.keys(frozenGlance), ['sourceId', 'primitive']);
+  const yawRight = h.joints.head.rotation.y - ref.joints.head.rotation.y;
+  assert.ok(Math.abs(yawRight) > 0.01);
+
+  // Embedded cue timeline and targetLocal take precedence over outer params.
+  h.clearOverlays();
+  const embeddedGlance = Object.freeze({
+    sourceId: 'cue_g2',
+    primitive: 'glance',
+    timeline: makeTimeline(80),
+    targetLocal: [-2, 1, 1],
+  });
+  h.animate(1.0, 'idle', { cue: embeddedGlance, timeline: makeTimeline(400, { cancelled: true }), targetLocal: [2, 1, 1] });
+  const appLeft = h.motionState.composition.applied[0];
+  assert.equal(appLeft?.key, 'glance');
+  assert.equal(appLeft?.phase, 'enter');
+  const yawLeft = h.joints.head.rotation.y - ref.joints.head.rotation.y;
+  assert.ok(yawRight * yawLeft < 0, `expected opposite yaw signs: right=${yawRight}, left=${yawLeft}`);
+
+  // Outer cancelled timeline cancels a cue that has no embedded timeline.
+  h.animate(1.1, 'idle', { cue: frozenGlance, timeline: makeTimeline(450, { cancelled: true }), targetLocal: [2, 1, 1] });
+  assert.ok(h.motionState.composition.rejected.some((r) => r.key === 'glance' && r.reason === 'timeline_cancelled'));
+
+  // Outer surface reaches a non-clip cue without embedded surface.
+  const q = makeQuadruped('u2_cue_surface', { withFit: false, ctx: { instanceId: 'cs1' } });
+  t.after(() => q.dispose());
+  const frozenSettle = Object.freeze({ sourceId: 'cue_s1', primitive: 'settle' });
+  q.animate(0.5, 'idle', { cue: frozenSettle, surface: { at: [0, 0, 0] } });
+  assert.equal(q.motionState.composition.applied[0]?.key, 'settle');
+  assert.deepEqual(Object.keys(frozenSettle), ['sourceId', 'primitive']);
+
+  // Overlays array entries do not silently inherit outer targetLocal.
+  h.clearOverlays();
+  h.animate(1.2, 'idle', { overlays: [{ key: 'glance', phase: 'hold', u: 0.5 }], targetLocal: [2, 1, 1] });
+  assert.ok(h.motionState.composition.rejected.some((r) => r.key === 'glance' && r.reason === 'missing_target'));
+});
+
+test('contact verification keeps strict 1 mm default tolerance while lowerToReach resolves frog hop and keeps boarfolk startle failed-closed', async (t) => {
+  const { ASSET_ENTRY: boar } = await import('../src/content/packs/fauna/creature_families_expansion/fam_boarfolk_base.js');
+  const { ASSET_ENTRY: pondFrog } = await import('../src/content/packs/fauna/b6_p2_pond_green_frog.js');
+
+  const b0 = await boar.buildVisual({ lodLevel: 0, instanceId: 'u2_boar_0' });
+  t.after(() => b0.dispose());
+  b0.animate(1.0, 'idle');
+  const boarRoot = { ...b0.joints.root.position };
+  const boarPelvis = { ...b0.joints.pelvis.position };
+  b0.animate(1.0, 'idle', { overlays: [{ key: 'startle', phase: 'hold', u: 0.5, weight: 1 }] });
+  const failures = b0.motionState.composition.contactCheck?.failures ?? [];
+  assert.ok(failures.length > 0 && failures.every((f) => f.reason === 'unplanted_foot' && f.maxFootDriftM === 0.001));
+  assert.equal(b0.motionState.composition.contactCheck.reverted, true);
+  assert.deepEqual(b0.joints.root.position, boarRoot);
+  assert.deepEqual(b0.joints.pelvis.position, boarPelvis);
+
+  const f0 = await pondFrog.buildVisual({ lodLevel: 0, instanceId: 'f1' });
+  t.after(() => f0.dispose());
+  f0.animate(1.0, 'idle');
+  const muzzleWorld = new Vector3(...f0.motionFit.anchors[0].at).applyMatrix4({
+    elements: f0.motionState.worldByBone.head,
+  });
+  // Reachable point on the 0.09 m rigid head -> muzzle sphere passes under default 1 mm tolerance.
+  f0.animate(1.0, 'idle', {
+    overlays: [{ key: 'peck', phase: 'hold', u: 0.5, weight: 1, targetLocal: muzzleWorld.toArray(), reachable: true }],
+  });
+  assert.equal(f0.motionState.composition.applied[0]?.key, 'peck');
+  assert.ok(f0.motionState.composition.applied[0].residualM <= 0.001);
+
+  // Out-of-sphere point [0, 0.09, 0.145] still rejects residual_exceeded under default 1 mm tolerance.
+  f0.clearOverlays();
+  f0.animate(1.0, 'idle', {
+    overlays: [{ key: 'peck', phase: 'hold', u: 0.5, weight: 1, targetLocal: [0, 0.09, 0.145], reachable: true }],
+  });
+  assert.ok(f0.motionState.composition.rejected.some((r) => r.key === 'peck' && r.reason === 'residual_exceeded' && r.maxResidualM === 0.001));
+});
