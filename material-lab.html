@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>烬冠之门 | 特殊材质与气象定版对比区</title>
+  <script type="module" crossorigin src="./assets/materialLab-Bu8agErX.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-BdX5DvLD.js">
+  <link rel="modulepreload" crossorigin href="./assets/ShowcaseNav-pv56-5GF.js">
+  <link rel="modulepreload" crossorigin href="./assets/vendor-three-BpjZRk6L.js">
+  <link rel="modulepreload" crossorigin href="./assets/VoxelCraftKernel-BYDyWXga.js">
+  <link rel="modulepreload" crossorigin href="./assets/IdentityIds-CstGDiwv.js">
+  <link rel="modulepreload" crossorigin href="./assets/AssetCadence-yx5vGEMS.js">
+  <link rel="modulepreload" crossorigin href="./assets/PartTransform-B_xjEikm.js">
+  <link rel="modulepreload" crossorigin href="./assets/WaterLayout-wNsGkYmw.js">
+  <link rel="modulepreload" crossorigin href="./assets/ShaderQuality-Cp8hGBr-.js">
+  <link rel="modulepreload" crossorigin href="./assets/validators-bATp5muy.js">
+  <link rel="modulepreload" crossorigin href="./assets/ContactRules-BjkVMmih.js">
+  <link rel="modulepreload" crossorigin href="./assets/MaterialChannels-CwIbZFNK.js">
+  <link rel="modulepreload" crossorigin href="./assets/SpecialMaterialChannels-CnKmp4ls.js">
+  <link rel="modulepreload" crossorigin href="./assets/CreatureActions-D_Xu3yAC.js">
+  <link rel="modulepreload" crossorigin href="./assets/SlimeExemplar-F8ArxQ3Z.js">
+  <link rel="modulepreload" crossorigin href="./assets/VoxelMesherAndShaders-C-EXaeL6.js">
+  <link rel="modulepreload" crossorigin href="./assets/PolymorphicBaseClasses-DkmPNrEd.js">
+  <link rel="modulepreload" crossorigin href="./assets/ProceduralBotanicalTrees3D-BM8zOwcd.js">
+  <link rel="modulepreload" crossorigin href="./assets/SeasonsAndDynamicWeather3D-DKQQzvIk.js">
+  <link rel="modulepreload" crossorigin href="./assets/CelestialSkyAndAuroraDome3D-Djm167JO.js">
+  <link rel="modulepreload" crossorigin href="./assets/RenderDomainPolicy-D73sWrf-.js">
+  <link rel="modulepreload" crossorigin href="./assets/HeightFogAndAtmosphereUpgrade-PtcU86lw.js">
+  <link rel="modulepreload" crossorigin href="./assets/GrandHubTopologySpec-BsmMFY0Q.js">
+  <link rel="modulepreload" crossorigin href="./assets/MacroWorldGraph-BxC6XM34.js">
+  <link rel="modulepreload" crossorigin href="./assets/ResourceScope-DPVo-kxN.js">
+  <link rel="stylesheet" crossorigin href="./assets/ShowcaseNav-DPCoMXlA.css">
+  <link rel="stylesheet" crossorigin href="./assets/materialLab-BPEEW-Zu.css">
+</head>
+<body class="mg-theme-dark">
+  <div class="ml-shell">
+    <header class="mg-header ml-header">
+      <div class="mg-header-inner">
+        <a class="mg-brand" href="./preview-portal.html">
+          <span class="mg-brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 17l3-9 6 4.5L18 8l3 9H3z" />
+              <path d="M5 20.5h14" />
+            </svg>
+          </span>
+          <span>烬冠之门<span class="mg-brand-sub">典藏馆</span></span>
+        </a>
+
+        <nav class="mg-nav" aria-label="展馆主导航">
+          <a class="mg-nav-link" href="./preview-portal.html">展馆首页</a>
+          <a class="mg-nav-link" href="./asset-viewer.html">3D 素材画廊</a>
+          <a class="mg-nav-link" href="./world-chronicle.html">故事与世界典藏</a>
+          <a class="mg-nav-link" href="./material-lab.html" aria-current="page">材质气象室</a>
+        </nav>
+
+        <div class="mg-header-actions">
+          <button id="mg-cache-trigger" class="mg-util-btn" type="button" aria-expanded="false" aria-controls="mg-cache-popover">
+            缓存
+          </button>
+          <div id="mg-cache-popover" class="mg-cache-popover" hidden>
+            <p class="mg-cache-popover-title">展馆缓存管理</p>
+            <p class="mg-cache-popover-desc">清理已保存的最近浏览、阅读进度与离线缓存，释放浏览器本地空间（不会删除批注记录）。</p>
+            <div class="mg-cache-stats">
+              <div>
+                <span class="mg-cache-stat-label">本地记录</span>
+                <span id="mg-cache-storage-stat" class="mg-cache-stat-value">0 条</span>
+              </div>
+              <div>
+                <span class="mg-cache-stat-label">三维预览池</span>
+                <span id="mg-cache-gpu-stat" class="mg-cache-stat-value">0 / 6 项</span>
+              </div>
+            </div>
+            <button id="mg-cache-clear-btn" class="mg-cache-clear-btn" type="button">立即清理缓存</button>
+            <p id="mg-cache-feedback" class="mg-cache-feedback" aria-live="polite"></p>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="ml-stage">
+      <div id="canvas-host" class="ml-canvas-host" role="img" aria-label="特殊材质与气象定版三维对比展台"></div>
+      <div id="ml-label-layer" class="ml-label-layer" aria-label="展湾标注"></div>
+
+      <section class="ml-title-plaque" aria-label="当前展湾">
+        <span class="ml-title-accent" aria-hidden="true"></span>
+        <div class="ml-title-body">
+          <h1 id="ml-bay-heading" class="ml-title">特殊材质与气象定版</h1>
+          <p id="ml-bay-caption" class="ml-subtitle">全景五湾同场检视 | 真实引擎管线驱动</p>
+        </div>
+      </section>
+
+      <aside class="ml-hud-right" aria-label="渲染指标与能力说明">
+        <div class="ml-telemetry-bar">
+          <span class="ml-metric">
+            <span class="ml-metric-label">FPS</span>
+            <span id="ml-metric-fps" class="ml-metric-val">60</span>
+          </span>
+          <span class="ml-sep" aria-hidden="true"></span>
+          <span class="ml-metric">
+            <span class="ml-metric-label">绘制</span>
+            <span id="ml-metric-draws" class="ml-metric-val">0</span>
+          </span>
+        </div>
+
+        <button
+          id="ml-gaps-trigger"
+          class="ml-gaps-btn ml-gaps-btn--desktop"
+          type="button"
+          aria-expanded="false"
+          aria-controls="ml-gaps-panel"
+        >
+          <span>能力缺口说明</span>
+          <span id="ml-gaps-count" class="ml-gaps-badge">0</span>
+        </button>
+
+        <section id="ml-gaps-panel" class="ml-gaps-panel" aria-labelledby="ml-gaps-title" hidden>
+          <div class="ml-gaps-head">
+            <h2 id="ml-gaps-title">能力缺口说明</h2>
+            <button id="ml-gaps-close" class="ml-icon-close" type="button" aria-label="收起能力缺口说明">收起</button>
+          </div>
+          <div class="ml-gaps-section">
+            <h3>运行时与管线缺口</h3>
+            <ul id="ml-gaps-runtime-list" class="ml-gaps-list"></ul>
+          </div>
+          <div class="ml-gaps-section">
+            <h3>真实引擎管线与跳过项</h3>
+            <ul id="ml-gaps-pipeline-list" class="ml-gaps-list"></ul>
+          </div>
+        </section>
+      </aside>
+
+      <div id="ml-status-pill" class="ml-status-pill" role="status" aria-live="polite" hidden></div>
+
+      <div id="ml-fatal" class="ml-fatal" role="alert" hidden>
+        <div class="ml-fatal-card">
+          <h2>无法初始化三维视口</h2>
+          <p id="ml-fatal-msg">当前浏览器未能创建 WebGL 渲染上下文。</p>
+        </div>
+      </div>
+    </main>
+
+    <div class="ml-dock" role="region" aria-label="展台镜头与气象控制">
+      <div class="ml-dock-frame">
+        <section id="ml-drawer" class="ml-drawer" aria-label="气象与材质参数" hidden>
+          <div class="ml-drawer-grid">
+            <div class="ml-control-block">
+              <span class="ml-control-label">时段</span>
+              <div id="ml-time-group" class="ml-chip-row" role="group" aria-label="时段预设">
+                <button class="ml-chip" type="button" data-time="dawn" aria-pressed="false">清晨</button>
+                <button class="ml-chip is-active" type="button" data-time="noon" aria-pressed="true">正午</button>
+                <button class="ml-chip" type="button" data-time="dusk" aria-pressed="false">黄昏</button>
+                <button class="ml-chip" type="button" data-time="night" aria-pressed="false">夜晚</button>
+              </div>
+            </div>
+
+            <div class="ml-control-block">
+              <span class="ml-control-label">画质档位</span>
+              <div id="ml-tier-group" class="ml-chip-row" role="group" aria-label="着色器画质档位">
+                <button class="ml-chip" type="button" data-tier="LOW" aria-pressed="false">LOW</button>
+                <button class="ml-chip is-active" type="button" data-tier="MEDIUM" aria-pressed="true">MEDIUM</button>
+                <button class="ml-chip" type="button" data-tier="HIGH" aria-pressed="false">HIGH</button>
+              </div>
+            </div>
+
+            <div class="ml-control-block ml-control-block--wide">
+              <span class="ml-control-label">天气预设</span>
+              <div id="ml-weather-group" class="ml-chip-row" role="group" aria-label="天气预设">
+                <button class="ml-chip is-active" type="button" data-weather="clear" aria-pressed="true">晴朗</button>
+                <button class="ml-chip" type="button" data-weather="overcast" aria-pressed="false">多云微雾</button>
+                <button class="ml-chip" type="button" data-weather="monsoon" aria-pressed="false">季风斜雨</button>
+                <button class="ml-chip" type="button" data-weather="thunder" aria-pressed="false">雷暴</button>
+                <button class="ml-chip" type="button" data-weather="snow" aria-pressed="false">轻雪</button>
+                <button class="ml-chip" type="button" data-weather="fog" aria-pressed="false">晨间浓雾</button>
+                <button class="ml-chip" type="button" data-weather="sakura" aria-pressed="false">落樱微风</button>
+                <button class="ml-chip" type="button" data-weather="ember" aria-pressed="false">火山余烬</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="ml-sliders-grid">
+            <div class="ml-control-block">
+              <label class="ml-control-label" for="ml-wind-speed">
+                <span>风速</span>
+                <span id="ml-wind-speed-val" class="ml-control-value">3.5 m/s</span>
+              </label>
+              <input
+                id="ml-wind-speed"
+                class="ml-range"
+                type="range"
+                min="0"
+                max="15"
+                step="0.5"
+                value="3.5"
+                aria-valuetext="3.5 米每秒"
+              />
+            </div>
+
+            <div class="ml-control-block">
+              <label class="ml-control-label" for="ml-wind-dir">
+                <span>风向</span>
+                <span id="ml-wind-dir-val" class="ml-control-value">35°</span>
+              </label>
+              <input
+                id="ml-wind-dir"
+                class="ml-range"
+                type="range"
+                min="0"
+                max="360"
+                step="5"
+                value="35"
+                aria-valuetext="35 度"
+              />
+            </div>
+
+            <div class="ml-control-block">
+              <label class="ml-control-label" for="ml-plant-growth">
+                <span>生长期</span>
+                <span id="ml-plant-growth-val" class="ml-control-value">0.55</span>
+              </label>
+              <input
+                id="ml-plant-growth"
+                class="ml-range"
+                type="range"
+                min="0"
+                max="1"
+                step="0.02"
+                value="0.55"
+                aria-valuetext="生长期 55%"
+              />
+            </div>
+          </div>
+
+          <div class="ml-drawer-footer">
+            <div class="ml-chip-row" role="group" aria-label="交互动作">
+              <button id="ml-walkthrough-btn" class="ml-chip ml-chip--accent" type="button" aria-pressed="false">
+                <span class="ml-chip-pip" aria-hidden="true"></span>
+                <span>模拟穿行</span>
+              </button>
+              <button id="ml-reset-btn" class="ml-chip" type="button">复位镜头</button>
+              <button
+                id="ml-gaps-trigger-mobile"
+                class="ml-chip ml-mobile-only"
+                type="button"
+                aria-expanded="false"
+                aria-controls="ml-gaps-panel"
+              >
+                <span>能力缺口</span>
+                <span id="ml-gaps-count-mobile" class="ml-gaps-badge">0</span>
+              </button>
+            </div>
+            <p id="ml-plant-readout" class="ml-plant-readout">植物实测读取中...</p>
+          </div>
+        </section>
+
+        <div class="ml-dock-bar">
+          <div id="ml-bay-scroll" class="ml-bay-scroll" role="region" aria-label="展湾镜头跳转" tabindex="0">
+            <button class="ml-bay-pill is-active" type="button" data-bay="overview" aria-pressed="true">全景</button>
+            <button class="ml-bay-pill" type="button" data-bay="water" aria-pressed="false">水体</button>
+            <button class="ml-bay-pill" type="button" data-bay="cloth" aria-pressed="false">布料玻璃</button>
+            <button class="ml-bay-pill" type="button" data-bay="emissive" aria-pressed="false">发光史莱姆</button>
+            <button class="ml-bay-pill" type="button" data-bay="plants" aria-pressed="false">植物对比</button>
+            <button class="ml-bay-pill" type="button" data-bay="sky" aria-pressed="false">天空气象</button>
+          </div>
+
+          <div class="ml-dock-actions">
+            <button id="ml-drawer-toggle" class="ml-dock-btn" type="button" aria-expanded="false" aria-controls="ml-drawer">
+              调参
+            </button>
+            <button id="ml-pause-btn" class="ml-dock-btn" type="button" aria-pressed="false">
+              暂停
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
