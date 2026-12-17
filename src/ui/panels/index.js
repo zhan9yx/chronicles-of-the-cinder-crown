@@ -82,15 +82,34 @@ export {
   ensureThemeLink as injectWave8PanelsStyles,
 } from '../design/ThemeLink.js';
 
+function readNonEmptyPassportId(value) {
+  return typeof value === 'string' && value.trim().length > 0 ? value : null;
+}
+
 export function renderWave8RosterCodexEstateModalHtml(tabId = 'roster', viewData = {}) {
   const resolvedTab = normalizeWave8ModalTabId(tabId);
+  const safeViewData = viewData && typeof viewData === 'object' ? viewData : {};
   let bodyHtml = '';
   if (resolvedTab === 'roster') {
-    bodyHtml = renderRosterAndWorldModePanelHtml(viewData);
+    const hasExplicitActiveId =
+      Object.prototype.hasOwnProperty.call(safeViewData, 'activePassportId') &&
+      safeViewData.activePassportId !== undefined;
+    const hasProfessionRoster =
+      Boolean(safeViewData.professionRoster && typeof safeViewData.professionRoster === 'object') ||
+      Boolean(safeViewData.professionRosterView && typeof safeViewData.professionRosterView === 'object');
+    const strictActivePassport =
+      safeViewData.strictActivePassport === true ||
+      hasProfessionRoster ||
+      (hasExplicitActiveId && safeViewData.strictActivePassport !== false);
+    const rosterViewData =
+      strictActivePassport && safeViewData.strictActivePassport !== true
+        ? { ...safeViewData, strictActivePassport: true }
+        : safeViewData;
+    bodyHtml = renderRosterAndWorldModePanelHtml(rosterViewData);
   } else if (resolvedTab === 'codex') {
-    bodyHtml = renderDiscoveryCodexAndProvenancePanelHtml(viewData);
+    bodyHtml = renderDiscoveryCodexAndProvenancePanelHtml(safeViewData);
   } else {
-    bodyHtml = renderEstateVisitAndTerritoryPanelHtml(viewData);
+    bodyHtml = renderEstateVisitAndTerritoryPanelHtml(safeViewData);
   }
 
   const tabsHtml = WAVE8_MODAL_TABS.map((t) => {
@@ -139,11 +158,16 @@ export async function hydrateWave8ViewDataFromStore(rosterStore, profileId, targ
     const pRes = await rosterStore.getProfile(profileId);
     if (pRes?.ok && pRes.profile) {
       out.profile = pRes.profile;
-      out.activePassportId = pRes.profile.activePassportId || out.activePassportId || null;
+      out.activePassportId =
+        readNonEmptyPassportId(pRes.profile.activePassportId) ||
+        readNonEmptyPassportId(out.activePassportId);
       out.heirloomStash = pRes.profile.heirloomStash || out.heirloomStash || null;
       out.discoveryCodex = pRes.profile.discoveryCodex || out.discoveryCodex || null;
     } else if (pRes && pRes.profileId) {
       out.profile = pRes;
+      out.activePassportId =
+        readNonEmptyPassportId(pRes.activePassportId) ||
+        readNonEmptyPassportId(out.activePassportId);
     }
   }
   if (typeof rosterStore.listCharacterPassports === 'function') {
@@ -152,7 +176,8 @@ export async function hydrateWave8ViewDataFromStore(rosterStore, profileId, targ
       out.passports = listRes;
     } else if (Array.isArray(listRes?.passports)) {
       out.passports = listRes.passports;
-      if (listRes.activePassportId) out.activePassportId = listRes.activePassportId;
+      const listActiveId = readNonEmptyPassportId(listRes.activePassportId);
+      if (listActiveId) out.activePassportId = listActiveId;
     }
   }
   if (typeof rosterStore.listWorldInstances === 'function') {
@@ -172,11 +197,27 @@ export async function hydrateWave8ViewDataFromStore(rosterStore, profileId, targ
     const cRes = await rosterStore.getDiscoveryCodex(profileId);
     if (cRes?.codex) out.discoveryCodex = cRes.codex;
   }
-  if (Array.isArray(out.passports) && out.passports.length > 0) {
-    out.activePassport =
-      out.passports.find((p) => p.passportId === out.activePassportId) || out.passports[0];
-    out.passport = out.activePassport;
-    out.claimBox = out.activePassport.claimBox || [];
+  const resolvedActiveId = readNonEmptyPassportId(out.activePassportId);
+  out.activePassportId = resolvedActiveId;
+  if (Array.isArray(out.passports)) {
+    const matchedPassport = resolvedActiveId
+      ? out.passports.find((p) => p && p.passportId === resolvedActiveId) || null
+      : null;
+    out.activePassport = matchedPassport;
+    out.passport = matchedPassport;
+    out.claimBox = Array.isArray(matchedPassport?.claimBox) ? matchedPassport.claimBox : [];
+    if (out.strictActivePassport !== false) {
+      out.strictActivePassport = true;
+    }
+  } else if (
+    (out.activePassport || out.passport) &&
+    (!resolvedActiveId ||
+      (out.activePassport && out.activePassport.passportId !== resolvedActiveId) ||
+      (out.passport && out.passport.passportId !== resolvedActiveId))
+  ) {
+    out.activePassport = null;
+    out.passport = null;
+    out.claimBox = [];
   }
   return out;
 }

@@ -54,7 +54,11 @@ import {
   extractRosterPanelViewModel,
   renderRosterAndWorldModePanelHtml,
 } from '../src/ui/panels/RosterAndWorldModePanel.js';
-import { hydrateWave8ViewDataFromStore } from '../src/ui/panels/index.js';
+import * as panelsIndexModule from '../src/ui/panels/index.js';
+import {
+  hydrateWave8ViewDataFromStore,
+  renderWave8RosterCodexEstateModalHtml,
+} from '../src/ui/panels/index.js';
 import { DiegeticHudController } from '../src/ui/DiegeticHudController.js';
 import { scanSourceForCopyAndIp } from '../scripts/engineering/check-copy-and-ip.mjs';
 
@@ -1854,5 +1858,271 @@ test('WP-21X.9 DiegeticHudController never mutates UI on rejection and immediate
     assert.equal(hud.els.professionHintBar.innerHTML, '');
   } finally {
     env.restore();
+  }
+});
+
+/* ============================================================================
+ * 10. WP-21X2: panels/index.js Exact Passport Match & Empty-State Safety
+ * ========================================================================== */
+
+test('WP-21X.10 panels/index.js never falls back to passports[0], guards empty states, and keeps zero new exports', async () => {
+  assert.deepEqual(Object.keys(panelsIndexModule).sort(), [
+    'CLAIM_BOX_REASON_LABELS_ZH',
+    'CODEX_DISCOVERY_CATEGORIES_5',
+    'DiscoveryCodexAndProvenancePanel',
+    'ESTATE_CONSTRUCTION_TIERS_3',
+    'EstateVisitAndTerritoryPanel',
+    'FRIEND_ROOM_CARRY_POLICIES',
+    'RosterAndWorldModePanel',
+    'TERRITORY_PERMISSION_LEVELS_5',
+    'WAVE8_MODAL_TABS',
+    'WAVE8_PANELS_SOLID_BRONZE_CSS',
+    'WORLD_MODE_OVERVIEW_CARDS',
+    'assertZeroHiddenFortuneLeakage',
+    'extractRosterPanelViewModel',
+    'hydrateWave8ViewDataFromStore',
+    'injectWave8PanelsStyles',
+    'normalizeWave8ModalTabId',
+    'renderCloseMedallionSvgHtml',
+    'renderDiscoveryCodexAndProvenancePanelHtml',
+    'renderEstateVisitAndTerritoryPanelHtml',
+    'renderProvenanceInspectionCardHtml',
+    'renderRosterAndWorldModePanelHtml',
+    'renderWave8RosterCodexEstateModalHtml',
+  ]);
+
+  const panelsIndexSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/ui/panels/index.js'), 'utf8');
+  assert.equal(panelsIndexSrc.includes('passports[0]'), false, 'panels/index.js must not fall back to passports[0]');
+  assert.equal(panelsIndexSrc.includes(' \u00b7 '), false);
+  assert.equal(validateTextHygiene(panelsIndexSrc, 'src/ui/panels/index.js').ok, true);
+  assert.equal(scanSourceForCopyAndIp(panelsIndexSrc, 'src/ui/panels/index.js').length, 0);
+
+  const claimA = {
+    claimEntryId: 'claim_x2_a',
+    rewardDefinitionId: 'rew_x2_lantern',
+    itemInstance: { nameZh: '甲的铜灯' },
+    status: 'pending',
+    reason: 'inventory_full',
+  };
+  const claimB = {
+    claimEntryId: 'claim_x2_b',
+    rewardDefinitionId: 'rew_x2_compass',
+    itemInstance: { nameZh: '乙的罗盘' },
+    status: 'pending',
+    reason: 'inventory_full',
+  };
+  const passA = {
+    passportId: PASS_A,
+    identity: { name: '艾林', raceId: 'human' },
+    progression: { level: 3, classLevels: { fighter: 3 } },
+    possessions: {
+      inventory: [{ instanceId: 'inst_x2_a', nameZh: '甲的行旅披风', binding: 'account_heirloom' }],
+    },
+    claimBox: [claimA],
+  };
+  const passB = {
+    passportId: PASS_B,
+    identity: { name: '薇拉', raceId: 'elf' },
+    progression: { level: 5, classLevels: { wizard: 5 } },
+    possessions: {
+      inventory: [{ instanceId: 'inst_x2_b', nameZh: '乙的银叶怀表', binding: 'account_heirloom' }],
+    },
+    claimBox: [claimB],
+  };
+
+  // 1. Mismatched activePassportId from profile must NOT fall back to passports[0], and clears stale fields.
+  const mismatchProfileStore = {
+    getProfile: async () => ({
+      ok: true,
+      profile: { profileId: PROFILE_A, displayName: '校验档', activePassportId: PASS_MISSING },
+    }),
+    listCharacterPassports: async () => [passA, passB],
+  };
+  const mismatchVd = await hydrateWave8ViewDataFromStore(mismatchProfileStore, PROFILE_A, {
+    activePassport: passA,
+    passport: passA,
+    claimBox: [claimA],
+  });
+  assert.equal(mismatchVd.activePassportId, PASS_MISSING);
+  assert.equal(mismatchVd.activePassport, null);
+  assert.equal(mismatchVd.passport, null);
+  assert.deepEqual(mismatchVd.claimBox, []);
+  assert.equal(mismatchVd.strictActivePassport, true);
+  for (const tabId of ['roster', 'codex', 'estate']) {
+    const html = renderWave8RosterCodexEstateModalHtml(tabId, mismatchVd);
+    assertAllHtmlOpeningTagsHaveClosedQuotes(html, `x2_mismatch_${tabId}`);
+    assert.equal(html.includes('甲的行旅披风'), false, `${tabId} must not leak first passport inventory`);
+    assert.equal(html.includes('甲的铜灯'), false, `${tabId} must not leak first passport claimBox`);
+    assert.equal(html.includes('claim_x2_a'), false, `${tabId} must not leak first passport claim entry id`);
+    assert.equal(html.includes('出战'), false, `${tabId} must not mark any passport active on mismatch`);
+  }
+
+  // 2. Explicit target.activePassportId mismatch when profile has no activePassportId.
+  const nullProfileStore = {
+    getProfile: async () => ({
+      ok: true,
+      profile: { profileId: PROFILE_A, activePassportId: null },
+    }),
+    listCharacterPassports: async () => [passA, passB],
+  };
+  const targetMismatchVd = await hydrateWave8ViewDataFromStore(nullProfileStore, PROFILE_A, {
+    activePassportId: PASS_MISSING,
+  });
+  assert.equal(targetMismatchVd.activePassportId, PASS_MISSING);
+  assert.equal(targetMismatchVd.activePassport, null);
+  assert.equal(targetMismatchVd.passport, null);
+  assert.deepEqual(targetMismatchVd.claimBox, []);
+
+  // 3. Mismatched activePassportId returned by listCharacterPassports and unwrapped getProfile.
+  const listMismatchStore = {
+    listCharacterPassports: async () => ({
+      ok: true,
+      activePassportId: PASS_MISSING,
+      passports: [passA, passB],
+    }),
+  };
+  const listMismatchVd = await hydrateWave8ViewDataFromStore(listMismatchStore, PROFILE_A, {});
+  assert.equal(listMismatchVd.activePassportId, PASS_MISSING);
+  assert.equal(listMismatchVd.activePassport, null);
+  assert.deepEqual(listMismatchVd.claimBox, []);
+
+  const rawProfileMismatchStore = {
+    getProfile: async () => ({ profileId: PROFILE_A, activePassportId: PASS_MISSING }),
+    listCharacterPassports: async () => [passA, passB],
+  };
+  const rawMismatchVd = await hydrateWave8ViewDataFromStore(rawProfileMismatchStore, PROFILE_A, {});
+  assert.equal(rawMismatchVd.activePassportId, PASS_MISSING);
+  assert.equal(rawMismatchVd.activePassport, null);
+  assert.deepEqual(rawMismatchVd.claimBox, []);
+
+  // 4. Missing or whitespace activePassportId during hydration stays null and never falls back to passports[0].
+  const emptyIdVd = await hydrateWave8ViewDataFromStore(nullProfileStore, PROFILE_A, {
+    activePassportId: '   ',
+  });
+  assert.equal(emptyIdVd.activePassportId, null);
+  assert.equal(emptyIdVd.activePassport, null);
+  assert.equal(emptyIdVd.passport, null);
+  assert.deepEqual(emptyIdVd.claimBox, []);
+  assert.equal(emptyIdVd.strictActivePassport, true);
+  const emptyIdRosterHtml = renderRosterAndWorldModePanelHtml(emptyIdVd);
+  assert.equal(emptyIdRosterHtml.includes('甲的行旅披风'), false);
+  assert.equal(emptyIdRosterHtml.includes('出战'), false);
+
+  // 5. Exact match selects the requested passport safely even with nullish holes in passports array.
+  const exactStore = {
+    getProfile: async () => ({
+      ok: true,
+      profile: { profileId: PROFILE_A, activePassportId: PASS_B },
+    }),
+    listCharacterPassports: async () => [null, passA, passB],
+  };
+  const exactVd = await hydrateWave8ViewDataFromStore(exactStore, PROFILE_A, {});
+  assert.equal(exactVd.activePassportId, PASS_B);
+  assert.equal(exactVd.activePassport, passB);
+  assert.equal(exactVd.passport, passB);
+  assert.deepEqual(exactVd.claimBox, [claimB]);
+  const exactRosterHtml = renderWave8RosterCodexEstateModalHtml('roster', {
+    ...exactVd,
+    passports: [passA, passB],
+  });
+  assertAllHtmlOpeningTagsHaveClosedQuotes(exactRosterHtml, 'x2_exact_roster');
+  assert.ok(exactRosterHtml.includes('乙的银叶怀表'));
+  assert.equal(exactRosterHtml.includes('甲的行旅披风'), false);
+  assert.ok(exactRosterHtml.includes(`class="w8-roster-card is-active" data-passport-card="${PASS_B}"`));
+  assert.equal(exactRosterHtml.includes(`class="w8-roster-card is-active" data-passport-card="${PASS_A}"`), false);
+  assert.ok(exactRosterHtml.includes('出战'));
+  const exactCodexHtml = renderWave8RosterCodexEstateModalHtml('codex', exactVd);
+  assertAllHtmlOpeningTagsHaveClosedQuotes(exactCodexHtml, 'x2_exact_codex');
+  assert.ok(exactCodexHtml.includes('乙的罗盘'));
+  assert.ok(exactCodexHtml.includes('claim_x2_b'));
+  assert.equal(exactCodexHtml.includes('甲的铜灯'), false);
+  assert.equal(exactCodexHtml.includes('claim_x2_a'), false);
+
+  // 6. Real ProfileRosterStore: switch refresh updates activePassport, and omitted active passport returns null.
+  const realStore = new ProfileRosterStore({ allowMemoryFallback: true });
+  await realStore.createProfile({ profileId: PROFILE_A, displayName: '实库档' });
+  await realStore.createCharacterPassport(PROFILE_A, { passportId: PASS_A, name: '艾林', classId: 'fighter' });
+  await realStore.createCharacterPassport(PROFILE_A, { passportId: PASS_B, name: '薇拉', classId: 'wizard' });
+  await realStore.setActiveCharacterPassport(PROFILE_A, PASS_A);
+  const hydrated = await hydrateWave8ViewDataFromStore(realStore, PROFILE_A, {});
+  assert.equal(hydrated.activePassport?.passportId, PASS_A);
+  await realStore.setActiveCharacterPassport(PROFILE_A, PASS_B);
+  await hydrateWave8ViewDataFromStore(realStore, PROFILE_A, hydrated);
+  assert.equal(hydrated.activePassport?.passportId, PASS_B);
+
+  const missingActiveWrapper = {
+    getProfile: (id) => realStore.getProfile(id),
+    listCharacterPassports: async (id) => {
+      const res = await realStore.listCharacterPassports(id);
+      return { ...res, passports: res.passports.filter((p) => p.passportId !== PASS_B) };
+    },
+  };
+  await hydrateWave8ViewDataFromStore(missingActiveWrapper, PROFILE_A, hydrated);
+  assert.equal(hydrated.activePassportId, PASS_B);
+  assert.equal(hydrated.activePassport, null);
+  assert.equal(hydrated.passport, null);
+  assert.deepEqual(hydrated.claimBox, []);
+
+  // 7. Empty passports: [] clears stale passport/claimBox and renders safely across all tabs.
+  const emptyListStore = {
+    getProfile: async () => ({
+      ok: true,
+      profile: { profileId: PROFILE_A, activePassportId: PASS_A },
+    }),
+    listCharacterPassports: async () => [],
+  };
+  const emptyListVd = await hydrateWave8ViewDataFromStore(emptyListStore, PROFILE_A, {
+    activePassport: passA,
+    passport: passA,
+    claimBox: [claimA],
+  });
+  assert.deepEqual(emptyListVd.passports, []);
+  assert.equal(emptyListVd.activePassport, null);
+  assert.equal(emptyListVd.passport, null);
+  assert.deepEqual(emptyListVd.claimBox, []);
+  for (const tabId of ['roster', 'codex', 'estate']) {
+    const html = renderWave8RosterCodexEstateModalHtml(tabId, emptyListVd);
+    assertAllHtmlOpeningTagsHaveClosedQuotes(html, `x2_empty_${tabId}`);
+  }
+  assert.ok(renderWave8RosterCodexEstateModalHtml('roster', emptyListVd).includes('名册尚空'));
+
+  // 8. Direct modal render forwards strictActivePassport for explicit activePassportId while keeping legacy call intact.
+  const directMismatchHtml = renderWave8RosterCodexEstateModalHtml('roster', {
+    activePassportId: PASS_MISSING,
+    passports: [passA, passB],
+  });
+  assert.equal(directMismatchHtml.includes('甲的行旅披风'), false);
+  assert.equal(directMismatchHtml.includes('出战'), false);
+
+  const directNullHtml = renderWave8RosterCodexEstateModalHtml('roster', {
+    activePassportId: null,
+    passports: [passA, passB],
+  });
+  assert.equal(directNullHtml.includes('甲的行旅披风'), false);
+  assert.equal(directNullHtml.includes('出战'), false);
+
+  const directStrictHtml = renderWave8RosterCodexEstateModalHtml('roster', {
+    strictActivePassport: true,
+    passports: [passA, passB],
+  });
+  assert.equal(directStrictHtml.includes('甲的行旅披风'), false);
+  assert.equal(directStrictHtml.includes('出战'), false);
+
+  const directLegacyHtml = renderWave8RosterCodexEstateModalHtml('roster', {
+    passports: [passA, passB],
+  });
+  assertAllHtmlOpeningTagsHaveClosedQuotes(directLegacyHtml, 'x2_direct_legacy');
+  assert.ok(directLegacyHtml.includes('出战'));
+  assert.ok(directLegacyHtml.includes('甲的行旅披风'));
+
+  for (const tabId of ['roster', 'codex', 'estate']) {
+    assertAllHtmlOpeningTagsHaveClosedQuotes(
+      renderWave8RosterCodexEstateModalHtml(tabId, null),
+      `x2_null_view_${tabId}`
+    );
+    assertAllHtmlOpeningTagsHaveClosedQuotes(
+      renderWave8RosterCodexEstateModalHtml(tabId, { activePassportId: PASS_MISSING, passports: [] }),
+      `x2_empty_direct_${tabId}`
+    );
   }
 });
