@@ -13,6 +13,16 @@ import {
   syncGlobalSeasonShaderUniforms,
   getGlobalSeasonShaderSnapshot,
 } from './VoxelMesherAndShaders.js';
+import {
+  SHADER_QUALITY_TIERS,
+  SHADER_QUALITY_PRESETS,
+  normalizeShaderQualityTier,
+  buildMaterialCacheKey,
+  buildStaticShaderDefines,
+  preprocessGlslWithDefines,
+  analyzeShaderVariantMetrics,
+  ShaderCompileThrashGuard,
+} from './ShaderQuality.js';
 
 // Non-destructively extend GLOBAL_SEASON_SHADER_UNIFORMS with V18 Isekai weather uniforms
 if (!GLOBAL_SEASON_SHADER_UNIFORMS.uManaSporeGlow) {
@@ -4603,188 +4613,131 @@ export function getRoofShelterRegistrySnapshot() {
   };
 }
 
-/**
- * V18 High-Performance Zero-GC 5-Layer `THREE.InstancedMesh` Volumetric Weather Curtain Renderer (`VolumetricWeatherCurtainRenderer3D`).
- *
- * Wraps particles inside a true `+/-36m x 28m` (`72m x 72m x 28m`) toroidal camera-following box
- * with zero per-frame object allocations and zero GC jitter, distinguishing 5 dedicated pre-allocated meshes:
- * 1. `precipitationMesh` (`this.weatherMesh`): Wind-tilted slender rain prisms, tumbling sakura/maple plates,
- *    sinusoidal hexagonal snow crystals, horizontal blizzard ice streaks, ascending bioluminescent Isekai mana spores,
- *    Demon-Lord eclipse crimson miasma motes, and volcanic char-ash + rising ember sparks.
- * 2. `groundSplashMesh` (`GroundSplashRipples`): Expanding hollow water-splash ripple rings on wet ground.
- * 3. `godRayConesMesh` (`VolumetricGodRayCones`): Slanted volumetric Tyndall sunbeam cones in valley spirit fog & sunshowers.
- * 4. `rainbowArchMesh`: Micro-voxel antisolar Double Rainbow Sky Arch during `summer_sunshower_rainbow_mist` & rain->clear transitions.
- * 5. `lightningPillarMesh`: Jagged forked micro-voxel distant lightning pillar synchronized with `lightningFlashIntensity`.
- */
-export class VolumetricWeatherCurtainRenderer3D {
-  constructor(options = {}) {
-    this.scene = options.scene || null;
-    this.camera = options.camera || null;
-    this.isSoftwareRenderer = Boolean(options.isSoftwareRenderer);
-    this._subterraneanFloorIndex = normalizeSubterraneanStratumFloor(options.subterraneanFloor ?? 0);
-    this._subterraneanExplicitlyDisabled = false;
+const CURTAIN_FEATURE_ID = 'volumetric_curtain_shader_tier';
+const CURTAIN_FEATURE_TARGET = 'VolumetricWeatherCurtainRenderer3D';
+const CURTAIN_LEGACY_PROGRAM_KEY = 'cinder-crown-v18-volumetric-weather-curtain';
+const CURTAIN_MATERIAL_ROLE = 'volumetric_curtain';
+const CURTAIN_MAX_CACHED_VARIANTS = 3;
+const CURTAIN_FLOAT32_MAX = 3.4e38;
+const CURTAIN_UNIT_EPSILON = 1e-4;
+const CURTAIN_EMPTY_ARRAY = Object.freeze([]);
 
-    // +/-36m horizontal toroidal half-span (72m x 72m footprint) x 28m vertical span (-4m .. +24m)
-    this.toroidalHalfSpanXZ = 36.0;
-    this.toroidalMinY = -4.0;
-    this.toroidalMaxY = 24.0;
-    this.toroidalSpanY = this.toroidalMaxY - this.toroidalMinY; // Exact 28.0m!
+const CURTAIN_DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const CURTAIN_INPUT_KEYS = new Set([
+  'permitted',
+  'tick',
+  'seconds',
+  'tier',
+  'requestedTier',
+  'tierLevel',
+  'tierClamped',
+  'rain01',
+  'shelter01',
+  'sheltered',
+  'wind',
+  'reason',
+]);
+const CURTAIN_WIND_KEYS = new Set([
+  'space',
+  'x',
+  'z',
+  'speedMps',
+  'direction',
+  'calm',
+  'clamped',
+]);
+const CURTAIN_WIND_DIR_KEYS = new Set(['x', 'z']);
+const CURTAIN_DISALLOWED_REASONS = new Set([
+  'disabled_by_option',
+  'context_lost',
+  'instance_budget_scaling_only',
+  'missing_capability',
+  'sheltered_sky_frame',
+]);
+const CURTAIN_TIER_ORDER = Object.freeze([
+  SHADER_QUALITY_TIERS.LOW,
+  SHADER_QUALITY_TIERS.MEDIUM,
+  SHADER_QUALITY_TIERS.HIGH,
+]);
+const CURTAIN_ALL_OPTIONAL_MACROS = Object.freeze([
+  'CURTAIN_DIRECTIONAL_LIGHTING',
+  'CURTAIN_AERIAL_VEIL',
+  'CURTAIN_FORWARD_MIE',
+  'CURTAIN_HIGH_DETAIL_SILHOUETTE',
+  'CURTAIN_SECONDARY_SWIRL',
+]);
 
-    this.maxInstances = options.maxInstances ?? (this.isSoftwareRenderer ? 180 : 520);
-    this.maxSplashInstances = this.isSoftwareRenderer ? 56 : 128;
-    this.maxGodRayInstances = this.isSoftwareRenderer ? 6 : 18;
-    this.primaryRainbowSteps = RAINBOW_CONTINUOUS_ARC_SEGMENTS;   // 128 continuous shared-vertex segments
-    this.primaryRainbowBands = RAINBOW_SPECTRAL_BAND_COUNT;       // 7 spectral bands
-    this.secondaryRainbowSteps = RAINBOW_CONTINUOUS_ARC_SEGMENTS; // 128 continuous shared-vertex segments
-    this.secondaryRainbowBands = RAINBOW_SPECTRAL_BAND_COUNT;     // 7 reversed spectral bands
-    this.primaryRainbowRadiusM = PRIMARY_RAINBOW_ARCH_RADIUS_M;   // 260.0m (~42 deg antisolar cone)
-    this.secondaryRainbowRadiusM = SECONDARY_RAINBOW_ARCH_RADIUS_M; // 315.0m (outer reversed secondary arch)
-    this.secondaryRainbowOpacityScale = SECONDARY_RAINBOW_OPACITY_SCALE; // 0.42x of primary
-    this.maxRainbowInstances =
-      this.primaryRainbowSteps * this.primaryRainbowBands +
-      this.secondaryRainbowSteps * this.secondaryRainbowBands; // 1792 welded continuous quad cells
-    this.maxLightningSegments = 64; // 28 main trunk + 36 forked branches
+const CURTAIN_TIER_SPECS = Object.freeze({
+  [SHADER_QUALITY_TIERS.LOW]: Object.freeze({
+    tier: SHADER_QUALITY_TIERS.LOW,
+    level: SHADER_QUALITY_PRESETS.LOW.level,
+    sampleLayers: 1,
+    extraDefines: Object.freeze({}),
+    uniformNames: Object.freeze([
+      'uParticleDaylight',
+      'uParticleLightning',
+      'uCurtainRain01',
+    ]),
+  }),
+  [SHADER_QUALITY_TIERS.MEDIUM]: Object.freeze({
+    tier: SHADER_QUALITY_TIERS.MEDIUM,
+    level: SHADER_QUALITY_PRESETS.MEDIUM.level,
+    sampleLayers: 2,
+    extraDefines: Object.freeze({
+      CURTAIN_DIRECTIONAL_LIGHTING: 1,
+      CURTAIN_AERIAL_VEIL: 1,
+    }),
+    uniformNames: Object.freeze([
+      'uParticleSunDir',
+      'uParticleSunColor',
+      'uParticleSkyShadowColor',
+      'uParticleHorizonHazeColor',
+      'uParticleDaylight',
+      'uParticleLightning',
+      'uCurtainRain01',
+    ]),
+  }),
+  [SHADER_QUALITY_TIERS.HIGH]: Object.freeze({
+    tier: SHADER_QUALITY_TIERS.HIGH,
+    level: SHADER_QUALITY_PRESETS.HIGH.level,
+    sampleLayers: 3,
+    extraDefines: Object.freeze({
+      CURTAIN_DIRECTIONAL_LIGHTING: 1,
+      CURTAIN_AERIAL_VEIL: 1,
+      CURTAIN_FORWARD_MIE: 1,
+      CURTAIN_HIGH_DETAIL_SILHOUETTE: 1,
+      CURTAIN_SECONDARY_SWIRL: 1,
+    }),
+    uniformNames: Object.freeze([
+      'uParticleSunDir',
+      'uParticleSunColor',
+      'uParticleSkyShadowColor',
+      'uParticleHorizonHazeColor',
+      'uParticleDaylight',
+      'uParticleLightning',
+      'uCurtainRain01',
+    ]),
+  }),
+});
 
-    this.activeInstanceCount = 0;
-    this.activeSplashCount = 0;
-    this.activeGodRayCount = 0;
-    this.activeRainbowCount = 0;
-    this.activeLightningSegmentCount = 0;
-    this.totalActiveInstances = 0;
-    this.culledShelteredParticleCount = 0;
-    this.culledShelteredSplashCount = 0;
-    this.activeMode = 'falling_leaves';
+const CURTAIN_LEGACY_UNIFORM_NAMES = Object.freeze([
+  'uParticleSunDir',
+  'uParticleSunColor',
+  'uParticleSkyShadowColor',
+  'uParticleHorizonHazeColor',
+  'uParticleDaylight',
+  'uParticleLightning',
+]);
 
-    this._elapsedSec = 0;
-    this._prevFocusX = 0;
-    this._prevFocusY = 6;
-    this._prevFocusZ = 0;
-    this._hasPrevFocus = false;
-
-    // Pre-allocated Zero-GC math scratch structs
-    this._dummyMatrix = new THREE.Matrix4();
-    this._dummyPos = new THREE.Vector3();
-    this._dummyQuat = new THREE.Quaternion();
-    this._dummyEuler = new THREE.Euler();
-    this._dummyScale = new THREE.Vector3(1, 1, 1);
-    this._upAxis = new THREE.Vector3(0, 1, 0);
-    this._dirScratch = new THREE.Vector3(0.52, 0.78, 0.34).normalize();
-    this._windVecScratch = new THREE.Vector3();
-    this._streakAxisScratch = new THREE.Vector3();
-    this._normalScratch = new THREE.Vector3();
-    this._boltMidScratch = new THREE.Vector3();
-    this._boltAxisScratch = new THREE.Vector3();
-    this._tmpColor = new THREE.Color();
-    this._primedCamPos = new THREE.Vector3(0, 6, 0);
-    this._primedCamFwd = new THREE.Vector3(0, -0.12, -1).normalize();
-    this._camBasisFwd = new THREE.Vector3(0, -0.12, -1).normalize();
-    this._camBasisRight = new THREE.Vector3(1, 0, 0);
-    this._camBasisUp = new THREE.Vector3(0, 1, 0);
-    this._camFwdXZ = { x: 0, z: -1 };
-    this._hasCamFwd = false;
-    this._hasPrimedCamera = false;
-    this._lastPrimedArchetype = '';
-    this._primedHoldFrames = 0;
-
-    this._windTiltQuat = new THREE.Quaternion();
-    this._blizzardTiltQuat = new THREE.Quaternion();
-    this._sunBeamQuat = new THREE.Quaternion();
-
-    // Shared GPU uniforms for 3D particle directional shading & aerial depth
-    this._particleUniforms = {
-      uParticleSunDir: { value: new THREE.Vector3(0.55, 0.62, 0.52).normalize() },
-      uParticleSunColor: { value: new THREE.Color('#fff0d4') },
-      uParticleSkyShadowColor: { value: new THREE.Color('#5a86b8') },
-      uParticleHorizonHazeColor: { value: new THREE.Color('#739bc2') },
-      uParticleDaylight: { value: 0.95 },
-      uParticleLightning: { value: 0.0 },
-    };
-
-    // Per-instance TypedArrays for Layer 1 Precipitation Curtain
-    this._px = new Float32Array(this.maxInstances);
-    this._py = new Float32Array(this.maxInstances);
-    this._pz = new Float32Array(this.maxInstances);
-    this._pSeed = new Float32Array(this.maxInstances);
-    this._pPhase = new Float32Array(this.maxInstances);
-    this._pSpeed = new Float32Array(this.maxInstances);
-    this._pPaletteIdx = new Uint8Array(this.maxInstances);
-    this._pStyles = new Float32Array(this.maxInstances);
-
-    // Per-instance TypedArrays for Layer 2 GroundSplashRipples
-    this._sx = new Float32Array(this.maxSplashInstances);
-    this._sz = new Float32Array(this.maxSplashInstances);
-    this._sSeed = new Float32Array(this.maxSplashInstances);
-    this._sSpeed = new Float32Array(this.maxSplashInstances);
-    this._sCycleCache = new Int32Array(this.maxSplashInstances);
-
-    // Per-instance TypedArrays for Layer 3 VolumetricGodRayCones
-    this._gx = new Float32Array(this.maxGodRayInstances);
-    this._gz = new Float32Array(this.maxGodRayInstances);
-    this._gPhase = new Float32Array(this.maxGodRayInstances);
-    this._gScale = new Float32Array(this.maxGodRayInstances);
-
-    // Pre-allocated buffers for Layer 5 Forked Micro-Voxel Lightning Pillar
-    this._builtBoltStrikeId = -1;
-    this._boltRng = 0x71a9d31f;
-    this._boltOriginXZ = { x: -115.0, z: -150.0 };
-    this._boltStartX = new Float32Array(this.maxLightningSegments);
-    this._boltStartY = new Float32Array(this.maxLightningSegments);
-    this._boltStartZ = new Float32Array(this.maxLightningSegments);
-    this._boltEndX = new Float32Array(this.maxLightningSegments);
-    this._boltEndY = new Float32Array(this.maxLightningSegments);
-    this._boltEndZ = new Float32Array(this.maxLightningSegments);
-    this._boltThickness = new Float32Array(this.maxLightningSegments);
-    this._boltIsBranch = new Uint8Array(this.maxLightningSegments);
-
-    this.rootGroup = new THREE.Group();
-    this.rootGroup.name = 'atmosphere_microvoxel_weather';
-
-    this._initAllInstancedLayers();
-  }
-
-  _nextBoltRand() {
-    this._boltRng = (this._boltRng * 1664525 + 1013904223) >>> 0;
-    return this._boltRng / 0xffffffff;
-  }
-
-  _initAllInstancedLayers() {
-    // 1. Primary Toroidal Precipitation Curtain InstancedMesh
-    this._geometry = new THREE.BoxGeometry(1, 1, 1);
-    this._styleAttribute = new THREE.InstancedBufferAttribute(this._pStyles, 1);
-    this._styleAttribute.setUsage(THREE.DynamicDrawUsage);
-    this._geometry.setAttribute('aParticleStyle', this._styleAttribute);
-
-    this._material = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0.92,
-      depthWrite: false,
-    });
-
-    const pUniforms = this._particleUniforms;
-    this._material.customProgramCacheKey = () => 'cinder-crown-v18-volumetric-weather-curtain';
-    this._material.onBeforeCompile = (shader) => {
-      shader.uniforms.uParticleSunDir = pUniforms.uParticleSunDir;
-      shader.uniforms.uParticleSunColor = pUniforms.uParticleSunColor;
-      shader.uniforms.uParticleSkyShadowColor = pUniforms.uParticleSkyShadowColor;
-      shader.uniforms.uParticleHorizonHazeColor = pUniforms.uParticleHorizonHazeColor;
-      shader.uniforms.uParticleDaylight = pUniforms.uParticleDaylight;
-      shader.uniforms.uParticleLightning = pUniforms.uParticleLightning;
-
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          '#include <common>',
-          `#include <common>
+const CURTAIN_LEGACY_VERTEX_COMMON = `#include <common>
 attribute float aParticleStyle;
 varying float vParticleStyle;
 varying vec3 vUnitPos;
 varying vec3 vParticleWorldPos;
 varying vec3 vParticleWorldNormal;
-varying float vParticleCamDist;`
-        )
-        .replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
+varying float vParticleCamDist;`;
+
+const CURTAIN_LEGACY_VERTEX_BEGIN = `#include <begin_vertex>
 vParticleStyle = aParticleStyle;
 vUnitPos = position;
 vec4 pInstLocal = vec4( transformed, 1.0 );
@@ -4796,13 +4749,9 @@ vec3 pInstNorm = normal;
 vec4 pWorld4 = modelMatrix * pInstLocal;
 vParticleWorldPos = pWorld4.xyz;
 vParticleWorldNormal = normalize( mat3( modelMatrix ) * pInstNorm + vec3( 1e-6 ) );
-vParticleCamDist = length( cameraPosition - pWorld4.xyz );`
-        );
+vParticleCamDist = length( cameraPosition - pWorld4.xyz );`;
 
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          '#include <common>',
-          `#include <common>
+const CURTAIN_LEGACY_FRAGMENT_COMMON = `#include <common>
 uniform vec3 uParticleSunDir;
 uniform vec3 uParticleSunColor;
 uniform vec3 uParticleSkyShadowColor;
@@ -4813,11 +4762,9 @@ varying float vParticleStyle;
 varying vec3 vUnitPos;
 varying vec3 vParticleWorldPos;
 varying vec3 vParticleWorldNormal;
-varying float vParticleCamDist;`
-        )
-        .replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
+varying float vParticleCamDist;`;
+
+const CURTAIN_LEGACY_FRAGMENT_COLOR = `#include <color_fragment>
 vec3 pSunDir = normalize( uParticleSunDir + vec3( 1e-6 ) );
 vec3 pViewRay = normalize( vParticleWorldPos - cameraPosition + vec3( 1e-6 ) );
 vec3 pNorm = normalize( vParticleWorldNormal + vec3( 1e-6 ) );
@@ -4962,9 +4909,826 @@ if ( abs( vParticleStyle - 1.0 ) < 0.35 ) {
   vec3 crimsonRim = diffuseColor.rgb * vec3( 1.45, 0.42, 0.54 );
   diffuseColor.rgb = mix( diffuseColor.rgb * 0.38, crimsonRim, clamp( corona * 1.25, 0.0, 1.0 ) );
   diffuseColor.a *= mAlpha * pNearComfortFade * ( 1.0 - pOuterAerialVeil * 0.25 );
-}`
-        );
+}`;
+
+const CURTAIN_VARIANT_VERTEX_COMMON = `#include <common>
+attribute float aParticleStyle;
+varying float vParticleStyle;
+varying vec3 vUnitPos;
+#ifdef CURTAIN_FORWARD_MIE
+varying vec3 vParticleWorldPos;
+#endif
+#ifdef CURTAIN_DIRECTIONAL_LIGHTING
+varying vec3 vParticleWorldNormal;
+#endif
+varying float vParticleCamDist;`;
+
+const CURTAIN_VARIANT_VERTEX_BEGIN = `#include <begin_vertex>
+vParticleStyle = aParticleStyle;
+vUnitPos = position;
+vec4 pInstLocal = vec4( transformed, 1.0 );
+#ifdef CURTAIN_DIRECTIONAL_LIGHTING
+vec3 pInstNorm = normal;
+#endif
+#ifdef USE_INSTANCING
+  pInstLocal = instanceMatrix * pInstLocal;
+#ifdef CURTAIN_DIRECTIONAL_LIGHTING
+  pInstNorm = mat3( instanceMatrix ) * pInstNorm;
+#endif
+#endif
+vec4 pWorld4 = modelMatrix * pInstLocal;
+#ifdef CURTAIN_FORWARD_MIE
+vParticleWorldPos = pWorld4.xyz;
+#endif
+#ifdef CURTAIN_DIRECTIONAL_LIGHTING
+vParticleWorldNormal = normalize( mat3( modelMatrix ) * pInstNorm + vec3( 1e-6 ) );
+#endif
+vParticleCamDist = length( cameraPosition - pWorld4.xyz );`;
+
+const CURTAIN_VARIANT_FRAGMENT_COMMON = `#include <common>
+#ifdef CURTAIN_DIRECTIONAL_LIGHTING
+uniform vec3 uParticleSunDir;
+uniform vec3 uParticleSunColor;
+uniform vec3 uParticleSkyShadowColor;
+#endif
+#ifdef CURTAIN_AERIAL_VEIL
+uniform vec3 uParticleHorizonHazeColor;
+#endif
+uniform float uParticleDaylight;
+uniform float uParticleLightning;
+uniform float uCurtainRain01;
+varying float vParticleStyle;
+varying vec3 vUnitPos;
+#ifdef CURTAIN_FORWARD_MIE
+varying vec3 vParticleWorldPos;
+#endif
+#ifdef CURTAIN_DIRECTIONAL_LIGHTING
+varying vec3 vParticleWorldNormal;
+#endif
+varying float vParticleCamDist;`;
+
+const CURTAIN_VARIANT_FRAGMENT_COLOR = `#include <color_fragment>
+float pRainFactor = clamp( uCurtainRain01, 0.0, 1.0 );
+#ifdef CURTAIN_DIRECTIONAL_LIGHTING
+vec3 pSunDir = normalize( uParticleSunDir + vec3( 1e-6 ) );
+vec3 pNorm = normalize( vParticleWorldNormal + vec3( 1e-6 ) );
+float pNdotL = dot( pNorm, pSunDir );
+float pNearComfortFade = smoothstep( 0.85, 2.55, vParticleCamDist );
+#else
+float pNearComfortFade = clamp( ( vParticleCamDist - 0.85 ) * 0.5882353, 0.0, 1.0 );
+float pLowDayTint = 0.86 + 0.14 * clamp( uParticleDaylight, 0.0, 1.2 );
+#endif
+#ifdef CURTAIN_FORWARD_MIE
+vec3 pViewRay = normalize( vParticleWorldPos - cameraPosition + vec3( 1e-6 ) );
+float pForwardMie = pow( clamp( dot( pViewRay, pSunDir ), 0.0, 1.0 ), 4.2 );
+#endif
+#ifdef CURTAIN_AERIAL_VEIL
+float pOuterAerialVeil = smoothstep( 18.0, 35.5, vParticleCamDist );
+#endif
+
+if ( abs( vParticleStyle - 1.0 ) < 0.35 ) {
+#ifdef CURTAIN_DIRECTIONAL_LIGHTING
+  float fx = 1.0 - smoothstep( 0.0, 0.5, abs( vUnitPos.x ) );
+  float fy = 1.0 - smoothstep( 0.0, 0.5, abs( vUnitPos.y ) );
+  float fz = 1.0 - smoothstep( 0.0, 0.5, abs( vUnitPos.z ) );
+  float softBeam = pow( clamp( min( fx, fz ) * fy * 1.25, 0.0, 1.0 ), 1.45 );
+#else
+  float fBox = clamp( 1.0 - max( max( abs( vUnitPos.x ), abs( vUnitPos.y ) ), abs( vUnitPos.z ) ) * 2.0, 0.0, 1.0 );
+  float softBeam = fBox * fBox;
+#endif
+  if ( softBeam < 0.015 ) discard;
+  diffuseColor.a *= softBeam * mix( 0.55, 1.0, pNearComfortFade );
+} else if ( abs( vParticleStyle - 2.0 ) < 0.35 ) {
+#ifdef CURTAIN_DIRECTIONAL_LIGHTING
+  float rad = length( vUnitPos.xz ) * 2.0;
+  float ring = smoothstep( 0.54, 0.74, rad ) * ( 1.0 - smoothstep( 0.82, 1.0, rad ) );
+  if ( ring < 0.03 ) discard;
+#ifdef CURTAIN_FORWARD_MIE
+  float splashMie = 0.35 + 0.45 * pForwardMie;
+#else
+  float splashMie = 0.35;
+#endif
+  vec3 splashRim = mix( uParticleSkyShadowColor * 0.85, uParticleSunColor * 1.08, splashMie );
+  diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * splashRim, 0.48 );
+  diffuseColor.a *= ring * pNearComfortFade * ( 1.0 - pOuterAerialVeil * 0.42 );
+#else
+  float radSq = dot( vUnitPos.xz, vUnitPos.xz ) * 4.0;
+  float ring = clamp( ( radSq - 0.29 ) * 3.8, 0.0, 1.0 ) * clamp( ( 1.0 - radSq ) * 3.2, 0.0, 1.0 );
+  if ( ring < 0.03 ) discard;
+  diffuseColor.a *= ring * pNearComfortFade;
+#endif
+} else if ( abs( vParticleStyle - 3.0 ) < 0.35 ) {
+  vec2 hexUv = abs( vUnitPos.y ) > 0.48
+    ? vUnitPos.xz
+    : ( abs( vUnitPos.x ) > 0.48 ? vUnitPos.zy : vUnitPos.xy );
+#ifdef CURTAIN_DIRECTIONAL_LIGHTING
+  float rHex = length( hexUv ) * 2.0;
+  float theta = atan( hexUv.y, hexUv.x );
+  float star6 = 0.62 + 0.38 * cos( theta * 6.0 );
+  float flake = 1.0 - smoothstep( star6 * 0.68, star6, rHex );
+  if ( flake < 0.04 ) discard;
+  float crystalSunFace = smoothstep( -0.25, 0.55, abs( pNdotL ) );
+  vec3 coldCrystalShadow = diffuseColor.rgb * mix( vec3( 0.52, 0.68, 0.90 ), uParticleSkyShadowColor * 1.15, 0.45 );
+  vec3 litCrystalKey = diffuseColor.rgb * mix( vec3( 0.96, 1.0, 1.06 ), uParticleSunColor * 1.12, 0.38 );
+  vec3 crystalCol = mix( coldCrystalShadow, litCrystalKey, crystalSunFace );
+#ifdef CURTAIN_FORWARD_MIE
+  crystalCol += uParticleSunColor * ( pForwardMie * ( 0.14 + 0.18 * uParticleDaylight ) * ( 1.0 - rHex * 0.4 ) );
+#else
+  crystalCol *= ( 0.92 + 0.10 * clamp( uParticleDaylight, 0.0, 1.2 ) );
+#endif
+  crystalCol = mix( crystalCol, uParticleHorizonHazeColor, pOuterAerialVeil * 0.52 );
+  diffuseColor.rgb = crystalCol;
+  diffuseColor.a *= flake * pNearComfortFade * ( 1.0 - pOuterAerialVeil * 0.32 );
+#else
+  float rOct = max( max( abs( hexUv.x ), abs( hexUv.y ) ), ( abs( hexUv.x ) + abs( hexUv.y ) ) * 0.7071068 ) * 2.0;
+  float flake = clamp( ( 0.92 - rOct ) * 3.5, 0.0, 1.0 );
+  if ( flake < 0.04 ) discard;
+  diffuseColor.rgb *= pLowDayTint;
+  diffuseColor.a *= flake * pNearComfortFade;
+#endif
+} else if ( abs( vParticleStyle - 4.0 ) < 0.35 ) {
+  float rainGlintScale = 0.78 + 0.22 * pRainFactor;
+#ifdef CURTAIN_DIRECTIONAL_LIGHTING
+  float streakFade = 1.0 - smoothstep( 0.16, 0.50, abs( vUnitPos.y ) );
+#ifdef CURTAIN_HIGH_DETAIL_SILHOUETTE
+  float streakTap = 1.0 - smoothstep( 0.08, 0.50, abs( vUnitPos.y ) * 1.12 );
+  streakFade = mix( streakFade, 0.5 * ( streakFade + streakTap ), 0.30 * pRainFactor );
+#endif
+  float cylCore = 1.0 - smoothstep( 0.0, 0.46, max( abs( vUnitPos.x ), abs( vUnitPos.z ) ) );
+  vec3 rainShadowTint = diffuseColor.rgb * mix( vec3( 0.74, 0.88, 1.04 ), uParticleSkyShadowColor * 1.12, 0.30 );
+#ifdef CURTAIN_FORWARD_MIE
+  vec3 rainGlintTint = diffuseColor.rgb * ( vec3( 1.14, 1.22, 1.34 ) * rainGlintScale + uParticleSunColor * ( 0.38 * pForwardMie * rainGlintScale ) );
+  float streakMix = clamp( cylCore * 0.65 + pForwardMie * 0.45 + uParticleLightning * 0.6, 0.0, 1.0 );
+#else
+  vec3 rainGlintTint = diffuseColor.rgb * ( vec3( 1.14, 1.22, 1.34 ) * rainGlintScale );
+  float streakMix = clamp( cylCore * 0.65 + uParticleLightning * 0.6, 0.0, 1.0 );
+#endif
+  vec3 streakCol = mix( rainShadowTint, rainGlintTint, streakMix );
+  diffuseColor.rgb = mix( streakCol, uParticleHorizonHazeColor, pOuterAerialVeil * 0.42 );
+  diffuseColor.a *= ( 0.58 + 0.42 * streakFade ) * pNearComfortFade * ( 1.0 - pOuterAerialVeil * 0.28 );
+#else
+  float streakFade = clamp( 1.0 - max( abs( vUnitPos.y ) - 0.16, 0.0 ) * 2.941176, 0.0, 1.0 );
+  float cylCore = clamp( 1.0 - max( abs( vUnitPos.x ), abs( vUnitPos.z ) ) * 2.173913, 0.0, 1.0 );
+  vec3 rainShadowTint = diffuseColor.rgb * vec3( 0.78, 0.90, 1.04 );
+  vec3 rainGlintTint = diffuseColor.rgb * ( vec3( 1.12, 1.20, 1.32 ) * rainGlintScale );
+  diffuseColor.rgb = mix( rainShadowTint, rainGlintTint, clamp( cylCore * 0.65 + uParticleLightning * 0.6, 0.0, 1.0 ) );
+  diffuseColor.a *= ( 0.58 + 0.42 * streakFade ) * pNearComfortFade;
+#endif
+} else if ( abs( vParticleStyle - 5.0 ) < 0.35 ) {
+  vec2 pUv = abs( vUnitPos.y ) > 0.46 ? vUnitPos.xz * 2.0 : vUnitPos.xy * 2.0;
+#ifdef CURTAIN_DIRECTIONAL_LIGHTING
+  float py = pUv.y;
+  float widthCurve = clamp( 0.86 - py * 0.20 - py * py * 0.46, 0.16, 0.94 );
+#ifdef CURTAIN_HIGH_DETAIL_SILHOUETTE
+  float cleftNotch = smoothstep( 0.28, 0.86, py ) * exp( -abs( pUv.x ) * 9.5 ) * 0.36;
+  float petalDist = length( vec2( pUv.x / max( widthCurve, 0.12 ), py + cleftNotch ) );
+#else
+  float petalDist = length( vec2( pUv.x / max( widthCurve, 0.12 ), py ) );
+#endif
+  float petalMask = 1.0 - smoothstep( 0.80, 0.99, petalDist );
+  if ( petalMask < 0.05 ) discard;
+  float blushGrad = clamp( 0.50 + py * 0.50, 0.0, 1.0 );
+  vec3 petalIvoryRim = diffuseColor.rgb * vec3( 1.24, 1.16, 1.20 );
+  vec3 petalRoseCore = diffuseColor.rgb * vec3( 1.04, 0.74, 0.88 );
+#ifdef CURTAIN_HIGH_DETAIL_SILHOUETTE
+  vec3 petalBase = mix( petalIvoryRim, petalRoseCore, blushGrad * ( 1.0 - smoothstep( 0.52, 0.92, petalDist ) * 0.55 ) );
+#else
+  vec3 petalBase = mix( petalIvoryRim, petalRoseCore, blushGrad * 0.72 );
+#endif
+  float sunLitT = smoothstep( -0.35, 0.45, pNdotL );
+  vec3 coolPetalShade = petalBase * mix( vec3( 0.68, 0.74, 0.92 ), uParticleSkyShadowColor * 1.16, 0.32 );
+  vec3 warmPetalKey = petalBase * mix( vec3( 1.16, 1.08, 1.10 ), uParticleSunColor * 1.18, 0.32 );
+  vec3 petalCol = mix( coolPetalShade, warmPetalKey, sunLitT );
+#ifdef CURTAIN_FORWARD_MIE
+  petalCol += petalBase * uParticleSunColor * ( pForwardMie * 0.38 * ( 0.45 + 0.55 * petalDist ) );
+#endif
+  diffuseColor.rgb = mix( petalCol, uParticleHorizonHazeColor, pOuterAerialVeil * 0.36 );
+  diffuseColor.a *= petalMask * pNearComfortFade * ( 1.0 - pOuterAerialVeil * 0.22 );
+#else
+  float petalMask = clamp( ( 0.92 - dot( pUv, pUv ) ) * 3.0, 0.0, 1.0 );
+  if ( petalMask < 0.05 ) discard;
+  diffuseColor.rgb *= pLowDayTint;
+  diffuseColor.a *= petalMask * pNearComfortFade;
+#endif
+} else if ( abs( vParticleStyle - 6.0 ) < 0.35 ) {
+#ifdef CURTAIN_DIRECTIONAL_LIGHTING
+  float r3 = length( vUnitPos ) * 2.0;
+  float core = exp( -r3 * r3 * 8.5 );
+  float halo = pow( clamp( 1.0 - r3, 0.0, 1.0 ), 1.85 );
+  float glow = clamp( core * 0.74 + halo * 0.56, 0.0, 1.0 );
+#else
+  float r3Sq = dot( vUnitPos, vUnitPos ) * 4.0;
+  float core = clamp( 1.0 - r3Sq * 2.4, 0.0, 1.0 );
+  core *= core;
+  float glow = clamp( core * 0.80 + clamp( 1.0 - r3Sq, 0.0, 1.0 ) * 0.36, 0.0, 1.0 );
+#endif
+  if ( glow < 0.025 ) discard;
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 1.38, 1.26, 0.88 ), core * 0.56 );
+  diffuseColor.a *= glow * pNearComfortFade;
+} else if ( abs( vParticleStyle - 7.0 ) < 0.35 ) {
+  vec2 lUv = abs( vUnitPos.y ) > 0.46 ? vUnitPos.xz * 2.0 : vUnitPos.xy * 2.0;
+#ifdef CURTAIN_DIRECTIONAL_LIGHTING
+  float rLeaf = length( lUv );
+  float ang = atan( lUv.y, lUv.x );
+#ifdef CURTAIN_HIGH_DETAIL_SILHOUETTE
+  float lobes = 0.64 + 0.32 * abs( cos( ang * 2.5 ) ) * ( 0.65 + 0.35 * sin( ang ) );
+#else
+  float lobes = 0.68 + 0.28 * abs( cos( ang * 2.5 ) );
+#endif
+  float leafMask = 1.0 - smoothstep( lobes * 0.78, lobes, rLeaf );
+  if ( leafMask < 0.05 ) discard;
+#ifdef CURTAIN_HIGH_DETAIL_SILHOUETTE
+  float midrib = exp( -abs( lUv.x ) * 14.0 ) * ( 1.0 - smoothstep( 0.0, 0.85, rLeaf ) );
+  vec3 leafAlbedo = diffuseColor.rgb * ( 0.90 + 0.18 * ( 1.0 - rLeaf ) + 0.14 * midrib );
+#else
+  vec3 leafAlbedo = diffuseColor.rgb * ( 0.92 + 0.16 * ( 1.0 - rLeaf ) );
+#endif
+  float leafSunT = smoothstep( -0.35, 0.45, pNdotL );
+  vec3 leafCoolShade = leafAlbedo * mix( vec3( 0.46, 0.52, 0.70 ), uParticleSkyShadowColor, 0.35 );
+  vec3 leafWarmKey = leafAlbedo * mix( vec3( 1.06, 0.98, 0.88 ), uParticleSunColor * 1.18, 0.42 );
+  vec3 leafCol = mix( leafCoolShade, leafWarmKey, leafSunT );
+#ifdef CURTAIN_FORWARD_MIE
+  leafCol += leafAlbedo * uParticleSunColor * ( pForwardMie * 0.38 );
+#endif
+  diffuseColor.rgb = mix( leafCol, uParticleHorizonHazeColor, pOuterAerialVeil * 0.46 );
+  diffuseColor.a *= leafMask * pNearComfortFade * ( 1.0 - pOuterAerialVeil * 0.28 );
+#else
+  float leafMask = clamp( ( 0.88 - dot( lUv, lUv ) ) * 3.0, 0.0, 1.0 );
+  if ( leafMask < 0.05 ) discard;
+  diffuseColor.rgb *= pLowDayTint;
+  diffuseColor.a *= leafMask * pNearComfortFade;
+#endif
+} else if ( abs( vParticleStyle - 8.0 ) < 0.35 ) {
+  vec2 aUv = abs( vUnitPos.y ) > 0.45 ? vUnitPos.xz * 2.0 : vUnitPos.xy * 2.0;
+#ifdef CURTAIN_DIRECTIONAL_LIGHTING
+  float rAsh = length( aUv );
+  float aAng = atan( aUv.y, aUv.x );
+#ifdef CURTAIN_HIGH_DETAIL_SILHOUETTE
+  float ragged = 0.68 + 0.20 * cos( aAng * 3.0 + 0.7 ) + 0.12 * sin( aAng * 5.0 - 1.2 );
+#else
+  float ragged = 0.70 + 0.22 * cos( aAng * 3.0 + 0.7 );
+#endif
+  float ashMask = 1.0 - smoothstep( ragged * 0.74, ragged, rAsh );
+  if ( ashMask < 0.05 ) discard;
+  vec3 sootCore = diffuseColor.rgb * ( 0.72 + 0.28 * smoothstep( -0.4, 0.6, pNdotL ) );
+#ifdef CURTAIN_FORWARD_MIE
+  float edgeChar = smoothstep( ragged * 0.48, ragged * 0.88, rAsh );
+  vec3 emberEdge = uParticleSunColor * ( 0.14 + 0.22 * pForwardMie ) * edgeChar;
+  vec3 ashCol = mix( sootCore + emberEdge, uParticleHorizonHazeColor * 0.68, pOuterAerialVeil * 0.44 );
+#else
+  vec3 ashCol = mix( sootCore, uParticleHorizonHazeColor * 0.68, pOuterAerialVeil * 0.44 );
+#endif
+  diffuseColor.rgb = ashCol;
+  diffuseColor.a *= ashMask * pNearComfortFade * ( 1.0 - pOuterAerialVeil * 0.24 );
+#else
+  float ashMask = clamp( ( 0.82 - dot( aUv, aUv ) ) * 3.2, 0.0, 1.0 );
+  if ( ashMask < 0.05 ) discard;
+  diffuseColor.rgb *= pLowDayTint;
+  diffuseColor.a *= ashMask * pNearComfortFade;
+#endif
+} else if ( abs( vParticleStyle - 9.0 ) < 0.35 ) {
+  vec3 ePos = vec3( vUnitPos.x * 2.2, vUnitPos.y * 1.7, vUnitPos.z * 2.2 );
+#ifdef CURTAIN_DIRECTIONAL_LIGHTING
+  float rEmber = length( ePos );
+  float hotCore = exp( -rEmber * rEmber * 7.2 );
+  float emberAura = pow( clamp( 1.0 - rEmber, 0.0, 1.0 ), 1.9 );
+  float sparkAlpha = clamp( hotCore * 0.82 + emberAura * 0.54, 0.0, 1.0 );
+  if ( sparkAlpha < 0.03 ) discard;
+  vec3 moltenCenter = vec3( 1.48, 0.46, 0.14 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, moltenCenter, hotCore * 0.68 );
+  diffuseColor.a *= sparkAlpha * pNearComfortFade * ( 1.0 - pOuterAerialVeil * 0.22 );
+#else
+  float rESq = dot( ePos, ePos );
+  float hotCore = clamp( 1.0 - rESq * 2.2, 0.0, 1.0 );
+  hotCore *= hotCore;
+  float sparkAlpha = clamp( hotCore * 0.82 + clamp( 1.0 - rESq, 0.0, 1.0 ) * 0.42, 0.0, 1.0 );
+  if ( sparkAlpha < 0.03 ) discard;
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 1.48, 0.46, 0.14 ), hotCore * 0.68 );
+  diffuseColor.a *= sparkAlpha * pNearComfortFade;
+#endif
+} else if ( abs( vParticleStyle - 10.0 ) < 0.35 ) {
+#ifdef CURTAIN_DIRECTIONAL_LIGHTING
+  float radXZ = length( vUnitPos.xz ) * 2.0;
+  float radY = abs( vUnitPos.y ) * 2.0;
+  float mistEnvelope = pow( clamp( 1.0 - radXZ, 0.0, 1.0 ), 1.55 ) * pow( clamp( 1.0 - radY, 0.0, 1.0 ), 1.40 );
+#ifdef CURTAIN_SECONDARY_SWIRL
+  float sw = 0.5 + 0.5 * sin( vUnitPos.x * 7.5 + vUnitPos.z * 6.2 ) * cos( vUnitPos.z * 5.4 - vUnitPos.x * 4.8 );
+  float mistDensity = mistEnvelope * ( 0.68 + 0.44 * sw );
+#else
+  float mistDensity = mistEnvelope * 0.90;
+#endif
+  if ( mistDensity < 0.02 ) discard;
+#ifdef CURTAIN_FORWARD_MIE
+  vec3 spectralRim = mix( diffuseColor.rgb, uParticleSunColor * vec3( 0.85, 0.96, 0.96 ), 0.22 + 0.24 * pForwardMie );
+#else
+  vec3 spectralRim = mix( diffuseColor.rgb, uParticleSunColor * vec3( 0.85, 0.96, 0.96 ), 0.22 );
+#endif
+  vec3 mistCol = mix( spectralRim, uParticleHorizonHazeColor, pOuterAerialVeil * 0.54 );
+  diffuseColor.rgb = mistCol;
+  diffuseColor.a *= clamp( mistDensity * 0.78, 0.0, 0.82 ) * smoothstep( 0.95, 3.40, vParticleCamDist ) * ( 1.0 - pOuterAerialVeil * 0.35 );
+#else
+  float mXZ = clamp( 1.0 - dot( vUnitPos.xz, vUnitPos.xz ) * 4.0, 0.0, 1.0 );
+  float mY = clamp( 1.0 - abs( vUnitPos.y ) * 2.0, 0.0, 1.0 );
+  float mistDensity = mXZ * mY * mY;
+  if ( mistDensity < 0.02 ) discard;
+  diffuseColor.rgb *= pLowDayTint;
+  diffuseColor.a *= clamp( mistDensity * 0.78, 0.0, 0.82 ) * pNearComfortFade;
+#endif
+} else if ( abs( vParticleStyle - 11.0 ) < 0.35 ) {
+#ifdef CURTAIN_DIRECTIONAL_LIGHTING
+  float rSpore = length( vUnitPos ) * 2.0;
+  float core = exp( -rSpore * rSpore * 7.6 );
+  float aura = pow( clamp( 1.0 - rSpore, 0.0, 1.0 ), 1.65 );
+#ifdef CURTAIN_HIGH_DETAIL_SILHOUETTE
+  float diamond = 1.0 - clamp( ( abs( vUnitPos.x ) + abs( vUnitPos.y ) * 0.78 + abs( vUnitPos.z ) ) * 1.65, 0.0, 1.0 );
+  float manaAlpha = clamp( core * 0.80 + diamond * 0.42 + aura * 0.52, 0.0, 1.0 );
+#else
+  float manaAlpha = clamp( core * 0.80 + aura * 0.52, 0.0, 1.0 );
+#endif
+  if ( manaAlpha < 0.025 ) discard;
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 1.35, 1.42, 1.38 ), core * 0.58 );
+  diffuseColor.a *= manaAlpha * pNearComfortFade * ( 1.0 - pOuterAerialVeil * 0.18 );
+#else
+  float rSSq = dot( vUnitPos, vUnitPos ) * 4.0;
+  float diamond = 1.0 - clamp( ( abs( vUnitPos.x ) + abs( vUnitPos.y ) * 0.78 + abs( vUnitPos.z ) ) * 1.65, 0.0, 1.0 );
+  float core = clamp( 1.0 - rSSq * 2.4, 0.0, 1.0 );
+  float manaAlpha = clamp( core * core * 0.80 + diamond * 0.50, 0.0, 1.0 );
+  if ( manaAlpha < 0.025 ) discard;
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 1.35, 1.42, 1.38 ), core * 0.58 );
+  diffuseColor.a *= manaAlpha * pNearComfortFade;
+#endif
+} else if ( abs( vParticleStyle - 12.0 ) < 0.35 ) {
+#ifdef CURTAIN_DIRECTIONAL_LIGHTING
+  float rMiasma = length( vUnitPos ) * 2.0;
+  float corona = smoothstep( 0.18, 0.62, rMiasma ) * ( 1.0 - smoothstep( 0.66, 1.0, rMiasma ) );
+  float inner = exp( -rMiasma * rMiasma * 4.8 );
+  float mAlpha = clamp( inner * 0.72 + corona * 0.68, 0.0, 0.92 );
+  if ( mAlpha < 0.03 ) discard;
+  vec3 crimsonRim = diffuseColor.rgb * vec3( 1.45, 0.42, 0.54 );
+  diffuseColor.rgb = mix( diffuseColor.rgb * 0.38, crimsonRim, clamp( corona * 1.25, 0.0, 1.0 ) );
+  diffuseColor.a *= mAlpha * pNearComfortFade * ( 1.0 - pOuterAerialVeil * 0.25 );
+#else
+  float rMSq = dot( vUnitPos, vUnitPos ) * 4.0;
+  float inner = clamp( 1.0 - rMSq * 2.0, 0.0, 1.0 );
+  float corona = clamp( ( rMSq - 0.12 ) * 3.0, 0.0, 1.0 ) * clamp( ( 1.0 - rMSq ) * 2.8, 0.0, 1.0 );
+  float mAlpha = clamp( inner * 0.72 + corona * 0.68, 0.0, 0.92 );
+  if ( mAlpha < 0.03 ) discard;
+  vec3 crimsonRim = diffuseColor.rgb * vec3( 1.45, 0.42, 0.54 );
+  diffuseColor.rgb = mix( diffuseColor.rgb * 0.38, crimsonRim, clamp( corona * 1.25, 0.0, 1.0 ) );
+  diffuseColor.a *= mAlpha * pNearComfortFade;
+#endif
+}`;
+
+// Bounded pure-data cache of preprocessed GLSL chunks and static workload estimates (at most 3 canonical tiers).
+const _curtainVariantSpecCache = new Map();
+let _legacyCurtainWorkloadCache = null;
+
+function _curtainHasOwn(obj, key) {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+function _curtainIsPlainRecord(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function _curtainCleanZero(v) {
+  return v === 0 ? 0 : v;
+}
+
+function _curtainCompareStrings(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function _curtainReadExactRecord(value, allowedKeys, invalidReason) {
+  if (!_curtainIsPlainRecord(value)) return { ok: false, reason: invalidReason };
+  const keys = Reflect.ownKeys(value);
+  const out = Object.create(null);
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (typeof key !== 'string') return { ok: false, reason: invalidReason };
+    if (CURTAIN_DANGEROUS_KEYS.has(key)) return { ok: false, reason: 'dangerous_property' };
+    if (!allowedKeys.has(key)) return { ok: false, reason: 'unknown_field' };
+    const desc = Object.getOwnPropertyDescriptor(value, key);
+    if (!desc || !desc.enumerable || !_curtainHasOwn(desc, 'value')) {
+      return { ok: false, reason: invalidReason };
+    }
+    out[key] = desc.value;
+  }
+  if (keys.length !== allowedKeys.size) return { ok: false, reason: invalidReason };
+  return { ok: true, value: out };
+}
+
+function _curtainIsFiniteNumber(v) {
+  return typeof v === 'number' && Number.isFinite(v);
+}
+
+function _curtainValidateWind(rawWind) {
+  const checked = _curtainReadExactRecord(rawWind, CURTAIN_WIND_KEYS, 'invalid_curtain_inputs');
+  if (!checked.ok) return checked;
+  const w = checked.value;
+  if (
+    w.space !== 'world_xz' ||
+    !_curtainIsFiniteNumber(w.x) ||
+    !_curtainIsFiniteNumber(w.z) ||
+    !_curtainIsFiniteNumber(w.speedMps) ||
+    Math.abs(w.x) > CURTAIN_FLOAT32_MAX ||
+    Math.abs(w.z) > CURTAIN_FLOAT32_MAX ||
+    w.speedMps < 0 ||
+    w.speedMps > CURTAIN_FLOAT32_MAX ||
+    typeof w.calm !== 'boolean' ||
+    typeof w.clamped !== 'boolean'
+  ) {
+    return { ok: false, reason: 'invalid_curtain_inputs' };
+  }
+  const dirChecked = _curtainReadExactRecord(w.direction, CURTAIN_WIND_DIR_KEYS, 'invalid_curtain_inputs');
+  if (!dirChecked.ok) return dirChecked;
+  const d = dirChecked.value;
+  if (!_curtainIsFiniteNumber(d.x) || !_curtainIsFiniteNumber(d.z)) {
+    return { ok: false, reason: 'invalid_curtain_inputs' };
+  }
+  if (w.calm) {
+    if (d.x !== 0 || d.z !== 0 || w.x !== 0 || w.z !== 0 || w.speedMps !== 0 || w.clamped) {
+      return { ok: false, reason: 'invalid_curtain_inputs' };
+    }
+  } else {
+    const dirLen = Math.hypot(d.x, d.z);
+    if (!Number.isFinite(dirLen) || Math.abs(dirLen - 1) > CURTAIN_UNIT_EPSILON || !(w.speedMps > 0)) {
+      return { ok: false, reason: 'invalid_curtain_inputs' };
+    }
+  }
+  return { ok: true };
+}
+
+function _readCurtainInputs(raw) {
+  if (raw === null || raw === undefined) {
+    return { ok: false, reason: 'missing_inputs' };
+  }
+  const checked = _curtainReadExactRecord(raw, CURTAIN_INPUT_KEYS, 'invalid_curtain_inputs');
+  if (!checked.ok) return checked;
+  const v = checked.value;
+  if (
+    typeof v.permitted !== 'boolean' ||
+    typeof v.tick !== 'number' ||
+    !Number.isSafeInteger(v.tick) ||
+    v.tick < 0 ||
+    !_curtainIsFiniteNumber(v.seconds) ||
+    v.seconds < 0 ||
+    !Number.isFinite(Math.fround(v.seconds)) ||
+    typeof v.tier !== 'string' ||
+    !_curtainHasOwn(SHADER_QUALITY_TIERS, v.tier) ||
+    typeof v.requestedTier !== 'string' ||
+    !_curtainHasOwn(SHADER_QUALITY_TIERS, v.requestedTier) ||
+    typeof v.tierLevel !== 'number' ||
+    !Number.isSafeInteger(v.tierLevel) ||
+    typeof v.tierClamped !== 'boolean' ||
+    !_curtainIsFiniteNumber(v.rain01) ||
+    v.rain01 < 0 ||
+    v.rain01 > 1 ||
+    !_curtainIsFiniteNumber(v.shelter01) ||
+    v.shelter01 < 0 ||
+    v.shelter01 > 1 ||
+    typeof v.sheltered !== 'boolean' ||
+    typeof v.reason !== 'string'
+  ) {
+    return { ok: false, reason: 'invalid_curtain_inputs' };
+  }
+
+  const tierPreset = SHADER_QUALITY_PRESETS[v.tier];
+  const requestedPreset = SHADER_QUALITY_PRESETS[v.requestedTier];
+  if (
+    v.tierLevel !== tierPreset.level ||
+    tierPreset.level > requestedPreset.level ||
+    v.tierClamped !== (v.tier !== v.requestedTier) ||
+    v.sheltered !== (v.shelter01 > 0)
+  ) {
+    return { ok: false, reason: 'invalid_curtain_inputs' };
+  }
+
+  if (v.permitted) {
+    if (v.reason !== 'permitted' || v.sheltered || v.shelter01 !== 0) {
+      return { ok: false, reason: 'invalid_curtain_inputs' };
+    }
+  } else {
+    if (!CURTAIN_DISALLOWED_REASONS.has(v.reason)) {
+      return { ok: false, reason: 'invalid_curtain_inputs' };
+    }
+    if (v.reason === 'sheltered_sky_frame' && !v.sheltered) {
+      return { ok: false, reason: 'invalid_curtain_inputs' };
+    }
+  }
+
+  const windCheck = _curtainValidateWind(v.wind);
+  if (!windCheck.ok) return windCheck;
+
+  return {
+    ok: true,
+    value: {
+      permitted: v.permitted,
+      tick: _curtainCleanZero(v.tick),
+      seconds: _curtainCleanZero(v.seconds),
+      tier: v.tier,
+      requestedTier: v.requestedTier,
+      tierLevel: tierPreset.level,
+      tierClamped: v.tierClamped,
+      rain01: _curtainCleanZero(v.rain01),
+      shelter01: _curtainCleanZero(v.shelter01),
+      sheltered: v.sheltered,
+      reason: v.reason,
+    },
+  };
+}
+
+function _getLegacyCurtainWorkload() {
+  if (_legacyCurtainWorkloadCache) return _legacyCurtainWorkloadCache;
+  const vertexSource = `${CURTAIN_LEGACY_VERTEX_COMMON}\n${CURTAIN_LEGACY_VERTEX_BEGIN}`;
+  const fragmentSource = `${CURTAIN_LEGACY_FRAGMENT_COMMON}\n${CURTAIN_LEGACY_FRAGMENT_COLOR}`;
+  const metrics = analyzeShaderVariantMetrics(vertexSource, fragmentSource, {});
+  const atanCalls = (fragmentSource.match(/\batan\s*\(/g) || []).length;
+  _legacyCurtainWorkloadCache = Object.freeze({
+    cacheKey: 'LEGACY',
+    programCacheKey: CURTAIN_LEGACY_PROGRAM_KEY,
+    sampleLayers: 3,
+    vertexCodeLines: metrics.vertexCodeLines,
+    fragmentCodeLines: metrics.fragmentCodeLines,
+    fragmentMathOps: metrics.fragmentMathOps + atanCalls,
+    estimatedFragmentAluScore: metrics.estimatedFragmentAluScore + atanCalls * 3,
+    activeDefines: CURTAIN_EMPTY_ARRAY,
+    uniforms: CURTAIN_LEGACY_UNIFORM_NAMES,
+    measurementKind: 'static_glsl_estimate',
+  });
+  return _legacyCurtainWorkloadCache;
+}
+
+function _getCompiledCurtainVariantSpec(tier) {
+  const existing = _curtainVariantSpecCache.get(tier);
+  if (existing) return existing;
+  const tierSpec = CURTAIN_TIER_SPECS[tier];
+  const defines = buildStaticShaderDefines(tier, null, tierSpec.extraDefines);
+  const evalDefines = { ...defines };
+  for (let i = 0; i < CURTAIN_ALL_OPTIONAL_MACROS.length; i += 1) {
+    const macro = CURTAIN_ALL_OPTIONAL_MACROS[i];
+    if (!_curtainHasOwn(evalDefines, macro)) {
+      evalDefines[macro] = false;
+    }
+  }
+  const vertexCommon = preprocessGlslWithDefines(CURTAIN_VARIANT_VERTEX_COMMON, evalDefines);
+  const vertexBegin = preprocessGlslWithDefines(CURTAIN_VARIANT_VERTEX_BEGIN, evalDefines);
+  const fragmentCommon = preprocessGlslWithDefines(CURTAIN_VARIANT_FRAGMENT_COMMON, evalDefines);
+  const fragmentColor = preprocessGlslWithDefines(CURTAIN_VARIANT_FRAGMENT_COLOR, evalDefines);
+  const combinedVertex = `${vertexCommon}\n${vertexBegin}`;
+  const combinedFragment = `${fragmentCommon}\n${fragmentColor}`;
+  const metrics = analyzeShaderVariantMetrics(combinedVertex, combinedFragment, defines);
+  const atanCalls = (combinedFragment.match(/\batan\s*\(/g) || []).length;
+  const cacheKey = buildMaterialCacheKey(tier, 0, CURTAIN_MATERIAL_ROLE);
+  const programCacheKey = `${CURTAIN_LEGACY_PROGRAM_KEY}:${cacheKey}`;
+
+  const compiled = Object.freeze({
+    tier,
+    level: tierSpec.level,
+    sampleLayers: tierSpec.sampleLayers,
+    cacheKey,
+    programCacheKey,
+    defines,
+    uniformNames: tierSpec.uniformNames,
+    vertexCommon,
+    vertexBegin,
+    fragmentCommon,
+    fragmentColor,
+    shaderWorkload: Object.freeze({
+      cacheKey,
+      programCacheKey,
+      sampleLayers: tierSpec.sampleLayers,
+      vertexCodeLines: metrics.vertexCodeLines,
+      fragmentCodeLines: metrics.fragmentCodeLines,
+      fragmentMathOps: metrics.fragmentMathOps + atanCalls,
+      estimatedFragmentAluScore: metrics.estimatedFragmentAluScore + atanCalls * 3,
+      activeDefines: metrics.activeDefines,
+      uniforms: tierSpec.uniformNames,
+      measurementKind: 'static_glsl_estimate',
+    }),
+  });
+  _curtainVariantSpecCache.set(tier, compiled);
+  return compiled;
+}
+
+function _buildCurtainGap(id, reason) {
+  return Object.freeze({ id, target: CURTAIN_FEATURE_TARGET, reason });
+}
+
+/**
+ * V18 High-Performance Zero-GC 5-Layer `THREE.InstancedMesh` Volumetric Weather Curtain Renderer (`VolumetricWeatherCurtainRenderer3D`).
+ *
+ * Wraps particles inside a true `+/-36m x 28m` (`72m x 72m x 28m`) toroidal camera-following box
+ * with zero per-frame object allocations and zero GC jitter, distinguishing 5 dedicated pre-allocated meshes:
+ * 1. `precipitationMesh` (`this.weatherMesh`): Wind-tilted slender rain prisms, tumbling sakura/maple plates,
+ *    sinusoidal hexagonal snow crystals, horizontal blizzard ice streaks, ascending bioluminescent Isekai mana spores,
+ *    Demon-Lord eclipse crimson miasma motes, and volcanic char-ash + rising ember sparks.
+ * 2. `groundSplashMesh` (`GroundSplashRipples`): Expanding hollow water-splash ripple rings on wet ground.
+ * 3. `godRayConesMesh` (`VolumetricGodRayCones`): Slanted volumetric Tyndall sunbeam cones in valley spirit fog & sunshowers.
+ * 4. `rainbowArchMesh`: Micro-voxel antisolar Double Rainbow Sky Arch during `summer_sunshower_rainbow_mist` & rain->clear transitions.
+ * 5. `lightningPillarMesh`: Jagged forked micro-voxel distant lightning pillar synchronized with `lightningFlashIntensity`.
+ */
+export class VolumetricWeatherCurtainRenderer3D {
+  constructor(options = {}) {
+    this.scene = options.scene || null;
+    this.camera = options.camera || null;
+    this.isSoftwareRenderer = Boolean(options.isSoftwareRenderer);
+    this._subterraneanFloorIndex = normalizeSubterraneanStratumFloor(options.subterraneanFloor ?? 0);
+    this._subterraneanExplicitlyDisabled = false;
+
+    // +/-36m horizontal toroidal half-span (72m x 72m footprint) x 28m vertical span (-4m .. +24m)
+    this.toroidalHalfSpanXZ = 36.0;
+    this.toroidalMinY = -4.0;
+    this.toroidalMaxY = 24.0;
+    this.toroidalSpanY = this.toroidalMaxY - this.toroidalMinY; // Exact 28.0m!
+
+    this.maxInstances = options.maxInstances ?? (this.isSoftwareRenderer ? 180 : 520);
+    this.maxSplashInstances = this.isSoftwareRenderer ? 56 : 128;
+    this.maxGodRayInstances = this.isSoftwareRenderer ? 6 : 18;
+    this.primaryRainbowSteps = RAINBOW_CONTINUOUS_ARC_SEGMENTS;   // 128 continuous shared-vertex segments
+    this.primaryRainbowBands = RAINBOW_SPECTRAL_BAND_COUNT;       // 7 spectral bands
+    this.secondaryRainbowSteps = RAINBOW_CONTINUOUS_ARC_SEGMENTS; // 128 continuous shared-vertex segments
+    this.secondaryRainbowBands = RAINBOW_SPECTRAL_BAND_COUNT;     // 7 reversed spectral bands
+    this.primaryRainbowRadiusM = PRIMARY_RAINBOW_ARCH_RADIUS_M;   // 260.0m (~42 deg antisolar cone)
+    this.secondaryRainbowRadiusM = SECONDARY_RAINBOW_ARCH_RADIUS_M; // 315.0m (outer reversed secondary arch)
+    this.secondaryRainbowOpacityScale = SECONDARY_RAINBOW_OPACITY_SCALE; // 0.42x of primary
+    this.maxRainbowInstances =
+      this.primaryRainbowSteps * this.primaryRainbowBands +
+      this.secondaryRainbowSteps * this.secondaryRainbowBands; // 1792 welded continuous quad cells
+    this.maxLightningSegments = 64; // 28 main trunk + 36 forked branches
+
+    this.activeInstanceCount = 0;
+    this.activeSplashCount = 0;
+    this.activeGodRayCount = 0;
+    this.activeRainbowCount = 0;
+    this.activeLightningSegmentCount = 0;
+    this.totalActiveInstances = 0;
+    this.culledShelteredParticleCount = 0;
+    this.culledShelteredSplashCount = 0;
+    this.activeMode = 'falling_leaves';
+
+    this._elapsedSec = 0;
+    this._prevFocusX = 0;
+    this._prevFocusY = 6;
+    this._prevFocusZ = 0;
+    this._hasPrevFocus = false;
+
+    // Pre-allocated Zero-GC math scratch structs
+    this._dummyMatrix = new THREE.Matrix4();
+    this._dummyPos = new THREE.Vector3();
+    this._dummyQuat = new THREE.Quaternion();
+    this._dummyEuler = new THREE.Euler();
+    this._dummyScale = new THREE.Vector3(1, 1, 1);
+    this._upAxis = new THREE.Vector3(0, 1, 0);
+    this._dirScratch = new THREE.Vector3(0.52, 0.78, 0.34).normalize();
+    this._windVecScratch = new THREE.Vector3();
+    this._streakAxisScratch = new THREE.Vector3();
+    this._normalScratch = new THREE.Vector3();
+    this._boltMidScratch = new THREE.Vector3();
+    this._boltAxisScratch = new THREE.Vector3();
+    this._tmpColor = new THREE.Color();
+    this._primedCamPos = new THREE.Vector3(0, 6, 0);
+    this._primedCamFwd = new THREE.Vector3(0, -0.12, -1).normalize();
+    this._camBasisFwd = new THREE.Vector3(0, -0.12, -1).normalize();
+    this._camBasisRight = new THREE.Vector3(1, 0, 0);
+    this._camBasisUp = new THREE.Vector3(0, 1, 0);
+    this._camFwdXZ = { x: 0, z: -1 };
+    this._hasCamFwd = false;
+    this._hasPrimedCamera = false;
+    this._lastPrimedArchetype = '';
+    this._primedHoldFrames = 0;
+
+    this._windTiltQuat = new THREE.Quaternion();
+    this._blizzardTiltQuat = new THREE.Quaternion();
+    this._sunBeamQuat = new THREE.Quaternion();
+
+    // Shared GPU uniforms for 3D particle directional shading & aerial depth
+    this._particleUniforms = {
+      uParticleSunDir: { value: new THREE.Vector3(0.55, 0.62, 0.52).normalize() },
+      uParticleSunColor: { value: new THREE.Color('#fff0d4') },
+      uParticleSkyShadowColor: { value: new THREE.Color('#5a86b8') },
+      uParticleHorizonHazeColor: { value: new THREE.Color('#739bc2') },
+      uParticleDaylight: { value: 0.95 },
+      uParticleLightning: { value: 0.0 },
     };
+    // Shared tiered curtain shader uniforms (bound only to tiered material variants)
+    this._curtainUniforms = {
+      uCurtainRain01: { value: 1.0 },
+    };
+
+    const optCaps = options.capabilities && typeof options.capabilities === 'object'
+      ? options.capabilities
+      : null;
+    this._maxQualityTier =
+      typeof options.maxQualityTier === 'string' && options.maxQualityTier.trim().length > 0
+        ? normalizeShaderQualityTier(options.maxQualityTier)
+        : null;
+    this._hasStandardDerivatives = optCaps?.standardDerivatives === false ? false : true;
+    this._supportsShaderTier = optCaps?.volumetric_curtain_shader_tier === false ? false : true;
+    this._shaderThrashGuard = options.thrashGuard || new ShaderCompileThrashGuard({ throwOnViolation: true });
+    this._shaderVariantCache = new Map();
+    this._shaderVariantHits = 0;
+    this._shaderVariantMisses = 0;
+    this._shaderVariantCreatedCount = 0;
+    this._shaderVariantDisposedCount = 0;
+    this._legacyMaterial = null;
+    this._activeShaderTier = null;
+    this._curtainTierEnabled = false;
+    this._contextLost = false;
+    this._disposed = false;
+    this._lastAppliedTick = null;
+    this._lastAppliedSeconds = null;
+    this._lastAppliedRequestedTier = null;
+    this._lastAppliedTierClamped = false;
+    this._lastCurtainCapabilityGaps = Object.freeze([
+      _buildCurtainGap(
+        CURTAIN_FEATURE_ID,
+        this._supportsShaderTier ? 'disabled_by_option' : 'instance_budget_scaling_only'
+      ),
+    ]);
+
+    // Per-instance TypedArrays for Layer 1 Precipitation Curtain
+    this._px = new Float32Array(this.maxInstances);
+    this._py = new Float32Array(this.maxInstances);
+    this._pz = new Float32Array(this.maxInstances);
+    this._pSeed = new Float32Array(this.maxInstances);
+    this._pPhase = new Float32Array(this.maxInstances);
+    this._pSpeed = new Float32Array(this.maxInstances);
+    this._pPaletteIdx = new Uint8Array(this.maxInstances);
+    this._pStyles = new Float32Array(this.maxInstances);
+
+    // Per-instance TypedArrays for Layer 2 GroundSplashRipples
+    this._sx = new Float32Array(this.maxSplashInstances);
+    this._sz = new Float32Array(this.maxSplashInstances);
+    this._sSeed = new Float32Array(this.maxSplashInstances);
+    this._sSpeed = new Float32Array(this.maxSplashInstances);
+    this._sCycleCache = new Int32Array(this.maxSplashInstances);
+
+    // Per-instance TypedArrays for Layer 3 VolumetricGodRayCones
+    this._gx = new Float32Array(this.maxGodRayInstances);
+    this._gz = new Float32Array(this.maxGodRayInstances);
+    this._gPhase = new Float32Array(this.maxGodRayInstances);
+    this._gScale = new Float32Array(this.maxGodRayInstances);
+
+    // Pre-allocated buffers for Layer 5 Forked Micro-Voxel Lightning Pillar
+    this._builtBoltStrikeId = -1;
+    this._boltRng = 0x71a9d31f;
+    this._boltOriginXZ = { x: -115.0, z: -150.0 };
+    this._boltStartX = new Float32Array(this.maxLightningSegments);
+    this._boltStartY = new Float32Array(this.maxLightningSegments);
+    this._boltStartZ = new Float32Array(this.maxLightningSegments);
+    this._boltEndX = new Float32Array(this.maxLightningSegments);
+    this._boltEndY = new Float32Array(this.maxLightningSegments);
+    this._boltEndZ = new Float32Array(this.maxLightningSegments);
+    this._boltThickness = new Float32Array(this.maxLightningSegments);
+    this._boltIsBranch = new Uint8Array(this.maxLightningSegments);
+
+    this.rootGroup = new THREE.Group();
+    this.rootGroup.name = 'atmosphere_microvoxel_weather';
+
+    this._initAllInstancedLayers();
+  }
+
+  _nextBoltRand() {
+    this._boltRng = (this._boltRng * 1664525 + 1013904223) >>> 0;
+    return this._boltRng / 0xffffffff;
+  }
+
+  _initAllInstancedLayers() {
+    // 1. Primary Toroidal Precipitation Curtain InstancedMesh
+    this._geometry = new THREE.BoxGeometry(1, 1, 1);
+    this._styleAttribute = new THREE.InstancedBufferAttribute(this._pStyles, 1);
+    this._styleAttribute.setUsage(THREE.DynamicDrawUsage);
+    this._geometry.setAttribute('aParticleStyle', this._styleAttribute);
+
+    this._material = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+    });
+
+    const pUniforms = this._particleUniforms;
+    this._material.customProgramCacheKey = () => CURTAIN_LEGACY_PROGRAM_KEY;
+    this._material.onBeforeCompile = (shader) => {
+      shader.uniforms.uParticleSunDir = pUniforms.uParticleSunDir;
+      shader.uniforms.uParticleSunColor = pUniforms.uParticleSunColor;
+      shader.uniforms.uParticleSkyShadowColor = pUniforms.uParticleSkyShadowColor;
+      shader.uniforms.uParticleHorizonHazeColor = pUniforms.uParticleHorizonHazeColor;
+      shader.uniforms.uParticleDaylight = pUniforms.uParticleDaylight;
+      shader.uniforms.uParticleLightning = pUniforms.uParticleLightning;
+
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', CURTAIN_LEGACY_VERTEX_COMMON)
+        .replace('#include <begin_vertex>', CURTAIN_LEGACY_VERTEX_BEGIN);
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', CURTAIN_LEGACY_FRAGMENT_COMMON)
+        .replace('#include <color_fragment>', CURTAIN_LEGACY_FRAGMENT_COLOR);
+    };
+    this._legacyMaterial = this._material;
 
     this.precipitationMesh = new THREE.InstancedMesh(this._geometry, this._material, this.maxInstances);
     this.precipitationMesh.name = 'v18_toroidal_precipitation_curtain';
@@ -6641,7 +7405,502 @@ if ( abs( vParticleStyle - 1.0 ) < 0.35 ) {
       this.activeLightningSegmentCount;
   }
 
+  _createTieredCurtainMaterialVariant(tier) {
+    const spec = _getCompiledCurtainVariantSpec(tier);
+    const pUniforms = this._particleUniforms;
+    const cUniforms = this._curtainUniforms;
+    const mat = new THREE.MeshBasicMaterial({
+      name: `VolumetricCurtain_${spec.cacheKey}`,
+      color: 0xffffff,
+      transparent: true,
+      opacity: this._material ? this._material.opacity : 0.92,
+      depthWrite: false,
+    });
+    mat.customProgramCacheKey = () => spec.programCacheKey;
+    mat.onBeforeCompile = (shader) => {
+      for (let i = 0; i < spec.uniformNames.length; i += 1) {
+        const uName = spec.uniformNames[i];
+        shader.uniforms[uName] = _curtainHasOwn(cUniforms, uName)
+          ? cUniforms[uName]
+          : pUniforms[uName];
+      }
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', spec.vertexCommon)
+        .replace('#include <begin_vertex>', spec.vertexBegin);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', spec.fragmentCommon)
+        .replace('#include <color_fragment>', spec.fragmentColor);
+      mat.userData.lastCompiledShader = shader;
+      mat.userData.compileCount = (mat.userData.compileCount || 0) + 1;
+    };
+    mat.userData = mat.userData || {};
+    mat.userData.curtainShaderTier = spec.tier;
+    mat.userData.shaderCacheKey = spec.cacheKey;
+    mat.userData.shaderWorkload = spec.shaderWorkload;
+    mat.userData.compileCount = 0;
+    this._shaderThrashGuard.protectMaterial(mat, spec.defines, {
+      name: mat.name,
+      cacheKey: spec.cacheKey,
+      tier: spec.tier,
+      featureMask: 0,
+      materialRole: CURTAIN_MATERIAL_ROLE,
+    });
+    const entry = Object.freeze({ tier: spec.tier, level: spec.level, spec, material: mat });
+    this._shaderVariantCache.set(spec.tier, entry);
+    this._shaderVariantCreatedCount += 1;
+    return entry;
+  }
+
+  _disposeTieredVariantEntry(tier) {
+    const entry = this._shaderVariantCache.get(tier);
+    if (!entry) return false;
+    this._shaderVariantCache.delete(tier);
+    this._shaderThrashGuard.unprotectMaterial(entry.material);
+    entry.material.dispose();
+    this._shaderVariantDisposedCount += 1;
+    return true;
+  }
+
+  _releaseTieredVariantsAbove(maxLevel) {
+    const released = [];
+    for (let i = 0; i < CURTAIN_TIER_ORDER.length; i += 1) {
+      const tier = CURTAIN_TIER_ORDER[i];
+      if (SHADER_QUALITY_PRESETS[tier].level > maxLevel && this._disposeTieredVariantEntry(tier)) {
+        released.push(tier);
+      }
+    }
+    return released.length > 0 ? Object.freeze(released) : CURTAIN_EMPTY_ARRAY;
+  }
+
+  _revertToLegacyCurtainMaterial(releaseAll) {
+    const hadTier = this._activeShaderTier !== null;
+    if (
+      hadTier &&
+      this.precipitationMesh &&
+      this._legacyMaterial &&
+      this._legacyMaterial.isMaterial
+    ) {
+      if (this._material) {
+        this._legacyMaterial.opacity = this._material.opacity;
+        this._legacyMaterial.visible = this._material.visible;
+      }
+      this._material = this._legacyMaterial;
+      this.precipitationMesh.material = this._legacyMaterial;
+    }
+    this._curtainUniforms.uCurtainRain01.value = 1.0;
+    this._activeShaderTier = null;
+    this._curtainTierEnabled = false;
+    this._lastAppliedTick = null;
+    this._lastAppliedSeconds = null;
+    this._lastAppliedRequestedTier = null;
+    this._lastAppliedTierClamped = false;
+    const releasedTiers = releaseAll ? this._releaseTieredVariantsAbove(-1) : CURTAIN_EMPTY_ARRAY;
+    return { reverted: hadTier, releasedTiers };
+  }
+
+  _readInstanceBudgetSnapshot() {
+    return Object.freeze({
+      maxInstances: this.maxInstances,
+      activeInstances: this.activeInstanceCount,
+      meshCount: this.precipitationMesh ? this.precipitationMesh.count : 0,
+      modeBudget: this._resolveBudgetForMode(this.activeMode),
+      totalActiveInstances: this.totalActiveInstances,
+      modified: false,
+    });
+  }
+
+  _hasValidCurtainMaterialBinding() {
+    if (
+      !this.precipitationMesh ||
+      !this._material ||
+      !this._legacyMaterial ||
+      !this.precipitationMesh.material ||
+      !this.precipitationMesh.material.isMaterial ||
+      !this._legacyMaterial.isMaterial
+    ) {
+      return 'missing_material';
+    }
+    if (this.precipitationMesh.material !== this._material) {
+      return 'material_mismatch';
+    }
+    return null;
+  }
+
+  _currentShaderWorkload() {
+    if (this._disposed || this._hasValidCurtainMaterialBinding() !== null) return null;
+    if (this._activeShaderTier !== null) {
+      const entry = this._shaderVariantCache.get(this._activeShaderTier);
+      return entry ? entry.spec.shaderWorkload : null;
+    }
+    return _getLegacyCurtainWorkload();
+  }
+
+  _makeCurtainReceipt(fields) {
+    const active = this._activeShaderTier !== null;
+    return Object.freeze({
+      ok: fields.ok,
+      id: CURTAIN_FEATURE_ID,
+      target: CURTAIN_FEATURE_TARGET,
+      enabled: fields.enabled,
+      applied: fields.applied,
+      active,
+      changed: Boolean(fields.changed),
+      switchedTier: Boolean(fields.switchedTier),
+      reverted: Boolean(fields.reverted),
+      mode: active ? 'tiered' : 'legacy',
+      requestedTier: fields.requestedTier ?? null,
+      inputTier: fields.inputTier ?? null,
+      effectiveTier: this._activeShaderTier,
+      effectiveLevel: active ? SHADER_QUALITY_PRESETS[this._activeShaderTier].level : null,
+      previousTier: fields.previousTier ?? null,
+      tierClamped: Boolean(fields.tierClamped),
+      reason: fields.reason,
+      cacheHit: Boolean(fields.cacheHit),
+      materialCreated: Boolean(fields.materialCreated),
+      programCompileExpected: Boolean(fields.materialCreated),
+      recompiled: false,
+      releasedTiers: fields.releasedTiers || CURTAIN_EMPTY_ARRAY,
+      cachedVariantCount: this._shaderVariantCache.size,
+      maxCachedVariants: CURTAIN_MAX_CACHED_VARIANTS,
+      shaderWorkload: fields.shaderWorkload !== undefined ? fields.shaderWorkload : this._currentShaderWorkload(),
+      instanceBudget: this._readInstanceBudgetSnapshot(),
+      capabilityGaps: fields.capabilityGaps,
+    });
+  }
+
+  /**
+   * Apply projected read-only curtain inputs from `projectAtmosphereInputs(frame, options).curtain`
+   * (Turn 23 section 7, WP-23Y; consumed by WP-23AK).
+   *
+   * Selects a real statically preprocessed GLSL shader variant (`LOW`, `MEDIUM`, or `HIGH`)
+   * from a bounded per-renderer cache (<= 3 variants) without mutating frozen defines,
+   * triggering per-frame `needsUpdate` recompiles, altering instance budgets, or advancing
+   * a second clock. Strictly higher-tier cached variants are disposed immediately on downgrade,
+   * and all cached tiered variants are disposed on disable, capability loss, context loss, or
+   * `dispose()`.
+   */
+  applyCurtainInputs(inputs) {
+    const previousTier = this._activeShaderTier;
+    if (this._disposed) {
+      const gaps = Object.freeze([_buildCurtainGap(CURTAIN_FEATURE_ID, 'disposed')]);
+      this._lastCurtainCapabilityGaps = gaps;
+      return this._makeCurtainReceipt({
+        ok: false,
+        enabled: false,
+        applied: false,
+        previousTier,
+        reason: 'disposed',
+        shaderWorkload: null,
+        capabilityGaps: gaps,
+      });
+    }
+
+    const materialIssue = this._hasValidCurtainMaterialBinding();
+    if (materialIssue !== null) {
+      const gaps = Object.freeze([_buildCurtainGap(CURTAIN_FEATURE_ID, materialIssue)]);
+      return this._makeCurtainReceipt({
+        ok: false,
+        enabled: false,
+        applied: false,
+        previousTier,
+        reason: materialIssue,
+        shaderWorkload: null,
+        capabilityGaps: gaps,
+      });
+    }
+
+    const parsedResult = _readCurtainInputs(inputs);
+    if (!parsedResult.ok) {
+      const gaps = Object.freeze([_buildCurtainGap(CURTAIN_FEATURE_ID, parsedResult.reason)]);
+      return this._makeCurtainReceipt({
+        ok: false,
+        enabled: false,
+        applied: false,
+        previousTier,
+        reason: parsedResult.reason,
+        capabilityGaps: gaps,
+      });
+    }
+
+    const parsed = parsedResult.value;
+    if (!parsed.permitted) {
+      const isDisabled = parsed.reason === 'disabled_by_option';
+      const isSheltered = parsed.reason === 'sheltered_sky_frame';
+      let reverted = false;
+      let releasedTiers = CURTAIN_EMPTY_ARRAY;
+      const gapList = [_buildCurtainGap(CURTAIN_FEATURE_ID, parsed.reason)];
+      if (parsed.tierClamped) {
+        gapList.push(_buildCurtainGap('quality_tier_clamped', 'clamped_to_max_approved_budget'));
+      }
+      gapList.sort((a, b) => _curtainCompareStrings(a.id, b.id));
+      const gaps = Object.freeze(gapList);
+      if (!isSheltered) {
+        if (parsed.reason === 'context_lost') {
+          this._contextLost = true;
+        }
+        const rev = this._revertToLegacyCurtainMaterial(true);
+        reverted = rev.reverted;
+        releasedTiers = rev.releasedTiers;
+        this._lastCurtainCapabilityGaps = gaps;
+      }
+      return this._makeCurtainReceipt({
+        ok: isDisabled,
+        enabled: !isDisabled,
+        applied: false,
+        changed: reverted || releasedTiers.length > 0,
+        switchedTier: reverted,
+        reverted,
+        requestedTier: parsed.requestedTier,
+        inputTier: parsed.tier,
+        previousTier,
+        tierClamped: parsed.tierClamped,
+        reason: parsed.reason,
+        releasedTiers,
+        capabilityGaps: gaps,
+      });
+    }
+
+    if (!this._supportsShaderTier) {
+      const rev = this._revertToLegacyCurtainMaterial(true);
+      const gaps = Object.freeze([
+        _buildCurtainGap(CURTAIN_FEATURE_ID, 'instance_budget_scaling_only'),
+      ]);
+      this._lastCurtainCapabilityGaps = gaps;
+      return this._makeCurtainReceipt({
+        ok: false,
+        enabled: true,
+        applied: false,
+        changed: rev.reverted || rev.releasedTiers.length > 0,
+        switchedTier: rev.reverted,
+        reverted: rev.reverted,
+        requestedTier: parsed.requestedTier,
+        inputTier: parsed.tier,
+        previousTier,
+        tierClamped: parsed.tierClamped,
+        reason: 'instance_budget_scaling_only',
+        releasedTiers: rev.releasedTiers,
+        capabilityGaps: gaps,
+      });
+    }
+
+    let effectiveTier = parsed.tier;
+    let clampedByMax = false;
+    let clampedByDerivatives = false;
+    let clampedBySoftware = false;
+    if (
+      this._maxQualityTier &&
+      SHADER_QUALITY_PRESETS[this._maxQualityTier].level < SHADER_QUALITY_PRESETS[effectiveTier].level
+    ) {
+      effectiveTier = this._maxQualityTier;
+      clampedByMax = true;
+    }
+    if (!this._hasStandardDerivatives && effectiveTier !== SHADER_QUALITY_TIERS.LOW) {
+      effectiveTier = SHADER_QUALITY_TIERS.LOW;
+      clampedByDerivatives = true;
+    }
+    if (this.isSoftwareRenderer && effectiveTier !== SHADER_QUALITY_TIERS.LOW) {
+      effectiveTier = SHADER_QUALITY_TIERS.LOW;
+      clampedBySoftware = true;
+    }
+
+    const effectiveLevel = SHADER_QUALITY_PRESETS[effectiveTier].level;
+    const tierClamped = parsed.tierClamped || clampedByMax || clampedByDerivatives || clampedBySoftware;
+    const gapList = [];
+    if (!this._hasStandardDerivatives) {
+      gapList.push(_buildCurtainGap('no_standard_derivatives', 'downgraded_to_low_tier'));
+    }
+    if (tierClamped) {
+      gapList.push(
+        _buildCurtainGap(
+          'quality_tier_clamped',
+          clampedBySoftware && !clampedByDerivatives && !clampedByMax && !parsed.tierClamped
+            ? 'software_renderer_downgraded_to_low_tier'
+            : 'clamped_to_max_approved_budget'
+        )
+      );
+    }
+    gapList.sort((a, b) => _curtainCompareStrings(a.id, b.id));
+    const gaps = gapList.length > 0 ? Object.freeze(gapList) : CURTAIN_EMPTY_ARRAY;
+    this._lastCurtainCapabilityGaps = gaps;
+
+    const rainChanged = this._curtainUniforms.uCurtainRain01.value !== parsed.rain01;
+    const isExactDuplicate =
+      previousTier === effectiveTier &&
+      this._curtainTierEnabled &&
+      !this._contextLost &&
+      !rainChanged &&
+      this._lastAppliedTick === parsed.tick &&
+      this._lastAppliedSeconds === parsed.seconds &&
+      this._lastAppliedRequestedTier === parsed.requestedTier &&
+      this._lastAppliedTierClamped === tierClamped;
+
+    if (isExactDuplicate) {
+      return this._makeCurtainReceipt({
+        ok: true,
+        enabled: true,
+        applied: false,
+        changed: false,
+        switchedTier: false,
+        requestedTier: parsed.requestedTier,
+        inputTier: parsed.tier,
+        previousTier,
+        tierClamped,
+        reason: 'unchanged',
+        cacheHit: true,
+        materialCreated: false,
+        capabilityGaps: gaps,
+      });
+    }
+
+    let switchedTier = false;
+    let cacheHit = true;
+    let materialCreated = false;
+    let releasedTiers = CURTAIN_EMPTY_ARRAY;
+
+    if (previousTier !== effectiveTier) {
+      let entry = this._shaderVariantCache.get(effectiveTier);
+      if (entry) {
+        this._shaderVariantHits += 1;
+        cacheHit = true;
+        materialCreated = false;
+      } else {
+        this._shaderVariantMisses += 1;
+        entry = this._createTieredCurtainMaterialVariant(effectiveTier);
+        cacheHit = false;
+        materialCreated = true;
+      }
+      entry.material.opacity = this._material.opacity;
+      entry.material.visible = this._material.visible;
+      this._material = entry.material;
+      this.precipitationMesh.material = entry.material;
+      switchedTier = true;
+      releasedTiers = this._releaseTieredVariantsAbove(effectiveLevel);
+    } else if (this._shaderVariantCache.has(effectiveTier)) {
+      this._shaderVariantHits += 1;
+      cacheHit = true;
+    }
+
+    this._curtainUniforms.uCurtainRain01.value = parsed.rain01;
+    this._activeShaderTier = effectiveTier;
+    this._curtainTierEnabled = true;
+    this._contextLost = false;
+    this._lastAppliedTick = parsed.tick;
+    this._lastAppliedSeconds = parsed.seconds;
+    this._lastAppliedRequestedTier = parsed.requestedTier;
+    this._lastAppliedTierClamped = tierClamped;
+
+    return this._makeCurtainReceipt({
+      ok: true,
+      enabled: true,
+      applied: true,
+      changed: switchedTier || rainChanged || releasedTiers.length > 0,
+      switchedTier,
+      reverted: false,
+      requestedTier: parsed.requestedTier,
+      inputTier: parsed.tier,
+      previousTier,
+      tierClamped,
+      reason: 'applied',
+      cacheHit,
+      materialCreated,
+      releasedTiers,
+      capabilityGaps: gaps,
+    });
+  }
+
+  /**
+   * Read a frozen snapshot of the current curtain shader tier state, bounded cache
+   * counters, static GLSL workload estimate, separate instance budget, and capability gaps.
+   * Consumed by WP-23AK to probe runtime shader-tier readiness before projecting inputs.
+   */
+  getCurtainShaderState() {
+    const materialIssue = this._disposed ? 'disposed' : this._hasValidCurtainMaterialBinding();
+    const supported = materialIssue === null && this._supportsShaderTier;
+    const active = this._activeShaderTier !== null;
+    const cachedTiers = [];
+    for (let i = 0; i < CURTAIN_TIER_ORDER.length; i += 1) {
+      const tier = CURTAIN_TIER_ORDER[i];
+      if (this._shaderVariantCache.has(tier)) cachedTiers.push(tier);
+    }
+    const gaps = materialIssue !== null
+      ? Object.freeze([_buildCurtainGap(CURTAIN_FEATURE_ID, materialIssue)])
+      : this._lastCurtainCapabilityGaps;
+    return Object.freeze({
+      id: CURTAIN_FEATURE_ID,
+      supported,
+      enabled: this._curtainTierEnabled,
+      active,
+      disposed: this._disposed,
+      contextLost: this._contextLost,
+      mode: active ? 'tiered' : 'legacy',
+      effectiveTier: this._activeShaderTier,
+      effectiveLevel: active ? SHADER_QUALITY_PRESETS[this._activeShaderTier].level : null,
+      maxQualityTier: this._maxQualityTier,
+      isSoftwareRenderer: this.isSoftwareRenderer,
+      standardDerivatives: this._hasStandardDerivatives,
+      cachedTiers: cachedTiers.length > 0 ? Object.freeze(cachedTiers) : CURTAIN_EMPTY_ARRAY,
+      cachedVariantCount: this._shaderVariantCache.size,
+      maxCachedVariants: CURTAIN_MAX_CACHED_VARIANTS,
+      cacheHits: this._shaderVariantHits,
+      cacheMisses: this._shaderVariantMisses,
+      createdVariantCount: this._shaderVariantCreatedCount,
+      disposedVariantCount: this._shaderVariantDisposedCount,
+      defineMutations: this._shaderThrashGuard.totalDefineMutationAttempts,
+      blockedRecompiles: this._shaderThrashGuard.totalBlockedRecompiles,
+      shaderWorkload: this._currentShaderWorkload(),
+      instanceBudget: this._readInstanceBudgetSnapshot(),
+      capabilityGaps: gaps,
+    });
+  }
+
+  /**
+   * Dispose inactive cached tiered curtain material variants without unbinding or
+   * disposing the currently active material.
+   */
+  disposeTierCache(tier = null) {
+    const disposeAll = tier === null || tier === undefined || String(tier).toUpperCase() === 'ALL';
+    let targetTier = null;
+    if (!disposeAll) {
+      if (typeof tier !== 'string' || !_curtainHasOwn(SHADER_QUALITY_TIERS, tier)) {
+        return Object.freeze({
+          ok: false,
+          reason: 'invalid_tier',
+          targetTier: null,
+          disposedCount: 0,
+          remainingCount: this._shaderVariantCache.size,
+          disposedTiers: CURTAIN_EMPTY_ARRAY,
+          skippedActiveTier: null,
+        });
+      }
+      targetTier = tier;
+    }
+    const disposedTiers = [];
+    let skippedActiveTier = null;
+    for (let i = 0; i < CURTAIN_TIER_ORDER.length; i += 1) {
+      const candidate = CURTAIN_TIER_ORDER[i];
+      if (!disposeAll && candidate !== targetTier) continue;
+      if (!this._shaderVariantCache.has(candidate)) continue;
+      if (candidate === this._activeShaderTier) {
+        skippedActiveTier = candidate;
+        continue;
+      }
+      if (this._disposeTieredVariantEntry(candidate)) {
+        disposedTiers.push(candidate);
+      }
+    }
+    return Object.freeze({
+      ok: true,
+      targetTier: disposeAll ? 'ALL' : targetTier,
+      disposedCount: disposedTiers.length,
+      remainingCount: this._shaderVariantCache.size,
+      disposedTiers: disposedTiers.length > 0 ? Object.freeze(disposedTiers) : CURTAIN_EMPTY_ARRAY,
+      skippedActiveTier,
+    });
+  }
+
   dispose() {
+    if (this._disposed) return;
+    this._disposed = true;
     if (this.rootGroup && this.rootGroup.parent) {
       this.rootGroup.parent.remove(this.rootGroup);
     }
@@ -6655,7 +7914,33 @@ if ( abs( vParticleStyle - 1.0 ) < 0.35 ) {
       mesh?.dispose?.();
     }
     this._geometry?.dispose();
-    this._material?.dispose();
+    const disposedMats = new Set();
+    for (let i = 0; i < CURTAIN_TIER_ORDER.length; i += 1) {
+      const tier = CURTAIN_TIER_ORDER[i];
+      const entry = this._shaderVariantCache.get(tier);
+      if (entry) {
+        disposedMats.add(entry.material);
+        this._disposeTieredVariantEntry(tier);
+      }
+    }
+    if (this._legacyMaterial && !disposedMats.has(this._legacyMaterial)) {
+      disposedMats.add(this._legacyMaterial);
+      this._legacyMaterial.dispose();
+    }
+    if (this._material && !disposedMats.has(this._material)) {
+      this._material.dispose();
+    }
+    this._material = null;
+    this._legacyMaterial = null;
+    this._activeShaderTier = null;
+    this._curtainTierEnabled = false;
+    this._lastAppliedTick = null;
+    this._lastAppliedSeconds = null;
+    this._lastAppliedRequestedTier = null;
+    this._lastAppliedTierClamped = false;
+    this._lastCurtainCapabilityGaps = Object.freeze([
+      _buildCurtainGap(CURTAIN_FEATURE_ID, 'disposed'),
+    ]);
     this._splashGeo?.dispose();
     this._splashMat?.dispose();
     this._godRayGeo?.dispose();
@@ -6664,6 +7949,15 @@ if ( abs( vParticleStyle - 1.0 ) < 0.35 ) {
     this._rainbowMat?.dispose();
     this._lightningGeo?.dispose();
     this._lightningMat?.dispose();
+    this._geometry = null;
+    this._splashGeo = null;
+    this._splashMat = null;
+    this._godRayGeo = null;
+    this._godRayMat = null;
+    this._rainbowGeo = null;
+    this._rainbowMat = null;
+    this._lightningGeo = null;
+    this._lightningMat = null;
     this.precipitationMesh = null;
     this.weatherMesh = null;
   }
