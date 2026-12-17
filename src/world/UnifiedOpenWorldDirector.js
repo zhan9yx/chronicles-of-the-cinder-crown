@@ -296,6 +296,7 @@ import {
   SpatialDomainId,
   DEFAULT_MIN_GROUND_NORMAL_Y,
 } from '../physics/SpatialWorld.js';
+import { createSpatialEvidence } from '../app/SpatialEvidence.js';
 import {
   KinematicCapsule,
   DEFAULT_CAPSULE_CONFIG,
@@ -2043,6 +2044,7 @@ export class UnifiedOpenWorldDirector {
       outdoorCurtainVisible: true,
     };
     this._activeSubterraneanState = null;
+    this.invalidateSpatialEvidence('domain_subterranean_exit');
     this._unmountV19SubterraneanSparseOverlay();
     this._currentWorldDomain = V19_WORLD_DOMAINS.SURFACE_CONTINENT;
     this._savedSurfaceStateBeforeLabyrinth = null;
@@ -2148,6 +2150,15 @@ export class UnifiedOpenWorldDirector {
     this.baseNavGrid = options.navGrid || new NavGrid3D(this.macroGraph);
     this.navGrid = this.baseNavGrid;
     this._externalSpatialWorld = options.spatialWorld || null;
+    this._externalSpatialEvidence = options.spatialEvidence || null;
+    this.spatialEvidence = this._externalSpatialEvidence;
+    this._spatialIsLoadedFn = typeof options.spatialIsLoaded === 'function' ? options.spatialIsLoaded : null;
+    this._residents = options.residents || null;
+    this._residentScene = options.residentScene || options.residents?.scene || null;
+    this._activePaths = options.activePaths instanceof Map ? options.activePaths : null;
+    this._activeFrameId = null;
+    this._lastLegacyRoutineTickKey = null;
+    this._legacyRoutineTickSeq = 0;
 
     this.sharedMaterials = {
       pbrMaterial: options.materials?.pbrMaterial || options.materials?.solidMaterial || createVoxelPBRMaterial(),
@@ -2576,7 +2587,15 @@ export class UnifiedOpenWorldDirector {
               return terrain.isWater ? terrain.height : this._baseWalkableY(wx, wz);
             },
             getExclusionBoxes: (ax, az, radM) => this._collectPackHydratorExclusionBoxes(ax, az, radM),
+            spatialWorld: this.spatialWorld,
+            spatialEvidence: this.spatialEvidence,
+            ...(options.fixtureBlocked !== undefined ? { fixtureBlocked: options.fixtureBlocked } : null),
             onHydratedInteractivePropsChanged: (zone) => this.registerHydratedInteractiveProps(zone),
+            onZoneUnloaded: (zoneKey) => {
+              this._hydratedInteractivePropsByZone?.delete?.(zoneKey);
+              this._raycastCacheDirty = true;
+              this.invalidateSpatialEvidence('zone_unloaded');
+            },
           });
     if (this.packWorldHydrator && !this.packWorldHydrator.worldDirector) {
       this.packWorldHydrator.worldDirector = this;
@@ -5702,7 +5721,7 @@ export class UnifiedOpenWorldDirector {
       immediate: true,
     });
     this._syncWeatherCurtainAndVoxelShaders(0.016, this._playerPos, true);
-    this._currentWorldDomain = V19_WORLD_DOMAINS.SUBTERRANEAN_FACTIONS;
+    this._setCurrentWorldDomain(V19_WORLD_DOMAINS.SUBTERRANEAN_FACTIONS, 'domain_subterranean_enter');
     this._mountV19SubterraneanSparseFactionsAndBeetles(stratumIdx, requestedFloor);
     this._raycastCacheDirty = true;
 
@@ -5724,6 +5743,7 @@ export class UnifiedOpenWorldDirector {
     }
 
     this._activeSubterraneanState = null;
+    this.invalidateSpatialEvidence('domain_subterranean_exit');
 
     const returnPos =
       options.returnWorldPos ||
@@ -10746,6 +10766,62 @@ export class UnifiedOpenWorldDirector {
   }
 
   /**
+   * Return the revision-scoped spatial evidence port (Turn 20 WP-20P).
+   */
+  getSpatialEvidence() {
+    return this.spatialEvidence;
+  }
+
+  /**
+   * Bind ResidentInteractions or ResidentScene so legacy schedule movement skips managed actors
+   * and enforces a single move writer per actor per tick.
+   */
+  setResidents(residentsOrScene) {
+    if (!residentsOrScene) {
+      this._residents = null;
+      this._residentScene = null;
+      return;
+    }
+    if (residentsOrScene.scene && typeof residentsOrScene.scene === 'object') {
+      this._residents = residentsOrScene;
+      this._residentScene = residentsOrScene.scene;
+    } else {
+      this._residents = null;
+      this._residentScene = residentsOrScene;
+    }
+  }
+
+  /**
+   * Bind the runtime activePaths Map so spatial invalidation immediately drops stale routes.
+   */
+  setActivePaths(activePaths) {
+    this._activePaths = activePaths instanceof Map ? activePaths : null;
+  }
+
+  /**
+   * Build a placement-scoped, revision-checked fixture sweep probe backed by SpatialWorld.
+   */
+  createFixtureSweepProbe(placement) {
+    return this.spatialEvidence?.createSweepProbe?.(placement) ?? null;
+  }
+
+  /**
+   * Revoke cached spatial sight, sweep probes, and stale active paths on the same revision bump.
+   */
+  invalidateSpatialEvidence(reason = 'manual') {
+    const rev = this.spatialEvidence?.invalidate?.(reason) ?? 0;
+    this.packWorldHydrator?.invalidateSpatialCache?.();
+    return rev;
+  }
+
+  _setCurrentWorldDomain(nextDomain, reason = 'domain_changed') {
+    if (this._currentWorldDomain === nextDomain) return false;
+    this._currentWorldDomain = nextDomain;
+    this.invalidateSpatialEvidence(reason);
+    return true;
+  }
+
+  /**
    * Explicitly set or update active character grounding context ({ referenceY, currentFloorId, domainId })
    * so legacy unreferenced queries inherit explicit floor continuity instead of snapping to upper floors.
    */
@@ -10865,6 +10941,7 @@ export class UnifiedOpenWorldDirector {
 
   invalidateSpatialHeightCache(reason = 'manual') {
     this._clearDirectorGroundingFastCache();
+    this.invalidateSpatialEvidence(reason);
     return this.spatialHeightCache ? this.spatialHeightCache.invalidate(reason) : 0;
   }
 
@@ -12246,6 +12323,15 @@ export class UnifiedOpenWorldDirector {
       new SpatialWorld({
         cellSizeM: 8.0,
       });
+    if (this.spatialEvidence) {
+      this.spatialEvidence.setSpatialWorld?.(this.spatialWorld);
+    } else {
+      this.spatialEvidence = createSpatialEvidence({
+        spatialWorld: this.spatialWorld,
+        getActivePaths: () => this._activePaths,
+        isLoaded: this._spatialIsLoadedFn,
+      });
+    }
     this.kinematicCapsule = new KinematicCapsule(DEFAULT_CAPSULE_CONFIG);
     this.characterGrounding = new CharacterGrounding({
       capsuleConfig: DEFAULT_CAPSULE_CONFIG,
@@ -13096,6 +13182,9 @@ export class UnifiedOpenWorldDirector {
     };
     this._hydratedInteractivePropsByZone.set(zoneKey, record);
     this._raycastCacheDirty = true;
+    if (record.buildingsWithRooms.length > 0 || record.interactiveProps.length > 0) {
+      this.invalidateSpatialEvidence('zone_hydrated');
+    }
 
     if (this.interiorInteractionSystem) {
       this.interiorInteractionSystem.onHydratedZoneRegistered?.(record);
@@ -13537,43 +13626,33 @@ export class UnifiedOpenWorldDirector {
         if (ctx?.isInteriorIsolated || ctx?.isSubterraneanIsolated) return;
         const focusX = this._focusX;
         const focusZ = this._focusZ;
+        const scene = ctx?.residentScene || ctx?.residents?.scene || ctx?.v19Context?.residentScene ||
+          ctx?.v19Context?.residents?.scene || this._residentScene || this._residents?.scene || null;
         const liveWorldPop = this._worldPop || this._continentPopulation || null;
         if (liveWorldPop) {
           try {
-            liveWorldPop.update?.(stepDt, {
-              focusX,
-              focusZ,
-              playerPos: this._playerPos || { x: focusX, z: focusZ },
-              hourOfDay: this._hourOfDay,
-              weatherState: this._weatherState,
-            });
+            const popTick = scene && liveWorldPop.lifeRoutineDirector?._personas instanceof Map
+              ? this._resolveLegacyRoutineTick(ctx)
+              : null;
+            this._runWithUnmanagedPersonas(
+              liveWorldPop.lifeRoutineDirector,
+              scene,
+              popTick,
+              true,
+              () => liveWorldPop.update?.(stepDt, {
+                focusX,
+                focusZ,
+                playerPos: this._playerPos || { x: focusX, z: focusZ },
+                hourOfDay: this._hourOfDay,
+                weatherState: this._weatherState,
+              })
+            );
           } catch (_worldPopTickErr) {
             // Resilient isolation
           }
         }
 
-        const curHour = Number(this._hourOfDay ?? 9.0);
-        const activeNpcs =
-          this.npcLifeRoutineDirector?.tickNpcLifeRoutines?.(
-            stepDt,
-            { hour: curHour, day: Math.floor(this._elapsed / 86400) },
-            this._weatherState,
-            this._playerPos
-          ) || [];
-        this._cachedActiveRoutineNpcs = activeNpcs;
-
-        const hazard = classifyRoutineWeatherHazard(this._weatherState);
-        if (hazard && hazard !== 'clear' && hazard !== 'none') {
-          for (let i = 0; i < Math.min(8, activeNpcs.length); i++) {
-            const npcSt = activeNpcs[i];
-            if (npcSt?.position) {
-              const shelter = this.findNearestRoofShelterVolume(npcSt.position.x, npcSt.position.z, 48.0);
-              if (shelter) {
-                npcSt.nearestRoofShelter = shelter;
-              }
-            }
-          }
-        }
+        this._tickLegacyNpcLifeRoutines(stepDt, this._elapsed, ctx);
       },
     });
 
@@ -13819,6 +13898,163 @@ export class UnifiedOpenWorldDirector {
     });
   }
 
+  _resolveLegacyRoutineTick(context = null) {
+    for (const candidate of [
+      context?.tick,
+      context?.v19Context?.tick,
+      this._activeFrameId,
+      context?.frameId,
+      context?.v19Context?.frameId,
+    ]) {
+      if (Number.isSafeInteger(candidate)) return candidate;
+    }
+    this._legacyRoutineTickSeq += 1;
+    return this._legacyRoutineTickSeq;
+  }
+
+  _resolveLegacyRoutineTickKey(context = null) {
+    if (Number.isSafeInteger(context?.tick)) return `tick:${context.tick}`;
+    if (Number.isSafeInteger(context?.v19Context?.tick)) return `tick:${context.v19Context.tick}`;
+    if (this._activeFrameId !== null && this._activeFrameId !== undefined) return `frame:${this._activeFrameId}`;
+    if (context?.frameId !== null && context?.frameId !== undefined) return `frame:${context.frameId}`;
+    if (context?.v19Context?.frameId !== null && context?.v19Context?.frameId !== undefined) {
+      return `frame:${context.v19Context.frameId}`;
+    }
+    return null;
+  }
+
+  _resolveLegacyRoutineDay(elapsed, context = null) {
+    for (const candidate of [
+      context?.date?.day,
+      context?.day,
+      context?.v19Context?.date?.day,
+      context?.v19Context?.day,
+      context?.clockSource?.date?.day,
+      context?.clockSource?.day,
+    ]) {
+      if (typeof candidate === 'number' && Number.isSafeInteger(candidate)) return candidate;
+    }
+    const safeElapsed = typeof elapsed === 'number' && Number.isFinite(elapsed) ? elapsed : (this._elapsed || 0);
+    return Math.floor(safeElapsed / 86400);
+  }
+
+  _isLegacyRoutineActorBlocked(scene, npcId, tick, claimWriter) {
+    if (!scene || npcId === undefined || npcId === null) return false;
+    const id = String(npcId).trim();
+    if (!id) return false;
+    if (typeof scene.isManaged === 'function' && scene.isManaged(id)) return true;
+    if (typeof scene.actorIdForResident === 'function') {
+      const mapped = scene.actorIdForResident(id);
+      if (mapped && (typeof scene.isManaged !== 'function' || scene.isManaged(mapped))) return true;
+    }
+    if (typeof scene.getController === 'function') {
+      const owner = scene.getController(id);
+      if (owner && owner !== 'legacy_director_schedule') return true;
+    }
+    if (claimWriter && typeof scene.claimMoveWriter === 'function' && Number.isSafeInteger(tick)) {
+      if (!scene.claimMoveWriter(id, tick, 'legacy_director_schedule')) return true;
+    }
+    return false;
+  }
+
+  _runWithUnmanagedPersonas(routineDirector, scene, tick, claimWriter, fn) {
+    if (!scene || !(routineDirector?._personas instanceof Map) || routineDirector._personas.size === 0) {
+      return { result: fn(), skippedIds: null, scopedByMap: false };
+    }
+    const fullPersonas = routineDirector._personas;
+    let scoped = null;
+    const skippedIds = new Set();
+    for (const [npcId, persona] of fullPersonas.entries()) {
+      if (this._isLegacyRoutineActorBlocked(scene, npcId, tick, claimWriter)) {
+        if (!scoped) {
+          scoped = new Map();
+          for (const [prevId, prevPersona] of fullPersonas.entries()) {
+            if (prevId === npcId) break;
+            scoped.set(prevId, prevPersona);
+          }
+        }
+        skippedIds.add(String(npcId));
+      } else if (scoped) {
+        scoped.set(npcId, persona);
+      }
+    }
+    if (!scoped) {
+      return { result: fn(), skippedIds: null, scopedByMap: true };
+    }
+    try {
+      routineDirector._personas = scoped;
+      return { result: fn(), skippedIds, scopedByMap: true };
+    } finally {
+      routineDirector._personas = fullPersonas;
+    }
+  }
+
+  _tickLegacyNpcLifeRoutines(dt, elapsed, context = null) {
+    const tickKey = this._resolveLegacyRoutineTickKey(context);
+    if (tickKey !== null && this._lastLegacyRoutineTickKey === tickKey) {
+      return Array.isArray(this._cachedActiveRoutineNpcs) ? this._cachedActiveRoutineNpcs : [];
+    }
+    this._lastLegacyRoutineTickKey = tickKey;
+
+    const dir = this.npcLifeRoutineDirector;
+    if (!dir || typeof dir.tickNpcLifeRoutines !== 'function') {
+      this._cachedActiveRoutineNpcs = [];
+      return this._cachedActiveRoutineNpcs;
+    }
+
+    const scene = context?.residentScene || context?.residents?.scene ||
+      context?.v19Context?.residentScene || context?.v19Context?.residents?.scene ||
+      this._residentScene || this._residents?.scene || null;
+    const tick = this._resolveLegacyRoutineTick(context);
+    const curHour = Number(this._hourOfDay ?? 9.0);
+    const day = this._resolveLegacyRoutineDay(elapsed, context);
+    const { result, skippedIds, scopedByMap } = this._runWithUnmanagedPersonas(
+      dir,
+      scene,
+      tick,
+      true,
+      () => dir.tickNpcLifeRoutines(dt, { hour: curHour, day }, this._weatherState, this._playerPos)
+    );
+
+    const rawList = Array.isArray(result)
+      ? result
+      : (Array.isArray(result?.npcStates) ? result.npcStates : []);
+    const activeNpcs = [];
+    for (let i = 0; i < rawList.length; i += 1) {
+      const item = rawList[i];
+      if (!item || typeof item !== 'object') continue;
+      const itemId = item.npcId ?? item.actorId ?? item.id;
+      if (skippedIds && itemId !== undefined && skippedIds.has(String(itemId))) continue;
+      if (!scopedByMap && scene && itemId !== undefined &&
+          this._isLegacyRoutineActorBlocked(scene, itemId, tick, true)) {
+        continue;
+      }
+      activeNpcs.push(item);
+    }
+
+    const hazard = classifyRoutineWeatherHazard(this._weatherState);
+    const needsShelter = Boolean(
+      hazard && (hazard.triggersCivilianShelter === true ||
+        (typeof hazard === 'string' && hazard !== 'clear' && hazard !== 'none'))
+    );
+    if (needsShelter && typeof this.findNearestRoofShelterVolume === 'function') {
+      for (let i = 0; i < Math.min(8, activeNpcs.length); i += 1) {
+        const npcSt = activeNpcs[i];
+        if (!npcSt?.position) continue;
+        const shelter = this.findNearestRoofShelterVolume(npcSt.position.x, npcSt.position.z, 48.0);
+        if (!shelter) continue;
+        if (Object.isFrozen(npcSt)) {
+          activeNpcs[i] = { ...npcSt, nearestRoofShelter: shelter };
+        } else {
+          npcSt.nearestRoofShelter = shelter;
+        }
+      }
+    }
+
+    this._cachedActiveRoutineNpcs = activeNpcs;
+    return activeNpcs;
+  }
+
   /**
    * Canonical WP-01-05 single-authority world tick entry point with explicit frameId deduplication.
    * Within the same frameId, every registered subsystem executes AT MOST ONCE.
@@ -13869,7 +14105,7 @@ export class UnifiedOpenWorldDirector {
     this._playerPos = { x: focusX, y: focusY, z: focusZ };
 
     if (v19Context?.domain) {
-      this._currentWorldDomain = normalizeV19WorldDomain(v19Context.domain, this);
+      this._setCurrentWorldDomain(normalizeV19WorldDomain(v19Context.domain, this), 'domain_context_changed');
     }
 
     const isInteriorIsolated = Boolean(
@@ -13897,8 +14133,13 @@ export class UnifiedOpenWorldDirector {
     };
 
     this._activeTickContext = tickCtx;
-    this.scheduler.runFrame(frameId, safeDt, tickCtx);
-    this._activeTickContext = null;
+    this._activeFrameId = frameId;
+    try {
+      this.scheduler.runFrame(frameId, safeDt, tickCtx);
+    } finally {
+      this._activeTickContext = null;
+      this._activeFrameId = null;
+    }
 
     if (this.packWorldHydrator && !isInteriorIsolated && !isSubterraneanIsolated) {
       let hydCtx = this._resolvePackHydrationContextAt(focusX, focusZ, v19Context || {});
@@ -14651,6 +14892,13 @@ export class UnifiedOpenWorldDirector {
     // 1. Stop simulation scheduler & release spatial height cache and SpatialWorld first
     this.scheduler?.dispose?.();
     this.spatialHeightCache?.dispose?.();
+    if (!this._externalSpatialEvidence) {
+      this.spatialEvidence?.dispose?.();
+    }
+    this.spatialEvidence = null;
+    this._residents = null;
+    this._residentScene = null;
+    this._activePaths = null;
     this.spatialWorld?.dispose?.();
     this._clearDirectorGroundingFastCache?.();
     this._activeGroundingContext = null;
@@ -14778,6 +15026,7 @@ export class UnifiedOpenWorldDirector {
       disposeObject3DSubtreeComplete(this.labyrinthInstanceController.instanceSceneRoot, protectedSharedMats);
     }
     this._activeSubterraneanState = null;
+    this.invalidateSpatialEvidence('domain_subterranean_exit');
 
     if (this._ownsInternalSeasonDirector && this.seasonDirector) {
       this.seasonDirector.dispose?.();
@@ -15930,7 +16179,7 @@ export class UnifiedOpenWorldDirector {
       this.maritimeDirector.setHelmControls({ throttle: 0.82, rudderInput: 0.0 });
     }
 
-    this._currentWorldDomain = V19_WORLD_DOMAINS.MARITIME_SEAFARING;
+    this._setCurrentWorldDomain(V19_WORLD_DOMAINS.MARITIME_SEAFARING, 'domain_maritime_enter');
     const activeShip = this.maritimeDirector.activeVessel;
     if (activeShip) {
       const sx = activeShip.x ?? activeShip.position?.x ?? shipPos.x;
@@ -15994,7 +16243,7 @@ export class UnifiedOpenWorldDirector {
         this.petCompanionManager.disembarkPetFromShip(petId);
       }
     }
-    this._currentWorldDomain = V19_WORLD_DOMAINS.SURFACE_CONTINENT;
+    this._setCurrentWorldDomain(V19_WORLD_DOMAINS.SURFACE_CONTINENT, 'domain_maritime_exit');
     return { ok: true, domain: this._currentWorldDomain };
   }
 
@@ -16056,7 +16305,7 @@ export class UnifiedOpenWorldDirector {
     }
 
     this._activeLeasedPremisesInteriorId = prem.id;
-    this._currentWorldDomain = V19_WORLD_DOMAINS.LEASED_PREMISES_INTERIOR;
+    this._setCurrentWorldDomain(V19_WORLD_DOMAINS.LEASED_PREMISES_INTERIOR, 'domain_interior_enter');
 
     const interiorCenter = {
       x: prem.worldPos.x,
@@ -16093,7 +16342,7 @@ export class UnifiedOpenWorldDirector {
   exitLeasedPremisesInterior() {
     const prev = this._savedPreInteriorState;
     this._activeLeasedPremisesInteriorId = null;
-    this._currentWorldDomain = prev?.previousDomain || V19_WORLD_DOMAINS.SURFACE_CONTINENT;
+    this._setCurrentWorldDomain(prev?.previousDomain || V19_WORLD_DOMAINS.SURFACE_CONTINENT, 'domain_interior_exit');
     if (prev?.playerPos) {
       this._playerPos = { ...prev.playerPos };
       this._focusX = prev.playerPos.x;
@@ -16117,7 +16366,7 @@ export class UnifiedOpenWorldDirector {
     const wx = Number(isl.x ?? isl.worldPos?.x ?? 0);
     const wy = Number(isl.altitudeY ?? isl.y ?? isl.worldPos?.y ?? 118);
     const wz = Number(isl.z ?? isl.worldPos?.z ?? 0);
-    this._currentWorldDomain = V19_WORLD_DOMAINS.SKYBOUND_FLOATING_ISLANDS;
+    this._setCurrentWorldDomain(V19_WORLD_DOMAINS.SKYBOUND_FLOATING_ISLANDS, 'domain_skybound_enter');
     this._focusX = wx;
     this._focusZ = wz;
     this._playerPos = { x: wx, y: wy + 1.5, z: wz };
@@ -16130,7 +16379,7 @@ export class UnifiedOpenWorldDirector {
   }
 
   exitSkyboundFloatingIslandsDomain() {
-    this._currentWorldDomain = V19_WORLD_DOMAINS.SURFACE_CONTINENT;
+    this._setCurrentWorldDomain(V19_WORLD_DOMAINS.SURFACE_CONTINENT, 'domain_skybound_exit');
     const wy = this.getWalkableY(this._focusX, this._focusZ);
     this._playerPos = { x: this._focusX, y: wy, z: this._focusZ };
     return { ok: true, domain: this._currentWorldDomain, playerPos: { ...this._playerPos } };
@@ -16266,27 +16515,7 @@ export class UnifiedOpenWorldDirector {
     // 4. 3D Tabletop Steaming Plated Meals & Street/Tavern Bardic Performances
     this.tabletopDiningDirector?.update?.(safeDt, { autoAdvanceConsumption: false });
 
-    const activeNpcs =
-      this.npcLifeRoutineDirector?.tickNpcLifeRoutines?.(
-        safeDt,
-        { hour: curHour, day: Math.floor(elapsed / 86400) },
-        this._weatherState,
-        this._playerPos
-      ) || [];
-
-    // Redirect nearby outdoor NPCs toward nearest roof shelter volume during rain/storms
-    const hazard = classifyRoutineWeatherHazard(this._weatherState);
-    if (hazard && hazard !== 'clear' && hazard !== 'none') {
-      for (let i = 0; i < Math.min(8, activeNpcs.length); i++) {
-        const npcSt = activeNpcs[i];
-        if (npcSt?.position) {
-          const shelter = this.findNearestRoofShelterVolume(npcSt.position.x, npcSt.position.z, 48.0);
-          if (shelter) {
-            npcSt.nearestRoofShelter = shelter;
-          }
-        }
-      }
-    }
+    const activeNpcs = this._tickLegacyNpcLifeRoutines(safeDt, elapsed, context);
 
     this.bardicPerformanceDirector?.update?.(safeDt, {
       npcs: activeNpcs,
@@ -18896,7 +19125,7 @@ export class UnifiedOpenWorldDirector {
           z: Number(subjectPos.z.toFixed(2)),
         };
       }
-      this._currentWorldDomain = V19_WORLD_DOMAINS.SUBTERRANEAN_FACTIONS;
+      this._setCurrentWorldDomain(V19_WORLD_DOMAINS.SUBTERRANEAN_FACTIONS, 'domain_subterranean_preset');
     } else if (preset.domain === 'leased_premises_interior') {
       const premId = siteInfo.premises?.id || 'riverside_hearth_tavern';
       this.enterLeasedPremisesInterior(premId, { walletGold: 1800 });

@@ -2,9 +2,41 @@ import { interiorIntents } from './InteriorIntents.js';
 import { wantsInterior } from '../core/asset_runtime/AssetCadence.js';
 import { InteriorFurnishingAndFurnitureInteraction } from '../systems/InteriorFurnishingAndFurnitureInteraction.js';
 
+const ACCESSOR = Symbol('interior_accessor');
+const isFiniteNum = value => typeof value === 'number' && Number.isFinite(value);
+
+function readOwnData(obj, key) {
+  if (!obj || typeof obj !== 'object') return undefined;
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return undefined;
+  if (!Object.prototype.hasOwnProperty.call(desc, 'value')) return ACCESSOR;
+  return desc.enumerable ? desc.value : undefined;
+}
+
+function resolveCandidateRooms(b, w, d) {
+  const meta = b.interiorMeta && typeof b.interiorMeta === 'object' ? b.interiorMeta : null;
+  const explicit = meta?.layout?.rooms ?? b.shellSpec?.rooms ?? meta?.shellRooms ?? meta?.shellSpec?.rooms;
+  if (explicit !== undefined) return Array.isArray(explicit) ? explicit : [];
+  if (!isFiniteNum(w) || !(w > 0) || !isFiniteNum(d) || !(d > 0)) return [];
+  const rawFloors = meta ? readOwnData(meta, 'floors') : undefined;
+  if (rawFloors === ACCESSOR) return [];
+  if (rawFloors === undefined || rawFloors === null) {
+    return [{ hx: w / 2, hz: d / 2, ceiling: 3 }];
+  }
+  // Numeric floor counts carry no measured elevation semantics; never throw or fabricate a room.
+  if (!Array.isArray(rawFloors) || rawFloors.length === 0) return [];
+  for (let i = 0; i < rawFloors.length; i += 1) {
+    const desc = Object.getOwnPropertyDescriptor(rawFloors, i);
+    if (!desc || !Object.prototype.hasOwnProperty.call(desc, 'value') || !isFiniteNum(desc.value)) {
+      return [];
+    }
+  }
+  return [{ hx: w / 2, hz: d / 2, ceiling: rawFloors[rawFloors.length - 1] + 3 }];
+}
+
 /** Serializes entry/exit across async pack loads. A cancelled entry releases its scope. */
 export function createInteriorRuntime(controller,worldSeed) {
-  let current=null, desired=null, busy=false, elapsed=1;
+  let current=null, desired=null, busy=false, elapsed=1, activeWorld=null;
   async function reconcile() {
     if(busy) return;
     busy=true;
@@ -13,11 +45,13 @@ export function createInteriorRuntime(controller,worldSeed) {
         if(current) {
           await controller.leaveBuildingInterior(current.id);
           current=null;
+          activeWorld?.invalidateSpatialEvidence?.('interior_exited');
         }
         const next=desired;
         if(next && !controller._disposed) {
           await controller.enterBuildingInterior({...next,buildingId:next.id,worldSeed});
           current=next;
+          activeWorld?.invalidateSpatialEvidence?.('interior_entered');
         } else break;
       }
     } finally { busy=false; }
@@ -25,6 +59,7 @@ export function createInteriorRuntime(controller,worldSeed) {
   return {
     controller,
     async update(dt,world,hero) {
+      if (world) activeWorld=world;
       controller.articulated?.update(dt);
       elapsed+=dt;
       if(elapsed<.25) return;
@@ -34,14 +69,19 @@ export function createInteriorRuntime(controller,worldSeed) {
       desired=null;
       let nearest=Infinity;
       for(const b of buildings||[]) {
-        if(!b.shellSpec && !b.interiorMeta && !b.rooms?.length) continue;
+        if(!b || (!b.shellSpec && !b.interiorMeta && !b.rooms?.length)) continue;
+        if(!isFiniteNum(b.x) || !isFiniteNum(b.z)) continue;
+        const scale=b.scale??1;
+        if(!isFiniteNum(scale) || !(scale>0)) continue;
         const dx=p.x-b.x,dz=p.z-b.z,c=Math.cos(b.yaw||0),s=Math.sin(b.yaw||0);
-        const scale=b.scale??1, u=(dx*c-dz*s)/scale,v=(dx*s+dz*c)/scale;
-        const y=(p.y-b.y)/scale;
-        const [w,d]=b.interiorMeta?.footprintMeters || [b.obb?.hx*1.6,b.obb?.hz*1.6];
-        const rooms=b.interiorMeta?.layout?.rooms ?? b.shellSpec?.rooms ?? b.interiorMeta?.shellRooms ??
-          [{hx:w/2,hz:d/2,ceiling:(b.interiorMeta?.floors?.at(-1)||0)+3}];
+        const u=(dx*c-dz*s)/scale,v=(dx*s+dz*c)/scale;
+        const y=((p.y??0)-(b.y??0))/scale;
+        const [w,d]=Array.isArray(b.interiorMeta?.footprintMeters)
+          ? b.interiorMeta.footprintMeters
+          : [b.obb?.hx*1.6,b.obb?.hz*1.6];
+        const rooms=resolveCandidateRooms(b,w,d);
         for(const r of rooms) {
+          if(!r || !isFiniteNum(r.hx) || !(r.hx>0) || !isFiniteNum(r.hz) || !(r.hz>0)) continue;
           const floor=r.floorY??0;
           if(y<floor-1 || y>floor+(r.ceiling??3)) continue;
           const gap=Math.max(0,Math.abs(u-(r.x||0))-r.hx,Math.abs(v-(r.z||0))-r.hz)*scale;
@@ -53,7 +93,7 @@ export function createInteriorRuntime(controller,worldSeed) {
       }
       if(!controller._disposed) await reconcile();
     },
-    dispose(){ desired=null; return reconcile(); },
+    async dispose(){ desired=null; try { await reconcile(); } finally { activeWorld=null; } },
   };
 }
 

@@ -3,10 +3,12 @@ import { SceneAssets } from '../core/asset_runtime/stream/SceneAssets.js';
 import { threeVisualGeometry, cloneVisualNode } from '../core/geometry/ThreeVisualGeometry.js';
 import { indexPackEntries } from '../core/asset_runtime/AssetRoutes.js';
 import { PackAssetRuntime } from '../core/asset_runtime/PackAssetRuntime.js';
-import { ribbonPath } from './terrain/index.js';
+import { adaptFoundation, ribbonPath } from './terrain/index.js';
 import { captureShellRooms } from './interior/InteriorShellSpec.js';
 import { buildBuildingVisual, builtInteriorMeta, hasArchitecture } from './architecture/BuildingVisual.js';
 import { createZoneBlending } from '../app/WorldBlendingRuntimeAdapter.js';
+import { SpatialDomainId } from '../physics/SurfaceTypes.js';
+import { createSpatialEvidence, parsePlacementTransform } from '../app/SpatialEvidence.js';
 /**
  * src/world/PackWorldHydrator.js
  * Wave 8 Track B Round B7 (W8-B7-01B + W8-B7-02A):
@@ -61,6 +63,16 @@ export const DEFAULT_UNLOAD_RADIUS_M = 92.0;
 export const L0_MASTERPLAN_UNLOAD_RADIUS_M = 360.0;
 export const IMMEDIATE_PLAZA_FRAMING_RADIUS_M = 20.0;
 export const MIN_BUILDING_OBB_CLEARANCE_M = 3.0;
+const MAX_SPATIAL_TEMPLATE_CACHE = 256;
+const HYDRATOR_ACCESSOR = Symbol('hydrator_accessor');
+
+function readHydratorOwnData(obj, key) {
+  if (!obj || typeof obj !== 'object') return undefined;
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return undefined;
+  if (!Object.prototype.hasOwnProperty.call(desc, 'value')) return HYDRATOR_ACCESSOR;
+  return desc.enumerable ? desc.value : undefined;
+}
 
 import * as FixedHubSitePlansStaticMod from './FixedHubSitePlans.js';
 
@@ -912,10 +924,18 @@ export class PackWorldHydrator {
     this._getExclusionBoxesFn =
       typeof options.getExclusionBoxes === 'function' ? options.getExclusionBoxes : null;
     this._fixtureBlockedFn = options.fixtureBlocked;
+    this._spatialWorld = options.spatialWorld || null;
+    this._spatialIsLoadedFn = typeof options.spatialIsLoaded === 'function' ? options.spatialIsLoaded : null;
+    this._spatialEvidence = null;
+    this._ownsSpatialEvidence = false;
+    this._spatialUnsub = null;
+    this._spatialTemplateKeys = new Set();
+    this._lastSpatialRevision = null;
     this._onHydratedInteractivePropsChanged =
       typeof options.onHydratedInteractivePropsChanged === 'function'
         ? options.onHydratedInteractivePropsChanged
         : null;
+    this._onZoneUnloaded = typeof options.onZoneUnloaded === 'function' ? options.onZoneUnloaded : null;
     if (options.fixedHubSitePlansModule) {
       _fixedHubSitePlansModule = options.fixedHubSitePlansModule;
     }
@@ -953,6 +973,16 @@ export class PackWorldHydrator {
     this._hydratedZones = new Map();
     this._elapsedSec = 0;
     this._disposed = false;
+    if (options.spatialEvidence) {
+      this._bindSpatialEvidence(options.spatialEvidence, false);
+    } else if (this.worldDirector?.spatialEvidence) {
+      this._bindSpatialEvidence(this.worldDirector.spatialEvidence, false);
+    } else if (this._spatialWorld) {
+      this._bindSpatialEvidence(
+        createSpatialEvidence({ spatialWorld: this._spatialWorld, isLoaded: this._spatialIsLoadedFn }),
+        true
+      );
+    }
   }
 
   get isDisposed() {
@@ -1061,6 +1091,141 @@ export class PackWorldHydrator {
     return null;
   }
 
+  _bindSpatialEvidence(evidence, owned) {
+    if (this._spatialEvidence === evidence) return;
+    if (this._spatialUnsub) {
+      this._spatialUnsub();
+      this._spatialUnsub = null;
+    }
+    if (this._ownsSpatialEvidence && this._spatialEvidence) {
+      this._spatialEvidence.dispose?.();
+    }
+    this._spatialEvidence = evidence || null;
+    this._ownsSpatialEvidence = Boolean(owned && evidence);
+    this.invalidateSpatialCache();
+    if (this._spatialEvidence && typeof this._spatialEvidence.subscribe === 'function') {
+      this._spatialUnsub = this._spatialEvidence.subscribe((info) => {
+        this._pruneStaleSpatialCache(info?.revision ?? null);
+      });
+    }
+  }
+
+  _getSpatialEvidence() {
+    if (this._disposed) return null;
+    const dirEvidence = this.worldDirector?.spatialEvidence || null;
+    if (dirEvidence && this._spatialEvidence !== dirEvidence && !this._spatialWorld) {
+      this._bindSpatialEvidence(dirEvidence, false);
+    } else if (!this._spatialEvidence) {
+      const sw = this._spatialWorld || this.worldDirector?.spatialWorld || null;
+      if (sw && !sw._disposed) {
+        this._bindSpatialEvidence(
+          createSpatialEvidence({ spatialWorld: sw, isLoaded: this._spatialIsLoadedFn }),
+          true
+        );
+      }
+    }
+    return this._spatialEvidence;
+  }
+
+  _pruneStaleSpatialCache(currentRevision) {
+    if (currentRevision !== null && this._lastSpatialRevision === currentRevision) return;
+    for (const key of this._spatialTemplateKeys) {
+      this._prototypeTemplateCache.delete(key);
+    }
+    this._spatialTemplateKeys.clear();
+    this._lastSpatialRevision = currentRevision;
+  }
+
+  invalidateSpatialCache() {
+    this._pruneStaleSpatialCache(null);
+  }
+
+  _trackSpatialTemplateKey(mapKey) {
+    if (this._spatialTemplateKeys.has(mapKey)) {
+      this._spatialTemplateKeys.delete(mapKey);
+    }
+    this._spatialTemplateKeys.add(mapKey);
+    while (this._spatialTemplateKeys.size > MAX_SPATIAL_TEMPLATE_CACHE) {
+      const oldest = this._spatialTemplateKeys.values().next().value;
+      this._spatialTemplateKeys.delete(oldest);
+      this._prototypeTemplateCache.delete(oldest);
+    }
+  }
+
+  _tryEntryLocalBounds(entry) {
+    if (!entry) return null;
+    try {
+      return extractRealEntryLocalBounds(entry, null);
+    } catch {
+      return null;
+    }
+  }
+
+  _entryHasFixtureDeclaration(entry) {
+    if (!entry || typeof entry !== 'object') return false;
+    const fm = readHydratorOwnData(entry, 'furnishingMeta');
+    if (fm && fm !== HYDRATOR_ACCESSOR && typeof fm === 'object') {
+      const arts = readHydratorOwnData(fm, 'articulations');
+      if (arts === HYDRATOR_ACCESSOR || (Array.isArray(arts) && arts.length > 0) ||
+          (arts !== undefined && arts !== null && !Array.isArray(arts))) {
+        return true;
+      }
+      const artMeta = readHydratorOwnData(fm, 'articulationMetadata');
+      if (artMeta === HYDRATOR_ACCESSOR || (artMeta !== undefined && artMeta !== null)) return true;
+    }
+    for (const field of ['kineticParts', 'atomicSpec', 'articulationMetadata', 'atomicMetadata', 'kineticMetadata']) {
+      const val = readHydratorOwnData(entry, field);
+      if (val === HYDRATOR_ACCESSOR) return true;
+      if (field === 'kineticParts') {
+        if ((Array.isArray(val) && val.length > 0) || (val !== undefined && val !== null && !Array.isArray(val))) {
+          return true;
+        }
+      } else if (val !== undefined && val !== null) {
+        return true;
+      }
+    }
+    const kit = readHydratorOwnData(entry, 'roomKit');
+    const variants = kit && kit !== HYDRATOR_ACCESSOR ? readHydratorOwnData(kit, 'variants') : undefined;
+    if (Array.isArray(variants)) {
+      for (let i = 0; i < variants.length; i += 1) {
+        const v = variants[i];
+        if (!v || typeof v !== 'object') continue;
+        if (readHydratorOwnData(v, 'portId') !== undefined || readHydratorOwnData(v, 'node') !== undefined) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  _isCachedTemplateSpatiallyValid(cached, expected) {
+    if (!expected) return true;
+    if (!cached || typeof cached !== 'object') return false;
+    const okFlag = readHydratorOwnData(cached, 'ok');
+    if (okFlag === false) return true;
+    const userData = readHydratorOwnData(cached, 'userData');
+    if (!userData || userData === HYDRATOR_ACCESSOR || typeof userData !== 'object') return false;
+    const ev = readHydratorOwnData(userData, 'spatialEvidence');
+    if (!ev || ev === HYDRATOR_ACCESSOR || typeof ev !== 'object') return false;
+    return (
+      readHydratorOwnData(ev, 'revision') === expected.revision &&
+      readHydratorOwnData(ev, 'transformKey') === expected.transformKey &&
+      readHydratorOwnData(ev, 'domainId') === expected.domainId &&
+      readHydratorOwnData(ev, 'floorId') === expected.floorId &&
+      readHydratorOwnData(ev, 'ignoreKey') === expected.ignoreKey
+    );
+  }
+
+  _previewGroundedFloorY(obb, kind, door, fallbackY) {
+    const bridge = /bridge|pier|quay/.test(String(kind || ''));
+    const result = adaptFoundation(
+      { x: obb.worldCx, z: obb.worldCz, hx: obb.hx, hz: obb.hz, yaw: obb.yawRad },
+      (x, z) => this._sampleGroundY(x, z, fallbackY),
+      { waterY: 3.8, door, bridge }
+    );
+    return result.floorY;
+  }
+
   /** Borrow cached buffers for a zone-independent scripted scene. Never substitute another entry. */
   cloneLoadedAsset(packId, assetId) {
     return this._packEntryMapCache.get(packId)?.has(assetId)
@@ -1072,32 +1237,108 @@ export class PackWorldHydrator {
     const entry = this._lookupPackEntrySync(packId, assetId);
     if (!entry || typeof entry.buildVisual !== 'function') return null;
 
+    const ctx = buildCtx && typeof buildCtx === 'object' ? buildCtx : {};
+    const placement = parsePlacementTransform(ctx);
+    if (placement.present && !placement.valid) return null;
+
     const resolvedId = entry.assetId || entry.id || assetId;
-    const polityKey = String(buildCtx.polityId || 'morningstar');
-    const variantSlot = Math.abs(Number(buildCtx.seed || 1)) % 3;
-    const monumentFlag = buildCtx.isMonumentCenterpiece ? 'monument' : buildCtx.streamShell ? 'shell' : 'std';
+    const polityKey = String(ctx.polityId || 'morningstar');
+    const variantSlot = Math.abs(Number(ctx.seed || 1)) % 3;
+    const monumentFlag = ctx.isMonumentCenterpiece ? 'monument' : ctx.streamShell ? 'shell' : 'std';
     const interiorMode = entry.shellOnly ? 'procedural' : entry.interiorMode || entry.shellSpec?.mode;
     // The legacy city builder intentionally passes one of three actual seeds.
     const seed=101+variantSlot*37;
-    const prosperityState=buildCtx.prosperityState||'flourishing';
-    const lod=buildCtx.lod??0;
-    const scale=buildCtx.scale ?? 1;
-    const cacheKey=variantKey=>JSON.stringify([packId,resolvedId,polityKey,seed,prosperityState,lod,interiorMode,
-      monumentFlag,Boolean(buildCtx.streamShell),variantKey,hasArchitecture(entry)?scale:null]);
+    const prosperityState=ctx.prosperityState||'flourishing';
+    const lod=ctx.lod??0;
+    const scale=ctx.scale !== undefined ? ctx.scale : (placement.present && placement.uniformScale !== null ? placement.uniformScale : 1);
+
+    const hasExplicitNullProbe = ctx.fixtureBlocked === null || ctx.blocked === null;
+    const isCellBlocked = typeof ctx.blocked === 'function' && ctx.blocked.length >= 2;
+    const explicitProbe = ctx.fixtureBlocked !== undefined
+      ? ctx.fixtureBlocked
+      : (ctx.blocked !== undefined && !isCellBlocked ? ctx.blocked : undefined);
+    const hasFixtures = this._entryHasFixtureDeclaration(entry);
+    const needsSweep = hasArchitecture(entry) || ctx.strictFixtures === true || hasFixtures;
+    const spatial = this._getSpatialEvidence();
+
+    let sweepEntry = null;
+    let fixtureBlocked;
+    if (!hasExplicitNullProbe && explicitProbe === undefined && this._fixtureBlockedFn === undefined &&
+        needsSweep && placement.present && placement.valid && spatial !== null) {
+      sweepEntry = spatial.createSweepProbe(placement);
+      fixtureBlocked = sweepEntry ? sweepEntry.probe : undefined;
+    } else {
+      fixtureBlocked = ctx.fixtureBlocked !== undefined
+        ? ctx.fixtureBlocked
+        : (ctx.blocked !== undefined && !isCellBlocked ? undefined : this._fixtureBlockedFn);
+    }
+
+    const usesSpatialScope = Boolean(
+      sweepEntry ||
+      (placement.present && placement.valid && (needsSweep || fixtureBlocked !== undefined || (!isCellBlocked && ctx.blocked !== undefined))) ||
+      (spatial !== null && (needsSweep || (fixtureBlocked !== undefined && fixtureBlocked !== null) ||
+        (ctx.blocked !== undefined && !isCellBlocked && ctx.blocked !== null)))
+    );
+    let expectedSpatialEvidence = null;
+    if (usesSpatialScope) {
+      const liveRev = sweepEntry ? sweepEntry.revision : (spatial ? spatial.getRevision() : null);
+      if (liveRev !== null) this._pruneStaleSpatialCache(liveRev);
+      expectedSpatialEvidence = {
+        revision: liveRev,
+        transformKey: placement.present ? placement.key : null,
+        domainId: placement.present ? placement.domainId : null,
+        floorId: placement.present ? placement.floorId : null,
+        ignoreKey: sweepEntry ? sweepEntry.ignoreKey : (placement.present ? placement.ignoreKey : null),
+      };
+    }
+    const spatialScopeKey = expectedSpatialEvidence
+      ? [
+          expectedSpatialEvidence.revision,
+          expectedSpatialEvidence.transformKey,
+          expectedSpatialEvidence.domainId,
+          expectedSpatialEvidence.floorId,
+          expectedSpatialEvidence.ignoreKey,
+        ]
+      : null;
+
+    const cacheKey=variantKey=>spatialScopeKey
+      ? JSON.stringify([packId,resolvedId,polityKey,seed,prosperityState,lod,interiorMode,
+          monumentFlag,Boolean(ctx.streamShell),variantKey,hasArchitecture(entry)?scale:null,spatialScopeKey])
+      : JSON.stringify([packId,resolvedId,polityKey,seed,prosperityState,lod,interiorMode,
+          monumentFlag,Boolean(ctx.streamShell),variantKey,hasArchitecture(entry)?scale:null]);
     let build;
     try {
-      const isCellBlocked = typeof buildCtx.blocked === 'function' && buildCtx.blocked.length >= 2;
-      const fixtureBlocked = buildCtx.fixtureBlocked !== undefined
-        ? buildCtx.fixtureBlocked
-        : (buildCtx.blocked !== undefined && !isCellBlocked ? undefined : this._fixtureBlockedFn);
       const request={
-        worldSeed:this.seed,generatorVersion:this.generatorVersion,regionId:buildCtx.regionId ?? packId,
-        placementId:buildCtx.placementId ?? resolvedId,overrides:buildCtx.layoutOverrides,scale,
-        lookup:key=>!streamScope && this._prototypeTemplateCache.get(cacheKey(key)),
+        worldSeed:this.seed,generatorVersion:this.generatorVersion,regionId:ctx.regionId ?? packId,
+        placementId:ctx.placementId ?? resolvedId,overrides:ctx.layoutOverrides,scale,
+        lookup:key=>{
+          if (streamScope) return undefined;
+          const mapKey=cacheKey(key);
+          const hit=this._prototypeTemplateCache.get(mapKey);
+          if (!hit) return undefined;
+          if (!this._isCachedTemplateSpatiallyValid(hit, expectedSpatialEvidence)) {
+            this._prototypeTemplateCache.delete(mapKey);
+            this._spatialTemplateKeys.delete(mapKey);
+            return undefined;
+          }
+          return hit;
+        },
       };
       if (fixtureBlocked !== undefined) request.fixtureBlocked=fixtureBlocked;
       for (const field of ['blocked','accessBlocked','boundsFor','worldId','hostId','strictFixtures','resolveRoot','reviewBasis']) {
-        if (buildCtx[field] !== undefined) request[field]=buildCtx[field];
+        if (ctx[field] !== undefined) request[field]=ctx[field];
+      }
+      if (expectedSpatialEvidence) {
+        const basisPayload = {
+          revision: expectedSpatialEvidence.revision,
+          transformKey: expectedSpatialEvidence.transformKey,
+          domainId: expectedSpatialEvidence.domainId,
+          floorId: expectedSpatialEvidence.floorId,
+          ignoreKey: expectedSpatialEvidence.ignoreKey,
+        };
+        request.reviewBasis = ctx.reviewBasis === undefined
+          ? { spatial: basisPayload }
+          : { caller: ctx.reviewBasis, spatial: basisPayload };
       }
       build=buildBuildingVisual(entry,{
         motionFit:entry.motionFit, motionProfile:entry.motionProfile, availableActions:entry.availableActions,
@@ -1112,13 +1353,21 @@ export class PackWorldHydrator {
       if (visual && visual !== cached) visual.dispose?.();
       return null;
     }
-    if (cached) return this._cloneTemplateGroup(cached);
+    if (expectedSpatialEvidence && spatial && expectedSpatialEvidence.revision !== null &&
+        spatial.getRevision() !== expectedSpatialEvidence.revision) {
+      if (visual && visual !== cached) visual.dispose?.();
+      return null;
+    }
+    if (cached) {
+      if (!this._isCachedTemplateSpatiallyValid(cached, expectedSpatialEvidence)) return null;
+      return this._cloneTemplateGroup(cached);
+    }
     let template;
     try {
       const scope=streamScope??this._prototypeScope;
-      template=this._convertVisualHandleToTemplateGroup(visual,resolvedId,Boolean(buildCtx.isMonumentCenterpiece),scope);
+      template=this._convertVisualHandleToTemplateGroup(visual,resolvedId,Boolean(ctx.isMonumentCenterpiece),scope);
       if (!template) return null;
-      this.assetRuntime.prepare(template,visual,buildCtx.streamShell?grid:null,
+      this.assetRuntime.prepare(template,visual,ctx.streamShell?grid:null,
         scope,buildBufferGeometryFromRawArrays,entry,lod);
       if (layout) template.userData.interiorMeta=builtInteriorMeta(visual,layout,report);
       else if (report) template.userData.interiorMeta={...visual.interiorMeta,architecture:report};
@@ -1136,6 +1385,9 @@ export class PackWorldHydrator {
           template.userData.interiorMeta={...template.userData.interiorMeta,cacheKey:buildKey};
         }
       }
+      if (expectedSpatialEvidence) {
+        template.userData.spatialEvidence = Object.freeze({ ...expectedSpatialEvidence });
+      }
       if (visual?.buildingMeta) template.userData.buildingMeta=visual.buildingMeta;
       const spec=visual?.shellSpec ?? visual?.interiorMeta?.shellSpec ??
         (report && visual?.interiorMeta?.shellRooms ? {...entry.shellSpec,rooms:visual.interiorMeta.shellRooms} : entry.shellSpec);
@@ -1148,7 +1400,9 @@ export class PackWorldHydrator {
       visual?.dispose?.();
     }
     if (streamScope) return template;
-    this._prototypeTemplateCache.set(cacheKey(buildKey ?? layout?.variantKey), template);
+    const storedKey = cacheKey(buildKey ?? layout?.variantKey);
+    this._prototypeTemplateCache.set(storedKey, template);
+    if (expectedSpatialEvidence) this._trackSpatialTemplateKey(storedKey);
     return this._cloneTemplateGroup(template);
   }
 
@@ -2710,17 +2964,67 @@ export class PackWorldHydrator {
       const placementId = item.placementId || item.id || `${assetId}_${bIdx}`;
 
       const entry = this._lookupPackEntrySync(packId, assetId);
-      const packObj = useLoadedPacks
-        ? this._instantiatePackAssetSync(packId, assetId, {
-            streamShell: true,
-            placementId,regionId:desc.zoneKey,scale:coords.scale,layoutOverrides:item.layoutOverrides,
-            seed: baseSeed + bIdx * 17,
-            polityId: profile.polityKey,
-            isMonumentCenterpiece: isCenterpiece,
-          })
+      const needsSpatialPose = Boolean(
+        useLoadedPacks && entry && this._getSpatialEvidence() &&
+        (hasArchitecture(entry) || this._entryHasFixtureDeclaration(entry))
+      );
+      let prePlacement = null;
+      if (needsSpatialPose) {
+        const preBounds = this._tryEntryLocalBounds(entry);
+        if (preBounds) {
+          const preSolved = solveCleanL0BuildingPose(
+            coords.x,
+            coords.z,
+            coords.yaw,
+            coords.scale,
+            preBounds,
+            isCenterpiece,
+            item.id || `${assetId}_${bIdx}`
+          );
+          const preY = this._previewGroundedFloorY(preSolved.obb, assetId, !isCenterpiece, fallbackY);
+          prePlacement = {
+            x: preSolved.wx,
+            y: preY,
+            z: preSolved.wz,
+            yaw: coords.yaw,
+            scale: coords.scale,
+            domainId: SpatialDomainId.OVERWORLD,
+            floorId: Number.isSafeInteger(item.floorId) ? item.floorId : 0,
+            placementId,
+            ownerId: placementId,
+            hostId: placementId,
+          };
+        } else {
+          const preY = this._sampleGroundY(coords.x, coords.z, fallbackY);
+          prePlacement = {
+            x: coords.x,
+            y: preY,
+            z: coords.z,
+            yaw: coords.yaw,
+            scale: coords.scale,
+            domainId: SpatialDomainId.OVERWORLD,
+            floorId: Number.isSafeInteger(item.floorId) ? item.floorId : 0,
+            placementId,
+            ownerId: placementId,
+            hostId: placementId,
+          };
+        }
+      }
+      const l0BuildBase = {
+        streamShell: true,
+        placementId,
+        regionId: desc.zoneKey,
+        scale: coords.scale,
+        layoutOverrides: item.layoutOverrides,
+        seed: baseSeed + bIdx * 17,
+        polityId: profile.polityKey,
+        isMonumentCenterpiece: isCenterpiece,
+      };
+      let packObj = useLoadedPacks
+        ? this._instantiatePackAssetSync(packId, assetId, prePlacement ? { ...l0BuildBase, placement: prePlacement } : l0BuildBase)
         : null;
-      if (entry && hasArchitecture(entry) && !packObj) continue;
-      const bldObj = packObj || this._buildMicroVoxelCottageFallback(profile, bIdx);
+      if (entry && (hasArchitecture(entry) || this._entryHasFixtureDeclaration(entry)) && !packObj) continue;
+      let bldObj = packObj || this._buildMicroVoxelCottageFallback(profile, bIdx);
       const localBounds = extractRealEntryLocalBounds(entry, bldObj);
 
       const solved = solveCleanL0BuildingPose(
@@ -2732,6 +3036,25 @@ export class PackWorldHydrator {
         isCenterpiece,
         item.id || `${assetId}_${bIdx}`
       );
+      if (prePlacement && packObj) {
+        const previewFinalY = this._previewGroundedFloorY(solved.obb, assetId, !isCenterpiece, fallbackY);
+        if (Math.abs(solved.wx - prePlacement.x) > 1e-3 ||
+            Math.abs(solved.wz - prePlacement.z) > 1e-3 ||
+            Math.abs(previewFinalY - prePlacement.y) > 1e-3) {
+          const reverified = this._instantiatePackAssetSync(packId, assetId, {
+            ...l0BuildBase,
+            placement: {
+              ...prePlacement,
+              x: solved.wx,
+              y: previewFinalY,
+              z: solved.wz,
+            },
+          });
+          if (!reverified) continue;
+          packObj = reverified;
+          bldObj = reverified;
+        }
+      }
       const wy = blending.ground(solved.obb, assetId, !isCenterpiece);
       const obb = createRotatedObb2D({
         cx: solved.wx,
@@ -3627,18 +3950,35 @@ export class PackWorldHydrator {
       for (let sTry = 0; sTry < candidateSpecOrder.length && !placed; sTry += 1) {
         const bSpec = candidateSpecOrder[sTry];
         const entry = this._lookupPackEntrySync(bSpec.packId, bSpec.assetId);
-        const protoObj = useLoadedPacks
-          ? this._instantiatePackAssetSync(bSpec.packId, bSpec.assetId, {
-              streamShell: true,
-              placementId:`${desc.zoneKey}_bld_${bIdx}`,regionId:desc.zoneKey,
-              seed: baseSeed + bIdx * 19 + sTry,
-              polityId: profile.polityKey,
-            })
-          : null;
-        if (entry && hasArchitecture(entry) && !protoObj) continue;
-        const bldObj = protoObj || this._buildMicroVoxelCottageFallback(profile, bIdx);
-        const localBounds = extractRealEntryLocalBounds(entry, bldObj);
-        const resolvedAssetId = protoObj ? (entry?.assetId || entry?.id || bSpec.assetId) : `micro_voxel_house_${bIdx}`;
+        const l1PlacementId = `${desc.zoneKey}_bld_${bIdx}`;
+        const l1BuildBase = {
+          streamShell: true,
+          placementId: l1PlacementId,
+          regionId: desc.zoneKey,
+          seed: baseSeed + bIdx * 19 + sTry,
+          polityId: profile.polityKey,
+        };
+        const needsDeferredSpatial = Boolean(
+          useLoadedPacks && entry && this._getSpatialEvidence() &&
+          (hasArchitecture(entry) || this._entryHasFixtureDeclaration(entry))
+        );
+        const preLocalBounds = needsDeferredSpatial ? this._tryEntryLocalBounds(entry) : null;
+        let protoObj = null;
+        let bldObj = null;
+        let localBounds = null;
+        let resolvedAssetId = `micro_voxel_house_${bIdx}`;
+        if (needsDeferredSpatial && preLocalBounds) {
+          localBounds = preLocalBounds;
+          resolvedAssetId = entry.assetId || entry.id || bSpec.assetId;
+        } else {
+          protoObj = useLoadedPacks
+            ? this._instantiatePackAssetSync(bSpec.packId, bSpec.assetId, l1BuildBase)
+            : null;
+          if (entry && (hasArchitecture(entry) || this._entryHasFixtureDeclaration(entry)) && !protoObj) continue;
+          bldObj = protoObj || this._buildMicroVoxelCottageFallback(profile, bIdx);
+          localBounds = extractRealEntryLocalBounds(entry, bldObj);
+          resolvedAssetId = protoObj ? (entry?.assetId || entry?.id || bSpec.assetId) : `micro_voxel_house_${bIdx}`;
+        }
 
         const candidateRadii =
           bIdx === 0
@@ -3713,6 +4053,28 @@ export class PackWorldHydrator {
             }
             if (nearestNeighbor && nearestGap < 26.0 && nearestNeighbor.assetId === resolvedAssetId && candidateSpecOrder.length > 1) {
               continue;
+            }
+
+            if (needsDeferredSpatial && preLocalBounds) {
+              const previewY = this._previewGroundedFloorY(candObb, resolvedAssetId, true, fallbackY);
+              const verifiedObj = this._instantiatePackAssetSync(bSpec.packId, bSpec.assetId, {
+                ...l1BuildBase,
+                placement: {
+                  x: wx,
+                  y: previewY,
+                  z: wz,
+                  yaw,
+                  scale: 1.0,
+                  domainId: SpatialDomainId.OVERWORLD,
+                  floorId: 0,
+                  placementId: l1PlacementId,
+                  ownerId: l1PlacementId,
+                  hostId: l1PlacementId,
+                },
+              });
+              if (!verifiedObj) continue;
+              protoObj = verifiedObj;
+              bldObj = verifiedObj;
             }
 
             const wy = blending.ground(candObb,resolvedAssetId);
@@ -4411,6 +4773,12 @@ export class PackWorldHydrator {
     this._hydratedZones.delete(zoneKey);
     zone.animatedActors.length = 0;
     zone.scope.dispose();
+    const hadInteractive = (zone.placements?.buildings?.length || 0) > 0 || (zone.placements?.props?.length || 0) > 0;
+    if (this._onZoneUnloaded) {
+      this._onZoneUnloaded(zoneKey, zone);
+    } else if (hadInteractive && this._spatialEvidence) {
+      this._spatialEvidence.invalidate('zone_unloaded');
+    }
     return true;
   }
 
@@ -4481,6 +4849,18 @@ export class PackWorldHydrator {
       this.unloadZone(key);
     }
     this._hydratedZones.clear();
+    if (this._spatialUnsub) {
+      this._spatialUnsub();
+      this._spatialUnsub = null;
+    }
+    if (this._ownsSpatialEvidence && this._spatialEvidence) {
+      this._spatialEvidence.dispose?.();
+    }
+    this._spatialEvidence = null;
+    this._ownsSpatialEvidence = false;
+    this._spatialWorld = null;
+    this._spatialTemplateKeys.clear();
+    this._lastSpatialRevision = null;
     this.sceneAssets.dispose();
     this.assetRuntime.dispose();
     this._prototypeTemplateCache.clear();
