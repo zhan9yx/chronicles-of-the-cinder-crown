@@ -976,6 +976,9 @@ export function buildLazyBirchFloraVisualHandle(entry, spec, ctx = {}) {
   const floatingVoxelAudit = auditGroundedBirchGrid6Bfs(grid);
   const exposedColorCount = floatingVoxelAudit.exposedColorCount;
 
+  const rawScope = ctx && typeof ctx.scope === 'object' && ctx.scope !== null ? ctx.scope : null;
+  const scope = rawScope && !rawScope.disposed ? rawScope : null;
+
   const craftHandle = buildCraftAssetHandle(entry.id, grid, {
     lodLevel,
     aoStrength: 1.0,
@@ -983,91 +986,17 @@ export function buildLazyBirchFloraVisualHandle(entry, spec, ctx = {}) {
     pivotOrigin: 'feet_bottom_center',
   });
 
-  const meshedLod0 = lodLevel === 0
-    ? { buffers: craftHandle.object3D.buffers, bounds: craftHandle.bounds, stats: craftHandle.stats }
-    : grid.meshWithBakedAO({ lodStep: 1, aoStrength: 1.0, heightGroundShade: 0.12, pivotOrigin: 'feet_bottom_center' });
-  const meshedLod1 = grid.meshWithBakedAO({
-    lodStep: 2,
-    aoStrength: 1.0,
-    heightGroundShade: 0.12,
-    pivotOrigin: 'feet_bottom_center',
-  });
-
-  const lod0PrimCount = entry.budget.declaredPrimitives;
-  const lod1PrimCount = Math.max(12, Math.floor(lod0PrimCount * 0.64));
-  const lod0 = buildLodViewFromMeshed(meshedLod0, lod0PrimCount, entry.budget.voxelSizeMeters, exposedColorCount);
-  const lod1 = buildLodViewFromMeshed(meshedLod1, lod1PrimCount, entry.budget.voxelSizeMeters * 2, exposedColorCount);
-  const instanceTemplate = buildInstancedMatrixTemplate(spec.scatter, variantSeed);
-
-  const sharedMaterial =
-    (ctx?.sharedMaterials && ctx.sharedMaterials[FLORA_SHARED_MATERIAL_KEY]) ||
-    Object.freeze({
-      key: FLORA_SHARED_MATERIAL_KEY,
-      vertexColors: true,
-      flatShading: true,
-      instanced: true,
-      roughness: 0.87,
-      metalness: 0.03,
-      emissiveIntensity: 0,
-    });
-
-  const castShadow = spec.floraStratum === 'tall_canopy_tree';
-  let isDisposed = false;
-  let scopedResourceHandle = null;
-
   const obj = craftHandle.object3D;
   const origDispose = obj.dispose.bind(obj);
-  obj.name = entry.id;
-  obj.kind = 'InstancedMicroVoxelFloraMesh';
-  obj.isInstancedMicroVoxel = true;
-  obj.units = 'meter';
-  obj.upAxis = '+Y';
-  obj.forwardAxis = '+Z';
-  obj.pivot = { x: 0, y: 0, z: 0 };
-  obj.castShadow = castShadow;
-  obj.receiveShadow = true;
-  obj.drawCalls = 1;
-  obj.materialKey = FLORA_SHARED_MATERIAL_KEY;
-  obj.material = sharedMaterial;
-  obj.bounds = cleanBounds(craftHandle.bounds);
-  obj.primitiveCount = lod0.primitiveCount;
-  obj.quadCount = craftHandle.stats.quadCount;
-  obj.vertexCount = craftHandle.stats.vertexCount;
-  obj.indexCount = craftHandle.stats.triangleCount * 3;
-  obj.distinctColorCount = exposedColorCount;
-  obj.exposedColorCount = exposedColorCount;
-  obj.floatingVoxelAudit = floatingVoxelAudit;
-  obj.lod0 = {
-    level: 0,
-    switchDistanceM: 0,
-    ...lod0,
-  };
-  obj.lod1 = {
-    level: 1,
-    switchDistanceM: spec.floraStratum === 'tall_canopy_tree' ? 42 : 24,
-    ...lod1,
-  };
-  obj.instanceTemplate = instanceTemplate;
-  for (const ch of obj.children) {
-    ch.castShadow = castShadow;
-    ch.receiveShadow = true;
-  }
-  obj.userData = {
-    ...obj.userData,
-    assetId: entry.id,
-    craftTier: 'v2_sculpted',
-    hasBakedAO: true,
-    category: entry.category,
-    domain: entry.domain,
-    floraStratum: spec.floraStratum,
-    polityId,
-    prosperityState,
-    variantSeed,
-  };
-  obj.dispose = function disposeBirchObject3D() {
-    if (isDisposed) return;
-    isDisposed = true;
+  let isDisposed = false;
+  let isCleaned = false;
+  let cancelScope = null;
+
+  function cleanupObject() {
+    if (isCleaned) return;
+    isCleaned = true;
     origDispose();
+    craftHandle.dispose();
     if (obj.lod0) {
       obj.lod0.attributes = null;
       obj.lod0.indices = null;
@@ -1080,43 +1009,173 @@ export function buildLazyBirchFloraVisualHandle(entry, spec, ctx = {}) {
       obj.instanceTemplate.instanceMatrices = null;
       obj.instanceTemplate.instanceSeeds = null;
     }
-  };
+  }
 
-  if (ctx?.scope && !ctx.scope.disposed) {
-    _visualHandleSeq += 1;
-    const handleId = `flora_c10_${entry.id}_${variantSeed}_${_visualHandleSeq}`;
-    if (typeof ctx.scope.trackDisposable === 'function') {
-      scopedResourceHandle = ctx.scope.trackDisposable(obj, {
-        id: handleId,
-        kind: 'mesh',
-        category: 'mesh',
-      });
-    } else if (typeof ctx.scope.onDispose === 'function') {
-      const unsub = ctx.scope.onDispose(() => obj.dispose());
-      scopedResourceHandle = {
-        disposed: false,
-        dispose() {
-          this.disposed = true;
-          if (typeof unsub === 'function') unsub();
-        },
-      };
+  function disposeVisual() {
+    if (isDisposed) return;
+    isDisposed = true;
+    const stop = cancelScope;
+    cancelScope = null;
+    try {
+      if (typeof stop === 'function' && (!scope || !scope.disposed)) {
+        stop();
+      }
+    } finally {
+      cleanupObject();
     }
   }
 
-  const combinedStats = Object.freeze({
-    ...craftHandle.stats,
-    primitiveCount: lod0.primitiveCount,
-    quadCount: craftHandle.stats.quadCount,
-    vertexCount: craftHandle.stats.vertexCount,
-    distinctColorCount: exposedColorCount,
-    exposedColorCount,
-    floatingVoxelCount: floatingVoxelAudit.floatingVoxelCount,
-    lod1PrimitiveCount: lod1.primitiveCount,
-    lod1VertexCount: lod1.vertexCount,
-    drawCalls: 1,
-    castShadow,
-    hasBakedAO: true,
-  });
+  let combinedStats;
+  try {
+    const meshedLod0 = lodLevel === 0
+      ? { buffers: craftHandle.object3D.buffers, bounds: craftHandle.bounds, stats: craftHandle.stats }
+      : grid.meshWithBakedAO({ lodStep: 1, aoStrength: 1.0, heightGroundShade: 0.12, pivotOrigin: 'feet_bottom_center' });
+    const meshedLod1 = lodLevel === 1
+      ? { buffers: craftHandle.object3D.buffers, bounds: craftHandle.bounds, stats: craftHandle.stats }
+      : grid.meshWithBakedAO({
+          lodStep: 2,
+          aoStrength: 1.0,
+          heightGroundShade: 0.12,
+          pivotOrigin: 'feet_bottom_center',
+        });
+
+    const lod0PrimCount = entry.budget.declaredPrimitives;
+    const lod1PrimCount = Math.max(12, Math.floor(lod0PrimCount * 0.64));
+    const lod0 = buildLodViewFromMeshed(meshedLod0, lod0PrimCount, entry.budget.voxelSizeMeters, exposedColorCount);
+    const lod1 = buildLodViewFromMeshed(meshedLod1, lod1PrimCount, entry.budget.voxelSizeMeters * 2, exposedColorCount);
+    const instanceTemplate = buildInstancedMatrixTemplate(spec.scatter, variantSeed);
+
+    const sharedMaterial =
+      (ctx?.sharedMaterials && ctx.sharedMaterials[FLORA_SHARED_MATERIAL_KEY]) ||
+      Object.freeze({
+        key: FLORA_SHARED_MATERIAL_KEY,
+        vertexColors: true,
+        flatShading: true,
+        instanced: true,
+        roughness: 0.87,
+        metalness: 0.03,
+        emissiveIntensity: 0,
+      });
+
+    const castShadow = spec.floraStratum === 'tall_canopy_tree';
+
+    obj.name = entry.id;
+    obj.kind = 'InstancedMicroVoxelFloraMesh';
+    obj.isInstancedMicroVoxel = true;
+    obj.units = 'meter';
+    obj.upAxis = '+Y';
+    obj.forwardAxis = '+Z';
+    obj.pivot = { x: 0, y: 0, z: 0 };
+    obj.castShadow = castShadow;
+    obj.receiveShadow = true;
+    obj.drawCalls = 1;
+    obj.materialKey = FLORA_SHARED_MATERIAL_KEY;
+    obj.material = sharedMaterial;
+    obj.bounds = cleanBounds(craftHandle.bounds);
+    obj.primitiveCount = lod0.primitiveCount;
+    obj.quadCount = craftHandle.stats.quadCount;
+    obj.vertexCount = craftHandle.stats.vertexCount;
+    obj.indexCount = craftHandle.stats.triangleCount * 3;
+    obj.distinctColorCount = exposedColorCount;
+    obj.exposedColorCount = exposedColorCount;
+    obj.floatingVoxelAudit = floatingVoxelAudit;
+    obj.lod0 = {
+      level: 0,
+      switchDistanceM: 0,
+      ...lod0,
+    };
+    obj.lod1 = {
+      level: 1,
+      switchDistanceM: spec.floraStratum === 'tall_canopy_tree' ? 42 : 24,
+      ...lod1,
+    };
+    obj.instanceTemplate = instanceTemplate;
+    for (const ch of obj.children) {
+      ch.castShadow = castShadow;
+      ch.receiveShadow = true;
+    }
+    obj.userData = {
+      ...obj.userData,
+      assetId: entry.id,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      category: entry.category,
+      domain: entry.domain,
+      floraStratum: spec.floraStratum,
+      polityId,
+      prosperityState,
+      variantSeed,
+    };
+    obj.dispose = disposeVisual;
+
+    if (scope && !scope.disposed) {
+      _visualHandleSeq += 1;
+      const handleId = `flora_c10_${entry.id}_${variantSeed}_${_visualHandleSeq}`;
+      const bindTrackedHandle = (tracked) => {
+        if (!tracked || isDisposed) return;
+        if (typeof tracked.release === 'function') {
+          cancelScope = () => {
+            if (!tracked.disposed) tracked.release();
+          };
+        } else if (typeof tracked.dispose === 'function') {
+          cancelScope = () => {
+            if (!tracked.disposed) tracked.dispose();
+          };
+        }
+      };
+      if (typeof scope.trackDisposable === 'function') {
+        bindTrackedHandle(
+          scope.trackDisposable(obj, {
+            id: handleId,
+            kind: 'mesh',
+            category: 'mesh',
+            disposeFn: () => {
+              cancelScope = null;
+              disposeVisual();
+            },
+          })
+        );
+      } else if (typeof scope.onDispose === 'function') {
+        const unsub = scope.onDispose(() => {
+          cancelScope = null;
+          disposeVisual();
+        });
+        if (typeof unsub === 'function' && !isDisposed) {
+          cancelScope = unsub;
+        }
+      } else if (typeof scope.retain === 'function') {
+        bindTrackedHandle(
+          scope.retain(obj, {
+            id: handleId,
+            kind: 'mesh',
+            category: 'mesh',
+            disposeFn: () => {
+              cancelScope = null;
+              disposeVisual();
+            },
+          })
+        );
+      }
+    }
+
+    combinedStats = Object.freeze({
+      ...craftHandle.stats,
+      primitiveCount: lod0.primitiveCount,
+      quadCount: craftHandle.stats.quadCount,
+      vertexCount: craftHandle.stats.vertexCount,
+      distinctColorCount: exposedColorCount,
+      exposedColorCount,
+      floatingVoxelCount: floatingVoxelAudit.floatingVoxelCount,
+      lod1PrimitiveCount: lod1.primitiveCount,
+      lod1VertexCount: lod1.vertexCount,
+      drawCalls: 1,
+      castShadow,
+      hasBakedAO: true,
+    });
+  } catch (err) {
+    disposeVisual();
+    throw err;
+  }
 
   return {
     assetId: entry.id,
@@ -1136,13 +1195,7 @@ export function buildLazyBirchFloraVisualHandle(entry, spec, ctx = {}) {
     get stats() {
       return combinedStats;
     },
-    dispose() {
-      obj.dispose();
-      craftHandle.dispose();
-      if (scopedResourceHandle && !scopedResourceHandle.disposed) {
-        scopedResourceHandle.dispose();
-      }
-    },
+    dispose: disposeVisual,
   };
 }
 

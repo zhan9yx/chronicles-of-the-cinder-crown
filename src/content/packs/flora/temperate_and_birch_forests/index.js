@@ -16,18 +16,251 @@ import {
 } from '../../../../contracts/validators.js';
 import {
   FLORA_SHARED_MATERIAL_KEY,
-  buildBirchBotanicalCraftGrid,
   buildInstancedMatrixTemplate,
   buildLazyBirchFloraVisualHandle,
-  cleanBounds,
   makeMacroStampBoxesForSpec,
   stampFloraBoxesIntoPainter,
 } from './birchForestMesher.js';
 import { BIRCH_FOREST_FLORA_SPECS, NINE_POLITY_IDS } from './birchForestSpecs.js';
+import DESCRIPTOR_METRICS from './descriptorMetrics.json' with { type: 'json' };
 import { upgradeBirchForestPart1Entry } from './mastercraftPart1.js';
 import { upgradeBirchForestPart2Entry } from './mastercraftPart2.js';
 
 export const PACK_ID = 'pack_c10_temperate_and_birch_forests';
+
+const EXPECTED_DECLARED_DRAW_CALLS = 1;
+const DESCRIPTOR_METRICS_SHA256_RE = /^[0-9a-f]{64}$/;
+const DESCRIPTOR_METRICS_VOXEL_EPSILON = 1e-6;
+const DESCRIPTOR_METRICS_TOP_KEYS = new Set(['version', 'packId', 'rows']);
+const DESCRIPTOR_METRICS_ROW_KEYS = new Set(['id', 'inputDigest', 'metrics']);
+const DESCRIPTOR_METRICS_BOUNDS_KEYS = new Set(['min', 'max']);
+const DESCRIPTOR_METRICS_AXES = Object.freeze(['x', 'y', 'z']);
+const DESCRIPTOR_METRICS_AXIS_KEYS = new Set(DESCRIPTOR_METRICS_AXES);
+const DESCRIPTOR_METRICS_FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function isPlainMetricsObject(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function readOwnMetricsData(obj, key, label) {
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) {
+    throw new Error(`Missing required property "${label}" in ${PACK_ID} descriptorMetrics.json`);
+  }
+  if (typeof desc.get === 'function' || typeof desc.set === 'function') {
+    throw new TypeError(`Accessor property "${label}" is forbidden in ${PACK_ID} descriptorMetrics.json`);
+  }
+  return desc.value;
+}
+
+function assertCleanMetricsKeys(obj, allowedKeys, label) {
+  if (Object.getOwnPropertySymbols(obj).length > 0) {
+    throw new TypeError(`Symbol key is forbidden in "${label}" of ${PACK_ID} descriptorMetrics.json`);
+  }
+  const keys = Object.getOwnPropertyNames(obj);
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (DESCRIPTOR_METRICS_FORBIDDEN_KEYS.has(key)) {
+      throw new TypeError(`Forbidden key "${label}.${key}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    if (allowedKeys && !allowedKeys.has(key)) {
+      throw new TypeError(`Unexpected key "${label}.${key}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    const desc = Object.getOwnPropertyDescriptor(obj, key);
+    if (!desc || typeof desc.get === 'function' || typeof desc.set === 'function') {
+      throw new TypeError(`Accessor property "${label}.${key}" is forbidden in ${PACK_ID} descriptorMetrics.json`);
+    }
+  }
+}
+
+function freezeMeasuredVec3(raw, label) {
+  if (!isPlainMetricsObject(raw)) {
+    throw new TypeError(`Invalid vector "${label}" in ${PACK_ID} descriptorMetrics.json`);
+  }
+  assertCleanMetricsKeys(raw, DESCRIPTOR_METRICS_AXIS_KEYS, label);
+  const out = {};
+  for (let i = 0; i < DESCRIPTOR_METRICS_AXES.length; i += 1) {
+    const axis = DESCRIPTOR_METRICS_AXES[i];
+    const val = readOwnMetricsData(raw, axis, `${label}.${axis}`);
+    if (typeof val !== 'number' || !Number.isFinite(val)) {
+      throw new TypeError(`Non-finite coordinate "${label}.${axis}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    out[axis] = val === 0 ? 0 : val;
+  }
+  return Object.freeze(out);
+}
+
+function readMetricsInt(obj, key, label, minValue = 0) {
+  const val = readOwnMetricsData(obj, key, label);
+  if (typeof val !== 'number' || !Number.isSafeInteger(val) || val < minValue) {
+    throw new TypeError(`Invalid integer "${label}" in ${PACK_ID} descriptorMetrics.json`);
+  }
+  return val === 0 ? 0 : val;
+}
+
+function buildDescriptorMetricsIndex(doc) {
+  if (!isPlainMetricsObject(doc)) {
+    throw new TypeError(`${PACK_ID} descriptorMetrics.json root must be a plain object`);
+  }
+  assertCleanMetricsKeys(doc, DESCRIPTOR_METRICS_TOP_KEYS, '$');
+  const version = readOwnMetricsData(doc, 'version', '$.version');
+  if (version !== 1) {
+    throw new Error(`Unsupported ${PACK_ID} descriptorMetrics.json version: ${JSON.stringify(version)}`);
+  }
+  const packId = readOwnMetricsData(doc, 'packId', '$.packId');
+  if (packId !== PACK_ID) {
+    throw new Error(`Mismatched descriptorMetrics.json packId: expected "${PACK_ID}", got ${JSON.stringify(packId)}`);
+  }
+  const rows = readOwnMetricsData(doc, 'rows', '$.rows');
+  if (!Array.isArray(rows)) {
+    throw new TypeError(`${PACK_ID} descriptorMetrics.json rows must be an array`);
+  }
+  const metricsById = new Map();
+  let prevId = null;
+  for (let i = 0; i < rows.length; i += 1) {
+    const rowPath = `$.rows[${i}]`;
+    const row = readOwnMetricsData(rows, String(i), rowPath);
+    if (!isPlainMetricsObject(row)) {
+      throw new TypeError(`${PACK_ID} descriptorMetrics.json ${rowPath} must be a plain object`);
+    }
+    assertCleanMetricsKeys(row, DESCRIPTOR_METRICS_ROW_KEYS, rowPath);
+    const id = readOwnMetricsData(row, 'id', `${rowPath}.id`);
+    if (typeof id !== 'string' || id.length === 0 || id !== id.trim() || /\s/.test(id)) {
+      throw new TypeError(`Invalid entry id at ${rowPath}.id in ${PACK_ID} descriptorMetrics.json`);
+    }
+    if (metricsById.has(id)) {
+      throw new Error(`Duplicate descriptorMetrics.json row id "${id}" in ${PACK_ID}`);
+    }
+    if (prevId !== null && prevId > id) {
+      throw new Error(`Unsorted descriptorMetrics.json rows in ${PACK_ID}: "${id}" after "${prevId}"`);
+    }
+    prevId = id;
+    const inputDigest = readOwnMetricsData(row, 'inputDigest', `${rowPath}.inputDigest`);
+    if (typeof inputDigest !== 'string' || !DESCRIPTOR_METRICS_SHA256_RE.test(inputDigest)) {
+      throw new TypeError(`Invalid inputDigest for "${id}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    const metrics = readOwnMetricsData(row, 'metrics', `${rowPath}.metrics`);
+    if (!isPlainMetricsObject(metrics)) {
+      throw new TypeError(`Invalid metrics payload for "${id}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    assertCleanMetricsKeys(metrics, null, `${rowPath}.metrics`);
+    const rawBounds = readOwnMetricsData(metrics, 'bounds', `${rowPath}.metrics.bounds`);
+    if (!isPlainMetricsObject(rawBounds)) {
+      throw new TypeError(`Invalid bounds for "${id}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    assertCleanMetricsKeys(rawBounds, DESCRIPTOR_METRICS_BOUNDS_KEYS, `${rowPath}.metrics.bounds`);
+    const min = freezeMeasuredVec3(
+      readOwnMetricsData(rawBounds, 'min', `${rowPath}.metrics.bounds.min`),
+      `${rowPath}.metrics.bounds.min`
+    );
+    const max = freezeMeasuredVec3(
+      readOwnMetricsData(rawBounds, 'max', `${rowPath}.metrics.bounds.max`),
+      `${rowPath}.metrics.bounds.max`
+    );
+    for (let j = 0; j < DESCRIPTOR_METRICS_AXES.length; j += 1) {
+      const axis = DESCRIPTOR_METRICS_AXES[j];
+      if (min[axis] > max[axis]) {
+        throw new RangeError(`Inverted bounds for "${id}" on axis "${axis}" in ${PACK_ID} descriptorMetrics.json`);
+      }
+      if (min[axis] === max[axis]) {
+        throw new RangeError(`Degenerate bounds for "${id}" on axis "${axis}" in ${PACK_ID} descriptorMetrics.json`);
+      }
+    }
+    const declaredVertices = readMetricsInt(metrics, 'declaredVertices', `${rowPath}.metrics.declaredVertices`, 1);
+    const declaredPrimitives = readMetricsInt(
+      metrics,
+      'declaredPrimitives',
+      `${rowPath}.metrics.declaredPrimitives`,
+      1
+    );
+    const declaredDrawCalls = readMetricsInt(
+      metrics,
+      'declaredDrawCalls',
+      `${rowPath}.metrics.declaredDrawCalls`,
+      0
+    );
+    const voxelSizeMeters = readOwnMetricsData(
+      metrics,
+      'voxelSizeMeters',
+      `${rowPath}.metrics.voxelSizeMeters`
+    );
+    if (typeof voxelSizeMeters !== 'number' || !Number.isFinite(voxelSizeMeters) || voxelSizeMeters <= 0) {
+      throw new TypeError(`Invalid voxelSizeMeters for "${id}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    let lod0VertexCount = null;
+    if (Object.prototype.hasOwnProperty.call(metrics, 'lod0')) {
+      const lod0 = readOwnMetricsData(metrics, 'lod0', `${rowPath}.metrics.lod0`);
+      if (!isPlainMetricsObject(lod0)) {
+        throw new TypeError(`Invalid lod0 payload for "${id}" in ${PACK_ID} descriptorMetrics.json`);
+      }
+      assertCleanMetricsKeys(lod0, null, `${rowPath}.metrics.lod0`);
+      lod0VertexCount = readMetricsInt(lod0, 'vertexCount', `${rowPath}.metrics.lod0.vertexCount`, 1);
+    }
+    metricsById.set(
+      id,
+      Object.freeze({
+        bounds: Object.freeze({ min, max }),
+        declaredVertices,
+        declaredPrimitives,
+        declaredDrawCalls,
+        voxelSizeMeters,
+        lod0VertexCount,
+      })
+    );
+  }
+  return metricsById;
+}
+
+const DESCRIPTOR_METRICS_BY_ID = buildDescriptorMetricsIndex(DESCRIPTOR_METRICS);
+const STAMP_BOXES_CACHE = new Map();
+let _loadScopeSeq = 0;
+
+function getMeasuredFloraMetrics(spec, floraBudgetCap) {
+  const measured = DESCRIPTOR_METRICS_BY_ID.get(spec.id);
+  if (!measured) {
+    throw new Error(`Missing descriptorMetrics.json row for "${spec.id}" in ${PACK_ID}`);
+  }
+  if (measured.bounds.min.y !== 0) {
+    throw new Error(
+      `descriptorMetrics.json bounds.min.y mismatch for "${spec.id}": stored=${measured.bounds.min.y}, expected=0`
+    );
+  }
+  const expectedVoxelSize = Number(spec.voxelSizeMeters);
+  if (
+    !Number.isFinite(expectedVoxelSize) ||
+    Math.abs(measured.voxelSizeMeters - expectedVoxelSize) > DESCRIPTOR_METRICS_VOXEL_EPSILON
+  ) {
+    throw new Error(
+      `descriptorMetrics.json voxelSizeMeters mismatch for "${spec.id}": stored=${measured.voxelSizeMeters}, expected=${expectedVoxelSize}`
+    );
+  }
+  if (measured.declaredPrimitives !== spec.declaredPrimitives) {
+    throw new Error(
+      `descriptorMetrics.json declaredPrimitives mismatch for "${spec.id}": stored=${measured.declaredPrimitives}, expected=${spec.declaredPrimitives}`
+    );
+  }
+  if (measured.declaredDrawCalls !== EXPECTED_DECLARED_DRAW_CALLS) {
+    throw new Error(
+      `descriptorMetrics.json declaredDrawCalls mismatch for "${spec.id}": stored=${measured.declaredDrawCalls}, expected=${EXPECTED_DECLARED_DRAW_CALLS}`
+    );
+  }
+  if (measured.declaredVertices > floraBudgetCap.maxVertices) {
+    throw new Error(
+      `descriptorMetrics.json declaredVertices exceeds budget for "${spec.id}": stored=${measured.declaredVertices}, max=${floraBudgetCap.maxVertices}`
+    );
+  }
+  if (measured.lod0VertexCount !== null) {
+    const expectedDeclaredVertices = Math.min(measured.lod0VertexCount, floraBudgetCap.maxVertices);
+    if (measured.declaredVertices !== expectedDeclaredVertices) {
+      throw new Error(
+        `descriptorMetrics.json declaredVertices mismatch for "${spec.id}": stored=${measured.declaredVertices}, expected=${expectedDeclaredVertices}`
+      );
+    }
+  }
+  return measured;
+}
 
 const DISCOVERY_BIOME_TAGS = Object.freeze(['temperate_forest', 'whitebirch_sylvan_woods']);
 const DISCOVERY_CLIMATE_TAGS = Object.freeze(['temperate_humid']);
@@ -87,7 +320,7 @@ function createColliderForSpec(spec, bounds) {
   });
 }
 
-function createBirchFloraBiomeInstance(entry, spec, getBaseline) {
+function createBirchFloraBiomeInstance(entry, spec, getStampBoxes) {
   const bp = spec.biomeProfile;
   const instance = new BiomeAndLandformBase({
     id: entry.id,
@@ -120,7 +353,7 @@ function createBirchFloraBiomeInstance(entry, spec, getBaseline) {
       return Math.round(n * amp * 1e4) / 1e4;
     },
     stampWonderFn(painter, wx, wy, wz, _variantSeed = 0) {
-      return stampFloraBoxesIntoPainter(painter, getBaseline().stampBoxes, wx, wy, wz);
+      return stampFloraBoxesIntoPainter(painter, getStampBoxes(), wx, wy, wz);
     },
   });
 
@@ -135,30 +368,18 @@ function createBirchFloraBiomeInstance(entry, spec, getBaseline) {
 
 function createBirchFloraEntryDescriptor(spec) {
   const floraBudgetCap = ASSET_BUDGETS.flora;
-  let cachedBaseline = null;
-  function getBaseline() {
-    if (!cachedBaseline) {
-      const grid = buildBirchBotanicalCraftGrid(spec, { prosperityState: 'flourishing', variantSeed: 0 });
-      const meshed = grid.meshWithBakedAO({
-        lodStep: 1,
-        aoStrength: 1.0,
-        heightGroundShade: 0.12,
-        pivotOrigin: 'feet_bottom_center',
-      });
-      const bounds = cleanBounds(meshed.bounds);
-      const stampBoxes = makeMacroStampBoxesForSpec(bounds, spec.palette, spec.declaredPrimitives);
-      cachedBaseline = {
-        bounds,
-        measuredVertices: meshed.stats.vertexCount,
-        stampBoxes,
-      };
-    }
-    return cachedBaseline;
-  }
+  const measured = getMeasuredFloraMetrics(spec, floraBudgetCap);
+  const bounds = measured.bounds;
+  const declaredVertices = measured.declaredVertices;
 
-  const baseline = getBaseline();
-  const bounds = baseline.bounds;
-  const declaredVertices = Math.min(baseline.measuredVertices, floraBudgetCap.maxVertices);
+  function getStampBoxes() {
+    let cached = STAMP_BOXES_CACHE.get(spec.id);
+    if (!cached) {
+      cached = makeMacroStampBoxesForSpec(bounds, spec.palette, spec.declaredPrimitives);
+      STAMP_BOXES_CACHE.set(spec.id, cached);
+    }
+    return cached;
+  }
 
   const i18nKey = `pack.c10.flora.${spec.id}.name`;
   const i18nLoreKey = `pack.c10.flora.${spec.id}.lore`;
@@ -239,7 +460,7 @@ function createBirchFloraEntryDescriptor(spec) {
     iconRecipe,
     discoveryMeta,
     createInstance() {
-      return createBirchFloraBiomeInstance(entry, spec, getBaseline);
+      return createBirchFloraBiomeInstance(entry, spec, getStampBoxes);
     },
     buildVisual(ctx = {}) {
       return buildLazyBirchFloraVisualHandle(entry, spec, ctx);
@@ -253,6 +474,14 @@ export const BIRCH_FOREST_FLORA_ENTRIES = Object.freeze(
   BIRCH_FOREST_FLORA_SPECS.map((spec) => upgradeBirchForestPart2Entry(upgradeBirchForestPart1Entry(createBirchFloraEntryDescriptor(spec))))
 );
 
+if (DESCRIPTOR_METRICS_BY_ID.size !== BIRCH_FOREST_FLORA_ENTRIES.length) {
+  const knownIds = new Set(BIRCH_FOREST_FLORA_ENTRIES.map((entry) => entry.id));
+  const extraIds = Array.from(DESCRIPTOR_METRICS_BY_ID.keys()).filter((id) => !knownIds.has(id));
+  throw new Error(
+    `Unexpected descriptorMetrics.json row count for ${PACK_ID}: expected ${BIRCH_FOREST_FLORA_ENTRIES.length}, got ${DESCRIPTOR_METRICS_BY_ID.size}${extraIds.length > 0 ? ` (extra: ${extraIds.join(', ')})` : ''}`
+  );
+}
+
 export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
@@ -263,24 +492,75 @@ export const pack = Object.freeze({
   lazyLoadable: true,
   entries: BIRCH_FOREST_FLORA_ENTRIES,
   async load(scope = null) {
-    const instances = BIRCH_FOREST_FLORA_ENTRIES.map((entry) => entry.createInstance());
+    const instances = Object.freeze(
+      BIRCH_FOREST_FLORA_ENTRIES.map((entry) => entry.createInstance())
+    );
+    const activeScope = scope && typeof scope === 'object' && !scope.disposed ? scope : null;
     let disposed = false;
-    const loadedRecord = Object.freeze({
+    let cancelScope = null;
+    const dispose = () => {
+      if (disposed) return;
+      disposed = true;
+      const stop = cancelScope;
+      cancelScope = null;
+      if (typeof stop === 'function' && (!activeScope || !activeScope.disposed)) {
+        stop();
+      }
+    };
+    if (activeScope) {
+      if (typeof activeScope.onDispose === 'function') {
+        try {
+          const cancel = activeScope.onDispose(() => {
+            cancelScope = null;
+            dispose();
+          });
+          if (typeof cancel === 'function' && !disposed) {
+            cancelScope = cancel;
+          }
+        } catch (err) {
+          disposed = true;
+          throw err;
+        }
+      } else if (typeof activeScope.trackDisposable === 'function') {
+        try {
+          _loadScopeSeq += 1;
+          const tracked = activeScope.trackDisposable(
+            () => {
+              cancelScope = null;
+              dispose();
+            },
+            {
+              id: `pack_load_${PACK_ID}_${_loadScopeSeq}`,
+              kind: 'other',
+              category: 'disposable',
+            }
+          );
+          if (tracked && !disposed) {
+            if (typeof tracked.release === 'function') {
+              cancelScope = () => {
+                if (!tracked.disposed) tracked.release();
+              };
+            } else if (typeof tracked.dispose === 'function') {
+              cancelScope = () => {
+                if (!tracked.disposed) tracked.dispose();
+              };
+            }
+          }
+        } catch (err) {
+          disposed = true;
+          throw err;
+        }
+      }
+    }
+    return Object.freeze({
       packId: PACK_ID,
       entries: BIRCH_FOREST_FLORA_ENTRIES,
-      instances: Object.freeze(instances),
-      dispose() {
-        if (disposed) return;
-        disposed = true;
-      },
+      instances,
+      dispose,
       get disposed() {
         return disposed;
       },
     });
-    if (scope && typeof scope.onDispose === 'function' && !scope.disposed) {
-      scope.onDispose(() => loadedRecord.dispose());
-    }
-    return loadedRecord;
   },
   registerInto(registry) {
     if (!registry || typeof registry.registerBiome !== 'function') {
@@ -293,7 +573,9 @@ export const pack = Object.freeze({
     }
     return count;
   },
-  dispose() {},
+  dispose() {
+    STAMP_BOXES_CACHE.clear();
+  },
 });
 
 export function verifyTemperateBirchPackContract() {
