@@ -1,7 +1,68 @@
 const options = ['ACCEPT_TOLL_TRUCE', 'BRIBE', 'DEMAND_SURRENDER', 'INTIMIDATE', 'LEAVE'];
+const PUBLIC_TELL_ORDER = Object.freeze(['side_route', 'cover', 'flanking_ally', 'weapon_drawn', 'horn_ready']);
+const PUBLIC_TELL_RANK = new Map(PUBLIC_TELL_ORDER.map((kind, i) => [kind, i]));
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const hasOwn = (obj, key) => obj != null && Object.prototype.hasOwnProperty.call(obj, key);
+const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const trimmedId = value => (typeof value === 'string' && value.trim() ? value.trim() : null);
 const timeOf = context => context?.frame?.simMs ?? context?.simMs;
 const dialogue = (actorId, lineZh, optionIds = [], tellZh = null, expiresAtMs = null) =>
   ({ actorId, lineZh, optionIds, tellZh, expiresAtMs });
+
+function isPlainRecord(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return false;
+  for (const key of DANGEROUS_KEYS) if (hasOwn(value, key)) return false;
+  return true;
+}
+
+function readOwnData(obj, key) {
+  if (!isPlainRecord(obj) || DANGEROUS_KEYS.has(key)) return { ok: false, value: undefined };
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return { ok: true, value: undefined };
+  if (!desc.enumerable || !hasOwn(desc, 'value')) return { ok: false, value: undefined };
+  return { ok: true, value: desc.value };
+}
+
+function extractPublicTell(bluff, sceneEvidence) {
+  if (!bluff || !Array.isArray(sceneEvidence)) return null;
+  let best = null;
+  let bestRank = Infinity;
+  let bestKey = '';
+  for (let i = 0; i < sceneEvidence.length; i += 1) {
+    const entry = sceneEvidence[i];
+    if (!isPlainRecord(entry)) continue;
+    const kind = readOwnData(entry, 'kind');
+    if (!kind.ok || !PUBLIC_TELL_RANK.has(kind.value)) continue;
+    const isPublic = readOwnData(entry, 'isPublic');
+    const publicEvidence = readOwnData(entry, 'publicEvidence');
+    if (!isPublic.ok || !publicEvidence.ok) continue;
+    if (isPublic.value !== true && publicEvidence.value !== true) continue;
+    const visible = readOwnData(entry, 'visible');
+    const occluded = readOwnData(entry, 'occluded');
+    const occlusion = readOwnData(entry, 'occlusion');
+    const hidden = readOwnData(entry, 'hidden');
+    const sightEvidence = readOwnData(entry, 'sightEvidence');
+    const sightStatus = readOwnData(entry, 'sightStatus');
+    if (!visible.ok || !occluded.ok || !occlusion.ok || !hidden.ok || !sightEvidence.ok || !sightStatus.ok) continue;
+    if (visible.value === false || occluded.value === true || Boolean(occlusion.value) || hidden.value === true) continue;
+    if (sightEvidence.value === false || sightStatus.value === 'unverified' || sightStatus.value === 'probe_failed') continue;
+    const anchorField = readOwnData(entry, 'anchorId');
+    const targetField = readOwnData(entry, 'targetId');
+    if (!anchorField.ok || !targetField.ok) continue;
+    const anchorId = trimmedId(anchorField.value);
+    const targetId = trimmedId(targetField.value);
+    const rank = PUBLIC_TELL_RANK.get(kind.value);
+    const tieKey = `${anchorId ?? ''}\u0000${targetId ?? ''}`;
+    if (rank < bestRank || (rank === bestRank && compare(tieKey, bestKey) < 0)) {
+      bestRank = rank;
+      bestKey = tieKey;
+      best = Object.freeze({ kind: kind.value, isPublic: true, anchorId, targetId });
+    }
+  }
+  return best;
+}
 
 function canSpeak(leader, context) {
   if (!leader || leader.alive === false) return false;
@@ -16,7 +77,12 @@ function buildGroundedTell(bluff, insight, sceneEvidence) {
   if (!Array.isArray(sceneEvidence)) {
     return '它举起双手，却频频回望岔路。' + (insight ? '石墙后有脚步声正绕向你身后。' : '');
   }
-  const kinds = new Set(sceneEvidence.filter(e => e && typeof e.kind === 'string').map(e => e.kind));
+  const kinds = new Set();
+  for (let i = 0; i < sceneEvidence.length; i += 1) {
+    const e = sceneEvidence[i];
+    const kind = readOwnData(e, 'kind');
+    if (kind.ok && typeof kind.value === 'string') kinds.add(kind.value);
+  }
   const hasRoute = kinds.has('side_route') || kinds.has('cover');
   const hasFlank = kinds.has('flanking_ally');
   const hasWeapon = kinds.has('weapon_drawn') || kinds.has('horn_ready');
@@ -52,6 +118,7 @@ export function openParley(leader, context) {
   const deceptionDC = Number.isFinite(leader.deceptionDC) ? Math.max(0, leader.deceptionDC) : 14;
   const insight = Number.isFinite(context.insight) && context.insight >= deceptionDC;
   const tell = buildGroundedTell(bluff, insight, context.sceneEvidence);
+  const publicTell = extractPublicTell(bluff, context.sceneEvidence);
   const line = bluff || (Number.isFinite(hpRatio) && hpRatio < 0.35)
     ? '先住手！让我的同伴离开，我就投降。'
     : '留下一份过路钱，今天这条路就让你们走。';
@@ -74,6 +141,7 @@ export function openParley(leader, context) {
       ...(counterpartId ? { counterpartId } : {}),
     },
     dialogue: dialogue(actorId, line, [...options], tell, expiresAtMs),
+    publicTell,
   };
 }
 

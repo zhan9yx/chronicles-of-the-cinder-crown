@@ -17,6 +17,7 @@ import {
   validateActorValues,
 } from '../DecisionPolicy.js';
 import { isForageVerb, parseSiteSubjectKey } from './ForageRequests.js';
+import { activityMatrix } from './families/ActivityMatrix.js';
 
 const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const byId = (a, b) => compare(a.actorId, b.actorId);
@@ -50,6 +51,326 @@ const FORAGE_MEMORY_REASONS = new Set([
   'depleted', 'already_claimed', 'already_committed', 'not_ready', 'missing_source',
   'no_matching_source', 'unavailable',
 ]);
+const MAX_EVIDENCE_PER_MEMBER = 256;
+const MAX_JSON_DEPTH = 16;
+const CUE_ENTER_MS = 300;
+const CUE_EXIT_MS = 300;
+const TIER_RINGS = Object.freeze({ R0: [], R1: [0], R2: [0, 1, 2], R3: [0, 1, 2, 3, 4] });
+const VALID_LEGACY_ROLES = new Set(['DPS', 'TANK', 'HEALER', 'CC', 'SUPPORT']);
+const ROLE_SEATS = Object.freeze({
+  archer: 'cover',
+  tank: 'pin',
+  warrior: 'pin',
+  assassin: 'flank',
+  mage: 'sapper',
+  healer: 'reinforce',
+});
+const PUBLIC_TELL_KINDS = new Set(['side_route', 'cover', 'flanking_ally', 'weapon_drawn', 'horn_ready']);
+const GLANCE_TELL_KINDS = new Set(['side_route', 'cover', 'flanking_ally']);
+const SELECTION_KEYS = new Set(['actorId', 'roleId', 'tags']);
+const IDENTITY_KEYS = new Set([
+  'actorId', 'revision', 'form', 'regional', 'specialty', 'lookBiomeId',
+  'lastPermanentChangeDay', 'usedEvidenceIds', 'evidence', 'residency', 'naming',
+]);
+const NAMING_KEYS = new Set(['titleId', 'issuerId', 'source', 'edgeId', 'day']);
+const EVIDENCE_KEYS = new Set([
+  'id', 'kind', 'actorId', 'worldId', 'verified', 'day', 'consumed',
+  'dedupeKey', 'commandId', 'killId', 'sourceId', 'siteKey',
+]);
+const EVIDENCE_DEDUPE_FIELDS = ['dedupeKey', 'commandId', 'killId', 'sourceId'];
+const TUPLE_FIELDS = ['familyId', 'rank', 'specialty', 'form', 'regional'];
+const FOOD_CUE_PRIMITIVES = Object.freeze({
+  offer_share: 'offer',
+  yield_food: 'yield',
+  contest_food: 'claim',
+  dispute: 'brace',
+  warn: 'signal',
+});
+let speciesToFamilyCache = null;
+
+function isPlainRecord(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return false;
+  for (const key of DANGEROUS_KEYS) if (hasOwn(value, key)) return false;
+  return true;
+}
+
+function readOwnData(obj, key) {
+  if (!isPlainRecord(obj) || DANGEROUS_KEYS.has(key)) return { ok: false, present: false, value: undefined };
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return { ok: true, present: false, value: undefined };
+  if (!desc.enumerable || !hasOwn(desc, 'value')) return { ok: false, present: true, value: undefined };
+  return { ok: true, present: true, value: desc.value };
+}
+
+function isSafeJsonValue(value, seen = new Set(), depth = 0) {
+  if (depth > MAX_JSON_DEPTH) return false;
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (typeof value !== 'object' || seen.has(value)) return false;
+  seen.add(value);
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i += 1) {
+      if (!hasOwn(value, i) || !isSafeJsonValue(value[i], seen, depth + 1)) return false;
+    }
+    seen.delete(value);
+    return true;
+  }
+  if (!isPlainRecord(value)) return false;
+  const keys = Reflect.ownKeys(value);
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    if (typeof k !== 'string' || DANGEROUS_KEYS.has(k)) return false;
+    const desc = Object.getOwnPropertyDescriptor(value, k);
+    if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) return false;
+    if (!isSafeJsonValue(desc.value, seen, depth + 1)) return false;
+  }
+  seen.delete(value);
+  return true;
+}
+
+function hasOnlyKeys(obj, allowed) {
+  if (!isPlainRecord(obj)) return false;
+  const keys = Reflect.ownKeys(obj);
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    if (typeof k !== 'string' || !allowed.has(k)) return false;
+    const desc = Object.getOwnPropertyDescriptor(obj, k);
+    if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) return false;
+  }
+  return true;
+}
+
+function deepFreeze(value) {
+  if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
+  for (const item of Object.values(value)) deepFreeze(item);
+  return Object.freeze(value);
+}
+
+function hash8(...values) {
+  const text = JSON.stringify(values);
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+function tierLimits(spawn) {
+  const n = spawn.capacity;
+  const caps = [n, Math.floor(n * 0.30), Math.ceil(n / 3), 1, 1];
+  const ring = spawn.ring ? (TIER_RINGS[spawn.ring] ?? []) : [0, 1, 2, 3, 4];
+  const allowed = Array.isArray(spawn.allowedTiers) ? spawn.allowedTiers : [];
+  return caps.map((cap, t) => (ring.includes(t) && allowed.includes(t) ? cap : 0));
+}
+
+function isPublicAnchor(anchor) {
+  return Boolean(
+    anchor && anchor.active !== false && anchor.visible !== false &&
+    anchor.hidden !== true && anchor.occluded !== true && !anchor.occlusion &&
+    anchor.isPublic !== false && anchor.publicEvidence !== false &&
+    anchor.sightEvidence !== false && anchor.sightStatus !== 'unverified' && anchor.sightStatus !== 'probe_failed',
+  );
+}
+
+function isPublicAlly(member) {
+  const a = member?.actor;
+  return Boolean(
+    a && (a.isPublic === true || a.publicEvidence === true ||
+      (a.visible === true && a.hidden !== true && a.occluded !== true && !a.occlusion)),
+  );
+}
+
+function isValidPublicTell(tell) {
+  if (!isPlainRecord(tell)) return false;
+  const keys = Reflect.ownKeys(tell);
+  const allowed = new Set(['kind', 'isPublic', 'anchorId', 'targetId']);
+  for (const k of keys) if (typeof k !== 'string' || !allowed.has(k)) return false;
+  return tell.isPublic === true && PUBLIC_TELL_KINDS.has(tell.kind) &&
+    (tell.anchorId === null || id(tell.anchorId)) &&
+    (tell.targetId === null || id(tell.targetId));
+}
+
+function isValidResidency(entry, { actorId, campId, fromSpeciesId, toSpeciesId, targetSpec, requireLookBiome = true }) {
+  if (!isPlainRecord(entry)) return false;
+  const verified = readOwnData(entry, 'verified');
+  const rActor = readOwnData(entry, 'actorId');
+  const rCamp = readOwnData(entry, 'campId');
+  const rFrom = readOwnData(entry, 'fromSpeciesId');
+  const rTo = readOwnData(entry, 'toSpeciesId');
+  const rVer = readOwnData(entry, 'version');
+  const rReceipt = readOwnData(entry, 'receiptId');
+  const rEdge = readOwnData(entry, 'edgeId');
+  const rLookBiome = readOwnData(entry, 'lookBiomeId');
+  if (!verified.ok || verified.value !== true) return false;
+  if (!rActor.ok || rActor.value !== actorId) return false;
+  if (!rCamp.ok || rCamp.value !== campId) return false;
+  if (!rFrom.ok || !id(rFrom.value)) return false;
+  if (fromSpeciesId !== undefined && rFrom.value !== fromSpeciesId) return false;
+  if (!rTo.ok || rTo.value !== toSpeciesId) return false;
+  if (!rVer.ok || !Number.isSafeInteger(rVer.value) || rVer.value < 1) return false;
+  if (!((rReceipt.ok && id(rReceipt.value)) || (rEdge.ok && id(rEdge.value)))) return false;
+  if (!rLookBiome.ok) return false;
+  if (rLookBiome.present && rLookBiome.value !== null) {
+    if (!id(rLookBiome.value)) return false;
+    if (Array.isArray(targetSpec?.biomes) && !targetSpec.biomes.includes(rLookBiome.value)) return false;
+  } else if (requireLookBiome && Array.isArray(targetSpec?.biomes) && targetSpec.biomes.length > 0) {
+    return false;
+  }
+  return true;
+}
+
+function validEvidenceRow(row, expectedActorId) {
+  if (!hasOnlyKeys(row, EVIDENCE_KEYS)) return false;
+  if (!id(row.id) || !id(row.kind) || row.actorId !== expectedActorId || !id(row.worldId) ||
+      row.verified !== true || !count(row.day)) return false;
+  if (row.consumed !== undefined && typeof row.consumed !== 'boolean') return false;
+  for (const field of ['dedupeKey', 'commandId', 'killId', 'sourceId', 'siteKey']) {
+    if (row[field] !== undefined && !id(row[field])) return false;
+  }
+  return true;
+}
+
+function validSelectionRow(row, actorIdSet) {
+  if (!hasOnlyKeys(row, SELECTION_KEYS)) return false;
+  return id(row.actorId) && actorIdSet.has(row.actorId) &&
+    (row.roleId === null || id(row.roleId)) &&
+    Array.isArray(row.tags) && ids(row.tags);
+}
+
+function validIdentityRow(row, c, species) {
+  if (!hasOnlyKeys(row, IDENTITY_KEYS)) return false;
+  if (!id(row.actorId) || !count(row.revision)) return false;
+  const idx = c.actors.findIndex(a => a.actorId === row.actorId);
+  if (idx < 0) return false;
+  const look = c.appearances[idx];
+  const spec = species[look.speciesId];
+  for (const field of ['form', 'regional', 'specialty']) {
+    if (row[field] !== undefined && row[field] !== null && !id(row[field])) return false;
+  }
+  if (row.lookBiomeId !== undefined && row.lookBiomeId !== null) {
+    if (!id(row.lookBiomeId)) return false;
+    if (Array.isArray(spec?.biomes) && !spec.biomes.includes(row.lookBiomeId)) return false;
+  }
+  if (row.lastPermanentChangeDay !== undefined && row.lastPermanentChangeDay !== null &&
+      !count(row.lastPermanentChangeDay)) return false;
+  if (row.usedEvidenceIds !== undefined && !ids(row.usedEvidenceIds)) return false;
+  if (row.evidence !== undefined) {
+    if (!Array.isArray(row.evidence) || row.evidence.length > MAX_EVIDENCE_PER_MEMBER) return false;
+    if (!ids(row.evidence.map(e => e?.id))) return false;
+    if (row.evidence.some(e => !validEvidenceRow(e, row.actorId))) return false;
+  }
+  if (row.residency !== undefined && row.residency !== null) {
+    if (!isValidResidency(row.residency, {
+      actorId: row.actorId, campId: c.spawn.campId, toSpeciesId: look.speciesId, targetSpec: spec,
+    })) return false;
+  }
+  if (row.naming !== undefined && row.naming !== null) {
+    if (!hasOnlyKeys(row.naming, NAMING_KEYS)) return false;
+    if (!id(row.naming.titleId) || !id(row.naming.issuerId) || !id(row.naming.source)) return false;
+    if (row.naming.edgeId !== undefined && !id(row.naming.edgeId)) return false;
+    if (row.naming.day !== undefined && !count(row.naming.day)) return false;
+  }
+  return true;
+}
+
+function indexSelections(c) {
+  const map = new Map();
+  if (!Array.isArray(c?.selections)) return map;
+  for (let i = 0; i < c.selections.length; i += 1) {
+    const row = c.selections[i];
+    if (row && id(row.actorId)) map.set(row.actorId, row);
+  }
+  return map;
+}
+
+function findIdentity(c, actorId) {
+  if (!Array.isArray(c?.identities)) return null;
+  for (let i = 0; i < c.identities.length; i += 1) {
+    if (c.identities[i].actorId === actorId) return c.identities[i];
+  }
+  return null;
+}
+
+function ensureIdentity(c, actorId) {
+  let existing = findIdentity(c, actorId);
+  if (existing) return existing;
+  if (!Array.isArray(c.identities)) c.identities = [];
+  existing = { actorId, revision: 0 };
+  c.identities.push(existing);
+  c.identities.sort(byId);
+  return existing;
+}
+
+function appendEvidenceRow(identity, row) {
+  if (!Array.isArray(identity.evidence)) identity.evidence = [];
+  const used = new Set(identity.usedEvidenceIds ?? []);
+  if (used.has(row.id)) return false;
+  for (let i = 0; i < identity.evidence.length; i += 1) {
+    const prev = identity.evidence[i];
+    if (prev.id === row.id) return false;
+    if (prev.kind !== row.kind) continue;
+    for (let f = 0; f < EVIDENCE_DEDUPE_FIELDS.length; f += 1) {
+      const field = EVIDENCE_DEDUPE_FIELDS[f];
+      if (row[field] !== undefined && prev[field] !== undefined && prev[field] === row[field]) {
+        return false;
+      }
+    }
+  }
+  if (identity.evidence.length >= MAX_EVIDENCE_PER_MEMBER) return false;
+  identity.evidence.push(row);
+  identity.evidence.sort((a, b) => compare(a.id, b.id));
+  return true;
+}
+
+function getFamilyIdForSpecies(speciesId) {
+  if (!id(speciesId)) return null;
+  if (!speciesToFamilyCache) {
+    speciesToFamilyCache = new Map();
+    for (const [familyId, row] of Object.entries(activityMatrix)) {
+      if (row && typeof row.speciesId === 'string' && !speciesToFamilyCache.has(row.speciesId)) {
+        speciesToFamilyCache.set(row.speciesId, familyId);
+      }
+    }
+  }
+  return speciesToFamilyCache.get(speciesId) ?? null;
+}
+
+function lookupMatrixEntry(spec, activity, socialRole = null) {
+  if (!id(activity)) return null;
+  const familyId = spec?.family?.id ?? getFamilyIdForSpecies(spec?.speciesId);
+  if (!familyId || !hasOwn(activityMatrix, familyId)) return null;
+  const row = activityMatrix[familyId];
+  const buckets = [row.social, row.routines, row.reactions];
+  let fallback = null;
+  for (let b = 0; b < buckets.length; b += 1) {
+    const list = buckets[b];
+    if (!Array.isArray(list)) continue;
+    for (let i = 0; i < list.length; i += 1) {
+      const item = list[i];
+      if (item.activity !== activity) continue;
+      if (socialRole !== null) {
+        if (item.trigger?.role === socialRole) return item;
+        if (!fallback && !item.trigger?.role) fallback = item;
+      } else {
+        return item;
+      }
+    }
+  }
+  return fallback;
+}
+
+function computeCuePhase(simMs, startSimMs, endSimMs) {
+  const elapsed = Math.max(0, simMs - startSimMs);
+  if (endSimMs !== null && Number.isFinite(endSimMs)) {
+    const duration = Math.max(1, endSimMs - startSimMs);
+    const edge = Math.min(CUE_ENTER_MS, duration * 0.2);
+    const exitEdge = Math.min(CUE_EXIT_MS, duration * 0.2);
+    if (elapsed < edge) return 'enter';
+    if (simMs >= endSimMs - exitEdge) return 'exit';
+    return 'hold';
+  }
+  return elapsed < CUE_ENTER_MS ? 'enter' : 'hold';
+}
 
 function isSiteSuppressed(suppressed, actorId, siteKey, gameSec) {
   const entries = suppressed.get(actorId);
@@ -186,6 +507,7 @@ function validate(data,species) {
         (c.offer.privateState.insightMet !== undefined && typeof c.offer.privateState.insightMet !== 'boolean') ||
         (c.offer.privateState.counterpartId !== undefined && !id(c.offer.privateState.counterpartId)) ||
         c.offer.privateState.actorId !== c.offer.dialogue.actorId ||
+        (c.offer.publicTell !== undefined && c.offer.publicTell !== null && !isValidPublicTell(c.offer.publicTell)) ||
         !c.actors.some(a => a.actorId === c.offer.dialogue.actorId))) throw RangeError('Invalid offer');
     if (c.lastParleyOutcome !== undefined && !validParleyOutcome(c.lastParleyOutcome)) {
       throw RangeError('Invalid parley outcome');
@@ -193,6 +515,32 @@ function validate(data,species) {
     if (c.chat && (!count(c.chat.remainingMs) || !ids(c.chat.ids) || c.chat.ids.length < 2 ||
         c.chat.ids.length > 4 || c.chat.ids.some(key => !c.actors.some(a => a.actorId === key)))) {
       throw RangeError('Invalid social group');
+    }
+    const campActorIds = new Set(c.actors.map(a => a.actorId));
+    if (c.selections !== undefined) {
+      if (!Array.isArray(c.selections) || !ids(c.selections.map(row => row?.actorId)) ||
+          c.selections.some(row => !validSelectionRow(row, campActorIds))) {
+        throw RangeError('Invalid camp selections');
+      }
+    }
+    if (c.identities !== undefined) {
+      if (!Array.isArray(c.identities) || !ids(c.identities.map(row => row?.actorId)) ||
+          c.identities.some(row => !validIdentityRow(row, c, species))) {
+        throw RangeError('Invalid camp identities');
+      }
+      const idByActor = new Map(c.identities.map(row => [row.actorId, row]));
+      for (let i = 0; i < c.actors.length; i += 1) {
+        const look = c.appearances[i];
+        const spec = species[look.speciesId];
+        if (Array.isArray(spec?.biomes) && !spec.biomes.includes(look.biomeId)) {
+          const row = idByActor.get(look.actorId);
+          if (!row?.residency || !isValidResidency(row.residency, {
+            actorId: look.actorId, campId: c.spawn.campId, toSpeciesId: look.speciesId, targetSpec: spec,
+          })) {
+            throw RangeError('Missing residency proof');
+          }
+        }
+      }
     }
   }
 }
@@ -216,6 +564,17 @@ function readSave(save,species) {
         if (Array.isArray(sorted) && sorted.length) r.known = sorted;
         else delete r.known;
       }
+    }
+    if (Array.isArray(c.selections)) {
+      for (const row of c.selections) row.tags.sort(compare);
+      c.selections.sort(byId);
+    }
+    if (Array.isArray(c.identities)) {
+      for (const row of c.identities) {
+        if (Array.isArray(row.usedEvidenceIds)) row.usedEvidenceIds.sort(compare);
+        if (Array.isArray(row.evidence)) row.evidence.sort((a, b) => compare(a.id, b.id));
+      }
+      c.identities.sort(byId);
     }
   }
   return data;
@@ -241,14 +600,26 @@ function createCamp(spawn, roster, roll) {
   const site = structuredClone(spawn);
   site.anchors.sort((a, b) => compare(a.id, b.id));
   site.allowedTiers.sort((a, b) => a - b);
+  const selections = roster.selections !== undefined ? structuredClone(roster.selections) : undefined;
+  const identities = roster.identities !== undefined ? structuredClone(roster.identities) : undefined;
+  if (Array.isArray(selections)) {
+    for (const row of selections) if (Array.isArray(row?.tags)) row.tags.sort(compare);
+    selections.sort((a, b) => compare(String(a?.actorId ?? ''), String(b?.actorId ?? '')));
+  }
+  if (Array.isArray(identities)) {
+    identities.sort((a, b) => compare(String(a?.actorId ?? ''), String(b?.actorId ?? '')));
+  }
   return canonical({
     spawn: site, actors, appearances, records, lastDay: roster.lastDay ?? null,
     phase: null, intervalSequence: -1, elapsed: 0, coarseMs: 0, now: 0, events: [], taken: [],
     horn: null, alarmed: false, offer: null, chat: null, cooldown: 0, passageUntil: null,
+    ...(selections !== undefined && (!Array.isArray(selections) || selections.length > 0) ? { selections } : {}),
+    ...(identities !== undefined && (!Array.isArray(identities) || identities.length > 0) ? { identities } : {}),
   });
 }
 
 function members(c,species) {
+  const selMap = indexSelections(c);
   return c.actors.flatMap((actor, i) => {
     if (!actor.alive) return [];
     const look = c.appearances[i], record = c.records[i], spec = species[look.speciesId];
@@ -256,7 +627,7 @@ function members(c,species) {
     const brain = { ...actor, int, fearless: spec.fearless, weaponClasses: spec.weaponClasses,
       canParley: spec.canParley === true, tier: look.tier,
       cunning: record.cunning ?? actor.cunning ?? (look.tier >= 3 ? 0.65 : 0) };
-    return [{ actor: brain, record, spec, look }];
+    return [{ actor: brain, record, spec, look, selection: selMap.get(actor.actorId) ?? null }];
   });
 }
 
@@ -269,7 +640,7 @@ function watchFor(living, date) {
   return watch;
 }
 
-function advanceWorld(camp, frame, loadouts, species, replay) {
+function advanceWorld(camp, frame, loadouts, species, replay, onDayCross = null) {
   let c = camp;
   const interval = frame.interval;
   const dates = [];
@@ -286,7 +657,10 @@ function advanceWorld(camp, frame, loadouts, species, replay) {
     if (c.lastDay === null) c.lastDay = date.day;
     if (date.day < c.lastDay) continue;
     if (date.day > c.lastDay) {
-      c = promoteSurvivors(c, { nextDay: date.day }, { loadouts, species }).camp;
+      c = typeof onDayCross === 'function'
+        ? onDayCross(c, date)
+        : promoteSurvivors(c, { nextDay: date.day }, { loadouts, species }).camp;
+      if (!c) return { camp: null, changed: true };
       changed = true;
     }
     if (changed || date.phase !== c.phase) {
@@ -529,7 +903,7 @@ function applyKnownUpdates(c, updates, observedAt) {
   return matched;
 }
 
-function projectEvent(c, event, worldId = 'local', species = SPECIES) {
+function projectEvent(c, event, worldId = 'local', species = SPECIES, evolutionEnabled = false) {
   const { type, payload: p, actorId } = event;
   if (c.events.includes(event.eventId)) return;
   if (id(event.worldId) && event.worldId !== worldId) return;
@@ -565,9 +939,49 @@ function projectEvent(c, event, worldId = 'local', species = SPECIES) {
   const index = c.actors.findIndex(a => a.actorId === (p.targetId ?? p.actorId ?? actorId));
   if (p.campId ? p.campId !== c.spawn.campId : index < 0) return;
   if (type === 'camp.defended') {
-    for (const [i, a] of c.actors.entries()) {
-      if (a.alive && [1, 2].includes(c.appearances[i].tier) &&
-          (!p.survivorIds || p.survivorIds.includes(a.actorId))) c.records[i].survivalWins++;
+    if (!evolutionEnabled) {
+      for (const [i, a] of c.actors.entries()) {
+        if (a.alive && [1, 2].includes(c.appearances[i].tier) &&
+            (!p.survivorIds || p.survivorIds.includes(a.actorId))) c.records[i].survivalWins++;
+      }
+    } else {
+      const epochToken = count(p.epoch) ? String(p.epoch) : (id(p.epoch) ? p.epoch.trim() : null);
+      const dedupeKey = epochToken !== null
+        ? `defended/${epochToken}/${c.spawn.campId}`
+        : (id(p.dedupeKey) && p.dedupeKey.startsWith('defended/')
+          ? p.dedupeKey.trim()
+          : (event.eventId.startsWith('defended/') && event.eventId.endsWith('/' + c.spawn.campId)
+            ? event.eventId
+            : null));
+      const factionOk = p.faction === undefined || c.spawn.faction === undefined || p.faction === c.spawn.faction;
+      const verified = p.verified !== false && dedupeKey !== null && factionOk && Array.isArray(p.survivorIds);
+      const participants = Array.isArray(p.participantIds) ? new Set(p.participantIds) : null;
+      const evDay = count(p.day) ? p.day : (count(event.day) ? event.day : (c.lastDay ?? Math.floor(eventGameSec / SECONDS_PER_DAY)));
+      for (const [i, a] of c.actors.entries()) {
+        if (!a.alive) continue;
+        if (p.survivorIds && !p.survivorIds.includes(a.actorId)) continue;
+        if (participants && !participants.has(a.actorId)) continue;
+        let duplicate = false;
+        if (verified) {
+          const ident = ensureIdentity(c, a.actorId);
+          const row = {
+            id: `ev:defend:${dedupeKey}:${a.actorId}`,
+            kind: 'camp.defended',
+            actorId: a.actorId,
+            worldId,
+            verified: true,
+            day: evDay,
+            dedupeKey,
+            ...(id(p.commandId) ? { commandId: p.commandId.trim() } : {}),
+            ...(id(p.killId) ? { killId: p.killId.trim() } : {}),
+            ...(id(p.sourceId) ? { sourceId: p.sourceId.trim() } : {}),
+          };
+          if (!appendEvidenceRow(ident, row)) duplicate = true;
+        }
+        if ([1, 2].includes(c.appearances[i].tier) && !duplicate && p.verified !== false && factionOk) {
+          c.records[i].survivalWins++;
+        }
+      }
     }
   } else if (type === 'camp.truce' || type === 'camp.surrender') {
     c.passageUntil = p.untilDay ?? (c.lastDay ?? 0) + 1;
@@ -666,33 +1080,86 @@ function anchorsFor(member, anchors, reachable) {
     .sort((a, b) => distance(pos, a.pos) - distance(pos, b.pos) || compare(a.id, b.id));
 }
 
-function schedule(c, living, watch, frame, reachable) {
-  const seats = new Map();
-  // Give the watch first use of lookouts. Resolve all other ties by actor ID.
-  const ordered = [...living].sort((a, b) => Number(watch.has(b.actor.actorId)) - Number(watch.has(a.actor.actorId)));
-  for (const m of ordered) {
-    const { actor, record, spec } = m;
-    record.anchorId = null;
-    if (record.memory.state !== 'ROUTINE' || record.itemId || m.foodIntent || m.hazard || m.directive || c.offer) continue;
-    const anchors = anchorsFor(m, c.spawn.anchors, reachable).filter(a => (seats.get(a.id) ?? 0) < a.slots);
-    m.schedule = scheduleAt(spec, frame, watch.has(actor.actorId) ? 'sentry' : actor.role, anchors);
-    m.anchor = anchors.find(a => a.id === m.schedule.anchorId);
-    if (m.anchor) {
-      record.anchorId = m.anchor.id;
-      const seat = seats.get(m.anchor.id) ?? 0;
-      seats.set(m.anchor.id, seat + 1);
-      if (m.anchor.slots > 1) {
-        const a = Math.PI*2*seat/m.anchor.slots;
-        const pos = point(m.anchor.pos);
-        pos.x += 1.6*Math.cos(a);
-        pos.z += 1.6*Math.sin(a);
-        m.anchor = {...m.anchor,pos};
-      }
-    }
+function assignSeat(m, anchor, seats) {
+  m.record.anchorId = anchor.id;
+  const seat = seats.get(anchor.id) ?? 0;
+  seats.set(anchor.id, seat + 1);
+  if (anchor.slots > 1) {
+    const a = Math.PI * 2 * seat / anchor.slots;
+    const pos = point(anchor.pos);
+    pos.x += 1.6 * Math.cos(a);
+    pos.z += 1.6 * Math.sin(a);
+    m.anchor = { ...anchor, pos };
+  } else {
+    m.anchor = anchor;
   }
 }
 
-function socialize(c, living, frame, roll) {
+function schedule(c, living, watch, frame, reachable) {
+  const seats = new Map();
+  const commandIds = new Set(c.spawn.anchors.filter(a => a.active !== false && a.kind === 'command').map(a => a.id));
+  const assigned = new Set();
+  for (const m of living) {
+    if (m.selection && m.directive?.kind === 'dispatch' && m.directive.anchorId && commandIds.has(m.directive.anchorId)) {
+      const cmd = c.spawn.anchors.find(a => a.id === m.directive.anchorId && a.active !== false);
+      if (cmd && (seats.get(cmd.id) ?? 0) < cmd.slots) {
+        m.record.anchorId = cmd.id;
+        seats.set(cmd.id, (seats.get(cmd.id) ?? 0) + 1);
+        assigned.add(m.actor.actorId);
+        continue;
+      }
+    }
+    m.record.anchorId = null;
+  }
+  const canSchedule = m => m.record.memory.state === 'ROUTINE' && !m.record.itemId &&
+    !m.foodIntent && !m.hazard && !m.directive && !c.offer;
+  // Give the watch first use of lookouts. Resolve all other ties by actor ID.
+  const ordered = [...living].sort((a, b) => Number(watch.has(b.actor.actorId)) - Number(watch.has(a.actor.actorId)));
+  for (const m of ordered) {
+    if (!watch.has(m.actor.actorId) || !canSchedule(m) || assigned.has(m.actor.actorId)) continue;
+    const anchors = anchorsFor(m, c.spawn.anchors, reachable).filter(a => (seats.get(a.id) ?? 0) < a.slots);
+    m.schedule = scheduleAt(m.spec, frame, 'sentry', anchors);
+    const anchor = anchors.find(a => a.id === m.schedule.anchorId);
+    if (anchor) assignSeat(m, anchor, seats);
+    assigned.add(m.actor.actorId);
+  }
+  // Arbitrate the camp-wide command seat for awake, off-watch commanders before general posts.
+  const commanders = living
+    .filter(m => !assigned.has(m.actor.actorId) && !watch.has(m.actor.actorId) &&
+      canSchedule(m) && m.selection?.tags.includes('commander'))
+    .sort((a, b) => b.look.tier - a.look.tier || byId(a.actor, b.actor));
+  for (const m of commanders) {
+    const anchors = anchorsFor(m, c.spawn.anchors, reachable).filter(a => (seats.get(a.id) ?? 0) < a.slots);
+    const base = scheduleAt(m.spec, frame, m.actor.role, anchors);
+    if (['sleep', 'shelter', 'dormant'].includes(base.activity)) continue;
+    const cmd = anchors.find(a => a.kind === 'command');
+    if (cmd && m.actor.availableActions.includes('idle')) {
+      m.schedule = { activity: 'command', clip: 'idle', anchorId: cmd.id };
+      assignSeat(m, cmd, seats);
+      assigned.add(m.actor.actorId);
+    }
+  }
+  for (const m of ordered) {
+    if (assigned.has(m.actor.actorId) || !canSchedule(m)) continue;
+    const { actor, spec } = m;
+    const anchors = anchorsFor(m, c.spawn.anchors, reachable).filter(a => (seats.get(a.id) ?? 0) < a.slots);
+    m.schedule = scheduleAt(spec, frame, actor.role, anchors);
+    if (m.selection && m.selection.roleId && m.selection.roleId !== 'none' &&
+        !['sleep', 'shelter', 'dormant'].includes(m.schedule.activity)) {
+      const seatKind = ROLE_SEATS[m.selection.roleId];
+      const post = seatKind && anchors.find(a => a.kind === seatKind);
+      if (post && actor.availableActions.includes('idle')) {
+        m.schedule = { activity: m.selection.roleId, clip: 'idle', anchorId: post.id };
+        assignSeat(m, post, seats);
+        continue;
+      }
+    }
+    const anchor = anchors.find(a => a.id === m.schedule.anchorId);
+    if (anchor) assignSeat(m, anchor, seats);
+  }
+}
+
+function socialize(c, living, frame, roll, cuesEnabled = false) {
   const eligible = living.filter(m => m.schedule?.activity === 'chat' && m.anchor?.kind === 'fire' &&
     m.record.memory.suspicion < 20);
   if (c.chat && (!c.chat.remainingMs || c.chat.ids.some(key =>
@@ -711,7 +1178,9 @@ function socialize(c, living, frame, roll) {
     }
   }
   for (const m of eligible) {
-    if (c.chat?.ids[0] === m.actor.actorId) m.schedule.clip = 'roar';
+    if (c.chat?.ids[0] !== m.actor.actorId) continue;
+    if (!cuesEnabled) m.schedule.clip = 'roar';
+    else if (m.schedule.clip === 'roar') m.schedule.clip = 'idle';
   }
 }
 
@@ -802,12 +1271,17 @@ function coordinateDirectives(task, reachable, worldId, dFrame, effectivePort, f
     return m.boldness;
   };
   const usedAnchors = new Set();
+  const commandIds = new Set(c.spawn.anchors.filter(a => a.active !== false && a.kind === 'command').map(a => a.id));
   const leaders = alerted
-    .filter(m =>
-      m.spec.canSignal && m.spec.family?.social !== 'solitary' &&
-      !m.actor.silenced && !m.actor.brokenParts.includes('throat') &&
-      (m.look.tier >= 3 || m.actor.int >= 10),
-    )
+    .filter(m => {
+      if (!m.spec.canSignal || m.spec.family?.social === 'solitary' ||
+          m.actor.silenced || m.actor.brokenParts.includes('throat')) return false;
+      if (m.selection) {
+        return m.selection.tags.includes('commander') && !watch.has(m.actor.actorId) &&
+          m.record.anchorId !== null && commandIds.has(m.record.anchorId);
+      }
+      return m.look.tier >= 3 || m.actor.int >= 10;
+    })
     .sort((a, b) => b.look.tier - a.look.tier || b.actor.int - a.actor.int || byId(a.actor, b.actor));
 
   if (leaders.length && living.length >= 2) {
@@ -1050,24 +1524,34 @@ function observeMember(m, sight, observe, elapsed, safe, allowSight, frameGameSe
 
 function buildParleyEvidence(c, living, speaker) {
   const evidence = [];
-  if (c.spawn.anchors.some(a => a.active !== false && ['route', 'flank', 'cover', 'escape'].includes(a.kind))) {
-    evidence.push({ kind: 'side_route' });
+  const routes = c.spawn.anchors
+    .filter(a => a.active !== false && ['route', 'flank', 'cover', 'escape'].includes(a.kind))
+    .sort((a, b) => compare(a.id, b.id));
+  if (routes.length) {
+    const pubRoute = routes.find(isPublicAnchor);
+    if (pubRoute) evidence.push({ kind: 'side_route', anchorId: pubRoute.id, isPublic: true });
+    else evidence.push({ kind: 'side_route', isPublic: false });
   }
-  if (living.some(other => other.actor.actorId !== speaker.actorId &&
-      distance(other.actor.pos, speaker.pos) <= 20 && !other.hazard)) {
-    evidence.push({ kind: 'flanking_ally' });
+  const nearby = living
+    .filter(other => other.actor.actorId !== speaker.actorId &&
+      distance(other.actor.pos, speaker.pos) <= 20 && !other.hazard)
+    .sort((a, b) => byId(a.actor, b.actor));
+  if (nearby.length) {
+    const pubAlly = nearby.find(isPublicAlly);
+    if (pubAlly) evidence.push({ kind: 'flanking_ally', targetId: pubAlly.actor.actorId, isPublic: true });
+    else evidence.push({ kind: 'flanking_ally', isPublic: false });
   }
   if (speaker.equippedIds.length > 0) {
-    evidence.push({ kind: 'weapon_drawn' });
+    evidence.push({ kind: 'weapon_drawn', isPublic: true });
   }
   if (c.horn || living.some(other => other.actor.actorId !== speaker.actorId &&
       other.spec.canSignal && !other.actor.silenced && !other.actor.brokenParts.includes('throat'))) {
-    evidence.push({ kind: 'horn_ready' });
+    evidence.push({ kind: 'horn_ready', isPublic: Boolean(c.horn) });
   }
   return evidence;
 }
 
-function coordinate(task, frame, roll) {
+function coordinate(task, frame, roll, cuesEnabled = false) {
   const { c, living, watch } = task;
   const ratio = 1 - living.length / Math.max(1, c.actors.length);
   task.casualties = ratio;
@@ -1098,7 +1582,8 @@ function coordinate(task, frame, roll) {
       sceneEvidence: buildParleyEvidence(c, living, actor),
     });
     if (offer) {
-      c.offer = { ...offer, remainingMs: 8000 };
+      const { publicTell, ...rest } = offer;
+      c.offer = { ...rest, ...(cuesEnabled && publicTell ? { publicTell } : {}), remainingMs: 8000 };
       c.horn = null;
       record.offeredFor = [...new Set([...record.offeredFor, ...reasons])].sort();
       return;
@@ -1117,11 +1602,234 @@ function away(pos, threat) {
   return { x: pos.x + (length ? dx / length : 1) * 6, y: pos.y, z: pos.z + (length ? dz / length : 0) * 6 };
 }
 
-function decide(task, frame, ready, reachable, output, worldId, roll, forage, queried, frameGameSec, effectivePort, chooseIntentPort) {
+function resolveVerifiedPublicTell(c, living, offer) {
+  const tell = offer?.publicTell;
+  if (!isValidPublicTell(tell) || tell.isPublic !== true || !GLANCE_TELL_KINDS.has(tell.kind)) return null;
+  const anchorId = tell.anchorId && c.spawn.anchors.some(a => a.id === tell.anchorId && isPublicAnchor(a))
+    ? tell.anchorId : null;
+  const targetId = tell.targetId && living.some(x => x.actor.actorId === tell.targetId && isPublicAlly(x))
+    ? tell.targetId : null;
+  if (!anchorId && !targetId) return null;
+  return { kind: tell.kind, isPublic: true, anchorId, targetId };
+}
+
+function attachDecisionCue(decision, m, c, livingSet, activeAnchors, frame, verifiedTell, beats, cueCtx) {
+  const { actor, record, spec } = m;
+  const { actorId } = actor;
+  const campId = c.spawn.campId;
+  const visibleIds = new Set((m.visibleActors ?? []).map(v => v.actorId));
+  const verifiedAnchor = aid => (id(aid) && activeAnchors.has(aid) ? aid : null);
+  const visibleTarget = tid => (id(tid) && (visibleIds.has(tid) || livingSet.has(tid)) ? tid : null);
+  if (decision.clip === 'death') return;
+
+  let activity = decision.activity ?? null;
+  let specCue = null;
+
+  if (c.offer?.dialogue.actorId === actorId && decision.kind === 'talk') {
+    const offerBeat = beats.offer;
+    const endSimMs = frame.simMs + c.offer.remainingMs;
+    if (verifiedTell) {
+      activity = 'parley_tell';
+      specCue = {
+        sourceId: `parley:${campId}:${offerBeat}`,
+        endSimMs,
+        anchorId: verifiedTell.anchorId,
+        targetId: verifiedTell.targetId,
+        primitive: 'glance',
+        isPublic: true,
+        publicEvidence: true,
+        tellKind: verifiedTell.kind,
+      };
+    } else {
+      activity = 'parley';
+      const cp = c.offer.privateState?.counterpartId;
+      const cpVisible = id(cp) && (visibleIds.has(cp) || (record.memory.state === 'COMBAT' && record.memory.targetId === cp))
+        ? cp : null;
+      specCue = {
+        sourceId: `parley:${campId}:${offerBeat}`,
+        endSimMs,
+        anchorId: verifiedAnchor(m.anchor?.id),
+        targetId: cpVisible,
+        primitive: 'parley',
+      };
+    }
+  } else if (c.horn?.actorId === actorId && decision.kind === 'signal') {
+    activity = 'horn';
+    const seenThreat = id(record.memory.targetId) && visibleIds.has(record.memory.targetId) ? record.memory.targetId : null;
+    specCue = {
+      sourceId: `horn:${campId}:${beats.horn}`,
+      endSimMs: frame.simMs + c.horn.remainingMs,
+      anchorId: verifiedAnchor(m.anchor?.id),
+      targetId: seenThreat,
+      primitive: 'horn',
+    };
+  } else if (m.directive) {
+    const dir = m.directive;
+    if (dir.kind === 'dispatch') {
+      activity = 'dispatch';
+      specCue = {
+        sourceId: `dispatch:${campId}:${actorId}:${dir.targetActorId ?? 'camp'}`,
+        endSimMs: null,
+        anchorId: verifiedAnchor(dir.anchorId),
+        targetId: visibleTarget(dir.targetActorId),
+        primitive: 'signal',
+      };
+    } else if (dir.kind === 'guard_retreat') {
+      activity = 'guard_retreat';
+      specCue = {
+        sourceId: `directive:guard_retreat:${campId}:${actorId}`,
+        endSimMs: null,
+        anchorId: verifiedAnchor(dir.anchorId),
+        targetId: visibleTarget(dir.sourceActorId),
+        primitive: 'glance',
+      };
+    } else if (dir.kind === 'investigate_sound' || dir.kind === 'investigate_track') {
+      activity = dir.kind;
+      const entry = lookupMatrixEntry(spec, activity);
+      const stamp = dir.kind === 'investigate_track' ? (record.memory.lastTrackMs ?? 0) : (record.memory.lastHeardMs ?? 0);
+      specCue = {
+        sourceId: `directive:${dir.kind}:${campId}:${actorId}:${stamp}`,
+        endSimMs: null,
+        anchorId: null,
+        targetId: null,
+        primitive: entry?.primitive ?? (dir.kind === 'investigate_track' ? 'sniff' : 'glance'),
+      };
+    } else if (dir.kind === 'hold_watch') {
+      activity = 'guard';
+      const entry = lookupMatrixEntry(spec, 'guard');
+      specCue = {
+        sourceId: `directive:hold_watch:${campId}:${actorId}:${dir.anchorId ?? 'post'}`,
+        endSimMs: null,
+        anchorId: verifiedAnchor(dir.anchorId),
+        targetId: null,
+        primitive: entry?.primitive ?? 'scan',
+      };
+    } else if (dir.kind === 'regroup') {
+      activity = 'regroup';
+    }
+  } else if (m.foodIntent && id(decision.activity) && hasOwn(FOOD_CUE_PRIMITIVES, decision.activity)) {
+    activity = decision.activity;
+    const item = m.foodIntent.item;
+    const peer = activity === 'offer_share'
+      ? (visibleTarget(item.partnerId) ?? visibleTarget(item.ownerId) ?? (m.visibleActors?.find(v => v.kind === 'ally')?.actorId ?? null))
+      : (visibleTarget(m.foodIntent.holderId) ?? visibleTarget(item.ownerId));
+    const entry = lookupMatrixEntry(spec, activity);
+    specCue = {
+      sourceId: `food:${activity}:${campId}:${actorId}:${item.id}`,
+      endSimMs: null,
+      anchorId: verifiedAnchor(item.id),
+      targetId: peer,
+      primitive: entry?.primitive ?? FOOD_CUE_PRIMITIVES[activity],
+    };
+  } else if (c.chat && c.chat.ids.includes(actorId) && m.schedule?.activity === 'chat') {
+    const isSpeaker = c.chat.ids[0] === actorId;
+    const socialRole = isSpeaker ? 'speaker' : 'listener';
+    const peerId = isSpeaker
+      ? (c.chat.ids.find(key => key !== actorId && livingSet.has(key)) ?? null)
+      : (livingSet.has(c.chat.ids[0]) ? c.chat.ids[0] : null);
+    activity = 'chat';
+    if (decision.clip === 'roar') decision.clip = actor.availableActions.includes('idle') ? 'idle' : null;
+    if (peerId) {
+      const entry = lookupMatrixEntry(spec, 'chat', socialRole);
+      specCue = {
+        sourceId: `chat:${campId}:${beats.chat}`,
+        endSimMs: frame.simMs + c.chat.remainingMs,
+        anchorId: verifiedAnchor(c.chat.fire),
+        targetId: peerId,
+        primitive: entry?.primitive ?? (isSpeaker ? 'speak' : 'nod'),
+        socialRole,
+      };
+    }
+  } else if (c.offer && actorId !== c.offer.dialogue.actorId && decision.kind === 'idle') {
+    activity = 'hold';
+    specCue = {
+      sourceId: `hold:${campId}:${actorId}:${beats.offer}`,
+      endSimMs: frame.simMs + c.offer.remainingMs,
+      anchorId: null,
+      targetId: visibleTarget(c.offer.dialogue.actorId),
+      primitive: 'look',
+    };
+  } else if (m.item && decision.kind === 'interact') {
+    activity = m.item.kind === 'food' ? 'feed' : 'scavenge';
+    const entry = lookupMatrixEntry(spec, activity);
+    const aid = verifiedAnchor(m.item.id);
+    const prim = (entry?.anchor?.contact && !aid)
+      ? (entry.fallback?.primitive ?? null)
+      : (entry?.primitive ?? (activity === 'feed' ? 'chew' : 'check'));
+    if (prim) {
+      specCue = {
+        sourceId: `item:${activity}:${campId}:${actorId}:${m.item.id}`,
+        endSimMs: null,
+        anchorId: aid,
+        targetId: null,
+        primitive: prim,
+      };
+    }
+  } else if (m.schedule?.activity) {
+    if (m.schedule.activity === 'chat') {
+      activity = 'idle';
+    } else {
+      activity = m.schedule.activity;
+      const entry = lookupMatrixEntry(spec, activity);
+      const aid = verifiedAnchor(m.anchor?.id);
+      if (entry) {
+        const prim = (entry.anchor?.contact && !aid) ? (entry.fallback?.primitive ?? null) : entry.primitive;
+        if (prim) {
+          specCue = {
+            sourceId: `routine:${activity}:${campId}:${actorId}:${aid ?? 'none'}`,
+            endSimMs: null,
+            anchorId: aid,
+            targetId: null,
+            primitive: prim,
+          };
+        }
+      } else if (activity === 'command' && aid) {
+        specCue = {
+          sourceId: `command:${campId}:${actorId}:${aid}`,
+          endSimMs: null,
+          anchorId: aid,
+          targetId: null,
+          primitive: 'signal',
+        };
+      }
+    }
+  }
+
+  if (activity) decision.activity = activity;
+  if (!specCue) return;
+  const dedupeKey = JSON.stringify([actorId, specCue.sourceId]);
+  if (cueCtx.seenTick.has(dedupeKey)) return;
+  cueCtx.seenTick.add(dedupeKey);
+  const startKey = JSON.stringify([campId, actorId, specCue.sourceId]);
+  if (!cueCtx.starts.has(startKey)) cueCtx.starts.set(startKey, frame.simMs);
+  const startSimMs = cueCtx.starts.get(startKey);
+  cueCtx.activeKeys.add(startKey);
+  const phase = computeCuePhase(frame.simMs, startSimMs, specCue.endSimMs);
+  decision.cue = Object.freeze({
+    sourceId: specCue.sourceId,
+    startSimMs,
+    endSimMs: specCue.endSimMs,
+    anchorId: specCue.anchorId,
+    targetId: specCue.targetId,
+    phase,
+    ...(specCue.primitive ? { primitive: specCue.primitive } : {}),
+    ...(specCue.socialRole ? { socialRole: specCue.socialRole } : {}),
+    ...(specCue.isPublic === true ? { isPublic: true, publicEvidence: true } : {}),
+    ...(specCue.tellKind ? { tellKind: specCue.tellKind } : {}),
+  });
+}
+
+function decide(task, frame, ready, reachable, output, worldId, roll, forage, queried, frameGameSec, effectivePort, chooseIntentPort, cueCtx = null) {
   const { c, living, casualties, hz } = task;
   const home = c.spawn.center;
   const dFrame = toDecisionFrame(frame);
-  const roles = assignRoles(living.map(m => m.actor), c.spawn.anchors);
+  const selMap = Array.isArray(c.selections) && c.selections.length ? indexSelections(c) : null;
+  const roles = assignRoles(living.map(m => m.actor), c.spawn.anchors, selMap);
+  const emitCues = Boolean(cueCtx);
+  const livingSet = emitCues ? new Set(living.map(m => m.actor.actorId)) : null;
+  const activeAnchors = emitCues ? new Map(c.spawn.anchors.filter(a => a.active !== false).map(a => [a.id, a])) : null;
+  const verifiedTell = emitCues && c.offer ? resolveVerifiedPublicTell(c, living, c.offer) : null;
+  const beats = emitCues ? cueCtx.beatsForCamp(c.spawn.campId) : null;
   for (const m of living) {
     const { actor, record, look, spec } = m;
     const { actorId, pos } = actor;
@@ -1188,10 +1896,13 @@ function decide(task, frame, ready, reachable, output, worldId, roll, forage, qu
         signalling: c.horn?.actorId === actorId, parleyManaged: true, hold: !!c.offer, dialogue,
         directive: m.directive ?? null,
         anchor: m.anchor, schedule: m.schedule,
+        ...(m.selection ? { selection: m.selection } : {}),
+        ...(emitCues ? { emitCues: true, ...(dialogue && verifiedTell ? { publicTell: verifiedTell } : {}) } : {}),
         ...(typeof chooseIntentPort === 'function' ? { chooseIntent: chooseIntentPort } : {}),
         ...policyCtx,
       });
     }
+    if (emitCues) attachDecisionCue(decision, m, c, livingSet, activeAnchors, frame, dialogue ? verifiedTell : null, beats, cueCtx);
     if (target && !c.offer) decision.engaged = true;
     output.decisions.push(decision);
     output.appearances.push(publicLook(look));
@@ -1250,10 +1961,39 @@ export class CampSimulation {
   #effective;
   #sightProbe;
   #chooseIntent;
+  #rolePolicy;
+  #rolesEnabled;
+  #capabilitiesFor;
+  #verifyLoadout;
+  #groupPermit;
+  #evolutionRules;
+  #onDayBoundary;
+  #evolutionEnabled;
+  #cuesEnabled;
   #forageBatch = { candidates: [], cleared: [] };
   #forageSuppressed = new Map();
+  #epoch = 0;
+  #mountGenerations = new Map();
+  #activeLocks = new Map();
+  #cueStarts = new Map();
+  #beatSeq = 0;
+  #chatBeats = new Map();
+  #offerBeats = new Map();
+  #hornBeats = new Map();
 
-  constructor({ roll, duties, species = SPECIES, observe = () => [], reachable = () => true, ready = () => false, loadouts = () => [], worldId = 'local', effective = null, sightProbe = null, chooseIntent: chooseIntentPort = null }) {
+  constructor({
+    roll, duties, species = SPECIES, observe = () => [], reachable = () => true, ready = () => false,
+    loadouts = () => [], worldId = 'local', effective = null, sightProbe = null,
+    chooseIntent: chooseIntentPort = null,
+    rolePolicy = null, capabilitiesFor = null, verifyLoadout = null, groupPermit = undefined,
+    evolutionRules = null, onDayBoundary = null, cues = false, motion = false, growth = null,
+  }) {
+    if (rolePolicy !== null && (typeof rolePolicy !== 'object' || typeof rolePolicy.resolve !== 'function')) {
+      throw TypeError('Invalid rolePolicy');
+    }
+    if (evolutionRules !== null && (typeof evolutionRules !== 'object' || typeof evolutionRules.evaluate !== 'function')) {
+      throw TypeError('Invalid evolutionRules');
+    }
     this.#species = species;
     this.#duties = duties;
     this.#roll = roll;
@@ -1265,6 +2005,715 @@ export class CampSimulation {
     this.#effective = typeof effective === 'function' ? effective : null;
     this.#sightProbe = typeof sightProbe === 'function' ? sightProbe : null;
     this.#chooseIntent = typeof chooseIntentPort === 'function' ? chooseIntentPort : null;
+    this.#rolePolicy = rolePolicy;
+    this.#rolesEnabled = Boolean(rolePolicy && growth?.roles !== false);
+    this.#capabilitiesFor = typeof capabilitiesFor === 'function' ? capabilitiesFor : null;
+    this.#verifyLoadout = typeof verifyLoadout === 'function' ? verifyLoadout : null;
+    this.#groupPermit = typeof groupPermit === 'boolean' ? groupPermit : undefined;
+    this.#evolutionRules = evolutionRules;
+    this.#onDayBoundary = typeof onDayBoundary === 'function' ? onDayBoundary : null;
+    this.#evolutionEnabled = Boolean(
+      (evolutionRules || this.#onDayBoundary || growth?.evolution === true) && growth?.evolution !== false,
+    );
+    this.#cuesEnabled = Boolean(cues === true || motion === true || growth?.motion === true);
+  }
+
+  #clearRuntime() {
+    this.#activeLocks.clear();
+    this.#cueStarts.clear();
+    this.#chatBeats.clear();
+    this.#offerBeats.clear();
+    this.#hornBeats.clear();
+  }
+
+  #clearCampRuntime(campId) {
+    const campPrefix = '[' + JSON.stringify(campId) + ',';
+    for (const key of [...this.#activeLocks.keys()]) {
+      if (key.startsWith(campPrefix)) this.#activeLocks.delete(key);
+    }
+    for (const key of [...this.#cueStarts.keys()]) {
+      if (key.startsWith(campPrefix)) this.#cueStarts.delete(key);
+    }
+    this.#chatBeats.delete(campId);
+    this.#offerBeats.delete(campId);
+    this.#hornBeats.delete(campId);
+  }
+
+  #clearActorCues(campId, actorId) {
+    const prefix = '[' + JSON.stringify(campId) + ',' + JSON.stringify(actorId) + ',';
+    for (const key of [...this.#cueStarts.keys()]) {
+      if (key.startsWith(prefix)) this.#cueStarts.delete(key);
+    }
+  }
+
+  #purgeBeatSource(campId, prefix) {
+    const campPrefix = '[' + JSON.stringify(campId) + ',';
+    const needle = JSON.stringify(prefix);
+    for (const key of [...this.#cueStarts.keys()]) {
+      if (key.startsWith(campPrefix) && key.endsWith(',' + needle + ']')) this.#cueStarts.delete(key);
+    }
+  }
+
+  #syncBeat(map, kind, campId, sig, endSimMs) {
+    const prev = map.get(campId);
+    if (sig === null || endSimMs === null) {
+      if (prev) {
+        map.delete(campId);
+        this.#purgeBeatSource(campId, `${kind}:${campId}:${prev.seq}`);
+      }
+      return null;
+    }
+    if (prev && prev.sig === sig && Math.abs(prev.endSimMs - endSimMs) <= 1) {
+      return prev.seq;
+    }
+    if (prev) this.#purgeBeatSource(campId, `${kind}:${campId}:${prev.seq}`);
+    this.#beatSeq += 1;
+    map.set(campId, { seq: this.#beatSeq, sig, endSimMs });
+    return this.#beatSeq;
+  }
+
+  #syncCampBeats(c, simMs) {
+    const campId = c.spawn.campId;
+    const chat = this.#syncBeat(
+      this.#chatBeats, 'chat', campId,
+      c.chat ? JSON.stringify([c.chat.fire, c.chat.ids[0]]) : null,
+      c.chat ? simMs + c.chat.remainingMs : null,
+    );
+    const offer = this.#syncBeat(
+      this.#offerBeats, 'parley', campId,
+      c.offer ? c.offer.dialogue.actorId : null,
+      c.offer ? simMs + c.offer.remainingMs : null,
+    );
+    const horn = this.#syncBeat(
+      this.#hornBeats, 'horn', campId,
+      c.horn ? c.horn.actorId : null,
+      c.horn ? simMs + c.horn.remainingMs : null,
+    );
+    return { chat, offer, horn };
+  }
+
+  #hasActiveLock(campId, actorId) {
+    return this.#activeLocks.has(JSON.stringify([campId, actorId]));
+  }
+
+  #readMemberInternal(c, i) {
+    const a = c.actors[i], r = c.records[i], look = c.appearances[i];
+    const spec = this.#species[look.speciesId] ?? null;
+    const ident = findIdentity(c, a.actorId);
+    const sel = indexSelections(c).get(a.actorId) ?? null;
+    const usedIds = Array.isArray(ident?.usedEvidenceIds) ? [...ident.usedEvidenceIds].sort(compare) : [];
+    const usedSet = new Set(usedIds);
+    const availableEvidence = Array.isArray(ident?.evidence)
+      ? ident.evidence.filter(e => e.consumed !== true && !usedSet.has(e.id)).map(e => structuredClone(e))
+      : [];
+    const domainId = Number.isSafeInteger(a.domainId)
+      ? a.domainId : (Number.isSafeInteger(c.spawn.domainId) ? c.spawn.domainId : null);
+    const floorId = Number.isSafeInteger(a.floorId)
+      ? a.floorId : (Number.isSafeInteger(c.spawn.floorId) ? c.spawn.floorId : null);
+    return deepFreeze({
+      worldId: this.#worldId,
+      campId: c.spawn.campId,
+      regionId: c.spawn.regionId,
+      actorId: a.actorId,
+      revision: ident?.revision ?? 0,
+      alive: a.alive,
+      hpRatio: a.hpRatio,
+      inCombat: r.memory.state === 'COMBAT',
+      pendingChange: this.#hasActiveLock(c.spawn.campId, a.actorId),
+      speciesId: look.speciesId,
+      familyId: spec?.family?.id ?? null,
+      form: ident?.form ?? null,
+      regional: ident?.regional ?? null,
+      specialty: ident?.specialty ?? null,
+      biomeId: look.biomeId,
+      lookBiomeId: ident?.lookBiomeId ?? null,
+      tier: look.tier,
+      role: a.role,
+      roleId: sel?.roleId ?? null,
+      tags: sel ? [...sel.tags].sort(compare) : [],
+      parts: [...a.parts],
+      brokenParts: [...a.brokenParts],
+      equippedIds: [...a.equippedIds],
+      pos: point(a.pos),
+      domainId,
+      floorId,
+      survivalWins: r.survivalWins,
+      usedEvidenceIds: usedIds,
+      evidence: availableEvidence,
+      lastPermanentChangeDay: ident?.lastPermanentChangeDay ?? null,
+      residency: ident?.residency ? structuredClone(ident.residency) : null,
+      naming: ident?.naming ? structuredClone(ident.naming) : null,
+      appearanceHash: look.appearanceHash,
+      morphHash: look.morphHash,
+    });
+  }
+
+  readMember(query) {
+    if (!isPlainRecord(query)) return null;
+    const campField = readOwnData(query, 'campId');
+    const actorField = readOwnData(query, 'actorId');
+    if (!campField.ok || !actorField.ok || !id(campField.value) || !id(actorField.value)) return null;
+    const c = this.#data.camps.find(row => row.spawn.campId === campField.value);
+    if (!c) return null;
+    const i = c.actors.findIndex(a => a.actorId === actorField.value);
+    return i >= 0 ? this.#readMemberInternal(c, i) : null;
+  }
+
+  #validateMemberChange(c, i, opts) {
+    const a = c.actors[i], r = c.records[i], look = c.appearances[i];
+    const ident = findIdentity(c, a.actorId);
+    const campId = c.spawn.campId;
+    if ((ident?.revision ?? 0) !== opts.expectedRevision) return { ok: false, reason: 'revision_mismatch' };
+    if (!a.alive || a.hpRatio <= 0) return { ok: false, reason: 'actor_dead' };
+    const domainId = Number.isSafeInteger(a.domainId)
+      ? a.domainId : (Number.isSafeInteger(c.spawn.domainId) ? c.spawn.domainId : null);
+    const floorId = Number.isSafeInteger(a.floorId)
+      ? a.floorId : (Number.isSafeInteger(c.spawn.floorId) ? c.spawn.floorId : null);
+    if (opts.expectedDomainId !== undefined && domainId !== opts.expectedDomainId) {
+      return { ok: false, reason: 'domain_mismatch' };
+    }
+    if (opts.expectedFloorId !== undefined && floorId !== opts.expectedFloorId) {
+      return { ok: false, reason: 'floor_mismatch' };
+    }
+    const { next, changeDay } = opts;
+    if (next.requireNonCombat === true && r.memory.state === 'COMBAT') return { ok: false, reason: 'actor_in_combat' };
+    if (hasOwn(next, 'actorId') && next.actorId !== a.actorId) return { ok: false, reason: 'cannot_change_actor_id' };
+    if (hasOwn(next, 'alive') && next.alive !== a.alive) return { ok: false, reason: 'cannot_change_alive' };
+    if (hasOwn(next, 'hpRatio') && next.hpRatio !== a.hpRatio) return { ok: false, reason: 'cannot_reset_hp' };
+    if (hasOwn(next, 'biomeId') && next.biomeId !== look.biomeId) return { ok: false, reason: 'cannot_forge_biome' };
+
+    const targetSpeciesId = hasOwn(next, 'speciesId') ? next.speciesId : look.speciesId;
+    if (!id(targetSpeciesId) || !hasOwn(this.#species, targetSpeciesId)) {
+      return { ok: false, reason: 'unknown_species' };
+    }
+    const targetSpec = this.#species[targetSpeciesId];
+    const speciesChanged = targetSpeciesId !== look.speciesId;
+
+    const targetTier = hasOwn(next, 'tier') ? next.tier : look.tier;
+    if (!count(targetTier) || targetTier > 4) return { ok: false, reason: 'invalid_tier' };
+    if (!campEligible(targetSpec, targetTier)) return { ok: false, reason: 'ineligible_tier' };
+    if (targetTier !== look.tier) {
+      const caps = tierLimits(c.spawn);
+      const livingAtTier = c.actors.filter((row, idx) => row.alive && c.appearances[idx].tier === targetTier).length;
+      if (livingAtTier >= caps[targetTier]) return { ok: false, reason: 'tier_slot_occupied' };
+    }
+    if (targetTier === 4) {
+      const claim = this.#data.lords.find(l => l.family === targetSpeciesId);
+      if (claim && claim.owner !== a.actorId) return { ok: false, reason: 'lord_already_claimed' };
+    }
+
+    if (speciesChanged && next.footprintOk === false) return { ok: false, reason: 'unsafe_footprint' };
+    let targetLookTuple = null;
+    if (hasOwn(next, 'targetLook') && next.targetLook !== null) {
+      if (!hasOnlyKeys(next.targetLook, new Set(TUPLE_FIELDS))) return { ok: false, reason: 'invalid_target_tuple' };
+      if (!id(next.targetLook.familyId) || !id(next.targetLook.rank) || !id(next.targetLook.form)) {
+        return { ok: false, reason: 'invalid_target_tuple' };
+      }
+      if (next.targetLook.specialty !== null && !id(next.targetLook.specialty)) {
+        return { ok: false, reason: 'invalid_target_tuple' };
+      }
+      if (next.targetLook.regional !== null && !id(next.targetLook.regional)) {
+        return { ok: false, reason: 'invalid_target_tuple' };
+      }
+      if (targetSpec.family?.id && next.targetLook.familyId !== targetSpec.family.id) {
+        return { ok: false, reason: 'invalid_target_tuple' };
+      }
+      targetLookTuple = next.targetLook;
+    }
+
+    const nextForm = hasOwn(next, 'form')
+      ? next.form
+      : (targetLookTuple ? targetLookTuple.form : (speciesChanged ? null : (ident?.form ?? null)));
+    if (nextForm !== null && !id(nextForm)) return { ok: false, reason: 'invalid_form' };
+    if (targetLookTuple && nextForm !== null && targetLookTuple.form !== nextForm) {
+      return { ok: false, reason: 'invalid_target_tuple' };
+    }
+    if (nextForm !== null && Array.isArray(targetSpec.family?.forms) && !targetSpec.family.forms.includes(nextForm)) {
+      return { ok: false, reason: 'invalid_form' };
+    }
+    const tierSlotForms = targetSpec.family?.lookTable?.tiers?.[targetTier]?.forms;
+    if (nextForm !== null && Array.isArray(tierSlotForms) && !tierSlotForms.includes(nextForm)) {
+      return { ok: false, reason: 'invalid_form' };
+    }
+
+    const nextRegional = hasOwn(next, 'regional')
+      ? next.regional : (targetLookTuple ? targetLookTuple.regional : (speciesChanged ? null : (ident?.regional ?? null)));
+    if (nextRegional !== null && !id(nextRegional)) return { ok: false, reason: 'invalid_regional' };
+    const nextSpecialty = hasOwn(next, 'specialty')
+      ? next.specialty : (targetLookTuple ? targetLookTuple.specialty : (speciesChanged ? null : (ident?.specialty ?? null)));
+    if (nextSpecialty !== null && !id(nextSpecialty)) return { ok: false, reason: 'invalid_specialty' };
+
+    const isPermanent = speciesChanged || targetTier !== look.tier ||
+      nextForm !== (ident?.form ?? null) || next.permanent === true;
+    if (isPermanent && changeDay !== null && ident?.lastPermanentChangeDay === changeDay) {
+      return { ok: false, reason: 'daily_change_limit' };
+    }
+
+    const naturalBiome = !Array.isArray(targetSpec.biomes) || targetSpec.biomes.includes(look.biomeId);
+    let nextResidency = speciesChanged ? null : (ident?.residency ?? null);
+    let nextLookBiomeId = hasOwn(next, 'lookBiomeId')
+      ? next.lookBiomeId : (speciesChanged ? null : (ident?.lookBiomeId ?? null));
+    if (!naturalBiome) {
+      const candidateRes = hasOwn(next, 'residency') ? next.residency : (speciesChanged ? null : ident?.residency);
+      const effectiveLookBiome = nextLookBiomeId ?? (isPlainRecord(candidateRes) ? candidateRes.lookBiomeId : null);
+      if (!candidateRes || !isValidResidency(candidateRes, {
+        actorId: a.actorId,
+        campId,
+        fromSpeciesId: speciesChanged ? look.speciesId : undefined,
+        toSpeciesId: targetSpeciesId,
+        targetSpec,
+        requireLookBiome: false,
+      })) return { ok: false, reason: 'invalid_residency' };
+      if (!id(effectiveLookBiome) || !targetSpec.biomes.includes(effectiveLookBiome)) {
+        return { ok: false, reason: 'invalid_residency' };
+      }
+      nextLookBiomeId = effectiveLookBiome;
+      nextResidency = { ...candidateRes, lookBiomeId: effectiveLookBiome };
+    } else if (nextLookBiomeId !== null) {
+      if (!id(nextLookBiomeId) || (Array.isArray(targetSpec.biomes) && !targetSpec.biomes.includes(nextLookBiomeId))) {
+        return { ok: false, reason: 'invalid_look_biome' };
+      }
+      if (hasOwn(next, 'residency') && next.residency !== null) {
+        if (!isValidResidency(next.residency, {
+          actorId: a.actorId, campId, fromSpeciesId: speciesChanged ? look.speciesId : undefined,
+          toSpeciesId: targetSpeciesId, targetSpec, requireLookBiome: false,
+        })) return { ok: false, reason: 'invalid_residency' };
+        nextResidency = { ...next.residency, lookBiomeId: nextLookBiomeId };
+      }
+    } else if (hasOwn(next, 'residency') && next.residency !== null) {
+      return { ok: false, reason: 'invalid_residency' };
+    }
+
+    // Broken part migration: never silently heal an injury on species change.
+    let nextBrokenParts = [...a.brokenParts];
+    if (speciesChanged || hasOwn(next, 'partMap')) {
+      const partMap = hasOwn(next, 'partMap') ? next.partMap : null;
+      if (partMap !== null && !isPlainRecord(partMap)) return { ok: false, reason: 'incomplete_part_migration' };
+      const mapped = new Set();
+      for (const broken of a.brokenParts) {
+        let dest = null;
+        if (partMap && hasOwn(partMap, broken)) dest = partMap[broken];
+        else if (targetSpec.parts.includes(broken)) dest = broken;
+        if (!id(dest) || !targetSpec.parts.includes(dest)) {
+          return { ok: false, reason: 'incomplete_part_migration' };
+        }
+        mapped.add(dest);
+      }
+      nextBrokenParts = [...mapped].sort(compare);
+    }
+
+    // Equipment migration: never duplicate equipment or drop unmapped gear silently.
+    let nextEquippedIds = [...a.equippedIds];
+    const hasEqList = hasOwn(next, 'equippedIds');
+    const hasEqMap = hasOwn(next, 'equipmentMap');
+    if (hasEqList) {
+      if (!Array.isArray(next.equippedIds) || !next.equippedIds.every(id)) {
+        return { ok: false, reason: 'invalid_equipment' };
+      }
+      if (new Set(next.equippedIds).size !== next.equippedIds.length) {
+        return { ok: false, reason: 'duplicate_equipment' };
+      }
+      nextEquippedIds = [...next.equippedIds].sort(compare);
+    }
+    if (hasEqMap) {
+      if (!isPlainRecord(next.equipmentMap)) return { ok: false, reason: 'incomplete_equipment_migration' };
+      const mappedOut = new Set();
+      for (const item of a.equippedIds) {
+        if (!hasOwn(next.equipmentMap, item)) return { ok: false, reason: 'incomplete_equipment_migration' };
+        const dest = next.equipmentMap[item];
+        if (dest === null) continue;
+        if (!id(dest)) return { ok: false, reason: 'incomplete_equipment_migration' };
+        if (mappedOut.has(dest)) return { ok: false, reason: 'duplicate_equipment' };
+        mappedOut.add(dest);
+      }
+      if (!hasEqList) {
+        nextEquippedIds = [...mappedOut].sort(compare);
+      } else {
+        for (const dest of mappedOut) {
+          if (!nextEquippedIds.includes(dest)) return { ok: false, reason: 'incomplete_equipment_migration' };
+        }
+      }
+    } else if (!hasEqList && speciesChanged && a.equippedIds.length > 0 && !targetSpec.parts.includes('arm_r')) {
+      return { ok: false, reason: 'incomplete_equipment_migration' };
+    }
+
+    // Orthogonal role / tags / legacy role.
+    const prevSel = indexSelections(c).get(a.actorId) ?? null;
+    const hasRoleId = hasOwn(next, 'roleId');
+    const hasTags = hasOwn(next, 'tags');
+    let nextRoleId = hasRoleId ? next.roleId : (prevSel?.roleId ?? undefined);
+    let nextTags = hasTags ? next.tags : (prevSel ? [...prevSel.tags] : undefined);
+    if (hasRoleId && nextRoleId !== null) {
+      if (!id(nextRoleId)) return { ok: false, reason: 'unknown_role' };
+      if (this.#rolePolicy && !hasOwn(this.#rolePolicy.roles, nextRoleId)) return { ok: false, reason: 'unknown_role' };
+    }
+    if (hasTags) {
+      if (!Array.isArray(nextTags) || !ids(nextTags)) return { ok: false, reason: 'unknown_tag' };
+      if (this.#rolePolicy && nextTags.some(t => !hasOwn(this.#rolePolicy.tags, t))) {
+        return { ok: false, reason: 'unknown_tag' };
+      }
+      nextTags = [...nextTags].sort(compare);
+    }
+    let nextLegacyRole = a.role;
+    if (hasOwn(next, 'role')) {
+      if (!VALID_LEGACY_ROLES.has(next.role)) return { ok: false, reason: 'invalid_role' };
+      nextLegacyRole = next.role;
+    } else if (hasRoleId && nextRoleId !== null && typeof this.#rolePolicy?.legacyRoleFor === 'function') {
+      nextLegacyRole = this.#rolePolicy.legacyRoleFor(nextRoleId) ?? a.role;
+    }
+
+    // Evidence consumption.
+    let consumeIds = [];
+    const hasConsume = hasOwn(next, 'consumeEvidenceIds');
+    const hasUsed = hasOwn(next, 'usedEvidenceIds');
+    if (hasConsume && hasUsed && JSON.stringify(next.consumeEvidenceIds) !== JSON.stringify(next.usedEvidenceIds)) {
+      return { ok: false, reason: 'conflicting_evidence_ids' };
+    }
+    const rawConsume = hasConsume ? next.consumeEvidenceIds : (hasUsed ? next.usedEvidenceIds : null);
+    if (rawConsume !== null) {
+      if (!Array.isArray(rawConsume) || !rawConsume.every(id)) return { ok: false, reason: 'invalid_evidence_ids' };
+      if (new Set(rawConsume).size !== rawConsume.length) return { ok: false, reason: 'duplicate_evidence_id' };
+      consumeIds = [...rawConsume].sort(compare);
+      const alreadyUsed = new Set(ident?.usedEvidenceIds ?? []);
+      const evMap = new Map((ident?.evidence ?? []).map(e => [e.id, e]));
+      for (const eid of consumeIds) {
+        const row = evMap.get(eid);
+        if (alreadyUsed.has(eid) || row?.consumed === true) {
+          return { ok: false, reason: 'evidence_already_used' };
+        }
+        if (next.requireCampEvidence === true && !row) {
+          return { ok: false, reason: 'missing_evidence' };
+        }
+      }
+    }
+
+    const consumeWins = hasOwn(next, 'consumeSurvivalWins') ? next.consumeSurvivalWins : 0;
+    if (!count(consumeWins) || consumeWins > r.survivalWins) {
+      return { ok: false, reason: 'insufficient_survival_wins' };
+    }
+
+    let nextNaming = ident?.naming ?? null;
+    if (hasOwn(next, 'naming')) {
+      if (next.naming === null) {
+        nextNaming = null;
+      } else {
+        if (!hasOnlyKeys(next.naming, NAMING_KEYS) || !id(next.naming.titleId) ||
+            !id(next.naming.issuerId) || !id(next.naming.source) ||
+            (next.naming.edgeId !== undefined && !id(next.naming.edgeId)) ||
+            (next.naming.day !== undefined && !count(next.naming.day))) {
+          return { ok: false, reason: 'invalid_naming' };
+        }
+        nextNaming = structuredClone(next.naming);
+      }
+    }
+
+    const formOrBiomeChanged = speciesChanged || nextForm !== (ident?.form ?? null) ||
+      nextLookBiomeId !== (ident?.lookBiomeId ?? null);
+    let nextMorphHash = look.morphHash;
+    if (hasOwn(next, 'morphHash')) {
+      if (!id(next.morphHash)) return { ok: false, reason: 'invalid_morph_hash' };
+      nextMorphHash = next.morphHash;
+    } else if (formOrBiomeChanged) {
+      nextMorphHash = hash8(look.morphHash, targetSpeciesId, nextForm ?? '', nextLookBiomeId ?? '');
+    }
+
+    return {
+      ok: true,
+      targetSpeciesId, targetSpec, speciesChanged, targetTier,
+      nextForm, nextRegional, nextSpecialty, nextLookBiomeId, nextResidency,
+      nextBrokenParts, nextEquippedIds, nextLegacyRole, nextMorphHash,
+      hasSelectionUpdate: hasRoleId || hasTags || prevSel !== null,
+      nextRoleId: nextRoleId ?? null,
+      nextTags: nextTags ?? [],
+      consumeIds, consumeWins, nextNaming, isPermanent, changeDay, domainId, floorId,
+    };
+  }
+
+  prepareMemberChange(request) {
+    const reject = reason => Object.freeze({ ok: false, reason });
+    if (!isPlainRecord(request)) return reject('invalid_request');
+    const fCamp = readOwnData(request, 'campId');
+    const fActor = readOwnData(request, 'actorId');
+    const fRev = readOwnData(request, 'expectedRevision');
+    const fNext = readOwnData(request, 'next');
+    const fWorld = readOwnData(request, 'expectedWorldId');
+    const fDay = readOwnData(request, 'day');
+    const fDom = readOwnData(request, 'expectedDomainId');
+    const fFloor = readOwnData(request, 'expectedFloorId');
+    if (!fCamp.ok || !fActor.ok || !fRev.ok || !fNext.ok || !fWorld.ok || !fDay.ok || !fDom.ok || !fFloor.ok) {
+      return reject('invalid_request');
+    }
+    if (!id(fCamp.value) || !id(fActor.value) || !count(fRev.value)) return reject('invalid_request');
+    if (fWorld.present && fWorld.value !== undefined && fWorld.value !== this.#worldId) return reject('world_mismatch');
+    if (!isPlainRecord(fNext.value) || !isSafeJsonValue(fNext.value)) return reject('invalid_next');
+    if (Object.keys(fNext.value).length === 0) return reject('empty_change');
+    const campId = fCamp.value;
+    const actorId = fActor.value;
+    const expectedRevision = fRev.value;
+    const next = structuredClone(fNext.value);
+    const changeDay = fDay.present && fDay.value !== undefined
+      ? fDay.value : (hasOwn(next, 'day') && next.day !== undefined ? next.day : null);
+    if (changeDay !== null && !count(changeDay)) return reject('invalid_day');
+    const expectedDomainId = fDom.present ? fDom.value : undefined;
+    const expectedFloorId = fFloor.present ? fFloor.value : undefined;
+
+    const c = this.#data.camps.find(row => row.spawn.campId === campId);
+    if (!c) return reject('unknown_camp');
+    const i = c.actors.findIndex(a => a.actorId === actorId);
+    if (i < 0) return reject('unknown_actor');
+    const lockKey = JSON.stringify([campId, actorId]);
+    if (this.#activeLocks.has(lockKey)) return reject('member_locked');
+
+    const opts = { expectedRevision, next, changeDay, expectedDomainId, expectedFloorId };
+    const plan = this.#validateMemberChange(c, i, opts);
+    if (!plan.ok) return reject(plan.reason);
+
+    const preparedDomainId = plan.domainId;
+    const preparedFloorId = plan.floorId;
+    const simEpoch = this.#epoch;
+    const mountGen = this.#mountGenerations.get(campId) ?? 0;
+    const state = { status: 'prepared', invalidReason: null, backup: null };
+    this.#activeLocks.set(lockKey, state);
+
+    const commit = () => {
+      if (state.status === 'committed') return reject('ticket_consumed');
+      if (state.status === 'rolled_back') return reject('ticket_rolled_back');
+      if (state.status === 'invalidated') return reject(state.invalidReason ?? 'ticket_invalidated');
+      const fail = reason => {
+        state.status = 'invalidated';
+        state.invalidReason = reason;
+        if (this.#activeLocks.get(lockKey) === state) this.#activeLocks.delete(lockKey);
+        return reject(reason);
+      };
+      if (this.#epoch !== simEpoch) return fail('session_reset');
+      const curCamp = this.#data.camps.find(row => row.spawn.campId === campId);
+      if (!curCamp || (this.#mountGenerations.get(campId) ?? 0) !== mountGen) return fail('camp_unmounted');
+      if (this.#activeLocks.get(lockKey) !== state) return fail('lock_lost');
+      const curIdx = curCamp.actors.findIndex(a => a.actorId === actorId);
+      if (curIdx < 0) return fail('unknown_actor');
+      const curPlan = this.#validateMemberChange(curCamp, curIdx, {
+        expectedRevision, next, changeDay,
+        expectedDomainId: preparedDomainId,
+        expectedFloorId: preparedFloorId,
+      });
+      if (!curPlan.ok) return fail(curPlan.reason);
+
+      const committedRevision = expectedRevision + 1;
+      state.backup = {
+        actor: structuredClone(curCamp.actors[curIdx]),
+        appearance: structuredClone(curCamp.appearances[curIdx]),
+        record: structuredClone(curCamp.records[curIdx]),
+        hadSelections: hasOwn(curCamp, 'selections'),
+        selections: curCamp.selections ? structuredClone(curCamp.selections) : undefined,
+        hadIdentities: hasOwn(curCamp, 'identities'),
+        identities: curCamp.identities ? structuredClone(curCamp.identities) : undefined,
+        lords: structuredClone(this.#data.lords),
+        committedRevision,
+      };
+
+      const actor = curCamp.actors[curIdx];
+      const rec = curCamp.records[curIdx];
+      const look = curCamp.appearances[curIdx];
+      if (curPlan.speciesChanged) {
+        actor.parts = [...curPlan.targetSpec.parts].sort(compare);
+        actor.availableActions = [...(curPlan.targetSpec.availableActions ?? ['idle', 'walk', 'attack'])].sort(compare);
+      }
+      actor.brokenParts = curPlan.nextBrokenParts;
+      actor.equippedIds = curPlan.nextEquippedIds;
+      actor.role = curPlan.nextLegacyRole;
+      if (curPlan.consumeWins > 0) rec.survivalWins -= curPlan.consumeWins;
+      curCamp.appearances[curIdx] = appearance(
+        actorId, curPlan.targetSpeciesId, look.biomeId, curPlan.targetTier,
+        curPlan.nextMorphHash, curPlan.nextEquippedIds,
+      );
+      if (curPlan.hasSelectionUpdate) {
+        if (!Array.isArray(curCamp.selections)) curCamp.selections = [];
+        const sIdx = curCamp.selections.findIndex(row => row.actorId === actorId);
+        const selRow = { actorId, roleId: curPlan.nextRoleId, tags: [...curPlan.nextTags].sort(compare) };
+        if (sIdx >= 0) curCamp.selections[sIdx] = selRow;
+        else curCamp.selections.push(selRow);
+        curCamp.selections.sort(byId);
+      }
+      const ident = ensureIdentity(curCamp, actorId);
+      ident.revision = committedRevision;
+      if (curPlan.nextForm !== null) ident.form = curPlan.nextForm;
+      else delete ident.form;
+      if (curPlan.nextRegional !== null) ident.regional = curPlan.nextRegional;
+      else delete ident.regional;
+      if (curPlan.nextSpecialty !== null) ident.specialty = curPlan.nextSpecialty;
+      else delete ident.specialty;
+      if (curPlan.nextLookBiomeId !== null) ident.lookBiomeId = curPlan.nextLookBiomeId;
+      else delete ident.lookBiomeId;
+      if (curPlan.nextResidency !== null) ident.residency = structuredClone(curPlan.nextResidency);
+      else delete ident.residency;
+      if (curPlan.nextNaming !== null) ident.naming = structuredClone(curPlan.nextNaming);
+      else delete ident.naming;
+      if (curPlan.isPermanent && changeDay !== null) ident.lastPermanentChangeDay = changeDay;
+      if (curPlan.consumeIds.length > 0) {
+        const used = new Set(ident.usedEvidenceIds ?? []);
+        for (const eid of curPlan.consumeIds) used.add(eid);
+        ident.usedEvidenceIds = [...used].sort(compare);
+        if (Array.isArray(ident.evidence)) {
+          for (const ev of ident.evidence) if (used.has(ev.id)) ev.consumed = true;
+        }
+      }
+      if (curPlan.targetTier === 4 && !this.#data.lords.some(l => l.family === curPlan.targetSpeciesId)) {
+        this.#data.lords.push({ family: curPlan.targetSpeciesId, owner: actorId });
+        this.#data.lords.sort((a, b) => compare(a.family, b.family));
+      }
+      this.#clearActorCues(campId, actorId);
+      state.status = 'committed';
+      if (this.#activeLocks.get(lockKey) === state) this.#activeLocks.delete(lockKey);
+      return Object.freeze({
+        ok: true,
+        campId,
+        actorId,
+        revision: committedRevision,
+        member: this.#readMemberInternal(curCamp, curIdx),
+      });
+    };
+
+    const rollback = () => {
+      if (state.status === 'rolled_back' || state.status === 'invalidated') {
+        return Object.freeze({ ok: true, noop: true });
+      }
+      if (state.status === 'prepared') {
+        if (this.#activeLocks.get(lockKey) === state) this.#activeLocks.delete(lockKey);
+        state.status = 'rolled_back';
+        return Object.freeze({ ok: true });
+      }
+      if (this.#epoch !== simEpoch) return reject('session_reset');
+      const curCamp = this.#data.camps.find(row => row.spawn.campId === campId);
+      if (!curCamp || (this.#mountGenerations.get(campId) ?? 0) !== mountGen) return reject('camp_unmounted');
+      const curIdx = curCamp.actors.findIndex(a => a.actorId === actorId);
+      if (curIdx < 0) return reject('unknown_actor');
+      const curRev = findIdentity(curCamp, actorId)?.revision ?? 0;
+      if (curRev !== state.backup.committedRevision) return reject('revision_superseded');
+      curCamp.actors[curIdx] = state.backup.actor;
+      curCamp.appearances[curIdx] = state.backup.appearance;
+      curCamp.records[curIdx] = state.backup.record;
+      if (state.backup.hadSelections) curCamp.selections = state.backup.selections;
+      else delete curCamp.selections;
+      if (state.backup.hadIdentities) curCamp.identities = state.backup.identities;
+      else delete curCamp.identities;
+      this.#data.lords = state.backup.lords;
+      this.#clearActorCues(campId, actorId);
+      state.status = 'rolled_back';
+      state.backup = null;
+      return Object.freeze({ ok: true });
+    };
+
+    return Object.freeze({
+      ok: true,
+      campId,
+      actorId,
+      expectedRevision,
+      nextRevision: expectedRevision + 1,
+      commit,
+      rollback,
+    });
+  }
+
+  #advanceCampDay(camp, date, worldId) {
+    const campId = camp.spawn.campId;
+    const locate = () => this.#data.camps.findIndex(row => row.spawn.campId === campId);
+    const prevDay = camp.lastDay;
+    const idx0 = locate();
+    if (idx0 >= 0) this.#data.camps[idx0] = camp;
+    const frozenMembers = camp.actors.map((_, i) => this.#readMemberInternal(camp, i));
+    const candidatesByActor = [];
+    const evaluationsByActor = [];
+    const eligibleActors = new Set();
+    if (this.#evolutionRules) {
+      for (const member of frozenMembers) {
+        if (!member.alive) continue;
+        const evalRes = this.#evolutionRules.evaluate({
+          member,
+          facts: { worldId },
+          trigger: 'day_boundary',
+          day: date.day,
+        });
+        if (evalRes?.ok) {
+          evaluationsByActor.push(Object.freeze({ actorId: member.actorId, ...evalRes }));
+          if (evalRes.candidates.length > 0) {
+            eligibleActors.add(member.actorId);
+            candidatesByActor.push(Object.freeze({ actorId: member.actorId, candidates: evalRes.candidates }));
+          }
+        }
+      }
+    }
+    const holdIds = new Set();
+    let hookThrew = false;
+    if (this.#onDayBoundary) {
+      let hookRes = null;
+      try {
+        hookRes = this.#onDayBoundary(Object.freeze({
+          worldId,
+          campId,
+          day: date.day,
+          previousDay: prevDay,
+          members: Object.freeze(frozenMembers),
+          candidates: Object.freeze(candidatesByActor),
+          evaluations: Object.freeze(evaluationsByActor),
+          readMember: q => this.readMember(q),
+          prepareMemberChange: req => this.prepareMemberChange(req),
+        }));
+      } catch {
+        hookThrew = true;
+      }
+      if (Array.isArray(hookRes?.holdActorIds)) for (const aid of hookRes.holdActorIds) if (id(aid)) holdIds.add(aid);
+      if (Array.isArray(hookRes?.reservedActorIds)) for (const aid of hookRes.reservedActorIds) if (id(aid)) holdIds.add(aid);
+      if (hookRes?.reserveAllEligible === true || hookThrew) {
+        for (const aid of eligibleActors) holdIds.add(aid);
+      }
+    } else if (this.#evolutionRules) {
+      // Without a host approval hook, never let ordinary promotion preempt an eligible evolution candidate.
+      for (const aid of eligibleActors) holdIds.add(aid);
+    }
+
+    const idx1 = locate();
+    if (idx1 < 0) return null;
+    const current = this.#data.camps[idx1];
+    for (const a of current.actors) {
+      const ident = findIdentity(current, a.actorId);
+      if (ident?.lastPermanentChangeDay === date.day || this.#hasActiveLock(campId, a.actorId)) {
+        holdIds.add(a.actorId);
+      }
+    }
+    const stashedWins = new Map();
+    for (const r of current.records) {
+      if (holdIds.has(r.actorId) && r.survivalWins > 0) {
+        stashedWins.set(r.actorId, r.survivalWins);
+        r.survivalWins = 0;
+      }
+    }
+    const oldTiers = new Map(current.appearances.map(look => [look.actorId, look.tier]));
+    const promoOpts = {
+      loadouts: this.#loadouts,
+      species: this.#species,
+      ...(this.#rolesEnabled ? {
+        rolePolicy: this.#rolePolicy,
+        worldId,
+        roll: this.#roll,
+        ...(this.#capabilitiesFor ? { capabilitiesFor: this.#capabilitiesFor } : {}),
+        ...(this.#verifyLoadout ? { verifyLoadout: this.#verifyLoadout } : {}),
+        ...(this.#groupPermit !== undefined ? { groupPermit: this.#groupPermit } : {}),
+      } : {}),
+    };
+    const promoted = promoteSurvivors(current, { nextDay: date.day }, promoOpts).camp;
+    for (const r of promoted.records) {
+      if (stashedWins.has(r.actorId)) r.survivalWins = stashedWins.get(r.actorId);
+    }
+    for (const look of promoted.appearances) {
+      if (look.tier !== oldTiers.get(look.actorId)) {
+        const ident = ensureIdentity(promoted, look.actorId);
+        ident.revision += 1;
+        ident.lastPermanentChangeDay = date.day;
+        this.#clearActorCues(campId, look.actorId);
+      }
+    }
+    this.#data.camps[idx1] = promoted;
+    return promoted;
   }
 
   mount(spawn, roster) {
@@ -1272,7 +2721,16 @@ export class CampSimulation {
     const saved = roster?.schemaVersion !== undefined ? readSave(roster,this.#species) : null;
     const c = saved ? saved.camps[0] : createCamp(spawn, roster ?? rollCamp(spawn, {
       roll: this.#roll, species: this.#species, loadouts: this.#loadouts,
-      worldRarity: { claimedWorldUniques: data.lords.map(l => l.family) },
+      worldRarity: {
+        claimedWorldUniques: data.lords.map(l => l.family),
+        ...(this.#groupPermit !== undefined ? { groupPermit: this.#groupPermit } : {}),
+      },
+      ...(this.#rolesEnabled ? {
+        rolePolicy: this.#rolePolicy,
+        worldId: this.#worldId,
+        ...(this.#capabilitiesFor ? { capabilitiesFor: this.#capabilitiesFor } : {}),
+        ...(this.#verifyLoadout ? { verifyLoadout: this.#verifyLoadout } : {}),
+      } : {}),
     }), this.#roll);
     if (c.spawn.campId !== spawn.campId || (saved && saved.camps.length !== 1)) throw RangeError('Camp mismatch');
     const lords = [...data.lords];
@@ -1289,6 +2747,7 @@ export class CampSimulation {
     }
     validate(next,this.#species);
     this.#data = next;
+    this.#mountGenerations.set(spawn.campId, (this.#mountGenerations.get(spawn.campId) ?? 0) + 1);
   }
 
   // Projection for the scene. Keep offers, rolls, pending sounds and AI memory private.
@@ -1430,7 +2889,7 @@ export class CampSimulation {
     if (!id(event?.eventId) || event.ok === false || event.payload?.ok === false || !event.payload) return;
     if (event.authority === 'guest' || event.payload?.authority === 'guest') return;
     if (id(event.worldId) && event.worldId !== this.#worldId) return;
-    for (const c of this.#data.camps) projectEvent(c, event, this.#worldId, this.#species);
+    for (const c of this.#data.camps) projectEvent(c, event, this.#worldId, this.#species, this.#evolutionEnabled);
   }
 
   hasActor(actorId) {
@@ -1447,6 +2906,8 @@ export class CampSimulation {
   applyForageFeedback(feedback) {
     if (!feedback || typeof feedback !== 'object' || !id(feedback.actorId) || !id(feedback.siteKey) ||
         !id(feedback.commandId) || typeof feedback.ok !== 'boolean') return false;
+    if (feedback.authority === 'guest') return false;
+    if (id(feedback.worldId) && feedback.worldId !== this.#worldId) return false;
     const { actorId, siteKey, commandId, ok, reason, winnerId, loserIds, witnessIds, remaining } = feedback;
     let foundCamp = null;
     let foundRecord = null;
@@ -1468,6 +2929,23 @@ export class CampSimulation {
     if (ok) {
       if (remaining === undefined || remaining === 0) {
         suppressSite(this.#forageSuppressed, actorId, siteKey, gameSec + ttlSec, 'granted');
+      }
+      if (this.#evolutionEnabled && feedback.verified !== false && feedback.suppressed !== true &&
+          (feedback.quantity === undefined || (Number.isFinite(feedback.quantity) && feedback.quantity > 0))) {
+        const evDay = count(feedback.day) ? feedback.day : (foundCamp.lastDay ?? Math.floor(gameSec / SECONDS_PER_DAY));
+        const token = id(feedback.receiptId) ? feedback.receiptId.trim() : commandId.trim();
+        appendEvidenceRow(ensureIdentity(foundCamp, actorId), {
+          id: `ev:forage:${token}:${actorId}`,
+          kind: 'forage.confirmed',
+          actorId,
+          worldId,
+          verified: true,
+          day: evDay,
+          sourceId: id(feedback.sourceId) ? feedback.sourceId.trim() : `forage/${token}`,
+          commandId: commandId.trim(),
+          dedupeKey: `forage/${token}`,
+          siteKey: siteKey.trim(),
+        });
       }
       if ((Array.isArray(loserIds) && loserIds.length) || (Array.isArray(witnessIds) && witnessIds.length)) {
         const updates = deriveFactMemoryUpdates({
@@ -1518,12 +2996,23 @@ export class CampSimulation {
     const frameGameSec = resolveFrameGameSec(frame);
     const dFrame = toDecisionFrame(frame);
     const tasks = [];
-    for (const [index, previous] of data.camps.entries()) {
-      const { camp: c, changed } = advanceWorld(previous, frame, this.#loadouts, this.#species, (camp, date) => {
-        const group = members(camp,this.#species);
-        schedule(camp, group, watchFor(group, date), { ...frame, date }, this.#reachable);
-      });
-      data.camps[index] = c;
+    const useDayCross = this.#rolesEnabled || this.#evolutionEnabled;
+    const campIds = data.camps.map(c => c.spawn.campId);
+    for (const campId of campIds) {
+      const index = data.camps.findIndex(row => row.spawn.campId === campId);
+      if (index < 0) continue;
+      const previous = data.camps[index];
+      const { camp: c, changed } = advanceWorld(
+        previous, frame, this.#loadouts, this.#species,
+        (camp, date) => {
+          const group = members(camp, this.#species);
+          schedule(camp, group, watchFor(group, date), { ...frame, date }, this.#reachable);
+        },
+        useDayCross ? (camp, date) => this.#advanceCampDay(camp, date, worldId) : null,
+      );
+      if (!c) continue;
+      const curIndex = data.camps.findIndex(row => row.spawn.campId === campId);
+      if (curIndex >= 0) data.camps[curIndex] = c;
       if (hasExplicitGameSec || c.gameSec !== undefined || c.records.some(r => r.known?.length)) {
         for (const r of c.records) {
           if (r.known?.length) {
@@ -1536,6 +3025,7 @@ export class CampSimulation {
         else delete c.gameSec;
       }
       advanceTimers(c, frame, output.sounds, worldId, frameGameSec, this.#species);
+      if (this.#cuesEnabled) this.#syncCampBeats(c, frame.simMs);
       const living = members(c,this.#species);
       if (!living.length) continue;
       const nearest = players.reduce((min, p) => p.alive === false ? min :
@@ -1596,7 +3086,7 @@ export class CampSimulation {
           );
         }
       }
-      coordinate(task, frame, this.#roll);
+      coordinate(task, frame, this.#roll, this.#cuesEnabled);
       coordinateDirectives(task, this.#reachable, worldId, dFrame, this.#effective, frame);
     }
     reserveItems(tasks, data.camps, this.#reachable, frame, worldId, this.#roll, this.#forageSuppressed, frameGameSec, this.#effective, this.#chooseIntent);
@@ -1624,7 +3114,7 @@ export class CampSimulation {
           }
         }
       }
-      if (hz >= 5) socialize(c, living, frame, this.#roll);
+      if (hz >= 5) socialize(c, living, frame, this.#roll, this.#cuesEnabled);
       // Reuse confirmed perception and reservations. Never reroll an alert or replace a tactical decision.
       if (this.#duties && hz>=5 && !c.alarmed && !c.offer && !c.horn &&
           living.every(m=>m.record.memory.state==='ROUTINE' && !m.hazard && !m.directive && !m.item && !m.foodIntent)) {
@@ -1637,7 +3127,19 @@ export class CampSimulation {
           m.schedule={activity:duty.duty,clip:duty.clip,anchorId:anchor.id};
         }
       }
-      decide(task, frame, this.#ready, this.#reachable, output, worldId, this.#roll, forage, queried, frameGameSec, this.#effective, this.#chooseIntent);
+      const cueCtx = this.#cuesEnabled ? {
+        starts: this.#cueStarts,
+        seenTick: new Set(),
+        activeKeys: new Set(),
+        beatsForCamp: cid => this.#syncCampBeats(data.camps.find(row => row.spawn.campId === cid), frame.simMs),
+      } : null;
+      decide(task, frame, this.#ready, this.#reachable, output, worldId, this.#roll, forage, queried, frameGameSec, this.#effective, this.#chooseIntent, cueCtx);
+      if (cueCtx) {
+        const campPrefix = '[' + JSON.stringify(c.spawn.campId) + ',';
+        for (const key of [...this.#cueStarts.keys()]) {
+          if (key.startsWith(campPrefix) && !cueCtx.activeKeys.has(key)) this.#cueStarts.delete(key);
+        }
+      }
     }
     this.#forageBatch = forage;
     output.decisions.sort(byId);
@@ -1652,6 +3154,10 @@ export class CampSimulation {
 
   restore(save) {
     this.#data = readSave(save,this.#species);
+    this.#epoch += 1;
+    this.#clearRuntime();
+    this.#mountGenerations.clear();
+    for (const c of this.#data.camps) this.#mountGenerations.set(c.spawn.campId, 1);
     this.#forageBatch = { candidates: [], cleared: [] };
     this.#forageSuppressed.clear();
   }
@@ -1663,6 +3169,8 @@ export class CampSimulation {
     const removedIds = new Set(data.camps[index].actors.map(a => a.actorId));
     const snapshot = canonical({ ...data, camps: [data.camps[index]] });
     data.camps.splice(index, 1);
+    this.#mountGenerations.set(campId, (this.#mountGenerations.get(campId) ?? 0) + 1);
+    this.#clearCampRuntime(campId);
     for (const actorId of removedIds) {
       this.#forageSuppressed.delete(actorId);
       this.#forageBatch.cleared.push(actorId);
@@ -1673,6 +3181,9 @@ export class CampSimulation {
 
   dispose() {
     this.#data = { camps: [], cursor: 0, lords: [], lastTick: null };
+    this.#epoch += 1;
+    this.#clearRuntime();
+    this.#mountGenerations.clear();
     this.#forageBatch = { candidates: [], cleared: [] };
     this.#forageSuppressed.clear();
   }
