@@ -1,0 +1,69 @@
+{
+  "wave": "P4F02",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "cfam_treant_base",
+      "ok": true,
+      "part": "A",
+      "lod0": 51356,
+      "lod1": 15652,
+      "colors": 2598,
+      "mats": [
+        "matte_voxel"
+      ],
+      "joints": 16,
+      "arch": "biped",
+      "strideHz": 1.4,
+      "errors": []
+    },
+    {
+      "id": "cfam_treant_elite",
+      "ok": true,
+      "part": "A",
+      "lod0": 77932,
+      "lod1": 24292,
+      "colors": 3541,
+      "mats": [
+        "matte_voxel",
+        "translucent_crystal",
+        "emissive_rune"
+      ],
+      "joints": 16,
+      "arch": "biped",
+      "strideHz": 1.4,
+      "errors": []
+    },
+    {
+      "id": "cfam_antfolk_base",
+      "ok": true,
+      "part": "A",
+      "lod0": 43648,
+      "lod1": 13228,
+      "colors": 2229,
+      "mats": [
+        "matte_voxel"
+      ],
+      "joints": 21,
+      "arch": "biped",
+      "strideHz": 1.62,
+      "errors": []
+    },
+    {
+      "id": "cfam_antfolk_elite",
+      "ok": true,
+      "part": "A",
+      "lod0": 101344,
+      "lod1": 30724,
+      "colors": 3604,
+      "mats": [
+        "matte_voxel"
+      ],
+      "joints": 22,
+      "arch": "biped",
+      "strideHz": 1.5,
+      "errors": []
+    }
+  ]
+}

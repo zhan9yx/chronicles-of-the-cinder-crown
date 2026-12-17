@@ -1,0 +1,273 @@
+{
+  "session": "S5_PHASE4",
+  "waves": [
+    {
+      "id": "P4F01",
+      "ids": [
+        "cfam_boarfolk_base",
+        "cfam_boarfolk_elite",
+        "cfam_dragonkin_base",
+        "cfam_dragonkin_elite"
+      ]
+    },
+    {
+      "id": "P4F02",
+      "ids": [
+        "cfam_treant_base",
+        "cfam_treant_elite",
+        "cfam_antfolk_base",
+        "cfam_antfolk_elite"
+      ]
+    },
+    {
+      "id": "P4F03",
+      "ids": [
+        "cfam_goatman_base",
+        "cfam_goatman_elite",
+        "cfam_vampire_base",
+        "cfam_vampire_elite"
+      ]
+    },
+    {
+      "id": "P4F04",
+      "ids": [
+        "cfam_werewolf_base",
+        "cfam_werewolf_elite",
+        "cfam_dryad_base",
+        "cfam_dryad_elite"
+      ]
+    },
+    {
+      "id": "P4F05",
+      "ids": [
+        "cfam_troll_base",
+        "cfam_troll_elite",
+        "cfam_ghoul_base",
+        "cfam_ghoul_elite"
+      ]
+    },
+    {
+      "id": "P4F06",
+      "ids": [
+        "cfam_ghost_base",
+        "cfam_ghost_elite",
+        "cfam_griffin_base",
+        "cfam_griffin_elite"
+      ]
+    },
+    {
+      "id": "P4F07",
+      "ids": [
+        "cfam_harpy_base",
+        "cfam_harpy_elite",
+        "cfam_giant_rat_base",
+        "cfam_giant_rat_elite"
+      ]
+    },
+    {
+      "id": "P4F08",
+      "ids": [
+        "cfam_man_eating_plant_base",
+        "cfam_man_eating_plant_elite",
+        "cfam_fire_elemental_base",
+        "cfam_fire_elemental_elite"
+      ]
+    },
+    {
+      "id": "P4F09",
+      "ids": [
+        "cfam_ice_elemental_base",
+        "cfam_ice_elemental_elite",
+        "cfam_bandit_base",
+        "cfam_bandit_elite"
+      ]
+    },
+    {
+      "id": "P4F10",
+      "ids": [
+        "cfam_snow_leopard_base",
+        "cfam_snow_leopard_elite",
+        "c11_snk_almond_honey_waffles",
+        "c11_snk_berry_millefeuille_tart"
+      ]
+    },
+    {
+      "id": "P4F11",
+      "ids": [
+        "c11_snk_birch_wildmushroom_hotpot",
+        "c11_snk_birchsap_clear_carafe",
+        "c11_snk_braised_tofu_claypot",
+        "c11_snk_candied_hawthorn_sticks"
+      ]
+    },
+    {
+      "id": "P4F12",
+      "ids": [
+        "c11_snk_caramel_custard_ramekin",
+        "c11_snk_charcoal_cumin_skewers",
+        "c11_snk_cheesy_baked_mashbowl",
+        "c11_snk_claret_braised_oxtail"
+      ]
+    },
+    {
+      "id": "P4F13",
+      "ids": [
+        "c11_snk_creamy_clam_chowder",
+        "c11_snk_crispy_onion_meatpie",
+        "c11_snk_dwarven_rye_hardtack",
+        "c11_snk_garlic_butter_prawns"
+      ]
+    },
+    {
+      "id": "P4F14",
+      "ids": [
+        "c11_snk_griddle_oyster_omelet",
+        "c11_snk_harbor_fish_potatowedge",
+        "c11_snk_herbroast_whole_poussin",
+        "c11_snk_honey_oat_trailcake"
+      ]
+    },
+    {
+      "id": "P4F15",
+      "ids": [
+        "c11_snk_hunter_spiced_sausage",
+        "c11_snk_ironpot_tundra_lambstew",
+        "c11_snk_lotusleaf_sticky_rolls",
+        "c11_snk_mint_lemon_sparkler"
+      ]
+    },
+    {
+      "id": "P4F16",
+      "ids": [
+        "c11_snk_mulled_claret_cinnamon",
+        "c11_snk_nut_cranberry_pemmican",
+        "c11_snk_oilherb_fish_preserve",
+        "c11_snk_osmanthus_iced_plumtea"
+      ]
+    },
+    {
+      "id": "P4F17",
+      "ids": [
+        "c11_snk_saffron_seafood_ricepan",
+        "c11_snk_saltcured_duckleg_pack",
+        "c11_snk_sauerkraut_sausage_skillet",
+        "c11_snk_sesame_naan_meatpocket"
+      ]
+    },
+    {
+      "id": "P4F18",
+      "ids": [
+        "c11_snk_steaming_bamboo_porkbuns",
+        "c11_snk_stout_roast_porkknuckle",
+        "c11_snk_toasted_mallow_cocoa",
+        "c11_snk_waxsealed_smoked_jerky"
+      ]
+    },
+    {
+      "id": "P4F19",
+      "ids": [
+        "c11_snk_whole_crispy_suckling",
+        "c2_dish_casserole_mistfen_lotus_duck_soup",
+        "c2_dish_copperpot_mandrake_cream_stew",
+        "c2_dish_flagon_emeraldbough_elderflower_mead"
+      ]
+    },
+    {
+      "id": "P4F20",
+      "ids": [
+        "c2_dish_goblet_chilled_slime_berry_parfait",
+        "c2_dish_ing_muted_mandrake_tuber_basket",
+        "c2_dish_ironplate_spicy_salamander_loin",
+        "c2_dish_shellbowl_steamed_mimic_crab_roe"
+      ]
+    },
+    {
+      "id": "P4F21",
+      "ids": [
+        "c2_dish_skillet_seared_myconid_steak",
+        "c2_dish_slate_frostserpent_sashimi_boat",
+        "c2_dish_tankard_copperanvil_peat_malt_ale",
+        "c2_dish_wok_garlic_living_armor_stirfry"
+      ]
+    },
+    {
+      "id": "P4F22",
+      "ids": [
+        "c5_cul_bamboo_steamer_crab_roe_soup_buns",
+        "c5_cul_castiron_skillet_sausage_butter_mash",
+        "c5_cul_copper_pot_beef_root_hot_stew",
+        "c5_cul_earthen_stove_spiced_mulled_wine"
+      ]
+    },
+    {
+      "id": "P4F23",
+      "ids": [
+        "c5_cul_oak_board_aged_cheese_cured_ham",
+        "c5_cul_ruby_claret_carafe_twin_goblets",
+        "c5_cul_two_tier_porcelain_berry_scone_stand",
+        "c5_cul_wicker_basket_orchard_fruit_grapes"
+      ]
+    },
+    {
+      "id": "P4F24",
+      "ids": [
+        "c7_tav_air_dried_sausage_board",
+        "c7_tav_autumn_apple_golden_cider",
+        "c7_tav_blueberry_cream_cheese_pie",
+        "c7_tav_brined_olive_mezze_dish"
+      ]
+    },
+    {
+      "id": "P4F25",
+      "ids": [
+        "c7_tav_brook_honey_sweet_mead",
+        "c7_tav_butter_flaky_croissant",
+        "c7_tav_caramel_baked_custard",
+        "c7_tav_chargrilled_lamb_leg_chop"
+      ]
+    },
+    {
+      "id": "P4F26",
+      "ids": [
+        "c7_tav_claypot_braised_wild_hare",
+        "c7_tav_cream_braised_clams",
+        "c7_tav_crispy_roast_suckling_pig",
+        "c7_tav_herb_seared_fish_fillet"
+      ]
+    },
+    {
+      "id": "P4F27",
+      "ids": [
+        "c7_tav_honey_almond_sponge_cake",
+        "c7_tav_iced_mint_summer_ale",
+        "c7_tav_mushroom_stuffed_chicken_wings",
+        "c7_tav_oak_aged_dark_stout"
+      ]
+    },
+    {
+      "id": "P4F28",
+      "ids": [
+        "c7_tav_orchard_brandy_decanter",
+        "c7_tav_osmanthus_steamed_rice_cakes",
+        "c7_tav_peppered_fried_river_shrimp",
+        "c7_tav_red_copper_wine_warmer_set"
+      ]
+    },
+    {
+      "id": "P4F29",
+      "ids": [
+        "c7_tav_red_wine_braised_brisket",
+        "c7_tav_sauerkraut_smoked_sausage_pot",
+        "c7_tav_sesame_crisp_biscuit_basket",
+        "c7_tav_sizzling_ironplate_venison"
+      ]
+    },
+    {
+      "id": "P4F30",
+      "ids": [
+        "c7_tav_smoked_cured_ham_stand",
+        "c7_tav_tangerine_peel_yellow_wine"
+      ]
+    }
+  ]
+}

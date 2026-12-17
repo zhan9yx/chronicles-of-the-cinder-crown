@@ -1,0 +1,29 @@
+{
+  "wave": "P4F28",
+  "entries": [
+    {
+      "id": "c7_tav_orchard_brandy_decanter",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_orchard_brandy_decanter.js"
+    },
+    {
+      "id": "c7_tav_osmanthus_steamed_rice_cakes",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_osmanthus_steamed_rice_cakes.js"
+    },
+    {
+      "id": "c7_tav_peppered_fried_river_shrimp",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_peppered_fried_river_shrimp.js"
+    },
+    {
+      "id": "c7_tav_red_copper_wine_warmer_set",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_red_copper_wine_warmer_set.js"
+    }
+  ]
+}

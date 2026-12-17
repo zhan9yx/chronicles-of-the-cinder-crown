@@ -1,0 +1,29 @@
+{
+  "wave": "P4F09",
+  "entries": [
+    {
+      "id": "cfam_ice_elemental_base",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_ice_elemental_base.js"
+    },
+    {
+      "id": "cfam_ice_elemental_elite",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_ice_elemental_elite.js"
+    },
+    {
+      "id": "cfam_bandit_base",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_bandit_base.js"
+    },
+    {
+      "id": "cfam_bandit_elite",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_bandit_elite.js"
+    }
+  ]
+}

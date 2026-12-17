@@ -1,0 +1,718 @@
+/**
+ * @file src/content/packs/fauna/creature_families_expansion/fam_giant_rat_base.js
+ * Session 5 Phase 4 (Wave P4F07 / Seat neon03) standalone Creature V3.2 module:
+ * `cfam_giant_rat_base` (pack_fauna_creature_families_expansion).
+ *
+ * Sculpted Giant Rat (`巨鼠` / `Giant Rat`):
+ * - Hound-sized subterranean rodent (`cavern` / `dungeon` / `ruin` /
+ *   `town_village`) with a tapered pointed snout, directly voxel-sculpted
+ *   protruding buck incisors, large rounded pink-grey ears, hunched coarse
+ *   grey-brown furred back, four short clawed rodent feet grounded flush at
+ *   y = 0 across both LOD0 and LOD1, and a long hairless ringed pink-grey
+ *   3-segment tail (`tail_0`, `tail_1`, `tail_2`).
+ * - Strictly mirrored `L = -X, R = +X`, wired with `JointConstraints`
+ *   (`jointLimits`) and `MOTION_FIT` (`preset: 'canid'`).
+ */
+
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+export const ASSET_ID = 'cfam_giant_rat_base';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_fauna_creature_families_expansion';
+export const VOXEL_SIZE = 0.016;
+
+const RANKS = Object.freeze(['common', 'veteran']);
+const FORMS = Object.freeze(['base', 'gnawfang']);
+const COATS = Object.freeze([null, 'sewer_soot']);
+
+const DEFAULT_LOOK = Object.freeze({
+  familyId: 'giant_rat',
+  rank: 'common',
+  specialty: null,
+  form: 'base',
+  regional: null,
+});
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'prowl',
+  'backstep',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_pounce',
+  'attack_charge',
+  'hit_flinch',
+  'stagger',
+  'roar',
+  'sleep',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'forage',
+  strideHz: 1.66,
+  sway: 0.048,
+  lateral: 0.024,
+  counter: 0.084,
+  tailLag: 0.62,
+  crestLag: 0.22,
+  breathHz: 0.56,
+  breath: 0.008,
+  curiosity: 0.32,
+  windup: 0.24,
+  strike: 0.14,
+  recovery: 0.30,
+});
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'canid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['front_L_upper', 'front_L_lower', 'front_L_foot']),
+      at: Object.freeze([0, -4.0 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['front_R_upper', 'front_R_lower', 'front_R_foot']),
+      at: Object.freeze([0, -4.0 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['hind_L_upper', 'hind_L_lower', 'hind_L_foot']),
+      at: Object.freeze([0, -4.0 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['hind_R_upper', 'hind_R_lower', 'hind_R_foot']),
+      at: Object.freeze([0, -4.0 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'snout',
+      bone: 'head',
+      at: Object.freeze([0, 0.0, 14.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'tail_tip',
+      bone: 'tail_2',
+      at: Object.freeze([0, -2.0 * VOXEL_SIZE, -14.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+export const CREATURE_FAMILY = Object.freeze({
+  version: 1,
+  id: 'giant_rat',
+  tier: 'base',
+  ranks: RANKS,
+  forms: FORMS,
+  looks: Object.freeze([
+    Object.freeze({ familyId: 'giant_rat', rank: 'common', specialty: null, form: 'base', regional: null }),
+    Object.freeze({ familyId: 'giant_rat', rank: 'common', specialty: null, form: 'gnawfang', regional: null }),
+    Object.freeze({ familyId: 'giant_rat', rank: 'veteran', specialty: null, form: 'base', regional: 'sewer_soot' }),
+    Object.freeze({ familyId: 'giant_rat', rank: 'veteran', specialty: null, form: 'gnawfang', regional: 'sewer_soot' }),
+  ]),
+});
+
+export const VARIANT_MATRIX = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  familyId: 'giant_rat',
+  speciesId: 'giant_rat',
+  assetId: ASSET_ID,
+  voxelSizeMeters: VOXEL_SIZE,
+  defaultLook: DEFAULT_LOOK,
+  ranks: RANKS,
+  forms: FORMS,
+  regionalCoats: COATS,
+  coveredCount: 8,
+  looks: Object.freeze([
+    Object.freeze({
+      key: 'common_base_plain',
+      look: Object.freeze({ familyId: 'giant_rat', rank: 'common', specialty: null, form: 'base', regional: null }),
+      structuralSummary: 'Hound-sized coarse grey-brown giant rat with tapered snout, exposed buck incisors, large rounded pink-grey ears, and ringed hairless tail.',
+    }),
+    Object.freeze({
+      key: 'common_gnawfang_plain',
+      look: Object.freeze({ familyId: 'giant_rat', rank: 'common', specialty: null, form: 'gnawfang', regional: null }),
+      structuralSummary: 'Oversized protruding ivory incisors and battle-notched rounded ears on the hunched rodent silhouette.',
+    }),
+    Object.freeze({
+      key: 'veteran_base_plain',
+      look: Object.freeze({ familyId: 'giant_rat', rank: 'veteran', specialty: null, form: 'base', regional: null }),
+      structuralSummary: 'Scarred elder burrow-rat with bristling dorsal fur ridge and glint-red feral eyes.',
+    }),
+    Object.freeze({
+      key: 'veteran_gnawfang_plain',
+      look: Object.freeze({ familyId: 'giant_rat', rank: 'veteran', specialty: null, form: 'gnawfang', regional: null }),
+      structuralSummary: 'Veteran gnawfang giant rat combining oversized incisors, bristling spine fur, and red feral eyes.',
+    }),
+    Object.freeze({
+      key: 'common_base_sewer_soot',
+      look: Object.freeze({ familyId: 'giant_rat', rank: 'common', specialty: null, form: 'base', regional: 'sewer_soot' }),
+      structuralSummary: 'Charcoal-slate sewer-soot giant rat with soot-darkened coat and pale dusty-pink ringed tail.',
+    }),
+    Object.freeze({
+      key: 'common_gnawfang_sewer_soot',
+      look: Object.freeze({ familyId: 'giant_rat', rank: 'common', specialty: null, form: 'gnawfang', regional: 'sewer_soot' }),
+      structuralSummary: 'Sewer-soot gnawfang rat sporting oversized yellow-ivory incisors and dark matted fur.',
+    }),
+    Object.freeze({
+      key: 'veteran_base_sewer_soot',
+      look: Object.freeze({ familyId: 'giant_rat', rank: 'veteran', specialty: null, form: 'base', regional: 'sewer_soot' }),
+      structuralSummary: 'Veteran sewer-soot giant rat with raised charcoal dorsal bristles and red eyes.',
+    }),
+    Object.freeze({
+      key: 'veteran_gnawfang_sewer_soot',
+      look: Object.freeze({ familyId: 'giant_rat', rank: 'veteran', specialty: null, form: 'gnawfang', regional: 'sewer_soot' }),
+      structuralSummary: 'Full veteran sewer-soot gnawfang silhouette with oversized incisors, notched ears, and bristled spine.',
+    }),
+  ]),
+});
+
+const ORAL_META = Object.freeze({
+  back: 24,
+  tip: 34,
+  lipY: 18,
+  throat: 0x3b1f22,
+  palate: 0x8a4d55,
+  tongue: 0xc9737f,
+  gum: 0x733a42,
+  teeth: 0xe8dc9c,
+  baleen: false,
+});
+
+const RAT_JOINT_LIMITS = Object.freeze({
+  pelvis: jointLimits('pelvis', true, { rx: [-0.24, 0.26], ry: [-0.28, 0.28], rz: [-0.16, 0.16] }),
+  torso: jointLimits('torso', true, { rx: [-0.26, 0.28], ry: [-0.30, 0.30], rz: [-0.18, 0.18] }),
+  neck_0: jointLimits('neck', true, { rx: [-0.38, 0.42], ry: [-0.46, 0.46], rz: [-0.22, 0.22] }),
+  head: jointLimits('head', true, { rx: [-0.36, 0.40], ry: [-0.50, 0.50], rz: [-0.24, 0.24] }),
+  ear_L: jointLimits('ear', true, { rx: [-0.14, 0.14], ry: [-0.18, 0.18], rz: [-0.16, 0.12] }),
+  ear_R: jointLimits('ear', true, { rx: [-0.14, 0.14], ry: [-0.18, 0.18], rz: [-0.12, 0.16] }),
+  tail_0: jointLimits('tail', true, { rx: [-0.26, 0.34], ry: [-0.46, 0.46], rz: [-0.22, 0.22] }),
+  tail_1: jointLimits('tail', true, { rx: [-0.28, 0.36], ry: [-0.52, 0.52], rz: [-0.24, 0.24] }),
+  tail_2: jointLimits('tail', true, { rx: [-0.32, 0.40], ry: [-0.56, 0.56], rz: [-0.26, 0.26] }),
+  front_L_upper: jointLimits('shoulder', true, { rx: [-0.88, 0.84], ry: [-0.22, 0.22], rz: [-0.18, 0.18] }),
+  front_R_upper: jointLimits('shoulder', true, { rx: [-0.88, 0.84], ry: [-0.22, 0.22], rz: [-0.18, 0.18] }),
+  front_L_lower: jointLimits('elbow', true, { rx: [-0.95, 0.28], ry: [-0.12, 0.12], rz: [-0.10, 0.10] }),
+  front_R_lower: jointLimits('elbow', true, { rx: [-0.95, 0.28], ry: [-0.12, 0.12], rz: [-0.10, 0.10] }),
+  front_L_foot: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.10, 0.10] }),
+  front_R_foot: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.10, 0.10] }),
+  hind_L_upper: jointLimits('hip', true, { rx: [-0.88, 0.82], ry: [-0.22, 0.22], rz: [-0.18, 0.18] }),
+  hind_R_upper: jointLimits('hip', true, { rx: [-0.88, 0.82], ry: [-0.22, 0.22], rz: [-0.18, 0.18] }),
+  hind_L_lower: jointLimits('knee', true, { rx: [-0.24, 1.08], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hind_R_lower: jointLimits('knee', true, { rx: [-0.24, 1.08], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hind_L_foot: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hind_R_foot: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+});
+
+// Paint shaders (ALWAYS evaluated immediately via fn(x, y, z) to return pure hex integers)
+const furGreyBrown = paint('fur', 0x6b645c);
+const furCoarseDark = paint('fur', 0x4e4842);
+const furBelly = paint('fur', 0x9c9489);
+const furSoot = paint('fur', 0x43464b);
+const furSootDark = paint('fur', 0x2e3035);
+const skinPinkGrey = paint('plaster', 0xc2989c);
+const skinTailRing = paint('plaster', 0x9e757a);
+const skinEarInner = paint('plaster', 0xd4a5aa);
+
+const PAL = Object.freeze({
+  nosePink: 0xd89ba3,
+  eyeDark: 0x1b1618,
+  eyeRed: 0xc43b3b,
+  eyeGlint: 0xffffff,
+  incisorIvory: 0xe8dc9c,
+  incisorTip: 0xd6c478,
+  mawDark: 0x3b1f22,
+  clawPale: 0xc9bfa8,
+});
+
+function resolveLook(rawLook) {
+  if (!rawLook || typeof rawLook !== 'object') return DEFAULT_LOOK;
+  return {
+    familyId: rawLook.familyId ?? 'giant_rat',
+    rank: rawLook.rank === 'veteran' ? 'veteran' : 'common',
+    specialty: null,
+    form: rawLook.form === 'gnawfang' ? 'gnawfang' : 'base',
+    regional: rawLook.regional === 'sewer_soot' ? 'sewer_soot' : null,
+  };
+}
+
+function fillBox(draw, x0, y0, z0, x1, y1, z1, colFn) {
+  const ix0 = Math.round(Math.min(x0, x1));
+  const ix1 = Math.round(Math.max(x0, x1));
+  const iy0 = Math.round(Math.min(y0, y1));
+  const iy1 = Math.round(Math.max(y0, y1));
+  const iz0 = Math.round(Math.min(z0, z1));
+  const iz1 = Math.round(Math.max(z0, z1));
+  for (let x = ix0; x <= ix1; x++) {
+    for (let y = iy0; y <= iy1; y++) {
+      for (let z = iz0; z <= iz1; z++) {
+        const col = typeof colFn === 'function' ? colFn(x, y, z) : colFn;
+        if (col) draw.point(x, y, z, col);
+      }
+    }
+  }
+}
+
+export function buildGiantRatBaseRig(id = ASSET_ID, ctx = {}) {
+  const lodLevel = Number(ctx.lodLevel ?? ctx.lod ?? 0) >= 1 ? 1 : 0;
+  const vs = Number.isFinite(ctx.voxelSizeMeters)
+    ? ctx.voxelSizeMeters
+    : (Number.isFinite(ctx.voxelSize) ? ctx.voxelSize : VOXEL_SIZE);
+  const look = resolveLook(ctx.look);
+  const isVeteran = look.rank === 'veteran';
+  const isGnawfang = look.form === 'gnawfang';
+  const isSoot = look.regional === 'sewer_soot';
+
+  const coatMain = isSoot ? furSoot : furGreyBrown;
+  const coatDark = isSoot ? furSootDark : furCoarseDark;
+  const coatShader = (x, y, z) => {
+    if (y <= 14) return furBelly(x, y, z);
+    if (y >= 26 && Math.abs(x) <= 3) return coatDark(x, y, z);
+    return ((x * 3 + y * 5 + z) & 7) < 2 ? coatDark(x, y, z) : coatMain(x, y, z);
+  };
+
+  const rigCtx = { ...ctx, lodLevel };
+
+  const kernel = rig(id, vs, 'quadruped', rigCtx, {
+    oral: ORAL_META,
+    limits: RAT_JOINT_LIMITS,
+    motionProfile: MOTION_PROFILE,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    lodStep: 2,
+    solve(n, t, clip) {
+      if (clip === 'roar' || clip === 'attack_bite') {
+        if (n.name === 'head') n.rotation.x -= 0.22;
+        else if (n.name === 'neck_0') n.rotation.x -= 0.14;
+      } else if (clip === 'run' || clip === 'attack_pounce' || clip === 'attack_charge') {
+        if (n.name === 'tail_0') n.rotation.y = 0.22 * Math.sin(t * 7.5);
+        else if (n.name === 'tail_1') n.rotation.y = 0.28 * Math.sin(t * 7.5 - 0.7);
+        else if (n.name === 'tail_2') n.rotation.y = 0.34 * Math.sin(t * 7.5 - 1.4);
+      } else if (clip === 'attack_claw_l' && (n.name === 'front_L_upper' || n.name === 'front_L_lower')) {
+        n.rotation.x -= 0.72 * Math.abs(Math.sin(t * 6.5));
+      } else if (clip === 'attack_claw_r' && (n.name === 'front_R_upper' || n.name === 'front_R_lower')) {
+        n.rotation.x -= 0.72 * Math.abs(Math.sin(t * 6.5));
+      }
+    },
+  });
+
+  const part = sculptor(kernel);
+
+  // Strongly hunched pear-shaped rodent torso profile (plump rump, arched back, tapered forequarters)
+  const bodySections = axialProfile([
+    [-19, 17.5, 5.2, 5.0],
+    [-13, 21.5, 9.4, 9.2],
+    [-5, 23.0, 10.2, 10.0],
+    [3, 22.5, 9.2, 9.0],
+    [10, 20.8, 7.6, 7.4],
+    [16, 19.6, 5.8, 5.6],
+  ]);
+
+  // 1. PELVIS ([0, 20, -10]): Plump arched rodent hindquarters
+  part('pelvis', 'root', [0, 20, -10], [-12, 10, -21], [12, 34, 1], (draw) => {
+    draw.loft(bodySections, -19, 1, coatShader);
+  });
+
+  // 2. TORSO ([0, 21, 2]): Hunched coarse-furred back tapering toward shoulders
+  part('torso', 'pelvis', [0, 21, 2], [-11, 10, 0], [11, 35, 18], (draw) => {
+    draw.loft(bodySections, 0, 16, coatShader);
+    // Veteran bristling coarse dorsal fur tufts along arched spine
+    if (isVeteran) {
+      for (let z = -2; z <= 12; z += 3) {
+        const yTop = z <= 4 ? 32 : 30;
+        fillBox(draw, -1, yTop - 1, z, 1, yTop + 1, z + 1, coatDark);
+      }
+    }
+  });
+
+  // 3. NECK_0 ([0, 20, 15]): Low forward-reaching rodent neck
+  part('neck_0', 'torso', [0, 20, 15], [-6, 14, 13], [6, 26, 22], (draw) => {
+    draw.rod(
+      [
+        [0, 19.8, 15.0, 5.2],
+        [0, 20.0, 19.5, 4.6],
+      ],
+      coatShader,
+    );
+  });
+
+  // 4. HEAD ([0, 20, 20]): Pointed rodent snout, beady eyes, pink nose & voxel-sculpted buck incisors
+  part('head', 'neck_0', [0, 20, 20], [-6, 13, 17], [6, 28, 36], (draw) => {
+    draw.rod(
+      [
+        [0, 20.5, 20.5, 5.0],
+        [0, 20.2, 24.5, 4.2],
+        [0, 19.5, 28.5, 3.0],
+        [0, 19.0, 32.5, 1.9],
+      ],
+      (x, y, z) => (z >= 32 ? PAL.nosePink : coatMain(x, y, z)),
+    );
+
+    // Pink twitching nose tip
+    fillBox(draw, -1, 18, 33, 1, 20, 34, PAL.nosePink);
+
+    // Beady side-set rodent eyes with bright white specular glint (L = -X, R = +X)
+    for (const s of [-1, 1]) {
+      const ex = s * 4;
+      draw.point(ex, 22, 25, isVeteran ? PAL.eyeRed : PAL.eyeDark);
+      draw.point(ex, 22, 26, PAL.eyeDark);
+      draw.point(ex, 23, 25, PAL.eyeGlint);
+    }
+
+    // Directly voxel-sculpted mouth & prominent twin yellow-ivory buck incisors
+    fillBox(draw, -2, 16, 28, 2, 17, 32, PAL.mawDark);
+    const toothDrop = isGnawfang ? 13 : 15;
+    fillBox(draw, -1, toothDrop, 32, -1, 17, 33, (x, y) => (y === toothDrop ? PAL.incisorTip : PAL.incisorIvory));
+    fillBox(draw, 1, toothDrop, 32, 1, 17, 33, (x, y) => (y === toothDrop ? PAL.incisorTip : PAL.incisorIvory));
+  });
+
+  // 5. LARGE ROUNDED PINK-GREY RODENT EARS (`ear_L`, `ear_R`, strictly mirrored L = -X, R = +X)
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const ex0 = s < 0 ? -9 : 4;
+    const ex1 = s < 0 ? -4 : 9;
+    part(`ear_${side}`, 'head', [s * 4.2, 24.0, 20.5], [ex0 - 1, 22, 17], [ex1 + 1, 31, 23], (draw) => {
+      for (let x = ex0; x <= ex1; x++) {
+        for (let y = 23; y <= 29; y++) {
+          const cx = s * 6.5;
+          const cy = 26.0;
+          const d = Math.hypot((x - cx) / 2.8, (y - cy) / 3.2);
+          if (d > 1.05) continue;
+          // Gnawfang battle notch on left ear top rim
+          if (isGnawfang && s < 0 && y >= 28 && x <= -7) continue;
+          draw.point(x, y, 20, d > 0.72 ? skinPinkGrey(x, y, 20) : skinEarInner(x, y, 20));
+          draw.point(x, y, 19, skinPinkGrey(x, y, 19));
+        }
+      }
+    });
+  }
+
+  // 6. LONG HAIRLESS RINGED PINK-GREY RAT TAIL (`tail_0..tail_2`)
+  part('tail_0', 'pelvis', [0, 17.5, -19], [-4, 11, -33], [4, 21, -17], (draw) => {
+    draw.rod(
+      [
+        [0, 17.5, -19.0, 2.3],
+        [0, 15.5, -25.0, 1.9],
+        [0, 13.0, -31.0, 1.6],
+      ],
+      (x, y, z) => (Math.abs(z) % 3 === 0 ? skinTailRing(x, y, z) : skinPinkGrey(x, y, z)),
+    );
+  });
+
+  part('tail_1', 'tail_0', [0, 13, -31], [-3, 5, -46], [3, 16, -29], (draw) => {
+    draw.rod(
+      [
+        [0, 13.0, -31.0, 1.5],
+        [0, 10.0, -37.5, 1.3],
+        [0, 7.2, -44.0, 1.1],
+      ],
+      (x, y, z) => (Math.abs(z) % 3 === 0 ? skinTailRing(x, y, z) : skinPinkGrey(x, y, z)),
+    );
+  });
+
+  part('tail_2', 'tail_1', [0, 7.2, -44], [-3, 2, -59], [3, 10, -42], (draw) => {
+    draw.rod(
+      [
+        [0, 7.2, -44.0, 1.1],
+        [0, 4.8, -50.5, 0.9],
+        [0, 3.2, -57.0, 0.8],
+      ],
+      (x, y, z) => (Math.abs(z) % 3 === 0 ? skinTailRing(x, y, z) : skinPinkGrey(x, y, z)),
+    );
+  });
+
+  // 7. SHORT AGILE FRONT RODENT LEGS & PINK-GREY CLAWED PAWS FLUSH AT y = 0 (`L = -X, R = +X`)
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const fx = s * 6.2;
+
+    part(`front_${side}_upper`, 'torso', [fx, 17, 10], [fx - 4, 9, 6], [fx + 4, 20, 14], (draw) => {
+      draw.rod(
+        [
+          [fx, 17.5, 10.0, 3.2],
+          [fx, 11.5, 10.5, 2.4],
+        ],
+        coatMain,
+      );
+    });
+
+    part(`front_${side}_lower`, `front_${side}_upper`, [fx, 11.5, 10.5], [fx - 3, 3, 7], [fx + 3, 13, 14], (draw) => {
+      draw.rod(
+        [
+          [fx, 11.5, 10.5, 2.2],
+          [fx, 5.0, 11.0, 1.8],
+        ],
+        (x, y, z) => (y <= 7 ? skinPinkGrey(x, y, z) : coatMain(x, y, z)),
+      );
+    });
+
+    // Short clawed pink-grey rodent forepaw grounded flat at y = 0 (2-vox thick sole for LOD1)
+    part(`front_${side}_foot`, `front_${side}_lower`, [fx, 4.5, 11.0], [fx - 4, 0, 8], [fx + 4, 6, 17], (draw) => {
+      const ix = Math.round(fx);
+      fillBox(draw, ix - 2, 0, 9, ix + 2, 3, 13, skinPinkGrey);
+      for (const dx of [-2, 0, 2]) {
+        fillBox(draw, ix + dx, 0, 13, ix + dx, 1, 15, skinPinkGrey);
+        draw.point(ix + dx, 0, 16, PAL.clawPale);
+      }
+    });
+  }
+
+  // 8. HUNCHED HIND RODENT LEGS & ELONGATED CLAWED HIND FEET FLUSH AT y = 0 (`L = -X, R = +X`)
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const hx = s * 7.2;
+
+    part(`hind_${side}_upper`, 'pelvis', [hx, 18, -10], [hx - 5, 9, -16], [hx + 5, 23, -4], (draw) => {
+      draw.rod(
+        [
+          [hx, 19.0, -10.0, 4.4],
+          [hx, 12.0, -12.0, 3.0],
+        ],
+        coatMain,
+      );
+    });
+
+    part(`hind_${side}_lower`, `hind_${side}_upper`, [hx, 12, -12], [hx - 4, 3, -17], [hx + 4, 14, -8], (draw) => {
+      draw.rod(
+        [
+          [hx, 12.0, -12.0, 2.5],
+          [hx, 5.0, -13.0, 2.0],
+        ],
+        (x, y, z) => (y <= 7 ? skinPinkGrey(x, y, z) : coatMain(x, y, z)),
+      );
+    });
+
+    // Elongated rodent hind foot grounded flat at y = 0 (2-vox thick sole for LOD1 stability)
+    part(`hind_${side}_foot`, `hind_${side}_lower`, [hx, 4.5, -13.0], [hx - 4, 0, -16], [hx + 4, 6, -5], (draw) => {
+      const ix = Math.round(hx);
+      fillBox(draw, ix - 2, 0, -15, ix + 2, 3, -9, skinPinkGrey);
+      for (const dx of [-2, 0, 2]) {
+        fillBox(draw, ix + dx, 0, -9, ix + dx, 1, -7, skinPinkGrey);
+        draw.point(ix + dx, 0, -6, PAL.clawPale);
+      }
+    });
+  }
+
+  const handle = kernel.complete();
+  handle.groundOffsetY = 0;
+  handle.lodLevel = lodLevel;
+  handle.lodStep = lodLevel >= 1 ? 2 : 1;
+  handle.availableActions = AVAILABLE_ACTIONS;
+  return handle;
+}
+
+export function build(id = ASSET_ID, ctx = {}) {
+  const isCtx = id && typeof id === 'object';
+  const resolvedId = isCtx ? ASSET_ID : (id || ASSET_ID);
+  const resolvedCtx = isCtx ? id : ctx;
+  const handle = buildGiantRatBaseRig(resolvedId, resolvedCtx);
+  if (resolvedCtx.scope && typeof resolvedCtx.scope.onDispose === 'function' && !resolvedCtx.scope.disposed) {
+    const rawDispose = handle.dispose.bind(handle);
+    const cancel = resolvedCtx.scope.onDispose(rawDispose);
+    handle.dispose = () => {
+      cancel?.();
+      rawDispose();
+    };
+  }
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  return build(ASSET_ID, ctx);
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.20, y: 0, z: -0.94 }),
+  max: Object.freeze({ x: 0.20, y: 0.56, z: 0.56 }),
+});
+
+const COLLIDERS = Object.freeze([
+  Object.freeze({
+    id: `col_${ASSET_ID}`,
+    kind: 'aabb',
+    layerMask: 4,
+    isTrigger: false,
+    ownerId: ASSET_ID,
+    floorId: 0,
+    revision: 1,
+    tag: 'monster_hitbox',
+    bounds: DEFAULT_BOUNDS,
+  }),
+]);
+
+function makeSocket(socketId, parentBoneId, x, y, z) {
+  return Object.freeze({
+    socketId,
+    parentBoneId,
+    position: Object.freeze({ x, y, z }),
+    rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
+    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
+    inheritScale: false,
+  });
+}
+
+const SOCKETS = Object.freeze([
+  makeSocket('head', 'head', 0.0, 0.08, 0.14),
+  makeSocket('mouth', 'head', 0.0, -0.02, 0.22),
+  makeSocket('back', 'torso', 0.0, 0.18, 0.0),
+]);
+
+const GIANT_RAT_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
+  id: ASSET_ID,
+  name: '巨鼠',
+  nameEn: 'Giant Rat',
+  lore: '出没于洞窟、地牢、废墟与城镇暗渠的猎犬体型灰毛啮齿兽，尖吻配外露门齿、圆大粉灰耳、拱背粗灰褐毛皮，拖着细长无毛环纹粉灰鼠尾。',
+  tags: ['fauna', 'creature', 'creature_family', 'giant_rat', 'quadruped', 'cavern', 'dungeon', 'ruin', 'town_village'],
+  icon: `icon_${ASSET_ID}`,
+  rigCategory: 'quadruped',
+  voxelSize: VOXEL_SIZE,
+  combatStats: {
+    level: 2,
+    maxHp: 24,
+    ac: 12,
+    speed: 9.4,
+    abilities: { STR: 9, DEX: 15, CON: 11, INT: 3, WIS: 10, CHA: 4 },
+    actions: ['gnaw_bite', 'scurry_lunge', 'claw_scratch'],
+    xpReward: 110,
+  },
+  buildRigFn(_materials, voxelSize = VOXEL_SIZE, variantSeed = 0) {
+    const seededLook = VARIANT_MATRIX.looks[Math.abs(Number(variantSeed) || 0) % VARIANT_MATRIX.looks.length].look;
+    return buildGiantRatBaseRig(ASSET_ID, { voxelSizeMeters: voxelSize, look: seededLook });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      return rigHandle.animate(elapsed, animState);
+    }
+    return null;
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  packId: PACK_ID,
+  name: '巨鼠',
+  nameEn: 'Giant Rat',
+  lore: '出没于洞窟、地牢、废墟与城镇暗渠的猎犬体型灰毛啮齿兽，尖吻配外露门齿、圆大粉灰耳、拱背粗灰褐毛皮，拖着细长无毛环纹粉灰鼠尾。',
+  category: 'creature',
+  domain: 'fauna',
+  baseClass: 'ArticulatedCreatureSculptBase',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'fauna',
+    'creature',
+    'creature_family',
+    'giant_rat',
+    'quadruped',
+    'cavern',
+    'dungeon',
+    'ruin',
+    'town_village',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: COLLIDERS,
+  budget: Object.freeze({
+    category: 'creature',
+    geometryMode: 'greedy_micro_voxel',
+    maxPrimitives: 180,
+    declaredPrimitives: 22,
+    maxVertices: 80000,
+    declaredVertices: 36000,
+    maxDrawCalls: 4,
+    declaredDrawCalls: 2,
+    sharedMaterialKeys: Object.freeze(['matte_voxel']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    usesSmoothPrimitives: false,
+    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
+  }),
+  iconRecipe: Object.freeze({
+    recipeId: `icon_${ASSET_ID}`,
+    assetId: ASSET_ID,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId: `geo_${ASSET_ID}`,
+    azimuthDeg: 35,
+    elevationDeg: 22,
+    bakeResolutionPx: 256,
+    outputSizePx: 128,
+    cameraFramingRatio: 0.84,
+    safePaddingRatio: 0.08,
+    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
+  }),
+  creatureFamily: CREATURE_FAMILY,
+  variantMatrix: VARIANT_MATRIX,
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  creatureMeta: Object.freeze({
+    rigCategory: 'quadruped',
+    sizeTier: 'small',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'giant_rat',
+    sockets: SOCKETS,
+    colliders: COLLIDERS,
+    animateStates: AVAILABLE_ACTIONS,
+  }),
+  combatStats: Object.freeze({
+    level: 2,
+    maxHp: 24,
+    ac: 12,
+    speed: 9.4,
+    abilities: Object.freeze({ STR: 9, DEX: 15, CON: 11, INT: 3, WIS: 10, CHA: 4 }),
+    actions: Object.freeze(['gnaw_bite', 'scurry_lunge', 'claw_scratch']),
+    xpReward: 110,
+  }),
+  polymorphicInstance: GIANT_RAT_ARCHETYPE_INSTANCE,
+  build,
+  buildVisual,
+  createInstance,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

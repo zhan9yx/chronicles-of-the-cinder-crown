@@ -1,0 +1,76 @@
+{
+  "wave": "P4F11",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c11_snk_birch_wildmushroom_hotpot",
+      "ok": true,
+      "part": "B",
+      "lod0": 28660,
+      "lod1": 8260,
+      "colors": 2610,
+      "mats": [
+        "metallic_forged",
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_birchsap_clear_carafe",
+      "ok": true,
+      "part": "B",
+      "lod0": 24044,
+      "lod1": 6740,
+      "colors": 3182,
+      "mats": [
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_braised_tofu_claypot",
+      "ok": true,
+      "part": "B",
+      "lod0": 27860,
+      "lod1": 6200,
+      "colors": 2930,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_candied_hawthorn_sticks",
+      "ok": true,
+      "part": "B",
+      "lod0": 22552,
+      "lod1": 8132,
+      "colors": 3068,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    }
+  ]
+}

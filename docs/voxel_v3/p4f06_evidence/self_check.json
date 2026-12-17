@@ -1,0 +1,72 @@
+{
+  "wave": "P4F06",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "cfam_ghost_base",
+      "ok": true,
+      "part": "A",
+      "lod0": 40372,
+      "lod1": 13036,
+      "colors": 3746,
+      "mats": [
+        "opaque_voxel",
+        "translucent_crystal",
+        "emissive_rune"
+      ],
+      "joints": 12,
+      "arch": "floating_ethereal",
+      "strideHz": 1.5,
+      "errors": []
+    },
+    {
+      "id": "cfam_ghost_elite",
+      "ok": true,
+      "part": "A",
+      "lod0": 101488,
+      "lod1": 33304,
+      "colors": 6788,
+      "mats": [
+        "translucent_crystal",
+        "emissive_rune",
+        "metallic_forged",
+        "matte_voxel"
+      ],
+      "joints": 15,
+      "arch": "floating_ethereal",
+      "strideHz": 1.44,
+      "errors": []
+    },
+    {
+      "id": "cfam_griffin_base",
+      "ok": true,
+      "part": "A",
+      "lod0": 37428,
+      "lod1": 12936,
+      "colors": 4547,
+      "mats": [
+        "matte_voxel"
+      ],
+      "joints": 24,
+      "arch": "quadruped",
+      "strideHz": 1.56,
+      "errors": []
+    },
+    {
+      "id": "cfam_griffin_elite",
+      "ok": true,
+      "part": "A",
+      "lod0": 113768,
+      "lod1": 31824,
+      "colors": 11416,
+      "mats": [
+        "matte_voxel"
+      ],
+      "joints": 22,
+      "arch": "quadruped",
+      "strideHz": 1.48,
+      "errors": []
+    }
+  ]
+}

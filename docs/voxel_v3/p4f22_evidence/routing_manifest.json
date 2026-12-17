@@ -1,0 +1,29 @@
+{
+  "wave": "P4F22",
+  "entries": [
+    {
+      "id": "c5_cul_bamboo_steamer_crab_roe_soup_buns",
+      "packId": "pack_c2_culinary_tableware_feasts",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/culinary_tableware/p4d_bamboo_steamer_crab_roe_soup_buns.js"
+    },
+    {
+      "id": "c5_cul_castiron_skillet_sausage_butter_mash",
+      "packId": "pack_c2_culinary_tableware_feasts",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/culinary_tableware/p4d_castiron_skillet_sausage_butter_mash.js"
+    },
+    {
+      "id": "c5_cul_copper_pot_beef_root_hot_stew",
+      "packId": "pack_c2_culinary_tableware_feasts",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/culinary_tableware/p4d_copper_pot_beef_root_hot_stew.js"
+    },
+    {
+      "id": "c5_cul_earthen_stove_spiced_mulled_wine",
+      "packId": "pack_c2_culinary_tableware_feasts",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/culinary_tableware/p4d_earthen_stove_spiced_mulled_wine.js"
+    }
+  ]
+}

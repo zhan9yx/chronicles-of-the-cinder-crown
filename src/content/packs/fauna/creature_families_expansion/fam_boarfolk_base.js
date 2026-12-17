@@ -1,0 +1,738 @@
+/**
+ * @file src/content/packs/fauna/creature_families_expansion/fam_boarfolk_base.js
+ * Session 5 Phase 4 - Wave P4F01 (Boarfolk Base / Raider).
+ *
+ * Implements the V3.2 Mastercraft articulated biped model for the boarfolk
+ * family (`boarfolk` / `cfam_boarfolk_base`): thick-shouldered forward-leaning
+ * porcine head with moist flat snout disc, upturned lower ivory tusks, drooping
+ * ears, stiff dorsal bristle mane, hemp-rope and hide apron, and L = -X / R = +X
+ * symmetry with detachable equipment sockets (`hand.R`, `hand.L`, `back.high`, `head`).
+ */
+
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+
+export const ASSET_ID = 'cfam_boarfolk_base';
+export const PACK_ID = 'pack_fauna_creature_families_expansion';
+export const VOXEL_SIZE = 0.019;
+
+const RANKS = Object.freeze(['common', 'veteran']);
+const FORMS = Object.freeze(['base', 'long_tusks']);
+const COATS = Object.freeze([null, 'mud_bristle']);
+
+const DEFAULT_LOOK = Object.freeze({
+  familyId: 'boarfolk',
+  rank: 'common',
+  specialty: null,
+  form: 'base',
+  regional: null,
+});
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'prowl',
+  'backstep',
+  'attack_charge',
+  'attack_bite',
+  'attack_stomp',
+  'hit_flinch',
+  'stagger',
+  'roar',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'biped',
+  idle: 'forage',
+  strideHz: 1.48,
+  sway: 0.064,
+  lateral: 0.026,
+  counter: 0.095,
+  crestLag: 0.24,
+  breathHz: 0.52,
+  breath: 0.011,
+  curiosity: 0.22,
+  windup: 0.36,
+  strike: 0.18,
+  recovery: 0.44,
+});
+
+export const CREATURE_FAMILY = Object.freeze({
+  version: 1,
+  id: 'boarfolk',
+  ranks: RANKS,
+  forms: FORMS,
+  looks: Object.freeze([
+    Object.freeze({ familyId: 'boarfolk', rank: 'common', specialty: null, form: 'base', regional: null }),
+    Object.freeze({ familyId: 'boarfolk', rank: 'common', specialty: null, form: 'long_tusks', regional: null }),
+    Object.freeze({ familyId: 'boarfolk', rank: 'veteran', specialty: null, form: 'base', regional: 'mud_bristle' }),
+    Object.freeze({ familyId: 'boarfolk', rank: 'veteran', specialty: null, form: 'long_tusks', regional: 'mud_bristle' }),
+  ]),
+});
+
+export const VARIANT_MATRIX = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  familyId: 'boarfolk',
+  speciesId: 'boarfolk',
+  assetId: ASSET_ID,
+  voxelSizeMeters: VOXEL_SIZE,
+  defaultLook: DEFAULT_LOOK,
+  ranks: RANKS,
+  forms: FORMS,
+  regionalCoats: COATS,
+  coveredCount: 4,
+  looks: Object.freeze([
+    Object.freeze({
+      key: 'common_base_plain',
+      look: Object.freeze({ familyId: 'boarfolk', rank: 'common', specialty: null, form: 'base', regional: null }),
+      structuralSummary: 'Thick-shouldered russet-brown boarfolk raider with moist flat pink snout disc, upturned lower ivory tusks, drooping ears, stiff dorsal bristle mane, hemp-rope belt, and raw hide apron.',
+    }),
+    Object.freeze({
+      key: 'common_long_tusks_plain',
+      look: Object.freeze({ familyId: 'boarfolk', rank: 'common', specialty: null, form: 'long_tusks', regional: null }),
+      structuralSummary: 'Elongated flaring ivory boar tusks and broader snout bridge over the stocky russet raider frame.',
+    }),
+    Object.freeze({
+      key: 'veteran_base_mud_bristle',
+      look: Object.freeze({ familyId: 'boarfolk', rank: 'veteran', specialty: null, form: 'base', regional: 'mud_bristle' }),
+      structuralSummary: 'Mud-caked bristle coat with iron-ringed rope harness, reinforced hide shoulder wrap, and thicker dorsal bristle crest.',
+    }),
+    Object.freeze({
+      key: 'veteran_long_tusks_mud_bristle',
+      look: Object.freeze({ familyId: 'boarfolk', rank: 'veteran', specialty: null, form: 'long_tusks', regional: 'mud_bristle' }),
+      structuralSummary: 'Full veteran mud-bristle boarfolk charger with heavy elongated tusks, iron-ringed hemp harness, and reinforced hide wrap.',
+    }),
+  ]),
+});
+
+function resolveLook(rawLook) {
+  if (!rawLook || typeof rawLook !== 'object') return DEFAULT_LOOK;
+  return {
+    familyId: rawLook.familyId ?? 'boarfolk',
+    rank: rawLook.rank === 'veteran' ? 'veteran' : 'common',
+    specialty: null,
+    form: rawLook.form === 'long_tusks' ? 'long_tusks' : 'base',
+    regional: rawLook.regional === 'mud_bristle' ? 'mud_bristle' : null,
+  };
+}
+
+function makePalette() {
+  return {
+    boarHideRusset: paint('fur', 0x6e4a34),
+    boarHideDark: paint('fur', 0x4b3122),
+    boarHideMud: paint('fur', 0x574233),
+    boarHideBelly: paint('fur', 0x8f6b52),
+    snoutPink: paint('plaster', 0xc97b74),
+    snoutNostril: paint('ashlar', 0x472323),
+    bristleMane: paint('fur', 0x2d1e17),
+    ivoryTusk: paint('plaster', 0xede0c2),
+    tuskBase: paint('plaster', 0xcab996),
+    hempRope: paint('timber', 0xa88f62),
+    hideApron: paint('fur', 0x563c28),
+    muddyHide: paint('ashlar', 0x463628),
+    clovenHoof: paint('ashlar', 0x2c2522),
+    eyeAmber: paint('glaze', 0xd88824),
+    ironRing: paint('metal', 0x52575e),
+    oralGumHex: 0x8c3a44,
+    oralPalateHex: 0x682732,
+    oralTongueHex: 0xcf5d68,
+  };
+}
+
+function makeHeadProfile() {
+  // Strictly ascending Z tuples: [z, centreY, rx, ry]
+  // Heavy forward-leaning porcine skull tapering smoothly into a broad projecting snout
+  return axialProfile([
+    [-4, 75.5, 5.2, 5.4],
+    [1, 76.4, 7.6, 7.2],
+    [6, 76.2, 7.8, 7.0],
+    [11, 74.8, 6.2, 5.8],
+    [16, 73.2, 4.6, 4.4],
+    [20, 72.4, 3.6, 3.6],
+  ]);
+}
+
+function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
+  const sx = Math.floor(Math.min(x0, x1));
+  const ex = Math.ceil(Math.max(x0, x1));
+  const sy = Math.floor(Math.min(y0, y1));
+  const ey = Math.ceil(Math.max(y0, y1));
+  const sz = Math.floor(Math.min(z0, z1));
+  const ez = Math.ceil(Math.max(z0, z1));
+  for (let x = sx; x <= ex; x += 1) {
+    for (let y = sy; y <= ey; y += 1) {
+      for (let z = sz; z <= ez; z += 1) {
+        const col = typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn;
+        if (col != null && col !== 0) point(x, y, z, col);
+      }
+    }
+  }
+}
+
+function makeLimits() {
+  return {
+    pelvis: jointLimits('pelvis', true, { rx: [-0.34, 0.36], ry: [-0.32, 0.32], rz: [-0.24, 0.24] }),
+    torso: jointLimits('torso', false, { rx: [-0.28, 0.36], ry: [-0.38, 0.38], rz: [-0.24, 0.24], bend: 0.42 }),
+    neck: jointLimits('neck', false, { rx: [-0.32, 0.44], ry: [-0.46, 0.46], rz: [-0.22, 0.22], bend: 0.48 }),
+    head: jointLimits('head', false, { rx: [-0.36, 0.46], ry: [-0.52, 0.52], rz: [-0.24, 0.24], bend: 0.54 }),
+    jaw: jointLimits('jaw', false, { rx: [-0.04, 0.62], ry: [0, 0], rz: [0, 0] }),
+    ear_L: jointLimits('ear_L', false, { rx: [-0.36, 0.36], ry: [-0.30, 0.30], rz: [-0.46, 0.46] }),
+    ear_R: jointLimits('ear_R', false, { rx: [-0.36, 0.36], ry: [-0.30, 0.30], rz: [-0.46, 0.46] }),
+    tail_0: jointLimits('tail_0', false, { rx: [-0.35, 0.40], ry: [-0.48, 0.48], rz: [-0.28, 0.28] }),
+    arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.45, 0.95], ry: [-0.48, 0.48], rz: [-0.62, 0.36] }),
+    arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.38, 0.24], ry: [-0.30, 0.30], rz: [-0.22, 0.22] }),
+    arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.45, 0.95], ry: [-0.48, 0.48], rz: [-0.36, 0.62] }),
+    arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.38, 0.24], ry: [-0.30, 0.30], rz: [-0.22, 0.22] }),
+    leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.88, 0.78], ry: [-0.24, 0.24], rz: [-0.22, 0.22] }),
+    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.18, 0.98], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+    leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.88, 0.78], ry: [-0.24, 0.24], rz: [-0.22, 0.22] }),
+    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.18, 0.98], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  };
+}
+
+function makeMotionFit() {
+  const vs = VOXEL_SIZE;
+  return {
+    version: 1,
+    preset: 'humanoid',
+    contacts: [
+      { id: 'L', chain: ['leg_L_upper', 'leg_L_lower'], at: [0, -18 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'R', chain: ['leg_R_upper', 'leg_R_lower'], at: [0, -18 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+    anchors: [
+      { id: 'hand_r', bone: 'arm_R_lower', at: [1 * vs, -16 * vs, 5 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'hand_l', bone: 'arm_L_lower', at: [-1 * vs, -16 * vs, 5 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'back_high', bone: 'torso', at: [0, 22 * vs, -11 * vs], up: [0, 1, 0], forward: [0, 0, -1] },
+      { id: 'head_top', bone: 'head', at: [0, 10 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+  };
+}
+
+function applyBoarfolkMotion(n, t, clip) {
+  const a = String(clip || 'idle').toLowerCase();
+
+  // Drooping boar ears bob naturally while sniffing, running, or charging
+  const earBob = (a === 'run' || a === 'attack_charge') ? 0.22 * Math.sin(t * 7.4) : 0.08 * Math.sin(t * 2.8);
+  if (n.name === 'ear_L') n.rotation.z -= earBob;
+  if (n.name === 'ear_R') n.rotation.z += earBob;
+  if (n.name === 'tail_0') n.rotation.y += 0.26 * Math.sin(t * 5.6);
+
+  if (a === 'attack_charge') {
+    // Head-down bull-rush tusk gore posture
+    if (n.name === 'torso') n.rotation.x += 0.24;
+    if (n.name === 'neck') n.rotation.x += 0.28;
+    if (n.name === 'head') n.rotation.x += 0.16;
+    if (n.name === 'jaw') n.rotation.x += 0.18 + 0.12 * Math.abs(Math.sin(t * 6.5));
+  } else if (a === 'roar' || a === 'special') {
+    const surge = 0.5 + 0.5 * Math.sin(t * 5.0);
+    if (n.name === 'head') n.rotation.x -= 0.24 * surge;
+    if (n.name === 'jaw') n.rotation.x += 0.48 * surge;
+    if (n.name === 'arm_L_upper' || n.name === 'arm_R_upper') n.rotation.x -= 0.55 * surge;
+  } else if (a === 'graze') {
+    // Rooting snout toward ground for tubers and acorns
+    const sniff = Math.sin(t * 6.8);
+    if (n.name === 'torso') n.rotation.x += 0.20;
+    if (n.name === 'neck') n.rotation.x += 0.34 + 0.06 * sniff;
+    if (n.name === 'head') n.rotation.x += 0.22 - 0.05 * sniff;
+    if (n.name === 'jaw') n.rotation.x += 0.12 * Math.abs(sniff);
+  } else if (a === 'attack' || a === 'attack_bite') {
+    const strike = Math.max(0, Math.sin(t * 6.2));
+    if (n.name === 'arm_R_upper') n.rotation.x -= 0.92 * strike;
+    if (n.name === 'arm_R_lower') n.rotation.x -= 0.42 * strike;
+    if (n.name === 'jaw') n.rotation.x += 0.34 * strike;
+  }
+}
+
+function buildBoarfolkRig(id, ctx = {}) {
+  const look = resolveLook(ctx.look);
+  const isVeteran = look.rank === 'veteran';
+  const isLongTusks = look.form === 'long_tusks';
+  const isMudBristle = look.regional === 'mud_bristle';
+
+  const pal = makePalette();
+  const headProfile = makeHeadProfile();
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0);
+
+  const primaryHide = isMudBristle ? pal.boarHideMud : pal.boarHideRusset;
+
+  const boarSkin = (x, y, z, v = 0) => {
+    if (z >= 7 && Math.abs(x) <= 6) return pal.boarHideBelly(x, y, z);
+    if (v < -0.38 || z <= -7) return pal.boarHideDark(x, y, z);
+    return primaryHide(x, y, z);
+  };
+
+  const headSkin = (x, y, z, v = 0) => {
+    if (z >= 19 && Math.abs(x) <= 3 && y >= 70 && y <= 75) return pal.snoutPink(x, y, z);
+    if (Math.abs(x) <= 2 && y >= 78 && z <= 9) return pal.bristleMane(x, y, z);
+    if (v < -0.35) return pal.boarHideDark(x, y, z);
+    return primaryHide(x, y, z);
+  };
+
+  const jawHinge = [0, 71, 10];
+  const mouth = oralSculpt(headProfile, {
+    hinge: jawHinge,
+    lip: z => 72.0 - (z - 10) * 0.08,
+    tip: 20,
+    baleen: false,
+    skin: headSkin,
+    gum: pal.oralGumHex,
+    palate: pal.oralPalateHex,
+    tongue: pal.oralTongueHex,
+  });
+
+  const limits = makeLimits();
+  const motionFit = makeMotionFit();
+
+  const r = rig(
+    id,
+    VOXEL_SIZE,
+    'biped',
+    { ...ctx, lodLevel },
+    {
+      lodStep: 2,
+      oral: mouth.meta,
+      limits,
+      motionFit,
+      motionProfile: MOTION_PROFILE,
+      availableActions: AVAILABLE_ACTIONS,
+      solve: applyBoarfolkMotion,
+    },
+  );
+
+  const part = sculptor({ bone: r.bone });
+
+  // 1. PELVIS ([0, 36, 0]) - Broad hips, coarse hemp rope belt, raw hide loin-apron & tuber pouch
+  part('pelvis', 'root', [0, 36, 0], [-15, 24, -12], [15, 45, 13], ({ point, rod }) => {
+    // Muscular porcine hip core
+    rod([[0, 34, 0, 10.5], [0, 42, 0, 10.0]], boarSkin);
+    // Coarse hemp rope waist belt (double twisted band)
+    box(point, -12, 39, -9, 12, 42, 9, (x, y, z) => {
+      if (Math.abs(x) >= 11 && Math.abs(z) >= 8) return null;
+      if (y === 41 && ((x + z) & 1) === 0) return pal.hempRope(x, y, z);
+      if (y === 40) return pal.hempRope(x, y, z);
+      return pal.hideApron(x, y, z);
+    });
+    // Knotted hemp rope clasp & optional veteran iron belt ring at front
+    box(point, -3, 39, 9, 3, 42, 11, isVeteran ? pal.ironRing : pal.hempRope);
+    box(point, -2, 35, 10, -1, 39, 11, pal.hempRope);
+    box(point, 1, 36, 10, 2, 39, 11, pal.hempRope);
+
+    // Front & rear rugged hide apron flaps
+    for (let x = -7; x <= 7; x += 1) {
+      const drop = 26 + (Math.abs(x) % 3);
+      box(point, x, drop, 7, x, 39, 9, Math.abs(x) <= 2 ? pal.muddyHide : pal.hideApron);
+      box(point, x, drop + 1, -9, x, 39, -7, pal.hideApron);
+    }
+
+    // Foraging tuber & acorn leather pouch on left hip (L = -X)
+    box(point, -14, 33, -3, -10, 39, 4, pal.muddyHide);
+    box(point, -14, 38, -2, -11, 39, 3, pal.hempRope);
+  });
+
+  // 2. TAIL_0 ([0, 35, -9]) - Short curly tufted boar tail
+  part('tail_0', 'pelvis', [0, 35, -9], [-4, 30, -18], [4, 41, -8], ({ rod }) => {
+    rod(
+      [
+        [0, 35.5, -9.0, 2.0],
+        [0.5, 36.2, -13.0, 1.5],
+        [-0.5, 38.0, -15.2, 1.3],
+      ],
+      pal.boarHideDark,
+    );
+    rod([[-0.5, 38.0, -15.2, 1.8], [0, 36.8, -16.5, 1.6]], pal.bristleMane);
+  });
+
+  // 3. TORSO ([0, 42, 0]) - Thick hunched boar shoulders, barrel chest, stiff dorsal bristle mane
+  part('torso', 'pelvis', [0, 42, 0], [-20, 40, -15], [20, 74, 15], ({ point, rod }) => {
+    // Barrel-chested hunched boarfolk torso
+    rod(
+      [
+        [0, 42, 0.5, 11.2],
+        [0, 50, 1.5, 13.4],
+        [0, 59, 2.2, 14.8],
+        [0, 66, 2.6, 13.2],
+      ],
+      boarSkin,
+    );
+    // Broad hunched boar trapezius & shoulder hump
+    rod([[-14, 64, 0, 6.2], [0, 69, -2.5, 8.6], [14, 64, 0, 6.2]], pal.boarHideDark);
+
+    // Broad muscular chest & round belly shading
+    box(point, -8, 46, 9, 8, 60, 12, (x, y, z) => {
+      if (Math.hypot(x * 0.7, (y - 53) * 0.8) > 7.8) return null;
+      return pal.boarHideBelly(x, y, z);
+    });
+
+    // Stiff dark-brown dorsal bristle mane ridge down hunched spine
+    for (let y = 48; y <= 71; y += 1) {
+      const zBack = y < 58 ? -11 : -10 + Math.round((y - 58) * 0.25);
+      const ridgeH = isVeteran ? 3 : 2;
+      box(point, -2, y, zBack - ridgeH, 2, y, zBack, pal.bristleMane);
+    }
+
+    // Coarse hemp-rope diagonal chest sling across torso
+    rod([[-13, 66, 6, 1.6], [-3, 56, 12, 1.6], [8, 46, 10, 1.6]], pal.hempRope);
+    rod([[-13, 66, -6, 1.6], [-2, 55, -11, 1.6], [9, 45, -9, 1.6]], pal.hempRope);
+    if (isVeteran) {
+      // Veteran reinforced hide shoulder wrap on L (-X) shoulder
+      box(point, -18, 63, -7, -8, 70, 7, pal.hideApron);
+      box(point, -4, 54, 11, 0, 58, 13, pal.ironRing);
+    }
+  });
+
+  // 4. NECK ([0, 67, 4]) - Thick muscular forward-leaning boar neck with bristle mane
+  part('neck', 'torso', [0, 67, 4], [-10, 63, -4], [10, 76, 13], ({ point, rod }) => {
+    loftSocketPlug(headProfile, 0, -1, 0.08, 2);
+    rod([[0, 66, 3, 6.6], [0, 71, 5.5, 6.2], [0, 74, 7.0, 5.8]], boarSkin);
+    // Thick stiff bristle crest continuing up back of neck
+    box(point, -2, 67, -2, 2, 75, 2, pal.bristleMane);
+  });
+
+  // 5. HEAD ([0, 73, 7]) - Forward-leaning boar skull, moist flat pink snout disc, keen eyes & mane
+  part('head', 'neck', [0, 73, 7], [-12, 68, -6], [12, 87, 23], ({ point, rod, loft }) => {
+    loft(headProfile, -4, 20, headSkin);
+    mouth.upper(loft);
+
+    // Prominent moist flat porcine snout disc at nose tip (z = 19..22)
+    box(point, -4, 71, 19, 4, 76, 22, (x, y, z) => {
+      if (Math.abs(x) === 4 && (y === 71 || y === 76)) return null;
+      // Twin dark oval boar nostrils on the front face of the flat snout disc
+      if (z === 22 && (x === -2 || x === 2) && (y === 73 || y === 74)) return pal.snoutNostril(x, y, z);
+      return pal.snoutPink(x, y, z);
+    });
+
+    // Heavy bristly supraorbital brow & small keen amber boar eyes (L = -X, R = +X)
+    box(point, -7, 77, 10, 7, 80, 14, pal.boarHideDark);
+    for (const s of [-1, 1]) {
+      box(point, s * 5, 76, 12, s * 6, 77, 14, pal.eyeAmber);
+      point(s * 5, 76, 14, pal.snoutNostril(s * 5, 76, 14));
+    }
+
+    // Thick stiff dark-brown bristle mane mohawk crest over crown
+    rod([[0, 81, -2, 2.6], [0, 83, 4, 2.8], [0, 82, 10, 2.2]], pal.bristleMane);
+    if (isVeteran) {
+      // Iron nose ring pierced through lower snout septum
+      box(point, -1, 69, 20, 1, 71, 22, pal.ironRing);
+    }
+  });
+
+  // 6. DROOPING NOTCHED BOAR EARS (ear_L at -X, ear_R at +X)
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? -1 : 1;
+    part(`ear_${side}`, 'head', [s * 7, 79, 5], [s * 7 - 6, 70, 0], [s * 7 + 6, 84, 11], ({ point, rod }) => {
+      rod(
+        [
+          [s * 7.0, 79.0, 5.0, 2.3],
+          [s * 10.2, 77.6, 6.2, 2.2],
+          [s * 11.4, 74.2, 7.6, 1.8],
+        ],
+        primaryHide,
+      );
+      // Soft pink inner ear flap facing forward/downward
+      box(point, s * 9, 75, 7, s * 10, 77, 8, pal.snoutPink);
+    });
+  }
+
+  // 7. ARTICULATED JAW & UPTURNED CURVED LOWER IVORY TUSKS (jaw)
+  part('jaw', 'head', jawHinge, [-11, 66, 8], [11, 82, 22], ({ point, rod, loft }) => {
+    mouth.lower(loft);
+    // Solid lower boar mandible chin backing (guarantees robust LOD1)
+    box(point, -4, 68, 11, 4, 71, 18, pal.boarHideDark);
+    box(point, -3, 69, 17, 3, 71, 20, pal.boarHideRusset);
+
+    // Pair of upturned curved ivory lower boar tusks flaring from both sides (L = -X, R = +X)
+    const tipY = isLongTusks ? 80.5 : 78.2;
+    const flareX = isLongTusks ? 9.2 : 7.4;
+    for (const s of [-1, 1]) {
+      rod(
+        [
+          [s * 4.5, 70.0, 15.5, 1.8],
+          [s * (flareX - 1.2), 73.2, 17.5, 1.5],
+          [s * flareX, tipY, 16.5, 1.1],
+        ],
+        (x, y, z) => (y < 71.8 ? pal.tuskBase(x, y, z) : pal.ivoryTusk(x, y, z)),
+      );
+    }
+  });
+
+  // 8. STOCKY MUSCULAR ARMS WITH HEMP ROPE WRIST WRAPS (L = -X, R = +X)
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? -1 : 1;
+
+    part(`arm_${side}_upper`, 'torso', [s * 16, 63, 1], [s * 16 - 7, 45, -7], [s * 16 + 7, 70, 9], ({ rod }) => {
+      rod(
+        [
+          [s * 15.5, 64.0, 1.0, 5.2],
+          [s * 17.2, 55.5, 1.2, 4.4],
+          [s * 17.8, 47.0, 1.8, 3.8],
+        ],
+        boarSkin,
+      );
+    });
+
+    part(`arm_${side}_lower`, `arm_${side}_upper`, [s * 18, 47, 2], [s * 18 - 6, 27, -5], [s * 18 + 6, 50, 11], ({ point, rod }) => {
+      // Heavy muscular forearm tapering to sturdy open-grip hand ready for hand.L / hand.R sockets
+      rod(
+        [
+          [s * 18.0, 47.0, 2.0, 4.0],
+          [s * 18.4, 38.0, 3.5, 3.6],
+          [s * 18.2, 31.5, 5.0, 3.2],
+        ],
+        boarSkin,
+      );
+      // Coarse hemp rope & hide forearm wrist wraps
+      box(point, s * 18 - 4, 35, 1, s * 18 + 4, 41, 7, (x, y, z) => {
+        if (Math.hypot(x - s * 18, z - 4) > 4.2) return null;
+        return y % 2 === 0 ? pal.hempRope(x, y, z) : pal.hideApron(x, y, z);
+      });
+      // Sturdy five-knuckle boar hand with curved open grip cavity
+      box(point, s * 18 - 3, 28, 3, s * 18 + 3, 32, 8, pal.boarHideDark);
+      box(point, s * 18 - 2, 28, 8, s * 18 + 2, 30, 9, pal.clovenHoof);
+    });
+  }
+
+  // 9. THICK BOWED LEGS, HEMP LEG BINDINGS & CLOVEN-HOOF BOOTS (L = -X, R = +X, flush at y = 0)
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? -1 : 1;
+
+    part(`leg_${side}_upper`, 'pelvis', [s * 8, 35, 0], [s * 8 - 6, 16, -7], [s * 8 + 6, 39, 8], ({ rod }) => {
+      rod(
+        [
+          [s * 8.0, 36.0, 0.0, 5.2],
+          [s * 8.5, 27.0, 0.8, 4.5],
+          [s * 8.5, 18.5, 0.5, 3.9],
+        ],
+        boarSkin,
+      );
+    });
+
+    // Even-Y lower pivot at y = 18, lo[1] = 0, solid foot block at y = 0..4 guarantees min.y === 0 on LOD0 & LOD1
+    part(`leg_${side}_lower`, `leg_${side}_upper`, [s * 8, 18, 0], [s * 8 - 6, 0, -7], [s * 8 + 6, 20, 11], ({ point, rod }) => {
+      rod([[s * 8.5, 18.5, 0.5, 3.8], [s * 8.5, 6.0, 0.8, 3.3]], pal.muddyHide);
+      // Crossed hemp rope shin bindings over hide leg-wraps
+      box(point, s * 8 - 4, 6, -3, s * 8 + 4, 16, 4, (x, y, z) => {
+        if (Math.hypot(x - s * 8.5, z - 0.5) > 4.1) return null;
+        if (y === 8 || y === 11 || y === 14) return pal.hempRope(x, y, z);
+        return pal.hideApron(x, y, z);
+      });
+      // Grounded sturdy cloven-toe boarfoot & strapped leather boot flush at y = 0..4
+      box(point, s * 8 - 4, 0, -5, s * 8 + 4, 4, 7, (x, y, z) => {
+        if (y === 0) return pal.clovenHoof(x, y, z);
+        if (y === 4) return pal.hempRope(x, y, z);
+        return pal.muddyHide(x, y, z);
+      });
+      // Split twin keratin cloven hooves at front of foot
+      box(point, s * 8 - 4, 0, 6, s * 8 - 1, 3, 9, pal.clovenHoof);
+      box(point, s * 8 + 1, 0, 6, s * 8 + 4, 3, 9, pal.clovenHoof);
+    });
+  }
+
+  return r.complete();
+}
+
+/* ==========================================================================
+ * FROZEN ASSET ENTRY DESCRIPTOR, SOCKETS AND EXPORTS
+ * ========================================================================== */
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.456, y: 0, z: -0.342 }),
+  max: Object.freeze({ x: 0.456, y: 1.653, z: 0.437 }),
+});
+
+const COLLIDERS = Object.freeze([
+  Object.freeze({
+    id: `col_${ASSET_ID}`,
+    kind: 'aabb',
+    layerMask: 4,
+    isTrigger: false,
+    ownerId: ASSET_ID,
+    floorId: 0,
+    revision: 1,
+    tag: 'monster_hitbox',
+    bounds: DEFAULT_BOUNDS,
+  }),
+]);
+
+function makeSocket(socketId, parentBoneId, x, y, z) {
+  return Object.freeze({
+    socketId,
+    parentBoneId,
+    position: Object.freeze({ x, y, z }),
+    rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
+    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
+    inheritScale: false,
+  });
+}
+
+// Strict L = -X, R = +X socket conventions
+const SOCKETS = Object.freeze([
+  makeSocket('hand.R', 'arm_R_lower', 0.019, -0.304, 0.095),
+  makeSocket('hand.L', 'arm_L_lower', -0.019, -0.304, 0.095),
+  makeSocket('back.high', 'torso', 0, 0.418, -0.209),
+  makeSocket('head', 'head', 0, 0.190, 0.019),
+]);
+
+export function buildVisual(ctx = {}) {
+  const handle = buildBoarfolkRig(ASSET_ID, ctx);
+  if (ctx.scope && typeof ctx.scope.onDispose === 'function' && !ctx.scope.disposed) {
+    const rawDispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(rawDispose);
+    handle.dispose = () => {
+      cancel?.();
+      rawDispose();
+    };
+  }
+  return handle;
+}
+
+export function build(id = ASSET_ID, ctx = {}) {
+  if (id && typeof id === 'object') {
+    return buildVisual(id);
+  }
+  return buildBoarfolkRig(id || ASSET_ID, ctx);
+}
+
+export function createInstance(ctx = {}) {
+  const inst = new ArticulatedCreatureSculptBase({
+    id: ASSET_ENTRY.id,
+    name: ASSET_ENTRY.name,
+    nameEn: ASSET_ENTRY.nameEn,
+    lore: ASSET_ENTRY.lore,
+    tags: [...ASSET_ENTRY.tags],
+    icon: ASSET_ENTRY.iconRecipe.recipeId,
+    rigCategory: 'biped',
+    voxelSize: VOXEL_SIZE,
+    combatStats: {
+      ...ASSET_ENTRY.combatStats,
+      abilities: { ...ASSET_ENTRY.combatStats.abilities },
+      actions: [...ASSET_ENTRY.combatStats.actions],
+    },
+    buildRigFn(_materials, _voxelSize = VOXEL_SIZE, variantSeed = 0) {
+      const seededLook = VARIANT_MATRIX.looks[Math.abs(Number(variantSeed) || 0) % VARIANT_MATRIX.looks.length].look;
+      return buildBoarfolkRig(ASSET_ENTRY.id, { ...ctx, look: ctx.look ?? seededLook });
+    },
+    animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+      if (rigHandle && typeof rigHandle.animate === 'function') {
+        return rigHandle.animate(elapsed, animState);
+      }
+      return null;
+    },
+  });
+  inst.sizeTier = 'medium';
+  return inst;
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '猪头人基础阶',
+  nameEn: 'Boarfolk Raider',
+  lore: '肩背厚实、獠牙外拱的粗豪亚人族群，与兽人并无血缘，惯在林缘与丘陵洼地筑起泥栅猪寨。嗅觉极敏，嗜食块茎与橡果，正面冲撞势大力沉。',
+  category: 'creature',
+  domain: 'fauna',
+  baseClass: 'ArticulatedCreatureSculptBase',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'fauna',
+    'creature',
+    'creature_family',
+    'boarfolk',
+    'biped',
+    'deep_forest',
+    'hills',
+    'farmland',
+    'ruin',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: COLLIDERS,
+  budget: Object.freeze({
+    category: 'creature',
+    geometryMode: 'greedy_micro_voxel',
+    maxPrimitives: 160,
+    declaredPrimitives: 16,
+    maxVertices: 8000,
+    declaredVertices: 7200,
+    maxDrawCalls: 4,
+    declaredDrawCalls: 2,
+    sharedMaterialKeys: Object.freeze(['opaque_voxel']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    usesSmoothPrimitives: false,
+    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
+  }),
+  iconRecipe: Object.freeze({
+    recipeId: `icon_${ASSET_ID}`,
+    assetId: ASSET_ID,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId: `geo_${ASSET_ID}`,
+    azimuthDeg: 32,
+    elevationDeg: 20,
+    bakeResolutionPx: 256,
+    outputSizePx: 128,
+    cameraFramingRatio: 0.86,
+    safePaddingRatio: 0.08,
+    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
+  }),
+  creatureFamily: CREATURE_FAMILY,
+  motionProfile: MOTION_PROFILE,
+  availableActions: AVAILABLE_ACTIONS,
+  creatureMeta: Object.freeze({
+    rigCategory: 'biped',
+    sizeTier: 'medium',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'boarfolk',
+    bodyProfile: Object.freeze({
+      raceId: ASSET_ID,
+      stature: 1.653,
+      shoulderWidth: 0.684,
+      chestDepth: 0.456,
+      waistWidth: 0.456,
+      hipWidth: 0.494,
+      armLength: 0.684,
+      legLength: 0.665,
+      headScale: 1.18,
+      footPlaneY: 0,
+    }),
+    sockets: SOCKETS,
+    colliders: COLLIDERS,
+    animateStates: Object.freeze(['idle', 'walk', 'run', 'attack', 'attack_charge', 'roar', 'graze']),
+  }),
+  combatStats: Object.freeze({
+    level: 3,
+    maxHp: 44,
+    ac: 13,
+    speed: 9.0,
+    abilities: Object.freeze({ STR: 16, DEX: 11, CON: 15, INT: 8, WIS: 12, CHA: 9 }),
+    actions: Object.freeze(['tusk_gore_charge', 'club_smash', 'boar_bellow']),
+    xpReward: 150,
+  }),
+  createInstance,
+  buildVisual,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

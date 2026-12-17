@@ -1,0 +1,68 @@
+{
+  "wave": "P4F01",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "cfam_boarfolk_base",
+      "ok": true,
+      "part": "A",
+      "lod0": 53916,
+      "lod1": 17652,
+      "colors": 3213,
+      "mats": [
+        "matte_voxel"
+      ],
+      "joints": 17,
+      "arch": "biped",
+      "strideHz": 1.48,
+      "errors": []
+    },
+    {
+      "id": "cfam_boarfolk_elite",
+      "ok": true,
+      "part": "A",
+      "lod0": 78392,
+      "lod1": 24776,
+      "colors": 4661,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged"
+      ],
+      "joints": 19,
+      "arch": "biped",
+      "strideHz": 1.42,
+      "errors": []
+    },
+    {
+      "id": "cfam_dragonkin_base",
+      "ok": true,
+      "part": "A",
+      "lod0": 62012,
+      "lod1": 19100,
+      "colors": 2398,
+      "mats": [
+        "matte_voxel"
+      ],
+      "joints": 19,
+      "arch": "biped",
+      "strideHz": 1.54,
+      "errors": []
+    },
+    {
+      "id": "cfam_dragonkin_elite",
+      "ok": true,
+      "part": "A",
+      "lod0": 127916,
+      "lod1": 35856,
+      "colors": 4139,
+      "mats": [
+        "matte_voxel"
+      ],
+      "joints": 21,
+      "arch": "biped",
+      "strideHz": 1.46,
+      "errors": []
+    }
+  ]
+}

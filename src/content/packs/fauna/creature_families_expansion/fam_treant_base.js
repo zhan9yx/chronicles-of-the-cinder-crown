@@ -1,0 +1,701 @@
+/**
+ * @file src/content/packs/fauna/creature_families_expansion/fam_treant_base.js
+ * Session 5 Phase 4 - Wave P4F02 (Treant Base / Ancient Woodland Treant).
+ *
+ * Implements the V3.2 Mastercraft articulated biped model for the treant
+ * family (`treant` / `cfam_treant_base`): gnarled furrowed ancient bark trunk,
+ * mossy shoulder mantle, spreading tree-root feet, branching leafy canopy crown,
+ * and bioluminescent sap eyes and chest heartwood core, with L = -X / R = +X
+ * symmetry and detachable sockets (`hand.R`, `hand.L`, `back.high`, `head`).
+ */
+
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+
+export const ASSET_ID = 'cfam_treant_base';
+export const PACK_ID = 'pack_fauna_creature_families_expansion';
+export const VOXEL_SIZE = 0.026;
+
+const RANKS = Object.freeze(['common', 'elder']);
+const FORMS = Object.freeze(['base', 'wide_canopy']);
+const COATS = Object.freeze([null, 'autumn_moss']);
+
+const DEFAULT_LOOK = Object.freeze({
+  familyId: 'treant',
+  rank: 'common',
+  specialty: null,
+  form: 'base',
+  regional: null,
+});
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'prowl',
+  'backstep',
+  'attack_charge',
+  'attack_stomp',
+  'hit_flinch',
+  'stagger',
+  'roar',
+  'sleep',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'biped',
+  idle: 'guard',
+  strideHz: 1.40,
+  sway: 0.054,
+  lateral: 0.024,
+  counter: 0.072,
+  crestLag: 0.30,
+  breathHz: 0.36,
+  breath: 0.014,
+  curiosity: 0.16,
+  windup: 0.42,
+  strike: 0.22,
+  recovery: 0.54,
+});
+
+const SPECIAL_MATERIAL_CHANNELS = Object.freeze([
+  {
+    channel: 'emissive_rune',
+    parts: ['torso', 'head', 'jaw'],
+    note: 'Bioluminescent emerald tree-sap heartwood core inside bark chest hollow, glowing sap eyes, and luminous sap inner maw',
+  },
+]);
+
+export const CREATURE_FAMILY = Object.freeze({
+  version: 1,
+  id: 'treant',
+  ranks: RANKS,
+  forms: FORMS,
+  looks: Object.freeze([
+    Object.freeze({ familyId: 'treant', rank: 'common', specialty: null, form: 'base', regional: null }),
+    Object.freeze({ familyId: 'treant', rank: 'common', specialty: null, form: 'wide_canopy', regional: null }),
+    Object.freeze({ familyId: 'treant', rank: 'elder', specialty: null, form: 'base', regional: 'autumn_moss' }),
+    Object.freeze({ familyId: 'treant', rank: 'elder', specialty: null, form: 'wide_canopy', regional: 'autumn_moss' }),
+  ]),
+});
+
+export const VARIANT_MATRIX = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  familyId: 'treant',
+  speciesId: 'treant',
+  assetId: ASSET_ID,
+  voxelSizeMeters: VOXEL_SIZE,
+  defaultLook: DEFAULT_LOOK,
+  ranks: RANKS,
+  forms: FORMS,
+  regionalCoats: COATS,
+  coveredCount: 4,
+  looks: Object.freeze([
+    Object.freeze({
+      key: 'common_base_plain',
+      look: Object.freeze({ familyId: 'treant', rank: 'common', specialty: null, form: 'base', regional: null }),
+      structuralSummary: 'Ancient furrowed-bark woodland treant with moss-draped shoulders, glowing emerald sap eyes and chest heartwood core, branching leafy crown, and gnarled root feet.',
+    }),
+    Object.freeze({
+      key: 'common_wide_canopy_plain',
+      look: Object.freeze({ familyId: 'treant', rank: 'common', specialty: null, form: 'wide_canopy', regional: null }),
+      structuralSummary: 'Broader sprawling bough canopy and thicker verdant foliage clusters crowning the ancient bark frame.',
+    }),
+    Object.freeze({
+      key: 'elder_base_autumn_moss',
+      look: Object.freeze({ familyId: 'treant', rank: 'elder', specialty: null, form: 'base', regional: 'autumn_moss' }),
+      structuralSummary: 'Elder ancient treant with golden-amber autumn foliage, deeper furrowed oak bark, and amber resin beads.',
+    }),
+    Object.freeze({
+      key: 'elder_wide_canopy_autumn_moss',
+      look: Object.freeze({ familyId: 'treant', rank: 'elder', specialty: null, form: 'wide_canopy', regional: 'autumn_moss' }),
+      structuralSummary: 'Full elder autumn-canopy treant with expansive golden-russet boughs, glowing heartwood sap core, and thick gnarled roots.',
+    }),
+  ]),
+});
+
+function resolveLook(rawLook) {
+  if (!rawLook || typeof rawLook !== 'object') return DEFAULT_LOOK;
+  return {
+    familyId: rawLook.familyId ?? 'treant',
+    rank: rawLook.rank === 'elder' ? 'elder' : 'common',
+    specialty: null,
+    form: rawLook.form === 'wide_canopy' ? 'wide_canopy' : 'base',
+    regional: rawLook.regional === 'autumn_moss' ? 'autumn_moss' : null,
+  };
+}
+
+function makePalette() {
+  return {
+    barkDeep: paint('timber', 0x3b2c20),
+    barkMid: paint('timber', 0x523d2c),
+    barkHighlight: paint('timber', 0x6b523c),
+    heartwood: paint('timber', 0x7a5738),
+    mossDeep: paint('fur', 0x2f5a2c),
+    mossBright: paint('fur', 0x4e7c36),
+    leafCanopy: paint('fur', 0x3c6f2e),
+    leafSpring: paint('fur', 0x699a3e),
+    autumnLeaf: paint('fur', 0xa86c28),
+    autumnGold: paint('fur', 0xc99234),
+    sapGlow: paint('glaze', 0x6ce87c),
+    sapBright: paint('glaze', 0xb8ff9e),
+    amberSap: paint('glaze', 0xf2b038),
+    rootEarth: paint('ashlar', 0x362a20),
+    oralGumHex: 0x4a3424,
+    oralPalateHex: 0x2c1f16,
+    oralTongueHex: 0x5ed86e,
+  };
+}
+
+function makeHeadProfile() {
+  // Strictly ascending Z tuples: [z, centreY, rx, ry]
+  // Tall carved wooden visage integrated with knotted brow and mossy beard-jaw
+  return axialProfile([
+    [-6, 73.5, 4.8, 5.4],
+    [-2, 74.2, 6.8, 6.8],
+    [2, 74.0, 7.0, 6.6],
+    [6, 73.4, 6.2, 6.0],
+    [10, 72.6, 4.6, 4.8],
+    [12, 72.2, 3.2, 3.6],
+  ]);
+}
+
+function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
+  const sx = Math.floor(Math.min(x0, x1));
+  const ex = Math.ceil(Math.max(x0, x1));
+  const sy = Math.floor(Math.min(y0, y1));
+  const ey = Math.ceil(Math.max(y0, y1));
+  const sz = Math.floor(Math.min(z0, z1));
+  const ez = Math.ceil(Math.max(z0, z1));
+  for (let x = sx; x <= ex; x += 1) {
+    for (let y = sy; y <= ey; y += 1) {
+      for (let z = sz; z <= ez; z += 1) {
+        const col = typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn;
+        if (col != null && col !== 0) point(x, y, z, col);
+      }
+    }
+  }
+}
+
+function makeLimits() {
+  return {
+    pelvis: jointLimits('pelvis', true, { rx: [-0.26, 0.28], ry: [-0.28, 0.28], rz: [-0.18, 0.18] }),
+    torso: jointLimits('torso', false, { rx: [-0.24, 0.30], ry: [-0.34, 0.34], rz: [-0.20, 0.20], bend: 0.38 }),
+    bough_L: jointLimits('bough_L', false, { rx: [-0.22, 0.22], ry: [-0.24, 0.24], rz: [-0.28, 0.28] }),
+    bough_R: jointLimits('bough_R', false, { rx: [-0.22, 0.22], ry: [-0.24, 0.24], rz: [-0.28, 0.28] }),
+    neck: jointLimits('neck', false, { rx: [-0.26, 0.32], ry: [-0.42, 0.42], rz: [-0.18, 0.18], bend: 0.42 }),
+    head: jointLimits('head', false, { rx: [-0.30, 0.36], ry: [-0.48, 0.48], rz: [-0.20, 0.20], bend: 0.48 }),
+    jaw: jointLimits('jaw', false, { rx: [-0.04, 0.56], ry: [0, 0], rz: [0, 0] }),
+    arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.42, 0.92], ry: [-0.44, 0.44], rz: [-0.58, 0.34] }),
+    arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.32, 0.24], ry: [-0.28, 0.28], rz: [-0.20, 0.20] }),
+    arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.42, 0.92], ry: [-0.44, 0.44], rz: [-0.34, 0.58] }),
+    arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.32, 0.24], ry: [-0.28, 0.28], rz: [-0.20, 0.20] }),
+    leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.78, 0.68], ry: [-0.20, 0.20], rz: [-0.18, 0.18] }),
+    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.16, 0.90], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+    leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.78, 0.68], ry: [-0.20, 0.20], rz: [-0.18, 0.18] }),
+    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.16, 0.90], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  };
+}
+
+function makeMotionFit() {
+  const vs = VOXEL_SIZE;
+  return {
+    version: 1,
+    preset: 'humanoid',
+    contacts: [
+      { id: 'L', chain: ['leg_L_upper', 'leg_L_lower'], at: [0, -18 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'R', chain: ['leg_R_upper', 'leg_R_lower'], at: [0, -18 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+    anchors: [
+      { id: 'hand_r', bone: 'arm_R_lower', at: [1 * vs, -18 * vs, 4 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'hand_l', bone: 'arm_L_lower', at: [-1 * vs, -18 * vs, 4 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'back_high', bone: 'torso', at: [0, 22 * vs, -10 * vs], up: [0, 1, 0], forward: [0, 0, -1] },
+      { id: 'head_top', bone: 'head', at: [0, 14 * vs, 0], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'sap_heart', bone: 'torso', at: [0, 14 * vs, 9 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+  };
+}
+
+function applyTreantMotion(n, t, clip) {
+  const a = String(clip || 'idle').toLowerCase();
+
+  // Gentle wind-swept bough sway across all living states
+  const sway = a === 'death' ? 0 : (a === 'sleep' ? 0.03 : 0.09) * Math.sin(t * 1.9);
+  if (n.name === 'bough_L') n.rotation.z -= sway;
+  if (n.name === 'bough_R') n.rotation.z += sway;
+
+  if (a === 'sleep') {
+    // Disguised as an ancient slumbering oak: arms tucked vertically like boughs, head bowed
+    if (n.name === 'head') n.rotation.x += 0.24;
+    if (n.name === 'arm_L_upper') n.rotation.z -= 0.14;
+    if (n.name === 'arm_R_upper') n.rotation.z += 0.14;
+  } else if (a === 'roar' || a === 'special') {
+    const surge = 0.5 + 0.5 * Math.sin(t * 4.2);
+    if (n.name === 'torso') n.rotation.x -= 0.14 * surge;
+    if (n.name === 'head') n.rotation.x -= 0.22 * surge;
+    if (n.name === 'jaw') n.rotation.x += 0.44 * surge;
+    if (n.name === 'arm_L_upper' || n.name === 'arm_R_upper') n.rotation.x -= 0.68 * surge;
+  } else if (a === 'attack' || a === 'attack_stomp' || a === 'attack_charge') {
+    const slam = Math.max(0, Math.sin(t * 5.2));
+    if (n.name === 'arm_R_upper') n.rotation.x -= 1.02 * slam;
+    if (n.name === 'arm_R_lower') n.rotation.x -= 0.36 * slam;
+    if (n.name === 'jaw') n.rotation.x += 0.24 * slam;
+  }
+}
+
+function buildTreantRig(id, ctx = {}) {
+  const look = resolveLook(ctx.look);
+  const isElder = look.rank === 'elder';
+  const isWideCanopy = look.form === 'wide_canopy';
+  const isAutumn = look.regional === 'autumn_moss';
+
+  const pal = makePalette();
+  const headProfile = makeHeadProfile();
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0);
+
+  const canopyPrimary = isAutumn ? pal.autumnLeaf : pal.leafCanopy;
+  const canopyTip = isAutumn ? pal.autumnGold : pal.leafSpring;
+
+  const barkShader = (x, y, z, v = 0) => {
+    // Deep vertical bark furrows characteristic of ancient oak
+    const furrow = ((Math.abs(x * 2 + z) + Math.floor(y / 5)) % 4);
+    if (v > 0.52 && y > 54) return pal.mossDeep(x, y, z);
+    if (furrow === 0 || v < -0.40) return pal.barkDeep(x, y, z);
+    if (furrow === 2) return pal.barkHighlight(x, y, z);
+    return pal.barkMid(x, y, z);
+  };
+
+  const jawHinge = [0, 69, 6];
+  const mouth = oralSculpt(headProfile, {
+    hinge: jawHinge,
+    lip: z => 70.4 - (z - 6) * 0.08,
+    tip: 12,
+    baleen: false,
+    skin: barkShader,
+    gum: pal.oralGumHex,
+    palate: pal.oralPalateHex,
+    tongue: pal.oralTongueHex,
+  });
+
+  const limits = makeLimits();
+  const motionFit = makeMotionFit();
+
+  const r = rig(
+    id,
+    VOXEL_SIZE,
+    'biped',
+    { ...ctx, lodLevel },
+    {
+      lodStep: 2,
+      oral: mouth.meta,
+      limits,
+      motionFit,
+      motionProfile: MOTION_PROFILE,
+      availableActions: AVAILABLE_ACTIONS,
+      solve: applyTreantMotion,
+    },
+  );
+
+  const part = sculptor({ bone: r.bone });
+
+  // 1. PELVIS ([0, 34, 0]) - Gnarled lower tree trunk & flaring buttress root skirt
+  part('pelvis', 'root', [0, 34, 0], [-14, 24, -11], [14, 42, 11], ({ point, rod }) => {
+    rod([[0, 32, 0, 10.2], [0, 40, 0, 9.6]], barkShader);
+    // Hanging twisted bark strips & moss fronds around trunk waist
+    for (let x = -8; x <= 8; x += 2) {
+      const drop = 26 + (Math.abs(x) % 3);
+      box(point, x, drop, 7, x + 1, 37, 9, Math.abs(x) <= 2 ? pal.mossDeep : pal.barkDeep);
+      box(point, x, drop + 1, -9, x + 1, 37, -7, pal.barkDeep);
+    }
+  });
+
+  // 2. TORSO ([0, 40, 0]) - Furrowed Ancient Trunk, Mossy Shoulders & Glowing Sap Heartwood Core
+  part('torso', 'pelvis', [0, 40, 0], [-18, 38, -14], [18, 70, 14], ({ point, rod }) => {
+    // Massive gnarled barrel trunk tapering up into broad knotted shoulders
+    rod(
+      [
+        [0, 40, 0, 10.6],
+        [0, 49, 0.5, 12.2],
+        [0, 58, 0.8, 13.8],
+        [0, 65, 0.4, 12.0],
+      ],
+      barkShader,
+    );
+
+    // Split bark chest hollow revealing luminous emerald sap heartwood core (Skill 13 emissive_rune)
+    box(point, -5, 48, 7, 5, 58, 11, (x, y, z) => {
+      const d = Math.hypot(x * 0.9, (y - 53) * 0.75);
+      if (d <= 1.8) return pal.sapBright(x, y, z);
+      if (d <= 3.3) return pal.sapGlow(x, y, z);
+      if (d <= 4.6) return pal.heartwood(x, y, z);
+      return pal.barkDeep(x, y, z);
+    });
+    // Gnarled protective bark ribs framing the sap heartwood cavity
+    rod([[-6, 47, 9, 1.5], [-4, 53, 11, 1.4], [-5, 59, 9, 1.5]], pal.barkDeep);
+    rod([[6, 47, 9, 1.5], [4, 53, 11, 1.4], [5, 59, 9, 1.5]], pal.barkDeep);
+
+    // Lush forest moss mantle draping over shoulders & upper back
+    box(point, -14, 60, -10, 14, 68, 6, (x, y, z) => {
+      if (y < 64 && z > -2) return null;
+      if (Math.hypot(x * 0.6, z * 0.9) > 10.5) return null;
+      return ((x + y + z) & 3) === 0 ? pal.mossBright(x, y, z) : pal.mossDeep(x, y, z);
+    });
+
+    // Knotted dorsal bark ridge & optional elder amber resin nodules
+    for (let y = 44; y <= 65; y += 5) {
+      box(point, -2, y, -12, 2, y + 2, -9, pal.barkDeep);
+    }
+    if (isElder) {
+      box(point, -7, 54, 9, -6, 56, 11, pal.amberSap);
+      box(point, 6, 52, 9, 7, 54, 11, pal.amberSap);
+    }
+  });
+
+  // 3. SHOULDER BOUGH CANOPIES (bough_L at -X, bough_R at +X)
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? -1 : 1;
+    const reach = isWideCanopy ? 24 : 20;
+    part(`bough_${side}`, 'torso', [s * 12, 65, -2], [s * 12 - 14, 61, -12], [s * 12 + 14, 84, 10], ({ point, rod }) => {
+      // Sweeping gnarled timber branch rising outward from shoulder
+      rod(
+        [
+          [s * 12, 65, -2, 3.0],
+          [s * (reach - 3), 72, -3, 2.2],
+          [s * reach, 77, -1, 1.5],
+        ],
+        pal.barkDeep,
+      );
+      // Leafy canopy crown clusters perched on shoulder bough
+      box(point, s * (reach - 4) - 5, 73, -7, s * (reach - 4) + 5, 81, 4, (x, y, z) => {
+        const d = Math.hypot((x - s * (reach - 4)) * 0.85, (y - 77) * 1.1, (z + 1.5) * 0.9);
+        if (d > 5.0) return null;
+        return y >= 79 || ((x + z) & 3) === 0 ? canopyTip(x, y, z) : canopyPrimary(x, y, z);
+      });
+    });
+  }
+
+  // 4. NECK ([0, 66, 1]) - Twisted bark neck trunk
+  part('neck', 'torso', [0, 66, 1], [-8, 63, -6], [8, 74, 8], ({ rod }) => {
+    loftSocketPlug(headProfile, 0, -1, 0.08, 2);
+    rod([[0, 65, 1, 5.4], [0, 71, 2, 5.0]], barkShader);
+  });
+
+  // 5. HEAD ([0, 71, 2]) - Carved Bark Visage, Glowing Sap Eyes & Branching Tree-Crown Antlers
+  part('head', 'neck', [0, 71, 2], [-14, 67, -8], [14, 92, 15], ({ point, rod, loft }) => {
+    loft(headProfile, -6, 12, barkShader);
+    mouth.upper(loft);
+
+    // Knotted overhanging mossy bark brow & carved wooden nose ridge
+    box(point, -6, 76, 7, 6, 79, 12, pal.barkDeep);
+    box(point, -5, 79, 5, 5, 80, 11, pal.mossDeep);
+    rod([[0, 76, 10, 1.8], [0, 73, 13, 1.6]], pal.barkHighlight);
+
+    // Deep-set bioluminescent emerald tree-sap eyes (L = -X, R = +X)
+    for (const s of [-1, 1]) {
+      box(point, s * 3, 74, 9, s * 5, 75, 11, pal.sapGlow);
+      point(s * 4, 75, 11, pal.sapBright(s * 4, 75, 11));
+    }
+
+    // Branching twin crown boughs & leafy canopy crest atop head
+    for (const s of [-1, 1]) {
+      rod(
+        [
+          [s * 3.5, 79, 1, 2.2],
+          [s * 7.5, 84, 0, 1.6],
+          [s * 10.5, 88, 1, 1.1],
+        ],
+        pal.barkMid,
+      );
+    }
+    rod([[0, 80, -1, 2.4], [0, 86, -2, 1.6]], pal.barkDeep);
+    // Lush leafy tree-crown tuft crowning the treant
+    box(point, -9, 83, -6, 9, 90, 6, (x, y, z) => {
+      const d = Math.hypot(x * 0.65, (y - 86.5) * 1.15, z * 0.85);
+      if (d > 5.4) return null;
+      return y >= 88 || ((x + y) & 3) === 0 ? canopyTip(x, y, z) : canopyPrimary(x, y, z);
+    });
+  });
+
+  // 6. ARTICULATED SPLINTERED BARK LOWER JAW & MOSS BEARD (jaw)
+  part('jaw', 'head', jawHinge, [-6, 63, 4], [6, 71, 13], ({ point, loft }) => {
+    mouth.lower(loft);
+    // Solid gnarled bark jaw & hanging moss beard (guarantees robust LOD1)
+    box(point, -4, 67, 6, 4, 70, 11, pal.barkDeep);
+    box(point, -3, 64, 8, 3, 67, 11, (x, y, z) => (y === 64 ? pal.mossBright(x, y, z) : pal.mossDeep(x, y, z)));
+  });
+
+  // 7. GNARLED BRANCH ARMS & MULTI-TWIG HANDS (L = -X, R = +X)
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? -1 : 1;
+
+    part(`arm_${side}_upper`, 'torso', [s * 14, 62, 0], [s * 14 - 7, 42, -7], [s * 14 + 7, 68, 7], ({ point, rod }) => {
+      rod(
+        [
+          [s * 13.5, 62.5, 0.0, 4.6],
+          [s * 15.5, 53.0, 0.8, 3.8],
+          [s * 16.2, 44.0, 1.2, 3.4],
+        ],
+        barkShader,
+      );
+      // Mossy bark shoulder knot
+      box(point, s * 14 - 3, 62, -3, s * 14 + 3, 66, 3, pal.mossDeep);
+    });
+
+    part(`arm_${side}_lower`, `arm_${side}_upper`, [s * 16, 44, 1], [s * 16 - 7, 22, -6], [s * 16 + 7, 46, 11], ({ point, rod }) => {
+      // Heavy gnarled timber forearm expanding slightly toward woody claw hand
+      rod(
+        [
+          [s * 16.0, 44.0, 1.0, 3.4],
+          [s * 16.6, 34.5, 2.5, 3.6],
+          [s * 16.8, 27.5, 4.0, 3.8],
+        ],
+        barkShader,
+      );
+      // Spiraling green moss vine around forearm
+      rod([[s * 19.2, 40, 1, 1.0], [s * 16.5, 35, 5.5, 1.0], [s * 14.0, 30, 3, 1.0]], pal.mossBright);
+      // Three thick gnarled branch-finger claws (open grip for hand.L / hand.R)
+      rod([[s * 14.8, 27, 5, 1.4], [s * 14.2, 23, 7, 1.1]], pal.barkDeep);
+      rod([[s * 16.8, 27, 6, 1.5], [s * 16.8, 22.5, 8, 1.1]], pal.barkDeep);
+      rod([[s * 18.8, 27, 5, 1.4], [s * 19.4, 23, 7, 1.1]], pal.barkDeep);
+      box(point, s * 16 - 2, 26, 2, s * 16 + 2, 29, 6, pal.heartwood);
+    });
+  }
+
+  // 8. THICK TREE-ROOT LEGS & SPREADING GNARLED ROOT FEET (L = -X, R = +X, flush at y = 0)
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? -1 : 1;
+
+    part(`leg_${side}_upper`, 'pelvis', [s * 8, 34, 0], [s * 8 - 6, 16, -7], [s * 8 + 6, 38, 7], ({ rod }) => {
+      rod(
+        [
+          [s * 8.0, 35.0, 0.0, 4.6],
+          [s * 8.5, 26.5, 0.5, 4.1],
+          [s * 8.5, 18.5, 0.5, 3.7],
+        ],
+        barkShader,
+      );
+    });
+
+    // Even-Y lower pivot at y = 18, lo[1] = 0, broad root feet at y = 0..4 guarantees min.y === 0 on LOD0 & LOD1
+    part(`leg_${side}_lower`, `leg_${side}_upper`, [s * 8, 18, 0], [s * 8 - 7, 0, -8], [s * 8 + 7, 20, 11], ({ point, rod }) => {
+      rod([[s * 8.5, 18.5, 0.5, 3.6], [s * 8.5, 6.0, 0.5, 4.0]], barkShader);
+      // Mossy ankle collar
+      box(point, s * 8 - 3, 7, -3, s * 8 + 3, 10, 4, pal.mossDeep);
+      // Wide grounded trunk-root sole flush at y = 0..3
+      box(point, s * 8 - 4, 0, -5, s * 8 + 4, 3, 6, (x, y, z) => (y === 0 ? pal.rootEarth(x, y, z) : pal.barkDeep(x, y, z)));
+      // Spreading three-prong gnarled tree-root toes gripping the earth at y = 0..2
+      box(point, s * 8 - 5, 0, 5, s * 8 - 2, 2, 9, pal.barkMid);
+      box(point, s * 8 - 1, 0, 5, s * 8 + 2, 2, 10, pal.barkMid);
+      box(point, s * 8 + 3, 0, 4, s * 8 + 5, 2, 8, pal.barkDeep);
+      // Rear stabilizing heel root
+      box(point, s * 8 - 2, 0, -7, s * 8 + 2, 2, -4, pal.rootEarth);
+    });
+  }
+
+  const out = r.complete();
+  out.specialMaterialChannels = SPECIAL_MATERIAL_CHANNELS;
+  return out;
+}
+
+/* ==========================================================================
+ * FROZEN ASSET ENTRY DESCRIPTOR, SOCKETS AND EXPORTS
+ * ========================================================================== */
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.676, y: 0, z: -0.364 }),
+  max: Object.freeze({ x: 0.676, y: 2.366, z: 0.390 }),
+});
+
+const COLLIDERS = Object.freeze([
+  Object.freeze({
+    id: `col_${ASSET_ID}`,
+    kind: 'aabb',
+    layerMask: 4,
+    isTrigger: false,
+    ownerId: ASSET_ID,
+    floorId: 0,
+    revision: 1,
+    tag: 'monster_hitbox',
+    bounds: DEFAULT_BOUNDS,
+  }),
+]);
+
+function makeSocket(socketId, parentBoneId, x, y, z) {
+  return Object.freeze({
+    socketId,
+    parentBoneId,
+    position: Object.freeze({ x, y, z }),
+    rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
+    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
+    inheritScale: false,
+  });
+}
+
+// Strict L = -X, R = +X socket conventions
+const SOCKETS = Object.freeze([
+  makeSocket('hand.R', 'arm_R_lower', 0.026, -0.468, 0.104),
+  makeSocket('hand.L', 'arm_L_lower', -0.026, -0.468, 0.104),
+  makeSocket('back.high', 'torso', 0, 0.572, -0.260),
+  makeSocket('head', 'head', 0, 0.364, 0),
+]);
+
+export function buildVisual(ctx = {}) {
+  const handle = buildTreantRig(ASSET_ID, ctx);
+  if (ctx.scope && typeof ctx.scope.onDispose === 'function' && !ctx.scope.disposed) {
+    const rawDispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(rawDispose);
+    handle.dispose = () => {
+      cancel?.();
+      rawDispose();
+    };
+  }
+  return handle;
+}
+
+export function build(id = ASSET_ID, ctx = {}) {
+  if (id && typeof id === 'object') {
+    return buildVisual(id);
+  }
+  return buildTreantRig(id || ASSET_ID, ctx);
+}
+
+export function createInstance(ctx = {}) {
+  const inst = new ArticulatedCreatureSculptBase({
+    id: ASSET_ENTRY.id,
+    name: ASSET_ENTRY.name,
+    nameEn: ASSET_ENTRY.nameEn,
+    lore: ASSET_ENTRY.lore,
+    tags: [...ASSET_ENTRY.tags],
+    icon: ASSET_ENTRY.iconRecipe.recipeId,
+    rigCategory: 'biped',
+    voxelSize: VOXEL_SIZE,
+    combatStats: {
+      ...ASSET_ENTRY.combatStats,
+      abilities: { ...ASSET_ENTRY.combatStats.abilities },
+      actions: [...ASSET_ENTRY.combatStats.actions],
+    },
+    buildRigFn(_materials, _voxelSize = VOXEL_SIZE, variantSeed = 0) {
+      const seededLook = VARIANT_MATRIX.looks[Math.abs(Number(variantSeed) || 0) % VARIANT_MATRIX.looks.length].look;
+      return buildTreantRig(ASSET_ENTRY.id, { ...ctx, look: ctx.look ?? seededLook });
+    },
+    animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+      if (rigHandle && typeof rigHandle.animate === 'function') {
+        return rigHandle.animate(elapsed, animState);
+      }
+      return null;
+    },
+  });
+  inst.sizeTier = 'large';
+  return inst;
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '树精基础阶',
+  nameEn: 'Woodland Treant',
+  lore: '在魔力丰沛古林中生出灵智的巨木生灵，沉睡时与普通老树难以分辨；粗糙虬结古树皮躯干覆盖厚实青苔，胸腔木隙透出微光翠绿树液心核，迈动树根足守护深林秘境。',
+  category: 'creature',
+  domain: 'fauna',
+  baseClass: 'ArticulatedCreatureSculptBase',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'fauna',
+    'creature',
+    'creature_family',
+    'treant',
+    'biped',
+    'deep_forest',
+    'grove',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: COLLIDERS,
+  budget: Object.freeze({
+    category: 'creature',
+    geometryMode: 'greedy_micro_voxel',
+    maxPrimitives: 160,
+    declaredPrimitives: 15,
+    maxVertices: 8000,
+    declaredVertices: 7400,
+    maxDrawCalls: 4,
+    declaredDrawCalls: 2,
+    sharedMaterialKeys: Object.freeze(['opaque_voxel']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    usesSmoothPrimitives: false,
+    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
+  }),
+  iconRecipe: Object.freeze({
+    recipeId: `icon_${ASSET_ID}`,
+    assetId: ASSET_ID,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId: `geo_${ASSET_ID}`,
+    azimuthDeg: 32,
+    elevationDeg: 20,
+    bakeResolutionPx: 256,
+    outputSizePx: 128,
+    cameraFramingRatio: 0.86,
+    safePaddingRatio: 0.08,
+    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
+  }),
+  creatureFamily: CREATURE_FAMILY,
+  motionProfile: MOTION_PROFILE,
+  availableActions: AVAILABLE_ACTIONS,
+  specialMaterialChannels: SPECIAL_MATERIAL_CHANNELS,
+  creatureMeta: Object.freeze({
+    rigCategory: 'biped',
+    sizeTier: 'large',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'treant',
+    bodyProfile: Object.freeze({
+      raceId: ASSET_ID,
+      stature: 2.366,
+      shoulderWidth: 0.884,
+      chestDepth: 0.572,
+      waistWidth: 0.546,
+      hipWidth: 0.572,
+      armLength: 0.936,
+      legLength: 0.884,
+      headScale: 1.15,
+      footPlaneY: 0,
+    }),
+    sockets: SOCKETS,
+    colliders: COLLIDERS,
+    animateStates: Object.freeze(['idle', 'walk', 'run', 'attack', 'attack_stomp', 'roar', 'sleep']),
+  }),
+  combatStats: Object.freeze({
+    level: 5,
+    maxHp: 76,
+    ac: 15,
+    speed: 7.5,
+    abilities: Object.freeze({ STR: 18, DEX: 8, CON: 18, INT: 11, WIS: 14, CHA: 10 }),
+    actions: Object.freeze(['bough_slam', 'root_stomp', 'ancient_bellow']),
+    xpReward: 260,
+  }),
+  createInstance,
+  buildVisual,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

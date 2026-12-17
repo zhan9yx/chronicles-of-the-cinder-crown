@@ -1,0 +1,17 @@
+{
+  "wave": "P4F30",
+  "entries": [
+    {
+      "id": "c7_tav_smoked_cured_ham_stand",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_smoked_cured_ham_stand.js"
+    },
+    {
+      "id": "c7_tav_tangerine_peel_yellow_wine",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_tangerine_peel_yellow_wine.js"
+    }
+  ]
+}

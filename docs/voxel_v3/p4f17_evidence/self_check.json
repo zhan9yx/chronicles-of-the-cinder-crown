@@ -1,0 +1,77 @@
+{
+  "wave": "P4F17",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c11_snk_saffron_seafood_ricepan",
+      "ok": true,
+      "part": "B",
+      "lod0": 22116,
+      "lod1": 5300,
+      "colors": 2386,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "translucent_crystal",
+        "glazed_ceramic"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_saltcured_duckleg_pack",
+      "ok": true,
+      "part": "B",
+      "lod0": 10884,
+      "lod1": 3016,
+      "colors": 2680,
+      "mats": [
+        "matte_voxel",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_sauerkraut_sausage_skillet",
+      "ok": true,
+      "part": "B",
+      "lod0": 20572,
+      "lod1": 4260,
+      "colors": 2510,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "translucent_crystal",
+        "glazed_ceramic"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_sesame_naan_meatpocket",
+      "ok": true,
+      "part": "B",
+      "lod0": 20492,
+      "lod1": 5784,
+      "colors": 3652,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "glazed_ceramic"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    }
+  ]
+}

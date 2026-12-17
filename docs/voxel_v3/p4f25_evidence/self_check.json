@@ -1,0 +1,78 @@
+{
+  "wave": "P4F25",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c7_tav_brook_honey_sweet_mead",
+      "ok": true,
+      "part": "B",
+      "lod0": 28060,
+      "lod1": 7512,
+      "colors": 4832,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c7_tav_butter_flaky_croissant",
+      "ok": true,
+      "part": "B",
+      "lod0": 14856,
+      "lod1": 4640,
+      "colors": 2820,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "metallic_forged",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c7_tav_caramel_baked_custard",
+      "ok": true,
+      "part": "B",
+      "lod0": 14316,
+      "lod1": 4052,
+      "colors": 2676,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "metallic_forged",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c7_tav_chargrilled_lamb_leg_chop",
+      "ok": true,
+      "part": "B",
+      "lod0": 14776,
+      "lod1": 3704,
+      "colors": 2597,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "glazed_ceramic"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    }
+  ]
+}

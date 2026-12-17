@@ -1,0 +1,29 @@
+{
+  "wave": "P4F13",
+  "entries": [
+    {
+      "id": "c11_snk_creamy_clam_chowder",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_creamy_clam_chowder.js"
+    },
+    {
+      "id": "c11_snk_crispy_onion_meatpie",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_crispy_onion_meatpie.js"
+    },
+    {
+      "id": "c11_snk_dwarven_rye_hardtack",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_dwarven_rye_hardtack.js"
+    },
+    {
+      "id": "c11_snk_garlic_butter_prawns",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_garlic_butter_prawns.js"
+    }
+  ]
+}

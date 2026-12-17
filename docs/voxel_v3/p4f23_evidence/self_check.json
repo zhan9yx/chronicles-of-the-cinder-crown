@@ -1,0 +1,77 @@
+{
+  "wave": "P4F23",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c5_cul_oak_board_aged_cheese_cured_ham",
+      "ok": true,
+      "part": "B",
+      "lod0": 11812,
+      "lod1": 3508,
+      "colors": 3170,
+      "mats": [
+        "matte_voxel",
+        "glazed_ceramic",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c5_cul_ruby_claret_carafe_twin_goblets",
+      "ok": true,
+      "part": "B",
+      "lod0": 18732,
+      "lod1": 5608,
+      "colors": 2482,
+      "mats": [
+        "metallic_forged",
+        "translucent_crystal",
+        "matte_voxel"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c5_cul_two_tier_porcelain_berry_scone_stand",
+      "ok": true,
+      "part": "B",
+      "lod0": 22372,
+      "lod1": 6156,
+      "colors": 2740,
+      "mats": [
+        "metallic_forged",
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c5_cul_wicker_basket_orchard_fruit_grapes",
+      "ok": true,
+      "part": "B",
+      "lod0": 30836,
+      "lod1": 8208,
+      "colors": 7373,
+      "mats": [
+        "matte_voxel",
+        "translucent_crystal",
+        "glazed_ceramic"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    }
+  ]
+}

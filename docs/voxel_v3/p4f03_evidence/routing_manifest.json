@@ -1,0 +1,29 @@
+{
+  "wave": "P4F03",
+  "entries": [
+    {
+      "id": "cfam_goatman_base",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_goatman_base.js"
+    },
+    {
+      "id": "cfam_goatman_elite",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_goatman_elite.js"
+    },
+    {
+      "id": "cfam_vampire_base",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_vampire_base.js"
+    },
+    {
+      "id": "cfam_vampire_elite",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_vampire_elite.js"
+    }
+  ]
+}

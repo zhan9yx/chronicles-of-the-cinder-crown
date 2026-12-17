@@ -1,0 +1,29 @@
+{
+  "wave": "P4F24",
+  "entries": [
+    {
+      "id": "c7_tav_air_dried_sausage_board",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_air_dried_sausage_board.js"
+    },
+    {
+      "id": "c7_tav_autumn_apple_golden_cider",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_autumn_apple_golden_cider.js"
+    },
+    {
+      "id": "c7_tav_blueberry_cream_cheese_pie",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_blueberry_cream_cheese_pie.js"
+    },
+    {
+      "id": "c7_tav_brined_olive_mezze_dish",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_brined_olive_mezze_dish.js"
+    }
+  ]
+}

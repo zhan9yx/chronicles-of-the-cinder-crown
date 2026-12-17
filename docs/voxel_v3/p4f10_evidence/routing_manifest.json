@@ -1,0 +1,29 @@
+{
+  "wave": "P4F10",
+  "entries": [
+    {
+      "id": "cfam_snow_leopard_base",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_snow_leopard_base.js"
+    },
+    {
+      "id": "cfam_snow_leopard_elite",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_snow_leopard_elite.js"
+    },
+    {
+      "id": "c11_snk_almond_honey_waffles",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_almond_honey_waffles.js"
+    },
+    {
+      "id": "c11_snk_berry_millefeuille_tart",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_berry_millefeuille_tart.js"
+    }
+  ]
+}

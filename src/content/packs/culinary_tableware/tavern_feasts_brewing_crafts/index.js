@@ -21,6 +21,32 @@ import { upgradePart1TavernEntry } from './mastercraftPart1.js';
 import { upgradePart2TavernEntry } from './mastercraftPart2.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './cul_p2_white_porcelain_tea_service.js';
+import * as _p4Mod0 from './p4d_air_dried_sausage_board.js';
+import * as _p4Mod1 from './p4d_autumn_apple_golden_cider.js';
+import * as _p4Mod2 from './p4d_blueberry_cream_cheese_pie.js';
+import * as _p4Mod3 from './p4d_brined_olive_mezze_dish.js';
+import * as _p4Mod4 from './p4d_brook_honey_sweet_mead.js';
+import * as _p4Mod5 from './p4d_butter_flaky_croissant.js';
+import * as _p4Mod6 from './p4d_caramel_baked_custard.js';
+import * as _p4Mod7 from './p4d_chargrilled_lamb_leg_chop.js';
+import * as _p4Mod8 from './p4d_claypot_braised_wild_hare.js';
+import * as _p4Mod9 from './p4d_cream_braised_clams.js';
+import * as _p4Mod10 from './p4d_crispy_roast_suckling_pig.js';
+import * as _p4Mod11 from './p4d_herb_seared_fish_fillet.js';
+import * as _p4Mod12 from './p4d_honey_almond_sponge_cake.js';
+import * as _p4Mod13 from './p4d_iced_mint_summer_ale.js';
+import * as _p4Mod14 from './p4d_mushroom_stuffed_chicken_wings.js';
+import * as _p4Mod15 from './p4d_oak_aged_dark_stout.js';
+import * as _p4Mod16 from './p4d_orchard_brandy_decanter.js';
+import * as _p4Mod17 from './p4d_osmanthus_steamed_rice_cakes.js';
+import * as _p4Mod18 from './p4d_peppered_fried_river_shrimp.js';
+import * as _p4Mod19 from './p4d_red_copper_wine_warmer_set.js';
+import * as _p4Mod20 from './p4d_red_wine_braised_brisket.js';
+import * as _p4Mod21 from './p4d_sauerkraut_smoked_sausage_pot.js';
+import * as _p4Mod22 from './p4d_sesame_crisp_biscuit_basket.js';
+import * as _p4Mod23 from './p4d_sizzling_ironplate_venison.js';
+import * as _p4Mod24 from './p4d_smoked_cured_ham_stand.js';
+import * as _p4Mod25 from './p4d_tangerine_peel_yellow_wine.js';
 
 export const C7_TAVERN_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -250,6 +276,32 @@ const _phase2BasePack = Object.freeze({
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c7_tav_white_porcelain_tea_service: Object.freeze({ mod: _p2Mod0, vs: 0.006, span: Object.freeze([70, 28, 50]), bounds: Object.freeze({ min: Object.freeze({ x: -0.198, y: 0.0, z: -0.138 }), max: Object.freeze({ x: 0.198, y: 0.156, z: 0.138 }) }) }),
+  c7_tav_air_dried_sausage_board: Object.freeze({ mod: _p4Mod0, vs: 0.006, span: Object.freeze([47, 16, 31]), bounds: Object.freeze({ min: Object.freeze({ x: -0.141, y: 0.0, z: -0.093 }), max: Object.freeze({ x: 0.141, y: 0.096, z: 0.093 }) }) }),
+  c7_tav_autumn_apple_golden_cider: Object.freeze({ mod: _p4Mod1, vs: 0.006, span: Object.freeze([47, 35, 33]), bounds: Object.freeze({ min: Object.freeze({ x: -0.141, y: 0.0, z: -0.099 }), max: Object.freeze({ x: 0.141, y: 0.21, z: 0.099 }) }) }),
+  c7_tav_blueberry_cream_cheese_pie: Object.freeze({ mod: _p4Mod2, vs: 0.006, span: Object.freeze([58, 12, 43]), bounds: Object.freeze({ min: Object.freeze({ x: -0.174, y: 0.0, z: -0.129 }), max: Object.freeze({ x: 0.174, y: 0.072, z: 0.129 }) }) }),
+  c7_tav_brined_olive_mezze_dish: Object.freeze({ mod: _p4Mod3, vs: 0.005, span: Object.freeze([45, 15, 45]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1125, y: 0.0, z: -0.1125 }), max: Object.freeze({ x: 0.1125, y: 0.075, z: 0.1125 }) }) }),
+  c7_tav_brook_honey_sweet_mead: Object.freeze({ mod: _p4Mod4, vs: 0.006, span: Object.freeze([45, 37, 45]), bounds: Object.freeze({ min: Object.freeze({ x: -0.135, y: 0.0, z: -0.135 }), max: Object.freeze({ x: 0.135, y: 0.222, z: 0.135 }) }) }),
+  c7_tav_butter_flaky_croissant: Object.freeze({ mod: _p4Mod5, vs: 0.006, span: Object.freeze([49, 13, 35]), bounds: Object.freeze({ min: Object.freeze({ x: -0.147, y: 0.0, z: -0.105 }), max: Object.freeze({ x: 0.147, y: 0.078, z: 0.105 }) }) }),
+  c7_tav_caramel_baked_custard: Object.freeze({ mod: _p4Mod6, vs: 0.006, span: Object.freeze([39, 14, 39]), bounds: Object.freeze({ min: Object.freeze({ x: -0.117, y: 0.0, z: -0.117 }), max: Object.freeze({ x: 0.117, y: 0.084, z: 0.117 }) }) }),
+  c7_tav_chargrilled_lamb_leg_chop: Object.freeze({ mod: _p4Mod7, vs: 0.006, span: Object.freeze([59, 11, 37]), bounds: Object.freeze({ min: Object.freeze({ x: -0.177, y: 0.0, z: -0.111 }), max: Object.freeze({ x: 0.177, y: 0.066, z: 0.111 }) }) }),
+  c7_tav_claypot_braised_wild_hare: Object.freeze({ mod: _p4Mod8, vs: 0.006, span: Object.freeze([43, 37, 37]), bounds: Object.freeze({ min: Object.freeze({ x: -0.129, y: 0.0, z: -0.111 }), max: Object.freeze({ x: 0.129, y: 0.222, z: 0.111 }) }) }),
+  c7_tav_cream_braised_clams: Object.freeze({ mod: _p4Mod9, vs: 0.006, span: Object.freeze([51, 17, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.153, y: 0.0, z: -0.108 }), max: Object.freeze({ x: 0.153, y: 0.102, z: 0.108 }) }) }),
+  c7_tav_crispy_roast_suckling_pig: Object.freeze({ mod: _p4Mod10, vs: 0.007, span: Object.freeze([63, 17, 39]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2205, y: 0.0, z: -0.1365 }), max: Object.freeze({ x: 0.2205, y: 0.119, z: 0.1365 }) }) }),
+  c7_tav_herb_seared_fish_fillet: Object.freeze({ mod: _p4Mod11, vs: 0.006, span: Object.freeze([59, 13, 35]), bounds: Object.freeze({ min: Object.freeze({ x: -0.177, y: 0.0, z: -0.105 }), max: Object.freeze({ x: 0.177, y: 0.078, z: 0.105 }) }) }),
+  c7_tav_honey_almond_sponge_cake: Object.freeze({ mod: _p4Mod12, vs: 0.006, span: Object.freeze([43, 27, 41]), bounds: Object.freeze({ min: Object.freeze({ x: -0.129, y: 0.0, z: -0.123 }), max: Object.freeze({ x: 0.129, y: 0.162, z: 0.123 }) }) }),
+  c7_tav_iced_mint_summer_ale: Object.freeze({ mod: _p4Mod13, vs: 0.006, span: Object.freeze([35, 36, 35]), bounds: Object.freeze({ min: Object.freeze({ x: -0.105, y: 0.0, z: -0.105 }), max: Object.freeze({ x: 0.105, y: 0.216, z: 0.105 }) }) }),
+  c7_tav_mushroom_stuffed_chicken_wings: Object.freeze({ mod: _p4Mod14, vs: 0.006, span: Object.freeze([59, 17, 31]), bounds: Object.freeze({ min: Object.freeze({ x: -0.177, y: 0.0, z: -0.093 }), max: Object.freeze({ x: 0.177, y: 0.102, z: 0.093 }) }) }),
+  c7_tav_oak_aged_dark_stout: Object.freeze({ mod: _p4Mod15, vs: 0.005, span: Object.freeze([53, 40, 27]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1325, y: 0.0, z: -0.0675 }), max: Object.freeze({ x: 0.1325, y: 0.2, z: 0.0675 }) }) }),
+  c7_tav_orchard_brandy_decanter: Object.freeze({ mod: _p4Mod16, vs: 0.006, span: Object.freeze([51, 41, 33]), bounds: Object.freeze({ min: Object.freeze({ x: -0.153, y: 0.0, z: -0.099 }), max: Object.freeze({ x: 0.153, y: 0.246, z: 0.099 }) }) }),
+  c7_tav_osmanthus_steamed_rice_cakes: Object.freeze({ mod: _p4Mod17, vs: 0.006, span: Object.freeze([46, 14, 30]), bounds: Object.freeze({ min: Object.freeze({ x: -0.138, y: 0.0, z: -0.09 }), max: Object.freeze({ x: 0.138, y: 0.084, z: 0.09 }) }) }),
+  c7_tav_peppered_fried_river_shrimp: Object.freeze({ mod: _p4Mod18, vs: 0.006, span: Object.freeze([55, 13, 39]), bounds: Object.freeze({ min: Object.freeze({ x: -0.165, y: 0.0, z: -0.117 }), max: Object.freeze({ x: 0.165, y: 0.078, z: 0.117 }) }) }),
+  c7_tav_red_copper_wine_warmer_set: Object.freeze({ mod: _p4Mod19, vs: 0.005, span: Object.freeze([53, 47, 33]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1325, y: 0.0, z: -0.0825 }), max: Object.freeze({ x: 0.1325, y: 0.235, z: 0.0825 }) }) }),
+  c7_tav_red_wine_braised_brisket: Object.freeze({ mod: _p4Mod20, vs: 0.006, span: Object.freeze([51, 34, 31]), bounds: Object.freeze({ min: Object.freeze({ x: -0.153, y: 0.0, z: -0.093 }), max: Object.freeze({ x: 0.153, y: 0.204, z: 0.093 }) }) }),
+  c7_tav_sauerkraut_smoked_sausage_pot: Object.freeze({ mod: _p4Mod21, vs: 0.006, span: Object.freeze([41, 29, 39]), bounds: Object.freeze({ min: Object.freeze({ x: -0.123, y: 0.0, z: -0.117 }), max: Object.freeze({ x: 0.123, y: 0.174, z: 0.117 }) }) }),
+  c7_tav_sesame_crisp_biscuit_basket: Object.freeze({ mod: _p4Mod22, vs: 0.006, span: Object.freeze([57, 14, 37]), bounds: Object.freeze({ min: Object.freeze({ x: -0.171, y: 0.0, z: -0.111 }), max: Object.freeze({ x: 0.171, y: 0.084, z: 0.111 }) }) }),
+  c7_tav_sizzling_ironplate_venison: Object.freeze({ mod: _p4Mod23, vs: 0.006, span: Object.freeze([59, 26, 37]), bounds: Object.freeze({ min: Object.freeze({ x: -0.177, y: 0.0, z: -0.111 }), max: Object.freeze({ x: 0.177, y: 0.156, z: 0.111 }) }) }),
+  c7_tav_smoked_cured_ham_stand: Object.freeze({ mod: _p4Mod24, vs: 0.007, span: Object.freeze([54, 33, 29]), bounds: Object.freeze({ min: Object.freeze({ x: -0.189, y: 0.0, z: -0.1015 }), max: Object.freeze({ x: 0.189, y: 0.231, z: 0.1015 }) }) }),
+  c7_tav_tangerine_peel_yellow_wine: Object.freeze({ mod: _p4Mod25, vs: 0.006, span: Object.freeze([48, 36, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.144, y: 0.0, z: -0.096 }), max: Object.freeze({ x: 0.144, y: 0.216, z: 0.096 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

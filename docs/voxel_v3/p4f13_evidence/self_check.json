@@ -1,0 +1,78 @@
+{
+  "wave": "P4F13",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c11_snk_creamy_clam_chowder",
+      "ok": true,
+      "part": "B",
+      "lod0": 21840,
+      "lod1": 6616,
+      "colors": 3591,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_crispy_onion_meatpie",
+      "ok": true,
+      "part": "B",
+      "lod0": 29952,
+      "lod1": 6700,
+      "colors": 3799,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_dwarven_rye_hardtack",
+      "ok": true,
+      "part": "B",
+      "lod0": 7396,
+      "lod1": 2428,
+      "colors": 1334,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_garlic_butter_prawns",
+      "ok": true,
+      "part": "B",
+      "lod0": 23360,
+      "lod1": 5884,
+      "colors": 4079,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    }
+  ]
+}

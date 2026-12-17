@@ -1,0 +1,77 @@
+{
+  "wave": "P4F16",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c11_snk_mulled_claret_cinnamon",
+      "ok": true,
+      "part": "B",
+      "lod0": 19856,
+      "lod1": 5636,
+      "colors": 3574,
+      "mats": [
+        "matte_voxel",
+        "glazed_ceramic",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_nut_cranberry_pemmican",
+      "ok": true,
+      "part": "B",
+      "lod0": 9504,
+      "lod1": 3072,
+      "colors": 2226,
+      "mats": [
+        "matte_voxel",
+        "glazed_ceramic",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_oilherb_fish_preserve",
+      "ok": true,
+      "part": "B",
+      "lod0": 18156,
+      "lod1": 5760,
+      "colors": 3336,
+      "mats": [
+        "glazed_ceramic",
+        "metallic_forged",
+        "translucent_crystal",
+        "matte_voxel"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_osmanthus_iced_plumtea",
+      "ok": true,
+      "part": "B",
+      "lod0": 13096,
+      "lod1": 5052,
+      "colors": 2444,
+      "mats": [
+        "translucent_crystal",
+        "glazed_ceramic",
+        "matte_voxel"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    }
+  ]
+}

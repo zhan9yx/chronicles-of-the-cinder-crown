@@ -1,0 +1,78 @@
+{
+  "wave": "P4F12",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c11_snk_caramel_custard_ramekin",
+      "ok": true,
+      "part": "B",
+      "lod0": 21468,
+      "lod1": 6444,
+      "colors": 3326,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_charcoal_cumin_skewers",
+      "ok": true,
+      "part": "B",
+      "lod0": 20416,
+      "lod1": 5292,
+      "colors": 2018,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "translucent_crystal",
+        "glazed_ceramic"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_cheesy_baked_mashbowl",
+      "ok": true,
+      "part": "B",
+      "lod0": 16216,
+      "lod1": 4308,
+      "colors": 2582,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_claret_braised_oxtail",
+      "ok": true,
+      "part": "B",
+      "lod0": 29208,
+      "lod1": 8180,
+      "colors": 5504,
+      "mats": [
+        "metallic_forged",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    }
+  ]
+}

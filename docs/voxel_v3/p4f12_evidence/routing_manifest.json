@@ -1,0 +1,29 @@
+{
+  "wave": "P4F12",
+  "entries": [
+    {
+      "id": "c11_snk_caramel_custard_ramekin",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_caramel_custard_ramekin.js"
+    },
+    {
+      "id": "c11_snk_charcoal_cumin_skewers",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_charcoal_cumin_skewers.js"
+    },
+    {
+      "id": "c11_snk_cheesy_baked_mashbowl",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_cheesy_baked_mashbowl.js"
+    },
+    {
+      "id": "c11_snk_claret_braised_oxtail",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_claret_braised_oxtail.js"
+    }
+  ]
+}

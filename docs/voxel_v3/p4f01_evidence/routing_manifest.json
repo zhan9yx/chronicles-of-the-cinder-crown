@@ -1,0 +1,29 @@
+{
+  "wave": "P4F01",
+  "entries": [
+    {
+      "id": "cfam_boarfolk_base",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_boarfolk_base.js"
+    },
+    {
+      "id": "cfam_boarfolk_elite",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_boarfolk_elite.js"
+    },
+    {
+      "id": "cfam_dragonkin_base",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_dragonkin_base.js"
+    },
+    {
+      "id": "cfam_dragonkin_elite",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_dragonkin_elite.js"
+    }
+  ]
+}

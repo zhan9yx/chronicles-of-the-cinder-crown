@@ -1,0 +1,29 @@
+{
+  "wave": "P4F29",
+  "entries": [
+    {
+      "id": "c7_tav_red_wine_braised_brisket",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_red_wine_braised_brisket.js"
+    },
+    {
+      "id": "c7_tav_sauerkraut_smoked_sausage_pot",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_sauerkraut_smoked_sausage_pot.js"
+    },
+    {
+      "id": "c7_tav_sesame_crisp_biscuit_basket",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_sesame_crisp_biscuit_basket.js"
+    },
+    {
+      "id": "c7_tav_sizzling_ironplate_venison",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_sizzling_ironplate_venison.js"
+    }
+  ]
+}

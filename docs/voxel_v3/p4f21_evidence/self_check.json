@@ -1,0 +1,77 @@
+{
+  "wave": "P4F21",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c2_dish_skillet_seared_myconid_steak",
+      "ok": true,
+      "part": "B",
+      "lod0": 23040,
+      "lod1": 4788,
+      "colors": 2454,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c2_dish_slate_frostserpent_sashimi_boat",
+      "ok": true,
+      "part": "B",
+      "lod0": 15232,
+      "lod1": 3216,
+      "colors": 2402,
+      "mats": [
+        "matte_voxel",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c2_dish_tankard_copperanvil_peat_malt_ale",
+      "ok": true,
+      "part": "B",
+      "lod0": 19396,
+      "lod1": 5240,
+      "colors": 3209,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "translucent_crystal",
+        "glazed_ceramic"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c2_dish_wok_garlic_living_armor_stirfry",
+      "ok": true,
+      "part": "B",
+      "lod0": 32268,
+      "lod1": 8564,
+      "colors": 3586,
+      "mats": [
+        "metallic_forged",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    }
+  ]
+}

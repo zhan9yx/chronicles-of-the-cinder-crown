@@ -1,0 +1,29 @@
+{
+  "wave": "P4F16",
+  "entries": [
+    {
+      "id": "c11_snk_mulled_claret_cinnamon",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_mulled_claret_cinnamon.js"
+    },
+    {
+      "id": "c11_snk_nut_cranberry_pemmican",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_nut_cranberry_pemmican.js"
+    },
+    {
+      "id": "c11_snk_oilherb_fish_preserve",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_oilherb_fish_preserve.js"
+    },
+    {
+      "id": "c11_snk_osmanthus_iced_plumtea",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_osmanthus_iced_plumtea.js"
+    }
+  ]
+}

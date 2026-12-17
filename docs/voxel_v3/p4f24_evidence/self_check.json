@@ -1,0 +1,78 @@
+{
+  "wave": "P4F24",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c7_tav_air_dried_sausage_board",
+      "ok": true,
+      "part": "B",
+      "lod0": 10952,
+      "lod1": 3368,
+      "colors": 1969,
+      "mats": [
+        "matte_voxel",
+        "glazed_ceramic",
+        "metallic_forged",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c7_tav_autumn_apple_golden_cider",
+      "ok": true,
+      "part": "B",
+      "lod0": 18352,
+      "lod1": 5336,
+      "colors": 3314,
+      "mats": [
+        "metallic_forged",
+        "translucent_crystal",
+        "matte_voxel",
+        "glazed_ceramic"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c7_tav_blueberry_cream_cheese_pie",
+      "ok": true,
+      "part": "B",
+      "lod0": 13712,
+      "lod1": 3888,
+      "colors": 2716,
+      "mats": [
+        "matte_voxel",
+        "translucent_crystal",
+        "glazed_ceramic",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c7_tav_brined_olive_mezze_dish",
+      "ok": true,
+      "part": "B",
+      "lod0": 24944,
+      "lod1": 7340,
+      "colors": 4266,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    }
+  ]
+}

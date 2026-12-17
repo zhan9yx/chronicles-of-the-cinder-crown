@@ -1,0 +1,42 @@
+{
+  "wave": "P4F30",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c7_tav_smoked_cured_ham_stand",
+      "ok": true,
+      "part": "B",
+      "lod0": 15588,
+      "lod1": 5120,
+      "colors": 2236,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c7_tav_tangerine_peel_yellow_wine",
+      "ok": true,
+      "part": "B",
+      "lod0": 21572,
+      "lod1": 6116,
+      "colors": 4540,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    }
+  ]
+}

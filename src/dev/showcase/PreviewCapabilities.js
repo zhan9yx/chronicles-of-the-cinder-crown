@@ -267,6 +267,7 @@ const PACK_DISPLAY_NAMES = Object.freeze({
   pack_fauna_creature_families_core: '生物族群核心',
   pack_fauna_creature_families_hostiles: '敌对生物族群',
   pack_fauna_creature_families_wildlife: '野生生物族群',
+  pack_fauna_creature_families_expansion: '扩展生物族群',
 });
 
 function hasOwn(obj, key) {

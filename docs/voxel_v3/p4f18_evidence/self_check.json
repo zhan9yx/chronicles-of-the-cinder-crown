@@ -1,0 +1,76 @@
+{
+  "wave": "P4F18",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c11_snk_steaming_bamboo_porkbuns",
+      "ok": true,
+      "part": "B",
+      "lod0": 35968,
+      "lod1": 8616,
+      "colors": 4437,
+      "mats": [
+        "matte_voxel",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_stout_roast_porkknuckle",
+      "ok": true,
+      "part": "B",
+      "lod0": 16056,
+      "lod1": 4276,
+      "colors": 2316,
+      "mats": [
+        "matte_voxel",
+        "glazed_ceramic",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_toasted_mallow_cocoa",
+      "ok": true,
+      "part": "B",
+      "lod0": 19560,
+      "lod1": 5564,
+      "colors": 2824,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_waxsealed_smoked_jerky",
+      "ok": true,
+      "part": "B",
+      "lod0": 11412,
+      "lod1": 2820,
+      "colors": 2439,
+      "mats": [
+        "matte_voxel",
+        "glazed_ceramic",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    }
+  ]
+}

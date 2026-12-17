@@ -1,0 +1,75 @@
+{
+  "wave": "P4F10",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "cfam_snow_leopard_base",
+      "ok": true,
+      "part": "A",
+      "lod0": 36788,
+      "lod1": 12920,
+      "colors": 4048,
+      "mats": [
+        "matte_voxel"
+      ],
+      "joints": 21,
+      "arch": "quadruped",
+      "strideHz": 1.56,
+      "errors": []
+    },
+    {
+      "id": "cfam_snow_leopard_elite",
+      "ok": true,
+      "part": "A",
+      "lod0": 57448,
+      "lod1": 17956,
+      "colors": 7377,
+      "mats": [
+        "matte_voxel",
+        "emissive_rune",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "joints": 23,
+      "arch": "quadruped",
+      "strideHz": 1.54,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_almond_honey_waffles",
+      "ok": true,
+      "part": "B",
+      "lod0": 23272,
+      "lod1": 5748,
+      "colors": 3207,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_berry_millefeuille_tart",
+      "ok": true,
+      "part": "B",
+      "lod0": 23752,
+      "lod1": 6096,
+      "colors": 3308,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    }
+  ]
+}

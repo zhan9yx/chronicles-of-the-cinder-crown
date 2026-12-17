@@ -1,0 +1,29 @@
+{
+  "wave": "P4F25",
+  "entries": [
+    {
+      "id": "c7_tav_brook_honey_sweet_mead",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_brook_honey_sweet_mead.js"
+    },
+    {
+      "id": "c7_tav_butter_flaky_croissant",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_butter_flaky_croissant.js"
+    },
+    {
+      "id": "c7_tav_caramel_baked_custard",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_caramel_baked_custard.js"
+    },
+    {
+      "id": "c7_tav_chargrilled_lamb_leg_chop",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_chargrilled_lamb_leg_chop.js"
+    }
+  ]
+}

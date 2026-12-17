@@ -1,0 +1,76 @@
+{
+  "wave": "P4F26",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c7_tav_claypot_braised_wild_hare",
+      "ok": true,
+      "part": "B",
+      "lod0": 33436,
+      "lod1": 7144,
+      "colors": 3223,
+      "mats": [
+        "matte_voxel",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c7_tav_cream_braised_clams",
+      "ok": true,
+      "part": "B",
+      "lod0": 21680,
+      "lod1": 5676,
+      "colors": 4069,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c7_tav_crispy_roast_suckling_pig",
+      "ok": true,
+      "part": "B",
+      "lod0": 31520,
+      "lod1": 6324,
+      "colors": 3065,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c7_tav_herb_seared_fish_fillet",
+      "ok": true,
+      "part": "B",
+      "lod0": 19932,
+      "lod1": 5324,
+      "colors": 3156,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    }
+  ]
+}

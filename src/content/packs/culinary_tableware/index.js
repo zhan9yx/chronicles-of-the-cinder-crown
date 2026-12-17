@@ -33,6 +33,25 @@ import * as _p2Mod3 from './cul_p2_deshelled_armor_abalone_tray.js';
 import * as _p2Mod4 from './cul_p2_roast_cockatrice_herbed_leg.js';
 import * as _p2Mod5 from './cul_p2_campfire_rack_grilled_trout_skewers.js';
 import * as _p2Mod6 from './cul_p2_silver_platter_herb_roast_goose.js';
+import * as _p4Mod0 from './p4d_casserole_mistfen_lotus_duck_soup.js';
+import * as _p4Mod1 from './p4d_copperpot_mandrake_cream_stew.js';
+import * as _p4Mod2 from './p4d_flagon_emeraldbough_elderflower_mead.js';
+import * as _p4Mod3 from './p4d_goblet_chilled_slime_berry_parfait.js';
+import * as _p4Mod4 from './p4d_ing_muted_mandrake_tuber_basket.js';
+import * as _p4Mod5 from './p4d_ironplate_spicy_salamander_loin.js';
+import * as _p4Mod6 from './p4d_shellbowl_steamed_mimic_crab_roe.js';
+import * as _p4Mod7 from './p4d_skillet_seared_myconid_steak.js';
+import * as _p4Mod8 from './p4d_slate_frostserpent_sashimi_boat.js';
+import * as _p4Mod9 from './p4d_tankard_copperanvil_peat_malt_ale.js';
+import * as _p4Mod10 from './p4d_wok_garlic_living_armor_stirfry.js';
+import * as _p4Mod11 from './p4d_bamboo_steamer_crab_roe_soup_buns.js';
+import * as _p4Mod12 from './p4d_castiron_skillet_sausage_butter_mash.js';
+import * as _p4Mod13 from './p4d_copper_pot_beef_root_hot_stew.js';
+import * as _p4Mod14 from './p4d_earthen_stove_spiced_mulled_wine.js';
+import * as _p4Mod15 from './p4d_oak_board_aged_cheese_cured_ham.js';
+import * as _p4Mod16 from './p4d_ruby_claret_carafe_twin_goblets.js';
+import * as _p4Mod17 from './p4d_two_tier_porcelain_berry_scone_stand.js';
+import * as _p4Mod18 from './p4d_wicker_basket_orchard_fruit_grapes.js';
 
 export const NINE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -1201,6 +1220,25 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c2_dish_platter_roast_cockatrice_herbed_leg: Object.freeze({ mod: _p2Mod4, vs: 0.006, span: Object.freeze([70, 28, 50]), bounds: Object.freeze({ min: Object.freeze({ x: -0.207, y: 0.0, z: -0.135 }), max: Object.freeze({ x: 0.207, y: 0.126, z: 0.135 }) }) }),
   c5_cul_campfire_rack_grilled_trout_skewers: Object.freeze({ mod: _p2Mod5, vs: 0.008, span: Object.freeze([76, 60, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.284, y: 0.0, z: -0.164 }), max: Object.freeze({ x: 0.284, y: 0.456, z: 0.164 }) }) }),
   c5_cul_silver_platter_herb_roast_goose: Object.freeze({ mod: _p2Mod6, vs: 0.006, span: Object.freeze([80, 36, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.237, y: 0.0, z: -0.153 }), max: Object.freeze({ x: 0.237, y: 0.162, z: 0.153 }) }) }),
+  c2_dish_casserole_mistfen_lotus_duck_soup: Object.freeze({ mod: _p4Mod0, vs: 0.006, span: Object.freeze([40, 29, 39]), bounds: Object.freeze({ min: Object.freeze({ x: -0.12, y: 0.0, z: -0.117 }), max: Object.freeze({ x: 0.12, y: 0.174, z: 0.117 }) }) }),
+  c2_dish_copperpot_mandrake_cream_stew: Object.freeze({ mod: _p4Mod1, vs: 0.006, span: Object.freeze([55, 24, 29]), bounds: Object.freeze({ min: Object.freeze({ x: -0.165, y: 0.0, z: -0.087 }), max: Object.freeze({ x: 0.165, y: 0.144, z: 0.087 }) }) }),
+  c2_dish_flagon_emeraldbough_elderflower_mead: Object.freeze({ mod: _p4Mod2, vs: 0.005, span: Object.freeze([47, 50, 29]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1175, y: 0.0, z: -0.0725 }), max: Object.freeze({ x: 0.1175, y: 0.25, z: 0.0725 }) }) }),
+  c2_dish_goblet_chilled_slime_berry_parfait: Object.freeze({ mod: _p4Mod3, vs: 0.005, span: Object.freeze([33, 46, 33]), bounds: Object.freeze({ min: Object.freeze({ x: -0.0825, y: 0.0, z: -0.0825 }), max: Object.freeze({ x: 0.0825, y: 0.23, z: 0.0825 }) }) }),
+  c2_dish_ing_muted_mandrake_tuber_basket: Object.freeze({ mod: _p4Mod4, vs: 0.006, span: Object.freeze([39, 26, 35]), bounds: Object.freeze({ min: Object.freeze({ x: -0.117, y: 0.0, z: -0.105 }), max: Object.freeze({ x: 0.117, y: 0.156, z: 0.105 }) }) }),
+  c2_dish_ironplate_spicy_salamander_loin: Object.freeze({ mod: _p4Mod5, vs: 0.006, span: Object.freeze([57, 20, 35]), bounds: Object.freeze({ min: Object.freeze({ x: -0.171, y: 0.0, z: -0.105 }), max: Object.freeze({ x: 0.171, y: 0.12, z: 0.105 }) }) }),
+  c2_dish_shellbowl_steamed_mimic_crab_roe: Object.freeze({ mod: _p4Mod6, vs: 0.006, span: Object.freeze([53, 23, 37]), bounds: Object.freeze({ min: Object.freeze({ x: -0.159, y: 0.0, z: -0.111 }), max: Object.freeze({ x: 0.159, y: 0.138, z: 0.111 }) }) }),
+  c2_dish_skillet_seared_myconid_steak: Object.freeze({ mod: _p4Mod7, vs: 0.006, span: Object.freeze([57, 32, 43]), bounds: Object.freeze({ min: Object.freeze({ x: -0.171, y: 0.0, z: -0.129 }), max: Object.freeze({ x: 0.171, y: 0.192, z: 0.129 }) }) }),
+  c2_dish_slate_frostserpent_sashimi_boat: Object.freeze({ mod: _p4Mod8, vs: 0.006, span: Object.freeze([53, 13, 23]), bounds: Object.freeze({ min: Object.freeze({ x: -0.159, y: 0.0, z: -0.069 }), max: Object.freeze({ x: 0.159, y: 0.078, z: 0.069 }) }) }),
+  c2_dish_tankard_copperanvil_peat_malt_ale: Object.freeze({ mod: _p4Mod9, vs: 0.006, span: Object.freeze([49, 30, 27]), bounds: Object.freeze({ min: Object.freeze({ x: -0.147, y: 0.0, z: -0.081 }), max: Object.freeze({ x: 0.147, y: 0.18, z: 0.081 }) }) }),
+  c2_dish_wok_garlic_living_armor_stirfry: Object.freeze({ mod: _p4Mod10, vs: 0.006, span: Object.freeze([51, 27, 45]), bounds: Object.freeze({ min: Object.freeze({ x: -0.153, y: 0.0, z: -0.135 }), max: Object.freeze({ x: 0.153, y: 0.162, z: 0.135 }) }) }),
+  c5_cul_bamboo_steamer_crab_roe_soup_buns: Object.freeze({ mod: _p4Mod11, vs: 0.006, span: Object.freeze([51, 39, 37]), bounds: Object.freeze({ min: Object.freeze({ x: -0.153, y: 0.0, z: -0.111 }), max: Object.freeze({ x: 0.153, y: 0.234, z: 0.111 }) }) }),
+  c5_cul_castiron_skillet_sausage_butter_mash: Object.freeze({ mod: _p4Mod12, vs: 0.006, span: Object.freeze([55, 25, 39]), bounds: Object.freeze({ min: Object.freeze({ x: -0.165, y: 0.0, z: -0.117 }), max: Object.freeze({ x: 0.165, y: 0.15, z: 0.117 }) }) }),
+  c5_cul_copper_pot_beef_root_hot_stew: Object.freeze({ mod: _p4Mod13, vs: 0.006, span: Object.freeze([37, 27, 35]), bounds: Object.freeze({ min: Object.freeze({ x: -0.111, y: 0.0, z: -0.105 }), max: Object.freeze({ x: 0.111, y: 0.162, z: 0.105 }) }) }),
+  c5_cul_earthen_stove_spiced_mulled_wine: Object.freeze({ mod: _p4Mod14, vs: 0.006, span: Object.freeze([47, 41, 27]), bounds: Object.freeze({ min: Object.freeze({ x: -0.141, y: 0.0, z: -0.081 }), max: Object.freeze({ x: 0.141, y: 0.246, z: 0.081 }) }) }),
+  c5_cul_oak_board_aged_cheese_cured_ham: Object.freeze({ mod: _p4Mod15, vs: 0.006, span: Object.freeze([57, 17, 34]), bounds: Object.freeze({ min: Object.freeze({ x: -0.171, y: 0.0, z: -0.102 }), max: Object.freeze({ x: 0.171, y: 0.102, z: 0.102 }) }) }),
+  c5_cul_ruby_claret_carafe_twin_goblets: Object.freeze({ mod: _p4Mod16, vs: 0.006, span: Object.freeze([52, 38, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.156, y: 0.0, z: -0.096 }), max: Object.freeze({ x: 0.156, y: 0.228, z: 0.096 }) }) }),
+  c5_cul_two_tier_porcelain_berry_scone_stand: Object.freeze({ mod: _p4Mod17, vs: 0.006, span: Object.freeze([39, 42, 39]), bounds: Object.freeze({ min: Object.freeze({ x: -0.117, y: 0.0, z: -0.117 }), max: Object.freeze({ x: 0.117, y: 0.252, z: 0.117 }) }) }),
+  c5_cul_wicker_basket_orchard_fruit_grapes: Object.freeze({ mod: _p4Mod18, vs: 0.006, span: Object.freeze([51, 23, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.153, y: 0.0, z: -0.108 }), max: Object.freeze({ x: 0.153, y: 0.138, z: 0.108 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

@@ -1,0 +1,29 @@
+{
+  "wave": "P4F11",
+  "entries": [
+    {
+      "id": "c11_snk_birch_wildmushroom_hotpot",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_birch_wildmushroom_hotpot.js"
+    },
+    {
+      "id": "c11_snk_birchsap_clear_carafe",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_birchsap_clear_carafe.js"
+    },
+    {
+      "id": "c11_snk_braised_tofu_claypot",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_braised_tofu_claypot.js"
+    },
+    {
+      "id": "c11_snk_candied_hawthorn_sticks",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_candied_hawthorn_sticks.js"
+    }
+  ]
+}

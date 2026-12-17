@@ -1,0 +1,29 @@
+{
+  "wave": "P4F07",
+  "entries": [
+    {
+      "id": "cfam_harpy_base",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_harpy_base.js"
+    },
+    {
+      "id": "cfam_harpy_elite",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_harpy_elite.js"
+    },
+    {
+      "id": "cfam_giant_rat_base",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_giant_rat_base.js"
+    },
+    {
+      "id": "cfam_giant_rat_elite",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_giant_rat_elite.js"
+    }
+  ]
+}

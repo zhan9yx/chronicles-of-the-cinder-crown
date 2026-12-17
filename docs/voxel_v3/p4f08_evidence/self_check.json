@@ -1,0 +1,74 @@
+{
+  "wave": "P4F08",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "cfam_man_eating_plant_base",
+      "ok": true,
+      "part": "A",
+      "lod0": 52528,
+      "lod1": 16468,
+      "colors": 5093,
+      "mats": [
+        "matte_voxel"
+      ],
+      "joints": 10,
+      "arch": "serpentine",
+      "strideHz": 1.46,
+      "errors": []
+    },
+    {
+      "id": "cfam_man_eating_plant_elite",
+      "ok": true,
+      "part": "A",
+      "lod0": 84144,
+      "lod1": 24008,
+      "colors": 4722,
+      "mats": [
+        "matte_voxel",
+        "emissive_rune",
+        "translucent_crystal"
+      ],
+      "joints": 13,
+      "arch": "serpentine",
+      "strideHz": 1.43,
+      "errors": []
+    },
+    {
+      "id": "cfam_fire_elemental_base",
+      "ok": true,
+      "part": "A",
+      "lod0": 64416,
+      "lod1": 16988,
+      "colors": 1527,
+      "mats": [
+        "translucent_crystal",
+        "emissive_rune",
+        "matte_voxel"
+      ],
+      "joints": 11,
+      "arch": "floating_ethereal",
+      "strideHz": 1.54,
+      "errors": []
+    },
+    {
+      "id": "cfam_fire_elemental_elite",
+      "ok": true,
+      "part": "A",
+      "lod0": 96496,
+      "lod1": 28448,
+      "colors": 3133,
+      "mats": [
+        "matte_voxel",
+        "emissive_rune",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "joints": 12,
+      "arch": "floating_ethereal",
+      "strideHz": 1.46,
+      "errors": []
+    }
+  ]
+}

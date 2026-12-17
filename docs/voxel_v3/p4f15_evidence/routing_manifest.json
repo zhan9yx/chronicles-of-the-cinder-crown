@@ -1,0 +1,29 @@
+{
+  "wave": "P4F15",
+  "entries": [
+    {
+      "id": "c11_snk_hunter_spiced_sausage",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_hunter_spiced_sausage.js"
+    },
+    {
+      "id": "c11_snk_ironpot_tundra_lambstew",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_ironpot_tundra_lambstew.js"
+    },
+    {
+      "id": "c11_snk_lotusleaf_sticky_rolls",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_lotusleaf_sticky_rolls.js"
+    },
+    {
+      "id": "c11_snk_mint_lemon_sparkler",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_mint_lemon_sparkler.js"
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "wave": "P4F15",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c11_snk_hunter_spiced_sausage",
+      "ok": true,
+      "part": "B",
+      "lod0": 13220,
+      "lod1": 4032,
+      "colors": 1816,
+      "mats": [
+        "matte_voxel",
+        "translucent_crystal",
+        "glazed_ceramic",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_ironpot_tundra_lambstew",
+      "ok": true,
+      "part": "B",
+      "lod0": 26168,
+      "lod1": 6556,
+      "colors": 2346,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_lotusleaf_sticky_rolls",
+      "ok": true,
+      "part": "B",
+      "lod0": 18072,
+      "lod1": 4448,
+      "colors": 2624,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_mint_lemon_sparkler",
+      "ok": true,
+      "part": "B",
+      "lod0": 17476,
+      "lod1": 5240,
+      "colors": 3912,
+      "mats": [
+        "matte_voxel",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    }
+  ]
+}

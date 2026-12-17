@@ -1,0 +1,877 @@
+/**
+ * @file src/content/packs/fauna/creature_families_expansion/fam_griffin_elite.js
+ * Session 5 Phase 4 (Wave P4F06 / Seat neon04) standalone Creature V3.2 module:
+ * `cfam_griffin_elite` (pack_fauna_creature_families_expansion).
+ *
+ * Royal Armored Griffin King Elite (皇家战甲狮鹫王):
+ * - High-ranking cliff and highland sovereign (`cliff` / `highland` / `canyon`)
+ *   sculpted with `VoxelV3RigKernel`, `AnatomyLoft`, and `JointConstraints`:
+ *   towering platinum-crested eagle head with direct-voxel hooked golden beak
+ *  , gilded bronze royal breastplate and sculpted
+ *   shoulder pauldrons, solid 3-voxel-thick `-Z` folded royal platinum-gold
+ *   layered wings (`wing_L`, `wing_R` with `rz <= 0.18`), armored greaves over
+ *   eagle talons and lion paws, and a long 3-segment lion tail ringed with
+ *   gilded bronze bands (`tail_0` -> `tail_1` -> `tail_2`).
+ * - Quadruped rig (`leg_{FL,FR,RL,RR}_{upper,lower}`, `foot_{FL,FR,RL,RR}`)
+ *   with strict `L = -X, R = +X` mirroring, all four feet resting strictly
+ *   flush at y = 0, detachable sockets (`saddle`, `back.high`, `head`,
+ *   `chest`), and `motionFit` (`preset: 'plantigrade'`).
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'cfam_griffin_elite';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_fauna_creature_families_expansion';
+export const VOXEL_SIZE = 0.022;
+
+const RANKS = Object.freeze(['elite', 'sky_marshal', 'griffin_king']);
+const FORMS = Object.freeze(['base', 'royal_crest']);
+const COATS = Object.freeze([null, 'sun_aegis', 'canyon_bronze']);
+
+const DEFAULT_LOOK = Object.freeze({
+  familyId: 'griffin',
+  rank: 'elite',
+  specialty: null,
+  form: 'base',
+  regional: null,
+});
+
+const ALL_COVERED_LOOKS = [];
+const EXPLICIT_LOOKS = [];
+for (const rank of RANKS) {
+  for (const form of FORMS) {
+    for (const regional of COATS) {
+      const tuple = Object.freeze({
+        familyId: 'griffin',
+        rank,
+        specialty: null,
+        form,
+        regional,
+      });
+      ALL_COVERED_LOOKS.push(tuple);
+      if (!(rank === 'elite' && form === 'base' && regional === null)) {
+        EXPLICIT_LOOKS.push(tuple);
+      }
+    }
+  }
+}
+
+export const VARIANT_MATRIX = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  familyId: 'griffin',
+  speciesId: 'griffin',
+  assetId: ASSET_ID,
+  voxelSizeMeters: VOXEL_SIZE,
+  defaultLook: DEFAULT_LOOK,
+  ranks: RANKS,
+  forms: FORMS,
+  regionalCoats: COATS,
+  totalCoveredLooks: ALL_COVERED_LOOKS.length,
+  looks: Object.freeze(ALL_COVERED_LOOKS),
+});
+
+export const CREATURE_FAMILY = Object.freeze({
+  version: 1,
+  id: 'griffin',
+  ranks: RANKS,
+  forms: FORMS,
+  looks: Object.freeze(EXPLICIT_LOOKS),
+});
+
+// Strictly whitelisted from CreatureActions.actionNames
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'prowl',
+  'backstep',
+  'attack_charge',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_bite',
+  'attack_pounce',
+  'hit_flinch',
+  'stagger',
+  'roar',
+  'sleep',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'prowl',
+  strideHz: 1.48,
+  sway: 0.048,
+  lateral: 0.018,
+  counter: 0.078,
+  tailLag: 0.62,
+  crestLag: 0.18,
+  breathHz: 0.34,
+  breath: 0.01,
+  curiosity: 0.22,
+  windup: 0.4,
+  strike: 0.17,
+  recovery: 0.45,
+});
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+// All 4 foot pivots sit at y = 6 voxels (0.132m); soles and talons rest strictly flush at y = 0.
+// Head pivot sits at [0, 74, 28]; hooked eagle beak front sits at [0, 76, 46] -> local [0, 2, 18] vox.
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'plantigrade',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'foot_FL']),
+      at: Object.freeze([0, -6 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'foot_FR']),
+      at: Object.freeze([0, -6 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_RL_upper', 'leg_RL_lower', 'foot_RL']),
+      at: Object.freeze([0, -6 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_RR_upper', 'leg_RR_lower', 'foot_RR']),
+      at: Object.freeze([0, -6 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, 2 * VOXEL_SIZE, 18 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+// Paint shaders (ALWAYS invoked immediately with (x, y, z) to produce integer hex colors)
+const platinumFeatherPaint = paint('feather', 0xe8edf2);
+const silverFeatherPaint = paint('feather', 0xbec9d6);
+const slateFeatherPaint = paint('feather', 0x7c8fa6);
+const lionGoldFurPaint = paint('fur', 0xc99642);
+const lionTawnyFurPaint = paint('fur', 0x9c6b29);
+const canyonFurPaint = paint('fur', 0xa86034);
+const bronzePlatePaint = paint('metal', 0x9e7134);
+const gildedGoldPaint = paint('metal', 0xe5b84b);
+const royalCrimsonPaint = paint('silk', 0x8f1d2c);
+const royalNavyPaint = paint('silk', 0x1e3358);
+
+const PAL = Object.freeze({
+  beakGold: 0xf4c430,
+  beakTip: 0xc98a18,
+  beakSlit: 0x2a1c14,
+  eyeAmber: 0xffd54f,
+  eyeCore: 0xfffbe6,
+  eyeRim: 0x241910,
+  talonIvory: 0x2c241d,
+  talonTip: 0x16120e,
+  goldHighlight: 0xffdf73,
+});
+
+function normalizeLook(raw) {
+  if (!raw || typeof raw !== 'object') return DEFAULT_LOOK;
+  const rank = RANKS.includes(raw.rank) ? raw.rank : 'elite';
+  const form = FORMS.includes(raw.form) ? raw.form : 'base';
+  const regional = COATS.includes(raw.regional) ? raw.regional : null;
+  return { familyId: 'griffin', rank, specialty: null, form, regional };
+}
+
+function hash3(x, y, z) {
+  let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 1274126177);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function makeGriffinShaders(look) {
+  const isSun = look.regional === 'sun_aegis';
+  const isCanyon = look.regional === 'canyon_bronze';
+
+  const shadePlumage = (x, y, z) => {
+    const n = hash3(x, y, z);
+    if (isSun && (x + y) % 5 === 0) return gildedGoldPaint(x, y, z);
+    if (n > 0.52) return platinumFeatherPaint(x, y, z);
+    if (n > 0.22) return silverFeatherPaint(x, y, z);
+    return slateFeatherPaint(x, y, z);
+  };
+
+  const shadeFur = (x, y, z) => {
+    const n = hash3(x, y, z);
+    if (isCanyon) return n > 0.45 ? canyonFurPaint(x, y, z) : lionTawnyFurPaint(x, y, z);
+    return n > 0.45 ? lionGoldFurPaint(x, y, z) : lionTawnyFurPaint(x, y, z);
+  };
+
+  const shadeArmor = (x, y, z, isTrim = false) => {
+    if (isTrim) return gildedGoldPaint(x, y, z);
+    const n = hash3(x, y, z);
+    return n > 0.65 ? gildedGoldPaint(x, y, z) : bronzePlatePaint(x, y, z);
+  };
+
+  const shadeCloth = (x, y, z) => {
+    return isSun ? royalNavyPaint(x, y, z) : royalCrimsonPaint(x, y, z);
+  };
+
+  return { shadePlumage, shadeFur, shadeArmor, shadeCloth };
+}
+
+// Lion hindquarters to broad armored griffin chest (z = -38..24)
+const BODY_PROFILE = axialProfile([
+  [-38, 44.0, 8.8, 9.2],
+  [-30, 45.5, 11.4, 11.4],
+  [-20, 46.0, 11.8, 11.6],
+  [-10, 46.5, 11.4, 11.8],
+  [2, 48.0, 13.0, 13.4],
+  [14, 50.5, 14.6, 14.4],
+  [22, 52.0, 12.2, 12.6],
+  [26, 53.0, 8.8, 9.6],
+]);
+
+// Majestic upright eagle neck (z = 16..34)
+const NECK_PROFILE = axialProfile([
+  [12, 50.0, 9.8, 10.2],
+  [16, 54.0, 9.2, 9.6],
+  [21, 60.5, 8.4, 8.6],
+  [26, 67.5, 7.6, 7.8],
+  [30, 73.5, 6.8, 7.0],
+  [34, 77.0, 6.0, 6.2],
+]);
+
+// Long muscular lion tail with gilded bronze rings & plumed tuft (z = -74..-32)
+const TAIL_PROFILE = axialProfile([
+  [-74, 28.0, 4.2, 4.2],
+  [-68, 25.0, 3.0, 3.0],
+  [-60, 27.5, 2.5, 2.5],
+  [-50, 33.0, 2.8, 2.8],
+  [-40, 39.5, 3.2, 3.2],
+  [-32, 43.0, 3.8, 3.8],
+  [-28, 44.0, 4.2, 4.2],
+]);
+
+function buildJointLimits() {
+  return {
+    torso: jointLimits('torso', false, { rx: [-0.14, 0.16], ry: [-0.22, 0.22], rz: [-0.12, 0.12], bend: 0.18 }),
+    neck_0: jointLimits('neck_0', false, { rx: [-0.26, 0.34], ry: [-0.36, 0.36], rz: [-0.16, 0.16], bend: 0.32 }),
+    head: jointLimits('head', false, { rx: [-0.24, 0.34], ry: [-0.4, 0.4], rz: [-0.18, 0.18], bend: 0.34 }),
+    // Solid `-Z` folded royal wings strictly capped at rz <= 0.18
+    wing_L: jointLimits('wing_L', false, { rx: [-0.14, 0.14], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.16 }),
+    wing_R: jointLimits('wing_R', false, { rx: [-0.14, 0.14], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.16 }),
+    // Long gilded-ring lion tail
+    tail_0: jointLimits('tail_0', false, { rx: [-0.24, 0.24], ry: [-0.3, 0.3], rz: [-0.16, 0.16], bend: 0.28 }),
+    tail_1: jointLimits('tail_1', false, { rx: [-0.28, 0.28], ry: [-0.34, 0.34], rz: [-0.18, 0.18], bend: 0.32 }),
+    tail_2: jointLimits('tail_2', false, { rx: [-0.32, 0.32], ry: [-0.38, 0.38], rz: [-0.18, 0.18], bend: 0.36 }),
+    leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.58, 0.58], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.46 }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.62, 0.22], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.44 }),
+    foot_FL: jointLimits('foot_FL', false, { rx: [-0.36, 0.36], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.32 }),
+    leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.58, 0.58], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.46 }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.62, 0.22], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.44 }),
+    foot_FR: jointLimits('foot_FR', false, { rx: [-0.36, 0.36], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.32 }),
+    leg_RL_upper: jointLimits('leg_RL_upper', false, { rx: [-0.56, 0.58], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.46 }),
+    leg_RL_lower: jointLimits('leg_RL_lower', false, { rx: [-0.22, 0.64], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.46 }),
+    foot_RL: jointLimits('foot_RL', false, { rx: [-0.36, 0.36], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.32 }),
+    leg_RR_upper: jointLimits('leg_RR_upper', false, { rx: [-0.56, 0.58], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.46 }),
+    leg_RR_lower: jointLimits('leg_RR_lower', false, { rx: [-0.22, 0.64], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.46 }),
+    foot_RR: jointLimits('foot_RR', false, { rx: [-0.36, 0.36], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.32 }),
+  };
+}
+
+function buildGriffinEliteRig(id = ASSET_ID, ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const look = normalizeLook(ctx.look);
+  const rigCtx = { ...ctx, lodLevel };
+  const { shadePlumage, shadeFur, shadeArmor, shadeCloth } = makeGriffinShaders(look);
+  const grandCrest = look.form === 'royal_crest' || look.rank === 'griffin_king';
+
+  const torsoPlug = loftSocketPlug(BODY_PROFILE, -12, -1, 0.34, 3);
+  const neck0Plug = loftSocketPlug(NECK_PROFILE, 20, -1, 0.34, 3);
+  const tail0Plug = loftSocketPlug(TAIL_PROFILE, -36, 1, 0.34, 3);
+  const tail1Plug = loftSocketPlug(TAIL_PROFILE, -48, 1, 0.36, 3);
+  const tail2Plug = loftSocketPlug(TAIL_PROFILE, -60, 1, 0.38, 3);
+
+  const model = rig(id, VOXEL_SIZE, 'quadruped', rigCtx, {
+    limits: buildJointLimits(),
+    motionFit,
+    motionProfile: MOTION_PROFILE,
+    availableActions: AVAILABLE_ACTIONS,
+    lodStep: 2,
+  });
+
+  const part = sculptor(model);
+
+  // 1. PELVIS (muscular golden lion hindquarters with royal crimson & gilded bronze croup barding, z = -36..-12)
+  part('pelvis', 'root', [0, 44, -22], [-15, 30, -39], [15, 60, -10], (draw) => {
+    draw.loft(BODY_PROFILE, -36, -12, (x, y, z) => {
+      // Royal barding saddle cloth & gilded bronze croup trim over the upper back
+      if (y >= 51 && z >= -32 && z <= -14) {
+        if (Math.abs(x) <= 9 && (z === -32 || z === -14 || Math.abs(x) === 9)) {
+          return shadeArmor(x, y, z, true);
+        }
+        return shadeCloth(x, y, z);
+      }
+      return shadeFur(x, y, z);
+    });
+  });
+
+  // 2. TORSO (broad armored griffin chest, gilded bronze breastplate & sculpted royal shoulder pauldrons, z = -12..24)
+  part('torso', 'pelvis', [0, 46, -12], [-21, 32, torsoPlug.from - 2], [21, 68, 28], (draw) => {
+    torsoPlug.draw(draw.loft, () => lionTawnyFurPaint(0, 46, -12));
+    draw.loft(BODY_PROFILE, -12, 24, (x, y, z) => {
+      // Transition from golden lion midsection to platinum-feathered eagle forequarters
+      const isFrontPlate = z >= 10 && y >= 39 && y <= 61 && Math.abs(x) <= 13;
+      if (isFrontPlate) {
+        const isTrim =
+          Math.abs(x) <= 2 && y >= 45 && y <= 57
+          || z === 10
+          || y === 39
+          || y === 61;
+        return shadeArmor(x, y, z, isTrim);
+      }
+      // Royal crimson & gold saddle-cloth mantle over the mid-back
+      if (y >= 54 && z >= -10 && z <= 8 && Math.abs(x) <= 11) {
+        if (Math.abs(x) >= 9 || z === -10 || z === 8) return shadeArmor(x, y, z, true);
+        return shadeCloth(x, y, z);
+      }
+      if (z >= 4) return shadePlumage(x, y, z);
+      return shadeFur(x, y, z);
+    });
+
+    // Sculpted gilded bronze breastplate keel & royal sun-emblem relief on the front chest (z = 23..27)
+    for (let y = 43; y <= 59; y++) {
+      const halfW = Math.max(1, Math.round(6.5 - Math.abs(y - 51) * 0.55));
+      for (let x = -halfW; x <= halfW; x++) {
+        const isRim = Math.abs(x) === halfW || y === 43 || y === 59;
+        const isCrest = Math.abs(x) <= 1 && y >= 48 && y <= 54;
+        draw.point(x, y, 25, isCrest ? PAL.goldHighlight : shadeArmor(x, y, 25, isRim));
+        if (Math.abs(x) <= halfW - 1 && y >= 45 && y <= 57) {
+          draw.point(x, y, 26, isCrest ? PAL.goldHighlight : shadeArmor(x, y, 26, false));
+        }
+      }
+    }
+
+    // Layered gilded bronze & platinum royal shoulder pauldrons over fore-shoulders (x = +-14..+-19)
+    for (const s of [-1, 1]) {
+      draw.rod(
+        [
+          [s * 14.5, 55.0, 14.0, 5.2],
+          [s * 17.0, 52.0, 15.5, 4.6],
+          [s * 16.0, 48.0, 16.0, 3.8],
+        ],
+        (x, y, z) => {
+          const isTrim = y >= 58 || y <= 46 || Math.abs(x) >= 19;
+          return shadeArmor(x, y, z, isTrim);
+        },
+      );
+      // Swept-back golden pauldron wing-fin
+      draw.rod(
+        [
+          [s * 16.5, 57.5, 13.0, 1.6],
+          [s * 18.5, 62.5, 8.0, 1.1],
+        ],
+        (x, y, z) => gildedGoldPaint(x, y, z),
+      );
+    }
+  });
+
+  // 3. NECK_0 (majestic platinum-feathered eagle neck with gilded bronze gorget collar, z = 20..32)
+  part('neck_0', 'torso', [0, 56, 20], [-11, 50, neck0Plug.from - 2], [11, 80, 36], (draw) => {
+    neck0Plug.draw(draw.loft, () => silverFeatherPaint(0, 56, 20));
+    draw.loft(NECK_PROFILE, 20, 32, (x, y, z) => {
+      // Gilded bronze royal gorget band around the base of the neck
+      if (y >= 55 && y <= 60) {
+        return shadeArmor(x, y, z, y === 55 || y === 60);
+      }
+      return shadePlumage(x, y, z);
+    });
+    // Swept-back platinum hackle crest along the back of the neck
+    for (let y = 58; y <= 76; y += 3) {
+      const zBack = 16 + (y - 58) * 0.45;
+      draw.rod(
+        [
+          [0, y, zBack, 2.2],
+          [0, y + 2.5, zBack - 4.0, 1.2],
+        ],
+        shadePlumage,
+      );
+    }
+  });
+
+  // 4. HEAD (noble platinum-crested eagle head, direct-voxel hooked golden beak, gilded brow circlet & amber eyes)
+  part('head', 'neck_0', [0, 74, 28], [-11, 68, 12], [11, 98, 49], (draw) => {
+    // Broad eagle cranium in platinum-white plumage (y = 71..86, z = 22..38)
+    for (let y = 71; y <= 86; y++) {
+      const ty = (y - 71) / 15;
+      const rx = 6.2 + 1.4 * Math.sin(ty * Math.PI);
+      const rz = 7.4 + 1.2 * Math.sin(ty * Math.PI);
+      for (let x = -8; x <= 8; x++) {
+        for (let z = 21; z <= 38; z++) {
+          const dz = z - 29.5;
+          const d = (x * x) / (rx * rx) + (dz * dz) / (rz * rz);
+          if (d <= 1.0) {
+            const isCirclet = y === 82 && z >= 29 && Math.abs(x) <= 6;
+            draw.point(x, y, z, isCirclet ? gildedGoldPaint(x, y, z) : shadePlumage(x, y, z));
+          }
+        }
+      }
+    }
+
+    // Direct-voxel sculpted hooked golden eagle beak (z = 36..48, y = 70..81)
+    for (let z = 36; z <= 47; z++) {
+      const t = (z - 36) / 11;
+      const rx = Math.max(1.1, 4.2 * (1 - t * 0.78));
+      const yTop = Math.round(80.5 - t * t * 6.5);
+      const yBot = Math.round(72.5 - Math.max(0, t - 0.55) * 6.5);
+      for (let x = -4; x <= 4; x++) {
+        for (let y = yBot; y <= yTop; y++) {
+          if (Math.abs(x) <= rx) {
+            const isSlit = y === 74 && z <= 43 && Math.abs(x) >= rx - 1.2;
+            const isTip = z >= 45 || y <= 71;
+            const col = isSlit ? PAL.beakSlit : isTip ? PAL.beakTip : PAL.beakGold;
+            draw.point(x, y, z, col);
+          }
+        }
+      }
+    }
+
+    // Piercing fierce amber-gold royal eagle eyes with brow ridge
+    for (const s of [-1, 1]) {
+      draw.point(s * 6, 80, 34, PAL.eyeRim);
+      draw.point(s * 6, 79, 35, PAL.eyeAmber);
+      draw.point(s * 6, 79, 36, PAL.eyeCore);
+      draw.point(s * 5, 81, 35, gildedGoldPaint(s * 5, 81, 35));
+      // Towering swept-back platinum-gold ear-tuft crown plumes (y = 82..96, z = 14..32)
+      draw.rod(
+        [
+          [s * 4.5, 83.0, 30.0, 2.0],
+          [s * 6.5, 88.0, 23.0, 1.7],
+          [s * 7.8, grandCrest ? 95.5 : 93.0, 15.5, 1.15],
+        ],
+        (x, y, z) => (y >= 91 ? gildedGoldPaint(x, y, z) : shadePlumage(x, y, z)),
+      );
+      // Secondary lower cheek-plume tuft
+      draw.rod(
+        [
+          [s * 5.5, 77.5, 28.0, 1.5],
+          [s * 8.0, 79.0, 21.0, 1.0],
+        ],
+        shadePlumage,
+      );
+    }
+
+    // Central towering platinum-and-gold royal crown crest plumes
+    for (const [yEnd, zEnd] of [
+      [grandCrest ? 96.5 : 94.0, 24.0],
+      [grandCrest ? 94.0 : 91.5, 17.0],
+    ]) {
+      draw.rod(
+        [
+          [0, 84.5, 31.0, 2.2],
+          [0, (84.5 + yEnd) * 0.5, (31.0 + zEnd) * 0.5, 1.7],
+          [0, yEnd, zEnd, 1.1],
+        ],
+        (x, y, z) => (y >= 90 ? PAL.goldHighlight : shadePlumage(x, y, z)),
+      );
+    }
+  });
+
+  // 5-6. SOLID 3-VOXEL-THICK `-Z` FOLDED ROYAL PLATINUM-GOLD WINGS (`wing_L` = -X, `wing_R` = +X, rz <= 0.18)
+  for (const [side, s] of [['L', -1], ['R', 1]]) {
+    const xLo = s < 0 ? -19 : 9;
+    const xHi = s < 0 ? -9 : 19;
+    part(`wing_${side}`, 'torso', [s * 12, 58, 8], [xLo, 44, -36], [xHi, 94, 14], (draw) => {
+      // Armored gilded bronze wing-bow leading spar sweeping upward and backward along -Z
+      draw.rod(
+        [
+          [s * 12.5, 58.0, 9.0, 3.0],
+          [s * 14.5, 70.0, 1.0, 2.8],
+          [s * 15.0, 82.0, -9.0, 2.4],
+          [s * 14.5, 90.0, -20.0, 1.8],
+        ],
+        (x, y, z) => (y >= 84 ? gildedGoldPaint(x, y, z) : shadeArmor(x, y, z, y % 5 === 0)),
+      );
+      // Solid 3-voxel-thick layered royal platinum-white & gilded-gold folded feather fan along -Z
+      const featherSpars = [
+        { y0: 88, z0: -19, y1: 86, z1: -34, r: 1.7, gildedTip: true },
+        { y0: 82, z0: -10, y1: 77, z1: -32, r: 1.9, gildedTip: true },
+        { y0: 75, z0: -3, y1: 68, z1: -29, r: 2.0, gildedTip: false },
+        { y0: 68, z0: 2, y1: 59, z1: -25, r: 2.1, gildedTip: true },
+        { y0: 61, z0: 5, y1: 52, z1: -20, r: 2.0, gildedTip: false },
+        { y0: 55, z0: 7, y1: 47, z1: -14, r: 1.9, gildedTip: false },
+      ];
+      for (const sp of featherSpars) {
+        draw.rod(
+          [
+            [s * 14.0, sp.y0, sp.z0, sp.r],
+            [s * 14.2, (sp.y0 + sp.y1) * 0.5, (sp.z0 + sp.z1) * 0.5, sp.r],
+            [s * 13.8, sp.y1, sp.z1, Math.max(1.3, sp.r - 0.4)],
+          ],
+          (x, y, z) => {
+            if (sp.gildedTip && z <= sp.z1 + 4) return gildedGoldPaint(x, y, z);
+            if (z >= sp.z0 - 4) return silverFeatherPaint(x, y, z);
+            return shadePlumage(x, y, z);
+          },
+        );
+      }
+      // Solid interior infill between wing-bow and folded primaries (strictly 3 voxels thick in X, zero thin gaps)
+      for (let z = -26; z <= 6; z += 2) {
+        const tz = (6 - z) / 32;
+        const yMin = Math.round(52 + tz * 10);
+        const yMax = Math.round(62 + tz * 22);
+        for (let y = yMin; y <= yMax; y += 2) {
+          for (const dx of [12, 13, 14, 15]) {
+            draw.point(s * dx, y, z, y >= yMax - 3 ? silverFeatherPaint(s * dx, y, z) : shadePlumage(s * dx, y, z));
+          }
+        }
+      }
+    });
+  }
+
+  // 7-9. LONG MUSCULAR LION TAIL WITH GILDED BRONZE RINGS & GOLDEN TUFT (`tail_0` -> `tail_1` -> `tail_2`)
+  part('tail_0', 'pelvis', [0, 41, -36], [-6, 30, -50], [6, 48, tail0Plug.to + 2], (draw) => {
+    tail0Plug.draw(draw.loft, () => lionTawnyFurPaint(0, 41, -36));
+    draw.loft(TAIL_PROFILE, -48, -36, (x, y, z) => {
+      if (z === -41 || z === -42) return gildedGoldPaint(x, y, z);
+      return shadeFur(x, y, z);
+    });
+  });
+
+  part('tail_1', 'tail_0', [0, 34, -48], [-6, 22, -62], [6, 40, tail1Plug.to + 2], (draw) => {
+    tail1Plug.draw(draw.loft, () => lionTawnyFurPaint(0, 34, -48));
+    draw.loft(TAIL_PROFILE, -60, -48, (x, y, z) => {
+      if (z === -54 || z === -55) return gildedGoldPaint(x, y, z);
+      return shadeFur(x, y, z);
+    });
+  });
+
+  part('tail_2', 'tail_1', [0, 27, -60], [-7, 20, -76], [7, 36, tail2Plug.to + 2], (draw) => {
+    tail2Plug.draw(draw.loft, () => lionTawnyFurPaint(0, 27, -60));
+    draw.loft(TAIL_PROFILE, -74, -60, (x, y, z) => {
+      if (z === -65 || z === -66) return gildedGoldPaint(x, y, z);
+      if (z <= -67) return shadePlumage(x, y, z);
+      return shadeFur(x, y, z);
+    });
+  });
+
+  // 10-15. ARMORED EAGLE-TALON FORELEGS FLUSH AT y = 0 (`FL` = -X, `FR` = +X)
+  for (const [side, s] of [['L', -1], ['R', 1]]) {
+    const xHip = s * 11;
+    const xLo = xHip - 7;
+    const xHi = xHip + 7;
+
+    // Feathered upper foreleg with gilded bronze knee cop (y = 22..48)
+    part(`leg_F${side}_upper`, 'torso', [xHip, 44, 15], [xLo, 21, 7], [xHi, 50, 23], (draw) => {
+      draw.rod(
+        [
+          [xHip, 45.0, 15.0, 5.4],
+          [xHip, 35.0, 16.0, 4.6],
+          [xHip, 25.0, 16.5, 4.0],
+        ],
+        (x, y, z) => (y <= 28 && z >= 16 ? shadeArmor(x, y, z, y === 28) : shadePlumage(x, y, z)),
+      );
+    });
+
+    // Lower armored fore-shin with sculpted gilded bronze greave (y = 5..27)
+    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [xHip, 25, 16], [xLo, 4, 9], [xHi, 28, 24], (draw) => {
+      draw.rod(
+        [
+          [xHip, 26.0, 16.5, 4.0],
+          [xHip, 16.0, 16.0, 3.6],
+          [xHip, 6.5, 16.0, 3.2],
+        ],
+        (x, y, z) => {
+          // Royal gilded bronze shin greave wrapping the lower foreleg
+          if (y >= 9 && y <= 23) {
+            return shadeArmor(x, y, z, y === 9 || y === 23 || z >= 19);
+          }
+          return PAL.beakGold;
+        },
+      );
+    });
+
+    // Powerful golden eagle-talon forefoot resting strictly flush at y = 0 (y = 0..7)
+    part(`foot_F${side}`, `leg_F${side}_lower`, [xHip, 6, 16], [xLo, 0, 8], [xHi, 9, 29], (draw) => {
+      for (let y = 0; y <= 6; y++) {
+        const rx = y <= 2 ? 3.8 : 3.2;
+        const rz = y <= 2 ? 4.4 : 3.4;
+        for (let dx = -4; dx <= 4; dx++) {
+          for (let dz = -4; dz <= 5; dz++) {
+            if ((dx * dx) / (rx * rx) + (dz * dz) / (rz * rz) <= 1.0) {
+              draw.point(xHip + dx, y, 16 + dz, y === 0 ? PAL.beakTip : PAL.beakGold);
+            }
+          }
+        }
+      }
+      // Three forward raptorial eagle talons + rear hallux flush at y = 0
+      for (const [tdx, tdz] of [
+        [-2.8, 9.5],
+        [0.0, 11.2],
+        [2.8, 9.5],
+      ]) {
+        draw.rod(
+          [
+            [xHip + tdx * 0.45, 2.8, 19.5, 1.3],
+            [xHip + tdx * 0.85, 1.4, 16 + tdz - 2.2, 1.05],
+            [xHip + tdx, 0.5, 16 + tdz, 0.8],
+          ],
+          (x, y, z) => (z >= 16 + tdz - 2.5 ? PAL.talonTip : PAL.beakGold),
+        );
+        draw.point(Math.round(xHip + tdx), 0, Math.round(16 + tdz), PAL.talonTip);
+      }
+      // Rear gripping hallux talon flush at y = 0
+      draw.rod(
+        [
+          [xHip, 2.4, 13.0, 1.15],
+          [xHip, 0.5, 10.0, 0.8],
+        ],
+        (x, y, z) => (z <= 11 ? PAL.talonTip : PAL.beakGold),
+      );
+      draw.point(xHip, 0, 10, PAL.talonTip);
+    });
+  }
+
+  // 16-21. ARMORED LION HINDLEGS FLUSH AT y = 0 (`RL` = -X, `RR` = +X)
+  for (const [side, s] of [['L', -1], ['R', 1]]) {
+    const xHip = s * 11;
+    const xLo = xHip - 7;
+    const xHi = xHip + 7;
+
+    // Muscular golden lion haunch with bronze thigh trim (y = 22..48)
+    part(`leg_R${side}_upper`, 'pelvis', [xHip, 44, -26], [xLo, 21, -35], [xHi, 50, -17], (draw) => {
+      draw.rod(
+        [
+          [xHip, 44.5, -26.0, 5.8],
+          [xHip, 34.5, -24.5, 4.9],
+          [xHip, 25.0, -27.5, 4.0],
+        ],
+        (x, y, z) => (y >= 40 && Math.abs(x) >= 14 ? shadeArmor(x, y, z, true) : shadeFur(x, y, z)),
+      );
+    });
+
+    // Lower lion hock with gilded bronze shin greave (y = 5..27)
+    part(`leg_R${side}_lower`, `leg_R${side}_upper`, [xHip, 25, -27], [xLo, 4, -35], [xHi, 28, -20], (draw) => {
+      draw.rod(
+        [
+          [xHip, 26.0, -27.5, 4.0],
+          [xHip, 16.0, -28.0, 3.5],
+          [xHip, 6.5, -27.0, 3.2],
+        ],
+        (x, y, z) => {
+          if (y >= 9 && y <= 21) {
+            return shadeArmor(x, y, z, y === 9 || y === 21);
+          }
+          return shadeFur(x, y, z);
+        },
+      );
+    });
+
+    // Clawed royal lion hindpaw resting strictly flush at y = 0 (y = 0..7)
+    part(`foot_R${side}`, `leg_R${side}_lower`, [xHip, 6, -27], [xLo, 0, -34], [xHi, 9, -15], (draw) => {
+      for (let y = 0; y <= 6; y++) {
+        const rx = y <= 2 ? 4.0 : 3.3;
+        const rz = y <= 2 ? 4.8 : 3.6;
+        for (let dx = -4; dx <= 4; dx++) {
+          for (let dz = -4; dz <= 6; dz++) {
+            if ((dx * dx) / (rx * rx) + (dz * dz) / (rz * rz) <= 1.0) {
+              draw.point(xHip + dx, y, -27 + dz, y === 0 ? lionTawnyFurPaint(xHip + dx, y, -27 + dz) : shadeFur(xHip + dx, y, -27 + dz));
+            }
+          }
+        }
+      }
+      // Three clawed lion toes flush at y = 0
+      for (const [tdx, tdz] of [
+        [-2.4, 8.5],
+        [0.0, 9.8],
+        [2.4, 8.5],
+      ]) {
+        draw.rod(
+          [
+            [xHip + tdx * 0.5, 2.4, -23.0, 1.2],
+            [xHip + tdx, 0.5, -27 + tdz, 0.85],
+          ],
+          (x, y, z) => (z >= -27 + tdz - 2.0 ? PAL.talonIvory : shadeFur(x, y, z)),
+        );
+        draw.point(Math.round(xHip + tdx), 0, Math.round(-27 + tdz), PAL.talonTip);
+      }
+    });
+  }
+
+  const handle = model.complete();
+  handle.groundOffsetY = 0;
+  handle.lodLevel = lodLevel;
+  handle.lodStep = lodLevel >= 1 ? 2 : 1;
+  handle.availableActions = AVAILABLE_ACTIONS;
+  if (handle.object3D?.userData) {
+    handle.object3D.userData.voxelStats = handle.stats;
+    handle.object3D.userData.familyLook = look;
+  }
+
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  const handle = buildGriffinEliteRig(ASSET_ID, ctx);
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function build(id = ASSET_ID, ctx = {}) {
+  if (id && typeof id === 'object') {
+    return buildVisual(id);
+  }
+  return buildGriffinEliteRig(id || ASSET_ID, ctx);
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.46, y: 0, z: -1.68 }),
+  max: Object.freeze({ x: 0.46, y: 2.16, z: 1.08 }),
+});
+
+function makeRigidSocket(socketId, parentBoneId, x, y, z) {
+  return Object.freeze({
+    socketId,
+    parentBoneId,
+    position: Object.freeze({ x, y, z }),
+    rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
+    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
+    localMatrix: Object.freeze([
+      1, 0, 0, 0,
+      0, 1, 0, 0,
+      0, 0, 1, 0,
+      x, y, z, 1,
+    ]),
+    inheritScale: false,
+  });
+}
+
+const CREATURE_SOCKETS = Object.freeze([
+  makeRigidSocket('saddle', 'torso', 0, 0.36, 0.08),
+  makeRigidSocket('back.high', 'torso', 0, 0.42, -0.06),
+  makeRigidSocket('head', 'head', 0, 0.42, 0.04),
+  makeRigidSocket('chest', 'torso', 0, 0.14, 0.84),
+]);
+
+const COLLIDERS = Object.freeze([
+  Object.freeze({
+    id: `col_${ASSET_ID}`,
+    kind: 'aabb',
+    layerMask: 4,
+    isTrigger: false,
+    ownerId: ASSET_ID,
+    floorId: 0,
+    revision: 1,
+    tag: 'monster_hitbox',
+    bounds: DEFAULT_BOUNDS,
+  }),
+]);
+
+const GRIFFIN_ELITE_ARCHETYPE = new ArticulatedCreatureSculptBase({
+  id: ASSET_ID,
+  name: '皇家战甲狮鹫王',
+  nameEn: 'Royal Armored Griffin King Elite',
+  lore: '盘踞于高崖绝壁、高地圣坛与大峡谷之巅的精英阶狮鹫王者，白金冠羽鹰首配鎏金青铜胸甲与肩甲，背负厚实层叠的皇家白金羽纹折翼，四足护胫利爪与带金环的长狮尾尽显威仪。',
+  tags: ['creature', 'fauna', 'griffin', 'quadruped', 'elite', 'cliff', 'highland', 'canyon'],
+  icon: `icon_${ASSET_ID}`,
+  rigCategory: 'quadruped',
+  voxelSize: VOXEL_SIZE,
+  combatStats: {
+    level: 13,
+    maxHp: 176,
+    ac: 18,
+    speed: 11.4,
+    abilities: { STR: 20, DEX: 17, CON: 18, INT: 12, WIS: 16, CHA: 16 },
+    actions: ['attack_claw_r', 'attack_bite', 'attack_pounce', 'roar'],
+    xpReward: 960,
+  },
+  buildRigFn(materials, voxelSize = VOXEL_SIZE, variantSeed = 0) {
+    const idx = Math.abs(Number(variantSeed) || 0) % ALL_COVERED_LOOKS.length;
+    return buildGriffinEliteRig(ASSET_ID, {
+      lodLevel: 0,
+      look: ALL_COVERED_LOOKS[idx],
+      voxelSizeMeters: voxelSize,
+      materials,
+    });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      rigHandle.animate(elapsed, animState);
+    }
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  id: ASSET_ID,
+  itemId: ITEM_ID,
+  packId: PACK_ID,
+  name: '皇家战甲狮鹫王',
+  nameEn: 'Royal Armored Griffin King Elite',
+  lore: '盘踞于高崖绝壁、高地圣坛与大峡谷之巅的精英阶狮鹫王者，白金冠羽鹰首配鎏金青铜胸甲与肩甲，背负厚实层叠的皇家白金羽纹折翼，四足护胫利爪与带金环的长狮尾尽显威仪。',
+  category: 'creature',
+  domain: 'fauna',
+  baseClass: 'ArticulatedCreatureSculptBase',
+  craftTier: MASTER,
+  tags: Object.freeze(['creature', 'fauna', 'griffin', 'quadruped', 'elite', 'griffin_king', 'cliff', 'highland', 'canyon']),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  voxelSizeMeters: VOXEL_SIZE,
+  groundOffsetY: 0,
+  bounds: DEFAULT_BOUNDS,
+  colliders: COLLIDERS,
+  sockets: CREATURE_SOCKETS,
+  motionProfile: MOTION_PROFILE,
+  motionFit,
+  availableActions: AVAILABLE_ACTIONS,
+  creatureFamily: CREATURE_FAMILY,
+  variantMatrix: VARIANT_MATRIX,
+  archetype: GRIFFIN_ELITE_ARCHETYPE,
+  buildVisual,
+  build,
+  createInstance,
+  dispose: (visual) => {
+    visual?.dispose?.();
+  },
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

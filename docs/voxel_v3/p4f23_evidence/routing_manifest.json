@@ -1,0 +1,29 @@
+{
+  "wave": "P4F23",
+  "entries": [
+    {
+      "id": "c5_cul_oak_board_aged_cheese_cured_ham",
+      "packId": "pack_c2_culinary_tableware_feasts",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/culinary_tableware/p4d_oak_board_aged_cheese_cured_ham.js"
+    },
+    {
+      "id": "c5_cul_ruby_claret_carafe_twin_goblets",
+      "packId": "pack_c2_culinary_tableware_feasts",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/culinary_tableware/p4d_ruby_claret_carafe_twin_goblets.js"
+    },
+    {
+      "id": "c5_cul_two_tier_porcelain_berry_scone_stand",
+      "packId": "pack_c2_culinary_tableware_feasts",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/culinary_tableware/p4d_two_tier_porcelain_berry_scone_stand.js"
+    },
+    {
+      "id": "c5_cul_wicker_basket_orchard_fruit_grapes",
+      "packId": "pack_c2_culinary_tableware_feasts",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/culinary_tableware/p4d_wicker_basket_orchard_fruit_grapes.js"
+    }
+  ]
+}

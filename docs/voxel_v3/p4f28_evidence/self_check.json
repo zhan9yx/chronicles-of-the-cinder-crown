@@ -1,0 +1,77 @@
+{
+  "wave": "P4F28",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c7_tav_orchard_brandy_decanter",
+      "ok": true,
+      "part": "B",
+      "lod0": 18072,
+      "lod1": 5572,
+      "colors": 2250,
+      "mats": [
+        "metallic_forged",
+        "translucent_crystal",
+        "glazed_ceramic",
+        "matte_voxel"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c7_tav_osmanthus_steamed_rice_cakes",
+      "ok": true,
+      "part": "B",
+      "lod0": 16140,
+      "lod1": 5352,
+      "colors": 3396,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c7_tav_peppered_fried_river_shrimp",
+      "ok": true,
+      "part": "B",
+      "lod0": 26332,
+      "lod1": 6104,
+      "colors": 4373,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c7_tav_red_copper_wine_warmer_set",
+      "ok": true,
+      "part": "B",
+      "lod0": 34448,
+      "lod1": 8628,
+      "colors": 4595,
+      "mats": [
+        "glazed_ceramic",
+        "metallic_forged",
+        "emissive_glow",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    }
+  ]
+}

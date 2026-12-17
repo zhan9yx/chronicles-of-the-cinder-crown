@@ -1,0 +1,29 @@
+{
+  "wave": "P4F06",
+  "entries": [
+    {
+      "id": "cfam_ghost_base",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_ghost_base.js"
+    },
+    {
+      "id": "cfam_ghost_elite",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_ghost_elite.js"
+    },
+    {
+      "id": "cfam_griffin_base",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_griffin_base.js"
+    },
+    {
+      "id": "cfam_griffin_elite",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_griffin_elite.js"
+    }
+  ]
+}

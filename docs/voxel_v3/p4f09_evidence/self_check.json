@@ -1,0 +1,74 @@
+{
+  "wave": "P4F09",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "cfam_ice_elemental_base",
+      "ok": true,
+      "part": "A",
+      "lod0": 47744,
+      "lod1": 15304,
+      "colors": 5167,
+      "mats": [
+        "translucent_crystal",
+        "emissive_rune",
+        "matte_voxel"
+      ],
+      "joints": 11,
+      "arch": "floating_ethereal",
+      "strideHz": 1.5,
+      "errors": []
+    },
+    {
+      "id": "cfam_ice_elemental_elite",
+      "ok": true,
+      "part": "A",
+      "lod0": 94388,
+      "lod1": 29692,
+      "colors": 7794,
+      "mats": [
+        "emissive_rune",
+        "translucent_crystal",
+        "metallic_forged",
+        "matte_voxel"
+      ],
+      "joints": 14,
+      "arch": "floating_ethereal",
+      "strideHz": 1.46,
+      "errors": []
+    },
+    {
+      "id": "cfam_bandit_base",
+      "ok": true,
+      "part": "A",
+      "lod0": 26952,
+      "lod1": 8996,
+      "colors": 2719,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged"
+      ],
+      "joints": 16,
+      "arch": "biped",
+      "strideHz": 1.6,
+      "errors": []
+    },
+    {
+      "id": "cfam_bandit_elite",
+      "ok": true,
+      "part": "A",
+      "lod0": 77736,
+      "lod1": 23692,
+      "colors": 5394,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged"
+      ],
+      "joints": 18,
+      "arch": "biped",
+      "strideHz": 1.52,
+      "errors": []
+    }
+  ]
+}

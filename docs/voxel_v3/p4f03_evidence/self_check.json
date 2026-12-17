@@ -1,0 +1,69 @@
+{
+  "wave": "P4F03",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "cfam_goatman_base",
+      "ok": true,
+      "part": "A",
+      "lod0": 45612,
+      "lod1": 15004,
+      "colors": 4284,
+      "mats": [
+        "matte_voxel"
+      ],
+      "joints": 17,
+      "arch": "biped",
+      "strideHz": 1.58,
+      "errors": []
+    },
+    {
+      "id": "cfam_goatman_elite",
+      "ok": true,
+      "part": "A",
+      "lod0": 67912,
+      "lod1": 21336,
+      "colors": 5218,
+      "mats": [
+        "emissive_rune",
+        "matte_voxel",
+        "metallic_forged"
+      ],
+      "joints": 19,
+      "arch": "biped",
+      "strideHz": 1.5,
+      "errors": []
+    },
+    {
+      "id": "cfam_vampire_base",
+      "ok": true,
+      "part": "A",
+      "lod0": 27520,
+      "lod1": 9920,
+      "colors": 2231,
+      "mats": [
+        "matte_voxel"
+      ],
+      "joints": 19,
+      "arch": "biped",
+      "strideHz": 1.64,
+      "errors": []
+    },
+    {
+      "id": "cfam_vampire_elite",
+      "ok": true,
+      "part": "A",
+      "lod0": 69548,
+      "lod1": 21248,
+      "colors": 4353,
+      "mats": [
+        "matte_voxel"
+      ],
+      "joints": 20,
+      "arch": "biped",
+      "strideHz": 1.54,
+      "errors": []
+    }
+  ]
+}

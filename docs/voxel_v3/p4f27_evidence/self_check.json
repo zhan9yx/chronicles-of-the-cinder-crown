@@ -1,0 +1,77 @@
+{
+  "wave": "P4F27",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c7_tav_honey_almond_sponge_cake",
+      "ok": true,
+      "part": "B",
+      "lod0": 21376,
+      "lod1": 6796,
+      "colors": 3174,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "metallic_forged",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c7_tav_iced_mint_summer_ale",
+      "ok": true,
+      "part": "B",
+      "lod0": 13184,
+      "lod1": 3332,
+      "colors": 2112,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c7_tav_mushroom_stuffed_chicken_wings",
+      "ok": true,
+      "part": "B",
+      "lod0": 22320,
+      "lod1": 5500,
+      "colors": 2565,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c7_tav_oak_aged_dark_stout",
+      "ok": true,
+      "part": "B",
+      "lod0": 19992,
+      "lod1": 5656,
+      "colors": 3468,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "glazed_ceramic"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    }
+  ]
+}

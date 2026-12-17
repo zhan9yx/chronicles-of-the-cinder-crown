@@ -1,0 +1,77 @@
+{
+  "wave": "P4F14",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c11_snk_griddle_oyster_omelet",
+      "ok": true,
+      "part": "B",
+      "lod0": 22036,
+      "lod1": 5696,
+      "colors": 2181,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_harbor_fish_potatowedge",
+      "ok": true,
+      "part": "B",
+      "lod0": 17396,
+      "lod1": 5172,
+      "colors": 2774,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_herbroast_whole_poussin",
+      "ok": true,
+      "part": "B",
+      "lod0": 28180,
+      "lod1": 7020,
+      "colors": 3835,
+      "mats": [
+        "glazed_ceramic",
+        "translucent_crystal",
+        "matte_voxel",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c11_snk_honey_oat_trailcake",
+      "ok": true,
+      "part": "B",
+      "lod0": 14892,
+      "lod1": 4440,
+      "colors": 2955,
+      "mats": [
+        "glazed_ceramic",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "wave": "P4F22",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c5_cul_bamboo_steamer_crab_roe_soup_buns",
+      "ok": true,
+      "part": "B",
+      "lod0": 29688,
+      "lod1": 8376,
+      "colors": 4603,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c5_cul_castiron_skillet_sausage_butter_mash",
+      "ok": true,
+      "part": "B",
+      "lod0": 19416,
+      "lod1": 4704,
+      "colors": 2291,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c5_cul_copper_pot_beef_root_hot_stew",
+      "ok": true,
+      "part": "B",
+      "lod0": 21212,
+      "lod1": 5904,
+      "colors": 2722,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "translucent_crystal",
+        "glazed_ceramic"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c5_cul_earthen_stove_spiced_mulled_wine",
+      "ok": true,
+      "part": "B",
+      "lod0": 27028,
+      "lod1": 6340,
+      "colors": 4023,
+      "mats": [
+        "glazed_ceramic",
+        "emissive_rune",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "wave": "P4F05",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "cfam_troll_base",
+      "ok": true,
+      "part": "A",
+      "lod0": 66708,
+      "lod1": 19936,
+      "colors": 3955,
+      "mats": [
+        "matte_voxel"
+      ],
+      "joints": 16,
+      "arch": "biped",
+      "strideHz": 1.42,
+      "errors": []
+    },
+    {
+      "id": "cfam_troll_elite",
+      "ok": true,
+      "part": "A",
+      "lod0": 88800,
+      "lod1": 27140,
+      "colors": 6151,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "emissive_rune"
+      ],
+      "joints": 18,
+      "arch": "biped",
+      "strideHz": 1.41,
+      "errors": []
+    },
+    {
+      "id": "cfam_ghoul_base",
+      "ok": true,
+      "part": "A",
+      "lod0": 28284,
+      "lod1": 9300,
+      "colors": 2054,
+      "mats": [
+        "matte_voxel"
+      ],
+      "joints": 19,
+      "arch": "biped",
+      "strideHz": 1.66,
+      "errors": []
+    },
+    {
+      "id": "cfam_ghoul_elite",
+      "ok": true,
+      "part": "A",
+      "lod0": 74968,
+      "lod1": 22344,
+      "colors": 5275,
+      "mats": [
+        "matte_voxel"
+      ],
+      "joints": 20,
+      "arch": "biped",
+      "strideHz": 1.56,
+      "errors": []
+    }
+  ]
+}

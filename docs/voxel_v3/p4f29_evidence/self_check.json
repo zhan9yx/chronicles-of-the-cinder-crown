@@ -1,0 +1,79 @@
+{
+  "wave": "P4F29",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c7_tav_red_wine_braised_brisket",
+      "ok": true,
+      "part": "B",
+      "lod0": 27076,
+      "lod1": 5108,
+      "colors": 3718,
+      "mats": [
+        "glazed_ceramic",
+        "metallic_forged",
+        "translucent_crystal",
+        "matte_voxel"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c7_tav_sauerkraut_smoked_sausage_pot",
+      "ok": true,
+      "part": "B",
+      "lod0": 23352,
+      "lod1": 5412,
+      "colors": 3239,
+      "mats": [
+        "glazed_ceramic",
+        "metallic_forged",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c7_tav_sesame_crisp_biscuit_basket",
+      "ok": true,
+      "part": "B",
+      "lod0": 21488,
+      "lod1": 5244,
+      "colors": 3781,
+      "mats": [
+        "matte_voxel",
+        "translucent_crystal",
+        "glazed_ceramic",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c7_tav_sizzling_ironplate_venison",
+      "ok": true,
+      "part": "B",
+      "lod0": 20132,
+      "lod1": 4524,
+      "colors": 3071,
+      "mats": [
+        "metallic_forged",
+        "glazed_ceramic",
+        "emissive_glow",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "wave": "P4F04",
+  "entries": [
+    {
+      "id": "cfam_werewolf_base",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_werewolf_base.js"
+    },
+    {
+      "id": "cfam_werewolf_elite",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_werewolf_elite.js"
+    },
+    {
+      "id": "cfam_dryad_base",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_dryad_base.js"
+    },
+    {
+      "id": "cfam_dryad_elite",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_dryad_elite.js"
+    }
+  ]
+}

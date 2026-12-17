@@ -1,0 +1,29 @@
+{
+  "wave": "P4F27",
+  "entries": [
+    {
+      "id": "c7_tav_honey_almond_sponge_cake",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_honey_almond_sponge_cake.js"
+    },
+    {
+      "id": "c7_tav_iced_mint_summer_ale",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_iced_mint_summer_ale.js"
+    },
+    {
+      "id": "c7_tav_mushroom_stuffed_chicken_wings",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_mushroom_stuffed_chicken_wings.js"
+    },
+    {
+      "id": "c7_tav_oak_aged_dark_stout",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_oak_aged_dark_stout.js"
+    }
+  ]
+}

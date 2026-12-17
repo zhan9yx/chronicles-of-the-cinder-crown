@@ -1,0 +1,29 @@
+{
+  "wave": "P4F14",
+  "entries": [
+    {
+      "id": "c11_snk_griddle_oyster_omelet",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_griddle_oyster_omelet.js"
+    },
+    {
+      "id": "c11_snk_harbor_fish_potatowedge",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_harbor_fish_potatowedge.js"
+    },
+    {
+      "id": "c11_snk_herbroast_whole_poussin",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_herbroast_whole_poussin.js"
+    },
+    {
+      "id": "c11_snk_honey_oat_trailcake",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_honey_oat_trailcake.js"
+    }
+  ]
+}

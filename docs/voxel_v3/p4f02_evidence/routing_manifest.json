@@ -1,0 +1,29 @@
+{
+  "wave": "P4F02",
+  "entries": [
+    {
+      "id": "cfam_treant_base",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_treant_base.js"
+    },
+    {
+      "id": "cfam_treant_elite",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_treant_elite.js"
+    },
+    {
+      "id": "cfam_antfolk_base",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_antfolk_base.js"
+    },
+    {
+      "id": "cfam_antfolk_elite",
+      "packId": "pack_fauna_creature_families_expansion",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/fauna/creature_families_expansion/fam_antfolk_elite.js"
+    }
+  ]
+}

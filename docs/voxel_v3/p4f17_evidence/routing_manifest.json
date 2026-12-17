@@ -1,0 +1,29 @@
+{
+  "wave": "P4F17",
+  "entries": [
+    {
+      "id": "c11_snk_saffron_seafood_ricepan",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_saffron_seafood_ricepan.js"
+    },
+    {
+      "id": "c11_snk_saltcured_duckleg_pack",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_saltcured_duckleg_pack.js"
+    },
+    {
+      "id": "c11_snk_sauerkraut_sausage_skillet",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_sauerkraut_sausage_skillet.js"
+    },
+    {
+      "id": "c11_snk_sesame_naan_meatpocket",
+      "packId": "pack_c11_tavern_banquets_and_regional_snacks",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/p4d_sesame_naan_meatpocket.js"
+    }
+  ]
+}

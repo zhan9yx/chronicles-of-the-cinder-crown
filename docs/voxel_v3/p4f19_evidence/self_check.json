@@ -1,0 +1,77 @@
+{
+  "wave": "P4F19",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c11_snk_whole_crispy_suckling",
+      "ok": true,
+      "part": "B",
+      "lod0": 33640,
+      "lod1": 7740,
+      "colors": 3906,
+      "mats": [
+        "metallic_forged",
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c2_dish_casserole_mistfen_lotus_duck_soup",
+      "ok": true,
+      "part": "B",
+      "lod0": 25180,
+      "lod1": 5732,
+      "colors": 3103,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c2_dish_copperpot_mandrake_cream_stew",
+      "ok": true,
+      "part": "B",
+      "lod0": 21784,
+      "lod1": 4776,
+      "colors": 3871,
+      "mats": [
+        "metallic_forged",
+        "emissive_rune",
+        "matte_voxel",
+        "glazed_ceramic"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c2_dish_flagon_emeraldbough_elderflower_mead",
+      "ok": true,
+      "part": "B",
+      "lod0": 20772,
+      "lod1": 6408,
+      "colors": 4113,
+      "mats": [
+        "metallic_forged",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    }
+  ]
+}

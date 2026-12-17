@@ -1,0 +1,78 @@
+{
+  "wave": "P4F20",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c2_dish_goblet_chilled_slime_berry_parfait",
+      "ok": true,
+      "part": "B",
+      "lod0": 20224,
+      "lod1": 5384,
+      "colors": 3529,
+      "mats": [
+        "metallic_forged",
+        "glazed_ceramic",
+        "translucent_crystal",
+        "matte_voxel"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c2_dish_ing_muted_mandrake_tuber_basket",
+      "ok": true,
+      "part": "B",
+      "lod0": 24240,
+      "lod1": 4988,
+      "colors": 3844,
+      "mats": [
+        "matte_voxel",
+        "glazed_ceramic",
+        "emissive_rune",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c2_dish_ironplate_spicy_salamander_loin",
+      "ok": true,
+      "part": "B",
+      "lod0": 13064,
+      "lod1": 2916,
+      "colors": 1610,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "glazed_ceramic",
+        "emissive_rune"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    },
+    {
+      "id": "c2_dish_shellbowl_steamed_mimic_crab_roe",
+      "ok": true,
+      "part": "B",
+      "lod0": 25980,
+      "lod1": 6692,
+      "colors": 3371,
+      "mats": [
+        "glazed_ceramic",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "joints": 0,
+      "arch": null,
+      "strideHz": null,
+      "errors": []
+    }
+  ]
+}
