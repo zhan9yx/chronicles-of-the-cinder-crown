@@ -26,12 +26,7 @@
  *      and records pure experienced travel journal entries validated by `DiscoveryJournalRules`.
  */
 
-import {
-  assertValidIdentityId,
-  computeDeterministicHash128,
-  computeRewardClaimKey,
-  createEncounterId,
-} from '../../core/IdentityIds.js';
+import { assertValidIdentityId } from '../../core/IdentityIds.js';
 import { resolveCanonicalHubId } from '../../core/GrandHubTopologySpec.js';
 import {
   SHARED_PUBLIC_HUB_IDS,
@@ -48,6 +43,13 @@ import {
 } from '../../core/WorldLootAvailability.js';
 import { PackRegistry } from '../../content/packs/PackRegistry.js';
 import { createRuntimePackLoader } from '../../core/asset_runtime/RuntimePackLoader.js';
+import {
+  captureWarfrontState,
+  prepareWarfrontMutation,
+  prepareWarfrontStateRestore,
+  reconcileWarfrontAnchors,
+  validateWarfrontRegionPort,
+} from './WarfrontTransaction.js';
 
 export const WARFRONT_SETPIECE_PACK_ID = 'pack_c8_warfront_and_calamity_setpieces';
 
@@ -367,11 +369,70 @@ export const NON_COMBAT_CONTRIBUTION_CATALOG = deepFreeze({
   },
 });
 
-function assertPureLogicalSetpieceState(obj) {
-  if (!obj || typeof obj !== 'object') return;
-  if (obj.isObject3D || obj.isMesh || obj.geometry || obj.material || obj.mesh) {
-    throw new Error('Three.js scene objects must never be stored in WarfrontAndCalamityDirector domain state');
+const DEFAULT_MAX_COMMAND_RECORDS = 512;
+const DEFAULT_MAX_JOURNAL_ENTRIES_PER_PASSPORT = 256;
+const MAX_ALLOWED_COMMAND_RECORDS = 16384;
+const MAX_ALLOWED_JOURNAL_ENTRIES = 8192;
+const VALID_AUTHORITIES = new Set(['solo', 'host', 'guest']);
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const DIRECTOR_OPTIONS_FIELDS = new Set([
+  'worldId',
+  'domainId',
+  'floorId',
+  'epoch',
+  'stageGoalProgress',
+  'worldLootAvailability',
+  'regionPort',
+  'requireRegionPort',
+  'allowStandalone',
+  'mode',
+  'authority',
+  'maxCommandRecords',
+  'maxJournalEntriesPerPassport',
+  'readOnly',
+]);
+
+function configError(ErrorCtor, reason, message) {
+  const err = new ErrorCtor(message);
+  err.reason = reason;
+  return err;
+}
+
+function readStrictOptions(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw configError(TypeError, 'invalid_options', 'WarfrontAndCalamityDirector requires an options object');
   }
+  const proto = Object.getPrototypeOf(raw);
+  if (proto !== Object.prototype && proto !== null) {
+    throw configError(TypeError, 'invalid_options', 'WarfrontAndCalamityDirector options must be a plain object');
+  }
+  const keys = Reflect.ownKeys(raw);
+  const out = {};
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (typeof key !== 'string') {
+      throw configError(TypeError, 'invalid_options', 'Options must not contain symbol keys');
+    }
+    if (DANGEROUS_KEYS.has(key)) {
+      throw configError(TypeError, 'dangerous_property', `Options must not contain "${key}"`);
+    }
+    const desc = Object.getOwnPropertyDescriptor(raw, key);
+    if (!desc || !desc.enumerable || !Object.prototype.hasOwnProperty.call(desc, 'value')) {
+      throw configError(TypeError, 'invalid_options', `Option "${key}" must be an own enumerable data property`);
+    }
+    if (key === 'regionDeltaStore' || key === 'store') {
+      throw configError(
+        TypeError,
+        'invalid_region_port',
+        'Pass a narrow createWarfrontRegionPort adapter via regionPort instead of a raw store'
+      );
+    }
+    if (!DIRECTOR_OPTIONS_FIELDS.has(key)) {
+      throw configError(TypeError, 'unknown_field', `Unexpected WarfrontAndCalamityDirector option "${key}"`);
+    }
+    out[key] = desc.value;
+  }
+  return out;
 }
 
 /**
@@ -438,42 +499,424 @@ export function evaluatePlayerWarfrontProtection(playerContext = {}) {
 }
 
 export class WarfrontAndCalamityDirector {
+  #regionPort = null;
+  #isSharedMode = false;
+  #authority = 'solo';
+  #explicitEpoch = null;
+  #maxCommandRecords = DEFAULT_MAX_COMMAND_RECORDS;
+  #effectiveMaxCommandRecords = DEFAULT_MAX_COMMAND_RECORDS;
+  #maxJournalEntriesPerPassport = DEFAULT_MAX_JOURNAL_ENTRIES_PER_PASSPORT;
+  #regionAnchors = new Map();
+  #commandRecords = new Map();
+  #commandPatchCache = new Map();
+  #commandNextSeq = 1;
+  #commandWatermark = 0;
+  #evictedCommandCount = 0;
+  #journalEvictedByPassport = new Map();
+  #sourceMode = 'standalone';
+  #writeBlocked = false;
+  #writeBlockedReason = null;
+  #restoreEpoch = 0;
+  #mutationEpoch = 0;
+  #regionGenerations = new Map();
+  #campaignGenerations = new Map();
+  #listeners = new Set();
+  #busy = false;
+  #notifying = false;
+  #disposed = false;
+  #txHost = null;
+
   /**
    * @param {object} options
    * @param {string} options.worldId Canonical `world_*` identity
-   * @param {number} [options.domainId=1]
-   * @param {number} [options.floorId=0]
-   * @param {number} [options.epoch=1]
+   * @param {number} [options.domainId] Defaults to `regionPort.domainId` in shared mode, or `1` in standalone mode
+   * @param {number} [options.floorId] Defaults to `regionPort.floorId` in shared mode, or `0` in standalone mode
+   * @param {number} [options.epoch] Explicit non-negative region epoch (defaults to store epoch / `0` in shared mode, `1` in standalone mode)
    * @param {number} [options.stageGoalProgress=100]
    * @param {object} [options.worldLootAvailability=null]
+   * @param {object} [options.regionPort] Borrowed narrow adapter from `createWarfrontRegionPort`
+   * @param {boolean} [options.requireRegionPort=false] Reject construction when `regionPort` is missing (for production wiring)
+   * @param {boolean} [options.allowStandalone=true] Set `false` to prevent fallback to private counters
+   * @param {'shared' | 'standalone'} [options.mode] Optional explicit mode assertion
+   * @param {'solo' | 'host' | 'guest'} [options.authority='solo']
+   * @param {number} [options.maxCommandRecords=512] Bounded command dedup cache cap
+   * @param {number} [options.maxJournalEntriesPerPassport=256] Bounded per-passport journal cap
+   * @param {boolean} [options.readOnly=false] Start in write-blocked read-only mode
    */
   constructor(options = {}) {
-    if (!isPlainObject(options)) {
-      throw new TypeError('WarfrontAndCalamityDirector requires an options object');
+    const opts = readStrictOptions(options);
+    this._worldId = assertValidIdentityId(opts.worldId, 'world', 'worldId');
+
+    if (opts.authority !== undefined) {
+      if (typeof opts.authority !== 'string' || !VALID_AUTHORITIES.has(opts.authority)) {
+        throw configError(TypeError, 'invalid_authority', 'authority must be solo, host, or guest');
+      }
+      this.#authority = opts.authority;
     }
-    this._worldId = assertValidIdentityId(options.worldId, 'world', 'worldId');
-    this._domainId = Number.isInteger(options.domainId) ? options.domainId : 1;
-    this._floorId = Number.isInteger(options.floorId) ? options.floorId : 0;
-    this._epoch = Number.isInteger(options.epoch) && options.epoch >= 1 ? options.epoch : 1;
+
+    if (opts.mode !== undefined && opts.mode !== 'shared' && opts.mode !== 'standalone') {
+      throw configError(TypeError, 'invalid_options', 'mode must be "shared" or "standalone"');
+    }
+    if (opts.requireRegionPort !== undefined && typeof opts.requireRegionPort !== 'boolean') {
+      throw configError(TypeError, 'invalid_options', 'requireRegionPort must be a boolean');
+    }
+    if (opts.allowStandalone !== undefined && typeof opts.allowStandalone !== 'boolean') {
+      throw configError(TypeError, 'invalid_options', 'allowStandalone must be a boolean');
+    }
+    if (opts.readOnly !== undefined && typeof opts.readOnly !== 'boolean') {
+      throw configError(TypeError, 'invalid_options', 'readOnly must be a boolean');
+    }
+
+    const hasPortField = Object.prototype.hasOwnProperty.call(opts, 'regionPort');
+    const portProvided = hasPortField && opts.regionPort !== undefined;
+    const explicitNullPort = hasPortField && opts.regionPort === null;
+    const mustHavePort =
+      opts.requireRegionPort === true ||
+      opts.allowStandalone === false ||
+      opts.mode === 'shared';
+
+    if (opts.mode === 'standalone' && portProvided) {
+      throw configError(TypeError, 'invalid_options', 'Standalone mode cannot be combined with regionPort');
+    }
+    if (explicitNullPort || (mustHavePort && !portProvided)) {
+      throw configError(
+        TypeError,
+        'missing_region_port',
+        'A valid WarfrontRegionPort is required; refusing silent fallback to private region counters'
+      );
+    }
+
+    const hasDomain = opts.domainId !== undefined;
+    const hasFloor = opts.floorId !== undefined;
+    if (hasDomain && (typeof opts.domainId !== 'number' || !Number.isSafeInteger(opts.domainId))) {
+      throw configError(TypeError, 'invalid_domain_id', 'domainId must be a safe integer');
+    }
+    if (hasFloor && (typeof opts.floorId !== 'number' || !Number.isSafeInteger(opts.floorId))) {
+      throw configError(TypeError, 'invalid_floor_id', 'floorId must be a safe integer');
+    }
+    const normalizedDomain = hasDomain ? (opts.domainId === 0 ? 0 : opts.domainId) : null;
+    const normalizedFloor = hasFloor ? (opts.floorId === 0 ? 0 : opts.floorId) : null;
+
+    if (portProvided) {
+      const portCheck = validateWarfrontRegionPort(opts.regionPort, {
+        worldId: this._worldId,
+        domainId: normalizedDomain,
+        floorId: normalizedFloor,
+      });
+      if (!portCheck.ok) {
+        const Ctor =
+          portCheck.reason === 'cross_world_identity' ||
+          portCheck.reason === 'region_partition_mismatch'
+            ? RangeError
+            : TypeError;
+        throw configError(Ctor, portCheck.reason, portCheck.message || `Invalid regionPort: ${portCheck.reason}`);
+      }
+      this.#regionPort = opts.regionPort;
+      this.#isSharedMode = true;
+      this._domainId = portCheck.domainId;
+      this._floorId = portCheck.floorId;
+      this.#sourceMode = 'shared';
+    } else {
+      this._domainId = normalizedDomain !== null ? normalizedDomain : 1;
+      this._floorId = normalizedFloor !== null ? normalizedFloor : 0;
+      this.#sourceMode = 'standalone';
+    }
+
+    if (opts.epoch !== undefined) {
+      if (typeof opts.epoch !== 'number' || !Number.isSafeInteger(opts.epoch) || opts.epoch < 0) {
+        throw configError(TypeError, 'invalid_epoch', 'epoch must be a non-negative safe integer');
+      }
+      const cleanEpoch = opts.epoch === 0 ? 0 : opts.epoch;
+      this.#explicitEpoch = cleanEpoch;
+      this._epoch = cleanEpoch;
+    } else {
+      this._epoch = this.#regionPort ? 0 : 1;
+    }
+
+    if (opts.maxCommandRecords !== undefined) {
+      if (
+        typeof opts.maxCommandRecords !== 'number' ||
+        !Number.isSafeInteger(opts.maxCommandRecords) ||
+        opts.maxCommandRecords < 1 ||
+        opts.maxCommandRecords > MAX_ALLOWED_COMMAND_RECORDS
+      ) {
+        throw configError(RangeError, 'invalid_options', 'maxCommandRecords out of range');
+      }
+      this.#maxCommandRecords = opts.maxCommandRecords;
+      this.#effectiveMaxCommandRecords = opts.maxCommandRecords;
+    }
+
+    if (opts.maxJournalEntriesPerPassport !== undefined) {
+      if (
+        typeof opts.maxJournalEntriesPerPassport !== 'number' ||
+        !Number.isSafeInteger(opts.maxJournalEntriesPerPassport) ||
+        opts.maxJournalEntriesPerPassport < 1 ||
+        opts.maxJournalEntriesPerPassport > MAX_ALLOWED_JOURNAL_ENTRIES
+      ) {
+        throw configError(RangeError, 'invalid_options', 'maxJournalEntriesPerPassport out of range');
+      }
+      this.#maxJournalEntriesPerPassport = opts.maxJournalEntriesPerPassport;
+    }
+
     this._defaultStageGoal =
-      Number.isFinite(options.stageGoalProgress) && options.stageGoalProgress > 0
-        ? Math.floor(options.stageGoalProgress)
+      Number.isFinite(opts.stageGoalProgress) && opts.stageGoalProgress > 0
+        ? Math.floor(opts.stageGoalProgress)
         : 100;
-    this._worldLootAvailability = options.worldLootAvailability || null;
+
+    if (opts.worldLootAvailability !== undefined && opts.worldLootAvailability !== null) {
+      if (typeof opts.worldLootAvailability !== 'object' || Array.isArray(opts.worldLootAvailability)) {
+        throw configError(TypeError, 'invalid_loot_availability', 'worldLootAvailability must be an object or null');
+      }
+      const lootWorldDesc = Object.getOwnPropertyDescriptor(opts.worldLootAvailability, 'worldId');
+      if (lootWorldDesc) {
+        if (!lootWorldDesc.enumerable || !Object.prototype.hasOwnProperty.call(lootWorldDesc, 'value')) {
+          throw configError(TypeError, 'invalid_loot_availability', 'worldLootAvailability.worldId must be a data property');
+        }
+        if (lootWorldDesc.value !== this._worldId) {
+          throw configError(
+            RangeError,
+            'cross_world_identity',
+            'worldLootAvailability.worldId does not match director worldId'
+          );
+        }
+      }
+      this._worldLootAvailability = opts.worldLootAvailability;
+    } else {
+      this._worldLootAvailability = null;
+    }
+
+    if (opts.readOnly === true) {
+      this.#writeBlocked = true;
+      this.#writeBlockedReason = 'warfront_write_blocked';
+    }
 
     /** @type {Map<string, object>} campaignId -> mutable internal campaign record */
     this._campaigns = new Map();
-    /** @type {Map<string, { revision: number, stateHash: string }>} regionId -> revision tracker */
+    /** @type {Map<string, { revision: number, stateHash: string }>} regionId -> legacy standalone revision tracker */
     this._regionRevisions = new Map();
-    /** @type {Array<object>} Ordered RegionDeltaPatch log */
+    /** @type {Array<object>} Ordered committed RegionDeltaPatch log */
     this._deltaPatchHistory = [];
     /** @type {Map<string, Array<object>>} passportId -> experienced journal records */
     this._journalByPassport = new Map();
     this._opCounter = 0;
+
+    const self = this;
+    const catalog = Object.freeze({
+      packId: WARFRONT_SETPIECE_PACK_ID,
+      campaignKinds: WARFRONT_CAMPAIGN_KINDS,
+      evolutionStages: WARFRONT_EVOLUTION_STAGES,
+      stageLabelsZh: WARFRONT_STAGE_LABELS_ZH,
+      setpieceManifest: C8_WARFRONT_SETPIECE_MANIFEST,
+      setpieceById: SETPIECE_BY_ID,
+      contributionCatalog: NON_COMBAT_CONTRIBUTION_CATALOG,
+      sharedPublicHubIds: SHARED_PUBLIC_HUB_IDS,
+      isSharedPublicHubId,
+      resolveCanonicalHubId,
+      resolveZoneRealmPolicy,
+      isRewardAvailableInWorld,
+      tradeEligibility: TRADE_ELIGIBILITY,
+      getSetpiecesForStage: (stageId, kind) => self.getSetpiecesForStage(stageId, kind),
+    });
+
+    this.#txHost = Object.freeze({
+      catalog,
+      getPort: () => self.#regionPort,
+      isBusy: () => self.#busy,
+      setBusy: (v) => {
+        self.#busy = Boolean(v);
+      },
+      isNotifying: () => self.#notifying,
+      isDisposed: () => self.#disposed,
+      getWorldLootAvailability: () => self._worldLootAvailability,
+      getConfig: () => ({
+        worldId: self._worldId,
+        domainId: self._domainId,
+        floorId: self._floorId,
+        defaultEpoch: self._epoch,
+        explicitEpoch: self.#explicitEpoch,
+        defaultStageGoal: self._defaultStageGoal,
+        authority: self.#authority,
+        maxCommandRecords: self.#maxCommandRecords,
+        maxJournalEntriesPerPassport: self.#maxJournalEntriesPerPassport,
+      }),
+      getState: () => ({
+        campaigns: self._campaigns,
+        regionRevisions: self._regionRevisions,
+        deltaPatchHistory: self._deltaPatchHistory,
+        journalByPassport: self._journalByPassport,
+        journalEvictedByPassport: self.#journalEvictedByPassport,
+        opCounter: self._opCounter,
+        regionAnchors: self.#regionAnchors,
+        commandRecords: self.#commandRecords,
+        commandPatchCache: self.#commandPatchCache,
+        commandNextSeq: self.#commandNextSeq,
+        commandWatermark: self.#commandWatermark,
+        evictedCommandCount: self.#evictedCommandCount,
+        effectiveMaxCommandRecords: self.#effectiveMaxCommandRecords,
+        sourceMode: self.#sourceMode,
+        writeBlocked: self.#writeBlocked,
+        writeBlockedReason: self.#writeBlockedReason,
+        restoreEpoch: self.#restoreEpoch,
+        mutationEpoch: self.#mutationEpoch,
+        regionGenerations: self.#regionGenerations,
+        campaignGenerations: self.#campaignGenerations,
+      }),
+      commitDraftState: (delta) => self.#commitDraftState(delta),
+      swapRestoredState: (next) => self.#swapRestoredState(next),
+      applyReconciledAnchors: (anchors, sourceMode, writeBlocked, reason) => {
+        self.#regionAnchors = anchors;
+        self.#sourceMode = sourceMode;
+        self.#writeBlocked = writeBlocked;
+        self.#writeBlockedReason = reason;
+        self.#mutationEpoch += 1;
+      },
+      notifySubscribers: (event) => self.#notifySubscribers(event),
+    });
   }
 
   get worldId() {
     return this._worldId;
+  }
+
+  get domainId() {
+    return this._domainId;
+  }
+
+  get floorId() {
+    return this._floorId;
+  }
+
+  get mode() {
+    return this.#isSharedMode ? 'shared' : 'standalone';
+  }
+
+  get authority() {
+    return this.#authority;
+  }
+
+  get disposed() {
+    return this.#disposed;
+  }
+
+  get writeBlocked() {
+    return this.#writeBlocked;
+  }
+
+  #commitDraftState(delta) {
+    if (delta.nextCampaign !== null) {
+      this._campaigns.set(delta.campaignId, delta.nextCampaign);
+    }
+    if (delta.nextAnchor !== null) {
+      this.#regionAnchors.set(delta.regionToken, delta.nextAnchor);
+    }
+    if (delta.standaloneNext !== null) {
+      this._regionRevisions.set(delta.regionId, delta.standaloneNext.nextRevisionState);
+      this._opCounter = delta.standaloneNext.nextOpCounter;
+    }
+    if (delta.committedPatch !== null) {
+      this._deltaPatchHistory.push(delta.committedPatch);
+    }
+    if (delta.journalEntry !== null && delta.passportId !== null) {
+      let bucket = this._journalByPassport.get(delta.passportId);
+      if (!bucket) {
+        bucket = [];
+        this._journalByPassport.set(delta.passportId, bucket);
+      }
+      bucket.push(delta.journalEntry);
+      if (bucket.length > this.#maxJournalEntriesPerPassport) {
+        bucket.shift();
+        this.#journalEvictedByPassport.set(
+          delta.passportId,
+          (this.#journalEvictedByPassport.get(delta.passportId) || 0) + 1
+        );
+      }
+    }
+    if (delta.commandKey !== null && delta.commandRecord !== null) {
+      const seq = this.#commandNextSeq;
+      this.#commandNextSeq += 1;
+      const stored = { seq, ...delta.commandRecord };
+      this.#commandRecords.set(delta.commandKey, stored);
+      if (delta.committedPatch !== null) {
+        this.#commandPatchCache.set(delta.commandKey, delta.committedPatch);
+      }
+      while (this.#commandRecords.size > this.#effectiveMaxCommandRecords) {
+        const oldestKey = this.#commandRecords.keys().next().value;
+        const oldest = this.#commandRecords.get(oldestKey);
+        this.#commandRecords.delete(oldestKey);
+        this.#commandPatchCache.delete(oldestKey);
+        if (oldest && oldest.seq > this.#commandWatermark) {
+          this.#commandWatermark = oldest.seq;
+        }
+        this.#evictedCommandCount += 1;
+      }
+    }
+    this.#mutationEpoch += 1;
+    this.#regionGenerations.set(
+      delta.regionToken,
+      (this.#regionGenerations.get(delta.regionToken) || 0) + 1
+    );
+    this.#campaignGenerations.set(
+      delta.campaignId,
+      (this.#campaignGenerations.get(delta.campaignId) || 0) + 1
+    );
+  }
+
+  #swapRestoredState(next) {
+    const prior = {
+      campaigns: this._campaigns,
+      regionAnchors: this.#regionAnchors,
+      regionRevisions: this._regionRevisions,
+      commandRecords: this.#commandRecords,
+      commandPatchCache: this.#commandPatchCache,
+      commandNextSeq: this.#commandNextSeq,
+      commandWatermark: this.#commandWatermark,
+      evictedCommandCount: this.#evictedCommandCount,
+      effectiveMaxCommandRecords: this.#effectiveMaxCommandRecords,
+      journalByPassport: this._journalByPassport,
+      journalEvictedByPassport: this.#journalEvictedByPassport,
+      sourceMode: this.#sourceMode,
+      writeBlocked: this.#writeBlocked,
+      writeBlockedReason: this.#writeBlockedReason,
+      opCounter: this._opCounter,
+      deltaPatchHistory: this._deltaPatchHistory,
+    };
+    this._campaigns = next.campaigns;
+    this.#regionAnchors = next.regionAnchors;
+    this._regionRevisions = next.regionRevisions;
+    this.#commandRecords = next.commandRecords;
+    this.#commandPatchCache = next.commandPatchCache;
+    this.#commandNextSeq = next.commandNextSeq;
+    this.#commandWatermark = next.commandWatermark;
+    this.#evictedCommandCount = next.evictedCommandCount;
+    this.#effectiveMaxCommandRecords = next.effectiveMaxCommandRecords;
+    this._journalByPassport = next.journalByPassport;
+    this.#journalEvictedByPassport = next.journalEvictedByPassport;
+    this.#sourceMode = next.sourceMode;
+    this.#writeBlocked = next.writeBlocked;
+    this.#writeBlockedReason = next.writeBlockedReason;
+    this._opCounter = next.opCounter;
+    this._deltaPatchHistory = next.deltaPatchHistory;
+    this.#restoreEpoch += 1;
+    this.#regionGenerations.clear();
+    this.#campaignGenerations.clear();
+    return prior;
+  }
+
+  #notifySubscribers(event) {
+    if (this.#listeners.size === 0) return;
+    const snapshot = Array.from(this.#listeners);
+    this.#notifying = true;
+    try {
+      for (let i = 0; i < snapshot.length; i += 1) {
+        try {
+          snapshot[i](event);
+        } catch {
+          // Subscriber failures cannot roll back or corrupt committed state.
+        }
+      }
+    } finally {
+      this.#notifying = false;
+    }
   }
 
   listAllSetpieceDescriptors() {
@@ -517,65 +960,13 @@ export class WarfrontAndCalamityDirector {
     });
   }
 
-  _ensureRegionRevisionState(regionId) {
-    if (!this._regionRevisions.has(regionId)) {
-      const initialHash = computeDeterministicHash128(
-        `cinder:region_base:v1:${this._worldId}:${this._domainId}:${this._floorId}:${regionId}:rev0`
-      );
-      this._regionRevisions.set(regionId, {
-        revision: 0,
-        stateHash: initialHash,
-      });
-    }
-    return this._regionRevisions.get(regionId);
-  }
-
-  _emitRegionDeltaPatch({ regionId, gameSeconds = 0, actorId = null, passportId = null, operationsSpec = [] }) {
-    const revState = this._ensureRegionRevisionState(regionId);
-    const fromRevision = revState.revision;
-    const baseHash = revState.stateHash;
-
-    let runningRevision = fromRevision;
-    const operations = operationsSpec.map((spec) => {
-      runningRevision += 1;
-      this._opCounter += 1;
-      return Object.freeze({
-        opId: `op_wf_${this._opCounter}_${runningRevision}`,
-        kind: spec.kind,
-        entityId: spec.entityId,
-        actorId: actorId || null,
-        passportId: passportId || null,
-        revision: runningRevision,
-        gameSeconds: Math.max(0, Number(gameSeconds) || 0),
-        payload: deepFreeze({ ...(spec.payload || {}) }),
-        redactedForNonParticipants: false,
-      });
-    });
-
-    const opDigestInput = operations
-      .map((op) => `${op.revision}:${op.kind}:${op.entityId}:${JSON.stringify(op.payload)}`)
-      .join('|');
-    const resultHash = computeDeterministicHash128(
-      `cinder:region_delta:v1:${baseHash}:${fromRevision}->${runningRevision}:${opDigestInput}`
-    );
-
-    revState.revision = runningRevision;
-    revState.stateHash = resultHash;
-
-    const patch = Object.freeze({
-      worldId: this._worldId,
-      domainId: this._domainId,
-      floorId: this._floorId,
-      regionId,
-      epoch: this._epoch,
-      baseHash,
-      fromRevision,
-      toRevision: runningRevision,
-      operations: Object.freeze(operations),
-      resultHash,
-    });
-    this._deltaPatchHistory.push(patch);
-    return patch;
+  /**
+   * Prepares a pure immutable campaign-start draft and stages its single-region
+   * operations via the injected `regionPort` (in shared mode) without mutating
+   * live state until `commit()` succeeds.
+   */
+  prepareStartCampaignEvent(params = {}) {
+    return prepareWarfrontMutation(this.#txHost, 'start', params);
   }
 
   /**
@@ -583,228 +974,29 @@ export class WarfrontAndCalamityDirector {
    * Strictly refuses targeting any of the 5 L0 shared public hubs or `plot_local` personal plots.
    */
   startCampaignEvent(params = {}) {
-    const regionId = isNonEmptyString(params.regionId) ? params.regionId.trim() : '';
-    if (!regionId) {
-      return Object.freeze({ ok: false, code: 'MISSING_REGION_ID', message: 'regionId is required' });
-    }
-    if (
-      isSharedPublicHubId(regionId) ||
-      params.zoneScope === 'plot_local' ||
-      params.isInsidePersonalPlot === true ||
-      SHARED_PUBLIC_HUB_IDS.includes(regionId)
-    ) {
-      return Object.freeze({
-        ok: false,
-        code: 'SANCTUARY_REGION_PROTECTED',
-        message: 'L0 shared public hubs and plot_local personal estates are strictly exempt from warfront or calamity raids',
-      });
-    }
+    const prepared = this.prepareStartCampaignEvent(params);
+    if (!prepared.ok) return prepared;
+    return prepared.commit();
+  }
 
-    const campaignKind = WARFRONT_CAMPAIGN_KINDS.includes(params.campaignKind)
-      ? params.campaignKind
-      : 'calamity_tide';
-    const gameDay = Math.max(1, Math.floor(Number(params.gameDay) || 1));
-    const gameSeconds = Math.max(0, Number(params.gameSeconds) || gameDay * 86400);
-    const regionNameZh = isNonEmptyString(params.regionNameZh) ? params.regionNameZh.trim() : '外域边境';
-    const titleZh = isNonEmptyString(params.titleZh)
-      ? params.titleZh.trim()
-      : campaignKind === 'realm_war'
-        ? '边关烽燧战线'
-        : '紫晶裂隙灾潮';
-
-    const campaignId =
-      isNonEmptyString(params.campaignId)
-        ? params.campaignId.trim()
-        : createEncounterId({
-            deterministicSeed: `warfront:${this._worldId}:${regionId}:${campaignKind}:day${gameDay}`,
-          });
-
-    const initialStage = 'omen_warning';
-    const stageSetpieces = this.getSetpiecesForStage(initialStage, campaignKind);
-    const activeSetpieceIds = stageSetpieces.map((s) => s.assetId);
-
-    const ops = [
-      {
-        kind: 'world.flag.set',
-        entityId: `flag_warfront_${campaignId}_stage`,
-        payload: {
-          campaignId,
-          campaignKind,
-          stage: initialStage,
-          stageLabelZh: WARFRONT_STAGE_LABELS_ZH[initialStage],
-        },
-      },
-      ...stageSetpieces.map((sp) => ({
-        kind: 'plot.object.placed',
-        entityId: `${campaignId}_${sp.assetId}`,
-        payload: {
-          packId: WARFRONT_SETPIECE_PACK_ID,
-          assetId: sp.assetId,
-          nameZh: sp.nameZh,
-          stage: initialStage,
-          nonCombatHook: sp.nonCombatHook,
-        },
-      })),
-    ];
-
-    const deltaPatch = this._emitRegionDeltaPatch({
-      regionId,
-      gameSeconds,
-      operationsSpec: ops,
-    });
-
-    const campaign = {
-      campaignId,
-      worldId: this._worldId,
-      regionId,
-      regionNameZh,
-      campaignKind,
-      titleZh,
-      stage: initialStage,
-      stageIndex: 0,
-      stageProgress: 0,
-      stageGoalProgress:
-        Number.isFinite(params.stageGoalProgress) && params.stageGoalProgress > 0
-          ? Math.floor(params.stageGoalProgress)
-          : this._defaultStageGoal,
-      startedAtGameDay: gameDay,
-      updatedAtGameDay: gameDay,
-      activeSetpieceIds,
-      everPlacedSetpieceIds: [...activeSetpieceIds],
-      contributions: [],
-      stageHistory: [initialStage],
-    };
-    assertPureLogicalSetpieceState(campaign);
-    this._campaigns.set(campaignId, campaign);
-
-    return Object.freeze({
-      ok: true,
-      campaign: this.getCampaignSnapshot(campaignId),
-      deltaPatch,
-    });
+  /**
+   * Prepares a pure immutable stage-advance draft without mutating live state
+   * until `commit()` succeeds.
+   */
+  prepareAdvanceCampaignStage(params = {}) {
+    return prepareWarfrontMutation(this.#txHost, 'advance', params);
   }
 
   /**
    * Advances a campaign to the next stage in:
    * `omen_warning -> frontline_advance -> relief_pacification -> postwar_rebuild -> completed_peaceful`
-   * emitting `plot.object.removed`, `plot.object.placed`, `settlement.prosperity.changed`, and `world.flag.set`
-   * operations inside a verifiable `RegionDeltaPatch`.
+   * emitting `plot.object.removed`, `plot.object.placed`, `settlement.prosperity.changed`, and
+   * boolean `{ value: boolean }` `world.flag.set` operations inside one atomic `RegionDeltaPatch`.
    */
   advanceCampaignStage(params = {}) {
-    const campaign = this._campaigns.get(String(params.campaignId || '').trim());
-    if (!campaign) {
-      return Object.freeze({ ok: false, code: 'UNKNOWN_CAMPAIGN', message: 'Campaign not found' });
-    }
-    if (campaign.stage === 'completed_peaceful') {
-      return Object.freeze({
-        ok: true,
-        alreadyCompleted: true,
-        campaign: this.getCampaignSnapshot(campaign.campaignId),
-        deltaPatch: null,
-      });
-    }
-
-    const gameDay = Math.max(campaign.updatedAtGameDay, Math.floor(Number(params.gameDay) || campaign.updatedAtGameDay));
-    const gameSeconds = Math.max(0, Number(params.gameSeconds) || gameDay * 86400);
-    const previousStage = campaign.stage;
-    const nextIndex = campaign.stageIndex + 1;
-    const nextStage =
-      nextIndex < WARFRONT_EVOLUTION_STAGES.length
-        ? WARFRONT_EVOLUTION_STAGES[nextIndex]
-        : 'completed_peaceful';
-
-    const prevSet = new Set(campaign.activeSetpieceIds);
-    const nextSetpieces =
-      nextStage === 'completed_peaceful'
-        ? C8_WARFRONT_SETPIECE_MANIFEST.filter(
-            (s) =>
-              s.assetId === 'c8_war_fallen_heroes_memorial' ||
-              s.assetId === 'c8_war_homecoming_waypost'
-          )
-        : this.getSetpiecesForStage(nextStage, campaign.campaignKind);
-    const nextIds = nextSetpieces.map((s) => s.assetId);
-    const nextSet = new Set(nextIds);
-
-    const removedIds = campaign.activeSetpieceIds.filter((id) => !nextSet.has(id));
-    const addedSetpieces = nextSetpieces.filter((s) => !prevSet.has(s.assetId));
-
-    const ops = [
-      ...removedIds.map((assetId) => ({
-        kind: 'plot.object.removed',
-        entityId: `${campaign.campaignId}_${assetId}`,
-        payload: {
-          packId: WARFRONT_SETPIECE_PACK_ID,
-          assetId,
-          removedFromStage: previousStage,
-        },
-      })),
-      ...addedSetpieces.map((sp) => ({
-        kind: 'plot.object.placed',
-        entityId: `${campaign.campaignId}_${sp.assetId}`,
-        payload: {
-          packId: WARFRONT_SETPIECE_PACK_ID,
-          assetId: sp.assetId,
-          nameZh: sp.nameZh,
-          stage: nextStage,
-          nonCombatHook: sp.nonCombatHook,
-        },
-      })),
-      {
-        kind: 'world.flag.set',
-        entityId: `flag_warfront_${campaign.campaignId}_stage`,
-        payload: {
-          campaignId: campaign.campaignId,
-          previousStage,
-          stage: nextStage,
-          stageLabelZh: WARFRONT_STAGE_LABELS_ZH[nextStage],
-        },
-      },
-    ];
-
-    if (nextStage === 'relief_pacification' || nextStage === 'postwar_rebuild' || nextStage === 'completed_peaceful') {
-      ops.push({
-        kind: 'settlement.prosperity.changed',
-        entityId: `settlement_${campaign.regionId}`,
-        payload: {
-          campaignId: campaign.campaignId,
-          stage: nextStage,
-          prosperityState:
-            nextStage === 'completed_peaceful'
-              ? 'flourishing'
-              : nextStage === 'postwar_rebuild'
-                ? 'rebuilding'
-                : 'stabilizing',
-        },
-      });
-    }
-
-    const deltaPatch = this._emitRegionDeltaPatch({
-      regionId: campaign.regionId,
-      gameSeconds,
-      actorId: params.actorId || null,
-      passportId: params.passportId || null,
-      operationsSpec: ops,
-    });
-
-    campaign.stage = nextStage;
-    campaign.stageIndex = nextIndex;
-    campaign.stageProgress = 0;
-    campaign.updatedAtGameDay = gameDay;
-    campaign.activeSetpieceIds = nextIds;
-    for (const id of nextIds) {
-      if (!campaign.everPlacedSetpieceIds.includes(id)) {
-        campaign.everPlacedSetpieceIds.push(id);
-      }
-    }
-    campaign.stageHistory.push(nextStage);
-
-    return Object.freeze({
-      ok: true,
-      previousStage,
-      currentStage: nextStage,
-      campaign: this.getCampaignSnapshot(campaign.campaignId),
-      deltaPatch,
-    });
+    const prepared = this.prepareAdvanceCampaignStage(params);
+    if (!prepared.ok) return prepared;
+    return prepared.commit();
   }
 
   /**
@@ -860,167 +1052,24 @@ export class WarfrontAndCalamityDirector {
   }
 
   /**
+   * Prepares a pure immutable zero-combat relief or rebuild contribution draft
+   * (combining contribution and any goal-triggered stage advance into a single
+   * atomic batch) without mutating live state until `commit()` succeeds.
+   */
+  prepareContributeReliefOrRebuild(params = {}) {
+    return prepareWarfrontMutation(this.#txHost, 'contribute', params);
+  }
+
+  /**
    * Zero-combat civilian participation loop: players deliver hot porridge, herbal bandages,
-   * warm cloaks, lamp oil, or seasoned timber & cut masonry to C8 setpieces (`施粥大锅棚`,
-   * `难民救济棚`, `战后脚手架`, `野战包扎棚`, `募捐物资站`) to advance world recovery,
-   * earn non-combat reward requests, and record a checklist-free personal travel journal entry.
+   * warm cloaks, lamp oil, or seasoned timber & cut masonry to C8 setpieces to advance world
+   * recovery, produce non-combat reward requests (never directly granted here), and record a
+   * checklist-free personal travel journal entry.
    */
   contributeReliefOrRebuild(params = {}) {
-    const campaign = this._campaigns.get(String(params.campaignId || '').trim());
-    if (!campaign) {
-      return Object.freeze({ ok: false, code: 'UNKNOWN_CAMPAIGN', message: 'Campaign not found' });
-    }
-    const passportId = assertValidIdentityId(params.passportId, 'passport', 'passportId');
-    const actorId = isNonEmptyString(params.actorId) ? params.actorId.trim() : null;
-    const supplySpec =
-      NON_COMBAT_CONTRIBUTION_CATALOG[params.supplyKind] ||
-      NON_COMBAT_CONTRIBUTION_CATALOG.hot_porridge;
-    const quantity = Math.max(1, Math.min(10, Math.floor(Number(params.quantity) || 1)));
-    const gameDay = Math.max(campaign.updatedAtGameDay, Math.floor(Number(params.gameDay) || campaign.updatedAtGameDay));
-    const gameSeconds = Math.max(0, Number(params.gameSeconds) || gameDay * 86400);
-
-    const requestedSetpieceId = isNonEmptyString(params.targetSetpieceId)
-      ? params.targetSetpieceId.trim()
-      : supplySpec.preferredSetpieceIds[0];
-    const targetSetpiece =
-      SETPIECE_BY_ID.get(requestedSetpieceId) ||
-      SETPIECE_BY_ID.get(supplySpec.preferredSetpieceIds[0]);
-
-    const gainedProgress = supplySpec.progressPoints * quantity;
-    campaign.stageProgress += gainedProgress;
-    campaign.updatedAtGameDay = gameDay;
-
-    if (!campaign.activeSetpieceIds.includes(targetSetpiece.assetId)) {
-      campaign.activeSetpieceIds.push(targetSetpiece.assetId);
-    }
-    if (!campaign.everPlacedSetpieceIds.includes(targetSetpiece.assetId)) {
-      campaign.everPlacedSetpieceIds.push(targetSetpiece.assetId);
-    }
-
-    const contributionIndex = campaign.contributions.length + 1;
-    const contributionRecord = Object.freeze({
-      contributionId: `contrib_${campaign.campaignId}_${contributionIndex}`,
-      passportId,
-      supplyKind: supplySpec.supplyKind,
-      quantity,
-      targetSetpieceId: targetSetpiece.assetId,
-      targetSetpieceNameZh: targetSetpiece.nameZh,
-      gainedProgress,
-      zeroCombatRoute: true,
-      gameDay,
-    });
-    campaign.contributions.push(contributionRecord);
-
-    const ops = [
-      {
-        kind: 'merchant.stock.changed',
-        entityId: `${campaign.campaignId}_${targetSetpiece.assetId}`,
-        payload: {
-          packId: WARFRONT_SETPIECE_PACK_ID,
-          targetSetpieceId: targetSetpiece.assetId,
-          supplyKind: supplySpec.supplyKind,
-          quantity,
-          stageProgress: campaign.stageProgress,
-          zeroCombatContribution: true,
-        },
-      },
-      {
-        kind: 'quest.branch.resolved',
-        entityId: `relief_${campaign.campaignId}_${supplySpec.supplyKind}`,
-        payload: {
-          branchId: `zero_combat_${supplySpec.supplyKind}`,
-          targetSetpieceNameZh: targetSetpiece.nameZh,
-        },
-      },
-    ];
-
-    const contributionPatch = this._emitRegionDeltaPatch({
-      regionId: campaign.regionId,
-      gameSeconds,
-      actorId,
-      passportId,
-      operationsSpec: ops,
-    });
-
-    const patches = [contributionPatch];
-    let stageAdvanced = false;
-    let stageAfter = campaign.stage;
-
-    if (
-      params.autoAdvanceOnGoal !== false &&
-      campaign.stage !== 'completed_peaceful' &&
-      campaign.stageProgress >= campaign.stageGoalProgress
-    ) {
-      const adv = this.advanceCampaignStage({
-        campaignId: campaign.campaignId,
-        gameDay,
-        gameSeconds: gameSeconds + 1,
-        actorId,
-        passportId,
-      });
-      if (adv.ok && adv.deltaPatch) {
-        patches.push(adv.deltaPatch);
-        stageAdvanced = true;
-        stageAfter = adv.currentStage;
-      }
-    }
-
-    const rewardAvailable =
-      !this._worldLootAvailability ||
-      isRewardAvailableInWorld(this._worldLootAvailability, supplySpec.rewardDefinitionId);
-    const effectiveRewardId = rewardAvailable
-      ? supplySpec.rewardDefinitionId
-      : 'rew_skl_t1_river_channel_masonry';
-
-    const claimKey = computeRewardClaimKey({
-      worldId: this._worldId,
-      opportunityId: campaign.campaignId,
-      stageId: `relief_${stageAfter}_${supplySpec.supplyKind}`,
-      rewardSlotId: 'slot_relief_honor',
-      beneficiaryId: passportId,
-      scope: 'per_player',
-    });
-
-    const rewardRequest = Object.freeze({
-      claimKey,
-      worldId: this._worldId,
-      opportunityId: campaign.campaignId,
-      recipientPassportId: passportId,
-      rewardDefinitionId: effectiveRewardId,
-      category: supplySpec.rewardCategory,
-      tradeEligibility: TRADE_ELIGIBILITY.TRADEABLE_FUTURE,
-      zeroCombatEligible: true,
-      targetSetpieceId: targetSetpiece.assetId,
-    });
-
-    const journalEntry = Object.freeze({
-      entryId: `jrn_wf_${campaign.campaignId}_${contributionIndex}`,
-      category: 'world_changes_witnessed',
-      experienced: true,
-      titleZh: `${targetSetpiece.nameZh}善举`,
-      noteZh: supplySpec.journalNoteZh,
-      regionNameZh: campaign.regionNameZh,
-      recordedAtGameDay: gameDay,
-      outcomeLabelZh: WARFRONT_STAGE_LABELS_ZH[stageAfter],
-    });
-    if (!this._journalByPassport.has(passportId)) {
-      this._journalByPassport.set(passportId, []);
-    }
-    this._journalByPassport.get(passportId).push(journalEntry);
-
-    return Object.freeze({
-      ok: true,
-      zeroCombatRoute: true,
-      forcedCombatPull: false,
-      enemyRaidCount: 0,
-      contribution: contributionRecord,
-      stageAdvanced,
-      currentStage: stageAfter,
-      deltaPatches: Object.freeze(patches),
-      rewardRequests: Object.freeze([rewardRequest]),
-      journalEntry,
-      campaign: this.getCampaignSnapshot(campaign.campaignId),
-    });
+    const prepared = this.prepareContributeReliefOrRebuild(params);
+    if (!prepared.ok) return prepared;
+    return prepared.commit();
   }
 
   /**
@@ -1055,9 +1104,81 @@ export class WarfrontAndCalamityDirector {
       updatedAtGameDay: c.updatedAtGameDay,
       activeSetpieceIds: [...c.activeSetpieceIds],
       everPlacedSetpieceIds: [...c.everPlacedSetpieceIds],
-      contributionCount: c.contributions.length,
+      contributionCount:
+        typeof c.contributionCount === 'number' ? c.contributionCount : c.contributions.length,
       stageHistory: [...c.stageHistory],
     });
+  }
+
+  listCampaignSnapshots() {
+    const ids = Array.from(this._campaigns.keys()).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    return Object.freeze(ids.map((id) => this.getCampaignSnapshot(id)));
+  }
+
+  getRegionAnchor(regionId) {
+    if (!isNonEmptyString(regionId)) return null;
+    const token = `${this._worldId}|d:${this._domainId}|f:${this._floorId}|r:${regionId.trim()}`;
+    const anchor = this.#regionAnchors.get(token);
+    if (!anchor) return null;
+    return Object.freeze({ ...anchor });
+  }
+
+  getRestoreStatus() {
+    return reconcileWarfrontAnchors(this.#txHost, { readOnly: true });
+  }
+
+  reconcileRegionAnchors(options) {
+    return reconcileWarfrontAnchors(this.#txHost, options);
+  }
+
+  /**
+   * Captures a minimal, sparse, strictly JSON-serializable, deep-frozen snapshot
+   * for `WarfrontSlice` (`WP-22AI`). Returns `null` when there is zero delta.
+   */
+  capture() {
+    if (this.#disposed) {
+      throw configError(Error, 'disposed', 'WarfrontAndCalamityDirector has been disposed');
+    }
+    if (this.#busy) {
+      throw configError(Error, 'reentrant_warfront_operation', 'Re-entrant warfront capture is rejected');
+    }
+    return captureWarfrontState(this.#txHost.getConfig(), this.#txHost.getState());
+  }
+
+  /**
+   * Validates and stages a reversible restore for `SessionSnapshots` (`WP-22AI`).
+   * Returns frozen `{ ok: true, apply, rollback, abort, status }` or `{ ok: false, code, reason }`.
+   */
+  prepareRestore(snapshot, options) {
+    return prepareWarfrontStateRestore(this.#txHost, snapshot, options);
+  }
+
+  /**
+   * Subscribes a synchronous listener invoked after committed state swaps.
+   * Returns a synchronous idempotent unsubscribe function.
+   */
+  subscribe(listener) {
+    if (this.#disposed) {
+      throw configError(Error, 'disposed', 'WarfrontAndCalamityDirector has been disposed');
+    }
+    if (typeof listener !== 'function' || listener.constructor !== Function) {
+      throw configError(TypeError, 'async_callback_unsupported', 'subscribe requires a synchronous listener');
+    }
+    this.#listeners.add(listener);
+    const listeners = this.#listeners;
+    return function unsubscribe() {
+      listeners.delete(listener);
+    };
+  }
+
+  /**
+   * Releases local subscribers and borrowed references without mutating the borrowed port/store.
+   */
+  dispose() {
+    if (this.#disposed) return;
+    this.#disposed = true;
+    this.#listeners.clear();
+    this.#regionPort = null;
   }
 
   listRegionDeltaPatches(regionId = null) {
