@@ -244,6 +244,14 @@ export const atomicSpec = Object.freeze({
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
+      id: 'council_main_portal_door_control',
+      kind: 'control',
+      node: 'council_chamber_front_door',
+      socket: 'council_main_portal_socket',
+      at: Object.freeze([r4((CX - MAIN_DOOR_HW - 1 - CX) * VS), r4((GRADE + 18) * VS), r4((PLAN_D - 11 - CZ) * VS)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
       id: 'council_charter_plaque',
       kind: 'text',
       socket: 'council_charter_plaque_socket',
@@ -837,21 +845,38 @@ function bindNamedKineticNodes(handle, kineticParts) {
   const obj = handle?.object3D;
   if (!obj) return;
   const targetNames = new Set(kineticParts.map((k) => k.node));
-  const bufs = obj.buffers || [];
+  const bufs = Array.isArray(obj.buffers) ? obj.buffers : [];
+  const staticBuffers = [];
+  const extractedPositions = new Set();
+  const movableChildren = [];
   const namedMap = new Map();
 
-  for (let i = 0; i < bufs.length; i += 1) {
-    const buf = bufs[i];
+  for (const buf of bufs) {
     if (buf && targetNames.has(buf.materialKey)) {
-      buf.name = buf.materialKey;
-      if (obj.children?.[i]) {
-        obj.children[i].name = buf.materialKey;
-        namedMap.set(buf.materialKey, obj.children[i]);
-      } else {
-        namedMap.set(buf.materialKey, buf);
-      }
+      const partName = buf.materialKey;
+      extractedPositions.add(buf.positions);
+      buf.name = `${partName}_mesh`;
+      const groupNode = {
+        name: partName,
+        type: 'Group',
+        position: Object.freeze([0, 0, 0]),
+        buffers: [buf],
+        children: [],
+        getObjectByName(query) {
+          return query === partName ? this : undefined;
+        },
+      };
+      movableChildren.push(groupNode);
+      namedMap.set(partName, groupNode);
+    } else {
+      staticBuffers.push(buf);
     }
   }
+  obj.buffers = staticBuffers;
+  const baseChildren = Array.isArray(obj.children)
+    ? obj.children.filter((c) => !extractedPositions.has(c?.geometry?.attributes?.position?.array))
+    : [];
+  obj.children = [...baseChildren, ...movableChildren];
 
   const origGet = typeof obj.getObjectByName === 'function' ? obj.getObjectByName.bind(obj) : null;
   obj.getObjectByName = (name) => {
@@ -861,9 +886,6 @@ function bindNamedKineticNodes(handle, kineticParts) {
       for (const c of obj.children) {
         if (c?.name === name) return c;
       }
-    }
-    for (const b of bufs) {
-      if (b?.name === name) return b;
     }
     return origGet ? origGet(name) : null;
   };
@@ -878,6 +900,40 @@ export function build(id = entryId, ctx = {}) {
   buildSteppedPodiumAndShell(g);
   buildGrandColonnadePorticoAndNorthApse(g, glassSpecs, clothSpecs);
   buildFourFacadeWindowsAndPilasters(g, glassSpecs);
+  // Continuous LOD0/LOD1-walkable even-aligned limestone U-stair in East gallery (rise=2, run=4)
+  // Connects 1F (top y = 8) to 2F diplomatic gallery (top y = 54), clearing balustrade at x <= 123.
+  clear(g, 126, FLOOR2 - 3, 34, 151, PLATE - 4, 83);
+  // Flight 1: outer East run (x = 140..151), South->North z = 95..48 (12 steps, top y = 10 -> 32)
+  for (let s = 0; s < 12; s += 1) {
+    const zHi = 95 - s * 4;
+    const zLo = zHi - 3;
+    const yTop = GRADE + 2 + s * 2;
+    const yBot = Math.max(GRADE - 2, yTop - 4);
+    clear(g, 140, yTop, zLo, 151, zLo < 84 ? PLATE - 4 : FLOOR2 - 3, zHi);
+    box(g, 140, yBot, zLo, 151, yTop - 2, zHi, C.wallSec);
+    box(g, 140, yTop - 1, zLo, 151, yTop - 1, zHi, C.floorA);
+  }
+  // Mid-landing (x = 126..151, z = 34..47, top y = 34) with grounded stone support piers
+  clear(g, 126, 34, 34, 151, PLATE - 4, 47);
+  box(g, 126, 30, 34, 151, 32, 47, C.wallSec);
+  box(g, 126, 33, 34, 151, 33, 47, C.floorB);
+  box(g, 126, GRADE, 34, 127, 30, 35, C.pilaster);
+  box(g, 150, GRADE, 34, 151, 30, 35, C.pilaster);
+  box(g, 138, GRADE, 46, 139, 30, 47, C.pilaster);
+  // Flight 2: inner East run (x = 126..137), North->South z = 48..83 (9 steps, top y = 36 -> 52 -> 2F slab top 54)
+  for (let s = 0; s < 9; s += 1) {
+    const zLo = 48 + s * 4;
+    const zHi = zLo + 3;
+    const yTop = 36 + s * 2;
+    const yBot = yTop - 4;
+    clear(g, 126, yTop, zLo, 137, PLATE - 4, zHi);
+    box(g, 126, yBot, zLo, 137, yTop - 2, zHi, C.wallSec);
+    box(g, 126, yTop - 1, zLo, 137, yTop - 1, zHi, C.floorA);
+  }
+  box(g, 126, GRADE, 82, 127, 48, 83, C.pilaster);
+  box(g, 138, FLOOR2, 84, 151, FLOOR2 + 1, 85, C.cornice);
+  box(g, 138, FLOOR2, 48, 139, FLOOR2 + 1, 83, C.cornice);
+  box(g, 138, 34, 82, 139, FLOOR2, 83, C.pilaster);
   buildHippedRoofAndDomedBellCupola(g, glassSpecs);
   buildKineticMechanisms(g);
 
@@ -891,9 +947,9 @@ export function build(id = entryId, ctx = {}) {
       const item = {
         position: Object.freeze([mX(p.vx), mY(p.vy), mZ(p.vz)]),
         size: Object.freeze([r4(p.wVox * VS), r4(p.hVox * VS)]),
+        rotation: Object.freeze([0, r4(p.rotY || 0), 0]),
         tint: p.tint,
       };
-      if (p.rotY) item.rotation = Object.freeze([0, r4(p.rotY), 0]);
       return Object.freeze(item);
     })
   );
@@ -914,7 +970,7 @@ export function build(id = entryId, ctx = {}) {
   const kineticParts = Object.freeze([
     Object.freeze({
       node: 'council_chamber_summon_bell',
-      mode: 'pendulum',
+      mode: 'oscillate',
       axis: Object.freeze([1, 0, 0]),
       pivot: Object.freeze([mX(CX), mY(PLATE + 50), mZ(CZ)]),
       amplitude: 0.34,
@@ -922,7 +978,7 @@ export function build(id = entryId, ctx = {}) {
     }),
     Object.freeze({
       node: 'council_chamber_crest_vane',
-      mode: 'spin',
+      mode: 'rotate',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([mX(CX), mY(PLATE + 68), mZ(CZ)]),
       amplitude: 6.2832,
@@ -930,7 +986,8 @@ export function build(id = entryId, ctx = {}) {
     }),
     Object.freeze({
       node: 'council_chamber_front_door',
-      mode: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([mX(CX - MAIN_DOOR_HW - 1), mY(GRADE + 1), mZ(PLAN_D - 3)]),
       amplitude: 0.45,

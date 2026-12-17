@@ -227,6 +227,14 @@ export const atomicSpec = Object.freeze({
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
+      id: 'waystation_main_door_control',
+      kind: 'control',
+      node: 'waystation_front_door',
+      socket: 'main_harbor_portal',
+      at: Object.freeze([-0.9375, r4(GRADE * VS), 2.8125]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
       id: 'bronze_anchor_plaque',
       kind: 'text',
       socket: 'harbor_sign_face',
@@ -601,18 +609,38 @@ function buildSideAndRearFacades(g, glassSpecs, clothSpecs, isHighDetail) {
 }
 
 function buildEmptyInteriorStairsRoofAndVane(g, isHighDetail) {
-  // Pure empty 2-story waystation interior — structural open shipwood staircase ONLY!
-  const sx0 = A + 8;
-  const sx1 = A + 24;
-  const steps = 27;
-  for (let i = 0; i < steps; i += 1) {
-    const sy = GRADE + 1 + i * 2;
-    const sz = C + 12 + Math.round(i * 1.5);
-    g.clearBox(sx0, sy + 2, sz - 2, sx1, Math.min(FLOOR2 + 22, sy + 24), sz + 2);
-    g.box(sx0, Math.max(GRADE, sy - 2), sz - 1, sx1, sy, sz + 1, M.shipwoodDark);
-    g.box(sx0, sy + 1, sz - 1, sx1, sy + 1, sz + 1, M.shipwoodBleached);
+  // Pure empty 2-story waystation interior — continuous LOD0/LOD1-walkable even-aligned U-stair (rise=2, run=4)
+  // Positioned in West bay (x = 34..63, z = 40..107), strictly clear of both front and rear portals.
+  g.clearBox(34, FLOOR2 - 2, 40, 63, PLATE - 4, 107);
+  // Flight 1: outer West run (x = 34..47), North->South z = 40..91 (13 steps, top y = 8 -> 32)
+  for (let s = 0; s < 13; s += 1) {
+    const zLo = 40 + s * 4;
+    const zHi = zLo + 3;
+    const yTop = 8 + s * 2;
+    const yBot = Math.max(GRADE, yTop - 4);
+    g.clearBox(34, yTop, zLo, 47, PLATE - 4, zHi);
+    g.box(34, yBot, zLo, 47, yTop - 2, zHi, M.shipwoodDark);
+    g.box(34, yTop - 1, zLo, 47, yTop - 1, zHi, M.shipwoodBleached);
   }
-  g.box(sx1 + 1, FLOOR2 + 1, C + 10, sx1 + 2, FLOOR2 + 12, C + 54, M.shipwoodDark);
+  // Mid-landing (x = 34..63, z = 92..107, top y = 34) with grounded timber support posts
+  g.clearBox(34, 34, 92, 63, PLATE - 4, 107);
+  g.box(34, 30, 92, 63, 32, 107, M.shipwoodDark);
+  g.box(34, 33, 92, 63, 33, 107, M.deckPlankA);
+  g.box(34, GRADE, 106, 35, 30, 107, M.shipwoodDark);
+  g.box(62, GRADE, 106, 63, 30, 107, M.shipwoodDark);
+  g.box(48, GRADE, 92, 49, 30, 93, M.shipwoodDark);
+  // Flight 2: inner West run (x = 50..63), South->North z = 91..40 (13 steps, top y = 36 -> 60 -> 2F slab top 61)
+  for (let s = 0; s < 13; s += 1) {
+    const zHi = 91 - s * 4;
+    const zLo = zHi - 3;
+    const yTop = 36 + s * 2;
+    const yBot = yTop - 4;
+    g.clearBox(50, yTop, zLo, 63, PLATE - 4, zHi);
+    g.box(50, yBot, zLo, 63, yTop - 2, zHi, M.shipwoodDark);
+    g.box(50, yTop - 1, zLo, 63, yTop - 1, zHi, M.shipwoodBleached);
+  }
+  g.box(62, GRADE, 40, 63, 56, 41, M.shipwoodDark);
+  g.box(64, FLOOR2 + 1, 40, 65, FLOOR2 + 10, 107, M.shipwoodDark);
 
   // Weathered Sea-Slate Pitched Gable Roof
   const JA = A - 2;
@@ -722,37 +750,50 @@ function bindNamedKineticNodes(handle, kineticParts) {
   const obj = handle?.object3D;
   if (!obj) return;
   const targetNames = new Set(kineticParts.map((k) => k.node));
-  const bufs = obj.buffers || [];
+  const bufs = Array.isArray(obj.buffers) ? obj.buffers : [];
+  const staticBuffers = [];
+  const extractedPositions = new Set();
+  const movableChildren = [];
   const namedMap = new Map();
 
-  for (let i = 0; i < bufs.length; i += 1) {
-    const buf = bufs[i];
+  for (const buf of bufs) {
     if (buf && targetNames.has(buf.materialKey)) {
-      buf.name = buf.materialKey;
-      if (obj.children?.[i]) {
-        obj.children[i].name = buf.materialKey;
-        namedMap.set(buf.materialKey, obj.children[i]);
-      } else {
-        namedMap.set(buf.materialKey, buf);
-      }
+      const partName = buf.materialKey;
+      extractedPositions.add(buf.positions);
+      buf.name = `${partName}_mesh`;
+      const groupNode = {
+        name: partName,
+        type: 'Group',
+        position: Object.freeze([0, 0, 0]),
+        buffers: [buf],
+        children: [],
+        getObjectByName(query) {
+          return query === partName ? this : undefined;
+        },
+      };
+      movableChildren.push(groupNode);
+      namedMap.set(partName, groupNode);
+    } else {
+      staticBuffers.push(buf);
     }
   }
+  obj.buffers = staticBuffers;
+  const baseChildren = Array.isArray(obj.children)
+    ? obj.children.filter((c) => !extractedPositions.has(c?.geometry?.attributes?.position?.array))
+    : [];
+  obj.children = [...baseChildren, ...movableChildren];
 
-  if (typeof obj.getObjectByName !== 'function') {
-    obj.getObjectByName = (name) => {
-      if (obj.name === name) return obj;
-      if (namedMap.has(name)) return namedMap.get(name);
-      if (Array.isArray(obj.children)) {
-        for (const c of obj.children) {
-          if (c?.name === name) return c;
-        }
+  const origGet = typeof obj.getObjectByName === 'function' ? obj.getObjectByName.bind(obj) : null;
+  obj.getObjectByName = (name) => {
+    if (obj.name === name) return obj;
+    if (namedMap.has(name)) return namedMap.get(name);
+    if (Array.isArray(obj.children)) {
+      for (const c of obj.children) {
+        if (c?.name === name) return c;
       }
-      for (const b of bufs) {
-        if (b?.name === name) return b;
-      }
-      return null;
-    };
-  }
+    }
+    return origGet ? origGet(name) : null;
+  };
 }
 
 export function build(id = entryId, ctx = {}) {
@@ -803,7 +844,7 @@ export function build(id = entryId, ctx = {}) {
   const kineticParts = Object.freeze([
     Object.freeze({
       node: 'waystation_hawser_capstan',
-      mode: 'spin',
+      mode: 'rotate',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([mX(MID_X + 38), mY(GRADE + 12), mZ(D + 18)]),
       amplitude: 6.2832,
@@ -811,7 +852,7 @@ export function build(id = entryId, ctx = {}) {
     }),
     Object.freeze({
       node: 'waystation_harbor_vane',
-      mode: 'pendulum',
+      mode: 'oscillate',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([mX(MID_X), mY(ridgeY + 16), mZ(MID_Z)]),
       amplitude: 0.65,
@@ -819,7 +860,8 @@ export function build(id = entryId, ctx = {}) {
     }),
     Object.freeze({
       node: 'waystation_front_door',
-      mode: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([mX(MID_X - 15), mY(GRADE + 1), mZ(D - 3)]),
       amplitude: 0.5,

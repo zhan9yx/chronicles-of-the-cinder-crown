@@ -226,6 +226,14 @@ export const atomicSpec = Object.freeze({
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
+      id: 'main_sawmill_door_control',
+      kind: 'control',
+      node: 'sawmill_yard_gate_door',
+      socket: 'main_sawmill_portal',
+      at: Object.freeze([-1.25, r4(GRADE * VS), 3.0]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
       id: 'guild_sawmill_signboard',
       kind: 'text',
       socket: 'sawmill_sign_face',
@@ -477,23 +485,36 @@ function buildLeftMillraceAndWaterwheel(g, glassSpecs, isHighDetail) {
     const ang = (i * Math.PI * 2) / spokeCount;
     const cosA = Math.cos(ang);
     const sinA = Math.sin(ang);
-    for (let r = 5; r <= radInner; r += 2) {
+    for (let r = 5; r <= radOuter; r += 1) {
       const sy = wheelCy + Math.round(sinA * r);
       const sz = wheelCz + Math.round(cosA * r);
       g.box(wheelCx - 4, sy - 1, sz - 1, wheelCx - 3, sy + 1, sz + 1, M.timberMid, 'sawmill_drive_waterwheel');
       g.box(wheelCx + 3, sy - 1, sz - 1, wheelCx + 4, sy + 1, sz + 1, M.timberMid, 'sawmill_drive_waterwheel');
     }
   }
+  // Continuous iron-bound inner rim connecting spokes and paddle brackets (zero detached cells)
+  const rimSegs = isHighDetail ? 72 : 48;
+  for (let i = 0; i < rimSegs; i += 1) {
+    const ang = (i * Math.PI * 2) / rimSegs;
+    const ry = wheelCy + Math.round(Math.sin(ang) * radInner);
+    const rz = wheelCz + Math.round(Math.cos(ang) * radInner);
+    g.box(wheelCx - 5, ry - 1, rz - 1, wheelCx - 3, ry + 1, rz + 1, M.ironDark, 'sawmill_drive_waterwheel');
+    g.box(wheelCx + 3, ry - 1, rz - 1, wheelCx + 5, ry + 1, rz + 1, M.ironDark, 'sawmill_drive_waterwheel');
+  }
   const paddleCount = isHighDetail ? 16 : 12;
   for (let i = 0; i < paddleCount; i += 1) {
     const ang = (i * Math.PI * 2) / paddleCount;
-    const py = wheelCy + Math.round(Math.sin(ang) * radOuter);
-    const pz = wheelCz + Math.round(Math.cos(ang) * radOuter);
-    const ry = wheelCy + Math.round(Math.sin(ang) * radInner);
-    const rz = wheelCz + Math.round(Math.cos(ang) * radInner);
-    // Rim iron segments
-    g.box(wheelCx - 5, ry - 1, rz - 1, wheelCx - 3, ry + 1, rz + 1, M.ironDark, 'sawmill_drive_waterwheel');
-    g.box(wheelCx + 3, ry - 1, rz - 1, wheelCx + 5, ry + 1, rz + 1, M.ironDark, 'sawmill_drive_waterwheel');
+    const sinA = Math.sin(ang);
+    const cosA = Math.cos(ang);
+    // Radial timber cheek cleats linking each outer paddle bucket to the continuous inner rim
+    for (let r = radInner; r <= radOuter; r += 1) {
+      const cy = wheelCy + Math.round(sinA * r);
+      const cz = wheelCz + Math.round(cosA * r);
+      g.box(wheelCx - 5, cy - 1, cz - 1, wheelCx - 3, cy + 1, cz + 1, M.timberDark, 'sawmill_drive_waterwheel');
+      g.box(wheelCx + 3, cy - 1, cz - 1, wheelCx + 5, cy + 1, cz + 1, M.timberDark, 'sawmill_drive_waterwheel');
+    }
+    const py = wheelCy + Math.round(sinA * radOuter);
+    const pz = wheelCz + Math.round(cosA * radOuter);
     // Broad timber water paddle buckets spanning between the two rims
     g.box(wheelCx - 5, py - 1, pz - 1, wheelCx + 5, py + 1, pz + 1, M.timberLight, 'sawmill_drive_waterwheel');
   }
@@ -612,18 +633,39 @@ function buildRightTimberShedAndRearFacade(g, glassSpecs, isHighDetail) {
 }
 
 function buildEmptyInteriorStairsAndRoof(g, isHighDetail) {
-  // Pure empty 2-story workshop interior — structural open timber staircase along rear-right wall ONLY!
-  const sx0 = B - 24;
-  const sx1 = B - 8;
-  const steps = 29;
-  for (let i = 0; i < steps; i += 1) {
-    const sy = GRADE + 1 + i * 2;
-    const sz = C + 12 + Math.round(i * 1.55);
-    g.clearBox(sx0, sy + 2, sz - 2, sx1, Math.min(FLOOR2 + 24, sy + 26), sz + 2);
-    g.box(sx0, Math.max(GRADE, sy - 2), sz - 1, sx1, sy, sz + 1, M.timberDark);
-    g.box(sx0, sy + 1, sz - 1, sx1, sy + 1, sz + 1, M.timberLight);
+  // Pure empty 2-story workshop interior — continuous LOD0/LOD1-walkable even-aligned U-stair (rise=2, run=4)
+  // Positioned in East bay (x = 118..147, z = 40..111), strictly clear of both front and rear portals.
+  g.clearBox(118, FLOOR2 - 2, 40, 147, PLATE - 4, 111);
+  // Flight 1: outer East run (x = 134..147), North->South z = 40..95 (14 steps, top y = 8 -> 34)
+  for (let s = 0; s < 14; s += 1) {
+    const zLo = 40 + s * 4;
+    const zHi = zLo + 3;
+    const yTop = 8 + s * 2;
+    const yBot = Math.max(GRADE, yTop - 4);
+    g.clearBox(134, yTop, zLo, 147, PLATE - 4, zHi);
+    g.box(134, yBot, zLo, 147, yTop - 2, zHi, M.timberDark);
+    g.box(134, yTop - 1, zLo, 147, yTop - 1, zHi, M.timberLight);
   }
-  g.box(sx0 - 2, FLOOR2 + 1, C + 10, sx0 - 1, FLOOR2 + 12, C + 58, M.timberDark);
+  // Mid-landing (x = 118..147, z = 96..111, top y = 36) with grounded timber support posts
+  g.clearBox(118, 36, 96, 147, PLATE - 4, 111);
+  g.box(118, 32, 96, 147, 34, 111, M.timberDark);
+  g.box(118, 35, 96, 147, 35, 111, M.floorA);
+  g.box(118, GRADE, 110, 119, 32, 111, M.timberDark);
+  g.box(146, GRADE, 110, 147, 32, 111, M.timberDark);
+  g.box(132, GRADE, 96, 133, 32, 97, M.timberDark);
+  // Flight 2: inner East run (x = 118..131), South->North z = 95..40 (14 steps, top y = 38 -> 64 -> 2F slab top 65)
+  for (let s = 0; s < 14; s += 1) {
+    const zHi = 95 - s * 4;
+    const zLo = zHi - 3;
+    const yTop = 38 + s * 2;
+    const yBot = yTop - 4;
+    g.clearBox(118, yTop, zLo, 131, PLATE - 4, zHi);
+    g.box(118, yBot, zLo, 131, yTop - 2, zHi, M.timberDark);
+    g.box(118, yTop - 1, zLo, 131, yTop - 1, zHi, M.timberLight);
+  }
+  // Center newel post and 2F stairwell handrail guard
+  g.box(118, GRADE, 40, 119, 60, 41, M.timberDark);
+  g.box(116, FLOOR2 + 1, 40, 117, FLOOR2 + 10, 111, M.timberDark);
 
   // Heavy Pitched Moss-Slate Timber Roof
   const JA = A - 2;
@@ -728,37 +770,50 @@ function bindNamedKineticNodes(handle, kineticParts) {
   const obj = handle?.object3D;
   if (!obj) return;
   const targetNames = new Set(kineticParts.map((k) => k.node));
-  const bufs = obj.buffers || [];
+  const bufs = Array.isArray(obj.buffers) ? obj.buffers : [];
+  const staticBuffers = [];
+  const extractedPositions = new Set();
+  const movableChildren = [];
   const namedMap = new Map();
 
-  for (let i = 0; i < bufs.length; i += 1) {
-    const buf = bufs[i];
+  for (const buf of bufs) {
     if (buf && targetNames.has(buf.materialKey)) {
-      buf.name = buf.materialKey;
-      if (obj.children?.[i]) {
-        obj.children[i].name = buf.materialKey;
-        namedMap.set(buf.materialKey, obj.children[i]);
-      } else {
-        namedMap.set(buf.materialKey, buf);
-      }
+      const partName = buf.materialKey;
+      extractedPositions.add(buf.positions);
+      buf.name = `${partName}_mesh`;
+      const groupNode = {
+        name: partName,
+        type: 'Group',
+        position: Object.freeze([0, 0, 0]),
+        buffers: [buf],
+        children: [],
+        getObjectByName(query) {
+          return query === partName ? this : undefined;
+        },
+      };
+      movableChildren.push(groupNode);
+      namedMap.set(partName, groupNode);
+    } else {
+      staticBuffers.push(buf);
     }
   }
+  obj.buffers = staticBuffers;
+  const baseChildren = Array.isArray(obj.children)
+    ? obj.children.filter((c) => !extractedPositions.has(c?.geometry?.attributes?.position?.array))
+    : [];
+  obj.children = [...baseChildren, ...movableChildren];
 
-  if (typeof obj.getObjectByName !== 'function') {
-    obj.getObjectByName = (name) => {
-      if (obj.name === name) return obj;
-      if (namedMap.has(name)) return namedMap.get(name);
-      if (Array.isArray(obj.children)) {
-        for (const c of obj.children) {
-          if (c?.name === name) return c;
-        }
+  const origGet = typeof obj.getObjectByName === 'function' ? obj.getObjectByName.bind(obj) : null;
+  obj.getObjectByName = (name) => {
+    if (obj.name === name) return obj;
+    if (namedMap.has(name)) return namedMap.get(name);
+    if (Array.isArray(obj.children)) {
+      for (const c of obj.children) {
+        if (c?.name === name) return c;
       }
-      for (const b of bufs) {
-        if (b?.name === name) return b;
-      }
-      return null;
-    };
-  }
+    }
+    return origGet ? origGet(name) : null;
+  };
 }
 
 export function build(id = entryId, ctx = {}) {
@@ -809,7 +864,7 @@ export function build(id = entryId, ctx = {}) {
   const kineticParts = Object.freeze([
     Object.freeze({
       node: 'sawmill_drive_waterwheel',
-      mode: 'spin',
+      mode: 'rotate',
       axis: Object.freeze([1, 0, 0]),
       pivot: Object.freeze([mX(A - 14), mY(36), mZ(MID_Z)]),
       amplitude: 6.2832,
@@ -818,6 +873,7 @@ export function build(id = entryId, ctx = {}) {
     Object.freeze({
       node: 'sawmill_carriage_hoist',
       mode: 'actuator',
+      travel: 'slide',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([mX(MID_X), mY(PLATE - 5), mZ(JD + 20)]),
       amplitude: 0.26,
@@ -825,7 +881,8 @@ export function build(id = entryId, ctx = {}) {
     }),
     Object.freeze({
       node: 'sawmill_yard_gate_door',
-      mode: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([mX(MID_X - 20), mY(GRADE + 1), mZ(D - 3)]),
       amplitude: 0.5,

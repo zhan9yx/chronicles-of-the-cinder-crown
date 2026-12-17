@@ -321,12 +321,8 @@ export function build(id = entryId, ctx = {}) {
   g.box(A + 1, FLOOR2, C + 1, B, PLATE + 1, D, basaltUpper);
 
   // Carve genuinely hollow empty 2-story dwelling interior (zero baked beds or hearth clutter!)
-  g.clearBox(A + 4, 2, C + 4, B - 3, FLOOR2 - 2, D - 3);
-  g.clearBox(A + 4, FLOOR2 + 1, C + 4, B - 3, PLATE - 2, D - 3);
-
-  // Story 2 structural charred-cedar floor deck at FLOOR2 (32..35) with open stairwell shaft
-  g.box(A + 4, FLOOR2 - 2, C + 4, B - 3, FLOOR2 + 1, D - 3, cedarDark);
-  g.clearBox(A + 7, FLOOR2 - 2, C + 7, A + 18, FLOOR2 + 1, C + 22);
+  g.clearBox(A + 4, 2, C + 4, B - 3, FLOOR2 - 3, D - 3);
+  g.clearBox(A + 4, FLOOR2, C + 4, B - 3, PLATE - 2, D - 3);
 
   // =========================================================================
   // 2. FOUR-SIDED COLUMNAR BASALT & RED-COPPER HIGH-RELIEF FACADES
@@ -345,6 +341,23 @@ export function build(id = entryId, ctx = {}) {
   g.clearBox(A + 4, FLOOR2 - 1, C + 4, B - 3, FLOOR2 + 1, D - 3);
   g.box(A - 2, PLATE - 2, C - 2, B + 3, PLATE, D + 3, copperDark);
   g.clearBox(A + 4, PLATE - 2, C + 4, B - 3, PLATE, D - 3);
+
+  // Restore Story 2 charred-cedar floor deck (top y = FLOOR2 = 34 exact at LOD0 & LOD1) AFTER belt-course clearing
+  g.box(A + 4, FLOOR2 - 2, C + 4, B - 3, FLOOR2 - 1, D - 3, cedarDark);
+  // Continuous LOD0/LOD1-walkable even-aligned basalt-and-cedar stair along North wall (rise=2, run=4)
+  // Connects 1F (top y = 2) to 2F (top y = 34): 15 steps along x = 34..93, z = 26..35 (10 cells wide).
+  g.clearBox(34, FLOOR2 - 2, 26, 93, PLATE - 3, 35);
+  for (let s = 0; s < 15; s += 1) {
+    const xLo = 34 + s * 4;
+    const xHi = xLo + 3;
+    const yTop = 4 + s * 2;
+    const yBot = Math.max(1, yTop - 4);
+    g.clearBox(xLo, yTop, 26, xHi, PLATE - 3, 35);
+    g.box(xLo, yBot, 26, xHi, yTop - 2, 35, basaltTrim);
+    g.box(xLo, yTop - 1, 26, xHi, yTop - 1, 35, cedarDark);
+  }
+  g.box(92, 1, 26, 93, 28, 27, obsidian);
+  g.box(92, 1, 34, 93, 28, 35, obsidian);
 
   // Intermediate battered stone ribs on all 4 facades (Front, Rear, Left, Right)
   for (const bx of [A + 22, B - 25]) {
@@ -536,17 +549,36 @@ export function build(id = entryId, ctx = {}) {
     kineticParts,
   });
 
-  // Bind named movable submesh buffers & children so getObjectByName(node) hits 100%
+  // Bind named movable submesh buffers as unique named Group children with position
   if (Array.isArray(handle.object3D?.buffers)) {
-    for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
-      const buf = handle.object3D.buffers[i];
-      if (buf && (buf.materialKey === DAMPER_KEY || buf.materialKey === CHIME_KEY)) {
-        buf.name = buf.materialKey;
-        if (handle.object3D.children?.[i]) {
-          handle.object3D.children[i].name = buf.materialKey;
-        }
+    const targetKeys = new Set([DAMPER_KEY, CHIME_KEY]);
+    const staticBuffers = [];
+    const extractedPositions = new Set();
+    const movableChildren = [];
+    for (const buf of handle.object3D.buffers) {
+      if (buf && targetKeys.has(buf.materialKey)) {
+        const partName = buf.materialKey;
+        extractedPositions.add(buf.positions);
+        buf.name = `${partName}_mesh`;
+        movableChildren.push({
+          name: partName,
+          type: 'Group',
+          position: Object.freeze([0, 0, 0]),
+          buffers: [buf],
+          children: [],
+          getObjectByName(query) {
+            return query === partName ? this : undefined;
+          },
+        });
+      } else {
+        staticBuffers.push(buf);
       }
     }
+    handle.object3D.buffers = staticBuffers;
+    const baseChildren = Array.isArray(handle.object3D.children)
+      ? handle.object3D.children.filter((c) => !extractedPositions.has(c?.geometry?.attributes?.position?.array))
+      : [];
+    handle.object3D.children = [...baseChildren, ...movableChildren];
   }
 
   handle.object3D.getObjectByName = (name) =>

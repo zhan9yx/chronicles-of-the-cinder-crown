@@ -408,9 +408,8 @@ export function build(id = entryId, ctx = {}) {
 
   // Story 2 tapered hollow stone octagon (gy = FLOOR2..FLOOR3)
   fillOctagonLayer(g, TOWER_CX, TOWER_CZ, FLOOR2, FLOOR3, R_MID, R_MID - 4, towerStone);
-  // Story 2 structural oak floor deck (with stairwell cutout on West side)
-  fillOctagonLayer(g, TOWER_CX, TOWER_CZ, FLOOR2 - 2, FLOOR2, R_MID - 3, 0, oakMain);
-  g.clearBox(TOWER_CX - 16, FLOOR2 - 2, TOWER_CZ - 8, TOWER_CX - 8, FLOOR2 + 1, TOWER_CZ + 6);
+  // Story 2 structural oak floor deck (top y = FLOOR2 = 30 exact at LOD0 & LOD1)
+  fillOctagonLayer(g, TOWER_CX, TOWER_CZ, FLOOR2 - 2, FLOOR2 - 1, R_MID - 3, 0, oakMain);
 
   // Story 3 upper half-timbered drum (gy = FLOOR3..PLATE)
   fillOctagonLayer(g, TOWER_CX, TOWER_CZ, FLOOR3, PLATE, R_TOP, R_TOP - 3, plasterCream);
@@ -418,9 +417,8 @@ export function build(id = entryId, ctx = {}) {
   fillOctagonLayer(g, TOWER_CX, TOWER_CZ, FLOOR2 - 1, FLOOR2 + 2, R_MID + 2, R_MID - 1, quoinStone);
   fillOctagonLayer(g, TOWER_CX, TOWER_CZ, FLOOR3 - 1, FLOOR3 + 2, R_TOP + 2, R_TOP - 1, oakDark);
   fillOctagonLayer(g, TOWER_CX, TOWER_CZ, PLATE - 2, PLATE + 2, R_TOP + 2, R_TOP - 2, oakDark);
-  // Story 3 structural oak floor deck (with stairwell cutout on North side)
-  fillOctagonLayer(g, TOWER_CX, TOWER_CZ, FLOOR3 - 2, FLOOR3, R_TOP - 2, 0, oakMain);
-  g.clearBox(TOWER_CX - 5, FLOOR3 - 2, TOWER_CZ - 14, TOWER_CX + 5, FLOOR3 + 1, TOWER_CZ - 6);
+  // Story 3 structural oak floor deck (top y = FLOOR3 = 58 exact at LOD0 & LOD1)
+  fillOctagonLayer(g, TOWER_CX, TOWER_CZ, FLOOR3 - 2, FLOOR3 - 1, R_TOP - 2, 0, oakMain);
 
   // Vertical timber posts around Story 3 drum for crisp half-timbered relief
   for (const [px, pz] of [
@@ -485,20 +483,62 @@ export function build(id = entryId, ctx = {}) {
     g.box(ANNEX_X1 - 2, qy, ANNEX_Z1 - 2, ANNEX_X1 + 2, qy + 3, ANNEX_Z1 + 2, quoinStone);
   }
   // Hollow pure empty 2-story annex interior + open archway connecting to windmill tower
-  g.clearBox(ANNEX_X0 + 3, 2, ANNEX_Z0 + 4, ANNEX_X1 - 3, FLOOR2 - 2, ANNEX_Z1 - 3);
-  g.clearBox(ANNEX_X0 + 3, FLOOR2 + 1, ANNEX_Z0 + 4, ANNEX_X1 - 3, FLOOR3 - 2, ANNEX_Z1 - 3);
-  g.box(ANNEX_X0 + 3, 0, ANNEX_Z0 + 4, ANNEX_X1 - 3, 2, ANNEX_Z1 - 3, oakPlank);
-  g.box(ANNEX_X0 + 3, FLOOR2 - 2, ANNEX_Z0 + 4, ANNEX_X1 - 3, FLOOR2 + 1, ANNEX_Z1 - 3, oakMain);
-  // Open stairwell shaft in annex NE corner
-  g.clearBox(ANNEX_X1 - 14, FLOOR2 - 2, ANNEX_Z0 + 6, ANNEX_X1 - 5, FLOOR2 + 1, ANNEX_Z0 + 16);
+  g.clearBox(ANNEX_X0 + 3, 2, ANNEX_Z0 + 4, ANNEX_X1 - 3, FLOOR2 - 3, ANNEX_Z1 - 3);
+  g.clearBox(ANNEX_X0 + 3, FLOOR2, ANNEX_Z0 + 4, ANNEX_X1 - 3, FLOOR3 - 2, ANNEX_Z1 - 3);
+  g.box(ANNEX_X0 + 3, 0, ANNEX_Z0 + 4, ANNEX_X1 - 3, 1, ANNEX_Z1 - 3, oakPlank);
+  g.box(ANNEX_X0 + 3, FLOOR2 - 2, ANNEX_Z0 + 4, ANNEX_X1 - 3, FLOOR2 - 1, ANNEX_Z1 - 3, oakMain);
 
   // Interior connecting archways between octagonal tower and East annex (1F & 2F)
-  g.clearBox(TOWER_CX + R_BASE - 8, 2, TOWER_CZ - 7, ANNEX_X0 + 6, 22, TOWER_CZ + 7);
-  g.clearBox(TOWER_CX + R_MID - 8, FLOOR2 + 1, TOWER_CZ - 6, ANNEX_X0 + 6, FLOOR2 + 19, TOWER_CZ + 6);
+  g.clearBox(TOWER_CX + R_BASE - 8, 2, TOWER_CZ - 7, ANNEX_X0 + 8, 22, TOWER_CZ + 7);
+  g.clearBox(TOWER_CX + R_MID - 8, FLOOR2, TOWER_CZ - 6, ANNEX_X0 + 8, FLOOR2 + 20, TOWER_CZ + 6);
+  // Ensure continuous threshold deck at 1F (top y = 2) and 2F (top y = 30) across tower-annex archways
+  g.box(TOWER_CX + R_BASE - 8, 0, TOWER_CZ - 7, ANNEX_X0 + 8, 1, TOWER_CZ + 7, oakPlank);
+  g.box(TOWER_CX + R_MID - 8, FLOOR2 - 2, TOWER_CZ - 6, ANNEX_X0 + 8, FLOOR2 - 1, TOWER_CZ + 6, oakMain);
   // Clear tower interior rooms cleanly so no annex walls bleed into the octagonal chambers
-  clearOctagonLayer(g, TOWER_CX, TOWER_CZ, 2, FLOOR2 - 2, R_BASE - 5);
-  clearOctagonLayer(g, TOWER_CX, TOWER_CZ, FLOOR2 + 1, FLOOR3 - 2, R_MID - 5);
-  clearOctagonLayer(g, TOWER_CX, TOWER_CZ, FLOOR3 + 1, PLATE - 2, R_TOP - 4);
+  clearOctagonLayer(g, TOWER_CX, TOWER_CZ, 2, FLOOR2 - 3, R_BASE - 5);
+  clearOctagonLayer(g, TOWER_CX, TOWER_CZ, FLOOR2, FLOOR3 - 3, R_MID - 5);
+  clearOctagonLayer(g, TOWER_CX, TOWER_CZ, FLOOR3, PLATE - 2, R_TOP - 4);
+
+  // Continuous LOD0/LOD1-walkable even-aligned interior staircases (rise=2, run=2)
+  // 1F -> 2F (top y = 2 -> 30): straight timber flight in East annex north bay (z = 32..39, x = 119..94)
+  g.clearBox(94, FLOOR2 - 3, 32, 119, FLOOR3 - 2, 39);
+  for (let s = 0; s < 13; s += 1) {
+    const xHi = 119 - s * 2;
+    const xLo = xHi - 1;
+    const yTop = 4 + s * 2;
+    const yBot = Math.max(1, yTop - 4);
+    g.clearBox(xLo, yTop, 32, xHi, FLOOR3 - 2, 39);
+    g.box(xLo, yBot, 32, xHi, yTop - 1, 39, oakDark);
+  }
+  g.box(94, 1, 32, 95, 24, 33, oakDark);
+  g.box(94, 1, 38, 95, 24, 39, oakDark);
+
+  // 2F -> 3F (top y = 30 -> 58): L-stair inside octagonal tower (clears tapered 3F drum walls)
+  // Flight A: x = 38..43, z = 59..46 (7 steps, top y = 32 -> 44)
+  g.clearBox(38, FLOOR3 - 3, 40, 43, PLATE - 3, 59);
+  for (let s = 0; s < 7; s += 1) {
+    const zHi = 59 - s * 2;
+    const zLo = zHi - 1;
+    const yTop = FLOOR2 + 2 + s * 2;
+    const yBot = Math.max(FLOOR2 - 1, yTop - 4);
+    g.clearBox(38, yTop, zLo, 43, PLATE - 3, zHi);
+    g.box(38, yBot, zLo, 43, yTop - 1, zHi, oakDark);
+  }
+  // Mid-landing: x = 38..43, z = 40..45 (top y = 46)
+  g.clearBox(38, 46, 40, 43, PLATE - 3, 45);
+  g.box(38, 42, 40, 43, 45, 45, oakMain);
+  g.box(38, FLOOR2, 40, 39, 42, 41, oakDark);
+  // Flight B: z = 40..45, x = 44..53 (5 steps, top y = 48 -> 56 -> 3F slab top 58)
+  g.clearBox(44, FLOOR3 - 3, 40, 53, PLATE - 3, 45);
+  for (let s = 0; s < 5; s += 1) {
+    const xLo = 44 + s * 2;
+    const xHi = xLo + 1;
+    const yTop = 48 + s * 2;
+    const yBot = yTop - 4;
+    g.clearBox(xLo, yTop, 40, xHi, PLATE - 3, 45);
+    g.box(xLo, yBot, 40, xHi, yTop - 1, 45, oakDark);
+  }
+  g.box(52, FLOOR2, 40, 53, 52, 41, oakDark);
 
   // Annex pitched slate gable roof (gy = FLOOR3..FLOOR3 + 22 = 58..80)
   const annexRoofH = 22;
@@ -798,17 +838,36 @@ export function build(id = entryId, ctx = {}) {
     kineticParts,
   });
 
-  // Bind named movable submesh buffers & children so getObjectByName(node) hits 100%
+  // Bind named movable submesh buffers as unique named Group children with position
   if (Array.isArray(handle.object3D?.buffers)) {
-    for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
-      const buf = handle.object3D.buffers[i];
-      if (buf && (buf.materialKey === ROTOR_KEY || buf.materialKey === FANTAIL_KEY)) {
-        buf.name = buf.materialKey;
-        if (handle.object3D.children?.[i]) {
-          handle.object3D.children[i].name = buf.materialKey;
-        }
+    const targetKeys = new Set([ROTOR_KEY, FANTAIL_KEY]);
+    const staticBuffers = [];
+    const extractedPositions = new Set();
+    const movableChildren = [];
+    for (const buf of handle.object3D.buffers) {
+      if (buf && targetKeys.has(buf.materialKey)) {
+        const partName = buf.materialKey;
+        extractedPositions.add(buf.positions);
+        buf.name = `${partName}_mesh`;
+        movableChildren.push({
+          name: partName,
+          type: 'Group',
+          position: Object.freeze([0, 0, 0]),
+          buffers: [buf],
+          children: [],
+          getObjectByName(query) {
+            return query === partName ? this : undefined;
+          },
+        });
+      } else {
+        staticBuffers.push(buf);
       }
     }
+    handle.object3D.buffers = staticBuffers;
+    const baseChildren = Array.isArray(handle.object3D.children)
+      ? handle.object3D.children.filter((c) => !extractedPositions.has(c?.geometry?.attributes?.position?.array))
+      : [];
+    handle.object3D.children = [...baseChildren, ...movableChildren];
   }
 
   if (handle.object3D && typeof handle.object3D.getObjectByName !== 'function') {

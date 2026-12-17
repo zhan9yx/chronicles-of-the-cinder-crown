@@ -242,6 +242,14 @@ export const atomicSpec = Object.freeze({
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
+      id: 'chancery_state_portal_door_control',
+      kind: 'control',
+      node: 'sun_crown_chancery_front_door',
+      socket: 'chancery_main_portal_socket',
+      at: Object.freeze([r4((CX - MAIN_DOOR_HW - 1 - CX) * VS), r4((GRADE + 20) * VS), r4((PLAN_D - 12 - CZ) * VS)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
       id: 'chancery_edict_plaque',
       kind: 'text',
       socket: 'chancery_edict_plaque_socket',
@@ -392,6 +400,15 @@ function buildMarblePodiumAndShell(g) {
   box(g, CX - 35, FLOOR2 + 7, CZ + 24, CX + 35, FLOOR2 + 8, CZ + 25, C.giltMid);
   box(g, CX - 35, FLOOR2 + 7, CZ - 25, CX - 34, FLOOR2 + 8, CZ + 25, C.giltMid);
   box(g, CX + 34, FLOOR2 + 7, CZ - 25, CX + 35, FLOOR2 + 8, CZ + 25, C.giltMid);
+  // Grounded marble balustrade posts supporting the upper gilded rail (zero detached rail cells)
+  for (let bx = CX - 34; bx <= CX + 34; bx += 8) {
+    box(g, bx, FLOOR2 + 2, CZ - 25, bx + 1, FLOOR2 + 6, CZ - 24, C.pilaster);
+    box(g, bx, FLOOR2 + 2, CZ + 24, bx + 1, FLOOR2 + 6, CZ + 25, C.pilaster);
+  }
+  for (let bz = CZ - 20; bz <= CZ + 20; bz += 8) {
+    box(g, CX - 35, FLOOR2 + 2, bz, CX - 34, FLOOR2 + 6, bz + 1, C.pilaster);
+    box(g, CX + 34, FLOOR2 + 2, bz, CX + 35, FLOOR2 + 6, bz + 1, C.pilaster);
+  }
 }
 
 function buildCorinthianPorticoBelfryAndNorthApse(g, glassSpecs, clothSpecs) {
@@ -834,21 +851,38 @@ function bindNamedKineticNodes(handle, kineticParts) {
   const obj = handle?.object3D;
   if (!obj) return;
   const targetNames = new Set(kineticParts.map((k) => k.node));
-  const bufs = obj.buffers || [];
+  const bufs = Array.isArray(obj.buffers) ? obj.buffers : [];
+  const staticBuffers = [];
+  const extractedPositions = new Set();
+  const movableChildren = [];
   const namedMap = new Map();
 
-  for (let i = 0; i < bufs.length; i += 1) {
-    const buf = bufs[i];
+  for (const buf of bufs) {
     if (buf && targetNames.has(buf.materialKey)) {
-      buf.name = buf.materialKey;
-      if (obj.children?.[i]) {
-        obj.children[i].name = buf.materialKey;
-        namedMap.set(buf.materialKey, obj.children[i]);
-      } else {
-        namedMap.set(buf.materialKey, buf);
-      }
+      const partName = buf.materialKey;
+      extractedPositions.add(buf.positions);
+      buf.name = `${partName}_mesh`;
+      const groupNode = {
+        name: partName,
+        type: 'Group',
+        position: Object.freeze([0, 0, 0]),
+        buffers: [buf],
+        children: [],
+        getObjectByName(query) {
+          return query === partName ? this : undefined;
+        },
+      };
+      movableChildren.push(groupNode);
+      namedMap.set(partName, groupNode);
+    } else {
+      staticBuffers.push(buf);
     }
   }
+  obj.buffers = staticBuffers;
+  const baseChildren = Array.isArray(obj.children)
+    ? obj.children.filter((c) => !extractedPositions.has(c?.geometry?.attributes?.position?.array))
+    : [];
+  obj.children = [...baseChildren, ...movableChildren];
 
   const origGet = typeof obj.getObjectByName === 'function' ? obj.getObjectByName.bind(obj) : null;
   obj.getObjectByName = (name) => {
@@ -858,9 +892,6 @@ function bindNamedKineticNodes(handle, kineticParts) {
       for (const c of obj.children) {
         if (c?.name === name) return c;
       }
-    }
-    for (const b of bufs) {
-      if (b?.name === name) return b;
     }
     return origGet ? origGet(name) : null;
   };
@@ -875,6 +906,40 @@ export function build(id = entryId, ctx = {}) {
   buildMarblePodiumAndShell(g);
   buildCorinthianPorticoBelfryAndNorthApse(g, glassSpecs, clothSpecs);
   buildFourFacadeWindowsAndPilasters(g, glassSpecs);
+  // Continuous LOD0/LOD1-walkable even-aligned marble U-stair in East gallery (rise=2, run=4)
+  // Connects 1F (top y = 8) to 2F rotunda gallery (top y = 60), clearing balustrade at x <= 127.
+  clear(g, 132, FLOOR2 - 3, 34, 159, PLATE - 2, 91);
+  // Flight 1: outer East run (x = 148..159), South->North z = 99..48 (13 steps, top y = 10 -> 34)
+  for (let s = 0; s < 13; s += 1) {
+    const zHi = 99 - s * 4;
+    const zLo = zHi - 3;
+    const yTop = GRADE + 2 + s * 2;
+    const yBot = Math.max(GRADE - 2, yTop - 4);
+    clear(g, 148, yTop, zLo, 159, zLo < 92 ? PLATE - 2 : FLOOR2 - 3, zHi);
+    box(g, 148, yBot, zLo, 159, yTop - 2, zHi, C.marbleWarm);
+    box(g, 148, yTop - 1, zLo, 159, yTop - 1, zHi, C.floorA);
+  }
+  // Mid-landing (x = 132..159, z = 34..47, top y = 36) with grounded marble support piers
+  clear(g, 132, 36, 34, 159, PLATE - 2, 47);
+  box(g, 132, 32, 34, 159, 34, 47, C.marbleWarm);
+  box(g, 132, 35, 34, 159, 35, 47, C.floorB);
+  box(g, 132, GRADE, 34, 133, 32, 35, C.pilaster);
+  box(g, 158, GRADE, 34, 159, 32, 35, C.pilaster);
+  box(g, 144, GRADE, 46, 145, 32, 47, C.pilaster);
+  // Flight 2: inner East run (x = 132..143), North->South z = 48..91 (11 steps, top y = 38 -> 58 -> 2F slab top 60)
+  for (let s = 0; s < 11; s += 1) {
+    const zLo = 48 + s * 4;
+    const zHi = zLo + 3;
+    const yTop = 38 + s * 2;
+    const yBot = yTop - 4;
+    clear(g, 132, yTop, zLo, 143, PLATE - 2, zHi);
+    box(g, 132, yBot, zLo, 143, yTop - 2, zHi, C.marbleWarm);
+    box(g, 132, yTop - 1, zLo, 143, yTop - 1, zHi, C.floorA);
+  }
+  box(g, 132, GRADE, 90, 133, 54, 91, C.pilaster);
+  box(g, 146, GRADE, 90, 147, 58, 91, C.pilaster);
+  box(g, 146, FLOOR2, 48, 147, FLOOR2 + 1, 91, C.cornice);
+  box(g, 146, FLOOR2, 92, 159, FLOOR2 + 1, 93, C.cornice);
   buildGildedRibbedSunCrownDome(g, glassSpecs);
   buildKineticMechanisms(g);
 
@@ -888,9 +953,9 @@ export function build(id = entryId, ctx = {}) {
       const item = {
         position: Object.freeze([mX(p.vx), mY(p.vy), mZ(p.vz)]),
         size: Object.freeze([r4(p.wVox * VS), r4(p.hVox * VS)]),
+        rotation: Object.freeze([0, r4(p.rotY || 0), 0]),
         tint: p.tint,
       };
-      if (p.rotY) item.rotation = Object.freeze([0, r4(p.rotY), 0]);
       return Object.freeze(item);
     })
   );
@@ -911,7 +976,7 @@ export function build(id = entryId, ctx = {}) {
   const kineticParts = Object.freeze([
     Object.freeze({
       node: 'sun_crown_chancery_finial',
-      mode: 'spin',
+      mode: 'rotate',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([mX(CX), mY(PLATE + 74), mZ(CZ)]),
       amplitude: 6.2832,
@@ -919,7 +984,7 @@ export function build(id = entryId, ctx = {}) {
     }),
     Object.freeze({
       node: 'sun_crown_chancery_bell',
-      mode: 'pendulum',
+      mode: 'oscillate',
       axis: Object.freeze([1, 0, 0]),
       pivot: Object.freeze([mX(CX), mY(PLATE + 29), mZ(PLAN_D + 5)]),
       amplitude: 0.34,
@@ -927,7 +992,8 @@ export function build(id = entryId, ctx = {}) {
     }),
     Object.freeze({
       node: 'sun_crown_chancery_front_door',
-      mode: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([mX(CX - MAIN_DOOR_HW - 1), mY(GRADE + 1), mZ(PLAN_D - 3)]),
       amplitude: 0.45,

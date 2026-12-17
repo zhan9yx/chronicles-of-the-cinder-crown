@@ -431,23 +431,24 @@ function buildNamedBoxSubmesh(name, boxes) {
   const normArr = new Float32Array(normals);
   const colArr = new Float32Array(colors);
   const idxArr = new Uint32Array(indices);
-  return {
-    name,
-    type: 'Mesh',
+  const meshName = `${name}_mesh`;
+  const rawBuf = {
+    name: meshName,
     materialKey: 'forged_metal',
     positions: posArr,
     normals: normArr,
     colors: colArr,
     indices: idxArr,
-    geometry: {
-      attributes: {
-        position: { array: posArr, count: posArr.length / 3 },
-        normal: { array: normArr, count: normArr.length / 3 },
-        color: { array: colArr, count: colArr.length / 3 },
-      },
-      index: { array: idxArr, count: idxArr.length },
-    },
+  };
+  return {
+    name,
+    type: 'Group',
+    position: Object.freeze([0, 0, 0]),
+    buffers: [rawBuf],
     children: [],
+    getObjectByName(query) {
+      return query === name ? this : query === meshName ? rawBuf : null;
+    },
   };
 }
 
@@ -564,18 +565,21 @@ export function build(id = entryId, ctx = {}) {
 
   // 3. Pure Empty Walkable 2-Story Cargo Depot Interior (ZERO baked crates, barrels, or sacks!)
   g.box(PLAN_A + WT, FLOOR_2 - 1, PLAN_C + WT, PLAN_B - WT, FLOOR_2, PLAN_D - WT, mat.floorDeck);
-  // Clean compact timber stairwell tucked along west wall (x = 20..29, z = 24..54)
-  g.clearBox(20, FLOOR_2 - 1, 24, 29, FLOOR_2 + 2, 54);
-  if (isHighDetail) {
-    const stairSteps = 15;
-    for (let s = 0; s < stairSteps; s += 1) {
-      const sy = FLOOR_1 + 1 + s * 2;
-      const sz = 53 - Math.floor((s * 26) / stairSteps);
-      g.box(21, sy, sz - 1, 28, sy + 1, sz, mat.timberBeam);
-    }
-    g.box(28, FLOOR_2 + 1, 24, 29, FLOOR_2 + 8, 54, mat.timberDark);
-    g.box(20, FLOOR_2 + 1, 53, 29, FLOOR_2 + 8, 54, mat.timberDark);
+  // Continuous LOD0/LOD1-walkable even-aligned timber stairwell along west wall (x = 22..29, z = 30..57)
+  // Connects 1F (top y = 6) to 2F counting loft (top y = 36) with rise = 2, run = 2 across all LODs.
+  g.clearBox(22, FLOOR_2 - 2, 30, 29, PLATE - 3, 57);
+  for (let s = 0; s < 14; s += 1) {
+    const zHi = 57 - s * 2;
+    const zLo = zHi - 1;
+    const yTop = 8 + s * 2;
+    const yBot = Math.max(FLOOR_1, yTop - 4);
+    g.clearBox(22, yTop, zLo, 29, PLATE - 3, zHi);
+    g.box(22, yBot, zLo, 29, yTop - 1, zHi, mat.timberBeam);
   }
+  g.box(22, FLOOR_1, 30, 23, 30, 31, mat.timberDark);
+  g.box(28, FLOOR_1, 30, 29, 30, 31, mat.timberDark);
+  g.box(30, FLOOR_2 + 1, 30, 31, FLOOR_2 + 6, 59, mat.timberDark);
+  g.box(22, FLOOR_2 + 1, 58, 29, FLOOR_2 + 6, 59, mat.timberDark);
   // 4 slender structural timber columns
   for (const px of [PLAN_A + 22, PLAN_B - 22]) {
     for (const pz of [PLAN_C + 18, PLAN_D - 18]) {
@@ -650,10 +654,12 @@ export function build(id = entryId, ctx = {}) {
     });
   }
 
-  // Front waterside harbor beacon lanterns
+  // Front waterside harbor beacon lanterns (with grounded iron support stanchions on quay bollards)
   if (isHighDetail) {
     addWharfBeaconLantern(g, MID - 13, FLOOR_1 + 21, PLAN_D + 4, mat);
     addWharfBeaconLantern(g, MID + 13, FLOOR_1 + 21, PLAN_D + 4, mat);
+    g.box(PLAN_A + 4, FLOOR_1 + 4, PLAN_D + 13, PLAN_A + 4, FLOOR_1 + 9, PLAN_D + 13, mat.iron, 'forged_metal');
+    g.box(PLAN_B - 4, FLOOR_1 + 4, PLAN_D + 13, PLAN_B - 4, FLOOR_1 + 9, PLAN_D + 13, mat.iron, 'forged_metal');
     addWharfBeaconLantern(g, PLAN_A + 4, FLOOR_1 + 10, PLAN_D + 13, mat);
     addWharfBeaconLantern(g, PLAN_B - 4, FLOOR_1 + 10, PLAN_D + 13, mat);
   }
@@ -912,11 +918,11 @@ export function build(id = entryId, ctx = {}) {
       axis: Object.freeze([0, 1, 0]),
       pivot: cranePivot,
       amplitude: 0.32,
-      periodSeconds: 6.0,
+      speed: 1.05,
     }),
     Object.freeze({
       node: 'wharf_depot_hoist_drum',
-      mode: 'spin',
+      mode: 'rotate',
       axis: Object.freeze([1, 0, 0]),
       pivot: drumPivot,
       speed: 0.85,

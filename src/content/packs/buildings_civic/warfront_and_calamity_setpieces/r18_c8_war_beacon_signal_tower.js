@@ -412,23 +412,24 @@ function buildNamedBoxSubmesh(name, boxes) {
   const normArr = new Float32Array(normals);
   const colArr = new Float32Array(colors);
   const idxArr = new Uint32Array(indices);
-  return {
-    name,
-    type: 'Mesh',
+  const meshName = `${name}_mesh`;
+  const rawBuf = {
+    name: meshName,
     materialKey: 'forged_metal',
     positions: posArr,
     normals: normArr,
     colors: colArr,
     indices: idxArr,
-    geometry: {
-      attributes: {
-        position: { array: posArr, count: posArr.length / 3 },
-        normal: { array: normArr, count: normArr.length / 3 },
-        color: { array: colArr, count: colArr.length / 3 },
-      },
-      index: { array: idxArr, count: idxArr.length },
-    },
+  };
+  return {
+    name,
+    type: 'Group',
+    position: Object.freeze([0, 0, 0]),
+    buffers: [rawBuf],
     children: [],
+    getObjectByName(query) {
+      return query === name ? this : query === meshName ? rawBuf : null;
+    },
   };
 }
 
@@ -532,19 +533,46 @@ export function build(id = entryId, ctx = {}) {
   // 3. Pure Empty Walkable 3-Story Tower Interior (ZERO baked oil barrels, kindling piles, or clutter!)
   g.box(A2 + WT, FLOOR_2 - 1, C2 + WT, B2 - WT, FLOOR_2, D2 - WT, mat.timberBeam);
   g.box(A3 + WT, FLOOR_3 - 1, C3 + WT, B3 - WT, FLOOR_3, D3 - WT, mat.timberBeam);
-  // Compact interior stairwell openings tucked along west/east walls
-  g.clearBox(A2 + WT + 1, FLOOR_2 - 1, MID - 12, A2 + WT + 8, FLOOR_2 + 2, MID + 12);
-  g.clearBox(B3 - WT - 8, FLOOR_3 - 1, MID - 10, B3 - WT - 1, FLOOR_3 + 2, MID + 10);
-  if (isHighDetail) {
-    for (let s = 0; s < 13; s += 1) {
-      const sy1 = FLOOR_1 + 1 + s * 2;
-      const sz1 = MID + 11 - Math.round(s * 1.7);
-      g.box(A2 + WT + 1, sy1, sz1 - 1, A2 + WT + 7, sy1 + 1, sz1, mat.timberDark);
-      const sy2 = FLOOR_2 + 1 + s * 2;
-      const sz2 = MID - 9 + Math.round(s * 1.5);
-      g.box(B3 - WT - 7, sy2, sz2 - 1, B3 - WT - 1, sy2 + 1, sz2, mat.timberDark);
-    }
+  // Continuous LOD0/LOD1-walkable even-aligned interior staircases (rise=2, run=2) across all LODs
+  // 1F -> 2F (top y = 6 -> 34): straight timber flight along west wall (x = 26..33, z = 57..32)
+  g.clearBox(26, FLOOR_2 - 2, 32, 33, FLOOR_3 - 3, 57);
+  for (let s = 0; s < 13; s += 1) {
+    const zHi = 57 - s * 2;
+    const zLo = zHi - 1;
+    const yTop = 8 + s * 2;
+    const yBot = Math.max(FLOOR_1, yTop - 4);
+    g.clearBox(26, yTop, zLo, 33, FLOOR_3 - 3, zHi);
+    g.box(26, yBot, zLo, 33, yTop - 1, zHi, mat.timberDark);
   }
+  g.box(26, FLOOR_1, 32, 27, 28, 33, mat.timberDark);
+  g.box(32, FLOOR_1, 32, 33, 28, 33, mat.timberDark);
+
+  // 2F -> 3F (top y = 34 -> 62): L-stair along east & south walls (clears 3F wall at x/z = 62)
+  // Flight A: x = 54..61, z = 32..49 (9 steps, top y = 36 -> 52)
+  g.clearBox(54, FLOOR_3 - 2, 32, 61, PLATE - 3, 57);
+  for (let s = 0; s < 9; s += 1) {
+    const zLo = 32 + s * 2;
+    const zHi = zLo + 1;
+    const yTop = 36 + s * 2;
+    const yBot = Math.max(FLOOR_2, yTop - 4);
+    g.clearBox(54, yTop, zLo, 61, PLATE - 3, zHi);
+    g.box(54, yBot, zLo, 61, yTop - 1, zHi, mat.timberDark);
+  }
+  // Mid-landing: x = 54..61, z = 50..57 (top y = 54)
+  g.clearBox(54, 54, 50, 61, PLATE - 3, 57);
+  g.box(54, 50, 50, 61, 53, 57, mat.timberBeam);
+  g.box(60, FLOOR_2, 56, 61, 50, 57, mat.timberDark);
+  // Flight B: z = 50..57, x = 53..48 (3 steps, top y = 56 -> 60 -> 3F slab top 62)
+  g.clearBox(48, FLOOR_3 - 2, 50, 53, PLATE - 3, 57);
+  for (let s = 0; s < 3; s += 1) {
+    const xHi = 53 - s * 2;
+    const xLo = xHi - 1;
+    const yTop = 56 + s * 2;
+    const yBot = yTop - 4;
+    g.clearBox(xLo, yTop, 50, xHi, PLATE - 3, 57);
+    g.box(xLo, yBot, 50, xHi, yTop - 1, 57, mat.timberDark);
+  }
+  g.box(48, FLOOR_2, 56, 49, 56, 57, mat.timberDark);
 
   // 4. Four-Facade Stepped Buttresses, Unobstructed Main Entrance Arch & Arrow-Slit Watch Windows
   const wfFront = wallFrame(g, 'front', PLAN_D);
@@ -750,15 +778,17 @@ export function build(id = entryId, ctx = {}) {
       axis: Object.freeze([0, 0, 1]),
       pivot: semaphorePivot,
       amplitude: 0.55,
-      periodSeconds: 3.6,
+      speed: 1.75,
     }),
     Object.freeze({
       node: 'beacon_brazier_shutter',
-      mode: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
       axis: Object.freeze([1, 0, 0]),
       pivot: shutterPivot,
       amplitude: 0.42,
-      periodSeconds: 4.8,
+      speed: 1.3,
+      cycleSeconds: 4.8,
     }),
   ]);
 
