@@ -524,18 +524,20 @@ test('WP-22S.1 Static import boundaries, lazy loading, exact export budget, and 
     'formatPackDisplayName',
     'formatPrimaryCapabilityBadge',
     'hasLiveExpressionAdapter',
+    'hasLiveWardrobeAdapter',
     'hasLiveWeatherAdapter',
     'isHiddenReplacement',
     'matchesCapabilityFilter',
   ]);
 
-  // Schema version bumped to 3; stale v1 & v2 payloads invalidated
-  assert.equal(PREVIEW_CAPABILITY_SCHEMA_VERSION, 3);
-  assert.equal(SHOWCASE_INDEX_SCHEMA_VERSION, 3);
-  assert.equal(CATALOG_INDEX_SCHEMA_VERSION, 3);
+  // Schema version bumped to 4 (WP-23AL live wardrobe); stale v1/v2/v3 payloads invalidated
+  assert.equal(PREVIEW_CAPABILITY_SCHEMA_VERSION, 4);
+  assert.equal(SHOWCASE_INDEX_SCHEMA_VERSION, 4);
+  assert.equal(CATALOG_INDEX_SCHEMA_VERSION, 4);
   assert.equal(isCatalogIndexCurrent({ v: 1, packs: [], entries: [], systems: [] }), false);
   assert.equal(isCatalogIndexCurrent({ v: 2, packs: [], entries: [], systems: [] }), false);
-  assert.equal(inspectCatalogIndexPayload({ v: 2, packs: [], entries: [], systems: [] }).reason, 'stale_schema');
+  assert.equal(isCatalogIndexCurrent({ v: 3, packs: [], entries: [], systems: [] }), false);
+  assert.equal(inspectCatalogIndexPayload({ v: 3, packs: [], entries: [], systems: [] }).reason, 'stale_schema');
   assert.equal(REPLACEMENT_SYSTEM_INFO.avatar_expression.liveAdapter, true);
   assert.ok(CAPABILITY_FILTER_OPTIONS.some((o) => o.id === 'expression' && o.mask === CAPABILITY_FLAGS.LIVE_EXPRESSION));
   assert.equal(formatPackDisplayName(FACE_PACK_ID), '种族面部表情');

@@ -647,10 +647,11 @@ test('Static boundaries: production consumers are wired, lazy imports preserved,
   assert.deepEqual(Object.keys(VIEW_SELECTORS).sort(), [...PREVIEW_VIEWS].sort());
 });
 
-test('WeatherPreview: buildWeatherPreview enforces supportsWeatherPreview across 42 live weather, 17 live expression, and 91 hidden entries', async () => {
+test('WeatherPreview: buildWeatherPreview enforces supportsWeatherPreview across 42 live weather, 17 live expression, 4 live wardrobe, and 87 hidden entries', async () => {
   const allSources = packSources();
   let liveWeatherCount = 0;
   let liveExpressionCount = 0;
+  let liveWardrobeCount = 0;
   let hiddenReplacementCount = 0;
   const sampleLive = new Map();
   let sampleExpression = null;
@@ -676,6 +677,14 @@ test('WeatherPreview: buildWeatherPreview enforces supportsWeatherPreview across
         assert.equal(supportsWeatherPreview(entry, rec.packId), false, `expression ${rec.packId}:${entry.id} is not weather`);
         if (!sampleExpression) sampleExpression = { packId: rec.packId, entry };
       }
+      if (cap.hasLiveWardrobe) {
+        liveWardrobeCount += 1;
+        assert.equal(cap.replacementSystem, 'wardrobe_ui', `${rec.packId}:${entry.id}`);
+        assert.equal(cap.hasLiveWeather, false, `${rec.packId}:${entry.id}`);
+        assert.equal(cap.hasLiveExpression, false, `${rec.packId}:${entry.id}`);
+        assert.equal(cap.hiddenByDefault, false, `${rec.packId}:${entry.id}`);
+        assert.equal(supportsWeatherPreview(entry, rec.packId), false, `wardrobe ${rec.packId}:${entry.id} is not weather`);
+      }
       if (cap.hiddenByDefault) {
         hiddenReplacementCount += 1;
         assert.equal(supportsWeatherPreview(entry, rec.packId), false, `hidden stub ${rec.packId}:${entry.id}`);
@@ -686,8 +695,9 @@ test('WeatherPreview: buildWeatherPreview enforces supportsWeatherPreview across
 
   assert.equal(liveWeatherCount, 42, `expected 42 real live weather entries, got ${liveWeatherCount}`);
   assert.equal(liveExpressionCount, 17, `expected 17 real live expression entries, got ${liveExpressionCount}`);
-  assert.equal(hiddenReplacementCount, 91, `expected 91 real hidden replacement entries, got ${hiddenReplacementCount}`);
-  assert.equal(liveWeatherCount + liveExpressionCount, 59);
+  assert.equal(liveWardrobeCount, 4, `expected 4 real live wardrobe entries, got ${liveWardrobeCount}`);
+  assert.equal(hiddenReplacementCount, 87, `expected 87 real hidden replacement entries, got ${hiddenReplacementCount}`);
+  assert.equal(liveWeatherCount + liveExpressionCount + liveWardrobeCount, 63);
   assert.ok(sampleLive.has('c1_curtain'));
   assert.ok(sampleLive.has('water_flow'));
   assert.ok(sampleLive.has('cascade_mist'));

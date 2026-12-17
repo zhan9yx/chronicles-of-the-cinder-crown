@@ -295,9 +295,9 @@ test('repository static scan matches exact p3b/p4s2/p5b (285) and laXX (393) cou
 });
 
 test('showcase index encodes/decodes nonStandard backward-compatibly and marks real pack overrides', async () => {
-  assert.equal(PREVIEW_CAPABILITY_SCHEMA_VERSION, 3);
-  assert.equal(SHOWCASE_INDEX_SCHEMA_VERSION, 3);
-  assert.equal(CATALOG_INDEX_SCHEMA_VERSION, 3);
+  assert.equal(PREVIEW_CAPABILITY_SCHEMA_VERSION, 4);
+  assert.equal(SHOWCASE_INDEX_SCHEMA_VERSION, 4);
+  assert.equal(CATALOG_INDEX_SCHEMA_VERSION, 4);
 
   const cleanPacks = [
     {
