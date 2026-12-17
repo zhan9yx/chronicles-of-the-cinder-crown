@@ -5,10 +5,10 @@
  * (stone porch steps, carved arch lintel, overhanging rain canopy, twin brass wall
  * sconces), patterned marble lobby floor, walnut-and-brass reception desk with key
  * pigeonholes, luggage storage cubbies, and a clear 3.6m x 3.2m pass-through portal
- * to the -Z courtyard. Builds 3 true resolution LODs (0.1m / 0.2m / 0.4m).
+ * to the -Z courtyard. Builds 3 true resolution LODs (0.10m / 0.20m / 0.25m).
  */
 
-import { grid, paint, strand } from '../../../core/VoxelV3SurfaceCraft.js';
+import { grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
 
 const MODULE_ID = 'cx_courtyard_hotel_lobby';
@@ -38,294 +38,376 @@ const COMPLEX_META = Object.freeze({
   walkSurfaces: Object.freeze(['lobby_marble_floor']),
 });
 
+const LOD_VOXEL_SIZE_M = Object.freeze([0.1, 0.2, 0.25]);
+const ROUND_EPS = 1e-9;
+
 function createMapper(g, vs) {
-  const gx = (mx) => Math.max(0, Math.min(g.dimX - 1, Math.round((mx + 4.0) / vs)));
-  const gy = (my) => Math.max(0, Math.min(g.dimY - 1, Math.round(my / vs)));
-  const gz = (mz) => Math.max(0, Math.min(g.dimZ - 1, Math.round((mz + 4.0) / vs)));
+  const toX = (mx) => Math.max(0, Math.min(g.dimX, Math.round((mx + 4.0) / vs + ROUND_EPS)));
+  const toY = (my) => Math.max(0, Math.min(g.dimY, Math.round(my / vs + ROUND_EPS)));
+  const toZ = (mz) => Math.max(0, Math.min(g.dimZ, Math.round((mz + 4.0) / vs + ROUND_EPS)));
 
   const boxM = (x0, y0, z0, x1, y1, z1, col, mat = 1) => {
-    g.box(gx(x0), gy(y0), gz(z0), gx(x1), gy(y1), gz(z1), col, mat);
+    const ix0 = toX(Math.min(x0, x1));
+    const ix1 = toX(Math.max(x0, x1)) - 1;
+    const iy0 = toY(Math.min(y0, y1));
+    const iy1 = toY(Math.max(y0, y1)) - 1;
+    const iz0 = toZ(Math.min(z0, z1));
+    const iz1 = toZ(Math.max(z0, z1)) - 1;
+    if (ix1 < ix0 || iy1 < iy0 || iz1 < iz0) return;
+    g.box(ix0, iy0, iz0, ix1, iy1, iz1, col, mat);
   };
   const clearM = (x0, y0, z0, x1, y1, z1) => {
-    g.clearBox(gx(x0), gy(y0), gz(z0), gx(x1), gy(y1), gz(z1));
+    const ix0 = toX(Math.min(x0, x1));
+    const ix1 = toX(Math.max(x0, x1)) - 1;
+    const iy0 = toY(Math.min(y0, y1));
+    const iy1 = toY(Math.max(y0, y1)) - 1;
+    const iz0 = toZ(Math.min(z0, z1));
+    const iz1 = toZ(Math.max(z0, z1)) - 1;
+    if (ix1 < ix0 || iy1 < iy0 || iz1 < iz0) return;
+    g.clearBox(ix0, iy0, iz0, ix1, iy1, iz1);
   };
   const setM = (mx, my, mz, col, mat = 1) => {
-    g.set(gx(mx), gy(my), gz(mz), col, mat);
+    const ix = Math.max(0, Math.min(g.dimX - 1, Math.floor((mx + 4.0) / vs + ROUND_EPS)));
+    const iy = Math.max(0, Math.min(g.dimY - 1, Math.floor(my / vs + ROUND_EPS)));
+    const iz = Math.max(0, Math.min(g.dimZ - 1, Math.floor((mz + 4.0) / vs + ROUND_EPS)));
+    g.set(ix, iy, iz, col, mat);
   };
-  const strandM = (pts, col, rM = 0, mat = 1) => {
-    const mapped = pts.map(([mx, my, mz]) => [gx(mx), gy(my), gz(mz)]);
-    const r = rM > 0 ? Math.max(0.5, rM / vs) : 0;
-    strand(g, mapped, col, r, mat);
-  };
-  return { gx, gy, gz, boxM, clearM, setM, strandM };
+  return { toX, toY, toZ, boxM, clearM, setM };
 }
 
-function buildFloorAndSteps(g, m, vs, lod) {
-  const plinthStone = paint('ashlar', 0x7c7870);
-  const darkGranite = paint('ashlar', 0x595652);
-  const ivoryMarble = paint('glaze', 0xede7da);
-  const warmMarble = paint('glaze', 0xd8c5a0);
-  const emeraldMarble = paint('glaze', 0x2d5e48);
-  const burgundyMarble = paint('glaze', 0x7d322c);
+function makePalette(lod) {
+  if (lod === 2) {
+    return {
+      plinthStone: 0x7c7870,
+      darkGranite: 0x595652,
+      ivoryMarble: 0xede7da,
+      warmMarble: 0xd8c5a0,
+      emeraldMarble: 0x2d5e48,
+      burgundyMarble: 0x7d322c,
+      stone: 0x999184,
+      facadeStone: 0x9e9588,
+      darkStone: 0x736d64,
+      carvedStone: 0xb8ae9c,
+      plaster: 0xe2d6c0,
+      interiorWall: 0xebe2d0,
+      walnut: 0x56331e,
+      darkWalnut: 0x3e2313,
+      brass: 0xd1a042,
+      brightBrass: 0xf0cf72,
+      roofTile: 0x8f3828,
+      counterMarble: 0xf0ebe0,
+      velvetGreen: 0x2a5c42,
+      leatherBrown: 0x6b3d22,
+      leatherTan: 0x8f5932,
+      foliage: 0x367534,
+      warmLantern: 0xf5d478,
+    };
+  }
+  return {
+    plinthStone: paint('ashlar', 0x7c7870),
+    darkGranite: paint('ashlar', 0x595652),
+    ivoryMarble: paint('glaze', 0xede7da),
+    warmMarble: paint('glaze', 0xd8c5a0),
+    emeraldMarble: paint('glaze', 0x2d5e48),
+    burgundyMarble: paint('glaze', 0x7d322c),
+    stone: paint('ashlar', 0x999184),
+    facadeStone: paint('ashlar', 0x9e9588),
+    darkStone: paint('ashlar', 0x736d64),
+    carvedStone: paint('ashlar', 0xb8ae9c),
+    plaster: paint('plaster', 0xe2d6c0),
+    interiorWall: paint('plaster', 0xebe2d0),
+    walnut: paint('timber', 0x56331e),
+    darkWalnut: paint('timber', 0x3e2313),
+    brass: paint('metal', 0xd1a042),
+    brightBrass: 0xf0cf72,
+    roofTile: paint('tile', 0x8f3828),
+    counterMarble: paint('glaze', 0xf0ebe0),
+    velvetGreen: paint('silk', 0x2a5c42),
+    leatherBrown: paint('fur', 0x6b3d22),
+    leatherTan: paint('fur', 0x8f5932),
+    foliage: paint('fur', 0x367534),
+    warmLantern: 0xf5d478,
+  };
+}
 
-  // Solid grounded stone foundation slab across full 8m x 8m footprint (gy = 0, bufMinY = 0)
-  m.boxM(-4.0, 0.0, -4.0, 4.0, 0.2, 4.0, plinthStone, 1);
+function sampleBrush(brush, x, y, z) {
+  return typeof brush === 'function' ? brush(x, y, z) : brush;
+}
 
-  // Exterior +Z porch entrance steps & granite threshold trim
-  m.boxM(-2.5, 0.0, 3.3, 2.5, 0.1, 4.0, darkGranite, 1);
-  m.boxM(-2.2, 0.1, 3.2, 2.2, 0.2, 3.7, plinthStone, 1);
-  // North -Z courtyard link threshold
-  m.boxM(-2.2, 0.0, -4.0, 2.2, 0.2, -3.3, darkGranite, 1);
+function buildFloorAndSteps(g, m, pal, vs, lod, floorTopM) {
+  // Solid grounded stone foundation slab across full 8m x 8m footprint (top = 0.20 / 0.20 / 0.25m)
+  m.boxM(-4.0, 0.0, -4.0, 4.0, floorTopM, 4.0, pal.plinthStone, 1);
 
-  // Interior patterned marble lobby floor at Y = 0.2m
-  const yFloor = m.gy(0.2);
-  const xStart = m.gx(-3.4);
-  const xEnd = m.gx(3.4);
-  const zStart = m.gz(-3.4);
-  const zEnd = m.gz(3.4);
+  if (lod === 2) {
+    // Clean flat-banded LOD2 marble floor & flush thresholds for greedy meshing
+    m.boxM(-3.5, 0.0, -3.5, 3.5, floorTopM, 3.5, pal.emeraldMarble, 'glazed_ceramic');
+    m.boxM(-3.0, 0.0, -3.0, 3.0, floorTopM, 3.0, pal.ivoryMarble, 'glazed_ceramic');
+    m.boxM(-1.0, 0.0, -1.0, 1.0, floorTopM, 1.0, pal.burgundyMarble, 'glazed_ceramic');
+    m.boxM(-2.5, 0.0, 3.25, 2.5, floorTopM, 4.0, pal.darkGranite, 1);
+    m.boxM(-2.25, 0.0, -4.0, 2.25, floorTopM, -3.25, pal.darkGranite, 1);
+    return;
+  }
+
+  // Interior patterned marble lobby floor painted on the top floor voxel layer
+  const yFloor = Math.max(0, m.toY(floorTopM) - 1);
+  const xStart = m.toX(-3.5);
+  const xEnd = m.toX(3.5) - 1;
+  const zStart = m.toZ(-3.4);
+  const zEnd = m.toZ(3.3) - 1;
   for (let z = zStart; z <= zEnd; z += 1) {
-    const mz = z * vs - 4.0;
+    const mz = (z + 0.5) * vs - 4.0;
     for (let x = xStart; x <= xEnd; x += 1) {
-      const mx = x * vs - 4.0;
+      const mx = (x + 0.5) * vs - 4.0;
       const absX = Math.abs(mx);
       const absZ = Math.abs(mz);
       const rad = Math.hypot(mx, mz);
-      let col;
+      let brush;
       if (absX > 3.0 || absZ > 3.0) {
-        col = emeraldMarble(x, yFloor, z);
+        brush = pal.emeraldMarble;
       } else if (rad < 1.15) {
-        // Central compass medallion inlay
-        if (rad < 0.38) col = burgundyMarble(x, yFloor, z);
-        else if (rad < 0.78) col = (Math.abs(absX - absZ) < 0.22 || absX < 0.18 || absZ < 0.18) ? warmMarble(x, yFloor, z) : ivoryMarble(x, yFloor, z);
-        else col = emeraldMarble(x, yFloor, z);
+        if (rad < 0.38) brush = pal.burgundyMarble;
+        else if (rad < 0.78) brush = (Math.abs(absX - absZ) < 0.22 || absX < 0.18 || absZ < 0.18) ? pal.warmMarble : pal.ivoryMarble;
+        else brush = pal.emeraldMarble;
       } else {
-        // Diagonal diamond marble tile pattern
         const u = Math.floor((mx + mz) / 0.8);
         const v = Math.floor((mx - mz) / 0.8);
-        col = ((u + v) & 1) === 0 ? ivoryMarble(x, yFloor, z) : warmMarble(x, yFloor, z);
+        brush = ((u + v) & 1) === 0 ? pal.ivoryMarble : pal.warmMarble;
       }
-      g.set(x, yFloor, z, col, 'glazed_ceramic');
+      g.set(x, yFloor, z, sampleBrush(brush, x, yFloor, z), 'glazed_ceramic');
     }
   }
 
+  // Flush granite thresholds at both +Z street and -Z courtyard portals
+  m.boxM(-2.4, floorTopM - vs, 3.2, 2.4, floorTopM, 4.0, pal.darkGranite, 1);
+  m.boxM(-2.2, floorTopM - vs, -4.0, 2.2, floorTopM, -3.2, pal.darkGranite, 1);
+
   // Subtle brass inlay border strip framing the marble floor (LOD0/LOD1)
-  if (lod <= 1) {
-    m.boxM(-2.9, 0.2, -2.9, 2.9, 0.2, -2.9, 0xd4a442, 'hammered_brass');
-    m.boxM(-2.9, 0.2, 2.9, 2.9, 0.2, 2.9, 0xd4a442, 'hammered_brass');
-    m.boxM(-2.9, 0.2, -2.9, -2.9, 0.2, 2.9, 0xd4a442, 'hammered_brass');
-    m.boxM(2.9, 0.2, -2.9, 2.9, 0.2, 2.9, 0xd4a442, 'hammered_brass');
-  }
+  const stripBot = floorTopM - vs;
+  m.boxM(-2.9, stripBot, -2.9, 2.9, floorTopM, -2.9 + vs, 0xd4a442, 'hammered_brass');
+  m.boxM(-2.9, stripBot, 2.9 - vs, 2.9, floorTopM, 2.9, 0xd4a442, 'hammered_brass');
+  m.boxM(-2.9, stripBot, -2.9, -2.9 + vs, floorTopM, 2.9, 0xd4a442, 'hammered_brass');
+  m.boxM(2.9 - vs, stripBot, -2.9, 2.9, floorTopM, 2.9, 0xd4a442, 'hammered_brass');
 }
 
-function buildWallsCeilingAndPortals(g, m, vs, lod) {
-  const stone = paint('ashlar', 0x999184);
-  const darkStone = paint('ashlar', 0x736d64);
-  const plaster = paint('plaster', 0xe2d6c0);
-  const interiorWall = paint('plaster', 0xebe2d0);
-  const walnut = paint('timber', 0x56331e);
-  const darkWalnut = paint('timber', 0x3e2313);
-  const brass = paint('metal', 0xd1a042);
+function buildWallsCeilingAndPortals(g, m, pal, vs, lod, floorTopM, doorHalfW, portalTopM) {
+  const ceilTopM = 4.0;
+  const ceilSlabBot = lod === 2 ? 3.5 : 3.7;
+  const ceilPlaneBot = lod === 2 ? 3.5 : 3.6;
 
   // Side structural walls (West X=-4.0..-3.5, East X=3.5..4.0)
-  for (const [x0, x1, innerX] of [[-4.0, -3.5, -3.5], [3.5, 4.0, 3.5]]) {
-    m.boxM(x0, 0.2, -4.0, x1, 1.0, 4.0, darkStone, 1);
-    m.boxM(x0, 1.0, -4.0, x1, 3.6, 4.0, plaster, 1);
-    m.boxM(x0, 3.6, -4.0, x1, 4.0, 4.0, stone, 1);
-    // Interior walnut wainscoting & warm cream upper wall
-    m.boxM(innerX, 0.2, -3.5, innerX, 1.2, 3.5, walnut, 1);
-    m.boxM(innerX, 1.2, -3.5, innerX, 3.5, 3.5, interiorWall, 1);
+  for (const [x0, x1, inner0, inner1] of [[-4.0, -3.5, -3.5, -3.4], [3.5, 4.0, 3.4, 3.5]]) {
+    m.boxM(x0, floorTopM, -4.0, x1, 1.0, 4.0, pal.darkStone, 1);
+    m.boxM(x0, 1.0, -4.0, x1, 3.6, 4.0, pal.plaster, 1);
+    m.boxM(x0, 3.6, -4.0, x1, ceilTopM, 4.0, pal.stone, 1);
+    if (lod <= 1) {
+      const ix0 = x0 < 0 ? -3.5 - vs : 3.5;
+      const ix1 = x0 < 0 ? -3.5 : 3.5 + vs;
+      m.boxM(ix0, floorTopM, -3.4, ix1, 1.2, 3.3, pal.walnut, 1);
+      m.boxM(ix0, 1.2, -3.4, ix1, 3.5, 3.3, pal.interiorWall, 1);
+    } else {
+      m.boxM(inner0, floorTopM, -3.5, inner1, 1.0, 3.25, pal.walnut, 1);
+    }
   }
 
-  // South (+Z) street facade wall (Z = 3.3..3.8)
-  m.boxM(-4.0, 0.2, 3.3, 4.0, 1.0, 3.8, darkStone, 1);
-  m.boxM(-4.0, 1.0, 3.3, 4.0, 3.6, 3.8, plaster, 1);
-  m.boxM(-4.0, 3.6, 3.3, 4.0, 4.0, 3.9, stone, 1);
+  // South (+Z) street facade wall
+  const sWallIn = lod === 2 ? 3.25 : 3.3;
+  const sWallOut = lod === 2 ? 3.75 : 3.8;
+  m.boxM(-4.0, floorTopM, sWallIn, 4.0, 1.0, sWallOut, pal.darkStone, 1);
+  m.boxM(-4.0, 1.0, sWallIn, 4.0, ceilSlabBot, sWallOut, pal.plaster, 1);
+  m.boxM(-4.0, ceilSlabBot, sWallIn, 4.0, ceilTopM, lod === 2 ? 4.0 : 3.9, pal.stone, 1);
 
-  // North (-Z) courtyard wall (Z = -4.0..-3.4)
-  m.boxM(-4.0, 0.2, -4.0, 4.0, 1.0, -3.4, darkStone, 1);
-  m.boxM(-4.0, 1.0, -4.0, 4.0, 3.6, -3.4, plaster, 1);
-  m.boxM(-4.0, 3.6, -4.0, 4.0, 4.0, -3.4, stone, 1);
+  // North (-Z) courtyard wall
+  const nWallIn = lod === 2 ? -3.25 : -3.4;
+  m.boxM(-4.0, floorTopM, -4.0, 4.0, 1.0, nWallIn, pal.darkStone, 1);
+  m.boxM(-4.0, 1.0, -4.0, 4.0, ceilSlabBot, nWallIn, pal.plaster, 1);
+  m.boxM(-4.0, ceilSlabBot, -4.0, 4.0, ceilTopM, nWallIn, pal.stone, 1);
 
-  // Full roof / ceiling slab (Y = 3.7..4.0) so height reaches exactly 4.0m
-  m.boxM(-4.0, 3.7, -4.0, 4.0, 4.0, 4.0, stone, 1);
-  // Recessed interior coffered ceiling plane at Y = 3.6
-  m.boxM(-3.4, 3.6, -3.3, 3.4, 3.7, 3.2, interiorWall, 1);
+  // Full roof / ceiling slab so height reaches exactly 4.0m
+  m.boxM(-4.0, ceilSlabBot, -4.0, 4.0, ceilTopM, 4.0, pal.stone, 1);
+  if (lod <= 1) {
+    m.boxM(-3.5, ceilPlaneBot, -3.4, 3.5, ceilSlabBot, 3.3, pal.interiorWall, 1);
+  }
 
   // Heavy walnut ceiling cross-beams spanning East-West
   for (const bz of [-2.4, -0.8, 0.8, 2.4]) {
-    m.boxM(-3.5, 3.4, bz - 0.15, 3.5, 3.7, bz + 0.15, darkWalnut, 1);
+    m.boxM(-3.5, lod === 2 ? 3.25 : 3.4, bz - 0.15, 3.5, ceilSlabBot, bz + 0.15, pal.darkWalnut, 1);
   }
-  // Central brass ceiling chandelier fixture (Y = 3.1..3.6)
-  m.boxM(-0.1, 3.2, -0.1, 0.1, 3.6, 0.1, brass, 'hammered_brass');
-  m.boxM(-0.5, 3.1, -0.5, 0.5, 3.2, 0.5, brass, 'hammered_brass');
+
+  // Central brass ceiling chandelier fixture
+  m.boxM(-0.12, 3.2, -0.12, 0.12, ceilPlaneBot, 0.12, pal.brass, 'hammered_brass');
+  m.boxM(-0.5, lod === 2 ? 3.0 : 3.1, -0.5, 0.5, 3.25, 0.5, pal.brass, 'hammered_brass');
   if (lod === 0) {
     for (const [lx, lz] of [[-0.5, 0], [0.5, 0], [0, -0.5], [0, 0.5]]) {
-      m.boxM(lx - 0.05, 3.2, lz - 0.05, lx + 0.05, 3.3, lz + 0.05, 0xf5d67a, 'hammered_brass');
+      m.boxM(lx - 0.05, 3.25, lz - 0.05, lx + 0.05, 3.35, lz + 0.05, 0xf5d67a, 'hammered_brass');
     }
   }
 
-  // Clear BOTH pass-through portals cleanly (3.6m wide x 3.0m clear above 0.2m floor -> Y = 0.2..3.2)
-  m.clearM(-1.8, 0.3, 3.1, 1.8, 3.2, 4.0);
-  m.clearM(-1.8, 0.3, -4.0, 1.8, 3.2, -3.2);
-
-  // Carved arch spandrel corners on both portals (subtle arched crown without obstructing portal center)
+  // Interior walnut trim & flush continuous doorway jamb reveals (outside |x| >= doorHalfW)
+  const trimW = lod === 2 ? 0.25 : 0.2;
+  const sRevealIn = lod === 2 ? 3.25 : 3.2;
+  const nRevealIn = lod === 2 ? -3.25 : -3.2;
   for (const side of [-1, 1]) {
-    m.boxM(side * 1.4, 2.9, 3.3, side * 1.8, 3.2, 3.8, stone, 1);
-    m.boxM(side * 1.4, 2.9, -4.0, side * 1.8, 3.2, -3.4, stone, 1);
+    const jx0 = side < 0 ? -doorHalfW - trimW : doorHalfW;
+    const jx1 = side < 0 ? -doorHalfW : doorHalfW + trimW;
+    // Continuous flush +Z jamb through full wall + exterior pilaster depth (z = sRevealIn..4.0)
+    m.boxM(jx0, floorTopM, sRevealIn, jx1, portalTopM, 4.0, pal.walnut, 1);
+    // Continuous flush -Z jamb through full north wall depth (z = -4.0..nRevealIn)
+    m.boxM(jx0, floorTopM, -4.0, jx1, portalTopM, nRevealIn, pal.walnut, 1);
   }
+  m.boxM(-doorHalfW - trimW, portalTopM, sRevealIn, doorHalfW + trimW, portalTopM + 0.2, sWallIn + 0.1, pal.walnut, 1);
+  m.boxM(-doorHalfW - trimW, portalTopM, nWallIn - 0.1, doorHalfW + trimW, portalTopM + 0.2, nRevealIn, pal.walnut, 1);
 
-  // Interior walnut trim framing both portals
-  for (const side of [-1, 1]) {
-    m.boxM(side * 1.8, 0.2, 3.2, side * 2.0, 3.3, 3.4, walnut, 1);
-    m.boxM(side * 1.8, 0.2, -3.5, side * 2.0, 3.3, -3.3, walnut, 1);
+  // Carved arch spandrel corners on both portals (above 2.9m so walking clearance stays uniform)
+  if (lod <= 1) {
+    for (const side of [-1, 1]) {
+      m.boxM(side * 1.4, 2.9, sWallIn, side * doorHalfW, portalTopM, sWallOut, pal.stone, 1);
+      m.boxM(side * 1.4, 2.9, -4.0, side * doorHalfW, portalTopM, nWallIn, pal.stone, 1);
+    }
   }
-  m.boxM(-2.0, 3.2, 3.2, 2.0, 3.4, 3.4, walnut, 1);
-  m.boxM(-2.0, 3.2, -3.5, 2.0, 3.4, -3.3, walnut, 1);
 }
 
-function buildSouthStreetFacade(g, m, lod) {
-  const stone = paint('ashlar', 0x9e9588);
-  const carvedStone = paint('ashlar', 0xb8ae9c);
-  const roofTile = paint('tile', 0x8f3828);
-  const walnut = paint('timber', 0x56331e);
-  const brass = paint('metal', 0xd1a042);
-  const warmLantern = 0xf5d478;
-
-  // Fluted stone pilasters flanking the +Z main entrance (X = +/- 1.8..2.3, Z = 3.7..3.9)
+function buildSouthStreetFacade(g, m, pal, lod, floorTopM, doorHalfW, portalTopM) {
+  const pilasterW = 0.5;
+  const sOut = lod === 2 ? 3.75 : 3.7;
+  // Fluted stone pilasters flanking the +Z main entrance (strictly outside |x| >= doorHalfW)
   for (const side of [-1, 1]) {
-    const x0 = side < 0 ? -2.3 : 1.8;
-    const x1 = side < 0 ? -1.8 : 2.3;
-    m.boxM(x0, 0.2, 3.7, x1, 3.3, 3.9, stone, 1);
-    // Pilaster base plinth & carved capital
-    m.boxM(x0 - 0.1, 0.2, 3.7, x1 + 0.1, 0.6, 4.0, carvedStone, 1);
-    m.boxM(x0 - 0.1, 3.1, 3.7, x1 + 0.1, 3.4, 4.0, carvedStone, 1);
+    const x0 = side < 0 ? -doorHalfW - pilasterW : doorHalfW;
+    const x1 = side < 0 ? -doorHalfW : doorHalfW + pilasterW;
+    m.boxM(x0, floorTopM, sOut, x1, portalTopM, 4.0, pal.facadeStone, 1);
+    // Flare plinth & capital only outward so the inner doorway jamb stays completely flush
+    const px0 = side < 0 ? x0 - 0.1 : x0;
+    const px1 = side < 0 ? x1 : x1 + 0.1;
+    m.boxM(px0, floorTopM, sOut, px1, 0.6, 4.0, pal.carvedStone, 1);
+    m.boxM(px0, 3.0, sOut, px1, portalTopM + 0.1, 4.0, pal.carvedStone, 1);
   }
 
   // Carved arch lintel frieze & brass hotel crest keystone above main entrance
-  m.boxM(-2.4, 3.2, 3.7, 2.4, 3.6, 3.9, carvedStone, 1);
-  m.boxM(-0.4, 3.2, 3.8, 0.4, 3.7, 4.0, brass, 'hammered_brass');
+  m.boxM(-2.4, portalTopM, sOut, 2.4, 3.6, 4.0, pal.carvedStone, 1);
+  m.boxM(-0.4, portalTopM, lod === 2 ? 3.75 : 3.8, 0.4, 3.7, 4.0, pal.brass, 'hammered_brass');
 
-  // Overhanging terracotta-tile rain canopy (X = -2.8..2.8, Y = 3.4..3.9, Z = 3.7..4.0)
-  m.boxM(-2.8, 3.4, 3.7, 2.8, 3.5, 4.0, walnut, 1);
-  m.boxM(-2.8, 3.6, 3.8, 2.8, 3.8, 4.0, roofTile, 'glazed_ceramic');
-  m.boxM(-2.7, 3.8, 3.7, 2.7, 3.9, 3.9, roofTile, 'glazed_ceramic');
-  // Four carved walnut corbel brackets supporting the rain canopy
-  for (const bx of [-2.4, -1.5, 1.5, 2.4]) {
-    m.boxM(bx - 0.1, 3.1, 3.7, bx + 0.1, 3.4, 3.9, walnut, 1);
+  // Overhanging terracotta-tile rain canopy
+  m.boxM(-2.8, 3.4, sOut, 2.8, 3.55, 4.0, pal.walnut, 1);
+  m.boxM(-2.8, 3.55, lod === 2 ? 3.75 : 3.8, 2.8, 3.8, 4.0, pal.roofTile, 'glazed_ceramic');
+  m.boxM(-2.7, 3.8, sOut, 2.7, 4.0, 4.0, pal.roofTile, 'glazed_ceramic');
+  if (lod <= 1) {
+    for (const bx of [-2.4, 2.4]) {
+      m.boxM(bx - 0.1, 3.1, sOut, bx + 0.1, 3.4, 4.0, pal.walnut, 1);
+    }
   }
 
-  // Twin brass wall sconces flanking the main entrance (X = +/- 2.7, Y = 1.9..2.6, Z = 3.8..4.0)
+  // Twin brass wall sconces flanking the main entrance
   for (const side of [-1, 1]) {
-    const sx = side * 2.7;
-    m.boxM(sx - 0.1, 2.0, 3.8, sx + 0.1, 2.5, 3.9, brass, 'hammered_brass');
-    m.boxM(sx - 0.15, 2.2, 3.9, sx + 0.15, 2.5, 4.0, warmLantern, 'hammered_brass');
-    m.boxM(sx - 0.18, 2.5, 3.85, sx + 0.18, 2.6, 4.0, brass, 'hammered_brass');
+    const sx = side * 2.75;
+    m.boxM(sx - 0.12, 2.0, 3.75, sx + 0.12, 2.5, 4.0, pal.brass, 'hammered_brass');
+    if (lod <= 1) {
+      m.boxM(sx - 0.15, 2.2, 3.85, sx + 0.15, 2.5, 4.0, pal.warmLantern, 'hammered_brass');
+      m.boxM(sx - 0.18, 2.5, 3.8, sx + 0.18, 2.6, 4.0, pal.brass, 'hammered_brass');
+    }
   }
 
-  // Recessed side facade shuttered window bays (X = +/- 3.1, Y = 1.2..2.6, Z = 3.5..3.8)
+  // Recessed side facade shuttered window bays (LOD0/LOD1)
   if (lod <= 1) {
     for (const side of [-1, 1]) {
       const wx = side * 3.1;
-      m.boxM(wx - 0.35, 1.2, 3.7, wx + 0.35, 2.6, 3.8, walnut, 1);
-      m.boxM(wx - 0.25, 1.3, 3.6, wx + 0.25, 2.5, 3.7, 0x3b4d5e, 'glazed_ceramic');
-      m.boxM(wx - 0.4, 1.1, 3.7, wx + 0.4, 1.2, 3.9, carvedStone, 1);
-      m.boxM(wx - 0.4, 2.6, 3.7, wx + 0.4, 2.7, 3.9, carvedStone, 1);
+      m.boxM(wx - 0.35, 1.2, 3.7, wx + 0.35, 2.6, 3.85, pal.walnut, 1);
+      m.boxM(wx - 0.25, 1.3, 3.6, wx + 0.25, 2.5, 3.75, 0x3b4d5e, 'glazed_ceramic');
+      m.boxM(wx - 0.4, 1.1, 3.7, wx + 0.4, 1.2, 3.9, pal.carvedStone, 1);
+      m.boxM(wx - 0.4, 2.6, 3.7, wx + 0.4, 2.7, 3.9, pal.carvedStone, 1);
     }
   }
 }
 
-function buildInteriorLobbyFurnishings(g, m, lod) {
-  const walnut = paint('timber', 0x54311c);
-  const darkWalnut = paint('timber', 0x3b2112);
-  const brass = paint('metal', 0xd4a444);
-  const brightBrass = 0xf0cf72;
-  const counterMarble = paint('glaze', 0xf0ebe0);
-  const velvetGreen = paint('silk', 0x2a5c42);
-  const leatherBrown = paint('fur', 0x6b3d22);
-  const leatherTan = paint('fur', 0x8f5932);
-  const foliage = paint('fur', 0x367534);
-
-  // 1. WEST SIDE: Walnut & Brass Reception Desk (X = -3.4..-2.1, Z = -1.8..1.8, Y = 0.2..1.3)
-  m.boxM(-2.5, 0.2, -1.8, -2.1, 1.1, 1.8, walnut, 1);
-  m.boxM(-3.4, 0.2, -1.8, -2.1, 1.1, -1.4, walnut, 1);
-  m.boxM(-3.4, 0.2, 1.4, -2.1, 1.1, 1.8, walnut, 1);
-  // Polished marble counter top (Y = 1.1..1.2)
-  m.boxM(-2.6, 1.1, -1.9, -2.0, 1.2, 1.9, counterMarble, 'glazed_ceramic');
-  m.boxM(-3.4, 1.1, -1.9, -2.0, 1.2, -1.3, counterMarble, 'glazed_ceramic');
-  m.boxM(-3.4, 1.1, 1.3, -2.0, 1.2, 1.9, counterMarble, 'glazed_ceramic');
+function buildInteriorLobbyFurnishings(g, m, pal, lod, floorTopM) {
+  // 1. WEST SIDE: Walnut & Brass Reception Desk (counter depth 0.5m)
+  m.boxM(-2.45, floorTopM, -1.8, -2.05, 1.1, 1.8, pal.walnut, 1);
+  m.boxM(-3.5, floorTopM, -1.8, -2.05, 1.1, -1.45, pal.walnut, 1);
+  m.boxM(-3.5, floorTopM, 1.45, -2.05, 1.1, 1.8, pal.walnut, 1);
+  // Polished marble counter top (0.5m deep across front & returns)
+  m.boxM(-2.5, 1.1, -1.9, -2.0, 1.25, 1.9, pal.counterMarble, 'glazed_ceramic');
+  m.boxM(-3.5, 1.1, -1.9, -2.0, 1.25, -1.4, pal.counterMarble, 'glazed_ceramic');
+  m.boxM(-3.5, 1.1, 1.4, -2.0, 1.25, 1.9, pal.counterMarble, 'glazed_ceramic');
   // Brass footrail along front of desk & brass desk-top gallery rail
-  m.boxM(-2.0, 0.3, -1.7, -1.9, 0.35, 1.7, brass, 'hammered_brass');
   if (lod <= 1) {
-    m.boxM(-2.1, 1.2, -1.7, -2.05, 1.35, -0.6, brass, 'hammered_brass');
-    m.boxM(-2.1, 1.2, 0.6, -2.05, 1.35, 1.7, brass, 'hammered_brass');
-    // Open guest ledger book (royal blue cover + cream pages) & brass desk bell
-    m.boxM(-2.4, 1.2, -0.3, -2.15, 1.28, 0.3, 0x264473, 1);
-    m.boxM(-2.35, 1.25, -0.25, -2.2, 1.3, 0.25, 0xf2ead6, 1);
-    m.boxM(-2.3, 1.2, 0.45, -2.2, 1.32, 0.55, brightBrass, 'hammered_brass');
+    m.boxM(-2.0, floorTopM, -1.7, -1.9, floorTopM + 0.15, 1.7, pal.brass, 'hammered_brass');
+    m.boxM(-2.1, 1.2, -1.7, -2.0, 1.4, -0.6, pal.brass, 'hammered_brass');
+    m.boxM(-2.1, 1.2, 0.6, -2.0, 1.4, 1.7, pal.brass, 'hammered_brass');
+    m.boxM(-2.4, 1.2, -0.3, -2.1, 1.3, 0.3, 0x264473, 1);
+    m.boxM(-2.35, 1.25, -0.25, -2.15, 1.35, 0.25, 0xf2ead6, 1);
+    m.boxM(-2.3, 1.2, 0.4, -2.15, 1.35, 0.55, pal.brightBrass, 'hammered_brass');
   }
 
-  // Room-key pigeonhole cabinet on West wall behind reception desk (X = -3.4..-3.2, Z = -1.5..1.5, Y = 1.5..2.8)
-  m.boxM(-3.4, 1.5, -1.5, -3.2, 2.8, 1.5, darkWalnut, 1);
+  // Room-key pigeonhole cabinet on West wall behind reception desk
+  m.boxM(-3.5, 1.5, -1.5, -3.25, 2.75, 1.5, pal.darkWalnut, 1);
   if (lod === 0) {
     for (let row = 0; row < 3; row += 1) {
       const ky = 1.7 + row * 0.35;
       for (let col = 0; col < 5; col += 1) {
         const kz = -1.2 + col * 0.6;
-        m.boxM(-3.25, ky, kz - 0.15, -3.2, ky + 0.2, kz + 0.15, 0x2b180e, 1);
-        m.setM(-3.2, ky + 0.05, kz, brightBrass, 'hammered_brass');
+        m.boxM(-3.3, ky, kz - 0.15, -3.2, ky + 0.2, kz + 0.15, 0x2b180e, 1);
+        m.setM(-3.25, ky + 0.05, kz, pal.brightBrass, 'hammered_brass');
       }
     }
   }
 
-  // 2. EAST SIDE: Walnut Luggage Storage Cubbies (X = 2.5..3.4, Z = -2.4..0.6, Y = 0.2..2.5)
-  m.boxM(2.5, 0.2, -2.4, 3.4, 2.5, 0.6, darkWalnut, 1);
-  // Carve 2 tiers x 3 columns of open luggage cubbies facing -X into the lobby
-  for (let tier = 0; tier < 2; tier += 1) {
-    const y0 = 0.4 + tier * 1.0;
-    const y1 = y0 + 0.8;
-    for (let bay = 0; bay < 3; bay += 1) {
-      const z0 = -2.2 + bay * 0.95;
-      const z1 = z0 + 0.75;
-      m.clearM(2.5, y0, z0, 3.2, y1, z1);
-      if (lod <= 1) {
-        m.boxM(2.5, y1 + 0.05, z0 + 0.25, 2.5, y1 + 0.12, z0 + 0.5, brightBrass, 'hammered_brass');
+  // 2. EAST SIDE: Walnut Luggage Storage Cubbies (X = 2.5..3.5, Z = -2.4..0.6)
+  m.boxM(2.5, floorTopM, -2.4, 3.5, 2.5, 0.6, pal.darkWalnut, 1);
+  if (lod <= 1) {
+    for (let tier = 0; tier < 2; tier += 1) {
+      const y0 = 0.4 + tier * 1.0;
+      const y1 = y0 + 0.8;
+      for (let bay = 0; bay < 3; bay += 1) {
+        const z0 = -2.2 + bay * 0.95;
+        const z1 = z0 + 0.75;
+        m.clearM(2.5, y0, z0, 3.2, y1, z1);
+        m.boxM(2.5, y1, z0 + 0.25, 2.6, y1 + 0.1, z0 + 0.5, pal.brightBrass, 'hammered_brass');
       }
     }
+    m.boxM(2.6, 0.4, -2.1, 3.1, 0.9, -1.55, pal.leatherBrown, 1);
+    m.boxM(2.6, 0.6, -2.1, 2.7, 0.7, -1.55, pal.brass, 'hammered_brass');
+    m.boxM(2.6, 1.4, -1.15, 3.1, 1.9, -0.6, pal.leatherTan, 1);
+    m.boxM(2.6, 0.4, -0.2, 3.1, 0.85, 0.35, 0xc29654, 1);
   }
-  // Stored leather steamer trunks & woven luggage basket inside cubbies
-  m.boxM(2.6, 0.4, -2.1, 3.1, 0.9, -1.55, leatherBrown, 1);
-  m.boxM(2.6, 0.6, -2.1, 2.65, 0.7, -1.55, brass, 'hammered_brass');
-  m.boxM(2.6, 1.4, -1.15, 3.1, 1.9, -0.6, leatherTan, 1);
-  m.boxM(2.6, 0.4, -0.2, 3.1, 0.85, 0.35, 0xc29654, 1);
 
-  // 3. EAST-SOUTH CORNER: Velvet-Cushioned Walnut Welcome Bench & Potted Fern (Z = 1.0..2.9)
-  m.boxM(2.5, 0.2, 1.0, 3.2, 0.6, 2.4, walnut, 1);
-  m.boxM(2.5, 0.6, 1.0, 3.2, 0.8, 2.4, velvetGreen, 1);
-  m.boxM(3.1, 0.6, 1.0, 3.3, 1.2, 2.4, walnut, 1);
+  // 3. EAST-SOUTH CORNER: Velvet-Cushioned Walnut Welcome Bench & Potted Fern
+  m.boxM(2.6, floorTopM, 1.0, 3.2, 0.6, 2.4, pal.walnut, 1);
+  m.boxM(2.6, 0.6, 1.0, 3.1, 0.8, 2.4, pal.velvetGreen, 1);
+  m.boxM(3.1, 0.6, 1.0, 3.4, 1.2, 2.4, pal.walnut, 1);
 
   // Glazed celadon ceramic planter with evergreen fern in front-east corner
-  m.boxM(2.6, 0.2, 2.6, 3.2, 0.8, 3.2, 0x4b7d6e, 'glazed_ceramic');
-  m.boxM(2.5, 0.8, 2.5, 3.3, 1.5, 3.3, foliage, 1);
+  m.boxM(2.7, floorTopM, 2.6, 3.25, 0.8, 3.15, 0x4b7d6e, 'glazed_ceramic');
+  m.boxM(2.6, 0.8, 2.5, 3.35, 1.5, 3.25, pal.foliage, 1);
 }
 
 function buildLobby(options = {}) {
-  const lod = Math.max(0, Math.min(2, Math.floor(Number(options.lodLevel ?? options.lod ?? 0) || 0)));
-  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.4;
+  const rawLod = Number(options?.lodLevel ?? options?.lod ?? 0);
+  const lod = Math.max(0, Math.min(2, Math.floor(Number.isFinite(rawLod) ? rawLod : 0)));
+  const vs = LOD_VOXEL_SIZE_M[lod];
   const dimX = Math.round(8.0 / vs);
   const dimY = Math.round(4.0 / vs);
   const dimZ = Math.round(8.0 / vs);
+  const floorTopM = lod === 2 ? 0.25 : 0.2;
+  const doorHalfW = lod === 2 ? 1.75 : 1.8;
+  const portalTopM = lod === 2 ? 3.25 : 3.2;
 
-  const g = grid(dimX, dimY, dimZ, Math.min(0.25, vs));
-  // Preserve true 0.4m voxel size for LOD2 (20x10x20 -> exact 8m x 4m x 8m)
-  g.voxelSizeMeters = vs;
-
+  const g = grid(dimX, dimY, dimZ, vs);
   const m = createMapper(g, vs);
-  buildFloorAndSteps(g, m, vs, lod);
-  buildWallsCeilingAndPortals(g, m, vs, lod);
-  buildSouthStreetFacade(g, m, lod);
-  buildInteriorLobbyFurnishings(g, m, lod);
+  const pal = makePalette(lod);
 
-  options.inspectGrid?.(g, `lod${lod}`);
+  buildFloorAndSteps(g, m, pal, vs, lod, floorTopM);
+  buildWallsCeilingAndPortals(g, m, pal, vs, lod, floorTopM, doorHalfW, portalTopM);
+  buildSouthStreetFacade(g, m, pal, lod, floorTopM, doorHalfW, portalTopM);
+  buildInteriorLobbyFurnishings(g, m, pal, lod, floorTopM);
+
+  // Final pass guaranteeing both pass-through portal openings are flush and unobstructed
+  const clearArchTop = lod <= 1 ? 2.9 : portalTopM;
+  m.clearM(-doorHalfW, floorTopM, 3.1, doorHalfW, clearArchTop, 4.0);
+  m.clearM(-doorHalfW, floorTopM, -4.0, doorHalfW, clearArchTop, -3.1);
+  if (lod <= 1) {
+    m.clearM(-1.4, 2.9, 3.1, 1.4, portalTopM, 4.0);
+    m.clearM(-1.4, 2.9, -4.0, 1.4, portalTopM, -3.1);
+  }
+
+  options?.inspectGrid?.(g, 'root');
   const handle = buildCraftAssetHandle(MODULE_ID, g, { lodLevel: 0 });
   handle.groundOffsetY = 0;
   handle.complexMeta = COMPLEX_META;

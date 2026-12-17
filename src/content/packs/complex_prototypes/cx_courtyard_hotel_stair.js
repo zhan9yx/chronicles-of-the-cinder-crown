@@ -6,7 +6,7 @@
  * with carved stone lintel and brass studs, lower tiled landing, double-return
  * stone-and-timber stair flights with brass nosing strips, mid-height resting landing,
  * forged iron balustrade with walnut handrails, and a true open vertical stairwell
- * shaft connecting across floors (+Y and -Y). Supports three true-scale LODs (0.1m, 0.2m, 0.4m).
+ * shaft connecting across floors (+Y and -Y). Supports three true-scale LODs (0.10m, 0.20m, 0.25m).
  */
 
 import { grid, paint, strand } from '../../../core/VoxelV3SurfaceCraft.js';
@@ -46,41 +46,41 @@ const COMPLEX_META = Object.freeze({
   walkSurfaces: Object.freeze(['lower_landing', 'mid_landing', 'stair_flights']),
 });
 
+const LOD_VOXEL_SIZE_M = Object.freeze([0.1, 0.2, 0.25]);
+const ROUND_EPS = 1e-9;
+
 function makeMeterHelpers(g, vs, dimX, dimY, dimZ) {
-  const halfX = dimX / 2;
-  const halfZ = dimZ / 2;
-  const toX = (xm) => Math.max(0, Math.min(dimX - 1, Math.round(halfX + xm / vs)));
-  const toY = (ym) => Math.max(0, Math.min(dimY - 1, Math.round(ym / vs)));
-  const toZ = (zm) => Math.max(0, Math.min(dimZ - 1, Math.round(halfZ + zm / vs)));
-  const toXMax = (xm) => Math.max(0, Math.min(dimX - 1, Math.round(halfX + xm / vs) - 1));
-  const toYMax = (ym) => Math.max(0, Math.min(dimY - 1, Math.round(ym / vs) - 1));
-  const toZMax = (zm) => Math.max(0, Math.min(dimZ - 1, Math.round(halfZ + zm / vs) - 1));
+  const toX = (xm) => Math.max(0, Math.min(dimX, Math.round((xm + 4.0) / vs + ROUND_EPS)));
+  const toY = (ym) => Math.max(0, Math.min(dimY, Math.round(ym / vs + ROUND_EPS)));
+  const toZ = (zm) => Math.max(0, Math.min(dimZ, Math.round((zm + 4.0) / vs + ROUND_EPS)));
 
   function boxM(x0, y0, z0, x1, y1, z1, col, mat = 1) {
-    const ax = toX(x0);
-    const bx = Math.max(ax, toXMax(x1));
-    const ay = toY(y0);
-    const by = Math.max(ay, toYMax(y1));
-    const az = toZ(z0);
-    const bz = Math.max(az, toZMax(z1));
+    const ax = toX(Math.min(x0, x1));
+    const bx = toX(Math.max(x0, x1)) - 1;
+    const ay = toY(Math.min(y0, y1));
+    const by = toY(Math.max(y0, y1)) - 1;
+    const az = toZ(Math.min(z0, z1));
+    const bz = toZ(Math.max(z0, z1)) - 1;
+    if (bx < ax || by < ay || bz < az) return;
     g.box(ax, ay, az, bx, by, bz, col, mat);
   }
 
   function clearM(x0, y0, z0, x1, y1, z1) {
-    const ax = toX(x0);
-    const bx = Math.max(ax, toXMax(x1));
-    const ay = toY(y0);
-    const by = Math.max(ay, toYMax(y1));
-    const az = toZ(z0);
-    const bz = Math.max(az, toZMax(z1));
+    const ax = toX(Math.min(x0, x1));
+    const bx = toX(Math.max(x0, x1)) - 1;
+    const ay = toY(Math.min(y0, y1));
+    const by = toY(Math.max(y0, y1)) - 1;
+    const az = toZ(Math.min(z0, z1));
+    const bz = toZ(Math.max(z0, z1)) - 1;
+    if (bx < ax || by < ay || bz < az) return;
     g.clearBox(ax, ay, az, bx, by, bz);
   }
 
   function strandM(ptsM, col, radiusM = 0, mat = 1) {
     const pts = ptsM.map(([xm, ym, zm]) => [
-      Math.max(0, Math.min(dimX - 1, Math.round(halfX + xm / vs))),
-      Math.max(0, Math.min(dimY - 1, Math.round(ym / vs))),
-      Math.max(0, Math.min(dimZ - 1, Math.round(halfZ + zm / vs))),
+      Math.max(0, Math.min(dimX - 1, Math.round((xm + 4.0) / vs + ROUND_EPS))),
+      Math.max(0, Math.min(dimY - 1, Math.round(ym / vs + ROUND_EPS))),
+      Math.max(0, Math.min(dimZ - 1, Math.round((zm + 4.0) / vs + ROUND_EPS))),
     ]);
     const rVox = radiusM > 0 ? Math.max(0, radiusM / vs) : 0;
     strand(g, pts, col, rVox, mat);
@@ -93,24 +93,24 @@ function buildCoreWallsAndPortal(m, pal, lod) {
   const { boxM, clearM } = m;
 
   if (lod === 2) {
-    // Low-poly LOD2 structural core shell (single draw, flat-shaded walls for high greedy compression)
-    boxM(-4.0, 0.0, -4.0, -3.6, 4.0, 4.0, 0xb8ad9b, 1);
-    boxM(3.6, 0.0, -4.0, 4.0, 4.0, 4.0, 0xb8ad9b, 1);
-    boxM(-4.0, 0.0, -4.0, 4.0, 4.0, -3.6, 0xb8ad9b, 1);
-    boxM(-4.0, 0.0, 3.6, 4.0, 4.0, 4.0, 0xb8ad9b, 1);
+    // Low-poly LOD2 structural core shell aligned to exact 0.25m voxels (32x16x32)
+    boxM(-4.0, 0.0, -4.0, -3.5, 4.0, 4.0, 0xb8ad9b, 1);
+    boxM(3.5, 0.0, -4.0, 4.0, 4.0, 4.0, 0xb8ad9b, 1);
+    boxM(-4.0, 0.0, -4.0, 4.0, 4.0, -3.5, 0xb8ad9b, 1);
+    boxM(-4.0, 0.0, 3.5, 4.0, 4.0, 4.0, 0xb8ad9b, 1);
     // Corner piers accent
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
-        const x0 = sx < 0 ? -4.0 : 3.2;
-        const x1 = sx < 0 ? -3.2 : 4.0;
-        const z0 = sz < 0 ? -4.0 : 3.2;
-        const z1 = sz < 0 ? -3.2 : 4.0;
+        const x0 = sx < 0 ? -4.0 : 3.0;
+        const x1 = sx < 0 ? -3.0 : 4.0;
+        const z0 = sz < 0 ? -4.0 : 3.0;
+        const z1 = sz < 0 ? -3.0 : 4.0;
         boxM(x0, 0.0, z0, x1, 4.0, z1, 0x9c9180, 1);
       }
     }
-    // Clear +Z landing_link portal (2.2m x 2.6m)
-    clearM(-1.2, 0.4, 3.2, 1.2, 2.8, 4.0);
-    boxM(-1.2, 0.0, 3.2, 1.2, 0.4, 4.0, 0x5c5852, 1);
+    // Clear symmetric +Z landing_link portal (2.5m x 2.5m above 0.25m threshold)
+    clearM(-1.25, 0.25, 3.25, 1.25, 2.75, 4.0);
+    boxM(-1.25, 0.0, 3.25, 1.25, 0.25, 4.0, 0x5c5852, 1);
     return;
   }
 
@@ -154,112 +154,121 @@ function buildCoreWallsAndPortal(m, pal, lod) {
     boxM(xc - 0.3, 0.6, -3.6, xc + 0.3, 3.6, -3.3, pal.pierStone);
   }
 
-  // 3. Clear +Z lobby portal doorway (center [0, 1.2, 4], width 2.2m, height 2.6m)
-  clearM(-1.1, 0.2, 3.3, 1.1, 2.8, 4.0);
-  boxM(-1.3, 0.0, 3.4, 1.3, 0.2, 4.0, pal.graniteDark);
-  boxM(-1.5, 0.2, 3.4, -1.1, 2.8, 4.0, pal.limestoneLight);
-  boxM(1.1, 0.2, 3.4, 1.5, 2.8, 4.0, pal.limestoneLight);
-  boxM(-1.7, 2.8, 3.4, 1.7, 3.2, 4.0, pal.limestoneLight);
-  boxM(-0.4, 2.7, 3.5, 0.4, 3.4, 4.0, pal.pierStone);
+  // 3. Clear symmetric +Z lobby portal doorway (center [0, 1.2, 4], width 2.2m/2.4m, height 2.6m)
+  const doorHalfW = lod === 0 ? 1.1 : 1.2;
+  const trimW = 0.4;
+  boxM(-doorHalfW - 0.2, 0.0, 3.4, doorHalfW + 0.2, 0.2, 4.0, pal.graniteDark);
+  boxM(-doorHalfW - trimW, 0.2, 3.4, -doorHalfW, 2.8, 4.0, pal.limestoneLight);
+  boxM(doorHalfW, 0.2, 3.4, doorHalfW + trimW, 2.8, 4.0, pal.limestoneLight);
+  boxM(-doorHalfW - 0.6, 2.8, 3.4, doorHalfW + 0.6, 3.2, 4.0, pal.limestoneLight);
+  boxM(-0.4, 2.8, 3.5, 0.4, 3.4, 4.0, pal.pierStone);
   for (const bx of [-1.2, -0.6, 0.6, 1.2]) {
-    boxM(bx - 0.1, 2.9, 3.9, bx + 0.1, 3.1, 4.0, pal.brassTrim, 'gilded_trim');
+    boxM(bx - 0.1, 2.9, lod === 0 ? 3.9 : 3.8, bx + 0.1, 3.1, 4.0, pal.brassTrim, 'gilded_trim');
   }
+  clearM(-doorHalfW, 0.2, 3.2, doorHalfW, 2.8, 4.0);
 }
 
 function buildLandingsAndStairFlights(m, pal, lod) {
   const { boxM, clearM } = m;
 
   if (lod === 2) {
-    // Grounded +Z lower landing (y = 0..0.4, z = 1.6..3.6), keeping -Y shaft open!
-    boxM(-3.6, 0.0, 1.6, 3.6, 0.4, 3.6, 0x6b6d70, 1);
-    // Mid-height resting landing on -Z side (y = 1.6..2.0, z = -3.6..-1.6)
-    boxM(-3.6, 1.6, -3.6, 3.6, 2.0, -1.6, 0x9e6e3e, 1);
-    // Upper +Z landing apron (y = 3.6..4.0, z = 1.6..3.6)
-    boxM(-3.6, 3.6, 1.6, 3.6, 4.0, 3.6, 0x6b6d70, 1);
-    // Simplified 4-step flights (single material)
-    for (let i = 0; i < 4; i += 1) {
-      const z0 = 1.6 - (i + 1) * 0.8;
-      const z1 = 1.6 - i * 0.8;
-      const y1 = 0.4 + (i + 1) * 0.4;
-      boxM(-3.6, y1 - 0.4, z0, -1.2, y1, z1, 0x9e6e3e, 1);
-
-      const uz0 = -1.6 + i * 0.8;
-      const uz1 = -1.6 + (i + 1) * 0.8;
-      const uy1 = 2.0 + (i + 1) * 0.4;
-      boxM(1.2, uy1 - 0.4, uz0, 3.6, uy1, uz1, 0x9e6e3e, 1);
+    // Grounded +Z lower landing (y = 0..0.25, z = 1.5..3.5), keeping -Y shaft open
+    boxM(-3.5, 0.0, 1.5, 3.5, 0.25, 3.5, 0x6b6d70, 1);
+    // Mid-height resting landing on -Z side (y = 2.0..2.25, z = -3.5..-1.5)
+    boxM(-3.5, 1.75, -1.75, 3.5, 2.0, -1.5, 0x5c5852, 1);
+    boxM(-3.5, 2.0, -3.5, 3.5, 2.25, -1.5, 0x9e6e3e, 1);
+    // Upper +Z landing apron (y = 3.75..4.0, z = 1.5..3.5)
+    boxM(-3.5, 3.75, 1.5, 3.5, 4.0, 3.5, 0x6b6d70, 1);
+    // First flight: 8 exact 0.25m steps rising 0.25 -> 2.25m (each tread >= 0.25m)
+    const f1Edges = [1.5, 1.25, 0.75, 0.5, 0.0, -0.25, -0.75, -1.0, -1.5];
+    for (let i = 0; i < 8; i += 1) {
+      const y1 = 0.25 + (i + 1) * 0.25;
+      boxM(-3.5, y1 - 0.25, f1Edges[i + 1], -1.0, y1, f1Edges[i], 0x9e6e3e, 1);
     }
-    // Guarantee open vertical shaft at both -Y and +Y
-    clearM(-1.6, 0.0, -1.6, 1.6, 0.4, 1.6);
-    clearM(-1.6, 3.6, -1.6, 1.6, 4.0, 1.6);
+    // Second flight: 7 exact 0.25m steps rising 2.25 -> 4.00m (steps onto next floor 4.25m)
+    const f2Edges = [-1.5, -1.25, -0.75, -0.25, 0.0, 0.5, 1.0, 1.5];
+    for (let i = 0; i < 7; i += 1) {
+      const y1 = 2.25 + (i + 1) * 0.25;
+      boxM(1.0, y1 - 0.25, f2Edges[i], 3.5, y1, f2Edges[i + 1], 0x9e6e3e, 1);
+    }
+    // Guarantee open vertical shaft at -Y and +Y without clipping Flight 2 top tread
+    clearM(-1.5, 0.0, -1.5, 1.5, 0.25, 1.5);
+    clearM(-1.5, 3.75, -1.5, 1.5, 4.0, 1.0);
+    clearM(-1.5, 3.75, 1.0, 1.0, 4.0, 1.5);
     return;
   }
 
   // 1. Grounded lower lobby landing floor ONLY on +Z side (y = 0.0..0.2, z = 1.4..3.6)
-  // Leave the vertical stairwell shaft (z = -3.4..1.4) open at -Y for cross-floor stacking!
+  // Leave the vertical stairwell shaft (z = -3.4..1.4) open at -Y for cross-floor stacking
   boxM(-3.5, 0.0, 1.4, 3.5, 0.2, 3.6, (x, y, z) => {
     const checker = ((Math.floor(x / 3) + Math.floor(z / 3)) & 1) === 0;
     return checker ? pal.floorSlate(x, y, z) : pal.floorTileWarm(x, y, z);
   });
   // Explicitly clear bottom vertical stairwell shaft opening (-Y portal)
-  clearM(-3.4, 0.0, -3.4, 3.4, 0.3, 1.4);
+  clearM(-3.4, 0.0, -3.4, 3.4, 0.2, 1.4);
 
-  // 2. Mid-height resting landing on -Z side (y = 1.8..2.0, z = -3.5..-1.6)
-  boxM(-3.5, 1.5, -1.9, 3.5, 1.8, -1.5, pal.graniteDark);
-  boxM(-3.5, 1.8, -3.5, 3.5, 2.0, -1.6, (x, y, z) => {
+  // 2. Mid-height resting landing on -Z side (y = 2.0..2.2, z = -3.5..-1.6)
+  boxM(-3.5, 1.6, -1.9, 3.5, 2.0, -1.6, pal.graniteDark);
+  boxM(-3.5, 2.0, -3.5, 3.5, 2.2, -1.6, (x, y, z) => {
     const border = Math.abs(x) % 5 === 0 || Math.abs(z) % 5 === 0;
     return border ? pal.floorSlate(x, y, z) : pal.oakTread(x, y, z);
   });
 
   // 3. Upper floor landing apron on +Z side (y = 3.7..4.0, z = 1.4..3.5)
   boxM(-3.5, 3.7, 1.4, 3.5, 4.0, 3.5, pal.floorSlate);
-  // Open vertical stairwell shaft across floors (+Y portal)
-  clearM(-3.4, 2.1, -3.4, 3.4, 4.0, 1.4);
+  // Open vertical stairwell shaft across floors (+Y portal) above mid landing
+  clearM(-3.4, 2.2, -3.4, 3.4, 4.0, 1.4);
 
-  // 4. First flight (West side: x = -3.4..-0.8, ascending from z = +1.4 to -1.6, y = 0.2..2.0)
-  const steps = 10;
-  for (let i = 0; i < steps; i += 1) {
-    const t0 = i / steps;
-    const t1 = (i + 1) / steps;
-    const zFront = 1.4 - t0 * 3.0;
-    const zBack = 1.4 - t1 * 3.0;
-    const yTop = 0.2 + t1 * 1.8;
-    const yBot = Math.max(0.2, yTop - 0.36);
+  const treadThick = lod === 0 ? 0.1 : 0.2;
 
-    boxM(-3.4, yBot, zBack, -0.8, yTop - 0.1, zFront, pal.pierStone);
-    boxM(-3.4, yTop - 0.1, zBack, -0.8, yTop, zFront, pal.oakTread);
-    boxM(-3.3, yTop - 0.1, zFront - 0.1, -0.9, yTop, zFront, pal.brassTrim, 'gilded_trim');
+  // 4. First flight (West side: x = -3.4..-0.8, ascending from z = +1.4 to -1.6, y = 0.2..2.2)
+  // 10 exact 0.20m risers, 0.30m treads (flush with 2.20m mid landing)
+  const flight1Steps = 10;
+  for (let i = 0; i < flight1Steps; i += 1) {
+    const zFront = 1.4 - i * 0.3;
+    const zBack = 1.4 - (i + 1) * 0.3;
+    const yTop = 0.2 + (i + 1) * 0.2;
+    const yBot = Math.max(0.2, yTop - 0.4);
+
+    boxM(-3.4, yBot, zBack, -0.8, yTop - treadThick, zFront, pal.pierStone);
+    boxM(-3.4, yTop - treadThick, zBack, -0.8, yTop, zFront, pal.oakTread);
+    if (lod === 0) {
+      boxM(-3.3, yTop - 0.1, zFront - 0.1, -0.9, yTop, zFront, pal.brassTrim, 'gilded_trim');
+    }
   }
   m.strandM(
     [
       [-0.8, 0.2, 1.4],
-      [-0.8, 1.1, -0.1],
-      [-0.8, 2.0, -1.6],
+      [-0.8, 1.2, -0.1],
+      [-0.8, 2.2, -1.6],
     ],
     pal.walnutDark,
-    0.15
+    0.12
   );
 
-  // 5. Second flight (East side: x = +0.8..+3.4, ascending from z = -1.6 to +1.4, y = 2.0..3.8)
-  for (let i = 0; i < steps; i += 1) {
-    const t0 = i / steps;
-    const t1 = (i + 1) / steps;
-    const zBack = -1.6 + t0 * 3.0;
-    const zFront = -1.6 + t1 * 3.0;
-    const yTop = 2.0 + t1 * 1.8;
-    const yBot = Math.max(1.8, yTop - 0.36);
+  // 5. Second flight (East side: x = +0.8..+3.4, ascending from z = -1.6 to +1.4, y = 2.2..4.0)
+  // 9 exact 0.20m risers ending flush at 4.00m so stepping onto next floor 4.20m is exact +0.20m
+  const flight2Steps = 9;
+  for (let i = 0; i < flight2Steps; i += 1) {
+    const zBack = -1.6 + i * 0.3;
+    const zFront = i === flight2Steps - 1 ? 1.4 : -1.6 + (i + 1) * 0.3;
+    const yTop = 2.2 + (i + 1) * 0.2;
+    const yBot = Math.max(2.0, yTop - 0.4);
 
-    boxM(0.8, yBot, zBack, 3.4, yTop - 0.1, zFront, pal.pierStone);
-    boxM(0.8, yTop - 0.1, zBack, 3.4, yTop, zFront, pal.oakTread);
-    boxM(0.9, yTop - 0.1, zBack, 3.3, yTop, zBack + 0.1, pal.brassTrim, 'gilded_trim');
+    boxM(0.8, yBot, zBack, 3.4, yTop - treadThick, zFront, pal.pierStone);
+    boxM(0.8, yTop - treadThick, zBack, 3.4, yTop, zFront, pal.oakTread);
+    if (lod === 0) {
+      boxM(0.9, yTop - 0.1, zBack, 3.3, yTop, zBack + 0.1, pal.brassTrim, 'gilded_trim');
+    }
   }
   m.strandM(
     [
-      [0.8, 2.0, -1.6],
-      [0.8, 2.9, -0.1],
-      [0.8, 3.8, 1.4],
+      [0.8, 2.2, -1.6],
+      [0.8, 3.1, -0.25],
+      [0.8, 3.9, 1.1],
     ],
     pal.walnutDark,
-    0.15
+    0.12
   );
 }
 
@@ -271,8 +280,8 @@ function buildWroughtIronBalustrades(m, pal, lod) {
   strandM(
     [
       [-0.8, 1.15, 1.4],
-      [-0.8, 2.05, -0.1],
-      [-0.8, 2.95, -1.6],
+      [-0.8, 2.15, -0.1],
+      [-0.8, 3.15, -1.6],
     ],
     pal.walnutHandrail,
     0.08
@@ -280,21 +289,21 @@ function buildWroughtIronBalustrades(m, pal, lod) {
   strandM(
     [
       [-0.8, 0.55, 1.4],
-      [-0.8, 1.45, -0.1],
-      [-0.8, 2.35, -1.6],
+      [-0.8, 1.55, -0.1],
+      [-0.8, 2.55, -1.6],
     ],
     pal.ironRail,
     0.05,
     'hammered_iron'
   );
   boxM(-0.9, 0.2, 1.3, -0.7, 1.2, 1.5, pal.ironRail, 'hammered_iron');
-  boxM(-0.9, 1.2, 1.3, -0.7, 1.35, 1.5, pal.brassTrim, 'gilded_trim');
+  boxM(-0.9, 1.2, 1.3, -0.7, 1.4, 1.5, pal.brassTrim, 'gilded_trim');
 
   const balusterCount = lod === 0 ? 7 : 4;
   for (let i = 1; i <= balusterCount; i += 1) {
     const t = i / (balusterCount + 1);
     const zb = 1.4 - t * 3.0;
-    const yb = 0.2 + t * 1.8;
+    const yb = 0.2 + t * 2.0;
     strandM(
       [
         [-0.8, yb, zb],
@@ -306,38 +315,38 @@ function buildWroughtIronBalustrades(m, pal, lod) {
     );
   }
 
-  // 2. Mid-landing stairwell guard railing
-  boxM(-0.8, 2.9, -1.7, 0.8, 3.0, -1.5, pal.walnutHandrail);
-  boxM(-0.8, 2.2, -1.7, 0.8, 2.3, -1.5, pal.ironRail, 'hammered_iron');
+  // 2. Mid-landing stairwell guard railing (above 2.20m mid landing)
+  boxM(-0.8, 3.1, -1.7, 0.8, 3.2, -1.5, pal.walnutHandrail);
+  boxM(-0.8, 2.4, -1.7, 0.8, 2.5, -1.5, pal.ironRail, 'hammered_iron');
   for (const xb of lod === 0 ? [-0.8, -0.4, 0.0, 0.4, 0.8] : [-0.8, 0.0, 0.8]) {
     strandM(
       [
-        [xb, 2.0, -1.6],
-        [xb, 2.9, -1.6],
+        [xb, 2.2, -1.6],
+        [xb, 3.1, -1.6],
       ],
       pal.ironRail,
       0,
       'hammered_iron'
     );
   }
-  boxM(-0.9, 3.0, -1.7, -0.7, 3.15, -1.5, pal.brassTrim, 'gilded_trim');
-  boxM(0.7, 3.0, -1.7, 0.9, 3.15, -1.5, pal.brassTrim, 'gilded_trim');
+  boxM(-0.9, 3.2, -1.7, -0.7, 3.35, -1.5, pal.brassTrim, 'gilded_trim');
+  boxM(0.7, 3.2, -1.7, 0.9, 3.35, -1.5, pal.brassTrim, 'gilded_trim');
 
   // 3. Flight 2 inner handrail & wrought-iron pickets
   strandM(
     [
-      [0.8, 2.95, -1.6],
-      [0.8, 3.45, -0.1],
-      [0.8, 3.95, 1.4],
+      [0.8, 3.15, -1.6],
+      [0.8, 3.6, -0.25],
+      [0.8, 3.9, 1.0],
     ],
     pal.walnutHandrail,
     0.08
   );
   for (let i = 1; i <= balusterCount; i += 1) {
     const t = i / (balusterCount + 1);
-    const zb = -1.6 + t * 3.0;
-    const yb = 2.0 + t * 1.8;
-    const topY = Math.min(3.95, yb + 0.9);
+    const zb = -1.6 + t * 2.6;
+    const yb = 2.2 + t * 1.6;
+    const topY = Math.min(3.9, yb + 0.9);
     strandM(
       [
         [0.8, yb, zb],
@@ -359,15 +368,14 @@ function buildWroughtIronBalustrades(m, pal, lod) {
 }
 
 function build(options = {}) {
-  const lod = Math.max(0, Math.min(2, Math.round(options?.lod ?? options?.lodLevel ?? 0)));
-  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.4;
+  const rawLod = Number(options?.lodLevel ?? options?.lod ?? 0);
+  const lod = Math.max(0, Math.min(2, Math.floor(Number.isFinite(rawLod) ? rawLod : 0)));
+  const vs = LOD_VOXEL_SIZE_M[lod];
   const dimX = Math.round(8.0 / vs);
   const dimY = Math.round(4.0 / vs);
   const dimZ = Math.round(8.0 / vs);
 
-  const g = grid(dimX, dimY, dimZ, Math.min(0.25, vs));
-  // Preserve true 0.4m voxel size for LOD2 (20x10x20 -> exact 8m x 4m x 8m)
-  g.voxelSizeMeters = vs;
+  const g = grid(dimX, dimY, dimZ, vs);
 
   const pal = {
     ashlarWall: paint('ashlar', 0xb8ad9b),
