@@ -1,6 +1,8 @@
 import { Color, Euler, Vector3 } from 'three';
 import { readLegacyWaterFeature } from '../water/LegacyWaterSurvey.js';
 
+const tau = Math.PI * 2;
+const cleanZero = n => n === 0 ? 0 : n;
 const finite = n => Number.isFinite(n) && Number.isFinite(Math.fround(n));
 const vector = (v,n) => Array.isArray(v) && v.length === n && Array.from(v).every(finite);
 const fields = ['position','size','rotation','tint','id','name'];
@@ -97,6 +99,52 @@ function water(p,index,ids,report) {
   return {...p,rotation:row.rotation};
 }
 
+function kinetic(p,report) {
+  const nonWindRotate = p.mode === 'rotate' && (p.wind === undefined || p.wind === false);
+  if (!nonWindRotate) {
+    if (p.periodSec !== undefined)
+      report('warning','unsupported_kinetic_field','periodSec','periodSec is only consumed on legacy non-wind rotate');
+    return {...p};
+  }
+  const {amplitude,speed,periodSec,phase,...part} = p;
+  if (phase !== undefined) {
+    if (!Number.isFinite(phase)) report('error','invalid_phase','phase','Expected a finite number');
+    else part.phase = cleanZero(phase);
+  }
+  const hasSpeed = speed !== undefined;
+  let resolvedSpeed;
+  if (hasSpeed) {
+    if (!Number.isFinite(speed)) report('error','invalid_speed','speed','Expected a finite number');
+    else resolvedSpeed = cleanZero(speed);
+  }
+  if (periodSec !== undefined) {
+    const rate = Number.isFinite(periodSec) && periodSec > 0 ? tau / periodSec : NaN;
+    if (!Number.isFinite(rate)) report('error','invalid_period','periodSec','Expected a positive finite period');
+    else if (hasSpeed)
+      report('warning','conflicting_rotation_period','periodSec','Both speed and periodSec specified; using speed');
+    else {
+      resolvedSpeed = rate;
+      report('compat','legacy_period_sec','periodSec','Read as angular speed 2pi/periodSec');
+    }
+  }
+  if (resolvedSpeed !== undefined) part.speed = resolvedSpeed;
+  if (amplitude !== undefined) {
+    if (!Number.isFinite(amplitude) || amplitude < 0)
+      report('error','invalid_amplitude','amplitude','Expected a nonnegative finite radian amplitude');
+    else if (amplitude >= Math.PI)
+      report('warning','legacy_full_turn_amplitude','amplitude','Amplitude at or above pi kept as continuous rotation');
+    else {
+      part.mode = 'oscillate';
+      part.amplitude = cleanZero(amplitude);
+      if (part.wind === false) delete part.wind;
+      report('compat','legacy_bounded_rotate','amplitude',part.amplitude === 0
+        ? 'Explicit zero amplitude locks rotation; author with mode oscillate'
+        : 'Read as bounded oscillation; author with mode oscillate');
+    }
+  }
+  return part;
+}
+
 /** Decode the same active channels as the driver. No mesh, probe or mutation.
  * Keep original array indices for evidence even when a declaration is unusable.
  * A v2 layout supersedes legacy sheets and is checked by resolveFixtureWater. */
@@ -124,6 +172,27 @@ export function inspectSurfaceSpec(spec = {}) {
       const part = channel === 'waterFeatures' ? water(p,index,ids,report) : sheet(p,channel === 'clothParts',report);
       return invalid ? null : part;
     });
+  }
+  if (spec.kineticParts !== undefined) {
+    if (!Array.isArray(spec.kineticParts)) {
+      findings.push({channel:'kineticParts',index:-1,field:'kineticParts',severity:'error',
+        code:'invalid_channel',message:'Expected an array'});
+      normalized.kineticParts = [];
+    } else {
+      normalized.kineticParts = Array.from(spec.kineticParts,(p,index) => {
+        let invalid = false;
+        const report = (severity,code,field,message) => {
+          findings.push({channel:'kineticParts',index,field,severity,code,message});
+          if (severity === 'error') invalid = true;
+        };
+        if (!p || typeof p !== 'object' || Array.isArray(p)) {
+          report('error','invalid_kinetic_part','kineticParts','Expected a kinetic part record');
+          return null;
+        }
+        const part = kinetic(p,report);
+        return invalid ? null : part;
+      });
+    }
   }
   return {findings,normalized};
 }

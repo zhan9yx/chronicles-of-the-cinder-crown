@@ -33,7 +33,7 @@ const calmWind = Object.freeze({x:0,z:0});
 
 function finite(n) {
   if (!Number.isFinite(n)) throw RangeError('Invalid motion parameter');
-  return n;
+  return n === 0 ? 0 : n;
 }
 
 function validateWindSource(wind) {
@@ -58,8 +58,13 @@ function train(root, parts) {
       root.traverse(obj => { if (obj !== root && obj.name === p.node) matches += 1; });
       if (matches !== 1) throw Error('Ambiguous or missing wind child '+p.node);
     }
-    const part = {apply:bindPart(root,p,p.travel==='slide'), angle:0, phase:finite(p.phase??0), mode:p.mode,
-      amplitude:finite(p.amplitude??1), speed:finite(p.speed??1), target:0, progress:0};
+    // inspectSurfaceSpec normalizes legacy non-wind rotate amplitude and periodSec once before train().
+    const phase = p.phase !== undefined ? finite(p.phase) : 0;
+    const speed = p.speed !== undefined ? finite(p.speed) : 1;
+    const amplitude = p.amplitude !== undefined ? finite(p.amplitude)
+      : (p.mode === 'rotate' && !windDriven ? undefined : 1);
+    const part = {apply:bindPart(root,p,p.travel==='slide'), angle:0, phase, mode:p.mode,
+      amplitude, speed, target:0, progress:0};
     if (windDriven) {
       const target = root.getObjectByName(p.node);
       part.node = p.node;
@@ -130,12 +135,15 @@ export class KineticAndWaterDriver {
   }
 
   bind(root,spec={},options={}) {
-    const {kineticParts=[]}=spec;
-    const {normalized:{clothParts,glassPanes},findings}=inspectSurfaceSpec(spec);
+    const {normalized:{clothParts,glassPanes,kineticParts=[]},findings}=inspectSurfaceSpec(spec);
     // Preserve the legacy survey for a tilted pool. It withholds the water
     // layout but still lets the rest of the assembly render for inspection.
     const bad=findings.find(f=>f.severity==='error' && f.code!=='surface_tilted');
-    if (bad) throw TypeError(bad.channel+'['+bad.index+'].'+bad.field+' '+bad.message);
+    if (bad) {
+      const Err=bad.channel==='kineticParts' && bad.code!=='invalid_channel' && bad.code!=='invalid_kinetic_part'
+        ? RangeError : TypeError;
+      throw new Err(bad.channel+'['+bad.index+'].'+bad.field+' '+bad.message);
+    }
     const {lod=0,handle,tier}=options;
     const initialWind = validateWindSource(options.wind);
     const fixture=options.fixture??resolveFixtureWater(handle,spec);
@@ -229,7 +237,7 @@ export class KineticAndWaterDriver {
         } else {
           switch (n.mode) {
             case 'rotate': n.angle = n.phase + n.speed*seconds; break;
-            case 'oscillate': n.angle = n.amplitude*Math.sin(n.phase + n.speed*seconds); break;
+            case 'oscillate': n.angle = n.amplitude===0 ? 0 : n.amplitude*Math.sin(n.phase + n.speed*seconds); break;
             case 'clock': n.angle = n.phase + n.rate*clockHour; break;
             case 'gear': n.angle = n.phase + n.source.angle*n.ratio; break;
             case 'actuator':

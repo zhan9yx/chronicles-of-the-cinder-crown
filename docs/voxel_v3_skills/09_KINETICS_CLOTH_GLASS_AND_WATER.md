@@ -25,7 +25,7 @@ const movingHarbour = {
 
 ## 四项分验
 
-1. **机构**。node 对应唯一子组或命名网格。轴非零，缺省 pivot 为子件原点。先声明主动件，再声明从动件，外啮合 ratio 取负的主动齿数除以从动齿数。检查半周、整周、背面及相邻件间隙。钟针绑定姿态指十二点，每个可见钟面各有时分针。吊桥与吊机用 `binding.setOpen('bridge',true)`，speed 为阻尼速率，通行与占用交世界逻辑另判。
+1. **机构**。node 对应唯一子组或命名网格。轴非零，缺省 pivot 为子件原点。新制连续旋转用 `mode:'rotate'` 且省略 `amplitude`，角速度用 `speed`（弧度/秒，允许负值反转）；限幅往复统一用 `mode:'oscillate'`。旧非风驱 `rotate`（含 `wind:false`）只在共同驱动入口经 `inspectSurfaceSpec` 规范化一次，绝不按节点名推断：省略 `amplitude` 或 `amplitude >= π` 保持 `phase + speed * t`（后者记录 `legacy_full_turn_amplitude` 告警）；显式 `0 <= amplitude < π` 归一为 `oscillate` 并按 `amplitude * sin(phase + speed * t)` 往复，显式 `0` 即锁定（记录 `legacy_bounded_rotate` 兼容提示）；负幅度、非正或溢出周期 `periodSec` 及非有限参数均拒绝绑定，旧负速度保留。仅在缺少 `speed` 时将正 `periodSec` 换算为 `2π / periodSec`（记录 `legacy_period_sec`）；两者同时存在时以 `speed` 为准并记录 `conflicting_rotation_period` 告警（若 `periodSec` 本身非法仍拒绝）。风驱（`mode:'wind'` 或 `mode:'rotate'` 且 `wind:true`）、`gear`、`clock` 与 `actuator` 语义不变；其他模式上的 `periodSec` 不改写运行时行为并记录 `unsupported_kinetic_field` 告警。先声明主动件，再声明从动件，外啮合 ratio 取负的主动齿数除以从动齿数。检查半周、整周、背面及相邻件间隙。钟针绑定姿态指十二点，每个可见钟面各有时分针。吊桥与吊机用 `binding.setOpen('bridge',true)`，speed 为阻尼速率，通行与占用交世界逻辑另判。各场景与预览器各自持有独立的 `KineticAndWaterDriver` 实例与时钟，禁止共享有状态驱动。
 2. **软布**。size 为宽和高，局部 XY 平面、+Z 起伏。顶边固定用 top，旗杆固定用 left。挂毯、床单取 0.005–0.025 m，帘幕 0.03–0.08 m，户外旗 0.08–0.25 m。按最大偏移 1.28 倍振幅留墙距。倾斜遮棚用 rotation。多边钉固、撕裂和碰撞需要另验，当前只支持单边。
 3. **窗**。先切透墙，再建独立窗台和体素窗棂。每格一张有色薄面，与窗框错开 ≥0.01 m。禁止背后留不透明墙、叠多层透明面或每窗加灯。正午、黄昏、午夜各看一次。玻璃关闭深度写入和投影，保留深度测试。旧建筑的 emissive_glass 独立缓冲会接入同一窗材质，勿再重复声明。
 4. **水**。局部池按下方 v2 声明内缘、池底、水位和流路。按实物选择静水、下浇、上喷或跌水，远档重测喷口与池沿。大世界河床、水深、航线和浮力归世界系统。
@@ -38,7 +38,7 @@ const movingHarbour = {
 
 1. 新件用 `rotation:[rx,ry,rz]` 和 `tint:0xRRGGBB`。薄片原点在中心，宽沿局部 X，高沿局部 Y，法向为局部 +Z。正面、背面、右侧、左侧的竖直窗分别可用 Y 角 0、π、π/2、−π/2。斜窗按实际边框定角。玻璃 `opacity` 取 0 至 1，省略时用共享材质默认值。抽查实例矩阵变换后的四角与洞框、开门范围和背墙，切到室内看反面。仅有正确法向无法证明洞已切透。
 2. 布面按实际横梁或旗杆核对固定边两个端点。顶边固定时端点在局部 `[±w/2,h/2,0]`，左边固定时在 `[-w/2,±h/2,0]`，先旋转再加中心。侧旗即使面平行墙，也可能把固定边放在远离杆的一端。缺少旋转时驱动沿用 XY 平面，不按建筑中心猜朝向。须补齐缺失的挂点、方向和偏移，再验最大摆幅。
-3. 每个 LOD 调用 [inspectSurfaceSpec](../../src/core/asset_runtime/SurfaceSpec.js) 并传入 `featureSpec(handle,entry)`。用 `normalized` 量实际姿态，按 `findings` 的通道、下标和字段定位原始声明。运行时也可看 `binding.surfaceFindings`。`error` 必须修正，`warning` 包括无符号轴无法确定旗杆侧及未消费的字段（如 `trimColor`），须逐条核实。`compat` 记录旧写法，返工时转为标准字段。旧 `rotationY` 和 `rotY` 是弧度，`axis:'x'|'z'` 表示墙法向，`color` 对应主色，`pinnedEdge` 对应固定边。方向或颜色声明冲突会拒绝绑定。合法默认值仍须检查现场。
+3. 每个 LOD 调用 [inspectSurfaceSpec](../../src/core/asset_runtime/SurfaceSpec.js) 并传入 `featureSpec(handle,entry)`。用 `normalized` 量实际姿态，按 `findings` 的通道、下标和字段定位原始声明。运行时也可看 `binding.surfaceFindings`。`error` 必须修正，`warning` 包括无符号轴无法确定旗杆侧、未消费字段（如 `trimColor` 及非旧 `rotate` 上的 `periodSec`）、整周旋转幅度告警（`legacy_full_turn_amplitude`）与速度周期冲突（`conflicting_rotation_period`），须逐条核实。`compat` 记录旧写法，返工时转为标准字段。表面旧键保持兼容提示：`rotationY` 和 `rotY` 是弧度，`axis:'x'|'z'` 表示墙法向，`color` 对应主色，`pinnedEdge` 对应固定边；机构旧键提示包括 `legacy_bounded_rotate` 与 `legacy_period_sec`。方向或颜色声明冲突、以及机构非法幅度/周期/非有限参数会拒绝绑定。合法默认值仍须检查现场。
 4. 旧水面按同一份 [测量逻辑](../../src/core/water/LegacyWaterSurvey.js) 恢复四位小数的 ±1.5708 弧度，保留滚转和池边轮廓。新水景直接交下方 v2 数据。另查 `resolveFixtureWater(handle,spec)` 的 `survey.findings` 与实际 `layout`。倾斜水面会留下 `surface_tilted` 且不出水，缺池底证据和方向不明的喷口也须复核。实测流路与声明数量逐项对照，不能凭有水景字段签收。
 
 ## 局部水景二审与新交接
