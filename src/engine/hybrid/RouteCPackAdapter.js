@@ -272,8 +272,23 @@ function normalizeC7EmotionKey(state) {
   return normalizeExpressionState(key);
 }
 
-function mapC7PupilShape(rawShape) {
-  switch (String(rawShape || '').trim().toLowerCase()) {
+function readOwnDataProp(obj, key) {
+  if (!obj || typeof obj !== 'object') return { ok: false, exists: false, value: undefined };
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return { ok: true, exists: false, value: undefined };
+  if ('get' in desc || 'set' in desc) return { ok: false, exists: true, accessor: true, value: undefined };
+  return { ok: true, exists: true, value: desc.value };
+}
+
+function isPlainRecord(val) {
+  if (!val || typeof val !== 'object' || Array.isArray(val)) return false;
+  const proto = Object.getPrototypeOf(val);
+  return proto === Object.prototype || proto === null;
+}
+
+function mapC7PupilShape(rawShape, strict = false) {
+  const key = typeof rawShape === 'string' ? rawShape.trim().toLowerCase() : '';
+  switch (key) {
     case 'vertical_slit':
       return {
         pupilShape: 'slit_vertical',
@@ -296,7 +311,14 @@ function mapC7PupilShape(rawShape) {
         glowingEyes: false,
       };
     case 'round_voxel':
+      return {
+        pupilShape: 'round',
+        irisWidthMul: 1.0,
+        irisHeightMul: 0.96,
+        glowingEyes: false,
+      };
     default:
+      if (strict) return null;
       return {
         pupilShape: 'round',
         irisWidthMul: 1.0,
@@ -304,6 +326,150 @@ function mapC7PupilShape(rawShape) {
         glowingEyes: false,
       };
   }
+}
+
+function isPackDisposed(rawPack) {
+  if (!rawPack || typeof rawPack !== 'object') return false;
+  if (rawPack.disposed === true) return true;
+  if (rawPack.loaded && typeof rawPack.loaded === 'object' && rawPack.loaded.disposed === true) return true;
+  if (rawPack.descriptor && typeof rawPack.descriptor === 'object' && rawPack.descriptor.disposed === true) return true;
+  return false;
+}
+
+function readDeclaredPackId(rawPack) {
+  if (!rawPack || typeof rawPack !== 'object') return null;
+  const candidates = [rawPack.descriptor, rawPack.pack, rawPack.default, rawPack];
+  for (let i = 0; i < candidates.length; i += 1) {
+    const holder = candidates[i];
+    if (!holder || typeof holder !== 'object') continue;
+    const prop = readOwnDataProp(holder, 'packId');
+    if (!prop.ok) return null;
+    if (prop.exists && typeof prop.value === 'string' && prop.value.length > 0) {
+      return prop.value;
+    }
+  }
+  return null;
+}
+
+function validateStrictFacialMeta(meta, entry, options = {}) {
+  if (!isPlainRecord(meta)) {
+    return { ok: false, reason: 'INVALID_FACIAL_META', detail: 'facialExpressionMeta must be a plain object' };
+  }
+  const entryIdProp = readOwnDataProp(meta, 'entryId');
+  const raceKeyProp = readOwnDataProp(meta, 'raceKey');
+  const anatomyProp = readOwnDataProp(meta, 'anatomyProfile');
+  const emotionsProp = readOwnDataProp(meta, 'emotions');
+  if (!entryIdProp.ok || !raceKeyProp.ok || !anatomyProp.ok || !emotionsProp.ok) {
+    return { ok: false, reason: 'INVALID_FACIAL_META', detail: 'accessor property rejected in facialExpressionMeta' };
+  }
+  if (typeof entryIdProp.value !== 'string' || entryIdProp.value.length === 0) {
+    return { ok: false, reason: 'ENTRY_META_MISMATCH', detail: 'missing facialExpressionMeta.entryId' };
+  }
+  if (entry && entryIdProp.value !== entry.id) {
+    return { ok: false, reason: 'ENTRY_META_MISMATCH', detail: 'facialExpressionMeta.entryId does not match entry.id' };
+  }
+  if (typeof raceKeyProp.value !== 'string' || raceKeyProp.value.length === 0) {
+    return { ok: false, reason: 'INVALID_FACIAL_META', detail: 'missing facialExpressionMeta.raceKey' };
+  }
+  if (typeof options.expectedRaceKey === 'string' && options.expectedRaceKey.length > 0 && raceKeyProp.value !== options.expectedRaceKey) {
+    return { ok: false, reason: 'RACE_MISMATCH', detail: `expected raceKey "${options.expectedRaceKey}"` };
+  }
+
+  const anatomy = anatomyProp.value;
+  if (!isPlainRecord(anatomy)) {
+    return { ok: false, reason: 'INVALID_ANATOMY_PROFILE', detail: 'anatomyProfile must be a plain object' };
+  }
+  const pupilProp = readOwnDataProp(anatomy, 'pupilShape');
+  const irisProp = readOwnDataProp(anatomy, 'irisPresetsHex');
+  const scleraProp = readOwnDataProp(anatomy, 'scleraHex');
+  const browProp = readOwnDataProp(anatomy, 'browArchetype');
+  const muzzleProp = readOwnDataProp(anatomy, 'muzzleAndJawOffset');
+  const earProp = readOwnDataProp(anatomy, 'earAndHornOffsets');
+  const blinkProp = readOwnDataProp(anatomy, 'blinkCadence');
+  if (!pupilProp.ok || !irisProp.ok || !scleraProp.ok || !browProp.ok || !muzzleProp.ok || !earProp.ok || !blinkProp.ok) {
+    return { ok: false, reason: 'INVALID_ANATOMY_PROFILE', detail: 'accessor property rejected in anatomyProfile' };
+  }
+  if (!mapC7PupilShape(pupilProp.value, true)) {
+    return { ok: false, reason: 'INVALID_PUPIL_SHAPE', detail: `unsupported pupilShape "${String(pupilProp.value ?? '')}"` };
+  }
+  if (
+    !Array.isArray(irisProp.value) ||
+    irisProp.value.length === 0 ||
+    !irisProp.value.every((v) => typeof v === 'number' && Number.isFinite(v))
+  ) {
+    return { ok: false, reason: 'INVALID_ANATOMY_PROFILE', detail: 'irisPresetsHex must be a non-empty finite number array' };
+  }
+  if (typeof scleraProp.value !== 'number' || !Number.isFinite(scleraProp.value)) {
+    return { ok: false, reason: 'INVALID_ANATOMY_PROFILE', detail: 'scleraHex must be a finite number' };
+  }
+
+  const brow = browProp.value;
+  const muzzle = muzzleProp.value;
+  const ear = earProp.value;
+  const blink = blinkProp.value;
+  if (!isPlainRecord(brow) || !isPlainRecord(muzzle) || !isPlainRecord(ear) || !isPlainRecord(blink)) {
+    return { ok: false, reason: 'INVALID_ANATOMY_PROFILE', detail: 'missing anatomyProfile sub-objects' };
+  }
+  const finiteFields = [
+    [brow, 'browWidthM', true],
+    [brow, 'browThicknessM', true],
+    [brow, 'ridgeForwardOffsetM', false],
+    [brow, 'defaultArchSlope', false],
+    [muzzle, 'muzzleForwardM', false],
+    [muzzle, 'jawWidthScale', true],
+    [muzzle, 'tuskProtrusionM', false],
+    [muzzle, 'beardMaskCoverage', false],
+    [blink, 'meanIntervalSec', true],
+    [blink, 'jitterSec', false],
+    [blink, 'closeDurationMs', true],
+    [blink, 'openDurationMs', true],
+    [blink, 'doubleBlinkProbability', false],
+  ];
+  for (let i = 0; i < finiteFields.length; i += 1) {
+    const [holder, field, mustBePositive] = finiteFields[i];
+    const prop = readOwnDataProp(holder, field);
+    if (!prop.ok || typeof prop.value !== 'number' || !Number.isFinite(prop.value) || (mustBePositive && prop.value <= 0)) {
+      return { ok: false, reason: 'INVALID_ANATOMY_PROFILE', detail: `invalid anatomyProfile.${field}` };
+    }
+  }
+  if (blink.jitterSec < 0) {
+    return { ok: false, reason: 'INVALID_ANATOMY_PROFILE', detail: 'negative blinkCadence.jitterSec' };
+  }
+  const earMovableProp = readOwnDataProp(ear, 'hasMovableEars');
+  if (!earMovableProp.ok || typeof earMovableProp.value !== 'boolean') {
+    return { ok: false, reason: 'INVALID_ANATOMY_PROFILE', detail: 'invalid earAndHornOffsets.hasMovableEars' };
+  }
+
+  const emotions = emotionsProp.value;
+  if (!isPlainRecord(emotions)) {
+    return { ok: false, reason: 'INCOMPLETE_EMOTIONS', detail: 'emotions must be a plain object' };
+  }
+  const requiredKeys = Object.keys(C7_EMOTION_TO_CANONICAL_STATE);
+  for (let i = 0; i < requiredKeys.length; i += 1) {
+    const emKey = requiredKeys[i];
+    const emProp = readOwnDataProp(emotions, emKey);
+    if (!emProp.ok || !emProp.exists || !isPlainRecord(emProp.value)) {
+      return { ok: false, reason: 'INCOMPLETE_EMOTIONS', detail: `missing emotion "${emKey}"` };
+    }
+  }
+
+  if (typeof options.expectedPupilShape === 'string' && options.expectedPupilShape.length > 0 && pupilProp.value !== options.expectedPupilShape) {
+    return { ok: false, reason: 'MORPHOLOGY_MISMATCH', detail: 'pupilShape mismatch' };
+  }
+  if (typeof options.expectedHasSnout === 'boolean' && (muzzle.muzzleForwardM >= 0.03) !== options.expectedHasSnout) {
+    return { ok: false, reason: 'MORPHOLOGY_MISMATCH', detail: 'snout morphology mismatch' };
+  }
+  if (typeof options.expectedHasTusks === 'boolean' && (muzzle.tuskProtrusionM > 0.005) !== options.expectedHasTusks) {
+    return { ok: false, reason: 'MORPHOLOGY_MISMATCH', detail: 'tusk morphology mismatch' };
+  }
+  if (typeof options.expectedHasBeard === 'boolean' && (muzzle.beardMaskCoverage >= 0.35) !== options.expectedHasBeard) {
+    return { ok: false, reason: 'MORPHOLOGY_MISMATCH', detail: 'beard morphology mismatch' };
+  }
+  if (typeof options.expectedHasMovableEars === 'boolean' && earMovableProp.value !== options.expectedHasMovableEars) {
+    return { ok: false, reason: 'MORPHOLOGY_MISMATCH', detail: 'ear mobility morphology mismatch' };
+  }
+
+  return { ok: true };
 }
 
 function convertC7EmotionToRigPose(em = {}) {
@@ -614,13 +780,61 @@ export class RouteCPackAdapter {
     if (direct) return { meta: direct, fallbackUsed: false };
 
     const normKey = normalizeLookupKey(raceId);
-    const mappedAlias = EXTRA_W7_TO_C7_RACE_ALIASES[normKey];
+    const mappedAlias = Object.prototype.hasOwnProperty.call(EXTRA_W7_TO_C7_RACE_ALIASES, normKey)
+      ? EXTRA_W7_TO_C7_RACE_ALIASES[normKey]
+      : null;
     if (mappedAlias) {
       const aliased = tryCandidate(mappedAlias);
       if (aliased) return { meta: aliased, fallbackUsed: false };
     }
 
     return { meta: null, fallbackUsed: false };
+  }
+
+  _resolveStrictRaceEntryFromPack(packObj, { entryId = null, raceKey = null } = {}) {
+    if (!Array.isArray(packObj.entries)) {
+      return { error: 'INVALID_PACK_ENTRIES', entry: null, meta: null };
+    }
+    if (!entryId && !raceKey) {
+      return { error: 'MISSING_RACE_ID', entry: null, meta: null };
+    }
+    let matchedEntry = null;
+    let matchedMeta = null;
+    for (let i = 0; i < packObj.entries.length; i += 1) {
+      const entry = packObj.entries[i];
+      if (!entry || typeof entry !== 'object') continue;
+      const idProp = readOwnDataProp(entry, 'id');
+      if (!idProp.ok || typeof idProp.value !== 'string') continue;
+      if (entryId) {
+        if (idProp.value !== entryId) continue;
+        if (matchedEntry) {
+          return { error: 'AMBIGUOUS_ENTRY_ID', entry: null, meta: null };
+        }
+        const metaProp = readOwnDataProp(entry, 'facialExpressionMeta');
+        if (!metaProp.ok) {
+          return { error: 'INVALID_FACIAL_META', entry: null, meta: null };
+        }
+        matchedEntry = entry;
+        matchedMeta = metaProp.value || null;
+      } else {
+        const metaProp = readOwnDataProp(entry, 'facialExpressionMeta');
+        if (!metaProp.ok || !isPlainRecord(metaProp.value)) continue;
+        const rkProp = readOwnDataProp(metaProp.value, 'raceKey');
+        if (!rkProp.ok || rkProp.value !== raceKey) continue;
+        if (matchedEntry) {
+          return { error: 'AMBIGUOUS_RACE_KEY', entry: null, meta: null };
+        }
+        matchedEntry = entry;
+        matchedMeta = metaProp.value;
+      }
+    }
+    if (!matchedEntry) {
+      return { error: entryId ? 'ENTRY_NOT_FOUND' : 'RACE_NOT_FOUND', entry: null, meta: null };
+    }
+    if (!matchedMeta) {
+      return { error: 'INVALID_FACIAL_META', entry: matchedEntry, meta: null };
+    }
+    return { error: null, entry: matchedEntry, meta: matchedMeta };
   }
 
   /**
@@ -640,31 +854,100 @@ export class RouteCPackAdapter {
       return { applied: false, reason: 'RIG_DISPOSED', facialRig };
     }
 
-    const packObj = await this.loadPack(ROUTE_C_C7_PACK_IDS.RACE_FACIAL_EXPRESSIONS, {
+    const strict = options.strict === true;
+    const expectedPackId = ROUTE_C_C7_PACK_IDS.RACE_FACIAL_EXPRESSIONS;
+    const requestedEntryId = typeof options.entryId === 'string' && options.entryId.length > 0 ? options.entryId : null;
+
+    if (strict && options.pack) {
+      if (isPackDisposed(options.pack)) {
+        return { applied: false, reason: 'PACK_DISPOSED', facialRig };
+      }
+      const declaredPackId = readDeclaredPackId(options.pack);
+      if (declaredPackId !== expectedPackId) {
+        return { applied: false, reason: 'PACK_ID_MISMATCH', packId: declaredPackId, facialRig };
+      }
+    }
+
+    const packObj = await this.loadPack(expectedPackId, {
       pack: options.pack,
+      cacheInjected: strict ? false : options.cacheInjected,
     });
 
-    const requested = typeof raceId === 'string' && raceId.trim().length > 0 ? raceId : facialRig.raceId;
-    let { meta, fallbackUsed } = this._resolveRaceMetaFromPack(packObj, requested);
+    if (this._disposed) {
+      return { applied: false, reason: 'ADAPTER_DISPOSED', facialRig };
+    }
+    if (facialRig._disposed) {
+      return { applied: false, reason: 'RIG_DISPOSED', facialRig };
+    }
 
-    if (!meta) {
-      if (options.allowFallback === false) {
+    let requested = typeof raceId === 'string' && raceId.trim().length > 0 ? raceId : null;
+    let meta = null;
+    let fallbackUsed = false;
+
+    if (strict) {
+      if (isPackDisposed(packObj.raw) || isPackDisposed(packObj.loaded) || isPackDisposed(packObj.descriptor)) {
+        return { applied: false, reason: 'PACK_DISPOSED', facialRig };
+      }
+      const declaredPackId = readDeclaredPackId(packObj.raw);
+      if (declaredPackId !== expectedPackId) {
+        return { applied: false, reason: 'PACK_ID_MISMATCH', packId: declaredPackId, facialRig };
+      }
+      const exactRaceKey = typeof raceId === 'string' && raceId.length > 0 ? raceId : null;
+      const resolved = this._resolveStrictRaceEntryFromPack(packObj, {
+        entryId: requestedEntryId,
+        raceKey: exactRaceKey,
+      });
+      if (resolved.error) {
         return {
           applied: false,
-          reason: 'RACE_NOT_FOUND',
-          requestedRaceId: requested,
+          reason: resolved.error,
+          requestedRaceId: exactRaceKey,
+          requestedEntryId,
           facialRig,
         };
       }
-      const fb = this._resolveRaceMetaFromPack(packObj, 'human');
-      meta = fb.meta || packObj.entries[0]?.facialExpressionMeta || null;
-      fallbackUsed = true;
-    }
+      const validation = validateStrictFacialMeta(resolved.meta, resolved.entry, {
+        ...options,
+        expectedRaceKey: options.expectedRaceKey || exactRaceKey || undefined,
+      });
+      if (!validation.ok) {
+        return {
+          applied: false,
+          reason: validation.reason,
+          detail: validation.detail,
+          requestedRaceId: exactRaceKey,
+          requestedEntryId,
+          facialRig,
+        };
+      }
+      meta = resolved.meta;
+      requested = exactRaceKey || meta.raceKey;
+      fallbackUsed = false;
+    } else {
+      requested = requested || facialRig.raceId;
+      const found = this._resolveRaceMetaFromPack(packObj, requested);
+      meta = found.meta;
+      fallbackUsed = found.fallbackUsed;
 
-    if (!meta || !meta.anatomyProfile) {
-      throw new Error(
-        `[RouteCPackAdapter.loadAndApplyRaceFacialExpressions] Pack "${packObj.packId}" contains no valid facialExpressionMeta`
-      );
+      if (!meta) {
+        if (options.allowFallback === false) {
+          return {
+            applied: false,
+            reason: 'RACE_NOT_FOUND',
+            requestedRaceId: requested,
+            facialRig,
+          };
+        }
+        const fb = this._resolveRaceMetaFromPack(packObj, 'human');
+        meta = fb.meta || packObj.entries[0]?.facialExpressionMeta || null;
+        fallbackUsed = true;
+      }
+
+      if (!meta || !meta.anatomyProfile) {
+        throw new Error(
+          `[RouteCPackAdapter.loadAndApplyRaceFacialExpressions] Pack "${packObj.packId}" contains no valid facialExpressionMeta`
+        );
+      }
     }
 
     // Preserve immutable baseline profile so repeated race switches never compound offsets.

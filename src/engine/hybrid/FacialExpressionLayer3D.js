@@ -689,6 +689,52 @@ export const RACE_FACIAL_PROFILES = Object.freeze({
     mouthHeight: 0.014,
     lipColorHex: 0x334155,
   }),
+  saltcave_gnome: makeProfile({
+    raceId: 'saltcave_gnome',
+    headRatio: 1.10,
+    eyeY: 5.42 * HEAD_VS,
+    eyeSpacingX: 2.48 * HEAD_VS,
+    eyeWidth: 0.078,
+    eyeHeight: 0.052,
+    irisScale: 0.64,
+    defaultIrisHex: 0x8e9aa6,
+    scleraHex: 0xe3e6e8,
+    eyelidHex: 0x85838a,
+    browY: 7.52 * HEAD_VS,
+    browWidth: 0.080,
+    browThickness: 0.016,
+    browColorHex: 0xb5b8c2,
+    browArch: 0.03,
+    mouthY: 2.52 * HEAD_VS,
+    mouthWidth: 0.076,
+    lipColorHex: 0x66606b,
+    earEmoteScale: 1.3,
+    maxGazeOffsetX: 0.016,
+    maxGazeOffsetY: 0.011,
+  }),
+  woodland_giant: makeProfile({
+    raceId: 'woodland_giant',
+    headRatio: 0.96,
+    faceFrontZ: BASE_FACE_Z + 0.004,
+    eyeY: 5.56 * HEAD_VS,
+    eyeSpacingX: 2.66 * HEAD_VS,
+    eyeWidth: 0.070,
+    eyeHeight: 0.044,
+    pupilShape: 'amber_horizontal',
+    defaultIrisHex: 0x668c63,
+    scleraHex: 0xf0ede3,
+    eyelidHex: 0xa6b09c,
+    browY: 7.42 * HEAD_VS,
+    browWidth: 0.094,
+    browThickness: 0.022,
+    browColorHex: 0x485435,
+    browArch: -0.02,
+    mouthY: 2.48 * HEAD_VS,
+    mouthZ: BASE_FACE_Z + 0.014,
+    mouthWidth: 0.092,
+    lipColorHex: 0x9c6e63,
+    earEmoteScale: 1.4,
+  }),
 });
 
 /**
@@ -731,13 +777,21 @@ export const RACE_FACIAL_ALIASES = Object.freeze({
   summoned_star_drifter: 'otherworld_star_traveler',
   goblinoid: 'goblin',
   warforged: 'automaton',
+  clifferry_folk: 'githyanki',
+  lampborn: 'aasimar',
+  ridgeborn: 'goliath',
+  catfolk: 'tabaxi',
+  firbolg: 'woodland_giant',
+  svirfneblin: 'saltcave_gnome',
 });
 
 /**
- * Resolves a canonical facial profile for any raceId / subraceId in the repository,
- * falling back cleanly to `human` for unknown inputs.
+ * Resolves a canonical facial profile for any raceId / subraceId in the repository.
+ * Falls back to `human` by default for legacy callers; returns `null` when
+ * `options.strict === true` or `options.allowFallback === false`.
  */
-export function resolveRaceFacialProfile(raceId, subraceId = null) {
+export function resolveRaceFacialProfile(raceId, subraceId = null, options = {}) {
+  const allowFallback = options?.strict !== true && options?.allowFallback !== false;
   const tryKey = (raw) => {
     if (typeof raw !== 'string') return null;
     const key = raw.trim().toLowerCase();
@@ -745,14 +799,16 @@ export function resolveRaceFacialProfile(raceId, subraceId = null) {
     if (Object.prototype.hasOwnProperty.call(RACE_FACIAL_PROFILES, key)) {
       return RACE_FACIAL_PROFILES[key];
     }
-    const alias = RACE_FACIAL_ALIASES[key];
-    if (alias && Object.prototype.hasOwnProperty.call(RACE_FACIAL_PROFILES, alias)) {
-      return RACE_FACIAL_PROFILES[alias];
+    if (Object.prototype.hasOwnProperty.call(RACE_FACIAL_ALIASES, key)) {
+      const alias = RACE_FACIAL_ALIASES[key];
+      if (Object.prototype.hasOwnProperty.call(RACE_FACIAL_PROFILES, alias)) {
+        return RACE_FACIAL_PROFILES[alias];
+      }
     }
     return null;
   };
 
-  return tryKey(subraceId) || tryKey(raceId) || RACE_FACIAL_PROFILES.human;
+  return tryKey(subraceId) || tryKey(raceId) || (allowFallback ? RACE_FACIAL_PROFILES.human : null);
 }
 
 /**
@@ -762,7 +818,9 @@ export function resolveRaceFacialProfile(raceId, subraceId = null) {
 export function normalizeExpressionState(state) {
   if (typeof state !== 'string') return EXPRESSION_STATES.NEUTRAL;
   const key = state.trim().toLowerCase();
-  return EXPRESSION_STATE_ALIASES[key] || EXPRESSION_STATES.NEUTRAL;
+  return Object.prototype.hasOwnProperty.call(EXPRESSION_STATE_ALIASES, key)
+    ? EXPRESSION_STATE_ALIASES[key]
+    : EXPRESSION_STATES.NEUTRAL;
 }
 
 /**
@@ -891,7 +949,13 @@ function lerp(a, b, t) {
  */
 export class FacialExpressionRig {
   constructor(options = {}) {
-    this.profile = resolveRaceFacialProfile(options.raceId, options.subraceId);
+    const allowFallback = options.strict !== true && options.allowFallback !== false;
+    this.profile = resolveRaceFacialProfile(options.raceId, options.subraceId, { allowFallback });
+    if (!this.profile) {
+      throw new RangeError(
+        `[FacialExpressionRig] Unknown facial race "${options.raceId ?? ''}" (subrace "${options.subraceId ?? ''}")`
+      );
+    }
     this.raceId = this.profile.raceId;
     this.requestedRaceId = options.raceId || this.raceId;
     this.lodHideDistanceM =
@@ -931,6 +995,8 @@ export class FacialExpressionRig {
     this._targetGazeX = 0.0;
     this._targetGazeY = 0.0;
     this._lodTier = 'NEAR';
+    this._preserveOriginalEyes = Boolean(options.preserveOriginalEyes);
+    this._tmpWorldPos = new THREE.Vector3();
 
     // Visible slots (compatible with Round C6 `expressionSlotMask`: ['brow', 'eyelid', 'mouth'])
     this._slotVisibility = {
@@ -1011,9 +1077,22 @@ export class FacialExpressionRig {
       sclera.scale.set(p.eyeWidth, p.eyeHeight, 1);
       group.add(sclera);
 
-      const irisWidthMul = p.pupilShape === 'slit_vertical' ? 0.52 : p.pupilShape === 'glowing_solid' ? 1.15 : 1.0;
+      const irisWidthMul =
+        p.pupilShape === 'slit_vertical'
+          ? 0.52
+          : p.pupilShape === 'glowing_solid'
+            ? 1.15
+            : p.pupilShape === 'amber_horizontal'
+              ? 1.12
+              : 1.0;
+      const irisHeightMul =
+        p.pupilShape === 'slit_vertical'
+          ? 1.05
+          : p.pupilShape === 'amber_horizontal'
+            ? 0.68
+            : 0.96;
       const irisBaseW = p.eyeWidth * p.irisScale * irisWidthMul;
-      const irisBaseH = p.eyeHeight * p.irisScale * (p.pupilShape === 'slit_vertical' ? 1.05 : 0.96);
+      const irisBaseH = p.eyeHeight * p.irisScale * irisHeightMul;
 
       const iris = new THREE.Mesh(quadGeo, this._materials.iris);
       iris.name = `Iris_${label}`;
@@ -1141,6 +1220,20 @@ export class FacialExpressionRig {
   }
 
   /**
+   * When enabled, keeps overlay sclera/iris/catchlight hidden and shows eyelids
+   * only when closing past the resting baseline so underlying eyes stay visible.
+   */
+  setPreserveOriginalEyes(enabled) {
+    if (this._disposed) return this;
+    const next = Boolean(enabled);
+    if (this._preserveOriginalEyes !== next) {
+      this._preserveOriginalEyes = next;
+      this._applyPoseToMeshes();
+    }
+    return this;
+  }
+
+  /**
    * Immediately initiates a natural blink cycle.
    */
   triggerBlink() {
@@ -1198,7 +1291,7 @@ export class FacialExpressionRig {
     if (Number.isFinite(options.cameraDistanceM)) {
       camDist = Math.max(0, options.cameraDistanceM);
     } else if (options.cameraPos && typeof options.cameraPos === 'object') {
-      const wp = new THREE.Vector3();
+      const wp = this._tmpWorldPos;
       this.root.getWorldPosition(wp);
       const dx = (options.cameraPos.x ?? 0) - wp.x;
       const dy = (options.cameraPos.y ?? 0) - wp.y;
@@ -1280,13 +1373,22 @@ export class FacialExpressionRig {
     const gazeOffsetX = clamp(this._gazeX, -1, 1) * p.maxGazeOffsetX;
     const gazeOffsetY = clamp(this._gazeY, -1, 1) * p.maxGazeOffsetY;
 
+    const neutralClose =
+      this._c7EmotionPoseTable?.[EXPRESSION_STATES.NEUTRAL]?.upperLidClose ??
+      EXPRESSION_POSE_PRESETS[EXPRESSION_STATES.NEUTRAL].upperLidClose;
+    const neutralLower =
+      this._c7EmotionPoseTable?.[EXPRESSION_STATES.NEUTRAL]?.lowerLidRaise ??
+      EXPRESSION_POSE_PRESETS[EXPRESSION_STATES.NEUTRAL].lowerLidRaise;
+    const preserveEyes = this._preserveOriginalEyes === true;
+
     // Apply eye, iris, catchlight, and eyelid transforms
     const updateEye = (eye) => {
       const irisScale = clamp(pose.irisScaleMul, 0.7, 1.25);
       eye.iris.scale.set(eye.irisBaseW * irisScale, eye.irisBaseH * irisScale, 1);
       eye.iris.position.set(gazeOffsetX, gazeOffsetY, 0.0018);
 
-      const eyeOpenVisible = effectiveUpperClose < 0.88;
+      const eyeOpenVisible = !preserveEyes && effectiveUpperClose < 0.88;
+      eye.sclera.visible = !preserveEyes;
       eye.iris.visible = eyeOpenVisible;
       eye.catchlight.visible = eyeOpenVisible && this._lodTier === 'NEAR';
       eye.catchlight.position.set(
@@ -1299,11 +1401,13 @@ export class FacialExpressionRig {
       const upperH = Math.max(0.002, p.eyeHeight * (0.08 + effectiveUpperClose * 0.96));
       eye.upperLid.scale.set(p.eyeWidth * 1.08, upperH, 1);
       eye.upperLid.position.set(0, p.eyeHeight * 0.5 - upperH * 0.5, 0.0038);
+      eye.upperLid.visible = !preserveEyes || effectiveUpperClose > neutralClose + 0.08;
 
       // Lower eyelid rises from bottom edge (-eyeHeight * 0.5)
       const lowerH = Math.max(0.0015, p.eyeHeight * (0.04 + effectiveLowerRaise * 0.55));
       eye.lowerLid.scale.set(p.eyeWidth * 1.08, lowerH, 1);
       eye.lowerLid.position.set(0, -p.eyeHeight * 0.5 + lowerH * 0.5, 0.0038);
+      eye.lowerLid.visible = !preserveEyes || effectiveLowerRaise > neutralLower + 0.08;
     };
 
     updateEye(this.leftEye);
