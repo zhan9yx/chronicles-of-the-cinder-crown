@@ -17,18 +17,23 @@ export const locomotors = Object.freeze({
 });
 for (const preset of Object.values(locomotors)) Object.freeze(preset);
 
-const aliases = {winged_drake:'avian_winged',avian:'avian_winged',serpentine_aquatic:'aquatic',
-  arachnid:'crustacean_arachnid',slime_elemental:'floating_ethereal'};
+const aliases = Object.freeze({winged_drake:'avian_winged',avian:'avian_winged',serpentine_aquatic:'aquatic',
+  arachnid:'crustacean_arachnid',slime_elemental:'floating_ethereal'});
 const idles = ['graze','preen','prowl','perch','coil','guard','forage'];
 
 export function motionDNA(profile,rigType) {
-  const type = profile.archetype??aliases[rigType]??rigType;
+  const mapped = Object.hasOwn(aliases,rigType) ? aliases[rigType] : rigType;
+  const type = profile.archetype??mapped;
   if (!Object.hasOwn(locomotors,type)) throw RangeError('Unknown locomotor '+type);
+  if (profile.rooted!==undefined && typeof profile.rooted!=='boolean') {
+    throw TypeError('Invalid motion parameter rooted');
+  }
   const dna = {...defaults,...locomotors[type],...profile,archetype:type};
   for (const k of Object.keys(defaults)) {
     if (k==='idle') continue;
     if (!Number.isFinite(dna[k]) || dna[k]<0) throw RangeError('Invalid motion parameter '+k);
   }
+  if (dna.rooted) dna.lateral = 0;
   if (!idles.includes(dna.idle) || !dna.strideHz || !dna.breathHz || !dna.windup || !dna.strike || !dna.recovery ||
       dna.glideRatio>1 || dna.wingAsymmetry>1) throw RangeError('Invalid gait or idle');
   return Object.freeze(dna);

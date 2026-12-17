@@ -10,7 +10,7 @@ export const actionNames = Object.freeze({
 const aliases={breath_fire:'attack_breath',breach_slam:'attack_breach_slam',tail_sweep:'attack_tail_sweep',bite:'attack_bite'};
 export const actionAliases = Object.freeze({...aliases});
 export function actionKey(key,special) {
-  if(key==='special') return special??key;
+  if(key==='special') return typeof special==='string' && special.length>0 ? special : key;
   return Object.hasOwn(aliases,key)?aliases[key]:key;
 }
 
@@ -23,11 +23,13 @@ const defaults={
   biped:['backstep','attack_charge','attack_stomp','roar'],
   arachnid:['prowl','backstep',...claws,'attack_charge'],
   serpentine_aquatic:['swim','dive','attack_charge'],
+  serpentine:[],
   slime_elemental:['attack_charge'],
+  floating_ethereal:[],
 };
 
 export function actionDefaults(type) {
-  return Object.freeze([...(defaults[type]??[])]);
+  return Object.freeze([...(Object.hasOwn(defaults,type)?defaults[type]:[])]);
 }
 
 function repertoire(type,id) {
@@ -37,7 +39,7 @@ function repertoire(type,id) {
     if(/deer|stag|elk|cow|horse|goat|sheep/.test(id)) return ['backstep','graze','attack_charge','attack_stomp'];
     if(/wolf|bear|hound|lion|tiger/.test(id)) return ['prowl','backstep','attack_bite','attack_pounce','roar'];
   }
-  return defaults[type]??[];
+  return Object.hasOwn(defaults,type)?defaults[type]:[];
 }
 
 export function actionsFor(type,nodes,declared,id='') {
@@ -117,8 +119,12 @@ export class ActionPose {
         r.y=.022*wave;
         if(k==='dive') r.x+=body?.48:.035*b.share;
       } else if(role==='spine') r.y+=d.sway*wave;
+      if(d.archetype==='serpentine' && k==='attack' && !b.body) r.x+=(-0.28*load+0.34*f)*(0.4+0.15*i);
       if(k==='attack_tail_sweep' && !body) r.y+=(load*.45-f*.86)*b.sweepShare;
       if(k==='attack_breach_slam') r.x+=.35*(load-f)*b.share;
+    }
+    if(d.archetype==='floating_ethereal' && k==='attack' && !b.body && joint.name!=='root') {
+      r.x+=body?(-0.16*load+0.22*f):(0.14*load-0.20*f);
     }
     if(neck) r.x+=.024*sin(beat-i*d.crestLag);
     if(b.limb || role==='paw' || role==='hoof') {
@@ -160,5 +166,8 @@ export class ActionPose {
     if(k==='roar') r.x-=.14*sin(t*3)**2;
     if(k==='sleep') {r.x+=.16;p.y-=.08+.012*sin(2*t);}
     if(k==='death') {r.z+=1.42*smooth(t/.9);p.y-=.2*smooth(t/.9);}
+    if(d.archetype==='serpentine' && d.rooted===true && joint.pivotLocal) {
+      p.x=joint.pivotLocal.x;p.y=joint.pivotLocal.y;p.z=joint.pivotLocal.z;
+    }
   }
 }
