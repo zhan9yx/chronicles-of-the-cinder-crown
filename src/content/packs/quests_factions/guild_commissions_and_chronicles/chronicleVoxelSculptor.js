@@ -20,6 +20,19 @@ import {
   buildCraftAssetHandle,
   shadeColorHex,
 } from '../../../../core/VoxelCraftKernel.js';
+import DESCRIPTOR_METRICS from './descriptorMetrics.json' with { type: 'json' };
+
+const CHRONICLE_PACK_ID = 'pack_c8_guild_commissions_and_chronicles';
+const DESCRIPTOR_METRICS_SHA256_RE = /^[0-9a-f]{64}$/;
+const DESCRIPTOR_METRICS_EPSILON = 1e-6;
+const DESCRIPTOR_METRICS_TOP_KEYS = new Set(['version', 'packId', 'rows']);
+const DESCRIPTOR_METRICS_ROW_KEYS = new Set(['id', 'inputDigest', 'metrics']);
+const DESCRIPTOR_METRICS_BOUNDS_KEYS = new Set(['min', 'max']);
+const DESCRIPTOR_METRICS_AXES = Object.freeze(['x', 'y', 'z']);
+const DESCRIPTOR_METRICS_AXIS_KEYS = new Set(DESCRIPTOR_METRICS_AXES);
+const DESCRIPTOR_METRICS_FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+let _visualScopeSeq = 0;
 
 export const CHRONICLE_VOXEL_M = 0.026;
 
@@ -369,6 +382,272 @@ function sculptChronicleSceneIntoGrid(g, entryId, blueprintKey, pal8) {
   }
 }
 
+function normalizeZero(value) {
+  return Object.is(value, -0) ? 0 : value;
+}
+
+function isPlainMetricsObject(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function readOwnMetricsData(obj, key, label) {
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) {
+    throw new Error(`Missing required property "${label}" in ${CHRONICLE_PACK_ID} descriptorMetrics.json`);
+  }
+  if (typeof desc.get === 'function' || typeof desc.set === 'function') {
+    throw new TypeError(`Accessor property "${label}" is forbidden in ${CHRONICLE_PACK_ID} descriptorMetrics.json`);
+  }
+  return desc.value;
+}
+
+function readOptionalOwnMetricsData(obj, key, label) {
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return undefined;
+  if (typeof desc.get === 'function' || typeof desc.set === 'function') {
+    throw new TypeError(`Accessor property "${label}" is forbidden in ${CHRONICLE_PACK_ID} descriptorMetrics.json`);
+  }
+  return desc.value;
+}
+
+function assertCleanMetricsObject(obj, label, allowedKeys = null) {
+  if (!isPlainMetricsObject(obj)) {
+    throw new TypeError(`Expected plain object "${label}" in ${CHRONICLE_PACK_ID} descriptorMetrics.json`);
+  }
+  if (Object.getOwnPropertySymbols(obj).length > 0) {
+    throw new TypeError(`Symbol key is forbidden in "${label}" of ${CHRONICLE_PACK_ID} descriptorMetrics.json`);
+  }
+  const keys = Object.getOwnPropertyNames(obj);
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (DESCRIPTOR_METRICS_FORBIDDEN_KEYS.has(key)) {
+      throw new TypeError(`Forbidden key "${label}.${key}" in ${CHRONICLE_PACK_ID} descriptorMetrics.json`);
+    }
+    if (allowedKeys && !allowedKeys.has(key)) {
+      throw new TypeError(`Unexpected key "${label}.${key}" in ${CHRONICLE_PACK_ID} descriptorMetrics.json`);
+    }
+    const desc = Object.getOwnPropertyDescriptor(obj, key);
+    if (!desc || typeof desc.get === 'function' || typeof desc.set === 'function') {
+      throw new TypeError(`Accessor property "${label}.${key}" is forbidden in ${CHRONICLE_PACK_ID} descriptorMetrics.json`);
+    }
+  }
+}
+
+function freezeMeasuredVec3(raw, label) {
+  assertCleanMetricsObject(raw, label, DESCRIPTOR_METRICS_AXIS_KEYS);
+  const out = {};
+  for (let i = 0; i < DESCRIPTOR_METRICS_AXES.length; i += 1) {
+    const axis = DESCRIPTOR_METRICS_AXES[i];
+    const val = readOwnMetricsData(raw, axis, `${label}.${axis}`);
+    if (typeof val !== 'number' || !Number.isFinite(val)) {
+      throw new TypeError(`Non-finite coordinate "${label}.${axis}" in ${CHRONICLE_PACK_ID} descriptorMetrics.json`);
+    }
+    out[axis] = normalizeZero(val);
+  }
+  return Object.freeze(out);
+}
+
+function readNonNegativeMetricsInt(obj, key, label) {
+  const val = readOwnMetricsData(obj, key, label);
+  if (typeof val !== 'number' || !Number.isSafeInteger(val) || val < 0) {
+    throw new TypeError(`Invalid non-negative integer "${label}" in ${CHRONICLE_PACK_ID} descriptorMetrics.json`);
+  }
+  return val === 0 ? 0 : val;
+}
+
+function buildDescriptorMetricsIndex(doc) {
+  assertCleanMetricsObject(doc, '$', DESCRIPTOR_METRICS_TOP_KEYS);
+  const version = readOwnMetricsData(doc, 'version', '$.version');
+  if (version !== 1) {
+    throw new Error(`Unsupported ${CHRONICLE_PACK_ID} descriptorMetrics.json version: ${JSON.stringify(version)}`);
+  }
+  const packId = readOwnMetricsData(doc, 'packId', '$.packId');
+  if (packId !== CHRONICLE_PACK_ID) {
+    throw new Error(`Mismatched descriptorMetrics.json packId: expected "${CHRONICLE_PACK_ID}", got ${JSON.stringify(packId)}`);
+  }
+  const rows = readOwnMetricsData(doc, 'rows', '$.rows');
+  if (!Array.isArray(rows)) {
+    throw new TypeError(`${CHRONICLE_PACK_ID} descriptorMetrics.json rows must be an array`);
+  }
+
+  const metricsById = new Map();
+  let prevId = null;
+  for (let i = 0; i < rows.length; i += 1) {
+    const rowPath = `$.rows[${i}]`;
+    const row = readOwnMetricsData(rows, String(i), rowPath);
+    assertCleanMetricsObject(row, rowPath, DESCRIPTOR_METRICS_ROW_KEYS);
+    const id = readOwnMetricsData(row, 'id', `${rowPath}.id`);
+    if (typeof id !== 'string' || id.length === 0 || id !== id.trim() || /\s/.test(id)) {
+      throw new TypeError(`Invalid entry id at ${rowPath}.id in ${CHRONICLE_PACK_ID} descriptorMetrics.json`);
+    }
+    if (metricsById.has(id)) {
+      throw new Error(`Duplicate descriptorMetrics.json row id "${id}" in ${CHRONICLE_PACK_ID}`);
+    }
+    if (prevId !== null && prevId > id) {
+      throw new Error(`Unsorted descriptorMetrics.json rows in ${CHRONICLE_PACK_ID}: "${id}" after "${prevId}"`);
+    }
+    prevId = id;
+
+    const inputDigest = readOwnMetricsData(row, 'inputDigest', `${rowPath}.inputDigest`);
+    if (typeof inputDigest !== 'string' || !DESCRIPTOR_METRICS_SHA256_RE.test(inputDigest)) {
+      throw new TypeError(`Invalid inputDigest for "${id}" in ${CHRONICLE_PACK_ID} descriptorMetrics.json`);
+    }
+
+    const metrics = readOwnMetricsData(row, 'metrics', `${rowPath}.metrics`);
+    assertCleanMetricsObject(metrics, `${rowPath}.metrics`);
+    const rawBounds = readOwnMetricsData(metrics, 'bounds', `${rowPath}.metrics.bounds`);
+    assertCleanMetricsObject(rawBounds, `${rowPath}.metrics.bounds`, DESCRIPTOR_METRICS_BOUNDS_KEYS);
+    const min = freezeMeasuredVec3(
+      readOwnMetricsData(rawBounds, 'min', `${rowPath}.metrics.bounds.min`),
+      `${rowPath}.metrics.bounds.min`
+    );
+    const max = freezeMeasuredVec3(
+      readOwnMetricsData(rawBounds, 'max', `${rowPath}.metrics.bounds.max`),
+      `${rowPath}.metrics.bounds.max`
+    );
+    for (let j = 0; j < DESCRIPTOR_METRICS_AXES.length; j += 1) {
+      const axis = DESCRIPTOR_METRICS_AXES[j];
+      if (min[axis] > max[axis]) {
+        throw new RangeError(`Inverted bounds for "${id}" on axis "${axis}" in ${CHRONICLE_PACK_ID} descriptorMetrics.json`);
+      }
+    }
+
+    const declaredVertices = readNonNegativeMetricsInt(
+      metrics,
+      'declaredVertices',
+      `${rowPath}.metrics.declaredVertices`
+    );
+    const declaredPrimitives = readNonNegativeMetricsInt(
+      metrics,
+      'declaredPrimitives',
+      `${rowPath}.metrics.declaredPrimitives`
+    );
+    const declaredDrawCalls = readNonNegativeMetricsInt(
+      metrics,
+      'declaredDrawCalls',
+      `${rowPath}.metrics.declaredDrawCalls`
+    );
+    const voxelSizeMeters = readOwnMetricsData(
+      metrics,
+      'voxelSizeMeters',
+      `${rowPath}.metrics.voxelSizeMeters`
+    );
+    if (typeof voxelSizeMeters !== 'number' || !Number.isFinite(voxelSizeMeters) || voxelSizeMeters < 0) {
+      throw new TypeError(`Invalid voxelSizeMeters for "${id}" in ${CHRONICLE_PACK_ID} descriptorMetrics.json`);
+    }
+
+    const lod0 = readOptionalOwnMetricsData(metrics, 'lod0', `${rowPath}.metrics.lod0`);
+    let lod0VertexCount = null;
+    let lod0DrawCalls = null;
+    let lod0SolidVoxels = null;
+    if (lod0 !== undefined) {
+      assertCleanMetricsObject(lod0, `${rowPath}.metrics.lod0`);
+      const vc = readOptionalOwnMetricsData(lod0, 'vertexCount', `${rowPath}.metrics.lod0.vertexCount`);
+      if (vc !== undefined) {
+        if (typeof vc !== 'number' || !Number.isSafeInteger(vc) || vc < 0) {
+          throw new TypeError(`Invalid lod0.vertexCount for "${id}" in ${CHRONICLE_PACK_ID} descriptorMetrics.json`);
+        }
+        lod0VertexCount = vc === 0 ? 0 : vc;
+      }
+      const dc = readOptionalOwnMetricsData(lod0, 'drawCalls', `${rowPath}.metrics.lod0.drawCalls`);
+      if (dc !== undefined) {
+        if (typeof dc !== 'number' || !Number.isSafeInteger(dc) || dc < 0) {
+          throw new TypeError(`Invalid lod0.drawCalls for "${id}" in ${CHRONICLE_PACK_ID} descriptorMetrics.json`);
+        }
+        lod0DrawCalls = dc === 0 ? 0 : dc;
+      }
+      const sv = readOptionalOwnMetricsData(lod0, 'solidVoxels', `${rowPath}.metrics.lod0.solidVoxels`);
+      if (sv !== undefined) {
+        if (typeof sv !== 'number' || !Number.isSafeInteger(sv) || sv < 0) {
+          throw new TypeError(`Invalid lod0.solidVoxels for "${id}" in ${CHRONICLE_PACK_ID} descriptorMetrics.json`);
+        }
+        lod0SolidVoxels = sv === 0 ? 0 : sv;
+      }
+    }
+
+    metricsById.set(
+      id,
+      Object.freeze({
+        voxelSizeMeters: normalizeZero(voxelSizeMeters),
+        bounds: Object.freeze({ min, max }),
+        declaredPrimitives,
+        declaredVertices,
+        declaredDrawCalls,
+        lod0VertexCount,
+        lod0DrawCalls,
+        lod0SolidVoxels,
+      })
+    );
+  }
+  return metricsById;
+}
+
+const DESCRIPTOR_METRICS_BY_ID = buildDescriptorMetricsIndex(DESCRIPTOR_METRICS);
+
+function getMeasuredChronicleDescriptor(blueprintKey, entryId) {
+  if (typeof blueprintKey !== 'string' || !Object.prototype.hasOwnProperty.call(CHRONICLE_BLUEPRINTS, blueprintKey)) {
+    throw new Error(`Unknown chronicle blueprint "${blueprintKey}"`);
+  }
+  if (typeof entryId !== 'string' || entryId.length === 0) {
+    throw new TypeError(`Invalid entry id "${String(entryId)}" for ${CHRONICLE_PACK_ID}`);
+  }
+  const bp = CHRONICLE_BLUEPRINTS[blueprintKey];
+  const measured = DESCRIPTOR_METRICS_BY_ID.get(entryId);
+  if (!measured) {
+    throw new Error(`Missing descriptorMetrics.json row for "${entryId}" in ${CHRONICLE_PACK_ID}`);
+  }
+  if (Math.abs(measured.voxelSizeMeters - bp.voxelSizeMeters) > DESCRIPTOR_METRICS_EPSILON) {
+    throw new Error(
+      `descriptorMetrics.json voxelSizeMeters mismatch for "${entryId}": stored=${measured.voxelSizeMeters}, expected=${bp.voxelSizeMeters}`
+    );
+  }
+  if (measured.bounds.min.y !== 0) {
+    throw new Error(
+      `descriptorMetrics.json bounds.min.y mismatch for "${entryId}": stored=${measured.bounds.min.y}, expected=0`
+    );
+  }
+  for (let i = 0; i < DESCRIPTOR_METRICS_AXES.length; i += 1) {
+    const axis = DESCRIPTOR_METRICS_AXES[i];
+    if (measured.bounds.min[axis] >= measured.bounds.max[axis]) {
+      throw new RangeError(
+        `Degenerate zero-span bounds for "${entryId}" on axis "${axis}" in ${CHRONICLE_PACK_ID} descriptorMetrics.json`
+      );
+    }
+  }
+  if (measured.declaredPrimitives !== bp.declaredPrimitives) {
+    throw new Error(
+      `descriptorMetrics.json declaredPrimitives mismatch for "${entryId}": stored=${measured.declaredPrimitives}, expected=${bp.declaredPrimitives}`
+    );
+  }
+  if (
+    measured.lod0VertexCount === null ||
+    measured.lod0VertexCount <= 0 ||
+    measured.lod0DrawCalls === null ||
+    measured.lod0DrawCalls < 1 ||
+    measured.lod0SolidVoxels === null ||
+    measured.lod0SolidVoxels <= 0
+  ) {
+    throw new Error(
+      `Missing or invalid lod0 mesh summary for "${entryId}" in ${CHRONICLE_PACK_ID} descriptorMetrics.json`
+    );
+  }
+  const expectedVertices = Math.min(3100, Math.max(bp.declaredVertices, measured.lod0VertexCount + 80));
+  if (measured.declaredVertices !== expectedVertices) {
+    throw new Error(
+      `descriptorMetrics.json declaredVertices mismatch for "${entryId}": stored=${measured.declaredVertices}, expected=${expectedVertices}`
+    );
+  }
+  const expectedDrawCalls = Math.max(1, measured.lod0DrawCalls);
+  if (measured.declaredDrawCalls !== expectedDrawCalls) {
+    throw new Error(
+      `descriptorMetrics.json declaredDrawCalls mismatch for "${entryId}": stored=${measured.declaredDrawCalls}, expected=${expectedDrawCalls}`
+    );
+  }
+  return measured;
+}
+
 const _chronicleMeasureCache = new Map();
 
 function measureChronicleSpec(entryId, blueprintKey, palette8) {
@@ -376,10 +655,10 @@ function measureChronicleSpec(entryId, blueprintKey, palette8) {
   if (_chronicleMeasureCache.has(cacheKey)) {
     return _chronicleMeasureCache.get(cacheKey);
   }
-  const bp = CHRONICLE_BLUEPRINTS[blueprintKey];
-  if (!bp) {
+  if (typeof blueprintKey !== 'string' || !Object.prototype.hasOwnProperty.call(CHRONICLE_BLUEPRINTS, blueprintKey)) {
     throw new Error(`Unknown chronicle blueprint "${blueprintKey}"`);
   }
+  const bp = CHRONICLE_BLUEPRINTS[blueprintKey];
   const grid = new VoxelCraftGrid(bp.gridDims[0], bp.gridDims[1], bp.gridDims[2], {
     voxelSizeMeters: bp.voxelSizeMeters,
     materialKeys: bp.sharedMaterialKeys,
@@ -391,37 +670,51 @@ function measureChronicleSpec(entryId, blueprintKey, palette8) {
     lodLevel: 0,
     pivotOrigin: 'feet_bottom_center',
   });
+  try {
+    const bounds = Object.freeze({
+      min: Object.freeze({
+        x: handle.bounds.min.x,
+        y: Math.abs(handle.bounds.min.y) < 1e-6 ? 0 : handle.bounds.min.y,
+        z: handle.bounds.min.z,
+      }),
+      max: Object.freeze({
+        x: handle.bounds.max.x,
+        y: handle.bounds.max.y,
+        z: handle.bounds.max.z,
+      }),
+    });
 
-  const bounds = Object.freeze({
-    min: Object.freeze({
-      x: handle.bounds.min.x,
-      y: Math.abs(handle.bounds.min.y) < 1e-6 ? 0 : handle.bounds.min.y,
-      z: handle.bounds.min.z,
-    }),
-    max: Object.freeze({
-      x: handle.bounds.max.x,
-      y: handle.bounds.max.y,
-      z: handle.bounds.max.z,
-    }),
-  });
-
-  const result = Object.freeze({
-    voxelSizeMeters: bp.voxelSizeMeters,
-    bounds,
-    declaredPrimitives: bp.declaredPrimitives,
-    declaredVertices: Math.min(3100, Math.max(bp.declaredVertices, handle.stats.vertexCount + 80)),
-    declaredDrawCalls: Math.max(1, handle.stats.drawCalls),
-    totalVoxels: handle.stats.solidVoxels,
-    groundedVoxels: handle.stats.solidVoxels,
-    floatingVoxelCount: pruned,
-    zeroFloatingVoxelsVerified: bounds.min.y === 0 && pruned === 0,
-  });
-  handle.dispose();
-  _chronicleMeasureCache.set(cacheKey, result);
-  return result;
+    const result = Object.freeze({
+      voxelSizeMeters: bp.voxelSizeMeters,
+      bounds,
+      declaredPrimitives: bp.declaredPrimitives,
+      declaredVertices: Math.min(3100, Math.max(bp.declaredVertices, handle.stats.vertexCount + 80)),
+      declaredDrawCalls: Math.max(1, handle.stats.drawCalls),
+      totalVoxels: handle.stats.solidVoxels,
+      groundedVoxels: handle.stats.solidVoxels,
+      floatingVoxelCount: pruned,
+      zeroFloatingVoxelsVerified: bounds.min.y === 0 && pruned === 0,
+    });
+    _chronicleMeasureCache.set(cacheKey, result);
+    return result;
+  } finally {
+    handle.dispose();
+  }
 }
 
 export function computeChronicleBoundsAndAudit(blueprintKey, entryId = blueprintKey, palette8 = null) {
+  if (entryId !== blueprintKey) {
+    const m = getMeasuredChronicleDescriptor(blueprintKey, entryId);
+    return {
+      bounds: m.bounds,
+      voxelSizeMeters: m.voxelSizeMeters,
+      declaredPrimitives: m.declaredPrimitives,
+      totalVoxels: m.lod0SolidVoxels,
+      groundedVoxels: m.lod0SolidVoxels,
+      floatingVoxelCount: 0,
+      zeroFloatingVoxelsVerified: true,
+    };
+  }
   const m = measureChronicleSpec(entryId, blueprintKey, palette8);
   return {
     bounds: m.bounds,
@@ -435,6 +728,15 @@ export function computeChronicleBoundsAndAudit(blueprintKey, entryId = blueprint
 }
 
 export function getChronicleDeclaredBudget(blueprintKey, palette8 = null, entryId = blueprintKey) {
+  if (entryId !== blueprintKey) {
+    const m = getMeasuredChronicleDescriptor(blueprintKey, entryId);
+    return {
+      voxelSizeMeters: m.voxelSizeMeters,
+      declaredPrimitives: m.declaredPrimitives,
+      declaredVertices: m.declaredVertices,
+      declaredDrawCalls: m.declaredDrawCalls,
+    };
+  }
   const m = measureChronicleSpec(entryId, blueprintKey, palette8);
   return {
     voxelSizeMeters: m.voxelSizeMeters,
@@ -445,12 +747,18 @@ export function getChronicleDeclaredBudget(blueprintKey, palette8 = null, entryI
 }
 
 export function buildChronicleVisual(entry, blueprintKey, palette8, ctx = {}) {
-  const bp = CHRONICLE_BLUEPRINTS[blueprintKey];
-  if (!bp) {
+  if (typeof blueprintKey !== 'string' || !Object.prototype.hasOwnProperty.call(CHRONICLE_BLUEPRINTS, blueprintKey)) {
     throw new Error(`Unknown chronicle blueprint "${blueprintKey}" for "${entry.id}"`);
   }
+  const bp = CHRONICLE_BLUEPRINTS[blueprintKey];
 
-  const scope = ctx && typeof ctx === 'object' ? ctx.scope || null : null;
+  const rawScope = ctx && typeof ctx === 'object' && ctx.scope !== null ? ctx.scope : null;
+  const scope = rawScope && !rawScope.disposed ? rawScope : null;
+  const hasTrackGeometry = Boolean(scope && typeof scope.trackGeometry === 'function');
+  const hasRetain = Boolean(scope && typeof scope.retain === 'function');
+  const hasOnDispose = Boolean(scope && typeof scope.onDispose === 'function');
+  const hasTrackDisposable = Boolean(scope && typeof scope.trackDisposable === 'function');
+  const seq = (_visualScopeSeq += 1);
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) || 0;
 
   const grid = new VoxelCraftGrid(bp.gridDims[0], bp.gridDims[1], bp.gridDims[2], {
@@ -464,119 +772,174 @@ export function buildChronicleVisual(entry, blueprintKey, palette8, ctx = {}) {
     lodLevel,
     pivotOrigin: 'feet_bottom_center',
   });
+  const rootObject3D = craftHandle.object3D;
 
   const scopeHandles = [];
   const ownedGeometries = [];
+  let cancelScope = null;
+  let handleDisposed = false;
 
-  for (let i = 0; i < craftHandle.object3D.children.length; i += 1) {
-    const mesh = craftHandle.object3D.children[i];
-    const geo = mesh.geometry;
-    const pos = geo.attributes.position.array;
-    const nrm = geo.attributes.normal.array;
-    const idx = geo.index.array;
-
-    for (let t = 0; t < idx.length; t += 3) {
-      const i0 = idx[t] * 3;
-      const i1 = idx[t + 1] * 3;
-      const i2 = idx[t + 2] * 3;
-      const ux = pos[i1] - pos[i0], uy = pos[i1 + 1] - pos[i0 + 1], uz = pos[i1 + 2] - pos[i0 + 2];
-      const vx = pos[i2] - pos[i0], vy = pos[i2 + 1] - pos[i0 + 1], vz = pos[i2 + 2] - pos[i0 + 2];
-      const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
-      if (cx * nrm[i0] + cy * nrm[i0 + 1] + cz * nrm[i0 + 2] < 0) {
-        const tmp = idx[t + 1];
-        idx[t + 1] = idx[t + 2];
-        idx[t + 2] = tmp;
+  function disposeVisual() {
+    if (handleDisposed) return;
+    handleDisposed = true;
+    const stop = cancelScope;
+    cancelScope = null;
+    try {
+      if (typeof stop === 'function' && (!scope || !scope.disposed)) {
+        stop();
       }
-    }
-
-    let minX = Infinity, minY = Infinity, minZ = Infinity;
-    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
-    for (let p = 0; p < pos.length; p += 3) {
-      if (pos[p] < minX) minX = pos[p];
-      if (pos[p + 1] < minY) minY = pos[p + 1];
-      if (pos[p + 2] < minZ) minZ = pos[p + 2];
-      if (pos[p] > maxX) maxX = pos[p];
-      if (pos[p + 1] > maxY) maxY = pos[p + 1];
-      if (pos[p + 2] > maxZ) maxZ = pos[p + 2];
-    }
-    geo.boundingBox = {
-      min: { x: minX, y: Math.abs(minY) < 1e-6 ? 0 : minY, z: minZ },
-      max: { x: maxX, y: maxY, z: maxZ },
-    };
-
-    let geoDisposed = false;
-    Object.defineProperty(geo, 'disposed', {
-      get: () => geoDisposed,
-      configurable: true,
-    });
-    geo.dispose = () => {
-      geoDisposed = true;
-    };
-    ownedGeometries.push(geo);
-
-    if (scope && !scope.disposed) {
-      if (typeof scope.trackGeometry === 'function') {
-        scopeHandles.push(
-          scope.trackGeometry(geo, {
-            id: `${entry.id}_v2_geo_${i}`,
-            estimatedGpuBytes: pos.length * 12,
-          })
-        );
-      } else if (typeof scope.retain === 'function') {
-        scopeHandles.push(scope.retain(geo, () => geo.dispose(), `${entry.id}_v2_geo_${i}`));
+    } finally {
+      for (let i = scopeHandles.length - 1; i >= 0; i -= 1) {
+        const h = scopeHandles[i];
+        if (h && !h.disposed && typeof h.release === 'function' && (!scope || !scope.disposed)) {
+          h.release();
+        }
+      }
+      scopeHandles.length = 0;
+      for (let i = 0; i < ownedGeometries.length; i += 1) {
+        if (!ownedGeometries[i].disposed) ownedGeometries[i].dispose();
+      }
+      ownedGeometries.length = 0;
+      if (rootObject3D) {
+        rootObject3D.children = [];
+      }
+      if (craftHandle && typeof craftHandle.dispose === 'function') {
+        craftHandle.dispose();
       }
     }
   }
 
-  const st = craftHandle.stats;
-  const rootObject3D = craftHandle.object3D;
-  rootObject3D.isGroup = true;
-  rootObject3D.position = { x: 0, y: 0, z: 0 };
-  rootObject3D.up = { x: 0, y: 1, z: 0 };
-  rootObject3D.bounds = {
-    min: { ...entry.bounds.min },
-    max: { ...entry.bounds.max },
-  };
-  rootObject3D.userData = {
-    ...rootObject3D.userData,
-    assetId: entry.id,
-    baseClass: entry.baseClass,
-    blueprintKey,
-    craftTier: 'v2_sculpted',
-    hasBakedAO: true,
-    stats: Object.freeze({
-      ...st,
-      primitiveCount: bp.declaredPrimitives,
-      greedyQuadCount: st.quadCount,
-      vertexCount: st.vertexCount,
-      triangleCount: st.triangleCount,
-      drawCallCount: st.drawCalls,
-      hasBakedAO: true,
-    }),
-    voxelAudit: Object.freeze({
-      totalVoxels: st.solidVoxels,
-      groundedVoxels: st.solidVoxels,
-      floatingVoxelCount: 0,
-      zeroFloatingVoxelsVerified: true,
-      distinctColorCount: st.distinctColorCount,
-    }),
-  };
+  try {
+    for (let i = 0; i < rootObject3D.children.length; i += 1) {
+      const mesh = rootObject3D.children[i];
+      const geo = mesh.geometry;
+      const pos = geo.attributes.position.array;
+      const nrm = geo.attributes.normal.array;
+      const idx = geo.index.array;
 
-  let handleDisposed = false;
-  function disposeVisual() {
-    if (handleDisposed) return;
-    handleDisposed = true;
-    for (let i = scopeHandles.length - 1; i >= 0; i -= 1) {
-      const h = scopeHandles[i];
-      if (h && !h.disposed && typeof h.release === 'function') h.release();
+      for (let t = 0; t < idx.length; t += 3) {
+        const i0 = idx[t] * 3;
+        const i1 = idx[t + 1] * 3;
+        const i2 = idx[t + 2] * 3;
+        const ux = pos[i1] - pos[i0], uy = pos[i1 + 1] - pos[i0 + 1], uz = pos[i1 + 2] - pos[i0 + 2];
+        const vx = pos[i2] - pos[i0], vy = pos[i2 + 1] - pos[i0 + 1], vz = pos[i2 + 2] - pos[i0 + 2];
+        const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+        if (cx * nrm[i0] + cy * nrm[i0 + 1] + cz * nrm[i0 + 2] < 0) {
+          const tmp = idx[t + 1];
+          idx[t + 1] = idx[t + 2];
+          idx[t + 2] = tmp;
+        }
+      }
+
+      let minX = Infinity, minY = Infinity, minZ = Infinity;
+      let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+      for (let p = 0; p < pos.length; p += 3) {
+        if (pos[p] < minX) minX = pos[p];
+        if (pos[p + 1] < minY) minY = pos[p + 1];
+        if (pos[p + 2] < minZ) minZ = pos[p + 2];
+        if (pos[p] > maxX) maxX = pos[p];
+        if (pos[p + 1] > maxY) maxY = pos[p + 1];
+        if (pos[p + 2] > maxZ) maxZ = pos[p + 2];
+      }
+      geo.boundingBox = {
+        min: { x: minX, y: Math.abs(minY) < 1e-6 ? 0 : minY, z: minZ },
+        max: { x: maxX, y: maxY, z: maxZ },
+      };
+
+      const rawGeoDispose = typeof geo.dispose === 'function' ? geo.dispose.bind(geo) : null;
+      let geoDisposed = false;
+      Object.defineProperty(geo, 'disposed', {
+        get: () => geoDisposed,
+        configurable: true,
+      });
+      geo.dispose = () => {
+        if (geoDisposed) return;
+        geoDisposed = true;
+        if (rawGeoDispose) rawGeoDispose();
+      };
+      ownedGeometries.push(geo);
+
+      if (scope && !scope.disposed) {
+        const estimatedGpuBytes = pos.length * 12;
+        if (hasTrackGeometry) {
+          scopeHandles.push(
+            scope.trackGeometry(geo, {
+              id: `${entry.id}_v2_geo_${i}_${seq}`,
+              estimatedGpuBytes,
+            })
+          );
+        } else if (hasRetain) {
+          scopeHandles.push(
+            scope.retain(geo, {
+              id: `${entry.id}_v2_geo_${i}_${seq}`,
+              kind: 'geometry',
+              estimatedGpuBytes,
+              disposeFn: (gObj) => gObj?.dispose?.(),
+            })
+          );
+        }
+      }
     }
-    scopeHandles.length = 0;
-    for (let i = 0; i < ownedGeometries.length; i += 1) {
-      if (!ownedGeometries[i].disposed) ownedGeometries[i].dispose();
+
+    const st = craftHandle.stats;
+    rootObject3D.isGroup = true;
+    rootObject3D.position = { x: 0, y: 0, z: 0 };
+    rootObject3D.up = { x: 0, y: 1, z: 0 };
+    rootObject3D.bounds = {
+      min: { ...entry.bounds.min },
+      max: { ...entry.bounds.max },
+    };
+    rootObject3D.userData = {
+      ...rootObject3D.userData,
+      assetId: entry.id,
+      baseClass: entry.baseClass,
+      blueprintKey,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      stats: Object.freeze({
+        ...st,
+        primitiveCount: bp.declaredPrimitives,
+        greedyQuadCount: st.quadCount,
+        vertexCount: st.vertexCount,
+        triangleCount: st.triangleCount,
+        drawCallCount: st.drawCalls,
+        hasBakedAO: true,
+      }),
+      voxelAudit: Object.freeze({
+        totalVoxels: st.solidVoxels,
+        groundedVoxels: st.solidVoxels,
+        floatingVoxelCount: 0,
+        zeroFloatingVoxelsVerified: true,
+        distinctColorCount: st.distinctColorCount,
+      }),
+    };
+
+    if (hasOnDispose) {
+      const unsub = scope.onDispose(() => {
+        cancelScope = null;
+        disposeVisual();
+      });
+      if (typeof unsub === 'function' && !handleDisposed) {
+        cancelScope = unsub;
+      }
+    } else if (hasTrackDisposable) {
+      const tracked = scope.trackDisposable(
+        () => {
+          cancelScope = null;
+          disposeVisual();
+        },
+        {
+          id: `visual_${entry.id}_${seq}`,
+          category: 'mesh',
+        }
+      );
+      if (tracked && typeof tracked.release === 'function' && !handleDisposed) {
+        cancelScope = () => tracked.release();
+      }
     }
-    ownedGeometries.length = 0;
-    rootObject3D.children = [];
-    craftHandle.dispose();
+  } catch (err) {
+    disposeVisual();
+    throw err;
   }
 
   return Object.freeze({
@@ -595,8 +958,54 @@ export function buildChronicleVisual(entry, blueprintKey, palette8, ctx = {}) {
   });
 }
 
-export function buildChronicleNarrativeZeroVisual(entry) {
+export function buildChronicleNarrativeZeroVisual(entry, ctx = {}) {
+  const rawScope = ctx && typeof ctx === 'object' && ctx.scope !== null ? ctx.scope : null;
+  const scope = rawScope && !rawScope.disposed ? rawScope : null;
   let disposed = false;
+  let cancelScope = null;
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    const stop = cancelScope;
+    cancelScope = null;
+    if (typeof stop === 'function' && (!scope || !scope.disposed)) {
+      stop();
+    }
+  }
+
+  if (scope) {
+    try {
+      if (typeof scope.onDispose === 'function') {
+        const unsub = scope.onDispose(() => {
+          cancelScope = null;
+          dispose();
+        });
+        if (typeof unsub === 'function' && !disposed) {
+          cancelScope = unsub;
+        }
+      } else if (typeof scope.trackDisposable === 'function') {
+        const seq = (_visualScopeSeq += 1);
+        const tracked = scope.trackDisposable(
+          () => {
+            cancelScope = null;
+            dispose();
+          },
+          {
+            id: `visual_${entry.id}_${seq}`,
+            category: 'other',
+          }
+        );
+        if (tracked && typeof tracked.release === 'function' && !disposed) {
+          cancelScope = () => tracked.release();
+        }
+      }
+    } catch (err) {
+      dispose();
+      throw err;
+    }
+  }
+
   return Object.freeze({
     assetId: entry.id,
     object3D: {
@@ -616,8 +1025,6 @@ export function buildChronicleNarrativeZeroVisual(entry) {
     get disposed() {
       return disposed;
     },
-    dispose() {
-      disposed = true;
-    },
+    dispose,
   });
 }

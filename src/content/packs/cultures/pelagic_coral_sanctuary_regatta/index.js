@@ -17,6 +17,7 @@
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { upgradePelagicRegattaEntry } from './mastercraftPart1.js';
+import DESCRIPTOR_METRICS from './descriptorMetrics.json' with { type: 'json' };
 import {
   REGATTA_BUILDING_ENTRIES,
   REGATTA_FURNISHING_ENTRIES,
@@ -47,6 +48,36 @@ export const PELAGIC_REGATTA_ENTRIES = Object.freeze(
     ...REGATTA_MARITIME_ENTRIES,
   ].map((entry) => upgradePelagicRegattaEntry(entry))
 );
+
+const KNOWN_ENTRY_IDS = new Set();
+for (let i = 0; i < PELAGIC_REGATTA_ENTRIES.length; i += 1) {
+  const id = PELAGIC_REGATTA_ENTRIES[i]?.id;
+  if (typeof id !== 'string' || id.length === 0) {
+    throw new TypeError(`Invalid entry id at index ${i} in ${PACK_ID}`);
+  }
+  if (KNOWN_ENTRY_IDS.has(id)) {
+    throw new Error(`Duplicate entry id "${id}" in ${PACK_ID}`);
+  }
+  KNOWN_ENTRY_IDS.add(id);
+}
+
+const METRICS_ROWS = Object.getOwnPropertyDescriptor(DESCRIPTOR_METRICS, 'rows')?.value;
+if (!Array.isArray(METRICS_ROWS) || METRICS_ROWS.length !== KNOWN_ENTRY_IDS.size) {
+  const extraIds = Array.isArray(METRICS_ROWS)
+    ? METRICS_ROWS.map((row) => (row && typeof row.id === 'string' ? row.id : '<invalid>')).filter(
+        (id) => !KNOWN_ENTRY_IDS.has(id)
+      )
+    : [];
+  throw new Error(
+    `Unexpected descriptorMetrics.json row count for ${PACK_ID}: expected ${KNOWN_ENTRY_IDS.size}, got ${Array.isArray(METRICS_ROWS) ? METRICS_ROWS.length : 'invalid'}${extraIds.length > 0 ? ` (extra: ${extraIds.join(', ')})` : ''}`
+  );
+}
+for (let i = 0; i < METRICS_ROWS.length; i += 1) {
+  const rowId = Object.getOwnPropertyDescriptor(METRICS_ROWS[i], 'id')?.value;
+  if (!KNOWN_ENTRY_IDS.has(rowId)) {
+    throw new Error(`Unexpected descriptorMetrics.json row id "${String(rowId)}" in ${PACK_ID}`);
+  }
+}
 
 export const REGATTA_BASE_CLASSES_USED = Object.freeze([
   'ArchitecturalMassingAndDecayBase',
@@ -82,26 +113,42 @@ const _phase2BasePack = Object.freeze({
       PELAGIC_REGATTA_ENTRIES.map((entry) => entry.createInstance())
     );
     let disposed = false;
+    let cancelScope = null;
 
-    const loadedHandle = Object.freeze({
+    const dispose = () => {
+      if (disposed) return;
+      disposed = true;
+      const stop = cancelScope;
+      cancelScope = null;
+      if (typeof stop === 'function' && (!scope || !scope.disposed)) {
+        stop();
+      }
+    };
+
+    if (scope && !scope.disposed && typeof scope.onDispose === 'function') {
+      try {
+        const cancel = scope.onDispose(() => {
+          cancelScope = null;
+          dispose();
+        });
+        if (typeof cancel === 'function' && !disposed) {
+          cancelScope = cancel;
+        }
+      } catch (err) {
+        disposed = true;
+        throw err;
+      }
+    }
+
+    return Object.freeze({
       packId: PACK_ID,
       entries: PELAGIC_REGATTA_ENTRIES,
       instances,
+      dispose,
       get disposed() {
         return disposed;
       },
-      dispose() {
-        disposed = true;
-      },
     });
-
-    if (scope && !scope.disposed && typeof scope.onDispose === 'function') {
-      scope.onDispose(() => {
-        loadedHandle.dispose();
-      });
-    }
-
-    return loadedHandle;
   },
 
   registerInto(registry) {

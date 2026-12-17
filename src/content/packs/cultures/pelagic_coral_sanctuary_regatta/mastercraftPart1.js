@@ -2462,6 +2462,8 @@ export const PELAGIC_REGATTA_V3_SPECS = Object.freeze({
   },
 });
 
+let _v3VisualScopeSeq = 0;
+
 export function upgradePelagicRegattaEntry(entry) {
   if (!entry || entry.craftTier === MASTER) return entry;
   const spec = PELAGIC_REGATTA_V3_SPECS[entry.id];
@@ -2624,55 +2626,68 @@ export function upgradePelagicRegattaEntry(entry) {
         handle.object3D.userData.stats = enrichedStats;
       }
 
-      const scope = ctx?.scope;
+      const rawScope = ctx && typeof ctx === 'object' && ctx.scope !== null ? ctx.scope : null;
+      const scope = rawScope && !rawScope.disposed ? rawScope : null;
+      const seq = (_v3VisualScopeSeq += 1);
       const retainedHandles = [];
-      if (scope && !scope.disposed && typeof scope.retain === 'function') {
-        for (let i = 0; i < handle.object3D.children.length; i += 1) {
-          const child = handle.object3D.children[i];
-          const geom = child?.geometry;
-          if (!geom?.attributes?.position) continue;
-          const estimatedBytes =
-            geom.attributes.position.array.byteLength +
-            geom.attributes.normal.array.byteLength +
-            geom.attributes.color.array.byteLength +
-            geom.index.array.byteLength;
-          retainedHandles.push(
-            scope.retain(geom, {
-              id: `${entry.id}:v3_geom:${i}`,
-              kind: 'geometry',
-              estimatedGpuBytes: estimatedBytes,
-              disposeFn: (gObj) => gObj.dispose?.(),
-            })
-          );
-        }
-      }
-
       const baseDispose = handle.dispose.bind(handle);
       let isDisposed = false;
       let cancelScope = null;
       const safeDispose = () => {
         if (isDisposed) return;
         isDisposed = true;
-        if (typeof cancelScope === 'function') {
-          const fn = cancelScope;
-          cancelScope = null;
-          fn();
-        }
-        for (let i = 0; i < retainedHandles.length; i += 1) {
-          const rh = retainedHandles[i];
-          if (rh && !rh.disposed && typeof rh.release === 'function') {
-            rh.release();
+        const fn = cancelScope;
+        cancelScope = null;
+        try {
+          if (typeof fn === 'function' && (!scope || !scope.disposed)) {
+            fn();
           }
+        } finally {
+          for (let i = retainedHandles.length - 1; i >= 0; i -= 1) {
+            const rh = retainedHandles[i];
+            if (rh && !rh.disposed && typeof rh.release === 'function' && (!scope || !scope.disposed)) {
+              rh.release();
+            }
+          }
+          retainedHandles.length = 0;
+          baseDispose();
         }
-        retainedHandles.length = 0;
-        baseDispose();
       };
 
-      if (scope && !scope.disposed && typeof scope.onDispose === 'function') {
-        cancelScope = scope.onDispose(() => {
-          cancelScope = null;
-          safeDispose();
-        });
+      try {
+        if (scope && typeof scope.retain === 'function') {
+          for (let i = 0; i < handle.object3D.children.length; i += 1) {
+            const child = handle.object3D.children[i];
+            const geom = child?.geometry;
+            if (!geom?.attributes?.position) continue;
+            const estimatedBytes =
+              geom.attributes.position.array.byteLength +
+              geom.attributes.normal.array.byteLength +
+              geom.attributes.color.array.byteLength +
+              geom.index.array.byteLength;
+            retainedHandles.push(
+              scope.retain(geom, {
+                id: `${entry.id}:v3_geom:${i}:${seq}`,
+                kind: 'geometry',
+                estimatedGpuBytes: estimatedBytes,
+                disposeFn: (gObj) => gObj.dispose?.(),
+              })
+            );
+          }
+        }
+
+        if (scope && typeof scope.onDispose === 'function') {
+          const unsub = scope.onDispose(() => {
+            cancelScope = null;
+            safeDispose();
+          });
+          if (typeof unsub === 'function' && !isDisposed) {
+            cancelScope = unsub;
+          }
+        }
+      } catch (err) {
+        safeDispose();
+        throw err;
       }
 
       handle.dispose = safeDispose;

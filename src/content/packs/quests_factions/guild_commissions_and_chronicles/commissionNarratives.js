@@ -239,8 +239,8 @@ function createCommissionNarrativeEntry(spec, idx) {
       inst.commissionCharterMeta = commissionCharterMeta;
       return inst;
     },
-    buildVisual() {
-      return buildChronicleNarrativeZeroVisual(entry);
+    buildVisual(ctx = {}) {
+      return buildChronicleNarrativeZeroVisual(entry, ctx);
     },
   });
 

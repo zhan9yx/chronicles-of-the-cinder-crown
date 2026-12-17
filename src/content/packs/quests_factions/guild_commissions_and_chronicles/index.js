@@ -13,6 +13,7 @@
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { COMMISSION_PROP_AND_RELIC_ENTRIES } from './commissionPropsAndRelics.js';
 import { COMMISSION_NARRATIVE_ENTRIES } from './commissionNarratives.js';
+import DESCRIPTOR_METRICS from './descriptorMetrics.json' with { type: 'json' };
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './cul_p2_realm_chronicle_rack.js';
 import * as _p45Mod0 from './p5r_caravan_pass_casket.js';
@@ -36,6 +37,64 @@ export const GUILD_COMMISSIONS_AND_CHRONICLES_ENTRIES = Object.freeze([
   ...COMMISSION_PROP_AND_RELIC_ENTRIES,
   ...COMMISSION_NARRATIVE_ENTRIES,
 ]);
+
+const KNOWN_ENTRY_IDS = new Set();
+for (let i = 0; i < GUILD_COMMISSIONS_AND_CHRONICLES_ENTRIES.length; i += 1) {
+  const id = GUILD_COMMISSIONS_AND_CHRONICLES_ENTRIES[i]?.id;
+  if (typeof id !== 'string' || id.length === 0) {
+    throw new TypeError(`Invalid entry id at index ${i} in ${PACK_ID}`);
+  }
+  if (KNOWN_ENTRY_IDS.has(id)) {
+    throw new Error(`Duplicate entry id "${id}" in ${PACK_ID}`);
+  }
+  KNOWN_ENTRY_IDS.add(id);
+}
+
+const NARRATIVE_ENTRY_IDS = new Set(COMMISSION_NARRATIVE_ENTRIES.map((entry) => entry.id));
+const METRICS_ROWS = Object.getOwnPropertyDescriptor(DESCRIPTOR_METRICS, 'rows')?.value;
+if (!Array.isArray(METRICS_ROWS) || METRICS_ROWS.length !== KNOWN_ENTRY_IDS.size) {
+  const extraIds = Array.isArray(METRICS_ROWS)
+    ? METRICS_ROWS.map((row) => (row && typeof row.id === 'string' ? row.id : '<invalid>')).filter(
+        (id) => !KNOWN_ENTRY_IDS.has(id)
+      )
+    : [];
+  throw new Error(
+    `Unexpected descriptorMetrics.json row count for ${PACK_ID}: expected ${KNOWN_ENTRY_IDS.size}, got ${Array.isArray(METRICS_ROWS) ? METRICS_ROWS.length : 'invalid'}${extraIds.length > 0 ? ` (extra: ${extraIds.join(', ')})` : ''}`
+  );
+}
+for (let i = 0; i < METRICS_ROWS.length; i += 1) {
+  const row = METRICS_ROWS[i];
+  const rowId = Object.getOwnPropertyDescriptor(row, 'id')?.value;
+  if (!KNOWN_ENTRY_IDS.has(rowId)) {
+    throw new Error(`Unexpected descriptorMetrics.json row id "${String(rowId)}" in ${PACK_ID}`);
+  }
+  if (NARRATIVE_ENTRY_IDS.has(rowId)) {
+    const m = Object.getOwnPropertyDescriptor(row, 'metrics')?.value;
+    const b = m && Object.getOwnPropertyDescriptor(m, 'bounds')?.value;
+    const bMin = b && Object.getOwnPropertyDescriptor(b, 'min')?.value;
+    const bMax = b && Object.getOwnPropertyDescriptor(b, 'max')?.value;
+    const zeroBounds =
+      bMin &&
+      bMax &&
+      bMin.x === 0 &&
+      bMin.y === 0 &&
+      bMin.z === 0 &&
+      bMax.x === 0 &&
+      bMax.y === 0 &&
+      bMax.z === 0;
+    if (
+      !zeroBounds ||
+      m.declaredVertices !== 0 ||
+      m.declaredPrimitives !== 0 ||
+      m.declaredDrawCalls !== 0 ||
+      m.voxelSizeMeters !== 0
+    ) {
+      throw new Error(
+        `Narrative entry "${rowId}" must have zeroed bounds and metrics in ${PACK_ID} descriptorMetrics.json`
+      );
+    }
+  }
+}
 
 export { COMMISSION_PROP_AND_RELIC_ENTRIES, COMMISSION_NARRATIVE_ENTRIES };
 
@@ -66,26 +125,42 @@ const _phase2BasePack = Object.freeze({
       GUILD_COMMISSIONS_AND_CHRONICLES_ENTRIES.map((entry) => entry.createInstance())
     );
     let disposed = false;
+    let cancelScope = null;
 
-    const loadedHandle = Object.freeze({
+    const dispose = () => {
+      if (disposed) return;
+      disposed = true;
+      const stop = cancelScope;
+      cancelScope = null;
+      if (typeof stop === 'function' && (!scope || !scope.disposed)) {
+        stop();
+      }
+    };
+
+    if (scope && !scope.disposed && typeof scope.onDispose === 'function') {
+      try {
+        const cancel = scope.onDispose(() => {
+          cancelScope = null;
+          dispose();
+        });
+        if (typeof cancel === 'function' && !disposed) {
+          cancelScope = cancel;
+        }
+      } catch (err) {
+        disposed = true;
+        throw err;
+      }
+    }
+
+    return Object.freeze({
       packId: PACK_ID,
       entries: GUILD_COMMISSIONS_AND_CHRONICLES_ENTRIES,
       instances,
+      dispose,
       get disposed() {
         return disposed;
       },
-      dispose() {
-        disposed = true;
-      },
     });
-
-    if (scope && !scope.disposed && typeof scope.onDispose === 'function') {
-      scope.onDispose(() => {
-        loadedHandle.dispose();
-      });
-    }
-
-    return loadedHandle;
   },
 
   registerInto(registry) {

@@ -1,0 +1,750 @@
+{
+  "version": 1,
+  "packId": "pack_c4_culture_pelagic_coral_sanctuary_regatta",
+  "rows": [
+    {
+      "id": "c4_pi_bld_basalt_tidal_pearl_workshop",
+      "inputDigest": "bff1a15d01e02b39f944bad2acd74030b3a029c7e50916842744dad3ad6e8eb8",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -2.8,
+            "y": -2.4,
+            "z": -2
+          },
+          "max": {
+            "x": 2.8,
+            "y": 6.6,
+            "z": 2
+          }
+        },
+        "declaredVertices": 7336,
+        "declaredPrimitives": 68,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.1,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -2.8,
+              "y": -2.4,
+              "z": -2
+            },
+            "max": {
+              "x": 2.8,
+              "y": 6.6,
+              "z": 2
+            }
+          },
+          "buildHash": "751f8b148b5b56c11c90dd95e020bede0c7be5de349387a316e16697e4299b6f",
+          "vertexCount": 7336,
+          "triangleCount": 3668,
+          "primitiveCount": 68,
+          "distinctColorCount": 11,
+          "voxelSizeMeters": 0.1
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -2.8,
+              "y": -2.4,
+              "z": -2
+            },
+            "max": {
+              "x": 2.8,
+              "y": 6.6,
+              "z": 2
+            }
+          },
+          "buildHash": "f24c063ec4db9f4eb1417041b9782bc06dfd635d5083e8640895ed992b88868c",
+          "vertexCount": 7336,
+          "triangleCount": 3668,
+          "primitiveCount": 68,
+          "distinctColorCount": 11,
+          "voxelSizeMeters": 0.1
+        }
+      }
+    },
+    {
+      "id": "c4_pi_bld_canoehouse_outrigger_boathall",
+      "inputDigest": "6bd649f11c583e29fb47f013b24d0827fe8fede0b7765c0b560032d6a32e75b6",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -3.3,
+            "y": -2.4,
+            "z": -3
+          },
+          "max": {
+            "x": 3.3,
+            "y": 5,
+            "z": 3
+          }
+        },
+        "declaredVertices": 9856,
+        "declaredPrimitives": 64,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.1,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -3.3,
+              "y": -2.4,
+              "z": -3
+            },
+            "max": {
+              "x": 3.3,
+              "y": 5,
+              "z": 3
+            }
+          },
+          "buildHash": "16283d4468a95eabfc521bd5264a3619df3082c7aa4472cbf29d826ebabe8e43",
+          "vertexCount": 9856,
+          "triangleCount": 4928,
+          "primitiveCount": 64,
+          "distinctColorCount": 11,
+          "voxelSizeMeters": 0.1
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -3.3,
+              "y": -2.4,
+              "z": -3
+            },
+            "max": {
+              "x": 3.3,
+              "y": 5,
+              "z": 3
+            }
+          },
+          "buildHash": "17fe9e13f0625728fa11606a765b3156b9ae81093cfecd5a871f84e39f1e090b",
+          "vertexCount": 9856,
+          "triangleCount": 4928,
+          "primitiveCount": 64,
+          "distinctColorCount": 11,
+          "voxelSizeMeters": 0.1
+        }
+      }
+    },
+    {
+      "id": "c4_pi_dish_citrus_marinated_tuna_giant_shell",
+      "inputDigest": "be383eb6c81af724c2d40ad283b5082a366b6732181fb79029705ab1db54a5f8",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.165,
+            "y": 0,
+            "z": -0.135
+          },
+          "max": {
+            "x": 0.165,
+            "y": 0.18,
+            "z": 0.135
+          }
+        },
+        "declaredVertices": 1568,
+        "declaredPrimitives": 28,
+        "declaredDrawCalls": 1,
+        "voxelSizeMeters": 0.015,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.165,
+              "y": 0,
+              "z": -0.135
+            },
+            "max": {
+              "x": 0.165,
+              "y": 0.18,
+              "z": 0.135
+            }
+          },
+          "buildHash": "924e8021a19ed86fd56d8d8aa0a271a15317749c8c45d9259e8699211427ded0",
+          "vertexCount": 1568,
+          "triangleCount": 784,
+          "primitiveCount": 28,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.015
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.165,
+              "y": 0,
+              "z": -0.135
+            },
+            "max": {
+              "x": 0.165,
+              "y": 0.18,
+              "z": 0.135
+            }
+          },
+          "buildHash": "67f87cfcedbe2320cf19c0a1369a410ff073b5463e3e0744356e16a1d643a743",
+          "vertexCount": 1568,
+          "triangleCount": 784,
+          "primitiveCount": 28,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.015
+        }
+      }
+    },
+    {
+      "id": "c4_pi_dish_taro_coconut_pudding_pandanus_tray",
+      "inputDigest": "14460428bf58833e48de3397afb8fcdf6bcdb7e1a00fa6d46efeee2e68331371",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.165,
+            "y": 0,
+            "z": -0.135
+          },
+          "max": {
+            "x": 0.165,
+            "y": 0.18,
+            "z": 0.135
+          }
+        },
+        "declaredVertices": 1256,
+        "declaredPrimitives": 28,
+        "declaredDrawCalls": 1,
+        "voxelSizeMeters": 0.015,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.165,
+              "y": 0,
+              "z": -0.135
+            },
+            "max": {
+              "x": 0.165,
+              "y": 0.18,
+              "z": 0.135
+            }
+          },
+          "buildHash": "c9a3df45a28f6136b9e4208d53560094ab113dcddb0ad1a059cb715ee6e04ded",
+          "vertexCount": 1256,
+          "triangleCount": 628,
+          "primitiveCount": 28,
+          "distinctColorCount": 7,
+          "voxelSizeMeters": 0.015
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.165,
+              "y": 0,
+              "z": -0.135
+            },
+            "max": {
+              "x": 0.165,
+              "y": 0.18,
+              "z": 0.135
+            }
+          },
+          "buildHash": "7d32d502d71e3c931f573314d639b911cff29f510fb5e3426c400bcd8151af41",
+          "vertexCount": 1256,
+          "triangleCount": 628,
+          "primitiveCount": 28,
+          "distinctColorCount": 7,
+          "voxelSizeMeters": 0.015
+        }
+      }
+    },
+    {
+      "id": "c4_pi_furn_giant_clam_pearl_lamp_pedestal",
+      "inputDigest": "0bbcb2182124b4111890f959b0324a868560cfcf0c0e9b87428d88245626d11f",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.32,
+            "y": 0,
+            "z": -0.224
+          },
+          "max": {
+            "x": 0.32,
+            "y": 1.152,
+            "z": 0.224
+          }
+        },
+        "declaredVertices": 2488,
+        "declaredPrimitives": 36,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.032,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.32,
+              "y": 0,
+              "z": -0.224
+            },
+            "max": {
+              "x": 0.32,
+              "y": 1.152,
+              "z": 0.224
+            }
+          },
+          "buildHash": "0df241aa375e2835963526b6ac87271fa8785c3fe70f7cd983f1f59f06a1c851",
+          "vertexCount": 2488,
+          "triangleCount": 1244,
+          "primitiveCount": 36,
+          "distinctColorCount": 7,
+          "voxelSizeMeters": 0.032
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.32,
+              "y": 0,
+              "z": -0.224
+            },
+            "max": {
+              "x": 0.32,
+              "y": 1.152,
+              "z": 0.224
+            }
+          },
+          "buildHash": "b82a3fe562e86e2b997d259507178e519516f1f9a2fe34bded057ea470c75f0d",
+          "vertexCount": 2488,
+          "triangleCount": 1244,
+          "primitiveCount": 36,
+          "distinctColorCount": 7,
+          "voxelSizeMeters": 0.032
+        }
+      }
+    },
+    {
+      "id": "c4_pi_furn_mother_of_pearl_inlay_bench",
+      "inputDigest": "b62bfb3ced3efbd89302b37f94cf62fd4ed5f083d8ad73af5974a7f73ba4c8e9",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.736,
+            "y": 0,
+            "z": -0.32
+          },
+          "max": {
+            "x": 0.736,
+            "y": 1.248,
+            "z": 0.32
+          }
+        },
+        "declaredVertices": 3400,
+        "declaredPrimitives": 38,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.032,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.736,
+              "y": 0,
+              "z": -0.32
+            },
+            "max": {
+              "x": 0.736,
+              "y": 1.248,
+              "z": 0.32
+            }
+          },
+          "buildHash": "4ea8d0d1d874ca797d9341853c913bca18636ca1d953e5f22bba2e84cb956e9f",
+          "vertexCount": 3400,
+          "triangleCount": 1700,
+          "primitiveCount": 38,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.032
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.736,
+              "y": 0,
+              "z": -0.32
+            },
+            "max": {
+              "x": 0.736,
+              "y": 1.248,
+              "z": 0.32
+            }
+          },
+          "buildHash": "255ff0d9daa636863fb0f5a780c0b6689f0ada53471607a3b6f404b89da399d7",
+          "vertexCount": 3400,
+          "triangleCount": 1700,
+          "primitiveCount": 38,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.032
+        }
+      }
+    },
+    {
+      "id": "c4_pi_garment_pandanus_woven_sarong_skirt",
+      "inputDigest": "c84582575f61490d5ef2b9b83ec85c04cb4edd106a24160da03295aff6d9aff1",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.192,
+            "y": 0,
+            "z": -0.12
+          },
+          "max": {
+            "x": 0.192,
+            "y": 0.72,
+            "z": 0.12
+          }
+        },
+        "declaredVertices": 720,
+        "declaredPrimitives": 32,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.024,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.192,
+              "y": 0,
+              "z": -0.12
+            },
+            "max": {
+              "x": 0.192,
+              "y": 0.72,
+              "z": 0.12
+            }
+          },
+          "buildHash": "9a29a9ad51a40ec68f830ee66e36746f2b0eaeb7ebbd92a0f65d6a8b63e66cb1",
+          "vertexCount": 720,
+          "triangleCount": 360,
+          "primitiveCount": 32,
+          "distinctColorCount": 6,
+          "voxelSizeMeters": 0.024
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.192,
+              "y": 0,
+              "z": -0.12
+            },
+            "max": {
+              "x": 0.192,
+              "y": 0.72,
+              "z": 0.12
+            }
+          },
+          "buildHash": "ba218015d548f377d736b91b7a160c406a65d85d9760968e28e48192770ed32b",
+          "vertexCount": 720,
+          "triangleCount": 360,
+          "primitiveCount": 32,
+          "distinctColorCount": 6,
+          "voxelSizeMeters": 0.024
+        }
+      }
+    },
+    {
+      "id": "c4_pi_garment_turtle_carapace_navigator_cape",
+      "inputDigest": "2a60aaa7dec3af1a283f5787a145d56f7997c4ff9d2d9322b1d91ed6280c93db",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.264,
+            "y": 0,
+            "z": -0.108
+          },
+          "max": {
+            "x": 0.264,
+            "y": 0.6,
+            "z": 0.108
+          }
+        },
+        "declaredVertices": 1824,
+        "declaredPrimitives": 34,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.024,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.264,
+              "y": 0,
+              "z": -0.108
+            },
+            "max": {
+              "x": 0.264,
+              "y": 0.6,
+              "z": 0.108
+            }
+          },
+          "buildHash": "60e44885652a38981902dca5beee485aa1e1e8998ee14c083309a158af84ca35",
+          "vertexCount": 1824,
+          "triangleCount": 912,
+          "primitiveCount": 34,
+          "distinctColorCount": 6,
+          "voxelSizeMeters": 0.024
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.264,
+              "y": 0,
+              "z": -0.108
+            },
+            "max": {
+              "x": 0.264,
+              "y": 0.6,
+              "z": 0.108
+            }
+          },
+          "buildHash": "cb49a0f78436be56a7c4087ec4b3bd0753419d89eebcea83cbba053ceff85304",
+          "vertexCount": 1824,
+          "triangleCount": 912,
+          "primitiveCount": 34,
+          "distinctColorCount": 6,
+          "voxelSizeMeters": 0.024
+        }
+      }
+    },
+    {
+      "id": "c4_pi_inst_sharkskin_pahu_festival_drum",
+      "inputDigest": "c95e8a502dab856bd3b77ae9898a6ed27619bfd348b35ccbaa931b572382956a",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.175,
+            "y": 0,
+            "z": -0.175
+          },
+          "max": {
+            "x": 0.175,
+            "y": 0.625,
+            "z": 0.175
+          }
+        },
+        "declaredVertices": 1048,
+        "declaredPrimitives": 36,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.025,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.175,
+              "y": 0,
+              "z": -0.175
+            },
+            "max": {
+              "x": 0.175,
+              "y": 0.625,
+              "z": 0.175
+            }
+          },
+          "buildHash": "fe72472ddb1c2fe61057be69d922b99f60c4b93be3201e98d07c11f178294fab",
+          "vertexCount": 1048,
+          "triangleCount": 524,
+          "primitiveCount": 36,
+          "distinctColorCount": 6,
+          "voxelSizeMeters": 0.025
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.175,
+              "y": 0,
+              "z": -0.175
+            },
+            "max": {
+              "x": 0.175,
+              "y": 0.625,
+              "z": 0.175
+            }
+          },
+          "buildHash": "09ef2450d43485777ef0f34bce1c5346e77ae6c4656a4170c50bfced9ff90169",
+          "vertexCount": 1048,
+          "triangleCount": 524,
+          "primitiveCount": 36,
+          "distinctColorCount": 6,
+          "voxelSizeMeters": 0.025
+        }
+      }
+    },
+    {
+      "id": "c4_pi_island_geothermal_lagoon_turtle_cove",
+      "inputDigest": "4dbaa8fa6698e081fde224f4a828c0ccc135927b16f7b1daaf5858469c13c2c5",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -1.938,
+            "y": -2.2,
+            "z": -1.938
+          },
+          "max": {
+            "x": 1.938,
+            "y": 2.56,
+            "z": 1.938
+          }
+        },
+        "declaredVertices": 4108,
+        "declaredPrimitives": 54,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.034,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -1.938,
+              "y": -2.2,
+              "z": -1.938
+            },
+            "max": {
+              "x": 1.938,
+              "y": 2.56,
+              "z": 1.938
+            }
+          },
+          "buildHash": "d88d02968c1d63f73f77a5461e499184fc3a95819fb794adea51b7b5dd5fb395",
+          "vertexCount": 4108,
+          "triangleCount": 2054,
+          "primitiveCount": 54,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.034
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -1.938,
+              "y": -2.2,
+              "z": -1.938
+            },
+            "max": {
+              "x": 1.938,
+              "y": 2.56,
+              "z": 1.938
+            }
+          },
+          "buildHash": "e05abca6e5784377a2a2ea980ff3de07be67af6451fd13282982c39382d43180",
+          "vertexCount": 4108,
+          "triangleCount": 2054,
+          "primitiveCount": 54,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.034
+        }
+      }
+    },
+    {
+      "id": "c4_pi_vessel_twin_hull_voyaging_catamaran",
+      "inputDigest": "8f5c1be28597ce0e0e0b6ad1780e024306412482bd19d2d3ea781cefcca7e8d2",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -1.564,
+            "y": -0.85,
+            "z": -3.825
+          },
+          "max": {
+            "x": 1.564,
+            "y": 4.08,
+            "z": 3.825
+          }
+        },
+        "declaredVertices": 5956,
+        "declaredPrimitives": 58,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.034,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -1.564,
+              "y": -0.85,
+              "z": -3.825
+            },
+            "max": {
+              "x": 1.564,
+              "y": 4.08,
+              "z": 3.825
+            }
+          },
+          "buildHash": "accaedf691cd5a7795f9624165a3f1649e419bdd33f8d1e3048d6a377b516849",
+          "vertexCount": 5956,
+          "triangleCount": 2978,
+          "primitiveCount": 58,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.034
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -1.564,
+              "y": -0.85,
+              "z": -3.825
+            },
+            "max": {
+              "x": 1.564,
+              "y": 4.08,
+              "z": 3.825
+            }
+          },
+          "buildHash": "09ed528253c2b31af1196af7a57862696d9f29da416b92921dab0f9042824b8c",
+          "vertexCount": 5956,
+          "triangleCount": 2978,
+          "primitiveCount": 58,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.034
+        }
+      }
+    },
+    {
+      "id": "c4_pi_wep_coral_pronged_reef_trident",
+      "inputDigest": "92e8154bf039f9658beaa2983c8c57fbcecd40bea67f52d8437152561fd4bafa",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.16,
+            "y": 0,
+            "z": -0.04
+          },
+          "max": {
+            "x": 0.16,
+            "y": 1.5,
+            "z": 0.04
+          }
+        },
+        "declaredVertices": 1320,
+        "declaredPrimitives": 36,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.02,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.16,
+              "y": 0,
+              "z": -0.04
+            },
+            "max": {
+              "x": 0.16,
+              "y": 1.5,
+              "z": 0.04
+            }
+          },
+          "buildHash": "7c2eca6e895b44b40bec9b9d3b4ae0d7059b132cae92a5671e011b7b5ed02b25",
+          "vertexCount": 1320,
+          "triangleCount": 660,
+          "primitiveCount": 36,
+          "distinctColorCount": 6,
+          "voxelSizeMeters": 0.02
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.16,
+              "y": 0,
+              "z": -0.04
+            },
+            "max": {
+              "x": 0.16,
+              "y": 1.5,
+              "z": 0.04
+            }
+          },
+          "buildHash": "7b63e93181bb0cd03af4f0414e31cfdcc24a9efb8246c079b8c84922f38e7b10",
+          "vertexCount": 1320,
+          "triangleCount": 660,
+          "primitiveCount": 36,
+          "distinctColorCount": 6,
+          "voxelSizeMeters": 0.02
+        }
+      }
+    }
+  ]
+}
