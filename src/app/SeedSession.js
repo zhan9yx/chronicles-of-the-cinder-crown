@@ -6,6 +6,9 @@
  *
  * Exports and production consumers:
  * - `createSeedSession(game, options?)`: `WP-20U` (`src/main.js` / `src/app/WorldSystemBinding.js`)
+ *   (0 new named exports in Turn 21 `WP-21W`; optional `seed.growth`, borrowed
+ *   `worldPorts.growthPorts`, `initialGrowthState` preflight, `reviewRoomAdmission`,
+ *   and `raidOptions.chooseIntent` observer forwarding extend this contract.)
  *
  * Guarantees:
  * - Zero mutable module state, zero parallel clocks, zero timers, zero DOM or
@@ -35,6 +38,10 @@ import {
   computeSeedProfileDigest,
   validateSeedStateSnapshot,
 } from '../save/slices/SeedStateSlice.js';
+import {
+  computeGrowthRulesDigest,
+  validateGrowthSnapshot,
+} from '../save/slices/GrowthSlice.js';
 import { compilePlantProfile } from '../world/botany/PlantDevelopment.js';
 import { reviewSeed } from '../world/generation/WorldCompatibility.js';
 import { regionSubjectKey } from '../world/regions/RegionSubjectKey.js';
@@ -43,6 +50,7 @@ import { createNpcPresentation } from './NpcDialoguePresentation.js';
 import { consequencePorts } from './WorldConsequences.js';
 
 const SEED_STATE_VERSION = 1;
+const GROWTH_CONFIG_VERSION = 1;
 const LEGACY_GENERATOR_DEFAULT = 1;
 const DEFAULT_MAX_REGIONS = 256;
 const HARD_MAX_REGIONS = 4096;
@@ -57,6 +65,15 @@ const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const VALID_MODES = new Set(['create', 'restore', 'join', 'reconnect']);
 const VALID_AUTHORITIES = new Set(['solo', 'host', 'guest']);
 const SEED_BOOL_FLAGS = Object.freeze(['residents', 'ecology', 'tactics', 'dormant', 'trace']);
+const GROWTH_BOOL_FLAGS = Object.freeze(['roles', 'expansion', 'evolution', 'professions', 'motion']);
+const GROWTH_CONFIG_KEYS = new Set(['version', ...GROWTH_BOOL_FLAGS]);
+const EXPANSION_DISABLED_TOKENS = new Set([
+  'growth',
+  'seed.growth',
+  'growth.expansion',
+  'seed.growth.expansion',
+  'pack_fauna_creature_families_expansion',
+]);
 
 const OPTIONS_KEYS = new Set([
   'mode',
@@ -79,6 +96,11 @@ const OPTIONS_KEYS = new Set([
   'legacy',
   'legacySource',
   'initialSeedState',
+  'growthPorts',
+  'growthRules',
+  'initialGrowthState',
+  'initialUnifiedWorld',
+  'expansionPackApproved',
 ]);
 
 const SEED_CONFIG_KEYS = new Set([
@@ -96,12 +118,23 @@ const SEED_CONFIG_KEYS = new Set([
   'supported',
   'requirements',
   'available',
+  'growth',
 ]);
 
 const COMMIT_EXTRA_KEYS = new Set(['hasConfirmedInput', 'allowPopulationChange']);
-const JOIN_EXTRA_KEYS = new Set(['locked']);
-const RAID_EXTRA_KEYS = new Set(['tactics', 'canSee', 'spatial', 'isWalkable', 'getEffective']);
-const REVIEW_OVERRIDE_KEYS = new Set(['world', 'supported', 'requirements', 'available']);
+const ROOM_EXTRA_KEYS = new Set(['action', 'worldId', 'role', 'growthState']);
+const JOIN_EXTRA_KEYS = new Set(['locked', 'worldId', 'role', 'growthState']);
+const RAID_EXTRA_KEYS = new Set(['tactics', 'canSee', 'spatial', 'isWalkable', 'getEffective', 'chooseIntent']);
+const REVIEW_OVERRIDE_KEYS = new Set([
+  'world',
+  'supported',
+  'requirements',
+  'available',
+  'growthState',
+  'unifiedWorld',
+  'growthRules',
+  'expansionPackApproved',
+]);
 const SYNC_STATE_KEYS = new Set(['inCombat', 'online', 'worldId', 'revision', 'saveRevision', 'actorId', 'sessionId', 'frame', 'performance']);
 
 const WORLD_AXIS_FIELDS = Object.freeze([
@@ -305,7 +338,7 @@ function readActiveWorldId(game) {
   return null;
 }
 
-function rejectSession(reason, review = null) {
+function rejectSession(reason, review = null, extra = null) {
   return Object.freeze({
     ok: false,
     reason,
@@ -313,8 +346,187 @@ function rejectSession(reason, review = null) {
     enabled: EMPTY_FROZEN_ARRAY,
     disabled: review?.disabled ?? EMPTY_FROZEN_ARRAY,
     gaps: review?.gaps ?? EMPTY_FROZEN_ARRAY,
+    ...(extra || {}),
     dispose: noop,
   });
+}
+
+function isSyncFunction(fn) {
+  if (typeof fn !== 'function') return false;
+  const tag = Object.prototype.toString.call(fn);
+  return (
+    tag !== '[object AsyncFunction]' &&
+    tag !== '[object GeneratorFunction]' &&
+    tag !== '[object AsyncGeneratorFunction]'
+  );
+}
+
+function swallowThenable(value) {
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return;
+  try {
+    let cursor = value;
+    while (cursor !== null) {
+      const desc = Object.getOwnPropertyDescriptor(cursor, 'then');
+      if (desc) {
+        if (hasOwn(desc, 'value') && typeof desc.value === 'function') {
+          desc.value.call(value, noop, noop);
+        }
+        return;
+      }
+      cursor = Object.getPrototypeOf(cursor);
+    }
+  } catch {
+    // Isolate malformed thenables.
+  }
+}
+
+function deepFreezePlain(value, seen = new WeakSet()) {
+  if (value === null || typeof value !== 'object' || seen.has(value)) return value;
+  seen.add(value);
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i += 1) deepFreezePlain(value[i], seen);
+    return Object.freeze(value);
+  }
+  const keys = Object.keys(value);
+  for (let i = 0; i < keys.length; i += 1) deepFreezePlain(value[keys[i]], seen);
+  return Object.freeze(value);
+}
+
+function rollCacheKey(purpose, ordinal) {
+  if (typeof purpose !== 'string' || typeof ordinal !== 'number' || !Number.isFinite(ordinal)) return null;
+  return JSON.stringify([purpose, ordinal === 0 ? 0 : ordinal]);
+}
+
+function freezeCachedRollValue(value) {
+  if (value === null || typeof value !== 'object') return value;
+  try {
+    return deepFreezePlain(structuredClone(value));
+  } catch {
+    return hasOwn(value, 'ok') && value.ok === false && typeof value.reason === 'string'
+      ? Object.freeze({ ok: false, reason: value.reason })
+      : undefined;
+  }
+}
+
+function buildRecordedIntentInput(input, cachedDraws) {
+  if (!isPlainRecord(input)) return { recordedInput: input, hasRollFn: false, cloneSource: null };
+  const keys = Reflect.ownKeys(input);
+  const recorded = {};
+  const cloneSource = {};
+  let hasRollFn = false;
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    if (typeof k !== 'string' || DANGEROUS_KEYS.has(k)) {
+      return { recordedInput: input, hasRollFn: false, cloneSource: null };
+    }
+    const desc = Object.getOwnPropertyDescriptor(input, k);
+    if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) {
+      return { recordedInput: input, hasRollFn: false, cloneSource: null };
+    }
+    if (k === 'roll' && typeof desc.value === 'function') {
+      hasRollFn = true;
+      const rawRoll = desc.value;
+      recorded.roll = function recordedDecisionRoll(purpose, ordinal) {
+        const key = rollCacheKey(purpose, ordinal);
+        if (key !== null && cachedDraws.has(key)) {
+          const hit = cachedDraws.get(key);
+          if (hit.threw) throw new Error('roll_failed');
+          return hit.value;
+        }
+        try {
+          const value = rawRoll(purpose, ordinal);
+          if (key !== null) cachedDraws.set(key, { threw: false, value: freezeCachedRollValue(value) });
+          return value;
+        } catch (err) {
+          if (key !== null) cachedDraws.set(key, { threw: true, value: undefined });
+          throw err;
+        }
+      };
+    } else {
+      recorded[k] = desc.value;
+      cloneSource[k] = desc.value;
+    }
+  }
+  return { recordedInput: recorded, hasRollFn, cloneSource };
+}
+
+function readSubjectWorldId(input) {
+  const selfD = readOwnData(input, 'self');
+  if (!selfD.ok || !selfD.found || !selfD.value || typeof selfD.value !== 'object') return null;
+  const keyD = readOwnData(selfD.value, 'key');
+  if (!keyD.ok || !keyD.found || typeof keyD.value !== 'string') return null;
+  const raw = keyD.value;
+  if (raw.length < 7 || raw[0] !== '[' || raw[raw.length - 1] !== ']') return null;
+  try {
+    const parts = JSON.parse(raw);
+    if (Array.isArray(parts) && parts.length === 3 && isNonEmptyTrimmed(parts[0]) && isNonEmptyTrimmed(parts[1]) && isNonEmptyTrimmed(parts[2])) {
+      return parts[0];
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function parseGrowthConfig(raw) {
+  if (raw === undefined) return { ok: true, mode: 'omit', value: null };
+  if (raw === false) return { ok: true, mode: 'disabled', value: false };
+  if (!isPlainRecord(raw)) return fail('invalid_growth_config', { path: 'seed.growth' });
+  const keys = Reflect.ownKeys(raw);
+  if (keys.length > 16) return fail('invalid_growth_config', { path: 'seed.growth' });
+  const rec = {};
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    if (typeof k !== 'string') return fail('invalid_field_key', { path: 'seed.growth' });
+    const kp = `seed.growth.${k}`;
+    if (DANGEROUS_KEYS.has(k)) return fail('dangerous_property', { path: kp });
+    const desc = Object.getOwnPropertyDescriptor(raw, k);
+    if (!desc || !desc.enumerable) return fail('non_enumerable_property', { path: kp });
+    if (!hasOwn(desc, 'value')) return fail('accessor_property', { path: kp });
+    if (!GROWTH_CONFIG_KEYS.has(k)) return fail('unknown_field', { path: kp });
+    rec[k] = desc.value;
+  }
+  if (!hasOwn(rec, 'version') || !isSafeInt(rec.version)) {
+    return fail('invalid_growth_version', { path: 'seed.growth.version' });
+  }
+  if (rec.version < GROWTH_CONFIG_VERSION) {
+    return fail('stale_growth_version', { path: 'seed.growth.version' });
+  }
+  if (rec.version > GROWTH_CONFIG_VERSION) {
+    return fail('unsupported_growth_version', { path: 'seed.growth.version' });
+  }
+  const out = { version: GROWTH_CONFIG_VERSION };
+  for (let i = 0; i < GROWTH_BOOL_FLAGS.length; i += 1) {
+    const flag = GROWTH_BOOL_FLAGS[i];
+    if (hasOwn(rec, flag) && rec[flag] !== undefined) {
+      if (typeof rec[flag] !== 'boolean') {
+        return fail('invalid_growth_flag', { path: `seed.growth.${flag}` });
+      }
+      out[flag] = rec[flag];
+    } else {
+      out[flag] = false;
+    }
+  }
+  return { ok: true, mode: 'enabled', value: Object.freeze(out) };
+}
+
+function validateGrowthPortsShallow(raw) {
+  if (raw === undefined || raw === null) return { ok: true, value: null };
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    return fail('invalid_growth_ports', { path: 'growthPorts' });
+  }
+  const keys = Reflect.ownKeys(raw);
+  if (keys.length > 64) return fail('invalid_growth_ports', { path: 'growthPorts' });
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    if (typeof k !== 'string') return fail('invalid_field_key', { path: 'growthPorts' });
+    const kp = `growthPorts.${k}`;
+    if (DANGEROUS_KEYS.has(k)) return fail('dangerous_property', { path: kp });
+    const desc = Object.getOwnPropertyDescriptor(raw, k);
+    if (!desc || !desc.enumerable) return fail('non_enumerable_property', { path: kp });
+    if (!hasOwn(desc, 'value')) return fail('accessor_property', { path: kp });
+  }
+  return { ok: true, value: raw };
 }
 
 function canonicalRowKey(row) {
@@ -600,6 +812,44 @@ export function createSeedSession(game, options = {}) {
   if (!delegatedRes.ok) return rejectSession(delegatedRes.reason);
   const delegatedTurnIds = delegatedRes.value;
 
+  const growthParsed = hasOwn(seedCfg, 'growth')
+    ? parseGrowthConfig(seedCfg.growth)
+    : { ok: true, mode: 'omit', value: null };
+  if (!growthParsed.ok) {
+    return rejectSession(growthParsed.reason, null, growthParsed.path ? { path: growthParsed.path } : null);
+  }
+
+  let rawGrowthPorts;
+  if (hasOwn(opt, 'growthPorts')) {
+    rawGrowthPorts = opt.growthPorts;
+  } else {
+    const gpD = readOwnData(basePorts, 'growthPorts');
+    if (!gpD.ok) return rejectSession(gpD.reason, null, { path: 'worldPorts.growthPorts' });
+    rawGrowthPorts = gpD.value;
+  }
+  const shouldInspectGrowthPorts =
+    growthParsed.mode === 'enabled' || hasOwn(opt, 'growthPorts') || rawGrowthPorts !== undefined;
+  let growthPorts = null;
+  if (shouldInspectGrowthPorts) {
+    const gpRes = validateGrowthPortsShallow(rawGrowthPorts);
+    if (!gpRes.ok) return rejectSession(gpRes.reason, null, gpRes.path ? { path: gpRes.path } : null);
+    growthPorts = gpRes.value;
+  }
+
+  if (hasOwn(opt, 'expansionPackApproved') && opt.expansionPackApproved !== undefined && typeof opt.expansionPackApproved !== 'boolean') {
+    return rejectSession('invalid_options', null, { path: 'expansionPackApproved' });
+  }
+  let expansionPackApproved = opt.expansionPackApproved;
+  if (expansionPackApproved === undefined && growthPorts !== null) {
+    const epD = readOwnData(growthPorts, 'expansionPackApproved');
+    if (epD.ok && epD.found && epD.value !== undefined) {
+      if (typeof epD.value !== 'boolean') {
+        return rejectSession('invalid_growth_ports', null, { path: 'growthPorts.expansionPackApproved' });
+      }
+      expansionPackApproved = epD.value;
+    }
+  }
+
   const rawDialogue = hasOwn(opt, 'dialogue') ? opt.dialogue : seedCfg.dialogue;
   let dialogueConfig = null;
   if (rawDialogue !== undefined && rawDialogue !== null && rawDialogue !== false) {
@@ -773,6 +1023,164 @@ export function createSeedSession(game, options = {}) {
   if (delegatedTurnIds !== undefined) {
     activeSeedObj.delegatedTurnIds = delegatedTurnIds;
   }
+
+  let growthRulesDigest = null;
+  let growthRulesVersionReady = false;
+  if (hasOwn(opt, 'growthRules') && opt.growthRules !== undefined && opt.growthRules !== null) {
+    const rulesDigestRes = computeGrowthRulesDigest(opt.growthRules);
+    if (!rulesDigestRes.ok) {
+      const path = rulesDigestRes.path ? `growthRules.${rulesDigestRes.path}` : 'growthRules';
+      return rejectSession(rulesDigestRes.reason, review, { path });
+    }
+    growthRulesDigest = rulesDigestRes.digest;
+    growthRulesVersionReady = Boolean(
+      isPlainRecord(opt.growthRules) &&
+        (hasOwn(opt.growthRules, 'version') ||
+          hasOwn(opt.growthRules, 'policyVersion') ||
+          hasOwn(opt.growthRules, 'rulesVersion') ||
+          hasOwn(opt.growthRules, 'digest'))
+    );
+  }
+
+  const growthDiagnostics = [];
+  const isGrowthDisabledByReview = (flag) =>
+    disabledSet.has('growth') ||
+    disabledSet.has('seed.growth') ||
+    disabledSet.has(`growth.${flag}`) ||
+    disabledSet.has(`seed.growth.${flag}`) ||
+    (flag === 'expansion' && disabledSet.has('pack_fauna_creature_families_expansion'));
+
+  let activeGrowthObj = null;
+  let crossSpeciesReady = false;
+  if (growthParsed.mode === 'disabled') {
+    activeSeedObj.growth = false;
+  } else if (growthParsed.mode === 'enabled') {
+    const reqG = growthParsed.value;
+    const nextG = {
+      version: GROWTH_CONFIG_VERSION,
+      roles: false,
+      expansion: false,
+      evolution: false,
+      professions: false,
+      motion: false,
+    };
+
+    if (reqG.roles) {
+      if (isGrowthDisabledByReview('roles')) {
+        growthDiagnostics.push(Object.freeze({
+          path: 'seed.growth.roles',
+          code: 'disabled_by_review',
+          severity: 'disabled',
+          message: 'seed.growth.roles is disabled by compatibility review',
+        }));
+      } else if (!activeSeedObj.ecology) {
+        growthDiagnostics.push(Object.freeze({
+          path: 'seed.growth.roles',
+          code: 'missing_ecology_dependency',
+          requires: 'seed.ecology',
+          severity: 'disabled',
+          message: 'seed.growth.roles requires seed.ecology to be enabled',
+        }));
+      } else {
+        nextG.roles = true;
+      }
+    }
+
+    if (reqG.expansion) {
+      if (isGrowthDisabledByReview('expansion')) {
+        growthDiagnostics.push(Object.freeze({
+          path: 'seed.growth.expansion',
+          code: 'disabled_by_review',
+          severity: 'disabled',
+          message: 'seed.growth.expansion is disabled by compatibility review',
+        }));
+      } else if (!activeSeedObj.ecology) {
+        growthDiagnostics.push(Object.freeze({
+          path: 'seed.growth.expansion',
+          code: 'missing_ecology_dependency',
+          requires: 'seed.ecology',
+          severity: 'disabled',
+          message: 'seed.growth.expansion requires seed.ecology to be enabled',
+        }));
+      } else if (expansionPackApproved === false) {
+        growthDiagnostics.push(Object.freeze({
+          path: 'seed.growth.expansion',
+          code: 'expansion_pack_unapproved',
+          requires: 'pack_fauna_creature_families_expansion',
+          severity: 'disabled',
+          message: 'Expansion fauna pack is not approved',
+        }));
+      } else {
+        nextG.expansion = true;
+      }
+    }
+
+    if (reqG.evolution) {
+      if (isGrowthDisabledByReview('evolution')) {
+        growthDiagnostics.push(Object.freeze({
+          path: 'seed.growth.evolution',
+          code: 'disabled_by_review',
+          severity: 'disabled',
+          message: 'seed.growth.evolution is disabled by compatibility review',
+        }));
+      } else if (!activeSeedObj.ecology) {
+        growthDiagnostics.push(Object.freeze({
+          path: 'seed.growth.evolution',
+          code: 'missing_ecology_dependency',
+          requires: 'seed.ecology',
+          severity: 'disabled',
+          message: 'seed.growth.evolution requires seed.ecology to be enabled',
+        }));
+      } else {
+        nextG.evolution = true;
+        const missing = [];
+        if (!nextG.expansion) missing.push('seed.growth.expansion');
+        if (!nextG.roles) missing.push('seed.growth.roles');
+        if (!growthRulesVersionReady) missing.push('growthRules.version');
+        if (missing.length === 0) {
+          crossSpeciesReady = true;
+        } else {
+          growthDiagnostics.push(Object.freeze({
+            path: 'seed.growth.evolution',
+            code: 'cross_species_prerequisites_incomplete',
+            missing: Object.freeze(missing),
+            severity: 'warning',
+            message: 'Cross-species evolution requires expansion, roles, and a versioned rules basis',
+          }));
+        }
+      }
+    }
+
+    if (reqG.professions) {
+      if (isGrowthDisabledByReview('professions')) {
+        growthDiagnostics.push(Object.freeze({
+          path: 'seed.growth.professions',
+          code: 'disabled_by_review',
+          severity: 'disabled',
+          message: 'seed.growth.professions is disabled by compatibility review',
+        }));
+      } else {
+        nextG.professions = true;
+      }
+    }
+
+    if (reqG.motion) {
+      if (isGrowthDisabledByReview('motion')) {
+        growthDiagnostics.push(Object.freeze({
+          path: 'seed.growth.motion',
+          code: 'disabled_by_review',
+          severity: 'disabled',
+          message: 'seed.growth.motion is disabled by compatibility review',
+        }));
+      } else {
+        nextG.motion = true;
+      }
+    }
+
+    activeGrowthObj = Object.freeze(nextG);
+    activeSeedObj.growth = activeGrowthObj;
+  }
+  const frozenGrowthDiagnostics = Object.freeze(growthDiagnostics);
   const activeSeed = Object.freeze(activeSeedObj);
 
   const baseDialogueD = readOwnData(basePorts, 'dialogue');
@@ -1008,6 +1416,192 @@ export function createSeedSession(game, options = {}) {
   }
 
   const tracedDefaultChooseIntent = trace !== null ? wrapDecide(chooseIntent) : null;
+  let cachedRaidChooseIntent = null;
+  let validatedInitialGrowthState = null;
+  let initialGrowthHasDelta = false;
+
+  function hasAuthoritativeGrowthFlags() {
+    return Boolean(
+      activeGrowthObj !== null &&
+        (activeGrowthObj.roles ||
+          activeGrowthObj.expansion ||
+          activeGrowthObj.evolution ||
+          activeGrowthObj.professions)
+    );
+  }
+
+  function hasLocalLiveGrowth() {
+    const rt = game?.growthRuntime;
+    if (rt && typeof rt === 'object' && rt.disposed !== true && rt.worldId === worldId) {
+      return true;
+    }
+    return false;
+  }
+
+  function hasAuthoritativeGrowthState(extraGrowthState) {
+    if (extraGrowthState !== undefined && extraGrowthState !== null) {
+      const checked = validateGrowthSnapshot(extraGrowthState, { requireSorted: false });
+      return checked.ok ? checked.hasDelta : true;
+    }
+    if (validatedInitialGrowthState !== null && initialGrowthHasDelta) return true;
+    const pending = game?.pendingGrowthState;
+    if (pending && typeof pending === 'object' && pending.worldId === worldId) {
+      const checked = validateGrowthSnapshot(pending, { requireSorted: false });
+      if (checked.ok && checked.hasDelta) return true;
+    }
+    const rt = game?.growthRuntime;
+    if (rt && typeof rt === 'object' && rt.disposed !== true && rt.worldId === worldId) {
+      if (typeof rt.hasDelta === 'function') {
+        try {
+          if (rt.hasDelta() === true) return true;
+        } catch {
+          return true;
+        }
+      } else if (rt.hasDelta === true) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function reviewRoomAdmission(extra) {
+    if (disposed) return fail('disposed');
+    let ex = {};
+    if (extra !== undefined) {
+      const exRes = readShallowPlain(extra, ROOM_EXTRA_KEYS, 'invalid_options', 16);
+      if (!exRes.ok) return exRes;
+      ex = exRes.value;
+    }
+    const action = ex.action === undefined ? 'host' : ex.action;
+    if (action !== 'create' && action !== 'host' && action !== 'join') {
+      return fail('invalid_options', { path: 'action' });
+    }
+    const role = ex.role === undefined ? (action === 'join' ? 'guest' : 'host') : ex.role;
+    if (role !== 'host' && role !== 'guest') {
+      return fail('invalid_options', { path: 'role' });
+    }
+    if (hasOwn(ex, 'worldId') && ex.worldId !== undefined && ex.worldId !== null && !isValidWorldId(ex.worldId)) {
+      return fail('invalid_world_id', { path: 'worldId' });
+    }
+    const targetWorldId = isNonEmptyTrimmed(ex.worldId) ? ex.worldId : worldId;
+    const visitingOtherWorld = action === 'join' && role === 'guest' && targetWorldId !== worldId;
+
+    if (visitingOtherWorld) {
+      if (ex.growthState !== undefined && ex.growthState !== null) {
+        const checked = validateGrowthSnapshot(ex.growthState, { requireSorted: false });
+        if (!checked.ok || checked.hasDelta) {
+          return fail('growth_room_unsupported', {
+            path: 'extensions.tier0Services.growth',
+            requiresSolo: true,
+            detail: 'authoritative_growth_state',
+          });
+        }
+      }
+      return Object.freeze({
+        ok: true,
+        authority: 'guest',
+        growthWritable: false,
+        parkLocal: hasLocalLiveGrowth() || Boolean(validatedInitialGrowthState && initialGrowthHasDelta),
+      });
+    }
+
+    if (hasAuthoritativeGrowthState(ex.growthState)) {
+      return fail('growth_room_unsupported', {
+        path: 'extensions.tier0Services.growth',
+        requiresSolo: true,
+        detail: 'authoritative_growth_state',
+      });
+    }
+    if (hasAuthoritativeGrowthFlags()) {
+      return fail('growth_room_unsupported', {
+        path: 'seed.growth',
+        requiresSolo: true,
+        detail: 'unnegotiated_growth_enabled',
+      });
+    }
+    return Object.freeze({
+      ok: true,
+      authority: role,
+      growthWritable: false,
+      parkLocal: false,
+    });
+  }
+
+  function wrapWorldScopedChooseIntent(candidate, boundRoomAtIssue, boundRoomIdAtIssue, boundEpochAtIssue) {
+    if (candidate === chooseIntent && trace === null) return chooseIntent;
+    if (
+      cachedRaidChooseIntent &&
+      cachedRaidChooseIntent.raw === candidate &&
+      cachedRaidChooseIntent.room === boundRoomAtIssue &&
+      cachedRaidChooseIntent.roomId === boundRoomIdAtIssue &&
+      cachedRaidChooseIntent.epoch === boundEpochAtIssue
+    ) {
+      return cachedRaidChooseIntent.fn;
+    }
+    let observing = false;
+    function worldScopedRaidChooseIntent(input) {
+      const cachedDraws = new Map();
+      const { recordedInput, hasRollFn, cloneSource } = buildRecordedIntentInput(input, cachedDraws);
+      const authoritative = chooseIntent(recordedInput);
+      if (observing || !cloneSource) return authoritative;
+      if (disposed || !activeWorldMatches()) return authoritative;
+      if (boundRoomAtIssue !== null) {
+        const curRoom = roomOf(game);
+        if (
+          curRoom !== boundRoomAtIssue ||
+          curRoom?.roomId !== boundRoomIdAtIssue ||
+          curRoom?.worldEffectsStatus?.epoch !== boundEpochAtIssue
+        ) {
+          return authoritative;
+        }
+      }
+      if (trace !== null) {
+        try {
+          if (trace.getStats().disposed === true) return authoritative;
+        } catch {
+          return authoritative;
+        }
+      }
+      const subjectWorldId = readSubjectWorldId(cloneSource);
+      if (subjectWorldId !== null && subjectWorldId !== worldId) return authoritative;
+      let cloned;
+      try {
+        cloned = deepFreezePlain(structuredClone(cloneSource));
+      } catch {
+        return authoritative;
+      }
+      let active = true;
+      const replayRoll = hasRollFn
+        ? function replayDecisionRoll(purpose, ordinal) {
+            if (!active) return fail('observer_inactive');
+            const key = rollCacheKey(purpose, ordinal);
+            if (key === null || !cachedDraws.has(key)) return fail('roll_unavailable');
+            const hit = cachedDraws.get(key);
+            if (hit.threw) throw new Error('roll_failed');
+            return hit.value;
+          }
+        : undefined;
+      const observedInput = hasRollFn ? Object.freeze({ ...cloned, roll: replayRoll }) : cloned;
+      observing = true;
+      try {
+        swallowThenable(candidate(observedInput));
+      } catch {
+        // Isolate observer failures so authoritative raid decisions never change.
+      } finally {
+        active = false;
+        observing = false;
+      }
+      return authoritative;
+    }
+    cachedRaidChooseIntent = {
+      raw: candidate,
+      room: boundRoomAtIssue,
+      roomId: boundRoomIdAtIssue,
+      epoch: boundEpochAtIssue,
+      fn: worldScopedRaidChooseIntent,
+    };
+    return worldScopedRaidChooseIntent;
+  }
 
   function composePorts(inputBase = game.worldPorts) {
     const base = inputBase && typeof inputBase === 'object' ? inputBase : {};
@@ -1016,6 +1610,9 @@ export function createSeedSession(game, options = {}) {
       ...base,
       seed: activeSeed,
     };
+    if (growthPorts !== null && base.growthPorts === undefined) {
+      next.growthPorts = growthPorts;
+    }
     if (hasDialogueConfig && presentation !== null) {
       next.dialogue = presentation.dialogue;
       next.llm = presentation.llm;
@@ -1041,8 +1638,16 @@ export function createSeedSession(game, options = {}) {
     return next;
   }
 
-  function roomOptions() {
+  function roomOptions(extra) {
     if (disposed) return Object.freeze({});
+    let ex = {};
+    if (extra !== undefined) {
+      const exRes = readShallowPlain(extra, ROOM_EXTRA_KEYS, 'invalid_options', 16);
+      if (!exRes.ok) return exRes;
+      ex = exRes.value;
+    }
+    const admission = reviewRoomAdmission({ action: 'host', role: 'host', ...ex });
+    if (!admission.ok) return admission;
     if (plantDevState.mode === 'enabled' && !isPlantDevBlockedByLegacy(game)) {
       return Object.freeze({ plantDevelopment: plantDevState.value });
     }
@@ -1055,14 +1660,22 @@ export function createSeedSession(game, options = {}) {
   function joinRoomOptions(extra) {
     if (disposed) return Object.freeze({});
     let lockedOverride;
+    let ex = {};
     if (extra !== undefined) {
       const exRes = readShallowPlain(extra, JOIN_EXTRA_KEYS, 'invalid_options', 8);
       if (!exRes.ok) return exRes;
-      if (hasOwn(exRes.value, 'locked') && typeof exRes.value.locked !== 'boolean') {
+      ex = exRes.value;
+      if (hasOwn(ex, 'locked') && typeof ex.locked !== 'boolean') {
         return fail('invalid_options');
       }
-      lockedOverride = exRes.value.locked;
+      lockedOverride = ex.locked;
     }
+    const admissionInput = { action: 'join' };
+    if (hasOwn(ex, 'role')) admissionInput.role = ex.role;
+    if (hasOwn(ex, 'worldId')) admissionInput.worldId = ex.worldId;
+    if (hasOwn(ex, 'growthState')) admissionInput.growthState = ex.growthState;
+    const admission = reviewRoomAdmission(admissionInput);
+    if (!admission.ok) return admission;
     if (plantDevState.mode === 'enabled' && !isPlantDevBlockedByLegacy(game)) {
       return Object.freeze({
         plantDevelopment: plantDevState.value,
@@ -1083,6 +1696,11 @@ export function createSeedSession(game, options = {}) {
       if (!exRes.ok) return exRes;
       ex = exRes.value;
     }
+    if (hasOwn(ex, 'chooseIntent') && ex.chooseIntent !== undefined && ex.chooseIntent !== null) {
+      if (!isSyncFunction(ex.chooseIntent)) {
+        return fail('invalid_options');
+      }
+    }
     const livePorts = game?.worldPorts && typeof game.worldPorts === 'object' ? game.worldPorts : {};
     const tactics = typeof ex.tactics === 'boolean' ? ex.tactics : Boolean(activeSeed.tactics);
     const canSee = typeof ex.canSee === 'function'
@@ -1095,11 +1713,37 @@ export function createSeedSession(game, options = {}) {
     const getEffective = typeof ex.getEffective === 'function'
       ? ex.getEffective
       : (typeof livePorts.getEffective === 'function' ? livePorts.getEffective : undefined);
+
+    let forwardedChooseIntent;
+    if (activeWorldMatches() && ex.chooseIntent !== null) {
+      let candidate = null;
+      if (isSyncFunction(ex.chooseIntent)) {
+        candidate = trace !== null ? wrapDecide(ex.chooseIntent) : ex.chooseIntent;
+      } else {
+        const liveChooseD = readOwnData(livePorts, 'chooseIntent');
+        if (liveChooseD.ok && liveChooseD.found && isSyncFunction(liveChooseD.value)) {
+          candidate = trace !== null ? wrapDecide(liveChooseD.value) : liveChooseD.value;
+        } else if (tracedDefaultChooseIntent !== null) {
+          candidate = tracedDefaultChooseIntent;
+        }
+      }
+      if (candidate !== null) {
+        const curRoom = roomOf(game);
+        forwardedChooseIntent = wrapWorldScopedChooseIntent(
+          candidate,
+          curRoom,
+          curRoom?.roomId ?? null,
+          curRoom?.worldEffectsStatus?.epoch ?? null
+        );
+      }
+    }
+
     const out = { tactics };
     if (canSee !== undefined) out.canSee = canSee;
     if (spatial !== undefined) out.spatial = spatial;
     if (isWalkable !== undefined) out.isWalkable = isWalkable;
     if (getEffective !== undefined) out.getEffective = getEffective;
+    if (forwardedChooseIntent !== undefined) out.chooseIntent = forwardedChooseIntent;
     return Object.freeze(out);
   }
 
@@ -1120,13 +1764,52 @@ export function createSeedSession(game, options = {}) {
     }
     const nextRequirements = hasOwn(ov, 'requirements') ? ov.requirements : resolvedRequirements;
     const nextAvailable = hasOwn(ov, 'available') ? ov.available : resolvedAvailable;
-    return reviewSeed({
+    const baseReview = reviewSeed({
       mode: 'restore',
       world: nextWorld,
       supported: nextSupported,
       ...(nextRequirements !== undefined ? { requirements: nextRequirements } : {}),
       ...(nextAvailable !== undefined ? { available: nextAvailable } : {}),
     });
+    if (!baseReview.ok) return baseReview;
+    if (hasOwn(ov, 'growthState') && ov.growthState !== undefined && ov.growthState !== null) {
+      let expectedDigest = growthRulesDigest;
+      if (hasOwn(ov, 'growthRules') && ov.growthRules !== undefined && ov.growthRules !== null) {
+        const rd = computeGrowthRulesDigest(ov.growthRules);
+        if (!rd.ok) return rejectSession(rd.reason, baseReview, rd.path ? { path: `growthRules.${rd.path}` } : null);
+        expectedDigest = rd.digest;
+      }
+      const nextGen = readWorldGeneratorVersion(nextWorld) ?? generatorVersion;
+      const nextExpApproved = hasOwn(ov, 'expansionPackApproved') ? ov.expansionPackApproved : expansionPackApproved;
+      const gRes = validateGrowthSnapshot(ov.growthState, {
+        worldId,
+        generatorVersion: nextGen,
+        ...(expectedDigest !== null ? { expectedRulesDigest: expectedDigest } : {}),
+        ...(hasOwn(ov, 'unifiedWorld') && ov.unifiedWorld !== undefined ? { unifiedWorld: ov.unifiedWorld } : {}),
+        ...(nextExpApproved !== undefined ? { expansionPackApproved: nextExpApproved } : {}),
+        seedConfig: seedCfg,
+      });
+      if (!gRes.ok) {
+        return rejectSession(gRes.reason, baseReview, gRes.path ? { path: `growth.${gRes.path}` } : null);
+      }
+      if (gRes.requiresExpansion) {
+        if (nextExpApproved === false) {
+          return rejectSession('expansion_pack_unapproved', baseReview, { path: 'growth.policy' });
+        }
+        const nextDisabled = new Set(baseReview.disabled);
+        let disabledByRev = false;
+        for (const token of EXPANSION_DISABLED_TOKENS) {
+          if (nextDisabled.has(token)) {
+            disabledByRev = true;
+            break;
+          }
+        }
+        if (disabledByRev || activeGrowthObj?.expansion !== true) {
+          return rejectSession('missing_expansion_dependency', baseReview, { path: 'seed.growth.expansion' });
+        }
+      }
+    }
+    return baseReview;
   }
 
   function sync(rawState) {
@@ -1282,6 +1965,9 @@ export function createSeedSession(game, options = {}) {
       } finally {
         rows.clear();
         hasPersisted = false;
+        cachedRaidChooseIntent = null;
+        validatedInitialGrowthState = null;
+        initialGrowthHasDelta = false;
         boundRoom = null;
         boundRoomId = null;
         boundEpoch = null;
@@ -1307,7 +1993,44 @@ export function createSeedSession(game, options = {}) {
     }
   }
 
+  if (hasOwn(opt, 'initialGrowthState') && opt.initialGrowthState !== undefined && opt.initialGrowthState !== null) {
+    const gRes = validateGrowthSnapshot(opt.initialGrowthState, {
+      worldId,
+      generatorVersion,
+      ...(growthRulesDigest !== null ? { expectedRulesDigest: growthRulesDigest } : {}),
+      ...(hasOwn(opt, 'initialUnifiedWorld') && opt.initialUnifiedWorld !== undefined
+        ? { unifiedWorld: opt.initialUnifiedWorld }
+        : {}),
+      ...(expansionPackApproved !== undefined ? { expansionPackApproved } : {}),
+      seedConfig: seedCfg,
+    });
+    if (!gRes.ok) {
+      dispose();
+      return rejectSession(gRes.reason, review, gRes.path ? { path: `growth.${gRes.path}` } : { path: 'growth' });
+    }
+    if (gRes.requiresExpansion) {
+      if (expansionPackApproved === false) {
+        dispose();
+        return rejectSession('expansion_pack_unapproved', review, { path: 'growth.policy' });
+      }
+      let disabledByRev = false;
+      for (const token of EXPANSION_DISABLED_TOKENS) {
+        if (disabledSet.has(token)) {
+          disabledByRev = true;
+          break;
+        }
+      }
+      if (disabledByRev || activeGrowthObj?.expansion !== true) {
+        dispose();
+        return rejectSession('missing_expansion_dependency', review, { path: 'seed.growth.expansion' });
+      }
+    }
+    validatedInitialGrowthState = gRes.value;
+    initialGrowthHasDelta = gRes.hasDelta;
+  }
+
   const borrowedPortsObj = { seed: activeSeed };
+  if (growthPorts !== null) borrowedPortsObj.growthPorts = growthPorts;
   if (presentation !== null) {
     borrowedPortsObj.dialogue = presentation.dialogue;
     borrowedPortsObj.llm = presentation.llm;
@@ -1321,7 +2044,7 @@ export function createSeedSession(game, options = {}) {
   if (trace !== null) borrowedPortsObj.onOutcome = trace.onOutcome;
   const borrowedPorts = Object.freeze(borrowedPortsObj);
 
-  const capabilities = Object.freeze({
+  const capabilitiesObj = {
     enabled: review.enabled,
     disabled: review.disabled,
     gaps: review.gaps,
@@ -1331,7 +2054,43 @@ export function createSeedSession(game, options = {}) {
     dormant: activeSeed.dormant,
     trace: activeSeed.trace,
     dialogue: Boolean(presentation !== null && hasDialogueConfig),
-  });
+  };
+  if (growthParsed.mode !== 'omit') {
+    capabilitiesObj.growth = activeSeedObj.growth;
+  }
+  const capabilities = Object.freeze(capabilitiesObj);
+
+  const growthHandle =
+    growthParsed.mode === 'omit'
+      ? null
+      : growthParsed.mode === 'disabled'
+        ? false
+        : Object.freeze({
+            version: GROWTH_CONFIG_VERSION,
+            enabled: Boolean(
+              activeGrowthObj.roles ||
+                activeGrowthObj.expansion ||
+                activeGrowthObj.evolution ||
+                activeGrowthObj.professions ||
+                activeGrowthObj.motion
+            ),
+            roles: activeGrowthObj.roles,
+            expansion: activeGrowthObj.expansion,
+            evolution: activeGrowthObj.evolution,
+            professions: activeGrowthObj.professions,
+            motion: activeGrowthObj.motion,
+            requested: growthParsed.value,
+            rulesDigest: growthRulesDigest,
+            crossSpeciesReady,
+            expansionPackApproved: expansionPackApproved !== false,
+            legacyRestoreWithoutPolicy: mode === 'restore' && validatedInitialGrowthState === null,
+            diagnostics: frozenGrowthDiagnostics,
+            get authority() { return currentAuthority(); },
+            get writable() { return !disposed && currentAuthority() === 'solo' && activeWorldMatches(); },
+            get canSpawnExpansion() {
+              return !disposed && activeGrowthObj.expansion && currentAuthority() === 'solo' && activeWorldMatches();
+            },
+          });
 
   handle = Object.freeze({
     ok: true,
@@ -1341,6 +2100,11 @@ export function createSeedSession(game, options = {}) {
     mode,
     maxRegions,
     seed: activeSeed,
+    growth: growthHandle,
+    growthPorts,
+    growthRulesDigest,
+    growthDiagnostics: frozenGrowthDiagnostics,
+    initialGrowthState: validatedInitialGrowthState,
     review,
     capabilities,
     enabled: review.enabled,
@@ -1361,6 +2125,7 @@ export function createSeedSession(game, options = {}) {
     consequencePorts: buildConsequencePorts,
     wrapOnCommitted,
     wrapDecide,
+    reviewRoomAdmission,
     roomOptions,
     joinRoomOptions,
     raidOptions,

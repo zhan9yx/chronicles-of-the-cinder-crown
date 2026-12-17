@@ -12,6 +12,11 @@ import {
   attachSeedSession as attachSeedSessionSlice,
   createSeedStateSlice,
 } from '../save/slices/SeedStateSlice.js';
+import {
+  assertSafeGrowthState,
+  attachGrowthRuntime as attachGrowthRuntimeSlice,
+  createGrowthSlice,
+} from '../save/slices/GrowthSlice.js';
 import { queueWorldRestore } from './UnifiedWorldRuntime.js';
 import { queueSeedRestore } from './SeedQuestRuntimeAdapter.js';
 import { AtomicWorld } from './AtomicWorld.js';
@@ -57,7 +62,7 @@ plan.push(slice('wonders',({game})=>game.worldDirector?.serializeWonders?.()??ga
       throw Error('Different live terrain');
     return {apply(){},rollback(){}};
   }));
-plan.push(createWorldSystemsSlice(),createWorldConsequencesSlice(),createSeedStateSlice());
+plan.push(createWorldSystemsSlice(),createWorldConsequencesSlice(),createSeedStateSlice(),createGrowthSlice());
 plan.push(slice('atomicWorld',({game})=>game.atomicWorld?.serialize()??game.pendingAtomic??null,(value,ctx)=>{
   const {game}=ctx;
   if (value && (!ctx.inventory || ctx.inventory.revision!==value.authority?.revision ||
@@ -73,20 +78,52 @@ plan.push(slice('atomicWorld',({game})=>game.atomicWorld?.serialize()??game.pend
   };
 }));
 
+function isSafeRemovableGrowthPrior(value) {
+  if (value===null || value===undefined) return true;
+  if (typeof value!=='object' || Array.isArray(value)) return false;
+  const proto=Object.getPrototypeOf(value);
+  if (proto!==Object.prototype && proto!==null) return false;
+  const vDesc=Object.getOwnPropertyDescriptor(value,'version');
+  if (vDesc && vDesc.enumerable && Object.prototype.hasOwnProperty.call(vDesc,'value') &&
+      typeof vDesc.value==='number' && vDesc.value>1) {
+    return false;
+  }
+  try {
+    assertSafeGrowthState({growth:value});
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function captureServices(game,quest) {
   const prior=game.priorServices;
   let base=prior??{};
+  let strippedGrowth=false;
   if (prior && typeof prior==='object' && !Array.isArray(prior)) {
     const seedDesc=Object.getOwnPropertyDescriptor(prior,'seedState');
-    if (seedDesc && seedDesc.enumerable && Object.prototype.hasOwnProperty.call(seedDesc,'value') &&
-        seedDesc.value===null) {
+    const stripSeed=Boolean(seedDesc && seedDesc.enumerable &&
+      Object.prototype.hasOwnProperty.call(seedDesc,'value') && seedDesc.value===null);
+    const growthDesc=Object.getOwnPropertyDescriptor(prior,'growth');
+    strippedGrowth=Boolean(growthDesc && growthDesc.enumerable &&
+      Object.prototype.hasOwnProperty.call(growthDesc,'value') &&
+      isSafeRemovableGrowthPrior(growthDesc.value));
+    if (stripSeed || strippedGrowth) {
       const descs=Object.getOwnPropertyDescriptors(prior);
-      delete descs.seedState;
+      if (stripSeed) delete descs.seedState;
+      if (strippedGrowth) delete descs.growth;
       base=Object.defineProperties({},descs);
     }
   }
   const result=snapshots(game).capture({game,quest},{tier0Services:base});
   if (!result.legacy) throw Error(result.reason);
+  if (strippedGrowth && game.priorServices===prior) {
+    const nextPrior={...base};
+    if (Object.prototype.hasOwnProperty.call(result.legacy.tier0Services,'growth')) {
+      nextPrior.growth=result.legacy.tier0Services.growth;
+    }
+    game.priorServices=nextPrior;
+  }
   return result.legacy.tier0Services;
 }
 
@@ -97,17 +134,21 @@ function snapshots(game) {
 export function restoreServices(game,data) {
   assertSafeWorldSlices(data);
   assertSafeSeedState(data);
+  assertSafeGrowthState(data);
   const bag=plain(data);
-  const ctx={game,inventory:bag.inventoryService};
-  const result=snapshots(game).restore({tier0Services:{worldSystems:null,worldConsequences:null,seedState:null,...bag}},ctx);
+  const ctx={game,inventory:bag.inventoryService,unifiedWorld:bag.unifiedWorld};
+  const result=snapshots(game).restore({tier0Services:{worldSystems:null,worldConsequences:null,seedState:null,growth:null,...bag}},ctx);
   if (!result.ok) throw Error('Session restore rejected '+result.reason);
   ctx.disposeWorldSystems?.dispose?.();
   ctx.disposeWorldConsequences?.dispose?.();
   ctx.disposeSeedSession?.dispose?.();
+  ctx.disposeGrowthRuntime?.dispose?.();
   ctx.onSeedStateCommitted?.();
+  ctx.onGrowthStateCommitted?.();
   game.atomicWorld?.dispose();
   game.atomicWorld=ctx.atomic??null;
   game.pendingAtomic=ctx.atomic?null:ctx.pending??null;
+  if (Object.prototype.hasOwnProperty.call(bag,'growth') && bag.growth===null) delete bag.growth;
   game.priorServices=bag;
   queueSeedRestore(game,ctx.seedQuests,{restoring:true});
   queueWorldRestore(game,ctx.unifiedWorld);
@@ -123,6 +164,10 @@ export function attachWorldConsequences(game,consequences) {
 
 export function attachSeedSession(game,session,options) {
   return attachSeedSessionSlice(game,session,options);
+}
+
+export function attachGrowthRuntime(game,runtime,options) {
+  return attachGrowthRuntimeSlice(game,runtime,options);
 }
 
 export function connectAtomicWorld(game,controller) {
