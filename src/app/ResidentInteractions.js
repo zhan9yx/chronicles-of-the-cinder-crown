@@ -5,9 +5,12 @@ import { createResidentProfessions } from '../domain/professions/ResidentProfess
 import { SpatialDomainId } from '../physics/SurfaceTypes.js';
 import { createCharacter } from '../rules/DnD5eCombatAndSpells.js';
 import { ResidentScene } from './ResidentScene.js';
+import {
+  RESIDENT_INTERACT_RANGE_M,
+  createResidentRoomAuthority,
+  evaluateResidentEligibility,
+} from './ResidentAuthority.js';
 
-const DEFAULT_INTERACT_RANGE_M = 4;
-const DEFAULT_INTERACT_HEIGHT_M = 2.4;
 const DEFAULT_REPORT_CONTACT_M = 3;
 const DEFAULT_RELAY_CONTACT_M = 6;
 const DEFAULT_QUOTE_TTL_SEC = 60;
@@ -223,6 +226,7 @@ export class ResidentInteractions {
     this._execStats = { moves: 0, arrivals: 0, signals: 0, blocked: 0, deferred: 0, rejected: 0, stale: 0 };
     this._residentProfessions = null;
     this._pendingTalkKnownMaterials = undefined;
+    this._activeRoomAuthority = null;
 
     this.scene = new ResidentScene(game, this.ports);
     this.worldId = this.scene.getWorldId();
@@ -297,6 +301,9 @@ export class ResidentInteractions {
 
     const planner = typeof this.ports.planner === 'function' ? this.ports.planner : {
       ...this.ports.planner,
+      ...(readOwnValue(this.ports.planner, 'useDefaultPolicyExtras').value === true
+        ? { useDefaultPolicyExtras: true }
+        : null),
       contextFor: (actorId, frame) => this.#plannerContextFor(actorId, frame),
     };
 
@@ -333,13 +340,17 @@ export class ResidentInteractions {
     return fromWorld === true;
   }
 
+  #isInRoom() {
+    return Boolean(this.game?.multiplayerRuntime?.session?.roomId || this._activeRoomAuthority?.isActive());
+  }
+
   #currentProfessionAuthority() {
     const session = this.game?.multiplayerRuntime?.session;
-    const inRoom = Boolean(session?.roomId);
+    const inRoom = Boolean(session?.roomId || this._activeRoomAuthority?.isActive());
     if (inRoom) {
-      const role = session.role ?? session.authority;
+      const role = session?.role ?? session?.authority;
       if (role === 'guest' || role === 'host') return { authority: role, inRoom: true };
-      return { authority: session.isHost === false ? 'guest' : 'host', inRoom: true };
+      return { authority: session?.isHost === false ? 'guest' : 'host', inRoom: true };
     }
     const seedAuth = this.game?.seedSession?.authority;
     if (seedAuth === 'guest' || seedAuth === 'host' || seedAuth === 'solo') {
@@ -1417,96 +1428,63 @@ export class ResidentInteractions {
 
   #validateInteraction(npcId, verb, expected = null) {
     const g = this.game;
-    if (g.multiplayerRuntime?.session?.roomId) {
+    const inRoom = this.#isInRoom();
+    if (inRoom) {
       return reject('多人房间内无法与居民进行此项交涉。', 'IN_ROOM');
     }
-    if (g.combat?.inCombat) {
-      return reject('战斗中无法与对方交涉。', 'IN_COMBAT');
-    }
-    const hero = g.party?.[0];
+    const hero = g.party?.[0] ?? null;
     const heroPos = plainPos(hero?.position);
-    if (!hero || !heroPos) return reject('现在无法与对方交涉。', 'NO_HERO');
-    const e = this.visible.get(npcId);
-    const binding = this.scene.get(npcId);
+    const actor = hero && heroPos ? {
+      actorId: hero.id ?? 'hero',
+      position: heroPos,
+      domainId: readDomainId(hero),
+      floorId: readFloorId(hero),
+      connected: true,
+      alive: hero.alive !== false,
+    } : null;
+    const e = this.visible.get(npcId) ?? null;
+    const binding = this.scene.get(npcId) ?? null;
     const npcPos = plainPos(e?.mesh?.position);
-    if (!e || !binding || !npcPos || !resident(e) || e.alive === false) {
-      return reject('现在无法与对方交涉。', 'UNAVAILABLE');
-    }
-    if (expected) {
-      if (expected.npcId !== undefined && expected.npcId !== npcId) {
-        return reject('交涉对象已变更，请重新选择。', 'STALE_BINDING');
-      }
-      if (expected.entity !== undefined && expected.entity !== e) {
-        return reject('对方状态已变，请重新确认。', 'STALE_BINDING');
-      }
-      if (expected.revision !== undefined && expected.revision !== this.revision) {
-        return reject('情形变了，请重新选择。', 'STALE_REVISION');
-      }
-      const curSpatialRev = this.scene.getSpatialRevision();
-      if (expected.spatialRevision !== undefined && expected.spatialRevision !== curSpatialRev) {
-        return reject('周围情形变了，请重新确认。', 'STALE_SPATIAL_REVISION');
-      }
-      if (expected.bindingEpoch !== undefined && expected.bindingEpoch !== binding.epoch) {
-        return reject('对方状态已变，请重新确认。', 'STALE_BINDING');
-      }
-    }
-    const heroDomain = readDomainId(hero);
-    const npcDomain = readDomainId(e);
-    const heroFloor = readFloorId(hero);
-    const npcFloor = readFloorId(e);
-    if (heroDomain !== npcDomain) return reject('不在同一区域，无法交涉。', 'DOMAIN_MISMATCH');
-    if (heroFloor !== npcFloor) return reject('不在同一楼层，无法交涉。', 'FLOOR_MISMATCH');
-    if (expected?.domainId !== undefined && expected.domainId !== npcDomain) {
-      return reject('不在同一区域，无法交涉。', 'DOMAIN_MISMATCH');
-    }
-    if (expected?.floorId !== undefined && expected.floorId !== npcFloor) {
-      return reject('不在同一楼层，无法交涉。', 'FLOOR_MISMATCH');
-    }
-    const distanceM = distXZ(heroPos, npcPos);
-    if (distanceM > DEFAULT_INTERACT_RANGE_M || Math.abs(heroPos.y - npcPos.y) > DEFAULT_INTERACT_HEIGHT_M) {
-      return reject('离得太远了，走近些再说。', 'OUT_OF_RANGE');
-    }
     const spatialRevision = this.scene.getSpatialRevision();
-    const sight = this.scene.checkSight(heroPos, npcPos, {
-      domainId: heroDomain,
-      floorId: heroFloor,
-      revision: spatialRevision,
-      requireStrict: verb === 'fight',
+    const hasResident = Boolean(e && binding && npcPos && resident(e));
+    const npcBrain = hasResident ? this.brain.get(npcId) : null;
+    const npc = hasResident ? {
+      npcId,
+      present: true,
+      isResident: true,
+      alive: e.alive !== false,
+      removed: Boolean(e.removed),
+      position: npcPos,
+      domainId: readDomainId(e),
+      floorId: readFloorId(e),
+      bindingEpoch: binding.epoch,
+      controller: npcBrain?.controller ?? 'npc_ai',
+      entityController: e.controller ?? null,
+      sceneController: this.scene.getController(npcId) ?? null,
+      protectedDown: this._protectedDown.has(npcId),
+      stance: this.#effectiveStance(npcId),
+      questOverlay: binding.questOverlay ?? null,
+      worldRevision: this.revision,
+      spatialRevision,
+      identityRef: e,
+    } : {
+      npcId: typeof npcId === 'string' ? npcId : '',
+      present: false,
+      isResident: false,
+      alive: false,
+    };
+    const res = evaluateResidentEligibility({
+      mode: 'solo',
+      inRoom: this.#isInRoom(),
+      inCombat: Boolean(g.combat?.inCombat),
+      verb,
+      actor,
+      npc,
+      expected,
+      includeVerbRules: false,
+      checkSight: (from, to, opts) => this.scene.checkSight(from, to, opts),
     });
-    if (!sight.visible) {
-      const reasonZh = sight.reason === 'no_sight_evidence' || sight.reason === 'probe_failed'
-        ? '视线无法确认，不能贸然交涉。'
-        : '视线受阻，无法与对方交涉。';
-      return reject(reasonZh, sight.reason === 'occluded' ? 'OCCLUDED' : 'NO_SIGHT_EVIDENCE');
-    }
-    const npc = this.brain.get(npcId);
-    const activeController = npc?.controller ?? 'npc_ai';
-    const owner = this.scene.getController(npcId);
-    if (activeController !== 'npc_ai' || (e.controller && e.controller !== 'npc_ai')
-        || (owner && owner !== 'npc_ai' && owner !== MOVE_WRITER_ID)) {
-      return reject('对方眼下不由自己做主。', 'CONTROL_CONFLICT');
-    }
-    if (expected?.controller !== undefined && expected.controller !== activeController) {
-      return reject('对方控制权已变更。', 'CONTROL_CONFLICT');
-    }
-    if (this._protectedDown.has(npcId)) {
-      return reject('人还没醒，等醒了再来吧。', 'UNAVAILABLE');
-    }
-    const stance = this.#effectiveStance(npcId);
-    if (expected?.stance !== undefined && verb !== 'fight' && expected.stance !== stance) {
-      return reject('对方态度变了，请重新确认。', 'STATE_CHANGED');
-    }
-    const overlay = binding.questOverlay;
-    if (overlay) {
-      if (overlay.blockedVerbs.includes(verb)) {
-        return verb === 'fight'
-          ? reject('此人受约庇护，不能在此动手。', 'PROTECTED')
-          : reject('眼下另有要事，不能答应。', 'RESTRICTED');
-      }
-      if (verb === 'recruit' && overlay.recruitable === false) {
-        return reject('我还得守着这里。', 'ON_DUTY');
-      }
-    }
+    if (!res.ok) return reject(res.reasonZh, res.code);
     return {
       ok: true,
       hero,
@@ -1514,13 +1492,140 @@ export class ResidentInteractions {
       entity: e,
       binding,
       npcPos,
-      domainId: npcDomain,
-      floorId: npcFloor,
-      distanceM,
-      spatialRevision,
-      controller: activeController,
-      stance,
+      domainId: res.domainId,
+      floorId: res.floorId,
+      distanceM: res.distanceM,
+      spatialRevision: res.spatialRevision,
+      controller: res.controller,
+      stance: res.stance,
     };
+  }
+
+  /**
+   * Binds a revocable, room-scoped host resident authority handle
+   * (`{ read, prepare, sample, dispose }`) backed by an isolated working set.
+   * While active, direct solo mutating/interaction entry points (`act`,
+   * `quoteTrade`, `executeTradeQuote`, `leave`, `handoverShift`, `reconcile`,
+   * `open`) reject with `IN_ROOM`. Never swaps `game.party` or writes offline
+   * resident records.
+   *
+   * @param {object} ports
+   * @returns {Readonly<{ read: Function, prepare: Function, sample: Function, dispose: Function }>}
+   */
+  bindRoomAuthority(ports) {
+    const hostBridge = {
+      getWorldId: () => this.worldId,
+      getWorldRevision: () => this.revision,
+      getLastFrame: () => this._lastFrame,
+      getLastGameSec: () => this._lastGameSec,
+      isInCombat: () => Boolean(this.game?.combat?.inCombat),
+      getActiveRoomScope: () => {
+        const session = this.game?.multiplayerRuntime?.session ?? null;
+        if (!session || typeof session !== 'object') return null;
+        const roomId = readTrimmed(session.roomId);
+        if (!roomId) return null;
+        const worldId = readTrimmed(session.worldId ?? session.worldDescriptor?.worldId);
+        const epoch = readTrimmed(session.epoch ?? session._admission?.epoch);
+        return {
+          active: session.disposed !== true,
+          roomId,
+          worldId,
+          epoch,
+          role: session.role ?? null,
+          authority: session.authority ?? null,
+          isHost: session.isHost,
+        };
+      },
+      listWorldEntities: () => (Array.isArray(this.game?.worldEntities) ? [...this.game.worldEntities] : []),
+      getOfflineRecruitedIds: () => {
+        const ids = new Set(this._recruitedOrigins.keys());
+        const party = this.game?.party;
+        if (Array.isArray(party)) {
+          // Start at index 1 so offline hero slot `party[0]` is never accessed in room mode.
+          for (let i = 1; i < party.length; i += 1) {
+            const memberId = readTrimmed(party[i]?.id);
+            if (memberId) ids.add(memberId);
+          }
+        }
+        return ids;
+      },
+      getDefs: () => this.defs,
+      getPresentQuestBinding: () => (
+        this.game?.seedQuestRuntime?.getPresentBinding?.()
+        ?? this.ports.getPresentQuestBinding?.()
+        ?? null
+      ),
+      getHostSceneBinding: npcId => this.scene.get(npcId),
+      getHostController: npcId => this.scene.getController(npcId),
+      getBrainNpc: npcId => this.brain.get(npcId),
+      getBrainRecord: npcId => this.#readBrainRecord(npcId),
+      getEffectiveStance: npcId => this.#effectiveStance(npcId),
+      isProtectedDown: npcId => this._protectedDown.has(npcId),
+      isSuccessorReplaced: npcId => this._successors.has(npcId),
+      isActiveHostile: npcId => this._activeHostiles.has(npcId),
+      getRegistryActor: npcId => this.#getRegistryActor(npcId),
+      getScheduleSlot: (npcId, residentRecord, frame) => {
+        if (!residentRecord) return null;
+        if (this.ports.schedules && this.#isResidentsEnabled()) {
+          const mappedId = residentRecord.residentId ?? npcId;
+          const slot = this.ports.schedules.getResidentSchedule?.(mappedId)
+            ?? (mappedId !== npcId ? this.ports.schedules.getResidentSchedule?.(npcId) : null)
+            ?? this.ports.schedules.scheduleAt?.(residentRecord.scheduleId ?? mappedId, frame)
+            ?? null;
+          if (slot) return this.#applyDutyToSlot(npcId, slot);
+        }
+        return residentRecord.currentSchedule ?? null;
+      },
+      isTradeRefusedByAffinity: (npcId, frame) => {
+        const affinity = this.game?.affinityService;
+        if (!affinity) return false;
+        const attitude = affinity.evaluateTrustedTradeAndRoutineShift?.(npcId)
+          ?? affinity.evaluateObservableBehaviorProfile?.(npcId, { hourOfDay: frame?.date?.hour });
+        return attitude?.stanceId === 'hostile_guarded';
+      },
+      getDialogueContext: (targetId, frame, playerId, originalNpcId, questOverlay) => {
+        const base = this.ports.dialogue?.contextFor?.(targetId, frame, playerId, originalNpcId) ?? {};
+        if (!questOverlay || (questOverlay.facts.length === 0 && questOverlay.options.length === 0)) {
+          return base;
+        }
+        return {
+          ...base,
+          facts: mergeById(base.facts, questOverlay.facts),
+          options: mergeById(base.options, questOverlay.options),
+        };
+      },
+      buildTopicChipsUiList: this.ports.dialogue?.buildTopicChipsUiList
+        ? arg => this.ports.dialogue.buildTopicChipsUiList(arg)
+        : null,
+      getBaseScenePorts: () => ({
+        worldId: this.worldId,
+        ...(this.ports.spatial !== undefined ? { spatial: this.ports.spatial } : null),
+        ...(this.ports.visible !== undefined ? { visible: this.ports.visible } : null),
+        ...(this.ports.requireSpatialEvidence !== undefined
+          ? { requireSpatialEvidence: this.ports.requireSpatialEvidence }
+          : null),
+      }),
+      getGameContextForScene: () => ({
+        activeWorldId: this.worldId,
+        livingPopulationRegistry: this.game?.livingPopulationRegistry ?? null,
+        spatialWorld: this.game?.spatialWorld ?? null,
+        worldPorts: this.game?.worldPorts ?? null,
+      }),
+      onRegister: record => {
+        if (this._activeRoomAuthority && this._activeRoomAuthority !== record) {
+          const prev = this._activeRoomAuthority;
+          this._activeRoomAuthority = null;
+          prev.dispose();
+        }
+        this._activeRoomAuthority = record;
+      },
+      onUnregister: record => {
+        if (this._activeRoomAuthority === record) {
+          this._activeRoomAuthority = null;
+        }
+      },
+    };
+    return createResidentRoomAuthority(hostBridge, ports);
   }
 
   #resolvePriceCp(npcId, entity, itemId, entry) {
@@ -1671,7 +1776,7 @@ export class ResidentInteractions {
 
   executeTradeQuote(quoteOrId, options = {}) {
     const g = this.game;
-    if (g.multiplayerRuntime?.session?.roomId) {
+    if (this.#isInRoom()) {
       return reject('多人房间内无法与居民私下成交。', 'IN_ROOM');
     }
     if (g.combat?.inCombat) return reject('战斗中无法成交。', 'IN_COMBAT');
@@ -1787,7 +1892,7 @@ export class ResidentInteractions {
       deliverToBuyerInventory: true,
       creditSeller: true,
       distanceM: check.distanceM,
-      maxRangeM: DEFAULT_INTERACT_RANGE_M,
+      maxRangeM: RESIDENT_INTERACT_RANGE_M,
       expectedRevision: quote.ledgerRevision,
       gameSeconds: this._lastGameSec,
     });
@@ -1807,7 +1912,7 @@ export class ResidentInteractions {
   }
 
   handoverShift(actorId, { reliefActorId = null, reasonZh = null } = {}) {
-    if (this.game.multiplayerRuntime?.session?.roomId) {
+    if (this.#isInRoom()) {
       return reject('多人房间内无法调整居民班次。', 'IN_ROOM');
     }
     const e = this.visible.get(actorId);
@@ -2132,7 +2237,7 @@ export class ResidentInteractions {
 
   leave(npcId, { eventId = null } = {}) {
     const g = this.game;
-    if (g.multiplayerRuntime?.session?.roomId) {
+    if (this.#isInRoom()) {
       return reject('多人房间内无法遣散本地同行居民。', 'IN_ROOM');
     }
     if (!Array.isArray(g.party) || g.party[0]?.id === npcId) {
@@ -2297,7 +2402,7 @@ export class ResidentInteractions {
   }
 
   reconcile(npcId, { sourceId = null, actorIds = [], witnessIds = [], reportId = null, closeCase = true, deedTag = null, commandId = null } = {}) {
-    if (this.game.multiplayerRuntime?.session?.roomId) {
+    if (this.#isInRoom()) {
       return reject('多人房间内无法和解本地居民。', 'IN_ROOM');
     }
     const src = readTrimmed(sourceId) ?? this.game.party?.[0]?.id ?? null;
@@ -2348,16 +2453,16 @@ export class ResidentInteractions {
   }
 
   open() {
-    this.index();
     const g = this.game;
-    if (g.multiplayerRuntime?.session?.roomId) {
+    if (this.#isInRoom()) {
       return g.hud?.showRegionBanner?.('暂不可用', '多人房间内无法与居民交涉。');
     }
+    this.index();
     const hero = g.party?.[0];
     const pos = hero?.position;
     if (!pos) return g.hud?.showRegionBanner?.('附近无人应答', '走到居民身边再交谈。');
     const candidates = [...this.visible.values()]
-      .filter(e => nearby(e, pos) <= DEFAULT_INTERACT_RANGE_M)
+      .filter(e => nearby(e, pos) <= RESIDENT_INTERACT_RANGE_M)
       .sort((a, b) => nearby(a, pos) - nearby(b, pos) || compareCodePoint(a.id, b.id));
     let chosen = null;
     for (let i = 0; i < candidates.length; i += 1) {
@@ -2472,6 +2577,11 @@ export class ResidentInteractions {
     this._activeMoves.clear();
     this._blockedTargets.clear();
     this._lastActions.clear();
+    if (this._activeRoomAuthority) {
+      const prev = this._activeRoomAuthority;
+      this._activeRoomAuthority = null;
+      prev.dispose();
+    }
     this.scene.reset();
     for (const [id, state] of save.brain.data.residents ?? []) {
       const e = this.game.worldEntities?.find(ent => ent?.id === id && (resident(ent) || ent.kind === 'enemy'));
