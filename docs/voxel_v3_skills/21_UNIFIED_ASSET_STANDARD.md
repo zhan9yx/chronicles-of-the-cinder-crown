@@ -1,0 +1,183 @@
+# 21 唯一统一资产标准（精度、肌理、机制与防降质）
+
+> 本文档为 *Chronicles of the Cinder Crown* 仓库级**唯一权威资产标准**，合并既有旧精度/风格/肌理/浮雕规范（Skill 00、01、02、04、06、08、15）与新机制/互动/连通/交付规范（Skill 09、11、16、17、18、19、20）。所有新建、返工、升格与验收均以本文档为统一准绳。
+
+---
+
+## 1. 唯一原则：禁止新旧分裂与推倒重写
+
+1. **单一标准，不再区分“旧美型版”与“新机制版”**：精度/浮雕/肌理与连通/机构/原子交互必须同时成立，严禁以牺牲体素粒度、顶点密度或表面肌理为代价换取机制通过。
+2. **严禁推倒重写（No Rewrite）**：对已有资产做缺陷修复、精度升格或机制补齐时，必须在既有版本上**原地增量调整**，保持主体造型、风格、文化辨识度与外包络尺寸稳定（三轴外包尺寸偏差 `<= 8%`），禁止删掉重画全新低模。
+3. **严禁静默覆盖既有精雕主 ID**：严禁新建粗体素平色独立文件（如 `0.08–0.125 m`）去静默覆盖既有 `0.0625 m` 精雕 `laXX` / `mastercraftPart` 主 ID。
+
+---
+
+## 2. 双变体共存与原地调整策略
+
+仓库内已存在两套历史产出，采用**双变体共存、各自原地达标**策略，不删除已有造型资产：
+
+| 变体 | 范围 | 主 ID 归属 | 原地调整要求 |
+|---|---|---|---|
+| **变体 A（原精雕基线）** | 既有 `0.0625 m` 精雕 `laXX`（393 栋中 369 栋为 `0.0625 m`，另 24 栋为 `complex`/巨型地标 `0.075–0.08 m`）、`mastercraftPart*` 与既有老生物 | 保留原主 `entry.id` | 原地增量补全缺失的新机制（楼梯连通、`kineticParts`、`atomicSpec`、标准表面与水景声明），**完整保留**原外壳、体素精度、浮雕、肌理与艺术风格 |
+| **变体 B（新造型待升格）** | `p3b`（140）+ `p4s2`（140）+ `p5b`（5）= **285 栋**（及历史 `r18` 等粗体素建筑返工） | 作为独立风格变体保留，**不得静默覆盖变体 A 主 ID** | 原地升格精度至 `0.0625 m`（`1 / 16` m），补全 `ArchitecturalRelief` 与 `paint()` 肌理，**完整保留**原造型结构（外包络偏差 `<= 8%`）与既有互动机构/插槽 |
+
+> **历史精雕肌理说明**：部分既有变体 A `laXX` 模块在 `0.0625 m` + `ArchitecturalRelief` 基础上使用文件内程序化 `(x, y, z)` 颜色回调（如 `weatheredGranite`）生成石材肌理。它们在展馆与变体 A 基线中不被误删；但**所有新建、返工或从变体 B 升格的建筑**必须显式导入并使用 `ArchitecturalRelief` 与 `VoxelV3SurfaceCraft.paint(...)`。
+
+---
+
+## 3. 真实共享内核 API 与 `paint()` 12 预设
+
+所有 Track C 素材包必须从相对路径引入以下纯 JS 内核，严禁引入 `src/world/**`、`src/app/**` 或创建光滑 Three.js 基础几何：
+
+### 3.1 `src/core/ArchitecturalRelief.js`
+- `wallFrame(grid, face, plane)`：`face` 为 `'front' | 'rear' | 'left' | 'right'`，`plane` 为整数格坐标；返回局部 `(u0, v0, d0, u1, v1, d1, color, key)` 盖印函数（`+d` 朝室外，越界抛出 `RangeError`）。
+- `archRing(stamp, { center, spring, radius, thickness, depth, stone, joint, key })`：生成底部敞开的放射状拱券（`radius >= 5`、`thickness >= 2`、`depth >= 2`），自带拱顶石（`offset = 4`）与灰缝凹进。先切穿原墙再叠砌拱环。
+- `steppedPier(stamp, { center, base, spring, half, stone, trim })`：生成带阶梯柱础、柱身、腰线与柱头的附壁扶壁/立柱（`half >= 2`、`spring - base >= 14`）。
+
+### 3.2 `src/core/VoxelV3SurfaceCraft.js`
+导出符号：`MASTER`（`'v3_mastercraft'`）、`grid`、`paint`、`strand`、`drape`、`lathe`、`relief`、`windowBay`、`lockRoof`、`finish`、`upgrade`。
+
+`paint(kind, base)` 内部通过 `shadeColorHex(base, 0.72 + i * 0.035)` 生成 17 级量化调色板，沿材质真实纹理方向量化特征（**严禁逐体素独立 RGB 随机噪点**）。全部 **12 个真实预设**如下（传入未知名称会在采样调用时抛出 `Error`）：
+
+| # | 预设名 | 适用材质与纹理特征 |
+|---:|---|---|
+| 1 | `ashlar` | 规则砌石：5 格高皮层、14 格错缝与凹暗灰缝 |
+| 2 | `plaster` | 灰泥抹面：宽幅波纹色带，底部（`y < 18`）自然受潮压暗 |
+| 3 | `timber` | 木梁/木板：沿 X/Z 拉伸木纹与周期性木节 |
+| 4 | `endgrain` | 木材横切面：同心年轮纹理 |
+| 5 | `tile` | 屋瓦：5 格行距、9 格列距错缝与行缘压暗 |
+| 6 | `thatch` | 茅草屋顶：5 格行距、5 格窄束错缝与行缘压暗 |
+| 7 | `metal` | 锻铁/铜/钢：细密纹理与斜向拉丝高光带 |
+| 8 | `silk` | 织物/旗帜/挂毯：竖向褶皱波纹与水平纬线 |
+| 9 | `fur` | 毛皮：斜向毛簇条带 |
+| 10 | `feather` | 羽毛：斜向羽片条带 |
+| 11 | `scale` | 鳞片：斜向条带叠加 5 格周期波浪鳞缝压暗 |
+| 12 | `glaze` | 釉面/熟食光泽：高频细斑与周期性高光带 |
+
+### 3.3 `src/core/VoxelCraftKernel.js`
+- `VoxelCraftGrid(dimX, dimY, dimZ, options)`：单网格各轴钳制在 `2..256` 格；`voxelSizeMeters` 钳制在 `0.005..0.25 m`（默认 `0.04`）；默认材质键 `['matte_voxel']`。
+- `buildCraftAssetHandle(assetId, grid, options)`：按 `lodLevel`（`0 -> lodStep 1`、`1 -> 2`、`2 -> 4`）调用 `grid.meshWithBakedAO(...)` 生成烘焙顶点 AO 贪心网格句柄。
+- 颜色与材质辅助：`packColorHex`、`lerpColorHex`、`shadeColorHex`、`computeCornerAOIndex`、`translucentMask`。
+
+---
+
+## 4. 按品类精度与预算基准
+
+以下同时保留 `src/core/VoxelV3Standards.js`（Tier A 画廊准入）与 Skill 00（Tier B 生产档）的真实数值，并以本节红线作为入库防降质依据。
+
+### 4.1 建筑（`building` / `buildings_and_architecture`）
+- **体素步长**：普通单体建筑严格要求 `voxelSizeMeters === 0.0625`（`1 / 16` m，比较容差 `1e-6`）。
+  - 单网格上限为 256 格/轴（`256 * 0.0625 = 16.0 m`）；跨度超过 `16 m` 的新建大型建筑按 Skill 08/15 分跨拼装，**不得放大格距**。
+  - `VoxelV3Standards.js` 中 `category === 'complex'` 的格距上限为 `0.08 m`（历史少部分巨型地标/复合体 `laXX` 使用 `5 / 64 = 0.078125 m` 或 `0.075–0.08 m`）。
+- **LOD0 顶点预算**：
+  - 警戒上限：`<= 335,000`
+  - **Tier B 硬红线：`<= 340,000`**（`major_landmark` / `medium_building` 目标 `260,000` / 警戒 `310,000` / 阻断 `340,000`；`small_building` 目标 `190,000` / 警戒 `235,000` / 阻断 `275,000`；Tier A 单件画廊上限 `400,000`）
+  - 精雕下限：常规建筑 `>= 95,000`；小体量建筑 `>= 35,000`
+  - 相对旧版不得暴跌：`< oldVerts * 0.85` 直接报错拦截
+- **绘制批次**：LOD0 / LOD1 静态均 `<= 6` 批（`VoxelV3Standards.js`）。
+- **浮雕与肌理**：必须导入并调用 `ArchitecturalRelief`（`wallFrame` / `archRing` / `steppedPier` 至少其一）与 `VoxelV3SurfaceCraft.paint(...)`；**禁止大面积单一死纯色 `g.box()`**。
+- **颜色丰富度**：烘焙后唯一顶点色 `>= 2,000`（相对旧版 `< oldUniqueColors * 0.70` 报错拦截；`VoxelV3Standards.js` 表面可见基色下限 `>= 24`）。
+- **基础空间尺度（Skill 01，1.75 m 人像参照）**：最小占用格数 `120 x 90 x 96`；住宅净宽深 `>= 7.5 x 6 m`，大厅/商铺/旅店 `>= 10 x 8 m`；每层净高 `>= 2.6 m`；门洞净宽深 `>= 1.25 x 2.25 m`。
+
+### 4.2 超大建筑群试点模块（`complex_prototypes`，Skill 19）
+- **三档原生分辨率**：LOD0 `0.10 m`、LOD1 `0.20 m`、LOD2 `0.25 m`，必须按模块 `sizeM` 精确整除（`8 x 4 x 8 m` -> `80x40x80` / `40x20x40` / `32x16x32`；`8 x 4 x 4 m` -> `80x40x40` / `40x20x20` / `32x16x16`）。
+- **内核与胶囊红线**：保持 `VoxelCraftGrid` `0.25 m` 构造上限与 `KinematicCapsule` `maxStepUp = 0.30 m`（半径 `0.30 m`、净高 `1.75 m`）；禁止事后覆写 `g.voxelSizeMeters` 或用 `0.4 m` 作为可走碰撞。
+- **单次网格回调与通道**：每档在最终雕刻完成、构网之前精确调用一次 `options.inspectGrid(g, 'root')`；保持单一 `BatchPlan` 材质通道且三档一致；通过 `npm run eng:complex -- --prototypes --build --plan <ID> --module <ID>` 验证。
+
+### 4.3 生物 / 野怪 / 宠物（`creature` / `fauna` / `pet`，Skill 04 / 11 / 17）
+- **尺度与体素**：以 `1.80 m` 参照定标；常规参考体素粒度 `0.012–0.032 m`（`VoxelV3Standards.js` 上限 `0.025 m`，`colossal_megafauna` 上限 `0.036 m`）；LOD0 顶点 Tier A 上限 `360,000` / Tier B 阻断 `300,000`，绘制 `<= 36` 批。
+- **标准骨骼与运动原型**：使用 `pelvis`、`torso`、`neck_0`、`head`、`jaw`、`ear_L` / `ear_R`、`leg_FL_upper` / `lower`、`tail_0..N` 等标准骨名；支持 8 类 `motionProfile.archetype`（`biped`、`quadruped`、`avian_winged`、`serpentine`、`crustacean_arachnid`、`aquatic`、`floating_ethereal`、`colossal_boss`）。
+  - Turn 22 独立骨架：`serpentine` 须含 `root` 起 `>= 7` 骨、连续轴链与实动末端（`rooted: true` / `fixedRoot` 永久锁位移）；`floating_ethereal` 须含 `>= 3` 骨（`root`、浮核与 `>= 1` 独立从属活动节点）；两者第五槽均为字面键 `special`。旧 `serpentine_aquatic`（映射 `aquatic`）与 `slime_elemental`（映射 `pulse`）保留不改。
+- **实时挂点与附肢链**：`SocketBindings.readSocketBindings(handle, root)` 仅接受 `Map` 或普通字典到同树非根非底座 `Object3D` 的映射（严禁数组赋值，避免 `invalid_live_sockets`）；附肢集合经 `AppendageChains.resolveAppendages(binding)` 共用校验（实体骨、覆盖相等、无环、无重骨、无缺父、单链左右独立）。
+- **关节限位与口腔**：关节限位统一写入 `rig(..., { limits })`（旧 `jointLimits` 仅带诊断兼容，冲突取更紧交集）；`OralSculpt` 的 `upper` / `lower` 必须作为回调传给 `draw.loft`，禁止反向调用。
+- **动作词典与族群矩阵**：`CreatureActions` 提供 31 个基础调用键（含 5 个兼容入口）；`ActivityMatrix` 覆盖 **49 族**（旧 30 族 + 扩展 19 族）、970 条记录、127 种活动，覆盖旧 30 族全部 **86 个 `animationMap` 活动键**。
+
+### 4.4 武器 / 道具 / 家具 / 餐具 / 遗物与 Tier A 速查表
+保持原超高精度，严禁降粗与平色死块（参考武器 `1/64–1/160 m` 即 `0.00625–0.015625 m`，小道具 `0.01–0.025 m`；下表为 `VoxelV3Standards.js` 精确准入线）：
+
+| `VoxelV3Standards` 类别 | 米/格上限 | XxYxZ 下限 | 可见基色下限 | LOD0 顶点上限 | 绘制上限 |
+|---|---:|---|---:|---:|---:|
+| `buildings_and_architecture` | `0.0625`（`complex` `0.08`） | `120x90x96` | 24 | `400,000`（Tier B `340,000`） | 6 |
+| `small_props_culinary_relics` | `0.008` | `24x12x20` | 16 | `80,000` | 3 |
+| `furnishings_and_interiors` | `0.020` | `32x28x32` | 18 | `250,000`（Tier B `210,000`） | 4 |
+| `creatures_fauna_and_pets` | `0.025`（`colossal_megafauna` `0.036`） | `16x22x20` | 12 | `360,000`（Tier B `300,000`） | 36 |
+| `flora_and_landforms` | `0.050` | `24x22x20` | 12 | `400,000`（Tier B `360,000`） | 4 |
+| `weapons_tools_and_wardrobe` | `0.010` | `16x48x8` | 12 | `90,000` | 4 |
+| `vehicles_ships_and_mechanisms` | `0.040` | `42x36x64` | 18 | `180,000` | 10 |
+
+---
+
+## 5. 统一机制、接口与交付规范
+
+### 5.1 建筑连通与可动机构
+- **跨层楼梯连通**：`levels_disconnected === 0`。踏步宽 `>= 0.9 m`、起级 `<= 0.21 m`、踏深 `>= 0.24 m`、至少 12 级、逐级净空 `>= 2.0 m`；楼上开孔与楼梯对齐；两层实铺面积达到内缘 `>= 76%`；所有可用门洞先实切完整墙厚，禁止玻璃挡道（`glass_in_passage`）。
+- **可动机构（`kineticParts`，Skill 09）**：必须对应真实可分离命名子节点与体素缓冲。连续旋转用 `mode: 'rotate'` 且省略 `amplitude`（用 `speed` 弧度/秒）；限幅往复统一用 `mode: 'oscillate'`；风驱/齿轮/时钟/执行器分别用 `wind` / `gear` / `clock`（`periodHours: 1 | 12`） / `actuator`。禁止新件继续写已废弃的有界 `rotate` + `amplitude < PI` 或 `periodSec`。
+- **原子交互端口（`atomicSpec`，Skill 16）**：在描述符/模块顶层静态提供纯数据 `hostSpec(...)` / `itemSpec(...)`（`readAtomicSpec()` 无需调用 `build()` 即可读取）；每个宿主端口引用 `furnishingMeta.interactionSockets` 中带 `approachLocal`、`contactLocal`、`exitLocal` 的接触点。
+
+### 5.2 标准表面与局部水景声明（Skill 09）
+- **`glassPanes` / `clothParts`**：统一使用 `rotation: [rx, ry, rz]`（XYZ 弧度）与数值 `tint: 0xRRGGBB`；布料固定边使用 `pin: 'top' | 'left'`（按最大偏移 `1.28 * amplitude` 留墙距）；玻璃 `opacity` 取 `0..1`（与窗框错开 `>= 0.01 m`，窗后不得留实墙）。**禁止新件使用旧字段 `rotationY`、`rotY`、`color`、`pinnedEdge`**。
+- **`waterLayout`（v2）**：局部喷泉、水池、洗手台使用 `waterLayout: { version: 2, pools, flows }`（`pools` 含 `id`/`outlineXZ`/`bottomY`/`levelY`/`rimY`/`waveM`；`flows` 支持 `pour`/`jet`/`cascade`）；**禁止在体素网格中烘焙静态假水体素**。
+- **Delay 5 类与生物放行闸门**：在 `material-lab.html` 与 `water-lab.html` 材质/水体标准正式定版前，暂缓向云端派发 `flora`、`weather_curtain`、`biome_wonder`、`garment`、`vessel` 及含大水景/大布料的建筑道具；生物批量派发以 Turn 21/22 动作词典与族群矩阵为准。
+
+### 5.3 懒加载、纯净度与字符卫生
+- **零顶层构建**：模块顶层严禁同步调用 `build()`、`buildVisual()`、`meshWithBakedAO()`、`new VoxelCraftGrid()` 或 `grid()`；导入 pack 时仅登记纯数据与构建器引用。
+- **字符与文案卫生**：所有代码、注释与 JSON 字符串严禁出现带空格中点（`U+00B7` 前后带空格）与任何 Unicode emoji，严禁外部 IP 禁用词，严禁在玩家可见文案中泄露版本号、SHA 或内部前缀。
+
+### 5.4 云端交付闭环（视觉复审下沉云端）
+1. 仅使用 **`Gemini / Neon`** 模型（严禁 `Hydrogen` 接单），按 prompt 内逐条列出的精确 `entry.id` 一次性全队列分波自推进，每波断言 `set(manifest_ids) == set(assigned_wave_ids)`。
+2. 全队列完成后、打包前，云端会话必须先用短脚本离线渲染本轮全部产出的多角度预览 PNG，并单独发起 subagent / 识图逐张检查（叠加语法、门禁、导出契约与反漂移）。
+3. 发现问题**严禁向用户提问“是否要修复”**，直接原地修复、重新出图并再次识图复验通过。
+4. 将“交付前离线出图 + 识图审查 + 原地修复复验后打包”永久写入该云端会话的本地 memory。
+5. 整个回合结束前将全部已完成波次合并打成 **1 个整合 ZIP**（仅展示 1 张下载卡片），附完整清单、文件数、字节数与 SHA-256。
+6. 本地不再对素材执行大规模 Playwright 截图或氢模型看图复审，仅执行确定性入库门禁与接线。
+
+---
+
+## 6. 防降质入库门禁与展馆准入规则
+
+### 6.1 确定性门禁脚本：`scripts/engineering/check-asset-quality-regression.mjs`
+纯只读、零副作用、零 `eval`，支持静态快扫与可选实建对比：
+
+```sh
+# 1. 默认静态快扫（<1s）src/content/packs 下的 p3b/p4s2/p5b/p4b/laXX 建筑汇总
+node scripts/engineering/check-asset-quality-regression.mjs
+
+# 2. 单文件静态检查（失败即退出 1；加 --strict 同时把警告升为失败）
+node scripts/engineering/check-asset-quality-regression.mjs --file path/to/module.js --strict
+
+# 3. 实建对比（LOD0）对照基线 git ref 或 JSON 快照（勿对全库 2,735 件批量运行 --probe）
+node scripts/engineering/check-asset-quality-regression.mjs --file path/to/module.js --probe --baseline-ref HEAD
+node scripts/engineering/check-asset-quality-regression.mjs --file path/to/module.js --probe --baseline-json baseline.json
+
+# 4. 内置合成夹具自检
+node scripts/engineering/check-asset-quality-regression.mjs --self-check
+```
+
+门禁核心拦截项：
+
+| 阶段 | 检查项 | 错误码 | 级别 |
+|---|---|---|---|
+| 静态 | 建筑体素变粗（`> 0.0625 + 1e-6`，`complex` `> 0.08 + 1e-6`） | `voxel_too_coarse` | `error` |
+| 静态 | 建筑缺少 `ArchitecturalRelief` 导入或调用 | `missing_architectural_relief` | `error` |
+| 静态 | 建筑缺少 `paint(` 导入或调用 | `missing_paint` | `error` |
+| 静态 | 模块顶层同步调用 `build()` / `buildVisual()` / `meshWithBakedAO()` / `new VoxelCraftGrid()` | `top_level_eager_build` | `error` |
+| 静态 | 带空格中点 / Unicode emoji | `spaced_middle_dot` / `emoji_character` | `error` |
+| 静态 | 新模块与既有精雕 `laXX` 主 ID 冲突（静默覆盖） | `silent_mastercraft_override` | `error` |
+| 静态 | 建筑存在大面积纯色 `g.box(..., 0x... / PAL.xxx)` | `large_flat_color_box` | `warning` |
+| 静态 | 旧表面字段（`rotationY` / `rotY` / `pinnedEdge`） | `legacy_surface_key` | `warning` |
+| `--probe` | 实建 `voxelSizeMeters` 超过 `0.0625 + 1e-6` 或相对基线变粗 | `voxel_too_coarse` / `voxel_coarsened` | `error` |
+| `--probe` | LOD0 顶点超过 `340,000` 硬顶 / `335,000` 警戒 | `vertices_over_hard_cap` / `vertices_over_warn_cap` | `error` / `warning` |
+| `--probe` | LOD0 顶点相对基线跌破 `85%`（`< oldVerts * 0.85`） | `vertices_regression` | `error` |
+| `--probe` | 建筑 LOD0 顶点低于下限（常规 `95,000` / 小体量 `35,000`） | `vertices_below_floor` | `warning` |
+| `--probe` | 唯一顶点色相对基线跌破 `70%`（`< oldUniqueColors * 0.70`） | `colors_regression` | `error` |
+| `--probe` | 建筑唯一顶点色低于 `2,000` | `colors_below_floor` | `warning` |
+| `--probe` | 既有具名导出、`kineticParts` 节点、`interactionSockets` ID、`atomicSpec` 端口 ID 丢失 | `missing_named_export` / `missing_kinetic_node` / `missing_interaction_socket` / `missing_atomic_port` | `error` |
+| `--probe` | 任一轴外包尺寸相对基线偏差 `> 8%`（防偷偷重写） | `bounds_drift_rewrite` | `error` |
+
+### 6.2 展馆 `asset-viewer.html` 准入与过滤规则
+- **构建期静态标记（向后兼容）**：`scripts/build/showcase-index.mjs` 复用 `collectPackQualityIndex()`，在不改动 `PREVIEW_CAPABILITY_SCHEMA_VERSION`（`3`）、`CAPABILITY_FLAGS` 与 `visibility` 字段的前提下，通过可选顶层字段 `nonStandard` 列出当前未达标的条目索引：
+  - 由 `p3b_*` / `p4s2_*` / `p5b_*` / `p4b_*` 覆写且不同时满足 `voxelSizeMeters <= 0.065 && hasArchitecturalRelief && hasPaint` 的条目；
+  - 由 `r18_*` 等其他覆写且 `voxelSizeMeters > 0.065`（`complex` `> 0.08`）的普通非巨构建筑条目。
+- **默认隐藏、不删数据**：`asset-viewer.html` 默认仅展示符合最新统一标准的素材；未达标条目自动隐藏（与“已替代静态占位”分开计数，不重复扣减）。一旦云端将某栋建筑原地升格回 `0.0625 m` + `ArchitecturalRelief` + `paint()` 并合入，重新构建索引后该条目会自动恢复显示。
+- **设置 / 高级开关**：在 `设置 / 高级` 面板提供复选框 **「显示待升级/早期素材」**（默认关闭），并附带简洁中文计数（如「已隐藏 N 件待升级素材」）。勾选后可随时查看与对比全部条目；直链 `?asset=<id>` 访问隐藏条目时仍可渲染，并弹出顶部说明横幅提供一键显示入口。
+- **界面文案红线**：展馆 UI 不出现版本号、SHA 或内部英文前缀。

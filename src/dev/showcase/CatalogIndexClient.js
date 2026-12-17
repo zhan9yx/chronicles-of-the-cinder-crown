@@ -17,6 +17,11 @@ export const TIER_BY_CODE = Object.freeze(['v1_legacy', 'v2_sculpted', 'v3_maste
 export const CATALOG_INDEX_CACHE_PREFIX = 'showcase-catalog-index-';
 export const CATALOG_INDEX_SCHEMA_VERSION = PREVIEW_CAPABILITY_SCHEMA_VERSION;
 
+export function isNonStandardAsset(item) {
+  if (!item || typeof item !== 'object') return false;
+  return item.qualityStandard === false || item.nonStandard === true;
+}
+
 export function inspectCatalogIndexPayload(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     return Object.freeze({ ok: false, reason: 'invalid_payload', version: null, expectedVersion: CATALOG_INDEX_SCHEMA_VERSION });
@@ -81,6 +86,10 @@ export function decodeCatalogIndex(payload, manifestEntries = []) {
   const systems = payload.systems;
   const rawPacks = payload.packs;
   const rawEntries = payload.entries;
+  const nonStandardSet =
+    Array.isArray(payload.nonStandard) && payload.nonStandard.length > 0
+      ? new Set(payload.nonStandard)
+      : null;
 
   const manifestByPackId = new Map();
   for (let i = 0; i < manifestEntries.length; i += 1) {
@@ -118,6 +127,8 @@ export function decodeCatalogIndex(payload, manifestEntries = []) {
   let liveWeatherCount = 0;
   let hiddenReplacementCount = 0;
   let visibleEntryCount = 0;
+  let nonStandardCount = 0;
+  let standardCount = 0;
 
   for (let i = 0; i < rawEntries.length; i += 1) {
     const tuple = rawEntries[i];
@@ -146,6 +157,11 @@ export function decodeCatalogIndex(payload, manifestEntries = []) {
     if (cap.hasLiveWeather) liveWeatherCount += 1;
     if (cap.hiddenByDefault) hiddenReplacementCount += 1;
     else visibleEntryCount += 1;
+
+    const nonStandard = Boolean(nonStandardSet && nonStandardSet.has(i));
+    const qualityStandard = !nonStandard;
+    if (nonStandard) nonStandardCount += 1;
+    else standardCount += 1;
 
     const rawTagIds = tuple[7];
     let tags = [];
@@ -185,6 +201,8 @@ export function decodeCatalogIndex(payload, manifestEntries = []) {
       replacementSystem: cap.replacementSystem,
       hasLiveWeather: cap.hasLiveWeather,
       hiddenByDefault: cap.hiddenByDefault,
+      qualityStandard,
+      nonStandard,
       searchText,
       _hydrated: false,
     });
@@ -200,6 +218,10 @@ export function decodeCatalogIndex(payload, manifestEntries = []) {
       visible: visibleEntryCount,
       liveWeather: liveWeatherCount,
       hiddenReplacement: hiddenReplacementCount,
+    },
+    qualityCounts: {
+      standard: standardCount,
+      nonStandard: nonStandardCount,
     },
   };
 }

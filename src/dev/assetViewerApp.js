@@ -38,7 +38,7 @@ import { GalleryExperienceController } from './showcase/GalleryExperienceControl
 import { GalleryBackdropDiorama } from './showcase/GalleryBackdropDiorama.js';
 import { StageActionBarController } from './showcase/StageActionBar.js';
 import { detectDeviceProfile } from './showcase/ShowcaseCacheManager.js';
-import { loadPrebuiltCatalogIndex } from './showcase/CatalogIndexClient.js';
+import { isNonStandardAsset, loadPrebuiltCatalogIndex } from './showcase/CatalogIndexClient.js';
 import { VirtualAssetList } from './showcase/VirtualAssetList.js';
 
 export const DOMAIN_LABELS_ZH = Object.freeze({
@@ -490,6 +490,14 @@ export function parseViewerUrlParams(search = '') {
         ? false
         : null;
 
+  const rawShowNonStandard = qs.get('showNonStandard');
+  const showNonStandard =
+    rawShowNonStandard === '1' || rawAdvanced === '1'
+      ? true
+      : rawShowNonStandard === '0'
+        ? false
+        : null;
+
   const rawShowTech = qs.get('showTech');
   const showTechnicalIds = rawShowTech === '1' ? true : rawShowTech === '0' ? false : null;
 
@@ -508,6 +516,7 @@ export function parseViewerUrlParams(search = '') {
     craft,
     capability,
     showReplaced,
+    showNonStandard,
     showTechnicalIds,
   };
 }
@@ -823,6 +832,7 @@ export function filterCatalogItems(allEntries, options = {}) {
     craftFilter = 'all',
     capabilityFilter = 'all',
     showHiddenReplacements = false,
+    showNonStandard = false,
     domain = 'all',
     packId = 'all',
     searchQuery = '',
@@ -853,9 +863,10 @@ export function filterCatalogItems(allEntries, options = {}) {
   const hasCraft = craftFilter !== 'all';
   const hasCapability = capabilityFilter !== 'all' && Boolean(capabilityFilter);
   const includeHidden = Boolean(showHiddenReplacements || capabilityFilter === 'replacement_stub');
+  const includeNonStandard = Boolean(showNonStandard);
   const hasDomain = !audit12Mode && domain !== 'all';
   const hasPack = !audit12Mode && packId !== 'all';
-  if (!hasCraft && !hasCapability && includeHidden && !hasDomain && !hasPack && !query) {
+  if (!hasCraft && !hasCapability && includeHidden && includeNonStandard && !hasDomain && !hasPack && !query) {
     return baseList.slice();
   }
 
@@ -863,6 +874,7 @@ export function filterCatalogItems(allEntries, options = {}) {
   for (let i = 0; i < baseList.length; i += 1) {
     const item = baseList[i];
     if (!includeHidden && isHiddenReplacement(item)) continue;
+    if (!includeNonStandard && isNonStandardAsset(item)) continue;
     if (hasCraft && (item.craftTier || 'v1_legacy') !== craftFilter) continue;
     if (hasCapability && !matchesCapabilityFilter(item, capabilityFilter)) continue;
     if (hasDomain && item.domain !== domain) continue;
@@ -1235,6 +1247,8 @@ export class AssetMuseumViewer {
     this._v2Count = 0;
     this._v3Count = 0;
     this._hiddenReplacementCount = 0;
+    this._nonStandardCount = 0;
+    this._hiddenBothCount = 0;
     this._liveWeatherCount = 0;
     this._liveExpressionCount = 0;
     this.activeHiddenNotice = null;
@@ -1273,6 +1287,7 @@ export class AssetMuseumViewer {
     this.selectedCraftFilter = 'all';
     this.selectedCapabilityFilter = 'all';
     this.showHiddenReplacements = false;
+    this.showNonStandard = false;
     this.showTechnicalIds = false;
     this.audit12Mode = false;
     this.searchQuery = '';
@@ -1346,6 +1361,9 @@ export class AssetMuseumViewer {
     }
     if (p.showReplaced !== null) {
       this.showHiddenReplacements = p.showReplaced;
+    }
+    if (p.showNonStandard !== null) {
+      this.showNonStandard = p.showNonStandard;
     }
     if (p.showTechnicalIds !== null) {
       this.showTechnicalIds = p.showTechnicalIds;
@@ -1537,6 +1555,14 @@ export class AssetMuseumViewer {
       this.selectedCapabilityFilter = 'all';
     }
     this._refreshCapabilitySelectOptions();
+    this._syncAdvancedSettingsUi();
+    this._updateTotalSummary();
+    this._applyFilter(true);
+    this._updateHiddenEntryBanner(this.currentItem);
+  }
+
+  setShowNonStandard(enabled) {
+    this.showNonStandard = Boolean(enabled);
     this._syncAdvancedSettingsUi();
     this._updateTotalSummary();
     this._applyFilter(true);
@@ -1875,7 +1901,14 @@ export class AssetMuseumViewer {
       this.openAdvancedSettings();
     });
     document.getElementById('btn-hidden-enable-replaced')?.addEventListener('click', () => {
-      this.setShowHiddenReplacements(true);
+      const curIsRep = isHiddenReplacement(this.currentItem);
+      const curIsNonStd = isNonStandardAsset(this.currentItem);
+      if (curIsRep || !curIsNonStd) {
+        this.setShowHiddenReplacements(true);
+      }
+      if (curIsNonStd) {
+        this.setShowNonStandard(true);
+      }
       if (this.currentItem?.entry?.id) {
         const idx = this.filteredEntries.findIndex((x) => x.entry?.id === this.currentItem.entry.id);
         if (idx >= 0) {
@@ -1883,6 +1916,9 @@ export class AssetMuseumViewer {
           this._highlightRow(idx);
         }
       }
+    });
+    document.getElementById('toggle-show-nonstandard')?.addEventListener('change', (e) => {
+      this.setShowNonStandard(Boolean(e.target.checked));
     });
     document.getElementById('toggle-show-replaced')?.addEventListener('change', (e) => {
       this.setShowHiddenReplacements(Boolean(e.target.checked));
@@ -2023,6 +2059,29 @@ export class AssetMuseumViewer {
 
   _syncAdvancedSettingsUi() {
     if (typeof document === 'undefined') return;
+    const nonStdEl = document.getElementById('toggle-show-nonstandard');
+    if (nonStdEl) nonStdEl.checked = Boolean(this.showNonStandard);
+    const nonStdLabelEl = document.getElementById('toggle-show-nonstandard-label');
+    const nonStdCount =
+      (this._nonStandardCount ?? 0) + (this.showHiddenReplacements ? (this._hiddenBothCount ?? 0) : 0);
+    if (nonStdLabelEl) {
+      if (nonStdCount > 0 && !this.showNonStandard) {
+        nonStdLabelEl.textContent = `显示待升级/早期素材（已隐藏 ${nonStdCount} 件待升级素材）`;
+      } else if (nonStdCount > 0) {
+        nonStdLabelEl.textContent = `显示待升级/早期素材（${nonStdCount} 件）`;
+      } else {
+        nonStdLabelEl.textContent = '显示待升级/早期素材';
+      }
+    }
+    const noteEl = document.getElementById('standard-filter-note');
+    if (noteEl) {
+      const showNote = nonStdCount > 0 && !this.showNonStandard && !this.audit12Mode;
+      noteEl.hidden = !showNote;
+      const noteCountEl = document.getElementById('standard-filter-count');
+      if (noteCountEl) {
+        noteCountEl.textContent = showNote ? `已隐藏 ${nonStdCount} 件待升级素材` : '';
+      }
+    }
     const repEl = document.getElementById('toggle-show-replaced');
     if (repEl) repEl.checked = Boolean(this.showHiddenReplacements);
     const repLabelEl = document.getElementById('toggle-show-replaced-label');
@@ -2083,7 +2142,15 @@ export class AssetMuseumViewer {
   }
 
   _updateHiddenEntryBanner(item) {
-    const info = item && !this.showHiddenReplacements ? describeHiddenReplacement(item) : null;
+    let info = item && !this.showHiddenReplacements ? describeHiddenReplacement(item) : null;
+    if (!info && item && !this.showNonStandard && isNonStandardAsset(item)) {
+      info = Object.freeze({
+        system: null,
+        label: '待升级素材',
+        reason: '该建筑正在等待精度与细节升级。',
+        summary: '该展品暂未达到最新统一标准，默认目录已隐藏。',
+      });
+    }
     this.activeHiddenNotice = info;
     if (typeof document === 'undefined') return;
     const banner = document.getElementById('hidden-entry-banner');
@@ -2103,8 +2170,13 @@ export class AssetMuseumViewer {
     const totalEl = document.getElementById('total-summary');
     if (!totalEl) return;
     const totalAll = this.allEntries.length;
-    const hiddenCount = this._hiddenReplacementCount ?? 0;
-    const visibleTotal = this.showHiddenReplacements ? totalAll : Math.max(0, totalAll - hiddenCount);
+    const rep = this._hiddenReplacementCount ?? 0;
+    const nonStdOnly = this._nonStandardCount ?? 0;
+    const both = this._hiddenBothCount ?? 0;
+    const hiddenTotal =
+      (this.showHiddenReplacements ? 0 : rep) +
+      (this.showNonStandard ? 0 : nonStdOnly + (this.showHiddenReplacements ? both : 0));
+    const visibleTotal = Math.max(0, totalAll - hiddenTotal);
     totalEl.textContent = `${this.indexedPackCount} 包 / ${visibleTotal} 项`;
   }
 
@@ -2299,8 +2371,15 @@ export class AssetMuseumViewer {
     if (item?.hasLiveExpression) {
       this._liveExpressionCount = (this._liveExpressionCount ?? 0) + 1;
     }
-    if (isHiddenReplacement(item)) {
+    const isRep = isHiddenReplacement(item);
+    const isNonStd = isNonStandardAsset(item);
+    if (isRep) {
       this._hiddenReplacementCount = (this._hiddenReplacementCount ?? 0) + 1;
+      if (isNonStd) {
+        this._hiddenBothCount = (this._hiddenBothCount ?? 0) + 1;
+      }
+    } else if (isNonStd) {
+      this._nonStandardCount = (this._nonStandardCount ?? 0) + 1;
     }
   }
 
@@ -2680,6 +2759,9 @@ export class AssetMuseumViewer {
           const rawCap = classifyEntryCapabilities(rec.packId, entry, { hasBakedAO });
           const cap = capabilitiesFromFlags(rawCap.flags, rawCap.replacementSystem);
           const packDisplayName = formatPackDisplayName(rec.packId);
+          const entryVs = entry?.budget?.voxelSizeMeters;
+          const isFallbackNonStd =
+            entry?.category === 'building' && typeof entryVs === 'number' && entryVs > 0.065;
           this._registerCatalogItem({
             packId: rec.packId,
             packDisplayName,
@@ -2696,6 +2778,8 @@ export class AssetMuseumViewer {
             hasLiveWeather: cap.hasLiveWeather,
             hasLiveExpression: cap.hasLiveExpression,
             hiddenByDefault: cap.hiddenByDefault,
+            qualityStandard: !isFallbackNonStd,
+            nonStandard: isFallbackNonStd,
             searchText: `${entry.name || ''} ${entry.nameEn || ''} ${entry.id || ''} ${rec.packId} ${packDisplayName} ${entry.category || ''} ${(entry.tags || []).join(' ')}`.toLowerCase(),
             _hydrated: true,
           });
@@ -2781,15 +2865,31 @@ export class AssetMuseumViewer {
       craftFilter: this.selectedCraftFilter,
       capabilityFilter: this.selectedCapabilityFilter,
       showHiddenReplacements: this.showHiddenReplacements,
+      showNonStandard: Boolean(this.showNonStandard),
       domain: this.selectedDomain,
       packId: this.selectedPackId,
       searchQuery: this.searchQuery,
     });
 
-    const hiddenCount = this._hiddenReplacementCount ?? 0;
-    const baseTotal = this.showHiddenReplacements
-      ? this.allEntries.length
-      : Math.max(0, this.allEntries.length - hiddenCount);
+    const rep = this._hiddenReplacementCount ?? 0;
+    const nonStdOnly = this._nonStandardCount ?? 0;
+    const both = this._hiddenBothCount ?? 0;
+    const hiddenNonStd = this.showNonStandard
+      ? 0
+      : nonStdOnly + (this.showHiddenReplacements ? both : 0);
+    const hiddenTotal = (this.showHiddenReplacements ? 0 : rep) + hiddenNonStd;
+    const baseTotal = Math.max(0, this.allEntries.length - hiddenTotal);
+    if (typeof document !== 'undefined') {
+      const noteEl = document.getElementById('standard-filter-note');
+      if (noteEl) {
+        const showNote = hiddenNonStd > 0 && !this.audit12Mode;
+        noteEl.hidden = !showNote;
+        const noteCountEl = document.getElementById('standard-filter-count');
+        if (noteCountEl) {
+          noteCountEl.textContent = showNote ? `已隐藏 ${hiddenNonStd} 件待升级素材` : '';
+        }
+      }
+    }
     const countEl = document.getElementById('list-count');
     if (countEl) {
       countEl.textContent = this.audit12Mode
@@ -3343,10 +3443,18 @@ export class AssetMuseumViewer {
             <div class="subv">${escapeHtml(hiddenInfo.reason)} 可在「设置 / 高级」中开启显示。</div>
           </div>`
         : '';
+      const nonStdBox =
+        !hiddenInfo && isNonStandardAsset(item)
+          ? `<div class="stat-box">
+              <div class="k">品质状态说明</div>
+              <div class="v stat-v--warn">待升级素材</div>
+              <div class="subv">该展品正在等待精度与细节升级，默认目录已隐藏。可在「设置 / 高级」中开启显示。</div>
+            </div>`
+          : '';
       const stageBoxHtml = this._renderStageInspectionHtml();
       const stageBox = `<div id="insp-stage-box">${stageBoxHtml}</div>`;
       this._lastStageBoxHtml = stageBoxHtml;
-      statsEl.innerHTML = `${hiddenBox}${stageBox}${live}${walls}
+      statsEl.innerHTML = `${hiddenBox}${nonStdBox}${stageBox}${live}${walls}
         <div class="stat-box">
           <div class="k">烘焙顶点 AO</div>
           <div class="v ${aoCls}">${escapeHtml(telemetry.bakedAoLabelZh)}</div>

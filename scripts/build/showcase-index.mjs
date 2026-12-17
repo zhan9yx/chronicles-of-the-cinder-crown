@@ -33,6 +33,7 @@ import {
   classifyEntryCapabilities,
 } from '../../src/dev/showcase/PreviewCapabilities.js';
 import { extractPackIndexRecord } from './showcase-index-worker.mjs';
+import { collectPackQualityIndex } from '../engineering/check-asset-quality-regression.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -307,7 +308,7 @@ async function runWorkerPool(jobs, { workerCount, probeLegacy }) {
  * Encode extracted per-pack descriptors into a compact, deterministic JSON
  * structure with interned `domains`, `categories`, and `tags` lookup tables.
  */
-export function encodeCatalogIndex(packRecords, { probed = true } = {}) {
+export function encodeCatalogIndex(packRecords, { probed = true, nonStandardIds = null } = {}) {
   const domains = [];
   const domainIdxByName = new Map();
   const categories = [];
@@ -331,6 +332,8 @@ export function encodeCatalogIndex(packRecords, { probed = true } = {}) {
 
   const packs = [];
   const entries = [];
+  const nonStandard = [];
+  const nonStandardSet = nonStandardIds instanceof Set ? nonStandardIds : null;
   let v3Count = 0;
   let v2Count = 0;
   let v1Count = 0;
@@ -379,6 +382,13 @@ export function encodeCatalogIndex(packRecords, { probed = true } = {}) {
         tuple.push(tagIds !== 0 ? tagIds : 0);
         if (sysIdx >= 0) tuple.push(sysIdx);
       }
+      if (
+        row.qualityStandard === false ||
+        row.nonStandard === true ||
+        (nonStandardSet !== null && nonStandardSet.has(row.id))
+      ) {
+        nonStandard.push(entries.length);
+      }
       entries.push(tuple);
     }
   }
@@ -397,6 +407,9 @@ export function encodeCatalogIndex(packRecords, { probed = true } = {}) {
     packs,
     entries,
   };
+  if (nonStandard.length > 0) {
+    payload.nonStandard = nonStandard;
+  }
   const json = JSON.stringify(payload);
   const hash = sha256(json).slice(0, 12);
   return {
@@ -409,6 +422,7 @@ export function encodeCatalogIndex(packRecords, { probed = true } = {}) {
       visibleEntryCount,
       liveWeatherCount,
       hiddenReplacementCount,
+      nonStandardCount: nonStandard.length,
       v1Count,
       v2Count,
       v3Count,
@@ -515,7 +529,13 @@ export async function buildCatalogIndex({
     pruneDiskCache(effectiveCacheDir);
   }
 
-  const encoded = encodeCatalogIndex(resolvedPacks, { probed: probeLegacy });
+  const qualityIndex = collectPackQualityIndex(absRoot, {
+    onlyPackIds: onlyPack ? new Set([onlyPack]) : null,
+  });
+  const encoded = encodeCatalogIndex(resolvedPacks, {
+    probed: probeLegacy,
+    nonStandardIds: qualityIndex.nonStandardIds,
+  });
   const durationMs = Math.round(performance.now() - startedAt);
   return {
     ...encoded,
@@ -814,7 +834,8 @@ export function showcaseIndexesPlugin(options = {}) {
           posix.includes('/src/content/packs/') ||
           posix.endsWith('/src/dev/showcase/PreviewCapabilities.js') ||
           posix.endsWith('/src/core/asset_runtime/WorldAssetPolicy.js') ||
-          posix.endsWith('/src/domain/dining/ThermalStatus.js')
+          posix.endsWith('/src/domain/dining/ThermalStatus.js') ||
+          posix.endsWith('/scripts/engineering/check-asset-quality-regression.mjs')
         ) {
           devCatalogPromise = null;
         }

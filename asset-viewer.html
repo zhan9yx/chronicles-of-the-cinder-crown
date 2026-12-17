@@ -381,7 +381,8 @@
     .ann-badge[hidden],
     .audit-idx[hidden],
     .tier-pill[hidden],
-    .hidden-entry-banner[hidden] {
+    .hidden-entry-banner[hidden],
+    .list-header[hidden] {
       display: none;
     }
 
@@ -1549,6 +1550,10 @@
         <span id="list-count">0 项</span>
         <span>← / → 切换</span>
       </div>
+      <div id="standard-filter-note" class="list-header" hidden>
+        <span>仅显示最新标准素材</span>
+        <span id="standard-filter-count"></span>
+      </div>
       <div id="asset-list"></div>
 
       <div class="sidebar-nav-footer">
@@ -1700,6 +1705,10 @@
               <details id="advanced-settings" class="adv-filters">
                 <summary><span>设置 / 高级</span><span aria-hidden="true">▾</span></summary>
                 <div class="adv-filters-body adv-toggle-list">
+                  <label class="adv-toggle-row">
+                    <input id="toggle-show-nonstandard" type="checkbox" />
+                    <span id="toggle-show-nonstandard-label">显示待升级/早期素材</span>
+                  </label>
                   <label class="adv-toggle-row">
                     <input id="toggle-show-replaced" type="checkbox" />
                     <span id="toggle-show-replaced-label">显示已替代静态占位</span>
