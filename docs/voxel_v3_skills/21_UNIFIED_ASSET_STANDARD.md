@@ -116,7 +116,9 @@
 
 ### 5.2 标准表面与局部水景声明（Skill 09）
 - **`glassPanes` / `clothParts`**：统一使用 `rotation: [rx, ry, rz]`（XYZ 弧度）与数值 `tint: 0xRRGGBB`；布料固定边使用 `pin: 'top' | 'left'`（按最大偏移 `1.28 * amplitude` 留墙距）；玻璃 `opacity` 取 `0..1`（与窗框错开 `>= 0.01 m`，窗后不得留实墙）。**禁止新件使用旧字段 `rotationY`、`rotY`、`color`、`pinnedEdge`**。
-- **`waterLayout`（v2）**：局部喷泉、水池、洗手台使用 `waterLayout: { version: 2, pools, flows }`（`pools` 含 `id`/`outlineXZ`/`bottomY`/`levelY`/`rimY`/`waveM`；`flows` 支持 `pour`/`jet`/`cascade`）；**禁止在体素网格中烘焙静态假水体素**。
+- **`waterLayout` / 严禁预设静态水体（2026-12-17 23:31 用户强制规范，P0 重点）**：
+  - 喷泉、水池、水槽、洗手台、水井、水桶、木桶、浴池、沟渠、水车槽等**所有含水建筑与道具，严禁提前烘焙静态假水体素或预设永久写死的蓝色水片**；一律只雕刻**空置、底壁闭合的容器壳**并声明流体容器容积/溢流口/进出水口与可交互取水/注水端口（历史 `waterLayout: { version: 2, pools, flows }` 仅作为过渡兼容层，不再把预设 `levelY` 水片当成最终水体方案；水体由运行时真实物理引擎通过降雨、引流、提桶接水/倒水、水魔法等动态填充与排空）。
+  - 涉及**水动力**的构件（如水车、水磨、闸门、水锤等）必须保留真实可分离的旋转轴/叶片/阀板刚体几何（`kineticParts` / 后续刚体铰链），以便由真实水流速度与冲量驱动转矩，而非假装匀速空转。
 - **Delay 5 类与生物放行闸门**：在 `material-lab.html` 与 `water-lab.html` 材质/水体标准正式定版前，暂缓向云端派发 `flora`、`weather_curtain`、`biome_wonder`、`garment`、`vessel` 及含大水景/大布料的建筑道具；生物批量派发以 Turn 21/22 动作词典与族群矩阵为准。
 
 ### 5.3 懒加载、纯净度与字符卫生
