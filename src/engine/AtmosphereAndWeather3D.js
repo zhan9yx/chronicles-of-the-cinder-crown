@@ -106,35 +106,128 @@ import {
   evaluateRainbowPolicy,
   applyBloomPolicyToRenderer,
 } from './shaders/EffectsShaderPolicy.js';
-import { readSurfaceFrame, sameSurfaceFrame } from '../core/asset_runtime/SurfaceFrame.js';
+import {
+  readSurfaceFrame,
+  sameSurfaceFrame,
+  projectAtmosphereInputs,
+} from '../core/asset_runtime/SurfaceFrame.js';
 
 const DISPOSED_RESULT = Object.freeze({ ok: false, reason: 'disposed' });
+const CONTEXT_LOST_RESULT = Object.freeze({ ok: false, reason: 'context_lost' });
 const APPLIED_RESULT = Object.freeze({ ok: true, applied: true });
 const UNCHANGED_RESULT = Object.freeze({ ok: true, applied: false });
 const SHELTERED_SKY_RESULT = Object.freeze({ ok: false, reason: 'sheltered_sky_frame' });
 const TIER_RANK = Object.freeze({ LOW: 0, MEDIUM: 1, HIGH: 2 });
-const STATIC_CAPABILITY_GAPS = Object.freeze([
+
+const FEATURE_THERMAL = 'atmosphere_thermal_uniform';
+const FEATURE_CLOUD_WIND = 'sky_cloud_wind_vector';
+const FEATURE_SECONDARY_RAINBOW = 'sky_dome_secondary_rainbow_toggle';
+const FEATURE_CURTAIN_TIER = 'volumetric_curtain_shader_tier';
+
+const DEFAULT_THERMAL_AMBIENT_C = 20.0;
+const DEFAULT_THERMAL_HEAT_C = 0.0;
+const THERMAL_DECL_ANCHOR = 'varying vec3 vSkyDir;';
+const THERMAL_FRAG_ANCHOR = 'gl_FragColor = vec4( skyCol, 1.0 );';
+const THERMAL_CACHE_KEY_SUFFIX = ':thermal_v1';
+const THERMAL_UNIFORM_NAMES = Object.freeze([
+  'uThermalGradingEnabled',
+  'uThermalAmbientC',
+  'uThermalHeatC',
+]);
+const THERMAL_DECL_RE = Object.freeze({
+  uThermalGradingEnabled: /\buniform\s+float\s+uThermalGradingEnabled\b/,
+  uThermalAmbientC: /\buniform\s+float\s+uThermalAmbientC\b/,
+  uThermalHeatC: /\buniform\s+float\s+uThermalHeatC\b/,
+});
+const THERMAL_ANY_RE = Object.freeze({
+  uThermalGradingEnabled: /\buThermalGradingEnabled\b/g,
+  uThermalAmbientC: /\buThermalAmbientC\b/g,
+  uThermalHeatC: /\buThermalHeatC\b/g,
+});
+const SKY_ELEV_DECL_RE = /\bfloat\s+elev\b/;
+
+const THERMAL_UNIFORM_DECL_GLSL = [
+  'uniform float uThermalGradingEnabled;',
+  'uniform float uThermalAmbientC;',
+  'uniform float uThermalHeatC;',
+  '',
+  THERMAL_DECL_ANCHOR,
+].join('\n');
+
+// Bounded, neutral-centered temperature-grading placeholder branch (pending material-lab.html
+// calibration). Neutral when uThermalGradingEnabled <= 0.5 or at ambientC = 20 C, heatC = 0 C.
+// ambientC and heatC stay independent uniforms without double-adding.
+const THERMAL_FRAG_BLOCK_GLSL = [
+  'if ( uThermalGradingEnabled > 0.5 ) {',
+  '  float tAmbC = clamp( uThermalAmbientC, -273.15, 1000.0 );',
+  '  float tHeatC = clamp( uThermalHeatC, -273.15, 1000.0 );',
+  '  float tAmbDelta = clamp( ( tAmbC - 20.0 ) / 30.0, -1.0, 1.0 );',
+  '  float tHeatDelta = clamp( tHeatC / 45.0, -1.0, 1.0 );',
+  '  vec3 tAmbientTint = tAmbDelta < 0.0',
+  '    ? mix( vec3( 1.0 ), vec3( 0.94, 0.97, 1.03 ), -tAmbDelta )',
+  '    : mix( vec3( 1.0 ), vec3( 1.04, 0.99, 0.94 ), tAmbDelta );',
+  '  float tHeatElevWeight = 0.25 + 0.75 * ( 1.0 - smoothstep( 0.0, 0.65, max( 0.0, elev ) ) );',
+  '  vec3 tHeatTint = tHeatDelta < 0.0',
+  '    ? mix( vec3( 1.0 ), vec3( 0.95, 0.98, 1.04 ), -tHeatDelta * tHeatElevWeight )',
+  '    : mix( vec3( 1.0 ), vec3( 1.06, 0.97, 0.91 ), tHeatDelta * tHeatElevWeight );',
+  '  skyCol = max( vec3( 0.0 ), skyCol * tAmbientTint * tHeatTint );',
+  '}',
+  THERMAL_FRAG_ANCHOR,
+].join('\n');
+
+// Sorted lexicographically by id to match SurfaceFrame ATMOSPHERE_FEATURE_SPECS.
+const ATMOSPHERE_FEATURE_SPECS = Object.freeze([
   Object.freeze({
-    id: 'atmosphere_thermal_uniform',
+    id: FEATURE_THERMAL,
     target: 'AtmosphereAndWeather3D',
-    reason: 'no_temperature_grading_uniform',
+    unsupportedReason: 'no_temperature_grading_uniform',
   }),
   Object.freeze({
-    id: 'sky_cloud_wind_vector',
+    id: FEATURE_CLOUD_WIND,
     target: 'CelestialSkyAndAuroraDome3D',
-    reason: 'no_wind_advection_uniform',
+    unsupportedReason: 'no_wind_advection_uniform',
   }),
   Object.freeze({
-    id: 'sky_dome_secondary_rainbow_toggle',
+    id: FEATURE_SECONDARY_RAINBOW,
     target: 'CelestialSkyAndAuroraDome3D',
-    reason: 'single_rainbow_veil_uniform',
+    unsupportedReason: 'single_rainbow_veil_uniform',
   }),
   Object.freeze({
-    id: 'volumetric_curtain_shader_tier',
+    id: FEATURE_CURTAIN_TIER,
     target: 'VolumetricWeatherCurtainRenderer3D',
-    reason: 'instance_budget_scaling_only',
+    unsupportedReason: 'instance_budget_scaling_only',
   }),
 ]);
+const ATMOSPHERE_DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const ATMOSPHERE_FEATURE_KEYS = new Set(ATMOSPHERE_FEATURE_SPECS.map((spec) => spec.id));
+const ATMOSPHERE_CAPABILITY_KEYS = new Set([
+  'standardDerivatives',
+  'contextLost',
+  ...ATMOSPHERE_FEATURE_KEYS,
+]);
+const ATMOSPHERE_INPUT_OPTION_KEYS = new Set([
+  'features',
+  'secondaryRainbow',
+  'configGeneration',
+]);
+const SPECIFIC_LIVE_GAP_REASONS = new Set([
+  'disposed',
+  'context_lost',
+  'missing_material',
+  'material_mismatch',
+]);
+const EMPTY_FROZEN_GAPS = Object.freeze([]);
+const DEFAULT_FEATURES_MAP = Object.freeze({
+  [FEATURE_THERMAL]: false,
+  [FEATURE_CLOUD_WIND]: false,
+  [FEATURE_SECONDARY_RAINBOW]: false,
+  [FEATURE_CURTAIN_TIER]: false,
+});
+const DEFAULT_ATMOSPHERE_INPUT_CONFIG = Object.freeze({
+  features: DEFAULT_FEATURES_MAP,
+  secondaryRainbow: null,
+  configGeneration: 0,
+});
 const GAP_NO_DERIVATIVES = Object.freeze({
   id: 'no_standard_derivatives',
   target: 'AtmosphereAndWeather3D',
@@ -145,6 +238,205 @@ const GAP_TIER_CLAMPED = Object.freeze({
   target: 'AtmosphereAndWeather3D',
   reason: 'clamped_to_max_approved_budget',
 });
+const GAP_CURTAIN_SOFTWARE_CLAMPED = Object.freeze({
+  id: 'quality_tier_clamped',
+  target: 'VolumetricWeatherCurtainRenderer3D',
+  reason: 'software_renderer_downgraded_to_low_tier',
+});
+
+const atmoFail = (reason) => Object.freeze({ ok: false, reason });
+const atmoHasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+const atmoCleanZero = (v) => (v === 0 ? 0 : v);
+const atmoCompareStrings = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+function isAtmoPlainRecord(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function readAtmoOptionalDataFields(value, allowedKeys, invalidReason) {
+  if (!isAtmoPlainRecord(value)) return atmoFail(invalidReason);
+  const out = Object.create(null);
+  const keys = Reflect.ownKeys(value);
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (typeof key !== 'string') return atmoFail(invalidReason);
+    if (ATMOSPHERE_DANGEROUS_KEYS.has(key)) return atmoFail('dangerous_property');
+    if (!allowedKeys.has(key)) return atmoFail('unknown_field');
+    const desc = Object.getOwnPropertyDescriptor(value, key);
+    if (!desc || !desc.enumerable || !atmoHasOwn(desc, 'value')) return atmoFail(invalidReason);
+    out[key] = desc.value;
+  }
+  return out;
+}
+
+function parseAtmoBooleanMap(value, allowedKeys, invalidReason) {
+  const checked = readAtmoOptionalDataFields(value, allowedKeys, invalidReason);
+  if (checked.ok === false) return checked;
+  const keys = Object.keys(checked);
+  for (let i = 0; i < keys.length; i += 1) {
+    if (typeof checked[keys[i]] !== 'boolean') return atmoFail(invalidReason);
+  }
+  return checked;
+}
+
+function parseAtmoConstructorCapabilities(value) {
+  if (value === undefined || value === null) return Object.create(null);
+  return parseAtmoBooleanMap(value, ATMOSPHERE_CAPABILITY_KEYS, 'invalid_capabilities');
+}
+
+function parseAtmoInputConfig(raw) {
+  const checked = readAtmoOptionalDataFields(raw, ATMOSPHERE_INPUT_OPTION_KEYS, 'invalid_options');
+  if (checked.ok === false) return checked;
+
+  let rawFeatures = Object.create(null);
+  if (atmoHasOwn(checked, 'features') && checked.features !== undefined) {
+    rawFeatures = parseAtmoBooleanMap(checked.features, ATMOSPHERE_FEATURE_KEYS, 'invalid_features');
+    if (rawFeatures.ok === false) return rawFeatures;
+  }
+
+  let secondaryRainbow = null;
+  if (
+    atmoHasOwn(checked, 'secondaryRainbow') &&
+    checked.secondaryRainbow !== undefined &&
+    checked.secondaryRainbow !== null
+  ) {
+    if (typeof checked.secondaryRainbow !== 'boolean') {
+      return atmoFail('invalid_secondary_rainbow');
+    }
+    secondaryRainbow = checked.secondaryRainbow;
+  }
+
+  let explicitGeneration = null;
+  if (
+    atmoHasOwn(checked, 'configGeneration') &&
+    checked.configGeneration !== undefined &&
+    checked.configGeneration !== null
+  ) {
+    if (
+      typeof checked.configGeneration !== 'number' ||
+      !Number.isSafeInteger(checked.configGeneration) ||
+      checked.configGeneration < 0
+    ) {
+      return atmoFail('invalid_config_generation');
+    }
+    explicitGeneration = atmoCleanZero(checked.configGeneration);
+  }
+
+  const features = Object.freeze({
+    [FEATURE_THERMAL]: rawFeatures[FEATURE_THERMAL] === true,
+    [FEATURE_CLOUD_WIND]: rawFeatures[FEATURE_CLOUD_WIND] === true,
+    [FEATURE_SECONDARY_RAINBOW]: rawFeatures[FEATURE_SECONDARY_RAINBOW] === true,
+    [FEATURE_CURTAIN_TIER]: rawFeatures[FEATURE_CURTAIN_TIER] === true,
+  });
+  return { ok: true, features, secondaryRainbow, explicitGeneration };
+}
+
+function sameAtmoFeatureSelection(a, b) {
+  return (
+    a.secondaryRainbow === b.secondaryRainbow &&
+    a.features[FEATURE_THERMAL] === b.features[FEATURE_THERMAL] &&
+    a.features[FEATURE_CLOUD_WIND] === b.features[FEATURE_CLOUD_WIND] &&
+    a.features[FEATURE_SECONDARY_RAINBOW] === b.features[FEATURE_SECONDARY_RAINBOW] &&
+    a.features[FEATURE_CURTAIN_TIER] === b.features[FEATURE_CURTAIN_TIER]
+  );
+}
+
+function anyAtmoFeatureRequested(features) {
+  return Boolean(
+    features[FEATURE_THERMAL] ||
+      features[FEATURE_CLOUD_WIND] ||
+      features[FEATURE_SECONDARY_RAINBOW] ||
+      features[FEATURE_CURTAIN_TIER]
+  );
+}
+
+function stripAtmoGlslComments(source) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/\/\/[^\n]*/g, ' ');
+}
+
+function countSubstringOccurrences(haystack, needle) {
+  let count = 0;
+  let pos = 0;
+  while (true) {
+    const idx = haystack.indexOf(needle, pos);
+    if (idx === -1) return count;
+    count += 1;
+    pos = idx + needle.length;
+  }
+}
+
+function inspectThermalGlslSource(fragmentShader) {
+  const stripped = stripAtmoGlslComments(fragmentShader);
+  let declaredAndUsedCount = 0;
+  let anyDeclared = false;
+  for (let i = 0; i < THERMAL_UNIFORM_NAMES.length; i += 1) {
+    const name = THERMAL_UNIFORM_NAMES[i];
+    const hasDecl = THERMAL_DECL_RE[name].test(stripped);
+    if (hasDecl) anyDeclared = true;
+    const anyRe = THERMAL_ANY_RE[name];
+    anyRe.lastIndex = 0;
+    let uses = 0;
+    while (anyRe.exec(stripped) !== null) {
+      uses += 1;
+      if (uses >= 2) break;
+    }
+    if (hasDecl && uses >= 2) declaredAndUsedCount += 1;
+  }
+  const hasAllBindings = declaredAndUsedCount === THERMAL_UNIFORM_NAMES.length;
+  const patchable =
+    !hasAllBindings &&
+    !anyDeclared &&
+    countSubstringOccurrences(fragmentShader, THERMAL_DECL_ANCHOR) === 1 &&
+    countSubstringOccurrences(fragmentShader, THERMAL_FRAG_ANCHOR) === 1 &&
+    SKY_ELEV_DECL_RE.test(stripped);
+  return { hasAllBindings, patchable };
+}
+
+function readWritableFloatUniformSlot(uniforms, name) {
+  if (!uniforms || typeof uniforms !== 'object') return null;
+  const slotDesc = Object.getOwnPropertyDescriptor(uniforms, name);
+  if (!slotDesc || !atmoHasOwn(slotDesc, 'value')) return null;
+  const slot = slotDesc.value;
+  if (!slot || typeof slot !== 'object') return null;
+  const valDesc = Object.getOwnPropertyDescriptor(slot, 'value');
+  if (!valDesc || !atmoHasOwn(valDesc, 'value') || !valDesc.writable) return null;
+  return typeof valDesc.value === 'number' ? slot : null;
+}
+
+function canAttachThermalUniforms(uniforms) {
+  if (!uniforms || typeof uniforms !== 'object') return false;
+  const extensible = Object.isExtensible(uniforms);
+  for (let i = 0; i < THERMAL_UNIFORM_NAMES.length; i += 1) {
+    const name = THERMAL_UNIFORM_NAMES[i];
+    if (readWritableFloatUniformSlot(uniforms, name) !== null) continue;
+    if (atmoHasOwn(uniforms, name) || !extensible) return false;
+  }
+  return true;
+}
+
+function hasAllThermalUniformSlots(uniforms) {
+  for (let i = 0; i < THERMAL_UNIFORM_NAMES.length; i += 1) {
+    if (readWritableFloatUniformSlot(uniforms, THERMAL_UNIFORM_NAMES[i]) === null) return false;
+  }
+  return true;
+}
+
+function makeAtmoGap(id, target, reason) {
+  return Object.freeze({ id, target, reason });
+}
+
+function makeAtmoReportItem(id, enabled, applied, reason) {
+  return Object.freeze({ id, enabled, applied, reason });
+}
+
+function resolveUnsupportedFeatureReason(spec, liveReason) {
+  if (liveReason && SPECIFIC_LIVE_GAP_REASONS.has(liveReason)) return liveReason;
+  return liveReason && liveReason !== 'ready' ? liveReason : spec.unsupportedReason;
+}
 
 export {
   SEASON_IDS,
@@ -954,6 +1246,39 @@ function formatClockHours(hours) {
 
 export class AtmosphereAndWeather3D {
   constructor(sceneRenderer, options = {}) {
+    // Validate strict Turn 23 capability and atmosphere-input options before mutating sceneRenderer or allocating GPU objects.
+    const optsObj = options && typeof options === 'object' ? options : null;
+    const rawCapsDesc = optsObj ? Object.getOwnPropertyDescriptor(optsObj, 'capabilities') : undefined;
+    if (rawCapsDesc && !atmoHasOwn(rawCapsDesc, 'value')) {
+      throw new Error('invalid_capabilities');
+    }
+    const parsedCaps = parseAtmoConstructorCapabilities(rawCapsDesc ? rawCapsDesc.value : undefined);
+    if (parsedCaps.ok === false) {
+      throw new Error(parsedCaps.reason);
+    }
+    const rawAtmoInputsDesc = optsObj
+      ? Object.getOwnPropertyDescriptor(optsObj, 'atmosphereInputs')
+      : undefined;
+    if (rawAtmoInputsDesc && !atmoHasOwn(rawAtmoInputsDesc, 'value')) {
+      throw new Error('invalid_options');
+    }
+    let initialAtmoConfig = DEFAULT_ATMOSPHERE_INPUT_CONFIG;
+    if (
+      rawAtmoInputsDesc &&
+      rawAtmoInputsDesc.value !== undefined &&
+      rawAtmoInputsDesc.value !== null
+    ) {
+      const parsedAtmoInputs = parseAtmoInputConfig(rawAtmoInputsDesc.value);
+      if (parsedAtmoInputs.ok === false) {
+        throw new Error(parsedAtmoInputs.reason);
+      }
+      initialAtmoConfig = Object.freeze({
+        features: parsedAtmoInputs.features,
+        secondaryRainbow: parsedAtmoInputs.secondaryRainbow,
+        configGeneration: parsedAtmoInputs.explicitGeneration ?? 0,
+      });
+    }
+
     this.sceneRenderer = sceneRenderer;
     this.scene = options.scene || this.sceneRenderer?.scene || null;
     this.isSoftwareRenderer = Boolean(
@@ -1024,6 +1349,40 @@ export class AtmosphereAndWeather3D {
 
     this.camera = options.camera || this.sceneRenderer?.camera || null;
 
+    // Shared Turn 19/23 SurfaceFrame capability bounds (resolved before constructing curtain & sky)
+    const glRenderer = sceneRenderer?.renderer || sceneRenderer || null;
+    const inferredDerivatives =
+      glRenderer?.capabilities?.isWebGL2 === false
+        ? Boolean(
+            glRenderer?.extensions?.has?.('OES_standard_derivatives') ||
+              glRenderer?.extensions?.get?.('OES_standard_derivatives')
+          )
+        : true;
+    const capObj = {
+      standardDerivatives:
+        parsedCaps.standardDerivatives === false ? false : inferredDerivatives,
+    };
+    if (parsedCaps.contextLost !== undefined) capObj.contextLost = parsedCaps.contextLost;
+    if (parsedCaps[FEATURE_THERMAL] !== undefined) {
+      capObj[FEATURE_THERMAL] = parsedCaps[FEATURE_THERMAL];
+    }
+    if (parsedCaps[FEATURE_CLOUD_WIND] !== undefined) {
+      capObj[FEATURE_CLOUD_WIND] = parsedCaps[FEATURE_CLOUD_WIND];
+    }
+    if (parsedCaps[FEATURE_SECONDARY_RAINBOW] !== undefined) {
+      capObj[FEATURE_SECONDARY_RAINBOW] = parsedCaps[FEATURE_SECONDARY_RAINBOW];
+    }
+    if (parsedCaps[FEATURE_CURTAIN_TIER] !== undefined) {
+      capObj[FEATURE_CURTAIN_TIER] = parsedCaps[FEATURE_CURTAIN_TIER];
+    }
+    this._capabilities = Object.freeze(capObj);
+    this._maxQualityTier = options.maxQualityTier
+      ? normalizeShaderQualityTier(options.maxQualityTier)
+      : null;
+    this._allowThermalCapability = this._capabilities[FEATURE_THERMAL] !== false;
+    this._contextLost = this._capabilities.contextLost === true;
+    this._contextGeneration = 0;
+
     // V18 5-Layer Zero-GC Volumetric Weather Curtain Renderer (+/-36m x 28m Toroidal Camera Box)
     this.volumetricCurtain = new VolumetricWeatherCurtainRenderer3D({
       scene: this.sceneRenderer?.scene || null,
@@ -1031,6 +1390,8 @@ export class AtmosphereAndWeather3D {
       isSoftwareRenderer: this.isSoftwareRenderer,
       maxInstances: options.maxInstances,
       subterraneanFloor: options.subterraneanFloor,
+      maxQualityTier: this._maxQualityTier,
+      capabilities: this._capabilities,
     });
     this.toroidalParticles = this.volumetricCurtain;
     this.weatherMesh = this.volumetricCurtain.weatherMesh;
@@ -1055,23 +1416,6 @@ export class AtmosphereAndWeather3D {
     this._routeCSurfaceRegionPreset = this.routeCAtmosphere.regionPreset;
     this._routeCWindVecScratch = new THREE.Vector3(0.4, 0.0, 0.25);
 
-    // Shared Turn 19 SurfaceFrame presentation state (no second weather clock; borrowed factories stay caller-owned)
-    const glRenderer = sceneRenderer?.renderer || sceneRenderer || null;
-    const inferredDerivatives =
-      glRenderer?.capabilities?.isWebGL2 === false
-        ? Boolean(
-            glRenderer?.extensions?.has?.('OES_standard_derivatives') ||
-              glRenderer?.extensions?.get?.('OES_standard_derivatives')
-          )
-        : true;
-    this._capabilities = Object.freeze({
-      standardDerivatives:
-        options.capabilities?.standardDerivatives === false ? false : inferredDerivatives,
-    });
-    this._maxQualityTier = options.maxQualityTier
-      ? normalizeShaderQualityTier(options.maxQualityTier)
-      : null;
-
     // Procedural Celestial Sky & Flowing Emerald-Violet Astral Aurora Dome (Zero-GC)
     this.skyAuroraDome = new CelestialSkyAndAuroraDome3D({
       scene: this.sceneRenderer?.scene || null,
@@ -1085,13 +1429,113 @@ export class AtmosphereAndWeather3D {
     this.surfaceFrame = null;
     this._lastSurfaceFrameSeconds = null;
     this._lastCurtainSurfaceFrame = null;
+    this._lastProjectedFrame = null;
+    this._lastRequestedTier = routeCQualityTier;
+    this._lastLegacyContextGeneration = 0;
     this._disposed = false;
     this._routeCForcedRain = false;
     this.waterShaderFactory = options.waterShaderFactory || null;
     this.effectsShaderPolicy = options.effectsShaderPolicy || null;
     this._surfaceWindDirScratch = { x: 0.866, z: 0.5 };
     this._rainSlateColorScratch = new THREE.Color('#516f8c');
-    this._capabilityGaps = STATIC_CAPABILITY_GAPS;
+    this._atmosphereInputConfig = initialAtmoConfig;
+    this._atmosphereConfigGeneration = initialAtmoConfig.configGeneration;
+    this._thermalUniforms = {
+      uThermalGradingEnabled: { value: 0.0 },
+      uThermalAmbientC: { value: DEFAULT_THERMAL_AMBIENT_C },
+      uThermalHeatC: { value: DEFAULT_THERMAL_HEAT_C },
+    };
+    this._thermalBinding = {
+      bound: false,
+      mode: null,
+      material: null,
+      fragmentShader: null,
+      originalFragmentShader: null,
+      hasOwnCacheKey: false,
+      originalCacheKey: undefined,
+      hadOwn: {
+        uThermalGradingEnabled: false,
+        uThermalAmbientC: false,
+        uThermalHeatC: false,
+      },
+      originalValues: {
+        uThermalGradingEnabled: 0.0,
+        uThermalAmbientC: DEFAULT_THERMAL_AMBIENT_C,
+        uThermalHeatC: DEFAULT_THERMAL_HEAT_C,
+      },
+    };
+    this._thermalShaderCache = { source: null, info: null };
+    this._thermalApplied = false;
+    this._skyInputsActive = false;
+    this._curtainInputsActive = false;
+    this._hasAppliedAtmosphereInputs = false;
+    this._lastFeatureState = {
+      [FEATURE_THERMAL]: { enabled: false, applied: false, reason: 'disabled_by_option' },
+      [FEATURE_CLOUD_WIND]: { enabled: false, applied: false, reason: 'disabled_by_option' },
+      [FEATURE_SECONDARY_RAINBOW]: { enabled: false, applied: false, reason: 'disabled_by_option' },
+      [FEATURE_CURTAIN_TIER]: { enabled: false, applied: false, reason: 'disabled_by_option' },
+    };
+    this._lastCurtainSoftwareClamped = false;
+    this._lastAtmosphereSnap = {
+      has: false,
+      frame: null,
+      tick: -1,
+      configGeneration: -1,
+      thermalReq: false,
+      cloudWindReq: false,
+      secondaryRainbowReq: false,
+      curtainTierReq: false,
+      secondaryRainbow: null,
+      contextGeneration: -1,
+      contextLost: false,
+      skyContextGeneration: -1,
+      skyContextLost: false,
+      skyMaterial: null,
+      curtainMaterial: null,
+      thermalSupported: false,
+      thermalReason: '',
+      cloudWindSupported: false,
+      cloudWindReason: '',
+      secondaryRainbowSupported: false,
+      secondaryRainbowReason: '',
+      curtainSupported: false,
+      curtainReason: '',
+      dedupReport: null,
+    };
+    this._gapCache = {
+      has: false,
+      disposed: false,
+      contextLost: false,
+      standardDerivatives: true,
+      requestedTier: null,
+      effectiveTier: null,
+      curtainSoftwareClamped: false,
+      rThermal: '',
+      rCloudWind: '',
+      rSecondaryRainbow: '',
+      rCurtain: '',
+      aThermal: false,
+      aCloudWind: false,
+      aSecondaryRainbow: false,
+      aCurtain: false,
+      gaps: EMPTY_FROZEN_GAPS,
+    };
+    this._liveCapsCache = {
+      has: false,
+      disposed: false,
+      contextLost: false,
+      contextGeneration: -1,
+      standardDerivatives: true,
+      skyCaps: null,
+      skyMat: null,
+      thermalSupported: false,
+      thermalReason: '',
+      curtainSupported: false,
+      curtainReason: '',
+      caps: null,
+    };
+    this._capabilityGaps = EMPTY_FROZEN_GAPS;
+    this._lastAtmosphereReport = null;
 
     // Pre-allocated scratch structs for zero-GC per-frame updates
     this._focusPos = new THREE.Vector3(0, 6, 0);
@@ -1197,7 +1641,7 @@ export class AtmosphereAndWeather3D {
       postRainMist: false,
       effectiveTier: this.activeQualityTier,
     };
-    this._refreshCapabilityGaps(routeCQualityTier, this._resolveEffectiveQualityTier(routeCQualityTier));
+    this._syncIdleAtmosphereReport(routeCQualityTier, this._resolveEffectiveQualityTier(routeCQualityTier));
 
     if (options.worldClock) {
       this.bindWorldClock(options.worldClock, options.worldClockOptions || {});
@@ -1217,24 +1661,1270 @@ export class AtmosphereAndWeather3D {
     return tier;
   }
 
-  _refreshCapabilityGaps(requestedTier, effectiveTier) {
-    const gaps = STATIC_CAPABILITY_GAPS.slice();
+  _resolveActiveSkyMaterial() {
+    const sky = this.skyAuroraDome;
+    if (!sky || sky._disposed || !sky.mesh || !sky._material || !sky.mesh.material) {
+      return null;
+    }
+    const mat = sky.mesh.material;
+    if (
+      mat.isShaderMaterial !== true ||
+      !mat.uniforms ||
+      typeof mat.uniforms !== 'object' ||
+      typeof mat.fragmentShader !== 'string'
+    ) {
+      return null;
+    }
+    return mat;
+  }
+
+  _inspectThermalShaderSource(fragmentShader) {
+    const cache = this._thermalShaderCache;
+    if (cache.source !== fragmentShader || !cache.info) {
+      cache.source = fragmentShader;
+      cache.info = inspectThermalGlslSource(fragmentShader);
+    }
+    return cache.info;
+  }
+
+  _inspectThermalCapability(skyContextLost) {
+    if (this._disposed) {
+      return { supported: false, reason: 'disposed', material: null, prebound: false, patchable: false };
+    }
+    if (this._contextLost || skyContextLost) {
+      return { supported: false, reason: 'context_lost', material: null, prebound: false, patchable: false };
+    }
+    const mat = this._resolveActiveSkyMaterial();
+    if (!mat) {
+      return { supported: false, reason: 'missing_material', material: null, prebound: false, patchable: false };
+    }
+    if (!this._allowThermalCapability) {
+      return {
+        supported: false,
+        reason: 'no_temperature_grading_uniform',
+        material: mat,
+        prebound: false,
+        patchable: false,
+      };
+    }
+    const info = this._inspectThermalShaderSource(mat.fragmentShader);
+    if (info.hasAllBindings && hasAllThermalUniformSlots(mat.uniforms)) {
+      return { supported: true, reason: 'ready', material: mat, prebound: true, patchable: false };
+    }
+    if (info.patchable && canAttachThermalUniforms(mat.uniforms)) {
+      return { supported: true, reason: 'ready', material: mat, prebound: false, patchable: true };
+    }
+    return {
+      supported: false,
+      reason: 'no_temperature_grading_uniform',
+      material: mat,
+      prebound: false,
+      patchable: false,
+    };
+  }
+
+  _probeLiveCapabilities() {
+    const disposed = this._disposed;
+    const sky = this.skyAuroraDome;
+    const skyCaps = !disposed && sky && typeof sky.getCapabilities === 'function'
+      ? sky.getCapabilities()
+      : null;
+    const skyContextLost = Boolean(skyCaps?.contextLost);
+    const contextLost = this._contextLost;
+    const thermal = this._inspectThermalCapability(skyContextLost);
+
+    let cloudWindSupported = false;
+    let cloudWindReason = disposed ? 'disposed' : 'missing_material';
+    let secondaryRainbowSupported = false;
+    let secondaryRainbowReason = disposed ? 'disposed' : 'missing_material';
+    if (!disposed) {
+      if (contextLost || skyContextLost) {
+        cloudWindReason = 'context_lost';
+        secondaryRainbowReason = 'context_lost';
+      } else if (skyCaps) {
+        cloudWindSupported = skyCaps[FEATURE_CLOUD_WIND] === true;
+        cloudWindReason = cloudWindSupported
+          ? 'ready'
+          : (skyCaps.reasons?.[FEATURE_CLOUD_WIND] ?? 'no_wind_advection_uniform');
+        secondaryRainbowSupported = skyCaps[FEATURE_SECONDARY_RAINBOW] === true;
+        secondaryRainbowReason = secondaryRainbowSupported
+          ? 'ready'
+          : (skyCaps.reasons?.[FEATURE_SECONDARY_RAINBOW] ?? 'single_rainbow_veil_uniform');
+      }
+    }
+
+    const curtain = this.volumetricCurtain;
+    const curtainState = !disposed && curtain && typeof curtain.getCurtainShaderState === 'function'
+      ? curtain.getCurtainShaderState()
+      : null;
+    const curtainMaterial = curtain?.precipitationMesh?.material ?? null;
+    let curtainSupported = false;
+    let curtainReason = disposed ? 'disposed' : 'missing_material';
+    if (!disposed) {
+      if (curtainState?.disposed) {
+        curtainReason = 'disposed';
+      } else if (contextLost || curtainState?.contextLost) {
+        curtainReason = 'context_lost';
+      } else if (curtainState) {
+        curtainSupported = curtainState.supported === true;
+        if (curtainSupported) {
+          curtainReason = 'ready';
+        } else {
+          const gapEntry = Array.isArray(curtainState.capabilityGaps)
+            ? curtainState.capabilityGaps.find((g) => g.id === FEATURE_CURTAIN_TIER)
+            : null;
+          curtainReason = gapEntry?.reason ?? 'instance_budget_scaling_only';
+        }
+      }
+    }
+
+    const standardDerivatives = this._capabilities.standardDerivatives;
+    const cache = this._liveCapsCache;
+    let frozenCaps = cache.caps;
+    if (
+      !cache.has ||
+      cache.disposed !== disposed ||
+      cache.contextLost !== contextLost ||
+      cache.contextGeneration !== this._contextGeneration ||
+      cache.standardDerivatives !== standardDerivatives ||
+      cache.skyCaps !== skyCaps ||
+      cache.skyMat !== thermal.material ||
+      cache.thermalSupported !== thermal.supported ||
+      cache.thermalReason !== thermal.reason ||
+      cache.curtainSupported !== curtainSupported ||
+      cache.curtainReason !== curtainReason
+    ) {
+      frozenCaps = Object.freeze({
+        standardDerivatives,
+        contextLost,
+        [FEATURE_THERMAL]: thermal.supported,
+        [FEATURE_CLOUD_WIND]: cloudWindSupported,
+        [FEATURE_SECONDARY_RAINBOW]: secondaryRainbowSupported,
+        [FEATURE_CURTAIN_TIER]: curtainSupported,
+        disposed,
+        contextGeneration: this._contextGeneration,
+        reasons: Object.freeze({
+          [FEATURE_THERMAL]: thermal.reason,
+          [FEATURE_CLOUD_WIND]: cloudWindReason,
+          [FEATURE_SECONDARY_RAINBOW]: secondaryRainbowReason,
+          [FEATURE_CURTAIN_TIER]: curtainReason,
+        }),
+      });
+      cache.has = true;
+      cache.disposed = disposed;
+      cache.contextLost = contextLost;
+      cache.contextGeneration = this._contextGeneration;
+      cache.standardDerivatives = standardDerivatives;
+      cache.skyCaps = skyCaps;
+      cache.skyMat = thermal.material;
+      cache.thermalSupported = thermal.supported;
+      cache.thermalReason = thermal.reason;
+      cache.curtainSupported = curtainSupported;
+      cache.curtainReason = curtainReason;
+      cache.caps = frozenCaps;
+    }
+
+    return {
+      caps: frozenCaps,
+      thermal,
+      skyCaps,
+      skyContextLost,
+      skyContextGeneration: skyCaps?.contextGeneration ?? 0,
+      curtainState,
+      curtainMaterial,
+    };
+  }
+
+  _bindThermalShader(mat, liveThermal) {
+    const b = this._thermalBinding;
+    if (b.bound && b.material === mat && b.fragmentShader === mat.fragmentShader) {
+      if (hasAllThermalUniformSlots(mat.uniforms)) {
+        return { ok: true, newlyBound: false };
+      }
+      this._unbindThermalShader({ skipNeedsUpdate: false });
+    } else if (b.bound && b.material !== mat) {
+      this._unbindThermalShader({ skipNeedsUpdate: true });
+    }
+
+    if (liveThermal.prebound) {
+      for (let i = 0; i < THERMAL_UNIFORM_NAMES.length; i += 1) {
+        const name = THERMAL_UNIFORM_NAMES[i];
+        const slot = readWritableFloatUniformSlot(mat.uniforms, name);
+        if (!slot) return { ok: false, reason: 'no_temperature_grading_uniform' };
+        b.hadOwn[name] = true;
+        b.originalValues[name] = slot.value;
+      }
+      b.bound = true;
+      b.mode = 'prebound';
+      b.material = mat;
+      b.fragmentShader = mat.fragmentShader;
+      b.originalFragmentShader = mat.fragmentShader;
+      b.hasOwnCacheKey = atmoHasOwn(mat, 'customProgramCacheKey');
+      b.originalCacheKey = mat.customProgramCacheKey;
+      return { ok: true, newlyBound: true };
+    }
+
+    if (!liveThermal.patchable || !canAttachThermalUniforms(mat.uniforms)) {
+      return { ok: false, reason: 'no_temperature_grading_uniform' };
+    }
+
+    const originalFragmentShader = mat.fragmentShader;
+    const patchedFragmentShader = originalFragmentShader
+      .replace(THERMAL_DECL_ANCHOR, () => THERMAL_UNIFORM_DECL_GLSL)
+      .replace(THERMAL_FRAG_ANCHOR, () => THERMAL_FRAG_BLOCK_GLSL);
+    const patchedInfo = this._inspectThermalShaderSource(patchedFragmentShader);
+    if (!patchedInfo.hasAllBindings) {
+      return { ok: false, reason: 'no_temperature_grading_uniform' };
+    }
+
+    for (let i = 0; i < THERMAL_UNIFORM_NAMES.length; i += 1) {
+      const name = THERMAL_UNIFORM_NAMES[i];
+      const existing = readWritableFloatUniformSlot(mat.uniforms, name);
+      if (existing !== null) {
+        b.hadOwn[name] = true;
+        b.originalValues[name] = existing.value;
+      } else {
+        b.hadOwn[name] = false;
+        b.originalValues[name] = this._thermalUniforms[name].value;
+        mat.uniforms[name] = this._thermalUniforms[name];
+      }
+    }
+
+    const hasOwnCacheKey = atmoHasOwn(mat, 'customProgramCacheKey');
+    const originalCacheKey = mat.customProgramCacheKey;
+    mat.fragmentShader = patchedFragmentShader;
+    mat.customProgramCacheKey = () => {
+      const base = typeof originalCacheKey === 'function' ? originalCacheKey.call(mat) : '';
+      return `${base}${THERMAL_CACHE_KEY_SUFFIX}`;
+    };
+    mat.needsUpdate = true;
+
+    b.bound = true;
+    b.mode = 'patched';
+    b.material = mat;
+    b.fragmentShader = patchedFragmentShader;
+    b.originalFragmentShader = originalFragmentShader;
+    b.hasOwnCacheKey = hasOwnCacheKey;
+    b.originalCacheKey = originalCacheKey;
+    return { ok: true, newlyBound: true };
+  }
+
+  _unbindThermalShader({ skipNeedsUpdate = false } = {}) {
+    const wasApplied = this._thermalApplied;
+    this._thermalApplied = false;
+    this._thermalUniforms.uThermalGradingEnabled.value = 0.0;
+    this._thermalUniforms.uThermalAmbientC.value = DEFAULT_THERMAL_AMBIENT_C;
+    this._thermalUniforms.uThermalHeatC.value = DEFAULT_THERMAL_HEAT_C;
+
+    const b = this._thermalBinding;
+    if (!b.bound) {
+      return wasApplied;
+    }
+
+    const mat = b.material;
+    if (mat && mat.uniforms && typeof mat.uniforms === 'object') {
+      for (let i = 0; i < THERMAL_UNIFORM_NAMES.length; i += 1) {
+        const name = THERMAL_UNIFORM_NAMES[i];
+        if (b.hadOwn[name]) {
+          const slot = readWritableFloatUniformSlot(mat.uniforms, name);
+          if (slot) slot.value = b.originalValues[name];
+        } else if (
+          atmoHasOwn(mat.uniforms, name) &&
+          mat.uniforms[name] === this._thermalUniforms[name]
+        ) {
+          delete mat.uniforms[name];
+        }
+      }
+    }
+
+    if (b.mode === 'patched' && mat) {
+      if (mat.fragmentShader === b.fragmentShader) {
+        mat.fragmentShader = b.originalFragmentShader;
+        if (!skipNeedsUpdate) {
+          mat.needsUpdate = true;
+        }
+      }
+      if (b.hasOwnCacheKey) {
+        mat.customProgramCacheKey = b.originalCacheKey;
+      } else if (atmoHasOwn(mat, 'customProgramCacheKey')) {
+        delete mat.customProgramCacheKey;
+      }
+    }
+
+    b.bound = false;
+    b.mode = null;
+    b.material = null;
+    b.fragmentShader = null;
+    b.originalFragmentShader = null;
+    b.hasOwnCacheKey = false;
+    b.originalCacheKey = undefined;
+    b.hadOwn.uThermalGradingEnabled = false;
+    b.hadOwn.uThermalAmbientC = false;
+    b.hadOwn.uThermalHeatC = false;
+    b.originalValues.uThermalGradingEnabled = 0.0;
+    b.originalValues.uThermalAmbientC = DEFAULT_THERMAL_AMBIENT_C;
+    b.originalValues.uThermalHeatC = DEFAULT_THERMAL_HEAT_C;
+    return true;
+  }
+
+  _applyThermalInputs(thermalSlice, requested, liveThermal) {
+    if (thermalSlice.permitted && liveThermal.supported && liveThermal.material) {
+      const bindRes = this._bindThermalShader(liveThermal.material, liveThermal);
+      if (!bindRes.ok) {
+        const reverted = this._unbindThermalShader();
+        return Object.freeze({
+          enabled: requested,
+          applied: false,
+          bound: false,
+          mutated: reverted,
+          reverted,
+          ambientC: DEFAULT_THERMAL_AMBIENT_C,
+          heatC: DEFAULT_THERMAL_HEAT_C,
+          clamped: false,
+          reason: bindRes.reason,
+        });
+      }
+      const uniforms = liveThermal.material.uniforms;
+      const enSlot = readWritableFloatUniformSlot(uniforms, 'uThermalGradingEnabled');
+      const ambSlot = readWritableFloatUniformSlot(uniforms, 'uThermalAmbientC');
+      const heatSlot = readWritableFloatUniformSlot(uniforms, 'uThermalHeatC');
+      if (!enSlot || !ambSlot || !heatSlot) {
+        const reverted = this._unbindThermalShader();
+        return Object.freeze({
+          enabled: requested,
+          applied: false,
+          bound: false,
+          mutated: reverted,
+          reverted,
+          ambientC: DEFAULT_THERMAL_AMBIENT_C,
+          heatC: DEFAULT_THERMAL_HEAT_C,
+          clamped: false,
+          reason: 'no_temperature_grading_uniform',
+        });
+      }
+      const targetAmb = atmoCleanZero(thermalSlice.ambientC);
+      const targetHeat = atmoCleanZero(thermalSlice.heatC);
+      const enDiff = enSlot.value !== 1.0 || Object.is(enSlot.value, -0);
+      const ambDiff = ambSlot.value !== targetAmb || Object.is(ambSlot.value, -0);
+      const heatDiff = heatSlot.value !== targetHeat || Object.is(heatSlot.value, -0);
+      if (enDiff) enSlot.value = 1.0;
+      if (ambDiff) ambSlot.value = targetAmb;
+      if (heatDiff) heatSlot.value = targetHeat;
+      this._thermalUniforms.uThermalGradingEnabled.value = 1.0;
+      this._thermalUniforms.uThermalAmbientC.value = targetAmb;
+      this._thermalUniforms.uThermalHeatC.value = targetHeat;
+      this._thermalApplied = true;
+      return Object.freeze({
+        enabled: true,
+        applied: true,
+        bound: true,
+        mutated: bindRes.newlyBound || enDiff || ambDiff || heatDiff,
+        reverted: false,
+        ambientC: targetAmb,
+        heatC: targetHeat,
+        clamped: thermalSlice.clamped,
+        reason: 'applied',
+      });
+    }
+
+    const reverted = this._unbindThermalShader();
+    const reason = !liveThermal.supported
+      ? resolveUnsupportedFeatureReason(ATMOSPHERE_FEATURE_SPECS[0], liveThermal.reason)
+      : thermalSlice.reason;
+    return Object.freeze({
+      enabled: requested,
+      applied: false,
+      bound: false,
+      mutated: reverted,
+      reverted,
+      ambientC: DEFAULT_THERMAL_AMBIENT_C,
+      heatC: DEFAULT_THERMAL_HEAT_C,
+      clamped: false,
+      reason,
+    });
+  }
+
+  _invalidateAtmosphereDedup() {
+    const snap = this._lastAtmosphereSnap;
+    snap.has = false;
+    snap.frame = null;
+    snap.skyMaterial = null;
+    snap.curtainMaterial = null;
+    snap.dedupReport = null;
+  }
+
+  _revertCurtainToLegacy(reason) {
+    const curtain = this.volumetricCurtain;
+    if (!curtain || typeof curtain.getCurtainShaderState !== 'function') {
+      this._curtainInputsActive = false;
+      this._lastCurtainSoftwareClamped = false;
+      return false;
+    }
+    const st = curtain.getCurtainShaderState();
+    if (st.disposed) {
+      this._curtainInputsActive = false;
+      this._lastCurtainSoftwareClamped = false;
+      return false;
+    }
+    const needsContextFlag = reason === 'context_lost' && !st.contextLost;
+    if (!st.active && st.cachedVariantCount === 0 && !this._curtainInputsActive && !needsContextFlag) {
+      this._lastCurtainSoftwareClamped = false;
+      return false;
+    }
+    const refFrame = this._lastProjectedFrame || this.surfaceFrame;
+    if (refFrame && typeof curtain.applyCurtainInputs === 'function') {
+      const proj = projectAtmosphereInputs(refFrame, {
+        features: { [FEATURE_CURTAIN_TIER]: false },
+        capabilities: {
+          standardDerivatives: this._capabilities.standardDerivatives,
+          contextLost: reason === 'context_lost',
+          [FEATURE_CURTAIN_TIER]: reason !== 'context_lost' ? st.supported : false,
+        },
+        maxQualityTier: this._maxQualityTier,
+        configGeneration: this._atmosphereConfigGeneration,
+      });
+      if (proj && proj.ok) {
+        const receipt = curtain.applyCurtainInputs(proj.curtain);
+        this._curtainInputsActive = Boolean(receipt.ok && receipt.active);
+        this._lastCurtainSoftwareClamped = false;
+        return Boolean(receipt.reverted || receipt.changed);
+      }
+    }
+    const disposed = typeof curtain.disposeTierCache === 'function'
+      ? curtain.disposeTierCache('ALL')
+      : null;
+    this._curtainInputsActive = false;
+    this._lastCurtainSoftwareClamped = false;
+    return Boolean(disposed && disposed.disposedCount > 0);
+  }
+
+  _revertDisabledAtmosphereFeatures(nextCfg, live) {
+    let reverted = false;
+    if (!nextCfg.features[FEATURE_THERMAL] && (this._thermalApplied || this._thermalBinding.bound)) {
+      reverted = this._unbindThermalShader() || reverted;
+    }
+    const prevCw = this._lastFeatureState[FEATURE_CLOUD_WIND].applied;
+    const prevSr = this._lastFeatureState[FEATURE_SECONDARY_RAINBOW].applied;
+    const nextCw = nextCfg.features[FEATURE_CLOUD_WIND] === true;
+    const nextSr =
+      nextCfg.features[FEATURE_SECONDARY_RAINBOW] === true && nextCfg.secondaryRainbow !== null;
+    if (this._skyInputsActive || prevCw || prevSr) {
+      if (!nextCw && !nextSr) {
+        const skyRes = this.skyAuroraDome?.clearSkyInputs?.();
+        if (skyRes?.reverted) reverted = true;
+        this._skyInputsActive = false;
+      } else if ((prevCw && !nextCw) || (prevSr && !nextSr)) {
+        const refFrame = this._lastProjectedFrame || this.surfaceFrame;
+        if (refFrame && typeof this.skyAuroraDome?.applySkyInputs === 'function') {
+          const proj = projectAtmosphereInputs(refFrame, {
+            features: {
+              [FEATURE_CLOUD_WIND]: prevCw && nextCw,
+              [FEATURE_SECONDARY_RAINBOW]: prevSr && nextSr,
+            },
+            capabilities: {
+              standardDerivatives: live.caps.standardDerivatives,
+              contextLost: live.caps.contextLost || live.skyContextLost,
+              [FEATURE_CLOUD_WIND]: live.caps[FEATURE_CLOUD_WIND],
+              [FEATURE_SECONDARY_RAINBOW]: live.caps[FEATURE_SECONDARY_RAINBOW],
+            },
+            maxQualityTier: this._maxQualityTier,
+            configGeneration: nextCfg.configGeneration,
+            secondaryRainbow: nextSr ? nextCfg.secondaryRainbow : null,
+          });
+          if (proj && proj.ok) {
+            const skyRes = this.skyAuroraDome.applySkyInputs(proj.sky);
+            if (skyRes?.reverted) reverted = true;
+            this._skyInputsActive = Boolean(
+              skyRes?.items?.some((item) => item.applied)
+            );
+          }
+        }
+      }
+    }
+    if (!nextCfg.features[FEATURE_CURTAIN_TIER]) {
+      reverted = this._revertCurtainToLegacy(this._contextLost ? 'context_lost' : 'disabled_by_option') || reverted;
+    }
+    this._hasAppliedAtmosphereInputs = Boolean(
+      this._thermalApplied || this._skyInputsActive || this._curtainInputsActive
+    );
+    return reverted;
+  }
+
+  _computeCapabilityGapsFromState(live, requestedTier, effectiveTier, featureStates, curtainSoftwareClamped) {
+    const tState = featureStates[FEATURE_THERMAL];
+    const cState = featureStates[FEATURE_CLOUD_WIND];
+    const rState = featureStates[FEATURE_SECONDARY_RAINBOW];
+    const uState = featureStates[FEATURE_CURTAIN_TIER];
+    const cache = this._gapCache;
+    if (
+      cache.has &&
+      cache.disposed === this._disposed &&
+      cache.contextLost === this._contextLost &&
+      cache.standardDerivatives === this._capabilities.standardDerivatives &&
+      cache.requestedTier === requestedTier &&
+      cache.effectiveTier === effectiveTier &&
+      cache.curtainSoftwareClamped === curtainSoftwareClamped &&
+      cache.aThermal === tState.applied &&
+      cache.aCloudWind === cState.applied &&
+      cache.aSecondaryRainbow === rState.applied &&
+      cache.aCurtain === uState.applied &&
+      cache.rThermal === tState.reason &&
+      cache.rCloudWind === cState.reason &&
+      cache.rSecondaryRainbow === rState.reason &&
+      cache.rCurtain === uState.reason
+    ) {
+      this._capabilityGaps = cache.gaps;
+      return cache.gaps;
+    }
+
+    const gaps = [];
+    for (let i = 0; i < ATMOSPHERE_FEATURE_SPECS.length; i += 1) {
+      const spec = ATMOSPHERE_FEATURE_SPECS[i];
+      const st = featureStates[spec.id];
+      if (!st.applied) {
+        gaps.push(makeAtmoGap(spec.id, spec.target, st.reason));
+      }
+    }
     if (!this._capabilities.standardDerivatives) {
       gaps.push(GAP_NO_DERIVATIVES);
     }
     if (requestedTier !== effectiveTier) {
       gaps.push(GAP_TIER_CLAMPED);
+    } else if (curtainSoftwareClamped) {
+      gaps.push(GAP_CURTAIN_SOFTWARE_CLAMPED);
     }
-    gaps.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    this._capabilityGaps = Object.freeze(gaps);
+    gaps.sort((a, b) => atmoCompareStrings(a.id, b.id));
+    const frozen = gaps.length === 0 ? EMPTY_FROZEN_GAPS : Object.freeze(gaps);
+
+    cache.has = true;
+    cache.disposed = this._disposed;
+    cache.contextLost = this._contextLost;
+    cache.standardDerivatives = this._capabilities.standardDerivatives;
+    cache.requestedTier = requestedTier;
+    cache.effectiveTier = effectiveTier;
+    cache.curtainSoftwareClamped = curtainSoftwareClamped;
+    cache.aThermal = tState.applied;
+    cache.aCloudWind = cState.applied;
+    cache.aSecondaryRainbow = rState.applied;
+    cache.aCurtain = uState.applied;
+    cache.rThermal = tState.reason;
+    cache.rCloudWind = cState.reason;
+    cache.rSecondaryRainbow = rState.reason;
+    cache.rCurtain = uState.reason;
+    cache.gaps = frozen;
+    this._capabilityGaps = frozen;
+    return frozen;
+  }
+
+  _reconcileLiveFeatureStates(live) {
+    const out = Object.create(null);
+    const activeSkyMat = live.thermal.material;
+    for (let i = 0; i < ATMOSPHERE_FEATURE_SPECS.length; i += 1) {
+      const spec = ATMOSPHERE_FEATURE_SPECS[i];
+      const prev = this._lastFeatureState[spec.id];
+      if (this._disposed) {
+        out[spec.id] = { enabled: false, applied: false, reason: 'disposed' };
+        continue;
+      }
+      if (!live.caps[spec.id]) {
+        out[spec.id] = {
+          enabled: prev.enabled,
+          applied: false,
+          reason: resolveUnsupportedFeatureReason(spec, live.caps.reasons[spec.id]),
+        };
+        continue;
+      }
+      if (
+        spec.id === FEATURE_THERMAL &&
+        prev.applied &&
+        (!this._thermalBinding.bound ||
+          this._thermalBinding.material !== activeSkyMat ||
+          this._thermalBinding.fragmentShader !== activeSkyMat?.fragmentShader ||
+          !hasAllThermalUniformSlots(activeSkyMat?.uniforms))
+      ) {
+        out[spec.id] = { enabled: prev.enabled, applied: false, reason: 'missing_frame' };
+        continue;
+      }
+      if (spec.id === FEATURE_CURTAIN_TIER && prev.applied && !live.curtainState?.active) {
+        out[spec.id] = {
+          enabled: prev.enabled,
+          applied: false,
+          reason: live.curtainState?.contextLost ? 'context_lost' : 'missing_frame',
+        };
+        continue;
+      }
+      out[spec.id] = prev;
+    }
+    return out;
+  }
+
+  _storeFeatureStates(nextStates) {
+    for (let i = 0; i < ATMOSPHERE_FEATURE_SPECS.length; i += 1) {
+      const id = ATMOSPHERE_FEATURE_SPECS[i].id;
+      this._lastFeatureState[id].enabled = nextStates[id].enabled;
+      this._lastFeatureState[id].applied = nextStates[id].applied;
+      this._lastFeatureState[id].reason = nextStates[id].reason;
+    }
+  }
+
+  _buildReportObject({
+    ok,
+    applied,
+    tick,
+    seconds,
+    tier,
+    requestedTier,
+    configGeneration,
+    featureStates,
+    thermalSummary,
+    skySummary,
+    curtainSummary,
+    instanceBudget,
+    capabilityGaps,
+  }) {
+    const items = Object.freeze([
+      makeAtmoReportItem(
+        FEATURE_THERMAL,
+        featureStates[FEATURE_THERMAL].enabled,
+        featureStates[FEATURE_THERMAL].applied,
+        featureStates[FEATURE_THERMAL].reason
+      ),
+      makeAtmoReportItem(
+        FEATURE_CLOUD_WIND,
+        featureStates[FEATURE_CLOUD_WIND].enabled,
+        featureStates[FEATURE_CLOUD_WIND].applied,
+        featureStates[FEATURE_CLOUD_WIND].reason
+      ),
+      makeAtmoReportItem(
+        FEATURE_SECONDARY_RAINBOW,
+        featureStates[FEATURE_SECONDARY_RAINBOW].enabled,
+        featureStates[FEATURE_SECONDARY_RAINBOW].applied,
+        featureStates[FEATURE_SECONDARY_RAINBOW].reason
+      ),
+      makeAtmoReportItem(
+        FEATURE_CURTAIN_TIER,
+        featureStates[FEATURE_CURTAIN_TIER].enabled,
+        featureStates[FEATURE_CURTAIN_TIER].applied,
+        featureStates[FEATURE_CURTAIN_TIER].reason
+      ),
+    ]);
+    const anyRequested = Boolean(
+      featureStates[FEATURE_THERMAL].enabled ||
+        featureStates[FEATURE_CLOUD_WIND].enabled ||
+        featureStates[FEATURE_SECONDARY_RAINBOW].enabled ||
+        featureStates[FEATURE_CURTAIN_TIER].enabled
+    );
+    const active = Boolean(
+      featureStates[FEATURE_THERMAL].applied ||
+        featureStates[FEATURE_CLOUD_WIND].applied ||
+        featureStates[FEATURE_SECONDARY_RAINBOW].applied ||
+        featureStates[FEATURE_CURTAIN_TIER].applied
+    );
+    return Object.freeze({
+      ok,
+      applied,
+      tick,
+      seconds,
+      tier,
+      requestedTier,
+      configGeneration,
+      contextGeneration: this._contextGeneration,
+      contextLost: this._contextLost,
+      disposed: this._disposed,
+      anyRequested,
+      active,
+      items,
+      thermal: thermalSummary,
+      sky: skySummary,
+      curtain: curtainSummary,
+      instanceBudget,
+      capabilityGaps,
+    });
+  }
+
+  _syncIdleAtmosphereReport(requestedTier, effectiveTier) {
+    this._lastRequestedTier = requestedTier;
+    const live = this._probeLiveCapabilities();
+    const cfg = this._atmosphereInputConfig;
+    const nextStates = Object.create(null);
+    for (let i = 0; i < ATMOSPHERE_FEATURE_SPECS.length; i += 1) {
+      const spec = ATMOSPHERE_FEATURE_SPECS[i];
+      const requested = this._disposed ? false : cfg.features[spec.id] === true;
+      const prev = this._lastFeatureState[spec.id];
+      if (this._disposed) {
+        nextStates[spec.id] = { enabled: false, applied: false, reason: 'disposed' };
+      } else if (!live.caps[spec.id]) {
+        nextStates[spec.id] = {
+          enabled: requested,
+          applied: false,
+          reason: resolveUnsupportedFeatureReason(spec, live.caps.reasons[spec.id]),
+        };
+      } else if (!requested) {
+        nextStates[spec.id] = { enabled: false, applied: false, reason: 'disabled_by_option' };
+      } else if (spec.id === FEATURE_SECONDARY_RAINBOW && cfg.secondaryRainbow === null) {
+        nextStates[spec.id] = { enabled: true, applied: false, reason: 'missing_secondary_rainbow' };
+      } else if (
+        prev.applied &&
+        ((spec.id === FEATURE_THERMAL && this._thermalApplied) ||
+          (spec.id === FEATURE_CLOUD_WIND && this._skyInputsActive) ||
+          (spec.id === FEATURE_SECONDARY_RAINBOW && this._skyInputsActive) ||
+          (spec.id === FEATURE_CURTAIN_TIER && this._curtainInputsActive && live.curtainState?.active))
+      ) {
+        nextStates[spec.id] = { enabled: true, applied: true, reason: prev.reason };
+      } else {
+        nextStates[spec.id] = { enabled: true, applied: false, reason: 'missing_frame' };
+      }
+    }
+    this._storeFeatureStates(nextStates);
+    const curtainSoftwareClamped = Boolean(
+      nextStates[FEATURE_CURTAIN_TIER].applied && this._lastCurtainSoftwareClamped
+    );
+    const gaps = this._computeCapabilityGapsFromState(
+      live,
+      requestedTier,
+      effectiveTier,
+      nextStates,
+      curtainSoftwareClamped
+    );
+    const thermalSummary = Object.freeze({
+      enabled: nextStates[FEATURE_THERMAL].enabled,
+      applied: nextStates[FEATURE_THERMAL].applied,
+      bound: this._thermalBinding.bound,
+      ambientC: this._thermalApplied
+        ? this._thermalUniforms.uThermalAmbientC.value
+        : DEFAULT_THERMAL_AMBIENT_C,
+      heatC: this._thermalApplied
+        ? this._thermalUniforms.uThermalHeatC.value
+        : DEFAULT_THERMAL_HEAT_C,
+      clamped: false,
+      reason: nextStates[FEATURE_THERMAL].reason,
+    });
+    this._lastAtmosphereReport = this._buildReportObject({
+      ok: !this._disposed && !this._contextLost,
+      applied: false,
+      tick: this.surfaceFrame ? this.surfaceFrame.tick : null,
+      seconds: this.surfaceFrame ? this.surfaceFrame.seconds : null,
+      tier: effectiveTier,
+      requestedTier,
+      configGeneration: this._atmosphereConfigGeneration,
+      featureStates: nextStates,
+      thermalSummary,
+      skySummary: null,
+      curtainSummary: null,
+      instanceBudget: live.curtainState?.instanceBudget ?? null,
+      capabilityGaps: gaps,
+    });
+    return this._lastAtmosphereReport;
+  }
+
+  _applyAtmosphereProjection(parsed, effectiveCfg, live) {
+    const features = effectiveCfg.features;
+    const projection = projectAtmosphereInputs(parsed, {
+      features,
+      capabilities: {
+        standardDerivatives: live.caps.standardDerivatives,
+        contextLost: live.caps.contextLost,
+        [FEATURE_THERMAL]: live.caps[FEATURE_THERMAL],
+        [FEATURE_CLOUD_WIND]: live.caps[FEATURE_CLOUD_WIND],
+        [FEATURE_SECONDARY_RAINBOW]: live.caps[FEATURE_SECONDARY_RAINBOW],
+        [FEATURE_CURTAIN_TIER]: live.caps[FEATURE_CURTAIN_TIER],
+      },
+      maxQualityTier: this._maxQualityTier,
+      configGeneration: effectiveCfg.configGeneration,
+      secondaryRainbow: effectiveCfg.secondaryRainbow,
+    });
+    if (projection.ok === false) return { ok: false, result: projection };
+
+    let didMutate = false;
+    let didRevert = false;
+    const nextStates = Object.create(null);
+
+    // 1. Real atmosphere thermal shader binding (ambientC & heatC passed independently)
+    let thermalSummary;
+    const thermalRequested = features[FEATURE_THERMAL] === true;
+    if (thermalRequested || this._thermalApplied || this._thermalBinding.bound) {
+      const thermalRes = this._applyThermalInputs(projection.thermal, thermalRequested, live.thermal);
+      didMutate = didMutate || thermalRes.mutated;
+      didRevert = didRevert || thermalRes.reverted;
+      nextStates[FEATURE_THERMAL] = {
+        enabled: thermalRes.enabled,
+        applied: thermalRes.applied,
+        reason: thermalRes.reason,
+      };
+      thermalSummary = Object.freeze({
+        enabled: thermalRes.enabled,
+        applied: thermalRes.applied,
+        bound: thermalRes.bound,
+        ambientC: thermalRes.ambientC,
+        heatC: thermalRes.heatC,
+        clamped: thermalRes.clamped,
+        reason: thermalRes.reason,
+      });
+    } else {
+      const reason = !live.thermal.supported
+        ? resolveUnsupportedFeatureReason(ATMOSPHERE_FEATURE_SPECS[0], live.thermal.reason)
+        : projection.thermal.reason;
+      nextStates[FEATURE_THERMAL] = { enabled: false, applied: false, reason };
+      thermalSummary = Object.freeze({
+        enabled: false,
+        applied: false,
+        bound: false,
+        ambientC: DEFAULT_THERMAL_AMBIENT_C,
+        heatC: DEFAULT_THERMAL_HEAT_C,
+        clamped: false,
+        reason,
+      });
+    }
+
+    // 2. Sky dome inputs (pass projection.sky slice only)
+    const cwRequested = features[FEATURE_CLOUD_WIND] === true;
+    const srRequested = features[FEATURE_SECONDARY_RAINBOW] === true;
+    let skySummary = null;
+    if (cwRequested || srRequested || this._skyInputsActive) {
+      const skyRes = this.skyAuroraDome && typeof this.skyAuroraDome.applySkyInputs === 'function'
+        ? this.skyAuroraDome.applySkyInputs(projection.sky)
+        : null;
+      if (skyRes && skyRes.items && skyRes.items.length === 2) {
+        if (skyRes.applied) didMutate = true;
+        if (skyRes.reverted) didRevert = true;
+        const cwItem = skyRes.items[0];
+        const srItem = skyRes.items[1];
+        const cwReason = cwItem.applied
+          ? cwItem.reason
+          : !live.caps[FEATURE_CLOUD_WIND]
+            ? resolveUnsupportedFeatureReason(ATMOSPHERE_FEATURE_SPECS[1], live.caps.reasons[FEATURE_CLOUD_WIND])
+            : cwItem.reason;
+        const srReason = srItem.applied
+          ? srItem.reason
+          : !live.caps[FEATURE_SECONDARY_RAINBOW]
+            ? resolveUnsupportedFeatureReason(
+                ATMOSPHERE_FEATURE_SPECS[2],
+                live.caps.reasons[FEATURE_SECONDARY_RAINBOW]
+              )
+            : srItem.reason;
+        nextStates[FEATURE_CLOUD_WIND] = {
+          enabled: cwRequested,
+          applied: Boolean(cwItem.applied),
+          reason: cwReason,
+        };
+        nextStates[FEATURE_SECONDARY_RAINBOW] = {
+          enabled: srRequested,
+          applied: Boolean(srItem.applied),
+          reason: srReason,
+        };
+        this._skyInputsActive = Boolean(cwItem.applied || srItem.applied);
+        skySummary = Object.freeze({
+          ok: Boolean(skyRes.ok),
+          applied: Boolean(skyRes.applied),
+          reverted: Boolean(skyRes.reverted),
+          tier: skyRes.tier ?? projection.tier,
+          contextGeneration: skyRes.contextGeneration ?? live.skyContextGeneration,
+          cloudWind: skyRes.cloudWind ?? null,
+          secondaryRainbow: skyRes.secondaryRainbow ?? null,
+        });
+      } else {
+        this._skyInputsActive = false;
+        nextStates[FEATURE_CLOUD_WIND] = {
+          enabled: cwRequested,
+          applied: false,
+          reason: resolveUnsupportedFeatureReason(ATMOSPHERE_FEATURE_SPECS[1], live.caps.reasons[FEATURE_CLOUD_WIND]),
+        };
+        nextStates[FEATURE_SECONDARY_RAINBOW] = {
+          enabled: srRequested,
+          applied: false,
+          reason: resolveUnsupportedFeatureReason(
+            ATMOSPHERE_FEATURE_SPECS[2],
+            live.caps.reasons[FEATURE_SECONDARY_RAINBOW]
+          ),
+        };
+      }
+    } else {
+      const cwReason = !live.caps[FEATURE_CLOUD_WIND]
+        ? resolveUnsupportedFeatureReason(ATMOSPHERE_FEATURE_SPECS[1], live.caps.reasons[FEATURE_CLOUD_WIND])
+        : projection.sky.cloudWind.reason;
+      const srReason = !live.caps[FEATURE_SECONDARY_RAINBOW]
+        ? resolveUnsupportedFeatureReason(
+            ATMOSPHERE_FEATURE_SPECS[2],
+            live.caps.reasons[FEATURE_SECONDARY_RAINBOW]
+          )
+        : projection.sky.secondaryRainbow.reason;
+      nextStates[FEATURE_CLOUD_WIND] = { enabled: false, applied: false, reason: cwReason };
+      nextStates[FEATURE_SECONDARY_RAINBOW] = { enabled: false, applied: false, reason: srReason };
+    }
+
+    // 3. Volumetric weather curtain shader tier (pass projection.curtain slice only)
+    const curtainRequested = features[FEATURE_CURTAIN_TIER] === true;
+    const curtainStateNow = live.curtainState;
+    let curtainSummary = null;
+    let curtainSoftwareClamped = false;
+    if (
+      curtainRequested ||
+      this._curtainInputsActive ||
+      Boolean(curtainStateNow?.active) ||
+      Boolean(curtainStateNow?.cachedVariantCount > 0)
+    ) {
+      const curtainRes =
+        this.volumetricCurtain && typeof this.volumetricCurtain.applyCurtainInputs === 'function'
+          ? this.volumetricCurtain.applyCurtainInputs(projection.curtain)
+          : null;
+      if (curtainRes) {
+        if (curtainRes.changed || curtainRes.applied) didMutate = true;
+        if (curtainRes.reverted) didRevert = true;
+        const active = Boolean(curtainRes.ok && curtainRes.active && live.caps[FEATURE_CURTAIN_TIER]);
+        const reason = active
+          ? 'applied'
+          : !live.caps[FEATURE_CURTAIN_TIER]
+            ? resolveUnsupportedFeatureReason(ATMOSPHERE_FEATURE_SPECS[3], live.caps.reasons[FEATURE_CURTAIN_TIER])
+            : curtainRes.reason;
+        nextStates[FEATURE_CURTAIN_TIER] = {
+          enabled: curtainRequested,
+          applied: active,
+          reason,
+        };
+        this._curtainInputsActive = active;
+        curtainSoftwareClamped = Boolean(
+          active &&
+            curtainRes.effectiveTier &&
+            curtainRes.effectiveTier !== projection.tier &&
+            curtainRes.capabilityGaps?.some(
+              (g) => g.reason === 'software_renderer_downgraded_to_low_tier'
+            )
+        );
+        curtainSummary = curtainRes;
+      } else {
+        this._curtainInputsActive = false;
+        nextStates[FEATURE_CURTAIN_TIER] = {
+          enabled: curtainRequested,
+          applied: false,
+          reason: resolveUnsupportedFeatureReason(
+            ATMOSPHERE_FEATURE_SPECS[3],
+            live.caps.reasons[FEATURE_CURTAIN_TIER]
+          ),
+        };
+      }
+    } else {
+      const reason = !live.caps[FEATURE_CURTAIN_TIER]
+        ? resolveUnsupportedFeatureReason(ATMOSPHERE_FEATURE_SPECS[3], live.caps.reasons[FEATURE_CURTAIN_TIER])
+        : projection.curtain.reason;
+      nextStates[FEATURE_CURTAIN_TIER] = { enabled: false, applied: false, reason };
+    }
+
+    this._lastCurtainSoftwareClamped = curtainSoftwareClamped;
+    this._hasAppliedAtmosphereInputs = Boolean(
+      this._thermalApplied || this._skyInputsActive || this._curtainInputsActive
+    );
+    this._lastProjectedFrame = parsed;
+    this._lastRequestedTier = parsed.tier;
+    this._storeFeatureStates(nextStates);
+
+    const gaps = this._computeCapabilityGapsFromState(
+      live,
+      parsed.tier,
+      projection.tier,
+      nextStates,
+      curtainSoftwareClamped
+    );
+
+    const postLiveSkyMat = this._resolveActiveSkyMaterial();
+    const postSkyCaps = this.skyAuroraDome?.getCapabilities?.() ?? null;
+    const postCurtainMat = this.volumetricCurtain?.precipitationMesh?.material ?? null;
+
+    return {
+      ok: true,
+      projection,
+      didMutate,
+      didRevert,
+      nextStates,
+      thermalSummary,
+      skySummary,
+      curtainSummary,
+      gaps,
+      postLiveSkyMat,
+      postSkyContextGeneration: postSkyCaps?.contextGeneration ?? live.skyContextGeneration,
+      postSkyContextLost: Boolean(postSkyCaps?.contextLost),
+      postCurtainMat,
+    };
+  }
+
+  _commitAtmosphereReport(parsed, effectiveCfg, live, applied, projOutcome) {
+    const curtainStateAfter = this.volumetricCurtain?.getCurtainShaderState?.() ?? null;
+    const instanceBudget =
+      curtainStateAfter?.instanceBudget ?? projOutcome.curtainSummary?.instanceBudget ?? null;
+    const report = this._buildReportObject({
+      ok: true,
+      applied,
+      tick: parsed.tick,
+      seconds: parsed.seconds,
+      tier: projOutcome.projection.tier,
+      requestedTier: parsed.tier,
+      configGeneration: effectiveCfg.configGeneration,
+      featureStates: projOutcome.nextStates,
+      thermalSummary: projOutcome.thermalSummary,
+      skySummary: projOutcome.skySummary,
+      curtainSummary: projOutcome.curtainSummary,
+      instanceBudget,
+      capabilityGaps: projOutcome.gaps,
+    });
+    const dedupReport = applied
+      ? this._buildReportObject({
+          ok: true,
+          applied: false,
+          tick: parsed.tick,
+          seconds: parsed.seconds,
+          tier: projOutcome.projection.tier,
+          requestedTier: parsed.tier,
+          configGeneration: effectiveCfg.configGeneration,
+          featureStates: projOutcome.nextStates,
+          thermalSummary: projOutcome.thermalSummary,
+          skySummary: projOutcome.skySummary,
+          curtainSummary: projOutcome.curtainSummary,
+          instanceBudget,
+          capabilityGaps: projOutcome.gaps,
+        })
+      : report;
+
+    const snap = this._lastAtmosphereSnap;
+    snap.has = true;
+    snap.frame = parsed;
+    snap.tick = parsed.tick;
+    snap.configGeneration = effectiveCfg.configGeneration;
+    snap.thermalReq = effectiveCfg.features[FEATURE_THERMAL];
+    snap.cloudWindReq = effectiveCfg.features[FEATURE_CLOUD_WIND];
+    snap.secondaryRainbowReq = effectiveCfg.features[FEATURE_SECONDARY_RAINBOW];
+    snap.curtainTierReq = effectiveCfg.features[FEATURE_CURTAIN_TIER];
+    snap.secondaryRainbow = effectiveCfg.secondaryRainbow;
+    snap.contextGeneration = this._contextGeneration;
+    snap.contextLost = live.caps.contextLost;
+    snap.skyContextGeneration = projOutcome.postSkyContextGeneration;
+    snap.skyContextLost = projOutcome.postSkyContextLost;
+    snap.skyMaterial = projOutcome.postLiveSkyMat;
+    snap.curtainMaterial = projOutcome.postCurtainMat;
+    snap.thermalSupported = live.caps[FEATURE_THERMAL];
+    snap.thermalReason = live.caps.reasons[FEATURE_THERMAL];
+    snap.cloudWindSupported = live.caps[FEATURE_CLOUD_WIND];
+    snap.cloudWindReason = live.caps.reasons[FEATURE_CLOUD_WIND];
+    snap.secondaryRainbowSupported = live.caps[FEATURE_SECONDARY_RAINBOW];
+    snap.secondaryRainbowReason = live.caps.reasons[FEATURE_SECONDARY_RAINBOW];
+    snap.curtainSupported = live.caps[FEATURE_CURTAIN_TIER];
+    snap.curtainReason = live.caps.reasons[FEATURE_CURTAIN_TIER];
+    snap.dedupReport = dedupReport;
+
+    this._lastAtmosphereReport = report;
+    return report;
+  }
+
+  /**
+   * Read back live, inspected atmosphere shader capabilities across the thermal
+   * sky-dome binding, CelestialSkyAndAuroraDome3D, and VolumetricWeatherCurtainRenderer3D.
+   * Consumed by callers and WP-23BA to report readiness without assuming support.
+   */
+  getCapabilities() {
+    return this._probeLiveCapabilities().caps;
   }
 
   /**
    * Returns deterministically sorted, frozen capability gap entries describing
-   * SurfaceFrame inputs or shader tiers without a dedicated underlying uniform.
+   * SurfaceFrame inputs or shader tiers without a currently active, bound shader path.
    */
   getCapabilityGaps() {
-    return this._capabilityGaps;
+    const live = this._probeLiveCapabilities();
+    const states = this._reconcileLiveFeatureStates(live);
+    const curtainSoftwareClamped = Boolean(
+      states[FEATURE_CURTAIN_TIER].applied && this._lastCurtainSoftwareClamped
+    );
+    return this._computeCapabilityGapsFromState(
+      live,
+      this._lastRequestedTier,
+      this.activeQualityTier,
+      states,
+      curtainSoftwareClamped
+    );
+  }
+
+  /**
+   * Returns the frozen per-item `{ id, enabled, applied, reason }` report from the most
+   * recent SurfaceFrame projection, option change, or context/disposal transition.
+   */
+  getAtmosphereInputReport() {
+    return this._lastAtmosphereReport;
+  }
+
+  /**
+   * Returns the frozen local explicit atmosphere-input permission configuration.
+   */
+  getAtmosphereInputOptions() {
+    return this._atmosphereInputConfig;
+  }
+
+  /**
+   * Configure local explicit Turn 23 atmosphere-input permissions (`features`,
+   * `secondaryRainbow`, optional `configGeneration`). Pass `null` or `undefined` to
+   * reset all features to disabled. Hardware capabilities and `maxQualityTier` are
+   * rejected here so callers cannot escalate approved bounds.
+   */
+  setAtmosphereInputOptions(rawOptions) {
+    if (this._disposed) return DISPOSED_RESULT;
+    let parsed;
+    if (rawOptions === null || rawOptions === undefined) {
+      parsed = {
+        ok: true,
+        features: DEFAULT_FEATURES_MAP,
+        secondaryRainbow: null,
+        explicitGeneration: null,
+      };
+    } else {
+      parsed = parseAtmoInputConfig(rawOptions);
+      if (parsed.ok === false) return parsed;
+    }
+
+    const prevCfg = this._atmosphereInputConfig;
+    const prevGen = this._atmosphereConfigGeneration;
+    const selectionChanged = !sameAtmoFeatureSelection(prevCfg, parsed);
+    const hasDanglingActive = Boolean(
+      ((this._thermalApplied || this._thermalBinding.bound) && !parsed.features[FEATURE_THERMAL]) ||
+        (this._lastFeatureState[FEATURE_CLOUD_WIND].applied &&
+          !parsed.features[FEATURE_CLOUD_WIND]) ||
+        (this._lastFeatureState[FEATURE_SECONDARY_RAINBOW].applied &&
+          (!parsed.features[FEATURE_SECONDARY_RAINBOW] || parsed.secondaryRainbow === null)) ||
+        (this._curtainInputsActive && !parsed.features[FEATURE_CURTAIN_TIER])
+    );
+    const nextGen =
+      parsed.explicitGeneration !== null
+        ? parsed.explicitGeneration
+        : selectionChanged || hasDanglingActive
+          ? prevGen + 1
+          : prevGen;
+    const nextCfg = Object.freeze({
+      features: parsed.features,
+      secondaryRainbow: parsed.secondaryRainbow,
+      configGeneration: nextGen,
+    });
+    const changed = selectionChanged || hasDanglingActive || nextGen !== prevGen;
+    this._atmosphereInputConfig = nextCfg;
+    this._atmosphereConfigGeneration = nextGen;
+
+    let reverted = false;
+    if (changed) {
+      this._invalidateAtmosphereDedup();
+      const live = this._probeLiveCapabilities();
+      reverted = this._revertDisabledAtmosphereFeatures(nextCfg, live);
+      this._syncIdleAtmosphereReport(this._lastRequestedTier, this.activeQualityTier);
+    }
+
+    return Object.freeze({
+      ok: true,
+      changed,
+      reverted,
+      configGeneration: nextGen,
+      options: this._atmosphereInputConfig,
+      items: this._lastAtmosphereReport.items,
+      capabilityGaps: this._capabilityGaps,
+    });
+  }
+
+  /**
+   * Explicitly revoke all Turn 23 atmosphere-input overrides, reset stored local
+   * options to disabled, and immediately restore legacy thermal, sky, and curtain state.
+   */
+  clearAtmosphereInputs() {
+    if (this._disposed) return DISPOSED_RESULT;
+    const prevCfg = this._atmosphereInputConfig;
+    const hadAnyEnabled =
+      anyAtmoFeatureRequested(prevCfg.features) || prevCfg.secondaryRainbow !== null;
+    const hadAnyApplied =
+      this._thermalApplied ||
+      this._thermalBinding.bound ||
+      this._skyInputsActive ||
+      this._curtainInputsActive ||
+      this._hasAppliedAtmosphereInputs;
+
+    let nextGen = this._atmosphereConfigGeneration;
+    if (hadAnyEnabled || hadAnyApplied) {
+      nextGen += 1;
+    }
+    this._atmosphereConfigGeneration = nextGen;
+    this._atmosphereInputConfig = Object.freeze({
+      features: DEFAULT_FEATURES_MAP,
+      secondaryRainbow: null,
+      configGeneration: nextGen,
+    });
+    this._invalidateAtmosphereDedup();
+
+    let reverted = false;
+    if (this._thermalApplied || this._thermalBinding.bound) {
+      reverted = this._unbindThermalShader() || reverted;
+    }
+    const skyRes = this.skyAuroraDome?.clearSkyInputs?.();
+    if (skyRes?.reverted) reverted = true;
+    this._skyInputsActive = false;
+    reverted = this._revertCurtainToLegacy(this._contextLost ? 'context_lost' : 'disabled_by_option') || reverted;
+    this._hasAppliedAtmosphereInputs = false;
+    this._syncIdleAtmosphereReport(this._lastRequestedTier, this.activeQualityTier);
+
+    return Object.freeze({
+      ok: true,
+      reverted,
+      configGeneration: nextGen,
+      items: this._lastAtmosphereReport.items,
+      capabilityGaps: this._capabilityGaps,
+    });
+  }
+
+  /**
+   * Notify the atmosphere engine that its WebGL context has been lost. Reverts active
+   * thermal, sky, and volumetric curtain overrides to legacy defaults, records
+   * `context_lost` capability gaps, and invalidates deduplication until restored.
+   */
+  onContextLost() {
+    if (this._disposed) return DISPOSED_RESULT;
+    this._contextLost = true;
+    this._invalidateAtmosphereDedup();
+    let reverted = false;
+    if (this._thermalApplied || this._thermalBinding.bound) {
+      reverted = this._unbindThermalShader({ skipNeedsUpdate: true }) || reverted;
+    }
+    const skyRes = this.skyAuroraDome?.onContextLost?.();
+    if (skyRes?.reverted) reverted = true;
+    this._skyInputsActive = false;
+    reverted = this._revertCurtainToLegacy('context_lost') || reverted;
+    this._hasAppliedAtmosphereInputs = false;
+    this._syncIdleAtmosphereReport(this._lastRequestedTier, this.activeQualityTier);
+    return Object.freeze({
+      ok: true,
+      contextLost: true,
+      reverted,
+      contextGeneration: this._contextGeneration,
+      items: this._lastAtmosphereReport.items,
+      capabilityGaps: this._capabilityGaps,
+    });
+  }
+
+  /**
+   * Restore the atmosphere engine after WebGL context loss. Rebuilds the sky dome
+   * material, clears stale curtain tier cache entries, leaves overrides at legacy
+   * defaults until the next `applySurfaceFrame`, and bumps `contextGeneration`.
+   */
+  onContextRestored() {
+    if (this._disposed) return DISPOSED_RESULT;
+    this._contextLost = false;
+    this._contextGeneration += 1;
+    this._invalidateAtmosphereDedup();
+    if (this._thermalApplied || this._thermalBinding.bound) {
+      this._unbindThermalShader({ skipNeedsUpdate: true });
+    }
+    this.skyAuroraDome?.onContextRestored?.();
+    this.volumetricCurtain?.disposeTierCache?.('ALL');
+    this._skyInputsActive = false;
+    this._curtainInputsActive = false;
+    this._hasAppliedAtmosphereInputs = false;
+    this._syncIdleAtmosphereReport(this._lastRequestedTier, this.activeQualityTier);
+    return Object.freeze({
+      ok: true,
+      contextLost: false,
+      contextGeneration: this._contextGeneration,
+      items: this._lastAtmosphereReport.items,
+      capabilityGaps: this._capabilityGaps,
+    });
   }
 
   _readSurfaceWind(wind) {
@@ -1331,16 +3021,96 @@ export class AtmosphereAndWeather3D {
 
   /**
    * Apply an unsheltered pure-data SurfaceFrame across sky, lighting, height fog,
-   * and optional attached water/effects shader factories without allocating materials,
-   * advancing a second weather clock, or mutating the bound calendar.
+   * optional attached water/effects shader factories, and explicitly enabled Turn 23
+   * atmosphere shader bindings (thermal grading, sky cloud wind, secondary rainbow,
+   * and tiered volumetric curtain shader) without advancing a second weather clock
+   * or mutating the bound calendar.
    */
-  applySurfaceFrame(value) {
+  applySurfaceFrame(value, callOptions = undefined) {
     if (this._disposed) return DISPOSED_RESULT;
     const parsed = readSurfaceFrame(value);
     if (parsed.ok === false) return parsed;
+
+    let effectiveCfg = this._atmosphereInputConfig;
+    if (callOptions !== undefined) {
+      const parsedOpts = parseAtmoInputConfig(callOptions);
+      if (parsedOpts.ok === false) return parsedOpts;
+      effectiveCfg = Object.freeze({
+        features: parsedOpts.features,
+        secondaryRainbow: parsedOpts.secondaryRainbow,
+        configGeneration: parsedOpts.explicitGeneration ?? this._atmosphereConfigGeneration,
+      });
+    }
+
     if (parsed.shelter01 > 0) return SHELTERED_SKY_RESULT;
-    if (this.surfaceFrame !== null && sameSurfaceFrame(this.surfaceFrame, parsed)) {
+
+    const live = this._probeLiveCapabilities();
+    if (this._contextLost) {
+      if (this._thermalApplied || this._thermalBinding.bound) {
+        this._unbindThermalShader({ skipNeedsUpdate: true });
+      }
+      if (this._skyInputsActive) {
+        this.skyAuroraDome?.clearSkyInputs?.();
+        this._skyInputsActive = false;
+      }
+      this._revertCurtainToLegacy('context_lost');
+      this._hasAppliedAtmosphereInputs = false;
+      this._invalidateAtmosphereDedup();
+      this._syncIdleAtmosphereReport(parsed.tier, this._resolveEffectiveQualityTier(parsed.tier));
+      return CONTEXT_LOST_RESULT;
+    }
+
+    const sameLegacyFrame =
+      this.surfaceFrame !== null &&
+      this._lastLegacyContextGeneration === this._contextGeneration &&
+      sameSurfaceFrame(this.surfaceFrame, parsed);
+    const snap = this._lastAtmosphereSnap;
+    const ef = effectiveCfg.features;
+    const sameAtmoSnap =
+      sameLegacyFrame &&
+      snap.has &&
+      snap.frame !== null &&
+      snap.tick === parsed.tick &&
+      snap.configGeneration === effectiveCfg.configGeneration &&
+      snap.thermalReq === ef[FEATURE_THERMAL] &&
+      snap.cloudWindReq === ef[FEATURE_CLOUD_WIND] &&
+      snap.secondaryRainbowReq === ef[FEATURE_SECONDARY_RAINBOW] &&
+      snap.curtainTierReq === ef[FEATURE_CURTAIN_TIER] &&
+      snap.secondaryRainbow === effectiveCfg.secondaryRainbow &&
+      snap.contextGeneration === this._contextGeneration &&
+      snap.contextLost === live.caps.contextLost &&
+      snap.skyContextGeneration === live.skyContextGeneration &&
+      snap.skyContextLost === live.skyContextLost &&
+      snap.skyMaterial === live.thermal.material &&
+      snap.curtainMaterial === live.curtainMaterial &&
+      snap.thermalSupported === live.caps[FEATURE_THERMAL] &&
+      snap.thermalReason === live.caps.reasons[FEATURE_THERMAL] &&
+      snap.cloudWindSupported === live.caps[FEATURE_CLOUD_WIND] &&
+      snap.cloudWindReason === live.caps.reasons[FEATURE_CLOUD_WIND] &&
+      snap.secondaryRainbowSupported === live.caps[FEATURE_SECONDARY_RAINBOW] &&
+      snap.secondaryRainbowReason === live.caps.reasons[FEATURE_SECONDARY_RAINBOW] &&
+      snap.curtainSupported === live.caps[FEATURE_CURTAIN_TIER] &&
+      snap.curtainReason === live.caps.reasons[FEATURE_CURTAIN_TIER] &&
+      (!this._thermalApplied ||
+        (this._thermalBinding.bound &&
+          this._thermalBinding.material === live.thermal.material &&
+          this._thermalBinding.fragmentShader === live.thermal.material?.fragmentShader &&
+          hasAllThermalUniformSlots(live.thermal.material?.uniforms))) &&
+      sameSurfaceFrame(snap.frame, parsed);
+
+    if (sameAtmoSnap) {
+      if (snap.dedupReport !== null) {
+        this._lastAtmosphereReport = snap.dedupReport;
+      }
       return UNCHANGED_RESULT;
+    }
+
+    if (sameLegacyFrame) {
+      const projOutcome = this._applyAtmosphereProjection(parsed, effectiveCfg, live);
+      if (projOutcome.ok === false) return projOutcome.result;
+      const didChange = Boolean(projOutcome.didMutate || projOutcome.didRevert);
+      this._commitAtmosphereReport(parsed, effectiveCfg, live, didChange, projOutcome);
+      return didChange ? APPLIED_RESULT : UNCHANGED_RESULT;
     }
 
     const effectiveTier = this._resolveEffectiveQualityTier(parsed.tier);
@@ -1352,9 +3122,9 @@ export class AtmosphereAndWeather3D {
 
     this.surfaceFrame = parsed;
     this._lastSurfaceFrameSeconds = parsed.seconds;
+    this._lastLegacyContextGeneration = this._contextGeneration;
     this._elapsedSec = parsed.seconds;
     this.activeQualityTier = effectiveTier;
-    this._refreshCapabilityGaps(parsed.tier, effectiveTier);
 
     if (this.routeCAtmosphere) {
       if (this.routeCAtmosphere.tier !== effectiveTier) {
@@ -1401,10 +3171,17 @@ export class AtmosphereAndWeather3D {
       this.waterShaderFactory.applySurfaceFrame(parsed, shared);
     }
 
+    const projOutcome = this._applyAtmosphereProjection(parsed, effectiveCfg, live);
+    if (projOutcome.ok === false) {
+      this._syncIdleAtmosphereReport(parsed.tier, effectiveTier);
+      return projOutcome.result;
+    }
+
     if (stepDt > 0) {
       this._stepVolumetricCurtainForSurfaceFrame(stepDt);
     }
     this._lastCurtainSurfaceFrame = parsed;
+    this._commitAtmosphereReport(parsed, effectiveCfg, live, true, projOutcome);
     return APPLIED_RESULT;
   }
 
@@ -3579,9 +5356,18 @@ export class AtmosphereAndWeather3D {
   dispose() {
     if (this._disposed) return;
     this._disposed = true;
+    this._unbindThermalShader({ skipNeedsUpdate: true });
+    this._thermalShaderCache.source = null;
+    this._thermalShaderCache.info = null;
     this.surfaceFrame = null;
     this._lastSurfaceFrameSeconds = null;
     this._lastCurtainSurfaceFrame = null;
+    this._lastProjectedFrame = null;
+    this._skyInputsActive = false;
+    this._curtainInputsActive = false;
+    this._hasAppliedAtmosphereInputs = false;
+    this._lastCurtainSoftwareClamped = false;
+    this._invalidateAtmosphereDedup();
     this.waterShaderFactory = null;
     this.effectsShaderPolicy = null;
     this.unbindWorldClock({ skipApply: true });
@@ -3598,6 +5384,7 @@ export class AtmosphereAndWeather3D {
     }
     this._cachedOutdoorEmissiveMats.length = 0;
     this.weatherMesh = null;
+    this._syncIdleAtmosphereReport(this._lastRequestedTier, this.activeQualityTier);
   }
 }
 
