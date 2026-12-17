@@ -1243,26 +1243,136 @@ function buildSculptedGridRecord(sculptKind, pal, voxelSizeMeters, materialKeys)
   return st;
 }
 
+const DEFAULT_GEAR_MATERIAL_KEYS = Object.freeze([
+  'mat_mhg_bone_scale_hide',
+  'mat_mhg_crystal_temper_core',
+]);
+
+const KNOWN_SCULPT_KINDS = new Set([
+  'mhg_warhammer_cragback',
+  'mhg_greatsword_frosthorn',
+  'mhg_katana_redscale',
+  'mhg_shield_mirecrab',
+  'mhg_lance_prismbeetle',
+  'mhg_twin_strigibear',
+  'mhg_greatsword_thundermane',
+  'mhg_staff_magmacore',
+  'mhg_lance_scorpion',
+  'mhg_twin_mantis',
+  'mhg_bow_galehawk',
+  'mhg_warhammer_obsidian',
+  'mhg_bow_silverspider',
+  'mhg_shield_mossbear',
+  'mhg_katana_venomcrest',
+  'mhg_lance_goldwyrm',
+  'mhg_staff_lanternshark',
+  'mhg_warhammer_snowape',
+  'mhg_shield_ironpangolin',
+  'mhg_staff_gloommedusa',
+  'mhg_greatsword_redhorn',
+  'mhg_greatsword_stonewing',
+  'mhg_bow_sandboa',
+  'mhg_katana_jadescale',
+  'mhg_armor_redscale_cuirass',
+  'mhg_armor_frosthorn_helm',
+  'mhg_armor_cragback_pauldrons',
+  'mhg_armor_thundermane_cape',
+  'mhg_armor_prism_greaves',
+  'mhg_armor_strigibear_cloak',
+  'mhg_armor_magmacore_plate',
+  'mhg_armor_ironscale_sabatons',
+]);
+
 const _sculptCache = new Map();
+const _measureCache = new Map();
+let _visualScopeSeq = 0;
 
-function getCachedSculptRecord(spec) {
-  const vs = Number(spec.voxelSizeMeters || spec.budget?.voxelSizeMeters || 0.018);
-  const materialKeys = spec.sharedMaterialKeys || spec.budget?.sharedMaterialKeys || [
-    'mat_mhg_bone_scale_hide',
-    'mat_mhg_crystal_temper_core',
-  ];
-  const cacheKey = `${spec.id || spec.sculptKind}:${vs}`;
-  if (_sculptCache.has(cacheKey)) {
-    return _sculptCache.get(cacheKey);
+function normalizeZero(n) {
+  return Object.is(n, -0) ? 0 : n;
+}
+
+function freezeValidatedMeshBounds(rawBounds, label) {
+  if (!rawBounds || typeof rawBounds !== 'object' || !rawBounds.min || !rawBounds.max) {
+    throw new TypeError(`${label}: mesh bounds must provide min and max coordinates`);
   }
-
-  const st = buildSculptedGridRecord(spec.sculptKind, spec.palette, vs, materialKeys);
-  const meshed0 = st.grid.meshWithBakedAO({
-    lodStep: 1,
-    aoStrength: 1.0,
-    heightGroundShade: 0.10,
-    pivotOrigin: 'feet_bottom_center',
+  const { min, max } = rawBounds;
+  const coords = [min.x, min.y, min.z, max.x, max.y, max.z];
+  if (!coords.every((n) => typeof n === 'number' && Number.isFinite(n))) {
+    throw new RangeError(`${label}: mesh bounds coordinates must be finite numbers`);
+  }
+  if (min.x > max.x || min.y > max.y || min.z > max.z) {
+    throw new RangeError(`${label}: mesh bounds min exceeds max`);
+  }
+  return Object.freeze({
+    min: Object.freeze({
+      x: normalizeZero(min.x),
+      y: normalizeZero(min.y),
+      z: normalizeZero(min.z),
+    }),
+    max: Object.freeze({
+      x: normalizeZero(max.x),
+      y: normalizeZero(max.y),
+      z: normalizeZero(max.z),
+    }),
   });
+}
+
+function normalizeSculptRequest(spec, overrideMaterialKeys, callerName) {
+  if (!spec || typeof spec !== 'object' || Array.isArray(spec)) {
+    throw new TypeError(`${callerName} requires a gear spec object`);
+  }
+  let id = '';
+  if (spec.id !== undefined && spec.id !== null) {
+    if (typeof spec.id !== 'string' || spec.id.trim().length === 0) {
+      throw new TypeError(`${callerName} requires spec.id to be a non-empty string when provided`);
+    }
+    id = spec.id.trim();
+  }
+  const sculptKind = spec.sculptKind;
+  if (typeof sculptKind !== 'string' || sculptKind.trim().length === 0) {
+    throw new TypeError(`${callerName} requires a non-empty sculptKind`);
+  }
+  if (!KNOWN_SCULPT_KINDS.has(sculptKind)) {
+    throw new Error(`${callerName}: unknown monster gear sculptKind "${sculptKind}"`);
+  }
+  if (!spec.palette || typeof spec.palette !== 'object' || Array.isArray(spec.palette)) {
+    throw new TypeError(`${callerName} requires a palette object for "${id || sculptKind}"`);
+  }
+  const rawVs =
+    spec.voxelSizeMeters !== undefined && spec.voxelSizeMeters !== null
+      ? spec.voxelSizeMeters
+      : spec.budget?.voxelSizeMeters;
+  const vs = rawVs === undefined || rawVs === null ? 0.018 : Number(rawVs);
+  if (!Number.isFinite(vs) || vs <= 0) {
+    throw new RangeError(`${callerName}: invalid voxelSizeMeters for "${id || sculptKind}": ${rawVs}`);
+  }
+  const rawKeys =
+    overrideMaterialKeys !== undefined && overrideMaterialKeys !== null
+      ? overrideMaterialKeys
+      : spec.sharedMaterialKeys ?? spec.budget?.sharedMaterialKeys ?? DEFAULT_GEAR_MATERIAL_KEYS;
+  if (
+    !Array.isArray(rawKeys) ||
+    rawKeys.length === 0 ||
+    !rawKeys.every((k) => typeof k === 'string' && k.trim().length > 0)
+  ) {
+    throw new TypeError(`${callerName}: sharedMaterialKeys must be a non-empty array of strings`);
+  }
+  const materialKeys = rawKeys;
+  const cacheKey = `${id || sculptKind}:${sculptKind}:${vs}:${materialKeys.join(',')}`;
+  return {
+    id,
+    sculptKind,
+    palette: spec.palette,
+    vs,
+    materialKeys,
+    cacheKey,
+    label: id || sculptKind,
+  };
+}
+
+function buildSculptGridRecord(req) {
+  const { sculptKind, palette, vs, materialKeys, label } = req;
+  const st = buildSculptedGridRecord(sculptKind, palette, vs, materialKeys);
 
   let minVX = st.grid.dimX;
   let minVY = st.grid.dimY;
@@ -1282,6 +1392,10 @@ function getCachedSculptRecord(spec) {
       }
     }
   }
+  if (maxVX < 0) {
+    throw new Error(`Sculpted grid for "${label}" contains no solid voxels`);
+  }
+
   const offX = -((minVX + maxVX + 1) * 0.5) * vs;
   const offY = -(minVY * vs);
   const offZ = -((minVZ + maxVZ + 1) * 0.5) * vs;
@@ -1298,93 +1412,212 @@ function getCachedSculptRecord(spec) {
         materialKey: p.materialKey,
         colorHex: p.colorHex,
         min: Object.freeze({
-          x: +(p.ax0 * vs + offX).toFixed(4),
-          y: +(Math.max(0, p.ay0 - minVY) * vs).toFixed(4),
-          z: +(p.az0 * vs + offZ).toFixed(4),
+          x: normalizeZero(+(p.ax0 * vs + offX).toFixed(4)),
+          y: normalizeZero(+(Math.max(0, p.ay0 - minVY) * vs).toFixed(4)),
+          z: normalizeZero(+(p.az0 * vs + offZ).toFixed(4)),
         }),
         max: Object.freeze({
-          x: +((p.ax1 + 1) * vs + offX).toFixed(4),
-          y: +((p.ay1 + 1) * vs + offY).toFixed(4),
-          z: +((p.az1 + 1) * vs + offZ).toFixed(4),
+          x: normalizeZero(+((p.ax1 + 1) * vs + offX).toFixed(4)),
+          y: normalizeZero(+((p.ay1 + 1) * vs + offY).toFixed(4)),
+          z: normalizeZero(+((p.az1 + 1) * vs + offZ).toFixed(4)),
         }),
       })
     )
   );
 
-  const rec = Object.freeze({
+  return Object.freeze({
     grid: st.grid,
-    meshed0,
-    bounds: Object.freeze({
-      min: Object.freeze({ ...meshed0.bounds.min }),
-      max: Object.freeze({ ...meshed0.bounds.max }),
-    }),
     primitiveCount: steppedMicroVoxelBoxes.length,
-    vertexCount: meshed0.stats.vertexCount,
-    drawCallCount: meshed0.stats.drawCalls,
     steppedMicroVoxelBoxes,
   });
-  _sculptCache.set(cacheKey, rec);
-  return rec;
+}
+
+function attachHandleToScope(handle, ctx, idPrefix) {
+  const scope = ctx && typeof ctx === 'object' ? ctx.scope : null;
+  if (!handle || typeof handle.dispose !== 'function' || !scope || typeof scope !== 'object' || scope.disposed) {
+    return handle;
+  }
+  const rawDispose = handle.dispose.bind(handle);
+  let released = false;
+  let detach = null;
+  const disposeOnce = () => {
+    if (released) return;
+    released = true;
+    const stop = detach;
+    detach = null;
+    try {
+      if (stop) stop();
+    } finally {
+      rawDispose();
+    }
+  };
+  try {
+    if (typeof scope.trackDisposable === 'function') {
+      _visualScopeSeq += 1;
+      const tracked = scope.trackDisposable(
+        () => {
+          if (released) return;
+          released = true;
+          detach = null;
+          rawDispose();
+        },
+        {
+          id: `${idPrefix}_${_visualScopeSeq}`,
+          category: 'mesh',
+        }
+      );
+      if (!released && tracked) {
+        if (typeof tracked.release === 'function') {
+          detach = () => tracked.release();
+        } else if (typeof tracked.dispose === 'function') {
+          detach = () => tracked.dispose();
+        }
+      }
+    } else if (typeof scope.onDispose === 'function') {
+      const cancel = scope.onDispose(() => {
+        if (released) return;
+        released = true;
+        detach = null;
+        rawDispose();
+      });
+      if (!released && typeof cancel === 'function') {
+        detach = cancel;
+      }
+    }
+  } catch (err) {
+    released = true;
+    detach = null;
+    rawDispose();
+    throw err;
+  }
+  const desc = Object.getOwnPropertyDescriptor(handle, 'dispose');
+  if (Object.isExtensible(handle) && (!desc || desc.writable || desc.configurable)) {
+    handle.dispose = disposeOnce;
+  }
+  return handle;
+}
+
+export function clearMonsterForgedGearSculptCache() {
+  _sculptCache.clear();
+  _measureCache.clear();
 }
 
 export function measureMonsterForgedGearSculpt(spec, sharedMaterialKeys) {
-  return getCachedSculptRecord({
-    id: spec.id,
-    sculptKind: spec.sculptKind,
-    palette: spec.palette,
-    voxelSizeMeters: spec.voxelSizeMeters,
+  const req = normalizeSculptRequest(
+    spec,
     sharedMaterialKeys,
+    'measureMonsterForgedGearSculpt'
+  );
+  if (_measureCache.has(req.cacheKey)) {
+    return _measureCache.get(req.cacheKey);
+  }
+
+  const cachedSculpt = _sculptCache.get(req.cacheKey);
+  const sculptRec = cachedSculpt || buildSculptGridRecord(req);
+  const meshed0 = sculptRec.grid.meshWithBakedAO({
+    lodStep: 1,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
   });
+  if (
+    !meshed0 ||
+    typeof meshed0 !== 'object' ||
+    !Array.isArray(meshed0.buffers) ||
+    !Array.isArray(meshed0.children) ||
+    !meshed0.stats ||
+    typeof meshed0.stats.vertexCount !== 'number' ||
+    !Number.isFinite(meshed0.stats.vertexCount) ||
+    typeof meshed0.stats.drawCalls !== 'number' ||
+    !Number.isFinite(meshed0.stats.drawCalls)
+  ) {
+    throw new Error(`Incomplete mesh output while measuring "${req.label}"`);
+  }
+  const bounds = freezeValidatedMeshBounds(meshed0.bounds, req.label);
+
+  const rec = Object.freeze({
+    grid: sculptRec.grid,
+    meshed0,
+    bounds,
+    primitiveCount: sculptRec.primitiveCount,
+    vertexCount: meshed0.stats.vertexCount,
+    drawCallCount: meshed0.stats.drawCalls,
+    steppedMicroVoxelBoxes: sculptRec.steppedMicroVoxelBoxes,
+  });
+  if (!cachedSculpt) {
+    _sculptCache.set(req.cacheKey, sculptRec);
+  }
+  _measureCache.set(req.cacheKey, rec);
+  return rec;
 }
 
 export function buildMonsterForgedGearVisual(spec, ctx = {}) {
-  const rec = getCachedSculptRecord(spec);
+  const req = normalizeSculptRequest(spec, null, 'buildMonsterForgedGearVisual');
+  if (!req.id) {
+    throw new TypeError('buildMonsterForgedGearVisual requires a spec with a non-empty id');
+  }
+  const cachedSculpt = _sculptCache.get(req.cacheKey);
+  const sculptRec = cachedSculpt || buildSculptGridRecord(req);
   const lodLevel = Number.isInteger(ctx?.lodLevel) ? ctx.lodLevel : 0;
-  const craftHandle = buildCraftAssetHandle(spec.id, rec.grid, {
+  const craftHandle = buildCraftAssetHandle(req.id, sculptRec.grid, {
     lodLevel,
     aoStrength: 1.0,
     heightGroundShade: 0.10,
     pivotOrigin: 'feet_bottom_center',
   });
 
+  if (
+    !craftHandle ||
+    typeof craftHandle !== 'object' ||
+    !craftHandle.object3D ||
+    !craftHandle.stats ||
+    !craftHandle.bounds
+  ) {
+    if (craftHandle && typeof craftHandle.dispose === 'function') {
+      craftHandle.dispose();
+    }
+    throw new Error(`Incomplete craft handle output while building "${req.id}"`);
+  }
+  try {
+    freezeValidatedMeshBounds(craftHandle.bounds, req.id);
+  } catch (err) {
+    if (typeof craftHandle.dispose === 'function') {
+      craftHandle.dispose();
+    }
+    throw err;
+  }
+
   const object3D = craftHandle.object3D;
-  object3D.name = spec.id;
+  object3D.name = req.id;
   object3D.position = { x: 0, y: 0, z: 0 };
   object3D.rotation = { x: 0, y: 0, z: 0 };
   object3D.scale = { x: 1, y: 1, z: 1 };
   object3D.userData = {
     ...object3D.userData,
-    assetId: spec.id,
+    assetId: req.id,
     craftTier: 'v2_sculpted',
     hasBakedAO: true,
     category: spec.category,
     polityId: spec.polityId,
     monsterForgeMeta: spec.monsterForgeMeta,
     hybridRenderHints: spec.hybridRenderHints || null,
-    voxelSizeMeters: rec.grid.voxelSizeMeters,
+    voxelSizeMeters: sculptRec.grid.voxelSizeMeters,
     solidVoxelCount: craftHandle.stats.solidVoxels,
     floatingVoxelCount: 0,
     zeroFloatingVoxelsVerified: true,
     computedBounds: craftHandle.bounds,
-    primitiveCount: rec.primitiveCount,
+    primitiveCount: sculptRec.primitiveCount,
     quadCount: craftHandle.stats.quadCount,
     vertexCount: craftHandle.stats.vertexCount,
     drawCallCount: craftHandle.stats.drawCalls,
     distinctColorCount: craftHandle.stats.distinctColorCount,
     hasThreeDimensionalRelief: true,
-    steppedMicroVoxelBoxes: rec.steppedMicroVoxelBoxes,
+    steppedMicroVoxelBoxes: sculptRec.steppedMicroVoxelBoxes,
   };
 
-  if (ctx && ctx.scope) {
-    if (typeof ctx.scope.trackDisposable === 'function') {
-      ctx.scope.trackDisposable(() => craftHandle.dispose(), {
-        id: `visual_${spec.id}`,
-        category: 'mesh',
-      });
-    } else if (typeof ctx.scope.onDispose === 'function') {
-      ctx.scope.onDispose(() => craftHandle.dispose());
-    }
+  attachHandleToScope(craftHandle, ctx, `visual_${req.id}`);
+  if (!cachedSculpt) {
+    _sculptCache.set(req.cacheKey, sculptRec);
   }
-
   return craftHandle;
 }

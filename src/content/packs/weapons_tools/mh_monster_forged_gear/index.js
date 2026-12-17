@@ -27,8 +27,9 @@ import {
 } from './monsterForgeHelpers.js';
 import {
   buildMonsterForgedGearVisual,
-  measureMonsterForgedGearSculpt,
+  clearMonsterForgedGearSculptCache,
 } from './monsterVoxelMesher.js';
+import rawDescriptorMetrics from './descriptorMetrics.json' with { type: 'json' };
 import { MONSTER_FORGED_WEAPON_SPECS } from './weaponSpecs.js';
 
 export const PACK_ID = 'pack_c6_mh_monster_forged_gear';
@@ -54,12 +55,260 @@ export const TWENTY_FOUR_SOURCE_MONSTERS = Object.freeze(
   MONSTER_FORGED_WEAPON_SPECS.map((s) => s.monsterForgeMeta.sourceMonsterSlug)
 );
 
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
+const VOXEL_SIZE_EPSILON = 1e-6;
+const EXPECTED_DECLARED_DRAW_CALLS = 2;
+const FORBIDDEN_METRICS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const ALLOWED_METRICS_TOP_KEYS = new Set(['version', 'packId', 'rows']);
+const ALLOWED_METRICS_ROW_KEYS = new Set(['id', 'inputDigest', 'metrics']);
+const ALLOWED_METRICS_BODY_KEYS = new Set([
+  'bounds',
+  'declaredVertices',
+  'declaredPrimitives',
+  'declaredDrawCalls',
+  'voxelSizeMeters',
+  'lod0',
+  'lod1',
+]);
+const ALLOWED_BOUNDS_KEYS = new Set(['min', 'max']);
+const ALLOWED_VEC3_KEYS = new Set(['x', 'y', 'z']);
+
+function normalizeZero(n) {
+  return Object.is(n, -0) ? 0 : n;
+}
+
+function readOwnMetricsData(obj, key, label) {
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) {
+    throw new Error(`Missing required field "${label}" in ${PACK_ID} descriptorMetrics.json`);
+  }
+  if (typeof desc.get === 'function' || typeof desc.set === 'function') {
+    throw new TypeError(`Accessor property forbidden at "${label}" in ${PACK_ID} descriptorMetrics.json`);
+  }
+  return desc.value;
+}
+
+function assertPlainMetricsObject(value, label, allowedKeys = null) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw new TypeError(`Expected plain object at "${label}" in ${PACK_ID} descriptorMetrics.json`);
+  }
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) {
+    throw new TypeError(`Expected plain object at "${label}" in ${PACK_ID} descriptorMetrics.json`);
+  }
+  if (Object.getOwnPropertySymbols(value).length > 0) {
+    throw new TypeError(`Symbol property forbidden at "${label}" in ${PACK_ID} descriptorMetrics.json`);
+  }
+  const keys = Object.getOwnPropertyNames(value);
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (FORBIDDEN_METRICS_KEYS.has(key)) {
+      throw new TypeError(`Forbidden key "${label}.${key}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    if (allowedKeys && !allowedKeys.has(key)) {
+      throw new TypeError(`Unexpected key "${label}.${key}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    const desc = Object.getOwnPropertyDescriptor(value, key);
+    if (!desc || typeof desc.get === 'function' || typeof desc.set === 'function') {
+      throw new TypeError(`Accessor property forbidden at "${label}.${key}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+  }
+}
+
+function freezeValidatedBounds(rawBounds, label) {
+  assertPlainMetricsObject(rawBounds, label, ALLOWED_BOUNDS_KEYS);
+  const minRaw = readOwnMetricsData(rawBounds, 'min', `${label}.min`);
+  const maxRaw = readOwnMetricsData(rawBounds, 'max', `${label}.max`);
+  assertPlainMetricsObject(minRaw, `${label}.min`, ALLOWED_VEC3_KEYS);
+  assertPlainMetricsObject(maxRaw, `${label}.max`, ALLOWED_VEC3_KEYS);
+  const minX = readOwnMetricsData(minRaw, 'x', `${label}.min.x`);
+  const minY = readOwnMetricsData(minRaw, 'y', `${label}.min.y`);
+  const minZ = readOwnMetricsData(minRaw, 'z', `${label}.min.z`);
+  const maxX = readOwnMetricsData(maxRaw, 'x', `${label}.max.x`);
+  const maxY = readOwnMetricsData(maxRaw, 'y', `${label}.max.y`);
+  const maxZ = readOwnMetricsData(maxRaw, 'z', `${label}.max.z`);
+  const coords = [minX, minY, minZ, maxX, maxY, maxZ];
+  if (!coords.every((n) => typeof n === 'number' && Number.isFinite(n))) {
+    throw new TypeError(`Bounds must contain finite numbers at "${label}" in ${PACK_ID} descriptorMetrics.json`);
+  }
+  if (minX > maxX || minY > maxY || minZ > maxZ) {
+    throw new RangeError(`Inverted bounds at "${label}" in ${PACK_ID} descriptorMetrics.json`);
+  }
+  return Object.freeze({
+    min: Object.freeze({
+      x: normalizeZero(minX),
+      y: normalizeZero(minY),
+      z: normalizeZero(minZ),
+    }),
+    max: Object.freeze({
+      x: normalizeZero(maxX),
+      y: normalizeZero(maxY),
+      z: normalizeZero(maxZ),
+    }),
+  });
+}
+
+function readNonNegativeSafeInt(obj, key, label) {
+  const val = readOwnMetricsData(obj, key, label);
+  if (typeof val !== 'number' || !Number.isSafeInteger(val) || val < 0) {
+    throw new RangeError(`Expected non-negative safe integer at "${label}" in ${PACK_ID} descriptorMetrics.json`);
+  }
+  return val;
+}
+
+function validateOptionalLodMetrics(metrics, lodKey, metricsPath) {
+  if (!Object.prototype.hasOwnProperty.call(metrics, lodKey)) return;
+  const lodPath = `${metricsPath}.${lodKey}`;
+  const lod = readOwnMetricsData(metrics, lodKey, lodPath);
+  assertPlainMetricsObject(lod, lodPath);
+  if (Object.prototype.hasOwnProperty.call(lod, 'bounds')) {
+    freezeValidatedBounds(readOwnMetricsData(lod, 'bounds', `${lodPath}.bounds`), `${lodPath}.bounds`);
+  }
+}
+
+function indexDescriptorMetrics(table, expectedPackId, expectedSpecs) {
+  assertPlainMetricsObject(table, '$', ALLOWED_METRICS_TOP_KEYS);
+  const version = readOwnMetricsData(table, 'version', '$.version');
+  if (version !== 1) {
+    throw new Error(`Unsupported ${expectedPackId} descriptorMetrics.json version: ${String(version)}`);
+  }
+  const packId = readOwnMetricsData(table, 'packId', '$.packId');
+  if (packId !== expectedPackId) {
+    throw new Error(
+      `Mismatched descriptorMetrics.json packId: expected "${expectedPackId}", got "${String(packId)}"`
+    );
+  }
+  const rows = readOwnMetricsData(table, 'rows', '$.rows');
+  if (!Array.isArray(rows)) {
+    throw new TypeError(`${expectedPackId} descriptorMetrics.json $.rows must be an array`);
+  }
+
+  const expectedIds = new Set(expectedSpecs.map((spec) => spec.id));
+  const byId = new Map();
+  let prevId = null;
+
+  for (let i = 0; i < rows.length; i += 1) {
+    const rowPath = `$.rows[${i}]`;
+    const row = readOwnMetricsData(rows, String(i), rowPath);
+    assertPlainMetricsObject(row, rowPath, ALLOWED_METRICS_ROW_KEYS);
+    const id = readOwnMetricsData(row, 'id', `${rowPath}.id`);
+    if (typeof id !== 'string' || id.length === 0 || id !== id.trim() || /\s/.test(id)) {
+      throw new TypeError(`Invalid row id at "${rowPath}.id" in ${expectedPackId} descriptorMetrics.json`);
+    }
+    if (byId.has(id)) {
+      throw new Error(`Duplicate descriptorMetrics.json row id "${id}" in "${expectedPackId}"`);
+    }
+    if (prevId !== null && prevId > id) {
+      throw new Error(
+        `Unsorted descriptorMetrics.json rows: "${id}" follows "${prevId}" in "${expectedPackId}"`
+      );
+    }
+    prevId = id;
+
+    const inputDigest = readOwnMetricsData(row, 'inputDigest', `${rowPath}.inputDigest`);
+    if (typeof inputDigest !== 'string' || !SHA256_HEX_RE.test(inputDigest)) {
+      throw new TypeError(`Invalid inputDigest for "${id}" in ${expectedPackId} descriptorMetrics.json`);
+    }
+    if (!expectedIds.has(id)) {
+      throw new Error(`Unexpected descriptorMetrics.json row "${id}" not present in "${expectedPackId}"`);
+    }
+
+    const metricsPath = `${rowPath}.metrics`;
+    const metrics = readOwnMetricsData(row, 'metrics', metricsPath);
+    assertPlainMetricsObject(metrics, metricsPath, ALLOWED_METRICS_BODY_KEYS);
+
+    const bounds = freezeValidatedBounds(
+      readOwnMetricsData(metrics, 'bounds', `${metricsPath}.bounds`),
+      `${metricsPath}.bounds`
+    );
+    const declaredPrimitives = readNonNegativeSafeInt(
+      metrics,
+      'declaredPrimitives',
+      `${metricsPath}.declaredPrimitives`
+    );
+    const declaredVertices = readNonNegativeSafeInt(
+      metrics,
+      'declaredVertices',
+      `${metricsPath}.declaredVertices`
+    );
+    const declaredDrawCalls = readNonNegativeSafeInt(
+      metrics,
+      'declaredDrawCalls',
+      `${metricsPath}.declaredDrawCalls`
+    );
+    if (declaredDrawCalls !== EXPECTED_DECLARED_DRAW_CALLS) {
+      throw new RangeError(
+        `descriptorMetrics.json declaredDrawCalls mismatch for "${id}": stored=${declaredDrawCalls}, expected=${EXPECTED_DECLARED_DRAW_CALLS}`
+      );
+    }
+    const voxelSizeMeters = readOwnMetricsData(
+      metrics,
+      'voxelSizeMeters',
+      `${metricsPath}.voxelSizeMeters`
+    );
+    if (typeof voxelSizeMeters !== 'number' || !Number.isFinite(voxelSizeMeters) || voxelSizeMeters <= 0) {
+      throw new RangeError(`Invalid voxelSizeMeters for "${id}" in ${expectedPackId} descriptorMetrics.json`);
+    }
+    validateOptionalLodMetrics(metrics, 'lod0', metricsPath);
+    validateOptionalLodMetrics(metrics, 'lod1', metricsPath);
+
+    byId.set(
+      id,
+      Object.freeze({
+        bounds,
+        primitiveCount: declaredPrimitives,
+        vertexCount: declaredVertices,
+        drawCallCount: declaredDrawCalls,
+        voxelSizeMeters: normalizeZero(voxelSizeMeters),
+        inputDigest,
+      })
+    );
+  }
+
+  for (let i = 0; i < expectedSpecs.length; i += 1) {
+    const id = expectedSpecs[i].id;
+    if (!byId.has(id)) {
+      throw new Error(`Missing descriptorMetrics.json row for "${id}" in "${expectedPackId}"`);
+    }
+  }
+  if (byId.size !== expectedSpecs.length) {
+    throw new Error(
+      `Unexpected descriptorMetrics.json row count for "${expectedPackId}": expected ${expectedSpecs.length}, got ${byId.size}`
+    );
+  }
+
+  return byId;
+}
+
+const ALL_MONSTER_GEAR_SPECS = Object.freeze([
+  ...MONSTER_FORGED_WEAPON_SPECS,
+  ...MONSTER_FORGED_ARMOR_SPECS,
+]);
+
+const DESCRIPTOR_METRICS_BY_ID = indexDescriptorMetrics(
+  rawDescriptorMetrics,
+  PACK_ID,
+  ALL_MONSTER_GEAR_SPECS
+);
+
 function materializeMonsterGearEntry(spec) {
   const sharedMaterialKeys =
     spec.category === 'garment'
       ? MONSTER_GARMENT_MATERIAL_KEYS
       : MONSTER_WEAPON_MATERIAL_KEYS;
-  const measured = measureMonsterForgedGearSculpt(spec, sharedMaterialKeys);
+  const measured = DESCRIPTOR_METRICS_BY_ID.get(spec.id);
+  if (!measured) {
+    throw new Error(`Missing descriptorMetrics.json row for "${spec.id}" in "${PACK_ID}"`);
+  }
+  const expectedVoxelSize = Number(spec.voxelSizeMeters);
+  if (
+    !Number.isFinite(expectedVoxelSize) ||
+    Math.abs(measured.voxelSizeMeters - expectedVoxelSize) > VOXEL_SIZE_EPSILON
+  ) {
+    throw new RangeError(
+      `descriptorMetrics.json voxelSizeMeters mismatch for "${spec.id}": stored=${measured.voxelSizeMeters}, expected=${expectedVoxelSize}`
+    );
+  }
   const bounds = measured.bounds;
 
   const budget = createMonsterGearVoxelBudget({
@@ -272,6 +521,8 @@ export const entries = Object.freeze([
   ...MONSTER_ARMOR_ENTRIES,
 ]);
 
+const _activeLoadRecords = new Set();
+
 export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
@@ -282,24 +533,61 @@ export const pack = Object.freeze({
   baseClassesUsed: PACK_BASE_CLASSES_USED,
   lazyLoadable: true,
   entries,
-  async load(scope) {
+  async load(scope = null) {
     let disposed = false;
+    let cancelScope = null;
     const instances = Object.freeze(entries.map((entry) => entry.createInstance()));
+    let loadedRecord = null;
     const dispose = () => {
       if (disposed) return;
       disposed = true;
+      if (loadedRecord) {
+        _activeLoadRecords.delete(loadedRecord);
+      }
+      const stop = cancelScope;
+      cancelScope = null;
+      if (typeof stop === 'function') {
+        stop();
+      }
     };
-    if (scope && typeof scope.onDispose === 'function') {
-      scope.onDispose(dispose);
-    }
-    return Object.freeze({
+    loadedRecord = Object.freeze({
       packId: PACK_ID,
       entries,
       instances,
       dispose,
+      get disposed() {
+        return disposed;
+      },
     });
+    _activeLoadRecords.add(loadedRecord);
+    if (scope && !scope.disposed && typeof scope.onDispose === 'function') {
+      try {
+        const cancel = scope.onDispose(() => {
+          cancelScope = null;
+          dispose();
+        });
+        if (typeof cancel === 'function' && !disposed) {
+          cancelScope = cancel;
+        }
+      } catch (err) {
+        _activeLoadRecords.delete(loadedRecord);
+        disposed = true;
+        throw err;
+      }
+    }
+    return loadedRecord;
   },
-  dispose() {},
+  dispose() {
+    for (const rec of Array.from(_activeLoadRecords)) {
+      try {
+        rec.dispose();
+      } catch {
+        // Continue releasing remaining load records and cached sculpts.
+      }
+    }
+    _activeLoadRecords.clear();
+    clearMonsterForgedGearSculptCache();
+  },
 });
 
 export default pack;
