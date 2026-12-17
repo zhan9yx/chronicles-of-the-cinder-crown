@@ -1,4 +1,4 @@
-import { ComplexWorld } from './ComplexWorld.js';
+import { ComplexWorld, validateComplexSnapshots } from './ComplexWorld.js';
 import { chooseIntent } from '../input/prompts/IntentPriority.js';
 import { RaidRuntime } from '../party/raid/RaidRuntime.js';
 import { ResidentInteractions } from './ResidentInteractions.js';
@@ -34,6 +34,19 @@ export class UnifiedWorldRuntime {
     this.complexes=new ComplexWorld(game);
     this.wild=new WildernessStream(game,game.worldPorts);
     this.residents=new ResidentInteractions(game,this.raid,game.worldPorts);
+    this.director=game.worldDirector;
+    this.director?.setResidents?.(this.residents);
+    this.director?.setActivePaths?.(game.activePaths);
+    // Only an explicitly configured prototype library needs asynchronous I/O.
+    // Keep the save rows dormant until a later frame can restore them together.
+    if (game.worldPorts?.complexes?.some(c=>c.loadPrototypes===true || c.prototypeLibrary || c.library?.load)) {
+      this.pendingSites=[];
+      this.preparation=this.complexes.prepare().then(report=>report,
+        error=>({ok:false,reason:error.message})).then(report=>{
+        if (this.disposed) this.complexes.dispose();
+        else this.siteReview=report;
+      });
+    }
     this.keydown=e=>this.shortcut(e);
     globalThis.window?.addEventListener('keydown',this.keydown,true);
   }
@@ -51,6 +64,7 @@ export class UnifiedWorldRuntime {
 
   begin() {
     if (this.online) return;
+    this.game.seedSession?.presentation?.invalidate('combat');
     this.syncParty();
     this.battle?.dispose();
     this.battle=new LiveEncounter(this,++this.epoch,this.mode);
@@ -115,8 +129,9 @@ export class UnifiedWorldRuntime {
     g.hud.openCinematicDialogue({speakerName:this.wild.entities.get(offer.actorId)?.name,
       speakerTitle:'交涉',text:[offer.lineZh,offer.tellZh].filter(Boolean).join(' '),
       choices:offer.optionIds.map(id=>({label:choices[id],onSelect:()=>{
+        if (this.disposed || this.online || g.combat.inCombat || g.party[0]!==hero || this.wild.offer!==offer) return;
+        this.wild.offer=null;
         g._exitDialogue();
-        if (this.wild.offer!==offer) return;
         const answer=this.wild.camps.answer(offer.actorId,id,{simMs:this.simMs,
           day:g.worldClock.getCalendarDate().day,goldGp:g.economyLedger.getBalanceGp(actorId),
           intimidation:hero.abilities?.CHA ?? 0},amountGp=>g.economyLedger.debit({
@@ -126,7 +141,6 @@ export class UnifiedWorldRuntime {
         g.gold=hero.goldGp=balance;
         if (g.tradeSystem) g.tradeSystem.gold=balance;
         if (g.authoritativeCharacterRecord) g.authoritativeCharacterRecord.goldGp=balance;
-        this.wild.offer=null;
         g.hud.showRegionBanner('交涉',answer?.lineZh ?? '未能达成交易。');
       }}))});
   }
@@ -151,21 +165,27 @@ export class UnifiedWorldRuntime {
   }
 
   finishEncounter(outcome) {
-    if (outcome.winner!=='hostile') return;
+    if (this.disposed || this.online) return;
+    const winner=outcome?.winner;
+    this.residents.resolveCombatOutcome({outcome:winner==='party'?'victory':winner==='hostile'?'defeat':'retreat'});
+    if (winner!=='hostile') return;
     const camps=new Set([...this.game.combat.combatants.values()].map(u=>u.campId).filter(Boolean));
     for (const campId of camps) this.wild.camps.consume({eventId:'defended/'+this.epoch+'/'+campId,
       type:'camp.defended',payload:{campId}});
   }
 
   defeated(e) {
+    if (this.disposed || this.online) return;
     const eventId='defeat/'+this.epoch+'/'+e.id;
     if (e.unit.campId) this.wild.camps.consume({eventId,type:'combat.death',payload:{targetId:e.id}});
     if (this.residents.defs.has(e.id))
-      this.residents.brain.consume({eventId,type:'npc.defeated',payload:{npcId:e.id}});
+      this.residents.resolveDefeat(e.id,{eventId});
   }
 
   step(dt,underground,projectionOnly=false) {
+    if (this.disposed) return;
     const g=this.game,clock=g.worldClock;
+    g.seedSession?.sync();
     const session=this.online ? g.multiplayerRuntime.session : null;
     const roomId=session?.roomId, roomEpoch=session?.worldEffectsStatus?.epoch;
     if ((this.room?.session ?? null)!==session || this.roomId!==roomId ||
@@ -187,7 +207,15 @@ export class UnifiedWorldRuntime {
       this.room=session ? new OnlineCombatView(g,session) : null;
     }
     const pause=this.paused();
-    if (!pause && this.complexes) {
+    if (!pause && this.pendingSites && this.siteReview?.ok) {
+      try {
+        this.complexes.restore(this.pendingSites);
+        this.pendingSites=null;
+      } catch (error) {
+        this.siteReview=this.complexes.lastRejection ?? {ok:false,reason:error.message};
+      }
+    }
+    if (!pause && !this.pendingSites && this.complexes) {
       if (!this.complexes.initialized) this.complexes.restore();
       this.complexes.step(g.party[0].position,underground);
     }
@@ -219,7 +247,9 @@ export class UnifiedWorldRuntime {
           const gameSeconds=clock.getTotalGameSeconds(),fromSec=this.previousSeconds ?? gameSeconds;
           this.previousSeconds=gameSeconds;
           const tick=++this.tickId;
+          const revision=g.worldPorts?.spatial?.revision ?? g.worldPorts?.spatial?.getRevision?.();
           const frame={tick,dtMs,simMs:this.simMs,gameSeconds,gameSec:gameSeconds,worldId:g.activeWorldId??'local',
+            ...(Number.isSafeInteger(revision)?{spatialRevision:revision}:{}),
             revision:tick,date:clock.getCalendarDate(),
             weather:g._getActiveV18WeatherId?weatherAt(g):'clear',
             interval:gameSeconds-fromSec>1?{fromSec,toSec:gameSeconds,elapsedSec:gameSeconds-fromSec,
@@ -257,7 +287,7 @@ export class UnifiedWorldRuntime {
     const live=!this.online && this.battle && g.combat.inCombat;
     return structuredClone({version:1,key:this.key,mode:this.mode,epoch:this.epoch,tickId:this.tickId,simMs:this.simMs,
       previousSeconds:this.previousSeconds,raid:this.raid.serialize(),wild:this.wild.serialize(),
-      complexes:this.complexes.serialize(),residents:this.residents.serialize(),recruits:g.party.filter(u=>u.raidCompanion),
+      complexes:this.pendingSites ?? this.complexes.serialize(),residents:this.residents.serialize(),recruits:g.party.filter(u=>u.raidCompanion),
       battle:live?this.battle.serialize():null,
       rules:live && !g.seedQuestRuntime?.combatPending ? g.combatService.serializeCombatState():null});
   }
@@ -265,7 +295,11 @@ export class UnifiedWorldRuntime {
   restore(s) {
     if (s.version!==1 || this.key!==s.key || !Object.hasOwn(modes,s.mode)) throw Error('World session mismatch');
     const g=this.game;
-    this.complexes.restore(s.complexes);
+    g.seedSession?.presentation?.invalidate('restore');
+    if (this.pendingSites) {
+      validateComplexSnapshots(g,s.complexes);
+      this.pendingSites=structuredClone(s.complexes ?? []);
+    } else this.complexes.restore(s.complexes);
     for (const key of ['mode','epoch','tickId','simMs','previousSeconds']) this[key]=s[key];
     this.wild.restore(s.wild);
     this.residents.restore(s.residents);
@@ -308,6 +342,13 @@ export class UnifiedWorldRuntime {
   }
 
   dispose() {
+    if (this.disposed) return;
+    this.disposed=true;
+    if (!this.game.unifiedWorld || this.game.unifiedWorld===this) {
+      this.director?.setResidents?.(null);
+      this.director?.setActivePaths?.(null);
+      this.game.seedSession?.presentation?.endSession();
+    }
     globalThis.window?.removeEventListener('keydown',this.keydown,true);
     this.room?.dispose();
     this.view?.dispose();
@@ -319,6 +360,7 @@ export class UnifiedWorldRuntime {
 }
 
 export function queueWorldRestore(game,snapshot) {
+  game.seedSession?.presentation?.invalidate('restore');
   game.worldBinding?.surfaces?.reset();
   game.unifiedWorld?.dispose();
   game.unifiedWorld=null;

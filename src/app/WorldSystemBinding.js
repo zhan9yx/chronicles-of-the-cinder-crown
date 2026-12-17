@@ -7,7 +7,9 @@ import { lookupSurface } from '../rules/expansions/SurfaceRules.js';
 import { createWorldSystems } from './WorldSystems.js';
 import { createWorldSystemPorts, readEphemeralRows } from './WorldSystemPorts.js';
 import { consequencePorts, createConsequences } from './WorldConsequences.js';
-import { attachWorldConsequences, attachWorldSystems } from './SessionServices.js';
+import { attachSeedSession, attachWorldConsequences, attachWorldSystems } from './SessionServices.js';
+import { createSeedSession } from './SeedSession.js';
+import { assertSafeSeedState } from '../save/slices/SeedStateSlice.js';
 import { facilityInputs } from './FacilityInputs.js';
 import { worldSight } from './WorldSight.js';
 
@@ -95,6 +97,38 @@ export function applyWeatherSurfaces(g) {
   return true;
 }
 
+// Review the incoming world before the old session is torn down. A save must
+// never supply its own expected profile, authority or capability list.
+export function validateSeedEntry(g, world, extensions = {}, mode = 'restore') {
+  const source = g.worldBinding?.source ?? g.worldPorts ?? {};
+  const bag = extensions?.tier0Services;
+  if (bag) assertSafeSeedState(bag);
+  if (!Object.hasOwn(source, 'seed') && !bag?.seedState) return;
+  const refs = extensions?.wave8Refs;
+  const probe = createSeedSession({
+    activeWorldId: refs?.worldId ?? world?.worldId ?? g.activeWorldId,
+    activeWorldMode: refs?.worldMode ?? world?.worldMode ?? g.activeWorldMode,
+    activeWorldPresetId: refs?.presetId ?? world?.presetId ?? g.activeWorldPresetId,
+    seed: world?.seed, worldDescriptor: world, worldPorts: source,
+  }, {
+    mode, generatorVersion: world?.generatorVersion ?? 2, initialSeedState: bag?.seedState,
+    dialogue: false, plantDevelopment: undefined,
+  });
+  if (!probe.ok) throw Object.assign(Error(probe.reason), { gaps: probe.gaps });
+  probe.dispose();
+}
+
+function plantOptions(g, joining = false) {
+  const session = g.seedSession;
+  const dev = session?.plantDevelopment;
+  if (!dev || session.disposed || session.worldId !== g.activeWorldId ||
+      g.worldPorts?.plants?.development?.negotiated === false) return {};
+  const st = g.atomicWorld?.plants?.getDevelopmentStatus?.();
+  if (!st?.enabled || !st.ok || st.reason === 'legacy_save' || st.reason === 'disposed' ||
+      st.version !== dev.version || st.digest !== dev.digest) return {};
+  return joining ? session.joinRoomOptions({ locked: true }) : session.roomOptions();
+}
+
 // WireProtocol owns peer/region checks. Offer only the peer's own subject by
 // default. Additional subjects require an explicit trusted visibility query.
 export function roomWorldOptions(g, descriptor, owner) {
@@ -107,6 +141,8 @@ export function roomWorldOptions(g, descriptor, owner) {
     return room;
   };
   return {
+    ...(descriptor.worldId === g.activeWorldId ? plantOptions(g) : {}),
+    ...(descriptor.worldId === g.activeWorldId && g.seedSession?.seed.tactics ? g.seedSession.raidOptions() : {}),
     getWorldSystems: () => host() ? g.worldBinding?.ensure() ?? null : null,
     visibleSubjectKeys(peerId) {
       const room = host();
@@ -309,10 +345,66 @@ function bindSurfaces(g, base, frame, windAt, report) {
     dispose() { closed = true; reset(); } });
 }
 
-export function installWorldBinding(g) {
+export function installWorldBinding(g, options = {}) {
+  const source = g.worldBinding?.source ?? g.worldPorts ?? {};
+  if (disabled(source)) {
+    g.worldBinding?.dispose();
+    return null;
+  }
+  const dev = Object.getOwnPropertyDescriptor(source.plants ?? {}, 'development')?.value;
+  const configField = key => Object.getOwnPropertyDescriptor(dev ?? {}, key)?.value;
+  const seedField = Object.getOwnPropertyDescriptor(source, 'seed');
+  if (seedField && !Object.hasOwn(seedField, 'value')) throw Error('invalid_seed_config');
+  const seedOptions = {
+    mode: options.mode ?? (g.pendingSeedState ? 'restore' : 'create'),
+    generatorVersion: options.generatorVersion ?? g.generatorVersion ?? g.worldDescriptor?.generatorVersion ?? 2,
+    seed: seedField?.value,
+    // PlantWorld owns eligibility and storage support. Advertise only the
+    // compiled profile matching the live stand, never a caller's bare digest.
+    plantDevelopment: configField('profiles') && configField('enabled') !== false && configField('storageSupported') !== false
+      ? { version: configField('version'), profiles: configField('profiles') } : undefined,
+  };
+  let seed = null;
+  if (g.activeWorldId && (seedOptions.seed || dev || g.pendingSeedState || options.hasSeedState)) {
+    const prior = g.seedSession;
+    if (!g.pendingSeedState && !options.hasSeedState && prior?.worldId === g.activeWorldId && !prior.disposed) {
+      const snapshot = prior.snapshot();
+      if (snapshot?.ok === false) throw Error(snapshot.reason);
+      seedOptions.initialSeedState = snapshot;
+    }
+    seed = createSeedSession(g, seedOptions);
+    // Invalid optional profiles keep PlantWorld's own legacy fallback and diagnostic.
+    if (!seed.ok && seedOptions.plantDevelopment && seed.review?.ok)
+      seed = createSeedSession(g, { ...seedOptions, plantDevelopment: false });
+    if (!seed.ok) throw Object.assign(Error(seed.reason), { gaps: seed.gaps });
+    const attached = attachSeedSession(g, seed);
+    if (!attached.ok) {
+      seed.dispose();
+      throw Error(attached.reason);
+    }
+  }
   g.worldBinding?.dispose();
-  const base = g.worldPorts ?? {};
-  if (disabled(base)) return null;
+  const base = seed?.composePorts(source) ?? source;
+  const presentation = seed?.capabilities.dialogue ? seed.presentation : null;
+  let firstLine = null;
+  // ResidentInteractions calls the legacy talk entry synchronously after
+  // brain.interact. Do not retain an authored or cancelled line for a later click.
+  const dialogue = presentation && {
+    ...base.dialogue,
+    contextFor(id, tick, ...args) {
+      firstLine = null;
+      presentation.beginSession({ actorId: id, worldId: seed.worldId, revision: tick?.revision });
+      return base.dialogue.contextFor(id, tick, ...args);
+    },
+    onFlavor(id, ticket) {
+      base.dialogue.onFlavor(id, ticket);
+      const status = presentation.getStatus();
+      if (status.actorId !== id || !ticket.immediate?.lineZh || roomOf(g) || g.combat?.inCombat) return;
+      const line = { actorId: id, sessionId: status.sessionId, revision: status.revision, text: ticket.immediate.lineZh };
+      firstLine = line;
+      queueMicrotask(() => { if (firstLine === line) firstLine = null; });
+    },
+  };
   const config = base.worldSystems ?? {};
   const windAt = base.worldSystemPorts?.windAt ?? base.windAt ?? (() => wind(g));
   const cooking = g.fishingCookingManager?.cooking;
@@ -355,14 +447,16 @@ export function installWorldBinding(g) {
     if (room && !adapter.actors) adapter.actors = peers;
     const ports = createWorldSystemPorts(g, adapter);
     const projection = room ? { ...adapter, raidScope: { worldId, roomId, ...(epoch ? { epoch } : {}) } } : adapter;
-    const consequences = createConsequences(consequencePorts(g, {
+    const overrides = {
       authorizeTrade: () => false, ...base.worldConsequences, worldId,
-    }));
+    };
+    const consequences = createConsequences(seed ? seed.consequencePorts(overrides) : consequencePorts(g, overrides));
+    const commit = fact => deliver(consequences, fact);
     const { definitions, consumptionRules, limits, publicTags, publicValueFields, regionOf, onCue } = config;
     const systems = createWorldSystems({
       worldId, authority, ...ports, definitions, consumptionRules, limits, publicTags, publicValueFields, regionOf, onCue,
       ephemeralRows: (key, sub, at) => readEphemeralRows(g, key, sub, at, projection),
-      onCommitted: fact => deliver(consequences, fact),
+      onCommitted: seed?.wrapOnCommitted(commit, { getFrame: frame, worldId, authority }) ?? commit,
     });
     attach(g, systems, consequences);
     unsubscribe?.();
@@ -523,7 +617,8 @@ export function installWorldBinding(g) {
     contextFor(id, tick) {
       const prior = base.planner?.contextFor?.(id, tick) ?? {};
       const projection = inspectActor(id);
-      return projection?.subject ? { worldId: g.activeWorldId, self: projection.subject,
+      return projection?.subject ? { worldId: g.activeWorldId,
+        ...(seed?.seed.residents ? { effective: projection.subject } : { self: projection.subject }),
         environment: projection.environment, ...prior } : prior;
     },
   };
@@ -533,13 +628,19 @@ export function installWorldBinding(g) {
   };
   for (const key of ['resolve', 'authorize', 'positionOf', 'onServing', 'hasItem', 'hasRecipe', 'gameSeconds', 'lookupItem'])
     if (typeof base.dining?.[key] === 'function') dining[key] = base.dining[key].bind(base.dining);
+  const spatial = base.spatial ?? g.worldDirector?.getSpatialEvidence?.();
   const merged = {
     ...base, planner, windAt, dining, onFact,
+    ...(dialogue ? { dialogue } : {}),
+    ...(spatial ? { spatial } : {}),
+    ...(seed?.seed.tactics ? { getEffective: base.getEffective ?? inspectActor,
+      isWalkable: base.isWalkable ?? (p => g.worldDirector?.isWalkable?.(p.x, p.z, p.y) === true) } : {}),
     sharePlantFood: base.sharePlantFood ?? true,
     wildActorPos: base.wildActorPos ?? (id => g.unifiedWorld?.wild?.entities?.get(id)?.unit?.position ??
       g.unifiedWorld?.wild?.population?.actorPosition?.(id)),
     atomic: { ...base.atomic, onFact: atomicFact },
-    plants: { ...(surfaces ? { surfaceFrameAt: surfaces.localAt } : {}), ...base.plants,
+    plants: { ...(surfaces ? { surfaceFrameAt: surfaces.localAt } : {}),
+      nearbyActors: query => roomOf(g) ? [] : g.unifiedWorld?.wild?.listActors(query) ?? [], ...base.plants,
       onFact: base.plants?.onFact === null ? null :
       sink(base.plants?.onFact ?? base.atomic?.onFact ?? base.onFact) },
   };
@@ -551,12 +652,20 @@ export function installWorldBinding(g) {
     boundRoom = unsubscribe = lastRainSample = null;
     for (const b of lastWindScan?.bindings ?? []) if (b.wind === windAt) b.setWind(null);
     detach(g, false);
-    if (g.worldPorts === merged) g.worldPorts = base;
+    if (seed && g.seedSession === seed) attachSeedSession(g, null);
+    if (g.worldPorts === merged) g.worldPorts = source;
     cooking?.bindDomainServices?.({ onFact: null, factContext: null });
     g.worldBinding = null;
   }
   g.worldPorts = merged;
-  g.worldBinding = Object.freeze({ ensure, frame, surfaces, step, accept, inspectActor, travelEffect, dispose,
+  g.worldBinding = Object.freeze({ source, ensure, frame, surfaces, step, accept, inspectActor, travelEffect, dispose,
+    joinRoomOptions: (descriptor) => disposed || (descriptor && descriptor.worldId !== g.activeWorldId)
+      ? {} : plantOptions(g, true),
+    takeGreeting(id) {
+      const line = firstLine;
+      firstLine = null;
+      return !disposed && line && line.actorId === id && line.sessionId === presentation.getStatus().sessionId ? line : null;
+    },
     get lastResult() { return lastResult; }, get lastError() { return lastError; } });
   cooking?.bindDomainServices?.({ actorId: g.party?.[0]?.id, onFact, factContext });
   return g.worldBinding;

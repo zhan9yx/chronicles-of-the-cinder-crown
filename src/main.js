@@ -186,7 +186,7 @@ import { captureServices, restoreServices, connectAtomicWorld } from './app/Sess
 import { nearbyIntent } from './app/InteriorIntents.js';
 import { createSessionFrame } from './app/frame/SessionFrame.js';
 import { queueWorldRestore, validateWorldSeed } from './app/UnifiedWorldRuntime.js';
-import { applyWeatherSurfaces, directorWorldOptions, installWorldBinding, roomWorldOptions, worldWaterUniforms } from './app/WorldSystemBinding.js';
+import { applyWeatherSurfaces, directorWorldOptions, installWorldBinding, roomWorldOptions, validateSeedEntry, worldWaterUniforms } from './app/WorldSystemBinding.js';
 import { queueSeedRestore } from './app/SeedQuestRuntimeAdapter.js';
 import { seedRewardCatalog } from './domain/quests/seed/SeedRewards.js';
 import { connectInteriorRuntime, interactWithInterior, restoreFurniture } from './app/InteriorFurnishingRuntimeAdapter.js';
@@ -4293,7 +4293,7 @@ class CinderCrownSteamApp {
         worldSeed: this.seed || 'CINDER-7042-GORGE',
         worldMode: this.activeWorldMode || WORLD_MODES.FREE_RANDOM,
         presetId: this.activeWorldPresetId || undefined,
-        generatorVersion: 2,
+        generatorVersion: this.seedSession?.generatorVersion ?? this.generatorVersion ?? 2,
         hubTopologyVersion: this.hubTopology?.listHubs?.()?.[0]?.anchor?.topologyVersion || 1,
         rarityPlanVersion: this.rarityTuningProfile?.planVersion || 1,
         rarityTuningProfileId: this.rarityTuningProfile?.profileId || DEFAULT_RARITY_TUNING_PROFILE.profileId
@@ -4328,11 +4328,14 @@ class CinderCrownSteamApp {
       this._resolveActiveOwnerPassportId?.() ||
       undefined;
 
+    if (this.seedSession?.plantDevelopment && !this.atomicWorld)
+      connectAtomicWorld(this, this.interiorFurnitureController);
     const runtime = createMultiplayerRuntime({
       ...roomWorldOptions(this, liveWorldDescriptor, () => runtime.session),
+      protocolCapabilities: options.protocolCapabilities,
       getAtomicWorld: () => this.atomicWorld,
       getCombatActor: id => this.worldEntities.find(e=>e.id===id && !e.removed)?.unit,
-      getRaidCompanions: () => (this.party ?? []).slice(1).filter(u => u.hp > 0),
+      getRaidCompanions: () => (this.party ?? []).slice(1).filter(u => u.hp > 0 && !u.raidCompanion),
       localPeerId,
       localActorId: options.localActorId || hero?.id || 'player',
       displayName: options.displayName || hero?.name || localPeerId,
@@ -6496,6 +6499,7 @@ class CinderCrownSteamApp {
 
   _disposeTier0SessionServices() {
     this.worldBinding?.dispose();
+    this.pendingSeedState = null;
     this.pendingWorldSystems = this.pendingWorldConsequences = null;
     this.atomicWorld?.dispose();
     this.atomicWorld=null;
@@ -6691,15 +6695,31 @@ class CinderCrownSteamApp {
       transactionCoordinator: this.transactionCoordinator,
       actorId: heroId
     });
-    this.tradeSystem?.bindDomainServices?.({
+    this.generatorVersion = options.generatorVersion ?? session?.generatorVersion ?? 2;
+    installWorldBinding(this, {
+      mode: options.seedMode,
+      generatorVersion: this.generatorVersion,
+      hasSeedState: options.hasSeedState,
+    });
+    // Never promote the whole preview pantry to possessions. Only the original
+    // new-game allocation is granted, and never on load or on a binding refresh.
+    if (options.starterItems && options.seedMode === 'create') {
+      const grant = this.inventoryService.addItems(heroId, Object.entries(options.starterItems)
+        .map(([itemId, quantity]) => ({ itemId, quantity })));
+      if (!grant.ok) this.hud?.showRegionBanner?.('行囊空间不足', '开局食材与货物未能放入行囊。');
+    }
+    const attachTrade = this.tradeSystem?.attachDomainServices ?? this.tradeSystem?.bindDomainServices;
+    attachTrade?.call(this.tradeSystem, {
       economyLedger: this.economyLedger,
       inventoryService: this.inventoryService,
       transactionCoordinator: this.transactionCoordinator,
       settlementBridge: this.tradeLedgerBridge,
-      actorId: heroId
+      actorId: heroId, sessionId
     });
-
-    installWorldBinding(this);
+    this.fishingCookingManager?.cooking?.bindDomainServices?.({
+      actorId: heroId, inventoryService: this.inventoryService, productionService: this.productionService
+    });
+    this.tradeSystem?.setDormantPressureEnabled?.(this.seedSession?.seed.dormant === true);
     if (session && typeof session === 'object') {
       session.services = this.getTier0Services();
     }
@@ -7054,7 +7074,7 @@ class CinderCrownSteamApp {
       },
       world: {
         seed: this.seed || 'CINDER-7042-GORGE',
-        generatorVersion: options.generatorVersion ?? 2,
+        generatorVersion: options.generatorVersion ?? this.seedSession?.generatorVersion ?? this.generatorVersion ?? 2,
         regionId: resolvedRegionId,
         regionName: resolvedRegionName,
         difficultyId: this.difficultyMode || 'balanced',
@@ -7282,7 +7302,15 @@ class CinderCrownSteamApp {
       async load(slotId, campaignId) {
         const canonical = getCanonical();
         if (canonical && typeof canonical.load === 'function') {
-          return canonical.load(slotId, campaignId || app.activeCampaignId);
+          const loaded = await canonical.load(slotId, campaignId || app.activeCampaignId);
+          if (loaded?.ok && loaded.envelope) {
+            const { world, extensions } = loaded.envelope;
+            try { validateSeedEntry(app, world, extensions); }
+            catch (error) {
+              return { ok: false, code: 'VALIDATION_FAILED', message: error.message, gaps: error.gaps };
+            }
+          }
+          return loaded;
         }
         return {
           ok: false,
@@ -7339,9 +7367,17 @@ class CinderCrownSteamApp {
     const rebuild=Boolean(this.renderer3d?.scene && pendingData.domainState);
     const seed=pendingData.worldSeed || session.worldSeed || this.seed;
     validateWorldSeed(seed,pendingData.extensions?.tier0Services?.unifiedWorld);
+    const refs = pendingData.extensions?.wave8Refs;
+    const generatorVersion = pendingData.generatorVersion ?? session.generatorVersion ?? 2;
+    const seedMode = loading ? 'restore' : 'create';
+    const hasSeedState = Boolean(pendingData.extensions?.tier0Services?.seedState);
+    if (refs?.worldId && isValidIdentityId(refs.worldId, 'world')) this.activeWorldId = refs.worldId;
+    if (refs?.worldMode) this.activeWorldMode = refs.worldMode;
+    if (refs?.presetId !== undefined) this.activeWorldPresetId = refs.presetId;
     if (rebuild) {
       const terrain=loading ? pendingData.extensions?.tier0Services?.wonders ?? null : undefined;
-      this._rebuildWorldForSeed(seed,{characterRecord:pendingData.character},terrain,session);
+      this._rebuildWorldForSeed(seed,{characterRecord:pendingData.character, generatorVersion,
+        seedMode, hasSeedState, worldId: refs?.worldId},terrain,session);
     }
     this._activeWorldSession = session;
     this._activeSessionId = session.id;
@@ -7386,6 +7422,7 @@ class CinderCrownSteamApp {
 
     if (!rebuild) this._initTier0SessionServices({
       session,
+      seedMode, generatorVersion, hasSeedState,
       sessionId: session.id,
       heroRecord: charRec,
       worldClock: session.clock
@@ -7474,7 +7511,15 @@ class CinderCrownSteamApp {
         }
         await this._hydrateRuntimeFromWorldSession(session, pendingData);
       },
-      verifyIntegrity: (env) => saveManager.verifyIntegrity(env),
+      verifyIntegrity: (env) => {
+        const result = saveManager.verifyIntegrity(env);
+        if (result?.validJson !== false && !result?.tamperDetected && result?.checksumVerified !== false &&
+            result?.crc32Verified !== false) {
+          const raw = typeof env === 'string' ? JSON.parse(env) : env;
+          if (raw?.world) validateSeedEntry(this, raw.world, raw.extensions);
+        }
+        return result;
+      },
       onSaveBeforeExit: async (session) => {
         if (typeof options.onSaveBeforeExit === 'function') {
           return options.onSaveBeforeExit(session);
@@ -8043,7 +8088,13 @@ class CinderCrownSteamApp {
   }
 
   _rebuildWorldForSeed(seedStr, creatorForm = {}, wonderState, session) {
-    this.seed = String(seedStr || 'CINDER-7042-GORGE').trim() || 'CINDER-7042-GORGE';
+    const nextSeed = String(seedStr || 'CINDER-7042-GORGE').trim() || 'CINDER-7042-GORGE';
+    const generatorVersion = creatorForm?.generatorVersion ?? session?.generatorVersion ?? 2;
+    if (creatorForm?.seedMode !== 'restore' && (creatorForm?.worldId || this.activeWorldId)) {
+      validateSeedEntry(this, { seed: nextSeed, generatorVersion },
+        { wave8Refs: creatorForm }, 'create');
+    }
+    this.seed = nextSeed;
     this._worldBuiltFormKey = this._makeFormBuildKey(this.seed, creatorForm);
     this._navRevision = (this._navRevision || 0) + 1;
 
@@ -8143,6 +8194,7 @@ class CinderCrownSteamApp {
     // Wave 8 I8: Bind live MacroWorldGraph L0 HubTopology & refresh world-scoped Wave 8 services
     this._initWave8Services({
       seed: this.seed,
+      worldId: creatorForm?.worldId,
       worldMode: creatorForm?.worldMode || this.activeWorldMode || WORLD_MODES.FREE_RANDOM,
       presetId: creatorForm?.presetId ?? this.activeWorldPresetId ?? null,
       hubTopology: this.macroGraph?.getHubTopology?.() || null,
@@ -8266,6 +8318,27 @@ class CinderCrownSteamApp {
     };
 
     // Starter Fishing & Cooking Manager stocked with generous starter baits & culinary pantry
+    const initialIngredients = {
+      ing_rainbow_trout_fillet: 2,
+      ing_wild_boar_ribs: 2,
+      ing_highland_venison_loin: 2,
+      ing_plump_fowl_thigh: 2,
+      ing_goldensheaf_flour: 5,
+      ing_fresh_cream_butter: 5,
+      ing_myconid_glow_morel: 3,
+      ing_starfall_black_truffle: 1,
+      ing_highland_potato: 4,
+      ing_sweet_onion_garlic: 4,
+      ing_lemongrass_rosemary: 4,
+      ing_greyhaven_sea_salt: 6,
+      ing_emerald_wild_berry: 3,
+      ing_golden_wild_honey: 3,
+      ing_fresh_farm_milk: 3,
+      ing_golden_hen_egg: 4,
+      ing_crimson_tomato: 3,
+      ing_honey_pumpkin: 2,
+      ing_emerald_strawberry: 2
+    };
     this.fishingCookingManager = new FishingAndCookingManager({
       seed: this.seed,
       gameSeconds: () => this.worldClock?.getTotalGameSeconds(),
@@ -8276,27 +8349,7 @@ class CinderCrownSteamApp {
         bait_river_shrimp_lure: 6,
         bait_glow_spore: 4
       },
-      initialIngredients: {
-        ing_rainbow_trout_fillet: 2,
-        ing_wild_boar_ribs: 2,
-        ing_highland_venison_loin: 2,
-        ing_plump_fowl_thigh: 2,
-        ing_goldensheaf_flour: 5,
-        ing_fresh_cream_butter: 5,
-        ing_myconid_glow_morel: 3,
-        ing_starfall_black_truffle: 1,
-        ing_highland_potato: 4,
-        ing_sweet_onion_garlic: 4,
-        ing_lemongrass_rosemary: 4,
-        ing_greyhaven_sea_salt: 6,
-        ing_emerald_wild_berry: 3,
-        ing_golden_wild_honey: 3,
-        ing_fresh_farm_milk: 3,
-        ing_golden_hen_egg: 4,
-        ing_crimson_tomato: 3,
-        ing_honey_pumpkin: 2,
-        ing_emerald_strawberry: 2
-      }
+      initialIngredients
     });
     for (const mIng of MONSTER_CULINARY_INGREDIENT_LIST || []) {
       if (mIng?.id && !this.fishingCookingManager.cooking.ingredients[mIng.id]) {
@@ -8341,11 +8394,7 @@ class CinderCrownSteamApp {
       dayCount: this.dayCount,
       economyManager: this.economy,
       factionSimulator: this.factionSim,
-      initialGold: this.gold,
-      initialItems: {
-        comm_refined_cold_iron_ingot: 2,
-        comm_mountain_rainbow_trout_crate: 1
-      }
+      initialGold: this.gold
     });
 
     this.narrativeHub = new UnifiedQuestAndWorldNarrativeHub({
@@ -8474,6 +8523,10 @@ class CinderCrownSteamApp {
     this._initTier0SessionServices({
       sessionId: this._activeSessionId,
       heroRecord: canonicalHeroRecord,
+      seedMode: creatorForm?.seedMode ?? 'create',
+      starterItems: { ...initialIngredients, comm_refined_cold_iron_ingot: 2, comm_mountain_rainbow_trout_crate: 1 },
+      hasSeedState: creatorForm?.hasSeedState,
+      generatorVersion,
       session,worldClock:session?.clock,
       initialClockState: creatorForm?.clock || null
     });
@@ -8762,6 +8815,22 @@ class CinderCrownSteamApp {
     };
   }
 
+  _residentSpawnFields(record) {
+    if (!this.worldPorts?.seed?.residents) return {};
+    const residentId = record.residentId ?? record.actorBinding?.residentId;
+    const registry = this.livingPopulationRegistry;
+    const live = registry?.worldId === this.activeWorldId ? registry.getActor?.(residentId ?? record.id) : null;
+    // Appearance hints and roster indices do not establish identity.
+    const fields = {};
+    if (residentId || live) fields.residentId = residentId ?? record.id;
+    const inventoryId = record.inventoryId ?? record.actorBinding?.inventoryId ?? live?.inventoryId;
+    if (inventoryId) fields.inventoryId = inventoryId;
+    for (const key of ['anchors', 'workplaceSlotId', 'workplaceAnchor', 'homeSlotId', 'homeAnchor',
+      'postSlotId', 'postAnchor', 'shelterAnchorId', 'shelterAnchor', 'domainId', 'floorId'])
+      if (record[key] != null) fields[key] = record[key];
+    return fields;
+  }
+
   _spawnTownsfolkGuildAndRivalNpcs() {
     const spawns = this.macroGraph.getSpawnPoints();
     for (const npc of spawns.npcs) {
@@ -8773,6 +8842,7 @@ class CinderCrownSteamApp {
             : null;
       this._spawnNpcOrCompanionEntity({
         id: npc.id,
+        ...this._residentSpawnFields(npc),
         name: npc.nameZh,
         title: npc.role === 'blacksmith' ? '冷铁锻坊矮人匠师' : npc.role === 'innkeeper' ? '橡木桶旅店掌柜' : '边疆巡桥卫兵',
         kind: 'npc',
@@ -8854,6 +8924,7 @@ class CinderCrownSteamApp {
         const nz = npc.z ?? (complex.worldPos.z + (npc.offsetZ || 0));
         this._spawnNpcOrCompanionEntity({
           id: npc.id || `npc_${complex.id}_${i}`,
+          ...this._residentSpawnFields(npc),
           name: npc.name || npc.nameZh || corr?.name || '聚落居民',
           title: npc.roleTitle || npc.title || corr?.occupationTitleZh || complex.name,
           kind: 'npc',
@@ -8884,6 +8955,7 @@ class CinderCrownSteamApp {
       });
       this._spawnNpcOrCompanionEntity({
         id: `npc_mill_correlated_${idx}`,
+        ...this._residentSpawnFields(cNpc),
         name: cNpc.name,
         title: cNpc.fullDisplayTitle || `${cNpc.raceNameZh ? `${cNpc.raceNameZh}` : ''}${cNpc.occupationNameZh || '行商'}`.trim(),
         kind: 'npc',
@@ -8913,6 +8985,7 @@ class CinderCrownSteamApp {
       }
       this._spawnNpcOrCompanionEntity({
         id: `rival_captain_${squad.squadId}`,
+        ...this._residentSpawnFields(captain),
         name: `${captain.name}（${squad.squadNameZh}）`,
         title: `${squad.rankTier} 阶劲敌冒险团队长`,
         kind: 'rival_adventurer',
@@ -8933,6 +9006,7 @@ class CinderCrownSteamApp {
       if (!Number.isFinite(npx) || !Number.isFinite(npz)) continue;
       this._spawnNpcOrCompanionEntity({
         id: nNpc.id,
+        ...this._residentSpawnFields(nNpc),
         name: nNpc.name,
         title: `${nNpc.enclaveNameZh || nNpc.factionNameZh || '中立盟邦'} | ${nNpc.occupationNameZh || nNpc.title || '常驻行者'}`,
         kind: 'neutral_enclave_npc',
@@ -8956,6 +9030,7 @@ class CinderCrownSteamApp {
       const cpy = Number(castNpc.defaultOverworldPos?.y ?? castNpc.worldPos?.y ?? 6.5);
       this._spawnNpcOrCompanionEntity({
         id: castNpc.id,
+        ...this._residentSpawnFields(castNpc),
         isekaiNpcId: castNpc.id,
         name: castNpc.nameZh || castNpc.name,
         title: castNpc.titleZh || castNpc.title || '异界群像行者',
@@ -9822,6 +9897,7 @@ class CinderCrownSteamApp {
     const rec = this.buildingPhysicsRegistry.registerFurnitureCollider(buildingId, furnitureSpec);
     if (rec) {
       this.spatialWorld?._bumpRevision?.();
+      this.worldDirector?.invalidateSpatialEvidence?.('furniture_changed');
       this._navRevision = (this._navRevision || 0) + 1;
     }
     return rec;
@@ -9832,6 +9908,7 @@ class CinderCrownSteamApp {
     const ok = Boolean(this.buildingPhysicsRegistry.removeFurnitureCollider(buildingId, colliderId));
     if (ok) {
       this.spatialWorld?._bumpRevision?.();
+      this.worldDirector?.invalidateSpatialEvidence?.('furniture_changed');
       this._navRevision = (this._navRevision || 0) + 1;
     }
     return ok;
@@ -11692,6 +11769,19 @@ class CinderCrownSteamApp {
     this._syncHud();
   }
 
+  _restoreTradeState({ tradeState, tier0Services }) {
+    // The legacy summary groups slots by item id and rounds gold. Replaying
+    // it over restored services would erase instance ids and fractional GP.
+    const market = { ...tradeState };
+    const trade = this.tradeSystem;
+    if (tier0Services?.inventoryService && trade.inventoryService === this.inventoryService) delete market.inventory;
+    if (tier0Services?.economyLedger && trade.economyLedger === this.economyLedger) delete market.gold;
+    trade.deserialize(market);
+    if (tier0Services?.economyLedger && trade.economyLedger === this.economyLedger) this.gold = trade.gold;
+    else trade.gold = this.gold;
+    trade._syncLegacyInventoryMirror?.();
+  }
+
   _buildCookingViewData(stationOverride = null) {
     const cooking = this.fishingCookingManager.cooking;
     const station =
@@ -11707,7 +11797,9 @@ class CinderCrownSteamApp {
         unlocked: cooking.unlockedRecipes.has(r.id)
       })),
       discoveredRecipeIds: Array.from(cooking.unlockedRecipes),
-      ingredientsInventory: { ...cooking.ingredients },
+      ingredientsInventory: this.inventoryService
+        ? Object.fromEntries(Object.keys(cooking.ingredients).map(id => [id, cooking.getIngredientCount(id)]))
+        : { ...cooking.ingredients },
       ingredientsCatalog: COOKING_INGREDIENTS,
       cookedDishes: [...cooking.cookedDishes],
       cookingTechniques: Object.values(COOKING_TECHNIQUES),
@@ -11812,11 +11904,11 @@ class CinderCrownSteamApp {
       return this.inventory.find((it) => it.dishUid === dish.uid);
     }
     const isSig = Boolean(dish.isSignatureRecipe && dish.recipeId && RECIPES_BY_ID[dish.recipeId]);
-    const itemId = isSig ? dish.recipeId : (dish.uid || dish.recipeId || `dish_inst_${Date.now()}`);
+    const itemId = dish.instanceId || dish.uid || dish.recipeId || `dish_inst_${Date.now()}`;
     const displayTitle = dish.displayName || dish.name || '营火料理';
     const buffSummary = dish.buffSummaryZh || '食用可恢复全队生命并赋予四器战阵赐福';
-    const existingStack = isSig
-      ? this.inventory.find((it) => it.id === itemId && !dish.isGreatSuccess && !it.isGreatSuccess)
+    const existingStack = isSig && !dish.instanceId && !dish.uid
+      ? this.inventory.find((it) => it.id === itemId && !it.dishData?.instanceId && !dish.isGreatSuccess && !it.isGreatSuccess)
       : null;
     if (existingStack) {
       existingStack.qty = (existingStack.qty || 0) + 1;
@@ -11845,25 +11937,24 @@ class CinderCrownSteamApp {
     return entry;
   }
 
-  _consumeCookedDishFromInventoryBox(dishOrUid, explicitInventoryItem = null) {
-    if (!Array.isArray(this.inventory)) return;
-    const targetUid = typeof dishOrUid === 'object' ? dishOrUid?.uid : String(dishOrUid || '');
-    const targetRec = typeof dishOrUid === 'object' ? dishOrUid?.recipeId : String(dishOrUid || '');
-    const hit =
-      (explicitInventoryItem && this.inventory.includes(explicitInventoryItem) && explicitInventoryItem) ||
-      this.inventory.find((it) => targetUid && (it.dishUid === targetUid || it.id === targetUid)) ||
-      this.inventory.find((it) => targetRec && (it.id === targetRec || it.recipeId === targetRec));
+  _consumeCookedDishFromInventoryBox(uid, dish) {
+    if (!Array.isArray(this.inventory) || !uid) return;
+    const hit = this.inventory.find(it => it.dishUid === uid || it.dishData?.instanceId === uid) ??
+      // Old saves may have one menu row for several uninstanced portions.
+      (dish?.recipeId && !dish.instanceId && this.inventory.find(it => it.qty > 1 && it.recipeId === dish.recipeId &&
+        it.isCookedDish && !it.dishData?.instanceId && Boolean(it.isGreatSuccess) === Boolean(dish.isGreatSuccess)));
     if (hit) {
       hit.qty = Math.max(0, (hit.qty || 1) - 1);
       if (hit.qty <= 0) {
         this.inventory = this.inventory.filter((it) => it !== hit);
-      } else if (hit.dishData) {
+      } else if (hit.dishData && hit.dishUid === uid) {
         // A menu stack can hold portions cooked at different times. Its next
         // click must use a remaining dish's own uid and thermal origin.
         const next = this.fishingCookingManager?.cooking?.cookedDishes?.find(d =>
-          d.recipeId === hit.recipeId && Boolean(d.isGreatSuccess) === Boolean(hit.isGreatSuccess));
-        hit.dishData = next ?? {...hit.dishData, thermalStatus:null};
-        hit.dishUid = hit.dishData.uid;
+          !d.instanceId && d.recipeId === hit.recipeId && Boolean(d.isGreatSuccess) === Boolean(hit.isGreatSuccess) &&
+          !this.inventory.some(it => it !== hit && it.dishUid === d.uid));
+        hit.dishData = next ?? null;
+        hit.dishUid = next?.uid ?? hit.recipeId;
       }
     }
   }
@@ -11887,7 +11978,7 @@ class CinderCrownSteamApp {
     }
     for (const [ingId, reqQty] of Object.entries(reqCounts)) {
       const invIt = this.inventory.find((it) => it.id === ingId);
-      if (invIt && typeof cooking.ingredients?.[ingId] === 'number' && cooking.ingredients[ingId] < reqQty) {
+      if (!this.inventoryService && invIt && typeof cooking.ingredients?.[ingId] === 'number' && cooking.ingredients[ingId] < reqQty) {
         cooking.ingredients[ingId] = Math.max(cooking.ingredients[ingId], Number(invIt.qty || 0));
       }
     }
@@ -11903,7 +11994,7 @@ class CinderCrownSteamApp {
           stationBonus: station?.stationBonus || 2
         });
 
-    if (res?.ok) {
+    if (res?.ok === true && !res.idempotentReplay) {
       // Deduct mirrored ingredients from this.inventory if present
       for (const [ingId, reqQty] of Object.entries(reqCounts)) {
         const invIt = this.inventory.find((it) => it.id === ingId);
@@ -11951,24 +12042,19 @@ class CinderCrownSteamApp {
     const cooking = this.fishingCookingManager?.cooking;
     if (!cooking || !dishOrUid) return null;
 
-    let resolvedArg = dishOrUid;
-    if (typeof dishOrUid === 'string' && !RECIPES_BY_ID[dishOrUid]) {
-      const fromPouch = cooking.cookedDishes?.find(
-        (d) => d.uid === dishOrUid || d.recipeId === dishOrUid
-      );
-      if (fromPouch) {
-        resolvedArg = fromPouch;
-      } else {
-        const fromInv =
-          inventoryItem?.dishData ||
-          this.inventory?.find(
-            (it) => it.id === dishOrUid || it.dishUid === dishOrUid || it.recipeId === dishOrUid
-          )?.dishData;
-        if (fromInv) resolvedArg = fromInv;
-      }
-    }
+    const selected = typeof dishOrUid === 'string'
+      ? cooking.cookedDishes?.find(d => d.uid === dishOrUid || d.instanceId === dishOrUid) ??
+        cooking.cookedDishes?.find(d => !d.instanceId && (d.recipeId === dishOrUid || d.itemId === dishOrUid))
+      : dishOrUid;
+    const resolvedArg = selected ?? dishOrUid;
+    const actorId = this.party[0].id;
+    if (!selected && this.inventoryService &&
+        !this.inventoryService.hasItem(actorId, { itemId: dishOrUid, uninstancedOnly: true }, 1) &&
+        !this.inventoryService.hasItem(actorId, { itemId: 'dish_' + dishOrUid, uninstancedOnly: true }, 1))
+      return { ok: false, reason: 'dish_not_found' };
 
     const partyCtx = {
+      actorId,
       partyCompanionIds: this.party.map((p) => p.id)
     };
     const res =
@@ -11976,8 +12062,10 @@ class CinderCrownSteamApp {
         ? cooking.consumePreparedDish(resolvedArg, partyCtx)
         : cooking.consumeMeal(resolvedArg, partyCtx);
 
-    if (res?.ok) {
-      this._consumeCookedDishFromInventoryBox(resolvedArg, inventoryItem);
+    if (res?.ok === true && !res.idempotentReplay) {
+      const uid = res.receipt?.dishUid ?? res.dishUid ?? res.dishInstance?.uid ?? selected?.uid ??
+        (inventoryItem?.id === dishOrUid ? inventoryItem.dishUid : null);
+      this._consumeCookedDishFromInventoryBox(uid, selected);
       this.audio.playSpellOrAttack?.('heal');
 
       const sourceDish = typeof resolvedArg === 'object' ? resolvedArg : null;
@@ -12113,7 +12201,7 @@ class CinderCrownSteamApp {
         const actorEnt = this.worldEntities.find((e) => e.id === this._getSelectedUnit()?.id);
         if (actorEnt) this.renderer3d.vfx?.playAction?.(actorEnt.mesh, 'cooking_stir');
         const dmRecipe = DUNGEON_MESHI_RECIPES_BY_ID?.[recipeId] || null;
-        if (dmRecipe && Array.isArray(dmRecipe.ingredients)) {
+        if (!this.inventoryService && dmRecipe && Array.isArray(dmRecipe.ingredients)) {
           for (const ingId of dmRecipe.ingredients) {
             if (!cooking.ingredients[ingId] || cooking.ingredients[ingId] < 1) {
               cooking.ingredients[ingId] = 2;
@@ -12128,7 +12216,7 @@ class CinderCrownSteamApp {
           stationId: station?.id,
           stationBonus: station?.stationBonus || 2
         });
-        if (res?.ok) {
+        if (res?.ok === true && !res.idempotentReplay) {
           this._cookedDishHistoryIds?.add?.(recipeId);
           if (res.dish) this._registerCookedDishInInventoryBox(res.dish, res.isGreatSuccess);
           this.audio.playSpellOrAttack('heal');
@@ -12154,8 +12242,9 @@ class CinderCrownSteamApp {
         return this._handleCookWithUtensil(activeUtId, ingredientIds, stationOverride);
       },
       onKeepDishInFoodBox: (dish) => {
-        if (dish && typeof dish === 'object') {
-          this._registerCookedDishInInventoryBox(dish, dish.isGreatSuccess);
+        const portion = dish?.uid && this.fishingCookingManager?.cooking?.cookedDishes?.find(d => d.uid === dish.uid);
+        if (portion) {
+          this._registerCookedDishInInventoryBox(portion, portion.isGreatSuccess);
           this._syncHud();
         }
       },
@@ -12186,16 +12275,11 @@ class CinderCrownSteamApp {
         const actorEnt = this.worldEntities.find((e) => e.id === this._getSelectedUnit()?.id);
         if (actorEnt) this.renderer3d.vfx?.playAction?.(actorEnt.mesh, 'cooking_stir');
         const res = mgr.assembleThreeCourseBanquet(selection, {
+          actorId: this.party[0].id,
           partyCompanionIds: this.party.map((p) => p.id)
         });
-        if (res?.ok) {
-          for (const usedUid of [
-            selection?.appetizerUid,
-            selection?.mainCourseUid,
-            selection?.dessertUid
-          ]) {
-            if (usedUid) this._consumeCookedDishFromInventoryBox(usedUid);
-          }
+        if (res?.ok === true && !res.idempotentReplay) {
+          for (const course of res.courses) this._consumeCookedDishFromInventoryBox(course.uid, course);
           this.audio.playLevelUpFanfare();
           this.activeMealBuff = res.activeMealBuff || cooking.activeMealBuff;
           this._syncPartyV10Buffs();
@@ -12231,21 +12315,21 @@ class CinderCrownSteamApp {
   }
 
   _onDishCookedCompleted(cookPayload) {
-    if (!cookPayload?.ok) return;
+    if (cookPayload?.ok !== true || cookPayload.idempotentReplay) return;
     this.campaignStats.dishesCookedCount += 1;
     const dish = cookPayload.dish;
     const recipe = cookPayload.recipe;
     if (dish) {
       this._registerCookedDishInInventoryBox(dish, cookPayload.isGreatSuccess);
-      this.tradeSystem?.addItemToParty?.(
+      // Production already placed the exact portion in the authoritative bag.
+      this.tradeSystem?.registerCustomItem?.(
         {
-          id: dish.isSignatureRecipe && dish.recipeId ? dish.recipeId : (dish.uid || dish.recipeId),
+          id: dish.itemId || dish.recipeId || dish.uid,
           name: dish.displayName || dish.name || recipe?.name || '营火料理',
           category: 'cooked_dish',
           baseValue: cookPayload.isGreatSuccess ? 68 : 42,
           icon: 'icon_chef_cauldron'
-        },
-        1
+        }
       );
     }
     if (recipe?.id) {
@@ -12595,10 +12679,12 @@ class CinderCrownSteamApp {
       this.fishingCookingManager.fishing.addBaitOrTackle('bait_river_shrimp_lure', count);
     }
 
-    // 2. Direct or Aliased Cooking Ingredient
-    if (COOKING_INGREDIENTS[itemId]) {
+    // A purchase already has a receipt. Loot goes through the trade bridge
+    // below. Both share cooking's inventory, including recognized aliases.
+    const sharedBag = this.inventoryService && this.tradeSystem?.inventoryService === this.inventoryService;
+    if (!sharedBag && COOKING_INGREDIENTS[itemId]) {
       this.fishingCookingManager.cooking.addIngredient(itemId, count);
-    } else {
+    } else if (!sharedBag) {
       let mappedCookId = null;
       if (low.includes('venison')) mappedCookId = 'ing_highland_venison_loin';
       else if (low.includes('boar')) mappedCookId = 'ing_wild_boar_ribs';
@@ -12630,13 +12716,8 @@ class CinderCrownSteamApp {
     }
 
     // 4. Party Inventory + Trade System + Guild Item Collection Hook
-    this._addItemToInventory(itemId, count, {
-      name: displayName || itemId,
-      type: COOKING_INGREDIENTS[itemId] || low.startsWith('ing_') ? 'ingredient' : 'consumable',
-      desc: '可于铁锅烹调、战地炼金或商会柜台交易'
-    });
     if (!opts.skipTradeMirror) {
-      this.tradeSystem?.addItemToParty?.(
+      const added = this.tradeSystem?.addItemToParty?.(
         {
           id: itemId,
           name: displayName || itemId,
@@ -12645,7 +12726,13 @@ class CinderCrownSteamApp {
         },
         count
       );
+      if (sharedBag && added === false && COOKING_INGREDIENTS[itemId]) return;
     }
+    this._addItemToInventory(itemId, count, {
+      name: displayName || itemId,
+      type: COOKING_INGREDIENTS[itemId] || low.startsWith('ing_') ? 'ingredient' : 'consumable',
+      desc: '可于铁锅烹调、战地炼金或商会柜台交易'
+    });
     this.guildSystem?.notifyItemCollected?.(itemId, count);
   }
 
@@ -13324,6 +13411,8 @@ class CinderCrownSteamApp {
     try {
       validateWorldSeed(resolvedSeed,data.tier0Services?.unifiedWorld);
       validateWonderSave(resolvedSeed,data.tier0Services?.wonders);
+      validateSeedEntry(this, { seed: resolvedSeed, generatorVersion: loadResult.envelope?.world?.generatorVersion ?? 2 },
+        { tier0Services: data.tier0Services, wave8Refs: data.wave8Refs });
     } catch (error) {
       this.hud.showRegionBanner('卷宗读取受阻','地貌记录与存档不符，已保留当前场景。');
       return {ok:false,errorCode:'INVALID_SAVE_PAYLOAD',errorMessage:error.message};
@@ -13358,6 +13447,8 @@ class CinderCrownSteamApp {
       }
     }
     this._rebuildWorldForSeed(resolvedSeed, {
+      seedMode: 'restore', worldId: restoredWave8Refs?.worldId, hasSeedState: Boolean(data.tier0Services?.seedState),
+      generatorVersion: loadResult.envelope?.world?.generatorVersion ?? 2,
       heroName: data.hero?.name || '艾尔文',
       raceId: data.hero?.raceId || 'elf',
       subraceId: data.hero?.subraceId || 'high_elf',
@@ -13420,10 +13511,7 @@ class CinderCrownSteamApp {
     if (data.fishingCookingState && typeof data.fishingCookingState === 'object') {
       this.fishingCookingManager.deserialize(data.fishingCookingState);
     }
-    if (data.tradeState && typeof data.tradeState === 'object') {
-      this.tradeSystem.deserialize(data.tradeState);
-      this.tradeSystem.gold = this.gold;
-    }
+    if (data.tradeState && typeof data.tradeState === 'object') this._restoreTradeState(data);
     // Reuse the ticking object when the legacy top-level mirror describes the
     // same meal. Other sources (e.g. quest meals) may have their own lifetime.
     const restoredMeal = this.fishingCookingManager?.cooking?.activeMealBuff;
@@ -14756,7 +14844,12 @@ class CinderCrownSteamApp {
   }
 
   _startEntityPathFollow(entityId, waypoints, onDone = null) {
-    this.activePaths.set(entityId, { waypoints, index: 1, onDone });
+    const ent = this.worldEntities.find(e => e.id === entityId);
+    const spatial = this.worldPorts?.spatial;
+    this.activePaths.set(entityId, { waypoints, index: 1, onDone,
+      spatialRevision: spatial?.revision ?? spatial?.getRevision?.(),
+      domainId: ent?.unit?.domainId ?? ent?.domainId ?? SpatialDomainId.OVERWORLD,
+      floorId: ent?.unit?.floorId ?? ent?.floorId ?? 0 });
   }
 
   _handleEntityClicked(ent) {
@@ -14875,6 +14968,36 @@ class CinderCrownSteamApp {
   _interactWithEntityNow(ent) {
     if (this.combat?.inCombat && ent.kind !== 'loot_chest' && ent.kind !== 'dungeon_mech') {
       this.hud.spawnFloatingCallout(ent.mesh.position, '交战中无法从容交谈', 'info');
+      return;
+    }
+    const greeting = this.worldBinding?.takeGreeting?.(ent.id);
+    if (greeting && !ent.removed && !this.multiplayerRuntime?.session?.roomId) {
+      const presentation = this.seedSession.presentation;
+      const current = () => this.seedSession?.presentation === presentation &&
+        presentation.getStatus().sessionId === greeting.sessionId;
+      const resume = () => {
+        if (!current()) return;
+        this._exitDialogue();
+        if (!ent.removed && this.worldEntities.includes(ent) && !this.combat?.inCombat &&
+            !this.multiplayerRuntime?.session?.roomId) this._interactWithEntityNow(ent);
+      };
+      const show = (text, more) => this.hud.openCinematicDialogue({
+        speakerName: ent.name, text,
+        choices: [
+          ...(more ? [{ label: '再听一句', onSelect: () => {
+            if (!current()) return;
+            this.seedSession.sync();
+            if (!current()) return;
+            const line = presentation.takeNextLine({ actorId: ent.id, sessionId: greeting.sessionId,
+              revision: this.unifiedWorld?.residents?.revision });
+            if (line && !ent.removed && this.worldEntities.includes(ent)) show(line.lineZh, false);
+            else resume();
+          } }] : []),
+          { label: '继续交谈', onSelect: resume },
+          { label: '告辞', onSelect: () => { if (current()) this._exitDialogue(); } }
+        ]
+      });
+      show(greeting.text, presentation.getStatus().enabled);
       return;
     }
     const actor = this._getSelectedUnit();
@@ -15445,6 +15568,7 @@ class CinderCrownSteamApp {
   }
 
   _exitDialogue() {
+    this.seedSession?.presentation?.endSession();
     if (this.interactiveDialogueUi?._isOpen) {
       this.interactiveDialogueUi.closeDialogue();
     }
@@ -16742,6 +16866,9 @@ class CinderCrownSteamApp {
     if (!active) return;
 
     if (active.faction === 'party') {
+      const battle = this.unifiedWorld?.battle;
+      if (battle?.canDelegateTurn?.(active.id))
+        return battle.runDelegatedTurn(active.id, { turnId: this.combat.getCurrentTurnId?.() });
       this.selectedPartyId = active.id;
       this.renderer3d.focusOn(active.position, { distance: 19.0 });
       this._syncHud();
@@ -16936,6 +17063,8 @@ class CinderCrownSteamApp {
         this.tradeSystem.gold = this.gold;
         this.tradeSystem.onLongRest({
           advanceDays: crossedDays,
+          ...(this.seedSession?.seed.dormant && !this.multiplayerRuntime?.session?.roomId
+            ? { fromDay: this.dayCount - crossedDays, toDay: this.dayCount } : { dormantPressure: false }),
           completedQuestIds: Array.from(Object.keys(this.narrative?.worldFlags || {}))
         });
         this.gold = this.tradeSystem.gold;
@@ -18299,7 +18428,16 @@ class CinderCrownSteamApp {
     for (const [entId, track] of this.activePaths.entries()) {
       if (planning || this.unifiedWorld?.room?.active) break;
       const ent = this.worldEntities.find((e) => e.id === entId);
-      if (!ent || track.index >= track.waypoints.length) {
+      const spatial = this.worldPorts?.spatial;
+      if (!ent || ent.removed || (track.spatialRevision != null && spatial?.revalidatePath &&
+          !spatial.revalidatePath(track, { checkGeometry: false,
+            domainId: ent.unit?.domainId ?? ent.domainId ?? SpatialDomainId.OVERWORLD,
+            floorId: ent.unit?.floorId ?? ent.floorId ?? 0 }).valid)) {
+        this.activePaths.delete(entId);
+        if (ent) ent.animState = 'idle';
+        continue;
+      }
+      if (track.index >= track.waypoints.length) {
         this.activePaths.delete(entId);
         if (ent) ent.animState = 'idle';
         if (track?.onDone) track.onDone();
@@ -30364,18 +30502,21 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     const hero = this.party?.[0] || null;
     runtime.transport
       .connect(relayEndpointUrl)
-      .then(() =>
-        runtime.session.joinRoom(this._coopRoomCode, {
+      .then(() => {
+        if (this.multiplayerRuntime !== runtime) return;
+        return runtime.session.joinRoom(this._coopRoomCode, {
+          ...this.worldBinding?.joinRoomOptions(runtime.session.worldDescriptor),
           role: asHost ? 'host' : 'client',
           displayName: hero?.name || 'Adventurer'
-        })
-      )
+        });
+      })
       .then(() => {
-        if (runtime.state === 'CONNECTED') {
+        if (this.multiplayerRuntime === runtime && runtime.state === 'CONNECTED') {
           this._broadcastLocalV19AppearanceAndFashion();
         }
       })
       .catch((err) => {
+        if (this.multiplayerRuntime !== runtime) return;
         this.applyAuthoritativeCoopNetworkState({
           connectionState: 'FAILED',
           pendingHandshake: false,

@@ -6,7 +6,7 @@
 
 | 任务类型 | 目标 Workflow / 必读规范 | 允许写入范围 | 必跑验收 / 交接 |
 |---|---|---|---|
-| **Turn 20 通用世界与 NPC AI** | [19 二审](#turn-19-review)、[20 入口](#turn-20)、[方案及接口](TURN20_SEED_AND_NPC_AI_PLAN.md) | 只按 [A–U 逐文件授权](engineering/astra_turn20_fleet.json)。宿主隔离 Neon，前波合入再开下一波，U 为单线程 Astra | 先关两项 P0。每席定向回归和双严检，U 查非测试消费者与跨系统回执，宿主统一串行终验 |
+| **Turn 20 通用世界与 NPC AI** | [19 二审](#turn-19-review)、[20 入口](#turn-20)、[20U 终审](#turn-20u)、[方案及接口](TURN20_SEED_AND_NPC_AI_PLAN.md) | 只按 [A–U 逐文件授权](engineering/astra_turn20_fleet.json)。宿主隔离 Neon，前波合入再开下一波，U 为单线程 Astra | 先关两项 P0。每席定向回归和双严检，U 查非测试消费者与跨系统回执，宿主统一串行终验 |
 | **通用世界接线与下一轮引擎扩展** | [Turn 18 框架](UNIVERSAL_WORLD_FRAMEWORK_PLAN.md) §4–5、[18B 复审](#turn-18b)、[Turn 19](TURN19_SEED_PLAN.md)、[19O 复审](#turn-19o) | 按 [18 席位表](engineering/astra_turn18_fleet.json) 或 [19 席位表](engineering/astra_turn19_fleet.json) 的单席精确授权。低额度模式由宿主按 AGENTS.md §2 临时锁定 Neon，Astra 单线程收口 | 每席定向测试和双严检，逐包人工审查实际调用和拒绝路径。宿主串行跑 §5，旧资产另按 Skill 20 签收 |
 | **所有新作、返工与批注二审** | [Skill 20](voxel_v3_skills/20_LOCAL_ASSET_REVIEW.md)、[第三批诊断](TURN17_WORLD_REVIEW.md)、[逐件检查](review_annotations/batch_20261216_03_review.json)、[实建清单](review_annotations/batch_20261216_03_inventory.json) | 作者只写指定新模块、旁单与证据，主控锁计划、集成与签收，独立复验人负责本地 Hydrogen 记录 | 精确 ID、双档实建、用途实测、同场截图、本地 Hydrogen、独立签收全部完成才交用户 |
 | **核心引擎 / 架构重构 / 协议拓展** | [架构审计](PROJECT_ARCHITECTURE_AUDIT.md) · [Astra 会话登记](ASTRA_SESSION_REGISTRY.md) | **仅限 Astra（`01a277a9` 及其直派席位）** 维护核心 `src/**`（除 `src/dev/**`、`src/content/**`） | `eng:health`、`eng:contracts`、`tests/*.test.js`、`build` |
@@ -40,6 +40,64 @@
 本次是规划与二审，基线 `0fa59df`。按[方案 §3–6](TURN20_SEED_AND_NPC_AI_PLAN.md)和[精确派工表](engineering/astra_turn20_fleet.json)执行。五波 Neon 各 4 席，最后一波 Astra 1 席。每波合入点由宿主记录，先核写锁差集和实际 diff，再串行验收。席位未获授权的缺口退原锁，不在主入口兜底。冻结契约、素材包、批注归档、草稿和发布均不在本轮写锁内。
 
 重点验居民从到岗、避雨、目击到交涉、招募和战斗的连续身份，以及四队同伴实际执行的合法动作。以同一组世界输入、回执、库存和存档对照重放。无模型、不同画质、暂停和断线均不能改写权威结果。未经实测保持实验项关闭。既有资产和新批次按原路由独立验收。
+
+<a id="turn-20u"></a>
+
+## Turn 20U 单线程终审
+
+**暂缓 Turn 20 整轮签收。** 以 `3c67e11` 加本席工作树为准。A–T 合入记录来自宿主。U 只确认下列无头集成和代码复核范围。原两项 P0 的故障回放闭环，另发现可绕开主菜单的单菜服务分支，须退原锁。保留[19 二审](#turn-19-review)的历史结论。
+
+U 串行执行[派工表](engineering/astra_turn20_fleet.json)的三条定向命令。20U 新增 11 项，连同 19、18、14 的 22 项共 33/33 通过，0 跳过。规范与文案两条严格检查各扫 4 个文件，均为 0 错误、0 警告。
+
+### 入口与拒绝路径
+
+- 新建和读档先按本地配置预验版本、身份与可选稀疏切片，读取失败不先释放在用会话。同世界重绑保留压力，冷恢复不重复提交，空增量不写 `seedState`。房间按活跃植物配置、版本和摘要锁定，退出或换代撤销资格。无配置不创建 Seed 会话，不请求模型，不挂 CX。
+- 原帧票据只推一次。借用导演的空间证据，路径带版本、域与楼层，家具变化使旧路径失效。近邻延迟读取野外实例，离场解除引用。夜雨摊贩寻遮蔽、守卫拒绝跨层交班、同层换班、同一失窃事件复报、越权报价拒绝、同命令只成交一次均有定向断言。经 JSON 存取和原帧重建，失窃通报 ID 保持，旧报价被拒，买卖双方分别为 1 份、75 铜与 1 份、125 铜。营地真实停战报价在联机时拒付，单机重复选择只扣一次。首句同步展示，下一句只取一次，换房后旧候选失效。24 席单机测试保留人控，只让显式托管的同伴提交一次。争食和跨场景回归复用 19、18、14 套件。各段分别验证，未把它们算成一局实机通关。
+- **19 餐食 P0 回放通过。** 同配方旧汤与热菜并存，宴席扣除后注入厨艺异常，真实背包、菜袋、菜单、生命值与外部奖励保持原状。重试只扣回执中的三道菜，保留热菜实例，再点不重复发奖。制作完成只登记交易目录，禁止再向账本加一份。交易系统的实装入口是 `src/systems/RegionalTradeAndCaravans.js:4081` 的 `attachDomainServices`。原可选调用未命中，实测新增 1 份面粉后英雄仍只有 2 份。改接后烹饪、生产与交易共用英雄背包，实测为 3 份，购买镜像不再加一份。读档有权威切片时，旧市场数量和整金汇总不得覆盖实例与余额。新建时原配置的 19 种食材和 2 种货物占用实际槽位，不把预览库存整包发放，读档不补发。仅旧市场或预览菜袋有货而权威背包无槽的历史权益迁移未验。
+- **19 区域提交 P0 回放通过。** 真实双端会话经内存传输和线协议编解码，在区域提交处拒绝拾取及公开秘密。确认无成功事件、无修订增长、无待发补丁、秘密仍私有。逻辑断线时资格清空，凭原身份重入后两端仍无收益，恢复存储后仅拾取一次。上桌、制作、开店、交易、交任务的完整故障矩阵沿用前波结果，U 未逐条重跑。
+
+### 新增具名导出逐名复核
+
+从 `f43e99f` 起逐文件对照派工表生产路径，按定义模块计 **41/41 有非测试调用，0 悬空**，其中 A–T 40 个，U 1 个。表内位置为调用点，模块名省略扩展名。相同名字的两层挂接分别核算。既有导出改签名不重复计数。被调用只能证明该层有消费者，运行条件与缺口另列。
+
+| 席位与定义模块 | 导出、生产调用点与可观察结果 |
+|---|---|
+| A FishingAndCookingSystem | `createDiningServingBridge` → DiningSessionCoordinator:190，核实已扣的上桌餐份 |
+| C FeaturePlan、WorldCompatibility | `evaluateFeatureGraph` → WorldCompatibility:1439，能力依赖缺口。 `reviewSeed` → CampaignFactory:2450、SeedSession:700，拒绝不支持的版本 |
+| D ActorDisposition | `decisionSelf` → WorldSystemPorts:805、NpcUtilityPlanner:430，读取有效属性与短时记忆 |
+| E RegionActions | `runRegionAction` → HostAuthoritativeSession:658，失败退回领域变更，成功后发布 |
+| F RoomCapabilities | `createRoomAdmission` → HostAuthoritativeSession:295，建立入房资格。 `reviewHandshakeCompatibility` → WorldJoinHandshake:831，拒绝不兼容。 `matchPlantDevScene` → RoomPorts:133，过滤失配阶段 |
+| G LivingNpcActor | `residentRestrictions` → LivingNpcEngine:809，执行前限制居民行为 |
+| H EncounterSkills、RaidCompanionBrain | `isActorIncapacitated` → RaidRuntime:192，排除失能者。 `classifyEncounterSkill` → RaidRuntime:195，识别技能用途。 `resolveAuthorizedSkills` → RaidRuntime:423，筛权限。 `coordinateRaid` → RaidRuntime:432，按席位分工 |
+| J ResidentScene | `ResidentScene` → ResidentInteractions:149，现场索引、交班和移动写入权 |
+| K MonsterTactics | `resolveMonsterSelf` → CampSimulation:740，读取个体状态。 `buildFoodCandidates` → CampSimulation:950，生成可争用食物候选 |
+| L NpcKnowledge、NpcDialoguePresentation | `isSafePublicText` → LocalNpcLlmAdapter:50、NpcDialoguePresentation:572，拒绝越界文本。 `createNpcPresentation` → SeedSession:856，管理首句与可撤销候选 |
+| M CombatChoices、MoveRepertoire | `chooseCombatAction` → LiveEncounter:246、HostRaidEncounter:335，选动作。 `revalidateCombatAction` → LiveEncounter:317、HostRaidEncounter:390，提交前复核。 `resolveSkillReach` → HostRaidEncounter:109，判射程。 `listLegalMoves` → CombatChoices:884，列合法招式 |
+| N DormantRegion | `advancePressure` → RegionalTradeAndCaravans:4344，更新市场压力。 `projectCampPressure` → WildernessStream:761，重入投影饥饿。 `validateDormantRegions` → SeedStateSlice:431，验证稀疏行。 `validateDormantCommit` → SeedSession:927，拒绝过期写入 |
+| O CausalTrace | `createCausalTrace` → SeedSession:877，记录本地已提交事实和后果。 `replayCausalTrace` → replay-world-decisions.mjs:252，回放。 `compareCausalTraces` → 同脚本:327，定位分歧 |
+| P SpatialEvidence | `createSpatialEvidence` → UnifiedOpenWorldDirector:12329、WorldSight:54，生成版本化证据。 `parsePlacementTransform` → PackWorldHydrator:1241，恢复放置变换 |
+| S PrototypeLibrary | `PrototypeLibrary` → ComplexWorld:272，按需准备原型。 `reviewComplexCompatibility` → ComplexWorld:151，阻止未审站点挂载 |
+| T SeedSession、SessionServices | `createSeedSession` → WorldSystemBinding:108,375,378，分离预验与激活。 `attachSeedSession` → WorldSystemBinding:380,655，交换和释放会话 |
+| T SeedStateSlice | `assertSafeSeedState` → SessionServices:99，拒绝访问器。 `createSeedStateSlice` → SessionServices:60，按序装配。 `attachSeedSession` → SessionServices:125 的 attachSeedSessionSlice，消费待恢复数据。 `computeSeedProfileDigest` → SeedSession:726，计算本地摘要。 `validateSeedStateSnapshot` → SeedSession:1194，拒绝跨世界和摘要失配 |
+| U WorldSystemBinding | `validateSeedEntry` → main.js:7308,7519,8094,13414，破坏性换场前拒绝坏档 |
+
+B、I、Q、R 无新增模块导出。B 的 `prepareOperation` 供 I 主机提交使用，I 的 `plantDevelopmentAgreement()` 供 R 的 PlantWorld 读取。Q 的 `listActors` 经 WorldSystemBinding 的 `plants.nearbyActors` 供 R 拨草采样。未以测试、导入语句或名称打印充当生产调用。
+
+### 退回原锁与未验范围
+
+| 级别、席位 | 证据与复验要求 |
+|---|---|
+| P0 A 单菜服务 | `src/systems/FishingAndCookingSystem.js:19375–19404,19490–19504` 无命令号时，合法配方字符串可在空菜袋合成 direct 菜。背包也无匹配槽时，普通菜的扣除失败可落到空的 `removeSpec`。U 菜单已挡空菜，服务仍须在有权威背包时拒绝此分支，并回放直调无收益和已核上桌不二扣。此项来自代码复核。 |
+| P1 I/M/H 主机战术 | `src/network/HostAuthoritativeSession.js:4192–4197` 展开 `src/network/routes/RoomEffects.js:444–449`，只传接触目标与条件规则。会话收到的战术、视线、空间、可行走和有效属性未到主机遭遇。补齐后以真实满编主机动作验开关与人控。 |
+| P1 J/G 居民 | `src/app/SeedQuestRuntimeAdapter.js:154,443` 未把 resolveActorBinding 传入 createSeedRuntime。缺显式身份的任务点无法靠外观推断。 `src/app/ResidentInteractions.js:395–399,979–1004` 与 `src/ai/npc/LivingNpcEngine.js:714–717`、`src/ai/npc/NpcUtilityPlanner.js:388–401` 的执行链未按 seed.residents 全程分流。须补真实任务点映射与关闭时的旧控制等价测试。 |
+| P1 O/G/K/M/Q 决策回放 | `src/ai/npc/LivingNpcEngine.js:680` 按函数引用判定是否填充 policyExtras，U 保留原函数。 `src/ai/npc/NpcUtilityPlanner.js:446`、`src/ai/ecology/CampSimulation.js:952`、`src/ai/ecology/MonsterTactics.js:401,426,492,548`、`src/ai/ecology/families/WildPopulation.js:599,695`、`src/ai/CombatChoices.js:2064` 直接调用选择器。须接入可选观察并比对开关两侧相同决策，当前只确认事实及后果链。 |
+| F/I 与 N 边界 | `src/network/HostAuthoritativeSession.js:2288–2295,2444,2541` 无护照时未发描述符，`src/network/routes/RoomCapabilities.js:893–897` 按旧生成版 1 处理，仅支持 2 的房主拒绝。保留拒绝，核实普通联机入口的身份供应。 `src/systems/RegionalTradeAndCaravans.js:4323–4355` 零跨日仍将旧市场推进至少一天，须与压力零步对照。 |
+
+S 的 22 个 CX 保持不挂。宿主报告 LOD 2 使用 0.4 米，超过 `src/core/VoxelCraftKernel.js:135` 的 0.25 米限制与 0.3 米步高，11 件缺 inspectGrid，lobby/stair 跨档通行不一致，accessible 多通道。U 只验准备失败不挂载、保留休眠记录。宿主另报 `tests/turn19-living-stand.test.js:1057,1211,1424` 仍用旧协商，`tests/turn14-architecture.test.js:199` 保留 LA02 断言。两者待原锁复测。
+
+资产线按宿主报告另查 `src/core/creature_motion/OralSculpt.js:59–63` 下颌穿出和素材反向 loft 调用、`src/core/asset_runtime/SpecialMaterialChannels.js:243` 灯芯别名、同目录 `KineticAndWaterDriver.js:231` 连续旋转、`src/systems/FishingAndCookingSystem.js:21872–21873` 动态餐具导入、`src/content/packs/phase2Wire.js:553–558,602–607,633` 变体名丢失及 `creature_families_core/index.js:137` 所载精英缺 createInstance。U 未改动或重测这些资产。
+
+**未验，交宿主串行执行。** 全库测试、合同/健康/路由、双构建与 19N 产物对照，发行旧档及完整 UI 换档，真实两路线连续游玩、换加载顺序与分合帧全链对账、跨区补快照、双端满编、物理断网和残余租约、真实模型、设备 CPU 分位数、GPU/显存/过绘/回收和稳定 60 FPS，均未签收。无发布或部署。
 
 <a id="turn-19-review"></a>
 
