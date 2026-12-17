@@ -56,6 +56,110 @@ function isNonNegativeInteger(value) {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }
 
+function readOwnCraftProp(obj, key) {
+  if (!isPlainObject(obj)) return { present: false, invalid: false, value: undefined };
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return { present: false, invalid: false, value: undefined };
+  if (!Object.prototype.hasOwnProperty.call(desc, 'value')) {
+    return { present: true, invalid: true, value: undefined };
+  }
+  return { present: true, invalid: false, value: desc.value };
+}
+
+function aggregateItemAmounts(list) {
+  if (!Array.isArray(list)) return null;
+  const totals = new Map();
+  const instances = new Map();
+  for (let i = 0; i < list.length; i += 1) {
+    const raw = list[i];
+    if (!isPlainObject(raw)) return null;
+    const itemIdProp = readOwnCraftProp(raw, 'itemId');
+    const idProp = readOwnCraftProp(raw, 'id');
+    const qtyProp = readOwnCraftProp(raw, 'quantity');
+    const qualityProp = readOwnCraftProp(raw, 'quality');
+    const metaProp = readOwnCraftProp(raw, 'metadata');
+    const instProp = readOwnCraftProp(raw, 'instanceId');
+    if (
+      itemIdProp.invalid ||
+      idProp.invalid ||
+      qtyProp.invalid ||
+      qualityProp.invalid ||
+      metaProp.invalid ||
+      instProp.invalid
+    ) {
+      return null;
+    }
+    const itemId = isNonEmptyString(itemIdProp.value)
+      ? itemIdProp.value.trim()
+      : isNonEmptyString(idProp.value)
+        ? idProp.value.trim()
+        : null;
+    const qty = qtyProp.value;
+    if (!itemId || !Number.isInteger(qty) || qty <= 0) return null;
+    let quality = '';
+    if (isNonEmptyString(qualityProp.value)) {
+      quality = qualityProp.value.trim();
+    } else if (isPlainObject(metaProp.value)) {
+      const mq = readOwnCraftProp(metaProp.value, 'quality');
+      if (mq.invalid) return null;
+      if (isNonEmptyString(mq.value)) quality = mq.value.trim();
+    }
+    const key = JSON.stringify([itemId, quality]);
+    totals.set(key, (totals.get(key) || 0) + qty);
+    if (instProp.present && instProp.value !== undefined) {
+      if (!isNonEmptyString(instProp.value) || qty !== 1 || instances.has(instProp.value)) {
+        return null;
+      }
+      instances.set(instProp.value, { itemId, quality });
+    }
+  }
+  return { totals, instances };
+}
+
+function sameItemAmountAggregates(a, b) {
+  if (!a || !b) return false;
+  if (a.totals.size !== b.totals.size || a.instances.size !== b.instances.size) return false;
+  for (const [key, qty] of a.totals.entries()) {
+    if (b.totals.get(key) !== qty) return false;
+  }
+  for (const [instId, info] of a.instances.entries()) {
+    const other = b.instances.get(instId);
+    if (!other || other.itemId !== info.itemId || other.quality !== info.quality) return false;
+  }
+  return true;
+}
+
+function captureInventoryCountsForAggregate(inventory, actorId, aggregate) {
+  if (!inventory || typeof inventory.getItemCount !== 'function' || !aggregate || aggregate.totals.size === 0) {
+    return null;
+  }
+  const counts = new Map();
+  for (const key of aggregate.totals.keys()) {
+    const [itemId, quality] = JSON.parse(key);
+    const matcher = quality ? { itemId, quality } : itemId;
+    counts.set(key, inventory.getItemCount(actorId, matcher));
+  }
+  return counts;
+}
+
+function inventoryMatchesConsumedAggregate(inventory, actorId, prevCounts, aggregate) {
+  if (!aggregate || aggregate.totals.size === 0) return true;
+  if (!inventory || typeof inventory.getItemCount !== 'function' || !prevCounts) return false;
+  for (const [key, expectedQty] of aggregate.totals.entries()) {
+    const [itemId, quality] = JSON.parse(key);
+    const matcher = quality ? { itemId, quality } : itemId;
+    const after = inventory.getItemCount(actorId, matcher);
+    const before = prevCounts.get(key) ?? 0;
+    if (before - after !== expectedQty) return false;
+  }
+  for (const instId of aggregate.instances.keys()) {
+    if (typeof inventory.getEntryByInstanceId === 'function' && inventory.getEntryByInstanceId(actorId, instId) !== null) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function sanitizeText(raw, fallback = 'Crafting transaction rejected') {
   if (typeof raw !== 'string') return fallback;
   const cleaned = raw.replace(/\s\u00b7|\u00b7\s/g, ' - ').trim();
@@ -483,7 +587,19 @@ export class CraftingStationTransactionService {
       });
     }
 
+    const prevInternalCmdSeq = this._internalCmdSeq;
     const effectiveCmdId = normalizedCmdId || this._nextInternalCommandId(`tx_${domain}`);
+    const prodCmdId = `${effectiveCmdId}:prod`;
+    const prevStationRevision = this._getStationRevision(stationId);
+    const prevProdReceipt =
+      typeof this._production.getReceipt === 'function' ? this._production.getReceipt(prodCmdId) : null;
+    const expectedAggregate = aggregateItemAmounts(consumed);
+    const prevInvRevision =
+      this._inventory && typeof this._inventory.getRevision === 'function' ? this._inventory.getRevision() : null;
+    const prevInvCounts =
+      expectedAggregate && isNonEmptyString(actorId)
+        ? captureInventoryCountsForAggregate(this._inventory, actorId, expectedAggregate)
+        : null;
     const ledgerSavepoint = craftFeeCp > 0 && this._ledger ? this._ledger.createSavepoint() : null;
     let feeResult = null;
 
@@ -504,6 +620,7 @@ export class CraftingStationTransactionService {
 
       if (!feeResult.ok) {
         this._ledger.rollbackToSavepoint(ledgerSavepoint);
+        this._internalCmdSeq = prevInternalCmdSeq;
         return this._makeFailure({
           code: PRODUCTION_ERROR_CODES.MISSING_MATERIALS,
           stationId,
@@ -518,49 +635,148 @@ export class CraftingStationTransactionService {
       }
     }
 
-    const prodResult = this._production.commit(
-      {
-        commandId: `${effectiveCmdId}:prod`,
-        actorId,
-        stationId,
-        domain,
-        recipeId,
-        consumed,
-        produced,
-        tool,
-        toolDurabilityCost,
-        elapsedGameSeconds,
-        expectedStationRevision,
-        craftSucceeded,
-        consumeOnFailure,
-        cancelled,
-        signal,
-        activeSceneId,
-        sessionId: this._sessionId,
-        reason,
-      },
-      { suppressBusPublish: true }
-    );
+    let prodResult;
+    try {
+      prodResult = this._production.commit(
+        {
+          commandId: prodCmdId,
+          actorId,
+          stationId,
+          domain,
+          recipeId,
+          consumed,
+          produced,
+          tool,
+          toolDurabilityCost,
+          elapsedGameSeconds,
+          expectedStationRevision,
+          craftSucceeded,
+          consumeOnFailure,
+          cancelled,
+          signal,
+          activeSceneId,
+          sessionId: this._sessionId,
+          reason,
+        },
+        { suppressBusPublish: true }
+      );
+    } catch (err) {
+      if (ledgerSavepoint && this._ledger) {
+        this._ledger.rollbackToSavepoint(ledgerSavepoint);
+      }
+      this._internalCmdSeq = prevInternalCmdSeq;
+      throw err;
+    }
 
-    if (!prodResult.ok) {
-      // Only keep ledger fee debit if craft explicitly failed WITH consumeOnFailure === true
-      const committedFailure =
-        prodResult.code === PRODUCTION_ERROR_CODES.CRAFT_FAILED && consumeOnFailure === true;
+    const effectiveToolCostApplied = toolDurabilityCost > 0 || tool !== undefined;
+    const currentStationRevision = this._getStationRevision(stationId);
+
+    if (!prodResult || !prodResult.ok) {
+      let committedFailure = false;
+      let isProdReplay = false;
+      const committedReceipt =
+        typeof this._production.getReceipt === 'function' ? this._production.getReceipt(prodCmdId) : null;
+      const normalizedRecipeId = isNonEmptyString(recipeId) ? recipeId.trim() : null;
+      if (
+        prodResult &&
+        prodResult.code === PRODUCTION_ERROR_CODES.CRAFT_FAILED &&
+        craftSucceeded === false &&
+        consumeOnFailure === true &&
+        Array.isArray(prodResult.produced) &&
+        prodResult.produced.length === 0 &&
+        committedReceipt &&
+        committedReceipt.ok === false &&
+        committedReceipt.code === PRODUCTION_ERROR_CODES.CRAFT_FAILED &&
+        committedReceipt.stationId === prodResult.stationId &&
+        (committedReceipt.recipeId ?? null) === normalizedRecipeId &&
+        committedReceipt.stationRevision === prodResult.stationRevision &&
+        Array.isArray(committedReceipt.produced) &&
+        committedReceipt.produced.length === 0 &&
+        prodResult.toolDurabilityDelta === committedReceipt.toolDurabilityDelta &&
+        (effectiveToolCostApplied
+          ? committedReceipt.toolDurabilityDelta < 0
+          : committedReceipt.toolDurabilityDelta === 0)
+      ) {
+        const receiptAgg = aggregateItemAmounts(committedReceipt.consumed);
+        const resultAgg = aggregateItemAmounts(prodResult.consumed);
+        const consumedMatches =
+          sameItemAmountAggregates(receiptAgg, resultAgg) &&
+          sameItemAmountAggregates(receiptAgg, expectedAggregate);
+        if (consumedMatches) {
+          if (prodResult.idempotentReplay === true) {
+            if (prevProdReceipt !== null && committedReceipt === prevProdReceipt) {
+              committedFailure = true;
+              isProdReplay = true;
+            }
+          } else if (
+            prevProdReceipt === null &&
+            currentStationRevision === prevStationRevision + 1 &&
+            prodResult.stationRevision === currentStationRevision
+          ) {
+            const afterInvRevision =
+              this._inventory && typeof this._inventory.getRevision === 'function'
+                ? this._inventory.getRevision()
+                : null;
+            if (expectedAggregate.totals.size > 0) {
+              committedFailure =
+                prevInvRevision !== null &&
+                afterInvRevision > prevInvRevision &&
+                inventoryMatchesConsumedAggregate(this._inventory, actorId, prevInvCounts, expectedAggregate);
+            } else {
+              committedFailure =
+                effectiveToolCostApplied ||
+                prevInvRevision === null ||
+                afterInvRevision === prevInvRevision;
+            }
+          }
+        }
+      }
+
       if (!committedFailure) {
         if (ledgerSavepoint && this._ledger) {
           this._ledger.rollbackToSavepoint(ledgerSavepoint);
         }
+        this._internalCmdSeq = prevInternalCmdSeq;
         return this._makeFailure({
-          code: prodResult.code,
-          stationId: prodResult.stationId,
-          recipeId: prodResult.recipeId,
-          stationRevision: prodResult.stationRevision,
-          reason: prodResult.reason,
+          code: prodResult?.code || PRODUCTION_ERROR_CODES.CRAFT_FAILED,
+          stationId: prodResult?.stationId || stationId,
+          recipeId: prodResult?.recipeId ?? recipeId,
+          stationRevision: currentStationRevision,
+          reason: prodResult?.reason || 'Production transaction rejected',
           extra: {
             feeDebitedCp: 0,
             feeDebitedGp: 0,
           },
         });
+      }
+
+      if (isProdReplay) {
+        const feeWasReplayed = Boolean(feeResult && feeResult.idempotentReplay === true);
+        if (craftFeeCp > 0 && !feeWasReplayed && ledgerSavepoint && this._ledger) {
+          this._ledger.rollbackToSavepoint(ledgerSavepoint);
+        }
+        const effectiveFeeCp = feeWasReplayed ? craftFeeCp : 0;
+        const baseReplayObj = {
+          ok: false,
+          code: prodResult.code,
+          stationId: prodResult.stationId,
+          recipeId: prodResult.recipeId,
+          consumed: prodResult.consumed,
+          produced: [],
+          toolDurabilityDelta: prodResult.toolDurabilityDelta,
+          stationRevision: prodResult.stationRevision,
+          elapsedGameSeconds: prodResult.elapsedGameSeconds,
+          reason: prodResult.reason,
+          events: [],
+          feeDebitedCp: effectiveFeeCp,
+          feeDebitedGp: cpToGp(effectiveFeeCp),
+          ...(normalizedCmdId ? { commandId: normalizedCmdId } : {}),
+          ...extraResultFields,
+        };
+        if (normalizedCmdId) {
+          this._receipts.set(normalizedCmdId, deepFreeze({ ...baseReplayObj, idempotentReplay: false }));
+        }
+        return deepFreeze({ ...baseReplayObj, idempotentReplay: true });
       }
 
       if (typeof onBeforeFreezeConsumedFailure === 'function') {
@@ -596,6 +812,34 @@ export class CraftingStationTransactionService {
         this._receipts.set(normalizedCmdId, failedCommittedObj);
       }
       return failedCommittedObj;
+    }
+
+    if (prodResult.idempotentReplay === true && prevProdReceipt !== null) {
+      const feeWasReplayed = Boolean(feeResult && feeResult.idempotentReplay === true);
+      if (craftFeeCp > 0 && !feeWasReplayed && ledgerSavepoint && this._ledger) {
+        this._ledger.rollbackToSavepoint(ledgerSavepoint);
+      }
+      const effectiveFeeCp = feeWasReplayed ? craftFeeCp : 0;
+      const baseReplaySuccess = {
+        ok: true,
+        stationId: prodResult.stationId,
+        recipeId: prodResult.recipeId,
+        consumed: prodResult.consumed,
+        produced: prodResult.produced,
+        toolDurabilityDelta: prodResult.toolDurabilityDelta,
+        stationRevision: prodResult.stationRevision,
+        elapsedGameSeconds: prodResult.elapsedGameSeconds,
+        events: [],
+        feeDebitedCp: effectiveFeeCp,
+        feeDebitedGp: cpToGp(effectiveFeeCp),
+        ...extraResultFields,
+        ...(prodResult.reason ? { reason: prodResult.reason } : {}),
+        ...(normalizedCmdId ? { commandId: normalizedCmdId } : {}),
+      };
+      if (normalizedCmdId) {
+        this._receipts.set(normalizedCmdId, deepFreeze({ ...baseReplaySuccess, idempotentReplay: false }));
+      }
+      return deepFreeze({ ...baseReplaySuccess, idempotentReplay: true });
     }
 
     const extraAfterCommit =

@@ -120,6 +120,154 @@ function createOperationValidationError(index, result) {
   return err;
 }
 
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function hasOwn(obj, key) {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+function failPrepare(reason, extra) {
+  return Object.freeze(extra ? { ok: false, reason, ...extra } : { ok: false, reason });
+}
+
+function isStrictPlainObject(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function isAsyncOrGeneratorFunction(fn) {
+  if (typeof fn !== 'function') return false;
+  const tag = Object.prototype.toString.call(fn);
+  return (
+    tag === '[object AsyncFunction]' ||
+    tag === '[object GeneratorFunction]' ||
+    tag === '[object AsyncGeneratorFunction]'
+  );
+}
+
+function isSyncFunction(fn) {
+  return typeof fn === 'function' && !isAsyncOrGeneratorFunction(fn);
+}
+
+function hasThenableShape(value) {
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) {
+    return false;
+  }
+  if (value instanceof Promise || Object.prototype.toString.call(value) === '[object Promise]') {
+    return true;
+  }
+  let cursor = value;
+  while (cursor !== null) {
+    const desc = Object.getOwnPropertyDescriptor(cursor, 'then');
+    if (desc) {
+      if (!hasOwn(desc, 'value')) {
+        return true;
+      }
+      return typeof desc.value === 'function';
+    }
+    cursor = Object.getPrototypeOf(cursor);
+  }
+  return false;
+}
+
+function suppressNativePromiseRejection(value) {
+  if (value instanceof Promise) {
+    value.then(
+      () => {},
+      () => {}
+    );
+  }
+}
+
+function readOwnDataProperty(obj, key) {
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) {
+    return { ok: false, found: Boolean(desc) };
+  }
+  return { ok: true, found: true, value: desc.value };
+}
+
+function assertSafePlainRecord(value, label, invalidReason) {
+  if (!isStrictPlainObject(value)) {
+    const err = new TypeError(`${label} must be a plain object`);
+    err.reason = invalidReason;
+    throw err;
+  }
+  const keys = Reflect.ownKeys(value);
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (typeof key !== 'string') {
+      const err = new TypeError(`${label} must not contain symbol keys`);
+      err.reason = invalidReason;
+      throw err;
+    }
+    if (DANGEROUS_KEYS.has(key)) {
+      const err = new TypeError(`${label} must not contain dangerous key "${key}"`);
+      err.reason = 'dangerous_property';
+      throw err;
+    }
+    const desc = Object.getOwnPropertyDescriptor(value, key);
+    if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) {
+      const err = new TypeError(`${label} must contain only own enumerable data properties`);
+      err.reason = invalidReason;
+      throw err;
+    }
+  }
+}
+
+function resolvePrepareFailureReason(error, fallback = 'invalid_region_operation') {
+  if (error && typeof error.reason === 'string' && error.reason.trim().length > 0) {
+    return error.reason.trim();
+  }
+  const msg = String(error?.message || '');
+  if (msg.includes('does not match store worldId')) {
+    return 'cross_world_identity';
+  }
+  if (msg.includes('RegionKey')) {
+    return 'invalid_region_key';
+  }
+  if (msg.includes('timestampMs') || msg.includes('Invalid time value')) {
+    return 'invalid_timestamp';
+  }
+  return fallback;
+}
+
+function inspectCheckpointManager(manager) {
+  if (manager === null || typeof manager !== 'object') {
+    return { ok: false, reason: 'invalid_checkpoint_manager' };
+  }
+  let cursor = manager;
+  while (cursor !== null) {
+    const desc = Object.getOwnPropertyDescriptor(cursor, 'createCheckpoint');
+    if (desc) {
+      if (!hasOwn(desc, 'value')) {
+        return { ok: false, reason: 'invalid_checkpoint_manager' };
+      }
+      if (isAsyncOrGeneratorFunction(desc.value)) {
+        return { ok: false, reason: 'checkpoint_manager_async_unsupported' };
+      }
+      if (!isSyncFunction(desc.value)) {
+        return { ok: false, reason: 'invalid_checkpoint_manager' };
+      }
+      return { ok: true, createCheckpoint: desc.value };
+    }
+    cursor = Object.getPrototypeOf(cursor);
+  }
+  return { ok: false, reason: 'invalid_checkpoint_manager' };
+}
+
+function isValidCheckpointResult(chk, expectedRevision, expectedStateHash) {
+  if (!isStrictPlainObject(chk) || hasThenableShape(chk)) {
+    return false;
+  }
+  const rev = readOwnDataProperty(chk, 'revision');
+  const hash = readOwnDataProperty(chk, 'stateHash');
+  return rev.ok && rev.value === expectedRevision && hash.ok && hash.value === expectedStateHash;
+}
+
 function deepClonePlain(value) {
   if (value === null || typeof value !== 'object') {
     return value;
@@ -228,6 +376,7 @@ export class RegionDeltaStore {
     this._nextFrameSeq = 1;
     this._nextOpSeq = 1;
     this._nextSubSeq = 1;
+    this._busy = false;
   }
 
   get currentWorldRevision() {
@@ -313,6 +462,609 @@ export class RegionDeltaStore {
   }
 
   /**
+   * Validates and stages a single authoritative `RegionOperation` without mutating store state,
+   * checkpoints, sequence counters, or retention history until `commit()` succeeds.
+   */
+  prepareOperation(regionInput, rawOperation, options = {}) {
+    return this.prepareOperations(regionInput, [rawOperation], options);
+  }
+
+  /**
+   * Validates and stages one or more ordered `RegionOperation` records for a single region
+   * partition without mutating any live state until `commit()` succeeds.
+   * `commit()` re-checks the target region's base revision/hash/epoch, creates any required
+   * checkpoint with single-region rollback on failure, returns the cloned `RegionDeltaPatch`
+   * on success, and is idempotent. `cancel()` discards staged state cleanly.
+   *
+   * @param {import('../../contracts/RegionDelta.js').RegionKey | string} regionInput
+   * @param {ReadonlyArray<object>} rawOperations
+   * @param {object} [options]
+   * @param {number} [options.timestampMs]
+   * @param {number} [options.expectedRevision]
+   * @param {string} [options.expectedBaseHash]
+   * @returns {Readonly<{ ok: true, commit: () => import('../../contracts/RegionDelta.js').RegionDeltaPatch | Readonly<{ ok: false, reason: string }>, cancel: () => Readonly<{ ok: boolean, cancelled?: boolean, reason?: string }> }> | Readonly<{ ok: false, reason: string, storage?: string }>}
+   */
+  prepareOperations(regionInput, rawOperations, options = {}) {
+    return this._prepareOperationsInternal(regionInput, rawOperations, options).result;
+  }
+
+  _prepareOperationsInternal(regionInput, rawOperations, options = {}) {
+    if (this._busy) {
+      const err = new Error('RegionDeltaStore does not allow re-entrant writes');
+      err.reason = 'reentrant_region_store_operation';
+      return { ok: false, result: failPrepare('reentrant_region_store_operation'), error: err };
+    }
+
+    let regionKey;
+    let token;
+    let validatedBatch;
+    let nowMs;
+    let nowIso;
+    let existingRegion;
+    let existedAtPrepare;
+    let baseWorldId;
+    let baseEpoch;
+    let baseTerrainHash;
+    let baseSnapshotData;
+    let baseRevision;
+    let baseHash;
+    let baseLastCheckpointRevision;
+    let basePatchCount;
+    let baseTotalLogBytes;
+    let baseFirstPatch;
+    let baseNextOpSeq;
+    let initialBatch;
+    let initialPlan;
+
+    const buildStagedBatch = (startOpSeq) => {
+      let opSeqCursor = startOpSeq;
+      let generatedOpCount = 0;
+      let stagedSnapshotData = baseSnapshotData;
+      let stagedRevision = baseRevision;
+      let stagedStateHash = baseHash;
+      const committedOps = [];
+      const opVisibilityByOpId = new Map();
+      const addedRevisionHashes = [];
+
+      for (let i = 0; i < validatedBatch.length; i += 1) {
+        const validated = validatedBatch[i];
+        const op = validated.operation;
+        const nextRev = stagedRevision + 1;
+
+        let opId;
+        if (op.opId !== undefined) {
+          opId = op.opId;
+        } else {
+          opId = `rop_${computeDeterministicHash128(
+            `cinder:rop:v1|${token}|rev=${nextRev}|seq=${opSeqCursor++}`
+          ).slice(0, 20)}`;
+          generatedOpCount += 1;
+        }
+
+        const rawPayload = deepClonePlain(op.payload);
+        const participantPeerIds = validated.participantPeerIds;
+        const participantPassportIds = validated.participantPassportIds;
+
+        const hasParticipantRestriction = Boolean(
+          op.redactedForNonParticipants === true ||
+            (participantPeerIds !== undefined && participantPeerIds.length > 0) ||
+            (participantPassportIds !== undefined && participantPassportIds.length > 0)
+        );
+
+        if (hasParticipantRestriction) {
+          const commitment = computeOperationPayloadCommitment(rawPayload);
+          opVisibilityByOpId.set(opId, {
+            participantPeerIds:
+              participantPeerIds !== undefined ? new Set(participantPeerIds) : null,
+            participantPassportIds:
+              participantPassportIds !== undefined
+                ? new Set(participantPassportIds)
+                : op.passportId
+                  ? new Set([op.passportId])
+                  : null,
+            privatePayload: rawPayload,
+            commitment,
+          });
+        }
+
+        /** @type {import('../../contracts/RegionDelta.js').RegionOperation} */
+        const canonicalOp = {
+          opId,
+          kind: op.kind,
+          entityId: op.entityId,
+          ...(op.actorId !== undefined ? { actorId: op.actorId } : {}),
+          ...(op.passportId !== undefined ? { passportId: op.passportId } : {}),
+          revision: nextRev,
+          gameSeconds: op.gameSeconds,
+          payload: rawPayload,
+          ...(hasParticipantRestriction ? { redactedForNonParticipants: true } : {}),
+        };
+
+        stagedSnapshotData = applyRegionOperationToSnapshot(stagedSnapshotData, canonicalOp);
+        stagedRevision = nextRev;
+
+        const stepHash = computeRegionStateHash({
+          regionKey,
+          epoch: baseEpoch,
+          revision: nextRev,
+          baseTerrainHash,
+          snapshotData: stagedSnapshotData,
+        });
+        stagedStateHash = stepHash;
+        addedRevisionHashes.push([nextRev, stepHash]);
+        committedOps.push(canonicalOp);
+      }
+
+      /** @type {import('../../contracts/RegionDelta.js').RegionDeltaPatch} */
+      const patch = {
+        worldId: regionKey.worldId,
+        domainId: regionKey.domainId,
+        floorId: regionKey.floorId,
+        regionId: regionKey.regionId,
+        epoch: baseEpoch,
+        baseHash,
+        fromRevision: baseRevision,
+        toRevision: stagedRevision,
+        operations: committedOps,
+        resultHash: stagedStateHash,
+      };
+      patch.encodedBytes = estimateEncodedBytes(patch);
+
+      return {
+        committedOps,
+        addedRevisionHashes,
+        snapshotData: stagedSnapshotData,
+        toRevision: stagedRevision,
+        resultHash: stagedStateHash,
+        patch,
+        patchRecord: {
+          patch,
+          createdAtMs: nowMs,
+          opVisibilityByOpId,
+        },
+        nextOpSeq: opSeqCursor,
+        generatedOpCount,
+      };
+    };
+
+    const buildRetentionPlan = (liveRegion, batch) => {
+      const priorPatches = liveRegion ? liveRegion.patches : [];
+      const priorBytes = liveRegion ? liveRegion.totalLogBytes : 0;
+      const priorLastCheckpointRevision = liveRegion ? liveRegion.lastCheckpointRevision : 0;
+      const combinedPatches = priorPatches.concat([batch.patchRecord]);
+      let remainingBytes = priorBytes + batch.patch.encodedBytes;
+      let startIdx = 0;
+
+      const shouldEvictAt = () => {
+        const remaining = combinedPatches.length - startIdx;
+        if (remaining === 0) return false;
+        if (remaining > this.maxPatchesPerRegion) return true;
+        if (remainingBytes > this.maxLogBytesPerRegion && remaining > 1) return true;
+        if (nowMs - combinedPatches[startIdx].createdAtMs > this.maxLogAgeMsPerRegion) {
+          return true;
+        }
+        return false;
+      };
+
+      while (shouldEvictAt()) {
+        const evicted = combinedPatches[startIdx];
+        remainingBytes = Math.max(0, remainingBytes - (evicted.patch.encodedBytes || 0));
+        startIdx += 1;
+      }
+
+      const evictedAny = startIdx > 0;
+      const remainingPatches = evictedAny ? combinedPatches.slice(startIdx) : combinedPatches;
+      const needsPeriodicCheckpoint =
+        batch.toRevision - priorLastCheckpointRevision >= this.checkpointIntervalRevisions;
+      const newEarliestFromRevision =
+        remainingPatches.length > 0 ? remainingPatches[0].patch.fromRevision : batch.toRevision;
+      const needsEvictionCheckpoint =
+        evictedAny && !needsPeriodicCheckpoint && priorLastCheckpointRevision < newEarliestFromRevision;
+
+      return {
+        remainingPatches,
+        remainingTotalLogBytes: remainingBytes,
+        evictedAny,
+        newEarliestFromRevision,
+        priorLastCheckpointRevision,
+        needsCheckpoint: needsPeriodicCheckpoint || needsEvictionCheckpoint,
+      };
+    };
+
+    this._busy = true;
+    try {
+      if (!Array.isArray(rawOperations) || rawOperations.length === 0) {
+        const err = new TypeError('appendOperations requires a non-empty operations array');
+        err.reason = 'invalid_operations_batch';
+        throw err;
+      }
+      assertSafePlainRecord(options, 'appendOperations options', 'invalid_options');
+
+      if (typeof regionInput !== 'string') {
+        assertSafePlainRecord(regionInput, 'RegionKey', 'invalid_region_key');
+      }
+      regionKey = this._resolveRegionInput(regionInput);
+      token = formatRegionKeyToken(regionKey);
+
+      const hasExplicitTimestamp = options.timestampMs !== undefined;
+      if (hasExplicitTimestamp) {
+        const explicitMs = Number(options.timestampMs);
+        if (!Number.isFinite(explicitMs)) {
+          const err = new TypeError('appendOperations timestampMs must be a finite number');
+          err.reason = 'invalid_timestamp';
+          throw err;
+        }
+        new Date(explicitMs).toISOString();
+      }
+
+      if (
+        options.expectedRevision !== undefined &&
+        (typeof options.expectedRevision !== 'number' ||
+          !Number.isSafeInteger(options.expectedRevision) ||
+          options.expectedRevision < 0)
+      ) {
+        const err = new TypeError('appendOperations expectedRevision must be a non-negative safe integer');
+        err.reason = 'invalid_options';
+        throw err;
+      }
+      if (
+        options.expectedBaseHash !== undefined &&
+        typeof options.expectedBaseHash !== 'string'
+      ) {
+        const err = new TypeError('appendOperations expectedBaseHash must be a string');
+        err.reason = 'invalid_options';
+        throw err;
+      }
+
+      // Pre-validate the entire batch before allocating sequence numbers, creating
+      // a new region partition, or mutating any existing region state.
+      const validationScope = {
+        worldId: this.worldId,
+        regionKey,
+      };
+      validatedBatch = new Array(rawOperations.length);
+      for (let i = 0; i < rawOperations.length; i += 1) {
+        const desc = Object.getOwnPropertyDescriptor(rawOperations, i);
+        if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) {
+          const err = new TypeError(`Operation at index ${i} must be an object`);
+          err.reason = 'invalid_region_operation';
+          throw err;
+        }
+        const checked = validateRegionDeltaOperation(desc.value, validationScope);
+        if (!checked.ok) {
+          throw createOperationValidationError(i, checked);
+        }
+        validatedBatch[i] = checked;
+      }
+
+      nowMs = hasExplicitTimestamp ? Number(options.timestampMs) : Number(this._nowMs());
+      if (!Number.isFinite(nowMs)) {
+        const err = new TypeError('appendOperations timestampMs must be a finite number');
+        err.reason = 'invalid_timestamp';
+        throw err;
+      }
+      nowIso = new Date(nowMs).toISOString();
+
+      baseWorldId = this.worldId;
+      existingRegion = this._regions.get(token) || null;
+      existedAtPrepare = existingRegion !== null;
+      if (existingRegion) {
+        baseEpoch = existingRegion.epoch;
+        baseTerrainHash = existingRegion.baseTerrainHash;
+        baseSnapshotData = existingRegion.snapshotData;
+        baseRevision = existingRegion.revision;
+        baseHash = existingRegion.stateHash;
+        baseLastCheckpointRevision = existingRegion.lastCheckpointRevision;
+        basePatchCount = existingRegion.patches.length;
+        baseTotalLogBytes = existingRegion.totalLogBytes;
+        baseFirstPatch = basePatchCount > 0 ? existingRegion.patches[0] : null;
+      } else {
+        baseEpoch = Math.max(0, Math.floor(Number(options.epoch) || 0));
+        baseTerrainHash = typeof options.baseTerrainHash === 'string' ? options.baseTerrainHash : '';
+        baseSnapshotData = createEmptyRegionSnapshotData(options.initialSnapshotData);
+        baseRevision = 0;
+        baseHash = computeRegionStateHash({
+          regionKey,
+          epoch: baseEpoch,
+          revision: 0,
+          baseTerrainHash,
+          snapshotData: baseSnapshotData,
+        });
+        baseLastCheckpointRevision = 0;
+        basePatchCount = 0;
+        baseTotalLogBytes = 0;
+        baseFirstPatch = null;
+      }
+
+      if (options.expectedRevision !== undefined && options.expectedRevision !== baseRevision) {
+        const err = new RangeError(
+          `Stale expectedRevision ${options.expectedRevision}; current revision is ${baseRevision}`
+        );
+        err.reason = 'stale_base_revision';
+        throw err;
+      }
+      if (options.expectedBaseHash !== undefined && options.expectedBaseHash !== baseHash) {
+        const err = new RangeError('Stale expectedBaseHash for region');
+        err.reason = 'stale_base_revision';
+        throw err;
+      }
+
+      baseNextOpSeq = this._nextOpSeq;
+      initialBatch = buildStagedBatch(baseNextOpSeq);
+      initialPlan = buildRetentionPlan(existingRegion, initialBatch);
+
+      if (initialPlan.needsCheckpoint) {
+        const chkCheck = inspectCheckpointManager(this.checkpointManager);
+        if (!chkCheck.ok) {
+          const err = new TypeError(`Checkpoint manager rejected: ${chkCheck.reason}`);
+          err.reason = chkCheck.reason;
+          throw err;
+        }
+      }
+    } catch (error) {
+      const reason = resolvePrepareFailureReason(error);
+      const extra = error && error.storage !== undefined ? { storage: error.storage } : undefined;
+      return { ok: false, result: failPrepare(reason, extra), error };
+    } finally {
+      this._busy = false;
+    }
+
+    let state = 'staged';
+    let committedPatch = null;
+    let terminalFailure = null;
+    let lastError = null;
+
+    const releaseStaged = () => {
+      validatedBatch = null;
+      existingRegion = null;
+      baseSnapshotData = null;
+      baseFirstPatch = null;
+      initialBatch = null;
+      initialPlan = null;
+    };
+
+    const rejectTerminal = (reason, error) => {
+      state = 'rejected';
+      terminalFailure = failPrepare(reason);
+      lastError = error || Object.assign(new Error(reason), { reason });
+      releaseStaged();
+      return terminalFailure;
+    };
+
+    const matchesPreparedBase = (liveRegion) => {
+      if (existedAtPrepare && !liveRegion) return false;
+      if (!liveRegion) return true;
+      return (
+        liveRegion.revision === baseRevision &&
+        liveRegion.stateHash === baseHash &&
+        liveRegion.epoch === baseEpoch
+      );
+    };
+
+    const commit = () => {
+      if (state === 'committed') {
+        return deepClonePlain(committedPatch);
+      }
+      if (state === 'cancelled') {
+        lastError = Object.assign(new Error('Cannot commit a cancelled prepared operation'), {
+          reason: 'already_cancelled',
+        });
+        return failPrepare('already_cancelled');
+      }
+      if (state === 'rejected') {
+        return terminalFailure;
+      }
+      if (state === 'committing' || this._busy) {
+        lastError = Object.assign(new Error('RegionDeltaStore does not allow re-entrant commits'), {
+          reason: 'reentrant_region_store_operation',
+        });
+        return failPrepare('reentrant_region_store_operation');
+      }
+      if (this.worldId !== baseWorldId) {
+        return rejectTerminal('stale_world_id');
+      }
+      const liveRegion = this._regions.get(token) || null;
+      if (!matchesPreparedBase(liveRegion)) {
+        return rejectTerminal('stale_base_revision');
+      }
+
+      state = 'committing';
+      this._busy = true;
+      let savedCheckpointState = null;
+      const restoreCheckpointSlice = () => {
+        if (!savedCheckpointState) return;
+        const { map, hadList, prevList } = savedCheckpointState;
+        if (hadList) {
+          map.set(token, prevList);
+        } else {
+          map.delete(token);
+        }
+        savedCheckpointState = null;
+      };
+
+      try {
+        const expectedStartOpSeq = this._nextOpSeq;
+        const activeBatch =
+          initialBatch.generatedOpCount === 0 || expectedStartOpSeq === baseNextOpSeq
+            ? initialBatch
+            : buildStagedBatch(expectedStartOpSeq);
+        const livePatchCount = liveRegion ? liveRegion.patches.length : 0;
+        const liveTotalBytes = liveRegion ? liveRegion.totalLogBytes : 0;
+        const liveLastChkRev = liveRegion ? liveRegion.lastCheckpointRevision : 0;
+        const liveFirstPatch = livePatchCount > 0 ? liveRegion.patches[0] : null;
+        const canReusePlan =
+          activeBatch === initialBatch &&
+          livePatchCount === basePatchCount &&
+          liveTotalBytes === baseTotalLogBytes &&
+          liveLastChkRev === baseLastCheckpointRevision &&
+          liveFirstPatch === baseFirstPatch;
+        const activePlan = canReusePlan ? initialPlan : buildRetentionPlan(liveRegion, activeBatch);
+
+        const returnPatch = deepClonePlain(activeBatch.patch);
+        let finalLastCheckpointRevision = activePlan.priorLastCheckpointRevision;
+
+        if (activePlan.needsCheckpoint) {
+          const chkCheck = inspectCheckpointManager(this.checkpointManager);
+          if (!chkCheck.ok) {
+            return rejectTerminal(
+              chkCheck.reason,
+              Object.assign(new TypeError(`Checkpoint manager rejected: ${chkCheck.reason}`), {
+                reason: chkCheck.reason,
+              })
+            );
+          }
+          if (
+            this.checkpointManager instanceof RegionCheckpointManager &&
+            this.checkpointManager._checkpointsByRegion instanceof Map
+          ) {
+            const map = this.checkpointManager._checkpointsByRegion;
+            const hadList = map.has(token);
+            savedCheckpointState = {
+              map,
+              hadList,
+              prevList: hadList ? map.get(token).slice() : null,
+            };
+          }
+          const chk = chkCheck.createCheckpoint.call(this.checkpointManager, {
+            regionKey,
+            epoch: baseEpoch,
+            revision: activeBatch.toRevision,
+            snapshotData: activeBatch.snapshotData,
+            stateHash: activeBatch.resultHash,
+            baseTerrainHash,
+            timestampMs: nowMs,
+          });
+          if (hasThenableShape(chk)) {
+            suppressNativePromiseRejection(chk);
+            restoreCheckpointSlice();
+            return rejectTerminal(
+              'checkpoint_manager_async_unsupported',
+              Object.assign(new TypeError('Checkpoint manager returned a Promise/thenable'), {
+                reason: 'checkpoint_manager_async_unsupported',
+              })
+            );
+          }
+          if (!isValidCheckpointResult(chk, activeBatch.toRevision, activeBatch.resultHash)) {
+            restoreCheckpointSlice();
+            return rejectTerminal(
+              'invalid_checkpoint_result',
+              Object.assign(new TypeError('Checkpoint manager returned an invalid checkpoint'), {
+                reason: 'invalid_checkpoint_result',
+              })
+            );
+          }
+          const liveAfterChk = this._regions.get(token) || null;
+          if (
+            this.worldId !== baseWorldId ||
+            liveAfterChk !== liveRegion ||
+            !matchesPreparedBase(liveAfterChk) ||
+            this._nextOpSeq !== expectedStartOpSeq
+          ) {
+            restoreCheckpointSlice();
+            return rejectTerminal('stale_base_revision');
+          }
+          finalLastCheckpointRevision = chk.revision;
+        }
+
+        const minKeepRev = activePlan.evictedAny
+          ? Math.min(activePlan.newEarliestFromRevision, finalLastCheckpointRevision)
+          : null;
+
+        if (!liveRegion) {
+          const revisionHashHistory = new Map([[0, baseHash]]);
+          for (let i = 0; i < activeBatch.addedRevisionHashes.length; i += 1) {
+            revisionHashHistory.set(
+              activeBatch.addedRevisionHashes[i][0],
+              activeBatch.addedRevisionHashes[i][1]
+            );
+          }
+          if (minKeepRev !== null) {
+            for (const revKey of revisionHashHistory.keys()) {
+              if (revKey < minKeepRev && revKey !== 0) {
+                revisionHashHistory.delete(revKey);
+              }
+            }
+          }
+          this._regions.set(token, {
+            key: regionKey,
+            token,
+            epoch: baseEpoch,
+            revision: activeBatch.toRevision,
+            baseTerrainHash,
+            stateHash: activeBatch.resultHash,
+            lastCheckpointRevision: finalLastCheckpointRevision,
+            updatedAtUtc: nowIso,
+            snapshotData: activeBatch.snapshotData,
+            patches: activePlan.remainingPatches,
+            revisionHashHistory,
+            totalLogBytes: activePlan.remainingTotalLogBytes,
+          });
+        } else {
+          for (let i = 0; i < activeBatch.addedRevisionHashes.length; i += 1) {
+            liveRegion.revisionHashHistory.set(
+              activeBatch.addedRevisionHashes[i][0],
+              activeBatch.addedRevisionHashes[i][1]
+            );
+          }
+          if (minKeepRev !== null) {
+            for (const revKey of liveRegion.revisionHashHistory.keys()) {
+              if (revKey < minKeepRev && revKey !== 0) {
+                liveRegion.revisionHashHistory.delete(revKey);
+              }
+            }
+          }
+          liveRegion.revision = activeBatch.toRevision;
+          liveRegion.stateHash = activeBatch.resultHash;
+          liveRegion.lastCheckpointRevision = finalLastCheckpointRevision;
+          liveRegion.updatedAtUtc = nowIso;
+          liveRegion.snapshotData = activeBatch.snapshotData;
+          liveRegion.patches = activePlan.remainingPatches;
+          liveRegion.totalLogBytes = activePlan.remainingTotalLogBytes;
+        }
+
+        this._worldRevision += activeBatch.committedOps.length;
+        if (activeBatch.generatedOpCount > 0) {
+          this._nextOpSeq = activeBatch.nextOpSeq;
+        }
+        savedCheckpointState = null;
+        committedPatch = returnPatch;
+        state = 'committed';
+        releaseStaged();
+        return deepClonePlain(committedPatch);
+      } catch (error) {
+        restoreCheckpointSlice();
+        return rejectTerminal(resolvePrepareFailureReason(error, 'region_store_commit_error'), error);
+      } finally {
+        this._busy = false;
+        if (state === 'committing') {
+          state = 'rejected';
+        }
+      }
+    };
+
+    const cancel = () => {
+      if (state === 'committed') {
+        return failPrepare('already_committed');
+      }
+      if (state === 'rejected') {
+        return failPrepare('already_rejected');
+      }
+      if (state === 'committing' || this._busy) {
+        return failPrepare('reentrant_region_store_operation');
+      }
+      state = 'cancelled';
+      releaseStaged();
+      return Object.freeze({ ok: true, cancelled: true });
+    };
+
+    return {
+      ok: true,
+      result: Object.freeze({ ok: true, commit, cancel }),
+      getError: () => lastError,
+    };
+  }
+
+  /**
    * Appends a single authoritative `RegionOperation` as an ordered `RegionDeltaPatch`.
    */
   appendOperation(regionInput, rawOperation, options = {}) {
@@ -331,159 +1083,15 @@ export class RegionDeltaStore {
    * @returns {import('../../contracts/RegionDelta.js').RegionDeltaPatch}
    */
   appendOperations(regionInput, rawOperations, options = {}) {
-    if (!Array.isArray(rawOperations) || rawOperations.length === 0) {
-      throw new TypeError('appendOperations requires a non-empty operations array');
+    const prepared = this._prepareOperationsInternal(regionInput, rawOperations, options);
+    if (!prepared.ok) {
+      throw prepared.error;
     }
-    if (!options || typeof options !== 'object' || Array.isArray(options)) {
-      throw new TypeError('appendOperations options must be an object');
+    const outcome = prepared.result.commit();
+    if (!outcome || outcome.ok === false) {
+      throw prepared.getError() || new Error(outcome?.reason || 'region_store_commit_failed');
     }
-
-    const regionKey = this._resolveRegionInput(regionInput);
-    const hasExplicitTimestamp = options.timestampMs !== undefined;
-    if (hasExplicitTimestamp) {
-      const explicitMs = Number(options.timestampMs);
-      if (!Number.isFinite(explicitMs)) {
-        throw new TypeError('appendOperations timestampMs must be a finite number');
-      }
-      new Date(explicitMs).toISOString();
-    }
-
-    // Pre-validate the entire batch before allocating sequence numbers, creating
-    // a new region partition, or mutating any existing region state.
-    const validationScope = {
-      worldId: this.worldId,
-      regionKey,
-    };
-    const validatedBatch = new Array(rawOperations.length);
-    for (let i = 0; i < rawOperations.length; i += 1) {
-      const desc = Object.getOwnPropertyDescriptor(rawOperations, i);
-      if (!desc || !desc.enumerable || !Object.prototype.hasOwnProperty.call(desc, 'value')) {
-        throw new TypeError(`Operation at index ${i} must be an object`);
-      }
-      const checked = validateRegionDeltaOperation(desc.value, validationScope);
-      if (!checked.ok) {
-        throw createOperationValidationError(i, checked);
-      }
-      validatedBatch[i] = checked;
-    }
-
-    const nowMs = hasExplicitTimestamp ? Number(options.timestampMs) : Number(this._nowMs());
-    if (!Number.isFinite(nowMs)) {
-      throw new TypeError('appendOperations timestampMs must be a finite number');
-    }
-    const nowIso = new Date(nowMs).toISOString();
-
-    const region = this.ensureRegion(regionKey, options);
-    const fromRevision = region.revision;
-    const baseHash = region.stateHash;
-
-    const committedOps = [];
-    const opVisibilityByOpId = new Map();
-
-    for (let i = 0; i < validatedBatch.length; i += 1) {
-      const validated = validatedBatch[i];
-      const op = validated.operation;
-      const nextRev = region.revision + 1;
-
-      const opId =
-        op.opId !== undefined
-          ? op.opId
-          : `rop_${computeDeterministicHash128(
-              `cinder:rop:v1|${region.token}|rev=${nextRev}|seq=${this._nextOpSeq++}`
-            ).slice(0, 20)}`;
-
-      const rawPayload = deepClonePlain(op.payload);
-      const participantPeerIds = validated.participantPeerIds;
-      const participantPassportIds = validated.participantPassportIds;
-
-      const hasParticipantRestriction = Boolean(
-        op.redactedForNonParticipants === true ||
-          (participantPeerIds !== undefined && participantPeerIds.length > 0) ||
-          (participantPassportIds !== undefined && participantPassportIds.length > 0)
-      );
-
-      let commitment = null;
-      if (hasParticipantRestriction) {
-        commitment = computeOperationPayloadCommitment(rawPayload);
-        opVisibilityByOpId.set(opId, {
-          participantPeerIds:
-            participantPeerIds !== undefined ? new Set(participantPeerIds) : null,
-          participantPassportIds:
-            participantPassportIds !== undefined
-              ? new Set(participantPassportIds)
-              : op.passportId
-                ? new Set([op.passportId])
-                : null,
-          privatePayload: rawPayload,
-          commitment,
-        });
-      }
-
-      /** @type {import('../../contracts/RegionDelta.js').RegionOperation} */
-      const canonicalOp = {
-        opId,
-        kind: op.kind,
-        entityId: op.entityId,
-        ...(op.actorId !== undefined ? { actorId: op.actorId } : {}),
-        ...(op.passportId !== undefined ? { passportId: op.passportId } : {}),
-        revision: nextRev,
-        gameSeconds: op.gameSeconds,
-        payload: rawPayload,
-        ...(hasParticipantRestriction ? { redactedForNonParticipants: true } : {}),
-      };
-
-      region.snapshotData = applyRegionOperationToSnapshot(region.snapshotData, canonicalOp);
-      region.revision = nextRev;
-      this._worldRevision += 1;
-
-      const stepHash = computeRegionStateHash({
-        regionKey: region.key,
-        epoch: region.epoch,
-        revision: nextRev,
-        baseTerrainHash: region.baseTerrainHash,
-        snapshotData: region.snapshotData,
-      });
-      region.stateHash = stepHash;
-      region.revisionHashHistory.set(nextRev, stepHash);
-
-      committedOps.push(canonicalOp);
-    }
-
-    const toRevision = region.revision;
-    const resultHash = region.stateHash;
-    region.updatedAtUtc = nowIso;
-
-    /** @type {import('../../contracts/RegionDelta.js').RegionDeltaPatch} */
-    const patch = {
-      worldId: region.key.worldId,
-      domainId: region.key.domainId,
-      floorId: region.key.floorId,
-      regionId: region.key.regionId,
-      epoch: region.epoch,
-      baseHash,
-      fromRevision,
-      toRevision,
-      operations: committedOps,
-      resultHash,
-    };
-    patch.encodedBytes = estimateEncodedBytes(patch);
-
-    region.patches.push({
-      patch,
-      createdAtMs: nowMs,
-      opVisibilityByOpId,
-    });
-    region.totalLogBytes += patch.encodedBytes;
-
-    // Periodic compacted checkpoint creation
-    if (toRevision - region.lastCheckpointRevision >= this.checkpointIntervalRevisions) {
-      this.createRegionCheckpoint(region.key, { timestampMs: nowMs });
-    }
-
-    // Dual byte-cap, time-age-cap, and patch-count-cap rolling eviction
-    this._enforceRollingRetention(region, nowMs);
-
-    return deepClonePlain(patch);
+    return outcome;
   }
 
   /**

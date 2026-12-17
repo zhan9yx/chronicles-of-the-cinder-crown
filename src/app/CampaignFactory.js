@@ -110,6 +110,7 @@ import {
   registerDraftWorldContext,
   resolveBirthplace,
 } from '../worldgen/birth/index.js';
+import { reviewSeed } from '../world/generation/WorldCompatibility.js';
 import {
   CAMPAIGN_WORLD_MODES,
   CHARACTER_SOURCE_MODES,
@@ -291,6 +292,147 @@ export function preserveUnifiedHiddenFortune(existingFortune, fallbackMaterial) 
     ...preservedPortable,
     ...luckAxes,
   };
+}
+
+const COMPATIBILITY_OPTION_KEYS = new Set(['supported', 'requirements', 'available']);
+const COMPATIBILITY_DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const OPTIONAL_WORLD_VERSION_KEYS = Object.freeze([
+  'hubTopologyVersion',
+  'locationVersion',
+  'layoutVersion',
+  'plantProfileVersion',
+  'rarityPlanVersion',
+  'protocolVersion',
+  'wireVersion',
+]);
+const OPTIONAL_WORLD_META_KEYS = Object.freeze([
+  'presetId',
+  'rulesetHash',
+  'gameplayManifestHash',
+  'visualManifestHash',
+  'legacySource',
+  'migrationSource',
+  'legacy',
+  'migratedFromLegacy',
+  'schemaVersion',
+  'migratedFromSchemaVersion',
+  'legacySourceVersion',
+]);
+
+function readOwnSafeDataProperty(target, key) {
+  if (!target || typeof target !== 'object') return { ok: true, found: false, value: undefined };
+  const desc = Object.getOwnPropertyDescriptor(target, key);
+  if (!desc) return { ok: true, found: false, value: undefined };
+  if (!Object.prototype.hasOwnProperty.call(desc, 'value')) {
+    return { ok: false, reason: 'accessor_property' };
+  }
+  if (!desc.enumerable) return { ok: false, reason: 'non_enumerable_property' };
+  return { ok: true, found: true, value: desc.value };
+}
+
+function readCompatibilityOptions(options) {
+  if (!options || typeof options !== 'object') return { ok: true, value: {} };
+  const outer = readOwnSafeDataProperty(options, 'compatibility');
+  if (!outer.ok) return outer;
+  if (!outer.found || outer.value === undefined) return { ok: true, value: {} };
+  const raw = outer.value;
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, reason: 'invalid_compatibility_options' };
+  }
+  const proto = Object.getPrototypeOf(raw);
+  if (proto !== Object.prototype && proto !== null) {
+    return { ok: false, reason: 'invalid_compatibility_options' };
+  }
+  const out = {};
+  for (const k of Reflect.ownKeys(raw)) {
+    if (typeof k !== 'string') return { ok: false, reason: 'invalid_field_key' };
+    if (COMPATIBILITY_DANGEROUS_KEYS.has(k)) return { ok: false, reason: 'dangerous_property' };
+    if (!COMPATIBILITY_OPTION_KEYS.has(k)) return { ok: false, reason: 'unknown_field' };
+    const desc = Object.getOwnPropertyDescriptor(raw, k);
+    if (!desc || !Object.prototype.hasOwnProperty.call(desc, 'value')) {
+      return { ok: false, reason: 'accessor_property' };
+    }
+    if (!desc.enumerable) return { ok: false, reason: 'non_enumerable_property' };
+    if (desc.value !== undefined) out[k] = desc.value;
+  }
+  return { ok: true, value: out };
+}
+
+function buildCompatibilityWorldPayload(input, normalizedDraft, officialPreset) {
+  const payload = {
+    seed: normalizedDraft.seed.trim(),
+    worldMode: normalizedDraft.worldMode,
+    worldPresetId: normalizedDraft.worldPresetId.trim(),
+    generatorVersion: normalizedDraft.generatorVersion,
+    rulesetId: normalizedDraft.rulesetId.trim(),
+  };
+  if (normalizedDraft.officialPresetId !== undefined && normalizedDraft.officialPresetId !== null) {
+    payload.officialPresetId = normalizedDraft.officialPresetId;
+  }
+  if (normalizedDraft.rarityPresetId !== undefined && normalizedDraft.rarityPresetId !== null) {
+    payload.rarityPresetId = normalizedDraft.rarityPresetId;
+  }
+  for (const key of OPTIONAL_WORLD_VERSION_KEYS) {
+    const prop = readOwnSafeDataProperty(input, key);
+    if (!prop.ok) return prop;
+    if (prop.found && prop.value !== undefined) {
+      payload[key] = prop.value;
+    }
+  }
+  for (const key of OPTIONAL_WORLD_META_KEYS) {
+    const prop = readOwnSafeDataProperty(input, key);
+    if (!prop.ok) return prop;
+    if (prop.found && prop.value !== undefined && prop.value !== null) {
+      payload[key] = prop.value;
+    }
+  }
+  if (officialPreset) {
+    if (payload.hubTopologyVersion === undefined) {
+      payload.hubTopologyVersion = officialPreset.hubTopologyVersion;
+    }
+    if (payload.rarityPlanVersion === undefined) {
+      payload.rarityPlanVersion = officialPreset.rarityPlanVersion;
+    }
+    if (payload.rulesetHash === undefined) {
+      payload.rulesetHash = officialPreset.rulesetHash;
+    }
+    if (payload.gameplayManifestHash === undefined) {
+      payload.gameplayManifestHash = officialPreset.gameplayManifestHash;
+    }
+  }
+  return { ok: true, value: payload };
+}
+
+function throwCompatibilityError(reason, compatibility = null) {
+  const gaps = Array.isArray(compatibility?.gaps) ? compatibility.gaps : [];
+  const errors =
+    gaps.length > 0
+      ? gaps
+          .filter((g) => g.blocking)
+          .map((g) => ({
+            path: g.path.join('.'),
+            code: 'WORLD_COMPATIBILITY_FAILED',
+            reason: g.reason,
+            module: g.module,
+            dependencyPath: [...g.path],
+            message: `${g.module} failed compatibility review (${g.reason})`,
+          }))
+      : [
+          {
+            path: 'compatibility',
+            code: 'WORLD_COMPATIBILITY_FAILED',
+            reason,
+            message: `Campaign compatibility review failed (${reason})`,
+          },
+        ];
+  const err = new CampaignValidationError(
+    'WORLD_COMPATIBILITY_FAILED',
+    `Campaign compatibility pre-validation failed: ${reason}`,
+    errors
+  );
+  err.reason = reason;
+  err.compatibility = compatibility;
+  throw err;
 }
 
 /**
@@ -2297,6 +2439,23 @@ export const CampaignFactory = Object.freeze({
       );
     }
 
+    const compatOptions = readCompatibilityOptions(options);
+    if (!compatOptions.ok) {
+      throwCompatibilityError(compatOptions.reason);
+    }
+    const compatWorld = buildCompatibilityWorldPayload(input, normalizedDraft, officialPreset);
+    if (!compatWorld.ok) {
+      throwCompatibilityError(compatWorld.reason);
+    }
+    const compatibility = reviewSeed({
+      mode: 'create',
+      world: compatWorld.value,
+      ...compatOptions.value,
+    });
+    if (!compatibility.ok) {
+      throwCompatibilityError(compatibility.reason, compatibility);
+    }
+
     if (resolvedCharacterSourceMode === 'use_existing_passport' && !existingPassport) {
       throw new CampaignValidationError(
         'PASSPORT_LOAD_REQUIRED',
@@ -2661,6 +2820,7 @@ export const CampaignFactory = Object.freeze({
         worldInstance: signedWorldInstance,
         envelope: initialSaveEnvelope,
       },
+      compatibility,
       rosterSyncPromise: null,
     };
 

@@ -20,7 +20,7 @@ import * as THREE from 'three';
 import { parseIdentityId } from '../core/IdentityIds.js';
 import { activeMealTemperature, startMealTemperature } from '../domain/dining/ThermalStatus.js';
 import { isMealId } from '../domain/dining/MealBinding.js';
-import { validServingReceipt } from '../domain/dining/MealEffects.js';
+import { servingFact, validServingReceipt } from '../domain/dining/MealEffects.js';
 import { commitServing, recordServing, servingKey, validServingCommand } from '../domain/dining/ServingTransfer.js';
 import {
   MAT_MATTE,
@@ -16399,6 +16399,125 @@ function isValidCookInstanceId(value, itemId = null, recipeId = null) {
   return !parsed.valid || parsed.kind === 'instance';
 }
 
+const DINING_DEDUCTION_GRANTS = new WeakMap();
+const DINING_BRIDGES_BY_COOKING = new WeakMap();
+const REDEEMED_SERVINGS_BY_COOKING = new WeakMap();
+
+function readOwnMealProperty(obj, key) {
+  if (obj == null || typeof obj !== 'object') {
+    return { present: false, invalid: false, value: undefined };
+  }
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return { present: false, invalid: false, value: undefined };
+  if (!Object.prototype.hasOwnProperty.call(desc, 'value')) {
+    return { present: true, invalid: true, value: undefined };
+  }
+  return { present: true, invalid: false, value: desc.value };
+}
+
+function isDubiousDishRecord(dish) {
+  if (!dish || typeof dish !== 'object') return false;
+  return Boolean(
+    dish.isDubious === true ||
+      dish.recipeId === DUBIOUS_FALLBACK_DISH.id ||
+      dish.category === 'dubious' ||
+      dish.qualityTier === 'DUBIOUS'
+  );
+}
+
+function getRedeemedServingsSet(cookingSystem) {
+  let set = REDEEMED_SERVINGS_BY_COOKING.get(cookingSystem);
+  if (!set) {
+    set = new Set();
+    REDEEMED_SERVINGS_BY_COOKING.set(cookingSystem, set);
+  }
+  return set;
+}
+
+function verifyRemovedDishBatch(specs, remRes) {
+  if (!remRes || remRes.ok !== true) return false;
+  if (!Array.isArray(remRes.removedEntries)) return true;
+  const removed = remRes.removedEntries;
+  const removedByInstance = new Map();
+  const removedUninstanced = new Map();
+  let totalRemovedQty = 0;
+  for (let i = 0; i < removed.length; i += 1) {
+    const entry = removed[i];
+    if (!entry || typeof entry !== 'object') return false;
+    const itemId = entry.id ?? entry.itemId;
+    const qty = entry.quantity;
+    if (!isMealId(itemId) || !Number.isInteger(qty) || qty <= 0) return false;
+    totalRemovedQty += qty;
+    if (entry.instanceId !== undefined) {
+      if (!isMealId(entry.instanceId) || qty !== 1 || removedByInstance.has(entry.instanceId)) {
+        return false;
+      }
+      removedByInstance.set(entry.instanceId, itemId);
+    } else {
+      removedUninstanced.set(itemId, (removedUninstanced.get(itemId) || 0) + qty);
+    }
+  }
+  let expectedTotalQty = 0;
+  const expectedUninstanced = new Map();
+  for (let i = 0; i < specs.length; i += 1) {
+    const spec = specs[i];
+    expectedTotalQty += spec.quantity;
+    if (spec.instanceId !== undefined) {
+      if (removedByInstance.get(spec.instanceId) !== spec.itemId) return false;
+      removedByInstance.delete(spec.instanceId);
+    } else {
+      expectedUninstanced.set(spec.itemId, (expectedUninstanced.get(spec.itemId) || 0) + spec.quantity);
+    }
+  }
+  if (removedByInstance.size !== 0 || totalRemovedQty !== expectedTotalQty) return false;
+  if (removedUninstanced.size !== expectedUninstanced.size) return false;
+  for (const [itemId, qty] of expectedUninstanced.entries()) {
+    if (removedUninstanced.get(itemId) !== qty) return false;
+  }
+  return true;
+}
+
+function publishDeferredInventoryEvents(bus, events) {
+  if (!bus || bus.disposed || typeof bus.publish !== 'function' || !Array.isArray(events) || events.length === 0) {
+    return false;
+  }
+  let failed = false;
+  for (let i = 0; i < events.length; i += 1) {
+    try {
+      bus.publish(events[i]);
+    } catch {
+      failed = true;
+    }
+  }
+  return failed;
+}
+
+function matchesExpectedDishItemId(entryItemId, dish) {
+  if (!isMealId(entryItemId)) return false;
+  if (isMealId(dish?.itemId)) return entryItemId === dish.itemId;
+  if (isMealId(dish?.recipeId)) {
+    return entryItemId === `dish_${dish.recipeId}` || entryItemId === dish.recipeId;
+  }
+  return true;
+}
+
+function grantMatchesDish(grant, dish, normalizedRecipeId = null) {
+  if (!grant || !dish) return false;
+  if (grant.source === 'tavern_purchase') {
+    const expected = grant.recipeId;
+    if (!expected) return false;
+    return dish.recipeId === expected || normalizedRecipeId === expected;
+  }
+  if (grant.dishUid && dish.uid !== grant.dishUid && dish.instanceId !== grant.dishUid) {
+    return false;
+  }
+  const actualInst = dish.instanceId !== undefined ? dish.instanceId : null;
+  if (grant.instanceId !== actualInst) return false;
+  if (grant.recipeId && dish.recipeId !== grant.recipeId) return false;
+  if (grant.itemId && dish.itemId && dish.itemId !== grant.itemId) return false;
+  return true;
+}
+
 function readExplicitCookInstanceId(cookContext) {
   if (cookContext == null || typeof cookContext !== 'object') {
     return { present: false, invalid: false, value: undefined };
@@ -16510,6 +16629,7 @@ export class CookingSystemV10 {
     this._inventoryService = null;
     this._productionService = null;
     this._economyLedger = null;
+    this._eventBus = options.eventBus ?? null;
     this._actorId =
       typeof options.actorId === 'string' && options.actorId.trim()
         ? options.actorId.trim()
@@ -16581,6 +16701,9 @@ export class CookingSystemV10 {
     }
     if (services.economyLedger !== undefined) {
       this._economyLedger = services.economyLedger || null;
+    }
+    if (services.eventBus !== undefined) {
+      this._eventBus = services.eventBus || null;
     }
     if (services.onFact !== undefined) {
       this._onFact = typeof services.onFact === 'function' ? services.onFact : null;
@@ -16957,7 +17080,10 @@ export class CookingSystemV10 {
     this._onDishCookedCallbacks.length = 0;
     this._onFact = null;
     this._factContext = null;
+    this._eventBus = null;
     this._consumptionReceipts.clear();
+    REDEEMED_SERVINGS_BY_COOKING.delete(this);
+    DINING_BRIDGES_BY_COOKING.delete(this);
   }
 
   preprocessMonsterIngredient(ingredientId, prepContext = {}) {
@@ -18366,47 +18492,273 @@ export class CookingSystemV10 {
     return payload;
   }
 
-  _resolveDishSlotForBanquet(uidOrDishOrRecipeId, usedIndices) {
-    if (!uidOrDishOrRecipeId) return null;
-    if (typeof uidOrDishOrRecipeId === 'object' && uidOrDishOrRecipeId.recipeId) {
-      const idx = this.cookedDishes.findIndex(
-        (d, i) => !usedIndices.has(i) && d.uid === uidOrDishOrRecipeId.uid
-      );
-      if (idx >= 0) usedIndices.add(idx);
-      return uidOrDishOrRecipeId;
+  _getPublishEventBus() {
+    return this._eventBus || this._inventoryService?._eventBus || null;
+  }
+
+  _checkDiningDishOwnership(dish) {
+    if (!dish || typeof dish !== 'object') return null;
+    const ids = [];
+    if (isMealId(dish.uid)) ids.push(dish.uid);
+    if (isMealId(dish.instanceId) && !ids.includes(dish.instanceId)) ids.push(dish.instanceId);
+    const bridges = DINING_BRIDGES_BY_COOKING.get(this);
+    if (bridges && bridges.size > 0) {
+      for (const bridge of bridges) {
+        for (const id of ids) {
+          if (bridge.isDishServed?.(id) === true) return 'dish_already_served';
+          if (bridge.requiresPortionCommand?.(id) === true) return 'portion_command_required';
+        }
+      }
     }
-    const key = String(uidOrDishOrRecipeId);
-    const idx = this.cookedDishes.findIndex(
-      (d, i) => !usedIndices.has(i) && (d.uid === key || d.recipeId === key)
-    );
-    if (idx >= 0) {
+    if (isMealId(dish.instanceId)) {
+      for (const row of this._consumptionReceipts.values()) {
+        if (row?.receipt?.dishUid === dish.instanceId) {
+          return 'dish_already_served';
+        }
+      }
+    }
+    return null;
+  }
+
+  _readPartyContextMeta(partyContext) {
+    if (partyContext == null) {
+      return { ok: true, ctx: {}, actorId: this._actorId, hasCommandId: false, commandId: null, alreadyConsumed: false };
+    }
+    if (typeof partyContext !== 'object' || Array.isArray(partyContext)) {
+      return { ok: false, reason: 'invalid_command' };
+    }
+    const actorProp = readOwnMealProperty(partyContext, 'actorId');
+    const cmdProp = readOwnMealProperty(partyContext, 'commandId');
+    const consumedProp = readOwnMealProperty(partyContext, 'alreadyConsumedFromInventory');
+    const receiptProp = readOwnMealProperty(partyContext, 'servingReceipt');
+    const receiptsProp = readOwnMealProperty(partyContext, 'servingReceipts');
+    const rawReceiptProp = readOwnMealProperty(partyContext, 'receipt');
+    const rawReceiptsProp = readOwnMealProperty(partyContext, 'receipts');
+    const suppressProp = readOwnMealProperty(partyContext, 'suppressServingReceipt');
+    const servedTempProp = readOwnMealProperty(partyContext, 'servedTemperature');
+    if (
+      actorProp.invalid ||
+      cmdProp.invalid ||
+      consumedProp.invalid ||
+      receiptProp.invalid ||
+      receiptsProp.invalid ||
+      rawReceiptProp.invalid ||
+      rawReceiptsProp.invalid ||
+      suppressProp.invalid ||
+      servedTempProp.invalid
+    ) {
+      return { ok: false, reason: 'invalid_command' };
+    }
+    const actorId = isMealId(actorProp.value) ? actorProp.value : this._actorId;
+    const hasCommandId = cmdProp.present && cmdProp.value !== undefined;
+    if (hasCommandId && !isMealId(cmdProp.value)) {
+      return { ok: false, reason: 'invalid_command' };
+    }
+    return {
+      ok: true,
+      ctx: partyContext,
+      actorId,
+      hasCommandId,
+      commandId: hasCommandId ? cmdProp.value : null,
+      alreadyConsumed: Boolean(consumedProp.value),
+      suppressReceipt: Boolean(suppressProp.value),
+      hasServedTemperature: servedTempProp.present,
+      servedTemperature: servedTempProp.value,
+    };
+  }
+
+  _resolveDishRemovalSpec(actorId, dish, reservedUninstanced = null) {
+    if (!dish || typeof dish !== 'object') {
+      return { ok: false, reason: 'dish_not_found', hasMatchingSlot: false };
+    }
+    if (dish.instanceId !== undefined) {
+      if (!isMealId(dish.instanceId)) {
+        return { ok: false, reason: 'invalid_dish_source', hasMatchingSlot: false };
+      }
+      const instEntry = this._inventoryService.getEntryByInstanceId?.(actorId, dish.instanceId);
+      if (!instEntry || !matchesExpectedDishItemId(instEntry.id, dish)) {
+        return { ok: false, reason: 'dish_not_found', hasMatchingSlot: false };
+      }
+      return {
+        ok: true,
+        spec: { itemId: instEntry.id, instanceId: dish.instanceId, quantity: 1 },
+        hasMatchingSlot: true,
+      };
+    }
+    const candDishIds = [
+      ...new Set([dish.itemId, dish.recipeId ? `dish_${dish.recipeId}` : null, dish.recipeId].filter(isMealId)),
+    ];
+    let hasMatchingSlot = false;
+    for (const cid of candDishIds) {
+      const needed = reservedUninstanced ? (reservedUninstanced.get(cid) || 0) + 1 : 1;
+      if (this._inventoryService.hasItem(actorId, { itemId: cid, uninstancedOnly: true }, needed)) {
+        if (reservedUninstanced) {
+          reservedUninstanced.set(cid, needed);
+        }
+        return {
+          ok: true,
+          spec: { itemId: cid, quantity: 1, uninstancedOnly: true },
+          hasMatchingSlot: true,
+        };
+      }
+      if (!hasMatchingSlot && this._inventoryService.hasItem(actorId, cid, 1)) {
+        hasMatchingSlot = true;
+      }
+    }
+    return { ok: false, reason: 'dish_not_found', hasMatchingSlot };
+  }
+
+  _resolveDishSlotForBanquet(uidOrDishOrRecipeId, usedIndices, seqState) {
+    if (!uidOrDishOrRecipeId) return { ok: false, reason: 'dish_not_found' };
+    if (typeof uidOrDishOrRecipeId === 'object') {
+      if (Array.isArray(uidOrDishOrRecipeId)) return { ok: false, reason: 'dish_not_found' };
+      const uidProp = readOwnMealProperty(uidOrDishOrRecipeId, 'uid');
+      const instProp = readOwnMealProperty(uidOrDishOrRecipeId, 'instanceId');
+      const itemProp = readOwnMealProperty(uidOrDishOrRecipeId, 'itemId');
+      const recProp = readOwnMealProperty(uidOrDishOrRecipeId, 'recipeId');
+      const dubProp = readOwnMealProperty(uidOrDishOrRecipeId, 'isDubious');
+      if (uidProp.invalid || instProp.invalid || itemProp.invalid || recProp.invalid || dubProp.invalid) {
+        return { ok: false, reason: 'invalid_command' };
+      }
+      const reqUid = uidProp.present && uidProp.value !== undefined ? uidProp.value : null;
+      const reqInst = instProp.present && instProp.value !== undefined ? instProp.value : null;
+      const reqItem = itemProp.present && itemProp.value !== undefined ? itemProp.value : null;
+      const reqRec = recProp.present && recProp.value !== undefined ? recProp.value : null;
+      if (
+        (reqUid !== null && !isMealId(reqUid)) ||
+        (reqInst !== null && !isMealId(reqInst)) ||
+        (reqItem !== null && !isMealId(reqItem)) ||
+        (reqRec !== null && !isMealId(reqRec))
+      ) {
+        return { ok: false, reason: 'invalid_command' };
+      }
+      const verifyMatch = (d) => {
+        if (reqInst !== null && d.instanceId !== reqInst) return false;
+        if (reqItem !== null) {
+          if (d.itemId) {
+            if (d.itemId !== reqItem) return false;
+          } else if (d.recipeId && reqItem !== `dish_${d.recipeId}` && reqItem !== d.recipeId) {
+            return false;
+          }
+        }
+        if (reqRec !== null && d.recipeId !== reqRec) return false;
+        if (dubProp.present && dubProp.value !== undefined && Boolean(dubProp.value) !== isDubiousDishRecord(d)) {
+          return false;
+        }
+        return true;
+      };
+      if (reqUid !== null) {
+        const hits = [];
+        for (let i = 0; i < this.cookedDishes.length; i += 1) {
+          if (this.cookedDishes[i]?.uid === reqUid) hits.push(i);
+        }
+        if (hits.length > 1) return { ok: false, reason: 'ambiguous_dish' };
+        if (hits.length === 1) {
+          const idx = hits[0];
+          if (usedIndices.has(idx)) return { ok: false, reason: 'duplicate_dish_instance' };
+          const pouchDish = this.cookedDishes[idx];
+          if (!verifyMatch(pouchDish)) return { ok: false, reason: 'dish_mismatch' };
+          usedIndices.add(idx);
+          return { ok: true, dish: pouchDish, pouchIndex: idx, fromPouch: true };
+        }
+        if (this._inventoryService) return { ok: false, reason: 'dish_not_found' };
+        if (reqRec) {
+          return { ok: true, dish: uidOrDishOrRecipeId, pouchIndex: -1, fromPouch: false };
+        }
+        return { ok: false, reason: 'dish_not_found' };
+      }
+      if (reqInst !== null) {
+        const hits = [];
+        for (let i = 0; i < this.cookedDishes.length; i += 1) {
+          if (this.cookedDishes[i]?.instanceId === reqInst) hits.push(i);
+        }
+        if (hits.length > 1) return { ok: false, reason: 'ambiguous_dish' };
+        if (hits.length === 1) {
+          const idx = hits[0];
+          if (usedIndices.has(idx)) return { ok: false, reason: 'duplicate_dish_instance' };
+          const pouchDish = this.cookedDishes[idx];
+          if (!verifyMatch(pouchDish)) return { ok: false, reason: 'dish_mismatch' };
+          usedIndices.add(idx);
+          return { ok: true, dish: pouchDish, pouchIndex: idx, fromPouch: true };
+        }
+        return { ok: false, reason: 'dish_not_found' };
+      }
+      if (reqItem !== null || reqRec !== null) {
+        const idx = this.cookedDishes.findIndex(
+          (d, i) => !usedIndices.has(i) && d && d.instanceId === undefined && verifyMatch(d)
+        );
+        if (idx >= 0) {
+          usedIndices.add(idx);
+          return { ok: true, dish: this.cookedDishes[idx], pouchIndex: idx, fromPouch: true };
+        }
+        if (this._inventoryService) return { ok: false, reason: 'dish_not_found' };
+        if (reqRec) {
+          return { ok: true, dish: uidOrDishOrRecipeId, pouchIndex: -1, fromPouch: false };
+        }
+      }
+      return { ok: false, reason: 'dish_not_found' };
+    }
+    if (typeof uidOrDishOrRecipeId !== 'string' || !isMealId(uidOrDishOrRecipeId)) {
+      return { ok: false, reason: 'dish_not_found' };
+    }
+    const key = uidOrDishOrRecipeId;
+    const exactHits = [];
+    for (let i = 0; i < this.cookedDishes.length; i += 1) {
+      const d = this.cookedDishes[i];
+      if (d && (d.uid === key || (d.instanceId && d.instanceId === key))) {
+        exactHits.push(i);
+      }
+    }
+    if (exactHits.length > 1) return { ok: false, reason: 'ambiguous_dish' };
+    if (exactHits.length === 1) {
+      const idx = exactHits[0];
+      if (usedIndices.has(idx)) return { ok: false, reason: 'duplicate_dish_instance' };
       usedIndices.add(idx);
-      return this.cookedDishes[idx];
+      return { ok: true, dish: this.cookedDishes[idx], pouchIndex: idx, fromPouch: true };
+    }
+    const uninstancedIdx = this.cookedDishes.findIndex(
+      (d, i) =>
+        !usedIndices.has(i) &&
+        d &&
+        d.instanceId === undefined &&
+        (d.recipeId === key || d.itemId === key)
+    );
+    if (uninstancedIdx >= 0) {
+      usedIndices.add(uninstancedIdx);
+      return { ok: true, dish: this.cookedDishes[uninstancedIdx], pouchIndex: uninstancedIdx, fromPouch: true };
     }
     if (RECIPES_BY_ID[key]) {
       const rec = RECIPES_BY_ID[key];
+      const syntheticUid = `banquet_direct_${seqState.nextSeq}`;
+      seqState.nextSeq += 1;
       return {
-        uid: `banquet_direct_${this._dishSeq++}`,
-        recipeId: rec.id,
-        name: rec.name,
-        displayName: rec.name,
-        category: rec.category,
-        cookingTechnique: rec.cookingTechnique || 'hearth_stew',
-        banquetCourse: rec.banquetCourse || 'main_course',
-        banquetCourseLabelZh: rec.banquetCourseLabelZh || '主菜',
-        tier: rec.tier,
-        isDubious: false,
-        isGreatSuccess: false,
-        starRating: 2,
-        qualityTier: 'STANDARD',
-        untilLongRest: rec.untilLongRest,
-        longRestCharges: 1,
-        durationBattles: rec.durationBattles,
-        buffEffects: JSON.parse(JSON.stringify(rec.buffEffects)),
-        buffSummaryZh: rec.buffSummaryZh,
+        ok: true,
+        pouchIndex: -1,
+        fromPouch: false,
+        dish: {
+          uid: syntheticUid,
+          recipeId: rec.id,
+          itemId: `dish_${rec.id}`,
+          name: rec.name,
+          displayName: rec.name,
+          category: rec.category,
+          cookingTechnique: rec.cookingTechnique || 'hearth_stew',
+          banquetCourse: rec.banquetCourse || 'main_course',
+          banquetCourseLabelZh: rec.banquetCourseLabelZh || '主菜',
+          tier: rec.tier,
+          isDubious: false,
+          isGreatSuccess: false,
+          starRating: 2,
+          qualityTier: 'STANDARD',
+          untilLongRest: rec.untilLongRest,
+          longRestCharges: 1,
+          durationBattles: rec.durationBattles,
+          buffEffects: JSON.parse(JSON.stringify(rec.buffEffects)),
+          buffSummaryZh: rec.buffSummaryZh,
+        },
       };
     }
-    return null;
+    return { ok: false, reason: 'dish_not_found' };
   }
 
   /**
@@ -18418,9 +18770,32 @@ export class CookingSystemV10 {
    * - Unlocks the highest-tier Perfect Ending of the South-Quay Guild Hearth Diplomacy Encounter!
    */
   assembleThreeCourseBanquet(
-    { appetizerUid, mainCourseUid, dessertUid } = {},
+    selection = {},
     partyContext = {}
   ) {
+    const meta = this._readPartyContextMeta(partyContext);
+    if (!meta.ok) {
+      return { ok: false, reason: meta.reason, messageZh: '无效的宴席命令参数。' };
+    }
+    if (meta.alreadyConsumed) {
+      return { ok: false, reason: 'unverified_deduction', messageZh: '无法验证该宴席料理的已扣库存来路。' };
+    }
+    if (!selection || typeof selection !== 'object' || Array.isArray(selection)) {
+      return {
+        ok: false,
+        reason: 'missing_course_dish',
+        messageZh: '摆设三道式全席盛宴需集齐【前菜/汤品】【主菜】【烘焙甜点】三道料理！',
+      };
+    }
+    const appProp = readOwnMealProperty(selection, 'appetizerUid');
+    const mainProp = readOwnMealProperty(selection, 'mainCourseUid');
+    const desProp = readOwnMealProperty(selection, 'dessertUid');
+    if (appProp.invalid || mainProp.invalid || desProp.invalid) {
+      return { ok: false, reason: 'invalid_command', messageZh: '无效的宴席料理标识。' };
+    }
+    const appetizerUid = appProp.value;
+    const mainCourseUid = mainProp.value;
+    const dessertUid = desProp.value;
     if (!appetizerUid || !mainCourseUid || !dessertUid) {
       return {
         ok: false,
@@ -18430,22 +18805,41 @@ export class CookingSystemV10 {
     }
 
     const usedIndices = new Set();
-    const appetizer = this._resolveDishSlotForBanquet(appetizerUid, usedIndices);
-    const mainCourse = this._resolveDishSlotForBanquet(mainCourseUid, usedIndices);
-    const dessert = this._resolveDishSlotForBanquet(dessertUid, usedIndices);
-
-    if (!appetizer || !mainCourse || !dessert) {
+    const seqState = { nextSeq: this._dishSeq };
+    const appSlot = this._resolveDishSlotForBanquet(appetizerUid, usedIndices, seqState);
+    if (!appSlot.ok) {
       return {
         ok: false,
-        reason: 'dish_not_found',
+        reason: appSlot.reason,
+        messageZh: '所选三道式宴席中有料理不在餐盒或食谱记录中。',
+      };
+    }
+    const mainSlot = this._resolveDishSlotForBanquet(mainCourseUid, usedIndices, seqState);
+    if (!mainSlot.ok) {
+      return {
+        ok: false,
+        reason: mainSlot.reason,
+        messageZh: '所选三道式宴席中有料理不在餐盒或食谱记录中。',
+      };
+    }
+    const desSlot = this._resolveDishSlotForBanquet(dessertUid, usedIndices, seqState);
+    if (!desSlot.ok) {
+      return {
+        ok: false,
+        reason: desSlot.reason,
         messageZh: '所选三道式宴席中有料理不在餐盒或食谱记录中。',
       };
     }
 
+    const appetizer = appSlot.dish;
+    const mainCourse = mainSlot.dish;
+    const dessert = desSlot.dish;
+    const slots = [appSlot, mainSlot, desSlot];
+    const courses = [appetizer, mainCourse, dessert];
+
     if (
-      appetizer.uid === mainCourse.uid ||
-      appetizer.uid === dessert.uid ||
-      mainCourse.uid === dessert.uid
+      (appetizer.uid && (appetizer.uid === mainCourse.uid || appetizer.uid === dessert.uid)) ||
+      (mainCourse.uid && mainCourse.uid === dessert.uid)
     ) {
       return {
         ok: false,
@@ -18453,8 +18847,24 @@ export class CookingSystemV10 {
         messageZh: '同一份料理不能重复摆入多个宴席席位！',
       };
     }
+    const seenInstances = new Set();
+    for (const dish of courses) {
+      if (dish.instanceId !== undefined) {
+        if (!isMealId(dish.instanceId)) {
+          return { ok: false, reason: 'invalid_dish_source', messageZh: '所选宴席料理实例标识无效。' };
+        }
+        if (seenInstances.has(dish.instanceId)) {
+          return {
+            ok: false,
+            reason: 'duplicate_dish_instance',
+            messageZh: '同一份料理不能重复摆入多个宴席席位！',
+          };
+        }
+        seenInstances.add(dish.instanceId);
+      }
+    }
 
-    if (appetizer.isDubious || mainCourse.isDubious || dessert.isDubious) {
+    if (courses.some((d) => isDubiousDishRecord(d))) {
       return {
         ok: false,
         reason: 'dubious_dish_in_banquet',
@@ -18486,322 +18896,435 @@ export class CookingSystemV10 {
       };
     }
 
-    // Remove the consumed cooked dishes from cookedDishes pouch (descending index order)
-    const sortedRemove = Array.from(usedIndices).sort((a, b) => b - a);
-    for (const idx of sortedRemove) {
-      this.cookedDishes.splice(idx, 1);
+    // Verify ownership/provenance and prepare removal specs in original pouch order.
+    const slotsInPouchOrder = slots
+      .slice()
+      .sort(
+        (a, b) =>
+          (a.pouchIndex >= 0 ? a.pouchIndex : Number.MAX_SAFE_INTEGER) -
+          (b.pouchIndex >= 0 ? b.pouchIndex : Number.MAX_SAFE_INTEGER)
+      );
+    for (const slot of slotsInPouchOrder) {
+      const ownershipIssue = this._checkDiningDishOwnership(slot.dish);
+      if (ownershipIssue) {
+        return {
+          ok: false,
+          reason: ownershipIssue,
+          messageZh: '所选宴席料理已上桌或需通过分餐命令享用。',
+        };
+      }
     }
 
-    const courses = [appetizer, mainCourse, dessert];
+    const actorId = meta.actorId;
+    const removeBatch = [];
+    if (this._inventoryService) {
+      const reservedUninstanced = new Map();
+      for (const slot of slotsInPouchOrder) {
+        const specRes = this._resolveDishRemovalSpec(actorId, slot.dish, reservedUninstanced);
+        if (!specRes.ok) {
+          return {
+            ok: false,
+            reason: specRes.reason,
+            messageZh: '背包中缺少所选宴席料理，无法开席。',
+          };
+        }
+        removeBatch.push(specRes.spec);
+      }
+    }
 
-    // Fuse core attribute buffs from all 3 dishes!
-    const fused = {
-      tempHp: 0,
-      acBonus: 0,
-      allAttackBonus: 0,
-      rangedAttackBonus: 0,
-      spellAttackBonus: 0,
-      spellSaveDcBonus: 0,
-      meleeDamageFlatAvg: 0,
-      weaponDamageFlat: 0,
-      poiseBreakPct: 0,
-      critChancePct: 0,
-      critBonusFlatDamage: 0,
-      darkvisionMeters: 0,
-      moveSpeedMeters: 0,
-      initiativeBonus: 0,
-      allAbilityCheckBonus: 0,
-      allSaveBonus: 0,
-      partyLinkCritPct: 0,
-      postCombatRegenHp: 0,
-      instantHealHp: 0,
-      restoreSpellSlotLevel: 0,
-      restoreSpellSlotCount: 0,
-      concentrationAdvantage: false,
-      frightenedSaveAdvantage: false,
-      saveBonuses: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
-      skillBonuses: {},
-      abilityCheckBonuses: {},
-      resistances: [],
+    const invSavepoint = this._inventoryService ? this._inventoryService.createSavepoint() : null;
+    const beforeState = {
+      cookedDishes: this.cookedDishes.slice(),
+      companionTableAffinity: JSON.parse(JSON.stringify(this.companionTableAffinity)),
+      culinaryXp: this.culinaryXp,
+      chefXp: this.chefXp,
+      culinaryLevel: this.culinaryLevel,
+      chefLevel: this.chefLevel,
+      banquetsAssembledCount: this.banquetsAssembledCount,
+      activeMealBuff: this.activeMealBuff,
+      lastBanquetResult: this.lastBanquetResult,
+      dishSeq: this._dishSeq,
+    };
+    const restoreBanquetState = () => {
+      if (invSavepoint && this._inventoryService) {
+        this._inventoryService.rollbackToSavepoint(invSavepoint);
+      }
+      this.cookedDishes = beforeState.cookedDishes;
+      this.companionTableAffinity = beforeState.companionTableAffinity;
+      this.culinaryXp = beforeState.culinaryXp;
+      this.chefXp = beforeState.chefXp;
+      this.culinaryLevel = beforeState.culinaryLevel;
+      this.chefLevel = beforeState.chefLevel;
+      this.banquetsAssembledCount = beforeState.banquetsAssembledCount;
+      this.activeMealBuff = beforeState.activeMealBuff;
+      this.lastBanquetResult = beforeState.lastBanquetResult;
+      this._dishSeq = beforeState.dishSeq;
     };
 
-    const additiveKeys = [
-      'tempHp',
-      'acBonus',
-      'allAttackBonus',
-      'rangedAttackBonus',
-      'spellAttackBonus',
-      'spellSaveDcBonus',
-      'meleeDamageFlatAvg',
-      'weaponDamageFlat',
-      'poiseBreakPct',
-      'critChancePct',
-      'critBonusFlatDamage',
-      'moveSpeedMeters',
-      'initiativeBonus',
-      'allAbilityCheckBonus',
-      'allSaveBonus',
-      'partyLinkCritPct',
-      'postCombatRegenHp',
-      'instantHealHp',
-      'restoreSpellSlotCount',
-    ];
-
-    let bestMeleeDice = null;
-    for (const dish of courses) {
-      const eff = dish.buffEffects || {};
-      for (const k of additiveKeys) {
-        if (typeof eff[k] === 'number') {
-          fused[k] = round1(fused[k] + eff[k]);
+    let deferredEvents = [];
+    let result;
+    try {
+      if (this._inventoryService) {
+        const rem = this._inventoryService.removeItems(actorId, removeBatch, { suppressBusPublish: true });
+        if (!verifyRemovedDishBatch(removeBatch, rem)) {
+          restoreBanquetState();
+          return {
+            ok: false,
+            reason: 'dish_not_found',
+            messageZh: '背包中缺少所选宴席料理，无法开席。',
+          };
         }
+        if (Array.isArray(rem.events)) deferredEvents = rem.events;
       }
-      if (typeof eff.darkvisionMeters === 'number') {
-        fused.darkvisionMeters = Math.max(fused.darkvisionMeters, eff.darkvisionMeters);
+
+      // Remove the consumed cooked dishes from cookedDishes pouch (descending index order)
+      const sortedRemove = Array.from(usedIndices).sort((a, b) => b - a);
+      for (const idx of sortedRemove) {
+        this.cookedDishes.splice(idx, 1);
       }
-      if (typeof eff.restoreSpellSlotLevel === 'number') {
-        fused.restoreSpellSlotLevel = Math.max(fused.restoreSpellSlotLevel, eff.restoreSpellSlotLevel);
-      }
-      if (eff.meleeDamageDice) {
-        bestMeleeDice = eff.meleeDamageDice;
-      }
-      if (eff.concentrationAdvantage) fused.concentrationAdvantage = true;
-      if (eff.frightenedSaveAdvantage) fused.frightenedSaveAdvantage = true;
-      if (Array.isArray(eff.resistances)) {
-        for (const res of eff.resistances) {
-          if (!fused.resistances.includes(res)) fused.resistances.push(res);
+      this._dishSeq = seqState.nextSeq;
+
+      // Fuse core attribute buffs from all 3 dishes!
+      const fused = {
+        tempHp: 0,
+        acBonus: 0,
+        allAttackBonus: 0,
+        rangedAttackBonus: 0,
+        spellAttackBonus: 0,
+        spellSaveDcBonus: 0,
+        meleeDamageFlatAvg: 0,
+        weaponDamageFlat: 0,
+        poiseBreakPct: 0,
+        critChancePct: 0,
+        critBonusFlatDamage: 0,
+        darkvisionMeters: 0,
+        moveSpeedMeters: 0,
+        initiativeBonus: 0,
+        allAbilityCheckBonus: 0,
+        allSaveBonus: 0,
+        partyLinkCritPct: 0,
+        postCombatRegenHp: 0,
+        instantHealHp: 0,
+        restoreSpellSlotLevel: 0,
+        restoreSpellSlotCount: 0,
+        concentrationAdvantage: false,
+        frightenedSaveAdvantage: false,
+        saveBonuses: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+        skillBonuses: {},
+        abilityCheckBonuses: {},
+        resistances: [],
+      };
+
+      const additiveKeys = [
+        'tempHp',
+        'acBonus',
+        'allAttackBonus',
+        'rangedAttackBonus',
+        'spellAttackBonus',
+        'spellSaveDcBonus',
+        'meleeDamageFlatAvg',
+        'weaponDamageFlat',
+        'poiseBreakPct',
+        'critChancePct',
+        'critBonusFlatDamage',
+        'moveSpeedMeters',
+        'initiativeBonus',
+        'allAbilityCheckBonus',
+        'allSaveBonus',
+        'partyLinkCritPct',
+        'postCombatRegenHp',
+        'instantHealHp',
+        'restoreSpellSlotCount',
+      ];
+
+      let bestMeleeDice = null;
+      for (const dish of courses) {
+        const eff = dish.buffEffects || {};
+        for (const k of additiveKeys) {
+          if (typeof eff[k] === 'number') {
+            fused[k] = round1(fused[k] + eff[k]);
+          }
         }
-      }
-      if (eff.saveBonuses && typeof eff.saveBonuses === 'object') {
-        for (const [sk, sv] of Object.entries(eff.saveBonuses)) {
-          fused.saveBonuses[sk] = (fused.saveBonuses[sk] || 0) + (Number(sv) || 0);
+        if (typeof eff.darkvisionMeters === 'number') {
+          fused.darkvisionMeters = Math.max(fused.darkvisionMeters, eff.darkvisionMeters);
         }
-      }
-      if (eff.skillBonuses && typeof eff.skillBonuses === 'object') {
-        for (const [sk, sv] of Object.entries(eff.skillBonuses)) {
-          fused.skillBonuses[sk] = (fused.skillBonuses[sk] || 0) + (Number(sv) || 0);
+        if (typeof eff.restoreSpellSlotLevel === 'number') {
+          fused.restoreSpellSlotLevel = Math.max(fused.restoreSpellSlotLevel, eff.restoreSpellSlotLevel);
         }
-      }
-      if (eff.abilityCheckBonuses && typeof eff.abilityCheckBonuses === 'object') {
-        for (const [ak, av] of Object.entries(eff.abilityCheckBonuses)) {
-          fused.abilityCheckBonuses[ak] = (fused.abilityCheckBonuses[ak] || 0) + (Number(av) || 0);
+        if (eff.meleeDamageDice) {
+          bestMeleeDice = eff.meleeDamageDice;
         }
-      }
-    }
-    if (bestMeleeDice) fused.meleeDamageDice = bestMeleeDice;
-
-    // Apply 【圆桌美食交响共鸣】(Round-Table Culinary Symphony Resonance) Exclusive Bonuses:
-    // 1) Party-wide All Saves +1
-    fused.allSaveBonus += 1;
-    for (const abilityKey of ['str', 'dex', 'con', 'int', 'wis', 'cha']) {
-      fused.saveBonuses[abilityKey] = (fused.saveBonuses[abilityKey] || 0) + 1;
-    }
-    // 2) Poise Break Efficiency +20%
-    fused.poiseBreakPct += 20;
-    // 3) Satiety HP Heal & Post-Combat Regen + Chef Mastery Temp HP bonus
-    const satietyHealHp = 18 + this.chefLevel * 2;
-    fused.instantHealHp += satietyHealHp;
-    fused.satietyInstantHealHp = satietyHealHp;
-    fused.postCombatRegenHp += 5;
-    fused.tempHp += this.chefLevel * 2;
-    fused.roundTableSymphonyActive = true;
-    fused.unlocksTasteDiplomacyPerfectEnding = true;
-    fused.diplomacyOutcomeTag = 'LOG_HORIZON_TASTE_DIPLOMACY_PERFECT_ENDING';
-
-    // Evaluate Companion table reactions across all 3 courses
-    const activeCompanionIds = Array.isArray(partyContext.partyCompanionIds)
-      ? partyContext.partyCompanionIds
-      : Object.keys(COMPANION_FAVORITE_DISHES);
-
-    const companionReactions = [];
-    let synergyCritFromTable = 0;
-
-    for (const cid of activeCompanionIds) {
-      const pref = COMPANION_FAVORITE_DISHES[cid];
-      if (!pref) continue;
-      let dmCourseHit = null;
-      let dmBespoke = null;
-      for (const courseDish of courses) {
-        const cRec = RECIPES_BY_ID[courseDish.recipeId];
-        const list = courseDish.companionTasteReactions || cRec?.companionTasteReactions;
-        const hit = Array.isArray(list) ? list.find((r) => r.companionId === cid) : null;
-        if (hit) {
-          dmCourseHit = courseDish;
-          dmBespoke = hit;
-          break;
+        if (eff.concentrationAdvantage) fused.concentrationAdvantage = true;
+        if (eff.frightenedSaveAdvantage) fused.frightenedSaveAdvantage = true;
+        if (Array.isArray(eff.resistances)) {
+          for (const res of eff.resistances) {
+            if (!fused.resistances.includes(res)) fused.resistances.push(res);
+          }
         }
-      }
-      if (dmCourseHit && dmBespoke) {
-        const gain = (dmCourseHit.isGreatSuccess ? 18 : 12) + 4;
-        const bond = this.companionTableAffinity[cid];
-        bond.affinityScore = Math.min(100, bond.affinityScore + gain);
-        bond.favoriteMealsShared += 1;
-        const critBonus =
-          pref.baseLinkCritBonusPct +
-          2 +
-          (dmCourseHit.isGreatSuccess ? 2 : 0) +
-          Math.min(5, Math.floor(bond.affinityScore / 20));
-        bond.linkCritBonusPct = critBonus;
-        synergyCritFromTable = Math.max(synergyCritFromTable, critBonus);
-        companionReactions.push({
-          companionId: cid,
-          companionName: pref.companionName,
-          roleTitle: pref.roleTitle,
-          reactionType: 'BANQUET_DUNGEON_MESHI_SYMPHONY',
-          matchedDishName: dmCourseHit.displayName,
-          affinityGained: gain,
-          totalAffinity: bond.affinityScore,
-          linkCritBonusPct: critBonus,
-          dialogueLineZh: dmBespoke.dialogueLineZh,
-        });
-        continue;
-      }
-      const favHit = courses.find((d) => pref.favoriteRecipeIds.includes(d.recipeId));
-      const likedHit = courses.find(
-        (d) =>
-          pref.likedCategories.includes(d.category) ||
-          pref.likedCategories.includes(d.cookingTechnique)
-      );
-
-      if (favHit) {
-        const gain = (favHit.isGreatSuccess ? 18 : 12) + 4;
-        const bond = this.companionTableAffinity[cid];
-        bond.affinityScore = Math.min(100, bond.affinityScore + gain);
-        bond.favoriteMealsShared += 1;
-        const critBonus =
-          pref.baseLinkCritBonusPct +
-          2 +
-          (favHit.isGreatSuccess ? 2 : 0) +
-          Math.min(5, Math.floor(bond.affinityScore / 20));
-        bond.linkCritBonusPct = critBonus;
-        synergyCritFromTable = Math.max(synergyCritFromTable, critBonus);
-
-        companionReactions.push({
-          companionId: cid,
-          companionName: pref.companionName,
-          roleTitle: pref.roleTitle,
-          reactionType: 'BANQUET_FAVORITE_SYMPHONY',
-          matchedDishName: favHit.displayName,
-          affinityGained: gain,
-          totalAffinity: bond.affinityScore,
-          linkCritBonusPct: critBonus,
-          dialogueLineZh: favHit.isGreatSuccess ? pref.greatSuccessLineZh : pref.tastingLineZh,
-        });
-      } else if (likedHit) {
-        const gain = 6;
-        const bond = this.companionTableAffinity[cid];
-        bond.affinityScore = Math.min(100, bond.affinityScore + gain);
-        bond.linkCritBonusPct = Math.max(bond.linkCritBonusPct, 2 + Math.floor(bond.affinityScore / 30));
-        synergyCritFromTable = Math.max(synergyCritFromTable, bond.linkCritBonusPct);
-      }
-    }
-
-    fused.companionLinkCritBonusPct = fused.partyLinkCritPct + synergyCritFromTable;
-
-    const royalCount = courses.filter((d) => d.isGreatSuccess).length;
-    const maxCourseBattles = Math.max(...courses.map((d) => d.durationBattles || 5));
-    const banquetDisplayName = `【圆桌美食交响共鸣】三道式全席盛宴（${appetizer.name} / ${mainCourse.name} / ${dessert.name}）`;
-
-    // Award Chef Mastery XP for orchestrating a 3-Course Grand Banquet
-    const banquetXp = 65 + royalCount * 15;
-    const updatedMastery = this.addChefXp(banquetXp);
-    this.banquetsAssembledCount += 1;
-
-    if (this._inventoryService && !partyContext.alreadyConsumedFromInventory) {
-      for (const courseDish of courses) {
-        const candIds = [courseDish.itemId, courseDish.recipeId ? `dish_${courseDish.recipeId}` : null].filter(Boolean);
-        for (const cid of candIds) {
-          if (this._inventoryService.hasItem(this._actorId, cid, 1)) {
-            this._inventoryService.removeItems(this._actorId, [{ itemId: cid, quantity: 1 }]);
-            break;
+        if (eff.saveBonuses && typeof eff.saveBonuses === 'object') {
+          for (const [sk, sv] of Object.entries(eff.saveBonuses)) {
+            fused.saveBonuses[sk] = (fused.saveBonuses[sk] || 0) + (Number(sv) || 0);
+          }
+        }
+        if (eff.skillBonuses && typeof eff.skillBonuses === 'object') {
+          for (const [sk, sv] of Object.entries(eff.skillBonuses)) {
+            fused.skillBonuses[sk] = (fused.skillBonuses[sk] || 0) + (Number(sv) || 0);
+          }
+        }
+        if (eff.abilityCheckBonuses && typeof eff.abilityCheckBonuses === 'object') {
+          for (const [ak, av] of Object.entries(eff.abilityCheckBonuses)) {
+            fused.abilityCheckBonuses[ak] = (fused.abilityCheckBonuses[ak] || 0) + (Number(av) || 0);
           }
         }
       }
+      if (bestMeleeDice) fused.meleeDamageDice = bestMeleeDice;
+
+      // Apply 【圆桌美食交响共鸣】(Round-Table Culinary Symphony Resonance) Exclusive Bonuses:
+      // 1) Party-wide All Saves +1
+      fused.allSaveBonus += 1;
+      for (const abilityKey of ['str', 'dex', 'con', 'int', 'wis', 'cha']) {
+        fused.saveBonuses[abilityKey] = (fused.saveBonuses[abilityKey] || 0) + 1;
+      }
+      // 2) Poise Break Efficiency +20%
+      fused.poiseBreakPct += 20;
+      // 3) Satiety HP Heal & Post-Combat Regen + Chef Mastery Temp HP bonus
+      const satietyHealHp = 18 + this.chefLevel * 2;
+      fused.instantHealHp += satietyHealHp;
+      fused.satietyInstantHealHp = satietyHealHp;
+      fused.postCombatRegenHp += 5;
+      fused.tempHp += this.chefLevel * 2;
+      fused.roundTableSymphonyActive = true;
+      fused.unlocksTasteDiplomacyPerfectEnding = true;
+      fused.diplomacyOutcomeTag = 'LOG_HORIZON_TASTE_DIPLOMACY_PERFECT_ENDING';
+
+      // Evaluate Companion table reactions across all 3 courses
+      const ctx = meta.ctx;
+      const activeCompanionIds = Array.isArray(ctx.partyCompanionIds)
+        ? ctx.partyCompanionIds
+        : Object.keys(COMPANION_FAVORITE_DISHES);
+
+      const companionReactions = [];
+      let synergyCritFromTable = 0;
+
+      for (const cid of activeCompanionIds) {
+        const pref = COMPANION_FAVORITE_DISHES[cid];
+        if (!pref) continue;
+        let dmCourseHit = null;
+        let dmBespoke = null;
+        for (const courseDish of courses) {
+          const cRec = RECIPES_BY_ID[courseDish.recipeId];
+          const list = courseDish.companionTasteReactions || cRec?.companionTasteReactions;
+          const hit = Array.isArray(list) ? list.find((r) => r.companionId === cid) : null;
+          if (hit) {
+            dmCourseHit = courseDish;
+            dmBespoke = hit;
+            break;
+          }
+        }
+        if (dmCourseHit && dmBespoke) {
+          const gain = (dmCourseHit.isGreatSuccess ? 18 : 12) + 4;
+          const bond = this.companionTableAffinity[cid] || {
+            affinityScore: 0,
+            favoriteMealsShared: 0,
+            linkCritBonusPct: 0,
+          };
+          this.companionTableAffinity[cid] = bond;
+          bond.affinityScore = Math.min(100, bond.affinityScore + gain);
+          bond.favoriteMealsShared += 1;
+          const critBonus =
+            pref.baseLinkCritBonusPct +
+            2 +
+            (dmCourseHit.isGreatSuccess ? 2 : 0) +
+            Math.min(5, Math.floor(bond.affinityScore / 20));
+          bond.linkCritBonusPct = critBonus;
+          synergyCritFromTable = Math.max(synergyCritFromTable, critBonus);
+          companionReactions.push({
+            companionId: cid,
+            companionName: pref.companionName,
+            roleTitle: pref.roleTitle,
+            reactionType: 'BANQUET_DUNGEON_MESHI_SYMPHONY',
+            matchedDishName: dmCourseHit.displayName,
+            affinityGained: gain,
+            totalAffinity: bond.affinityScore,
+            linkCritBonusPct: critBonus,
+            dialogueLineZh: dmBespoke.dialogueLineZh,
+          });
+          continue;
+        }
+        const favHit = courses.find((d) => pref.favoriteRecipeIds.includes(d.recipeId));
+        const likedHit = courses.find(
+          (d) =>
+            pref.likedCategories.includes(d.category) ||
+            pref.likedCategories.includes(d.cookingTechnique)
+        );
+
+        if (favHit) {
+          const gain = (favHit.isGreatSuccess ? 18 : 12) + 4;
+          const bond = this.companionTableAffinity[cid] || {
+            affinityScore: 0,
+            favoriteMealsShared: 0,
+            linkCritBonusPct: 0,
+          };
+          this.companionTableAffinity[cid] = bond;
+          bond.affinityScore = Math.min(100, bond.affinityScore + gain);
+          bond.favoriteMealsShared += 1;
+          const critBonus =
+            pref.baseLinkCritBonusPct +
+            2 +
+            (favHit.isGreatSuccess ? 2 : 0) +
+            Math.min(5, Math.floor(bond.affinityScore / 20));
+          bond.linkCritBonusPct = critBonus;
+          synergyCritFromTable = Math.max(synergyCritFromTable, critBonus);
+
+          companionReactions.push({
+            companionId: cid,
+            companionName: pref.companionName,
+            roleTitle: pref.roleTitle,
+            reactionType: 'BANQUET_FAVORITE_SYMPHONY',
+            matchedDishName: favHit.displayName,
+            affinityGained: gain,
+            totalAffinity: bond.affinityScore,
+            linkCritBonusPct: critBonus,
+            dialogueLineZh: favHit.isGreatSuccess ? pref.greatSuccessLineZh : pref.tastingLineZh,
+          });
+        } else if (likedHit) {
+          const gain = 6;
+          const bond = this.companionTableAffinity[cid] || {
+            affinityScore: 0,
+            favoriteMealsShared: 0,
+            linkCritBonusPct: 0,
+          };
+          this.companionTableAffinity[cid] = bond;
+          bond.affinityScore = Math.min(100, bond.affinityScore + gain);
+          bond.linkCritBonusPct = Math.max(bond.linkCritBonusPct, 2 + Math.floor(bond.affinityScore / 30));
+          synergyCritFromTable = Math.max(synergyCritFromTable, bond.linkCritBonusPct);
+        }
+      }
+
+      fused.companionLinkCritBonusPct = fused.partyLinkCritPct + synergyCritFromTable;
+
+      const royalCount = courses.filter((d) => d.isGreatSuccess).length;
+      const maxCourseBattles = Math.max(...courses.map((d) => d.durationBattles || 5));
+      const banquetDisplayName = `【圆桌美食交响共鸣】三道式全席盛宴（${appetizer.name} / ${mainCourse.name} / ${dessert.name}）`;
+
+      // Award Chef Mastery XP for orchestrating a 3-Course Grand Banquet
+      const banquetXp = 65 + royalCount * 15;
+      const updatedMastery = this.addChefXp(banquetXp);
+      this.banquetsAssembledCount += 1;
+
+      const banquetNowSec = this._getCurrentGameSeconds();
+      const banquetDurationSec = Math.max(
+        60,
+        Math.round(Number(ctx.durationGameSeconds ?? (royalCount >= 1 ? 43200 : 36000)))
+      );
+
+      this.activeMealBuff = {
+        recipeId: 'banquet_three_course_symphony',
+        dishName: banquetDisplayName,
+        isThreeCourseBanquet: true,
+        resonanceNameZh: '圆桌美食交响共鸣',
+        royalCourseCount: royalCount,
+        isGreatSuccess: royalCount >= 1,
+        qualityTier: royalCount === 3 ? 'ROYAL_GRAND_BANQUET' : 'GRAND_BANQUET',
+        untilLongRest: true,
+        remainingLongRests: royalCount >= 2 ? 2 : 1,
+        remainingBattles: maxCourseBattles + 3,
+        durationGameSeconds: banquetDurationSec,
+        remainingGameSeconds: banquetDurationSec,
+        appliedAtGameSec: banquetNowSec,
+        expiresAtGameSec: banquetNowSec + banquetDurationSec,
+        courses: courses.map((c) => ({
+          uid: c.uid,
+          ...(c.instanceId !== undefined ? { instanceId: c.instanceId } : {}),
+          ...(c.itemId !== undefined ? { itemId: c.itemId } : {}),
+          recipeId: c.recipeId,
+          name: c.name,
+          displayName: c.displayName,
+          banquetCourse: resolveCourseRole(c),
+          cookingTechnique: c.cookingTechnique,
+          isGreatSuccess: c.isGreatSuccess,
+        })),
+        effects: fused,
+        unlocksTasteDiplomacyPerfectEnding: true,
+        diplomacyOutcomeTag: 'LOG_HORIZON_TASTE_DIPLOMACY_PERFECT_ENDING',
+        activeCompanionReactions: companionReactions,
+      };
+
+      const partyModifiers = this.getPartyMealModifiers();
+      result = {
+        ok: true,
+        isThreeCourseBanquet: true,
+        resonanceNameZh: '圆桌美食交响共鸣',
+        banquetName: banquetDisplayName,
+        courses: this.activeMealBuff.courses,
+        satietyInstantHealHp: satietyHealHp,
+        allSaveBonus: fused.allSaveBonus,
+        poiseBreakPct: fused.poiseBreakPct,
+        unlocksTasteDiplomacyPerfectEnding: true,
+        diplomacyOutcomeTag: 'LOG_HORIZON_TASTE_DIPLOMACY_PERFECT_ENDING',
+        xpGained: banquetXp,
+        chefLevel: updatedMastery.chefLevel,
+        culinaryLevel: updatedMastery.culinaryLevel,
+        activeMealBuff: this.activeMealBuff,
+        partyModifiers,
+        companionReactions,
+        messageZh: `盛大开席！全队享用《${banquetDisplayName}》，触发【圆桌佳肴共鸣】：融合三道料理核心增益，全豁免额外 +1、破韧效率 +20%、饱腹立即回血 ${satietyHealHp} HP，已达成【${TERM_SOUTH_QUAY}炉火盛宴奇遇】最高阶完美结局条件！`,
+      };
+      this.lastBanquetResult = result;
+    } catch {
+      restoreBanquetState();
+      return {
+        ok: false,
+        reason: 'transaction_failed',
+        messageZh: '宴席提交失败，已回滚所有料理与状态。',
+      };
     }
-    const banquetNowSec = this._getCurrentGameSeconds();
-    const banquetDurationSec = Math.max(
-      60,
-      Math.round(Number(partyContext.durationGameSeconds ?? (royalCount >= 1 ? 43200 : 36000)))
-    );
 
-    this.activeMealBuff = {
-      recipeId: 'banquet_three_course_symphony',
-      dishName: banquetDisplayName,
-      isThreeCourseBanquet: true,
-      resonanceNameZh: '圆桌美食交响共鸣',
-      royalCourseCount: royalCount,
-      isGreatSuccess: royalCount >= 1,
-      qualityTier: royalCount === 3 ? 'ROYAL_GRAND_BANQUET' : 'GRAND_BANQUET',
-      untilLongRest: true,
-      remainingLongRests: royalCount >= 2 ? 2 : 1,
-      remainingBattles: maxCourseBattles + 3,
-      durationGameSeconds: banquetDurationSec,
-      remainingGameSeconds: banquetDurationSec,
-      appliedAtGameSec: banquetNowSec,
-      expiresAtGameSec: banquetNowSec + banquetDurationSec,
-      courses: courses.map((c) => ({
-        uid: c.uid,
-        recipeId: c.recipeId,
-        name: c.name,
-        displayName: c.displayName,
-        banquetCourse: resolveCourseRole(c),
-        cookingTechnique: c.cookingTechnique,
-        isGreatSuccess: c.isGreatSuccess,
-      })),
-      effects: fused,
-      unlocksTasteDiplomacyPerfectEnding: true,
-      diplomacyOutcomeTag: 'LOG_HORIZON_TASTE_DIPLOMACY_PERFECT_ENDING',
-      activeCompanionReactions: companionReactions,
-    };
-
-    const result = {
-      ok: true,
-      isThreeCourseBanquet: true,
-      resonanceNameZh: '圆桌美食交响共鸣',
-      banquetName: banquetDisplayName,
-      courses: this.activeMealBuff.courses,
-      satietyInstantHealHp: satietyHealHp,
-      allSaveBonus: fused.allSaveBonus,
-      poiseBreakPct: fused.poiseBreakPct,
-      unlocksTasteDiplomacyPerfectEnding: true,
-      diplomacyOutcomeTag: 'LOG_HORIZON_TASTE_DIPLOMACY_PERFECT_ENDING',
-      xpGained: banquetXp,
-      chefLevel: updatedMastery.chefLevel,
-      culinaryLevel: updatedMastery.culinaryLevel,
-      activeMealBuff: this.activeMealBuff,
-      partyModifiers: this.getPartyMealModifiers(),
-      companionReactions,
-      messageZh: `盛大开席！全队享用《${banquetDisplayName}》，触发【圆桌佳肴共鸣】：融合三道料理核心增益，全豁免额外 +1、破韧效率 +20%、饱腹立即回血 ${satietyHealHp} HP，已达成【${TERM_SOUTH_QUAY}炉火盛宴奇遇】最高阶完美结局条件！`,
-    };
-
-    this.lastBanquetResult = result;
-    return result;
+    const projectionFailed = publishDeferredInventoryEvents(this._getPublishEventBus(), deferredEvents);
+    return projectionFailed ? { ...result, projectionFailed: true } : result;
   }
 
   /**
    * Party enjoys a single cooked dish around the campfire / tavern table.
    */
   consumeMeal(dishOrUid, partyContext = {}) {
-    const actorId = isMealId(partyContext?.actorId) ? partyContext.actorId : this._actorId;
-    const hasCommandId =
-      partyContext != null &&
-      typeof partyContext === 'object' &&
-      Object.hasOwn(partyContext, 'commandId') &&
-      partyContext.commandId !== undefined;
-    if (hasCommandId && !isMealId(partyContext.commandId)) {
-      return { ok: false, reason: 'invalid_command' };
+    const meta = this._readPartyContextMeta(partyContext);
+    if (!meta.ok) {
+      return { ok: false, reason: meta.reason };
     }
-    const explicitCommandId = hasCommandId ? partyContext.commandId : null;
-    const suppressReceipt = Boolean(partyContext?.suppressServingReceipt);
+    const actorId = meta.actorId;
+    const explicitCommandId = meta.commandId;
+    const suppressReceipt = meta.suppressReceipt;
+    const grant = DINING_DEDUCTION_GRANTS.get(meta.ctx) ?? null;
+    let trustedAlreadyConsumed = false;
+    if (meta.alreadyConsumed) {
+      if (!grant || grant.cooking !== this) {
+        return { ok: false, reason: 'unverified_deduction' };
+      }
+      if (grant.consumed || getRedeemedServingsSet(this).has(grant.redemptionKey)) {
+        return { ok: false, reason: 'serving_already_redeemed' };
+      }
+      if (grant.actorId !== actorId) {
+        return { ok: false, reason: 'unverified_deduction' };
+      }
+      trustedAlreadyConsumed = true;
+    }
+
     if (explicitCommandId && !suppressReceipt) {
       const rKey = servingKey({ actorId, commandId: explicitCommandId });
       const prev = this._consumptionReceipts.get(rKey);
       if (prev) {
-        const requestedUid =
-          typeof dishOrUid === 'string' && isMealId(dishOrUid)
-            ? dishOrUid
-            : dishOrUid && typeof dishOrUid === 'object'
-              ? (dishOrUid.instanceId || dishOrUid.uid || '')
-              : '';
+        let requestedUid = '';
+        if (typeof dishOrUid === 'string' && isMealId(dishOrUid)) {
+          requestedUid = dishOrUid;
+        } else if (dishOrUid && typeof dishOrUid === 'object' && !Array.isArray(dishOrUid)) {
+          const iProp = readOwnMealProperty(dishOrUid, 'instanceId');
+          const uProp = readOwnMealProperty(dishOrUid, 'uid');
+          if (iProp.invalid || uProp.invalid) {
+            return { ok: false, reason: 'invalid_command' };
+          }
+          requestedUid = isMealId(iProp.value) ? iProp.value : isMealId(uProp.value) ? uProp.value : '';
+        }
         if (requestedUid && requestedUid !== prev.command.dishUid) {
           return { ok: false, reason: 'command_conflict' };
         }
@@ -18815,30 +19338,51 @@ export class CookingSystemV10 {
     let dish = null;
     let pouchIndex = -1;
     let fromPouch = false;
+    let fromObject = false;
+    let nextDishSeq = this._dishSeq;
+    let normalizedDishRecipe = null;
     if (typeof dishOrUid === 'string') {
-      const normalizedDishRecipe = dishOrUid.startsWith('dish_') ? dishOrUid.slice(5) : dishOrUid;
+      normalizedDishRecipe = dishOrUid.startsWith('dish_') ? dishOrUid.slice(5) : dishOrUid;
       // A purchased plate is a distinct item even if the pouch contains the same recipe.
-      const served = partyContext.alreadyConsumedFromInventory && Object.hasOwn(partyContext, 'servedTemperature');
-      const idx = served ? -1 : this.cookedDishes.findIndex(
-        (d) =>
-          d.uid === dishOrUid ||
-          (d.instanceId && d.instanceId === dishOrUid) ||
-          d.recipeId === dishOrUid ||
-          d.itemId === dishOrUid ||
-          d.recipeId === normalizedDishRecipe
-      );
+      const served = trustedAlreadyConsumed && meta.hasServedTemperature;
+      let idx = -1;
+      if (!served) {
+        const exactHits = [];
+        for (let i = 0; i < this.cookedDishes.length; i += 1) {
+          const d = this.cookedDishes[i];
+          if (d && (d.uid === dishOrUid || (d.instanceId && d.instanceId === dishOrUid))) {
+            exactHits.push(i);
+          }
+        }
+        if (exactHits.length > 1) {
+          return { ok: false, reason: 'ambiguous_dish' };
+        }
+        if (exactHits.length === 1) {
+          idx = exactHits[0];
+        } else {
+          idx = this.cookedDishes.findIndex(
+            (d) =>
+              d &&
+              d.instanceId === undefined &&
+              (d.recipeId === dishOrUid || d.itemId === dishOrUid || d.recipeId === normalizedDishRecipe)
+          );
+        }
+      }
       if (idx >= 0) {
         dish = this.cookedDishes[idx];
         pouchIndex = idx;
         fromPouch = true;
-      } else if (!explicitCommandId && RECIPES_BY_ID[normalizedDishRecipe] ||
-                 (partyContext.alreadyConsumedFromInventory && RECIPES_BY_ID[normalizedDishRecipe])) {
+      } else if (
+        (!explicitCommandId && RECIPES_BY_ID[normalizedDishRecipe]) ||
+        (trustedAlreadyConsumed && RECIPES_BY_ID[normalizedDishRecipe])
+      ) {
         dishOrUid = normalizedDishRecipe;
         const rec = RECIPES_BY_ID[dishOrUid];
+        nextDishSeq = this._dishSeq + 1;
         dish = {
-          uid: `direct_${this._dishSeq++}`,
+          uid: `direct_${this._dishSeq}`,
           recipeId: rec.id,
-          thermalStatus: served ? partyContext.servedTemperature : startMealTemperature(rec, this._getCurrentGameSeconds()),
+          thermalStatus: served ? meta.servedTemperature : startMealTemperature(rec, this._getCurrentGameSeconds()),
           name: rec.name,
           displayName: rec.name,
           category: rec.category,
@@ -18859,16 +19403,66 @@ export class CookingSystemV10 {
           buffSummaryZh: rec.buffSummaryZh,
         };
       }
-    } else if (dishOrUid && typeof dishOrUid === 'object') {
-      dish = dishOrUid;
-      const idx = this.cookedDishes.findIndex(
-        (d) => d.uid === dish.uid || (dish.instanceId && d.instanceId === dish.instanceId)
-      );
-      if (idx >= 0) {
-        pouchIndex = idx;
+    } else if (dishOrUid && typeof dishOrUid === 'object' && !Array.isArray(dishOrUid)) {
+      fromObject = true;
+      const uidProp = readOwnMealProperty(dishOrUid, 'uid');
+      const instProp = readOwnMealProperty(dishOrUid, 'instanceId');
+      const itemProp = readOwnMealProperty(dishOrUid, 'itemId');
+      const recProp = readOwnMealProperty(dishOrUid, 'recipeId');
+      const dubProp = readOwnMealProperty(dishOrUid, 'isDubious');
+      if (uidProp.invalid || instProp.invalid || itemProp.invalid || recProp.invalid || dubProp.invalid) {
+        return { ok: false, reason: 'invalid_command' };
+      }
+      const reqUid = uidProp.present && uidProp.value !== undefined ? uidProp.value : null;
+      const reqInst = instProp.present && instProp.value !== undefined ? instProp.value : null;
+      const reqItem = itemProp.present && itemProp.value !== undefined ? itemProp.value : null;
+      const reqRec = recProp.present && recProp.value !== undefined ? recProp.value : null;
+      if (
+        (reqUid !== null && !isMealId(reqUid)) ||
+        (reqInst !== null && !isMealId(reqInst)) ||
+        (reqItem !== null && !isMealId(reqItem)) ||
+        (reqRec !== null && !isMealId(reqRec))
+      ) {
+        return { ok: false, reason: 'invalid_command' };
+      }
+      const hits = [];
+      if (reqUid !== null) {
+        for (let i = 0; i < this.cookedDishes.length; i += 1) {
+          if (this.cookedDishes[i]?.uid === reqUid) hits.push(i);
+        }
+      } else if (reqInst !== null) {
+        for (let i = 0; i < this.cookedDishes.length; i += 1) {
+          if (this.cookedDishes[i]?.instanceId === reqInst) hits.push(i);
+        }
+      }
+      if (hits.length > 1) {
+        return { ok: false, reason: 'ambiguous_dish' };
+      }
+      if (hits.length === 1) {
+        const pouchDish = this.cookedDishes[hits[0]];
+        if (reqInst !== null && pouchDish.instanceId !== reqInst) {
+          return { ok: false, reason: 'dish_mismatch' };
+        }
+        if (reqItem !== null && pouchDish.itemId && pouchDish.itemId !== reqItem) {
+          return { ok: false, reason: 'dish_mismatch' };
+        }
+        if (reqRec !== null && pouchDish.recipeId !== reqRec) {
+          return { ok: false, reason: 'dish_mismatch' };
+        }
+        if (dubProp.present && dubProp.value !== undefined && Boolean(dubProp.value) !== isDubiousDishRecord(pouchDish)) {
+          return { ok: false, reason: 'dish_mismatch' };
+        }
+        pouchIndex = hits[0];
         fromPouch = true;
-      } else if (explicitCommandId && !partyContext.alreadyConsumedFromInventory) {
+        dish = trustedAlreadyConsumed && meta.hasServedTemperature
+          ? { ...pouchDish, thermalStatus: meta.servedTemperature }
+          : pouchDish;
+      } else if (trustedAlreadyConsumed) {
+        dish = dishOrUid;
+      } else if (explicitCommandId || this._inventoryService) {
         return { ok: false, reason: 'dish_not_found' };
+      } else {
+        dish = dishOrUid;
       }
     }
 
@@ -18876,250 +19470,327 @@ export class CookingSystemV10 {
       return { ok: false, reason: 'dish_not_found' };
     }
 
-    if (dish.isDubious) {
-      if (pouchIndex >= 0) this.cookedDishes.splice(pouchIndex, 1);
-      return {
-        ok: true,
-        isDubious: true,
-        instantHealHp: dish.buffEffects.instantHealHp || 4,
-        companionReactions: [],
-        activeMealBuff: this.activeMealBuff,
-        messageZh: `全队神情微妙地分食了【${dish.name || DUBIOUS_FALLBACK_DISH.name}】，微弱恢复了 ${dish.buffEffects.instantHealHp || 4} 点生命值。`,
-      };
+    if (dish.instanceId !== undefined && !isMealId(dish.instanceId)) {
+      return { ok: false, reason: 'invalid_dish_source' };
     }
 
-    if (this._inventoryService && !partyContext.alreadyConsumedFromInventory) {
-      if (isMealId(dish.instanceId)) {
-        const instEntry = this._inventoryService.getEntryByInstanceId?.(actorId, dish.instanceId);
-        if (!instEntry) {
-          return { ok: false, reason: 'dish_not_found' };
-        }
-        const rem = this._inventoryService.removeItems(actorId, [
-          { itemId: instEntry.id, instanceId: dish.instanceId, quantity: 1 },
-        ]);
-        if (!rem.ok) {
-          return { ok: false, reason: 'dish_not_found' };
-        }
-      } else {
-        const candDishIds = [
-          ...new Set([dish.itemId, dish.recipeId ? `dish_${dish.recipeId}` : null, dish.recipeId].filter(Boolean)),
-        ];
-        let removed = false;
-        let hasMatchingSlot = false;
-        for (const cid of candDishIds) {
-          if (this._inventoryService.hasItem(actorId, { itemId: cid, uninstancedOnly: true }, 1)) {
-            const rem = this._inventoryService.removeItems(actorId, [
-              { itemId: cid, quantity: 1, uninstancedOnly: true },
-            ]);
-            if (rem.ok) {
-              removed = true;
-              break;
-            }
-            hasMatchingSlot = true;
-          } else if (!hasMatchingSlot && this._inventoryService.hasItem(actorId, cid, 1)) {
-            hasMatchingSlot = true;
-          }
-        }
-        if (!removed && (explicitCommandId || fromPouch || hasMatchingSlot)) {
-          return { ok: false, reason: 'dish_not_found' };
-        }
+    if (trustedAlreadyConsumed) {
+      if (!grantMatchesDish(grant, dish, normalizedDishRecipe)) {
+        return { ok: false, reason: 'unverified_deduction' };
+      }
+    } else {
+      const ownershipIssue = this._checkDiningDishOwnership(dish);
+      if (ownershipIssue) {
+        return { ok: false, reason: ownershipIssue };
       }
     }
 
-    if (pouchIndex >= 0) this.cookedDishes.splice(pouchIndex, 1);
-
-    const recForReactions = RECIPES_BY_ID[dish.recipeId] || null;
-    const bespokeDishReactions = Array.isArray(dish.companionTasteReactions)
-      ? dish.companionTasteReactions
-      : Array.isArray(recForReactions?.companionTasteReactions)
-        ? recForReactions.companionTasteReactions
-        : null;
-    const bespokeByCompanionId = bespokeDishReactions
-      ? Object.fromEntries(bespokeDishReactions.map((r) => [r.companionId, r]))
-      : null;
-
-    const activeCompanionIds = Array.isArray(partyContext.partyCompanionIds)
-      ? partyContext.partyCompanionIds
-      : bespokeDishReactions
-        ? bespokeDishReactions.map((r) => r.companionId)
-        : Object.keys(COMPANION_FAVORITE_DISHES);
-
-    const companionReactions = [];
-    let synergyCritFromTable = 0;
-
-    for (const cid of activeCompanionIds) {
-      const bespoke = bespokeByCompanionId?.[cid];
-      if (bespoke) {
-        const pref = COMPANION_FAVORITE_DISHES[cid];
-        const gain = (dish.isGreatSuccess ? 15 : 10) + (dish.monsterPrepState === 'PREPROCESSED_OPTIMAL' ? 4 : 0);
-        const bond = this.companionTableAffinity[cid] || {
-          affinityScore: 0,
-          favoriteMealsShared: 0,
-          linkCritBonusPct: 0,
-        };
-        this.companionTableAffinity[cid] = bond;
-        bond.affinityScore = Math.min(100, bond.affinityScore + gain);
-        bond.favoriteMealsShared += 1;
-        const critBonus =
-          (pref?.baseLinkCritBonusPct || 3) +
-          (dish.isGreatSuccess ? 2 : 0) +
-          Math.min(5, Math.floor(bond.affinityScore / 20));
-        bond.linkCritBonusPct = critBonus;
-        synergyCritFromTable = Math.max(synergyCritFromTable, critBonus);
-
-        companionReactions.push({
-          companionId: cid,
-          companionName: bespoke.companionName || pref?.companionName || cid,
-          roleTitle: bespoke.roleTitle || pref?.roleTitle || '',
-          reactionType: 'DUNGEON_MESHI_TASTING',
-          attitudeTag: bespoke.attitudeTag || 'gourmet_tasting',
-          affinityGained: gain,
-          totalAffinity: bond.affinityScore,
-          linkCritBonusPct: critBonus,
-          dialogueLineZh: bespoke.dialogueLineZh,
-        });
-        continue;
-      }
-      const pref = COMPANION_FAVORITE_DISHES[cid];
-      if (!pref) continue;
-      const isFavorite = pref.favoriteRecipeIds.includes(dish.recipeId);
-      const isLikedCategory =
-        pref.likedCategories.includes(dish.category) ||
-        pref.likedCategories.includes(dish.cookingTechnique);
-
-      if (isFavorite) {
-        const gain = dish.isGreatSuccess ? 16 : 9;
-        const bond = this.companionTableAffinity[cid];
-        bond.affinityScore = Math.min(100, bond.affinityScore + gain);
-        bond.favoriteMealsShared += 1;
-        const critBonus =
-          pref.baseLinkCritBonusPct +
-          (dish.isGreatSuccess ? 2 : 0) +
-          Math.min(5, Math.floor(bond.affinityScore / 20));
-        bond.linkCritBonusPct = critBonus;
-        synergyCritFromTable = Math.max(synergyCritFromTable, critBonus);
-
-        companionReactions.push({
-          companionId: cid,
-          companionName: pref.companionName,
-          roleTitle: pref.roleTitle,
-          reactionType: 'FAVORITE_DISH',
-          affinityGained: gain,
-          totalAffinity: bond.affinityScore,
-          linkCritBonusPct: critBonus,
-          dialogueLineZh: dish.isGreatSuccess ? pref.greatSuccessLineZh : pref.tastingLineZh,
-        });
-      } else if (isLikedCategory) {
-        const gain = dish.isGreatSuccess ? 5 : 3;
-        const bond = this.companionTableAffinity[cid];
-        bond.affinityScore = Math.min(100, bond.affinityScore + gain);
-        bond.linkCritBonusPct = Math.max(
-          bond.linkCritBonusPct,
-          1 + Math.floor(bond.affinityScore / 35)
-        );
+    const dubious = isDubiousDishRecord(dish);
+    let removeSpec = null;
+    if (this._inventoryService && !trustedAlreadyConsumed) {
+      const specRes = this._resolveDishRemovalSpec(actorId, dish);
+      if (specRes.ok) {
+        removeSpec = specRes.spec;
+      } else if (
+        dish.instanceId !== undefined ||
+        dubious ||
+        explicitCommandId ||
+        fromPouch ||
+        fromObject ||
+        specRes.hasMatchingSlot
+      ) {
+        return { ok: false, reason: specRes.reason };
       }
     }
 
-    const appliedAtGameSec = this._getCurrentGameSeconds();
-    const durationGameSeconds = Math.max(
-      60,
-      Math.round(
-        Number(
-          partyContext.durationGameSeconds ??
-            dish.durationGameSeconds ??
-            (dish.untilLongRest
-              ? dish.isGreatSuccess
-                ? 43200
-                : 28800
-              : Math.max(1, dish.durationBattles || 3) * 3600)
-        )
-      )
-    );
-
-    this.activeMealBuff = {
-      recipeId: dish.recipeId,
-      thermalStatus: activeMealTemperature(dish.thermalStatus, appliedAtGameSec, recForReactions ?? dish),
-      dishName: dish.displayName,
-      isThreeCourseBanquet: false,
-      isGreatSuccess: dish.isGreatSuccess,
-      qualityTier: dish.qualityTier,
-      untilLongRest: dish.untilLongRest,
-      remainingLongRests: Math.max(1, dish.longRestCharges || 1),
-      remainingBattles: dish.durationBattles,
-      durationGameSeconds,
-      remainingGameSeconds: durationGameSeconds,
-      appliedAtGameSec,
-      expiresAtGameSec: appliedAtGameSec + durationGameSeconds,
-      isDungeonMeshiDish: Boolean(dish.isDungeonMeshiDish),
-      monsterPrepState: dish.monsterPrepState || 'NONE',
-      hasResidualToxinOrBitterness: Boolean(dish.hasResidualToxinOrBitterness),
-      monsterResidualDebuff: dish.monsterResidualDebuff || null,
-      nutritionProfile: dish.nutritionProfile || null,
-      effects: {
-        ...dish.buffEffects,
-        companionLinkCritBonusPct:
-          (dish.buffEffects.partyLinkCritPct || 0) + synergyCritFromTable,
-      },
-      activeCompanionReactions: companionReactions,
+    const invSavepoint = removeSpec && this._inventoryService ? this._inventoryService.createSavepoint() : null;
+    const beforeState = {
+      cookedDishes: this.cookedDishes.slice(),
+      companionTableAffinity: JSON.parse(JSON.stringify(this.companionTableAffinity)),
+      activeMealBuff: this.activeMealBuff,
+      dishSeq: this._dishSeq,
+      domainCmdSeq: this._domainCmdSeq,
+      redeemed: trustedAlreadyConsumed ? new Set(getRedeemedServingsSet(this)) : null,
+      receiptKeys: new Set(this._consumptionReceipts.keys()),
+    };
+    const restoreMealState = () => {
+      if (invSavepoint && this._inventoryService) {
+        this._inventoryService.rollbackToSavepoint(invSavepoint);
+      }
+      this.cookedDishes = beforeState.cookedDishes;
+      this.companionTableAffinity = beforeState.companionTableAffinity;
+      this.activeMealBuff = beforeState.activeMealBuff;
+      this._dishSeq = beforeState.dishSeq;
+      this._domainCmdSeq = beforeState.domainCmdSeq;
+      if (beforeState.redeemed !== null) {
+        REDEEMED_SERVINGS_BY_COOKING.set(this, beforeState.redeemed);
+      }
+      for (const k of Array.from(this._consumptionReceipts.keys())) {
+        if (!beforeState.receiptKeys.has(k)) {
+          this._consumptionReceipts.delete(k);
+        }
+      }
+      if (grant) grant.consumed = true;
     };
 
-    const mealInstantHeal = Number(
-      dish.buffEffects?.instantHealHp || dish.buffEffects?.satietyInstantHealHp || 0
-    );
-    const servingNote = this.activeMealBuff.thermalStatus?.kind === 'warm' ? '趁热' :
-      this.activeMealBuff.thermalStatus?.kind === 'chilled' ? '趁凉' : '';
-    const dishIdentity = isMealId(dish.instanceId) ? dish.instanceId : dish.uid;
-    const hasUniqueInstance = !this._inventoryService || isMealId(dish.instanceId);
-    let committedReceipt = null;
-    let projectionFailed = false;
-    if (!suppressReceipt && fromPouch && hasUniqueInstance && isMealId(dishIdentity) && isMealId(dish.recipeId)) {
-      const commandId = explicitCommandId ?? `cmd_consume_dish_${this._domainCmdSeq++}`;
-      const foodItemId = isMealId(dish.itemId) ? dish.itemId : `dish_${dish.recipeId}`;
-      const binding = Object.freeze({ version: 1, foodItemId, recipeId: dish.recipeId, portions: 1 });
-      const command = { actorId, commandId, dishUid: dishIdentity, expectedRevision: 0 };
-      const state = {
-        dishUid: dishIdentity,
-        ownerId: actorId,
-        tableId: null,
-        dish,
-        binding,
-        remaining: 1,
-        revision: 0,
-        commands: [],
-      };
-      const committed = commitServing({
-        binding,
-        command,
-        state: { ...state, receipts: this._consumptionReceipts },
-        transact: (plan) => ({
-          ok: true,
-          receipt: recordServing(state, plan.command, this._consumptionReceipts),
-        }),
-        onFact: this._onFact,
-        factContext: this._factContext
-          ? (receipt, plan) => this._factContext(receipt, { dish, status: dish.thermalStatus ?? null, plan })
-          : null,
-      });
-      if (committed.ok && committed.receipt) {
-        committedReceipt = committed.receipt;
+    let deferredEvents = [];
+    let commitFactArgs = null;
+    let payload = null;
+    try {
+      if (removeSpec && this._inventoryService) {
+        const rem = this._inventoryService.removeItems(actorId, [removeSpec], { suppressBusPublish: true });
+        if (!verifyRemovedDishBatch([removeSpec], rem)) {
+          restoreMealState();
+          return { ok: false, reason: 'dish_not_found' };
+        }
+        if (Array.isArray(rem.events)) deferredEvents = rem.events;
       }
-      if (committed.projectionFailed) {
+
+      if (pouchIndex >= 0) this.cookedDishes.splice(pouchIndex, 1);
+      this._dishSeq = nextDishSeq;
+
+      if (dubious) {
+        const healHp = Number.isFinite(dish.buffEffects?.instantHealHp)
+          ? dish.buffEffects.instantHealHp
+          : (DUBIOUS_FALLBACK_DISH.buffEffects.instantHealHp || 4);
+        if (trustedAlreadyConsumed && grant) {
+          grant.consumed = true;
+          getRedeemedServingsSet(this).add(grant.redemptionKey);
+        }
+        payload = {
+          ok: true,
+          isDubious: true,
+          instantHealHp: healHp,
+          companionReactions: [],
+          activeMealBuff: this.activeMealBuff,
+          messageZh: `全队神情微妙地分食了【${dish.name || DUBIOUS_FALLBACK_DISH.name}】，微弱恢复了 ${healHp} 点生命值。`,
+        };
+      } else {
+        const ctx = meta.ctx;
+        const recForReactions = RECIPES_BY_ID[dish.recipeId] || null;
+        const bespokeDishReactions = Array.isArray(dish.companionTasteReactions)
+          ? dish.companionTasteReactions
+          : Array.isArray(recForReactions?.companionTasteReactions)
+            ? recForReactions.companionTasteReactions
+            : null;
+        const bespokeByCompanionId = bespokeDishReactions
+          ? Object.fromEntries(bespokeDishReactions.map((r) => [r.companionId, r]))
+          : null;
+
+        const activeCompanionIds = Array.isArray(ctx.partyCompanionIds)
+          ? ctx.partyCompanionIds
+          : bespokeDishReactions
+            ? bespokeDishReactions.map((r) => r.companionId)
+            : Object.keys(COMPANION_FAVORITE_DISHES);
+
+        const companionReactions = [];
+        let synergyCritFromTable = 0;
+
+        for (const cid of activeCompanionIds) {
+          const bespoke = bespokeByCompanionId?.[cid];
+          if (bespoke) {
+            const pref = COMPANION_FAVORITE_DISHES[cid];
+            const gain = (dish.isGreatSuccess ? 15 : 10) + (dish.monsterPrepState === 'PREPROCESSED_OPTIMAL' ? 4 : 0);
+            const bond = this.companionTableAffinity[cid] || {
+              affinityScore: 0,
+              favoriteMealsShared: 0,
+              linkCritBonusPct: 0,
+            };
+            this.companionTableAffinity[cid] = bond;
+            bond.affinityScore = Math.min(100, bond.affinityScore + gain);
+            bond.favoriteMealsShared += 1;
+            const critBonus =
+              (pref?.baseLinkCritBonusPct || 3) +
+              (dish.isGreatSuccess ? 2 : 0) +
+              Math.min(5, Math.floor(bond.affinityScore / 20));
+            bond.linkCritBonusPct = critBonus;
+            synergyCritFromTable = Math.max(synergyCritFromTable, critBonus);
+
+            companionReactions.push({
+              companionId: cid,
+              companionName: bespoke.companionName || pref?.companionName || cid,
+              roleTitle: bespoke.roleTitle || pref?.roleTitle || '',
+              reactionType: 'DUNGEON_MESHI_TASTING',
+              attitudeTag: bespoke.attitudeTag || 'gourmet_tasting',
+              affinityGained: gain,
+              totalAffinity: bond.affinityScore,
+              linkCritBonusPct: critBonus,
+              dialogueLineZh: bespoke.dialogueLineZh,
+            });
+            continue;
+          }
+          const pref = COMPANION_FAVORITE_DISHES[cid];
+          if (!pref) continue;
+          const isFavorite = pref.favoriteRecipeIds.includes(dish.recipeId);
+          const isLikedCategory =
+            pref.likedCategories.includes(dish.category) ||
+            pref.likedCategories.includes(dish.cookingTechnique);
+
+          if (isFavorite) {
+            const gain = dish.isGreatSuccess ? 16 : 9;
+            const bond = this.companionTableAffinity[cid];
+            bond.affinityScore = Math.min(100, bond.affinityScore + gain);
+            bond.favoriteMealsShared += 1;
+            const critBonus =
+              pref.baseLinkCritBonusPct +
+              (dish.isGreatSuccess ? 2 : 0) +
+              Math.min(5, Math.floor(bond.affinityScore / 20));
+            bond.linkCritBonusPct = critBonus;
+            synergyCritFromTable = Math.max(synergyCritFromTable, critBonus);
+
+            companionReactions.push({
+              companionId: cid,
+              companionName: pref.companionName,
+              roleTitle: pref.roleTitle,
+              reactionType: 'FAVORITE_DISH',
+              affinityGained: gain,
+              totalAffinity: bond.affinityScore,
+              linkCritBonusPct: critBonus,
+              dialogueLineZh: dish.isGreatSuccess ? pref.greatSuccessLineZh : pref.tastingLineZh,
+            });
+          } else if (isLikedCategory) {
+            const gain = dish.isGreatSuccess ? 5 : 3;
+            const bond = this.companionTableAffinity[cid];
+            bond.affinityScore = Math.min(100, bond.affinityScore + gain);
+            bond.linkCritBonusPct = Math.max(
+              bond.linkCritBonusPct,
+              1 + Math.floor(bond.affinityScore / 35)
+            );
+          }
+        }
+
+        const appliedAtGameSec = this._getCurrentGameSeconds();
+        const durationGameSeconds = Math.max(
+          60,
+          Math.round(
+            Number(
+              ctx.durationGameSeconds ??
+                dish.durationGameSeconds ??
+                (dish.untilLongRest
+                  ? dish.isGreatSuccess
+                    ? 43200
+                    : 28800
+                  : Math.max(1, dish.durationBattles || 3) * 3600)
+            )
+          )
+        );
+        const dishEffects = dish.buffEffects || {};
+
+        this.activeMealBuff = {
+          recipeId: dish.recipeId,
+          thermalStatus: activeMealTemperature(dish.thermalStatus, appliedAtGameSec, recForReactions ?? dish),
+          dishName: dish.displayName,
+          isThreeCourseBanquet: false,
+          isGreatSuccess: dish.isGreatSuccess,
+          qualityTier: dish.qualityTier,
+          untilLongRest: dish.untilLongRest,
+          remainingLongRests: Math.max(1, dish.longRestCharges || 1),
+          remainingBattles: dish.durationBattles,
+          durationGameSeconds,
+          remainingGameSeconds: durationGameSeconds,
+          appliedAtGameSec,
+          expiresAtGameSec: appliedAtGameSec + durationGameSeconds,
+          isDungeonMeshiDish: Boolean(dish.isDungeonMeshiDish),
+          monsterPrepState: dish.monsterPrepState || 'NONE',
+          hasResidualToxinOrBitterness: Boolean(dish.hasResidualToxinOrBitterness),
+          monsterResidualDebuff: dish.monsterResidualDebuff || null,
+          nutritionProfile: dish.nutritionProfile || null,
+          effects: {
+            ...dishEffects,
+            companionLinkCritBonusPct:
+              (dishEffects.partyLinkCritPct || 0) + synergyCritFromTable,
+          },
+          activeCompanionReactions: companionReactions,
+        };
+
+        const mealInstantHeal = Number(
+          dishEffects.instantHealHp || dishEffects.satietyInstantHealHp || 0
+        );
+        const servingNote = this.activeMealBuff.thermalStatus?.kind === 'warm' ? '趁热' :
+          this.activeMealBuff.thermalStatus?.kind === 'chilled' ? '趁凉' : '';
+        const dishIdentity = isMealId(dish.instanceId) ? dish.instanceId : dish.uid;
+        const hasUniqueInstance = !this._inventoryService || isMealId(dish.instanceId);
+        let committedReceipt = null;
+        if (!suppressReceipt && fromPouch && hasUniqueInstance && isMealId(dishIdentity) && isMealId(dish.recipeId)) {
+          const commandId = explicitCommandId ?? `cmd_consume_dish_${this._domainCmdSeq++}`;
+          const foodItemId = isMealId(dish.itemId) ? dish.itemId : `dish_${dish.recipeId}`;
+          const binding = Object.freeze({ version: 1, foodItemId, recipeId: dish.recipeId, portions: 1 });
+          const command = { actorId, commandId, dishUid: dishIdentity, expectedRevision: 0 };
+          const state = {
+            dishUid: dishIdentity,
+            ownerId: actorId,
+            tableId: null,
+            dish,
+            binding,
+            remaining: 1,
+            revision: 0,
+            commands: [],
+          };
+          let capturedPlan = null;
+          const committed = commitServing({
+            binding,
+            command,
+            state: { ...state, receipts: this._consumptionReceipts },
+            transact: (plan) => {
+              capturedPlan = plan;
+              return {
+                ok: true,
+                receipt: recordServing(state, plan.command, this._consumptionReceipts),
+              };
+            },
+          });
+          if (!committed.ok || !committed.receipt) {
+            restoreMealState();
+            return { ok: false, reason: committed.reason || 'transaction_failed' };
+          }
+          committedReceipt = committed.receipt;
+          if (committed.idempotentReplay !== true && this._onFact && this._factContext) {
+            commitFactArgs = { committed, receipt: committed.receipt, plan: capturedPlan };
+          }
+        }
+
+        if (trustedAlreadyConsumed && grant) {
+          grant.consumed = true;
+          getRedeemedServingsSet(this).add(grant.redemptionKey);
+        }
+
+        payload = {
+          ok: true,
+          isDubious: false,
+          instantHealHp: mealInstantHeal,
+          activeMealBuff: this.activeMealBuff,
+          companionReactions,
+          ...(committedReceipt ? { receipt: committedReceipt } : {}),
+          messageZh:
+            companionReactions.length > 0
+              ? `全队${servingNote}享用了《${dish.displayName}》！${companionReactions.map((r) => `${r.companionName}大为赞叹（默契 +${r.affinityGained}，连携暴击率 +${r.linkCritBonusPct}%）`).join('；')}！`
+              : `全队${servingNote}享用了《${dish.displayName}》，${dish.buffSummaryZh || '获得了丰盛的营火料理增益'}！`,
+        };
+      }
+    } catch {
+      restoreMealState();
+      return { ok: false, reason: 'transaction_failed' };
+    }
+
+    let projectionFailed = publishDeferredInventoryEvents(this._getPublishEventBus(), deferredEvents);
+    if (commitFactArgs) {
+      try {
+        const ctx = this._factContext(commitFactArgs.receipt, {
+          dish,
+          status: dish.thermalStatus ?? null,
+          plan: commitFactArgs.plan,
+        });
+        if (ctx != null) {
+          const fact = servingFact(commitFactArgs.committed, ctx);
+          if (fact && fact.ok !== false) {
+            this._onFact(fact);
+          }
+        }
+      } catch {
         projectionFailed = true;
       }
     }
-    return {
-      ok: true,
-      isDubious: false,
-      instantHealHp: mealInstantHeal,
-      activeMealBuff: this.activeMealBuff,
-      companionReactions,
-      ...(committedReceipt ? { receipt: committedReceipt } : {}),
-      ...(projectionFailed ? { projectionFailed: true } : {}),
-      messageZh:
-        companionReactions.length > 0
-          ? `全队${servingNote}享用了《${dish.displayName}》！${companionReactions.map((r) => `${r.companionName}大为赞叹（默契 +${r.affinityGained}，连携暴击率 +${r.linkCritBonusPct}%）`).join('；')}！`
-          : `全队${servingNote}享用了《${dish.displayName}》，${dish.buffSummaryZh || '获得了丰盛的营火料理增益'}！`,
-    };
+    return projectionFailed ? { ...payload, projectionFailed: true } : payload;
   }
 
   onCombatCompleted() {
@@ -19344,6 +20015,7 @@ export class CookingSystemV10 {
       this.cookedDishes = JSON.parse(JSON.stringify(data.cookedDishes));
     }
     this._consumptionReceipts.clear();
+    REDEEMED_SERVINGS_BY_COOKING.set(this, new Set());
     if (Array.isArray(data.consumptionReceipts)) {
       for (const entry of data.consumptionReceipts) {
         if (entry && typeof entry === 'object' && validServingCommand(entry.command) &&
@@ -19423,6 +20095,69 @@ export class CookingSystemV10 {
       seaFogVisionBonusM: Number(fx.seaFogVisionBonusM || 0),
     };
   }
+}
+
+export function createDiningServingBridge(cookingSystem, hooks = {}) {
+  if (!(cookingSystem instanceof CookingSystemV10)) return null;
+  const entry = {
+    isDishServed: typeof hooks?.isDishServed === 'function' ? hooks.isDishServed : null,
+    requiresPortionCommand:
+      typeof hooks?.requiresPortionCommand === 'function' ? hooks.requiresPortionCommand : null,
+  };
+  let bridges = DINING_BRIDGES_BY_COOKING.get(cookingSystem);
+  if (!bridges) {
+    bridges = new Set();
+    DINING_BRIDGES_BY_COOKING.set(cookingSystem, bridges);
+  }
+  bridges.add(entry);
+  let released = false;
+  return Object.freeze({
+    issueDeductionGrant(partyContext, spec = {}) {
+      if (released || !partyContext || typeof partyContext !== 'object') return null;
+      if (!isMealId(spec.actorId) || !isMealId(spec.redemptionKey)) return null;
+      const grant = {
+        cooking: cookingSystem,
+        actorId: spec.actorId,
+        dishUid: isMealId(spec.dishUid) ? spec.dishUid : null,
+        instanceId: isMealId(spec.instanceId) ? spec.instanceId : null,
+        itemId: isMealId(spec.itemId) ? spec.itemId : null,
+        recipeId: isMealId(spec.recipeId) ? spec.recipeId : null,
+        servingId: isMealId(spec.servingId) ? spec.servingId : null,
+        redemptionKey: spec.redemptionKey,
+        source: spec.source === 'tavern_purchase' ? 'tavern_purchase' : 'cooked_inventory',
+        isPortion: spec.isPortion === true,
+        consumed: false,
+      };
+      DINING_DEDUCTION_GRANTS.set(partyContext, grant);
+      return Object.freeze({
+        revoke() {
+          grant.consumed = true;
+        },
+        isRedeemed() {
+          return grant.consumed;
+        },
+      });
+    },
+    markRedeemed(redemptionKey) {
+      if (isMealId(redemptionKey)) {
+        getRedeemedServingsSet(cookingSystem).add(redemptionKey);
+      }
+    },
+    clearRedeemed() {
+      REDEEMED_SERVINGS_BY_COOKING.set(cookingSystem, new Set());
+    },
+    captureSnapshot() {
+      return new Set(REDEEMED_SERVINGS_BY_COOKING.get(cookingSystem) || []);
+    },
+    restoreSnapshot(snapshot) {
+      REDEEMED_SERVINGS_BY_COOKING.set(cookingSystem, new Set(snapshot || []));
+    },
+    release() {
+      if (released) return;
+      released = true;
+      bridges.delete(entry);
+    },
+  });
 }
 
 /* ============================================================================

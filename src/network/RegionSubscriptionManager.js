@@ -11,7 +11,10 @@ import {
   canPeerEnterOuterWorld,
   evaluatePeerVisibility,
 } from '../core/RealmVisibilityPolicy.js';
-import { validateRegionDeltaOperation } from '../world/regions/RegionDeltaStore.js';
+import {
+  RegionDeltaStore,
+  validateRegionDeltaOperation,
+} from '../world/regions/RegionDeltaStore.js';
 import {
   canonicalStringify,
   computeCanonicalStateHash,
@@ -34,8 +37,444 @@ const FORBIDDEN_PRIVATE_PAYLOAD_KEYS = new Set([
   'secretUnrevealedPayload',
 ]);
 
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const MAX_PAYLOAD_DEPTH = 32;
+const MAX_PAYLOAD_ARRAY_LENGTH = 4096;
+const UNSUPPORTED_STORE_FALSE_FLAGS = Object.freeze([
+  'atomic',
+  'synchronous',
+  'syncAtomic',
+  'supportsAtomicRollback',
+]);
+const UNSUPPORTED_STORE_TRUE_FLAGS = Object.freeze(['async', 'isAsync']);
+
+function hasOwn(obj, key) {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+function failPrepare(reason, extra) {
+  return Object.freeze(extra ? { ok: false, reason, ...extra } : { ok: false, reason });
+}
+
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isStrictPlainObject(value) {
+  if (!isPlainObject(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function isAsyncOrGeneratorFunction(fn) {
+  if (typeof fn !== 'function') return false;
+  const tag = Object.prototype.toString.call(fn);
+  return (
+    tag === '[object AsyncFunction]' ||
+    tag === '[object GeneratorFunction]' ||
+    tag === '[object AsyncGeneratorFunction]'
+  );
+}
+
+function isSyncFunction(fn) {
+  return typeof fn === 'function' && !isAsyncOrGeneratorFunction(fn);
+}
+
+function readOwnDataProperty(obj, key) {
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return { ok: false, found: false };
+  if (!desc.enumerable || !hasOwn(desc, 'value')) return { ok: false, found: true };
+  return { ok: true, found: true, value: desc.value };
+}
+
+function readPrototypeProperty(obj, key) {
+  let cursor = obj;
+  while (cursor !== null) {
+    const desc = Object.getOwnPropertyDescriptor(cursor, key);
+    if (desc) {
+      if (!hasOwn(desc, 'value')) {
+        return { found: true, isAccessor: true, value: undefined };
+      }
+      return { found: true, isAccessor: false, value: desc.value };
+    }
+    cursor = Object.getPrototypeOf(cursor);
+  }
+  return { found: false, isAccessor: false, value: undefined };
+}
+
+function hasThenableShape(value) {
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) {
+    return false;
+  }
+  if (value instanceof Promise || Object.prototype.toString.call(value) === '[object Promise]') {
+    return true;
+  }
+  const thenProp = readPrototypeProperty(value, 'then');
+  if (!thenProp.found) return false;
+  if (thenProp.isAccessor) return true;
+  return typeof thenProp.value === 'function';
+}
+
+function suppressNativePromiseRejection(value) {
+  if (value instanceof Promise) {
+    value.then(
+      () => {},
+      () => {}
+    );
+  }
+}
+
+function inspectPlainRecordShallow(value, invalidReason) {
+  if (!isStrictPlainObject(value)) {
+    return { ok: false, reason: invalidReason };
+  }
+  const keys = Reflect.ownKeys(value);
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (typeof key !== 'string') return { ok: false, reason: invalidReason };
+    if (DANGEROUS_KEYS.has(key)) return { ok: false, reason: 'dangerous_property' };
+    const desc = Object.getOwnPropertyDescriptor(value, key);
+    if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) {
+      return { ok: false, reason: invalidReason };
+    }
+  }
+  return { ok: true };
+}
+
+function inspectPlainPayloadStructure(value, depth, seen) {
+  if (value === null || value === undefined || typeof value !== 'object') {
+    return { ok: true };
+  }
+  if (depth > MAX_PAYLOAD_DEPTH) return { ok: false, reason: 'json_too_deep' };
+  if (seen.has(value)) return { ok: false, reason: 'circular_json' };
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) {
+      if (Object.getPrototypeOf(value) !== Array.prototype) {
+        return { ok: false, reason: 'invalid_payload' };
+      }
+      if (value.length > MAX_PAYLOAD_ARRAY_LENGTH) {
+        return { ok: false, reason: 'payload_too_large' };
+      }
+      if (Reflect.ownKeys(value).length !== value.length + 1) {
+        return { ok: false, reason: 'invalid_payload' };
+      }
+      for (let i = 0; i < value.length; i += 1) {
+        const desc = Object.getOwnPropertyDescriptor(value, i);
+        if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) {
+          return { ok: false, reason: 'invalid_payload' };
+        }
+        const child = inspectPlainPayloadStructure(desc.value, depth + 1, seen);
+        if (!child.ok) return child;
+      }
+      return { ok: true };
+    }
+    if (!isStrictPlainObject(value)) {
+      return { ok: false, reason: 'invalid_payload' };
+    }
+    const keys = Reflect.ownKeys(value);
+    for (let i = 0; i < keys.length; i += 1) {
+      const key = keys[i];
+      if (typeof key !== 'string') return { ok: false, reason: 'invalid_payload' };
+      if (DANGEROUS_KEYS.has(key)) return { ok: false, reason: 'dangerous_property' };
+      const desc = Object.getOwnPropertyDescriptor(value, key);
+      if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) {
+        return { ok: false, reason: 'invalid_payload' };
+      }
+      const child = inspectPlainPayloadStructure(desc.value, depth + 1, seen);
+      if (!child.ok) return child;
+    }
+    return { ok: true };
+  } finally {
+    seen.delete(value);
+  }
+}
+
+function isMatchingRegionKey(candidate, expectedKey) {
+  if (!isStrictPlainObject(candidate)) return false;
+  const worldId = readOwnDataProperty(candidate, 'worldId');
+  const domainId = readOwnDataProperty(candidate, 'domainId');
+  const floorId = readOwnDataProperty(candidate, 'floorId');
+  const regionId = readOwnDataProperty(candidate, 'regionId');
+  return (
+    worldId.ok &&
+    worldId.value === expectedKey.worldId &&
+    domainId.ok &&
+    domainId.value === expectedKey.domainId &&
+    floorId.ok &&
+    floorId.value === expectedKey.floorId &&
+    regionId.ok &&
+    regionId.value === expectedKey.regionId
+  );
+}
+
+function isValidSyncRegionDeltaPatch(patch, expectedKey, expectedOpId) {
+  if (!isStrictPlainObject(patch) || hasThenableShape(patch)) return false;
+  if (!isMatchingRegionKey(patch, expectedKey)) return false;
+  const epoch = readOwnDataProperty(patch, 'epoch');
+  const fromRev = readOwnDataProperty(patch, 'fromRevision');
+  const toRev = readOwnDataProperty(patch, 'toRevision');
+  const baseHash = readOwnDataProperty(patch, 'baseHash');
+  const resultHash = readOwnDataProperty(patch, 'resultHash');
+  const operations = readOwnDataProperty(patch, 'operations');
+  if (
+    !epoch.ok ||
+    typeof epoch.value !== 'number' ||
+    !Number.isSafeInteger(epoch.value) ||
+    epoch.value < 0
+  ) {
+    return false;
+  }
+  if (
+    !fromRev.ok ||
+    typeof fromRev.value !== 'number' ||
+    !Number.isSafeInteger(fromRev.value) ||
+    fromRev.value < 0
+  ) {
+    return false;
+  }
+  if (
+    !toRev.ok ||
+    typeof toRev.value !== 'number' ||
+    !Number.isSafeInteger(toRev.value) ||
+    toRev.value <= fromRev.value
+  ) {
+    return false;
+  }
+  if (!baseHash.ok || typeof baseHash.value !== 'string') return false;
+  if (!resultHash.ok || typeof resultHash.value !== 'string' || resultHash.value.trim().length === 0) {
+    return false;
+  }
+  if (
+    !operations.ok ||
+    !Array.isArray(operations.value) ||
+    Object.getPrototypeOf(operations.value) !== Array.prototype ||
+    operations.value.length < 1 ||
+    Reflect.ownKeys(operations.value).length !== operations.value.length + 1 ||
+    toRev.value !== fromRev.value + operations.value.length
+  ) {
+    return false;
+  }
+  let matchedOp = false;
+  for (let i = 0; i < operations.value.length; i += 1) {
+    const desc = Object.getOwnPropertyDescriptor(operations.value, i);
+    if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) return false;
+    const op = desc.value;
+    if (!isStrictPlainObject(op)) return false;
+    const opIdProp = readOwnDataProperty(op, 'opId');
+    if (opIdProp.ok && opIdProp.value === expectedOpId) {
+      matchedOp = true;
+    }
+  }
+  if (!matchedOp) return false;
+  const encodedBytes = readOwnDataProperty(patch, 'encodedBytes');
+  if (encodedBytes.found) {
+    if (!encodedBytes.ok) return false;
+    if (
+      encodedBytes.value !== undefined &&
+      (typeof encodedBytes.value !== 'number' ||
+        !Number.isSafeInteger(encodedBytes.value) ||
+        encodedBytes.value < 0)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function validateSyncExternalResult(result, expectedKey, expectedOpId) {
+  if (hasThenableShape(result)) {
+    suppressNativePromiseRejection(result);
+    return { ok: false, reason: 'external_store_async_unsupported' };
+  }
+  if (!isStrictPlainObject(result)) {
+    return { ok: false, reason: 'external_store_invalid_result' };
+  }
+  const okProto = readPrototypeProperty(result, 'ok');
+  if (okProto.found) {
+    const okOwn = readOwnDataProperty(result, 'ok');
+    if (!okOwn.ok) return { ok: false, reason: 'external_store_invalid_result' };
+    if (okOwn.value === false) {
+      const reasonOwn = readOwnDataProperty(result, 'reason');
+      if (reasonOwn.ok && typeof reasonOwn.value === 'string' && reasonOwn.value.trim().length > 0) {
+        return { ok: false, reason: reasonOwn.value.trim() };
+      }
+      return { ok: false, reason: 'external_store_rejected' };
+    }
+    if (okOwn.value !== true) {
+      return { ok: false, reason: 'external_store_invalid_result' };
+    }
+    const applied = readOwnDataProperty(result, 'applied');
+    if (applied.found) {
+      if (!applied.ok) return { ok: false, reason: 'external_store_invalid_result' };
+      if (applied.value === false) return { ok: false, reason: 'external_store_rejected' };
+    }
+    const committed = readOwnDataProperty(result, 'committed');
+    if (committed.found) {
+      if (!committed.ok) return { ok: false, reason: 'external_store_invalid_result' };
+      if (committed.value === false) return { ok: false, reason: 'external_store_rejected' };
+    }
+    const opId = readOwnDataProperty(result, 'opId');
+    if (opId.found && (!opId.ok || (opId.value !== undefined && opId.value !== expectedOpId))) {
+      return { ok: false, reason: 'external_store_invalid_result' };
+    }
+    const rk = readOwnDataProperty(result, 'regionKey');
+    if (rk.found && (!rk.ok || (rk.value !== undefined && !isMatchingRegionKey(rk.value, expectedKey)))) {
+      return { ok: false, reason: 'external_store_invalid_result' };
+    }
+    const patch = readOwnDataProperty(result, 'patch');
+    if (
+      patch.found &&
+      (!patch.ok ||
+        (patch.value !== undefined && !isValidSyncRegionDeltaPatch(patch.value, expectedKey, expectedOpId)))
+    ) {
+      return { ok: false, reason: 'external_store_invalid_result' };
+    }
+    const revision = readOwnDataProperty(result, 'revision');
+    if (
+      revision.found &&
+      (!revision.ok ||
+        (revision.value !== undefined &&
+          (typeof revision.value !== 'number' ||
+            !Number.isSafeInteger(revision.value) ||
+            revision.value < 1)))
+    ) {
+      return { ok: false, reason: 'external_store_invalid_result' };
+    }
+    return { ok: true };
+  }
+  if (isValidSyncRegionDeltaPatch(result, expectedKey, expectedOpId)) {
+    return { ok: true };
+  }
+  return { ok: false, reason: 'external_store_invalid_result' };
+}
+
+function invokeExternalCancelSafely(handle) {
+  if (!handle) return;
+  try {
+    const res = handle.cancel();
+    if (hasThenableShape(res)) {
+      suppressNativePromiseRejection(res);
+    }
+  } catch {
+    // Discard best-effort; caller is already transitioning to a terminal state.
+  }
+}
+
+function validateExternalPrepareHandle(handle) {
+  if (hasThenableShape(handle)) {
+    suppressNativePromiseRejection(handle);
+    return { ok: false, reason: 'external_store_async_unsupported' };
+  }
+  if (!isStrictPlainObject(handle)) {
+    return { ok: false, reason: 'external_store_invalid_result' };
+  }
+  const okOwn = readOwnDataProperty(handle, 'ok');
+  if (!okOwn.ok) return { ok: false, reason: 'external_store_invalid_result' };
+  if (okOwn.value === false) {
+    const reasonOwn = readOwnDataProperty(handle, 'reason');
+    const reason =
+      reasonOwn.ok && typeof reasonOwn.value === 'string' && reasonOwn.value.trim().length > 0
+        ? reasonOwn.value.trim()
+        : 'external_store_rejected';
+    return { ok: false, reason };
+  }
+  if (okOwn.value !== true) {
+    return { ok: false, reason: 'external_store_invalid_result' };
+  }
+  const commitOwn = readOwnDataProperty(handle, 'commit');
+  const cancelOwn = readOwnDataProperty(handle, 'cancel');
+  const cleanupCancel = () => {
+    if (cancelOwn.ok && isSyncFunction(cancelOwn.value)) {
+      invokeExternalCancelSafely({ cancel: cancelOwn.value });
+    }
+  };
+  if (!commitOwn.ok || !cancelOwn.ok) {
+    cleanupCancel();
+    return { ok: false, reason: 'external_store_invalid_result' };
+  }
+  if (isAsyncOrGeneratorFunction(commitOwn.value) || isAsyncOrGeneratorFunction(cancelOwn.value)) {
+    cleanupCancel();
+    return { ok: false, reason: 'external_store_async_unsupported' };
+  }
+  if (!isSyncFunction(commitOwn.value) || !isSyncFunction(cancelOwn.value)) {
+    cleanupCancel();
+    return { ok: false, reason: 'external_store_invalid_result' };
+  }
+  return { ok: true, commit: commitOwn.value, cancel: cancelOwn.value };
+}
+
+function inspectExternalStore(store) {
+  if (store === null || store === undefined) {
+    return { ok: true, mode: 'none', fn: null };
+  }
+  if (typeof store !== 'object' || Array.isArray(store)) {
+    return { ok: false, reason: 'invalid_external_store' };
+  }
+  try {
+    if (hasThenableShape(store)) {
+      return { ok: false, reason: 'external_store_async_unsupported' };
+    }
+    for (let i = 0; i < UNSUPPORTED_STORE_FALSE_FLAGS.length; i += 1) {
+      const prop = readPrototypeProperty(store, UNSUPPORTED_STORE_FALSE_FLAGS[i]);
+      if (prop.found && (prop.isAccessor || prop.value === false)) {
+        return { ok: false, reason: 'external_store_unsupported' };
+      }
+    }
+    for (let i = 0; i < UNSUPPORTED_STORE_TRUE_FLAGS.length; i += 1) {
+      const prop = readPrototypeProperty(store, UNSUPPORTED_STORE_TRUE_FLAGS[i]);
+      if (prop.found && (prop.isAccessor || prop.value === true)) {
+        return { ok: false, reason: 'external_store_async_unsupported' };
+      }
+    }
+    const prepareHook = readPrototypeProperty(store, 'prepareOperation');
+    const appendHook = readPrototypeProperty(store, 'appendOperation');
+    const recordPatchHook = readPrototypeProperty(store, 'recordPatch');
+    const hooks = [prepareHook, appendHook, recordPatchHook];
+    for (let i = 0; i < hooks.length; i += 1) {
+      const h = hooks[i];
+      if (!h.found || h.value === undefined || h.value === null) continue;
+      if (h.isAccessor) return { ok: false, reason: 'external_store_unsupported' };
+      if (isAsyncOrGeneratorFunction(h.value)) {
+        return { ok: false, reason: 'external_store_async_unsupported' };
+      }
+      if (!isSyncFunction(h.value)) {
+        return { ok: false, reason: 'external_store_unsupported' };
+      }
+    }
+    const hasPrepare = prepareHook.found && typeof prepareHook.value === 'function';
+    const hasAppend = appendHook.found && typeof appendHook.value === 'function';
+    const hasRecordPatch = recordPatchHook.found && typeof recordPatchHook.value === 'function';
+
+    if (store instanceof RegionDeltaStore) {
+      if (hasPrepare && prepareHook.value === RegionDeltaStore.prototype.prepareOperation) {
+        if (appendHook.value !== RegionDeltaStore.prototype.appendOperation) {
+          if (hasAppend) return { ok: true, mode: 'append', fn: appendHook.value };
+          if (hasRecordPatch) return { ok: true, mode: 'patch_sink_only', fn: null };
+          return { ok: false, reason: 'external_store_unsupported' };
+        }
+        const appendOpsHook = readPrototypeProperty(store, 'appendOperations');
+        if (appendOpsHook.found && appendOpsHook.value !== RegionDeltaStore.prototype.appendOperations) {
+          if (appendOpsHook.isAccessor || !isSyncFunction(appendOpsHook.value)) {
+            return {
+              ok: false,
+              reason: isAsyncOrGeneratorFunction(appendOpsHook.value)
+                ? 'external_store_async_unsupported'
+                : 'external_store_unsupported',
+            };
+          }
+          return { ok: true, mode: 'append', fn: appendHook.value };
+        }
+        return { ok: true, mode: 'prepare', fn: prepareHook.value };
+      }
+    }
+    if (hasPrepare) return { ok: true, mode: 'prepare', fn: prepareHook.value };
+    if (hasAppend) return { ok: true, mode: 'append', fn: appendHook.value };
+    if (hasRecordPatch) return { ok: true, mode: 'patch_sink_only', fn: null };
+    return { ok: false, reason: 'external_store_unsupported' };
+  } catch {
+    return { ok: false, reason: 'external_store_error' };
+  }
 }
 
 function isNonEmptyString(value) {
@@ -246,7 +685,7 @@ export class RegionSubscriptionManager {
     this.maxRetainedPatchesPerRegion = Math.max(2, Math.floor(Number(options.maxRetainedPatchesPerRegion ?? 48)));
     this.maxRetainedBytesPerRegion = Math.max(2048, Math.floor(Number(options.maxRetainedBytesPerRegion ?? 131072)));
     this.checkpointIntervalRevisions = Math.max(2, Math.floor(Number(options.checkpointIntervalRevisions ?? 16)));
-    this.externalRegionDeltaStore = options.externalRegionDeltaStore || null;
+    this.externalRegionDeltaStore = options.externalRegionDeltaStore ?? null;
 
     /**
      * @type {Map<string, {
@@ -309,6 +748,7 @@ export class RegionSubscriptionManager {
     this._opCounter = 0;
     this._subCounter = 0;
     this._checkpointCounter = 0;
+    this._busy = false;
   }
 
   setWorldId(worldId) {
@@ -934,125 +1374,447 @@ export class RegionSubscriptionManager {
   }
 
   /**
+   * Validates, sanitizes, and stages an authoritative region mutation without creating
+   * a region bucket, assigning a public sequence number, or mutating any visible state
+   * until `commit()` succeeds.
+   *
+   * External store contract: only known synchronous atomic semantics are accepted
+   * (`RegionDeltaStore`, sync two-phase `prepareOperation` returning `{ ok: true, commit, cancel }`,
+   * sync legacy `appendOperation` returning `{ ok: true, ... }` or a matching `RegionDeltaPatch`,
+   * or sync post-commit `recordPatch` sink). Async functions, Promises/thenables, throws,
+   * null/falsy/invalid returns, non-atomic flags, unknown extensions, and re-entrant calls
+   * are rejected with zero visible mutation.
+   *
+   * @param {Partial<import('../contracts/RegionDelta.js').RegionKey>} regionKeyInput
+   * @param {object} [opSpec={}]
+   * @returns {Readonly<{ ok: true, commit: () => import('../contracts/RegionDelta.js').RegionOperation | Readonly<{ ok: false, reason: string }>, cancel: () => Readonly<{ ok: boolean, cancelled?: boolean, reason?: string }> }> | Readonly<{ ok: false, reason: string, storage?: string }>}
+   */
+  prepareOperation(regionKeyInput, opSpec = {}) {
+    if (this._busy) {
+      return failPrepare('reentrant_region_operation');
+    }
+
+    const keyShape = inspectPlainRecordShallow(regionKeyInput, 'invalid_region_key');
+    if (!keyShape.ok) {
+      return failPrepare(keyShape.reason);
+    }
+    if (
+      (regionKeyInput.domainId !== undefined &&
+        (typeof regionKeyInput.domainId !== 'number' || !Number.isSafeInteger(regionKeyInput.domainId))) ||
+      (regionKeyInput.floorId !== undefined &&
+        (typeof regionKeyInput.floorId !== 'number' || !Number.isSafeInteger(regionKeyInput.floorId))) ||
+      (regionKeyInput.worldId !== undefined && typeof regionKeyInput.worldId !== 'string') ||
+      (regionKeyInput.regionId !== undefined && typeof regionKeyInput.regionId !== 'string')
+    ) {
+      return failPrepare('invalid_region_key');
+    }
+
+    const specShape = inspectPlainRecordShallow(opSpec, 'invalid_operation_spec');
+    if (!specShape.ok) {
+      return failPrepare(specShape.reason);
+    }
+    if (!isNonEmptyString(opSpec.kind)) {
+      return failPrepare('invalid_operation_kind');
+    }
+    if (opSpec.payload !== undefined) {
+      if (!isStrictPlainObject(opSpec.payload)) {
+        return failPrepare('invalid_payload');
+      }
+      const payloadShape = inspectPlainPayloadStructure(opSpec.payload, 0, new Set());
+      if (!payloadShape.ok) {
+        return failPrepare(payloadShape.reason);
+      }
+    }
+
+    const kind = opSpec.kind.trim();
+    const privacy = sanitizeRegionOperationPayload(
+      opSpec.payload === undefined ? {} : opSpec.payload,
+      kind
+    );
+    if (privacy.blocked) {
+      return failPrepare('privacy_blocked');
+    }
+
+    const baseWorldId = this.worldId;
+    const key = normalizeRegionKey(regionKeyInput, baseWorldId);
+    const token = formatRegionKey(key, baseWorldId);
+    const existingBucket = this._regions.get(token) || null;
+    const existedAtPrepare = existingBucket !== null;
+    const baseEpoch = existingBucket ? existingBucket.epoch : this.epoch;
+    const baseRevision = existingBucket ? existingBucket.revision : 0;
+    const baseHash = existingBucket
+      ? existingBucket.stateHash
+      : computeCanonicalStateHash({
+          regionKey: key,
+          epoch: baseEpoch,
+          revision: 0,
+          entities: {},
+          flags: {},
+        });
+    const nextRevision = baseRevision + 1;
+
+    const explicitEntityId = isNonEmptyString(opSpec.entityId) ? opSpec.entityId.trim() : null;
+    const explicitOpId = isNonEmptyString(opSpec.opId) ? opSpec.opId.trim() : null;
+    const actorId = isNonEmptyString(opSpec.actorId) ? opSpec.actorId.trim() : null;
+    const passportId = isNonEmptyString(opSpec.passportId) ? opSpec.passportId.trim() : null;
+    const redactedForNonParticipants = Boolean(
+      privacy.redactedFields > 0 || opSpec.redactedForNonParticipants
+    );
+    const rawGameSeconds = opSpec.gameSeconds === undefined ? 0 : opSpec.gameSeconds;
+    const baseOpCounter = this._opCounter;
+    const initialNextOpCounter = baseOpCounter + 1;
+
+    const candidateOperation = {
+      opId:
+        explicitOpId ??
+        `rop_${computeFnv1a32Hex(`${token}:${nextRevision}:${initialNextOpCounter}`)}`,
+      kind,
+      entityId: explicitEntityId ?? `entity_${initialNextOpCounter}`,
+      actorId,
+      passportId,
+      revision: nextRevision,
+      gameSeconds: rawGameSeconds,
+      payload: privacy.sanitized,
+      ...(redactedForNonParticipants ? { redactedForNonParticipants: true } : {}),
+    };
+
+    const validation = validateRegionDeltaOperation(candidateOperation, {
+      worldId: baseWorldId,
+      regionKey: key,
+    });
+    if (!validation.ok) {
+      return failPrepare(
+        validation.reason,
+        validation.storage !== undefined ? { storage: validation.storage } : undefined
+      );
+    }
+
+    const validatedGameSeconds = validation.operation.gameSeconds;
+    const validatedPayload = deepClonePlain(validation.operation.payload);
+    const dependsOnOpCounter = explicitEntityId === null || explicitOpId === null;
+
+    const buildStagedState = (opCounterValue, sourceEntities, sourceFlags) => {
+      const entityId = explicitEntityId ?? `entity_${opCounterValue}`;
+      const opId =
+        explicitOpId ?? `rop_${computeFnv1a32Hex(`${token}:${nextRevision}:${opCounterValue}`)}`;
+      /** @type {import('../contracts/RegionDelta.js').RegionOperation} */
+      const operation = {
+        opId,
+        kind,
+        entityId,
+        actorId,
+        passportId,
+        revision: nextRevision,
+        gameSeconds: validatedGameSeconds,
+        payload: deepClonePlain(validatedPayload),
+        ...(redactedForNonParticipants ? { redactedForNonParticipants: true } : {}),
+      };
+      const nextEntities = { ...sourceEntities };
+      const nextFlags = { ...sourceFlags };
+      if (kind === 'plot.object.removed') {
+        delete nextEntities[entityId];
+      } else if (kind === 'world.flag.set') {
+        const flagKey = isNonEmptyString(operation.payload.flagId) ? operation.payload.flagId : entityId;
+        nextFlags[flagKey] = operation.payload.value !== false;
+      } else {
+        nextEntities[entityId] = {
+          kind,
+          revision: nextRevision,
+          actorId: operation.actorId,
+          gameSeconds: operation.gameSeconds,
+          payload: deepClonePlain(operation.payload),
+        };
+      }
+      const nextStateHash = computeCanonicalStateHash({
+        regionKey: key,
+        epoch: baseEpoch,
+        revision: nextRevision,
+        entities: nextEntities,
+        flags: nextFlags,
+      });
+      return { operation, nextEntities, nextFlags, nextStateHash };
+    };
+
+    const matchesPreparedBase = (liveBucket) => {
+      if (existedAtPrepare && !liveBucket) return false;
+      if (!liveBucket) return this.epoch === baseEpoch;
+      return (
+        liveBucket.revision === baseRevision &&
+        liveBucket.stateHash === baseHash &&
+        liveBucket.epoch === baseEpoch
+      );
+    };
+
+    const externalStore = this.externalRegionDeltaStore;
+    const extSpec = inspectExternalStore(externalStore);
+    if (!extSpec.ok) {
+      return failPrepare(extSpec.reason);
+    }
+
+    let staged = buildStagedState(
+      initialNextOpCounter,
+      existingBucket ? existingBucket.entities : {},
+      existingBucket ? existingBucket.flags : {}
+    );
+    let externalPrepared = null;
+
+    if (extSpec.mode === 'prepare') {
+      let rawHandle;
+      this._busy = true;
+      try {
+        try {
+          rawHandle = extSpec.fn.call(externalStore, { ...key }, deepClonePlain(staged.operation));
+        } catch {
+          return failPrepare('external_store_error');
+        }
+        const checked = validateExternalPrepareHandle(rawHandle);
+        if (!checked.ok) {
+          return failPrepare(checked.reason);
+        }
+        externalPrepared = { commit: checked.commit, cancel: checked.cancel };
+        if (
+          this.worldId !== baseWorldId ||
+          this.externalRegionDeltaStore !== externalStore ||
+          !matchesPreparedBase(this._regions.get(token) || null) ||
+          this._opCounter !== baseOpCounter
+        ) {
+          invokeExternalCancelSafely(externalPrepared);
+          return failPrepare('stale_base_revision');
+        }
+      } finally {
+        this._busy = false;
+      }
+    }
+
+    let state = 'staged';
+    let committedOperation = null;
+    let terminalFailure = null;
+
+    const releaseStaged = () => {
+      staged = null;
+      externalPrepared = null;
+    };
+
+    const cancelExternalUnderGuard = (handle) => {
+      if (!handle) return;
+      if (this._busy) {
+        invokeExternalCancelSafely(handle);
+        return;
+      }
+      this._busy = true;
+      try {
+        invokeExternalCancelSafely(handle);
+      } finally {
+        this._busy = false;
+      }
+    };
+
+    const rejectTerminal = (reason) => {
+      const extToCancel = externalPrepared;
+      state = 'rejected';
+      terminalFailure = failPrepare(reason);
+      releaseStaged();
+      cancelExternalUnderGuard(extToCancel);
+      return terminalFailure;
+    };
+
+    const commit = () => {
+      if (state === 'committed') {
+        return deepClonePlain(committedOperation);
+      }
+      if (state === 'cancelled') {
+        return failPrepare('already_cancelled');
+      }
+      if (state === 'rejected') {
+        return terminalFailure;
+      }
+      if (state === 'committing' || this._busy) {
+        return failPrepare('reentrant_region_commit');
+      }
+      if (this.worldId !== baseWorldId) {
+        return rejectTerminal('stale_world_id');
+      }
+      if (this.externalRegionDeltaStore !== externalStore) {
+        return rejectTerminal('stale_external_store');
+      }
+      const liveBucket = this._regions.get(token) || null;
+      if (!matchesPreparedBase(liveBucket)) {
+        return rejectTerminal('stale_base_revision');
+      }
+      const liveExtSpec = inspectExternalStore(externalStore);
+      if (!liveExtSpec.ok) {
+        return rejectTerminal(liveExtSpec.reason);
+      }
+      if (liveExtSpec.mode !== extSpec.mode) {
+        return rejectTerminal('stale_external_store');
+      }
+
+      const expectedBaseOpCounter = this._opCounter;
+      const nextOpCounter = expectedBaseOpCounter + 1;
+      state = 'committing';
+      this._busy = true;
+
+      try {
+        let activeStaged = staged;
+        if (dependsOnOpCounter && expectedBaseOpCounter !== baseOpCounter) {
+          activeStaged = buildStagedState(
+            nextOpCounter,
+            liveBucket ? liveBucket.entities : {},
+            liveBucket ? liveBucket.flags : {}
+          );
+          if (liveExtSpec.mode === 'prepare') {
+            const staleExt = externalPrepared;
+            externalPrepared = null;
+            invokeExternalCancelSafely(staleExt);
+            let rePreparedRaw;
+            try {
+              rePreparedRaw = liveExtSpec.fn.call(
+                externalStore,
+                { ...key },
+                deepClonePlain(activeStaged.operation)
+              );
+            } catch {
+              return rejectTerminal('external_store_error');
+            }
+            const reChecked = validateExternalPrepareHandle(rePreparedRaw);
+            if (!reChecked.ok) {
+              return rejectTerminal(reChecked.reason);
+            }
+            externalPrepared = { commit: reChecked.commit, cancel: reChecked.cancel };
+            const liveAfterRePrepare = this._regions.get(token) || null;
+            if (
+              this.worldId !== baseWorldId ||
+              this.externalRegionDeltaStore !== externalStore ||
+              liveAfterRePrepare !== liveBucket ||
+              !matchesPreparedBase(liveAfterRePrepare) ||
+              this._opCounter !== expectedBaseOpCounter
+            ) {
+              return rejectTerminal('stale_base_revision');
+            }
+          }
+        }
+
+        const returnOp = deepClonePlain(activeStaged.operation);
+
+        if (liveExtSpec.mode === 'prepare') {
+          const handle = externalPrepared;
+          externalPrepared = null;
+          let extResult;
+          try {
+            extResult = handle.commit();
+          } catch {
+            return rejectTerminal('external_store_error');
+          }
+          const verdict = validateSyncExternalResult(extResult, key, activeStaged.operation.opId);
+          if (!verdict.ok) {
+            return rejectTerminal(verdict.reason);
+          }
+        } else if (liveExtSpec.mode === 'append') {
+          let extResult;
+          try {
+            extResult = liveExtSpec.fn.call(
+              externalStore,
+              { ...key },
+              deepClonePlain(activeStaged.operation)
+            );
+          } catch {
+            return rejectTerminal('external_store_error');
+          }
+          const verdict = validateSyncExternalResult(extResult, key, activeStaged.operation.opId);
+          if (!verdict.ok) {
+            return rejectTerminal(verdict.reason);
+          }
+        }
+
+        const liveAfter = this._regions.get(token) || null;
+        if (
+          this.worldId !== baseWorldId ||
+          this.externalRegionDeltaStore !== externalStore ||
+          liveAfter !== liveBucket ||
+          !matchesPreparedBase(liveAfter) ||
+          this._opCounter !== expectedBaseOpCounter
+        ) {
+          return rejectTerminal('stale_base_revision');
+        }
+
+        const updatedAtUtc = new Date().toISOString();
+        let targetBucket = liveBucket;
+        if (!targetBucket) {
+          targetBucket = this._createRegionBucket({ ...key }, token);
+          targetBucket.epoch = baseEpoch;
+          targetBucket.stateHash = baseHash;
+          targetBucket.pendingBaseHash = baseHash;
+          this._regions.set(token, targetBucket);
+        }
+        if (targetBucket.pendingOps.length === 0) {
+          targetBucket.pendingBaseRevision = targetBucket.revision;
+          targetBucket.pendingBaseHash = targetBucket.stateHash;
+        }
+
+        targetBucket.revision = nextRevision;
+        this._opCounter = nextOpCounter;
+        targetBucket.entities = activeStaged.nextEntities;
+        targetBucket.flags = activeStaged.nextFlags;
+        targetBucket.updatedAtUtc = updatedAtUtc;
+        targetBucket.stateHash = activeStaged.nextStateHash;
+        targetBucket.pendingOps.push(activeStaged.operation);
+
+        committedOperation = returnOp;
+        state = 'committed';
+        releaseStaged();
+        return deepClonePlain(committedOperation);
+      } catch {
+        return rejectTerminal('region_commit_error');
+      } finally {
+        this._busy = false;
+        if (state === 'committing') {
+          state = 'rejected';
+        }
+      }
+    };
+
+    const cancel = () => {
+      if (state === 'committed') {
+        return failPrepare('already_committed');
+      }
+      if (state === 'rejected') {
+        return failPrepare('already_rejected');
+      }
+      if (state === 'cancelled') {
+        return Object.freeze({ ok: true, cancelled: true });
+      }
+      if (state === 'committing' || this._busy) {
+        return failPrepare('reentrant_region_commit');
+      }
+      const extToCancel = externalPrepared;
+      state = 'cancelled';
+      releaseStaged();
+      cancelExternalUnderGuard(extToCancel);
+      return Object.freeze({ ok: true, cancelled: true });
+    };
+
+    return Object.freeze({ ok: true, commit, cancel });
+  }
+
+  /**
    * Records an authoritative world/region mutation into the target region's ordered operation log.
    * Automatically blocks unrevealed secret encounters and strips private stash / hiddenFortune fields.
+   * Routes through `prepareOperation` and preserves legacy return compatibility (operation or `null`).
    *
    * @param {Partial<import('../contracts/RegionDelta.js').RegionKey>} regionKeyInput
    * @param {object} opSpec
    * @returns {import('../contracts/RegionDelta.js').RegionOperation | null}
    */
   recordOperation(regionKeyInput, opSpec = {}) {
-    if (!isPlainObject(opSpec) || !isNonEmptyString(opSpec.kind)) {
+    const prepared = this.prepareOperation(regionKeyInput, opSpec);
+    if (!prepared || prepared.ok !== true) {
       return null;
     }
-    const kind = opSpec.kind.trim();
-    const privacy = sanitizeRegionOperationPayload(opSpec.payload || {}, kind);
-    if (privacy.blocked) {
+    const committed = prepared.commit();
+    if (!committed || committed.ok === false) {
       return null;
     }
-
-    const key = normalizeRegionKey(regionKeyInput, this.worldId);
-    const token = formatRegionKey(key, this.worldId);
-    const existingBucket = this._regions.get(token) || null;
-    const nextRevision = (existingBucket ? existingBucket.revision : 0) + 1;
-    const nextOpCounter = this._opCounter + 1;
-
-    const entityId = isNonEmptyString(opSpec.entityId)
-      ? opSpec.entityId.trim()
-      : `entity_${nextOpCounter}`;
-
-    const candidateOperation = {
-      opId: isNonEmptyString(opSpec.opId)
-        ? opSpec.opId.trim()
-        : `rop_${computeFnv1a32Hex(`${token}:${nextRevision}:${nextOpCounter}`)}`,
-      kind,
-      entityId,
-      actorId: isNonEmptyString(opSpec.actorId) ? opSpec.actorId.trim() : null,
-      passportId: isNonEmptyString(opSpec.passportId) ? opSpec.passportId.trim() : null,
-      revision: nextRevision,
-      gameSeconds: opSpec.gameSeconds === undefined ? 0 : opSpec.gameSeconds,
-      payload: privacy.sanitized,
-      ...(privacy.redactedFields > 0 || opSpec.redactedForNonParticipants
-        ? { redactedForNonParticipants: true }
-        : {}),
-    };
-
-    const validation = validateRegionDeltaOperation(candidateOperation, {
-      worldId: this.worldId,
-      regionKey: key,
-    });
-    if (!validation.ok) {
-      return null;
-    }
-
-    /** @type {import('../contracts/RegionDelta.js').RegionOperation} */
-    const operation = {
-      ...candidateOperation,
-      gameSeconds: validation.operation.gameSeconds,
-      payload: deepClonePlain(validation.operation.payload),
-    };
-
-    const baseBucket = existingBucket || this._createRegionBucket(key, token);
-    const nextEntities = { ...baseBucket.entities };
-    const nextFlags = { ...baseBucket.flags };
-
-    // Stage materialized state before writing to any external store or mutating the bucket
-    if (kind === 'plot.object.removed') {
-      delete nextEntities[entityId];
-    } else if (kind === 'world.flag.set') {
-      const flagKey = isNonEmptyString(operation.payload.flagId) ? operation.payload.flagId : entityId;
-      nextFlags[flagKey] = operation.payload.value !== false;
-    } else {
-      nextEntities[entityId] = {
-        kind,
-        revision: nextRevision,
-        actorId: operation.actorId,
-        gameSeconds: operation.gameSeconds,
-        payload: deepClonePlain(operation.payload),
-      };
-    }
-
-    const updatedAtUtc = new Date().toISOString();
-    const nextStateHash = computeCanonicalStateHash({
-      regionKey: baseBucket.key,
-      epoch: baseBucket.epoch,
-      revision: nextRevision,
-      entities: nextEntities,
-      flags: nextFlags,
-    });
-
-    if (this.externalRegionDeltaStore && typeof this.externalRegionDeltaStore.appendOperation === 'function') {
-      let appendResult;
-      try {
-        appendResult = this.externalRegionDeltaStore.appendOperation(
-          { ...baseBucket.key },
-          deepClonePlain(operation)
-        );
-      } catch {
-        return null;
-      }
-      if (!appendResult || appendResult.ok === false) {
-        return null;
-      }
-    }
-
-    if (!existingBucket) {
-      this._regions.set(token, baseBucket);
-    }
-    if (baseBucket.pendingOps.length === 0) {
-      baseBucket.pendingBaseRevision = baseBucket.revision;
-      baseBucket.pendingBaseHash = baseBucket.stateHash;
-    }
-
-    baseBucket.revision = nextRevision;
-    this._opCounter = nextOpCounter;
-    baseBucket.entities = nextEntities;
-    baseBucket.flags = nextFlags;
-    baseBucket.updatedAtUtc = updatedAtUtc;
-    baseBucket.stateHash = nextStateHash;
-    baseBucket.pendingOps.push(operation);
-
-    return operation;
+    return committed;
   }
 
   /**

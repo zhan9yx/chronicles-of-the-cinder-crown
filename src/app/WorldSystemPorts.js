@@ -26,7 +26,7 @@ import { readFrame, subject, subjectKey } from '../domain/world/WorldContext.js'
 import { sampleEnvironment } from '../world/EnvironmentSample.js';
 import { mealRows } from '../domain/dining/MealEffects.js';
 import { combatRows } from '../combat/effects/EncounterConditions.js';
-import { deriveActorValues } from '../ai/DecisionPolicy.js';
+import { decisionSelf } from '../ai/ActorDisposition.js';
 import { SpatialDomainId, SurfaceFlags } from '../physics/SurfaceTypes.js';
 import { readAtomicSpec } from '../world/interaction/AtomicSpec.js';
 import { advanceHearth } from '../world/hearth/HearthCycle.js';
@@ -40,6 +40,8 @@ const DEFAULT_VERTICAL_TOLERANCE_M = 2.5;
 const MAX_CLIMATE_CACHE_ENTRIES = 1024;
 const LOS_RAISE_M = 1.25;
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const VALID_FAMILY_SOCIALS = new Set(['camp', 'pack', 'herd', 'solitary', 'colony', 'domestic']);
+const VALID_DIURNAL_TYPES = new Set(['diurnal', 'nocturnal', 'crepuscular', 'tireless']);
 
 const OPTIONS_ALLOWED_KEYS = new Set([
   'worldId',
@@ -64,6 +66,112 @@ const fail = (reason) => Object.freeze({ ok: false, reason });
 const cleanZero = (v) => (v === 0 ? 0 : v);
 const isFiniteNumber = (v) => typeof v === 'number' && Number.isFinite(v);
 const isNonEmptyTrimmed = (v) => typeof v === 'string' && v.length > 0 && v.trim() === v;
+
+function firstFiniteNumber(...values) {
+  for (let i = 0; i < values.length; i += 1) {
+    if (isFiniteNumber(values[i])) return cleanZero(values[i]);
+  }
+  return undefined;
+}
+
+function firstNonEmptyTrimmed(...values) {
+  for (let i = 0; i < values.length; i += 1) {
+    if (isNonEmptyTrimmed(values[i])) return values[i];
+  }
+  return undefined;
+}
+
+function mergePlainObjects(base, mid, top) {
+  const hasBase = base && typeof base === 'object' && !Array.isArray(base);
+  const hasMid = mid && typeof mid === 'object' && !Array.isArray(mid);
+  const hasTop = top && typeof top === 'object' && !Array.isArray(top);
+  if (!hasBase && !hasMid && !hasTop) return null;
+  return {
+    ...(hasBase ? base : null),
+    ...(hasMid ? mid : null),
+    ...(hasTop ? top : null),
+  };
+}
+
+function readLivingResident(game, worldId, residentId) {
+  if (!isNonEmptyTrimmed(residentId)) return null;
+  const reg = game?.livingPopulationRegistry;
+  if (!reg || typeof reg.getActor !== 'function') return null;
+  if (
+    isNonEmptyTrimmed(reg.worldId) &&
+    reg.worldId !== worldId &&
+    reg.worldId !== 'world_local_default'
+  ) {
+    return null;
+  }
+  const live = reg.getActor(residentId);
+  return live && typeof live === 'object' ? live : null;
+}
+
+function resolveResidentRecord(game, worldId, id, def, entity, unit, allowIdLookup) {
+  const explicitId = firstNonEmptyTrimmed(def?.residentId, entity?.residentId, unit?.residentId);
+  const lookupId = explicitId ?? (allowIdLookup ? id : null);
+  const live = readLivingResident(game, worldId, lookupId);
+  if (!live && !def) return null;
+  const merged = {
+    ...(live ?? null),
+    ...(def ?? null),
+  };
+  const preferences = mergePlainObjects(live?.preferences, entity?.preferences, def?.preferences);
+  if (preferences) merged.preferences = preferences;
+  const stats = mergePlainObjects(live?.stats, entity?.stats, def?.stats);
+  if (stats) merged.stats = stats;
+  const abilities = mergePlainObjects(live?.abilities, entity?.abilities, def?.abilities);
+  if (abilities) merged.abilities = abilities;
+  return merged;
+}
+
+function readSpeciesProfile(game, entity, unit) {
+  const speciesId = firstNonEmptyTrimmed(
+    unit?.monsterSpeciesId,
+    entity?.monsterSpeciesId,
+    entity?.speciesId,
+  );
+  if (!speciesId) return null;
+  const catalog = game?.unifiedWorld?.wild?.species;
+  if (!catalog || typeof catalog !== 'object') return null;
+  const spec = hasOwn(catalog, speciesId) ? catalog[speciesId] : null;
+  return spec && typeof spec === 'object' ? spec : null;
+}
+
+function buildFamilyDescriptor(species, unit, entity) {
+  const social = species?.family?.social ?? unit?.social ?? entity?.social;
+  const diurnalType = species?.diurnalType ?? unit?.diurnalType ?? entity?.diurnalType;
+  const intVal = firstFiniteNumber(species?.int);
+  const fearless =
+    species?.fearless === true || unit?.fearless === true
+      ? true
+      : species?.fearless === false
+        ? false
+        : undefined;
+  const eats = typeof species?.eats === 'boolean' ? species.eats : undefined;
+  const canParley =
+    species?.canParley === true || unit?.canParley === true
+      ? true
+      : species?.canParley === false
+        ? false
+        : undefined;
+  const canSignal =
+    species?.canSignal === true || unit?.canSignal === true
+      ? true
+      : species?.canSignal === false
+        ? false
+        : undefined;
+  const out = {};
+  if (typeof social === 'string' && VALID_FAMILY_SOCIALS.has(social)) out.social = social;
+  if (typeof diurnalType === 'string' && VALID_DIURNAL_TYPES.has(diurnalType)) out.diurnalType = diurnalType;
+  if (intVal !== undefined) out.int = intVal;
+  if (fearless !== undefined) out.fearless = fearless;
+  if (eats !== undefined) out.eats = eats;
+  if (canParley !== undefined) out.canParley = canParley;
+  if (canSignal !== undefined) out.canSignal = canSignal;
+  return Object.keys(out).length > 0 ? out : null;
+}
 
 function compareCodePoint(a, b) {
   if (a === b) return 0;
@@ -267,34 +375,53 @@ function findActorRecord(game, id, extraActors, worldId) {
   if (extraActors && typeof extraActors.get === 'function') {
     const custom = extraActors.get(id);
     if (custom && custom.removed !== true) {
+      const entity = custom.mesh ? custom : null;
+      const unit = custom.unit ?? custom;
+      const isNpc = Boolean(custom.isNpc);
+      const isParty = Boolean(custom.isParty);
+      const resident = resolveResidentRecord(
+        game,
+        worldId,
+        id,
+        custom.resident ?? null,
+        custom,
+        unit,
+        Boolean(isNpc && !isParty && custom.resident),
+      );
       return {
         id,
-        entity: custom.mesh ? custom : null,
-        unit: custom.unit ?? custom,
-        resident: custom.resident ?? null,
-        isParty: Boolean(custom.isParty),
-        isNpc: Boolean(custom.isNpc),
+        entity,
+        unit,
+        resident,
+        species: readSpeciesProfile(game, custom, unit),
+        isParty,
+        isNpc,
       };
     }
   }
   const residentEntity = game?.unifiedWorld?.residents?.visible?.get?.(id);
   if (residentEntity && residentEntity.removed !== true) {
+    const def = game.unifiedWorld.residents.defs?.get?.(id) ?? null;
+    const unit = residentEntity.unit ?? null;
     return {
       id,
       entity: residentEntity,
-      unit: residentEntity.unit ?? null,
-      resident: game.unifiedWorld.residents.defs?.get?.(id) ?? null,
+      unit,
+      resident: resolveResidentRecord(game, worldId, id, def, residentEntity, unit, true),
+      species: null,
       isParty: false,
       isNpc: true,
     };
   }
   const wildEntity = game?.unifiedWorld?.wild?.entities?.get?.(id);
   if (wildEntity && wildEntity.removed !== true) {
+    const unit = wildEntity.unit ?? null;
     return {
       id,
       entity: wildEntity,
-      unit: wildEntity.unit ?? null,
+      unit,
       resident: null,
+      species: readSpeciesProfile(game, wildEntity, unit),
       isParty: false,
       isNpc: false,
     };
@@ -304,7 +431,19 @@ function findActorRecord(game, id, extraActors, worldId) {
     for (let i = 0; i < party.length; i += 1) {
       const u = party[i];
       if (!u || (u.actorId ?? u.id) !== id) continue;
-      return { id, entity: null, unit: u, resident: null, isParty: true, isNpc: false };
+      const isRecruit = u.raidCompanion === true;
+      const def = isRecruit || isNonEmptyTrimmed(u.residentId)
+        ? game?.unifiedWorld?.residents?.defs?.get?.(id) ?? null
+        : null;
+      return {
+        id,
+        entity: null,
+        unit: u,
+        resident: resolveResidentRecord(game, worldId, id, def, null, u, isRecruit),
+        species: null,
+        isParty: true,
+        isNpc: false,
+      };
     }
   }
   const session = game?.multiplayerRuntime?.session;
@@ -321,6 +460,7 @@ function findActorRecord(game, id, extraActors, worldId) {
           entity: null,
           unit: sharedUnit && sharedUnit.id === id ? sharedUnit : raidActor,
           resident: null,
+          species: null,
           isParty: Boolean(raidActor.isParty),
           isNpc: false,
         };
@@ -333,20 +473,36 @@ function findActorRecord(game, id, extraActors, worldId) {
         ? game?.combatService?.getCombatant?.(id) ?? game?.combat?.combatants?.get?.(id) ?? null
         : null;
     if (combatant) {
-      return { id, entity: null, unit: combatant, resident: null, isParty: false, isNpc: false };
+      const resident = isNonEmptyTrimmed(combatant.residentId)
+        ? resolveResidentRecord(game, worldId, id, null, null, combatant, false)
+        : null;
+      return {
+        id,
+        entity: null,
+        unit: combatant,
+        resident,
+        species: readSpeciesProfile(game, null, combatant),
+        isParty: false,
+        isNpc: false,
+      };
     }
   }
   if (Array.isArray(game?.worldEntities)) {
     for (let i = 0; i < game.worldEntities.length; i += 1) {
       const e = game.worldEntities[i];
       if (!e || e.removed === true || e.id !== id) continue;
+      const isNpc = typeof e.kind === 'string' && e.kind.includes('npc');
+      const hasResidentId = isNonEmptyTrimmed(e.residentId);
+      const def = isNpc || hasResidentId ? game?.unifiedWorld?.residents?.defs?.get?.(id) ?? null : null;
+      const unit = e.unit ?? null;
       return {
         id,
         entity: e,
-        unit: e.unit ?? null,
-        resident: null,
+        unit,
+        resident: resolveResidentRecord(game, worldId, id, def, e, unit, isNpc),
+        species: readSpeciesProfile(game, e, unit),
         isParty: e.kind === 'party',
-        isNpc: typeof e.kind === 'string' && e.kind.includes('npc'),
+        isNpc,
       };
     }
   }
@@ -551,7 +707,7 @@ function buildPortSubject(worldId, key, id, atomicWorld, host, port, simMs) {
 }
 
 function buildActorSubjectRecord(worldId, record) {
-  const { id, entity, unit, resident, isParty, isNpc } = record;
+  const { id, entity, unit, resident, species, isParty, isNpc } = record;
   const tags = new Set(['actor']);
   if (isParty) tags.add('party');
   if (isNpc) tags.add('npc');
@@ -569,24 +725,84 @@ function buildActorSubjectRecord(worldId, record) {
     }
   }
 
-  const values = deriveActorValues({
-    temperamentTag: resident?.preferences?.temperamentTag ?? unit?.temperamentTag,
-    intelligence: unit?.abilities?.INT ?? unit?.stats?.intelligence ?? resident?.stats?.intelligence,
-    boldness: resident?.stats?.courage ?? unit?.boldness,
-    hunger: unit?.hunger,
-    morale: unit?.morale,
-    sociability: unit?.sociability,
-  });
+  const values = {};
+  const intelligence = firstFiniteNumber(
+    unit?.int,
+    unit?.abilities?.INT,
+    unit?.stats?.intelligence,
+    unit?.stats?.int,
+    resident?.abilities?.INT,
+    resident?.stats?.intelligence,
+    resident?.stats?.int,
+    entity?.abilities?.INT,
+    entity?.stats?.intelligence,
+    entity?.stats?.int,
+  );
+  const boldness = firstFiniteNumber(
+    resident?.stats?.boldness,
+    resident?.stats?.courage,
+    unit?.boldness,
+    unit?.stats?.boldness,
+    unit?.stats?.courage,
+    entity?.boldness,
+    entity?.stats?.boldness,
+    entity?.stats?.courage,
+    entity?.courage,
+  );
+  const hunger = firstFiniteNumber(
+    resident?.stats?.hunger,
+    unit?.hunger,
+    unit?.stats?.hunger,
+    entity?.hunger,
+    entity?.stats?.hunger,
+  );
+  const morale = firstFiniteNumber(
+    resident?.stats?.morale,
+    unit?.morale,
+    unit?.stats?.morale,
+    entity?.morale,
+    entity?.stats?.morale,
+  );
+  const sociability = firstFiniteNumber(
+    resident?.stats?.sociability,
+    unit?.sociability,
+    unit?.stats?.sociability,
+    entity?.sociability,
+    entity?.stats?.sociability,
+  );
+  if (intelligence !== undefined) values.intelligence = intelligence;
+  if (boldness !== undefined) values.boldness = boldness;
+  if (hunger !== undefined) values.hunger = hunger;
+  if (morale !== undefined) values.morale = morale;
+  if (sociability !== undefined) values.sociability = sociability;
   if (isFiniteNumber(unit?.moveSpeedMeters)) values.moveSpeedMeters = cleanZero(unit.moveSpeedMeters);
   if (entity?.mesh?.visible === false) values.visible = 0;
 
-  return subject({
+  const temperamentTag = firstNonEmptyTrimmed(
+    resident?.preferences?.temperamentTag,
+    entity?.preferences?.temperamentTag,
+    unit?.temperamentTag,
+    entity?.temperamentTag,
+  );
+  const professionId = firstNonEmptyTrimmed(
+    resident?.professionId,
+    entity?.professionId,
+    unit?.professionId,
+  );
+  const family = buildFamilyDescriptor(species, unit, entity);
+
+  const base = {
     worldId,
     kind: 'actor',
     id,
     tags: Array.from(tags),
     values,
-  });
+  };
+  if (temperamentTag !== undefined) base.temperamentTag = temperamentTag;
+  if (professionId !== undefined) base.professionId = professionId;
+  if (family !== null) base.family = family;
+
+  return decisionSelf({ base });
 }
 
 function readCellEntry(game, id, extraCells) {

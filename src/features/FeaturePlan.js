@@ -1,4 +1,4 @@
-import { FeatureRegistry } from './FeatureRegistry.js';
+import { FeatureDependencyError, FeatureRegistry } from './FeatureRegistry.js';
 import { FeatureFlags } from './FeatureFlags.js';
 import { SERIAL_ACTIVATION_STAGES } from './SerialFeatureActivator.js';
 
@@ -7,6 +7,89 @@ import { SERIAL_ACTIVATION_STAGES } from './SerialFeatureActivator.js';
 export const projectFeatures=Object.freeze([]);
 
 const key=s=>typeof s==='string' && /^[a-z][A-Za-z0-9_.-]*$/.test(s) && !Object.hasOwn(Object.prototype,s);
+const lazyStub=async()=>({});
+
+function compareCodePoint(a,b) {
+  if (a===b) return 0;
+  let i=0;
+  while (i<a.length && i<b.length) {
+    const ca=a.codePointAt(i);
+    const cb=b.codePointAt(i);
+    if (ca!==cb) return ca<cb?-1:1;
+    i+=ca>0xffff?2:1;
+  }
+  return a.length<b.length?-1:1;
+}
+
+/**
+ * Validates and topologically orders a private set of feature descriptors using
+ * `FeatureRegistry` without invoking any dynamic loader.
+ * Callers may pass an already-populated `options.registry` or let this helper
+ * build an isolated registry from `{ id, dependencies }` entries.
+ */
+export function evaluateFeatureGraph(entries,options={}) {
+  const registry=options.registry??new FeatureRegistry({includeDefaults:options.includeDefaults===true});
+  const sorted=[...entries].sort((a,b)=>compareCodePoint(a.id,b.id));
+  const seen=new Set();
+  const duplicates=[];
+  for (const entry of sorted) {
+    if (seen.has(entry.id)) {
+      duplicates.push(entry.id);
+      continue;
+    }
+    seen.add(entry.id);
+    if (!options.registry) {
+      const deps=Array.isArray(entry.dependencies)?[...entry.dependencies].sort(compareCodePoint):[];
+      registry.register({
+        id:entry.id,
+        tier:entry.tier??1,
+        dependencies:deps,
+        enabledByDefault:entry.enabledByDefault??true,
+        saveSliceKey:entry.saveSliceKey??entry.id,
+        load:typeof entry.load==='function'?entry.load:lazyStub,
+      },{override:options.override===true});
+    }
+  }
+  const graph=registry.validateGraph();
+  const order=[];
+  const visited=new Set();
+  const orderById=new Map();
+  const errorsById=new Map();
+  for (const id of seen) {
+    try {
+      const chain=Object.freeze(registry.resolveDependencies(id));
+      orderById.set(id,chain);
+      for (const item of chain) {
+        if (!visited.has(item)) {
+          visited.add(item);
+          order.push(item);
+        }
+      }
+    } catch (err) {
+      if (err instanceof FeatureDependencyError) {
+        errorsById.set(id,Object.freeze({
+          featureId:err.featureId??id,
+          code:err.code,
+          message:err.message,
+          ...(err.missingId?{missingId:err.missingId}:{}),
+          ...(err.cycle?{cycle:Object.freeze([...err.cycle])}:{}),
+          ...(err.offendingDependencyId?{offendingDependencyId:err.offendingDependencyId}:{}),
+        }));
+      } else {
+        throw err;
+      }
+    }
+  }
+  return {
+    ok:duplicates.length===0 && graph.ok,
+    duplicates:Object.freeze(duplicates),
+    errors:graph.errors,
+    errorsById,
+    order:Object.freeze(order),
+    orderById,
+    registry,
+  };
+}
 
 /**
  * One declaration feeds existing flags, dependency graph and serial activator.
@@ -33,12 +116,12 @@ export function compileFeaturePlan(additions=projectFeatures,overrides={}) {
     flags.registerFlag(d);
     stageOf.set(d.id,d.order);
   }
-  const graph=registry.validateGraph();
+  const graph=evaluateFeatureGraph(list,{registry});
   if (!graph.ok) throw Error(graph.errors.map(e=>e.message).join(', '));
   const scheduled=new Set(SERIAL_ACTIVATION_STAGES.flatMap(s=>s.featureIds));
   for (const d of list) {
     const stage=stages.find(s=>s.order===d.order);
-    for (const id of registry.resolveDependencies(d.id)) {
+    for (const id of graph.orderById.get(d.id)) {
       if (!stageOf.has(id) || stageOf.get(id)>d.order) throw Error('Unscheduled or later dependency '+id);
       if (stageOf.get(id)===d.order && !scheduled.has(id)) {
         stage.featureIds.push(id);

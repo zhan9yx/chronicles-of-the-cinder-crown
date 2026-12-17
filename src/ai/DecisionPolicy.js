@@ -14,6 +14,8 @@
  * - `boldness`: finite number clamped to [0, 1] (default 0.5 neutral; 0 cautious, 1 bold).
  * - `sociability`: finite number clamped to [0, 1] (default 0.5 neutral; 0 solitary, 1 cooperative).
  * - Optional exposure fields (`coldExposure`, `heatExposure`): finite numbers >= 0 (clamped to [0, 2]).
+ * - Optional short-term mood modifiers (`tension`, `trust`, `fear`): finite numbers clamped to [0, 1]
+ *   (default 0 when omitted; derived on demand by `ActorDisposition.decisionSelf` from recent valid `known` facts).
  *
  * Guarantees:
  * - Zero mutable module state, zero extra clocks, zero DOM/Three.js dependencies.
@@ -533,7 +535,7 @@ function aggregateKnownForTarget(activeKnown, targetKey) {
 function evaluateCandidate(cand, state, activeKnown, circadian) {
   const f = cand.features;
   const { verb, targetKey } = cand;
-  const { intelligence, depth, morale, hunger, boldness, sociability, coldExposure, heatExposure } = state;
+  const { intelligence, depth, morale, hunger, boldness, sociability, coldExposure, heatExposure, tension, trust, fear } = state;
 
   if (f.visible === 0 || (f.hidden ?? 0) > 0 || (f.occluded ?? 0) > 0 || f.reachable === 0 || f.affordable === 0) {
     return null;
@@ -673,6 +675,21 @@ function evaluateCandidate(cand, state, activeKnown, circadian) {
     if ((f.distance ?? 0) > 0) add('proximity', f.distance * 0.08);
   }
 
+  // Short-term mood modifiers (optional, 0 when omitted)
+  if (tension > 0) {
+    if (isWarn) add('short_term_tension', tension * 1.4);
+    if (isShare) add('short_term_tension', -tension * 0.6);
+  }
+  if (fear > 0) {
+    if (isYield) add('short_term_fear', fear * 2.0);
+    if (isShelter) add('short_term_fear', fear * 0.9);
+    if (isConflict) add('short_term_fear', -fear * 1.6);
+  }
+  if (trust > 0) {
+    if (isShare) add('short_term_trust', trust * 1.2);
+    if (isConflict) add('short_term_trust', -trust * 0.6);
+  }
+
   // Known local facts (prior ration contests, wins, losses, witnesses, trust)
   if (factSummary) {
     const { grievance, distrust, caution, trust, generosity } = factSummary;
@@ -793,6 +810,9 @@ export function chooseIntent(input) {
     sociability: clamp01(v.sociability ?? NEUTRAL_VALUES.sociability),
     coldExposure: clamp(v.coldExposure ?? 0, 0, 2),
     heatExposure: clamp(v.heatExposure ?? 0, 0, 2),
+    tension: clamp01(v.tension ?? 0),
+    trust: clamp01(v.trust ?? 0),
+    fear: clamp01(v.fear ?? 0),
   };
 
   const circadian = circadianBias(parsedSelf.tagSet, phase);
