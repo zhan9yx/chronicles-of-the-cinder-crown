@@ -45,6 +45,7 @@ import {
 import { upgradePart1RuralEntry } from './mastercraftPart1.js';
 import { upgradePart2RuralEntry } from './mastercraftPart2.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
+import rawDescriptorMetrics from './descriptorMetrics.json' with { type: 'json' };
 import * as _p2Mod0 from './cul_p2_thatched_beehive_rack.js';
 import * as _p3Mod0 from './p3a_clay_rainwater_cistern.js';
 import * as _p3s2Mod0 from './p3b_c10_frm_timber_water_windmill.js';
@@ -477,41 +478,243 @@ export const ALL_FARMLAND_RURAL_ENTRIES = Object.freeze([
   ...RURAL_LABOR_AND_BUILDING_ENTRIES,
 ]);
 
+const PACK_ID = 'pack_c10_farmlands_pastures_and_fences';
+const PACK_VERSION = '1.0.0';
+const PACK_DOMAIN = 'buildings_rural';
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const METRICS_TOP_KEYS = new Set(['version', 'packId', 'rows']);
+const METRICS_ROW_KEYS = new Set(['id', 'inputDigest', 'metrics']);
+const UNSCOPED_LOAD_KEY = Object.freeze({});
+const REGISTRY_TARGETS_BY_BASE_CLASS = Object.freeze({
+  ArchitecturalBuildingBase: Object.freeze({
+    method: 'registerBuildingArchetype',
+    mapKey: 'buildingArchetypes',
+  }),
+  BiomeAndLandformBase: Object.freeze({
+    method: 'registerBiome',
+    mapKey: 'biomes',
+  }),
+  IsekaiRelicAndGuildArtifactBase: Object.freeze({
+    method: 'registerIsekaiRelicOrArtifact',
+    mapKey: 'isekaiRelicsAndArtifacts',
+  }),
+});
+
+function hasOwn(obj, key) {
+  return obj !== null && obj !== undefined && Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+function assertPlainDataRecord(value, label, allowedKeys = null) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw new TypeError(`[${PACK_ID}] ${label} must be a plain object`);
+  }
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) {
+    throw new TypeError(`[${PACK_ID}] ${label} must have a plain object prototype`);
+  }
+  const keys = Object.getOwnPropertyNames(value);
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (DANGEROUS_KEYS.has(key)) {
+      throw new TypeError(`[${PACK_ID}] Forbidden key "${key}" in ${label}`);
+    }
+    const desc = Object.getOwnPropertyDescriptor(value, key);
+    if (desc && (typeof desc.get === 'function' || typeof desc.set === 'function')) {
+      throw new TypeError(`[${PACK_ID}] Accessor property "${key}" is forbidden in ${label}`);
+    }
+    if (allowedKeys && !allowedKeys.has(key)) {
+      throw new Error(`[${PACK_ID}] Unexpected key "${key}" in ${label}`);
+    }
+  }
+  if (allowedKeys) {
+    for (const req of allowedKeys) {
+      if (!hasOwn(value, req)) {
+        throw new Error(`[${PACK_ID}] Missing required key "${req}" in ${label}`);
+      }
+    }
+  }
+}
+
+function assertPositiveSafeInt(value, label) {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {
+    throw new RangeError(`[${PACK_ID}] ${label} must be a positive safe integer, received ${String(value)}`);
+  }
+  return value;
+}
+
+function buildVerifiedMetricsIndex(raw, expectedEntries) {
+  assertPlainDataRecord(raw, 'descriptorMetrics', METRICS_TOP_KEYS);
+  if (raw.version !== 1) {
+    throw new Error(`[${PACK_ID}] descriptorMetrics.version must be 1, received ${String(raw.version)}`);
+  }
+  if (raw.packId !== PACK_ID) {
+    throw new Error(`[${PACK_ID}] descriptorMetrics.packId mismatch: ${String(raw.packId)}`);
+  }
+  if (!Array.isArray(raw.rows)) {
+    throw new TypeError(`[${PACK_ID}] descriptorMetrics.rows must be an array`);
+  }
+
+  const expectedIds = new Set();
+  for (let i = 0; i < expectedEntries.length; i += 1) {
+    expectedIds.add(expectedEntries[i].id);
+  }
+
+  const byId = new Map();
+  let prevId = null;
+  for (let i = 0; i < raw.rows.length; i += 1) {
+    const row = raw.rows[i];
+    const rowLabel = `descriptorMetrics.rows[${i}]`;
+    assertPlainDataRecord(row, rowLabel, METRICS_ROW_KEYS);
+    if (
+      typeof row.id !== 'string' ||
+      row.id.length === 0 ||
+      row.id !== row.id.trim() ||
+      /\s/.test(row.id) ||
+      DANGEROUS_KEYS.has(row.id)
+    ) {
+      throw new TypeError(`[${PACK_ID}] Invalid row id at ${rowLabel}`);
+    }
+    if (prevId !== null && prevId > row.id) {
+      throw new Error(`[${PACK_ID}] descriptorMetrics.rows must be sorted ascending by id ("${row.id}" after "${prevId}")`);
+    }
+    prevId = row.id;
+    if (byId.has(row.id)) {
+      throw new Error(`[${PACK_ID}] Duplicate descriptorMetrics row for "${row.id}"`);
+    }
+    if (!expectedIds.has(row.id)) {
+      throw new Error(`[${PACK_ID}] Unexpected descriptorMetrics row for "${row.id}"`);
+    }
+    if (typeof row.inputDigest !== 'string' || !SHA256_HEX_RE.test(row.inputDigest)) {
+      throw new Error(`[${PACK_ID}] Invalid inputDigest for "${row.id}"`);
+    }
+
+    const metricsLabel = `${rowLabel}.metrics`;
+    assertPlainDataRecord(row.metrics, metricsLabel);
+    const verifiedColors = assertPositiveSafeInt(row.metrics.verifiedColors, `${metricsLabel}.verifiedColors`);
+    const verifiedVertices = assertPositiveSafeInt(row.metrics.verifiedVertices, `${metricsLabel}.verifiedVertices`);
+
+    if (hasOwn(row.metrics, 'lod0')) {
+      const lod0 = row.metrics.lod0;
+      const lod0Label = `${metricsLabel}.lod0`;
+      assertPlainDataRecord(lod0, lod0Label);
+      if (hasOwn(lod0, 'distinctColors') && lod0.distinctColors !== verifiedColors) {
+        throw new Error(`[${PACK_ID}] Inconsistent verifiedColors vs lod0.distinctColors for "${row.id}"`);
+      }
+      if (hasOwn(lod0, 'vertexCount') && lod0.vertexCount !== verifiedVertices) {
+        throw new Error(`[${PACK_ID}] Inconsistent verifiedVertices vs lod0.vertexCount for "${row.id}"`);
+      }
+    }
+
+    byId.set(row.id, Object.freeze({ verifiedColors, verifiedVertices }));
+  }
+
+  for (const id of expectedIds) {
+    if (!byId.has(id)) {
+      throw new Error(`[${PACK_ID}] Missing descriptorMetrics row for "${id}"`);
+    }
+  }
+
+  return byId;
+}
+
+function isOwnedDisposable(entry, inst) {
+  return Boolean(
+    inst &&
+      typeof inst === 'object' &&
+      inst !== entry &&
+      inst !== entry.polymorphicInstance &&
+      typeof inst.dispose === 'function'
+  );
+}
+
+function disposeOwnedList(items) {
+  for (let i = items.length - 1; i >= 0; i -= 1) {
+    try {
+      items[i].dispose();
+    } catch (_err) {
+      // Continue releasing remaining owned instances without masking earlier errors.
+    }
+  }
+  items.length = 0;
+}
+
+function materializeEntries(activeEntries, metricsById = null) {
+  const seenIds = new Set();
+  const resolvedMetrics = metricsById ? [] : null;
+  for (let i = 0; i < activeEntries.length; i += 1) {
+    const entry = activeEntries[i];
+    if (
+      !entry ||
+      typeof entry !== 'object' ||
+      typeof entry.id !== 'string' ||
+      entry.id.trim().length === 0 ||
+      DANGEROUS_KEYS.has(entry.id)
+    ) {
+      throw new TypeError(`[${PACK_ID}] Invalid asset entry at index ${i}`);
+    }
+    if (seenIds.has(entry.id)) {
+      throw new Error(`[${PACK_ID}] Duplicate asset entry id "${entry.id}"`);
+    }
+    seenIds.add(entry.id);
+    if (typeof entry.createInstance !== 'function') {
+      throw new TypeError(`[${PACK_ID}] Asset entry "${entry.id}" is missing createInstance()`);
+    }
+    if (metricsById) {
+      const metric = metricsById.get(entry.id);
+      if (!metric) {
+        throw new Error(`[${PACK_ID}] Missing verified descriptor metrics for "${entry.id}"`);
+      }
+      resolvedMetrics.push(metric);
+    }
+  }
+
+  const instances = [];
+  const records = metricsById ? [] : null;
+  const ownedDisposables = [];
+  try {
+    for (let i = 0; i < activeEntries.length; i += 1) {
+      const entry = activeEntries[i];
+      const instance = entry.createInstance();
+      if (isOwnedDisposable(entry, instance)) {
+        ownedDisposables.push(instance);
+      }
+      instances.push(instance);
+      if (records) {
+        const metric = resolvedMetrics[i];
+        const rarityTier =
+          entry.discoveryMeta && Number.isInteger(entry.discoveryMeta.rarityTier)
+            ? entry.discoveryMeta.rarityTier
+            : null;
+        records.push(
+          Object.freeze({
+            id: entry.id,
+            category: entry.category,
+            baseClass: entry.baseClass,
+            rarityTier,
+            instance,
+            verifiedColors: metric.verifiedColors,
+            verifiedVertices: metric.verifiedVertices,
+          })
+        );
+      }
+    }
+    return { instances, records, ownedDisposables };
+  } catch (err) {
+    disposeOwnedList(ownedDisposables);
+    throw err;
+  }
+}
+
 const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
-  packId: 'pack_c10_farmlands_pastures_and_fences',
-  packVersion: '1.0.0',
-  domain: 'buildings_rural',
+  packId: PACK_ID,
+  packVersion: PACK_VERSION,
+  domain: PACK_DOMAIN,
   polityIds: NINE_POLITY_IDS,
   baseClassesUsed: PACK_BASE_CLASSES_USED,
   lazyLoadable: true,
   entries: ALL_FARMLAND_RURAL_ENTRIES,
-
-  async load(resourceScope = null) {
-    const instances = ALL_FARMLAND_RURAL_ENTRIES.map((entry) => {
-      const instance = entry.createInstance();
-      const visual = entry.buildVisual({ scope: resourceScope });
-      const stats = visual.object3D.userData.voxelStats;
-      visual.dispose();
-      return Object.freeze({
-        id: entry.id,
-        category: entry.category,
-        baseClass: entry.baseClass,
-        rarityTier: entry.discoveryMeta.rarityTier,
-        instance,
-        verifiedColors: stats.distinctColors,
-        verifiedVertices: stats.vertexCount,
-      });
-    });
-
-    return Object.freeze({
-      packId: 'pack_c10_farmlands_pastures_and_fences',
-      packVersion: '1.0.0',
-      domain: 'buildings_rural',
-      entryCount: ALL_FARMLAND_RURAL_ENTRIES.length,
-      instances: Object.freeze(instances),
-    });
-  },
 });
 
 export function verifyFarmlandsPackContract() {
@@ -534,6 +737,193 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c10_frm_stone_roller_thresh_yard: Object.freeze({ mod: _p45Mod8, vs: 0.03, span: Object.freeze([96, 44, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -1.335, y: 0.0, z: -1.335 }), max: Object.freeze({ x: 1.335, y: 1.11, z: 1.335 }) }) }),
   c10_frm_stonepost_hitching_rail: Object.freeze({ mod: _p45Mod9, vs: 0.03, span: Object.freeze([96, 56, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -1.29, y: 0.0, z: -0.345 }), max: Object.freeze({ x: 1.29, y: 1.53, z: 0.345 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+const _phase2Wrapped = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+const FINAL_FARMLAND_ENTRIES = _phase2Wrapped.entries;
+const activeLoads = new Set();
+const inFlightLoads = new WeakMap();
+let cachedMetricsIndex = null;
+let packDisposeGeneration = 0;
+
+function getVerifiedMetricsIndex() {
+  if (cachedMetricsIndex) return cachedMetricsIndex;
+  const built = buildVerifiedMetricsIndex(rawDescriptorMetrics, FINAL_FARMLAND_ENTRIES);
+  cachedMetricsIndex = built;
+  return built;
+}
+
+function loadFarmlandsPack(resourceScope = null) {
+  if (resourceScope !== null && resourceScope !== undefined && typeof resourceScope !== 'object') {
+    return Promise.reject(new TypeError(`[${PACK_ID}] ResourceScope must be an object, null, or undefined`));
+  }
+  const activeEntries = Array.isArray(this?.entries) ? this.entries : FINAL_FARMLAND_ENTRIES;
+  const scopeKey = resourceScope ?? UNSCOPED_LOAD_KEY;
+  let scopeMap = inFlightLoads.get(activeEntries);
+  const existing = scopeMap?.get(scopeKey);
+  if (existing && existing.gen === packDisposeGeneration) {
+    return existing.promise;
+  }
+
+  const startGen = packDisposeGeneration;
+  const scopeWasDisposed = Boolean(resourceScope?.disposed);
+
+  const promise = Promise.resolve().then(() => {
+    if (packDisposeGeneration !== startGen) {
+      throw new Error(`[${PACK_ID}] Pack was disposed while loading`);
+    }
+    if (!scopeWasDisposed && resourceScope?.disposed) {
+      throw new Error(`[${PACK_ID}] ResourceScope disposed while loading pack "${PACK_ID}"`);
+    }
+
+    const metricsById = getVerifiedMetricsIndex();
+    const { instances, records, ownedDisposables } = materializeEntries(activeEntries, metricsById);
+
+    if (packDisposeGeneration !== startGen) {
+      disposeOwnedList(ownedDisposables);
+      throw new Error(`[${PACK_ID}] Pack was disposed while loading`);
+    }
+    if (!scopeWasDisposed && resourceScope?.disposed) {
+      disposeOwnedList(ownedDisposables);
+      throw new Error(`[${PACK_ID}] ResourceScope disposed while loading pack "${PACK_ID}"`);
+    }
+
+    let disposed = false;
+    let cancelScope = null;
+    const dispose = () => {
+      if (disposed) return;
+      disposed = true;
+      activeLoads.delete(dispose);
+      const cancel = cancelScope;
+      cancelScope = null;
+      try {
+        if (typeof cancel === 'function') {
+          cancel();
+        }
+      } finally {
+        disposeOwnedList(ownedDisposables);
+      }
+    };
+
+    activeLoads.add(dispose);
+    if (resourceScope && !resourceScope.disposed && typeof resourceScope.onDispose === 'function') {
+      try {
+        cancelScope = resourceScope.onDispose(() => {
+          cancelScope = null;
+          dispose();
+        });
+      } catch (err) {
+        dispose();
+        throw err;
+      }
+    }
+
+    const frozenInstances = Object.freeze(instances);
+    const frozenRecords = Object.freeze(records);
+    const loadedRecord = {
+      packId: PACK_ID,
+      packVersion: PACK_VERSION,
+      domain: PACK_DOMAIN,
+      entryCount: activeEntries.length,
+      entries: activeEntries,
+      instances: frozenInstances,
+      records: frozenRecords,
+      dispose,
+    };
+    Object.defineProperty(loadedRecord, 'disposed', {
+      enumerable: true,
+      get() {
+        return disposed;
+      },
+    });
+    return Object.freeze(loadedRecord);
+  });
+
+  if (!scopeMap) {
+    scopeMap = new WeakMap();
+    inFlightLoads.set(activeEntries, scopeMap);
+  }
+  scopeMap.set(scopeKey, { promise, gen: startGen });
+  const clear = () => {
+    const currentMap = inFlightLoads.get(activeEntries);
+    if (currentMap?.get(scopeKey)?.promise === promise) {
+      currentMap.delete(scopeKey);
+    }
+  };
+  promise.then(clear, clear);
+  return promise;
+}
+
+function registerFarmlandsPackInto(registry) {
+  if (!registry || typeof registry !== 'object') {
+    throw new TypeError(`[${PACK_ID}] Target WorldContentRegistry instance is required`);
+  }
+  const activeEntries = Array.isArray(this?.entries) ? this.entries : FINAL_FARMLAND_ENTRIES;
+  const targets = [];
+  for (let i = 0; i < activeEntries.length; i += 1) {
+    const entry = activeEntries[i];
+    if (!entry || typeof entry !== 'object' || typeof entry.baseClass !== 'string') {
+      throw new TypeError(`[${PACK_ID}] Invalid asset entry baseClass at index ${i}`);
+    }
+    const target = hasOwn(REGISTRY_TARGETS_BY_BASE_CLASS, entry.baseClass)
+      ? REGISTRY_TARGETS_BY_BASE_CLASS[entry.baseClass]
+      : null;
+    if (!target) {
+      throw new TypeError(`[${PACK_ID}] Unsupported baseClass "${entry.baseClass}"`);
+    }
+    if (typeof registry[target.method] !== 'function') {
+      throw new TypeError(`[${PACK_ID}] Target WorldContentRegistry must expose ${target.method}()`);
+    }
+    targets.push(target);
+  }
+
+  const { instances, ownedDisposables } = materializeEntries(activeEntries, null);
+  const rollback = [];
+  try {
+    for (let i = 0; i < activeEntries.length; i += 1) {
+      const target = targets[i];
+      const inst = instances[i];
+      const map = registry[target.mapKey];
+      const key = inst && typeof inst.id === 'string' ? inst.id : activeEntries[i].id;
+      if (map instanceof Map) {
+        rollback.push({ map, key, hadPrev: map.has(key), prev: map.get(key) });
+      }
+      registry[target.method](inst);
+    }
+    return instances.length;
+  } catch (err) {
+    for (let i = rollback.length - 1; i >= 0; i -= 1) {
+      const step = rollback[i];
+      try {
+        if (step.hadPrev) step.map.set(step.key, step.prev);
+        else step.map.delete(step.key);
+      } catch (_rollbackErr) {
+        // Preserve original registration failure.
+      }
+    }
+    disposeOwnedList(ownedDisposables);
+    throw err;
+  }
+}
+
+function disposeFarmlandsPack() {
+  packDisposeGeneration += 1;
+  for (const stop of Array.from(activeLoads)) {
+    try {
+      stop();
+    } catch (_err) {
+      // Continue releasing remaining load records.
+    }
+  }
+  if (typeof _phase2Wrapped.dispose === 'function') {
+    _phase2Wrapped.dispose();
+  }
+}
+
+export const pack = Object.freeze({
+  ..._phase2Wrapped,
+  entries: FINAL_FARMLAND_ENTRIES,
+  load: loadFarmlandsPack,
+  registerInto: registerFarmlandsPackInto,
+  dispose: disposeFarmlandsPack,
+});
 
 export default pack;
