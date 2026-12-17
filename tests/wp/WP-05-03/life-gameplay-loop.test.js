@@ -414,6 +414,7 @@ describe('WP-05-03: Authoritative Life Gameplay Loop (T(05-03))', () => {
 
       // Activate a 12-hour (43,200s) tactical meal buff so 14,400s remain after 28,800s
       const firstRecipeId = feat.cooking.unlockedRecipes.values().next().value;
+      h.inventory.addItems('player', [{ itemId: `dish_${firstRecipeId}`, quantity: 1 }]);
       const buffRes = feat.cooking.consumeMeal(firstRecipeId, { durationGameSeconds: 43200 });
       assert.equal(buffRes.ok, true);
 
@@ -627,6 +628,7 @@ describe('WP-05-03: Authoritative Life Gameplay Loop (T(05-03))', () => {
       unitPriceGp: 24,
     });
     const firstRec = f1.cooking.unlockedRecipes.values().next().value;
+    h1.inventory.addItems('player', [{ itemId: `dish_${firstRec}`, quantity: 1 }]);
     f1.cooking.consumeMeal(firstRec, { durationGameSeconds: 28800 });
 
     h1.clock.advanceBy(3600, 'exploration');

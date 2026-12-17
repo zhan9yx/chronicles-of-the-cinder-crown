@@ -368,6 +368,7 @@ export class HostRaidEncounter {
         smartCasterFocus: Boolean(engine.difficultyConfig?.aiFocusSquishyCasters),
         roll: this._options.roll,
         boundary: 't:' + turnId,
+        chooseIntent: typeof opts.chooseIntent === 'function' ? opts.chooseIntent : (typeof this._options.chooseIntent === 'function' ? this._options.chooseIntent : null),
       });
       this.lastDecision = decision;
 

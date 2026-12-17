@@ -286,6 +286,7 @@ export class LiveEncounter extends HybridEncounter {
       maxCandidates:opts.maxCandidates,
       maxLookahead:opts.maxLookahead,
       tacticalLoad:opts.tacticalLoad,
+      chooseIntent:typeof opts.chooseIntent==='function'?opts.chooseIntent:(typeof ports?.chooseIntent==='function'?ports.chooseIntent:null),
     });
     this.lastDecision=decision;
 

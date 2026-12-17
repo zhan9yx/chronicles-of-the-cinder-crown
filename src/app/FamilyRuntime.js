@@ -17,6 +17,7 @@ export class FamilyRuntime {
     this.wild=new WildPopulation({profiles:families.wild,roll,worldId:ports.worldId,
       reachable:ports.wildReachable??(()=>false),observe:ports.observeWild,
       effective:ports.effective??null,sightProbe:ports.sightProbe??null,
+      chooseIntent:typeof ports.chooseIntent==='function'?ports.chooseIntent:null,
       domainId:ports.domainId,floorId:ports.floorId});
     // Initial authoring data only. A restored population owns its resident IDs
     // and must not be repopulated on each tick or when a depleted site reloads.

@@ -347,6 +347,7 @@ export class WildernessStream {
       ready:(id,skill)=>game.unifiedWorld?.battle?.ready(id,skill) ?? true,
       effective: this.effective,
       sightProbe: this.sightProbe,
+      chooseIntent: typeof ports.chooseIntent === 'function' ? ports.chooseIntent : null,
       observe:id=>{
         const origin=this.entities.get(id)?.unit.position;
         const rev=this.lastSpatialRevision;
