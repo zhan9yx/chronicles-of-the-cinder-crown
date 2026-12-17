@@ -911,10 +911,11 @@ function coordinateDirectives(task, reachable, worldId, dFrame, effectivePort, f
   }
 }
 
-function reserveItems(tasks, camps, reachable, frame, worldId, roll, suppressed, frameGameSec, effectivePort) {
+function reserveItems(tasks, camps, reachable, frame, worldId, roll, suppressed, frameGameSec, effectivePort, chooseIntentPort) {
   const reserved = new Set(camps.flatMap(c => [...c.taken, ...c.records.map(r => r.itemId).filter(Boolean)]));
   const requests = [];
   const dFrame = toDecisionFrame(frame);
+  const selectIntent = typeof chooseIntentPort === 'function' ? chooseIntentPort : chooseIntent;
   for (const { c, living, watch, hz } of tasks) {
     if (hz < 5) continue;
     for (const m of living) {
@@ -949,7 +950,7 @@ function reserveItems(tasks, camps, reachable, frame, worldId, roll, suppressed,
           if (shouldEvaluate) {
             const candidates = buildFoodCandidates(item, worldId, canRoar, allyCount);
             const dRoll = roll ? (purpose, ordinal) => roll(JSON.stringify([actor.actorId, purpose, ordinal])) : undefined;
-            const chosen = chooseIntent({ self, known: record.known ?? [], candidates, frame: dFrame, roll: dRoll });
+            const chosen = selectIntent({ self, known: record.known ?? [], candidates, frame: dFrame, roll: dRoll });
             if (chosen && chosen.ok !== false) {
               const candidate = candidates.find(row => row.id === chosen.id);
               if (candidate) {
@@ -1116,7 +1117,7 @@ function away(pos, threat) {
   return { x: pos.x + (length ? dx / length : 1) * 6, y: pos.y, z: pos.z + (length ? dz / length : 0) * 6 };
 }
 
-function decide(task, frame, ready, reachable, output, worldId, roll, forage, queried, frameGameSec, effectivePort) {
+function decide(task, frame, ready, reachable, output, worldId, roll, forage, queried, frameGameSec, effectivePort, chooseIntentPort) {
   const { c, living, casualties, hz } = task;
   const home = c.spawn.center;
   const dFrame = toDecisionFrame(frame);
@@ -1187,6 +1188,7 @@ function decide(task, frame, ready, reachable, output, worldId, roll, forage, qu
         signalling: c.horn?.actorId === actorId, parleyManaged: true, hold: !!c.offer, dialogue,
         directive: m.directive ?? null,
         anchor: m.anchor, schedule: m.schedule,
+        ...(typeof chooseIntentPort === 'function' ? { chooseIntent: chooseIntentPort } : {}),
         ...policyCtx,
       });
     }
@@ -1247,10 +1249,11 @@ export class CampSimulation {
   #worldId;
   #effective;
   #sightProbe;
+  #chooseIntent;
   #forageBatch = { candidates: [], cleared: [] };
   #forageSuppressed = new Map();
 
-  constructor({ roll, duties, species = SPECIES, observe = () => [], reachable = () => true, ready = () => false, loadouts = () => [], worldId = 'local', effective = null, sightProbe = null }) {
+  constructor({ roll, duties, species = SPECIES, observe = () => [], reachable = () => true, ready = () => false, loadouts = () => [], worldId = 'local', effective = null, sightProbe = null, chooseIntent: chooseIntentPort = null }) {
     this.#species = species;
     this.#duties = duties;
     this.#roll = roll;
@@ -1261,6 +1264,7 @@ export class CampSimulation {
     this.#worldId = id(worldId) ? worldId : 'local';
     this.#effective = typeof effective === 'function' ? effective : null;
     this.#sightProbe = typeof sightProbe === 'function' ? sightProbe : null;
+    this.#chooseIntent = typeof chooseIntentPort === 'function' ? chooseIntentPort : null;
   }
 
   mount(spawn, roster) {
@@ -1595,7 +1599,7 @@ export class CampSimulation {
       coordinate(task, frame, this.#roll);
       coordinateDirectives(task, this.#reachable, worldId, dFrame, this.#effective, frame);
     }
-    reserveItems(tasks, data.camps, this.#reachable, frame, worldId, this.#roll, this.#forageSuppressed, frameGameSec, this.#effective);
+    reserveItems(tasks, data.camps, this.#reachable, frame, worldId, this.#roll, this.#forageSuppressed, frameGameSec, this.#effective, this.#chooseIntent);
     const forage = { candidates: [], cleared: [] };
     for (const task of tasks) {
       const { c, living, watch, hz } = task;
@@ -1633,7 +1637,7 @@ export class CampSimulation {
           m.schedule={activity:duty.duty,clip:duty.clip,anchorId:anchor.id};
         }
       }
-      decide(task, frame, this.#ready, this.#reachable, output, worldId, this.#roll, forage, queried, frameGameSec, this.#effective);
+      decide(task, frame, this.#ready, this.#reachable, output, worldId, this.#roll, forage, queried, frameGameSec, this.#effective, this.#chooseIntent);
     }
     this.#forageBatch = forage;
     output.decisions.sort(byId);

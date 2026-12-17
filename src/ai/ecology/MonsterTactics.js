@@ -397,8 +397,10 @@ export function decideMonster(actor, context) {
   const allyCount = Number.isFinite(context.allyCount) ? Math.max(0, context.allyCount) : 0;
   const boldness = self?.values?.boldness ?? (actor.fearless ? 0.95 : 0.5);
 
+  const selectIntent = typeof context.chooseIntent === 'function' ? context.chooseIntent : chooseIntent;
+
   if (usePolicy && Array.isArray(context.candidates)) {
-    const chosen = chooseIntent({ self, known, candidates: context.candidates, frame: dFrame, roll: context.roll });
+    const chosen = selectIntent({ self, known, candidates: context.candidates, frame: dFrame, roll: context.roll });
     if (!chosen || chosen.ok === false) {
       return {
         ...decision('idle', 'idle'),
@@ -423,7 +425,7 @@ export function decideMonster(actor, context) {
   if (context.item) {
     if (usePolicy && (context.item.kind === 'food' || context.item.owned || context.item.ownerId || context.item.contested)) {
       const candidates = buildFoodCandidates(context.item, worldId, canRoar, allyCount);
-      const chosen = chooseIntent({ self, known, candidates, frame: dFrame, roll: context.roll });
+      const chosen = selectIntent({ self, known, candidates, frame: dFrame, roll: context.roll });
       if (chosen && chosen.ok !== false) {
         const orig = candidates.find(c => c.id === chosen.id);
         if (orig) {
@@ -489,7 +491,7 @@ export function decideMonster(actor, context) {
         byId.set('warn', { kind: 'warn' });
       }
     }
-    const chosen = chooseIntent({ self, known, candidates, frame: dFrame, roll: context.roll });
+    const chosen = selectIntent({ self, known, candidates, frame: dFrame, roll: context.roll });
     if (!chosen || chosen.ok === false) {
       return {
         ...decision('idle', 'idle'),
@@ -545,7 +547,7 @@ export function decideMonster(actor, context) {
     if (canRoar) {
       candidates.push({ id: 'warn', verb: 'warn', targetKey: sKey, score: 0, features: { alert: 1, allyCount: Math.max(1, allyCount) } });
     }
-    const chosen = chooseIntent({ self, known, candidates, frame: dFrame, roll: context.roll });
+    const chosen = selectIntent({ self, known, candidates, frame: dFrame, roll: context.roll });
     if (chosen && chosen.ok !== false) {
       const orig = candidates.find(c => c.id === chosen.id);
       if (orig) {

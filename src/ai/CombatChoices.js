@@ -1182,6 +1182,7 @@ export function chooseCombatAction(input) {
     maxCandidates: rawMaxCand = DEFAULT_MAX_CANDIDATES,
     maxLookahead: rawMaxLook = DEFAULT_MAX_LOOKAHEAD,
     tacticalLoad = null,
+    chooseIntent: chooseIntentPort = null,
   } = input;
 
   const actorId = isNonEmptyStr(rawActor?.actorId) ? rawActor.actorId : null;
@@ -2061,7 +2062,8 @@ export function chooseCombatAction(input) {
 
   // 7. Score candidates deterministically with DecisionPolicy.chooseIntent.
   candidates.sort((a, b) => compareCodePoint(a.id, b.id));
-  const chosen = chooseIntent({
+  const selectIntent = typeof chooseIntentPort === 'function' ? chooseIntentPort : chooseIntent;
+  const chosen = selectIntent({
     self: selfSubj,
     known,
     candidates,

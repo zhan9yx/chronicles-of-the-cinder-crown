@@ -2266,44 +2266,72 @@ export function createCausalTrace(options = {}) {
       return out;
     };
 
+    const targetDesc = Object.getOwnPropertyDescriptor(decideFn, 'wrappedTarget');
+    const wrappedTarget = targetDesc && hasOwn(targetDesc, 'value') && typeof targetDesc.value === 'function'
+      ? targetDesc.value
+      : decideFn;
+    const attachWrappedTarget = (fn) => {
+      Object.defineProperty(fn, 'wrappedTarget', {
+        value: wrappedTarget,
+        enumerable: false,
+        writable: false,
+        configurable: false,
+      });
+      return fn;
+    };
+
     const makeRollSpy = (rawRoll, rolls) => function tracedRoll(purpose, ordinal) {
       let out;
       try {
         out = rawRoll(purpose, ordinal);
       } catch (err) {
-        if (rolls.length < MAX_ROLLS && isSafeString(purpose, 128) && isNonNegInt(ordinal)) {
-          rolls.push({ ordinal: cleanZero(ordinal), purpose, rejected: 'invalid_roll_value', value: null });
+        try {
+          if (rolls.length < MAX_ROLLS && isSafeString(purpose, 128) && isNonNegInt(ordinal)) {
+            rolls.push({ ordinal: cleanZero(ordinal), purpose, rejected: 'invalid_roll_value', value: null });
+          }
+        } catch {
+          observerErrors += 1;
         }
         throw err;
       }
-      if (rolls.length < MAX_ROLLS && isSafeString(purpose, 128) && isNonNegInt(ordinal)) {
-        if (out !== null && typeof out === 'object' && out.ok === false && isSafeString(out.reason, 128)) {
-          rolls.push({ ordinal: cleanZero(ordinal), purpose, rejected: out.reason, value: null });
-        } else if (isFiniteNum(out) && out >= 0 && out < 1) {
-          rolls.push({ ordinal: cleanZero(ordinal), purpose, rejected: null, value: cleanZero(out) });
-        } else {
-          rolls.push({ ordinal: cleanZero(ordinal), purpose, rejected: 'invalid_roll_value', value: null });
+      try {
+        if (rolls.length < MAX_ROLLS && isSafeString(purpose, 128) && isNonNegInt(ordinal)) {
+          if (out !== null && typeof out === 'object' && out.ok === false && isSafeString(out.reason, 128)) {
+            rolls.push({ ordinal: cleanZero(ordinal), purpose, rejected: out.reason, value: null });
+          } else if (isFiniteNum(out) && out >= 0 && out < 1) {
+            rolls.push({ ordinal: cleanZero(ordinal), purpose, rejected: null, value: cleanZero(out) });
+          } else {
+            rolls.push({ ordinal: cleanZero(ordinal), purpose, rejected: 'invalid_roll_value', value: null });
+          }
         }
+      } catch {
+        observerErrors += 1;
       }
       return out;
     };
 
     if (mode === 'npc') {
-      return function tracedDecideNpc(npc, context) {
+      return attachWrappedTarget(function tracedDecideNpc(npc, context) {
         if (disposed) return decideFn(npc, context);
         const rolls = [];
         let hasRoll = false;
         let callContext = context;
-        const ctxPlain = isPlainRecord(context);
-        if (ctxPlain) {
-          const rollD = readOwnData(context, 'roll');
-          if (rollD.ok && typeof rollD.value === 'function') {
-            hasRoll = true;
-            callContext = { ...context, roll: makeRollSpy(rollD.value, rolls) };
+        try {
+          if (isPlainRecord(context)) {
+            const rollD = readOwnData(context, 'roll');
+            if (rollD.ok && typeof rollD.value === 'function') {
+              callContext = { ...context, roll: makeRollSpy(rollD.value, rolls) };
+              hasRoll = true;
+            }
           }
+        } catch {
+          callContext = context;
+          hasRoll = false;
+          observerErrors += 1;
         }
         const decision = decideFn(npc, callContext);
         try {
+          const ctxPlain = isPlainRecord(context);
           const meta = readCallMeta(npc, context, decision);
           const actorId = isPlainRecord(npc) ? safeReadStringField(npc, 'actorId') : null;
           const actD = isPlainRecord(decision) ? readOwnData(decision, 'action') : { ok: false };
@@ -2407,18 +2435,28 @@ export function createCausalTrace(options = {}) {
           observerErrors += 1;
         }
         return decision;
-      };
+      });
     }
 
-    return function tracedChooseIntent(input) {
+    return attachWrappedTarget(function tracedChooseIntent(input) {
       if (disposed) return decideFn(input);
       const rolls = [];
       let hasRoll = false;
       let callInput = input;
-      const checked = readPlainRecord(input, 'invalid_input', INTENT_INPUT_KEYS);
-      if (checked.ok && typeof checked.value.roll === 'function') {
-        hasRoll = true;
-        callInput = { ...checked.value, roll: makeRollSpy(checked.value.roll, rolls) };
+      let checked = { ok: false, reason: 'invalid_input' };
+      let preError = false;
+      try {
+        checked = readPlainRecord(input, 'invalid_input', INTENT_INPUT_KEYS);
+        if (checked.ok && typeof checked.value.roll === 'function') {
+          callInput = { ...checked.value, roll: makeRollSpy(checked.value.roll, rolls) };
+          hasRoll = true;
+        }
+      } catch {
+        checked = { ok: false, reason: 'invalid_input' };
+        preError = true;
+        callInput = input;
+        hasRoll = false;
+        observerErrors += 1;
       }
       const result = decideFn(callInput);
       try {
@@ -2436,14 +2474,14 @@ export function createCausalTrace(options = {}) {
             rolls,
             recordedChoice: result,
           });
-        } else {
+        } else if (!preError) {
           rejectedRecords += 1;
         }
       } catch {
         observerErrors += 1;
       }
       return result;
-    };
+    });
   }
 
   function snapshot() {

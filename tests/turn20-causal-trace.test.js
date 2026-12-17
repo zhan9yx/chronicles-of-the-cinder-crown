@@ -6,7 +6,17 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 import { chooseIntent } from '../src/ai/DecisionPolicy.js';
+import { chooseCombatAction } from '../src/ai/CombatChoices.js';
+import { CampSimulation } from '../src/ai/ecology/CampSimulation.js';
+import { families } from '../src/ai/ecology/FamilyCatalog.js';
+import { decideMonster } from '../src/ai/ecology/MonsterTactics.js';
+import { MOVE_MATRIX } from '../src/ai/ecology/MoveRepertoire.js';
+import { SPECIES } from '../src/ai/ecology/SpeciesEcology.js';
+import { appearance, rollCamp } from '../src/ai/ecology/VariantSpawner.js';
+import { WildPopulation } from '../src/ai/ecology/families/WildPopulation.js';
 import { decideNpc } from '../src/ai/npc/NpcUtilityPlanner.js';
+import { combatActor, createEncounterCatalog } from '../src/combat/hybrid/EncounterSkills.js';
+import { createCharacter } from '../src/rules/DnD5eCombatAndSpells.js';
 import {
   compareCausalTraces,
   createCausalTrace,
@@ -1001,4 +1011,405 @@ test('CLI replay-world-decisions.mjs handles self-check, trace, compare, paired,
   assert.equal(runCli(['--trace', basePath, '--max-bytes', '10']).status, 2);
   assert.equal(runCli(['--trace', basePath, '--expected-generator-version', '-1']).status, 2);
   assert.equal(runCli(['--help']).status, 0);
+});
+
+test('wrapDecide exposes immutable innermost wrappedTarget and isolates observer errors', () => {
+  const worldId = 'world_wrap_target_01';
+  const traceA = createCausalTrace({ limit: 16, worldId });
+  const traceB = createCausalTrace({ limit: 16, worldId });
+  const traceOff = createCausalTrace({ enabled: false, limit: 8, worldId });
+
+  const rawIntent = (input) => ({ id: input.candidates[0].id, reasons: ['raw'] });
+  const rawNpc = (npc) => ({ actorId: npc.actorId, kind: 'idle', intent: null });
+
+  assert.equal(traceOff.wrapDecide(rawIntent), rawIntent);
+  assert.equal(Object.hasOwn(rawIntent, 'wrappedTarget'), false);
+
+  for (const [mode, raw] of [['intent', rawIntent], ['npc', rawNpc]]) {
+    const once = traceA.wrapDecide(raw, { mode });
+    const twice = traceB.wrapDecide(once, { mode });
+    const desc = Object.getOwnPropertyDescriptor(once, 'wrappedTarget');
+    assert.deepEqual(desc, {
+      value: raw,
+      enumerable: false,
+      writable: false,
+      configurable: false,
+    });
+    assert.equal(Object.keys(once).includes('wrappedTarget'), false);
+    assert.equal(once.wrappedTarget, raw);
+    assert.equal(twice.wrappedTarget, raw);
+    assert.throws(() => {
+      once.wrappedTarget = () => null;
+    }, TypeError);
+    assert.throws(() => {
+      Object.defineProperty(once, 'wrappedTarget', { value: () => null });
+    }, TypeError);
+  }
+
+  // An accessor on wrappedTarget is never invoked; wrapper falls back to the supplied function.
+  let targetGetterRan = false;
+  const getterFn = () => null;
+  Object.defineProperty(getterFn, 'wrappedTarget', {
+    get() {
+      targetGetterRan = true;
+      return rawIntent;
+    },
+  });
+  const wrappedGetterFn = traceA.wrapDecide(getterFn);
+  assert.equal(targetGetterRan, false);
+  assert.equal(wrappedGetterFn.wrappedTarget, getterFn);
+
+  // Observer exceptions never alter returned decision reference or throw in either mode.
+  const sentinelIntent = Object.freeze({ id: 'keep', reasons: ['ok'] });
+  const explodingIntent = traceA.wrapDecide(() => sentinelIntent, {
+    mode: 'intent',
+    getMeta: () => {
+      throw new Error('meta_boom');
+    },
+  });
+  const selfSubj = {
+    key: subjectKey({ worldId, kind: 'actor', id: 'a1' }),
+    kind: 'actor',
+    tags: [],
+    values: { intelligence: 10, morale: 0.5, hunger: 0.5, boldness: 0.5, sociability: 0.5 },
+  };
+  const intentRes = explodingIntent({
+    self: selfSubj,
+    known: [],
+    candidates: [{ id: 'keep', verb: 'idle', targetKey: null, score: 1, features: {} }],
+    frame: { gameSec: 100, tick: 1 },
+  });
+  assert.equal(intentRes, sentinelIntent);
+
+  const sentinelNpc = Object.freeze({ actorId: 'npc_1', kind: 'idle' });
+  const npcCtx = { roll: () => 0.25 };
+  Object.defineProperty(npcCtx, 'poison', {
+    enumerable: true,
+    get() {
+      throw new Error('ctx_getter_boom');
+    },
+  });
+  const tracedNpc = traceA.wrapDecide(() => sentinelNpc, {
+    mode: 'npc',
+    getMeta: () => {
+      throw new Error('npc_meta_boom');
+    },
+  });
+  assert.equal(tracedNpc({ actorId: 'npc_1' }, npcCtx), sentinelNpc);
+  assert.ok(traceA.getStats().observerErrors >= 2);
+
+  traceA.dispose();
+  traceB.dispose();
+  traceOff.dispose();
+});
+
+test('MonsterTactics, CampSimulation, WildPopulation, and CombatChoices preserve decisions with traced chooseIntent', () => {
+  const worldId = 'world_t20o2_parity';
+  const keyedRoll = (seed) => (key) => {
+    let h = 2166136261;
+    const text = `${seed}/${key}`;
+    for (let i = 0; i < text.length; i += 1) {
+      h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+    }
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+    return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+  };
+  const clock = new WorldClock({ totalGameSeconds: 14 * 3600 });
+  const baseFrame = {
+    simMs: 50,
+    dtMs: 50,
+    tick: 1,
+    revision: 1,
+    interval: null,
+    date: clock.getCalendarDate(),
+    weather: 'clear',
+    gameSec: 14 * 3600,
+    gameSeconds: 14 * 3600,
+    worldId,
+    authority: 'solo',
+    domainId: 0,
+    floorId: 0,
+    spatialRevision: 1,
+  };
+
+  // 1. MonsterTactics: all 4 chooseIntent call sites (candidates, item, targets, socialTarget).
+  {
+    const trace = createCausalTrace({ limit: 32, worldId });
+    const wrapped = trace.wrapDecide(chooseIntent);
+    const allyKey = subjectKey({ worldId, kind: 'actor', id: 'ally_1' });
+    const actor = {
+      actorId: 'gob_1',
+      pos: { x: 0, y: 0, z: 0 },
+      alive: true,
+      hpRatio: 0.9,
+      int: 8,
+      role: 'DPS',
+      fearless: false,
+      silenced: false,
+      parts: ['arm_r', 'arm_l', 'leg', 'throat'],
+      brokenParts: [],
+      equippedIds: [],
+      availableActions: ['idle', 'walk', 'run', 'roar', 'backstep', 'attack_melee', 'attack_charge'],
+    };
+    const common = {
+      frame: baseFrame,
+      worldId,
+      role: 'flank',
+      moves: MOVE_MATRIX,
+      ready: () => true,
+      reachable: () => true,
+      home: { x: 0, y: 0, z: 0 },
+      escape: { x: -8, y: 0, z: 0 },
+      regroup: { x: -4, y: 0, z: 0 },
+      values: { boldness: 0.65, sociability: 0.55, hunger: 0.85 },
+      known: [],
+      roll: (purpose, ordinal) => keyedRoll('mt')(`${purpose}:${ordinal}`),
+    };
+    const contexts = [
+      {
+        ...common,
+        candidates: [
+          { id: 'alert_camp', verb: 'warn', targetKey: null, score: 1.5, features: { alert: 1 } },
+          { id: 'hold_quiet', verb: 'idle', targetKey: null, score: 0.5, features: {} },
+        ],
+      },
+      {
+        ...common,
+        item: { id: 'ration_crate_1', kind: 'food', pos: { x: 1, y: 0, z: 0 }, owned: true, ownerId: 'ally_1' },
+      },
+      {
+        ...common,
+        includeTactics: true,
+        targets: [
+          { actorId: 'foe_1', pos: { x: 2, y: 0, z: 0 }, alive: true, visible: true, hpRatio: 0.4, reachable: true },
+        ],
+      },
+      {
+        ...common,
+        known: [{ key: allyKey, observedAt: 14 * 3600 - 60, expiresAt: 14 * 3600 + 600, relation: 'ally' }],
+        socialTarget: { actorId: 'ally_1', key: allyKey, pos: { x: 2, y: 0, z: 1 } },
+      },
+    ];
+    for (const ctx of contexts) {
+      const off = decideMonster(actor, ctx);
+      const fallback = decideMonster(actor, { ...ctx, chooseIntent: 'not_a_function' });
+      const on = decideMonster(actor, { ...ctx, chooseIntent: wrapped });
+      assert.deepEqual(fallback, off);
+      assert.deepEqual(on, off);
+    }
+    const snap = trace.snapshot();
+    assert.equal(snap.rejectedRecords, 0);
+    assert.equal(snap.observerErrors, 0);
+    assert.equal(snap.entries.filter((e) => e.kind === 'decision').length, 4);
+    assert.equal(replayCausalTrace(snap).ok, true);
+    trace.dispose();
+  }
+
+  // 2. CampSimulation: reserveItems food selection + decideMonster socialTarget pass-through.
+  {
+    const trace = createCausalTrace({ limit: 32, worldId });
+    const spawn = {
+      regionId: 'north',
+      campId: 'o2_camp',
+      biomeId: 'frost',
+      capacity: 3,
+      ring: 'R3',
+      allowedTiers: [0, 1],
+      center: { x: 0, y: 0, z: 0 },
+      radiusM: 30,
+      anchors: [
+        { id: 'fire_1', kind: 'fire', pos: { x: 0, y: 0, z: 0 }, slots: 4, roofed: false },
+        { id: 'bed_1', kind: 'bed', pos: { x: -3, y: 0, z: 0 }, slots: 4, roofed: false },
+        { id: 'route_1', kind: 'route', pos: { x: 5, y: 0, z: 0 }, slots: 2, roofed: false },
+        { id: 'esc_1', kind: 'escape', pos: { x: -8, y: 0, z: 0 }, slots: 2, roofed: false },
+      ],
+    };
+    const buildRoster = () => {
+      const roster = rollCamp(spawn, { species: SPECIES.goblin_scavenger, roll: keyedRoll('camp-roster') });
+      const [a0, a1, a2] = roster.actors;
+      a0.pos = { x: 0, y: 0, z: 0 };
+      a1.pos = { x: 1, y: 0, z: 0 };
+      a2.pos = { x: -1, y: 0, z: 0 };
+      const allyKey = subjectKey({ worldId, kind: 'actor', id: a0.actorId });
+      roster.records = [
+        { actorId: a0.actorId, morale: 80, hungry: false },
+        {
+          actorId: a1.actorId,
+          morale: 80,
+          hungry: false,
+          values: { hunger: 0.2, boldness: 0.55, sociability: 0.8 },
+          known: [{ key: allyKey, observedAt: baseFrame.gameSec - 30, expiresAt: baseFrame.gameSec + 600, relation: 'ally' }],
+        },
+        { actorId: a2.actorId, morale: 80, hungry: true, values: { hunger: 0.9, boldness: 0.6 } },
+      ];
+      return roster;
+    };
+    const makeCamp = (chooseIntentPort) => {
+      const roster = buildRoster();
+      const [a0, a1, a2] = roster.actors;
+      const sim = new CampSimulation({
+        roll: keyedRoll('camp-step'),
+        species: SPECIES,
+        worldId,
+        reachable: () => true,
+        observe: (actorId) => {
+          if (actorId === a1.actorId) {
+            return [{
+              kind: 'ally',
+              sourceId: a0.actorId,
+              origin: { x: 0, y: 0, z: 0 },
+            }];
+          }
+          if (actorId === a2.actorId) {
+            return [{
+              kind: 'food',
+              sourceId: 'camp_ration_1',
+              origin: { x: 2, y: 0, z: 0 },
+              owned: true,
+              ownerId: a1.actorId,
+            }];
+          }
+          return [];
+        },
+        ...(chooseIntentPort !== undefined ? { chooseIntent: chooseIntentPort } : {}),
+      });
+      sim.mount(spawn, roster);
+      return sim;
+    };
+    const players = [{ actorId: 'hero_1', pos: { x: 0, y: 0, z: 4 }, alive: true }];
+    const offOut = makeCamp(undefined).step(baseFrame, players);
+    const fallbackOut = makeCamp(42).step(baseFrame, players);
+    const onOut = makeCamp(trace.wrapDecide(chooseIntent)).step(baseFrame, players);
+    assert.deepEqual(fallbackOut, offOut);
+    assert.deepEqual(onOut, offOut);
+
+    const snap = trace.snapshot();
+    assert.equal(snap.rejectedRecords, 0);
+    assert.equal(snap.observerErrors, 0);
+    const decisionEntries = snap.entries.filter((e) => e.kind === 'decision');
+    assert.equal(decisionEntries.length, 2);
+    assert.equal(replayCausalTrace(snap).ok, true);
+    trace.dispose();
+  }
+
+  // 3. WildPopulation: food selection and danger selection.
+  {
+    const trace = createCausalTrace({ limit: 32, worldId });
+    const spec = families.wild.deer;
+    const biomeId = spec.biomes[0];
+    const site = {
+      id: 'wild_site_o2',
+      center: { x: 0, y: 0, z: 0 },
+      radiusM: 35,
+      capacity: 6,
+      habitatId: spec.family.habitats[0],
+      biomeId,
+      anchors: [
+        { id: 'grove_1', kind: 'grove', pos: { x: -4, y: 0, z: 0 }, slots: 4, active: true },
+        { id: 'meadow_1', kind: 'meadow', pos: { x: 4, y: 0, z: 0 }, slots: 4, active: true },
+      ],
+    };
+    const makeWild = (chooseIntentPort) => {
+      const pop = new WildPopulation({
+        profiles: families.wild,
+        roll: keyedRoll('wild-step'),
+        reachable: () => true,
+        worldId,
+        observe: (actorId) => {
+          if (actorId === 'deer_food') {
+            return [{ kind: 'food', sourceId: 'berry_patch_1', origin: { x: 2, y: 0, z: 0 }, owned: true }];
+          }
+          if (actorId === 'deer_danger') {
+            return [{ kind: 'threat', sourceId: 'predator_1', origin: { x: 3, y: 0, z: 0 } }];
+          }
+          return [];
+        },
+        ...(chooseIntentPort !== undefined ? { chooseIntent: chooseIntentPort } : {}),
+      });
+      const members = [
+        { actorId: 'deer_food', pos: { x: 0, y: 0, z: 0 }, values: { hunger: 0.85, boldness: 0.5 } },
+        { actorId: 'deer_danger', pos: { x: 20, y: 0, z: 0 }, values: { boldness: 0.35 } },
+      ];
+      pop.mount(site, {
+        actors: members.map((m) => ({
+          actorId: m.actorId,
+          pos: { ...m.pos },
+          alive: true,
+          hpRatio: 1,
+          parts: [...spec.parts],
+          brokenParts: [],
+          availableActions: [...spec.availableActions],
+          equippedIds: [],
+          values: { ...m.values },
+        })),
+        appearances: members.map((m, idx) => appearance(m.actorId, spec.speciesId, biomeId, 0, String(idx + 1).padStart(8, '0'), [])),
+      });
+      return pop;
+    };
+    const wildFrame = { ...baseFrame, players: [{ pos: { x: 0, y: 0, z: 4 }, alive: true }] };
+    const offOut = makeWild(undefined).step(wildFrame);
+    const fallbackOut = makeWild({}).step(wildFrame);
+    const onOut = makeWild(trace.wrapDecide(chooseIntent)).step(wildFrame);
+    assert.deepEqual(fallbackOut, offOut);
+    assert.deepEqual(onOut, offOut);
+
+    const snap = trace.snapshot();
+    assert.equal(snap.rejectedRecords, 0);
+    assert.equal(snap.observerErrors, 0);
+    assert.equal(snap.entries.filter((e) => e.kind === 'decision').length, 2);
+    assert.equal(replayCausalTrace(snap).ok, true);
+    trace.dispose();
+  }
+
+  // 4. CombatChoices.chooseCombatAction.
+  {
+    const trace = createCausalTrace({ limit: 16, worldId });
+    const catalog = createEncounterCatalog();
+    const heroUnit = createCharacter({
+      id: 'hero_ai',
+      name: 'hero_ai',
+      classId: 'fighter',
+      level: 5,
+      faction: 'party',
+      position: { x: 0, y: 0, z: 0 },
+    });
+    heroUnit.knownActions = ['basic_melee'];
+    const foeUnit = createCharacter({
+      id: 'bandit_1',
+      name: 'bandit_1',
+      classId: 'fighter',
+      level: 3,
+      faction: 'hostile',
+      position: { x: 1.5, y: 0, z: 0 },
+    });
+    const combatInput = {
+      actor: combatActor(heroUnit, { controller: 'npc_ai', role: 'DPS', squadIndex: 0 }),
+      unit: heroUnit,
+      catalog,
+      allies: [],
+      enemies: [{ actor: combatActor(foeUnit, null), unit: foeUnit }],
+      frame: { worldId, gameSec: baseFrame.gameSec, simMs: 1000, dtMs: 100, round: 1, tick: 10, revision: 1 },
+      budget: { actionsRemaining: 1, bonusActionsRemaining: 1, reactionsRemaining: 1, moveRemainingMeters: 9, hp: 40 },
+      ready: () => true,
+      canSee: () => true,
+      isWalkable: () => true,
+      roll: (purpose, ordinal) => keyedRoll('combat')(`${purpose}:${ordinal}`),
+    };
+    const offOut = chooseCombatAction(combatInput);
+    const fallbackOut = chooseCombatAction({ ...combatInput, chooseIntent: null });
+    const onOut = chooseCombatAction({ ...combatInput, chooseIntent: trace.wrapDecide(chooseIntent) });
+    assert.equal(offOut.ok, true);
+    assert.ok(offOut.chosenId);
+    assert.deepEqual(fallbackOut, offOut);
+    assert.deepEqual(onOut, offOut);
+
+    const snap = trace.snapshot();
+    assert.equal(snap.rejectedRecords, 0);
+    assert.equal(snap.observerErrors, 0);
+    const decisions = snap.entries.filter((e) => e.kind === 'decision');
+    assert.equal(decisions.length, 1);
+    assert.equal(decisions[0].recordedChoice.id, offOut.chosenId);
+    assert.equal(replayCausalTrace(snap).ok, true);
+    trace.dispose();
+  }
 });

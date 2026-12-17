@@ -517,6 +517,7 @@ function decide(m, peers, signs, site, frame, seats, ports, forage, suppressed, 
   const worldId = id(frame.worldId) ? frame.worldId : (ports.worldId ?? 'local');
   const allyCount = peers.filter(p => p !== m && distance(pos, p.pos) <= 12).length;
   const policyRoll = (purpose, ordinal) => sample(ports.roll, actorId, purpose, ordinal);
+  const selectIntent = typeof ports.chooseIntent === 'function' ? ports.chooseIntent : chooseIntent;
   const dFrame = toDecisionFrame(frame);
   let effRead = null;
   let cachedSelf = null;
@@ -596,7 +597,7 @@ function decide(m, peers, signs, site, frame, seats, ports, forage, suppressed, 
     }
     const self = makeSelf();
     if (self.ok === false) return { ...idle, intent: null, fallbackReason: self.reason };
-    const chosen = chooseIntent({ self, known: m.known ?? [], candidates, frame: dFrame, roll: policyRoll });
+    const chosen = selectIntent({ self, known: m.known ?? [], candidates, frame: dFrame, roll: policyRoll });
     if (!chosen || chosen.ok === false) return null;
     const orig = candidates.find(c => c.id === chosen.id);
     if (!orig) return null;
@@ -692,7 +693,7 @@ function decide(m, peers, signs, site, frame, seats, ports, forage, suppressed, 
     }
     const self = makeSelf();
     if (self.ok === false) return { ...idle, intent: null, fallbackReason: self.reason };
-    const chosen = chooseIntent({ self, known: m.known ?? [], candidates, frame: dFrame, roll: policyRoll });
+    const chosen = selectIntent({ self, known: m.known ?? [], candidates, frame: dFrame, roll: policyRoll });
     if (chosen && chosen.ok !== false) {
       const orig = candidates.find(c => c.id === chosen.id);
       if (orig) {
@@ -893,13 +894,14 @@ export class WildPopulation {
   #retreatPending = new Set();
 
   constructor({ profiles, roll, reachable, observe = () => [], worldId = 'local',
-    effective = null, sightProbe = null, domainId = 0, floorId = 0 }) {
+    effective = null, sightProbe = null, domainId = 0, floorId = 0, chooseIntent: chooseIntentPort = null }) {
     check(profiles && [roll, reachable, observe].every(fn => typeof fn === 'function'), 'ports');
     this.#ports = {
       profiles, roll, reachable, observe,
       worldId: id(worldId) ? worldId : 'local',
       effective: typeof effective === 'function' ? effective : null,
       sightProbe: typeof sightProbe === 'function' ? sightProbe : null,
+      chooseIntent: typeof chooseIntentPort === 'function' ? chooseIntentPort : null,
       domainId: Number.isSafeInteger(domainId) ? cleanZero(domainId) : 0,
       floorId: Number.isSafeInteger(floorId) ? cleanZero(floorId) : 0,
     };
