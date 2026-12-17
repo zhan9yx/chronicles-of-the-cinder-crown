@@ -5,6 +5,7 @@
  * (`pack_c4_culture_greyharbor_shipyard_admiralty`).
  */
 
+import { ASSET_BUDGETS } from '../../../../contracts/validators.js';
 import {
   ArchitecturalBuildingBase,
   ArchitecturalMassingAndDecayBase,
@@ -27,7 +28,218 @@ import {
   makeAabbCollider,
   makeInteractionSocket,
 } from './admiraltyHelpers.js';
-import { buildAdmiraltyVisual, measureAdmiraltyLod0 } from './admiraltyVoxelMesher.js';
+import { buildAdmiraltyVisual } from './admiraltyVoxelMesher.js';
+import DESCRIPTOR_METRICS from './descriptorMetrics.json' with { type: 'json' };
+
+const PACK_ID = 'pack_c4_culture_greyharbor_shipyard_admiralty';
+const DESCRIPTOR_METRICS_SHA256_RE = /^[0-9a-f]{64}$/;
+const DESCRIPTOR_METRICS_TOP_KEYS = new Set(['version', 'packId', 'rows']);
+const DESCRIPTOR_METRICS_ROW_KEYS = new Set(['id', 'inputDigest', 'metrics']);
+const DESCRIPTOR_METRICS_BOUNDS_KEYS = new Set(['min', 'max']);
+const DESCRIPTOR_METRICS_AXES = Object.freeze(['x', 'y', 'z']);
+const DESCRIPTOR_METRICS_AXIS_KEYS = new Set(DESCRIPTOR_METRICS_AXES);
+const DESCRIPTOR_METRICS_FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function isPlainMetricsObject(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function readOwnMetricsData(obj, key, label) {
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) {
+    throw new Error(`Missing required property "${label}" in ${PACK_ID} descriptorMetrics.json`);
+  }
+  if (typeof desc.get === 'function' || typeof desc.set === 'function') {
+    throw new TypeError(`Accessor property "${label}" is forbidden in ${PACK_ID} descriptorMetrics.json`);
+  }
+  return desc.value;
+}
+
+function assertCleanMetricsKeys(obj, allowedKeys, label) {
+  if (Object.getOwnPropertySymbols(obj).length > 0) {
+    throw new TypeError(`Symbol key is forbidden in "${label}" of ${PACK_ID} descriptorMetrics.json`);
+  }
+  const keys = Object.getOwnPropertyNames(obj);
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (DESCRIPTOR_METRICS_FORBIDDEN_KEYS.has(key)) {
+      throw new TypeError(`Forbidden key "${label}.${key}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    if (allowedKeys && !allowedKeys.has(key)) {
+      throw new TypeError(`Unexpected key "${label}.${key}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    const desc = Object.getOwnPropertyDescriptor(obj, key);
+    if (!desc || typeof desc.get === 'function' || typeof desc.set === 'function') {
+      throw new TypeError(`Accessor property "${label}.${key}" is forbidden in ${PACK_ID} descriptorMetrics.json`);
+    }
+  }
+}
+
+function freezeMeasuredVec3(raw, label) {
+  if (!isPlainMetricsObject(raw)) {
+    throw new TypeError(`Invalid vector "${label}" in ${PACK_ID} descriptorMetrics.json`);
+  }
+  assertCleanMetricsKeys(raw, DESCRIPTOR_METRICS_AXIS_KEYS, label);
+  const out = {};
+  for (let i = 0; i < DESCRIPTOR_METRICS_AXES.length; i += 1) {
+    const axis = DESCRIPTOR_METRICS_AXES[i];
+    const val = readOwnMetricsData(raw, axis, `${label}.${axis}`);
+    if (typeof val !== 'number' || !Number.isFinite(val)) {
+      throw new TypeError(`Non-finite coordinate "${label}.${axis}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    out[axis] = val === 0 ? 0 : val;
+  }
+  return Object.freeze(out);
+}
+
+function readNonNegativeMetricsInt(obj, key, label) {
+  const val = readOwnMetricsData(obj, key, label);
+  if (typeof val !== 'number' || !Number.isSafeInteger(val) || val < 0) {
+    throw new TypeError(`Invalid integer "${label}" in ${PACK_ID} descriptorMetrics.json`);
+  }
+  return val === 0 ? 0 : val;
+}
+
+function buildDescriptorMetricsIndex(doc) {
+  if (!isPlainMetricsObject(doc)) {
+    throw new TypeError(`${PACK_ID} descriptorMetrics.json root must be a plain object`);
+  }
+  assertCleanMetricsKeys(doc, DESCRIPTOR_METRICS_TOP_KEYS, '$');
+  const version = readOwnMetricsData(doc, 'version', '$.version');
+  if (version !== 1) {
+    throw new Error(`Unsupported ${PACK_ID} descriptorMetrics.json version: ${JSON.stringify(version)}`);
+  }
+  const packId = readOwnMetricsData(doc, 'packId', '$.packId');
+  if (packId !== PACK_ID) {
+    throw new Error(`Mismatched descriptorMetrics.json packId: expected "${PACK_ID}", got ${JSON.stringify(packId)}`);
+  }
+  const rows = readOwnMetricsData(doc, 'rows', '$.rows');
+  if (!Array.isArray(rows)) {
+    throw new TypeError(`${PACK_ID} descriptorMetrics.json rows must be an array`);
+  }
+  const metricsById = new Map();
+  let prevId = null;
+  for (let i = 0; i < rows.length; i += 1) {
+    const rowPath = `$.rows[${i}]`;
+    const row = readOwnMetricsData(rows, String(i), rowPath);
+    if (!isPlainMetricsObject(row)) {
+      throw new TypeError(`${PACK_ID} descriptorMetrics.json ${rowPath} must be a plain object`);
+    }
+    assertCleanMetricsKeys(row, DESCRIPTOR_METRICS_ROW_KEYS, rowPath);
+    const id = readOwnMetricsData(row, 'id', `${rowPath}.id`);
+    if (typeof id !== 'string' || id.length === 0 || id !== id.trim() || /\s/.test(id)) {
+      throw new TypeError(`Invalid entry id at ${rowPath}.id in ${PACK_ID} descriptorMetrics.json`);
+    }
+    if (metricsById.has(id)) {
+      throw new Error(`Duplicate descriptorMetrics.json row id "${id}" in ${PACK_ID}`);
+    }
+    if (prevId !== null && prevId > id) {
+      throw new Error(`Unsorted descriptorMetrics.json rows in ${PACK_ID}: "${id}" after "${prevId}"`);
+    }
+    prevId = id;
+    const inputDigest = readOwnMetricsData(row, 'inputDigest', `${rowPath}.inputDigest`);
+    if (typeof inputDigest !== 'string' || !DESCRIPTOR_METRICS_SHA256_RE.test(inputDigest)) {
+      throw new TypeError(`Invalid inputDigest for "${id}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    const metrics = readOwnMetricsData(row, 'metrics', `${rowPath}.metrics`);
+    if (!isPlainMetricsObject(metrics)) {
+      throw new TypeError(`Invalid metrics payload for "${id}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    assertCleanMetricsKeys(metrics, null, `${rowPath}.metrics`);
+    const rawBounds = readOwnMetricsData(metrics, 'bounds', `${rowPath}.metrics.bounds`);
+    if (!isPlainMetricsObject(rawBounds)) {
+      throw new TypeError(`Invalid bounds for "${id}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    assertCleanMetricsKeys(rawBounds, DESCRIPTOR_METRICS_BOUNDS_KEYS, `${rowPath}.metrics.bounds`);
+    const min = freezeMeasuredVec3(
+      readOwnMetricsData(rawBounds, 'min', `${rowPath}.metrics.bounds.min`),
+      `${rowPath}.metrics.bounds.min`
+    );
+    const max = freezeMeasuredVec3(
+      readOwnMetricsData(rawBounds, 'max', `${rowPath}.metrics.bounds.max`),
+      `${rowPath}.metrics.bounds.max`
+    );
+    for (let j = 0; j < DESCRIPTOR_METRICS_AXES.length; j += 1) {
+      const axis = DESCRIPTOR_METRICS_AXES[j];
+      if (min[axis] > max[axis]) {
+        throw new RangeError(`Inverted bounds for "${id}" on axis "${axis}" in ${PACK_ID} descriptorMetrics.json`);
+      }
+    }
+    const declaredVertices = readNonNegativeMetricsInt(
+      metrics,
+      'declaredVertices',
+      `${rowPath}.metrics.declaredVertices`
+    );
+    const declaredPrimitives = readNonNegativeMetricsInt(
+      metrics,
+      'declaredPrimitives',
+      `${rowPath}.metrics.declaredPrimitives`
+    );
+    const declaredDrawCalls = readNonNegativeMetricsInt(
+      metrics,
+      'declaredDrawCalls',
+      `${rowPath}.metrics.declaredDrawCalls`
+    );
+    const voxelSizeMeters = readOwnMetricsData(
+      metrics,
+      'voxelSizeMeters',
+      `${rowPath}.metrics.voxelSizeMeters`
+    );
+    if (typeof voxelSizeMeters !== 'number' || !Number.isFinite(voxelSizeMeters) || voxelSizeMeters <= 0) {
+      throw new TypeError(`Invalid voxelSizeMeters for "${id}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    metricsById.set(
+      id,
+      Object.freeze({
+        bounds: Object.freeze({ min, max }),
+        declaredVertices,
+        declaredPrimitives,
+        declaredDrawCalls,
+        voxelSizeMeters,
+      })
+    );
+  }
+  return metricsById;
+}
+
+const DESCRIPTOR_METRICS_BY_ID = buildDescriptorMetricsIndex(DESCRIPTOR_METRICS);
+
+function getMeasuredAdmiraltyMetrics(id, category, sharedMaterialKeys) {
+  const measured = DESCRIPTOR_METRICS_BY_ID.get(id);
+  if (!measured) {
+    throw new Error(`Missing descriptorMetrics.json row for "${id}" in ${PACK_ID}`);
+  }
+  const cap = ASSET_BUDGETS[category] || ASSET_BUDGETS.prop;
+  if (measured.declaredVertices <= 0 || measured.declaredVertices > cap.maxVertices) {
+    throw new RangeError(
+      `descriptorMetrics.json declaredVertices out of range for "${id}": stored=${measured.declaredVertices}, max=${cap.maxVertices}`
+    );
+  }
+  if (measured.declaredPrimitives <= 0 || measured.declaredPrimitives > cap.maxPrimitives) {
+    throw new RangeError(
+      `descriptorMetrics.json declaredPrimitives out of range for "${id}": stored=${measured.declaredPrimitives}, max=${cap.maxPrimitives}`
+    );
+  }
+  if (measured.declaredDrawCalls !== sharedMaterialKeys.length || measured.declaredDrawCalls > cap.maxDrawCalls) {
+    throw new RangeError(
+      `descriptorMetrics.json declaredDrawCalls mismatch for "${id}": stored=${measured.declaredDrawCalls}, expected=${sharedMaterialKeys.length}`
+    );
+  }
+  const budget = createAdmiraltyVoxelBudget({
+    category,
+    maxPrimitives: cap.maxPrimitives,
+    declaredPrimitives: measured.declaredPrimitives,
+    maxVertices: cap.maxVertices,
+    declaredVertices: measured.declaredVertices,
+    maxDrawCalls: cap.maxDrawCalls,
+    declaredDrawCalls: measured.declaredDrawCalls,
+    sharedMaterialKeys,
+    voxelSizeMeters: measured.voxelSizeMeters,
+  });
+  return { bounds: measured.bounds, budget };
+}
 
 const PROSPERITY_ALL = Object.freeze([
   'ruined',
@@ -150,10 +362,9 @@ function createDrydockGantryRopewalkEntry() {
   const lore = '坐落于灰港皇家干船坞滑道顶端的T字复合造船索具坊，二点八米珊瑚条石沉箱深扎潮间岩床，前跨巨型柚木龙门吊架配黄铜滑车组以吊装整根主桅与龙骨，后翼纵向长廊专司拧制浸焦油大麻锚缆。';
   const foundationDepthM = 2.8;
 
-  const { bounds, budget } = measureAdmiraltyLod0(
+  const { bounds, budget } = getMeasuredAdmiraltyMetrics(
     id,
     'building',
-    'drydock_gantry_ropewalk_shed',
     MAT_KEYS_SHIPYARD_ARCH
   );
 
@@ -279,10 +490,9 @@ function createMaritimePrizeAuctionRotundaEntry() {
   const lore = '自由海商同盟竞拍沉船秘宝、南洋香料整舱期货与捕获私掠船产的海事地标堂馆，全栋以阶梯切角珊瑚白石砌成正八角双层重檐楼阁，顶冠八角采光铜灯亭与鎏金风向罗盘针。';
   const foundationDepthM = 2.6;
 
-  const { bounds, budget } = measureAdmiraltyLod0(
+  const { bounds, budget } = getMeasuredAdmiraltyMetrics(
     id,
     'building',
-    'maritime_prize_auction_rotunda',
     MAT_KEYS_SHIPYARD_ARCH
   );
 
@@ -402,10 +612,9 @@ function createAdmiraltyFurnishingEntry({
   actionId,
   tags,
 }) {
-  const { bounds, budget } = measureAdmiraltyLod0(
+  const { bounds, budget } = getMeasuredAdmiraltyMetrics(
     id,
     'furnishing',
-    sculptKind,
     MAT_KEYS_DUAL_ADMIRALTY
   );
 
@@ -514,10 +723,9 @@ function createAdmiraltyGarmentEntry({
   sellPrice,
   tags,
 }) {
-  const { bounds, budget } = measureAdmiraltyLod0(
+  const { bounds, budget } = getMeasuredAdmiraltyMetrics(
     id,
     'garment',
-    sculptKind,
     MAT_KEYS_DUAL_ADMIRALTY
   );
 
@@ -640,10 +848,9 @@ function createAdmiraltyHandheldEntry({
   dndStats,
   tags,
 }) {
-  const { bounds, budget } = measureAdmiraltyLod0(
+  const { bounds, budget } = getMeasuredAdmiraltyMetrics(
     id,
     'weapon_tool',
-    sculptKind,
     MAT_KEYS_DUAL_ADMIRALTY
   );
 
@@ -746,10 +953,9 @@ function createAdmiraltyBanquetEntry({
   defaultTastingLineZh,
   tags,
 }) {
-  const { bounds, budget } = measureAdmiraltyLod0(
+  const { bounds, budget } = getMeasuredAdmiraltyMetrics(
     id,
     'dish_tableware',
-    sculptKind,
     MAT_KEYS_SINGLE_BANQUET
   );
 
@@ -838,10 +1044,9 @@ function createGildedMerchantBrigantineEntry() {
   const hullLengthM = 4.78;
   const beamWidthM = 1.61;
 
-  const { bounds, budget } = measureAdmiraltyLod0(
+  const { bounds, budget } = getMeasuredAdmiraltyMetrics(
     id,
     'vessel',
-    'gilded_merchant_brigantine',
     MAT_KEYS_SHIPYARD_ARCH
   );
 
@@ -987,10 +1192,9 @@ function createHarborScarletMacawEntry() {
   const nameEn = 'Scarlet Macaw';
   const lore = '常见于南洋灰港船长肩头与海事商馆檐廊的聪慧攀禽，通体披覆鲜红背羽，翼中横贯金黄与钴蓝飞羽，喜食甜巴旦木仁与蜜晒果干，能凭敏锐视力在夜营与船头高鸣示警。';
 
-  const { bounds, budget } = measureAdmiraltyLod0(
+  const { bounds, budget } = getMeasuredAdmiraltyMetrics(
     id,
     'pet',
-    'harbor_scarlet_macaw',
     MAT_KEYS_DUAL_ADMIRALTY
   );
 
@@ -1405,3 +1609,11 @@ export const GREYHARBOR_ADMIRALTY_ENTRIES = Object.freeze([
   createGildedMerchantBrigantineEntry(),
   createHarborScarletMacawEntry(),
 ]);
+
+if (DESCRIPTOR_METRICS_BY_ID.size !== GREYHARBOR_ADMIRALTY_ENTRIES.length) {
+  const knownIds = new Set(GREYHARBOR_ADMIRALTY_ENTRIES.map((entry) => entry.id));
+  const extraIds = Array.from(DESCRIPTOR_METRICS_BY_ID.keys()).filter((id) => !knownIds.has(id));
+  throw new Error(
+    `Unexpected descriptorMetrics.json row count for ${PACK_ID}: expected ${GREYHARBOR_ADMIRALTY_ENTRIES.length}, got ${DESCRIPTOR_METRICS_BY_ID.size}${extraIds.length > 0 ? ` (extra: ${extraIds.join(', ')})` : ''}`
+  );
+}

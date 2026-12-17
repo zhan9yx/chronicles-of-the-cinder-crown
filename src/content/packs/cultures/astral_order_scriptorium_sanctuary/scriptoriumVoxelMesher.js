@@ -443,6 +443,8 @@ export function buildGreedyScriptoriumGeometryData(canvas, options = {}) {
   };
 }
 
+let _scriptoriumVisualScopeSeq = 0;
+
 export function buildScriptoriumVisualHandle(entryId, recipeFn, ctx = {}, category = 'prop') {
   const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
   const canvas = recipeFn(safeCtx);
@@ -534,28 +536,89 @@ export function buildScriptoriumVisualHandle(entryId, recipeFn, ctx = {}, catego
     },
   };
 
-  const scope = safeCtx.scope;
+  const rawScope = safeCtx.scope && typeof safeCtx.scope === 'object' ? safeCtx.scope : null;
+  const scope = rawScope && !rawScope.disposed ? rawScope : null;
   const retainedHandles = [];
-  if (scope && typeof scope.retain === 'function' && !scope.disposed) {
-    for (let i = 0; i < children.length; i += 1) {
-      const child = children[i];
-      const estimatedBytes =
-        child.geometry.attributes.position.array.byteLength +
-        child.geometry.attributes.normal.array.byteLength +
-        child.geometry.attributes.color.array.byteLength +
-        child.geometry.index.array.byteLength;
-      retainedHandles.push(
-        scope.retain(child.geometry, {
-          id: `${entryId}:geom:${i}`,
-          kind: 'geometry',
-          estimatedGpuBytes: estimatedBytes,
-          disposeFn: (geom) => geom.dispose(),
-        })
-      );
+  let cancelScope = null;
+  let handleDisposed = false;
+
+  function disposeVisual() {
+    if (handleDisposed) return;
+    handleDisposed = true;
+    const stop = cancelScope;
+    cancelScope = null;
+    try {
+      if (typeof stop === 'function' && (!scope || !scope.disposed)) {
+        stop();
+      }
+    } finally {
+      for (let i = retainedHandles.length - 1; i >= 0; i -= 1) {
+        const rh = retainedHandles[i];
+        if (rh && !rh.disposed && typeof rh.release === 'function' && (!scope || !scope.disposed)) {
+          rh.release();
+        }
+      }
+      retainedHandles.length = 0;
+      rootObject3D.dispose();
     }
   }
 
-  let handleDisposed = false;
+  try {
+    if (scope && !scope.disposed) {
+      _scriptoriumVisualScopeSeq += 1;
+      const instanceSeq = _scriptoriumVisualScopeSeq;
+      if (typeof scope.retain === 'function') {
+        for (let i = 0; i < children.length; i += 1) {
+          const child = children[i];
+          const estimatedBytes =
+            child.geometry.attributes.position.array.byteLength +
+            child.geometry.attributes.normal.array.byteLength +
+            child.geometry.attributes.color.array.byteLength +
+            child.geometry.index.array.byteLength;
+          let rh;
+          try {
+            rh = scope.retain(child.geometry, {
+              id: `${entryId}:geom:${instanceSeq}:${i}`,
+              kind: 'geometry',
+              estimatedGpuBytes: estimatedBytes,
+              disposeFn: (geom) => geom.dispose(),
+            });
+          } catch (err) {
+            child.geometry.dispose();
+            throw err;
+          }
+          retainedHandles.push(rh);
+        }
+      }
+
+      if (typeof scope.onDispose === 'function') {
+        const unsub = scope.onDispose(() => {
+          cancelScope = null;
+          disposeVisual();
+        });
+        if (typeof unsub === 'function' && !handleDisposed) {
+          cancelScope = unsub;
+        }
+      } else if (typeof scope.trackDisposable === 'function') {
+        const tracked = scope.trackDisposable(
+          () => {
+            cancelScope = null;
+            disposeVisual();
+          },
+          { id: `visual_${entryId}_${instanceSeq}`, category: 'mesh' }
+        );
+        if (tracked && typeof tracked.release === 'function' && !handleDisposed) {
+          cancelScope = () => {
+            if (!tracked.disposed) tracked.release();
+          };
+        }
+      }
+    }
+  } catch (err) {
+    disposeVisual();
+    throw err;
+  }
+
   const handle = {
     assetId: entryId,
     craftTier: 'v2_sculpted',
@@ -568,25 +631,8 @@ export function buildScriptoriumVisualHandle(entryId, recipeFn, ctx = {}, catego
     isDisposed() {
       return handleDisposed || rootObject3D.disposed;
     },
-    dispose() {
-      if (handleDisposed) return;
-      handleDisposed = true;
-      for (let i = 0; i < retainedHandles.length; i += 1) {
-        const rh = retainedHandles[i];
-        if (rh && !rh.disposed && typeof rh.release === 'function') {
-          rh.release();
-        }
-      }
-      rootObject3D.dispose();
-    },
+    dispose: disposeVisual,
   };
-
-  if (scope && typeof scope.onDispose === 'function' && !scope.disposed) {
-    scope.onDispose(() => {
-      handleDisposed = true;
-      rootObject3D.dispose();
-    });
-  }
 
   return handle;
 }
@@ -599,29 +645,32 @@ export function measureScriptoriumLod0(entryId, category, recipeFn, sharedMateri
     { lodLevel: 0, prosperityState: 'flourishing' },
     category
   );
-  const st = h.stats;
-  const bounds = Object.freeze({
-    min: Object.freeze({ ...h.bounds.min }),
-    max: Object.freeze({ ...h.bounds.max }),
-  });
-  const budget = Object.freeze({
-    category,
-    geometryMode: 'greedy_micro_voxel',
-    maxPrimitives: cap.maxPrimitives,
-    declaredPrimitives: st.primitiveCount,
-    maxVertices: cap.maxVertices,
-    declaredVertices: st.vertexCount,
-    maxDrawCalls: cap.maxDrawCalls,
-    declaredDrawCalls: st.drawCalls,
-    sharedMaterialKeys,
-    instanced: false,
-    voxelSizeMeters: st.voxelSizeMeters,
-    usesSmoothPrimitives: false,
-    geometryPrimitives: Object.freeze([
-      'greedy_voxel_quads',
-      'stepped_micro_voxel_boxes',
-    ]),
-  });
-  h.dispose();
-  return { bounds, budget };
+  try {
+    const st = h.stats;
+    const bounds = Object.freeze({
+      min: Object.freeze({ ...h.bounds.min }),
+      max: Object.freeze({ ...h.bounds.max }),
+    });
+    const budget = Object.freeze({
+      category,
+      geometryMode: 'greedy_micro_voxel',
+      maxPrimitives: cap.maxPrimitives,
+      declaredPrimitives: st.primitiveCount,
+      maxVertices: cap.maxVertices,
+      declaredVertices: st.vertexCount,
+      maxDrawCalls: cap.maxDrawCalls,
+      declaredDrawCalls: st.drawCalls,
+      sharedMaterialKeys,
+      instanced: false,
+      voxelSizeMeters: st.voxelSizeMeters,
+      usesSmoothPrimitives: false,
+      geometryPrimitives: Object.freeze([
+        'greedy_voxel_quads',
+        'stepped_micro_voxel_boxes',
+      ]),
+    });
+    return { bounds, budget };
+  } finally {
+    h.dispose();
+  }
 }

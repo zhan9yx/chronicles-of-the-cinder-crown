@@ -1311,8 +1311,12 @@ function dispatchAdmiraltySculptor(sculptKind, ctx = {}) {
   }
 }
 
+let _admiraltyVisualScopeSeq = 0;
+
 export function buildAdmiraltyVisual(spec, ctx = {}) {
   const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
+  const rawScope = safeCtx.scope && typeof safeCtx.scope === 'object' ? safeCtx.scope : null;
+  const scope = rawScope && !rawScope.disposed ? rawScope : null;
   const canvas = dispatchAdmiraltySculptor(spec.sculptKind, safeCtx);
   const verify = verifyStrictGroundSixConnected(canvas.grid, spec.id);
 
@@ -1323,90 +1327,124 @@ export function buildAdmiraltyVisual(spec, ctx = {}) {
     pivotOrigin: 'feet_bottom_center',
   });
 
-  const matOrder = spec.budget.sharedMaterialKeys;
-  craftHandle.object3D.buffers.sort(
-    (a, b) => matOrder.indexOf(a.materialKey) - matOrder.indexOf(b.materialKey)
-  );
-  craftHandle.object3D.children.sort(
-    (a, b) => matOrder.indexOf(a.materialKey) - matOrder.indexOf(b.materialKey)
-  );
-
-  const baseMinY = canvas.baseMinY;
-  const rawBounds = craftHandle.bounds;
-  const shiftedBounds = {
-    min: {
-      x: round4(rawBounds.min.x),
-      y: round4(rawBounds.min.y + baseMinY),
-      z: round4(rawBounds.min.z),
-    },
-    max: {
-      x: round4(rawBounds.max.x),
-      y: round4(rawBounds.max.y + baseMinY),
-      z: round4(rawBounds.max.z),
-    },
-  };
-
-  if (baseMinY !== 0) {
-    for (const buf of craftHandle.object3D.buffers) {
-      const pos = buf.positions;
-      for (let i = 1; i < pos.length; i += 3) {
-        pos[i] = round4(pos[i] + baseMinY);
-      }
-    }
-  }
-
-  const cap = ASSET_BUDGETS[spec.category] || ASSET_BUDGETS.prop;
-  const primitiveCount = Math.min(cap.maxPrimitives, Math.max(12, canvas.opCount));
-  const stats = craftHandle.stats;
-
   const object3D = craftHandle.object3D;
-  object3D.name = spec.id;
-  object3D.bounds = shiftedBounds;
-  object3D.position = { x: 0, y: 0, z: 0 };
-  object3D.rotation = { x: 0, y: 0, z: 0 };
-  object3D.scale = { x: 1, y: 1, z: 1 };
-  object3D.userData = {
-    assetId: spec.id,
-    category: spec.category,
-    polityId: 'kingdom_greyharbor_south',
-    craftTier: 'v2_sculpted',
-    hasBakedAO: true,
-    voxelSizeMeters: canvas.voxelSizeMeters,
-    solidVoxelCount: verify.solidVoxelCount,
-    prunedFloatingVoxels: verify.prunedCount,
-    floatingVoxelCount: verify.floatingVoxelCount,
-    zeroFloatingVoxelsVerified: verify.zeroFloatingVerified,
-    computedBounds: shiftedBounds,
-    primitiveCount,
-    quadCount: stats.quadCount,
-    vertexCount: stats.vertexCount,
-    drawCallCount: stats.drawCalls,
-    stats,
-  };
-
+  let cancelScope = null;
   let disposed = false;
   function dispose() {
     if (disposed) return;
     disposed = true;
-    for (const child of object3D.children) {
-      if (child.geometry?.attributes) {
-        child.geometry.attributes.position.array = null;
-        child.geometry.attributes.normal.array = null;
-        child.geometry.attributes.color.array = null;
+    const stop = cancelScope;
+    cancelScope = null;
+    try {
+      if (typeof stop === 'function' && (!scope || !scope.disposed)) {
+        stop();
       }
-      if (child.geometry?.index) {
-        child.geometry.index.array = null;
+    } finally {
+      for (const child of object3D.children) {
+        if (child.geometry?.attributes) {
+          child.geometry.attributes.position.array = null;
+          child.geometry.attributes.normal.array = null;
+          child.geometry.attributes.color.array = null;
+        }
+        if (child.geometry?.index) {
+          child.geometry.index.array = null;
+        }
       }
+      craftHandle.dispose();
     }
-    craftHandle.dispose();
   }
 
-  if (safeCtx.scope) {
-    if (typeof safeCtx.scope.trackDisposable === 'function') {
-      safeCtx.scope.trackDisposable(dispose, { id: `visual_${spec.id}`, category: 'mesh' });
-    } else if (typeof safeCtx.scope.onDispose === 'function') {
-      safeCtx.scope.onDispose(dispose);
+  let shiftedBounds;
+  let stats;
+  try {
+    const matOrder = spec.budget.sharedMaterialKeys;
+    object3D.buffers.sort(
+      (a, b) => matOrder.indexOf(a.materialKey) - matOrder.indexOf(b.materialKey)
+    );
+    object3D.children.sort(
+      (a, b) => matOrder.indexOf(a.materialKey) - matOrder.indexOf(b.materialKey)
+    );
+
+    const baseMinY = canvas.baseMinY;
+    const rawBounds = craftHandle.bounds;
+    shiftedBounds = {
+      min: {
+        x: round4(rawBounds.min.x),
+        y: round4(rawBounds.min.y + baseMinY),
+        z: round4(rawBounds.min.z),
+      },
+      max: {
+        x: round4(rawBounds.max.x),
+        y: round4(rawBounds.max.y + baseMinY),
+        z: round4(rawBounds.max.z),
+      },
+    };
+
+    if (baseMinY !== 0) {
+      for (const buf of object3D.buffers) {
+        const pos = buf.positions;
+        for (let i = 1; i < pos.length; i += 3) {
+          pos[i] = round4(pos[i] + baseMinY);
+        }
+      }
     }
+
+    const cap = ASSET_BUDGETS[spec.category] || ASSET_BUDGETS.prop;
+    const primitiveCount = Math.min(cap.maxPrimitives, Math.max(12, canvas.opCount));
+    stats = craftHandle.stats;
+
+    object3D.name = spec.id;
+    object3D.bounds = shiftedBounds;
+    object3D.position = { x: 0, y: 0, z: 0 };
+    object3D.rotation = { x: 0, y: 0, z: 0 };
+    object3D.scale = { x: 1, y: 1, z: 1 };
+    object3D.userData = {
+      assetId: spec.id,
+      category: spec.category,
+      polityId: 'kingdom_greyharbor_south',
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      voxelSizeMeters: canvas.voxelSizeMeters,
+      solidVoxelCount: verify.solidVoxelCount,
+      prunedFloatingVoxels: verify.prunedCount,
+      floatingVoxelCount: verify.floatingVoxelCount,
+      zeroFloatingVoxelsVerified: verify.zeroFloatingVerified,
+      computedBounds: shiftedBounds,
+      primitiveCount,
+      quadCount: stats.quadCount,
+      vertexCount: stats.vertexCount,
+      drawCallCount: stats.drawCalls,
+      stats,
+    };
+
+    if (scope && !scope.disposed) {
+      if (typeof scope.trackDisposable === 'function') {
+        _admiraltyVisualScopeSeq += 1;
+        const tracked = scope.trackDisposable(
+          () => {
+            cancelScope = null;
+            dispose();
+          },
+          { id: `visual_${spec.id}_${_admiraltyVisualScopeSeq}`, category: 'mesh' }
+        );
+        if (tracked && typeof tracked.release === 'function' && !disposed) {
+          cancelScope = () => {
+            if (!tracked.disposed) tracked.release();
+          };
+        }
+      } else if (typeof scope.onDispose === 'function') {
+        const unsub = scope.onDispose(() => {
+          cancelScope = null;
+          dispose();
+        });
+        if (typeof unsub === 'function' && !disposed) {
+          cancelScope = unsub;
+        }
+      }
+    }
+  } catch (err) {
+    dispose();
+    throw err;
   }
 
   return {
@@ -1436,31 +1474,34 @@ export function measureAdmiraltyLod0(id, category, sculptKind, sharedMaterialKey
     budget: { sharedMaterialKeys },
   };
   const h = buildAdmiraltyVisual(probeSpec, { lodLevel: 0, prosperityState: 'flourishing' });
-  const ud = h.object3D.userData;
-  const bounds = Object.freeze({
-    min: Object.freeze({ ...ud.computedBounds.min }),
-    max: Object.freeze({ ...ud.computedBounds.max }),
-  });
-  const budget = Object.freeze({
-    category,
-    geometryMode: 'greedy_micro_voxel',
-    maxPrimitives: cap.maxPrimitives,
-    declaredPrimitives: ud.primitiveCount,
-    maxVertices: cap.maxVertices,
-    declaredVertices: ud.vertexCount,
-    maxDrawCalls: cap.maxDrawCalls,
-    declaredDrawCalls: ud.drawCallCount,
-    sharedMaterialKeys,
-    instanced: false,
-    voxelSizeMeters: ud.voxelSizeMeters,
-    usesSmoothPrimitives: false,
-    geometryPrimitives: Object.freeze([
-      'greedy_voxel_quads',
-      'stepped_micro_voxel_boxes',
-    ]),
-  });
-  h.dispose();
-  return { bounds, budget };
+  try {
+    const ud = h.object3D.userData;
+    const bounds = Object.freeze({
+      min: Object.freeze({ ...ud.computedBounds.min }),
+      max: Object.freeze({ ...ud.computedBounds.max }),
+    });
+    const budget = Object.freeze({
+      category,
+      geometryMode: 'greedy_micro_voxel',
+      maxPrimitives: cap.maxPrimitives,
+      declaredPrimitives: ud.primitiveCount,
+      maxVertices: cap.maxVertices,
+      declaredVertices: ud.vertexCount,
+      maxDrawCalls: cap.maxDrawCalls,
+      declaredDrawCalls: ud.drawCallCount,
+      sharedMaterialKeys,
+      instanced: false,
+      voxelSizeMeters: ud.voxelSizeMeters,
+      usesSmoothPrimitives: false,
+      geometryPrimitives: Object.freeze([
+        'greedy_voxel_quads',
+        'stepped_micro_voxel_boxes',
+      ]),
+    });
+    return { bounds, budget };
+  } finally {
+    h.dispose();
+  }
 }
 
 /* ============================================================================
@@ -4499,27 +4540,52 @@ export function upgradeAdmiraltyEntry(entry) {
         return entry.buildVisual(ctx);
       }
       const handle = spec.build(entry.id, ctx);
-      if (ctx && ctx.scope && !ctx.scope.disposed) {
-        const baseDispose = handle.dispose.bind(handle);
+      const rawScope = ctx && typeof ctx.scope === 'object' ? ctx.scope : null;
+      const scope = rawScope && !rawScope.disposed ? rawScope : null;
+      if (scope) {
+        const baseDispose = typeof handle.dispose === 'function' ? handle.dispose.bind(handle) : null;
         let cancel = null;
         let disposedFlag = false;
         const wrappedDispose = () => {
           if (disposedFlag) return;
           disposedFlag = true;
-          if (typeof cancel === 'function') {
-            const fn = cancel;
-            cancel = null;
-            fn();
+          const fn = cancel;
+          cancel = null;
+          try {
+            if (typeof fn === 'function' && !scope.disposed) {
+              fn();
+            }
+          } finally {
+            if (baseDispose) baseDispose();
           }
-          baseDispose();
         };
-        if (typeof ctx.scope.trackDisposable === 'function') {
-          ctx.scope.trackDisposable(wrappedDispose, { id: `v3_visual_${entry.id}`, category: 'mesh' });
-        } else if (typeof ctx.scope.onDispose === 'function') {
-          cancel = ctx.scope.onDispose(() => {
-            cancel = null;
-            wrappedDispose();
-          });
+        try {
+          if (typeof scope.trackDisposable === 'function') {
+            _admiraltyVisualScopeSeq += 1;
+            const tracked = scope.trackDisposable(
+              () => {
+                cancel = null;
+                wrappedDispose();
+              },
+              { id: `v3_visual_${entry.id}_${_admiraltyVisualScopeSeq}`, category: 'mesh' }
+            );
+            if (tracked && typeof tracked.release === 'function' && !disposedFlag) {
+              cancel = () => {
+                if (!tracked.disposed) tracked.release();
+              };
+            }
+          } else if (typeof scope.onDispose === 'function') {
+            const unsub = scope.onDispose(() => {
+              cancel = null;
+              wrappedDispose();
+            });
+            if (typeof unsub === 'function' && !disposedFlag) {
+              cancel = unsub;
+            }
+          }
+        } catch (err) {
+          wrappedDispose();
+          throw err;
         }
         handle.dispose = wrappedDispose;
       }

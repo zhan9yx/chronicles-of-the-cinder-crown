@@ -417,21 +417,41 @@ const _phase2BasePack = Object.freeze({
   baseClassesUsed: PACK_BASE_CLASSES_USED,
   lazyLoadable: true,
   entries,
-  async load(scope) {
-    let disposed = false;
+  async load(scope = null) {
     const instances = Object.freeze(entries.map((entry) => entry.createInstance()));
+    let disposed = false;
+    let cancelScope = null;
     const dispose = () => {
       if (disposed) return;
       disposed = true;
+      const stop = cancelScope;
+      cancelScope = null;
+      if (typeof stop === 'function' && (!scope || !scope.disposed)) {
+        stop();
+      }
     };
-    if (scope && typeof scope.onDispose === 'function') {
-      scope.onDispose(dispose);
+    if (scope && !scope.disposed && typeof scope.onDispose === 'function') {
+      try {
+        const cancel = scope.onDispose(() => {
+          cancelScope = null;
+          dispose();
+        });
+        if (typeof cancel === 'function' && !disposed) {
+          cancelScope = cancel;
+        }
+      } catch (err) {
+        disposed = true;
+        throw err;
+      }
     }
     return Object.freeze({
       packId: PACK_ID,
       entries,
       instances,
       dispose,
+      get disposed() {
+        return disposed;
+      },
     });
   },
   dispose() {},

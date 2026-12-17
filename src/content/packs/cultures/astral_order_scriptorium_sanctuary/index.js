@@ -23,7 +23,7 @@ import {
   PlaceableInteriorFurnishingBase,
   SubterraneanSparseEnclaveBase,
 } from '../../../../registry/PolymorphicBaseClasses.js';
-import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import { ASSET_BUDGETS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { SCRIPTORIUM_RECIPE_MAP } from './scriptoriumRecipes.js';
 import { upgradeScriptoriumCultureEntry } from './mastercraftPart1.js';
 import {
@@ -31,8 +31,8 @@ import {
   SCRIPTORIUM_SINGLE_CULINARY_KEYS,
   buildGreedyScriptoriumGeometryData,
   buildScriptoriumVisualHandle,
-  measureScriptoriumLod0,
 } from './scriptoriumVoxelMesher.js';
+import DESCRIPTOR_METRICS from './descriptorMetrics.json' with { type: 'json' };
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './cul_p2_osmanthus_crystal_mooncake_tray.js';
 import * as _p2Mod1 from './at4_p2_c4_as_furn_meteor_sand_clepsydra_stand.js';
@@ -46,6 +46,222 @@ import * as _p45Mod1 from './p5f_illuminated_vellum_copyist_desk.js';
 export const PACK_ID = 'pack_c4_culture_astral_order_scriptorium_sanctuary';
 export const PACK_DOMAIN = 'cultures';
 export const POLITY_ID = 'neutral_astral_monastic_order';
+
+const DESCRIPTOR_METRICS_SHA256_RE = /^[0-9a-f]{64}$/;
+const DESCRIPTOR_METRICS_TOP_KEYS = new Set(['version', 'packId', 'rows']);
+const DESCRIPTOR_METRICS_ROW_KEYS = new Set(['id', 'inputDigest', 'metrics']);
+const DESCRIPTOR_METRICS_BOUNDS_KEYS = new Set(['min', 'max']);
+const DESCRIPTOR_METRICS_AXES = Object.freeze(['x', 'y', 'z']);
+const DESCRIPTOR_METRICS_AXIS_KEYS = new Set(DESCRIPTOR_METRICS_AXES);
+const DESCRIPTOR_METRICS_FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function isPlainMetricsObject(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function readOwnMetricsData(obj, key, label) {
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) {
+    throw new Error(`Missing required property "${label}" in ${PACK_ID} descriptorMetrics.json`);
+  }
+  if (typeof desc.get === 'function' || typeof desc.set === 'function') {
+    throw new TypeError(`Accessor property "${label}" is forbidden in ${PACK_ID} descriptorMetrics.json`);
+  }
+  return desc.value;
+}
+
+function assertCleanMetricsKeys(obj, allowedKeys, label) {
+  if (Object.getOwnPropertySymbols(obj).length > 0) {
+    throw new TypeError(`Symbol key is forbidden in "${label}" of ${PACK_ID} descriptorMetrics.json`);
+  }
+  const keys = Object.getOwnPropertyNames(obj);
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (DESCRIPTOR_METRICS_FORBIDDEN_KEYS.has(key)) {
+      throw new TypeError(`Forbidden key "${label}.${key}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    if (allowedKeys && !allowedKeys.has(key)) {
+      throw new TypeError(`Unexpected key "${label}.${key}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    const desc = Object.getOwnPropertyDescriptor(obj, key);
+    if (!desc || typeof desc.get === 'function' || typeof desc.set === 'function') {
+      throw new TypeError(`Accessor property "${label}.${key}" is forbidden in ${PACK_ID} descriptorMetrics.json`);
+    }
+  }
+}
+
+function freezeMeasuredVec3(raw, label) {
+  if (!isPlainMetricsObject(raw)) {
+    throw new TypeError(`Invalid vector "${label}" in ${PACK_ID} descriptorMetrics.json`);
+  }
+  assertCleanMetricsKeys(raw, DESCRIPTOR_METRICS_AXIS_KEYS, label);
+  const out = {};
+  for (let i = 0; i < DESCRIPTOR_METRICS_AXES.length; i += 1) {
+    const axis = DESCRIPTOR_METRICS_AXES[i];
+    const val = readOwnMetricsData(raw, axis, `${label}.${axis}`);
+    if (typeof val !== 'number' || !Number.isFinite(val)) {
+      throw new TypeError(`Non-finite coordinate "${label}.${axis}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    out[axis] = val === 0 ? 0 : val;
+  }
+  return Object.freeze(out);
+}
+
+function readNonNegativeMetricsInt(obj, key, label) {
+  const val = readOwnMetricsData(obj, key, label);
+  if (typeof val !== 'number' || !Number.isSafeInteger(val) || val < 0) {
+    throw new TypeError(`Invalid integer "${label}" in ${PACK_ID} descriptorMetrics.json`);
+  }
+  return val === 0 ? 0 : val;
+}
+
+function buildDescriptorMetricsIndex(doc) {
+  if (!isPlainMetricsObject(doc)) {
+    throw new TypeError(`${PACK_ID} descriptorMetrics.json root must be a plain object`);
+  }
+  assertCleanMetricsKeys(doc, DESCRIPTOR_METRICS_TOP_KEYS, '$');
+  const version = readOwnMetricsData(doc, 'version', '$.version');
+  if (version !== 1) {
+    throw new Error(`Unsupported ${PACK_ID} descriptorMetrics.json version: ${JSON.stringify(version)}`);
+  }
+  const packId = readOwnMetricsData(doc, 'packId', '$.packId');
+  if (packId !== PACK_ID) {
+    throw new Error(`Mismatched descriptorMetrics.json packId: expected "${PACK_ID}", got ${JSON.stringify(packId)}`);
+  }
+  const rows = readOwnMetricsData(doc, 'rows', '$.rows');
+  if (!Array.isArray(rows)) {
+    throw new TypeError(`${PACK_ID} descriptorMetrics.json rows must be an array`);
+  }
+  const metricsById = new Map();
+  let prevId = null;
+  for (let i = 0; i < rows.length; i += 1) {
+    const rowPath = `$.rows[${i}]`;
+    const row = readOwnMetricsData(rows, String(i), rowPath);
+    if (!isPlainMetricsObject(row)) {
+      throw new TypeError(`${PACK_ID} descriptorMetrics.json ${rowPath} must be a plain object`);
+    }
+    assertCleanMetricsKeys(row, DESCRIPTOR_METRICS_ROW_KEYS, rowPath);
+    const id = readOwnMetricsData(row, 'id', `${rowPath}.id`);
+    if (typeof id !== 'string' || id.length === 0 || id !== id.trim() || /\s/.test(id)) {
+      throw new TypeError(`Invalid entry id at ${rowPath}.id in ${PACK_ID} descriptorMetrics.json`);
+    }
+    if (metricsById.has(id)) {
+      throw new Error(`Duplicate descriptorMetrics.json row id "${id}" in ${PACK_ID}`);
+    }
+    if (prevId !== null && prevId > id) {
+      throw new Error(`Unsorted descriptorMetrics.json rows in ${PACK_ID}: "${id}" after "${prevId}"`);
+    }
+    prevId = id;
+    const inputDigest = readOwnMetricsData(row, 'inputDigest', `${rowPath}.inputDigest`);
+    if (typeof inputDigest !== 'string' || !DESCRIPTOR_METRICS_SHA256_RE.test(inputDigest)) {
+      throw new TypeError(`Invalid inputDigest for "${id}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    const metrics = readOwnMetricsData(row, 'metrics', `${rowPath}.metrics`);
+    if (!isPlainMetricsObject(metrics)) {
+      throw new TypeError(`Invalid metrics payload for "${id}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    assertCleanMetricsKeys(metrics, null, `${rowPath}.metrics`);
+    const rawBounds = readOwnMetricsData(metrics, 'bounds', `${rowPath}.metrics.bounds`);
+    if (!isPlainMetricsObject(rawBounds)) {
+      throw new TypeError(`Invalid bounds for "${id}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    assertCleanMetricsKeys(rawBounds, DESCRIPTOR_METRICS_BOUNDS_KEYS, `${rowPath}.metrics.bounds`);
+    const min = freezeMeasuredVec3(
+      readOwnMetricsData(rawBounds, 'min', `${rowPath}.metrics.bounds.min`),
+      `${rowPath}.metrics.bounds.min`
+    );
+    const max = freezeMeasuredVec3(
+      readOwnMetricsData(rawBounds, 'max', `${rowPath}.metrics.bounds.max`),
+      `${rowPath}.metrics.bounds.max`
+    );
+    for (let j = 0; j < DESCRIPTOR_METRICS_AXES.length; j += 1) {
+      const axis = DESCRIPTOR_METRICS_AXES[j];
+      if (min[axis] > max[axis]) {
+        throw new RangeError(`Inverted bounds for "${id}" on axis "${axis}" in ${PACK_ID} descriptorMetrics.json`);
+      }
+    }
+    const declaredVertices = readNonNegativeMetricsInt(
+      metrics,
+      'declaredVertices',
+      `${rowPath}.metrics.declaredVertices`
+    );
+    const declaredPrimitives = readNonNegativeMetricsInt(
+      metrics,
+      'declaredPrimitives',
+      `${rowPath}.metrics.declaredPrimitives`
+    );
+    const declaredDrawCalls = readNonNegativeMetricsInt(
+      metrics,
+      'declaredDrawCalls',
+      `${rowPath}.metrics.declaredDrawCalls`
+    );
+    const voxelSizeMeters = readOwnMetricsData(
+      metrics,
+      'voxelSizeMeters',
+      `${rowPath}.metrics.voxelSizeMeters`
+    );
+    if (typeof voxelSizeMeters !== 'number' || !Number.isFinite(voxelSizeMeters) || voxelSizeMeters <= 0) {
+      throw new TypeError(`Invalid voxelSizeMeters for "${id}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    metricsById.set(
+      id,
+      Object.freeze({
+        bounds: Object.freeze({ min, max }),
+        declaredVertices,
+        declaredPrimitives,
+        declaredDrawCalls,
+        voxelSizeMeters,
+      })
+    );
+  }
+  return metricsById;
+}
+
+const DESCRIPTOR_METRICS_BY_ID = buildDescriptorMetricsIndex(DESCRIPTOR_METRICS);
+
+function getMeasuredScriptoriumMetrics(entryId, category, sharedMaterialKeys) {
+  const measured = DESCRIPTOR_METRICS_BY_ID.get(entryId);
+  if (!measured) {
+    throw new Error(`Missing descriptorMetrics.json row for "${entryId}" in ${PACK_ID}`);
+  }
+  const cap = ASSET_BUDGETS[category] || ASSET_BUDGETS.prop;
+  if (measured.declaredVertices <= 0 || measured.declaredVertices > cap.maxVertices) {
+    throw new RangeError(
+      `descriptorMetrics.json declaredVertices out of range for "${entryId}": stored=${measured.declaredVertices}, max=${cap.maxVertices}`
+    );
+  }
+  if (measured.declaredPrimitives <= 0 || measured.declaredPrimitives > cap.maxPrimitives) {
+    throw new RangeError(
+      `descriptorMetrics.json declaredPrimitives out of range for "${entryId}": stored=${measured.declaredPrimitives}, max=${cap.maxPrimitives}`
+    );
+  }
+  if (measured.declaredDrawCalls !== sharedMaterialKeys.length || measured.declaredDrawCalls > cap.maxDrawCalls) {
+    throw new RangeError(
+      `descriptorMetrics.json declaredDrawCalls mismatch for "${entryId}": stored=${measured.declaredDrawCalls}, expected=${sharedMaterialKeys.length}`
+    );
+  }
+  const budget = Object.freeze({
+    category,
+    geometryMode: 'greedy_micro_voxel',
+    maxPrimitives: cap.maxPrimitives,
+    declaredPrimitives: measured.declaredPrimitives,
+    maxVertices: cap.maxVertices,
+    declaredVertices: measured.declaredVertices,
+    maxDrawCalls: cap.maxDrawCalls,
+    declaredDrawCalls: measured.declaredDrawCalls,
+    sharedMaterialKeys,
+    instanced: false,
+    voxelSizeMeters: measured.voxelSizeMeters,
+    usesSmoothPrimitives: false,
+    geometryPrimitives: Object.freeze([
+      'greedy_voxel_quads',
+      'stepped_micro_voxel_boxes',
+    ]),
+  });
+  return { bounds: measured.bounds, budget };
+}
 
 export const ASTRAL_POLITY_IDS = Object.freeze([POLITY_ID]);
 
@@ -243,10 +459,9 @@ function createSundialScriptoriumBuildingEntry() {
   ];
   const recipeFn = SCRIPTORIUM_RECIPE_MAP[id];
 
-  const { bounds, budget } = measureScriptoriumLod0(
+  const { bounds, budget } = getMeasuredScriptoriumMetrics(
     id,
     'building',
-    recipeFn,
     SCRIPTORIUM_DUAL_MATERIAL_KEYS
   );
 
@@ -411,10 +626,9 @@ function createStarfallResonatorVaultEntry() {
   ];
   const recipeFn = SCRIPTORIUM_RECIPE_MAP[id];
 
-  const { bounds, budget } = measureScriptoriumLod0(
+  const { bounds, budget } = getMeasuredScriptoriumMetrics(
     id,
     'building',
-    recipeFn,
     SCRIPTORIUM_DUAL_MATERIAL_KEYS
   );
 
@@ -586,10 +800,9 @@ function createStarfallResonatorVaultEntry() {
 
 function createScriptoriumFurnishingEntry(spec) {
   const recipeFn = SCRIPTORIUM_RECIPE_MAP[spec.id];
-  const { bounds, budget } = measureScriptoriumLod0(
+  const { bounds, budget } = getMeasuredScriptoriumMetrics(
     spec.id,
     'furnishing',
-    recipeFn,
     SCRIPTORIUM_DUAL_MATERIAL_KEYS
   );
 
@@ -696,10 +909,9 @@ function createScriptoriumFurnishingEntry(spec) {
 
 function createScriptoriumGarmentEntry(spec) {
   const recipeFn = SCRIPTORIUM_RECIPE_MAP[spec.id];
-  const { bounds, budget } = measureScriptoriumLod0(
+  const { bounds, budget } = getMeasuredScriptoriumMetrics(
     spec.id,
     'garment',
-    recipeFn,
     SCRIPTORIUM_DUAL_MATERIAL_KEYS
   );
 
@@ -796,10 +1008,9 @@ function createScriptoriumGarmentEntry(spec) {
 
 function createScriptoriumWeaponOrInstrumentEntry(spec) {
   const recipeFn = SCRIPTORIUM_RECIPE_MAP[spec.id];
-  const { bounds, budget } = measureScriptoriumLod0(
+  const { bounds, budget } = getMeasuredScriptoriumMetrics(
     spec.id,
     'weapon_tool',
-    recipeFn,
     SCRIPTORIUM_DUAL_MATERIAL_KEYS
   );
 
@@ -913,10 +1124,9 @@ function createScriptoriumWeaponOrInstrumentEntry(spec) {
 
 function createScriptoriumCulinaryEntry(spec) {
   const recipeFn = SCRIPTORIUM_RECIPE_MAP[spec.id];
-  const { bounds, budget } = measureScriptoriumLod0(
+  const { bounds, budget } = getMeasuredScriptoriumMetrics(
     spec.id,
     'dish_tableware',
-    recipeFn,
     SCRIPTORIUM_SINGLE_CULINARY_KEYS
   );
 
@@ -989,10 +1199,9 @@ function createFallenStarObeliskCraterWonderEntry() {
   ];
   const recipeFn = SCRIPTORIUM_RECIPE_MAP[id];
 
-  const { bounds, budget } = measureScriptoriumLod0(
+  const { bounds, budget } = getMeasuredScriptoriumMetrics(
     id,
     'biome_wonder',
-    recipeFn,
     SCRIPTORIUM_DUAL_MATERIAL_KEYS
   );
 
@@ -1083,10 +1292,9 @@ function createAstralCartographerScribeStaffEntry() {
   ];
   const recipeFn = SCRIPTORIUM_RECIPE_MAP[id];
 
-  const { bounds, budget } = measureScriptoriumLod0(
+  const { bounds, budget } = getMeasuredScriptoriumMetrics(
     id,
     'prop',
-    recipeFn,
     SCRIPTORIUM_DUAL_MATERIAL_KEYS
   );
 
@@ -1560,6 +1768,14 @@ export const SCRIPTORIUM_CULTURE_ENTRIES = Object.freeze(
   ].map(upgradeScriptoriumCultureEntry)
 );
 
+if (DESCRIPTOR_METRICS_BY_ID.size !== SCRIPTORIUM_CULTURE_ENTRIES.length) {
+  const knownIds = new Set(SCRIPTORIUM_CULTURE_ENTRIES.map((entry) => entry.id));
+  const extraIds = Array.from(DESCRIPTOR_METRICS_BY_ID.keys()).filter((id) => !knownIds.has(id));
+  throw new Error(
+    `Unexpected descriptorMetrics.json row count for ${PACK_ID}: expected ${SCRIPTORIUM_CULTURE_ENTRIES.length}, got ${DESCRIPTOR_METRICS_BY_ID.size}${extraIds.length > 0 ? ` (extra: ${extraIds.join(', ')})` : ''}`
+  );
+}
+
 const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
@@ -1576,21 +1792,39 @@ const _phase2BasePack = Object.freeze({
       SCRIPTORIUM_CULTURE_ENTRIES.map((entry) => entry.createInstance())
     );
     let disposed = false;
-    const loadedHandle = Object.freeze({
+    let cancelScope = null;
+    const dispose = () => {
+      if (disposed) return;
+      disposed = true;
+      const stop = cancelScope;
+      cancelScope = null;
+      if (typeof stop === 'function' && (!scope || !scope.disposed)) {
+        stop();
+      }
+    };
+    if (scope && !scope.disposed && typeof scope.onDispose === 'function') {
+      try {
+        const cancel = scope.onDispose(() => {
+          cancelScope = null;
+          dispose();
+        });
+        if (typeof cancel === 'function' && !disposed) {
+          cancelScope = cancel;
+        }
+      } catch (err) {
+        disposed = true;
+        throw err;
+      }
+    }
+    return Object.freeze({
       packId: PACK_ID,
       entries: SCRIPTORIUM_CULTURE_ENTRIES,
       instances,
       get disposed() {
         return disposed;
       },
-      dispose() {
-        disposed = true;
-      },
+      dispose,
     });
-    if (scope && !scope.disposed && typeof scope.onDispose === 'function') {
-      scope.onDispose(() => loadedHandle.dispose());
-    }
-    return loadedHandle;
   },
 
   dispose() {},

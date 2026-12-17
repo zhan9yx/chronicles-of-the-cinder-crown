@@ -2666,6 +2666,8 @@ const _LA28_SPECS = Object.freeze({
   c4_as_lab_starfall_resonator_vault: _la28Spec(_la28_la33AsLabStarfallResonatorVault, [165, 194, 149]),
 });
 
+let _v3ScriptoriumScopeSeq = 0;
+
 export function upgradeScriptoriumCultureEntry(entry) {
   if (entry?.id && Object.hasOwn(_LA28_SPECS, entry.id)) {
     return _upgradeLa28Entry(entry, _LA28_SPECS[entry.id]);
@@ -2798,55 +2800,89 @@ export function upgradeScriptoriumCultureEntry(entry) {
         handle.object3D.userData.stats = enrichedStats;
       }
 
-      const scope = ctx?.scope;
+      const rawScope = ctx && typeof ctx.scope === 'object' ? ctx.scope : null;
+      const scope = rawScope && !rawScope.disposed ? rawScope : null;
       const retainedHandles = [];
-      if (scope && !scope.disposed && typeof scope.retain === 'function') {
-        for (let i = 0; i < handle.object3D.children.length; i += 1) {
-          const child = handle.object3D.children[i];
-          const geom = child?.geometry;
-          if (!geom?.attributes?.position) continue;
-          const estimatedBytes =
-            geom.attributes.position.array.byteLength +
-            geom.attributes.normal.array.byteLength +
-            geom.attributes.color.array.byteLength +
-            geom.index.array.byteLength;
-          retainedHandles.push(
-            scope.retain(geom, {
-              id: `${entry.id}:v3_geom:${i}`,
-              kind: 'geometry',
-              estimatedGpuBytes: estimatedBytes,
-              disposeFn: (gObj) => gObj.dispose?.(),
-            })
-          );
-        }
-      }
-
-      const baseDispose = handle.dispose.bind(handle);
+      const baseDispose = typeof handle.dispose === 'function' ? handle.dispose.bind(handle) : null;
       let isDisposed = false;
       let cancelScope = null;
       const safeDispose = () => {
         if (isDisposed) return;
         isDisposed = true;
-        if (typeof cancelScope === 'function') {
-          const fn = cancelScope;
-          cancelScope = null;
-          fn();
-        }
-        for (let i = 0; i < retainedHandles.length; i += 1) {
-          const rh = retainedHandles[i];
-          if (rh && !rh.disposed && typeof rh.release === 'function') {
-            rh.release();
+        const fn = cancelScope;
+        cancelScope = null;
+        try {
+          if (typeof fn === 'function' && (!scope || !scope.disposed)) {
+            fn();
           }
+        } finally {
+          for (let i = retainedHandles.length - 1; i >= 0; i -= 1) {
+            const rh = retainedHandles[i];
+            if (rh && !rh.disposed && typeof rh.release === 'function' && (!scope || !scope.disposed)) {
+              rh.release();
+            }
+          }
+          retainedHandles.length = 0;
+          if (baseDispose) baseDispose();
         }
-        retainedHandles.length = 0;
-        baseDispose();
       };
 
-      if (scope && !scope.disposed && typeof scope.onDispose === 'function') {
-        cancelScope = scope.onDispose(() => {
-          cancelScope = null;
-          safeDispose();
-        });
+      try {
+        if (scope && !scope.disposed) {
+          _v3ScriptoriumScopeSeq += 1;
+          const instanceSeq = _v3ScriptoriumScopeSeq;
+          if (typeof scope.retain === 'function') {
+            for (let i = 0; i < handle.object3D.children.length; i += 1) {
+              const child = handle.object3D.children[i];
+              const geom = child?.geometry;
+              if (!geom?.attributes?.position) continue;
+              const estimatedBytes =
+                geom.attributes.position.array.byteLength +
+                geom.attributes.normal.array.byteLength +
+                geom.attributes.color.array.byteLength +
+                geom.index.array.byteLength;
+              let rh;
+              try {
+                rh = scope.retain(geom, {
+                  id: `${entry.id}:v3_geom:${instanceSeq}:${i}`,
+                  kind: 'geometry',
+                  estimatedGpuBytes: estimatedBytes,
+                  disposeFn: (gObj) => gObj.dispose?.(),
+                });
+              } catch (err) {
+                geom.dispose?.();
+                throw err;
+              }
+              retainedHandles.push(rh);
+            }
+          }
+
+          if (typeof scope.onDispose === 'function') {
+            const unsub = scope.onDispose(() => {
+              cancelScope = null;
+              safeDispose();
+            });
+            if (typeof unsub === 'function' && !isDisposed) {
+              cancelScope = unsub;
+            }
+          } else if (typeof scope.trackDisposable === 'function') {
+            const tracked = scope.trackDisposable(
+              () => {
+                cancelScope = null;
+                safeDispose();
+              },
+              { id: `v3_visual_${entry.id}_${instanceSeq}`, category: 'mesh' }
+            );
+            if (tracked && typeof tracked.release === 'function' && !isDisposed) {
+              cancelScope = () => {
+                if (!tracked.disposed) tracked.release();
+              };
+            }
+          }
+        }
+      } catch (err) {
+        safeDispose();
+        throw err;
       }
 
       handle.dispose = safeDispose;
