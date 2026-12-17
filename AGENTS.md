@@ -10,6 +10,7 @@
 - **严防队列串行（Anti-Drift）**：云端会话严禁自行读取 `POST_W13_DELTA_STANDARD_AUDIT.json` 或 `MASTER_PRODUCTION_BACKLOG.json` 挑 ID；**唯一合法 ID 来源是本 prompt 内逐条列出的精确清单**。每波完成后必须由本地脚本断言 `set(manifest_ids) == set(assigned_wave_ids)`，差 1 个即报错中止。
 - **单轮单卡合并大包（防漏卡）**：Gemini 界面在单轮多次输出 ZIP 时只会渲染最后 1 张下载卡片。内部仍按质量优先分小波验收（哪怕一次少做一点，也不稀释质量、不反复返工），**整个回合结束（或触发单轮上限）前将本轮全部已完成波次合并打成 1 个大 ZIP**，仅展示 **1 张可点击下载卡片**（并附完整清单、文件数、字节数与 SHA-256）；由用户手动下载上传后主控验签合入。
 - **交付前独立子代理复查并直接修复（不中断提问）**：全队列各波统一一次性做完后，**在打最终整合包前，必须单独再开一轮 subagents 对本轮全部产出做交叉复查**（结构/语法/门禁/导出契约/反漂移/常见低级缺陷）；**发现问题严禁向用户提问“是否要修复”或等待确认，直接原地修复并复验通过**，最后再统一打包成 1 个整合大包交付。
+- **长 Prompt 仅给文件链接与 CLI 复制命令**：向用户提供云端派工或长 prompt 时，**禁止在对话框中重复粘贴全文**（浪费 token）；统一保存为 `.md` 文件并仅给出 `file://` 链接与 `pbcopy < ...` CLI 复制命令（附简明件数/波次/基线 SHA 摘要）。
 - **零冲突纯本地交付**：每个波次写入全新独立模块（如 `laXX_<short>.js` / `fam_<id>.js` + `*_routing_manifest.json` + 证据目录），保持 `manifest.json`、`mastercraftPart*.js`、`index.js` 等所有已有 tracked 文件 **0 改动**；且**禁止在模块顶层同步调用 `build()`**（保持懒加载描述契约）。
 - **真实入口 ID 校验**：派发前必须通过 `loadAssetCatalog()` / `manifest.json` 真实 `entry.id` 校验，绝不把 JS 文件名或子房间名（如 `mastercraftPart1`、`lower_basin`）当成资产 ID 派发。
 
