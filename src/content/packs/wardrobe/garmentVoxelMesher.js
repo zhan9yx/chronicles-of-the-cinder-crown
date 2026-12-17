@@ -16,6 +16,8 @@ import {
 } from '../../../core/VoxelCraftKernel.js';
 
 export const CH_EMPTY = 0;
+
+let _garmentVisualScopeSeq = 0;
 export const CH_PRIMARY = 1;
 export const CH_SECONDARY = 2;
 export const CH_FIXED = 3;
@@ -573,6 +575,9 @@ export class GarmentMicroVoxelGrid {
 }
 
 export function measureGarmentLod0(spec) {
+  if (!spec || typeof spec !== 'object' || typeof spec.sculptFn !== 'function') {
+    throw new TypeError('measureGarmentLod0 requires a garment spec with a sculptFn function');
+  }
   const grid = spec.sculptFn();
   grid.normalizeGroundBase();
   grid.pruneFloatingToGround();
@@ -598,280 +603,377 @@ export function measureGarmentLod0(spec) {
 }
 
 export function buildGarmentVisualHandle(spec, grid, ctx = {}) {
+  if (!spec || typeof spec !== 'object' || typeof spec.id !== 'string' || !spec.id.trim()) {
+    throw new TypeError('buildGarmentVisualHandle requires a garment spec with a non-empty id');
+  }
+  if (
+    !grid ||
+    typeof grid !== 'object' ||
+    typeof grid.normalizeGroundBase !== 'function' ||
+    typeof grid.toVoxelCraftGrid !== 'function'
+  ) {
+    throw new TypeError(`buildGarmentVisualHandle requires a valid GarmentMicroVoxelGrid for "${spec.id}"`);
+  }
+  const opts = ctx && typeof ctx === 'object' ? ctx : {};
+
   grid.normalizeGroundBase();
   grid.pruneFloatingToGround();
   const resolvedShellOffset = resolveSpecShellOffset(spec);
-  const rawPrimary = ctx?.primaryDyeHex ?? ctx?.dyePrimary;
-  const rawSecondary = ctx?.secondaryDyeHex ?? ctx?.dyeAccent ?? ctx?.dyeSecondary;
+  const rawPrimary = opts.primaryDyeHex ?? opts.dyePrimary;
+  const rawSecondary = opts.secondaryDyeHex ?? opts.dyeAccent ?? opts.dyeSecondary;
   const primaryDyeHex = parseDyeHex(rawPrimary, spec.defaultPrimaryHex);
   const secondaryDyeHex = parseDyeHex(rawSecondary, spec.defaultSecondaryHex);
   const channelCounts = grid.countChannels();
   const { craftGrid, distinctColorCount } = grid.toVoxelCraftGrid(primaryDyeHex, secondaryDyeHex);
 
   const craftHandle = buildCraftAssetHandle(spec.id, craftGrid, {
-    lodLevel: ctx?.lodLevel ?? 0,
+    lodLevel: opts.lodLevel ?? 0,
     aoStrength: 1.0,
     heightGroundShade: 0.10,
     pivotOrigin: 'feet_bottom_center',
   });
 
-  const scope = ctx && ctx.scope && typeof ctx.scope.retain === 'function' ? ctx.scope : null;
+  const rawScope = opts.scope && typeof opts.scope === 'object' ? opts.scope : null;
+  const scope = rawScope && !rawScope.disposed ? rawScope : null;
+  const hasRetain = Boolean(scope && typeof scope.retain === 'function');
+  const hasOnDispose = Boolean(scope && typeof scope.onDispose === 'function');
+  const hasTrackDisposable = Boolean(scope && typeof scope.trackDisposable === 'function');
   const shared =
-    ctx && typeof ctx.sharedMaterials === 'object' && ctx.sharedMaterials !== null
-      ? ctx.sharedMaterials
-      : null;
+    opts.sharedMaterials && typeof opts.sharedMaterials === 'object' ? opts.sharedMaterials : null;
 
   const orderedBuffers = [];
-  for (const matKey of WARDROBE_SHARED_MATERIAL_KEYS) {
-    const found = craftHandle.object3D.buffers.find((b) => b.materialKey === matKey);
-    if (found) orderedBuffers.push(found);
-  }
-
-  const ownedGeometries = [];
-  const ownedMaterials = [];
   const retainedHandles = [];
+  const ownedFallbackDisposables = [];
   const children = [];
   const subMeshes = [];
+
+  let disposed = false;
+  let cancelScopeHook = null;
+  let object3D = null;
+
+  function disposeVisual(suppressErrors = false) {
+    if (disposed) return;
+    disposed = true;
+    let firstError = null;
+    const capture = (err) => {
+      if (firstError === null) firstError = err;
+    };
+
+    const stop = cancelScopeHook;
+    cancelScopeHook = null;
+    if (typeof stop === 'function' && (!scope || !scope.disposed)) {
+      try {
+        stop();
+      } catch (err) {
+        capture(err);
+      }
+    }
+
+    for (let i = retainedHandles.length - 1; i >= 0; i -= 1) {
+      const h = retainedHandles[i];
+      if (h && !h.disposed && typeof h.release === 'function' && (!scope || !scope.disposed)) {
+        try {
+          h.release();
+        } catch (err) {
+          capture(err);
+        }
+      }
+    }
+    retainedHandles.length = 0;
+
+    for (let i = ownedFallbackDisposables.length - 1; i >= 0; i -= 1) {
+      const d = ownedFallbackDisposables[i];
+      if (d && typeof d.dispose === 'function') {
+        try {
+          d.dispose();
+        } catch (err) {
+          capture(err);
+        }
+      }
+    }
+    ownedFallbackDisposables.length = 0;
+
+    orderedBuffers.length = 0;
+    children.length = 0;
+    subMeshes.length = 0;
+
+    if (craftHandle && typeof craftHandle.dispose === 'function') {
+      try {
+        craftHandle.dispose();
+      } catch (err) {
+        capture(err);
+      }
+    }
+    if (object3D && object3D.userData) {
+      object3D.userData.disposed = true;
+    }
+
+    if (!suppressErrors && firstError !== null) {
+      throw firstError;
+    }
+  }
 
   let totalVertices = 0;
   let totalQuads = 0;
 
-  for (let m = 0; m < orderedBuffers.length; m += 1) {
-    const buf = orderedBuffers[m];
-    const matKey = buf.materialKey;
-    const isHardware = matKey === WARDROBE_SHARED_MATERIAL_KEYS[1];
-    const posArray = buf.positions;
-    const normArray = buf.normals;
-    const colArray = buf.colors;
-    const idxArray = buf.indices;
-
-    let bMinX = Infinity;
-    let bMinY = Infinity;
-    let bMinZ = Infinity;
-    let bMaxX = -Infinity;
-    let bMaxY = -Infinity;
-    let bMaxZ = -Infinity;
-
-    for (let pi = 0; pi < posArray.length; pi += 3) {
-      const px = posArray[pi];
-      const py = posArray[pi + 1];
-      const pz = posArray[pi + 2];
-      if (px < bMinX) bMinX = px;
-      if (px > bMaxX) bMaxX = px;
-      if (py < bMinY) bMinY = py;
-      if (py > bMaxY) bMaxY = py;
-      if (pz < bMinZ) bMinZ = pz;
-      if (pz > bMaxZ) bMaxZ = pz;
+  try {
+    for (const matKey of WARDROBE_SHARED_MATERIAL_KEYS) {
+      const found = craftHandle.object3D.buffers.find((b) => b.materialKey === matKey);
+      if (found) orderedBuffers.push(found);
     }
 
-    let geomDisposed = false;
-    const geometry = {
-      isBufferGeometry: true,
-      name: `${spec.id}_geo_${matKey}`,
-      primitiveKind: 'greedy_voxel_quads',
-      attributes: {
-        position: { array: posArray, itemSize: 3, count: buf.vertexCount },
-        normal: { array: normArray, itemSize: 3, count: buf.vertexCount },
-        color: { array: colArray, itemSize: 3, count: buf.vertexCount },
-      },
-      index: { array: idxArray, itemSize: 1, count: idxArray.length },
-      boundingBox: {
-        min: { x: bMinX, y: bMinY, z: bMinZ },
-        max: { x: bMaxX, y: bMaxY, z: bMaxZ },
-      },
-      get disposed() {
-        return geomDisposed;
-      },
-      dispose() {
-        geomDisposed = true;
-      },
-    };
-    ownedGeometries.push(geometry);
+    for (let m = 0; m < orderedBuffers.length; m += 1) {
+      const buf = orderedBuffers[m];
+      const matKey = buf.materialKey;
+      const isHardware = matKey === WARDROBE_SHARED_MATERIAL_KEYS[1];
+      const posArray = buf.positions;
+      const normArray = buf.normals;
+      const colArray = buf.colors;
+      const idxArray = buf.indices;
 
-    if (scope) {
-      retainedHandles.push(
-        scope.retain(geometry, {
-          kind: 'geometry',
-          estimatedGpuBytes:
-            posArray.byteLength + normArray.byteLength + colArray.byteLength + idxArray.byteLength,
-        })
-      );
-    }
+      let bMinX = Infinity;
+      let bMinY = Infinity;
+      let bMinZ = Infinity;
+      let bMaxX = -Infinity;
+      let bMaxY = -Infinity;
+      let bMaxZ = -Infinity;
 
-    let material = shared && shared[matKey] ? shared[matKey] : null;
-    if (!material) {
-      let matDisposed = false;
-      material = {
-        isMaterial: true,
-        key: matKey,
-        vertexColors: true,
-        roughness: isHardware ? 0.34 : 0.78,
-        metalness: isHardware ? 0.86 : 0.04,
+      for (let pi = 0; pi < posArray.length; pi += 3) {
+        const px = posArray[pi];
+        const py = posArray[pi + 1];
+        const pz = posArray[pi + 2];
+        if (px < bMinX) bMinX = px;
+        if (px > bMaxX) bMaxX = px;
+        if (py < bMinY) bMinY = py;
+        if (py > bMaxY) bMaxY = py;
+        if (pz < bMinZ) bMinZ = pz;
+        if (pz > bMaxZ) bMaxZ = pz;
+      }
+
+      let geomDisposed = false;
+      const geometry = {
+        isBufferGeometry: true,
+        name: `${spec.id}_geo_${matKey}`,
+        primitiveKind: 'greedy_voxel_quads',
+        attributes: {
+          position: { array: posArray, itemSize: 3, count: buf.vertexCount },
+          normal: { array: normArray, itemSize: 3, count: buf.vertexCount },
+          color: { array: colArray, itemSize: 3, count: buf.vertexCount },
+        },
+        index: { array: idxArray, itemSize: 1, count: idxArray.length },
+        boundingBox: {
+          min: { x: bMinX, y: bMinY, z: bMinZ },
+          max: { x: bMaxX, y: bMaxY, z: bMaxZ },
+        },
         get disposed() {
-          return matDisposed;
+          return geomDisposed;
         },
         dispose() {
-          matDisposed = true;
+          geomDisposed = true;
         },
       };
-      ownedMaterials.push(material);
-      if (scope) {
-        retainedHandles.push(
-          scope.retain(material, {
-            kind: 'material',
-            sharedKey: `${spec.id}:${matKey}`,
-          })
-        );
+
+      if (hasRetain) {
+        let geomHandle;
+        try {
+          geomHandle = scope.retain(geometry, {
+            kind: 'geometry',
+            estimatedGpuBytes:
+              posArray.byteLength + normArray.byteLength + colArray.byteLength + idxArray.byteLength,
+          });
+        } catch (err) {
+          geometry.dispose();
+          throw err;
+        }
+        retainedHandles.push(geomHandle);
+      } else {
+        ownedFallbackDisposables.push(geometry);
       }
+
+      const borrowedMat =
+        shared && Object.prototype.hasOwnProperty.call(shared, matKey) ? shared[matKey] : null;
+      let material = borrowedMat || null;
+      if (!material) {
+        let matDisposed = false;
+        const createdMat = {
+          isMaterial: true,
+          key: matKey,
+          vertexColors: true,
+          roughness: isHardware ? 0.34 : 0.78,
+          metalness: isHardware ? 0.86 : 0.04,
+          get disposed() {
+            return matDisposed;
+          },
+          dispose() {
+            matDisposed = true;
+          },
+        };
+        if (hasRetain) {
+          let matHandle;
+          try {
+            matHandle = scope.retain(createdMat, {
+              kind: 'material',
+              sharedKey: `${spec.id}:${matKey}`,
+            });
+          } catch (err) {
+            createdMat.dispose();
+            throw err;
+          }
+          retainedHandles.push(matHandle);
+          if (matHandle && matHandle.value && matHandle.value !== createdMat) {
+            createdMat.dispose();
+            material = matHandle.value;
+          } else {
+            material = (matHandle && matHandle.value) || createdMat;
+          }
+        } else {
+          ownedFallbackDisposables.push(createdMat);
+          material = createdMat;
+        }
+      }
+
+      const channelRole = isHardware ? 'hardware_fixed' : 'dyeable_fabric';
+      children.push({
+        isObject3D: true,
+        isMesh: true,
+        name: `${spec.id}_${matKey}`,
+        materialKey: matKey,
+        sharedMaterialKey: matKey,
+        channelRole,
+        geometry,
+        material,
+        castShadow: true,
+        receiveShadow: true,
+      });
+
+      subMeshes.push({
+        materialKey: matKey,
+        channelRole,
+        primitiveKind: 'greedy_voxel_quads',
+        quadCount: buf.quadCount,
+        vertexCount: buf.vertexCount,
+        positions: posArray,
+        normals: normArray,
+        colors: colArray,
+        indices: idxArray,
+      });
+
+      totalVertices += buf.vertexCount;
+      totalQuads += buf.quadCount;
     }
 
-    const channelRole = isHardware ? 'hardware_fixed' : 'dyeable_fabric';
-    children.push({
-      isObject3D: true,
-      isMesh: true,
-      name: `${spec.id}_${matKey}`,
-      materialKey: matKey,
-      sharedMaterialKey: matKey,
-      channelRole,
-      geometry,
-      material,
-      castShadow: true,
-      receiveShadow: true,
-    });
+    const drawCalls = subMeshes.length;
+    const fabricMesh = subMeshes.find((s) => s.channelRole === 'dyeable_fabric') || null;
+    const hardwareMesh = subMeshes.find((s) => s.channelRole === 'hardware_fixed') || null;
 
-    subMeshes.push({
-      materialKey: matKey,
-      channelRole,
-      primitiveKind: 'greedy_voxel_quads',
-      quadCount: buf.quadCount,
-      vertexCount: buf.vertexCount,
-      positions: posArray,
-      normals: normArray,
-      colors: colArray,
-      indices: idxArray,
-    });
+    const dyeState = {
+      primaryDyeHex,
+      secondaryDyeHex,
+      primaryVoxelCount: channelCounts.primary,
+      secondaryVoxelCount: channelCounts.secondary,
+      fixedHardwareVoxelCount: channelCounts.fixed,
+      fabricColorsSnapshot: fabricMesh ? Array.from(fabricMesh.colors.slice(0, 24)) : [],
+      hardwareColorsSnapshot: hardwareMesh ? Array.from(hardwareMesh.colors) : [],
+    };
 
-    totalVertices += buf.vertexCount;
-    totalQuads += buf.quadCount;
-  }
-
-  const drawCalls = subMeshes.length;
-  const fabricMesh = subMeshes.find((s) => s.channelRole === 'dyeable_fabric') || null;
-  const hardwareMesh = subMeshes.find((s) => s.channelRole === 'hardware_fixed') || null;
-
-  const dyeState = {
-    primaryDyeHex,
-    secondaryDyeHex,
-    primaryVoxelCount: channelCounts.primary,
-    secondaryVoxelCount: channelCounts.secondary,
-    fixedHardwareVoxelCount: channelCounts.fixed,
-    fabricColorsSnapshot: fabricMesh ? Array.from(fabricMesh.colors.slice(0, 24)) : [],
-    hardwareColorsSnapshot: hardwareMesh ? Array.from(hardwareMesh.colors) : [],
-  };
-
-  const voxelStats = {
-    voxelSizeMeters: craftHandle.stats.voxelSizeMeters,
-    solidVoxels: channelCounts.total,
-    distinctColorCount,
-    vertexCount: totalVertices,
-    quadCount: totalQuads,
-    drawCalls,
-    hasBakedAO: true,
-    aoModulatedVertexRatio: craftHandle.stats.aoModulatedVertexRatio,
-    boundsMinY: craftHandle.bounds.min.y,
-    boundsMaxY: craftHandle.bounds.max.y,
-  };
-
-  let disposed = false;
-  let cancelScopeHook = null;
-  const object3D = {
-    isObject3D: true,
-    isGroup: true,
-    type: 'Group',
-    name: spec.id,
-    assetId: spec.id,
-    craftTier: 'v2_sculpted',
-    pivotOrigin: 'feet_bottom_center',
-    slot: spec.slot,
-    shellLayer: spec.shellLayer,
-    shellOffsetMeters: resolvedShellOffset,
-    domain: 'wardrobe',
-    bounds: craftHandle.bounds,
-    buffers: orderedBuffers,
-    stats: craftHandle.stats,
-    position: { x: 0, y: 0, z: 0 },
-    rotation: { x: 0, y: 0, z: 0 },
-    scale: { x: 1, y: 1, z: 1 },
-    children,
-    voxelStats,
-    dyeState,
-    mesh: {
-      geometryMode: 'greedy_micro_voxel',
-      craftTier: 'v2_sculpted',
-      hasBakedAO: true,
-      usesSmoothPrimitives: false,
+    const voxelStats = {
       voxelSizeMeters: craftHandle.stats.voxelSizeMeters,
-      totalQuads,
-      totalVertices,
-      drawCallCount: drawCalls,
-      subMeshes,
-    },
-    sharedMaterialKeys: [...WARDROBE_SHARED_MATERIAL_KEYS],
-    userData: {
+      solidVoxels: channelCounts.total,
+      distinctColorCount,
+      vertexCount: totalVertices,
+      quadCount: totalQuads,
+      drawCalls,
+      hasBakedAO: true,
+      aoModulatedVertexRatio: craftHandle.stats.aoModulatedVertexRatio,
+      boundsMinY: craftHandle.bounds.min.y,
+      boundsMaxY: craftHandle.bounds.max.y,
+    };
+
+    object3D = {
+      isObject3D: true,
+      isGroup: true,
+      type: 'Group',
+      name: spec.id,
       assetId: spec.id,
       craftTier: 'v2_sculpted',
-      hasBakedAO: true,
-      stats: craftHandle.stats,
+      pivotOrigin: 'feet_bottom_center',
       slot: spec.slot,
       shellLayer: spec.shellLayer,
       shellOffsetMeters: resolvedShellOffset,
-      polityId: (ctx && ctx.polityId) || spec.polityId,
-      dyeState,
+      domain: 'wardrobe',
+      bounds: craftHandle.bounds,
+      buffers: orderedBuffers,
+      stats: craftHandle.stats,
+      position: { x: 0, y: 0, z: 0 },
+      rotation: { x: 0, y: 0, z: 0 },
+      scale: { x: 1, y: 1, z: 1 },
+      children,
       voxelStats,
-      disposed: false,
-    },
-    get disposed() {
-      return disposed;
-    },
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-      if (typeof cancelScopeHook === 'function') {
-        const fn = cancelScopeHook;
-        cancelScopeHook = null;
-        fn();
-      }
-      for (const h of retainedHandles) {
-        if (h && typeof h.release === 'function' && !h.disposed) {
-          h.release();
-        }
-      }
-      retainedHandles.length = 0;
-      for (const geom of ownedGeometries) {
-        if (geom && typeof geom.dispose === 'function') {
-          geom.dispose();
-        }
-      }
-      ownedGeometries.length = 0;
-      for (const mat of ownedMaterials) {
-        if (mat && typeof mat.dispose === 'function') {
-          mat.dispose();
-        }
-      }
-      ownedMaterials.length = 0;
-      orderedBuffers.length = 0;
-      children.length = 0;
-      subMeshes.length = 0;
-      craftHandle.dispose();
-      object3D.userData.disposed = true;
-    },
-  };
+      dyeState,
+      mesh: {
+        geometryMode: 'greedy_micro_voxel',
+        craftTier: 'v2_sculpted',
+        hasBakedAO: true,
+        usesSmoothPrimitives: false,
+        voxelSizeMeters: craftHandle.stats.voxelSizeMeters,
+        totalQuads,
+        totalVertices,
+        drawCallCount: drawCalls,
+        subMeshes,
+      },
+      sharedMaterialKeys: [...WARDROBE_SHARED_MATERIAL_KEYS],
+      userData: {
+        assetId: spec.id,
+        craftTier: 'v2_sculpted',
+        hasBakedAO: true,
+        stats: craftHandle.stats,
+        slot: spec.slot,
+        shellLayer: spec.shellLayer,
+        shellOffsetMeters: resolvedShellOffset,
+        polityId: opts.polityId || spec.polityId,
+        dyeState,
+        voxelStats,
+        disposed: false,
+      },
+      get disposed() {
+        return disposed;
+      },
+      dispose() {
+        disposeVisual(false);
+      },
+    };
 
-  if (scope && typeof scope.onDispose === 'function' && !scope.disposed) {
-    cancelScopeHook = scope.onDispose(() => {
-      cancelScopeHook = null;
-      object3D.dispose();
-    });
+    if (hasOnDispose) {
+      const unsub = scope.onDispose(() => {
+        cancelScopeHook = null;
+        disposeVisual(false);
+      });
+      if (typeof unsub === 'function' && !disposed) {
+        cancelScopeHook = unsub;
+      }
+    } else if (hasTrackDisposable) {
+      _garmentVisualScopeSeq += 1;
+      const tracked = scope.trackDisposable(
+        () => {
+          cancelScopeHook = null;
+          disposeVisual(false);
+        },
+        {
+          id: `wardrobe_visual_${spec.id}_${_garmentVisualScopeSeq}`,
+          category: 'mesh',
+        }
+      );
+      if (tracked && !disposed) {
+        if (typeof tracked.release === 'function') {
+          cancelScopeHook = () => tracked.release();
+        } else if (typeof tracked.dispose === 'function') {
+          cancelScopeHook = () => tracked.dispose();
+        }
+      }
+    }
+  } catch (err) {
+    disposeVisual(true);
+    throw err;
   }
 
   return Object.freeze({
@@ -887,7 +989,7 @@ export function buildGarmentVisualHandle(spec, grid, ctx = {}) {
       return disposed;
     },
     dispose() {
-      object3D.dispose();
+      disposeVisual(false);
     },
   });
 }

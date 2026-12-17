@@ -1,0 +1,2316 @@
+{
+  "version": 1,
+  "packId": "pack_c2_wardrobe_fashion_dyes",
+  "rows": [
+    {
+      "id": "c2_ward_cloak_astral_nebula_mantle",
+      "inputDigest": "d9bc66e0a28f42c3a6a5dd4fcdd18ea7c10e9f1b78921490830de5723945450f",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.221,
+            "y": 0,
+            "z": -0.104
+          },
+          "max": {
+            "x": 0.221,
+            "y": 0.65,
+            "z": 0.104
+          }
+        },
+        "declaredVertices": 2152,
+        "declaredPrimitives": 16,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.026,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.221,
+              "y": 0,
+              "z": -0.104
+            },
+            "max": {
+              "x": 0.221,
+              "y": 0.65,
+              "z": 0.104
+            }
+          },
+          "buildHash": "b9e3bf5995fef9fea589f7207e7fc38a99617101db50e004cd1b3d117586abad",
+          "vertexCount": 2152,
+          "triangleCount": 1076,
+          "quadCount": 538,
+          "drawCalls": 2,
+          "solidVoxels": 497,
+          "distinctColorCount": 11,
+          "voxelSizeMeters": 0.026
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.234,
+              "y": 0,
+              "z": -0.13
+            },
+            "max": {
+              "x": 0.234,
+              "y": 0.676,
+              "z": 0.13
+            }
+          },
+          "buildHash": "15c120f2413e14ee5f812a93a97e121749e9fca134615be8f962a94ee57ae699",
+          "vertexCount": 924,
+          "triangleCount": 462,
+          "quadCount": 231,
+          "drawCalls": 2,
+          "solidVoxels": 123,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.052
+        }
+      }
+    },
+    {
+      "id": "c2_ward_cloak_greyharbor_storm_oilskin_cape",
+      "inputDigest": "1efda29f18074362c5a8e2a7ef5a64f136c590a3b7128dfed698a434967d4cc8",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.195,
+            "y": 0,
+            "z": -0.117
+          },
+          "max": {
+            "x": 0.195,
+            "y": 0.52,
+            "z": 0.117
+          }
+        },
+        "declaredVertices": 2176,
+        "declaredPrimitives": 16,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.026,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.195,
+              "y": 0,
+              "z": -0.117
+            },
+            "max": {
+              "x": 0.195,
+              "y": 0.52,
+              "z": 0.117
+            }
+          },
+          "buildHash": "903bc19d1bb8ff403dee3b1ab602aac538f2730c1976f9905e5dc645cf4d7c9b",
+          "vertexCount": 2176,
+          "triangleCount": 1088,
+          "quadCount": 544,
+          "drawCalls": 2,
+          "solidVoxels": 596,
+          "distinctColorCount": 10,
+          "voxelSizeMeters": 0.026
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.208,
+              "y": 0,
+              "z": -0.13
+            },
+            "max": {
+              "x": 0.208,
+              "y": 0.52,
+              "z": 0.13
+            }
+          },
+          "buildHash": "4ae87a6fe5b130326c6918137b3b6f382119f5c8dec2548eff9c07f6b8603bf6",
+          "vertexCount": 848,
+          "triangleCount": 424,
+          "quadCount": 212,
+          "drawCalls": 1,
+          "solidVoxels": 133,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.052
+        }
+      }
+    },
+    {
+      "id": "c2_ward_cloak_morningstar_heraldic_halfcape",
+      "inputDigest": "48daa4b9353ab93e9b705784dbefb72b041de195f9b48d82c27fac46b940b50c",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.175,
+            "y": 0,
+            "z": -0.1
+          },
+          "max": {
+            "x": 0.175,
+            "y": 0.55,
+            "z": 0.1
+          }
+        },
+        "declaredVertices": 1160,
+        "declaredPrimitives": 16,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.025,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.175,
+              "y": 0,
+              "z": -0.1
+            },
+            "max": {
+              "x": 0.175,
+              "y": 0.55,
+              "z": 0.1
+            }
+          },
+          "buildHash": "e4d13f94585b6d7af5b63995963e0e8c4bd22283c5abaaf01a0c74495a1dc720",
+          "vertexCount": 1160,
+          "triangleCount": 580,
+          "quadCount": 290,
+          "drawCalls": 2,
+          "solidVoxels": 365,
+          "distinctColorCount": 11,
+          "voxelSizeMeters": 0.025
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.175,
+              "y": 0,
+              "z": -0.125
+            },
+            "max": {
+              "x": 0.175,
+              "y": 0.55,
+              "z": 0.125
+            }
+          },
+          "buildHash": "7dee7f85d0ea3e95f3c37014b231246c33ec90e05041e1a545867bd55ea41c9f",
+          "vertexCount": 552,
+          "triangleCount": 276,
+          "quadCount": 138,
+          "drawCalls": 2,
+          "solidVoxels": 91,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.05
+        }
+      }
+    },
+    {
+      "id": "c2_ward_face_clockwork_brass_monocle",
+      "inputDigest": "59a0b6d398a291287bb1c48ac8196c5ecb8cee8545a3ff1c602523944baa1355",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.099,
+            "y": 0,
+            "z": -0.117
+          },
+          "max": {
+            "x": 0.099,
+            "y": 0.216,
+            "z": 0.117
+          }
+        },
+        "declaredVertices": 988,
+        "declaredPrimitives": 16,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.018,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.099,
+              "y": 0,
+              "z": -0.117
+            },
+            "max": {
+              "x": 0.099,
+              "y": 0.216,
+              "z": 0.117
+            }
+          },
+          "buildHash": "b99b4aebf47f78fd6f36f196778cfbbce47141f7b3e8d8bec30cfd15eb96fd37",
+          "vertexCount": 988,
+          "triangleCount": 494,
+          "quadCount": 247,
+          "drawCalls": 2,
+          "solidVoxels": 303,
+          "distinctColorCount": 10,
+          "voxelSizeMeters": 0.018
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.108,
+              "y": 0,
+              "z": -0.126
+            },
+            "max": {
+              "x": 0.108,
+              "y": 0.216,
+              "z": 0.126
+            }
+          },
+          "buildHash": "8c2a156dd2c3d2c0bcc2439e713477564be39c339ec2815e8b5c53443f4fb3f6",
+          "vertexCount": 436,
+          "triangleCount": 218,
+          "quadCount": 109,
+          "drawCalls": 2,
+          "solidVoxels": 67,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.036
+        }
+      }
+    },
+    {
+      "id": "c2_ward_face_emerald_moonveil_halfmask",
+      "inputDigest": "2aa7bc4a89d2bbfea236cbf1c7af8a88e3c9919bb2efbfaf050974d8167dfecd",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.117,
+            "y": 0,
+            "z": -0.126
+          },
+          "max": {
+            "x": 0.117,
+            "y": 0.198,
+            "z": 0.126
+          }
+        },
+        "declaredVertices": 1540,
+        "declaredPrimitives": 17,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.018,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.117,
+              "y": 0,
+              "z": -0.126
+            },
+            "max": {
+              "x": 0.117,
+              "y": 0.198,
+              "z": 0.126
+            }
+          },
+          "buildHash": "3144c1807dacbb2a2ee2a1cd452d7ce8332a315d433206382afc54303cbc8f4e",
+          "vertexCount": 1540,
+          "triangleCount": 770,
+          "quadCount": 385,
+          "drawCalls": 2,
+          "solidVoxels": 385,
+          "distinctColorCount": 13,
+          "voxelSizeMeters": 0.018
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.126,
+              "y": 0,
+              "z": -0.126
+            },
+            "max": {
+              "x": 0.126,
+              "y": 0.216,
+              "z": 0.126
+            }
+          },
+          "buildHash": "9626f5b8607c66a68e7594097d4a60cb6a21ce71d7c5d5149bbf37c660530e82",
+          "vertexCount": 752,
+          "triangleCount": 376,
+          "quadCount": 188,
+          "drawCalls": 2,
+          "solidVoxels": 98,
+          "distinctColorCount": 11,
+          "voxelSizeMeters": 0.036
+        }
+      }
+    },
+    {
+      "id": "c2_ward_face_ironthorn_windproof_goggles",
+      "inputDigest": "4c35dbb58ebf409b4df408ec72f952c1f54e42f0b4a478c32fe97b306cf3d4e2",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.135,
+            "y": 0,
+            "z": -0.144
+          },
+          "max": {
+            "x": 0.135,
+            "y": 0.126,
+            "z": 0.144
+          }
+        },
+        "declaredVertices": 1408,
+        "declaredPrimitives": 16,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.018,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.135,
+              "y": 0,
+              "z": -0.144
+            },
+            "max": {
+              "x": 0.135,
+              "y": 0.126,
+              "z": 0.144
+            }
+          },
+          "buildHash": "e7d003cadefee50b349bdc89996c562412600442d2d6bcf60768151f072d14e2",
+          "vertexCount": 1408,
+          "triangleCount": 704,
+          "quadCount": 352,
+          "drawCalls": 2,
+          "solidVoxels": 453,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.018
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.144,
+              "y": 0,
+              "z": -0.162
+            },
+            "max": {
+              "x": 0.144,
+              "y": 0.144,
+              "z": 0.162
+            }
+          },
+          "buildHash": "7a60ec095ba4c4649f5dc55e6be51c0131312c7f0e449bd95f3f5081724b93d8",
+          "vertexCount": 684,
+          "triangleCount": 342,
+          "quadCount": 171,
+          "drawCalls": 2,
+          "solidVoxels": 108,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.036
+        }
+      }
+    },
+    {
+      "id": "c2_ward_hat_astral_starlight_circlet",
+      "inputDigest": "1fcbb6c342a173bf92ca6dd87e2e4676f93dcbd910ddb45ff8e009f92c6c5660",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.13,
+            "y": 0,
+            "z": -0.14
+          },
+          "max": {
+            "x": 0.13,
+            "y": 0.26,
+            "z": 0.14
+          }
+        },
+        "declaredVertices": 1344,
+        "declaredPrimitives": 16,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.02,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.13,
+              "y": 0,
+              "z": -0.14
+            },
+            "max": {
+              "x": 0.13,
+              "y": 0.26,
+              "z": 0.14
+            }
+          },
+          "buildHash": "72a1385af920478b5f60db2a1c263949d9631b4c4f3aa045eb8bdea692baf791",
+          "vertexCount": 1344,
+          "triangleCount": 672,
+          "quadCount": 336,
+          "drawCalls": 2,
+          "solidVoxels": 205,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.02
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.14,
+              "y": 0,
+              "z": -0.14
+            },
+            "max": {
+              "x": 0.14,
+              "y": 0.28,
+              "z": 0.14
+            }
+          },
+          "buildHash": "a3b65eeabb7408473db285b22247732efe04ded4815e6aaf276a923b5eb2bcca",
+          "vertexCount": 628,
+          "triangleCount": 314,
+          "quadCount": 157,
+          "drawCalls": 2,
+          "solidVoxels": 59,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.04
+        }
+      }
+    },
+    {
+      "id": "c2_ward_hat_greyharbor_admiral_tricorn",
+      "inputDigest": "cbdd3642c84c86f04fef6d9d0570b8916d53274ed7648d682e00b2ef3e736bce",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.165,
+            "y": 0,
+            "z": -0.154
+          },
+          "max": {
+            "x": 0.165,
+            "y": 0.154,
+            "z": 0.154
+          }
+        },
+        "declaredVertices": 1840,
+        "declaredPrimitives": 16,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.022,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.165,
+              "y": 0,
+              "z": -0.154
+            },
+            "max": {
+              "x": 0.165,
+              "y": 0.154,
+              "z": 0.154
+            }
+          },
+          "buildHash": "6bbe2b7f6df077aba2c7caa16711879726a3a65b4f9b073671da7ff9ab30588a",
+          "vertexCount": 1840,
+          "triangleCount": 920,
+          "quadCount": 460,
+          "drawCalls": 2,
+          "solidVoxels": 523,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.022
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.176,
+              "y": 0,
+              "z": -0.154
+            },
+            "max": {
+              "x": 0.176,
+              "y": 0.176,
+              "z": 0.154
+            }
+          },
+          "buildHash": "115264812b796adb0369e3021737c2bb480ef7282b5cc237601792e13019d06a",
+          "vertexCount": 604,
+          "triangleCount": 302,
+          "quadCount": 151,
+          "drawCalls": 2,
+          "solidVoxels": 95,
+          "distinctColorCount": 5,
+          "voxelSizeMeters": 0.044
+        }
+      }
+    },
+    {
+      "id": "c2_ward_hat_morningstar_plumed_beret",
+      "inputDigest": "59e496275f036d55e46d5dd450f70b8f96a076249fc0301199c750e51ffa3cd9",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.187,
+            "y": 0,
+            "z": -0.165
+          },
+          "max": {
+            "x": 0.187,
+            "y": 0.242,
+            "z": 0.165
+          }
+        },
+        "declaredVertices": 2020,
+        "declaredPrimitives": 16,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.022,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.187,
+              "y": 0,
+              "z": -0.165
+            },
+            "max": {
+              "x": 0.187,
+              "y": 0.242,
+              "z": 0.165
+            }
+          },
+          "buildHash": "2bb9c9b57f08055d1c56aa02686c278914bc3b620dca18d004fe19c37cb58f9e",
+          "vertexCount": 2020,
+          "triangleCount": 1010,
+          "quadCount": 505,
+          "drawCalls": 2,
+          "solidVoxels": 960,
+          "distinctColorCount": 10,
+          "voxelSizeMeters": 0.022
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.198,
+              "y": 0,
+              "z": -0.176
+            },
+            "max": {
+              "x": 0.198,
+              "y": 0.264,
+              "z": 0.176
+            }
+          },
+          "buildHash": "7853c356ae0e5499431f15e57983d47e20b2a42184745b9237d105ff03b9ff33",
+          "vertexCount": 804,
+          "triangleCount": 402,
+          "quadCount": 201,
+          "drawCalls": 2,
+          "solidVoxels": 170,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.044
+        }
+      }
+    },
+    {
+      "id": "c2_ward_lower_astral_layered_astrologer_skirt",
+      "inputDigest": "3e5ced08e9c7b3ed79b5df43dfd0ebf63009872ff2e04c7005bd9370c865d0b7",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.221,
+            "y": 0,
+            "z": -0.169
+          },
+          "max": {
+            "x": 0.221,
+            "y": 0.468,
+            "z": 0.169
+          }
+        },
+        "declaredVertices": 2308,
+        "declaredPrimitives": 16,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.026,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.221,
+              "y": 0,
+              "z": -0.169
+            },
+            "max": {
+              "x": 0.221,
+              "y": 0.468,
+              "z": 0.169
+            }
+          },
+          "buildHash": "7d8f42b23f28b4a9903f46441e90e299cf47d5cdb5cf90e48ba6b24693b59cfc",
+          "vertexCount": 2308,
+          "triangleCount": 1154,
+          "quadCount": 577,
+          "drawCalls": 2,
+          "solidVoxels": 656,
+          "distinctColorCount": 12,
+          "voxelSizeMeters": 0.026
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.234,
+              "y": 0,
+              "z": -0.182
+            },
+            "max": {
+              "x": 0.234,
+              "y": 0.468,
+              "z": 0.182
+            }
+          },
+          "buildHash": "434b8b12f87e6b8b5c4b02f7811922d877115320903c67db23a10eee728c0db0",
+          "vertexCount": 944,
+          "triangleCount": 472,
+          "quadCount": 236,
+          "drawCalls": 2,
+          "solidVoxels": 149,
+          "distinctColorCount": 10,
+          "voxelSizeMeters": 0.052
+        }
+      }
+    },
+    {
+      "id": "c2_ward_lower_morningstar_pleated_breeches",
+      "inputDigest": "e99467de4eafb2e6558b7f64ac4e55a77753c07fab67d8d301a1f31b47d77583",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.182,
+            "y": 0,
+            "z": -0.117
+          },
+          "max": {
+            "x": 0.182,
+            "y": 0.546,
+            "z": 0.117
+          }
+        },
+        "declaredVertices": 1924,
+        "declaredPrimitives": 21,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.026,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.182,
+              "y": 0,
+              "z": -0.117
+            },
+            "max": {
+              "x": 0.182,
+              "y": 0.546,
+              "z": 0.117
+            }
+          },
+          "buildHash": "f616d419bd2a3acf4a29684714712db433aff64e94186a608baa5f9637e26feb",
+          "vertexCount": 1924,
+          "triangleCount": 962,
+          "quadCount": 481,
+          "drawCalls": 2,
+          "solidVoxels": 1500,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.026
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.182,
+              "y": 0,
+              "z": -0.13
+            },
+            "max": {
+              "x": 0.182,
+              "y": 0.572,
+              "z": 0.13
+            }
+          },
+          "buildHash": "01ccf0de42b00086c5e1933bc99611b4fa76d3cf5769ca51b2ef280647b8c459",
+          "vertexCount": 628,
+          "triangleCount": 314,
+          "quadCount": 157,
+          "drawCalls": 2,
+          "solidVoxels": 255,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.052
+        }
+      }
+    },
+    {
+      "id": "c2_ward_lower_steppe_embroidered_riding_trousers",
+      "inputDigest": "35b1788e5182cc500c310349d89d41a89684eb34aefe067066ec60dc33f45737",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.234,
+            "y": 0,
+            "z": -0.117
+          },
+          "max": {
+            "x": 0.234,
+            "y": 0.494,
+            "z": 0.117
+          }
+        },
+        "declaredVertices": 2384,
+        "declaredPrimitives": 21,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.026,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.234,
+              "y": 0,
+              "z": -0.117
+            },
+            "max": {
+              "x": 0.234,
+              "y": 0.494,
+              "z": 0.117
+            }
+          },
+          "buildHash": "eebc5f6628b62b9af769d53ba7288658fd544df6e86ec779a2d4413d84af0365",
+          "vertexCount": 2384,
+          "triangleCount": 1192,
+          "quadCount": 596,
+          "drawCalls": 2,
+          "solidVoxels": 1580,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.026
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.26,
+              "y": 0,
+              "z": -0.13
+            },
+            "max": {
+              "x": 0.26,
+              "y": 0.52,
+              "z": 0.13
+            }
+          },
+          "buildHash": "1f16b8f6f7da687641c3d1edeed09f12d3938f960a505d704a3809363d3da444",
+          "vertexCount": 856,
+          "triangleCount": 428,
+          "quadCount": 214,
+          "drawCalls": 2,
+          "solidVoxels": 275,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.052
+        }
+      }
+    },
+    {
+      "id": "c2_ward_shoe_emeraldbough_vine_soft_boots",
+      "inputDigest": "af056550033270214d71de2c791dc47aebbea80cbd4df8977a91088011ca61c4",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.143,
+            "y": 0,
+            "z": -0.11
+          },
+          "max": {
+            "x": 0.143,
+            "y": 0.286,
+            "z": 0.11
+          }
+        },
+        "declaredVertices": 1424,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.022,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.143,
+              "y": 0,
+              "z": -0.11
+            },
+            "max": {
+              "x": 0.143,
+              "y": 0.286,
+              "z": 0.11
+            }
+          },
+          "buildHash": "064dc12e88926eb9ba03909ef119ddad51df0d8a1a9382446303e76be9269a94",
+          "vertexCount": 1424,
+          "triangleCount": 712,
+          "quadCount": 356,
+          "drawCalls": 2,
+          "solidVoxels": 830,
+          "distinctColorCount": 6,
+          "voxelSizeMeters": 0.022
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.154,
+              "y": 0,
+              "z": -0.11
+            },
+            "max": {
+              "x": 0.154,
+              "y": 0.308,
+              "z": 0.11
+            }
+          },
+          "buildHash": "d8f47526e4ca98e4065e603b54ca982062433d57107f3f65cb69f72180471253",
+          "vertexCount": 408,
+          "triangleCount": 204,
+          "quadCount": 102,
+          "drawCalls": 2,
+          "solidVoxels": 150,
+          "distinctColorCount": 6,
+          "voxelSizeMeters": 0.044
+        }
+      }
+    },
+    {
+      "id": "c2_ward_shoe_ironthorn_fur_cuffed_snowboots",
+      "inputDigest": "403b406be2560afcd3927bd7d023fceff8211d2a05bf9e379857efaa283cc6f1",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.192,
+            "y": 0,
+            "z": -0.132
+          },
+          "max": {
+            "x": 0.192,
+            "y": 0.36,
+            "z": 0.132
+          }
+        },
+        "declaredVertices": 2024,
+        "declaredPrimitives": 20,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.024,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.192,
+              "y": 0,
+              "z": -0.132
+            },
+            "max": {
+              "x": 0.192,
+              "y": 0.36,
+              "z": 0.132
+            }
+          },
+          "buildHash": "920a689c8bcdf3d6d0839c116c0b64fdbae5dc6e895f011295870d11eba3cfb2",
+          "vertexCount": 2024,
+          "triangleCount": 1012,
+          "quadCount": 506,
+          "drawCalls": 2,
+          "solidVoxels": 1352,
+          "distinctColorCount": 7,
+          "voxelSizeMeters": 0.024
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.192,
+              "y": 0,
+              "z": -0.144
+            },
+            "max": {
+              "x": 0.192,
+              "y": 0.384,
+              "z": 0.144
+            }
+          },
+          "buildHash": "9c5ddf83dacf9915d0df90872530a60eb6dd1bb3a0a195bc1c5e95850f9b2711",
+          "vertexCount": 824,
+          "triangleCount": 412,
+          "quadCount": 206,
+          "drawCalls": 2,
+          "solidVoxels": 238,
+          "distinctColorCount": 6,
+          "voxelSizeMeters": 0.048
+        }
+      }
+    },
+    {
+      "id": "c2_ward_shoe_morningstar_buckled_cavalier_boots",
+      "inputDigest": "3bc7ad5590dbe6b0526b464a618423d9a417c0623cf3fb3797a78a572d896ca2",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.1725,
+            "y": 0,
+            "z": -0.138
+          },
+          "max": {
+            "x": 0.1725,
+            "y": 0.391,
+            "z": 0.138
+          }
+        },
+        "declaredVertices": 1584,
+        "declaredPrimitives": 24,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.023,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.1725,
+              "y": 0,
+              "z": -0.138
+            },
+            "max": {
+              "x": 0.1725,
+              "y": 0.391,
+              "z": 0.138
+            }
+          },
+          "buildHash": "ac356e7ed7a26d57735e2c6d9385cf7d1558daf26990a38d92bb3e03f37d283f",
+          "vertexCount": 1584,
+          "triangleCount": 792,
+          "quadCount": 396,
+          "drawCalls": 2,
+          "solidVoxels": 1286,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.023
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.184,
+              "y": 0,
+              "z": -0.138
+            },
+            "max": {
+              "x": 0.184,
+              "y": 0.414,
+              "z": 0.138
+            }
+          },
+          "buildHash": "f71d2eee0487efb44c17080d360a94514b2cad99cbff4b6bcc15ad880185bf50",
+          "vertexCount": 732,
+          "triangleCount": 366,
+          "quadCount": 183,
+          "drawCalls": 2,
+          "solidVoxels": 230,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.046
+        }
+      }
+    },
+    {
+      "id": "c2_ward_upper_copperanvil_riveted_forgecoat",
+      "inputDigest": "264db2d0b5a77686c21e37a7703d447e4358fb4a0d1817ad54e49f1456f620bb",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.221,
+            "y": 0,
+            "z": -0.156
+          },
+          "max": {
+            "x": 0.221,
+            "y": 0.442,
+            "z": 0.156
+          }
+        },
+        "declaredVertices": 2228,
+        "declaredPrimitives": 22,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.026,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.221,
+              "y": 0,
+              "z": -0.156
+            },
+            "max": {
+              "x": 0.221,
+              "y": 0.442,
+              "z": 0.156
+            }
+          },
+          "buildHash": "cffc33a042930077fb97950a08705662c1f79458c604317066bfbfef46cfb20f",
+          "vertexCount": 2228,
+          "triangleCount": 1114,
+          "quadCount": 557,
+          "drawCalls": 2,
+          "solidVoxels": 1695,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.026
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.234,
+              "y": 0,
+              "z": -0.156
+            },
+            "max": {
+              "x": 0.234,
+              "y": 0.468,
+              "z": 0.156
+            }
+          },
+          "buildHash": "e7f0934fa88fe61906293a42e38ccaaa4feb2674891ba7d2f87e491e30d4e2b6",
+          "vertexCount": 812,
+          "triangleCount": 406,
+          "quadCount": 203,
+          "drawCalls": 2,
+          "solidVoxels": 289,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.052
+        }
+      }
+    },
+    {
+      "id": "c2_ward_upper_emeraldbough_leafvein_tunic",
+      "inputDigest": "2580f1d5cacc7f1f0830b24a3f81bc6bf0eac6d66178c653a366a95237555299",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.2125,
+            "y": 0,
+            "z": -0.125
+          },
+          "max": {
+            "x": 0.2125,
+            "y": 0.45,
+            "z": 0.125
+          }
+        },
+        "declaredVertices": 2324,
+        "declaredPrimitives": 19,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.025,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.2125,
+              "y": 0,
+              "z": -0.125
+            },
+            "max": {
+              "x": 0.2125,
+              "y": 0.45,
+              "z": 0.125
+            }
+          },
+          "buildHash": "38cb749ce0968e54941f98d2de7d7b1229f5c933d354c320f6f6f92fde5f415a",
+          "vertexCount": 2324,
+          "triangleCount": 1162,
+          "quadCount": 581,
+          "drawCalls": 2,
+          "solidVoxels": 1266,
+          "distinctColorCount": 11,
+          "voxelSizeMeters": 0.025
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.225,
+              "y": 0,
+              "z": -0.15
+            },
+            "max": {
+              "x": 0.225,
+              "y": 0.45,
+              "z": 0.15
+            }
+          },
+          "buildHash": "ae34dd92f05b4f71c67f478cf0da7b9d75cd3c95defaf99aebbb2049640ebb2d",
+          "vertexCount": 988,
+          "triangleCount": 494,
+          "quadCount": 247,
+          "drawCalls": 2,
+          "solidVoxels": 227,
+          "distinctColorCount": 10,
+          "voxelSizeMeters": 0.05
+        }
+      }
+    },
+    {
+      "id": "c2_ward_upper_morningstar_brocade_doublet",
+      "inputDigest": "865a40c41882fd3de23a58627435423bb7132e7879a38a0d08f241dce5026e12",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.1875,
+            "y": 0,
+            "z": -0.1375
+          },
+          "max": {
+            "x": 0.1875,
+            "y": 0.4,
+            "z": 0.1375
+          }
+        },
+        "declaredVertices": 2296,
+        "declaredPrimitives": 19,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.025,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.1875,
+              "y": 0,
+              "z": -0.1375
+            },
+            "max": {
+              "x": 0.1875,
+              "y": 0.4,
+              "z": 0.1375
+            }
+          },
+          "buildHash": "c07616473ee081c9627b07ddb7327e678d2cf2455259e2ff7ddac7aab5f08677",
+          "vertexCount": 2296,
+          "triangleCount": 1148,
+          "quadCount": 574,
+          "drawCalls": 2,
+          "solidVoxels": 1320,
+          "distinctColorCount": 7,
+          "voxelSizeMeters": 0.025
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.2,
+              "y": 0,
+              "z": -0.15
+            },
+            "max": {
+              "x": 0.2,
+              "y": 0.4,
+              "z": 0.15
+            }
+          },
+          "buildHash": "d051a6186a81ff8307a1b4b73549de70ee71da0811d4624510dc4618a7d3f3cd",
+          "vertexCount": 712,
+          "triangleCount": 356,
+          "quadCount": 178,
+          "drawCalls": 2,
+          "solidVoxels": 232,
+          "distinctColorCount": 6,
+          "voxelSizeMeters": 0.05
+        }
+      }
+    },
+    {
+      "id": "c2_ward_waist_mistfen_apothecary_vial_girdle",
+      "inputDigest": "5524de78ac90023fdcd66225cef135e2f5c99131bf2dcf8f16b1cbda8b4f0b39",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.154,
+            "y": 0,
+            "z": -0.121
+          },
+          "max": {
+            "x": 0.154,
+            "y": 0.264,
+            "z": 0.121
+          }
+        },
+        "declaredVertices": 1032,
+        "declaredPrimitives": 16,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.022,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.154,
+              "y": 0,
+              "z": -0.121
+            },
+            "max": {
+              "x": 0.154,
+              "y": 0.264,
+              "z": 0.121
+            }
+          },
+          "buildHash": "636689e78cca98654b0b3968afdbbe4b3e5f28d455e97b425c80300a77fa3e5c",
+          "vertexCount": 1032,
+          "triangleCount": 516,
+          "quadCount": 258,
+          "drawCalls": 2,
+          "solidVoxels": 413,
+          "distinctColorCount": 7,
+          "voxelSizeMeters": 0.022
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.154,
+              "y": 0,
+              "z": -0.132
+            },
+            "max": {
+              "x": 0.154,
+              "y": 0.264,
+              "z": 0.132
+            }
+          },
+          "buildHash": "37c7f287d6baae5b63d3b7b38c241386e983ef05cd833edf6022692bea71c12a",
+          "vertexCount": 424,
+          "triangleCount": 212,
+          "quadCount": 106,
+          "drawCalls": 2,
+          "solidVoxels": 82,
+          "distinctColorCount": 5,
+          "voxelSizeMeters": 0.044
+        }
+      }
+    },
+    {
+      "id": "c2_ward_waist_morningstar_signet_rapier_sash",
+      "inputDigest": "f257f3729ddff6ca0781411020051433052e3ad62a399d43f07cbaf67cb323c5",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.154,
+            "y": 0,
+            "z": -0.121
+          },
+          "max": {
+            "x": 0.154,
+            "y": 0.33,
+            "z": 0.121
+          }
+        },
+        "declaredVertices": 1496,
+        "declaredPrimitives": 16,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.022,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.154,
+              "y": 0,
+              "z": -0.121
+            },
+            "max": {
+              "x": 0.154,
+              "y": 0.33,
+              "z": 0.121
+            }
+          },
+          "buildHash": "003c76e851411cba9b0a2d6337b55ea09ac821bce6cc667414efac62882a50b1",
+          "vertexCount": 1496,
+          "triangleCount": 748,
+          "quadCount": 374,
+          "drawCalls": 2,
+          "solidVoxels": 387,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.022
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.176,
+              "y": 0,
+              "z": -0.132
+            },
+            "max": {
+              "x": 0.176,
+              "y": 0.352,
+              "z": 0.132
+            }
+          },
+          "buildHash": "02495ac85d3c5e3fd7ed7c4d31462d32cd0e3b0bd61d59ed597e1987777f2bcd",
+          "vertexCount": 644,
+          "triangleCount": 322,
+          "quadCount": 161,
+          "drawCalls": 2,
+          "solidVoxels": 93,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.044
+        }
+      }
+    },
+    {
+      "id": "c2_ward_waist_steppe_jade_falcon_belt",
+      "inputDigest": "893340f31f88b94cb1a11bfdb6667b10798309a13f8defaa5874fbfa0adfbf18",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.143,
+            "y": 0,
+            "z": -0.132
+          },
+          "max": {
+            "x": 0.143,
+            "y": 0.33,
+            "z": 0.132
+          }
+        },
+        "declaredVertices": 1452,
+        "declaredPrimitives": 16,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.022,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.143,
+              "y": 0,
+              "z": -0.132
+            },
+            "max": {
+              "x": 0.143,
+              "y": 0.33,
+              "z": 0.132
+            }
+          },
+          "buildHash": "4f6eccbd24a70d14dd819f15ac49bd8867bbdd6bdc50b78035bf1452e4e91457",
+          "vertexCount": 1452,
+          "triangleCount": 726,
+          "quadCount": 363,
+          "drawCalls": 2,
+          "solidVoxels": 394,
+          "distinctColorCount": 7,
+          "voxelSizeMeters": 0.022
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.154,
+              "y": 0,
+              "z": -0.154
+            },
+            "max": {
+              "x": 0.154,
+              "y": 0.352,
+              "z": 0.154
+            }
+          },
+          "buildHash": "ea47191c3b014fe8dae1a0a5dc3c9e4a6efdf7296bac21523aef769c0f5fc12c",
+          "vertexCount": 616,
+          "triangleCount": 308,
+          "quadCount": 154,
+          "drawCalls": 2,
+          "solidVoxels": 99,
+          "distinctColorCount": 5,
+          "voxelSizeMeters": 0.044
+        }
+      }
+    },
+    {
+      "id": "c5_wrd_cloak_bedroll_lantern_ranger_pack_cape",
+      "inputDigest": "d43bb88fba65ba4e57c3284069d7631712173ecff5362eda9fb80d8162efe2b3",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.221,
+            "y": 0,
+            "z": -0.143
+          },
+          "max": {
+            "x": 0.221,
+            "y": 0.598,
+            "z": 0.143
+          }
+        },
+        "declaredVertices": 2348,
+        "declaredPrimitives": 16,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.026,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.221,
+              "y": 0,
+              "z": -0.143
+            },
+            "max": {
+              "x": 0.221,
+              "y": 0.598,
+              "z": 0.143
+            }
+          },
+          "buildHash": "c5665152767de588320190537d4049891674cd95862d1726ad3cb43168f672cd",
+          "vertexCount": 2348,
+          "triangleCount": 1174,
+          "quadCount": 587,
+          "drawCalls": 2,
+          "solidVoxels": 863,
+          "distinctColorCount": 14,
+          "voxelSizeMeters": 0.026
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.234,
+              "y": 0,
+              "z": -0.156
+            },
+            "max": {
+              "x": 0.234,
+              "y": 0.624,
+              "z": 0.156
+            }
+          },
+          "buildHash": "0d6d941d8e6fd3d82cbefb8983f7f6ac865990d70760c3e73fc10033644f0e29",
+          "vertexCount": 1028,
+          "triangleCount": 514,
+          "quadCount": 257,
+          "drawCalls": 2,
+          "solidVoxels": 191,
+          "distinctColorCount": 13,
+          "voxelSizeMeters": 0.052
+        }
+      }
+    },
+    {
+      "id": "c5_wrd_cloak_clasped_wool_shoulder_capelet",
+      "inputDigest": "74318efa3581fb53152d9b0de061d6fe2e129b69f4d6cb033cd88d4d0b41a26c",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.2125,
+            "y": 0,
+            "z": -0.1125
+          },
+          "max": {
+            "x": 0.2125,
+            "y": 0.475,
+            "z": 0.1125
+          }
+        },
+        "declaredVertices": 1820,
+        "declaredPrimitives": 16,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.025,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.2125,
+              "y": 0,
+              "z": -0.1125
+            },
+            "max": {
+              "x": 0.2125,
+              "y": 0.475,
+              "z": 0.1125
+            }
+          },
+          "buildHash": "05ad25efa8fc52227bd038542bd5276749e1d1ac42cbd1a6fa4b32a980fcc6a1",
+          "vertexCount": 1820,
+          "triangleCount": 910,
+          "quadCount": 455,
+          "drawCalls": 2,
+          "solidVoxels": 571,
+          "distinctColorCount": 11,
+          "voxelSizeMeters": 0.025
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.225,
+              "y": 0,
+              "z": -0.125
+            },
+            "max": {
+              "x": 0.225,
+              "y": 0.5,
+              "z": 0.125
+            }
+          },
+          "buildHash": "2c32eb768498ca24c69d9ac68aad8a6381e6039b1b03e85bb448b9c959fa814b",
+          "vertexCount": 780,
+          "triangleCount": 390,
+          "quadCount": 195,
+          "drawCalls": 2,
+          "solidVoxels": 126,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.05
+        }
+      }
+    },
+    {
+      "id": "c5_wrd_face_brass_half_rim_scholar_spectacles",
+      "inputDigest": "11077852bdcc9276ad1d5e81fee58df16fd7c240b0df07f2e5c39d1502a51ac1",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.117,
+            "y": 0,
+            "z": -0.135
+          },
+          "max": {
+            "x": 0.117,
+            "y": 0.162,
+            "z": 0.135
+          }
+        },
+        "declaredVertices": 1120,
+        "declaredPrimitives": 16,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.018,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.117,
+              "y": 0,
+              "z": -0.135
+            },
+            "max": {
+              "x": 0.117,
+              "y": 0.162,
+              "z": 0.135
+            }
+          },
+          "buildHash": "f75dbb6bbf0c24f39b4ba1fbddd347ac6dbfd64f11eba77f2d563f80f2a576b9",
+          "vertexCount": 1120,
+          "triangleCount": 560,
+          "quadCount": 280,
+          "drawCalls": 2,
+          "solidVoxels": 351,
+          "distinctColorCount": 11,
+          "voxelSizeMeters": 0.018
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.126,
+              "y": 0,
+              "z": -0.144
+            },
+            "max": {
+              "x": 0.126,
+              "y": 0.18,
+              "z": 0.144
+            }
+          },
+          "buildHash": "915a492295c85389358edb5ee6581e0935bfd1b95f52f44f6591ee9dfed9ae9a",
+          "vertexCount": 536,
+          "triangleCount": 268,
+          "quadCount": 134,
+          "drawCalls": 2,
+          "solidVoxels": 70,
+          "distinctColorCount": 10,
+          "voxelSizeMeters": 0.036
+        }
+      }
+    },
+    {
+      "id": "c5_wrd_face_embroidered_dust_bandana_kerchief",
+      "inputDigest": "588ee9c605c65b090030823eb13a9ae3c4042c1b9fdc78c8633e5d05ad4096da",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.11,
+            "y": 0,
+            "z": -0.14
+          },
+          "max": {
+            "x": 0.11,
+            "y": 0.26,
+            "z": 0.14
+          }
+        },
+        "declaredVertices": 2104,
+        "declaredPrimitives": 16,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.02,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.11,
+              "y": 0,
+              "z": -0.14
+            },
+            "max": {
+              "x": 0.11,
+              "y": 0.26,
+              "z": 0.14
+            }
+          },
+          "buildHash": "a0e5682352ee26fba80d37fc4d4378379f3364e5cae53109d65bf11be2688643",
+          "vertexCount": 2104,
+          "triangleCount": 1052,
+          "quadCount": 526,
+          "drawCalls": 2,
+          "solidVoxels": 456,
+          "distinctColorCount": 10,
+          "voxelSizeMeters": 0.02
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.12,
+              "y": 0,
+              "z": -0.14
+            },
+            "max": {
+              "x": 0.12,
+              "y": 0.28,
+              "z": 0.14
+            }
+          },
+          "buildHash": "9b8a231b27ffe6d5eeee88ce713e1d490d92234e28d1e8e590a82111917d8d6b",
+          "vertexCount": 740,
+          "triangleCount": 370,
+          "quadCount": 185,
+          "drawCalls": 2,
+          "solidVoxels": 103,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.04
+        }
+      }
+    },
+    {
+      "id": "c5_wrd_foot_cross_strapped_calfskin_boots",
+      "inputDigest": "03ed0556da1e7e5c02146c05e3e5246ef3da7b43f08ccf028979a5be5a82e84a",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.1725,
+            "y": 0,
+            "z": -0.1265
+          },
+          "max": {
+            "x": 0.1725,
+            "y": 0.391,
+            "z": 0.1265
+          }
+        },
+        "declaredVertices": 1424,
+        "declaredPrimitives": 20,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.023,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.1725,
+              "y": 0,
+              "z": -0.1265
+            },
+            "max": {
+              "x": 0.1725,
+              "y": 0.391,
+              "z": 0.1265
+            }
+          },
+          "buildHash": "3e23776a151126b56e28683baee9ee33d68b8880f8c67021ac3d469be8e45579",
+          "vertexCount": 1424,
+          "triangleCount": 712,
+          "quadCount": 356,
+          "drawCalls": 2,
+          "solidVoxels": 1168,
+          "distinctColorCount": 6,
+          "voxelSizeMeters": 0.023
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.161,
+              "y": 0,
+              "z": -0.138
+            },
+            "max": {
+              "x": 0.161,
+              "y": 0.414,
+              "z": 0.138
+            }
+          },
+          "buildHash": "7c92e7e424b0b507bc06ec71c3b8f48f5c872fc02c1c67fef81c321e1663da76",
+          "vertexCount": 360,
+          "triangleCount": 180,
+          "quadCount": 90,
+          "drawCalls": 2,
+          "solidVoxels": 210,
+          "distinctColorCount": 4,
+          "voxelSizeMeters": 0.046
+        }
+      }
+    },
+    {
+      "id": "c5_wrd_foot_cuffed_brass_buckle_town_shoes",
+      "inputDigest": "27c07817e296a767db50cfb786dac43eebf15cb1c2827fb7c7a95d42c3b26e72",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.165,
+            "y": 0,
+            "z": -0.121
+          },
+          "max": {
+            "x": 0.165,
+            "y": 0.22,
+            "z": 0.121
+          }
+        },
+        "declaredVertices": 1304,
+        "declaredPrimitives": 20,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.022,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.165,
+              "y": 0,
+              "z": -0.121
+            },
+            "max": {
+              "x": 0.165,
+              "y": 0.22,
+              "z": 0.121
+            }
+          },
+          "buildHash": "8ad80a104feffa57c19460efa1709d14b0ee32c79725cb9f19a7b99136be084f",
+          "vertexCount": 1304,
+          "triangleCount": 652,
+          "quadCount": 326,
+          "drawCalls": 2,
+          "solidVoxels": 770,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.022
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.176,
+              "y": 0,
+              "z": -0.132
+            },
+            "max": {
+              "x": 0.176,
+              "y": 0.22,
+              "z": 0.132
+            }
+          },
+          "buildHash": "b61b60b2cfe3bc8ddf5d8495180fac65b507d8d6169d13fcb92c9f04c104d691",
+          "vertexCount": 488,
+          "triangleCount": 244,
+          "quadCount": 122,
+          "drawCalls": 2,
+          "solidVoxels": 144,
+          "distinctColorCount": 6,
+          "voxelSizeMeters": 0.044
+        }
+      }
+    },
+    {
+      "id": "c5_wrd_head_pleated_linen_traveler_hood",
+      "inputDigest": "2bf4bbfb12be553d25a9bfc9f707437246346f6999b7f59e2241ea9779386586",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.165,
+            "y": 0,
+            "z": -0.176
+          },
+          "max": {
+            "x": 0.165,
+            "y": 0.286,
+            "z": 0.176
+          }
+        },
+        "declaredVertices": 2348,
+        "declaredPrimitives": 16,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.022,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.165,
+              "y": 0,
+              "z": -0.176
+            },
+            "max": {
+              "x": 0.165,
+              "y": 0.286,
+              "z": 0.176
+            }
+          },
+          "buildHash": "2a551eb974bdc245ef0b5439ef2a83583d4ef595b4ca71fafbe33598079493ce",
+          "vertexCount": 2348,
+          "triangleCount": 1174,
+          "quadCount": 587,
+          "drawCalls": 2,
+          "solidVoxels": 1054,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.022
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.176,
+              "y": 0,
+              "z": -0.176
+            },
+            "max": {
+              "x": 0.176,
+              "y": 0.308,
+              "z": 0.176
+            }
+          },
+          "buildHash": "902c350261e720b7b8754010c8545feebe69db739d3571c83e547120e703a4c6",
+          "vertexCount": 860,
+          "triangleCount": 430,
+          "quadCount": 215,
+          "drawCalls": 1,
+          "solidVoxels": 191,
+          "distinctColorCount": 6,
+          "voxelSizeMeters": 0.044
+        }
+      }
+    },
+    {
+      "id": "c5_wrd_head_plumed_felt_tricorn_hat",
+      "inputDigest": "9bd62e6bb2a9040155e8a5f61533d5dd6ef465cdb643c9c44ed7133d4c6a00a3",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.165,
+            "y": 0,
+            "z": -0.154
+          },
+          "max": {
+            "x": 0.165,
+            "y": 0.264,
+            "z": 0.154
+          }
+        },
+        "declaredVertices": 2164,
+        "declaredPrimitives": 16,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.022,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.165,
+              "y": 0,
+              "z": -0.154
+            },
+            "max": {
+              "x": 0.165,
+              "y": 0.264,
+              "z": 0.154
+            }
+          },
+          "buildHash": "b4b7c54555a8bf5c973002871248e593b24989d8f42f9237a9bc368d406236b1",
+          "vertexCount": 2164,
+          "triangleCount": 1082,
+          "quadCount": 541,
+          "drawCalls": 2,
+          "solidVoxels": 552,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.022
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.176,
+              "y": 0,
+              "z": -0.154
+            },
+            "max": {
+              "x": 0.176,
+              "y": 0.264,
+              "z": 0.154
+            }
+          },
+          "buildHash": "c2e442a4e91d2d930884ea1e6cc5b0fdf79fd531f8ff0c11b87c30447887235f",
+          "vertexCount": 728,
+          "triangleCount": 364,
+          "quadCount": 182,
+          "drawCalls": 2,
+          "solidVoxels": 106,
+          "distinctColorCount": 6,
+          "voxelSizeMeters": 0.044
+        }
+      }
+    },
+    {
+      "id": "c5_wrd_lower_buckled_knee_riding_breeches",
+      "inputDigest": "be5b4c3068d5e040eed42df596cfde08f09092c1f9fccc23d59db53c146e5f97",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.182,
+            "y": 0,
+            "z": -0.117
+          },
+          "max": {
+            "x": 0.182,
+            "y": 0.546,
+            "z": 0.117
+          }
+        },
+        "declaredVertices": 1976,
+        "declaredPrimitives": 17,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.026,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.182,
+              "y": 0,
+              "z": -0.117
+            },
+            "max": {
+              "x": 0.182,
+              "y": 0.546,
+              "z": 0.117
+            }
+          },
+          "buildHash": "83f1278247936b894ff7fe47cc358595da1bd19cfd6d596e1fad070351a20c26",
+          "vertexCount": 1976,
+          "triangleCount": 988,
+          "quadCount": 494,
+          "drawCalls": 2,
+          "solidVoxels": 1500,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.026
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.182,
+              "y": 0,
+              "z": -0.13
+            },
+            "max": {
+              "x": 0.182,
+              "y": 0.572,
+              "z": 0.13
+            }
+          },
+          "buildHash": "33f48e37be5aa94938e75dd67043d81b47627272f716531296d00dd1606fc4d8",
+          "vertexCount": 620,
+          "triangleCount": 310,
+          "quadCount": 155,
+          "drawCalls": 2,
+          "solidVoxels": 255,
+          "distinctColorCount": 7,
+          "voxelSizeMeters": 0.052
+        }
+      }
+    },
+    {
+      "id": "c5_wrd_lower_wrapped_puttee_artisan_trousers",
+      "inputDigest": "5b1d21bf4a715b71945c2961d9a447fa1a93bf2a770d728a261f00464a5336bd",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.208,
+            "y": 0,
+            "z": -0.117
+          },
+          "max": {
+            "x": 0.208,
+            "y": 0.468,
+            "z": 0.117
+          }
+        },
+        "declaredVertices": 2248,
+        "declaredPrimitives": 22,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.026,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.208,
+              "y": 0,
+              "z": -0.117
+            },
+            "max": {
+              "x": 0.208,
+              "y": 0.468,
+              "z": 0.117
+            }
+          },
+          "buildHash": "5fb4f137e6de9b1d0b9b3f96b3afe6a46b01f433d1435f62748b981539c2ecab",
+          "vertexCount": 2248,
+          "triangleCount": 1124,
+          "quadCount": 562,
+          "drawCalls": 2,
+          "solidVoxels": 1370,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.026
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.208,
+              "y": 0,
+              "z": -0.13
+            },
+            "max": {
+              "x": 0.208,
+              "y": 0.468,
+              "z": 0.13
+            }
+          },
+          "buildHash": "70cf67b579c0c66eccd269033eb76086270dc2358b848b323af2def8ea0df222",
+          "vertexCount": 616,
+          "triangleCount": 308,
+          "quadCount": 154,
+          "drawCalls": 1,
+          "solidVoxels": 251,
+          "distinctColorCount": 5,
+          "voxelSizeMeters": 0.052
+        }
+      }
+    },
+    {
+      "id": "c5_wrd_upper_innkeeper_embroidered_apron_vest",
+      "inputDigest": "19708aa2f7cd4229ab072bee26edfa5a3de150ba8c41bff6ac147d0a0131c223",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.2125,
+            "y": 0,
+            "z": -0.1375
+          },
+          "max": {
+            "x": 0.2125,
+            "y": 0.475,
+            "z": 0.1375
+          }
+        },
+        "declaredVertices": 1748,
+        "declaredPrimitives": 17,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.025,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.2125,
+              "y": 0,
+              "z": -0.1375
+            },
+            "max": {
+              "x": 0.2125,
+              "y": 0.475,
+              "z": 0.1375
+            }
+          },
+          "buildHash": "a96d874f8e093f43b7e2f00eb4b5ff2bb2e04f022ee1b2354de03949d6fa3b2e",
+          "vertexCount": 1748,
+          "triangleCount": 874,
+          "quadCount": 437,
+          "drawCalls": 2,
+          "solidVoxels": 1297,
+          "distinctColorCount": 12,
+          "voxelSizeMeters": 0.025
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.225,
+              "y": 0,
+              "z": -0.15
+            },
+            "max": {
+              "x": 0.225,
+              "y": 0.5,
+              "z": 0.15
+            }
+          },
+          "buildHash": "2f99ea1177b798af638e2fdd1aa3bc32af1cd948fcaef0829ecc4e219ff6ff92",
+          "vertexCount": 792,
+          "triangleCount": 396,
+          "quadCount": 198,
+          "drawCalls": 2,
+          "solidVoxels": 237,
+          "distinctColorCount": 10,
+          "voxelSizeMeters": 0.05
+        }
+      }
+    },
+    {
+      "id": "c5_wrd_upper_pauldron_belted_adventurer_doublet",
+      "inputDigest": "dc2450249fac3fc1f7cb839170421ffca45a6e4aba79983a10423f600a4c8dab",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.2125,
+            "y": 0,
+            "z": -0.1375
+          },
+          "max": {
+            "x": 0.2125,
+            "y": 0.425,
+            "z": 0.1375
+          }
+        },
+        "declaredVertices": 2116,
+        "declaredPrimitives": 25,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.025,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.2125,
+              "y": 0,
+              "z": -0.1375
+            },
+            "max": {
+              "x": 0.2125,
+              "y": 0.425,
+              "z": 0.1375
+            }
+          },
+          "buildHash": "7ecb11735acca5287042874f70464c762eec3a1341d23a2821e161f32ea02c3c",
+          "vertexCount": 2116,
+          "triangleCount": 1058,
+          "quadCount": 529,
+          "drawCalls": 2,
+          "solidVoxels": 1632,
+          "distinctColorCount": 12,
+          "voxelSizeMeters": 0.025
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.225,
+              "y": 0,
+              "z": -0.15
+            },
+            "max": {
+              "x": 0.225,
+              "y": 0.45,
+              "z": 0.15
+            }
+          },
+          "buildHash": "99ce6b90c4d270ce41cfebb4bc57a9739fae3770feb5ff0c415b1486e25e193a",
+          "vertexCount": 756,
+          "triangleCount": 378,
+          "quadCount": 189,
+          "drawCalls": 2,
+          "solidVoxels": 281,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.05
+        }
+      }
+    },
+    {
+      "id": "c5_wrd_waist_alchemist_vial_scroll_utility_belt",
+      "inputDigest": "2d54d2071d324d4a12de45b1f795792d98bfd44ec23b6e50243c4218d4a3fa1c",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.154,
+            "y": 0,
+            "z": -0.121
+          },
+          "max": {
+            "x": 0.154,
+            "y": 0.286,
+            "z": 0.121
+          }
+        },
+        "declaredVertices": 1700,
+        "declaredPrimitives": 16,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.022,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.154,
+              "y": 0,
+              "z": -0.121
+            },
+            "max": {
+              "x": 0.154,
+              "y": 0.286,
+              "z": 0.121
+            }
+          },
+          "buildHash": "33ff77c4c04e17b990b97f0de5c4817a63927ea9aa23c87c44939dc4d6f2c15f",
+          "vertexCount": 1700,
+          "triangleCount": 850,
+          "quadCount": 425,
+          "drawCalls": 2,
+          "solidVoxels": 375,
+          "distinctColorCount": 7,
+          "voxelSizeMeters": 0.022
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.154,
+              "y": 0,
+              "z": -0.132
+            },
+            "max": {
+              "x": 0.154,
+              "y": 0.308,
+              "z": 0.132
+            }
+          },
+          "buildHash": "1286210cd13e06c80c199b31784ff43ea27a23f5d00e7b9b63d68cfcda3c9874",
+          "vertexCount": 576,
+          "triangleCount": 288,
+          "quadCount": 144,
+          "drawCalls": 2,
+          "solidVoxels": 93,
+          "distinctColorCount": 7,
+          "voxelSizeMeters": 0.044
+        }
+      }
+    },
+    {
+      "id": "c5_wrd_waist_embossed_buckle_brocade_sash",
+      "inputDigest": "3b87234107c1d5af88bbe649c59c3a94e336ecb1e6a6dd3d74192d2a25336f49",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.165,
+            "y": 0,
+            "z": -0.132
+          },
+          "max": {
+            "x": 0.165,
+            "y": 0.33,
+            "z": 0.132
+          }
+        },
+        "declaredVertices": 2012,
+        "declaredPrimitives": 16,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.022,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.165,
+              "y": 0,
+              "z": -0.132
+            },
+            "max": {
+              "x": 0.165,
+              "y": 0.33,
+              "z": 0.132
+            }
+          },
+          "buildHash": "5722e64d57c369a505f03cc2cd4fb809a4116e5479430881d9cd012f56e32e52",
+          "vertexCount": 2012,
+          "triangleCount": 1006,
+          "quadCount": 503,
+          "drawCalls": 2,
+          "solidVoxels": 430,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.022
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.176,
+              "y": 0,
+              "z": -0.154
+            },
+            "max": {
+              "x": 0.176,
+              "y": 0.352,
+              "z": 0.154
+            }
+          },
+          "buildHash": "64f684d72d1b15aabd67903bbde84df520bd190477a788ebcf67ad7ebd9c5f0b",
+          "vertexCount": 808,
+          "triangleCount": 404,
+          "quadCount": 202,
+          "drawCalls": 2,
+          "solidVoxels": 104,
+          "distinctColorCount": 7,
+          "voxelSizeMeters": 0.044
+        }
+      }
+    }
+  ]
+}
