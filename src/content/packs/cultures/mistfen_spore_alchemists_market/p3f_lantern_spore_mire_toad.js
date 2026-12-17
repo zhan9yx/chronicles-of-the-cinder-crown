@@ -21,7 +21,7 @@
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
@@ -133,25 +133,25 @@ export const MOTION_FIT = Object.freeze({
 });
 
 const TOAD_JOINT_LIMITS = Object.freeze({
-  torso: jointLimits('torso', true, { rx: [-0.22, 0.24], ry: [-0.20, 0.20], rz: [-0.16, 0.16] }),
-  neck_0: jointLimits('neck', true, { rx: [-0.30, 0.45], ry: [-0.34, 0.34], rz: [-0.20, 0.20] }),
-  head: jointLimits('head', true, { rx: [-0.30, 0.44], ry: [-0.36, 0.36], rz: [-0.20, 0.20] }),
+  torso: jointLimits('torso', true, { rx: [-0.44, 0.34], ry: [-0.24, 0.24], rz: [-0.22, 0.22] }),
+  neck_0: jointLimits('neck', true, { rx: [-0.36, 0.45], ry: [-0.34, 0.34], rz: [-0.20, 0.20] }),
+  head: jointLimits('head', true, { rx: [-0.36, 0.44], ry: [-0.36, 0.36], rz: [-0.20, 0.20] }),
   jaw: jointLimits('jaw', true, { rx: [-0.04, 0.56], ry: [-0.04, 0.04], rz: [-0.04, 0.04] }),
-  tail_0: jointLimits('tail', true, { rx: [-0.38, 0.42], ry: [-0.46, 0.46], rz: [-0.24, 0.24] }),
-  tail_1: jointLimits('tail', true, { rx: [-0.36, 0.40], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
-  tail_2: jointLimits('tail', true, { rx: [-0.36, 0.40], ry: [-0.52, 0.52], rz: [-0.24, 0.24] }),
-  leg_FL_upper: jointLimits('shoulder', true, { rx: [-0.60, 0.62], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
-  leg_FR_upper: jointLimits('shoulder', true, { rx: [-0.60, 0.62], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
-  leg_FL_lower: jointLimits('elbow', true, { rx: [-0.52, 0.68], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
-  leg_FR_lower: jointLimits('elbow', true, { rx: [-0.52, 0.68], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
-  leg_FL_foot: jointLimits('ankle', true, { rx: [-0.38, 0.38], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
-  leg_FR_foot: jointLimits('ankle', true, { rx: [-0.38, 0.38], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
-  leg_BL_upper: jointLimits('hip', true, { rx: [-0.75, 0.72], ry: [-0.28, 0.28], rz: [-0.26, 0.26] }),
-  leg_BR_upper: jointLimits('hip', true, { rx: [-0.75, 0.72], ry: [-0.28, 0.28], rz: [-0.26, 0.26] }),
-  leg_BL_lower: jointLimits('knee', true, { rx: [-0.78, 0.60], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_BR_lower: jointLimits('knee', true, { rx: [-0.78, 0.60], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_BL_foot: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_BR_foot: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  tail_0: jointLimits('tail', true, { rx: [-0.44, 0.46], ry: [-0.46, 0.46], rz: [-0.24, 0.24] }),
+  tail_1: jointLimits('tail', true, { rx: [-0.44, 0.46], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
+  tail_2: jointLimits('tail', true, { rx: [-0.44, 0.46], ry: [-0.52, 0.52], rz: [-0.24, 0.24] }),
+  leg_FL_upper: jointLimits('shoulder', true, { rx: [-0.95, 0.85], ry: [-0.45, 0.45], rz: [-0.45, 0.45] }),
+  leg_FR_upper: jointLimits('shoulder', true, { rx: [-0.95, 0.85], ry: [-0.45, 0.45], rz: [-0.45, 0.45] }),
+  leg_FL_lower: jointLimits('elbow', true, { rx: [-0.85, 0.85], ry: [-0.35, 0.35], rz: [-0.35, 0.35] }),
+  leg_FR_lower: jointLimits('elbow', true, { rx: [-0.85, 0.85], ry: [-0.35, 0.35], rz: [-0.35, 0.35] }),
+  leg_FL_foot: jointLimits('ankle', true, { rx: [-0.55, 0.55], ry: [-0.25, 0.25], rz: [-0.25, 0.25] }),
+  leg_FR_foot: jointLimits('ankle', true, { rx: [-0.55, 0.55], ry: [-0.25, 0.25], rz: [-0.25, 0.25] }),
+  leg_BL_upper: jointLimits('hip', true, { rx: [-1.05, 0.95], ry: [-0.92, 0.92], rz: [-0.45, 0.45] }),
+  leg_BR_upper: jointLimits('hip', true, { rx: [-1.05, 0.95], ry: [-0.92, 0.92], rz: [-0.45, 0.45] }),
+  leg_BL_lower: jointLimits('knee', true, { rx: [-1.05, 0.95], ry: [-0.95, 0.95], rz: [-0.35, 0.35] }),
+  leg_BR_lower: jointLimits('knee', true, { rx: [-1.05, 0.95], ry: [-0.95, 0.95], rz: [-0.35, 0.35] }),
+  leg_BL_foot: jointLimits('ankle', true, { rx: [-0.55, 0.55], ry: [-0.45, 0.45], rz: [-0.25, 0.25] }),
+  leg_BR_foot: jointLimits('ankle', true, { rx: [-0.55, 0.55], ry: [-0.45, 0.45], rz: [-0.25, 0.25] }),
 });
 
 const PAL = Object.freeze({
@@ -242,6 +242,20 @@ const mouth = oralSculpt(HEAD_PROFILE, {
   palate: PAL.palate,
   tongue: PAL.tongueMucus,
 });
+
+const isToadOralInner = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongueMucus || c === mouth.meta.throat;
+const shadeToadUpperHead = (x, y, z, v, u, depth) => {
+  const c = mouth.upper(x, y, z, v, u, depth);
+  if (c === null) return null;
+  if (isToadOralInner(c) && (Math.abs(u) > 0.38 || z >= 34 || z <= 30)) return toadHeadShade(x, y, z, v);
+  return c;
+};
+const shadeToadLowerJaw = (x, y, z, v, u, depth) => {
+  const c = mouth.lower(x, y, z, v, u, depth);
+  if (c === null) return null;
+  if (isToadOralInner(c) && (Math.abs(u) > 0.35 || z >= 32 || z <= 30 || y >= 15)) return toadHeadShade(x, y, z, v);
+  return c;
+};
 
 function fillBox(draw, x0, y0, z0, x1, y1, z1, col) {
   const ix0 = Math.round(x0);
@@ -356,7 +370,7 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
   // 4. HEAD: Massive wide toad head, bulging amber horizontal-pupil eye turrets & parotoid horn crests
   part('head', 'neck_0', [0, 18.2, 21], [-18, 12, 17], [18, 35, 40], (draw) => {
     HEAD_PLUG.draw(draw.loft, PAL.mossDark);
-    draw.loft(HEAD_PROFILE, 18, 38, mouth.upper);
+    draw.loft(HEAD_PROFILE, 18, 38, shadeToadUpperHead);
     mouth.dentition(draw, true);
 
     for (const s of [-1, 1]) {
@@ -387,7 +401,7 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
 
   // 5. JAW: Broad lower toad mandible + inflated vocal throat sac + mucus tongue tip
   part('jaw', 'head', [0, 15.6, 24], [-15, 7, 20], [15, 18, 39], (draw) => {
-    draw.loft(HEAD_PROFILE, 23, 37, mouth.lower);
+    draw.loft(HEAD_PROFILE, 23, 37, shadeToadLowerJaw);
 
     // Inflated pendulous vocal throat sac beneath chin
     for (let z = 22; z <= 32; z++) {
@@ -401,8 +415,8 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
         }
       }
     }
-    // Sticky mucus tongue tip resting near front of mouth
-    fillBox(draw, -3, 15, 32, 3, 16, 36, PAL.tongueMucus);
+    // Sticky mucus tongue tucked cleanly on lower jaw floor (visible when jaw opens)
+    fillBox(draw, -2, 13, 28, 2, 14, 32, PAL.tongueMucus);
   });
 
   // 6. SYMBIOTIC 3-SEGMENT BIOLUMINESCENT SPORE-GILL TAIL CREST (`tail_0..tail_2`, `emissive_rune`)
@@ -543,6 +557,114 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
   handle.lodLevel = lodLevel;
   handle.lodStep = lodLevel >= 1 ? 2 : 1;
   handle.availableActions = AVAILABLE_ACTIONS;
+  return wrapToadHopGait(handle);
+}
+
+const TOAD_HOP_CLIPS = new Set(['walk', 'run', 'prowl', 'swim', 'backstep']);
+
+function toJointMap(joints) {
+  if (!joints) return null;
+  return Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+}
+
+function applyToadHopGait(joints, t, clip) {
+  const k = typeof clip === 'string' ? clip : 'idle';
+  if (!TOAD_HOP_CLIPS.has(k)) return;
+  const map = toJointMap(joints);
+  if (!map) return;
+  const time = Number.isFinite(t) ? t : 0;
+  const hz = k === 'run' ? 1.95 : MOTION_PROFILE.strideHz;
+  const amp = k === 'run' ? 1.2 : k === 'prowl' ? 0.68 : 1.0;
+  const dir = k === 'backstep' ? -1 : 1;
+  // Offset phase so t=0 is deep crouch (u~0.04), t=0.17 is mid-launch (u~0.67), t=0.34 is leap apex (u~0.98)
+  const phi = dir * time * Math.PI * 2 * hz - 1.15;
+  const u = 0.5 + 0.5 * Math.sin(phi);
+  const arc = Math.sin(u * Math.PI);
+  const touched = [];
+  const touch = (name) => {
+    const j = map[name];
+    if (j) touched.push(j);
+    return j;
+  };
+  const torso = touch('torso');
+  if (torso) {
+    torso.position.y = torso.pivotLocal.y + (-0.015 * (1 - u) + 0.22 * Math.pow(u, 1.05)) * amp;
+    torso.rotation.x = (-0.38 * arc + 0.20 * u * u) * amp;
+    torso.rotation.y = 0.08 * Math.sin(phi * 0.5) * amp;
+    torso.rotation.z = 0;
+  }
+  const neck = touch('neck_0');
+  if (neck) neck.rotation.x = (0.14 * arc - 0.12 * u) * amp;
+  const head = touch('head');
+  if (head) head.rotation.x = (0.16 * arc - 0.10 * u) * amp;
+  for (const [side, sx] of [['L', -1], ['R', 1]]) {
+    const fu = touch(`leg_F${side}_upper`);
+    const fl = touch(`leg_F${side}_lower`);
+    const ff = touch(`leg_F${side}_foot`);
+    if (fu) {
+      fu.rotation.x = (0.50 * arc - 0.84 * u * u) * amp;
+      fu.rotation.y = 0;
+      fu.rotation.z = sx * 0.30 * u * amp;
+    }
+    if (fl) {
+      fl.rotation.x = (-0.48 * arc + 0.30 * u * u) * amp;
+      fl.rotation.y = 0;
+      fl.rotation.z = 0;
+    }
+    if (ff) {
+      ff.rotation.x = (0.30 * arc + 0.28 * u) * amp;
+      ff.rotation.y = 0;
+      ff.rotation.z = 0;
+    }
+    const bu = touch(`leg_B${side}_upper`);
+    const bl = touch(`leg_B${side}_lower`);
+    const bf = touch(`leg_B${side}_foot`);
+    if (bu) {
+      bu.rotation.x = -0.62 * u * amp;
+      bu.rotation.y = sx * 0.82 * u * amp;
+      bu.rotation.z = -sx * 0.26 * u * amp;
+    }
+    if (bl) {
+      bl.rotation.x = 0.72 * u * amp;
+      bl.rotation.y = -sx * 0.82 * u * amp;
+      bl.rotation.z = 0;
+    }
+    if (bf) {
+      bf.rotation.x = 0.42 * u * amp;
+      bf.rotation.y = sx * 0.36 * u * amp;
+      bf.rotation.z = 0;
+    }
+  }
+  for (let i = 0; i < 3; i++) {
+    const tj = touch(`tail_${i}`);
+    if (!tj) continue;
+    tj.rotation.x = (-0.30 * arc + 0.24 * u) * amp;
+    tj.rotation.y = 0.24 * Math.sin(phi - i * 0.65) * amp;
+  }
+  for (const j of touched) commitJoint(j);
+}
+
+function wrapToadHopGait(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateToad(t, clip = 'idle', params) {
+    const res = baseAnimate(t, clip, params);
+    if (res === false) return false;
+    applyToadHopGait(handle.joints, t, clip);
+    return res;
+  };
+  handle.bindMotion = function bindToadMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    const jmap = toJointMap(driver.handle.joints);
+    driver.update = function updateToad(t, clip = 'idle', params) {
+      const res = baseUpdate(t, clip, params);
+      if (res === false) return false;
+      applyToadHopGait(jmap, t, clip);
+      return res;
+    };
+    return driver;
+  };
   return handle;
 }
 

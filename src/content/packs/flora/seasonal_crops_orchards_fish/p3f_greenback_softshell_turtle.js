@@ -2,7 +2,7 @@ import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c7_life_greenback_softshell_turtle';
 export const PACK_ID = 'pack_c7_seasonal_crops_orchards_fish';
@@ -23,7 +23,7 @@ const AVAILABLE_ACTIONS = Object.freeze([
 const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
   idle: 'prowl',
-  strideHz: 1.25,
+  strideHz: 1.38,
   breathHz: 0.34,
   breath: 0.012,
   sway: 0.11,
@@ -92,8 +92,8 @@ function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
 
 function makeLimits() {
   return {
-    pelvis: jointLimits('pelvis', false, { rx: [-0.24, 0.24], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
-    torso: jointLimits('torso', false, { rx: [-0.20, 0.22], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
+    pelvis: jointLimits('pelvis', false, { rx: [-0.28, 0.28], ry: [-0.32, 0.32], rz: [-0.24, 0.24] }),
+    torso: jointLimits('torso', false, { rx: [-0.24, 0.24], ry: [-0.28, 0.28], rz: [-0.20, 0.20], bend: 0.45 }),
     neck_0: jointLimits('neck_0', false, { rx: [-0.52, 0.68], ry: [-0.58, 0.58], rz: [-0.26, 0.26] }),
     neck_1: jointLimits('neck_1', false, { rx: [-0.48, 0.64], ry: [-0.55, 0.55], rz: [-0.26, 0.26] }),
     head: jointLimits('head', false, { rx: [-0.46, 0.62], ry: [-0.52, 0.52], rz: [-0.24, 0.24] }),
@@ -129,56 +129,161 @@ function makeMotionFit() {
   };
 }
 
-function applySoftshellMotion(n, t, clip) {
+const TURTLE_WALK_CLIPS = new Set(['walk', 'run', 'prowl', 'swim', 'dive', 'surface']);
+const TURTLE_ATTACK_CLIPS = new Set(['attack', 'attack_bite']);
+
+function toJointMap(joints) {
+  if (!joints) return null;
+  return Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+}
+
+function smoothstep(v) {
+  return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+}
+
+function applySoftshellMotion(joints, t, clip, params) {
   const a = String(clip || 'idle').toLowerCase();
+  const n = toJointMap(joints);
+  if (!n) return;
+  const time = Number.isFinite(t) ? t : 0;
+  const touched = [];
+  const touch = (name) => {
+    const j = n[name];
+    if (j) touched.push(j);
+    return j;
+  };
 
-  // Small tail rudder wag
-  const tail = ['tail_0', 'tail_1'];
-  for (let i = 0; i < tail.length; i++) {
-    const j = n[tail[i]];
-    if (!j) continue;
-    const ph = t * 3.0 - i * 0.6;
-    j.rotation.y += (a === 'swim' ? 0.32 : 0.14) * Math.sin(ph);
-  }
+  if (TURTLE_WALK_CLIPS.has(a)) {
+    const isSwim = a === 'swim' || a === 'dive' || a === 'surface';
+    const hz = a === 'run' ? 2.0 : MOTION_PROFILE.strideHz;
+    const amp = a === 'run' ? 1.15 : a === 'prowl' ? 0.72 : 1.0;
+    const phi = time * Math.PI * 2 * hz + 0.25;
+    const s = Math.sin(phi);
+    const c = Math.cos(phi);
+    const pelvis = touch('pelvis');
+    if (pelvis) {
+      pelvis.position.y = pelvis.pivotLocal.y + (isSwim ? 0.016 : 0.010) * Math.abs(c) * amp;
+      pelvis.rotation.y = -0.18 * s * amp;
+      pelvis.rotation.z = 0.14 * s * amp;
+    }
+    const torso = touch('torso');
+    if (torso) torso.rotation.y = 0.16 * s * amp;
 
-  // Aquatic paddling sweeps for webbed limbs in water
-  if (a === 'swim' || a === 'dive' || a === 'surface') {
-    const stroke = Math.sin(t * 4.4);
-    const sweep = Math.cos(t * 4.4);
-    if (n.leg_FL_upper) {
-      n.leg_FL_upper.rotation.y += 0.48 * stroke;
-      n.leg_FL_upper.rotation.z += 0.18 * sweep;
+    // Diagonal sprawling crawl / aquatic flipper sweep (FL + BR vs FR + BL)
+    const flu = touch('leg_FL_upper');
+    const fll = touch('leg_FL_lower');
+    const fru = touch('leg_FR_upper');
+    const frl = touch('leg_FR_lower');
+    const blu = touch('leg_BL_upper');
+    const bll = touch('leg_BL_lower');
+    const bru = touch('leg_BR_upper');
+    const brl = touch('leg_BR_lower');
+    const sweep = isSwim ? 0.72 : 0.66;
+    if (flu) {
+      flu.rotation.y = sweep * s * amp;
+      flu.rotation.z = 0.30 * Math.max(0, c) * amp;
+      flu.rotation.x = 0.20 * s * amp;
     }
-    if (n.leg_FR_upper) {
-      n.leg_FR_upper.rotation.y -= 0.48 * stroke;
-      n.leg_FR_upper.rotation.z -= 0.18 * sweep;
+    if (fll) {
+      fll.rotation.y = -0.38 * c * amp;
+      fll.rotation.z = -0.22 * s * amp;
     }
-    if (n.leg_BL_upper) n.leg_BL_upper.rotation.y -= 0.42 * stroke;
-    if (n.leg_BR_upper) n.leg_BR_upper.rotation.y += 0.42 * stroke;
-    if (n.neck_0) n.neck_0.rotation.x += a === 'dive' ? 0.24 : (a === 'surface' ? -0.26 : -0.06);
-    if (n.neck_1) n.neck_1.rotation.x += a === 'dive' ? 0.18 : (a === 'surface' ? -0.20 : 0.04);
+    if (fru) {
+      fru.rotation.y = sweep * s * amp;
+      fru.rotation.z = -0.30 * Math.max(0, -c) * amp;
+      fru.rotation.x = -0.20 * s * amp;
+    }
+    if (frl) {
+      frl.rotation.y = 0.38 * c * amp;
+      frl.rotation.z = 0.22 * s * amp;
+    }
+    if (blu) {
+      blu.rotation.y = -0.60 * s * amp;
+      blu.rotation.z = 0.28 * Math.max(0, -c) * amp;
+      blu.rotation.x = -0.18 * s * amp;
+    }
+    if (bll) {
+      bll.rotation.y = 0.34 * c * amp;
+      bll.rotation.z = 0.20 * s * amp;
+    }
+    if (bru) {
+      bru.rotation.y = -0.60 * s * amp;
+      bru.rotation.z = -0.28 * Math.max(0, c) * amp;
+      bru.rotation.x = 0.18 * s * amp;
+    }
+    if (brl) {
+      brl.rotation.y = -0.34 * c * amp;
+      brl.rotation.z = -0.20 * s * amp;
+    }
+
+    const n0 = touch('neck_0');
+    const n1 = touch('neck_1');
+    const head = touch('head');
+    if (n0) {
+      n0.rotation.x = (a === 'dive' ? 0.24 : a === 'surface' ? -0.24 : -0.10) + 0.14 * c * amp;
+      n0.rotation.y = -0.20 * s * amp;
+    }
+    if (n1) {
+      n1.rotation.x = (a === 'dive' ? 0.18 : a === 'surface' ? -0.18 : 0.08) - 0.10 * c * amp;
+      n1.rotation.y = 0.16 * s * amp;
+    }
+    if (head) {
+      head.rotation.x = -0.06 + 0.10 * c * amp;
+      head.rotation.y = 0.18 * s * amp;
+    }
+    const t0 = touch('tail_0');
+    const t1 = touch('tail_1');
+    if (t0) t0.rotation.y = 0.38 * Math.sin(phi - 0.5) * amp;
+    if (t1) t1.rotation.y = 0.44 * Math.sin(phi - 1.1) * amp;
+  } else if (TURTLE_ATTACK_CLIPS.has(a)) {
+    const raw = params?.attackElapsed ?? params?.actionElapsed;
+    const elapsed = Math.max(0, raw ?? (time % 1.0));
+    const load = smoothstep(elapsed / 0.34) * (1 - smoothstep((elapsed - 0.46) / 0.16));
+    const snap = smoothstep((elapsed - 0.48) / 0.18) * (1 - smoothstep((elapsed - 0.82) / 0.18));
+    const n0 = touch('neck_0');
+    const n1 = touch('neck_1');
+    const head = touch('head');
+    const jaw = touch('jaw');
+    if (n0) n0.rotation.x = -0.34 * load + 0.28 * snap;
+    if (n1) n1.rotation.x = 0.36 * load - 0.18 * snap;
+    if (head) head.rotation.x = -0.12 * load + 0.12 * snap;
+    if (jaw) jaw.rotation.x = 0.42 * load + 0.12 * snap;
   } else if (a === 'graze') {
-    // Lowers elongated neck & tubular snout to forage pond-bed silt
-    const nibble = Math.sin(t * 4.2);
-    if (n.neck_0) n.neck_0.rotation.x += 0.34 + 0.05 * nibble;
-    if (n.neck_1) n.neck_1.rotation.x += 0.28 - 0.04 * nibble;
-    if (n.head) n.head.rotation.x += 0.18;
-    if (n.jaw) n.jaw.rotation.x += 0.12 + 0.08 * Math.abs(nibble);
-  } else if (a === 'attack_bite') {
-    // Rapid softshell snapping strike
-    const snap = Math.max(0, Math.sin(t * 7.2));
-    if (n.neck_0) n.neck_0.rotation.x -= 0.20 * snap;
-    if (n.neck_1) n.neck_1.rotation.x += 0.16 * snap;
-    if (n.jaw) n.jaw.rotation.x += 0.46 * snap;
-  } else if (a === 'hit_flinch') {
-    // Defensive neck retraction tuck
-    if (n.neck_0) n.neck_0.rotation.x -= 0.34;
-    if (n.neck_1) n.neck_1.rotation.x += 0.44;
-    if (n.head) n.head.rotation.x -= 0.18;
-  } else if (a === 'death') {
-    if (n.neck_0) n.neck_0.rotation.x += 0.28;
-    if (n.head) n.head.rotation.z += 0.22;
+    const nibble = Math.sin(time * 4.2);
+    const n0 = touch('neck_0');
+    const n1 = touch('neck_1');
+    const head = touch('head');
+    const jaw = touch('jaw');
+    if (n0) n0.rotation.x += 0.34 + 0.05 * nibble;
+    if (n1) n1.rotation.x += 0.28 - 0.04 * nibble;
+    if (head) head.rotation.x += 0.18;
+    if (jaw) jaw.rotation.x += 0.12 + 0.08 * Math.abs(nibble);
   }
+  for (const j of touched) commitJoint(j);
+}
+
+function wrapSoftshellMotion(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateSoftshell(t, clip = 'idle', params) {
+    const res = baseAnimate(t, clip, params);
+    if (res === false) return false;
+    applySoftshellMotion(handle.joints, t, clip, params);
+    return res;
+  };
+  handle.bindMotion = function bindSoftshellMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    const jmap = toJointMap(driver.handle.joints);
+    driver.update = function updateSoftshell(t, clip = 'idle', params) {
+      const res = baseUpdate(t, clip, params);
+      if (res === false) return false;
+      applySoftshellMotion(jmap, t, clip, params);
+      return res;
+    };
+    return driver;
+  };
+  return handle;
 }
 
 export function buildVisual(ctx = {}) {
@@ -208,7 +313,7 @@ export function buildVisual(ctx = {}) {
   const jawHinge = [0, 9, 34];
   const mouth = oralSculpt(profile, {
     hinge: jawHinge,
-    lip: z => 10.2 - (z - 34) * 0.05,
+    lip: z => 9.8 - (z - 34) * 0.08,
     tip: 45,
     baleen: false,
     skin: neckHeadSkin,
@@ -216,6 +321,19 @@ export function buildVisual(ctx = {}) {
     palate: pal.oralPalateHex,
     tongue: pal.oralTongueHex,
   });
+  const isOralInner = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
+  const shadeUpperHead = (x, y, z, v, u, depth) => {
+    const c = mouth.upper(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c) && (Math.abs(u) > 0.50 || z >= 43 || z <= 39)) return neckHeadSkin(x, y, z, v);
+    return c;
+  };
+  const shadeLowerJaw = (x, y, z, v, u, depth) => {
+    const c = mouth.lower(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c) && (Math.abs(u) > 0.50 || z >= 43 || z <= 39)) return neckHeadSkin(x, y, z, v);
+    return c;
+  };
 
   const limits = makeLimits();
   const motionFit = makeMotionFit();
@@ -232,7 +350,6 @@ export function buildVisual(ctx = {}) {
       motionFit,
       motionProfile: MOTION_PROFILE,
       availableActions: AVAILABLE_ACTIONS,
-      solve: applySoftshellMotion,
     },
   );
 
@@ -277,24 +394,25 @@ export function buildVisual(ctx = {}) {
     n1FrontPlug.draw(loft, pal.skinOlive);
   });
 
-  // 4. Head (streamlined softshell skull, gold-ringed eyes, signature pointed tubular snorkel snout)
+  // 4. Head (streamlined softshell skull, gold-ringed eyes embedded solidly, pointed tubular snorkel snout)
   const headPlug = loftSocketPlug(profile, 32, -1, 0.22, 2);
   part('head', 'neck_1', [0, 10, 32], [-7, 5, headPlug.from - 2], [7, 16, 51], ({ point, rod, loft }) => {
+    // Cheek housing rod before headPlug & loft so jaw hinge seals solidly
+    rod([[-2.8, 9.8, 34.0, 2.8], [2.8, 9.8, 34.0, 2.8]], pal.skinOlive);
     headPlug.draw(loft, pal.skinOlive);
-    mouth.upper(loft);
-    // Signature softshell pointed tubular snorkel snout extending past upper beak
-    rod([[0, 10.2, 43.5, 1.8], [0, 10.4, 46.8, 1.3], [0, 10.6, 49.4, 0.9]], pal.snoutTip);
-    // Gold-ringed aquatic eyes set high on head
+    loft(profile, 32, 45, shadeUpperHead);
+    // Signature softshell pointed tubular snorkel snout overlapped solidly into upper skull (LOD0 & LOD1)
+    rod([[0, 10.0, 42.0, 2.1], [0, 10.2, 44.6, 1.8], [0, 10.4, 47.0, 1.4], [0, 10.6, 49.0, 1.15]], pal.snoutTip);
+    // Gold-ringed aquatic eyes seated solidly on the rounded dorsal-lateral skull
     for (const s of [-1, 1]) {
-      box(point, s * 3, 12, 37, s * 4, 13, 39, pal.eyeGold);
-      point(s * 4, 13, 38, pal.eyePupil(s * 4, 13, 38));
+      box(point, s * 2, 12, 37, s * 3, 13, 39, pal.eyeGold);
+      point(s * 3, 13, 38, pal.eyePupil(s * 3, 13, 38));
     }
   });
 
-  // 5. Articulated Jaw (OralSculpt horny beak + fleshy tongue)
-  part('jaw', 'head', jawHinge, [-5, 5, 33], [5, 12, 46], ({ point, loft }) => {
-    mouth.lower(loft);
-    box(point, -2, 7, 36, 2, 8, 43, pal.skinUnder);
+  // 5. Articulated Jaw (OralSculpt horny beak lofted solidly onto profile)
+  part('jaw', 'head', jawHinge, [-5, 5, 33], [5, 12, 46], ({ loft }) => {
+    loft(profile, 34, 45, shadeLowerJaw);
   });
 
   // 6. Small Tapered Softshell Tail (tail_0 -> tail_1)
@@ -313,10 +431,10 @@ export function buildVisual(ctx = {}) {
     part(`leg_F${side}_upper`, 'torso', [s * 12, 6, 10], [s * 12 - 7, 2, 5], [s * 12 + 7, 10, 16], ({ rod }) => {
       rod([[s * 11.5, 6.8, 10.0, 2.6], [s * 15.5, 5.4, 11.8, 2.2], [s * 18.0, 4.2, 13.0, 2.0]], pal.skinOlive);
     });
-    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 18, 4, 13], [s * 18 - 5, 0, 9], [s * 18 + 6, 7, 20], ({ point, rod }) => {
+    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 18, 4, 13], [s * 18 - 6, 0, 9], [s * 18 + 6, 7, 20], ({ point, rod }) => {
       rod([[s * 18.0, 4.0, 13.0, 2.0], [s * 20.0, 2.0, 15.5, 2.1]], pal.webbingOlive);
-      // Broad webbed foot flush at y = 0..1 (4x4+ footprint so LOD1 stays at y = 0)
-      box(point, s * 18 - 2, 0, 13, s * 18 + 4 * s, 1, 18, pal.webbingOlive);
+      // Broad symmetric webbed foot flush at y = 0..1 (6x6 footprint so LOD1 stays at y = 0)
+      box(point, s * 18 - 2 * s, 0, 13, s * 18 + 4 * s, 1, 18, pal.webbingOlive);
       // Three distinct pale horn swimming claws
       for (const dz of [-1, 0, 1]) {
         const cx = s > 0 ? 22 : -22;
@@ -329,10 +447,10 @@ export function buildVisual(ctx = {}) {
     part(`leg_B${side}_upper`, 'pelvis', [s * 12, 6, -12], [s * 12 - 7, 2, -18], [s * 12 + 7, 10, -7], ({ rod }) => {
       rod([[s * 11.5, 6.8, -12.0, 2.7], [s * 15.5, 5.4, -14.2, 2.3], [s * 18.0, 4.2, -15.5, 2.0]], pal.skinOlive);
     });
-    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 18, 4, -15], [s * 18 - 5, 0, -22], [s * 18 + 6, 7, -11], ({ point, rod }) => {
+    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 18, 4, -15], [s * 18 - 6, 0, -22], [s * 18 + 6, 7, -11], ({ point, rod }) => {
       rod([[s * 18.0, 4.0, -15.5, 2.0], [s * 20.0, 2.0, -18.0, 2.1]], pal.webbingOlive);
-      // Broad webbed hind paddle foot flush at y = 0..1
-      box(point, s * 18 - 2, 0, -20, s * 18 + 4 * s, 1, -15, pal.webbingOlive);
+      // Broad symmetric webbed hind paddle foot flush at y = 0..1
+      box(point, s * 18 - 2 * s, 0, -20, s * 18 + 4 * s, 1, -15, pal.webbingOlive);
       for (const dz of [-1, 0, 1]) {
         const cx = s > 0 ? 22 : -22;
         point(cx, 0, -18 + dz * 2, pal.clawHorn(cx, 0, -18 + dz * 2));
@@ -341,7 +459,7 @@ export function buildVisual(ctx = {}) {
     });
   }
 
-  return r.complete();
+  return wrapSoftshellMotion(r.complete());
 }
 
 export function createInstance(ctx = {}) {

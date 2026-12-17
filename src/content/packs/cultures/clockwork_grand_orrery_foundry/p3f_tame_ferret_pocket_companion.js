@@ -40,7 +40,7 @@ export const VOXEL_SIZE = 0.01;
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
   idle: 'prowl',
-  strideHz: 2.05,
+  strideHz: 1.68,
   breathHz: 0.46,
   breath: 0.01,
   sway: 0.088,
@@ -70,7 +70,7 @@ const UP_VEC = Object.freeze([0, 1, 0]);
 const FWD_VEC = Object.freeze([0, 0, 1]);
 
 // Nimble clawed paw pivot sits at y = 4 voxels (0.04m); pads & claws rest strictly flush at y = 0.
-// Head pivot sits at [0, 23, 30]; pink nose tip sits at [0, 13, 54] -> local [0, -10, 24] vox.
+// Head pivot sits at [0, 23, 30]; pink nose tip sits at [0, 22, 43] -> local [0, -1, 13] vox.
 export const motionFit = Object.freeze({
   version: 1,
   preset: 'plantigrade',
@@ -108,7 +108,7 @@ export const motionFit = Object.freeze({
     Object.freeze({
       id: 'muzzle',
       bone: 'head',
-      at: Object.freeze([0, -10 * VOXEL_SIZE, 24 * VOXEL_SIZE]),
+      at: Object.freeze([0, -1 * VOXEL_SIZE, 13 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -172,12 +172,12 @@ function shadeFerretCoat(x, y, z, ny = 0, nx = 0) {
 
 function shadeFerretHead(x, y, z, ny = 0) {
   const n = hash3(x, y, z);
-  // Soft pink button nose at snout tip (z >= 52)
-  if (z >= 52 && Math.abs(x) <= 2 && ny > -0.25) {
-    return z >= 54 ? PAL.noseTip : PAL.nosePink;
+  // Soft pink button nose at compact snout tip (z >= 41)
+  if (z >= 41 && Math.abs(x) <= 1 && ny > -0.18) {
+    return z >= 43 ? PAL.noseTip : PAL.nosePink;
   }
-  if (ny < -0.3) return PAL.furPure;
-  if (ny > 0.55 && z <= 42) return n > 0.5 ? PAL.furButter : PAL.furIvory;
+  if (ny < -0.32) return PAL.furPure;
+  if (ny > 0.55 && z <= 34) return n > 0.5 ? PAL.furButter : PAL.furIvory;
   return n > 0.5 ? PAL.furCream : PAL.furPure;
 }
 
@@ -221,19 +221,15 @@ const NECK_PROFILE = axialProfile([
   [34, 22.8, 5.2, 5.2],
 ]);
 
-// Petite ferret skull with proven zero-defect oral cavity proportions (z = 20..56)
+// Petite rounded ferret skull with compact dainty muzzle & pink button nose (z = 22..43)
 const HEAD_PROFILE = axialProfile([
-  [20, 25.2, 5.4, 5.4],
-  [24, 25.2, 5.4, 5.4],
-  [28, 25.8, 6.8, 7.0],
-  [32, 24.8, 7.6, 7.8],
-  [36, 22.8, 7.2, 7.4],
-  [40, 20.4, 6.4, 6.6],
-  [44, 18.0, 5.8, 5.8],
-  [48, 15.8, 5.2, 5.0],
-  [51, 14.0, 4.6, 4.2],
-  [54, 12.6, 3.8, 3.2],
-  [56, 11.8, 2.6, 2.2],
+  [22, 23.2, 5.2, 5.0],
+  [26, 24.0, 6.2, 5.6],
+  [30, 24.2, 6.8, 5.8],
+  [34, 23.8, 6.2, 5.2],
+  [38, 22.8, 4.8, 4.2],
+  [41, 22.2, 3.2, 2.8],
+  [43, 21.8, 1.8, 1.8],
 ]);
 
 // Long silky 3-segment ferret tail tapering into an ink-black tip (z = -60..-16)
@@ -277,17 +273,30 @@ function buildFerretRig(id = ASSET_ID, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const rigCtx = { ...ctx, lodLevel };
 
-  // Articulated ferret oral cavity with tiny sharp carnivore teeth & pink tongue via oralSculpt
-  const hinge = [0, 21, 34];
+  // Articulated compact ferret oral cavity tucked cleanly inside the petite muzzle
+  const hinge = [0, 21, 33];
   const mouth = oralSculpt(HEAD_PROFILE, {
     hinge,
-    lip: (z) => Math.round(21.0 - Math.max(0, z - 34) * 0.42),
-    tip: 54,
+    lip: () => 21.0,
+    tip: 42,
     skin: shadeFerretHead,
     gum: PAL.gum,
     palate: PAL.palate,
     tongue: PAL.tongue,
   });
+  const isOralInner = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
+  const shadeUpperHead = (x, y, z, v, u, depth) => {
+    const c = mouth.upper(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c) && (Math.abs(u) > 0.46 || z >= 40 || z <= 38)) return shadeFerretHead(x, y, z, v);
+    return c;
+  };
+  const shadeLowerJaw = (x, y, z, v, u, depth) => {
+    const c = mouth.lower(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c) && (Math.abs(u) > 0.46 || z >= 40 || z <= 38)) return PAL.furPure;
+    return c;
+  };
 
   const torsoPlug = loftSocketPlug(TRUNK_PROFILE, -2, -1, 0.28, 3);
   const neck0Plug = loftSocketPlug(NECK_PROFILE, 16, -1, 0.36, 3);
@@ -352,49 +361,53 @@ function buildFerretRig(id = ASSET_ID, ctx = {}) {
     draw.loft(NECK_PROFILE, 24, 32, shadeFerretCoat);
   });
 
-  // 5. HEAD (petite rounded ferret skull, bright dark eyes, pink nose, delicate whiskers, oralSculpt upper jaw)
-  part('head', 'neck_1', [0, 23, 30], [-12, 9, headPlug.from - 1], [12, 35, 58], (draw) => {
-    // Transverse cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
-    draw.rod([[-6.6, 21.5, 32.0, 4.4], [6.6, 21.5, 32.0, 4.4]], () => PAL.furCream);
+  // 5. HEAD (petite rounded ferret skull, bright dark eyes, pink nose, delicate whiskers, tucked oral cavity)
+  part('head', 'neck_1', [0, 23, 30], [-10, 16, headPlug.from - 1], [10, 33, 45], (draw) => {
+    // Transverse cheek/jowl housing rod BEFORE headPlug & draw.loft
+    draw.rod([[-5.0, 22.2, 31.5, 3.6], [5.0, 22.2, 31.5, 3.6]], () => PAL.furCream);
     headPlug.draw(draw.loft, () => PAL.furCream);
-    draw.loft(HEAD_PROFILE, 26, 56, mouth.upper);
+    draw.loft(HEAD_PROFILE, 24, 43, shadeUpperHead);
 
-    // Bright glossy bead eyes & fine ivory cheek whiskers clear of the oral ray corridor (|x| >= 5)
+    // Bright glossy bead eyes & short fine ivory cheek whiskers attached solidly
     for (const s of [-1, 1]) {
-      draw.point(s * 7, 24, 37, PAL.eyeRuby);
-      draw.point(s * 7, 24, 38, PAL.eyeDark);
-      draw.point(s * 7, 25, 37, PAL.eyeDark);
-      draw.point(s * 7, 25, 38, PAL.eyeGlint);
+      draw.point(s * 6, 25, 34, PAL.eyeRuby);
+      draw.point(s * 6, 25, 35, PAL.eyeDark);
+      draw.point(s * 5, 25, 36, PAL.eyeDark);
+      draw.point(s * 5, 26, 35, PAL.eyeGlint);
 
-      for (let i = 0; i < 3; i++) {
-        draw.point(s * (5 + i), 16, 47 - Math.floor(i / 2), PAL.whiskerIvory);
-        draw.point(s * (5 + i), 15, 49 - Math.floor(i / 2), PAL.whiskerIvory);
-      }
+      draw.point(s * 4, 22, 39, PAL.whiskerIvory);
+      draw.point(s * 5, 22, 39, PAL.whiskerIvory);
+      draw.point(s * 5, 21, 38, PAL.whiskerIvory);
     }
+    // Cute soft pink button nose tip
+    draw.point(0, 22, 43, PAL.noseTip);
+    draw.point(-1, 22, 42, PAL.nosePink);
+    draw.point(0, 22, 42, PAL.nosePink);
+    draw.point(1, 22, 42, PAL.nosePink);
   });
 
-  // 6. JAW (articulated ferret lower jaw with tiny sharp teeth & pink tongue via oralSculpt)
-  part('jaw', 'head', hinge, [-9, 8, 30], [9, 25, 55], (draw) => {
-    draw.loft(HEAD_PROFILE, 33, 55, mouth.lower);
+  // 6. JAW (articulated compact lower jaw with neatly tucked teeth)
+  part('jaw', 'head', hinge, [-7, 16, 31], [7, 24, 43], (draw) => {
+    draw.loft(HEAD_PROFILE, 33, 42, shadeLowerJaw);
     for (const s of [-1, 1]) {
-      for (const zf of [43, 47, 50]) {
-        draw.point(s * 3, 15, zf, PAL.toothWhite);
+      for (const zf of [38, 40]) {
+        draw.point(s * 2, 20, zf, PAL.toothWhite);
       }
     }
   });
 
   // 7-8. SMALL ROUNDED PINK-LINED FERRET EARS (`ear_L`, `ear_R`)
   for (const [tag, s] of [['L', -1], ['R', 1]]) {
-    const x0 = s < 0 ? -11 : 4;
-    const x1 = s < 0 ? -4 : 11;
-    part(`ear_${tag}`, 'head', [s * 6, 28, 31], [x0, 26, 27], [x1, 35, 35], (draw) => {
+    const x0 = s < 0 ? -10 : 3;
+    const x1 = s < 0 ? -3 : 10;
+    part(`ear_${tag}`, 'head', [s * 5.5, 28, 29], [x0, 26, 25], [x1, 34, 33], (draw) => {
       draw.rod(
         [
-          [s * 6.0, 28.5, 31.0, 2.1],
-          [s * 7.6, 30.8, 30.4, 1.9],
-          [s * 8.2, 32.0, 30.0, 1.3],
+          [s * 5.4, 27.8, 29.0, 2.0],
+          [s * 6.8, 29.8, 28.4, 1.8],
+          [s * 7.4, 30.8, 28.0, 1.3],
         ],
-        (x, y, z) => (z >= 31 && Math.abs(x) >= 6.4 ? PAL.earInnerPink : PAL.furPure),
+        (x, y, z) => (z >= 29 && Math.abs(x) >= 5.6 ? PAL.earInnerPink : PAL.furPure),
       );
     });
   }

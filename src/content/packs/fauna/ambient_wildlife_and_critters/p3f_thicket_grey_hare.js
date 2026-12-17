@@ -57,7 +57,7 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
-  strideHz: 2.15,
+  strideHz: 1.70,
   sway: 0.04,
   lateral: 0.024,
   counter: 0.048,
@@ -248,21 +248,20 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Sculpted Roman-nosed hare skull, pink nose, twin upper incisors, alert eyes & whiskers
+  const isOralInner = (c) => c === PAL.throat || c === PAL.palate || c === PAL.gum || c === PAL.tongue || c === mouth.meta.throat;
   part('head', 'neck_0', [0, 25, 17], [-9, 19, 13], [9, 32, 31], ({ point, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeAgoutiCoat(x, y, z, 0));
     loft(HARE_PROFILE, 17, 29, (x, y, z, v, u, depth) => {
       if (z >= 21) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+        if (isOralInner(oral) && Math.abs(u) <= 0.45 && z > 25 && z < 27) return oral;
       }
       // Soft pink twitching cleft nose tip
       if (z >= 28 && Math.abs(x) <= 1 && v >= -0.05 && v <= 0.45) return PAL.earPink;
       if (z >= 26 && v < 0.15) return PAL.cream;
       return shadeAgoutiCoat(x, y, z, v);
     });
-
-    mouth.dentition({ point }, true);
 
     // Prominent twin white lagomorph upper incisors at front cleft lip
     point(-1, 21, 28, PAL.incisorWhite);
@@ -283,10 +282,14 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 5. JAW: Articulated lower lagomorph jaw with lower incisors via oralSculpt
-  part('jaw', 'head', [0, 21, 21], [-5, 18, 20], [5, 23, 29], ({ point, rod, loft }) => {
-    loft(HARE_PROFILE, 21, 28, mouth.lower);
-    mouth.dentition({ point }, false);
+  // 5. JAW: Articulated lower lagomorph jaw with lower incisors via oralSculpt (outer lip clean cream)
+  part('jaw', 'head', [0, 21, 21], [-5, 18, 20], [5, 23, 29], ({ point, loft }) => {
+    loft(HARE_PROFILE, 21, 28, (x, y, z, v, u, depth) => {
+      const oral = mouth.lower(x, y, z, v, u, depth);
+      if (oral === null) return null;
+      if (isOralInner(oral) && (Math.abs(u) > 0.45 || z >= 27 || z <= 25)) return PAL.cream;
+      return oral;
+    });
     point(-1, 20, 27, PAL.incisorWhite);
     point(1, 20, 27, PAL.incisorWhite);
   });
@@ -328,25 +331,25 @@ export function buildVisual(ctx = {}) {
     );
   });
 
-  // 9..14. SLENDER FORE-LEGS (FL, FR: upper -> lower -> paw) grounded flush at y = 0..2
+  // 9..14. SLENDER FORE-LEGS (FL, FR: upper -> lower -> paw) thickened to >= 2x2 voxels at LOD1, flush at y = 0..2
   for (const [id, sx] of [['FL', -5], ['FR', 5]]) {
-    part(`leg_${id}_upper`, 'torso', [sx, 16, 9], [sx - 3, 7, 5], [sx + 3, 19, 12], ({ rod }) => {
+    part(`leg_${id}_upper`, 'torso', [sx, 16, 9], [sx - 4, 7, 5], [sx + 4, 19, 13], ({ rod }) => {
       rod(
         [
-          [sx, 16, 9, 2.2],
-          [sx, 12, 8.5, 1.9],
-          [sx, 9, 8, 1.7],
+          [sx, 16, 9, 2.3],
+          [sx, 12, 8.5, 2.15],
+          [sx, 9, 8, 2.05],
         ],
         PAL.agoutiWarm
       );
     });
 
-    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 9, 8], [sx - 3, 2, 5], [sx + 3, 11, 11], ({ rod }) => {
+    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 9, 8], [sx - 3, 2, 5], [sx + 3, 11, 12], ({ rod }) => {
       rod(
         [
-          [sx, 9, 8, 1.6],
-          [sx, 6, 8.5, 1.4],
-          [sx, 3, 9, 1.4],
+          [sx, 9, 8, 2.05],
+          [sx, 6, 8.5, 1.95],
+          [sx, 3, 9, 1.95],
         ],
         PAL.agoutiLight
       );
@@ -355,8 +358,8 @@ export function buildVisual(ctx = {}) {
     part(`leg_${id}_paw`, `leg_${id}_lower`, [sx, 3, 9], [sx - 3, 0, 7], [sx + 3, 5, 13], ({ point, rod }) => {
       rod(
         [
-          [sx, 3, 9, 1.4],
-          [sx, 1.6, 10.5, 1.5],
+          [sx, 3, 9, 1.9],
+          [sx, 1.8, 10.5, 1.75],
         ],
         PAL.cream
       );

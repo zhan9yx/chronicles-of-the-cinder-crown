@@ -2,7 +2,7 @@ import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c3_cw_mon_ruin_clockwork_survey_automaton';
 export const PACK_ID = 'pack_c3_culture_clockwork_relic_expedition';
@@ -24,7 +24,7 @@ const AVAILABLE_ACTIONS = Object.freeze([
 const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   idle: 'guard',
-  strideHz: 1.35,
+  strideHz: 1.40,
   breathHz: 0.42,
   breath: 0.012,
   sway: 0.036,
@@ -168,16 +168,16 @@ function gearDiscZ(point, cx, cy, z0, z1, radius, teeth, colorFn, axleFn) {
 
 function makeLimits() {
   return {
-    pelvis: jointLimits('pelvis', true, { rx: [-0.24, 0.28], ry: [-0.30, 0.30], rz: [-0.18, 0.18] }),
-    torso: jointLimits('torso', false, { rx: [-0.26, 0.34], ry: [-0.46, 0.46], rz: [-0.22, 0.22] }),
+    pelvis: jointLimits('pelvis', true, { rx: [-0.28, 0.30], ry: [-0.36, 0.36], rz: [-0.20, 0.20], bend: 0.56 }),
+    torso: jointLimits('torso', false, { rx: [-0.32, 0.38], ry: [-0.52, 0.52], rz: [-0.24, 0.24], bend: 0.68 }),
     windup_key: jointLimits('windup_key', false, { rx: [-0.10, 0.10], ry: [-0.10, 0.10], rz: [-6.28, 6.28] }),
-    neck: jointLimits('neck', false, { rx: [-0.28, 0.32], ry: [-0.62, 0.62], rz: [-0.20, 0.20] }),
-    head: jointLimits('head', false, { rx: [-0.30, 0.36], ry: [-0.72, 0.72], rz: [-0.22, 0.22] }),
+    neck: jointLimits('neck', false, { rx: [-0.30, 0.34], ry: [-0.62, 0.62], rz: [-0.20, 0.20], bend: 0.68 }),
+    head: jointLimits('head', false, { rx: [-0.32, 0.38], ry: [-0.72, 0.72], rz: [-0.22, 0.22], bend: 0.78 }),
     jaw: jointLimits('jaw', false, { rx: [-0.04, 0.36], ry: [-0.06, 0.06], rz: [-0.04, 0.04] }),
-    arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.45, 0.95], ry: [-0.42, 0.42], rz: [-0.52, 0.32] }),
-    arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.35, 0.22], ry: [-0.28, 0.28], rz: [-0.20, 0.20] }),
-    arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.45, 0.95], ry: [-0.42, 0.42], rz: [-0.32, 0.52] }),
-    arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.35, 0.22], ry: [-0.28, 0.28], rz: [-0.20, 0.20] }),
+    arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.55, 1.05], ry: [-0.68, 0.68], rz: [-0.55, 0.55] }),
+    arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.35, 0.28], ry: [-0.34, 0.34], rz: [-0.24, 0.24] }),
+    arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.45, 0.95], ry: [-0.58, 0.58], rz: [-0.65, 0.55] }),
+    arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.35, 0.28], ry: [-0.34, 0.34], rz: [-0.24, 0.24] }),
     leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.82, 0.72], ry: [-0.22, 0.22], rz: [-0.20, 0.20] }),
     leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.16, 0.96], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
     leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.82, 0.72], ry: [-0.22, 0.22], rz: [-0.20, 0.20] }),
@@ -203,38 +203,141 @@ function makeMotionFit() {
   };
 }
 
-function applyAutomatonMotion(n, t, clip) {
+const AUTOMATON_ATTACK_CLIPS = new Set(['attack', 'attack_stomp', 'attack_charge']);
+
+function toJointMap(joints) {
+  if (!joints) return null;
+  return Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+}
+
+function smoothstep(v) {
+  return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+}
+
+function applyAutomatonMotion(joints, t, clip, params) {
   const a = String(clip || 'idle').toLowerCase();
+  const n = toJointMap(joints);
+  if (!n) return;
+  const time = Number.isFinite(t) ? t : 0;
+  const touched = [];
+  const touch = (name) => {
+    const j = n[name];
+    if (j) touched.push(j);
+    return j;
+  };
 
   // Dorsal wind-up clockwork key ticks & rotates steadily while operational
-  if (n.windup_key) {
-    const rate = a === 'death' ? 0 : (a === 'run' || a === 'attack_charge') ? 2.6 : 1.1;
-    const tick = Math.sin(t * 6.0 * rate) * 0.06;
-    n.windup_key.rotation.z = (a === 'death') ? 0.35 : (t * rate + tick);
+  const key = touch('windup_key');
+  if (key) {
+    const rate = a === 'death' ? 0 : (a === 'run' || a === 'attack_charge') ? 2.8 : 1.4;
+    const tick = Math.sin(time * 6.0 * rate) * 0.06;
+    key.rotation.z = a === 'death' ? 0.35 : ((time * rate + tick) % (Math.PI * 2));
   }
 
-  // Mechanical survey head scanning + vocal grille venting
   if (a === 'idle') {
-    if (n.head) n.head.rotation.y += 0.28 * Math.sin(t * 1.1);
-    if (n.jaw) n.jaw.rotation.x += 0.06 * Math.max(0, Math.sin(t * 2.4));
+    const head = touch('head');
+    const jaw = touch('jaw');
+    if (head) head.rotation.y += 0.28 * Math.sin(time * 1.1);
+    if (jaw) jaw.rotation.x += 0.06 * Math.max(0, Math.sin(time * 2.4));
   } else if (a === 'special') {
-    // Active geological rangefinder scan: steady sweep + caliper raise + furnace vent pulse
-    if (n.head) {
-      n.head.rotation.y += 0.48 * Math.sin(t * 2.2);
-      n.head.rotation.x += 0.14 * Math.cos(t * 1.6);
+    const head = touch('head');
+    const armRu = touch('arm_R_upper');
+    const armRl = touch('arm_R_lower');
+    const jaw = touch('jaw');
+    if (head) {
+      head.rotation.y = 0.48 * Math.sin(time * 2.2);
+      head.rotation.x = 0.14 * Math.cos(time * 1.6);
     }
-    if (n.arm_R_upper) n.arm_R_upper.rotation.x -= 0.72;
-    if (n.arm_R_lower) n.arm_R_lower.rotation.x -= 0.38;
-    if (n.jaw) n.jaw.rotation.x += 0.14 + 0.08 * Math.sin(t * 5.2);
-  } else if (a === 'attack' || a === 'attack_stomp' || a === 'attack_charge') {
-    const swing = Math.sin(t * 6.2);
-    if (n.arm_L_upper) n.arm_L_upper.rotation.x -= 0.92 * Math.max(0, swing);
-    if (n.arm_L_lower) n.arm_L_lower.rotation.x -= 0.45 * Math.max(0, swing);
-    if (n.jaw) n.jaw.rotation.x += 0.22 * Math.max(0, swing);
+    if (armRu) armRu.rotation.x = -0.82;
+    if (armRl) armRl.rotation.x = -0.44;
+    if (jaw) jaw.rotation.x = 0.16 + 0.08 * Math.sin(time * 5.2);
+  } else if (AUTOMATON_ATTACK_CLIPS.has(a)) {
+    // 3-phase heavy survey-hammer strike: t=0 guard, t=0.4 overhead windup, t=0.75 forward slam & torso twist
+    const raw = params?.attackElapsed ?? params?.actionElapsed;
+    const elapsed = Math.max(0, raw ?? (time % 1.0));
+    const load = smoothstep(elapsed / 0.34) * (1 - smoothstep((elapsed - 0.46) / 0.16));
+    const strike = smoothstep((elapsed - 0.48) / 0.18) * (1 - smoothstep((elapsed - 0.84) / 0.16));
+
+    const pelvis = touch('pelvis');
+    const torso = touch('torso');
+    const head = touch('head');
+    const jaw = touch('jaw');
+    const armLu = touch('arm_L_upper');
+    const armLl = touch('arm_L_lower');
+    const armRu = touch('arm_R_upper');
+    const armRl = touch('arm_R_lower');
+    const legLu = touch('leg_L_upper');
+    const legLl = touch('leg_L_lower');
+    const legRu = touch('leg_R_upper');
+
+    if (pelvis) {
+      pelvis.position.y = pelvis.pivotLocal.y + 0.025 * load - 0.055 * strike;
+      pelvis.position.z = pelvis.pivotLocal.z - 0.03 * load + 0.065 * strike;
+      pelvis.rotation.y = 0.12 * load - 0.16 * strike;
+      pelvis.rotation.x = -0.06 * load + 0.10 * strike;
+    }
+    if (torso) {
+      torso.rotation.x = -0.22 * load + 0.32 * strike;
+      torso.rotation.y = 0.38 * load - 0.44 * strike;
+      torso.rotation.z = -0.10 * load + 0.14 * strike;
+    }
+    if (head) {
+      head.rotation.x = -0.14 * load + 0.18 * strike;
+      head.rotation.y = -0.30 * load + 0.36 * strike;
+    }
+    if (jaw) jaw.rotation.x = 0.14 * load + 0.32 * strike;
+    // Left arm carries the heavy survey hammer (+X side)
+    if (armLu) {
+      armLu.rotation.x = -0.16 - 1.32 * load - 0.54 * strike;
+      armLu.rotation.y = 0.28 * load - 0.54 * strike;
+      armLu.rotation.z = 0.34 * load - 0.32 * strike;
+    }
+    if (armLl) {
+      armLl.rotation.x = -0.18 - 0.68 * load - 0.10 * strike;
+    }
+    // Right arm carries the caliper claw (-X side) for dramatic counterbalance
+    if (armRu) {
+      armRu.rotation.x = -0.10 - 0.48 * load + 0.66 * strike;
+      armRu.rotation.y = 0.18 * load - 0.26 * strike;
+      armRu.rotation.z = -0.48 * load - 0.42 * strike;
+    }
+    if (armRl) {
+      armRl.rotation.x = -0.14 - 0.38 * load - 0.08 * strike;
+    }
+    if (legLu) legLu.rotation.x = 0.16 * load - 0.38 * strike;
+    if (legLl) legLl.rotation.x = 0.10 * load + 0.42 * strike;
+    if (legRu) legRu.rotation.x = -0.18 * load + 0.28 * strike;
   } else if (a === 'hit_flinch' || a === 'stagger') {
-    if (n.torso) n.torso.rotation.x -= 0.18 * Math.sin(t * 5.4);
-    if (n.jaw) n.jaw.rotation.x += 0.18 * Math.abs(Math.sin(t * 6.0));
+    const torso = touch('torso');
+    const jaw = touch('jaw');
+    if (torso) torso.rotation.x -= 0.18 * Math.sin(time * 5.4);
+    if (jaw) jaw.rotation.x += 0.18 * Math.abs(Math.sin(time * 6.0));
   }
+  for (const j of touched) commitJoint(j);
+}
+
+function wrapAutomatonMotion(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateAutomaton(t, clip = 'idle', params) {
+    const res = baseAnimate(t, clip, params);
+    if (res === false) return false;
+    applyAutomatonMotion(handle.joints, t, clip, params);
+    return res;
+  };
+  handle.bindMotion = function bindAutomatonMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    const jmap = toJointMap(driver.handle.joints);
+    driver.update = function updateAutomaton(t, clip = 'idle', params) {
+      const res = baseUpdate(t, clip, params);
+      if (res === false) return false;
+      applyAutomatonMotion(jmap, t, clip, params);
+      return res;
+    };
+    return driver;
+  };
+  return handle;
 }
 
 export function buildVisual(ctx = {}) {
@@ -275,7 +378,7 @@ export function buildVisual(ctx = {}) {
       limits,
       motionFit,
       motionProfile: MOTION_PROFILE,
-      onUpdate: applyAutomatonMotion,
+      availableActions: AVAILABLE_ACTIONS,
     },
   );
 
@@ -376,7 +479,6 @@ export function buildVisual(ctx = {}) {
   // 5. Domed Brass Helmet & Glowing Amber Rangefinder Survey Lenses (head)
   part('head', 'neck', [0, 62, 1], [-12, 60, -8], [12, 81, 13], ({ point, rod, loft }) => {
     loft(headProfile, -6, 10, helmetSkin);
-    mouth.upper(loft);
 
     // Prominent front circular brass rangefinder survey monocle lens (emissive_rune + glass_window)
     for (let x = -4; x <= 4; x++) {
@@ -415,8 +517,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // 6. Articulated Lower Brass Vocal Grille / Survey Furnace Vent (jaw)
-  part('jaw', 'head', jawHinge, [-6, 59, 2], [6, 66, 11], ({ point, loft }) => {
-    mouth.lower(loft);
+  part('jaw', 'head', jawHinge, [-6, 59, 2], [6, 66, 11], ({ point }) => {
     // Solid brass vocal grille chassis ensuring LOD1 stays robust
     box(point, -4, 61, 5, 4, 64, 9, (x, y, z) => {
       if (z === 9 && Math.abs(x) <= 3 && y === 62 && (x % 2 === 0)) return [pal.aetherAmber(x, y, z), 'emissive_rune'];
@@ -515,7 +616,7 @@ export function buildVisual(ctx = {}) {
 
   const out = r.complete();
   out.specialMaterialChannels = SPECIAL_MATERIAL_CHANNELS;
-  return out;
+  return wrapAutomatonMotion(out);
 }
 
 export function createInstance(ctx = {}) {

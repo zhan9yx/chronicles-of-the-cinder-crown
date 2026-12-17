@@ -18,7 +18,7 @@
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
@@ -49,7 +49,7 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'crustacean_arachnid',
   idle: 'forage',
-  strideHz: 2.15,
+  strideHz: 1.66,
   breathHz: 0.65,
   breath: 0.012,
   sway: 0.032,
@@ -104,13 +104,13 @@ export const MOTION_FIT = Object.freeze({
 });
 
 const CRAB_JOINT_LIMITS = Object.freeze({
-  torso: jointLimits('torso', true, { rx: [-0.22, 0.22], ry: [-0.24, 0.24], rz: [-0.22, 0.22] }),
+  torso: jointLimits('torso', true, { rx: [-0.38, 0.38], ry: [-0.34, 0.34], rz: [-0.28, 0.28] }),
   head: jointLimits('head', true, { rx: [-0.14, 0.14], ry: [-0.14, 0.14], rz: [-0.12, 0.12] }),
   jaw: jointLimits('jaw', true, { rx: [-0.04, 0.30], ry: [-0.08, 0.08], rz: [-0.05, 0.05] }),
-  claw_L_arm: jointLimits('shoulder', true, { rx: [-0.75, 0.55], ry: [-0.55, 0.45], rz: [-0.45, 0.45] }),
-  claw_R_arm: jointLimits('shoulder', true, { rx: [-0.75, 0.55], ry: [-0.45, 0.55], rz: [-0.45, 0.45] }),
-  claw_L_pincer: jointLimits('elbow', true, { rx: [-0.55, 0.55], ry: [-0.45, 0.45], rz: [-0.35, 0.35] }),
-  claw_R_pincer: jointLimits('elbow', true, { rx: [-0.55, 0.55], ry: [-0.45, 0.45], rz: [-0.35, 0.35] }),
+  claw_L_arm: jointLimits('shoulder', true, { rx: [-1.18, 0.65], ry: [-0.82, 0.82], rz: [-0.68, 0.68] }),
+  claw_R_arm: jointLimits('shoulder', true, { rx: [-1.18, 0.65], ry: [-0.82, 0.82], rz: [-0.68, 0.68] }),
+  claw_L_pincer: jointLimits('elbow', true, { rx: [-0.82, 0.72], ry: [-0.82, 0.82], rz: [-0.55, 0.55] }),
+  claw_R_pincer: jointLimits('elbow', true, { rx: [-0.82, 0.72], ry: [-0.82, 0.82], rz: [-0.55, 0.55] }),
   leg_L1_upper: jointLimits('hip', true, { rx: [-0.45, 0.45], ry: [-0.48, 0.48], rz: [-0.42, 0.42] }),
   leg_L1_lower: jointLimits('knee', true, { rx: [-0.40, 0.40], ry: [-0.24, 0.24], rz: [-0.48, 0.48] }),
   leg_L2_upper: jointLimits('hip', true, { rx: [-0.45, 0.45], ry: [-0.48, 0.48], rz: [-0.42, 0.42] }),
@@ -434,6 +434,102 @@ export function buildIronshellCreekCrabRig(id = ASSET_ID, ctx = {}) {
   handle.lodLevel = lodLevel;
   handle.lodStep = lodLevel >= 1 ? 2 : 1;
   handle.availableActions = AVAILABLE_ACTIONS;
+  return wrapCrabAttackMotion(handle);
+}
+
+const CRAB_ATTACK_CLIPS = new Set(['attack', 'attack_claw_l', 'attack_claw_r']);
+
+function toJointMap(joints) {
+  if (!joints) return null;
+  return Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+}
+
+function smoothstep(v) {
+  return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+}
+
+function applyCrabAttackOverlay(joints, t, clip, params) {
+  const k = typeof clip === 'string' ? clip : 'idle';
+  if (!CRAB_ATTACK_CLIPS.has(k)) return;
+  const map = toJointMap(joints);
+  if (!map) return;
+  const time = Number.isFinite(t) ? t : 0;
+  const raw = params?.attackElapsed ?? params?.actionElapsed;
+  const elapsed = Math.max(0, raw ?? (time % 1.0));
+  // t=0: ready guard; t=0.4: rearing twin-claw threat windup; t=0.75: forward snapping pincer lunge
+  const load = smoothstep(elapsed / 0.34) * (1 - smoothstep((elapsed - 0.46) / 0.16));
+  const strike = smoothstep((elapsed - 0.48) / 0.18) * (1 - smoothstep((elapsed - 0.84) / 0.16));
+  const leftBias = k === 'attack_claw_l' ? 1.15 : k === 'attack_claw_r' ? 0.45 : 0.92;
+  const rightBias = k === 'attack_claw_r' ? 1.15 : k === 'attack_claw_l' ? 0.45 : 1.08;
+  const touched = [];
+  const touch = (name) => {
+    const j = map[name];
+    if (j) touched.push(j);
+    return j;
+  };
+  const torso = touch('torso');
+  if (torso) {
+    torso.position.y = torso.pivotLocal.y + 0.032 * load + 0.008 * strike;
+    torso.position.z = torso.pivotLocal.z - 0.012 * load + 0.030 * strike;
+    torso.rotation.x = -0.34 * load + 0.28 * strike;
+    torso.rotation.y = (k === 'attack_claw_l' ? -0.24 : 0.24) * (load - strike);
+  }
+  const cLa = touch('claw_L_arm');
+  const cLp = touch('claw_L_pincer');
+  const cRa = touch('claw_R_arm');
+  const cRp = touch('claw_R_pincer');
+  if (cLa) {
+    cLa.rotation.x = (-0.98 * load + 0.34 * strike) * leftBias;
+    cLa.rotation.y = (-0.52 * load + 0.62 * strike) * leftBias;
+    cLa.rotation.z = (-0.54 * load + 0.24 * strike) * leftBias;
+  }
+  if (cLp) {
+    cLp.rotation.x = (-0.52 * load + 0.36 * strike) * leftBias;
+    cLp.rotation.y = (-0.42 * load + 0.66 * strike) * leftBias;
+  }
+  if (cRa) {
+    cRa.rotation.x = (-1.04 * load + 0.40 * strike) * rightBias;
+    cRa.rotation.y = (0.52 * load - 0.66 * strike) * rightBias;
+    cRa.rotation.z = (0.54 * load - 0.24 * strike) * rightBias;
+  }
+  if (cRp) {
+    cRp.rotation.x = (-0.56 * load + 0.38 * strike) * rightBias;
+    cRp.rotation.y = (0.42 * load - 0.68 * strike) * rightBias;
+  }
+  const jaw = touch('jaw');
+  if (jaw) jaw.rotation.x = 0.26 * load + 0.08 * strike;
+  // Slightly brace/lift front pair of walking legs during rear-up
+  for (const [tag, s] of [['L1', -1], ['R1', 1]]) {
+    const u = touch(`leg_${tag}_upper`);
+    if (u) {
+      u.rotation.z = s * 0.28 * load;
+      u.rotation.y = -s * 0.26 * strike;
+    }
+  }
+  for (const j of touched) commitJoint(j);
+}
+
+function wrapCrabAttackMotion(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateCrab(t, clip = 'idle', params) {
+    const res = baseAnimate(t, clip, params);
+    if (res === false) return false;
+    applyCrabAttackOverlay(handle.joints, t, clip, params);
+    return res;
+  };
+  handle.bindMotion = function bindCrabMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    const jmap = toJointMap(driver.handle.joints);
+    driver.update = function updateCrab(t, clip = 'idle', params) {
+      const res = baseUpdate(t, clip, params);
+      if (res === false) return false;
+      applyCrabAttackOverlay(jmap, t, clip, params);
+      return res;
+    };
+    return driver;
+  };
   return handle;
 }
 

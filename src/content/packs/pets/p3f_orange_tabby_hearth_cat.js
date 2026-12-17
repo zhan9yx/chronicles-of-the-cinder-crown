@@ -38,7 +38,7 @@ export const VOXEL_SIZE = 0.0075;
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
   idle: 'graze',
-  strideHz: 2.15,
+  strideHz: 1.62,
   breathHz: 0.50,
   breath: 0.008,
   sway: 0.056,
@@ -73,7 +73,7 @@ const UP_VEC = Object.freeze([0, 1, 0]);
 const FWD_VEC = Object.freeze([0, 0, 1]);
 
 // Paw pivot sits at y = 4 voxels (0.030m); white mittens rest flush at y = 0.
-// Head pivot sits at [0, 41, 22]; pink nose tip sits at [0, 31, 44] -> local [0, -10, 22] vox.
+// Head pivot sits at [0, 41, 22]; pink nose tip sits at [0, 40, 34] -> local [0, -1, 12] vox.
 export const motionFit = Object.freeze({
   version: 1,
   preset: 'plantigrade',
@@ -111,7 +111,7 @@ export const motionFit = Object.freeze({
     Object.freeze({
       id: 'muzzle',
       bone: 'head',
-      at: Object.freeze([0, -10 * VOXEL_SIZE, 22 * VOXEL_SIZE]),
+      at: Object.freeze([0, -1 * VOXEL_SIZE, 12 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -180,18 +180,15 @@ const neckProfile = axialProfile([
   [23, 40.6, 5.2, 5.4],
 ]);
 
-// Rounded hearth-cat skull tapering cleanly to pink nose tip [0, 31.4, 44].
+// Compact rounded hearth-cat skull tapering softly to a short feline muzzle & nose at [0, 40, 34].
 const headProfile = axialProfile([
-  [16, 41.6, 4.4, 4.6],
-  [20, 42.4, 5.6, 5.8],
-  [24, 42.0, 6.2, 6.4],
-  [28, 40.2, 5.8, 6.0],
-  [32, 38.0, 5.0, 5.4],
-  [36, 35.8, 4.4, 4.8],
-  [40, 33.6, 3.8, 4.2],
-  [43, 31.8, 3.2, 3.4],
-  [46, 30.4, 2.6, 2.6],
-  [48, 29.6, 1.8, 2.0],
+  [16, 42.0, 5.0, 5.0],
+  [19, 43.2, 6.8, 6.6],
+  [23, 43.4, 7.6, 7.0],
+  [27, 42.6, 7.2, 6.4],
+  [30, 41.2, 5.4, 4.8],
+  [32, 40.4, 3.8, 3.4],
+  [34, 40.0, 2.2, 2.0],
 ]);
 
 // Expressive 4-segment S-curved ringed feline tail rising gracefully behind the rump.
@@ -229,19 +226,19 @@ function shadeNeck(x, y, z, v, u) {
 }
 
 function shadeHead(x, y, z, v, u) {
-  // Cute coral-pink nose pad at snout tip
-  if (z >= 45 && v > -0.22 && Math.abs(u) < 0.55) return PALETTE.nosePink;
-  // Soft cream whisker pads and lower muzzle
-  if (z >= 35 && v < 0.22) {
+  // Cute coral-pink nose pad at compact snout tip
+  if (z >= 32 && Math.abs(x) <= 1 && v > -0.15 && v < 0.48) return PALETTE.nosePink;
+  // Soft cream whisker pads, chin, and lower muzzle
+  if ((z >= 27 && v < 0.14) || v < -0.52) {
     return furHash(x, y, z) > 0.5 ? PALETTE.creamBib : PALETTE.creamSoft;
   }
-  // Classic tabby forehead "M" mark above the brow (z = 24..31, v > 0.42)
-  if (z >= 24 && z <= 31 && v > 0.42) {
+  // Classic tabby forehead "M" mark above the brow (z = 21..27, v > 0.48)
+  if (z >= 21 && z <= 27 && v > 0.48) {
     const au = Math.abs(u);
     if (au < 0.14 || (au > 0.34 && au < 0.52)) return PALETTE.tabbyDeep;
   }
   // Cheek tabby whisker stripes
-  if (z >= 26 && z <= 34 && Math.abs(u) > 0.58 && (Math.round(y) % 2 === 0)) {
+  if (z >= 21 && z <= 26 && Math.abs(u) > 0.62 && (Math.round(y) % 2 === 0)) {
     return PALETTE.tabbyStripe;
   }
   return furHash(x, y, z) > 0.55 ? PALETTE.tabbyGold : PALETTE.tabbyOrange;
@@ -282,14 +279,27 @@ function sculptFelineMitten(draw, cx, cz) {
 
 export function buildVisual(ctx = {}) {
   const mouth = oralSculpt(headProfile, {
-    hinge: [0, 38, 26],
-    lip: (z) => Math.round(38.0 - Math.max(0, z - 26) * 0.42),
-    tip: 46,
+    hinge: [0, 39, 24],
+    lip: () => 39.2,
+    tip: 33,
     skin: shadeHead,
     gum: PALETTE.gum,
     palate: PALETTE.palate,
     tongue: PALETTE.tongue,
   });
+  const isOralInner = (c) => c === PALETTE.gum || c === PALETTE.palate || c === PALETTE.tongue || c === mouth.meta.throat;
+  const shadeUpperHead = (x, y, z, v, u, depth) => {
+    const c = mouth.upper(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c) && (Math.abs(u) > 0.48 || z >= 31 || z <= 29)) return shadeHead(x, y, z, v, u);
+    return c;
+  };
+  const shadeLowerJaw = (x, y, z, v, u, depth) => {
+    const c = mouth.lower(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c) && (Math.abs(u) > 0.48 || z >= 31 || z <= 29)) return PALETTE.creamBib;
+    return c;
+  };
 
   const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
     oral: mouth.meta,
@@ -381,52 +391,57 @@ export function buildVisual(ctx = {}) {
     draw.point(0, 32, 23, PALETTE.bellBright);
   });
 
-  // 5. Head: cheek housing before loft (OralSculpt zero-leak rule), M-mark, golden-amber eyes
+  // 5. Head: rounded compact feline skull, M-mark, golden-amber eyes, tucked oral cavity
   const headPlug = loftSocketPlug(headProfile, 22, -1, 0.42, 2);
-  part('head', 'neck_0', [0, 41, 22], [-9, 26, 15], [9, 50, 50], (draw) => {
-    // Cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
-    draw.rod([[-5.4, 38.5, 24.0, 4.0], [5.4, 38.5, 24.0, 4.0]], PALETTE.tabbyOrange);
+  part('head', 'neck_0', [0, 41, 22], [-10, 34, 14], [10, 52, 36], (draw) => {
+    // Cheek/jowl housing rod BEFORE headPlug & draw.loft
+    draw.rod([[-5.2, 40.2, 23.5, 4.0], [5.2, 40.2, 23.5, 4.0]], PALETTE.tabbyOrange);
     headPlug.draw(draw.loft, PALETTE.tabbyOrange);
-    draw.loft(headProfile, 18, 48, mouth.upper);
+    draw.loft(headProfile, 16, 34, shadeUpperHead);
 
-    // Bright golden-amber feline eyes with crisp vertical slit pupil
+    // Bright golden-amber feline eyes with crisp vertical slit pupil facing forward-outward
     for (const s of [-1, 1]) {
-      draw.point(s * 6, 40, 28, PALETTE.eyeAmber);
-      draw.point(s * 6, 40, 29, PALETTE.eyeDark);
-      draw.point(s * 6, 41, 28, PALETTE.eyeGold);
-      draw.point(s * 6, 41, 29, PALETTE.eyeDark);
-      draw.point(s * 6, 40, 30, PALETTE.eyeAmber);
-      draw.point(s * 6, 41, 30, PALETTE.eyeGold);
+      draw.point(s * 6, 43, 28, PALETTE.eyeAmber);
+      draw.point(s * 6, 44, 28, PALETTE.eyeGold);
+      draw.point(s * 5, 43, 29, PALETTE.eyeDark);
+      draw.point(s * 5, 44, 29, PALETTE.eyeDark);
+      draw.point(s * 4, 43, 30, PALETTE.eyeAmber);
+      draw.point(s * 4, 44, 30, PALETTE.eyeGold);
     }
+    // Crisp pink button nose tip
+    draw.point(0, 40, 34, PALETTE.nosePink);
+    draw.point(-1, 41, 33, PALETTE.nosePink);
+    draw.point(0, 41, 33, PALETTE.nosePink);
+    draw.point(1, 41, 33, PALETTE.nosePink);
   });
 
   // 6. Articulated Lower Jaw (`jaw`, OralSculpt)
-  part('jaw', 'head', [0, 38, 26], [-7, 25, 22], [7, 42, 48], (draw) => {
-    draw.loft(headProfile, 25, 47, mouth.lower);
+  part('jaw', 'head', [0, 39, 24], [-7, 35, 22], [7, 42, 34], (draw) => {
+    draw.loft(headProfile, 24, 33, shadeLowerJaw);
   });
 
   // 7 & 8. Pointed Alert Feline Ears (`ear_L`, `ear_R`)
   for (const [earName, s] of [['ear_L', -1], ['ear_R', 1]]) {
     const xLo = s < 0 ? -10 : 2;
     const xHi = s < 0 ? -2 : 10;
-    part(earName, 'head', [s * 4, 46, 22], [xLo, 43, 19], [xHi, 56, 26], (draw) => {
+    part(earName, 'head', [s * 4.5, 48, 22], [xLo, 45, 19], [xHi, 58, 26], (draw) => {
       draw.rod(
         [
-          [s * 4.0, 45.4, 22.0, 2.2],
-          [s * 5.2, 49.0, 22.0, 1.9],
-          [s * 6.0, 52.2, 22.2, 1.4],
-          [s * 6.4, 54.4, 22.4, 0.85],
+          [s * 4.2, 47.4, 22.0, 2.2],
+          [s * 5.2, 51.0, 22.0, 1.9],
+          [s * 6.0, 54.2, 22.2, 1.4],
+          [s * 6.4, 56.4, 22.4, 0.9],
         ],
         PALETTE.tabbyOrange,
       );
       draw.rod(
         [
-          [s * 4.6, 47.4, 23.2, 1.1],
-          [s * 5.4, 50.4, 23.2, 0.9],
+          [s * 4.6, 49.4, 23.2, 1.1],
+          [s * 5.4, 52.4, 23.2, 0.9],
         ],
         PALETTE.earInner,
       );
-      draw.point(s * 6, 55, 22, PALETTE.tabbyStripe);
+      draw.point(s * 6, 57, 22, PALETTE.tabbyStripe);
     });
   }
 

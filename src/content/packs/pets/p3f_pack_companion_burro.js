@@ -211,7 +211,7 @@ export function buildVisual(ctx = {}) {
   const jawHinge = [0, 42, 34];
   const mouth = oralSculpt(profile, {
     hinge: jawHinge,
-    lip: z => 43.8 - (z - 34) * 0.07,
+    lip: z => 42.8 - (z - 34) * 0.14,
     tip: 47,
     baleen: false,
     skin: burroSkin,
@@ -219,6 +219,19 @@ export function buildVisual(ctx = {}) {
     palate: pal.oralPalateHex,
     tongue: pal.oralTongueHex,
   });
+  const isOralInner = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
+  const shadeUpperHead = (x, y, z, v, u, depth) => {
+    const c = mouth.upper(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c) && (Math.abs(u) > 0.56 || z >= 45 || z <= 39)) return burroSkin(x, y, z, v);
+    return c;
+  };
+  const shadeLowerJaw = (x, y, z, v, u, depth) => {
+    const c = mouth.lower(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c) && (Math.abs(u) > 0.56 || z >= 45 || z <= 39)) return burroSkin(x, y, z, v);
+    return c;
+  };
 
   const limits = makeLimits();
   const motionFit = makeMotionFit();
@@ -276,12 +289,16 @@ export function buildVisual(ctx = {}) {
       }
     }
 
-    // Leather girth cinch strap under belly & across top
-    for (let x = -11; x <= 11; x++) {
-      point(x, 23, 2, pal.leatherStrap(x, 23, 2));
-      point(x, 23, 3, pal.leatherStrap(x, 23, 3));
-      point(x, 43, 2, pal.leatherStrap(x, 43, 2));
-      point(x, 43, 3, pal.leatherStrap(x, 43, 3));
+    // Leather girth cinch strap wrapped snugly around belly & back ellipse
+    for (const z of [2, 3]) {
+      const [cy, rx, ry] = profile(z);
+      for (let x = -Math.floor(rx); x <= Math.floor(rx); x++) {
+        const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+        const yBot = Math.round(cy - dy);
+        const yTop = Math.round(cy + dy);
+        point(x, yBot, z, pal.leatherStrap(x, yBot, z));
+        point(x, yTop, z, pal.leatherStrap(x, yTop, z));
+      }
     }
 
     // Twin leather-strapped canvas panniers with brass buckles on left & right flanks
@@ -330,20 +347,26 @@ export function buildVisual(ctx = {}) {
 
   // 4. Head (burro skull, pale cream muzzle, dark eyes, leather noseband halter)
   const headPlug = loftSocketPlug(profile, 31, -1, 0.22, 2);
-  part('head', 'neck', [0, 46, 31], [-10, 36, headPlug.from - 2], [10, 56, 50], ({ point, loft }) => {
+  part('head', 'neck', [0, 46, 31], [-10, 36, headPlug.from - 2], [10, 56, 50], ({ point, rod, loft }) => {
+    // Cheek housing rod before headPlug & loft so jaw hinge seals cleanly
+    rod([[-4.8, 43.2, 34.0, 3.6], [4.8, 43.2, 34.0, 3.6]], pal.dunGrey);
     headPlug.draw(loft, pal.dunGrey);
-    mouth.upper(loft);
+    loft(profile, 31, 47, shadeUpperHead);
     for (const s of [-1, 1]) {
-      // Dark expressive burro eyes with pale cream eye-ring accent
-      box(point, s * 4, 47, 37, s * 5, 48, 39, pal.darkEye);
-      point(s * 5, 49, 38, pal.creamMuzzle(s * 5, 49, 38));
-      // Soft dark nostrils on pale cream muzzle
+      // Dark expressive burro eyes flush on skull sides with pale cream eye-ring accent
+      box(point, s * 5, 47, 37, s * 6, 48, 39, pal.darkEye);
+      point(s * 6, 49, 38, pal.creamMuzzle(s * 6, 49, 38));
+      // Soft dark nostrils embedded on pale cream muzzle tip
       point(s * 2, 43, 47, pal.dorsalCross(s * 2, 43, 47));
     }
-    // Leather halter noseband across bridge of muzzle
-    for (let x = -5; x <= 5; x++) {
-      point(x, 48, 41, pal.leatherStrap(x, 48, 41));
-      point(x, 47, 42, pal.leatherStrap(x, 47, 42));
+    // Leather halter noseband curved flush over bridge of muzzle
+    for (const z of [41, 42]) {
+      const [cy, rx, ry] = profile(z);
+      for (let x = -Math.floor(rx); x <= Math.floor(rx); x++) {
+        const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+        const yTop = Math.round(cy + dy);
+        point(x, yTop, z, pal.leatherStrap(x, yTop, z));
+      }
     }
   });
 
@@ -366,10 +389,9 @@ export function buildVisual(ctx = {}) {
     });
   }
 
-  // 6. Articulated Jaw (OralSculpt lower jaw + cream chin)
-  part('jaw', 'head', jawHinge, [-6, 36, 33], [6, 45, 48], ({ point, loft }) => {
-    mouth.lower(loft);
-    box(point, -2, 38, 36, 2, 39, 45, pal.creamMuzzle);
+  // 6. Articulated Jaw (OralSculpt lower jaw + cream chin lofted solidly onto profile)
+  part('jaw', 'head', jawHinge, [-6, 36, 33], [6, 45, 48], ({ loft }) => {
+    loft(profile, 34, 47, shadeLowerJaw);
   });
 
   // 7. Tufted 3-Segment Donkey Tail (tail_0 -> tail_1 -> tail_2)

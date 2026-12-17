@@ -19,7 +19,7 @@
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
@@ -97,18 +97,18 @@ export const MOTION_FIT = Object.freeze({
 });
 
 const FLOUNDER_JOINT_LIMITS = Object.freeze({
-  torso: jointLimits('torso', true, { rx: [-0.26, 0.26], ry: [-0.24, 0.24], rz: [-0.32, 0.32] }),
-  head: jointLimits('head', true, { rx: [-0.24, 0.24], ry: [-0.28, 0.28], rz: [-0.18, 0.18] }),
+  torso: jointLimits('torso', true, { rx: [-0.34, 0.34], ry: [-0.30, 0.30], rz: [-0.38, 0.38] }),
+  head: jointLimits('head', true, { rx: [-0.30, 0.30], ry: [-0.34, 0.34], rz: [-0.24, 0.24] }),
   jaw: jointLimits('jaw', true, { rx: [-0.04, 0.34], ry: [-0.06, 0.06], rz: [-0.05, 0.05] }),
-  spine_01: jointLimits('spine', true, { rx: [-0.32, 0.32], ry: [-0.30, 0.30], rz: [-0.18, 0.18] }),
-  spine_02: jointLimits('spine', true, { rx: [-0.36, 0.36], ry: [-0.34, 0.34], rz: [-0.20, 0.20] }),
-  spine_03: jointLimits('spine', true, { rx: [-0.40, 0.40], ry: [-0.38, 0.38], rz: [-0.22, 0.22] }),
-  tail_01: jointLimits('tail', true, { rx: [-0.44, 0.44], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
-  tail_02: jointLimits('tail', true, { rx: [-0.48, 0.48], ry: [-0.56, 0.56], rz: [-0.26, 0.26] }),
-  fin_skirt_L_front: jointLimits('fin', true, { rx: [-0.24, 0.24], ry: [-0.16, 0.16], rz: [-0.46, 0.46] }),
-  fin_skirt_R_front: jointLimits('fin', true, { rx: [-0.24, 0.24], ry: [-0.16, 0.16], rz: [-0.46, 0.46] }),
-  fin_skirt_L_rear: jointLimits('fin', true, { rx: [-0.24, 0.24], ry: [-0.16, 0.16], rz: [-0.48, 0.48] }),
-  fin_skirt_R_rear: jointLimits('fin', true, { rx: [-0.24, 0.24], ry: [-0.16, 0.16], rz: [-0.48, 0.48] }),
+  spine_01: jointLimits('spine', true, { rx: [-0.42, 0.42], ry: [-0.40, 0.40], rz: [-0.24, 0.24] }),
+  spine_02: jointLimits('spine', true, { rx: [-0.46, 0.46], ry: [-0.44, 0.44], rz: [-0.26, 0.26] }),
+  spine_03: jointLimits('spine', true, { rx: [-0.50, 0.50], ry: [-0.48, 0.48], rz: [-0.28, 0.28] }),
+  tail_01: jointLimits('tail', true, { rx: [-0.54, 0.54], ry: [-0.56, 0.56], rz: [-0.30, 0.30] }),
+  tail_02: jointLimits('tail', true, { rx: [-0.58, 0.58], ry: [-0.64, 0.64], rz: [-0.32, 0.32] }),
+  fin_skirt_L_front: jointLimits('fin', true, { rx: [-0.28, 0.28], ry: [-0.18, 0.18], rz: [-0.62, 0.62] }),
+  fin_skirt_R_front: jointLimits('fin', true, { rx: [-0.28, 0.28], ry: [-0.18, 0.18], rz: [-0.62, 0.62] }),
+  fin_skirt_L_rear: jointLimits('fin', true, { rx: [-0.28, 0.28], ry: [-0.18, 0.18], rz: [-0.64, 0.64] }),
+  fin_skirt_R_rear: jointLimits('fin', true, { rx: [-0.28, 0.28], ry: [-0.18, 0.18], rz: [-0.64, 0.64] }),
 });
 
 const PAL = Object.freeze({
@@ -210,6 +210,20 @@ export function buildDeepseaFlatFlounderRig(id = ASSET_ID, ctx = {}) {
     tongue: PAL.tongue,
   });
 
+  const isOralInner = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
+  const shadeUpperHead = (x, y, z, v, u, depth) => {
+    const c = mouth.upper(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c) && (Math.abs(u) > 0.42 || z >= 28 || z <= 29)) return flounderBodyShade(x, y, z, v);
+    return c;
+  };
+  const shadeLowerJaw = (x, y, z, v, u, depth) => {
+    const c = mouth.lower(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c) && (Math.abs(u) > 0.42 || z >= 28 || z <= 29)) return flounderBodyShade(x, y, z, v);
+    return c;
+  };
+
   // Seamless socket plugs across head & multi-segment undulating spine/tail chain
   const plugHead = loftSocketPlug(BODY_PROFILE, 19, 1, 0.34, 2);
   const plugS1 = loftSocketPlug(BODY_PROFILE, 5, -1, 0.34, 2);
@@ -267,8 +281,7 @@ export function buildDeepseaFlatFlounderRig(id = ASSET_ID, ctx = {}) {
   // 2. HEAD: Asymmetric dorsal-eyed flatfish head with paired protruding eyes on the upper side & oralSculpt
   part('head', 'torso', [0, 4.4, 19], [-15, 0, 17], [15, 12, 33], (draw) => {
     plugHead.draw(draw.loft, PAL.sandBase);
-    draw.loft(BODY_PROFILE, 19, 31, mouth.upper);
-    mouth.dentition(draw, true);
+    draw.loft(BODY_PROFILE, 19, 31, shadeUpperHead);
 
     // Signature flatfish eyes: BOTH eyes clustered on the dorsal upper surface near the left-front ridge
     for (const [ex, ez] of [[-4, 24], [-1, 21]]) {
@@ -285,7 +298,7 @@ export function buildDeepseaFlatFlounderRig(id = ASSET_ID, ctx = {}) {
 
   // 3. JAW: Articulated asymmetric lower jaw carved by oralSculpt
   part('jaw', 'head', [1, 3.2, 24], [-6, 0, 22], [7, 5, 31], (draw) => {
-    draw.loft(BODY_PROFILE, 23, 30, mouth.lower);
+    draw.loft(BODY_PROFILE, 23, 30, shadeLowerJaw);
   });
 
   // 4. FLEXIBLE 5-SEGMENT SPINE & TAIL CHAIN (`spine_01` -> `spine_02` -> `spine_03` -> `tail_01` -> `tail_02`)
@@ -379,6 +392,96 @@ export function buildDeepseaFlatFlounderRig(id = ASSET_ID, ctx = {}) {
   handle.lodLevel = lodLevel;
   handle.lodStep = lodLevel >= 1 ? 2 : 1;
   handle.availableActions = AVAILABLE_ACTIONS;
+  return wrapFlounderMotion(handle);
+}
+
+const FLOUNDER_SWIM_CLIPS = new Set(['walk', 'run', 'swim', 'dive', 'surface', 'bank', 'prowl']);
+const FLOUNDER_ATTACK_CLIPS = new Set(['attack', 'attack_tail_sweep']);
+
+function toJointMap(joints) {
+  if (!joints) return null;
+  return Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+}
+
+function applyFlounderSwimWave(joints, t, clip) {
+  const k = typeof clip === 'string' ? clip : 'idle';
+  const isSwim = FLOUNDER_SWIM_CLIPS.has(k);
+  const isAttack = FLOUNDER_ATTACK_CLIPS.has(k);
+  if (!isSwim && !isAttack && k !== 'idle') return;
+  const map = toJointMap(joints);
+  if (!map) return;
+  const time = Number.isFinite(t) ? t : 0;
+  const hz = isAttack ? 1.95 : k === 'run' ? 2.05 : isSwim ? MOTION_PROFILE.strideHz : 0.65;
+  const amp = isAttack ? 1.25 : isSwim ? 1.0 : 0.24;
+  const w = time * Math.PI * 2 * hz + 0.35;
+  const touched = [];
+  const touch = (name) => {
+    const j = map[name];
+    if (j) touched.push(j);
+    return j;
+  };
+  const torso = touch('torso');
+  if (torso) {
+    if (isSwim || isAttack) {
+      torso.position.y = torso.pivotLocal.y + (0.018 + 0.022 * Math.sin(w)) * amp;
+    }
+    torso.rotation.x = 0.18 * amp * Math.sin(w + 0.35);
+    torso.rotation.y = 0.12 * amp * Math.cos(w);
+    torso.rotation.z = 0.22 * amp * Math.sin(w - 0.35);
+  }
+  const head = touch('head');
+  if (head) {
+    head.rotation.x = 0.16 * amp * Math.sin(w + 0.9);
+    head.rotation.y = 0.18 * amp * Math.cos(w + 0.45);
+  }
+  const waveChain = [
+    ['spine_01', 0.7, 0.22, 0.16],
+    ['spine_02', 1.4, 0.28, 0.22],
+    ['spine_03', 2.1, 0.34, 0.28],
+    ['tail_01', 2.8, 0.40, 0.36],
+    ['tail_02', 3.5, 0.46, 0.44],
+  ];
+  for (const [name, lag, gx, gy] of waveChain) {
+    const j = touch(name);
+    if (!j) continue;
+    j.rotation.x = gx * amp * Math.sin(w - lag);
+    j.rotation.y = gy * amp * Math.cos(w - lag);
+  }
+  const skirtWave = [
+    ['fin_skirt_L_front', 1, 0.0, 0.46],
+    ['fin_skirt_R_front', -1, 0.65, 0.46],
+    ['fin_skirt_L_rear', 1, 1.55, 0.50],
+    ['fin_skirt_R_rear', -1, 2.20, 0.50],
+  ];
+  for (const [name, s, lag, gz] of skirtWave) {
+    const j = touch(name);
+    if (!j) continue;
+    j.rotation.z = s * gz * amp * Math.sin(w - lag);
+  }
+  for (const j of touched) commitJoint(j);
+}
+
+function wrapFlounderMotion(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateFlounder(t, clip = 'idle', params) {
+    const res = baseAnimate(t, clip, params);
+    if (res === false) return false;
+    applyFlounderSwimWave(handle.joints, t, clip);
+    return res;
+  };
+  handle.bindMotion = function bindFlounderMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    const jmap = toJointMap(driver.handle.joints);
+    driver.update = function updateFlounder(t, clip = 'idle', params) {
+      const res = baseUpdate(t, clip, params);
+      if (res === false) return false;
+      applyFlounderSwimWave(jmap, t, clip);
+      return res;
+    };
+    return driver;
+  };
   return handle;
 }
 

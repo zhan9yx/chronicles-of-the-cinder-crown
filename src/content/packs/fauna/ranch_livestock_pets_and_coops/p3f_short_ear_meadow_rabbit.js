@@ -49,7 +49,7 @@ export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'graze',
   hearing: 'hare',
-  strideHz: 2.35,
+  strideHz: 1.68,
   breathHz: 1.05,
   breath: 0.022,
   sway: 0.036,
@@ -73,14 +73,14 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'FL',
       chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_foot']),
-      at: Object.freeze([0, -2.5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -3.0 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'FR',
       chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_foot']),
-      at: Object.freeze([0, -2.5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -3.0 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -241,6 +241,20 @@ export function buildShortEarMeadowRabbitRig(id = ASSET_ID, ctx = {}) {
     tongue: PAL.tongue,
   });
 
+  const isOralInner = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
+  const shadeUpperHead = (x, y, z, v, u, depth) => {
+    const c = mouth.upper(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c) && (Math.abs(u) > 0.45 || z >= 28 || z <= 27)) return headCoatPaint(x, y, z, v);
+    return c;
+  };
+  const shadeLowerJaw = (x, y, z, v, u, depth) => {
+    const c = mouth.lower(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c) && (Math.abs(u) > 0.45 || z >= 28 || z <= 27)) return PAL.creamBelly;
+    return c;
+  };
+
   // Seamless socket plug between neck_0 and head
   const plugHead = loftSocketPlug(HEAD_PROFILE, 16, 1, 0.36, 2);
 
@@ -270,14 +284,14 @@ export function buildShortEarMeadowRabbitRig(id = ASSET_ID, ctx = {}) {
   part('torso', 'root', [0, 14, 0], [-13, 6, -19], [13, 29, 18], (draw) => {
     draw.loft(TORSO_PROFILE, -17, 15, dorsalCoatPaint);
 
-    // Plush cream chest ruff / dewlap at front of chest
+    // Soft rounded cream chest ruff tucked cleanly without overhanging beneath the chin
     draw.rod(
       [
-        [0, 12.2, 10.5, 5.2],
-        [0, 13.0, 13.8, 5.0],
-        [0, 14.4, 15.6, 3.8],
+        [0, 12.6, 9.8, 4.6],
+        [0, 13.4, 12.4, 4.2],
+        [0, 14.2, 13.8, 3.4],
       ],
-      (x, y) => (y < 10.5 ? PAL.creamShade : PAL.creamBelly),
+      (x, y) => (y < 10.2 ? PAL.creamShade : PAL.creamBelly),
     );
   });
 
@@ -288,11 +302,10 @@ export function buildShortEarMeadowRabbitRig(id = ASSET_ID, ctx = {}) {
     ));
   });
 
-  // 3. HEAD: Rounded dome cranium, chubby cream cheeks, bright eyes, pink nose & oralSculpt upper muzzle
+  // 3. HEAD: Rounded dome cranium, chubby cream cheeks, bright eyes, pink nose & tucked oralSculpt upper muzzle
   part('head', 'neck_0', [0, 26, 16], [-10, 20, 14], [10, 35, 32], (draw) => {
     plugHead.draw(draw.loft, PAL.fawnCoat);
-    draw.loft(HEAD_PROFILE, 16, 30, mouth.upper);
-    mouth.dentition(draw, true);
+    draw.loft(HEAD_PROFILE, 16, 30, shadeUpperHead);
 
     // Chubby fluffy cream cheeks on both sides
     for (const s of [-1, 1]) {
@@ -322,9 +335,9 @@ export function buildShortEarMeadowRabbitRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 4. JAW: Articulated lower lagomorph jaw carved by oralSculpt
+  // 4. JAW: Articulated lower lagomorph jaw carved by oralSculpt (clean cream outer rim)
   part('jaw', 'head', [0, 24, 22], [-5, 21, 20], [5, 26, 30], (draw) => {
-    draw.loft(HEAD_PROFILE, 21, 29, mouth.lower);
+    draw.loft(HEAD_PROFILE, 21, 29, shadeLowerJaw);
   });
 
   // 5. SHORT ALERT UPRIGHT EARS with rosy inner lining (total height ~49 cells -> ~0.39m)
@@ -379,35 +392,35 @@ export function buildShortEarMeadowRabbitRig(id = ASSET_ID, ctx = {}) {
     );
   });
 
-  // 7. FORELEG CHAINS (compact neat cream paws flush at y = 0)
+  // 7. FORELEG CHAINS (symmetric integer-aligned stance, plump ankles, neat cream paws flush at y = 0)
   for (const s of [-1, 1]) {
     const tag = s < 0 ? 'FL' : 'FR';
-    const lx = s * 6.2;
-    const lz = 10.0;
+    const lx = s * 7;
+    const lz = 10;
 
     part(`leg_${tag}_upper`, 'torso', [lx, 12, lz], [lx - 4, 6, lz - 5], [lx + 4, 16, lz + 5], (draw) => {
       draw.rod(
         [
           [lx, 13.0, lz, 3.1],
-          [lx, 10.0, lz - 0.6, 2.7],
-          [lx, 7.2, lz - 0.4, 2.3],
+          [lx, 10.0, lz, 2.7],
+          [lx, 7.2, lz, 2.4],
         ],
-        (x, y) => (y < 9 ? PAL.creamBelly : PAL.fawnCoat),
+        (x, y) => (y < 9 ? PAL.fawnLight : PAL.fawnCoat),
       );
     });
 
-    part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 7, lz - 0.4], [lx - 4, 2, lz - 4], [lx + 4, 9, lz + 5], (draw) => {
+    part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 7, lz], [lx - 4, 2, lz - 4], [lx + 4, 9, lz + 5], (draw) => {
       draw.rod(
         [
-          [lx, 7.2, lz - 0.4, 2.2],
-          [lx, 4.5, lz + 0.5, 2.0],
-          [lx, 2.5, lz + 1.2, 1.9],
+          [lx, 7.4, lz, 2.3],
+          [lx, 4.8, lz + 0.5, 2.2],
+          [lx, 2.8, lz + 1.0, 2.15],
         ],
         PAL.pawCream,
       );
     });
 
-    part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 2.5, lz + 1.2], [lx - 4, 0, lz - 2], [lx + 4, 4, lz + 6], (draw) => {
+    part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 3, lz + 1], [lx - 4, 0, lz - 2], [lx + 4, 5, lz + 6], (draw) => {
       fillBox(draw, lx - 2, 0, lz, lx + 2, 2, lz + 3, PAL.pawCream);
       for (const toe of [-1, 0, 1]) {
         draw.point(lx + toe, 0, lz + 4, PAL.clawTan);

@@ -29,7 +29,7 @@ const AVAILABLE_ACTIONS = Object.freeze([
 const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'guard',
-  strideHz: 2.05,
+  strideHz: 1.64,
   breathHz: 0.46,
   breath: 0.015,
   sway: 0.060,
@@ -226,7 +226,7 @@ export function buildVisual(ctx = {}) {
   const jawHinge = [0, 36, 33];
   const mouth = oralSculpt(profile, {
     hinge: jawHinge,
-    lip: z => 37.8 - (z - 33) * 0.06,
+    lip: z => 36.2 - (z - 33) * 0.12,
     tip: 44,
     baleen: false,
     skin: truffleCoat,
@@ -234,6 +234,19 @@ export function buildVisual(ctx = {}) {
     palate: pal.oralPalateHex,
     tongue: pal.oralTongueHex,
   });
+  const isOralInner = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
+  const shadeUpperHead = (x, y, z, v, u, depth) => {
+    const c = mouth.upper(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c) && (Math.abs(u) > 0.52 || z >= 42 || z <= 38)) return truffleCoat(x, y, z, v);
+    return c;
+  };
+  const shadeLowerJaw = (x, y, z, v, u, depth) => {
+    const c = mouth.lower(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c) && (Math.abs(u) > 0.52 || z >= 42 || z <= 38)) return pal.creamCurl(x, y, z);
+    return c;
+  };
 
   const limits = makeLimits();
   const motionFit = makeMotionFit();
@@ -270,12 +283,16 @@ export function buildVisual(ctx = {}) {
     loft(profile, -4, 18, truffleCoat);
     torsoBackPlug.draw(loft, pal.chestnutCurl);
     torsoFrontPlug.draw(loft, pal.creamCurl);
-    // Leather harness girth strap holding miniature truffle foraging pouches
-    for (let x = -9; x <= 9; x++) {
-      point(x, 37, 2, pal.leatherCollar(x, 37, 2));
-      point(x, 37, 3, pal.leatherCollar(x, 37, 3));
-      point(x, 20, 2, pal.leatherCollar(x, 20, 2));
-      point(x, 20, 3, pal.leatherCollar(x, 20, 3));
+    // Leather harness girth strap wrapped snugly around rounded belly & back ellipse
+    for (const z of [2, 3]) {
+      const [cy, rx, ry] = profile(z);
+      for (let x = -Math.floor(rx); x <= Math.floor(rx); x++) {
+        const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+        const yBot = Math.round(cy - dy);
+        const yTop = Math.round(cy + dy);
+        point(x, yTop, z, pal.leatherCollar(x, yTop, z));
+        point(x, yBot, z, pal.leatherCollar(x, yBot, z));
+      }
     }
     // Twin miniature linen truffle pouches slung on sides with dark truffle peeking out
     for (const s of [-1, 1]) {
@@ -321,17 +338,19 @@ export function buildVisual(ctx = {}) {
   // 4. Head (curly plush forehead, dark warm eyes, signature big glossy wet black nose!)
   const headPlug = loftSocketPlug(profile, 30, -1, 0.22, 2);
   part('head', 'neck', [0, 40, 30], [-10, 31, headPlug.from - 2], [10, 49, 48], ({ point, rod, loft }) => {
+    // Cheek housing rod before headPlug & loft so jaw hinge stays sealed
+    rod([[-5.2, 37.5, 33.0, 3.8], [5.2, 37.5, 33.0, 3.8]], pal.chestnutCurl);
     headPlug.draw(loft, pal.chestnutCurl);
-    mouth.upper(loft);
+    loft(profile, 30, 44, shadeUpperHead);
     for (const s of [-1, 1]) {
-      // Warm dark eyes peeking under fluffy cream-curl eyebrows
-      box(point, s * 3, 40, 38, s * 4, 41, 39, pal.darkEye);
-      rod([[s * 2.5, 43.0, 37.2, 1.8], [s * 4.6, 42.4, 38.0, 1.5]], pal.creamCurl);
+      // Warm dark eyes peeking out from under fluffy cream-curl eyebrows
+      box(point, s * 4, 40, 37, s * 5, 41, 39, pal.darkEye);
+      rod([[s * 3.0, 43.0, 37.2, 1.8], [s * 5.2, 42.4, 38.0, 1.5]], pal.creamCurl);
     }
-    // Signature prominent glossy wet black truffle-sniffer nose with specular shine!
-    box(point, -2, 37, 44, 2, 40, 47, pal.wetBlackNose);
-    point(-1, 40, 47, pal.noseShine(-1, 40, 47));
-    point(0, 40, 47, pal.noseShine(0, 40, 47));
+    // Signature prominent glossy wet black truffle-sniffer nose embedded solidly into muzzle tip
+    box(point, -2, 36, 43, 2, 39, 46, pal.wetBlackNose);
+    point(-1, 39, 46, pal.noseShine(-1, 39, 46));
+    point(0, 39, 46, pal.noseShine(0, 39, 46));
   });
 
   // 5. Soft Curly Drooping Hound Ears (ear_L, ear_R)
@@ -349,10 +368,9 @@ export function buildVisual(ctx = {}) {
     });
   }
 
-  // 6. Articulated Jaw (OralSculpt lower jaw + cream bearded chin curls)
-  part('jaw', 'head', jawHinge, [-6, 32, 32], [6, 39, 45], ({ point, loft }) => {
-    mouth.lower(loft);
-    box(point, -2, 33, 34, 2, 34, 42, pal.creamCurl);
+  // 6. Articulated Jaw (OralSculpt lower jaw lofted solidly onto profile)
+  part('jaw', 'head', jawHinge, [-6, 32, 32], [6, 39, 45], ({ loft }) => {
+    loft(profile, 33, 44, shadeLowerJaw);
   });
 
   // 7. Fluffy Cheerful 3-Segment Wagging Tail (tail_0 -> tail_1 -> tail_2)

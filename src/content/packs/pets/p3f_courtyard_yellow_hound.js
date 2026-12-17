@@ -37,7 +37,7 @@ export const VOXEL_SIZE = 0.0112;
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
   idle: 'graze',
-  strideHz: 2.02,
+  strideHz: 1.65,
   breathHz: 0.45,
   breath: 0.008,
   sway: 0.052,
@@ -70,7 +70,7 @@ const UP_VEC = Object.freeze([0, 1, 0]);
 const FWD_VEC = Object.freeze([0, 0, 1]);
 
 // Paw pivot sits at y = 4 voxels (0.0448m); cream paws rest flush at y = 0.
-// Head pivot sits at [0, 51, 32]; dark nose tip sits at [0, 40, 56] -> local [0, -11, 24] vox.
+// Head pivot sits at [0, 51, 32]; dark nose tip sits at [0, 48, 49] -> local [0, -3, 17] vox.
 export const motionFit = Object.freeze({
   version: 1,
   preset: 'plantigrade',
@@ -108,7 +108,7 @@ export const motionFit = Object.freeze({
     Object.freeze({
       id: 'muzzle',
       bone: 'head',
-      at: Object.freeze([0, -11 * VOXEL_SIZE, 24 * VOXEL_SIZE]),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 17 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -178,18 +178,16 @@ const neckProfile = axialProfile([
   [33, 50.8, 5.0, 5.4],
 ]);
 
-// Loyal village hound skull tapering cleanly to dark-shaded muzzle and glossy black nose.
+// Loyal village hound skull with natural sturdy medium-length muzzle & black nose at [0, 48, 49].
 const headProfile = axialProfile([
-  [26, 51.6, 4.4, 4.6],
-  [30, 52.4, 5.6, 5.8],
-  [34, 52.0, 6.2, 6.4],
-  [38, 50.2, 5.8, 6.0],
-  [42, 48.0, 5.0, 5.4],
-  [46, 45.8, 4.4, 4.8],
-  [50, 43.6, 3.8, 4.2],
-  [53, 41.8, 3.2, 3.4],
-  [56, 40.4, 2.6, 2.6],
-  [58, 39.6, 1.8, 2.0],
+  [26, 51.8, 5.2, 5.2],
+  [30, 53.0, 6.8, 6.8],
+  [34, 52.8, 7.2, 6.8],
+  [38, 51.0, 6.2, 5.6],
+  [41, 49.4, 4.8, 4.4],
+  [44, 48.6, 4.2, 3.8],
+  [47, 48.2, 3.4, 3.2],
+  [49, 48.0, 2.2, 2.2],
 ]);
 
 // Lively sickle-curled yellow hound tail curving briskly upward over the rump.
@@ -226,13 +224,13 @@ function shadeNeck(x, y, z, v, u) {
 
 function shadeHead(x, y, z, v, u) {
   // Glossy black canine nose pad at snout tip
-  if (z >= 55 && v > -0.25) return PALETTE.noseBlack;
+  if (z >= 47 && Math.abs(x) <= 2 && v > -0.20) return PALETTE.noseBlack;
   // Subtle dark-umber muzzle shading forward of the eyes
-  if (z >= 47 && v > -0.15) {
+  if (z >= 41 && v > -0.15) {
     return furHash(x, y, z) > 0.65 ? PALETTE.ochreSpine : PALETTE.muzzleDark;
   }
   // Soft cream cheeks and chin under the muzzle
-  if (v < -0.22 || (z >= 36 && z <= 46 && v < 0.05 && Math.abs(u) > 0.40)) {
+  if (v < -0.26 || (z >= 32 && z <= 40 && v < 0.05 && Math.abs(u) > 0.42)) {
     return furHash(x, y, z) > 0.55 ? PALETTE.creamBelly : PALETTE.creamSoft;
   }
   // Warm tan-gold brow & crown
@@ -273,14 +271,27 @@ function sculptHoundPaw(draw, cx, cz) {
 
 export function buildVisual(ctx = {}) {
   const mouth = oralSculpt(headProfile, {
-    hinge: [0, 48, 36],
-    lip: (z) => Math.round(48.0 - Math.max(0, z - 36) * 0.42),
-    tip: 56,
+    hinge: [0, 47, 36],
+    lip: (z) => Math.round(47.2 - Math.max(0, z - 36) * 0.08),
+    tip: 48,
     skin: shadeHead,
     gum: PALETTE.gum,
     palate: PALETTE.palate,
     tongue: PALETTE.tongue,
   });
+  const isOralInner = (c) => c === PALETTE.gum || c === PALETTE.palate || c === PALETTE.tongue || c === mouth.meta.throat;
+  const shadeUpperHead = (x, y, z, v, u, depth) => {
+    const c = mouth.upper(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c) && (Math.abs(u) > 0.38 || z >= 45 || z <= 41)) return shadeHead(x, y, z, v, u);
+    return c;
+  };
+  const shadeLowerJaw = (x, y, z, v, u, depth) => {
+    const c = mouth.lower(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c) && (Math.abs(u) > 0.38 || z >= 45 || z <= 41)) return shadeHead(x, y, z, v, u);
+    return c;
+  };
 
   const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
     oral: mouth.meta,
@@ -373,55 +384,61 @@ export function buildVisual(ctx = {}) {
     neck1Plug.draw(draw.loft, PALETTE.ochreMain);
   });
 
-  // 6. Head: cheek housing before loft (OralSculpt zero-leak rule), dark muzzle, warm brown eyes
+  // 6. Head: sturdy hound skull, dark-shaded muzzle, warm brown eyes, tucked oral cavity
   const headPlug = loftSocketPlug(headProfile, 32, -1, 0.42, 2);
-  part('head', 'neck_1', [0, 51, 32], [-9, 36, 25], [9, 60, 60], (draw) => {
-    // Cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
-    draw.rod([[-5.4, 48.5, 34.0, 4.0], [5.4, 48.5, 34.0, 4.0]], PALETTE.ochreMain);
+  part('head', 'neck_1', [0, 51, 32], [-10, 43, 24], [10, 62, 51], (draw) => {
+    // Cheek/jowl housing rod BEFORE headPlug & draw.loft
+    draw.rod([[-5.6, 48.8, 34.0, 4.2], [5.6, 48.8, 34.0, 4.2]], PALETTE.ochreMain);
     headPlug.draw(draw.loft, PALETTE.ochreMain);
-    draw.loft(headProfile, 28, 58, mouth.upper);
+    draw.loft(headProfile, 26, 49, shadeUpperHead);
 
     // Loyal warm dark-brown eyes with bright catchlight
     for (const s of [-1, 1]) {
-      draw.point(s * 6, 51, 38, PALETTE.eyeBrown);
-      draw.point(s * 6, 51, 39, PALETTE.eyeDark);
-      draw.point(s * 6, 52, 38, PALETTE.sclera);
-      draw.point(s * 6, 52, 39, PALETTE.eyeBrown);
+      draw.point(s * 6, 52, 36, PALETTE.eyeBrown);
+      draw.point(s * 6, 52, 37, PALETTE.eyeDark);
+      draw.point(s * 6, 53, 36, PALETTE.sclera);
+      draw.point(s * 6, 53, 37, PALETTE.eyeBrown);
+      draw.point(s * 5, 52, 38, PALETTE.eyeDark);
+    }
+    // Glossy black canine nose pad
+    for (let dx = -1; dx <= 1; dx++) {
+      draw.point(dx, 48, 49, PALETTE.noseBlack);
+      draw.point(dx, 49, 48, PALETTE.noseBlack);
     }
   });
 
   // 7. Articulated Lower Jaw (`jaw`, OralSculpt)
-  part('jaw', 'head', [0, 48, 36], [-7, 35, 32], [7, 51, 57], (draw) => {
-    draw.loft(headProfile, 35, 57, mouth.lower);
+  part('jaw', 'head', [0, 47, 36], [-7, 43, 34], [7, 50, 49], (draw) => {
+    draw.loft(headProfile, 36, 48, shadeLowerJaw);
   });
 
   // 8 & 9. Alert Semi-Folded Watch-Hound Ears (`ear_L`, `ear_R`)
   for (const [earName, s] of [['ear_L', -1], ['ear_R', 1]]) {
     const xLo = s < 0 ? -12 : 2;
     const xHi = s < 0 ? -2 : 12;
-    part(earName, 'head', [s * 5, 55, 32], [xLo, 51, 28], [xHi, 65, 39], (draw) => {
+    part(earName, 'head', [s * 5, 56, 32], [xLo, 52, 28], [xHi, 66, 39], (draw) => {
       // Alert rising ear base
       draw.rod(
         [
-          [s * 4.4, 54.6, 32.0, 2.0],
-          [s * 6.4, 58.6, 32.0, 1.9],
-          [s * 7.8, 61.8, 32.8, 1.6],
+          [s * 4.6, 55.6, 32.0, 2.0],
+          [s * 6.4, 59.6, 32.0, 1.9],
+          [s * 7.8, 62.8, 32.8, 1.6],
         ],
         PALETTE.ochreDeep,
       );
       // Semi-folded expressive forward tip
       draw.rod(
         [
-          [s * 7.8, 61.8, 32.8, 1.5],
-          [s * 9.0, 61.0, 35.2, 1.3],
-          [s * 9.5, 58.8, 37.2, 0.95],
+          [s * 7.8, 62.8, 32.8, 1.5],
+          [s * 9.0, 62.0, 35.2, 1.3],
+          [s * 9.5, 59.8, 37.2, 0.95],
         ],
         PALETTE.ochreSpine,
       );
       draw.rod(
         [
-          [s * 5.8, 57.4, 33.2, 1.0],
-          [s * 7.0, 60.0, 33.6, 0.9],
+          [s * 5.8, 58.4, 33.2, 1.0],
+          [s * 7.0, 61.0, 33.6, 0.9],
         ],
         PALETTE.earInner,
       );

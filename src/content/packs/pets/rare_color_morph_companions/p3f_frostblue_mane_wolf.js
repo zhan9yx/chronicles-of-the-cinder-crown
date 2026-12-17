@@ -218,7 +218,7 @@ export function buildVisual(ctx = {}) {
   const jawHinge = [0, 51, 39];
   const mouth = oralSculpt(profile, {
     hinge: jawHinge,
-    lip: z => 52.8 - (z - 39) * 0.06,
+    lip: z => 51.6 - (z - 39) * 0.10,
     tip: 53,
     baleen: false,
     skin: wolfCoat,
@@ -226,6 +226,19 @@ export function buildVisual(ctx = {}) {
     palate: pal.oralPalateHex,
     tongue: pal.oralTongueHex,
   });
+  const isOralInner = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
+  const shadeUpperHead = (x, y, z, v, u, depth) => {
+    const c = mouth.upper(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c) && (Math.abs(u) > 0.54 || z >= 51 || z <= 44)) return wolfCoat(x, y, z, v);
+    return c;
+  };
+  const shadeLowerJaw = (x, y, z, v, u, depth) => {
+    const c = mouth.lower(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c) && (Math.abs(u) > 0.54 || z >= 51 || z <= 44)) return pal.silverWhite(x, y, z);
+    return c;
+  };
 
   const limits = makeLimits();
   const motionFit = makeMotionFit();
@@ -263,33 +276,43 @@ export function buildVisual(ctx = {}) {
     torsoBackPlug.draw(loft, pal.iceSilver);
     torsoFrontPlug.draw(loft, pal.frostBlue);
 
-    // Boreal fur-trimmed riding saddle with silver buckles (z = -11..8)
+    // Boreal fur-trimmed riding saddle wrapped snugly to torso contour (z = -11..8)
     for (let z = -11; z <= 8; z++) {
       const isTrim = z === -11 || z === 8;
-      for (let x = -10; x <= 10; x++) {
-        const yTop = Math.round(52.0 - (x * x) * 0.05);
+      const [cy, rx, ry] = profile(z);
+      const xLim = Math.floor(rx);
+      for (let x = -xLim; x <= xLim; x++) {
+        const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+        const yTop = Math.round(cy + dy);
         const col = isTrim ? pal.saddleFurTrim : pal.saddleLeather;
         point(x, yTop, z, col(x, yTop, z));
         point(x, yTop + 1, z, col(x, yTop + 1, z));
       }
+      const xSide = Math.round(rx);
       for (const s of [-1, 1]) {
         for (let y = 39; y <= 46; y++) {
           const col = (y === 39 || isTrim) ? pal.saddleFurTrim : pal.saddleLeather;
-          point(s * 10, y, z, col(s * 10, y, z));
+          point(s * xSide, y, z, col(s * xSide, y, z));
         }
       }
     }
     // Raised leather cantle & pommel with silver trim
-    box(point, -7, 52, -10, 7, 54, -8, pal.saddleLeather);
+    box(point, -7, 51, -10, 7, 53, -8, pal.saddleLeather);
     box(point, -6, 52, 6, 6, 54, 8, pal.saddleLeather);
     box(point, -2, 53, 7, 2, 55, 8, pal.silverBuckle);
-    // Saddle girth strap + side silver buckles
-    for (let x = -11; x <= 11; x++) {
-      point(x, 31, 0, pal.saddleLeather(x, 31, 0));
-      point(x, 31, 1, pal.saddleLeather(x, 31, 1));
+    // Saddle girth strap wrapped smoothly around belly ellipse (zero protruding horizontal peg)
+    for (const z of [0, 1]) {
+      const [cy, rx, ry] = profile(z);
+      for (let x = -Math.floor(rx); x <= Math.floor(rx); x++) {
+        const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+        const yBot = Math.round(cy - dy);
+        point(x, yBot, z, pal.saddleLeather(x, yBot, z));
+      }
     }
+    const [, rxMid] = profile(0);
     for (const s of [-1, 1]) {
-      box(point, s * 11, 41, -1, s * 11, 44, 2, pal.silverBuckle);
+      const xb = s * Math.round(rxMid);
+      box(point, xb, 41, -1, xb, 44, 2, pal.silverBuckle);
     }
 
     // Thick bristling frostblue-to-silver shoulder mane ruff
@@ -321,17 +344,20 @@ export function buildVisual(ctx = {}) {
   // 4. Head (noble boreal wolf skull, icy crystal-blue eyes, frost-white cheek ruffs, black wolf nose)
   const headPlug = loftSocketPlug(profile, 35, -1, 0.22, 2);
   part('head', 'neck', [0, 55, 35], [-11, 45, headPlug.from - 2], [11, 65, 56], ({ point, rod, loft }) => {
+    // Cheek housing rod before headPlug & loft so jaw hinge stays sealed
+    rod([[-5.6, 52.5, 39.0, 4.0], [5.6, 52.5, 39.0, 4.0]], pal.iceSilver);
     headPlug.draw(loft, pal.iceSilver);
-    mouth.upper(loft);
+    loft(profile, 35, 53, shadeUpperHead);
     for (const s of [-1, 1]) {
-      // Sharp ice-crystal blue wolf eyes
-      box(point, s * 4, 56, 44, s * 5, 57, 46, pal.iceCrystalEye);
-      point(s * 5, 56, 45, pal.eyePupil(s * 5, 56, 45));
+      // Sharp ice-crystal blue wolf eyes flush on skull sides
+      box(point, s * 5, 55, 43, s * 5, 56, 45, pal.iceCrystalEye);
+      point(s * 6, 55, 43, pal.iceCrystalEye(s * 6, 55, 43));
+      point(s * 5, 56, 44, pal.eyePupil(s * 5, 56, 44));
       // Swept silver-white cheek fur ruffs
       rod([[s * 6.0, 53.5, 39.5, 2.2], [s * 8.6, 52.0, 36.5, 1.8]], pal.silverWhite);
     }
-    // Glossy black wolf nose
-    box(point, -2, 52, 53, 2, 54, 55, pal.noseBlack);
+    // Glossy black wolf nose embedded solidly into snout tip
+    box(point, -2, 51, 52, 2, 53, 54, pal.noseBlack);
   });
 
   // 5. Pointed Alert Boreal Wolf Ears (ear_L, ear_R)
@@ -343,10 +369,9 @@ export function buildVisual(ctx = {}) {
     });
   }
 
-  // 6. Articulated Wolf Jaw (OralSculpt sharp fangs + tongue + silver chin)
-  part('jaw', 'head', jawHinge, [-6, 46, 38], [6, 54, 54], ({ point, loft }) => {
-    mouth.lower(loft);
-    box(point, -2, 48, 40, 2, 49, 51, pal.silverWhite);
+  // 6. Articulated Wolf Jaw (OralSculpt lower jaw lofted solidly onto profile)
+  part('jaw', 'head', jawHinge, [-6, 46, 38], [6, 54, 54], ({ loft }) => {
+    loft(profile, 39, 53, shadeLowerJaw);
   });
 
   // 7. Big Fluffy 3-Segment Frostblue-Tipped Brush Tail (tail_0 -> tail_1 -> tail_2)

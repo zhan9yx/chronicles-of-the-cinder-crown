@@ -39,7 +39,7 @@ export const VOXEL_SIZE = 0.01;
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
   idle: 'prowl',
-  strideHz: 1.85,
+  strideHz: 1.60,
   breathHz: 0.42,
   breath: 0.01,
   sway: 0.082,
@@ -71,7 +71,7 @@ const UP_VEC = Object.freeze([0, 1, 0]);
 const FWD_VEC = Object.freeze([0, 0, 1]);
 
 // Webbed paw pivot sits at y = 4 voxels (0.04m); sole & webbed toes rest strictly flush at y = 0.
-// Head pivot sits at [0, 23, 30]; whiskered snout tip sits at [0, 13, 54] -> local [0, -10, 24] vox.
+// Head pivot sits at [0, 23, 30]; blunt whiskered snout tip sits at [0, 22, 44] -> local [0, -1, 14] vox.
 export const motionFit = Object.freeze({
   version: 1,
   preset: 'plantigrade',
@@ -109,7 +109,7 @@ export const motionFit = Object.freeze({
     Object.freeze({
       id: 'muzzle',
       bone: 'head',
-      at: Object.freeze([0, -10 * VOXEL_SIZE, 24 * VOXEL_SIZE]),
+      at: Object.freeze([0, -1 * VOXEL_SIZE, 14 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -189,19 +189,19 @@ function shadeOtterCoat(x, y, z, ny = 0, nx = 0) {
 
 function shadeOtterHead(x, y, z, ny = 0, nx = 0) {
   const n = hash3(x, y, z);
-  // Dark waterproof leather nose pad at snout tip (z >= 52)
-  if (z >= 52 && Math.abs(x) <= 2 && ny > -0.25) {
+  // Dark waterproof leather nose pad at blunt snout tip (z >= 42)
+  if (z >= 42 && Math.abs(x) <= 2 && ny > -0.18) {
     return PAL.noseDark;
   }
   // Soft pale silver-grey cheek & muzzle whiskering pads
-  if (z >= 41 && ny < 0.08 && Math.abs(nx) > 0.3) {
+  if (z >= 36 && ny < 0.14 && Math.abs(nx) > 0.25) {
     return n > 0.4 ? PAL.throatPale : PAL.throatSilver;
   }
   if (ny < -0.35) {
     return PAL.throatPale;
   }
   // Tiny forehead silver-drop flecks
-  if (ny > 0.5 && z >= 30 && z <= 43) {
+  if (ny > 0.5 && z >= 26 && z <= 35) {
     const sh = hash3(Math.floor(x / 2) * 11, Math.floor(y / 2) * 5, Math.floor(z / 2) * 13);
     if (sh > 0.89) return PAL.silverSpot;
   }
@@ -245,19 +245,16 @@ const NECK_PROFILE = axialProfile([
   [34, 22.8, 5.4, 5.4],
 ]);
 
-// Rounded streamlined otter head with proven zero-defect oral cavity proportions (z = 20..56)
+// Broad, gently flattened rounded otter head with compact blunt whiskered muzzle (z = 22..44)
 const HEAD_PROFILE = axialProfile([
-  [20, 25.2, 5.4, 5.4],
-  [24, 25.2, 5.4, 5.4],
-  [28, 25.8, 6.8, 7.0],
-  [32, 24.8, 7.6, 7.8],
-  [36, 22.8, 7.2, 7.4],
-  [40, 20.4, 6.4, 6.6],
-  [44, 18.0, 5.8, 5.8],
-  [48, 15.8, 5.2, 5.0],
-  [51, 14.0, 4.6, 4.2],
-  [54, 12.6, 3.8, 3.2],
-  [56, 11.8, 2.6, 2.2],
+  [22, 23.4, 5.8, 5.4],
+  [26, 24.4, 7.2, 6.2],
+  [30, 24.6, 8.0, 6.4],
+  [34, 24.2, 7.6, 5.8],
+  [38, 23.2, 6.2, 4.8],
+  [41, 22.4, 4.8, 3.8],
+  [43, 22.0, 3.4, 2.8],
+  [44, 21.8, 2.2, 2.0],
 ]);
 
 // Thick muscular conical swimming rudder tail, slightly flattened toward the tip (z = -62..-16)
@@ -301,17 +298,30 @@ function buildOtterRig(id = ASSET_ID, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const rigCtx = { ...ctx, lodLevel };
 
-  // Articulated otter oral cavity with neat carnivore teeth & pink tongue via oralSculpt
-  const hinge = [0, 21, 34];
+  // Articulated compact otter oral cavity tucked cleanly inside the blunt muzzle
+  const hinge = [0, 21, 33];
   const mouth = oralSculpt(HEAD_PROFILE, {
     hinge,
-    lip: (z) => Math.round(21.0 - Math.max(0, z - 34) * 0.42),
-    tip: 54,
+    lip: () => 21.0,
+    tip: 43,
     skin: shadeOtterHead,
     gum: PAL.gum,
     palate: PAL.palate,
     tongue: PAL.tongue,
   });
+  const isOralInner = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
+  const shadeUpperHead = (x, y, z, v, u, depth) => {
+    const c = mouth.upper(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c) && (Math.abs(u) > 0.48 || z >= 41 || z <= 38)) return shadeOtterHead(x, y, z, v, u);
+    return c;
+  };
+  const shadeLowerJaw = (x, y, z, v, u, depth) => {
+    const c = mouth.lower(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c) && (Math.abs(u) > 0.48 || z >= 41 || z <= 38)) return PAL.throatPale;
+    return c;
+  };
 
   const torsoPlug = loftSocketPlug(TRUNK_PROFILE, -2, -1, 0.28, 3);
   const neck0Plug = loftSocketPlug(NECK_PROFILE, 16, -1, 0.36, 3);
@@ -378,37 +388,40 @@ function buildOtterRig(id = ASSET_ID, ctx = {}) {
     draw.loft(NECK_PROFILE, 24, 32, shadeOtterCoat);
   });
 
-  // 5. HEAD (rounded otter skull, dark glossy eyes, blunt whiskered muzzle, oralSculpt upper jaw)
-  part('head', 'neck_1', [0, 23, 30], [-12, 9, headPlug.from - 1], [12, 35, 58], (draw) => {
-    // Transverse cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
-    draw.rod([[-6.6, 21.5, 32.0, 4.4], [6.6, 21.5, 32.0, 4.4]], () => PAL.furDark);
+  // 5. HEAD (broad rounded otter skull, dark glossy eyes, blunt whiskered muzzle, tucked oral cavity)
+  part('head', 'neck_1', [0, 23, 30], [-11, 16, headPlug.from - 1], [11, 34, 46], (draw) => {
+    // Transverse cheek/jowl housing rod BEFORE headPlug & draw.loft
+    draw.rod([[-6.2, 22.4, 31.5, 4.0], [6.2, 22.4, 31.5, 4.0]], () => PAL.furDark);
     headPlug.draw(draw.loft, () => PAL.furDeep);
-    draw.loft(HEAD_PROFILE, 26, 56, mouth.upper);
+    draw.loft(HEAD_PROFILE, 24, 44, shadeUpperHead);
 
-    // Bright dark river-otter eyes with crisp white glint + silver-white whisker bristles on outer cheeks
+    // Bright dark river-otter eyes with crisp white glint + compact silver-white whisker tufts
     for (const s of [-1, 1]) {
-      draw.point(s * 7, 24, 37, PAL.eyeAmber);
-      draw.point(s * 7, 24, 38, PAL.eyeDark);
-      draw.point(s * 7, 25, 37, PAL.eyeDark);
-      draw.point(s * 7, 25, 38, PAL.eyeGlint);
+      draw.point(s * 7, 25, 34, PAL.eyeAmber);
+      draw.point(s * 7, 25, 35, PAL.eyeDark);
+      draw.point(s * 7, 26, 34, PAL.eyeDark);
+      draw.point(s * 6, 26, 36, PAL.eyeGlint);
+      draw.point(s * 6, 25, 36, PAL.eyeDark);
 
-      // Swept-out silver-white sensory whiskers clear of the oral ray corridor (|x| >= 5)
-      for (let i = 0; i < 4; i++) {
-        draw.point(s * (5 + i), 16, 47 - Math.floor(i / 2), PAL.whiskerWhite);
-        draw.point(s * (5 + i), 15, 49 - Math.floor(i / 2), PAL.whiskerWhite);
-        if (i < 3) {
-          draw.point(s * (5 + i), 17, 45, PAL.whiskerWhite);
-        }
-      }
+      // Compact silver-white whisker tufts attached cleanly to the blunt cheek pads
+      draw.point(s * 5, 22, 40, PAL.whiskerWhite);
+      draw.point(s * 6, 22, 40, PAL.whiskerWhite);
+      draw.point(s * 6, 21, 39, PAL.whiskerWhite);
+      draw.point(s * 7, 21, 39, PAL.whiskerWhite);
+    }
+    // Rounded dark leather nose pad at blunt tip
+    for (let dx = -1; dx <= 1; dx++) {
+      draw.point(dx, 22, 44, PAL.noseDark);
+      draw.point(dx, 23, 43, PAL.noseDark);
     }
   });
 
-  // 6. JAW (articulated lower jaw with neat teeth & pink tongue via oralSculpt)
-  part('jaw', 'head', hinge, [-9, 8, 30], [9, 25, 55], (draw) => {
-    draw.loft(HEAD_PROFILE, 33, 55, mouth.lower);
+  // 6. JAW (articulated compact lower jaw with neatly tucked teeth)
+  part('jaw', 'head', hinge, [-8, 16, 31], [8, 24, 44], (draw) => {
+    draw.loft(HEAD_PROFILE, 33, 43, shadeLowerJaw);
     for (const s of [-1, 1]) {
-      for (const zf of [42, 46, 50]) {
-        draw.point(s * 3, 15, zf, PAL.toothIvory);
+      for (const zf of [38, 40]) {
+        draw.point(s * 2, 20, zf, PAL.toothIvory);
       }
     }
   });
@@ -417,14 +430,14 @@ function buildOtterRig(id = ASSET_ID, ctx = {}) {
   for (const [tag, s] of [['L', -1], ['R', 1]]) {
     const x0 = s < 0 ? -11 : 4;
     const x1 = s < 0 ? -4 : 11;
-    part(`ear_${tag}`, 'head', [s * 6, 28, 31], [x0, 26, 27], [x1, 34, 35], (draw) => {
+    part(`ear_${tag}`, 'head', [s * 6.5, 28, 29], [x0, 26, 25], [x1, 34, 33], (draw) => {
       draw.rod(
         [
-          [s * 6.0, 28.5, 31.0, 2.2],
-          [s * 7.6, 30.2, 30.2, 2.0],
-          [s * 8.2, 31.2, 29.8, 1.4],
+          [s * 6.2, 28.0, 29.0, 2.2],
+          [s * 7.6, 29.6, 28.4, 2.0],
+          [s * 8.2, 30.6, 28.0, 1.4],
         ],
-        (x, y, z) => (z >= 31 && Math.abs(x) >= 6.5 ? PAL.earInner : PAL.furDark),
+        (x, y, z) => (z >= 29 && Math.abs(x) >= 6.5 ? PAL.earInner : PAL.furDark),
       );
     });
   }

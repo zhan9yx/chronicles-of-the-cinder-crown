@@ -46,7 +46,7 @@ export const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
   idle: 'coil',
   tailLag: 0.92,
-  strideHz: 2.1,
+  strideHz: 1.58,
   sway: 0.18,
   bob: 0.018,
   jawOpen: 0.38,
@@ -217,6 +217,20 @@ function buildSquidRig(id = ASSET_ID, ctx = {}) {
     tongue: PAL.tongue,
   });
 
+  const isOralInner = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
+  const shadeUpperHead = (x, y, z, v, u, depth) => {
+    const c = mouth.upper(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c) && (c !== mouth.meta.throat || Math.abs(u) > 0.30 || z >= 40)) return squidShade(x, y, z, v, u);
+    return c;
+  };
+  const shadeLowerJaw = (x, y, z, v, u, depth) => {
+    const c = mouth.lower(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c) && (c !== mouth.meta.throat || Math.abs(u) > 0.30 || z >= 40)) return squidShade(x, y, z, v, u);
+    return c;
+  };
+
   const plugHead = loftSocketPlug(profile, 16, -1, 0.42, 3);
   const plugS1 = loftSocketPlug(profile, 2, 1, 0.44, 3);
   const plugS2 = loftSocketPlug(profile, -14, 1, 0.48, 3);
@@ -253,7 +267,7 @@ function buildSquidRig(id = ASSET_ID, ctx = {}) {
       );
     }
     plugHead.draw(draw.loft, () => PAL.mantleDeep);
-    draw.loft(profile, 16, 46, mouth.upper);
+    draw.loft(profile, 16, 46, shadeUpperHead);
 
     // Large glossy deep-ink compound eyes with golden-amber iris rim and crisp catchlight
     for (const s of [-1, 1]) {
@@ -280,8 +294,8 @@ function buildSquidRig(id = ASSET_ID, ctx = {}) {
 
   // 3. JAW (articulated lower chitinous beak with oralSculpt cavity)
   part('jaw', 'head', hinge, [-5, 0, hinge[2] - 2], [5, 11, 47], (draw) => {
-    draw.loft(profile, hinge[2], 45, mouth.lower);
-    draw.point(0, 4, 45, PAL.beakDark);
+    draw.loft(profile, hinge[2], 45, shadeLowerJaw);
+    draw.point(0, 5, 44, PAL.beakDark);
   });
 
   // 4-5. PAIR OF LONG SLENDER HUNTING TENTACLES (`fin_L`, `fin_R`) with glowing cyan clubs
@@ -289,14 +303,14 @@ function buildSquidRig(id = ASSET_ID, ctx = {}) {
     const x0 = s < 0 ? -15 : 1;
     const x1 = s < 0 ? -1 : 15;
     part(`fin_${tag}`, 'head', [s * 4, 7, 38], [x0, 2, 36], [x1, 13, 68], (draw) => {
-      // Main sinuous hunting tentacle shaft with spatulate glowing club tip
+      // Main sinuous hunting tentacle shaft with spatulate glowing club tip (robust radii for LOD1 continuity)
       draw.rod(
         [
-          [s * 4.0, 7.0, 38, 1.7],
-          [s * 6.5, 6.6, 46, 1.3],
-          [s * 8.5, 7.4, 54, 1.15],
-          [s * 10.2, 8.2, 61, 1.85],
-          [s * 9.0, 8.0, 66, 1.1],
+          [s * 4.0, 7.0, 38, 1.9],
+          [s * 6.5, 6.8, 46, 1.55],
+          [s * 8.5, 7.4, 54, 1.45],
+          [s * 10.2, 8.2, 61, 1.95],
+          [s * 9.0, 8.0, 66, 1.35],
         ],
         (x, y, z) => {
           if (z >= 58) return (z + Math.abs(x)) % 2 === 0 ? PAL.glowHalo : PAL.glowCore;
@@ -307,9 +321,9 @@ function buildSquidRig(id = ASSET_ID, ctx = {}) {
       // Secondary companion lateral arm alongside the hunting tentacle
       draw.rod(
         [
-          [s * 4.2, 9.0, 38, 1.4],
-          [s * 6.2, 9.8, 45, 1.15],
-          [s * 7.2, 10.4, 53, 0.9],
+          [s * 4.2, 9.0, 38, 1.65],
+          [s * 6.2, 9.8, 45, 1.45],
+          [s * 7.2, 10.4, 53, 1.25],
         ],
         (x, y, z) => (z >= 49 ? PAL.glowCore : z % 3 === 0 ? PAL.glowBright : PAL.armBlue),
       );
@@ -318,24 +332,24 @@ function buildSquidRig(id = ASSET_ID, ctx = {}) {
 
   // 6-7. UPPER & LOWER GRASPING TENTACLE CLUSTERS (`pelvic_fin_L`, `pelvic_fin_R`)
   for (const [tag, s] of [['L', -1], ['R', 1]]) {
-    const x0 = s < 0 ? -10 : 0;
-    const x1 = s < 0 ? 0 : 10;
+    const x0 = s < 0 ? -11 : 0;
+    const x1 = s < 0 ? 0 : 11;
     part(`pelvic_fin_${tag}`, 'head', [s * 3, 5, 39], [x0, 1, 37], [x1, 11, 58], (draw) => {
-      // Inner ventral-lateral grasping arm
+      // Inner ventral-lateral grasping arm (thickened to stay continuous at LOD1 with zero stray shadow specks)
       draw.rod(
         [
-          [s * 2.8, 4.8, 39, 1.5],
-          [s * 4.4, 4.0, 46, 1.15],
-          [s * 5.2, 3.2, 54, 0.85],
+          [s * 2.8, 5.2, 39, 1.8],
+          [s * 4.4, 4.6, 46, 1.5],
+          [s * 5.2, 4.0, 54, 1.25],
         ],
-        (x, y, z) => (z >= 50 ? PAL.glowHalo : y <= 3 ? PAL.suckerPale : PAL.armIce),
+        (x, y, z) => (z >= 50 ? PAL.glowHalo : y <= 4 ? PAL.suckerPale : PAL.armIce),
       );
       // Mid-outer curved grasping arm with cyan photophore dots
       draw.rod(
         [
-          [s * 3.6, 6.2, 39, 1.4],
-          [s * 6.0, 5.4, 46, 1.1],
-          [s * 7.6, 4.8, 53, 0.8],
+          [s * 3.6, 6.4, 39, 1.7],
+          [s * 6.0, 5.8, 46, 1.45],
+          [s * 7.6, 5.2, 53, 1.25],
         ],
         (x, y, z) => (z % 3 === 0 ? PAL.glowCore : PAL.armBlue),
       );
