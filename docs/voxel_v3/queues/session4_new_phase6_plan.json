@@ -1,0 +1,305 @@
+{
+  "session": "S4N_PHASE6",
+  "waves": [
+    {
+      "id": "P6A01",
+      "entries": [
+        {
+          "id": "c6_enc_abandoned_watchtower",
+          "owner": "neon01",
+          "packId": "pack_c6_random_encounters_and_copy_audit"
+        },
+        {
+          "id": "c6_enc_spilled_ale_barrels",
+          "owner": "neon02",
+          "packId": "pack_c6_random_encounters_and_copy_audit"
+        },
+        {
+          "id": "c9_clu_twin_shadow_sundial",
+          "owner": "neon03",
+          "packId": "pack_c9_rare_encounter_clue_sites"
+        },
+        {
+          "id": "c9_clu_violet_fume_rock_seam",
+          "owner": "neon04",
+          "packId": "pack_c9_rare_encounter_clue_sites"
+        }
+      ]
+    },
+    {
+      "id": "P6A02",
+      "entries": [
+        {
+          "id": "c9_clu_arrow_riddled_signpost",
+          "owner": "neon01",
+          "packId": "pack_c9_rare_encounter_clue_sites"
+        },
+        {
+          "id": "c9_clu_salt_crusted_totem_pile",
+          "owner": "neon02",
+          "packId": "pack_c9_rare_encounter_clue_sites"
+        },
+        {
+          "id": "c9_clu_crystallized_cliff_hive",
+          "owner": "neon03",
+          "packId": "pack_c9_rare_encounter_clue_sites"
+        },
+        {
+          "id": "c9_clu_steaming_unhatched_egg",
+          "owner": "neon04",
+          "packId": "pack_c9_rare_encounter_clue_sites"
+        }
+      ]
+    },
+    {
+      "id": "P6A03",
+      "entries": [
+        {
+          "id": "c9_clu_star_engraved_stone_dial",
+          "owner": "neon01",
+          "packId": "pack_c9_rare_encounter_clue_sites"
+        },
+        {
+          "id": "c9_clu_unrusted_stone_blade",
+          "owner": "neon02",
+          "packId": "pack_c9_rare_encounter_clue_sites"
+        },
+        {
+          "id": "c9_clu_dry_riverbed_trapdoor",
+          "owner": "neon03",
+          "packId": "pack_c9_rare_encounter_clue_sites"
+        },
+        {
+          "id": "c9_clu_letter_tube_old_post",
+          "owner": "neon04",
+          "packId": "pack_c9_rare_encounter_clue_sites"
+        }
+      ]
+    },
+    {
+      "id": "P6A04",
+      "entries": [
+        {
+          "id": "c11_veh_single_axle_mail_gig",
+          "owner": "neon01",
+          "packId": "pack_c11_carriages_ships_and_airships"
+        },
+        {
+          "id": "c11_trp_expedition_two_wheel_cart",
+          "owner": "neon02",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        },
+        {
+          "id": "c11_trp_campfire_trivet_march_pot",
+          "owner": "neon03",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        },
+        {
+          "id": "c11_mch_veinsilver_assay_crucible",
+          "owner": "neon04",
+          "packId": "pack_c11_artisan_workshops_and_machines"
+        }
+      ]
+    },
+    {
+      "id": "P6A05",
+      "entries": [
+        {
+          "id": "c11_mch_mint_screw_coining_press",
+          "owner": "neon01",
+          "packId": "pack_c11_artisan_workshops_and_machines"
+        },
+        {
+          "id": "c8_rnch_warm_straw_egg_incubator",
+          "owner": "neon02",
+          "packId": "pack_c8_ranch_livestock_pets_and_coops"
+        },
+        {
+          "id": "c8_rnch_swivel_fleece_shearing_stand",
+          "owner": "neon03",
+          "packId": "pack_c8_ranch_livestock_pets_and_coops"
+        },
+        {
+          "id": "c8_rnch_double_tier_nesting_coop",
+          "owner": "neon04",
+          "packId": "pack_c8_ranch_livestock_pets_and_coops"
+        }
+      ]
+    },
+    {
+      "id": "P6A06",
+      "entries": [
+        {
+          "id": "c8_rnch_dovecote_homing_perch",
+          "owner": "neon01",
+          "packId": "pack_c8_ranch_livestock_pets_and_coops"
+        },
+        {
+          "id": "c8_rnch_multi_box_cedar_apiary",
+          "owner": "neon02",
+          "packId": "pack_c8_ranch_livestock_pets_and_coops"
+        },
+        {
+          "id": "c8_rnch_slatted_wood_hay_manger",
+          "owner": "neon03",
+          "packId": "pack_c8_ranch_livestock_pets_and_coops"
+        },
+        {
+          "id": "c8_fest_autumn_harvest_sheaf_altar",
+          "owner": "neon04",
+          "packId": "pack_c8_seasonal_festivals_and_fairs"
+        }
+      ]
+    },
+    {
+      "id": "P6A07",
+      "entries": [
+        {
+          "id": "c8_fest_winter_ice_glazed_pillar",
+          "owner": "neon01",
+          "packId": "pack_c8_seasonal_festivals_and_fairs"
+        },
+        {
+          "id": "c8_fest_winter_sleigh_gift_mound",
+          "owner": "neon02",
+          "packId": "pack_c8_seasonal_festivals_and_fairs"
+        },
+        {
+          "id": "c8_fest_spring_outing_swing",
+          "owner": "neon03",
+          "packId": "pack_c8_seasonal_festivals_and_fairs"
+        },
+        {
+          "id": "c6_home_mooring_wood_post",
+          "owner": "neon04",
+          "packId": "pack_c6_isekai_slow_life_homestead"
+        }
+      ]
+    },
+    {
+      "id": "P6A08",
+      "entries": [
+        {
+          "id": "c10_frm_fieldside_waterjar_stand",
+          "owner": "neon01",
+          "packId": "pack_c10_farmlands_pastures_and_fences"
+        },
+        {
+          "id": "c3_gh_furn_shipwheel_brass_lantern_chandelier",
+          "owner": "neon02",
+          "packId": "pack_c3_culture_greyharbor_south"
+        },
+        {
+          "id": "c8_chr_charter_signing_desk",
+          "owner": "neon03",
+          "packId": "pack_c8_guild_commissions_and_chronicles"
+        },
+        {
+          "id": "c8_chr_workshop_assay_scale",
+          "owner": "neon04",
+          "packId": "pack_c8_guild_commissions_and_chronicles"
+        }
+      ]
+    },
+    {
+      "id": "P6A09",
+      "entries": [
+        {
+          "id": "c8_chr_solar_almanac_stele",
+          "owner": "neon01",
+          "packId": "pack_c8_guild_commissions_and_chronicles"
+        },
+        {
+          "id": "c8_chr_winery_tasting_placard",
+          "owner": "neon02",
+          "packId": "pack_c8_guild_commissions_and_chronicles"
+        },
+        {
+          "id": "c8_chr_pasture_charter_post",
+          "owner": "neon03",
+          "packId": "pack_c8_guild_commissions_and_chronicles"
+        },
+        {
+          "id": "c8_chr_salt_road_milestone",
+          "owner": "neon04",
+          "packId": "pack_c8_guild_commissions_and_chronicles"
+        }
+      ]
+    },
+    {
+      "id": "P6A10",
+      "entries": [
+        {
+          "id": "c8_chr_grain_price_board",
+          "owner": "neon01",
+          "packId": "pack_c8_guild_commissions_and_chronicles"
+        },
+        {
+          "id": "c8_chr_harbor_customs_counter",
+          "owner": "neon02",
+          "packId": "pack_c8_guild_commissions_and_chronicles"
+        },
+        {
+          "id": "c9_exh_brass_harbor_spyglass",
+          "owner": "neon03",
+          "packId": "pack_c9_hub_social_exhibits_and_life"
+        },
+        {
+          "id": "c5_qf_quest_guild_roofed_bounty_noticeboard",
+          "owner": "neon04",
+          "packId": "pack_c2_quests_factions_contracts"
+        }
+      ]
+    },
+    {
+      "id": "P6A11",
+      "entries": [
+        {
+          "id": "c5_qf_saga_weathered_crossroads_oath_stele",
+          "owner": "neon01",
+          "packId": "pack_c2_quests_factions_contracts"
+        },
+        {
+          "id": "c5_qf_staff_town_lantern_night_watchman",
+          "owner": "neon02",
+          "packId": "pack_c2_quests_factions_contracts"
+        },
+        {
+          "id": "c3_ms_quest_charter_of_wheatwind_valley",
+          "owner": "neon03",
+          "packId": "pack_c3_culture_kingdom_morningstar"
+        },
+        {
+          "id": "c3_ca_quest_deepvein_pressure_valve_crisis",
+          "owner": "neon04",
+          "packId": "pack_c3_culture_commonwealth_copperanvil"
+        }
+      ]
+    },
+    {
+      "id": "P6A12",
+      "entries": [
+        {
+          "id": "c4_ms_saga_oath_of_the_cinder_lists",
+          "owner": "neon01",
+          "packId": "pack_c4_culture_morningstar_harvest_tourney"
+        },
+        {
+          "id": "c4_ca_staff_master_assay_forgesmith",
+          "owner": "neon02",
+          "packId": "pack_c4_culture_copperanvil_deepforge_railworks"
+        },
+        {
+          "id": "c4_it_faction_frostspine_beacon_patrol",
+          "owner": "neon03",
+          "packId": "pack_c4_culture_ironthorn_frostpass_garrison"
+        },
+        {
+          "id": "c4_as_staff_astral_cartographer_scribe",
+          "owner": "neon04",
+          "packId": "pack_c4_culture_astral_order_scriptorium_sanctuary"
+        }
+      ]
+    }
+  ]
+}

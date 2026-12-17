@@ -1,0 +1,305 @@
+{
+  "session": "S5_PHASE6",
+  "waves": [
+    {
+      "id": "P6F01",
+      "entries": [
+        {
+          "id": "c7_life_bamboo_long_fishing_rod",
+          "owner": "neon01",
+          "packId": "pack_c7_seasonal_crops_orchards_fish"
+        },
+        {
+          "id": "c7_life_float_bait_tackle_box",
+          "owner": "neon02",
+          "packId": "pack_c7_seasonal_crops_orchards_fish"
+        },
+        {
+          "id": "c7_life_bankside_landing_net",
+          "owner": "neon03",
+          "packId": "pack_c7_seasonal_crops_orchards_fish"
+        },
+        {
+          "id": "c7_life_twinblade_wool_shears",
+          "owner": "neon04",
+          "packId": "pack_c7_seasonal_crops_orchards_fish"
+        }
+      ]
+    },
+    {
+      "id": "P6F02",
+      "entries": [
+        {
+          "id": "c7_life_brassbell_shepherd_crook",
+          "owner": "neon01",
+          "packId": "pack_c7_seasonal_crops_orchards_fish"
+        },
+        {
+          "id": "c9_clu_wind_self_playing_harp",
+          "owner": "neon02",
+          "packId": "pack_c9_rare_encounter_clue_sites"
+        },
+        {
+          "id": "c9_har_thermostat_wine_cask",
+          "owner": "neon03",
+          "packId": "pack_c9_rare_crops_orchards_and_crafts"
+        },
+        {
+          "id": "c9_har_walnut_tiered_lunchbox",
+          "owner": "neon04",
+          "packId": "pack_c9_rare_crops_orchards_and_crafts"
+        }
+      ]
+    },
+    {
+      "id": "P6F03",
+      "entries": [
+        {
+          "id": "c9_har_brass_spice_mortar_mill",
+          "owner": "neon01",
+          "packId": "pack_c9_rare_crops_orchards_and_crafts"
+        },
+        {
+          "id": "c11_col_marble_dualtone_chess",
+          "owner": "neon02",
+          "packId": "pack_c11_music_arts_and_collectibles"
+        },
+        {
+          "id": "c11_col_tavern_wood_siege_game",
+          "owner": "neon03",
+          "packId": "pack_c11_music_arts_and_collectibles"
+        },
+        {
+          "id": "c11_col_bonecarved_backgammon",
+          "owner": "neon04",
+          "packId": "pack_c11_music_arts_and_collectibles"
+        }
+      ]
+    },
+    {
+      "id": "P6F04",
+      "entries": [
+        {
+          "id": "c11_col_porcelain_gaiwan_teaset",
+          "owner": "neon01",
+          "packId": "pack_c11_music_arts_and_collectibles"
+        },
+        {
+          "id": "c11_col_walnut_crank_grinder",
+          "owner": "neon02",
+          "packId": "pack_c11_music_arts_and_collectibles"
+        },
+        {
+          "id": "c3_cw_relic_perpetual_escapement_core",
+          "owner": "neon03",
+          "packId": "pack_c3_culture_clockwork_relic_expedition"
+        },
+        {
+          "id": "c8_chr_tidal_fishery_chime",
+          "owner": "neon04",
+          "packId": "pack_c8_guild_commissions_and_chronicles"
+        }
+      ]
+    },
+    {
+      "id": "P6F05",
+      "entries": [
+        {
+          "id": "c9_sig_relic_tidal_silver_watch",
+          "owner": "neon01",
+          "packId": "pack_c9_signature_relics_and_garments"
+        },
+        {
+          "id": "c11_col_giltframe_seascape_oil",
+          "owner": "neon02",
+          "packId": "pack_c11_music_arts_and_collectibles"
+        },
+        {
+          "id": "c4_cw_quest_unsealing_the_sunken_chronograph",
+          "owner": "neon03",
+          "packId": "pack_c4_culture_clockwork_grand_orrery_foundry"
+        },
+        {
+          "id": "c11_sty_unbroken_wax_home_letter",
+          "owner": "neon04",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        }
+      ]
+    },
+    {
+      "id": "P6F06",
+      "entries": [
+        {
+          "id": "c11_sty_belled_stray_pigeon_cage",
+          "owner": "neon01",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_faded_bounty_poster_board",
+          "owner": "neon02",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_forged_tax_copper_seal",
+          "owner": "neon03",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_cellar_hidden_ledger",
+          "owner": "neon04",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        }
+      ]
+    },
+    {
+      "id": "P6F07",
+      "entries": [
+        {
+          "id": "c11_sty_snapped_bolt_lockpick_set",
+          "owner": "neon01",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_pawnshop_redeem_tally",
+          "owner": "neon02",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_nightwatch_lost_whistle",
+          "owner": "neon03",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_torn_dual_dye_formula",
+          "owner": "neon04",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        }
+      ]
+    },
+    {
+      "id": "P6F08",
+      "entries": [
+        {
+          "id": "c11_sty_lost_ale_yeast_crock",
+          "owner": "neon01",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_horologist_gear_draft",
+          "owner": "neon02",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_royal_bakery_secret_folio",
+          "owner": "neon03",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_orchard_grafting_slate",
+          "owner": "neon04",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        }
+      ]
+    },
+    {
+      "id": "P6F09",
+      "entries": [
+        {
+          "id": "c11_sty_alchemy_hazard_plaque",
+          "owner": "neon01",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_child_crayon_treasure_map",
+          "owner": "neon02",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_century_shop_heirloom_sign",
+          "owner": "neon03",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_neighbor_truce_wine_flagon",
+          "owner": "neon04",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        }
+      ]
+    },
+    {
+      "id": "P6F10",
+      "entries": [
+        {
+          "id": "c2_qf_quest_golden_belfry_unmailed_letter",
+          "owner": "neon01",
+          "packId": "pack_c2_quests_factions_contracts"
+        },
+        {
+          "id": "c2_qf_quest_copperanvil_stolen_blast_blueprint",
+          "owner": "neon02",
+          "packId": "pack_c2_quests_factions_contracts"
+        },
+        {
+          "id": "c2_qf_quest_greyharbor_pearl_mutiny_ledger",
+          "owner": "neon03",
+          "packId": "pack_c2_quests_factions_contracts"
+        },
+        {
+          "id": "c2_qf_saga_node_1_tavern_miller_rumor",
+          "owner": "neon04",
+          "packId": "pack_c2_quests_factions_contracts"
+        }
+      ]
+    },
+    {
+      "id": "P6F11",
+      "entries": [
+        {
+          "id": "c2_qf_saga_node_2_labyrinth_mill_journal",
+          "owner": "neon01",
+          "packId": "pack_c2_quests_factions_contracts"
+        },
+        {
+          "id": "c2_qf_saga_node_3_appraised_hero_chronometer",
+          "owner": "neon02",
+          "packId": "pack_c2_quests_factions_contracts"
+        },
+        {
+          "id": "c6_mhe_track_shadow_strigibear",
+          "owner": "neon03",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        },
+        {
+          "id": "c6_mhe_track_obsidian_boar",
+          "owner": "neon04",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        }
+      ]
+    },
+    {
+      "id": "P6F12",
+      "entries": [
+        {
+          "id": "c6_mhe_track_whitefur_snow_ape",
+          "owner": "neon01",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        },
+        {
+          "id": "c6_mhe_track_sandstone_boa",
+          "owner": "neon02",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        },
+        {
+          "id": "c11_mhb_trk_splitwood_boar_mudtracks",
+          "owner": "neon03",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_trk_crest_lizard_molthusk",
+          "owner": "neon04",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        }
+      ]
+    }
+  ]
+}

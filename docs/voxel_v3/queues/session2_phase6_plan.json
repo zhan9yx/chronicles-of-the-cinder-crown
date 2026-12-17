@@ -1,0 +1,330 @@
+{
+  "session": "S2_PHASE6",
+  "waves": [
+    {
+      "id": "P6B01",
+      "entries": [
+        {
+          "id": "c6_lab_rockfall_pressure_plate",
+          "owner": "neon01",
+          "packId": "pack_c6_labyrinth_floors_and_ff_crystals"
+        },
+        {
+          "id": "c6_lab_firejet_beast_wall",
+          "owner": "neon02",
+          "packId": "pack_c6_labyrinth_floors_and_ff_crystals"
+        },
+        {
+          "id": "c6_lab_poison_dart_wall",
+          "owner": "neon03",
+          "packId": "pack_c6_labyrinth_floors_and_ff_crystals"
+        },
+        {
+          "id": "c6_lab_flip_spike_grate",
+          "owner": "neon04",
+          "packId": "pack_c6_labyrinth_floors_and_ff_crystals"
+        }
+      ]
+    },
+    {
+      "id": "P6B02",
+      "entries": [
+        {
+          "id": "c8_dwb_mech_cog_lift_platform",
+          "owner": "neon01",
+          "packId": "pack_c8_deepwell_boss_arenas_and_relics"
+        },
+        {
+          "id": "c8_dwb_mech_frost_jet_valve",
+          "owner": "neon02",
+          "packId": "pack_c8_deepwell_boss_arenas_and_relics"
+        },
+        {
+          "id": "c8_dwb_mech_pendulum_battering_ram",
+          "owner": "neon03",
+          "packId": "pack_c8_deepwell_boss_arenas_and_relics"
+        },
+        {
+          "id": "c8_dwb_mech_bonespike_corral_palisade",
+          "owner": "neon04",
+          "packId": "pack_c8_deepwell_boss_arenas_and_relics"
+        }
+      ]
+    },
+    {
+      "id": "P6B03",
+      "entries": [
+        {
+          "id": "c8_dwb_mech_umbral_shutter_screen",
+          "owner": "neon01",
+          "packId": "pack_c8_deepwell_boss_arenas_and_relics"
+        },
+        {
+          "id": "c11_trp_counterweight_drop_plate",
+          "owner": "neon02",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        },
+        {
+          "id": "c11_trp_alcove_spike_wall",
+          "owner": "neon03",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        },
+        {
+          "id": "c11_trp_pendulum_greataxe_rig",
+          "owner": "neon04",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        }
+      ]
+    },
+    {
+      "id": "P6B04",
+      "entries": [
+        {
+          "id": "c11_trp_flame_jet_beast_plinth",
+          "owner": "neon01",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        },
+        {
+          "id": "c11_trp_dart_bore_bluestone_pillar",
+          "owner": "neon02",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        },
+        {
+          "id": "c11_trp_flip_abyss_trapbridge",
+          "owner": "neon03",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        },
+        {
+          "id": "c11_trp_boulder_chute_ramp",
+          "owner": "neon04",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        }
+      ]
+    },
+    {
+      "id": "P6B05",
+      "entries": [
+        {
+          "id": "c11_trp_arc_sense_copper_floor",
+          "owner": "neon01",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        },
+        {
+          "id": "c11_trp_quicksand_vortex_hopper",
+          "owner": "neon02",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        },
+        {
+          "id": "c11_trp_chain_winch_drop_gate",
+          "owner": "neon03",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        },
+        {
+          "id": "c11_trp_weight_balance_scale_bench",
+          "owner": "neon04",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        }
+      ]
+    },
+    {
+      "id": "P6B06",
+      "entries": [
+        {
+          "id": "c11_trp_gear_mesh_unlock_portal",
+          "owner": "neon01",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        },
+        {
+          "id": "c11_trp_pivoting_statue_facing_base",
+          "owner": "neon02",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        },
+        {
+          "id": "c11_trp_hidden_latch_bookcase_door",
+          "owner": "neon03",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        },
+        {
+          "id": "c8_war_counterweight_trebuchet",
+          "owner": "neon04",
+          "packId": "pack_c8_warfront_and_calamity_setpieces"
+        }
+      ]
+    },
+    {
+      "id": "P6B07",
+      "entries": [
+        {
+          "id": "c8_war_iron_spike_chevaux",
+          "owner": "neon01",
+          "packId": "pack_c8_warfront_and_calamity_setpieces"
+        },
+        {
+          "id": "c8_war_ordnance_crate_stack",
+          "owner": "neon02",
+          "packId": "pack_c8_warfront_and_calamity_setpieces"
+        },
+        {
+          "id": "c8_war_purifying_brazier_array",
+          "owner": "neon03",
+          "packId": "pack_c8_warfront_and_calamity_setpieces"
+        },
+        {
+          "id": "c8_war_ash_quarantine_barrier",
+          "owner": "neon04",
+          "packId": "pack_c8_warfront_and_calamity_setpieces"
+        }
+      ]
+    },
+    {
+      "id": "P6B08",
+      "entries": [
+        {
+          "id": "c8_war_wall_repair_hoist_frame",
+          "owner": "neon01",
+          "packId": "pack_c8_warfront_and_calamity_setpieces"
+        },
+        {
+          "id": "c8_war_fallen_heroes_memorial",
+          "owner": "neon02",
+          "packId": "pack_c8_warfront_and_calamity_setpieces"
+        },
+        {
+          "id": "c8_war_homecoming_waypost",
+          "owner": "neon03",
+          "packId": "pack_c8_warfront_and_calamity_setpieces"
+        },
+        {
+          "id": "c6_homeland_human_bluestone_stele",
+          "owner": "neon04",
+          "packId": "pack_c6_homeland_spawns_villages"
+        }
+      ]
+    },
+    {
+      "id": "P6B09",
+      "entries": [
+        {
+          "id": "c6_homeland_dwarf_anvil_marker",
+          "owner": "neon01",
+          "packId": "pack_c6_homeland_spawns_villages"
+        },
+        {
+          "id": "c6_homeland_orc_horn_totem_post",
+          "owner": "neon02",
+          "packId": "pack_c6_homeland_spawns_villages"
+        },
+        {
+          "id": "c6_homeland_dragon_scale_pillar",
+          "owner": "neon03",
+          "packId": "pack_c6_homeland_spawns_villages"
+        },
+        {
+          "id": "c6_homeland_demon_twinhorn_stele",
+          "owner": "neon04",
+          "packId": "pack_c6_homeland_spawns_villages"
+        }
+      ]
+    },
+    {
+      "id": "P6B10",
+      "entries": [
+        {
+          "id": "c6_homeland_harbor_bronze_anchor_stele",
+          "owner": "neon01",
+          "packId": "pack_c6_homeland_spawns_villages"
+        },
+        {
+          "id": "c8_lnd_battlefield_stele_grove",
+          "owner": "neon02",
+          "packId": "pack_c8_random_biome_landmarks"
+        },
+        {
+          "id": "c8_lnd_rotted_siege_frame",
+          "owner": "neon03",
+          "packId": "pack_c8_random_biome_landmarks"
+        },
+        {
+          "id": "c8_lnd_half_buried_bronze_bell",
+          "owner": "neon04",
+          "packId": "pack_c8_random_biome_landmarks"
+        }
+      ]
+    },
+    {
+      "id": "P6B11",
+      "entries": [
+        {
+          "id": "c8_lnd_cliff_wild_beehive",
+          "owner": "neon01",
+          "packId": "pack_c8_random_biome_landmarks"
+        },
+        {
+          "id": "c8_lnd_snowridge_wayfinder_cairn",
+          "owner": "neon02",
+          "packId": "pack_c8_random_biome_landmarks"
+        },
+        {
+          "id": "c8_lnd_alpine_shepherd_fold",
+          "owner": "neon03",
+          "packId": "pack_c8_random_biome_landmarks"
+        },
+        {
+          "id": "c8_str_sundial_shadow_altar",
+          "owner": "neon04",
+          "packId": "pack_c8_living_town_streets_and_squares"
+        }
+      ]
+    },
+    {
+      "id": "P6B12",
+      "entries": [
+        {
+          "id": "c8_str_guild_crest_pillar",
+          "owner": "neon01",
+          "packId": "pack_c8_living_town_streets_and_squares"
+        },
+        {
+          "id": "c9_exh_deepwell_record_stele",
+          "owner": "neon02",
+          "packId": "pack_c9_hub_social_exhibits_and_life"
+        },
+        {
+          "id": "c9_exh_rare_companion_paddock",
+          "owner": "neon03",
+          "packId": "pack_c9_hub_social_exhibits_and_life"
+        },
+        {
+          "id": "c9_exh_quay_bronze_bollard",
+          "owner": "neon04",
+          "packId": "pack_c9_hub_social_exhibits_and_life"
+        }
+      ]
+    },
+    {
+      "id": "P6B13",
+      "entries": [
+        {
+          "id": "c10_frm_grain_sunning_stone_yard",
+          "owner": "neon01",
+          "packId": "pack_c10_farmlands_pastures_and_fences"
+        },
+        {
+          "id": "c10_urb_irongrate_storm_drain",
+          "owner": "neon02",
+          "packId": "pack_c10_urban_streets_lanterns_and_clutter"
+        },
+        {
+          "id": "c6_enc_bridge_toll_post",
+          "owner": "neon03",
+          "packId": "pack_c6_random_encounters_and_copy_audit"
+        },
+        {
+          "id": "c6_enc_collapsed_mine",
+          "owner": "neon04",
+          "packId": "pack_c6_random_encounters_and_copy_audit"
+        }
+      ]
+    }
+  ]
+}
