@@ -14,6 +14,7 @@
 
 import {
   SHADER_QUALITY_TIERS,
+  SHADER_QUALITY_PRESETS,
   normalizeShaderQualityTier,
 } from '../../engine/ShaderQuality.js';
 
@@ -50,6 +51,72 @@ const ACCEPTED_TIER_TOKENS = new Set(['LOW', 'MEDIUM', 'HIGH', 'STANDARD', 'BALA
 // Matches GelEnvelope orthonormal tolerance (1e-4) to accept Float32 unit vectors
 // while rejecting unnormalized vectors.
 const UNIT_VECTOR_EPSILON = 1e-4;
+// Matches MaterialChannels Float32 finite uniform bound and AtmosphereAndWeather3D calm floor.
+const FLOAT32_MAX = 3.4e38;
+const WIND_CALM_EPSILON = 1e-5;
+
+const ZERO_VEC2 = Object.freeze({ x: 0, z: 0 });
+const CALM_WIND = Object.freeze({
+  space: 'world_xz',
+  x: 0,
+  z: 0,
+  speedMps: 0,
+  direction: ZERO_VEC2,
+  calm: true,
+  clamped: false,
+});
+
+// Sorted lexicographically by id to match AtmosphereAndWeather3D STATIC_CAPABILITY_GAPS.
+const ATMOSPHERE_FEATURE_SPECS = Object.freeze([
+  Object.freeze({
+    id: 'atmosphere_thermal_uniform',
+    target: 'AtmosphereAndWeather3D',
+    bit: 1 << 0,
+    unsupportedReason: 'no_temperature_grading_uniform',
+  }),
+  Object.freeze({
+    id: 'sky_cloud_wind_vector',
+    target: 'CelestialSkyAndAuroraDome3D',
+    bit: 1 << 1,
+    unsupportedReason: 'no_wind_advection_uniform',
+  }),
+  Object.freeze({
+    id: 'sky_dome_secondary_rainbow_toggle',
+    target: 'CelestialSkyAndAuroraDome3D',
+    bit: 1 << 2,
+    unsupportedReason: 'single_rainbow_veil_uniform',
+  }),
+  Object.freeze({
+    id: 'volumetric_curtain_shader_tier',
+    target: 'VolumetricWeatherCurtainRenderer3D',
+    bit: 1 << 3,
+    unsupportedReason: 'instance_budget_scaling_only',
+  }),
+]);
+
+const ATMOSPHERE_FEATURE_KEYS = new Set(ATMOSPHERE_FEATURE_SPECS.map((spec) => spec.id));
+const ATMOSPHERE_CAPABILITY_KEYS = new Set([
+  'standardDerivatives',
+  'contextLost',
+  ...ATMOSPHERE_FEATURE_KEYS,
+]);
+const ATMOSPHERE_OPTION_KEYS = new Set([
+  'features',
+  'capabilities',
+  'maxQualityTier',
+  'configGeneration',
+  'secondaryRainbow',
+]);
+const GAP_NO_DERIVATIVES = Object.freeze({
+  id: 'no_standard_derivatives',
+  target: 'AtmosphereAndWeather3D',
+  reason: 'downgraded_to_low_tier',
+});
+const GAP_TIER_CLAMPED = Object.freeze({
+  id: 'quality_tier_clamped',
+  target: 'AtmosphereAndWeather3D',
+  reason: 'clamped_to_max_approved_budget',
+});
 
 const fail = (reason) => Object.freeze({ ok: false, reason });
 const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
@@ -306,4 +373,374 @@ export function sameSurfaceFrame(a, b) {
     a.wind.z === b.wind.z &&
     a.heatC === b.heatC
   );
+}
+
+const clampF32 = (v) => (v < -FLOAT32_MAX ? -FLOAT32_MAX : v > FLOAT32_MAX ? FLOAT32_MAX : v);
+const compareStrings = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+function readOptionalFields(value, allowedKeys, invalidReason) {
+  if (!isPlainRecord(value)) return fail(invalidReason);
+  const out = Object.create(null);
+  const keys = Reflect.ownKeys(value);
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (typeof key !== 'string') return fail(invalidReason);
+    if (DANGEROUS_KEYS.has(key)) return fail('dangerous_property');
+    if (!allowedKeys.has(key)) return fail('unknown_field');
+    const desc = Object.getOwnPropertyDescriptor(value, key);
+    if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) return fail(invalidReason);
+    out[key] = desc.value;
+  }
+  return out;
+}
+
+function parseBooleanMap(value, allowedKeys, invalidReason) {
+  const checked = readOptionalFields(value, allowedKeys, invalidReason);
+  if (checked.ok === false) return checked;
+  const keys = Object.keys(checked);
+  for (let i = 0; i < keys.length; i += 1) {
+    if (typeof checked[keys[i]] !== 'boolean') return fail(invalidReason);
+  }
+  return checked;
+}
+
+function parseAtmosphereOptions(options) {
+  if (options === undefined) {
+    return {
+      features: Object.create(null),
+      capabilities: Object.create(null),
+      maxQualityTier: null,
+      configGeneration: null,
+      secondaryRainbow: null,
+    };
+  }
+  const checked = readOptionalFields(options, ATMOSPHERE_OPTION_KEYS, 'invalid_options');
+  if (checked.ok === false) return checked;
+
+  let features = Object.create(null);
+  if (hasOwn(checked, 'features') && checked.features !== undefined) {
+    features = parseBooleanMap(checked.features, ATMOSPHERE_FEATURE_KEYS, 'invalid_features');
+    if (features.ok === false) return features;
+  }
+
+  let capabilities = Object.create(null);
+  if (hasOwn(checked, 'capabilities') && checked.capabilities !== undefined) {
+    capabilities = parseBooleanMap(
+      checked.capabilities,
+      ATMOSPHERE_CAPABILITY_KEYS,
+      'invalid_capabilities'
+    );
+    if (capabilities.ok === false) return capabilities;
+  }
+
+  let maxQualityTier = null;
+  if (
+    hasOwn(checked, 'maxQualityTier') &&
+    checked.maxQualityTier !== undefined &&
+    checked.maxQualityTier !== null
+  ) {
+    const parsedTier = parseTier(checked.maxQualityTier);
+    if (parsedTier.ok === false) return fail('invalid_max_quality_tier');
+    maxQualityTier = parsedTier;
+  }
+
+  let configGeneration = null;
+  if (
+    hasOwn(checked, 'configGeneration') &&
+    checked.configGeneration !== undefined &&
+    checked.configGeneration !== null
+  ) {
+    if (!isNonNegativeSafeInt(checked.configGeneration)) {
+      return fail('invalid_config_generation');
+    }
+    configGeneration = cleanZero(checked.configGeneration);
+  }
+
+  let secondaryRainbow = null;
+  if (
+    hasOwn(checked, 'secondaryRainbow') &&
+    checked.secondaryRainbow !== undefined &&
+    checked.secondaryRainbow !== null
+  ) {
+    if (typeof checked.secondaryRainbow !== 'boolean') {
+      return fail('invalid_secondary_rainbow');
+    }
+    secondaryRainbow = checked.secondaryRainbow;
+  }
+
+  return {
+    features,
+    capabilities,
+    maxQualityTier,
+    configGeneration,
+    secondaryRainbow,
+  };
+}
+
+function resolveEffectiveTier(requestedTier, maxQualityTier, standardDerivatives) {
+  let effective = requestedTier;
+  if (
+    maxQualityTier !== null &&
+    SHADER_QUALITY_PRESETS[maxQualityTier].level < SHADER_QUALITY_PRESETS[effective].level
+  ) {
+    effective = maxQualityTier;
+  }
+  if (standardDerivatives === false) {
+    effective = SHADER_QUALITY_TIERS.LOW;
+  }
+  return effective;
+}
+
+function projectWorldWind(wind) {
+  const wx = wind.x;
+  const wz = wind.z;
+  const absMax = Math.max(Math.abs(wx), Math.abs(wz));
+  if (absMax === 0) return CALM_WIND;
+  const sx = wx / absMax;
+  const sz = wz / absMax;
+  const scaledLen = Math.hypot(sx, sz);
+  const rawSpeed = Math.hypot(wx, wz);
+  if (Number.isFinite(rawSpeed) && rawSpeed <= WIND_CALM_EPSILON) {
+    return CALM_WIND;
+  }
+  const dirX = cleanZero(sx / scaledLen);
+  const dirZ = cleanZero(sz / scaledLen);
+  const clamped = !Number.isFinite(rawSpeed) || rawSpeed > FLOAT32_MAX;
+  const speedMps = cleanZero(clamped ? FLOAT32_MAX : rawSpeed);
+  return Object.freeze({
+    space: 'world_xz',
+    x: cleanZero(clamped ? dirX * FLOAT32_MAX : wx),
+    z: cleanZero(clamped ? dirZ * FLOAT32_MAX : wz),
+    speedMps,
+    direction: Object.freeze({ x: dirX, z: dirZ }),
+    calm: false,
+    clamped,
+  });
+}
+
+function evaluateAtmosphereFeature(spec, requested, supported, contextLost, sheltered, secondaryRainbow) {
+  let gapReason = null;
+  if (contextLost === true) {
+    gapReason = 'context_lost';
+  } else if (supported === false) {
+    gapReason = spec.unsupportedReason;
+  } else if (supported === null) {
+    gapReason = 'missing_capability';
+  } else if (!requested) {
+    gapReason = 'disabled_by_option';
+  } else if (sheltered) {
+    gapReason = 'sheltered_sky_frame';
+  } else if (spec.id === 'sky_dome_secondary_rainbow_toggle' && secondaryRainbow === null) {
+    gapReason = 'missing_secondary_rainbow';
+  }
+
+  let permReason;
+  if (!requested) {
+    permReason = 'disabled_by_option';
+  } else if (gapReason !== null) {
+    permReason = gapReason;
+  } else {
+    permReason = 'permitted';
+  }
+
+  const permission = Object.freeze({
+    id: spec.id,
+    target: spec.target,
+    bit: spec.bit,
+    requested,
+    supported,
+    permitted: permReason === 'permitted',
+    reason: permReason,
+  });
+  const gap = gapReason === null
+    ? null
+    : Object.freeze({ id: spec.id, target: spec.target, reason: gapReason });
+
+  return { permission, gap };
+}
+
+/**
+ * Project a validated `SurfaceFrame` into immutable, read-only atmosphere, sky,
+ * and volumetric curtain shader inputs with explicit per-feature permissions,
+ * capability bitmasks, and missing-input reporting (Turn 23 section 7).
+ *
+ * Units and invariants:
+ * - Reuses `readSurfaceFrame` without mutating, copying over, or altering legacy
+ *   `SurfaceFrame` serialization or `sameSurfaceFrame`.
+ * - Preserves `tick` and `seconds` (`simMs / 1000`) with zero second clock or RNG.
+ * - Preserves `ambientC` and `heatC` independently in degrees Celsius without
+ *   double-adding (`ambientC` from `sampleEnvironment` already includes bounded `heatC`).
+ * - Projects `wind` strictly in world horizontal XZ coordinates (`m/s`), invariant
+ *   under camera motion and quality tier downgrade.
+ * - Omitted `options.features` stay `false` (no change to legacy inputs or quality).
+ * - Omitted `options.capabilities` entries remain `null` and are listed in `missing`
+ *   so absent measurements are never treated as verified support.
+ *
+ * Consumed by downstream Turn 23 work packages (WP-23X, WP-23Y, WP-23AK).
+ */
+export function projectAtmosphereInputs(frame, options) {
+  const parsed = readSurfaceFrame(frame);
+  if (parsed.ok === false) return parsed;
+
+  const opts = parseAtmosphereOptions(options);
+  if (opts.ok === false) return opts;
+
+  const standardDerivatives = hasOwn(opts.capabilities, 'standardDerivatives')
+    ? opts.capabilities.standardDerivatives
+    : null;
+  const contextLost = hasOwn(opts.capabilities, 'contextLost')
+    ? opts.capabilities.contextLost
+    : null;
+
+  const effectiveTier = resolveEffectiveTier(
+    parsed.tier,
+    opts.maxQualityTier,
+    standardDerivatives
+  );
+  const preset = SHADER_QUALITY_PRESETS[effectiveTier];
+  const rainbowPreset = preset.effects.rainbow;
+  const sheltered = parsed.shelter01 > 0;
+  const tierClamped = effectiveTier !== parsed.tier;
+
+  const missing = [];
+  if (standardDerivatives === null) missing.push('capabilities.standardDerivatives');
+  if (contextLost === null) missing.push('capabilities.contextLost');
+
+  const capabilitiesOut = { standardDerivatives, contextLost };
+  const permissionsOut = {};
+  const permissionList = [];
+  const gaps = [];
+  let requestedMask = 0;
+  let supportedMask = 0;
+  let reportedMask = 0;
+  let permittedMask = 0;
+
+  for (let i = 0; i < ATMOSPHERE_FEATURE_SPECS.length; i += 1) {
+    const spec = ATMOSPHERE_FEATURE_SPECS[i];
+    const requested = opts.features[spec.id] === true;
+    const supported = hasOwn(opts.capabilities, spec.id) ? opts.capabilities[spec.id] : null;
+    capabilitiesOut[spec.id] = supported;
+    if (supported === null) {
+      missing.push(`capabilities.${spec.id}`);
+    } else {
+      reportedMask |= spec.bit;
+      if (supported) supportedMask |= spec.bit;
+    }
+    if (requested) requestedMask |= spec.bit;
+    if (requested && spec.id === 'sky_dome_secondary_rainbow_toggle' && opts.secondaryRainbow === null) {
+      missing.push('secondaryRainbow');
+    }
+
+    const { permission, gap } = evaluateAtmosphereFeature(
+      spec,
+      requested,
+      supported,
+      contextLost,
+      sheltered,
+      opts.secondaryRainbow
+    );
+    permissionsOut[spec.id] = permission;
+    permissionList.push(permission);
+    if (permission.permitted) permittedMask |= spec.bit;
+    if (gap !== null) gaps.push(gap);
+  }
+
+  if (standardDerivatives === false) gaps.push(GAP_NO_DERIVATIVES);
+  if (tierClamped) gaps.push(GAP_TIER_CLAMPED);
+
+  gaps.sort((a, b) => compareStrings(a.id, b.id));
+  missing.sort(compareStrings);
+
+  const windProjection = projectWorldWind(parsed.wind);
+  const thermalAmbientC = cleanZero(clampF32(parsed.ambientC));
+  const thermalHeatC = cleanZero(clampF32(parsed.heatC));
+  const thermalClamped = thermalAmbientC !== parsed.ambientC || thermalHeatC !== parsed.heatC;
+
+  const thermalPerm = permissionsOut.atmosphere_thermal_uniform;
+  const cloudWindPerm = permissionsOut.sky_cloud_wind_vector;
+  const secondaryRainbowPerm = permissionsOut.sky_dome_secondary_rainbow_toggle;
+  const curtainPerm = permissionsOut.volumetric_curtain_shader_tier;
+
+  return Object.freeze({
+    ok: true,
+    frame: parsed,
+    tick: parsed.tick,
+    seconds: parsed.seconds,
+    tier: effectiveTier,
+    requestedTier: parsed.tier,
+    tierLevel: preset.level,
+    tierClamped,
+    maxQualityTier: opts.maxQualityTier,
+    configGeneration: opts.configGeneration,
+    sunDirection: parsed.sunDirection,
+    ambientC: parsed.ambientC,
+    heatC: parsed.heatC,
+    rain01: parsed.rain01,
+    shelter01: parsed.shelter01,
+    sheltered,
+    wind: parsed.wind,
+    active: permittedMask !== 0,
+    anyRequested: requestedMask !== 0,
+    capabilities: Object.freeze(capabilitiesOut),
+    masks: Object.freeze({
+      requested: requestedMask,
+      supported: supportedMask,
+      reported: reportedMask,
+      permitted: permittedMask,
+    }),
+    permissions: Object.freeze(permissionsOut),
+    permissionList: Object.freeze(permissionList),
+    capabilityGaps: Object.freeze(gaps),
+    missing: Object.freeze(missing),
+    thermal: Object.freeze({
+      permitted: thermalPerm.permitted,
+      ambientC: thermalAmbientC,
+      heatC: thermalHeatC,
+      clamped: thermalClamped,
+      reason: thermalPerm.reason,
+    }),
+    sky: Object.freeze({
+      tick: parsed.tick,
+      seconds: parsed.seconds,
+      tier: effectiveTier,
+      requestedTier: parsed.tier,
+      sunDirection: parsed.sunDirection,
+      rain01: parsed.rain01,
+      shelter01: parsed.shelter01,
+      sheltered,
+      cloudWind: Object.freeze({
+        permitted: cloudWindPerm.permitted,
+        space: windProjection.space,
+        x: windProjection.x,
+        z: windProjection.z,
+        speedMps: windProjection.speedMps,
+        direction: windProjection.direction,
+        calm: windProjection.calm,
+        clamped: windProjection.clamped,
+        reason: cloudWindPerm.reason,
+      }),
+      secondaryRainbow: Object.freeze({
+        permitted: secondaryRainbowPerm.permitted,
+        value: opts.secondaryRainbow,
+        allowedByTier: rainbowPreset.allowSecondaryArc,
+        primaryAllowedByTier: rainbowPreset.allowPrimaryArc,
+        opacityScale: cleanZero(rainbowPreset.secondaryOpacityScale),
+        reason: secondaryRainbowPerm.reason,
+      }),
+    }),
+    curtain: Object.freeze({
+      permitted: curtainPerm.permitted,
+      tick: parsed.tick,
+      seconds: parsed.seconds,
+      tier: effectiveTier,
+      requestedTier: parsed.tier,
+      tierLevel: preset.level,
+      tierClamped,
+      rain01: parsed.rain01,
+      shelter01: parsed.shelter01,
+      sheltered,
+      wind: windProjection,
+      reason: curtainPerm.reason,
+    }),
+  });
 }
