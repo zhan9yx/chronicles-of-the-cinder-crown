@@ -118,6 +118,14 @@ export const interiorMeta = Object.freeze({
       runM: r4(44 * VS),
     }),
   ]),
+  door: Object.freeze({
+    id: 'main_shop_portal',
+    cellX: MID_X,
+    cellY: GRADE,
+    cellZ: D,
+    widthCells: 32,
+    heightCells: 42,
+  }),
   doors: Object.freeze([
     Object.freeze({
       id: 'main_shop_portal',
@@ -224,6 +232,22 @@ export const atomicSpec = Object.freeze({
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
+      id: 'front_shop_door_control',
+      kind: 'control',
+      node: 'clockmaker_shop_door',
+      socket: 'main_shop_portal',
+      at: Object.freeze([-1.0, r4((GRADE + 16) * VS), 3.0]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'clockmaker_chime_bell_control',
+      kind: 'control',
+      node: 'clockmaker_chime_bell',
+      socket: 'clock_drive_panel',
+      at: Object.freeze([0, r4((PLATE + 32) * VS), 3.15]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
       id: 'clockmaker_sign_plaque',
       kind: 'text',
       socket: 'shop_sign_face',
@@ -232,6 +256,45 @@ export const atomicSpec = Object.freeze({
     }),
   ]),
 });
+
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    node: 'clockmaker_facade_pendulum',
+    mode: 'oscillate',
+    axis: Object.freeze([0, 0, 1]),
+    amplitude: 0.28,
+    speed: 2.1,
+  }),
+  Object.freeze({
+    node: 'clockmaker_dial_hand',
+    mode: 'clock',
+    periodHours: 1,
+    axis: Object.freeze([0, 0, 1]),
+  }),
+  Object.freeze({
+    node: 'clockmaker_dial_hour_hand',
+    mode: 'clock',
+    periodHours: 12,
+    axis: Object.freeze([0, 0, 1]),
+  }),
+  Object.freeze({
+    node: 'clockmaker_shop_door',
+    mode: 'actuator',
+    travel: 'rotate',
+    axis: Object.freeze([0, 1, 0]),
+    amplitude: 0.5,
+    speed: 0.9,
+  }),
+  Object.freeze({
+    node: 'clockmaker_chime_bell',
+    mode: 'actuator',
+    travel: 'rotate',
+    cycleSeconds: 1.4,
+    axis: Object.freeze([1, 0, 0]),
+    amplitude: 0.42,
+    speed: 3.2,
+  }),
+]);
 
 const M = Object.freeze({
   plinthDark: 0x373a40,
@@ -427,6 +490,8 @@ function buildFrontFacadeAndClockDrive(g, glassSpecs, clothSpecs, isHighDetail) 
   const pz = JD + 11;
   g.box(px - 2, FLOOR2 + 30, JD, px + 2, FLOOR2 + 34, pz + 4, M.ironDark);
   g.box(px - 1, FLOOR2 + 22, JD, px + 1, FLOOR2 + 30, JD + 8, M.ironDark);
+  // Vertical iron tie anchoring cantilevered sign bracket into the 2F window lintel above
+  g.box(px - 1, FLOOR2 + 34, JD, px + 1, FLOOR2 + 40, JD + 2, M.ironDark);
   // Decorative static brass cog emblem at bracket root
   g.box(px - 5, FLOOR2 + 35, pz - 1, px + 5, FLOOR2 + 45, pz + 1, M.brassMain);
   g.clearBox(px - 2, FLOOR2 + 38, pz - 1, px + 2, FLOOR2 + 42, pz + 1);
@@ -456,10 +521,17 @@ function buildFrontFacadeAndClockDrive(g, glassSpecs, clothSpecs, isHighDetail) 
       g.box(MID_X + hx - 1, dialCy + hy - 1, JD + 3, MID_X + hx + 1, dialCy + hy + 1, JD + 4, M.ironDark);
     }
   }
-  // Real named kinetic brass clock hand (`clockmaker_dial_hand`) mounted proud on dial center
+  // Real named kinetic brass minute hand (`clockmaker_dial_hand`) & hour hand (`clockmaker_dial_hour_hand`)
   g.box(MID_X - 2, dialCy - 2, JD + 4, MID_X + 2, dialCy + 2, JD + 5, M.copperWarm, 'clockmaker_dial_hand');
   g.box(MID_X - 1, dialCy + 2, JD + 4, MID_X + 1, dialCy + 10, JD + 5, M.brassBright, 'clockmaker_dial_hand');
-  g.box(MID_X + 2, dialCy - 1, JD + 4, MID_X + 8, dialCy + 1, JD + 5, M.ironDark, 'clockmaker_dial_hand');
+  g.box(MID_X + 2, dialCy - 1, JD + 4, MID_X + 8, dialCy + 1, JD + 5, M.ironDark, 'clockmaker_dial_hour_hand');
+
+  // Recessed gable chime belfry niche above clock dial with real kinetic bronze bell (`clockmaker_chime_bell`)
+  const bellY = PLATE + 26; // 140
+  g.clearBox(MID_X - 4, bellY, JD - 3, MID_X + 4, bellY + 6, JD + 3);
+  g.box(MID_X - 4, bellY + 6, JD - 1, MID_X + 4, bellY + 7, JD + 1, M.ironDark);
+  g.box(MID_X - 2, bellY + 3, JD - 1, MID_X + 2, bellY + 5, JD + 1, M.brassMain, 'clockmaker_chime_bell');
+  g.box(MID_X - 3, bellY + 1, JD - 2, MID_X + 3, bellY + 2, JD + 2, M.brassBright, 'clockmaker_chime_bell');
 }
 
 function buildHighReliefRightFacade(g, glassSpecs, clothSpecs, isHighDetail) {
@@ -654,19 +726,46 @@ function buildLeftAndRearFacades(g, glassSpecs, isHighDetail) {
 }
 
 function buildEmptyInteriorStairsAndRoof(g, isHighDetail) {
-  // Pure empty 2-story interior: structural open timber staircase along rear-left wall ONLY!
-  const sx0 = A + 8;
-  const sx1 = A + 24;
-  const steps = 28;
-  for (let i = 0; i < steps; i += 1) {
-    const sy = GRADE + 1 + i * 2;
-    const sz = C + 12 + Math.round(i * 1.55);
-    g.clearBox(sx0, sy + 2, sz - 2, sx1, Math.min(FLOOR2 + 24, sy + 26), sz + 2);
-    g.box(sx0, Math.max(GRADE, sy - 2), sz - 1, sx1, sy, sz + 1, M.timberDark);
-    g.box(sx0, sy + 1, sz - 1, sx1, sy + 1, sz + 1, M.timberLight);
+  // Pure empty 2-story interior: continuous even-aligned U-turn timber staircase along West wall (all LODs)
+  // 1F floor top = 7 LOD0 / 8 LOD1, 2F floor top = 63 LOD0 / 64 LOD1 (rise=4, run=6; 1.0m wide flights).
+  // Opens to the North-West hall (z = 32..49) so approach stays wide open and clear of the open front door leaf.
+  const f1x0 = A + 8; // 32
+  const f1x1 = A + 23; // 47
+  const f2x0 = A + 26; // 50
+  const f2x1 = A + 41; // 65
+  // Lower landing (z = 32..49)
+  g.box(f1x0, GRADE, 32, f1x1, GRADE, 49, M.floorA);
+  g.clearBox(f1x0, GRADE + 1, 32, f1x1, FLOOR2 - 2, 49);
+  // Flight 1: rising +Z from z = 50 to 91 (7 steps, tops 10, 14, 18, 22, 26, 30, 34)
+  for (let k = 0; k < 7; k += 1) {
+    const z0 = 50 + k * 6;
+    const z1 = z0 + 5;
+    const yTop = 10 + k * 4;
+    if (yTop - 3 >= GRADE + 1) {
+      g.box(f1x0, GRADE + 1, z0, f1x1, yTop - 3, z1, M.timberDark);
+    }
+    g.box(f1x0, yTop - 2, z0, f1x1, yTop - 1, z1, M.timberLight);
+    g.clearBox(f1x0, yTop, z0, f1x1, PLATE - 4, z1);
   }
-  // Open stairwell balustrade at 2F landing
-  g.box(sx1 + 1, FLOOR2 + 1, C + 10, sx1 + 2, FLOOR2 + 12, C + 58, M.timberDark);
+  // Switchback mid-landing (z = 92..107, top 34)
+  g.box(f1x0, GRADE + 1, 92, f2x1, 31, 107, M.timberDark);
+  g.box(f1x0, 32, 92, f2x1, 33, 107, M.timberLight);
+  g.clearBox(f1x0, 34, 92, f2x1, PLATE - 4, 107);
+  // Central timber spine separating Flight 1 and Flight 2 (x = 48..49, z = 50..91)
+  g.box(f1x1 + 1, GRADE + 1, 50, f2x0 - 1, 33, 91, M.timberDark);
+  g.clearBox(f1x1 + 1, 34, 50, f2x0 - 1, PLATE - 4, 91);
+  // Flight 2: rising -Z from z = 91 down to 50 (7 steps, tops 38, 42, 46, 50, 54, 58, 62)
+  for (let k = 0; k < 7; k += 1) {
+    const z1 = 91 - k * 6;
+    const z0 = z1 - 5;
+    const yTop = 38 + k * 4;
+    g.box(f2x0, GRADE + 1, z0, f2x1, yTop - 3, z1, M.timberDark);
+    g.box(f2x0, yTop - 2, z0, f2x1, yTop - 1, z1, M.timberLight);
+    g.clearBox(f2x0, yTop, z0, f2x1, PLATE - 4, z1);
+  }
+  // Upper 2F landing pad (x = 50..65, z = 32..49)
+  g.box(f2x0, FLOOR2, 32, f2x1, FLOOR2, 49, M.floorA);
+  g.clearBox(f2x0, FLOOR2 + 1, 32, f2x1, PLATE - 4, 49);
 
   // Pitched Verdigris-Tile Gable Roof (ridge running along X from JA-4 to JB+4, y = PLATE..PLATE+44)
   const JA = A - 3;
@@ -776,21 +875,37 @@ function bindNamedKineticNodes(handle, kineticParts) {
   const bufs = obj.buffers || [];
   const namedMap = new Map();
 
-  for (let i = 0; i < bufs.length; i += 1) {
-    const buf = bufs[i];
+  const staticBuffers = [];
+  const extractedPositions = new Set();
+  const movableChildren = [];
+
+  for (const buf of bufs) {
     if (buf && targetNames.has(buf.materialKey)) {
-      buf.name = buf.materialKey;
-      if (obj.children?.[i]) {
-        obj.children[i].name = buf.materialKey;
-        namedMap.set(buf.materialKey, obj.children[i]);
-      } else {
-        namedMap.set(buf.materialKey, buf);
-      }
+      const partName = buf.materialKey;
+      extractedPositions.add(buf.positions);
+      buf.name = `${partName}_mesh`;
+      const groupNode = {
+        name: partName,
+        position: Object.freeze([0, 0, 0]),
+        buffers: [buf],
+        children: [],
+        getObjectByName(query) {
+          return query === partName ? this : undefined;
+        },
+      };
+      movableChildren.push(groupNode);
+      namedMap.set(partName, groupNode);
+    } else {
+      staticBuffers.push(buf);
     }
   }
+  obj.buffers = staticBuffers;
+  const baseChildren = Array.isArray(obj.children)
+    ? obj.children.filter((ch) => !extractedPositions.has(ch?.geometry?.attributes?.position?.array))
+    : [];
+  obj.children = [...baseChildren, ...movableChildren];
 
-  if (typeof obj.getObjectByName !== 'function') {
-    obj.getObjectByName = (name) => {
+  obj.getObjectByName = (name) => {
       if (obj.name === name) return obj;
       if (namedMap.has(name)) return namedMap.get(name);
       if (Array.isArray(obj.children)) {
@@ -798,12 +913,11 @@ function bindNamedKineticNodes(handle, kineticParts) {
           if (c?.name === name) return c;
         }
       }
-      for (const b of bufs) {
+      for (const b of obj.buffers) {
         if (b?.name === name) return b;
       }
       return null;
     };
-  }
 }
 
 export function build(id = entryId, ctx = {}) {
@@ -851,10 +965,10 @@ export function build(id = entryId, ctx = {}) {
   );
 
   const JD = D + 3;
-  const kineticParts = Object.freeze([
+  const builtKineticParts = Object.freeze([
     Object.freeze({
       node: 'clockmaker_facade_pendulum',
-      mode: 'pendulum',
+      mode: 'oscillate',
       axis: Object.freeze([0, 0, 1]),
       pivot: Object.freeze([mX(MID_X + 38), mY(FLOOR2 + 29), mZ(JD + 11)]),
       amplitude: 0.28,
@@ -862,19 +976,36 @@ export function build(id = entryId, ctx = {}) {
     }),
     Object.freeze({
       node: 'clockmaker_dial_hand',
-      mode: 'spin',
+      mode: 'clock',
+      periodHours: 1,
       axis: Object.freeze([0, 0, 1]),
       pivot: Object.freeze([mX(MID_X), mY(PLATE + 14), mZ(JD + 4)]),
-      amplitude: 6.2832,
-      speed: 0.35,
+    }),
+    Object.freeze({
+      node: 'clockmaker_dial_hour_hand',
+      mode: 'clock',
+      periodHours: 12,
+      axis: Object.freeze([0, 0, 1]),
+      pivot: Object.freeze([mX(MID_X), mY(PLATE + 14), mZ(JD + 4)]),
     }),
     Object.freeze({
       node: 'clockmaker_shop_door',
-      mode: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([mX(MID_X - 16), mY(GRADE + 1), mZ(D - 3)]),
       amplitude: 0.5,
       speed: 0.9,
+    }),
+    Object.freeze({
+      node: 'clockmaker_chime_bell',
+      mode: 'actuator',
+      travel: 'rotate',
+      cycleSeconds: 1.4,
+      axis: Object.freeze([1, 0, 0]),
+      pivot: Object.freeze([mX(MID_X), mY(PLATE + 32), mZ(JD)]),
+      amplitude: 0.42,
+      speed: 3.2,
     }),
   ]);
 
@@ -888,12 +1019,12 @@ export function build(id = entryId, ctx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    kineticParts,
+    kineticParts: builtKineticParts,
     groundOffsetY: 0,
   });
 
   alignBuffersGroundZero(handle);
-  bindNamedKineticNodes(handle, kineticParts);
+  bindNamedKineticNodes(handle, builtKineticParts);
 
   handle.spec = spec;
   handle.facadePlan = facadePlan;

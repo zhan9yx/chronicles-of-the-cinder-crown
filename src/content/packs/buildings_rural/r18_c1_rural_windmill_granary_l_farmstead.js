@@ -714,6 +714,29 @@ export function build(id = entryId, ctx = {}) {
   g.clearBox(TOWER_CX + 11, 66, TOWER_CZ - 3, TOWER_CX + 20, 76, TOWER_CZ + 3);
 
   // =========================================================================
+  // 7b. CONTINUOUS INTERIOR TIMBER STAIRCASE (North Granary 1F -> 2F)
+  // =========================================================================
+  // Even-aligned flight along North wall (z = 22..31, 1.0m wide), rise=2 (0.20m), run=4 (0.40m).
+  const stZ0 = 22;
+  const stZ1 = 31;
+  const stSteps = 16; // tops 4, 6, ..., 34 stepping onto 2F deck (33..34, top 35 LOD0 / 36 LOD1)
+  g.box(28, 0, stZ0, 39, 1, stZ1, PAL.floorStone);
+  g.clearBox(28, 2, stZ0, 39, FLOOR2 - 2, stZ1);
+  for (let k = 0; k < stSteps; k += 1) {
+    const x0 = 40 + k * 4;
+    const x1 = x0 + 3;
+    const yTop = 2 + (k + 1) * 2;
+    if (yTop - 3 >= 2) {
+      g.box(x0, 2, stZ0, x1, yTop - 3, stZ1, PAL.oakDark);
+    }
+    g.box(x0, yTop - 2, stZ0, x1, yTop - 1, stZ1, PAL.loftPlank);
+    g.clearBox(x0, yTop, stZ0, x1, PLATE - 2, stZ1);
+  }
+  // Upper 2F landing pad (x = 104..115, z = 22..31) with unobstructed headroom
+  g.box(104, FLOOR2 - 1, stZ0, 115, FLOOR2, stZ1, PAL.loftPlank);
+  g.clearBox(104, FLOOR2 + 1, stZ0, 115, PLATE - 2, stZ1);
+
+  // =========================================================================
   // 8. COMPLIANT GLASS PANES, CLOTH PARTS & KINETIC PARTS (STRICT SCHEMA)
   // =========================================================================
   const glassPanes = Object.freeze([
@@ -791,20 +814,38 @@ export function build(id = entryId, ctx = {}) {
     kineticParts,
   });
 
-  // Bind named submesh identifiers onto object3D buffers & children for 100% getObjectByName hit
+  // Extract named movable submeshes into positioned child groups so getObjectByName hits without double-rendering
   if (Array.isArray(handle.object3D?.buffers)) {
-    for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
-      const buf = handle.object3D.buffers[i];
-      if (buf && (buf.materialKey === ROTOR_NODE || buf.materialKey === HOIST_NODE)) {
-        buf.name = buf.materialKey;
-        if (handle.object3D.children?.[i]) {
-          handle.object3D.children[i].name = buf.materialKey;
-        }
+    const movableKeys = new Set([ROTOR_NODE, HOIST_NODE]);
+    const staticBuffers = [];
+    const extractedPositions = new Set();
+    const movableChildren = [];
+    for (const buf of handle.object3D.buffers) {
+      if (buf && movableKeys.has(buf.materialKey)) {
+        const partName = buf.materialKey;
+        extractedPositions.add(buf.positions);
+        buf.name = `${partName}_mesh`;
+        movableChildren.push({
+          name: partName,
+          position: Object.freeze([0, 0, 0]),
+          buffers: [buf],
+          children: [],
+          getObjectByName(query) {
+            return query === partName ? this : undefined;
+          },
+        });
+      } else {
+        staticBuffers.push(buf);
       }
     }
+    handle.object3D.buffers = staticBuffers;
+    const baseChildren = Array.isArray(handle.object3D.children)
+      ? handle.object3D.children.filter((ch) => !extractedPositions.has(ch?.geometry?.attributes?.position?.array))
+      : [];
+    handle.object3D.children = [...baseChildren, ...movableChildren];
   }
 
-  if (handle.object3D && typeof handle.object3D.getObjectByName !== 'function') {
+  if (handle.object3D) {
     handle.object3D.getObjectByName = function getObjectByName(name) {
       if (!name) return undefined;
       const walk = (node) => {

@@ -324,9 +324,8 @@ export function build(id = entryId, ctx = {}) {
   g.clearBox(A + 3, 2, C + 3, B - 2, FLOOR2 - 2, D - 2);
   g.clearBox(A + 3, FLOOR2 + 1, C + 3, B - 2, PLATE - 2, D - 2);
 
-  // Story 2 structural cedar floor deck at FLOOR2 (32..35) with open stairwell shaft
-  g.box(A + 3, FLOOR2 - 2, C + 3, B - 2, FLOOR2 + 1, D - 2, cedarWall);
-  g.clearBox(A + 6, FLOOR2 - 2, C + 6, A + 18, FLOOR2 + 1, C + 22);
+  // Story 2 structural cedar floor deck at FLOOR2 (32..33, top stance 34 = 3.40m)
+  g.box(A + 3, FLOOR2 - 2, C + 3, B - 2, FLOOR2 - 1, D - 2, cedarWall);
 
   // =========================================================================
   // 2. FOUR-SIDED CURVED WOODLAND PILASTERS, HONEYCOMB RELIEF & SOUTH VERANDA
@@ -336,6 +335,8 @@ export function build(id = entryId, ctx = {}) {
     g.box(A - 2, ty, C - 2, B + 3, ty + 2, D + 3, walnutCurved);
     g.clearBox(A + 3, ty, C + 3, B - 2, ty + 2, D - 2);
   }
+  // Restore full 2-voxel 2F cedar floor deck (y = 32..33, top = 3.40m) after belt-course carve
+  g.box(A + 3, FLOOR2 - 2, C + 3, B - 2, FLOOR2 - 1, D - 2, cedarWall);
   for (let hx = A + 6; hx <= B - 6; hx += 8) {
     g.box(hx, FLOOR2, D + 2, hx + 3, FLOOR2 + 2, D + 3, honeyGold);
     g.box(hx, FLOOR2, C - 2, hx + 3, FLOOR2 + 2, C - 1, honeyGold);
@@ -482,6 +483,29 @@ export function build(id = entryId, ctx = {}) {
   g.box(MID - 11, roofPeakY + 5, MID_Z - 7, MID + 12, roofPeakY + 6, MID_Z - 6, honeyGold, VENT_KEY);
   g.box(MID - 11, roofPeakY + 5, MID_Z + 7, MID + 12, roofPeakY + 6, MID_Z + 8, honeyGold, VENT_KEY);
 
+  // =========================================================================
+  // 5b. CONTINUOUS INTERIOR TIMBER STAIRCASE (1F -> 2F, even-aligned for LOD0/LOD1)
+  // =========================================================================
+  // Runs along North interior wall (z = 20..29, 1.0m wide) with rise=2 (0.20m), run=4 (0.40m).
+  const stZ0 = 20;
+  const stZ1 = 29;
+  const stSteps = 15; // tops 4, 6, ..., 32 stepping onto 2F deck top 34 (3.40m)
+  g.box(92, 0, stZ0, 103, 1, stZ1, mossyStone);
+  g.clearBox(92, 2, stZ0, 103, FLOOR2 - 3, stZ1);
+  for (let k = 0; k < stSteps; k += 1) {
+    const x1 = 91 - k * 4;
+    const x0 = x1 - 3;
+    const yTop = 2 + (k + 1) * 2;
+    if (yTop - 3 >= 2) {
+      g.box(x0, 2, stZ0, x1, yTop - 3, stZ1, walnutCurved);
+    }
+    g.box(x0, yTop - 2, stZ0, x1, yTop - 1, stZ1, cedarWall);
+    g.clearBox(x0, yTop, stZ0, x1, PLATE - 2, stZ1);
+  }
+  // Upper 2F landing pad (x = 20..31, z = 20..29) with unobstructed headroom
+  g.box(20, FLOOR2 - 2, stZ0, 31, FLOOR2 - 1, stZ1, cedarWall);
+  g.clearBox(20, FLOOR2, stZ0, 31, PLATE - 2, stZ1);
+
   // Emeraldbough Woven Pennants (compliant `clothParts`: `pin: 'top'`, `rotation: [0,0,0]`, numeric `tint`)
   const clothParts = Object.freeze([
     Object.freeze({
@@ -536,20 +560,38 @@ export function build(id = entryId, ctx = {}) {
     kineticParts,
   });
 
-  // Bind named movable submesh buffers & children so getObjectByName(node) hits 100%
+  // Extract named movable submeshes into positioned child groups so getObjectByName hits without double-rendering
   if (Array.isArray(handle.object3D?.buffers)) {
-    for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
-      const buf = handle.object3D.buffers[i];
-      if (buf && (buf.materialKey === VENT_KEY || buf.materialKey === SIGN_KEY)) {
-        buf.name = buf.materialKey;
-        if (handle.object3D.children?.[i]) {
-          handle.object3D.children[i].name = buf.materialKey;
-        }
+    const movableKeys = new Set([VENT_KEY, SIGN_KEY]);
+    const staticBuffers = [];
+    const extractedPositions = new Set();
+    const movableChildren = [];
+    for (const buf of handle.object3D.buffers) {
+      if (buf && movableKeys.has(buf.materialKey)) {
+        const partName = buf.materialKey;
+        extractedPositions.add(buf.positions);
+        buf.name = `${partName}_mesh`;
+        movableChildren.push({
+          name: partName,
+          position: Object.freeze([0, 0, 0]),
+          buffers: [buf],
+          children: [],
+          getObjectByName(query) {
+            return query === partName ? this : undefined;
+          },
+        });
+      } else {
+        staticBuffers.push(buf);
       }
     }
+    handle.object3D.buffers = staticBuffers;
+    const baseChildren = Array.isArray(handle.object3D.children)
+      ? handle.object3D.children.filter((ch) => !extractedPositions.has(ch?.geometry?.attributes?.position?.array))
+      : [];
+    handle.object3D.children = [...baseChildren, ...movableChildren];
   }
 
-  if (handle.object3D && typeof handle.object3D.getObjectByName !== 'function') {
+  if (handle.object3D) {
     handle.object3D.getObjectByName = function getObjectByName(name) {
       if (!name) return undefined;
       const walk = (node) => {

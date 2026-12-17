@@ -414,8 +414,8 @@ function buildNamedBoxSubmesh(name, boxes) {
   const normArr = new Float32Array(normals);
   const colArr = new Float32Array(colors);
   const idxArr = new Uint32Array(indices);
-  return {
-    name,
+  const meshBuf = {
+    name: `${name}_mesh`,
     type: 'Mesh',
     materialKey: 'forged_metal',
     positions: posArr,
@@ -431,6 +431,15 @@ function buildNamedBoxSubmesh(name, boxes) {
       index: { array: idxArr, count: idxArr.length },
     },
     children: [],
+  };
+  return {
+    name,
+    position: Object.freeze([0, 0, 0]),
+    buffers: [meshBuf],
+    children: [],
+    getObjectByName(query) {
+      return query === name ? this : undefined;
+    },
   };
 }
 
@@ -553,16 +562,7 @@ export function build(id = entryId, ctx = {}) {
   g.box(PLAN_A + WT, FLOOR_2 - 1, PLAN_C + WT, PLAN_B - WT, FLOOR_2, EAST_FRONT_Z - WT, mat.floorWood);
   g.box(PLAN_A + WT, FLOOR_2 - 1, EAST_FRONT_Z - WT, WING_X - WT, FLOOR_2, PLAN_D - WT, mat.floorWood);
   // Central lightwell opening on 2F ceiling directly under the glass conservatory skylight
-  // Clean compact stairwell tucked along east wall (x = 73..80, z = 22..46)
-  g.clearBox(73, FLOOR_2 - 1, 22, 80, FLOOR_2 + 2, 46);
-  if (isHighDetail) {
-    for (let s = 0; s < 13; s += 1) {
-      const sy = FLOOR_1 + 1 + s * 2;
-      const sz = 45 - Math.round(s * 1.7);
-      g.box(74, sy, sz - 1, 79, sy + 1, sz, mat.timberDark);
-    }
-    g.box(73, FLOOR_2 + 1, 22, 74, FLOOR_2 + 8, 46, mat.bambooTimber);
-  }
+  // Continuous even-aligned interior L-staircase is carved after facade windows below
 
   // 4. Front & Rear Unobstructed Arched Doorways + Four-Facade Stepped Piers & Botanical Windows
   const wfEastFront = wallFrame(g, 'front', EAST_FRONT_Z);
@@ -803,6 +803,38 @@ export function build(id = entryId, ctx = {}) {
     { gx: PLAN_B + 2, gy: FLOOR_2 - 2, gz: PLAN_C + 20, w: 1.6, h: 0.65, tint: 0x3b664f, rotY: Math.PI * 0.5, phase: 2.6 },
   ];
 
+  // Continuous even-aligned interior L-staircase (NW bay, all LODs, clear of window reveals & doors)
+  // 1F floor top = 6, 2F floor top = 34 (rise = 28 -> 14 steps of rise=2, run=4; 1.25m wide).
+  g.box(18, FLOOR_1, 52, 27, FLOOR_1, 61, mat.floorStone);
+  g.clearBox(18, FLOOR_1 + 1, 52, 27, FLOOR_2 - 2, 61);
+  // Flight 1: x = 18..27, rising -Z from z = 51 down to 28 (6 steps, tops 8..18)
+  for (let k = 0; k < 6; k += 1) {
+    const z1 = 51 - k * 4;
+    const z0 = z1 - 3;
+    const yTop = FLOOR_1 + 1 + (k + 1) * 2;
+    if (yTop - 3 >= FLOOR_1 + 1) {
+      g.box(18, FLOOR_1 + 1, z0, 27, yTop - 3, z1, mat.bambooTimber);
+    }
+    g.box(18, yTop - 2, z0, 27, yTop - 1, z1, mat.timberDark);
+    g.clearBox(18, yTop, z0, 27, PLATE - 2, z1);
+  }
+  // Corner landing: x = 18..27, z = 18..27 (top 18)
+  g.box(18, FLOOR_1 + 1, 18, 27, 15, 27, mat.bambooTimber);
+  g.box(18, 16, 18, 27, 17, 27, mat.timberDark);
+  g.clearBox(18, 18, 18, 27, PLATE - 2, 27);
+  // Flight 2: z = 18..27, rising +X from x = 28 to 55 (7 steps, tops 20..32)
+  for (let k = 0; k < 7; k += 1) {
+    const x0 = 28 + k * 4;
+    const x1 = x0 + 3;
+    const yTop = 18 + (k + 1) * 2;
+    g.box(x0, FLOOR_1 + 1, 18, x1, yTop - 3, 27, mat.bambooTimber);
+    g.box(x0, yTop - 2, 18, x1, yTop - 1, 27, mat.timberDark);
+    g.clearBox(x0, yTop, 18, x1, PLATE - 2, 27);
+  }
+  // Upper 2F landing pad (x = 56..65, z = 18..27) stepping onto 2F deck (top 34)
+  g.box(56, FLOOR_2 - 1, 18, 65, FLOOR_2, 27, mat.floorWood);
+  g.clearBox(56, FLOOR_2 + 1, 18, 65, PLATE - 2, 27);
+
   // 6. Compute occupied center, invoke mandatory inspectGrid hook, and assemble channels
   const occ = measureOccupied(g);
   const local = (gx, gy, gz) => [
@@ -845,19 +877,20 @@ export function build(id = entryId, ctx = {}) {
   const kineticParts = Object.freeze([
     Object.freeze({
       node: 'apothecary_skylight_vent',
-      mode: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
       axis: Object.freeze([1, 0, 0]),
       pivot: ventPivot,
       amplitude: 0.42,
-      periodSeconds: 4.6,
+      speed: 1.4,
     }),
     Object.freeze({
       node: 'apothecary_swing_sign',
-      mode: 'pendulum',
+      mode: 'oscillate',
       axis: Object.freeze([1, 0, 0]),
       pivot: signPivot,
       amplitude: 0.20,
-      periodSeconds: 3.2,
+      speed: 1.9635,
     }),
   ]);
 

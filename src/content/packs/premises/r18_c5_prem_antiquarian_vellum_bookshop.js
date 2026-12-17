@@ -408,8 +408,8 @@ function buildNamedBoxSubmesh(name, boxes) {
   const normArr = new Float32Array(normals);
   const colArr = new Float32Array(colors);
   const idxArr = new Uint32Array(indices);
-  return {
-    name,
+  const meshBuf = {
+    name: `${name}_mesh`,
     type: 'Mesh',
     materialKey: 'forged_metal',
     positions: posArr,
@@ -425,6 +425,15 @@ function buildNamedBoxSubmesh(name, boxes) {
       index: { array: idxArr, count: idxArr.length },
     },
     children: [],
+  };
+  return {
+    name,
+    position: Object.freeze([0, 0, 0]),
+    buffers: [meshBuf],
+    children: [],
+    getObjectByName(query) {
+      return query === name ? this : undefined;
+    },
   };
 }
 
@@ -528,19 +537,7 @@ export function build(id = entryId, ctx = {}) {
 
   // 3. Pure Empty Walkable 2-Story Interior (ZERO baked bookcases, counters, tables, or books!)
   g.box(PLAN_A + WT, FLOOR_2 - 1, PLAN_C + WT, PLAN_B - WT, FLOOR_2, PLAN_D - WT, mat.floorTimber);
-  // Clean stairwell opening tucked along east wall (x = 64..75, z = 25..55)
-  g.clearBox(64, FLOOR_2 - 1, 25, 75, FLOOR_2 + 2, 55);
-  if (isHighDetail) {
-    const stairSteps = 14;
-    for (let s = 0; s < stairSteps; s += 1) {
-      const sy = FLOOR_1 + 1 + s * 2;
-      const sz = 54 - Math.floor((s * 26) / stairSteps);
-      g.box(65, sy, sz - 1, 74, sy + 1, sz, mat.mahogany);
-    }
-    // 2F stairwell handrail
-    g.box(64, FLOOR_2 + 1, 25, 65, FLOOR_2 + 8, 55, mat.darkWalnut);
-    g.box(64, FLOOR_2 + 1, 54, 75, FLOOR_2 + 8, 55, mat.darkWalnut);
-  }
+  // Continuous even-aligned interior staircase is carved along the West wall after windows below
   // 4 slender interior structural walnut columns (leaving spacious open leasable floor)
   for (const px of [PLAN_A + 16, PLAN_B - 20]) {
     for (const pz of [PLAN_C + 16, PLAN_D - 16]) {
@@ -665,8 +662,8 @@ export function build(id = entryId, ctx = {}) {
   }
   g.clearBox(chimX - 2, FLOOR_1 + 8, PLAN_C - 5, chimX + 2, 92, PLAN_C - 3);
 
-  // Rear delivery arched doorway genuinely hollowed
-  g.clearBox(MID - 14, FLOOR_1 + 1, PLAN_C - 3, MID - 6, FLOOR_1 + 18, PLAN_C + 4);
+  // Rear delivery arched doorway genuinely hollowed (clear of pier at x = 32)
+  g.clearBox(MID - 13, FLOOR_1 + 1, PLAN_C - 4, MID - 6, FLOOR_1 + 20, PLAN_C + 5);
   archRing(wfRear, {
     center: MID - 10,
     spring: FLOOR_1 + 13,
@@ -880,6 +877,24 @@ export function build(id = entryId, ctx = {}) {
     });
   }
 
+  // Continuous even-aligned interior staircase along West wall (all LODs, clear of columns & rear probe)
+  // 1F floor top = 5 LOD0 / 6 LOD1, 2F floor top = 33 LOD0 / 34 LOD1 (14 steps of rise=2, run=2; 1.0m wide).
+  g.box(22, FLOOR_1, 60, 29, FLOOR_1, 71, mat.floorStone);
+  g.clearBox(22, FLOOR_1 + 1, 60, 29, FLOOR_2 - 2, 71);
+  for (let k = 0; k < 14; k += 1) {
+    const z1 = 59 - k * 2;
+    const z0 = z1 - 1;
+    const yTop = 6 + k * 2; // 6, 8, ..., 32
+    if (yTop - 3 >= FLOOR_1 + 1) {
+      g.box(22, FLOOR_1 + 1, z0, 29, yTop - 3, z1, mat.darkWalnut);
+    }
+    g.box(22, Math.max(FLOOR_1 + 1, yTop - 2), z0, 29, yTop - 1, z1, mat.mahogany);
+    g.clearBox(22, yTop, z0, 29, PLATE - 2, z1);
+  }
+  // Upper 2F landing pad (x = 22..29, z = 22..31) stepping onto 2F deck
+  g.box(22, FLOOR_2 - 1, 22, 29, FLOOR_2, 31, mat.floorTimber);
+  g.clearBox(22, FLOOR_2 + 1, 22, 29, PLATE - 2, 31);
+
   // 8. Compute occupied center, invoke mandatory inspectGrid hook, and assemble channels
   const occ = measureOccupied(g);
   const local = (gx, gy, gz) => [
@@ -932,19 +947,20 @@ export function build(id = entryId, ctx = {}) {
   const kineticParts = Object.freeze([
     Object.freeze({
       node: 'bookshop_swing_sign',
-      mode: 'pendulum',
+      mode: 'oscillate',
       axis: Object.freeze([1, 0, 0]),
       pivot: signPivot,
       amplitude: 0.18,
-      periodSeconds: 3.4,
+      speed: 1.848,
     }),
     Object.freeze({
       node: 'bookshop_attic_shutter',
-      mode: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
       axis: Object.freeze([0, 1, 0]),
       pivot: shutterPivot,
       amplitude: 0.45,
-      periodSeconds: 4.5,
+      speed: 1.4,
     }),
   ]);
 

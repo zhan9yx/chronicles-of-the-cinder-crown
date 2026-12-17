@@ -119,6 +119,14 @@ export const interiorMeta = Object.freeze({
       runM: r4(44 * VS),
     }),
   ]),
+  door: Object.freeze({
+    id: 'main_shop_portal',
+    cellX: MID_X,
+    cellY: GRADE,
+    cellZ: D,
+    widthCells: 32,
+    heightCells: 42,
+  }),
   doors: Object.freeze([
     Object.freeze({
       id: 'main_shop_portal',
@@ -222,6 +230,14 @@ export const atomicSpec = Object.freeze({
       node: 'dyeworks_shop_door',
       socket: 'main_shop_portal',
       at: Object.freeze([-1.0, r4(GRADE * VS), 3.0]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'main_shop_door_control',
+      kind: 'control',
+      node: 'dyeworks_shop_door',
+      socket: 'main_shop_portal',
+      at: Object.freeze([-1.0, r4((GRADE + 16) * VS), 3.0]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -620,18 +636,46 @@ function buildSideAndRearFacades(g, glassSpecs, clothSpecs, isHighDetail) {
 }
 
 function buildEmptyInteriorStairsAndRoof(g, isHighDetail) {
-  // Pure empty 2-story shop shell — structural open timber staircase ONLY!
-  const sx0 = A + 8;
-  const sx1 = A + 24;
-  const steps = 28;
-  for (let i = 0; i < steps; i += 1) {
-    const sy = GRADE + 1 + i * 2;
-    const sz = C + 12 + Math.round(i * 1.55);
-    g.clearBox(sx0, sy + 2, sz - 2, sx1, Math.min(FLOOR2 + 24, sy + 26), sz + 2);
-    g.box(sx0, Math.max(GRADE, sy - 2), sz - 1, sx1, sy, sz + 1, M.timberDark);
-    g.box(sx0, sy + 1, sz - 1, sx1, sy + 1, sz + 1, M.timberLight);
+  // Pure empty 2-story shop shell - continuous even-aligned U-turn timber staircase along West wall (all LODs)
+  // 1F floor top = 7 LOD0 / 8 LOD1, 2F floor top = 63 LOD0 / 64 LOD1 (rise=4, run=6; 1.0m wide flights).
+  // Opens to the North-West hall (z = 32..49) so approach stays wide open and clear of the open front door leaf.
+  const f1x0 = A + 8; // 36
+  const f1x1 = A + 23; // 51
+  const f2x0 = A + 26; // 54
+  const f2x1 = A + 41; // 69
+  // Lower landing (z = 32..49)
+  g.box(f1x0, GRADE, 32, f1x1, GRADE, 49, M.floorA);
+  g.clearBox(f1x0, GRADE + 1, 32, f1x1, FLOOR2 - 2, 49);
+  // Flight 1: rising +Z from z = 50 to 91 (7 steps, tops 10, 14, 18, 22, 26, 30, 34)
+  for (let k = 0; k < 7; k += 1) {
+    const z0 = 50 + k * 6;
+    const z1 = z0 + 5;
+    const yTop = 10 + k * 4;
+    if (yTop - 3 >= GRADE + 1) {
+      g.box(f1x0, GRADE + 1, z0, f1x1, yTop - 3, z1, M.timberDark);
+    }
+    g.box(f1x0, yTop - 2, z0, f1x1, yTop - 1, z1, M.timberLight);
+    g.clearBox(f1x0, yTop, z0, f1x1, PLATE - 4, z1);
   }
-  g.box(sx1 + 1, FLOOR2 + 1, C + 10, sx1 + 2, FLOOR2 + 12, C + 58, M.timberDark);
+  // Switchback mid-landing (z = 92..107, top 34)
+  g.box(f1x0, GRADE + 1, 92, f2x1, 31, 107, M.timberDark);
+  g.box(f1x0, 32, 92, f2x1, 33, 107, M.timberLight);
+  g.clearBox(f1x0, 34, 92, f2x1, PLATE - 4, 107);
+  // Central timber spine separating Flight 1 and Flight 2 (x = 52..53, z = 50..91)
+  g.box(f1x1 + 1, GRADE + 1, 50, f2x0 - 1, 33, 91, M.timberDark);
+  g.clearBox(f1x1 + 1, 34, 50, f2x0 - 1, PLATE - 4, 91);
+  // Flight 2: rising -Z from z = 91 down to 50 (7 steps, tops 38, 42, 46, 50, 54, 58, 62)
+  for (let k = 0; k < 7; k += 1) {
+    const z1 = 91 - k * 6;
+    const z0 = z1 - 5;
+    const yTop = 38 + k * 4;
+    g.box(f2x0, GRADE + 1, z0, f2x1, yTop - 3, z1, M.timberDark);
+    g.box(f2x0, yTop - 2, z0, f2x1, yTop - 1, z1, M.timberLight);
+    g.clearBox(f2x0, yTop, z0, f2x1, PLATE - 4, z1);
+  }
+  // Upper 2F landing pad (x = 54..69, z = 32..49)
+  g.box(f2x0, FLOOR2, 32, f2x1, FLOOR2, 49, M.floorA);
+  g.clearBox(f2x0, FLOOR2 + 1, 32, f2x1, PLATE - 4, 49);
 
   // Pitched Indigo-Slate Gable Roof
   const JA = A - 3;
@@ -739,21 +783,37 @@ function bindNamedKineticNodes(handle, kineticParts) {
   const bufs = obj.buffers || [];
   const namedMap = new Map();
 
-  for (let i = 0; i < bufs.length; i += 1) {
-    const buf = bufs[i];
+  const staticBuffers = [];
+  const extractedPositions = new Set();
+  const movableChildren = [];
+
+  for (const buf of bufs) {
     if (buf && targetNames.has(buf.materialKey)) {
-      buf.name = buf.materialKey;
-      if (obj.children?.[i]) {
-        obj.children[i].name = buf.materialKey;
-        namedMap.set(buf.materialKey, obj.children[i]);
-      } else {
-        namedMap.set(buf.materialKey, buf);
-      }
+      const partName = buf.materialKey;
+      extractedPositions.add(buf.positions);
+      buf.name = `${partName}_mesh`;
+      const groupNode = {
+        name: partName,
+        position: Object.freeze([0, 0, 0]),
+        buffers: [buf],
+        children: [],
+        getObjectByName(query) {
+          return query === partName ? this : undefined;
+        },
+      };
+      movableChildren.push(groupNode);
+      namedMap.set(partName, groupNode);
+    } else {
+      staticBuffers.push(buf);
     }
   }
+  obj.buffers = staticBuffers;
+  const baseChildren = Array.isArray(obj.children)
+    ? obj.children.filter((ch) => !extractedPositions.has(ch?.geometry?.attributes?.position?.array))
+    : [];
+  obj.children = [...baseChildren, ...movableChildren];
 
-  if (typeof obj.getObjectByName !== 'function') {
-    obj.getObjectByName = (name) => {
+  obj.getObjectByName = (name) => {
       if (obj.name === name) return obj;
       if (namedMap.has(name)) return namedMap.get(name);
       if (Array.isArray(obj.children)) {
@@ -761,12 +821,11 @@ function bindNamedKineticNodes(handle, kineticParts) {
           if (c?.name === name) return c;
         }
       }
-      for (const b of bufs) {
+      for (const b of obj.buffers) {
         if (b?.name === name) return b;
       }
       return null;
     };
-  }
 }
 
 export function build(id = entryId, ctx = {}) {
@@ -817,6 +876,7 @@ export function build(id = entryId, ctx = {}) {
     Object.freeze({
       node: 'dyeworks_drying_hoist_bar',
       mode: 'actuator',
+      travel: 'slide',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([mX(MID_X + 35), mY(PLATE - 18), mZ(JD + 14)]),
       amplitude: 0.24,
@@ -824,7 +884,7 @@ export function build(id = entryId, ctx = {}) {
     }),
     Object.freeze({
       node: 'dyeworks_swing_sign',
-      mode: 'pendulum',
+      mode: 'oscillate',
       axis: Object.freeze([1, 0, 0]),
       pivot: Object.freeze([mX(MID_X - 38), mY(FLOOR2 + 24), mZ(JD + 11)]),
       amplitude: 0.22,
@@ -832,7 +892,8 @@ export function build(id = entryId, ctx = {}) {
     }),
     Object.freeze({
       node: 'dyeworks_shop_door',
-      mode: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([mX(MID_X - 16), mY(GRADE + 1), mZ(D - 3)]),
       amplitude: 0.5,

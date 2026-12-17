@@ -123,16 +123,23 @@ export const interiorMeta = Object.freeze({
 
 const WATER_LAYOUT_V2 = Object.freeze({
   version: 2,
-  basins: Object.freeze([
+  pools: Object.freeze([
     Object.freeze({
       id: 'frostpass_hotspring_stone_basin',
-      kind: 'hotspring_pool',
-      minLocal: Object.freeze([toLocalX(24), toLocalY(2), toLocalZ(24)]),
-      maxLocal: Object.freeze([toLocalX(62), toLocalY(9), toLocalZ(68)]),
-      surfaceY: toLocalY(7),
-      drainable: true,
+      // Aligned to centered occupied voxel bounds (cx = 70.5, cz = 53.5) for inner basin x = 24..62, z = 24..68
+      outlineXZ: Object.freeze([
+        Object.freeze([-4.65, -2.95]),
+        Object.freeze([-0.75, -2.95]),
+        Object.freeze([-0.75, 1.55]),
+        Object.freeze([-4.65, 1.55]),
+      ]),
+      bottomY: 0.2,
+      levelY: 0.75,
+      rimY: 1.0,
+      waveM: 0.015,
     }),
   ]),
+  flows: Object.freeze([]),
 });
 
 export const spec = Object.freeze({
@@ -347,10 +354,8 @@ export function build(id = entryId, ctx = {}) {
   g.box(24, 2, 24, 28, 5, 68, basalt);
   g.box(24, 2, 64, 62, 5, 68, basalt);
 
-  // Story 2 hardwood frost-pine floor deck at FLOOR2 (32..35) with open stairwell shaft
-  g.box(A + 4, FLOOR2 - 2, C + 4, B - 3, FLOOR2 + 1, D - 3, pineTrim);
-  // Open stairwell shaft in North-East corner
-  g.clearBox(B - 20, FLOOR2 - 2, C + 6, B - 6, FLOOR2 + 1, C + 22);
+  // Story 2 hardwood frost-pine floor deck at FLOOR2 (32..33, top stance 34 = 3.40m)
+  g.box(A + 4, FLOOR2 - 2, C + 4, B - 3, FLOOR2 - 1, D - 3, pineTrim);
   // Open steam-draft ceiling well above hot-spring pool (allows warm steam up to ridge louver)
   g.clearBox(34, FLOOR2 - 2, 36, 52, FLOOR2 + 1, 56);
 
@@ -371,6 +376,9 @@ export function build(id = entryId, ctx = {}) {
     g.box(A - 3, ty, C - 3, B + 4, ty + 2, D + 4, pineDark);
     g.clearBox(A + 4, ty, C + 4, B - 3, ty + 2, D - 3);
   }
+  // Restore full 2-voxel 2F pine floor deck (y = 32..33, top = 3.40m) & steam well after belt-course carve
+  g.box(A + 4, FLOOR2 - 2, C + 4, B - 3, FLOOR2 - 1, D - 3, pineTrim);
+  g.clearBox(34, FLOOR2 - 2, 36, 52, FLOOR2 + 1, 56);
   // Heavy stepped basalt buttresses on North (-Z = C), West (-X = A), and East (+X = B)
   for (const bx of [A + 22, MID, B - 24]) {
     g.box(bx - 2, 0, C - 5, bx + 3, 24, C + 1, basalt);
@@ -535,6 +543,44 @@ export function build(id = entryId, ctx = {}) {
   g.box(MID - 13, roofPeakY + 5, MID_Z + 7, MID + 14, roofPeakY + 6, MID_Z + 8, brassGold, LOUVER_KEY);
   g.box(MID - 1, roofPeakY + 4, MID_Z - 5, MID + 2, roofPeakY + 9, MID_Z + 6, ironMid, LOUVER_KEY);
 
+  // =========================================================================
+  // 6b. CONTINUOUS U-TURN INTERIOR TIMBER STAIRCASE (NE bay, 1F -> 2F)
+  // =========================================================================
+  // Even-aligned flights (1.0m wide), rise=2 (0.20m), run=4 (0.40m), clear of basin & East firebox.
+  // Lower landing (x = 68..77, z = 20..29)
+  g.box(68, 0, 20, 77, 1, 29, basalt);
+  g.clearBox(68, 2, 20, 77, FLOOR2 - 3, 29);
+  // Flight 1: z = 20..29, rising +X from x = 78 to 105 (7 steps, tops 4..16)
+  for (let k = 0; k < 7; k += 1) {
+    const x0 = 78 + k * 4;
+    const x1 = x0 + 3;
+    const yTop = 2 + (k + 1) * 2;
+    if (yTop - 3 >= 2) {
+      g.box(x0, 2, 20, x1, yTop - 3, 29, pineDark);
+    }
+    g.box(x0, yTop - 2, 20, x1, yTop - 1, 29, pineTrim);
+    g.clearBox(x0, yTop, 20, x1, PLATE - 2, 29);
+  }
+  // Mid-landing: x = 106..115, z = 20..41 (top 16)
+  g.box(106, 2, 20, 115, 13, 41, pineDark);
+  g.box(106, 14, 20, 115, 15, 41, pineTrim);
+  g.clearBox(106, 16, 20, 115, PLATE - 2, 41);
+  // Central timber spine separating Flight 1 and Flight 2 (x = 74..105, z = 30..31)
+  g.box(74, 2, 30, 105, 15, 31, pineDark);
+  g.clearBox(74, 16, 30, 105, PLATE - 2, 31);
+  // Flight 2: z = 32..41, rising -X from x = 105 down to 74 (8 steps, tops 18..32)
+  for (let k = 0; k < 8; k += 1) {
+    const x1 = 105 - k * 4;
+    const x0 = x1 - 3;
+    const yTop = 16 + (k + 1) * 2;
+    g.box(x0, 2, 32, x1, yTop - 3, 41, pineDark);
+    g.box(x0, yTop - 2, 32, x1, yTop - 1, 41, pineTrim);
+    g.clearBox(x0, yTop, 32, x1, PLATE - 2, 41);
+  }
+  // Upper 2F landing pad (x = 64..73, z = 32..41) stepping cleanly onto 2F deck (top 34)
+  g.box(64, FLOOR2 - 2, 32, 73, FLOOR2 - 1, 41, pineTrim);
+  g.clearBox(64, FLOOR2, 32, 73, PLATE - 2, 41);
+
   // Ironthorn Frostpass Garrison Banners (compliant `clothParts`: `pin: 'top'`, `rotation: [0,0,0]`, numeric `tint`)
   const clothParts = Object.freeze([
     Object.freeze({
@@ -590,21 +636,52 @@ export function build(id = entryId, ctx = {}) {
     kineticParts,
   });
 
-  // Bind named movable submesh buffers & children so getObjectByName(node) hits 100%
+  // Extract named movable submeshes into positioned child groups so getObjectByName hits without double-rendering
   if (Array.isArray(handle.object3D?.buffers)) {
-    for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
-      const buf = handle.object3D.buffers[i];
-      if (buf && (buf.materialKey === VALVE_KEY || buf.materialKey === LOUVER_KEY)) {
-        buf.name = buf.materialKey;
-        if (handle.object3D.children?.[i]) {
-          handle.object3D.children[i].name = buf.materialKey;
-        }
+    const movableKeys = new Set([VALVE_KEY, LOUVER_KEY]);
+    const staticBuffers = [];
+    const extractedPositions = new Set();
+    const movableChildren = [];
+    for (const buf of handle.object3D.buffers) {
+      if (buf && movableKeys.has(buf.materialKey)) {
+        const partName = buf.materialKey;
+        extractedPositions.add(buf.positions);
+        buf.name = `${partName}_mesh`;
+        movableChildren.push({
+          name: partName,
+          position: Object.freeze([0, 0, 0]),
+          buffers: [buf],
+          children: [],
+          getObjectByName(query) {
+            return query === partName ? this : undefined;
+          },
+        });
+      } else {
+        staticBuffers.push(buf);
       }
     }
+    handle.object3D.buffers = staticBuffers;
+    const baseChildren = Array.isArray(handle.object3D.children)
+      ? handle.object3D.children.filter((ch) => !extractedPositions.has(ch?.geometry?.attributes?.position?.array))
+      : [];
+    handle.object3D.children = [...baseChildren, ...movableChildren];
   }
 
-  handle.object3D.getObjectByName = (name) =>
-    handle.object3D.children?.find((child) => child.name === name) ?? null;
+  handle.object3D.getObjectByName = (name) => {
+    if (!name) return null;
+    const walk = (node) => {
+      if (!node) return null;
+      if (node.name === name) return node;
+      if (Array.isArray(node.children)) {
+        for (const ch of node.children) {
+          const hit = walk(ch);
+          if (hit) return hit;
+        }
+      }
+      return null;
+    };
+    return walk(handle.object3D);
+  };
 
   handle.spec = spec;
   handle.facadePlan = facadePlan;
