@@ -28,6 +28,22 @@ function subjectWorldId(raw) {
     return Array.isArray(parts) && parts.length===3 && typeof parts[0]==='string' ? parts[0] : null;
   } catch { return null; }
 }
+function readOptionalFn(source,key) {
+  if (!source || typeof source!=='object') return {found:false,fn:undefined};
+  const desc=Object.getOwnPropertyDescriptor(source,key);
+  if (!desc) return {found:false,fn:undefined};
+  if (!Object.hasOwn(desc,'value')) return {found:true,fn:undefined};
+  return {found:true,fn:typeof desc.value==='function' ? desc.value : undefined};
+}
+function pickQuestCallback(options,game,content,key) {
+  const fromOptions=readOptionalFn(options,key);
+  if (fromOptions.found) return fromOptions.fn;
+  const fromPorts=readOptionalFn(game?.worldPorts,key);
+  if (fromPorts.found && fromPorts.fn) return fromPorts.fn;
+  const fromContent=readOptionalFn(content,key);
+  if (fromContent.found && fromContent.fn) return fromContent.fn;
+  return undefined;
+}
 function copyOwnHost(host) {
   if (host===undefined) return {};
   if (!isPlainRecord(host)) return null;
@@ -151,8 +167,8 @@ export function createSeedRuntime(game,passportId,options={}) {
     anchor:(name,ctx,id)=>findSceneAnchor(world,budget.worldSeed,name,ctx,id),
     spawn:entity=>spawnQuestEntity(game,entity),
     startCombat:request=>startQuestCombat(game,request),
-    resolveActorBinding:options.resolveActorBinding,
-    onBindingChange:options.onBindingChange,
+    resolveActorBinding:pickQuestCallback(options,game,content,'resolveActorBinding'),
+    onBindingChange:pickQuestCallback(options,game,content,'onBindingChange'),
     readScene,notify,
   });
   const director=new WorldSeedQuestDirector({worldSeed:budget.worldSeed,binder,
@@ -440,7 +456,12 @@ export function tickSeedQuests(game,dt,hero,underground) {
   if(!game.seedQuestRuntime?.matches(id)) {
     game.seedQuestRuntime?.dispose();
     game.seedQuestRuntime=null;
-    const runtime=createSeedRuntime(game,id);
+    const resolveActorBinding=pickQuestCallback(null,game,game.seedQuestContent,'resolveActorBinding');
+    const onBindingChange=pickQuestCallback(null,game,game.seedQuestContent,'onBindingChange');
+    const runtimeOptions={};
+    if (resolveActorBinding) runtimeOptions.resolveActorBinding=resolveActorBinding;
+    if (onBindingChange) runtimeOptions.onBindingChange=onBindingChange;
+    const runtime=createSeedRuntime(game,id,runtimeOptions);
     const save=game.pendingSeedQuests;
     try { if (save) runtime.restore(save,hero,{deferScene:clockOnly}); }
     catch (error) { runtime.dispose(); throw error; }

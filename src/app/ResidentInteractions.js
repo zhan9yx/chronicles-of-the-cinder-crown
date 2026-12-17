@@ -46,6 +46,20 @@ const posKey = pos => `pos:${Math.round(pos.x * 100)},${Math.round((pos.y ?? 0) 
 const resident = e => !e.removed && e.mesh && (/^(npc|.*_npc|rival_adventurer)$/.test(e.kind) || e.residentId);
 const reject = (reasonZh, code) => (code ? { ok: false, code, reasonZh } : { ok: false, reasonZh });
 
+function readOwnValue(obj, key) {
+  if (!obj || typeof obj !== 'object') return { found: false, value: undefined };
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc || !Object.prototype.hasOwnProperty.call(desc, 'value')) return { found: false, value: undefined };
+  return { found: true, value: desc.value };
+}
+
+function readSeedResidents(container) {
+  const seed = readOwnValue(container, 'seed');
+  if (!seed.found || !seed.value || typeof seed.value !== 'object') return undefined;
+  const flag = readOwnValue(seed.value, 'residents');
+  return flag.found && typeof flag.value === 'boolean' ? flag.value : undefined;
+}
+
 function compareCodePoint(a, b) {
   if (a === b) return 0;
   let i = 0;
@@ -191,12 +205,14 @@ export class ResidentInteractions {
 
     const schedules = this.ports.schedules ? {
       getResidentSchedule: actorId => {
+        if (!this.#isResidentsEnabled()) return null;
         const mappedId = this.scene.residentIdForActor(actorId) ?? this.defs.get(actorId)?.residentId ?? actorId;
         const slot = this.ports.schedules.getResidentSchedule?.(mappedId)
           ?? (mappedId !== actorId ? this.ports.schedules.getResidentSchedule?.(actorId) : null);
         return this.#applyDutyToSlot(actorId, slot);
       },
       scheduleAt: (scheduleId, frame) => {
+        if (!this.#isResidentsEnabled()) return null;
         const mappedId = this.scene.residentIdForActor(scheduleId) ?? this.defs.get(scheduleId)?.residentId ?? scheduleId;
         const slot = this.ports.schedules.scheduleAt?.(mappedId, frame)
           ?? (mappedId !== scheduleId ? this.ports.schedules.scheduleAt?.(scheduleId, frame) : null);
@@ -220,10 +236,14 @@ export class ResidentInteractions {
       contextFor: (actorId, frame) => this.#plannerContextFor(actorId, frame),
     };
 
+    const residentsEnabled = this.#isResidentsEnabled();
+    const chooseIntent = this.#resolveChooseIntent();
     this.brain = new LivingNpcEngine({
       worldId: this.worldId,
       witness: this.witness,
-      stepBudget: normalizeStepBudget(this.ports.stepBudget),
+      stepBudget: residentsEnabled ? normalizeStepBudget(this.ports.stepBudget) : null,
+      residentsEnabled,
+      ...(chooseIntent ? { chooseIntent } : null),
       registry,
       schedules,
       affinity: game.affinityService,
@@ -233,6 +253,20 @@ export class ResidentInteractions {
       roll: this.ports.roll,
       readInventory: id => this.#readInventoryQuote(id),
     });
+  }
+
+  #isResidentsEnabled() {
+    const fromPorts = readSeedResidents(this.ports);
+    if (fromPorts !== undefined) return fromPorts;
+    const fromWorld = readSeedResidents(this.game?.worldPorts);
+    return fromWorld === true;
+  }
+
+  #resolveChooseIntent() {
+    const fromPorts = readOwnValue(this.ports, 'chooseIntent');
+    if (fromPorts.found) return typeof fromPorts.value === 'function' ? fromPorts.value : null;
+    const fromWorld = readOwnValue(this.game?.worldPorts, 'chooseIntent');
+    return fromWorld.found && typeof fromWorld.value === 'function' ? fromWorld.value : null;
   }
 
   #readInventoryQuote(inventoryId) {
@@ -369,6 +403,17 @@ export class ResidentInteractions {
   }
 
   #plannerContextFor(actorId, frame) {
+    const upstream = this.ports.planner?.contextFor?.(actorId, frame) ?? {};
+    const chooseIntent = this.#resolveChooseIntent();
+    if (!this.#isResidentsEnabled()) {
+      const legacy = { ...upstream };
+      if (legacy.chooseIntent === undefined && chooseIntent) legacy.chooseIntent = chooseIntent;
+      if (this.ports.planner?.decideNpc === undefined && legacy.residentsEnabled === undefined) {
+        legacy.residentsEnabled = false;
+        legacy.includeExecution = false;
+      }
+      return legacy;
+    }
     const binding = this.scene.get(actorId);
     const live = binding?.residentId ? this.scene.readLivingResident(binding.residentId) : null;
     const actor = this.#getRegistryActor(actorId);
@@ -391,10 +436,10 @@ export class ResidentInteractions {
       dutyState: this._dutyState.get(actorId) ?? null,
       spatialRevision,
     });
-    const upstream = this.ports.planner?.contextFor?.(actorId, frame) ?? {};
     const merged = { ...base, ...upstream };
     if (upstream.anchors === undefined) merged.anchors = base.anchors;
     if (upstream.includeExecution === undefined) merged.includeExecution = true;
+    if (upstream.chooseIntent === undefined && chooseIntent) merged.chooseIntent = chooseIntent;
     if (upstream.self === undefined && upstream.effective === undefined) {
       const inspect = this.ports.inspectActor ?? this.game.worldBinding?.inspectActor;
       if (typeof inspect === 'function') {
@@ -990,6 +1035,22 @@ export class ResidentInteractions {
     this.revision = frame.revision;
     this.witness.prune(gameSec);
     this.#pruneQuotes();
+    if (!this.#isResidentsEnabled()) {
+      if (this.reports.size) this.fileReports(frame);
+      this._execStats = { moves: 0, arrivals: 0, signals: 0, blocked: 0, deferred: 0, rejected: 0, stale: 0 };
+      const decisions = this.brain.step(frame);
+      for (let i = 0; i < decisions.length; i += 1) {
+        const d = decisions[i];
+        const e = this.visible.get(d.actorId);
+        if (!e) continue;
+        e.routine = d;
+        if (d.destination && nearby(e, d.destination) > 0.3 && !this.game.activePaths?.has(e.id)) {
+          const path = this.game.navGrid?.findPath(e.mesh.position, d.destination, { maxNodes: 180 });
+          if (path?.length > 1) this.game._startEntityPathFollow?.(e.id, path);
+        }
+      }
+      return;
+    }
     this.#revalidateActiveMoves(frame, spatialRevision, gameSec);
     if (this.reports.size) this.fileReports(frame);
     this._execStats = { moves: 0, arrivals: 0, signals: 0, blocked: 0, deferred: 0, rejected: 0, stale: 0 };

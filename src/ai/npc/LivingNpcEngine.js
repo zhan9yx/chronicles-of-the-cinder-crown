@@ -334,6 +334,39 @@ function safeResumeStance(state) {
   return state.npc.stance === 'HOSTILE' || state.npc.stance === 'FLEE' ? 'NEUTRAL' : state.npc.stance;
 }
 
+function readOwnValue(obj, key) {
+  if (!obj || (typeof obj !== 'object' && typeof obj !== 'function')) return { found: false, value: undefined };
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc || !hasOwn(desc, 'value')) return { found: false, value: undefined };
+  return { found: true, value: desc.value };
+}
+
+function readResidentsFlag(source) {
+  const direct = readOwnValue(source, 'residentsEnabled');
+  if (direct.found && typeof direct.value === 'boolean') return direct.value;
+  const seed = readOwnValue(source, 'seed');
+  if (seed.found && seed.value && typeof seed.value === 'object') {
+    const res = readOwnValue(seed.value, 'residents');
+    if (res.found && typeof res.value === 'boolean') return res.value;
+  }
+  return undefined;
+}
+
+function isDefaultDecideNpc(decide, planner) {
+  if (typeof decide !== 'function') return false;
+  if (decide === decideNpc) return true;
+  if (readOwnValue(decide, 'isDefaultDecideNpc').value === true) return true;
+  if (readOwnValue(planner, 'useDefaultPolicyExtras').value === true) return true;
+  let cur = decide;
+  for (let depth = 0; depth < 8; depth += 1) {
+    const next = readOwnValue(cur, 'wrappedTarget').value;
+    if (typeof next !== 'function' || next === cur) break;
+    if (next === decideNpc || readOwnValue(next, 'isDefaultDecideNpc').value === true) return true;
+    cur = next;
+  }
+  return false;
+}
+
 function freezeInterrupt(intr) {
   if (!intr) return null;
   return Object.freeze({
@@ -359,10 +392,13 @@ export class LivingNpcEngine {
   #frame = null;
   #disposed = false;
 
-  constructor({ registry, schedules, affinity, dialogue, readInventory, planner, llm, roll, worldId, witness, stepBudget }) {
+  constructor({ registry, schedules, affinity, dialogue, readInventory, planner, llm, roll, worldId, witness, stepBudget, chooseIntent, residentsEnabled, seed }) {
     if (Array.isArray(registry)) registry = new Map(registry.map(r => [r.actorId, r]));
     this.#explicitWorldId = id(worldId) ? worldId : null;
     this.#stepBudget = normalizeStepBudget(stepBudget);
+    const resolvedResidents = typeof residentsEnabled === 'boolean'
+      ? residentsEnabled
+      : readResidentsFlag({ seed }) === true;
     this.#ports = {
       registry,
       schedules,
@@ -372,6 +408,8 @@ export class LivingNpcEngine {
       planner,
       llm,
       roll,
+      chooseIntent: typeof chooseIntent === 'function' ? chooseIntent : null,
+      residentsEnabled: resolvedResidents,
       witness: witness ?? null,
       worldId: this.#explicitWorldId ?? 'local',
     };
@@ -621,11 +659,13 @@ export class LivingNpcEngine {
     }
     this.#frame = clockFrame(frame);
     if (!frame.dtMs) return [];
-    const { planner, roll, witness, worldId: portWorldId } = this.#ports;
+    const { planner, roll, witness, worldId: portWorldId, chooseIntent: portChooseIntent, residentsEnabled: engineResidents } = this.#ports;
     const worldId = id(frame.worldId) ? frame.worldId : (this.#frameWorldId ?? portWorldId ?? 'local');
     const gameSec = resolveFrameGameSec(frame);
     const decide = typeof planner === 'function' ? planner : planner?.decideNpc ?? decideNpc;
-    const budget = this.#stepBudget;
+    const usesDefaultDecide = isDefaultDecideNpc(decide, planner);
+    const plannerChooseIntent = typeof planner?.chooseIntent === 'function' ? planner.chooseIntent : null;
+    const budget = engineResidents ? this.#stepBudget : null;
 
     const entries = [];
     for (const actorId of this.#actorIds()) {
@@ -636,20 +676,20 @@ export class LivingNpcEngine {
         if (kept.length) record.known = kept;
         else delete record.known;
       }
-      const activeInterrupt = record ? this.#expireInterrupt(record, gameSec) : null;
+      const activeInterrupt = engineResidents && record ? this.#expireInterrupt(record, gameSec) : null;
       if (!resident || record?.joinedBy || (record && record.status !== 'active')
           || (resident.status && resident.status !== 'active')) continue;
       const baseNpc = record?.npc ?? baseActor(resident);
       if (baseNpc.controller !== 'npc_ai') continue;
-      const stance = this.#effectiveStanceFor(actorId, record, baseNpc, gameSec);
+      const stance = engineResidents ? this.#effectiveStanceFor(actorId, record, baseNpc, gameSec) : baseNpc.stance;
       const npc = stance === baseNpc.stance ? { ...baseNpc } : { ...baseNpc, stance };
-      const pendingReports = witness?.pendingReportsFor
+      const pendingReports = engineResidents && witness?.pendingReportsFor
         ? witness.pendingReportsFor(actorId, gameSec).filter(rid => !this.#isReportReconciled(record, rid, worldId, gameSec))
         : [];
-      const isUrgent = npc.stance === 'FLEE'
+      const isUrgent = engineResidents && (npc.stance === 'FLEE'
         || (npc.stance === 'HOSTILE' && id(record?.threatId))
         || (activeInterrupt !== null && URGENT_INTERRUPT_KINDS.has(activeInterrupt.kind))
-        || pendingReports.length > 0;
+        || pendingReports.length > 0);
       entries.push({ actorId, resident, record, npc, activeInterrupt, pendingReports, isUrgent });
     }
 
@@ -676,18 +716,13 @@ export class LivingNpcEngine {
       const { actorId, resident, record, npc, activeInterrupt, pendingReports, isUrgent, normalOffset } = orderedEntries[i];
       const context = planner?.contextFor?.(actorId, frame) ?? {};
       const schedule = this.#slot(resident);
+      const actorResidents = engineResidents && readResidentsFlag(context) !== false;
       const policyExtras = {};
-      if (decide === decideNpc) {
+      if (usesDefaultDecide) {
         const temperamentTag = resident.preferences?.temperamentTag;
         if (id(temperamentTag)) policyExtras.temperamentTag = temperamentTag;
-        if (id(resident.professionId)) policyExtras.professionId = resident.professionId;
         const intel = resident.stats?.intelligence ?? resident.stats?.int;
         if (Number.isFinite(intel)) policyExtras.intelligence = intel;
-        if (Number.isFinite(resident.stats?.boldness)) policyExtras.boldness = resident.stats.boldness;
-        if (Number.isFinite(resident.stats?.sociability)) policyExtras.sociability = resident.stats.sociability;
-        if (Number.isFinite(resident.stats?.hunger)) policyExtras.hunger = resident.stats.hunger;
-        if (Number.isFinite(resident.stats?.morale)) policyExtras.morale = resident.stats.morale;
-        if (Array.isArray(resident.tags)) policyExtras.tags = resident.tags;
         const recKnown = record?.known ?? [];
         const ctxKnown = Array.isArray(context.known) ? context.known : [];
         if (recKnown.length || ctxKnown.length) {
@@ -699,26 +734,39 @@ export class LivingNpcEngine {
         if (typeof roll === 'function' && context.roll === undefined) {
           policyExtras.roll = (purpose, ordinal) => roll(actorId, purpose, ordinal);
         }
-        if (activeInterrupt) {
-          policyExtras.interrupt = structuredClone(activeInterrupt);
-          if (activeInterrupt.kind === 'report' && id(activeInterrupt.reportId)) {
-            policyExtras.reportId = activeInterrupt.reportId;
+        if (actorResidents) {
+          policyExtras.residentsEnabled = true;
+          if (id(resident.professionId)) policyExtras.professionId = resident.professionId;
+          if (Number.isFinite(resident.stats?.boldness)) policyExtras.boldness = resident.stats.boldness;
+          if (Number.isFinite(resident.stats?.sociability)) policyExtras.sociability = resident.stats.sociability;
+          if (Number.isFinite(resident.stats?.hunger)) policyExtras.hunger = resident.stats.hunger;
+          if (Number.isFinite(resident.stats?.morale)) policyExtras.morale = resident.stats.morale;
+          if (Array.isArray(resident.tags)) policyExtras.tags = resident.tags;
+          if (activeInterrupt) {
+            policyExtras.interrupt = structuredClone(activeInterrupt);
+            if (activeInterrupt.kind === 'report' && id(activeInterrupt.reportId)) {
+              policyExtras.reportId = activeInterrupt.reportId;
+            }
+          } else if (pendingReports.length > 0) {
+            policyExtras.reportId = pendingReports[0];
           }
-        } else if (pendingReports.length > 0) {
-          policyExtras.reportId = pendingReports[0];
-        }
-        if (context.relayTarget === undefined && Array.isArray(context.relayTargets)) {
-          const picked = this.#pickRelayTarget(actorId, record, context, worldId, gameSec);
-          if (picked) policyExtras.relayTarget = picked;
-        }
-        if (witness || budget || activeInterrupt || policyExtras.reportId || policyExtras.relayTarget) {
-          policyExtras.includeExecution = true;
-        }
-        if (budget) {
-          policyExtras.maxPathNodes = budget.maxPathNodes;
-          policyExtras.limits = { maxDepth: budget.maxDepth, maxNodes: budget.maxNodes };
+          if (context.relayTarget === undefined && Array.isArray(context.relayTargets)) {
+            const picked = this.#pickRelayTarget(actorId, record, context, worldId, gameSec);
+            if (picked) policyExtras.relayTarget = picked;
+          }
+          if (witness || budget || activeInterrupt || policyExtras.reportId || policyExtras.relayTarget) {
+            policyExtras.includeExecution = true;
+          }
+          if (budget) {
+            policyExtras.maxPathNodes = budget.maxPathNodes;
+            policyExtras.limits = { maxDepth: budget.maxDepth, maxNodes: budget.maxNodes };
+          }
         }
       }
+      const ctxChooseDesc = readOwnValue(context, 'chooseIntent');
+      const resolvedChooseIntent = ctxChooseDesc.found && ctxChooseDesc.value !== undefined
+        ? (typeof ctxChooseDesc.value === 'function' ? ctxChooseDesc.value : null)
+        : (plannerChooseIntent ?? portChooseIntent);
       const decision = decide({ ...npc }, {
         courage: resident.stats?.courage,
         safeAnchorId: resident.homeSlotId,
@@ -727,12 +775,14 @@ export class LivingNpcEngine {
         ...policyExtras,
         ...context,
         ...(policyExtras.known ? { known: policyExtras.known } : {}),
+        ...(resolvedChooseIntent ? { chooseIntent: resolvedChooseIntent } : {}),
+        ...(usesDefaultDecide && !actorResidents ? { residentsEnabled: false, includeExecution: false } : {}),
         frame,
         schedule,
       });
       if (decision?.actorId !== actorId) continue;
 
-      if (budget && !isUrgent && decision.kind === 'move' && decision.destination !== null) {
+      if (budget && actorResidents && !isUrgent && decision.kind === 'move' && decision.destination !== null) {
         if (pathsUsed >= budget.maxPathsPerStep) {
           decision.kind = 'idle';
           decision.destination = null;

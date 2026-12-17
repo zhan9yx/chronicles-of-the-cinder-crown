@@ -84,11 +84,42 @@ function inferWorldId(actorId, context, frame, effectiveRaw) {
   return 'local';
 }
 
+function readResidentsFlag(source) {
+  const direct = readOwnData(source, 'residentsEnabled');
+  if (direct.ok && typeof direct.value === 'boolean') return direct.value;
+  const seed = readOwnData(source, 'seed');
+  if (seed.ok && seed.value && typeof seed.value === 'object') {
+    const res = readOwnData(seed.value, 'residents');
+    if (res.ok && typeof res.value === 'boolean') return res.value;
+  }
+  return undefined;
+}
+
+function isValidChoiceResult(chosen) {
+  return chosen === null || (typeof chosen === 'object' && !Array.isArray(chosen)
+    && (chosen.ok === false || (validId(chosen.id) && Array.isArray(chosen.reasons))));
+}
+
+function invokeChooseIntent(context, input) {
+  const desc = readOwnData(context, 'chooseIntent');
+  const selector = desc.ok && typeof desc.value === 'function' ? desc.value : chooseIntent;
+  if (selector === chooseIntent) return chooseIntent(input);
+  try {
+    const result = selector(input);
+    if (isValidChoiceResult(result)) return result;
+  } catch {
+    // Isolate observer/wrapper failures and preserve the authoritative decision.
+  }
+  return chooseIntent(input);
+}
+
 function readExposure(context, field) {
   const fromSelf = readOwnData(readOwnData(context.self, 'values').value, field);
   if (fromSelf.ok && Number.isFinite(fromSelf.value)) return fromSelf.value;
-  const fromEff = readOwnData(readOwnData(context.effective, 'values').value, field);
-  if (fromEff.ok && Number.isFinite(fromEff.value)) return fromEff.value;
+  if (readResidentsFlag(context) !== false) {
+    const fromEff = readOwnData(readOwnData(context.effective, 'values').value, field);
+    if (fromEff.ok && Number.isFinite(fromEff.value)) return fromEff.value;
+  }
   const fromValues = readOwnData(context.values, field);
   if (fromValues.ok && Number.isFinite(fromValues.value)) return fromValues.value;
   return 0;
@@ -103,7 +134,7 @@ function readCourage(context) {
 function hasExplicitBoldness(context) {
   if (readOwnData(context.values, 'boldness').value !== undefined) return true;
   if (readOwnData(readOwnData(context.self, 'values').value, 'boldness').value !== undefined) return true;
-  if (readOwnData(readOwnData(context.effective, 'values').value, 'boldness').value !== undefined) return true;
+  if (readResidentsFlag(context) !== false && readOwnData(readOwnData(context.effective, 'values').value, 'boldness').value !== undefined) return true;
   return false;
 }
 
@@ -124,10 +155,11 @@ export function rankGoals(npc, context) {
   if (shelter && shelter.reachable !== false && harshWeather) {
     goals.push({ goalId: 'shelter', score: 80 });
   }
-  if (interrupt?.kind === 'investigate' && (validId(interrupt.anchorId) || readPosition(interrupt.location))) {
+  const residentsDisabled = readResidentsFlag(context) === false;
+  if (!residentsDisabled && interrupt?.kind === 'investigate' && (validId(interrupt.anchorId) || readPosition(interrupt.location))) {
     goals.push({ goalId: 'investigate', score: 75 });
   }
-  if (relayTarget && validId(relayTarget.actorId) && (relayTarget.inPerson === true || relayTarget.reachable !== false)) {
+  if (!residentsDisabled && relayTarget && validId(relayTarget.actorId) && (relayTarget.inPerson === true || relayTarget.reachable !== false)) {
     goals.push({ goalId: 'relay', score: 70 });
   }
   if (trade && schedule?.availableForInteraction !== false) goals.push({ goalId: 'trade', score: 60 });
@@ -176,7 +208,7 @@ export function planNpc(npc, context, { maxDepth = DEFAULT_MAX_DEPTH, maxNodes =
   }
   const actions = [...(context.actions ?? defaults(goal, context))].sort((a, b) => compareCodePoint(a.id, b.id));
   const initial = new Set(context.state ?? []);
-  if (!context.actions) {
+  if (!context.actions && readResidentsFlag(context) !== false) {
     if (goal === 'report' && validId(context.guardAnchorId)
         && context.currentAnchorId === context.guardAnchorId && !initial.has('reported')) {
       initial.add('atGuard');
@@ -375,31 +407,39 @@ export function decideNpc(npc, context) {
   const { actorId } = npc;
   const { frame, schedule, threatId, skillId } = context;
   const decision = { actorId, kind: 'idle', anchorId: null, destination: null, clip: 'idle', action: null, dialogue: null };
+  const residentsFlag = readResidentsFlag(context);
+  const residentsDisabled = residentsFlag === false;
   const hasExplicitPolicy = Boolean(
     Array.isArray(context.candidates) ||
     context.self !== undefined ||
-    context.effective !== undefined ||
+    (!residentsDisabled && context.effective !== undefined) ||
     context.values !== undefined ||
     (Array.isArray(context.known) && context.known.length > 0) ||
     context.environment !== undefined ||
     typeof context.roll === 'function' ||
     context.includeIntent === true
   );
-  const hasExecutionContext = Boolean(
+  const hasExecutionContext = !residentsDisabled && context.includeExecution !== false && (
     context.includeExecution === true ||
-    context.effective !== undefined ||
-    context.interrupt ||
-    context.relayTarget ||
-    context.pathBlocked === true ||
-    context.deferred === true ||
-    context.spatialRevision !== undefined ||
-    context.domainId !== undefined ||
-    context.floorId !== undefined ||
-    context.reachable === false ||
-    context.guardReachable === false ||
-    context.maxPathNodes !== undefined
+    (residentsFlag === true && Boolean(
+      context.effective !== undefined ||
+      context.interrupt ||
+      context.relayTarget ||
+      context.pathBlocked === true ||
+      context.deferred === true ||
+      context.spatialRevision !== undefined ||
+      context.domainId !== undefined ||
+      context.floorId !== undefined ||
+      context.reachable === false ||
+      context.guardReachable === false ||
+      context.maxPathNodes !== undefined
+    ))
   );
-  const usePolicy = !context.goalId && (hasExplicitPolicy || typeof context.temperamentTag === 'string' || typeof context.professionId === 'string');
+  const usePolicy = !context.goalId && (
+    hasExplicitPolicy ||
+    typeof context.temperamentTag === 'string' ||
+    (!residentsDisabled && typeof context.professionId === 'string')
+  );
 
   let plan = null;
   let goal = context.goalId ?? null;
@@ -407,7 +447,7 @@ export function decideNpc(npc, context) {
   let synthesizedSelf = null;
 
   if (usePolicy) {
-    if (context.effective !== undefined && context.effective !== null
+    if (!residentsDisabled && context.effective !== undefined && context.effective !== null
         && context.self !== undefined && context.self !== null) {
       const ek = readOwnData(context.effective, 'key');
       const sk = readOwnData(context.self, 'key');
@@ -419,7 +459,7 @@ export function decideNpc(npc, context) {
         );
       }
     }
-    const effectiveRaw = context.effective !== undefined ? context.effective : context.self;
+    const effectiveRaw = !residentsDisabled && context.effective !== undefined ? context.effective : context.self;
     const worldId = inferWorldId(actorId, context, frame, effectiveRaw);
     const dFrame = toDecisionFrame(frame);
     const known = Array.isArray(context.known) ? context.known : [];
@@ -443,7 +483,7 @@ export function decideNpc(npc, context) {
     const candidates = Array.isArray(context.candidates)
       ? context.candidates
       : buildGoalCandidates(npc, planCtx, rawTarget, known, dFrame, hasExplicitPolicy);
-    const chosen = chooseIntent({ self: synthesizedSelf, known, candidates, frame: dFrame, roll: context.roll });
+    const chosen = invokeChooseIntent(context, { self: synthesizedSelf, known, candidates, frame: dFrame, roll: context.roll });
     if (chosen === null) {
       if (Array.isArray(context.candidates) || hasExecutionContext) {
         const out = { ...decision };
@@ -526,7 +566,7 @@ export function decideNpc(npc, context) {
     const hasGuardTarget = validId(context.guardAnchorId) || validId(context.guardId);
     decision.kind = 'signal';
     decision.clip = 'call';
-    if (validId(context.guardAnchorId)) decision.anchorId = context.guardAnchorId;
+    if (!residentsDisabled && validId(context.guardAnchorId)) decision.anchorId = context.guardAnchorId;
     if (execution) {
       execution.phase = hasGuardTarget ? 'signal' : 'rejected';
       if (atGuard && validId(context.guardAnchorId)) {
@@ -620,9 +660,9 @@ export function decideNpc(npc, context) {
       : schedule?.locationSlotId;
     const anchorObj = validId(anchor) ? context.anchors?.find(a => a?.id === anchor) : null;
     const destPos = readPosition(anchorObj?.pos)
-      ?? (step === 'shelter' ? readPosition(context.shelter?.pos) : null)
-      ?? (step === 'investigate' ? readPosition(context.interrupt?.location) : null)
-      ?? (step === 'approach_relay' ? readPosition(context.relayTarget?.pos) : null);
+      ?? (!residentsDisabled && step === 'shelter' ? readPosition(context.shelter?.pos) : null)
+      ?? (!residentsDisabled && step === 'investigate' ? readPosition(context.interrupt?.location) : null)
+      ?? (!residentsDisabled && step === 'approach_relay' ? readPosition(context.relayTarget?.pos) : null);
     const destDomain = safeInt(anchorObj?.domainId) ? anchorObj.domainId
       : (step === 'investigate' && safeInt(context.interrupt?.domainId) ? context.interrupt.domainId
       : (step === 'approach_relay' && safeInt(context.relayTarget?.domainId) ? context.relayTarget.domainId : null));

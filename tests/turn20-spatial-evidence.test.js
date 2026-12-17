@@ -1076,6 +1076,7 @@ test('ResidentInteractions.step drops stale path on door close, PackWorldHydrato
   };
   const walkerKey = subjectKey({ worldId: 'w_spatial', kind: 'actor', id: 'npc_shopkeep' });
   const residents = new ResidentInteractions(game, null, {
+    seed: { residents: true },
     anchors: [
       { id: 'stall_1', pos: { x: 1, y: 0, z: 0 }, domainId: 0, floorId: 0 },
       { id: 'shelter_1', pos: { x: 9, y: 0, z: 0 }, domainId: 0, floorId: 0, sheltered: true },

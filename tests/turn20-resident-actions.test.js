@@ -5,7 +5,10 @@ import { Scene } from 'three';
 import { createActorId, createPassportId, createWorldId } from '../src/core/IdentityIds.js';
 import { ResidentInteractions } from '../src/app/ResidentInteractions.js';
 import { ResidentScene } from '../src/app/ResidentScene.js';
-import { createSeedRuntime } from '../src/app/SeedQuestRuntimeAdapter.js';
+import { createSeedRuntime, tickSeedQuests } from '../src/app/SeedQuestRuntimeAdapter.js';
+import { createCausalTrace } from '../src/app/CausalTrace.js';
+import { chooseIntent } from '../src/ai/DecisionPolicy.js';
+import { decideNpc } from '../src/ai/npc/NpcUtilityPlanner.js';
 import { LivingPopulationRegistry } from '../src/domain/population/LivingPopulationRegistry.js';
 import { EconomyLedger } from '../src/domain/economy/EconomyLedger.js';
 import { InventoryService } from '../src/domain/inventory/InventoryService.js';
@@ -117,7 +120,12 @@ function makeHarness(t, opts = {}) {
   const startedPaths = [];
   const interacted = [];
   const openedMarkets = [];
-  const worldPorts = opts.worldPorts ?? { visible: () => true };
+  const defaultSeed = opts.seed !== undefined ? { seed: opts.seed } : { seed: { residents: true } };
+  const worldPorts = opts.worldPorts
+    ? (Object.prototype.hasOwnProperty.call(opts.worldPorts, 'seed') || opts.seed === null
+      ? opts.worldPorts
+      : { ...defaultSeed, ...opts.worldPorts })
+    : (opts.seed === null ? { visible: () => true } : { visible: () => true, ...defaultSeed });
 
   const game = {
     activeWorldId: worldId,
@@ -930,4 +938,252 @@ test('combat outcomes (knockout/recovery, retreat, defeat), reconciliation, dial
   residents.restore(snap);
   assert.equal(JSON.stringify(residents.serialize()), beforeBytes);
   assert.equal(residents._quotes.size, 0);
+});
+
+test('WP-20J2: tickSeedQuests and createSeedRuntime forward resolveActorBinding without guessing by appearance', t => {
+  const { game, hero, residents } = makeHarness(t);
+  const { blueprint, passportId } = makeQuestHarness(game, { castName: '林嫂' });
+  const pop = new LivingPopulationRegistry({ worldId: WORLD_ID, worldSeed: 'T20J2-BIND-SEED' });
+  const regActor = pop.ensureSettlementPopulated('village_morningstar_millbrook').residents[0];
+  game.livingPopulationRegistry = pop;
+
+  const stall = makeEntity('npc_stall_real', { name: '林嫂', residentId: regActor.actorId, x: 1.5 });
+  const lookalike = makeEntity('npc_stall_clone', { name: '林嫂', x: 2.0 });
+  game.worldEntities.push(stall, lookalike);
+  residents.index();
+
+  const seenRequests = [];
+  const bindingChanges = [];
+  game.worldPorts.resolveActorBinding = req => {
+    seenRequests.push(req);
+    if (req.questId === blueprint.id && req.castActor.id === 'vendor') {
+      return {
+        actorId: 'npc_stall_real',
+        residentId: regActor.actorId,
+        entity: stall,
+        reuseEntity: true,
+      };
+    }
+    return null;
+  };
+  game.worldPorts.onBindingChange = binding => bindingChanges.push(binding);
+
+  // Dispose harness runtime so tickSeedQuests constructs a fresh runtime at SeedQuestRuntimeAdapter:443.
+  // Keep rarity multiplier at 0 during the tick so we activate the blueprint explicitly below.
+  game.seedQuestRarityConfig = { triggerMultiplier: 0 };
+  game.seedQuestRuntime.dispose();
+  game.seedQuestRuntime = null;
+  game.seedQuestElapsed = 1;
+  tickSeedQuests(game, 1, hero, false);
+  assert.ok(game.seedQuestRuntime);
+  assert.equal(game.seedQuestRuntime.binder.resolveActorBinding, game.worldPorts.resolveActorBinding);
+
+  const ctx = {
+    hour: 10, regionId: 'capital_morningstar_dawncrest', timeOfDay: 'day', weather: 'clear',
+    position: hero.position, waterY: -5, hub: null, privateWorld: false, recentBehaviors: [],
+    worldState: {}, skills: {}, items: {}, itemTags: [],
+  };
+  const actRes = game.seedQuestRuntime.binder.activate(blueprint, 'inst_port_bind', ctx);
+  assert.equal(actRes.ok, true);
+  assert.equal(seenRequests.length, 1);
+  assert.equal(seenRequests[0].castActor.id, 'vendor');
+  assert.equal(game.worldEntities.length, 2);
+  const present = game.seedQuestRuntime.getPresentBinding();
+  assert.equal(present.explicitlyBound, true);
+  assert.equal(present.reusedEntity, true);
+  assert.equal(present.actorId, 'npc_stall_real');
+  assert.equal(present.residentId, regActor.actorId);
+  assert.equal(bindingChanges.length >= 1 && bindingChanges.at(-1).actorId === 'npc_stall_real', true);
+  residents.index();
+  assert.equal(residents.scene.getByQuestInstance('inst_port_bind').actorId, 'npc_stall_real');
+  assert.equal(residents.scene.get('npc_stall_clone').questBinding, null);
+
+  // Explicit options.resolveActorBinding: null opts out and leaves lookalike unbound (no appearance inference).
+  const { game: game2 } = makeHarness(t);
+  const { blueprint: bp2, passportId: pid2 } = makeQuestHarness(game2, { castName: '林嫂' });
+  game2.worldEntities.push(makeEntity('npc_stall_real', { name: '林嫂', x: 1.5 }), makeEntity('npc_stall_clone', { name: '林嫂', x: 2.0 }));
+  game2.worldPorts.resolveActorBinding = game.worldPorts.resolveActorBinding;
+  game2.seedQuestRuntime.dispose();
+  const optOut = createSeedRuntime(game2, pid2, { blueprints: [bp2], resolveActorBinding: null });
+  t.after(() => optOut.dispose());
+  assert.equal(optOut.binder.resolveActorBinding, undefined);
+  assert.equal(optOut.binder.activate(bp2, 'inst_no_bind', ctx).ok, true);
+  assert.equal(optOut.getPresentBinding().explicitlyBound, false);
+  assert.equal(optOut.getPresentBinding().reusedEntity, false);
+  assert.notEqual(optOut.getPresentBinding().actorId, 'npc_stall_real');
+  assert.notEqual(optOut.getPresentBinding().actorId, 'npc_stall_clone');
+});
+
+test('WP-20J2: seed.residents off or omitted preserves legacy ResidentInteractions control path equivalence', t => {
+  const runMode = (seedOpt, withT20Ports) => {
+    let inspectCalls = 0;
+    let bindingInspectCalls = 0;
+    let scheduleCalls = 0;
+    const findPathArgs = [];
+    const anchors = [
+      { id: 'stall_a', pos: { x: 0, y: 0, z: 0 }, domainId: 0, floorId: 0 },
+      { id: 'shelter_a', pos: { x: 8, y: 0, z: 0 }, domainId: 0, floorId: 0, sheltered: true },
+    ];
+    const extraPorts = withT20Ports ? {
+      anchors,
+      stepBudget: { maxPathsPerStep: 0, maxPathNodes: 180, maxDepth: 5, maxNodes: 48 },
+      inspectActor: id => {
+        inspectCalls += 1;
+        return {
+          subject: { key: subjectKey({ worldId: WORLD_ID, kind: 'actor', id }), kind: 'actor', tags: ['diurnal'], values: { coldExposure: 0.9 } },
+          environment: { rain01: 0.9 },
+        };
+      },
+      schedules: {
+        getResidentSchedule: () => {
+          scheduleCalls += 1;
+          return { locationSlotId: 'stall_a', isWorking: true, availableForInteraction: true };
+        },
+      },
+    } : {};
+    const { game, residents } = makeHarness(t, {
+      seed: seedOpt,
+      registry: {
+        worldId: WORLD_ID,
+        getActor: id => (id === 'reg_npc_a' ? {
+          actorId: 'reg_npc_a',
+          currentSchedule: { locationSlotId: 'legacy_home', isWorking: false, availableForInteraction: true },
+        } : null),
+      },
+      worldPorts: {
+        visible: () => true,
+        ...(seedOpt !== null ? { seed: seedOpt } : {}),
+        planner: {
+          contextFor: () => ({
+            anchors: [{ id: 'legacy_home', pos: { x: 4, y: 0, z: 0 } }],
+            domainId: 0,
+            floorId: 0,
+            includeExecution: true,
+          }),
+        },
+      },
+      residentPorts: extraPorts,
+    });
+    game.worldBinding = {
+      inspectActor: () => {
+        bindingInspectCalls += 1;
+        return { subject: { key: subjectKey({ worldId: WORLD_ID, kind: 'actor', id: 'npc_a' }), kind: 'actor', tags: [], values: { coldExposure: 0.9 } } };
+      },
+    };
+    game.navGrid = {
+      findPath(from, to, opts) {
+        findPathArgs.push({ from: { ...from }, to: { ...to }, opts });
+        return [{ ...from }, { ...to }];
+      },
+    };
+    const npc = makeEntity('npc_a', {
+      name: '旧控制摊主',
+      residentId: 'reg_npc_a',
+      x: 0,
+      animState: 'custom_pose',
+    });
+    game.worldEntities.push(npc);
+    residents.step(makeFrame(1, { weather: 'rain', revision: 1 }));
+    return {
+      routine: npc.routine,
+      animState: npc.animState,
+      lastActionFeedback: npc.lastActionFeedback,
+      feedback: residents.getActionFeedback('npc_a'),
+      moveWriter: residents.scene.getMoveWriter('npc_a', 1),
+      hasPath: game.activePaths.has('npc_a'),
+      findPathArgs,
+      inspectCalls,
+      bindingInspectCalls,
+      scheduleCalls,
+      stats: residents.brain.getStepStats(),
+    };
+  };
+
+  const baseline = runMode(null, false);
+  const offFalse = runMode({ residents: false }, true);
+  const offOmitted = runMode(null, true);
+  const enabled = runMode({ residents: true }, true);
+
+  for (const off of [baseline, offFalse, offOmitted]) {
+    assert.equal(off.inspectCalls, 0);
+    assert.equal(off.bindingInspectCalls, 0);
+    assert.equal(off.scheduleCalls, 0);
+    assert.equal(Object.prototype.hasOwnProperty.call(off.routine, 'execution'), false);
+    assert.equal(off.lastActionFeedback, undefined);
+    assert.equal(off.feedback, null);
+    assert.equal(off.moveWriter, null);
+    assert.equal(off.animState, 'custom_pose');
+    assert.equal(off.hasPath, true);
+    assert.deepEqual(off.findPathArgs[0].opts, { maxNodes: 180 });
+    assert.equal(off.stats.maxPathsPerStep, null);
+    assert.equal(off.stats.deferred, 0);
+  }
+  assert.deepEqual(offFalse, baseline);
+  assert.deepEqual(offOmitted, baseline);
+
+  // Enabled mode runs the Turn 20 execution chain and respects stepBudget deferral.
+  assert.ok(enabled.inspectCalls >= 1);
+  assert.ok(enabled.scheduleCalls >= 1);
+  assert.ok(enabled.routine.execution);
+  assert.equal(enabled.routine.execution.goal, 'shelter');
+  assert.equal(enabled.feedback.phase, 'deferred');
+  assert.equal(enabled.stats.maxPathsPerStep, 0);
+  assert.equal(enabled.stats.deferred, 1);
+});
+
+test('WP-20J2: ResidentInteractions forwards chooseIntent trace hook without changing decisions', t => {
+  for (const residentsFlag of [true, false]) {
+    const run = traced => {
+      const trace = traced ? createCausalTrace({ limit: 32, worldId: WORLD_ID }) : null;
+      if (trace) t.after(() => trace.dispose());
+      const wrappedDecide = traced ? trace.wrapDecide(decideNpc, { mode: 'npc' }) : decideNpc;
+      if (traced) {
+        Object.defineProperty(wrappedDecide, 'wrappedTarget', {
+          value: decideNpc, writable: false, enumerable: false, configurable: false,
+        });
+      }
+      const { game, residents } = makeHarness(t, {
+        seed: { residents: residentsFlag, trace: traced },
+        worldPorts: {
+          visible: () => true,
+          seed: { residents: residentsFlag, trace: traced },
+          ...(traced ? { chooseIntent: trace.wrapDecide(chooseIntent) } : {}),
+          planner: {
+            decideNpc: wrappedDecide,
+            contextFor: () => ({
+              trade: true,
+              anchors: [{ id: 'stall_1', pos: { x: 3, y: 0, z: 0 }, domainId: 0, floorId: 0 }],
+            }),
+          },
+        },
+        residentPorts: {
+          anchors: [{ id: 'stall_1', pos: { x: 3, y: 0, z: 0 }, domainId: 0, floorId: 0 }],
+          schedules: { getResidentSchedule: () => ({ locationSlotId: 'stall_1', isWorking: true, availableForInteraction: true }) },
+        },
+      });
+      const npc = makeEntity('vendor_t', {
+        name: '观察摊主',
+        x: 0,
+        professionId: 'merchant',
+        preferences: { temperamentTag: 'warm_outspoken' },
+        stats: { courage: 0.6, intelligence: 12 },
+      });
+      game.worldEntities.push(npc);
+      residents.step(makeFrame(1, { revision: 1 }));
+      return {
+        routine: npc.routine,
+        animState: npc.animState,
+        feedback: residents.getActionFeedback('vendor_t'),
+        snapshot: residents.serialize(),
+        entries: trace ? trace.snapshot().entries : [],
+      };
+    };
+    const plain = run(false);
+    const observed = run(true);
+    assert.deepEqual(observed.routine, plain.routine);
+    assert.equal(observed.animState, plain.animState);
+    assert.deepEqual(observed.feedback, plain.feedback);
+    assert.deepEqual(observed.snapshot, plain.snapshot);
+    assert.ok(observed.entries.some(e => e.kind === 'decision' && e.verification === 'recompute'));
+  }
 });

@@ -19,7 +19,8 @@ import { LivingNpcEngine } from '../src/ai/npc/LivingNpcEngine.js';
 import { decideNpc, planNpc, rankGoals } from '../src/ai/npc/NpcUtilityPlanner.js';
 import { WitnessAndDisposition } from '../src/ai/npc/WitnessAndDisposition.js';
 import { decisionSelf } from '../src/ai/ActorDisposition.js';
-import { toDecisionFrame } from '../src/ai/DecisionPolicy.js';
+import { chooseIntent, toDecisionFrame } from '../src/ai/DecisionPolicy.js';
+import { createCausalTrace } from '../src/app/CausalTrace.js';
 
 const WORLD_ID = createWorldId({ deterministicSeed: 'turn20-resident-mind-world' });
 const OTHER_WORLD_ID = createWorldId({ deterministicSeed: 'turn20-resident-mind-other' });
@@ -154,6 +155,7 @@ test('reference exemplar: stallkeeper reports theft, walled-off kin only becomes
 
   const engine = new LivingNpcEngine({
     worldId: WORLD_ID,
+    seed: { residents: true },
     registry,
     schedules,
     witness,
@@ -515,6 +517,7 @@ test('witness distinct rejection reasons, ray budget, sound-only investigation, 
   // Sound-only observation yields location + time only, zero offender identity or stance escalation.
   const engine = new LivingNpcEngine({
     worldId: WORLD_ID,
+    seed: { residents: true },
     witness,
     registry: makeRegistryWithEdges([makeResident('listener')]),
     planner: { contextFor: () => ({ domainId: 0, floorId: 0, includeExecution: true }) },
@@ -548,6 +551,7 @@ test('emergency interrupt deadline recovery, blocked path rejection, fair-cursor
   let currentSlotHour = 9;
   const engine = new LivingNpcEngine({
     worldId: WORLD_ID,
+    seed: { residents: true },
     registry: makeRegistryWithEdges(residents),
     schedules: {
       scheduleAt: actorId => ({
@@ -732,6 +736,7 @@ test('dispute social edge blocks relay, direct witness filing clears report inte
   });
   const engine = new LivingNpcEngine({
     worldId: WORLD_ID,
+    seed: { residents: true },
     witness,
     registry: makeRegistryWithEdges([a, b, v], [{
       edgeId: 'rel_dispute', kind: 'water_dispute', fromActorId: 'a', toActorId: 'b', active: true,
@@ -792,4 +797,225 @@ test('dispute social edge blocks relay, direct witness filing clears report inte
     assert.throws(() => wCopy.restore(bad));
     assert.equal(JSON.stringify(wCopy.serialize()), before);
   }
+});
+
+test('WP-20J2: seed.residents off gates LivingNpcEngine and NpcUtilityPlanner execution chain', () => {
+  const actor = makeResident('npc_gate', {
+    professionId: 'merchant',
+    preferences: { temperamentTag: undefined },
+    stats: { courage: 0.6, intelligence: 12, boldness: 0.9, morale: 0.8 },
+  });
+  const f1 = makeNpcFrame(1, { hour: 9, weather: 'rain' });
+  const witness = new WitnessAndDisposition({ worldId: WORLD_ID, lineOfSight: () => true });
+  const effSubj = subject({ worldId: WORLD_ID, kind: 'actor', id: 'npc_gate', tags: ['diurnal'], values: { coldExposure: 1.2 } });
+  const runEngine = seedOpt => {
+    const eng = new LivingNpcEngine({
+      worldId: WORLD_ID,
+      ...(seedOpt !== undefined ? { seed: seedOpt } : {}),
+      registry: makeRegistryWithEdges([actor]),
+      witness,
+      stepBudget: { maxPathsPerStep: 0, maxPathNodes: 120, maxDepth: 4, maxNodes: 20 },
+      schedules: { scheduleAt: () => ({ locationSlotId: 'work:npc_gate', isWorking: true, availableForInteraction: true }) },
+      planner: {
+        contextFor: () => ({
+          anchors: [{ id: 'work:npc_gate', pos: { x: 5, y: 0, z: 0 } }],
+          shelter: { id: 'awning', pos: { x: 9, y: 0, z: 0 } },
+          effective: effSubj,
+          domainId: 0,
+          floorId: 0,
+          includeExecution: true,
+          interrupt: { kind: 'investigate', location: { x: 2, y: 0, z: 2 } },
+        }),
+      },
+    });
+    const out = eng.step(f1);
+    const stats = eng.getStepStats();
+    eng.dispose();
+    return { decision: out[0], stats };
+  };
+
+  const legacyBaseline = (() => {
+    const eng = new LivingNpcEngine({
+      worldId: WORLD_ID,
+      registry: makeRegistryWithEdges([{ ...actor, professionId: undefined }]),
+      schedules: { scheduleAt: () => ({ locationSlotId: 'work:npc_gate', isWorking: true, availableForInteraction: true }) },
+      planner: {
+        contextFor: () => ({
+          anchors: [{ id: 'work:npc_gate', pos: { x: 5, y: 0, z: 0 } }],
+          shelter: { id: 'awning' },
+        }),
+      },
+    });
+    const out = eng.step(f1);
+    eng.dispose();
+    return out[0];
+  })();
+
+  const offFalse = runEngine({ residents: false });
+  const offOmitted = runEngine(undefined);
+  assert.deepEqual(Object.keys(offFalse.decision).sort(), ['action', 'actorId', 'anchorId', 'clip', 'destination', 'dialogue', 'kind']);
+  assert.deepEqual(offFalse.decision, legacyBaseline);
+  assert.deepEqual(offOmitted.decision, legacyBaseline);
+  assert.equal(offFalse.stats.maxPathsPerStep, null);
+  assert.equal(offFalse.stats.deferred, 0);
+
+  const on = runEngine({ residents: true });
+  assert.ok(on.decision.execution);
+  assert.equal(on.decision.execution.phase, 'deferred');
+  assert.equal(on.stats.maxPathsPerStep, 0);
+  assert.equal(on.stats.deferred, 1);
+
+  // Direct decideNpc: seed.residents=false / includeExecution=false / omitted-seed without includeExecution emit no execution.
+  const npc = createNpc({ resident: actor });
+  const baseCtx = {
+    worldId: WORLD_ID,
+    frame: f1,
+    effective: effSubj,
+    domainId: 0,
+    floorId: 0,
+    spatialRevision: 3,
+    schedule: { locationSlotId: 'work:npc_gate', isWorking: true },
+  };
+  assert.equal(decideNpc(npc, { ...baseCtx, includeExecution: true, seed: { residents: false } }).execution, undefined);
+  assert.equal(decideNpc(npc, { ...baseCtx, includeExecution: true, residentsEnabled: false }).execution, undefined);
+  assert.equal(decideNpc(npc, { ...baseCtx, includeExecution: false, seed: { residents: true } }).execution, undefined);
+  assert.equal(decideNpc(npc, baseCtx).execution, undefined);
+  assert.ok(decideNpc(npc, { ...baseCtx, seed: { residents: true } }).execution);
+});
+
+test('WP-20J2: wrapped decideNpc retains policyExtras, custom planner does not, and chooseIntent observation is invariant and fault-isolated', () => {
+  const actor = makeResident('npc_obs', {
+    professionId: 'merchant',
+    preferences: { temperamentTag: 'warm_outspoken' },
+    stats: { courage: 0.65, intelligence: 14, boldness: 0.7, sociability: 0.8 },
+    tags: ['diurnal'],
+  });
+  const f1 = makeNpcFrame(1, { hour: 10 });
+  const rollFn = (_actorId, _purpose, ordinal) => (ordinal === 0 ? 0.25 : 0.75);
+  const candidates = [
+    { id: 'c_share', verb: 'gossip', targetKey: null, score: 10, features: { share: 1 } },
+    { id: 'c_wait', verb: 'idle', targetKey: null, score: 10, features: {} },
+  ];
+
+  // 1. Wrapped decideNpc via non-enumerable readonly wrappedTarget (matching CausalTrace.wrapDecide contract)
+  //    receives identical policyExtras and produces identical decision with or without trace.
+  const captured = [];
+  const makeWrapped = target => {
+    const fn = (npc, ctx) => {
+      captured.push(ctx);
+      return target(npc, ctx);
+    };
+    Object.defineProperty(fn, 'wrappedTarget', { value: target, writable: false, enumerable: false, configurable: false });
+    return fn;
+  };
+  const outerWrapped = makeWrapped(makeWrapped(decideNpc));
+  const trace = createCausalTrace({ limit: 16, worldId: WORLD_ID });
+  const tracedSelect = trace.wrapDecide(chooseIntent);
+
+  const plainEngine = new LivingNpcEngine({
+    worldId: WORLD_ID,
+    seed: { residents: true },
+    registry: makeRegistryWithEdges([actor]),
+    roll: rollFn,
+    planner: { contextFor: () => ({ candidates }) },
+  });
+  const wrappedEngine = new LivingNpcEngine({
+    worldId: WORLD_ID,
+    seed: { residents: true },
+    registry: makeRegistryWithEdges([actor]),
+    roll: rollFn,
+    chooseIntent: tracedSelect,
+    planner: { decideNpc: outerWrapped, contextFor: () => ({ candidates }) },
+  });
+  const plainDec = plainEngine.step(f1)[0];
+  const wrappedDec = wrappedEngine.step(f1)[0];
+  assert.deepEqual(wrappedDec, plainDec);
+  assert.equal(captured[0].temperamentTag, 'warm_outspoken');
+  assert.equal(captured[0].professionId, 'merchant');
+  assert.equal(captured[0].intelligence, 14);
+  assert.equal(captured[0].boldness, 0.7);
+  assert.equal(captured[0].worldId, WORLD_ID);
+  assert.equal(typeof captured[0].roll, 'function');
+  assert.equal(captured[0].chooseIntent, tracedSelect);
+  assert.equal(trace.snapshot().entries.length, 1);
+  assert.equal(trace.snapshot().entries[0].verification, 'recompute');
+
+  // 2. Precedence: context.chooseIntent > planner.chooseIntent > options.chooseIntent; null opts out.
+  const order = [];
+  const optSel = inp => { order.push('opt'); return chooseIntent(inp); };
+  const plannerSel = inp => { order.push('planner'); return chooseIntent(inp); };
+  const ctxSel = inp => { order.push('ctx'); return chooseIntent(inp); };
+  const mkPrec = (ctxOverride, pSel) => {
+    const eng = new LivingNpcEngine({
+      worldId: WORLD_ID,
+      seed: { residents: true },
+      registry: makeRegistryWithEdges([actor]),
+      chooseIntent: optSel,
+      planner: { ...(pSel ? { chooseIntent: pSel } : {}), contextFor: () => ({ candidates, ...ctxOverride }) },
+    });
+    const d = eng.step(f1)[0];
+    eng.dispose();
+    return d;
+  };
+  assert.deepEqual(mkPrec({}, undefined), plainDec);
+  assert.deepEqual(mkPrec({}, plannerSel), plainDec);
+  assert.deepEqual(mkPrec({ chooseIntent: ctxSel }, plannerSel), plainDec);
+  assert.deepEqual(mkPrec({ chooseIntent: null }, plannerSel), plainDec);
+  assert.deepEqual(order, ['opt', 'planner', 'ctx']);
+
+  // 3. Throwing / undefined-returning observer is isolated and preserves exact decision.
+  const npc = createNpc({ resident: actor });
+  const baseDec = decideNpc(npc, { worldId: WORLD_ID, frame: f1, candidates, temperamentTag: 'warm_outspoken' });
+  assert.deepEqual(decideNpc(npc, {
+    worldId: WORLD_ID, frame: f1, candidates, temperamentTag: 'warm_outspoken',
+    chooseIntent: () => { throw new Error('observer_failure'); },
+  }), baseDec);
+  assert.deepEqual(decideNpc(npc, {
+    worldId: WORLD_ID, frame: f1, candidates, temperamentTag: 'warm_outspoken',
+    chooseIntent: () => undefined,
+  }), baseDec);
+
+  // 4. Custom planner (even wrapped, or with getter trap on wrappedTarget) must NOT receive policyExtras.
+  let customCtx = null;
+  const customFn = (n, ctx) => {
+    customCtx = ctx;
+    return { actorId: n.actorId, kind: 'idle', anchorId: null, destination: null, clip: 'idle', action: null, dialogue: null };
+  };
+  let getterCalled = false;
+  const wrappedCustom = (n, ctx) => customFn(n, ctx);
+  Object.defineProperty(wrappedCustom, 'wrappedTarget', { get() { getterCalled = true; return decideNpc; } });
+  const customEngine = new LivingNpcEngine({
+    worldId: WORLD_ID,
+    seed: { residents: true },
+    registry: makeRegistryWithEdges([actor]),
+    roll: rollFn,
+    planner: { decideNpc: wrappedCustom },
+  });
+  customEngine.step(f1);
+  assert.equal(getterCalled, false);
+  assert.equal(customCtx.temperamentTag, undefined);
+  assert.equal(customCtx.professionId, undefined);
+  assert.equal(customCtx.intelligence, undefined);
+  assert.equal(customCtx.includeExecution, undefined);
+  assert.equal(customCtx.roll, undefined);
+
+  // 5. Explicit marker planner.useDefaultPolicyExtras or decide.isDefaultDecideNpc opts into policyExtras.
+  const markedFn = (n, ctx) => {
+    customCtx = ctx;
+    return decideNpc(n, ctx);
+  };
+  const markedEngine = new LivingNpcEngine({
+    worldId: WORLD_ID,
+    seed: { residents: true },
+    registry: makeRegistryWithEdges([actor]),
+    planner: { decideNpc: markedFn, useDefaultPolicyExtras: true, contextFor: () => ({ candidates }) },
+  });
+  assert.deepEqual(markedEngine.step(f1)[0], plainDec);
+  assert.equal(customCtx.temperamentTag, 'warm_outspoken');
+
+  plainEngine.dispose();
+  wrappedEngine.dispose();
+  customEngine.dispose();
+  markedEngine.dispose();
+  trace.dispose();
 });
