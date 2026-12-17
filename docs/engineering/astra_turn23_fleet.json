@@ -1,0 +1,1903 @@
+[
+  {
+    "id": "WP-23A",
+    "dimension": "session",
+    "title": "A11 新世界选项与旧档兼容判定",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/app/WorldLaunchPolicy.js",
+      "tests/turn23-launch-policy.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/app/SeedSession.js",
+      "src/app/WorldSystemBinding.js",
+      "src/network/createMultiplayerRuntime.js"
+    ],
+    "referenceExemplar": "旧档没有种子选项，新档显式选居民，房间要求未协商能力。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-launch-policy.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/WorldLaunchPolicy.js tests/turn23-launch-policy.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/app/WorldLaunchPolicy.js tests/turn23-launch-policy.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §2 实现纯 resolveWorldLaunch({mode,saved,requested,capabilities})。白名单规范化，分开可保存模拟选项与本机临时许可。返回冻结 ok、seed、local、blocked，冲突整项拒绝且无安装副作用。以现有 SeedSession 校验为终裁，省略不得补写子树。覆盖访问器、跨档、撤销、依赖缺失、实验默认关。AM 消费。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23B",
+    "dimension": "network",
+    "title": "A11 居民命令与公开行协议",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/network/routes/ResidentProtocol.js",
+      "tests/turn23-resident-protocol.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/network/WireProtocol.js",
+      "src/network/routes/RoomCapabilities.js",
+      "src/app/ResidentInteractions.js"
+    ],
+    "referenceExemplar": "两人命令号相同却各自谈话，第三人伪造身份。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-resident-protocol.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/network/routes/ResidentProtocol.js tests/turn23-resident-protocol.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/network/routes/ResidentProtocol.js tests/turn23-resident-protocol.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §3 定义 RESIDENT_FEATURE、readResidentIntent(raw)、readResidentPage(raw)。只认规范数据、既有 ID 和有限整数。拒绝身份字段、嵌套原型、非法行、超界、重复、错误动词字段组合。命令摘要稳定，禁把客户端投影当事实。T、U、AI、AW 共用。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23C",
+    "dimension": "region",
+    "title": "A17 区域连续性只读证明与非参与者脱敏",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/world/regions/RegionDeltaStore.js",
+      "tests/turn23-region-privacy.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/world/regions/WarfrontRegionPort.js",
+      "src/save/slices/WarfrontSlice.js",
+      "tests/turn22-core-integration.test.js"
+    ],
+    "referenceExemplar": "贡献者和旁观者跨压缩重连，旁观者不知道谁捐赠。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-region-privacy.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/world/regions/RegionDeltaStore.js tests/turn23-region-privacy.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/world/regions/RegionDeltaStore.js tests/turn23-region-privacy.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §4 增加实例 readContinuity(regionKey,anchor)，只回可验证结果，空区零分配持久记录。逐条覆盖区域增量、补帧、检查点的顶层 passportId 与间接标识泄漏。保留公开事实、序列、水位和原哈希验证语义，必要时从写入源在 V 去除可选归属，C 验历史帧。无可用安全投影则拒发并列证。V 消费读口。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23D",
+    "dimension": "combat",
+    "title": "A11 实时战斗选择和指令控制器",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/app/EncounterControls.js",
+      "tests/turn23-encounter-controls.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/app/LiveEncounter.js",
+      "src/combat/hybrid/HybridEncounter.js",
+      "src/app/UnifiedWorldRuntime.js"
+    ],
+    "referenceExemplar": "暂停瞄准后目标倒地，双击只产生一条提交。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-encounter-controls.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/EncounterControls.js tests/turn23-encounter-controls.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/app/EncounterControls.js tests/turn23-encounter-controls.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §5 实现 createEncounterControls({read,submit,move,switchMode})。只读投影、校验拥有者和会话、选目标与部位、按需取 nextId 并走 ready/submit。消耗前复检，拒错帧、重入、坏坐标、失焦、宾客越权和不支持模式，取消只清未提交草稿。W、AM 消费。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23E",
+    "dimension": "dialogue",
+    "title": "A16 本机回环模型 HTTP 传输",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/app/LocalDialogueHttp.js",
+      "tests/turn23-local-dialogue-http.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/ai/npc/LocalNpcLlmAdapter.js",
+      "src/app/NpcDialoguePresentation.js",
+      "tests/turn20-dialogue-presentation.test.js"
+    ],
+    "referenceExemplar": "本机返回合法短句，第二次重定向，第三次在换档时中止。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-local-dialogue-http.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/LocalDialogueHttp.js tests/turn23-local-dialogue-http.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/app/LocalDialogueHttp.js tests/turn23-local-dialogue-http.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §6 提供 createLocalDialogueTransport({fetchImpl,provider,endpoint,model})。先支持一种已验证提供方的真实协议，逐字核回环、路径与配置，禁止重定向、凭据、缓存、玩家原文和网络回退。限流读、验证外壳、首个内容回调、最终字符串、取消、清理。以注入假响应和临时回环 HTTP 服务验收，AM 消费。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23F",
+    "dimension": "surface",
+    "title": "A10 统一只读天气着色输入",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/core/asset_runtime/SurfaceFrame.js",
+      "tests/turn23-surface-inputs.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/engine/AtmosphereAndWeather3D.js",
+      "src/engine/CelestialSkyAndAuroraDome3D.js",
+      "src/engine/SeasonsAndDynamicWeather3D.js"
+    ],
+    "referenceExemplar": "相同风帧经两个相机和降档后仍同向，旧帧输入不变。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-surface-inputs.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/core/asset_runtime/SurfaceFrame.js tests/turn23-surface-inputs.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/core/asset_runtime/SurfaceFrame.js tests/turn23-surface-inputs.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §7 新增 projectAtmosphereInputs(frame,options)，复用 readSurfaceFrame 和已有量纲，显式缺项与能力位，输出不可变。旧序列化和 sameSurfaceFrame 不变，缺失不冒充实测，拒绝 getter/非数，不新增 RNG。X、Y、AK 消费。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23G",
+    "dimension": "motion",
+    "title": "A17 两种骨架默认动作与四个旧动作断言",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/core/creature_motion/BodyBindings.js",
+      "tests/turn21-motion-composition.test.js",
+      "tests/turn23-binding-defaults.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/core/creature_motion/CreatureActions.js",
+      "src/core/creature_motion/SocketBindings.js",
+      "tests/turn22-rig-profiles.test.js",
+      "tests/turn22-startle-contact.test.js"
+    ],
+    "referenceExemplar": "悬浮体不凭空冲锋，陆地节链不游泳，错误挂点仍被拒。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-binding-defaults.test.js tests/turn21-motion-composition.test.js tests/turn22-rig-profiles.test.js tests/turn22-startle-contact.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/core/creature_motion/BodyBindings.js tests/turn21-motion-composition.test.js tests/turn23-binding-defaults.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/core/creature_motion/BodyBindings.js tests/turn21-motion-composition.test.js tests/turn23-binding-defaults.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §8 修正 toRigArchetype 与缺省 availableActions，保留显式动作和水生兼容。先留坏例，再同步 :281/:536/:1053/:1199，真实场景根、实时挂点、惊跳腿关节和足漂都需观测，拒绝假 Map、脱离根和不可达腿长。不得改扩展素材或脚底公差。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23H",
+    "dimension": "dining",
+    "title": "A13 迁移两个空容器授餐断言并补拒绝证据",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "tests/turn20-meal-commit.test.js",
+      "tests/turn21-life-receipts.test.js",
+      "tests/turn23-meal-evidence.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/extensions/life/DiningSessionCoordinator.js",
+      "src/systems/FishingAndCookingSystem.js",
+      "tests/turn22-meal-commit.test.js"
+    ],
+    "referenceExemplar": "仅配方无成品被拒，旧容器确有一份则扣一次。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-meal-evidence.test.js tests/turn20-meal-commit.test.js tests/turn21-life-receipts.test.js tests/turn22-meal-commit.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict tests/turn20-meal-commit.test.js tests/turn21-life-receipts.test.js tests/turn23-meal-evidence.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict tests/turn20-meal-commit.test.js tests/turn21-life-receipts.test.js tests/turn23-meal-evidence.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §8 先记录旧断言 :717–740 和 :717–731 失败原因，分成无物拒绝、独立容器扣减、重复命令、主库存冲突与失败回滚。验证余额、UID、回执、XP、HUD 及重载，不改生产，不删语义，不 skip。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23I",
+    "dimension": "performance",
+    "title": "A15 三条网格与 AI 可重复成本采集",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "scripts/engineering/lib/world-sample-cost.mjs",
+      "scripts/engineering/sample-world-cost.mjs",
+      "tests/turn23-sample-cost.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/lib/world-cost.mjs",
+      "src/core/VoxelCraftKernel.js",
+      "src/engine/VoxelMesherAndShaders.js",
+      "src/world/MicroVoxelDioramaBuilder.js",
+      "src/party/raid/RaidRuntime.js"
+    ],
+    "referenceExemplar": "同种子重复小块和 24 单位路径，缺 GPU 读数明确未知。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-sample-cost.test.js",
+      "node scripts/engineering/sample-world-cost.mjs --self-check",
+      "node scripts/engineering/check-astra-standards.mjs --strict scripts/engineering/lib/world-sample-cost.mjs scripts/engineering/sample-world-cost.mjs tests/turn23-sample-cost.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict scripts/engineering/lib/world-sample-cost.mjs scripts/engineering/sample-world-cost.mjs tests/turn23-sample-cost.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §8 设计 runWorldSample(options)，由 CLI --self-check 或 --case 选择单样本，分离预热、冷/热、采样摘要与环境指纹。三路径各走真实入口，记录不可比原因；24 单位记录 AI 决策数和结果摘要。缺测 unknown，不硬并预算或改运行时。自检拒假零与混设备对比。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23J",
+    "dimension": "avatar",
+    "title": "A14 无穿戴表情与相机可见性",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/app/PlayerPerspective.js",
+      "tests/turn23-perspective-expressions.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/avatar/ExpressionBinding.js",
+      "src/app/UnifiedWorldRuntime.js",
+      "tests/turn22-core-integration.test.js"
+    ],
+    "referenceExemplar": "未穿戴角色第三人称有表情，转为第一人称不叠脸，切世界不残影。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-perspective-expressions.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/PlayerPerspective.js tests/turn23-perspective-expressions.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/app/PlayerPerspective.js tests/turn23-perspective-expressions.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。核实 :341 的 show 条件。在显式 avatarExpressions 和真实可见头部挂载成功时允许第三人称，无可用表情沿用旧投影。走已有绑定更新和释放，不复制人物或抢写装备可见性。覆盖相机往返、无根、装卸、晚回包和二次 dispose。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23K",
+    "dimension": "transport",
+    "title": "A11 断开、重拨和旧连接隔离",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/network/TransportLayer.js",
+      "tests/turn23-transport-generation.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/network/local-relay-server.mjs",
+      "src/network/WireProtocol.js",
+      "src/network/HostAuthoritativeSession.js"
+    ],
+    "referenceExemplar": "旧 socket 延迟 close 到达时新连接已经握手。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-transport-generation.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/network/TransportLayer.js tests/turn23-transport-generation.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/network/TransportLayer.js tests/turn23-transport-generation.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。沿现有 connect/disconnect/onTransportReconnected/dispose 接口引入私有连接代际，分别处理主动退出、传输丢失、认证失败和销毁。每代仅一个有效 socket 和重试定时器，重连只报传输就绪，由会话层等待认证。失效连接不收发，不记令牌；保留现有重试策略、模拟后端与公开签名。AA 用真回环验证。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23L",
+    "dimension": "loading",
+    "title": "A9 flora 冷加载 28 次基线",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/content/packs/flora/floraSculpts.js",
+      "src/content/packs/flora/index.js",
+      "src/content/packs/flora/mastercraftPart1.js",
+      "src/content/packs/flora/mastercraftPart2.js",
+      "src/content/packs/flora/voxelFloraMesher.js",
+      "src/content/packs/flora/descriptorMetrics.json",
+      "tests/turn23-lazy-l.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/manifest.json",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js",
+      "tests/turn22-lazy-y.test.js"
+    ],
+    "referenceExemplar": "pack_c1_flora_instanced_botany 冷进程导入、注册、load，再建一个真 ID 两档并逆序释放。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-lazy-l.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c1_flora_instanced_botany --require-metrics",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/flora/floraSculpts.js src/content/packs/flora/index.js src/content/packs/flora/mastercraftPart1.js src/content/packs/flora/mastercraftPart2.js src/content/packs/flora/voxelFloraMesher.js tests/turn23-lazy-l.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/flora/floraSculpts.js src/content/packs/flora/index.js src/content/packs/flora/mastercraftPart1.js src/content/packs/flora/mastercraftPart2.js src/content/packs/flora/voxelFloraMesher.js tests/turn23-lazy-l.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §9 只迁移 pack_c1_flora_instanced_botany 的导入、注册和加载构网。实例化树种、季相和批次句柄分离，保留风锚与变体。 历史 28 次仅用于定位。先取真值再改，按精确 ID 生成 descriptorMetrics.json 并核 inputDigest，按需构建和清缓存。验缺行、过期、失败回收和重复建造。不得调整任何雕刻或外观，即使在写锁内。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23M",
+    "dimension": "loading",
+    "title": "A9 monsters 冷加载 14 次基线",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/content/packs/monsters/articulatedMonsterMesher.js",
+      "src/content/packs/monsters/index.js",
+      "src/content/packs/monsters/mastercraftPart1.js",
+      "src/content/packs/monsters/monsterSculpts.js",
+      "src/content/packs/monsters/descriptorMetrics.json",
+      "tests/turn23-lazy-m.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/manifest.json",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js",
+      "tests/turn22-lazy-y.test.js"
+    ],
+    "referenceExemplar": "pack_c2_monsters_isekai_ecology 冷进程导入、注册、load，再建一个真 ID 两档并逆序释放。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-lazy-m.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c2_monsters_isekai_ecology --require-metrics",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/monsters/articulatedMonsterMesher.js src/content/packs/monsters/index.js src/content/packs/monsters/mastercraftPart1.js src/content/packs/monsters/monsterSculpts.js tests/turn23-lazy-m.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/monsters/articulatedMonsterMesher.js src/content/packs/monsters/index.js src/content/packs/monsters/mastercraftPart1.js src/content/packs/monsters/monsterSculpts.js tests/turn23-lazy-m.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §9 只迁移 pack_c2_monsters_isekai_ecology 的导入、注册和加载构网。骨架和动作元数据保持可读，克隆不能共享可写关节。 历史 14 次仅用于定位。先取真值再改，按精确 ID 生成 descriptorMetrics.json 并核 inputDigest，按需构建和清缓存。验缺行、过期、失败回收和重复建造。不得调整任何雕刻或外观，即使在写锁内。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23N",
+    "dimension": "loading",
+    "title": "A9 wardrobe 冷加载 35 次基线",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/content/packs/wardrobe/garmentCatalog.js",
+      "src/content/packs/wardrobe/garmentVoxelMesher.js",
+      "src/content/packs/wardrobe/index.js",
+      "src/content/packs/wardrobe/mastercraftPart1.js",
+      "src/content/packs/wardrobe/mastercraftPart2.js",
+      "src/content/packs/wardrobe/descriptorMetrics.json",
+      "tests/turn23-lazy-n.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/manifest.json",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js",
+      "tests/turn22-lazy-y.test.js"
+    ],
+    "referenceExemplar": "pack_c2_wardrobe_fashion_dyes 冷进程导入、注册、load，再建一个真 ID 两档并逆序释放。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-lazy-n.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c2_wardrobe_fashion_dyes --require-metrics",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/wardrobe/garmentCatalog.js src/content/packs/wardrobe/garmentVoxelMesher.js src/content/packs/wardrobe/index.js src/content/packs/wardrobe/mastercraftPart1.js src/content/packs/wardrobe/mastercraftPart2.js tests/turn23-lazy-n.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/wardrobe/garmentCatalog.js src/content/packs/wardrobe/garmentVoxelMesher.js src/content/packs/wardrobe/index.js src/content/packs/wardrobe/mastercraftPart1.js src/content/packs/wardrobe/mastercraftPart2.js tests/turn23-lazy-n.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §9 只迁移 pack_c2_wardrobe_fashion_dyes 的导入、注册和加载构网。衣槽、染色区及体型索引来自规格，不能预生成全部衣片。 历史 35 次仅用于定位。先取真值再改，按精确 ID 生成 descriptorMetrics.json 并核 inputDigest，按需构建和清缓存。验缺行、过期、失败回收和重复建造。不得调整任何雕刻或外观，即使在写锁内。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23O",
+    "dimension": "loading",
+    "title": "A9 quests_factions 冷加载 6 次基线",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/content/packs/quests_factions/factionsAndStaffData.js",
+      "src/content/packs/quests_factions/index.js",
+      "src/content/packs/quests_factions/mastercraftPart1.js",
+      "src/content/packs/quests_factions/questsAndSagaData.js",
+      "src/content/packs/quests_factions/voxelPropSculptors.js",
+      "src/content/packs/quests_factions/descriptorMetrics.json",
+      "tests/turn23-lazy-o.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/manifest.json",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js",
+      "tests/turn22-lazy-y.test.js"
+    ],
+    "referenceExemplar": "pack_c2_quests_factions_contracts 冷进程导入、注册、load，再建一个真 ID 两档并逆序释放。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-lazy-o.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c2_quests_factions_contracts --require-metrics",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/quests_factions/factionsAndStaffData.js src/content/packs/quests_factions/index.js src/content/packs/quests_factions/mastercraftPart1.js src/content/packs/quests_factions/questsAndSagaData.js src/content/packs/quests_factions/voxelPropSculptors.js tests/turn23-lazy-o.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/quests_factions/factionsAndStaffData.js src/content/packs/quests_factions/index.js src/content/packs/quests_factions/mastercraftPart1.js src/content/packs/quests_factions/questsAndSagaData.js src/content/packs/quests_factions/voxelPropSculptors.js tests/turn23-lazy-o.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §9 只迁移 pack_c2_quests_factions_contracts 的导入、注册和加载构网。任务数据和道具分离，保留委托引用和无实体条目。 历史 6 次仅用于定位。先取真值再改，按精确 ID 生成 descriptorMetrics.json 并核 inputDigest，按需构建和清缓存。验缺行、过期、失败回收和重复建造。不得调整任何雕刻或外观，即使在写锁内。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23P",
+    "dimension": "loading",
+    "title": "A9 commonwealth_copperanvil 冷加载 13 次基线",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/content/packs/cultures/commonwealth_copperanvil/copperanvilCatalog.js",
+      "src/content/packs/cultures/commonwealth_copperanvil/copperanvilMesher.js",
+      "src/content/packs/cultures/commonwealth_copperanvil/index.js",
+      "src/content/packs/cultures/commonwealth_copperanvil/mastercraftPart1.js",
+      "src/content/packs/cultures/commonwealth_copperanvil/descriptorMetrics.json",
+      "tests/turn23-lazy-p.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/manifest.json",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js",
+      "tests/turn22-lazy-y.test.js"
+    ],
+    "referenceExemplar": "pack_c3_culture_commonwealth_copperanvil 冷进程导入、注册、load，再建一个真 ID 两档并逆序释放。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-lazy-p.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c3_culture_commonwealth_copperanvil --require-metrics",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/cultures/commonwealth_copperanvil/copperanvilCatalog.js src/content/packs/cultures/commonwealth_copperanvil/copperanvilMesher.js src/content/packs/cultures/commonwealth_copperanvil/index.js src/content/packs/cultures/commonwealth_copperanvil/mastercraftPart1.js tests/turn23-lazy-p.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/cultures/commonwealth_copperanvil/copperanvilCatalog.js src/content/packs/cultures/commonwealth_copperanvil/copperanvilMesher.js src/content/packs/cultures/commonwealth_copperanvil/index.js src/content/packs/cultures/commonwealth_copperanvil/mastercraftPart1.js tests/turn23-lazy-p.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §9 只迁移 pack_c3_culture_commonwealth_copperanvil 的导入、注册和加载构网。铜砧目录价格与碰撞可同步查，器械只在请求时生成。 历史 13 次仅用于定位。先取真值再改，按精确 ID 生成 descriptorMetrics.json 并核 inputDigest，按需构建和清缓存。验缺行、过期、失败回收和重复建造。不得调整任何雕刻或外观，即使在写锁内。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23Q",
+    "dimension": "loading",
+    "title": "A9 neutral_mistfen_apothecary_coven 冷加载 12 次基线",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/content/packs/cultures/neutral_mistfen_apothecary_coven/index.js",
+      "src/content/packs/cultures/neutral_mistfen_apothecary_coven/mastercraftPart1.js",
+      "src/content/packs/cultures/neutral_mistfen_apothecary_coven/mistfenCultureSpecs.js",
+      "src/content/packs/cultures/neutral_mistfen_apothecary_coven/mistfenVoxelMesher.js",
+      "src/content/packs/cultures/neutral_mistfen_apothecary_coven/descriptorMetrics.json",
+      "tests/turn23-lazy-q.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/manifest.json",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js",
+      "tests/turn22-lazy-y.test.js"
+    ],
+    "referenceExemplar": "pack_c3_culture_mistfen_apothecary_coven 冷进程导入、注册、load，再建一个真 ID 两档并逆序释放。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-lazy-q.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c3_culture_mistfen_apothecary_coven --require-metrics",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/cultures/neutral_mistfen_apothecary_coven/index.js src/content/packs/cultures/neutral_mistfen_apothecary_coven/mastercraftPart1.js src/content/packs/cultures/neutral_mistfen_apothecary_coven/mistfenCultureSpecs.js src/content/packs/cultures/neutral_mistfen_apothecary_coven/mistfenVoxelMesher.js tests/turn23-lazy-q.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/cultures/neutral_mistfen_apothecary_coven/index.js src/content/packs/cultures/neutral_mistfen_apothecary_coven/mastercraftPart1.js src/content/packs/cultures/neutral_mistfen_apothecary_coven/mistfenCultureSpecs.js src/content/packs/cultures/neutral_mistfen_apothecary_coven/mistfenVoxelMesher.js tests/turn23-lazy-q.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §9 只迁移 pack_c3_culture_mistfen_apothecary_coven 的导入、注册和加载构网。药剂与工坊配方、锚点及透明通道保持。 历史 12 次仅用于定位。先取真值再改，按精确 ID 生成 descriptorMetrics.json 并核 inputDigest，按需构建和清缓存。验缺行、过期、失败回收和重复建造。不得调整任何雕刻或外观，即使在写锁内。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23R",
+    "dimension": "loading",
+    "title": "A9 greyharbor_shipyard_admiralty 冷加载 12 次基线",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/content/packs/cultures/greyharbor_shipyard_admiralty/admiraltyEntries.js",
+      "src/content/packs/cultures/greyharbor_shipyard_admiralty/admiraltyHelpers.js",
+      "src/content/packs/cultures/greyharbor_shipyard_admiralty/admiraltyVoxelMesher.js",
+      "src/content/packs/cultures/greyharbor_shipyard_admiralty/index.js",
+      "src/content/packs/cultures/greyharbor_shipyard_admiralty/descriptorMetrics.json",
+      "tests/turn23-lazy-r.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/manifest.json",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js",
+      "tests/turn22-lazy-y.test.js"
+    ],
+    "referenceExemplar": "pack_c4_culture_greyharbor_shipyard_admiralty 冷进程导入、注册、load，再建一个真 ID 两档并逆序释放。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-lazy-r.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c4_culture_greyharbor_shipyard_admiralty --require-metrics",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/cultures/greyharbor_shipyard_admiralty/admiraltyEntries.js src/content/packs/cultures/greyharbor_shipyard_admiralty/admiraltyHelpers.js src/content/packs/cultures/greyharbor_shipyard_admiralty/admiraltyVoxelMesher.js src/content/packs/cultures/greyharbor_shipyard_admiralty/index.js tests/turn23-lazy-r.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/cultures/greyharbor_shipyard_admiralty/admiraltyEntries.js src/content/packs/cultures/greyharbor_shipyard_admiralty/admiraltyHelpers.js src/content/packs/cultures/greyharbor_shipyard_admiralty/admiraltyVoxelMesher.js src/content/packs/cultures/greyharbor_shipyard_admiralty/index.js tests/turn23-lazy-r.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §9 只迁移 pack_c4_culture_greyharbor_shipyard_admiralty 的导入、注册和加载构网。分开舰船描述、货物与实建，禁止调整船体或水层。 历史 12 次仅用于定位。先取真值再改，按精确 ID 生成 descriptorMetrics.json 并核 inputDigest，按需构建和清缓存。验缺行、过期、失败回收和重复建造。不得调整任何雕刻或外观，即使在写锁内。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23S",
+    "dimension": "settings",
+    "title": "A11/A16 启动设置和明确的本机许可",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-23A",
+      "WP-23E"
+    ],
+    "writePaths": [
+      "src/ui/hud/WorldOptionsView.js",
+      "src/ui/hud/TitleMenuView.js",
+      "tests/turn23-world-options.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/app/WorldLaunchPolicy.js",
+      "src/app/LocalDialogueHttp.js",
+      "src/ui/runtime/ModalManager.js",
+      "src/ui/runtime/FocusManager.js"
+    ],
+    "referenceExemplar": "首次选择居民与本机对话，撤销许可后换档不再请求。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-world-options.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/ui/hud/WorldOptionsView.js src/ui/hud/TitleMenuView.js tests/turn23-world-options.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/ui/hud/WorldOptionsView.js src/ui/hud/TitleMenuView.js tests/turn23-world-options.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §2、§6 给现有标题/设置路径加可见入口，createWorldOptionsView({read,apply,revoke,close})。分开展示影响新世界、仅本次与未满足条件，键盘、取消、返回焦点和 dispose 都要验。用户本机填模型、显式同意，UI 不发网络请求，不写存档。AM 注入。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23T",
+    "dimension": "network",
+    "title": "A11 房间居民能力协商和重连再校验",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-23B"
+    ],
+    "writePaths": [
+      "src/network/routes/RoomCapabilities.js",
+      "src/network/routes/ResidentAdmission.js",
+      "tests/turn23-resident-admission.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/network/routes/ResidentProtocol.js",
+      "src/network/WorldJoinHandshake.js",
+      "tests/turn20-room-capabilities.test.js"
+    ],
+    "referenceExemplar": "房主可交互，旧客不支持，重连时版本又改变。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-resident-admission.test.js tests/turn20-room-capabilities.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/network/routes/RoomCapabilities.js src/network/routes/ResidentAdmission.js tests/turn23-resident-admission.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/network/routes/RoomCapabilities.js src/network/routes/ResidentAdmission.js tests/turn23-resident-admission.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。在 createRoomAdmission 上提供 residentAgreement(peerId) 只读查询。沿 supportedFeatureIds 和现有协议版本求交，按 §3 校验世界、房间、epoch、当前成员及主机端口。禁伪造开关、自提升和旧握手继承，原有植物和状态协议不变；失效先冻结请求再清缓存。AV 消费。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23U",
+    "dimension": "network",
+    "title": "A11 居民分区水位、差量和重连快照",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-23B",
+      "WP-23C"
+    ],
+    "writePaths": [
+      "src/network/routes/ResidentStream.js",
+      "tests/turn23-resident-stream.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/network/routes/ResidentProtocol.js",
+      "src/network/RegionSubscriptionManager.js",
+      "src/world/regions/RegionDeltaStore.js"
+    ],
+    "referenceExemplar": "离开订阅再返回，丢了一页还有一次招募删除。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-resident-stream.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/network/routes/ResidentStream.js tests/turn23-resident-stream.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/network/routes/ResidentStream.js tests/turn23-resident-stream.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §3 实现 createResidentStream({scope,limits,visible})，在房主按原仿真 tick 发布差异，按订阅取有界页，宾客预验全页后交换；标识跳号、裁剪、缺页、墓碑、重复、乱序、跨代和重建。禁止第二时钟或直接接入 RegionDeltaStore 私有表。AI、AV 消费。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23V",
+    "dimension": "save",
+    "title": "A17 接只读连续性并修复战线 expected 边界",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-23C"
+    ],
+    "writePaths": [
+      "src/save/slices/WarfrontSlice.js",
+      "src/domain/worldevents/WarfrontTransaction.js",
+      "tests/turn23-warfront-boundary.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/world/regions/RegionDeltaStore.js",
+      "src/world/regions/WarfrontRegionPort.js",
+      "tests/turn22-warfront-save.test.js"
+    ],
+    "referenceExemplar": "同一锚点追加商人变更可续写，换世界或历史断裂只能读。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-warfront-boundary.test.js tests/turn22-warfront-save.test.js tests/turn22-core-integration.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/save/slices/WarfrontSlice.js src/domain/worldevents/WarfrontTransaction.js tests/turn23-warfront-boundary.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/save/slices/WarfrontSlice.js src/domain/worldevents/WarfrontTransaction.js tests/turn23-warfront-boundary.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §4 将 WarfrontSlice:809 私有读取迁至 C。validateWarfrontRegionPort(port,{}) 与省略一致，仅校验显式自有字段，显式 undefined、错域、访问器继续拒绝。不可证明连续仍 park，补验 prepare/abort、回滚和冷装载。若 C 证明公开操作的可选护照字段会泄漏，按 §4 将归属移入私有回执，保持房间禁写。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23W",
+    "dimension": "combat",
+    "title": "A11 实时操作 HUD 与输入焦点",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-23D"
+    ],
+    "writePaths": [
+      "src/ui/hud/EncounterActionView.js",
+      "src/ui/DiegeticHudController.js",
+      "tests/turn23-encounter-hud.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/app/EncounterControls.js",
+      "src/ui/runtime/FocusManager.js",
+      "src/ui/runtime/HeadlessDom.js"
+    ],
+    "referenceExemplar": "键盘选技能、部位与目标，弹出菜单后不把确认键透给战斗。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-encounter-hud.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/ui/hud/EncounterActionView.js src/ui/DiegeticHudController.js tests/turn23-encounter-hud.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/ui/hud/EncounterActionView.js src/ui/DiegeticHudController.js tests/turn23-encounter-hud.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §5 在 HUD 增加 bindEncounterControls(controls|null)，视图只读 snapshot，通过控制器选择、确认、撤销与换模式。展示冷却、不可用原因、暂停与排队结果；禁止重复监听和每帧重建。验无头 DOM、指针和按键等价、输入法、切档、释放。AM 消费。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23X",
+    "dimension": "surface",
+    "title": "A10 云层风向和副虹着色通路",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-23F"
+    ],
+    "writePaths": [
+      "src/engine/CelestialSkyAndAuroraDome3D.js",
+      "tests/turn23-sky-inputs.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/core/asset_runtime/SurfaceFrame.js",
+      "src/engine/AtmosphereAndWeather3D.js"
+    ],
+    "referenceExemplar": "逆风后云偏移换向，关副虹时主虹仍按旧逻辑。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-sky-inputs.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/engine/CelestialSkyAndAuroraDome3D.js tests/turn23-sky-inputs.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/engine/CelestialSkyAndAuroraDome3D.js tests/turn23-sky-inputs.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §7 给真实天空材质加 applySkyInputs(inputs) 和能力读回，云层用世界水平风矢量与同帧秒数，副虹独立受控。需真实 shader 分支和 uniform 绑定，默认保留旧路径。验重复帧、静风、关停、上下文重建与缺材质。AK 消费。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23Y",
+    "dimension": "surface",
+    "title": "A10 雨幕着色器质量分级",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-23F"
+    ],
+    "writePaths": [
+      "src/engine/SeasonsAndDynamicWeather3D.js",
+      "tests/turn23-curtain-tier.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/core/asset_runtime/SurfaceFrame.js",
+      "src/engine/AtmosphereAndWeather3D.js"
+    ],
+    "referenceExemplar": "同一阵雨降档后着色工作量改变，实例预算单独记。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-curtain-tier.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/engine/SeasonsAndDynamicWeather3D.js tests/turn23-curtain-tier.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/engine/SeasonsAndDynamicWeather3D.js tests/turn23-curtain-tier.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §7 给 VolumetricWeatherCurtainRenderer3D 实现 applyCurtainInputs(inputs)，级别选择真实采样分支或有界变体。禁止仅改实例数、逐帧重编和替换天气素材。回执报告实际生效档与缺口，测试往返、绕过、复用与释放。AK 消费。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23Z",
+    "dimension": "resident",
+    "title": "A11 共用资格读取与房主居民领域事务",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-23B"
+    ],
+    "writePaths": [
+      "src/app/ResidentInteractions.js",
+      "src/app/ResidentAuthority.js",
+      "tests/turn23-resident-authority.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/network/routes/ResidentProtocol.js",
+      "src/ai/npc/LivingNpcEngine.js",
+      "src/ai/npc/WitnessAndDisposition.js",
+      "tests/turn20-resident-actions.test.js"
+    ],
+    "referenceExemplar": "访客隔墙说话被拒，主机自己也不能跳过距离和任务保护。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-resident-authority.test.js tests/turn20-resident-actions.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/ResidentInteractions.js src/app/ResidentAuthority.js tests/turn23-resident-authority.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/app/ResidentInteractions.js src/app/ResidentAuthority.js tests/turn23-resident-authority.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §3 抽同源只读 eligibility，提供 bindRoomAuthority(ports) 的可撤销窄句柄，read、prepare、sample、dispose 供 AW 组装。准入后以实际服务端 actor 上下文准备谈话与交互，复用既有范围、视线、姿态、绑定和任务检查。保留 act 直调房间拒绝，禁止伪造单机或临时替换 party。校验 NPC 决策包装已支持显式标志。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AA",
+    "dimension": "transport",
+    "title": "A11 本机真 WebSocket 掉线与重拨探针",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-23K"
+    ],
+    "writePaths": [
+      "scripts/network/probe-room-reconnect.mjs",
+      "tests/turn23-relay-drop.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/network/TransportLayer.js",
+      "scripts/network/local-relay-server.mjs",
+      "src/network/HostAuthoritativeSession.js"
+    ],
+    "referenceExemplar": "消息在途时关闭回环 TCP，恢复后原连接不可投递。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-relay-drop.test.js",
+      "node scripts/network/probe-room-reconnect.mjs --self-check",
+      "node scripts/engineering/check-astra-standards.mjs --strict scripts/network/probe-room-reconnect.mjs tests/turn23-relay-drop.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict scripts/network/probe-room-reconnect.mjs tests/turn23-relay-drop.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §3 使用 startLocalRelayServer 临时端口和两个真实客户端，forceDisconnectPeer 后恢复。提供 --self-check 和 --loopback 两模式，输出连接代、握手及帧摘要，禁止凭据。超时或无 socket 证据退出非零，finally 关监听和句柄，不能用模拟 drop 冒充。AX 复用探针。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AB",
+    "dimension": "loading",
+    "title": "A9 astral_order_scriptorium_sanctuary 冷加载 12 次基线",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [],
+    "writePaths": [
+      "src/content/packs/cultures/astral_order_scriptorium_sanctuary/index.js",
+      "src/content/packs/cultures/astral_order_scriptorium_sanctuary/mastercraftPart1.js",
+      "src/content/packs/cultures/astral_order_scriptorium_sanctuary/scriptoriumRecipes.js",
+      "src/content/packs/cultures/astral_order_scriptorium_sanctuary/scriptoriumVoxelMesher.js",
+      "src/content/packs/cultures/astral_order_scriptorium_sanctuary/descriptorMetrics.json",
+      "tests/turn23-lazy-ab.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/manifest.json",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js",
+      "tests/turn22-lazy-y.test.js"
+    ],
+    "referenceExemplar": "pack_c4_culture_astral_order_scriptorium_sanctuary 冷进程导入、注册、load，再建一个真 ID 两档并逆序释放。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-lazy-ab.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c4_culture_astral_order_scriptorium_sanctuary --require-metrics",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/cultures/astral_order_scriptorium_sanctuary/index.js src/content/packs/cultures/astral_order_scriptorium_sanctuary/mastercraftPart1.js src/content/packs/cultures/astral_order_scriptorium_sanctuary/scriptoriumRecipes.js src/content/packs/cultures/astral_order_scriptorium_sanctuary/scriptoriumVoxelMesher.js tests/turn23-lazy-ab.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/cultures/astral_order_scriptorium_sanctuary/index.js src/content/packs/cultures/astral_order_scriptorium_sanctuary/mastercraftPart1.js src/content/packs/cultures/astral_order_scriptorium_sanctuary/scriptoriumRecipes.js src/content/packs/cultures/astral_order_scriptorium_sanctuary/scriptoriumVoxelMesher.js tests/turn23-lazy-ab.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §9 只迁移 pack_c4_culture_astral_order_scriptorium_sanctuary 的导入、注册和加载构网。书院卷册与建筑原型逐项计量，不触发邻件编译。 历史 12 次仅用于定位。先取真值再改，按精确 ID 生成 descriptorMetrics.json 并核 inputDigest，按需构建和清缓存。验缺行、过期、失败回收和重复建造。不得调整任何雕刻或外观，即使在写锁内。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AC",
+    "dimension": "loading",
+    "title": "A9 pelagic_coral_sanctuary_regatta 冷加载 12 次基线",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [],
+    "writePaths": [
+      "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/index.js",
+      "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/mastercraftPart1.js",
+      "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/regattaArchitectureAndCraft.js",
+      "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/regattaFestivalAndVoyage.js",
+      "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/regattaVoxelMesher.js",
+      "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/descriptorMetrics.json",
+      "tests/turn23-lazy-ac.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/manifest.json",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js",
+      "tests/turn22-lazy-y.test.js"
+    ],
+    "referenceExemplar": "pack_c4_culture_pelagic_coral_sanctuary_regatta 冷进程导入、注册、load，再建一个真 ID 两档并逆序释放。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-lazy-ac.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c4_culture_pelagic_coral_sanctuary_regatta --require-metrics",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/cultures/pelagic_coral_sanctuary_regatta/index.js src/content/packs/cultures/pelagic_coral_sanctuary_regatta/mastercraftPart1.js src/content/packs/cultures/pelagic_coral_sanctuary_regatta/regattaArchitectureAndCraft.js src/content/packs/cultures/pelagic_coral_sanctuary_regatta/regattaFestivalAndVoyage.js src/content/packs/cultures/pelagic_coral_sanctuary_regatta/regattaVoxelMesher.js tests/turn23-lazy-ac.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/cultures/pelagic_coral_sanctuary_regatta/index.js src/content/packs/cultures/pelagic_coral_sanctuary_regatta/mastercraftPart1.js src/content/packs/cultures/pelagic_coral_sanctuary_regatta/regattaArchitectureAndCraft.js src/content/packs/cultures/pelagic_coral_sanctuary_regatta/regattaFestivalAndVoyage.js src/content/packs/cultures/pelagic_coral_sanctuary_regatta/regattaVoxelMesher.js tests/turn23-lazy-ac.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §9 只迁移 pack_c4_culture_pelagic_coral_sanctuary_regatta 的导入、注册和加载构网。区分节庆变体和建筑工艺，保持水景和动画时钟。 历史 12 次仅用于定位。先取真值再改，按精确 ID 生成 descriptorMetrics.json 并核 inputDigest，按需构建和清缓存。验缺行、过期、失败回收和重复建造。不得调整任何雕刻或外观，即使在写锁内。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AD",
+    "dimension": "loading",
+    "title": "A9 random_encounters_and_copy_audit 冷加载 16 次基线",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-23O"
+    ],
+    "writePaths": [
+      "src/content/packs/quests_factions/random_encounters_and_copy_audit/encounterPropSculptor.js",
+      "src/content/packs/quests_factions/random_encounters_and_copy_audit/index.js",
+      "src/content/packs/quests_factions/random_encounters_and_copy_audit/mastercraftPart1.js",
+      "src/content/packs/quests_factions/random_encounters_and_copy_audit/mastercraftPart2.js",
+      "src/content/packs/quests_factions/random_encounters_and_copy_audit/narrativeEncounterEntries.js",
+      "src/content/packs/quests_factions/random_encounters_and_copy_audit/propEncounterEntries.js",
+      "src/content/packs/quests_factions/random_encounters_and_copy_audit/descriptorMetrics.json",
+      "tests/turn23-lazy-ad.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/manifest.json",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js",
+      "tests/turn22-lazy-y.test.js"
+    ],
+    "referenceExemplar": "pack_c6_random_encounters_and_copy_audit 冷进程导入、注册、load，再建一个真 ID 两档并逆序释放。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-lazy-ad.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c6_random_encounters_and_copy_audit --require-metrics",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/quests_factions/random_encounters_and_copy_audit/encounterPropSculptor.js src/content/packs/quests_factions/random_encounters_and_copy_audit/index.js src/content/packs/quests_factions/random_encounters_and_copy_audit/mastercraftPart1.js src/content/packs/quests_factions/random_encounters_and_copy_audit/mastercraftPart2.js src/content/packs/quests_factions/random_encounters_and_copy_audit/narrativeEncounterEntries.js src/content/packs/quests_factions/random_encounters_and_copy_audit/propEncounterEntries.js tests/turn23-lazy-ad.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/quests_factions/random_encounters_and_copy_audit/encounterPropSculptor.js src/content/packs/quests_factions/random_encounters_and_copy_audit/index.js src/content/packs/quests_factions/random_encounters_and_copy_audit/mastercraftPart1.js src/content/packs/quests_factions/random_encounters_and_copy_audit/mastercraftPart2.js src/content/packs/quests_factions/random_encounters_and_copy_audit/narrativeEncounterEntries.js src/content/packs/quests_factions/random_encounters_and_copy_audit/propEncounterEntries.js tests/turn23-lazy-ad.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §9 只迁移 pack_c6_random_encounters_and_copy_audit 的导入、注册和加载构网。遭遇叙事与可触道具分开，覆写和旧 recipeId 同时核对。 历史 16 次仅用于定位。先取真值再改，按精确 ID 生成 descriptorMetrics.json 并核 inputDigest，按需构建和清缓存。验缺行、过期、失败回收和重复建造。不得调整任何雕刻或外观，即使在写锁内。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AE",
+    "dimension": "loading",
+    "title": "A9 legacy_wardrobe_zone_meta 冷加载 20 次基线",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-23N"
+    ],
+    "writePaths": [
+      "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/dailyWorkwearSculptors.js",
+      "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/index.js",
+      "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/legacyWardrobeZoneIndex.js",
+      "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/mastercraftPart1.js",
+      "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/workwearVoxelMesher.js",
+      "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/descriptorMetrics.json",
+      "tests/turn23-lazy-ae.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/manifest.json",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js",
+      "tests/turn22-lazy-y.test.js"
+    ],
+    "referenceExemplar": "pack_c7_legacy_wardrobe_zone_meta 冷进程导入、注册、load，再建一个真 ID 两档并逆序释放。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-lazy-ae.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c7_legacy_wardrobe_zone_meta --require-metrics",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/wardrobe/legacy_wardrobe_zone_meta/dailyWorkwearSculptors.js src/content/packs/wardrobe/legacy_wardrobe_zone_meta/index.js src/content/packs/wardrobe/legacy_wardrobe_zone_meta/legacyWardrobeZoneIndex.js src/content/packs/wardrobe/legacy_wardrobe_zone_meta/mastercraftPart1.js src/content/packs/wardrobe/legacy_wardrobe_zone_meta/workwearVoxelMesher.js tests/turn23-lazy-ae.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/wardrobe/legacy_wardrobe_zone_meta/dailyWorkwearSculptors.js src/content/packs/wardrobe/legacy_wardrobe_zone_meta/index.js src/content/packs/wardrobe/legacy_wardrobe_zone_meta/legacyWardrobeZoneIndex.js src/content/packs/wardrobe/legacy_wardrobe_zone_meta/mastercraftPart1.js src/content/packs/wardrobe/legacy_wardrobe_zone_meta/workwearVoxelMesher.js tests/turn23-lazy-ae.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §9 只迁移 pack_c7_legacy_wardrobe_zone_meta 的导入、注册和加载构网。区域与衣槽查询不得触发试穿构网，保留 17 种体型映射。 历史 20 次仅用于定位。先取真值再改，按精确 ID 生成 descriptorMetrics.json 并核 inputDigest，按需构建和清缓存。验缺行、过期、失败回收和重复建造。不得调整任何雕刻或外观，即使在写锁内。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AF",
+    "dimension": "loading",
+    "title": "A9 seasonal_crops_orchards_fish 冷加载 54 次基线",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-23L"
+    ],
+    "writePaths": [
+      "src/content/packs/flora/seasonal_crops_orchards_fish/aquaticFishCatalog.js",
+      "src/content/packs/flora/seasonal_crops_orchards_fish/cropsOrchardsCatalog.js",
+      "src/content/packs/flora/seasonal_crops_orchards_fish/index.js",
+      "src/content/packs/flora/seasonal_crops_orchards_fish/mastercraftPart1.js",
+      "src/content/packs/flora/seasonal_crops_orchards_fish/mastercraftPart2.js",
+      "src/content/packs/flora/seasonal_crops_orchards_fish/mastercraftPart3.js",
+      "src/content/packs/flora/seasonal_crops_orchards_fish/slowLifeSculptors.js",
+      "src/content/packs/flora/seasonal_crops_orchards_fish/slowLifeToolsCatalog.js",
+      "src/content/packs/flora/seasonal_crops_orchards_fish/voxelSlowLifeMesher.js",
+      "src/content/packs/flora/seasonal_crops_orchards_fish/descriptorMetrics.json",
+      "tests/turn23-lazy-af.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/manifest.json",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js",
+      "tests/turn22-lazy-y.test.js"
+    ],
+    "referenceExemplar": "pack_c7_seasonal_crops_orchards_fish 冷进程导入、注册、load，再建一个真 ID 两档并逆序释放。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-lazy-af.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c7_seasonal_crops_orchards_fish --require-metrics",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/flora/seasonal_crops_orchards_fish/aquaticFishCatalog.js src/content/packs/flora/seasonal_crops_orchards_fish/cropsOrchardsCatalog.js src/content/packs/flora/seasonal_crops_orchards_fish/index.js src/content/packs/flora/seasonal_crops_orchards_fish/mastercraftPart1.js src/content/packs/flora/seasonal_crops_orchards_fish/mastercraftPart2.js src/content/packs/flora/seasonal_crops_orchards_fish/mastercraftPart3.js src/content/packs/flora/seasonal_crops_orchards_fish/slowLifeSculptors.js src/content/packs/flora/seasonal_crops_orchards_fish/slowLifeToolsCatalog.js src/content/packs/flora/seasonal_crops_orchards_fish/voxelSlowLifeMesher.js tests/turn23-lazy-af.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/flora/seasonal_crops_orchards_fish/aquaticFishCatalog.js src/content/packs/flora/seasonal_crops_orchards_fish/cropsOrchardsCatalog.js src/content/packs/flora/seasonal_crops_orchards_fish/index.js src/content/packs/flora/seasonal_crops_orchards_fish/mastercraftPart1.js src/content/packs/flora/seasonal_crops_orchards_fish/mastercraftPart2.js src/content/packs/flora/seasonal_crops_orchards_fish/mastercraftPart3.js src/content/packs/flora/seasonal_crops_orchards_fish/slowLifeSculptors.js src/content/packs/flora/seasonal_crops_orchards_fish/slowLifeToolsCatalog.js src/content/packs/flora/seasonal_crops_orchards_fish/voxelSlowLifeMesher.js tests/turn23-lazy-af.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §9 只迁移 pack_c7_seasonal_crops_orchards_fish 的导入、注册和加载构网。种植、果园、鱼和工具分组抽检，生活系统直接导入也须为零。 历史 54 次仅用于定位。先取真值再改，按精确 ID 生成 descriptorMetrics.json 并核 inputDigest，按需构建和清缓存。验缺行、过期、失败回收和重复建造。不得调整任何雕刻或外观，即使在写锁内。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AG",
+    "dimension": "loading",
+    "title": "A9 deepwell_biomes_and_living_npcs 冷加载 1 次基线",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [],
+    "writePaths": [
+      "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/deepwellBiomesAndCamps.js",
+      "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/deepwellVoxelBuilder.js",
+      "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/index.js",
+      "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/livingNpcEncounters.js",
+      "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/mastercraftPart1.js",
+      "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/mastercraftPart2.js",
+      "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/descriptorMetrics.json",
+      "tests/turn23-lazy-ag.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/manifest.json",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js",
+      "tests/turn22-lazy-y.test.js"
+    ],
+    "referenceExemplar": "pack_c7_deepwell_biomes_and_living_npcs 冷进程导入、注册、load，再建一个真 ID 两档并逆序释放。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-lazy-ag.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c7_deepwell_biomes_and_living_npcs --require-metrics",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/deepwellBiomesAndCamps.js src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/deepwellVoxelBuilder.js src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/index.js src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/livingNpcEncounters.js src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/mastercraftPart1.js src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/mastercraftPart2.js tests/turn23-lazy-ag.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/deepwellBiomesAndCamps.js src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/deepwellVoxelBuilder.js src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/index.js src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/livingNpcEncounters.js src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/mastercraftPart1.js src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/mastercraftPart2.js tests/turn23-lazy-ag.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §9 只迁移 pack_c7_deepwell_biomes_and_living_npcs 的导入、注册和加载构网。追唯一冷栈，区分生物群、营地和居民的描述。 历史 1 次仅用于定位。先取真值再改，按精确 ID 生成 descriptorMetrics.json 并核 inputDigest，按需构建和清缓存。验缺行、过期、失败回收和重复建造。不得调整任何雕刻或外观，即使在写锁内。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AH",
+    "dimension": "loading",
+    "title": "A9 guild_commissions_and_chronicles 冷加载 12 次基线",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-23O"
+    ],
+    "writePaths": [
+      "src/content/packs/quests_factions/guild_commissions_and_chronicles/chronicleVoxelSculptor.js",
+      "src/content/packs/quests_factions/guild_commissions_and_chronicles/commissionNarratives.js",
+      "src/content/packs/quests_factions/guild_commissions_and_chronicles/commissionPropsAndRelics.js",
+      "src/content/packs/quests_factions/guild_commissions_and_chronicles/index.js",
+      "src/content/packs/quests_factions/guild_commissions_and_chronicles/mastercraftPart1.js",
+      "src/content/packs/quests_factions/guild_commissions_and_chronicles/descriptorMetrics.json",
+      "tests/turn23-lazy-ah.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/manifest.json",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js",
+      "tests/turn22-lazy-y.test.js"
+    ],
+    "referenceExemplar": "pack_c8_guild_commissions_and_chronicles 冷进程导入、注册、load，再建一个真 ID 两档并逆序释放。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-lazy-ah.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c8_guild_commissions_and_chronicles --require-metrics",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/quests_factions/guild_commissions_and_chronicles/chronicleVoxelSculptor.js src/content/packs/quests_factions/guild_commissions_and_chronicles/commissionNarratives.js src/content/packs/quests_factions/guild_commissions_and_chronicles/commissionPropsAndRelics.js src/content/packs/quests_factions/guild_commissions_and_chronicles/index.js src/content/packs/quests_factions/guild_commissions_and_chronicles/mastercraftPart1.js tests/turn23-lazy-ah.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/quests_factions/guild_commissions_and_chronicles/chronicleVoxelSculptor.js src/content/packs/quests_factions/guild_commissions_and_chronicles/commissionNarratives.js src/content/packs/quests_factions/guild_commissions_and_chronicles/commissionPropsAndRelics.js src/content/packs/quests_factions/guild_commissions_and_chronicles/index.js src/content/packs/quests_factions/guild_commissions_and_chronicles/mastercraftPart1.js tests/turn23-lazy-ah.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §9 只迁移 pack_c8_guild_commissions_and_chronicles 的导入、注册和加载构网。任务板、纪事与道具分流，保留正文和奖励引用。 历史 12 次仅用于定位。先取真值再改，按精确 ID 生成 descriptorMetrics.json 并核 inputDigest，按需构建和清缓存。验缺行、过期、失败回收和重复建造。不得调整任何雕刻或外观，即使在写锁内。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AI",
+    "dimension": "network",
+    "title": "A11 房主居民请求仲裁、去重和受众投影",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-23B",
+      "WP-23T",
+      "WP-23U",
+      "WP-23Z"
+    ],
+    "writePaths": [
+      "src/network/routes/RoomResidents.js",
+      "tests/turn23-room-residents.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/network/routes/ResidentAdmission.js",
+      "src/network/routes/ResidentProtocol.js",
+      "src/network/routes/ResidentStream.js",
+      "src/network/routes/ReceiptProjection.js",
+      "src/network/routes/RoomQuests.js",
+      "src/app/ResidentAuthority.js"
+    ],
+    "referenceExemplar": "房主在同一仿真步收到两个招募，首条成功后重传，另一人看到已离场。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-room-residents.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/network/routes/RoomResidents.js tests/turn23-room-residents.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/network/routes/RoomResidents.js tests/turn23-room-residents.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §3 提供 createRoomResidents({admission,authority,stream,clock})。绑定已认证信封，按人和规范摘要幂等，复检修订后准备一笔领域变化与投影，借原提交顺序。仅发送者获得私有回执，其他人无命令参数。验同号异载、重入、旧代、拒绝零变化、失败回滚及水位淘汰。AV 消费。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AJ",
+    "dimension": "resident",
+    "title": "A11 主机个人报价与库存结算",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-23Z",
+      "WP-23B"
+    ],
+    "writePaths": [
+      "src/app/ResidentTradePort.js",
+      "tests/turn23-resident-trade-port.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/app/ResidentAuthority.js",
+      "src/app/ResidentInteractions.js",
+      "src/network/routes/RoomPorts.js",
+      "src/network/routes/ResidentProtocol.js"
+    ],
+    "referenceExemplar": "主机报最后一件物，两人确认，只有先提交的人扣钱得物。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-resident-trade-port.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/ResidentTradePort.js tests/turn23-resident-trade-port.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/app/ResidentTradePort.js tests/turn23-resident-trade-port.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §3 createResidentTradePort(services) 提供 quote、prepare、invalidate、dispose。原有价格库存及货币精度，报价私有，绑定 NPC/人/版本/到期/数量。按收款、实物库存、背包和关系的共享保存点单次提交。拒错人、过期、超容量、重放和后段失败；无可回滚服务禁交易。AW 消费。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AK",
+    "dimension": "surface",
+    "title": "A10 大气温度通路与能力缺口真值",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-23F",
+      "WP-23X",
+      "WP-23Y"
+    ],
+    "writePaths": [
+      "src/engine/AtmosphereAndWeather3D.js",
+      "tests/turn23-atmosphere-bind.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/core/asset_runtime/SurfaceFrame.js",
+      "src/engine/CelestialSkyAndAuroraDome3D.js",
+      "src/engine/SeasonsAndDynamicWeather3D.js",
+      "src/app/WorldSystemBinding.js"
+    ],
+    "referenceExemplar": "真实材质收到同一帧，只有云层就绪时其余三项仍报缺口。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-atmosphere-bind.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/engine/AtmosphereAndWeather3D.js tests/turn23-atmosphere-bind.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/engine/AtmosphereAndWeather3D.js tests/turn23-atmosphere-bind.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §7 从现有表面帧入口接 projectAtmosphereInputs、天空与雨幕，给真实大气 shader 添加可关闭温度 uniform 和中性分支。按实绑定逐项更新四个 gap，回退恢复旧参数。验默认零差、同 tick 幂等、坏帧拒绝与销毁。BA 仅传显式本地许可。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AL",
+    "dimension": "preview",
+    "title": "A14 衣橱系统条目可交互预览",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-23N",
+      "WP-23AE",
+      "WP-23J"
+    ],
+    "writePaths": [
+      "src/dev/showcase/WardrobePreview.js",
+      "src/dev/showcase/PreviewCapabilities.js",
+      "src/dev/assetViewerApp.js",
+      "tests/turn23-wardrobe-preview.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/ui/hud/WardrobeCatalogAdapter.js",
+      "src/systems/WardrobeFashionAndDyeSystem3D.js",
+      "src/avatar/ExpressionBinding.js",
+      "tests/turn19-preview-routing.test.js"
+    ],
+    "referenceExemplar": "可用衣橱能切真实槽位与染区，缺规格的同类条目仍隐藏。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-wardrobe-preview.test.js tests/turn19-preview-routing.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/dev/showcase/WardrobePreview.js src/dev/showcase/PreviewCapabilities.js src/dev/assetViewerApp.js tests/turn23-wardrobe-preview.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/dev/showcase/WardrobePreview.js src/dev/showcase/PreviewCapabilities.js src/dev/assetViewerApp.js tests/turn23-wardrobe-preview.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §7 逐一审 4 个 wardrobe_ui 真实 ID，hasLiveWardrobeAdapter 和 buildWardrobePreview 只在有真实运行时输入和交互反馈时从展馆路由调用。隔离试穿数据，切换撤销，销毁释放。不把静态卡或相似素材计为实时。不具条件则保留隐藏、输出逐项拒绝证据，禁留空导出。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AM",
+    "dimension": "session",
+    "title": "A11/A16 设置、本机许可与战斗会话组合",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-23A",
+      "WP-23D",
+      "WP-23E",
+      "WP-23S",
+      "WP-23W"
+    ],
+    "writePaths": [
+      "src/app/SessionPlayControls.js",
+      "tests/turn23-session-play-controls.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/app/WorldLaunchPolicy.js",
+      "src/app/EncounterControls.js",
+      "src/app/LocalDialogueHttp.js",
+      "src/ui/hud/WorldOptionsView.js",
+      "src/ui/DiegeticHudController.js",
+      "src/app/SeedSession.js",
+      "src/app/frame/SessionFrame.js",
+      "src/app/NpcDialoguePresentation.js"
+    ],
+    "referenceExemplar": "新世界开启居民，取消本机许可，切换战斗模式并回标题。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-session-play-controls.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/SessionPlayControls.js tests/turn23-session-play-controls.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/app/SessionPlayControls.js tests/turn23-session-play-controls.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §2、§5、§6 实现 createSessionPlayControls(game,deps)。绑定标题设置，prepareLaunch 只生成候选 ports，取得会话租约后绑定 HUD 与真实 encounter，tick 只刷新视图。撤销和换代先中止在途请求再解绑，拒绝重复提交与失效角色。不得自行建第二个世界或修改存档。AZ、BA 消费。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AN",
+    "dimension": "resident",
+    "title": "A11 自由招募席位与敌对遭遇事务",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-23Z",
+      "WP-23B"
+    ],
+    "writePaths": [
+      "src/app/ResidentPartyPort.js",
+      "src/party/raid/RaidRoster.js",
+      "src/network/HostRaidEncounter.js",
+      "tests/turn23-resident-party-port.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/app/ResidentAuthority.js",
+      "src/network/routes/ResidentProtocol.js",
+      "src/party/raid/RaidRuntime.js",
+      "src/app/ResidentInteractions.js"
+    ],
+    "referenceExemplar": "两人抢同一自由居民、退队归位、临时掉线保席，任务保护对象不能开战。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-resident-party-port.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/ResidentPartyPort.js src/party/raid/RaidRoster.js src/network/HostRaidEncounter.js tests/turn23-resident-party-port.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/app/ResidentPartyPort.js src/party/raid/RaidRoster.js src/network/HostRaidEncounter.js tests/turn23-resident-party-port.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §3 createResidentPartyPort(services) 管理 prepareRecruit、prepareLeave、prepareFight 与失联/恢复/关闭。预留真实名额，提交才换阵营、占位、移场，失败还原。战斗接既有主机遭遇，结算一次。区分玩家连接上限与队伍席位，禁止跨房带出。AW 消费。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AO",
+    "dimension": "loading",
+    "title": "A9 rare_encounter_clue_sites 冷加载 4 次基线",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [],
+    "writePaths": [
+      "src/content/packs/biomes/rare_encounter_clue_sites/clueCatalogSpecs.js",
+      "src/content/packs/biomes/rare_encounter_clue_sites/clueSculptRecipes.js",
+      "src/content/packs/biomes/rare_encounter_clue_sites/clueVoxelMesher.js",
+      "src/content/packs/biomes/rare_encounter_clue_sites/index.js",
+      "src/content/packs/biomes/rare_encounter_clue_sites/mastercraftPart1.js",
+      "src/content/packs/biomes/rare_encounter_clue_sites/mastercraftPart2.js",
+      "src/content/packs/biomes/rare_encounter_clue_sites/descriptorMetrics.json",
+      "tests/turn23-lazy-ao.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/manifest.json",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js",
+      "tests/turn22-lazy-y.test.js"
+    ],
+    "referenceExemplar": "pack_c9_rare_encounter_clue_sites 冷进程导入、注册、load，再建一个真 ID 两档并逆序释放。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-lazy-ao.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c9_rare_encounter_clue_sites --require-metrics",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/biomes/rare_encounter_clue_sites/clueCatalogSpecs.js src/content/packs/biomes/rare_encounter_clue_sites/clueSculptRecipes.js src/content/packs/biomes/rare_encounter_clue_sites/clueVoxelMesher.js src/content/packs/biomes/rare_encounter_clue_sites/index.js src/content/packs/biomes/rare_encounter_clue_sites/mastercraftPart1.js src/content/packs/biomes/rare_encounter_clue_sites/mastercraftPart2.js tests/turn23-lazy-ao.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/biomes/rare_encounter_clue_sites/clueCatalogSpecs.js src/content/packs/biomes/rare_encounter_clue_sites/clueSculptRecipes.js src/content/packs/biomes/rare_encounter_clue_sites/clueVoxelMesher.js src/content/packs/biomes/rare_encounter_clue_sites/index.js src/content/packs/biomes/rare_encounter_clue_sites/mastercraftPart1.js src/content/packs/biomes/rare_encounter_clue_sites/mastercraftPart2.js tests/turn23-lazy-ao.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §9 只迁移 pack_c9_rare_encounter_clue_sites 的导入、注册和加载构网。核对少数线索物与无实体线索，防止加载时四件全建。 历史 4 次仅用于定位。先取真值再改，按精确 ID 生成 descriptorMetrics.json 并核 inputDigest，按需构建和清缓存。验缺行、过期、失败回收和重复建造。不得调整任何雕刻或外观，即使在写锁内。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AP",
+    "dimension": "loading",
+    "title": "A9 signature_relics_and_garments 冷加载 32 次基线",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-23N"
+    ],
+    "writePaths": [
+      "src/content/packs/wardrobe/signature_relics_and_garments/index.js",
+      "src/content/packs/wardrobe/signature_relics_and_garments/mastercraftPart1.js",
+      "src/content/packs/wardrobe/signature_relics_and_garments/mastercraftPart2.js",
+      "src/content/packs/wardrobe/signature_relics_and_garments/sculptorsSignatureGarments.js",
+      "src/content/packs/wardrobe/signature_relics_and_garments/sculptorsSignatureRelics.js",
+      "src/content/packs/wardrobe/signature_relics_and_garments/signatureVoxelMesher.js",
+      "src/content/packs/wardrobe/signature_relics_and_garments/descriptorMetrics.json",
+      "tests/turn23-lazy-ap.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/manifest.json",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js",
+      "tests/turn22-lazy-y.test.js"
+    ],
+    "referenceExemplar": "pack_c9_signature_relics_and_garments 冷进程导入、注册、load，再建一个真 ID 两档并逆序释放。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-lazy-ap.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c9_signature_relics_and_garments --require-metrics",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/wardrobe/signature_relics_and_garments/index.js src/content/packs/wardrobe/signature_relics_and_garments/mastercraftPart1.js src/content/packs/wardrobe/signature_relics_and_garments/mastercraftPart2.js src/content/packs/wardrobe/signature_relics_and_garments/sculptorsSignatureGarments.js src/content/packs/wardrobe/signature_relics_and_garments/sculptorsSignatureRelics.js src/content/packs/wardrobe/signature_relics_and_garments/signatureVoxelMesher.js tests/turn23-lazy-ap.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/wardrobe/signature_relics_and_garments/index.js src/content/packs/wardrobe/signature_relics_and_garments/mastercraftPart1.js src/content/packs/wardrobe/signature_relics_and_garments/mastercraftPart2.js src/content/packs/wardrobe/signature_relics_and_garments/sculptorsSignatureGarments.js src/content/packs/wardrobe/signature_relics_and_garments/sculptorsSignatureRelics.js src/content/packs/wardrobe/signature_relics_and_garments/signatureVoxelMesher.js tests/turn23-lazy-ap.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §9 只迁移 pack_c9_signature_relics_and_garments 的导入、注册和加载构网。区分遗物、服饰和统一装备挂点，选单不建整套。 历史 32 次仅用于定位。先取真值再改，按精确 ID 生成 descriptorMetrics.json 并核 inputDigest，按需构建和清缓存。验缺行、过期、失败回收和重复建造。不得调整任何雕刻或外观，即使在写锁内。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AQ",
+    "dimension": "loading",
+    "title": "A9 world_event_and_estate_blueprints 冷加载 10 次基线",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [],
+    "writePaths": [
+      "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/blueprintVoxelEngine.js",
+      "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/estateAndBranchBlueprints.js",
+      "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/index.js",
+      "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart1.js",
+      "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart2.js",
+      "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/renewalAndFestivalVariants.js",
+      "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/descriptorMetrics.json",
+      "tests/turn23-lazy-aq.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/manifest.json",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js",
+      "tests/turn22-lazy-y.test.js"
+    ],
+    "referenceExemplar": "pack_c9_world_event_and_estate_blueprints 冷进程导入、注册、load，再建一个真 ID 两档并逆序释放。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-lazy-aq.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c9_world_event_and_estate_blueprints --require-metrics",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/settlement_layouts/world_event_and_estate_blueprints/blueprintVoxelEngine.js src/content/packs/settlement_layouts/world_event_and_estate_blueprints/estateAndBranchBlueprints.js src/content/packs/settlement_layouts/world_event_and_estate_blueprints/index.js src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart1.js src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart2.js src/content/packs/settlement_layouts/world_event_and_estate_blueprints/renewalAndFestivalVariants.js tests/turn23-lazy-aq.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/settlement_layouts/world_event_and_estate_blueprints/blueprintVoxelEngine.js src/content/packs/settlement_layouts/world_event_and_estate_blueprints/estateAndBranchBlueprints.js src/content/packs/settlement_layouts/world_event_and_estate_blueprints/index.js src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart1.js src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart2.js src/content/packs/settlement_layouts/world_event_and_estate_blueprints/renewalAndFestivalVariants.js tests/turn23-lazy-aq.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §9 只迁移 pack_c9_world_event_and_estate_blueprints 的导入、注册和加载构网。处理 mastercraftPart1:4370、Part2:3260 的 cfg.build 探针，从旧实建提炼数据。十个 la01 源完全只读。 历史 10 次仅用于定位。先取真值再改，按精确 ID 生成 descriptorMetrics.json 并核 inputDigest，按需构建和清缓存。验缺行、过期、失败回收和重复建造。不得调整任何雕刻或外观，即使在写锁内。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AR",
+    "dimension": "loading",
+    "title": "A9 temperate_and_birch_forests 冷加载 36 次基线",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-23L"
+    ],
+    "writePaths": [
+      "src/content/packs/flora/temperate_and_birch_forests/birchForestMesher.js",
+      "src/content/packs/flora/temperate_and_birch_forests/birchForestSpecs.js",
+      "src/content/packs/flora/temperate_and_birch_forests/index.js",
+      "src/content/packs/flora/temperate_and_birch_forests/mastercraftPart1.js",
+      "src/content/packs/flora/temperate_and_birch_forests/mastercraftPart2.js",
+      "src/content/packs/flora/temperate_and_birch_forests/descriptorMetrics.json",
+      "tests/turn23-lazy-ar.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/manifest.json",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js",
+      "tests/turn22-lazy-y.test.js"
+    ],
+    "referenceExemplar": "pack_c10_temperate_and_birch_forests 冷进程导入、注册、load，再建一个真 ID 两档并逆序释放。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-lazy-ar.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c10_temperate_and_birch_forests --require-metrics",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/flora/temperate_and_birch_forests/birchForestMesher.js src/content/packs/flora/temperate_and_birch_forests/birchForestSpecs.js src/content/packs/flora/temperate_and_birch_forests/index.js src/content/packs/flora/temperate_and_birch_forests/mastercraftPart1.js src/content/packs/flora/temperate_and_birch_forests/mastercraftPart2.js tests/turn23-lazy-ar.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/flora/temperate_and_birch_forests/birchForestMesher.js src/content/packs/flora/temperate_and_birch_forests/birchForestSpecs.js src/content/packs/flora/temperate_and_birch_forests/index.js src/content/packs/flora/temperate_and_birch_forests/mastercraftPart1.js src/content/packs/flora/temperate_and_birch_forests/mastercraftPart2.js tests/turn23-lazy-ar.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §9 只迁移 pack_c10_temperate_and_birch_forests 的导入、注册和加载构网。检查季相、树冠和实例化数据，LOD 分开，保留颜色变化。 历史 36 次仅用于定位。先取真值再改，按精确 ID 生成 descriptorMetrics.json 并核 inputDigest，按需构建和清缓存。验缺行、过期、失败回收和重复建造。不得调整任何雕刻或外观，即使在写锁内。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AS",
+    "dimension": "loading",
+    "title": "A9 underdark_fungi_and_crystals 冷加载 8 次基线",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [],
+    "writePaths": [
+      "src/content/packs/subterranean/underdark_fungi_and_crystals/index.js",
+      "src/content/packs/subterranean/underdark_fungi_and_crystals/mastercraftPart1.js",
+      "src/content/packs/subterranean/underdark_fungi_and_crystals/mastercraftPart2.js",
+      "src/content/packs/subterranean/underdark_fungi_and_crystals/sculptorsCrystalsAndCrossings.js",
+      "src/content/packs/subterranean/underdark_fungi_and_crystals/sculptorsFungiAndFlora.js",
+      "src/content/packs/subterranean/underdark_fungi_and_crystals/underdarkVoxelMesher.js",
+      "src/content/packs/subterranean/underdark_fungi_and_crystals/descriptorMetrics.json",
+      "tests/turn23-lazy-as.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/manifest.json",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js",
+      "tests/turn22-lazy-y.test.js"
+    ],
+    "referenceExemplar": "pack_c10_underdark_fungi_and_crystals 冷进程导入、注册、load，再建一个真 ID 两档并逆序释放。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-lazy-as.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c10_underdark_fungi_and_crystals --require-metrics",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/subterranean/underdark_fungi_and_crystals/index.js src/content/packs/subterranean/underdark_fungi_and_crystals/mastercraftPart1.js src/content/packs/subterranean/underdark_fungi_and_crystals/mastercraftPart2.js src/content/packs/subterranean/underdark_fungi_and_crystals/sculptorsCrystalsAndCrossings.js src/content/packs/subterranean/underdark_fungi_and_crystals/sculptorsFungiAndFlora.js src/content/packs/subterranean/underdark_fungi_and_crystals/underdarkVoxelMesher.js tests/turn23-lazy-as.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/subterranean/underdark_fungi_and_crystals/index.js src/content/packs/subterranean/underdark_fungi_and_crystals/mastercraftPart1.js src/content/packs/subterranean/underdark_fungi_and_crystals/mastercraftPart2.js src/content/packs/subterranean/underdark_fungi_and_crystals/sculptorsCrystalsAndCrossings.js src/content/packs/subterranean/underdark_fungi_and_crystals/sculptorsFungiAndFlora.js src/content/packs/subterranean/underdark_fungi_and_crystals/underdarkVoxelMesher.js tests/turn23-lazy-as.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §9 只迁移 pack_c10_underdark_fungi_and_crystals 的导入、注册和加载构网。分别验菌类、结晶与通道边界，禁止改发光参数。 历史 8 次仅用于定位。先取真值再改，按精确 ID 生成 descriptorMetrics.json 并核 inputDigest，按需构建和清缓存。验缺行、过期、失败回收和重复建造。不得调整任何雕刻或外观，即使在写锁内。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AT",
+    "dimension": "loading",
+    "title": "A9 artisan_workshops_and_machines 冷加载 4 次基线",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [],
+    "writePaths": [
+      "src/content/packs/premises/artisan_workshops_and_machines/index.js",
+      "src/content/packs/premises/artisan_workshops_and_machines/mastercraftPart1.js",
+      "src/content/packs/premises/artisan_workshops_and_machines/mastercraftPart2.js",
+      "src/content/packs/premises/artisan_workshops_and_machines/workshopCatalogSpecs.js",
+      "src/content/packs/premises/artisan_workshops_and_machines/workshopSculptRecipes.js",
+      "src/content/packs/premises/artisan_workshops_and_machines/workshopVoxelMesher.js",
+      "src/content/packs/premises/artisan_workshops_and_machines/descriptorMetrics.json",
+      "tests/turn23-lazy-at.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/manifest.json",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js",
+      "tests/turn22-lazy-y.test.js"
+    ],
+    "referenceExemplar": "pack_c11_artisan_workshops_and_machines 冷进程导入、注册、load，再建一个真 ID 两档并逆序释放。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-lazy-at.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c11_artisan_workshops_and_machines --require-metrics",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/premises/artisan_workshops_and_machines/index.js src/content/packs/premises/artisan_workshops_and_machines/mastercraftPart1.js src/content/packs/premises/artisan_workshops_and_machines/mastercraftPart2.js src/content/packs/premises/artisan_workshops_and_machines/workshopCatalogSpecs.js src/content/packs/premises/artisan_workshops_and_machines/workshopSculptRecipes.js src/content/packs/premises/artisan_workshops_and_machines/workshopVoxelMesher.js tests/turn23-lazy-at.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/premises/artisan_workshops_and_machines/index.js src/content/packs/premises/artisan_workshops_and_machines/mastercraftPart1.js src/content/packs/premises/artisan_workshops_and_machines/mastercraftPart2.js src/content/packs/premises/artisan_workshops_and_machines/workshopCatalogSpecs.js src/content/packs/premises/artisan_workshops_and_machines/workshopSculptRecipes.js src/content/packs/premises/artisan_workshops_and_machines/workshopVoxelMesher.js tests/turn23-lazy-at.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §9 只迁移 pack_c11_artisan_workshops_and_machines 的导入、注册和加载构网。先查两份 mastercraft 的覆盖探针，再看工坊目录。四次调用不得挪到 load。 历史 4 次仅用于定位。先取真值再改，按精确 ID 生成 descriptorMetrics.json 并核 inputDigest，按需构建和清缓存。验缺行、过期、失败回收和重复建造。不得调整任何雕刻或外观，即使在写锁内。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AU",
+    "dimension": "loading",
+    "title": "A9 mh_ecosystem_mid_tier_beasts 冷加载 48 次基线",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-23M"
+    ],
+    "writePaths": [
+      "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/index.js",
+      "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/mastercraftPart1.js",
+      "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/mastercraftPart2.js",
+      "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/midTierBeastSpecs.js",
+      "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/midTierBeastVoxelEngine.js",
+      "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/midTierTrackAndPartSpecs.js",
+      "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/descriptorMetrics.json",
+      "tests/turn23-lazy-au.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/manifest.json",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js",
+      "tests/turn22-lazy-y.test.js"
+    ],
+    "referenceExemplar": "pack_c11_mh_ecosystem_mid_tier_beasts 冷进程导入、注册、load，再建一个真 ID 两档并逆序释放。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-lazy-au.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c11_mh_ecosystem_mid_tier_beasts --require-metrics",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/index.js src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/mastercraftPart1.js src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/mastercraftPart2.js src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/midTierBeastSpecs.js src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/midTierBeastVoxelEngine.js src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/midTierTrackAndPartSpecs.js tests/turn23-lazy-au.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/index.js src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/mastercraftPart1.js src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/mastercraftPart2.js src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/midTierBeastSpecs.js src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/midTierBeastVoxelEngine.js src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/midTierTrackAndPartSpecs.js tests/turn23-lazy-au.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §9 只迁移 pack_c11_mh_ecosystem_mid_tier_beasts 的导入、注册和加载构网。实建一只兽时不得触发所有痕迹和掉落物，核对骨链与关联。 历史 48 次仅用于定位。先取真值再改，按精确 ID 生成 descriptorMetrics.json 并核 inputDigest，按需构建和清缓存。验缺行、过期、失败回收和重复建造。不得调整任何雕刻或外观，即使在写锁内。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AV",
+    "dimension": "network",
+    "title": "A11 会话握手、命令分发、同步帧和断线恢复",
+    "worker": "neon-xhigh",
+    "wave": 4,
+    "dependsOn": [
+      "WP-23T",
+      "WP-23U",
+      "WP-23AI",
+      "WP-23AA",
+      "WP-23V"
+    ],
+    "writePaths": [
+      "src/network/HostAuthoritativeSession.js",
+      "src/network/createMultiplayerRuntime.js",
+      "tests/turn23-host-residents.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/network/routes/RoomResidents.js",
+      "src/network/routes/ResidentStream.js",
+      "src/network/TransportLayer.js",
+      "src/network/routes/RoomCapabilities.js",
+      "src/network/WireProtocol.js",
+      "tests/turn20-host-commit.test.js"
+    ],
+    "referenceExemplar": "旧客可加入基础房间但看不到居民私账，新客补页完成才可操作。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-host-residents.test.js tests/turn20-host-commit.test.js tests/turn20-room-capabilities.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/network/HostAuthoritativeSession.js src/network/createMultiplayerRuntime.js tests/turn23-host-residents.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/network/HostAuthoritativeSession.js src/network/createMultiplayerRuntime.js tests/turn23-host-residents.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §3 在原会话授权、去重、命令、帧投影与重连路径挂 AI。暴露 bindResidents(binding)、residentState() 与 submitCommand 现有入口。校验同步包，重连期间冻结，不能推进未补完的域。维护现有四玩家和任务回归。不得引入第二套网络、放开实验默认或修改冻结契约。AY、BA 消费。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AW",
+    "dimension": "resident",
+    "title": "A11 房间交互面板与房主领域桥",
+    "worker": "neon-xhigh",
+    "wave": 4,
+    "dependsOn": [
+      "WP-23AI",
+      "WP-23AJ",
+      "WP-23AN",
+      "WP-23Z",
+      "WP-23U"
+    ],
+    "writePaths": [
+      "src/app/RoomResidentBinding.js",
+      "src/ui/hud/RoomResidentView.js",
+      "tests/turn23-room-resident-binding.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/app/ResidentAuthority.js",
+      "src/app/ResidentTradePort.js",
+      "src/app/ResidentPartyPort.js",
+      "src/network/routes/RoomResidents.js",
+      "src/network/routes/ResidentProtocol.js",
+      "src/ui/runtime/FocusManager.js"
+    ],
+    "referenceExemplar": "同一交互键离线走旧菜单，在线谈话、接受报价、招募或开战均等待主机确认。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-room-resident-binding.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/RoomResidentBinding.js src/ui/hud/RoomResidentView.js tests/turn23-room-resident-binding.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/app/RoomResidentBinding.js src/ui/hud/RoomResidentView.js tests/turn23-room-resident-binding.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §3 createRoomResidentBinding(game,{session,residents,services})。注入 §3 窄 session 夹具，host 才组装 Z/AJ/AN，guest 仅消费校验后公开行。面板呈现范围、报价、席位和拒因，pending 禁重按，重连不乐观改状态。撤订、切房、失焦、拒绝不回落单机。AY、BA 消费。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AX",
+    "dimension": "quality",
+    "title": "A17 入库前同 ID 精度回归拒绝",
+    "worker": "neon-xhigh",
+    "wave": 4,
+    "dependsOn": [
+      "WP-23I"
+    ],
+    "writePaths": [
+      "scripts/engineering/check-detail-regression.mjs",
+      "scripts/engineering/lib/detail-regression.mjs",
+      "tests/turn23-detail-regression.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "scripts/engineering/lib/v3-measure.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "scripts/engineering/lib/world-sample-cost.mjs"
+    ],
+    "referenceExemplar": "旧记录 0.0625 米，新记录 0.1 米并丢失浮雕和纹理，当场拦截。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-detail-regression.test.js",
+      "node scripts/engineering/check-detail-regression.mjs --self-check",
+      "node scripts/engineering/check-astra-standards.mjs --strict scripts/engineering/check-detail-regression.mjs scripts/engineering/lib/detail-regression.mjs tests/turn23-detail-regression.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict scripts/engineering/check-detail-regression.mjs scripts/engineering/lib/detail-regression.mjs tests/turn23-detail-regression.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §8 提供 compareDetail(before,after) 与只读 CLI --before/--after/--self-check。按真实 ID、LOD、测量版本和尺度配对，不完整拒签。体素变粗、细节消失、同条件下顶点或颜色回退须拦截并展示证据。只读现有报告或小夹具，无素材读取批跑、截图或回切。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AY",
+    "dimension": "network",
+    "title": "A11 房间长时同步和真实回环恢复验收",
+    "worker": "neon-xhigh",
+    "wave": 5,
+    "dependsOn": [
+      "WP-23AA",
+      "WP-23AV",
+      "WP-23AW"
+    ],
+    "writePaths": [
+      "scripts/network/replay-resident-room.mjs",
+      "tests/turn23-resident-reconnect.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/network/HostAuthoritativeSession.js",
+      "src/app/RoomResidentBinding.js",
+      "scripts/network/probe-room-reconnect.mjs",
+      "scripts/network/local-relay-server.mjs"
+    ],
+    "referenceExemplar": "双客轮流换区，在提交后丢确认，断线恢复只能看到一次扣款和一席同伴。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-resident-reconnect.test.js",
+      "node scripts/network/replay-resident-room.mjs --self-check",
+      "node scripts/engineering/check-astra-standards.mjs --strict scripts/network/replay-resident-room.mjs tests/turn23-resident-reconnect.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict scripts/network/replay-resident-room.mjs tests/turn23-resident-reconnect.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。用 §3 原生产绑定和真实会话构造可复现 replay，--self-check 用短夹具，--loopback 用真回环，--soak 由宿主串行。至少覆盖两个裁剪周期、跨区、异版、重复/乱序、重连令牌失效、无泄漏、计时器归零和最终一致。区分模拟、TCP 与物理证据。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23AZ",
+    "dimension": "session",
+    "title": "A11 主循环票据、绑定释放与可玩序列回归",
+    "worker": "neon-xhigh",
+    "wave": 5,
+    "dependsOn": [
+      "WP-23AM",
+      "WP-23AK",
+      "WP-23AV",
+      "WP-23AW",
+      "WP-23V",
+      "WP-23J"
+    ],
+    "writePaths": [
+      "src/app/frame/SessionFrame.js",
+      "src/app/WorldPlaySession.js",
+      "tests/turn23-play-session.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/app/SessionPlayControls.js",
+      "src/app/RoomResidentBinding.js",
+      "src/app/WorldSystemBinding.js",
+      "src/app/UnifiedWorldRuntime.js",
+      "src/engine/AtmosphereAndWeather3D.js",
+      "tests/turn22-core-integration.test.js"
+    ],
+    "referenceExemplar": "档案进入、谈话、战斗、热餐、跨区、入房、恢复单机、回标题，前一帧迟到。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-play-session.test.js tests/turn22-core-integration.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/frame/SessionFrame.js src/app/WorldPlaySession.js tests/turn23-play-session.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/app/frame/SessionFrame.js src/app/WorldPlaySession.js tests/turn23-play-session.test.js"
+    ],
+    "authorization": "宿主隔离 share 本地 Neon 单席。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §2 以 bindWorldPlaySession(game,controls) 绑定当前代，串起 AM、AW 与现有 SessionFrame.finish。只有有效帧票据允许一次展示刷新，主机模拟由原权威时钟推进。切换初期无 hero 时等待，旧帧/暂停/地下/标题零误写。BA 负责实际入口调用。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  },
+  {
+    "id": "WP-23BA",
+    "dimension": "integration",
+    "title": "单线程 Astra 主入口接线与逐项签收",
+    "worker": "astra",
+    "wave": 6,
+    "dependsOn": [
+      "WP-23A",
+      "WP-23B",
+      "WP-23C",
+      "WP-23D",
+      "WP-23E",
+      "WP-23F",
+      "WP-23G",
+      "WP-23H",
+      "WP-23I",
+      "WP-23J",
+      "WP-23K",
+      "WP-23L",
+      "WP-23M",
+      "WP-23N",
+      "WP-23O",
+      "WP-23P",
+      "WP-23Q",
+      "WP-23R",
+      "WP-23S",
+      "WP-23T",
+      "WP-23U",
+      "WP-23V",
+      "WP-23W",
+      "WP-23X",
+      "WP-23Y",
+      "WP-23Z",
+      "WP-23AA",
+      "WP-23AB",
+      "WP-23AC",
+      "WP-23AD",
+      "WP-23AE",
+      "WP-23AF",
+      "WP-23AG",
+      "WP-23AH",
+      "WP-23AI",
+      "WP-23AJ",
+      "WP-23AK",
+      "WP-23AL",
+      "WP-23AM",
+      "WP-23AN",
+      "WP-23AO",
+      "WP-23AP",
+      "WP-23AQ",
+      "WP-23AR",
+      "WP-23AS",
+      "WP-23AT",
+      "WP-23AU",
+      "WP-23AV",
+      "WP-23AW",
+      "WP-23AX",
+      "WP-23AY",
+      "WP-23AZ"
+    ],
+    "writePaths": [
+      "src/main.js",
+      "src/app/UnifiedWorldRuntime.js",
+      "src/app/WorldSystemBinding.js",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "tests/turn23-world-integration.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/TURN23_WORLD_MODEL_PLAN.md",
+      "src/app/WorldPlaySession.js",
+      "src/app/SessionPlayControls.js",
+      "src/app/RoomResidentBinding.js",
+      "src/network/HostAuthoritativeSession.js",
+      "src/engine/AtmosphereAndWeather3D.js",
+      "scripts/network/replay-resident-room.mjs",
+      "tests/turn22-core-integration.test.js",
+      "docs/engineering/astra_turn23_fleet.json"
+    ],
+    "referenceExemplar": "同一旧档、新世界、双客房间走完 §10，断线与撤销后无重复结算，入口真实可达。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn23-world-integration.test.js tests/turn23-play-session.test.js tests/turn23-resident-reconnect.test.js tests/turn22-core-integration.test.js tests/turn21-growth-integration.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/main.js src/app/UnifiedWorldRuntime.js src/app/WorldSystemBinding.js tests/turn23-world-integration.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/main.js src/app/UnifiedWorldRuntime.js src/app/WorldSystemBinding.js tests/turn23-world-integration.test.js"
+    ],
+    "authorization": "Astra 单线程只接入口、跨席回归与总控记录。只写 writePaths，禁改契约、派发记录、清单、素材造型及全局配置。禁派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、#turn-22ak 与 Turn 23 方案。按 §10 接真实构造、设置、会话、互动键、房间、表面选项和销毁。验证关闭路径及应用内开启路径。仅看各席导出、拒绝与门禁摘要，按需查适配签名。总控追加 #turn-23ba，区分已实测、失败、回派、待人工。实验默认改变须满足 §2 的证据要求。 提交锁差、命令输出、新导出到实际调用点和拒绝证据，缺口报原锁。"
+  }
+]

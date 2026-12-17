@@ -136,6 +136,7 @@ import {
   createResourceScope,
   createPeerId,
   createPassportId,
+  createInstanceId,
   createWorldId,
   computeDeterministicHash128,
   isValidIdentityId,
@@ -163,6 +164,8 @@ import {
   listHubAnchors
 } from './world/HubTopology.js';
 import { RegionDeltaStore } from './world/regions/RegionDeltaStore.js';
+import { createWarfrontRegionPort } from './world/regions/WarfrontRegionPort.js';
+import { attachWarfrontDirector } from './save/slices/WarfrontSlice.js';
 import { WorldRarityBudgetManager } from './domain/encounters/WorldRarityBudgetManager.js';
 import { RareEncounterEngine } from './domain/encounters/RareEncounterEngine.js';
 import { ClaimBoxService } from './domain/rewards/ClaimBoxService.js';
@@ -800,7 +803,8 @@ import {
   V19_EXPANDED_FOOD_AND_DRINK_399,
   TABLEWARE_VESSELS_24_CATALOG
 } from './systems/TablewareAndDiningPlating3D.js';
-import { mealTravelEffect } from './domain/dining/ThermalStatus.js';
+import { projectMealEffects } from './domain/dining/MealProjection.js';
+import { recordServing, validServingCommand } from './domain/dining/ServingTransfer.js';
 import {
   MiningAndGeologyDirector3D,
   MetallurgySmeltingDirector3D,
@@ -4480,6 +4484,24 @@ class CinderCrownSteamApp {
     });
   }
 
+  _bindWarfrontDirector() {
+    const worldId = this.activeWorldId;
+    const config = this.worldBinding?.source?.warfront ?? this.worldPorts?.warfront;
+    const domainId = config?.domainId ?? SpatialDomainId.OVERWORLD;
+    const floorId = config?.floorId ?? 0;
+    const regionPort = createWarfrontRegionPort({ store: this.regionDeltaStore, worldId, domainId, floorId });
+    const director = new WarfrontAndCalamityDirector({
+      worldId, domainId, floorId, regionPort, requireRegionPort: true,
+      worldLootAvailability: this.worldLootAvailability,
+    });
+    const bound = attachWarfrontDirector(this, director, { preserveState: true });
+    if (!bound.ok) {
+      director.dispose();
+      throw Error(bound.reason);
+    }
+    return director;
+  }
+
   _initWave8Services(options = {}) {
     let safeLocalStorage = null;
     if (options.localStorage !== undefined) {
@@ -4556,6 +4578,11 @@ class CinderCrownSteamApp {
               deterministicSeed: `${resolvedProfileId}|${resolvedWorldMode}|${resolvedPresetId || 'free'}|${resolvedSeed}`
             });
 
+    if (this.regionDeltaStore && this.regionDeltaStore.worldId !== resolvedWorldId) {
+      // A previous seed session must not veto the next world's director.
+      this.worldBinding?.dispose();
+      attachWarfrontDirector(this, null);
+    }
     this.activeProfileId = resolvedProfileId;
     this.activeWorldId = resolvedWorldId;
     this.activeWorldMode = resolvedWorldMode;
@@ -4734,11 +4761,9 @@ class CinderCrownSteamApp {
       });
     }
 
-    if (needsWorldScopedRebuild || !this.warfrontAndCalamityDirector) {
-      this.warfrontAndCalamityDirector = new WarfrontAndCalamityDirector({
-        worldId: resolvedWorldId,
-        worldLootAvailability: this.worldLootAvailability
-      });
+    if (!this.multiplayerRuntime?.session?.roomId && (needsWorldScopedRebuild || !this.warfrontAndCalamityDirector)) {
+      this._bindWarfrontDirector();
+      this.worldBinding?.syncWarfront();
     }
 
     connectInteriorRuntime(this, resolvedWorldId, resolvedSeed, needsWorldScopedRebuild);
@@ -5548,6 +5573,10 @@ class CinderCrownSteamApp {
       sharedHubPresence,
       deepwellFloorSummary,
       activeWarfrontSafeFlag,
+      warfrontCampaigns: this.warfrontAndCalamityDirector?.listCampaignSnapshots() ?? [],
+      warfrontStatus: this.multiplayerRuntime?.session?.roomId
+        ? { writeBlocked: true, reason: 'unverified_room_stream' }
+        : this.warfrontAndCalamityDirector?.getRestoreStatus() ?? null,
       publicFortuneView,
       regionDeltaVersion: this.regionDeltaStore?.currentWorldRevision ?? 0,
       packHydratorStats: this.worldDirector?.packWorldHydrator?.getStats?.() || null,
@@ -6217,10 +6246,10 @@ class CinderCrownSteamApp {
           const cooking = this.fishingCookingManager?.cooking;
           const previous = cooking?.activeMealBuff;
           cooking?.onTimeInterval?.(interval);
-          if (previous && previous === this.activeMealBuff && !cooking.activeMealBuff) {
-            this.activeMealBuff = null;
+          const expiry = this.activeMealBuff?.expiresAtGameSec;
+          if (this.activeMealBuff && ((previous && !cooking.activeMealBuff) ||
+              (Number.isFinite(expiry) && this.worldClock.getTotalGameSeconds() >= expiry))) {
             this._syncPartyV10Buffs();
-            this.hud?.updateGuildAndMealHudBadges?.({ activeMealBuff:null });
           }
         }
       });
@@ -6516,8 +6545,10 @@ class CinderCrownSteamApp {
     return hero;
   }
 
-  _disposeTier0SessionServices() {
+  _disposeTier0SessionServices({ parkWarfront = false } = {}) {
     this.worldBinding?.dispose();
+    const detached = attachWarfrontDirector(this, null, { park: parkWarfront });
+    if (!detached.ok) throw Error(detached.reason);
     if (this.growthRuntime) attachGrowthRuntime(this, null);
     this.pendingGrowthState = null;
     this.pendingSeedState = null;
@@ -6601,7 +6632,8 @@ class CinderCrownSteamApp {
   }
 
   _initTier0SessionServices(options = {}) {
-    this._disposeTier0SessionServices();
+    const previousWorld = this.warfrontAndCalamityDirector?.worldId ?? this.pendingWarfrontState?.worldId;
+    this._disposeTier0SessionServices({ parkWarfront: Boolean(previousWorld && previousWorld === this.activeWorldId) });
     const session = options.session || this._activeWorldSession || null;
     const sessionId =
       options.sessionId ||
@@ -6717,6 +6749,8 @@ class CinderCrownSteamApp {
       actorId: heroId
     });
     this.generatorVersion = options.generatorVersion ?? session?.generatorVersion ?? 2;
+    if (this.activeWorldId && this.regionDeltaStore && !this.multiplayerRuntime?.session?.roomId)
+      this._bindWarfrontDirector();
     installWorldBinding(this, {
       mode: options.seedMode,
       generatorVersion: this.generatorVersion,
@@ -8118,6 +8152,8 @@ class CinderCrownSteamApp {
       validateSeedEntry(this, { seed: nextSeed, generatorVersion },
         { wave8Refs: creatorForm }, 'create');
     }
+    this.worldBinding?.dispose();
+    this.activeMealBuff = null;
     this.seed = nextSeed;
     this._worldBuiltFormKey = this._makeFormBuildKey(this.seed, creatorForm);
     this._navRevision = (this._navRevision || 0) + 1;
@@ -8708,9 +8744,8 @@ class CinderCrownSteamApp {
   _primeUnitV10CombatStats(unit) {
     if (!unit || typeof unit !== 'object') return unit;
     initializeUnitPoiseV10(unit, this.difficultyMode);
-    if (this.activeMealBuff) {
-      applyMealBuffToUnitV10(unit, this._extractCombatMealPayload(this.activeMealBuff));
-    }
+    if (unit.faction === 'party' || unit.isPlayer || this.party?.includes(unit))
+      this._projectUnitMeal(unit, this._partyMealProjection().combat);
     if (this.guildSystem?.isRegistered) {
       applyGuildRankToUnitV10(unit, this.guildSystem.currentRank);
     }
@@ -8718,62 +8753,41 @@ class CinderCrownSteamApp {
     return unit;
   }
 
-  _extractCombatMealPayload(mealBuff) {
-    if (!mealBuff) return null;
-    const eff = mealBuff.effects || mealBuff.buffEffects || mealBuff.combatBuff || mealBuff;
-    const poiseBreakPct = Number(eff.poiseBreakPct || 0);
-    const derivedPoiseBonus =
-      eff.poiseDamageBonus !== undefined
-        ? Number(eff.poiseDamageBonus)
-        : poiseBreakPct > 0
-          ? Math.max(3, Math.round(poiseBreakPct * 0.25))
-          : mealBuff.isGreatSuccess
-            ? 4
-            : 2;
-    const saveBonusesObj = eff.saveBonuses && typeof eff.saveBonuses === 'object' ? eff.saveBonuses : {};
-    const bestSubSave = Math.max(
-      0,
-      Number(saveBonusesObj.con || 0),
-      Number(saveBonusesObj.dex || 0),
-      Number(saveBonusesObj.wis || 0)
-    );
-    return {
-      id: mealBuff.recipeId || mealBuff.feastId || 'meal_active',
-      name: mealBuff.dishName || mealBuff.displayName || mealBuff.nameZh || '营火料理',
-      utensilId: mealBuff.utensilId || eff.utensilId || null,
-      tempHp: Number(eff.tempHp || 0),
-      attackBonus: Number(eff.allAttackBonus ?? eff.attackBonus ?? 0),
-      damageBonus: Number(
-        eff.weaponDamageFlat ?? eff.meleeDamageFlatAvg ?? eff.meleeDamageBonus ?? eff.damageBonus ?? 0
-      ),
-      critChancePct: Number(eff.critChancePct || 0) + Number(eff.companionLinkCritBonusPct || 0),
-      poiseBreakPct,
-      spellAttackBonus: Number(eff.spellAttackBonus ?? eff.allAttackBonus ?? 0),
-      spellDcBonus: Number(eff.spellSaveDcBonus ?? eff.spellDcBonus ?? 0),
-      concentrationSaveBonus: eff.concentrationAdvantage ? 5 : Number(eff.concentrationSaveBonus || 0),
-      saveBonus: Number(eff.allSaveBonus ?? eff.conSaveBonus ?? eff.saveBonus ?? bestSubSave ?? 0),
-      acBonus: Number(eff.acBonus ?? 0),
-      moveSpeedBonus: Number(eff.moveSpeedMeters ?? eff.moveSpeedBonus ?? 0),
-      initiativeBonus: Number(eff.initiativeBonus ?? 0),
-      poiseDamageBonus: derivedPoiseBonus,
-      resistances: Array.isArray(eff.resistances) ? [...eff.resistances] : []
-    };
+  _partyMealProjection() {
+    const actorId = this.party?.[0]?.id;
+    const gameSec = this.worldClock?.getTotalGameSeconds();
+    const cooking = this.fishingCookingManager?.cooking;
+    const feast = this.guildSystem?.activeTavernFeastBuff;
+    const room = this.multiplayerRuntime?.session?.roomId;
+    if (!room && !cooking?.activeMealBuff && feast?.serving && feast.worldId === this.activeWorldId) {
+      return projectMealEffects({ actorId, worldId: this.activeWorldId, gameSec, authority: 'solo',
+        status: null, receipt: feast.serving, activeMealBuff: feast });
+    }
+    if (this.worldBinding) return this.worldBinding.mealProjection();
+    if (room || !cooking?.getMealProjection || !actorId) return projectMealEffects(null);
+    return cooking.getMealProjection({ actorId, worldId: this.activeWorldId, gameSec, authority: 'solo', status: null });
+  }
+
+  _projectUnitMeal(member, combat) {
+    applyMealBuffToUnitV10(member, combat);
+    member.mealCritBonusPct = combat?.critChancePct >= 5 ? combat.critChancePct : 0;
+    if (!combat || member.dungeonGourmetMealBuff?.recipeId !== combat.recipeId)
+      member.dungeonGourmetMealBuff = null;
   }
 
   _syncPartyV10Buffs() {
-    const mealPayload = this._extractCombatMealPayload(this.activeMealBuff);
+    const { combat, hud } = this._partyMealProjection();
+    const cooking = this.fishingCookingManager?.cooking;
+    const feast = this.guildSystem?.activeTavernFeastBuff;
+    if (cooking?.activeMealBuff && feast?.serving) this.guildSystem.activeTavernFeastBuff = null;
+    const meal = cooking?.activeMealBuff ?? feast;
+    // Keep the UI mirror detached from the receipt owner and its live timers.
+    this.activeMealBuff = hud ? { ...hud, effects: { ...(meal?.effects ?? meal?.combatBuff) } } : null;
+    this.hud?.updateGuildAndMealHudBadges?.({ activeMealBuff: this.activeMealBuff });
     const rankCode = this.guildSystem?.isRegistered ? this.guildSystem.currentRank : null;
     for (const member of this.party) {
       if (!member) continue;
-      if (mealPayload) {
-        applyMealBuffToUnitV10(member, mealPayload);
-        if (mealPayload.critChancePct >= 5) {
-          member.mealCritBonusPct = mealPayload.critChancePct;
-        }
-      } else {
-        member.activeMealBuff = null;
-        member.mealCritBonusPct = 0;
-      }
+      this._projectUnitMeal(member, combat);
       if (rankCode) applyGuildRankToUnitV10(member, rankCode);
       else member.guildRankBonus = null;
       this._applyOverskillBonusesToUnit(member);
@@ -10753,25 +10767,33 @@ class CinderCrownSteamApp {
         return res;
       },
       onOrderTavernFeast: (feastId) => {
-        const feast = GUILD_NPCS.chef_balto.dailyFeasts.find((f) => f.id === feastId) || GUILD_NPCS.chef_balto.dailyFeasts[0];
+        const feast = GUILD_NPCS.chef_balto.dailyFeasts.find((f) => f.id === feastId);
         if (!feast) return { ok: false };
         const cost = this.guildSystem.applyMerchantDiscount(feast.costGold).discountedGold;
         if (this.gold < cost) {
           this.hud?.showRegionBanner('金镑不足', `点选【${feast.nameZh}】需 ${cost} 金镑`, 2800);
           return { ok: false };
         }
-        const res = this.guildSystem.orderGuildTavernFeast(feast.id);
+        if (this.multiplayerRuntime?.session?.roomId) return { ok: false, reason: 'solo_only' };
+        const actorId = this.party?.[0]?.id;
+        const dishUid = createInstanceId();
+        const commandId = 'tavern/' + dishUid;
+        const command = { actorId, commandId, dishUid, expectedRevision: 0 };
+        const appliedAtGameSec = this.worldClock?.getTotalGameSeconds();
+        if (!validServingCommand(command) || !this.activeWorldId || !Number.isFinite(appliedAtGameSec))
+          return { ok: false, reason: 'invalid_serving_context' };
+        const res = this.guildSystem.orderGuildTavernFeast(feast.id, { commandId });
         if (res?.ok) {
-          this.partyGold = this.gold - (res.goldCost || cost);
-          this.activeMealBuff = {
-            recipeId: feast.id,
-            dishName: feast.nameZh,
-            isGreatSuccess: true,
-            untilLongRest: true,
-            remainingLongRests: 1,
-            effects: { ...feast.combatBuff }
-          };
-          this._syncPartyV10Buffs();
+          this.partyGold = this.gold - (res.goldCost ?? cost);
+          // The paid order is one immediately served portion. Persist its
+          // receipt with the guild timer, never infer a serving from a recipe.
+          const paid = res.feastBuff;
+          const serving = recordServing({ dishUid, binding: { recipeId: paid.feastId },
+            commands: [], remaining: 1, revision: 0 }, command, new Map());
+          Object.assign(paid, { serving, dishUid, actorId, worldId: this.activeWorldId, recipeId: paid.feastId,
+            isGreatSuccess: true, untilLongRest: true, remainingLongRests: 1,
+            appliedAtGameSec });
+          if (this.fishingCookingManager?.cooking) this.fishingCookingManager.cooking.activeMealBuff = null;
           this.hud?.showRegionBanner('公会酒馆大餐享用完毕', res.messageZh, 3800);
         }
         refreshGuildModal();
@@ -12095,35 +12117,14 @@ class CinderCrownSteamApp {
       const sourceDish = typeof resolvedArg === 'object' ? resolvedArg : null;
       const dmRecipe =
         DUNGEON_MESHI_RECIPES_BY_ID?.[sourceDish?.recipeId || resolvedArg] || null;
-      this.activeMealBuff = res.activeMealBuff || cooking.activeMealBuff || (dmRecipe
-        ? {
-            recipeId: dmRecipe.id,
-            dishName: dmRecipe.name,
-            buffSummaryZh: dmRecipe.buffSummaryZh,
-            isDungeonMeshi: true,
-            untilLongRest: true,
-            remainingLongRests: 1,
-            effects: { ...(dmRecipe.buffEffects || {}) }
-          }
-        : null);
-      if (this.activeMealBuff && sourceDish?.utensilId && !this.activeMealBuff.utensilId) {
-        this.activeMealBuff.utensilId = sourceDish.utensilId;
-      }
-      if (this.activeMealBuff && dmRecipe) {
-        this.activeMealBuff.isDungeonMeshi = true;
-        this.activeMealBuff.dishName = this.activeMealBuff.dishName || dmRecipe.name;
-        this.activeMealBuff.buffSummaryZh =
-          this.activeMealBuff.buffSummaryZh || dmRecipe.buffSummaryZh;
-        this.activeMealBuff.weatherAndStratumBuffs = { ...(dmRecipe.buffEffects || {}) };
-      }
-      this._applyV18MealWeatherAndLabyrinthTacticalBuffs(this.activeMealBuff, dmRecipe);
       this._syncPartyV10Buffs();
-      this.hud?.updateGuildAndMealHudBadges?.({ activeMealBuff: this.activeMealBuff });
+      if (!this.activeMealBuff) return { ...res, projectionFailed: true };
+      if (dmRecipe) this._applyV18MealWeatherAndLabyrinthTacticalBuffs(this.activeMealBuff);
       if (this.labyrinthController?.isInsideLabyrinth?.()) {
         this._syncLabyrinthStratumHudAndAcoustics({ immediate: false });
       }
 
-      const eff = this.activeMealBuff?.effects || sourceDish?.buffEffects || {};
+      const eff = this.activeMealBuff.effects;
       const healHp = Math.max(
         0,
         Number(res.instantHealHp ?? eff.instantHealHp ?? eff.satietyInstantHealHp ?? 0)
@@ -12305,8 +12306,9 @@ class CinderCrownSteamApp {
         if (res?.ok === true && !res.idempotentReplay) {
           for (const course of res.courses) this._consumeCookedDishFromInventoryBox(course.uid, course);
           this.audio.playLevelUpFanfare();
-          this.activeMealBuff = res.activeMealBuff || cooking.activeMealBuff;
           this._syncPartyV10Buffs();
+          // The committed banquet owns the one-shot award even if the HUD
+          // has no projection. A stale or missing mirror cannot cancel it.
           const healAmt = Number(res.satietyInstantHealHp || res.instantHealHp || 18);
           for (const p of this.party) {
             p.hp = Math.min(p.maxHp, p.hp + healAmt);
@@ -13536,11 +13538,12 @@ class CinderCrownSteamApp {
       this.fishingCookingManager.deserialize(data.fishingCookingState);
     }
     if (data.tradeState && typeof data.tradeState === 'object') this._restoreTradeState(data);
-    // Reuse the ticking object when the legacy top-level mirror describes the
-    // same meal. Other sources (e.g. quest meals) may have their own lifetime.
-    const restoredMeal = this.fishingCookingManager?.cooking?.activeMealBuff;
-    this.activeMealBuff = restoredMeal && (!data.activeMealBuff || restoredMeal.recipeId === data.activeMealBuff.recipeId)
-      ? restoredMeal : data.activeMealBuff || null;
+    // Only a pre-receipt save without a cooking slice may supply a V10 mirror.
+    if (!Object.hasOwn(data, 'fishingCookingState') && data.activeMealBuff &&
+        !Object.hasOwn(data, 'activeMealReceipt') && !Object.hasOwn(data, 'consumptionReceipts')) {
+      this.fishingCookingManager.cooking.deserialize({ activeMealBuff: data.activeMealBuff,
+        elapsedGameSeconds: this.worldClock.getTotalGameSeconds() });
+    }
 
     // Backward-compatible V11 subsystem deserialization (gracefully skipped for V7-V10 saves)
     if (data.seasonWeatherState && typeof data.seasonWeatherState === 'object') {
@@ -15517,8 +15520,8 @@ class CinderCrownSteamApp {
     const newUnit = ent.unitTemplate || buildExoticCompanionUnit(ent.id) || PARTY_TEMPLATES[ent.id]?.();
     if (!newUnit) return;
     newUnit.position = { x: ent.mesh.position.x, y: ent.mesh.position.y, z: ent.mesh.position.z };
-    this._primeUnitV10CombatStats(newUnit);
     this.party.push(newUnit);
+    this._primeUnitV10CombatStats(newUnit);
     ent.kind = 'party';
     ent.unit = newUnit;
     if (ent.ringMesh) ent.ringMesh.material.color.setHex(0x8d7748);
@@ -17019,7 +17022,6 @@ class CinderCrownSteamApp {
         if (p.hp <= 0) p.hp = 1;
       });
       this.fishingCookingManager?.cooking?.onCombatCompleted?.();
-      this.activeMealBuff = this.fishingCookingManager?.cooking?.activeMealBuff || this.activeMealBuff;
       this._syncPartyV10Buffs();
 
       if (!this._isHeadless) this.audio.setMusicMood('explore');
@@ -17101,7 +17103,7 @@ class CinderCrownSteamApp {
       // 3) Update Long-Rest Meal Buff Lifecycle & Refresh Golden Leaping Fish Shoals
       if (this.fishingCookingManager?.cooking) {
         this.fishingCookingManager.cooking.onLongRest();
-        this.activeMealBuff = this.fishingCookingManager.cooking.activeMealBuff;
+        if (this.guildSystem?.activeTavernFeastBuff?.serving) this.guildSystem.activeTavernFeastBuff = null;
       }
 
       // 4) Weather & Calendar already updated read-only via WorldClock subscription (NO duplicate calendar mutation!)
@@ -19490,20 +19492,9 @@ class CinderCrownSteamApp {
         stage: 'subterranean_camp_cauldron',
         floorNumber: evt.floorNumber
       });
-      const recName = evt.campPotAnchor?.recipeNameZh || '大蝎子走路菇什锦魔物锅';
-      this.activeMealBuff = {
-        recipeId: 'dm_recipe_01_scorpion_walking_mushroom_slime_hotpot',
-        dishName: recName,
-        isDungeonMeshi: true,
-        isGreatSuccess: true,
-        untilLongRest: true,
-        remainingLongRests: 1,
-        buffSummaryZh: '全队临时生命 +18，体力恢复 x1.25，毒雾与地下寒气抗性提升',
-        effects: { tempHp: 18, instantHealHp: 16, allSaveBonus: 1, poisonResistance: true }
-      };
-      this._applyV18MealWeatherAndLabyrinthTacticalBuffs(this.activeMealBuff, null);
+      // Cooking alone proves no portion was consumed. The serving transaction
+      // owns the buff and the one-shot effects.
       this._syncPartyV10Buffs();
-      this.hud?.updateGuildAndMealHudBadges?.({ activeMealBuff: this.activeMealBuff });
       this._syncLabyrinthStratumHudAndAcoustics({ immediate: false });
     } else if (evt.type === 'labyrinth_special_encounter_discovered') {
       this.audio?.playSpellOrAttack?.('divine');
@@ -22438,10 +22429,7 @@ class CinderCrownSteamApp {
     const activePack = String(
       this.mountController?.packCompanionEnabled ? this.mountController?.packCompanionBeastId || '' : ''
     );
-    const temperature = this.activeMealBuff?.thermalStatus;
-    const mealEffect = this.worldBinding?.travelEffect() ?? (temperature && mealTravelEffect(temperature,
-      this.worldClock?.getTotalGameSeconds(),
-      temperature.kind === 'chilled' ? this.worldDirector?.ambientCAt?.({x:wx,z:wz}, sample.temperature) : null));
+    const mealEffect = this.worldBinding?.travelEffect() ?? false;
     const hasWarmKumisOrSoup =
       Number(this._v17WarmKumisColdImmunityTimer || 0) > 0 ||
       Boolean(this.utilityPropState?.coldImmunityActive) ||
@@ -24873,8 +24861,7 @@ class CinderCrownSteamApp {
       mountId: this.mountController?.activeMountId,
       packBeastId: this.mountController?.packCompanionBeastId,
       coldImmune: this._v17WarmKumisColdImmunityTimer > 0 ||
-        (this.worldBinding?.travelEffect() ??
-          mealTravelEffect(this.activeMealBuff?.thermalStatus, this.worldClock?.getTotalGameSeconds())) === 'warmth'
+        this.worldBinding?.travelEffect() === 'warmth'
     });
     const customWeatherBuff = dispelStatus?.active
       ? `梵铃/驱雾结界生效中（周身 ${Math.round(dispelStatus.radiusM || 18)}m 毒灰寒雾净除）`
@@ -25845,23 +25832,19 @@ class CinderCrownSteamApp {
     return res;
   }
 
-  _applyV18MealWeatherAndLabyrinthTacticalBuffs(mealBuff, dmRecipe = null) {
+  _applyV18MealWeatherAndLabyrinthTacticalBuffs(mealBuff) {
     if (!mealBuff) return;
-    const eff = { ...(dmRecipe?.buffEffects || {}), ...(mealBuff.effects || {}) };
+    const eff = mealBuff.effects;
     for (const unit of this.party || []) {
       if (!unit) continue;
       unit.dungeonGourmetMealBuff = {
-        recipeId: mealBuff.recipeId || dmRecipe?.id || 'dungeon_meshi_meal',
-        dishName: mealBuff.dishName || dmRecipe?.name || '迷宫魔物料理',
+        recipeId: mealBuff.recipeId,
+        dishName: mealBuff.dishName,
         weatherImmunity: Boolean(eff.blizzardColdImmunity || eff.coldImmunity || eff.miasmaResistance),
         labyrinthTrapBonus: Number(eff.trapDisarmBonus || eff.perceptionBonus || 2),
         manaRegenBonus: Number(eff.spellSaveDcBonus || 1),
         tempHpBonus: Number(eff.tempHp || 12)
       };
-      if (eff.blizzardColdImmunity || eff.coldImmunity) {
-        this._v17WarmKumisColdImmunityTimer = Math.max(this._v17WarmKumisColdImmunityTimer || 0, 240);
-        if (this.utilityPropState) this.utilityPropState.coldImmunityActive = true;
-      }
     }
   }
 

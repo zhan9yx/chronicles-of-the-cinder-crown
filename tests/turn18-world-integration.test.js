@@ -110,10 +110,10 @@ test('session ticket, two cooked instances, one eater, pause, travel, pending co
   assert.deepEqual(cold.game.worldSystems.snapshot(), saved.worldSystems);
   cold.worldClock.advanceBy(86400, 'exploration');
   assert.equal(cold.advance(0.06, true).expired.length, 1);
-  assert.equal(cold.binding.travelEffect(), null);
+  assert.equal(cold.binding.travelEffect(), false);
   restoreServices(game, { ...before, worldSystems: null, worldConsequences: null });
   assert.equal(game.worldSystems.snapshot().pending.length, 0);
-  assert.equal(binding.travelEffect(), null);
+  assert.equal(binding.travelEffect(), false);
   const stale = game.worldPorts.onFact, systems = game.worldSystems;
   binding.dispose();
   assert.equal(stale(events[0]).reason, 'disposed');
@@ -327,7 +327,7 @@ test('a credited port receipt points to the gathering actor and cannot credit th
     { commandId: 'port/yield/pick' });
   const port = key('port', JSON.stringify(['bush', 'fruit']));
   const fact = worldFact({ eventId: 'pick', actorId: 'ada', type: 'world.yield_collected',
-    sourceKey: key('actor', 'ada'), targetKey: port, gameSec: 36000, payload: { hostId: 'bush', portId: 'fruit',
+    sourceKey: port, targetKey: key('actor', 'ada'), gameSec: 36000, payload: { hostId: 'bush', portId: 'fruit',
       verb: 'gather', via: 'gather', from: ['grove'], conditions: ['fruit_ripe'], items: added.itemsAdded } });
   assert.equal(game.worldPorts.atomic.onFact(fact).accepted, true);
   assert.equal(game.worldPorts.atomic.onFact(fact).duplicate, true);

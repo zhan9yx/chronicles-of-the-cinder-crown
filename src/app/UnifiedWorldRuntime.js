@@ -40,9 +40,12 @@ export class UnifiedWorldRuntime {
     this.director?.setActivePaths?.(game.activePaths);
     // Only an explicitly configured prototype library needs asynchronous I/O.
     // Keep the save rows dormant until a later frame can restore them together.
-    if (game.worldPorts?.complexes?.some(c=>c.loadPrototypes===true || c.prototypeLibrary || c.library?.load)) {
+    const sites=game.worldPorts?.complexes;
+    // buildModules applies to the whole batch, never opt unrelated plans in.
+    const pilot=sites?.length && sites.every(c=>['courtyard_hotel','palace_precinct'].includes(c?.spec?.id));
+    if (pilot || sites?.some(c=>c?.loadPrototypes===true || c?.prototypeLibrary || c?.library?.load)) {
       this.pendingSites=[];
-      this.preparation=this.complexes.prepare().then(report=>report,
+      this.preparation=this.complexes.prepare(pilot ? {buildModules:true} : {}).then(report=>report,
         error=>({ok:false,reason:error.message})).then(report=>{
         if (this.disposed) this.complexes.dispose();
         else this.siteReview=report;
@@ -338,12 +341,14 @@ export class UnifiedWorldRuntime {
     }
     const lookup=g.worldPorts?.wearable ?? g.lookupWearable;
     const revision=g.equipmentService?.getRevision() ?? 0;
-    if (!this.view && lookup && g.renderer3d?.camera && this.outfitRevision!==revision) {
+    const expressions=g.worldPorts?.avatarExpressions===true;
+    if (!this.view && (lookup || expressions) && g.renderer3d?.camera && this.outfitRevision!==revision) {
       const ent=g.worldEntities.find(e=>e.id===g.party[0].id);
       if (ent) {
         this.outfitRevision=revision;
         const equipped=g.equipmentService?.getEquippedSlots(g.party[0].id) ?? {};
-        if (Object.values(equipped).some(id=>id && lookup(id))) this.view=new PlayerPerspective(g,ent,lookup);
+        if (expressions || Object.values(equipped).some(id=>id && lookup(id)))
+          this.view=new PlayerPerspective(g,ent,lookup);
       }
     }
     this.view?.update(this.mode==='ACTIVE_PAUSE'?0:dt,g.elapsed ?? 0,this.battle?.timelines,pause || g.mountController?.isMounted ||

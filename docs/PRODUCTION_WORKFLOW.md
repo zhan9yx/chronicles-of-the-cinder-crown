@@ -6,6 +6,7 @@
 
 | 任务类型 | 目标 Workflow / 必读规范 | 允许写入范围 | 必跑验收 / 交接 |
 |---|---|---|---|
+| **Turn 23 The Seed 主循环与房主世界** | [AK 终审](#turn-22ak)、[23 入口](#turn-23)、[实施方案](TURN23_WORLD_MODEL_PLAN.md) | [53 席精确写锁](engineering/astra_turn23_fleet.json)，宿主隔离 share 分波，BA 单线程接主入口 | 宿主核验锁差、拒绝与自动化门禁，Astra 按摘要验收。重型门禁统一串行 |
 | **Turn 22 底层世界模型与核心引擎** | [21 二审与专项放行](#turn-21-review)、[22 入口](#turn-22)、[方案与 AC2 裁决](TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md) | [37 席写锁](engineering/astra_turn22_fleet.json)，宿主隔离 share 分波，末波 AK 单线程 Astra | 定向双严检和拒绝回放，逐包复核合入，重型门禁由宿主串行。素材放行按二审，扩展包仍关闭 |
 | **Turn 21 个体成长、副职业与涌现动作** | [20 二审](#turn-20-review)、[21 入口](#turn-21)、[接口与 49 族矩阵](TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md)、[21AG 终审与退回](#turn-21ag) | [逐席授权表](engineering/astra_turn21_fleet.json)，宿主隔离 share 分波，AG 单线程 Astra | 前波复核合入后再开下一波。逐席定向回归与双严检，宿主串行全库。生物核查及派发先过本轮放行条件 |
 | **Turn 20 通用世界与 NPC AI** | [19 二审](#turn-19-review)、[20 入口](#turn-20)、[20U 终审](#turn-20u)、[方案及接口](TURN20_SEED_AND_NPC_AI_PLAN.md) | 只按 [A–U 逐文件授权](engineering/astra_turn20_fleet.json)。宿主隔离 Neon，前波合入再开下一波，U 为单线程 Astra | 先关两项 P0。每席定向回归和双严检，U 查非测试消费者与跨系统回执，宿主统一串行终验 |
@@ -560,3 +561,50 @@ node --test tests/wp/W8-B6-05/*.test.js tests/wp/W8-B7-03/*.test.js \
 
 - 优先 AC2、点绘色、农场 load、A3、A8、A9 首八包、A12、A13、A14 面部、A15 与 A17。以采收、救济达标、餐效到期、换区与重载的同一组世界事实做交叉验收。
 - 禁止放宽冻结契约、越锁修素材、预设独立审批或将预览当作生产准入。A10、A11、A16、A18、双 lab 和宏大主城维持原边界。Turn 23 接续项见方案 §3.3、§5–6。
+
+<a id="turn-22ak"></a>
+
+## Turn 22 WP-22AK 主入口接线与验收边界
+
+**定向验收通过，整轮等待宿主合流复测。** 基于 `e88e5f57`，前 36 席及 B2 采用宿主交接与门禁摘要，本席只核对接口、真实调用和跨席拒绝。AK 没有新增模块具名导出。未提交、未发布。
+
+### 真实入口
+
+- `src/main.js:4487,4764,6548,6636,6753` 的 Wave8 与 Tier0 借用原 RegionDeltaStore，显式 worldId、domainId、floorId，默认地表 0 层，requireRegionPort 为 true。同世重绑保留已提交片，入房暂停单机写入，跨世及退出解除绑定。getWave8RuntimeSummary 读真实战役和停写原因。无可信订阅不发起战争。
+- `src/app/WorldSystemBinding.js:268,547,721` 在拆旧会话前预检战线形状和身份，临时准备后 abort。只允许本地 `worldPorts.warfront.subscribe(dispatch) → off`，接 start、advance、contribute 三种已核实事件。事件携带 worldId、domainId、floorId、sessionId、campaignId、commandId、gameDay，按类型附 regionId、campaignKind 或 supplyKind、quantity。身份取本地会话，拒客户端代填、跨层、旧闭包、异载重放、无撤订能力和房间写入。贡献代表上游已经核实的救济，入口没有第二次扣库存，奖励请求不代表已发奖。冷恢复缺区域连续性证据时只读。
+- `WorldSystemBinding.js:848,903,915` 只收已归属收益的原生 port → actor 方向。单机用 cooking.getMealProjection，显式传本帧状态与权威，房间只读房间状态，无旅行加成返回 false。`src/main.js:8756,8778,10769,12116,12278` 串起加入、进食、战斗、宴会、读档、过期和长休。酒馆只在真实付费成功后记一份，沿公会计时器保存。营地煮锅本身不证明已进食。旧镜像仅在无烹饪片、无消费证据的本地旧档可借旧资格，不按配方重造效果。
+- `WorldSystemBinding.js:74` 仅显式流送且浏览器可用 Worker 时借工厂，保留既有注入选择、无头和软件渲染回退。`src/app/UnifiedWorldRuntime.js:45,344` 默认没有站址，只有全部为 courtyard_hotel 或 palace_precinct 的显式试点批次请求实建，仍需原独立审核。混合批次不扩大授权。avatarExpressions 显式开启才允许无穿戴创建视角。扩展包 enabled 与 expansionPackApproved 继续为 false。
+
+### 新增具名导出与生产去向
+
+以下按前三波交接记录与 AK 补接列出，运行期 21 个新增定义、1 个只读转发，工程侧 8 个。未发现仅有测试引用的待接出口。调用成立不等于所有资产和设备均通过。
+
+| 来源 | 名称 | 消费位置与结果 |
+|---|---|---|
+| G、F | createWebChunkWorker、classifyChunkForDispatch | WorldSystemBinding.directorWorldOptions 按需创建，MicroVoxelDioramaBuilder 做实际下发前末检 |
+| H、Q | createWarfrontRegionPort | main._bindWarfrontDirector 将共享区域口注入战线 |
+| Q | validateWarfrontRegionPort、prepareWarfrontMutation、captureWarfrontState、prepareWarfrontStateRestore、reconcileWarfrontAnchors | WarfrontAndCalamityDirector 校验、变更、保存、恢复、续写 |
+| AI | assertSafeWarfrontState、createWarfrontSlice、attachWarfrontDirector | SessionServices 注册切片，WorldSystemBinding 预检与暂停，main 重绑及释放 |
+| I、R | projectMealEffects | DiningSessionCoordinator.getMealProjection、WorldSystemBinding 和 main 的付费餐投影 |
+| M、S | createExpressionBinding、buildExpressionPreview、hasLiveExpressionAdapter | PlayerPerspective、ExpressionPreview 与展馆真实预览路由，既有 42 天气加 17 表情 |
+| B、N | readSocketBindings、resolveAppendages | BodyBindings 和 CreatureMotionDriver 读实时挂点与独立链，FamilyVisuals 读挂点，MotionPreview 与动作审计读附肢 |
+| O | getProvenLegacyWrappers（转发） | packs/index.js 只读出口供 MotionPreview 与动作审计，已撤全局符号桥 |
+| Y、AB、AC、AE | clearCompiledMidTierGearCache、clearCompiledCollectibleCache、clearMonsterForgedGearSculptCache、clearCompiledArtisanCache | 各自包 index.js 的 dispose 清理 |
+| J | PACK_IMPORTS_SCHEMA_VERSION、PACK_IMPORTS_PROBE_SENTINEL、computePackSourceSummary、computeEntryInputDigest、probePackImportsInProcess、inspectPackImports、formatPackImportsReport | check-pack-imports.mjs 的隔离计量与报告 |
+| AJ | checkWorkerImports | inspect-world-cost.mjs 产物依赖检查 |
+
+### 实测、真实失败与回派
+
+1. 宿主交接。第一波 264/264，第二波 Turn 22 为 189/189、动作 66/66，B2 保留真实蝙蝠别名。第三波门禁 18/18，Turn 22 为 262/262，动作规范 6/6，扩展拒绝检查 8/8，巨构库 8/8，成长 29/29，装载与预览 14/14。九包冷测三阶段均零且 metrics 有效，原 308 次导入和 23 次加载构网清零。contracts 26/26、packs 105 包 2735 条 2654 文件、health 3325 文件无错误、静态环或缺引用。均为 AK 前结果。
+2. AK 首轮 50/51，`tests/turn20-seed-npc-integration.test.js:161` 复现已提交宴会误依赖 HUD 镜像发奖。去掉镜像门槛，保留成功且非重放限定。只同步 Turn 18 的两处无效果返回和一处收益方向断言。追加真实 Wave8 换世界回归时，首次误把一批操作的修订增量写死为 1，已改验新世界从 0 起步且共享存储修订与实发补丁终点一致。最终按授权五文件定向串行联跑 52/52，失败、跳过、取消均 0；两项 strict 各 5 文件，0 错、0 警告。新测试覆盖两行采收、商人抢写后过期拒绝、达标一次、相同回执、补帧、冷档停写、后续切片失败回滚、跨世界撤订、过期餐效、酒馆单次扣款、浏览器工厂与旧 RNG。试点用准备接口探针，没有实建整址。
+3. **已见真实缺口。** 补帧顶层仍携贡献者 passportId，公开 payload 无护照且整帧未见 claimKey 或私有日志。`src/world/regions/RegionDeltaStore.js:562,576,1464,1509`、`src/domain/worldevents/WarfrontTransaction.js:2701` 退 23C/V，未闭环前禁止在线战线写。V 同收 `src/save/slices/WarfrontSlice.js:809` 私读 _regions 与 `WarfrontTransaction.js:813` 空 expected 误拒。
+4. **相邻回派。** 23G 接 `src/core/creature_motion/BodyBindings.js:49–56,416–433,2906` 两种新原型默认动作和 `tests/turn21-motion-composition.test.js:281,536,1053,1199` 四处过时夹具。23H 接 `tests/turn20-meal-commit.test.js:717–740` 与 `tests/turn21-life-receipts.test.js:717–731` 空容器旧预期。23J 核 `src/app/PlayerPerspective.js:341` 无穿戴第三人称可见性。六处旧断言按宿主交接登记，未在 AK 改动或宣称已绿。
+5. **延期与未验。** `src/world/complex/PrototypeLibrary.js:2653` 在 X 法向使用 spanM[0] 与 Z 求交，和同目录 BoundaryPairs.js:55 的 Y/Z 排列不符；留给后续 CX 锁，禁据此放行整址。宿主另跑 AK 后原 unified-world、Turn 18–22 及根测试、全库工程门禁、动作盘点与 atoms 旧失败差集、双构建、两份产物 Worker 引用检查、真浏览器 Worker 收发释放和冷加载复量。实机完整游玩、硬件帧时、物理断网和长期恢复均未验。
+
+<a id="turn-23"></a>
+
+## Turn 23 The Seed 主循环与房主世界
+
+[详细实现与拒收条件](TURN23_WORLD_MODEL_PLAN.md) 和 [53 席逐文件授权表](engineering/astra_turn23_fleet.json) 是唯一派工入口。六波 18、16、13、3、2、1，宿主隔离 share 按依赖执行前 52 席，不限四席，前波核验合入后再开下一波。末席 BA 单线程接线，按门禁、导出与阻塞摘要验收。优先主循环、房间居民及招募、战斗 UI、长时恢复、本机对话许可，另接 A9 剩余 21 包、气象底座、适用的实时预览、区域隐私与性能证据。
+
+**建筑精度与冻结。** 宿主查明 p3b 140、p4s2 140、p5b 5 共 285 栋切换了展馆覆盖，旧 laXX 仍在。前两批从 0.0625 米降到多为 0.08 至 0.10 米，个别 0.125 米，抽样顶点减少 71% 至 83%，浮雕与 paint 肌理有丢失。后续必须在原精雕上增量修改或证明精度、纹理和细节不退化。23AX 只做通用入库检查，是否撤回覆盖等用户确认。本轮不排建筑返工、主城或 CX 整址。两座 lab 未拍板，真水不选型，五类 Delay 按最新 134、42、218、287、41 共 722 件及大水景大布料仍冻结。扩展包 29/38 仍阻断，禁止启包。

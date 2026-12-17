@@ -10,6 +10,10 @@ import { consequencePorts, createConsequences } from './WorldConsequences.js';
 import { attachGrowthRuntime, attachSeedSession, attachWorldConsequences, attachWorldSystems } from './SessionServices.js';
 import { createGrowthRuntime } from './GrowthRuntime.js';
 import { assertSafeGrowthState } from '../save/slices/GrowthSlice.js';
+import { assertSafeWarfrontState, attachWarfrontDirector, createWarfrontSlice } from '../save/slices/WarfrontSlice.js';
+import { projectMealEffects } from '../domain/dining/MealProjection.js';
+import { isValidIdentityId } from '../core/IdentityIds.js';
+import { createWebChunkWorker } from './WebChunkWorker.js';
 import { createRolePolicy } from '../ai/ecology/RolePolicy.js';
 import { queueWorldRestore } from './UnifiedWorldRuntime.js';
 import { families } from '../ai/ecology/FamilyCatalog.js';
@@ -75,6 +79,17 @@ export function directorWorldOptions(g) {
   const streaming = g.worldPorts?.streaming;
   const options = { streaming: streaming?.enabled === true && !g._isHeadless && !g.renderer3d?.isSoftwareRenderer
     ? streaming : { enabled: false } };
+  if (options.streaming.enabled && typeof window !== 'undefined' && typeof Worker === 'function' &&
+      streaming.ok === undefined && !streaming.workerPool && !streaming.workerFactory &&
+      ['auto', 'web_worker'].includes(streaming.workerBackend ?? streaming.backend ?? 'auto')) {
+    // Keep the caller's policy immutable and let StreamingPolicy validate it.
+    const fields = Object.getOwnPropertyDescriptors(streaming);
+    const url = fields.workerUrl?.value;
+    if (fields.workerUrl && Object.hasOwn(fields.workerUrl, 'value')) delete fields.workerUrl;
+    const factory = url == null ? createWebChunkWorker : index => createWebChunkWorker(index, url);
+    fields.workerFactory = { value: factory, enumerable: true };
+    options.streaming = Object.create(Object.getPrototypeOf(streaming), fields);
+  }
   if (disabled(g.worldPorts ?? {})) return options;
   options.ambientCAt = createAmbientTemperature({
     macroGraph: g.macroWorldGraph ?? g.macroGraph,
@@ -253,10 +268,20 @@ function prepareGrowth(g, seed, source) {
 export function validateSeedEntry(g, world, extensions = {}, mode = 'restore') {
   const source = g.worldBinding?.source ?? g.worldPorts ?? {};
   const bag = extensions?.tier0Services;
-  if (bag) { assertSafeSeedState(bag); assertSafeGrowthState(bag); }
+  if (bag) { assertSafeSeedState(bag); assertSafeGrowthState(bag); assertSafeWarfrontState(bag); }
+  const refs = extensions?.wave8Refs;
+  if (bag?.warfront != null) {
+    const worldId = refs?.worldId ?? world?.worldId ?? g.activeWorldId;
+    if (world?.worldId && world.worldId !== worldId) throw Error('cross_world_identity');
+    // Probe the incoming identity, never the outgoing live director or store.
+    const { domainId = SpatialDomainId.OVERWORLD, floorId = 0 } = source.warfront ?? {};
+    const staged = createWarfrontSlice({ worldId, domainId, floorId }).prepare(bag.warfront,
+      { activeWorldId: worldId, worldPorts: { warfront: source.warfront } });
+    if (staged.ok === false) throw Error(staged.reason);
+    staged.abort?.();
+  }
   if (bag?.growth && disabled(source)) throw Error('missing_growth_dependency');
   if (!Object.hasOwn(source, 'seed') && !bag?.seedState && !bag?.growth) return;
-  const refs = extensions?.wave8Refs;
   const probe = createSeedSession({
     activeWorldId: refs?.worldId ?? world?.worldId ?? g.activeWorldId,
     activeWorldMode: refs?.worldMode ?? world?.worldMode ?? g.activeWorldMode,
@@ -516,6 +541,40 @@ function bindSurfaces(g, base, frame, windAt, report) {
     dispose() { closed = true; reset(); } });
 }
 
+const warfrontFields = new Set(['type', 'worldId', 'domainId', 'floorId', 'sessionId',
+  'campaignId', 'commandId', 'gameDay', 'regionId', 'campaignKind', 'supplyKind', 'quantity']);
+
+function dispatchWarfront(g, director, event) {
+  if (!event || typeof event !== 'object' || ![Object.prototype, null].includes(Object.getPrototypeOf(event)))
+    return fail('invalid_warfront_event');
+  const row = Object.create(null);
+  for (const key of Reflect.ownKeys(event)) {
+    const field = Object.getOwnPropertyDescriptor(event, key);
+    if (!warfrontFields.has(key) || !field.enumerable || !Object.hasOwn(field, 'value'))
+      return fail('invalid_warfront_event');
+    row[key] = field.value;
+  }
+  if (!g._activeSessionId || row.sessionId !== g._activeSessionId ||
+      row.worldId !== director.worldId || row.domainId !== director.domainId || row.floorId !== director.floorId)
+    return fail('warfront_scope_mismatch');
+  const { type, campaignId, commandId, gameDay, regionId, campaignKind, supplyKind, quantity } = row;
+  if (![campaignId, commandId].every(id => typeof id === 'string' && id.trim()) ||
+      !Number.isSafeInteger(gameDay) || gameDay < 0) return fail('invalid_warfront_event');
+  const args = { campaignId, commandId, gameDay };
+  if (type === 'start' && !Object.hasOwn(row, 'supplyKind') && !Object.hasOwn(row, 'quantity')) {
+    if (campaignKind !== undefined) args.campaignKind = campaignKind;
+    return director.startCampaignEvent({ ...args, regionId });
+  }
+  if (regionId !== undefined || campaignKind !== undefined) return fail('invalid_warfront_event');
+  if (type === 'advance' && supplyKind === undefined && quantity === undefined)
+    return director.advanceCampaignStage(args);
+  if (type !== 'contribute' || !Number.isSafeInteger(quantity) || quantity < 1 ||
+      !g.activePassportId || !g.party?.[0]?.id) return fail('invalid_warfront_event');
+  const actorId = g.party[0].id;
+  return director.contributeReliefOrRebuild({ ...args, supplyKind, quantity,
+    passportId: g.activePassportId, ...(isValidIdentityId(actorId, 'actor') ? { actorId } : {}) });
+}
+
 export function installWorldBinding(g, options = {}) {
   const source = g.worldBinding?.source ?? g.worldPorts ?? {};
   if (disabled(source)) {
@@ -649,8 +708,63 @@ export function installWorldBinding(g, options = {}) {
     bindLife();
   }
 
+  // Only this session's local adapter receives the dispatch closure. No room
+  // command, saved configuration or arbitrary director method is forwarded.
+  const warfrontWorld = g.activeWorldId, warfrontSession = g._activeSessionId;
+  let warfrontLease, parkedWarfront = Boolean(roomOf(g) && g.regionDeltaStore && g._bindWarfrontDirector);
+  function stopWarfront() {
+    const old = warfrontLease;
+    warfrontLease = null;
+    try { old?.off?.(); } catch (error) { lastError = error.message; }
+  }
+
+  function syncWarfront() {
+    if (disposed || g.activeWorldId !== warfrontWorld || g._activeSessionId !== warfrontSession) {
+      stopWarfront();
+      return;
+    }
+    if (roomOf(g)) {
+      stopWarfront();
+      if (g.warfrontAndCalamityDirector && typeof g._bindWarfrontDirector === 'function') {
+        const result = attachWarfrontDirector(g, null, { park: true });
+        if (!result.ok) { lastError = result.reason; return; }
+        parkedWarfront = true;
+      }
+      return;
+    }
+    if (parkedWarfront) {
+      parkedWarfront = false;
+      g._bindWarfrontDirector();
+    }
+    const director = g.warfrontAndCalamityDirector, adapter = source.warfront;
+    if (warfrontLease?.director === director) return;
+    stopWarfront();
+    if (!director || director.disposed || director.worldId !== warfrontWorld ||
+        director.authority !== 'solo' || typeof adapter?.subscribe !== 'function') return;
+    const store = g.regionDeltaStore;
+    const lease = { director, off: null };
+    warfrontLease = lease;
+    const dispatch = event => {
+      if (disposed || !lease.off || warfrontLease !== lease || director !== g.warfrontAndCalamityDirector ||
+          director.disposed || store !== g.regionDeltaStore || warfrontSession !== g._activeSessionId ||
+          warfrontWorld !== g.activeWorldId) return fail('stale_warfront_session');
+      if (roomOf(g)) return fail('unverified_room_stream');
+      return dispatchWarfront(g, director, event);
+    };
+    try {
+      const off = adapter.subscribe(dispatch);
+      if (typeof off !== 'function') { lastError = 'invalid_warfront_subscription'; return; }
+      if (disposed || warfrontLease !== lease || roomOf(g) || director !== g.warfrontAndCalamityDirector) {
+        off();
+        return;
+      }
+      lease.off = off;
+    } catch (error) { lastError = error.message; }
+  }
+
   function ensure() {
     if (disposed) return null;
+    syncWarfront();
     const room = roomOf(g), authority = roleOf(room);
     syncGrowth(authority);
     const worldId = g.activeWorldId;
@@ -732,11 +846,11 @@ export function installWorldBinding(g, options = {}) {
   const onFact = sink(base.onFact);
   const emitAtomic = sink(base.atomic?.onFact ?? base.onFact);
   function atomicFact(fact) {
-    // Port receipts describe the operation actor -> port. The yield itself
-    // flows port -> actor and has already been added to the inventory.
-    if (fact.type === 'world.yield_collected' && fact.actorId &&
-        fact.sourceKey === actorKey(g.activeWorldId, fact.actorId)) {
-      return emitAtomic({ ...fact, sourceKey: fact.targetKey, targetKey: fact.sourceKey });
+    if (fact.type === 'world.yield_collected') {
+      const { hostId, portId } = fact.payload ?? {};
+      const port = subjectKey({ worldId: g.activeWorldId, kind: 'port', id: JSON.stringify([hostId, portId]) });
+      if (!hostId || !portId || fact.sourceKey !== port ||
+          fact.targetKey !== actorKey(g.activeWorldId, fact.actorId)) return fail('invalid_direction');
     }
     const result = emitAtomic(fact);
     if (result.ok && !result.duplicate && fact.type === 'facility.changed' && fact.payload.verb === 'light') {
@@ -786,15 +900,19 @@ export function installWorldBinding(g, options = {}) {
     return result;
   }
 
-  function travelEffect() {
+  function mealProjection() {
     const room = roomOf(g);
     const hero = room?.localActorId ?? g.party?.[0]?.id;
-    const actor = hero && inspectActor(hero);
-    if (actor?.tags.includes('warmth')) return 'warmth';
-    if (actor?.tags.includes('heat_relief')) return actor.values.heatExposure > 0 ? 'heat_relief' : false;
-    // Only old local saves without serving receipts use the V10 fallback.
-    return room ? false : null;
+    if (disposed || !hero) return projectMealEffects(null);
+    const status = inspectActor(hero);
+    const input = { actorId: hero, worldId: room?.worldDescriptor?.worldId ?? g.activeWorldId,
+      gameSec: g.worldClock?.getTotalGameSeconds(), authority: roleOf(room), status };
+    // A room owns its status view. Never mix it with a parked solo serving.
+    if (room || !cooking?.getMealProjection) return projectMealEffects(input);
+    return cooking.getMealProjection(input);
   }
+
+  function travelEffect() { return mealProjection().travel; }
 
   function sampleRain(at) {
     if (!g.atomicWorld?.hosts?.size || g.combat?.inCombat || g.unifiedWorld?.room?.active) return;
@@ -905,6 +1023,7 @@ export function installWorldBinding(g, options = {}) {
   function dispose() {
     if (disposed) return;
     disposed = true;
+    stopWarfront();
     surfaces?.dispose();
     unsubscribe?.();
     boundRoom = unsubscribe = lastRainSample = null;
@@ -926,7 +1045,7 @@ export function installWorldBinding(g, options = {}) {
   }
   g.worldPorts = merged;
   g.worldBinding = Object.freeze({ source, ensure, frame, surfaces, step, accept, inspectActor, travelEffect, dispose,
-    bindLife,
+    bindLife, mealProjection, syncWarfront,
     migrateLife(actorId) {
       if (disposed || !growth?.flags.professions || actorId !== g.party?.[0]?.id || !g.activePassportId) return;
       for (const system of lifeSystems(g)) {
@@ -961,5 +1080,6 @@ export function installWorldBinding(g, options = {}) {
   }
   if (growth && roomOf(g)) syncGrowth(roleOf(roomOf(g)));
   else bindLife();
+  syncWarfront();
   return g.worldBinding;
 }
