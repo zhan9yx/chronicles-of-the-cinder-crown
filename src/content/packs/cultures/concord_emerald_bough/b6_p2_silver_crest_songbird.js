@@ -32,8 +32,21 @@ import {
 import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
 
 export const ITEM_ID = 'c3_eb_fauna_silver_crest_songbird';
+export const ASSET_ID = ITEM_ID;
 export const PACK_ID = 'pack_c3_culture_concord_emerald_bough';
 export const VOXEL_SIZE_M = 0.014;
+
+function wrapPart(rawPart) {
+  return (name, parent, pivot, lo, hi, draw) =>
+    rawPart(name, parent, pivot, lo, hi, ({ point, loft, rod }) => {
+      const safeRod = (nodes, col) =>
+        rod(
+          nodes,
+          typeof col === 'function' ? (x, y, z) => col(x + lo[0], y + lo[1], z + lo[2]) : col
+        );
+      draw({ point, loft, rod: safeRod });
+    });
+}
 
 export const availableActions = Object.freeze([
   'idle',
@@ -113,12 +126,12 @@ const WARBLER_JOINT_LIMITS = Object.freeze({
   jaw: jointLimits('jaw', false, { rx: [-0.04, 0.62], ry: [-0.04, 0.04], rz: [-0.04, 0.04], bend: 0.62 }),
   wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.65, 0.65], ry: [-0.55, 0.55], rz: [-1.25, 1.15], bend: 1.25 }),
   wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.40, 0.40], ry: [-0.45, 0.45], rz: [-0.85, 0.85], bend: 0.85 }),
-  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.35, 0.35], ry: [-0.50, 0.50], rz: [-0.75, 0.75], bend: 0.75 }),
-  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.30, 0.30], ry: [-0.40, 0.40], rz: [-0.60, 0.60], bend: 0.60 }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.35, 0.35], ry: [-0.50, 0.50], rz: [-1.45, 1.45], bend: 1.1 }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.30, 0.30], ry: [-0.40, 0.40], rz: [-0.75, 0.75], bend: 0.75 }),
   wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.65, 0.65], ry: [-0.55, 0.55], rz: [-1.15, 1.25], bend: 1.25 }),
   wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.40, 0.40], ry: [-0.45, 0.45], rz: [-0.85, 0.85], bend: 0.85 }),
-  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.35, 0.35], ry: [-0.50, 0.50], rz: [-0.75, 0.75], bend: 0.75 }),
-  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.30, 0.30], ry: [-0.40, 0.40], rz: [-0.60, 0.60], bend: 0.60 }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.35, 0.35], ry: [-0.50, 0.50], rz: [-1.45, 1.45], bend: 1.1 }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.30, 0.30], ry: [-0.40, 0.40], rz: [-0.75, 0.75], bend: 0.75 }),
   leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.74, 0.70], ry: [-0.26, 0.26], rz: [-0.22, 0.28], bend: 0.76 }),
   leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.82, 0.44], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.84 }),
   talon_L: jointLimits('talon_L', false, { rx: [-0.52, 0.52], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.54 }),
@@ -147,9 +160,9 @@ const PAL = Object.freeze({
   CLAW_DARK: 0x3b180c,
   EYE_DARK: 0x0f172a,
   EYE_GLINT: 0xffffff,
-  GUM: 0xfda4af,
-  PALATE: 0xf43f5e,
-  TONGUE: 0xfb7185,
+  GUM: 0x572c18,
+  PALATE: 0x3b180c,
+  TONGUE: 0x92400e,
 });
 
 // Sleek arboreal warbler profile from slender tail (z = -25) through curved torso to pointed insectivore beak (z = 27).
@@ -160,11 +173,12 @@ const WARBLER_PROFILE = axialProfile([
   [-3, 14.2, 6.0, 5.4],
   [4, 15.8, 6.6, 6.2],
   [10, 18.2, 5.6, 5.2],
-  [14, 21.4, 4.4, 4.0],
-  [18, 24.0, 4.6, 4.4],
-  [21, 23.8, 3.0, 2.8],
-  [24, 23.2, 1.5, 1.4],
-  [27, 22.8, 0.75, 0.75],
+  [14, 21.4, 4.5, 4.2],
+  [18, 24.4, 5.0, 4.8],
+  [21, 24.0, 3.5, 3.3],
+  [23, 23.4, 1.8, 1.7],
+  [25, 23.0, 1.0, 0.95],
+  [27.5, 22.8, 0.55, 0.55],
 ]);
 
 function shadeWoodlandWarbler(x, y, z) {
@@ -231,7 +245,9 @@ function drawWarblerWing(draw, xStart, xEnd, yStart, yEnd, zLeadStart, zLeadEnd,
       } else {
         col = PAL.MOSS_OLIVE;
       }
-      draw.point(Math.round(x), Math.round(y), Math.round(z), col);
+      const ry = Math.round(y);
+      draw.point(Math.round(x), ry, Math.round(z), col);
+      draw.point(Math.round(x), ry - 1, Math.round(z), cf < 0.45 ? PAL.MOSS_DEEP : PAL.MOSS_OLIVE);
     }
   }
 }
@@ -291,11 +307,11 @@ function drawWarblerTalon(draw, ankle, side) {
 }
 
 export function buildVisual(ctx = {}) {
-  const hinge = [0, 23.0, 20.5];
+  const hinge = [0, 23, 21];
   const mouth = oralSculpt(WARBLER_PROFILE, {
     hinge,
-    lip: (z) => 23.2 - Math.max(0, z - 20.5) * 0.08,
-    tip: 26.6,
+    lip: (z) => 23.2 - Math.max(0, z - 21) * 0.1,
+    tip: 27.5,
     baleen: false,
     skin: shadeWoodlandWarbler,
     gum: PAL.GUM,
@@ -319,7 +335,7 @@ export function buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(model);
+  const part = wrapPart(sculptor(model));
 
   // --- DELICATE WOODLAND WARBLER TORSO & SINGING THROAT (spine_0..spine_2, neck) ---
   part('spine_0', 'root', [0, 13.8, -6], [-8, 7, -12], [8, 21, 1], (draw) => {
@@ -342,17 +358,30 @@ export function buildVisual(ctx = {}) {
   });
 
   // --- ERECT SILVER-WHITE CRESTED WARBLER HEAD & POINTED BEAK (head, jaw) ---
-  part('head', 'neck', [0, 23.0, 15], [-7, 18, 10], [7, 36, 29], (draw) => {
+  part('head', 'neck', [0, 23, 15], [-8, 18, 10], [8, 36, 30], (draw) => {
     plugHead.draw(draw.loft, PAL.MOSS_MID);
-    draw.loft(WARBLER_PROFILE, 15, 27, mouth.upper);
-    mouth.condyle(draw);
+    draw.loft(WARBLER_PROFILE, 15, 22, (x, y, z) => {
+      if (z >= 21 && y < 23 && Math.abs(x) <= 2) return null;
+      return shadeWoodlandWarbler(x, y, z);
+    });
+    // Slender pointed dark-umber upper insectivore warbler beak (no oversized pink oralSculpt condyle)
+    draw.rod(
+      [
+        [0, 24.0, 21.2, 1.75],
+        [0, 23.7, 23.8, 1.2],
+        [0, 23.2, 26.5, 0.72],
+        [0, 22.9, 28.4, 0.45],
+      ],
+      (x, y, z) => (z >= 26.0 ? PAL.CLAW_DARK : PAL.BEAK_UMBER)
+    );
+    draw.point(0, 23, 29, PAL.CLAW_DARK);
     // Erect silver-white fine feather crest standing delicately atop the crown
     const silverPlumes = [
-      [0, 27.6, 19.2, 0, 33.4, 18.0],
-      [0, 27.8, 17.6, 0, 34.4, 15.6],
-      [0, 27.4, 16.0, 0, 32.2, 13.0],
-      [1.3, 27.4, 17.8, 2.0, 31.8, 15.6],
-      [-1.3, 27.4, 17.8, -2.0, 31.8, 15.6],
+      [0, 28.0, 19.2, 0, 33.8, 18.0],
+      [0, 28.2, 17.6, 0, 34.8, 15.6],
+      [0, 27.8, 16.0, 0, 32.6, 13.0],
+      [1.3, 27.8, 17.8, 2.0, 32.2, 15.6],
+      [-1.3, 27.8, 17.8, -2.0, 32.2, 15.6],
     ];
     for (const [x0, y0, z0, x1, y1, z1] of silverPlumes) {
       draw.rod(
@@ -365,24 +394,34 @@ export function buildVisual(ctx = {}) {
       );
       draw.point(Math.round(x1), Math.round(y1 + 0.5), Math.round(z1), PAL.CREST_WHITE);
     }
-    // Glossy dark eyes framed by delicate pale silver eye-rings
+    // Glossy dark side-mounted eyes framed by delicate pale silver eye-rings
     for (const side of [-1, 1]) {
-      draw.point(side * 4, 25, 20, PAL.EYE_DARK);
+      draw.point(side * 5, 25, 19, PAL.EYE_DARK);
+      draw.point(side * 5, 25, 20, PAL.EYE_DARK);
+      draw.point(side * 5, 26, 20, PAL.EYE_GLINT);
       draw.point(side * 4, 25, 21, PAL.EYE_DARK);
-      draw.point(side * 4, 26, 20, PAL.EYE_GLINT);
       draw.point(side * 4, 24, 20, PAL.CREST_SILVER);
       draw.point(side * 4, 25, 19, PAL.CREST_SILVER);
+      draw.point(side * 4, 26, 19, PAL.CREST_SILVER);
     }
   });
 
-  part('jaw', 'head', hinge, [-4, 19, 19], [4, 25, 28], (draw) => {
-    draw.loft(WARBLER_PROFILE, 20.5, 27, mouth.lower);
+  part('jaw', 'head', hinge, [-4, 19, 19], [4, 25, 29], (draw) => {
+    // Slender tucked lower warbler mandible (solid on both LOD0 and LOD1)
+    draw.rod(
+      [
+        [0, 22.4, 20.6, 1.4],
+        [0, 22.4, 23.2, 1.0],
+        [0, 22.5, 26.2, 0.65],
+      ],
+      (x, y, z) => (z >= 25.0 ? PAL.CLAW_DARK : PAL.LEG_BARK)
+    );
   });
 
-  // --- 4-SEGMENT ARTICULATED FOLDING AVIAN WINGS (wing_{L,R}_{shoulder,inner,wrist,tip}) ---
+  // --- 4-SEGMENT ARTICULATED FOLDING AVIAN WINGS (L = -X, R = +X) ---
   for (const w of [
-    { suffix: 'L', side: 1 },
-    { suffix: 'R', side: -1 },
+    { suffix: 'L', side: -1 },
+    { suffix: 'R', side: 1 },
   ]) {
     const s = w.side;
     const x0 = s * 5.6;
@@ -438,8 +477,8 @@ export function buildVisual(ctx = {}) {
 
   // --- DELICATE PERCHING WOODLAND WARBLER LEGS & TALONS ---
   for (const leg of [
-    { suffix: 'L', side: 1 },
-    { suffix: 'R', side: -1 },
+    { suffix: 'L', side: -1 },
+    { suffix: 'R', side: 1 },
   ]) {
     const s = leg.side;
     const hip = [s * 3.6, 11.4, -1.0];

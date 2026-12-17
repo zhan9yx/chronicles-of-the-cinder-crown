@@ -43,6 +43,18 @@ const VOXEL_SIZE_M = 0.024; // 2.4cm per voxel (~1.7m tall mistwood predator man
 
 const evenLo = (v) => Math.floor(v / 2) * 2;
 
+function wrapPart(rawPart) {
+  return (name, parent, pivot, lo, hi, draw) =>
+    rawPart(name, parent, pivot, lo, hi, ({ point, loft, rod }) => {
+      const safeRod = (nodes, col) =>
+        rod(
+          nodes,
+          typeof col === 'function' ? (x, y, z) => col(x + lo[0], y + lo[1], z + lo[2]) : col
+        );
+      draw({ point, loft, rod: safeRod });
+    });
+}
+
 function hash3(x, y, z) {
   let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 2147483647);
   n = (n ^ (n >>> 13)) * 1274126177;
@@ -318,7 +330,7 @@ export function buildVisual(ctx = {}) {
     },
   });
 
-  const part = sculptor(rigHandle);
+  const part = wrapPart(sculptor(rigHandle));
 
   // --------------------------------------------------------------------------
   // 1. AXIAL BODY: Mesothorax Pelvis, Upright Prothorax (`torso`) & Orchid-Skirt Abdomen (`tail_0`)
@@ -396,10 +408,17 @@ export function buildVisual(ctx = {}) {
     [15, 76, 40],
     ({ point, loft, rod }) => {
       headPlug.draw(loft, PAL.mossDeep);
-      // Generous solid cranial throat housing behind & below jaw hinge
-      fillEllipsoid(point, 0, 55.5, 16.5, 9.2, 8.8, 7.6, (x, y, z) =>
-        z <= jawHinge[2] ? PAL.throat : null
-      );
+      // Recessed cranial throat seal strictly inside the mantis head profile (no protruding maroon bulge)
+      for (let z = 16; z <= jawHinge[2]; z++) {
+        const [cy, rx, ry] = MANTIS_SECTIONS(z);
+        const ix = Math.max(1, rx - 1.8);
+        const iy = Math.max(1, ry - 1.8);
+        for (let y = Math.ceil(cy - iy); y <= Math.floor(cy + iy); y++) {
+          for (let x = -Math.floor(ix); x <= Math.floor(ix); x++) {
+            point(x, y, z, PAL.throat);
+          }
+        }
+      }
 
       loft(MANTIS_SECTIONS, 18, 36, (x, y, z, v, u, depth) => {
         if (z >= jawHinge[2] && z <= 36) {
@@ -514,7 +533,48 @@ export function buildVisual(ctx = {}) {
   // --------------------------------------------------------------------------
   // 5. MANDATORY 4-SEGMENT FOLDED LEAF-MIMIC WINGS:
   //    wing_{L,R}_shoulder -> wing_{L,R}_inner -> wing_{L,R}_wrist -> wing_{L,R}_tip
+  //    Broad, cambered, 3-voxel-thick veined orchid-leaf wings with mimic eyespots.
   // --------------------------------------------------------------------------
+  const drawLeafWingPlate = (point, xStart, xEnd, yStart, yEnd, zLeadStart, zLeadEnd, zTrailStart, zTrailEnd, scallop, thick, withSpot) => {
+    const xLo = Math.min(xStart, xEnd);
+    const xHi = Math.max(xStart, xEnd);
+    const spanX = Math.max(1, xHi - xLo);
+    for (let x = xLo; x <= xHi; x++) {
+      const t = Math.abs(x - xStart) / spanX;
+      const yLead = yStart + (yEnd - yStart) * t;
+      const zLead = Math.round(zLeadStart + (zLeadEnd - zLeadStart) * t);
+      const sc = scallop ? Math.round(Math.sin(t * Math.PI) * scallop) : 0;
+      const zTrail = Math.round(zTrailStart + (zTrailEnd - zTrailStart) * t) + sc;
+      const chord = Math.max(2, zLead - zTrail);
+      for (let z = zTrail; z <= zLead; z++) {
+        const cf = (zLead - z) / chord;
+        const veinPhase = Math.abs(((Math.round(Math.abs(x) * 1.15 - z * 0.65)) % 4 + 4) % 4);
+        const isVein = veinPhase === 0 && cf > 0.1 && cf < 0.9;
+        const arch = Math.sin(cf * Math.PI) * 1.9 - cf * 2.2;
+        const yTop = Math.round(yLead + arch) + (isVein ? 1 : 0);
+        let col = PAL.mossBright;
+        if (withSpot) {
+          const ds = Math.hypot((t - 0.54) * 2.4, (cf - 0.56) * 2.6);
+          if (ds < 0.24) col = PAL.chitinDark;
+          else if (ds < 0.42) col = PAL.spineGold;
+          else if (ds < 0.58) col = PAL.petalPink;
+        }
+        if (col === PAL.mossBright) {
+          if (cf > 0.84) col = PAL.petalBlush;
+          else if (cf > 0.66) col = PAL.petalPink;
+          else if (isVein) col = PAL.leafVein;
+          else if (cf > 0.36) col = PAL.mistCyan;
+          else if (cf < 0.16) col = PAL.mossDeep;
+        }
+        const under = cf > 0.72 ? PAL.petalPink : isVein ? PAL.mossMid : PAL.mossDeep;
+        const layers = cf < 0.28 || isVein ? thick : Math.max(2, thick - 1);
+        for (let dy = 0; dy < layers; dy++) {
+          point(x, yTop - dy, z, dy === layers - 1 ? under : col);
+        }
+      }
+    }
+  };
+
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const x0 = s * 6;
@@ -527,28 +587,17 @@ export function buildVisual(ctx = {}) {
       `wing_${side}_shoulder`,
       'torso',
       [x0, 38, 2],
-      [evenLo(Math.min(x0, x1) - 4), evenLo(32), evenLo(-11)],
+      [evenLo(Math.min(x0, x1) - 4), evenLo(30), evenLo(-18)],
       [Math.max(x0, x1) + 4, 44, 10],
       ({ point, rod }) => {
         rod(
           [
-            [x0, 38, 2, 3.2],
-            [x1, 39, 0, 2.8],
+            [x0 - s * 2, 38, 2, 3.3],
+            [x1 + s * 1, 39, 0, 2.9],
           ],
           PAL.mossDeep
         );
-        for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) {
-          for (let z = -8; z <= 5; z++) {
-            const col =
-              z <= -6
-                ? PAL.petalPink
-                : ((Math.abs(x) + z) & 3) === 0
-                  ? PAL.leafVein
-                  : PAL.mossBright;
-            point(x, 37, z, PAL.mossDeep);
-            point(x, 38, z, col);
-          }
-        }
+        drawLeafWingPlate(point, x0 - s * 2, x1 + s * 1, 38, 39, 5, 3, -12, -16, -2, 3, false);
       }
     );
 
@@ -556,27 +605,17 @@ export function buildVisual(ctx = {}) {
       `wing_${side}_inner`,
       `wing_${side}_shoulder`,
       [x1, 39, 0],
-      [evenLo(Math.min(x1, x2) - 4), evenLo(33), evenLo(-16)],
-      [Math.max(x1, x2) + 4, 44, 8],
+      [evenLo(Math.min(x1, x2) - 4), evenLo(31), evenLo(-26)],
+      [Math.max(x1, x2) + 4, 45, 8],
       ({ point, rod }) => {
         rod(
           [
-            [x1, 39, 0, 2.8],
-            [x2, 40, -1, 2.4],
+            [x1 - s * 2, 39, 0, 2.9],
+            [x2 + s * 1, 40, -1, 2.5],
           ],
           PAL.mossMid
         );
-        for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
-          for (let z = -13; z <= 4; z++) {
-            let col = PAL.mistCyan;
-            if (z <= -11) col = PAL.petalBlush;
-            else if (z <= -7) col = PAL.petalPink;
-            else if (((Math.abs(x) + z) & 3) === 0) col = PAL.leafVein;
-            else if (z >= 1) col = PAL.mossBright;
-            point(x, 38, z, PAL.mossMid);
-            point(x, 39, z, col);
-          }
-        }
+        drawLeafWingPlate(point, x1 - s * 2, x2 + s * 1, 39, 40, 4, 2, -16, -22, -2, 3, true);
       }
     );
 
@@ -584,33 +623,17 @@ export function buildVisual(ctx = {}) {
       `wing_${side}_wrist`,
       `wing_${side}_inner`,
       [x2, 40, -1],
-      [evenLo(Math.min(x2, x3) - 4), evenLo(34), evenLo(-17)],
-      [Math.max(x2, x3) + 4, 44, 6],
+      [evenLo(Math.min(x2, x3) - 4), evenLo(32), evenLo(-26)],
+      [Math.max(x2, x3) + 4, 45, 6],
       ({ point, rod }) => {
         rod(
           [
-            [x2, 40, -1, 2.3],
-            [x3, 40, -3, 1.9],
+            [x2 - s * 2, 40, -1, 2.4],
+            [x3 + s * 1, 40, -3, 2.0],
           ],
           PAL.leafVein
         );
-        for (let x = Math.min(x2, x3); x <= Math.max(x2, x3); x++) {
-          const t = Math.abs(x - x2) / Math.max(1, Math.abs(x3 - x2));
-          const scallop = (Math.abs(x) % 4 === 0) ? -2 : 0;
-          const zMin = Math.round(-13 + t * 3) + scallop;
-          for (let z = zMin; z <= 2; z++) {
-            const col =
-              z <= zMin + 2
-                ? PAL.petalBlush
-                : z <= -6
-                  ? PAL.petalPink
-                  : ((Math.abs(x) + z) & 3) === 0
-                    ? PAL.leafVein
-                    : PAL.mistPale;
-            point(x, 39, z, PAL.mistCyan);
-            point(x, 40, z, col);
-          }
-        }
+        drawLeafWingPlate(point, x2 - s * 2, x3 + s * 1, 40, 40, 2, 0, -22, -19, 2, 3, true);
       }
     );
 
@@ -618,25 +641,17 @@ export function buildVisual(ctx = {}) {
       `wing_${side}_tip`,
       `wing_${side}_wrist`,
       [x3, 40, -3],
-      [evenLo(Math.min(x3, x4) - 3), evenLo(35), evenLo(-14)],
-      [Math.max(x3, x4) + 3, 44, 3],
+      [evenLo(Math.min(x3, x4) - 4), evenLo(33), evenLo(-22)],
+      [Math.max(x3, x4) + 4, 45, 3],
       ({ point, rod }) => {
         rod(
           [
-            [x3, 40, -3, 1.8],
-            [x4, 40, -6, 0.9],
+            [x3 - s * 2, 40, -3, 1.9],
+            [x4, 40, -6, 1.1],
           ],
           PAL.mistPale
         );
-        for (let x = Math.min(x3, x4); x <= Math.max(x3, x4); x++) {
-          const t = Math.abs(x - x3) / Math.max(1, Math.abs(x4 - x3));
-          const zMin = Math.round(-11 + t * 5);
-          for (let z = zMin; z <= -1; z++) {
-            const col = z <= zMin + 2 || t > 0.6 ? PAL.petalBlush : PAL.mistPale;
-            point(x, 39, z, PAL.mistCyan);
-            point(x, 40, z, col);
-          }
-        }
+        drawLeafWingPlate(point, x3 - s * 2, x4, 40, 40, 0, -4, -19, -10, -2, 2, false);
       }
     );
   }

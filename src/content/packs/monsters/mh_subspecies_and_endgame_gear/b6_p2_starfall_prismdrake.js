@@ -70,7 +70,7 @@ export const MOTION_PROFILE = Object.freeze({
   idle: 'guard',
   wingLag: 0.38,
   glideRatio: 0.56,
-  strideHz: 1.48,
+  strideHz: 1.36,
   sway: 0.046,
   bob: 0.022,
   headBob: 0.038,
@@ -230,23 +230,42 @@ function fillCapsule(draw, a, b, rA, rB, shadeFn, steps = 14) {
   }
 }
 
-function paintCosmicMembrane(draw, rootPt, tipPt, width, thick, shadeFn, steps = 12) {
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const cx = rootPt[0] + (tipPt[0] - rootPt[0]) * t;
-    const cy = rootPt[1] + (tipPt[1] - rootPt[1]) * t;
-    const cz = rootPt[2] + (tipPt[2] - rootPt[2]) * t;
-    const taper = 1 - t * 0.4;
-    fillEllipsoid(
-      draw,
-      cx,
-      cy,
-      cz,
-      Math.max(0.85, width * taper),
-      Math.max(0.7, thick * (1 - t * 0.25)),
-      Math.max(0.85, width * 0.78 * taper),
-      (x, y, z) => evalColor(shadeFn, x, y, z, t)
-    );
+function paintCosmicWingSheet(draw, pA, pB, trailA, trailB, scallop, thick, shadeFn, ribCount, ribColor) {
+  const stepsU = Math.max(12, Math.ceil(Math.hypot(pB[0] - pA[0], pB[1] - pA[1], pB[2] - pA[2]) * 1.45));
+  for (let iu = 0; iu <= stepsU; iu++) {
+    const u = iu / stepsU;
+    const lx = pA[0] + (pB[0] - pA[0]) * u;
+    const ly = pA[1] + (pB[1] - pA[1]) * u;
+    const lz = pA[2] + (pB[2] - pA[2]) * u;
+    const sc = scallop ? Math.sin(u * Math.PI) * scallop : 0;
+    const tx = trailA[0] + (trailB[0] - trailA[0]) * u;
+    const ty = trailA[1] + (trailB[1] - trailA[1]) * u;
+    const tz = trailA[2] + (trailB[2] - trailA[2]) * u + sc;
+    const stepsV = Math.max(8, Math.ceil(Math.hypot(tx - lx, ty - ly, tz - lz) * 1.45));
+    for (let iv = 0; iv <= stepsV; iv++) {
+      const v = iv / stepsV;
+      const camber = Math.sin(v * Math.PI) * 1.6;
+      const x = Math.round(lx + (tx - lx) * v);
+      const y = Math.round(ly + (ty - ly) * v + camber);
+      const z = Math.round(lz + (tz - lz) * v);
+      const col = evalColor(shadeFn, x, y, z, v);
+      const under = v > 0.72 ? PAL.prismCyan(x, y, z) : PAL.scaleMidnight(x, y, z);
+      const layers = v < 0.26 ? Math.max(3, thick) : thick;
+      for (let dy = 0; dy < layers; dy++) {
+        draw.point(x, y - dy, z, dy === layers - 1 ? under : col);
+      }
+    }
+  }
+  for (let r = 0; r < ribCount; r++) {
+    const u = ribCount === 1 ? 0.5 : (r + 0.5) / ribCount;
+    const lx = pA[0] + (pB[0] - pA[0]) * u;
+    const ly = pA[1] + (pB[1] - pA[1]) * u + 0.6;
+    const lz = pA[2] + (pB[2] - pA[2]) * u;
+    const sc = scallop ? Math.sin(u * Math.PI) * scallop : 0;
+    const tx = trailA[0] + (trailB[0] - trailA[0]) * u;
+    const ty = trailA[1] + (trailB[1] - trailA[1]) * u;
+    const tz = trailA[2] + (trailB[2] - trailA[2]) * u + sc;
+    fillCapsule(draw, [lx, ly, lz], [tx, ty, tz], 1.3, 0.75, ribColor, 10);
   }
 }
 
@@ -332,6 +351,23 @@ function buildStarfallPrismdrakeRig(assetId, options = {}) {
       motionProfile,
       availableActions,
       lodStep: 2,
+      solve(n, t, clip) {
+        const isWalk = clip === 'walk' || clip === 'run';
+        const isAtk = clip === 'attack' || clip === 'attack_bite' || clip === 'roar';
+        if (n.name.startsWith('tail_')) {
+          const idx = Number(n.name.slice(5)) || 0;
+          const amp = isWalk ? 0.18 : isAtk ? 0.24 : 0.06;
+          n.rotation.y += amp * Math.sin(t * 7.2 - idx * 0.6);
+          n.rotation.x += (isWalk ? 0.06 : 0.03) * Math.cos(t * 7.2 - idx * 0.5);
+        } else if (n.name === 'neck_0' || n.name === 'head') {
+          if (isWalk) {
+            n.rotation.x += 0.08 * Math.sin(t * 8.4);
+            n.rotation.y += 0.07 * Math.cos(t * 4.2);
+          } else if (isAtk) {
+            n.rotation.x += 0.15 * Math.sin(t * 6.2);
+          }
+        }
+      },
     }
   );
   const part = sculptor(kernel);
@@ -482,42 +518,40 @@ function buildStarfallPrismdrakeRig(assetId, options = {}) {
     }
   });
 
-  // 7. Colossal 4-segment foldable elder-drake wings:
-  //    wing_{L,R}_shoulder -> wing_{L,R}_inner -> wing_{L,R}_wrist -> wing_{L,R}_tip
+  // 7. Colossal 4-segment foldable elder-drake wings (canonical L = -X, R = +X)
   for (const side of [
-    { key: 'L', sx: 1 },
-    { key: 'R', sx: -1 },
+    { key: 'L', sx: -1 },
+    { key: 'R', sx: 1 },
   ]) {
     const { key, sx } = side;
     const pSh = [sx * 10, 30, 7];
     const pIn = [sx * 24, 34, 3];
     const pWr = [sx * 40, 36, 7];
     const pTp = [sx * 56, 33, 2];
+    const pEnd = [sx * 70, 29, -5];
 
     // Segment 1: wing_{L,R}_shoulder
     part(
       `wing_${key}_shoulder`,
       'torso',
       pSh,
-      [evenLo(Math.min(pSh[0], pIn[0]) - 4), 16, -12],
-      [Math.ceil(Math.max(pSh[0], pIn[0]) + 4), 44, 14],
+      [evenLo(Math.min(pSh[0], pIn[0]) - 5), 16, -20],
+      [Math.ceil(Math.max(pSh[0], pIn[0]) + 5), 44, 14],
       (draw) => {
-        fillCapsule(draw, pSh, pIn, 3.8, 3.2, PAL.scaleIndigo, 10);
-        for (let i = 0; i < 3; i++) {
-          const t = i / 2;
-          const bx = pSh[0] + (pIn[0] - pSh[0]) * t;
-          const by = pSh[1] + (pIn[1] - pSh[1]) * t;
-          const bz = pSh[2] + (pIn[2] - pSh[2]) * t;
-          paintCosmicMembrane(
-            draw,
-            [bx, by, bz],
-            [bx + sx * 1.8, by - 4.4, bz - 12.2],
-            2.7,
-            0.95,
-            (x, y, z, ft) => (ft > 0.7 ? PAL.prismCyan(x, y, z) : PAL.wingDeep(x, y, z)),
-            9
-          );
-        }
+        fillCapsule(draw, [pSh[0] - sx * 2, pSh[1], pSh[2]], pIn, 3.8, 3.2, PAL.scaleIndigo, 12);
+        paintCosmicWingSheet(
+          draw,
+          [pSh[0] - sx * 2, pSh[1], pSh[2]],
+          [pIn[0] + sx * 1, pIn[1], pIn[2]],
+          [pSh[0] - sx * 2, 25, -12],
+          [pIn[0] + sx * 1, 28, -16],
+          2.0,
+          3,
+          (x, y, z, v) =>
+            v < 0.2 ? PAL.scaleIndigo(x, y, z) : v > 0.78 ? PAL.prismCyan(x, y, z) : PAL.wingDeep(x, y, z),
+          2,
+          PAL.sparIndigo
+        );
       }
     );
 
@@ -526,101 +560,94 @@ function buildStarfallPrismdrakeRig(assetId, options = {}) {
       `wing_${key}_inner`,
       `wing_${key}_shoulder`,
       pIn,
-      [evenLo(Math.min(pIn[0], pWr[0]) - 4), 14, -18],
-      [Math.ceil(Math.max(pIn[0], pWr[0]) + 4), 46, 14],
+      [evenLo(Math.min(pIn[0], pWr[0]) - 5), 16, -24],
+      [Math.ceil(Math.max(pIn[0], pWr[0]) + 5), 46, 14],
       (draw) => {
-        fillCapsule(draw, pIn, pWr, 3.1, 2.6, PAL.sparIndigo, 10);
-        for (let i = 0; i < 5; i++) {
-          const t = i / 4;
-          const bx = pIn[0] + (pWr[0] - pIn[0]) * t;
-          const by = pIn[1] + (pWr[1] - pIn[1]) * t;
-          const bz = pIn[2] + (pWr[2] - pIn[2]) * t;
-          paintCosmicMembrane(
-            draw,
-            [bx, by, bz],
-            [bx + sx * 2.2, by - 5.2, bz - 15.6],
-            2.5,
-            0.95,
-            (x, y, z, ft) =>
-              ft > 0.78
+        fillCapsule(draw, [pIn[0] - sx * 2, pIn[1], pIn[2]], pWr, 3.1, 2.6, PAL.sparIndigo, 12);
+        paintCosmicWingSheet(
+          draw,
+          [pIn[0] - sx * 2, pIn[1], pIn[2]],
+          [pWr[0] + sx * 1, pWr[1], pWr[2]],
+          [pIn[0] - sx * 2, 28, -16],
+          [pWr[0] + sx * 1, 29, -20],
+          3.0,
+          2,
+          (x, y, z, v) =>
+            v > 0.84
+              ? PAL.prismIce(x, y, z)
+              : v > 0.64
                 ? PAL.prismCyan(x, y, z)
-                : ft > 0.42
+                : v > 0.34
                   ? PAL.wingRoyal(x, y, z)
                   : PAL.wingDeep(x, y, z),
-            10
-          );
-        }
+          3,
+          PAL.sparBright
+        );
       }
     );
 
-    // Segment 3: wing_{L,R}_wrist (carpal prism thumb claw + radiating cosmic finger spars)
+    // Segment 3: wing_{L,R}_wrist (carpal prism thumb claw + continuous cosmic membrane)
     part(
       `wing_${key}_wrist`,
       `wing_${key}_inner`,
       pWr,
-      [evenLo(Math.min(pWr[0], pTp[0]) - 4), 12, -20],
-      [Math.ceil(Math.max(pWr[0], pTp[0]) + 4), 46, 18],
+      [evenLo(Math.min(pWr[0], pTp[0]) - 5), 16, -26],
+      [Math.ceil(Math.max(pWr[0], pTp[0]) + 5), 46, 18],
       (draw) => {
-        fillCapsule(draw, pWr, pTp, 2.5, 1.9, PAL.sparBright, 10);
-        // Carpal prism thumb-claw spike
+        fillCapsule(draw, [pWr[0] - sx * 2, pWr[1], pWr[2]], pTp, 2.5, 1.9, PAL.sparBright, 12);
         paintPrismSpire(draw, [pWr[0], pWr[1] + 1.0, pWr[2] + 1.2], [pWr[0] + sx * 2.6, pWr[1] + 5.8, pWr[2] + 7.2], 1.5);
-        for (let i = 0; i < 4; i++) {
-          const t = i / 3;
-          const bx = pWr[0] + (pTp[0] - pWr[0]) * t;
-          const by = pWr[1] + (pTp[1] - pWr[1]) * t;
-          const bz = pWr[2] + (pTp[2] - pWr[2]) * t;
-          paintCosmicMembrane(
-            draw,
-            [bx, by, bz],
-            [bx + sx * 2.6, by - 5.6, bz - 16.8],
-            2.3,
-            0.9,
-            (x, y, z, ft) =>
-              ft > 0.72
+        paintCosmicWingSheet(
+          draw,
+          [pWr[0] - sx * 2, pWr[1], pWr[2]],
+          [pTp[0] + sx * 1, pTp[1], pTp[2]],
+          [pWr[0] - sx * 2, 29, -20],
+          [pTp[0] + sx * 1, 27, -20],
+          3.2,
+          2,
+          (x, y, z, v) =>
+            v > 0.82
+              ? PAL.prismMagenta(x, y, z)
+              : v > 0.56
                 ? PAL.prismCyan(x, y, z)
-                : ft > 0.35
+                : v > 0.28
                   ? PAL.wingRoyal(x, y, z)
                   : PAL.wingDeep(x, y, z),
-            10
-          );
-        }
+          3,
+          PAL.prismCyan
+        );
       }
     );
 
-    // Segment 4: wing_{L,R}_tip (sweeping crystal-tipped wing-finger fan)
-    const pEnd = [sx * 70, 29, -5];
+    // Segment 4: wing_{L,R}_tip (continuous sweeping crystal-tipped wing-finger fan)
     part(
       `wing_${key}_tip`,
       `wing_${key}_wrist`,
       pTp,
-      [evenLo(Math.min(pTp[0], pEnd[0]) - 4), 12, -22],
-      [Math.ceil(Math.max(pTp[0], pEnd[0]) + 4), 40, 10],
+      [evenLo(Math.min(pTp[0], pEnd[0]) - 5), 14, -24],
+      [Math.ceil(Math.max(pTp[0], pEnd[0]) + 5), 40, 10],
       (draw) => {
-        fillCapsule(draw, pTp, pEnd, 1.8, 0.9, PAL.prismCyan, 9);
-        for (let i = 0; i < 3; i++) {
-          const t = i / 2;
-          const bx = pTp[0] + (pEnd[0] - pTp[0]) * t;
-          const by = pTp[1] + (pEnd[1] - pTp[1]) * t;
-          const bz = pTp[2] + (pEnd[2] - pTp[2]) * t;
-          paintCosmicMembrane(
-            draw,
-            [bx, by, bz],
-            [bx + sx * 2.2, by - 4.4, bz - 13.5],
-            2.0,
-            0.85,
-            (x, y, z, ft) =>
-              ft > 0.65 ? PAL.prismMagenta(x, y, z) : PAL.prismCyan(x, y, z),
-            9
-          );
-        }
+        fillCapsule(draw, [pTp[0] - sx * 2, pTp[1], pTp[2]], pEnd, 1.9, 0.95, PAL.prismCyan, 12);
+        paintCosmicWingSheet(
+          draw,
+          [pTp[0] - sx * 2, pTp[1], pTp[2]],
+          pEnd,
+          [pTp[0] - sx * 2, 27, -20],
+          [pEnd[0] - sx * 2, 26, -12],
+          2.2,
+          2,
+          (x, y, z, v) =>
+            v > 0.68 ? PAL.prismMagenta(x, y, z) : v > 0.32 ? PAL.prismCyan(x, y, z) : PAL.wingRoyal(x, y, z),
+          3,
+          PAL.prismIce
+        );
       }
     );
   }
 
-  // 8. Muscular 3-segment digitigrade elder-drake hindlegs strictly flush at y = 0 (LOD0 & LOD1)
+  // 8. Muscular 3-segment digitigrade elder-drake hindlegs strictly flush at y = 0 (canonical L = -X, R = +X)
   for (const side of [
-    { key: 'L', sx: 1 },
-    { key: 'R', sx: -1 },
+    { key: 'L', sx: -1 },
+    { key: 'R', sx: 1 },
   ]) {
     const { key, sx } = side;
     const pHip = [sx * 9, 22, -6];

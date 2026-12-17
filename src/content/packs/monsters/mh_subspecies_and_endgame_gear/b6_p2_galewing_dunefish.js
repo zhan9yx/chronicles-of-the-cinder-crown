@@ -88,14 +88,14 @@ const DUNEFISH_JOINT_LIMITS = Object.freeze({
   tail_1: jointLimits('tail_1', false, { rx: [-0.32, 0.32], ry: [-0.5, 0.5], rz: [-0.18, 0.18], bend: 0.44 }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.36, 0.36], ry: [-0.58, 0.58], rz: [-0.2, 0.2], bend: 0.5 }),
   tail_3: jointLimits('tail_3', false, { rx: [-0.38, 0.38], ry: [-0.64, 0.64], rz: [-0.22, 0.22], bend: 0.54 }),
-  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.46, 0.46], ry: [-0.44, 0.44], rz: [-0.92, 0.92] }),
-  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.46, 0.46], ry: [-0.44, 0.44], rz: [-0.92, 0.92] }),
-  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.38, 0.38], ry: [-0.42, 0.42], rz: [-0.78, 0.78] }),
-  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.38, 0.38], ry: [-0.42, 0.42], rz: [-0.78, 0.78] }),
-  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.34, 0.34], ry: [-0.46, 0.46], rz: [-0.72, 0.72] }),
-  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.34, 0.34], ry: [-0.46, 0.46], rz: [-0.72, 0.72] }),
-  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.3, 0.3], ry: [-0.44, 0.44], rz: [-0.64, 0.64] }),
-  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.3, 0.3], ry: [-0.44, 0.44], rz: [-0.64, 0.64] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.32, 0.32], ry: [-0.36, 0.36], rz: [-0.36, 0.04] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.32, 0.32], ry: [-0.36, 0.36], rz: [-0.04, 0.36] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.26, 0.26], ry: [-0.34, 0.34], rz: [-0.24, 0.06] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.26, 0.26], ry: [-0.34, 0.34], rz: [-0.06, 0.24] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.24, 0.24], ry: [-0.36, 0.36], rz: [-0.2, 0.08] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.24, 0.24], ry: [-0.36, 0.36], rz: [-0.08, 0.2] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.2, 0.2], ry: [-0.34, 0.34], rz: [-0.18, 0.1] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.2, 0.2], ry: [-0.34, 0.34], rz: [-0.1, 0.18] }),
 });
 
 export const MOTION_FIT = Object.freeze({
@@ -218,17 +218,47 @@ function paintWingRibbon(draw, rootPt, tipPt, chord, thick, shadeFn, steps = 12)
     const cx = rootPt[0] + (tipPt[0] - rootPt[0]) * t;
     const cy = rootPt[1] + (tipPt[1] - rootPt[1]) * t;
     const cz = rootPt[2] + (tipPt[2] - rootPt[2]) * t;
-    const taper = 1 - t * 0.45;
+    const taper = 1 - t * 0.38;
     fillEllipsoid(
       draw,
       cx,
       cy,
       cz,
-      Math.max(1.0, chord * 0.65 * taper),
-      Math.max(0.85, thick * (1 - t * 0.2)),
-      Math.max(1.0, chord * taper),
+      Math.max(1.2, chord * 0.72 * taper),
+      Math.max(1.25, thick * (1 - t * 0.15)),
+      Math.max(1.2, chord * taper),
       (x, y, z) => evalColor(shadeFn, x, y, z, t)
     );
+  }
+}
+
+function paintRayWingDeck(draw, leadA, leadB, trailA, trailB, thick, shadeFn, ventPts = []) {
+  const stepsU = Math.max(12, Math.ceil(Math.hypot(leadB[0] - leadA[0], leadB[1] - leadA[1], leadB[2] - leadA[2]) * 1.5));
+  for (let iu = 0; iu <= stepsU; iu++) {
+    const u = iu / stepsU;
+    const lx = leadA[0] + (leadB[0] - leadA[0]) * u;
+    const ly = leadA[1] + (leadB[1] - leadA[1]) * u;
+    const lz = leadA[2] + (leadB[2] - leadA[2]) * u;
+    const tx = trailA[0] + (trailB[0] - trailA[0]) * u;
+    const ty = trailA[1] + (trailB[1] - trailA[1]) * u;
+    const tz = trailA[2] + (trailB[2] - trailA[2]) * u;
+    const stepsV = Math.max(8, Math.ceil(Math.hypot(tx - lx, ty - ly, tz - lz) * 1.5));
+    for (let iv = 0; iv <= stepsV; iv++) {
+      const v = iv / stepsV;
+      const camber = Math.sin(v * Math.PI) * 1.2;
+      const x = Math.round(lx + (tx - lx) * v);
+      const y = Math.round(ly + (ty - ly) * v + camber);
+      const z = Math.round(lz + (tz - lz) * v);
+      const col = evalColor(shadeFn, x, y, z, v);
+      const under = PAL.bellySand(x, y, z);
+      const layers = v < 0.35 ? Math.max(3, thick) : thick;
+      for (let dy = 0; dy < layers; dy++) {
+        draw.point(x, y - dy, z, dy === layers - 1 ? under : col);
+      }
+    }
+  }
+  for (const [vx, vy, vz, rx, rz] of ventPts) {
+    fillEllipsoid(draw, vx, vy, vz, rx, 1.35, rz, PAL.aeroGlow);
   }
 }
 
@@ -309,6 +339,18 @@ function buildGalewingDunefishRig(assetId, options = {}) {
       motionProfile,
       availableActions,
       lodStep: 2,
+      solve(n, t, clip) {
+        const isGlide = clip === 'walk' || clip === 'run';
+        const isAtk = clip === 'attack' || clip === 'attack_bite' || clip === 'roar';
+        if (n.name.startsWith('tail_')) {
+          const idx = Number(n.name.slice(5)) || 0;
+          const amp = isGlide ? 0.24 : isAtk ? 0.28 : 0.08;
+          n.rotation.y += amp * Math.sin(t * 7.8 - idx * 0.65);
+          n.rotation.x += (isGlide ? 0.08 : 0.04) * Math.cos(t * 7.8 - idx * 0.5);
+        } else if (n.name === 'head' && isGlide) {
+          n.rotation.y += 0.1 * Math.sin(t * 7.8 + 0.6);
+        }
+      },
     }
   );
   const part = sculptor(kernel);
@@ -391,8 +433,8 @@ function buildGalewingDunefishRig(assetId, options = {}) {
           t > 0.68 ? PAL.duneBright(x, y, z) : t < 0.25 ? PAL.duneAmber(x, y, z) : PAL.duneGold(x, y, z),
         10
       );
-      // Glowing turquoise inner scoop edge
-      fillCapsule(draw, [sx * 5.2, 9.0, 31.0], [sx * 7.8, 10.4, 40.5], 0.9, 0.65, PAL.aeroGlow, 8);
+      // Glowing turquoise inner scoop edge (thickened so LOD1 stays connected)
+      fillCapsule(draw, [sx * 5.2, 9.0, 29.0], [sx * 7.8, 10.4, 40.5], 1.25, 0.95, PAL.aeroGlow, 10);
 
       // Wide-set sky-cyan ray eyes on outer brow ridge
       draw.point(sx * 8.4, 11.2, 27.0, PAL.eyeSky);
@@ -413,128 +455,109 @@ function buildGalewingDunefishRig(assetId, options = {}) {
     fillCapsule(draw, [0, 4.8, 21.5], [0, 5.4, 31.8], 4.2, 2.2, PAL.bellyCream, 10);
   });
 
-  // 6. Mandatory 4-segment foldable diamond manta-ray pectoral wings (wing_{L,R}_{shoulder,inner,wrist,tip})
+  // 6. Mandatory 4-segment foldable diamond manta-ray pectoral wings (canonical L = -X, R = +X)
   for (const side of [
-    { key: 'L', sx: 1 },
-    { key: 'R', sx: -1 },
+    { key: 'L', sx: -1 },
+    { key: 'R', sx: 1 },
   ]) {
     const { key, sx } = side;
-    const pSh = [sx * 11, 9, 10];
-    const pIn = [sx * 24, 11, 6];
-    const pWr = [sx * 38, 13, 1];
-    const pTp = [sx * 52, 15, -5];
+    const pSh = [sx * 11, 11, 10];
+    const pIn = [sx * 24, 13, 6];
+    const pWr = [sx * 38, 15, 1];
+    const pTp = [sx * 52, 17, -5];
+    const pEnd = [sx * 64, 19, -10];
 
-    // Segment 1: wing_{L,R}_shoulder (broad inner pectoral disc + glowing wind-sac vents)
+    // Segment 1: wing_{L,R}_shoulder (solid continuous inner pectoral disc + embedded wind-sac vents)
     part(
       `wing_${key}_shoulder`,
       'torso',
       pSh,
-      [evenLo(Math.min(pSh[0], pIn[0]) - 4), 4, -14],
-      [Math.ceil(Math.max(pSh[0], pIn[0]) + 4), 18, 22],
+      [evenLo(Math.min(pSh[0], pIn[0]) - 5), 4, -14],
+      [Math.ceil(Math.max(pSh[0], pIn[0]) + 5), 20, 22],
       (draw) => {
-        fillCapsule(draw, pSh, pIn, 3.2, 2.6, PAL.duneBronze, 10);
-        for (let i = 0; i < 4; i++) {
-          const t = i / 3;
-          const bx = pSh[0] + (pIn[0] - pSh[0]) * t;
-          const by = pSh[1] + (pIn[1] - pSh[1]) * t;
-          const bz = pSh[2] + (pIn[2] - pSh[2]) * t;
-          paintWingRibbon(
-            draw,
-            [bx, by, bz + 5.0],
-            [bx + sx * 1.5, by - 1.2, bz - 15.0],
-            3.2,
-            1.15,
-            (x, y, z, ft) =>
-              ft > 0.78 ? PAL.aeroTeal(x, y, z) : ft < 0.25 ? PAL.duneBronze(x, y, z) : PAL.duneGold(x, y, z),
-            12
-          );
-        }
-        // Glowing turquoise wind-sac levitation air-vents
-        for (const vz of [6, 0, -6]) {
-          fillEllipsoid(draw, pSh[0] + sx * 6.5, 11.4, vz, 2.2, 1.0, 1.2, PAL.aeroGlow);
-        }
+        fillCapsule(draw, [pSh[0] - sx * 2, pSh[1], pSh[2] + 2], [pIn[0] + sx * 1, pIn[1], pIn[2] + 1], 3.2, 2.7, PAL.duneBronze, 12);
+        paintRayWingDeck(
+          draw,
+          [pSh[0] - sx * 2, pSh[1], pSh[2] + 4],
+          [pIn[0] + sx * 1, pIn[1], pIn[2] + 3],
+          [pSh[0] - sx * 2, pSh[1] - 1, -8],
+          [pIn[0] + sx * 1, pIn[1] - 1, -10],
+          3,
+          (x, y, z, v) =>
+            v > 0.78 ? PAL.aeroTeal(x, y, z) : v < 0.25 ? PAL.duneBronze(x, y, z) : PAL.duneGold(x, y, z),
+          [
+            [pSh[0] + sx * 6.5, pSh[1] + 1.2, 4, 2.2, 1.3],
+            [pSh[0] + sx * 6.5, pSh[1] + 1.4, -2, 2.2, 1.3],
+          ]
+        );
       }
     );
 
-    // Segment 2: wing_{L,R}_inner (mid-wing storm-striped deck + aero-sac vents)
+    // Segment 2: wing_{L,R}_inner (continuous mid-wing storm-striped deck + embedded aero-sac vents)
     part(
       `wing_${key}_inner`,
       `wing_${key}_shoulder`,
       pIn,
-      [evenLo(Math.min(pIn[0], pWr[0]) - 4), 4, -16],
-      [Math.ceil(Math.max(pIn[0], pWr[0]) + 4), 20, 18],
+      [evenLo(Math.min(pIn[0], pWr[0]) - 5), 6, -16],
+      [Math.ceil(Math.max(pIn[0], pWr[0]) + 5), 22, 18],
       (draw) => {
-        fillCapsule(draw, pIn, pWr, 2.5, 2.0, PAL.duneOchre, 10);
-        for (let i = 0; i < 4; i++) {
-          const t = i / 3;
-          const bx = pIn[0] + (pWr[0] - pIn[0]) * t;
-          const by = pIn[1] + (pWr[1] - pIn[1]) * t;
-          const bz = pIn[2] + (pWr[2] - pIn[2]) * t;
-          paintWingRibbon(
-            draw,
-            [bx, by, bz + 4.0],
-            [bx + sx * 1.6, by - 0.8, bz - 14.0],
-            2.9,
-            1.05,
-            (x, y, z, ft) =>
-              ft > 0.76 ? PAL.aeroGlow(x, y, z) : ft % 0.35 < 0.14 ? PAL.duneAmber(x, y, z) : PAL.duneGold(x, y, z),
-            11
-          );
-        }
-        // Glowing wind-sac air-vents arrayed along mid-wing
-        for (const vz of [3, -2, -7]) {
-          fillEllipsoid(draw, pIn[0] + sx * 7.0, 13.4, vz, 2.0, 0.95, 1.1, PAL.aeroGlow);
-        }
+        fillCapsule(draw, [pIn[0] - sx * 2, pIn[1], pIn[2] + 1], [pWr[0] + sx * 1, pWr[1], pWr[2]], 2.6, 2.2, PAL.duneOchre, 12);
+        paintRayWingDeck(
+          draw,
+          [pIn[0] - sx * 2, pIn[1], pIn[2] + 3],
+          [pWr[0] + sx * 1, pWr[1], pWr[2] + 2],
+          [pIn[0] - sx * 2, pIn[1] - 1, -10],
+          [pWr[0] + sx * 1, pWr[1] - 1, -12],
+          3,
+          (x, y, z, v) =>
+            v > 0.76 ? PAL.aeroGlow(x, y, z) : v % 0.35 < 0.14 ? PAL.duneAmber(x, y, z) : PAL.duneGold(x, y, z),
+          [
+            [pIn[0] + sx * 7.0, pIn[1] + 1.4, 1, 2.0, 1.2],
+            [pIn[0] + sx * 7.0, pIn[1] + 1.5, -5, 2.0, 1.2],
+          ]
+        );
       }
     );
 
-    // Segment 3: wing_{L,R}_wrist (outer swept diamond wing + turquoise trailing vent rim)
+    // Segment 3: wing_{L,R}_wrist (continuous outer swept diamond wing + solid turquoise trailing rim)
     part(
       `wing_${key}_wrist`,
       `wing_${key}_inner`,
       pWr,
-      [evenLo(Math.min(pWr[0], pTp[0]) - 4), 6, -18],
-      [Math.ceil(Math.max(pWr[0], pTp[0]) + 4), 22, 12],
+      [evenLo(Math.min(pWr[0], pTp[0]) - 5), 8, -18],
+      [Math.ceil(Math.max(pWr[0], pTp[0]) + 5), 24, 12],
       (draw) => {
-        fillCapsule(draw, pWr, pTp, 2.0, 1.5, PAL.duneAmber, 10);
-        for (let i = 0; i < 4; i++) {
-          const t = i / 3;
-          const bx = pWr[0] + (pTp[0] - pWr[0]) * t;
-          const by = pWr[1] + (pTp[1] - pWr[1]) * t;
-          const bz = pWr[2] + (pTp[2] - pWr[2]) * t;
-          paintWingRibbon(
-            draw,
-            [bx, by, bz + 2.6],
-            [bx + sx * 1.8, by - 0.5, bz - 11.2],
-            2.4,
-            0.95,
-            (x, y, z, ft) => (ft > 0.68 ? PAL.aeroTeal(x, y, z) : PAL.duneGold(x, y, z)),
-            10
-          );
-        }
-        fillEllipsoid(draw, pWr[0] + sx * 7.0, 15.2, -3.5, 1.8, 0.9, 1.0, PAL.aeroMist);
+        fillCapsule(draw, [pWr[0] - sx * 2, pWr[1], pWr[2]], [pTp[0] + sx * 1, pTp[1], pTp[2]], 2.2, 1.8, PAL.duneAmber, 12);
+        paintRayWingDeck(
+          draw,
+          [pWr[0] - sx * 2, pWr[1], pWr[2] + 2],
+          [pTp[0] + sx * 1, pTp[1], pTp[2] + 1],
+          [pWr[0] - sx * 2, pWr[1] - 1, -12],
+          [pTp[0] + sx * 1, pTp[1] - 1, -14],
+          3,
+          (x, y, z, v) => (v > 0.68 ? PAL.aeroTeal(x, y, z) : PAL.duneGold(x, y, z)),
+          [[pWr[0] + sx * 7.0, pWr[1] + 1.4, -4, 1.9, 1.2]]
+        );
       }
     );
 
-    // Segment 4: wing_{L,R}_tip (swept turquoise-rimmed gliding wingtip)
-    const tipMinX = evenLo(Math.min(pTp[0] - 4, pTp[0] + sx * 16));
-    const tipMaxX = Math.ceil(Math.max(pTp[0] + 4, pTp[0] + sx * 16));
+    // Segment 4: wing_{L,R}_tip (solid continuous gliding wingtip, LOD1-safe with zero floating speckles)
     part(
       `wing_${key}_tip`,
       `wing_${key}_wrist`,
       pTp,
-      [tipMinX, 8, -18],
-      [tipMaxX, 24, 6],
+      [evenLo(Math.min(pTp[0], pEnd[0]) - 5), 10, -20],
+      [Math.ceil(Math.max(pTp[0], pEnd[0]) + 5), 26, 6],
       (draw) => {
-        paintWingRibbon(
+        fillCapsule(draw, [pTp[0] - sx * 2, pTp[1], pTp[2]], pEnd, 2.0, 1.4, PAL.aeroTeal, 12);
+        paintRayWingDeck(
           draw,
-          pTp,
-          [pTp[0] + sx * 14.0, pTp[1] + 2.8, pTp[2] - 7.5],
-          3.4,
-          0.95,
-          (x, y, z, t) =>
-            t > 0.55 ? PAL.aeroGlow(x, y, z) : t > 0.25 ? PAL.aeroTeal(x, y, z) : PAL.duneGold(x, y, z),
-          12
+          [pTp[0] - sx * 2, pTp[1], pTp[2] + 1],
+          pEnd,
+          [pTp[0] - sx * 2, pTp[1] - 1, -14],
+          [pEnd[0] - sx * 2, pEnd[1] - 1, -15],
+          2,
+          (x, y, z, v) => (v > 0.5 ? PAL.aeroGlow(x, y, z) : v > 0.2 ? PAL.aeroTeal(x, y, z) : PAL.duneGold(x, y, z))
         );
       }
     );

@@ -38,6 +38,30 @@ export const PACK_ID = 'pack_c7_seasonal_crops_orchards_fish';
 const VOXEL_SIZE_M = 0.0056; // 5.6mm per voxel (~0.45m long nimble silver riffle minnow)
 
 const evenLo = (v) => Math.floor(v / 2) * 2;
+const cAt = (c, x, y, z) => (typeof c === 'function' ? c(x, y, z) : c);
+
+function wrapPart(rawPart) {
+  return (name, parent, pivot, lo, hi, draw) =>
+    rawPart(name, parent, pivot, lo, hi, ({ point, loft, rod }) => {
+      const safePoint = (x, y, z, col) => {
+        if (col != null) point(x, y, z, cAt(col, x, y, z));
+      };
+      const safeRod = (nodes, col) =>
+        rod(nodes, (x, y, z) => {
+          const wx = x + lo[0];
+          const wy = y + lo[1];
+          const wz = z + lo[2];
+          const res = typeof col === 'function' ? col(wx, wy, wz) : col;
+          return cAt(res, wx, wy, wz);
+        });
+      const safeLoft = (profile, start, end, shade) =>
+        loft(profile, start, end, (x, y, z, v, u, depth) => {
+          const res = typeof shade === 'function' ? shade(x, y, z, v, u, depth) : shade;
+          return res == null ? null : cAt(res, x, y, z);
+        });
+      draw({ point: safePoint, loft: safeLoft, rod: safeRod });
+    });
+}
 
 /* ============================================================================
  * 1. Mirror-Silver Minnow Palette (Blue-Grey Back, Silver Scales, Aqua Lateral)
@@ -58,10 +82,10 @@ const PAL = Object.freeze({
   eyeDark: 0x0d1014,
   eyeSilverRing: 0xeaf1f8,
   eyeGlint: 0xffffff,
-  throat: 0x52252c,
-  gum: 0xa15862,
-  palate: 0xb86c76,
-  tongue: 0xd1828c,
+  throat: 0x3b4856,
+  gum: 0x8ea0b2,
+  palate: 0x738496,
+  tongue: 0xa6b4c2,
 });
 
 /* ============================================================================
@@ -250,7 +274,7 @@ const CREATURE_META = Object.freeze({
  * ========================================================================== */
 
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 12, 20];
+  const jawHinge = [0, 12, 27];
   const mouth = oralSculpt(MINNOW_SECTIONS, {
     hinge: jawHinge,
     lip: () => 13,
@@ -273,8 +297,8 @@ export function buildVisual(ctx = {}) {
       const isDart = clip === 'run' || clip === 'attack' || clip === 'attack_bite' || clip === 'attack_tail_sweep';
       const isDive = clip === 'dive';
       const isSurface = clip === 'surface';
-      const freq = isDart ? 11.5 : clip === 'swim' ? 7.2 : 3.8;
-      const amp = isDart ? 1.45 : clip === 'swim' ? 1.0 : 0.42;
+      const freq = isDart ? 11.5 : clip === 'swim' || clip === 'walk' ? 7.2 : 3.8;
+      const amp = isDart ? 1.45 : clip === 'swim' || clip === 'walk' ? 1.0 : 0.42;
 
       // Crisp high-frequency schooling minnow tail flutter
       const waveMap = {
@@ -308,7 +332,7 @@ export function buildVisual(ctx = {}) {
     },
   });
 
-  const part = sculptor(rigHandle);
+  const part = wrapPart(sculptor(rigHandle));
 
   // --------------------------------------------------------------------------
   // 1. MULTI-SEGMENT CONTINUOUS FLEXIBLE SPINE (`spine_0..3 -> tail_0..1`)
@@ -407,10 +431,6 @@ export function buildVisual(ctx = {}) {
     [9, 24, 40],
     ({ point, loft }) => {
       headPlug.draw(loft, PAL.silverMirror);
-      // Solid cranial throat housing behind jaw hinge (zero throat leaks)
-      fillEllipsoid(point, 0, 13, 19.5, 8.6, 9.8, 7.0, (x, y, z) =>
-        z <= jawHinge[2] ? PAL.throat : null
-      );
 
       loft(MINNOW_SECTIONS, 18, 38, (x, y, z, v, u, depth) => {
         if (z >= jawHinge[2] && z <= 37) {
@@ -419,14 +439,39 @@ export function buildVisual(ctx = {}) {
         return shadeMinnowHead(x, y, z);
       });
 
-      mouth.dentition({ point }, true);
+      // Internal recessed throat wall strictly inside the slender cranial profile (zero protruding collar)
+      for (let z = 25; z <= 31; z++) {
+        const [cy, rx, ry] = MINNOW_SECTIONS(z);
+        const ix = Math.max(0.8, rx - 2.0);
+        const iy = Math.max(0.8, ry - 2.0);
+        for (let y = Math.ceil(cy - iy); y <= Math.floor(cy + iy); y++) {
+          for (let x = -Math.floor(ix); x <= Math.floor(ix); x++) {
+            point(x, y, z, PAL.throat);
+          }
+        }
+      }
+
+      // Flush curved silver-slate gill operculum line along the cheek
+      for (const s of [-1, 1]) {
+        for (let y = 10; y <= 16; y++) {
+          const gz = y <= 11 || y >= 15 ? 20 : 21;
+          const [cy, rx, ry] = MINNOW_SECTIONS(gz);
+          const span = Math.sqrt(Math.max(0, 1 - ((y - cy) / ry) ** 2));
+          const gx = Math.max(2, Math.floor(rx * span));
+          point(s * gx, y, gz, PAL.backSlate);
+          if (gx > 2) point(s * (gx - 1), y, gz + 1, PAL.gillSilver);
+        }
+      }
 
       // Large round expressive black minnow eyes ringed in mirror silver
       for (const s of [-1, 1]) {
+        point(s * 4, 14, 25, PAL.eyeDark);
         point(s * 4, 15, 25, PAL.eyeDark);
-        point(s * 4, 16, 25, PAL.eyeGlint);
         point(s * 4, 15, 26, PAL.eyeDark);
-        point(s * 4, 14, 25, PAL.eyeSilverRing);
+        point(s * 4, 16, 25, PAL.eyeGlint);
+        point(s * 5, 14, 25, PAL.eyeDark);
+        point(s * 5, 15, 25, PAL.eyeGlint);
+        point(s * 4, 13, 25, PAL.eyeSilverRing);
         point(s * 4, 16, 26, PAL.eyeSilverRing);
       }
     }
@@ -439,14 +484,29 @@ export function buildVisual(ctx = {}) {
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-7), evenLo(4), evenLo(15)],
-    [7, 17, 39],
-    ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
+    [evenLo(-6), evenLo(6), evenLo(24)],
+    [6, 15, 39],
+    ({ loft, rod }) => {
+      // Compact internal hinge inside snout so nothing bulges past the cheeks
+      rod(
+        [
+          [-1.5, 11.6, 27.2, 1.2],
+          [1.5, 11.6, 27.2, 1.2],
+        ],
+        PAL.underCore
+      );
       loft(MINNOW_SECTIONS, jawHinge[2], 37, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
-      mouth.dentition({ point }, false);
+      // Sleek pearl-white lower chin reinforcement so LOD1 jaw stays crisp and non-empty
+      rod(
+        [
+          [0, 10.6, 28.0, 2.0],
+          [0, 11.2, 32.5, 1.5],
+          [0, 11.8, 36.2, 1.0],
+        ],
+        PAL.bellyPearl
+      );
     }
   );
 

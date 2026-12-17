@@ -41,6 +41,18 @@ const VOXEL_SIZE_M = 0.032; // 3.2cm per voxel (~4.3m wingspan, ~3.6m coiled len
 
 const evenLo = (v) => Math.floor(v / 2) * 2;
 
+function wrapPart(rawPart) {
+  return (name, parent, pivot, lo, hi, draw) =>
+    rawPart(name, parent, pivot, lo, hi, ({ point, loft, rod }) => {
+      const safeRod = (nodes, col) =>
+        rod(
+          nodes,
+          typeof col === 'function' ? (x, y, z) => col(x + lo[0], y + lo[1], z + lo[2]) : col
+        );
+      draw({ point, loft, rod: safeRod });
+    });
+}
+
 function hash3(x, y, z) {
   let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 2147483647);
   n = (n ^ (n >>> 13)) * 1274126177;
@@ -295,7 +307,7 @@ export function buildVisual(ctx = {}) {
     },
   });
 
-  const part = sculptor(rigHandle);
+  const part = wrapPart(sculptor(rigHandle));
 
   // --------------------------------------------------------------------------
   // 1. MULTI-SEGMENT FLEXIBLE SERPENTINE SPINE (7 continuous axial segments)
@@ -426,10 +438,17 @@ export function buildVisual(ctx = {}) {
     [13, 52, 47],
     ({ loft, point, rod }) => {
       headPlug.draw(loft, PAL.underCore);
-      // Generous solid cranial throat housing behind jaw hinge (zero throat leaks/tears)
-      fillEllipsoid(point, 0, 32.5, 25.0, 9.2, 8.8, 7.6, (x, y, z) =>
-        z <= jawHinge[2] ? PAL.throat : null
-      );
+      // Recessed cranial throat seal strictly inside the serpent skull profile
+      for (let z = 24; z <= jawHinge[2]; z++) {
+        const [cy, rx, ry] = SERPENT_SECTIONS(z);
+        const ix = Math.max(1, rx - 1.8);
+        const iy = Math.max(1, ry - 1.8);
+        for (let y = Math.ceil(cy - iy); y <= Math.floor(cy + iy); y++) {
+          for (let x = -Math.floor(ix); x <= Math.floor(ix); x++) {
+            point(x, y, z, PAL.throat);
+          }
+        }
+      }
 
       loft(SERPENT_SECTIONS, 26, 44, (x, y, z, v, u, depth) =>
         mouth.upper(x, y, z, v, u, depth)
@@ -488,7 +507,41 @@ export function buildVisual(ctx = {}) {
   // --------------------------------------------------------------------------
   // 4. MANDATORY 4-SEGMENT ARTICULATED VIOLET-EMERALD PLUMED WINGS:
   //    wing_{L,R}_shoulder -> wing_{L,R}_inner -> wing_{L,R}_wrist -> wing_{L,R}_tip
+  //    Broad, cambered, 3-voxel-thick layered plumed wings with raised feather shafts.
   // --------------------------------------------------------------------------
+  const drawPlumedWing = (point, xStart, xEnd, yStart, yEnd, zLeadStart, zLeadEnd, zTrailStart, zTrailEnd, serrate, thick) => {
+    const xLo = Math.min(xStart, xEnd);
+    const xHi = Math.max(xStart, xEnd);
+    const spanX = Math.max(1, xHi - xLo);
+    for (let x = xLo; x <= xHi; x++) {
+      const t = Math.abs(x - xStart) / spanX;
+      const yLead = yStart + (yEnd - yStart) * t;
+      const zLead = Math.round(zLeadStart + (zLeadEnd - zLeadStart) * t);
+      const isShaft = Math.abs(x) % 3 === 0;
+      const notch = serrate && isShaft ? -2 : 0;
+      const zTrail = Math.round(zTrailStart + (zTrailEnd - zTrailStart) * t) + notch;
+      const chord = Math.max(2, zLead - zTrail);
+      for (let z = zTrail; z <= zLead; z++) {
+        const cf = (zLead - z) / chord;
+        const arch = Math.sin(cf * Math.PI) * 1.9 - cf * 2.4;
+        const stepTier = cf < 0.34 ? 1 : 0;
+        const yTop = Math.round(yLead + arch) + stepTier + (isShaft && cf > 0.2 ? 1 : 0);
+        let col = PAL.violetMid;
+        if (cf < 0.18) col = PAL.emeraldDeep;
+        else if (cf < 0.34) col = isShaft ? PAL.emeraldRim : PAL.emeraldBright;
+        else if (cf < 0.56) col = isShaft ? PAL.violetGlow : PAL.violetDeep;
+        else if (cf < 0.78) col = isShaft ? PAL.violetGlow : PAL.violetBright;
+        else if (cf < 0.9) col = PAL.emeraldRim;
+        else col = PAL.venomLime;
+        const under = cf > 0.8 ? PAL.emeraldBright : isShaft ? PAL.violetMid : PAL.violetDeep;
+        const layers = cf < 0.36 || isShaft ? thick : Math.max(2, thick - 1);
+        for (let dy = 0; dy < layers; dy++) {
+          point(x, yTop - dy, z, dy === layers - 1 ? under : col);
+        }
+      }
+    }
+  };
+
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const x0 = s * 8;
@@ -502,24 +555,17 @@ export function buildVisual(ctx = {}) {
       `wing_${side}_shoulder`,
       'torso',
       [x0, 22, 12],
-      [evenLo(Math.min(x0, x1) - 4), evenLo(16), evenLo(-2)],
-      [Math.max(x0, x1) + 4, 28, 19],
+      [evenLo(Math.min(x0, x1) - 4), evenLo(14), evenLo(-12)],
+      [Math.max(x0, x1) + 4, 30, 19],
       ({ point, rod }) => {
         rod(
           [
-            [x0, 22, 12, 3.6],
-            [x1, 24, 10, 3.1],
+            [x0 - s * 2, 22, 12, 3.8],
+            [x1 + s * 1, 24, 10, 3.2],
           ],
           (x, y) => (y >= 24 ? PAL.emeraldBright : PAL.emeraldDeep)
         );
-        for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) {
-          for (let z = 1; z <= 14; z++) {
-            const col = z <= 3 ? PAL.emeraldRim : z >= 10 ? PAL.emeraldDeep : PAL.violetDeep;
-            point(x, 22, z, PAL.violetDeep);
-            point(x, 23, z, col);
-            point(x, 24, z, z >= 11 ? PAL.emeraldBright : col);
-          }
-        }
+        drawPlumedWing(point, x0 - s * 2, x1 + s * 1, 22, 24, 14, 12, -5, -9, false, 3);
       }
     );
 
@@ -528,27 +574,17 @@ export function buildVisual(ctx = {}) {
       `wing_${side}_inner`,
       `wing_${side}_shoulder`,
       [x1, 24, 10],
-      [evenLo(Math.min(x1, x2) - 4), evenLo(18), evenLo(-9)],
-      [Math.max(x1, x2) + 4, 29, 17],
+      [evenLo(Math.min(x1, x2) - 4), evenLo(16), evenLo(-22)],
+      [Math.max(x1, x2) + 4, 32, 17],
       ({ point, rod }) => {
         rod(
           [
-            [x1, 24, 10, 3.0],
-            [x2, 26, 9, 2.5],
+            [x1 - s * 2, 24, 10, 3.1],
+            [x2 + s * 1, 26, 9, 2.6],
           ],
           PAL.emeraldBright
         );
-        for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
-          for (let z = -6; z <= 13; z++) {
-            let col = PAL.violetMid;
-            if (z <= -4) col = PAL.emeraldRim;
-            else if (z <= 0) col = PAL.violetBright;
-            else if (z <= 4) col = PAL.violetMid;
-            else if (z >= 9) col = PAL.emeraldDeep;
-            point(x, 24, z, PAL.violetDeep);
-            point(x, 25, z, col);
-          }
-        }
+        drawPlumedWing(point, x1 - s * 2, x2 + s * 1, 24, 26, 12, 11, -9, -17, true, 3);
       }
     );
 
@@ -557,33 +593,17 @@ export function buildVisual(ctx = {}) {
       `wing_${side}_wrist`,
       `wing_${side}_inner`,
       [x2, 26, 9],
-      [evenLo(Math.min(x2, x3) - 4), evenLo(20), evenLo(-11)],
-      [Math.max(x2, x3) + 4, 30, 15],
+      [evenLo(Math.min(x2, x3) - 4), evenLo(18), evenLo(-24)],
+      [Math.max(x2, x3) + 4, 33, 15],
       ({ point, rod }) => {
         rod(
           [
-            [x2, 26, 9, 2.4],
-            [x3, 27, 6, 1.9],
+            [x2 - s * 2, 26, 9, 2.5],
+            [x3 + s * 1, 27, 6, 2.0],
           ],
           PAL.emeraldBright
         );
-        for (let x = Math.min(x2, x3); x <= Math.max(x2, x3); x++) {
-          const t = Math.abs(x - x2) / Math.max(1, Math.abs(x3 - x2));
-          const serration = Math.abs(x) % 3 === 0 ? -2 : 0;
-          const zMin = Math.round(-7 + t * 3) + serration;
-          for (let z = zMin; z <= 11; z++) {
-            const col =
-              z <= zMin + 2
-                ? PAL.venomLime
-                : z <= 1
-                  ? PAL.emeraldRim
-                  : z <= 5
-                    ? PAL.violetBright
-                    : PAL.violetMid;
-            point(x, 25, z, PAL.violetDeep);
-            point(x, 26, z, col);
-          }
-        }
+        drawPlumedWing(point, x2 - s * 2, x3 + s * 1, 26, 27, 11, 8, -17, -15, true, 3);
       }
     );
 
@@ -592,26 +612,17 @@ export function buildVisual(ctx = {}) {
       `wing_${side}_tip`,
       `wing_${side}_wrist`,
       [x3, 27, 6],
-      [evenLo(Math.min(x3, x4) - 3), evenLo(21), evenLo(-7)],
-      [Math.max(x3, x4) + 3, 30, 12],
+      [evenLo(Math.min(x3, x4) - 4), evenLo(19), evenLo(-20)],
+      [Math.max(x3, x4) + 4, 34, 12],
       ({ point, rod }) => {
         rod(
           [
-            [x3, 27, 6, 1.8],
-            [x4, 28, 2, 1.0],
+            [x3 - s * 2, 27, 6, 1.9],
+            [x4, 28, 2, 1.1],
           ],
           PAL.emeraldRim
         );
-        for (let x = Math.min(x3, x4); x <= Math.max(x3, x4); x++) {
-          const t = Math.abs(x - x3) / Math.max(1, Math.abs(x4 - x3));
-          const zMin = Math.round(-4 + t * 5);
-          const zMax = Math.round(9 - t * 5);
-          for (let z = zMin; z <= zMax; z++) {
-            const col = z <= zMin + 2 || t > 0.72 ? PAL.venomLime : PAL.violetGlow;
-            point(x, 26, z, PAL.emeraldRim);
-            point(x, 27, z, col);
-          }
-        }
+        drawPlumedWing(point, x3 - s * 2, x4, 27, 28, 8, 3, -15, -6, true, 2);
       }
     );
   }

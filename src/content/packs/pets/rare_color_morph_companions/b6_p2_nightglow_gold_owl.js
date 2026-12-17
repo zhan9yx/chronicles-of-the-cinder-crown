@@ -44,6 +44,18 @@ const VOXEL_SIZE_M = 0.012; // 1.2cm per voxel (~0.72m tall, ~1.35m wingspan sta
 
 const evenLo = (v) => Math.floor(v / 2) * 2;
 
+function wrapPart(rawPart) {
+  return (name, parent, pivot, lo, hi, draw) =>
+    rawPart(name, parent, pivot, lo, hi, ({ point, loft, rod }) => {
+      const safeRod = (nodes, col) =>
+        rod(
+          nodes,
+          typeof col === 'function' ? (x, y, z) => col(x + lo[0], y + lo[1], z + lo[2]) : col
+        );
+      draw({ point, loft, rod: safeRod });
+    });
+}
+
 function hash3(x, y, z) {
   let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 2147483647);
   n = (n ^ (n >>> 13)) * 1274126177;
@@ -67,6 +79,8 @@ const PAL = Object.freeze({
   faceDiscCream: 0xfffbeb,
   underCore: 0x261a0e,
   beakDark: 0x1e293b,
+  beakTip: 0x0f172a,
+  beakCere: 0x475569,
   talonSlate: 0x334155,
   eyeSapphire: 0x0284c7,
   eyePupil: 0x0f172a,
@@ -75,10 +89,10 @@ const PAL = Object.freeze({
   silverEngrave: 0x94a3b8,
   scrollStrap: 0x78350f,
   parchmentScroll: 0xfef3c7,
-  throat: 0x3f1d28,
-  palate: 0x7d3b4d,
-  gum: 0x9e4c60,
-  tongue: 0xc2687e,
+  throat: 0x1e293b,
+  palate: 0x0f172a,
+  gum: 0x334155,
+  tongue: 0x475569,
 });
 
 /* ============================================================================
@@ -88,7 +102,7 @@ const PAL = Object.freeze({
 export const OWL_MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'perch',
-  strideHz: 1.72,
+  strideHz: 1.36,
   sway: 0.045,
   lateral: 0.028,
   counter: 0.048,
@@ -130,8 +144,8 @@ export const OWL_JOINT_LIMITS = Object.freeze({
   wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.4, 0.4], ry: [-0.48, 0.48], rz: [-0.92, 1.1] }),
   wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.34, 0.34], ry: [-0.42, 0.42], rz: [-0.88, 0.88] }),
   wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.34, 0.34], ry: [-0.42, 0.42], rz: [-0.88, 0.88] }),
-  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.3, 0.3], ry: [-0.38, 0.38], rz: [-0.8, 0.8] }),
-  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.3, 0.3], ry: [-0.38, 0.38], rz: [-0.8, 0.8] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.3, 0.3], ry: [-0.38, 0.38], rz: [-1.05, 1.05] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.3, 0.3], ry: [-0.38, 0.38], rz: [-1.05, 1.05] }),
   wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.26, 0.26], ry: [-0.32, 0.32], rz: [-0.7, 0.7] }),
   wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.26, 0.26], ry: [-0.32, 0.32], rz: [-0.7, 0.7] }),
 });
@@ -144,10 +158,11 @@ const OWL_SECTIONS = axialProfile([
   [-4, 28.0, 11.4, 10.6],
   [4, 34.5, 11.0, 10.4],
   [9, 41.5, 9.4, 9.2],
-  [12, 46.5, 9.8, 9.4],
-  [18, 47.0, 9.2, 9.0],
-  [23, 46.2, 6.8, 6.6],
-  [28, 45.2, 4.0, 4.2],
+  [12, 46.8, 9.6, 9.2],
+  [18, 47.4, 9.4, 9.0],
+  [21, 47.2, 8.2, 8.0],
+  [23, 46.6, 5.4, 5.6],
+  [25, 45.8, 2.4, 2.4],
 ]);
 
 const FIT_FRAME = Object.freeze({
@@ -209,13 +224,13 @@ function shadeOwlBody(x, y, z, v = 0, u = 0, depth = 0) {
 
 function shadeOwlHead(x, y, z) {
   const n = hash3(x, y, z);
-  // Short dark owl beak ahead of z >= 23
-  if (z >= 23) return PAL.beakDark;
-  // Golden-cobalt barred crown
+  // Golden-cobalt barred rounded owl crown & cream cheeks
   if (y >= 51) {
     if ((z & 3) === 0) return PAL.indigoDeep;
     return n > 0.55 ? PAL.goldBase : PAL.goldDeep;
   }
+  if (z >= 20 && Math.abs(x) <= 7 && y <= 46) return PAL.faceDiscCream;
+  if (y <= 41) return PAL.bellyCream;
   return n > 0.5 ? PAL.goldBase : PAL.goldLight;
 }
 
@@ -241,11 +256,11 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
  * ========================================================================== */
 
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 44, 11];
+  const jawHinge = [0, 43, 19];
   const mouth = oralSculpt(OWL_SECTIONS, {
     hinge: jawHinge,
-    lip: () => 45,
-    tip: 28,
+    lip: () => 44,
+    tip: 25,
     baleen: false,
     skin: shadeOwlHead,
     gum: PAL.gum,
@@ -265,9 +280,14 @@ export function buildVisual(ctx = {}) {
       const isGlide = clip === 'fly_glide';
       const isAlert = clip === 'attack' || clip === 'roar' || clip === 'special';
 
-      // Signature curious owl head-tilt & watchful swivel
+      // Signature curious owl head-tilt & watchful swivel + crisp walk bob
       if (n.name === 'head' && !isFly) {
-        n.rotation.z += 0.14 * Math.sin(t * 1.4);
+        n.rotation.z += (clip === 'walk' || clip === 'run' ? 0.16 : 0.14) * Math.sin(t * 2.2);
+        if (clip === 'walk' || clip === 'run') n.rotation.x += 0.08 * Math.sin(t * 8.4);
+      }
+      if (n.name.startsWith('tail_') && (clip === 'walk' || clip === 'run')) {
+        const idx = Number(n.name.slice(5)) || 0;
+        n.rotation.x += 0.12 * Math.sin(t * 8.4 - idx * 0.5);
       }
 
       // 4-segment folded owl wings
@@ -306,7 +326,7 @@ export function buildVisual(ctx = {}) {
     },
   });
 
-  const part = sculptor(rigHandle);
+  const part = wrapPart(sculptor(rigHandle));
 
   // --------------------------------------------------------------------------
   // 1. AXIAL BODY: Plump Owl Pelvis, Torso, Neck & Barred Starlight Tail Fan
@@ -371,7 +391,7 @@ export function buildVisual(ctx = {}) {
   }
 
   // --------------------------------------------------------------------------
-  // 2. HEAD: Heart-Shaped Facial Disc, Upright Ear Tufts, Luminous Eyes & Owl Beak
+  // 2. HEAD: Rounded Heart-Shaped Facial Disc, Upright Ear Tufts & Short Hooked Owl Beak
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(OWL_SECTIONS, 12, -1, 0.34, 4);
   part(
@@ -379,79 +399,131 @@ export function buildVisual(ctx = {}) {
     'neck_0',
     [0, 47, 12],
     [evenLo(-13), evenLo(36), evenLo(4)],
-    [13, 64, 31],
+    [13, 64, 28],
     ({ loft, point, rod }) => {
       headPlug.draw(loft, PAL.underCore);
-      // Generous solid cranial throat housing behind jaw hinge (zero throat leaks/tears)
-      fillEllipsoid(point, 0, 44.5, 10.0, 9.6, 9.2, 7.6, (x, y, z) =>
-        z <= jawHinge[2] + 1 ? PAL.throat : null
-      );
+      // Recessed internal throat seal strictly inside the owl head profile (no protruding neck bulge)
+      for (let z = 12; z <= jawHinge[2]; z++) {
+        const [cy, rx, ry] = OWL_SECTIONS(z);
+        const ix = Math.max(1, rx - 2.0);
+        const iy = Math.max(1, ry - 2.0);
+        for (let y = Math.ceil(cy - iy); y <= Math.floor(cy + iy); y++) {
+          for (let x = -Math.floor(ix); x <= Math.floor(ix); x++) {
+            point(x, y, z, PAL.throat);
+          }
+        }
+      }
 
-      loft(OWL_SECTIONS, 12, 28, (x, y, z, v, u, depth) =>
-        mouth.upper(x, y, z, v, u, depth)
-      );
+      // Rounded flat-faced owl cranium (NO elongated snout or pink lip stripe)
+      loft(OWL_SECTIONS, 12, 23, (x, y, z) => {
+        if (z >= 21 && y < 44 && Math.abs(x) <= 2) return null;
+        return shadeOwlHead(x, y, z);
+      });
 
       // Heart-shaped cream facial disc rimmed in midnight indigo + luminous sapphire-gold eyes
       for (const s of [-1, 1]) {
-        // Left & right lobes of the heart-shaped owl facial disc
-        fillEllipsoid(point, s * 4.4, 49.5, 22.8, 4.4, 4.4, 1.8, (x, y) => {
-          const r = Math.hypot((x - s * 4.4) / 4.4, (y - 49.5) / 4.4);
-          if (r > 0.8) return PAL.indigoDeep;
-          if (r > 0.65) return PAL.goldBase;
+        fillEllipsoid(point, s * 4.5, 48.8, 21.6, 5.0, 5.2, 2.0, (x, y) => {
+          const r = Math.hypot((x - s * 4.5) / 5.0, (y - 48.8) / 5.2);
+          if (r > 0.82) return PAL.indigoDeep;
+          if (r > 0.68) return PAL.goldBase;
           return PAL.faceDiscCream;
         });
 
-        // Large round luminous sapphire-gold owl eyes facing forward on the facial disc
-        fillEllipsoid(point, s * 4.2, 49.5, 24.0, 2.2, 2.2, 1.4, (x, y) => {
-          const r = Math.hypot(x - s * 4.2, y - 49.5);
-          if (r < 1.0) return PAL.eyePupil;
-          return r < 1.7 ? PAL.eyeSapphire : PAL.starGlow;
+        // Large round luminous forward-facing sapphire-gold owl eyes
+        fillEllipsoid(point, s * 4.4, 49.4, 23.0, 2.5, 2.5, 1.5, (x, y) => {
+          const r = Math.hypot(x - s * 4.4, y - 49.4);
+          if (r < 1.1) return PAL.eyePupil;
+          return r < 1.9 ? PAL.eyeSapphire : PAL.starGlow;
         });
-        point(s * 5, 50, 25, PAL.eyeGlint);
-        point(s * 4, 51, 25, PAL.eyeGlint);
+        point(s * 5, 50, 24, PAL.eyeGlint);
+        point(s * 4, 51, 24, PAL.eyeGlint);
 
         // Swept upright golden-cobalt plumicorns (owl ear tufts) with starlight tips
         rod(
           [
-            [s * 5.2, 54.0, 17.5, 2.0],
-            [s * 7.8, 58.0, 15.0, 1.4],
-            [s * 9.6, 61.5, 12.5, 0.9],
+            [s * 5.2, 54.0, 17.5, 2.1],
+            [s * 7.8, 58.2, 15.0, 1.5],
+            [s * 9.6, 61.8, 12.5, 0.95],
           ],
           (x, y) => (y >= 60 ? PAL.starGlow : y >= 57 ? PAL.cobaltSpot : PAL.goldBase)
         );
       }
 
-      // Hooked dark owl beak tip centered between the facial discs
-      point(0, 45, 29, PAL.beakDark);
-      point(0, 46, 29, PAL.beakDark);
-      point(0, 44, 29, PAL.beakDark);
+      // Soft cream feathered chin bridging the two facial disc lobes beneath the beak
+      fillEllipsoid(point, 0, 44.6, 21.8, 3.8, 2.6, 1.8, PAL.faceDiscCream);
 
-      mouth.dentition({ point }, true);
+      // Compact, sharp, vertically downward-hooked dark-slate owl beak centered between the discs
+      rod(
+        [
+          [0, 47.2, 22.8, 2.0],
+          [0, 45.6, 24.8, 1.4],
+          [0, 43.2, 25.4, 0.85],
+          [0, 41.8, 24.6, 0.5],
+        ],
+        (x, y, z) => (y >= 46.8 ? PAL.beakCere : y <= 43.5 || z >= 25 ? PAL.beakTip : PAL.beakDark)
+      );
+      point(0, 41, 24, PAL.beakTip);
     }
   );
 
   // --------------------------------------------------------------------------
-  // 3. JAW: Articulated Lower Owl Beak
+  // 3. JAW: Compact Tucked Dark Lower Owl Beak (solid on LOD1, zero pink snout)
   // --------------------------------------------------------------------------
   part(
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-10), evenLo(36), evenLo(8)],
-    [10, 50, 30],
-    ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
-      loft(OWL_SECTIONS, jawHinge[2], 28, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
+    [evenLo(-4), evenLo(40), evenLo(17)],
+    [4, 46, 26],
+    ({ rod }) => {
+      rod(
+        [
+          [0, 43.2, 19.6, 1.85],
+          [0, 43.3, 22.2, 1.3],
+          [0, 43.4, 24.0, 0.85],
+        ],
+        (x, y, z) => (z >= 23 ? PAL.beakTip : PAL.beakDark)
       );
-      mouth.dentition({ point }, false);
     }
   );
 
   // --------------------------------------------------------------------------
   // 4. MANDATORY 4-SEGMENT FOLDED STARLIGHT OWL WINGS:
   //    wing_{L,R}_shoulder -> wing_{L,R}_inner -> wing_{L,R}_wrist -> wing_{L,R}_tip
+  //    Broad, cambered, FULL 3-voxel-thick barred owl plumage (solid on LOD0 & LOD1).
   // --------------------------------------------------------------------------
+  const drawOwlWing = (point, xStart, xEnd, yStart, yEnd, zLeadStart, zLeadEnd, zTrailStart, zTrailEnd, notchEdge) => {
+    const xLo = Math.min(xStart, xEnd);
+    const xHi = Math.max(xStart, xEnd);
+    const spanX = Math.max(1, xHi - xLo);
+    for (let x = xLo; x <= xHi; x++) {
+      const t = Math.abs(x - xStart) / spanX;
+      const yLead = yStart + (yEnd - yStart) * t;
+      const zLead = Math.round(zLeadStart + (zLeadEnd - zLeadStart) * t);
+      const isShaft = Math.abs(x) % 3 === 0;
+      const notch = notchEdge && isShaft ? -1 : 0;
+      const zTrail = Math.round(zTrailStart + (zTrailEnd - zTrailStart) * t) + notch;
+      const chord = Math.max(2, zLead - zTrail);
+      for (let z = zTrail; z <= zLead; z++) {
+        const cf = (zLead - z) / chord;
+        const arch = Math.sin(cf * Math.PI) * 1.6 - cf * 2.0;
+        const covertStep = cf < 0.36 ? 1 : 0;
+        const yTop = Math.round(yLead + arch) + covertStep + (isShaft && cf > 0.2 ? 1 : 0);
+        let col = PAL.goldBase;
+        if (cf < 0.22) col = PAL.goldDeep;
+        else if (cf > 0.86) col = isShaft ? PAL.starCyan : PAL.starGlow;
+        else if (cf > 0.64) col = isShaft ? PAL.starGlow : PAL.cobaltSpot;
+        else if (((z + 40) % 3) === 0) col = PAL.indigoDeep;
+        else if (isShaft) col = PAL.goldLight;
+        const under = cf > 0.78 ? PAL.starGlow : PAL.goldLight;
+        // Full 3-voxel thickness everywhere ensures LOD1 downsample(2) never drops to an L-frame
+        point(x, yTop, z, col);
+        point(x, yTop - 1, z, cf > 0.45 && ((z + 40) % 4) === 0 ? PAL.cobaltDark : PAL.goldBase);
+        point(x, yTop - 2, z, under);
+      }
+    }
+  };
+
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const x0 = s * 9;
@@ -465,23 +537,17 @@ export function buildVisual(ctx = {}) {
       `wing_${side}_shoulder`,
       'torso',
       [x0, 35, 3],
-      [evenLo(Math.min(x0, x1) - 4), evenLo(30), evenLo(-9)],
-      [Math.max(x0, x1) + 4, 40, 10],
+      [evenLo(Math.min(x0, x1) - 4), evenLo(28), evenLo(-14)],
+      [Math.max(x0, x1) + 4, 42, 10],
       ({ point, rod }) => {
         rod(
           [
-            [x0, 35, 3, 3.2],
-            [x1, 36, 2, 2.7],
+            [x0 - s * 2, 35, 3, 3.4],
+            [x1 + s * 1, 36, 2, 2.9],
           ],
           (x, y) => (y >= 36 ? PAL.goldBase : PAL.indigoDeep)
         );
-        for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) {
-          for (let z = -6; z <= 6; z++) {
-            const col = z <= -4 ? PAL.indigoDeep : z >= 3 ? PAL.goldDeep : PAL.goldBase;
-            point(x, 34, z, PAL.goldLight);
-            point(x, 35, z, col);
-          }
-        }
+        drawOwlWing(point, x0 - s * 2, x1 + s * 1, 35, 36, 6, 5, -9, -12, false);
       }
     );
 
@@ -490,26 +556,17 @@ export function buildVisual(ctx = {}) {
       `wing_${side}_inner`,
       `wing_${side}_shoulder`,
       [x1, 36, 2],
-      [evenLo(Math.min(x1, x2) - 4), evenLo(31), evenLo(-14)],
-      [Math.max(x1, x2) + 4, 40, 9],
+      [evenLo(Math.min(x1, x2) - 4), evenLo(29), evenLo(-22)],
+      [Math.max(x1, x2) + 4, 43, 9],
       ({ point, rod }) => {
         rod(
           [
-            [x1, 36, 2, 2.6],
-            [x2, 37, 1, 2.2],
+            [x1 - s * 2, 36, 2, 2.8],
+            [x2 + s * 1, 37, 1, 2.4],
           ],
           PAL.goldBase
         );
-        for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
-          for (let z = -11; z <= 5; z++) {
-            let col = PAL.goldBase;
-            if (z <= -9) col = PAL.starGlow;
-            else if (z <= -6) col = PAL.cobaltSpot;
-            else if (z % 3 === 0) col = PAL.indigoDeep;
-            point(x, 35, z, PAL.goldLight);
-            point(x, 36, z, col);
-          }
-        }
+        drawOwlWing(point, x1 - s * 2, x2 + s * 1, 36, 37, 5, 4, -12, -18, true);
       }
     );
 
@@ -518,33 +575,17 @@ export function buildVisual(ctx = {}) {
       `wing_${side}_wrist`,
       `wing_${side}_inner`,
       [x2, 37, 1],
-      [evenLo(Math.min(x2, x3) - 4), evenLo(32), evenLo(-15)],
-      [Math.max(x2, x3) + 4, 40, 7],
+      [evenLo(Math.min(x2, x3) - 4), evenLo(30), evenLo(-22)],
+      [Math.max(x2, x3) + 4, 43, 7],
       ({ point, rod }) => {
         rod(
           [
-            [x2, 37, 1, 2.1],
-            [x3, 37, -1, 1.7],
+            [x2 - s * 2, 37, 1, 2.3],
+            [x3 + s * 1, 37, -1, 1.9],
           ],
           PAL.goldDeep
         );
-        for (let x = Math.min(x2, x3); x <= Math.max(x2, x3); x++) {
-          const t = Math.abs(x - x2) / Math.max(1, Math.abs(x3 - x2));
-          const notch = Math.abs(x) % 3 === 0 ? -1 : 0;
-          const zMin = Math.round(-12 + t * 3) + notch;
-          for (let z = zMin; z <= 3; z++) {
-            const col =
-              z <= zMin + 2
-                ? PAL.starGlow
-                : z <= -4
-                  ? PAL.cobaltSpot
-                  : (z & 2) === 0
-                    ? PAL.indigoDeep
-                    : PAL.goldBase;
-            point(x, 36, z, PAL.goldLight);
-            point(x, 37, z, col);
-          }
-        }
+        drawOwlWing(point, x2 - s * 2, x3 + s * 1, 37, 37, 4, 2, -18, -16, true);
       }
     );
 
@@ -553,26 +594,17 @@ export function buildVisual(ctx = {}) {
       `wing_${side}_tip`,
       `wing_${side}_wrist`,
       [x3, 37, -1],
-      [evenLo(Math.min(x3, x4) - 3), evenLo(33), evenLo(-11)],
-      [Math.max(x3, x4) + 3, 40, 4],
+      [evenLo(Math.min(x3, x4) - 4), evenLo(30), evenLo(-18)],
+      [Math.max(x3, x4) + 4, 43, 4],
       ({ point, rod }) => {
         rod(
           [
-            [x3, 37, -1, 1.6],
-            [x4, 38, -4, 0.9],
+            [x3 - s * 2, 37, -1, 1.9],
+            [x4, 38, -4, 1.2],
           ],
           PAL.starGlow
         );
-        for (let x = Math.min(x3, x4); x <= Math.max(x3, x4); x++) {
-          const t = Math.abs(x - x3) / Math.max(1, Math.abs(x4 - x3));
-          const zMin = Math.round(-8 + t * 4);
-          const zMax = Math.round(1 - t * 4);
-          for (let z = zMin; z <= zMax; z++) {
-            const col = z <= zMin + 2 || t > 0.65 ? PAL.starCyan : PAL.starGlow;
-            point(x, 36, z, PAL.goldBase);
-            point(x, 37, z, col);
-          }
-        }
+        drawOwlWing(point, x3 - s * 2, x4, 37, 38, 2, -2, -16, -8, true);
       }
     );
   }

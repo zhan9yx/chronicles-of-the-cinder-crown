@@ -41,6 +41,30 @@ export const PACK_ID = 'pack_c11_mh_ecosystem_mid_tier_beasts';
 const VOXEL_SIZE_M = 0.024; // 2.4cm per voxel (~1.6m tall standing war-eagle, ~3.4m iron wingspan)
 
 const evenLo = (v) => Math.floor(v / 2) * 2;
+const cAt = (c, x, y, z) => (typeof c === 'function' ? c(x, y, z) : c);
+
+function wrapPart(rawPart) {
+  return (name, parent, pivot, lo, hi, draw) =>
+    rawPart(name, parent, pivot, lo, hi, ({ point, loft, rod }) => {
+      const safePoint = (x, y, z, col) => {
+        if (col != null) point(x, y, z, cAt(col, x, y, z));
+      };
+      const safeRod = (nodes, col) =>
+        rod(nodes, (x, y, z) => {
+          const wx = x + lo[0];
+          const wy = y + lo[1];
+          const wz = z + lo[2];
+          const res = typeof col === 'function' ? col(wx, wy, wz) : col;
+          return cAt(res, wx, wy, wz);
+        });
+      const safeLoft = (profile, start, end, shade) =>
+        loft(profile, start, end, (x, y, z, v, u, depth) => {
+          const res = typeof shade === 'function' ? shade(x, y, z, v, u, depth) : shade;
+          return res == null ? null : cAt(res, x, y, z);
+        });
+      draw({ point: safePoint, loft: safeLoft, rod: safeRod });
+    });
+}
 
 function hash3(x, y, z) {
   let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
@@ -70,10 +94,10 @@ const PAL = Object.freeze({
   legScale: paint('ashlar', 0x525c6b),
   talonGold: paint('glaze', 0xd99b26),
   clawSteel: paint('ashlar', 0x1e222b),
-  throat: 0x351d29,
-  palate: 0x7d3a44,
-  gum: 0x9e4b54,
-  tongue: 0xc2656e,
+  throat: 0x261d18,
+  palate: 0x3b2a1e,
+  gum: 0x523b26,
+  tongue: 0x7a4242,
 });
 
 /* ============================================================================
@@ -83,7 +107,7 @@ const PAL = Object.freeze({
 export const IRONPLUME_MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'guard',
-  strideHz: 1.52,
+  strideHz: 1.38,
   sway: 0.052,
   lateral: 0.036,
   counter: 0.058,
@@ -144,10 +168,11 @@ const EAGLE_SECTIONS = axialProfile([
   [0, 36.5, 11.8, 11.2],
   [8, 43.0, 11.0, 10.4],
   [13, 49.0, 8.2, 8.0],
-  [17, 56.5, 8.6, 8.6],
-  [23, 57.5, 8.2, 8.2],
-  [29, 57.0, 6.4, 6.4],
-  [35, 56.2, 3.8, 3.8],
+  [17, 56.8, 7.6, 7.6],
+  [23, 58.2, 7.2, 7.2],
+  [27, 57.6, 5.0, 4.9],
+  [30, 56.8, 2.8, 2.8],
+  [35, 56.0, 1.4, 1.4],
 ]);
 
 const FIT_FRAME = Object.freeze({
@@ -239,10 +264,10 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
  * ========================================================================== */
 
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 56, 17];
+  const jawHinge = [0, 55, 24];
   const mouth = oralSculpt(EAGLE_SECTIONS, {
     hinge: jawHinge,
-    lip: () => 57,
+    lip: () => 56,
     tip: 35,
     baleen: false,
     skin: shadeEagleHead,
@@ -296,12 +321,18 @@ export function buildVisual(ctx = {}) {
       }
       if (n.name.startsWith('tail_')) {
         const idx = Number(n.name.split('_')[1] || 0);
-        n.rotation.x += (isFly ? 0.12 : 0.06) * Math.sin(t * 3.4 - idx * 0.5);
+        const amp = isFly ? 0.12 : clip === 'walk' || clip === 'run' ? 0.14 : 0.06;
+        n.rotation.x += amp * Math.sin(t * 7.6 - idx * 0.5);
+        if (clip === 'walk' || clip === 'run') n.rotation.y += 0.1 * Math.cos(t * 7.6 - idx * 0.5);
+      }
+      if ((n.name === 'neck_1' || n.name === 'head') && (clip === 'walk' || clip === 'run')) {
+        n.rotation.x += 0.09 * Math.sin(t * 8.6);
+        n.rotation.y += 0.06 * Math.cos(t * 4.3);
       }
     },
   });
 
-  const part = sculptor(rigHandle);
+  const part = wrapPart(sculptor(rigHandle));
 
   // --------------------------------------------------------------------------
   // 1. AXIAL BODY: Pelvis, Broad Armored Torso, 2-Segment Neck & Fanned Iron-Blade Tail
@@ -378,38 +409,59 @@ export function buildVisual(ctx = {}) {
     'neck_1',
     [0, 57, 18],
     [evenLo(-11), evenLo(47), evenLo(Math.min(12, headPlug.from))],
-    [11, 68, 39],
-    ({ point, loft }) => {
+    [11, 69, 41],
+    ({ point, loft, rod }) => {
       headPlug.draw(loft, PAL.ironDeep);
-      // Generous solid cranial throat housing behind & below jaw hinge (zero throat leaks/tears)
-      fillEllipsoid(point, 0, 55.5, 16.0, 9.2, 8.8, 7.6, (x, y, z) =>
-        z <= jawHinge[2] ? PAL.throat : null
-      );
-
-      loft(EAGLE_SECTIONS, 18, 35, (x, y, z, v, u, depth) => {
-        if (z >= jawHinge[2] && z <= 35) {
-          return mouth.upper(x, y, z, v, u, depth);
+      // Recessed internal throat seal strictly inside the raptor skull profile (no protruding collar)
+      for (let z = 18; z <= jawHinge[2]; z++) {
+        const [cy, rx, ry] = EAGLE_SECTIONS(z);
+        const ix = Math.max(1, rx - 2.0);
+        const iy = Math.max(1, ry - 2.0);
+        for (let y = Math.ceil(cy - iy); y <= Math.floor(cy + iy); y++) {
+          for (let x = -Math.floor(ix); x <= Math.floor(ix); x++) {
+            point(x, y, z, PAL.throat);
+          }
         }
+      }
+
+      // Compact armored raptor cranium (carved underneath front to seat the narrow lower beak)
+      loft(EAGLE_SECTIONS, 18, 28, (x, y, z) => {
+        if (z >= 26 && y < 56 && Math.abs(x) <= 2) return null;
         return shadeEagleHead(x, y, z);
       });
 
-      // Sharp downward-hooked golden eagle beak overhang
-      for (let x = -2; x <= 2; x++) {
-        point(x, 56, 36, PAL.beakGold);
-        point(x, 55, 36, PAL.beakTip);
-        point(x, 54, 37, PAL.beakTip);
-        point(x, 55, 37, PAL.beakTip);
+      // Sharp, narrow, strongly arched & downward-hooked golden-and-obsidian raptor beak
+      rod(
+        [
+          [0, 58.2, 26.5, 3.0],
+          [0, 58.0, 30.2, 2.35],
+          [0, 57.1, 33.8, 1.75],
+          [0, 55.2, 36.8, 1.2],
+          [0, 52.8, 38.0, 0.78],
+          [0, 51.4, 37.2, 0.56],
+        ],
+        (x, y, z) => {
+          if (z >= 35 || y <= 54) return PAL.beakTip;
+          if (z <= 28 && y >= 59) return PAL.bronzeTrim;
+          return y >= 59 ? PAL.beakBright : PAL.beakGold;
+        }
+      );
+      // Crisp narrow beak culmen ridge & nostril cere detail
+      for (let z = 28; z <= 35; z++) {
+        const t = (z - 28) / 7;
+        const ry = Math.round(61 - t * 3.2);
+        point(0, ry, z, z >= 34 ? PAL.beakTip : PAL.beakBright);
       }
 
-      mouth.dentition({ point }, true);
-
-      // Blazing fiery-amber raptor eyes under fierce steel brow ridge
+      // Blazing fiery-amber raptor eyes under fierce steel-and-bronze brow ridge
       for (const s of [-1, 1]) {
-        point(s * 6, 59, 25, PAL.eyeAmber);
-        point(s * 6, 59, 26, PAL.eyePupil);
-        point(s * 6, 60, 26, PAL.eyeGlint);
-        point(s * 7, 59, 25, PAL.eyeAmber);
-        for (let bz = 24; bz <= 27; bz++) {
+        point(s * 6, 59, 23, PAL.eyeAmber);
+        point(s * 6, 59, 24, PAL.eyeAmber);
+        point(s * 6, 59, 25, PAL.eyePupil);
+        point(s * 6, 60, 24, PAL.eyeGlint);
+        point(s * 6, 60, 25, PAL.eyeAmber);
+        point(s * 7, 59, 24, PAL.eyeAmber);
+        for (let bz = 22; bz <= 27; bz++) {
           point(s * 6, 61, bz, PAL.ironDeep);
           point(s * 7, 61, bz, PAL.bronzeTrim);
         }
@@ -418,20 +470,23 @@ export function buildVisual(ctx = {}) {
   );
 
   // --------------------------------------------------------------------------
-  // 3. JAW: Hinged Lower Golden Eagle Beak (`jaw` on `head`)
+  // 3. JAW: Narrow Tucked Lower Golden Eagle Beak (`jaw` on `head`, zero teeth)
   // --------------------------------------------------------------------------
   part(
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-9), evenLo(47), evenLo(12)],
-    [9, 61, 37],
-    ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
-      loft(EAGLE_SECTIONS, jawHinge[2], 35, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
+    [evenLo(-6), evenLo(50), evenLo(22)],
+    [6, 58, 37],
+    ({ rod }) => {
+      rod(
+        [
+          [0, 54.6, 24.4, 2.1],
+          [0, 54.7, 29.8, 1.5],
+          [0, 54.5, 34.4, 0.9],
+        ],
+        (x, y, z) => (z >= 32.5 ? PAL.beakTip : y >= 55 ? PAL.gum : PAL.beakGold)
       );
-      mouth.dentition({ point }, false);
     }
   );
 
@@ -463,7 +518,41 @@ export function buildVisual(ctx = {}) {
   // --------------------------------------------------------------------------
   // 5. MANDATORY 4-SEGMENT ARTICULATED IRON-BLADE WINGS:
   //    wing_{L,R}_shoulder -> wing_{L,R}_inner -> wing_{L,R}_wrist -> wing_{L,R}_tip
+  //    Broad, cambered, 3-voxel-thick layered metallic plumage with raised feather shafts.
   // --------------------------------------------------------------------------
+  const drawIronPlumeWing = (point, xStart, xEnd, yStart, yEnd, zLeadStart, zLeadEnd, zTrailStart, zTrailEnd, serrate, thick) => {
+    const xLo = Math.min(xStart, xEnd);
+    const xHi = Math.max(xStart, xEnd);
+    const spanX = Math.max(1, xHi - xLo);
+    for (let x = xLo; x <= xHi; x++) {
+      const t = Math.abs(x - xStart) / spanX;
+      const yLead = yStart + (yEnd - yStart) * t;
+      const zLead = Math.round(zLeadStart + (zLeadEnd - zLeadStart) * t);
+      const isShaft = Math.abs(x) % 3 === 0;
+      const notch = serrate && isShaft ? -2 : 0;
+      const zTrail = Math.round(zTrailStart + (zTrailEnd - zTrailStart) * t) + notch;
+      const chord = Math.max(2, zLead - zTrail);
+      for (let z = zTrail; z <= zLead; z++) {
+        const cf = (zLead - z) / chord;
+        const arch = Math.sin(cf * Math.PI) * 1.9 - cf * 2.5;
+        const covertStep = cf < 0.34 ? 1 : 0;
+        const yTop = Math.round(yLead + arch) + covertStep + (isShaft && cf > 0.2 ? 1 : 0);
+        let col = PAL.ironMid;
+        if (cf < 0.2) col = PAL.ironDeep;
+        else if (cf < 0.32) col = isShaft ? PAL.bronzeTrim : PAL.bronzeDark;
+        else if (cf < 0.54) col = isShaft ? PAL.ironSilver : PAL.ironMid;
+        else if (cf < 0.62) col = PAL.bronzeTrim;
+        else if (cf < 0.86) col = isShaft ? PAL.bladeEdge : PAL.bladeSteel;
+        else col = PAL.bladeEdge;
+        const under = cf > 0.78 ? PAL.bladeSteel : isShaft ? PAL.ironMid : PAL.ironDeep;
+        const layers = cf < 0.38 || isShaft ? thick : Math.max(2, thick - 1);
+        for (let dy = 0; dy < layers; dy++) {
+          point(x, yTop - dy, z, dy === layers - 1 ? under : col);
+        }
+      }
+    }
+  };
+
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const x0 = s * 10;
@@ -477,24 +566,17 @@ export function buildVisual(ctx = {}) {
       `wing_${side}_shoulder`,
       'torso',
       [x0, 44, 5],
-      [evenLo(Math.min(x0, x1) - 4), evenLo(38), evenLo(-8)],
-      [Math.max(x0, x1) + 4, 50, 13],
+      [evenLo(Math.min(x0, x1) - 4), evenLo(36), evenLo(-16)],
+      [Math.max(x0, x1) + 4, 52, 13],
       ({ point, rod }) => {
         rod(
           [
-            [x0, 44, 5, 3.8],
-            [x1, 45, 3, 3.3],
+            [x0 - s * 2, 44, 5, 4.0],
+            [x1 + s * 1, 45, 3, 3.4],
           ],
           (x, y) => (y >= 46 ? PAL.bronzeTrim : PAL.ironDeep)
         );
-        for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) {
-          for (let z = -5; z <= 8; z++) {
-            const col = z <= -3 ? PAL.bronzeTrim : z >= 4 ? PAL.ironDeep : PAL.ironMid;
-            point(x, 43, z, PAL.ironDeep);
-            point(x, 44, z, col);
-            point(x, 45, z, z >= 5 ? PAL.bronzeDark : col);
-          }
-        }
+        drawIronPlumeWing(point, x0 - s * 2, x1 + s * 1, 44, 45, 8, 6, -11, -15, false, 3);
       }
     );
 
@@ -503,27 +585,17 @@ export function buildVisual(ctx = {}) {
       `wing_${side}_inner`,
       `wing_${side}_shoulder`,
       [x1, 45, 3],
-      [evenLo(Math.min(x1, x2) - 4), evenLo(39), evenLo(-16)],
-      [Math.max(x1, x2) + 4, 50, 11],
+      [evenLo(Math.min(x1, x2) - 4), evenLo(37), evenLo(-28)],
+      [Math.max(x1, x2) + 4, 53, 11],
       ({ point, rod }) => {
         rod(
           [
-            [x1, 45, 3, 3.2],
-            [x2, 46, 2, 2.7],
+            [x1 - s * 2, 45, 3, 3.3],
+            [x2 + s * 1, 46, 2, 2.8],
           ],
           PAL.ironMid
         );
-        for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
-          for (let z = -13; z <= 6; z++) {
-            let col = PAL.ironMid;
-            if (z <= -11) col = PAL.bladeEdge;
-            else if (z <= -7) col = PAL.bladeSteel;
-            else if (z <= -4) col = PAL.bronzeTrim;
-            else if (z >= 2) col = PAL.ironDeep;
-            point(x, 44, z, PAL.ironSilver);
-            point(x, 45, z, col);
-          }
-        }
+        drawIronPlumeWing(point, x1 - s * 2, x2 + s * 1, 45, 46, 6, 5, -15, -23, true, 3);
       }
     );
 
@@ -532,33 +604,17 @@ export function buildVisual(ctx = {}) {
       `wing_${side}_wrist`,
       `wing_${side}_inner`,
       [x2, 46, 2],
-      [evenLo(Math.min(x2, x3) - 4), evenLo(40), evenLo(-18)],
-      [Math.max(x2, x3) + 4, 50, 9],
+      [evenLo(Math.min(x2, x3) - 4), evenLo(38), evenLo(-28)],
+      [Math.max(x2, x3) + 4, 53, 9],
       ({ point, rod }) => {
         rod(
           [
-            [x2, 46, 2, 2.5],
-            [x3, 46, -1, 2.0],
+            [x2 - s * 2, 46, 2, 2.6],
+            [x3 + s * 1, 46, -1, 2.1],
           ],
           PAL.ironDeep
         );
-        for (let x = Math.min(x2, x3); x <= Math.max(x2, x3); x++) {
-          const t = Math.abs(x - x2) / Math.max(1, Math.abs(x3 - x2));
-          const serration = (Math.abs(x) % 3 === 0) ? -2 : 0;
-          const zMin = Math.round(-14 + t * 3) + serration;
-          for (let z = zMin; z <= 4; z++) {
-            const col =
-              z <= zMin + 2
-                ? PAL.bladeEdge
-                : z <= -4
-                  ? PAL.bladeSteel
-                  : z <= -1
-                    ? PAL.bronzeTrim
-                    : PAL.ironMid;
-            point(x, 45, z, PAL.ironSilver);
-            point(x, 46, z, col);
-          }
-        }
+        drawIronPlumeWing(point, x2 - s * 2, x3 + s * 1, 46, 46, 5, 2, -23, -20, true, 3);
       }
     );
 
@@ -567,25 +623,17 @@ export function buildVisual(ctx = {}) {
       `wing_${side}_tip`,
       `wing_${side}_wrist`,
       [x3, 46, -1],
-      [evenLo(Math.min(x3, x4) - 3), evenLo(41), evenLo(-14)],
-      [Math.max(x3, x4) + 3, 49, 5],
+      [evenLo(Math.min(x3, x4) - 4), evenLo(39), evenLo(-24)],
+      [Math.max(x3, x4) + 4, 52, 5],
       ({ point, rod }) => {
         rod(
           [
-            [x3, 46, -1, 1.9],
-            [x4, 46, -5, 1.0],
+            [x3 - s * 2, 46, -1, 2.0],
+            [x4, 46, -5, 1.2],
           ],
           PAL.bladeSteel
         );
-        for (let x = Math.min(x3, x4); x <= Math.max(x3, x4); x++) {
-          const t = Math.abs(x - x3) / Math.max(1, Math.abs(x4 - x3));
-          const zMin = Math.round(-11 + t * 5);
-          for (let z = zMin; z <= 1; z++) {
-            const col = z <= zMin + 2 || t > 0.65 ? PAL.bladeEdge : PAL.bladeSteel;
-            point(x, 45, z, PAL.ironSilver);
-            point(x, 46, z, col);
-          }
-        }
+        drawIronPlumeWing(point, x3 - s * 2, x4, 46, 46, 2, -3, -20, -10, true, 2);
       }
     );
   }
@@ -660,14 +708,18 @@ export function buildVisual(ctx = {}) {
           point(sx, 0, zFoot + dz, col);
           point(sx, 1, zFoot + dz, col);
         }
-        // Left & right splayed gripping raptor toes with hooked steel claws
+        // Left & right splayed gripping raptor toes with hooked steel claws (6-connected)
         for (const ts of [-1, 1]) {
+          let prevTx = sx;
           for (let i = 1; i <= 7; i++) {
-            const tx = sx + ts * (i >= 4 ? 4 : i >= 2 ? 2 : 1);
+            const tx = sx + ts * Math.round(i * 0.62);
             const tz = zFoot + i;
             const col = i >= 5 ? PAL.clawSteel : PAL.talonGold;
-            point(tx, 0, tz, col);
-            point(tx, 1, tz, col);
+            for (let x = Math.min(prevTx, tx); x <= Math.max(prevTx, tx); x++) {
+              point(x, 0, tz, col);
+              point(x, 1, tz, col);
+            }
+            prevTx = tx;
           }
         }
       }

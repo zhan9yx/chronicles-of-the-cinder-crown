@@ -63,7 +63,7 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'guard',
-  strideHz: 1.42,
+  strideHz: 1.32,
   sway: 0.062,
   lateral: 0.026,
   counter: 0.044,
@@ -80,7 +80,7 @@ export const MOTION_PROFILE = Object.freeze({
 });
 
 const SALAMANDER_JOINT_LIMITS = Object.freeze({
-  torso: jointLimits('torso', false, { rx: [-0.22, 0.24], ry: [-0.28, 0.28], rz: [-0.16, 0.16] }),
+  torso: jointLimits('torso', false, { rx: [-0.16, 0.22], ry: [-0.28, 0.28], rz: [-0.16, 0.16] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.38, 0.44], ry: [-0.42, 0.42], rz: [-0.22, 0.22], bend: 0.42 }),
   head: jointLimits('head', false, { rx: [-0.38, 0.46], ry: [-0.46, 0.46], rz: [-0.22, 0.22], bend: 0.44 }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.52], ry: [0, 0], rz: [0, 0] }),
@@ -179,7 +179,14 @@ function evalColor(c, x, y, z, t = 0) {
 }
 
 function shadeBodyHide(x, y, z, ny = 0) {
-  if (ny < -0.3) return evalColor(PAL.bellySulfur, x, y, z);
+  if (ny < -0.28) {
+    // Segmented armored volcanic ventral scutes with dark seams (no flat pale-grey chest slab)
+    const scuteSeam = ((Math.round(z) % 3) + 3) % 3 === 0;
+    if (scuteSeam) return evalColor(PAL.hideUmber, x, y, z);
+    if (Math.abs(x) < 4.5 && z < 16) return evalColor(PAL.sulfurYellow, x, y, z);
+    if (z >= 14) return evalColor(x >= 0 ? PAL.hideEmberBrown : PAL.hideViolet, x, y, z);
+    return evalColor(x >= 0 ? PAL.hideAmberRust : PAL.hidePlum, x, y, z);
+  }
 
   // Glowing molten sulfur-lava cracks threading the dark volcanic hide
   const crackA = Math.sin(z * 0.36 + x * 0.28);
@@ -302,9 +309,10 @@ function buildProfiles() {
     [-22, 11.4, 7.2, 5.4],
     [-14, 12.6, 10.6, 7.0],
     [-4, 13.6, 12.6, 8.2],
-    [6, 14.2, 13.8, 8.8],
-    [14, 14.4, 14.4, 8.6],
-    [20, 14.0, 12.6, 7.4],
+    [6, 14.2, 13.6, 8.6],
+    [14, 14.4, 13.8, 8.0],
+    [19, 15.0, 10.6, 6.0],
+    [22, 15.8, 6.2, 3.8],
   ]);
 
   // Individual salamander head profile (used for both left & right twin heads via dx shift, z = 22..44)
@@ -373,6 +381,24 @@ function buildBrimstoneTwinsalamanderRig(assetId, options = {}) {
       motionProfile,
       availableActions,
       lodStep: 2,
+      solve(n, t, clip) {
+        const isWalk = clip === 'walk' || clip === 'run' || clip === 'prowl';
+        const isAtk = clip === 'attack' || clip === 'attack_bite' || clip === 'roar';
+        if (n.name === 'neck_0' || n.name === 'neck_R') {
+          const s = n.name === 'neck_0' ? 1 : -1;
+          if (isWalk) {
+            n.rotation.y += s * 0.14 * Math.sin(t * 8.2);
+            n.rotation.z += s * 0.06 * Math.cos(t * 8.2);
+          } else if (isAtk) {
+            n.rotation.y += s * 0.16 * Math.sin(t * 7.0);
+          }
+        } else if (n.name === 'jaw_R' && isAtk) {
+          n.rotation.x = 0.42 * Math.max(0, Math.sin(t * 6.5));
+        } else if (n.name.startsWith('tail_') && isWalk) {
+          const idx = Number(n.name.slice(5)) || 0;
+          n.rotation.y += (0.2 + idx * 0.05) * Math.sin(t * 8.2 - idx * 0.65);
+        }
+      },
     }
   );
   const part = sculptor(kernel);
@@ -421,11 +447,20 @@ function buildBrimstoneTwinsalamanderRig(assetId, options = {}) {
     );
   });
 
-  // 3. Heavy volcanic torso & twin-shoulder bifurcation (z = 0..20)
+  // 3. Heavy volcanic torso & rounded twin-shoulder bifurcation (z = 0..22)
   const torsoPlug = loftSocketPlug(body, 0, -1, 0.34, 2);
-  part('torso', 'pelvis', [0, 14, 0], [-18, 4, -4], [18, 28, 22], (draw) => {
-    draw.loft(body, 0, 20, (x, y, z, ny) => shadeBodyHide(x, y, z, ny));
+  part('torso', 'pelvis', [0, 14, 0], [-18, 4, -4], [18, 28, 24], (draw) => {
+    draw.loft(body, 0, 22, (x, y, z, ny) => shadeBodyHide(x, y, z, ny));
     torsoPlug.draw(draw.loft, (x, y, z, ny) => shadeBodyHide(x, y, z, ny));
+    // Sculpted rounded pectoral shoulder bosses blending seamlessly into both neck sockets
+    fillEllipsoid(draw, 5.4, 15.0, 17.5, 5.4, 4.8, 4.6, (x, y, z) =>
+      ((Math.round(z) % 3) + 3) % 3 === 0 ? PAL.hideUmber(x, y, z) : PAL.hideEmberBrown(x, y, z)
+    );
+    fillEllipsoid(draw, -5.4, 15.0, 17.5, 5.4, 4.8, 4.6, (x, y, z) =>
+      ((Math.round(z) % 3) + 3) % 3 === 0 ? PAL.hideChar(x, y, z) : PAL.hideViolet(x, y, z)
+    );
+    // Dark charred sternum keel ridge between the twin shoulders
+    fillCapsule(draw, [0, 11.4, 14.0], [0, 14.8, 21.0], 2.8, 1.8, PAL.hideChar, 8);
     // Dual parallel sulfur dorsal ridges splitting toward the twin necks
     for (const sz of [2, 8, 14]) {
       paintSulfurSpike(draw, [2.8, 22.0, sz], [3.6, 26.8, sz - 1.8], 1.6, false);
@@ -469,7 +504,7 @@ function buildBrimstoneTwinsalamanderRig(assetId, options = {}) {
 
   for (const h of twinHeads) {
     const sx = h.dx > 0 ? 1 : -1;
-    const neckStart = [sx * 5.0, 15.2, 16.5];
+    const neckStart = [sx * 4.8, 15.0, 14.2];
     const neckEnd = [h.dx, 18.6, 27.0];
 
     part(
@@ -540,18 +575,10 @@ function buildBrimstoneTwinsalamanderRig(assetId, options = {}) {
     );
   }
 
-  // 5. Four heavy outward-splayed amphibian limbs strictly grounded at y = 0
+  // 5. Four heavy outward-splayed amphibian limbs strictly grounded at y = 0 (L = -X, R = +X)
   const limbs = [
     {
       prefix: 'FL',
-      parent: 'torso',
-      sx: 1,
-      hip: [12, 12, 11],
-      knee: [17, 8, 12],
-      ankle: [16, 4, 14],
-    },
-    {
-      prefix: 'FR',
       parent: 'torso',
       sx: -1,
       hip: [-12, 12, 11],
@@ -559,20 +586,28 @@ function buildBrimstoneTwinsalamanderRig(assetId, options = {}) {
       ankle: [-16, 4, 14],
     },
     {
-      prefix: 'BL',
-      parent: 'pelvis',
+      prefix: 'FR',
+      parent: 'torso',
       sx: 1,
-      hip: [11, 12, -11],
-      knee: [16, 8, -13],
-      ankle: [15, 4, -11],
+      hip: [12, 12, 11],
+      knee: [17, 8, 12],
+      ankle: [16, 4, 14],
     },
     {
-      prefix: 'BR',
+      prefix: 'BL',
       parent: 'pelvis',
       sx: -1,
       hip: [-11, 12, -11],
       knee: [-16, 8, -13],
       ankle: [-15, 4, -11],
+    },
+    {
+      prefix: 'BR',
+      parent: 'pelvis',
+      sx: 1,
+      hip: [11, 12, -11],
+      knee: [16, 8, -13],
+      ankle: [15, 4, -11],
     },
   ];
 

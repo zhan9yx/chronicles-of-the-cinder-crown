@@ -69,7 +69,7 @@ export const MOTION_PROFILE = Object.freeze({
   idle: 'guard',
   wingLag: 0.36,
   glideRatio: 0.54,
-  strideHz: 1.62,
+  strideHz: 1.38,
   sway: 0.048,
   bob: 0.024,
   headBob: 0.04,
@@ -237,11 +237,50 @@ function paintFrostMembrane(draw, rootPt, tipPt, width, thick, shadeFn, steps = 
       cx,
       cy,
       cz,
-      Math.max(0.85, width * taper),
-      Math.max(0.7, thick * (1 - t * 0.25)),
-      Math.max(0.85, width * 0.78 * taper),
+      Math.max(1.0, width * taper),
+      Math.max(1.0, thick * (1 - t * 0.2)),
+      Math.max(1.0, width * 0.82 * taper),
       (x, y, z) => evalColor(shadeFn, x, y, z, t)
     );
+  }
+}
+
+function paintFrostWingSheet(draw, pA, pB, trailA, trailB, scallop, thick, shadeFn, ribCount, ribColor) {
+  const stepsU = Math.max(12, Math.ceil(Math.hypot(pB[0] - pA[0], pB[1] - pA[1], pB[2] - pA[2]) * 1.45));
+  for (let iu = 0; iu <= stepsU; iu++) {
+    const u = iu / stepsU;
+    const lx = pA[0] + (pB[0] - pA[0]) * u;
+    const ly = pA[1] + (pB[1] - pA[1]) * u;
+    const lz = pA[2] + (pB[2] - pA[2]) * u;
+    const sc = scallop ? Math.sin(u * Math.PI) * scallop : 0;
+    const tx = trailA[0] + (trailB[0] - trailA[0]) * u;
+    const ty = trailA[1] + (trailB[1] - trailA[1]) * u;
+    const tz = trailA[2] + (trailB[2] - trailA[2]) * u + sc;
+    const stepsV = Math.max(8, Math.ceil(Math.hypot(tx - lx, ty - ly, tz - lz) * 1.45));
+    for (let iv = 0; iv <= stepsV; iv++) {
+      const v = iv / stepsV;
+      const camber = Math.sin(v * Math.PI) * 1.6;
+      const x = Math.round(lx + (tx - lx) * v);
+      const y = Math.round(ly + (ty - ly) * v + camber);
+      const z = Math.round(lz + (tz - lz) * v);
+      const col = evalColor(shadeFn, x, y, z, v);
+      const under = v > 0.72 ? PAL.icePale(x, y, z) : PAL.scaleSlate(x, y, z);
+      const layers = v < 0.26 ? Math.max(3, thick) : thick;
+      for (let dy = 0; dy < layers; dy++) {
+        draw.point(x, y - dy, z, dy === layers - 1 ? under : col);
+      }
+    }
+  }
+  for (let r = 0; r < ribCount; r++) {
+    const u = ribCount === 1 ? 0.5 : (r + 0.5) / ribCount;
+    const lx = pA[0] + (pB[0] - pA[0]) * u;
+    const ly = pA[1] + (pB[1] - pA[1]) * u + 0.6;
+    const lz = pA[2] + (pB[2] - pA[2]) * u;
+    const sc = scallop ? Math.sin(u * Math.PI) * scallop : 0;
+    const tx = trailA[0] + (trailB[0] - trailA[0]) * u;
+    const ty = trailA[1] + (trailB[1] - trailA[1]) * u;
+    const tz = trailA[2] + (trailB[2] - trailA[2]) * u + sc;
+    fillCapsule(draw, [lx, ly, lz], [tx, ty, tz], 1.25, 0.75, ribColor, 10);
   }
 }
 
@@ -323,6 +362,23 @@ function buildFrostwingIcedrakeRig(assetId, options = {}) {
       motionProfile,
       availableActions,
       lodStep: 2,
+      solve(n, t, clip) {
+        const isWalk = clip === 'walk' || clip === 'run';
+        const isAtk = clip === 'attack' || clip === 'attack_bite' || clip === 'roar';
+        if (n.name.startsWith('tail_')) {
+          const idx = Number(n.name.slice(5)) || 0;
+          const amp = isWalk ? 0.18 : isAtk ? 0.22 : 0.06;
+          n.rotation.y += amp * Math.sin(t * 7.6 - idx * 0.6);
+          n.rotation.x += (isWalk ? 0.06 : 0.03) * Math.cos(t * 7.6 - idx * 0.5);
+        } else if (n.name === 'neck_0' || n.name === 'head') {
+          if (isWalk) {
+            n.rotation.x += 0.08 * Math.sin(t * 8.6);
+            n.rotation.y += 0.07 * Math.cos(t * 4.3);
+          } else if (isAtk) {
+            n.rotation.x += 0.14 * Math.sin(t * 6.4);
+          }
+        }
+      },
     }
   );
   const part = sculptor(kernel);
@@ -466,137 +522,123 @@ function buildFrostwingIcedrakeRig(assetId, options = {}) {
     }
   });
 
-  // 7. Colossal 4-segment folded frost-crystal wyvern wings (wing_{L,R}_{shoulder,inner,wrist,tip})
+  // 7. Colossal 4-segment folded frost-crystal wyvern wings (canonical L = -X, R = +X)
   for (const side of [
-    { key: 'L', sx: 1 },
-    { key: 'R', sx: -1 },
+    { key: 'L', sx: -1 },
+    { key: 'R', sx: 1 },
   ]) {
     const { key, sx } = side;
     const pSh = [sx * 10, 29, 7];
     const pIn = [sx * 23, 33, 3];
     const pWr = [sx * 38, 35, 7];
     const pTp = [sx * 54, 32, 2];
+    const pEnd = [sx * 70, 30, -5];
 
-    // Segment 1: wing_{L,R}_shoulder (glacial-steel humerus + frosted inner patagium)
+    // Segment 1: wing_{L,R}_shoulder (glacial-steel humerus + continuous frosted inner patagium)
     part(
       `wing_${key}_shoulder`,
       'torso',
       pSh,
-      [evenLo(Math.min(pSh[0], pIn[0]) - 4), 16, -12],
-      [Math.ceil(Math.max(pSh[0], pIn[0]) + 4), 42, 14],
+      [evenLo(Math.min(pSh[0], pIn[0]) - 5), 16, -20],
+      [Math.ceil(Math.max(pSh[0], pIn[0]) + 5), 42, 14],
       (draw) => {
-        fillCapsule(draw, pSh, pIn, 3.8, 3.2, PAL.scaleSlate, 10);
-        for (let i = 0; i < 3; i++) {
-          const t = i / 2;
-          const bx = pSh[0] + (pIn[0] - pSh[0]) * t;
-          const by = pSh[1] + (pIn[1] - pSh[1]) * t;
-          const bz = pSh[2] + (pIn[2] - pSh[2]) * t;
-          paintFrostMembrane(
-            draw,
-            [bx, by, bz],
-            [bx + sx * 1.8, by - 4.4, bz - 11.8],
-            2.6,
-            0.95,
-            (x, y, z, ft) => (ft > 0.65 ? PAL.iceSky(x, y, z) : PAL.iceCyan(x, y, z)),
-            9
-          );
-        }
+        fillCapsule(draw, [pSh[0] - sx * 2, pSh[1], pSh[2]], pIn, 3.8, 3.2, PAL.scaleSlate, 12);
+        paintFrostWingSheet(
+          draw,
+          [pSh[0] - sx * 2, pSh[1], pSh[2]],
+          [pIn[0] + sx * 1, pIn[1], pIn[2]],
+          [pSh[0] - sx * 2, 24, -12],
+          [pIn[0] + sx * 1, 27, -15],
+          2.0,
+          3,
+          (x, y, z, v) =>
+            v < 0.2 ? PAL.scaleGlacier(x, y, z) : v > 0.78 ? PAL.iceWhite(x, y, z) : PAL.iceCyan(x, y, z),
+          2,
+          PAL.silverMid
+        );
       }
     );
 
-    // Segment 2: wing_{L,R}_inner (snow-silver forearm spar + radiant crystalline ice membrane)
+    // Segment 2: wing_{L,R}_inner (snow-silver forearm spar + continuous crystalline ice membrane)
     part(
       `wing_${key}_inner`,
       `wing_${key}_shoulder`,
       pIn,
-      [evenLo(Math.min(pIn[0], pWr[0]) - 4), 14, -16],
-      [Math.ceil(Math.max(pIn[0], pWr[0]) + 4), 44, 14],
+      [evenLo(Math.min(pIn[0], pWr[0]) - 5), 16, -24],
+      [Math.ceil(Math.max(pIn[0], pWr[0]) + 5), 44, 14],
       (draw) => {
-        fillCapsule(draw, pIn, pWr, 3.0, 2.5, PAL.silverMid, 10);
-        for (let i = 0; i < 5; i++) {
-          const t = i / 4;
-          const bx = pIn[0] + (pWr[0] - pIn[0]) * t;
-          const by = pIn[1] + (pWr[1] - pIn[1]) * t;
-          const bz = pIn[2] + (pWr[2] - pIn[2]) * t;
-          paintFrostMembrane(
-            draw,
-            [bx, by, bz],
-            [bx + sx * 2.0, by - 4.6, bz - 15.2],
-            2.5,
-            0.9,
-            (x, y, z, ft) =>
-              ft < 0.22 ? PAL.silverLight(x, y, z) : ft > 0.76 ? PAL.iceWhite(x, y, z) : PAL.iceCyan(x, y, z),
-            10
-          );
-        }
+        fillCapsule(draw, [pIn[0] - sx * 2, pIn[1], pIn[2]], pWr, 3.1, 2.5, PAL.silverMid, 12);
+        paintFrostWingSheet(
+          draw,
+          [pIn[0] - sx * 2, pIn[1], pIn[2]],
+          [pWr[0] + sx * 1, pWr[1], pWr[2]],
+          [pIn[0] - sx * 2, 27, -15],
+          [pWr[0] + sx * 1, 28, -19],
+          2.8,
+          2,
+          (x, y, z, v) =>
+            v < 0.18 ? PAL.silverLight(x, y, z) : v > 0.78 ? PAL.iceWhite(x, y, z) : v > 0.45 ? PAL.iceSky(x, y, z) : PAL.iceCyan(x, y, z),
+          3,
+          PAL.silverLight
+        );
       }
     );
 
-    // Segment 3: wing_{L,R}_wrist (carpal joint + prominent ice-hook thumb claw + outer membrane)
+    // Segment 3: wing_{L,R}_wrist (carpal joint + prominent ice-hook thumb claw + continuous outer membrane)
     part(
       `wing_${key}_wrist`,
       `wing_${key}_inner`,
       pWr,
-      [evenLo(Math.min(pWr[0], pTp[0]) - 4), 14, -16],
-      [Math.ceil(Math.max(pWr[0], pTp[0]) + 4), 44, 18],
+      [evenLo(Math.min(pWr[0], pTp[0]) - 5), 16, -24],
+      [Math.ceil(Math.max(pWr[0], pTp[0]) + 5), 44, 18],
       (draw) => {
-        fillCapsule(draw, pWr, pTp, 2.5, 1.9, PAL.silverLight, 10);
-        // Carpal ice-hook thumb claw curving forward & upward
+        fillCapsule(draw, [pWr[0] - sx * 2, pWr[1], pWr[2]], pTp, 2.6, 1.9, PAL.silverLight, 12);
         paintIceCrystal(draw, [pWr[0], pWr[1] + 0.8, pWr[2] + 1.2], [pWr[0] + sx * 4.2, pWr[1] + 5.0, pWr[2] + 9.2], 1.6);
-        for (let i = 0; i < 4; i++) {
-          const t = i / 3;
-          const bx = pWr[0] + (pTp[0] - pWr[0]) * t;
-          const by = pWr[1] + (pTp[1] - pWr[1]) * t;
-          const bz = pWr[2] + (pTp[2] - pWr[2]) * t;
-          paintFrostMembrane(
-            draw,
-            [bx, by, bz],
-            [bx + sx * 3.6, by - 4.0, bz - 14.8],
-            2.4,
-            0.85,
-            (x, y, z, ft) => (ft > 0.7 ? PAL.iceWhite(x, y, z) : PAL.iceSky(x, y, z)),
-            10
-          );
-        }
+        paintFrostWingSheet(
+          draw,
+          [pWr[0] - sx * 2, pWr[1], pWr[2]],
+          [pTp[0] + sx * 1, pTp[1], pTp[2]],
+          [pWr[0] - sx * 2, 28, -19],
+          [pTp[0] + sx * 1, 27, -18],
+          3.0,
+          2,
+          (x, y, z, v) =>
+            v > 0.72 ? PAL.iceWhite(x, y, z) : v > 0.36 ? PAL.iceSky(x, y, z) : PAL.iceCyan(x, y, z),
+          3,
+          PAL.silverLight
+        );
       }
     );
 
-    // Segment 4: wing_{L,R}_tip (5 radiating frost-bone wing fingers & crystal tips)
-    const tipMinX = evenLo(Math.min(pTp[0] - 4, pTp[0] + sx * 16));
-    const tipMaxX = Math.ceil(Math.max(pTp[0] + 4, pTp[0] + sx * 16));
+    // Segment 4: wing_{L,R}_tip (continuous webbed frost-bone wing-finger fan)
     part(
       `wing_${key}_tip`,
       `wing_${key}_wrist`,
       pTp,
-      [tipMinX, 16, -18],
-      [tipMaxX, 42, 10],
+      [evenLo(Math.min(pTp[0], pEnd[0]) - 4), 16, -22],
+      [Math.ceil(Math.max(pTp[0], pEnd[0]) + 4), 40, 10],
       (draw) => {
-        fillEllipsoid(draw, pTp[0], pTp[1], pTp[2], 2.2, 1.6, 2.2, PAL.silverLight);
-        for (let i = 0; i < 5; i++) {
-          const spread = (i - 1.5) * 0.25;
-          const len = 15.2 - i * 1.2;
-          const tipX = pTp[0] + sx * len * Math.cos(spread);
-          const tipY = pTp[1] + 2.0 - i * 0.9;
-          const tipZ = pTp[2] - len * Math.sin(spread) - i * 2.0;
-          paintFrostMembrane(
-            draw,
-            [pTp[0], pTp[1], pTp[2] - i * 0.5],
-            [tipX, tipY, tipZ],
-            1.85,
-            0.85,
-            (x, y, z, ft) =>
-              i === 0 && ft > 0.4 ? PAL.iceWhite(x, y, z) : ft > 0.72 ? PAL.icePale(x, y, z) : PAL.iceCyan(x, y, z),
-            10
-          );
-        }
+        fillCapsule(draw, [pTp[0] - sx * 2, pTp[1], pTp[2]], pEnd, 2.0, 0.95, PAL.silverLight, 12);
+        paintFrostWingSheet(
+          draw,
+          [pTp[0] - sx * 2, pTp[1], pTp[2]],
+          pEnd,
+          [pTp[0] - sx * 2, 27, -18],
+          [pEnd[0] - sx * 2, 27, -10],
+          2.2,
+          2,
+          (x, y, z, v) => (v > 0.65 ? PAL.iceWhite(x, y, z) : v > 0.3 ? PAL.icePale(x, y, z) : PAL.iceCyan(x, y, z)),
+          3,
+          PAL.iceWhite
+        );
       }
     );
   }
 
-  // 8. Powerful digitigrade wyvern hindlegs strictly grounded at y = 0 on both LOD0 and LOD1
+  // 8. Powerful digitigrade wyvern hindlegs strictly grounded at y = 0 (canonical L = -X, R = +X)
   for (const side of [
-    { key: 'L', sx: 1 },
-    { key: 'R', sx: -1 },
+    { key: 'L', sx: -1 },
+    { key: 'R', sx: 1 },
   ]) {
     const { key, sx } = side;
     const hip = [sx * 8, 20, -4];

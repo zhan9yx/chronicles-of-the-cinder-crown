@@ -41,6 +41,30 @@ export const PACK_ID = 'pack_c6_mh_monster_ecology_parts';
 const VOXEL_SIZE_M = 0.024; // 2.4cm per voxel (~1.65m tall hunched gargoyle, ~3.4m wingspan)
 
 const evenLo = (v) => Math.floor(v / 2) * 2;
+const cAt = (c, x, y, z) => (typeof c === 'function' ? c(x, y, z) : c);
+
+function wrapPart(rawPart) {
+  return (name, parent, pivot, lo, hi, draw) =>
+    rawPart(name, parent, pivot, lo, hi, ({ point, loft, rod }) => {
+      const safePoint = (x, y, z, col) => {
+        if (col != null) point(x, y, z, cAt(col, x, y, z));
+      };
+      const safeRod = (nodes, col) =>
+        rod(nodes, (x, y, z) => {
+          const wx = x + lo[0];
+          const wy = y + lo[1];
+          const wz = z + lo[2];
+          const res = typeof col === 'function' ? col(wx, wy, wz) : col;
+          return cAt(res, wx, wy, wz);
+        });
+      const safeLoft = (profile, start, end, shade) =>
+        loft(profile, start, end, (x, y, z, v, u, depth) => {
+          const res = typeof shade === 'function' ? shade(x, y, z, v, u, depth) : shade;
+          return res == null ? null : cAt(res, x, y, z);
+        });
+      draw({ point: safePoint, loft: safeLoft, rod: safeRod });
+    });
+}
 
 function hash3(x, y, z) {
   let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
@@ -332,7 +356,7 @@ export function buildVisual(ctx = {}) {
     },
   });
 
-  const part = sculptor(rigHandle);
+  const part = wrapPart(sculptor(rigHandle));
 
   // --------------------------------------------------------------------------
   // 1. AXIAL BODY: Pelvis, Spined Granite Torso, Armored Neck & 3-Segment Mace Tail
@@ -468,10 +492,17 @@ export function buildVisual(ctx = {}) {
     [11, 62, 49],
     ({ point, loft }) => {
       headPlug.draw(loft, PAL.graniteDark);
-      // Generous solid cranial throat housing behind & below jaw hinge (zero throat leaks/tears)
-      fillEllipsoid(point, 0, 46.5, 28.5, 8.8, 8.6, 7.4, (x, y, z) =>
-        z <= jawHinge[2] ? PAL.throat : null
-      );
+      // Recessed cranial throat seal strictly inside the skull profile (no protruding collar)
+      for (let z = 26; z <= jawHinge[2]; z++) {
+        const [cy, rx, ry] = STONEBEAST_SECTIONS(z);
+        const ix = Math.max(1, rx - 2.0);
+        const iy = Math.max(1, ry - 2.0);
+        for (let y = Math.ceil(cy - iy); y <= Math.floor(cy + iy); y++) {
+          for (let x = -Math.floor(ix); x <= Math.floor(ix); x++) {
+            point(x, y, z, PAL.throat);
+          }
+        }
+      }
 
       loft(STONEBEAST_SECTIONS, 28, 46, (x, y, z, v, u, depth) => {
         if (z >= jawHinge[2] && z <= 46) {
@@ -548,7 +579,39 @@ export function buildVisual(ctx = {}) {
   // --------------------------------------------------------------------------
   // 5. MANDATORY 4-SEGMENT ARTICULATED GREY GRANITE MEMBRANE WINGS:
   //    wing_{L,R}_shoulder -> wing_{L,R}_inner -> wing_{L,R}_wrist -> wing_{L,R}_tip
+  //    Broad, cambered, 3-voxel-thick sculpted stone-leather membranes with raised ribs.
   // --------------------------------------------------------------------------
+  const drawStoneMembrane = (point, xStart, xEnd, yStart, yEnd, zLeadStart, zLeadEnd, zTrailStart, zTrailEnd, scallop, thick) => {
+    const xLo = Math.min(xStart, xEnd);
+    const xHi = Math.max(xStart, xEnd);
+    const spanX = Math.max(1, xHi - xLo);
+    for (let x = xLo; x <= xHi; x++) {
+      const t = Math.abs(x - xStart) / spanX;
+      const yLead = yStart + (yEnd - yStart) * t;
+      const zLead = Math.round(zLeadStart + (zLeadEnd - zLeadStart) * t);
+      const sc = scallop ? Math.round(Math.sin(t * Math.PI) * scallop) : 0;
+      const zTrail = Math.round(zTrailStart + (zTrailEnd - zTrailStart) * t) + sc;
+      const chord = Math.max(2, zLead - zTrail);
+      const isRib = Math.abs(x) % 5 === 0;
+      for (let z = zTrail; z <= zLead; z++) {
+        const cf = (zLead - z) / chord; // 0 at leading edge -> 1 at trailing edge
+        const arch = Math.sin(cf * Math.PI) * 2.0 - cf * 2.6;
+        const yTop = Math.round(yLead + arch) + (isRib && cf > 0.15 ? 1 : 0);
+        const n = hash3(x >> 1, yTop >> 1, z >> 1);
+        let topCol = n > 0.58 ? PAL.graniteSlate : PAL.wingMembrane;
+        if (isRib && cf > 0.12) topCol = PAL.graniteDark;
+        else if (z <= zTrail + 1) topCol = PAL.wingMembraneDark;
+        else if (cf < 0.2) topCol = PAL.wingSpar;
+        else if (cf > 0.4 && cf < 0.7 && n > 0.84) topCol = PAL.mossDust;
+        const layers = cf < 0.28 || isRib ? thick : Math.max(2, thick - 1);
+        for (let dy = 0; dy < layers; dy++) {
+          const col = dy === layers - 1 ? (isRib ? PAL.graniteDeep : PAL.wingMembraneInner) : topCol;
+          point(x, yTop - dy, z, col);
+        }
+      }
+    }
+  };
+
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const x0 = s * 11;
@@ -557,29 +620,22 @@ export function buildVisual(ctx = {}) {
     const x3 = s * 58;
     const x4 = s * 72;
 
-    // Segment 1: wing shoulder (muscular granite scapular mount & leading bone spar)
+    // Segment 1: wing shoulder (muscular granite scapular mount & broad inner membrane)
     part(
       `wing_${side}_shoulder`,
       'torso',
       [x0, 46, 9],
-      [evenLo(Math.min(x0, x1) - 4), evenLo(39), evenLo(-6)],
-      [Math.max(x0, x1) + 4, 53, 16],
+      [evenLo(Math.min(x0, x1) - 4), evenLo(36), evenLo(-16)],
+      [Math.max(x0, x1) + 4, 54, 16],
       ({ point, rod }) => {
         rod(
           [
-            [x0, 46, 9, 3.8],
-            [x1, 49, 6, 3.3],
+            [x0 - s * 2, 46, 9, 4.0],
+            [x1 + s * 1, 49, 6, 3.4],
           ],
           (x, y) => (y >= 48 ? PAL.wingSpar : PAL.graniteDark)
         );
-        for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) {
-          const t = Math.abs(x - x0) / Math.max(1, Math.abs(x1 - x0));
-          const yBase = Math.round(46 + t * 3);
-          for (let z = -3; z <= 9; z++) {
-            point(x, yBase - 1, z, PAL.wingMembraneInner);
-            point(x, yBase, z, z >= 5 ? PAL.wingSpar : PAL.wingMembrane);
-          }
-        }
+        drawStoneMembrane(point, x0 - s * 2, x1 + s * 1, 46, 49, 10, 7, -11, -15, 2, 3);
       }
     );
 
@@ -588,110 +644,93 @@ export function buildVisual(ctx = {}) {
       `wing_${side}_inner`,
       `wing_${side}_shoulder`,
       [x1, 49, 6],
-      [evenLo(Math.min(x1, x2) - 4), evenLo(41), evenLo(-16)],
-      [Math.max(x1, x2) + 4, 56, 13],
+      [evenLo(Math.min(x1, x2) - 4), evenLo(38), evenLo(-28)],
+      [Math.max(x1, x2) + 4, 57, 13],
       ({ point, rod }) => {
         rod(
           [
-            [x1, 49, 6, 3.2],
-            [x2, 51, 5, 2.8],
+            [x1 - s * 2, 49, 6, 3.3],
+            [x2 + s * 1, 51, 5, 2.9],
           ],
           PAL.wingSpar
         );
-        // Secondary trailing finger rib
+        drawStoneMembrane(point, x1 - s * 2, x2 + s * 1, 49, 51, 7, 6, -15, -23, 3, 3);
+        // Sculpted calcified finger ribs across inner patagium
         rod(
           [
-            [x1 + s * 4, 49, 4, 1.4],
-            [x1 + s * 9, 48, -12, 1.0],
+            [x1 + s * 4, 49.5, 4, 1.5],
+            [x1 + s * 8, 47.0, -18, 1.1],
           ],
-          PAL.graniteDark
+          PAL.hornShadow
         );
-        for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
-          const t = Math.abs(x - x1) / Math.max(1, Math.abs(x2 - x1));
-          const yBase = Math.round(49 + t * 2);
-          const scallop = Math.round(Math.sin(t * Math.PI) * 3);
-          const zMin = -13 + scallop;
-          for (let z = zMin; z <= 6; z++) {
-            const col = z <= zMin + 1 ? PAL.wingMembraneDark : z >= 3 ? PAL.wingSpar : PAL.wingMembrane;
-            point(x, yBase - 1, z, PAL.wingMembraneInner);
-            point(x, yBase, z, col);
-          }
-        }
+        rod(
+          [
+            [x1 + s * 11, 50.5, 4, 1.4],
+            [x1 + s * 14, 48.0, -21, 1.0],
+          ],
+          PAL.hornShadow
+        );
       }
     );
 
-    // Segment 3: wing wrist (calcified wrist knuckle with thumb claw spur & scalloped membrane)
+    // Segment 3: wing wrist (calcified wrist knuckle with thumb claw spur & broad scalloped membrane)
     part(
       `wing_${side}_wrist`,
       `wing_${side}_inner`,
       [x2, 51, 5],
-      [evenLo(Math.min(x2, x3) - 4), evenLo(43), evenLo(-18)],
+      [evenLo(Math.min(x2, x3) - 4), evenLo(39), evenLo(-28)],
       [Math.max(x2, x3) + 4, 58, 14],
       ({ point, rod }) => {
         rod(
           [
-            [x2, 51, 5, 2.7],
-            [x3, 50, 2, 2.2],
+            [x2 - s * 2, 51, 5, 2.8],
+            [x3 + s * 1, 50, 2, 2.3],
           ],
           PAL.wingSpar
         );
         // Forward-curving gargoyle wing thumb spur at wrist joint
         rod(
           [
-            [x2, 52, 6, 1.8],
-            [x2 + s * 2, 55, 10, 1.3],
-            [x2 + s * 3, 56, 12, 0.8],
+            [x2, 52, 6, 1.9],
+            [x2 + s * 2, 55, 10, 1.4],
+            [x2 + s * 3, 56, 12, 0.9],
           ],
           (x, y, z) => (z >= 10 ? PAL.clawObsidian : PAL.hornBone)
         );
-        // Structural wing finger rib sweeping back
+        drawStoneMembrane(point, x2 - s * 2, x3 + s * 1, 51, 50, 5, 3, -23, -19, 3, 3);
         rod(
           [
-            [x2 + s * 2, 50, 3, 1.4],
-            [x2 + s * 8, 49, -14, 0.9],
+            [x2 + s * 3, 51.0, 3, 1.45],
+            [x2 + s * 8, 48.0, -20, 1.0],
           ],
-          PAL.graniteDark
+          PAL.hornShadow
         );
-        for (let x = Math.min(x2, x3); x <= Math.max(x2, x3); x++) {
-          const t = Math.abs(x - x2) / Math.max(1, Math.abs(x3 - x2));
-          const yBase = Math.round(51 - t);
-          const scallop = Math.round(Math.sin(t * Math.PI) * 3);
-          const zMin = -15 + Math.round(t * 3) + scallop;
-          for (let z = zMin; z <= 4; z++) {
-            const col = z <= zMin + 1 ? PAL.wingMembraneDark : z >= 2 ? PAL.wingSpar : PAL.wingMembrane;
-            point(x, yBase - 1, z, PAL.wingMembraneInner);
-            point(x, yBase, z, col);
-          }
-        }
+        rod(
+          [
+            [x2 + s * 10, 50.5, 2, 1.35],
+            [x2 + s * 14, 47.5, -18, 0.95],
+          ],
+          PAL.hornShadow
+        );
       }
     );
 
-    // Segment 4: wing tip (tapering calcified pinion spar & ragged granite membrane tip)
+    // Segment 4: wing tip (tapering calcified pinion spar & solid scalloped granite membrane tip)
     part(
       `wing_${side}_tip`,
       `wing_${side}_wrist`,
       [x3, 50, 2],
-      [evenLo(Math.min(x3, x4) - 3), evenLo(43), evenLo(-14)],
-      [Math.max(x3, x4) + 3, 54, 7],
+      [evenLo(Math.min(x3, x4) - 4), evenLo(40), evenLo(-22)],
+      [Math.max(x3, x4) + 4, 55, 7],
       ({ point, rod }) => {
         rod(
           [
-            [x3, 50, 2, 2.0],
-            [x4, 48, -3, 1.0],
+            [x3 - s * 2, 50, 2, 2.2],
+            [x4, 48, -3, 1.2],
           ],
           (x, y, z) => (z <= -1 ? PAL.graniteDark : PAL.wingSpar)
         );
-        for (let x = Math.min(x3, x4); x <= Math.max(x3, x4); x++) {
-          const t = Math.abs(x - x3) / Math.max(1, Math.abs(x4 - x3));
-          const yBase = Math.round(50 - t * 2);
-          const zMin = Math.round(-11 + t * 7);
-          const zMax = Math.round(2 - t * 4);
-          for (let z = zMin; z <= zMax; z++) {
-            const col = z <= zMin + 1 ? PAL.wingMembraneDark : PAL.wingMembrane;
-            point(x, yBase - 1, z, PAL.wingMembraneInner);
-            point(x, yBase, z, col);
-          }
-        }
+        drawStoneMembrane(point, x3 - s * 2, x4, 50, 48, 3, -2, -19, -8, 2, 2);
       }
     );
   }

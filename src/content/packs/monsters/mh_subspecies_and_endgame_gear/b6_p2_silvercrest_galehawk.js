@@ -42,6 +42,18 @@ const VOXEL_SIZE_M = 0.024; // 2.4cm per voxel (~3.5m wingspan, ~1.8m tall S-tie
 
 const evenLo = (v) => Math.floor(v / 2) * 2;
 
+function wrapPart(rawPart) {
+  return (name, parent, pivot, lo, hi, draw) =>
+    rawPart(name, parent, pivot, lo, hi, ({ point, loft, rod }) => {
+      const safeRod = (nodes, col) =>
+        rod(
+          nodes,
+          typeof col === 'function' ? (x, y, z) => col(x + lo[0], y + lo[1], z + lo[2]) : col
+        );
+      draw({ point, loft, rod: safeRod });
+    });
+}
+
 function hash3(x, y, z) {
   let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 2147483647);
   n = (n ^ (n >>> 13)) * 1274126177;
@@ -64,16 +76,17 @@ const PAL = Object.freeze({
   galeBright: 0x7dd3fc,
   galeEdge: 0xe0f2fe,
   beakGold: 0xfacc15,
-  beakTip: 0xd97706,
+  beakTip: 0xb45309,
+  beakHook: 0x292018,
   talonAmber: 0xd97706,
   talonDark: 0x92400e,
   eyeCyan: 0x38bdf8,
   eyePupil: 0x0f172a,
   eyeGlint: 0xffffff,
-  throat: 0x421e28,
-  palate: 0x7d3b49,
-  gum: 0x9e4b54,
-  tongue: 0xc2656e,
+  throat: 0x261f24,
+  palate: 0x3f2e1e,
+  gum: 0x573b1a,
+  tongue: 0x7c3f48,
 });
 
 /* ============================================================================
@@ -83,7 +96,7 @@ const PAL = Object.freeze({
 export const GALEHAWK_MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'guard',
-  strideHz: 1.56,
+  strideHz: 1.42,
   sway: 0.05,
   lateral: 0.034,
   counter: 0.056,
@@ -144,10 +157,11 @@ const HAWK_SECTIONS = axialProfile([
   [0, 36.5, 11.8, 11.2],
   [8, 43.0, 11.0, 10.4],
   [13, 49.0, 8.2, 8.0],
-  [17, 56.5, 8.6, 8.6],
-  [23, 57.5, 8.2, 8.2],
-  [29, 57.0, 6.4, 6.4],
-  [35, 56.2, 3.8, 3.8],
+  [17, 56.8, 7.6, 7.6],
+  [23, 58.2, 7.0, 7.0],
+  [27, 57.6, 4.8, 4.7],
+  [30, 56.8, 2.6, 2.6],
+  [35, 56.0, 1.3, 1.3],
 ]);
 
 const FIT_FRAME = Object.freeze({
@@ -238,7 +252,7 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
  * ========================================================================== */
 
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 55, 17];
+  const jawHinge = [0, 55, 24];
   const mouth = oralSculpt(HAWK_SECTIONS, {
     hinge: jawHinge,
     lip: () => 56,
@@ -294,10 +308,19 @@ export function buildVisual(ctx = {}) {
               : side * -0.18;
         }
       }
+      if (clip === 'walk' || clip === 'run') {
+        if (n.name === 'neck_1' || n.name === 'head') {
+          n.rotation.x += 0.08 * Math.sin(t * 8.8);
+          n.rotation.y += 0.06 * Math.cos(t * 4.4);
+        } else if (n.name.startsWith('tail_')) {
+          const idx = Number(n.name.slice(5)) || 0;
+          n.rotation.x += 0.12 * Math.sin(t * 8.8 - idx * 0.5);
+        }
+      }
     },
   });
 
-  const part = sculptor(rigHandle);
+  const part = wrapPart(sculptor(rigHandle));
 
   // --------------------------------------------------------------------------
   // 1. AXIAL BODY: Pelvis, Streamlined Torso, Poised Neck & Twin-Forked Swallowtail
@@ -377,23 +400,46 @@ export function buildVisual(ctx = {}) {
     'neck_1',
     [0, 57, 17],
     [evenLo(-12), evenLo(48), evenLo(6)],
-    [12, 77, 38],
+    [12, 77, 41],
     ({ loft, point, rod }) => {
       headPlug.draw(loft, PAL.underCore);
-      // Solid cranial throat seal behind jaw hinge before oral carving
-      fillEllipsoid(point, 0, 55.5, 16.0, 9.2, 8.8, 7.6, (x, y, z) =>
-        z <= jawHinge[2] ? PAL.throat : null
-      );
-      loft(HAWK_SECTIONS, 17, 35, (x, y, z, v, u, depth) =>
-        mouth.upper(x, y, z, v, u, depth)
-      );
+      // Recessed cranial throat seal strictly inside the hawk skull profile (no burgundy hump)
+      for (let z = 17; z <= jawHinge[2]; z++) {
+        const [cy, rx, ry] = HAWK_SECTIONS(z);
+        const ix = Math.max(1, rx - 2.0);
+        const iy = Math.max(1, ry - 2.0);
+        for (let y = Math.ceil(cy - iy); y <= Math.floor(cy + iy); y++) {
+          for (let x = -Math.floor(ix); x <= Math.floor(ix); x++) {
+            point(x, y, z, PAL.throat);
+          }
+        }
+      }
+      // Sleek silver-white raptor cranium (carved underneath front to seat narrow lower beak)
+      loft(HAWK_SECTIONS, 17, 28, (x, y, z) => {
+        if (z >= 26 && y < 56 && Math.abs(x) <= 2) return null;
+        return shadeHawkHead(x, y, z);
+      });
 
-      // Hooked golden raptor beak tip curving downward slightly at z = 34..36
-      fillEllipsoid(point, 0, 57.4, 34.5, 2.2, 2.0, 2.4, () => PAL.beakGold);
-      point(0, 55, 36, PAL.beakTip);
-      point(0, 56, 36, PAL.beakTip);
-      point(-1, 56, 35, PAL.beakGold);
-      point(1, 56, 35, PAL.beakGold);
+      // Narrow, sharply arched & downward-hooked golden-to-obsidian falcon beak (no wide yellow snout)
+      rod(
+        [
+          [0, 58.2, 26.5, 2.85],
+          [0, 58.0, 30.2, 2.2],
+          [0, 57.0, 33.8, 1.65],
+          [0, 55.0, 36.8, 1.1],
+          [0, 52.6, 38.0, 0.72],
+          [0, 51.2, 37.2, 0.52],
+        ],
+        (x, y, z) => {
+          if (z >= 35 || y <= 54) return PAL.beakHook;
+          if (z >= 31.5) return PAL.beakTip;
+          return PAL.beakGold;
+        }
+      );
+      for (let z = 28; z <= 35; z++) {
+        const t = (z - 28) / 7;
+        point(0, Math.round(60.8 - t * 3.0), z, z >= 34 ? PAL.beakHook : PAL.beakGold);
+      }
 
       // Tall swept silver-white aero-blade central crown crest
       rod(
@@ -415,41 +461,79 @@ export function buildVisual(ctx = {}) {
           (x, y, z) => (z <= 13 ? PAL.galeEdge : y >= 66 ? PAL.galeCyan : PAL.silverPale)
         );
         // Fierce piercing gale-cyan hawk eyes under snow-white brow ridges
-        point(s * 7, 59, 25, PAL.eyeCyan);
-        point(s * 7, 59, 26, PAL.eyePupil);
-        point(s * 7, 60, 26, PAL.eyeGlint);
-        point(s * 8, 59, 25, PAL.eyeCyan);
-        for (let bz = 23; bz <= 27; bz++) {
+        point(s * 6, 59, 23, PAL.eyeCyan);
+        point(s * 6, 59, 24, PAL.eyeCyan);
+        point(s * 6, 59, 25, PAL.eyePupil);
+        point(s * 6, 60, 24, PAL.eyeGlint);
+        point(s * 6, 60, 25, PAL.eyeCyan);
+        point(s * 7, 59, 24, PAL.eyeCyan);
+        for (let bz = 22; bz <= 27; bz++) {
+          point(s * 6, 61, bz, PAL.slateDeep);
           point(s * 7, 61, bz, PAL.snowWhite);
         }
       }
-
-      mouth.dentition({ point }, true);
     }
   );
 
   // --------------------------------------------------------------------------
-  // 3. JAW: Articulated Golden Lower Raptor Beak
+  // 3. JAW: Narrow Tucked Golden Lower Raptor Beak (zero teeth / pink condyle)
   // --------------------------------------------------------------------------
   part(
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-9), evenLo(47), evenLo(12)],
-    [9, 61, 37],
-    ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
-      loft(HAWK_SECTIONS, jawHinge[2], 35, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
+    [evenLo(-6), evenLo(50), evenLo(22)],
+    [6, 58, 37],
+    ({ rod }) => {
+      rod(
+        [
+          [0, 54.6, 24.4, 1.95],
+          [0, 54.7, 29.8, 1.4],
+          [0, 54.5, 34.4, 0.85],
+        ],
+        (x, y, z) => (z >= 32.5 ? PAL.beakHook : y >= 55 ? PAL.gum : PAL.beakTip)
       );
-      mouth.dentition({ point }, false);
     }
   );
 
   // --------------------------------------------------------------------------
   // 4. MANDATORY 4-SEGMENT ARTICULATED GALE-BLADE WINGS:
   //    wing_{L,R}_shoulder -> wing_{L,R}_inner -> wing_{L,R}_wrist -> wing_{L,R}_tip
+  //    Broad, cambered, 3-voxel-thick layered slate-silver & gale-cyan feathered wings.
   // --------------------------------------------------------------------------
+  const drawGaleWing = (point, xStart, xEnd, yStart, yEnd, zLeadStart, zLeadEnd, zTrailStart, zTrailEnd, serrate, thick) => {
+    const xLo = Math.min(xStart, xEnd);
+    const xHi = Math.max(xStart, xEnd);
+    const spanX = Math.max(1, xHi - xLo);
+    for (let x = xLo; x <= xHi; x++) {
+      const t = Math.abs(x - xStart) / spanX;
+      const yLead = yStart + (yEnd - yStart) * t;
+      const zLead = Math.round(zLeadStart + (zLeadEnd - zLeadStart) * t);
+      const isShaft = Math.abs(x) % 3 === 0;
+      const notch = serrate && isShaft ? -2 : 0;
+      const zTrail = Math.round(zTrailStart + (zTrailEnd - zTrailStart) * t) + notch;
+      const chord = Math.max(2, zLead - zTrail);
+      for (let z = zTrail; z <= zLead; z++) {
+        const cf = (zLead - z) / chord;
+        const arch = Math.sin(cf * Math.PI) * 1.9 - cf * 2.5;
+        const covertStep = cf < 0.36 ? 1 : 0;
+        const yTop = Math.round(yLead + arch) + covertStep + (isShaft && cf > 0.2 ? 1 : 0);
+        let col = PAL.slateMid;
+        if (cf < 0.22) col = PAL.slateDeep;
+        else if (cf < 0.42) col = isShaft ? PAL.silverLight : PAL.slateMid;
+        else if (cf < 0.56) col = isShaft ? PAL.galeBright : PAL.silverMid;
+        else if (cf < 0.78) col = isShaft ? PAL.snowWhite : PAL.silverLight;
+        else if (cf < 0.9) col = PAL.galeCyan;
+        else col = PAL.galeEdge;
+        const under = cf > 0.78 ? PAL.galeCyan : isShaft ? PAL.slateMid : PAL.slateDeep;
+        const layers = cf < 0.4 || isShaft ? thick : Math.max(2, thick - 1);
+        for (let dy = 0; dy < layers; dy++) {
+          point(x, yTop - dy, z, dy === layers - 1 ? under : col);
+        }
+      }
+    }
+  };
+
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const x0 = s * 10;
@@ -463,88 +547,55 @@ export function buildVisual(ctx = {}) {
       `wing_${side}_shoulder`,
       'torso',
       [x0, 44, 5],
-      [evenLo(Math.min(x0, x1) - 4), evenLo(38), evenLo(-8)],
-      [Math.max(x0, x1) + 4, 50, 13],
+      [evenLo(Math.min(x0, x1) - 4), evenLo(36), evenLo(-16)],
+      [Math.max(x0, x1) + 4, 52, 13],
       ({ point, rod }) => {
         rod(
           [
-            [x0, 44, 5, 3.8],
-            [x1, 45, 3, 3.3],
+            [x0 - s * 2, 44, 5, 4.0],
+            [x1 + s * 1, 45, 3, 3.4],
           ],
           (x, y) => (y >= 46 ? PAL.snowWhite : PAL.slateDeep)
         );
-        for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) {
-          for (let z = -5; z <= 8; z++) {
-            const col = z <= -3 ? PAL.silverPale : z >= 4 ? PAL.slateDeep : PAL.slateMid;
-            point(x, 43, z, PAL.silverLight);
-            point(x, 44, z, col);
-            point(x, 45, z, z >= 5 ? PAL.snowWhite : col);
-          }
-        }
+        drawGaleWing(point, x0 - s * 2, x1 + s * 1, 44, 45, 8, 6, -11, -15, false, 3);
       }
     );
 
-    // Segment 2: wing inner (layered silver-white secondary coverts & cyan gale bar)
+    // Segment 2: wing inner (layered slate-silver secondary coverts & cyan gale bar)
     part(
       `wing_${side}_inner`,
       `wing_${side}_shoulder`,
       [x1, 45, 3],
-      [evenLo(Math.min(x1, x2) - 4), evenLo(39), evenLo(-16)],
-      [Math.max(x1, x2) + 4, 50, 11],
+      [evenLo(Math.min(x1, x2) - 4), evenLo(37), evenLo(-28)],
+      [Math.max(x1, x2) + 4, 53, 11],
       ({ point, rod }) => {
         rod(
           [
-            [x1, 45, 3, 3.2],
-            [x2, 46, 2, 2.7],
+            [x1 - s * 2, 45, 3, 3.3],
+            [x2 + s * 1, 46, 2, 2.8],
           ],
           PAL.snowWhite
         );
-        for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
-          for (let z = -13; z <= 6; z++) {
-            let col = PAL.silverMid;
-            if (z <= -11) col = PAL.galeCyan;
-            else if (z <= -7) col = PAL.snowWhite;
-            else if (z <= -4) col = PAL.silverPale;
-            else if (z >= 2) col = PAL.slateDeep;
-            point(x, 44, z, PAL.silverPale);
-            point(x, 45, z, col);
-          }
-        }
+        drawGaleWing(point, x1 - s * 2, x2 + s * 1, 45, 46, 6, 5, -15, -23, true, 3);
       }
     );
 
-    // Segment 3: wing wrist (razor silver-white & gale-cyan vacuum-blade primary feathers)
+    // Segment 3: wing wrist (razor silver-slate & gale-cyan vacuum-blade primary feathers)
     part(
       `wing_${side}_wrist`,
       `wing_${side}_inner`,
       [x2, 46, 2],
-      [evenLo(Math.min(x2, x3) - 4), evenLo(40), evenLo(-18)],
-      [Math.max(x2, x3) + 4, 50, 9],
+      [evenLo(Math.min(x2, x3) - 4), evenLo(38), evenLo(-28)],
+      [Math.max(x2, x3) + 4, 53, 9],
       ({ point, rod }) => {
         rod(
           [
-            [x2, 46, 2, 2.5],
-            [x3, 46, -1, 2.0],
+            [x2 - s * 2, 46, 2, 2.6],
+            [x3 + s * 1, 46, -1, 2.1],
           ],
           PAL.snowWhite
         );
-        for (let x = Math.min(x2, x3); x <= Math.max(x2, x3); x++) {
-          const t = Math.abs(x - x2) / Math.max(1, Math.abs(x3 - x2));
-          const serration = Math.abs(x) % 3 === 0 ? -2 : 0;
-          const zMin = Math.round(-14 + t * 3) + serration;
-          for (let z = zMin; z <= 4; z++) {
-            const col =
-              z <= zMin + 2
-                ? PAL.galeBright
-                : z <= -4
-                  ? PAL.snowWhite
-                  : z <= -1
-                    ? PAL.silverLight
-                    : PAL.slateMid;
-            point(x, 45, z, PAL.silverPale);
-            point(x, 46, z, col);
-          }
-        }
+        drawGaleWing(point, x2 - s * 2, x3 + s * 1, 46, 46, 5, 2, -23, -20, true, 3);
       }
     );
 
@@ -553,26 +604,17 @@ export function buildVisual(ctx = {}) {
       `wing_${side}_tip`,
       `wing_${side}_wrist`,
       [x3, 46, -1],
-      [evenLo(Math.min(x3, x4) - 3), evenLo(41), evenLo(-14)],
-      [Math.max(x3, x4) + 3, 49, 5],
+      [evenLo(Math.min(x3, x4) - 4), evenLo(39), evenLo(-24)],
+      [Math.max(x3, x4) + 4, 52, 5],
       ({ point, rod }) => {
         rod(
           [
-            [x3, 46, -1, 1.9],
-            [x4, 47, -5, 1.0],
+            [x3 - s * 2, 46, -1, 2.0],
+            [x4, 47, -5, 1.2],
           ],
           PAL.galeBright
         );
-        for (let x = Math.min(x3, x4); x <= Math.max(x3, x4); x++) {
-          const t = Math.abs(x - x3) / Math.max(1, Math.abs(x4 - x3));
-          const zMin = Math.round(-11 + t * 5);
-          const zMax = Math.round(2 - t * 5);
-          for (let z = zMin; z <= zMax; z++) {
-            const col = z <= zMin + 2 || t > 0.72 ? PAL.galeEdge : PAL.snowWhite;
-            point(x, 45, z, PAL.galeCyan);
-            point(x, 46, z, col);
-          }
-        }
+        drawGaleWing(point, x3 - s * 2, x4, 46, 47, 2, -3, -20, -10, true, 2);
       }
     );
   }
