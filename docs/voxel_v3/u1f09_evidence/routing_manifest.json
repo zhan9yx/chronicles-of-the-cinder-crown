@@ -1,0 +1,51 @@
+{
+  "wave": "U1F09",
+  "standard": "unified_variant_b_0.0625m",
+  "assignedIds": [
+    "c6_guild_bounty_board_hall",
+    "c6_guild_herb_kiln_drying_house",
+    "c6_guild_homestead_timber_granary",
+    "c6_guild_mana_crystal_watchtower",
+    "c6_guild_tannery_drying_shed"
+  ],
+  "manifestIds": [
+    "c6_guild_bounty_board_hall",
+    "c6_guild_herb_kiln_drying_house",
+    "c6_guild_homestead_timber_granary",
+    "c6_guild_mana_crystal_watchtower",
+    "c6_guild_tannery_drying_shed"
+  ],
+  "idSetParity": true,
+  "routes": [
+    {
+      "id": "c6_guild_bounty_board_hall",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_bounty_board_hall.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c6_guild_herb_kiln_drying_house",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_herb_kiln_drying_house.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c6_guild_homestead_timber_granary",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_homestead_timber_granary.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c6_guild_mana_crystal_watchtower",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_mana_crystal_watchtower.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c6_guild_tannery_drying_shed",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_tannery_drying_shed.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    }
+  ]
+}

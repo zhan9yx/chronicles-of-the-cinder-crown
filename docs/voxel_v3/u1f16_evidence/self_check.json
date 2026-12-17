@@ -1,0 +1,179 @@
+{
+  "wave": "U1F16",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalModified": [],
+  "illegalUntracked": [],
+  "results": [
+    {
+      "id": "c8_shop_tiered_archive_bookhall",
+      "relPath": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_tiered_archive_bookhall.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 75400,
+      "newVerts": 167300,
+      "lod1Verts": 87208,
+      "minVerts": 105560,
+      "maxVerts": 335000,
+      "oldColors": 1824,
+      "newColors": 6819,
+      "minColors": 2189,
+      "oldSizeM": [
+        9.68,
+        10.72,
+        7.68
+      ],
+      "newSizeM": [
+        9.625,
+        10.6875,
+        7.5626
+      ],
+      "driftPct": [
+        0.57,
+        0.3,
+        1.53
+      ],
+      "minY": 0,
+      "drawCalls": 4,
+      "errors": []
+    },
+    {
+      "id": "c8_str_fishmarket_boardwalk",
+      "relPath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_fishmarket_boardwalk.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 64368,
+      "newVerts": 231580,
+      "lod1Verts": 139560,
+      "minVerts": 95000,
+      "maxVerts": 335000,
+      "oldColors": 3798,
+      "newColors": 12967,
+      "minColors": 4558,
+      "oldSizeM": [
+        10.8,
+        6.1,
+        8.8
+      ],
+      "newSizeM": [
+        10.8126,
+        6.125,
+        8.8126
+      ],
+      "driftPct": [
+        0.12,
+        0.41,
+        0.14
+      ],
+      "minY": 0,
+      "drawCalls": 2,
+      "errors": []
+    },
+    {
+      "id": "c8_str_locust_shade_court",
+      "relPath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_locust_shade_court.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 93968,
+      "newVerts": 280800,
+      "lod1Verts": 117464,
+      "minVerts": 131555,
+      "maxVerts": 335000,
+      "oldColors": 1682,
+      "newColors": 6434,
+      "minColors": 2018,
+      "oldSizeM": [
+        12.4,
+        8.6,
+        11.8
+      ],
+      "newSizeM": [
+        12.375,
+        8.5625,
+        11.75
+      ],
+      "driftPct": [
+        0.2,
+        0.44,
+        0.42
+      ],
+      "minY": 0,
+      "drawCalls": 2,
+      "errors": []
+    },
+    {
+      "id": "c8_str_open_timber_stage",
+      "relPath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_open_timber_stage.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 48716,
+      "newVerts": 119712,
+      "lod1Verts": 55044,
+      "minVerts": 95000,
+      "maxVerts": 335000,
+      "oldColors": 3420,
+      "newColors": 5272,
+      "minColors": 4104,
+      "oldSizeM": [
+        12,
+        8.5,
+        8.8
+      ],
+      "newSizeM": [
+        12,
+        8.5,
+        8.8126
+      ],
+      "driftPct": [
+        0,
+        0,
+        0.14
+      ],
+      "minY": 0,
+      "drawCalls": 6,
+      "errors": []
+    },
+    {
+      "id": "c8_str_spice_driedfruit_arcade",
+      "relPath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3b_c8_str_spice_driedfruit_arcade.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 71256,
+      "newVerts": 173568,
+      "lod1Verts": 71312,
+      "minVerts": 99758,
+      "maxVerts": 335000,
+      "oldColors": 1498,
+      "newColors": 4918,
+      "minColors": 2000,
+      "oldSizeM": [
+        9.84,
+        9.44,
+        7.68
+      ],
+      "newSizeM": [
+        9.8126,
+        9.375,
+        7.6876
+      ],
+      "driftPct": [
+        0.28,
+        0.69,
+        0.1
+      ],
+      "minY": 0,
+      "drawCalls": 4,
+      "errors": []
+    }
+  ]
+}

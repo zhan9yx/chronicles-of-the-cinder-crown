@@ -1,0 +1,179 @@
+{
+  "wave": "U1F05",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalModified": [],
+  "illegalUntracked": [],
+  "results": [
+    {
+      "id": "c1_prem_bridgehead_stone_general_shop",
+      "relPath": "src/content/packs/premises/p3b_c1_prem_bridgehead_stone_general_shop.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 82452,
+      "newVerts": 245072,
+      "lod1Verts": 106824,
+      "minVerts": 115433,
+      "maxVerts": 335000,
+      "oldColors": 1756,
+      "newColors": 5824,
+      "minColors": 2107,
+      "oldSizeM": [
+        11.44,
+        9.68,
+        8.56
+      ],
+      "newSizeM": [
+        11.4376,
+        9.6875,
+        8.5626
+      ],
+      "driftPct": [
+        0.02,
+        0.08,
+        0.03
+      ],
+      "minY": 0,
+      "drawCalls": 6,
+      "errors": []
+    },
+    {
+      "id": "c1_prem_greyharbor_teak_fish_warehouse",
+      "relPath": "src/content/packs/premises/p3b_c1_prem_greyharbor_teak_fish_warehouse.js",
+      "ok": true,
+      "compactStructure": true,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 23136,
+      "newVerts": 140764,
+      "lod1Verts": 77336,
+      "minVerts": 35000,
+      "maxVerts": 335000,
+      "oldColors": 609,
+      "newColors": 3679,
+      "minColors": 2000,
+      "oldSizeM": [
+        12.5,
+        11,
+        9.5
+      ],
+      "newSizeM": [
+        12.4376,
+        11,
+        9.5
+      ],
+      "driftPct": [
+        0.5,
+        0,
+        0
+      ],
+      "minY": 0,
+      "drawCalls": 10,
+      "errors": []
+    },
+    {
+      "id": "c1_prem_royal_road_coaching_inn_yard",
+      "relPath": "src/content/packs/premises/p3b_c1_prem_royal_road_coaching_inn_yard.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 95380,
+      "newVerts": 294916,
+      "lod1Verts": 134476,
+      "minVerts": 133532,
+      "maxVerts": 335000,
+      "oldColors": 1666,
+      "newColors": 6255,
+      "minColors": 2000,
+      "oldSizeM": [
+        12.96,
+        10.8,
+        9.2
+      ],
+      "newSizeM": [
+        13,
+        10.8125,
+        9.1876
+      ],
+      "driftPct": [
+        0.31,
+        0.12,
+        0.13
+      ],
+      "minY": 0,
+      "drawCalls": 6,
+      "errors": []
+    },
+    {
+      "id": "c5_prem_emerald_retort_alchemy_apothecarion",
+      "relPath": "src/content/packs/premises/p3b_c5_prem_emerald_retort_alchemy_apothecarion.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 118040,
+      "newVerts": 249052,
+      "lod1Verts": 107804,
+      "minVerts": 165256,
+      "maxVerts": 335000,
+      "oldColors": 5317,
+      "newColors": 7103,
+      "minColors": 6380,
+      "oldSizeM": [
+        11.1,
+        11.5,
+        8.7
+      ],
+      "newSizeM": [
+        11.125,
+        11.5,
+        8.75
+      ],
+      "driftPct": [
+        0.23,
+        0,
+        0.57
+      ],
+      "minY": 0,
+      "drawCalls": 5,
+      "errors": []
+    },
+    {
+      "id": "c1_settle_landmark_deepwater_timber_jetty",
+      "relPath": "src/content/packs/settlement_layouts/p4s2_deepwater_timber_jetty.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 117912,
+      "newVerts": 188328,
+      "lod1Verts": 103796,
+      "minVerts": 165077,
+      "maxVerts": 335000,
+      "oldColors": 4682,
+      "newColors": 6357,
+      "minColors": 5618,
+      "oldSizeM": [
+        11.7,
+        7.9,
+        14.5
+      ],
+      "newSizeM": [
+        11.625,
+        7.875,
+        14.4376
+      ],
+      "driftPct": [
+        0.64,
+        0.32,
+        0.43
+      ],
+      "minY": 0,
+      "drawCalls": 2,
+      "errors": []
+    }
+  ]
+}

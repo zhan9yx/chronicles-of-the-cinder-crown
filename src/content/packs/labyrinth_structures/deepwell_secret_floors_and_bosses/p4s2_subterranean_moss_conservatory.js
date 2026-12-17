@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_subterranean_moss_conservatory.js
- * Phase 4 (Wave P4B31) Building Upgrade:
+ * Wave U1F17 (Slot 4) Variant B In-Place Mastercraft Upgrade (0.0625m):
  * `c9_dws_enc_subterranean_moss_conservatory` (地下苔藓温龛 / Subterranean Warm-Moss Herbal Conservatory).
  * Pack: `pack_c9_deepwell_secret_floors_and_bosses`.
  *
@@ -10,6 +10,7 @@
 import { Vector3, Quaternion, Euler } from 'three';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_dws_enc_subterranean_moss_conservatory';
 export const ASSET_ID = entryId;
@@ -24,25 +25,26 @@ export const ASSET_META = Object.freeze({
     tags: Object.freeze(['labyrinth_structures', 'c9_lost_enclave', 'moss_conservatory', 'herbal_sanctuary']),
 });
 
-const VS = 0.1;
-const GRID_W = 124;
-const GRID_H = 86;
-const GRID_D = 104;
+const VS = 0.0625;
+const GRID_W = 198;
+const GRID_H = 138;
+const GRID_D = 166;
 
-// Exact occupied footprint envelope: X = 10..113 (10.4m), Z = 10..93 (8.4m)
-const ENV_X0 = 10;
-const ENV_X1 = 113;
-const ENV_Z0 = 10;
-const ENV_Z1 = 93;
-const BODY_X0 = 16;
-const BODY_X1 = 107;
-const BODY_Z0 = 16;
-const BODY_Z1 = 84;
+// Exact occupied footprint envelope at 0.0625m (S = 1.6):
+// X = 16..181 (166 voxels = 10.375m), Z = 16..149 (134 voxels = 8.375m), Y = 0..137 (138 voxels = 8.625m)
+const ENV_X0 = 16;
+const ENV_X1 = 181;
+const ENV_Z0 = 16;
+const ENV_Z1 = 149;
+const BODY_X0 = 26;
+const BODY_X1 = 171;
+const BODY_Z0 = 26;
+const BODY_Z1 = 134;
 const GRADE = 0;
-const FLOOR1 = 5;
-const PLATE = 46;
-const OCC_MID_X = (ENV_X0 + ENV_X1 + 1) * 0.5; // 62.0
-const OCC_MID_Z = (ENV_Z0 + ENV_Z1 + 1) * 0.5; // 52.0
+const FLOOR1 = 8;
+const PLATE = 74;
+const OCC_MID_X = (ENV_X0 + ENV_X1 + 1) * 0.5; // 99.0
+const OCC_MID_Z = (ENV_Z0 + ENV_Z1 + 1) * 0.5; // 83.0
 
 const wx = (vx) => Number(((vx + 0.5 - OCC_MID_X) * VS).toFixed(4));
 const wy = (vy) => Number(((vy - GRADE) * VS).toFixed(4));
@@ -117,11 +119,11 @@ export const interiorMeta = Object.freeze({
     plan: facadePlan,
     storyHeightsMeters: Object.freeze([Number(((PLATE - FLOOR1) * VS).toFixed(4))]),
     door: Object.freeze({
-        x: wx(61.5),
+        x: wx(98.5),
         y: wy(FLOOR1),
         z: wz(BODY_Z1),
-        widthMeters: Number((20 * VS).toFixed(4)),
-        heightMeters: Number((28 * VS).toFixed(4)),
+        widthMeters: Number((32 * VS).toFixed(4)),
+        heightMeters: Number((45 * VS).toFixed(4)),
     }),
     rooms: Object.freeze([
         Object.freeze({
@@ -130,10 +132,10 @@ export const interiorMeta = Object.freeze({
             story: 1,
             floorY: wy(FLOOR1),
             bounds: Object.freeze({
-                minX: wx(20),
-                maxX: wx(103),
-                minZ: wz(20),
-                maxZ: wz(78),
+                minX: wx(32),
+                maxX: wx(165),
+                minZ: wz(32),
+                maxZ: wz(125),
             }),
         }),
     ]),
@@ -147,14 +149,14 @@ export const furnishingMeta = Object.freeze({
         slots: 16,
     }),
     interactionSockets: Object.freeze([
-        makeSocket('sock_conservatory_door', '南侧铸铁拱门温室入口', [wx(61.5), wy(FLOOR1), wz(90)], [wx(61.5), wy(FLOOR1), wz(84)], [wx(61.5), wy(FLOOR1), wz(72)]),
-        makeSocket('sock_vent_fan', '穹顶青铜换气扇', [wx(61.5), wy(FLOOR1), wz(66)], [wx(61.5), wy(71), wz(52)], [wx(61.5), wy(FLOOR1), wz(70)], FAN_NODE),
-        makeSocket('sock_sprinkler_arm', '矿泉喷泉双臂旋转雾化器', [wx(61.5), wy(FLOOR1), wz(64)], [wx(61.5), wy(19), wz(52.5)], [wx(61.5), wy(FLOOR1), wz(68)], SPRINKLER_NODE),
-        makeSocket('sock_herb_sign', '门廊悬垂银叶草药铭牌', [wx(44), wy(FLOOR1), wz(90)], [wx(44), wy(25), wz(87)], [wx(44), wy(FLOOR1), wz(92)], SIGN_NODE),
-        makeSocket('sock_potting_bench', '北侧草药育苗分株台', [wx(50), wy(FLOOR1), wz(32)], [wx(50), wy(12), wz(25)], [wx(50), wy(FLOOR1), wz(36)]),
-        makeSocket('sock_garden_bench', '北侧温润石庐歇脚木凳', [wx(64), wy(FLOOR1), wz(32)], [wx(64), wy(9), wz(26)], [wx(64), wy(FLOOR1), wz(35)]),
-        makeSocket('sock_herb_chest', '东北草药种子储藏箱', [wx(78), wy(FLOOR1), wz(32)], [wx(78), wy(11), wz(25)], [wx(78), wy(FLOOR1), wz(35)]),
-        makeSocket('sock_mineral_fountain', '中央温润矿泉喷泉石池', [wx(61.5), wy(FLOOR1), wz(63)], [wx(61.5), wy(10), wz(60)], [wx(61.5), wy(FLOOR1), wz(67)]),
+        makeSocket('sock_conservatory_door', '南侧铸铁拱门温室入口', [wx(98.5), wy(FLOOR1), wz(144)], [wx(98.5), wy(FLOOR1), wz(134)], [wx(98.5), wy(FLOOR1), wz(115)]),
+        makeSocket('sock_vent_fan', '穹顶青铜换气扇', [wx(98.5), wy(FLOOR1), wz(106)], [wx(98.5), wy(114), wz(83)], [wx(98.5), wy(FLOOR1), wz(112)], FAN_NODE),
+        makeSocket('sock_sprinkler_arm', '矿泉喷泉双臂旋转雾化器', [wx(98.5), wy(FLOOR1), wz(102)], [wx(98.5), wy(30), wz(84)], [wx(98.5), wy(FLOOR1), wz(109)], SPRINKLER_NODE),
+        makeSocket('sock_herb_sign', '门廊悬垂银叶草药铭牌', [wx(70), wy(FLOOR1), wz(144)], [wx(70), wy(40), wz(139)], [wx(70), wy(FLOOR1), wz(147)], SIGN_NODE),
+        makeSocket('sock_potting_bench', '北侧草药育苗分株台', [wx(80), wy(FLOOR1), wz(51)], [wx(80), wy(19), wz(40)], [wx(80), wy(FLOOR1), wz(58)]),
+        makeSocket('sock_garden_bench', '北侧温润石庐歇脚木凳', [wx(102), wy(FLOOR1), wz(51)], [wx(102), wy(14), wz(42)], [wx(102), wy(FLOOR1), wz(56)]),
+        makeSocket('sock_herb_chest', '东北草药种子储藏箱', [wx(125), wy(FLOOR1), wz(51)], [wx(125), wy(18), wz(40)], [wx(125), wy(FLOOR1), wz(56)]),
+        makeSocket('sock_mineral_fountain', '中央温润矿泉喷泉石池', [wx(98.5), wy(FLOOR1), wz(101)], [wx(98.5), wy(16), wz(96)], [wx(98.5), wy(FLOOR1), wz(107)]),
     ]),
 });
 
@@ -164,14 +166,14 @@ export const kineticParts = Object.freeze([
         mode: 'rotate',
         axis: Object.freeze([0, 1, 0]),
         speed: 0.95,
-        pivot: Object.freeze([wx(61.5), wy(72), wz(52)]),
+        pivot: Object.freeze([wx(98.5), wy(115), wz(83)]),
     }),
     Object.freeze({
         node: SPRINKLER_NODE,
         mode: 'rotate',
         axis: Object.freeze([0, 1, 0]),
         speed: 0.65,
-        pivot: Object.freeze([wx(61.5), wy(21), wz(52.5)]),
+        pivot: Object.freeze([wx(98.5), wy(34), wz(84)]),
     }),
     Object.freeze({
         node: SIGN_NODE,
@@ -179,7 +181,7 @@ export const kineticParts = Object.freeze([
         axis: Object.freeze([0, 0, 1]),
         amplitude: 0.16,
         speed: 1.2,
-        pivot: Object.freeze([wx(44), wy(33), wz(87)]),
+        pivot: Object.freeze([wx(70), wy(53), wz(139)]),
     }),
 ]);
 
@@ -190,41 +192,41 @@ export const atomicSpec = Object.freeze({
             id: 'door_conservatory_main',
             kind: 'door',
             socket: 'sock_conservatory_door',
-            at: Object.freeze([wx(61.5), wy(18), wz(84)]),
+            at: Object.freeze([wx(98.5), wy(29), wz(134)]),
         }),
         Object.freeze({
             id: 'control_vent_fan',
             kind: 'control',
             socket: 'sock_vent_fan',
             node: FAN_NODE,
-            at: Object.freeze([wx(61.5), wy(72), wz(52)]),
+            at: Object.freeze([wx(98.5), wy(115), wz(83)]),
         }),
         Object.freeze({
             id: 'control_sprinkler_arm',
             kind: 'control',
             socket: 'sock_sprinkler_arm',
             node: SPRINKLER_NODE,
-            at: Object.freeze([wx(61.5), wy(21), wz(52.5)]),
+            at: Object.freeze([wx(98.5), wy(34), wz(84)]),
         }),
         Object.freeze({
             id: 'control_herb_sign',
             kind: 'control',
             socket: 'sock_herb_sign',
             node: SIGN_NODE,
-            at: Object.freeze([wx(44), wy(25), wz(87)]),
+            at: Object.freeze([wx(70), wy(40), wz(139)]),
         }),
         Object.freeze({
             id: 'station_herbal_potting_bench',
             kind: 'station',
             domain: 'herbalism',
             socket: 'sock_potting_bench',
-            at: Object.freeze([wx(50), wy(12), wz(25)]),
+            at: Object.freeze([wx(80), wy(19), wz(40)]),
         }),
         Object.freeze({
             id: 'seat_moss_garden_bench',
             kind: 'seat',
             socket: 'sock_garden_bench',
-            at: Object.freeze([wx(64), wy(9), wz(26)]),
+            at: Object.freeze([wx(102), wy(14), wz(42)]),
         }),
         Object.freeze({
             id: 'storage_herb_seed_chest',
@@ -232,46 +234,46 @@ export const atomicSpec = Object.freeze({
             slots: 16,
             accepts: Object.freeze(['herb', 'seed', 'moss', 'potion']),
             socket: 'sock_herb_chest',
-            at: Object.freeze([wx(78), wy(11), wz(25)]),
+            at: Object.freeze([wx(125), wy(18), wz(40)]),
         }),
         Object.freeze({
             id: 'water_mineral_fountain',
             kind: 'water',
             socket: 'sock_mineral_fountain',
-            at: Object.freeze([wx(61.5), wy(10), wz(58)]),
+            at: Object.freeze([wx(98.5), wy(16), wz(93)]),
         }),
     ]),
 });
 
 // 16 greenhouse glass panes across all 4 glazed facades + upper lantern cupola
 export const glassPanes = Object.freeze([
-    // South (+Z) glazed bays flanking portal (strictly outside portal x = 52..71)
-    Object.freeze({ position: Object.freeze([wx(27.5), wy(30), wz(83)]), size: Object.freeze([1.4, 2.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
-    Object.freeze({ position: Object.freeze([wx(43.5), wy(30), wz(83)]), size: Object.freeze([1.2, 2.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
-    Object.freeze({ position: Object.freeze([wx(79.5), wy(30), wz(83)]), size: Object.freeze([1.2, 2.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
-    Object.freeze({ position: Object.freeze([wx(95.5), wy(30), wz(83)]), size: Object.freeze([1.4, 2.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
+    // South (+Z) glazed bays flanking portal (strictly outside portal x = 83..114)
+    Object.freeze({ position: Object.freeze([wx(44), wy(48), wz(133)]), size: Object.freeze([1.4, 2.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
+    Object.freeze({ position: Object.freeze([wx(70), wy(48), wz(133)]), size: Object.freeze([1.2, 2.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
+    Object.freeze({ position: Object.freeze([wx(127), wy(48), wz(133)]), size: Object.freeze([1.2, 2.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
+    Object.freeze({ position: Object.freeze([wx(153), wy(48), wz(133)]), size: Object.freeze([1.4, 2.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
     // North (-Z) glazed conservatory bays
-    Object.freeze({ position: Object.freeze([wx(29.5), wy(30), wz(17)]), size: Object.freeze([1.6, 2.4]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
-    Object.freeze({ position: Object.freeze([wx(51.5), wy(30), wz(17)]), size: Object.freeze([1.6, 2.4]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
-    Object.freeze({ position: Object.freeze([wx(71.5), wy(30), wz(17)]), size: Object.freeze([1.6, 2.4]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
-    Object.freeze({ position: Object.freeze([wx(93.5), wy(30), wz(17)]), size: Object.freeze([1.6, 2.4]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
+    Object.freeze({ position: Object.freeze([wx(47), wy(48), wz(27)]), size: Object.freeze([1.6, 2.4]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
+    Object.freeze({ position: Object.freeze([wx(82), wy(48), wz(27)]), size: Object.freeze([1.6, 2.4]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
+    Object.freeze({ position: Object.freeze([wx(114), wy(48), wz(27)]), size: Object.freeze([1.6, 2.4]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
+    Object.freeze({ position: Object.freeze([wx(150), wy(48), wz(27)]), size: Object.freeze([1.6, 2.4]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
     // West (-X) & East (+X) greenhouse glass walls
-    Object.freeze({ position: Object.freeze([wx(17), wy(30), wz(36)]), size: Object.freeze([2.2, 2.4]), rotation: Object.freeze([0, -Math.PI / 2, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
-    Object.freeze({ position: Object.freeze([wx(17), wy(30), wz(66)]), size: Object.freeze([2.2, 2.4]), rotation: Object.freeze([0, -Math.PI / 2, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
-    Object.freeze({ position: Object.freeze([wx(106), wy(30), wz(36)]), size: Object.freeze([2.2, 2.4]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
-    Object.freeze({ position: Object.freeze([wx(106), wy(30), wz(66)]), size: Object.freeze([2.2, 2.4]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
+    Object.freeze({ position: Object.freeze([wx(27), wy(48), wz(58)]), size: Object.freeze([2.2, 2.4]), rotation: Object.freeze([0, -Math.PI / 2, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
+    Object.freeze({ position: Object.freeze([wx(27), wy(48), wz(106)]), size: Object.freeze([2.2, 2.4]), rotation: Object.freeze([0, -Math.PI / 2, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
+    Object.freeze({ position: Object.freeze([wx(170), wy(48), wz(58)]), size: Object.freeze([2.2, 2.4]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
+    Object.freeze({ position: Object.freeze([wx(170), wy(48), wz(106)]), size: Object.freeze([2.2, 2.4]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0xb6e8d4, opacity: 0.38 }),
     // Upper lantern cupola clerestory glass panels
-    Object.freeze({ position: Object.freeze([wx(61.5), wy(72), wz(65)]), size: Object.freeze([1.8, 0.85]), rotation: Object.freeze([0, 0, 0]), tint: 0xd8f5dc, opacity: 0.44 }),
-    Object.freeze({ position: Object.freeze([wx(61.5), wy(72), wz(39)]), size: Object.freeze([1.8, 0.85]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xd8f5dc, opacity: 0.44 }),
-    Object.freeze({ position: Object.freeze([wx(47), wy(72), wz(52)]), size: Object.freeze([1.6, 0.85]), rotation: Object.freeze([0, -Math.PI / 2, 0]), tint: 0xd8f5dc, opacity: 0.44 }),
-    Object.freeze({ position: Object.freeze([wx(76), wy(72), wz(52)]), size: Object.freeze([1.6, 0.85]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0xd8f5dc, opacity: 0.44 }),
+    Object.freeze({ position: Object.freeze([wx(98.5), wy(115), wz(104)]), size: Object.freeze([1.8, 0.85]), rotation: Object.freeze([0, 0, 0]), tint: 0xd8f5dc, opacity: 0.44 }),
+    Object.freeze({ position: Object.freeze([wx(98.5), wy(115), wz(62)]), size: Object.freeze([1.8, 0.85]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xd8f5dc, opacity: 0.44 }),
+    Object.freeze({ position: Object.freeze([wx(75), wy(115), wz(83)]), size: Object.freeze([1.6, 0.85]), rotation: Object.freeze([0, -Math.PI / 2, 0]), tint: 0xd8f5dc, opacity: 0.44 }),
+    Object.freeze({ position: Object.freeze([wx(122), wy(115), wz(83)]), size: Object.freeze([1.6, 0.85]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0xd8f5dc, opacity: 0.44 }),
 ]);
 
 export const clothParts = Object.freeze([
-    Object.freeze({ position: Object.freeze([wx(48), wy(36), wz(85.6)]), size: Object.freeze([0.85, 1.85]), rotation: Object.freeze([0, 0, 0]), tint: PALETTE.bannerSage, pin: 'top', amplitude: 0.07, phase: 0.2 }),
-    Object.freeze({ position: Object.freeze([wx(75), wy(36), wz(85.6)]), size: Object.freeze([0.85, 1.85]), rotation: Object.freeze([0, 0, 0]), tint: PALETTE.bannerSage, pin: 'top', amplitude: 0.07, phase: 1.5 }),
-    Object.freeze({ position: Object.freeze([wx(41), wy(35), wz(14.8)]), size: Object.freeze([1.0, 1.75]), rotation: Object.freeze([0, Math.PI, 0]), tint: PALETTE.linenShade, pin: 'top', amplitude: 0.06, phase: 2.3 }),
-    Object.freeze({ position: Object.freeze([wx(82), wy(35), wz(14.8)]), size: Object.freeze([1.0, 1.75]), rotation: Object.freeze([0, Math.PI, 0]), tint: PALETTE.linenShade, pin: 'top', amplitude: 0.06, phase: 3.1 }),
+    Object.freeze({ position: Object.freeze([wx(77), wy(58), wz(137)]), size: Object.freeze([0.85, 1.85]), rotation: Object.freeze([0, 0, 0]), tint: PALETTE.bannerSage, pin: 'top', amplitude: 0.07, phase: 0.2 }),
+    Object.freeze({ position: Object.freeze([wx(120), wy(58), wz(137)]), size: Object.freeze([0.85, 1.85]), rotation: Object.freeze([0, 0, 0]), tint: PALETTE.bannerSage, pin: 'top', amplitude: 0.07, phase: 1.5 }),
+    Object.freeze({ position: Object.freeze([wx(66), wy(56), wz(23.7)]), size: Object.freeze([1.0, 1.75]), rotation: Object.freeze([0, Math.PI, 0]), tint: PALETTE.linenShade, pin: 'top', amplitude: 0.06, phase: 2.3 }),
+    Object.freeze({ position: Object.freeze([wx(131), wy(56), wz(23.7)]), size: Object.freeze([1.0, 1.75]), rotation: Object.freeze([0, Math.PI, 0]), tint: PALETTE.linenShade, pin: 'top', amplitude: 0.06, phase: 3.1 }),
 ]);
 
 export const waterLayout = Object.freeze({
@@ -280,10 +282,10 @@ export const waterLayout = Object.freeze({
         Object.freeze({
             id: 'mineral_spring_fountain_pool',
             outlineXZ: Object.freeze([
-                Object.freeze([Number((wx(52) - 0.05).toFixed(4)), Number((wz(46) - 0.05).toFixed(4))]),
-                Object.freeze([Number((wx(71) + 0.05).toFixed(4)), Number((wz(46) - 0.05).toFixed(4))]),
-                Object.freeze([Number((wx(71) + 0.05).toFixed(4)), Number((wz(59) + 0.05).toFixed(4))]),
-                Object.freeze([Number((wx(52) - 0.05).toFixed(4)), Number((wz(59) + 0.05).toFixed(4))]),
+                Object.freeze([Number((wx(83) - 0.05).toFixed(4)), Number((wz(74) - 0.05).toFixed(4))]),
+                Object.freeze([Number((wx(114) + 0.05).toFixed(4)), Number((wz(74) - 0.05).toFixed(4))]),
+                Object.freeze([Number((wx(114) + 0.05).toFixed(4)), Number((wz(94) + 0.05).toFixed(4))]),
+                Object.freeze([Number((wx(83) - 0.05).toFixed(4)), Number((wz(94) + 0.05).toFixed(4))]),
             ]),
             bottomY: 0.6,
             levelY: 0.88,
@@ -295,17 +297,17 @@ export const waterLayout = Object.freeze({
         Object.freeze({
             id: 'fountain_spout_west',
             kind: 'pour',
-            source: Object.freeze([wx(59), 1.85, wz(52.5)]),
+            source: Object.freeze([wx(94), 1.85, wz(84)]),
             receiver: 'mineral_spring_fountain_pool',
-            landingXZ: Object.freeze([wx(56), wz(52.5)]),
+            landingXZ: Object.freeze([wx(90), wz(84)]),
             widthM: 0.12,
         }),
         Object.freeze({
             id: 'fountain_spout_east',
             kind: 'pour',
-            source: Object.freeze([wx(64), 1.85, wz(52.5)]),
+            source: Object.freeze([wx(102), 1.85, wz(84)]),
             receiver: 'mineral_spring_fountain_pool',
-            landingXZ: Object.freeze([wx(67), wz(52.5)]),
+            landingXZ: Object.freeze([wx(107), wz(84)]),
             widthM: 0.12,
         }),
     ]),
@@ -318,11 +320,11 @@ function hash3(x, y, z) {
 }
 
 function mossStoneTone(x, y, z, allowMoss = true) {
-    const course = Math.floor(y / 3);
-    const bx = Math.floor((x + (course & 1) * 3) / 6);
-    const bz = Math.floor((z + (course & 1) * 3) / 6);
+    const course = Math.floor(y / 5);
+    const bx = Math.floor((x + (course & 1) * 5) / 10);
+    const bz = Math.floor((z + (course & 1) * 5) / 10);
     const h = hash3(bx, course, bz);
-    if (allowMoss && y <= 16 && h < 42) return h < 18 ? PALETTE.mossDark : PALETTE.mossMid;
+    if (allowMoss && y <= 26 && h < 44) return h < 19 ? PALETTE.mossDark : PALETTE.mossMid;
     if (h < 95) return PALETTE.stoneDark;
     if (h < 200) return PALETTE.stoneMid;
     return PALETTE.stoneLight;
@@ -330,7 +332,7 @@ function mossStoneTone(x, y, z, allowMoss = true) {
 
 const _PAINTER_CACHE = new Map();
 const _PAINT_KIND = { stone: 'ashlar', wood: 'timber', slate: 'tile', foliage: 'thatch' };
-function samplePaint(surface, hex, x, y, z) {
+function samplePaint(surface, hex, x, y, z, quant = 2) {
     if (surface === 'emissive_glow' || surface === 'emissive_rune') return hex;
     const kind = _PAINT_KIND[surface] || surface;
     const key = `${kind}:${hex}`;
@@ -339,24 +341,43 @@ function samplePaint(surface, hex, x, y, z) {
         fn = paint(kind, hex);
         _PAINTER_CACHE.set(key, fn);
     }
+    if (quant > 1) {
+        return fn(
+            Math.floor(x / quant) * quant,
+            Math.floor(y / quant) * quant,
+            Math.floor(z / quant) * quant
+        );
+    }
     return fn(x, y, z);
 }
 
-function paintBox(g, x0, y0, z0, x1, y1, z1, surface, colorOrFn, matKey = surface) {
+function paintBox(g, x0, y0, z0, x1, y1, z1, surface, colorOrFn, matKey = surface, quant = 2) {
     const fn = typeof colorOrFn === 'function' ? colorOrFn : null;
-    for (let x = x0; x <= x1; x++) {
-        for (let y = y0; y <= y1; y++) {
-            for (let z = z0; z <= z1; z++) {
-                g.set(x, y, z, samplePaint(surface, fn ? fn(x, y, z) : colorOrFn, x, y, z), matKey);
+    const ax = Math.max(0, Math.min(g.dimX - 1, Math.min(x0, x1)));
+    const bx = Math.max(0, Math.min(g.dimX - 1, Math.max(x0, x1)));
+    const ay = Math.max(0, Math.min(g.dimY - 1, Math.min(y0, y1)));
+    const by = Math.max(0, Math.min(g.dimY - 1, Math.max(y0, y1)));
+    const az = Math.max(0, Math.min(g.dimZ - 1, Math.min(z0, z1)));
+    const bz = Math.max(0, Math.min(g.dimZ - 1, Math.max(z0, z1)));
+    for (let x = ax; x <= bx; x++) {
+        for (let y = ay; y <= by; y++) {
+            for (let z = az; z <= bz; z++) {
+                g.set(x, y, z, samplePaint(surface, fn ? fn(x, y, z) : colorOrFn, x, y, z, quant), matKey);
             }
         }
     }
 }
 
 function clearBox(g, x0, y0, z0, x1, y1, z1) {
-    for (let x = x0; x <= x1; x++) {
-        for (let y = y0; y <= y1; y++) {
-            for (let z = z0; z <= z1; z++) {
+    const ax = Math.max(0, Math.min(g.dimX - 1, Math.min(x0, x1)));
+    const bx = Math.max(0, Math.min(g.dimX - 1, Math.max(x0, x1)));
+    const ay = Math.max(0, Math.min(g.dimY - 1, Math.min(y0, y1)));
+    const by = Math.max(0, Math.min(g.dimY - 1, Math.max(y0, y1)));
+    const az = Math.max(0, Math.min(g.dimZ - 1, Math.min(z0, z1)));
+    const bz = Math.max(0, Math.min(g.dimZ - 1, Math.max(z0, z1)));
+    for (let x = ax; x <= bx; x++) {
+        for (let y = ay; y <= by; y++) {
+            for (let z = az; z <= bz; z++) {
                 g.clear(x, y, z);
             }
         }
@@ -364,41 +385,45 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
 }
 
 function buildVentFanGrid() {
-    const sx = 14;
-    const sy = 6;
-    const sz = 14;
+    const sx = 22;
+    const sy = 10;
+    const sz = 22;
     const sub = new VoxelCraftGrid(sx, sy, sz, { voxelSizeMeters: VS });
-    paintBox(sub, 6, 0, 6, 7, 5, 7, 'metal', PALETTE.ironDark, 'metal');
-    paintBox(sub, 0, 2, 6, 13, 3, 7, 'metal', PALETTE.bronzeTrim, 'metal');
-    paintBox(sub, 6, 2, 0, 7, 3, 13, 'metal', PALETTE.bronzeTrim, 'metal');
-    paintBox(sub, 5, 1, 5, 8, 4, 8, 'metal', PALETTE.bronzePatina, 'metal');
+    paintBox(sub, 9, 0, 9, 12, 9, 12, 'metal', PALETTE.ironDark, 'metal', 1);
+    paintBox(sub, 0, 3, 9, 21, 5, 12, 'metal', PALETTE.bronzeTrim, 'metal', 1);
+    paintBox(sub, 9, 3, 0, 12, 5, 21, 'metal', PALETTE.bronzeTrim, 'metal', 1);
+    paintBox(sub, 1, 4, 8, 20, 4, 13, 'metal', PALETTE.bronzePatina, 'metal', 1);
+    paintBox(sub, 8, 4, 1, 13, 4, 20, 'metal', PALETTE.bronzePatina, 'metal', 1);
+    paintBox(sub, 8, 2, 8, 13, 7, 13, 'metal', PALETTE.bronzePatina, 'metal', 1);
     return sub;
 }
 
 function buildSprinklerArmGrid() {
-    const sx = 14;
-    const sy = 5;
-    const sz = 4;
+    const sx = 22;
+    const sy = 8;
+    const sz = 6;
     const sub = new VoxelCraftGrid(sx, sy, sz, { voxelSizeMeters: VS });
-    paintBox(sub, 6, 0, 1, 7, 4, 2, 'metal', PALETTE.bronzePatina, 'metal');
-    paintBox(sub, 0, 2, 1, 13, 3, 2, 'metal', PALETTE.bronzeTrim, 'metal');
-    paintBox(sub, 0, 1, 1, 1, 3, 2, 'metal', PALETTE.ironMid, 'metal');
-    paintBox(sub, 12, 1, 1, 13, 3, 2, 'metal', PALETTE.ironMid, 'metal');
+    paintBox(sub, 9, 0, 1, 12, 7, 4, 'metal', PALETTE.bronzePatina, 'metal', 1);
+    paintBox(sub, 0, 3, 2, 21, 5, 3, 'metal', PALETTE.bronzeTrim, 'metal', 1);
+    paintBox(sub, 0, 2, 1, 2, 5, 4, 'metal', PALETTE.ironMid, 'metal', 1);
+    paintBox(sub, 19, 2, 1, 21, 5, 4, 'metal', PALETTE.ironMid, 'metal', 1);
     return sub;
 }
 
 function buildHerbSignGrid() {
-    const sx = 10;
-    const sy = 10;
-    const sz = 4;
+    const sx = 16;
+    const sy = 16;
+    const sz = 6;
     const sub = new VoxelCraftGrid(sx, sy, sz, { voxelSizeMeters: VS });
-    paintBox(sub, 2, 8, 1, 3, 9, 2, 'metal', PALETTE.ironDark, 'metal');
-    paintBox(sub, 6, 8, 1, 7, 9, 2, 'metal', PALETTE.ironDark, 'metal');
-    paintBox(sub, 1, 0, 1, 8, 7, 2, 'wood', PALETTE.timberDark, 'wood');
-    paintBox(sub, 0, 0, 1, 0, 7, 2, 'metal', PALETTE.bronzePatina, 'metal');
-    paintBox(sub, 9, 0, 1, 9, 7, 2, 'metal', PALETTE.bronzePatina, 'metal');
-    paintBox(sub, 4, 1, 0, 5, 6, 3, 'metal', PALETTE.bronzeTrim, 'metal');
-    paintBox(sub, 3, 3, 0, 6, 5, 3, 'foliage', PALETTE.silverLichen, 'foliage');
+    paintBox(sub, 3, 13, 2, 5, 15, 3, 'metal', PALETTE.ironDark, 'metal', 1);
+    paintBox(sub, 10, 13, 2, 12, 15, 3, 'metal', PALETTE.ironDark, 'metal', 1);
+    paintBox(sub, 2, 1, 2, 13, 12, 3, 'wood', PALETTE.timberDark, 'wood', 1);
+    paintBox(sub, 0, 0, 1, 1, 12, 4, 'metal', PALETTE.bronzePatina, 'metal', 1);
+    paintBox(sub, 14, 0, 1, 15, 12, 4, 'metal', PALETTE.bronzePatina, 'metal', 1);
+    paintBox(sub, 1, 0, 1, 14, 1, 4, 'metal', PALETTE.bronzeTrim, 'metal', 1);
+    paintBox(sub, 1, 11, 1, 14, 12, 4, 'metal', PALETTE.bronzeTrim, 'metal', 1);
+    paintBox(sub, 7, 2, 1, 8, 10, 4, 'metal', PALETTE.bronzeTrim, 'metal', 1);
+    paintBox(sub, 5, 5, 0, 10, 8, 5, 'foliage', PALETTE.silverLichen, 'foliage', 1);
     return sub;
 }
 
@@ -445,172 +470,231 @@ function attachKineticChild(handle, nodeName, subGrid, worldPos, pivotLocal, lod
 
 function buildBaseGrid() {
     const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+    const stonePaintMid = paint('ashlar', PALETTE.stoneMid);
+    const stonePaintCap = paint('ashlar', PALETTE.stoneCap);
+    const stonePaintDark = paint('ashlar', PALETTE.stoneDark);
+    const metalPaintPatina = paint('metal', PALETTE.bronzePatina);
+    const metalPaintIron = paint('metal', PALETTE.ironDark);
 
-    // 1. Grounded mossy ashlar plinth (y = 0..4, X = 10..113, Z = 12..88)
-    paintBox(g, 10, 0, 12, 113, 4, 88, 'stone', (x, y, z) =>
-        y === 4 && (x === 10 || x === 113 || z === 12 || z === 88) ? PALETTE.stoneCap : mossStoneTone(x, y, z, true),
+    // 1. Grounded mossy ashlar plinth (y = 0..7, X = 16..181, Z = 19..141)
+    paintBox(g, ENV_X0, 0, 19, ENV_X1, 7, 141, 'stone', (x, y, z) =>
+        y === 7 && (x <= ENV_X0 + 1 || x >= ENV_X1 - 1 || z <= 20 || z >= 140)
+            ? PALETTE.stoneCap
+            : mossStoneTone(x, y, z, true),
         'stone',
+        2,
     );
-    // South entry stairs (z = 88..93) & North garden terrace apron (z = 10..12)
-    paintBox(g, 48, 0, 88, 75, 3, 91, 'stone', (x, y, z) => mossStoneTone(x, y, z, true), 'stone');
-    paintBox(g, 48, 0, 91, 75, 1, 93, 'stone', (x, y, z) => mossStoneTone(x, y, z, true), 'stone');
-    paintBox(g, 48, 0, 10, 75, 3, 12, 'stone', (x, y, z) => mossStoneTone(x, y, z, true), 'stone');
+    // South entry stairs (z = 141..149) & North garden terrace apron (z = 16..19)
+    paintBox(g, 77, 0, 141, 120, 5, 145, 'stone', (x, y, z) => mossStoneTone(x, y, z, true), 'stone', 2);
+    paintBox(g, 77, 0, 146, 120, 2, ENV_Z1, 'stone', (x, y, z) => mossStoneTone(x, y, z, true), 'stone', 2);
+    paintBox(g, 77, 0, ENV_Z0, 120, 5, 19, 'stone', (x, y, z) => mossStoneTone(x, y, z, true), 'stone', 2);
+    // Subtle carved plinth weep/drain arches along the outer stone apron
+    for (const ax of [36, 62, 135, 161]) {
+        clearBox(g, ax - 3, 1, 139, ax + 3, 4, 141);
+        clearBox(g, ax - 3, 1, 19, ax + 3, 4, 21);
+    }
 
-    // Interior flagstone paving (y = 4)
-    paintBox(g, 18, 4, 18, 105, 4, 82, 'stone', (x, y, z) =>
-        ((x + z) & 3) === 0 ? PALETTE.stoneDark : PALETTE.stoneMid,
+    // Interior flagstone paving (y = 7)
+    paintBox(g, 29, 7, 29, 168, 7, 131, 'stone', (x, y, z) =>
+        ((Math.floor(x / 6) + Math.floor(z / 6)) & 1) === 0 ? PALETTE.stoneDark : PALETTE.stoneMid,
         'stone',
+        2,
     );
 
-    // 2. Dwarf Ashlar Perimeter Wall (y = 5..16) + Corner/Bay Stone Piers
-    paintBox(g, BODY_X0, 5, BODY_Z0, BODY_X1, 16, BODY_Z1, 'stone', (x, y, z) =>
-        y === 16 ? PALETTE.stoneCap : mossStoneTone(x, y, z, true),
+    // 2. Dwarf Ashlar Perimeter Wall (y = 8..26)
+    paintBox(g, BODY_X0, FLOOR1, BODY_Z0, BODY_X1, 26, BODY_Z1, 'stone', (x, y, z) =>
+        y >= 25 ? PALETTE.stoneCap : mossStoneTone(x, y, z, true),
         'stone',
+        2,
     );
-    // Hollow conservatory interior down to y = 5
-    clearBox(g, 20, 5, 20, 103, 16, 80);
+    // Hollow conservatory interior down to y = FLOOR1
+    clearBox(g, 32, FLOOR1, 32, 165, 26, 128);
 
-    // 3. Wrought-Iron & Patina-Bronze Glazed Arcade Columns & Top Plate (y = 17..45)
-    // Perimeter stone corner piers (solid to plate y = 45)
-    const cornerPiers = [
-        [14, 19, 80, 85],
-        [104, 109, 80, 85],
-        [14, 19, 15, 20],
-        [104, 109, 15, 20],
-    ];
-    for (const [x0, x1, z0, z1] of cornerPiers) {
-        paintBox(g, x0, 5, z0, x1, 45, z1, 'stone', (x, y, z) =>
-            (y === 16 || y === 32 || y === 45) ? PALETTE.stoneCap : mossStoneTone(x, y, z, y < 18),
-            'stone',
-        );
+    // 3. ArchitecturalRelief wallFrames, steppedPiers & archRings on all 4 facades
+    const fFront = wallFrame(g, 'front', BODY_Z1);
+    const fRear = wallFrame(g, 'rear', BODY_Z0);
+    const fLeft = wallFrame(g, 'left', BODY_X0);
+    const fRight = wallFrame(g, 'right', BODY_X1);
+
+    // Molded stone dado plinth band & sill cap along all 4 dwarf walls
+    for (const [stamp, u0, u1] of [
+        [fFront, BODY_X0, BODY_X1],
+        [fRear, BODY_X0, BODY_X1],
+        [fLeft, BODY_Z0, BODY_Z1],
+        [fRight, BODY_Z0, BODY_Z1],
+    ]) {
+        stamp(u0, FLOOR1, 1, u1, FLOOR1 + 2, 2, stonePaintDark, 'stone');
+        stamp(u0, 24, 1, u1, 26, 3, stonePaintCap, 'stone');
+        stamp(u0, 69, 1, u1, 71, 2, metalPaintIron, 'metal');
     }
 
-    // Iron mullions along South (+Z, z = 82..84) and North (-Z, z = 16..18)
-    for (const mx of [35, 50, 73, 88]) {
-        paintBox(g, mx, 17, 82, mx + 1, 45, 84, 'metal', PALETTE.ironDark, 'metal');
+    // Corner stepped stone piers (solid to plate y = 73) via steppedPier
+    for (const px of [BODY_X0 + 2, BODY_X1 - 2]) {
+        steppedPier(fFront, { center: px, base: FLOOR1, spring: PLATE - 1, half: 3, stone: stonePaintMid, trim: stonePaintCap });
+        steppedPier(fRear, { center: px, base: FLOOR1, spring: PLATE - 1, half: 3, stone: stonePaintMid, trim: stonePaintCap });
     }
-    for (const mx of [40, 61, 82]) {
-        paintBox(g, mx, 17, 16, mx + 1, 45, 18, 'metal', PALETTE.ironDark, 'metal');
+    for (const pz of [BODY_Z0 + 2, BODY_Z1 - 2]) {
+        steppedPier(fLeft, { center: pz, base: FLOOR1, spring: PLATE - 1, half: 3, stone: stonePaintMid, trim: stonePaintCap });
+        steppedPier(fRight, { center: pz, base: FLOOR1, spring: PLATE - 1, half: 3, stone: stonePaintMid, trim: stonePaintCap });
     }
-    // Iron mullions along West (-X, x = 16..18) and East (+X, x = 105..107)
-    for (const mz of [50, 51]) {
-        paintBox(g, 16, 17, mz, 18, 45, mz, 'metal', PALETTE.ironDark, 'metal');
-        paintBox(g, 105, 17, mz, 107, 45, mz, 'metal', PALETTE.ironDark, 'metal');
+    // Intermediate stepped pilasters along dwarf walls & glazed arcade mullions
+    for (const mx of [56, 80, 117, 141]) {
+        steppedPier(fFront, { center: mx, base: FLOOR1, spring: 26, half: 2, stone: stonePaintMid, trim: stonePaintCap });
+        paintBox(g, mx - 1, 27, 131, mx + 1, 72, 134, 'metal', PALETTE.ironDark, 'metal', 2);
+        paintBox(g, mx, 27, 134, mx, 71, 135, 'metal', PALETTE.bronzePatina, 'metal', 2);
     }
-    // Horizontal iron transom bars at y = 43..45 around entire perimeter
-    paintBox(g, 16, 43, 82, 107, 45, 84, 'metal', PALETTE.ironMid, 'metal');
-    paintBox(g, 16, 43, 16, 107, 45, 18, 'metal', PALETTE.ironMid, 'metal');
-    paintBox(g, 16, 43, 16, 18, 45, 84, 'metal', PALETTE.ironMid, 'metal');
-    paintBox(g, 105, 43, 16, 107, 45, 84, 'metal', PALETTE.ironMid, 'metal');
+    for (const mx of [64, 98, 131]) {
+        steppedPier(fRear, { center: mx, base: FLOOR1, spring: 26, half: 2, stone: stonePaintMid, trim: stonePaintCap });
+        paintBox(g, mx - 1, 27, 26, mx + 1, 72, 29, 'metal', PALETTE.ironDark, 'metal', 2);
+        paintBox(g, mx, 27, 25, mx, 71, 26, 'metal', PALETTE.bronzePatina, 'metal', 2);
+    }
+    for (const mz of [80, 81]) {
+        paintBox(g, 26, 27, mz, 29, 72, mz, 'metal', PALETTE.ironDark, 'metal', 2);
+        paintBox(g, 168, 27, mz, 171, 72, mz, 'metal', PALETTE.ironDark, 'metal', 2);
+    }
+    steppedPier(fLeft, { center: 80, base: FLOOR1, spring: 26, half: 2, stone: stonePaintMid, trim: stonePaintCap });
+    steppedPier(fRight, { center: 80, base: FLOOR1, spring: 26, half: 2, stone: stonePaintMid, trim: stonePaintCap });
 
-    // 4. Unobstructed South Main Portal (+Z, x = 52..71, y = 5..33, z = 80..86)
-    clearBox(g, 52, 5, 80, 71, 33, 86);
-    paintBox(g, 49, 5, 84, 51, 35, 86, 'stone', PALETTE.stoneCap, 'stone');
-    paintBox(g, 72, 5, 84, 74, 35, 86, 'stone', PALETTE.stoneCap, 'stone');
-    paintBox(g, 49, 34, 84, 74, 37, 86, 'metal', PALETTE.bronzePatina, 'metal');
-    paintBox(g, 59, 35, 85, 64, 37, 86, 'emissive_rune', PALETTE.sporeGlow, 'emissive_rune');
-    // Hanging herb-sign wrought-iron bracket (SW of portal, x = 43..45, y = 34..35, z = 84..89)
-    paintBox(g, 43, 34, 84, 49, 35, 86, 'metal', PALETTE.ironDark, 'metal');
-    paintBox(g, 43, 34, 86, 45, 35, 89, 'metal', PALETTE.ironDark, 'metal');
-    paintBox(g, 43, 32, 84, 45, 33, 86, 'metal', PALETTE.bronzeTrim, 'metal');
+    // Horizontal iron & patina-bronze transom bars at y = 69..73 around entire perimeter
+    paintBox(g, 26, 69, 131, 171, 73, 134, 'metal', PALETTE.ironMid, 'metal', 2);
+    paintBox(g, 26, 69, 26, 171, 73, 29, 'metal', PALETTE.ironMid, 'metal', 2);
+    paintBox(g, 26, 69, 26, 29, 73, 134, 'metal', PALETTE.ironMid, 'metal', 2);
+    paintBox(g, 168, 69, 26, 171, 73, 134, 'metal', PALETTE.ironMid, 'metal', 2);
 
-    // 5. Stepped Ribbed Conservatory Vault & Glazed Cupola Lantern (y = 46..85)
-    paintBox(g, 14, 46, 14, 109, 47, 86, 'metal', PALETTE.bronzePatina, 'metal');
-    for (let step = 0; step <= 18; step++) {
-        const y = 48 + step;
+    // Glazed arcade decorative archRings crowning side & rear greenhouse bays
+    for (const cx of [45, 152]) {
+        archRing(fFront, { center: cx, spring: 57, radius: 9, thickness: 2, depth: 3, stone: metalPaintPatina, joint: metalPaintIron, key: PALETTE.bronzeTrim });
+    }
+    for (const cx of [47, 81, 114, 150]) {
+        archRing(fRear, { center: cx, spring: 57, radius: 10, thickness: 2, depth: 3, stone: metalPaintPatina, joint: metalPaintIron, key: PALETTE.bronzeTrim });
+    }
+    for (const cz of [54, 106]) {
+        archRing(fLeft, { center: cz, spring: 56, radius: 11, thickness: 2, depth: 3, stone: metalPaintPatina, joint: metalPaintIron, key: PALETTE.bronzeTrim });
+        archRing(fRight, { center: cz, spring: 56, radius: 11, thickness: 2, depth: 3, stone: metalPaintPatina, joint: metalPaintIron, key: PALETTE.bronzeTrim });
+    }
+
+    // 4. Unobstructed South Main Portal (+Z, x = 83..114, y = 8..53, z = 128..140)
+    clearBox(g, 83, FLOOR1, 128, 114, 53, 140);
+    paintBox(g, 78, FLOOR1, 134, 82, 56, 138, 'stone', PALETTE.stoneCap, 'stone', 2);
+    paintBox(g, 115, FLOOR1, 134, 119, 56, 138, 'stone', PALETTE.stoneCap, 'stone', 2);
+    // Grand carved stone & patina-bronze portal archRing
+    archRing(fFront, {
+        center: 98,
+        spring: 40,
+        radius: 15,
+        thickness: 4,
+        depth: 5,
+        stone: stonePaintCap,
+        joint: stonePaintDark,
+        key: PALETTE.bronzePatina,
+    });
+    paintBox(g, 78, 54, 134, 119, 59, 138, 'metal', PALETTE.bronzePatina, 'metal', 2);
+    paintBox(g, 94, 56, 136, 102, 59, 139, 'emissive_rune', PALETTE.sporeGlow, 'emissive_rune', 1);
+    // Re-assert completely clear walkable portal opening
+    clearBox(g, 83, FLOOR1, 128, 114, 53, 140);
+
+    // Hanging herb-sign wrought-iron bracket (SW of portal, x = 68..78, y = 51..56, z = 134..142)
+    paintBox(g, 68, 54, 134, 78, 56, 137, 'metal', PALETTE.ironDark, 'metal', 2);
+    paintBox(g, 68, 54, 137, 72, 56, 142, 'metal', PALETTE.ironDark, 'metal', 2);
+    paintBox(g, 68, 51, 134, 72, 53, 137, 'metal', PALETTE.bronzeTrim, 'metal', 2);
+
+    // 5. Stepped Ribbed Conservatory Vault & Glazed Cupola Lantern (y = 74..137)
+    paintBox(g, 22, PLATE, 22, 175, PLATE + 2, 138, 'metal', PALETTE.bronzePatina, 'metal', 2);
+    for (let step = 0; step <= 29; step++) {
+        const y = PLATE + 3 + step;
         const ix = Math.floor(step * 1.1);
         const iz = Math.floor(step * 0.9);
-        const x0 = 16 + ix;
-        const x1 = 107 - ix;
-        const z0 = 16 + iz;
-        const z1 = 84 - iz;
+        const x0 = 26 + ix;
+        const x1 = 171 - ix;
+        const z0 = 26 + iz;
+        const z1 = 134 - iz;
         if (x0 >= x1 || z0 >= z1) break;
-        // Solid perimeter iron frame + structural ribs
-        paintBox(g, x0, y, z0, x1, y, z0 + 1, 'metal', PALETTE.ironDark, 'metal');
-        paintBox(g, x0, y, z1 - 1, x1, y, z1, 'metal', PALETTE.ironDark, 'metal');
-        paintBox(g, x0, y, z0, x0 + 1, y, z1, 'metal', PALETTE.ironDark, 'metal');
-        paintBox(g, x1 - 1, y, z0, x1, y, z1, 'metal', PALETTE.ironDark, 'metal');
+        paintBox(g, x0, y, z0, x1, y, z0 + 2, 'metal', PALETTE.ironDark, 'metal', 4);
+        paintBox(g, x0, y, z1 - 2, x1, y, z1, 'metal', PALETTE.ironDark, 'metal', 4);
+        paintBox(g, x0, y, z0, x0 + 2, y, z1, 'metal', PALETTE.ironDark, 'metal', 4);
+        paintBox(g, x1 - 2, y, z0, x1, y, z1, 'metal', PALETTE.ironDark, 'metal', 4);
         // Patina-bronze cross ribs tying the dome together
-        paintBox(g, 61, y, z0, 62, y, z1, 'metal', PALETTE.bronzePatina, 'metal');
-        paintBox(g, x0, y, 51, x1, y, 52, 'metal', PALETTE.bronzePatina, 'metal');
+        paintBox(g, 97, y, z0, 100, y, z1, 'metal', PALETTE.bronzePatina, 'metal', 4);
+        paintBox(g, x0, y, 81, x1, y, 84, 'metal', PALETTE.bronzePatina, 'metal', 4);
     }
 
-    // Central Octagonal-Shouldered Botanical Lantern Cupola (x = 46..77, z = 38..66, y = 66..85)
-    paintBox(g, 46, 66, 38, 77, 67, 66, 'metal', PALETTE.bronzePatina, 'metal');
-    for (const [cx0, cz0] of [[46, 38], [75, 38], [46, 64], [75, 64]]) {
-        paintBox(g, cx0, 68, cz0, cx0 + 2, 76, cz0 + 2, 'metal', PALETTE.ironDark, 'metal');
+    // Central Octagonal-Shouldered Botanical Lantern Cupola (x = 74..123, z = 61..105, y = 106..137)
+    paintBox(g, 74, 106, 61, 123, 108, 105, 'metal', PALETTE.bronzePatina, 'metal', 2);
+    for (const [cx0, cz0] of [[74, 61], [119, 61], [74, 101], [119, 101]]) {
+        paintBox(g, cx0, 109, cz0, cx0 + 4, 122, cz0 + 4, 'metal', PALETTE.ironDark, 'metal', 2);
     }
-    // Lantern roof cap & bronze botanical finial (y = 77..85)
-    for (let s = 0; s <= 6; s++) {
-        const y = 77 + s;
-        const x0 = 45 + s * 2;
-        const x1 = 78 - s * 2;
-        const z0 = 37 + s * 2;
-        const z1 = 67 - s * 2;
+    // Lantern roof cap & bronze botanical finial (y = 123..137)
+    for (let s = 0; s <= 10; s++) {
+        const y = 123 + s;
+        const x0 = 72 + s * 2;
+        const x1 = 125 - s * 2;
+        const z0 = 59 + s * 2;
+        const z1 = 107 - s * 2;
         if (x0 > x1 || z0 > z1) break;
-        paintBox(g, x0, y, z0, x1, y, z1, 'metal', (s & 1) === 0 ? PALETTE.bronzePatina : PALETTE.ironMid, 'metal');
+        paintBox(g, x0, y, z0, x1, y, z1, 'metal', (s & 1) === 0 ? PALETTE.bronzePatina : PALETTE.ironMid, 'metal', 2);
     }
-    paintBox(g, 61, 83, 51, 62, 85, 52, 'metal', PALETTE.bronzeTrim, 'metal');
+    paintBox(g, 97, 134, 81, 100, 137, 84, 'metal', PALETTE.bronzeTrim, 'metal', 1);
 
-    // 6. Central Dry-Masonry Mineral Spring Fountain Basin (x = 50..73, z = 44..61, zero baked water)
-    paintBox(g, 50, 5, 44, 73, 5, 61, 'stone', (x, y, z) => mossStoneTone(x, y, z, true), 'stone');
-    paintBox(g, 50, 6, 44, 51, 10, 61, 'stone', (x, y, z) => y === 10 ? PALETTE.stoneCap : mossStoneTone(x, y, z, true), 'stone');
-    paintBox(g, 72, 6, 44, 73, 10, 61, 'stone', (x, y, z) => y === 10 ? PALETTE.stoneCap : mossStoneTone(x, y, z, true), 'stone');
-    paintBox(g, 50, 6, 44, 73, 10, 45, 'stone', (x, y, z) => y === 10 ? PALETTE.stoneCap : mossStoneTone(x, y, z, true), 'stone');
-    paintBox(g, 50, 6, 60, 73, 10, 61, 'stone', (x, y, z) => y === 10 ? PALETTE.stoneCap : mossStoneTone(x, y, z, true), 'stone');
-    // Central lotus fountain pedestal + glowing thermal rune core (emissive_rune 4x3x4) + bronze spouts
-    paintBox(g, 59, 6, 50, 64, 14, 55, 'stone', PALETTE.stoneMid, 'stone');
-    paintBox(g, 60, 15, 51, 63, 17, 54, 'emissive_rune', PALETTE.sporeGlow, 'emissive_rune');
-    paintBox(g, 59, 18, 50, 64, 19, 55, 'metal', PALETTE.bronzePatina, 'metal');
-    paintBox(g, 58, 18, 52, 65, 19, 53, 'metal', PALETTE.bronzeTrim, 'metal');
+    // 6. Central Dry-Masonry Mineral Spring Fountain Basin (x = 80..117, z = 70..98, zero baked water)
+    paintBox(g, 80, FLOOR1, 70, 117, 9, 98, 'stone', (x, y, z) => mossStoneTone(x, y, z, true), 'stone', 2);
+    paintBox(g, 80, 10, 70, 82, 16, 98, 'stone', (x, y, z) => y >= 15 ? PALETTE.stoneCap : mossStoneTone(x, y, z, true), 'stone', 2);
+    paintBox(g, 115, 10, 70, 117, 16, 98, 'stone', (x, y, z) => y >= 15 ? PALETTE.stoneCap : mossStoneTone(x, y, z, true), 'stone', 2);
+    paintBox(g, 80, 10, 70, 117, 16, 72, 'stone', (x, y, z) => y >= 15 ? PALETTE.stoneCap : mossStoneTone(x, y, z, true), 'stone', 2);
+    paintBox(g, 80, 10, 96, 117, 16, 98, 'stone', (x, y, z) => y >= 15 ? PALETTE.stoneCap : mossStoneTone(x, y, z, true), 'stone', 2);
+    // Central lotus fountain pedestal + glowing thermal rune core + bronze spouts
+    paintBox(g, 94, 10, 80, 103, 23, 88, 'stone', PALETTE.stoneMid, 'stone', 2);
+    paintBox(g, 96, 24, 82, 101, 28, 86, 'emissive_rune', PALETTE.sporeGlow, 'emissive_rune', 1);
+    paintBox(g, 94, 29, 80, 103, 31, 88, 'metal', PALETTE.bronzePatina, 'metal', 2);
+    paintBox(g, 92, 29, 83, 105, 31, 85, 'metal', PALETTE.bronzeTrim, 'metal', 2);
 
-    // 7. West & East Raised Moss & Silver-Leaf Lichen Planter Beds (x = 22..35 & 88..101, z = 24..74)
-    for (const [px0, px1] of [[22, 35], [88, 101]]) {
-        paintBox(g, px0, 5, 24, px1, 10, 74, 'stone', (x, y, z) => y === 10 ? PALETTE.stoneCap : mossStoneTone(x, y, z, true), 'stone');
-        paintBox(g, px0 + 2, 10, 26, px1 - 2, 11, 72, 'wood', PALETTE.loamSoil, 'wood');
+    // 7. West & East Raised Moss & Silver-Leaf Lichen Planter Beds (x = 35..56 & 141..162, z = 38..118)
+    for (const [px0, px1] of [[35, 56], [141, 162]]) {
+        paintBox(g, px0, FLOOR1, 38, px1, 16, 118, 'stone', (x, y, z) => y >= 15 ? PALETTE.stoneCap : mossStoneTone(x, y, z, true), 'stone', 2);
+        paintBox(g, px0 + 3, 16, 41, px1 - 3, 18, 115, 'wood', PALETTE.loamSoil, 'wood', 2);
         // Lush moss & silver-leaf lichen mounds
-        for (let z = 28; z <= 70; z += 7) {
-            paintBox(g, px0 + 3, 12, z, px1 - 3, 13, z + 4, 'foliage', (x, y, z2) =>
+        for (let z = 44; z <= 112; z += 11) {
+            paintBox(g, px0 + 4, 19, z, px1 - 4, 21, z + 6, 'foliage', (x, y, z2) =>
                 ((x + z2) % 3 === 0) ? PALETTE.silverLichen : PALETTE.mossBright,
                 'foliage',
+                2,
             );
         }
-        // Bioluminescent sweetroot glowing clusters (emissive_rune 3x3x3, anchored to loam)
-        paintBox(g, px0 + 5, 12, 36, px0 + 7, 14, 38, 'emissive_rune', PALETTE.sporeGlow, 'emissive_rune');
-        paintBox(g, px0 + 5, 12, 60, px0 + 7, 14, 62, 'emissive_rune', PALETTE.sporeGlow, 'emissive_rune');
-        // Terracotta seedling pots along planter edge
-        paintBox(g, px0 + 3, 12, 48, px0 + 5, 14, 50, 'stone', PALETTE.terracotta, 'stone');
-        paintBox(g, px0 + 8, 12, 48, px0 + 10, 14, 50, 'stone', PALETTE.terracotta, 'stone');
+        // Bioluminescent sweetroot glowing clusters (anchored to loam)
+        paintBox(g, px0 + 8, 19, 57, px0 + 12, 23, 61, 'emissive_rune', PALETTE.sporeGlow, 'emissive_rune', 1);
+        paintBox(g, px0 + 8, 19, 96, px0 + 12, 23, 100, 'emissive_rune', PALETTE.sporeGlow, 'emissive_rune', 1);
+        // Sculpted terracotta seedling pots along planter edge
+        paintBox(g, px0 + 5, 19, 76, px0 + 9, 23, 80, 'stone', PALETTE.terracotta, 'stone', 2);
+        paintBox(g, px0 + 12, 19, 76, px0 + 16, 23, 80, 'stone', PALETTE.terracotta, 'stone', 2);
     }
 
     // 8. North Herbalist's Potting Workbench, Timber Rest Bench & 16-Slot Seed Chest
-    paintBox(g, 43, 5, 22, 56, 12, 28, 'wood', PALETTE.timberBench, 'wood');
-    paintBox(g, 45, 13, 24, 47, 15, 26, 'stone', PALETTE.terracotta, 'stone');
-    paintBox(g, 51, 13, 24, 53, 15, 26, 'emissive_glow', PALETTE.lampWarm, 'emissive_glow');
-    paintBox(g, 60, 5, 23, 68, 9, 28, 'wood', PALETTE.timberDark, 'wood');
-    paintBox(g, 74, 5, 22, 83, 12, 29, 'wood', PALETTE.timberDark, 'wood');
-    paintBox(g, 74, 12, 22, 83, 13, 29, 'metal', PALETTE.bronzePatina, 'metal');
-    paintBox(g, 77, 10, 28, 80, 11, 29, 'metal', PALETTE.bronzeTrim, 'metal');
+    paintBox(g, 69, FLOOR1, 35, 90, 19, 45, 'wood', PALETTE.timberBench, 'wood', 2);
+    paintBox(g, 72, 20, 38, 76, 24, 42, 'stone', PALETTE.terracotta, 'stone', 2);
+    paintBox(g, 82, 20, 38, 86, 24, 42, 'emissive_glow', PALETTE.lampWarm, 'emissive_glow', 1);
+    paintBox(g, 96, FLOOR1, 37, 109, 14, 45, 'wood', PALETTE.timberDark, 'wood', 2);
+    paintBox(g, 118, FLOOR1, 35, 133, 19, 46, 'wood', PALETTE.timberDark, 'wood', 2);
+    paintBox(g, 118, 19, 35, 133, 21, 46, 'metal', PALETTE.bronzePatina, 'metal', 2);
+    paintBox(g, 123, 16, 45, 128, 18, 47, 'metal', PALETTE.bronzeTrim, 'metal', 2);
 
-    // 9. Four Exterior Botanical Wall Lanterns (emissive_glow 3x3x3, anchored to stone piers)
+    // 9. Four Exterior Botanical Wall Lanterns (anchored to stone piers)
     const lanterns = [
-        [47, 26, 86, 84, 87],
-        [74, 26, 86, 84, 87],
-        [39, 26, 13, 13, 16],
-        [81, 26, 13, 13, 16],
+        [75, 42, 138, 134, 140],
+        [118, 42, 138, 134, 140],
+        [62, 42, 21, 21, 26],
+        [130, 42, 21, 21, 26],
     ];
     for (const [lx, ly, lz, bz0, bz1] of lanterns) {
-        paintBox(g, lx, ly - 2, bz0, lx + 2, ly - 1, bz1, 'metal', PALETTE.ironDark, 'metal');
-        paintBox(g, lx, ly, lz, lx + 2, ly + 2, lz + 2, 'emissive_glow', PALETTE.lampWarm, 'emissive_glow');
-        paintBox(g, lx, ly + 3, lz, lx + 2, ly + 3, lz + 2, 'metal', PALETTE.bronzeTrim, 'metal');
+        paintBox(g, lx, ly - 3, bz0, lx + 4, ly - 1, bz1, 'metal', PALETTE.ironDark, 'metal', 2);
+        paintBox(g, lx, ly, lz, lx + 4, ly + 4, lz + 4, 'emissive_glow', PALETTE.lampWarm, 'emissive_glow', 1);
+        paintBox(g, lx, ly + 5, lz, lx + 4, ly + 6, lz + 4, 'metal', PALETTE.bronzeTrim, 'metal', 2);
     }
 
     // 10. Banner & Linen Shade Mounting Crossbars (anchored to south & north facades)
-    for (const bx of [48, 75]) {
-        paintBox(g, bx - 4, 44, 84, bx + 4, 45, 86, 'metal', PALETTE.bronzeTrim, 'metal');
+    for (const bx of [77, 120]) {
+        paintBox(g, bx - 6, 70, 134, bx + 6, 72, 138, 'metal', PALETTE.bronzeTrim, 'metal', 2);
     }
-    for (const bx of [41, 82]) {
-        paintBox(g, bx - 5, 43, 14, bx + 5, 44, 16, 'metal', PALETTE.bronzeTrim, 'metal');
+    for (const bx of [66, 131]) {
+        paintBox(g, bx - 8, 69, 22, bx + 8, 71, 26, 'metal', PALETTE.bronzeTrim, 'metal', 2);
     }
 
     return g;
@@ -646,9 +730,9 @@ export function build(id = entryId, ctx = {}) {
         kineticParts,
     });
 
-    attachKineticChild(handle, FAN_NODE, fanGrid, [wx(61.5), wy(69), wz(52)], [wx(61.5), wy(72), wz(52)], lodLevel);
-    attachKineticChild(handle, SPRINKLER_NODE, sprinklerGrid, [wx(61.5), wy(19), wz(52.5)], [wx(61.5), wy(21), wz(52.5)], lodLevel);
-    attachKineticChild(handle, SIGN_NODE, signGrid, [wx(44), wy(23), wz(87)], [wx(44), wy(33), wz(87)], lodLevel);
+    attachKineticChild(handle, FAN_NODE, fanGrid, [wx(98.5), wy(110), wz(83)], [wx(98.5), wy(115), wz(83)], lodLevel);
+    attachKineticChild(handle, SPRINKLER_NODE, sprinklerGrid, [wx(98.5), wy(30), wz(84)], [wx(98.5), wy(34), wz(84)], lodLevel);
+    attachKineticChild(handle, SIGN_NODE, signGrid, [wx(70), wy(37), wz(139)], [wx(70), wy(53), wz(139)], lodLevel);
 
     return handle;
 }

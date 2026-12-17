@@ -1,15 +1,17 @@
 /**
  * @file src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_harbor_shipwood_cot.js
- * Phase 4 Upgrade: `c6_homeland_harbor_shipwood_cot` (船木渔屋 / Salvaged-Shipwood Coastal Fisher Cot)
+ * Phase 4 Upgrade (U1F10 Variant B 6.25cm Fine-Carved Upgrade):
+ * `c6_homeland_harbor_shipwood_cot` (船木渔屋 / Salvaged-Shipwood Coastal Fisher Cot)
  *
  * Authentic old-harbor starter-village fisherman cottage rebuilt from salvaged ship timbers:
- *  - Grounded coastal rubble pad & tar-soaked timber wharf deck (y = 0..6, 0.56m walkable) with
+ *  - Grounded coastal rubble pad & tar-soaked timber wharf deck (y = 0..8, 0.50m walkable) with
  *    broad +Z boarding steps, rope-wrapped mooring bollards, and front veranda canopy.
- *  - Lapstrake salvaged-shipwood walls with salt-washed teal trim, heavy ship-rib corner knees,
- *    and 8 brass-rimmed porthole & cabin mullion glazed windows (glassPanes: 8).
+ *  - Lapstrake salvaged-shipwood walls with salt-washed teal trim, `wallFrame` + `steppedPier`
+ *    heavy ship-rib corner knees and timber pilasters, `archRing` ship-timber portal/porthole
+ *    brows, and 8 brass-rimmed porthole & cabin mullion glazed windows (glassPanes: 8).
  *  - Signature inverted ship-keel & curved-rib tarred-shingle hull roof with projecting timber
  *    prow finials and copper hull-sheathing bands.
- *  - West-rear sea-galley stone hearth with glowing driftwood embers (emissive_glow >= 3x3x3) and
+ *  - West-rear sea-galley stone hearth with glowing driftwood embers (emissive_glow) and
  *    a true hollow coastal stone chimney flue rising cleanly above the hull roof.
  *  - Dry-cavity stone fish-washing basin on the front wharf deck & iron-hooped oak rainwater
  *    barrel on the East flank mounted via `waterLayout` v2 (strictly ZERO baked voxel water).
@@ -20,37 +22,40 @@
 
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_homeland_harbor_shipwood_cot';
 
-const VS = 0.08;
-const GRID_W = 152; // 12.16m
-const GRID_H = 116; // 9.28m
-const GRID_D = 136; // 10.88m
+const VS = 0.0625; // 62.5mm fine-carved shipwood, coastal stone, brass & tarred shingle grain
+const GRID_W = 195; // 12.1875m (152 * 1.28)
+const GRID_H = 148; // 9.25m (116 * 1.28)
+const GRID_D = 174; // 10.875m (136 * 1.28)
 
-const EXT_X0 = 6;
-const EXT_X1 = 146;
-const EXT_Z0 = 10;
-const EXT_Z1 = 126;
-const MID_X = 76;
-const MID_Z = 68;
+const EXT_X0 = 8;
+const EXT_X1 = 187;
+const EXT_Z0 = 13;
+const EXT_Z1 = 161;
+const MID_X = 97;
+const MID_Z = 87;
 
-const BODY_X0 = 24;
-const BODY_X1 = 128;
-const BODY_Z0 = 24;
-const BODY_Z1 = 96;
+const BODY_X0 = 31;
+const BODY_X1 = 164;
+const BODY_Z0 = 31;
+const BODY_Z1 = 123;
+const ROOF_MID_Z = 77;
 
 const GRADE = 0;
-const PLINTH_TOP = 6; // 0.56m walkable timber deck
-const PLATE_Y = 56;
-const RIDGE_Y = 90;
+const PLINTH_TOP = 8; // 0.50m walkable timber deck
+const PLATE_Y = 72; // 4.50m eave plate
+const RIDGE_Y = 115; // 7.1875m keel ridge
+const CHIM_TOP = 133; // 8.3125m chimney crown
 
-const DOOR_X0 = 68;
-const DOOR_X1 = 84;
-const DOOR_H = 30;
+const DOOR_X0 = 87;
+const DOOR_X1 = 108;
+const DOOR_H = 38;
 
-const TIGHT_CX = (EXT_X0 + EXT_X1 + 1) * 0.5; // 76.5
-const TIGHT_CZ = (EXT_Z0 + EXT_Z1 + 1) * 0.5; // 68.5
+const TIGHT_CX = (EXT_X0 + EXT_X1 + 1) * 0.5; // 98
+const TIGHT_CZ = (EXT_Z0 + EXT_Z1 + 1) * 0.5; // 87.5
 
 const staticToX = (gx) => +((gx - TIGHT_CX) * VS).toFixed(4);
 const staticToY = (gy) => +(gy * VS).toFixed(4);
@@ -78,27 +83,27 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'harbor_fish_washing_basin',
       outlineXZ: Object.freeze([
-        Object.freeze([staticToX(26), staticToZ(102)]),
-        Object.freeze([staticToX(44), staticToZ(102)]),
-        Object.freeze([staticToX(44), staticToZ(108)]),
-        Object.freeze([staticToX(26), staticToZ(108)]),
+        Object.freeze([staticToX(33), staticToZ(131)]),
+        Object.freeze([staticToX(56), staticToZ(131)]),
+        Object.freeze([staticToX(56), staticToZ(138)]),
+        Object.freeze([staticToX(33), staticToZ(138)]),
       ]),
-      bottomY: staticToY(9),
-      levelY: staticToY(13.5),
-      rimY: staticToY(15),
+      bottomY: staticToY(12),
+      levelY: staticToY(17.5),
+      rimY: staticToY(19),
       waveM: 0.02,
     }),
     Object.freeze({
       id: 'coastal_rainwater_barrel',
       outlineXZ: Object.freeze([
-        Object.freeze([staticToX(132), staticToZ(46)]),
-        Object.freeze([staticToX(138), staticToZ(46)]),
-        Object.freeze([staticToX(138), staticToZ(52)]),
-        Object.freeze([staticToX(132), staticToZ(52)]),
+        Object.freeze([staticToX(169), staticToZ(59)]),
+        Object.freeze([staticToX(177), staticToZ(59)]),
+        Object.freeze([staticToX(177), staticToZ(67)]),
+        Object.freeze([staticToX(169), staticToZ(67)]),
       ]),
-      bottomY: staticToY(5),
-      levelY: staticToY(13.5),
-      rimY: staticToY(15),
+      bottomY: staticToY(6),
+      levelY: staticToY(17.5),
+      rimY: staticToY(19),
       waveM: 0.015,
     }),
   ]),
@@ -126,7 +131,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.14,
     speed: 1.1,
     phase: 0.0,
-    pivot: Object.freeze([staticToX(MID_X + 0.5), staticToY(43), staticToZ(112.5)]),
+    pivot: Object.freeze([staticToX(MID_X + 0.5), staticToY(55), staticToZ(144)]),
   }),
   Object.freeze({
     id: 'cot_fish_weathervane',
@@ -137,7 +142,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.55,
     speed: 0.4,
     phase: 0.8,
-    pivot: Object.freeze([staticToX(BODY_X1 + 4), staticToY(RIDGE_Y + 4), staticToZ(60.5)]),
+    pivot: Object.freeze([staticToX(BODY_X1 + 5), staticToY(RIDGE_Y + 5), staticToZ(ROOF_MID_Z + 0.5)]),
   }),
 ]);
 
@@ -150,34 +155,34 @@ export const furnishingMeta = Object.freeze({
     Object.freeze({
       id: 'cot_cabin_door_socket',
       part: 'cot_cabin_door',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(PLINTH_TOP + 1), z: staticToZ(106) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(PLINTH_TOP + 1), z: staticToZ(BODY_Z1 + 2) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(PLINTH_TOP + 1), z: staticToZ(BODY_Z1 - 8) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(PLINTH_TOP + 1), z: staticToZ(136) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(PLINTH_TOP + 1), z: staticToZ(BODY_Z1 + 3) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(PLINTH_TOP + 1), z: staticToZ(BODY_Z1 - 10) }) }),
     }),
     Object.freeze({
       id: 'fish_washing_basin_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: staticToX(35), y: staticToY(PLINTH_TOP + 1), z: staticToZ(113) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: staticToX(35), y: staticToY(14), z: staticToZ(106) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: staticToX(35), y: staticToY(PLINTH_TOP + 1), z: staticToZ(116) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: staticToX(45), y: staticToY(PLINTH_TOP + 1), z: staticToZ(145) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: staticToX(45), y: staticToY(18), z: staticToZ(136) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: staticToX(45), y: staticToY(PLINTH_TOP + 1), z: staticToZ(148) }) }),
     }),
     Object.freeze({
       id: 'cabin_dining_bench_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: staticToX(75), y: staticToY(PLINTH_TOP + 1), z: staticToZ(74) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: staticToX(75), y: staticToY(PLINTH_TOP + 5), z: staticToZ(69) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: staticToX(75), y: staticToY(PLINTH_TOP + 1), z: staticToZ(76) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: staticToX(96), y: staticToY(PLINTH_TOP + 1), z: staticToZ(95) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: staticToX(96), y: staticToY(PLINTH_TOP + 6), z: staticToZ(88) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: staticToX(96), y: staticToY(PLINTH_TOP + 1), z: staticToZ(97) }) }),
     }),
     Object.freeze({
       id: 'fisher_gear_chest_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: staticToX(106), y: staticToY(PLINTH_TOP + 1), z: staticToZ(74) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: staticToX(106), y: staticToY(PLINTH_TOP + 7), z: staticToZ(82) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: staticToX(106), y: staticToY(PLINTH_TOP + 1), z: staticToZ(71) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: staticToX(136), y: staticToY(PLINTH_TOP + 1), z: staticToZ(95) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: staticToX(136), y: staticToY(PLINTH_TOP + 9), z: staticToZ(105) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: staticToX(136), y: staticToY(PLINTH_TOP + 1), z: staticToZ(91) }) }),
     }),
     Object.freeze({
       id: 'cot_bow_lantern_socket',
       part: 'cot_bow_lantern',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(PLINTH_TOP + 1), z: staticToZ(116) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(39), z: staticToZ(112) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(PLINTH_TOP + 1), z: staticToZ(119) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(PLINTH_TOP + 1), z: staticToZ(148) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(50), z: staticToZ(143) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(PLINTH_TOP + 1), z: staticToZ(152) }) }),
     }),
   ]),
 });
@@ -198,13 +203,13 @@ export const atomicSpec = Object.freeze({
       kind: 'station',
       domain: 'fishing_prep',
       socket: 'fish_washing_basin_socket',
-      at: Object.freeze([staticToX(35), staticToY(14), staticToZ(106)]),
+      at: Object.freeze([staticToX(45), staticToY(18), staticToZ(136)]),
     }),
     Object.freeze({
       id: 'cabin_dining_seat',
       kind: 'seat',
       socket: 'cabin_dining_bench_socket',
-      at: Object.freeze([staticToX(75), staticToY(PLINTH_TOP + 5), staticToZ(69)]),
+      at: Object.freeze([staticToX(96), staticToY(PLINTH_TOP + 6), staticToZ(88)]),
     }),
     Object.freeze({
       id: 'fisher_gear_storage',
@@ -212,14 +217,14 @@ export const atomicSpec = Object.freeze({
       slots: 12,
       accepts: Object.freeze(['fish', 'rope', 'net', 'tool']),
       socket: 'fisher_gear_chest_socket',
-      at: Object.freeze([staticToX(106), staticToY(PLINTH_TOP + 7), staticToZ(82)]),
+      at: Object.freeze([staticToX(136), staticToY(PLINTH_TOP + 9), staticToZ(105)]),
     }),
     Object.freeze({
       id: 'cot_bow_lantern_light',
       kind: 'light',
       node: 'cot_bow_lantern',
       socket: 'cot_bow_lantern_socket',
-      at: Object.freeze([staticToX(MID_X), staticToY(39), staticToZ(112)]),
+      at: Object.freeze([staticToX(MID_X), staticToY(50), staticToZ(143)]),
     }),
   ]),
 });
@@ -238,7 +243,7 @@ export const spec = Object.freeze({
   footprintW: r3((EXT_X1 - EXT_X0 + 1) * VS),
   footprintD: r3((EXT_Z1 - EXT_Z0 + 1) * VS),
   wallHeightM: r3(PLATE_Y * VS),
-  totalHeightM: r3(104 * VS),
+  totalHeightM: r3(CHIM_TOP * VS),
   roofStyle: 'inverted_ship_keel_hull_roof',
   massingTopology: 'coastal_shipwood_cottage_with_wharf_deck',
   signatureFeature: 'inverted_ship_keel_roof_brass_portholes_and_fish_basin',
@@ -258,7 +263,7 @@ export const interiorMeta = Object.freeze({
       name: '船木渔夫起居室',
       floor: 1,
       floorYMeters: r3((PLINTH_TOP + 1) * VS),
-      boundsVoxels: Object.freeze({ x0: BODY_X0 + 4, x1: BODY_X1 - 4, y0: PLINTH_TOP + 1, y1: PLATE_Y - 4, z0: BODY_Z0 + 4, z1: BODY_Z1 - 4 }),
+      boundsVoxels: Object.freeze({ x0: BODY_X0 + 5, x1: BODY_X1 - 5, y0: PLINTH_TOP + 1, y1: PLATE_Y - 5, z0: BODY_Z0 + 5, z1: BODY_Z1 - 5 }),
       walkable: true,
     }),
   ]),
@@ -267,8 +272,8 @@ export const interiorMeta = Object.freeze({
   flueChannels: Object.freeze([
     Object.freeze({
       id: 'sea_galley_hearth_flue',
-      hearthBoundsVoxels: Object.freeze({ x0: 28, x1: 42, y0: PLINTH_TOP + 1, y1: 22, z0: 28, z1: 44 }),
-      boundsVoxels: Object.freeze({ x0: 21, x1: 25, y0: 14, y1: 104, z0: 35, z1: 39 }),
+      hearthBoundsVoxels: Object.freeze({ x0: 36, x1: 54, y0: PLINTH_TOP + 1, y1: 28, z0: 36, z1: 56 }),
+      boundsVoxels: Object.freeze({ x0: 27, x1: 32, y0: 18, y1: CHIM_TOP, z0: 45, z1: 50 }),
       hollow: true,
       hearthFloors: Object.freeze([0]),
     }),
@@ -276,7 +281,7 @@ export const interiorMeta = Object.freeze({
 });
 
 // =========================================================================
-// Surface Palette (integer hex, immediately evaluated via paint)
+// Surface Palette (integer hex, evaluated via paint)
 // =========================================================================
 
 const PAL = Object.freeze({
@@ -288,10 +293,14 @@ const PAL = Object.freeze({
   shipOakMid: 0x7a5739,
   shipPlankSalt: 0x997a58,
   hullTeal: 0x3f6b73,
+  hullTealDark: 0x2d5058,
   hullTealFade: 0x57838a,
+  driftwoodGrey: 0x877e71,
+  seaMoss: 0x3f5e42,
   shingleDark: 0x39454f,
   shingleMid: 0x4d5d6b,
   copperPatina: 0x51857a,
+  copperBright: 0xb87849,
   brass: 0xc29542,
   brassDark: 0x8f6b2c,
   iron: 0x33383e,
@@ -421,21 +430,22 @@ function buildKineticChild(name, gChild, offCellsX, offCellsY, offCellsZ, worldP
 // =========================================================================
 
 function addPortholeWindowZ(g, x0, x1, y0, y1, wallZ, outDir, glassSpecs, isFar, isPorthole = true) {
-  const zIn = outDir > 0 ? wallZ - 4 : wallZ;
-  const zOut = outDir > 0 ? wallZ : wallZ - 4;
+  const zIn = outDir > 0 ? wallZ - 5 : wallZ;
+  const zOut = outDir > 0 ? wallZ : wallZ - 5;
   clearBox(g, x0 + 1, y0 + 1, zIn, x1 - 1, y1 - 1, zOut);
   const frameSurf = isPorthole ? 'metal' : 'timber';
   const frameHex = isPorthole ? PAL.brass : PAL.tarWood;
   const frameMat = isPorthole ? MAT_METAL : MAT_SOLID;
-  fillBox(g, x0 - 1, y0 - 1, zIn, x1 + 1, y0, wallZ + outDir * 2, frameSurf, frameHex, frameMat);
-  fillBox(g, x0 - 1, y1, zIn, x1 + 1, y1 + 1, wallZ + outDir * 2, frameSurf, frameHex, frameMat);
-  fillBox(g, x0 - 1, y0, zIn, x0, y1, wallZ + outDir * 2, frameSurf, frameHex, frameMat);
-  fillBox(g, x1, y0, zIn, x1 + 1, y1, wallZ + outDir * 2, frameSurf, frameHex, frameMat);
+  fillBox(g, x0 - 2, y0 - 2, zIn, x1 + 2, y0, wallZ + outDir * 3, frameSurf, frameHex, frameMat);
+  fillBox(g, x0 - 2, y1, zIn, x1 + 2, y1 + 2, wallZ + outDir * 3, frameSurf, frameHex, frameMat);
+  fillBox(g, x0 - 2, y0, zIn, x0, y1, wallZ + outDir * 3, frameSurf, frameHex, frameMat);
+  fillBox(g, x1, y0, zIn, x1 + 2, y1, wallZ + outDir * 3, frameSurf, frameHex, frameMat);
   if (isPorthole && !isFar) {
-    fillBox(g, x0 + 1, y0 + 1, wallZ + outDir, x0 + 1, y0 + 1, wallZ + outDir * 2, 'metal', PAL.brassDark, MAT_METAL);
-    fillBox(g, x1 - 1, y0 + 1, wallZ + outDir, x1 - 1, y0 + 1, wallZ + outDir * 2, 'metal', PAL.brassDark, MAT_METAL);
-    fillBox(g, x0 + 1, y1 - 1, wallZ + outDir, x0 + 1, y1 - 1, wallZ + outDir * 2, 'metal', PAL.brassDark, MAT_METAL);
-    fillBox(g, x1 - 1, y1 - 1, wallZ + outDir, x1 - 1, y1 - 1, wallZ + outDir * 2, 'metal', PAL.brassDark, MAT_METAL);
+    // Chamfered brass porthole bolts at all 4 inner corners
+    fillBox(g, x0 + 1, y0 + 1, wallZ + outDir, x0 + 2, y0 + 2, wallZ + outDir * 3, 'metal', PAL.brassDark, MAT_METAL);
+    fillBox(g, x1 - 2, y0 + 1, wallZ + outDir, x1 - 1, y0 + 2, wallZ + outDir * 3, 'metal', PAL.brassDark, MAT_METAL);
+    fillBox(g, x0 + 1, y1 - 2, wallZ + outDir, x0 + 2, y1 - 1, wallZ + outDir * 3, 'metal', PAL.brassDark, MAT_METAL);
+    fillBox(g, x1 - 2, y1 - 2, wallZ + outDir, x1 - 1, y1 - 1, wallZ + outDir * 3, 'metal', PAL.brassDark, MAT_METAL);
   }
   if (!isFar) {
     const mx = Math.floor((x0 + x1) * 0.5);
@@ -446,7 +456,7 @@ function addPortholeWindowZ(g, x0, x1, y0, y1, wallZ, outDir, glassSpecs, isFar,
   glassSpecs.push({
     cellX: (x0 + x1 + 1) * 0.5,
     cellY: (y0 + y1 + 1) * 0.5,
-    cellZ: wallZ + (outDir > 0 ? -1.5 : 1.5),
+    cellZ: wallZ + (outDir > 0 ? -2.0 : 2.0),
     rot: [0, 0, 0],
     wCells: Math.max(2, x1 - x0 - 1),
     hCells: Math.max(2, y1 - y0 - 1),
@@ -455,13 +465,13 @@ function addPortholeWindowZ(g, x0, x1, y0, y1, wallZ, outDir, glassSpecs, isFar,
 }
 
 function addPortholeWindowX(g, z0, z1, y0, y1, wallX, outDir, glassSpecs, isFar) {
-  const xIn = outDir > 0 ? wallX - 4 : wallX;
-  const xOut = outDir > 0 ? wallX : wallX - 4;
+  const xIn = outDir > 0 ? wallX - 5 : wallX;
+  const xOut = outDir > 0 ? wallX : wallX - 5;
   clearBox(g, xIn, y0 + 1, z0 + 1, xOut, y1 - 1, z1 - 1);
-  fillBox(g, xIn, y0 - 1, z0 - 1, wallX + outDir * 2, y0, z1 + 1, 'metal', PAL.brass, MAT_METAL);
-  fillBox(g, xIn, y1, z0 - 1, wallX + outDir * 2, y1 + 1, z1 + 1, 'metal', PAL.brass, MAT_METAL);
-  fillBox(g, xIn, y0, z0 - 1, wallX + outDir * 2, y1, z0, 'metal', PAL.brass, MAT_METAL);
-  fillBox(g, xIn, y0, z1, wallX + outDir * 2, y1, z1 + 1, 'metal', PAL.brass, MAT_METAL);
+  fillBox(g, xIn, y0 - 2, z0 - 2, wallX + outDir * 3, y0, z1 + 2, 'metal', PAL.brass, MAT_METAL);
+  fillBox(g, xIn, y1, z0 - 2, wallX + outDir * 3, y1 + 2, z1 + 2, 'metal', PAL.brass, MAT_METAL);
+  fillBox(g, xIn, y0, z0 - 2, wallX + outDir * 3, y1, z0, 'metal', PAL.brass, MAT_METAL);
+  fillBox(g, xIn, y0, z1, wallX + outDir * 3, y1, z1 + 2, 'metal', PAL.brass, MAT_METAL);
   if (!isFar) {
     const mz = Math.floor((z0 + z1) * 0.5);
     const my = Math.floor((y0 + y1) * 0.5);
@@ -469,7 +479,7 @@ function addPortholeWindowX(g, z0, z1, y0, y1, wallX, outDir, glassSpecs, isFar)
     fillBox(g, wallX - (outDir > 0 ? 1 : 0), my, z0 + 1, wallX - (outDir > 0 ? 1 : 0), my, z1 - 1, 'metal', PAL.brassDark, MAT_METAL);
   }
   glassSpecs.push({
-    cellX: wallX + (outDir > 0 ? -1.5 : 1.5),
+    cellX: wallX + (outDir > 0 ? -2.0 : 2.0),
     cellY: (y0 + y1 + 1) * 0.5,
     cellZ: (z0 + z1 + 1) * 0.5,
     rot: [0, Math.PI * 0.5, 0],
@@ -484,107 +494,160 @@ function addPortholeWindowX(g, z0, z1, y0, y1, wallX, outDir, glassSpecs, isFar)
 // =========================================================================
 
 export function build(id = entryId, ctx = {}) {
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const isOptsOnly = id && typeof id === 'object';
+  const resolvedId = isOptsOnly ? entryId : (id || entryId);
+  const resolvedCtx = isOptsOnly ? id : (ctx || {});
+  const lodLevel = resolvedCtx.lodLevel ?? resolvedCtx.lod ?? 0;
   const isFar = lodLevel >= 1;
-  const effectiveCtx = { ...ctx, lodLevel };
+  const effectiveCtx = { ...resolvedCtx, lodLevel };
 
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
   const glassSpecs = [];
 
   // -------------------------------------------------------------------------
-  // 1. GROUNDED COASTAL RUBBLE PAD & OVERHANGING SHIP-PLANK WHARF DECK (y = 0..6)
+  // 1. GROUNDED COASTAL RUBBLE PAD & OVERHANGING SHIP-PLANK WHARF DECK (y = 0..8)
   // -------------------------------------------------------------------------
-  fillBox(g, EXT_X0, GRADE, EXT_Z0, EXT_X1, 2, EXT_Z1, 'ashlar', PAL.seaStoneDark);
-  fillBox(g, EXT_X0 + 1, 2, EXT_Z0 + 1, EXT_X1 - 1, 2, EXT_Z1 - 1, 'ashlar', PAL.seaStoneMid);
-  fillBox(g, 20, 3, 20, 132, 5, 114, 'timber', PAL.tarWood);
-  fillBox(g, 20, PLINTH_TOP, 20, 132, PLINTH_TOP, 114, 'timber', PAL.shipPlankSalt);
-  // Wide front (+Z) timber boarding steps (x = 58..94, z = 115..122)
-  fillBox(g, 58, 3, 115, 94, 5, 117, 'timber', PAL.shipOakMid);
-  fillBox(g, 58, 3, 118, 94, 4, 120, 'timber', PAL.shipPlankSalt);
-  fillBox(g, 58, 3, 121, 94, 3, 122, 'timber', PAL.tarWood);
+  fillBox(g, EXT_X0, GRADE, EXT_Z0, EXT_X1, 3, EXT_Z1, 'ashlar', PAL.seaStoneDark);
+  fillBox(g, EXT_X0, GRADE, EXT_Z0, EXT_X1, 1, EXT_Z0 + 1, 'ashlar', PAL.seaMoss);
+  fillBox(g, EXT_X0, GRADE, EXT_Z1 - 1, EXT_X1, 1, EXT_Z1, 'ashlar', PAL.seaMoss);
+  fillBox(g, EXT_X0 + 1, 3, EXT_Z0 + 1, EXT_X1 - 1, 3, EXT_Z1 - 1, 'ashlar', PAL.seaStoneMid);
+  fillBox(g, 26, 4, 26, 169, 7, 146, 'timber', PAL.tarWood);
+  fillBox(g, 26, PLINTH_TOP, 26, 169, PLINTH_TOP, 146, 'timber', PAL.shipPlankSalt);
+  fillBox(g, 26, PLINTH_TOP, 143, 169, PLINTH_TOP, 146, 'timber', PAL.driftwoodGrey);
+  // Wide front (+Z) timber boarding steps (x = 74..120, z = 147..156)
+  fillBox(g, 74, 4, 147, 120, 7, 150, 'timber', PAL.shipOakMid);
+  fillBox(g, 74, 4, 151, 120, 5, 153, 'timber', PAL.driftwoodGrey);
+  fillBox(g, 74, 4, 154, 120, 4, 156, 'timber', PAL.tarWood);
 
-  // Twin rope-wrapped harbor mooring bollards at front deck corners (x = 24 & 128, z = 112)
-  for (const mx of [24, 128]) {
-    fillBox(g, mx - 2, PLINTH_TOP + 1, 110, mx + 2, PLINTH_TOP + 10, 114, 'timber', PAL.tarWood);
-    fillBox(g, mx - 3, PLINTH_TOP + 4, 109, mx + 3, PLINTH_TOP + 7, 115, 'timber', PAL.ropeTan);
-    fillBox(g, mx - 2, PLINTH_TOP + 11, 110, mx + 2, PLINTH_TOP + 11, 114, 'metal', PAL.iron, MAT_METAL);
+  // Twin rope-wrapped harbor mooring bollards at front deck corners (x = 31 & 164, z = 143)
+  for (const mx of [31, 164]) {
+    fillBox(g, mx - 3, PLINTH_TOP + 1, 141, mx + 3, PLINTH_TOP + 13, 146, 'timber', PAL.tarWood);
+    fillBox(g, mx - 4, PLINTH_TOP + 5, 140, mx + 4, PLINTH_TOP + 9, 147, 'timber', PAL.ropeTan);
+    fillBox(g, mx - 3, PLINTH_TOP + 14, 141, mx + 3, PLINTH_TOP + 14, 146, 'metal', PAL.iron, MAT_METAL);
   }
 
   // -------------------------------------------------------------------------
-  // 2. LAPSTRAKE SHIPWOOD CABIN SHELL, CORNER KNEES & FRONT VERANDA (y = 7..56)
+  // 2. LAPSTRAKE SHIPWOOD CABIN SHELL, 6.25CM RELIEF & FRONT VERANDA (y = 9..72)
   // -------------------------------------------------------------------------
-  const wallT = 4;
+  const wallT = 5;
   for (const [x0, z0, x1, z1] of [
     [BODY_X0, BODY_Z1 - wallT + 1, BODY_X1, BODY_Z1],
     [BODY_X0, BODY_Z0, BODY_X1, BODY_Z0 + wallT - 1],
     [BODY_X0, BODY_Z0, BODY_X0 + wallT - 1, BODY_Z1],
     [BODY_X1 - wallT + 1, BODY_Z0, BODY_X1, BODY_Z1],
   ]) {
-    fillBox(g, x0, PLINTH_TOP + 1, z0, x1, 17, z1, 'timber', PAL.tarWood);
-    fillBox(g, x0, 18, z0, x1, 34, z1, 'timber', PAL.shipOakMid);
-    fillBox(g, x0, 35, z0, x1, 41, z1, 'timber', PAL.hullTeal);
-    fillBox(g, x0, 42, z0, x1, PLATE_Y, z1, 'timber', PAL.shipPlankSalt);
+    fillBox(g, x0, PLINTH_TOP + 1, z0, x1, 22, z1, 'timber', PAL.tarWood);
+    fillBox(g, x0, 23, z0, x1, 44, z1, 'timber', PAL.shipOakMid);
+    fillBox(g, x0, 45, z0, x1, 48, z1, 'timber', PAL.hullTealDark);
+    fillBox(g, x0, 49, z0, x1, 53, z1, 'timber', PAL.hullTeal);
+    fillBox(g, x0, 54, z0, x1, PLATE_Y, z1, 'timber', PAL.shipPlankSalt);
   }
 
-  // Heavy salvaged ship-rib corner posts & horizontal hull wales
+  // 6.25cm ArchitecturalRelief using wallFrame, steppedPier & archRing across all 4 cabin elevations
+  const fFront = wallFrame(g, 'front', BODY_Z1);
+  const fRear = wallFrame(g, 'rear', BODY_Z0);
+  const fLeft = wallFrame(g, 'left', BODY_X0);
+  const fRight = wallFrame(g, 'right', BODY_X1);
+
+  const tarWoodMat = getPainter('timber', PAL.tarWood);
+  const shipOakMat = getPainter('timber', PAL.shipOakDark);
+  const tealFadeMat = getPainter('timber', PAL.hullTealFade);
+  const brassMat = getPainter('metal', PAL.brass);
+  const ironMat = getPainter('metal', PAL.iron);
+
+  // Horizontal lapstrake hull wales & salt-washed teal fascia bands via wallFrame
+  for (const [stamp, u0, u1] of [
+    [fFront, BODY_X0, BODY_X1],
+    [fRear, BODY_X0, BODY_X1],
+    [fLeft, BODY_Z0, BODY_Z1],
+    [fRight, BODY_Z0, BODY_Z1],
+  ]) {
+    stamp(u0, 22, 1, u1, 24, 2, tarWoodMat);
+    stamp(u0, 45, 1, u1, 46, 2, tealFadeMat);
+    stamp(u0, 53, 1, u1, 55, 2, tarWoodMat);
+    stamp(u0, PLATE_Y - 2, 1, u1, PLATE_Y, 3, tarWoodMat);
+  }
+
+  // Stepped salvaged ship-rib timber pilasters via steppedPier on all 4 facades
+  for (const px of [BODY_X0 + 4, 78, 117, BODY_X1 - 4]) {
+    steppedPier(fFront, { center: px, base: PLINTH_TOP + 1, spring: PLATE_Y - 2, half: 2, stone: tarWoodMat, trim: shipOakMat });
+    steppedPier(fRear, { center: px, base: PLINTH_TOP + 1, spring: PLATE_Y - 2, half: 2, stone: tarWoodMat, trim: shipOakMat });
+  }
+  for (const pz of [BODY_Z0 + 4, 83, BODY_Z1 - 4]) {
+    steppedPier(fLeft, { center: pz, base: PLINTH_TOP + 1, spring: PLATE_Y - 2, half: 2, stone: tarWoodMat, trim: shipOakMat });
+    steppedPier(fRight, { center: pz, base: PLINTH_TOP + 1, spring: PLATE_Y - 2, half: 2, stone: tarWoodMat, trim: shipOakMat });
+  }
+
+  // Heavy salvaged ship-rib corner posts & iron knee straps
   for (const [cx, cz] of [[BODY_X0, BODY_Z0], [BODY_X1, BODY_Z0], [BODY_X0, BODY_Z1], [BODY_X1, BODY_Z1]]) {
-    fillBox(g, cx - 2, PLINTH_TOP + 1, cz - 2, cx + 2, PLATE_Y, cz + 2, 'timber', PAL.tarWood);
-    fillBox(g, cx - 2, 18, cz - 2, cx + 2, 19, cz + 2, 'metal', PAL.iron, MAT_METAL);
-    fillBox(g, cx - 2, 42, cz - 2, cx + 2, 43, cz + 2, 'metal', PAL.iron, MAT_METAL);
-  }
-  for (const by of [18, 42, PLATE_Y - 1]) {
-    fillBox(g, BODY_X0 - 1, by, BODY_Z1 - 1, BODY_X1 + 1, by + 1, BODY_Z1 + 1, 'timber', PAL.tarWood);
-    fillBox(g, BODY_X0 - 1, by, BODY_Z0 - 1, BODY_X1 + 1, by + 1, BODY_Z0 + 1, 'timber', PAL.tarWood);
-    fillBox(g, BODY_X0 - 1, by, BODY_Z0 - 1, BODY_X0 + 1, by + 1, BODY_Z1 + 1, 'timber', PAL.tarWood);
-    fillBox(g, BODY_X1 - 1, by, BODY_Z0 - 1, BODY_X1 + 1, by + 1, BODY_Z1 + 1, 'timber', PAL.tarWood);
+    fillBox(g, cx - 3, PLINTH_TOP + 1, cz - 3, cx + 3, PLATE_Y, cz + 3, 'timber', PAL.tarWood);
+    fillBox(g, cx - 3, 23, cz - 3, cx + 3, 25, cz + 3, 'metal', PAL.iron, MAT_METAL);
+    fillBox(g, cx - 3, 53, cz - 3, cx + 3, 55, cz + 3, 'metal', PAL.copperBright, MAT_METAL);
   }
 
-  // Front (+Z) main ship-cabin doorway (x = 68..84, y = 7..36) + timber hatch frame
-  clearBox(g, DOOR_X0, PLINTH_TOP + 1, BODY_Z1 - 5, DOOR_X1, PLINTH_TOP + DOOR_H, BODY_Z1 + 2);
-  fillBox(g, DOOR_X0 - 2, PLINTH_TOP + 1, BODY_Z1 - 2, DOOR_X0, PLINTH_TOP + DOOR_H + 2, BODY_Z1 + 2, 'timber', PAL.tarWood);
-  fillBox(g, DOOR_X1, PLINTH_TOP + 1, BODY_Z1 - 2, DOOR_X1 + 2, PLINTH_TOP + DOOR_H + 2, BODY_Z1 + 2, 'timber', PAL.tarWood);
-  fillBox(g, DOOR_X0 - 2, PLINTH_TOP + DOOR_H + 1, BODY_Z1 - 2, DOOR_X1 + 2, PLINTH_TOP + DOOR_H + 3, BODY_Z1 + 2, 'timber', PAL.tarWood);
+  // Front (+Z) main ship-cabin doorway (x = 87..108, y = 9..46) + arched ship-rib frame
+  clearBox(g, DOOR_X0, PLINTH_TOP + 1, BODY_Z1 - 6, DOOR_X1, PLINTH_TOP + DOOR_H, BODY_Z1 + 4);
+  fillBox(g, DOOR_X0 - 3, PLINTH_TOP + 1, BODY_Z1 - 3, DOOR_X0 - 1, PLINTH_TOP + DOOR_H + 2, BODY_Z1 + 3, 'timber', PAL.tarWood);
+  fillBox(g, DOOR_X1 + 1, PLINTH_TOP + 1, BODY_Z1 - 3, DOOR_X1 + 3, PLINTH_TOP + DOOR_H + 2, BODY_Z1 + 3, 'timber', PAL.tarWood);
+  archRing(fFront, {
+    center: MID_X,
+    spring: PLINTH_TOP + DOOR_H - 9,
+    radius: 11,
+    thickness: 3,
+    depth: 4,
+    stone: tarWoodMat,
+    joint: ironMat,
+    key: brassMat,
+  });
 
   // 8 Brass-Rimmed Porthole & Cabin Windows across all 4 facades (glassPanes: 8)
-  addPortholeWindowZ(g, 38, 50, 22, 34, BODY_Z1, 1, glassSpecs, isFar, true);
-  addPortholeWindowZ(g, 102, 114, 22, 34, BODY_Z1, 1, glassSpecs, isFar, true);
-  addPortholeWindowZ(g, 52, 66, 22, 34, BODY_Z0, -1, glassSpecs, isFar, false);
-  addPortholeWindowZ(g, 96, 110, 22, 34, BODY_Z0, -1, glassSpecs, isFar, false);
-  addPortholeWindowX(g, 54, 66, 22, 34, BODY_X0, -1, glassSpecs, isFar);
-  addPortholeWindowX(g, 74, 86, 22, 34, BODY_X0, -1, glassSpecs, isFar);
-  addPortholeWindowX(g, 42, 54, 22, 34, BODY_X1, 1, glassSpecs, isFar);
-  addPortholeWindowX(g, 70, 82, 22, 34, BODY_X1, 1, glassSpecs, isFar);
+  addPortholeWindowZ(g, 49, 64, 28, 44, BODY_Z1, 1, glassSpecs, isFar, true);
+  addPortholeWindowZ(g, 131, 146, 28, 44, BODY_Z1, 1, glassSpecs, isFar, true);
+  addPortholeWindowZ(g, 67, 84, 28, 44, BODY_Z0, -1, glassSpecs, isFar, false);
+  addPortholeWindowZ(g, 123, 141, 28, 44, BODY_Z0, -1, glassSpecs, isFar, false);
+  addPortholeWindowX(g, 69, 84, 28, 44, BODY_X0, -1, glassSpecs, isFar);
+  addPortholeWindowX(g, 95, 110, 28, 44, BODY_X0, -1, glassSpecs, isFar);
+  addPortholeWindowX(g, 54, 69, 28, 44, BODY_X1, 1, glassSpecs, isFar);
+  addPortholeWindowX(g, 90, 105, 28, 44, BODY_X1, 1, glassSpecs, isFar);
+
+  // Arched ship-rib drip brows above front portholes & rear cabin windows
+  for (const wx of [56, 138]) {
+    archRing(fFront, { center: wx, spring: 43, radius: 9, thickness: 2, depth: 3, stone: shipOakMat, joint: tarWoodMat, key: brassMat });
+  }
+  for (const wx of [75, 132]) {
+    archRing(fRear, { center: wx, spring: 43, radius: 9, thickness: 2, depth: 3, stone: shipOakMat, joint: tarWoodMat, key: brassMat });
+  }
 
   // Front (+Z) Overhanging Ship-Deck Veranda Canopy, Posts & Kelp/Buoy Drying Rail
-  for (const vx of [54, 98]) {
-    fillBox(g, vx - 2, PLINTH_TOP + 1, 110, vx + 2, 44, 114, 'timber', PAL.tarWood);
-    fillBox(g, vx - 2, 43, BODY_Z1, vx + 2, 45, 114, 'timber', PAL.shipOakDark);
+  for (const vx of [69, 125]) {
+    fillBox(g, vx - 3, PLINTH_TOP + 1, 141, vx + 3, 56, 146, 'timber', PAL.tarWood);
+    fillBox(g, vx - 3, 55, BODY_Z1, vx + 3, 58, 146, 'timber', PAL.shipOakDark);
   }
-  fillBox(g, 52, 43, 110, 100, 45, 114, 'timber', PAL.tarWood);
-  for (let dy = 0; dy <= 7; dy += 1) {
-    fillBox(g, 50, 45 + dy, BODY_Z1 - 1, 102, 46 + dy, 116 - dy * 2, 'tile', dy % 2 === 0 ? PAL.shingleMid : PAL.shingleDark);
+  fillBox(g, 66, 55, 141, 128, 58, 146, 'timber', PAL.tarWood);
+  for (let dy = 0; dy <= 9; dy += 1) {
+    fillBox(g, 64, 58 + dy, BODY_Z1 - 1, 130, 59 + dy, 148 - dy * 2, 'tile', dy % 2 === 0 ? PAL.shingleMid : PAL.shingleDark);
   }
   // Horizontal drying rail along front-East deck hung with glass fishing buoys & dried kelp
-  fillBox(g, 99, 34, 111, 128, 35, 113, 'timber', PAL.shipOakMid);
-  fillBox(g, 126, PLINTH_TOP + 1, 111, 128, 35, 113, 'timber', PAL.tarWood);
-  for (const bx of [104, 112, 120]) {
-    fillBox(g, bx, 30, 112, bx + 2, 33, 112, 'plaster', bx === 112 ? PAL.kelpGreen : PAL.buoyGlass);
-    fillBox(g, bx + 1, 33, 112, bx + 1, 34, 112, 'timber', PAL.ropeTan);
+  fillBox(g, 127, 44, 142, 164, 45, 145, 'timber', PAL.shipOakMid);
+  fillBox(g, 161, PLINTH_TOP + 1, 142, 164, 45, 145, 'timber', PAL.tarWood);
+  for (const bx of [133, 143, 154]) {
+    fillBox(g, bx, 38, 143, bx + 3, 42, 144, 'plaster', bx === 143 ? PAL.kelpGreen : PAL.buoyGlass);
+    fillBox(g, bx + 1, 42, 143, bx + 2, 44, 144, 'timber', PAL.ropeTan);
   }
 
   // -------------------------------------------------------------------------
-  // 3. INVERTED SHIP-KEEL & CURVED-RIB TARRED-SHINGLE HULL ROOF (y = 54..94)
+  // 3. INVERTED SHIP-KEEL & CURVED-RIB TARRED-SHINGLE HULL ROOF (y = 70..121)
   // -------------------------------------------------------------------------
   for (let y = PLATE_Y + 1; y <= RIDGE_Y - 2; y += 1) {
     const t = (y - PLATE_Y) / (RIDGE_Y - PLATE_Y);
-    const halfZ = Math.max(0, Math.round(36 * Math.pow(Math.max(0, 1 - t), 0.72)));
+    const halfZ = Math.max(0, Math.round(46 * Math.pow(Math.max(0, 1 - t), 0.72)));
     if (halfZ > 0) {
-      fillBox(g, BODY_X0, y, 60 - halfZ, BODY_X0 + 3, y, 60 + halfZ, 'timber', PAL.shipPlankSalt);
-      fillBox(g, BODY_X1 - 3, y, 60 - halfZ, BODY_X1, y, 60 + halfZ, 'timber', PAL.shipPlankSalt);
+      fillBox(g, BODY_X0, y, ROOF_MID_Z - halfZ, BODY_X0 + 4, y, ROOF_MID_Z + halfZ, 'timber', PAL.shipPlankSalt);
+      fillBox(g, BODY_X1 - 4, y, ROOF_MID_Z - halfZ, BODY_X1, y, ROOF_MID_Z + halfZ, 'timber', PAL.shipPlankSalt);
     }
   }
-  fillBox(g, BODY_X0 - 4, PLATE_Y - 1, BODY_Z0 - 4, BODY_X1 + 4, PLATE_Y, BODY_Z0 + 2, 'timber', PAL.tarWood);
-  fillBox(g, BODY_X0 - 4, PLATE_Y - 1, BODY_Z1 - 2, BODY_X1 + 4, PLATE_Y, BODY_Z1 + 4, 'timber', PAL.tarWood);
+  fillBox(g, BODY_X0 - 5, PLATE_Y - 1, BODY_Z0 - 5, BODY_X1 + 5, PLATE_Y + 1, BODY_Z0 + 3, 'timber', PAL.tarWood);
+  fillBox(g, BODY_X0 - 5, PLATE_Y - 1, BODY_Z1 - 3, BODY_X1 + 5, PLATE_Y + 1, BODY_Z1 + 5, 'timber', PAL.tarWood);
 
   const shingleMidFn = getPainter('tile', PAL.shingleMid);
   const shingleDarkFn = getPainter('tile', PAL.shingleDark);
@@ -594,20 +657,20 @@ export function build(id = entryId, ctx = {}) {
   for (let dy = 0; dy <= RIDGE_Y - PLATE_Y + 1; dy += 1) {
     const y = PLATE_Y - 1 + dy;
     const t = dy / Math.max(1, RIDGE_Y - PLATE_Y + 1);
-    const spanZ = Math.max(1, Math.round(42 * Math.pow(Math.max(0, 1 - t), 0.72)));
-    for (let x = BODY_X0 - 5; x <= BODY_X1 + 5; x += 1) {
-      const isBarge = x <= BODY_X0 - 3 || x >= BODY_X1 + 3;
-      const isCopperRib = (x - BODY_X0) % 16 === 0;
+    const spanZ = Math.max(1, Math.round(54 * Math.pow(Math.max(0, 1 - t), 0.72)));
+    for (let x = BODY_X0 - 6; x <= BODY_X1 + 6; x += 1) {
+      const isBarge = x <= BODY_X0 - 4 || x >= BODY_X1 + 4;
+      const isCopperRib = (x - BODY_X0) % 20 === 0;
       for (const side of [-1, 1]) {
-        for (let k = 0; k < 5; k += 1) {
-          const z = 60 + side * Math.max(0, spanZ - k);
+        for (let k = 0; k < 6; k += 1) {
+          const z = ROOF_MID_Z + side * Math.max(0, spanZ - k);
           if (z >= 0 && z < GRID_D) {
-            if (isBarge && k <= 1) {
+            if (isBarge && k <= 2) {
               g.set(x, y, z, tarFn(x & ~1, y & ~1, z & ~1), MAT_SOLID);
             } else if (isCopperRib && k === 0) {
               g.set(x, y, z, patinaFn(x & ~1, y & ~1, z & ~1), MAT_METAL);
             } else {
-              g.set(x, y, z, (dy % 2 === 0 ? shingleMidFn : shingleDarkFn)(x & ~1, y & ~1, z & ~1), MAT_SOLID);
+              g.set(x, y, z, (dy % 3 === 0 ? shingleDarkFn : shingleMidFn)(x & ~1, y & ~1, z & ~1), MAT_SOLID);
             }
           }
         }
@@ -615,53 +678,59 @@ export function build(id = entryId, ctx = {}) {
     }
   }
   // Proud inverted ship-keel ridge beam + projecting timber prow finials at West & East ends
-  fillBox(g, BODY_X0 - 7, RIDGE_Y, 59, BODY_X1 + 7, RIDGE_Y + 2, 61, 'timber', PAL.tarWood);
-  fillBox(g, BODY_X0 - 9, RIDGE_Y + 2, 59, BODY_X0 - 6, RIDGE_Y + 5, 61, 'timber', PAL.shipOakDark);
-  fillBox(g, BODY_X1 + 6, RIDGE_Y + 2, 59, BODY_X1 + 9, RIDGE_Y + 5, 61, 'timber', PAL.shipOakDark);
-  fillBox(g, BODY_X1 + 3, RIDGE_Y + 3, 59, BODY_X1 + 5, RIDGE_Y + 4, 61, 'metal', PAL.brass, MAT_METAL);
+  fillBox(g, BODY_X0 - 9, RIDGE_Y, ROOF_MID_Z - 1, BODY_X1 + 9, RIDGE_Y + 3, ROOF_MID_Z + 2, 'timber', PAL.tarWood);
+  fillBox(g, BODY_X0 - 11, RIDGE_Y + 3, ROOF_MID_Z - 1, BODY_X0 - 8, RIDGE_Y + 6, ROOF_MID_Z + 2, 'timber', PAL.shipOakDark);
+  fillBox(g, BODY_X1 + 8, RIDGE_Y + 3, ROOF_MID_Z - 1, BODY_X1 + 11, RIDGE_Y + 6, ROOF_MID_Z + 2, 'timber', PAL.shipOakDark);
+  fillBox(g, BODY_X1 + 4, RIDGE_Y + 4, ROOF_MID_Z - 1, BODY_X1 + 6, RIDGE_Y + 5, ROOF_MID_Z + 2, 'metal', PAL.brass, MAT_METAL);
 
   // -------------------------------------------------------------------------
   // 4. SEA-GALLEY HEARTH, HOLLOW CHIMNEY & DRY-CAVITY WATER BASINS (waterLayout v2)
   // -------------------------------------------------------------------------
-  fillBox(g, 18, 3, 32, 28, 102, 42, 'ashlar', PAL.seaStoneMid);
-  fillBox(g, 17, 101, 31, 29, 103, 43, 'ashlar', PAL.seaStoneLight);
-  fillBox(g, 28, PLINTH_TOP + 1, 30, 38, 22, 44, 'ashlar', PAL.seaStoneDark);
-  clearBox(g, 23, PLINTH_TOP + 2, 33, 39, 18, 41);
-  fillBox(g, 26, PLINTH_TOP + 1, 34, 34, PLINTH_TOP + 5, 40, 'metal', PAL.hearthGlow, MAT_GLOW);
-  clearBox(g, 21, 14, 35, 25, 105, 39);
+  fillBox(g, 23, 4, 41, 36, CHIM_TOP - 2, 54, 'ashlar', PAL.seaStoneMid);
+  fillBox(g, 22, CHIM_TOP - 3, 40, 37, CHIM_TOP, 55, 'ashlar', PAL.seaStoneLight);
+  fillBox(g, 36, PLINTH_TOP + 1, 38, 49, 28, 56, 'ashlar', PAL.seaStoneDark);
+  clearBox(g, 29, PLINTH_TOP + 2, 42, 50, 23, 52);
+  fillBox(g, 33, PLINTH_TOP + 1, 44, 44, PLINTH_TOP + 6, 51, 'metal', PAL.hearthGlow, MAT_GLOW);
+  clearBox(g, 27, 18, 45, 32, CHIM_TOP + 2, 50);
 
-  // Dry-cavity stone fish-washing basin on front-West wharf deck (x = 24..46, z = 100..110, y = 7..15)
-  fillBox(g, 24, PLINTH_TOP + 1, 100, 46, 15, 110, 'ashlar', PAL.seaStoneMid);
-  fillBox(g, 24, 14, 100, 46, 15, 110, 'ashlar', PAL.seaStoneLight);
-  clearBox(g, 26, 9, 102, 44, 15, 108);
+  // Dry-cavity stone fish-washing basin on front-West wharf deck (x = 31..59, z = 128..141, y = 9..19)
+  fillBox(g, 31, PLINTH_TOP + 1, 128, 59, 19, 141, 'ashlar', PAL.seaStoneMid);
+  fillBox(g, 31, 18, 128, 59, 19, 141, 'ashlar', PAL.seaStoneLight);
+  clearBox(g, 33, 12, 131, 56, 20, 138);
 
-  // Dry-cavity iron-hooped oak coastal rainwater barrel on East exterior flank (x = 130..140, z = 44..54)
-  fillBox(g, 130, 3, 44, 140, 15, 54, 'timber', PAL.shipOakDark);
-  fillBox(g, 130, 6, 44, 140, 6, 54, 'metal', PAL.iron, MAT_METAL);
-  fillBox(g, 130, 12, 44, 140, 12, 54, 'metal', PAL.iron, MAT_METAL);
-  clearBox(g, 132, 5, 46, 138, 15, 52);
+  // Dry-cavity iron-hooped oak coastal rainwater barrel on East exterior flank (x = 166..179, z = 56..69)
+  fillBox(g, 166, 4, 56, 179, 19, 69, 'timber', PAL.shipOakDark);
+  fillBox(g, 166, 8, 56, 179, 9, 69, 'metal', PAL.iron, MAT_METAL);
+  fillBox(g, 166, 15, 56, 179, 16, 69, 'metal', PAL.iron, MAT_METAL);
+  clearBox(g, 169, 6, 59, 177, 20, 67);
 
-  // East exterior timber fishing-net drying frame (x = 135..138, z = 64..92, y = 3..34)
-  fillBox(g, 135, 3, 64, 137, 34, 66, 'timber', PAL.tarWood);
-  fillBox(g, 135, 3, 90, 137, 34, 92, 'timber', PAL.tarWood);
-  fillBox(g, 135, 32, 64, 137, 34, 92, 'timber', PAL.shipOakMid);
+  // East exterior timber fishing-net drying frame (x = 173..176, z = 82..118, y = 4..44)
+  fillBox(g, 173, 4, 82, 176, 44, 85, 'timber', PAL.tarWood);
+  fillBox(g, 173, 4, 115, 176, 44, 118, 'timber', PAL.tarWood);
+  fillBox(g, 173, 41, 82, 176, 44, 118, 'timber', PAL.shipOakMid);
 
   // -------------------------------------------------------------------------
   // 5. WALKABLE FISHERMAN CABIN INTERIOR: BUNK, DINING TABLE & GEAR CHEST
   // -------------------------------------------------------------------------
-  fillBox(g, 96, PLINTH_TOP + 1, 29, 122, PLINTH_TOP + 5, 45, 'timber', PAL.shipOakDark);
-  fillBox(g, 97, PLINTH_TOP + 6, 30, 121, PLINTH_TOP + 7, 44, 'plaster', PAL.linenWhite);
-  fillBox(g, 104, PLINTH_TOP + 7, 30, 121, PLINTH_TOP + 8, 44, 'plaster', PAL.blanketRed);
-  fillBox(g, 64, PLINTH_TOP + 8, 56, 86, PLINTH_TOP + 9, 64, 'timber', PAL.shipPlankSalt);
-  for (const [lx, lz] of [[66, 57], [84, 57], [66, 63], [84, 63]]) {
-    fillBox(g, lx, PLINTH_TOP + 1, lz, lx + 1, PLINTH_TOP + 7, lz + 1, 'timber', PAL.tarWood);
+  fillBox(g, 123, PLINTH_TOP + 1, 37, 156, PLINTH_TOP + 6, 58, 'timber', PAL.shipOakDark);
+  fillBox(g, 124, PLINTH_TOP + 7, 38, 155, PLINTH_TOP + 9, 57, 'plaster', PAL.linenWhite);
+  fillBox(g, 133, PLINTH_TOP + 9, 38, 155, PLINTH_TOP + 10, 57, 'plaster', PAL.blanketRed);
+  fillBox(g, 82, PLINTH_TOP + 10, 72, 110, PLINTH_TOP + 12, 82, 'timber', PAL.shipPlankSalt);
+  for (const [lx, lz] of [[84, 73], [107, 73], [84, 80], [107, 80]]) {
+    fillBox(g, lx, PLINTH_TOP + 1, lz, lx + 2, PLINTH_TOP + 9, lz + 2, 'timber', PAL.tarWood);
   }
-  fillBox(g, 66, PLINTH_TOP + 4, 67, 84, PLINTH_TOP + 5, 70, 'timber', PAL.shipOakMid);
-  fillBox(g, 68, PLINTH_TOP + 1, 68, 69, PLINTH_TOP + 3, 69, 'timber', PAL.tarWood);
-  fillBox(g, 81, PLINTH_TOP + 1, 68, 82, PLINTH_TOP + 3, 69, 'timber', PAL.tarWood);
-  fillBox(g, 96, PLINTH_TOP + 1, 80, 118, PLINTH_TOP + 9, 88, 'timber', PAL.shipOakDark);
-  fillBox(g, 95, PLINTH_TOP + 9, 79, 119, PLINTH_TOP + 10, 89, 'timber', PAL.shipOakMid);
-  fillBox(g, 105, PLINTH_TOP + 6, 79, 109, PLINTH_TOP + 8, 79, 'metal', PAL.brass, MAT_METAL);
+  fillBox(g, 84, PLINTH_TOP + 5, 86, 108, PLINTH_TOP + 6, 90, 'timber', PAL.shipOakMid);
+  fillBox(g, 87, PLINTH_TOP + 1, 87, 89, PLINTH_TOP + 4, 89, 'timber', PAL.tarWood);
+  fillBox(g, 103, PLINTH_TOP + 1, 87, 105, PLINTH_TOP + 4, 89, 'timber', PAL.tarWood);
+  fillBox(g, 123, PLINTH_TOP + 1, 102, 151, PLINTH_TOP + 12, 113, 'timber', PAL.shipOakDark);
+  fillBox(g, 122, PLINTH_TOP + 12, 101, 152, PLINTH_TOP + 13, 114, 'timber', PAL.shipOakMid);
+  fillBox(g, 134, PLINTH_TOP + 8, 101, 140, PLINTH_TOP + 10, 101, 'metal', PAL.brass, MAT_METAL);
+
+  // Final doorway, chimney flue & dry-cavity water basin clearance pass
+  clearBox(g, DOOR_X0, PLINTH_TOP + 1, BODY_Z1 - 6, DOOR_X1, PLINTH_TOP + DOOR_H, BODY_Z1 + 4);
+  clearBox(g, 27, 18, 45, 32, CHIM_TOP + 2, 50);
+  clearBox(g, 33, 12, 131, 56, 20, 138);
+  clearBox(g, 169, 6, 59, 177, 20, 67);
 
   // -------------------------------------------------------------------------
   // 6. TIGHT BBOX MAPPER, CHANNEL REGISTRATION & FINISH HOOK
@@ -679,70 +748,70 @@ export function build(id = entryId, ctx = {}) {
   const clothParts = [
     {
       id: 'front_sailcloth_awning',
-      position: [map.toX(MID_X + 0.5), map.toY(45), map.toZ(115.5)],
+      position: [map.toX(MID_X + 0.5), map.toY(58), map.toZ(148)],
       rotation: [0, 0, 0],
-      size: [+(42 * VS).toFixed(4), +(7 * VS).toFixed(4)],
+      size: [+(54 * VS).toFixed(4), +(9 * VS).toFixed(4)],
       pin: 'top',
       tint: PAL.sailCanvas,
     },
     {
       id: 'east_drying_net_drape',
-      position: [map.toX(136.5), map.toY(32.5), map.toZ(78)],
+      position: [map.toX(174.5), map.toY(42), map.toZ(100)],
       rotation: [0, Math.PI * 0.5, 0],
-      size: [+(24 * VS).toFixed(4), +(22 * VS).toFixed(4)],
+      size: [+(31 * VS).toFixed(4), +(28 * VS).toFixed(4)],
       pin: 'top',
       tint: PAL.netHemp,
     },
     {
       id: 'west_keel_pennant',
-      position: [map.toX(BODY_X0 - 8), map.toY(RIDGE_Y + 3), map.toZ(60.5)],
+      position: [map.toX(BODY_X0 - 10), map.toY(RIDGE_Y + 4), map.toZ(ROOF_MID_Z + 0.5)],
       rotation: [0, 0, 0],
-      size: [+(5 * VS).toFixed(4), +(14 * VS).toFixed(4)],
+      size: [+(6 * VS).toFixed(4), +(18 * VS).toFixed(4)],
       pin: 'top',
       tint: PAL.pennantNavy,
     },
     {
       id: 'east_keel_pennant',
-      position: [map.toX(BODY_X1 + 8), map.toY(RIDGE_Y + 3), map.toZ(60.5)],
+      position: [map.toX(BODY_X1 + 10), map.toY(RIDGE_Y + 4), map.toZ(ROOF_MID_Z + 0.5)],
       rotation: [0, 0, 0],
-      size: [+(5 * VS).toFixed(4), +(14 * VS).toFixed(4)],
+      size: [+(6 * VS).toFixed(4), +(18 * VS).toFixed(4)],
       pin: 'top',
       tint: PAL.pennantNavy,
     },
   ];
 
   // Child 1: Hinged shipwood cabin door with brass porthole ring (pivot on West hinge edge)
-  const gDoor = new VoxelCraftGrid(16, DOOR_H, 4, { voxelSizeMeters: VS });
-  fillBox(gDoor, 0, 0, 1, 15, DOOR_H - 1, 2, 'timber', PAL.shipOakMid);
-  fillBox(gDoor, 0, 0, 1, 15, 1, 2, 'timber', PAL.tarWood);
-  fillBox(gDoor, 0, DOOR_H - 2, 1, 15, DOOR_H - 1, 2, 'timber', PAL.tarWood);
-  fillBox(gDoor, 0, 13, 1, 15, 14, 2, 'timber', PAL.tarWood);
-  fillBox(gDoor, 5, 18, 0, 10, 23, 3, 'metal', PAL.brass, MAT_METAL);
-  fillBox(gDoor, 6, 19, 0, 9, 22, 3, 'plaster', PAL.portholeGlass);
-  fillBox(gDoor, 12, 12, 0, 14, 15, 3, 'metal', PAL.iron, MAT_METAL);
+  const gDoor = new VoxelCraftGrid(21, DOOR_H, 5, { voxelSizeMeters: VS });
+  fillBox(gDoor, 0, 0, 1, 20, DOOR_H - 1, 3, 'timber', PAL.shipOakMid);
+  fillBox(gDoor, 0, 0, 1, 20, 2, 3, 'timber', PAL.tarWood);
+  fillBox(gDoor, 0, DOOR_H - 3, 1, 20, DOOR_H - 1, 3, 'timber', PAL.tarWood);
+  fillBox(gDoor, 0, 17, 1, 20, 18, 3, 'timber', PAL.tarWood);
+  fillBox(gDoor, 6, 23, 0, 13, 30, 4, 'metal', PAL.brass, MAT_METAL);
+  fillBox(gDoor, 8, 25, 0, 11, 28, 4, 'plaster', PAL.portholeGlass);
+  fillBox(gDoor, 16, 15, 0, 18, 19, 4, 'metal', PAL.iron, MAT_METAL);
 
-  // Child 2: Brass-caged ship's bow lantern with warm emissive_glow core (>= 2x2x2, top pivot y = 11)
-  const gLantern = new VoxelCraftGrid(8, 13, 8, { voxelSizeMeters: VS });
-  fillBox(gLantern, 3, 9, 3, 4, 11, 4, 'metal', PAL.iron, MAT_METAL);
-  fillBox(gLantern, 2, 8, 2, 5, 8, 5, 'metal', PAL.brass, MAT_METAL);
-  fillBox(gLantern, 2, 3, 2, 5, 7, 5, 'metal', PAL.lanternGlow, MAT_GLOW);
-  for (const lx of [1, 6]) {
-    for (const lz of [1, 6]) {
-      fillBox(gLantern, lx, 3, lz, lx, 7, lz, 'metal', PAL.brassDark, MAT_METAL);
+  // Child 2: Brass-caged ship's bow lantern with warm emissive_glow core (top pivot)
+  const gLantern = new VoxelCraftGrid(10, 17, 10, { voxelSizeMeters: VS });
+  fillBox(gLantern, 4, 12, 4, 5, 15, 5, 'metal', PAL.iron, MAT_METAL);
+  fillBox(gLantern, 2, 10, 2, 7, 11, 7, 'metal', PAL.brass, MAT_METAL);
+  fillBox(gLantern, 3, 4, 3, 6, 9, 6, 'metal', PAL.lanternGlow, MAT_GLOW);
+  for (const lx of [2, 7]) {
+    for (const lz of [2, 7]) {
+      fillBox(gLantern, lx, 4, lz, lx, 9, lz, 'metal', PAL.brassDark, MAT_METAL);
     }
   }
-  fillBox(gLantern, 2, 2, 2, 5, 2, 5, 'metal', PAL.brass, MAT_METAL);
+  fillBox(gLantern, 2, 2, 2, 7, 3, 7, 'metal', PAL.brass, MAT_METAL);
 
   // Child 3: Turning brass fish weathervane atop East keel ridge (bottom pivot y = 0)
-  const gVane = new VoxelCraftGrid(14, 10, 4, { voxelSizeMeters: VS });
-  fillBox(gVane, 6, 0, 1, 7, 8, 2, 'metal', PAL.iron, MAT_METAL);
-  fillBox(gVane, 2, 4, 1, 11, 7, 2, 'metal', PAL.brass, MAT_METAL);
-  fillBox(gVane, 0, 3, 1, 2, 8, 2, 'metal', PAL.brassDark, MAT_METAL);
-  fillBox(gVane, 12, 5, 1, 13, 6, 2, 'metal', PAL.brass, MAT_METAL);
+  const gVane = new VoxelCraftGrid(18, 13, 5, { voxelSizeMeters: VS });
+  fillBox(gVane, 8, 0, 1, 9, 10, 3, 'metal', PAL.iron, MAT_METAL);
+  fillBox(gVane, 3, 5, 1, 14, 9, 3, 'metal', PAL.brass, MAT_METAL);
+  fillBox(gVane, 0, 4, 1, 3, 10, 3, 'metal', PAL.brassDark, MAT_METAL);
+  fillBox(gVane, 15, 6, 1, 17, 8, 3, 'metal', PAL.brass, MAT_METAL);
 
   const doorWorldPos = [map.toX(DOOR_X0 + 0.5), map.toY(PLINTH_TOP + 1), map.toZ(BODY_Z1 - 1)];
-  const lanternWorldPos = [map.toX(MID_X + 0.5), map.toY(43), map.toZ(112.5)];
-  const vaneWorldPos = [map.toX(BODY_X1 + 4.5), map.toY(RIDGE_Y + 4), map.toZ(60.5)];
+  const lanternWorldPos = [map.toX(MID_X + 0.5), map.toY(55), map.toZ(144)];
+  const vaneWorldPos = [map.toX(BODY_X1 + 5.5), map.toY(RIDGE_Y + 5), map.toZ(ROOF_MID_Z + 0.5)];
 
   const runtimeKineticParts = [
     { ...kineticParts[0], pivot: doorWorldPos },
@@ -750,8 +819,8 @@ export function build(id = entryId, ctx = {}) {
     { ...kineticParts[2], pivot: vaneWorldPos },
   ];
 
-  ctx?.inspectGrid?.(g, 'root');
-  const handle = finish(id, g, effectiveCtx, {
+  effectiveCtx?.inspectGrid?.(g, 'root');
+  const handle = finish(resolvedId, g, effectiveCtx, {
     spec,
     facadePlan,
     interiorMeta,
@@ -760,14 +829,15 @@ export function build(id = entryId, ctx = {}) {
     furnishingMeta,
     waterLayout,
     groundOffsetY: 0,
+    voxelSizeMeters: VS,
     glassPanes,
     clothParts,
     kineticParts: runtimeKineticParts,
   });
 
   // Attach separable kinetic children with ZERO double offset
-  const doorNode = buildKineticChild('cot_cabin_door', gDoor, -8, 0, 0, doorWorldPos, lodLevel);
-  const lanternNode = buildKineticChild('cot_bow_lantern', gLantern, 0, 9.5, 0, lanternWorldPos, lodLevel);
+  const doorNode = buildKineticChild('cot_cabin_door', gDoor, -10.5, 0, 0, doorWorldPos, lodLevel);
+  const lanternNode = buildKineticChild('cot_bow_lantern', gLantern, 0, 12.5, 0, lanternWorldPos, lodLevel);
   const vaneNode = buildKineticChild('cot_fish_weathervane', gVane, 0, 0, 0, vaneWorldPos, lodLevel);
 
   if (handle?.object3D) {
@@ -779,10 +849,8 @@ export function build(id = entryId, ctx = {}) {
     }
   }
 
-  if (isFar && handle?.object3D?.buffers) {
-    handle.groundOffsetY = 0;
-  }
-
+  handle.groundOffsetY = 0;
+  handle.voxelSizeMeters = VS;
   return handle;
 }
 

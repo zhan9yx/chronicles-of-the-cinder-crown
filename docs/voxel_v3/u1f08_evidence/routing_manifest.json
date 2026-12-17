@@ -1,0 +1,51 @@
+{
+  "wave": "U1F08",
+  "standard": "unified_variant_b_0.0625m",
+  "assignedIds": [
+    "c4_as_lab_starfall_resonator_vault",
+    "c4_gh_bld_maritime_prize_auction_rotunda",
+    "c4_ms_bld_royal_jousting_grandstand_pavilion",
+    "c6_guild_adventurer_mess_hall",
+    "c6_guild_beast_tamer_paddock"
+  ],
+  "manifestIds": [
+    "c4_as_lab_starfall_resonator_vault",
+    "c4_gh_bld_maritime_prize_auction_rotunda",
+    "c4_ms_bld_royal_jousting_grandstand_pavilion",
+    "c6_guild_adventurer_mess_hall",
+    "c6_guild_beast_tamer_paddock"
+  ],
+  "idSetParity": true,
+  "routes": [
+    {
+      "id": "c4_as_lab_starfall_resonator_vault",
+      "file": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p3b_c4_as_lab_starfall_resonator_vault.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c4_gh_bld_maritime_prize_auction_rotunda",
+      "file": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p3b_c4_gh_bld_maritime_prize_auction_rotunda.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c4_ms_bld_royal_jousting_grandstand_pavilion",
+      "file": "src/content/packs/cultures/morningstar_harvest_tourney/p3b_c4_ms_bld_royal_jousting_grandstand_pavilion.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c6_guild_adventurer_mess_hall",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_adventurer_mess_hall.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c6_guild_beast_tamer_paddock",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_beast_tamer_paddock.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    }
+  ]
+}

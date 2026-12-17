@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_bronze_tide_clock_arch.js
- * Phase 4 (Wave P4B07 Seat neon03) Building Upgrade:
+ * Phase 4 (Wave P4B07 Seat neon03) Building Upgrade (Variant B 6.25cm Refined):
  * `c9_fpt_bronze_tide_clock_arch` - Bronze Tide-Clock Harbor Archway (青铜潮汐钟拱).
  *
  * Architectural & Engineering Guarantees:
@@ -9,14 +9,15 @@
  *    full dark quay plinth with coastal tide-moss accents, bronze mooring bollards, and
  *    +Z/-Z stepped harbor thoroughfare approaches; central coffered barrel-vaulted through-
  *    archway with hanging whale-oil vault lanterns; flanking West Customs & Stair Hall and
- *    East Harbormaster Inspection Room; four-sided rusticated ashlar pilasters, corner quoins,
- *    recessed bronze whale-oil lantern alcoves (`emissive_glow >= 2x2x2`), glazed mullioned
- *    windows (`glassPanes`), Freeport crimson/teal harbor banners (`clothParts`); monumental
- *    South (+Z) and North (-Z) toothed-bronze tide-clock dials with glowing cardinal tide
- *    markers; spanning 2F Clockwork Gear-Room Gallery connected via a wide 1:2 switchback
- *    oak staircase inside the West pier (`levels_disconnected = false`, `detached_cells = 0`);
- *    flanking solid blue-slate hipped pavilion roofs, central clock-attic pediment, open
- *    4-arched bronze bell belfry, verdigris copper dome, and gilt sea-compass finial.
+ *    East Harbormaster Inspection Room; four-sided rusticated ashlar pilasters (`steppedPier`),
+ *    triumphal arch rings (`archRing`), corner quoins, recessed bronze whale-oil lantern
+ *    alcoves (`emissive_glow >= 2x2x2`), glazed mullioned windows (`glassPanes`), Freeport
+ *    crimson/teal harbor banners (`clothParts`); monumental South (+Z) and North (-Z)
+ *    toothed-bronze tide-clock dials with glowing cardinal tide markers; spanning 2F
+ *    Clockwork Gear-Room Gallery connected via a wide 1:2 switchback oak staircase inside
+ *    the West pier (`levels_disconnected = false`, `detached_cells = 0`); flanking solid
+ *    blue-slate hipped pavilion roofs, central clock-attic pediment, open 4-arched bronze
+ *    bell belfry, verdigris copper dome, and gilt sea-compass finial.
  *  - Three separable movable child submeshes (`tide_clock_hand_south` clock,
  *    `tide_clock_hand_north` clock, `harbor_tide_bell` oscillate) with strictly local vertices
  *    centered around pivot (zero double offset), `position`/`pivot`/`rotation`/`isBone`, and
@@ -26,6 +27,7 @@
  *    without calling `build()`.
  */
 
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
@@ -37,46 +39,46 @@ import {
 
 export const entryId = 'c9_fpt_bronze_tide_clock_arch';
 
-// Exact grid lattice & even-aligned architectural datums
-const VS = 0.08; // 0.08m voxel scale (12.5 cells/m)
-const GRID_W = 160; // 12.80m X
-const GRID_H = 148; // 11.84m Y
-const GRID_D = 128; // 10.24m Z
+// Exact 6.25cm grid lattice (scaled S = 1.28 from 0.08m baseline)
+const VS = 0.0625; // 1/16m voxel scale (16 cells/m)
+const GRID_W = 206; // 12.875m X
+const GRID_H = 190; // 11.875m Y
+const GRID_D = 166; // 10.375m Z
 
 // Outer grounded quay plinth footprint (strictly occupied -> exact tight bbox)
-// X spans 6..154 (center = 80.5), Z spans 6..122 (center = 64.5), Y spans 0..144
-const EXT_X0 = 6;
-const EXT_X1 = 154;
-const EXT_Z0 = 6;
-const EXT_Z1 = 122;
-const STATIC_CX = (EXT_X0 + EXT_X1 + 1) * 0.5; // 80.5
-const STATIC_CZ = (EXT_Z0 + EXT_Z1 + 1) * 0.5; // 64.5
+// X spans 8..198 (191 cells = 11.9375m), Z spans 8..157 (150 cells = 9.375m), Y spans 0..185 (11.625m)
+const EXT_X0 = 8;
+const EXT_X1 = 198;
+const EXT_Z0 = 8;
+const EXT_Z1 = 157;
+const STATIC_CX = (EXT_X0 + EXT_X1 + 1) * 0.5; // 103.5
+const STATIC_CZ = (EXT_Z0 + EXT_Z1 + 1) * 0.5; // 83.0
 
-// Main limestone archway envelope (even-aligned for clean LOD1 downsampling)
-const PLAN_A = 14;
-const PLAN_B = 146;
-const PLAN_C = 18;
-const PLAN_D = 110;
-const MID_X = 80;
-const MID_Z = 64;
-const WALL_T = 4;
+// Main limestone archway envelope
+const PLAN_A = 18;
+const PLAN_B = 188;
+const PLAN_C = 23;
+const PLAN_D = 142;
+const MID_X = 103;
+const MID_Z = 82;
+const WALL_T = 5;
 
-// Central through-archway span (36 cells = 2.88m clear width)
-const ARCH_X0 = 62;
-const ARCH_X1 = 98;
-const ARCH_SPRING_Y = 28;
-const ARCH_RADIUS = 18;
+// Central through-archway span (45 cells = 2.8125m clear width)
+const ARCH_RADIUS = 23;
+const ARCH_X0 = MID_X - ARCH_RADIUS; // 80
+const ARCH_X1 = MID_X + ARCH_RADIUS; // 126
+const ARCH_SPRING_Y = 36;
 
-// Vertical levels (all even-aligned, bufMinY === 0, groundOffsetY === 0)
+// Vertical levels (bufMinY === 0, groundOffsetY === 0)
 const GRADE = 0;
-const FLOOR1_TOP = 6; // 0.48m quay harbor thoroughfare & pier hall floor
-const FLOOR2_SLAB_Y0 = 50;
-const FLOOR2_SLAB_Y1 = 51;
-const FLOOR2_TOP = 52; // 4.16m 2F spanning clockwork gear-room gallery (3.52m clear 1F)
-const PLATE = 94; // 7.52m classical dentil cornice eave plate (3.36m clear 2F)
+const FLOOR1_TOP = 8; // 0.50m quay harbor thoroughfare & pier hall floor
+const FLOOR2_SLAB_Y0 = 64;
+const FLOOR2_SLAB_Y1 = 65;
+const FLOOR2_TOP = 66; // 4.125m 2F spanning clockwork gear-room gallery (3.50m clear 1F)
+const PLATE = 120; // 7.50m classical dentil cornice eave plate (3.375m clear 2F)
 
 // Clock dial center height
-const CLOCK_CY = 73;
+const CLOCK_CY = 93;
 
 // Material keys
 const MAT_METAL = 'forged_metal';
@@ -92,30 +94,41 @@ const toStaticX = (gx) => +((gx - STATIC_CX) * VS).toFixed(4);
 const toStaticY = (gy) => +(gy * VS).toFixed(4);
 const toStaticZ = (gz) => +((gz - STATIC_CZ) * VS).toFixed(4);
 
-// Freeport Harbor Limestone & Bronze Palette (distinctColorCount >> 6, zero colorHex=0)
+// Freeport Harbor Limestone & Bronze Palette (enriched Variant B sub-tones, zero colorHex=0)
 const PAL = Object.freeze({
   plinthDark: 0x3b4048,
+  plinthSlate: 0x454c56,
   plinthMid: 0x525963,
   plinthTrim: 0x6f767f,
   tideMossA: 0x3c6252,
   tideMossB: 0x4c7761,
   wallMain: 0xc8c1b2,
+  wallWarm: 0xd0c8b7,
   wallMid: 0xb5ae9e,
+  wallAsh: 0xa69f90,
   wallShadow: 0x5a5752,
   quoinLight: 0xd9d2c3,
   quoinDark: 0x9b9486,
   pilaster: 0xc0b8a8,
   cornice: 0xdfd8c9,
+  oakDark: 0x462d1a,
   oak: 0x5c3c24,
   plank: 0x8f6642,
   plankLight: 0xb2875c,
   slateRoof: 0x3d5163,
+  slateMid: 0x4b6276,
   slateSub: 0x314252,
   slateDark: 0x222e3a,
+  dialNavy: 0x1c2838,
   iron: 0x2e343c,
+  bronzeDark: 0x765028,
   bronze: 0x9c6d3b,
+  bronzeBright: 0xb88647,
   gilt: 0xd4a24a,
+  giltWarm: 0xe6b95c,
+  verdigrisDark: 0x397060,
   verdigris: 0x4b8e7b,
+  verdigrisLight: 0x62a894,
   bannerCrimson: 0x9e3229,
   bannerTeal: 0x2f6d7a,
   chartIvory: 0xede3cc,
@@ -134,23 +147,23 @@ export const facadePlan = Object.freeze({
   plate: PLATE,
 });
 
-const STORY1_M = +((FLOOR2_SLAB_Y0 - FLOOR1_TOP) * VS).toFixed(4); // 3.52m
-const STORY2_M = +((PLATE - FLOOR2_TOP) * VS).toFixed(4); // 3.36m
+const STORY1_M = +((FLOOR2_SLAB_Y0 - FLOOR1_TOP) * VS).toFixed(4); // 3.50m
+const STORY2_M = +((PLATE - FLOOR2_TOP) * VS).toFixed(4); // 3.375m
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
   doorClearanceMeters: Object.freeze({
-    width: +(34 * VS).toFixed(4), // 2.72m
-    height: +(38 * VS).toFixed(4), // 3.04m
+    width: +(44 * VS).toFixed(4), // 2.75m
+    height: +(49 * VS).toFixed(4), // 3.0625m
   }),
   doorBaseY: toStaticY(FLOOR1_TOP),
   door: Object.freeze({
     cellX: MID_X,
     cellY: FLOOR1_TOP,
     cellZ: PLAN_D,
-    widthCells: 34,
-    heightCells: 38,
+    widthCells: 44,
+    heightCells: 49,
   }),
   footprintMeters: Object.freeze([
     +((EXT_X1 - EXT_X0 + 1) * VS).toFixed(4),
@@ -194,13 +207,13 @@ export const interiorMeta = Object.freeze({
     Object.freeze({
       id: 'east_customs_counter_zone',
       floor: 0,
-      bounds: Object.freeze([toStaticX(106), toStaticZ(38), toStaticX(138), toStaticZ(90)]),
+      bounds: Object.freeze([toStaticX(136), toStaticZ(49), toStaticX(177), toStaticZ(115)]),
       tag: 'harbormaster_customs_counter',
     }),
     Object.freeze({
       id: 'clockwork_drafting_zone',
       floor: 1,
-      bounds: Object.freeze([toStaticX(108), toStaticZ(48), toStaticX(138), toStaticZ(82)]),
+      bounds: Object.freeze([toStaticX(138), toStaticZ(62), toStaticX(177), toStaticZ(105)]),
       tag: 'tidal_chart_drafting_table',
     }),
   ]),
@@ -212,21 +225,21 @@ export const kineticParts = Object.freeze([
     node: HAND_SOUTH_NODE,
     mode: 'clock',
     axis: Object.freeze([0, 0, -1]),
-    pivot: Object.freeze([toStaticX(MID_X + 0.5), toStaticY(CLOCK_CY + 0.5), toStaticZ(PLAN_D + 3.5)]),
+    pivot: Object.freeze([toStaticX(MID_X + 0.5), toStaticY(CLOCK_CY + 0.5), toStaticZ(PLAN_D + 4.5)]),
     speed: 0.25,
   }),
   Object.freeze({
     node: HAND_NORTH_NODE,
     mode: 'clock',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toStaticX(MID_X + 0.5), toStaticY(CLOCK_CY + 0.5), toStaticZ(PLAN_C - 2.5)]),
+    pivot: Object.freeze([toStaticX(MID_X + 0.5), toStaticY(CLOCK_CY + 0.5), toStaticZ(PLAN_C - 3.5)]),
     speed: 0.25,
   }),
   Object.freeze({
     node: TIDE_BELL_NODE,
     mode: 'oscillate',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([toStaticX(MID_X + 0.5), toStaticY(125), toStaticZ(MID_Z + 0.5)]),
+    pivot: Object.freeze([toStaticX(MID_X + 0.5), toStaticY(160), toStaticZ(MID_Z + 0.5)]),
     amplitude: 0.22,
     speed: 1.35,
   }),
@@ -242,50 +255,50 @@ export const furnishingMeta = Object.freeze({
     Object.freeze({
       id: 'east_customs_desk_socket',
       approachLocal: Object.freeze({
-        position: Object.freeze({ x: toStaticX(112), y: toStaticY(FLOOR1_TOP), z: toStaticZ(MID_Z) }),
+        position: Object.freeze({ x: toStaticX(144), y: toStaticY(FLOOR1_TOP), z: toStaticZ(MID_Z) }),
       }),
       contactLocal: Object.freeze({
-        position: Object.freeze({ x: toStaticX(120), y: toStaticY(FLOOR1_TOP + 10), z: toStaticZ(MID_Z) }),
+        position: Object.freeze({ x: toStaticX(154), y: toStaticY(FLOOR1_TOP + 13), z: toStaticZ(MID_Z) }),
       }),
       exitLocal: Object.freeze({
-        position: Object.freeze({ x: toStaticX(110), y: toStaticY(FLOOR1_TOP), z: toStaticZ(MID_Z) }),
+        position: Object.freeze({ x: toStaticX(141), y: toStaticY(FLOOR1_TOP), z: toStaticZ(MID_Z) }),
       }),
     }),
     Object.freeze({
       id: 'customs_strongbox_socket',
       approachLocal: Object.freeze({
-        position: Object.freeze({ x: toStaticX(128), y: toStaticY(FLOOR1_TOP), z: toStaticZ(42) }),
+        position: Object.freeze({ x: toStaticX(164), y: toStaticY(FLOOR1_TOP), z: toStaticZ(54) }),
       }),
       contactLocal: Object.freeze({
-        position: Object.freeze({ x: toStaticX(132), y: toStaticY(FLOOR1_TOP + 6), z: toStaticZ(32) }),
+        position: Object.freeze({ x: toStaticX(169), y: toStaticY(FLOOR1_TOP + 8), z: toStaticZ(41) }),
       }),
       exitLocal: Object.freeze({
-        position: Object.freeze({ x: toStaticX(126), y: toStaticY(FLOOR1_TOP), z: toStaticZ(44) }),
+        position: Object.freeze({ x: toStaticX(162), y: toStaticY(FLOOR1_TOP), z: toStaticZ(56) }),
       }),
     }),
     Object.freeze({
       id: 'tide_clock_regulator_socket',
       part: HAND_SOUTH_NODE,
       approachLocal: Object.freeze({
-        position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR2_TOP), z: toStaticZ(84) }),
+        position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR2_TOP), z: toStaticZ(108) }),
       }),
       contactLocal: Object.freeze({
-        position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR2_TOP + 12), z: toStaticZ(94) }),
+        position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR2_TOP + 15), z: toStaticZ(121) }),
       }),
       exitLocal: Object.freeze({
-        position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR2_TOP), z: toStaticZ(80) }),
+        position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR2_TOP), z: toStaticZ(102) }),
       }),
     }),
     Object.freeze({
       id: 'harbor_arch_beacon_socket',
       approachLocal: Object.freeze({
-        position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR1_TOP), z: toStaticZ(PLAN_D + 6) }),
+        position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR1_TOP), z: toStaticZ(PLAN_D + 8) }),
       }),
       contactLocal: Object.freeze({
-        position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(40), z: toStaticZ(MID_Z) }),
+        position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(51), z: toStaticZ(MID_Z) }),
       }),
       exitLocal: Object.freeze({
-        position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR1_TOP), z: toStaticZ(PLAN_D + 8) }),
+        position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR1_TOP), z: toStaticZ(PLAN_D + 10) }),
       }),
     }),
   ]),
@@ -300,7 +313,7 @@ export const atomicSpec = Object.freeze({
       kind: 'station',
       domain: 'trade',
       socket: 'east_customs_desk_socket',
-      at: Object.freeze([toStaticX(120), toStaticY(FLOOR1_TOP + 10), toStaticZ(MID_Z)]),
+      at: Object.freeze([toStaticX(154), toStaticY(FLOOR1_TOP + 13), toStaticZ(MID_Z)]),
     }),
     Object.freeze({
       id: 'customs_strongbox_storage',
@@ -308,7 +321,7 @@ export const atomicSpec = Object.freeze({
       slots: 24,
       accepts: Object.freeze(['manifest', 'coin', 'chart', 'spice']),
       socket: 'customs_strongbox_socket',
-      at: Object.freeze([toStaticX(132), toStaticY(FLOOR1_TOP + 6), toStaticZ(32)]),
+      at: Object.freeze([toStaticX(169), toStaticY(FLOOR1_TOP + 8), toStaticZ(41)]),
     }),
     Object.freeze({
       id: 'tide_clock_regulator_station',
@@ -316,13 +329,13 @@ export const atomicSpec = Object.freeze({
       domain: 'crafting',
       node: HAND_SOUTH_NODE,
       socket: 'tide_clock_regulator_socket',
-      at: Object.freeze([toStaticX(MID_X), toStaticY(FLOOR2_TOP + 12), toStaticZ(94)]),
+      at: Object.freeze([toStaticX(MID_X), toStaticY(FLOOR2_TOP + 15), toStaticZ(121)]),
     }),
     Object.freeze({
       id: 'harbor_arch_whale_oil_light',
       kind: 'light',
       socket: 'harbor_arch_beacon_socket',
-      at: Object.freeze([toStaticX(MID_X), toStaticY(40), toStaticZ(MID_Z)]),
+      at: Object.freeze([toStaticX(MID_X), toStaticY(51), toStaticZ(MID_Z)]),
     }),
   ]),
 });
@@ -350,7 +363,7 @@ export const spec = Object.freeze({
 });
 
 // =========================================================================
-// Helper builders (immediate integer color evaluation + 2x2x2 lattice sampling)
+// Helper builders (immediate integer color evaluation + coarse lattice sampling)
 // =========================================================================
 
 const PAINTER_CACHE = new Map();
@@ -436,11 +449,13 @@ function computeTightMapper(g) {
 function stampWindowZ(g, cx, y0, zWall, dirZ, halfW, h, glassSpecs, isFar) {
   const zOut = zWall + dirZ;
   const zIn = zWall - dirZ * (WALL_T - 1);
-  fillBox(g, cx - halfW - 2, y0 - 2, zWall, cx + halfW + 2, y0 + h + 1, zOut + dirZ, 'ashlar', PAL.pilaster);
+  fillBox(g, cx - halfW - 3, y0 - 2, zWall, cx + halfW + 3, y0 + h + 2, zOut + dirZ, 'ashlar', PAL.pilaster);
   clearBox(g, cx - halfW, y0, Math.min(zIn, zOut + dirZ), cx + halfW, y0 + h - 1, Math.max(zIn, zOut + dirZ));
-  fillBox(g, cx - halfW - 3, y0 - 2, zWall, cx + halfW + 3, y0 - 1, zOut + dirZ * 2, 'ashlar', PAL.cornice);
-  fillBox(g, cx - halfW - 3, y0 + h + 1, zWall, cx + halfW + 3, y0 + h + 2, zOut + dirZ * 2, 'ashlar', PAL.cornice);
-  fillBox(g, cx - 1, y0 + h + 1, zOut, cx + 1, y0 + h + 3, zOut + dirZ * 2, 'metal', PAL.bronze, MAT_METAL);
+  fillBox(g, cx - halfW - 4, y0 - 3, zWall, cx + halfW + 4, y0 - 1, zOut + dirZ * 3, 'ashlar', PAL.cornice);
+  fillBox(g, cx - halfW - 3, y0 - 5, zOut, cx - halfW - 1, y0 - 4, zOut + dirZ * 2, 'ashlar', PAL.quoinDark);
+  fillBox(g, cx + halfW + 1, y0 - 5, zOut, cx + halfW + 3, y0 - 4, zOut + dirZ * 2, 'ashlar', PAL.quoinDark);
+  fillBox(g, cx - halfW - 4, y0 + h + 1, zWall, cx + halfW + 4, y0 + h + 3, zOut + dirZ * 3, 'ashlar', PAL.cornice);
+  fillBox(g, cx - 2, y0 + h + 1, zOut, cx + 2, y0 + h + 4, zOut + dirZ * 3, 'metal', PAL.bronzeBright, MAT_METAL);
   if (!isFar) {
     fillBox(g, cx, y0, zWall - dirZ, cx, y0 + h - 1, zWall - dirZ, 'metal', PAL.bronze, MAT_METAL);
     const midY = y0 + Math.floor(h * 0.5);
@@ -461,11 +476,13 @@ function stampWindowZ(g, cx, y0, zWall, dirZ, halfW, h, glassSpecs, isFar) {
 function stampWindowX(g, xWall, dirX, y0, cz, halfW, h, glassSpecs, isFar) {
   const xOut = xWall + dirX;
   const xIn = xWall - dirX * (WALL_T - 1);
-  fillBox(g, xWall, y0 - 2, cz - halfW - 2, xOut + dirX, y0 + h + 1, cz + halfW + 2, 'ashlar', PAL.pilaster);
+  fillBox(g, xWall, y0 - 2, cz - halfW - 3, xOut + dirX, y0 + h + 2, cz + halfW + 3, 'ashlar', PAL.pilaster);
   clearBox(g, Math.min(xIn, xOut + dirX), y0, cz - halfW, Math.max(xIn, xOut + dirX), y0 + h - 1, cz + halfW);
-  fillBox(g, xWall, y0 - 2, cz - halfW - 3, xOut + dirX * 2, y0 - 1, cz + halfW + 3, 'ashlar', PAL.cornice);
-  fillBox(g, xWall, y0 + h + 1, cz - halfW - 3, xOut + dirX * 2, y0 + h + 2, cz + halfW + 3, 'ashlar', PAL.cornice);
-  fillBox(g, xOut, y0 + h + 1, cz - 1, xOut + dirX * 2, y0 + h + 3, cz + 1, 'metal', PAL.bronze, MAT_METAL);
+  fillBox(g, xWall, y0 - 3, cz - halfW - 4, xOut + dirX * 3, y0 - 1, cz + halfW + 4, 'ashlar', PAL.cornice);
+  fillBox(g, xOut, y0 - 5, cz - halfW - 3, xOut + dirX * 2, y0 - 4, cz - halfW - 1, 'ashlar', PAL.quoinDark);
+  fillBox(g, xOut, y0 - 5, cz + halfW + 1, xOut + dirX * 2, y0 - 4, cz + halfW + 3, 'ashlar', PAL.quoinDark);
+  fillBox(g, xWall, y0 + h + 1, cz - halfW - 4, xOut + dirX * 3, y0 + h + 3, cz + halfW + 4, 'ashlar', PAL.cornice);
+  fillBox(g, xOut, y0 + h + 1, cz - 2, xOut + dirX * 3, y0 + h + 4, cz + 2, 'metal', PAL.bronzeBright, MAT_METAL);
   if (!isFar) {
     fillBox(g, xWall - dirX, y0, cz, xWall - dirX, y0 + h - 1, cz, 'metal', PAL.bronze, MAT_METAL);
     const midY = y0 + Math.floor(h * 0.5);
@@ -484,45 +501,45 @@ function stampWindowX(g, xWall, dirX, y0, cz, halfW, h, glassSpecs, isFar) {
 
 // Recessed stone alcove housing a windproof bronze whale-oil lantern (>=2x2x2 emissive_glow)
 function stampLanternAlcoveZ(g, cx, y0, zWall, dirZ) {
-  const halfW = 5;
-  const h = 20;
-  // Clear shallow niche in outer wall skin (2 cells deep, leaving inner wall intact)
-  clearBox(g, cx - halfW, y0, Math.min(zWall - dirZ, zWall + dirZ), cx + halfW, y0 + h - 4, Math.max(zWall - dirZ, zWall + dirZ));
-  // Dark shadow backplate
-  fillBox(g, cx - halfW, y0, zWall - dirZ * 2, cx + halfW, y0 + h, zWall - dirZ * 2, 'ashlar', PAL.wallShadow);
-  // Projecting stone sill, flanking pilasters & bronze-keyed hood
-  fillBox(g, cx - halfW - 2, y0 - 2, zWall, cx + halfW + 2, y0 - 1, zWall + dirZ * 2, 'ashlar', PAL.cornice);
-  fillBox(g, cx - halfW - 2, y0, zWall, cx - halfW - 1, y0 + h - 2, zWall + dirZ * 2, 'ashlar', PAL.pilaster);
-  fillBox(g, cx + halfW + 1, y0, zWall, cx + halfW + 2, y0 + h - 2, zWall + dirZ * 2, 'ashlar', PAL.pilaster);
-  fillBox(g, cx - halfW - 2, y0 + h - 2, zWall - dirZ, cx + halfW + 2, y0 + h, zWall + dirZ * 2, 'ashlar', PAL.cornice);
-  fillBox(g, cx - 1, y0 + h - 2, zWall + dirZ, cx + 1, y0 + h + 1, zWall + dirZ * 3, 'metal', PAL.gilt, MAT_METAL);
-  // Suspended windproof whale-oil lantern strictly anchored to niche crown (zero detached cells)
-  fillBox(g, cx, y0 + 13, zWall, cx, y0 + h - 2, zWall, 'metal', PAL.iron, MAT_METAL);
-  fillBox(g, cx - 2, y0 + 12, zWall - dirZ, cx + 2, y0 + 13, zWall + dirZ, 'metal', PAL.bronze, MAT_METAL);
-  fillBox(g, cx - 2, y0 + 6, zWall - dirZ, cx + 2, y0 + 11, zWall + dirZ, 'metal', PAL.lanternGlow, MAT_GLOW);
-  fillBox(g, cx - 2, y0 + 4, zWall - dirZ, cx + 2, y0 + 5, zWall + dirZ, 'metal', PAL.bronze, MAT_METAL);
+  const halfW = 6;
+  const h = 26;
+  clearBox(g, cx - halfW, y0, Math.min(zWall - dirZ * 2, zWall + dirZ), cx + halfW, y0 + h - 5, Math.max(zWall - dirZ * 2, zWall + dirZ));
+  fillBox(g, cx - halfW, y0, zWall - dirZ * 3, cx + halfW, y0 + h, zWall - dirZ * 3, 'ashlar', PAL.wallShadow);
+  fillBox(g, cx - halfW - 3, y0 - 3, zWall, cx + halfW + 3, y0 - 1, zWall + dirZ * 3, 'ashlar', PAL.cornice);
+  fillBox(g, cx - halfW - 3, y0, zWall, cx - halfW - 1, y0 + h - 3, zWall + dirZ * 3, 'ashlar', PAL.pilaster);
+  fillBox(g, cx + halfW + 1, y0, zWall, cx + halfW + 3, y0 + h - 3, zWall + dirZ * 3, 'ashlar', PAL.pilaster);
+  fillBox(g, cx - halfW - 3, y0 + h - 3, zWall - dirZ, cx + halfW + 3, y0 + h, zWall + dirZ * 3, 'ashlar', PAL.cornice);
+  fillBox(g, cx - 2, y0 + h - 3, zWall + dirZ, cx + 2, y0 + h + 2, zWall + dirZ * 4, 'metal', PAL.giltWarm, MAT_METAL);
+  // Suspended windproof whale-oil lantern strictly anchored to niche crown
+  fillBox(g, cx, y0 + 17, zWall, cx, y0 + h - 3, zWall, 'metal', PAL.iron, MAT_METAL);
+  fillBox(g, cx - 3, y0 + 15, zWall - dirZ, cx + 3, y0 + 17, zWall + dirZ, 'metal', PAL.bronzeBright, MAT_METAL);
+  fillBox(g, cx - 2, y0 + 8, zWall - dirZ, cx + 2, y0 + 14, zWall + dirZ, 'metal', PAL.lanternGlow, MAT_GLOW);
+  fillBox(g, cx - 3, y0 + 6, zWall - dirZ, cx + 3, y0 + 7, zWall + dirZ, 'metal', PAL.bronzeDark, MAT_METAL);
 }
 
-// Monumental toothed-bronze tide-clock dial (South +Z or North -Z)
+// Monumental toothed-bronze tide-clock dial (South +Z or North -Z, scaled to 6.25cm)
 function stampTideClockDial(g, cx, cy, zWall, dirZ) {
-  const outerR = 16;
-  const bezelR = 14;
-  const dialR = 11;
+  const outerR = 20;
+  const bezelR = 18;
+  const dialR = 14;
   const bronzeFn = getPainter('metal', PAL.bronze);
+  const bronzeBrFn = getPainter('metal', PAL.bronzeBright);
   const giltFn = getPainter('metal', PAL.gilt);
+  const giltWarmFn = getPainter('metal', PAL.giltWarm);
   const verdFn = getPainter('tile', PAL.verdigris);
-  const darkFn = getPainter('tile', PAL.slateDark);
+  const verdDkFn = getPainter('tile', PAL.verdigrisDark);
+  const darkFn = getPainter('tile', PAL.dialNavy);
 
   // Square classical stone surround frame
-  fillBox(g, cx - outerR - 2, cy - outerR - 2, zWall, cx + outerR + 2, cy + outerR + 2, zWall + dirZ, 'ashlar', PAL.pilaster);
-  fillBox(g, cx - outerR - 3, cy - outerR - 3, zWall, cx + outerR + 3, cy - outerR - 2, zWall + dirZ * 2, 'ashlar', PAL.cornice);
-  fillBox(g, cx - outerR - 3, cy + outerR + 2, zWall, cx + outerR + 3, cy + outerR + 3, zWall + dirZ * 2, 'ashlar', PAL.cornice);
+  fillBox(g, cx - outerR - 3, cy - outerR - 3, zWall, cx + outerR + 3, cy + outerR + 3, zWall + dirZ, 'ashlar', PAL.pilaster);
+  fillBox(g, cx - outerR - 4, cy - outerR - 4, zWall, cx + outerR + 4, cy - outerR - 2, zWall + dirZ * 3, 'ashlar', PAL.cornice);
+  fillBox(g, cx - outerR - 4, cy + outerR + 2, zWall, cx + outerR + 4, cy + outerR + 4, zWall + dirZ * 3, 'ashlar', PAL.cornice);
 
   // Corner verdigris & gilt bronze tide-scroll bosses
   for (const sx of [-1, 1]) {
     for (const sy of [-1, 1]) {
-      fillBox(g, cx + sx * 13 - 1, cy + sy * 13 - 1, zWall + dirZ, cx + sx * 13 + 1, cy + sy * 13 + 1, zWall + dirZ * 2, 'tile', PAL.verdigris);
-      fillBox(g, cx + sx * 13, cy + sy * 13, zWall + dirZ * 2, cx + sx * 13, cy + sy * 13, zWall + dirZ * 3, 'metal', PAL.gilt, MAT_METAL);
+      fillBox(g, cx + sx * 17 - 2, cy + sy * 17 - 2, zWall + dirZ, cx + sx * 17 + 2, cy + sy * 17 + 2, zWall + dirZ * 2, 'tile', PAL.verdigrisLight);
+      fillBox(g, cx + sx * 17 - 1, cy + sy * 17 - 1, zWall + dirZ * 2, cx + sx * 17 + 1, cy + sy * 17 + 1, zWall + dirZ * 3, 'metal', PAL.giltWarm, MAT_METAL);
     }
   }
 
@@ -534,31 +551,32 @@ function stampTideClockDial(g, cx, cy, zWall, dirZ) {
       const x = cx + dx;
       const y = cy + dy;
       if (r >= bezelR - 0.5) {
-        const tooth = Math.cos(angle * 16) > 0.25;
-        const depth = tooth ? 3 : 2;
+        const tooth = Math.cos(angle * 16) > 0.22;
+        const depth = tooth ? 4 : 2;
         for (let d = 1; d <= depth; d += 1) {
-          g.set(x, y, zWall + dirZ * d, tooth ? giltFn(x, y, zWall) : bronzeFn(x, y, zWall), MAT_METAL);
+          g.set(x, y, zWall + dirZ * d, tooth ? giltWarmFn(x, y, zWall) : bronzeFn(x, y, zWall), MAT_METAL);
         }
       } else if (r >= dialR) {
-        const boss = Math.cos(angle * 12) > 0.72;
-        g.set(x, y, zWall + dirZ, boss ? giltFn(x, y, zWall) : verdFn(x & ~1, y & ~1, zWall), boss ? MAT_METAL : undefined);
+        const boss = Math.cos(angle * 12) > 0.74;
+        const vCol = Math.floor(r) % 2 === 0 ? verdFn(x & ~1, y & ~1, zWall) : verdDkFn(x & ~1, y & ~1, zWall);
+        g.set(x, y, zWall + dirZ, boss ? giltFn(x, y, zWall) : vCol, boss ? MAT_METAL : undefined);
         if (boss) g.set(x, y, zWall + dirZ * 2, giltFn(x, y, zWall), MAT_METAL);
       } else {
-        // Midnight-slate recessed dial face
+        // Deep midnight-navy recessed dial face
         g.set(x, y, zWall, darkFn(x & ~1, y & ~1, zWall));
         g.set(x, y, zWall + dirZ, darkFn(x & ~1, y & ~1, zWall));
-        if (Math.abs(r - 7.5) < 0.85) {
-          g.set(x, y, zWall + dirZ, bronzeFn(x, y, zWall), MAT_METAL);
+        if (Math.abs(r - 9.5) < 0.9) {
+          g.set(x, y, zWall + dirZ, bronzeBrFn(x, y, zWall), MAT_METAL);
         }
       }
     }
   }
-  // Cardinal glowing tide-stage markers (High/Ebb/Low/Flood, 2x2x2 emissive_glow)
-  for (const [ox, oy] of [[0, 9], [9, 0], [0, -9], [-9, 0]]) {
-    fillBox(g, cx + ox - 1, cy + oy - 1, zWall + dirZ, cx + ox, cy + oy, zWall + dirZ * 2, 'metal', PAL.dialGlow, MAT_GLOW);
+  // Cardinal glowing tide-stage markers (High/Ebb/Low/Flood, emissive_glow)
+  for (const [ox, oy] of [[0, 12], [12, 0], [0, -12], [-12, 0]]) {
+    fillBox(g, cx + ox - 1, cy + oy - 1, zWall + dirZ, cx + ox + 1, cy + oy + 1, zWall + dirZ * 2, 'metal', PAL.dialGlow, MAT_GLOW);
   }
   // Raised central bronze gear-hub cap
-  fillBox(g, cx - 1, cy - 1, zWall + dirZ, cx + 1, cy + 1, zWall + dirZ * 3, 'metal', PAL.gilt, MAT_METAL);
+  fillBox(g, cx - 2, cy - 2, zWall + dirZ, cx + 2, cy + 2, zWall + dirZ * 4, 'metal', PAL.gilt, MAT_METAL);
 }
 
 // Interior monumental bronze clockwork gear wheel in 2F gear gallery
@@ -570,10 +588,10 @@ function stampInteriorGear(g, gx, gy, gz, radius) {
       const r = Math.hypot(dx, dy);
       if (r > radius) continue;
       const angle = Math.atan2(dy, dx);
-      const isRim = r >= radius - 2.5;
-      const isToothGap = r >= radius - 1.2 && Math.cos(angle * 12) < 0;
+      const isRim = r >= radius - 3;
+      const isToothGap = r >= radius - 1.5 && Math.cos(angle * 12) < 0;
       if (isToothGap) continue;
-      const isHub = r <= 3;
+      const isHub = r <= 4;
       const isSpoke = !isRim && !isHub && (Math.abs(dx) <= 1 || Math.abs(dy) <= 1);
       if (isRim || isHub || isSpoke) {
         const c = isHub ? giltFn(gx + dx, gy + dy, gz) : bronzeFn(gx + dx, gy + dy, gz);
@@ -630,71 +648,83 @@ function buildKineticChild(name, gChild, pivotGX, pivotGY, pivotGZ, worldPos, lo
 // =========================================================================
 
 export function build(id = entryId, ctx = {}) {
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
+  const rawCtx = typeof id === 'object' && id !== null ? id : (ctx || {});
+  const lodLevel = rawCtx.lodLevel ?? rawCtx.lod ?? 0;
   const isFar = lodLevel >= 1;
-  const effectiveCtx = { ...ctx, lodLevel };
+  const effectiveCtx = { ...rawCtx, lodLevel };
 
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
   const glassSpecs = [];
 
+  // Pre-cached evaluated painters for ArchitecturalRelief calls
+  const pPilaster = getPainter('ashlar', PAL.pilaster);
+  const pCornice = getPainter('ashlar', PAL.cornice);
+  const pWallShadow = getPainter('ashlar', PAL.wallShadow);
+  const pQuoinLight = getPainter('ashlar', PAL.quoinLight);
+  const pGilt = getPainter('metal', PAL.gilt);
+
   // -------------------------------------------------------------------------
-  // 1. GROUNDED QUAY PLINTH, MOORING BOLLARDS & +Z/-Z STEPS (y = 0..6)
+  // 1. GROUNDED QUAY PLINTH, MOORING BOLLARDS & +Z/-Z STEPS (y = 0..8)
   // -------------------------------------------------------------------------
-  fillBox(g, EXT_X0, GRADE, EXT_Z0, EXT_X1, 3, EXT_Z1, 'ashlar', PAL.plinthDark);
-  fillBox(g, EXT_X0 + 2, 4, EXT_Z0 + 2, EXT_X1 - 2, 5, EXT_Z1 - 2, 'ashlar', PAL.plinthMid);
-  // Pier bastion foundations & central harbor cobblestone thoroughfare up to FLOOR1_TOP = 6
-  fillBox(g, PLAN_A - 4, 5, PLAN_C - 4, PLAN_B + 4, FLOOR1_TOP, PLAN_D + 4, 'ashlar', PAL.plinthTrim);
+  fillBox(g, EXT_X0, GRADE, EXT_Z0, EXT_X1, 4, EXT_Z1, 'ashlar', PAL.plinthDark);
+  fillBox(g, EXT_X0 + 3, 5, EXT_Z0 + 3, EXT_X1 - 3, 6, EXT_Z1 - 3, 'ashlar', PAL.plinthSlate);
+  // Pier bastion foundations & central harbor cobblestone thoroughfare up to FLOOR1_TOP = 8
+  fillBox(g, PLAN_A - 5, 6, PLAN_C - 5, PLAN_B + 5, FLOOR1_TOP, PLAN_D + 5, 'ashlar', PAL.plinthTrim);
   // Bronze drainage grates along central archway passage
-  for (const gx of [ARCH_X0 + 5, ARCH_X1 - 5]) {
-    fillBox(g, gx, FLOOR1_TOP, PLAN_C - 2, gx + 1, FLOOR1_TOP, PLAN_D + 2, 'metal', PAL.iron, MAT_METAL);
+  for (const gx of [ARCH_X0 + 6, ARCH_X1 - 7]) {
+    fillBox(g, gx, FLOOR1_TOP, PLAN_C - 3, gx + 1, FLOOR1_TOP, PLAN_D + 3, 'metal', PAL.iron, MAT_METAL);
   }
-  // Stepped +Z and -Z harbor approach stairs from quay deck (y = 4) to thoroughfare (y = 6)
-  fillBox(g, ARCH_X0 - 4, 4, PLAN_D + 5, ARCH_X1 + 4, 5, EXT_Z1 - 2, 'ashlar', PAL.cornice);
-  fillBox(g, ARCH_X0 - 4, 4, EXT_Z0 + 2, ARCH_X1 + 4, 5, PLAN_C - 5, 'ashlar', PAL.cornice);
+  // Stepped +Z and -Z harbor approach stairs from quay deck (y = 5) to thoroughfare (y = 8)
+  fillBox(g, ARCH_X0 - 5, 5, PLAN_D + 6, ARCH_X1 + 5, 7, PLAN_D + 10, 'ashlar', PAL.cornice);
+  fillBox(g, ARCH_X0 - 5, 5, PLAN_D + 11, ARCH_X1 + 5, 6, EXT_Z1 - 3, 'ashlar', PAL.quoinLight);
+  fillBox(g, ARCH_X0 - 5, 5, PLAN_C - 10, ARCH_X1 + 5, 7, PLAN_C - 6, 'ashlar', PAL.cornice);
+  fillBox(g, ARCH_X0 - 5, 5, EXT_Z0 + 3, ARCH_X1 + 5, 6, PLAN_C - 11, 'ashlar', PAL.quoinLight);
 
   // Iron & bronze harbor mooring bollards flanking both approaches
-  for (const bz of [EXT_Z0 + 5, EXT_Z1 - 5]) {
-    for (const bx of [ARCH_X0 - 6, ARCH_X1 + 6]) {
-      fillBox(g, bx - 1, 5, bz - 1, bx + 1, 11, bz + 1, 'metal', PAL.iron, MAT_METAL);
-      fillBox(g, bx - 2, 12, bz - 2, bx + 2, 13, bz + 2, 'metal', PAL.bronze, MAT_METAL);
+  for (const bz of [EXT_Z0 + 6, EXT_Z1 - 6]) {
+    for (const bx of [ARCH_X0 - 8, ARCH_X1 + 8]) {
+      fillBox(g, bx - 2, 5, bz - 2, bx + 2, 6, bz + 2, 'ashlar', PAL.plinthMid);
+      fillBox(g, bx - 1, 7, bz - 1, bx + 1, 14, bz + 1, 'metal', PAL.iron, MAT_METAL);
+      fillBox(g, bx - 2, 15, bz - 2, bx + 2, 17, bz + 2, 'metal', PAL.bronzeBright, MAT_METAL);
     }
   }
-  // Coastal tide moss along lower quay plinth mortar lines (y = 0..2)
-  for (let x = EXT_X0; x <= EXT_X1; x += 12) {
-    fillBox(g, x, 0, EXT_Z0, Math.min(EXT_X1, x + 4), 2, EXT_Z0 + 1, 'ashlar', x % 24 === 0 ? PAL.tideMossA : PAL.tideMossB);
-    fillBox(g, x, 0, EXT_Z1 - 1, Math.min(EXT_X1, x + 4), 2, EXT_Z1, 'ashlar', x % 24 === 0 ? PAL.tideMossB : PAL.tideMossA);
+  // Coastal tide moss along lower quay plinth mortar lines (y = 0..3)
+  for (let x = EXT_X0; x <= EXT_X1; x += 15) {
+    fillBox(g, x, 0, EXT_Z0, Math.min(EXT_X1, x + 5), 3, EXT_Z0 + 1, 'ashlar', x % 30 === 0 ? PAL.tideMossA : PAL.tideMossB);
+    fillBox(g, x, 0, EXT_Z1 - 1, Math.min(EXT_X1, x + 5), 3, EXT_Z1, 'ashlar', x % 30 === 0 ? PAL.tideMossB : PAL.tideMossA);
   }
 
   // -------------------------------------------------------------------------
   // 2. TWO-STORY LIMESTONE ARCHWAY SHELL, BARREL VAULT & WALKABLE INTERIORS
   // -------------------------------------------------------------------------
-  // West and East Pier Bastions + Central Bridge Mass above arch
-  fillBox(g, PLAN_A, FLOOR1_TOP + 1, PLAN_C, PLAN_B, PLATE, PLAN_D, 'ashlar', PAL.wallMain);
+  fillBox(g, PLAN_A, FLOOR1_TOP + 1, PLAN_C, PLAN_B, FLOOR2_SLAB_Y0, PLAN_D, 'ashlar', PAL.wallMain);
+  fillBox(g, PLAN_A, FLOOR2_SLAB_Y0 + 1, PLAN_C, PLAN_B, PLATE, PLAN_D, 'ashlar', PAL.wallWarm);
 
-  // Carve monumental central through-archway (x = 63..97, z = PLAN_C..PLAN_D, y = 7..46)
-  clearBox(g, ARCH_X0 + 1, FLOOR1_TOP + 1, PLAN_C - 2, ARCH_X1 - 1, ARCH_SPRING_Y, PLAN_D + 2);
+  // Carve monumental central through-archway (x = 81..125, z = PLAN_C..PLAN_D, y = 9..59)
+  clearBox(g, ARCH_X0 + 1, FLOOR1_TOP + 1, PLAN_C - 3, ARCH_X1 - 1, ARCH_SPRING_Y, PLAN_D + 3);
   for (let dx = -ARCH_RADIUS + 1; dx <= ARCH_RADIUS - 1; dx += 1) {
     const topY = ARCH_SPRING_Y + Math.floor(Math.sqrt(ARCH_RADIUS * ARCH_RADIUS - dx * dx));
-    clearBox(g, MID_X + dx, ARCH_SPRING_Y, PLAN_C - 2, MID_X + dx, topY, PLAN_D + 2);
+    clearBox(g, MID_X + dx, ARCH_SPRING_Y, PLAN_C - 3, MID_X + dx, topY, PLAN_D + 3);
   }
 
   // Coffered stone & bronze transverse arch ribs inside the through-archway barrel vault
-  for (const rz of [PLAN_C + 6, MID_Z - 20, MID_Z, MID_Z + 20, PLAN_D - 6]) {
+  for (const rz of [PLAN_C + 8, MID_Z - 26, MID_Z, MID_Z + 26, PLAN_D - 8]) {
     for (let dx = -ARCH_RADIUS; dx <= ARCH_RADIUS; dx += 1) {
       const yInner = ARCH_SPRING_Y + Math.floor(Math.sqrt(ARCH_RADIUS * ARCH_RADIUS - dx * dx));
       fillBox(g, MID_X + dx, yInner - 1, rz - 1, MID_X + dx, yInner + 1, rz + 1, 'ashlar', PAL.cornice);
     }
     fillBox(g, ARCH_X0, FLOOR1_TOP + 1, rz - 1, ARCH_X0 + 1, ARCH_SPRING_Y, rz + 1, 'ashlar', PAL.pilaster);
     fillBox(g, ARCH_X1 - 1, FLOOR1_TOP + 1, rz - 1, ARCH_X1, ARCH_SPRING_Y, rz + 1, 'ashlar', PAL.pilaster);
-    fillBox(g, ARCH_X0, ARCH_SPRING_Y - 1, rz - 2, ARCH_X0 + 2, ARCH_SPRING_Y, rz + 2, 'metal', PAL.bronze, MAT_METAL);
-    fillBox(g, ARCH_X1 - 2, ARCH_SPRING_Y - 1, rz - 2, ARCH_X1, ARCH_SPRING_Y, rz + 2, 'metal', PAL.bronze, MAT_METAL);
+    fillBox(g, ARCH_X0, ARCH_SPRING_Y - 2, rz - 2, ARCH_X0 + 2, ARCH_SPRING_Y, rz + 2, 'metal', PAL.bronzeBright, MAT_METAL);
+    fillBox(g, ARCH_X1 - 2, ARCH_SPRING_Y - 2, rz - 2, ARCH_X1, ARCH_SPRING_Y, rz + 2, 'metal', PAL.bronzeBright, MAT_METAL);
   }
   // Hanging bronze harbor lanterns suspended from central vault crown (emissive_glow >= 2x2x2)
-  for (const lz of [MID_Z - 20, MID_Z, MID_Z + 20]) {
-    fillBox(g, MID_X, 42, lz, MID_X, 46, lz, 'metal', PAL.iron, MAT_METAL);
-    fillBox(g, MID_X - 2, 41, lz - 2, MID_X + 2, 42, lz + 2, 'metal', PAL.bronze, MAT_METAL);
-    fillBox(g, MID_X - 1, 38, lz - 1, MID_X + 1, 40, lz + 1, 'metal', PAL.lanternGlow, MAT_GLOW);
-    fillBox(g, MID_X - 2, 37, lz - 2, MID_X + 2, 37, lz + 2, 'metal', PAL.iron, MAT_METAL);
+  for (const lz of [MID_Z - 26, MID_Z, MID_Z + 26]) {
+    fillBox(g, MID_X, 54, lz, MID_X, 59, lz, 'metal', PAL.iron, MAT_METAL);
+    fillBox(g, MID_X - 2, 52, lz - 2, MID_X + 2, 54, lz + 2, 'metal', PAL.bronze, MAT_METAL);
+    fillBox(g, MID_X - 1, 48, lz - 1, MID_X + 1, 51, lz + 1, 'metal', PAL.lanternGlow, MAT_GLOW);
+    fillBox(g, MID_X - 2, 47, lz - 2, MID_X + 2, 47, lz + 2, 'metal', PAL.iron, MAT_METAL);
   }
 
   // Carve walkable 1F West Customs Hall & East Harbormaster Room
@@ -703,161 +733,194 @@ export function build(id = entryId, ctx = {}) {
 
   // Carve walkable 2F Spanning Clockwork Gear-Room Gallery across both piers & central bridge
   clearBox(g, PLAN_A + WALL_T, FLOOR2_TOP + 1, PLAN_C + WALL_T, PLAN_B - WALL_T, PLATE - 1, PLAN_D - WALL_T);
-  // 2F oak plank deck (y = 50..52)
+  // 2F oak plank deck (y = 64..66)
   fillBox(g, PLAN_A + WALL_T, FLOOR2_SLAB_Y0, PLAN_C + WALL_T, PLAN_B - WALL_T, FLOOR2_TOP, PLAN_D - WALL_T, 'timber', PAL.plank);
 
   // Arched interior doorways connecting central passage into West & East 1F pier halls
   for (const dx0 of [ARCH_X0 - WALL_T, ARCH_X1]) {
-    clearBox(g, dx0, FLOOR1_TOP + 1, MID_Z - 10, dx0 + WALL_T, 32, MID_Z + 10);
-    for (let dz = -10; dz <= 10; dz += 1) {
-      const topY = 32 + Math.floor(Math.sqrt(100 - dz * dz) * 0.7);
-      clearBox(g, dx0, 32, MID_Z + dz, dx0 + WALL_T, topY, MID_Z + dz);
+    clearBox(g, dx0, FLOOR1_TOP + 1, MID_Z - 13, dx0 + WALL_T, 41, MID_Z + 13);
+    for (let dz = -13; dz <= 13; dz += 1) {
+      const topY = 41 + Math.floor(Math.sqrt(169 - dz * dz) * 0.7);
+      clearBox(g, dx0, 41, MID_Z + dz, dx0 + WALL_T, topY, MID_Z + dz);
     }
-    fillBox(g, dx0, FLOOR1_TOP, MID_Z - 10, dx0 + WALL_T, FLOOR1_TOP, MID_Z + 10, 'metal', PAL.bronze, MAT_METAL);
+    fillBox(g, dx0, FLOOR1_TOP, MID_Z - 13, dx0 + WALL_T, FLOOR1_TOP, MID_Z + 13, 'metal', PAL.bronze, MAT_METAL);
   }
 
   // -------------------------------------------------------------------------
-  // 3. CONTINUOUS 1:2 SWITCHBACK OAK STAIRCASE IN WEST PIER (y = 6 -> 52)
+  // 3. CONTINUOUS 1:2 SWITCHBACK OAK STAIRCASE IN WEST PIER (y = 8 -> 66)
   // -------------------------------------------------------------------------
-  // Carve 2F stairwell cutout FIRST (x = 20..39, z = 24..85; z >= 86 stays uncut for wide 2F exit!)
-  clearBox(g, 20, FLOOR2_SLAB_Y0 - 1, 24, 39, FLOOR2_TOP + 30, 85);
+  clearBox(g, 26, FLOOR2_SLAB_Y0 - 1, 30, 50, FLOOR2_TOP + 38, 108);
 
-  // Flight 1 (x = 20..29, 10 cells wide): rises 23 cells (y = 7..29) climbing North z = 85 -> 40
-  for (let s = 0; s < 23; s += 1) {
-    const sy = FLOOR1_TOP + 1 + s; // 7..29
-    const sz1 = 85 - s * 2;
+  // Flight 1 (x = 26..37): rises 29 cells (y = 9..37) climbing North z = 108 -> 51
+  for (let s = 0; s < 29; s += 1) {
+    const sy = FLOOR1_TOP + 1 + s;
+    const sz1 = 108 - s * 2;
     const sz0 = sz1 - 1;
-    fillBox(g, 20, FLOOR1_TOP + 1, sz0, 29, sy, sz1, 'timber', PAL.oak);
-    fillBox(g, 20, sy, sz0, 29, sy, sz1, 'timber', PAL.plankLight);
+    fillBox(g, 26, FLOOR1_TOP + 1, sz0, 37, sy, sz1, 'timber', PAL.oakDark);
+    fillBox(g, 26, sy, sz0, 37, sy, sz1, 'timber', PAL.plankLight);
   }
-  // Generous 16-cell-deep Mid-landing at y = 29 (x = 20..39, z = 24..39), solidly grounded
-  fillBox(g, 20, FLOOR1_TOP + 1, 24, 39, 28, 39, 'ashlar', PAL.plinthMid);
-  fillBox(g, 20, 29, 24, 39, 29, 39, 'timber', PAL.plankLight);
+  // Mid-landing at y = 37 (x = 26..50, z = 30..50), solidly grounded
+  fillBox(g, 26, FLOOR1_TOP + 1, 30, 50, 36, 50, 'ashlar', PAL.plinthMid);
+  fillBox(g, 26, 37, 30, 50, 37, 50, 'timber', PAL.plankLight);
 
-  // Flight 2 (x = 30..39, 10 cells wide): rises 23 cells (y = 30..52) climbing South z = 40 -> 85
-  for (let s = 0; s < 23; s += 1) {
-    const sy = 30 + s; // 30..52
-    const sz0 = 40 + s * 2;
+  // Flight 2 (x = 38..50): rises 29 cells (y = 38..66) climbing South z = 51 -> 108
+  for (let s = 0; s < 29; s += 1) {
+    const sy = 38 + s;
+    const sz0 = 51 + s * 2;
     const sz1 = sz0 + 1;
-    fillBox(g, 30, FLOOR1_TOP + 1, sz0, 39, sy, sz1, 'timber', PAL.oak);
-    fillBox(g, 30, sy, sz0, 39, sy, sz1, 'timber', PAL.plankLight);
+    fillBox(g, 38, FLOOR1_TOP + 1, sz0, 50, sy, sz1, 'timber', PAL.oak);
+    fillBox(g, 38, sy, sz0, 50, sy, sz1, 'timber', PAL.plankLight);
   }
-  // 2F stairwell safety balustrade along East edge (x = 40, z = 24..86)
-  fillBox(g, 40, FLOOR2_TOP + 1, 24, 41, FLOOR2_TOP + 7, 86, 'timber', PAL.oak);
-  fillBox(g, 40, FLOOR2_TOP + 8, 24, 41, FLOOR2_TOP + 8, 86, 'timber', PAL.plankLight);
+  // 2F stairwell safety balustrade along East edge
+  fillBox(g, 51, FLOOR2_TOP + 1, 30, 52, FLOOR2_TOP + 9, 110, 'timber', PAL.oak);
+  fillBox(g, 51, FLOOR2_TOP + 10, 30, 52, FLOOR2_TOP + 10, 110, 'timber', PAL.plankLight);
 
   // Interior 1F East Harbormaster Customs Counter & Bronze Strongbox
-  fillBox(g, 118, FLOOR1_TOP + 1, 46, 128, FLOOR1_TOP + 10, 82, 'timber', PAL.oak);
-  fillBox(g, 117, FLOOR1_TOP + 11, 45, 129, FLOOR1_TOP + 12, 83, 'timber', PAL.plankLight);
-  fillBox(g, 128, FLOOR1_TOP + 1, 28, 138, FLOOR1_TOP + 8, 36, 'metal', PAL.iron, MAT_METAL);
-  fillBox(g, 128, FLOOR1_TOP + 4, 28, 138, FLOOR1_TOP + 5, 36, 'metal', PAL.gilt, MAT_METAL);
+  fillBox(g, 151, FLOOR1_TOP + 1, 59, 164, FLOOR1_TOP + 13, 105, 'timber', PAL.oak);
+  fillBox(g, 150, FLOOR1_TOP + 14, 58, 165, FLOOR1_TOP + 15, 106, 'timber', PAL.plankLight);
+  fillBox(g, 164, FLOOR1_TOP + 1, 36, 177, FLOOR1_TOP + 10, 46, 'metal', PAL.iron, MAT_METAL);
+  fillBox(g, 164, FLOOR1_TOP + 5, 36, 177, FLOOR1_TOP + 6, 46, 'metal', PAL.gilt, MAT_METAL);
 
   // Interior 2F Spanning Clockwork Gear Gallery: main bronze drive shaft, gears & chart table
-  fillBox(g, MID_X - 1, CLOCK_CY - 1, PLAN_C + 4, MID_X + 1, CLOCK_CY + 1, PLAN_D - 4, 'metal', PAL.bronze, MAT_METAL);
-  stampInteriorGear(g, MID_X, CLOCK_CY, MID_Z - 14, 12);
-  stampInteriorGear(g, MID_X, CLOCK_CY, MID_Z + 14, 12);
-  for (const gz of [MID_Z - 22, MID_Z + 22]) {
-    fillBox(g, MID_X - 12, FLOOR2_TOP + 1, gz - 1, MID_X - 10, 82, gz + 1, 'timber', PAL.oak);
-    fillBox(g, MID_X + 10, FLOOR2_TOP + 1, gz - 1, MID_X + 12, 82, gz + 1, 'timber', PAL.oak);
-    fillBox(g, MID_X - 13, 81, gz - 1, MID_X + 13, 83, gz + 1, 'timber', PAL.oak);
+  fillBox(g, MID_X - 1, CLOCK_CY - 1, PLAN_C + 5, MID_X + 1, CLOCK_CY + 1, PLAN_D - 5, 'metal', PAL.bronze, MAT_METAL);
+  stampInteriorGear(g, MID_X, CLOCK_CY, MID_Z - 18, 15);
+  stampInteriorGear(g, MID_X, CLOCK_CY, MID_Z + 18, 15);
+  for (const gz of [MID_Z - 28, MID_Z + 28]) {
+    fillBox(g, MID_X - 15, FLOOR2_TOP + 1, gz - 1, MID_X - 13, 105, gz + 1, 'timber', PAL.oak);
+    fillBox(g, MID_X + 13, FLOOR2_TOP + 1, gz - 1, MID_X + 15, 105, gz + 1, 'timber', PAL.oak);
+    fillBox(g, MID_X - 16, 104, gz - 1, MID_X + 16, 106, gz + 1, 'timber', PAL.oak);
   }
-  fillBox(g, 116, FLOOR2_TOP + 1, 52, 134, FLOOR2_TOP + 9, 76, 'timber', PAL.oak);
-  fillBox(g, 115, FLOOR2_TOP + 10, 51, 135, FLOOR2_TOP + 11, 77, 'plaster', PAL.chartIvory);
+  fillBox(g, 149, FLOOR2_TOP + 1, 67, 172, FLOOR2_TOP + 11, 97, 'timber', PAL.oak);
+  fillBox(g, 148, FLOOR2_TOP + 12, 66, 173, FLOOR2_TOP + 13, 98, 'plaster', PAL.chartIvory);
 
   // -------------------------------------------------------------------------
-  // 4. FOUR-SIDED CLASSICAL STONEWORK, QUOINS, BELTCOURSES, DIALS & BANNERS
+  // 4. FOUR-SIDED 6.25CM ARCHITECTURAL RELIEF (wallFrame, steppedPier, archRing)
   // -------------------------------------------------------------------------
+  const fFront = wallFrame(g, 'front', PLAN_D);
+  const fRear = wallFrame(g, 'rear', PLAN_C);
+  const fLeft = wallFrame(g, 'left', PLAN_A);
+  const fRight = wallFrame(g, 'right', PLAN_B);
+
   // Corner alternating limestone quoins on all 4 corners
   for (const [qx, sx] of [[PLAN_A, -1], [PLAN_B, 1]]) {
     for (const [qz, sz] of [[PLAN_C, -1], [PLAN_D, 1]]) {
-      for (let y = FLOOR1_TOP + 2; y <= PLATE - 4; y += 6) {
-        const idx = Math.floor((y - FLOOR1_TOP) / 6);
-        const lx = idx % 2 === 0 ? 5 : 3;
-        const lz = idx % 2 === 0 ? 3 : 5;
+      for (let y = FLOOR1_TOP + 3; y <= PLATE - 5; y += 7) {
+        const idx = Math.floor((y - FLOOR1_TOP) / 7);
+        const lx = idx % 2 === 0 ? 6 : 4;
+        const lz = idx % 2 === 0 ? 4 : 6;
         const xA = sx < 0 ? qx - 1 : qx - lx + 1;
         const xB = sx < 0 ? qx + lx - 1 : qx + 1;
         const zA = sz < 0 ? qz - 1 : qz - lz + 1;
         const zB = sz < 0 ? qz + lz - 1 : qz + 1;
-        fillBox(g, xA, y, zA, xB, Math.min(PLATE - 4, y + 4), zB, 'ashlar', idx % 2 === 0 ? PAL.quoinLight : PAL.quoinDark);
+        fillBox(g, xA, y, zA, xB, Math.min(PLATE - 5, y + 5), zB, 'ashlar', idx % 2 === 0 ? PAL.quoinLight : PAL.quoinDark);
       }
     }
   }
 
-  // Exterior-only 2F stringcourse belt (y = 49..52) & heavy classical dentil cornice (y = 91..94)
+  // Exterior-only 2F stringcourse belt (y = 63..67) & heavy classical dentil cornice (y = 116..120)
   for (const [y0, y1, out, hex, mat] of [
-    [49, 51, 2, PAL.cornice, null],
-    [52, 52, 2, PAL.bronze, MAT_METAL],
-    [91, 93, 3, PAL.cornice, null],
-    [94, 94, 4, PAL.cornice, null],
+    [63, 65, 3, PAL.cornice, null],
+    [66, 67, 3, PAL.bronze, MAT_METAL],
+    [116, 118, 4, PAL.cornice, null],
+    [119, 120, 5, PAL.quoinLight, null],
   ]) {
     fillBox(g, PLAN_A - out, y0, PLAN_C - out, PLAN_B + out, y1, PLAN_C, mat ? 'metal' : 'ashlar', hex, mat);
     fillBox(g, PLAN_A - out, y0, PLAN_D, PLAN_B + out, y1, PLAN_D + out, mat ? 'metal' : 'ashlar', hex, mat);
     fillBox(g, PLAN_A - out, y0, PLAN_C - out, PLAN_A, y1, PLAN_D + out, mat ? 'metal' : 'ashlar', hex, mat);
     fillBox(g, PLAN_B, y0, PLAN_C - out, PLAN_B + out, y1, PLAN_D + out, mat ? 'metal' : 'ashlar', hex, mat);
   }
-  // Dentil corbel blocks beneath main cornice (y = 89..90)
-  for (let x = PLAN_A; x <= PLAN_B; x += 6) {
-    fillBox(g, x, 89, PLAN_D + 1, x + 2, 90, PLAN_D + 2, 'ashlar', PAL.cornice);
-    fillBox(g, x, 89, PLAN_C - 2, x + 2, 90, PLAN_C - 1, 'ashlar', PAL.cornice);
+  // Dentil corbel blocks beneath main cornice (y = 113..115)
+  for (let x = PLAN_A; x <= PLAN_B; x += 7) {
+    fillBox(g, x, 113, PLAN_D + 1, x + 2, 115, PLAN_D + 3, 'ashlar', PAL.cornice);
+    fillBox(g, x, 113, PLAN_C - 3, x + 2, 115, PLAN_C - 1, 'ashlar', PAL.cornice);
   }
-  for (let z = PLAN_C; z <= PLAN_D; z += 6) {
-    fillBox(g, PLAN_A - 2, 89, z, PLAN_A - 1, 90, z + 2, 'ashlar', PAL.cornice);
-    fillBox(g, PLAN_B + 1, 89, z, PLAN_B + 2, 90, z + 2, 'ashlar', PAL.cornice);
+  for (let z = PLAN_C; z <= PLAN_D; z += 7) {
+    fillBox(g, PLAN_A - 3, 113, z, PLAN_A - 1, 115, z + 2, 'ashlar', PAL.cornice);
+    fillBox(g, PLAN_B + 1, 113, z, PLAN_B + 3, 115, z + 2, 'ashlar', PAL.cornice);
   }
 
   // --- SOUTH (+Z) & NORTH (-Z) MONUMENTAL ARCHWAY & TIDE-CLOCK FACADES ---
-  for (const [zWall, dirZ] of [[PLAN_D, 1], [PLAN_C, -1]]) {
-    // Stepped triumphal arch voussoir surround & gilt keystone
-    for (let dx = -ARCH_RADIUS - 3; dx <= ARCH_RADIUS + 3; dx += 1) {
-      const outerY = Math.floor(Math.sqrt(Math.max(0, (ARCH_RADIUS + 3) * (ARCH_RADIUS + 3) - dx * dx)));
-      const innerY = Math.abs(dx) <= ARCH_RADIUS ? Math.floor(Math.sqrt(Math.max(0, ARCH_RADIUS * ARCH_RADIUS - dx * dx))) : -1;
-      for (let dy = Math.max(0, innerY + 1); dy <= outerY; dy += 1) {
-        const isKey = Math.abs(dx) <= 2 && dy >= outerY - 3;
-        const hex = isKey ? PAL.gilt : (Math.abs(dx) & 2) === 0 ? PAL.cornice : PAL.quoinDark;
-        fillBox(g, MID_X + dx, ARCH_SPRING_Y + dy, zWall, MID_X + dx, ARCH_SPRING_Y + dy, zWall + dirZ * 2, isKey ? 'metal' : 'ashlar', hex, isKey ? MAT_METAL : null);
-      }
+  for (const [stamp, zWall, dirZ] of [[fFront, PLAN_D, 1], [fRear, PLAN_C, -1]]) {
+    // True 3D stepped triumphal arch voussoir ring & gilt keystone via ArchitecturalRelief.archRing
+    archRing(stamp, {
+      center: MID_X,
+      spring: ARCH_SPRING_Y,
+      radius: ARCH_RADIUS,
+      thickness: 4,
+      depth: 5,
+      stone: pCornice,
+      joint: pWallShadow,
+      key: pGilt,
+    });
+    // Triumphal paired stepped pilasters flanking the arch & clock drum via ArchitecturalRelief.steppedPier
+    for (const px of [ARCH_X0 - 4, ARCH_X1 + 4, PLAN_A + 8, PLAN_B - 8]) {
+      steppedPier(stamp, {
+        center: px,
+        base: FLOOR1_TOP + 1,
+        spring: 62,
+        half: 3,
+        stone: pPilaster,
+        trim: pQuoinLight,
+      });
+      steppedPier(stamp, {
+        center: px,
+        base: 68,
+        spring: 114,
+        half: 3,
+        stone: pPilaster,
+        trim: pCornice,
+      });
     }
-    // Triumphal paired pilasters flanking the arch & clock drum
-    for (const px of [ARCH_X0 - 3, ARCH_X1 + 3, PLAN_A + 6, PLAN_B - 6]) {
-      fillBox(g, px - 2, FLOOR1_TOP + 1, zWall, px + 2, 48, zWall + dirZ * 2, 'ashlar', PAL.pilaster);
-      fillBox(g, px - 2, 53, zWall, px + 2, 90, zWall + dirZ * 2, 'ashlar', PAL.pilaster);
+    // 1F flanking recessed whale-oil lantern alcoves (x = 48, 158)
+    for (const ax of [48, 158]) {
+      stampLanternAlcoveZ(g, ax, 22, zWall, dirZ);
     }
-    // 1F flanking recessed whale-oil lantern alcoves (x = 37, 123)
-    for (const ax of [37, 123]) {
-      stampLanternAlcoveZ(g, ax, 17, zWall, dirZ);
+    // 2F flanking glazed clock-chamber windows (x = 48, 158)
+    for (const wx of [48, 158]) {
+      stampWindowZ(g, wx, 79, zWall, dirZ, 8, 23, glassSpecs, isFar);
     }
-    // 2F flanking glazed clock-chamber windows (x = 37, 123)
-    for (const wx of [37, 123]) {
-      stampWindowZ(g, wx, 62, zWall, dirZ, 6, 18, glassSpecs, isFar);
-    }
-    // Monumental bronze tide-clock dial centered above the arch!
+    // Monumental bronze tide-clock dial centered above the arch
     stampTideClockDial(g, MID_X, CLOCK_CY, zWall, dirZ);
 
-    // Wrought-iron banner brackets flanking the central tide-clock drum (x = 57, 103)
-    for (const bx of [57, 103]) {
-      fillBox(g, bx - 3, 84, zWall, bx + 3, 85, zWall + dirZ * 4, 'metal', PAL.iron, MAT_METAL);
+    // Wrought-iron banner brackets flanking the central tide-clock drum (x = 73, 133)
+    for (const bx of [73, 133]) {
+      fillBox(g, bx - 4, 108, zWall, bx + 4, 109, zWall + dirZ * 5, 'metal', PAL.iron, MAT_METAL);
     }
   }
 
   // --- WEST (-X) & EAST (+X) 3-BAY CUSTOMS & CLOCK-CHAMBER FACADES ---
-  for (const [xWall, dirX] of [[PLAN_A, -1], [PLAN_B, 1]]) {
-    for (const pz of [PLAN_C + 6, 48, 80, PLAN_D - 6]) {
-      fillBox(g, xWall, FLOOR1_TOP + 1, pz - 2, xWall + dirX * 2, 48, pz + 2, 'ashlar', PAL.pilaster);
-      fillBox(g, xWall, 53, pz - 2, xWall + dirX * 2, 90, pz + 2, 'ashlar', PAL.pilaster);
+  for (const [stamp, xWall, dirX] of [[fLeft, PLAN_A, -1], [fRight, PLAN_B, 1]]) {
+    for (const pz of [PLAN_C + 8, 62, 102, PLAN_D - 8]) {
+      steppedPier(stamp, {
+        center: pz,
+        base: FLOOR1_TOP + 1,
+        spring: 62,
+        half: 3,
+        stone: pPilaster,
+        trim: pQuoinLight,
+      });
+      steppedPier(stamp, {
+        center: pz,
+        base: 68,
+        spring: 114,
+        half: 3,
+        stone: pPilaster,
+        trim: pCornice,
+      });
     }
-    for (const wz of [34, MID_Z, 94]) {
-      stampWindowX(g, xWall, dirX, 18, wz, 5, 18, glassSpecs, isFar);
-      stampWindowX(g, xWall, dirX, 62, wz, 5, 18, glassSpecs, isFar);
+    for (const wz of [44, MID_Z, 121]) {
+      stampWindowX(g, xWall, dirX, 23, wz, 6, 23, glassSpecs, isFar);
+      stampWindowX(g, xWall, dirX, 79, wz, 6, 23, glassSpecs, isFar);
     }
   }
 
   // -------------------------------------------------------------------------
-  // 5. FLANKING BLUE-SLATE HIPPED PAVILION ROOFS (y = 95..116)
+  // 5. FLANKING BLUE-SLATE HIPPED PAVILION ROOFS (y = 121..147)
   // -------------------------------------------------------------------------
-  const roofH = 20;
-  for (const [rx0, rx1] of [[PLAN_A - 3, ARCH_X0 + 1], [ARCH_X1 - 1, PLAN_B + 3]]) {
-    const rz0 = PLAN_C - 3;
-    const rz1 = PLAN_D + 3;
+  const roofH = 26;
+  for (const [rx0, rx1] of [[PLAN_A - 4, ARCH_X0 + 1], [ARCH_X1 - 1, PLAN_B + 4]]) {
+    const rz0 = PLAN_C - 4;
+    const rz1 = PLAN_D + 4;
     for (let dy = 0; dy <= roofH; dy += 1) {
       const ix = Math.round(dy * 0.95);
       const iz = Math.round(dy * 1.45);
@@ -867,9 +930,10 @@ export function build(id = entryId, ctx = {}) {
       const z1 = rz1 - iz;
       if (x0 >= x1 || z0 >= z1) break;
       const y = PLATE + 1 + dy;
-      fillBox(g, x0, y, z0, x1, y, z1, 'tile', dy % 3 === 0 ? PAL.slateSub : PAL.slateRoof);
-      if (dy > 1 && x1 - x0 > 8 && z1 - z0 > 8) {
-        clearBox(g, x0 + 4, y, z0 + 4, x1 - 4, y, z1 - 4);
+      const roofCol = dy % 3 === 0 ? PAL.slateSub : (dy % 3 === 1 ? PAL.slateRoof : PAL.slateMid);
+      fillBox(g, x0, y, z0, x1, y, z1, 'tile', roofCol);
+      if (dy > 1 && x1 - x0 > 10 && z1 - z0 > 10) {
+        clearBox(g, x0 + 5, y, z0 + 5, x1 - 5, y, z1 - 5);
       }
       // Bronze hip-ridge corner ribs
       fillBox(g, x0, y, z0, x0 + 1, y, z0 + 1, 'metal', PAL.bronze, MAT_METAL);
@@ -879,60 +943,71 @@ export function build(id = entryId, ctx = {}) {
     }
     // Bronze ridge crest & twin verdigris/gilt roof finials
     const rcx = Math.round((rx0 + rx1) * 0.5);
-    fillBox(g, rcx - 1, PLATE + roofH + 1, MID_Z - 16, rcx + 1, PLATE + roofH + 2, MID_Z + 16, 'metal', PAL.gilt, MAT_METAL);
-    for (const fz of [MID_Z - 14, MID_Z + 14]) {
-      fillBox(g, rcx - 1, PLATE + roofH + 3, fz - 1, rcx + 1, PLATE + roofH + 5, fz + 1, 'tile', PAL.verdigris);
-      fillBox(g, rcx, PLATE + roofH + 6, fz, rcx, PLATE + roofH + 7, fz, 'metal', PAL.gilt, MAT_METAL);
+    fillBox(g, rcx - 1, PLATE + roofH + 1, MID_Z - 20, rcx + 1, PLATE + roofH + 3, MID_Z + 20, 'metal', PAL.gilt, MAT_METAL);
+    for (const fz of [MID_Z - 18, MID_Z + 18]) {
+      fillBox(g, rcx - 1, PLATE + roofH + 4, fz - 1, rcx + 1, PLATE + roofH + 6, fz + 1, 'tile', PAL.verdigrisLight);
+      fillBox(g, rcx, PLATE + roofH + 7, fz, rcx, PLATE + roofH + 9, fz, 'metal', PAL.giltWarm, MAT_METAL);
     }
   }
 
   // -------------------------------------------------------------------------
-  // 6. CENTRAL CLOCK ATTIC, OPEN BRONZE BELL BELFRY & VERDIGRIS DOME (y = 95..144)
+  // 6. CENTRAL CLOCK ATTIC, OPEN BRONZE BELL BELFRY & VERDIGRIS DOME (y = 121..185)
   // -------------------------------------------------------------------------
-  // Central clock-entablature attic drum bridging the two slate pavilions
-  fillBox(g, ARCH_X0 - 2, PLATE + 1, PLAN_C - 1, ARCH_X1 + 2, PLATE + 8, PLAN_D + 1, 'ashlar', PAL.wallMid);
-  fillBox(g, ARCH_X0 - 3, PLATE + 9, PLAN_C - 2, ARCH_X1 + 3, PLATE + 10, PLAN_D + 2, 'ashlar', PAL.cornice);
-  fillBox(g, ARCH_X0 - 2, PLATE + 11, PLAN_C - 1, ARCH_X1 + 2, PLATE + 11, PLAN_D + 1, 'tile', PAL.verdigris);
+  fillBox(g, ARCH_X0 - 3, PLATE + 1, PLAN_C - 1, ARCH_X1 + 3, PLATE + 10, PLAN_D + 1, 'ashlar', PAL.wallMid);
+  fillBox(g, ARCH_X0 - 4, PLATE + 11, PLAN_C - 2, ARCH_X1 + 4, PLATE + 13, PLAN_D + 2, 'ashlar', PAL.cornice);
+  fillBox(g, ARCH_X0 - 3, PLATE + 14, PLAN_C - 1, ARCH_X1 + 3, PLATE + 14, PLAN_D + 1, 'tile', PAL.verdigris);
 
   // Sculpted South & North triumphal crest pediments crowning the tide clocks
   for (const pz of [PLAN_C - 2, PLAN_D + 1]) {
-    for (let dy = 0; dy <= 7; dy += 1) {
-      const hw = 18 - dy * 2;
-      fillBox(g, MID_X - hw, PLATE + 1 + dy, pz, MID_X + hw, PLATE + 1 + dy, pz + 1, dy === 7 ? 'metal' : 'ashlar', dy === 7 ? PAL.gilt : PAL.cornice, dy === 7 ? MAT_METAL : null);
+    for (let dy = 0; dy <= 9; dy += 1) {
+      const hw = 23 - dy * 2;
+      fillBox(
+        g,
+        MID_X - hw,
+        PLATE + 1 + dy,
+        pz,
+        MID_X + hw,
+        PLATE + 1 + dy,
+        pz + 1,
+        dy === 9 ? 'metal' : 'ashlar',
+        dy === 9 ? PAL.giltWarm : PAL.cornice,
+        dy === 9 ? MAT_METAL : null,
+      );
     }
-    fillBox(g, MID_X - 4, PLATE + 2, pz, MID_X + 4, PLATE + 5, pz + 1, 'metal', PAL.bronze, MAT_METAL);
+    fillBox(g, MID_X - 5, PLATE + 2, pz, MID_X + 5, PLATE + 7, pz + 1, 'metal', PAL.bronzeBright, MAT_METAL);
   }
   // Corner bronze-capped stone urns on attic terrace
-  for (const ux of [ARCH_X0 + 2, ARCH_X1 - 2]) {
-    for (const uz of [PLAN_C + 3, PLAN_D - 3]) {
-      fillBox(g, ux - 1, PLATE + 12, uz - 1, ux + 1, PLATE + 15, uz + 1, 'ashlar', PAL.pilaster);
-      fillBox(g, ux - 1, PLATE + 16, uz - 1, ux + 1, PLATE + 17, uz + 1, 'metal', PAL.gilt, MAT_METAL);
+  for (const ux of [ARCH_X0 + 3, ARCH_X1 - 3]) {
+    for (const uz of [PLAN_C + 4, PLAN_D - 4]) {
+      fillBox(g, ux - 2, PLATE + 15, uz - 2, ux + 2, PLATE + 19, uz + 2, 'ashlar', PAL.pilaster);
+      fillBox(g, ux - 1, PLATE + 20, uz - 1, ux + 1, PLATE + 22, uz + 1, 'metal', PAL.gilt, MAT_METAL);
     }
   }
 
-  // Open 4-Arched Bronze-Ribbed Bell Belfry (x = 66..94, z = 50..78, y = 106..128)
-  const bx0 = MID_X - 14;
-  const bx1 = MID_X + 14;
-  const bz0 = MID_Z - 14;
-  const bz1 = MID_Z + 14;
-  fillBox(g, bx0 - 2, 106, bz0 - 2, bx1 + 2, 108, bz1 + 2, 'ashlar', PAL.cornice);
-  for (const [px0, px1] of [[bx0, bx0 + 4], [bx1 - 4, bx1]]) {
-    for (const [pz0, pz1] of [[bz0, bz0 + 4], [bz1 - 4, bz1]]) {
-      fillBox(g, px0, 109, pz0, px1, 125, pz1, 'ashlar', PAL.pilaster);
-      fillBox(g, px0 - 1, 109, pz0 - 1, px1 + 1, 110, pz1 + 1, 'metal', PAL.bronze, MAT_METAL);
-      fillBox(g, px0 - 1, 124, pz0 - 1, px1 + 1, 125, pz1 + 1, 'metal', PAL.gilt, MAT_METAL);
+  // Open 4-Arched Bronze-Ribbed Bell Belfry (x = 85..121, z = 64..100, y = 135..164)
+  const bx0 = MID_X - 18;
+  const bx1 = MID_X + 18;
+  const bz0 = MID_Z - 18;
+  const bz1 = MID_Z + 18;
+  fillBox(g, bx0 - 3, 135, bz0 - 3, bx1 + 3, 138, bz1 + 3, 'ashlar', PAL.cornice);
+  for (const [px0, px1] of [[bx0, bx0 + 5], [bx1 - 5, bx1]]) {
+    for (const [pz0, pz1] of [[bz0, bz0 + 5], [bz1 - 5, bz1]]) {
+      fillBox(g, px0, 139, pz0, px1, 160, pz1, 'ashlar', PAL.pilaster);
+      fillBox(g, px0 - 1, 139, pz0 - 1, px1 + 1, 141, pz1 + 1, 'metal', PAL.bronze, MAT_METAL);
+      fillBox(g, px0 - 1, 159, pz0 - 1, px1 + 1, 160, pz1 + 1, 'metal', PAL.gilt, MAT_METAL);
     }
   }
   // Belfry entablature cornice & oak bell-yoke beam (supports kinetic harbor tide bell)
-  fillBox(g, bx0 - 2, 126, bz0 - 2, bx1 + 2, 128, bz1 + 2, 'ashlar', PAL.cornice);
-  fillBox(g, bx0 + 2, 124, MID_Z - 1, bx1 - 2, 126, MID_Z + 1, 'timber', PAL.oak);
+  fillBox(g, bx0 - 3, 161, bz0 - 3, bx1 + 3, 164, bz1 + 3, 'ashlar', PAL.cornice);
+  fillBox(g, bx0 + 3, 159, MID_Z - 1, bx1 - 3, 161, MID_Z + 1, 'timber', PAL.oak);
 
-  // Verdigris copper dome with 4 sweeping gilt-bronze ribs (y = 129..137)
+  // Verdigris copper dome with 4 sweeping gilt-bronze ribs (y = 165..176)
   const verdFn = getPainter('tile', PAL.verdigris);
+  const verdLtFn = getPainter('tile', PAL.verdigrisLight);
   const giltFn = getPainter('metal', PAL.gilt);
-  for (let dy = 0; dy <= 8; dy += 1) {
-    const r = Math.max(2, Math.round(14 * Math.cos((dy / 8) * Math.PI * 0.46)));
-    const y = 129 + dy;
+  for (let dy = 0; dy <= 11; dy += 1) {
+    const r = Math.max(3, Math.round(18 * Math.cos((dy / 11) * Math.PI * 0.46)));
+    const y = 165 + dy;
     for (let dz = -r; dz <= r; dz += 1) {
       for (let dx = -r; dx <= r; dx += 1) {
         if (dx * dx + dz * dz <= r * r) {
@@ -940,16 +1015,19 @@ export function build(id = entryId, ctx = {}) {
           const x = MID_X + dx;
           const z = MID_Z + dz;
           if (isRib) g.set(x, y, z, giltFn(x, y, z), MAT_METAL);
-          else g.set(x, y, z, verdFn(x & ~1, y & ~1, z & ~1));
+          else g.set(x, y, z, dy % 3 === 0 ? verdLtFn(x & ~1, y & ~1, z & ~1) : verdFn(x & ~1, y & ~1, z & ~1));
         }
       }
     }
   }
-  // Gilt sea-compass spire finial crowning the dome (y = 138..144)
-  fillBox(g, MID_X - 2, 138, MID_Z - 2, MID_X + 2, 139, MID_Z + 2, 'metal', PAL.bronze, MAT_METAL);
-  fillBox(g, MID_X, 140, MID_Z, MID_X, 144, MID_Z, 'metal', PAL.gilt, MAT_METAL);
-  fillBox(g, MID_X - 3, 142, MID_Z, MID_X + 3, 142, MID_Z, 'metal', PAL.gilt, MAT_METAL);
-  fillBox(g, MID_X, 142, MID_Z - 3, MID_X, 142, MID_Z + 3, 'metal', PAL.gilt, MAT_METAL);
+  // Gilt sea-compass spire finial crowning the dome (y = 177..185 -> 186 cells = 11.625m)
+  fillBox(g, MID_X - 3, 177, MID_Z - 3, MID_X + 3, 179, MID_Z + 3, 'metal', PAL.bronzeBright, MAT_METAL);
+  fillBox(g, MID_X, 180, MID_Z, MID_X, 185, MID_Z, 'metal', PAL.giltWarm, MAT_METAL);
+  fillBox(g, MID_X - 4, 182, MID_Z, MID_X + 4, 182, MID_Z, 'metal', PAL.gilt, MAT_METAL);
+  fillBox(g, MID_X, 182, MID_Z - 4, MID_X, 182, MID_Z + 4, 'metal', PAL.gilt, MAT_METAL);
+
+  // Re-assert clear central through-archway (zero blockage)
+  clearBox(g, ARCH_X0 + 1, FLOOR1_TOP + 1, PLAN_C - 3, ARCH_X1 - 1, ARCH_SPRING_Y, PLAN_D + 3);
 
   // Required inspection hook BEFORE meshWithBakedAO
   effectiveCtx.inspectGrid?.(g, 'root');
@@ -972,36 +1050,36 @@ export function build(id = entryId, ctx = {}) {
 
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([mapper.toX(57.5), mapper.toY(74), mapper.toZ(PLAN_D + 3.8)]),
+      position: Object.freeze([mapper.toX(73.5), mapper.toY(95), mapper.toZ(PLAN_D + 4.8)]),
       rotation: Object.freeze([0, 0, 0]),
-      size: Object.freeze([+(6 * VS).toFixed(4), +(18 * VS).toFixed(4)]),
+      size: Object.freeze([+(8 * VS).toFixed(4), +(23 * VS).toFixed(4)]),
       tint: PAL.bannerCrimson,
       pin: 'top',
       amplitude: 0.06,
       phase: 0.2,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(103.5), mapper.toY(74), mapper.toZ(PLAN_D + 3.8)]),
+      position: Object.freeze([mapper.toX(133.5), mapper.toY(95), mapper.toZ(PLAN_D + 4.8)]),
       rotation: Object.freeze([0, 0, 0]),
-      size: Object.freeze([+(6 * VS).toFixed(4), +(18 * VS).toFixed(4)]),
+      size: Object.freeze([+(8 * VS).toFixed(4), +(23 * VS).toFixed(4)]),
       tint: PAL.bannerTeal,
       pin: 'top',
       amplitude: 0.06,
       phase: 1.0,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(57.5), mapper.toY(74), mapper.toZ(PLAN_C - 3.2)]),
+      position: Object.freeze([mapper.toX(73.5), mapper.toY(95), mapper.toZ(PLAN_C - 4.2)]),
       rotation: Object.freeze([0, Math.PI, 0]),
-      size: Object.freeze([+(6 * VS).toFixed(4), +(18 * VS).toFixed(4)]),
+      size: Object.freeze([+(8 * VS).toFixed(4), +(23 * VS).toFixed(4)]),
       tint: PAL.bannerTeal,
       pin: 'top',
       amplitude: 0.06,
       phase: 0.6,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(103.5), mapper.toY(74), mapper.toZ(PLAN_C - 3.2)]),
+      position: Object.freeze([mapper.toX(133.5), mapper.toY(95), mapper.toZ(PLAN_C - 4.2)]),
       rotation: Object.freeze([0, Math.PI, 0]),
-      size: Object.freeze([+(6 * VS).toFixed(4), +(18 * VS).toFixed(4)]),
+      size: Object.freeze([+(8 * VS).toFixed(4), +(23 * VS).toFixed(4)]),
       tint: PAL.bannerCrimson,
       pin: 'top',
       amplitude: 0.06,
@@ -1009,18 +1087,15 @@ export function build(id = entryId, ctx = {}) {
     }),
   ]);
 
-  // Helper: sculpt a crisp gilt-bronze tidal clock pointer hand centered around hub (pivotGX=3, pivotGY=4, pivotGZ=1)
+  // Helper: sculpt a crisp gilt-bronze tidal clock pointer hand centered around hub (pivotGX=4, pivotGY=5)
   function sculptTideHandGrid() {
-    const hg = new VoxelCraftGrid(6, 18, 2, { voxelSizeMeters: VS });
-    // Central circular hub boss around (2..3, 3..4)
-    fillBox(hg, 1, 2, 0, 4, 5, 1, 'metal', PAL.gilt, MAT_METAL);
-    // Counterweight tail (y = 0..1)
-    fillBox(hg, 2, 0, 0, 3, 1, 1, 'metal', PAL.bronze, MAT_METAL);
-    // Main gilt tidal needle rising upward to y = 16
-    fillBox(hg, 2, 6, 0, 3, 15, 1, 'metal', PAL.gilt, MAT_METAL);
-    // Arrowhead pointer tip
-    fillBox(hg, 1, 13, 0, 4, 14, 1, 'metal', PAL.gilt, MAT_METAL);
-    fillBox(hg, 2, 16, 0, 3, 17, 1, 'metal', PAL.gilt, MAT_METAL);
+    const hg = new VoxelCraftGrid(8, 23, 2, { voxelSizeMeters: VS });
+    fillBox(hg, 1, 3, 0, 6, 7, 1, 'metal', PAL.giltWarm, MAT_METAL);
+    fillBox(hg, 3, 0, 0, 4, 2, 1, 'metal', PAL.bronzeDark, MAT_METAL);
+    fillBox(hg, 3, 8, 0, 4, 20, 1, 'metal', PAL.gilt, MAT_METAL);
+    fillBox(hg, 1, 17, 0, 6, 18, 1, 'metal', PAL.giltWarm, MAT_METAL);
+    fillBox(hg, 2, 19, 0, 5, 20, 1, 'metal', PAL.gilt, MAT_METAL);
+    fillBox(hg, 3, 21, 0, 4, 22, 1, 'metal', PAL.giltWarm, MAT_METAL);
     return hg;
   }
 
@@ -1028,34 +1103,32 @@ export function build(id = entryId, ctx = {}) {
   const handSouthPos = Object.freeze([
     mapper.toX(MID_X + 0.5),
     mapper.toY(CLOCK_CY + 0.5),
-    mapper.toZ(PLAN_D + 3.5),
+    mapper.toZ(PLAN_D + 4.5),
   ]);
-  const handSouthChild = buildKineticChild(HAND_SOUTH_NODE, sculptTideHandGrid(), 3, 4, 0.5, handSouthPos, lodLevel);
+  const handSouthChild = buildKineticChild(HAND_SOUTH_NODE, sculptTideHandGrid(), 4, 5, 0.5, handSouthPos, lodLevel);
 
   // Child 2: North (-Z) tide-clock pointer hand (`mode: 'clock'`, pivot strictly at North dial hub)
   const handNorthPos = Object.freeze([
     mapper.toX(MID_X + 0.5),
     mapper.toY(CLOCK_CY + 0.5),
-    mapper.toZ(PLAN_C - 2.5),
+    mapper.toZ(PLAN_C - 3.5),
   ]);
-  const handNorthChild = buildKineticChild(HAND_NORTH_NODE, sculptTideHandGrid(), 3, 4, 1.5, handNorthPos, lodLevel);
+  const handNorthChild = buildKineticChild(HAND_NORTH_NODE, sculptTideHandGrid(), 4, 5, 1.5, handNorthPos, lodLevel);
 
   // Child 3: Monumental bronze harbor tide bell suspended inside the rooftop belfry (`mode: 'oscillate'`)
-  const gBell = new VoxelCraftGrid(12, 14, 12, { voxelSizeMeters: VS });
-  // Iron hanger strap at top (pivot y = 13)
-  fillBox(gBell, 5, 11, 5, 6, 13, 6, 'metal', PAL.iron, MAT_METAL);
-  // Bell crown, waist & flared gilt lip
-  fillBox(gBell, 3, 8, 3, 8, 10, 8, 'metal', PAL.bronze, MAT_METAL);
-  fillBox(gBell, 2, 4, 2, 9, 7, 9, 'metal', PAL.bronze, MAT_METAL);
-  fillBox(gBell, 1, 2, 1, 10, 3, 10, 'metal', PAL.gilt, MAT_METAL);
-  // Hanging iron clapper
-  fillBox(gBell, 5, 0, 5, 6, 2, 6, 'metal', PAL.iron, MAT_METAL);
+  const gBell = new VoxelCraftGrid(16, 18, 16, { voxelSizeMeters: VS });
+  fillBox(gBell, 7, 14, 7, 8, 17, 8, 'metal', PAL.iron, MAT_METAL);
+  fillBox(gBell, 4, 11, 4, 11, 13, 11, 'metal', PAL.bronzeDark, MAT_METAL);
+  fillBox(gBell, 3, 6, 3, 12, 10, 12, 'metal', PAL.bronze, MAT_METAL);
+  fillBox(gBell, 2, 4, 2, 13, 5, 13, 'metal', PAL.bronzeBright, MAT_METAL);
+  fillBox(gBell, 1, 2, 1, 14, 3, 14, 'metal', PAL.giltWarm, MAT_METAL);
+  fillBox(gBell, 7, 0, 7, 8, 3, 8, 'metal', PAL.iron, MAT_METAL);
   const bellWorldPos = Object.freeze([
     mapper.toX(MID_X + 0.5),
-    mapper.toY(124.5),
+    mapper.toY(159.5),
     mapper.toZ(MID_Z + 0.5),
   ]);
-  const bellChild = buildKineticChild(TIDE_BELL_NODE, gBell, 6, 13, 6, bellWorldPos, lodLevel);
+  const bellChild = buildKineticChild(TIDE_BELL_NODE, gBell, 8, 17, 8, bellWorldPos, lodLevel);
 
   const builtKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: handSouthPos }),
@@ -1066,7 +1139,7 @@ export function build(id = entryId, ctx = {}) {
   // -------------------------------------------------------------------------
   // 8. FINALIZE STATIC MESH & ATTACH KINETIC CHILDREN + METADATA
   // -------------------------------------------------------------------------
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(effectiveId, g, { ...effectiveCtx, inspectGrid: undefined }, {
     spec,
     facadePlan,
     interiorMeta,

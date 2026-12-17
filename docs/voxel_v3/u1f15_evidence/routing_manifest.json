@@ -1,0 +1,51 @@
+{
+  "wave": "U1F15",
+  "standard": "unified_variant_b_0.0625m",
+  "assignedIds": [
+    "c7_town_quarry_t2",
+    "c7_town_tavern_t1",
+    "c8_dwb_mech_hydro_floodgate_arch",
+    "c8_shop_brocade_tailor_atelier",
+    "c8_shop_hundred_herb_apothecary"
+  ],
+  "manifestIds": [
+    "c7_town_quarry_t2",
+    "c7_town_tavern_t1",
+    "c8_dwb_mech_hydro_floodgate_arch",
+    "c8_shop_brocade_tailor_atelier",
+    "c8_shop_hundred_herb_apothecary"
+  ],
+  "idSetParity": true,
+  "routes": [
+    {
+      "id": "c7_town_quarry_t2",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_quarry_t2.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c7_town_tavern_t1",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_tavern_t1.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c8_dwb_mech_hydro_floodgate_arch",
+      "file": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p4s2_mech_hydro_floodgate_arch.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c8_shop_brocade_tailor_atelier",
+      "file": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_brocade_tailor_atelier.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c8_shop_hundred_herb_apothecary",
+      "file": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_hundred_herb_apothecary.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    }
+  ]
+}

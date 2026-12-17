@@ -1,34 +1,22 @@
 /**
  * @file src/content/packs/premises/p3b_c1_prem_greyharbor_teak_fish_warehouse.js
- * Phase 3B (Wave P3B19 Seat 3) Reworked Leasable Premises Module:
+ * Session 5 Unified Standard (Variant B, 0.0625m / 6.25cm) In-Place Relief Upgrade:
  * `c1_prem_greyharbor_teak_fish_warehouse` - 灰港柚木海产盐藏大货仓
  * (Greyharbor Teak Fish Warehouse).
  *
- * Phase 3B Repairs & Greyharbor Fish Warehouse Preservation:
- *  1. Complete fix for `levels_disconnected`:
- *       - Continuous 1.70m-wide 34-step solid-riser dark-teak warehouse staircase
- *         along the West bay ascending from Floor 1 Salt-Curing & Cart Loading Hall (0.00m)
- *         directly to Floor 2 Dried-Fish Loft & Wharf Counting-Office (3.40m), with
- *         generous stairwell cutout (>= 2.80m clear headroom) and solidly seated 2F
- *         guardrails on uncut floor slab (`levels: [0, 3.4]`).
- *  2. True hollowed dock portals (`g.clearBox`, zero blocking glass):
- *       - Wide South quay cart loading portal (2.60m wide x 2.80m high) and North
- *         rear service door (2.00m wide x 2.60m high) cleanly carved with zero glass.
- *  3. Authentic Greyharbor maritime timber craft & nocturnal harbor glow:
- *       - Coastal granite quay plinth flush at y = 0 with mooring bollards and stacked
- *         salt-cured fish casks, dressed ashlar 1F stone walls, weathered tung-oil
- *         dark-teak board-and-batten 2F storage loft, steep slate-grey roof with
- *         ventilated ridge cupola, projecting South gable hoist beam, warm harbor
- *         dock lanterns, and coastal shuttered warm-amber windows.
- *  4. Two real named movable child submeshes bound in `handle.object3D`, `kineticParts`,
- *     and `atomicSpec`:
- *       - `gable_hoist_pulley`: swinging forged-iron cargo hoist pulley & suspended
- *         fish crate hanging beneath the South gable hoist beam.
- *       - `harbor_cupola_vane`: rotating maritime brass-and-iron weathervane crowning
- *         the ventilated slate ridge cupola.
- *  5. Top-level static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`,
- *     `furnishingMeta`, `kineticParts`, `atomicSpec`) so `readAtomicSpec(entry)` passes
- *     without calling `build()`, plus flush ground seating (`bufMinY === 0`, `groundOffsetY = 0`).
+ * Upgraded in place from 0.10m (S = 1.6x -> 0.0625m):
+ *  1. Preserves original silhouette, 2-story layout, open dock portals, West
+ *     continuous solid-riser teak staircase (`levels: [0, 3.4]`), coastal
+ *     granite & tung-oil teak palette, `entryId`, all named exports, `kineticParts`
+ *     node names, `atomicSpec`/`furnishingMeta`/`interiorMeta` IDs, 8 `glassPanes`,
+ *     and 4 `clothParts`.
+ *  2. Surface craft via `paint()` from `VoxelV3SurfaceCraft.js` across granite
+ *     quay plinth, ashlar masonry, tung-oil teak board-and-batten siding, slate
+ *     roof courses, casks/crates, forged iron, brass trim, and harbor lanterns,
+ *     with coastal waterline dampness and under-eave shadow gradients.
+ *  3. 6.25cm facade relief via `wallFrame`, `steppedPier`, and `archRing` from
+ *     `ArchitecturalRelief.js`, plus recessed shuttered windows, exposed eave
+ *     rafters (`endgrain`), iron lintel straps, and ventilated cupola louvers.
  */
 
 import {
@@ -37,38 +25,44 @@ import {
 } from '../../../core/VoxelCraftKernel.js';
 import {
   finish,
+  paint,
 } from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_prem_greyharbor_teak_fish_warehouse';
 
-const VS = 0.10; // 100mm harbor granite & weathered teak timber craft
-const GRID_W = 144; // 14.40m width
-const GRID_H = 112; // 11.20m height
-const GRID_D = 116; // 11.60m depth
+const VS = 0.0625; // 62.5mm (1/16m) harbor granite & weathered teak timber craft
+const GRID_W = 230; // 14.375m grid width
+const GRID_H = 180; // 11.25m grid height
+const GRID_D = 186; // 11.625m grid depth
 
 const GRADE = 0; // 0.00m Floor 1 Salt-Curing & Cart Loading Hall
-const FLOOR2 = 34; // 3.40m Floor 2 Dried-Fish Loft & Counting-Office
-const EAVES = 66; // 6.60m Timber Eaves Plate
-const RIDGE = 92; // 9.20m Steep Slate-Grey Roof Ridge
-const VANE_TOP = 108; // 10.80m Maritime Weathervane Crown
+const FLOOR2 = 54; // 3.375m Floor 2 Dried-Fish Loft & Counting-Office
+const EAVES = 106; // 6.625m Timber Eaves Plate
+const RIDGE = 147; // 9.1875m Steep Slate-Grey Roof Ridge
+const VANE_TOP = 173; // 10.8125m Maritime Weathervane Spire (finial reaches 11.00m)
 
-const MID = 72; // X centerline (7.20m)
-const MID_Z = 58; // Z centerline (5.80m)
+const MID = 115; // X centerline
+const MID_Z = 93; // Z centerline
 
-// Main Warehouse Footprint (11.20m wide x 7.20m deep)
-const WH_X0 = 16;
-const WH_X1 = 128;
-const WH_Z0 = 20;
-const WH_Z1 = 92;
+// Main Warehouse Footprint (11.125m wide x 7.25m deep)
+const WH_X0 = 26;
+const WH_X1 = 204;
+const WH_Z0 = 32;
+const WH_Z1 = 148;
 
-// Wide South Dock Cart Loading Portal (2.60m wide x 2.80m high)
-const DOOR_W = 26;
-const DOOR_H = 28;
+// Wide South Dock Cart Loading Portal (2.625m wide x 2.8125m high)
+const DOOR_W = 42;
+const DOOR_H = 45;
 
-// West Interior Teak Staircase (1F 0.0m -> 2F 3.4m), 34 steps South -> North
-const ST_X0 = 20;
-const ST_X1 = 36;
-const ST_Z_START = 82; // z = 82 (y=1) -> z = 49 (y=34)
+// West Interior Teak Staircase (1F 0.0m -> 2F 3.375m), 54 steps South -> North
+const ST_X0 = 32;
+const ST_X1 = 58;
+const ST_Z_START = 131; // z = 131 (y=1) -> z = 78 (y=54)
 
 // Movable child submesh keys
 const HOIST_PULLEY_KEY = 'gable_hoist_pulley';
@@ -97,8 +91,8 @@ export const spec = Object.freeze({
   grade: GRADE,
   stories: 2,
   storyHeightsMeters: Object.freeze([3.4, 3.2]),
-  doorClearWidthM: 2.6,
-  doorClearHeightM: 2.8,
+  doorClearWidthM: +(DOOR_W * VS).toFixed(4),
+  doorClearHeightM: +(DOOR_H * VS).toFixed(4),
   footprintMeters: Object.freeze({ width: 11.2, depth: 8.6 }),
   palette: Object.freeze({
     graniteDark: 0x565b61,
@@ -188,7 +182,7 @@ export const interiorMeta = Object.freeze({
       name: '一层海产盐藏装卸主货厅',
       floor: 1,
       floorYMeters: 0,
-      boundsVoxels: Object.freeze({ x0: WH_X0 + 3, x1: WH_X1 - 3, y0: 1, y1: FLOOR2 - 1, z0: WH_Z0 + 3, z1: WH_Z1 - 3 }),
+      boundsVoxels: Object.freeze({ x0: WH_X0 + 5, x1: WH_X1 - 5, y0: 1, y1: FLOOR2 - 1, z0: WH_Z0 + 5, z1: WH_Z1 - 5 }),
       walkable: true,
     }),
     Object.freeze({
@@ -196,7 +190,7 @@ export const interiorMeta = Object.freeze({
       name: '二层咸鱼风干与账房阁楼',
       floor: 2,
       floorYMeters: 3.4,
-      boundsVoxels: Object.freeze({ x0: WH_X0 + 3, x1: WH_X1 - 3, y0: FLOOR2 + 1, y1: EAVES - 1, z0: WH_Z0 + 3, z1: WH_Z1 - 3 }),
+      boundsVoxels: Object.freeze({ x0: WH_X0 + 5, x1: WH_X1 - 5, y0: FLOOR2 + 1, y1: EAVES - 1, z0: WH_Z0 + 5, z1: WH_Z1 - 5 }),
       walkable: true,
     }),
   ]),
@@ -205,7 +199,7 @@ export const interiorMeta = Object.freeze({
       id: 'west_warehouse_teak_stair',
       fromFloor: 1,
       toFloor: 2,
-      boundsVoxels: Object.freeze({ x0: ST_X0, x1: ST_X1, y0: GRADE + 1, y1: FLOOR2, z0: ST_Z_START - 33, z1: ST_Z_START }),
+      boundsVoxels: Object.freeze({ x0: ST_X0, x1: ST_X1, y0: GRADE + 1, y1: FLOOR2, z0: ST_Z_START - 53, z1: ST_Z_START }),
       direction: 'north',
     }),
   ]),
@@ -216,7 +210,7 @@ export const interiorMeta = Object.freeze({
       floor: 1,
       clearWidthMeters: +(DOOR_W * VS).toFixed(4),
       clearHeightMeters: +(DOOR_H * VS).toFixed(4),
-      boundsVoxels: Object.freeze({ x0: MID - 13, x1: MID + 13, y0: 1, y1: DOOR_H, z0: WH_Z1 - 3, z1: WH_Z1 + 3 }),
+      boundsVoxels: Object.freeze({ x0: MID - 21, x1: MID + 21, y0: 1, y1: DOOR_H, z0: WH_Z1 - 5, z1: WH_Z1 + 5 }),
     }),
   ]),
 });
@@ -227,7 +221,7 @@ export const kineticParts = Object.freeze([
     kind: 'gable_hoist_pulley',
     mode: 'rotate',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([toLocalX(MID), toLocalY(EAVES + 4), toLocalZ(WH_Z1 + 9)]),
+    pivot: Object.freeze([toLocalX(MID), toLocalY(EAVES + 6), toLocalZ(WH_Z1 + 14)]),
     amplitude: 0.14,
     periodSec: 4.8,
     phase: 0.3,
@@ -237,7 +231,7 @@ export const kineticParts = Object.freeze([
     kind: 'harbor_cupola_vane',
     mode: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLocalX(MID), toLocalY(VANE_TOP - 2), toLocalZ(MID_Z)]),
+    pivot: Object.freeze([toLocalX(MID), toLocalY(VANE_TOP - 3), toLocalZ(MID_Z)]),
     amplitude: 0.85,
     periodSec: 7.4,
     phase: 1.2,
@@ -254,46 +248,46 @@ export const furnishingMeta = Object.freeze({
     Object.freeze({
       id: 'socket_wharf_loading_south',
       role: 'entrance',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(WH_Z1 + 12) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(WH_Z1 + 3) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(WH_Z1 - 6) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(WH_Z1 + 19) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(WH_Z1 + 5) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(WH_Z1 - 10) }) }),
     }),
     Object.freeze({
       id: 'socket_fish_tally_desk',
       role: 'counter',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(48), y: 0, z: toLocalZ(48) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(48), y: 0, z: toLocalZ(42) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(48), y: 0, z: toLocalZ(52) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(77), y: 0, z: toLocalZ(77) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(77), y: 0, z: toLocalZ(67) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(77), y: 0, z: toLocalZ(83) }) }),
     }),
     Object.freeze({
       id: 'socket_salted_fish_crates',
       role: 'storage',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(104), y: 3.4, z: toLocalZ(56) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(104), y: 3.4, z: toLocalZ(62) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(104), y: 3.4, z: toLocalZ(52) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(166), y: 3.4, z: toLocalZ(90) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(166), y: 3.4, z: toLocalZ(99) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(166), y: 3.4, z: toLocalZ(83) }) }),
     }),
     Object.freeze({
       id: 'socket_loading_dock_pad',
       role: 'cargo',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(72) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(66) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(76) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(115) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(106) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(122) }) }),
     }),
     Object.freeze({
       id: 'socket_gable_hoist_pulley',
       role: 'control',
       part: HOIST_PULLEY_KEY,
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(WH_Z1 + 10) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(WH_Z1 + 8) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(WH_Z1 + 12) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(WH_Z1 + 16) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(WH_Z1 + 13) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(WH_Z1 + 19) }) }),
     }),
     Object.freeze({
       id: 'socket_harbor_cupola_vane',
       role: 'control',
       part: CUPOLA_VANE_KEY,
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 3.4, z: toLocalZ(MID_Z + 12) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 3.4, z: toLocalZ(MID_Z + 8) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 3.4, z: toLocalZ(MID_Z + 16) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 3.4, z: toLocalZ(MID_Z + 19) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 3.4, z: toLocalZ(MID_Z + 13) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 3.4, z: toLocalZ(MID_Z + 26) }) }),
     }),
   ]),
 });
@@ -311,7 +305,7 @@ export const atomicSpec = Object.freeze({
       id: 'counter_fish_tally_desk',
       kind: 'counter',
       socket: 'socket_fish_tally_desk',
-      at: Object.freeze([toLocalX(48), 1.0, toLocalZ(38)]),
+      at: Object.freeze([toLocalX(77), 1.0, toLocalZ(61)]),
     }),
     Object.freeze({
       id: 'storage_salted_fish_crates',
@@ -319,7 +313,7 @@ export const atomicSpec = Object.freeze({
       slots: 32,
       accepts: Object.freeze(['fish', 'crate', 'barrel', 'cargo']),
       socket: 'socket_salted_fish_crates',
-      at: Object.freeze([toLocalX(104), 3.9, toLocalZ(68)]),
+      at: Object.freeze([toLocalX(166), 3.9, toLocalZ(109)]),
     }),
     Object.freeze({
       id: 'cargo_loading_dock_pad',
@@ -327,14 +321,14 @@ export const atomicSpec = Object.freeze({
       accepts: Object.freeze(['fish', 'crate', 'barrel', 'cargo']),
       clearanceM: Object.freeze([1.6, 1.4, 1.6]),
       socket: 'socket_loading_dock_pad',
-      at: Object.freeze([toLocalX(MID), 0.1, toLocalZ(64)]),
+      at: Object.freeze([toLocalX(MID), 0.1, toLocalZ(102)]),
     }),
     Object.freeze({
       id: 'control_gable_hoist_pulley',
       kind: 'control',
       node: HOIST_PULLEY_KEY,
       socket: 'socket_gable_hoist_pulley',
-      at: Object.freeze([toLocalX(MID), 6.2, toLocalZ(WH_Z1 + 9)]),
+      at: Object.freeze([toLocalX(MID), 6.2, toLocalZ(WH_Z1 + 14)]),
     }),
     Object.freeze({
       id: 'control_harbor_cupola_vane',
@@ -346,189 +340,408 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
+function blockPaint(kind, baseHex, sx = 4, sy = 2, sz = 4, extra = null) {
+  const fn = paint(kind, baseHex);
+  return (x, y, z) => {
+    const bx = Math.floor(x / sx) * sx;
+    const by = Math.floor(y / sy) * sy;
+    const bz = Math.floor(z / sz) * sz;
+    let c = fn(bx, by, bz);
+    if (extra) c = extra(c, x, y, z);
+    return c;
+  };
+}
+
 export function build(id = entryId, ctx = {}) {
+  let assetId = id;
+  let buildCtx = ctx;
+  if (id && typeof id === 'object') {
+    buildCtx = id;
+    assetId = entryId;
+  }
+
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
   const P = spec.palette;
 
-  const graniteDark = P.graniteDark;
-  const graniteMid = P.graniteMid;
-  const quoinLight = P.quoinLight;
-  const teakDark = P.teakDark;
-  const teakMid = P.teakMid;
-  const teakPlank = P.teakPlank;
-  const slateRoof = P.slateRoof;
-  const slateDark = P.slateDark;
-  const caskWood = P.caskWood;
-  const wicker = P.wickerTan;
-  const iron = P.ironDark;
-  const brass = P.brassTrim;
+  // Procedural paint() surface shaders with coastal harbor weathering
+  const dampWaterline = (c, _x, y) => {
+    if (y <= 6) return shadeColorHex(c, 0.80);
+    if (y <= 14) return shadeColorHex(c, 0.90);
+    return c;
+  };
+  const eaveShadow = (c, _x, y) => {
+    if (y >= EAVES - 8 && y <= EAVES) return shadeColorHex(c, 0.86);
+    return c;
+  };
+
+  const quayStone = blockPaint('ashlar', P.graniteDark, 6, 2, 6);
+  const floorStone = blockPaint('ashlar', P.graniteMid, 6, 2, 6);
+  const wallGranite = blockPaint('ashlar', P.graniteMid, 6, 3, 4, dampWaterline);
+  const darkGranite = blockPaint('ashlar', P.graniteDark, 6, 3, 4, dampWaterline);
+  const quoinStone = blockPaint('ashlar', P.quoinLight, 4, 4, 4, dampWaterline);
+
+  const teakWall = blockPaint('timber', P.teakMid, 4, 8, 4, eaveShadow);
+  const teakBeam = blockPaint('timber', P.teakDark, 4, 6, 4);
+  const teakEnd = blockPaint('endgrain', P.teakDark, 2, 2, 2);
+  const teakFloor = blockPaint('timber', P.teakPlank, 6, 2, 4);
+  const teakStep = blockPaint('timber', shadeColorHex(P.teakPlank, 0.95), 4, 2, 2);
+
+  const slateCourse = blockPaint('tile', P.slateRoof, 6, 2, 3);
+  const slateTrim = blockPaint('tile', P.slateDark, 6, 2, 3);
+
+  const caskTimber = blockPaint('timber', P.caskWood, 2, 4, 2);
+  const caskLid = blockPaint('endgrain', shadeColorHex(P.caskWood, 0.90), 2, 2, 2);
+  const wickerWeave = blockPaint('thatch', P.wickerTan, 2, 2, 2);
+  const forgedIron = blockPaint('metal', P.ironDark, 2, 2, 2);
+  const harborBrass = blockPaint('metal', P.brassTrim, 2, 2, 2);
   const harborGlow = P.harborGlow;
 
   // =========================================================================
   // 1. COASTAL GRANITE QUAY PLINTH (y = 0) & 1F ASHLAR WALLS
   // =========================================================================
-  // Flush ground quay plinth (bufMinY === 0)
-  g.box(10, GRADE, 14, 134, GRADE, 108, graniteDark, 'ashlar');
-  g.box(WH_X0 + 2, GRADE, WH_Z0 + 2, WH_X1 - 2, GRADE, WH_Z1 - 2, graniteMid, 'ashlar');
+  // Flush ground quay plinth (bufMinY === 0, 12.4375m x 9.50m)
+  g.box(16, GRADE, 22, 214, GRADE, 173, quayStone, 'ashlar');
+  // Raised chamfered stone quay coping edge along south apron
+  g.box(16, GRADE, 171, 214, GRADE, 173, darkGranite, 'ashlar');
+  g.box(WH_X0 + 3, GRADE, WH_Z0 + 3, WH_X1 - 3, GRADE, WH_Z1 - 3, floorStone, 'ashlar');
 
-  // 1F Dressed Harbor Granite Ashlar Walls (y = 1 .. FLOOR2)
-  g.box(WH_X0, 1, WH_Z0, WH_X1, FLOOR2, WH_Z0 + 2, graniteMid, 'ashlar'); // North
-  g.box(WH_X0, 1, WH_Z1 - 2, WH_X1, FLOOR2, WH_Z1, graniteMid, 'ashlar'); // South
-  g.box(WH_X0, 1, WH_Z0, WH_X0 + 2, FLOOR2, WH_Z1, graniteMid, 'ashlar'); // West
-  g.box(WH_X1 - 2, 1, WH_Z0, WH_X1, FLOOR2, WH_Z1, graniteMid, 'ashlar'); // East
+  // 1F Dressed Harbor Granite Ashlar Walls (y = 1 .. FLOOR2, 5-voxel thick masonry)
+  g.box(WH_X0, 1, WH_Z0, WH_X1, FLOOR2, WH_Z0 + 4, wallGranite, 'ashlar'); // North
+  g.box(WH_X0, 1, WH_Z1 - 4, WH_X1, FLOOR2, WH_Z1, wallGranite, 'ashlar'); // South
+  g.box(WH_X0, 1, WH_Z0, WH_X0 + 4, FLOOR2, WH_Z1, wallGranite, 'ashlar'); // West
+  g.box(WH_X1 - 4, 1, WH_Z0, WH_X1, FLOOR2, WH_Z1, wallGranite, 'ashlar'); // East
 
-  // Alternating Granite Corner Quoins & Stringcourse
-  for (const [qx0, qx1] of [[WH_X0 - 1, WH_X0 + 3], [WH_X1 - 3, WH_X1 + 1]]) {
-    for (const [qz0, qz1] of [[WH_Z0 - 1, WH_Z0 + 3], [WH_Z1 - 3, WH_Z1 + 1]]) {
-      g.box(qx0, 1, qz0, qx1, FLOOR2, qz1, quoinLight, 'ashlar');
+  // Molded coastal plinth water-table skirt (y = 1..9)
+  g.box(WH_X0 - 1, 1, WH_Z0 - 1, WH_X1 + 1, 8, WH_Z0 + 1, darkGranite, 'ashlar');
+  g.box(WH_X0 - 1, 1, WH_Z1 - 1, WH_X1 + 1, 8, WH_Z1 + 1, darkGranite, 'ashlar');
+  g.box(WH_X0 - 1, 1, WH_Z0 - 1, WH_X0 + 1, 8, WH_Z1 + 1, darkGranite, 'ashlar');
+  g.box(WH_X1 - 1, 1, WH_Z0 - 1, WH_X1 + 1, 8, WH_Z1 + 1, darkGranite, 'ashlar');
+
+  // Alternating Granite Corner Quoins (rusticated long-and-short courses)
+  for (let qy = 2; qy < FLOOR2 - 2; qy += 6) {
+    const longCourse = ((qy - 2) / 6) % 2 === 0;
+    const ext = longCourse ? 6 : 4;
+    for (const [qx0, qx1] of [[WH_X0 - 2, WH_X0 + ext], [WH_X1 - ext, WH_X1 + 2]]) {
+      for (const [qz0, qz1] of [[WH_Z0 - 2, WH_Z0 + 5], [WH_Z1 - 5, WH_Z1 + 2]]) {
+        g.box(qx0, qy, qz0, qx1, Math.min(qy + 4, FLOOR2 - 2), qz1, quoinStone, 'ashlar');
+      }
     }
   }
-  g.box(WH_X0 - 1, FLOOR2 - 1, WH_Z0 - 1, WH_X1 + 1, FLOOR2, WH_Z0 + 2, graniteDark, 'ashlar');
-  g.box(WH_X0 - 1, FLOOR2 - 1, WH_Z1 - 2, WH_X1 + 1, FLOOR2, WH_Z1 + 1, graniteDark, 'ashlar');
-  g.box(WH_X0 - 1, FLOOR2 - 1, WH_Z0 - 1, WH_X0 + 2, FLOOR2, WH_Z1 + 1, graniteDark, 'ashlar');
-  g.box(WH_X1 - 2, FLOOR2 - 1, WH_Z0 - 1, WH_X1 + 1, FLOOR2, WH_Z1 + 1, graniteDark, 'ashlar');
+
+  // Moulded granite stringcourse belt at FLOOR2
+  g.box(WH_X0 - 2, FLOOR2 - 2, WH_Z0 - 2, WH_X1 + 2, FLOOR2, WH_Z0 + 3, darkGranite, 'ashlar');
+  g.box(WH_X0 - 2, FLOOR2 - 2, WH_Z1 - 3, WH_X1 + 2, FLOOR2, WH_Z1 + 2, darkGranite, 'ashlar');
+  g.box(WH_X0 - 2, FLOOR2 - 2, WH_Z0 - 2, WH_X0 + 3, FLOOR2, WH_Z1 + 2, darkGranite, 'ashlar');
+  g.box(WH_X1 - 3, FLOOR2 - 2, WH_Z0 - 2, WH_X1 + 2, FLOOR2, WH_Z1 + 2, darkGranite, 'ashlar');
+  g.box(WH_X0 - 1, FLOOR2, WH_Z0 - 1, WH_X1 + 1, FLOOR2, WH_Z0 + 1, quoinStone, 'ashlar');
+  g.box(WH_X0 - 1, FLOOR2, WH_Z1 - 1, WH_X1 + 1, FLOOR2, WH_Z1 + 1, quoinStone, 'ashlar');
 
   // =========================================================================
   // 2. 2F WEATHERED TUNG-OIL TEAK BOARD-AND-BATTEN STORAGE LOFT WALLS
   // =========================================================================
-  g.box(WH_X0, FLOOR2 + 1, WH_Z0, WH_X1, EAVES, WH_Z0 + 2, teakMid, 'timber');
-  g.box(WH_X0, FLOOR2 + 1, WH_Z1 - 2, WH_X1, EAVES, WH_Z1, teakMid, 'timber');
-  g.box(WH_X0, FLOOR2 + 1, WH_Z0, WH_X0 + 2, EAVES, WH_Z1, teakMid, 'timber');
-  g.box(WH_X1 - 2, FLOOR2 + 1, WH_Z0, WH_X1, EAVES, WH_Z1, teakMid, 'timber');
+  g.box(WH_X0, FLOOR2 + 1, WH_Z0, WH_X1, EAVES, WH_Z0 + 4, teakWall, 'timber');
+  g.box(WH_X0, FLOOR2 + 1, WH_Z1 - 4, WH_X1, EAVES, WH_Z1, teakWall, 'timber');
+  g.box(WH_X0, FLOOR2 + 1, WH_Z0, WH_X0 + 4, EAVES, WH_Z1, teakWall, 'timber');
+  g.box(WH_X1 - 4, FLOOR2 + 1, WH_Z0, WH_X1, EAVES, WH_Z1, teakWall, 'timber');
 
-  // Vertical dark-teak board-and-batten timber framing & eaves beams
-  for (let bx = WH_X0; bx <= WH_X1 - 2; bx += 16) {
-    g.box(bx, FLOOR2 + 1, WH_Z0 - 1, bx + 2, EAVES, WH_Z0 + 1, teakDark, 'timber');
-    g.box(bx, FLOOR2 + 1, WH_Z1 - 1, bx + 2, EAVES, WH_Z1 + 1, teakDark, 'timber');
+  // Vertical dark-teak board-and-batten timber framing & cross braces
+  for (let bx = WH_X0; bx <= WH_X1 - 3; bx += 22) {
+    g.box(bx, FLOOR2 + 1, WH_Z0 - 1, bx + 3, EAVES, WH_Z0 + 1, teakBeam, 'timber');
+    g.box(bx, FLOOR2 + 1, WH_Z1 - 1, bx + 3, EAVES, WH_Z1 + 1, teakBeam, 'timber');
   }
-  for (let bz = WH_Z0; bz <= WH_Z1 - 2; bz += 18) {
-    g.box(WH_X0 - 1, FLOOR2 + 1, bz, WH_X0 + 1, EAVES, bz + 2, teakDark, 'timber');
-    g.box(WH_X1 - 1, FLOOR2 + 1, bz, WH_X1 + 1, EAVES, bz + 2, teakDark, 'timber');
+  // Fine vertical batten ribs between major posts
+  for (let bx = WH_X0 + 11; bx <= WH_X1 - 6; bx += 22) {
+    g.box(bx, FLOOR2 + 2, WH_Z0 - 1, bx + 1, EAVES - 3, WH_Z0, teakBeam, 'timber');
+    g.box(bx, FLOOR2 + 2, WH_Z1, bx + 1, EAVES - 3, WH_Z1 + 1, teakBeam, 'timber');
   }
-  g.box(WH_X0 - 1, EAVES - 2, WH_Z0 - 1, WH_X1 + 1, EAVES, WH_Z0 + 1, teakDark, 'timber');
-  g.box(WH_X0 - 1, EAVES - 2, WH_Z1 - 1, WH_X1 + 1, EAVES, WH_Z1 + 1, teakDark, 'timber');
-  g.box(WH_X0 - 1, EAVES - 2, WH_Z0 - 1, WH_X0 + 1, EAVES, WH_Z1 + 1, teakDark, 'timber');
-  g.box(WH_X1 - 1, EAVES - 2, WH_Z0 - 1, WH_X1 + 1, EAVES, WH_Z1 + 1, teakDark, 'timber');
+  for (let bz = WH_Z0; bz <= WH_Z1 - 3; bz += 23) {
+    g.box(WH_X0 - 1, FLOOR2 + 1, bz, WH_X0 + 1, EAVES, bz + 3, teakBeam, 'timber');
+    g.box(WH_X1 - 1, FLOOR2 + 1, bz, WH_X1 + 1, EAVES, bz + 3, teakBeam, 'timber');
+  }
+
+  // Heavy moulded timber eaves plate & projecting rafter tail corbels (endgrain)
+  g.box(WH_X0 - 2, EAVES - 3, WH_Z0 - 2, WH_X1 + 2, EAVES, WH_Z0 + 2, teakBeam, 'timber');
+  g.box(WH_X0 - 2, EAVES - 3, WH_Z1 - 2, WH_X1 + 2, EAVES, WH_Z1 + 2, teakBeam, 'timber');
+  g.box(WH_X0 - 2, EAVES - 3, WH_Z0 - 2, WH_X0 + 2, EAVES, WH_Z1 + 2, teakBeam, 'timber');
+  g.box(WH_X1 - 2, EAVES - 3, WH_Z0 - 2, WH_X1 + 2, EAVES, WH_Z1 + 2, teakBeam, 'timber');
+  for (let rx = WH_X0; rx <= WH_X1; rx += 12) {
+    g.box(rx, EAVES - 3, WH_Z1 + 2, rx + 2, EAVES - 1, WH_Z1 + 5, teakEnd, 'endgrain');
+    g.box(rx, EAVES - 3, WH_Z0 - 5, rx + 2, EAVES - 1, WH_Z0 - 2, teakEnd, 'endgrain');
+  }
+
+  // =========================================================================
+  // 2B. ARCHITECTURAL RELIEF (wallFrame, steppedPier, archRing at 6.25cm)
+  // =========================================================================
+  const southStamp = wallFrame(g, 'front', WH_Z1);
+  const northStamp = wallFrame(g, 'rear', WH_Z0);
+  const westStamp = wallFrame(g, 'left', WH_X0);
+  const eastStamp = wallFrame(g, 'right', WH_X1);
+
+  // 1F Stepped Granite Piers flanking bays & corners (spring - base = 51 >= 14)
+  for (const px of [WH_X0 + 5, 84, 146, WH_X1 - 5]) {
+    steppedPier(southStamp, {
+      center: px,
+      base: 1,
+      spring: FLOOR2 - 2,
+      half: 3,
+      stone: darkGranite,
+      trim: quoinStone,
+    });
+  }
+  for (const px of [WH_X0 + 5, 86, 144, WH_X1 - 5]) {
+    steppedPier(northStamp, {
+      center: px,
+      base: 1,
+      spring: FLOOR2 - 2,
+      half: 3,
+      stone: darkGranite,
+      trim: quoinStone,
+    });
+  }
+  for (const pz of [WH_Z0 + 5, MID_Z, WH_Z1 - 5]) {
+    steppedPier(westStamp, {
+      center: pz,
+      base: 1,
+      spring: FLOOR2 - 2,
+      half: 3,
+      stone: darkGranite,
+      trim: quoinStone,
+    });
+    steppedPier(eastStamp, {
+      center: pz,
+      base: 1,
+      spring: FLOOR2 - 2,
+      half: 3,
+      stone: darkGranite,
+      trim: quoinStone,
+    });
+  }
+
+  // 2F Stepped Teak Corner Pilasters (spring - base = 49 >= 14)
+  for (const px of [WH_X0 + 4, WH_X1 - 4]) {
+    steppedPier(southStamp, {
+      center: px,
+      base: FLOOR2 + 1,
+      spring: EAVES - 2,
+      half: 2,
+      stone: teakBeam,
+      trim: quoinStone,
+    });
+    steppedPier(northStamp, {
+      center: px,
+      base: FLOOR2 + 1,
+      spring: EAVES - 2,
+      half: 2,
+      stone: teakBeam,
+      trim: quoinStone,
+    });
+  }
+
+  // Dressed Granite Relieving Arches crowning South Loading Portal & North Service Door
+  archRing(southStamp, {
+    center: MID,
+    spring: 30,
+    radius: 20,
+    thickness: 3,
+    depth: 3,
+    stone: quoinStone,
+    joint: darkGranite,
+    key: 'ashlar',
+  });
+  archRing(northStamp, {
+    center: MID,
+    spring: 33,
+    radius: 15,
+    thickness: 3,
+    depth: 3,
+    stone: quoinStone,
+    joint: darkGranite,
+    key: 'ashlar',
+  });
+  // South 2F Timber-Framed Loft Relieving Arch centered under the cargo hoist beam
+  archRing(southStamp, {
+    center: MID,
+    spring: FLOOR2 + 22,
+    radius: 11,
+    thickness: 2,
+    depth: 2,
+    stone: teakBeam,
+    joint: harborBrass,
+    key: 'timber',
+  });
 
   // =========================================================================
   // 3. WIDE SOUTH DOCK LOADING PORTAL & NORTH SERVICE DOOR (ZERO GLASS)
   // =========================================================================
-  const doorX0 = MID - Math.floor(DOOR_W / 2); // 59
-  const doorX1 = MID + Math.floor(DOOR_W / 2); // 85
+  const doorX0 = MID - Math.floor(DOOR_W / 2); // 94
+  const doorX1 = MID + Math.floor(DOOR_W / 2); // 136
 
-  // Heavy teak loading portal jambs & iron-strapped lintel
-  g.box(doorX0 - 3, 1, WH_Z1 - 2, doorX0 - 1, DOOR_H + 3, WH_Z1 + 2, teakDark, 'timber');
-  g.box(doorX1 + 1, 1, WH_Z1 - 2, doorX1 + 3, DOOR_H + 3, WH_Z1 + 2, teakDark, 'timber');
-  g.box(doorX0 - 4, DOOR_H + 1, WH_Z1 - 2, doorX1 + 4, DOOR_H + 4, WH_Z1 + 2, teakDark, 'timber');
-  g.box(doorX0 - 3, DOOR_H + 2, WH_Z1 + 2, doorX1 + 3, DOOR_H + 3, WH_Z1 + 2, iron, 'metal');
-  g.clearBox(doorX0, 1, WH_Z1 - 4, doorX1, DOOR_H, WH_Z1 + 6);
+  // Heavy teak loading portal jambs, iron-strapped lintel & bolt bosses
+  g.box(doorX0 - 5, 1, WH_Z1 - 4, doorX0 - 1, DOOR_H + 5, WH_Z1 + 3, teakBeam, 'timber');
+  g.box(doorX1 + 1, 1, WH_Z1 - 4, doorX1 + 5, DOOR_H + 5, WH_Z1 + 3, teakBeam, 'timber');
+  g.box(doorX0 - 6, DOOR_H + 1, WH_Z1 - 4, doorX1 + 6, DOOR_H + 6, WH_Z1 + 3, teakBeam, 'timber');
+  g.box(doorX0 - 5, DOOR_H + 2, WH_Z1 + 3, doorX1 + 5, DOOR_H + 4, WH_Z1 + 4, forgedIron, 'metal');
+  for (let bx = doorX0 - 3; bx <= doorX1 + 3; bx += 6) {
+    g.box(bx, DOOR_H + 3, WH_Z1 + 4, bx + 1, DOOR_H + 3, WH_Z1 + 4, harborBrass, 'metal');
+  }
+  // Cleanly hollow full rectangular cart portal (unobstructed)
+  g.clearBox(doorX0, 1, WH_Z1 - 6, doorX1, DOOR_H, WH_Z1 + 9);
 
-  // North rear dock service door (2.00m wide x 2.60m high)
-  g.box(MID - 12, 1, WH_Z0 - 1, MID - 11, 28, WH_Z0 + 2, teakDark, 'timber');
-  g.box(MID + 11, 1, WH_Z0 - 1, MID + 12, 28, WH_Z0 + 2, teakDark, 'timber');
-  g.box(MID - 12, 27, WH_Z0 - 1, MID + 12, 29, WH_Z0 + 2, teakDark, 'timber');
-  g.clearBox(MID - 10, 1, WH_Z0 - 4, MID + 10, 26, WH_Z0 + 4);
+  // North rear dock service door (2.06m wide x 2.625m high)
+  g.box(MID - 20, 1, WH_Z0 - 2, MID - 17, 45, WH_Z0 + 4, teakBeam, 'timber');
+  g.box(MID + 17, 1, WH_Z0 - 2, MID + 20, 45, WH_Z0 + 4, teakBeam, 'timber');
+  g.box(MID - 20, 43, WH_Z0 - 2, MID + 20, 46, WH_Z0 + 4, teakBeam, 'timber');
+  g.box(MID - 18, 44, WH_Z0 - 3, MID + 18, 45, WH_Z0 - 2, forgedIron, 'metal');
+  g.clearBox(MID - 16, 1, WH_Z0 - 6, MID + 16, 42, WH_Z0 + 6);
 
-  // Harbor Dock Entry Lanterns (warm nocturnal maritime glow)
-  for (const lx of [doorX0 - 4, doorX1 + 4]) {
-    g.box(lx, 18, WH_Z1 + 1, lx, 22, WH_Z1 + 2, iron, 'metal');
-    g.box(lx - 1, 19, WH_Z1 + 2, lx + 1, 21, WH_Z1 + 3, harborGlow, 'emissive');
+  // Harbor Dock Entry Lanterns (warm nocturnal maritime glow with wrought-iron brackets)
+  for (const lx of [doorX0 - 7, doorX1 + 7]) {
+    g.box(lx, 28, WH_Z1 + 1, lx + 1, 36, WH_Z1 + 3, forgedIron, 'metal');
+    g.box(lx - 1, 35, WH_Z1 + 2, lx + 2, 36, WH_Z1 + 6, forgedIron, 'metal');
+    g.box(lx - 1, 30, WH_Z1 + 3, lx + 2, 34, WH_Z1 + 6, harborGlow, 'emissive');
+    g.box(lx - 1, 29, WH_Z1 + 3, lx + 2, 29, WH_Z1 + 6, harborBrass, 'metal');
+    g.box(lx - 1, 35, WH_Z1 + 3, lx + 2, 36, WH_Z1 + 6, forgedIron, 'metal');
   }
 
   // Quay Timber Mooring Bollards & Exterior Salt-Cured Fish Casks
-  for (const bx of [22, 122]) {
-    g.box(bx, 1, WH_Z1 + 9, bx + 3, 9, WH_Z1 + 12, teakDark, 'timber');
-    g.box(bx, 6, WH_Z1 + 9, bx + 3, 7, WH_Z1 + 12, iron, 'metal');
+  for (const bx of [34, 192]) {
+    g.box(bx, 1, WH_Z1 + 14, bx + 5, 14, WH_Z1 + 19, teakBeam, 'timber');
+    g.box(bx + 1, 15, WH_Z1 + 15, bx + 4, 16, WH_Z1 + 18, teakEnd, 'endgrain');
+    g.box(bx, 9, WH_Z1 + 14, bx + 5, 11, WH_Z1 + 19, forgedIron, 'metal');
+    g.box(bx, 4, WH_Z1 + 14, bx + 5, 5, WH_Z1 + 19, forgedIron, 'metal');
   }
-  for (const [cx, cz] of [[32, WH_Z1 + 3], [38, WH_Z1 + 3], [104, WH_Z1 + 3], [110, WH_Z1 + 3]]) {
-    g.box(cx, 1, cz, cx + 4, 8, cz + 4, caskWood, 'timber');
-    g.box(cx, 3, cz, cx + 4, 3, cz + 4, iron, 'metal');
-    g.box(cx, 6, cz, cx + 4, 6, cz + 4, iron, 'metal');
+  for (const [cx, cz] of [[50, WH_Z1 + 5], [60, WH_Z1 + 5], [164, WH_Z1 + 5], [174, WH_Z1 + 5]]) {
+    g.box(cx, 1, cz, cx + 7, 13, cz + 7, caskTimber, 'timber');
+    g.box(cx + 1, 13, cz + 1, cx + 6, 13, cz + 6, caskLid, 'endgrain');
+    g.box(cx, 4, cz, cx + 7, 5, cz + 7, forgedIron, 'metal');
+    g.box(cx, 10, cz, cx + 7, 11, cz + 7, forgedIron, 'metal');
   }
 
   // =========================================================================
-  // 4. FLOOR 2 LOFT SLAB & CONTINUOUS WEST TEAK STAIRCASE (1F 0.0m -> 2F 3.4m)
+  // 4. FLOOR 2 LOFT SLAB & CONTINUOUS WEST TEAK STAIRCASE (1F 0.0m -> 2F 3.375m)
   // =========================================================================
-  g.box(WH_X0 + 1, FLOOR2 - 1, WH_Z0 + 1, WH_X1 - 1, FLOOR2, WH_Z1 - 1, teakPlank, 'timber');
+  g.box(WH_X0 + 2, FLOOR2 - 2, WH_Z0 + 2, WH_X1 - 2, FLOOR2, WH_Z1 - 2, teakFloor, 'timber');
+  // Exposed 1F ceiling cross-joists supporting 2F loft slab
+  for (let jz = WH_Z0 + 14; jz <= WH_Z1 - 14; jz += 16) {
+    g.box(WH_X0 + 4, FLOOR2 - 5, jz, WH_X1 - 4, FLOOR2 - 3, jz + 2, teakBeam, 'timber');
+  }
   // Generous stairwell cutout in FLOOR2 slab above West stair
-  g.clearBox(ST_X0, FLOOR2 - 1, ST_Z_START - 32, ST_X1, FLOOR2 + 1, ST_Z_START + 3);
+  g.clearBox(ST_X0, FLOOR2 - 5, ST_Z_START - 51, ST_X1, FLOOR2 + 2, ST_Z_START + 5);
 
-  // 34 continuous solid-riser teak steps: z = 82 (y=1) -> z = 49 (y=34)
-  for (let s = 0; s < 34; s += 1) {
+  // 54 continuous solid-riser teak steps: z = 131 (y=1) -> z = 78 (y=54)
+  for (let s = 0; s < 54; s += 1) {
     const sy = GRADE + 1 + s;
     const sz = ST_Z_START - s;
-    g.box(ST_X0, GRADE + 1, sz, ST_X1, sy, sz, teakDark, 'timber');
-    g.box(ST_X0, sy, sz, ST_X1, sy, sz, shadeColorHex(P.teakPlank, 0.96), 'timber');
+    g.box(ST_X0, GRADE + 1, sz, ST_X1, sy, sz, teakBeam, 'timber');
+    g.box(ST_X0, sy, sz, ST_X1, sy, sz, teakStep, 'timber');
   }
-  // 2F stairwell guardrails solidly seated on uncut FLOOR2 slab
-  g.box(ST_X1 + 1, FLOOR2 + 1, ST_Z_START - 33, ST_X1 + 2, FLOOR2 + 9, ST_Z_START + 3, teakDark, 'timber');
-  g.box(ST_X0 - 1, FLOOR2 + 1, ST_Z_START + 4, ST_X1 + 2, FLOOR2 + 9, ST_Z_START + 5, teakDark, 'timber');
+  // 2F stairwell guardrails solidly seated on uncut FLOOR2 slab (balusters + handrail)
+  g.box(ST_X1 + 1, FLOOR2 + 1, ST_Z_START - 53, ST_X1 + 3, FLOOR2 + 3, ST_Z_START + 6, teakBeam, 'timber');
+  g.box(ST_X1 + 1, FLOOR2 + 13, ST_Z_START - 53, ST_X1 + 3, FLOOR2 + 15, ST_Z_START + 6, teakBeam, 'timber');
+  for (let bz = ST_Z_START - 53; bz <= ST_Z_START + 5; bz += 6) {
+    g.box(ST_X1 + 1, FLOOR2 + 3, bz, ST_X1 + 2, FLOOR2 + 13, bz + 1, teakBeam, 'timber');
+  }
+  g.box(ST_X0 - 1, FLOOR2 + 1, ST_Z_START + 6, ST_X1 + 3, FLOOR2 + 3, ST_Z_START + 8, teakBeam, 'timber');
+  g.box(ST_X0 - 1, FLOOR2 + 13, ST_Z_START + 6, ST_X1 + 3, FLOOR2 + 15, ST_Z_START + 8, teakBeam, 'timber');
+  for (let bx = ST_X0; bx <= ST_X1 + 2; bx += 6) {
+    g.box(bx, FLOOR2 + 3, ST_Z_START + 6, bx + 1, FLOOR2 + 13, ST_Z_START + 7, teakBeam, 'timber');
+  }
 
   // =========================================================================
   // 5. STEEP SLATE-GREY PITCHED ROOF, VENTILATED CUPOLA & GABLE HOIST BEAM
   // =========================================================================
-  const roofHalfZ = Math.floor((WH_Z1 - WH_Z0) / 2) + 4; // 40
+  const roofHalfZ = Math.floor((WH_Z1 - WH_Z0) / 2) + 6; // 64
   for (let dz = 0; dz <= roofHalfZ; dz += 1) {
     const ry = EAVES + Math.floor(((roofHalfZ - dz) * (RIDGE - EAVES)) / roofHalfZ);
-    g.box(WH_X0 - 3, ry, MID_Z - dz, WH_X1 + 3, ry + 2, MID_Z - dz, slateRoof, 'ashlar');
-    g.box(WH_X0 - 3, ry, MID_Z + dz, WH_X1 + 3, ry + 2, MID_Z + dz, slateRoof, 'ashlar');
-    if (ry > EAVES + 1 && dz <= roofHalfZ - 4) {
-      g.box(WH_X0, EAVES + 1, MID_Z - dz, WH_X0 + 2, ry, MID_Z - dz, teakMid, 'timber');
-      g.box(WH_X0, EAVES + 1, MID_Z + dz, WH_X0 + 2, ry, MID_Z + dz, teakMid, 'timber');
-      g.box(WH_X1 - 2, EAVES + 1, MID_Z - dz, WH_X1, ry, MID_Z - dz, teakMid, 'timber');
-      g.box(WH_X1 - 2, EAVES + 1, MID_Z + dz, WH_X1, ry, MID_Z + dz, teakMid, 'timber');
+    const roofPaint = (dz % 5 === 0) ? slateTrim : slateCourse;
+    g.box(WH_X0 - 5, ry, MID_Z - dz, WH_X1 + 5, ry + 3, MID_Z - dz, roofPaint, 'tile');
+    g.box(WH_X0 - 5, ry, MID_Z + dz, WH_X1 + 5, ry + 3, MID_Z + dz, roofPaint, 'tile');
+    // Dark-teak gable bargeboards framing West and East roof edges
+    g.box(WH_X0 - 6, ry - 1, MID_Z - dz, WH_X0 - 5, ry + 2, MID_Z - dz, teakBeam, 'timber');
+    g.box(WH_X0 - 6, ry - 1, MID_Z + dz, WH_X0 - 5, ry + 2, MID_Z + dz, teakBeam, 'timber');
+    g.box(WH_X1 + 5, ry - 1, MID_Z - dz, WH_X1 + 6, ry + 2, MID_Z - dz, teakBeam, 'timber');
+    g.box(WH_X1 + 5, ry - 1, MID_Z + dz, WH_X1 + 6, ry + 2, MID_Z + dz, teakBeam, 'timber');
+
+    if (ry > EAVES + 1 && dz <= roofHalfZ - 6) {
+      g.box(WH_X0, EAVES + 1, MID_Z - dz, WH_X0 + 4, ry, MID_Z - dz, teakWall, 'timber');
+      g.box(WH_X0, EAVES + 1, MID_Z + dz, WH_X0 + 4, ry, MID_Z + dz, teakWall, 'timber');
+      g.box(WH_X1 - 4, EAVES + 1, MID_Z - dz, WH_X1, ry, MID_Z - dz, teakWall, 'timber');
+      g.box(WH_X1 - 4, EAVES + 1, MID_Z + dz, WH_X1, ry, MID_Z + dz, teakWall, 'timber');
     }
   }
-  g.box(WH_X0 - 4, RIDGE + 1, MID_Z - 1, WH_X1 + 4, RIDGE + 3, MID_Z + 1, slateDark, 'ashlar');
+  // Heavy stepped slate ridge cap
+  g.box(WH_X0 - 6, RIDGE + 2, MID_Z - 2, WH_X1 + 6, RIDGE + 5, MID_Z + 2, slateTrim, 'tile');
+  g.box(WH_X0 - 6, RIDGE + 5, MID_Z - 1, WH_X1 + 6, RIDGE + 6, MID_Z + 1, darkGranite, 'ashlar');
 
-  // Ventilated Maritime Ridge Cupola (MID, MID_Z, y = RIDGE - 2 .. 104)
-  g.box(MID - 5, RIDGE - 2, MID_Z - 5, MID + 5, RIDGE + 3, MID_Z + 5, teakDark, 'timber');
-  g.box(MID - 3, RIDGE + 4, MID_Z - 3, MID + 3, RIDGE + 7, MID_Z + 3, harborGlow, 'emissive');
-  for (const [cx, cz] of [[MID - 4, MID_Z - 4], [MID + 4, MID_Z - 4], [MID - 4, MID_Z + 4], [MID + 4, MID_Z + 4]]) {
-    g.box(cx, RIDGE + 4, cz, cx, RIDGE + 8, cz, teakDark, 'timber');
+  // Ventilated Maritime Ridge Cupola (MID, MID_Z, y = RIDGE - 3 .. 166)
+  g.box(MID - 8, RIDGE - 3, MID_Z - 8, MID + 8, RIDGE + 5, MID_Z + 8, teakBeam, 'timber');
+  g.box(MID - 5, RIDGE + 6, MID_Z - 5, MID + 5, RIDGE + 12, MID_Z + 5, harborGlow, 'emissive');
+  for (const [cx, cz] of [[MID - 7, MID_Z - 7], [MID + 6, MID_Z - 7], [MID - 7, MID_Z + 6], [MID + 6, MID_Z + 6]]) {
+    g.box(cx, RIDGE + 6, cz, cx + 1, RIDGE + 14, cz + 1, teakBeam, 'timber');
   }
-  g.box(MID - 5, RIDGE + 8, MID_Z - 5, MID + 5, RIDGE + 10, MID_Z + 5, slateDark, 'ashlar');
-  g.box(MID, RIDGE + 10, MID_Z, MID, VANE_TOP, MID_Z, iron, 'metal');
+  // Louvered cupola cornice & stepped slate pyramid cap
+  g.box(MID - 9, RIDGE + 13, MID_Z - 9, MID + 9, RIDGE + 16, MID_Z + 9, slateTrim, 'tile');
+  g.box(MID - 6, RIDGE + 16, MID_Z - 6, MID + 6, RIDGE + 18, MID_Z + 6, slateCourse, 'tile');
+  g.box(MID - 3, RIDGE + 18, MID_Z - 3, MID + 3, RIDGE + 19, MID_Z + 3, slateTrim, 'tile');
+  g.box(MID, RIDGE + 19, MID_Z, MID, VANE_TOP, MID_Z, forgedIron, 'metal');
+  g.box(MID - 1, RIDGE + 20, MID_Z - 1, MID + 1, RIDGE + 21, MID_Z + 1, harborBrass, 'metal');
 
   // Projecting South Gable Cargo Hoist Beam (solidly anchored into South 2F wall)
-  g.box(MID - 2, EAVES + 2, WH_Z1 - 4, MID + 2, EAVES + 5, WH_Z1 + 11, teakDark, 'timber');
-  g.box(MID - 1, EAVES - 2, WH_Z1, MID + 1, EAVES + 1, WH_Z1 + 4, teakDark, 'timber');
+  g.box(MID - 3, EAVES + 3, WH_Z1 - 6, MID + 3, EAVES + 8, WH_Z1 + 18, teakBeam, 'timber');
+  g.box(MID - 3, EAVES + 4, WH_Z1 + 18, MID + 3, EAVES + 7, WH_Z1 + 18, teakEnd, 'endgrain');
+  g.box(MID - 4, EAVES + 3, WH_Z1 + 12, MID + 4, EAVES + 8, WH_Z1 + 14, forgedIron, 'metal');
+  // Diagonal knee brace supporting hoist beam
+  g.box(MID - 2, EAVES - 4, WH_Z1, MID + 2, EAVES + 2, WH_Z1 + 6, teakBeam, 'timber');
+  g.box(MID - 2, EAVES - 1, WH_Z1 + 6, MID + 2, EAVES + 3, WH_Z1 + 10, teakBeam, 'timber');
 
   // =========================================================================
   // 6. 1F SALT-CURING BARRELS & TALLY DESK + 2F DRIED-FISH LOFT & CRATES
   // =========================================================================
   // 1F Harbor Clerk Tally Counter & Warm Desk Lantern
-  g.box(40, 1, 30, 56, 8, 40, teakMid, 'timber');
-  g.box(39, 9, 29, 57, 9, 41, teakDark, 'timber');
-  g.box(47, 10, 34, 49, 13, 36, harborGlow, 'emissive');
+  g.box(64, 1, 48, 90, 13, 64, teakWall, 'timber');
+  g.box(62, 14, 46, 92, 15, 66, teakBeam, 'timber');
+  g.box(75, 16, 54, 79, 21, 58, harborGlow, 'emissive');
+  g.box(75, 16, 54, 79, 16, 58, harborBrass, 'metal');
+  g.box(75, 21, 54, 79, 22, 58, forgedIron, 'metal');
 
   // 1F East Salt-Curing Fish Casks & Wicker Baskets
-  for (const [bx, bz] of [[96, 32], [104, 32], [112, 32], [96, 44], [104, 44], [112, 44], [104, 68], [112, 68]]) {
-    g.box(bx, 1, bz, bx + 5, 9, bz + 5, caskWood, 'timber');
-    g.box(bx, 4, bz, bx + 5, 4, bz + 5, iron, 'metal');
+  for (const [bx, bz] of [
+    [154, 51], [166, 51], [178, 51],
+    [154, 70], [166, 70], [178, 70],
+    [166, 108], [178, 108],
+  ]) {
+    g.box(bx, 1, bz, bx + 8, 14, bz + 8, caskTimber, 'timber');
+    g.box(bx + 1, 14, bz + 1, bx + 7, 14, bz + 7, caskLid, 'endgrain');
+    g.box(bx, 5, bz, bx + 8, 6, bz + 8, forgedIron, 'metal');
+    g.box(bx, 11, bz, bx + 8, 12, bz + 8, forgedIron, 'metal');
   }
-  g.box(96, 1, 68, 101, 6, 75, wicker, 'thatch');
+  g.box(154, 1, 108, 162, 10, 120, wickerWeave, 'thatch');
 
   // 2F Dried-Fish Curing Racks, Counting-Office Desk & Cargo Storage Crates
-  g.box(46, FLOOR2 + 1, 30, 80, FLOOR2 + 18, 32, teakDark, 'timber');
-  g.box(46, FLOOR2 + 1, 44, 80, FLOOR2 + 18, 46, teakDark, 'timber');
-  g.box(96, FLOOR2 + 1, 30, 118, FLOOR2 + 8, 42, teakPlank, 'timber');
-  g.box(106, FLOOR2 + 9, 35, 108, FLOOR2 + 12, 37, harborGlow, 'emissive');
+  g.box(74, FLOOR2 + 1, 48, 128, FLOOR2 + 28, 51, teakBeam, 'timber');
+  g.box(74, FLOOR2 + 1, 70, 128, FLOOR2 + 28, 73, teakBeam, 'timber');
+  g.box(154, FLOOR2 + 1, 48, 189, FLOOR2 + 13, 67, teakFloor, 'timber');
+  g.box(152, FLOOR2 + 13, 46, 191, FLOOR2 + 14, 69, teakBeam, 'timber');
+  g.box(169, FLOOR2 + 15, 56, 173, FLOOR2 + 20, 60, harborGlow, 'emissive');
+  g.box(169, FLOOR2 + 20, 56, 173, FLOOR2 + 21, 60, forgedIron, 'metal');
   // 2F Salted-Fish Cargo Storage Crates (bound to storage port)
-  g.box(92, FLOOR2 + 1, 62, 118, FLOOR2 + 10, 78, caskWood, 'timber');
-  g.box(92, FLOOR2 + 6, 62, 118, FLOOR2 + 7, 78, iron, 'metal');
+  g.box(147, FLOOR2 + 1, 99, 189, FLOOR2 + 16, 125, caskTimber, 'timber');
+  g.box(147, FLOOR2 + 9, 99, 189, FLOOR2 + 11, 125, forgedIron, 'metal');
 
   // =========================================================================
   // 7. TWO NAMED MOVABLE CHILD SUBMESHES (Solidly Anchored, Zero detached_cells)
   // =========================================================================
   // 7A. `gable_hoist_pulley`: Swinging Cargo Hoist Pulley & Suspended Fish Crate
-  g.box(MID - 1, EAVES - 2, WH_Z1 + 8, MID + 1, EAVES + 1, WH_Z1 + 10, iron, HOIST_PULLEY_KEY);
-  g.box(MID, EAVES - 9, WH_Z1 + 9, MID, EAVES - 3, WH_Z1 + 9, iron, HOIST_PULLEY_KEY);
-  g.box(MID - 3, EAVES - 14, WH_Z1 + 6, MID + 3, EAVES - 9, WH_Z1 + 12, wicker, HOIST_PULLEY_KEY);
+  g.box(MID - 2, EAVES - 3, WH_Z1 + 12, MID + 2, EAVES + 2, WH_Z1 + 16, forgedIron, HOIST_PULLEY_KEY);
+  g.box(MID - 1, EAVES - 2, WH_Z1 + 13, MID + 1, EAVES + 1, WH_Z1 + 15, harborBrass, HOIST_PULLEY_KEY);
+  g.box(MID, EAVES - 14, WH_Z1 + 14, MID, EAVES - 4, WH_Z1 + 14, forgedIron, HOIST_PULLEY_KEY);
+  g.box(MID - 5, EAVES - 22, WH_Z1 + 9, MID + 5, EAVES - 14, WH_Z1 + 19, wickerWeave, HOIST_PULLEY_KEY);
+  g.box(MID - 5, EAVES - 19, WH_Z1 + 9, MID + 5, EAVES - 18, WH_Z1 + 19, forgedIron, HOIST_PULLEY_KEY);
 
   // 7B. `harbor_cupola_vane`: Rotating Maritime Weathervane on Ridge Cupola
-  g.box(MID - 7, VANE_TOP - 2, MID_Z, MID + 7, VANE_TOP - 1, MID_Z, iron, CUPOLA_VANE_KEY);
-  g.box(MID + 4, VANE_TOP, MID_Z, MID + 7, VANE_TOP + 1, MID_Z, brass, CUPOLA_VANE_KEY);
+  g.box(MID - 11, VANE_TOP - 3, MID_Z, MID + 11, VANE_TOP - 1, MID_Z, forgedIron, CUPOLA_VANE_KEY);
+  g.box(MID + 6, VANE_TOP, MID_Z, MID + 11, VANE_TOP + 2, MID_Z, harborBrass, CUPOLA_VANE_KEY);
+  g.box(MID - 11, VANE_TOP - 2, MID_Z, MID - 8, VANE_TOP + 1, MID_Z, harborBrass, CUPOLA_VANE_KEY);
 
   // =========================================================================
   // 8. COASTAL SHUTTERED WARM-AMBER WINDOWS (`glassPanes` outside portals)
@@ -537,8 +750,21 @@ export function build(id = entryId, ctx = {}) {
   const warmHarborGlass = 0xe6c98e;
 
   function carveWindowZ(wx0, wx1, wy0, wy1, wzWall, faceSign) {
-    g.box(wx0 - 1, wy0 - 1, wzWall - 1, wx1 + 1, wy1 + 1, wzWall + 1, teakDark, 'timber');
-    g.clearBox(wx0, wy0, wzWall - 2, wx1, wy1, wzWall + 2);
+    const outZ = wzWall + faceSign * 2;
+    // Molded teak surround & projecting stone/teak sill
+    g.box(wx0 - 2, wy0 - 2, wzWall - 2, wx1 + 2, wy1 + 2, wzWall + 2, teakBeam, 'timber');
+    g.box(wx0 - 3, wy0 - 3, Math.min(wzWall, outZ), wx1 + 3, wy0 - 2, Math.max(wzWall, outZ) + (faceSign > 0 ? 1 : 0), quoinStone, 'ashlar');
+    // Flanking coastal shutters
+    g.box(wx0 - 5, wy0 - 1, outZ, wx0 - 2, wy1 + 1, outZ, teakWall, 'timber');
+    g.box(wx1 + 2, wy0 - 1, outZ, wx1 + 5, wy1 + 1, outZ, teakWall, 'timber');
+    // Clean recessed window opening
+    g.clearBox(wx0, wy0, wzWall - 3, wx1, wy1, wzWall + 3);
+    // Fine teak mullions
+    const mx = Math.floor((wx0 + wx1) * 0.5);
+    const my = Math.floor((wy0 + wy1) * 0.5);
+    g.box(mx, wy0, wzWall, mx, wy1, wzWall, teakBeam, 'timber');
+    g.box(wx0, my, wzWall, wx1, my, wzWall, teakBeam, 'timber');
+
     const cx = (wx0 + wx1) * 0.5;
     const cy = (wy0 + wy1) * 0.5;
     glassPanes.push(Object.freeze({
@@ -551,8 +777,17 @@ export function build(id = entryId, ctx = {}) {
   }
 
   function carveWindowX(wxWall, wz0, wz1, wy0, wy1, faceSign) {
-    g.box(wxWall - 1, wy0 - 1, wz0 - 1, wxWall + 1, wy1 + 1, wz1 + 1, teakDark, 'timber');
-    g.clearBox(wxWall - 2, wy0, wz0, wxWall + 2, wy1, wz1);
+    const outX = wxWall + faceSign * 2;
+    g.box(wxWall - 2, wy0 - 2, wz0 - 2, wxWall + 2, wy1 + 2, wz1 + 2, teakBeam, 'timber');
+    g.box(Math.min(wxWall, outX), wy0 - 3, wz0 - 3, Math.max(wxWall, outX), wy0 - 2, wz1 + 3, quoinStone, 'ashlar');
+    g.box(outX, wy0 - 1, wz0 - 5, outX, wy1 + 1, wz0 - 2, teakWall, 'timber');
+    g.box(outX, wy0 - 1, wz1 + 2, outX, wy1 + 1, wz1 + 5, teakWall, 'timber');
+    g.clearBox(wxWall - 3, wy0, wz0, wxWall + 3, wy1, wz1);
+    const mz = Math.floor((wz0 + wz1) * 0.5);
+    const my = Math.floor((wy0 + wy1) * 0.5);
+    g.box(wxWall, wy0, mz, wxWall, wy1, mz, teakBeam, 'timber');
+    g.box(wxWall, my, wz0, wxWall, my, wz1, teakBeam, 'timber');
+
     const cz = (wz0 + wz1) * 0.5;
     const cy = (wy0 + wy1) * 0.5;
     glassPanes.push(Object.freeze({
@@ -564,39 +799,39 @@ export function build(id = entryId, ctx = {}) {
     }));
   }
 
-  // 1F South flanking windows (clear of wide cart loading portal 59..85)
-  carveWindowZ(30, 42, 12, 22, WH_Z1 - 1, 1);
-  carveWindowZ(102, 114, 12, 22, WH_Z1 - 1, 1);
+  // 1F South flanking windows (clear of wide cart loading portal 94..136)
+  carveWindowZ(48, 67, 19, 35, WH_Z1 - 2, 1);
+  carveWindowZ(163, 182, 19, 35, WH_Z1 - 2, 1);
   // 2F South & North loft windows
-  carveWindowZ(30, 42, FLOOR2 + 10, FLOOR2 + 20, WH_Z1 - 1, 1);
-  carveWindowZ(102, 114, FLOOR2 + 10, FLOOR2 + 20, WH_Z1 - 1, 1);
-  carveWindowZ(36, 48, FLOOR2 + 10, FLOOR2 + 20, WH_Z0 + 1, -1);
-  carveWindowZ(96, 108, FLOOR2 + 10, FLOOR2 + 20, WH_Z0 + 1, -1);
+  carveWindowZ(48, 67, FLOOR2 + 16, FLOOR2 + 32, WH_Z1 - 2, 1);
+  carveWindowZ(163, 182, FLOOR2 + 16, FLOOR2 + 32, WH_Z1 - 2, 1);
+  carveWindowZ(58, 77, FLOOR2 + 16, FLOOR2 + 32, WH_Z0 + 2, -1);
+  carveWindowZ(153, 172, FLOOR2 + 16, FLOOR2 + 32, WH_Z0 + 2, -1);
   // 2F West & East gable windows
-  carveWindowX(WH_X0 + 1, 50, 64, FLOOR2 + 10, FLOOR2 + 20, -1);
-  carveWindowX(WH_X1 - 1, 50, 64, FLOOR2 + 10, FLOOR2 + 20, 1);
+  carveWindowX(WH_X0 + 2, 80, 102, FLOOR2 + 16, FLOOR2 + 32, -1);
+  carveWindowX(WH_X1 - 2, 80, 102, FLOOR2 + 16, FLOOR2 + 32, 1);
 
   // =========================================================================
   // 9. BRACKETED MARITIME SAILCLOTH AWNINGS & BANNERS (`clothParts`, pin: 'top')
   // =========================================================================
-  // South 2F solid piers at x = 52 & x = 92 (clear of windows 30..42, 102..114 & hoist beam MID)
-  for (const bx of [52, 92]) {
-    g.box(bx - 3, FLOOR2 + 24, WH_Z1 + 3, bx + 3, FLOOR2 + 25, WH_Z1 + 3, iron, 'metal');
-    g.box(bx - 2, FLOOR2 + 24, WH_Z1, bx - 2, FLOOR2 + 25, WH_Z1 + 3, iron, 'metal');
-    g.box(bx + 2, FLOOR2 + 24, WH_Z1, bx + 2, FLOOR2 + 25, WH_Z1 + 3, iron, 'metal');
+  // South 2F solid piers at x = 83 & x = 147 (clear of windows & hoist beam)
+  for (const bx of [83, 147]) {
+    g.box(bx - 5, FLOOR2 + 38, WH_Z1 + 5, bx + 5, FLOOR2 + 40, WH_Z1 + 5, forgedIron, 'metal');
+    g.box(bx - 3, FLOOR2 + 38, WH_Z1, bx - 2, FLOOR2 + 40, WH_Z1 + 5, forgedIron, 'metal');
+    g.box(bx + 2, FLOOR2 + 38, WH_Z1, bx + 3, FLOOR2 + 40, WH_Z1 + 5, forgedIron, 'metal');
   }
-  // West & East 2F solid piers South of side windows (z = 78)
-  g.box(WH_X0 - 3, FLOOR2 + 24, 74, WH_X0 - 3, FLOOR2 + 25, 82, iron, 'metal');
-  g.box(WH_X0 - 3, FLOOR2 + 24, 75, WH_X0, FLOOR2 + 25, 75, iron, 'metal');
-  g.box(WH_X0 - 3, FLOOR2 + 24, 81, WH_X0, FLOOR2 + 25, 81, iron, 'metal');
+  // West & East 2F solid piers South of side windows (z = 125)
+  g.box(WH_X0 - 5, FLOOR2 + 38, 118, WH_X0 - 5, FLOOR2 + 40, 132, forgedIron, 'metal');
+  g.box(WH_X0 - 5, FLOOR2 + 38, 120, WH_X0, FLOOR2 + 40, 121, forgedIron, 'metal');
+  g.box(WH_X0 - 5, FLOOR2 + 38, 129, WH_X0, FLOOR2 + 40, 130, forgedIron, 'metal');
 
-  g.box(WH_X1 + 3, FLOOR2 + 24, 74, WH_X1 + 3, FLOOR2 + 25, 82, iron, 'metal');
-  g.box(WH_X1, FLOOR2 + 24, 75, WH_X1 + 3, FLOOR2 + 25, 75, iron, 'metal');
-  g.box(WH_X1, FLOOR2 + 24, 81, WH_X1 + 3, FLOOR2 + 25, 81, iron, 'metal');
+  g.box(WH_X1 + 5, FLOOR2 + 38, 118, WH_X1 + 5, FLOOR2 + 40, 132, forgedIron, 'metal');
+  g.box(WH_X1, FLOOR2 + 38, 120, WH_X1 + 5, FLOOR2 + 40, 121, forgedIron, 'metal');
+  g.box(WH_X1, FLOOR2 + 38, 129, WH_X1 + 5, FLOOR2 + 40, 130, forgedIron, 'metal');
 
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toLocalX(52), toLocalY(FLOOR2 + 24), toLocalZ(WH_Z1 + 3)]),
+      position: Object.freeze([toLocalX(83), toLocalY(FLOOR2 + 38), toLocalZ(WH_Z1 + 5)]),
       size: Object.freeze([0.75, 1.90]),
       rotation: Object.freeze([0, 0, 0]),
       tint: P.sailBlue,
@@ -605,7 +840,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.2,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(92), toLocalY(FLOOR2 + 24), toLocalZ(WH_Z1 + 3)]),
+      position: Object.freeze([toLocalX(147), toLocalY(FLOOR2 + 38), toLocalZ(WH_Z1 + 5)]),
       size: Object.freeze([0.75, 1.90]),
       rotation: Object.freeze([0, 0, 0]),
       tint: P.sailWhite,
@@ -614,7 +849,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 1.1,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(WH_X0 - 3), toLocalY(FLOOR2 + 24), toLocalZ(78)]),
+      position: Object.freeze([toLocalX(WH_X0 - 5), toLocalY(FLOOR2 + 38), toLocalZ(125)]),
       size: Object.freeze([0.75, 1.90]),
       rotation: Object.freeze([0, -(Math.PI * 0.5).toFixed(5), 0]),
       tint: P.sailBlue,
@@ -623,7 +858,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 2.0,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(WH_X1 + 3), toLocalY(FLOOR2 + 24), toLocalZ(78)]),
+      position: Object.freeze([toLocalX(WH_X1 + 5), toLocalY(FLOOR2 + 38), toLocalZ(125)]),
       size: Object.freeze([0.75, 1.90]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
       tint: P.sailWhite,
@@ -633,9 +868,9 @@ export function build(id = entryId, ctx = {}) {
     }),
   ]);
 
-  ctx.inspectGrid?.(g, 'root');
-  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
-  const handle = finish(id, g, effectiveCtx, {
+  buildCtx.inspectGrid?.(g, 'root');
+  const effectiveCtx = { ...buildCtx, lodLevel: buildCtx.lodLevel ?? buildCtx.lod ?? 0 };
+  const handle = finish(assetId, g, effectiveCtx, {
     roughness: 0.86,
     metalness: 0.16,
     groundOffsetY: 0,

@@ -1,0 +1,218 @@
+{
+  "standard": "unified_variant_b_0.0625m",
+  "totalTarget": 95,
+  "waves": {
+    "U1F01": {
+      "ok": true,
+      "ids": [
+        "c10_run_half_collapsed_cloister",
+        "c10_run_moss_roof_prayer_pavilion",
+        "c10_run_sunken_stairwell_mouth",
+        "c10_frm_tool_thatch_shed",
+        "c10_rdw_fork_twinpost_wood_arch"
+      ],
+      "passedCount": 5
+    },
+    "U1F02": {
+      "ok": true,
+      "ids": [
+        "c10_rdw_ironchain_slab_bridge",
+        "c10_rdw_masonry_elevated_aqueduct",
+        "c10_rdw_twinpier_covered_bridge",
+        "c11_mch_fruitwood_cured_smokehouse",
+        "c11_trp_icecavern_stove_felt_tent"
+      ],
+      "passedCount": 5
+    },
+    "U1F03": {
+      "ok": true,
+      "ids": [
+        "c1_civic_brocade_silk_couture_atelier",
+        "c1_civic_royal_coaching_exchange_stables",
+        "c5_civ_griffin_basin_fountain_plaza_pavilion",
+        "c1_rural_mistfen_reed_herb_drying_yard",
+        "c5_rur_carpenter_sawhorse_joinery"
+      ],
+      "passedCount": 5
+    },
+    "U1F04": {
+      "ok": true,
+      "ids": [
+        "c5_rur_lakeside_angler_net_boathouse",
+        "c5_rur_waterwheel_grain_mill",
+        "c1_lab_aquifer_crystal_survey_shelter",
+        "c1_lab_enclave_shadow_caravan_delver_camp",
+        "c1_lab_monster_chef_ironpot_safehouse"
+      ],
+      "passedCount": 5
+    },
+    "U1F05": {
+      "ok": true,
+      "ids": [
+        "c1_prem_bridgehead_stone_general_shop",
+        "c1_prem_greyharbor_teak_fish_warehouse",
+        "c1_prem_royal_road_coaching_inn_yard",
+        "c5_prem_emerald_retort_alchemy_apothecarion",
+        "c1_settle_landmark_deepwater_timber_jetty"
+      ],
+      "passedCount": 5
+    },
+    "U1F07": {
+      "ok": true,
+      "ids": [
+        "c3_eb_bld_heartwood_moonwell_pavilion",
+        "c3_ms_bld_abbey_meadery_cloister",
+        "c3_mf_bld_indigo_dyeworks_drying_pavilion",
+        "c3_pi_bld_obsidian_coral_navigator_shrine",
+        "c3_sk_bld_falconer_relay_horse_station"
+      ],
+      "passedCount": 5
+    },
+    "U1F06": {
+      "ok": true,
+      "ids": [
+        "c1_settle_landmark_stepped_plaza_fountain_obelisk",
+        "c1_settle_planner_coastal_harbor_port",
+        "c1_settle_planner_mountain_bastion_citadel",
+        "c3_as_bld_starfall_vellum_cloister_library",
+        "c3_ca_bld_geothermal_malt_brewhouse"
+      ],
+      "passedCount": 5
+    },
+    "U1F08": {
+      "ok": true,
+      "ids": [
+        "c4_as_lab_starfall_resonator_vault",
+        "c4_gh_bld_maritime_prize_auction_rotunda",
+        "c4_ms_bld_royal_jousting_grandstand_pavilion",
+        "c6_guild_adventurer_mess_hall",
+        "c6_guild_beast_tamer_paddock"
+      ],
+      "passedCount": 5
+    },
+    "U1F09": {
+      "ok": true,
+      "ids": [
+        "c6_guild_bounty_board_hall",
+        "c6_guild_herb_kiln_drying_house",
+        "c6_guild_homestead_timber_granary",
+        "c6_guild_mana_crystal_watchtower",
+        "c6_guild_tannery_drying_shed"
+      ],
+      "passedCount": 5
+    },
+    "U1F10": {
+      "ok": true,
+      "ids": [
+        "c6_homeland_demon_crystal_sundry_stall",
+        "c6_homeland_dwarf_copperfurnace_smithy",
+        "c6_homeland_elf_root_teapost",
+        "c6_homeland_harbor_shipwood_cot",
+        "c6_homeland_human_birch_farmhouse"
+      ],
+      "passedCount": 5
+    },
+    "U1F11": {
+      "ok": true,
+      "ids": [
+        "c6_homeland_orc_hide_yurt_lodge",
+        "c6_lab_boss_bronze_gate",
+        "c6_lab_relief_vault_corridor",
+        "c7_dw_camp_cliff_lee_shelter",
+        "c7_dw_camp_outpost_pavilion"
+      ],
+      "passedCount": 5
+    },
+    "U1F12": {
+      "ok": true,
+      "ids": [
+        "c7_homeb_drow_fungal_stonehouse",
+        "c7_homeb_drow_glowcap_waypavilion",
+        "c7_homeb_duergar_rail_ore_depot",
+        "c7_homeb_giantkin_mossstone_sheepfold",
+        "c7_homeb_halfling_creek_grist_cot"
+      ],
+      "passedCount": 5
+    },
+    "U1F13": {
+      "ok": true,
+      "ids": [
+        "c7_homeb_halfling_turf_archdoor_cot",
+        "c7_homeb_tiefling_darkiron_spire_house",
+        "c7_town_civic_well_pavilion",
+        "c7_town_defense_palisade_t1",
+        "c7_town_granary_t1"
+      ],
+      "passedCount": 5
+    },
+    "U1F14": {
+      "ok": true,
+      "ids": [
+        "c7_town_guild_t1",
+        "c7_town_guild_t3",
+        "c7_town_lord_manor_t3",
+        "c7_town_lumber_t1",
+        "c7_town_market_arcade_t3"
+      ],
+      "passedCount": 5
+    },
+    "U1F15": {
+      "ok": true,
+      "ids": [
+        "c7_town_quarry_t2",
+        "c7_town_tavern_t1",
+        "c8_dwb_mech_hydro_floodgate_arch",
+        "c8_shop_brocade_tailor_atelier",
+        "c8_shop_hundred_herb_apothecary"
+      ],
+      "passedCount": 5
+    },
+    "U1F16": {
+      "ok": true,
+      "ids": [
+        "c8_shop_tiered_archive_bookhall",
+        "c8_str_fishmarket_boardwalk",
+        "c8_str_locust_shade_court",
+        "c8_str_open_timber_stage",
+        "c8_str_spice_driedfruit_arcade"
+      ],
+      "passedCount": 5
+    },
+    "U1F17": {
+      "ok": true,
+      "ids": [
+        "c8_fest_spring_bunting_gate",
+        "c9_dws_enc_darkriver_skiff_wharfhouse",
+        "c9_dws_enc_lost_miner_stonehut",
+        "c9_dws_enc_subterranean_moss_conservatory",
+        "c9_dws_str_biolume_moss_stair"
+      ],
+      "passedCount": 5
+    },
+    "U1F18": {
+      "ok": true,
+      "ids": [
+        "c9_dws_str_darkriver_siphon_sluice",
+        "c9_dws_str_fissure_glimmer_door",
+        "c9_dws_str_precursor_wayfinder_stele",
+        "c9_dws_str_star_refraction_plinth",
+        "c9_cap_iv_brass_gear_clocktower"
+      ],
+      "passedCount": 5
+    },
+    "U1F19": {
+      "ok": true,
+      "ids": [
+        "c9_cap_wb_canopy_lantern_bridge",
+        "c9_fpt_bronze_tide_clock_arch",
+        "c9_fpt_open_flame_kitchen_stage",
+        "c9_blp_highland_hearth_manor",
+        "c9_blp_steppe_felt_trade_camp"
+      ],
+      "passedCount": 5
+    }
+  },
+  "completedWaves": 19,
+  "completedItems": 95,
+  "remainingWaves": 0
+}

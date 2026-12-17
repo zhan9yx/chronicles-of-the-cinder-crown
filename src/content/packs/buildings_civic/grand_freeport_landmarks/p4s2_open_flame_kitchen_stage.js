@@ -1,9 +1,9 @@
 /**
  * @file src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_open_flame_kitchen_stage.js
- * Phase 4 (Wave P4B08 Seat neon02) Building Upgrade:
+ * Wave U1F19 (Slot 3) Variant B In-Place Mastercraft Upgrade (0.0625m):
  * `c9_fpt_open_flame_kitchen_stage` (露天烈火厨台 / Open-Flame Culinary Show Kitchen).
  *
- * Freeport Harbor Night-Market Open-Flame Culinary Show Pavilion (`VS = 0.08m`, grounded at `minY = 0`):
+ * Freeport Harbor Night-Market Open-Flame Culinary Show Pavilion (`VS = 0.0625m`, grounded at `minY = 0`):
  * - Grounded harbor basalt & warm limestone plinth with semi-open 3-bay shipwood culinary arcade (+Z),
  *   flanking diner wood tasting bar counters & stools, and SW dry-carved granite live-seafood holding
  *   tank (`waterLayout` v2: `live_seafood_holding_tank` + `seafood_tank_aerator_pour`).
@@ -13,71 +13,72 @@
  * - Watertight ventilated double-eave sea-slate shingle hipped roof with glowing ridge smoke monitor
  *   (`emissive_glow`), 14 recessed windbreak & clerestory windows (`glassPanes`), 6 crimson-and-saffron
  *   night-market banners (`clothParts`), and warm hanging arcade lanterns (`emissive_glow`).
+ * - 6.25cm architectural relief via `wallFrame`, `steppedPier`, and `archRing` on all 4 facades.
  * - 3 real separable kinetic submeshes (zero double offset): `rotisserie_spit_wheel` (`mode: 'rotate'`),
  *   `pantry_delivery_gate_leaf` (`mode: 'actuator'`, `travel: 'rotate'`), and `kitchen_lantern_sign` (`oscillate`).
- * - Full top-level static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`,
- *   `furnishingMeta`, `kineticParts`, `atomicSpec`, `waterLayout`, `build`).
  */
 
 import { Vector3, Quaternion, Euler } from 'three';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_fpt_open_flame_kitchen_stage';
 
-const VS = 0.08;
-const GRID_W = 152;
-const GRID_H = 136;
-const GRID_D = 128;
+const VS = 0.0625;
+const GRID_W = 196;
+const GRID_H = 174;
+const GRID_D = 164;
 
-// Grounded occupied footprint envelope: X = 4..147 (11.52m), Z = 4..123 (9.60m)
-const ENV_X0 = 4;
-const ENV_X1 = 147;
-const ENV_Z0 = 4;
-const ENV_Z1 = 123;
+// Grounded occupied footprint envelope at 0.0625m (S = 1.28):
+// X = 6..189 (184v = 11.50m), Z = 6..159 (154v = 9.625m), Y = 0..162 (163v = 10.1875m)
+const ENV_X0 = 6;
+const ENV_X1 = 189;
+const ENV_Z0 = 6;
+const ENV_Z1 = 159;
 
-const OCC_MID_X = (ENV_X0 + ENV_X1 + 1) * 0.5; // 76.0
-const OCC_MID_Z = (ENV_Z0 + ENV_Z1 + 1) * 0.5; // 64.0
+const OCC_MID_X = (ENV_X0 + ENV_X1 + 1) * 0.5; // 98.0
+const OCC_MID_Z = (ENV_Z0 + ENV_Z1 + 1) * 0.5; // 83.0
 
 const GRADE = 0;
-const FLOOR1 = 5;         // 0.40m culinary stage & diner terrace floor
-const EAVES = 64;         // 5.12m double-eave arcade plate
-const ROOF_TOP = 94;      // 7.52m main hipped roof ridge
-const MONITOR_TOP = 114;  // 9.12m vented smoke monitor crest
-const CHIMNEY_TOP = 126;  // 10.08m twin brick-oven chimney crowns
+const FLOOR1 = 6;         // 0.375m culinary stage & diner terrace floor
+const EAVES = 82;         // 5.125m double-eave arcade plate
+const ROOF_TOP = 120;     // 7.50m main hipped roof ridge
+const MONITOR_TOP = 146;  // 9.125m vented smoke monitor crest
+const CHIMNEY_TOP = 162;  // 10.125m twin brick-oven chimney crowns
 
 // Main Culinary Arcade Footprint
-const HALL_X0 = 14;
-const HALL_X1 = 137;
-const HALL_Z0 = 18;
-const HALL_Z1 = 98;
-const MID_X = 76;
+const HALL_X0 = 18;
+const HALL_X1 = 177;
+const HALL_Z0 = 24;
+const HALL_Z1 = 126;
+const MID_X = 98;
 
 // SW Dry-Carved Granite Live-Seafood Holding Tank (`waterLayout` v2)
 const TANK = Object.freeze({
-  x0: 16,
-  x1: 36,
-  z0: 103,
-  z1: 117,
-  bottomVox: 7,
-  rimVox: 13,
+  x0: 21,
+  x1: 47,
+  z0: 133,
+  z1: 151,
+  bottomVox: 9,
+  rimVox: 17,
 });
 
 // Kinetic submesh anchor coordinates (voxel space)
 const SPIT_NODE = 'rotisserie_spit_wheel';
 const SPIT_GX = MID_X;
-const SPIT_GY = FLOOR1 + 13; // 18 -> centered at y = 21 above griddle hearth
-const SPIT_GZ = 62;
+const SPIT_GY = FLOOR1 + 17; // 23 -> centered at y = 27 above griddle hearth
+const SPIT_GZ = 80;
 
 const GATE_NODE = 'pantry_delivery_gate_leaf';
-const GATE_GX = 83;
-const GATE_GY = FLOOR1 + 1; // 6 -> 0.48m
-const GATE_GZ = HALL_Z0 - 1; // 17
+const GATE_GX = 107;
+const GATE_GY = FLOOR1 + 1; // 7 -> 0.4375m
+const GATE_GZ = HALL_Z0 - 1; // 23
 
 const SIGN_NODE = 'kitchen_lantern_sign';
-const SIGN_GX = 138;
-const SIGN_GY = 38; // top of 12v sign meets iron bracket at y = 50
-const SIGN_GZ = HALL_Z1 + 4; // 102
+const SIGN_GX = 178;
+const SIGN_GY = 49; // top of 15v sign meets iron bracket at y = 64
+const SIGN_GZ = HALL_Z1 + 5; // 131
 
 const round4 = (n) => +n.toFixed(4);
 const toLocalX = (gx) => round4((gx - OCC_MID_X) * VS);
@@ -108,6 +109,10 @@ const PAL = Object.freeze({
   hearthFlame: 0xff6a1a,
   hearthGlow: 0xffb83d,
   lanternWarm: 0xffcc66,
+  copperPatina: 0x4f7d6e,
+  terracottaJar: 0xc2653b,
+  herbGreen: 0x4e7c44,
+  seafoamTile: 0x5c8a84,
 });
 
 // =============================================================================
@@ -163,14 +168,14 @@ export const interiorMeta = Object.freeze({
       face: 'front',
       axis: 'z',
       clearWidthMeters: 3.04,
-      boundsVoxels: Object.freeze({ x0: 57, x1: 94, y0: FLOOR1 + 1, y1: FLOOR1 + 40, z0: HALL_Z1 - 3, z1: HALL_Z1 }),
+      boundsVoxels: Object.freeze({ x0: 74, x1: 121, y0: FLOOR1 + 1, y1: FLOOR1 + 51, z0: HALL_Z1 - 4, z1: HALL_Z1 }),
     }),
     Object.freeze({
       id: 'north_pantry_supply_door',
       face: 'rear',
       axis: 'z',
       clearWidthMeters: 1.60,
-      boundsVoxels: Object.freeze({ x0: 66, x1: 85, y0: FLOOR1 + 1, y1: FLOOR1 + 29, z0: HALL_Z0, z1: HALL_Z0 + 3 }),
+      boundsVoxels: Object.freeze({ x0: 85, x1: 109, y0: FLOOR1 + 1, y1: FLOOR1 + 37, z0: HALL_Z0, z1: HALL_Z0 + 4 }),
     }),
   ]),
   rooms: Object.freeze([
@@ -180,10 +185,10 @@ export const interiorMeta = Object.freeze({
       story: 1,
       floorY: toLocalY(FLOOR1),
       bounds: Object.freeze({
-        minX: toLocalX(HALL_X0 + 4),
-        maxX: toLocalX(HALL_X1 - 4),
-        minZ: toLocalZ(HALL_Z0 + 4),
-        maxZ: toLocalZ(HALL_Z1 - 4),
+        minX: toLocalX(HALL_X0 + 5),
+        maxX: toLocalX(HALL_X1 - 5),
+        minZ: toLocalZ(HALL_Z0 + 5),
+        maxZ: toLocalZ(HALL_Z1 - 5),
       }),
     }),
   ]),
@@ -196,7 +201,7 @@ export const kineticParts = Object.freeze([
     mode: 'rotate',
     axis: Object.freeze([1, 0, 0]),
     speed: 0.9,
-    pivot: Object.freeze([toLocalX(SPIT_GX), toLocalY(SPIT_GY + 3), toLocalZ(SPIT_GZ)]),
+    pivot: Object.freeze([toLocalX(SPIT_GX), toLocalY(SPIT_GY + 4), toLocalZ(SPIT_GZ)]),
   }),
   Object.freeze({
     node: GATE_NODE,
@@ -213,7 +218,7 @@ export const kineticParts = Object.freeze([
     axis: Object.freeze([0, 0, 1]),
     amplitude: 0.15,
     speed: 0.9,
-    pivot: Object.freeze([toLocalX(SIGN_GX), toLocalY(SIGN_GY + 11), toLocalZ(SIGN_GZ)]),
+    pivot: Object.freeze([toLocalX(SIGN_GX), toLocalY(SIGN_GY + 14), toLocalZ(SIGN_GZ)]),
   }),
 ]);
 
@@ -223,53 +228,53 @@ export const furnishingMeta = Object.freeze({
     Object.freeze({
       id: 'sock_south_culinary_stage_arch',
       label: '露天烈火厨台前敞轩入口',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X), y: toLocalY(FLOOR1), z: toLocalZ(HALL_Z1 + 14) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X), y: toLocalY(FLOOR1), z: toLocalZ(HALL_Z1 + 18) }) }),
       contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X), y: toLocalY(FLOOR1), z: toLocalZ(HALL_Z1) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X), y: toLocalY(FLOOR1), z: toLocalZ(HALL_Z1 - 12) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X), y: toLocalY(FLOOR1), z: toLocalZ(HALL_Z1 - 15) }) }),
     }),
     Object.freeze({
       id: 'sock_open_flame_griddle',
       label: '中央深海铁板明火展演灶',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X), y: toLocalY(FLOOR1), z: toLocalZ(78) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X), y: toLocalY(FLOOR1 + 11), z: toLocalZ(68) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X), y: toLocalY(FLOOR1), z: toLocalZ(80) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X), y: toLocalY(FLOOR1), z: toLocalZ(100) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X), y: toLocalY(FLOOR1 + 14), z: toLocalZ(88) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X), y: toLocalY(FLOOR1), z: toLocalZ(103) }) }),
     }),
     Object.freeze({
       id: 'sock_west_brick_seafood_oven',
       label: '红砖穹顶深海鱼烤窑',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(36), y: toLocalY(FLOOR1), z: toLocalZ(38) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(36), y: toLocalY(FLOOR1 + 10), z: toLocalZ(28) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(36), y: toLocalY(FLOOR1), z: toLocalZ(42) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(46), y: toLocalY(FLOOR1), z: toLocalZ(49) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(46), y: toLocalY(FLOOR1 + 13), z: toLocalZ(36) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(46), y: toLocalY(FLOOR1), z: toLocalZ(54) }) }),
     }),
     Object.freeze({
       id: 'sock_live_seafood_tank',
       label: '自由港活鲜海产暂养水槽',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(42), y: toLocalY(FLOOR1), z: toLocalZ(110) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(36), y: toLocalY(TANK.rimVox), z: toLocalZ(110) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(44), y: toLocalY(FLOOR1), z: toLocalZ(110) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(54), y: toLocalY(FLOOR1), z: toLocalZ(142) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(47), y: toLocalY(TANK.rimVox), z: toLocalZ(142) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(57), y: toLocalY(FLOOR1), z: toLocalZ(142) }) }),
     }),
     Object.freeze({
       id: 'sock_daily_catch_menu_board',
       label: '今日渔获与炙烤菜牌',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(52), y: toLocalY(FLOOR1), z: toLocalZ(HALL_Z1 + 12) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(52), y: toLocalY(FLOOR1 + 15), z: toLocalZ(HALL_Z1 + 2) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(52), y: toLocalY(FLOOR1), z: toLocalZ(HALL_Z1 + 14) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(67), y: toLocalY(FLOOR1), z: toLocalZ(HALL_Z1 + 15) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(67), y: toLocalY(FLOOR1 + 19), z: toLocalZ(HALL_Z1 + 3) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(67), y: toLocalY(FLOOR1), z: toLocalZ(HALL_Z1 + 18) }) }),
     }),
     Object.freeze({
       id: 'sock_pantry_gate_control',
       label: '后厨海产备料门栓柄',
       part: GATE_NODE,
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(GATE_GX + 4), y: toLocalY(FLOOR1), z: toLocalZ(GATE_GZ - 6) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(GATE_GX), y: toLocalY(FLOOR1 + 12), z: toLocalZ(GATE_GZ) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(GATE_GX + 6), y: toLocalY(FLOOR1), z: toLocalZ(GATE_GZ - 8) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(GATE_GX + 5), y: toLocalY(FLOOR1), z: toLocalZ(GATE_GZ - 8) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(GATE_GX), y: toLocalY(FLOOR1 + 15), z: toLocalZ(GATE_GZ) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(GATE_GX + 8), y: toLocalY(FLOOR1), z: toLocalZ(GATE_GZ - 10) }) }),
     }),
     Object.freeze({
       id: 'sock_rotisserie_spit_control',
       label: '烈火烤鱼转叉摇柄',
       part: SPIT_NODE,
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X + 18), y: toLocalY(FLOOR1), z: toLocalZ(62) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X + 14), y: toLocalY(SPIT_GY + 3), z: toLocalZ(SPIT_GZ) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X + 20), y: toLocalY(FLOOR1), z: toLocalZ(64) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X + 23), y: toLocalY(FLOOR1), z: toLocalZ(80) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X + 18), y: toLocalY(SPIT_GY + 4), z: toLocalZ(SPIT_GZ) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X + 26), y: toLocalY(FLOOR1), z: toLocalZ(82) }) }),
     }),
   ]),
 });
@@ -281,47 +286,47 @@ export const atomicSpec = Object.freeze({
       id: 'door_south_culinary_stage_arch',
       kind: 'door',
       socket: 'sock_south_culinary_stage_arch',
-      at: Object.freeze([toLocalX(MID_X), toLocalY(FLOOR1 + 18), toLocalZ(HALL_Z1)]),
+      at: Object.freeze([toLocalX(MID_X), toLocalY(FLOOR1 + 23), toLocalZ(HALL_Z1)]),
     }),
     Object.freeze({
       id: 'station_open_flame_griddle',
       kind: 'station',
       domain: 'cooking',
       socket: 'sock_open_flame_griddle',
-      at: Object.freeze([toLocalX(MID_X), toLocalY(FLOOR1 + 11), toLocalZ(62)]),
+      at: Object.freeze([toLocalX(MID_X), toLocalY(FLOOR1 + 14), toLocalZ(80)]),
     }),
     Object.freeze({
       id: 'station_west_brick_seafood_oven',
       kind: 'station',
       domain: 'cooking',
       socket: 'sock_west_brick_seafood_oven',
-      at: Object.freeze([toLocalX(36), toLocalY(FLOOR1 + 10), toLocalZ(26)]),
+      at: Object.freeze([toLocalX(46), toLocalY(FLOOR1 + 13), toLocalZ(34)]),
     }),
     Object.freeze({
       id: 'water_live_seafood_tank',
       kind: 'water',
       socket: 'sock_live_seafood_tank',
-      at: Object.freeze([toLocalX(26), toLocalY(TANK.rimVox - 1), toLocalZ(110)]),
+      at: Object.freeze([toLocalX(34), toLocalY(TANK.rimVox - 1), toLocalZ(142)]),
     }),
     Object.freeze({
       id: 'text_daily_catch_menu',
       kind: 'text',
       socket: 'sock_daily_catch_menu_board',
-      at: Object.freeze([toLocalX(52), toLocalY(FLOOR1 + 15), toLocalZ(HALL_Z1 + 2)]),
+      at: Object.freeze([toLocalX(67), toLocalY(FLOOR1 + 19), toLocalZ(HALL_Z1 + 3)]),
     }),
     Object.freeze({
       id: 'control_pantry_gate',
       kind: 'control',
       socket: 'sock_pantry_gate_control',
       node: GATE_NODE,
-      at: Object.freeze([toLocalX(GATE_GX), toLocalY(FLOOR1 + 12), toLocalZ(GATE_GZ)]),
+      at: Object.freeze([toLocalX(GATE_GX), toLocalY(FLOOR1 + 15), toLocalZ(GATE_GZ)]),
     }),
     Object.freeze({
       id: 'control_rotisserie_spit',
       kind: 'control',
       socket: 'sock_rotisserie_spit_control',
       node: SPIT_NODE,
-      at: Object.freeze([toLocalX(SPIT_GX), toLocalY(SPIT_GY + 3), toLocalZ(SPIT_GZ)]),
+      at: Object.freeze([toLocalX(SPIT_GX), toLocalY(SPIT_GY + 4), toLocalZ(SPIT_GZ)]),
     }),
   ]),
 });
@@ -349,14 +354,14 @@ export const waterLayout = Object.freeze({
       id: 'seafood_tank_aerator_pour',
       kind: 'pour',
       source: Object.freeze([
-        toLocalX(TANK.x0 + 2),
-        toLocalY(TANK.rimVox + 7),
-        toLocalZ(TANK.z0 + 7),
+        toLocalX(TANK.x0 + 3),
+        toLocalY(TANK.rimVox + 9),
+        toLocalZ(TANK.z0 + 9),
       ]),
       receiver: 'live_seafood_holding_tank',
       landingXZ: Object.freeze([
-        toLocalX(TANK.x0 + 5),
-        toLocalZ(TANK.z0 + 7),
+        toLocalX(TANK.x0 + 6),
+        toLocalZ(TANK.z0 + 9),
       ]),
       widthM: 0.16,
     }),
@@ -368,11 +373,11 @@ export const waterLayout = Object.freeze({
 // =============================================================================
 
 function carveKitchenWindowZ(g, cx, y0, y1, wallZ, zSign, stoneMat, woodMat, copperMat, paneRecords) {
-  const halfW = 5;
-  g.clearBox(cx - halfW, y0, wallZ - 3, cx + halfW, y1, wallZ + 3);
+  const halfW = 6;
+  g.clearBox(cx - halfW, y0, wallZ - 4, cx + halfW, y1, wallZ + 4);
   const faceZ = zSign > 0 ? wallZ + 1 : wallZ - 1;
-  g.box(cx - halfW - 1, y0 - 2, faceZ - 1, cx + halfW + 1, y0 - 1, faceZ + zSign, stoneMat, 'ashlar');
-  g.box(cx - halfW - 1, y1 + 1, faceZ - 1, cx + halfW + 1, y1 + 2, faceZ + zSign, copperMat, 'metal');
+  g.box(cx - halfW - 2, y0 - 2, faceZ - 1, cx + halfW + 2, y0 - 1, faceZ + zSign * 2, stoneMat, 'ashlar');
+  g.box(cx - halfW - 2, y1 + 1, faceZ - 1, cx + halfW + 2, y1 + 2, faceZ + zSign * 2, copperMat, 'metal');
   g.box(cx, y0, wallZ, cx, y1, wallZ, woodMat, 'timber');
   g.box(cx - halfW, Math.floor((y0 + y1) * 0.5), wallZ, cx + halfW, Math.floor((y0 + y1) * 0.5), wallZ, woodMat, 'timber');
 
@@ -385,11 +390,11 @@ function carveKitchenWindowZ(g, cx, y0, y1, wallZ, zSign, stoneMat, woodMat, cop
 }
 
 function carveWindbreakScreenX(g, wallX, y0, y1, cz, xSign, stoneMat, woodMat, copperMat, paneRecords) {
-  const halfW = 6;
-  g.clearBox(wallX - 3, y0, cz - halfW, wallX + 3, y1, cz + halfW);
+  const halfW = 8;
+  g.clearBox(wallX - 4, y0, cz - halfW, wallX + 4, y1, cz + halfW);
   const faceX = xSign > 0 ? wallX + 1 : wallX - 1;
-  g.box(faceX - 1, y0 - 2, cz - halfW - 1, faceX + xSign, y0 - 1, cz + halfW + 1, stoneMat, 'ashlar');
-  g.box(faceX - 1, y1 + 1, cz - halfW - 1, faceX + xSign, y1 + 2, cz + halfW + 1, copperMat, 'metal');
+  g.box(faceX - 1, y0 - 2, cz - halfW - 2, faceX + xSign * 2, y0 - 1, cz + halfW + 2, stoneMat, 'ashlar');
+  g.box(faceX - 1, y1 + 1, cz - halfW - 2, faceX + xSign * 2, y1 + 2, cz + halfW + 2, copperMat, 'metal');
   g.box(wallX, y0, cz, wallX, y1, cz, woodMat, 'timber');
   g.box(wallX, Math.floor((y0 + y1) * 0.5), cz - halfW, wallX, Math.floor((y0 + y1) * 0.5), cz + halfW, woodMat, 'timber');
 
@@ -425,173 +430,227 @@ function buildKitchenStageGrid(paneRecords) {
   const brassTrim = paint('metal', PAL.brassTrim);
   const roofSlate = paint('tile', PAL.roofSlate);
   const roofSlateAlt = paint('tile', PAL.roofSlateAlt);
+  const copperPatina = paint('metal', PAL.copperPatina);
+  const terracottaJar = paint('glaze', PAL.terracottaJar);
+  const herbGreen = paint('thatch', PAL.herbGreen);
+  const seafoamTile = paint('glaze', PAL.seafoamTile);
 
   // =========================================================================
   // 1. GROUNDED HARBOR BASALT PLINTH & DINER TERRACE PAVING (minY = 0)
   // =========================================================================
   g.box(ENV_X0, GRADE, ENV_Z0, ENV_X1, FLOOR1, ENV_Z1, basaltDark, 'ashlar');
-  g.box(ENV_X0 + 2, FLOOR1, ENV_Z0 + 2, ENV_X1 - 2, FLOOR1, ENV_Z1 - 2, floorStoneA, 'ashlar');
+  g.box(ENV_X0 + 3, FLOOR1, ENV_Z0 + 3, ENV_X1 - 3, FLOOR1, ENV_Z1 - 3, floorStoneA, 'ashlar');
   // Central diner approach terrace cobbles (+Z)
-  g.box(50, FLOOR1, HALL_Z1, 101, FLOOR1, ENV_Z1, floorStoneB, 'ashlar');
+  g.box(64, FLOOR1, HALL_Z1, 130, FLOOR1, ENV_Z1, floorStoneB, 'ashlar');
   // Low harbor-stone terrace curbs flanking East & West diner edges
-  g.box(ENV_X0 + 2, FLOOR1 + 1, HALL_Z1 + 1, ENV_X0 + 5, FLOOR1 + 6, ENV_Z1 - 2, basaltMid, 'ashlar');
-  g.box(ENV_X1 - 5, FLOOR1 + 1, HALL_Z1 + 1, ENV_X1 - 2, FLOOR1 + 6, ENV_Z1 - 2, basaltMid, 'ashlar');
-  g.box(ENV_X0 + 1, FLOOR1 + 7, HALL_Z1 + 1, ENV_X0 + 6, FLOOR1 + 7, ENV_Z1 - 2, limestoneWarm, 'ashlar');
-  g.box(ENV_X1 - 6, FLOOR1 + 7, HALL_Z1 + 1, ENV_X1 - 1, FLOOR1 + 7, ENV_Z1 - 2, limestoneWarm, 'ashlar');
+  g.box(ENV_X0 + 3, FLOOR1 + 1, HALL_Z1 + 1, ENV_X0 + 7, FLOOR1 + 8, ENV_Z1 - 3, basaltMid, 'ashlar');
+  g.box(ENV_X1 - 7, FLOOR1 + 1, HALL_Z1 + 1, ENV_X1 - 3, FLOOR1 + 8, ENV_Z1 - 3, basaltMid, 'ashlar');
+  g.box(ENV_X0 + 2, FLOOR1 + 9, HALL_Z1 + 1, ENV_X0 + 8, FLOOR1 + 9, ENV_Z1 - 3, limestoneWarm, 'ashlar');
+  g.box(ENV_X1 - 8, FLOOR1 + 9, HALL_Z1 + 1, ENV_X1 - 2, FLOOR1 + 9, ENV_Z1 - 3, limestoneWarm, 'ashlar');
 
   // =========================================================================
   // 2. SEMI-OPEN 3-BAY SHIPWOOD & STONE CULINARY ARCADE SHELL
   // =========================================================================
   // North Rear Kitchen Wall (solid masonry with timber upper frame)
-  g.box(HALL_X0, FLOOR1 + 1, HALL_Z0, HALL_X1, FLOOR1 + 32, HALL_Z0 + 3, limestoneShade, 'ashlar');
-  g.box(HALL_X0, FLOOR1 + 33, HALL_Z0, HALL_X1, EAVES, HALL_Z0 + 3, limestoneWarm, 'ashlar');
+  g.box(HALL_X0, FLOOR1 + 1, HALL_Z0, HALL_X1, FLOOR1 + 41, HALL_Z0 + 4, limestoneShade, 'ashlar');
+  g.box(HALL_X0, FLOOR1 + 42, HALL_Z0, HALL_X1, EAVES, HALL_Z0 + 4, limestoneWarm, 'ashlar');
   // West (-X) & East (+X) Side Walls (solid lower wainscot + upper windbreak wall)
-  g.box(HALL_X0, FLOOR1 + 1, HALL_Z0, HALL_X0 + 3, FLOOR1 + 16, HALL_Z1, basaltMid, 'ashlar');
-  g.box(HALL_X0, FLOOR1 + 17, HALL_Z0, HALL_X0 + 3, EAVES, HALL_Z1, limestoneWarm, 'ashlar');
-  g.box(HALL_X1 - 3, FLOOR1 + 1, HALL_Z0, HALL_X1, FLOOR1 + 16, HALL_Z1, basaltMid, 'ashlar');
-  g.box(HALL_X1 - 3, FLOOR1 + 17, HALL_Z0, HALL_X1, EAVES, HALL_Z1, limestoneWarm, 'ashlar');
+  g.box(HALL_X0, FLOOR1 + 1, HALL_Z0, HALL_X0 + 4, FLOOR1 + 21, HALL_Z1, basaltMid, 'ashlar');
+  g.box(HALL_X0, FLOOR1 + 22, HALL_Z0, HALL_X0 + 4, EAVES, HALL_Z1, limestoneWarm, 'ashlar');
+  g.box(HALL_X1 - 4, FLOOR1 + 1, HALL_Z0, HALL_X1, FLOOR1 + 21, HALL_Z1, basaltMid, 'ashlar');
+  g.box(HALL_X1 - 4, FLOOR1 + 22, HALL_Z0, HALL_X1, EAVES, HALL_Z1, limestoneWarm, 'ashlar');
 
   // South (+Z) Front Open 3-Bay Culinary Stage Facade:
-  // Upper clerestory spandrel beam (y = FLOOR1 + 41..EAVES) + 4 heavy shipwood columns
-  g.box(HALL_X0, FLOOR1 + 41, HALL_Z1 - 3, HALL_X1, EAVES, HALL_Z1, limestoneWarm, 'ashlar');
-  g.box(HALL_X0 - 1, FLOOR1 + 39, HALL_Z1 - 3, HALL_X1 + 1, FLOOR1 + 42, HALL_Z1 + 1, shipwoodDark, 'timber');
-  for (const cx of [16, 54, 97, 135]) {
-    g.box(cx - 2, FLOOR1 + 1, HALL_Z1 - 3, cx + 2, FLOOR1 + 9, HALL_Z1 + 1, limestoneWarm, 'ashlar');
-    g.box(cx - 2, FLOOR1 + 10, HALL_Z1 - 2, cx + 2, FLOOR1 + 40, HALL_Z1, shipwoodDark, 'timber');
-    g.box(cx - 3, FLOOR1 + 38, HALL_Z1 - 3, cx + 3, FLOOR1 + 40, HALL_Z1 + 1, copperHood, 'metal');
-    // Warm hanging night-market arcade lantern on each front column (`emissive_glow` 2x2x2)
-    g.box(cx, FLOOR1 + 32, HALL_Z1 + 1, cx, FLOOR1 + 33, HALL_Z1 + 4, ironForged, 'metal');
-    g.box(cx - 1, FLOOR1 + 29, HALL_Z1 + 3, cx + 1, FLOOR1 + 31, HALL_Z1 + 5, PAL.lanternWarm, 'emissive_glow');
-    g.box(cx - 1, FLOOR1 + 28, HALL_Z1 + 3, cx + 1, FLOOR1 + 28, HALL_Z1 + 5, ironForged, 'metal');
+  // Upper clerestory spandrel beam (y = FLOOR1 + 52..EAVES) + 4 heavy shipwood columns
+  g.box(HALL_X0, FLOOR1 + 52, HALL_Z1 - 4, HALL_X1, EAVES, HALL_Z1, limestoneWarm, 'ashlar');
+  g.box(HALL_X0 - 1, FLOOR1 + 50, HALL_Z1 - 4, HALL_X1 + 1, FLOOR1 + 54, HALL_Z1 + 1, shipwoodDark, 'timber');
+  for (const cx of [21, 70, 125, 174]) {
+    g.box(cx - 3, FLOOR1 + 1, HALL_Z1 - 4, cx + 3, FLOOR1 + 12, HALL_Z1 + 1, limestoneWarm, 'ashlar');
+    g.box(cx - 2, FLOOR1 + 13, HALL_Z1 - 3, cx + 2, FLOOR1 + 51, HALL_Z1, shipwoodDark, 'timber');
+    g.box(cx - 4, FLOOR1 + 49, HALL_Z1 - 4, cx + 4, FLOOR1 + 51, HALL_Z1 + 1, copperHood, 'metal');
+    // Warm hanging night-market arcade lantern on each front column (`emissive_glow` 3x3x3)
+    g.box(cx, FLOOR1 + 41, HALL_Z1 + 1, cx, FLOOR1 + 42, HALL_Z1 + 5, ironForged, 'metal');
+    g.box(cx - 1, FLOOR1 + 37, HALL_Z1 + 4, cx + 1, FLOOR1 + 40, HALL_Z1 + 6, PAL.lanternWarm, 'emissive_glow');
+    g.box(cx - 1, FLOOR1 + 36, HALL_Z1 + 4, cx + 1, FLOOR1 + 36, HALL_Z1 + 6, ironForged, 'metal');
   }
   // Iron signboard bracket on SE front column (for `kitchen_lantern_sign`)
-  g.box(135, 50, HALL_Z1, SIGN_GX + 1, 51, SIGN_GZ + 2, ironForged, 'metal');
+  g.box(174, 64, HALL_Z1, SIGN_GX + 1, 65, SIGN_GZ + 2, ironForged, 'metal');
 
   // Flanking Diner Tasting Wood Bar Counters & Stools (West & East front bays)
-  for (const [bx0, bx1] of [[20, 50], [101, 131]]) {
-    g.box(bx0, FLOOR1 + 1, HALL_Z1 - 5, bx1, FLOOR1 + 10, HALL_Z1 - 1, brickRed, 'ashlar');
-    g.box(bx0 - 1, FLOOR1 + 11, HALL_Z1 - 6, bx1 + 1, FLOOR1 + 12, HALL_Z1 + 2, shipwoodWarm, 'timber');
+  for (const [bx0, bx1] of [[26, 64], [131, 169]]) {
+    g.box(bx0, FLOOR1 + 1, HALL_Z1 - 6, bx1, FLOOR1 + 13, HALL_Z1 - 1, brickRed, 'ashlar');
+    g.box(bx0 - 1, FLOOR1 + 14, HALL_Z1 - 8, bx1 + 1, FLOOR1 + 15, HALL_Z1 + 3, shipwoodWarm, 'timber');
     // Diner wooden bar stools seated cleanly on front terrace
-    for (let sx = bx0 + 4; sx <= bx1 - 4; sx += 10) {
-      g.box(sx, FLOOR1 + 1, HALL_Z1 + 6, sx + 1, FLOOR1 + 7, HALL_Z1 + 7, shipwoodDark, 'timber');
-      g.box(sx - 1, FLOOR1 + 8, HALL_Z1 + 5, sx + 2, FLOOR1 + 8, HALL_Z1 + 8, shipwoodMid, 'timber');
+    for (let sx = bx0 + 5; sx <= bx1 - 5; sx += 12) {
+      g.box(sx, FLOOR1 + 1, HALL_Z1 + 8, sx + 1, FLOOR1 + 9, HALL_Z1 + 9, shipwoodDark, 'timber');
+      g.box(sx - 1, FLOOR1 + 10, HALL_Z1 + 7, sx + 2, FLOOR1 + 10, HALL_Z1 + 10, shipwoodMid, 'timber');
     }
+    // Terracotta spice jars & fresh herb garnish trays on the tasting counter
+    g.box(bx0 + 3, FLOOR1 + 16, HALL_Z1 - 5, bx0 + 6, FLOOR1 + 20, HALL_Z1 - 2, terracottaJar, 'ashlar');
+    g.box(bx0 + 9, FLOOR1 + 16, HALL_Z1 - 5, bx0 + 16, FLOOR1 + 18, HALL_Z1 - 2, herbGreen, 'thatch');
+    g.box(bx1 - 6, FLOOR1 + 16, HALL_Z1 - 5, bx1 - 3, FLOOR1 + 20, HALL_Z1 - 2, seafoamTile, 'ashlar');
   }
 
-  // Corner rusticated pilasters & horizontal timber/copper belt courses
-  for (const [qx, qz] of [
-    [HALL_X0 - 1, HALL_Z0 - 1],
-    [HALL_X1 - 3, HALL_Z0 - 1],
-    [HALL_X0 - 1, HALL_Z1 - 3],
-    [HALL_X1 - 3, HALL_Z1 - 3],
-  ]) {
-    g.box(qx, FLOOR1 + 1, qz, qx + 4, EAVES, qz + 4, limestoneShade, 'ashlar');
-  }
-  for (const [by, mat, kind] of [
-    [FLOOR1 + 39, shipwoodDark, 'timber'],
-    [EAVES - 2, shipwoodMid, 'timber'],
-    [EAVES, copperDark, 'metal'],
-  ]) {
-    g.box(HALL_X0 - 1, by, HALL_Z0 - 1, HALL_X1 + 1, by + 1, HALL_Z0 + 1, mat, kind);
-    g.box(HALL_X0 - 1, by, HALL_Z1 - 1, HALL_X1 + 1, by + 1, HALL_Z1 + 1, mat, kind);
-    g.box(HALL_X0 - 1, by, HALL_Z0 - 1, HALL_X0 + 1, by + 1, HALL_Z1 + 1, mat, kind);
-    g.box(HALL_X1 - 1, by, HALL_Z0 - 1, HALL_X1 + 1, by + 1, HALL_Z1 + 1, mat, kind);
-  }
+  // =========================================================================
+  // 2B. ARCHITECTURAL RELIEF (`wallFrame`, `steppedPier`, `archRing`)
+  // =========================================================================
+  const fFront = wallFrame(g, 'front', HALL_Z1);
+  const fRear = wallFrame(g, 'rear', HALL_Z0);
+  const fLeft = wallFrame(g, 'left', HALL_X0);
+  const fRight = wallFrame(g, 'right', HALL_X1);
 
-  // North Rear Pantry & Seafood Delivery Door (X = 66..85, y = 6..34 -> 1.60m x 2.32m)
-  g.clearBox(66, FLOOR1 + 1, HALL_Z0 - 2, 85, FLOOR1 + 29, HALL_Z0 + 4);
-  g.box(64, FLOOR1 + 1, HALL_Z0 - 1, 65, FLOOR1 + 30, HALL_Z0 + 1, limestoneWarm, 'ashlar');
-  g.box(86, FLOOR1 + 1, HALL_Z0 - 1, 87, FLOOR1 + 30, HALL_Z0 + 1, limestoneWarm, 'ashlar');
-  g.box(64, FLOOR1 + 30, HALL_Z0 - 1, 87, FLOOR1 + 31, HALL_Z0 + 1, copperHood, 'metal');
+  // Corner & bay stepped stone pilasters across all 4 facades
+  for (const px of [HALL_X0 + 2, HALL_X1 - 2]) {
+    steppedPier(fFront, { center: px, base: FLOOR1 + 1, spring: EAVES - 2, half: 3, stone: limestoneShade, trim: limestoneWarm });
+    steppedPier(fRear, { center: px, base: FLOOR1 + 1, spring: EAVES - 2, half: 3, stone: limestoneShade, trim: limestoneWarm });
+  }
+  for (const pz of [HALL_Z0 + 2, HALL_Z1 - 2]) {
+    steppedPier(fLeft, { center: pz, base: FLOOR1 + 1, spring: EAVES - 2, half: 3, stone: limestoneShade, trim: limestoneWarm });
+    steppedPier(fRight, { center: pz, base: FLOOR1 + 1, spring: EAVES - 2, half: 3, stone: limestoneShade, trim: limestoneWarm });
+  }
+  // Intermediate rear & side stepped piers framing windows and oven bays
+  for (const px of [62, 134]) {
+    steppedPier(fRear, { center: px, base: FLOOR1 + 1, spring: EAVES - 2, half: 2, stone: limestoneShade, trim: copperDark });
+  }
+  for (const pz of [61, 89]) {
+    steppedPier(fLeft, { center: pz, base: FLOOR1 + 1, spring: EAVES - 2, half: 2, stone: limestoneShade, trim: copperDark });
+    steppedPier(fRight, { center: pz, base: FLOOR1 + 1, spring: EAVES - 2, half: 2, stone: limestoneShade, trim: copperDark });
+  }
+  // Continuous wainscot cap, horizontal timber/copper belt courses, and dentil eave trims
+  for (const [stamp, u0, u1] of [
+    [fFront, HALL_X0, HALL_X1],
+    [fRear, HALL_X0, HALL_X1],
+    [fLeft, HALL_Z0, HALL_Z1],
+    [fRight, HALL_Z0, HALL_Z1],
+  ]) {
+    stamp(u0, FLOOR1 + 21, 1, u1, FLOOR1 + 22, 2, limestoneWarm, 'ashlar');
+    stamp(u0, FLOOR1 + 50, 1, u1, FLOOR1 + 51, 2, shipwoodDark, 'timber');
+    stamp(u0, EAVES - 3, 1, u1, EAVES - 2, 2, shipwoodMid, 'timber');
+    stamp(u0, EAVES - 1, 1, u1, EAVES, 3, copperDark, 'metal');
+  }
+  // Grand carved copper-and-stone archRing crowning the central front culinary stage bay
+  archRing(fFront, {
+    center: MID_X,
+    spring: FLOOR1 + 36,
+    radius: 21,
+    thickness: 3,
+    depth: 4,
+    stone: limestoneWarm,
+    joint: basaltMid,
+    key: copperHood,
+  });
+
+  // North Rear Pantry & Seafood Delivery Door (X = 85..109, y = 7..43 -> 1.60m x 2.31m)
+  g.clearBox(85, FLOOR1 + 1, HALL_Z0 - 3, 109, FLOOR1 + 37, HALL_Z0 + 5);
+  g.box(82, FLOOR1 + 1, HALL_Z0 - 1, 84, FLOOR1 + 38, HALL_Z0 + 1, limestoneWarm, 'ashlar');
+  g.box(110, FLOOR1 + 1, HALL_Z0 - 1, 112, FLOOR1 + 38, HALL_Z0 + 1, limestoneWarm, 'ashlar');
+  archRing(fRear, {
+    center: 97,
+    spring: FLOOR1 + 28,
+    radius: 12,
+    thickness: 3,
+    depth: 4,
+    stone: limestoneWarm,
+    joint: basaltMid,
+    key: copperHood,
+  });
+  // Re-assert completely clear walkable front & rear portals
+  g.clearBox(74, FLOOR1 + 1, HALL_Z1 - 5, 121, FLOOR1 + 48, HALL_Z1 + 3);
+  g.clearBox(85, FLOOR1 + 1, HALL_Z0 - 3, 109, FLOOR1 + 37, HALL_Z0 + 5);
 
   // =========================================================================
   // 3. CENTRAL OPEN-FLAME IRON GRIDDLE & CANTILEVERED COPPER EXHAUST HOOD
   // =========================================================================
-  // Red-brick & cast-iron culinary stage island (X = 56..95, Z = 54..70)
-  g.box(56, FLOOR1 + 1, 54, 95, FLOOR1 + 10, 70, brickRed, 'ashlar');
-  g.box(55, FLOOR1 + 11, 53, 96, FLOOR1 + 12, 71, ironForged, 'metal');
-  // Recessed blazing open-flame ember hearth bed (`emissive_glow` 30x3x10)
-  g.clearBox(61, FLOOR1 + 10, 57, 90, FLOOR1 + 12, 67);
-  g.box(61, FLOOR1 + 10, 57, 90, FLOOR1 + 12, 67, PAL.hearthFlame, 'emissive_glow');
-  g.box(65, FLOOR1 + 12, 59, 86, FLOOR1 + 13, 65, PAL.hearthGlow, 'emissive_glow');
+  // Red-brick & cast-iron culinary stage island (X = 72..123, Z = 70..90)
+  g.box(72, FLOOR1 + 1, 70, 123, FLOOR1 + 13, 90, brickRed, 'ashlar');
+  g.box(71, FLOOR1 + 14, 69, 124, FLOOR1 + 15, 91, ironForged, 'metal');
+  // Recessed blazing open-flame ember hearth bed (`emissive_glow`)
+  g.clearBox(78, FLOOR1 + 13, 74, 117, FLOOR1 + 15, 86);
+  g.box(78, FLOOR1 + 13, 74, 117, FLOOR1 + 15, 86, PAL.hearthFlame, 'emissive_glow');
+  g.box(84, FLOOR1 + 15, 76, 111, FLOOR1 + 16, 84, PAL.hearthGlow, 'emissive_glow');
   // Iron rotisserie stanchions flanking the glowing hearth (supporting `rotisserie_spit_wheel`)
-  g.box(59, FLOOR1 + 12, 61, 61, FLOOR1 + 18, 63, ironForged, 'metal');
-  g.box(90, FLOOR1 + 12, 61, 92, FLOOR1 + 18, 63, ironForged, 'metal');
+  g.box(76, FLOOR1 + 15, 79, 78, FLOOR1 + 23, 81, ironForged, 'metal');
+  g.box(117, FLOOR1 + 15, 79, 119, FLOOR1 + 23, 81, ironForged, 'metal');
 
-  // Cantilevered Hammered-Copper & Brass Exhaust Hood suspended from roof trusses (y = 38..66)
-  for (let hy = 0; hy <= 14; hy += 1) {
-    const gy = 38 + hy;
+  // Cantilevered Hammered-Copper & Brass Exhaust Hood suspended from roof trusses (y = 49..68)
+  for (let hy = 0; hy <= 18; hy += 1) {
+    const gy = 49 + hy;
     const insetX = Math.floor(hy * 1.1);
     const insetZ = Math.floor(hy * 0.45);
-    const hx0 = 54 + insetX;
-    const hx1 = 97 - insetX;
-    const hz0 = 52 + insetZ;
-    const hz1 = 72 - insetZ;
+    const hx0 = 70 + insetX;
+    const hx1 = 125 - insetX;
+    const hz0 = 67 + insetZ;
+    const hz1 = 93 - insetZ;
     const hMat = hy === 0 ? brassTrim : (hy % 3 === 0 ? copperDark : copperHood);
     g.box(hx0, gy, hz0, hx1, gy, hz1, hMat, 'metal');
   }
-  // Central copper exhaust duct climbing into roof ridge monitor (y = 53..94)
-  g.box(70, 53, 58, 82, ROOF_TOP, 66, copperDark, 'metal');
+  // Central copper exhaust duct climbing into roof ridge monitor (y = 68..ROOF_TOP)
+  g.box(90, 68, 75, 106, ROOF_TOP, 85, copperDark, 'metal');
   // Overhead interior timber tie-beams anchoring the hood to East/West walls
-  g.box(HALL_X0 + 2, 58, 56, HALL_X1 - 2, 61, 58, shipwoodDark, 'timber');
-  g.box(HALL_X0 + 2, 58, 66, HALL_X1 - 2, 61, 68, shipwoodDark, 'timber');
+  g.box(HALL_X0 + 3, 74, 72, HALL_X1 - 3, 78, 75, shipwoodDark, 'timber');
+  g.box(HALL_X0 + 3, 74, 85, HALL_X1 - 3, 78, 88, shipwoodDark, 'timber');
 
   // =========================================================================
   // 4. TWIN REAR RED-BRICK SEAFOOD OVENS & HOLLOW CHIMNEY TOWERS
   // =========================================================================
-  for (const [cx0, cx1] of [[28, 45], [106, 123]]) {
-    const cz0 = 10;
-    const cz1 = 27;
-    const fcx0 = cx0 + 6;
-    const fcx1 = cx0 + 11;
-    const fcz0 = cz0 + 6;
-    const fcz1 = cz0 + 11;
+  for (const [cx0, cx1] of [[36, 58], [137, 159]]) {
+    const cz0 = 13;
+    const cz1 = 35;
+    const fcx0 = cx0 + 7;
+    const fcx1 = cx0 + 15;
+    const fcz0 = cz0 + 7;
+    const fcz1 = cz0 + 15;
     // Lower red-brick vaulted oven breast & upper tapered chimney shaft
-    g.box(cx0, FLOOR1 + 1, cz0, cx1, FLOOR1 + 34, cz1, brickWarm, 'ashlar');
-    g.box(cx0 + 1, FLOOR1 + 35, cz0 + 1, cx1 - 1, CHIMNEY_TOP, cz1 - 1, brickRed, 'ashlar');
-    for (let by = EAVES + 4; by <= CHIMNEY_TOP - 6; by += 12) {
+    g.box(cx0, FLOOR1 + 1, cz0, cx1, FLOOR1 + 44, cz1, brickWarm, 'ashlar');
+    g.box(cx0 + 1, FLOOR1 + 45, cz0 + 1, cx1 - 1, CHIMNEY_TOP, cz1 - 1, brickRed, 'ashlar');
+    for (let by = EAVES + 5; by <= CHIMNEY_TOP - 8; by += 15) {
       g.box(cx0, by, cz0, cx1, by + 1, cz1, ironForged, 'metal');
       g.box(cx0, by + 2, cz0, cx1, by + 2, cz1, brassTrim, 'metal');
     }
     // Flared copper-and-iron chimney crown
-    g.box(cx0 - 1, CHIMNEY_TOP - 2, cz0 - 1, cx1 + 1, CHIMNEY_TOP, cz1 + 1, copperHood, 'metal');
+    g.box(cx0 - 1, CHIMNEY_TOP - 3, cz0 - 1, cx1 + 1, CHIMNEY_TOP, cz1 + 1, copperHood, 'metal');
     // Unobstructed hollow vertical smoke flue
     g.clearBox(fcx0, FLOOR1 + 2, fcz0, fcx1, CHIMNEY_TOP + 2, fcz1);
     // Blazing brick oven hearth opening facing South (+Z) into culinary stage
-    g.clearBox(fcx0 - 1, FLOOR1 + 7, cz1 - 6, fcx1 + 1, FLOOR1 + 20, cz1 + 2);
-    g.box(fcx0, FLOOR1 + 7, fcz0, fcx1, FLOOR1 + 11, fcz1, PAL.hearthFlame, 'emissive_glow');
-    g.box(fcx0 + 1, FLOOR1 + 12, fcz0 + 1, fcx1 - 1, FLOOR1 + 14, fcz1 - 1, PAL.hearthGlow, 'emissive_glow');
+    g.clearBox(fcx0 - 1, FLOOR1 + 9, cz1 - 8, fcx1 + 1, FLOOR1 + 26, cz1 + 3);
+    g.box(fcx0, FLOOR1 + 9, fcz0, fcx1, FLOOR1 + 14, fcz1, PAL.hearthFlame, 'emissive_glow');
+    g.box(fcx0 + 1, FLOOR1 + 15, fcz0 + 1, fcx1 - 1, FLOOR1 + 18, fcz1 - 1, PAL.hearthGlow, 'emissive_glow');
   }
 
   // =========================================================================
   // 5. SW DRY-CARVED GRANITE LIVE-SEAFOOD HOLDING TANK (`waterLayout` v2)
   // =========================================================================
-  g.box(TANK.x0 - 2, FLOOR1 + 1, TANK.z0 - 2, TANK.x1 + 2, TANK.rimVox, TANK.z1 + 2, limestoneWarm, 'ashlar');
-  g.box(TANK.x0 - 3, FLOOR1 + 4, TANK.z0 - 3, TANK.x1 + 3, FLOOR1 + 5, TANK.z1 + 3, copperDark, 'metal');
-  g.box(TANK.x0 - 3, TANK.rimVox - 1, TANK.z0 - 3, TANK.x1 + 3, TANK.rimVox, TANK.z1 + 3, copperHood, 'metal');
-  g.clearBox(TANK.x0, TANK.bottomVox, TANK.z0, TANK.x1, TANK.rimVox + 2, TANK.z1);
+  g.box(TANK.x0 - 3, FLOOR1 + 1, TANK.z0 - 3, TANK.x1 + 3, TANK.rimVox, TANK.z1 + 3, limestoneWarm, 'ashlar');
+  g.box(TANK.x0 - 4, FLOOR1 + 5, TANK.z0 - 4, TANK.x1 + 4, FLOOR1 + 6, TANK.z1 + 4, copperDark, 'metal');
+  g.box(TANK.x0 - 4, TANK.rimVox - 1, TANK.z0 - 4, TANK.x1 + 4, TANK.rimVox, TANK.z1 + 4, copperHood, 'metal');
+  g.box(TANK.x0 - 3, FLOOR1 + 9, TANK.z0 - 3, TANK.x1 + 3, FLOOR1 + 11, TANK.z1 + 3, seafoamTile, 'ashlar');
+  g.box(TANK.x0 - 4, FLOOR1 + 7, TANK.z0 - 4, TANK.x1 + 4, FLOOR1 + 8, TANK.z1 + 4, copperPatina, 'metal');
+  g.clearBox(TANK.x0, TANK.bottomVox, TANK.z0, TANK.x1, TANK.rimVox + 3, TANK.z1);
   // Copper saltwater aerator standpipe & spout feeding `seafood_tank_aerator_pour`
-  g.box(TANK.x0 - 2, FLOOR1 + 1, TANK.z0 + 6, TANK.x0, TANK.rimVox + 8, TANK.z0 + 8, copperHood, 'metal');
-  g.box(TANK.x0, TANK.rimVox + 7, TANK.z0 + 6, TANK.x0 + 3, TANK.rimVox + 8, TANK.z0 + 8, brassTrim, 'metal');
+  g.box(TANK.x0 - 3, FLOOR1 + 1, TANK.z0 + 8, TANK.x0, TANK.rimVox + 10, TANK.z0 + 10, copperHood, 'metal');
+  g.box(TANK.x0, TANK.rimVox + 9, TANK.z0 + 8, TANK.x0 + 4, TANK.rimVox + 10, TANK.z0 + 10, brassTrim, 'metal');
 
   // =========================================================================
   // 6. FOUR-FACADE WINDBREAK GLASS SCREENS & CLERESTORY WINDOWS (14 PANES)
   // =========================================================================
   // South (+Z) upper clerestory windows above arcade beam (3 panes)
-  for (const wx of [36, MID_X, 116]) {
-    carveKitchenWindowZ(g, wx, FLOOR1 + 45, FLOOR1 + 55, HALL_Z1 - 1, 1, limestoneWarm, shipwoodDark, copperHood, paneRecords);
+  for (const wx of [46, MID_X, 150]) {
+    carveKitchenWindowZ(g, wx, FLOOR1 + 58, FLOOR1 + 70, HALL_Z1 - 1, 1, limestoneWarm, shipwoodDark, copperHood, paneRecords);
   }
   // North (-Z) 1F prep windows (2 panes) + upper clerestory windows (3 panes)
-  for (const wx of [54, 98]) {
-    carveKitchenWindowZ(g, wx, FLOOR1 + 14, FLOOR1 + 28, HALL_Z0 + 1, -1, limestoneWarm, shipwoodDark, copperHood, paneRecords);
+  for (const wx of [70, 126]) {
+    carveKitchenWindowZ(g, wx, FLOOR1 + 18, FLOOR1 + 36, HALL_Z0 + 1, -1, limestoneWarm, shipwoodDark, copperHood, paneRecords);
+    archRing(fRear, { center: wx, spring: FLOOR1 + 34, radius: 6, thickness: 2, depth: 3, stone: limestoneWarm, joint: basaltMid, key: copperPatina });
   }
-  for (const wx of [54, MID_X, 98]) {
-    carveKitchenWindowZ(g, wx, FLOOR1 + 42, FLOOR1 + 54, HALL_Z0 + 1, -1, limestoneWarm, shipwoodDark, copperHood, paneRecords);
+  for (const wx of [70, MID_X, 126]) {
+    carveKitchenWindowZ(g, wx, FLOOR1 + 54, FLOOR1 + 69, HALL_Z0 + 1, -1, limestoneWarm, shipwoodDark, copperHood, paneRecords);
   }
   // West (-X) & East (+X) side harbor-breeze windbreak glass screens (3 + 3 = 6 panes -> total 14)
-  for (const wz of [36, 58, 80]) {
-    carveWindbreakScreenX(g, HALL_X0 + 1, FLOOR1 + 19, FLOOR1 + 36, wz, -1, limestoneWarm, shipwoodDark, copperHood, paneRecords);
-    carveWindbreakScreenX(g, HALL_X1 - 1, FLOOR1 + 19, FLOOR1 + 36, wz, 1, limestoneWarm, shipwoodDark, copperHood, paneRecords);
+  for (const wz of [47, 75, 103]) {
+    carveWindbreakScreenX(g, HALL_X0 + 1, FLOOR1 + 25, FLOOR1 + 46, wz, -1, limestoneWarm, shipwoodDark, copperHood, paneRecords);
+    carveWindbreakScreenX(g, HALL_X1 - 1, FLOOR1 + 25, FLOOR1 + 46, wz, 1, limestoneWarm, shipwoodDark, copperHood, paneRecords);
+    archRing(fLeft, { center: wz, spring: FLOOR1 + 44, radius: 8, thickness: 2, depth: 3, stone: limestoneWarm, joint: basaltMid, key: copperHood });
+    archRing(fRight, { center: wz, spring: FLOOR1 + 44, radius: 8, thickness: 2, depth: 3, stone: limestoneWarm, joint: basaltMid, key: copperHood });
   }
 
   // =========================================================================
@@ -600,50 +659,50 @@ function buildKitchenStageGrid(paneRecords) {
   // Flared lower eaves overhang & pitched main hipped roof (y = EAVES..ROOF_TOP)
   for (let ry = 0; ry <= ROOF_TOP - EAVES; ry += 1) {
     const gy = EAVES + ry;
-    const flare = ry < 4 ? 5 - ry : 0;
+    const flare = ry < 5 ? 6 - ry : 0;
     const insetX = Math.floor(ry * 1.45) - flare;
     const insetZ = Math.floor(ry * 1.15) - flare;
-    const rx0 = HALL_X0 - 2 + insetX;
-    const rx1 = HALL_X1 + 2 - insetX;
-    const rz0 = HALL_Z0 - 2 + insetZ;
-    const rz1 = HALL_Z1 + 2 - insetZ;
+    const rx0 = HALL_X0 - 3 + insetX;
+    const rx1 = HALL_X1 + 3 - insetX;
+    const rz0 = HALL_Z0 - 3 + insetZ;
+    const rz1 = HALL_Z1 + 3 - insetZ;
     if (rx0 > rx1 || rz0 > rz1) break;
-    const rMat = ry % 5 === 0 ? copperDark : (ry % 2 === 0 ? roofSlateAlt : roofSlate);
-    const rKind = ry % 5 === 0 ? 'metal' : 'tile';
+    const rMat = ry % 6 === 0 ? copperDark : (ry % 2 === 0 ? roofSlateAlt : roofSlate);
+    const rKind = ry % 6 === 0 ? 'metal' : 'tile';
     g.box(rx0, gy, rz0, rx1, gy, rz1, rMat, rKind);
   }
   // Re-establish twin brick-oven chimney shafts & hollow flues cleanly through roof layers
-  for (const [cx0, cx1] of [[28, 45], [106, 123]]) {
-    g.box(cx0 + 1, EAVES, 11, cx1 - 1, ROOF_TOP, 26, brickRed, 'ashlar');
-    g.clearBox(cx0 + 6, EAVES, 16, cx0 + 11, CHIMNEY_TOP + 2, 21);
+  for (const [cx0, cx1] of [[36, 58], [137, 159]]) {
+    g.box(cx0 + 1, EAVES, 14, cx1 - 1, ROOF_TOP, 34, brickRed, 'ashlar');
+    g.clearBox(cx0 + 7, EAVES, 20, cx0 + 15, CHIMNEY_TOP + 2, 28);
   }
 
   // Raised Vented Ridge Smoke Monitor (y = ROOF_TOP..MONITOR_TOP) with warm hearth updraft glow
-  const monX0 = MID_X - 22;
-  const monX1 = MID_X + 22;
-  const monZ0 = 51;
-  const monZ1 = 65;
-  g.box(monX0, ROOF_TOP, monZ0, monX1, ROOF_TOP + 8, monZ1, shipwoodDark, 'timber');
-  g.box(monX0 + 2, ROOF_TOP + 2, monZ0 + 1, monX1 - 2, ROOF_TOP + 6, monZ1 - 1, PAL.hearthGlow, 'emissive_glow');
-  for (let vx = monX0 + 2; vx <= monX1 - 2; vx += 4) {
-    g.box(vx, ROOF_TOP + 1, monZ0, vx + 1, ROOF_TOP + 8, monZ0, ironForged, 'metal');
-    g.box(vx, ROOF_TOP + 1, monZ1, vx + 1, ROOF_TOP + 8, monZ1, ironForged, 'metal');
+  const monX0 = MID_X - 28;
+  const monX1 = MID_X + 28;
+  const monZ0 = 66;
+  const monZ1 = 84;
+  g.box(monX0, ROOF_TOP, monZ0, monX1, ROOF_TOP + 10, monZ1, shipwoodDark, 'timber');
+  g.box(monX0 + 3, ROOF_TOP + 3, monZ0 + 1, monX1 - 3, ROOF_TOP + 8, monZ1 - 1, PAL.hearthGlow, 'emissive_glow');
+  for (let vx = monX0 + 3; vx <= monX1 - 3; vx += 5) {
+    g.box(vx, ROOF_TOP + 1, monZ0, vx + 1, ROOF_TOP + 10, monZ0, ironForged, 'metal');
+    g.box(vx, ROOF_TOP + 1, monZ1, vx + 1, ROOF_TOP + 10, monZ1, ironForged, 'metal');
   }
-  for (let my = 0; my <= MONITOR_TOP - (ROOF_TOP + 9); my += 1) {
-    const gy = ROOF_TOP + 9 + my;
+  for (let my = 0; my <= MONITOR_TOP - (ROOF_TOP + 11); my += 1) {
+    const gy = ROOF_TOP + 11 + my;
     const mz0 = monZ0 - 2 + my;
     const mz1 = monZ1 + 2 - my;
     if (mz0 > mz1) break;
-    g.box(monX0 - 2, gy, mz0, monX1 + 2, gy, mz1, my % 2 === 0 ? copperHood : roofSlate, my % 2 === 0 ? 'metal' : 'tile');
+    g.box(monX0 - 3, gy, mz0, monX1 + 3, gy, mz1, my % 2 === 0 ? copperHood : roofSlate, my % 2 === 0 ? 'metal' : 'tile');
   }
-  g.box(monX0 - 2, ROOF_TOP + 18, 57, monX1 + 2, ROOF_TOP + 19, 59, brassTrim, 'metal');
+  g.box(monX0 - 3, ROOF_TOP + 23, 74, monX1 + 3, ROOF_TOP + 25, 76, brassTrim, 'metal');
 
   // Wrought-iron festival pennant crossbars on front (+Z) & side (-X/+X) facades (for 6 clothParts)
-  for (const bx of [28, 52, 100, 124]) {
-    g.box(bx - 3, EAVES - 6, HALL_Z1 + 1, bx + 3, EAVES - 6, HALL_Z1 + 4, ironForged, 'metal');
+  for (const bx of [36, 67, 129, 160]) {
+    g.box(bx - 4, EAVES - 8, HALL_Z1 + 1, bx + 4, EAVES - 8, HALL_Z1 + 5, ironForged, 'metal');
   }
-  g.box(HALL_X0 - 4, EAVES - 8, 55, HALL_X0 - 1, EAVES - 8, 61, ironForged, 'metal');
-  g.box(HALL_X1 + 1, EAVES - 8, 55, HALL_X1 + 4, EAVES - 8, 61, ironForged, 'metal');
+  g.box(HALL_X0 - 5, EAVES - 10, 71, HALL_X0 - 1, EAVES - 10, 79, ironForged, 'metal');
+  g.box(HALL_X1 + 1, EAVES - 10, 71, HALL_X1 + 5, EAVES - 10, 79, ironForged, 'metal');
 
   return g;
 }
@@ -653,54 +712,51 @@ function buildKitchenStageGrid(paneRecords) {
 // =============================================================================
 
 function buildRotisserieSpitSubGrid() {
-  // Rotating cast-iron spit rod + brass crank wheel + seared deep-sea fish roast (30 x 6 x 6)
-  const rg = new VoxelCraftGrid(30, 6, 6, { voxelSizeMeters: VS });
+  // Rotating cast-iron spit rod + brass crank wheel + seared deep-sea fish roast (38 x 8 x 8)
+  const rg = new VoxelCraftGrid(38, 8, 8, { voxelSizeMeters: VS });
   const ironForged = paint('metal', PAL.ironForged);
   const brassTrim = paint('metal', PAL.brassTrim);
   const roastSkin = paint('timber', PAL.brickWarm);
   const roastGold = paint('timber', PAL.shipwoodWarm);
 
-  // Horizontal spit skewer rod centered at (y=2..3, z=2..3)
-  rg.box(0, 2, 2, 29, 3, 3, ironForged, 'metal');
-  // Brass drive wheel on right end
-  rg.box(27, 0, 1, 28, 5, 4, brassTrim, 'metal');
-  // Skewered roasted deep-sea fish body in center
-  rg.box(7, 1, 1, 22, 4, 4, roastSkin, 'timber');
-  rg.box(10, 0, 2, 19, 5, 3, roastGold, 'timber');
+  rg.box(0, 3, 3, 37, 4, 4, ironForged, 'metal');
+  rg.box(34, 0, 1, 36, 7, 6, brassTrim, 'metal');
+  rg.box(9, 1, 1, 28, 6, 6, roastSkin, 'timber');
+  rg.box(13, 0, 2, 24, 7, 5, roastGold, 'timber');
   return rg;
 }
 
 function buildPantryGateSubGrid() {
-  // Iron-strapped shipwood pantry delivery gate leaf (10 x 28 x 3)
-  const gg = new VoxelCraftGrid(10, 28, 3, { voxelSizeMeters: VS });
+  // Iron-strapped shipwood pantry delivery gate leaf (13 x 36 x 4)
+  const gg = new VoxelCraftGrid(13, 36, 4, { voxelSizeMeters: VS });
   const shipwoodDark = paint('timber', PAL.shipwoodDark);
   const shipwoodMid = paint('timber', PAL.shipwoodMid);
   const ironForged = paint('metal', PAL.ironForged);
 
-  gg.box(0, 0, 0, 9, 27, 2, shipwoodDark, 'timber');
-  gg.box(1, 1, 0, 8, 26, 2, shipwoodMid, 'timber');
-  gg.box(0, 0, 0, 1, 27, 2, ironForged, 'metal');
-  gg.box(8, 0, 0, 9, 27, 2, ironForged, 'metal');
-  gg.box(0, 5, 0, 9, 6, 2, ironForged, 'metal');
-  gg.box(0, 15, 0, 9, 16, 2, ironForged, 'metal');
-  gg.box(0, 24, 0, 9, 27, 2, ironForged, 'metal');
+  gg.box(0, 0, 0, 12, 35, 3, shipwoodDark, 'timber');
+  gg.box(1, 1, 0, 11, 34, 3, shipwoodMid, 'timber');
+  gg.box(0, 0, 0, 1, 35, 3, ironForged, 'metal');
+  gg.box(11, 0, 0, 12, 35, 3, ironForged, 'metal');
+  gg.box(0, 6, 0, 12, 8, 3, ironForged, 'metal');
+  gg.box(0, 19, 0, 12, 21, 3, ironForged, 'metal');
+  gg.box(0, 31, 0, 12, 35, 3, ironForged, 'metal');
   return gg;
 }
 
 function buildKitchenSignSubGrid() {
-  // Hanging hammered-copper fish-and-flame kitchen signboard (10 x 12 x 2)
-  const sg = new VoxelCraftGrid(10, 12, 2, { voxelSizeMeters: VS });
+  // Hanging hammered-copper fish-and-flame kitchen signboard (13 x 15 x 3)
+  const sg = new VoxelCraftGrid(13, 15, 3, { voxelSizeMeters: VS });
   const ironForged = paint('metal', PAL.ironForged);
   const copperHood = paint('metal', PAL.copperHood);
   const brassTrim = paint('metal', PAL.brassTrim);
 
-  sg.box(2, 9, 0, 2, 11, 1, ironForged, 'metal');
-  sg.box(7, 9, 0, 7, 11, 1, ironForged, 'metal');
-  sg.box(0, 0, 0, 9, 8, 1, ironForged, 'metal');
-  sg.box(1, 1, 0, 8, 7, 1, copperHood, 'metal');
+  sg.box(3, 11, 1, 3, 14, 1, ironForged, 'metal');
+  sg.box(9, 11, 1, 9, 14, 1, ironForged, 'metal');
+  sg.box(0, 0, 0, 12, 10, 2, ironForged, 'metal');
+  sg.box(1, 1, 0, 11, 9, 2, copperHood, 'metal');
   // Embossed brass fish & flame crest
-  sg.box(2, 3, 0, 6, 5, 1, brassTrim, 'metal');
-  sg.box(7, 2, 0, 7, 6, 1, brassTrim, 'metal');
+  sg.box(3, 3, 0, 8, 7, 2, brassTrim, 'metal');
+  sg.box(9, 2, 0, 10, 8, 2, brassTrim, 'metal');
   return sg;
 }
 
@@ -734,6 +790,10 @@ function attachKineticChild(handle, nodeName, subGrid, worldPos, pivotLocal, lod
     handle.object3D.children = [];
   }
   handle.object3D.children.push(childGroup);
+  handle.object3D.getObjectByName = (name) => {
+    if (name === handle.object3D.name) return handle.object3D;
+    return handle.object3D.children.find((c) => c && c.name === name) || null;
+  };
 }
 
 // =============================================================================
@@ -741,7 +801,9 @@ function attachKineticChild(handle, nodeName, subGrid, worldPos, pivotLocal, lod
 // =============================================================================
 
 export function build(id = entryId, ctx = {}) {
-  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
+  const rawCtx = typeof id === 'object' && id !== null ? id : ctx;
+  const resolvedId = typeof id === 'string' && id ? id : entryId;
+  const effectiveCtx = { ...rawCtx, lodLevel: rawCtx.lodLevel ?? rawCtx.lod ?? 0 };
   const lodLevel = effectiveCtx.lodLevel;
   const paneRecords = [];
   const g = buildKitchenStageGrid(paneRecords);
@@ -751,14 +813,14 @@ export function build(id = entryId, ctx = {}) {
   const signGrid = buildKitchenSignSubGrid();
 
   // Mandatory grid inspection before meshing
-  ctx?.inspectGrid?.(g, 'root');
-  ctx?.inspectGrid?.(spitGrid, SPIT_NODE);
-  ctx?.inspectGrid?.(gateGrid, GATE_NODE);
-  ctx?.inspectGrid?.(signGrid, SIGN_NODE);
+  effectiveCtx?.inspectGrid?.(g, 'root');
+  effectiveCtx?.inspectGrid?.(spitGrid, SPIT_NODE);
+  effectiveCtx?.inspectGrid?.(gateGrid, GATE_NODE);
+  effectiveCtx?.inspectGrid?.(signGrid, SIGN_NODE);
 
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toLocalX(28), toLocalY(EAVES - 14), toLocalZ(HALL_Z1 + 3.5)]),
+      position: Object.freeze([toLocalX(36), toLocalY(EAVES - 18), toLocalZ(HALL_Z1 + 4.5)]),
       size: Object.freeze([0.56, 1.36]),
       rotation: Object.freeze([0, 0, 0]),
       pin: 'top',
@@ -767,7 +829,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.2,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(52), toLocalY(EAVES - 14), toLocalZ(HALL_Z1 + 3.5)]),
+      position: Object.freeze([toLocalX(67), toLocalY(EAVES - 18), toLocalZ(HALL_Z1 + 4.5)]),
       size: Object.freeze([0.56, 1.36]),
       rotation: Object.freeze([0, 0, 0]),
       pin: 'top',
@@ -776,7 +838,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.7,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(100), toLocalY(EAVES - 14), toLocalZ(HALL_Z1 + 3.5)]),
+      position: Object.freeze([toLocalX(129), toLocalY(EAVES - 18), toLocalZ(HALL_Z1 + 4.5)]),
       size: Object.freeze([0.56, 1.36]),
       rotation: Object.freeze([0, 0, 0]),
       pin: 'top',
@@ -785,7 +847,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 1.2,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(124), toLocalY(EAVES - 14), toLocalZ(HALL_Z1 + 3.5)]),
+      position: Object.freeze([toLocalX(160), toLocalY(EAVES - 18), toLocalZ(HALL_Z1 + 4.5)]),
       size: Object.freeze([0.56, 1.36]),
       rotation: Object.freeze([0, 0, 0]),
       pin: 'top',
@@ -794,7 +856,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 1.7,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(HALL_X0 - 3.5), toLocalY(EAVES - 17), toLocalZ(58)]),
+      position: Object.freeze([toLocalX(HALL_X0 - 4.5), toLocalY(EAVES - 22), toLocalZ(75)]),
       size: Object.freeze([0.56, 1.44]),
       rotation: Object.freeze([0, -round4(Math.PI * 0.5), 0]),
       pin: 'top',
@@ -803,7 +865,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 2.2,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(HALL_X1 + 3.5), toLocalY(EAVES - 17), toLocalZ(58)]),
+      position: Object.freeze([toLocalX(HALL_X1 + 4.5), toLocalY(EAVES - 22), toLocalZ(75)]),
       size: Object.freeze([0.56, 1.44]),
       rotation: Object.freeze([0, round4(Math.PI * 0.5), 0]),
       pin: 'top',
@@ -813,7 +875,7 @@ export function build(id = entryId, ctx = {}) {
     }),
   ]);
 
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(resolvedId, g, effectiveCtx, {
     roughness: 0.78,
     metalness: 0.24,
     groundOffsetY: 0,
@@ -833,7 +895,7 @@ export function build(id = entryId, ctx = {}) {
     SPIT_NODE,
     spitGrid,
     [toLocalX(SPIT_GX), toLocalY(SPIT_GY), toLocalZ(SPIT_GZ)],
-    [toLocalX(SPIT_GX), toLocalY(SPIT_GY + 3), toLocalZ(SPIT_GZ)],
+    [toLocalX(SPIT_GX), toLocalY(SPIT_GY + 4), toLocalZ(SPIT_GZ)],
     lodLevel
   );
   attachKineticChild(
@@ -849,7 +911,7 @@ export function build(id = entryId, ctx = {}) {
     SIGN_NODE,
     signGrid,
     [toLocalX(SIGN_GX), toLocalY(SIGN_GY), toLocalZ(SIGN_GZ)],
-    [toLocalX(SIGN_GX), toLocalY(SIGN_GY + 11), toLocalZ(SIGN_GZ)],
+    [toLocalX(SIGN_GX), toLocalY(SIGN_GY + 14), toLocalZ(SIGN_GZ)],
     lodLevel
   );
 

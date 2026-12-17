@@ -1,0 +1,51 @@
+{
+  "wave": "U1F05",
+  "standard": "unified_variant_b_0.0625m",
+  "assignedIds": [
+    "c1_prem_bridgehead_stone_general_shop",
+    "c1_prem_greyharbor_teak_fish_warehouse",
+    "c1_prem_royal_road_coaching_inn_yard",
+    "c5_prem_emerald_retort_alchemy_apothecarion",
+    "c1_settle_landmark_deepwater_timber_jetty"
+  ],
+  "manifestIds": [
+    "c1_prem_bridgehead_stone_general_shop",
+    "c1_prem_greyharbor_teak_fish_warehouse",
+    "c1_prem_royal_road_coaching_inn_yard",
+    "c5_prem_emerald_retort_alchemy_apothecarion",
+    "c1_settle_landmark_deepwater_timber_jetty"
+  ],
+  "idSetParity": true,
+  "routes": [
+    {
+      "id": "c1_prem_bridgehead_stone_general_shop",
+      "file": "src/content/packs/premises/p3b_c1_prem_bridgehead_stone_general_shop.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c1_prem_greyharbor_teak_fish_warehouse",
+      "file": "src/content/packs/premises/p3b_c1_prem_greyharbor_teak_fish_warehouse.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c1_prem_royal_road_coaching_inn_yard",
+      "file": "src/content/packs/premises/p3b_c1_prem_royal_road_coaching_inn_yard.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c5_prem_emerald_retort_alchemy_apothecarion",
+      "file": "src/content/packs/premises/p3b_c5_prem_emerald_retort_alchemy_apothecarion.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c1_settle_landmark_deepwater_timber_jetty",
+      "file": "src/content/packs/settlement_layouts/p4s2_deepwater_timber_jetty.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    }
+  ]
+}

@@ -1,0 +1,179 @@
+{
+  "wave": "U1F11",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalModified": [],
+  "illegalUntracked": [],
+  "results": [
+    {
+      "id": "c6_homeland_orc_hide_yurt_lodge",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_orc_hide_yurt_lodge.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 123736,
+      "newVerts": 196204,
+      "lod1Verts": 103184,
+      "minVerts": 173230,
+      "maxVerts": 335000,
+      "oldColors": 4556,
+      "newColors": 5844,
+      "minColors": 5467,
+      "oldSizeM": [
+        9.6,
+        9.2,
+        9.6
+      ],
+      "newSizeM": [
+        9.625,
+        9.1875,
+        9.625
+      ],
+      "driftPct": [
+        0.26,
+        0.14,
+        0.26
+      ],
+      "minY": 0,
+      "drawCalls": 7,
+      "errors": []
+    },
+    {
+      "id": "c6_lab_boss_bronze_gate",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_boss_bronze_gate.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 113100,
+      "newVerts": 167088,
+      "lod1Verts": 78152,
+      "minVerts": 158340,
+      "maxVerts": 335000,
+      "oldColors": 3539,
+      "newColors": 4720,
+      "minColors": 4247,
+      "oldSizeM": [
+        11.2,
+        10.64,
+        7.04
+      ],
+      "newSizeM": [
+        11.1876,
+        10.625,
+        7.0626
+      ],
+      "driftPct": [
+        0.11,
+        0.14,
+        0.32
+      ],
+      "minY": 0,
+      "drawCalls": 5,
+      "errors": []
+    },
+    {
+      "id": "c6_lab_relief_vault_corridor",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_relief_vault_corridor.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 147988,
+      "newVerts": 231240,
+      "lod1Verts": 101064,
+      "minVerts": 207183,
+      "maxVerts": 335000,
+      "oldColors": 5519,
+      "newColors": 6658,
+      "minColors": 6623,
+      "oldSizeM": [
+        9.68,
+        8.24,
+        11.12
+      ],
+      "newSizeM": [
+        9.6876,
+        8.25,
+        11.0626
+      ],
+      "driftPct": [
+        0.08,
+        0.12,
+        0.52
+      ],
+      "minY": 0,
+      "drawCalls": 3,
+      "errors": []
+    },
+    {
+      "id": "c7_dw_camp_cliff_lee_shelter",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_cliff_lee_shelter.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 66344,
+      "newVerts": 136540,
+      "lod1Verts": 66160,
+      "minVerts": 95000,
+      "maxVerts": 335000,
+      "oldColors": 3246,
+      "newColors": 5129,
+      "minColors": 3895,
+      "oldSizeM": [
+        10.32,
+        7.12,
+        8.4
+      ],
+      "newSizeM": [
+        10.3126,
+        7.125,
+        8.375
+      ],
+      "driftPct": [
+        0.07,
+        0.07,
+        0.3
+      ],
+      "minY": 0,
+      "drawCalls": 3,
+      "errors": []
+    },
+    {
+      "id": "c7_dw_camp_outpost_pavilion",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_outpost_pavilion.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 55216,
+      "newVerts": 118208,
+      "lod1Verts": 50060,
+      "minVerts": 95000,
+      "maxVerts": 335000,
+      "oldColors": 3189,
+      "newColors": 4227,
+      "minColors": 3827,
+      "oldSizeM": [
+        10.32,
+        10.48,
+        10.32
+      ],
+      "newSizeM": [
+        10.3126,
+        10.4375,
+        10.3126
+      ],
+      "driftPct": [
+        0.07,
+        0.41,
+        0.07
+      ],
+      "minY": 0,
+      "drawCalls": 5,
+      "errors": []
+    }
+  ]
+}

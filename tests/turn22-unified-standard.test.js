@@ -281,17 +281,17 @@ test('repository static scan matches exact p3b/p4s2/p5b (285) and laXX (393) cou
   assert.equal(scan.buckets.p4b.total, 0);
   assert.equal(scan.buckets.la.total, 393);
   assert.equal(scan.buckets.p3b.fail, 140);
-  assert.equal(scan.buckets.p4s2.fail, 140);
+  assert.equal(scan.buckets.p4s2.fail, 137);
   assert.equal(scan.buckets.p5b.fail, 5);
   assert.equal(scan.buckets.la.errorCodes.voxel_too_coarse || 0, 0);
   assert.equal(scan.buckets.la.fineVoxel, 369);
   assert.equal(QUALITY_THRESHOLDS.BUILDING_MAX_VOXEL_M, 0.0625);
 
   const qIdx = collectPackQualityIndex(REPO_ROOT);
-  assert.equal(qIdx.byBucket.p3b, 140);
-  assert.equal(qIdx.byBucket.p4s2, 140);
-  assert.equal(qIdx.byBucket.p5b, 5);
-  assert.ok(qIdx.nonStandardIds.size >= 285);
+  assert.equal(qIdx.byBucket.p3b, 94);
+  assert.equal(qIdx.byBucket.p4s2, 93);
+  assert.equal(qIdx.byBucket.p5b, 3);
+  assert.equal(qIdx.nonStandardIds.size, 222);
 });
 
 test('showcase index encodes/decodes nonStandard backward-compatibly and marks real pack overrides', async () => {
@@ -361,7 +361,7 @@ test('showcase index encodes/decodes nonStandard backward-compatibly and marks r
     ['fine_house', 'coarse_house', 'coarse_hall']
   );
 
-  // Real pack buildCatalogIndex integration (ancient_ruins_and_shrines has 7 p3b + 1 p4s2)
+  // Real pack buildCatalogIndex integration (ancient_ruins_and_shrines: 8 pre-U1F, 3 upgraded in U1F -> 5 remaining)
   const tmpCache = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-idx-std-'));
   try {
     const built = await buildCatalogIndex({
@@ -371,7 +371,7 @@ test('showcase index encodes/decodes nonStandard backward-compatibly and marks r
       workerCount: 1,
       probeLegacy: false,
     });
-    assert.equal(built.stats.nonStandardCount, 8);
+    assert.equal(built.stats.nonStandardCount, 5);
     const dec = decodeCatalogIndex(built.payload, []);
     const turret = dec.items.find((x) => x.entry.id === 'c10_run_castle_turret_ruin');
     const altar = dec.items.find((x) => x.entry.id === 'c10_run_bluestone_fruit_altar');

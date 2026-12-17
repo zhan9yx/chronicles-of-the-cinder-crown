@@ -1,0 +1,51 @@
+{
+  "wave": "U1F04",
+  "standard": "unified_variant_b_0.0625m",
+  "assignedIds": [
+    "c5_rur_lakeside_angler_net_boathouse",
+    "c5_rur_waterwheel_grain_mill",
+    "c1_lab_aquifer_crystal_survey_shelter",
+    "c1_lab_enclave_shadow_caravan_delver_camp",
+    "c1_lab_monster_chef_ironpot_safehouse"
+  ],
+  "manifestIds": [
+    "c5_rur_lakeside_angler_net_boathouse",
+    "c5_rur_waterwheel_grain_mill",
+    "c1_lab_aquifer_crystal_survey_shelter",
+    "c1_lab_enclave_shadow_caravan_delver_camp",
+    "c1_lab_monster_chef_ironpot_safehouse"
+  ],
+  "idSetParity": true,
+  "routes": [
+    {
+      "id": "c5_rur_lakeside_angler_net_boathouse",
+      "file": "src/content/packs/buildings_rural/p3b_c5_rur_lakeside_angler_net_boathouse.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c5_rur_waterwheel_grain_mill",
+      "file": "src/content/packs/buildings_rural/p3b_c5_rur_waterwheel_grain_mill.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c1_lab_aquifer_crystal_survey_shelter",
+      "file": "src/content/packs/labyrinth_structures/p4s2_aquifer_crystal_survey_shelter.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c1_lab_enclave_shadow_caravan_delver_camp",
+      "file": "src/content/packs/labyrinth_structures/p4s2_shadow_caravan_delver_camp.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c1_lab_monster_chef_ironpot_safehouse",
+      "file": "src/content/packs/labyrinth_structures/p4s2_monster_chef_ironpot_safehouse.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    }
+  ]
+}

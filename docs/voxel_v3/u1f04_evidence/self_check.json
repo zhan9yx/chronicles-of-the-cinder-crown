@@ -1,0 +1,179 @@
+{
+  "wave": "U1F04",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalModified": [],
+  "illegalUntracked": [],
+  "results": [
+    {
+      "id": "c5_rur_lakeside_angler_net_boathouse",
+      "relPath": "src/content/packs/buildings_rural/p3b_c5_rur_lakeside_angler_net_boathouse.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 60980,
+      "newVerts": 147956,
+      "lod1Verts": 80164,
+      "minVerts": 95000,
+      "maxVerts": 335000,
+      "oldColors": 2281,
+      "newColors": 3954,
+      "minColors": 2737,
+      "oldSizeM": [
+        10.9,
+        10.7,
+        9.5
+      ],
+      "newSizeM": [
+        11.125,
+        10.6875,
+        9.4376
+      ],
+      "driftPct": [
+        2.06,
+        0.12,
+        0.66
+      ],
+      "minY": 0,
+      "drawCalls": 9,
+      "errors": []
+    },
+    {
+      "id": "c5_rur_waterwheel_grain_mill",
+      "relPath": "src/content/packs/buildings_rural/p3b_c5_rur_waterwheel_grain_mill.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 114448,
+      "newVerts": 267568,
+      "lod1Verts": 109564,
+      "minVerts": 160227,
+      "maxVerts": 335000,
+      "oldColors": 1918,
+      "newColors": 6532,
+      "minColors": 2302,
+      "oldSizeM": [
+        11.28,
+        9.52,
+        9.04
+      ],
+      "newSizeM": [
+        11.25,
+        9.5,
+        9
+      ],
+      "driftPct": [
+        0.27,
+        0.21,
+        0.44
+      ],
+      "minY": 0,
+      "drawCalls": 4,
+      "errors": []
+    },
+    {
+      "id": "c1_lab_aquifer_crystal_survey_shelter",
+      "relPath": "src/content/packs/labyrinth_structures/p4s2_aquifer_crystal_survey_shelter.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 65624,
+      "newVerts": 137264,
+      "lod1Verts": 63012,
+      "minVerts": 95000,
+      "maxVerts": 335000,
+      "oldColors": 3429,
+      "newColors": 5443,
+      "minColors": 4115,
+      "oldSizeM": [
+        10.24,
+        6.96,
+        7.68
+      ],
+      "newSizeM": [
+        10.25,
+        6.9375,
+        7.6876
+      ],
+      "driftPct": [
+        0.1,
+        0.32,
+        0.1
+      ],
+      "minY": 0,
+      "drawCalls": 3,
+      "errors": []
+    },
+    {
+      "id": "c1_lab_enclave_shadow_caravan_delver_camp",
+      "relPath": "src/content/packs/labyrinth_structures/p4s2_shadow_caravan_delver_camp.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 103812,
+      "newVerts": 237316,
+      "lod1Verts": 119228,
+      "minVerts": 145337,
+      "maxVerts": 335000,
+      "oldColors": 3622,
+      "newColors": 4447,
+      "minColors": 4346,
+      "oldSizeM": [
+        14,
+        10.3,
+        12.8
+      ],
+      "newSizeM": [
+        14,
+        10.25,
+        12.8126
+      ],
+      "driftPct": [
+        0,
+        0.49,
+        0.1
+      ],
+      "minY": 0,
+      "drawCalls": 8,
+      "errors": []
+    },
+    {
+      "id": "c1_lab_monster_chef_ironpot_safehouse",
+      "relPath": "src/content/packs/labyrinth_structures/p4s2_monster_chef_ironpot_safehouse.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 47988,
+      "newVerts": 113368,
+      "lod1Verts": 55144,
+      "minVerts": 95000,
+      "maxVerts": 335000,
+      "oldColors": 2781,
+      "newColors": 3971,
+      "minColors": 3337,
+      "oldSizeM": [
+        9.6,
+        8,
+        7.8
+      ],
+      "newSizeM": [
+        9.5626,
+        8,
+        7.75
+      ],
+      "driftPct": [
+        0.39,
+        0,
+        0.64
+      ],
+      "minY": 0,
+      "drawCalls": 3,
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,179 @@
+{
+  "wave": "U1F06",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalModified": [],
+  "illegalUntracked": [],
+  "results": [
+    {
+      "id": "c1_settle_landmark_stepped_plaza_fountain_obelisk",
+      "relPath": "src/content/packs/settlement_layouts/p4s2_stepped_plaza_fountain_obelisk.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 70824,
+      "newVerts": 180564,
+      "lod1Verts": 67896,
+      "minVerts": 99154,
+      "maxVerts": 335000,
+      "oldColors": 3431,
+      "newColors": 5390,
+      "minColors": 4117,
+      "oldSizeM": [
+        11.2,
+        11.4,
+        11.2
+      ],
+      "newSizeM": [
+        11.25,
+        11.375,
+        11.25
+      ],
+      "driftPct": [
+        0.45,
+        0.22,
+        0.45
+      ],
+      "minY": 0,
+      "drawCalls": 6,
+      "errors": []
+    },
+    {
+      "id": "c1_settle_planner_coastal_harbor_port",
+      "relPath": "src/content/packs/settlement_layouts/p4s2_coastal_harbor_port.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 102936,
+      "newVerts": 223108,
+      "lod1Verts": 103960,
+      "minVerts": 144110,
+      "maxVerts": 335000,
+      "oldColors": 5589,
+      "newColors": 8926,
+      "minColors": 6707,
+      "oldSizeM": [
+        17.2,
+        14.5,
+        13.8
+      ],
+      "newSizeM": [
+        16,
+        14.5,
+        13.8126
+      ],
+      "driftPct": [
+        6.98,
+        0,
+        0.09
+      ],
+      "minY": 0,
+      "drawCalls": 5,
+      "errors": []
+    },
+    {
+      "id": "c1_settle_planner_mountain_bastion_citadel",
+      "relPath": "src/content/packs/settlement_layouts/p4s2_mountain_bastion_citadel.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 155464,
+      "newVerts": 256816,
+      "lod1Verts": 110824,
+      "minVerts": 217650,
+      "maxVerts": 335000,
+      "oldColors": 3902,
+      "newColors": 5147,
+      "minColors": 4682,
+      "oldSizeM": [
+        11.92,
+        12.8,
+        11.28
+      ],
+      "newSizeM": [
+        11.9376,
+        12.8125,
+        11.3126
+      ],
+      "driftPct": [
+        0.15,
+        0.1,
+        0.29
+      ],
+      "minY": 0,
+      "drawCalls": 3,
+      "errors": []
+    },
+    {
+      "id": "c3_as_bld_starfall_vellum_cloister_library",
+      "relPath": "src/content/packs/cultures/neutral_astral_monastic_order/p3b_c3_as_bld_starfall_vellum_cloister_library.js",
+      "ok": true,
+      "compactStructure": true,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 30228,
+      "newVerts": 178404,
+      "lod1Verts": 105952,
+      "minVerts": 42319,
+      "maxVerts": 335000,
+      "oldColors": 1094,
+      "newColors": 5111,
+      "minColors": 2000,
+      "oldSizeM": [
+        10.8,
+        11.28,
+        8.96
+      ],
+      "newSizeM": [
+        10.8126,
+        11.25,
+        8.9376
+      ],
+      "driftPct": [
+        0.12,
+        0.27,
+        0.25
+      ],
+      "minY": 0,
+      "drawCalls": 5,
+      "errors": []
+    },
+    {
+      "id": "c3_ca_bld_geothermal_malt_brewhouse",
+      "relPath": "src/content/packs/cultures/commonwealth_copperanvil/p3b_c3_ca_bld_geothermal_malt_brewhouse.js",
+      "ok": true,
+      "compactStructure": true,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 29904,
+      "newVerts": 159444,
+      "lod1Verts": 95572,
+      "minVerts": 41866,
+      "maxVerts": 335000,
+      "oldColors": 1282,
+      "newColors": 4670,
+      "minColors": 2000,
+      "oldSizeM": [
+        10.56,
+        10,
+        8.8
+      ],
+      "newSizeM": [
+        10.5626,
+        10,
+        8.8126
+      ],
+      "driftPct": [
+        0.02,
+        0,
+        0.14
+      ],
+      "minY": 0,
+      "drawCalls": 5,
+      "errors": []
+    }
+  ]
+}

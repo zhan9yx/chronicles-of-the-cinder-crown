@@ -1,63 +1,57 @@
 /**
- * Phase 3 (S2_PHASE3) Wave P3B25 Seat 2 - Frontier Guild Mana Crystal Watchtower
- * (c6_guild_mana_crystal_watchtower / 魔晶瞭望塔)
+ * Session 5 Unified Variant B In-Place 6.25cm Refinement Module:
+ * Frontier Guild Mana Crystal Watchtower (`c6_guild_mana_crystal_watchtower` / 魔晶瞭望塔)
  *
- * Independent standalone Voxel V3 architecture module:
- *  - Ground Floor (0.16m): Ashlar limestone watchtower base on dark-slate plinth,
- *    corner stone buttresses fitted with vertical brass arcane conduit rails and cyan
- *    mana relay nodes, clearBox-excavated South arched entrance (zero glass), flanking
- *    stone-and-brass rune braziers on connected stone apron, ward calibration desk,
- *    mana crystal battery rack, and recessed arched watch windows (glassPanes).
- *  - Middle Floor (3.20m): Corbel-supported arcane observation chamber with pale
- *    ashlar masonry, brass conduit trim, arched star-chart lancet windows (glassPanes),
- *    indigo-and-silver guild banners (clothParts), central astrolabe star-chart table,
- *    arcane crystal-lens workbench, scroll bookcase, and warm wall lantern.
- *  - Top Floor (6.24m): Cantilevered open-arch mana crystal beacon pavilion with stone
- *    balustrade, four-sided pointed-arch stone colonnade, corner cyan signal beacons,
- *    central octagonal conduit pedestal supporting a sculpted glowing cyan-and-violet
- *    Great Mana Crystal encircled by a rotating gilded-brass Arcane Focusing Ring
- *    (named child mesh mana_crystal_focus_ring driven by kineticParts spin), crowned
- *    by a steep slate-and-brass pavilion roof and crystal finial.
- *  - Continuous 1:2 switchback staircases connect Floor 0 -> Floor 1 (West stairwell)
- *    and Floor 1 -> Floor 2 (East stairwell) with >= 2.0m clear headroom throughout.
+ * Upgraded to 0.0625m (1/16m) micro-voxel precision (S = 1.28) with:
+ *  - Full `paint()` surface craft across pale ashlar limestone (with plinth dampness and
+ *    under-corbel shadow), dark-slate plinth, floor tiles, slate-tile spire roof, oak/walnut
+ *    furnishings, and forged brass arcane conduits.
+ *  - `ArchitecturalRelief` (`wallFrame`, `archRing`, `steppedPier`) 6.25cm arched South
+ *    watchtower portal with flanking stepped pilasters, arched lancet window hoods on 1F/2F,
+ *    and open-arch stone colonnade spandrel arches on the 3F mana crystal beacon pavilion.
+ *  - Preserved 3 walkable floors linked by continuous 1:2 switchback staircases (`Floor 0 -> 1`
+ *    and `Floor 1 -> 2`), unobstructed South archway (zero glass), rotating gilded-brass
+ *    `mana_crystal_focus_ring` kinetic submesh, 8 `glassPanes`, 4 `clothParts`, 5
+ *    `interactionSockets`, and all 9 named exports.
  */
 
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { VoxelCraftGrid, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c6_guild_mana_crystal_watchtower';
 
-const VS = 0.08;
-const W = 128;
-const H = 198;
-const D = 128;
+const VS = 0.0625;
+const W = 164;
+const H = 254;
+const D = 164;
 
 const HALF_X = W * 0.5;
 const HALF_Z = D * 0.5;
-const CX = 64;
-const CZ = 64;
+const CX = 82;
+const CZ = 82;
 
-const PLAN_A = 24;
-const PLAN_B = 104;
-const PLAN_C = 24;
-const PLAN_D = 104;
-const WALL_T = 4;
+const PLAN_A = 31;
+const PLAN_B = 133;
+const PLAN_C = 31;
+const PLAN_D = 133;
+const WALL_T = 5;
 
-const JET_A = 20;
-const JET_B = 108;
-const JET_C = 20;
-const JET_D = 108;
-const WALL2_T = 3;
+const JET_A = 26;
+const JET_B = 138;
+const JET_C = 26;
+const JET_D = 138;
+const WALL2_T = 4;
 
 const GRADE = 0;
-const FLOOR1_TOP = 2;
-const FLOOR2_SLAB_Y0 = 38;
-const FLOOR2_SLAB_Y1 = 39;
-const FLOOR2_TOP = 40;
-const FLOOR3_SLAB_Y0 = 76;
-const FLOOR3_SLAB_Y1 = 77;
-const FLOOR3_TOP = 78;
-const PLATE = 132;
+const FLOOR1_TOP = 3;
+const FLOOR2_SLAB_Y0 = 49;
+const FLOOR2_SLAB_Y1 = 50;
+const FLOOR2_TOP = 51;
+const FLOOR3_SLAB_Y0 = 97;
+const FLOOR3_SLAB_Y1 = 98;
+const FLOOR3_TOP = 99;
+const PLATE = 169;
 
 const MAT_METAL = 'forged_metal';
 const MAT_LAMP = 'emissive_lamp';
@@ -92,13 +86,14 @@ export const spec = Object.freeze({
   nameEn: 'Mana Crystal Watchtower',
   districtId: 'kingdom_morningstar_frontier_guild',
   paletteKey: 'guild_ashlar_brass_mana_crystal',
+  voxelSizeMeters: VS,
   plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
   grade: GRADE,
   plate: PLATE,
   span: Object.freeze([W, H, D]),
   minY: 0,
-  doorW: +(19 * VS).toFixed(4),
-  doorH: +(29 * VS).toFixed(4),
+  doorW: +(24 * VS).toFixed(4),
+  doorH: +(37 * VS).toFixed(4),
 });
 
 export const interiorMeta = Object.freeze({
@@ -114,8 +109,8 @@ export const interiorMeta = Object.freeze({
       x: toX(CX),
       y: F1_M,
       z: toZ(PLAN_D),
-      clearWidthM: +(19 * VS).toFixed(4),
-      clearHeightM: +(29 * VS).toFixed(4),
+      clearWidthM: +(24 * VS).toFixed(4),
+      clearHeightM: +(37 * VS).toFixed(4),
     }),
   ]),
   rooms: Object.freeze([
@@ -161,25 +156,25 @@ export const interiorMeta = Object.freeze({
       id: 'ground_to_observation_stair',
       fromFloor: 0,
       toFloor: 1,
-      start: Object.freeze({ x: toX(35), y: F1_M, z: toZ(78) }),
-      end: Object.freeze({ x: toX(48), y: F2_M, z: toZ(78) }),
-      widthM: +(13 * VS).toFixed(4),
+      start: Object.freeze({ x: toX(45), y: F1_M, z: toZ(99) }),
+      end: Object.freeze({ x: toX(62), y: F2_M, z: toZ(99) }),
+      widthM: +(17 * VS).toFixed(4),
     }),
     Object.freeze({
       id: 'observation_to_beacon_stair',
       fromFloor: 1,
       toFloor: 2,
-      start: Object.freeze({ x: toX(95), y: F2_M, z: toZ(77) }),
-      end: Object.freeze({ x: toX(82), y: F3_M, z: toZ(77) }),
-      widthM: +(13 * VS).toFixed(4),
+      start: Object.freeze({ x: toX(122), y: F2_M, z: toZ(98) }),
+      end: Object.freeze({ x: toX(105), y: F3_M, z: toZ(98) }),
+      widthM: +(17 * VS).toFixed(4),
     }),
   ]),
   furnitureZones: Object.freeze([
-    Object.freeze({ id: 'ward_calibration_desk', role: 'desk', floor: 0, x: toX(84), y: F1_M, z: toZ(61) }),
-    Object.freeze({ id: 'mana_capacitor_rack', role: 'rack', floor: 0, x: toX(75), y: F1_M, z: toZ(31) }),
-    Object.freeze({ id: 'astrolabe_chart_table', role: 'table', floor: 1, x: toX(66), y: F2_M, z: toZ(52) }),
-    Object.freeze({ id: 'arcane_lens_workbench', role: 'workbench', floor: 1, x: toX(65), y: F2_M, z: toZ(100) }),
-    Object.freeze({ id: 'mana_beacon_console', role: 'console', floor: 2, x: toX(CX), y: F3_M, z: toZ(76) }),
+    Object.freeze({ id: 'ward_calibration_desk', role: 'desk', floor: 0, x: toX(108), y: F1_M, z: toZ(78) }),
+    Object.freeze({ id: 'mana_capacitor_rack', role: 'rack', floor: 0, x: toX(96), y: F1_M, z: toZ(40) }),
+    Object.freeze({ id: 'astrolabe_chart_table', role: 'table', floor: 1, x: toX(84), y: F2_M, z: toZ(67) }),
+    Object.freeze({ id: 'arcane_lens_workbench', role: 'workbench', floor: 1, x: toX(83), y: F2_M, z: toZ(128) }),
+    Object.freeze({ id: 'mana_beacon_console', role: 'console', floor: 2, x: toX(CX), y: F3_M, z: toZ(97) }),
   ]),
 });
 
@@ -188,7 +183,7 @@ export const kineticParts = Object.freeze([
     node: MAT_RING,
     mode: 'spin',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toX(CX), toY(110), toZ(CZ)]),
+    pivot: Object.freeze([toX(CX), toY(141), toZ(CZ)]),
     speed: 0.72,
   }),
 ]);
@@ -197,34 +192,34 @@ export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
     Object.freeze({
       id: 'watchtower_south_arch_door_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(CX), y: F1_M, z: toZ(114) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(CX), y: F1_M, z: toZ(146) }) }),
       contactLocal: Object.freeze({ position: Object.freeze({ x: toX(CX), y: F1_M, z: toZ(PLAN_D) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(CX), y: F1_M, z: toZ(92) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(CX), y: F1_M, z: toZ(118) }) }),
     }),
     Object.freeze({
       id: 'mana_focus_ring_control_socket',
       part: MAT_RING,
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(CX), y: F3_M, z: toZ(84) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(CX), y: F3_M, z: toZ(74) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(CX), y: F3_M, z: toZ(86) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(CX), y: F3_M, z: toZ(108) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(CX), y: F3_M, z: toZ(95) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(CX), y: F3_M, z: toZ(110) }) }),
     }),
     Object.freeze({
       id: 'ward_calibration_desk_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(84), y: F1_M, z: toZ(74) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(84), y: F1_M, z: toZ(66) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(84), y: F1_M, z: toZ(76) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(108), y: F1_M, z: toZ(95) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(108), y: F1_M, z: toZ(84) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(108), y: F1_M, z: toZ(97) }) }),
     }),
     Object.freeze({
       id: 'arcane_lens_workbench_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(65), y: F2_M, z: toZ(92) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(65), y: F2_M, z: toZ(98) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(65), y: F2_M, z: toZ(90) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(83), y: F2_M, z: toZ(118) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(83), y: F2_M, z: toZ(125) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(83), y: F2_M, z: toZ(115) }) }),
     }),
     Object.freeze({
       id: 'mana_beacon_crystal_light_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(CX), y: F3_M, z: toZ(94) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(CX), y: toY(94), z: toZ(104) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(CX), y: F3_M, z: toZ(92) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(CX), y: F3_M, z: toZ(120) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(CX), y: toY(120), z: toZ(133) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(CX), y: F3_M, z: toZ(118) }) }),
     }),
   ]),
 });
@@ -243,26 +238,26 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       socket: 'mana_focus_ring_control_socket',
       node: MAT_RING,
-      at: Object.freeze([toX(CX), F3_M, toZ(74)]),
+      at: Object.freeze([toX(CX), F3_M, toZ(95)]),
     }),
     Object.freeze({
       id: 'ward_calibration_desk',
       kind: 'counter',
       socket: 'ward_calibration_desk_socket',
-      at: Object.freeze([toX(84), F1_M, toZ(66)]),
+      at: Object.freeze([toX(108), F1_M, toZ(84)]),
     }),
     Object.freeze({
       id: 'arcane_lens_workbench',
       kind: 'station',
       domain: 'alchemy',
       socket: 'arcane_lens_workbench_socket',
-      at: Object.freeze([toX(65), F2_M, toZ(98)]),
+      at: Object.freeze([toX(83), F2_M, toZ(125)]),
     }),
     Object.freeze({
       id: 'mana_beacon_crystal_light',
       kind: 'light',
       socket: 'mana_beacon_crystal_light_socket',
-      at: Object.freeze([toX(CX), toY(94), toZ(104)]),
+      at: Object.freeze([toX(CX), toY(120), toZ(133)]),
     }),
   ]),
 });
@@ -271,6 +266,7 @@ const PAL = Object.freeze({
   plinthDark: 0x3f4352,
   plinthMid: 0x525666,
   plinthTrim: 0x676a7a,
+  mossTint: 0x4b5c4d,
   ashlarLight: 0xdedfe8,
   ashlarMid: 0xc2c4d1,
   ashlarDeep: 0x9ea2b5,
@@ -302,18 +298,54 @@ const PAL = Object.freeze({
   runeCyan: 0x6ee7ff,
 });
 
-function hash3(x, y, z) {
-  let n = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
-  n = (n ^ (n >> 13)) * 1274126177;
-  return ((n ^ (n >> 16)) >>> 0) / 4294967295;
+// Surface craft paint functions (6.25cm micro-voxel precision)
+const P_PLINTH_DK = paint('ashlar', PAL.plinthDark, { courseH: 5, blockW: 11, variance: 0.08 });
+const P_PLINTH_MD = paint('ashlar', PAL.plinthMid, { courseH: 5, blockW: 10, variance: 0.08 });
+const P_PLINTH_TR = paint('ashlar', PAL.plinthTrim, { courseH: 4, blockW: 10, variance: 0.07 });
+const P_ASHLAR_LT = paint('ashlar', PAL.ashlarLight, { courseH: 5, blockW: 11, variance: 0.08 });
+const P_ASHLAR_MD = paint('ashlar', PAL.ashlarMid, { courseH: 5, blockW: 10, variance: 0.08 });
+const P_QUOIN_DK = paint('ashlar', PAL.quoinDark, { courseH: 4, blockW: 8, variance: 0.07 });
+const P_QUOIN_LT = paint('ashlar', PAL.quoinLight, { courseH: 4, blockW: 8, variance: 0.07 });
+const P_CORNICE = paint('ashlar', PAL.cornice, { courseH: 4, blockW: 9, variance: 0.06 });
+const P_SLATE_DK = paint('tile', PAL.slateDark, { variance: 0.09 });
+const P_SLATE_MD = paint('tile', PAL.slateMid, { variance: 0.09 });
+const P_FLOOR_A = paint('ashlar', PAL.floorA, { courseH: 4, blockW: 8, variance: 0.07 });
+const P_FLOOR_B = paint('ashlar', PAL.floorB, { courseH: 4, blockW: 8, variance: 0.07 });
+const P_TIMBER_DK = paint('timber', PAL.timberDark, { variance: 0.08 });
+const P_OAK = paint('timber', PAL.oakPlank, { variance: 0.08 });
+const P_IRON = paint('metal', PAL.iron, { variance: 0.07 });
+const P_BRASS = paint('metal', PAL.brass, { variance: 0.08 });
+const P_BRASS_BR = paint('metal', PAL.brassBright, { variance: 0.08 });
+const P_CRYSTAL_DP = paint('glaze', PAL.crystalDeep, { variance: 0.08 });
+
+function ashlarWallPaint(x, y, z) {
+  const base = (((x >> 4) + (y >> 3) + (z >> 4)) & 1) === 0
+    ? P_ASHLAR_LT(x, y, z)
+    : P_ASHLAR_MD(x, y, z);
+  // Subtle damp stone & moss tint near ground plinth
+  if (y <= FLOOR1_TOP + 8) {
+    const t = Math.max(0, 1 - (y - FLOOR1_TOP) / 8);
+    if (y <= FLOOR1_TOP + 4 && (((x * 13 + z * 7 + y * 5) & 15) < 2)) {
+      return shadeColorHex(PAL.mossTint, 0.92 + ((x + z) & 3) * 0.04);
+    }
+    return shadeColorHex(base, 1 - 0.12 * t);
+  }
+  // Subtle shadow under 2F jetty overhang
+  if (y >= FLOOR2_SLAB_Y0 - 5 && y < FLOOR2_SLAB_Y0) {
+    return shadeColorHex(base, 0.9);
+  }
+  return base;
 }
 
-function blockTone(base, x, y, z, amp = 0.05, sx = 8, sy = 4, sz = 8) {
-  const bx = Math.floor(x / sx);
-  const by = Math.floor(y / sy);
-  const bz = Math.floor(z / sz);
-  const q = Math.round(hash3(bx, by, bz) * 4) / 4;
-  return shadeColorHex(base, 1 + (q * 2 - 1) * amp);
+function plinthWallPaint(x, y, z) {
+  return (((x >> 4) + (y >> 3) + (z >> 4)) & 1) === 0
+    ? P_PLINTH_DK(x, y, z)
+    : P_PLINTH_MD(x, y, z);
+}
+
+function floorTilePaint(x, y, z) {
+  const tile = (Math.floor(x / 8) + Math.floor(z / 8)) & 1;
+  return tile === 0 ? P_FLOOR_A(x, y, z) : P_FLOOR_B(x, y, z);
 }
 
 function setVox(g, x, y, z, color, mat = null) {
@@ -338,149 +370,136 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, colorFn, mat = null) {
   }
 }
 
-function ashlarTone(x, y, z) {
-  const bx = Math.floor(x / 8);
-  const by = Math.floor(y / 4);
-  const bz = Math.floor(z / 8);
-  const base = ((bx + by + bz) & 1) === 0 ? PAL.ashlarLight : PAL.ashlarMid;
-  return blockTone(base, x, y, z, 0.05, 8, 4, 8);
-}
-
-function plinthTone(x, y, z) {
-  const bx = Math.floor(x / 8);
-  const by = Math.floor(y / 4);
-  const bz = Math.floor(z / 8);
-  const base = ((bx + by + bz) & 1) === 0 ? PAL.plinthDark : PAL.plinthMid;
-  return blockTone(base, x, y, z, 0.05, 8, 4, 8);
-}
-
-function floorTileTone(x, y, z) {
-  const tile = (Math.floor(x / 6) + Math.floor(z / 6)) & 1;
-  return tile === 0 ? PAL.floorA : PAL.floorB;
-}
-
-function timberTone(x, y, z, dark = true) {
-  return blockTone(dark ? PAL.timberDark : PAL.oakPlank, x, y, z, 0.05, 6, 6, 6);
-}
-
 function buildGroundWardChamber(g, isLod1) {
-  const ashlarFn = isLod1 ? PAL.ashlarLight : ashlarTone;
-  const plinthFn = isLod1 ? PAL.plinthDark : plinthTone;
-  const floorFn = isLod1 ? PAL.floorA : floorTileTone;
+  const ashlarFn = isLod1 ? P_ASHLAR_LT : ashlarWallPaint;
+  const plinthFn = isLod1 ? P_PLINTH_DK : plinthWallPaint;
+  const floorFn = isLod1 ? P_FLOOR_A : floorTilePaint;
 
-  // Grounded dark-slate stepped plinth (y = 0..1) + connected South entrance apron
-  fillBox(g, PLAN_A - 3, 0, PLAN_C - 3, PLAN_B + 3, 1, PLAN_D + 3, plinthFn);
-  fillBox(g, 44, 0, PLAN_D + 1, 84, 0, PLAN_D + 13, PAL.plinthTrim);
-  fillBox(g, 52, 1, PLAN_D + 1, 76, 1, PLAN_D + 6, PAL.floorA);
+  // Grounded dark-slate stepped plinth (y = 0..2) + connected South entrance apron
+  fillBox(g, PLAN_A - 4, 0, PLAN_C - 4, PLAN_B + 4, 2, PLAN_D + 4, plinthFn);
+  fillBox(g, 56, 0, PLAN_D + 1, 108, 1, PLAN_D + 17, P_PLINTH_TR);
+  fillBox(g, 66, 2, PLAN_D + 1, 98, 2, PLAN_D + 8, P_FLOOR_A);
 
-  // Corner buttresses fitted with vertical brass arcane conduit rails (y = 0..37)
+  // Corner buttresses fitted with vertical brass arcane conduit rails (y = 0..48)
   const buttressCorners = [
-    [PLAN_A - 4, PLAN_A + 2, PLAN_C - 4, PLAN_C + 2, PLAN_A - 4, PLAN_C - 4],
-    [PLAN_B - 2, PLAN_B + 4, PLAN_C - 4, PLAN_C + 2, PLAN_B + 4, PLAN_C - 4],
-    [PLAN_A - 4, PLAN_A + 2, PLAN_D - 2, PLAN_D + 4, PLAN_A - 4, PLAN_D + 4],
-    [PLAN_B - 2, PLAN_B + 4, PLAN_D - 2, PLAN_D + 4, PLAN_B + 4, PLAN_D + 4],
+    [PLAN_A - 5, PLAN_A + 3, PLAN_C - 5, PLAN_C + 3, PLAN_A - 5, PLAN_C - 5],
+    [PLAN_B - 3, PLAN_B + 5, PLAN_C - 5, PLAN_C + 3, PLAN_B + 5, PLAN_C - 5],
+    [PLAN_A - 5, PLAN_A + 3, PLAN_D - 3, PLAN_D + 5, PLAN_A - 5, PLAN_D + 5],
+    [PLAN_B - 3, PLAN_B + 5, PLAN_D - 3, PLAN_D + 5, PLAN_B + 5, PLAN_D + 5],
   ];
   for (const [bx0, bx1, bz0, bz1, rx, rz] of buttressCorners) {
-    fillBox(g, bx0, 0, bz0, bx1, 20, bz1, plinthFn);
-    fillBox(g, bx0 + 1, 21, bz0 + 1, bx1 - 1, FLOOR2_SLAB_Y0 - 1, bz1 - 1, PAL.quoinDark);
+    fillBox(g, bx0, 0, bz0, bx1, 26, bz1, plinthFn);
+    fillBox(g, bx0 + 1, 27, bz0 + 1, bx1 - 1, FLOOR2_SLAB_Y0 - 1, bz1 - 1, P_QUOIN_DK);
     // Vertical brass conduit rail embedded on outer corner
     const railX0 = rx < CX ? rx + 1 : rx - 2;
     const railZ0 = rz < CZ ? rz + 1 : rz - 2;
-    fillBox(g, railX0, 4, railZ0, railX0 + 1, FLOOR2_SLAB_Y0 - 1, railZ0 + 1, PAL.brass, MAT_METAL);
+    fillBox(g, railX0, 5, railZ0, railX0 + 1, FLOOR2_SLAB_Y0 - 1, railZ0 + 1, P_BRASS, MAT_METAL);
     // Cyan mana relay node on each corner conduit
-    fillBox(g, railX0, 18, railZ0, railX0 + 1, 21, railZ0 + 1, PAL.runeCyan, MAT_LAMP);
+    fillBox(g, railX0, 23, railZ0, railX0 + 1, 27, railZ0 + 1, PAL.runeCyan, MAT_LAMP);
   }
 
-  // Main ground-floor ashlar walls (y = 2..37)
+  // Main ground-floor ashlar walls (y = 3..48)
   fillBox(g, PLAN_A, FLOOR1_TOP, PLAN_C, PLAN_B, FLOOR2_SLAB_Y0 - 1, PLAN_D, ashlarFn);
 
   // Corner slate-grey quoins & corbelled stone cornice brackets under 2F overhang
   if (!isLod1) {
     for (let y = FLOOR1_TOP; y <= FLOOR2_SLAB_Y0 - 1; y++) {
-      const band = Math.floor(y / 5) & 1;
-      const qCol = band === 0 ? PAL.quoinDark : PAL.quoinLight;
-      const longX = band === 0 ? 5 : 3;
-      const longZ = band === 0 ? 3 : 5;
+      const band = Math.floor(y / 6) & 1;
+      const qCol = band === 0 ? P_QUOIN_DK : P_QUOIN_LT;
+      const longX = band === 0 ? 6 : 4;
+      const longZ = band === 0 ? 4 : 6;
       fillBox(g, PLAN_A, y, PLAN_C, PLAN_A + longX, y, PLAN_C + longZ, qCol);
       fillBox(g, PLAN_B - longX, y, PLAN_C, PLAN_B, y, PLAN_C + longZ, qCol);
       fillBox(g, PLAN_A, y, PLAN_D - longZ, PLAN_A + longX, y, PLAN_D, qCol);
       fillBox(g, PLAN_B - longX, y, PLAN_D - longZ, PLAN_B, y, PLAN_D, qCol);
     }
-    for (let gx = JET_A + 2; gx <= JET_B - 2; gx += 10) {
-      fillBox(g, gx, 35, JET_C, gx + 2, 37, PLAN_C - 1, PAL.cornice);
-      fillBox(g, gx, 35, PLAN_D + 1, gx + 2, 37, JET_D, PAL.cornice);
+    for (let gx = JET_A + 3; gx <= JET_B - 3; gx += 12) {
+      fillBox(g, gx, 45, JET_C, gx + 2, 48, PLAN_C - 1, P_CORNICE);
+      fillBox(g, gx, 45, PLAN_D + 1, gx + 2, 48, JET_D, P_CORNICE);
     }
-    for (let gz = JET_C + 2; gz <= JET_D - 2; gz += 10) {
-      fillBox(g, JET_A, 35, gz, PLAN_A - 1, 37, gz + 2, PAL.cornice);
-      fillBox(g, PLAN_B + 1, 35, gz, JET_B, 37, gz + 2, PAL.cornice);
+    for (let gz = JET_C + 3; gz <= JET_D - 3; gz += 12) {
+      fillBox(g, JET_A, 45, gz, PLAN_A - 1, 48, gz + 2, P_CORNICE);
+      fillBox(g, PLAN_B + 1, 45, gz, JET_B, 48, gz + 2, P_CORNICE);
     }
   }
 
-  // Hollow out ground-floor interior (y = 2..37)
+  // Hollow out ground-floor interior (y = 3..48)
   g.clearBox(PLAN_A + WALL_T, FLOOR1_TOP, PLAN_C + WALL_T, PLAN_B - WALL_T, FLOOR2_SLAB_Y0 - 1, PLAN_D - WALL_T);
 
-  // Interior stone-tiled floor (y = 1)
-  fillBox(g, PLAN_A + WALL_T, 1, PLAN_C + WALL_T, PLAN_B - WALL_T, 1, PLAN_D - WALL_T, floorFn);
+  // Interior stone-tiled floor (y = 2)
+  fillBox(g, PLAN_A + WALL_T, 2, PLAN_C + WALL_T, PLAN_B - WALL_T, 2, PLAN_D - WALL_T, floorFn);
 
-  // South arched watchtower entrance: clearBox true excavation (zero glass!)
-  fillBox(g, 52, FLOOR1_TOP, PLAN_D - WALL_T, 76, 33, PLAN_D + 1, PAL.cornice);
-  g.clearBox(55, FLOOR1_TOP, PLAN_D - WALL_T - 2, 73, 27, PLAN_D + 3);
-  for (let y = 28; y <= 31; y++) {
-    const inset = (y - 27) * 2;
-    g.clearBox(55 + inset, y, PLAN_D - WALL_T - 2, 73 - inset, y, PLAN_D + 3);
+  // South arched watchtower entrance: ArchitecturalRelief stepped piers + archRing + clearBox true excavation (zero glass!)
+  const frontGroundStamp = wallFrame(g, 'front', PLAN_D);
+  steppedPier(frontGroundStamp, { center: CX - 15, base: FLOOR1_TOP, spring: 34, half: 2, stone: P_CORNICE, trim: P_QUOIN_DK });
+  steppedPier(frontGroundStamp, { center: CX + 15, base: FLOOR1_TOP, spring: 34, half: 2, stone: P_CORNICE, trim: P_QUOIN_DK });
+  archRing(frontGroundStamp, {
+    center: CX,
+    spring: 30,
+    radius: 13,
+    thickness: 3,
+    depth: 3,
+    stone: P_CORNICE,
+    joint: P_QUOIN_DK,
+    key: P_BRASS,
+  });
+  g.clearBox(CX - 12, FLOOR1_TOP, PLAN_D - WALL_T - 2, CX + 12, 35, PLAN_D + 4);
+  for (let y = 36; y <= 40; y++) {
+    const inset = (y - 35) * 2;
+    g.clearBox(CX - 12 + inset, y, PLAN_D - WALL_T - 2, CX + 12 - inset, y, PLAN_D + 4);
   }
-  fillBox(g, 55, 1, PLAN_D - WALL_T, 73, 1, PLAN_D, PAL.floorA);
+  fillBox(g, CX - 12, 2, PLAN_D - WALL_T, CX + 12, 2, PLAN_D, P_FLOOR_A);
   // Brass keystone crest above South archway
-  fillBox(g, CX - 2, 32, PLAN_D + 1, CX + 2, 35, PLAN_D + 2, PAL.brass, MAT_METAL);
-  fillBox(g, CX - 1, 33, PLAN_D + 2, CX + 1, 34, PLAN_D + 2, PAL.runeCyan, MAT_LAMP);
+  fillBox(g, CX - 2, 41, PLAN_D + 1, CX + 2, 45, PLAN_D + 3, P_BRASS, MAT_METAL);
+  fillBox(g, CX - 1, 42, PLAN_D + 3, CX + 1, 44, PLAN_D + 3, PAL.runeCyan, MAT_LAMP);
 
-  // Flanking stone-and-brass rune braziers seated on connected South stone apron (z = 113..115)
-  for (const bx of [47, 81]) {
-    fillBox(g, bx - 1, 1, PLAN_D + 9, bx + 1, 14, PLAN_D + 11, plinthFn);
-    fillBox(g, bx - 2, 15, PLAN_D + 8, bx + 2, 17, PLAN_D + 12, PAL.brass, MAT_METAL);
-    fillBox(g, bx - 1, 18, PLAN_D + 9, bx + 1, 21, PLAN_D + 11, PAL.runeCyan, MAT_LAMP);
+  // Flanking stone-and-brass rune braziers seated on connected South stone apron (z = 144..148)
+  for (const bx of [60, 104]) {
+    fillBox(g, bx - 2, 2, PLAN_D + 11, bx + 2, 18, PLAN_D + 15, plinthFn);
+    fillBox(g, bx - 3, 19, PLAN_D + 10, bx + 3, 22, PLAN_D + 16, P_BRASS, MAT_METAL);
+    fillBox(g, bx - 1, 23, PLAN_D + 12, bx + 1, 27, PLAN_D + 14, PAL.runeCyan, MAT_LAMP);
   }
 
-  // Recessed 1F arched lancet watch windows (West, North, East)
-  g.clearBox(PLAN_A, 14, 56, PLAN_A + WALL_T - 1, 26, 64);
-  fillBox(g, PLAN_A - 1, 13, 55, PLAN_A + WALL_T - 1, 13, 65, PAL.cornice);
-  fillBox(g, PLAN_A - 1, 27, 55, PLAN_A + WALL_T - 1, 28, 65, PAL.quoinDark);
+  // Recessed 1F arched lancet watch windows (West, North, East) with ArchitecturalRelief arch hoods
+  g.clearBox(PLAN_A, 18, 72, PLAN_A + WALL_T - 1, 33, 82);
+  fillBox(g, PLAN_A - 1, 16, 70, PLAN_A + WALL_T - 1, 17, 84, P_CORNICE);
+  fillBox(g, PLAN_A - 1, 34, 70, PLAN_A + WALL_T - 1, 35, 84, P_QUOIN_DK);
+  archRing(wallFrame(g, 'left', PLAN_A), { center: 77, spring: 30, radius: 6, thickness: 2, depth: 2, stone: P_CORNICE, joint: P_QUOIN_DK, key: P_BRASS });
 
-  g.clearBox(68, 14, PLAN_C, 76, 26, PLAN_C + WALL_T - 1);
-  fillBox(g, 67, 13, PLAN_C - 1, 77, 13, PLAN_C + WALL_T - 1, PAL.cornice);
-  fillBox(g, 67, 27, PLAN_C - 1, 77, 28, PLAN_C + WALL_T - 1, PAL.quoinDark);
+  g.clearBox(87, 18, PLAN_C, 97, 33, PLAN_C + WALL_T - 1);
+  fillBox(g, 85, 16, PLAN_C - 1, 99, 17, PLAN_C + WALL_T - 1, P_CORNICE);
+  fillBox(g, 85, 34, PLAN_C - 1, 99, 35, PLAN_C + WALL_T - 1, P_QUOIN_DK);
+  archRing(wallFrame(g, 'rear', PLAN_C), { center: 92, spring: 30, radius: 6, thickness: 2, depth: 2, stone: P_CORNICE, joint: P_QUOIN_DK, key: P_BRASS });
 
-  g.clearBox(PLAN_B - WALL_T + 1, 14, 46, PLAN_B, 26, 54);
-  fillBox(g, PLAN_B - WALL_T + 1, 13, 45, PLAN_B + 1, 13, 55, PAL.cornice);
-  fillBox(g, PLAN_B - WALL_T + 1, 27, 45, PLAN_B + 1, 28, 55, PAL.quoinDark);
+  g.clearBox(PLAN_B - WALL_T + 1, 18, 59, PLAN_B, 33, 69);
+  fillBox(g, PLAN_B - WALL_T + 1, 16, 57, PLAN_B + 1, 17, 71, P_CORNICE);
+  fillBox(g, PLAN_B - WALL_T + 1, 34, 57, PLAN_B + 1, 35, 71, P_QUOIN_DK);
+  archRing(wallFrame(g, 'right', PLAN_B), { center: 64, spring: 30, radius: 6, thickness: 2, depth: 2, stone: P_CORNICE, joint: P_QUOIN_DK, key: P_BRASS });
 
   if (isLod1) return;
 
-  // Ground-floor interior furnishings (grounded on y = 2 or inner walls)
-  const oakDark = (x, y, z) => timberTone(x, y, z, true);
-  const oakMid = (x, y, z) => timberTone(x, y, z, false);
+  // Ground-floor interior furnishings (grounded on y = 3 or inner walls)
+  // Ward-calibration duty desk (x = 97..118, z = 74..84)
+  fillBox(g, 97, FLOOR1_TOP, 74, 100, 13, 84, P_TIMBER_DK);
+  fillBox(g, 115, FLOOR1_TOP, 74, 118, 13, 84, P_TIMBER_DK);
+  fillBox(g, 97, FLOOR1_TOP, 74, 118, 13, 76, P_OAK);
+  fillBox(g, 96, 14, 73, 119, 15, 86, P_OAK);
+  fillBox(g, 101, 16, 77, 108, 16, 82, P_CORNICE);
+  fillBox(g, 111, 16, 77, 114, 20, 80, PAL.crystalMid, MAT_LAMP);
+  fillBox(g, 105, FLOOR1_TOP, 65, 110, 9, 70, P_TIMBER_DK);
 
-  // Ward-calibration duty desk (x = 76..92, z = 58..66)
-  fillBox(g, 76, FLOOR1_TOP, 58, 78, 10, 66, oakDark);
-  fillBox(g, 90, FLOOR1_TOP, 58, 92, 10, 66, oakDark);
-  fillBox(g, 76, FLOOR1_TOP, 58, 92, 10, 59, oakMid);
-  fillBox(g, 75, 11, 57, 93, 12, 67, oakMid);
-  fillBox(g, 79, 13, 60, 84, 13, 64, PAL.cornice);
-  fillBox(g, 87, 13, 60, 89, 16, 62, PAL.crystalMid, MAT_LAMP);
-  fillBox(g, 82, FLOOR1_TOP, 51, 86, 7, 55, oakDark);
-
-  // Mana crystal capacitor rack along North wall (x = 64..86, z = 29..33)
-  fillBox(g, 64, FLOOR1_TOP, 29, 86, 5, 33, plinthFn);
-  fillBox(g, 64, 6, 29, 86, 7, 33, PAL.brass, MAT_METAL);
-  for (const cxPos of [68, 75, 82]) {
-    fillBox(g, cxPos - 1, 8, 30, cxPos + 1, 18, 32, PAL.crystalDeep);
-    fillBox(g, cxPos, 9, 31, cxPos, 19, 31, PAL.crystalBright, MAT_LAMP);
+  // Mana crystal capacitor rack along North wall (x = 82..110, z = 37..42)
+  fillBox(g, 82, FLOOR1_TOP, 37, 110, 7, 42, plinthFn);
+  fillBox(g, 82, 8, 37, 110, 9, 42, P_BRASS, MAT_METAL);
+  for (const cxPos of [87, 96, 105]) {
+    fillBox(g, cxPos - 1, 10, 38, cxPos + 1, 23, 41, P_CRYSTAL_DP);
+    fillBox(g, cxPos, 11, 39, cxPos, 24, 40, PAL.crystalBright, MAT_LAMP);
   }
 
-  // Interior warm wall sconce touching inner East wall (x = 100)
-  fillBox(g, 99, 23, 74, 100, 24, 76, PAL.brass, MAT_METAL);
-  fillBox(g, 98, 25, 74, 100, 27, 76, PAL.lanternWarm, MAT_LAMP);
-  fillBox(g, 98, 28, 74, 100, 28, 76, PAL.iron, MAT_METAL);
+  // Interior warm wall sconce touching inner East wall (x = 128)
+  fillBox(g, 126, 29, 95, 128, 31, 97, P_BRASS, MAT_METAL);
+  fillBox(g, 125, 32, 95, 127, 35, 97, PAL.lanternWarm, MAT_LAMP);
+  fillBox(g, 125, 36, 95, 127, 36, 97, P_IRON, MAT_METAL);
 }
 
 function buildSwitchbackStair(g, cfg, isLod1) {
@@ -489,12 +508,12 @@ function buildSwitchbackStair(g, cfg, isLod1) {
     z0,
     baseY,
     flight1OnWest,
-    flightW = 13,
-    landingDepth = 12,
-    stepsPerFlight = 19,
+    flightW = 17,
+    landingDepth = 15,
+    stepsPerFlight = 24,
   } = cfg;
-  const stepCol = isLod1 ? PAL.floorA : floorTileTone;
-  const postCol = isLod1 ? PAL.quoinDark : plinthTone;
+  const stepCol = isLod1 ? P_FLOOR_A : floorTilePaint;
+  const postCol = isLod1 ? P_QUOIN_DK : plinthWallPaint;
 
   const x1 = x0 + flightW * 2 - 1;
   const f1X0 = flight1OnWest ? x0 : x0 + flightW;
@@ -508,9 +527,9 @@ function buildSwitchbackStair(g, cfg, isLod1) {
 
   // Mid-landing platform supported by sturdy stone corner piers down to baseY
   fillBox(g, x0, midY - 2, landZ0, x1, midY, landZ1, stepCol);
-  for (const px of [x0, x1 - 1]) {
-    for (const pz of [landZ0, landZ1 - 1]) {
-      fillBox(g, px, baseY, pz, px + 1, midY - 3, pz + 1, postCol);
+  for (const px of [x0, x1 - 2]) {
+    for (const pz of [landZ0, landZ1 - 2]) {
+      fillBox(g, px, baseY, pz, px + 2, midY - 3, pz + 2, postCol);
     }
   }
 
@@ -523,8 +542,8 @@ function buildSwitchbackStair(g, cfg, isLod1) {
     const supportY = Math.max(baseY, sy - 2);
     fillBox(g, f1X0, supportY, sz0, f1X1, sy, sz1, stepCol);
   }
-  fillBox(g, f1X0, baseY, landZ1 + 14, f1X0 + 1, baseY + 10, landZ1 + 15, postCol);
-  fillBox(g, f1X1 - 1, baseY, landZ1 + 14, f1X1, baseY + 10, landZ1 + 15, postCol);
+  fillBox(g, f1X0, baseY, landZ1 + 18, f1X0 + 2, baseY + 13, landZ1 + 20, postCol);
+  fillBox(g, f1X1 - 2, baseY, landZ1 + 18, f1X1, baseY + 13, landZ1 + 20, postCol);
 
   // Flight 2: climbing toward +Z from landZ1 + 1 to runStartZ
   for (let s = 0; s < stepsPerFlight; s++) {
@@ -534,193 +553,226 @@ function buildSwitchbackStair(g, cfg, isLod1) {
     const supportY = Math.max(baseY, sy - 2);
     fillBox(g, f2X0, supportY, sz0, f2X1, sy, sz1, stepCol);
   }
-  fillBox(g, f2X0, baseY, landZ1 + 20, f2X0 + 1, midY + 8, landZ1 + 21, postCol);
-  fillBox(g, f2X1 - 1, baseY, landZ1 + 20, f2X1, midY + 8, landZ1 + 21, postCol);
+  fillBox(g, f2X0, baseY, landZ1 + 25, f2X0 + 2, midY + 10, landZ1 + 27, postCol);
+  fillBox(g, f2X1 - 2, baseY, landZ1 + 25, f2X1, midY + 10, landZ1 + 27, postCol);
 }
 
 function buildMiddleObservationRoom(g, isLod1) {
-  const ashlarFn = isLod1 ? PAL.ashlarLight : ashlarTone;
-  const floorFn = isLod1 ? PAL.floorA : floorTileTone;
-  const oakDark = isLod1 ? PAL.timberDark : (x, y, z) => timberTone(x, y, z, true);
-  const oakMid = isLod1 ? PAL.oakPlank : (x, y, z) => timberTone(x, y, z, false);
+  const ashlarFn = isLod1 ? P_ASHLAR_LT : ashlarWallPaint;
+  const floorFn = isLod1 ? P_FLOOR_A : floorTilePaint;
 
-  // Floor 1 stone slab (y = 38..39) with cornice rim
+  // Floor 1 stone slab (y = 49..50) with cornice rim
   fillBox(g, JET_A, FLOOR2_SLAB_Y0, JET_C, JET_B, FLOOR2_SLAB_Y1, JET_D, floorFn);
-  fillBox(g, JET_A, FLOOR2_SLAB_Y0, JET_C, JET_B, FLOOR2_SLAB_Y1, JET_C + 2, PAL.cornice);
-  fillBox(g, JET_A, FLOOR2_SLAB_Y0, JET_D - 2, JET_B, FLOOR2_SLAB_Y1, JET_D, PAL.cornice);
-  fillBox(g, JET_A, FLOOR2_SLAB_Y0, JET_C, JET_A + 2, FLOOR2_SLAB_Y1, JET_D, PAL.cornice);
-  fillBox(g, JET_B - 2, FLOOR2_SLAB_Y0, JET_C, JET_B, FLOOR2_SLAB_Y1, JET_D, PAL.cornice);
+  fillBox(g, JET_A, FLOOR2_SLAB_Y0, JET_C, JET_B, FLOOR2_SLAB_Y1, JET_C + 2, P_CORNICE);
+  fillBox(g, JET_A, FLOOR2_SLAB_Y0, JET_D - 2, JET_B, FLOOR2_SLAB_Y1, JET_D, P_CORNICE);
+  fillBox(g, JET_A, FLOOR2_SLAB_Y0, JET_C, JET_A + 2, FLOOR2_SLAB_Y1, JET_D, P_CORNICE);
+  fillBox(g, JET_B - 2, FLOOR2_SLAB_Y0, JET_C, JET_B, FLOOR2_SLAB_Y1, JET_D, P_CORNICE);
 
-  // Clear Staircase 1 stairwell opening in Floor 1 slab (x = 29..54, z = 29..78)
-  g.clearBox(29, FLOOR2_SLAB_Y0, 29, 54, FLOOR2_SLAB_Y1, 78);
+  // Clear Staircase 1 stairwell opening in Floor 1 slab (x = 37..70, z = 37..99)
+  g.clearBox(37, FLOOR2_SLAB_Y0, 37, 70, FLOOR2_SLAB_Y1, 99);
 
-  // 2F pale ashlar masonry walls (y = 40..75)
+  // 2F pale ashlar masonry walls (y = 51..96)
   fillBox(g, JET_A, FLOOR2_TOP, JET_C, JET_B, FLOOR3_SLAB_Y0 - 1, JET_D, ashlarFn);
 
   // Vertical corner pilasters with brass arcane conduit rails & cyan mana relays
   const cornerRails = [
     [JET_A, JET_C],
-    [JET_B - 2, JET_C],
-    [JET_A, JET_D - 2],
-    [JET_B - 2, JET_D - 2],
+    [JET_B - 3, JET_C],
+    [JET_A, JET_D - 3],
+    [JET_B - 3, JET_D - 3],
   ];
   for (const [cx0, cz0] of cornerRails) {
-    fillBox(g, cx0, FLOOR2_TOP, cz0, cx0 + 2, FLOOR3_SLAB_Y0 - 1, cz0 + 2, PAL.quoinDark);
+    fillBox(g, cx0, FLOOR2_TOP, cz0, cx0 + 3, FLOOR3_SLAB_Y0 - 1, cz0 + 3, P_QUOIN_DK);
     const rx = cx0 === JET_A ? JET_A : JET_B - 1;
     const rz = cz0 === JET_C ? JET_C : JET_D - 1;
-    fillBox(g, rx, FLOOR2_TOP, rz, rx + 1, FLOOR3_SLAB_Y0 - 1, rz + 1, PAL.brass, MAT_METAL);
-    fillBox(g, rx, 56, rz, rx + 1, 59, rz + 1, PAL.runeCyan, MAT_LAMP);
+    fillBox(g, rx, FLOOR2_TOP, rz, rx + 1, FLOOR3_SLAB_Y0 - 1, rz + 1, P_BRASS, MAT_METAL);
+    fillBox(g, rx, 72, rz, rx + 1, 76, rz + 1, PAL.runeCyan, MAT_LAMP);
   }
 
-  // Hollow out 2F observation room interior (y = 40..75)
+  // Hollow out 2F observation room interior (y = 51..96)
   g.clearBox(JET_A + WALL2_T, FLOOR2_TOP, JET_C + WALL2_T, JET_B - WALL2_T, FLOOR3_SLAB_Y0 - 1, JET_D - WALL2_T);
 
-  // Recessed arched star-chart lancet windows on all 4 facades (y = 51..66)
+  // Recessed arched star-chart lancet windows on all 4 facades (y = 65..84) with ArchitecturalRelief arch hoods
   const addLancetZ = (x0, x1, zFace) => {
     const zMin = zFace === JET_D ? JET_D - WALL2_T + 1 : JET_C;
     const zMax = zFace === JET_D ? JET_D : JET_C + WALL2_T - 1;
-    g.clearBox(x0, 51, zMin, x1, 63, zMax);
-    g.clearBox(x0 + 2, 64, zMin, x1 - 2, 66, zMax);
+    g.clearBox(x0, 65, zMin, x1, 81, zMax);
+    g.clearBox(x0 + 2, 82, zMin, x1 - 2, 84, zMax);
     const outZ = zFace === JET_D ? JET_D + 1 : JET_C - 1;
-    fillBox(g, x0 - 1, 50, outZ, x1 + 1, 50, outZ, PAL.cornice);
-    fillBox(g, x0 - 1, 67, outZ, x1 + 1, 68, outZ, PAL.brass, MAT_METAL);
+    fillBox(g, x0 - 2, 63, outZ, x1 + 2, 64, outZ, P_CORNICE);
+    fillBox(g, x0 - 2, 85, outZ, x1 + 2, 86, outZ, P_BRASS, MAT_METAL);
+    const face = zFace === JET_D ? 'front' : 'rear';
+    archRing(wallFrame(g, face, zFace), {
+      center: Math.floor((x0 + x1) * 0.5),
+      spring: 79,
+      radius: Math.max(6, Math.floor((x1 - x0) * 0.5)),
+      thickness: 2,
+      depth: 2,
+      stone: P_CORNICE,
+      joint: P_QUOIN_DK,
+      key: P_BRASS,
+    });
   };
   const addLancetX = (z0, z1, xFace) => {
     const xMin = xFace === JET_B ? JET_B - WALL2_T + 1 : JET_A;
     const xMax = xFace === JET_B ? JET_B : JET_A + WALL2_T - 1;
-    g.clearBox(xMin, 51, z0, xMax, 63, z1);
-    g.clearBox(xMin, 64, z0 + 2, xMax, 66, z1 - 2);
+    g.clearBox(xMin, 65, z0, xMax, 81, z1);
+    g.clearBox(xMin, 82, z0 + 2, xMax, 84, z1 - 2);
     const outX = xFace === JET_B ? JET_B + 1 : JET_A - 1;
-    fillBox(g, outX, 50, z0 - 1, outX, 50, z1 + 1, PAL.cornice);
-    fillBox(g, outX, 67, z0 - 1, outX, 68, z1 + 1, PAL.brass, MAT_METAL);
+    fillBox(g, outX, 63, z0 - 2, outX, 64, z1 + 2, P_CORNICE);
+    fillBox(g, outX, 85, z0 - 2, outX, 86, z1 + 2, P_BRASS, MAT_METAL);
+    const face = xFace === JET_B ? 'right' : 'left';
+    archRing(wallFrame(g, face, xFace), {
+      center: Math.floor((z0 + z1) * 0.5),
+      spring: 79,
+      radius: Math.max(6, Math.floor((z1 - z0) * 0.5)),
+      thickness: 2,
+      depth: 2,
+      stone: P_CORNICE,
+      joint: P_QUOIN_DK,
+      key: P_BRASS,
+    });
   };
-  addLancetZ(44, 54, JET_D);
-  addLancetZ(74, 84, JET_D);
-  addLancetZ(58, 70, JET_C);
-  addLancetX(56, 68, JET_A);
-  addLancetX(46, 58, JET_B);
+  addLancetZ(56, 69, JET_D);
+  addLancetZ(95, 108, JET_D);
+  addLancetZ(74, 90, JET_C);
+  addLancetX(72, 87, JET_A);
+  addLancetX(59, 74, JET_B);
 
   if (isLod1) return;
 
-  // Stairwell 1 stone-and-brass balustrade on 2F (keeping South exit x = 42..54, z = 79 open)
-  fillBox(g, 55, FLOOR2_TOP, 29, 55, 50, 78, PAL.quoinLight);
-  fillBox(g, 29, FLOOR2_TOP, 79, 41, 50, 79, PAL.quoinLight);
-  fillBox(g, 55, 50, 29, 55, 50, 78, PAL.brass, MAT_METAL);
-  g.clearBox(55, 42, 31, 55, 48, 76);
-  for (let bz = 34; bz <= 74; bz += 6) {
-    fillBox(g, 55, 42, bz, 55, 48, bz, PAL.cornice);
+  // Stairwell 1 stone-and-brass balustrade on 2F (keeping South exit x = 54..70, z = 100 open)
+  fillBox(g, 71, FLOOR2_TOP, 37, 71, 64, 99, P_QUOIN_LT);
+  fillBox(g, 37, FLOOR2_TOP, 100, 53, 64, 100, P_QUOIN_LT);
+  fillBox(g, 71, 64, 37, 71, 64, 99, P_BRASS, MAT_METAL);
+  g.clearBox(71, 54, 40, 71, 61, 96);
+  for (let bz = 44; bz <= 94; bz += 8) {
+    fillBox(g, 71, 54, bz, 71, 61, bz, P_CORNICE);
   }
 
-  // Central astrolabe & star-chart observation table (x = 60..71, z = 44..58)
-  fillBox(g, 60, FLOOR2_TOP, 44, 61, 48, 45, oakDark);
-  fillBox(g, 70, FLOOR2_TOP, 44, 71, 48, 45, oakDark);
-  fillBox(g, 60, FLOOR2_TOP, 57, 61, 48, 58, oakDark);
-  fillBox(g, 70, FLOOR2_TOP, 57, 71, 48, 58, oakDark);
-  fillBox(g, 59, 49, 43, 72, 50, 59, oakMid);
-  fillBox(g, 62, 51, 46, 69, 51, 56, PAL.bannerBlue);
-  fillBox(g, 64, 52, 49, 67, 54, 53, PAL.brassBright, MAT_METAL);
+  // Central astrolabe & star-chart observation table (x = 77..91, z = 56..74)
+  fillBox(g, 77, FLOOR2_TOP, 56, 79, 61, 58, P_TIMBER_DK);
+  fillBox(g, 89, FLOOR2_TOP, 56, 91, 61, 58, P_TIMBER_DK);
+  fillBox(g, 77, FLOOR2_TOP, 72, 79, 61, 74, P_TIMBER_DK);
+  fillBox(g, 89, FLOOR2_TOP, 72, 91, 61, 74, P_TIMBER_DK);
+  fillBox(g, 76, 62, 55, 92, 64, 76, P_OAK);
+  fillBox(g, 79, 65, 59, 88, 65, 72, PAL.bannerBlue);
+  fillBox(g, 82, 66, 63, 86, 69, 68, P_BRASS_BR, MAT_METAL);
 
-  // Arcane crystal-lens workbench along South wall (x = 58..72, z = 98..104)
-  fillBox(g, 58, FLOOR2_TOP, 98, 72, 48, 104, oakDark);
-  fillBox(g, 57, 49, 97, 73, 50, 104, oakMid);
-  fillBox(g, 60, 51, 100, 63, 53, 102, PAL.brass, MAT_METAL);
-  fillBox(g, 67, 51, 100, 69, 54, 102, PAL.crystalMid, MAT_LAMP);
+  // Arcane crystal-lens workbench along South wall (x = 74..92, z = 125..133)
+  fillBox(g, 74, FLOOR2_TOP, 125, 92, 61, 133, P_TIMBER_DK);
+  fillBox(g, 73, 62, 124, 93, 64, 133, P_OAK);
+  fillBox(g, 77, 65, 128, 81, 68, 131, P_BRASS, MAT_METAL);
+  fillBox(g, 86, 65, 128, 88, 69, 131, PAL.crystalMid, MAT_LAMP);
 
-  // Arcane scroll bookcase in SW corner (x = 24..36, z = 98..104)
-  fillBox(g, 24, FLOOR2_TOP, 98, 36, 60, 104, oakDark);
-  for (const sy of [45, 51, 57]) {
-    fillBox(g, 25, sy, 98, 28, sy + 2, 101, PAL.bookCrimson);
-    fillBox(g, 29, sy, 98, 32, sy + 2, 101, PAL.bookIndigo);
-    fillBox(g, 33, sy, 98, 35, sy + 2, 101, PAL.bookGold);
+  // Arcane scroll bookcase in SW corner (x = 31..46, z = 125..133)
+  fillBox(g, 31, FLOOR2_TOP, 125, 46, 77, 133, P_TIMBER_DK);
+  for (const sy of [58, 65, 73]) {
+    fillBox(g, 32, sy, 125, 36, sy + 3, 129, PAL.bookCrimson);
+    fillBox(g, 37, sy, 125, 41, sy + 3, 129, PAL.bookIndigo);
+    fillBox(g, 42, sy, 125, 45, sy + 3, 129, PAL.bookGold);
   }
 
-  // Warm interior patrol sconce touching inner South wall (z = 105)
-  fillBox(g, 63, 62, 103, 65, 63, 105, PAL.brass, MAT_METAL);
-  fillBox(g, 63, 64, 103, 65, 66, 105, PAL.lanternWarm, MAT_LAMP);
-  fillBox(g, 63, 67, 103, 65, 67, 105, PAL.iron, MAT_METAL);
+  // Warm interior patrol sconce touching inner South wall (z = 134)
+  fillBox(g, 81, 79, 132, 83, 81, 134, P_BRASS, MAT_METAL);
+  fillBox(g, 81, 82, 132, 83, 85, 134, PAL.lanternWarm, MAT_LAMP);
+  fillBox(g, 81, 86, 132, 83, 86, 134, P_IRON, MAT_METAL);
 }
 
 function buildTopManaBeaconPavilion(g, isLod1) {
-  const ashlarFn = isLod1 ? PAL.ashlarLight : ashlarTone;
-  const floorFn = isLod1 ? PAL.floorA : floorTileTone;
-  const plinthFn = isLod1 ? PAL.plinthDark : plinthTone;
+  const ashlarFn = isLod1 ? P_ASHLAR_LT : ashlarWallPaint;
+  const floorFn = isLod1 ? P_FLOOR_A : floorTilePaint;
+  const plinthFn = isLod1 ? P_PLINTH_DK : plinthWallPaint;
 
-  // Floor 2 (Beacon Pavilion) heavy stone deck (y = 76..77)
+  // Floor 2 (Beacon Pavilion) heavy stone deck (y = 97..98)
   fillBox(g, JET_A, FLOOR3_SLAB_Y0, JET_C, JET_B, FLOOR3_SLAB_Y1, JET_D, floorFn);
-  g.clearBox(76, FLOOR3_SLAB_Y0, 28, 101, FLOOR3_SLAB_Y1, 77);
+  g.clearBox(97, FLOOR3_SLAB_Y0, 36, 130, FLOOR3_SLAB_Y1, 98);
 
-  // Perimeter carved stone balustrade & crenellated viewing parapet (y = 78..90)
-  fillBox(g, JET_A, FLOOR3_TOP, JET_C, JET_B, 89, JET_C + 2, ashlarFn);
-  fillBox(g, JET_A, FLOOR3_TOP, JET_D - 2, JET_B, 89, JET_D, ashlarFn);
-  fillBox(g, JET_A, FLOOR3_TOP, JET_C, JET_A + 2, 89, JET_D, ashlarFn);
-  fillBox(g, JET_B - 2, FLOOR3_TOP, JET_C, JET_B, 89, JET_D, ashlarFn);
+  // Perimeter carved stone balustrade & crenellated viewing parapet (y = 99..115)
+  fillBox(g, JET_A, FLOOR3_TOP, JET_C, JET_B, 114, JET_C + 3, ashlarFn);
+  fillBox(g, JET_A, FLOOR3_TOP, JET_D - 3, JET_B, 114, JET_D, ashlarFn);
+  fillBox(g, JET_A, FLOOR3_TOP, JET_C, JET_A + 3, 114, JET_D, ashlarFn);
+  fillBox(g, JET_B - 3, FLOOR3_TOP, JET_C, JET_B, 114, JET_D, ashlarFn);
   // Brass coping rail atop parapet
-  fillBox(g, JET_A, 90, JET_C, JET_B, 90, JET_C + 2, PAL.brass, MAT_METAL);
-  fillBox(g, JET_A, 90, JET_D - 2, JET_B, 90, JET_D, PAL.brass, MAT_METAL);
-  fillBox(g, JET_A, 90, JET_C, JET_A + 2, 90, JET_D, PAL.brass, MAT_METAL);
-  fillBox(g, JET_B - 2, 90, JET_C, JET_B, 90, JET_D, PAL.brass, MAT_METAL);
+  fillBox(g, JET_A, 115, JET_C, JET_B, 115, JET_C + 3, P_BRASS, MAT_METAL);
+  fillBox(g, JET_A, 115, JET_D - 3, JET_B, 115, JET_D, P_BRASS, MAT_METAL);
+  fillBox(g, JET_A, 115, JET_C, JET_A + 3, 115, JET_D, P_BRASS, MAT_METAL);
+  fillBox(g, JET_B - 3, 115, JET_C, JET_B, 115, JET_D, P_BRASS, MAT_METAL);
 
-  // Corner & intermediate stone colonnade piers with brass conduit ribs (y = 78..131)
-  const pavPosts = [JET_A, JET_A + 28, JET_B - 30, JET_B - 2];
+  // Corner & intermediate stone colonnade piers with brass conduit ribs (y = 99..168)
+  const pavPosts = [JET_A, JET_A + 36, JET_B - 39, JET_B - 3];
   for (const pp of pavPosts) {
-    fillBox(g, pp, FLOOR3_TOP, JET_C, pp + 2, PLATE - 1, JET_C + 2, ashlarFn);
-    fillBox(g, pp, FLOOR3_TOP, JET_D - 2, pp + 2, PLATE - 1, JET_D, ashlarFn);
-    fillBox(g, JET_A, FLOOR3_TOP, pp, JET_A + 2, PLATE - 1, pp + 2, ashlarFn);
-    fillBox(g, JET_B - 2, FLOOR3_TOP, pp, JET_B, PLATE - 1, pp + 2, ashlarFn);
+    fillBox(g, pp, FLOOR3_TOP, JET_C, pp + 3, PLATE - 1, JET_C + 3, ashlarFn);
+    fillBox(g, pp, FLOOR3_TOP, JET_D - 3, pp + 3, PLATE - 1, JET_D, ashlarFn);
+    fillBox(g, JET_A, FLOOR3_TOP, pp, JET_A + 3, PLATE - 1, pp + 3, ashlarFn);
+    fillBox(g, JET_B - 3, FLOOR3_TOP, pp, JET_B, PLATE - 1, pp + 3, ashlarFn);
   }
-  // Upper stone cornice & brass architrave ring (y = 128..131)
-  fillBox(g, JET_A, PLATE - 4, JET_C, JET_B, PLATE - 1, JET_C + 2, PAL.cornice);
-  fillBox(g, JET_A, PLATE - 4, JET_D - 2, JET_B, PLATE - 1, JET_D, PAL.cornice);
-  fillBox(g, JET_A, PLATE - 4, JET_C, JET_A + 2, PLATE - 1, JET_D, PAL.cornice);
-  fillBox(g, JET_B - 2, PLATE - 4, JET_C, JET_B, PLATE - 1, JET_D, PAL.cornice);
+  // ArchitecturalRelief stepped pilasters & open-arch spandrel arches across all 4 pavilion faces
+  for (const [face, plane] of [
+    ['front', JET_D],
+    ['rear', JET_C],
+    ['left', JET_A],
+    ['right', JET_B],
+  ]) {
+    const st = wallFrame(g, face, plane);
+    steppedPier(st, { center: JET_A + 38, base: FLOOR3_TOP, spring: 148, half: 2, stone: P_ASHLAR_LT, trim: P_BRASS });
+    steppedPier(st, { center: JET_B - 38, base: FLOOR3_TOP, spring: 148, half: 2, stone: P_ASHLAR_LT, trim: P_BRASS });
+    archRing(st, { center: CX, spring: 146, radius: 16, thickness: 3, depth: 3, stone: P_CORNICE, joint: P_QUOIN_DK, key: P_BRASS });
+  }
 
-  // Stairwell 2 safety balustrade on top deck (keeping South exit x = 76..88, z = 78 open)
+  // Upper stone cornice & brass architrave ring (y = 164..168)
+  fillBox(g, JET_A, PLATE - 5, JET_C, JET_B, PLATE - 1, JET_C + 3, P_CORNICE);
+  fillBox(g, JET_A, PLATE - 5, JET_D - 3, JET_B, PLATE - 1, JET_D, P_CORNICE);
+  fillBox(g, JET_A, PLATE - 5, JET_C, JET_A + 3, PLATE - 1, JET_D, P_CORNICE);
+  fillBox(g, JET_B - 3, PLATE - 5, JET_C, JET_B, PLATE - 1, JET_D, P_CORNICE);
+
+  // Stairwell 2 safety balustrade on top deck (keeping South exit x = 97..113, z = 99 open)
   if (!isLod1) {
-    fillBox(g, 75, FLOOR3_TOP, 28, 75, 88, 77, PAL.quoinLight);
-    fillBox(g, 89, FLOOR3_TOP, 78, 101, 88, 78, PAL.quoinLight);
-    fillBox(g, 75, 88, 28, 75, 88, 77, PAL.brass, MAT_METAL);
-    g.clearBox(75, 80, 30, 75, 86, 75);
-    for (let bz = 34; bz <= 74; bz += 6) {
-      fillBox(g, 75, 80, bz, 75, 86, bz, PAL.cornice);
+    fillBox(g, 96, FLOOR3_TOP, 36, 96, 113, 98, P_QUOIN_LT);
+    fillBox(g, 114, FLOOR3_TOP, 99, 130, 113, 99, P_QUOIN_LT);
+    fillBox(g, 96, 113, 36, 96, 113, 98, P_BRASS, MAT_METAL);
+    g.clearBox(96, 102, 38, 96, 110, 96);
+    for (let bz = 44; bz <= 94; bz += 8) {
+      fillBox(g, 96, 102, bz, 96, 110, bz, P_CORNICE);
     }
   }
 
   // Four corner cyan mana beacons mounted directly flush against inner faces of corner piers
   const beaconCorners = [
-    [JET_A + 3, JET_C + 2],
-    [JET_B - 5, JET_C + 2],
-    [JET_A + 3, JET_D - 4],
-    [JET_B - 5, JET_D - 4],
+    [JET_A + 4, JET_C + 3],
+    [JET_B - 7, JET_C + 3],
+    [JET_A + 4, JET_D - 6],
+    [JET_B - 7, JET_D - 6],
   ];
   for (const [lx, lz] of beaconCorners) {
-    fillBox(g, lx, 96, lz, lx + 2, 97, lz + 2, PAL.brass, MAT_METAL);
-    fillBox(g, lx, 98, lz, lx + 2, 101, lz + 2, PAL.runeCyan, MAT_LAMP);
-    fillBox(g, lx, 102, lz, lx + 2, 102, lz + 2, PAL.brass, MAT_METAL);
+    fillBox(g, lx, 123, lz, lx + 3, 124, lz + 3, P_BRASS, MAT_METAL);
+    fillBox(g, lx, 125, lz, lx + 3, 129, lz + 3, PAL.runeCyan, MAT_LAMP);
+    fillBox(g, lx, 130, lz, lx + 3, 131, lz + 3, P_BRASS, MAT_METAL);
   }
   // South parapet signal crystal lantern
-  fillBox(g, CX - 1, 91, JET_D - 2, CX + 1, 93, JET_D, PAL.brass, MAT_METAL);
-  fillBox(g, CX - 1, 94, JET_D - 2, CX + 1, 97, JET_D, PAL.runeCyan, MAT_LAMP);
-  fillBox(g, CX - 1, 98, JET_D - 2, CX + 1, 98, JET_D, PAL.brass, MAT_METAL);
+  fillBox(g, CX - 1, 116, JET_D - 3, CX + 1, 119, JET_D, P_BRASS, MAT_METAL);
+  fillBox(g, CX - 1, 120, JET_D - 3, CX + 1, 124, JET_D, PAL.runeCyan, MAT_LAMP);
+  fillBox(g, CX - 1, 125, JET_D - 3, CX + 1, 126, JET_D, P_BRASS, MAT_METAL);
 
-  // Central octagonal stone-and-brass Mana Crystal Pedestal (y = 78..92)
-  fillBox(g, CX - 5, FLOOR3_TOP, CZ - 5, CX + 5, 84, CZ + 5, plinthFn);
-  fillBox(g, CX - 4, 85, CZ - 4, CX + 4, 90, CZ + 4, PAL.quoinLight);
-  fillBox(g, CX - 5, 91, CZ - 5, CX + 5, 92, CZ + 5, PAL.brass, MAT_METAL);
+  // Central octagonal stone-and-brass Mana Crystal Pedestal (y = 99..118)
+  fillBox(g, CX - 6, FLOOR3_TOP, CZ - 6, CX + 6, 107, CZ + 6, plinthFn);
+  fillBox(g, CX - 5, 108, CZ - 5, CX + 5, 115, CZ + 5, P_QUOIN_LT);
+  fillBox(g, CX - 6, 116, CZ - 6, CX + 6, 118, CZ + 6, P_BRASS, MAT_METAL);
 
-  // Sculpted Glowing Great Mana Crystal (cyan-blue core & violet-amethyst facets, y = 93..128)
-  for (let y = 93; y <= 128; y++) {
-    const dy = y - 110;
-    const rad = Math.max(1.2, 4.8 - Math.abs(dy) * 0.2);
+  // Sculpted Glowing Great Mana Crystal (cyan-blue core & violet-amethyst facets, y = 119..164)
+  for (let y = 119; y <= 164; y++) {
+    const dy = y - 141;
+    const rad = Math.max(1.5, 6.2 - Math.abs(dy) * 0.2);
     const rCeil = Math.ceil(rad);
     for (let dz = -rCeil; dz <= rCeil; dz++) {
       for (let dx = -rCeil; dx <= rCeil; dx++) {
         // Octagonal diamond crystal cross-section
         if (Math.abs(dx) + Math.abs(dz) <= rad * 1.35 && Math.max(Math.abs(dx), Math.abs(dz)) <= rad) {
           const isCore = Math.abs(dx) <= 1 && Math.abs(dz) <= 1;
-          const isVioletEdge = (dx * dz < 0) && Math.abs(dy) > 5;
+          const isVioletEdge = (dx * dz < 0) && Math.abs(dy) > 6;
           const col = isCore
             ? PAL.crystalCore
-            : (isVioletEdge ? PAL.crystalViolet : (Math.abs(dy) <= 4 ? PAL.crystalBright : PAL.crystalMid));
+            : (isVioletEdge ? PAL.crystalViolet : (Math.abs(dy) <= 5 ? PAL.crystalBright : PAL.crystalMid));
           setVox(g, CX + dx, y, CZ + dz, col, MAT_LAMP);
         }
       }
@@ -728,56 +780,54 @@ function buildTopManaBeaconPavilion(g, isLod1) {
   }
 
   // Rotating Gilded-Brass Arcane Focusing Ring (MAT_RING -> dedicated child mesh!)
-  // Connected via 4 horizontal brass gimbal spokes at y = 110 to the crystal collar -> zero detached_cells
-  for (let dz = -11; dz <= 11; dz++) {
-    for (let dx = -11; dx <= 11; dx++) {
+  // Connected via 4 horizontal brass gimbal spokes at y = 141 to the crystal collar -> zero detached_cells
+  for (let dz = -14; dz <= 14; dz++) {
+    for (let dx = -14; dx <= 14; dx++) {
       const dist = Math.hypot(dx, dz);
-      if (dist >= 8.5 && dist <= 10.8) {
-        for (let y = 109; y <= 111; y++) {
-          const col = y === 110 ? PAL.brassBright : PAL.brass;
+      if (dist >= 11.0 && dist <= 13.8) {
+        for (let y = 140; y <= 142; y++) {
+          const col = y === 141 ? P_BRASS_BR(CX + dx, y, CZ + dz) : P_BRASS(CX + dx, y, CZ + dz);
           setVox(g, CX + dx, y, CZ + dz, col, MAT_RING);
         }
       }
     }
   }
-  // Four cardinal brass gimbal spokes linking the focusing ring to the central crystal (r = 3..9)
-  fillBox(g, CX - 9, 110, CZ, CX - 3, 110, CZ, PAL.brass, MAT_RING);
-  fillBox(g, CX + 3, 110, CZ, CX + 9, 110, CZ, PAL.brass, MAT_RING);
-  fillBox(g, CX, 110, CZ - 9, CX, 110, CZ - 3, PAL.brass, MAT_RING);
-  fillBox(g, CX, 110, CZ + 3, CX, 110, CZ + 9, PAL.brass, MAT_RING);
+  // Four cardinal brass gimbal spokes linking the focusing ring to the central crystal (r = 4..12)
+  fillBox(g, CX - 12, 141, CZ, CX - 4, 141, CZ, P_BRASS, MAT_RING);
+  fillBox(g, CX + 4, 141, CZ, CX + 12, 141, CZ, P_BRASS, MAT_RING);
+  fillBox(g, CX, 141, CZ - 12, CX, 141, CZ - 4, P_BRASS, MAT_RING);
+  fillBox(g, CX, 141, CZ + 4, CX, 141, CZ + 12, P_BRASS, MAT_RING);
   // Four cardinal crystal-focus prisms mounted on the ring outer rim
-  for (const [px, pz] of [[CX - 11, CZ], [CX + 11, CZ], [CX, CZ - 11], [CX, CZ + 11]]) {
-    fillBox(g, px, 108, pz, px, 112, pz, PAL.brassBright, MAT_RING);
+  for (const [px, pz] of [[CX - 14, CZ], [CX + 14, CZ], [CX, CZ - 14], [CX, CZ + 14]]) {
+    fillBox(g, px, 138, pz, px, 144, pz, P_BRASS_BR, MAT_RING);
   }
 
-  // Steep Pyramidal Slate-Tile & Brass-Ribbed Pavilion Spire Roof (y = 132..176)
-  for (let dy = 0; dy <= 44; dy++) {
+  // Steep Pyramidal Slate-Tile & Brass-Ribbed Pavilion Spire Roof (y = 169..225)
+  for (let dy = 0; dy <= 56; dy++) {
     const y = PLATE + dy;
-    const half = Math.max(2, Math.round(48 - (dy * 45) / 44));
+    const half = Math.max(3, Math.round(62 - (dy * 58) / 56));
     const x0 = CX - half;
     const x1 = CX + half;
     const z0 = CZ - half;
     const z1 = CZ + half;
-    const thick = 3;
+    const thick = 4;
     for (let z = z0; z <= z1; z++) {
       for (let x = x0; x <= x1; x++) {
         const onEdge = x < x0 + thick || x > x1 - thick || z < z0 + thick || z > z1 - thick;
-        if (!onEdge && dy > 2) continue;
+        if (!onEdge && dy > 3) continue;
         const isRidge = Math.abs(Math.abs(x - CX) - Math.abs(z - CZ)) <= 1;
         const col = isRidge
-          ? PAL.brass
-          : (isLod1
-            ? PAL.slateDark
-            : (((Math.floor(x / 6) + Math.floor(y / 4) + Math.floor(z / 6)) & 1) === 0 ? PAL.slateDark : PAL.slateMid));
+          ? P_BRASS(x, y, z)
+          : ((((Math.floor(x / 8) + Math.floor(y / 5) + Math.floor(z / 8)) & 1) === 0 ? P_SLATE_DK : P_SLATE_MD)(x, y, z));
         setVox(g, x, y, z, col, isRidge ? MAT_METAL : null);
       }
     }
   }
 
-  // Brass & glowing cyan crystal spire finial (y = 177..192)
-  fillBox(g, CX - 2, 177, CZ - 2, CX + 2, 180, CZ + 2, PAL.brass, MAT_METAL);
-  fillBox(g, CX - 1, 181, CZ - 1, CX + 1, 187, CZ + 1, PAL.crystalBright, MAT_LAMP);
-  fillBox(g, CX, 188, CZ, CX, 192, CZ, PAL.brassBright, MAT_METAL);
+  // Brass & glowing cyan crystal spire finial (y = 226..246 -> 247 * 0.0625 = 15.4375m)
+  fillBox(g, CX - 3, 226, CZ - 3, CX + 3, 230, CZ + 3, P_BRASS, MAT_METAL);
+  fillBox(g, CX - 1, 231, CZ - 1, CX + 1, 239, CZ + 1, PAL.crystalBright, MAT_LAMP);
+  fillBox(g, CX, 240, CZ, CX, 246, CZ, P_BRASS_BR, MAT_METAL);
 }
 
 function buildGlassPanes() {
@@ -793,19 +843,19 @@ function buildGlassPanes() {
     );
   };
   // 1F warm lancet windows (West, North, East)
-  addPane(toX(PLAN_A + 2), toY(20), toZ(60), +(9 * VS).toFixed(4), +(13 * VS).toFixed(4), Math.PI * 0.5);
-  addPane(toX(72), toY(20), toZ(PLAN_C + 2), +(9 * VS).toFixed(4), +(13 * VS).toFixed(4), 0);
-  addPane(toX(PLAN_B - 2), toY(20), toZ(50), +(9 * VS).toFixed(4), +(13 * VS).toFixed(4), Math.PI * 0.5);
+  addPane(toX(PLAN_A + 2), toY(25.5), toZ(77), +(11 * VS).toFixed(4), +(16 * VS).toFixed(4), Math.PI * 0.5);
+  addPane(toX(92), toY(25.5), toZ(PLAN_C + 2), +(11 * VS).toFixed(4), +(16 * VS).toFixed(4), 0);
+  addPane(toX(PLAN_B - 2), toY(25.5), toZ(64), +(11 * VS).toFixed(4), +(16 * VS).toFixed(4), Math.PI * 0.5);
 
   // 2F warm star-chart lancet windows (2x South, 1x North, 1x West, 1x East)
-  const f2Y = toY(58.5);
-  const f2H = +(15 * VS).toFixed(4);
-  for (const wx of [49, 79]) {
-    addPane(toX(wx), f2Y, toZ(JET_D - 1), +(10 * VS).toFixed(4), f2H, 0);
+  const f2Y = toY(74.5);
+  const f2H = +(19 * VS).toFixed(4);
+  for (const wx of [62.5, 101.5]) {
+    addPane(toX(wx), f2Y, toZ(JET_D - 1), +(13 * VS).toFixed(4), f2H, 0);
   }
-  addPane(toX(64), f2Y, toZ(JET_C + 1), +(12 * VS).toFixed(4), f2H, 0);
-  addPane(toX(JET_A + 1), f2Y, toZ(62), +(12 * VS).toFixed(4), f2H, Math.PI * 0.5);
-  addPane(toX(JET_B - 1), f2Y, toZ(52), +(12 * VS).toFixed(4), f2H, Math.PI * 0.5);
+  addPane(toX(CX), f2Y, toZ(JET_C + 1), +(16 * VS).toFixed(4), f2H, 0);
+  addPane(toX(JET_A + 1), f2Y, toZ(79.5), +(15 * VS).toFixed(4), f2H, Math.PI * 0.5);
+  addPane(toX(JET_B - 1), f2Y, toZ(66.5), +(15 * VS).toFixed(4), f2H, Math.PI * 0.5);
   return Object.freeze(panes);
 }
 
@@ -813,8 +863,8 @@ function buildClothParts() {
   return Object.freeze([
     Object.freeze({
       name: 'astral_guild_banner_south_west',
-      position: Object.freeze([toX(33), toY(60), toZ(JET_D + 1.2)]),
-      size: Object.freeze([+(8 * VS).toFixed(4), +(20 * VS).toFixed(4)]),
+      position: Object.freeze([toX(42), toY(77), toZ(JET_D + 1.5)]),
+      size: Object.freeze([+(10 * VS).toFixed(4), +(26 * VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.bannerBlue,
       pin: 'top',
@@ -824,8 +874,8 @@ function buildClothParts() {
     }),
     Object.freeze({
       name: 'astral_guild_banner_south_east',
-      position: Object.freeze([toX(95), toY(60), toZ(JET_D + 1.2)]),
-      size: Object.freeze([+(8 * VS).toFixed(4), +(20 * VS).toFixed(4)]),
+      position: Object.freeze([toX(122), toY(77), toZ(JET_D + 1.5)]),
+      size: Object.freeze([+(10 * VS).toFixed(4), +(26 * VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.bannerBlue,
       pin: 'top',
@@ -835,8 +885,8 @@ function buildClothParts() {
     }),
     Object.freeze({
       name: 'astral_guild_banner_west',
-      position: Object.freeze([toX(JET_A - 1.2), toY(60), toZ(36)]),
-      size: Object.freeze([+(8 * VS).toFixed(4), +(20 * VS).toFixed(4)]),
+      position: Object.freeze([toX(JET_A - 1.5), toY(77), toZ(46)]),
+      size: Object.freeze([+(10 * VS).toFixed(4), +(26 * VS).toFixed(4)]),
       rotation: Object.freeze([0, Math.PI * 0.5, 0]),
       tint: PAL.bannerSilver,
       pin: 'top',
@@ -846,8 +896,8 @@ function buildClothParts() {
     }),
     Object.freeze({
       name: 'astral_guild_banner_east',
-      position: Object.freeze([toX(JET_B + 1.2), toY(60), toZ(84)]),
-      size: Object.freeze([+(8 * VS).toFixed(4), +(20 * VS).toFixed(4)]),
+      position: Object.freeze([toX(JET_B + 1.5), toY(77), toZ(108)]),
+      size: Object.freeze([+(10 * VS).toFixed(4), +(26 * VS).toFixed(4)]),
       rotation: Object.freeze([0, Math.PI * 0.5, 0]),
       tint: PAL.bannerSilver,
       pin: 'top',
@@ -859,7 +909,13 @@ function buildClothParts() {
 }
 
 export function build(id = entryId, ctx = {}) {
-  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
+  let resolvedId = id;
+  let resolvedCtx = ctx;
+  if (typeof id === 'object' && id !== null) {
+    resolvedCtx = id;
+    resolvedId = entryId;
+  }
+  const effectiveCtx = { ...resolvedCtx, lodLevel: resolvedCtx.lodLevel ?? resolvedCtx.lod ?? 0 };
   const isLod1 = effectiveCtx.lodLevel >= 1;
 
   const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS });
@@ -872,13 +928,13 @@ export function build(id = entryId, ctx = {}) {
   buildSwitchbackStair(
     g,
     {
-      x0: 29,
-      z0: 29,
+      x0: 37,
+      z0: 37,
       baseY: FLOOR1_TOP,
       flight1OnWest: true,
-      flightW: 13,
-      landingDepth: 12,
-      stepsPerFlight: 19,
+      flightW: 17,
+      landingDepth: 15,
+      stepsPerFlight: 24,
     },
     isLod1,
   );
@@ -886,20 +942,20 @@ export function build(id = entryId, ctx = {}) {
   buildSwitchbackStair(
     g,
     {
-      x0: 76,
-      z0: 28,
+      x0: 97,
+      z0: 36,
       baseY: FLOOR2_TOP,
       flight1OnWest: false,
-      flightW: 13,
-      landingDepth: 12,
-      stepsPerFlight: 19,
+      flightW: 17,
+      landingDepth: 15,
+      stepsPerFlight: 24,
     },
     isLod1,
   );
 
   effectiveCtx.inspectGrid?.(g, 'root');
 
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(resolvedId, g, effectiveCtx, {
     interiorMeta,
     interiorMode: 'procedural',
     groundOffsetY: 0,

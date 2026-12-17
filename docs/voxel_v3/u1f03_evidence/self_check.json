@@ -1,0 +1,179 @@
+{
+  "wave": "U1F03",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalModified": [],
+  "illegalUntracked": [],
+  "results": [
+    {
+      "id": "c1_civic_brocade_silk_couture_atelier",
+      "relPath": "src/content/packs/buildings_civic/p3b_c1_civic_brocade_silk_couture_atelier.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 129952,
+      "newVerts": 294020,
+      "lod1Verts": 119104,
+      "minVerts": 181933,
+      "maxVerts": 335000,
+      "oldColors": 1958,
+      "newColors": 7142,
+      "minColors": 2350,
+      "oldSizeM": [
+        11.92,
+        13.28,
+        9.12
+      ],
+      "newSizeM": [
+        11.8126,
+        13.25,
+        9.125
+      ],
+      "driftPct": [
+        0.9,
+        0.23,
+        0.05
+      ],
+      "minY": 0,
+      "drawCalls": 5,
+      "errors": []
+    },
+    {
+      "id": "c1_civic_royal_coaching_exchange_stables",
+      "relPath": "src/content/packs/buildings_civic/p3b_c1_civic_royal_coaching_exchange_stables.js",
+      "ok": true,
+      "compactStructure": true,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 37256,
+      "newVerts": 198900,
+      "lod1Verts": 92380,
+      "minVerts": 52158,
+      "maxVerts": 335000,
+      "oldColors": 1731,
+      "newColors": 5415,
+      "minColors": 2077,
+      "oldSizeM": [
+        13.1,
+        11.2,
+        10.9
+      ],
+      "newSizeM": [
+        13.0626,
+        11.125,
+        10.8126
+      ],
+      "driftPct": [
+        0.29,
+        0.67,
+        0.8
+      ],
+      "minY": 0,
+      "drawCalls": 1,
+      "errors": []
+    },
+    {
+      "id": "c5_civ_griffin_basin_fountain_plaza_pavilion",
+      "relPath": "src/content/packs/buildings_civic/p3b_c5_civ_griffin_basin_fountain_plaza_pavilion.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 126632,
+      "newVerts": 318320,
+      "lod1Verts": 112108,
+      "minVerts": 177285,
+      "maxVerts": 335000,
+      "oldColors": 1409,
+      "newColors": 7370,
+      "minColors": 2000,
+      "oldSizeM": [
+        8.88,
+        11.36,
+        8.88
+      ],
+      "newSizeM": [
+        8.9376,
+        11.375,
+        8.9376
+      ],
+      "driftPct": [
+        0.65,
+        0.13,
+        0.65
+      ],
+      "minY": 0,
+      "drawCalls": 5,
+      "errors": []
+    },
+    {
+      "id": "c1_rural_mistfen_reed_herb_drying_yard",
+      "relPath": "src/content/packs/buildings_rural/p3b_c1_rural_mistfen_reed_herb_drying_yard.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 50892,
+      "newVerts": 164056,
+      "lod1Verts": 79648,
+      "minVerts": 95000,
+      "maxVerts": 335000,
+      "oldColors": 4038,
+      "newColors": 6637,
+      "minColors": 4846,
+      "oldSizeM": [
+        11.1,
+        9.9,
+        8
+      ],
+      "newSizeM": [
+        11.0626,
+        9.875,
+        7.9376
+      ],
+      "driftPct": [
+        0.34,
+        0.25,
+        0.78
+      ],
+      "minY": 0,
+      "drawCalls": 2,
+      "errors": []
+    },
+    {
+      "id": "c5_rur_carpenter_sawhorse_joinery",
+      "relPath": "src/content/packs/buildings_rural/p3b_c5_rur_carpenter_sawhorse_joinery.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 89920,
+      "newVerts": 215228,
+      "lod1Verts": 96624,
+      "minVerts": 125888,
+      "maxVerts": 335000,
+      "oldColors": 3706,
+      "newColors": 5120,
+      "minColors": 4447,
+      "oldSizeM": [
+        11.3,
+        10.5,
+        10
+      ],
+      "newSizeM": [
+        11.25,
+        10.5,
+        9.9376
+      ],
+      "driftPct": [
+        0.44,
+        0,
+        0.62
+      ],
+      "minY": 0,
+      "drawCalls": 5,
+      "errors": []
+    }
+  ]
+}

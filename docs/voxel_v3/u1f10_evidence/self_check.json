@@ -1,0 +1,179 @@
+{
+  "wave": "U1F10",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalModified": [],
+  "illegalUntracked": [],
+  "results": [
+    {
+      "id": "c6_homeland_demon_crystal_sundry_stall",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_demon_crystal_sundry_stall.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 57540,
+      "newVerts": 102488,
+      "lod1Verts": 49136,
+      "minVerts": 95000,
+      "maxVerts": 335000,
+      "oldColors": 3093,
+      "newColors": 4845,
+      "minColors": 3712,
+      "oldSizeM": [
+        8.64,
+        6.8,
+        7.36
+      ],
+      "newSizeM": [
+        8.625,
+        6.8125,
+        7.3126
+      ],
+      "driftPct": [
+        0.17,
+        0.18,
+        0.64
+      ],
+      "minY": 0,
+      "drawCalls": 4,
+      "errors": []
+    },
+    {
+      "id": "c6_homeland_dwarf_copperfurnace_smithy",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dwarf_copperfurnace_smithy.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 84676,
+      "newVerts": 173616,
+      "lod1Verts": 74824,
+      "minVerts": 118546,
+      "maxVerts": 335000,
+      "oldColors": 5343,
+      "newColors": 6802,
+      "minColors": 6412,
+      "oldSizeM": [
+        11.28,
+        8.88,
+        9.36
+      ],
+      "newSizeM": [
+        11.25,
+        8.9375,
+        9.3126
+      ],
+      "driftPct": [
+        0.27,
+        0.65,
+        0.51
+      ],
+      "minY": 0,
+      "drawCalls": 4,
+      "errors": []
+    },
+    {
+      "id": "c6_homeland_elf_root_teapost",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_elf_root_teapost.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 78000,
+      "newVerts": 169244,
+      "lod1Verts": 82640,
+      "minVerts": 109200,
+      "maxVerts": 335000,
+      "oldColors": 4898,
+      "newColors": 7066,
+      "minColors": 5878,
+      "oldSizeM": [
+        10.8,
+        9.2,
+        9.6
+      ],
+      "newSizeM": [
+        10.8126,
+        9.1875,
+        9.625
+      ],
+      "driftPct": [
+        0.12,
+        0.14,
+        0.26
+      ],
+      "minY": 0,
+      "drawCalls": 8,
+      "errors": []
+    },
+    {
+      "id": "c6_homeland_harbor_shipwood_cot",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_harbor_shipwood_cot.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 66512,
+      "newVerts": 111368,
+      "lod1Verts": 55332,
+      "minVerts": 95000,
+      "maxVerts": 335000,
+      "oldColors": 4218,
+      "newColors": 5193,
+      "minColors": 5062,
+      "oldSizeM": [
+        11.28,
+        8.32,
+        9.36
+      ],
+      "newSizeM": [
+        11.25,
+        8.375,
+        9.3126
+      ],
+      "driftPct": [
+        0.27,
+        0.66,
+        0.51
+      ],
+      "minY": 0,
+      "drawCalls": 4,
+      "errors": []
+    },
+    {
+      "id": "c6_homeland_human_birch_farmhouse",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p3b_c6_homeland_human_birch_farmhouse.js",
+      "ok": true,
+      "compactStructure": true,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 35236,
+      "newVerts": 164220,
+      "lod1Verts": 88548,
+      "minVerts": 49330,
+      "maxVerts": 335000,
+      "oldColors": 1876,
+      "newColors": 7956,
+      "minColors": 2251,
+      "oldSizeM": [
+        12.5,
+        10.1,
+        9.5
+      ],
+      "newSizeM": [
+        12.5,
+        10.0625,
+        9.5
+      ],
+      "driftPct": [
+        0,
+        0.37,
+        0
+      ],
+      "minY": 0,
+      "drawCalls": 8,
+      "errors": []
+    }
+  ]
+}

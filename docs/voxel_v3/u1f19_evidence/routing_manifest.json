@@ -1,0 +1,51 @@
+{
+  "wave": "U1F19",
+  "standard": "unified_variant_b_0.0625m",
+  "assignedIds": [
+    "c9_cap_wb_canopy_lantern_bridge",
+    "c9_fpt_bronze_tide_clock_arch",
+    "c9_fpt_open_flame_kitchen_stage",
+    "c9_blp_highland_hearth_manor",
+    "c9_blp_steppe_felt_trade_camp"
+  ],
+  "manifestIds": [
+    "c9_cap_wb_canopy_lantern_bridge",
+    "c9_fpt_bronze_tide_clock_arch",
+    "c9_fpt_open_flame_kitchen_stage",
+    "c9_blp_highland_hearth_manor",
+    "c9_blp_steppe_felt_trade_camp"
+  ],
+  "idSetParity": true,
+  "routes": [
+    {
+      "id": "c9_cap_wb_canopy_lantern_bridge",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_canopy_lantern_bridge.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c9_fpt_bronze_tide_clock_arch",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_bronze_tide_clock_arch.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c9_fpt_open_flame_kitchen_stage",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_open_flame_kitchen_stage.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c9_blp_highland_hearth_manor",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p5b_highland_hearth_manor.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c9_blp_steppe_felt_trade_camp",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4s2_steppe_felt_trade_camp.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    }
+  ]
+}

@@ -1,15 +1,18 @@
 /**
  * @file src/content/packs/biomes/ancient_ruins_and_shrines/p4s2_half_collapsed_cloister.js
- * Phase 4 (Wave P4B35 — 140/140 Finale) Building Upgrade:
+ * Session 5 Unified Variant B (Wave U1F01 / Seat 1) In-Place 6.25cm Refinement Upgrade:
  * `c10_run_half_collapsed_cloister` (半塌拱回廊 / Half-Collapsed Vaulted Stone Cloister).
  * Pack: `pack_c10_ancient_ruins_and_shrines`.
  *
- * Independent upgrade module. Zero side effects at module top-level.
+ * Independent upgrade module at 0.0625m (1/16m) resolution with ArchitecturalRelief
+ * (`wallFrame`, `archRing`, `steppedPier`) and `paint()` surface craft.
+ * Zero side effects at module top-level.
  */
 
 import { Vector3, Quaternion, Euler } from 'three';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c10_run_half_collapsed_cloister';
 export const ASSET_ID = entryId;
@@ -25,50 +28,66 @@ export const ASSET_META = Object.freeze({
     tags: Object.freeze(['ancient_ruins', 'half_collapsed_cloister', 'vaulted_arcade', 'lavabo_fountain']),
 });
 
-const VS = 0.1;
-const GRID_W = 122;
-const GRID_H = 84;
-const GRID_D = 104;
+const VS = 0.0625;
+const SCALE = 1.6;
+const sc = (v) => Math.round(v * SCALE);
 
-// Exact occupied footprint envelope: X = 10..111 (10.2m), Z = 10..93 (8.4m)
-const ENV_X0 = 10;
-const ENV_X1 = 111;
-const ENV_Z0 = 10;
-const ENV_Z1 = 93;
-const BODY_X0 = 16;
-const BODY_X1 = 105;
-const BODY_Z0 = 16;
-const BODY_Z1 = 84;
+const GRID_W = 196;
+const GRID_H = 136;
+const GRID_D = 168;
+
+// Exact occupied footprint envelope at 0.0625m: X = 16..178 (10.1875m), Z = 16..149 (8.375m)
+const ENV_X0 = 16;
+const ENV_X1 = 178;
+const ENV_Z0 = 16;
+const ENV_Z1 = 149;
+const BODY_X0 = 26;
+const BODY_X1 = 168;
+const BODY_Z0 = 26;
+const BODY_Z1 = 134;
 const GRADE = 0;
-const FLOOR1 = 5;
-const PLATE = 46;
-const OCC_MID_X = (ENV_X0 + ENV_X1 + 1) * 0.5; // 61.0
-const OCC_MID_Z = (ENV_Z0 + ENV_Z1 + 1) * 0.5; // 52.0
+const FLOOR1 = 8;
+const PLATE = 74;
+const OCC_MID_X = (ENV_X0 + ENV_X1 + 1) * 0.5; // 97.5
+const OCC_MID_Z = (ENV_Z0 + ENV_Z1 + 1) * 0.5; // 83.0
 
-const wx = (vx) => Number(((vx + 0.5 - OCC_MID_X) * VS).toFixed(4));
-const wy = (vy) => Number(((vy - GRADE) * VS).toFixed(4));
-const wz = (vz) => Number(((vz + 0.5 - OCC_MID_Z) * VS).toFixed(4));
+// Maps original 0.1m voxel coordinates into 0.0625m world-space meters cleanly
+const wx = (vx) => Number(((vx * SCALE + 0.5 - OCC_MID_X) * VS).toFixed(4));
+const wy = (vy) => Number(((vy * SCALE - GRADE) * VS).toFixed(4));
+const wz = (vz) => Number(((vz * SCALE + 0.5 - OCC_MID_Z) * VS).toFixed(4));
 
 const BELL_NODE = 'cloister_verdigris_bell';
 const CENSER_NODE = 'cloister_sanctuary_censer';
 const VANE_NODE = 'cloister_weathervane_finial';
 
 const PALETTE = Object.freeze({
+    sandstoneDeep: 0x564a3d,
     sandstoneDark: 0x6b5d4d,
     sandstoneMid: 0x8c7b66,
     sandstoneLight: 0xae9c84,
     sandstoneTrim: 0xc5b49b,
+    sandstoneKeystone: 0xd4c4aa,
+    sandstoneDamp: 0x4e4a3d,
+    sandstoneShadow: 0x5c5042,
+    mortarDark: 0x453b31,
     brickVault: 0x9c4e38,
+    brickDark: 0x7b3b29,
     terracottaTile: 0xa6543a,
+    terracottaRidge: 0xb86245,
     slateWeather: 0x454d59,
+    slateDark: 0x353c47,
     mossDark: 0x355c37,
     mossMid: 0x4f7d46,
     mossBright: 0x6ea055,
     ironDark: 0x25282e,
+    ironEdge: 0x424854,
     verdigrisMid: 0x4b7f71,
+    verdigrisBright: 0x649e8d,
     bronzeGold: 0xc49a4c,
+    bronzeDark: 0x8d6c32,
     cedarDark: 0x473122,
     cedarMid: 0x6c4c34,
+    cedarEnd: 0x825e42,
     bannerCrimson: 0x7d2926,
     bannerOchre: 0xb8893b,
     lampAmber: 0xffbc52,
@@ -118,17 +137,17 @@ export const interiorMeta = Object.freeze({
     storyHeightsMeters: Object.freeze([Number(((PLATE - FLOOR1) * VS).toFixed(4))]),
     door: Object.freeze({
         x: wx(60.5),
-        y: wy(FLOOR1),
-        z: wz(BODY_Z1),
-        widthMeters: Number((22 * VS).toFixed(4)),
-        heightMeters: Number((26 * VS).toFixed(4)),
+        y: wy(5),
+        z: wz(84),
+        widthMeters: Number((35 * VS).toFixed(4)),
+        heightMeters: Number((44 * VS).toFixed(4)),
     }),
     rooms: Object.freeze([
         Object.freeze({
             id: 'cloister_courtyard_ambulatory',
             name: '半塌砂岩拱廊与中庭净手池',
             story: 1,
-            floorY: wy(FLOOR1),
+            floorY: wy(5),
             bounds: Object.freeze({
                 minX: wx(20),
                 maxX: wx(101),
@@ -147,14 +166,14 @@ export const furnishingMeta = Object.freeze({
         slots: 16,
     }),
     interactionSockets: Object.freeze([
-        makeSocket('sock_cloister_south', '南侧残拱圣堂入口', [wx(60.5), wy(FLOOR1), wz(90)], [wx(60.5), wy(FLOOR1), wz(84)], [wx(60.5), wy(FLOOR1), wz(74)]),
-        makeSocket('sock_verdigris_bell', '西北钟楼铜绿古钟', [wx(26), wy(FLOOR1), wz(40)], [wx(25), wy(56), wz(25)], [wx(26), wy(FLOOR1), wz(44)], BELL_NODE),
-        makeSocket('sock_sanctuary_censer', '拱廊悬垂铜制长明香炉', [wx(31), wy(FLOOR1), wz(48)], [wx(31), wy(25), wz(40)], [wx(31), wy(FLOOR1), wz(52)], CENSER_NODE),
-        makeSocket('sock_weathervane', '西北塔顶铜绿风向标', [wx(25), wy(FLOOR1), wz(42)], [wx(25), wy(76), wz(25)], [wx(25), wy(FLOOR1), wz(46)], VANE_NODE),
-        makeSocket('sock_vigil_shrine', '西北圣龛守夜祭坛', [wx(30), wy(FLOOR1), wz(34)], [wx(26), wy(12), wz(26)], [wx(32), wy(FLOOR1), wz(38)]),
-        makeSocket('sock_cloister_bench', '北廊抄经石凳', [wx(63), wy(FLOOR1), wz(32)], [wx(63), wy(9), wz(25)], [wx(63), wy(FLOOR1), wz(36)]),
-        makeSocket('sock_abbey_reliquary', '北廊圣物储藏箱', [wx(44), wy(FLOOR1), wz(32)], [wx(44), wy(11), wz(25)], [wx(44), wy(FLOOR1), wz(36)]),
-        makeSocket('sock_lavabo_fountain', '中庭八角砂岩净手泉池', [wx(74), wy(FLOOR1), wz(76)], [wx(74), wy(10), wz(72)], [wx(74), wy(FLOOR1), wz(78)]),
+        makeSocket('sock_cloister_south', '南侧残拱圣堂入口', [wx(60.5), wy(5), wz(90)], [wx(60.5), wy(5), wz(84)], [wx(60.5), wy(5), wz(74)]),
+        makeSocket('sock_verdigris_bell', '西北钟楼铜绿古钟', [wx(26), wy(5), wz(40)], [wx(25), wy(56), wz(25)], [wx(26), wy(5), wz(44)], BELL_NODE),
+        makeSocket('sock_sanctuary_censer', '拱廊悬垂铜制长明香炉', [wx(31), wy(5), wz(48)], [wx(31), wy(25), wz(40)], [wx(31), wy(5), wz(52)], CENSER_NODE),
+        makeSocket('sock_weathervane', '西北塔顶铜绿风向标', [wx(25), wy(5), wz(42)], [wx(25), wy(76), wz(25)], [wx(25), wy(5), wz(46)], VANE_NODE),
+        makeSocket('sock_vigil_shrine', '西北圣龛守夜祭坛', [wx(30), wy(5), wz(34)], [wx(26), wy(12), wz(26)], [wx(32), wy(5), wz(38)]),
+        makeSocket('sock_cloister_bench', '北廊抄经石凳', [wx(63), wy(5), wz(32)], [wx(63), wy(9), wz(25)], [wx(63), wy(5), wz(36)]),
+        makeSocket('sock_abbey_reliquary', '北廊圣物储藏箱', [wx(44), wy(5), wz(32)], [wx(44), wy(11), wz(25)], [wx(44), wy(5), wz(36)]),
+        makeSocket('sock_lavabo_fountain', '中庭八角砂岩净手泉池', [wx(74), wy(5), wz(76)], [wx(74), wy(10), wz(72)], [wx(74), wy(5), wz(78)]),
     ]),
 });
 
@@ -308,86 +327,220 @@ function hash3(x, y, z) {
     return ((n ^ (n >> 16)) >>> 0) & 255;
 }
 
-function cloisterStoneTone(x, y, z, allowMoss = true) {
-    const course = Math.floor(y / 3);
-    const bx = Math.floor((x + (course & 1) * 3) / 6);
-    const bz = Math.floor((z + (course & 1) * 3) / 6);
-    const h = hash3(bx, course, bz);
-    if (allowMoss && y <= 14 && h < 44) return h < 20 ? PALETTE.mossDark : PALETTE.mossMid;
-    if (h < 84) return PALETTE.sandstoneDark;
-    if (h < 196) return PALETTE.sandstoneMid;
-    return PALETTE.sandstoneLight;
-}
+// =============================================================================
+// 6.25CM PAINT() MATERIAL CRAFT PAINTERS
+// =============================================================================
 
-const _PAINTER_CACHE = new Map();
-const _PAINT_KIND = { stone: 'ashlar', wood: 'timber', slate: 'tile', foliage: 'thatch' };
-function samplePaint(surface, hex, x, y, z) {
-    if (surface === 'emissive_glow' || surface === 'emissive_rune') return hex;
-    const kind = _PAINT_KIND[surface] || surface;
-    const key = `${kind}:${hex}`;
-    let fn = _PAINTER_CACHE.get(key);
-    if (!fn) {
-        fn = paint(kind, hex);
-        _PAINTER_CACHE.set(key, fn);
-    }
-    return fn(x, y, z);
-}
+function makePainters() {
+    const stoneDeep = paint('ashlar', PALETTE.sandstoneDeep);
+    const stoneDark = paint('ashlar', PALETTE.sandstoneDark);
+    const stoneMid = paint('ashlar', PALETTE.sandstoneMid);
+    const stoneLight = paint('ashlar', PALETTE.sandstoneLight);
+    const stoneTrim = paint('ashlar', PALETTE.sandstoneTrim);
+    const stoneKey = paint('ashlar', PALETTE.sandstoneKeystone);
+    const stoneDamp = paint('ashlar', PALETTE.sandstoneDamp);
+    const stoneShadow = paint('ashlar', PALETTE.sandstoneShadow);
+    const mortar = paint('plaster', PALETTE.mortarDark);
+    const brick = paint('ashlar', PALETTE.brickVault);
+    const brickDark = paint('ashlar', PALETTE.brickDark);
+    const tileTerra = paint('tile', PALETTE.terracottaTile);
+    const tileRidge = paint('tile', PALETTE.terracottaRidge);
+    const tileSlate = paint('tile', PALETTE.slateWeather);
+    const tileSlateDark = paint('tile', PALETTE.slateDark);
+    const mossDark = paint('thatch', PALETTE.mossDark);
+    const mossMid = paint('thatch', PALETTE.mossMid);
+    const mossBright = paint('thatch', PALETTE.mossBright);
+    const ironDark = paint('metal', PALETTE.ironDark);
+    const ironEdge = paint('metal', PALETTE.ironEdge);
+    const verdigris = paint('metal', PALETTE.verdigrisMid);
+    const verdigrisBright = paint('metal', PALETTE.verdigrisBright);
+    const bronzeGold = paint('metal', PALETTE.bronzeGold);
+    const bronzeDark = paint('metal', PALETTE.bronzeDark);
+    const cedarDark = paint('timber', PALETTE.cedarDark);
+    const cedarMid = paint('timber', PALETTE.cedarMid);
+    const cedarEnd = paint('endgrain', PALETTE.cedarEnd);
 
-function paintBox(g, x0, y0, z0, x1, y1, z1, surface, colorOrFn, matKey = surface) {
-    const fn = typeof colorOrFn === 'function' ? colorOrFn : null;
-    for (let x = x0; x <= x1; x++) {
-        for (let y = y0; y <= y1; y++) {
-            for (let z = z0; z <= z1; z++) {
-                g.set(x, y, z, samplePaint(surface, fn ? fn(x, y, z) : colorOrFn, x, y, z), matKey);
-            }
+    /**
+     * Multi-course weathered sandstone ashlar with damp rising ground-line,
+     * mossy lower joints, and under-eave ambient darkening.
+     */
+    const wallAshlar = (allowMoss = true, eaveY = PLATE) => (x, y, z) => {
+        const course = Math.floor(y / 5);
+        const bx = Math.floor((x + (course & 1) * 4) / 9);
+        const bz = Math.floor((z + (course & 1) * 4) / 9);
+        const h = hash3(bx, course, bz);
+        // Under-eave shadow band
+        if (eaveY > 0 && y >= eaveY - 5 && y <= eaveY - 2) {
+            return h < 90 ? stoneDeep(x, y, z) : stoneShadow(x, y, z);
         }
-    }
+        // Wall-base dampness & moss creep (lowest ~1.4m)
+        if (allowMoss && y <= 22) {
+            const mh = hash3(Math.floor(x / 3), Math.floor(y / 3), Math.floor(z / 3));
+            if (y <= 14 && mh < 58) return mh < 26 ? mossDark(x, y, z) : mossMid(x, y, z);
+            if (y <= 22 && mh < 26) return mossDark(x, y, z);
+            if (y <= 16 && h < 140) return stoneDamp(x, y, z);
+        }
+        if (h < 72) return stoneDark(x, y, z);
+        if (h < 188) return stoneMid(x, y, z);
+        return stoneLight(x, y, z);
+    };
+
+    const flagstone = (x, y, z) => {
+        const tx = Math.floor(x / 6);
+        const tz = Math.floor(z / 6);
+        const isJoint = (x % 6 === 0) || (z % 6 === 0);
+        const h = hash3(tx, 8, tz);
+        if (isJoint) {
+            return h < 95 ? mossDark(x, y, z) : mortar(x, y, z);
+        }
+        if (h < 38) return mossMid(x, y, z);
+        if (h < 130) return stoneDark(x, y, z);
+        return h < 210 ? stoneMid(x, y, z) : stoneLight(x, y, z);
+    };
+
+    const roofTile = (x, y, z) => {
+        const isRib = ((x + z) % 3 === 0);
+        const h = hash3(Math.floor(x / 4), y, Math.floor(z / 4));
+        if (h < 22) return mossDark(x, y, z);
+        if (isRib) return h < 145 ? tileRidge(x, y, z) : tileTerra(x, y, z);
+        return h < 135 ? tileSlate(x, y, z) : tileSlateDark(x, y, z);
+    };
+
+    return {
+        stoneDeep,
+        stoneDark,
+        stoneMid,
+        stoneLight,
+        stoneTrim,
+        stoneKey,
+        stoneDamp,
+        stoneShadow,
+        mortar,
+        brick,
+        brickDark,
+        tileTerra,
+        tileRidge,
+        tileSlate,
+        tileSlateDark,
+        mossDark,
+        mossMid,
+        mossBright,
+        ironDark,
+        ironEdge,
+        verdigris,
+        verdigrisBright,
+        bronzeGold,
+        bronzeDark,
+        cedarDark,
+        cedarMid,
+        cedarEnd,
+        wallAshlar,
+        flagstone,
+        roofTile,
+    };
 }
 
 function clearBox(g, x0, y0, z0, x1, y1, z1) {
-    for (let x = x0; x <= x1; x++) {
-        for (let y = y0; y <= y1; y++) {
-            for (let z = z0; z <= z1; z++) {
+    const ax = Math.max(0, Math.min(x0, x1));
+    const bx = Math.min(g.dimX - 1, Math.max(x0, x1));
+    const ay = Math.max(0, Math.min(y0, y1));
+    const by = Math.min(g.dimY - 1, Math.max(y0, y1));
+    const az = Math.max(0, Math.min(z0, z1));
+    const bz = Math.min(g.dimZ - 1, Math.max(z0, z1));
+    for (let x = ax; x <= bx; x++) {
+        for (let y = ay; y <= by; y++) {
+            for (let z = az; z <= bz; z++) {
                 g.clear(x, y, z);
             }
         }
     }
 }
 
-function buildVerdigrisBellGrid() {
-    const sx = 8;
-    const sy = 10;
-    const sz = 8;
+/**
+ * Clears the semicircular void under an arch opening so archRing voussoirs
+ * frame a genuine open vaulted passage or window embrasure.
+ */
+function clearArchVoid(g, face, plane, center, spring, radius, dMin, dMax) {
+    const side = face === 'left' || face === 'right';
+    const sign = face === 'left' || face === 'rear' ? -1 : 1;
+    for (let u = -radius + 1; u <= radius - 1; u++) {
+        const maxV = Math.floor(Math.sqrt(Math.max(0, (radius - 0.5) ** 2 - u * u)));
+        for (let v = 0; v <= maxV; v++) {
+            for (let d = dMin; d <= dMax; d++) {
+                const x = side ? plane + sign * d : center + u;
+                const y = spring + v;
+                const z = side ? center + u : plane + sign * d;
+                if (x >= 0 && x < g.dimX && y >= 0 && y < g.dimY && z >= 0 && z < g.dimZ) {
+                    g.clear(x, y, z);
+                }
+            }
+        }
+    }
+}
+
+// =============================================================================
+// SCALED 6.25CM KINETIC SUB-GRIDS (IDENTICAL NODE NAMES & WORLD PROPORTIONS)
+// =============================================================================
+
+function buildVerdigrisBellGrid(P) {
+    const sx = 12;
+    const sy = 16;
+    const sz = 12;
     const sub = new VoxelCraftGrid(sx, sy, sz, { voxelSizeMeters: VS });
-    paintBox(sub, 3, 7, 3, 4, 9, 4, 'metal', PALETTE.ironDark, 'metal');
-    paintBox(sub, 2, 4, 2, 5, 7, 5, 'metal', PALETTE.verdigrisMid, 'metal');
-    paintBox(sub, 1, 1, 1, 6, 3, 6, 'metal', PALETTE.verdigrisMid, 'metal');
-    paintBox(sub, 0, 0, 0, 7, 1, 7, 'metal', PALETTE.bronzeGold, 'metal');
-    paintBox(sub, 3, 0, 3, 4, 2, 4, 'metal', PALETTE.ironDark, 'metal');
+    // Forged iron yoke & suspension crown
+    sub.box(4, 12, 4, 7, 15, 7, P.ironDark, 'metal');
+    sub.box(3, 13, 5, 8, 14, 6, P.ironEdge, 'metal');
+    // Upper bell shoulder & inscribed bronze waist
+    sub.box(3, 7, 3, 8, 11, 8, P.verdigris, 'metal');
+    sub.box(3, 9, 3, 8, 9, 8, P.bronzeGold, 'metal');
+    // Flared verdigris skirt & gilded sound-bow lip
+    sub.box(2, 3, 2, 9, 6, 9, P.verdigris, 'metal');
+    sub.box(1, 1, 1, 10, 2, 10, P.verdigrisBright, 'metal');
+    sub.box(0, 0, 0, 11, 1, 11, P.bronzeGold, 'metal');
+    // Hollow bell interior + iron clapper
+    clearBox(sub, 2, 0, 2, 9, 5, 9);
+    sub.box(5, 0, 5, 6, 4, 6, P.ironDark, 'metal');
+    sub.box(4, 0, 4, 7, 1, 7, P.ironEdge, 'metal');
     return sub;
 }
 
-function buildSanctuaryCenserGrid() {
-    const sx = 6;
-    const sy = 10;
+function buildSanctuaryCenserGrid(P) {
+    const sx = 10;
+    const sy = 16;
+    const sz = 10;
+    const sub = new VoxelCraftGrid(sx, sy, sz, { voxelSizeMeters: VS });
+    // Suspension chain & tri-hook canopy
+    sub.box(4, 9, 4, 5, 15, 5, P.ironDark, 'metal');
+    sub.box(2, 8, 2, 7, 9, 7, P.bronzeDark, 'metal');
+    // Pierced bronze ember basket
+    sub.box(1, 3, 1, 8, 7, 8, P.bronzeGold, 'metal');
+    clearBox(sub, 2, 4, 1, 7, 6, 8);
+    clearBox(sub, 1, 4, 2, 8, 6, 7);
+    // Warm sanctuary ember core
+    sub.box(3, 4, 3, 6, 6, 6, PALETTE.lampAmber, 'emissive_glow');
+    // Fluted verdigris bowl & pendant finial
+    sub.box(2, 1, 2, 7, 2, 7, P.verdigris, 'metal');
+    sub.box(4, 0, 4, 5, 1, 5, P.bronzeGold, 'metal');
+    return sub;
+}
+
+function buildWeathervaneGrid(P) {
+    const sx = 20;
+    const sy = 13;
     const sz = 6;
     const sub = new VoxelCraftGrid(sx, sy, sz, { voxelSizeMeters: VS });
-    paintBox(sub, 2, 5, 2, 3, 9, 3, 'metal', PALETTE.ironDark, 'metal');
-    paintBox(sub, 1, 2, 1, 4, 5, 4, 'metal', PALETTE.bronzeGold, 'metal');
-    paintBox(sub, 1, 0, 1, 4, 1, 4, 'metal', PALETTE.verdigrisMid, 'metal');
-    paintBox(sub, 2, 2, 2, 3, 4, 3, 'emissive_glow', PALETTE.lampAmber, 'emissive_glow');
-    return sub;
-}
-
-function buildWeathervaneGrid() {
-    const sx = 12;
-    const sy = 8;
-    const sz = 4;
-    const sub = new VoxelCraftGrid(sx, sy, sz, { voxelSizeMeters: VS });
-    paintBox(sub, 5, 0, 1, 6, 7, 2, 'metal', PALETTE.ironDark, 'metal');
-    paintBox(sub, 0, 4, 1, 11, 5, 2, 'metal', PALETTE.bronzeGold, 'metal');
-    paintBox(sub, 0, 3, 1, 2, 6, 2, 'metal', PALETTE.verdigrisMid, 'metal');
-    paintBox(sub, 9, 3, 1, 10, 6, 2, 'metal', PALETTE.bronzeGold, 'metal');
+    // Central wrought-iron spindle & cardinal collar
+    sub.box(9, 0, 2, 10, 12, 3, P.ironDark, 'metal');
+    sub.box(8, 3, 1, 11, 4, 4, P.bronzeDark, 'metal');
+    // Gilded directional arrow shaft
+    sub.box(1, 7, 2, 18, 8, 3, P.bronzeGold, 'metal');
+    // Swallowtail verdigris vane fin (left)
+    sub.box(0, 5, 2, 4, 10, 3, P.verdigris, 'metal');
+    clearBox(sub, 0, 7, 2, 1, 8, 3);
+    // Spearhead pointer (right) & finial orb
+    sub.box(15, 6, 2, 17, 9, 3, P.bronzeGold, 'metal');
+    sub.box(18, 7, 2, 19, 8, 3, P.bronzeGold, 'metal');
+    sub.box(9, 11, 2, 10, 12, 3, P.verdigrisBright, 'metal');
     return sub;
 }
 
@@ -432,203 +585,438 @@ function attachKineticChild(handle, nodeName, subGrid, worldPos, pivotLocal, lod
     };
 }
 
-function buildBaseGrid() {
+// =============================================================================
+// MAIN 6.25CM CLOISTER BUILDER WITH ARCHITECTURAL RELIEF
+// =============================================================================
+
+function buildBaseGrid(P) {
     const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+    const stoneWall = P.wallAshlar(true, PLATE);
+    const stoneUpper = P.wallAshlar(false, 0);
 
-    // 1. Grounded Weathered Sandstone Plinth (y = 0..4, X = 10..111, Z = 12..88)
-    paintBox(g, 10, 0, 12, 111, 4, 88, 'stone', (x, y, z) =>
-        y === 4 && (x === 10 || x === 111 || z === 12 || z === 88) ? PALETTE.sandstoneTrim : cloisterStoneTone(x, y, z, true),
+    // -------------------------------------------------------------------------
+    // 1. Grounded Stepped Weathered Sandstone Plinth (y = 0..7, X = 16..178, Z = 19..141)
+    // -------------------------------------------------------------------------
+    g.box(ENV_X0, 0, 19, ENV_X1, 5, 141, P.wallAshlar(true, 0), 'stone');
+    g.box(ENV_X0 + 1, 6, 20, ENV_X1 - 1, 7, 140, (x, y, z) =>
+        y === 7 && (x === ENV_X0 + 1 || x === ENV_X1 - 1 || z === 20 || z === 140)
+            ? P.stoneTrim(x, y, z)
+            : P.wallAshlar(true, 0)(x, y, z),
         'stone',
     );
-    // South ceremonial stairs (z = 88..93) & North sanctuary terrace apron (z = 10..12)
-    paintBox(g, 46, 0, 88, 75, 3, 91, 'stone', (x, y, z) => cloisterStoneTone(x, y, z, true), 'stone');
-    paintBox(g, 46, 0, 91, 75, 1, 93, 'stone', (x, y, z) => cloisterStoneTone(x, y, z, true), 'stone');
-    paintBox(g, 46, 0, 10, 75, 3, 12, 'stone', (x, y, z) => cloisterStoneTone(x, y, z, true), 'stone');
+    // South ceremonial stepped entrance stairs (z = 141..149) & North sanctuary terrace apron (z = 16..19)
+    g.box(74, 0, 141, 120, 5, 143, P.wallAshlar(true, 0), 'stone');
+    g.box(74, 5, 143, 120, 5, 143, P.stoneTrim, 'stone');
+    g.box(74, 0, 144, 120, 3, 146, P.wallAshlar(true, 0), 'stone');
+    g.box(74, 3, 146, 120, 3, 146, P.stoneTrim, 'stone');
+    g.box(74, 0, 147, 120, 1, ENV_Z1, P.wallAshlar(true, 0), 'stone');
+    g.box(74, 1, ENV_Z1, 120, 1, ENV_Z1, P.stoneTrim, 'stone');
+    // Flanking low stair cheek walls
+    g.box(72, 0, 141, 74, 7, 147, P.stoneTrim, 'stone');
+    g.box(120, 0, 141, 122, 7, 147, P.stoneTrim, 'stone');
+    // North terrace apron
+    g.box(74, 0, ENV_Z0, 120, 5, 19, P.wallAshlar(true, 0), 'stone');
+    g.box(74, 5, ENV_Z0, 120, 5, ENV_Z0 + 1, P.stoneTrim, 'stone');
 
-    // Courtyard garth mossy flagstones (y = 4)
-    paintBox(g, 18, 4, 18, 103, 4, 82, 'stone', (x, y, z) => {
-        const h = hash3(Math.floor(x / 4), 4, Math.floor(z / 4));
-        if (h < 34) return PALETTE.mossMid;
-        return h < 130 ? PALETTE.sandstoneDark : PALETTE.sandstoneMid;
-    }, 'stone');
+    // Courtyard garth mossy flagstone pavement (y = 7)
+    g.box(29, 7, 29, 165, 7, 131, P.flagstone, 'stone');
 
-    // 2. Intact West Exterior Wall (x = 16..20, z = 16..84, y = 5..46) & North Exterior Wall (x = 16..105, z = 16..20, y = 5..46)
-    paintBox(g, 16, 5, 16, 20, 46, 84, 'stone', (x, y, z) =>
-        (y === 5 || y === 45 || y === 46) ? PALETTE.sandstoneTrim : cloisterStoneTone(x, y, z, y < 16),
-        'stone',
-    );
-    paintBox(g, 16, 5, 16, 105, 46, 20, 'stone', (x, y, z) =>
-        (y === 5 || y === 45 || y === 46) ? PALETTE.sandstoneTrim : cloisterStoneTone(x, y, z, y < 16),
-        'stone',
-    );
+    // -------------------------------------------------------------------------
+    // 2. Intact West Exterior Wall (x = 26..32) & North Exterior Wall (z = 26..32)
+    // -------------------------------------------------------------------------
+    g.box(BODY_X0, FLOOR1, BODY_Z0, 32, PLATE, BODY_Z1, stoneWall, 'stone');
+    g.box(BODY_X0, FLOOR1, BODY_Z0, BODY_X1, PLATE, 32, stoneWall, 'stone');
 
-    // 3. Half-Collapsed South Perimeter Wall (z = 80..84) & East Ruined Wall (x = 101..105)
-    // West-side intact south bay (x = 16..49, y = 5..44) stepping down organically to broken east wing
-    paintBox(g, 16, 5, 80, 49, 44, 84, 'stone', (x, y, z) => cloisterStoneTone(x, y, z, y < 16), 'stone');
-    // South-east fractured sanctuary wall (x = 72..105, z = 80..84) stepping down naturally from y = 36 to y = 18
-    for (let x = 72; x <= 105; x++) {
-        const ruinTop = Math.max(18, 36 - Math.floor((x - 72) * 0.55) + ((x % 5 === 0) ? 2 : 0));
-        paintBox(g, x, 5, 80, x, ruinTop, 84, 'stone', (px, py, pz) =>
-            py >= ruinTop - 1 ? PALETTE.brickVault : cloisterStoneTone(px, py, pz, py < 14),
+    // Molded water-table plinth base (y = 8..11), dado stringcourse (y = 26..27) & eave cornice (y = 71..74)
+    g.box(BODY_X0 - 1, FLOOR1, BODY_Z0 - 1, BODY_X0, 10, BODY_Z1 + 1, P.stoneTrim, 'stone');
+    g.box(BODY_X0 - 1, FLOOR1, BODY_Z0 - 1, BODY_X1 + 1, 10, BODY_Z0, P.stoneTrim, 'stone');
+    g.box(BODY_X0 - 1, 26, BODY_Z0 - 1, BODY_X0, 27, BODY_Z1, P.stoneTrim, 'stone');
+    g.box(BODY_X0 - 1, 26, BODY_Z0 - 1, BODY_X1, 27, BODY_Z0, P.stoneTrim, 'stone');
+    // Projecting cornice & dentil corbel band under eaves
+    g.box(BODY_X0 - 2, PLATE - 2, BODY_Z0 - 2, 33, PLATE, BODY_Z1 + 1, P.stoneTrim, 'stone');
+    g.box(BODY_X0 - 2, PLATE - 2, BODY_Z0 - 2, BODY_X1 + 1, PLATE, 33, P.stoneTrim, 'stone');
+    for (let z = BODY_Z0; z <= BODY_Z1; z += 4) {
+        g.box(BODY_X0 - 2, PLATE - 4, z, BODY_X0 - 1, PLATE - 3, z + 1, P.stoneKey, 'stone');
+    }
+    for (let x = BODY_X0; x <= BODY_X1; x += 4) {
+        g.box(x, PLATE - 4, BODY_Z0 - 2, x + 1, PLATE - 3, BODY_Z0 - 1, P.stoneKey, 'stone');
+    }
+
+    // Alternating long-and-short sandstone corner quoins on intact NW, SW, NE corners
+    for (let y = 12; y <= PLATE - 5; y += 6) {
+        const longArm = ((y / 6) & 1) === 0 ? 5 : 3;
+        const shortArm = 8 - longArm;
+        // NW corner
+        g.box(BODY_X0 - 1, y, BODY_Z0 - 1, BODY_X0 + longArm, y + 3, BODY_Z0, P.stoneKey, 'stone');
+        g.box(BODY_X0 - 1, y, BODY_Z0 - 1, BODY_X0, y + 3, BODY_Z0 + shortArm, P.stoneKey, 'stone');
+        // SW corner
+        g.box(BODY_X0 - 1, y, BODY_Z1, BODY_X0 + longArm, y + 3, BODY_Z1 + 1, P.stoneKey, 'stone');
+        g.box(BODY_X0 - 1, y, BODY_Z1 - shortArm, BODY_X0, y + 3, BODY_Z1 + 1, P.stoneKey, 'stone');
+        // NE corner
+        g.box(BODY_X1 - longArm, y, BODY_Z0 - 1, BODY_X1 + 1, y + 3, BODY_Z0, P.stoneKey, 'stone');
+        g.box(BODY_X1, y, BODY_Z0 - 1, BODY_X1 + 1, y + 3, BODY_Z0 + shortArm, P.stoneKey, 'stone');
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. Half-Collapsed South Perimeter Wall (z = 128..134) & East Ruined Wall (x = 162..168)
+    // -------------------------------------------------------------------------
+    // West-side intact south bay (x = 26..78, y = 8..70)
+    g.box(BODY_X0, FLOOR1, 128, 78, 70, BODY_Z1, stoneWall, 'stone');
+    g.box(BODY_X0 - 1, FLOOR1, BODY_Z1, 78, 10, BODY_Z1 + 1, P.stoneTrim, 'stone');
+    g.box(BODY_X0 - 1, 26, BODY_Z1, 78, 27, BODY_Z1 + 1, P.stoneTrim, 'stone');
+    g.box(BODY_X0 - 1, 69, 128, 78, 70, BODY_Z1 + 1, P.stoneTrim, 'stone');
+
+    // South-east fractured sanctuary wall (x = 115..168, z = 128..134) stepping organically from y = 58 down to y = 29
+    for (let x = 115; x <= BODY_X1; x++) {
+        const ruinTop = Math.max(29, 58 - Math.floor((x - 115) * 0.54) + ((x % 7 === 0) ? 3 : 0));
+        g.box(x, FLOOR1, 128, x, ruinTop - 2, BODY_Z1, stoneWall, 'stone');
+        g.box(x, Math.max(FLOOR1, ruinTop - 1), 128, x, ruinTop, BODY_Z1, (px, py, pz) =>
+            ((px + pz) & 1) === 0 ? P.brick(px, py, pz) : P.brickDark(px, py, pz),
             'stone',
         );
     }
-    // East ruined wall (x = 101..105, z = 20..80) stepping from intact north (y = 46) down to low ruin (y = 18)
-    for (let z = 20; z <= 80; z++) {
-        const ruinTop = z < 44 ? 46 : Math.max(18, 44 - Math.floor((z - 44) * 0.72));
-        paintBox(g, 101, 5, z, 105, ruinTop, z, 'stone', (px, py, pz) =>
-            (z >= 44 && py >= ruinTop - 1) ? PALETTE.brickVault : cloisterStoneTone(px, py, pz, py < 14),
-            'stone',
-        );
-    }
-    // South portal header bridge (x = 46..75, y = 33..38, z = 80..85, strictly above unobstructed portal y = 5..32)
-    paintBox(g, 46, 33, 80, 75, 38, 85, 'stone', (x, y, z) => y === 38 ? PALETTE.brickVault : PALETTE.sandstoneTrim, 'stone');
-    paintBox(g, 59, 34, 84, 62, 36, 85, 'emissive_rune', PALETTE.shrineCyan, 'emissive_rune');
-    // Unobstructed south main portal opening (x = 50..71, y = 5..32, z = 78..86)
-    clearBox(g, 50, 5, 78, 71, 32, 86);
 
-    // 4. Inner L-Wing Vaulted Colonnade Arcade (separating ambulatory from open courtyard garth)
-    // West arcade line (x = 43..46, z = 44..80) with 3 vaulted arch bays
-    paintBox(g, 43, 5, 44, 46, 44, 80, 'stone', (x, y, z) => cloisterStoneTone(x, y, z, y < 14), 'stone');
-    for (const [az0, az1] of [[49, 59], [64, 74]]) {
-        clearBox(g, 43, 5, az0, 46, 28, az1);
-    }
-    // North arcade line (x = 43..101, z = 43..46) with 3 vaulted arch bays
-    paintBox(g, 43, 5, 43, 101, 44, 46, 'stone', (x, y, z) => cloisterStoneTone(x, y, z, y < 14), 'stone');
-    for (const [ax0, ax1] of [[51, 63], [69, 81], [87, 97]]) {
-        clearBox(g, ax0, 5, 43, ax1, 28, 46);
+    // East ruined wall (x = 162..168, z = 32..128) stepping from intact north (y = 74) down to low ruin (y = 29)
+    for (let z = 32; z <= 128; z++) {
+        const ruinTop = z < 70 ? PLATE : Math.max(29, 70 - Math.floor((z - 70) * 0.71) + ((z % 8 === 0) ? 2 : 0));
+        g.box(162, FLOOR1, z, BODY_X1, ruinTop - (z >= 70 ? 2 : 0), z, stoneWall, 'stone');
+        if (z >= 70) {
+            g.box(162, Math.max(FLOOR1, ruinTop - 1), z, BODY_X1, ruinTop, z, (px, py, pz) =>
+                ((px + pz) & 1) === 0 ? P.brick(px, py, pz) : P.brickDark(px, py, pz),
+                'stone',
+            );
+        }
     }
 
-    // 5. Intact L-Wing Vaulted Roof Transitioning into Half-Collapsed Exposed Brick Ribs & Cedar Rafters
-    // North wing roof (x = 14..94, z = 14..48, y = 46..62) — intact on west, jagged half-collapsed on east
-    for (let step = 0; step <= 14; step++) {
-        const y = 47 + step;
-        const z0 = 14 + step;
-        const z1 = 48 - step;
+    // South Portal Header Bridge & Grand ArchitecturalRelief Portal Arch + Flanking Stepped Piers
+    g.box(74, 56, 128, 120, 62, BODY_Z1 + 1, (x, y, z) =>
+        y >= 61 ? P.brick(x, y, z) : P.stoneTrim(x, y, z),
+        'stone',
+    );
+    const southFrame = wallFrame(g, 'front', BODY_Z1);
+    steppedPier(southFrame, { center: 76, base: FLOOR1, spring: 44, half: 3, stone: P.stoneMid, trim: P.stoneTrim });
+    steppedPier(southFrame, { center: 118, base: FLOOR1, spring: 44, half: 3, stone: P.stoneMid, trim: P.stoneTrim });
+    archRing(southFrame, {
+        center: 97,
+        spring: 42,
+        radius: 17,
+        thickness: 4,
+        depth: 4,
+        stone: P.stoneTrim,
+        joint: P.mortar,
+        key: P.stoneKey,
+    });
+    // Glowing sanctuary rune plaque embedded at portal crown keystone
+    g.box(95, 58, BODY_Z1 + 1, 99, 61, BODY_Z1 + 3, PALETTE.shrineCyan, 'emissive_rune');
+    // Unobstructed south main portal opening (x = 80..114, y = 8..42, plus open semicircle up to y = 58)
+    clearBox(g, 80, FLOOR1, 125, 114, 42, 139);
+    clearArchVoid(g, 'front', BODY_Z1, 97, 42, 17, -6, 3);
+
+    // -------------------------------------------------------------------------
+    // 4. Inner L-Wing Vaulted Colonnade Arcade (with ArchitecturalRelief piers & arches)
+    // -------------------------------------------------------------------------
+    // West arcade wall (x = 69..74, z = 70..128) facing +X into the open courtyard
+    g.box(69, FLOOR1, 70, 74, 70, 128, stoneWall, 'stone');
+    g.box(69, 68, 70, 75, 70, 128, P.stoneTrim, 'stone');
+    const westArcadeFrame = wallFrame(g, 'right', 74);
+    for (const pu of [74, 98, 122]) {
+        steppedPier(westArcadeFrame, { center: pu, base: FLOOR1, spring: 38, half: 3, stone: P.stoneMid, trim: P.stoneTrim });
+    }
+    for (const au of [86, 110]) {
+        archRing(westArcadeFrame, {
+            center: au,
+            spring: 38,
+            radius: 8,
+            thickness: 3,
+            depth: 4,
+            stone: P.stoneLight,
+            joint: P.mortar,
+            key: P.stoneKey,
+        });
+        clearBox(g, 68, FLOOR1, au - 8, 76, 38, au + 8);
+        clearArchVoid(g, 'right', 74, au, 38, 8, -6, 2);
+    }
+
+    // North arcade wall (x = 69..162, z = 69..74) facing +Z into the open courtyard
+    g.box(69, FLOOR1, 69, 162, 70, 74, stoneWall, 'stone');
+    g.box(69, 68, 69, 162, 70, 75, P.stoneTrim, 'stone');
+    const northArcadeFrame = wallFrame(g, 'front', 74);
+    for (const pu of [77, 105, 133, 160]) {
+        steppedPier(northArcadeFrame, { center: pu, base: FLOOR1, spring: 38, half: 3, stone: P.stoneMid, trim: P.stoneTrim });
+    }
+    for (const [au, rad] of [[91, 8], [119, 8], [147, 7]]) {
+        archRing(northArcadeFrame, {
+            center: au,
+            spring: 38,
+            radius: rad,
+            thickness: 3,
+            depth: 4,
+            stone: P.stoneLight,
+            joint: P.mortar,
+            key: P.stoneKey,
+        });
+        clearBox(g, au - rad, FLOOR1, 68, au + rad, 38, 76);
+        clearArchVoid(g, 'front', 74, au, 38, rad, -6, 2);
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. Intact L-Wing Vaulted Roof -> Half-Collapsed Exposed Brick Ribs & Cedar Rafters
+    // -------------------------------------------------------------------------
+    // North wing pitched roof (x = 22..154, z = 22..77, y = 75..98)
+    for (let step = 0; step <= 23; step++) {
+        const y = 75 + step;
+        const z0 = 22 + step;
+        const z1 = 77 - step;
         if (z0 > z1) break;
-        const x1 = Math.max(58, 96 - step * 2);
-        paintBox(g, 14, y, z0, x1, y, z1, 'stone', (px, py, pz) => {
-            if (px >= x1 - 2) return PALETTE.brickVault;
-            return ((px + pz) & 1) === 0 ? PALETTE.terracottaTile : PALETTE.slateWeather;
-        }, 'slate');
-    }
-    // West wing roof (x = 14..48, z = 46..82, y = 46..62) — intact on north, half-collapsed on south
-    for (let step = 0; step <= 14; step++) {
-        const y = 47 + step;
-        const x0 = 14 + step;
-        const x1 = 48 - step;
-        if (x0 > x1) break;
-        const z1 = Math.max(54, 82 - step * 2);
-        paintBox(g, x0, y, 46, x1, y, z1, 'stone', (px, py, pz) => {
-            if (pz >= z1 - 2) return PALETTE.brickVault;
-            return ((px + pz) & 1) === 0 ? PALETTE.terracottaTile : PALETTE.slateWeather;
-        }, 'slate');
-    }
-    // Exposed cedar roof rafters spanning the fractured east/south ceiling bays (100% anchored to masonry walls)
-    for (const rx of [62, 74, 86]) {
-        paintBox(g, rx, 45, 18, rx + 1, 46, 45, 'wood', PALETTE.cedarMid, 'wood');
-    }
-    for (const rz of [58, 70]) {
-        paintBox(g, 18, 45, rz, 45, 46, rz + 1, 'wood', PALETTE.cedarMid, 'wood');
+        const x1 = Math.max(93, 154 - step * 2);
+        // Shell roof edges & ridge to save hidden core verts while keeping solid eaves
+        const isRidge = (z1 - z0) <= 3;
+        if (isRidge) {
+            g.box(22, y, z0, x1, y, z1, P.tileRidge, 'slate');
+        } else {
+            g.box(22, y, z0, x1, y, z0 + 2, (px, py, pz) =>
+                px >= x1 - 3 ? P.brick(px, py, pz) : P.roofTile(px, py, pz),
+                'slate',
+            );
+            g.box(22, y, z1 - 2, x1, y, z1, (px, py, pz) =>
+                px >= x1 - 3 ? P.brick(px, py, pz) : P.roofTile(px, py, pz),
+                'slate',
+            );
+            // West gable infill at x = 22..24 and exposed jagged brick rib at fracture x1-3..x1
+            g.box(22, y, z0 + 2, 24, y, z1 - 2, stoneUpper, 'stone');
+            g.box(x1 - 3, y, z0 + 2, x1, y, z1 - 2, P.brick, 'stone');
+        }
     }
 
-    // 6. NW Abbey Bell-Turret Pinnacle (x = 16..34, z = 16..34, y = 47..81)
-    paintBox(g, 16, 47, 16, 34, 67, 34, 'stone', (x, y, z) =>
-        (y === 54 || y === 67) ? PALETTE.sandstoneTrim : cloisterStoneTone(x, y, z, false),
+    // West wing pitched roof (x = 22..77, z = 74..131, y = 75..98)
+    for (let step = 0; step <= 23; step++) {
+        const y = 75 + step;
+        const x0 = 22 + step;
+        const x1 = 77 - step;
+        if (x0 > x1) break;
+        const z1 = Math.max(86, 131 - step * 2);
+        const isRidge = (x1 - x0) <= 3;
+        if (isRidge) {
+            g.box(x0, y, 74, x1, y, z1, P.tileRidge, 'slate');
+        } else {
+            g.box(x0, y, 74, x0 + 2, y, z1, (px, py, pz) =>
+                pz >= z1 - 3 ? P.brick(px, py, pz) : P.roofTile(px, py, pz),
+                'slate',
+            );
+            g.box(x1 - 2, y, 74, x1, y, z1, (px, py, pz) =>
+                pz >= z1 - 3 ? P.brick(px, py, pz) : P.roofTile(px, py, pz),
+                'slate',
+            );
+            g.box(x0 + 2, y, z1 - 3, x1 - 2, y, z1, P.brick, 'stone');
+        }
+    }
+
+    // Exposed cedar roof rafters spanning the fractured east/south ceiling bays (anchored to masonry)
+    for (const rx of [99, 118, 138, 152]) {
+        g.box(rx, 72, 29, rx + 2, 74, 72, P.cedarMid, 'wood');
+        g.box(rx, 72, 28, rx + 2, 74, 28, P.cedarEnd, 'wood');
+        g.box(rx, 72, 73, rx + 2, 74, 73, P.cedarEnd, 'wood');
+    }
+    for (const rz of [93, 112, 124]) {
+        g.box(29, 72, rz, 72, 74, rz + 2, P.cedarMid, 'wood');
+        g.box(28, 72, rz, 28, 74, rz + 2, P.cedarEnd, 'wood');
+        g.box(73, 72, rz, 73, 74, rz + 2, P.cedarEnd, 'wood');
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. NW Abbey Bell-Turret Pinnacle (x = 26..54, z = 26..54, y = 74..122)
+    // -------------------------------------------------------------------------
+    g.box(26, 74, 26, 54, 107, 54, (x, y, z) =>
+        (y === 86 || y === 87 || y === 106 || y === 107) ? P.stoneTrim(x, y, z) : stoneUpper(x, y, z),
         'stone',
     );
-    clearBox(g, 20, 55, 20, 30, 65, 30);
-    // Open belfry arches on all 4 turret faces
-    clearBox(g, 22, 56, 30, 28, 64, 34);
-    clearBox(g, 22, 56, 16, 28, 64, 20);
-    clearBox(g, 16, 56, 22, 20, 64, 28);
-    clearBox(g, 30, 56, 22, 34, 64, 28);
-    // Stepped terracotta pyramid spire cap (y = 68..76)
-    for (let s = 0; s <= 7; s++) {
-        const y = 68 + s;
-        const x0 = 16 + s;
-        const x1 = 34 - s;
-        const z0 = 16 + s;
-        const z1 = 34 - s;
-        if (x0 > x1 || z0 > z1) break;
-        paintBox(g, x0, y, z0, x1, y, z1, 'slate', (s & 1) === 0 ? PALETTE.terracottaTile : PALETTE.verdigrisMid, 'slate');
-    }
-    paintBox(g, 24, 75, 24, 26, 76, 26, 'metal', PALETTE.bronzeGold, 'metal');
+    // Projecting belfry belt-course & cornice
+    g.box(25, 86, 25, 55, 87, 55, P.stoneTrim, 'stone');
+    g.box(25, 106, 25, 55, 107, 55, P.stoneTrim, 'stone');
+    // Hollow interior belfry chamber
+    clearBox(g, 32, 88, 32, 48, 104, 48);
 
-    // 7. Window Embrasures on intact West, North, South-West & Turret walls (matching 8 glassPanes)
-    for (const wz0 of [32, 52, 70]) {
-        clearBox(g, 16, 18, wz0 - 3, 20, 30, wz0 + 3);
-        paintBox(g, 15, 17, wz0 - 4, 16, 17, wz0 + 4, 'stone', PALETTE.sandstoneTrim, 'stone');
-    }
-    for (const wx0 of [36, 60, 84]) {
-        clearBox(g, wx0 - 3, 18, 16, wx0 + 3, 30, 20);
-        paintBox(g, wx0 - 4, 17, 15, wx0 + 4, 17, 16, 'stone', PALETTE.sandstoneTrim, 'stone');
-    }
-    clearBox(g, 27, 18, 80, 33, 30, 84);
-    clearBox(g, 22, 42, 31, 28, 50, 34);
-
-    // 8. Courtyard Garth Dry-Masonry Octagonal-Shouldered Lavabo Fountain (x = 62..86, z = 54..74, zero baked water)
-    paintBox(g, 62, 5, 54, 86, 5, 74, 'stone', (x, y, z) => cloisterStoneTone(x, y, z, true), 'stone');
-    paintBox(g, 62, 6, 54, 63, 10, 74, 'stone', (x, y, z) => y === 10 ? PALETTE.sandstoneTrim : cloisterStoneTone(x, y, z, true), 'stone');
-    paintBox(g, 85, 6, 54, 86, 10, 74, 'stone', (x, y, z) => y === 10 ? PALETTE.sandstoneTrim : cloisterStoneTone(x, y, z, true), 'stone');
-    paintBox(g, 62, 6, 54, 86, 10, 55, 'stone', (x, y, z) => y === 10 ? PALETTE.sandstoneTrim : cloisterStoneTone(x, y, z, true), 'stone');
-    paintBox(g, 62, 6, 73, 86, 10, 74, 'stone', (x, y, z) => y === 10 ? PALETTE.sandstoneTrim : cloisterStoneTone(x, y, z, true), 'stone');
-    // Central moss-draped lavabo pedestal + glowing spring rune core (4x3x4) + bronze spouts
-    paintBox(g, 71, 6, 61, 76, 13, 66, 'stone', PALETTE.sandstoneMid, 'stone');
-    paintBox(g, 72, 14, 62, 75, 16, 65, 'emissive_rune', PALETTE.shrineCyan, 'emissive_rune');
-    paintBox(g, 71, 17, 61, 76, 19, 66, 'metal', PALETTE.verdigrisMid, 'metal');
-    paintBox(g, 70, 17, 63, 77, 18, 64, 'metal', PALETTE.bronzeGold, 'metal');
-
-    // 9. Cloister Ambulatory Furnishings & Grounded Fallen Ruin Rubble
-    // NW Vigil Shrine Altar + glowing shrine niche (emissive_rune 4x3x2)
-    paintBox(g, 22, 5, 22, 31, 12, 29, 'stone', PALETTE.sandstoneTrim, 'stone');
-    paintBox(g, 24, 13, 22, 27, 15, 23, 'emissive_rune', PALETTE.shrineCyan, 'emissive_rune');
-    // North cloister 16-slot Abbey Reliquary Chest & Stone Reading Bench
-    paintBox(g, 40, 5, 22, 48, 12, 28, 'wood', PALETTE.cedarDark, 'wood');
-    paintBox(g, 40, 12, 22, 48, 13, 28, 'metal', PALETTE.verdigrisMid, 'metal');
-    paintBox(g, 43, 10, 28, 45, 11, 28, 'metal', PALETTE.bronzeGold, 'metal');
-    paintBox(g, 57, 5, 22, 69, 9, 27, 'stone', PALETTE.sandstoneLight, 'stone');
-    // Open-sky stone vigil brazier in west cloister bay (emissive_glow 3x3x3)
-    paintBox(g, 28, 5, 58, 34, 11, 64, 'stone', PALETTE.sandstoneDark, 'stone');
-    paintBox(g, 30, 12, 60, 32, 14, 62, 'emissive_glow', PALETTE.lampAmber, 'emissive_glow');
-    // Grounded fallen masonry & moss-covered terracotta debris piles in SE ruin corner (solidly on y = 5)
-    paintBox(g, 90, 5, 68, 98, 8, 76, 'stone', (x, y, z) => ((x + z) % 3 === 0) ? PALETTE.terracottaTile : PALETTE.sandstoneDark, 'stone');
-    paintBox(g, 92, 9, 70, 96, 11, 74, 'foliage', PALETTE.mossBright, 'foliage');
-
-    // 10. Exterior Stepped Buttresses, Shrine Lanterns (emissive_glow 3x3x3) & Banner Crossbars
-    const buttresses = [
-        [12, 16, 24, 28],
-        [12, 16, 44, 48],
-        [12, 16, 62, 66],
-        [12, 16, 79, 84],
-        [24, 28, 12, 16],
-        [48, 52, 12, 16],
-        [72, 76, 12, 16],
-        [96, 101, 12, 16],
+    // Four arched belfry openings with ArchitecturalRelief archRings on all 4 turret faces
+    const turretFaces = [
+        { face: 'front', plane: 54 },
+        { face: 'rear', plane: 26 },
+        { face: 'left', plane: 26 },
+        { face: 'right', plane: 54 },
     ];
-    for (const [bx0, bx1, bz0, bz1] of buttresses) {
-        paintBox(g, bx0, 5, bz0, bx1, 24, bz1, 'stone', (x, y, z) => cloisterStoneTone(x, y, z, true), 'stone');
-        paintBox(g, bx0, 25, bz0, bx1, 26, bz1, 'stone', PALETTE.sandstoneTrim, 'stone');
-        paintBox(g, bx0 + 1, 27, bz0 + 1, bx1 - 1, 40, bz1 - 1, 'stone', (x, y, z) => cloisterStoneTone(x, y, z, false), 'stone');
+    for (const tf of turretFaces) {
+        const frame = wallFrame(g, tf.face, tf.plane);
+        archRing(frame, {
+            center: 40,
+            spring: 97,
+            radius: 5,
+            thickness: 2,
+            depth: 3,
+            stone: P.stoneTrim,
+            joint: P.mortar,
+            key: P.stoneKey,
+        });
+    }
+    clearBox(g, 35, 89, 48, 45, 97, 56);
+    clearBox(g, 35, 89, 24, 45, 97, 32);
+    clearBox(g, 24, 89, 35, 32, 97, 45);
+    clearBox(g, 48, 89, 35, 56, 97, 45);
+    for (const tf of turretFaces) {
+        clearArchVoid(g, tf.face, tf.plane, 40, 97, 5, -6, 2);
     }
 
+    // Stepped terracotta & verdigris hipped pyramid spire cap (y = 108..120)
+    for (let s = 0; s <= 12; s++) {
+        const y = 108 + s;
+        const x0 = 26 + s;
+        const x1 = 54 - s;
+        const z0 = 26 + s;
+        const z1 = 54 - s;
+        if (x0 > x1 || z0 > z1) break;
+        const col = (s & 1) === 0 ? P.tileTerra : P.verdigris;
+        g.box(x0, y, z0, x1, y, z1, col, 'slate');
+        if (x1 - x0 >= 6 && z1 - z0 >= 6) {
+            clearBox(g, x0 + 2, y, z0 + 2, x1 - 2, y, z1 - 2);
+        }
+    }
+    // Gilded bronze pinnacle finial base (y = 120..122, height = 123 * 0.0625 = 7.6875m)
+    g.box(38, 120, 38, 42, 122, 42, P.bronzeGold, 'metal');
+
+    // -------------------------------------------------------------------------
+    // 7. Lancet Window Embrasures, Mullions, Sills & ArchRings (matching 8 glassPanes)
+    // -------------------------------------------------------------------------
+    const westWallFrame = wallFrame(g, 'left', BODY_X0);
+    for (const wzOrig of [32, 52, 70]) {
+        const cz = sc(wzOrig);
+        archRing(westWallFrame, {
+            center: cz,
+            spring: 44,
+            radius: 5,
+            thickness: 2,
+            depth: 3,
+            stone: P.stoneTrim,
+            joint: P.mortar,
+            key: P.stoneKey,
+        });
+        clearBox(g, 24, 29, cz - 5, 33, 44, cz + 5);
+        clearArchVoid(g, 'left', BODY_X0, cz, 44, 5, -7, 2);
+        // Molded projecting window sill & slender center stone mullion
+        g.box(24, 27, cz - 7, 26, 28, cz + 7, P.stoneKey, 'stone');
+        g.box(28, 29, cz, 29, 48, cz, P.stoneTrim, 'stone');
+    }
+
+    const northWallFrame = wallFrame(g, 'rear', BODY_Z0);
+    for (const [wxOrig, rad] of [[36, 5], [60.5, 6], [84, 5]]) {
+        const cx = sc(wxOrig);
+        archRing(northWallFrame, {
+            center: cx,
+            spring: 44,
+            radius: rad,
+            thickness: 2,
+            depth: 3,
+            stone: P.stoneTrim,
+            joint: P.mortar,
+            key: P.stoneKey,
+        });
+        clearBox(g, cx - rad, 29, 24, cx + rad, 44, 33);
+        clearArchVoid(g, 'rear', BODY_Z0, cx, 44, rad, -7, 2);
+        g.box(cx - rad - 2, 27, 24, cx + rad + 2, 28, 26, P.stoneKey, 'stone');
+        g.box(cx, 29, 28, cx, 44 + rad - 1, 29, P.stoneTrim, 'stone');
+    }
+
+    // South-west intact bay lancet window (x ~ 48, z = 128..134)
+    const swCx = sc(30);
+    archRing(southFrame, {
+        center: swCx,
+        spring: 44,
+        radius: 5,
+        thickness: 2,
+        depth: 3,
+        stone: P.stoneTrim,
+        joint: P.mortar,
+        key: P.stoneKey,
+    });
+    clearBox(g, swCx - 5, 29, 127, swCx + 5, 44, 136);
+    clearArchVoid(g, 'front', BODY_Z1, swCx, 44, 5, -7, 2);
+    g.box(swCx - 7, 27, BODY_Z1, swCx + 7, 28, BODY_Z1 + 2, P.stoneKey, 'stone');
+    g.box(swCx, 29, 131, swCx, 48, 132, P.stoneTrim, 'stone');
+
+    // NW turret lower lancet window (x = 40, z = 51..54, y = 67..80)
+    clearBox(g, 36, 67, 49, 44, 80, 55);
+    g.box(35, 66, 54, 45, 67, 55, P.stoneKey, 'stone');
+
+    // -------------------------------------------------------------------------
+    // 8. Courtyard Garth Dry-Masonry Octagonal-Shouldered Lavabo Fountain (zero baked water)
+    // -------------------------------------------------------------------------
+    // Matches waterLayout pool: x = 102..134, z = 90..115, bottomY = 0.6m (y=9), rimY = 1.1m (y=17)
+    g.box(99, 8, 86, 138, 9, 118, P.wallAshlar(true, 0), 'stone');
+    // Four perimeter rim walls with chamfered coping stone
+    g.box(99, 10, 86, 101, 16, 118, P.wallAshlar(true, 0), 'stone');
+    g.box(136, 10, 86, 138, 16, 118, P.wallAshlar(true, 0), 'stone');
+    g.box(99, 10, 86, 138, 16, 89, P.wallAshlar(true, 0), 'stone');
+    g.box(99, 10, 116, 138, 16, 118, P.wallAshlar(true, 0), 'stone');
+    // Molded coping rim at y = 17
+    g.box(98, 17, 85, 102, 17, 119, P.stoneTrim, 'stone');
+    g.box(135, 17, 85, 139, 17, 119, P.stoneTrim, 'stone');
+    g.box(98, 17, 85, 139, 17, 89, P.stoneTrim, 'stone');
+    g.box(98, 17, 115, 139, 17, 119, P.stoneTrim, 'stone');
+    // Central moss-draped lavabo pedestal + glowing spring rune core + bronze spouts
+    g.box(114, 10, 98, 122, 21, 106, P.wallAshlar(true, 0), 'stone');
+    g.box(115, 22, 99, 121, 26, 105, PALETTE.shrineCyan, 'emissive_rune');
+    g.box(114, 27, 98, 122, 31, 106, P.verdigris, 'metal');
+    g.box(112, 28, 101, 124, 30, 103, P.bronzeGold, 'metal');
+
+    // -------------------------------------------------------------------------
+    // 9. Cloister Ambulatory Furnishings & Grounded Fallen Ruin Rubble
+    // -------------------------------------------------------------------------
+    // NW Vigil Shrine Altar + glowing shrine niche
+    g.box(35, FLOOR1, 35, 50, 19, 46, P.stoneTrim, 'stone');
+    g.box(34, 19, 34, 51, 20, 47, P.stoneKey, 'stone');
+    g.box(38, 21, 35, 44, 25, 37, PALETTE.shrineCyan, 'emissive_rune');
+    // North cloister 16-slot Abbey Reliquary Chest & Stone Reading Bench
+    g.box(64, FLOOR1, 35, 77, 19, 45, P.cedarDark, 'wood');
+    g.box(64, 19, 35, 77, 21, 45, P.verdigris, 'metal');
+    g.box(69, 16, 45, 72, 18, 45, P.bronzeGold, 'metal');
+    g.box(91, FLOOR1, 35, 110, 14, 43, P.stoneLight, 'stone');
+    g.box(90, 14, 34, 111, 15, 44, P.stoneTrim, 'stone');
+    // Open-sky stone vigil brazier in west cloister bay
+    g.box(45, FLOOR1, 93, 54, 18, 102, P.stoneDark, 'stone');
+    g.box(44, 17, 92, 55, 18, 103, P.stoneTrim, 'stone');
+    g.box(48, 19, 96, 51, 22, 99, PALETTE.lampAmber, 'emissive_glow');
+    // Grounded fallen masonry & moss-covered terracotta debris piles in SE ruin corner
+    g.box(144, FLOOR1, 109, 157, 13, 122, (x, y, z) =>
+        ((x + z) % 4 === 0) ? P.tileTerra(x, y, z) : P.stoneDark(x, y, z),
+        'stone',
+    );
+    g.box(147, 14, 112, 154, 18, 119, P.mossBright, 'foliage');
+
+    // -------------------------------------------------------------------------
+    // 10. Exterior Stepped Buttresses (ArchitecturalRelief steppedPier), Lanterns & Crossbars
+    // -------------------------------------------------------------------------
+    for (const wu of [42, 74, 102, 130]) {
+        steppedPier(westWallFrame, { center: wu, base: FLOOR1, spring: 64, half: 3, stone: P.stoneMid, trim: P.stoneTrim });
+    }
+    for (const nu of [42, 80, 118, 158]) {
+        steppedPier(northWallFrame, { center: nu, base: FLOOR1, spring: 64, half: 3, stone: P.stoneMid, trim: P.stoneTrim });
+    }
+
+    // Forged iron & amber shrine lanterns flanking South portal and North sanctuary
     const lanterns = [
-        [46, 22, 86, 84, 87],
-        [73, 22, 86, 84, 87],
-        [45, 22, 13, 13, 16],
-        [74, 22, 13, 13, 16],
+        [74, 35, 137, 134, 139],
+        [117, 35, 137, 134, 139],
+        [72, 35, 21, 21, 26],
+        [118, 35, 21, 21, 26],
     ];
     for (const [lx, ly, lz, bz0, bz1] of lanterns) {
-        paintBox(g, lx, ly - 2, bz0, lx + 2, ly - 1, bz1, 'metal', PALETTE.ironDark, 'metal');
-        paintBox(g, lx, ly, lz, lx + 2, ly + 2, lz + 2, 'emissive_glow', PALETTE.lampAmber, 'emissive_glow');
-        paintBox(g, lx, ly + 3, lz, lx + 2, ly + 3, lz + 2, 'metal', PALETTE.bronzeGold, 'metal');
+        g.box(lx, ly - 3, bz0, lx + 3, ly - 1, bz1, P.ironDark, 'metal');
+        g.box(lx, ly, lz, lx + 3, ly + 4, lz + 3, PALETTE.lampAmber, 'emissive_glow');
+        g.box(lx - 1, ly + 5, lz - 1, lx + 4, ly + 5, lz + 4, P.bronzeGold, 'metal');
     }
 
     // Banner crossbars anchored solidly to masonry walls
-    paintBox(g, 41, 42, 84, 49, 43, 86, 'metal', PALETTE.bronzeGold, 'metal');
-    paintBox(g, 72, 33, 84, 80, 34, 86, 'metal', PALETTE.bronzeGold, 'metal');
-    for (const bx of [48, 73]) {
-        paintBox(g, bx - 4, 44, 14, bx + 4, 45, 16, 'metal', PALETTE.bronzeGold, 'metal');
+    g.box(66, 67, 134, 78, 69, 138, P.bronzeGold, 'metal');
+    g.box(115, 53, 134, 128, 55, 138, P.bronzeGold, 'metal');
+    for (const bx of [77, 117]) {
+        g.box(bx - 6, 70, 22, bx + 6, 72, 26, P.bronzeGold, 'metal');
     }
 
     return g;
@@ -640,10 +1028,11 @@ export function build(id = entryId, ctx = {}) {
     const effectiveCtx = { ...rawCtx, lodLevel: rawCtx.lodLevel ?? rawCtx.lod ?? 0 };
     const lodLevel = effectiveCtx.lodLevel;
 
-    const g = buildBaseGrid();
-    const bellGrid = buildVerdigrisBellGrid();
-    const censerGrid = buildSanctuaryCenserGrid();
-    const vaneGrid = buildWeathervaneGrid();
+    const P = makePainters();
+    const g = buildBaseGrid(P);
+    const bellGrid = buildVerdigrisBellGrid(P);
+    const censerGrid = buildSanctuaryCenserGrid(P);
+    const vaneGrid = buildWeathervaneGrid(P);
 
     effectiveCtx?.inspectGrid?.(g, 'root');
     effectiveCtx?.inspectGrid?.(bellGrid, BELL_NODE);

@@ -1,0 +1,51 @@
+{
+  "wave": "U1F18",
+  "standard": "unified_variant_b_0.0625m",
+  "assignedIds": [
+    "c9_dws_str_darkriver_siphon_sluice",
+    "c9_dws_str_fissure_glimmer_door",
+    "c9_dws_str_precursor_wayfinder_stele",
+    "c9_dws_str_star_refraction_plinth",
+    "c9_cap_iv_brass_gear_clocktower"
+  ],
+  "manifestIds": [
+    "c9_dws_str_darkriver_siphon_sluice",
+    "c9_dws_str_fissure_glimmer_door",
+    "c9_dws_str_precursor_wayfinder_stele",
+    "c9_dws_str_star_refraction_plinth",
+    "c9_cap_iv_brass_gear_clocktower"
+  ],
+  "idSetParity": true,
+  "routes": [
+    {
+      "id": "c9_dws_str_darkriver_siphon_sluice",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_darkriver_siphon_sluice.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c9_dws_str_fissure_glimmer_door",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_fissure_glimmer_door.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c9_dws_str_precursor_wayfinder_stele",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_precursor_wayfinder_stele.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c9_dws_str_star_refraction_plinth",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_star_refraction_plinth.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c9_cap_iv_brass_gear_clocktower",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_brass_gear_clocktower.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    }
+  ]
+}

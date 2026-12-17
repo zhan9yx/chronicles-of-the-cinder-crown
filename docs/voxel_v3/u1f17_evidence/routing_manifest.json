@@ -1,0 +1,51 @@
+{
+  "wave": "U1F17",
+  "standard": "unified_variant_b_0.0625m",
+  "assignedIds": [
+    "c8_fest_spring_bunting_gate",
+    "c9_dws_enc_darkriver_skiff_wharfhouse",
+    "c9_dws_enc_lost_miner_stonehut",
+    "c9_dws_enc_subterranean_moss_conservatory",
+    "c9_dws_str_biolume_moss_stair"
+  ],
+  "manifestIds": [
+    "c8_fest_spring_bunting_gate",
+    "c9_dws_enc_darkriver_skiff_wharfhouse",
+    "c9_dws_enc_lost_miner_stonehut",
+    "c9_dws_enc_subterranean_moss_conservatory",
+    "c9_dws_str_biolume_moss_stair"
+  ],
+  "idSetParity": true,
+  "routes": [
+    {
+      "id": "c8_fest_spring_bunting_gate",
+      "file": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3b_c8_fest_spring_bunting_gate.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c9_dws_enc_darkriver_skiff_wharfhouse",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_darkriver_skiff_wharfhouse.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c9_dws_enc_lost_miner_stonehut",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_lost_miner_stonehut.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c9_dws_enc_subterranean_moss_conservatory",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_subterranean_moss_conservatory.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c9_dws_str_biolume_moss_stair",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_biolume_moss_stair.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "wave": "U1F14",
+  "standard": "unified_variant_b_0.0625m",
+  "assignedIds": [
+    "c7_town_guild_t1",
+    "c7_town_guild_t3",
+    "c7_town_lord_manor_t3",
+    "c7_town_lumber_t1",
+    "c7_town_market_arcade_t3"
+  ],
+  "manifestIds": [
+    "c7_town_guild_t1",
+    "c7_town_guild_t3",
+    "c7_town_lord_manor_t3",
+    "c7_town_lumber_t1",
+    "c7_town_market_arcade_t3"
+  ],
+  "idSetParity": true,
+  "routes": [
+    {
+      "id": "c7_town_guild_t1",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_guild_t1.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c7_town_guild_t3",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_guild_t3.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c7_town_lord_manor_t3",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_lord_manor_t3.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c7_town_lumber_t1",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_lumber_t1.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c7_town_market_arcade_t3",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_market_arcade_t3.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    }
+  ]
+}

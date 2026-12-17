@@ -1,32 +1,16 @@
 /**
  * @file src/content/packs/buildings_rural/farmlands_pastures_and_fences/p3b_c10_frm_tool_thatch_shed.js
- * Phase 3B (Wave P3B09 Seat 1) Reworked Rural Farmland Module:
+ * Session 5 Unified Variant B In-Place 6.25cm Craft Upgrade (Wave U1F01 / Seat 4):
  * `c10_frm_tool_thatch_shed` - 农田茅草农具棚 / 农具茅草棚
  * (Thick-Thatched Heavy-Timber Farm Tool and Forage Shed).
  *
- * Phase 3B Repairs & Pastoral Craft Preservation:
- *  1. Complete fix for `levels_disconnected`:
- *       - Continuous walkable 34-step cedar loft staircase along the West interior wall
- *         connecting Story 1 tool barn (Floor 0, 0.0m) and Story 2 hay/forage loft
- *         (Floor 1, 3.40m) with generous stairwell cut, >= 2.60m clear headroom, solidly
- *         seated cedar balustrade, and open top/bottom landings (`levels: [0, 3.4]`).
- *  2. True hollowed dual portals (`g.clearBox`):
- *       - Main South (+Z) cart-bay double doorway: 2.20m clear width x 2.60m clear height.
- *       - Secondary East (+X) tool-repair porch doorway: 1.60m clear width x 2.40m clear height.
- *       - Zero blocking glass in either passage; warm amber night-glow hanging lanterns.
- *  3. Authentic pastoral thatch-shed architecture:
- *       - Heavy cedar half-timber framing, warm mud-plaster bays, bluestone plinth & quoins,
- *         thick golden-straw thatched gable roof with ridge pole & brass tie-pegs.
- *       - East open lean-to tool-repair porch with grounded cedar posts, oak-stump mending
- *         anvil, and brick-and-bluestone tool forge with continuous hollow vertical flue.
- *       - West dry-masonry bluestone rainwater tool-washing trough (zero baked water voxels).
- *  4. Two real named movable child submeshes bound in `handle.object3D`, `kineticParts`, and
- *     `atomicSpec`:
- *       - `thatch_shed_tool_sign`: swinging wrought-iron & oak sickle-and-hoe signboard.
- *       - `thatch_shed_hoist_hook`: swinging iron hayloft hoist pulley & bale hook.
- *  5. Top-level static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`, `furnishingMeta`,
- *     `kineticParts`, `atomicSpec`) so `readAtomicSpec(entry)` passes without calling `build()`,
- *     plus flush ground seating (`bufMinY === 0`, `groundOffsetY = 0`).
+ * Preserves 100% of original silhouette, dual portals, 2-story loft staircase,
+ * east lean-to forge porch, west dry rainwater trough, 12 glassPanes, 2 clothParts,
+ * 2 movable kineticParts (`thatch_shed_tool_sign`, `thatch_shed_hoist_hook`),
+ * all 5 interactionSockets, and top-level static exports (`entryId`, `spec`,
+ * `facadePlan`, `interiorMeta`, `furnishingMeta`, `kineticParts`, `atomicSpec`).
+ * Upgraded in-place from 0.10m to 0.0625m (1/16m) with `ArchitecturalRelief`
+ * (`wallFrame`, `steppedPier`, `archRing`) and layered `paint()` surface craft.
  */
 
 import {
@@ -37,53 +21,58 @@ import {
   paint,
   finish,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  steppedPier,
+  archRing,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c10_frm_tool_thatch_shed';
 
-const VS = 0.10; // 100mm rural heavy-timber, bluestone & thatch craft
-const GRID_W = 136; // 13.60m width (West dry trough + main barn + East lean-to forge porch)
-const GRID_H = 108; // 10.80m height (2 stories + thick thatched roof + forge chimney)
-const GRID_D = 116; // 11.60m depth (North hoist beam + main barn + South thatch hood)
+const VS = 0.0625; // 62.5mm (1/16m) unified Variant B micro-architectural craft
+const GRID_W = 218; // 13.625m width (West dry trough + main barn + East lean-to forge porch)
+const GRID_H = 173; // 10.8125m height (2 stories + thick thatched roof + forge chimney)
+const GRID_D = 186; // 11.625m depth (North hoist beam + main barn + South thatch hood)
 
 const GRADE = 0; // Flush ground seating at Y = 0
-const FLOOR2 = 34; // Story 2 hay & forage storage loft at 3.40m
-const PLATE = 64; // Eaves wall plate at 6.40m (3.00m hayloft height)
-const RIDGE_Y = 94; // Thick golden-straw thatched ridge at 9.40m
+const FLOOR2 = 54; // Story 2 hay & forage storage loft at 3.375m
+const PLATE = 102; // Eaves wall plate at 6.375m (3.00m hayloft height)
+const RIDGE_Y = 150; // Thick golden-straw thatched ridge at 9.375m
 
-// Main timber barn footprint (8.60m x 6.60m)
-const A = 20;
-const B = 106;
-const C = 22;
-const D = 88;
-const MID = 63;
-const MID_Z = 55;
+// Main timber barn footprint (8.625m x 6.625m)
+const A = 32;
+const B = 170;
+const C = 35;
+const D = 141;
+const MID = 101;
+const MID_Z = 88;
 
 // East open lean-to tool-repair porch extent
-const PORCH_X = B + 18; // 124
+const PORCH_X = B + 29; // 199
 
 // Dual unobstructed portals
-const DOOR_W = 22; // 2.20m clear width
-const DOOR_H = 26; // 2.60m clear height
-const SIDE_DOOR_Z = 64;
-const SIDE_DOOR_W = 16; // 1.60m clear width
-const SIDE_DOOR_H = 24; // 2.40m clear height
+const DOOR_W = 35; // 2.1875m clear width
+const DOOR_H = 42; // 2.625m clear height
+const SIDE_DOOR_Z = 102;
+const SIDE_DOOR_W = 26; // 1.625m clear width
+const SIDE_DOOR_H = 38; // 2.375m clear height
 
-// Continuous walkable 34-step cedar staircase along West interior wall (ascending South->North)
-const STAIR_X = A + 4; // 24
-const STAIR_W = 12; // 1.20m clear stair width
-const STAIR_Z_START = 70; // South bottom step
-const STAIR_TREADS = 34; // 34 risers of 0.10m = 3.40m rise
+// Continuous walkable 54-step cedar staircase along West interior wall (ascending South->North)
+const STAIR_X = A + 6; // 38
+const STAIR_W = 19; // 1.1875m clear stair width
+const STAIR_Z_START = 112; // South bottom step
+const STAIR_TREADS = 54; // 54 risers of 0.0625m = 3.375m rise
 const STAIR_RUN = 1;
 
 // Named movable child submesh keys & anchor coordinates
 const SIGN_KEY = 'thatch_shed_tool_sign';
 const HOIST_KEY = 'thatch_shed_hoist_hook';
-const SIGN_X = 80;
-const SIGN_Y = 28;
-const SIGN_Z = D + 5; // 93
-const HOIST_X = MID; // 63
-const HOIST_Y = PLATE + 12; // 76 (7.60m under North gable hayloft hoist beam)
-const HOIST_Z = C - 6; // 16
+const SIGN_X = 128;
+const SIGN_Y = 45;
+const SIGN_Z = D + 8; // 149
+const HOIST_X = MID; // 101
+const HOIST_Y = PLATE + 19; // 121 (7.5625m under North gable hayloft hoist beam)
+const HOIST_Z = C - 10; // 25
 
 function toLocalX(gx) {
   return +((gx - GRID_W * 0.5) * VS).toFixed(4);
@@ -95,7 +84,7 @@ function toLocalZ(gz) {
   return +((gz - GRID_D * 0.5) * VS).toFixed(4);
 }
 
-const STORY1_M = +((FLOOR2 - GRADE) * VS).toFixed(4); // 3.40m
+const STORY1_M = +((FLOOR2 - GRADE) * VS).toFixed(4); // 3.375m
 const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(4); // 3.00m
 
 export const facadePlan = Object.freeze({
@@ -182,15 +171,15 @@ export const furnishingMeta = Object.freeze({
       id: 'sock_shed_cart_entrance',
       role: 'tool_shed_main_entrance',
       approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 12) }),
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 19) }),
         facingRad: Math.PI,
       }),
       contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 2) }),
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 3) }),
         facingRad: Math.PI,
       }),
       exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 16) }),
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 26) }),
         facingRad: Math.PI,
       }),
     }),
@@ -198,15 +187,15 @@ export const furnishingMeta = Object.freeze({
       id: 'sock_repair_porch_door',
       role: 'tool_repair_porch_entrance',
       approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(PORCH_X + 6), y: 0, z: toLocalZ(SIDE_DOOR_Z) }),
+        position: Object.freeze({ x: toLocalX(PORCH_X + 10), y: 0, z: toLocalZ(SIDE_DOOR_Z) }),
         facingRad: -(Math.PI * 0.5).toFixed(5),
       }),
       contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(B + 3), y: 0, z: toLocalZ(SIDE_DOOR_Z) }),
+        position: Object.freeze({ x: toLocalX(B + 5), y: 0, z: toLocalZ(SIDE_DOOR_Z) }),
         facingRad: -(Math.PI * 0.5).toFixed(5),
       }),
       exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(PORCH_X + 10), y: 0, z: toLocalZ(SIDE_DOOR_Z) }),
+        position: Object.freeze({ x: toLocalX(PORCH_X + 16), y: 0, z: toLocalZ(SIDE_DOOR_Z) }),
         facingRad: -(Math.PI * 0.5).toFixed(5),
       }),
     }),
@@ -214,15 +203,15 @@ export const furnishingMeta = Object.freeze({
       id: 'sock_tool_mending_bench',
       role: 'farm_tool_repair_station',
       approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(B + 10), y: 0, z: toLocalZ(54) }),
+        position: Object.freeze({ x: toLocalX(B + 16), y: 0, z: toLocalZ(86) }),
         facingRad: Math.PI,
       }),
       contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(B + 10), y: 0, z: toLocalZ(48) }),
+        position: Object.freeze({ x: toLocalX(B + 16), y: 0, z: toLocalZ(77) }),
         facingRad: Math.PI,
       }),
       exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(B + 10), y: 0, z: toLocalZ(58) }),
+        position: Object.freeze({ x: toLocalX(B + 16), y: 0, z: toLocalZ(93) }),
         facingRad: Math.PI,
       }),
     }),
@@ -231,15 +220,15 @@ export const furnishingMeta = Object.freeze({
       role: 'tool_shed_sign_control',
       part: SIGN_KEY,
       approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(SIGN_X), y: 0, z: toLocalZ(SIGN_Z + 8) }),
+        position: Object.freeze({ x: toLocalX(SIGN_X), y: 0, z: toLocalZ(SIGN_Z + 13) }),
         facingRad: Math.PI,
       }),
       contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(SIGN_X), y: 0, z: toLocalZ(SIGN_Z + 2) }),
+        position: Object.freeze({ x: toLocalX(SIGN_X), y: 0, z: toLocalZ(SIGN_Z + 3) }),
         facingRad: Math.PI,
       }),
       exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(SIGN_X), y: 0, z: toLocalZ(SIGN_Z + 12) }),
+        position: Object.freeze({ x: toLocalX(SIGN_X), y: 0, z: toLocalZ(SIGN_Z + 19) }),
         facingRad: Math.PI,
       }),
     }),
@@ -248,7 +237,7 @@ export const furnishingMeta = Object.freeze({
       role: 'hayloft_hoist_hook_control',
       part: HOIST_KEY,
       approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(HOIST_X), y: 0, z: toLocalZ(HOIST_Z - 6) }),
+        position: Object.freeze({ x: toLocalX(HOIST_X), y: 0, z: toLocalZ(HOIST_Z - 10) }),
         facingRad: 0,
       }),
       contactLocal: Object.freeze({
@@ -256,7 +245,7 @@ export const furnishingMeta = Object.freeze({
         facingRad: 0,
       }),
       exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(HOIST_X), y: 0, z: toLocalZ(HOIST_Z - 10) }),
+        position: Object.freeze({ x: toLocalX(HOIST_X), y: 0, z: toLocalZ(HOIST_Z - 16) }),
         facingRad: 0,
       }),
     }),
@@ -268,7 +257,7 @@ export const kineticParts = Object.freeze([
     node: SIGN_KEY,
     mode: 'rotate',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([toLocalX(SIGN_X), toLocalY(SIGN_Y + 3), toLocalZ(SIGN_Z)]),
+    pivot: Object.freeze([toLocalX(SIGN_X), toLocalY(SIGN_Y + 5), toLocalZ(SIGN_Z)]),
     amplitude: 0.14,
     speed: 0.85,
   }),
@@ -276,7 +265,7 @@ export const kineticParts = Object.freeze([
     node: HOIST_KEY,
     mode: 'rotate',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([toLocalX(HOIST_X), toLocalY(HOIST_Y + 2), toLocalZ(HOIST_Z)]),
+    pivot: Object.freeze([toLocalX(HOIST_X), toLocalY(HOIST_Y + 3), toLocalZ(HOIST_Z)]),
     amplitude: 0.18,
     speed: 0.62,
   }),
@@ -289,20 +278,20 @@ export const atomicSpec = Object.freeze({
       id: 'door_shed_cart_bay',
       kind: 'door',
       socket: 'sock_shed_cart_entrance',
-      at: Object.freeze([toLocalX(MID), toLocalY(13), toLocalZ(D)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(21), toLocalZ(D)]),
     }),
     Object.freeze({
       id: 'door_shed_repair_porch',
       kind: 'door',
       socket: 'sock_repair_porch_door',
-      at: Object.freeze([toLocalX(B), toLocalY(12), toLocalZ(SIDE_DOOR_Z)]),
+      at: Object.freeze([toLocalX(B), toLocalY(19), toLocalZ(SIDE_DOOR_Z)]),
     }),
     Object.freeze({
       id: 'station_tool_mending',
       kind: 'station',
       domain: 'farm_tool_repair',
       socket: 'sock_tool_mending_bench',
-      at: Object.freeze([toLocalX(B + 10), 0.85, toLocalZ(48)]),
+      at: Object.freeze([toLocalX(B + 16), 0.85, toLocalZ(77)]),
     }),
     Object.freeze({
       id: 'control_tool_sign',
@@ -322,7 +311,7 @@ export const atomicSpec = Object.freeze({
       id: 'text_shed_plaque',
       kind: 'text',
       socket: 'sock_shed_cart_entrance',
-      at: Object.freeze([toLocalX(MID), toLocalY(DOOR_H + 4), toLocalZ(D + 2)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(DOOR_H + 6), toLocalZ(D + 3)]),
     }),
   ]),
 });
@@ -352,62 +341,111 @@ export const spec = Object.freeze({
     'thatch_roof',
     'slow_life',
     'p3b09',
+    'variant_b_625',
   ]),
 });
 
-function carveBarnWindowZ(g, cx, y0, wallZ, halfW, totalH, timberCol, shutterCol, stoneCol, outDir) {
-  const zMin = outDir > 0 ? wallZ - 4 : wallZ - 1;
-  const zMax = outDir > 0 ? wallZ + 1 : wallZ + 4;
-  g.clearBox(cx - halfW, y0, zMin, cx + halfW, y0 + totalH, zMax);
-  const sZ0 = outDir > 0 ? wallZ - 1 : wallZ - 2;
-  const sZ1 = outDir > 0 ? wallZ + 2 : wallZ + 1;
-  g.box(cx - halfW - 1, y0 - 1, sZ0, cx + halfW + 1, y0, sZ1, stoneCol);
-  g.box(cx - halfW - 1, y0 + totalH + 1, sZ0, cx + halfW + 1, y0 + totalH + 2, sZ1, timberCol);
-  g.box(cx - halfW - 1, y0, wallZ - 1, cx - halfW - 1, y0 + totalH, wallZ + 1, timberCol);
-  g.box(cx + halfW + 1, y0, wallZ - 1, cx + halfW + 1, y0 + totalH, wallZ + 1, timberCol);
-  const shZ = outDir > 0 ? wallZ + 1 : wallZ - 1;
-  g.box(cx - halfW - 3, y0, shZ, cx - halfW - 2, y0 + totalH, shZ, shutterCol);
-  g.box(cx + halfW + 2, y0, shZ, cx + halfW + 3, y0 + totalH, shZ, shutterCol);
-  const mullZ = wallZ - outDir;
-  g.box(cx, y0 + 1, mullZ, cx, y0 + totalH - 1, mullZ, timberCol);
-  g.box(cx - halfW + 1, y0 + Math.floor(totalH * 0.5), mullZ, cx + halfW - 1, y0 + Math.floor(totalH * 0.5), mullZ, timberCol);
+function stampDiagonalBrace(stamp, u0, v0, u1, v1, col) {
+  const steps = Math.max(Math.abs(u1 - u0), Math.abs(v1 - v0));
+  for (let i = 0; i <= steps; i += 1) {
+    const t = steps === 0 ? 0 : i / steps;
+    const u = Math.round(u0 + (u1 - u0) * t);
+    const v = Math.round(v0 + (v1 - v0) * t);
+    stamp(u - 1, v - 1, 0, u + 1, v + 1, 1, col);
+  }
 }
 
-function carveBarnWindowX(g, cz, y0, wallX, halfW, totalH, timberCol, shutterCol, stoneCol, outDir) {
-  const xMin = outDir > 0 ? wallX - 4 : wallX - 1;
-  const xMax = outDir > 0 ? wallX + 1 : wallX + 4;
+function carveBarnWindowZ(g, cx, y0, wallZ, halfW, totalH, timberCol, darkTimber, shutterCol, shutterDark, stoneCol, ironCol, outDir) {
+  const zMin = outDir > 0 ? wallZ - 6 : wallZ - 2;
+  const zMax = outDir > 0 ? wallZ + 2 : wallZ + 6;
+  g.clearBox(cx - halfW, y0, zMin, cx + halfW, y0 + totalH, zMax);
+
+  // Deep projecting beveled bluestone window sill & timber lintel
+  const sZ0 = outDir > 0 ? wallZ - 2 : wallZ - 3;
+  const sZ1 = outDir > 0 ? wallZ + 3 : wallZ + 2;
+  g.box(cx - halfW - 2, y0 - 2, sZ0, cx + halfW + 2, y0, sZ1, stoneCol);
+  g.box(cx - halfW - 1, y0 - 3, outDir > 0 ? wallZ + 1 : wallZ - 2, cx + halfW + 1, y0 - 2, outDir > 0 ? wallZ + 2 : wallZ - 1, stoneCol);
+  g.box(cx - halfW - 2, y0 + totalH + 1, sZ0, cx + halfW + 2, y0 + totalH + 3, sZ1, darkTimber);
+  // Window side jambs
+  g.box(cx - halfW - 2, y0, wallZ - 2, cx - halfW - 1, y0 + totalH, wallZ + 1, timberCol);
+  g.box(cx + halfW + 1, y0, wallZ - 2, cx + halfW + 2, y0 + totalH, wallZ + 1, timberCol);
+
+  // Slatted oak shutters with forged-iron strap hinges
+  const shZ = outDir > 0 ? wallZ + 1 : wallZ - 1;
+  const shZOut = outDir > 0 ? wallZ + 2 : wallZ - 2;
+  g.box(cx - halfW - 6, y0, shZ, cx - halfW - 3, y0 + totalH, shZOut, shutterCol);
+  g.box(cx + halfW + 3, y0, shZ, cx + halfW + 6, y0 + totalH, shZOut, shutterCol);
+  // Shutter cross-battens & iron strap hinges
+  for (const hy of [y0 + 3, y0 + totalH - 4]) {
+    g.box(cx - halfW - 6, hy, shZOut, cx - halfW - 2, hy + 1, shZOut, ironCol, 'metal');
+    g.box(cx + halfW + 2, hy, shZOut, cx + halfW + 6, hy + 1, shZOut, ironCol, 'metal');
+  }
+  g.box(cx - halfW - 5, y0 + 5, shZOut, cx - halfW - 4, y0 + totalH - 5, shZOut, shutterDark);
+  g.box(cx + halfW + 4, y0 + 5, shZOut, cx + halfW + 5, y0 + totalH - 5, shZOut, shutterDark);
+
+  // Deep-set cross mullions
+  const mullZ = wallZ - outDir * 2;
+  g.box(cx, y0 + 1, mullZ, cx, y0 + totalH - 1, mullZ, darkTimber);
+  g.box(cx - halfW + 1, y0 + Math.floor(totalH * 0.5), mullZ, cx + halfW - 1, y0 + Math.floor(totalH * 0.5), mullZ, darkTimber);
+}
+
+function carveBarnWindowX(g, cz, y0, wallX, halfW, totalH, timberCol, darkTimber, shutterCol, shutterDark, stoneCol, ironCol, outDir) {
+  const xMin = outDir > 0 ? wallX - 6 : wallX - 2;
+  const xMax = outDir > 0 ? wallX + 2 : wallX + 6;
   g.clearBox(xMin, y0, cz - halfW, xMax, y0 + totalH, cz + halfW);
-  const sX0 = outDir > 0 ? wallX - 1 : wallX - 2;
-  const sX1 = outDir > 0 ? wallX + 2 : wallX + 1;
-  g.box(sX0, y0 - 1, cz - halfW - 1, sX1, y0, cz + halfW + 1, stoneCol);
-  g.box(sX0, y0 + totalH + 1, cz - halfW - 1, sX1, y0 + totalH + 2, cz + halfW + 1, timberCol);
-  g.box(wallX - 1, y0, cz - halfW - 1, wallX + 1, y0 + totalH, cz - halfW - 1, timberCol);
-  g.box(wallX - 1, y0, cz + halfW + 1, wallX + 1, y0 + totalH, cz + halfW + 1, timberCol);
+
+  const sX0 = outDir > 0 ? wallX - 2 : wallX - 3;
+  const sX1 = outDir > 0 ? wallX + 3 : wallX + 2;
+  g.box(sX0, y0 - 2, cz - halfW - 2, sX1, y0, cz + halfW + 2, stoneCol);
+  g.box(outDir > 0 ? wallX + 1 : wallX - 2, y0 - 3, cz - halfW - 1, outDir > 0 ? wallX + 2 : wallX - 1, y0 - 2, cz + halfW + 1, stoneCol);
+  g.box(sX0, y0 + totalH + 1, cz - halfW - 2, sX1, y0 + totalH + 3, cz + halfW + 2, darkTimber);
+  g.box(wallX - 2, y0, cz - halfW - 2, wallX + 1, y0 + totalH, cz - halfW - 1, timberCol);
+  g.box(wallX - 2, y0, cz + halfW + 1, wallX + 1, y0 + totalH, cz + halfW + 2, timberCol);
+
   const shX = outDir > 0 ? wallX + 1 : wallX - 1;
-  g.box(shX, y0, cz - halfW - 3, shX, y0 + totalH, cz - halfW - 2, shutterCol);
-  g.box(shX, y0, cz + halfW + 2, shX, y0 + totalH, cz + halfW + 3, shutterCol);
-  const mullX = wallX - outDir;
-  g.box(mullX, y0 + 1, cz, mullX, y0 + totalH - 1, cz, timberCol);
-  g.box(mullX, y0 + Math.floor(totalH * 0.5), cz - halfW + 1, mullX, y0 + Math.floor(totalH * 0.5), cz + halfW - 1, timberCol);
+  const shXOut = outDir > 0 ? wallX + 2 : wallX - 2;
+  g.box(shX, y0, cz - halfW - 6, shXOut, y0 + totalH, cz - halfW - 3, shutterCol);
+  g.box(shX, y0, cz + halfW + 3, shXOut, y0 + totalH, cz + halfW + 6, shutterCol);
+  for (const hy of [y0 + 3, y0 + totalH - 4]) {
+    g.box(shXOut, hy, cz - halfW - 6, shXOut, hy + 1, cz - halfW - 2, ironCol, 'metal');
+    g.box(shXOut, hy, cz + halfW + 2, shXOut, hy + 1, cz + halfW + 6, ironCol, 'metal');
+  }
+  g.box(shXOut, y0 + 5, cz - halfW - 5, shXOut, y0 + totalH - 5, cz - halfW - 4, shutterDark);
+  g.box(shXOut, y0 + 5, cz + halfW + 4, shXOut, y0 + totalH - 5, cz + halfW + 5, shutterDark);
+
+  const mullX = wallX - outDir * 2;
+  g.box(mullX, y0 + 1, cz, mullX, y0 + totalH - 1, cz, darkTimber);
+  g.box(mullX, y0 + Math.floor(totalH * 0.5), cz - halfW + 1, mullX, y0 + Math.floor(totalH * 0.5), cz + halfW - 1, darkTimber);
 }
 
 export function build(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
   const glassPanes = [];
 
-  // Pastoral farmland timber, bluestone & golden-thatch palette
+  // Rich Variant B 6.25cm pastoral timber, damp bluestone & layered thatch palette
+  const bluestoneDamp = paint('ashlar', 0x454e54);
   const bluestone = paint('ashlar', 0x596268);
   const bluestoneLight = paint('ashlar', 0x768087);
+  const mortarJoint = paint('plaster', 0x999387);
   const earthCobble = paint('tile', 0x6b6052);
+  const earthCobbleWet = paint('tile', 0x52493d);
   const mudPlaster = paint('plaster', 0xd8c7a8);
+  const mudPlasterDamp = paint('plaster', 0xbaa889);
   const cedarTimber = paint('timber', 0x5c3c24);
   const cedarDark = paint('timber', 0x3f2716);
+  const cedarEndgrain = paint('endgrain', 0x785334);
   const barnPlank = paint('timber', 0x8b623d);
+  const barnPlankAlt = paint('timber', 0x7c5634);
   const shutterOak = paint('timber', 0x734222);
+  const shutterOakDark = paint('timber', 0x573018);
   const thatchGold = paint('thatch', 0xc9a354);
+  const thatchMid = paint('thatch', 0xb89246);
   const thatchDeep = paint('thatch', 0xa68139);
+  const thatchShadow = paint('thatch', 0x87672c);
   const forgeBrick = paint('ashlar', 0x874b3a);
+  const forgeBrickDark = paint('ashlar', 0x69372a);
   const ironDark = paint('metal', 0x2f333a);
+  const ironHighlight = paint('metal', 0x545a66);
   const brassGold = paint('metal', 0xd1a345);
   const warmLamp = 0xffcf6e;
 
@@ -415,192 +453,350 @@ export function build(id = entryId, ctx = {}) {
   // 1. GROUND SLAB (gy = 0) & TWO-STORY CEDAR HALF-TIMBER BARN SHELL
   // =========================================================================
   // Flush ground slab strictly at gy = 0 (main barn + East porch + West trough apron)
-  g.box(A - 10, 0, C - 2, PORCH_X + 1, 0, D + 4, earthCobble);
-  g.box(A + 3, 0, C + 3, B - 3, 0, D - 3, barnPlank);
+  g.box(A - 16, 0, C - 3, PORCH_X + 2, 0, D + 6, earthCobble);
+  g.box(A - 16, 0, 68, A, 0, 108, earthCobbleWet);
+  g.box(A + 5, 0, C + 5, B - 5, 0, D - 5, barnPlank);
 
-  // Perimeter warm mud-plaster walls (4 voxels = 0.40m thick) from gy = 1..PLATE
-  g.box(A, 1, C, B, PLATE, C + 3, mudPlaster);
-  g.box(A, 1, D - 3, B, PLATE, D, mudPlaster);
-  g.box(A, 1, C, A + 3, PLATE, D, mudPlaster);
-  g.box(B - 3, 1, C, B, PLATE, D, mudPlaster);
+  // Perimeter warm mud-plaster walls (6 voxels = 0.375m thick) from gy = 1..PLATE
+  g.box(A, 1, C, B, PLATE, C + 5, mudPlaster);
+  g.box(A, 1, D - 5, B, PLATE, D, mudPlaster);
+  g.box(A, 1, C, A + 5, PLATE, D, mudPlaster);
+  g.box(B - 5, 1, C, B, PLATE, D, mudPlaster);
 
-  // Bluestone lower plinth dado (gy = 1..7) around all 4 exterior faces
-  g.box(A - 1, 1, C - 1, B + 1, 7, C, bluestone);
-  g.box(A - 1, 1, D, B + 1, 7, D + 1, bluestone);
-  g.box(A - 1, 1, C - 1, A, 7, D + 1, bluestone);
-  g.box(B, 1, C - 1, B + 1, 7, D + 1, bluestone);
+  // Subtle damp splash plaster band directly above the bluestone plinth (gy = 12..17)
+  g.box(A, 12, C, B, 17, C + 1, mudPlasterDamp);
+  g.box(A, 12, D - 1, B, 17, D, mudPlasterDamp);
+  g.box(A, 12, C, A + 1, 17, D, mudPlasterDamp);
+  g.box(B - 1, 12, C, B, 17, D, mudPlasterDamp);
+
+  // Layered bluestone lower plinth dado (gy = 1..11) with damp base & dressed water-table cap
+  g.box(A - 2, 1, C - 2, B + 2, 5, C, bluestoneDamp);
+  g.box(A - 2, 1, D, B + 2, 5, D + 2, bluestoneDamp);
+  g.box(A - 2, 1, C - 2, A, 5, D + 2, bluestoneDamp);
+  g.box(B, 1, C - 2, B + 2, 5, D + 2, bluestoneDamp);
+
+  g.box(A - 1, 6, C - 1, B + 1, 10, C, bluestone);
+  g.box(A - 1, 6, D, B + 1, 10, D + 1, bluestone);
+  g.box(A - 1, 6, C - 1, A, 10, D + 1, bluestone);
+  g.box(B, 6, C - 1, B + 1, 10, D + 1, bluestone);
+
+  g.box(A - 2, 11, C - 2, B + 2, 11, C, bluestoneLight);
+  g.box(A - 2, 11, D, B + 2, 11, D + 2, bluestoneLight);
+  g.box(A - 2, 11, C - 2, A, 11, D + 2, bluestoneLight);
+  g.box(B, 11, C - 2, B + 2, 11, D + 2, bluestoneLight);
 
   // Clear Story 1 tool barn & Story 2 forage hayloft cleanly
-  g.clearBox(A + 4, 1, C + 4, B - 4, FLOOR2 - 2, D - 4);
-  g.clearBox(A + 4, FLOOR2 + 1, C + 4, B - 4, PLATE - 1, D - 4);
+  g.clearBox(A + 6, 1, C + 6, B - 6, FLOOR2 - 3, D - 6);
+  g.clearBox(A + 6, FLOOR2 + 1, C + 6, B - 6, PLATE - 1, D - 6);
 
-  // Story 2 hayloft plank floor slab at gy = FLOOR2 - 1..FLOOR2 (open air begins at FLOOR2 + 1)
-  g.box(A + 3, FLOOR2 - 1, C + 3, B - 3, FLOOR2, D - 3, barnPlank);
-
-  // Heavy cedar corner posts, intermediate timber studs & horizontal belt/eaves plates
-  for (const px of [A, 44, 82, B]) {
-    g.box(px - 1, 1, D, px + 1, PLATE, D + 1, cedarTimber);
-    g.box(px - 1, 1, C - 1, px + 1, PLATE, C, cedarTimber);
-  }
-  for (const pz of [C, 46, 70, D]) {
-    g.box(A - 1, 1, pz - 1, A, PLATE, pz + 1, cedarTimber);
-    g.box(B, 1, pz - 1, B + 1, PLATE, pz + 1, cedarTimber);
-  }
-  g.box(A - 2, FLOOR2 - 1, C - 2, B + 2, FLOOR2 + 1, C, cedarDark);
-  g.box(A - 2, FLOOR2 - 1, D, B + 2, FLOOR2 + 1, D + 2, cedarDark);
-  g.box(A - 2, FLOOR2 - 1, C - 2, A, FLOOR2 + 1, D + 2, cedarDark);
-  g.box(B, FLOOR2 - 1, C - 2, B + 2, FLOOR2 + 1, D + 2, cedarDark);
-
-  g.box(A - 3, PLATE - 1, C - 3, B + 3, PLATE + 1, C + 1, cedarDark);
-  g.box(A - 3, PLATE - 1, D - 1, B + 3, PLATE + 1, D + 3, cedarDark);
-  g.box(A - 3, PLATE - 1, C - 3, A + 1, PLATE + 1, D + 3, cedarDark);
-  g.box(B - 1, PLATE - 1, C - 3, B + 3, PLATE + 1, D + 3, cedarDark);
+  // Story 2 hayloft plank floor slab at gy = FLOOR2 - 2..FLOOR2
+  g.box(A + 5, FLOOR2 - 2, C + 5, B - 5, FLOOR2, D - 5, barnPlank);
 
   // =========================================================================
-  // 2. CONTINUOUS WALKABLE 34-STEP CEDAR LOFT STAIRCASE (FLOOR 0 -> FLOOR 1)
+  // 1B. ARCHITECTURAL RELIEF: WALL FRAMES, STEPPED PIERS & TIMBER BRACING
   // =========================================================================
-  g.clearBox(STAIR_X - 1, FLOOR2 - 2, 35, STAIR_X + STAIR_W + 1, FLOOR2 + 2, STAIR_Z_START + 4);
+  const frontWall = wallFrame(g, 'front', D);
+  const rearWall = wallFrame(g, 'rear', C);
+  const westWall = wallFrame(g, 'left', A);
+  const eastWall = wallFrame(g, 'right', B);
+
+  // Stepped corner stone-and-timber piers + intermediate bay pilasters (Story 1 & Story 2)
+  for (const px of [A + 2, 70, 132, B - 2]) {
+    steppedPier(frontWall, {
+      center: px,
+      base: 1,
+      spring: FLOOR2 - 2,
+      half: 2,
+      stone: px === A + 2 || px === B - 2 ? bluestone : cedarTimber,
+      trim: px === A + 2 || px === B - 2 ? bluestoneLight : cedarDark,
+    });
+    steppedPier(frontWall, {
+      center: px,
+      base: FLOOR2 + 2,
+      spring: PLATE - 2,
+      half: 2,
+      stone: cedarTimber,
+      trim: cedarDark,
+    });
+    steppedPier(rearWall, {
+      center: px,
+      base: 1,
+      spring: FLOOR2 - 2,
+      half: 2,
+      stone: px === A + 2 || px === B - 2 ? bluestone : cedarTimber,
+      trim: px === A + 2 || px === B - 2 ? bluestoneLight : cedarDark,
+    });
+    steppedPier(rearWall, {
+      center: px,
+      base: FLOOR2 + 2,
+      spring: PLATE - 2,
+      half: 2,
+      stone: cedarTimber,
+      trim: cedarDark,
+    });
+  }
+
+  for (const pz of [C + 2, 74, 112, D - 2]) {
+    steppedPier(westWall, {
+      center: pz,
+      base: 1,
+      spring: FLOOR2 - 2,
+      half: 2,
+      stone: pz === C + 2 || pz === D - 2 ? bluestone : cedarTimber,
+      trim: pz === C + 2 || pz === D - 2 ? bluestoneLight : cedarDark,
+    });
+    steppedPier(westWall, {
+      center: pz,
+      base: FLOOR2 + 2,
+      spring: PLATE - 2,
+      half: 2,
+      stone: cedarTimber,
+      trim: cedarDark,
+    });
+    steppedPier(eastWall, {
+      center: pz,
+      base: 1,
+      spring: FLOOR2 - 2,
+      half: 2,
+      stone: pz === C + 2 || pz === D - 2 ? bluestone : cedarTimber,
+      trim: pz === C + 2 || pz === D - 2 ? bluestoneLight : cedarDark,
+    });
+    steppedPier(eastWall, {
+      center: pz,
+      base: FLOOR2 + 2,
+      spring: PLATE - 2,
+      half: 2,
+      stone: cedarTimber,
+      trim: cedarDark,
+    });
+  }
+
+  // Diagonal half-timber knee-braces framing upper wall bays
+  for (const wf of [frontWall, rearWall]) {
+    stampDiagonalBrace(wf, A + 4, PLATE - 14, A + 14, PLATE - 3, cedarTimber);
+    stampDiagonalBrace(wf, B - 4, PLATE - 14, B - 14, PLATE - 3, cedarTimber);
+    stampDiagonalBrace(wf, 72, PLATE - 14, 82, PLATE - 3, cedarTimber);
+    stampDiagonalBrace(wf, 130, PLATE - 14, 120, PLATE - 3, cedarTimber);
+  }
+  for (const wf of [westWall, eastWall]) {
+    stampDiagonalBrace(wf, C + 4, PLATE - 14, C + 14, PLATE - 3, cedarTimber);
+    stampDiagonalBrace(wf, D - 4, PLATE - 14, D - 14, PLATE - 3, cedarTimber);
+  }
+
+  // Horizontal story-2 timber belt course & eaves wall plates
+  g.box(A - 3, FLOOR2 - 2, C - 3, B + 3, FLOOR2 + 1, C, cedarDark);
+  g.box(A - 3, FLOOR2 - 2, D, B + 3, FLOOR2 + 1, D + 3, cedarDark);
+  g.box(A - 3, FLOOR2 - 2, C - 3, A, FLOOR2 + 1, D + 3, cedarDark);
+  g.box(B, FLOOR2 - 2, C - 3, B + 3, FLOOR2 + 1, D + 3, cedarDark);
+
+  g.box(A - 5, PLATE - 2, C - 5, B + 5, PLATE + 1, C + 1, cedarDark);
+  g.box(A - 5, PLATE - 2, D - 1, B + 5, PLATE + 1, D + 5, cedarDark);
+  g.box(A - 5, PLATE - 2, C - 5, A + 1, PLATE + 1, D + 5, cedarDark);
+  g.box(B - 1, PLATE - 2, C - 5, B + 5, PLATE + 1, D + 5, cedarDark);
+
+  // Exposed eaves rafter tails with cut end-grain tips along North & South eaves
+  for (let rx = A - 4; rx <= B + 4; rx += 9) {
+    g.box(rx, PLATE - 3, D + 1, rx + 1, PLATE - 1, D + 6, cedarTimber);
+    g.box(rx, PLATE - 3, D + 6, rx + 1, PLATE - 1, D + 6, cedarEndgrain);
+    g.box(rx, PLATE - 3, C - 6, rx + 1, PLATE - 1, C - 1, cedarTimber);
+    g.box(rx, PLATE - 3, C - 6, rx + 1, PLATE - 1, C - 6, cedarEndgrain);
+  }
+
+  // =========================================================================
+  // 2. CONTINUOUS WALKABLE 54-STEP CEDAR LOFT STAIRCASE (FLOOR 0 -> FLOOR 1)
+  // =========================================================================
+  g.clearBox(STAIR_X - 2, FLOOR2 - 3, 55, STAIR_X + STAIR_W + 2, FLOOR2 + 3, STAIR_Z_START + 6);
 
   for (let s = 0; s < STAIR_TREADS; s += 1) {
-    const sy = 1 + s; // 1..34 (top tread flush with FLOOR2 = 34)
-    const sz = STAIR_Z_START - s * STAIR_RUN; // 70 down to 37
-    const treadCol = s % 2 === 0 ? barnPlank : shadeColorHex(0x8b623d, 0.92);
+    const sy = 1 + s; // 1..54 (top tread flush with FLOOR2 = 54)
+    const sz = STAIR_Z_START - s * STAIR_RUN; // 112 down to 59
+    const treadCol = s % 2 === 0 ? barnPlank : barnPlankAlt;
     g.box(STAIR_X, 1, sz, STAIR_X + STAIR_W - 1, sy, sz, treadCol);
   }
   for (let s = 0; s < STAIR_TREADS; s += 1) {
     const sy = 1 + s;
     const sz = STAIR_Z_START - s * STAIR_RUN;
-    g.clearBox(STAIR_X, sy + 1, sz, STAIR_X + STAIR_W - 1, Math.min(PLATE - 2, sy + 26), sz);
+    g.clearBox(STAIR_X, sy + 1, sz, STAIR_X + STAIR_W - 1, Math.min(PLATE - 3, sy + 42), sz);
   }
-  // Story 2 hayloft cedar safety balustrade seated solidly on uncut Story 2 slab
-  g.box(STAIR_X + STAIR_W + 2, FLOOR2 + 1, 37, STAIR_X + STAIR_W + 2, FLOOR2 + 8, STAIR_Z_START + 5, cedarTimber);
-  g.box(STAIR_X, FLOOR2 + 1, STAIR_Z_START + 5, STAIR_X + STAIR_W + 2, FLOOR2 + 8, STAIR_Z_START + 5, cedarTimber);
+  // Story 2 hayloft cedar safety balustrade with corner newel posts
+  g.box(STAIR_X + STAIR_W + 3, FLOOR2 + 1, 59, STAIR_X + STAIR_W + 4, FLOOR2 + 13, STAIR_Z_START + 8, cedarTimber);
+  g.box(STAIR_X + STAIR_W + 3, FLOOR2 + 13, 59, STAIR_X + STAIR_W + 4, FLOOR2 + 14, STAIR_Z_START + 8, cedarDark);
+  g.box(STAIR_X, FLOOR2 + 1, STAIR_Z_START + 7, STAIR_X + STAIR_W + 4, FLOOR2 + 13, STAIR_Z_START + 8, cedarTimber);
+  g.box(STAIR_X, FLOOR2 + 13, STAIR_Z_START + 7, STAIR_X + STAIR_W + 4, FLOOR2 + 14, STAIR_Z_START + 8, cedarDark);
 
   // =========================================================================
-  // 3. DUAL UNOBSTRUCTED PORTALS & WARM NIGHT-GLOW LANTERNS
+  // 3. DUAL UNOBSTRUCTED PORTALS, ARCH RING & WARM NIGHT-GLOW LANTERNS
   // =========================================================================
-  // Main South (+Z = D) cart-bay double doorway: 2.20m wide x 2.60m tall, zero glass
-  const doorHalf = Math.floor(DOOR_W / 2); // 11
-  g.clearBox(MID - doorHalf, 1, D - 4, MID + doorHalf, DOOR_H, D + 3);
-  g.box(MID - doorHalf - 2, 1, D - 1, MID - doorHalf - 1, DOOR_H + 2, D + 2, cedarDark);
-  g.box(MID + doorHalf + 1, 1, D - 1, MID + doorHalf + 2, DOOR_H + 2, D + 2, cedarDark);
-  g.box(MID - doorHalf - 3, DOOR_H + 1, D - 1, MID + doorHalf + 3, DOOR_H + 3, D + 2, cedarDark);
-  // Overhanging thatched cart-bay doorway porch hood (grounded bracketed rafters)
-  for (let dz = 0; dz <= 6; dz += 1) {
-    const hy = DOOR_H + 8 - Math.floor(dz * 0.5);
-    g.box(MID - doorHalf - 4, hy, D + 1 + dz, MID + doorHalf + 4, hy + 1, D + 1 + dz, dz % 2 === 0 ? thatchGold : thatchDeep);
+  const doorHalf = Math.floor(DOOR_W / 2); // 17
+  // Decorative bluestone relieving arch crowning the South cart-bay entrance
+  archRing(frontWall, {
+    center: MID,
+    spring: DOOR_H - 9,
+    radius: 17,
+    thickness: 3,
+    depth: 3,
+    stone: bluestone,
+    joint: mortarJoint,
+    key: bluestoneLight,
+  });
+
+  // Main South (+Z = D) cart-bay double doorway: 2.1875m wide x 2.625m tall, zero glass
+  g.clearBox(MID - doorHalf, 1, D - 6, MID + doorHalf, DOOR_H, D + 5);
+  g.box(MID - doorHalf - 3, 1, D - 2, MID - doorHalf - 1, DOOR_H + 3, D + 3, cedarDark);
+  g.box(MID + doorHalf + 1, 1, D - 2, MID + doorHalf + 3, DOOR_H + 3, D + 3, cedarDark);
+  g.box(MID - doorHalf - 5, DOOR_H + 1, D - 2, MID + doorHalf + 5, DOOR_H + 4, D + 3, cedarDark);
+  // Forged-iron door hinge straps & bolt plates on both cart-bay jambs
+  for (const hy of [10, 24, 36]) {
+    g.box(MID - doorHalf - 3, hy, D + 3, MID - doorHalf - 1, hy + 1, D + 4, ironDark, 'metal');
+    g.box(MID + doorHalf + 1, hy, D + 3, MID + doorHalf + 3, hy + 1, D + 4, ironDark, 'metal');
+  }
+  // Overhanging thatched cart-bay doorway porch hood with timber bracket corbels
+  for (const bx of [MID - doorHalf - 5, MID + doorHalf + 4]) {
+    g.box(bx, DOOR_H + 2, D + 2, bx + 1, DOOR_H + 9, D + 8, cedarDark);
+    g.box(bx, DOOR_H + 2, D + 8, bx + 1, DOOR_H + 5, D + 9, cedarEndgrain);
+  }
+  for (let dz = 0; dz <= 10; dz += 1) {
+    const hy = DOOR_H + 12 - Math.floor(dz * 0.5);
+    const col = dz % 3 === 0 ? thatchDeep : (dz % 2 === 0 ? thatchGold : thatchMid);
+    g.box(MID - doorHalf - 6, hy, D + 1 + dz, MID + doorHalf + 6, hy + 2, D + 1 + dz, col);
   }
   // Warm night-glow wrought-iron lanterns flanking South cart-bay entrance
-  for (const lx of [48, 78]) {
-    g.box(lx, 22, D + 2, lx + 1, 25, D + 3, warmLamp, 'emissive_lamp');
-    g.box(lx - 1, 26, D + 1, lx + 2, 26, D + 4, ironDark, 'metal');
-    g.box(lx, 21, D + 1, lx + 1, 21, D + 3, ironDark, 'metal');
+  for (const lx of [77, 124]) {
+    g.box(lx, 35, D + 3, lx + 2, 40, D + 5, warmLamp, 'emissive_lamp');
+    g.box(lx - 1, 41, D + 2, lx + 3, 42, D + 6, ironDark, 'metal');
+    g.box(lx, 33, D + 2, lx + 2, 34, D + 5, ironDark, 'metal');
+    g.box(lx + 1, 42, D + 1, lx + 1, 44, D + 4, ironHighlight, 'metal');
   }
 
-  // Secondary East (+X = B) repair-porch doorway: 1.60m wide x 2.40m tall, zero glass
-  const sideHalf = Math.floor(SIDE_DOOR_W / 2); // 8
-  g.clearBox(B - 4, 1, SIDE_DOOR_Z - sideHalf, B + 3, SIDE_DOOR_H, SIDE_DOOR_Z + sideHalf);
-  g.box(B - 1, 1, SIDE_DOOR_Z - sideHalf - 2, B + 2, SIDE_DOOR_H + 2, SIDE_DOOR_Z - sideHalf - 1, cedarDark);
-  g.box(B - 1, 1, SIDE_DOOR_Z + sideHalf + 1, B + 2, SIDE_DOOR_H + 2, SIDE_DOOR_Z + sideHalf + 2, cedarDark);
-  g.box(B - 1, SIDE_DOOR_H + 1, SIDE_DOOR_Z - sideHalf - 3, B + 2, SIDE_DOOR_H + 3, SIDE_DOOR_Z + sideHalf + 3, cedarDark);
+  // Secondary East (+X = B) repair-porch doorway: 1.625m wide x 2.375m tall, zero glass
+  const sideHalf = Math.floor(SIDE_DOOR_W / 2); // 13
+  g.clearBox(B - 6, 1, SIDE_DOOR_Z - sideHalf, B + 5, SIDE_DOOR_H, SIDE_DOOR_Z + sideHalf);
+  g.box(B - 2, 1, SIDE_DOOR_Z - sideHalf - 3, B + 3, SIDE_DOOR_H + 3, SIDE_DOOR_Z - sideHalf - 1, cedarDark);
+  g.box(B - 2, 1, SIDE_DOOR_Z + sideHalf + 1, B + 3, SIDE_DOOR_H + 3, SIDE_DOOR_Z + sideHalf + 3, cedarDark);
+  g.box(B - 2, SIDE_DOOR_H + 1, SIDE_DOOR_Z - sideHalf - 5, B + 3, SIDE_DOOR_H + 4, SIDE_DOOR_Z + sideHalf + 5, cedarDark);
+  for (const hy of [9, 22, 32]) {
+    g.box(B + 3, hy, SIDE_DOOR_Z - sideHalf - 3, B + 4, hy + 1, SIDE_DOOR_Z - sideHalf - 1, ironDark, 'metal');
+    g.box(B + 3, hy, SIDE_DOOR_Z + sideHalf + 1, B + 4, hy + 1, SIDE_DOOR_Z + sideHalf + 3, ironDark, 'metal');
+  }
 
   // =========================================================================
   // 4. EAST LEAN-TO TOOL-REPAIR PORCH, FORGE FLUE & WEST DRY RAINWATER TROUGH
   // =========================================================================
-  // Grounded cedar lean-to porch posts (down to gy = 0)
-  for (const pz of [28, 52, 82]) {
-    g.box(PORCH_X - 2, 1, pz - 1, PORCH_X, 31, pz + 1, cedarTimber);
-    g.box(PORCH_X - 2, 1, pz - 1, PORCH_X, 4, pz + 1, bluestone);
-    g.box(B + 1, 30, pz - 1, PORCH_X, 32, pz + 1, cedarDark);
+  // Grounded cedar lean-to porch posts with stone plinth blocks & knee-braces
+  for (const pz of [45, 83, 131]) {
+    g.box(PORCH_X - 3, 1, pz - 2, PORCH_X, 50, pz + 2, cedarTimber);
+    g.box(PORCH_X - 4, 1, pz - 3, PORCH_X + 1, 7, pz + 3, bluestone);
+    g.box(PORCH_X - 4, 7, pz - 3, PORCH_X + 1, 8, pz + 3, bluestoneLight);
+    g.box(B + 1, 48, pz - 2, PORCH_X + 1, 51, pz + 2, cedarDark);
+    g.box(PORCH_X + 1, 48, pz - 2, PORCH_X + 1, 51, pz + 2, cedarEndgrain);
   }
-  g.box(PORCH_X - 2, 30, 27, PORCH_X, 32, 83, cedarDark);
+  g.box(PORCH_X - 3, 48, 43, PORCH_X, 51, 133, cedarDark);
+  // Exposed lean-to rafters beneath East porch thatch roof
+  for (let rz = 46; rz <= 130; rz += 12) {
+    for (let dx = 0; dx <= 29; dx += 1) {
+      const ry = 60 - Math.floor(dx * 0.42);
+      g.box(B + 1 + dx, ry, rz, B + 1 + dx, ry + 1, rz + 1, cedarTimber);
+    }
+  }
   // Sloped thick golden-straw lean-to roof over East tool-repair porch
-  for (let dx = 0; dx <= 18; dx += 1) {
-    const ry = 39 - Math.floor(dx * 0.42);
-    const col = dx % 3 === 0 ? thatchDeep : thatchGold;
-    g.box(B + 1 + dx, ry, 27, B + 1 + dx, ry + 2, 83, col);
+  for (let dx = 0; dx <= 29; dx += 1) {
+    const ry = 62 - Math.floor(dx * 0.42);
+    const col = dx % 4 === 0 ? thatchDeep : (dx % 2 === 0 ? thatchGold : thatchMid);
+    g.box(B + 1 + dx, ry, 43, B + 1 + dx, ry + 3, 133, col);
   }
   // Warm night lantern hung under East repair porch beam
-  g.box(PORCH_X - 4, 26, 64, PORCH_X - 3, 29, 65, warmLamp, 'emissive_lamp');
-  g.box(PORCH_X - 4, 29, 64, PORCH_X - 3, 30, 65, ironDark, 'metal');
+  g.box(PORCH_X - 6, 41, 102, PORCH_X - 4, 46, 104, warmLamp, 'emissive_lamp');
+  g.box(PORCH_X - 7, 46, 101, PORCH_X - 3, 48, 105, ironDark, 'metal');
 
   // Compact bluestone-and-brick tool-mending forge with continuous hollow vertical flue
-  g.box(B + 1, 1, 30, B + 10, 32, 42, forgeBrick);
-  g.box(B + 2, 33, 31, B + 9, 94, 41, bluestone);
-  g.box(B + 1, 94, 30, B + 10, 96, 42, bluestoneLight);
-  g.clearBox(B + 4, 6, 34, B + 7, 98, 38);
+  g.box(B + 1, 1, 48, B + 16, 51, 67, forgeBrick);
+  g.box(B + 1, 1, 48, B + 16, 8, 67, bluestoneDamp);
+  g.box(B + 2, 14, 52, B + 17, 24, 63, forgeBrickDark);
+  g.box(B + 3, 52, 50, B + 14, 150, 65, bluestone);
+  g.box(B + 2, 150, 48, B + 15, 154, 67, bluestoneLight);
+  g.clearBox(B + 6, 10, 54, B + 11, 156, 61);
+  // Forge hearth mouth opening & iron grate
+  g.clearBox(B + 9, 15, 55, B + 17, 23, 60);
+  g.box(B + 12, 15, 55, B + 15, 16, 60, ironDark, 'metal');
   // Grounded oak-stump blacksmith mending anvil beside forge
-  g.box(B + 11, 1, 46, B + 14, 6, 49, cedarTimber);
-  g.box(B + 11, 7, 45, B + 14, 9, 50, ironDark, 'metal');
+  g.box(B + 18, 1, 74, B + 23, 10, 79, cedarTimber);
+  g.box(B + 18, 10, 74, B + 23, 10, 79, cedarEndgrain);
+  g.box(B + 17, 11, 72, B + 24, 14, 81, ironDark, 'metal');
+  g.box(B + 18, 14, 73, B + 23, 15, 80, ironHighlight, 'metal');
 
   // West (-X) dry-masonry bluestone rainwater tool-washing trough (ZERO baked water voxels!)
-  g.box(A - 9, 1, 44, A - 1, 8, 66, bluestone);
-  g.box(A - 9, 8, 44, A - 1, 9, 66, bluestoneLight);
-  g.clearBox(A - 7, 3, 46, A - 3, 10, 64);
-  // Projecting thatched tool-rack hood above West trough
-  for (let dx = 0; dx <= 8; dx += 1) {
-    const hy = 31 - Math.floor(dx * 0.45);
-    g.box(A - 1 - dx, hy, 42, A - 1 - dx, hy + 1, 68, dx % 2 === 0 ? thatchGold : thatchDeep);
+  g.box(A - 14, 1, 70, A - 1, 13, 106, bluestone);
+  g.box(A - 14, 1, 70, A - 1, 4, 106, bluestoneDamp);
+  g.box(A - 14, 13, 70, A - 1, 14, 106, bluestoneLight);
+  g.clearBox(A - 11, 5, 74, A - 4, 16, 102);
+  // Projecting thatched tool-rack hood above West trough with bracket rafters
+  for (const bz of [70, 88, 106]) {
+    g.box(A - 12, 42, bz - 1, A - 1, 44, bz + 1, cedarDark);
+  }
+  for (let dx = 0; dx <= 13; dx += 1) {
+    const hy = 50 - Math.floor(dx * 0.45);
+    const col = dx % 3 === 0 ? thatchDeep : thatchGold;
+    g.box(A - 1 - dx, hy, 67, A - 1 - dx, hy + 2, 109, col);
   }
 
   // =========================================================================
   // 5. SHUTTERED BARN WINDOWS WITH WARM NIGHT GLOW (12 GLASS PANES)
   // =========================================================================
   // Front (+Z = D): 2 Story 1 + 2 Story 2 windows = 4 panes
-  for (const wx of [34, 92]) {
-    carveBarnWindowZ(g, wx, 11, D, 4, 13, cedarTimber, shutterOak, bluestoneLight, 1);
+  for (const wx of [54, 147]) {
+    carveBarnWindowZ(g, wx, 18, D, 6, 21, cedarTimber, cedarDark, shutterOak, shutterOakDark, bluestoneLight, ironDark, 1);
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(wx), toLocalY(17.5), toLocalZ(D - 1)]),
-      size: Object.freeze([+(7.5 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
+      position: Object.freeze([toLocalX(wx), toLocalY(28.5), toLocalZ(D - 2)]),
+      size: Object.freeze([+(12 * VS).toFixed(4), +(19.5 * VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xdcb878,
       opacity: 0.42,
     }));
-    carveBarnWindowZ(g, wx, FLOOR2 + 7, D, 4, 13, cedarTimber, shutterOak, bluestoneLight, 1);
+    carveBarnWindowZ(g, wx, FLOOR2 + 11, D, 6, 21, cedarTimber, cedarDark, shutterOak, shutterOakDark, bluestoneLight, ironDark, 1);
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(wx), toLocalY(FLOOR2 + 13.5), toLocalZ(D - 1)]),
-      size: Object.freeze([+(7.5 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
+      position: Object.freeze([toLocalX(wx), toLocalY(FLOOR2 + 21.5), toLocalZ(D - 2)]),
+      size: Object.freeze([+(12 * VS).toFixed(4), +(19.5 * VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xdcb878,
       opacity: 0.42,
     }));
   }
   // Rear (-Z = C): 2 Story 1 + 2 Story 2 windows = 4 panes (facing -Z)
-  for (const wx of [38, 88]) {
-    carveBarnWindowZ(g, wx, 11, C, 4, 13, cedarTimber, shutterOak, bluestoneLight, -1);
+  for (const wx of [61, 141]) {
+    carveBarnWindowZ(g, wx, 18, C, 6, 21, cedarTimber, cedarDark, shutterOak, shutterOakDark, bluestoneLight, ironDark, -1);
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(wx), toLocalY(17.5), toLocalZ(C + 1)]),
-      size: Object.freeze([+(7.5 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
+      position: Object.freeze([toLocalX(wx), toLocalY(28.5), toLocalZ(C + 2)]),
+      size: Object.freeze([+(12 * VS).toFixed(4), +(19.5 * VS).toFixed(4)]),
       rotation: Object.freeze([0, +Math.PI.toFixed(5), 0]),
       tint: 0xdcb878,
       opacity: 0.42,
     }));
-    carveBarnWindowZ(g, wx, FLOOR2 + 7, C, 4, 13, cedarTimber, shutterOak, bluestoneLight, -1);
+    carveBarnWindowZ(g, wx, FLOOR2 + 11, C, 6, 21, cedarTimber, cedarDark, shutterOak, shutterOakDark, bluestoneLight, ironDark, -1);
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(wx), toLocalY(FLOOR2 + 13.5), toLocalZ(C + 1)]),
-      size: Object.freeze([+(7.5 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
+      position: Object.freeze([toLocalX(wx), toLocalY(FLOOR2 + 21.5), toLocalZ(C + 2)]),
+      size: Object.freeze([+(12 * VS).toFixed(4), +(19.5 * VS).toFixed(4)]),
       rotation: Object.freeze([0, +Math.PI.toFixed(5), 0]),
       tint: 0xdcb878,
       opacity: 0.42,
     }));
   }
   // West (-X = A): 2 Story 2 hayloft windows = 2 panes (facing -X)
-  for (const wz of [38, 72]) {
-    carveBarnWindowX(g, wz, FLOOR2 + 7, A, 4, 13, cedarTimber, shutterOak, bluestoneLight, -1);
+  for (const wz of [61, 115]) {
+    carveBarnWindowX(g, wz, FLOOR2 + 11, A, 6, 21, cedarTimber, cedarDark, shutterOak, shutterOakDark, bluestoneLight, ironDark, -1);
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(A + 1), toLocalY(FLOOR2 + 13.5), toLocalZ(wz)]),
-      size: Object.freeze([+(7.5 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
+      position: Object.freeze([toLocalX(A + 2), toLocalY(FLOOR2 + 21.5), toLocalZ(wz)]),
+      size: Object.freeze([+(12 * VS).toFixed(4), +(19.5 * VS).toFixed(4)]),
       rotation: Object.freeze([0, -(Math.PI * 0.5).toFixed(5), 0]),
       tint: 0xdcb878,
       opacity: 0.42,
     }));
   }
   // East (+X = B): 2 Story 2 hayloft windows = 2 panes (facing +X)
-  for (const wz of [54, 74]) {
-    carveBarnWindowX(g, wz, FLOOR2 + 7, B, 4, 13, cedarTimber, shutterOak, bluestoneLight, 1);
+  for (const wz of [86, 118]) {
+    carveBarnWindowX(g, wz, FLOOR2 + 11, B, 6, 21, cedarTimber, cedarDark, shutterOak, shutterOakDark, bluestoneLight, ironDark, 1);
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(B - 1), toLocalY(FLOOR2 + 13.5), toLocalZ(wz)]),
-      size: Object.freeze([+(7.5 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
+      position: Object.freeze([toLocalX(B - 2), toLocalY(FLOOR2 + 21.5), toLocalZ(wz)]),
+      size: Object.freeze([+(12 * VS).toFixed(4), +(19.5 * VS).toFixed(4)]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
       tint: 0xdcb878,
       opacity: 0.42,
@@ -610,66 +806,83 @@ export function build(id = entryId, ctx = {}) {
   // =========================================================================
   // 6. THICK GOLDEN-STRAW THATCHED GABLE ROOF & NORTH HAYLOFT HOIST BEAM
   // =========================================================================
-  const roofH = RIDGE_Y - PLATE; // 30
-  const halfX = Math.floor((B - A) / 2); // 43
+  const roofH = RIDGE_Y - PLATE; // 48
+  const halfX = Math.floor((B - A) / 2); // 69
   for (let dy = 0; dy <= roofH; dy += 1) {
     const t = dy / roofH;
-    // Softly rounded thick rural thatch profile
-    const halfSpan = Math.max(3, Math.round((halfX + 5) * Math.pow(1 - t, 0.85)));
+    // Softly rounded thick layered rural thatch profile with subtle tier steps
+    const tierStep = (dy % 8 === 0 && dy > 0 && dy < roofH - 4) ? 1 : 0;
+    const halfSpan = Math.max(5, Math.round((halfX + 8) * Math.pow(1 - t, 0.85)) + tierStep);
     const gy = PLATE + 1 + dy;
-    const isRidge = dy >= roofH - 2;
-    const col = isRidge ? thatchDeep : (dy % 3 === 0 ? thatchDeep : thatchGold);
-    g.box(MID - halfSpan, gy, C - 4, MID - halfSpan + 3, gy, D + 4, col);
-    g.box(MID + halfSpan - 3, gy, C - 4, MID + halfSpan, gy, D + 4, col);
+    const isRidge = dy >= roofH - 3;
+    const col = isRidge ? thatchDeep
+      : (dy <= 4 ? thatchShadow
+        : (dy % 5 === 0 ? thatchDeep : (dy % 2 === 0 ? thatchGold : thatchMid)));
+    g.box(MID - halfSpan, gy, C - 6, MID - halfSpan + 5, gy, D + 6, col);
+    g.box(MID + halfSpan - 5, gy, C - 6, MID + halfSpan, gy, D + 6, col);
     if (isRidge) {
-      g.box(MID - halfSpan, gy, C - 4, MID + halfSpan, gy + 1, D + 4, thatchDeep);
+      g.box(MID - halfSpan, gy, C - 6, MID + halfSpan, gy + 2, D + 6, thatchDeep);
     }
-    // Front & Rear warm mud-plaster gable walls
-    const gableW = Math.max(0, halfSpan - 4);
+    // Front & Rear warm mud-plaster gable walls with timber gable studs
+    const gableW = Math.max(0, halfSpan - 6);
     if (gableW > 0) {
-      g.box(MID - gableW, gy, D - 2, MID + gableW, gy, D, mudPlaster);
-      g.box(MID - gableW, gy, C, MID + gableW, gy, C + 2, mudPlaster);
+      g.box(MID - gableW, gy, D - 3, MID + gableW, gy, D, mudPlaster);
+      g.box(MID - gableW, gy, C, MID + gableW, gy, C + 3, mudPlaster);
+      if (gableW >= 18 && dy % 16 < 2) {
+        g.box(MID - gableW + 2, gy, D, MID + gableW - 2, gy, D + 1, cedarTimber);
+        g.box(MID - gableW + 2, gy, C - 1, MID + gableW - 2, gy, C, cedarTimber);
+      }
     }
   }
-  // Cedar ridge pole & brass tie-pegs along thatched crown
-  g.box(MID - 1, RIDGE_Y + 2, C - 4, MID + 1, RIDGE_Y + 3, D + 4, cedarDark);
-  for (const rz of [C + 4, 42, 68, D - 4]) {
-    g.box(MID - 3, RIDGE_Y + 2, rz, MID + 3, RIDGE_Y + 4, rz, brassGold, 'metal');
+
+  // Cedar ridge pole, crossed wooden thatch-pressing poles (`压杆`) & brass tie-pegs
+  g.box(MID - 2, RIDGE_Y + 3, C - 6, MID + 2, RIDGE_Y + 5, D + 6, cedarDark);
+  g.box(MID - 2, RIDGE_Y + 3, C - 6, MID + 2, RIDGE_Y + 5, C - 6, cedarEndgrain);
+  g.box(MID - 2, RIDGE_Y + 3, D + 6, MID + 2, RIDGE_Y + 5, D + 6, cedarEndgrain);
+  for (const rz of [C + 6, 67, 109, D - 6]) {
+    g.box(MID - 5, RIDGE_Y + 3, rz - 1, MID + 5, RIDGE_Y + 6, rz + 1, brassGold, 'metal');
+    // Crossed cedar thatch-pressing scissor rods gripping the crown
+    for (let k = 0; k <= 6; k += 1) {
+      g.box(MID - 3 - k, RIDGE_Y + 5 - k, rz, MID - 2 - k, RIDGE_Y + 6 - k, rz, cedarDark);
+      g.box(MID + 2 + k, RIDGE_Y + 5 - k, rz, MID + 3 + k, RIDGE_Y + 6 - k, rz, cedarDark);
+    }
   }
+
   // Projecting North gable hayloft timber hoist beam (supporting `thatch_shed_hoist_hook`)
-  g.box(MID - 1, HOIST_Y + 3, HOIST_Z - 2, MID + 1, HOIST_Y + 5, C + 2, cedarDark);
+  g.box(MID - 2, HOIST_Y + 5, HOIST_Z - 3, MID + 2, HOIST_Y + 8, C + 3, cedarDark);
+  g.box(MID - 2, HOIST_Y + 5, HOIST_Z - 3, MID + 2, HOIST_Y + 8, HOIST_Z - 3, cedarEndgrain);
   // Warm interior hayloft gable lantern
-  g.box(MID, PLATE + 8, D - 4, MID + 1, PLATE + 10, D - 3, warmLamp, 'emissive_lamp');
+  g.box(MID - 1, PLATE + 13, D - 6, MID + 1, PLATE + 16, D - 4, warmLamp, 'emissive_lamp');
 
   // =========================================================================
   // 7. TWO NAMED MOVABLE CHILD SUBMESHES (`SIGN_KEY` & `HOIST_KEY`)
   // =========================================================================
   // Submesh 1: `thatch_shed_tool_sign` (swinging iron & oak sickle-and-hoe signboard)
-  g.box(SIGN_X - 1, SIGN_Y + 3, D, SIGN_X + 1, SIGN_Y + 4, SIGN_Z + 2, ironDark, 'metal');
-  g.box(SIGN_X - 2, SIGN_Y, SIGN_Z, SIGN_X - 2, SIGN_Y + 3, SIGN_Z, ironDark, SIGN_KEY);
-  g.box(SIGN_X + 2, SIGN_Y, SIGN_Z, SIGN_X + 2, SIGN_Y + 3, SIGN_Z, ironDark, SIGN_KEY);
-  g.box(SIGN_X - 3, SIGN_Y - 4, SIGN_Z, SIGN_X + 3, SIGN_Y, SIGN_Z, shutterOak, SIGN_KEY);
-  g.box(SIGN_X - 2, SIGN_Y - 3, SIGN_Z, SIGN_X + 1, SIGN_Y - 1, SIGN_Z, brassGold, SIGN_KEY);
+  g.box(SIGN_X - 1, SIGN_Y + 5, D, SIGN_X + 1, SIGN_Y + 7, SIGN_Z + 3, ironDark, 'metal');
+  g.box(SIGN_X - 3, SIGN_Y, SIGN_Z, SIGN_X - 3, SIGN_Y + 5, SIGN_Z, ironDark, SIGN_KEY);
+  g.box(SIGN_X + 3, SIGN_Y, SIGN_Z, SIGN_X + 3, SIGN_Y + 5, SIGN_Z, ironDark, SIGN_KEY);
+  g.box(SIGN_X - 5, SIGN_Y - 6, SIGN_Z, SIGN_X + 5, SIGN_Y, SIGN_Z + 1, shutterOak, SIGN_KEY);
+  g.box(SIGN_X - 3, SIGN_Y - 5, SIGN_Z, SIGN_X + 2, SIGN_Y - 1, SIGN_Z + 1, brassGold, SIGN_KEY);
 
   // Submesh 2: `thatch_shed_hoist_hook` (iron hayloft hoist pulley & bale hook)
-  g.box(HOIST_X, HOIST_Y + 1, HOIST_Z, HOIST_X, HOIST_Y + 3, HOIST_Z, ironDark, HOIST_KEY);
-  g.box(HOIST_X - 1, HOIST_Y - 2, HOIST_Z - 2, HOIST_X + 1, HOIST_Y + 1, HOIST_Z + 2, ironDark, HOIST_KEY);
-  g.box(HOIST_X, HOIST_Y - 1, HOIST_Z, HOIST_X, HOIST_Y, HOIST_Z, brassGold, HOIST_KEY);
-  g.box(HOIST_X, HOIST_Y - 5, HOIST_Z, HOIST_X, HOIST_Y - 2, HOIST_Z, ironDark, HOIST_KEY);
-  g.box(HOIST_X - 1, HOIST_Y - 6, HOIST_Z, HOIST_X + 1, HOIST_Y - 5, HOIST_Z, ironDark, HOIST_KEY);
+  g.box(HOIST_X, HOIST_Y + 2, HOIST_Z, HOIST_X, HOIST_Y + 5, HOIST_Z, ironDark, HOIST_KEY);
+  g.box(HOIST_X - 2, HOIST_Y - 3, HOIST_Z - 3, HOIST_X + 2, HOIST_Y + 2, HOIST_Z + 3, ironDark, HOIST_KEY);
+  g.box(HOIST_X - 1, HOIST_Y - 2, HOIST_Z - 1, HOIST_X + 1, HOIST_Y, HOIST_Z + 1, brassGold, HOIST_KEY);
+  g.box(HOIST_X, HOIST_Y - 8, HOIST_Z, HOIST_X, HOIST_Y - 3, HOIST_Z, ironDark, HOIST_KEY);
+  g.box(HOIST_X - 2, HOIST_Y - 10, HOIST_Z, HOIST_X + 2, HOIST_Y - 8, HOIST_Z, ironHighlight, HOIST_KEY);
 
   // =========================================================================
   // 8. PHYSICALLY BRACKETED WEATHER CURTAINS ON EAST PORCH (2 CLOTH PARTS)
   // =========================================================================
-  for (const bz of [46, 76]) {
-    g.box(PORCH_X + 1, 30, bz - 4, PORCH_X + 1, 31, bz + 4, ironDark, 'metal');
-    g.box(PORCH_X - 1, 30, bz - 3, PORCH_X + 1, 31, bz - 3, ironDark, 'metal');
-    g.box(PORCH_X - 1, 30, bz + 3, PORCH_X + 1, 31, bz + 3, ironDark, 'metal');
+  for (const bz of [74, 122]) {
+    g.box(PORCH_X + 1, 48, bz - 6, PORCH_X + 2, 50, bz + 6, ironDark, 'metal');
+    g.box(PORCH_X - 1, 48, bz - 5, PORCH_X + 1, 50, bz - 5, ironDark, 'metal');
+    g.box(PORCH_X - 1, 48, bz + 5, PORCH_X + 1, 50, bz + 5, ironDark, 'metal');
   }
 
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toLocalX(PORCH_X + 1), toLocalY(30), toLocalZ(46)]),
+      position: Object.freeze([toLocalX(PORCH_X + 2), toLocalY(48), toLocalZ(74)]),
       size: Object.freeze([0.75, 1.55]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
       tint: 0xc9a354,
@@ -678,7 +891,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.4,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(PORCH_X + 1), toLocalY(30), toLocalZ(76)]),
+      position: Object.freeze([toLocalX(PORCH_X + 2), toLocalY(48), toLocalZ(122)]),
       size: Object.freeze([0.75, 1.55]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
       tint: 0x8b623d,

@@ -1,79 +1,154 @@
 /**
  * @file src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_twinpier_covered_bridge.js
- * Phase 4 P4S2 Standalone Architectural Module:
+ * Session 5 Unified Variant B (Wave U1F02 / Seat 3) In-Place 6.25cm Refinement Upgrade:
  * `c10_rdw_twinpier_covered_bridge` - 双墩木廊桥 (Twin-Pier Covered Timber Bridge).
  *
- * Architectural craft:
- *  1. Ground-flush dry-stone cobbled river channel (`y = 0..1`, `groundOffsetY = 0`)
- *     with ZERO baked water_surface voxels; river channel is declared strictly via
- *     static top-level `waterLayout` v2.
+ * Architectural craft at 0.0625m (1/16m) resolution:
+ *  1. Ground-flush dry-stone cobbled river channel (`y = 0..2`, `groundOffsetY = 0`)
+ *     with ZERO baked water voxels; river channel is declared strictly via static
+ *     top-level `waterLayout` v2.
  *  2. Twin dressed-bluestone piers with triangular upstream/downstream cutwater prows,
- *     stepped plinth footings, projecting limestone coping caps, and heavy diagonal
- *     timber knee-braces supporting the deck stringers (`detached_cells = 0`).
+ *     stepped plinth footings, waterline dampness & moss weathering, `ArchitecturalRelief`
+ *     `steppedPier` pilasters and under-deck `archRing` stone spandrel arches, plus heavy
+ *     diagonal timber knee-braces supporting the oak deck stringers.
  *  3. West and East battered stone abutments with wide stepped approach stairs and
  *     stone cheek walls leading into a full-length open through-corridor oak deck.
- *  4. Exposed Howe-truss timber framing, shuttered side viewing galleries (`glassPanes`),
- *     built-in traveler benches, steep grey-slate roof with overhanging eaves, central
- *     louvered ridge cupola lantern, nighttime `emissive_glow` / `emissive_rune` cores,
- *     road-guild banners (`clothParts`), and 4 local-space `kineticParts` (zero double-offset).
+ *  4. Exposed Howe-truss timber framing, arched viewing galleries (`glassPanes`),
+ *     carved traveler benches, steep corrugated grey-slate roof with overhanging rafter
+ *     tails, central louvered ridge cupola lantern, road-guild banners (`clothParts`),
+ *     and 4 local-space `kineticParts` (zero double-offset).
  */
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c10_rdw_twinpier_covered_bridge';
 
-const VS = 0.1;
-const DIM_X = 152;
-const DIM_Y = 94;
-const DIM_Z = 80;
+const VS = 0.0625;
+const SCALE = 1.6;
+const sc = (v) => Math.round(v * SCALE);
 
-// Exact occupied bounds: x = 4..147 (14.4m), z = 4..75 (7.2m)
-const OCC_X0 = 4;
-const OCC_X1 = 147;
-const OCC_Z0 = 4;
-const OCC_Z1 = 75;
+const DIM_X = 244;
+const DIM_Y = 150;
+const DIM_Z = 128;
 
-const CENTER_X = (OCC_X0 + OCC_X1 + 1) / 2; // 76.0
-const CENTER_Z = (OCC_Z0 + OCC_Z1 + 1) / 2; // 40.0
-const CX = 76;
-const CZ = 40;
+// Exact occupied bounds at 0.0625m: x = 6..235 (14.375m), z = 6..120 (7.1875m)
+const OCC_X0 = 6;
+const OCC_X1 = 235;
+const OCC_Z0 = 6;
+const OCC_Z1 = 120;
 
+const CENTER_X = (OCC_X0 + OCC_X1 + 1) / 2; // 121.0
+const CENTER_Z = (OCC_Z0 + OCC_Z1 + 1) / 2; // 63.5
+const CX = 121;
+const CZ = 64;
+
+// Maps original 0.1m voxel coordinates into 0.0625m local meters without drift
 function toLocalX(vx) {
-  return Number(((vx - CENTER_X) * VS).toFixed(3));
+  return Number(((vx * SCALE - CENTER_X) * VS).toFixed(3));
 }
 function toLocalY(vy) {
-  return Number((vy * VS).toFixed(3));
+  return Number((vy * SCALE * VS).toFixed(3));
 }
 function toLocalZ(vz) {
-  return Number(((vz - CENTER_Z) * VS).toFixed(3));
+  return Number(((vz * SCALE - CENTER_Z) * VS).toFixed(3));
 }
 
-// ---- Evaluated integer paint functions ----
+function hash3(x, y, z) {
+  let n = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
+  n = (n ^ (n >> 13)) * 1274126177;
+  return ((n ^ (n >> 16)) >>> 0) & 255;
+}
+
+// ---- Evaluated paint() material surface craft functions ----
 const P_BED_SLATE = paint('ashlar', 0x4b535c);
 const P_BED_STONE = paint('ashlar', 0x626b74);
 const P_BED_DARK = paint('ashlar', 0x3a4048);
+const P_BLUE_WET = paint('ashlar', 0x3c454e);
 const P_BLUE_DK = paint('ashlar', 0x525b66);
 const P_BLUE_MID = paint('ashlar', 0x68727d);
 const P_BLUE_LT = paint('ashlar', 0x7d8792);
+const P_MOSS_DK = paint('thatch', 0x3a593d);
+const P_MOSS_MD = paint('thatch', 0x4f7349);
+const P_MORTAR = paint('plaster', 0x43484f);
 const P_LIMESTONE = paint('ashlar', 0xb6b0a1);
+const P_KEYSTONE = paint('ashlar', 0xc9c2b2);
 const P_STEP_STONE = paint('ashlar', 0xa29c8e);
+const P_TIMBER_SHAD = paint('timber', 0x3a2618);
 const P_TIMBER_DK = paint('timber', 0x4b3322);
 const P_TIMBER_MID = paint('timber', 0x6d4a30);
 const P_TIMBER_WARM = paint('timber', 0x855a38);
+const P_TIMBER_END = paint('endgrain', 0x946844);
 const P_OAK_PLANK = paint('timber', 0x926b46);
 const P_OAK_DARK = paint('timber', 0x7c5938);
 const P_OAK_BENCH = paint('timber', 0x9f7449);
 const P_PLASTER = paint('plaster', 0xd8cdb8);
+const P_PLASTER_SHAD = paint('plaster', 0xbdb19b);
 const P_ROOF_SLATE = paint('tile', 0x454e59);
 const P_ROOF_DARK = paint('tile', 0x363e47);
+const P_ROOF_RIB = paint('tile', 0x55606e);
 const P_ROOF_RIDGE = paint('ashlar', 0x656d77);
 const P_IRON_DK = paint('metal', 0x30343a);
+const P_IRON_LT = paint('metal', 0x4c525c);
 const P_BRASS = paint('metal', 0xb68d40);
 const P_BRASS_BR = paint('metal', 0xd7ae58);
 const P_CRIMSON = paint('silk', 0x9b2d26);
-const P_LANTERN_GLOW = paint('metal', 0xffd17a);
-const P_RUNE_GLOW = paint('metal', 0x6ce8ff);
+const P_LANTERN_GLOW = paint('glaze', 0xffd17a);
+const P_RUNE_GLOW = paint('glaze', 0x6ce8ff);
+
+// Composite weathered bluestone painter with waterline dampness & moss joints
+const P_PIER_WEATHERED = (x, y, z) => {
+  const course = Math.floor(y / 5);
+  const bx = Math.floor((x + (course & 1) * 4) / 8);
+  const bz = Math.floor((z + (course & 1) * 4) / 8);
+  const h = hash3(bx, course, bz);
+  if (y <= 14) {
+    const mh = hash3(Math.floor(x / 3), Math.floor(y / 3), Math.floor(z / 3));
+    if (y <= 10 && mh < 52) return mh < 24 ? P_MOSS_DK(x, y, z) : P_MOSS_MD(x, y, z);
+    if (h < 165) return P_BLUE_WET(x, y, z);
+    return P_BLUE_DK(x, y, z);
+  }
+  if (y <= 22 && h < 45) return P_MOSS_DK(x, y, z);
+  if (h < 78) return P_BLUE_DK(x, y, z);
+  if (h < 192) return P_BLUE_MID(x, y, z);
+  return P_BLUE_LT(x, y, z);
+};
+
+// Composite riverbed cobble painter
+const P_RIVERBED_COBBLE = (x, y, z) => {
+  const h = hash3(Math.floor(x / 8), y, Math.floor(z / 8));
+  if (h < 70) return P_BED_DARK(x, y, z);
+  if (h < 185) return P_BED_SLATE(x, y, z);
+  return P_BED_STONE(x, y, z);
+};
+
+// Composite timber wainscot with under-eave shadow band
+const P_TIMBER_WALL = (x, y, z) => {
+  if (y >= 80) return P_TIMBER_SHAD(x, y, z);
+  const h = hash3(Math.floor(x / 5), Math.floor(y / 4), Math.floor(z / 5));
+  if (h < 65) return P_TIMBER_DK(x, y, z);
+  return h < 200 ? P_TIMBER_MID(x, y, z) : P_TIMBER_WARM(x, y, z);
+};
+
+// Composite oak plank deck with worn wagon-wheel tracks
+const P_DECK_OAK = (x, y, z) => {
+  const isTrack = (z >= 45 && z <= 51) || (z >= 76 && z <= 82);
+  const isSeam = (x % 6 === 0);
+  if (isSeam) return P_TIMBER_DK(x, y, z);
+  if (isTrack) return P_OAK_DARK(x, y, z);
+  const h = hash3(Math.floor(x / 4), y, Math.floor(z / 6));
+  return h < 90 ? P_OAK_DARK(x, y, z) : P_OAK_PLANK(x, y, z);
+};
+
+// Composite corrugated slate tile roof painter
+const P_SLATE_ROOF = (x, y, z) => {
+  const isRib = (x % 6 === 0);
+  const h = hash3(Math.floor(x / 8), y, Math.floor(z / 8));
+  if (h < 22) return P_MOSS_DK(x, y, z);
+  if (isRib) return P_ROOF_RIB(x, y, z);
+  return ((z >> 1) & 1) === 0 ? P_ROOF_SLATE(x, y, z) : P_ROOF_DARK(x, y, z);
+};
 
 export const spec = Object.freeze({
   id: entryId,
@@ -93,13 +168,14 @@ export const spec = Object.freeze({
 });
 
 export const facadePlan = Object.freeze({
-  a: 22,
-  b: 129,
-  c: 18,
-  d: 61,
+  a: 35,
+  b: 206,
+  c: 29,
+  d: 98,
   mid: CX,
-  grade: 26,
-  plate: 53,
+  grade: 42,
+  plate: 85,
+  voxelSizeMeters: VS,
 });
 
 export const interiorMeta = Object.freeze({
@@ -329,35 +405,47 @@ function meshLocalGrid(subGrid, lodStep, offsetX, offsetY, offsetZ) {
   return bufs;
 }
 
+// Scaled 6.25cm kinetic sub-grids (exact real-world proportions)
 function buildPortalLanternBuffers(lodStep) {
-  const sg = new VoxelCraftGrid(6, 9, 6, { voxelSizeMeters: VS });
-  sg.box(2, 6, 2, 3, 8, 3, P_IRON_DK, 'forged_metal');
-  sg.box(1, 5, 1, 4, 5, 4, P_BRASS, 'forged_metal');
-  sg.box(2, 2, 2, 3, 4, 3, P_LANTERN_GLOW, 'emissive_glow');
-  sg.box(1, 1, 1, 4, 1, 4, P_BRASS_BR, 'forged_metal');
-  sg.box(2, 0, 2, 3, 0, 3, P_IRON_DK, 'forged_metal');
+  const sg = new VoxelCraftGrid(10, 14, 10, { voxelSizeMeters: VS });
+  // Suspension chain & hood
+  sg.box(4, 10, 4, 5, 13, 5, P_IRON_DK, 'forged_metal');
+  sg.box(2, 8, 2, 7, 9, 7, P_BRASS, 'forged_metal');
+  // Four slender brass corner cages around warm lantern core
+  sg.box(2, 3, 2, 2, 7, 2, P_IRON_LT, 'forged_metal');
+  sg.box(7, 3, 2, 7, 7, 2, P_IRON_LT, 'forged_metal');
+  sg.box(2, 3, 7, 2, 7, 7, P_IRON_LT, 'forged_metal');
+  sg.box(7, 3, 7, 7, 7, 7, P_IRON_LT, 'forged_metal');
+  sg.box(3, 3, 3, 6, 7, 6, P_LANTERN_GLOW, 'emissive_glow');
+  // Molded base & drop finial
+  sg.box(2, 2, 2, 7, 2, 7, P_BRASS_BR, 'forged_metal');
+  sg.box(4, 0, 4, 5, 1, 5, P_IRON_DK, 'forged_metal');
   return meshLocalGrid(sg, lodStep, 0, -0.85, 0);
 }
 
 function buildTollGateArmBuffers(lodStep) {
-  const sg = new VoxelCraftGrid(4, 4, 14, { voxelSizeMeters: VS });
-  // Iron hinge collar at z = 11..13
-  sg.box(0, 0, 11, 3, 3, 13, P_IRON_DK, 'forged_metal');
-  // Timber toll bar extending along -Z (z = 1..11)
-  sg.box(1, 1, 1, 2, 2, 11, P_TIMBER_WARM, 'wood_planks');
-  sg.box(1, 1, 2, 2, 2, 3, P_CRIMSON, 'wood_planks');
-  sg.box(1, 1, 0, 2, 2, 0, P_BRASS_BR, 'forged_metal');
-  // Center collar at z = 0 so arm projects cleanly along -Z from post
+  const sg = new VoxelCraftGrid(6, 6, 22, { voxelSizeMeters: VS });
+  // Heavy iron hinge counterweight collar at z = 17..21
+  sg.box(0, 0, 17, 5, 5, 21, P_IRON_DK, 'forged_metal');
+  sg.box(1, 1, 16, 4, 4, 17, P_IRON_LT, 'forged_metal');
+  // Timber toll bar extending along -Z with crimson guild stripes & brass tip
+  sg.box(2, 2, 2, 3, 3, 16, P_TIMBER_WARM, 'wood_planks');
+  sg.box(2, 2, 4, 3, 3, 6, P_CRIMSON, 'wood_planks');
+  sg.box(2, 2, 10, 3, 3, 12, P_CRIMSON, 'wood_planks');
+  sg.box(1, 1, 0, 4, 4, 1, P_BRASS_BR, 'forged_metal');
   return meshLocalGrid(sg, lodStep, 0, -0.2, -0.55);
 }
 
 function buildWeatherVaneBuffers(lodStep) {
-  const sg = new VoxelCraftGrid(13, 9, 3, { voxelSizeMeters: VS });
-  const cx = 6;
-  sg.box(cx, 0, 1, cx, 7, 1, P_BRASS, 'forged_metal');
-  sg.box(1, 5, 1, 11, 5, 1, P_BRASS_BR, 'forged_metal');
-  sg.box(0, 4, 1, 2, 6, 1, P_BRASS_BR, 'forged_metal');
-  sg.box(10, 4, 1, 12, 6, 1, P_BRASS, 'forged_metal');
+  const sg = new VoxelCraftGrid(20, 14, 5, { voxelSizeMeters: VS });
+  const cx = 10;
+  sg.box(cx - 1, 0, 2, cx, 12, 2, P_BRASS, 'forged_metal');
+  sg.box(cx - 2, 3, 1, cx + 1, 4, 3, P_IRON_LT, 'forged_metal');
+  // Arrow shaft, tail fin & pointer head
+  sg.box(1, 8, 2, 18, 9, 2, P_BRASS_BR, 'forged_metal');
+  sg.box(0, 6, 2, 3, 11, 2, P_BRASS_BR, 'forged_metal');
+  sg.box(15, 7, 2, 17, 10, 2, P_BRASS, 'forged_metal');
+  sg.box(18, 8, 2, 19, 9, 2, P_BRASS_BR, 'forged_metal');
   return meshLocalGrid(sg, lodStep, 0, 0, 0);
 }
 
@@ -433,249 +521,346 @@ function drawLine6Connected(g, x0, y0, z0, x1, y1, z1, colorFn, mat, thickness =
   }
 }
 
-function sculptTwinPierCoveredBridge(g) {
-  const DECK_Y = 26;
-  const PLATE_Y = 53;
-
-  // 1. Dry-stone cobbled river channel bed (flush y = 0..1, ZERO baked water voxels)
-  g.box(OCC_X0, 0, OCC_Z0, OCC_X1, 1, OCC_Z1, P_BED_SLATE, 'stone_masonry');
-  for (let x = 28; x <= 123; x += 6) {
-    for (let z = 8; z <= 70; z += 7) {
-      const h = (x * 7 + z * 13) & 3;
-      if (h === 0) {
-        g.box(x, 2, z, x + 2, 2, z + 2, P_BED_STONE, 'stone_masonry');
-      } else if (h === 1 && z > 12 && z < 66) {
-        g.box(x, 2, z, x + 1, 2, z + 1, P_BED_DARK, 'stone_masonry');
+function clearArchVoid(g, face, plane, center, spring, radius, dMin, dMax) {
+  const side = face === 'left' || face === 'right';
+  const sign = face === 'left' || face === 'rear' ? -1 : 1;
+  for (let u = -radius + 1; u <= radius - 1; u += 1) {
+    const maxV = Math.floor(Math.sqrt(Math.max(0, (radius - 0.5) ** 2 - u * u)));
+    for (let v = 0; v <= maxV; v += 1) {
+      for (let d = dMin; d <= dMax; d += 1) {
+        const x = side ? plane + sign * d : center + u;
+        const y = spring + v;
+        const z = side ? center + u : plane + sign * d;
+        if (x >= 0 && x < g.dimX && y >= 0 && y < g.dimY && z >= 0 && z < g.dimZ) {
+          g.clear(x, y, z);
+        }
       }
     }
   }
-  // Low stone riverside retaining curbs along North & South edges
-  g.box(OCC_X0, 0, OCC_Z0, OCC_X1, 2, OCC_Z0 + 1, P_BLUE_DK, 'stone_masonry');
-  g.box(OCC_X0, 0, OCC_Z1 - 1, OCC_X1, 2, OCC_Z1, P_BLUE_DK, 'stone_masonry');
+}
 
-  // 2. West & East Bank Stone Abutments (y = 0..25) + Wide Stepped Approach Stairs
-  for (const isWest of [true, false]) {
-    const x0 = isWest ? OCC_X0 : 125;
-    const x1 = isWest ? 26 : OCC_X1;
-    // Lower battered masonry footing
-    g.box(x0, 0, 11, x1, 6, 68, P_BLUE_DK, 'stone_masonry');
-    // Main ashlar abutment body
-    g.box(x0 + (isWest ? 1 : 0), 7, 13, x1 - (isWest ? 0 : 1), 22, 66, P_BLUE_MID, 'stone_masonry');
-    // Dressed limestone coping cap
-    g.box(x0, 23, 12, x1, 25, 67, P_LIMESTONE, 'stone_masonry');
-    // Corner quoins facing river
-    for (let y = 7; y <= 21; y += 3) {
-      const qx0 = isWest ? 23 : 125;
-      const qx1 = isWest ? 26 : 128;
-      g.box(qx0, y, 13, qx1, y + 1, 16, P_LIMESTONE, 'stone_masonry');
-      g.box(qx0, y, 63, qx1, y + 1, 66, P_LIMESTONE, 'stone_masonry');
+function sculptTwinPierCoveredBridge(g) {
+  const DECK_Y = 42;
+  const PLATE_Y = 85;
+
+  // ---------------------------------------------------------------------------
+  // 1. Dry-stone cobbled river channel bed (flush y = 0..2, ZERO baked water voxels)
+  // ---------------------------------------------------------------------------
+  g.box(OCC_X0, 0, OCC_Z0, OCC_X1, 1, OCC_Z1, P_RIVERBED_COBBLE, 'stone_masonry');
+  for (let x = 44; x <= 198; x += 9) {
+    for (let z = 12; z <= 112; z += 10) {
+      const h = (x * 7 + z * 13) & 3;
+      if (h === 0) {
+        g.box(x, 2, z, x + 3, 2, z + 3, P_BED_STONE, 'stone_masonry');
+      } else if (h === 1 && z > 18 && z < 106) {
+        g.box(x, 2, z, x + 2, 2, z + 2, P_BED_DARK, 'stone_masonry');
+      }
     }
-    // Wide stepped approach stairs (z = 26..53)
-    const stepCount = 12;
+  }
+  // Low stone riverside retaining curbs along North & South channel edges
+  g.box(OCC_X0, 0, OCC_Z0, OCC_X1, 3, OCC_Z0 + 2, P_PIER_WEATHERED, 'stone_masonry');
+  g.box(OCC_X0, 0, OCC_Z1 - 2, OCC_X1, 3, OCC_Z1, P_PIER_WEATHERED, 'stone_masonry');
+
+  // ---------------------------------------------------------------------------
+  // 2. West & East Bank Stone Abutments (y = 0..40) + Wide Stepped Approach Stairs
+  // ---------------------------------------------------------------------------
+  for (const isWest of [true, false]) {
+    const x0 = isWest ? OCC_X0 : 200;
+    const x1 = isWest ? 42 : OCC_X1;
+    // Lower battered masonry footing
+    g.box(x0, 0, 18, x1, 10, 108, P_PIER_WEATHERED, 'stone_masonry');
+    // Main ashlar abutment body
+    g.box(x0 + (isWest ? 2 : 0), 11, 21, x1 - (isWest ? 0 : 2), 36, 105, P_PIER_WEATHERED, 'stone_masonry');
+    // Dressed limestone coping cap & stringcourse
+    g.box(x0, 37, 19, x1, 40, 107, P_LIMESTONE, 'stone_masonry');
+    g.box(x0, 22, 20, x1, 23, 106, P_LIMESTONE, 'stone_masonry');
+
+    // ArchitecturalRelief steppedPier pilasters on river-facing abutment faces
+    const abutFrame = wallFrame(g, isWest ? 'right' : 'left', isWest ? 42 : 200);
+    steppedPier(abutFrame, { center: 30, base: 3, spring: 36, half: 3, stone: P_PIER_WEATHERED, trim: P_LIMESTONE });
+    steppedPier(abutFrame, { center: 96, base: 3, spring: 36, half: 3, stone: P_PIER_WEATHERED, trim: P_LIMESTONE });
+
+    // Wide stepped approach stairs (z = 42..85)
+    const stepCount = 19;
     for (let s = 0; s < stepCount; s += 1) {
-      const syTop = Math.round(2 + (s + 1) * ((DECK_Y - 2) / stepCount));
+      const syTop = Math.round(3 + (s + 1) * ((DECK_Y - 3) / stepCount));
       const sx = isWest ? (OCC_X0 + s) : (OCC_X1 - s);
-      g.clearBox(sx, syTop + 1, 26, sx, 26, 53);
-      g.box(sx, 0, 26, sx, syTop, 53, P_STEP_STONE, 'stone_masonry');
+      g.clearBox(sx, syTop + 1, 42, sx, DECK_Y, 85);
+      g.box(sx, 0, 42, sx, syTop, 85, P_STEP_STONE, 'stone_masonry');
+      g.box(sx, syTop, 42, sx, syTop, 85, P_LIMESTONE, 'stone_masonry');
     }
     // Stone cheek wing-walls flanking stairs
-    const wx0 = isWest ? OCC_X0 : 134;
-    const wx1 = isWest ? 17 : OCC_X1;
-    g.box(wx0, 23, 21, wx1, 29, 25, P_BLUE_MID, 'stone_masonry');
-    g.box(wx0, 30, 20, wx1, 30, 25, P_LIMESTONE, 'stone_masonry');
-    g.box(wx0, 23, 54, wx1, 29, 58, P_BLUE_MID, 'stone_masonry');
-    g.box(wx0, 30, 54, wx1, 30, 59, P_LIMESTONE, 'stone_masonry');
-    // Bridgehead stone bollards
-    const bx = isWest ? 7 : 143;
-    g.box(bx, 31, 22, bx + 2, 35, 24, P_LIMESTONE, 'stone_masonry');
-    g.box(bx, 31, 55, bx + 2, 35, 57, P_LIMESTONE, 'stone_masonry');
+    const wx0 = isWest ? OCC_X0 : 214;
+    const wx1 = isWest ? 27 : OCC_X1;
+    g.box(wx0, 37, 34, wx1, 46, 40, P_PIER_WEATHERED, 'stone_masonry');
+    g.box(wx0, 47, 32, wx1, 48, 41, P_LIMESTONE, 'stone_masonry');
+    g.box(wx0, 37, 86, wx1, 46, 92, P_PIER_WEATHERED, 'stone_masonry');
+    g.box(wx0, 47, 86, wx1, 48, 94, P_LIMESTONE, 'stone_masonry');
+    // Bridgehead stone bollards with chamfered caps
+    const bx = isWest ? 10 : 228;
+    g.box(bx, 49, 35, bx + 4, 56, 39, P_LIMESTONE, 'stone_masonry');
+    g.box(bx + 1, 57, 36, bx + 3, 57, 38, P_KEYSTONE, 'stone_masonry');
+    g.box(bx, 49, 88, bx + 4, 56, 92, P_LIMESTONE, 'stone_masonry');
+    g.box(bx + 1, 57, 89, bx + 3, 57, 91, P_KEYSTONE, 'stone_masonry');
   }
 
   // West toll-gate post solidly anchored on South abutment cheek wall
-  g.box(17, 26, 53, 19, 36, 55, P_TIMBER_DK, 'wood_planks');
-  g.box(17, 37, 53, 19, 37, 55, P_BRASS, 'forged_metal');
+  g.box(27, 42, 84, 30, 58, 87, P_TIMBER_DK, 'wood_planks');
+  g.box(27, 59, 84, 30, 60, 87, P_BRASS, 'forged_metal');
 
-  // 3. Twin Dressed-Bluestone Cutwater Piers (x = 54 and x = 97)
-  for (const px of [54, 97]) {
-    // Stepped plinth footing grounded at y = 0..4
-    g.box(px - 7, 0, 14, px + 7, 4, 65, P_BLUE_DK, 'stone_masonry');
+  // ---------------------------------------------------------------------------
+  // 3. Twin Dressed-Bluestone Cutwater Piers (x = 86 and x = 155) + Arch Rings
+  // ---------------------------------------------------------------------------
+  for (const px of [86, 155]) {
+    // Stepped plinth footing grounded flush at y = 0..7
+    g.box(px - 11, 0, 22, px + 11, 7, 104, P_PIER_WEATHERED, 'stone_masonry');
     // Main ashlar pier shaft
-    g.box(px - 6, 5, 16, px + 6, 21, 63, P_BLUE_MID, 'stone_masonry');
-    // Triangular upstream (-Z) and downstream (+Z) cutwater prows
-    for (let step = 0; step < 6; step += 1) {
-      const halfW = 6 - step;
-      const zNorth = 15 - step;
-      const zSouth = 64 + step;
-      const topY = 20 - Math.floor(step / 2);
-      g.box(px - halfW, 0, zNorth, px + halfW, topY, zNorth, P_BLUE_DK, 'stone_masonry');
-      g.box(px - halfW, 0, zSouth, px + halfW, topY, zSouth, P_BLUE_DK, 'stone_masonry');
-      g.box(px - halfW, topY + 1, zNorth, px + halfW, topY + 1, zNorth, P_LIMESTONE, 'stone_masonry');
-      g.box(px - halfW, topY + 1, zSouth, px + halfW, topY + 1, zSouth, P_LIMESTONE, 'stone_masonry');
+    g.box(px - 9, 8, 25, px + 9, 34, 101, P_PIER_WEATHERED, 'stone_masonry');
+
+    // ArchitecturalRelief steppedPier pilasters on West & East flanks of each pier
+    const pLeft = wallFrame(g, 'left', px - 9);
+    const pRight = wallFrame(g, 'right', px + 9);
+    steppedPier(pLeft, { center: 34, base: 4, spring: 34, half: 2, stone: P_PIER_WEATHERED, trim: P_LIMESTONE });
+    steppedPier(pLeft, { center: 92, base: 4, spring: 34, half: 2, stone: P_PIER_WEATHERED, trim: P_LIMESTONE });
+    steppedPier(pRight, { center: 34, base: 4, spring: 34, half: 2, stone: P_PIER_WEATHERED, trim: P_LIMESTONE });
+    steppedPier(pRight, { center: 92, base: 4, spring: 34, half: 2, stone: P_PIER_WEATHERED, trim: P_LIMESTONE });
+
+    // Triangular upstream (-Z) and downstream (+Z) cutwater prows with stepped limestone caps
+    for (let step = 0; step < 9; step += 1) {
+      const halfW = 9 - step;
+      const zNorth = 24 - step;
+      const zSouth = 102 + step;
+      const topY = 32 - Math.floor(step * 0.8);
+      g.box(px - halfW, 0, zNorth, px + halfW, topY, zNorth, P_PIER_WEATHERED, 'stone_masonry');
+      g.box(px - halfW, 0, zSouth, px + halfW, topY, zSouth, P_PIER_WEATHERED, 'stone_masonry');
+      g.box(px - halfW, topY + 1, zNorth, px + halfW, topY + 2, zNorth, P_LIMESTONE, 'stone_masonry');
+      g.box(px - halfW, topY + 1, zSouth, px + halfW, topY + 2, zSouth, P_LIMESTONE, 'stone_masonry');
     }
-    // Projecting stone pier coping cap
-    g.box(px - 7, 22, 15, px + 7, 23, 64, P_LIMESTONE, 'stone_masonry');
-    // Horizontal ashlar relief bands
-    for (const by of [9, 14, 19]) {
-      g.box(px - 6, by, 16, px + 6, by, 63, P_BLUE_LT, 'stone_masonry');
+
+    // Projecting dressed limestone pier coping cap
+    g.box(px - 11, 35, 24, px + 11, 37, 102, P_LIMESTONE, 'stone_masonry');
+    // Horizontal ashlar relief stringcourses
+    for (const by of [14, 22, 30]) {
+      g.box(px - 10, by, 25, px + 10, by, 101, P_BLUE_LT, 'stone_masonry');
     }
     // Heavy diagonal timber knee-braces supporting deck stringers
-    for (const bz of [20, 32, 47, 59]) {
-      drawLine6Connected(g, px - 6, 15, bz, px - 14, 24, bz, P_TIMBER_DK, 'wood_planks', 2);
-      drawLine6Connected(g, px + 6, 15, bz, px + 14, 24, bz, P_TIMBER_DK, 'wood_planks', 2);
+    for (const bz of [32, 51, 75, 94]) {
+      drawLine6Connected(g, px - 9, 24, bz, px - 22, 39, bz, P_TIMBER_DK, 'wood_planks', 2);
+      drawLine6Connected(g, px + 9, 24, bz, px + 22, 39, bz, P_TIMBER_DK, 'wood_planks', 2);
     }
   }
   // Abutment diagonal timber knee-braces
-  for (const bz of [20, 32, 47, 59]) {
-    drawLine6Connected(g, 26, 15, bz, 34, 24, bz, P_TIMBER_DK, 'wood_planks', 2);
-    drawLine6Connected(g, 125, 15, bz, 117, 24, bz, P_TIMBER_DK, 'wood_planks', 2);
+  for (const bz of [32, 51, 75, 94]) {
+    drawLine6Connected(g, 42, 24, bz, 55, 39, bz, P_TIMBER_DK, 'wood_planks', 2);
+    drawLine6Connected(g, 200, 24, bz, 187, 39, bz, P_TIMBER_DK, 'wood_planks', 2);
   }
 
-  // 4. Full-Length Walkable Timber Bridge Deck (x = 16..135, z = 18..61, y = 24..26)
-  for (const sz of [19, 25, 34, 45, 54, 60]) {
-    g.box(16, 24, sz - 1, 135, 25, sz + 1, P_TIMBER_DK, 'wood_planks');
+  // Under-deck ArchitecturalRelief stone archRings spanning the 3 river bays (open underneath!)
+  const northDeckFrame = wallFrame(g, 'rear', 29);
+  const southDeckFrame = wallFrame(g, 'front', 98);
+  for (const frame of [northDeckFrame, southDeckFrame]) {
+    archRing(frame, { center: 64, spring: 24, radius: 12, thickness: 3, depth: 3, stone: P_BLUE_LT, joint: P_MORTAR, key: P_KEYSTONE });
+    archRing(frame, { center: 121, spring: 22, radius: 14, thickness: 3, depth: 3, stone: P_BLUE_LT, joint: P_MORTAR, key: P_KEYSTONE });
+    archRing(frame, { center: 178, spring: 24, radius: 12, thickness: 3, depth: 3, stone: P_BLUE_LT, joint: P_MORTAR, key: P_KEYSTONE });
   }
-  for (let x = 16; x <= 135; x += 1) {
-    const plankCol = (x % 3 === 0) ? P_OAK_DARK : P_OAK_PLANK;
-    g.box(x, DECK_Y, 18, x, DECK_Y, 61, plankCol, 'wood_planks');
+
+  // ---------------------------------------------------------------------------
+  // 4. Full-Length Walkable Timber Bridge Deck (x = 26..216, z = 29..98, y = 38..42)
+  // ---------------------------------------------------------------------------
+  for (const sz of [31, 41, 55, 72, 86, 96]) {
+    g.box(26, 38, sz - 1, 216, 40, sz + 1, P_TIMBER_DK, 'wood_planks');
   }
-  // Wheel-guard timber curbs
-  g.box(22, DECK_Y + 1, 22, 129, DECK_Y + 1, 23, P_TIMBER_DK, 'wood_planks');
-  g.box(22, DECK_Y + 1, 56, 129, DECK_Y + 1, 57, P_TIMBER_DK, 'wood_planks');
+  g.box(26, 41, 29, 216, DECK_Y, 98, P_DECK_OAK, 'wood_planks');
+  // Wheel-guard timber curbs along corridor interior
+  g.box(35, DECK_Y + 1, 35, 206, DECK_Y + 2, 37, P_TIMBER_DK, 'wood_planks');
+  g.box(35, DECK_Y + 1, 90, 206, DECK_Y + 2, 92, P_TIMBER_DK, 'wood_planks');
 
-  // 5. Covered Timber Bridge Corridor Walls, Howe-Truss Framing & Benches
-  const bayCols = [22, 37, 54, 69, 82, 97, 114, 129];
-  for (const sideZ of [18, 59]) {
-    const isNorth = sideZ === 18;
-    g.box(22, 27, sideZ, 129, 35, sideZ + 2, P_TIMBER_MID, 'wood_planks');
-    const extZ = isNorth ? sideZ : sideZ + 2;
-    g.box(22, 35, extZ, 129, 35, extZ, P_TIMBER_WARM, 'wood_planks');
-    g.box(21, 51, sideZ - (isNorth ? 1 : 0), 130, PLATE_Y, sideZ + 2 + (isNorth ? 0 : 1), P_TIMBER_DK, 'wood_planks');
+  // ---------------------------------------------------------------------------
+  // 5. Covered Timber Corridor Walls, Howe-Truss Framing, Viewing Arches & Benches
+  // ---------------------------------------------------------------------------
+  const bayCols = [35, 59, 86, 110, 131, 155, 182, 206];
+  for (const sideZ of [29, 95]) {
+    const isNorth = sideZ === 29;
+    // Lower wainscoted timber parapet (y = 43..56) with molded top sill rail
+    g.box(35, 43, sideZ, 206, 56, sideZ + 3, P_TIMBER_WALL, 'wood_planks');
+    const extZ = isNorth ? sideZ - 1 : sideZ + 4;
+    g.box(35, 55, extZ, 206, 56, extZ, P_TIMBER_WARM, 'wood_planks');
+    // Upper continuous eave wall-plate beam (y = 81..85)
+    g.box(34, 81, sideZ - (isNorth ? 2 : 0), 207, PLATE_Y, sideZ + 3 + (isNorth ? 0 : 2), P_TIMBER_SHAD, 'wood_planks');
 
+    // Main structural timber posts + projecting eave corbel brackets
     for (const cx of bayCols) {
-      g.box(cx - 1, 27, sideZ, cx + 1, PLATE_Y, sideZ + 2, P_TIMBER_DK, 'wood_planks');
-      const corbZ0 = isNorth ? sideZ - 3 : sideZ + 3;
-      const corbZ1 = isNorth ? sideZ - 1 : sideZ + 5;
-      g.box(cx - 1, 49, corbZ0, cx + 1, 52, corbZ1, P_TIMBER_WARM, 'wood_planks');
+      g.box(cx - 2, 43, sideZ, cx + 2, PLATE_Y, sideZ + 3, P_TIMBER_DK, 'wood_planks');
+      const corbZ0 = isNorth ? sideZ - 5 : sideZ + 4;
+      const corbZ1 = isNorth ? sideZ - 1 : sideZ + 8;
+      g.box(cx - 2, 78, corbZ0, cx + 2, 83, corbZ1, P_TIMBER_WARM, 'wood_planks');
+      // Diagonal knee-brace from post to eave beam
+      drawLine6Connected(g, cx, 71, sideZ + 1, cx, 80, isNorth ? sideZ - 4 : sideZ + 7, P_TIMBER_DK, 'wood_planks', 2);
     }
 
+    const sideFrame = wallFrame(g, isNorth ? 'rear' : 'front', isNorth ? sideZ : sideZ + 3);
     for (let i = 0; i < bayCols.length - 1; i += 1) {
-      const bx0 = bayCols[i] + 2;
-      const bx1 = bayCols[i + 1] - 2;
+      const bx0 = bayCols[i] + 3;
+      const bx1 = bayCols[i + 1] - 3;
+      const midX = Math.floor((bx0 + bx1) / 2);
       const isGalleryBay = (i === 2 || i === 4);
       const isCenterBay = (i === 3);
       if (isGalleryBay) {
-        g.box(bx0, 36, sideZ + 1, bx1, 36, sideZ + 1, P_TIMBER_WARM, 'wood_planks');
-        g.box(bx0, 49, sideZ + 1, bx1, 49, sideZ + 1, P_TIMBER_WARM, 'wood_planks');
-        const midX = Math.floor((bx0 + bx1) / 2);
-        g.box(midX, 36, sideZ + 1, midX, 49, sideZ + 1, P_TIMBER_DK, 'wood_planks');
-        g.box(bx0, 43, sideZ + 1, bx1, 43, sideZ + 1, P_TIMBER_DK, 'wood_planks');
+        // Framed river-viewing gallery window with ArchitecturalRelief archRing & slender mullions
+        g.box(bx0, 57, sideZ + 1, bx1, 58, sideZ + 2, P_TIMBER_WARM, 'wood_planks');
+        g.box(bx0, 79, sideZ + 1, bx1, 80, sideZ + 2, P_TIMBER_WARM, 'wood_planks');
+        g.box(midX, 58, sideZ + 1, midX + 1, 79, sideZ + 2, P_TIMBER_DK, 'wood_planks');
+        g.box(bx0, 68, sideZ + 1, bx1, 69, sideZ + 2, P_TIMBER_DK, 'wood_planks');
+        archRing(sideFrame, {
+          center: midX,
+          spring: 72,
+          radius: 7,
+          thickness: 2,
+          depth: 2,
+          stone: P_TIMBER_WARM,
+          joint: P_TIMBER_DK,
+          key: P_BRASS,
+        });
       } else if (isCenterBay) {
-        g.box(bx0, 36, sideZ + 1, bx1, 36, sideZ + 1, P_TIMBER_WARM, 'wood_planks');
-        for (let rx = bx0 + 2; rx <= bx1 - 2; rx += 3) {
-          g.box(rx, 36, sideZ + 1, rx, 39, sideZ + 1, P_TIMBER_DK, 'wood_planks');
+        // Open center river-overlook balustrade with turned balusters
+        g.box(bx0, 57, sideZ + 1, bx1, 58, sideZ + 2, P_TIMBER_WARM, 'wood_planks');
+        for (let rx = bx0 + 2; rx <= bx1 - 2; rx += 4) {
+          g.box(rx, 58, sideZ + 1, rx + 1, 64, sideZ + 2, P_TIMBER_DK, 'wood_planks');
         }
-        g.box(bx0, 40, sideZ + 1, bx1, 40, sideZ + 1, P_TIMBER_WARM, 'wood_planks');
+        g.box(bx0, 65, sideZ + 1, bx1, 66, sideZ + 2, P_TIMBER_WARM, 'wood_planks');
       } else {
-        drawLine6Connected(g, bx0, 36, sideZ + 1, bx1, 50, sideZ + 1, P_TIMBER_WARM, 'wood_planks', 1);
-        drawLine6Connected(g, bx1, 36, sideZ + 1, bx0, 50, sideZ + 1, P_TIMBER_WARM, 'wood_planks', 1);
-        const midX = Math.floor((bx0 + bx1) / 2);
-        g.box(midX, 36, sideZ + 1, midX, 50, sideZ + 1, P_IRON_DK, 'forged_metal');
+        // Exposed Howe-truss diagonal timber X-bracing + iron tension rod
+        drawLine6Connected(g, bx0, 57, sideZ + 1, bx1, 80, sideZ + 1, P_TIMBER_WARM, 'wood_planks', 2);
+        drawLine6Connected(g, bx1, 57, sideZ + 1, bx0, 80, sideZ + 1, P_TIMBER_WARM, 'wood_planks', 2);
+        g.box(midX, 57, sideZ + 1, midX + 1, 80, sideZ + 2, P_IRON_DK, 'forged_metal');
       }
     }
   }
 
   // Interior traveler benches ("美人靠") along North & South central bays
-  for (const bz of [21, 55]) {
-    const seatZ0 = bz === 21 ? 21 : 55;
-    const seatZ1 = bz === 21 ? 24 : 58;
-    g.box(56, 30, seatZ0, 95, 30, seatZ1, P_OAK_BENCH, 'wood_planks');
-    for (const lx of [58, 69, 82, 93]) {
-      g.box(lx, 27, seatZ0, lx + 1, 29, seatZ1, P_TIMBER_DK, 'wood_planks');
+  for (const bz of [34, 88]) {
+    const seatZ0 = bz === 34 ? 34 : 88;
+    const seatZ1 = bz === 34 ? 39 : 93;
+    g.box(90, 48, seatZ0, 152, 49, seatZ1, P_OAK_BENCH, 'wood_planks');
+    for (const lx of [93, 110, 131, 148]) {
+      g.box(lx, 43, seatZ0, lx + 2, 47, seatZ1, P_TIMBER_DK, 'wood_planks');
     }
   }
 
-  // Overhead tie-beams & interior hanging lanterns
+  // Overhead tie-beams, interior knee-braces & hanging corridor lanterns
   for (const cx of bayCols) {
-    g.box(cx - 1, 51, 20, cx + 1, 53, 59, P_TIMBER_DK, 'wood_planks');
-    drawLine6Connected(g, cx, 44, 21, cx, 51, 27, P_TIMBER_WARM, 'wood_planks', 1);
-    drawLine6Connected(g, cx, 44, 58, cx, 51, 52, P_TIMBER_WARM, 'wood_planks', 1);
+    g.box(cx - 2, 82, 32, cx + 2, 85, 95, P_TIMBER_SHAD, 'wood_planks');
+    drawLine6Connected(g, cx, 70, 33, cx, 82, 43, P_TIMBER_WARM, 'wood_planks', 2);
+    drawLine6Connected(g, cx, 70, 93, cx, 82, 83, P_TIMBER_WARM, 'wood_planks', 2);
   }
-  for (const lx of [54, 97]) {
-    g.box(lx, 49, 39, lx + 1, 52, 40, P_IRON_DK, 'forged_metal');
-    g.box(lx - 1, 48, 38, lx + 2, 48, 41, P_BRASS, 'forged_metal');
-    g.box(lx, 46, 39, lx + 1, 47, 40, P_LANTERN_GLOW, 'emissive_glow');
-    g.box(lx - 1, 45, 38, lx + 2, 45, 41, P_BRASS, 'forged_metal');
+  for (const lx of [86, 155]) {
+    g.box(lx, 78, 63, lx + 1, 83, 64, P_IRON_DK, 'forged_metal');
+    g.box(lx - 2, 76, 61, lx + 3, 77, 66, P_BRASS, 'forged_metal');
+    g.box(lx - 1, 73, 62, lx + 2, 75, 65, P_LANTERN_GLOW, 'emissive_glow');
+    g.box(lx - 2, 71, 61, lx + 3, 72, 66, P_BRASS_BR, 'forged_metal');
   }
 
-  // 6. West & East Portal Gables (open walkable arched doorways z = 28..51, y = 27..50)
+  // ---------------------------------------------------------------------------
+  // 6. West & East Portal Gables (open walkable arched doorways z = 45..82, y = 43..80)
+  // ---------------------------------------------------------------------------
   for (const isWest of [true, false]) {
-    const px = isWest ? 22 : 129;
-    const px0 = px - 1;
-    const px1 = px + 1;
-    g.box(px0, 27, 21, px1, 52, 27, P_TIMBER_MID, 'wood_planks');
-    g.box(px0, 27, 52, px1, 52, 58, P_TIMBER_MID, 'wood_planks');
-    g.box(px0, 27, 26, px1, 51, 27, P_TIMBER_DK, 'wood_planks');
-    g.box(px0, 27, 52, px1, 51, 53, P_TIMBER_DK, 'wood_planks');
-    for (let z = 28; z <= 51; z += 1) {
-      const dz = Math.abs(z - 39.5) / 12.0;
-      const archY = Math.round(50 - dz * dz * 6);
-      g.box(px0, archY, z, px1, 53, z, P_TIMBER_DK, 'wood_planks');
-    }
-    const bx0 = isWest ? 19 : 130;
-    const bx1 = isWest ? 22 : 133;
-    g.box(bx0, 52, 39, bx1, 53, 40, P_TIMBER_DK, 'wood_planks');
-    const rx0 = isWest ? 19 : 131;
-    const rx1 = isWest ? 20 : 132;
-    g.box(rx0, 62, 38, rx1, 65, 41, P_TIMBER_DK, 'wood_planks');
-    g.box(rx0, 63, 39, rx1, 64, 40, P_RUNE_GLOW, 'emissive_rune');
+    const px = isWest ? 35 : 206;
+    const px0 = px - 2;
+    const px1 = px + 2;
+    g.box(px0, 43, 33, px1, 84, 44, P_TIMBER_WALL, 'wood_planks');
+    g.box(px0, 43, 83, px1, 84, 94, P_TIMBER_WALL, 'wood_planks');
+
+    const portalFrame = wallFrame(g, isWest ? 'left' : 'right', px);
+    steppedPier(portalFrame, { center: 42, base: 43, spring: 68, half: 2, stone: P_TIMBER_MID, trim: P_TIMBER_DK });
+    steppedPier(portalFrame, { center: 85, base: 43, spring: 68, half: 2, stone: P_TIMBER_MID, trim: P_TIMBER_DK });
+    archRing(portalFrame, {
+      center: 64,
+      spring: 66,
+      radius: 17,
+      thickness: 3,
+      depth: 3,
+      stone: P_TIMBER_WARM,
+      joint: P_TIMBER_DK,
+      key: P_BRASS,
+    });
+    // Guarantee unobstructed walkable through-portal opening
+    g.clearBox(px0 - 2, 43, 45, px1 + 2, 66, 82);
+    clearArchVoid(g, isWest ? 'left' : 'right', px, 64, 66, 17, -4, 3);
+
+    // Projecting lantern hanger beam at portal crown
+    const bx0 = isWest ? 30 : 207;
+    const bx1 = isWest ? 35 : 212;
+    g.box(bx0, 83, 62, bx1, 85, 65, P_TIMBER_DK, 'wood_planks');
+    // Glowing road-guild waymarker rune plaque in gable apex
+    const rx0 = isWest ? 31 : 209;
+    const rx1 = isWest ? 33 : 211;
+    g.box(rx0, 99, 61, rx1, 104, 66, P_TIMBER_DK, 'wood_planks');
+    g.box(rx0, 100, 62, rx1, 103, 65, P_RUNE_GLOW, 'emissive_rune');
   }
 
-  // 7. Steep Pitched Grey-Slate Roof (x = 18..133, z = 12..67, y = 53..76)
-  const roofHalfZ = 28;
+  // ---------------------------------------------------------------------------
+  // 7. Steep Pitched Corrugated Grey-Slate Roof (x = 29..212, z = 19..108, y = 85..122)
+  // ---------------------------------------------------------------------------
+  const roofHalfZ = 45;
   for (let dz = 0; dz <= roofHalfZ; dz += 1) {
-    const ry = 53 + Math.round(((roofHalfZ - dz) / roofHalfZ) * 22);
-    const zN = 39 - dz;
-    const zS = 40 + dz;
-    const tileCol = (dz % 2 === 0) ? P_ROOF_SLATE : P_ROOF_DARK;
-    g.box(18, ry, zN, 133, ry + 1, zN, tileCol, 'roof_tile');
-    g.box(18, ry, zS, 133, ry + 1, zS, tileCol, 'roof_tile');
-    g.box(18, ry, zN, 19, ry + 1, zN, P_TIMBER_DK, 'wood_planks');
-    g.box(18, ry, zS, 19, ry + 1, zS, P_TIMBER_DK, 'wood_planks');
-    g.box(132, ry, zN, 133, ry + 1, zN, P_TIMBER_DK, 'wood_planks');
-    g.box(132, ry, zS, 133, ry + 1, zS, P_TIMBER_DK, 'wood_planks');
-    if (dz < roofHalfZ - 4 && ry > 54) {
-      g.box(21, 54, zN, 22, ry - 1, zN, P_PLASTER, 'plaster_wall');
-      g.box(21, 54, zS, 22, ry - 1, zS, P_PLASTER, 'plaster_wall');
-      g.box(129, 54, zN, 130, ry - 1, zN, P_PLASTER, 'plaster_wall');
-      g.box(129, 54, zS, 130, ry - 1, zS, P_PLASTER, 'plaster_wall');
+    const ry = 85 + Math.round(((roofHalfZ - dz) / roofHalfZ) * 35);
+    const zN = 63 - dz;
+    const zS = 64 + dz;
+    // Corrugated slate tiles along North & South slopes
+    g.box(29, ry, zN, 212, ry + 1, zN, P_SLATE_ROOF, 'roof_tile');
+    g.box(29, ry, zS, 212, ry + 1, zS, P_SLATE_ROOF, 'roof_tile');
+    // Carved timber bargeboards on West & East gable verges
+    g.box(29, ry, zN, 31, ry + 1, zN, P_TIMBER_DK, 'wood_planks');
+    g.box(29, ry, zS, 31, ry + 1, zS, P_TIMBER_DK, 'wood_planks');
+    g.box(210, ry, zN, 212, ry + 1, zN, P_TIMBER_DK, 'wood_planks');
+    g.box(210, ry, zS, 212, ry + 1, zS, P_TIMBER_DK, 'wood_planks');
+    // Warm lime-plaster gable infill triangles with under-verge shadow band
+    if (dz < roofHalfZ - 6 && ry > 86) {
+      const plasterCol = (x, y, z) => (y >= ry - 3 ? P_PLASTER_SHAD(x, y, z) : P_PLASTER(x, y, z));
+      g.box(34, 86, zN, 36, ry - 1, zN, plasterCol, 'plaster_wall');
+      g.box(34, 86, zS, 36, ry - 1, zS, plasterCol, 'plaster_wall');
+      g.box(205, 86, zN, 207, ry - 1, zN, plasterCol, 'plaster_wall');
+      g.box(205, 86, zS, 207, ry - 1, zS, plasterCol, 'plaster_wall');
     }
   }
-  g.box(17, 75, 39, 134, 76, 40, P_ROOF_RIDGE, 'stone_masonry');
-  g.box(17, 77, 39, 19, 78, 40, P_BRASS, 'forged_metal');
-  g.box(132, 77, 39, 134, 78, 40, P_BRASS, 'forged_metal');
+  // Exposed overhanging cedar rafter tails under North & South eaves (`endgrain` tips)
+  for (let rx = 34; rx <= 207; rx += 6) {
+    g.box(rx, 83, 19, rx + 1, 84, 28, P_TIMBER_SHAD, 'wood_planks');
+    g.box(rx, 83, 19, rx + 1, 84, 19, P_TIMBER_END, 'wood_planks');
+    g.box(rx, 83, 99, rx + 1, 84, 108, P_TIMBER_SHAD, 'wood_planks');
+    g.box(rx, 83, 108, rx + 1, 84, 108, P_TIMBER_END, 'wood_planks');
+  }
+  // Dressed ridge cap & brass gable finials
+  g.box(27, 120, 62, 214, 122, 65, P_ROOF_RIDGE, 'stone_masonry');
+  g.box(27, 123, 62, 30, 125, 65, P_BRASS, 'forged_metal');
+  g.box(211, 123, 62, 214, 125, 65, P_BRASS, 'forged_metal');
 
-  // 8. Central Louvered Ridge Cupola Lantern (x = 68..83, z = 32..47, y = 70..87)
-  g.box(68, 70, 32, 83, 76, 47, P_TIMBER_MID, 'wood_planks');
-  for (const cx of [68, 82]) {
-    for (const cz of [32, 46]) {
-      g.box(cx, 77, cz, cx + 1, 82, cz + 1, P_TIMBER_DK, 'wood_planks');
+  // ---------------------------------------------------------------------------
+  // 8. Central Louvered Ridge Cupola Lantern (x = 109..133, z = 51..76, y = 112..140)
+  // ---------------------------------------------------------------------------
+  g.box(109, 112, 51, 133, 122, 76, P_TIMBER_WALL, 'wood_planks');
+  g.box(108, 122, 50, 134, 123, 77, P_TIMBER_WARM, 'wood_planks');
+  for (const cx of [109, 131]) {
+    for (const cz of [51, 74]) {
+      g.box(cx, 124, cz, cx + 2, 132, cz + 2, P_TIMBER_DK, 'wood_planks');
     }
   }
-  // Cupola central glowing lantern core (2x3x2 >= 2x2x2)
-  g.box(74, 77, 38, 77, 77, 41, P_BRASS, 'forged_metal');
-  g.box(75, 78, 39, 76, 80, 40, P_LANTERN_GLOW, 'emissive_glow');
-  g.box(74, 81, 38, 77, 81, 41, P_BRASS, 'forged_metal');
-  // Cupola miniature hipped slate roof
-  for (let layer = 0; layer <= 4; layer += 1) {
-    const x0 = 66 + layer * 2;
-    const x1 = 85 - layer * 2;
-    const z0 = 30 + layer * 2;
-    const z1 = 49 - layer * 2;
+  // Cupola central glowing lantern core
+  g.box(118, 124, 60, 124, 124, 66, P_BRASS, 'forged_metal');
+  g.box(119, 125, 61, 123, 129, 65, P_LANTERN_GLOW, 'emissive_glow');
+  g.box(118, 130, 60, 124, 131, 66, P_BRASS_BR, 'forged_metal');
+  // Cupola miniature hipped slate roof (y = 132..138)
+  for (let layer = 0; layer <= 6; layer += 1) {
+    const x0 = 106 + layer * 2;
+    const x1 = 136 - layer * 2;
+    const z0 = 48 + layer * 2;
+    const z1 = 79 - layer * 2;
     if (x0 <= x1 && z0 <= z1) {
-      g.box(x0, 82 + layer, z0, x1, 82 + layer, z1, layer % 2 === 0 ? P_ROOF_SLATE : P_ROOF_DARK, 'roof_tile');
+      g.box(x0, 132 + layer, z0, x1, 132 + layer, z1, P_SLATE_ROOF, 'roof_tile');
     }
   }
-  g.box(75, 86, 39, 76, 87, 40, P_BRASS, 'forged_metal');
+  // Brass cupola finial top at y = 140 (height = 141 * 0.0625 = 8.8125m)
+  g.box(120, 138, 62, 122, 140, 64, P_BRASS, 'forged_metal');
 }
 
 // ---- Main build / buildVisual entrypoints ----
@@ -688,7 +873,7 @@ export function build(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VS });
   sculptTwinPierCoveredBridge(g);
 
-  // Mandatory P4S2 geometry inspection hook before finish/meshWithBakedAO
+  // Mandatory geometry inspection hook before finish/meshWithBakedAO
   effectiveCtx?.inspectGrid?.(g, 'root');
 
   const handle = finish(effectiveId, g, { ...effectiveCtx, lodLevel, inspectGrid: undefined }, {

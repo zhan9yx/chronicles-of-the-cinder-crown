@@ -3,22 +3,21 @@
  * Phase 3 (Wave P3B30 Seat 4) Standalone Territory Production Module:
  * `c7_town_granary_t1` - 城镇一级木粮仓
  * (Timber Frame Small Granary Tier 1).
+ * Variant B High-Resolution In-Place Craft Upgrade (VS = 0.0625m, S = 1.6)
  *
  * Phase 3 P3B30 Engineering & Timber Granary Guarantees:
- *  1. Resolves `levels_disconnected`: connects all 3 walkable levels — Ground Unloading Yard
- *     (`0.0m`), Elevated Damp-Proof 1F Grain Storage Hall (`0.60m`), and 2F Ventilated Grain
- *     Drying Loft (`3.80m`) — via a gentle wide South timber unloading ramp (`2.50m` wide,
- *     5 steps of `0.10m` rise x `0.30m` tread), a matching North rear loading ramp, and a
- *     continuous 16-step solid oak interior staircase along the West wall (`1.20m` wide, rise
- *     `0.20m`, tread `0.30m`, unobstructed headroom `>= 2.80m`, slab-seated 2F balustrades,
- *     `detached_cells = 0`), plus wide clear portals carved via `g.clearBox` (South Main
- *     Granary Portal `2.30m x 2.60m`, North Rear Loading Door `1.70m x 2.40m`, zero glass in
- *     passages).
+ *  1. Connects all 3 walkable levels: Ground Unloading Yard (`0.0m`), Elevated Damp-Proof 1F
+ *     Grain Storage Hall (`0.625m`), and 2F Ventilated Grain Drying Loft (`3.8125m`) via a
+ *     gentle wide South timber unloading ramp, matching North rear loading ramp, and a
+ *     continuous 25-step solid oak interior staircase along the West wall (`1.1875m` wide,
+ *     unobstructed headroom `>= 2.80m`, slab-seated 2F balustrades, `detached_cells = 0`),
+ *     plus wide clear portals carved via `g.clearBox` (zero glass in passages).
  *  2. Heritage Timber Granary Silhouette: flush-grounded fieldstone base with mushroom-capped
  *     anti-rodent staddle-stone piers (`bufMinY === 0`, `groundOffsetY === 0`), seasoned plank
- *     granary walls framed in heavy dark-oak posts, knee-braced South unloading rain canopy,
- *     steep golden-ochre thatched gable roof with projecting upper grain-hoist beam and ridge
- *     timber, slatted ventilation louvers, and stacked burlap grain sacks & timber grain bins.
+ *     granary walls framed in heavy dark-oak stepped pilasters and radial timber arch rings,
+ *     knee-braced South unloading rain canopy, steep golden-ochre thatched gable roof with
+ *     projecting upper grain-hoist beam and ridge timber, slatted ventilation louvers, and
+ *     stacked burlap grain sacks & timber grain bins.
  *  3. Nocturnal Barn Lantern & Warm Louver Glow: warm golden unloading-canopy & interior barn
  *     lanterns (`0xffdf8c`, all `emissive_lamp`), 12 warm-tinted clerestory & louver `glassPanes`,
  *     6 top-pinned burlap & harvest-green granary banners (`clothParts`, `pin: 'top'`), matched
@@ -29,31 +28,33 @@
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_granary_t1';
 
-const VS = 0.10; // 100mm staddle-stone, seasoned oak plank & golden-thatch grain
-const GRID_W = 124; // 12.40m width
-const GRID_H = 104; // 10.40m height
-const GRID_D = 112; // 11.20m depth (main granary z=18..84 + South ramp & unloading canopy z=84..100)
+const VS = 0.0625; // 62.5mm staddle-stone, seasoned oak plank & golden-thatch grain
+const GRID_W = 198; // 12.375m width
+const GRID_H = 166; // 10.375m height
+const GRID_D = 180; // 11.25m depth (main granary z=29..134 + South ramp & canopy z=134..164)
 
 const GRADE = 0; // Flush ground seating at Y = 0 (bufMinY === 0, groundOffsetY === 0)
-const FLOOR1 = 6; // Elevated damp-proof staddle-stone 1F granary floor = 0.60m
-const FLOOR2 = 38; // 2F Ventilated Grain Drying Loft slab top = 3.80m (1F clear = 3.10m)
-const PLATE = 68; // Steep golden-thatch gable roof eave plate = 6.80m (2F clear = 2.90m)
+const FLOOR1 = 10; // Elevated damp-proof staddle-stone 1F granary floor = 0.625m
+const FLOOR2 = 61; // 2F Ventilated Grain Drying Loft slab top = 3.8125m (1F clear = 3.0625m)
+const PLATE = 109; // Steep golden-thatch gable roof eave plate = 6.8125m (2F clear = 2.9375m)
 
 // Main 2-story timber granary footprint
-const A = 20; // West wall (interior West oak staircase runs x = 24..35)
-const B = 104; // East wall
-const C = 18; // North rear wall (rear grain loading door & ramp)
-const D = 84; // South front wall (unloading canopy & timber ramp extend z = 84..99)
-const CANOPY_Z = 96;
-const MID_X = Math.floor((A + B) / 2); // 62
+const A = 32; // West wall (interior West oak staircase runs x = 38..56)
+const B = 166; // East wall
+const C = 29; // North rear wall (rear grain loading door & ramp)
+const D = 134; // South front wall (unloading canopy & timber ramp extend z = 134..158)
+const WALL_T = 4;
+const CANOPY_Z = 154;
+const MID_X = Math.floor((A + B) / 2); // 99
 
-// Primary South Main Granary Portal (2.30m wide x 2.60m tall clear opening)
-const DOOR_HALF_W = 11;
-const DOOR_W = DOOR_HALF_W * 2 + 1; // 23 cells = 2.30m
-const DOOR_H = 26; // 26 cells = 2.60m
+// Primary South Main Granary Portal (2.3125m wide x 2.625m tall clear opening)
+const DOOR_HALF_W = 18;
+const DOOR_W = DOOR_HALF_W * 2 + 1; // 37 cells = 2.3125m
+const DOOR_H = 42; // 42 cells = 2.625m
 
 function toLocalX(gx) {
   return +((gx - GRID_W * 0.5) * VS).toFixed(4);
@@ -108,7 +109,7 @@ export const spec = Object.freeze({
   buildingRole: 'territory_granary_t1',
   massingTopology: 'elevated_staddle_stone_timber_granary',
   roofStyle: 'steep_golden_thatch_gable_with_hoist',
-  lore: '防潮蘑菇石墩抬升的城镇一级木构粮仓：厚实橡木板壁与深色斜撑框架相扣，南设宽阔木质卸粮斜坡与遮雨檐棚，麦金厚草双坡顶探出上层吊粮滑轮梁，室内十六级橡木梯直通二层百叶通风干粮阁楼。',
+  lore: '防潮蘑菇石墩抬升的城镇一级木构粮仓：厚实橡木板壁与深色斜撑框架相扣，南设宽阔木质卸粮斜坡与遮雨檐棚，麦金厚草双坡顶探出上层吊粮滑轮梁，室内橡木梯直通二层百叶通风干粮阁楼。',
   stories: 2,
   voxelSize: VS,
   voxelSizeMeters: VS,
@@ -145,11 +146,11 @@ export const interiorMeta = Object.freeze({
       toStory: 1,
       fromY: 0,
       toY: toLocalY(FLOOR1),
-      xRangeM: Object.freeze([toLocalX(50), toLocalX(74)]),
-      zRangeM: Object.freeze([toLocalZ(85), toLocalZ(99)]),
-      stepCount: 5,
-      riseMeters: 0.1,
-      treadMeters: 0.3,
+      xRangeM: Object.freeze([toLocalX(80), toLocalX(118)]),
+      zRangeM: Object.freeze([toLocalZ(135), toLocalZ(158)]),
+      stepCount: 8,
+      riseMeters: 0.0625,
+      treadMeters: 0.1875,
     }),
     Object.freeze({
       id: 'west_granary_oak_stair',
@@ -157,11 +158,11 @@ export const interiorMeta = Object.freeze({
       toStory: 2,
       fromY: toLocalY(FLOOR1 + 1),
       toY: toLocalY(FLOOR2),
-      xRangeM: Object.freeze([toLocalX(24), toLocalX(35)]),
-      zRangeM: Object.freeze([toLocalZ(27), toLocalZ(74)]),
-      stepCount: 16,
-      riseMeters: 0.2,
-      treadMeters: 0.3,
+      xRangeM: Object.freeze([toLocalX(38), toLocalX(56)]),
+      zRangeM: Object.freeze([toLocalZ(45), toLocalZ(119)]),
+      stepCount: 25,
+      riseMeters: 0.125,
+      treadMeters: 0.1875,
     }),
   ]),
   rooms: Object.freeze([
@@ -171,10 +172,10 @@ export const interiorMeta = Object.freeze({
       story: 1,
       floorY: toLocalY(FLOOR1),
       bounds: Object.freeze({
-        minX: toLocalX(A + 3),
-        maxX: toLocalX(B - 3),
-        minZ: toLocalZ(C + 3),
-        maxZ: toLocalZ(D - 3),
+        minX: toLocalX(A + WALL_T),
+        maxX: toLocalX(B - WALL_T),
+        minZ: toLocalZ(C + WALL_T),
+        maxZ: toLocalZ(D - WALL_T),
       }),
     }),
     Object.freeze({
@@ -183,10 +184,10 @@ export const interiorMeta = Object.freeze({
       story: 2,
       floorY: toLocalY(FLOOR2),
       bounds: Object.freeze({
-        minX: toLocalX(A + 3),
-        maxX: toLocalX(B - 3),
-        minZ: toLocalZ(C + 3),
-        maxZ: toLocalZ(D - 3),
+        minX: toLocalX(A + WALL_T),
+        maxX: toLocalX(B - WALL_T),
+        minZ: toLocalZ(C + WALL_T),
+        maxZ: toLocalZ(D - WALL_T),
       }),
     }),
   ]),
@@ -197,49 +198,49 @@ const INTERACTION_SOCKETS = Object.freeze([
     id: 'door_south_granary_ramp',
     kind: 'door',
     label: '粮仓卸粮主门',
-    approachLocal: makePose(MID_X, GRADE + 2, 102, Math.PI),
+    approachLocal: makePose(MID_X, GRADE + 3, 163, Math.PI),
     contactLocal: makePose(MID_X, FLOOR1 + 1, D, Math.PI),
-    exitLocal: makePose(MID_X, FLOOR1 + 1, D - 7, Math.PI),
+    exitLocal: makePose(MID_X, FLOOR1 + 1, D - 11, Math.PI),
   }),
   Object.freeze({
     id: 'storage_grain_bins_1f',
     kind: 'storage',
     label: '一层橡木大粮仓格',
-    approachLocal: makePose(78, FLOOR1 + 1, 46, Math.PI * 0.5),
-    contactLocal: makePose(88, FLOOR1 + 9, 46, Math.PI * 0.5),
-    exitLocal: makePose(76, FLOOR1 + 1, 46, -Math.PI * 0.5),
+    approachLocal: makePose(125, FLOOR1 + 1, 74, Math.PI * 0.5),
+    contactLocal: makePose(141, FLOOR1 + 14, 74, Math.PI * 0.5),
+    exitLocal: makePose(122, FLOOR1 + 1, 74, -Math.PI * 0.5),
   }),
   Object.freeze({
     id: 'storage_drying_loft_2f',
     kind: 'storage',
     label: '二层干粮谷袋栈架',
-    approachLocal: makePose(74, FLOOR2, 52, Math.PI * 0.5),
-    contactLocal: makePose(86, FLOOR2 + 8, 52, Math.PI * 0.5),
-    exitLocal: makePose(72, FLOOR2, 52, -Math.PI * 0.5),
+    approachLocal: makePose(118, FLOOR2, 83, Math.PI * 0.5),
+    contactLocal: makePose(138, FLOOR2 + 13, 83, Math.PI * 0.5),
+    exitLocal: makePose(115, FLOOR2, 83, -Math.PI * 0.5),
   }),
   Object.freeze({
     id: 'station_grain_sorting',
     kind: 'station',
     label: '一层谷物过筛分拣案',
-    approachLocal: makePose(58, FLOOR1 + 1, 56, Math.PI),
-    contactLocal: makePose(58, FLOOR1 + 9, 48, Math.PI),
-    exitLocal: makePose(58, FLOOR1 + 1, 58, 0),
+    approachLocal: makePose(93, FLOOR1 + 1, 90, Math.PI),
+    contactLocal: makePose(93, FLOOR1 + 14, 77, Math.PI),
+    exitLocal: makePose(93, FLOOR1 + 1, 93, 0),
   }),
   Object.freeze({
     id: 'text_harvest_tally',
     kind: 'text',
     label: '仓管收粮登记过磅台',
-    approachLocal: makePose(76, FLOOR1 + 1, 72, Math.PI * 0.5),
-    contactLocal: makePose(86, FLOOR1 + 9, 72, Math.PI * 0.5),
-    exitLocal: makePose(74, FLOOR1 + 1, 72, -Math.PI * 0.5),
+    approachLocal: makePose(122, FLOOR1 + 1, 115, Math.PI * 0.5),
+    contactLocal: makePose(138, FLOOR1 + 14, 115, Math.PI * 0.5),
+    exitLocal: makePose(118, FLOOR1 + 1, 115, -Math.PI * 0.5),
   }),
   Object.freeze({
     id: 'light_canopy_lantern',
     kind: 'light',
     label: '卸粮檐棚守夜提灯',
-    approachLocal: makePose(48, GRADE + 2, CANOPY_Z + 2, Math.PI),
-    contactLocal: makePose(48, FLOOR1 + 16, CANOPY_Z - 2, Math.PI),
-    exitLocal: makePose(48, GRADE + 2, CANOPY_Z + 4, 0),
+    approachLocal: makePose(77, GRADE + 3, CANOPY_Z + 3, Math.PI),
+    contactLocal: makePose(77, FLOOR1 + 26, CANOPY_Z - 3, Math.PI),
+    exitLocal: makePose(77, GRADE + 3, CANOPY_Z + 6, 0),
   }),
 ]);
 
@@ -279,7 +280,7 @@ export const atomicSpec = Object.freeze({
       socket: 'storage_grain_bins_1f',
       slots: 12,
       accepts: Object.freeze(['grain', 'produce', 'sack']),
-      at: Object.freeze([toLocalX(88), toLocalY(FLOOR1 + 9), toLocalZ(46)]),
+      at: Object.freeze([toLocalX(141), toLocalY(FLOOR1 + 14), toLocalZ(74)]),
     }),
     Object.freeze({
       id: 'storage_drying_loft_2f',
@@ -287,26 +288,26 @@ export const atomicSpec = Object.freeze({
       socket: 'storage_drying_loft_2f',
       slots: 12,
       accepts: Object.freeze(['grain', 'herb', 'sack']),
-      at: Object.freeze([toLocalX(86), toLocalY(FLOOR2 + 8), toLocalZ(52)]),
+      at: Object.freeze([toLocalX(138), toLocalY(FLOOR2 + 13), toLocalZ(83)]),
     }),
     Object.freeze({
       id: 'station_grain_sorting',
       kind: 'station',
       domain: 'milling',
       socket: 'station_grain_sorting',
-      at: Object.freeze([toLocalX(58), toLocalY(FLOOR1 + 9), toLocalZ(48)]),
+      at: Object.freeze([toLocalX(93), toLocalY(FLOOR1 + 14), toLocalZ(77)]),
     }),
     Object.freeze({
       id: 'text_harvest_tally',
       kind: 'text',
       socket: 'text_harvest_tally',
-      at: Object.freeze([toLocalX(86), toLocalY(FLOOR1 + 9), toLocalZ(72)]),
+      at: Object.freeze([toLocalX(138), toLocalY(FLOOR1 + 14), toLocalZ(115)]),
     }),
     Object.freeze({
       id: 'light_canopy_lantern',
       kind: 'light',
       socket: 'light_canopy_lantern',
-      at: Object.freeze([toLocalX(48), toLocalY(FLOOR1 + 16), toLocalZ(CANOPY_Z - 2)]),
+      at: Object.freeze([toLocalX(77), toLocalY(FLOOR1 + 26), toLocalZ(CANOPY_Z - 3)]),
     }),
   ]),
 });
@@ -331,39 +332,38 @@ const PAL = Object.freeze({
   lanternWarm: 0xffdf8c,
 });
 
-function buildGranaryLouverWindow(g, paneRecords, opts, isLod1) {
+function buildGranaryLouverWindow(g, paneRecords, opts, surfaces, isLod1) {
   const { face, plane, centerU, y0, halfW, height, tint } = opts;
   const isSide = face === 'west' || face === 'east';
   const outDir = face === 'west' || face === 'north' ? -1 : 1;
-  const oakDark = paint('timber', PAL.oakDark);
-  const oakBeam = paint('timber', PAL.oakBeam);
+  const { oakDark, oakBeam } = surfaces;
 
   if (isSide) {
-    g.clearBox(plane - 2, y0, centerU - halfW, plane + 2, y0 + height, centerU + halfW);
+    g.clearBox(plane - 3, y0, centerU - halfW, plane + 3, y0 + height, centerU + halfW);
+    g.box(plane - 2, y0 - 2, centerU - halfW - 2, plane + 2, y0 - 1, centerU + halfW + 2, oakDark);
+    g.box(plane - 2, y0 + height + 1, centerU - halfW - 2, plane + 2, y0 + height + 2, centerU + halfW + 2, oakDark);
+    g.box(plane, y0, centerU, plane, y0 + height, centerU, oakBeam);
     if (!isLod1) {
-      g.box(plane - 2, y0 - 1, centerU - halfW - 1, plane + 2, y0 - 1, centerU + halfW + 1, oakDark);
-      g.box(plane - 2, y0 + height + 1, centerU - halfW - 1, plane + 2, y0 + height + 1, centerU + halfW + 1, oakDark);
-      g.box(plane, y0, centerU, plane, y0 + height, centerU, oakBeam);
-      for (let ly = y0 + 3; ly < y0 + height; ly += 4) {
+      for (let ly = y0 + 4; ly < y0 + height; ly += 5) {
         g.box(plane, ly, centerU - halfW, plane, ly, centerU + halfW, oakBeam);
       }
     }
   } else {
-    g.clearBox(centerU - halfW, y0, plane - 2, centerU + halfW, y0 + height, plane + 2);
+    g.clearBox(centerU - halfW, y0, plane - 3, centerU + halfW, y0 + height, plane + 3);
+    g.box(centerU - halfW - 2, y0 - 2, plane - 2, centerU + halfW + 2, y0 - 1, plane + 2, oakDark);
+    g.box(centerU - halfW - 2, y0 + height + 1, plane - 2, centerU + halfW + 2, y0 + height + 2, plane + 2, oakDark);
+    g.box(centerU, y0, plane, centerU, y0 + height, plane, oakBeam);
     if (!isLod1) {
-      g.box(centerU - halfW - 1, y0 - 1, plane - 2, centerU + halfW + 1, y0 - 1, plane + 2, oakDark);
-      g.box(centerU - halfW - 1, y0 + height + 1, plane - 2, centerU + halfW + 1, y0 + height + 1, plane + 2, oakDark);
-      g.box(centerU, y0, plane, centerU, y0 + height, plane, oakBeam);
-      for (let ly = y0 + 3; ly < y0 + height; ly += 4) {
+      for (let ly = y0 + 4; ly < y0 + height; ly += 5) {
         g.box(centerU - halfW, ly, plane, centerU + halfW, ly, plane, oakBeam);
       }
     }
   }
 
   paneRecords.push({
-    x: isSide ? plane + outDir * 0.2 : centerU,
+    x: isSide ? plane + outDir * 0.3 : centerU,
     y: y0 + height * 0.5,
-    z: isSide ? centerU : plane + outDir * 0.2,
+    z: isSide ? centerU : plane + outDir * 0.3,
     w: +((halfW * 2) * VS).toFixed(4),
     h: +(height * VS).toFixed(4),
     rotation: [0, isSide ? Math.PI * 0.5 : 0, 0],
@@ -372,253 +372,357 @@ function buildGranaryLouverWindow(g, paneRecords, opts, isLod1) {
 }
 
 export function build(id = entryId, ctx = {}) {
+  const resolvedId = typeof id === 'string' ? id : entryId;
+  const resolvedCtx = id && typeof id === 'object' ? id : ctx;
   const effectiveCtx = {
-    ...ctx,
-    lodLevel: ctx.lodLevel ?? ctx.lod ?? 0,
+    ...resolvedCtx,
+    lodLevel: resolvedCtx.lodLevel ?? resolvedCtx.lod ?? 0,
   };
   const isLod1 = effectiveCtx.lodLevel >= 1;
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
   const paneRecords = [];
   const clothRecords = [];
 
-  const stoneDark = paint('ashlar', PAL.stoneDark);
-  const stoneMid = paint('ashlar', PAL.stoneMid);
-  const stoneCap = paint('ashlar', PAL.stoneCap);
-  const plankWall = paint('timber', PAL.plankWall);
-  const plankUpper = paint('timber', PAL.plankUpper);
-  const oakDark = paint('timber', PAL.oakDark);
-  const oakBeam = paint('timber', PAL.oakBeam);
-  const oakFloor = paint('timber', PAL.oakFloor);
-  const burlapMat = paint('thatch', PAL.burlapSack);
-  const wheatMat = paint('thatch', PAL.wheatGold);
-  const ironDark = paint('metal', PAL.ironDark);
+  const surfaces = isLod1
+    ? {
+        stoneDark: PAL.stoneDark,
+        stoneMid: PAL.stoneMid,
+        stoneCap: PAL.stoneCap,
+        plankWall: PAL.plankWall,
+        plankUpper: PAL.plankUpper,
+        oakDark: PAL.oakDark,
+        oakBeam: PAL.oakBeam,
+        oakFloor: PAL.oakFloor,
+        thatchRoof: PAL.thatchRoof,
+        thatchDark: PAL.thatchDark,
+        ridgeTimber: PAL.ridgeTimber,
+        burlapMat: PAL.burlapSack,
+        wheatMat: PAL.wheatGold,
+        ironDark: PAL.ironDark,
+      }
+    : {
+        stoneDark: paint('ashlar', PAL.stoneDark),
+        stoneMid: paint('ashlar', PAL.stoneMid),
+        stoneCap: paint('ashlar', PAL.stoneCap),
+        plankWall: paint('timber', PAL.plankWall),
+        plankUpper: paint('timber', PAL.plankUpper),
+        oakDark: paint('timber', PAL.oakDark),
+        oakBeam: paint('timber', PAL.oakBeam),
+        oakFloor: paint('timber', PAL.oakFloor),
+        thatchRoof: paint('thatch', PAL.thatchRoof),
+        thatchDark: paint('thatch', PAL.thatchDark),
+        ridgeTimber: paint('timber', PAL.ridgeTimber),
+        burlapMat: paint('thatch', PAL.burlapSack),
+        wheatMat: paint('thatch', PAL.wheatGold),
+        ironDark: paint('metal', PAL.ironDark),
+      };
 
-  // 1. Flush Ground Fieldstone Yard Pad & Elevated Mushroom-Capped Staddle-Stone Piers (Y = 0..5)
-  g.box(A - 4, GRADE, C - 12, B + 4, GRADE + 1, CANOPY_Z + 6, stoneDark);
-  // 4x4 grid of damp-proof staddle-stone piers supporting the elevated 1F granary floor (y = 2..5)
-  for (const sx of [A + 2, 46, 78, B - 2]) {
-    for (const sz of [C + 2, 40, 62, D - 2]) {
-      g.box(sx - 2, GRADE + 2, sz - 2, sx + 2, FLOOR1 - 2, sz + 2, stoneMid);
-      g.box(sx - 3, FLOOR1 - 1, sz - 3, sx + 3, FLOOR1 - 1, sz + 3, stoneCap);
+  const {
+    stoneDark,
+    stoneMid,
+    stoneCap,
+    plankWall,
+    plankUpper,
+    oakDark,
+    oakBeam,
+    oakFloor,
+    thatchRoof,
+    thatchDark,
+    ridgeTimber,
+    burlapMat,
+    wheatMat,
+    ironDark,
+  } = surfaces;
+
+  // 1. Flush Ground Fieldstone Yard Pad & Elevated Mushroom-Capped Staddle-Stone Piers (Y = 0..9)
+  g.box(A - 6, GRADE, C - 19, B + 6, GRADE + 2, CANOPY_Z + 10, stoneDark);
+  // 4x4 grid of damp-proof staddle-stone piers supporting the elevated 1F granary floor (y = 3..9)
+  for (const sx of [A + 3, 74, 124, B - 3]) {
+    for (const sz of [C + 3, 64, 99, D - 3]) {
+      g.box(sx - 3, GRADE + 3, sz - 3, sx + 3, FLOOR1 - 3, sz + 3, stoneMid);
+      g.box(sx - 5, FLOOR1 - 2, sz - 5, sx + 5, FLOOR1 - 2, sz + 5, stoneCap);
     }
   }
-  // Elevated 1F heavy oak sill beams & plank deck (y = FLOOR1-1 .. FLOOR1 -> 0.60m)
+  // Elevated 1F heavy oak sill beams & plank deck (y = FLOOR1-1 .. FLOOR1 -> 0.625m)
   g.box(A, FLOOR1 - 1, C, B, FLOOR1, D, oakFloor);
-  g.box(A - 1, FLOOR1 - 1, C - 1, B + 1, FLOOR1, C, oakDark);
-  g.box(A - 1, FLOOR1 - 1, D, B + 1, FLOOR1, D + 1, oakDark);
-  g.box(A - 1, FLOOR1 - 1, C - 1, A, FLOOR1, D + 1, oakDark);
-  g.box(B, FLOOR1 - 1, C - 1, B + 1, FLOOR1, D + 1, oakDark);
+  g.box(A - 2, FLOOR1 - 1, C - 2, B + 2, FLOOR1, C, oakDark);
+  g.box(A - 2, FLOOR1 - 1, D, B + 2, FLOOR1, D + 2, oakDark);
+  g.box(A - 2, FLOOR1 - 1, C - 2, A, FLOOR1, D + 2, oakDark);
+  g.box(B, FLOOR1 - 1, C - 2, B + 2, FLOOR1, D + 2, oakDark);
 
-  // 2. South Wide Timber Unloading Ramp (0.0m -> 0.60m) & Matching North Rear Loading Ramp
-  // South ramp: x = 50..74 (2.50m wide), 5 steps of 0.10m rise x 0.30m tread (z = 99 -> 85)
-  for (let s = 0; s < 5; s++) {
-    const stepTop = GRADE + 2 + s; // 2..6
-    const zBack = 99 - s * 3;
+  // 2. South Wide Timber Unloading Ramp (0.0m -> 0.625m) & Matching North Rear Loading Ramp
+  // South ramp: x = 80..118 (2.4375m wide), 8 steps climbing Northward (z = 158 -> 135)
+  for (let s = 0; s < 8; s++) {
+    const stepTop = GRADE + 3 + s; // 3..10
+    const zBack = 158 - s * 3;
     const zFront = zBack - 2;
-    g.box(50, GRADE + 2, zFront, 74, stepTop, zBack, oakFloor);
+    g.box(80, GRADE + 3, zFront, 118, stepTop, zBack, oakFloor);
     if (!isLod1) {
-      g.box(49, GRADE + 2, zFront, 49, stepTop + 1, zBack, oakDark);
-      g.box(75, GRADE + 2, zFront, 75, stepTop + 1, zBack, oakDark);
+      g.box(78, GRADE + 3, zFront, 79, stepTop + 1, zBack, oakDark);
+      g.box(119, GRADE + 3, zFront, 120, stepTop + 1, zBack, oakDark);
     }
   }
-  // North rear loading ramp: x = 54..70 (1.70m wide), 5 steps climbing Southward (z = 3 -> 17)
-  for (let s = 0; s < 5; s++) {
-    const stepTop = GRADE + 2 + s;
-    const zFront = 3 + s * 3;
+  // North rear loading ramp: x = 86..112 (1.6875m wide), 8 steps climbing Southward (z = 5 -> 28)
+  for (let s = 0; s < 8; s++) {
+    const stepTop = GRADE + 3 + s;
+    const zFront = 5 + s * 3;
     const zBack = zFront + 2;
-    g.box(54, GRADE + 2, zFront, 70, stepTop, zBack, oakFloor);
+    g.box(86, GRADE + 3, zFront, 112, stepTop, zBack, oakFloor);
   }
 
-  // 3. Two-Story Seasoned Timber-Plank Granary Shell (1F y=7..37, 2F y=38..68)
-  g.box(A, FLOOR1 + 1, C, B, FLOOR2 - 1, C + 2, plankWall);
-  g.box(A, FLOOR1 + 1, D - 2, B, FLOOR2 - 1, D, plankWall);
-  g.box(A, FLOOR1 + 1, C, A + 2, FLOOR2 - 1, D, plankWall);
-  g.box(B - 2, FLOOR1 + 1, C, B, FLOOR2 - 1, D, plankWall);
+  // 3. Two-Story Seasoned Timber-Plank Granary Shell (1F y=11..60, 2F y=62..109)
+  g.box(A, FLOOR1 + 1, C, B, FLOOR2 - 1, C + WALL_T - 1, plankWall);
+  g.box(A, FLOOR1 + 1, D - WALL_T + 1, B, FLOOR2 - 1, D, plankWall);
+  g.box(A, FLOOR1 + 1, C, A + WALL_T - 1, FLOOR2 - 1, D, plankWall);
+  g.box(B - WALL_T + 1, FLOOR1 + 1, C, B, FLOOR2 - 1, D, plankWall);
 
   // Story 2 solid oak floor slab (built BEFORE stairwell cutout)
-  g.box(A + 1, FLOOR2 - 1, C + 1, B - 1, FLOOR2, D - 1, oakFloor);
+  g.box(A + 2, FLOOR2 - 2, C + 2, B - 2, FLOOR2, D - 2, oakFloor);
 
   // Story 2 seasoned plank walls (y = FLOOR2+1 .. PLATE)
-  g.box(A, FLOOR2 + 1, C, B, PLATE, C + 2, plankUpper);
-  g.box(A, FLOOR2 + 1, D - 2, B, PLATE, D, plankUpper);
-  g.box(A, FLOOR2 + 1, C, A + 2, PLATE, D, plankUpper);
-  g.box(B - 2, FLOOR2 + 1, C, B, PLATE, D, plankUpper);
+  g.box(A, FLOOR2 + 1, C, B, PLATE, C + WALL_T - 1, plankUpper);
+  g.box(A, FLOOR2 + 1, D - WALL_T + 1, B, PLATE, D, plankUpper);
+  g.box(A, FLOOR2 + 1, C, A + WALL_T - 1, PLATE, D, plankUpper);
+  g.box(B - WALL_T + 1, FLOOR2 + 1, C, B, PLATE, D, plankUpper);
 
   // Heavy dark-oak timber framing belt beams, corner posts & vertical ribs
-  g.box(A - 1, FLOOR2 - 1, C - 1, B + 1, FLOOR2 + 1, C, oakDark);
-  g.box(A - 1, FLOOR2 - 1, D, B + 1, FLOOR2 + 1, D + 1, oakDark);
-  g.box(A - 1, FLOOR2 - 1, C - 1, A, FLOOR2 + 1, D + 1, oakDark);
-  g.box(B, FLOOR2 - 1, C - 1, B + 1, FLOOR2 + 1, D + 1, oakDark);
+  g.box(A - 2, FLOOR2 - 2, C - 2, B + 2, FLOOR2 + 1, C, oakDark);
+  g.box(A - 2, FLOOR2 - 2, D, B + 2, FLOOR2 + 1, D + 2, oakDark);
+  g.box(A - 2, FLOOR2 - 2, C - 2, A, FLOOR2 + 1, D + 2, oakDark);
+  g.box(B, FLOOR2 - 2, C - 2, B + 2, FLOOR2 + 1, D + 2, oakDark);
 
-  g.box(A - 1, PLATE - 1, C - 1, B + 1, PLATE, C, oakDark);
-  g.box(A - 1, PLATE - 1, D, B + 1, PLATE, D + 1, oakDark);
-  g.box(A - 1, PLATE - 1, C - 1, A, PLATE, D + 1, oakDark);
-  g.box(B, PLATE - 1, C - 1, B + 1, PLATE, D + 1, oakDark);
+  g.box(A - 2, PLATE - 2, C - 2, B + 2, PLATE, C, oakDark);
+  g.box(A - 2, PLATE - 2, D, B + 2, PLATE, D + 2, oakDark);
+  g.box(A - 2, PLATE - 2, C - 2, A, PLATE, D + 2, oakDark);
+  g.box(B, PLATE - 2, C - 2, B + 2, PLATE, D + 2, oakDark);
 
-  if (!isLod1) {
-    for (const tx of [A, 34, 48, 76, 90, B - 1]) {
-      g.box(tx, FLOOR1 + 1, D - 1, tx + 1, PLATE, D, oakDark);
-      g.box(tx, FLOOR1 + 1, C, tx + 1, PLATE, C + 1, oakDark);
+  // Architectural Relief: 6.25cm stepped oak pilasters & radial arch rings on all 4 facades
+  {
+    const fSouth = wallFrame(g, 'front', D);
+    const fNorth = wallFrame(g, 'rear', C);
+    const fWest = wallFrame(g, 'left', A);
+    const fEast = wallFrame(g, 'right', B);
+
+    // 1F & 2F stepped timber pilasters framing bays and portals
+    for (const cx of [38, 72, 126, 160]) {
+      steppedPier(fSouth, { center: cx, base: FLOOR1 + 1, spring: FLOOR2 - 3, half: 2, stone: oakDark, trim: stoneCap });
+      steppedPier(fSouth, { center: cx, base: FLOOR2 + 2, spring: PLATE - 3, half: 2, stone: oakDark, trim: oakBeam });
+      steppedPier(fNorth, { center: cx, base: FLOOR1 + 1, spring: FLOOR2 - 3, half: 2, stone: oakDark, trim: stoneCap });
+      steppedPier(fNorth, { center: cx, base: FLOOR2 + 2, spring: PLATE - 3, half: 2, stone: oakDark, trim: oakBeam });
     }
-    for (const tz of [C, 34, 51, 68, D - 1]) {
-      g.box(A, FLOOR1 + 1, tz, A + 1, PLATE, tz + 1, oakDark);
-      g.box(B - 1, FLOOR1 + 1, tz, B, PLATE, tz + 1, oakDark);
+    for (const cz of [36, 82, 127]) {
+      steppedPier(fWest, { center: cz, base: FLOOR1 + 1, spring: FLOOR2 - 3, half: 2, stone: oakDark, trim: stoneCap });
+      steppedPier(fWest, { center: cz, base: FLOOR2 + 2, spring: PLATE - 3, half: 2, stone: oakDark, trim: oakBeam });
+      steppedPier(fEast, { center: cz, base: FLOOR1 + 1, spring: FLOOR2 - 3, half: 2, stone: oakDark, trim: stoneCap });
+      steppedPier(fEast, { center: cz, base: FLOOR2 + 2, spring: PLATE - 3, half: 2, stone: oakDark, trim: oakBeam });
+    }
+
+    // Radial timber-and-stone arch rings over South Main Portal & North Rear Portal
+    archRing(fSouth, {
+      center: MID_X,
+      spring: FLOOR1 + 26,
+      radius: DOOR_HALF_W,
+      thickness: 3,
+      depth: 3,
+      stone: oakDark,
+      joint: PAL.oakBeam,
+      key: stoneCap,
+    });
+    archRing(fNorth, {
+      center: MID_X,
+      spring: FLOOR1 + 25,
+      radius: 13,
+      thickness: 3,
+      depth: 3,
+      stone: oakDark,
+      joint: PAL.oakBeam,
+      key: stoneCap,
+    });
+
+    // Arch rings crowning 1F & 2F louver windows
+    for (const wx of [54, 144]) {
+      archRing(fSouth, { center: wx, spring: FLOOR1 + 35, radius: 6, thickness: 2, depth: 2, stone: oakBeam, joint: PAL.oakDark, key: stoneCap });
+      archRing(fSouth, { center: wx, spring: FLOOR2 + 31, radius: 6, thickness: 2, depth: 2, stone: oakBeam, joint: PAL.oakDark, key: stoneCap });
+    }
+    archRing(fSouth, { center: MID_X, spring: FLOOR2 + 32, radius: 8, thickness: 2, depth: 2, stone: oakBeam, joint: PAL.oakDark, key: stoneCap });
+    for (const wx of [54, MID_X, 144]) {
+      archRing(fNorth, { center: wx, spring: FLOOR2 + 31, radius: 6, thickness: 2, depth: 2, stone: oakBeam, joint: PAL.oakDark, key: stoneCap });
+    }
+    for (const wz of [58, 106]) {
+      archRing(fWest, { center: wz, spring: FLOOR2 + 31, radius: 6, thickness: 2, depth: 2, stone: oakBeam, joint: PAL.oakDark, key: stoneCap });
+      archRing(fEast, { center: wz, spring: FLOOR2 + 31, radius: 6, thickness: 2, depth: 2, stone: oakBeam, joint: PAL.oakDark, key: stoneCap });
     }
   }
 
-  // 4. South Knee-Braced Unloading Rain Canopy (z = 84..96, supported by 4 grounded oak posts)
-  for (const px of [26, 47, 77, 98]) {
-    g.box(px - 1, GRADE + 2, CANOPY_Z - 2, px + 1, GRADE + 6, CANOPY_Z, stoneMid);
-    g.box(px, GRADE + 7, CANOPY_Z - 2, px + 1, FLOOR2 - 3, CANOPY_Z - 1, oakDark);
+  // 4. South Knee-Braced Unloading Rain Canopy (z = 134..154, supported by 4 grounded oak posts)
+  for (const px of [42, 75, 123, 156]) {
+    g.box(px - 2, GRADE + 3, CANOPY_Z - 3, px + 2, GRADE + 10, CANOPY_Z, stoneMid);
+    g.box(px - 1, GRADE + 11, CANOPY_Z - 3, px + 1, FLOOR2 - 5, CANOPY_Z - 1, oakDark);
+    if (!isLod1) {
+      // Knee braces tying canopy posts into eaves beam
+      for (let k = 0; k < 5; k++) {
+        g.box(px, FLOOR2 - 11 + k, CANOPY_Z - 4 - k, px, FLOOR2 - 9 + k, CANOPY_Z - 3 - k, oakBeam);
+      }
+    }
   }
-  g.box(24, FLOOR2 - 4, CANOPY_Z - 2, 100, FLOOR2 - 2, CANOPY_Z, oakDark);
+  g.box(38, FLOOR2 - 6, CANOPY_Z - 3, 160, FLOOR2 - 3, CANOPY_Z, oakDark);
   for (let dz = 0; dz <= CANOPY_Z - D; dz++) {
-    const ry = FLOOR2 + 2 - Math.floor(dz * 0.42);
-    g.box(22, ry, D + dz, 102, ry + 1, D + dz, paint('thatch', dz % 3 === 0 ? PAL.thatchDark : PAL.thatchRoof));
+    const ry = FLOOR2 + 3 - Math.floor(dz * 0.42);
+    g.box(35, ry, D + dz, 163, ry + 2, D + dz, dz % 3 === 0 ? thatchDark : thatchRoof);
   }
 
   // 5. Two Wide Unobstructed Ground-Floor Portals (`g.clearBox`, zero glass in passages)
-  // 5a. South Main Granary Portal (2.30m wide x 2.60m tall clear opening)
-  g.clearBox(MID_X - DOOR_HALF_W, FLOOR1 + 1, D - 3, MID_X + DOOR_HALF_W, FLOOR1 + DOOR_H, D + 2);
+  // 5a. South Main Granary Portal (2.3125m wide x 2.625m tall clear opening)
+  g.clearBox(MID_X - DOOR_HALF_W, FLOOR1 + 1, D - WALL_T - 1, MID_X + DOOR_HALF_W, FLOOR1 + 26, D + 4);
+  for (let dy = 0; dy <= 17; dy++) {
+    const hw = Math.floor(Math.sqrt(Math.max(0, DOOR_HALF_W * DOOR_HALF_W - dy * dy)));
+    if (hw > 0) {
+      g.clearBox(MID_X - hw, FLOOR1 + 26 + dy, D - WALL_T - 1, MID_X + hw, FLOOR1 + 26 + dy, D + 4);
+    }
+  }
   if (!isLod1) {
-    g.box(MID_X - DOOR_HALF_W - 2, FLOOR1 + 1, D - 1, MID_X - DOOR_HALF_W - 1, FLOOR1 + DOOR_H + 1, D + 1, oakDark);
-    g.box(MID_X + DOOR_HALF_W + 1, FLOOR1 + 1, D - 1, MID_X + DOOR_HALF_W + 2, FLOOR1 + DOOR_H + 1, D + 1, oakDark);
-    g.box(MID_X - DOOR_HALF_W - 2, FLOOR1 + DOOR_H + 1, D - 1, MID_X + DOOR_HALF_W + 2, FLOOR1 + DOOR_H + 3, D + 1, oakDark);
+    g.box(MID_X - DOOR_HALF_W - 2, FLOOR1 + 1, D - 1, MID_X - DOOR_HALF_W - 1, FLOOR1 + 27, D + 1, oakDark);
+    g.box(MID_X + DOOR_HALF_W + 1, FLOOR1 + 1, D - 1, MID_X + DOOR_HALF_W + 2, FLOOR1 + 27, D + 1, oakDark);
   }
 
-  // 5b. North Rear Loading Portal (1.70m wide x 2.40m tall clear opening)
-  g.clearBox(MID_X - 8, FLOOR1 + 1, C - 2, MID_X + 8, FLOOR1 + 24, C + 3);
+  // 5b. North Rear Loading Portal (1.6875m wide x 2.375m tall clear opening)
+  g.clearBox(MID_X - 13, FLOOR1 + 1, C - 4, MID_X + 13, FLOOR1 + 25, C + WALL_T + 1);
+  for (let dy = 0; dy <= 12; dy++) {
+    const hw = Math.floor(Math.sqrt(Math.max(0, 13 * 13 - dy * dy)));
+    if (hw > 0) {
+      g.clearBox(MID_X - hw, FLOOR1 + 25 + dy, C - 4, MID_X + hw, FLOOR1 + 25 + dy, C + WALL_T + 1);
+    }
+  }
   if (!isLod1) {
-    g.box(MID_X - 10, FLOOR1 + 1, C - 1, MID_X - 9, FLOOR1 + 25, C + 1, oakDark);
-    g.box(MID_X + 9, FLOOR1 + 1, C - 1, MID_X + 10, FLOOR1 + 25, C + 1, oakDark);
-    g.box(MID_X - 10, FLOOR1 + 25, C - 1, MID_X + 10, FLOOR1 + 27, C + 1, oakDark);
+    g.box(MID_X - 15, FLOOR1 + 1, C - 1, MID_X - 14, FLOOR1 + 26, C + 1, oakDark);
+    g.box(MID_X + 14, FLOOR1 + 1, C - 1, MID_X + 15, FLOOR1 + 26, C + 1, oakDark);
   }
 
-  // 6. Continuous 16-Step Solid Oak Interior Staircase along West Wall (levels_disconnected fix!)
-  // Climbs Northward from 1F (z=74, y=7) to 2F (z=29, y=38), width = 1.20m (x = 24..35)
-  g.clearBox(24, FLOOR2 - 1, 31, 35, FLOOR2 + 12, 75);
-  for (let s = 0; s < 16; s++) {
-    const stepTop = FLOOR1 + 2 + s * 2; // 8..38
-    const zBack = 74 - s * 3;
+  // 6. Continuous 25-Step Solid Oak Interior Staircase along West Wall
+  // Climbs Northward from 1F (z=119, y=11) to 2F (z=45, y=61), width = 1.1875m (x = 38..56)
+  g.clearBox(38, FLOOR2 - 2, 47, 56, FLOOR2 + 18, 120);
+  for (let s = 0; s < 25; s++) {
+    const stepTop = FLOOR1 + 3 + s * 2; // 13..61
+    const zBack = 119 - s * 3;
     const zFront = zBack - 2;
-    g.box(24, FLOOR1 + 1, zFront, 35, stepTop, zBack, oakBeam);
+    g.box(38, FLOOR1 + 1, zFront, 56, stepTop, zBack, oakBeam);
     if (!isLod1) {
-      g.box(24, stepTop, zBack, 35, stepTop, zBack, oakDark);
+      g.box(38, stepTop, zBack, 56, stepTop, zBack, oakDark);
     }
   }
   if (!isLod1) {
-    // 2F stairwell oak safety balustrades seated cleanly on uncut 2F slab (x=36..37, z=76..77)
-    g.box(36, FLOOR2 + 1, 31, 37, FLOOR2 + 9, 32, oakDark);
-    g.box(36, FLOOR2 + 1, 54, 37, FLOOR2 + 9, 55, oakDark);
-    g.box(36, FLOOR2 + 1, 76, 37, FLOOR2 + 9, 77, oakDark);
-    g.box(24, FLOOR2 + 1, 76, 25, FLOOR2 + 9, 77, oakDark);
-    g.box(36, FLOOR2 + 8, 31, 37, FLOOR2 + 9, 77, oakBeam);
-    g.box(24, FLOOR2 + 8, 76, 37, FLOOR2 + 9, 77, oakBeam);
-    for (let bz = 35; bz <= 72; bz += 4) {
-      g.box(36, FLOOR2 + 1, bz, 36, FLOOR2 + 7, bz, oakDark);
+    // 2F stairwell oak safety balustrades seated cleanly on uncut 2F slab (x=57..58, z=121..122)
+    g.box(57, FLOOR2 + 1, 47, 58, FLOOR2 + 14, 49, oakDark);
+    g.box(57, FLOOR2 + 1, 84, 58, FLOOR2 + 14, 86, oakDark);
+    g.box(57, FLOOR2 + 1, 121, 58, FLOOR2 + 14, 122, oakDark);
+    g.box(38, FLOOR2 + 1, 121, 40, FLOOR2 + 14, 122, oakDark);
+    g.box(57, FLOOR2 + 13, 47, 58, FLOOR2 + 14, 122, oakBeam);
+    g.box(38, FLOOR2 + 13, 121, 58, FLOOR2 + 14, 122, oakBeam);
+    for (let bz = 53; bz <= 116; bz += 6) {
+      g.box(57, FLOOR2 + 1, bz, 57, FLOOR2 + 12, bz, oakDark);
     }
-    for (let bx = 27; bx <= 33; bx += 3) {
-      g.box(bx, FLOOR2 + 1, 76, bx, FLOOR2 + 7, 76, oakDark);
+    for (let bx = 43; bx <= 53; bx += 5) {
+      g.box(bx, FLOOR2 + 1, 121, bx, FLOOR2 + 12, 121, oakDark);
     }
   }
 
-  // 7. Steep Golden-Ochre Thatched Gable Roof & Projecting Upper Grain-Hoist Beam (y = 68..99)
+  // 7. Steep Golden-Ochre Thatched Gable Roof & Projecting Upper Grain-Hoist Beam (y = 109..159)
   const roofStartY = PLATE;
-  const roofPeakH = 31;
+  const roofPeakH = 50;
   for (let dy = 0; dy <= roofPeakH; dy += 2) {
     const gy = roofStartY + dy;
     const gyTop = Math.min(roofStartY + roofPeakH, gy + 1);
-    const halfW = Math.max(2, Math.floor((B - A) * 0.5) + 5 - Math.round(dy * 1.48));
-    const roofMat = dy >= roofPeakH - 2
-      ? paint('timber', PAL.ridgeTimber)
-      : paint('thatch', (dy >> 1) % 2 === 0 ? PAL.thatchRoof : PAL.thatchDark);
-    if (halfW <= 7 || dy >= roofPeakH - 4) {
-      g.box(MID_X - halfW, gy, C - 4, MID_X + halfW, gyTop, D + 4, roofMat);
+    const halfW = Math.max(3, Math.floor((B - A) * 0.5) + 8 - Math.round(dy * 1.46));
+    const roofMat = dy >= roofPeakH - 3
+      ? ridgeTimber
+      : ((dy >> 1) % 2 === 0 ? thatchRoof : thatchDark);
+    if (halfW <= 10 || dy >= roofPeakH - 6) {
+      g.box(MID_X - halfW, gy, C - 6, MID_X + halfW, gyTop, D + 6, roofMat);
     } else {
-      // Solid 6-voxel horizontal + 2-voxel vertical overlapping thatch tiers (zero hollow patches)
-      g.box(MID_X - halfW, gy, C - 4, MID_X - halfW + 5, gyTop, D + 4, roofMat);
-      g.box(MID_X + halfW - 5, gy, C - 4, MID_X + halfW, gyTop, D + 4, roofMat);
-      g.box(MID_X - halfW, gy, C - 4, MID_X + halfW, gyTop, C + 2, roofMat);
-      g.box(MID_X - halfW, gy, D - 2, MID_X + halfW, gyTop, D + 4, roofMat);
+      // Solid overlapping thatch tiers (zero hollow patches)
+      g.box(MID_X - halfW, gy, C - 6, MID_X - halfW + 7, gyTop, D + 6, roofMat);
+      g.box(MID_X + halfW - 7, gy, C - 6, MID_X + halfW, gyTop, D + 6, roofMat);
+      g.box(MID_X - halfW, gy, C - 6, MID_X + halfW, gyTop, C + 3, roofMat);
+      g.box(MID_X - halfW, gy, D - 3, MID_X + halfW, gyTop, D + 6, roofMat);
     }
-    const gableW = Math.max(0, halfW - 5);
+    const gableW = Math.max(0, halfW - 7);
     if (gableW > 0) {
-      g.box(MID_X - gableW, gy, C, MID_X + gableW, gyTop, C + 2, plankUpper);
-      g.box(MID_X - gableW, gy, D - 2, MID_X + gableW, gyTop, D, plankUpper);
+      g.box(MID_X - gableW, gy, C, MID_X + gableW, gyTop, C + WALL_T - 1, plankUpper);
+      g.box(MID_X - gableW, gy, D - WALL_T + 1, MID_X + gableW, gyTop, D, plankUpper);
       if (!isLod1) {
-        g.box(MID_X - gableW - 1, gy, C - 1, MID_X - gableW, gyTop, C + 1, oakDark);
-        g.box(MID_X + gableW, gy, C - 1, MID_X + gableW + 1, gyTop, C + 1, oakDark);
-        g.box(MID_X - gableW - 1, gy, D - 1, MID_X - gableW, gyTop, D + 1, oakDark);
-        g.box(MID_X + gableW, gy, D - 1, MID_X + gableW + 1, gyTop, D + 1, oakDark);
+        g.box(MID_X - gableW - 2, gy, C - 1, MID_X - gableW, gyTop, C + 1, oakDark);
+        g.box(MID_X + gableW, gy, C - 1, MID_X + gableW + 2, gyTop, C + 1, oakDark);
+        g.box(MID_X - gableW - 2, gy, D - 1, MID_X - gableW, gyTop, D + 1, oakDark);
+        g.box(MID_X + gableW, gy, D - 1, MID_X + gableW + 2, gyTop, D + 1, oakDark);
       }
     }
   }
   // Projecting upper South gable grain-hoist beam & iron pulley hook (bonded into gable peak)
-  g.box(MID_X - 1, roofStartY + 18, D - 4, MID_X + 1, roofStartY + 20, D + 10, oakDark);
+  g.box(MID_X - 2, roofStartY + 29, D - 6, MID_X + 2, roofStartY + 32, D + 16, oakDark);
   if (!isLod1) {
-    g.box(MID_X, roofStartY + 13, D + 8, MID_X, roofStartY + 17, D + 9, ironDark);
+    g.box(MID_X, roofStartY + 21, D + 13, MID_X + 1, roofStartY + 28, D + 14, ironDark);
   }
 
   // 8. Recessed Clerestory & Slatted Louver Windows (12 glassPanes, strictly clear of portals)
-  for (const wx of [34, 90]) {
-    buildGranaryLouverWindow(g, paneRecords, { face: 'south', plane: D - 1, centerU: wx, y0: FLOOR1 + 11, halfW: 4, height: 12, tint: 0xffe49e }, isLod1);
-    buildGranaryLouverWindow(g, paneRecords, { face: 'south', plane: D - 1, centerU: wx, y0: FLOOR2 + 9, halfW: 4, height: 12, tint: 0xffe49e }, isLod1);
+  for (const wx of [54, 144]) {
+    buildGranaryLouverWindow(g, paneRecords, { face: 'south', plane: D - 1, centerU: wx, y0: FLOOR1 + 17, halfW: 6, height: 18, tint: 0xffe49e }, surfaces, isLod1);
+    buildGranaryLouverWindow(g, paneRecords, { face: 'south', plane: D - 1, centerU: wx, y0: FLOOR2 + 13, halfW: 6, height: 18, tint: 0xffe49e }, surfaces, isLod1);
   }
-  buildGranaryLouverWindow(g, paneRecords, { face: 'south', plane: D - 1, centerU: MID_X, y0: FLOOR2 + 9, halfW: 5, height: 13, tint: 0xffe49e }, isLod1);
+  buildGranaryLouverWindow(g, paneRecords, { face: 'south', plane: D - 1, centerU: MID_X, y0: FLOOR2 + 13, halfW: 8, height: 19, tint: 0xffe49e }, surfaces, isLod1);
 
-  for (const wx of [34, MID_X, 90]) {
-    buildGranaryLouverWindow(g, paneRecords, { face: 'north', plane: C + 1, centerU: wx, y0: FLOOR2 + 9, halfW: 4, height: 12, tint: 0xffe49e }, isLod1);
+  for (const wx of [54, MID_X, 144]) {
+    buildGranaryLouverWindow(g, paneRecords, { face: 'north', plane: C + 1, centerU: wx, y0: FLOOR2 + 13, halfW: 6, height: 18, tint: 0xffe49e }, surfaces, isLod1);
   }
-  for (const wz of [36, 66]) {
-    buildGranaryLouverWindow(g, paneRecords, { face: 'west', plane: A + 1, centerU: wz, y0: FLOOR2 + 9, halfW: 4, height: 12, tint: 0xffe49e }, isLod1);
-    buildGranaryLouverWindow(g, paneRecords, { face: 'east', plane: B - 1, centerU: wz, y0: FLOOR2 + 9, halfW: 4, height: 12, tint: 0xffe49e }, isLod1);
+  for (const wz of [58, 106]) {
+    buildGranaryLouverWindow(g, paneRecords, { face: 'west', plane: A + 1, centerU: wz, y0: FLOOR2 + 13, halfW: 6, height: 18, tint: 0xffe49e }, surfaces, isLod1);
+    buildGranaryLouverWindow(g, paneRecords, { face: 'east', plane: B - 1, centerU: wz, y0: FLOOR2 + 13, halfW: 6, height: 18, tint: 0xffe49e }, surfaces, isLod1);
   }
 
   // 9. Harvest-Green & Burlap Granary Banners (`clothParts = 6`, pin: 'top')
   clothRecords.push(
-    { x: 47, y: 29, z: CANOPY_Z + 1, w: 0.65, h: 1.5, rotation: [0, 0, 0], tint: PAL.bannerGreen },
-    { x: 77, y: 29, z: CANOPY_Z + 1, w: 0.65, h: 1.5, rotation: [0, 0, 0], tint: PAL.bannerGreen },
-    { x: 26, y: 29, z: CANOPY_Z + 1, w: 0.55, h: 1.35, rotation: [0, 0, 0], tint: PAL.burlapSack },
-    { x: 98, y: 29, z: CANOPY_Z + 1, w: 0.55, h: 1.35, rotation: [0, 0, 0], tint: PAL.burlapSack },
-    { x: 46, y: 58, z: D + 1, w: 0.6, h: 1.4, rotation: [0, 0, 0], tint: PAL.bannerGreen },
-    { x: 78, y: 58, z: D + 1, w: 0.6, h: 1.4, rotation: [0, 0, 0], tint: PAL.bannerGreen },
+    { x: 75, y: 46, z: CANOPY_Z + 1, w: 0.65, h: 1.5, rotation: [0, 0, 0], tint: PAL.bannerGreen },
+    { x: 123, y: 46, z: CANOPY_Z + 1, w: 0.65, h: 1.5, rotation: [0, 0, 0], tint: PAL.bannerGreen },
+    { x: 42, y: 46, z: CANOPY_Z + 1, w: 0.55, h: 1.35, rotation: [0, 0, 0], tint: PAL.burlapSack },
+    { x: 156, y: 46, z: CANOPY_Z + 1, w: 0.55, h: 1.35, rotation: [0, 0, 0], tint: PAL.burlapSack },
+    { x: 74, y: 93, z: D + 1, w: 0.6, h: 1.4, rotation: [0, 0, 0], tint: PAL.bannerGreen },
+    { x: 124, y: 93, z: D + 1, w: 0.6, h: 1.4, rotation: [0, 0, 0], tint: PAL.bannerGreen },
   );
 
   // 10. Interior Grain Bins, Sorting Table, Stacked Burlap Sacks & Nocturnal Barn Lanterns
   if (!isLod1) {
-    // 1F East-Wall Oak Bulk Grain Bins filled with golden wheat (x = 88..99, z = 26..60)
-    g.box(88, FLOOR1 + 1, 26, 99, FLOOR1 + 12, 60, oakDark);
-    g.box(90, FLOOR1 + 3, 28, 97, FLOOR1 + 11, 58, wheatMat);
+    // 1F East-Wall Oak Bulk Grain Bins filled with golden wheat (x = 141..158, z = 42..96)
+    g.box(141, FLOOR1 + 1, 42, 158, FLOOR1 + 19, 96, oakDark);
+    g.box(144, FLOOR1 + 5, 45, 155, FLOOR1 + 18, 93, wheatMat);
     // 1F Central Grain-Sorting Sieve Table & Harvest Tally Counter
-    g.box(52, FLOOR1 + 1, 44, 64, FLOOR1 + 8, 52, oakBeam);
-    g.box(54, FLOOR1 + 9, 46, 62, FLOOR1 + 10, 50, wheatMat);
-    g.box(84, FLOOR1 + 1, 66, 96, FLOOR1 + 9, 78, oakBeam);
+    g.box(83, FLOOR1 + 1, 70, 102, FLOOR1 + 13, 83, oakBeam);
+    g.box(86, FLOOR1 + 14, 73, 99, FLOOR1 + 16, 80, wheatMat);
+    g.box(134, FLOOR1 + 1, 106, 154, FLOOR1 + 14, 124, oakBeam);
     // Stacked burlap grain sacks under South unloading canopy (flanking timber ramp)
-    g.box(30, GRADE + 2, 86, 42, GRADE + 9, 93, burlapMat);
-    g.box(82, GRADE + 2, 86, 94, GRADE + 9, 93, burlapMat);
+    g.box(48, GRADE + 3, 138, 67, GRADE + 14, 149, burlapMat);
+    g.box(131, GRADE + 3, 138, 150, GRADE + 14, 149, burlapMat);
 
     // 2F Ventilated Drying Loft Stacked Grain Sacks & Drying Racks (East half, clear of West stairs)
-    g.box(84, FLOOR2 + 1, 26, 98, FLOOR2 + 10, 46, burlapMat);
-    g.box(86, FLOOR2 + 11, 28, 96, FLOOR2 + 15, 44, burlapMat);
-    g.box(84, FLOOR2 + 1, 52, 98, FLOOR2 + 10, 74, burlapMat);
-    g.box(54, FLOOR2 + 1, 26, 70, FLOOR2 + 8, 38, wheatMat);
+    g.box(134, FLOOR2 + 1, 42, 157, FLOOR2 + 16, 74, burlapMat);
+    g.box(138, FLOOR2 + 17, 45, 154, FLOOR2 + 24, 70, burlapMat);
+    g.box(134, FLOOR2 + 1, 83, 157, FLOOR2 + 16, 118, burlapMat);
+    g.box(86, FLOOR2 + 1, 42, 112, FLOOR2 + 13, 61, wheatMat);
 
     // Nocturnal 1F & 2F Hanging Warm Barn Lanterns (bonded to ceiling beams)
-    for (const lz of [38, 64]) {
-      g.box(MID_X, FLOOR2 - 6, lz, MID_X, FLOOR2 - 1, lz, ironDark);
-      g.box(MID_X - 1, FLOOR2 - 8, lz - 1, MID_X + 1, FLOOR2 - 6, lz + 1, PAL.lanternWarm, 'emissive_lamp');
-      g.box(A + 3, PLATE - 2, lz, B - 3, PLATE - 1, lz, oakDark);
-      g.box(MID_X, PLATE - 8, lz, MID_X, PLATE - 2, lz, ironDark);
-      g.box(MID_X - 1, PLATE - 10, lz - 1, MID_X + 1, PLATE - 8, lz + 1, PAL.lanternWarm, 'emissive_lamp');
+    for (const lz of [61, 102]) {
+      g.box(MID_X, FLOOR2 - 10, lz, MID_X, FLOOR2 - 2, lz, ironDark);
+      g.box(MID_X - 2, FLOOR2 - 13, lz - 2, MID_X + 2, FLOOR2 - 10, lz + 2, PAL.lanternWarm, 'emissive_lamp');
+      g.box(A + WALL_T, PLATE - 3, lz, B - WALL_T, PLATE - 1, lz, oakDark);
+      g.box(MID_X, PLATE - 13, lz, MID_X, PLATE - 3, lz, ironDark);
+      g.box(MID_X - 2, PLATE - 16, lz - 2, MID_X + 2, PLATE - 13, lz + 2, PAL.lanternWarm, 'emissive_lamp');
     }
   }
 
   // South Unloading Canopy Warm Guard Lanterns (bonded to flanking canopy posts, visible at all LODs)
-  for (const lx of [47, 77]) {
-    g.box(lx, FLOOR2 - 7, CANOPY_Z - 3, lx + 1, FLOOR2 - 4, CANOPY_Z - 2, PAL.lanternWarm, 'emissive_lamp');
+  for (const lx of [75, 123]) {
+    g.box(lx - 1, FLOOR2 - 11, CANOPY_Z - 5, lx + 1, FLOOR2 - 6, CANOPY_Z - 3, PAL.lanternWarm, 'emissive_lamp');
   }
 
-  ctx.inspectGrid?.(g, 'root');
+  effectiveCtx.inspectGrid?.(g, 'root');
 
   const glassPanes = isLod1
     ? []
@@ -641,7 +745,7 @@ export function build(id = entryId, ctx = {}) {
         phase: +(idx * 0.6).toFixed(3),
       }));
 
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(resolvedId, g, effectiveCtx, {
     interiorMode: 'procedural',
     interiorMeta,
     facadePlan,
@@ -691,4 +795,3 @@ function fixInvertedWinding(node) {
     for (const ch of node.children) fixInvertedWinding(ch);
   }
 }
-

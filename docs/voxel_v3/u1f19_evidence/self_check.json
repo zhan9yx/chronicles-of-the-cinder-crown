@@ -1,0 +1,179 @@
+{
+  "wave": "U1F19",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalModified": [],
+  "illegalUntracked": [],
+  "results": [
+    {
+      "id": "c9_cap_wb_canopy_lantern_bridge",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_canopy_lantern_bridge.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 86640,
+      "newVerts": 167572,
+      "lod1Verts": 77908,
+      "minVerts": 121296,
+      "maxVerts": 335000,
+      "oldColors": 5307,
+      "newColors": 6929,
+      "minColors": 6368,
+      "oldSizeM": [
+        8.8,
+        10.7,
+        14
+      ],
+      "newSizeM": [
+        8.75,
+        10.6875,
+        14
+      ],
+      "driftPct": [
+        0.57,
+        0.12,
+        0
+      ],
+      "minY": 0,
+      "drawCalls": 7,
+      "errors": []
+    },
+    {
+      "id": "c9_fpt_bronze_tide_clock_arch",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_bronze_tide_clock_arch.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 172020,
+      "newVerts": 258732,
+      "lod1Verts": 124380,
+      "minVerts": 240828,
+      "maxVerts": 335000,
+      "oldColors": 7807,
+      "newColors": 10134,
+      "minColors": 9368,
+      "oldSizeM": [
+        11.92,
+        11.6,
+        9.36
+      ],
+      "newSizeM": [
+        11.9376,
+        11.625,
+        9.375
+      ],
+      "driftPct": [
+        0.15,
+        0.22,
+        0.16
+      ],
+      "minY": 0,
+      "drawCalls": 3,
+      "errors": []
+    },
+    {
+      "id": "c9_fpt_open_flame_kitchen_stage",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_open_flame_kitchen_stage.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 106544,
+      "newVerts": 195144,
+      "lod1Verts": 96008,
+      "minVerts": 149162,
+      "maxVerts": 335000,
+      "oldColors": 4853,
+      "newColors": 6126,
+      "minColors": 5824,
+      "oldSizeM": [
+        11.52,
+        10.16,
+        9.6
+      ],
+      "newSizeM": [
+        11.5,
+        10.1875,
+        9.625
+      ],
+      "driftPct": [
+        0.17,
+        0.27,
+        0.26
+      ],
+      "minY": 0,
+      "drawCalls": 7,
+      "errors": []
+    },
+    {
+      "id": "c9_blp_highland_hearth_manor",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p5b_highland_hearth_manor.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 121148,
+      "newVerts": 271364,
+      "lod1Verts": 135984,
+      "minVerts": 169607,
+      "maxVerts": 335000,
+      "oldColors": 5342,
+      "newColors": 7841,
+      "minColors": 6410,
+      "oldSizeM": [
+        12.4,
+        10.8,
+        10.4
+      ],
+      "newSizeM": [
+        12.375,
+        10.75,
+        10.375
+      ],
+      "driftPct": [
+        0.2,
+        0.46,
+        0.24
+      ],
+      "minY": 0,
+      "drawCalls": 7,
+      "errors": []
+    },
+    {
+      "id": "c9_blp_steppe_felt_trade_camp",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4s2_steppe_felt_trade_camp.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 187128,
+      "newVerts": 304324,
+      "lod1Verts": 110268,
+      "minVerts": 261979,
+      "maxVerts": 335000,
+      "oldColors": 5053,
+      "newColors": 6158,
+      "minColors": 6064,
+      "oldSizeM": [
+        13.52,
+        8.56,
+        10.96
+      ],
+      "newSizeM": [
+        13.5,
+        8.5,
+        10.9376
+      ],
+      "driftPct": [
+        0.15,
+        0.7,
+        0.2
+      ],
+      "minY": 0,
+      "drawCalls": 3,
+      "errors": []
+    }
+  ]
+}

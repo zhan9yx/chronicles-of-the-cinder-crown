@@ -1,28 +1,29 @@
 /**
  * @file src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_canopy_lantern_bridge.js
- * Phase 4 (Wave P4B06 Seat neon04) Building Upgrade Module:
+ * Phase 4 (Wave P4B06 Seat neon04) / U1F19 Seat 1 Mastercraft Upgrade (0.0625m):
  * `c9_cap_wb_canopy_lantern_bridge` (Canopy Lantern Suspended Gallery Bridge / 树冠提灯桥)
  */
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_cap_wb_canopy_lantern_bridge';
 
-const VS = 0.1; // 0.10m per voxel -> 8.8m x 10.7m x 14.0m Whitebirch covered lantern bridge
-const DIM_X = 100;
-const DIM_Y = 114;
-const DIM_Z = 148;
+const VS = 0.0625; // 1 / 16 m per voxel (upgraded from 0.10m, S = 1.6) -> 8.75m x 10.69m x 14.0m
+const DIM_X = 160;
+const DIM_Y = 182;
+const DIM_Z = 236;
 
-// Exact symmetric occupied outer bounds: x = 6..93, y = 0..106, z = 4..143
-const OCC_MIN_X = 6;
-const OCC_MAX_X = 93;
-const OCC_MIN_Z = 4;
-const OCC_MAX_Z = 143;
-const CENTER_X = (OCC_MIN_X + OCC_MAX_X + 1) * 0.5; // 50.0
-const CENTER_Z = (OCC_MIN_Z + OCC_MAX_Z + 1) * 0.5; // 74.0
-const CX = 50;
-const CZ = 74;
+// Exact symmetric occupied outer bounds: x = 10..149 (140v = 8.75m), y = 0..170 (171v = 10.6875m), z = 6..229 (224v = 14.0m)
+const OCC_MIN_X = 10;
+const OCC_MAX_X = 149;
+const OCC_MIN_Z = 6;
+const OCC_MAX_Z = 229;
+const CENTER_X = (OCC_MIN_X + OCC_MAX_X + 1) * 0.5; // 80.0
+const CENTER_Z = (OCC_MIN_Z + OCC_MAX_Z + 1) * 0.5; // 118.0
+const CX = 80;
+const CZ = 118;
 
 const toLX = (gx) => +((gx - CENTER_X) * VS).toFixed(4);
 const toLY = (gy) => +(gy * VS).toFixed(4);
@@ -39,6 +40,7 @@ const PAL = Object.freeze({
   stone: 0x8d8b80,
   stoneLight: 0xa8a599,
   stoneDark: 0x69685f,
+  mortarJoint: 0x55544d,
   mossStone: 0x567448,
   emeraldTile: 0x2c7a62,
   emeraldLight: 0x3f967a,
@@ -57,39 +59,44 @@ const PAL = Object.freeze({
   bannerGold: 0xdba83c,
 });
 
-const P_BIRCH = paint('plaster', PAL.birchLight);
-const P_BIRCH_MID = paint('plaster', PAL.birchMid);
-const P_BARK = paint('timber', PAL.birchBark);
-const P_CEDAR = paint('timber', PAL.cedar);
-const P_CEDAR_DK = paint('timber', PAL.cedarDark);
-const P_CEDAR_WM = paint('timber', PAL.cedarWarm);
-const P_STONE = paint('ashlar', PAL.stone);
-const P_STONE_LT = paint('ashlar', PAL.stoneLight);
-const P_STONE_DK = paint('ashlar', PAL.stoneDark);
-const P_MOSS = paint('ashlar', PAL.mossStone);
-const P_EMERALD = paint('tile', PAL.emeraldTile);
-const P_EMERALD_LT = paint('tile', PAL.emeraldLight);
-const P_EMERALD_DK = paint('tile', PAL.emeraldDark);
-const P_LEAF = paint('thatch', PAL.canopyLeaf);
-const P_LEAF_LT = paint('thatch', PAL.canopyLeafLt);
-const P_BRONZE = paint('metal', PAL.bronze);
-const P_BRONZE_DK = paint('metal', PAL.bronzeDark);
-const P_IRON = paint('metal', PAL.iron);
-const P_WATER_DP = paint('silk', PAL.waterDeep);
-const P_WATER_MD = paint('silk', PAL.waterMid);
-const P_WATER_FM = paint('silk', PAL.waterFoam);
-const P_GLOW_SEA = paint('metal', PAL.seaGlassGlow);
-const P_GLOW_WARM = paint('metal', PAL.warmRune);
+function coarsePaint(kind, baseHex, step = 2) {
+  const fn = paint(kind, baseHex);
+  return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+}
+
+const P_BIRCH = coarsePaint('plaster', PAL.birchLight, 2);
+const P_BIRCH_MID = coarsePaint('plaster', PAL.birchMid, 2);
+const P_BARK = coarsePaint('timber', PAL.birchBark, 2);
+const P_CEDAR = coarsePaint('timber', PAL.cedar, 2);
+const P_CEDAR_DK = coarsePaint('timber', PAL.cedarDark, 2);
+const P_CEDAR_WM = coarsePaint('timber', PAL.cedarWarm, 2);
+const P_STONE = coarsePaint('ashlar', PAL.stone, 2);
+const P_STONE_LT = coarsePaint('ashlar', PAL.stoneLight, 2);
+const P_STONE_DK = coarsePaint('ashlar', PAL.stoneDark, 3);
+const P_MOSS = coarsePaint('ashlar', PAL.mossStone, 2);
+const P_EMERALD = coarsePaint('tile', PAL.emeraldTile, 2);
+const P_EMERALD_LT = coarsePaint('tile', PAL.emeraldLight, 2);
+const P_EMERALD_DK = coarsePaint('tile', PAL.emeraldDark, 2);
+const P_LEAF = coarsePaint('thatch', PAL.canopyLeaf, 2);
+const P_LEAF_LT = coarsePaint('thatch', PAL.canopyLeafLt, 2);
+const P_BRONZE = coarsePaint('metal', PAL.bronze, 2);
+const P_BRONZE_DK = coarsePaint('metal', PAL.bronzeDark, 2);
+const P_IRON = coarsePaint('metal', PAL.iron, 2);
+const P_WATER_DP = coarsePaint('silk', PAL.waterDeep, 3);
+const P_WATER_MD = coarsePaint('silk', PAL.waterMid, 3);
+const P_WATER_FM = coarsePaint('silk', PAL.waterFoam, 2);
+const P_GLOW_SEA = paint('glaze', PAL.seaGlassGlow);
+const P_GLOW_WARM = paint('glaze', PAL.warmRune);
 
 // ---- Static top-level facadePlan, spec & interiorMeta ----
 export const facadePlan = Object.freeze({
-  a: 26,
-  b: 74,
-  c: 22,
-  d: 125,
+  a: 42,
+  b: 118,
+  c: 35,
+  d: 200,
   mid: CX,
-  grade: 20,
-  plate: 58,
+  grade: 32,
+  plate: 93,
 });
 
 export const spec = Object.freeze({
@@ -98,36 +105,36 @@ export const spec = Object.freeze({
   category: 'building',
   stories: 1,
   voxelSizeMeters: VS,
-  grade: 20,
-  plate: 58,
-  plan: Object.freeze([26, 74, 22, 125]),
+  grade: 32,
+  plate: 93,
+  plan: Object.freeze([42, 118, 35, 200]),
   minY: 0,
   groundOffsetY: 0,
 });
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
-  storyHeightsMeters: Object.freeze([3.8]),
+  storyHeightsMeters: Object.freeze([3.8125]),
   door: Object.freeze({
     face: 'front',
     x: 0,
-    y: 2.1,
-    z: toLZ(106),
-    widthMeters: 3.4,
-    heightMeters: 3.6,
+    y: 2.0625,
+    z: toLZ(169),
+    widthMeters: 3.4375,
+    heightMeters: 3.5,
   }),
   rooms: Object.freeze([
     Object.freeze({
       id: 'canopy_lantern_gallery_span',
       name: '白桦树冠提灯廊桥通道',
       story: 1,
-      floorY: 2.1,
-      ceilingY: 5.8,
+      floorY: 2.0625,
+      ceilingY: 5.8125,
       bounds: Object.freeze({
-        minX: toLX(32),
-        maxX: toLX(68),
-        minZ: toLZ(38),
-        maxZ: toLZ(110),
+        minX: toLX(51),
+        maxX: toLX(109),
+        minZ: toLZ(61),
+        maxZ: toLZ(175),
       }),
     }),
   ]),
@@ -140,12 +147,12 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'canal_stream_pool',
       outlineXZ: Object.freeze([
-        Object.freeze([toLX(8), toLZ(46)]),
-        Object.freeze([toLX(91), toLZ(46)]),
-        Object.freeze([toLX(91), toLZ(101)]),
-        Object.freeze([toLX(8), toLZ(101)]),
+        Object.freeze([toLX(13), toLZ(74)]),
+        Object.freeze([toLX(146), toLZ(74)]),
+        Object.freeze([toLX(146), toLZ(162)]),
+        Object.freeze([toLX(13), toLZ(162)]),
       ]),
-      bottomY: 0.2,
+      bottomY: 0.1875,
       levelY: 0.72,
       rimY: 1.0,
       waveM: 0.03,
@@ -155,17 +162,17 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'west_embankment_spring',
       kind: 'pour',
-      source: Object.freeze([toLX(16), 1.08, toLZ(45)]),
+      source: Object.freeze([toLX(26), 1.08, toLZ(72)]),
       receiver: 'canal_stream_pool',
-      landingXZ: Object.freeze([toLX(16), toLZ(50)]),
+      landingXZ: Object.freeze([toLX(26), toLZ(80)]),
       widthM: 0.35,
     }),
     Object.freeze({
       id: 'east_embankment_spring',
       kind: 'pour',
-      source: Object.freeze([toLX(84), 1.08, toLZ(102)]),
+      source: Object.freeze([toLX(134), 1.08, toLZ(164)]),
       receiver: 'canal_stream_pool',
-      landingXZ: Object.freeze([toLX(84), toLZ(97)]),
+      landingXZ: Object.freeze([toLX(134), toLZ(156)]),
       widthM: 0.35,
     }),
   ]),
@@ -179,8 +186,8 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLX(33), toLY(21), toLZ(106)]),
-    position: Object.freeze([toLX(33), toLY(21), toLZ(106)]),
+    pivot: Object.freeze([toLX(53), toLY(33), toLZ(169)]),
+    position: Object.freeze([toLX(53), toLY(33), toLZ(169)]),
     rangeRad: 1.45,
     speed: 0.95,
   }),
@@ -190,8 +197,8 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLX(67), toLY(21), toLZ(106)]),
-    position: Object.freeze([toLX(67), toLY(21), toLZ(106)]),
+    pivot: Object.freeze([toLX(107), toLY(33), toLZ(169)]),
+    position: Object.freeze([toLX(107), toLY(33), toLZ(169)]),
     rangeRad: -1.45,
     speed: 0.95,
   }),
@@ -200,8 +207,8 @@ export const kineticParts = Object.freeze([
     node: 'lantern_chime_west',
     mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLX(24), toLY(57), toLZ(74)]),
-    position: Object.freeze([toLX(24), toLY(57), toLZ(74)]),
+    pivot: Object.freeze([toLX(38), toLY(91), toLZ(118)]),
+    position: Object.freeze([toLX(38), toLY(91), toLZ(118)]),
     rangeRad: 0.16,
     speed: 1.2,
   }),
@@ -210,8 +217,8 @@ export const kineticParts = Object.freeze([
     node: 'lantern_chime_east',
     mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLX(76), toLY(57), toLZ(74)]),
-    position: Object.freeze([toLX(76), toLY(57), toLZ(74)]),
+    pivot: Object.freeze([toLX(122), toLY(91), toLZ(118)]),
+    position: Object.freeze([toLX(122), toLY(91), toLZ(118)]),
     rangeRad: -0.16,
     speed: 1.2,
   }),
@@ -219,26 +226,26 @@ export const kineticParts = Object.freeze([
 
 // ---- Static top-level glassPanes (8 glazed clerestory sea-glass gallery bays) ----
 export const glassPanes = Object.freeze([
-  Object.freeze({ position: Object.freeze([toLX(29), toLY(46), toLZ(56)]), size: Object.freeze([1.4, 1.4]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0x8ef2f8, opacity: 0.44 }),
-  Object.freeze({ position: Object.freeze([toLX(29), toLY(46), toLZ(68)]), size: Object.freeze([1.4, 1.4]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0x8ef2f8, opacity: 0.44 }),
-  Object.freeze({ position: Object.freeze([toLX(29), toLY(46), toLZ(80)]), size: Object.freeze([1.4, 1.4]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0x8ef2f8, opacity: 0.44 }),
-  Object.freeze({ position: Object.freeze([toLX(29), toLY(46), toLZ(92)]), size: Object.freeze([1.4, 1.4]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0x8ef2f8, opacity: 0.44 }),
-  Object.freeze({ position: Object.freeze([toLX(71), toLY(46), toLZ(56)]), size: Object.freeze([1.4, 1.4]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0x8ef2f8, opacity: 0.44 }),
-  Object.freeze({ position: Object.freeze([toLX(71), toLY(46), toLZ(68)]), size: Object.freeze([1.4, 1.4]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0x8ef2f8, opacity: 0.44 }),
-  Object.freeze({ position: Object.freeze([toLX(71), toLY(46), toLZ(80)]), size: Object.freeze([1.4, 1.4]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0x8ef2f8, opacity: 0.44 }),
-  Object.freeze({ position: Object.freeze([toLX(71), toLY(46), toLZ(92)]), size: Object.freeze([1.4, 1.4]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0x8ef2f8, opacity: 0.44 }),
+  Object.freeze({ position: Object.freeze([toLX(46), toLY(74), toLZ(89)]), size: Object.freeze([1.4, 1.4]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0x8ef2f8, opacity: 0.44 }),
+  Object.freeze({ position: Object.freeze([toLX(46), toLY(74), toLZ(108)]), size: Object.freeze([1.4, 1.4]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0x8ef2f8, opacity: 0.44 }),
+  Object.freeze({ position: Object.freeze([toLX(46), toLY(74), toLZ(128)]), size: Object.freeze([1.4, 1.4]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0x8ef2f8, opacity: 0.44 }),
+  Object.freeze({ position: Object.freeze([toLX(46), toLY(74), toLZ(147)]), size: Object.freeze([1.4, 1.4]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0x8ef2f8, opacity: 0.44 }),
+  Object.freeze({ position: Object.freeze([toLX(114), toLY(74), toLZ(89)]), size: Object.freeze([1.4, 1.4]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0x8ef2f8, opacity: 0.44 }),
+  Object.freeze({ position: Object.freeze([toLX(114), toLY(74), toLZ(108)]), size: Object.freeze([1.4, 1.4]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0x8ef2f8, opacity: 0.44 }),
+  Object.freeze({ position: Object.freeze([toLX(114), toLY(74), toLZ(128)]), size: Object.freeze([1.4, 1.4]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0x8ef2f8, opacity: 0.44 }),
+  Object.freeze({ position: Object.freeze([toLX(114), toLY(74), toLZ(147)]), size: Object.freeze([1.4, 1.4]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0x8ef2f8, opacity: 0.44 }),
 ]);
 
 // ---- Static top-level clothParts (8 Emeraldbough silk banners hanging on bridgehead towers & eaves) ----
 export const clothParts = Object.freeze([
-  Object.freeze({ position: Object.freeze([toLX(28), toLY(48), toLZ(113.5)]), size: Object.freeze([0.7, 1.9]), rotation: Object.freeze([0, 0, 0]), tint: PAL.bannerTeal, pin: 'top', amplitude: 0.06, phase: 0.0 }),
-  Object.freeze({ position: Object.freeze([toLX(72), toLY(48), toLZ(113.5)]), size: Object.freeze([0.7, 1.9]), rotation: Object.freeze([0, 0, 0]), tint: PAL.bannerGold, pin: 'top', amplitude: 0.06, phase: 0.8 }),
-  Object.freeze({ position: Object.freeze([toLX(28), toLY(48), toLZ(34.5)]), size: Object.freeze([0.7, 1.9]), rotation: Object.freeze([0, 3.1416, 0]), tint: PAL.bannerGold, pin: 'top', amplitude: 0.06, phase: 1.6 }),
-  Object.freeze({ position: Object.freeze([toLX(72), toLY(48), toLZ(34.5)]), size: Object.freeze([0.7, 1.9]), rotation: Object.freeze([0, 3.1416, 0]), tint: PAL.bannerTeal, pin: 'top', amplitude: 0.06, phase: 2.4 }),
-  Object.freeze({ position: Object.freeze([toLX(25), toLY(44), toLZ(62)]), size: Object.freeze([0.55, 1.4]), rotation: Object.freeze([0, 1.5708, 0]), tint: PAL.bannerTeal, pin: 'top', amplitude: 0.065, phase: 3.2 }),
-  Object.freeze({ position: Object.freeze([toLX(25), toLY(44), toLZ(86)]), size: Object.freeze([0.55, 1.4]), rotation: Object.freeze([0, 1.5708, 0]), tint: PAL.bannerGold, pin: 'top', amplitude: 0.065, phase: 4.0 }),
-  Object.freeze({ position: Object.freeze([toLX(75), toLY(44), toLZ(62)]), size: Object.freeze([0.55, 1.4]), rotation: Object.freeze([0, -1.5708, 0]), tint: PAL.bannerGold, pin: 'top', amplitude: 0.065, phase: 4.8 }),
-  Object.freeze({ position: Object.freeze([toLX(75), toLY(44), toLZ(86)]), size: Object.freeze([0.55, 1.4]), rotation: Object.freeze([0, -1.5708, 0]), tint: PAL.bannerTeal, pin: 'top', amplitude: 0.065, phase: 5.6 }),
+  Object.freeze({ position: Object.freeze([toLX(45), toLY(77), toLZ(181.5)]), size: Object.freeze([0.7, 1.9]), rotation: Object.freeze([0, 0, 0]), tint: PAL.bannerTeal, pin: 'top', amplitude: 0.06, phase: 0.0 }),
+  Object.freeze({ position: Object.freeze([toLX(115), toLY(77), toLZ(181.5)]), size: Object.freeze([0.7, 1.9]), rotation: Object.freeze([0, 0, 0]), tint: PAL.bannerGold, pin: 'top', amplitude: 0.06, phase: 0.8 }),
+  Object.freeze({ position: Object.freeze([toLX(45), toLY(77), toLZ(54.5)]), size: Object.freeze([0.7, 1.9]), rotation: Object.freeze([0, 3.1416, 0]), tint: PAL.bannerGold, pin: 'top', amplitude: 0.06, phase: 1.6 }),
+  Object.freeze({ position: Object.freeze([toLX(115), toLY(77), toLZ(54.5)]), size: Object.freeze([0.7, 1.9]), rotation: Object.freeze([0, 3.1416, 0]), tint: PAL.bannerTeal, pin: 'top', amplitude: 0.06, phase: 2.4 }),
+  Object.freeze({ position: Object.freeze([toLX(40), toLY(70), toLZ(99)]), size: Object.freeze([0.55, 1.4]), rotation: Object.freeze([0, 1.5708, 0]), tint: PAL.bannerTeal, pin: 'top', amplitude: 0.065, phase: 3.2 }),
+  Object.freeze({ position: Object.freeze([toLX(40), toLY(70), toLZ(137)]), size: Object.freeze([0.55, 1.4]), rotation: Object.freeze([0, 1.5708, 0]), tint: PAL.bannerGold, pin: 'top', amplitude: 0.065, phase: 4.0 }),
+  Object.freeze({ position: Object.freeze([toLX(120), toLY(70), toLZ(99)]), size: Object.freeze([0.55, 1.4]), rotation: Object.freeze([0, -1.5708, 0]), tint: PAL.bannerGold, pin: 'top', amplitude: 0.065, phase: 4.8 }),
+  Object.freeze({ position: Object.freeze([toLX(120), toLY(70), toLZ(137)]), size: Object.freeze([0.55, 1.4]), rotation: Object.freeze([0, -1.5708, 0]), tint: PAL.bannerTeal, pin: 'top', amplitude: 0.065, phase: 5.6 }),
 ]);
 
 // ---- Static top-level furnishingMeta & atomicSpec v1 ----
@@ -272,48 +279,48 @@ export const atomicSpec = Object.freeze({
       kind: 'door',
       socket: 'sock_bridge_gate_left',
       node: 'bridge_gate_left',
-      at: Object.freeze([toLX(33), toLY(21), toLZ(106)]),
+      at: Object.freeze([toLX(53), toLY(33), toLZ(169)]),
     }),
     Object.freeze({
       id: 'port_bridge_gate_right',
       kind: 'control',
       socket: 'sock_bridge_gate_right',
       node: 'bridge_gate_right',
-      at: Object.freeze([toLX(67), toLY(21), toLZ(106)]),
+      at: Object.freeze([toLX(107), toLY(33), toLZ(169)]),
     }),
     Object.freeze({
       id: 'port_canal_overlook',
       kind: 'counter',
       socket: 'sock_canal_overlook',
-      at: Object.freeze([toLX(31), toLY(30), toLZ(74)]),
+      at: Object.freeze([toLX(50), toLY(48), toLZ(118)]),
     }),
     Object.freeze({
       id: 'port_canal_water',
       kind: 'water',
       socket: 'sock_canal_bank_water',
-      at: Object.freeze([toLX(18), 0.72, toLZ(101)]),
+      at: Object.freeze([toLX(29), 0.72, toLZ(162)]),
     }),
     Object.freeze({
       id: 'port_bridge_bench',
       kind: 'seat',
       socket: 'sock_bridge_bench',
-      at: Object.freeze([toLX(68), toLY(27), toLZ(74)]),
+      at: Object.freeze([toLX(109), toLY(43), toLZ(118)]),
     }),
     Object.freeze({
       id: 'port_south_lantern',
       kind: 'light',
       socket: 'sock_south_lantern',
-      at: Object.freeze([toLX(26), toLY(46), toLZ(112)]),
+      at: Object.freeze([toLX(42), toLY(74), toLZ(179)]),
     }),
   ]),
 });
 
 // ---- Geometry helpers ----
 function deckYAtZ(z) {
-  if (z <= 45) return 20;
-  if (z >= 102) return 20;
-  const u = (z - 74) / 28;
-  return Math.round(24 - 4 * u * u);
+  if (z <= 73) return 32;
+  if (z >= 163) return 32;
+  const u = (z - CZ) / 45;
+  return Math.round(38 - 6 * u * u);
 }
 
 function fixInvertedWinding(node) {
@@ -368,36 +375,42 @@ function meshLocalGrid(subGrid, lodStep, originX, originY, originZ) {
   return bufs;
 }
 
-// ---- Build local-space kinetic child meshes (ZERO double-offset) ----
+// ---- Build local-space kinetic child meshes (0.0625m high-detail, ZERO double-offset) ----
 function buildBridgeGateLeafBuffers(lodStep, side) {
-  const sg = new VoxelCraftGrid(18, 28, 4, { voxelSizeMeters: VS });
+  const sg = new VoxelCraftGrid(28, 44, 6, { voxelSizeMeters: VS });
   const xStart = side < 0 ? 0 : 2;
-  const xEnd = side < 0 ? 15 : 17;
-  const hingeX = side < 0 ? 0 : 17;
-  sg.box(xStart, 0, 1, xEnd, 1, 2, P_CEDAR_DK, 'timber_oak');
-  sg.box(xStart, 24, 1, xEnd, 25, 2, P_CEDAR_DK, 'timber_oak');
-  sg.box(xStart, 0, 1, xStart + 1, 25, 2, P_BIRCH, 'timber_oak');
-  sg.box(xEnd - 1, 0, 1, xEnd, 25, 2, P_BIRCH, 'timber_oak');
-  sg.box(xStart, 12, 1, xEnd, 13, 2, P_CEDAR, 'timber_oak');
-  for (let x = xStart + 3; x <= xEnd - 3; x += 3) {
-    sg.box(x, 2, 1, x, 24, 2, P_BIRCH_MID, 'timber_oak');
-    sg.box(x, 25, 1, x, 27, 2, P_BRONZE, 'forged_metal');
+  const xEnd = side < 0 ? 25 : 27;
+  const hingeX = side < 0 ? 0 : 27;
+  sg.box(xStart, 0, 1, xEnd, 2, 4, P_CEDAR_DK, 'timber_oak');
+  sg.box(xStart, 38, 1, xEnd, 40, 4, P_CEDAR_DK, 'timber_oak');
+  sg.box(xStart, 0, 1, xStart + 2, 40, 4, P_BIRCH, 'timber_oak');
+  sg.box(xEnd - 2, 0, 1, xEnd, 40, 4, P_BIRCH, 'timber_oak');
+  sg.box(xStart, 19, 1, xEnd, 21, 4, P_CEDAR, 'timber_oak');
+  for (let x = xStart + 5; x <= xEnd - 5; x += 4) {
+    sg.box(x, 3, 2, x + 1, 37, 3, P_BIRCH_MID, 'timber_oak');
+    sg.box(x, 40, 2, x + 1, 43, 3, P_BRONZE, 'forged_metal');
   }
   const midX = Math.round((xStart + xEnd) / 2);
-  sg.box(midX - 2, 10, 1, midX + 2, 15, 2, P_BRONZE, 'forged_metal');
-  return meshLocalGrid(sg, lodStep, -hingeX * VS, 0, -1.5 * VS);
+  sg.box(midX - 3, 16, 1, midX + 3, 24, 4, P_BRONZE, 'forged_metal');
+  return meshLocalGrid(sg, lodStep, -hingeX * VS, 0, -2.5 * VS);
 }
 
 function buildHangingLanternBuffers(lodStep) {
-  const sg = new VoxelCraftGrid(8, 16, 8, { voxelSizeMeters: VS });
-  const cx = 4;
-  const cz = 4;
-  sg.box(cx, 9, cz, cx, 15, cz, P_IRON, 'forged_metal');
-  sg.box(cx - 2, 8, cz - 2, cx + 2, 9, cz + 2, P_BRONZE, 'forged_metal');
-  sg.box(cx - 2, 3, cz - 2, cx + 2, 4, cz + 2, P_BRONZE_DK, 'forged_metal');
-  sg.box(cx - 1, 5, cz - 1, cx + 1, 7, cz + 1, P_GLOW_SEA, 'emissive_glow');
-  sg.box(cx, 1, cz, cx, 2, cz, P_BRONZE, 'forged_metal');
-  return meshLocalGrid(sg, lodStep, -cx * VS, -15 * VS, -cz * VS);
+  const sg = new VoxelCraftGrid(12, 24, 12, { voxelSizeMeters: VS });
+  const cx = 6;
+  const cz = 6;
+  sg.box(cx, 14, cz, cx, 23, cz, P_IRON, 'forged_metal');
+  sg.box(cx - 3, 12, cz - 3, cx + 3, 14, cz + 3, P_BRONZE, 'forged_metal');
+  sg.box(cx - 3, 5, cz - 3, cx + 3, 6, cz + 3, P_BRONZE_DK, 'forged_metal');
+  sg.box(cx - 2, 7, cz - 2, cx + 2, 11, cz + 2, P_GLOW_SEA, 'emissive_glow');
+  for (const dx of [-3, 3]) {
+    for (const dz of [-3, 3]) {
+      sg.box(cx + dx, 7, cz + dz, cx + dx, 11, cz + dz, P_IRON, 'forged_metal');
+    }
+  }
+  sg.box(cx - 1, 2, cz - 1, cx + 1, 4, cz + 1, P_BRONZE, 'forged_metal');
+  sg.box(cx, 0, cz, cx, 1, cz, P_BRONZE, 'forged_metal');
+  return meshLocalGrid(sg, lodStep, -cx * VS, -23 * VS, -cz * VS);
 }
 
 function attachKineticChildren(handle, isLod1) {
@@ -408,225 +421,303 @@ function attachKineticChildren(handle, isLod1) {
     {
       name: 'bridge_gate_left',
       isBone: true,
-      position: [toLX(33), toLY(21), toLZ(106)],
-      pivot: [toLX(33), toLY(21), toLZ(106)],
+      position: [toLX(53), toLY(33), toLZ(169)],
+      pivot: [toLX(53), toLY(33), toLZ(169)],
       rotation: [0, 0, 0],
       buffers: buildBridgeGateLeafBuffers(lodStep, -1),
     },
     {
       name: 'bridge_gate_right',
       isBone: true,
-      position: [toLX(67), toLY(21), toLZ(106)],
-      pivot: [toLX(67), toLY(21), toLZ(106)],
+      position: [toLX(107), toLY(33), toLZ(169)],
+      pivot: [toLX(107), toLY(33), toLZ(169)],
       rotation: [0, 0, 0],
       buffers: buildBridgeGateLeafBuffers(lodStep, 1),
     },
     {
       name: 'lantern_chime_west',
       isBone: true,
-      position: [toLX(24), toLY(57), toLZ(74)],
-      pivot: [toLX(24), toLY(57), toLZ(74)],
+      position: [toLX(38), toLY(91), toLZ(118)],
+      pivot: [toLX(38), toLY(91), toLZ(118)],
       rotation: [0, 0, 0],
       buffers: buildHangingLanternBuffers(lodStep),
     },
     {
       name: 'lantern_chime_east',
       isBone: true,
-      position: [toLX(76), toLY(57), toLZ(74)],
-      pivot: [toLX(76), toLY(57), toLZ(74)],
+      position: [toLX(122), toLY(91), toLZ(118)],
+      pivot: [toLX(122), toLY(91), toLZ(118)],
       rotation: [0, 0, 0],
       buffers: buildHangingLanternBuffers(lodStep),
     },
   );
 }
 
-// ---- Main voxel sculpting ----
-function sculptCanopyLanternBridge(g) {
-  // 1. Base Riverbed & Stone Embankment Apron (y = 0..1 flush at y = 0, exact x = 6..93, z = 4..143)
-  g.box(OCC_MIN_X, 0, OCC_MIN_Z, OCC_MAX_X, 1, OCC_MAX_Z, P_STONE_DK, 'stone_masonry');
+// ---- Main voxel sculpting (0.0625m high-resolution with ArchitecturalRelief) ----
+function sculptCanopyLanternBridge(g, isLod1) {
+  // 1. Base Riverbed & Stone Embankment Apron (y = 0..2 flush at y = 0, exact x = 10..149, z = 6..229)
+  g.box(OCC_MIN_X, 0, OCC_MIN_Z, OCC_MAX_X, 2, OCC_MAX_Z, P_STONE_DK, 'stone_masonry');
 
-  // Canal water basin between z = 46..101 (water surface at y = 7, stone bed at y = 2)
-  g.box(OCC_MIN_X + 2, 2, 46, OCC_MAX_X - 2, 2, 101, P_STONE_DK, 'stone_masonry');
-  for (let x = OCC_MIN_X + 2; x <= OCC_MAX_X - 2; x++) {
-    for (let z = 46; z <= 101; z++) {
-      const distEdge = Math.min(z - 46, 101 - z);
-      const isStreak = (x + z * 2) % 11 === 0 && distEdge > 4;
-      const fn = (distEdge <= 2 || isStreak) ? P_WATER_FM : (distEdge < 12 ? P_WATER_MD : P_WATER_DP);
-      g.set(x, 7, z, fn(x, 7, z), 'water_surface');
+  // Canal water basin between z = 74..162 (water surface at y = 11, stone bed at y = 3)
+  g.box(OCC_MIN_X + 3, 3, 74, OCC_MAX_X - 3, 3, 162, P_STONE_DK, 'stone_masonry');
+  for (let x = OCC_MIN_X + 3; x <= OCC_MAX_X - 3; x++) {
+    for (let z = 74; z <= 162; z++) {
+      const distEdge = Math.min(z - 74, 162 - z);
+      const isStreak = (x + z * 2) % 17 === 0 && distEdge > 6;
+      const fn = (distEdge <= 3 || isStreak) ? P_WATER_FM : (distEdge < 18 ? P_WATER_MD : P_WATER_DP);
+      g.set(x, 11, z, fn(x, 11, z), 'water_surface');
     }
   }
 
-  // North & South Mossy Stone Quay Embankments flanking the canal (z = 4..45 and z = 102..143)
-  g.box(OCC_MIN_X, 2, OCC_MIN_Z, OCC_MAX_X, 10, 45, P_STONE, 'stone_masonry');
-  g.box(OCC_MIN_X, 2, 102, OCC_MAX_X, 10, OCC_MAX_Z, P_STONE, 'stone_masonry');
-  g.box(OCC_MIN_X, 10, 43, OCC_MAX_X, 11, 45, P_MOSS, 'stone_masonry');
-  g.box(OCC_MIN_X, 10, 102, OCC_MAX_X, 11, 104, P_MOSS, 'stone_masonry');
-  for (const bx of [12, 87]) {
-    for (const bz of [43, 104]) {
-      g.box(bx - 1, 12, bz - 1, bx + 1, 17, bz + 1, P_STONE_LT, 'stone_masonry');
-      g.box(bx - 1, 18, bz - 1, bx + 1, 18, bz + 1, P_BRONZE, 'forged_metal');
+  // North & South Mossy Stone Quay Embankments flanking the canal (z = 6..73 and z = 163..229)
+  g.box(OCC_MIN_X, 3, OCC_MIN_Z, OCC_MAX_X, 16, 73, P_STONE, 'stone_masonry');
+  g.box(OCC_MIN_X, 3, 163, OCC_MAX_X, 16, OCC_MAX_Z, P_STONE, 'stone_masonry');
+  g.box(OCC_MIN_X, 15, 69, OCC_MAX_X, 17, 73, P_MOSS, 'stone_masonry');
+  g.box(OCC_MIN_X, 15, 163, OCC_MAX_X, 17, 167, P_MOSS, 'stone_masonry');
+
+  // Embankment mooring bollards with bronze caps
+  for (const bx of [19, 140]) {
+    for (const bz of [69, 167]) {
+      g.box(bx - 2, 18, bz - 2, bx + 2, 27, bz + 2, P_STONE_LT, 'stone_masonry');
+      g.box(bx - 2, 28, bz - 2, bx + 2, 29, bz + 2, P_BRONZE, 'forged_metal');
     }
   }
   // Carved bronze water spouts on North-West & South-East embankments matching waterLayout.flows
-  g.box(15, 9, 44, 17, 11, 46, P_BRONZE, 'forged_metal');
-  g.box(83, 9, 101, 85, 11, 103, P_BRONZE, 'forged_metal');
+  g.box(24, 14, 71, 28, 17, 75, P_BRONZE, 'forged_metal');
+  g.box(132, 14, 161, 136, 17, 165, P_BRONZE, 'forged_metal');
 
-  // 2. Twin Bridgehead Stone Abutments (North z = 22..45, South z = 102..125, x = 22..77, y = 11..20)
-  for (const [z0, z1] of [[22, 45], [102, 125]]) {
-    g.box(22, 11, z0, 77, 20, z1, P_STONE, 'stone_masonry');
-    g.box(21, 19, z0, 78, 20, z1, P_STONE_LT, 'stone_masonry');
-    for (const px of [24, 71]) {
-      g.box(px, 2, z0 === 22 ? 42 : 101, px + 5, 20, z0 === 22 ? 47 : 106, P_MOSS, 'stone_masonry');
-      g.box(px + 1, 8, z0 === 22 ? 45 : 100, px + 4, 21, z0 === 22 ? 48 : 103, P_CEDAR_DK, 'timber_oak');
+  // 2. Twin Bridgehead Stone Abutments (North z = 35..73, South z = 163..200, x = 35..124, y = 17..32)
+  const fAbutLeft = wallFrame(g, 'left', 35);
+  const fAbutRight = wallFrame(g, 'right', 124);
+  for (const [z0, z1] of [[35, 73], [163, 200]]) {
+    g.box(35, 17, z0, 124, 32, z1, P_STONE, 'stone_masonry');
+    g.box(34, 30, z0, 125, 32, z1, P_STONE_LT, 'stone_masonry');
+    // Mossy stone & timber cutwater piers projecting into the canal
+    for (const px of [38, 114]) {
+      g.box(px, 3, z0 === 35 ? 67 : 162, px + 8, 32, z0 === 35 ? 75 : 170, P_MOSS, 'stone_masonry');
+      g.box(px + 1, 12, z0 === 35 ? 72 : 160, px + 7, 33, z0 === 35 ? 77 : 165, P_CEDAR_DK, 'timber_oak');
     }
-    g.box(31, 20, z0, 69, 20, z1, P_CEDAR_WM, 'timber_oak');
+    // Cedar deck inlay across bridgehead terrace
+    g.box(50, 32, z0, 110, 32, z1, P_CEDAR_WM, 'timber_oak');
+
+    // ArchitecturalRelief: blind relieving arches & stepped piers on abutment flanks
+    if (!isLod1) {
+      const midZ = Math.round((z0 + z1) * 0.5);
+      for (const stamp of [fAbutLeft, fAbutRight]) {
+        steppedPier(stamp, { center: z0 + 4, base: 17, spring: 31, half: 2, stone: P_STONE_LT, trim: P_MOSS });
+        steppedPier(stamp, { center: z1 - 4, base: 17, spring: 31, half: 2, stone: P_STONE_LT, trim: P_MOSS });
+        archRing(stamp, {
+          center: midZ,
+          spring: 21,
+          radius: 7,
+          thickness: 2,
+          depth: 3,
+          stone: P_STONE_LT,
+          joint: PAL.mortarJoint,
+          key: PAL.bronze,
+        });
+      }
+    }
   }
 
-  // 3. Smooth 1-Voxel-Rise Stone Approach Stairs (South +Z z = 126..143, North -Z z = 4..21)
-  for (let s = 0; s < 10; s++) {
-    const zS = 135 - s;
-    const zN = 12 + s;
-    const yTop = 11 + s;
-    g.box(32, 11, zS, 68, yTop, zS, P_STONE_LT, 'stone_masonry');
-    g.box(28, 11, zS, 31, yTop + 4, zS, P_STONE, 'stone_masonry');
-    g.box(69, 11, zS, 72, yTop + 4, zS, P_STONE, 'stone_masonry');
-    g.box(32, 11, zN, 68, yTop, zN, P_STONE_LT, 'stone_masonry');
-    g.box(28, 11, zN, 31, yTop + 4, zN, P_STONE, 'stone_masonry');
-    g.box(69, 11, zN, 72, yTop + 4, zN, P_STONE, 'stone_masonry');
+  // 3. Smooth Stone Approach Stairs (South +Z z = 201..229, North -Z z = 6..34)
+  for (let s = 0; s < 16; s++) {
+    const zS = 216 - s;
+    const zN = 19 + s;
+    const yTop = 17 + s;
+    g.box(51, 17, zS, 109, yTop, zS, P_STONE_LT, 'stone_masonry');
+    g.box(45, 17, zS, 50, yTop + 6, zS, P_STONE, 'stone_masonry');
+    g.box(110, 17, zS, 115, yTop + 6, zS, P_STONE, 'stone_masonry');
+    g.box(51, 17, zN, 109, yTop, zN, P_STONE_LT, 'stone_masonry');
+    g.box(45, 17, zN, 50, yTop + 6, zN, P_STONE, 'stone_masonry');
+    g.box(110, 17, zN, 115, yTop + 6, zN, P_STONE, 'stone_masonry');
   }
-  for (let s = 0; s < 8; s++) {
-    const yTop = 10 - s;
-    g.box(32, 2, 136 + s, 68, yTop, 136 + s, P_STONE_LT, 'stone_masonry');
-    g.box(32, 2, 11 - s, 68, yTop, 11 - s, P_STONE_LT, 'stone_masonry');
+  for (let s = 0; s < 13; s++) {
+    const yTop = 16 - s;
+    g.box(51, 3, 217 + s, 109, yTop, 217 + s, P_STONE_LT, 'stone_masonry');
+    g.box(51, 3, 18 - s, 109, yTop, 18 - s, P_STONE_LT, 'stone_masonry');
   }
 
-  // 4. Central Arched Covered Span Deck & Parabolic Cedar Arch Ribs (z = 46..101)
-  for (let z = 46; z <= 101; z++) {
+  // 4. Central Arched Covered Span Deck & Parabolic Cedar Arch Ribs (z = 74..162)
+  for (let z = 74; z <= 162; z++) {
     const dy = deckYAtZ(z);
-    g.box(30, dy - 1, z, 70, dy, z, z % 3 === 0 ? P_CEDAR : P_CEDAR_WM, 'timber_oak');
-    g.box(28, dy - 2, z, 30, dy + 1, z, P_CEDAR_DK, 'timber_oak');
-    g.box(70, dy - 2, z, 72, dy + 1, z, P_CEDAR_DK, 'timber_oak');
+    g.box(48, dy - 2, z, 112, dy, z, z % 4 === 0 ? P_CEDAR : P_CEDAR_WM, 'timber_oak');
+    g.box(45, dy - 3, z, 48, dy + 1, z, P_CEDAR_DK, 'timber_oak');
+    g.box(112, dy - 3, z, 115, dy + 1, z, P_CEDAR_DK, 'timber_oak');
 
-    const u = (z - 74) / 28;
-    const ribY = Math.round(21 - 11 * u * u);
-    g.box(28, Math.max(9, ribY - 2), z, 32, Math.min(dy - 1, ribY + 1), z, P_CEDAR_DK, 'timber_oak');
-    g.box(68, Math.max(9, ribY - 2), z, 72, Math.min(dy - 1, ribY + 1), z, P_CEDAR_DK, 'timber_oak');
-    if ((z - 46) % 6 === 0 && dy - 2 > ribY + 1) {
-      g.box(29, ribY + 1, z, 31, dy - 2, z, P_CEDAR, 'timber_oak');
-      g.box(69, ribY + 1, z, 71, dy - 2, z, P_CEDAR, 'timber_oak');
+    // Deep parabolic cedar arch ribs beneath the deck
+    const u = (z - CZ) / 45;
+    const ribY = Math.round(33 - 17 * u * u);
+    g.box(45, Math.max(14, ribY - 3), z, 51, Math.min(dy - 2, ribY + 1), z, P_CEDAR_DK, 'timber_oak');
+    g.box(109, Math.max(14, ribY - 3), z, 115, Math.min(dy - 2, ribY + 1), z, P_CEDAR_DK, 'timber_oak');
+    if ((z - 74) % 9 === 0 && dy - 3 > ribY + 1) {
+      g.box(46, ribY + 1, z, 50, dy - 3, z, P_CEDAR, 'timber_oak');
+      g.box(110, ribY + 1, z, 114, dy - 3, z, P_CEDAR, 'timber_oak');
     }
 
-    g.box(29, dy + 1, z, 30, dy + 3, z, P_BIRCH_MID, 'timber_oak');
-    g.box(70, dy + 1, z, 71, dy + 3, z, P_BIRCH_MID, 'timber_oak');
-    g.box(28, dy + 10, z, 31, dy + 11, z, P_CEDAR, 'timber_oak');
-    g.box(69, dy + 10, z, 72, dy + 11, z, P_CEDAR, 'timber_oak');
-    if (z % 3 === 0) {
-      g.box(29, dy + 4, z, 30, dy + 9, z, P_BIRCH, 'timber_oak');
-      g.box(70, dy + 4, z, 71, dy + 9, z, P_BIRCH, 'timber_oak');
+    // Carved birch gallery balustrade (y = dy+1..dy+17)
+    g.box(46, dy + 1, z, 48, dy + 4, z, P_BIRCH_MID, 'timber_oak');
+    g.box(112, dy + 1, z, 114, dy + 4, z, P_BIRCH_MID, 'timber_oak');
+    g.box(45, dy + 15, z, 49, dy + 17, z, P_CEDAR, 'timber_oak');
+    g.box(111, dy + 15, z, 115, dy + 17, z, P_CEDAR, 'timber_oak');
+    if (z % 4 === 0) {
+      g.box(46, dy + 5, z, 48, dy + 14, z, P_BIRCH, 'timber_oak');
+      g.box(112, dy + 5, z, 114, dy + 14, z, P_BIRCH, 'timber_oak');
     }
   }
-  g.box(65, 24, 66, 69, 28, 82, P_CEDAR, 'timber_oak');
+  // Built-in East overlook cedar bench (clear of center walkway x = 53..103)
+  g.box(104, 38, 106, 110, 44, 130, P_CEDAR, 'timber_oak');
 
-  // 5. Gallery Columns, Glazed Clerestory Framing & Hanging Eave Lanterns (z = 48..99)
-  for (const cz of [50, 62, 74, 86, 98]) {
+  // 5. Gallery Columns, Glazed Clerestory Arches & Hanging Eave Lanterns (z = 76..160)
+  const fSpanLeft = wallFrame(g, 'left', 46);
+  const fSpanRight = wallFrame(g, 'right', 114);
+  for (const cz of [80, 99, 118, 137, 156]) {
     const dy = deckYAtZ(cz);
-    for (const cx of [29, 71]) {
-      g.box(cx - 1, dy + 1, cz - 1, cx + 1, 58, cz + 1, P_BIRCH, 'timber_oak');
-      for (let by = dy + 6; by <= 54; by += 7) {
-        g.box(cx - 1, by, cz - 1, cx + 1, by, cz + 1, P_BARK, 'timber_oak');
+    for (const cx of [46, 114]) {
+      g.box(cx - 2, dy + 1, cz - 2, cx + 2, 93, cz + 2, P_BIRCH, 'timber_oak');
+      for (let by = dy + 9; by <= 86; by += 11) {
+        g.box(cx - 2, by, cz - 2, cx + 2, by + 1, cz + 2, P_BARK, 'timber_oak');
       }
       const outDir = cx < CX ? -1 : 1;
-      g.box(cx + outDir * 2, 53, cz - 1, cx + outDir * 4, 57, cz + 1, P_CEDAR_DK, 'timber_oak');
+      g.box(cx + outDir * 3, 85, cz - 2, cx + outDir * 6, 91, cz + 2, P_CEDAR_DK, 'timber_oak');
     }
   }
-  g.box(28, 55, 46, 31, 59, 101, P_CEDAR_DK, 'timber_oak');
-  g.box(69, 55, 46, 72, 59, 101, P_CEDAR_DK, 'timber_oak');
-  g.box(29, 38, 46, 30, 39, 101, P_CEDAR, 'timber_oak');
-  g.box(70, 38, 46, 71, 39, 101, P_CEDAR, 'timber_oak');
+  // Upper eave girders & clerestory sill beams
+  g.box(45, 88, 74, 49, 94, 162, P_CEDAR_DK, 'timber_oak');
+  g.box(111, 88, 74, 115, 94, 162, P_CEDAR_DK, 'timber_oak');
+  g.box(46, 61, 74, 48, 63, 162, P_CEDAR, 'timber_oak');
+  g.box(112, 61, 74, 114, 63, 162, P_CEDAR, 'timber_oak');
 
-  // 8 Fixed Glowing Turquoise Sea-Glass Eave Lanterns cleanly anchored to roof eave (y = 51..58)
-  for (const lz of [56, 68, 80, 92]) {
-    for (const lx of [24, 76]) {
-      g.box(lx, 51, lz, lx, 58, lz, P_IRON, 'forged_metal');
-      g.box(lx - 1, 50, lz - 1, lx + 1, 50, lz + 1, P_BRONZE, 'forged_metal');
-      g.box(lx - 1, 47, lz - 1, lx, 49, lz, P_GLOW_SEA, 'emissive_glow');
-      g.box(lx - 1, 46, lz - 1, lx + 1, 46, lz + 1, P_BRONZE_DK, 'forged_metal');
+  // ArchitecturalRelief: carved clerestory gallery arch eyebrows between columns
+  if (!isLod1) {
+    for (const bz of [89, 108, 128, 147]) {
+      archRing(fSpanLeft, {
+        center: bz,
+        spring: 78,
+        radius: 6,
+        thickness: 2,
+        depth: 3,
+        stone: P_BIRCH_MID,
+        joint: PAL.birchBark,
+        key: PAL.bronze,
+      });
+      archRing(fSpanRight, {
+        center: bz,
+        spring: 78,
+        radius: 6,
+        thickness: 2,
+        depth: 3,
+        stone: P_BIRCH_MID,
+        joint: PAL.birchBark,
+        key: PAL.bronze,
+      });
     }
   }
 
-  // 6. Watertight Pitched Emerald-Tile Central Gallery Roof (z = 46..101, y = 57..78)
-  for (let step = 0; step <= 26; step++) {
-    const xL = 23 + step;
-    const xR = 77 - step;
-    const yR = 57 + Math.round(step * 0.78);
+  // 8 Fixed Glowing Turquoise Sea-Glass Eave Lanterns cleanly anchored to roof eave (y = 74..92)
+  for (const lz of [89, 108, 128, 147]) {
+    for (const lx of [38, 122]) {
+      g.box(lx, 81, lz, lx, 92, lz, P_IRON, 'forged_metal');
+      g.box(lx - 2, 79, lz - 2, lx + 2, 80, lz + 2, P_BRONZE, 'forged_metal');
+      g.box(lx - 1, 75, lz - 1, lx + 1, 78, lz + 1, P_GLOW_SEA, 'emissive_glow');
+      g.box(lx - 2, 73, lz - 2, lx + 2, 74, lz + 2, P_BRONZE_DK, 'forged_metal');
+    }
+  }
+
+  // 6. Watertight Pitched Emerald-Tile Central Gallery Roof (z = 74..162, y = 91..125)
+  for (let step = 0; step <= 42; step++) {
+    const xL = 37 + step;
+    const xR = 123 - step;
+    const yR = 91 + Math.round(step * 0.79);
     if (xL > xR) break;
-    const tileFn = step % 2 === 0 ? P_EMERALD : P_EMERALD_LT;
-    g.box(xL, yR, 46, xL + 1, yR + 2, 101, tileFn, 'stone_masonry');
-    g.box(xR - 1, yR, 46, xR, yR + 2, 101, tileFn, 'stone_masonry');
-    g.box(xL + 1, yR - 1, 47, xL + 2, yR, 100, P_CEDAR_DK, 'timber_oak');
-    g.box(xR - 2, yR - 1, 47, xR - 1, yR, 100, P_CEDAR_DK, 'timber_oak');
+    const tileFn = step % 3 === 0 ? P_EMERALD_LT : P_EMERALD;
+    g.box(xL, yR, 74, xL + 1, yR + 3, 162, tileFn, 'stone_masonry');
+    g.box(xR - 1, yR, 74, xR, yR + 3, 162, tileFn, 'stone_masonry');
+    g.box(xL + 2, yR - 2, 75, xL + 3, yR, 161, P_CEDAR_DK, 'timber_oak');
+    g.box(xR - 3, yR - 2, 75, xR - 2, yR, 161, P_CEDAR_DK, 'timber_oak');
   }
-  g.box(49, 77, 46, 51, 79, 101, P_BRONZE, 'forged_metal');
+  g.box(78, 123, 74, 82, 127, 162, P_BRONZE, 'forged_metal');
 
-  // 7. Twin Living-Wood Bridgehead Gate Towers (North z = 36..48, South z = 100..112, y = 21..106)
-  for (const tz of [42, 106]) {
-    for (const px of [28, 72]) {
-      g.box(px - 4, 21, tz - 5, px + 4, 64, tz + 5, P_BIRCH, 'timber_oak');
-      for (let by = 26; by <= 60; by += 8) {
-        g.box(px - 4, by, tz - 5, px + 4, by + 1, tz + 5, P_BARK, 'timber_oak');
+  // 7. Twin Living-Wood Bridgehead Gate Towers (North tz = 67, South tz = 169, y = 33..170)
+  for (const tz of [67, 169]) {
+    for (const px of [45, 115]) {
+      g.box(px - 6, 33, tz - 8, px + 6, 102, tz + 8, P_BIRCH, 'timber_oak');
+      for (let by = 41; by <= 96; by += 12) {
+        g.box(px - 6, by, tz - 8, px + 6, by + 2, tz + 8, P_BARK, 'timber_oak');
       }
-      g.box(px - 5, 21, tz - 6, px + 5, 24, tz + 6, P_STONE_LT, 'stone_masonry');
-      g.box(px - 5, 62, tz - 6, px + 5, 65, tz + 6, P_CEDAR_DK, 'timber_oak');
-      const outX = px < CX ? px - 5 : px + 4;
-      g.box(outX, 34, tz - 4, outX + 1, 58, tz + 4, P_LEAF, 'timber_oak');
-      g.box(outX, 42, tz - 3, outX + 1, 54, tz + 3, P_LEAF_LT, 'timber_oak');
+      g.box(px - 8, 33, tz - 9, px + 8, 38, tz + 9, P_STONE_LT, 'stone_masonry');
+      g.box(px - 8, 99, tz - 9, px + 8, 104, tz + 9, P_CEDAR_DK, 'timber_oak');
+      // Living canopy leaf clusters draping the outer flanks of the gate towers
+      const outX = px < CX ? px - 8 : px + 6;
+      g.box(outX, 54, tz - 6, outX + 2, 93, tz + 6, P_LEAF, 'timber_oak');
+      g.box(outX, 66, tz - 4, outX + 2, 86, tz + 4, P_LEAF_LT, 'timber_oak');
     }
 
-    g.box(24, 57, tz - 5, 76, 66, tz + 5, P_CEDAR_DK, 'timber_oak');
-    g.box(32, 56, tz - 6, 68, 58, tz + 6, P_BRONZE, 'forged_metal');
-    g.clearBox(33, 21, tz - 7, 67, 55, tz + 7);
+    // Tower lintel beam & bronze portal fascia
+    g.box(39, 91, tz - 8, 121, 105, tz + 8, P_CEDAR_DK, 'timber_oak');
+    g.box(51, 89, tz - 9, 109, 92, tz + 9, P_BRONZE, 'forged_metal');
 
-    // Upper Tower Lantern Chamber (y = 66..84) with anchored bronze beacon pedestal & hanger
-    g.box(32, 66, tz - 5, 68, 82, tz + 5, P_BIRCH_MID, 'timber_oak');
-    g.box(31, 66, tz - 6, 69, 68, tz + 6, P_CEDAR, 'timber_oak');
-    g.clearBox(45, 70, tz - 6, 55, 79, tz + 6);
-    g.box(47, 69, tz - 2, 53, 71, tz + 2, P_BRONZE_DK, 'forged_metal');
-    g.box(48, 72, tz - 2, 52, 76, tz + 2, P_GLOW_SEA, 'emissive_glow');
-    g.box(47, 77, tz - 2, 53, 78, tz + 2, P_BRONZE, 'forged_metal');
-    g.box(49, 78, tz - 1, 51, 80, tz + 1, P_IRON, 'forged_metal');
+    // ArchitecturalRelief: stepped piers and grand carved portal archRing on outer tower face
+    const faceSign = tz > CZ ? 1 : -1;
+    const towerFace = tz > CZ ? 'front' : 'rear';
+    const fTower = wallFrame(g, towerFace, tz + faceSign * 8);
+    steppedPier(fTower, { center: 45, base: 34, spring: 96, half: 3, stone: P_BIRCH_MID, trim: P_CEDAR_DK });
+    steppedPier(fTower, { center: 115, base: 34, spring: 96, half: 3, stone: P_BIRCH_MID, trim: P_CEDAR_DK });
+    archRing(fTower, {
+      center: CX,
+      spring: 64,
+      radius: 25,
+      thickness: 4,
+      depth: 4,
+      stone: P_BIRCH_MID,
+      joint: PAL.birchBark,
+      key: PAL.bronze,
+    });
+
+    // Ensure main walkable bridge gate portal is 100% clear (`x = 53..107, y = 33..88`)
+    g.clearBox(53, 33, tz - 11, 107, 88, tz + 11);
+
+    // Upper Tower Lantern Chamber (y = 105..134) with anchored bronze beacon pedestal & hanger
+    g.box(51, 105, tz - 8, 109, 131, tz + 8, P_BIRCH_MID, 'timber_oak');
+    g.box(49, 105, tz - 9, 111, 108, tz + 9, P_CEDAR, 'timber_oak');
+    g.clearBox(72, 112, tz - 9, 88, 126, tz + 9);
+    g.box(75, 110, tz - 3, 85, 113, tz + 3, P_BRONZE_DK, 'forged_metal');
+    g.box(76, 114, tz - 3, 84, 122, tz + 3, P_GLOW_SEA, 'emissive_glow');
+    g.box(75, 123, tz - 3, 85, 125, tz + 3, P_BRONZE, 'forged_metal');
+    g.box(78, 125, tz - 2, 82, 128, tz + 2, P_IRON, 'forged_metal');
 
     // Flanking warm golden portal lanterns anchored to outer face of towers
-    const faceSign = tz > CZ ? 1 : -1;
-    const faceZ = tz + faceSign * 6;
-    for (const lx of [28, 72]) {
-      g.box(lx - 1, 44, faceZ, lx + 1, 48, faceZ + faceSign, P_BRONZE_DK, 'forged_metal');
-      g.box(lx - 1, 45, faceZ, lx, 47, faceZ + faceSign, P_GLOW_WARM, 'emissive_rune');
+    const faceZ = tz + faceSign * 9;
+    for (const lx of [45, 115]) {
+      g.box(lx - 2, 70, faceZ, lx + 2, 77, faceZ + faceSign * 2, P_BRONZE_DK, 'forged_metal');
+      g.box(lx - 1, 72, faceZ, lx + 1, 75, faceZ + faceSign * 2, P_GLOW_WARM, 'emissive_rune');
     }
 
-    // Two-Tiered Flared Emerald-Tile Pagoda Roof on each Bridgehead Tower (y = 65..106)
-    for (let dy = 0; dy <= 4; dy++) {
-      const pad = 8 - dy;
-      g.box(24 - pad, 65 + dy, tz - 5 - pad, 76 + pad, 65 + dy, tz + 5 + pad, dy % 2 === 0 ? P_EMERALD : P_EMERALD_DK, 'stone_masonry');
+    // Two-Tiered Flared Emerald-Tile Pagoda Roof on each Bridgehead Tower (y = 104..170)
+    for (let dy = 0; dy <= 7; dy++) {
+      const pad = 12 - Math.round(dy * 1.4);
+      g.box(39 - pad, 104 + dy, tz - 8 - pad, 121 + pad, 104 + dy, tz + 8 + pad, dy % 2 === 0 ? P_EMERALD : P_EMERALD_DK, 'stone_masonry');
     }
-    for (let dy = 0; dy <= 18; dy++) {
-      const xHalf = Math.max(2, 24 - Math.round(dy * 1.25));
-      const zHalf = Math.max(2, 11 - Math.round(dy * 0.55));
+    for (let dy = 0; dy <= 30; dy++) {
+      const xHalf = Math.max(3, 38 - Math.round(dy * 1.2));
+      const zHalf = Math.max(3, 17 - Math.round(dy * 0.5));
       const tileFn = dy % 2 === 0 ? P_EMERALD : P_EMERALD_LT;
-      g.box(CX - xHalf, 83 + dy, tz - zHalf, CX + xHalf, 83 + dy, tz + zHalf, tileFn, 'stone_masonry');
+      g.box(CX - xHalf, 132 + dy, tz - zHalf, CX + xHalf, 132 + dy, tz + zHalf, tileFn, 'stone_masonry');
     }
-    g.box(CX - 2, 102, tz - 1, CX + 2, 103, tz + 1, P_BRONZE, 'forged_metal');
-    g.box(CX, 104, tz, CX, 106, tz, P_BRONZE, 'forged_metal');
+    // Gilded bronze pagoda spire finial reaching y = 170
+    g.box(CX - 3, 163, tz - 2, CX + 3, 165, tz + 2, P_BRONZE, 'forged_metal');
+    g.box(CX - 1, 166, tz - 1, CX + 1, 170, tz + 1, P_BRONZE, 'forged_metal');
   }
 
-  // 8. Catenary Bronze Suspension Cables swooping between the Twin Towers (z = 48..100)
-  for (let z = 48; z <= 100; z++) {
-    const u = (z - 74) / 26;
-    const cableY = Math.round(64 + 18 * u * u);
-    g.box(26, cableY, z, 27, cableY + 1, z, P_BRONZE, 'forged_metal');
-    g.box(73, cableY, z, 74, cableY + 1, z, P_BRONZE, 'forged_metal');
-    if ((z - 48) % 6 === 0 && cableY > 60) {
-      g.box(26, 59, z, 26, cableY - 1, z, P_BRONZE_DK, 'forged_metal');
-      g.box(74, 59, z, 74, cableY - 1, z, P_BRONZE_DK, 'forged_metal');
+  // 8. Catenary Bronze Suspension Cables swooping between the Twin Towers (z = 76..160)
+  for (let z = 76; z <= 160; z++) {
+    const u = (z - CZ) / 42;
+    const cableY = Math.round(102 + 29 * u * u);
+    g.box(42, cableY, z, 44, cableY + 2, z, P_BRONZE, 'forged_metal');
+    g.box(116, cableY, z, 118, cableY + 2, z, P_BRONZE, 'forged_metal');
+    if ((z - 76) % 9 === 0 && cableY > 95) {
+      g.box(43, 94, z, 43, cableY - 1, z, P_BRONZE_DK, 'forged_metal');
+      g.box(117, 94, z, 117, cableY - 1, z, P_BRONZE_DK, 'forged_metal');
     }
   }
 }
@@ -639,7 +730,7 @@ export function build(id = entryId, ctx = {}) {
   const isLod1 = lodLevel >= 1;
 
   const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VS });
-  sculptCanopyLanternBridge(g);
+  sculptCanopyLanternBridge(g, isLod1);
 
   // Mandatory P4S2 geometry inspection hook before finish/meshWithBakedAO
   effectiveCtx?.inspectGrid?.(g, 'root');

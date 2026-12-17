@@ -1,0 +1,51 @@
+{
+  "wave": "U1F11",
+  "standard": "unified_variant_b_0.0625m",
+  "assignedIds": [
+    "c6_homeland_orc_hide_yurt_lodge",
+    "c6_lab_boss_bronze_gate",
+    "c6_lab_relief_vault_corridor",
+    "c7_dw_camp_cliff_lee_shelter",
+    "c7_dw_camp_outpost_pavilion"
+  ],
+  "manifestIds": [
+    "c6_homeland_orc_hide_yurt_lodge",
+    "c6_lab_boss_bronze_gate",
+    "c6_lab_relief_vault_corridor",
+    "c7_dw_camp_cliff_lee_shelter",
+    "c7_dw_camp_outpost_pavilion"
+  ],
+  "idSetParity": true,
+  "routes": [
+    {
+      "id": "c6_homeland_orc_hide_yurt_lodge",
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_orc_hide_yurt_lodge.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c6_lab_boss_bronze_gate",
+      "file": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_boss_bronze_gate.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c6_lab_relief_vault_corridor",
+      "file": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_relief_vault_corridor.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c7_dw_camp_cliff_lee_shelter",
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_cliff_lee_shelter.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c7_dw_camp_outpost_pavilion",
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_outpost_pavilion.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    }
+  ]
+}

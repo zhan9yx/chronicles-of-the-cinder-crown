@@ -1,12 +1,13 @@
 /**
  * @file src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4s2_steppe_felt_trade_camp.js
- * Phase 4 (Wave P4B03 Seat neon03) Complex Building Upgrade:
+ * Wave U1F19 Slot 5 Unified Variant B In-Place Mastercraft Upgrade:
  * `c9_blp_steppe_felt_trade_camp` - Steppe Felt Trade Camp (草原毡帐贸营).
  *
- * Architectural & Engineering Guarantees:
+ * Architectural & Engineering Guarantees (`VS = 0.0625m`, grounded flush at `y = 0`):
  *  - Multi-yurt nomadic caravan trade compound grounded flush at y = 0 (`bufMinY === 0`, `groundOffsetY === 0`):
  *    tamped-earth & river-cobble plinth with +Z/-Z stepped approaches and stone hitching posts,
- *    4-facade timber-and-felt caravan trade stockade with geometric steppe frieze bands and windbreak glass windows,
+ *    4-facade timber-and-felt caravan trade stockade with 6.25cm ArchitecturalRelief
+ *    (`wallFrame`, `archRing`, `steppedPier`), geometric steppe frieze bands and windbreak glass windows,
  *    grand central domed Chief's felt yurt with open carved-timber lattice skylight crown (`toono`),
  *    circular woven rug, stone-ringed glowing hearth pit, tea & barter tables,
  *    twin East & West merchant side yurts (pelt/fur stall & saddle/tack hall),
@@ -26,43 +27,48 @@ import {
   paint,
   finish,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_blp_steppe_felt_trade_camp';
 
-// Exact grid lattice & even-aligned architectural datums
-const VS = 0.08; // 0.08m voxel scale (12.5 cells/m)
-const GRID_W = 180; // 14.40m X
-const GRID_H = 128; // 10.24m Y
-const GRID_D = 148; // 11.84m Z
+// Exact grid lattice & architectural datums (VS = 0.0625m, scaled S = 1.28 from 0.08m)
+const VS = 0.0625; // 1/16m voxel scale (16 cells/m)
+const GRID_W = 232; // 14.50m X
+const GRID_H = 166; // 10.375m Y
+const GRID_D = 192; // 12.00m Z
 
-// Perimeter caravan trade compound envelope (even-aligned for clean LOD1 downsampling)
-const PLAN_A = 16;
-const PLAN_B = 164;
-const PLAN_C = 20;
-const PLAN_D = 128;
-const MID_X = 90;
-const MID_Z = 74;
-const WALL_T = 4;
+// Perimeter caravan trade compound envelope
+const PLAN_A = 20;
+const PLAN_B = 210;
+const PLAN_C = 26;
+const PLAN_D = 164;
+const MID_X = 115;
+const MID_Z = 95;
+const WALL_T = 5;
 
 // Outer complex footprint extremes (strictly occupied by plinth & steps -> exact tight bbox)
-// X spans 6..174 (center = 90.5), Z spans 6..142 (center = 74.5), Y spans 0..113
-const EXT_X0 = 6;
-const EXT_X1 = 174;
-const EXT_Z0 = 6;
-const EXT_Z1 = 142;
-const STATIC_CX = (EXT_X0 + EXT_X1 + 1) * 0.5; // 90.5
-const STATIC_CZ = (EXT_Z0 + EXT_Z1 + 1) * 0.5; // 74.5
+// X spans 8..223 (13.50m), Z spans 8..182 (10.9375m), Y spans 0..136 (8.5625m)
+const EXT_X0 = 8;
+const EXT_X1 = 223;
+const EXT_Z0 = 8;
+const EXT_Z1 = 182;
+const STATIC_CX = (EXT_X0 + EXT_X1 + 1) * 0.5; // 116.0
+const STATIC_CZ = (EXT_Z0 + EXT_Z1 + 1) * 0.5; // 95.5
 
-// Vertical levels (all even-aligned, bufMinY === 0, groundOffsetY === 0)
+// Vertical levels (bufMinY === 0, groundOffsetY === 0)
 const GRADE = 0;
-const FLOOR1_TOP = 6; // 0.48m tamped-earth & cobble compound deck
-const PLATE = 52; // 4.16m perimeter trade pavilion eave plate (3.68m clear height)
+const FLOOR1_TOP = 8; // 0.50m tamped-earth & cobble compound deck
+const PLATE = 66; // 4.125m perimeter trade pavilion eave plate (3.625m clear height)
 
 // Horse-watering stone trough cavity in South-East court (strictly inside compound)
-const TROUGH_X0 = 122;
-const TROUGH_X1 = 144;
-const TROUGH_Z0 = 104;
-const TROUGH_Z1 = 116;
+const TROUGH_X0 = 156;
+const TROUGH_X1 = 184;
+const TROUGH_Z0 = 133;
+const TROUGH_Z1 = 148;
 
 // Material keys
 const MAT_METAL = 'forged_metal';
@@ -82,20 +88,25 @@ const PAL = Object.freeze({
   plinthEarth: 0x7c7161,
   riverStone: 0x9b9282,
   stoneDark: 0x6b6458,
+  stoneWarm: 0x8a7f6d,
   feltCream: 0xefe5d2,
   feltWarm: 0xdccdb3,
+  feltOchre: 0xcab693,
   feltBrown: 0x8b6745,
   crimson: 0xa82e34,
   turquoise: 0x388b8c,
+  turquoiseDeep: 0x296a6d,
   saffron: 0xdca436,
   rugRed: 0x9e322c,
   rugBlue: 0x2e5d76,
   timberDark: 0x563922,
   timberLight: 0x865d3a,
+  timberWeathered: 0x6e4f34,
   peltTan: 0xc29258,
   peltDark: 0x6d4227,
   iron: 0x343940,
   bronze: 0xa27c3d,
+  bronzePolished: 0xc99c4a,
   emberGlow: 0xff7b29,
   lampGlow: 0xffd572,
   windbreakGlass: 0xc6dde2,
@@ -111,22 +122,22 @@ export const facadePlan = Object.freeze({
   plate: PLATE,
 });
 
-const STORY1_M = +((PLATE - FLOOR1_TOP) * VS).toFixed(4); // 3.68m
+const STORY1_M = +((PLATE - FLOOR1_TOP) * VS).toFixed(4); // 3.625m
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   storyHeightsMeters: Object.freeze([STORY1_M]),
   doorClearanceMeters: Object.freeze({
-    width: +(24 * VS).toFixed(4), // 1.92m
-    height: +(34 * VS).toFixed(4), // 2.72m
+    width: +(31 * VS).toFixed(4), // 1.9375m
+    height: +(43 * VS).toFixed(4), // 2.6875m
   }),
   doorBaseY: toStaticY(FLOOR1_TOP),
   door: Object.freeze({
     cellX: MID_X,
     cellY: FLOOR1_TOP,
     cellZ: PLAN_D,
-    widthCells: 24,
-    heightCells: 34,
+    widthCells: 31,
+    heightCells: 43,
   }),
   footprintMeters: Object.freeze([
     +((EXT_X1 - EXT_X0 + 1) * VS).toFixed(4),
@@ -138,7 +149,7 @@ export const interiorMeta = Object.freeze({
       name: '主毡帐圆形议事与茶酒交易大厅',
       floor: 0,
       floorY: toStaticY(FLOOR1_TOP),
-      ceilingM: +((104 - FLOOR1_TOP) * VS).toFixed(4),
+      ceilingM: +((133 - FLOOR1_TOP) * VS).toFixed(4),
       kind: 'steppe_chief_yurt',
     }),
     Object.freeze({
@@ -146,7 +157,7 @@ export const interiorMeta = Object.freeze({
       name: '西翼毛皮毡货库房毡帐',
       floor: 0,
       floorY: toStaticY(FLOOR1_TOP),
-      ceilingM: +((78 - FLOOR1_TOP) * VS).toFixed(4),
+      ceilingM: +((100 - FLOOR1_TOP) * VS).toFixed(4),
       kind: 'pelt_trade_yurt',
     }),
     Object.freeze({
@@ -154,7 +165,7 @@ export const interiorMeta = Object.freeze({
       name: '东翼马鞍皮具与商队补给毡帐',
       floor: 0,
       floorY: toStaticY(FLOOR1_TOP),
-      ceilingM: +((78 - FLOOR1_TOP) * VS).toFixed(4),
+      ceilingM: +((100 - FLOOR1_TOP) * VS).toFixed(4),
       kind: 'saddle_trade_yurt',
     }),
     Object.freeze({
@@ -185,9 +196,9 @@ function createWaterLayout(toX, toZ) {
           Object.freeze([px1, pz1]),
           Object.freeze([px1, pz0]),
         ]),
-        bottomY: toStaticY(FLOOR1_TOP + 2), // 0.64m
-        levelY: toStaticY(FLOOR1_TOP + 5), // 0.88m
-        rimY: toStaticY(FLOOR1_TOP + 7), // 1.04m
+        bottomY: toStaticY(FLOOR1_TOP + 3), // 0.6875m
+        levelY: toStaticY(FLOOR1_TOP + 6), // 0.875m
+        rimY: toStaticY(FLOOR1_TOP + 9), // 1.0625m
         waveM: 0.015,
       }),
     ]),
@@ -204,7 +215,7 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toStaticX(96), toStaticY(17), toStaticZ(PLAN_D + 3)]),
+    pivot: Object.freeze([toStaticX(123), toStaticY(22), toStaticZ(PLAN_D + 4)]),
     angleRad: 1.25,
     speed: 1.2,
   }),
@@ -212,7 +223,7 @@ export const kineticParts = Object.freeze([
     node: CROWN_SPINNER_NODE,
     mode: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toStaticX(MID_X + 0.5), toStaticY(112), toStaticZ(MID_Z + 0.5)]),
+    pivot: Object.freeze([toStaticX(MID_X + 0.5), toStaticY(140), toStaticZ(MID_Z + 0.5)]),
     speed: 0.75,
   }),
 ]);
@@ -227,33 +238,33 @@ export const furnishingMeta = Object.freeze({
     Object.freeze({
       id: 'caravan_gate_bar_socket',
       part: GATE_BAR_NODE,
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(104), y: toStaticY(FLOOR1_TOP), z: toStaticZ(PLAN_D + 8) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(103), y: toStaticY(17), z: toStaticZ(PLAN_D + 3) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(104), y: toStaticY(FLOOR1_TOP), z: toStaticZ(PLAN_D + 10) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(133), y: toStaticY(FLOOR1_TOP), z: toStaticZ(PLAN_D + 10) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(132), y: toStaticY(22), z: toStaticZ(PLAN_D + 4) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(133), y: toStaticY(FLOOR1_TOP), z: toStaticZ(PLAN_D + 13) }) }),
     }),
     Object.freeze({
       id: 'chief_yurt_barter_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X - 12), y: toStaticY(FLOOR1_TOP), z: toStaticZ(MID_Z + 12) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X - 16), y: toStaticY(FLOOR1_TOP + 8), z: toStaticZ(MID_Z + 12) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X - 10), y: toStaticY(FLOOR1_TOP), z: toStaticZ(MID_Z + 14) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X - 15), y: toStaticY(FLOOR1_TOP), z: toStaticZ(MID_Z + 15) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X - 20), y: toStaticY(FLOOR1_TOP + 10), z: toStaticZ(MID_Z + 15) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X - 13), y: toStaticY(FLOOR1_TOP), z: toStaticZ(MID_Z + 18) }) }),
     }),
     Object.freeze({
       id: 'caravan_cargo_storage_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(48), y: toStaticY(FLOOR1_TOP), z: toStaticZ(MID_Z) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(38), y: toStaticY(FLOOR1_TOP + 7), z: toStaticZ(MID_Z) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(52), y: toStaticY(FLOOR1_TOP), z: toStaticZ(MID_Z) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(61), y: toStaticY(FLOOR1_TOP), z: toStaticZ(MID_Z) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(49), y: toStaticY(FLOOR1_TOP + 9), z: toStaticZ(MID_Z) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(67), y: toStaticY(FLOOR1_TOP), z: toStaticZ(MID_Z) }) }),
     }),
     Object.freeze({
       id: 'yurt_hearth_light_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR1_TOP), z: toStaticZ(MID_Z + 10) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR1_TOP + 4), z: toStaticZ(MID_Z) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR1_TOP), z: toStaticZ(MID_Z + 12) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR1_TOP), z: toStaticZ(MID_Z + 13) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR1_TOP + 5), z: toStaticZ(MID_Z) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR1_TOP), z: toStaticZ(MID_Z + 15) }) }),
     }),
     Object.freeze({
       id: 'horse_trough_water_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(133), y: toStaticY(FLOOR1_TOP), z: toStaticZ(100) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(133), y: toStaticY(FLOOR1_TOP + 6), z: toStaticZ(110) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(133), y: toStaticY(FLOOR1_TOP), z: toStaticZ(98) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(170), y: toStaticY(FLOOR1_TOP), z: toStaticZ(128) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(170), y: toStaticY(FLOOR1_TOP + 8), z: toStaticZ(141) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(170), y: toStaticY(FLOOR1_TOP), z: toStaticZ(125) }) }),
     }),
   ]),
 });
@@ -268,14 +279,14 @@ export const atomicSpec = Object.freeze({
       domain: 'trade',
       node: GATE_BAR_NODE,
       socket: 'caravan_gate_bar_socket',
-      at: Object.freeze([toStaticX(103), toStaticY(17), toStaticZ(PLAN_D + 3)]),
+      at: Object.freeze([toStaticX(132), toStaticY(22), toStaticZ(PLAN_D + 4)]),
     }),
     Object.freeze({
       id: 'chief_yurt_barter_station',
       kind: 'station',
       domain: 'trade',
       socket: 'chief_yurt_barter_socket',
-      at: Object.freeze([toStaticX(MID_X - 16), toStaticY(FLOOR1_TOP + 8), toStaticZ(MID_Z + 12)]),
+      at: Object.freeze([toStaticX(MID_X - 20), toStaticY(FLOOR1_TOP + 10), toStaticZ(MID_Z + 15)]),
     }),
     Object.freeze({
       id: 'caravan_cargo_storage',
@@ -283,20 +294,20 @@ export const atomicSpec = Object.freeze({
       slots: 16,
       accepts: Object.freeze(['pelt', 'saddle', 'spice', 'supply']),
       socket: 'caravan_cargo_storage_socket',
-      at: Object.freeze([toStaticX(38), toStaticY(FLOOR1_TOP + 7), toStaticZ(MID_Z)]),
+      at: Object.freeze([toStaticX(49), toStaticY(FLOOR1_TOP + 9), toStaticZ(MID_Z)]),
     }),
     Object.freeze({
       id: 'yurt_hearth_light',
       kind: 'light',
       socket: 'yurt_hearth_light_socket',
-      at: Object.freeze([toStaticX(MID_X), toStaticY(FLOOR1_TOP + 4), toStaticZ(MID_Z)]),
+      at: Object.freeze([toStaticX(MID_X), toStaticY(FLOOR1_TOP + 5), toStaticZ(MID_Z)]),
     }),
     Object.freeze({
       id: 'horse_trough_water_station',
       kind: 'station',
       domain: 'water',
       socket: 'horse_trough_water_socket',
-      at: Object.freeze([toStaticX(133), toStaticY(FLOOR1_TOP + 6), toStaticZ(110)]),
+      at: Object.freeze([toStaticX(170), toStaticY(FLOOR1_TOP + 8), toStaticZ(141)]),
     }),
   ]),
 });
@@ -344,23 +355,30 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = null) {
 // Helper: bronze camp oil lantern with >= 2x2x2 emissive_glow core seated flush against wall/post
 function placeCampLantern(g, x, y, z, ironFn, bronzeFn, glowHex) {
   fillBox(g, x - 1, y - 2, z - 1, x + 1, y - 1, z + 1, ironFn, MAT_METAL);
-  fillBox(g, x - 1, y, z - 1, x + 1, y + 2, z + 1, glowHex, MAT_GLOW);
-  fillBox(g, x - 1, y + 3, z - 1, x + 1, y + 4, z + 1, bronzeFn, MAT_METAL);
+  fillBox(g, x - 1, y, z - 1, x + 1, y + 3, z + 1, glowHex, MAT_GLOW);
+  fillBox(g, x - 1, y + 4, z - 1, x + 1, y + 5, z + 1, bronzeFn, MAT_METAL);
 }
 
-// Helper: recessed timber-framed windbreak trade window along Z-wall
-function carveTradeWindowZ(g, opts) {
+// Helper: recessed timber-framed windbreak trade window along Z-wall with 6.25cm archRing
+function carveTradeWindowZ(g, stamp, opts) {
   const { zWall, wx, wy, dirZ, halfW, height, timberFn, crimsonFn, saffronFn, glassSpecs, isLod1 } = opts;
   const zIn0 = dirZ > 0 ? zWall - WALL_T - 1 : zWall - 1;
   const zIn1 = dirZ > 0 ? zWall + 1 : zWall + WALL_T + 1;
   g.clearBox(wx - halfW, wy, zIn0, wx + halfW, wy + height, zIn1);
 
-  // Carved timber frame with crimson lintel & saffron sill trim
-  fillBox(g, wx - halfW - 2, wy - 2, zWall, wx + halfW + 2, wy - 1, zWall + dirZ * 2, timberFn);
-  fillBox(g, wx - halfW - 2, wy, zWall, wx - halfW - 1, wy + height, zWall + dirZ, timberFn);
-  fillBox(g, wx + halfW + 1, wy, zWall, wx + halfW + 2, wy + height, zWall + dirZ, timberFn);
-  fillBox(g, wx - halfW - 2, wy + height + 1, zWall, wx + halfW + 2, wy + height + 2, zWall + dirZ * 2, crimsonFn);
-  fillBox(g, wx - halfW - 1, wy + height + 3, zWall, wx + halfW + 1, wy + height + 3, zWall + dirZ * 2, saffronFn);
+  stamp(wx - halfW - 2, wy - 2, -1, wx + halfW + 2, wy - 1, 2, timberFn);
+  stamp(wx - halfW - 2, wy, -1, wx - halfW - 1, wy + height, 2, timberFn);
+  stamp(wx + halfW + 1, wy, -1, wx + halfW + 2, wy + height, 2, timberFn);
+  archRing(stamp, {
+    center: wx,
+    spring: wy + height - 2,
+    radius: halfW,
+    thickness: 2,
+    depth: 3,
+    stone: crimsonFn,
+    joint: timberFn,
+    key: saffronFn,
+  });
 
   if (!isLod1) {
     fillBox(g, wx, wy, zWall, wx, wy + height, zWall, timberFn);
@@ -370,7 +388,7 @@ function carveTradeWindowZ(g, opts) {
   glassSpecs.push({
     cellX: wx + 0.5,
     cellY: wy + height * 0.5,
-    cellZ: zWall - dirZ * 1.2,
+    cellZ: zWall - dirZ * 1.5,
     wCells: Math.max(2, halfW * 2 - 1),
     hCells: Math.max(2, height - 1),
     rot: [0, dirZ > 0 ? 0 : +Math.PI.toFixed(6), 0],
@@ -378,18 +396,26 @@ function carveTradeWindowZ(g, opts) {
   });
 }
 
-// Helper: recessed timber-framed windbreak trade window along X-wall
-function carveTradeWindowX(g, opts) {
+// Helper: recessed timber-framed windbreak trade window along X-wall with 6.25cm archRing
+function carveTradeWindowX(g, stamp, opts) {
   const { xWall, wy, wz, dirX, halfD, height, timberFn, crimsonFn, saffronFn, glassSpecs, isLod1 } = opts;
   const xIn0 = dirX > 0 ? xWall - WALL_T - 1 : xWall - 1;
   const xIn1 = dirX > 0 ? xWall + 1 : xWall + WALL_T + 1;
   g.clearBox(xIn0, wy, wz - halfD, xIn1, wy + height, wz + halfD);
 
-  fillBox(g, xWall, wy - 2, wz - halfD - 2, xWall + dirX * 2, wy - 1, wz + halfD + 2, timberFn);
-  fillBox(g, xWall, wy, wz - halfD - 2, xWall + dirX, wy + height, wz - halfD - 1, timberFn);
-  fillBox(g, xWall, wy, wz + halfD + 1, xWall + dirX, wy + height, wz + halfD + 2, timberFn);
-  fillBox(g, xWall, wy + height + 1, wz - halfD - 2, xWall + dirX * 2, wy + height + 2, wz + halfD + 2, crimsonFn);
-  fillBox(g, xWall, wy + height + 3, wz - halfD - 1, xWall + dirX * 2, wy + height + 3, wz + halfD + 1, saffronFn);
+  stamp(wz - halfD - 2, wy - 2, -1, wz + halfD + 2, wy - 1, 2, timberFn);
+  stamp(wz - halfD - 2, wy, -1, wz - halfD - 1, wy + height, 2, timberFn);
+  stamp(wz + halfD + 1, wy, -1, wz + halfD + 2, wy + height, 2, timberFn);
+  archRing(stamp, {
+    center: wz,
+    spring: wy + height - 2,
+    radius: halfD,
+    thickness: 2,
+    depth: 3,
+    stone: crimsonFn,
+    joint: timberFn,
+    key: saffronFn,
+  });
 
   if (!isLod1) {
     fillBox(g, xWall, wy, wz, xWall, wy + height, wz, timberFn);
@@ -397,7 +423,7 @@ function carveTradeWindowX(g, opts) {
   }
 
   glassSpecs.push({
-    cellX: xWall - dirX * 1.2,
+    cellX: xWall - dirX * 1.5,
     cellY: wy + height * 0.5,
     cellZ: wz + 0.5,
     wCells: Math.max(2, halfD * 2 - 1),
@@ -413,33 +439,33 @@ function buildFeltYurt(g, cx, cz, radius, wallH, domeH, fns, hasTopFinialMast = 
   const eaveY = baseY + wallH;
   const topY = eaveY + domeH;
 
-  // Stone ring skirt + cylindrical thick felt wall (3 cells thick for solid LOD1 stability)
+  // Stone ring skirt + cylindrical thick felt wall (4 cells thick for solid LOD1 stability)
   for (let x = cx - radius - 1; x <= cx + radius + 1; x += 1) {
     const dx = x - cx;
     for (let z = cz - radius - 1; z <= cz + radius + 1; z += 1) {
       const dz = z - cz;
       const r = Math.hypot(dx, dz);
-      if (r >= radius - 2.6 && r <= radius + 0.5) {
+      if (r >= radius - 3.2 && r <= radius + 0.5) {
         for (let y = baseY; y <= eaveY; y += 1) {
           const ang = Math.atan2(dz, dx);
           const zig = Math.abs(((Math.round(ang * 10) + y) & 3) - 1);
           let colFn = fns.feltCream;
-          if (y <= baseY + 2) colFn = fns.feltBrown;
-          else if (y === eaveY - 4 || y === eaveY - 3) colFn = zig === 0 ? fns.turquoise : fns.crimson;
-          else if (y === eaveY - 2) colFn = fns.saffron;
-          else if (y === eaveY) colFn = fns.timberDark;
+          if (y <= baseY + 3) colFn = fns.feltBrown;
+          else if (y === eaveY - 5 || y === eaveY - 4) colFn = zig === 0 ? fns.turquoise : fns.crimson;
+          else if (y === eaveY - 3) colFn = fns.saffron;
+          else if (y >= eaveY - 1) colFn = fns.timberDark;
           g.set(x, y, z, colFn(x, y, z));
         }
       }
     }
   }
 
-  // Thick solid conical-domed felt roof (3 cells radial shell thickness -> zero gaps!)
-  const crownR = Math.max(5, Math.round(radius * 0.24));
+  // Thick solid conical-domed felt roof (3.8 cells radial shell thickness -> zero gaps!)
+  const crownR = Math.max(6, Math.round(radius * 0.24));
   for (let y = eaveY + 1; y <= topY; y += 1) {
     const t = (y - eaveY) / domeH;
     const rad = Math.max(crownR, Math.round(radius * Math.pow(1 - t * 0.78, 0.86)));
-    const inner = Math.max(crownR - 1, rad - 3.2);
+    const inner = Math.max(crownR - 1, rad - 3.8);
     for (let x = cx - rad - 1; x <= cx + rad + 1; x += 1) {
       const dx = x - cx;
       for (let z = cz - rad - 1; z <= cz + rad + 1; z += 1) {
@@ -447,7 +473,7 @@ function buildFeltYurt(g, cx, cz, radius, wallH, domeH, fns, hasTopFinialMast = 
         const r = Math.hypot(dx, dz);
         if (r > rad + 0.5 || r < inner) continue;
         const isBand = (y === eaveY + 2 || y === eaveY + 3 || y === topY - 1);
-        const colFn = isBand ? fns.crimson : (y % 6 === 0 ? fns.feltWarm : fns.feltCream);
+        const colFn = isBand ? fns.crimson : (y % 7 === 0 ? fns.feltOchre : (y % 7 === 3 ? fns.feltWarm : fns.feltCream));
         g.set(x, y, z, colFn(x, y, z));
       }
     }
@@ -459,18 +485,18 @@ function buildFeltYurt(g, cx, cz, radius, wallH, domeH, fns, hasTopFinialMast = 
     for (let z = cz - crownR - 2; z <= cz + crownR + 2; z += 1) {
       const dz = z - cz;
       const r = Math.hypot(dx, dz);
-      if (r >= crownR - 1.2 && r <= crownR + 1.5) {
-        fillBox(g, x, topY, z, x, topY + 4, z, fns.timberDark);
-        g.set(x, topY + 5, z, fns.saffron(x, topY + 5, z));
+      if (r >= crownR - 1.4 && r <= crownR + 1.8) {
+        fillBox(g, x, topY, z, x, topY + 5, z, fns.timberDark);
+        g.set(x, topY + 6, z, fns.saffron(x, topY + 6, z));
       }
     }
   }
   // Crossed arched wooden crown ribs spanning the skylight opening
-  fillBox(g, cx - crownR, topY + 4, cz - 1, cx + crownR, topY + 5, cz + 1, fns.timberLight);
-  fillBox(g, cx - 1, topY + 4, cz - crownR, cx + 1, topY + 5, cz + crownR, fns.timberLight);
+  fillBox(g, cx - crownR, topY + 5, cz - 1, cx + crownR, topY + 6, cz + 1, fns.timberLight);
+  fillBox(g, cx - 1, topY + 5, cz - crownR, cx + 1, topY + 6, cz + crownR, fns.timberLight);
   // Central bronze finial mast supporting the kinetic wind-spinner on Chief's Yurt
   if (hasTopFinialMast) {
-    fillBox(g, cx - 1, topY + 6, cz - 1, cx + 1, topY + 9, cz + 1, fns.bronze, MAT_METAL);
+    fillBox(g, cx - 1, topY + 7, cz - 1, cx + 1, topY + 11, cz + 1, fns.bronzePolished, MAT_METAL);
   }
 }
 
@@ -588,249 +614,277 @@ function sculptCamp(g, glassSpecs, isLod1) {
     plinthEarth: paint('ashlar', PAL.plinthEarth),
     riverStone: paint('ashlar', PAL.riverStone),
     stoneDark: paint('ashlar', PAL.stoneDark),
+    stoneWarm: paint('ashlar', PAL.stoneWarm),
     feltCream: paint('plaster', PAL.feltCream),
     feltWarm: paint('plaster', PAL.feltWarm),
+    feltOchre: paint('plaster', PAL.feltOchre),
     feltBrown: paint('plaster', PAL.feltBrown),
     crimson: paint('plaster', PAL.crimson),
     turquoise: paint('plaster', PAL.turquoise),
+    turquoiseDeep: paint('plaster', PAL.turquoiseDeep),
     saffron: paint('plaster', PAL.saffron),
     rugRed: paint('plaster', PAL.rugRed),
     rugBlue: paint('plaster', PAL.rugBlue),
     timberDark: paint('timber', PAL.timberDark),
     timberLight: paint('timber', PAL.timberLight),
+    timberWeathered: paint('timber', PAL.timberWeathered),
     peltTan: paint('plaster', PAL.peltTan),
     peltDark: paint('plaster', PAL.peltDark),
     iron: paint('metal', PAL.iron),
     bronze: paint('metal', PAL.bronze),
+    bronzePolished: paint('metal', PAL.bronzePolished),
   };
 
   // =========================================================================
-  // 1. GROUNDED TAMPED-EARTH & RIVER-COBBLE COMPOUND PLINTH (y = 0..6)
+  // 1. GROUNDED TAMPED-EARTH & RIVER-COBBLE COMPOUND PLINTH (y = 0..8)
   // =========================================================================
-  fillBox(g, EXT_X0, 0, 14, EXT_X1, FLOOR1_TOP - 1, 134, fns.plinthEarth);
-  fillBox(g, EXT_X0 + 1, FLOOR1_TOP, 15, EXT_X1 - 1, FLOOR1_TOP, 133, fns.riverStone);
+  fillBox(g, EXT_X0, 0, 18, EXT_X1, FLOOR1_TOP - 1, 172, fns.plinthEarth);
+  fillBox(g, EXT_X0 + 2, FLOOR1_TOP, 20, EXT_X1 - 2, FLOOR1_TOP, 170, fns.riverStone);
   // River-stone perimeter curb
-  fillBox(g, EXT_X0, FLOOR1_TOP, 14, EXT_X1, FLOOR1_TOP, 15, fns.stoneDark);
-  fillBox(g, EXT_X0, FLOOR1_TOP, 133, EXT_X1, FLOOR1_TOP, 134, fns.stoneDark);
-  fillBox(g, EXT_X0, FLOOR1_TOP, 14, EXT_X0 + 1, FLOOR1_TOP, 134, fns.stoneDark);
-  fillBox(g, EXT_X1 - 1, FLOOR1_TOP, 14, EXT_X1, FLOOR1_TOP, 134, fns.stoneDark);
+  fillBox(g, EXT_X0, FLOOR1_TOP, 18, EXT_X1, FLOOR1_TOP, 19, fns.stoneDark);
+  fillBox(g, EXT_X0, FLOOR1_TOP, 171, EXT_X1, FLOOR1_TOP, 172, fns.stoneDark);
+  fillBox(g, EXT_X0, FLOOR1_TOP, 18, EXT_X0 + 1, FLOOR1_TOP, 172, fns.stoneDark);
+  fillBox(g, EXT_X1 - 1, FLOOR1_TOP, 18, EXT_X1, FLOOR1_TOP, 172, fns.stoneDark);
 
-  // Broad +Z & -Z stepped caravan entry ramps (grounding EXT_Z0 = 6 and EXT_Z1 = 142!)
-  fillBox(g, 74, 0, 135, 106, 5, 137, fns.riverStone);
-  fillBox(g, 74, 0, 138, 106, 3, 140, fns.riverStone);
-  fillBox(g, 74, 0, 141, 106, 1, 142, fns.riverStone);
-  fillBox(g, 70, 0, 135, 73, 7, 142, fns.stoneDark);
-  fillBox(g, 107, 0, 135, 110, 7, 142, fns.stoneDark);
+  // Broad +Z & -Z stepped caravan entry ramps (grounding EXT_Z0 = 8 and EXT_Z1 = 182)
+  fillBox(g, 95, 0, 173, 135, 6, 176, fns.riverStone);
+  fillBox(g, 95, 0, 177, 135, 4, 179, fns.stoneWarm);
+  fillBox(g, 95, 0, 180, 135, 2, 182, fns.riverStone);
+  fillBox(g, 90, 0, 173, 94, 9, 182, fns.stoneDark);
+  fillBox(g, 136, 0, 173, 140, 9, 182, fns.stoneDark);
 
-  fillBox(g, 76, 0, 11, 104, 5, 13, fns.riverStone);
-  fillBox(g, 76, 0, 8, 104, 3, 10, fns.riverStone);
-  fillBox(g, 76, 0, 6, 104, 1, 7, fns.riverStone);
-  fillBox(g, 72, 0, 6, 75, 7, 13, fns.stoneDark);
-  fillBox(g, 105, 0, 6, 108, 7, 13, fns.stoneDark);
+  fillBox(g, 97, 0, 14, 133, 6, 17, fns.riverStone);
+  fillBox(g, 97, 0, 11, 133, 4, 13, fns.stoneWarm);
+  fillBox(g, 97, 0, 8, 133, 2, 10, fns.riverStone);
+  fillBox(g, 92, 0, 8, 96, 9, 17, fns.stoneDark);
+  fillBox(g, 134, 0, 8, 138, 9, 17, fns.stoneDark);
 
-  // Grounded River-Stone Hitching Posts (系马石桩) with Bronze Tie-Rings flanking +Z approach
-  for (const hx of [58, 122]) {
-    fillBox(g, hx - 2, 0, 135, hx + 2, FLOOR1_TOP + 10, 139, fns.stoneDark);
-    fillBox(g, hx - 1, FLOOR1_TOP + 11, 136, hx + 1, FLOOR1_TOP + 13, 138, fns.bronze, MAT_METAL);
+  // Grounded River-Stone Hitching Posts with Bronze Tie-Rings flanking +Z approach
+  for (const hx of [74, 156]) {
+    fillBox(g, hx - 2, 0, 173, hx + 2, FLOOR1_TOP + 13, 178, fns.stoneDark);
+    fillBox(g, hx - 1, FLOOR1_TOP + 14, 174, hx + 1, FLOOR1_TOP + 17, 177, fns.bronzePolished, MAT_METAL);
   }
 
   // =========================================================================
-  // 2. 4-FACADE PERIMETER CARAVAN TRADE ENCLOSURE WALLS & TIMBER EAVES
+  // 2. 4-FACADE PERIMETER CARAVAN TRADE ENCLOSURE WALLS & 6.25cm RELIEF
   // =========================================================================
-  // Perimeter walls (thickness 4, y = 7..PLATE)
+  // Perimeter walls (thickness 5, y = 9..PLATE)
   fillBox(g, PLAN_A, FLOOR1_TOP + 1, PLAN_D - WALL_T + 1, PLAN_B, PLATE, PLAN_D, fns.feltWarm);
   fillBox(g, PLAN_A, FLOOR1_TOP + 1, PLAN_C, PLAN_B, PLATE, PLAN_C + WALL_T - 1, fns.feltWarm);
   fillBox(g, PLAN_A, FLOOR1_TOP + 1, PLAN_C, PLAN_A + WALL_T - 1, PLATE, PLAN_D, fns.feltWarm);
   fillBox(g, PLAN_B - WALL_T + 1, FLOOR1_TOP + 1, PLAN_C, PLAN_B, PLATE, PLAN_D, fns.feltWarm);
 
-  // Geometric steppe crimson, turquoise & saffron painted frieze bands on all 4 facades
-  for (const [y0, y1, fn] of [
-    [FLOOR1_TOP + 1, FLOOR1_TOP + 4, fns.stoneDark],
-    [38, 40, fns.crimson],
-    [41, 42, fns.turquoise],
-    [43, 43, fns.saffron],
+  const fFront = wallFrame(g, 'front', PLAN_D);
+  const fRear = wallFrame(g, 'rear', PLAN_C);
+  const fLeft = wallFrame(g, 'left', PLAN_A);
+  const fRight = wallFrame(g, 'right', PLAN_B);
+
+  // Geometric steppe crimson, turquoise & saffron painted frieze bands on all 4 facades via wallFrame
+  for (const [stamp, u0, u1] of [
+    [fFront, PLAN_A, PLAN_B],
+    [fRear, PLAN_A, PLAN_B],
+    [fLeft, PLAN_C, PLAN_D],
+    [fRight, PLAN_C, PLAN_D],
   ]) {
-    fillBox(g, PLAN_A - 1, y0, PLAN_D, PLAN_B + 1, y1, PLAN_D + 1, fn);
-    fillBox(g, PLAN_A - 1, y0, PLAN_C - 1, PLAN_B + 1, y1, PLAN_C, fn);
-    fillBox(g, PLAN_A - 1, y0, PLAN_C - 1, PLAN_A, y1, PLAN_D + 1, fn);
-    fillBox(g, PLAN_B, y0, PLAN_C - 1, PLAN_B + 1, y1, PLAN_D + 1, fn);
+    stamp(u0 - 1, FLOOR1_TOP + 1, 0, u1 + 1, FLOOR1_TOP + 5, 2, fns.stoneDark);
+    stamp(u0 - 1, 48, 0, u1 + 1, 51, 2, fns.crimson);
+    stamp(u0 - 1, 52, 0, u1 + 1, 54, 2, fns.turquoise);
+    stamp(u0 - 1, 55, 0, u1 + 1, 56, 2, fns.saffron);
+    // Projecting dark-timber perimeter eaves & saffron roof coping
+    stamp(u0 - 3, PLATE - 2, -WALL_T, u1 + 3, PLATE + 1, 3, fns.timberDark);
+    stamp(u0 - 2, PLATE + 2, -1, u1 + 2, PLATE + 3, 2, fns.saffron);
+    // 6.25cm timber eave corbel brackets along all 4 walls
+    for (let u = u0 + 8; u <= u1 - 8; u += 10) {
+      stamp(u, PLATE - 5, 1, u + 2, PLATE - 3, 3, fns.timberWeathered);
+    }
   }
-  // Projecting dark-timber perimeter eaves & roof coping along all 4 walls (y = PLATE-2..PLATE+2)
-  fillBox(g, PLAN_A - 3, PLATE - 2, PLAN_D - WALL_T - 1, PLAN_B + 3, PLATE + 1, PLAN_D + 3, fns.timberDark);
-  fillBox(g, PLAN_A - 3, PLATE - 2, PLAN_C - 3, PLAN_B + 3, PLATE + 1, PLAN_C + WALL_T + 1, fns.timberDark);
-  fillBox(g, PLAN_A - 3, PLATE - 2, PLAN_C - 3, PLAN_A + WALL_T + 1, PLATE + 1, PLAN_D + 3, fns.timberDark);
-  fillBox(g, PLAN_B - WALL_T - 1, PLATE - 2, PLAN_C - 3, PLAN_B + 3, PLATE + 1, PLAN_D + 3, fns.timberDark);
-  fillBox(g, PLAN_A - 2, PLATE + 2, PLAN_D - 1, PLAN_B + 2, PLATE + 2, PLAN_D + 2, fns.saffron);
-  fillBox(g, PLAN_A - 2, PLATE + 2, PLAN_C - 2, PLAN_B + 2, PLATE + 2, PLAN_C + 1, fns.saffron);
-  fillBox(g, PLAN_A - 2, PLATE + 2, PLAN_C - 2, PLAN_A + 1, PLATE + 2, PLAN_D + 2, fns.saffron);
-  fillBox(g, PLAN_B - 1, PLATE + 2, PLAN_C - 2, PLAN_B + 2, PLATE + 2, PLAN_D + 2, fns.saffron);
 
-  // Heavy Timber Corner & Bay Buttress Piers along all 4 perimeter facades
-  for (const px of [PLAN_A, 50, 74, 106, 130, PLAN_B]) {
-    fillBox(g, px - 2, FLOOR1_TOP + 1, PLAN_D - 1, px + 2, PLATE + 2, PLAN_D + 3, fns.timberDark);
-    fillBox(g, px - 2, FLOOR1_TOP + 1, PLAN_C - 3, px + 2, PLATE + 2, PLAN_C + 1, fns.timberDark);
+  // Heavy Stepped Timber & Stone Bay Buttress Piers along all 4 perimeter facades via steppedPier
+  for (const px of [PLAN_A + 2, 64, 95, 135, 166, PLAN_B - 2]) {
+    steppedPier(fFront, { center: px, base: FLOOR1_TOP + 1, spring: PLATE, half: 2, stone: fns.timberDark, trim: fns.timberWeathered });
+    steppedPier(fRear, { center: px, base: FLOOR1_TOP + 1, spring: PLATE, half: 2, stone: fns.timberDark, trim: fns.timberWeathered });
   }
-  for (const pz of [PLAN_C, 54, 94, PLAN_D]) {
-    fillBox(g, PLAN_A - 3, FLOOR1_TOP + 1, pz - 2, PLAN_A + 1, PLATE + 2, pz + 2, fns.timberDark);
-    fillBox(g, PLAN_B - 1, FLOOR1_TOP + 1, pz - 2, PLAN_B + 3, PLATE + 2, pz + 2, fns.timberDark);
+  for (const pz of [PLAN_C + 2, 69, 121, PLAN_D - 2]) {
+    steppedPier(fLeft, { center: pz, base: FLOOR1_TOP + 1, spring: PLATE, half: 2, stone: fns.timberDark, trim: fns.timberWeathered });
+    steppedPier(fRight, { center: pz, base: FLOOR1_TOP + 1, spring: PLATE, half: 2, stone: fns.timberDark, trim: fns.timberWeathered });
   }
 
   // =========================================================================
-  // 3. GRAND +Z CARAVAN GATE ARCHWAY & -Z REAR POSTERN GATE
+  // 3. GRAND +Z CARAVAN GATE ARCHWAY & -Z REAR POSTERN GATE (6.25cm archRing)
   // =========================================================================
-  // +Z Main Caravan Gate Archway (x = 78..102, y = 7..40, clear width 2.00m, height 2.72m)
-  g.clearBox(78, FLOOR1_TOP + 1, PLAN_D - WALL_T - 2, 102, 36, PLAN_D + 4);
-  for (let x = 78; x <= 102; x += 1) {
+  // +Z Main Caravan Gate Archway (x = 100..130, y = 9..51 -> clear 1.9375m x 2.6875m)
+  archRing(fFront, {
+    center: MID_X,
+    spring: 36,
+    radius: 15,
+    thickness: 4,
+    depth: 4,
+    stone: fns.timberDark,
+    joint: fns.crimson,
+    key: fns.saffron,
+  });
+  g.clearBox(100, FLOOR1_TOP + 1, PLAN_D - WALL_T - 2, 130, 48, PLAN_D + 5);
+  for (let x = 100; x <= 130; x += 1) {
     const dx = Math.abs(x - MID_X);
-    const archY = 36 + Math.round(Math.sqrt(Math.max(0, 144 - dx * dx)) * 0.4);
-    g.clearBox(x, 36, PLAN_D - WALL_T - 2, x, archY, PLAN_D + 4);
+    const archY = 46 + Math.round(Math.sqrt(Math.max(0, 225 - dx * dx)) * 0.38);
+    g.clearBox(x, 46, PLAN_D - WALL_T - 2, x, archY, PLAN_D + 5);
   }
   // Carved crimson & saffron stepped nomad gatehouse arch gable over +Z entrance
-  fillBox(g, 74, 43, PLAN_D - 1, 106, 56, PLAN_D + 4, fns.timberDark);
-  fillBox(g, 76, 45, PLAN_D + 4, 104, 54, PLAN_D + 4, fns.crimson);
-  fillBox(g, 82, 47, PLAN_D + 5, 98, 52, PLAN_D + 5, fns.saffron);
-  fillBox(g, 86, 48, PLAN_D + 5, 94, 51, PLAN_D + 5, fns.turquoise);
+  fillBox(g, 95, 55, PLAN_D - 1, 135, 72, PLAN_D + 5, fns.timberDark);
+  fillBox(g, 97, 58, PLAN_D + 5, 133, 69, PLAN_D + 5, fns.crimson);
+  fillBox(g, 105, 60, PLAN_D + 6, 125, 67, PLAN_D + 6, fns.saffron);
+  fillBox(g, 110, 62, PLAN_D + 6, 120, 65, PLAN_D + 6, fns.turquoiseDeep);
   // Gable roof cap over gatehouse
-  for (let s = 0; s < 5; s += 1) {
-    fillBox(g, 72 + s * 3, 57 + s, PLAN_D - 2, 108 - s * 3, 57 + s, PLAN_D + 5, fns.timberLight);
+  for (let s = 0; s < 6; s += 1) {
+    fillBox(g, 92 + s * 4, 73 + s, PLAN_D - 2, 138 - s * 4, 73 + s, PLAN_D + 6, fns.timberLight);
   }
-  // Pivot bracket for kinetic caravan gate boom bar on East gate pier (x = 103, y = 14..20, z = PLAN_D+2..3)
-  fillBox(g, 102, 14, PLAN_D + 1, 105, 20, PLAN_D + 3, fns.iron, MAT_METAL);
+  // Pivot bracket for kinetic caravan gate boom bar on East gate pier
+  fillBox(g, 131, 18, PLAN_D + 1, 134, 26, PLAN_D + 4, fns.iron, MAT_METAL);
 
-  // -Z Rear Caravan Postern Gate (x = 80..100, y = 7..36)
-  g.clearBox(80, FLOOR1_TOP + 1, PLAN_C - 4, 100, 34, PLAN_C + WALL_T + 2);
-  for (let x = 80; x <= 100; x += 1) {
+  // -Z Rear Caravan Postern Gate (x = 102..128, y = 9..46)
+  archRing(fRear, {
+    center: MID_X,
+    spring: 34,
+    radius: 13,
+    thickness: 3,
+    depth: 3,
+    stone: fns.timberDark,
+    joint: fns.crimson,
+    key: fns.saffron,
+  });
+  g.clearBox(102, FLOOR1_TOP + 1, PLAN_C - 5, 128, 44, PLAN_C + WALL_T + 2);
+  for (let x = 102; x <= 128; x += 1) {
     const dx = Math.abs(x - MID_X);
-    const archY = 34 + Math.round(Math.sqrt(Math.max(0, 100 - dx * dx)) * 0.35);
-    g.clearBox(x, 34, PLAN_C - 4, x, archY, PLAN_C + WALL_T + 2);
+    const archY = 43 + Math.round(Math.sqrt(Math.max(0, 169 - dx * dx)) * 0.35);
+    g.clearBox(x, 43, PLAN_C - 5, x, archY, PLAN_C + WALL_T + 2);
   }
-  fillBox(g, 76, 40, PLAN_C - 4, 104, 46, PLAN_C + 1, fns.crimson);
-  fillBox(g, 82, 41, PLAN_C - 5, 98, 45, PLAN_C - 4, fns.saffron);
+  fillBox(g, 97, 51, PLAN_C - 5, 133, 59, PLAN_C + 1, fns.crimson);
+  fillBox(g, 105, 53, PLAN_C - 6, 125, 57, PLAN_C - 5, fns.saffron);
 
   // =========================================================================
-  // 4. GRAND CENTRAL DOMED CHIEF'S FELT YURT (cx=90, cz=74, r=28, y=7..113)
+  // 4. GRAND CENTRAL DOMED CHIEF'S FELT YURT (cx=115, cz=95, r=36, y=9..135)
   // =========================================================================
-  buildFeltYurt(g, MID_X, MID_Z, 28, 42, 48, fns, true);
+  buildFeltYurt(g, MID_X, MID_Z, 36, 54, 61, fns, true);
 
-  // Wide arched timber portals on +Z and -Z of Central Chief's Yurt (clear >= 2.24m!)
-  g.clearBox(MID_X - 10, FLOOR1_TOP + 1, MID_Z + 22, MID_X + 10, FLOOR1_TOP + 29, MID_Z + 32);
-  fillBox(g, MID_X - 12, FLOOR1_TOP + 1, MID_Z + 27, MID_X - 11, FLOOR1_TOP + 30, MID_Z + 30, fns.timberDark);
-  fillBox(g, MID_X + 11, FLOOR1_TOP + 1, MID_Z + 27, MID_X + 12, FLOOR1_TOP + 30, MID_Z + 30, fns.timberDark);
-  fillBox(g, MID_X - 13, FLOOR1_TOP + 30, MID_Z + 27, MID_X + 13, FLOOR1_TOP + 32, MID_Z + 31, fns.crimson);
-  fillBox(g, MID_X - 11, FLOOR1_TOP + 33, MID_Z + 28, MID_X + 11, FLOOR1_TOP + 33, MID_Z + 31, fns.saffron);
+  // Wide arched timber portals on +Z and -Z of Central Chief's Yurt (unobstructed walkways!)
+  g.clearBox(MID_X - 13, FLOOR1_TOP + 1, MID_Z + 28, MID_X + 13, FLOOR1_TOP + 37, MID_Z + 41);
+  fillBox(g, MID_X - 15, FLOOR1_TOP + 1, MID_Z + 34, MID_X - 14, FLOOR1_TOP + 38, MID_Z + 38, fns.timberDark);
+  fillBox(g, MID_X + 14, FLOOR1_TOP + 1, MID_Z + 34, MID_X + 15, FLOOR1_TOP + 38, MID_Z + 38, fns.timberDark);
+  fillBox(g, MID_X - 16, FLOOR1_TOP + 38, MID_Z + 34, MID_X + 16, FLOOR1_TOP + 41, MID_Z + 39, fns.crimson);
+  fillBox(g, MID_X - 14, FLOOR1_TOP + 42, MID_Z + 35, MID_X + 14, FLOOR1_TOP + 42, MID_Z + 39, fns.saffron);
 
-  g.clearBox(MID_X - 9, FLOOR1_TOP + 1, MID_Z - 32, MID_X + 9, FLOOR1_TOP + 28, MID_Z - 22);
-  fillBox(g, MID_X - 11, FLOOR1_TOP + 1, MID_Z - 30, MID_X - 10, FLOOR1_TOP + 29, MID_Z - 27, fns.timberDark);
-  fillBox(g, MID_X + 10, FLOOR1_TOP + 1, MID_Z - 30, MID_X + 11, FLOOR1_TOP + 29, MID_Z - 27, fns.timberDark);
-  fillBox(g, MID_X - 12, FLOOR1_TOP + 29, MID_Z - 31, MID_X + 12, FLOOR1_TOP + 31, MID_Z - 27, fns.crimson);
+  g.clearBox(MID_X - 12, FLOOR1_TOP + 1, MID_Z - 41, MID_X + 12, FLOOR1_TOP + 36, MID_Z - 28);
+  fillBox(g, MID_X - 14, FLOOR1_TOP + 1, MID_Z - 38, MID_X - 13, FLOOR1_TOP + 37, MID_Z - 34, fns.timberDark);
+  fillBox(g, MID_X + 13, FLOOR1_TOP + 1, MID_Z - 38, MID_X + 14, FLOOR1_TOP + 37, MID_Z - 34, fns.timberDark);
+  fillBox(g, MID_X - 15, FLOOR1_TOP + 37, MID_Z - 39, MID_X + 15, FLOOR1_TOP + 40, MID_Z - 34, fns.crimson);
 
   // Circular Woven Felt Rug Floor inside Chief's Yurt (y = FLOOR1_TOP)
-  for (let x = MID_X - 24; x <= MID_X + 24; x += 1) {
+  for (let x = MID_X - 31; x <= MID_X + 31; x += 1) {
     const dx = x - MID_X;
-    for (let z = MID_Z - 24; z <= MID_Z + 24; z += 1) {
+    for (let z = MID_Z - 31; z <= MID_Z + 31; z += 1) {
       const dz = z - MID_Z;
       const r = Math.hypot(dx, dz);
-      if (r > 24) continue;
-      const fn = r < 11 ? fns.rugRed : (r < 18 ? fns.rugBlue : fns.feltBrown);
+      if (r > 31) continue;
+      const fn = r < 14 ? fns.rugRed : (r < 23 ? fns.rugBlue : fns.feltBrown);
       g.set(x, FLOOR1_TOP, z, fn(x, FLOOR1_TOP, z));
     }
   }
 
-  // Central Stone-Ringed Hearth Pit with glowing ember bed (emissive_glow >= 3x3x3)
-  for (let x = MID_X - 6; x <= MID_X + 6; x += 1) {
+  // Central Stone-Ringed Hearth Pit with glowing ember bed (emissive_glow)
+  for (let x = MID_X - 8; x <= MID_X + 8; x += 1) {
     const dx = x - MID_X;
-    for (let z = MID_Z - 6; z <= MID_Z + 6; z += 1) {
+    for (let z = MID_Z - 8; z <= MID_Z + 8; z += 1) {
       const dz = z - MID_Z;
       const r = Math.hypot(dx, dz);
-      if (r >= 4.0 && r <= 6.2) {
-        fillBox(g, x, FLOOR1_TOP + 1, z, x, FLOOR1_TOP + 3, z, fns.stoneDark);
+      if (r >= 5.0 && r <= 8.0) {
+        fillBox(g, x, FLOOR1_TOP + 1, z, x, FLOOR1_TOP + 4, z, fns.stoneDark);
       }
     }
   }
-  fillBox(g, MID_X - 2, FLOOR1_TOP + 1, MID_Z - 2, MID_X + 2, FLOOR1_TOP + 3, MID_Z + 2, PAL.emberGlow, MAT_GLOW);
+  fillBox(g, MID_X - 3, FLOOR1_TOP + 1, MID_Z - 3, MID_X + 3, FLOOR1_TOP + 4, MID_Z + 3, PAL.emberGlow, MAT_GLOW);
   // Forged-iron kettle tripod posts seated on stone ring
-  fillBox(g, MID_X - 4, FLOOR1_TOP + 4, MID_Z, MID_X - 4, FLOOR1_TOP + 10, MID_Z, fns.iron, MAT_METAL);
-  fillBox(g, MID_X + 4, FLOOR1_TOP + 4, MID_Z, MID_X + 4, FLOOR1_TOP + 10, MID_Z, fns.iron, MAT_METAL);
-  fillBox(g, MID_X - 4, FLOOR1_TOP + 10, MID_Z, MID_X + 4, FLOOR1_TOP + 10, MID_Z, fns.iron, MAT_METAL);
-  fillBox(g, MID_X - 2, FLOOR1_TOP + 7, MID_Z - 2, MID_X + 2, FLOOR1_TOP + 9, MID_Z + 2, fns.bronze, MAT_METAL);
+  fillBox(g, MID_X - 5, FLOOR1_TOP + 5, MID_Z, MID_X - 5, FLOOR1_TOP + 13, MID_Z, fns.iron, MAT_METAL);
+  fillBox(g, MID_X + 5, FLOOR1_TOP + 5, MID_Z, MID_X + 5, FLOOR1_TOP + 13, MID_Z, fns.iron, MAT_METAL);
+  fillBox(g, MID_X - 5, FLOOR1_TOP + 13, MID_Z, MID_X + 5, FLOOR1_TOP + 13, MID_Z, fns.iron, MAT_METAL);
+  fillBox(g, MID_X - 3, FLOOR1_TOP + 9, MID_Z - 3, MID_X + 3, FLOOR1_TOP + 12, MID_Z + 3, fns.bronzePolished, MAT_METAL);
 
   // Low Steppe Tea & Barter Tables inside Chief's Yurt
   for (const [tx, tz] of [
-    [MID_X - 18, MID_Z + 8],
-    [MID_X + 12, MID_Z + 8],
-    [MID_X - 18, MID_Z - 14],
-    [MID_X + 12, MID_Z - 14],
+    [MID_X - 23, MID_Z + 10],
+    [MID_X + 15, MID_Z + 10],
+    [MID_X - 23, MID_Z - 18],
+    [MID_X + 15, MID_Z - 18],
   ]) {
-    fillBox(g, tx, FLOOR1_TOP + 1, tz, tx + 6, FLOOR1_TOP + 6, tz + 8, fns.timberDark);
-    fillBox(g, tx + 1, FLOOR1_TOP + 7, tz + 1, tx + 5, FLOOR1_TOP + 7, tz + 7, fns.saffron);
+    fillBox(g, tx, FLOOR1_TOP + 1, tz, tx + 8, FLOOR1_TOP + 8, tz + 10, fns.timberDark);
+    fillBox(g, tx + 1, FLOOR1_TOP + 9, tz + 1, tx + 7, FLOOR1_TOP + 9, tz + 9, fns.saffron);
   }
 
   // =========================================================================
-  // 5. TWIN MERCHANT SIDE YURTS (West: cx=42, East: cx=138, cz=74, r=18)
+  // 5. TWIN MERCHANT SIDE YURTS (West: cx=54, East: cx=176, cz=95, r=23)
   // =========================================================================
-  buildFeltYurt(g, 42, MID_Z, 18, 34, 30, fns, false);
-  buildFeltYurt(g, 138, MID_Z, 18, 34, 30, fns, false);
+  buildFeltYurt(g, 54, MID_Z, 23, 44, 38, fns, false);
+  buildFeltYurt(g, 176, MID_Z, 23, 44, 38, fns, false);
 
   // Wide interior passage portals connecting West & East yurts to the central compound court
-  g.clearBox(56, FLOOR1_TOP + 1, MID_Z - 8, 66, FLOOR1_TOP + 27, MID_Z + 8);
-  g.clearBox(114, FLOOR1_TOP + 1, MID_Z - 8, 124, FLOOR1_TOP + 27, MID_Z + 8);
+  g.clearBox(72, FLOOR1_TOP + 1, MID_Z - 10, 84, FLOOR1_TOP + 35, MID_Z + 10);
+  g.clearBox(146, FLOOR1_TOP + 1, MID_Z - 10, 158, FLOOR1_TOP + 35, MID_Z + 10);
   // Carved timber lintels over side yurt portals
-  fillBox(g, 58, FLOOR1_TOP + 28, MID_Z - 9, 61, FLOOR1_TOP + 30, MID_Z + 9, fns.crimson);
-  fillBox(g, 119, FLOOR1_TOP + 28, MID_Z - 9, 122, FLOOR1_TOP + 30, MID_Z + 9, fns.crimson);
+  fillBox(g, 74, FLOOR1_TOP + 36, MID_Z - 12, 78, FLOOR1_TOP + 39, MID_Z + 12, fns.crimson);
+  fillBox(g, 152, FLOOR1_TOP + 36, MID_Z - 12, 156, FLOOR1_TOP + 39, MID_Z + 12, fns.crimson);
 
   // West Yurt: Fur & Pelt Caravan Cargo Chests (storageProfile socket)
-  fillBox(g, 32, FLOOR1_TOP + 1, MID_Z - 6, 42, FLOOR1_TOP + 7, MID_Z + 6, fns.timberDark);
-  fillBox(g, 33, FLOOR1_TOP + 8, MID_Z - 5, 41, FLOOR1_TOP + 10, MID_Z, fns.peltTan);
-  fillBox(g, 33, FLOOR1_TOP + 8, MID_Z + 1, 41, FLOOR1_TOP + 10, MID_Z + 5, fns.peltDark);
-  fillBox(g, 32, FLOOR1_TOP + 4, MID_Z - 6, 42, FLOOR1_TOP + 4, MID_Z + 6, fns.bronze, MAT_METAL);
+  fillBox(g, 41, FLOOR1_TOP + 1, MID_Z - 8, 54, FLOOR1_TOP + 9, MID_Z + 8, fns.timberDark);
+  fillBox(g, 42, FLOOR1_TOP + 10, MID_Z - 6, 53, FLOOR1_TOP + 13, MID_Z, fns.peltTan);
+  fillBox(g, 42, FLOOR1_TOP + 10, MID_Z + 1, 53, FLOOR1_TOP + 13, MID_Z + 6, fns.peltDark);
+  fillBox(g, 41, FLOOR1_TOP + 5, MID_Z - 8, 54, FLOOR1_TOP + 5, MID_Z + 8, fns.bronze, MAT_METAL);
 
   // East Yurt: Saddle & Horse-Tack Display Bench
-  fillBox(g, 138, FLOOR1_TOP + 1, MID_Z - 6, 148, FLOOR1_TOP + 7, MID_Z + 6, fns.timberLight);
-  fillBox(g, 140, FLOOR1_TOP + 8, MID_Z - 4, 146, FLOOR1_TOP + 11, MID_Z + 4, fns.peltDark);
-  fillBox(g, 141, FLOOR1_TOP + 10, MID_Z - 2, 145, FLOOR1_TOP + 12, MID_Z + 2, fns.saffron);
+  fillBox(g, 176, FLOOR1_TOP + 1, MID_Z - 8, 189, FLOOR1_TOP + 9, MID_Z + 8, fns.timberLight);
+  fillBox(g, 179, FLOOR1_TOP + 10, MID_Z - 5, 187, FLOOR1_TOP + 14, MID_Z + 5, fns.peltDark);
+  fillBox(g, 180, FLOOR1_TOP + 13, MID_Z - 3, 186, FLOOR1_TOP + 15, MID_Z + 3, fns.saffron);
 
   // =========================================================================
   // 6. CARAVAN COURTYARD: HORSE-WATERING STONE TROUGH (WaterLayout v2) & STALLS
   // =========================================================================
-  // Dry-carved river-stone horse watering trough (x = 122..144, z = 104..116, y = 7..13)
-  fillBox(g, TROUGH_X0, FLOOR1_TOP + 1, TROUGH_Z0, TROUGH_X1, FLOOR1_TOP + 7, TROUGH_Z1, fns.stoneDark);
-  g.clearBox(TROUGH_X0 + 2, FLOOR1_TOP + 3, TROUGH_Z0 + 2, TROUGH_X1 - 2, FLOOR1_TOP + 8, TROUGH_Z1 - 2);
-  fillBox(g, TROUGH_X0, FLOOR1_TOP + 7, TROUGH_Z0, TROUGH_X1, FLOOR1_TOP + 7, TROUGH_Z0 + 1, fns.riverStone);
-  fillBox(g, TROUGH_X0, FLOOR1_TOP + 7, TROUGH_Z1 - 1, TROUGH_X1, FLOOR1_TOP + 7, TROUGH_Z1, fns.riverStone);
-  fillBox(g, TROUGH_X0, FLOOR1_TOP + 7, TROUGH_Z0, TROUGH_X0 + 1, FLOOR1_TOP + 7, TROUGH_Z1, fns.riverStone);
-  fillBox(g, TROUGH_X1 - 1, FLOOR1_TOP + 7, TROUGH_Z0, TROUGH_X1, FLOOR1_TOP + 7, TROUGH_Z1, fns.riverStone);
+  // Dry-carved river-stone horse watering trough (x = 156..184, z = 133..148, y = 9..17)
+  fillBox(g, TROUGH_X0, FLOOR1_TOP + 1, TROUGH_Z0, TROUGH_X1, FLOOR1_TOP + 9, TROUGH_Z1, fns.stoneDark);
+  g.clearBox(TROUGH_X0 + 2, FLOOR1_TOP + 4, TROUGH_Z0 + 2, TROUGH_X1 - 2, FLOOR1_TOP + 10, TROUGH_Z1 - 2);
+  fillBox(g, TROUGH_X0, FLOOR1_TOP + 9, TROUGH_Z0, TROUGH_X1, FLOOR1_TOP + 9, TROUGH_Z0 + 1, fns.riverStone);
+  fillBox(g, TROUGH_X0, FLOOR1_TOP + 9, TROUGH_Z1 - 1, TROUGH_X1, FLOOR1_TOP + 9, TROUGH_Z1, fns.riverStone);
+  fillBox(g, TROUGH_X0, FLOOR1_TOP + 9, TROUGH_Z0, TROUGH_X0 + 1, FLOOR1_TOP + 9, TROUGH_Z1, fns.riverStone);
+  fillBox(g, TROUGH_X1 - 1, FLOOR1_TOP + 9, TROUGH_Z0, TROUGH_X1, FLOOR1_TOP + 9, TROUGH_Z1, fns.riverStone);
 
-  // South-West Courtyard Fur & Pelt Barter Stall (x = 32..56, z = 104..116)
-  fillBox(g, 32, FLOOR1_TOP + 1, 104, 56, FLOOR1_TOP + 9, 114, fns.timberDark);
-  fillBox(g, 34, FLOOR1_TOP + 10, 105, 43, FLOOR1_TOP + 13, 113, fns.peltTan);
-  fillBox(g, 45, FLOOR1_TOP + 10, 105, 54, FLOOR1_TOP + 13, 113, fns.peltDark);
+  // South-West Courtyard Fur & Pelt Barter Stall
+  fillBox(g, 41, FLOOR1_TOP + 1, 133, 72, FLOOR1_TOP + 12, 146, fns.timberDark);
+  fillBox(g, 44, FLOOR1_TOP + 13, 135, 55, FLOOR1_TOP + 17, 145, fns.peltTan);
+  fillBox(g, 58, FLOOR1_TOP + 13, 135, 69, FLOOR1_TOP + 17, 145, fns.peltDark);
   // Exterior South facade fur & saddle display counters flanking +Z gate
-  for (const [rx0, rx1] of [[24, 44], [136, 156]]) {
-    fillBox(g, rx0, FLOOR1_TOP + 1, PLAN_D + 1, rx1, FLOOR1_TOP + 8, PLAN_D + 5, fns.timberDark);
-    fillBox(g, rx0 + 2, FLOOR1_TOP + 9, PLAN_D + 2, rx0 + 9, FLOOR1_TOP + 11, PLAN_D + 4, fns.peltTan);
-    fillBox(g, rx1 - 9, FLOOR1_TOP + 9, PLAN_D + 2, rx1 - 2, FLOOR1_TOP + 11, PLAN_D + 4, fns.peltDark);
+  for (const [rx0, rx1] of [[31, 56], [174, 199]]) {
+    fillBox(g, rx0, FLOOR1_TOP + 1, PLAN_D + 1, rx1, FLOOR1_TOP + 10, PLAN_D + 6, fns.timberWeathered);
+    fillBox(g, rx0 + 3, FLOOR1_TOP + 11, PLAN_D + 2, rx0 + 12, FLOOR1_TOP + 14, PLAN_D + 5, fns.peltTan);
+    fillBox(g, rx1 - 12, FLOOR1_TOP + 11, PLAN_D + 2, rx1 - 3, FLOOR1_TOP + 14, PLAN_D + 5, fns.peltDark);
   }
 
   // =========================================================================
-  // 7. 4-FACADE WINDBREAK GLASS TRADE WINDOWS (12 glassPanes)
+  // 7. 4-FACADE WINDBREAK GLASS TRADE WINDOWS (12 glassPanes, with archRing)
   // =========================================================================
-  for (const wx of [34, 62, 118, 146]) {
-    carveTradeWindowZ(g, {
-      zWall: PLAN_D, wx, wy: FLOOR1_TOP + 14, dirZ: 1, halfW: 6, height: 14,
+  for (const wx of [44, 79, 151, 186]) {
+    carveTradeWindowZ(g, fFront, {
+      zWall: PLAN_D, wx, wy: FLOOR1_TOP + 18, dirZ: 1, halfW: 7, height: 18,
       timberFn: fns.timberDark, crimsonFn: fns.crimson, saffronFn: fns.saffron, glassSpecs, isLod1,
     });
-    carveTradeWindowZ(g, {
-      zWall: PLAN_C, wx, wy: FLOOR1_TOP + 14, dirZ: -1, halfW: 6, height: 14,
+    carveTradeWindowZ(g, fRear, {
+      zWall: PLAN_C, wx, wy: FLOOR1_TOP + 18, dirZ: -1, halfW: 7, height: 18,
       timberFn: fns.timberDark, crimsonFn: fns.crimson, saffronFn: fns.saffron, glassSpecs, isLod1,
     });
   }
-  for (const wz of [38, 110]) {
-    carveTradeWindowX(g, {
-      xWall: PLAN_A, wy: FLOOR1_TOP + 14, wz, dirX: -1, halfD: 6, height: 14,
+  for (const wz of [48, 142]) {
+    carveTradeWindowX(g, fLeft, {
+      xWall: PLAN_A, wy: FLOOR1_TOP + 18, wz, dirX: -1, halfD: 7, height: 18,
       timberFn: fns.timberDark, crimsonFn: fns.crimson, saffronFn: fns.saffron, glassSpecs, isLod1,
     });
-    carveTradeWindowX(g, {
-      xWall: PLAN_B, wy: FLOOR1_TOP + 14, wz, dirX: 1, halfD: 6, height: 14,
+    carveTradeWindowX(g, fRight, {
+      xWall: PLAN_B, wy: FLOOR1_TOP + 18, wz, dirX: 1, halfD: 7, height: 18,
       timberFn: fns.timberDark, crimsonFn: fns.crimson, saffronFn: fns.saffron, glassSpecs, isLod1,
     });
   }
@@ -839,69 +893,74 @@ function sculptCamp(g, glassSpecs, isLod1) {
   // 8. BRONZE NIGHT CAMP LANTERNS (emissive_glow >= 2x2x2) & BANNER ARMS
   // =========================================================================
   // Flanking +Z and -Z caravan gates (flush against gate piers)
-  placeCampLantern(g, 74, 34, PLAN_D + 4, fns.iron, fns.bronze, PAL.lampGlow);
-  placeCampLantern(g, 106, 34, PLAN_D + 4, fns.iron, fns.bronze, PAL.lampGlow);
-  placeCampLantern(g, 74, 34, PLAN_C - 4, fns.iron, fns.bronze, PAL.lampGlow);
-  placeCampLantern(g, 106, 34, PLAN_C - 4, fns.iron, fns.bronze, PAL.lampGlow);
+  placeCampLantern(g, 95, 44, PLAN_D + 5, fns.iron, fns.bronzePolished, PAL.lampGlow);
+  placeCampLantern(g, 135, 44, PLAN_D + 5, fns.iron, fns.bronzePolished, PAL.lampGlow);
+  placeCampLantern(g, 95, 44, PLAN_C - 5, fns.iron, fns.bronzePolished, PAL.lampGlow);
+  placeCampLantern(g, 135, 44, PLAN_C - 5, fns.iron, fns.bronzePolished, PAL.lampGlow);
   // East & West perimeter bay lanterns (flush-seated on walls via forged-iron bracket arms)
-  fillBox(g, PLAN_A - 3, 37, MID_Z - 1, PLAN_A, 38, MID_Z + 1, fns.iron, MAT_METAL);
-  placeCampLantern(g, PLAN_A - 2, 34, MID_Z, fns.iron, fns.bronze, PAL.lampGlow);
-  fillBox(g, PLAN_B, 37, MID_Z - 1, PLAN_B + 3, 38, MID_Z + 1, fns.iron, MAT_METAL);
-  placeCampLantern(g, PLAN_B + 2, 34, MID_Z, fns.iron, fns.bronze, PAL.lampGlow);
+  fillBox(g, PLAN_A - 4, 47, MID_Z - 1, PLAN_A, 49, MID_Z + 1, fns.iron, MAT_METAL);
+  placeCampLantern(g, PLAN_A - 3, 44, MID_Z, fns.iron, fns.bronzePolished, PAL.lampGlow);
+  fillBox(g, PLAN_B, 47, MID_Z - 1, PLAN_B + 4, 49, MID_Z + 1, fns.iron, MAT_METAL);
+  placeCampLantern(g, PLAN_B + 3, 44, MID_Z, fns.iron, fns.bronzePolished, PAL.lampGlow);
 
   // Solid timber banner cross-arms anchoring all 10 clothParts
-  for (const bx of [50, 74, 106, 130]) {
-    fillBox(g, bx - 4, 48, PLAN_D + 2, bx + 4, 49, PLAN_D + 5, fns.timberLight);
+  for (const bx of [64, 95, 135, 166]) {
+    fillBox(g, bx - 5, 61, PLAN_D + 2, bx + 5, 63, PLAN_D + 6, fns.timberLight);
   }
-  for (const bx of [50, 130]) {
-    fillBox(g, bx - 4, 48, PLAN_C - 5, bx + 4, 49, PLAN_C - 2, fns.timberLight);
+  for (const bx of [64, 166]) {
+    fillBox(g, bx - 5, 61, PLAN_C - 6, bx + 5, 63, PLAN_C - 2, fns.timberLight);
   }
-  for (const bz of [54, 94]) {
-    fillBox(g, PLAN_A - 5, 48, bz - 4, PLAN_A - 2, 49, bz + 4, fns.timberLight);
-    fillBox(g, PLAN_B + 2, 48, bz - 4, PLAN_B + 5, 49, bz + 4, fns.timberLight);
+  for (const bz of [69, 121]) {
+    fillBox(g, PLAN_A - 6, 61, bz - 5, PLAN_A - 2, 63, bz + 5, fns.timberLight);
+    fillBox(g, PLAN_B + 2, 61, bz - 5, PLAN_B + 6, 63, bz + 5, fns.timberLight);
   }
 
-  // Final pass guaranteeing +Z and -Z main gates stay 100% unobstructed
-  g.clearBox(78, FLOOR1_TOP + 1, PLAN_D - WALL_T - 2, 102, 36, PLAN_D + 4);
-  g.clearBox(80, FLOOR1_TOP + 1, PLAN_C - 4, 100, 34, PLAN_C + WALL_T + 2);
+  // Final pass guaranteeing +Z and -Z main gates and yurt passages stay 100% unobstructed
+  g.clearBox(100, FLOOR1_TOP + 1, PLAN_D - WALL_T - 2, 130, 48, PLAN_D + 5);
+  g.clearBox(102, FLOOR1_TOP + 1, PLAN_C - 5, 128, 44, PLAN_C + WALL_T + 2);
+  g.clearBox(MID_X - 13, FLOOR1_TOP + 1, MID_Z + 28, MID_X + 13, FLOOR1_TOP + 37, MID_Z + 41);
+  g.clearBox(MID_X - 12, FLOOR1_TOP + 1, MID_Z - 41, MID_X + 12, FLOOR1_TOP + 36, MID_Z - 28);
+  g.clearBox(72, FLOOR1_TOP + 1, MID_Z - 10, 84, FLOOR1_TOP + 35, MID_Z + 10);
+  g.clearBox(146, FLOOR1_TOP + 1, MID_Z - 10, 158, FLOOR1_TOP + 35, MID_Z + 10);
 }
 
 // Kinetic Child 1: Iron-bound timber caravan gate toll boom bar (strictly local grid)
 function sculptGateBarGrid() {
-  const bg = new VoxelCraftGrid(18, 6, 6, { voxelSizeMeters: VS });
+  const bg = new VoxelCraftGrid(23, 8, 8, { voxelSizeMeters: VS });
   const oak = paint('timber', PAL.timberLight);
   const crimson = paint('plaster', PAL.crimson);
   const iron = paint('metal', PAL.iron);
-  const brass = paint('metal', PAL.bronze);
-  fillBox(bg, 1, 2, 2, 16, 3, 3, oak);
-  fillBox(bg, 4, 2, 2, 7, 3, 3, crimson);
-  fillBox(bg, 10, 2, 2, 13, 3, 3, crimson);
-  fillBox(bg, 13, 1, 1, 16, 4, 4, iron, MAT_METAL);
-  fillBox(bg, 1, 2, 2, 2, 3, 3, brass, MAT_METAL);
+  const brass = paint('metal', PAL.bronzePolished);
+  fillBox(bg, 1, 3, 3, 21, 4, 4, oak);
+  fillBox(bg, 5, 3, 3, 9, 4, 4, crimson);
+  fillBox(bg, 13, 3, 3, 17, 4, 4, crimson);
+  fillBox(bg, 17, 1, 1, 21, 6, 6, iron, MAT_METAL);
+  fillBox(bg, 1, 3, 3, 3, 4, 4, brass, MAT_METAL);
   return bg;
 }
 
 // Kinetic Child 2: Gilded bronze steppe crown wind-spinner finial (strictly local grid)
 function sculptCrownSpinnerGrid() {
-  const sg = new VoxelCraftGrid(14, 10, 14, { voxelSizeMeters: VS });
-  const bronze = paint('metal', PAL.bronze);
+  const sg = new VoxelCraftGrid(18, 13, 18, { voxelSizeMeters: VS });
+  const bronze = paint('metal', PAL.bronzePolished);
   const saffron = paint('plaster', PAL.saffron);
   const crimson = paint('plaster', PAL.crimson);
-  // Central vertical spindle & crossed nomad wind-vane arms
-  fillBox(sg, 6, 1, 6, 7, 8, 7, bronze, MAT_METAL);
-  fillBox(sg, 1, 4, 6, 12, 5, 7, bronze, MAT_METAL);
-  fillBox(sg, 6, 4, 1, 7, 5, 12, bronze, MAT_METAL);
-  fillBox(sg, 1, 3, 6, 3, 6, 7, crimson);
-  fillBox(sg, 10, 3, 6, 12, 6, 7, saffron);
-  fillBox(sg, 6, 3, 1, 7, 6, 3, saffron);
-  fillBox(sg, 6, 3, 10, 7, 6, 12, crimson);
+  fillBox(sg, 8, 1, 8, 9, 11, 9, bronze, MAT_METAL);
+  fillBox(sg, 1, 5, 8, 16, 7, 9, bronze, MAT_METAL);
+  fillBox(sg, 8, 5, 1, 9, 7, 16, bronze, MAT_METAL);
+  fillBox(sg, 1, 4, 8, 4, 8, 9, crimson);
+  fillBox(sg, 13, 4, 8, 16, 8, 9, saffron);
+  fillBox(sg, 8, 4, 1, 9, 8, 4, saffron);
+  fillBox(sg, 8, 4, 13, 9, 8, 16, crimson);
   return sg;
 }
 
 export function build(id = entryId, ctx = {}) {
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const actualId = typeof id === 'string' ? id : entryId;
+  const actualCtx = (id && typeof id === 'object') ? id : (ctx || {});
+  const lodLevel = actualCtx.lodLevel ?? actualCtx.lod ?? 0;
   const isLod1 = lodLevel >= 1;
-  const effectiveCtx = { ...ctx, lodLevel };
+  const effectiveCtx = { ...actualCtx, lodLevel };
 
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
   const glassSpecs = [];
@@ -925,18 +984,18 @@ export function build(id = entryId, ctx = {}) {
 
   const clothRaw = [
     // 4 Front (+Z) caravan banners & felt tapestries
-    { gx: 50, gy: 48, gz: PLAN_D + 5, size: [0.76, 1.75], rot: [0, 0, 0], tint: PAL.crimson, phase: 0.2 },
-    { gx: 74, gy: 48, gz: PLAN_D + 5, size: [0.72, 1.85], rot: [0, 0, 0], tint: PAL.saffron, phase: 0.8 },
-    { gx: 106, gy: 48, gz: PLAN_D + 5, size: [0.72, 1.85], rot: [0, 0, 0], tint: PAL.saffron, phase: 1.4 },
-    { gx: 130, gy: 48, gz: PLAN_D + 5, size: [0.76, 1.75], rot: [0, 0, 0], tint: PAL.crimson, phase: 2.0 },
+    { gx: 64, gy: 61, gz: PLAN_D + 6, size: [0.76, 1.75], rot: [0, 0, 0], tint: PAL.crimson, phase: 0.2 },
+    { gx: 95, gy: 61, gz: PLAN_D + 6, size: [0.72, 1.85], rot: [0, 0, 0], tint: PAL.saffron, phase: 0.8 },
+    { gx: 135, gy: 61, gz: PLAN_D + 6, size: [0.72, 1.85], rot: [0, 0, 0], tint: PAL.saffron, phase: 1.4 },
+    { gx: 166, gy: 61, gz: PLAN_D + 6, size: [0.76, 1.75], rot: [0, 0, 0], tint: PAL.crimson, phase: 2.0 },
     // 2 Rear (-Z) caravan banners
-    { gx: 50, gy: 48, gz: PLAN_C - 5, size: [0.74, 1.70], rot: [0, +Math.PI.toFixed(6), 0], tint: PAL.turquoise, phase: 0.5 },
-    { gx: 130, gy: 48, gz: PLAN_C - 5, size: [0.74, 1.70], rot: [0, +Math.PI.toFixed(6), 0], tint: PAL.turquoise, phase: 1.7 },
+    { gx: 64, gy: 61, gz: PLAN_C - 6, size: [0.74, 1.70], rot: [0, +Math.PI.toFixed(6), 0], tint: PAL.turquoise, phase: 0.5 },
+    { gx: 166, gy: 61, gz: PLAN_C - 6, size: [0.74, 1.70], rot: [0, +Math.PI.toFixed(6), 0], tint: PAL.turquoise, phase: 1.7 },
     // 2 West (-X) & 2 East (+X) felt banners
-    { gx: PLAN_A - 5, gy: 48, gz: 54, size: [0.72, 1.65], rot: [0, -(Math.PI * 0.5).toFixed(6), 0], tint: PAL.crimson, phase: 0.4 },
-    { gx: PLAN_A - 5, gy: 48, gz: 94, size: [0.72, 1.65], rot: [0, -(Math.PI * 0.5).toFixed(6), 0], tint: PAL.saffron, phase: 1.2 },
-    { gx: PLAN_B + 5, gy: 48, gz: 54, size: [0.72, 1.65], rot: [0, +(Math.PI * 0.5).toFixed(6), 0], tint: PAL.saffron, phase: 0.9 },
-    { gx: PLAN_B + 5, gy: 48, gz: 94, size: [0.72, 1.65], rot: [0, +(Math.PI * 0.5).toFixed(6), 0], tint: PAL.crimson, phase: 1.9 },
+    { gx: PLAN_A - 6, gy: 61, gz: 69, size: [0.72, 1.65], rot: [0, -(Math.PI * 0.5).toFixed(6), 0], tint: PAL.crimson, phase: 0.4 },
+    { gx: PLAN_A - 6, gy: 61, gz: 121, size: [0.72, 1.65], rot: [0, -(Math.PI * 0.5).toFixed(6), 0], tint: PAL.saffron, phase: 1.2 },
+    { gx: PLAN_B + 6, gy: 61, gz: 69, size: [0.72, 1.65], rot: [0, +(Math.PI * 0.5).toFixed(6), 0], tint: PAL.saffron, phase: 0.9 },
+    { gx: PLAN_B + 6, gy: 61, gz: 121, size: [0.72, 1.65], rot: [0, +(Math.PI * 0.5).toFixed(6), 0], tint: PAL.crimson, phase: 1.9 },
   ];
 
   const clothParts = Object.freeze(
@@ -955,14 +1014,14 @@ export function build(id = entryId, ctx = {}) {
 
   const builtWaterLayout = createWaterLayout(mapper.toX, mapper.toZ);
 
-  const gateBarPivot = Object.freeze([mapper.toX(96), mapper.toY(17), mapper.toZ(PLAN_D + 3)]);
-  const spinnerPivot = Object.freeze([mapper.toX(MID_X + 0.5), mapper.toY(112), mapper.toZ(MID_Z + 0.5)]);
+  const gateBarPivot = Object.freeze([mapper.toX(123), mapper.toY(22), mapper.toZ(PLAN_D + 4)]);
+  const spinnerPivot = Object.freeze([mapper.toX(MID_X + 0.5), mapper.toY(140), mapper.toZ(MID_Z + 0.5)]);
   const builtKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: gateBarPivot }),
     Object.freeze({ ...kineticParts[1], pivot: spinnerPivot }),
   ]);
 
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(actualId, g, effectiveCtx, {
     spec,
     facadePlan,
     interiorMeta,

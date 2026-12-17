@@ -1,69 +1,72 @@
 /**
  * @file src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_lumber_t1.js
- * Phase 4 Wave P4B12 (Seat neon01) Building Asset Upgrade:
+ * Session 5 Unified Standard (Variant B) In-Place 0.0625m Architectural Refinement:
  * `c7_town_lumber_t1` - 林边伐木棚 (Forest-Edge Logging Shed).
  *
- * Frontier Forestry & Timberworks Upgrades:
- *  - Grounded packed-earth & cobble logging yard (`12.0m x 7.0m x 9.6m`, VS = 0.1m,
- *    front +Z) pairing a passable timber-and-fieldstone Woodsman Cabin on the west
- *    with an open-sided bark-log Saw-Shed Canopy on the east.
- *  - Woodsman Cabin features a solid watertight golden-thatch pitched gable roof,
- *    west stone woodstove chimney with glowing hearth embers (`emissive_glow` >= 2x2x2),
- *    6 recessed glazed cabin windows (`glassPanes`), carpenter's workbench, iron-bound
- *    axe & saw tool chest (`storageProfile: lumber_tool_chest`), and warm lanterns.
- *  - East Open-Sided Saw-Shed features bark-on oak log posts, diagonal knee braces,
- *    watertight cedar-shingle lean-to roof, two-man crosscut sawing trestle with
- *    peeled cedar log & steel saw blade, stacked raw bark log pyramid, and sawn plank
- *    stacks.
- *  - South-East fieldstone blade-cooling & whetstone water trough paired with strict
- *    v2 `waterLayout` (1 pool + 1 rain-barrel spout `pour` flow, zero static water
- *    voxels), 4 forestry guild banners & canvas windbreaks (`clothParts`), and 3
- *    separable kinetic sub-meshes: operable `lumber_shed_door_leaf` (`actuator`+`rotate`),
- *    spinning `lumber_grindstone_wheel`, and swinging `lumber_yard_lantern_swing`.
+ * Key Upgrades:
+ *  - 0.0625m (1/16m) fine voxel grid (1.6x proportional scale-up from 0.10m): preserves exact
+ *    packed-earth & cobble logging yard (`10.5m x 7.1m x 7.7m`, front +Z), West enclosed
+ *    Woodsman Cabin with golden-thatch gable roof & stone woodstove chimney, 6 recessed glazed
+ *    cabin windows (`glassPanes`), East open-sided bark-log Saw-Shed with cedar-shingle lean-to
+ *    roof, two-man crosscut saw trestle, log pyramid & sawn planks, South-East fieldstone
+ *    blade-cooling trough (`waterLayout` v2, dry cavity), 4 forestry banners & windbreaks
+ *    (`clothParts`), and 3 separable kinetic sub-meshes (`lumber_shed_door_leaf`,
+ *    `lumber_grindstone_wheel`, `lumber_yard_lantern_swing`).
+ *  - `paint()` surface craft (`VoxelV3SurfaceCraft.js`) with band-quantized vertical weathering
+ *    (`shadeColorHex`) across stone, plaster, bark timber, thatch, cedar shingle, and iron.
+ *  - 6.25cm `ArchitecturalRelief` (`wallFrame`, `steppedPier`, `archRing`): adds stepped stone
+ *    and timber corner piers along the Woodsman Cabin and arched timber-and-stone lintel rings
+ *    over the South, North, and East doorways while keeping all passages unobstructed.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
+  shadeColorHex,
 } from '../../../../core/VoxelCraftKernel.js';
 import {
   finish,
   grid,
   paint,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  archRing,
+  steppedPier,
+  wallFrame,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_lumber_t1';
 
-const VS = 0.1; // 0.10m per voxel
-const W = 120;
-const H = 84;
-const D = 96;
+const VS = 0.0625; // 1/16m per voxel (1.6x scale-up from 0.10m)
+const W = 192;
+const H = 136;
+const D = 154;
 
-const GRADE = 2;      // Grounded yard/plinth top at y=2 (0.2m), solid to y=0
+const GRADE = 3;      // Grounded yard/plinth top at y=3 (0.1875m), solid to y=0
 
-// West enclosed woodsman cabin footprint
-const CAB_X0 = 14;
-const CAB_X1 = 64;
-const CAB_Z0 = 18;
-const CAB_Z1 = 68;
-const CAB_PLATE = 40; // Eaves at 4.0m (3.6m clear interior headroom)
-const CAB_CX = 39;
-const CAB_CZ = 43;
+// West enclosed woodsman cabin footprint (1.6x scaled)
+const CAB_X0 = 22;
+const CAB_X1 = 102;
+const CAB_Z0 = 29;
+const CAB_Z1 = 109;
+const CAB_PLATE = 64; // Eaves at 4.0m (3.6m+ clear interior headroom)
+const CAB_CX = 62;
+const CAB_CZ = 69;
 
-// East open-sided saw-shed canopy footprint
-const SHED_X0 = 64;
-const SHED_X1 = 108;
-const SHED_Z0 = 18;
-const SHED_Z1 = 68;
+// East open-sided saw-shed canopy footprint (1.6x scaled)
+const SHED_X0 = 102;
+const SHED_X1 = 173;
+const SHED_Z0 = 29;
+const SHED_Z1 = 109;
 
 // South-East fieldstone blade-cooling & whetstone trough (v2 waterLayout, zero static water)
-const POOL_X0 = 80;
-const POOL_X1 = 102;
-const POOL_Z0 = 73;
-const POOL_Z1 = 82;
-const POOL_FLOOR_Y = 3;
-const POOL_LEVEL_Y = 7;
-const POOL_RIM_Y = 9;
+const POOL_X0 = 128;
+const POOL_X1 = 163;
+const POOL_Z0 = 117;
+const POOL_Z1 = 131;
+const POOL_FLOOR_Y = 5;
+const POOL_LEVEL_Y = 11;
+const POOL_RIM_Y = 14;
 
 const DOOR_NODE = 'lumber_shed_door_leaf';
 const WHEEL_NODE = 'lumber_grindstone_wheel';
@@ -224,6 +227,15 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
+function weatherMat(fn, yMin, yMax, lo = 0.89, hi = 1.08, bandShift = 2) {
+  const span = Math.max(1, yMax - yMin);
+  return (x, y, z) => {
+    const qy = (y >> bandShift) << bandShift;
+    const t = Math.max(0, Math.min(1, (qy - yMin) / span));
+    return shadeColorHex(fn(x, y, z), lo + t * (hi - lo));
+  };
+}
+
 function measureOccupied(g) {
   const gx = g.dimX ?? g.width;
   const gy = g.dimY ?? g.height;
@@ -290,208 +302,263 @@ function addCabinWindow(g, side, wallCoord, uStart, yStart, widthU, heightY, fra
   const uMid = uStart + widthU * 0.5;
   const yMid = yStart + heightY * 0.5;
   if (side === 'front' || side === 'rear') {
-    const z0 = wallCoord - 2;
-    const z1 = wallCoord + 2;
-    g.box(uStart - 1, yStart - 1, z0, uStart + widthU, yStart + heightY, z1, frameCol);
-    g.clearBox(uStart, yStart, z0 - 1, uStart + widthU - 1, yStart + heightY - 1, z1 + 1);
-    g.box(uStart - 2, yStart - 2, z0 - 1, uStart + widthU + 1, yStart - 1, z1 + 1, sillCol);
+    const z0 = wallCoord - 3;
+    const z1 = wallCoord + 3;
+    g.box(uStart - 2, yStart - 2, z0, uStart + widthU + 1, yStart + heightY + 1, z1, frameCol);
+    g.clearBox(uStart, yStart, z0 - 2, uStart + widthU - 1, yStart + heightY - 1, z1 + 2);
+    g.box(uStart - 3, yStart - 3, z0 - 2, uStart + widthU + 2, yStart - 1, z1 + 2, sillCol);
     const xm = Math.floor(uMid);
+    const ym = Math.floor(yMid);
     g.box(xm, yStart, wallCoord, xm, yStart + heightY - 1, wallCoord, frameCol);
+    g.box(uStart, ym, wallCoord, uStart + widthU - 1, ym, wallCoord, frameCol);
     glassRecords.push({ axis: 'z', x: uMid, y: yMid, z: wallCoord + 0.5, w: +(widthU * VS).toFixed(3), h: +(heightY * VS).toFixed(3) });
   } else {
-    const x0 = wallCoord - 2;
-    const x1 = wallCoord + 2;
-    g.box(x0, yStart - 1, uStart - 1, x1, yStart + heightY, uStart + widthU, frameCol);
-    g.clearBox(x0 - 1, yStart, uStart, x1 + 1, yStart + heightY - 1, uStart + widthU - 1);
-    g.box(x0 - 1, yStart - 2, uStart - 2, x1 + 1, yStart - 1, uStart + widthU + 1, sillCol);
+    const x0 = wallCoord - 3;
+    const x1 = wallCoord + 3;
+    g.box(x0, yStart - 2, uStart - 2, x1, yStart + heightY + 1, uStart + widthU + 1, frameCol);
+    g.clearBox(x0 - 2, yStart, uStart, x1 + 2, yStart + heightY - 1, uStart + widthU - 1);
+    g.box(x0 - 2, yStart - 3, uStart - 3, x1 + 2, yStart - 1, uStart + widthU + 2, sillCol);
     const zm = Math.floor(uMid);
+    const ym = Math.floor(yMid);
     g.box(wallCoord, yStart, zm, wallCoord, yStart + heightY - 1, zm, frameCol);
+    g.box(wallCoord, ym, uStart, wallCoord, ym, uStart + widthU - 1, frameCol);
     glassRecords.push({ axis: 'x', x: wallCoord + 0.5, y: yMid, z: uMid, w: +(widthU * VS).toFixed(3), h: +(heightY * VS).toFixed(3) });
   }
 }
 
 function addRawLog(g, x0, y0, z0, lengthX, barkCol, endCol) {
-  g.box(x0, y0, z0, x0 + lengthX - 1, y0 + 3, z0 + 3, barkCol);
-  g.box(x0, y0 + 1, z0 + 1, x0, y0 + 2, z0 + 2, endCol);
-  g.box(x0 + lengthX - 1, y0 + 1, z0 + 1, x0 + lengthX - 1, y0 + 2, z0 + 2, endCol);
+  g.box(x0, y0, z0, x0 + lengthX - 1, y0 + 5, z0 + 5, barkCol);
+  g.box(x0, y0 + 1, z0 + 1, x0, y0 + 4, z0 + 4, endCol);
+  g.box(x0 + lengthX - 1, y0 + 1, z0 + 1, x0 + lengthX - 1, y0 + 4, z0 + 4, endCol);
 }
 
 export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
-  // Immediately evaluated integer hex palette (16 distinct colors)
   const earthPacked = paint("plaster", 0x6d5c49);
   const yardCobble = paint("ashlar", 0x7c7b73);
-  const fieldStone = paint("ashlar", 0x666b6e);
+  const fieldStone = weatherMat(paint("ashlar", 0x666b6e), 0, 114, 0.89, 1.07, 2);
   const stoneQuoin = paint("ashlar", 0x9ea29e);
-  const logBark = paint("timber", 0x3e2b1d);
+  const logBark = weatherMat(paint("timber", 0x3e2b1d), 3, 66, 0.90, 1.07, 3);
   const oakBeam = paint("timber", 0x5a3e28);
-  const oakPlank = paint("timber", 0x7e5b3c);
-  const cedarHeart = paint("timber", 0xa67c52);
+  const oakPlank = weatherMat(paint("timber", 0x7e5b3c), 3, 64, 0.91, 1.08, 3);
+  const cedarHeart = weatherMat(paint("timber", 0xa67c52), 3, 40, 0.91, 1.08, 2);
   const cutEndGrain = paint("endgrain", 0xd4b483);
-  const plasterWarm = paint("plaster", 0xd8cfc0);
-  const thatchMain = paint("thatch", 0xb8964e);
-  const thatchShadow = paint("thatch", 0x8c6f34);
-  const shingleRoof = paint("tile", 0x524034);
+  const plasterWarm = weatherMat(paint("plaster", 0xd8cfc0), 14, 65, 0.90, 1.08, 2);
+  const thatchMain = weatherMat(paint("thatch", 0xb8964e), 60, 102, 0.89, 1.09, 2);
+  const thatchShadow = weatherMat(paint("thatch", 0x8c6f34), 60, 102, 0.89, 1.08, 2);
+  const shingleRoof = weatherMat(paint("tile", 0x524034), 54, 72, 0.90, 1.08, 2);
   const ironDark = paint("metal", 0x262a31);
   const ironSteel = paint("metal", 0x6a7685);
   const bronzeTrim = paint("metal", 0xab853c);
 
-  // 1. Grounded Packed-Earth & Cobblestone Logging Yard (y = 0..GRADE=2, solid to y=0)
-  g.box(8, 0, 10, 112, 1, 86, fieldStone);
-  g.box(8, GRADE, 10, 112, GRADE, 86, earthPacked);
-  g.box(24, GRADE, 68, 78, GRADE, 84, yardCobble);
+  const frames = {
+    front: wallFrame(g, 'front', CAB_Z1),
+    rear: wallFrame(g, 'rear', CAB_Z0),
+    left: wallFrame(g, 'left', CAB_X0),
+    right: wallFrame(g, 'right', CAB_X1),
+  };
+
+  // 1. Grounded Packed-Earth & Cobblestone Logging Yard (y = 0..GRADE=3, solid to y=0)
+  // Merge hidden y=0 underside flat for clean vertex budget; paint() on y=1..GRADE
+  g.box(13, 0, 16, 180, 0, 138, 0x666b6e);
+  g.box(13, 1, 16, 180, 2, 138, fieldStone);
+  g.box(13, GRADE, 16, 180, GRADE, 138, earthPacked);
+  g.box(38, GRADE, 109, 125, GRADE, 134, yardCobble);
   // Sawdust & plank floor inside West Woodsman Cabin
-  for (let pz = CAB_Z0 + 3; pz <= CAB_Z1 - 3; pz += 2) {
-    g.box(CAB_X0 + 3, GRADE, pz, CAB_X1 - 3, GRADE, pz + 1, (pz % 4 === 0) ? oakPlank : cedarHeart);
+  for (let pz = CAB_Z0 + 5; pz <= CAB_Z1 - 5; pz += 3) {
+    g.box(CAB_X0 + 5, GRADE, pz, CAB_X1 - 5, GRADE, Math.min(CAB_Z1 - 5, pz + 2), (pz % 6 === 0) ? oakPlank : cedarHeart);
   }
 
-  // 2. West Enclosed Woodsman Cabin & Tool Store (x = 14..64, z = 18..68, y = 3..40)
-  g.box(CAB_X0, GRADE + 1, CAB_Z0, CAB_X1, GRADE + 7, CAB_Z1, fieldStone);
-  g.box(CAB_X0, GRADE + 8, CAB_Z0, CAB_X1, CAB_PLATE, CAB_Z1, plasterWarm);
-  g.clearBox(CAB_X0 + 3, GRADE + 1, CAB_Z0 + 3, CAB_X1 - 3, CAB_PLATE - 1, CAB_Z1 - 3);
+  // 2. West Enclosed Woodsman Cabin & Tool Store (x = 22..102, z = 29..109, y = 4..64)
+  g.box(CAB_X0, GRADE + 1, CAB_Z0, CAB_X1, GRADE + 11, CAB_Z1, fieldStone);
+  g.box(CAB_X0, GRADE + 12, CAB_Z0, CAB_X1, CAB_PLATE, CAB_Z1, plasterWarm);
+  g.clearBox(CAB_X0 + 5, GRADE + 1, CAB_Z0 + 5, CAB_X1 - 5, CAB_PLATE - 2, CAB_Z1 - 5);
+
   // Bark-on oak corner logs, wall studs, eaves beams & horizontal timber girts
-  for (const px of [CAB_X0, 30, 48, CAB_X1]) {
-    g.box(px - 1, GRADE + 1, CAB_Z0 - 1, px + 1, CAB_PLATE, CAB_Z0 + 1, logBark);
-    g.box(px - 1, GRADE + 1, CAB_Z1 - 1, px + 1, CAB_PLATE, CAB_Z1 + 1, logBark);
+  for (const px of [CAB_X0, 48, 77, CAB_X1]) {
+    g.box(px - 2, GRADE + 1, CAB_Z0 - 1, px + 2, CAB_PLATE, CAB_Z0 + 1, logBark);
+    g.box(px - 2, GRADE + 1, CAB_Z1 - 1, px + 2, CAB_PLATE, CAB_Z1 + 1, logBark);
   }
-  for (const pz of [CAB_Z0, 34, 52, CAB_Z1]) {
-    g.box(CAB_X0 - 1, GRADE + 1, pz - 1, CAB_X0 + 1, CAB_PLATE, pz + 1, logBark);
-    g.box(CAB_X1 - 1, GRADE + 1, pz - 1, CAB_X1 + 1, CAB_PLATE, pz + 1, logBark);
+  for (const pz of [CAB_Z0, 54, 83, CAB_Z1]) {
+    g.box(CAB_X0 - 1, GRADE + 1, pz - 2, CAB_X0 + 1, CAB_PLATE, pz + 2, logBark);
+    g.box(CAB_X1 - 1, GRADE + 1, pz - 2, CAB_X1 + 1, CAB_PLATE, pz + 2, logBark);
   }
-  g.box(CAB_X0 - 1, GRADE + 22, CAB_Z0 - 1, CAB_X1 + 1, GRADE + 23, CAB_Z1 + 1, oakBeam);
-  g.clearBox(CAB_X0 + 2, GRADE + 22, CAB_Z0 + 2, CAB_X1 - 2, GRADE + 23, CAB_Z1 - 2);
+  g.box(CAB_X0 - 1, GRADE + 35, CAB_Z0 - 1, CAB_X1 + 1, GRADE + 37, CAB_Z1 + 1, oakBeam);
+  g.clearBox(CAB_X0 + 3, GRADE + 35, CAB_Z0 + 3, CAB_X1 - 3, GRADE + 37, CAB_Z1 - 3);
+
+  // 6.25cm ArchitecturalRelief steppedPier corner buttresses on Woodsman Cabin
+  for (const u of [CAB_X0 + 2, CAB_X1 - 2]) {
+    steppedPier(frames.front, { center: u, base: GRADE + 1, spring: CAB_PLATE - 4, half: 3, stone: 0x666b6e, trim: 0x9ea29e });
+    steppedPier(frames.rear, { center: u, base: GRADE + 1, spring: CAB_PLATE - 4, half: 3, stone: 0x666b6e, trim: 0x9ea29e });
+  }
+  for (const u of [CAB_Z0 + 2, CAB_Z1 - 2]) {
+    steppedPier(frames.left, { center: u, base: GRADE + 1, spring: CAB_PLATE - 4, half: 3, stone: 0x666b6e, trim: 0x9ea29e });
+    steppedPier(frames.right, { center: u, base: GRADE + 1, spring: CAB_PLATE - 4, half: 3, stone: 0x666b6e, trim: 0x9ea29e });
+  }
 
   // South (+Z) Main Cabin Doorway, North (-Z) Back Door & East (+X) Saw-Shed Pass-Through
-  g.clearBox(32, GRADE + 1, CAB_Z1 - 4, 46, GRADE + 24, CAB_Z1 + 4);
-  g.box(31, GRADE + 24, CAB_Z1 - 2, 47, GRADE + 26, CAB_Z1 + 2, logBark);
-  g.clearBox(34, GRADE + 1, CAB_Z0 - 4, 44, GRADE + 22, CAB_Z0 + 4);
-  g.box(33, GRADE + 22, CAB_Z0 - 2, 45, GRADE + 24, CAB_Z0 + 2, logBark);
-  g.clearBox(CAB_X1 - 4, GRADE + 1, 36, CAB_X1 + 4, GRADE + 24, 52);
-  g.box(CAB_X1 - 2, GRADE + 24, 35, CAB_X1 + 2, GRADE + 26, 53, logBark);
+  g.clearBox(51, GRADE + 1, CAB_Z1 - 6, 74, GRADE + 38, CAB_Z1 + 6);
+  g.box(49, GRADE + 38, CAB_Z1 - 3, 76, GRADE + 41, CAB_Z1 + 3, logBark);
+  archRing(frames.front, {
+    center: CAB_CX,
+    spring: GRADE + 31,
+    radius: 11,
+    thickness: 3,
+    depth: 3,
+    stone: 0x5a3e28,
+    joint: 0x3e2b1d,
+    key: 0x9ea29e,
+  });
 
-  // South (+Z) Projecting Log Porch Canopy & Twin Warm Woodsman Lanterns (`emissive_glow` 3x3x3)
-  for (const px of [28, 50]) {
-    g.box(px - 1, GRADE + 1, CAB_Z1 + 8, px + 1, GRADE + 25, CAB_Z1 + 10, logBark);
+  g.clearBox(54, GRADE + 1, CAB_Z0 - 6, 70, GRADE + 35, CAB_Z0 + 6);
+  g.box(52, GRADE + 35, CAB_Z0 - 3, 72, GRADE + 38, CAB_Z0 + 3, logBark);
+  archRing(frames.rear, {
+    center: CAB_CX,
+    spring: GRADE + 29,
+    radius: 8,
+    thickness: 3,
+    depth: 3,
+    stone: 0x5a3e28,
+    joint: 0x3e2b1d,
+    key: 0x9ea29e,
+  });
+
+  g.clearBox(CAB_X1 - 6, GRADE + 1, 58, CAB_X1 + 6, GRADE + 38, 83);
+  g.box(CAB_X1 - 3, GRADE + 38, 56, CAB_X1 + 3, GRADE + 41, 85, logBark);
+  archRing(frames.right, {
+    center: 70,
+    spring: GRADE + 31,
+    radius: 12,
+    thickness: 3,
+    depth: 3,
+    stone: 0x5a3e28,
+    joint: 0x3e2b1d,
+    key: 0x9ea29e,
+  });
+
+  // South (+Z) Projecting Log Porch Canopy & Twin Warm Woodsman Lanterns (`emissive_glow`)
+  for (const px of [45, 80]) {
+    g.box(px - 2, GRADE + 1, CAB_Z1 + 13, px + 2, GRADE + 40, CAB_Z1 + 16, logBark);
   }
-  g.box(26, GRADE + 25, CAB_Z1, 52, GRADE + 27, CAB_Z1 + 11, thatchMain);
-  g.box(26, GRADE + 27, CAB_Z1, 52, GRADE + 28, CAB_Z1 + 6, thatchShadow);
-  for (const lx of [30, 48]) {
-    g.box(lx - 1, GRADE + 18, CAB_Z1 + 2, lx + 1, GRADE + 19, CAB_Z1 + 5, ironDark);
-    g.box(lx - 1, GRADE + 20, CAB_Z1 + 3, lx + 1, GRADE + 22, CAB_Z1 + 5, 0xffcc5c, 'emissive_glow');
-    g.box(lx - 2, GRADE + 23, CAB_Z1 + 2, lx + 2, GRADE + 23, CAB_Z1 + 6, bronzeTrim);
+  g.box(42, GRADE + 40, CAB_Z1, 83, GRADE + 43, CAB_Z1 + 18, thatchMain);
+  g.box(42, GRADE + 43, CAB_Z1, 83, GRADE + 45, CAB_Z1 + 10, thatchShadow);
+  for (const lx of [48, 77]) {
+    g.box(lx - 2, GRADE + 29, CAB_Z1 + 3, lx + 2, GRADE + 30, CAB_Z1 + 8, ironDark);
+    g.box(lx - 1, GRADE + 31, CAB_Z1 + 5, lx + 1, GRADE + 35, CAB_Z1 + 8, 0xffcc5c, 'emissive_glow');
+    g.box(lx - 3, GRADE + 36, CAB_Z1 + 3, lx + 3, GRADE + 37, CAB_Z1 + 9, bronzeTrim);
   }
 
   // 6 Recessed Glazed Cabin Windows (`glassPanes = 6`)
   const glassRecords = [];
-  addCabinWindow(g, 'front', CAB_Z1, 19, GRADE + 10, 6, 10, logBark, stoneQuoin, glassRecords);
-  addCabinWindow(g, 'rear', CAB_Z0, 20, GRADE + 10, 6, 10, logBark, stoneQuoin, glassRecords);
-  addCabinWindow(g, 'rear', CAB_Z0, 50, GRADE + 10, 6, 10, logBark, stoneQuoin, glassRecords);
-  addCabinWindow(g, 'left', CAB_X0, 24, GRADE + 10, 6, 10, logBark, stoneQuoin, glassRecords);
-  addCabinWindow(g, 'left', CAB_X0, 54, GRADE + 10, 6, 10, logBark, stoneQuoin, glassRecords);
-  addCabinWindow(g, 'right', CAB_X1, 24, GRADE + 10, 6, 10, logBark, stoneQuoin, glassRecords);
+  addCabinWindow(g, 'front', CAB_Z1, 30, GRADE + 16, 10, 16, logBark, stoneQuoin, glassRecords);
+  addCabinWindow(g, 'rear', CAB_Z0, 32, GRADE + 16, 10, 16, logBark, stoneQuoin, glassRecords);
+  addCabinWindow(g, 'rear', CAB_Z0, 80, GRADE + 16, 10, 16, logBark, stoneQuoin, glassRecords);
+  addCabinWindow(g, 'left', CAB_X0, 38, GRADE + 16, 10, 16, logBark, stoneQuoin, glassRecords);
+  addCabinWindow(g, 'left', CAB_X0, 86, GRADE + 16, 10, 16, logBark, stoneQuoin, glassRecords);
+  addCabinWindow(g, 'right', CAB_X1, 38, GRADE + 16, 10, 16, logBark, stoneQuoin, glassRecords);
 
-  // Solid Watertight Golden-Thatch Pitched Gable Roof over West Cabin (ridge along X, y = 40..62)
-  const gableRise = 22;
+  // Solid Watertight Golden-Thatch Pitched Gable Roof over West Cabin (ridge along X, y = 64..100)
+  const gableRise = 35;
   for (let dy = 0; dy <= gableRise; dy += 1) {
-    const spanZ = Math.max(1, 28 - Math.round((dy / gableRise) * 27));
-    const col = (dy % 3 === 0) ? thatchShadow : thatchMain;
-    g.box(CAB_X0 - 3, CAB_PLATE + dy, CAB_CZ - spanZ, CAB_X1 + 3, CAB_PLATE + dy + 1, CAB_CZ + spanZ, col);
+    const spanZ = Math.max(2, 45 - Math.round((dy / gableRise) * 43));
+    const col = (dy % 4 === 0) ? thatchShadow : thatchMain;
+    g.box(CAB_X0 - 5, CAB_PLATE + dy, CAB_CZ - spanZ, CAB_X1 + 5, CAB_PLATE + dy + 1, CAB_CZ + spanZ, col);
     // Dark oak gable bargeboards on West & East gable ends
-    g.box(CAB_X0 - 3, CAB_PLATE + dy, CAB_CZ - spanZ, CAB_X0 - 2, CAB_PLATE + dy + 1, CAB_CZ - spanZ + 1, logBark);
-    g.box(CAB_X0 - 3, CAB_PLATE + dy, CAB_CZ + spanZ - 1, CAB_X0 - 2, CAB_PLATE + dy + 1, CAB_CZ + spanZ, logBark);
-    g.box(CAB_X1 + 2, CAB_PLATE + dy, CAB_CZ - spanZ, CAB_X1 + 3, CAB_PLATE + dy + 1, CAB_CZ - spanZ + 1, logBark);
-    g.box(CAB_X1 + 2, CAB_PLATE + dy, CAB_CZ + spanZ - 1, CAB_X1 + 3, CAB_PLATE + dy + 1, CAB_CZ + spanZ, logBark);
+    g.box(CAB_X0 - 5, CAB_PLATE + dy, CAB_CZ - spanZ, CAB_X0 - 3, CAB_PLATE + dy + 1, CAB_CZ - spanZ + 2, logBark);
+    g.box(CAB_X0 - 5, CAB_PLATE + dy, CAB_CZ + spanZ - 2, CAB_X0 - 3, CAB_PLATE + dy + 1, CAB_CZ + spanZ, logBark);
+    g.box(CAB_X1 + 3, CAB_PLATE + dy, CAB_CZ - spanZ, CAB_X1 + 5, CAB_PLATE + dy + 1, CAB_CZ - spanZ + 2, logBark);
+    g.box(CAB_X1 + 3, CAB_PLATE + dy, CAB_CZ + spanZ - 2, CAB_X1 + 5, CAB_PLATE + dy + 1, CAB_CZ + spanZ, logBark);
   }
-  g.box(CAB_X0 - 4, CAB_PLATE + gableRise + 1, CAB_CZ - 1, CAB_X1 + 4, CAB_PLATE + gableRise + 2, CAB_CZ + 1, oakBeam);
+  g.box(CAB_X0 - 6, CAB_PLATE + gableRise + 1, CAB_CZ - 2, CAB_X1 + 6, CAB_PLATE + gableRise + 3, CAB_CZ + 2, oakBeam);
 
-  // West Fieldstone Woodstove Hearth & Grounded Masonry Chimney (`y = 0..70`)
-  g.box(CAB_X0 - 3, 0, 38, CAB_X0 + 4, 68, 48, fieldStone);
-  g.box(CAB_X0 - 4, 68, 37, CAB_X0 + 5, 70, 49, stoneQuoin);
-  g.clearBox(CAB_X0 + 1, GRADE + 1, 40, CAB_X0 + 5, GRADE + 12, 46);
-  // Glowing hearth embers (`emissive_glow` 3x3x3)
-  g.box(CAB_X0 + 1, GRADE + 2, 42, CAB_X0 + 3, GRADE + 4, 44, 0xff9438, 'emissive_glow');
+  // West Fieldstone Woodstove Hearth & Grounded Masonry Chimney (`y = 0..113` -> 7.125m)
+  g.box(CAB_X0 - 5, 0, 61, CAB_X0 + 6, 109, 77, fieldStone);
+  g.box(CAB_X0 - 6, 109, 59, CAB_X0 + 8, 113, 79, stoneQuoin);
+  g.clearBox(CAB_X0 + 2, GRADE + 1, 64, CAB_X0 + 8, GRADE + 19, 74);
+  // Glowing hearth embers (`emissive_glow`)
+  g.box(CAB_X0 + 2, GRADE + 3, 67, CAB_X0 + 5, GRADE + 6, 71, 0xff9438, 'emissive_glow');
 
   // Cabin Interior: Carpenter Workbench, Iron-Bound Axe/Saw Chest & Ceiling Lantern
-  g.box(38, GRADE + 1, 24, 56, GRADE + 8, 31, oakBeam);
-  g.box(37, GRADE + 9, 23, 57, GRADE + 9, 32, cedarHeart);
-  g.box(22, GRADE + 1, 23, 32, GRADE + 7, 29, ironDark);
-  g.box(22, GRADE + 4, 22, 32, GRADE + 5, 30, bronzeTrim);
-  g.box(CAB_X0 + 1, CAB_PLATE - 2, CAB_CZ - 1, CAB_X1 - 1, CAB_PLATE - 1, CAB_CZ + 1, oakBeam);
-  g.box(CAB_CX - 1, CAB_PLATE - 7, CAB_CZ - 1, CAB_CX + 1, CAB_PLATE - 5, CAB_CZ + 1, 0xffcc5c, 'emissive_glow');
-  g.box(CAB_CX, CAB_PLATE - 4, CAB_CZ, CAB_CX, CAB_PLATE - 2, CAB_CZ, ironDark);
+  g.box(61, GRADE + 1, 38, 90, GRADE + 13, 50, oakBeam);
+  g.box(59, GRADE + 14, 37, 91, GRADE + 15, 51, cedarHeart);
+  g.box(35, GRADE + 1, 37, 51, GRADE + 11, 46, ironDark);
+  g.box(35, GRADE + 6, 35, 51, GRADE + 8, 48, bronzeTrim);
+  g.box(CAB_X0 + 2, CAB_PLATE - 3, CAB_CZ - 2, CAB_X1 - 2, CAB_PLATE - 1, CAB_CZ + 2, oakBeam);
+  g.box(CAB_CX - 2, CAB_PLATE - 11, CAB_CZ - 2, CAB_CX + 2, CAB_PLATE - 8, CAB_CZ + 2, 0xffcc5c, 'emissive_glow');
+  g.box(CAB_CX, CAB_PLATE - 7, CAB_CZ, CAB_CX, CAB_PLATE - 3, CAB_CZ, ironDark);
 
-  // 3. East Open-Sided Timber Saw-Shed Canopy (`x = 64..108, z = 18..68`)
-  for (const px of [86, 106]) {
-    for (const pz of [20, 44, 66]) {
-      g.box(px - 1, 0, pz - 1, px + 1, 37, pz + 1, logBark);
-      g.box(px - 2, GRADE + 1, pz - 2, px + 2, GRADE + 3, pz + 2, fieldStone);
+  // 3. East Open-Sided Timber Saw-Shed Canopy (`x = 102..173, z = 29..109`)
+  for (const px of [138, 170]) {
+    for (const pz of [32, 70, 106]) {
+      g.box(px - 2, 0, pz - 2, px + 2, 59, pz + 2, logBark);
+      g.box(px - 3, GRADE + 1, pz - 3, px + 3, GRADE + 5, pz + 3, fieldStone);
     }
   }
-  // Longitudinal tie-beams & sloped watertight cedar-shingle lean-to roof (`y = 35..43`)
-  for (const px of [86, 106]) {
-    g.box(px - 1, 35, SHED_Z0, px + 1, 37, SHED_Z1, oakBeam);
+  // Longitudinal tie-beams & sloped watertight cedar-shingle lean-to roof (`y = 56..69`)
+  for (const px of [138, 170]) {
+    g.box(px - 2, 56, SHED_Z0, px + 2, 59, SHED_Z1, oakBeam);
   }
-  for (let dx = 0; dx <= 46; dx += 1) {
-    const ry = 43 - Math.floor((dx / 46) * 8);
-    const col = (dx % 4 === 0) ? oakBeam : shingleRoof;
-    g.box(SHED_X0 + dx, ry, SHED_Z0 - 2, SHED_X0 + dx, ry + 2, SHED_Z1 + 2, col);
+  for (let dx = 0; dx <= 74; dx += 1) {
+    const ry = 69 - Math.floor((dx / 74) * 13);
+    const col = (dx % 6 === 0) ? oakBeam : shingleRoof;
+    g.box(SHED_X0 + dx, ry, SHED_Z0 - 3, SHED_X0 + dx, ry + 3, SHED_Z1 + 3, col);
   }
-  // Saw-Shed Hanging Work Lantern (`emissive_glow` 3x3x3)
-  g.box(95, 31, 43, 97, 33, 45, 0xffcc5c, 'emissive_glow');
-  g.box(96, 34, 44, 96, 37, 44, ironDark);
+  // Saw-Shed Hanging Work Lantern (`emissive_glow`)
+  g.box(152, 50, 69, 155, 53, 72, 0xffcc5c, 'emissive_glow');
+  g.box(153, 54, 70, 154, 59, 71, ironDark);
 
   // Two-Man Crosscut Sawing Trestle (`双人拉锯木马`), Peeled Cedar Log & Steel Crosscut Saw
-  for (const tx of [76, 92]) {
-    g.box(tx, GRADE + 1, 40, tx + 2, GRADE + 9, 41, oakBeam);
-    g.box(tx, GRADE + 1, 46, tx + 2, GRADE + 9, 47, oakBeam);
-    g.box(tx, GRADE + 8, 39, tx + 2, GRADE + 9, 48, oakBeam);
+  for (const tx of [122, 147]) {
+    g.box(tx, GRADE + 1, 64, tx + 3, GRADE + 14, 66, oakBeam);
+    g.box(tx, GRADE + 1, 74, tx + 3, GRADE + 14, 76, oakBeam);
+    g.box(tx, GRADE + 13, 62, tx + 3, GRADE + 15, 77, oakBeam);
   }
-  addRawLog(g, 73, GRADE + 10, 42, 24, cedarHeart, cutEndGrain);
+  addRawLog(g, 117, GRADE + 16, 67, 38, cedarHeart, cutEndGrain);
   // Two-man steel crosscut saw blade resting across log
-  g.box(84, GRADE + 12, 38, 85, GRADE + 15, 49, ironSteel);
-  g.box(84, GRADE + 14, 37, 85, GRADE + 17, 38, oakPlank);
-  g.box(84, GRADE + 14, 49, 85, GRADE + 17, 50, oakPlank);
+  g.box(134, GRADE + 19, 61, 136, GRADE + 24, 78, ironSteel);
+  g.box(134, GRADE + 22, 59, 136, GRADE + 27, 61, oakPlank);
+  g.box(134, GRADE + 22, 78, 136, GRADE + 27, 80, oakPlank);
 
   // Stacked Raw Bark Log Pyramid (North Saw-Shed Bay) & Sawn Lumber Planks (South Saw-Shed Bay)
-  addRawLog(g, 74, GRADE + 1, 22, 26, logBark, cutEndGrain);
-  addRawLog(g, 74, GRADE + 1, 27, 26, logBark, cutEndGrain);
-  addRawLog(g, 76, GRADE + 5, 24, 22, logBark, cutEndGrain);
-  g.box(76, GRADE + 1, 55, 98, GRADE + 3, 63, oakPlank);
-  g.box(78, GRADE + 4, 56, 96, GRADE + 6, 62, cedarHeart);
-  g.box(80, GRADE + 7, 57, 94, GRADE + 8, 61, cutEndGrain);
+  addRawLog(g, 118, GRADE + 1, 35, 42, logBark, cutEndGrain);
+  addRawLog(g, 118, GRADE + 1, 43, 42, logBark, cutEndGrain);
+  addRawLog(g, 122, GRADE + 7, 39, 35, logBark, cutEndGrain);
+  g.box(122, GRADE + 1, 88, 157, GRADE + 5, 101, oakPlank);
+  g.box(125, GRADE + 6, 90, 154, GRADE + 10, 99, cedarHeart);
+  g.box(128, GRADE + 11, 91, 150, GRADE + 13, 98, cutEndGrain);
 
   // 4. South-East Fieldstone Cooling Trough (zero static water voxels -> v2 waterLayout) & Grindstone Frame
-  g.box(POOL_X0 - 2, 0, POOL_Z0 - 2, POOL_X1 + 2, POOL_RIM_Y, POOL_Z1 + 2, fieldStone);
-  g.clearBox(POOL_X0, POOL_FLOOR_Y, POOL_Z0, POOL_X1, POOL_RIM_Y + 2, POOL_Z1);
-  g.box(POOL_X0 - 2, POOL_RIM_Y, POOL_Z0 - 2, POOL_X1 + 2, POOL_RIM_Y, POOL_Z0 - 1, stoneQuoin);
-  g.box(POOL_X0 - 2, POOL_RIM_Y, POOL_Z1 + 1, POOL_X1 + 2, POOL_RIM_Y, POOL_Z1 + 2, stoneQuoin);
+  g.box(POOL_X0 - 3, 0, POOL_Z0 - 3, POOL_X1 + 3, POOL_RIM_Y, POOL_Z1 + 3, fieldStone);
+  g.clearBox(POOL_X0, POOL_FLOOR_Y, POOL_Z0, POOL_X1, POOL_RIM_Y + 3, POOL_Z1);
+  g.box(POOL_X0 - 3, POOL_RIM_Y, POOL_Z0 - 3, POOL_X1 + 3, POOL_RIM_Y, POOL_Z0 - 1, stoneQuoin);
+  g.box(POOL_X0 - 3, POOL_RIM_Y, POOL_Z1 + 1, POOL_X1 + 3, POOL_RIM_Y, POOL_Z1 + 3, stoneQuoin);
   // Rain-barrel & wooden spout feeding the cooling trough
-  g.box(88, GRADE + 1, 67, 94, GRADE + 12, 72, oakPlank);
-  g.box(88, GRADE + 4, 67, 94, GRADE + 5, 72, ironDark);
-  g.box(88, GRADE + 9, 67, 94, GRADE + 10, 72, ironDark);
-  g.box(90, GRADE + 10, 71, 92, GRADE + 11, POOL_Z0 + 1, bronzeTrim);
+  g.box(141, GRADE + 1, 107, 150, GRADE + 19, 115, oakPlank);
+  g.box(141, GRADE + 6, 107, 150, GRADE + 8, 115, ironDark);
+  g.box(141, GRADE + 14, 107, 150, GRADE + 16, 115, ironDark);
+  g.box(144, GRADE + 16, 114, 147, GRADE + 18, POOL_Z0 + 2, bronzeTrim);
 
-  // Oak A-Frame Stand for Rotating Grindstone Wheel (`x = 72, z = 76`)
-  g.box(69, GRADE + 1, 74, 70, GRADE + 8, 78, oakBeam);
-  g.box(74, GRADE + 1, 74, 75, GRADE + 8, 78, oakBeam);
-  g.box(69, GRADE + 1, 73, 75, GRADE + 2, 79, oakBeam);
+  // Oak A-Frame Stand for Rotating Grindstone Wheel (`x = 115, z = 122`)
+  g.box(110, GRADE + 1, 118, 112, GRADE + 13, 125, oakBeam);
+  g.box(118, GRADE + 1, 118, 120, GRADE + 13, 125, oakBeam);
+  g.box(110, GRADE + 1, 117, 120, GRADE + 3, 126, oakBeam);
 
   // Projecting iron bracket on SE Saw-Shed post for `lumber_yard_lantern_swing`
-  g.box(106, 31, 66, 107, 32, 71, ironDark);
+  g.box(169, 50, 106, 171, 51, 114, ironDark);
 
   // 5. 4 Forestry Guild Banners & Canvas Windbreak Curtains (`clothParts`, pin: 'top')
   const clothAnchors = [
-    { axis: 'z', x: 28, y: GRADE + 24, z: CAB_Z1 + 10, w: 0.58, h: 1.35, tint: 0x2f5e3e, phase: 0.2 },
-    { axis: 'z', x: 50, y: GRADE + 24, z: CAB_Z1 + 10, w: 0.58, h: 1.35, tint: 0xb8862e, phase: 0.9 },
-    { axis: 'z', x: 96, y: 34, z: SHED_Z0 - 1, w: 1.30, h: 1.50, tint: 0xd2c4a6, phase: 1.6 },
-    { axis: 'z', x: 96, y: 34, z: SHED_Z1 + 1, w: 1.30, h: 1.50, tint: 0xd2c4a6, phase: 2.3 },
+    { axis: 'z', x: 45, y: GRADE + 38, z: CAB_Z1 + 16, w: 0.58, h: 1.35, tint: 0x2f5e3e, phase: 0.2 },
+    { axis: 'z', x: 80, y: GRADE + 38, z: CAB_Z1 + 16, w: 0.58, h: 1.35, tint: 0xb8862e, phase: 0.9 },
+    { axis: 'z', x: 154, y: 54, z: SHED_Z0 - 2, w: 1.30, h: 1.50, tint: 0xd2c4a6, phase: 1.6 },
+    { axis: 'z', x: 154, y: 54, z: SHED_Z1 + 2, w: 1.30, h: 1.50, tint: 0xd2c4a6, phase: 2.3 },
   ];
   for (const b of clothAnchors) {
-    g.box(b.x - 4, b.y, b.z - 1, b.x + 4, b.y + 1, b.z + 1, oakBeam);
-    if (b.x === 96) {
-      g.box(b.x - 3, b.y + 1, b.z, b.x - 3, b.y + 5, b.z, oakBeam);
-      g.box(b.x + 3, b.y + 1, b.z, b.x + 3, b.y + 5, b.z, oakBeam);
+    g.box(b.x - 6, b.y, b.z - 1, b.x + 6, b.y + 2, b.z + 1, oakBeam);
+    if (b.x === 154) {
+      g.box(b.x - 5, b.y + 2, b.z, b.x - 5, b.y + 8, b.z, oakBeam);
+      g.box(b.x + 5, b.y + 2, b.z, b.x + 5, b.y + 8, b.z, oakBeam);
     }
   }
 
@@ -555,9 +622,9 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'barrel_cooling_spout_pour',
         kind: 'pour',
-        source: Object.freeze([toX(91), toY(GRADE + 10), toZ(POOL_Z0 + 1)]),
+        source: Object.freeze([toX(146), toY(GRADE + 16), toZ(POOL_Z0 + 2)]),
         receiver: 'sawmill_cooling_trough',
-        landingXZ: Object.freeze([toX(91), toZ(POOL_Z0 + 3)]),
+        landingXZ: Object.freeze([toX(146), toZ(POOL_Z0 + 5)]),
         widthM: 0.14,
       }),
     ]),
@@ -566,30 +633,30 @@ export function build(id = entryId, ctx = {}) {
   // 6. Build 3 Real Separable Kinetic Sub-Meshes (local coords relative to pivot, localMinY === 0!)
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
-  // Sub-mesh A: Operable Planked Oak Woodsman Cabin Door Leaf (14x22x2)
-  const doorGrid = new VoxelCraftGrid(14, 22, 2, { voxelSizeMeters: VS });
-  doorGrid.box(0, 0, 0, 13, 21, 1, oakPlank);
-  doorGrid.box(0, 0, 0, 1, 21, 1, logBark);
-  doorGrid.box(12, 0, 0, 13, 21, 1, logBark);
-  doorGrid.box(0, 3, 0, 13, 4, 1, ironDark);
-  doorGrid.box(0, 17, 0, 13, 18, 1, ironDark);
-  doorGrid.box(10, 10, 0, 11, 12, 1, bronzeTrim);
-  const doorPivot = Object.freeze([toX(32), toY(GRADE + 1), toZ(CAB_Z1 + 1)]);
+  // Sub-mesh A: Operable Planked Oak Woodsman Cabin Door Leaf (22x35x3)
+  const doorGrid = new VoxelCraftGrid(22, 35, 3, { voxelSizeMeters: VS });
+  doorGrid.box(0, 0, 0, 21, 34, 2, oakPlank);
+  doorGrid.box(0, 0, 0, 2, 34, 2, logBark);
+  doorGrid.box(19, 0, 0, 21, 34, 2, logBark);
+  doorGrid.box(0, 5, 0, 21, 7, 2, ironDark);
+  doorGrid.box(0, 27, 0, 21, 29, 2, ironDark);
+  doorGrid.box(16, 16, 0, 18, 19, 2, bronzeTrim);
+  const doorPivot = Object.freeze([toX(51), toY(GRADE + 1), toZ(CAB_Z1 + 2)]);
 
-  // Sub-mesh B: Rotating Sandstone Axe-Sharpening Grindstone Wheel (4x8x8)
-  const wheelGrid = new VoxelCraftGrid(4, 8, 8, { voxelSizeMeters: VS });
-  wheelGrid.box(1, 1, 0, 2, 6, 7, stoneQuoin);
-  wheelGrid.box(1, 0, 1, 2, 7, 6, stoneQuoin);
-  wheelGrid.box(0, 3, 3, 3, 4, 4, ironDark);
-  const wheelPivot = Object.freeze([toX(72), toY(GRADE + 4), toZ(76)]);
+  // Sub-mesh B: Rotating Sandstone Axe-Sharpening Grindstone Wheel (6x13x13)
+  const wheelGrid = new VoxelCraftGrid(6, 13, 13, { voxelSizeMeters: VS });
+  wheelGrid.box(1, 2, 0, 4, 10, 12, stoneQuoin);
+  wheelGrid.box(1, 0, 2, 4, 12, 10, stoneQuoin);
+  wheelGrid.box(0, 5, 5, 5, 7, 7, ironDark);
+  const wheelPivot = Object.freeze([toX(115), toY(GRADE + 6), toZ(122)]);
 
-  // Sub-mesh C: Swinging Logging-Yard Signboard & Lantern (6x9x4)
-  const signGrid = new VoxelCraftGrid(6, 9, 4, { voxelSizeMeters: VS });
-  signGrid.box(2, 6, 1, 3, 8, 2, ironDark);
-  signGrid.box(0, 1, 1, 5, 5, 2, oakPlank);
-  signGrid.box(1, 2, 1, 4, 4, 2, bronzeTrim);
-  signGrid.box(2, 0, 1, 3, 0, 2, ironDark);
-  const signPivot = Object.freeze([toX(106), toY(23), toZ(69)]);
+  // Sub-mesh C: Swinging Logging-Yard Signboard & Lantern (10x14x6)
+  const signGrid = new VoxelCraftGrid(10, 14, 6, { voxelSizeMeters: VS });
+  signGrid.box(4, 10, 2, 5, 13, 3, ironDark);
+  signGrid.box(0, 2, 2, 9, 9, 3, oakPlank);
+  signGrid.box(2, 4, 1, 7, 7, 4, bronzeTrim);
+  signGrid.box(4, 0, 2, 5, 1, 3, ironDark);
+  const signPivot = Object.freeze([toX(170), toY(37), toZ(110)]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: doorPivot }),

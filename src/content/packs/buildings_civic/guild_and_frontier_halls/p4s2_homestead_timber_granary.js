@@ -1,22 +1,23 @@
 /**
  * @file src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_homestead_timber_granary.js
- * Phase 4 (Wave P4B04 Seat neon04) Building Upgrade Module:
+ * Session 5 Unified Variant B Building Upgrade Module (0.0625m):
  * `c6_guild_homestead_timber_granary` (Homestead Timber Granary / 农庄谷仓)
  *
  * Frontier Two-Story Gambrel-Roofed Timber Granary & Craft Systems:
- *  1. Stepped Fieldstone Staddle Foundation & South Loading Ramp (y = 0..7, flush bufMinY === 0):
+ *  1. Stepped Fieldstone Staddle Foundation & South Loading Ramp (y = 0..11, flush bufMinY === 0):
  *     Rodent-proof stepped stone plinth with moss-accented corner piers, wide South (+Z) loading
  *     ramp leading to twin wide barn doors, stacked golden wheat sheaves, and West rainwater
  *     cistern trough (`rainwater_cistern_trough`) fed by an eaves downspout (`eaves_downspout_pour`).
- *  2. Barn-Red Timber Walls with Cream Structural Framing & Diagonal X-Bracing (1F y = 8..41, 2F y = 42..72):
- *     Four-facade true 3D timber relief, 12 recessed mullioned windows (`glassPanes`), 6 harvest
- *     pennants (`clothParts`), wide South double barn entrance with swinging oak door leaves
- *     (`granary_door_left`, `granary_door_right`), and rear North cart-loading doorway.
- *  3. Walkable Two-Story Interior & Continuous 34-Step Oak Staircase (`levels_disconnected = false`):
- *     1F grain-weighing scale counter, burlap sack storage bay, and 34 continuous solid-riser oak
- *     steps (`1.60m` wide, `0.10m` rise) ascending through a framed stairwell hatch to the 2F hay
+ *  2. Barn-Red Timber Walls with Cream Structural Framing & 6.25cm ArchitecturalRelief (1F y = 12..66, 2F y = 67..115):
+ *     Four-facade true 3D timber/stone relief via wallFrame/steppedPier/archRing, 12 recessed
+ *     mullioned windows (`glassPanes`), 6 harvest pennants (`clothParts`), wide South double barn
+ *     entrance with swinging oak door leaves (`granary_door_left`, `granary_door_right`), and rear
+ *     North cart-loading doorway.
+ *  3. Walkable Two-Story Interior & Continuous 27-Step Oak Staircase (`levels_disconnected = false`):
+ *     1F grain-weighing scale counter, burlap sack storage bay, and 27 continuous solid-riser oak
+ *     steps (`1.50m` wide, `0.125m` rise) ascending through a framed stairwell hatch to the 2F hay
  *     and grain loft with open South loading bay.
- *  4. Watertight Two-Slope Gambrel Roof, Cantilevered Grain Hoist & Ventilation Cupola (y = 72..118):
+ *  4. Watertight Two-Slope Gambrel Roof, Cantilevered Grain Hoist & Ventilation Cupola (y = 115..189):
  *     Steep lower / shallow upper gambrel roof with solid attic core, cantilevered South gable
  *     hoist beam with rotating spoked pulley (`granary_hoist_pulley`), louvered ridge cupola with
  *     nighttime `emissive_glow` lantern core, and wind-driven brass vane (`granary_cupola_vane`).
@@ -27,37 +28,44 @@
  */
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
-import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_guild_homestead_timber_granary';
 
-const VS = 0.1; // 0.10m per voxel -> 12.0m x 11.9m x 11.2m frontier timber granary
-const DIM_X = 128;
-const DIM_Y = 124;
-const DIM_Z = 120;
+const VS = 0.0625; // 1/16m (6.25cm) unified Variant B resolution (S = 1.6x)
+const DIM_X = 206;
+const DIM_Y = 200;
+const DIM_Z = 192;
 
-// Exact occupied outer bounds: x = 4..123, y = 0..118, z = 4..115
-const OCC_MIN_X = 4;
-const OCC_MAX_X = 123;
-const OCC_MIN_Z = 4;
-const OCC_MAX_Z = 115;
-const CENTER_X = (OCC_MIN_X + OCC_MAX_X + 1) * 0.5; // 64.0
-const CENTER_Z = (OCC_MIN_Z + OCC_MAX_Z + 1) * 0.5; // 60.0
+// Exact occupied outer bounds: x = 6..197 (12.0m), y = 0..189 (11.875m), z = 6..184 (11.1875m)
+const OCC_MIN_X = 6;
+const OCC_MAX_X = 197;
+const OCC_MIN_Z = 6;
+const OCC_MAX_Z = 184;
+const CENTER_X = (OCC_MIN_X + OCC_MAX_X + 1) * 0.5; // 102.0
+const CENTER_Z = (OCC_MIN_Z + OCC_MAX_Z + 1) * 0.5; // 95.5
 
-// Key structural elevations (voxels)
-const DECK_Y = 7; // 0.70m raised staddle granary floor
-const FLOOR2_Y = 41; // 4.10m 2F hay & grain loft floor
-const EAVES2_Y = 72; // 7.20m gambrel roof eaves plate
-const GAMBREL_MID = 90; // 9.00m gambrel slope break
-const RIDGE_Y = 104; // 10.40m gambrel roof ridge
-const VANE_Y = 115; // 11.50m cupola wind-vane pivot
+// Key structural elevations (voxels at 0.0625m)
+const DECK_Y = 11;       // ~0.69m raised staddle granary floor
+const FLOOR2_Y = 66;     // ~4.13m 2F hay & grain loft floor
+const EAVES2_Y = 115;    // ~7.19m gambrel roof eaves plate
+const GAMBREL_MID = 144; // 9.00m gambrel slope break
+const RIDGE_Y = 166;     // ~10.38m gambrel roof ridge
+const VANE_Y = 184;      // 11.50m cupola wind-vane pivot
 
 // Main granary wall planes
-const PLAN_A = 16;
-const PLAN_B = 112;
-const PLAN_C = 14;
-const PLAN_D = 94;
-const MID_X = 64;
+const PLAN_A = 26;
+const PLAN_B = 179;
+const PLAN_C = 22;
+const PLAN_D = 150;
+const MID_X = 102;
+
+const S = (v) => Math.round(v * 1.6);
 
 const MAT_STONE = 'stone_masonry';
 const MAT_WOOD = 'timber_oak';
@@ -65,20 +73,27 @@ const MAT_METAL = 'forged_metal';
 const MAT_GLOW = 'emissive_glow';
 const MAT_WATER = 'water_surface';
 
-// Immediate paint() calls with integer hex values (>= 12 distinct colors)
+// Immediate paint() calls with integer hex values (22 distinct frontier granary surfaces)
 const PAL = Object.freeze({
   foundationStone: 0x5e5c57,
+  foundationDamp: 0x4b4a45,
   quoinStone: 0x87837b,
   mossPlinth: 0x596948,
   barnRed: 0xa85644,
+  barnRedWeather: 0x944a3a,
   barnRedDeep: 0x8c4435,
+  barnRedTrim: 0x78382c,
   creamFrame: 0xe3dac8,
+  creamAged: 0xd1c7b4,
   darkTimber: 0x5c3e2b,
+  deepTimber: 0x452d1f,
   floorOak: 0xb89668,
   floorOakDark: 0x94754d,
   roofSlate: 0x4b535c,
   roofSlateAlt: 0x5d6670,
+  roofSlateDeep: 0x3b424a,
   wheatGold: 0xd9ae4c,
+  wheatBright: 0xe2bc60,
   burlapSack: 0xc2a26b,
   wroughtIron: 0x383d44,
   brassWarm: 0xcfa044,
@@ -89,17 +104,24 @@ const PAL = Object.freeze({
 });
 
 const PAINT_FOUND = paint('ashlar', PAL.foundationStone);
+const PAINT_FOUND_DAMP = paint('ashlar', PAL.foundationDamp);
 const PAINT_QUOIN = paint('ashlar', PAL.quoinStone);
 const PAINT_MOSS = paint('ashlar', PAL.mossPlinth);
 const PAINT_BARN = paint('timber', PAL.barnRed);
+const PAINT_BARN_W = paint('timber', PAL.barnRedWeather);
 const PAINT_BARN_DEEP = paint('timber', PAL.barnRedDeep);
+const PAINT_BARN_TRIM = paint('timber', PAL.barnRedTrim);
 const PAINT_CREAM = paint('plaster', PAL.creamFrame);
+const PAINT_CREAM_AGED = paint('plaster', PAL.creamAged);
 const PAINT_TIMBER = paint('timber', PAL.darkTimber);
+const PAINT_TIMBER_DK = paint('timber', PAL.deepTimber);
 const PAINT_FLOOR = paint('timber', PAL.floorOak);
 const PAINT_FLOOR_DK = paint('timber', PAL.floorOakDark);
 const PAINT_SLATE = paint('tile', PAL.roofSlate);
 const PAINT_SLATE_ALT = paint('tile', PAL.roofSlateAlt);
+const PAINT_SLATE_DEEP = paint('tile', PAL.roofSlateDeep);
 const PAINT_WHEAT = paint('thatch', PAL.wheatGold);
+const PAINT_WHEAT_HI = paint('thatch', PAL.wheatBright);
 const PAINT_SACK = paint('silk', PAL.burlapSack);
 const PAINT_IRON = paint('metal', PAL.wroughtIron);
 const PAINT_BRASS = paint('metal', PAL.brassWarm);
@@ -142,9 +164,9 @@ export const interiorMeta = Object.freeze({
   storyHeightsMeters: Object.freeze([3.4, 3.1]),
   door: Object.freeze({
     face: 'front',
-    x: toLX(64),
+    x: toLX(MID_X),
     y: toLY(DECK_Y + 1),
-    z: toLZ(94),
+    z: toLZ(PLAN_D),
     widthMeters: 2.8,
     heightMeters: 2.6,
   }),
@@ -156,10 +178,10 @@ export const interiorMeta = Object.freeze({
       floorY: toLY(DECK_Y + 1),
       ceilingY: toLY(FLOOR2_Y - 1),
       bounds: Object.freeze({
-        minX: toLX(20),
-        maxX: toLX(108),
-        minZ: toLZ(18),
-        maxZ: toLZ(90),
+        minX: toLX(S(20)),
+        maxX: toLX(S(108)),
+        minZ: toLZ(S(18)),
+        maxZ: toLZ(S(90)),
       }),
     }),
     Object.freeze({
@@ -169,26 +191,26 @@ export const interiorMeta = Object.freeze({
       floorY: toLY(FLOOR2_Y + 1),
       ceilingY: toLY(EAVES2_Y - 1),
       bounds: Object.freeze({
-        minX: toLX(20),
-        maxX: toLX(108),
-        minZ: toLZ(18),
-        maxZ: toLZ(90),
+        minX: toLX(S(20)),
+        maxX: toLX(S(108)),
+        minZ: toLZ(S(18)),
+        maxZ: toLZ(S(90)),
       }),
     }),
   ]),
 });
 
-// WaterLayout v2: West rainwater cistern trough (x = 7..13, z = 46..70) + eaves downspout pour
+// WaterLayout v2: West rainwater cistern trough (x = 11..21, z = 74..112) + eaves downspout pour
 export const waterLayout = Object.freeze({
   version: 2,
   pools: Object.freeze([
     Object.freeze({
       id: 'rainwater_cistern_trough',
       outlineXZ: Object.freeze([
-        Object.freeze([toLX(7), toLZ(46)]),
-        Object.freeze([toLX(13), toLZ(46)]),
-        Object.freeze([toLX(13), toLZ(70)]),
-        Object.freeze([toLX(7), toLZ(70)]),
+        Object.freeze([toLX(11), toLZ(74)]),
+        Object.freeze([toLX(21), toLZ(74)]),
+        Object.freeze([toLX(21), toLZ(112)]),
+        Object.freeze([toLX(11), toLZ(112)]),
       ]),
       bottomY: 0.2,
       levelY: 0.55,
@@ -200,9 +222,9 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'eaves_downspout_pour',
       kind: 'pour',
-      source: Object.freeze([toLX(14), 1.35, toLZ(58)]),
+      source: Object.freeze([toLX(22), 1.35, toLZ(93)]),
       receiver: 'rainwater_cistern_trough',
-      landingXZ: Object.freeze([toLX(10), toLZ(58)]),
+      landingXZ: Object.freeze([toLX(16), toLZ(93)]),
       widthM: 0.2,
     }),
   ]),
@@ -216,8 +238,8 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLX(50), toLY(DECK_Y + 1), toLZ(94)]),
-    position: Object.freeze([toLX(50), toLY(DECK_Y + 1), toLZ(94)]),
+    pivot: Object.freeze([toLX(80), toLY(DECK_Y + 1), toLZ(PLAN_D)]),
+    position: Object.freeze([toLX(80), toLY(DECK_Y + 1), toLZ(PLAN_D)]),
     rangeRad: 1.45,
     speed: 0.9,
   }),
@@ -227,8 +249,8 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLX(78), toLY(DECK_Y + 1), toLZ(94)]),
-    position: Object.freeze([toLX(78), toLY(DECK_Y + 1), toLZ(94)]),
+    pivot: Object.freeze([toLX(124), toLY(DECK_Y + 1), toLZ(PLAN_D)]),
+    position: Object.freeze([toLX(124), toLY(DECK_Y + 1), toLZ(PLAN_D)]),
     rangeRad: -1.45,
     speed: 0.9,
   }),
@@ -237,8 +259,8 @@ export const kineticParts = Object.freeze([
     node: 'granary_hoist_pulley',
     mode: 'rotate',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([toLX(64), toLY(EAVES2_Y + 8), toLZ(102)]),
-    position: Object.freeze([toLX(64), toLY(EAVES2_Y + 8), toLZ(102)]),
+    pivot: Object.freeze([toLX(MID_X), toLY(EAVES2_Y + 13), toLZ(163)]),
+    position: Object.freeze([toLX(MID_X), toLY(EAVES2_Y + 13), toLZ(163)]),
     speed: 0.75,
   }),
   Object.freeze({
@@ -246,8 +268,8 @@ export const kineticParts = Object.freeze([
     node: 'granary_cupola_vane',
     mode: 'wind',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLX(64), toLY(VANE_Y), toLZ(54)]),
-    position: Object.freeze([toLX(64), toLY(VANE_Y), toLZ(54)]),
+    pivot: Object.freeze([toLX(MID_X), toLY(VANE_Y), toLZ(86)]),
+    position: Object.freeze([toLX(MID_X), toLY(VANE_Y), toLZ(86)]),
     speed: 0.85,
   }),
 ]);
@@ -268,41 +290,41 @@ export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
     makeSocket(
       'sock_barn_door_left',
-      toLX(60), toLY(DECK_Y + 1), toLZ(100),
-      toLX(56), toLY(DECK_Y + 1), toLZ(95),
-      toLX(60), toLY(DECK_Y + 1), toLZ(102),
+      toLX(S(60)), toLY(DECK_Y + 1), toLZ(S(100)),
+      toLX(S(56)), toLY(DECK_Y + 1), toLZ(S(95)),
+      toLX(S(60)), toLY(DECK_Y + 1), toLZ(S(102)),
       'granary_door_left',
     ),
     makeSocket(
       'sock_barn_door_right',
-      toLX(68), toLY(DECK_Y + 1), toLZ(100),
-      toLX(72), toLY(DECK_Y + 1), toLZ(95),
-      toLX(68), toLY(DECK_Y + 1), toLZ(102),
+      toLX(S(68)), toLY(DECK_Y + 1), toLZ(S(100)),
+      toLX(S(72)), toLY(DECK_Y + 1), toLZ(S(95)),
+      toLX(S(68)), toLY(DECK_Y + 1), toLZ(S(102)),
       'granary_door_right',
     ),
     makeSocket(
       'sock_weighing_counter',
-      toLX(42), toLY(DECK_Y + 1), toLZ(62),
-      toLX(36), toLY(DECK_Y + 1), toLZ(56),
-      toLX(44), toLY(DECK_Y + 1), toLZ(64),
+      toLX(S(42)), toLY(DECK_Y + 1), toLZ(S(62)),
+      toLX(S(36)), toLY(DECK_Y + 1), toLZ(S(56)),
+      toLX(S(44)), toLY(DECK_Y + 1), toLZ(S(64)),
     ),
     makeSocket(
       'sock_grain_bay',
-      toLX(42), toLY(DECK_Y + 1), toLZ(38),
-      toLX(36), toLY(DECK_Y + 1), toLZ(30),
-      toLX(44), toLY(DECK_Y + 1), toLZ(40),
+      toLX(S(42)), toLY(DECK_Y + 1), toLZ(S(38)),
+      toLX(S(36)), toLY(DECK_Y + 1), toLZ(S(30)),
+      toLX(S(44)), toLY(DECK_Y + 1), toLZ(S(40)),
     ),
     makeSocket(
       'sock_rain_cistern',
-      toLX(10), toLY(0.2), toLZ(76),
-      toLX(10), toLY(0.2), toLZ(71),
-      toLX(10), toLY(0.2), toLZ(78),
+      toLX(16), 0.2, toLZ(122),
+      toLX(16), 0.2, toLZ(114),
+      toLX(16), 0.2, toLZ(125),
     ),
     makeSocket(
       'sock_porch_lantern',
-      toLX(46), toLY(DECK_Y + 1), toLZ(100),
-      toLX(46), toLY(DECK_Y + 1), toLZ(95),
-      toLX(46), toLY(DECK_Y + 1), toLZ(102),
+      toLX(S(46)), toLY(DECK_Y + 1), toLZ(S(100)),
+      toLX(S(46)), toLY(DECK_Y + 1), toLZ(S(95)),
+      toLX(S(46)), toLY(DECK_Y + 1), toLZ(S(102)),
     ),
   ]),
 });
@@ -315,26 +337,26 @@ export const atomicSpec = Object.freeze({
       kind: 'door',
       socket: 'sock_barn_door_left',
       node: 'granary_door_left',
-      at: Object.freeze([toLX(50), toLY(DECK_Y + 1), toLZ(94)]),
+      at: Object.freeze([toLX(80), toLY(DECK_Y + 1), toLZ(PLAN_D)]),
     }),
     Object.freeze({
       id: 'port_barn_door_right',
       kind: 'control',
       socket: 'sock_barn_door_right',
       node: 'granary_door_right',
-      at: Object.freeze([toLX(78), toLY(DECK_Y + 1), toLZ(94)]),
+      at: Object.freeze([toLX(124), toLY(DECK_Y + 1), toLZ(PLAN_D)]),
     }),
     Object.freeze({
       id: 'port_weighing_bench',
       kind: 'counter',
       socket: 'sock_weighing_counter',
-      at: Object.freeze([toLX(34), toLY(DECK_Y + 10), toLZ(56)]),
+      at: Object.freeze([toLX(S(34)), toLY(DECK_Y + 16), toLZ(S(56))]),
     }),
     Object.freeze({
       id: 'port_sack_storage',
       kind: 'storage',
       socket: 'sock_grain_bay',
-      at: Object.freeze([toLX(34), toLY(DECK_Y + 8), toLZ(28)]),
+      at: Object.freeze([toLX(S(34)), toLY(DECK_Y + 13), toLZ(S(28))]),
       accepts: Object.freeze(['grain', 'wheat', 'sack', 'supply']),
       slots: 24,
     }),
@@ -342,74 +364,83 @@ export const atomicSpec = Object.freeze({
       id: 'port_rainwater_cistern',
       kind: 'water',
       socket: 'sock_rain_cistern',
-      at: Object.freeze([toLX(10), 0.55, toLZ(58)]),
+      at: Object.freeze([toLX(16), 0.55, toLZ(93)]),
     }),
     Object.freeze({
       id: 'port_gable_lantern',
       kind: 'light',
       socket: 'sock_porch_lantern',
-      at: Object.freeze([toLX(45), toLY(DECK_Y + 20), toLZ(96)]),
+      at: Object.freeze([toLX(S(45)), toLY(DECK_Y + 32), toLZ(S(96))]),
     }),
   ]),
 });
 
 function buildStaddlePlinthAndCistern(g) {
-  // Full-perimeter flush ground pad (y = 0..1, exact bounds 4..123, 4..115)
-  g.box(OCC_MIN_X, 0, OCC_MIN_Z, OCC_MAX_X, 1, OCC_MAX_Z, PAINT_FOUND, MAT_STONE);
+  // Full-perimeter flush ground pad (y = 0..2, exact bounds 6..197, 6..184)
+  g.box(OCC_MIN_X, 0, OCC_MIN_Z, OCC_MAX_X, 2, OCC_MAX_Z, PAINT_FOUND_DAMP, MAT_STONE);
 
-  // Raised rodent-proof fieldstone staddle foundation under granary footprint (x = 14..114, z = 12..96, y = 2..DECK_Y)
-  g.box(14, 2, 12, 114, DECK_Y, 96, PAINT_FOUND, MAT_STONE);
+  // Raised rodent-proof fieldstone staddle foundation under granary footprint (x = 22..182, z = 19..154, y = 3..DECK_Y)
+  g.box(22, 3, 19, 182, DECK_Y, 154, PAINT_FOUND, MAT_STONE);
   // Moss-tinted base collar & stepped stone quoin piers around perimeter
-  g.box(13, 2, 11, 115, 4, 97, PAINT_MOSS, MAT_STONE);
-  for (const qx of [14, 42, 84, 112]) {
-    g.box(qx - 1, 2, 95, qx + 2, DECK_Y, 98, PAINT_QUOIN, MAT_STONE);
-    g.box(qx - 1, 2, 10, qx + 2, DECK_Y, 13, PAINT_QUOIN, MAT_STONE);
+  g.box(21, 3, 18, 184, 6, 155, PAINT_MOSS, MAT_STONE);
+  for (const qx of [22, 67, 134, 179]) {
+    g.box(qx - 2, 3, 152, qx + 3, DECK_Y, 157, PAINT_QUOIN, MAT_STONE);
+    g.box(qx - 2, 3, 16, qx + 3, DECK_Y, 21, PAINT_QUOIN, MAT_STONE);
   }
   // Oak floorboards on top of staddle foundation
-  g.box(18, DECK_Y, 16, 110, DECK_Y, 92, PAINT_FLOOR, MAT_WOOD);
+  g.box(29, DECK_Y - 1, 26, 176, DECK_Y, 147, PAINT_FLOOR, MAT_WOOD);
 
-  // Wide South (+Z) Stepped Stone Loading Ramp (x = 46..82, z = 97..114, climbing y = 1..7)
-  for (let s = 0; s < 6; s += 1) {
-    const sy = 2 + s; // 2..7
-    const sz1 = 113 - s * 3;
-    const sz0 = Math.max(97, sz1 - 3);
-    g.box(46, 2, sz0, 82, sy, sz1, PAINT_QUOIN, MAT_STONE);
+  // Wide South (+Z) Stepped Stone Loading Ramp (x = 74..131, z = 155..182, climbing y = 3..11)
+  for (let st = 0; st < 6; st += 1) {
+    const sy = 3 + Math.round((st + 1) * (8 / 6));
+    const sz1 = 181 - st * 4;
+    const sz0 = Math.max(155, sz1 - 4);
+    g.box(74, 3, sz0, 131, sy, sz1, st % 2 === 0 ? PAINT_QUOIN : PAINT_FOUND, MAT_STONE);
   }
-  // Flanking stone loading cheek walls
-  g.box(43, 2, 97, 45, DECK_Y + 2, 113, PAINT_FOUND, MAT_STONE);
-  g.box(83, 2, 97, 85, DECK_Y + 2, 113, PAINT_FOUND, MAT_STONE);
+  // Flanking stone loading cheek walls with coping caps
+  g.box(69, 3, 155, 73, DECK_Y + 3, 181, PAINT_FOUND, MAT_STONE);
+  g.box(68, DECK_Y + 4, 155, 73, DECK_Y + 5, 181, PAINT_QUOIN, MAT_STONE);
+  g.box(132, 3, 155, 136, DECK_Y + 3, 181, PAINT_FOUND, MAT_STONE);
+  g.box(132, DECK_Y + 4, 155, 137, DECK_Y + 5, 181, PAINT_QUOIN, MAT_STONE);
 
-  // Stacked golden wheat sheaves & burlap sacks on South-East loading apron (x = 88..112, z = 99..112)
-  g.box(90, 2, 100, 102, 9, 110, PAINT_WHEAT, MAT_WOOD);
-  g.box(92, 10, 102, 100, 15, 108, PAINT_WHEAT, MAT_WOOD);
-  g.box(104, 2, 101, 112, 8, 109, PAINT_SACK, MAT_WOOD);
+  // Stacked golden wheat sheaves & burlap sacks on South-East loading apron
+  g.box(144, 3, 160, 163, 14, 176, PAINT_WHEAT, MAT_WOOD);
+  g.box(147, 15, 163, 160, 24, 173, PAINT_WHEAT_HI, MAT_WOOD);
+  g.box(166, 3, 162, 179, 13, 174, PAINT_SACK, MAT_WOOD);
 
-  // West Rainwater Cistern Trough (x = 5..14, z = 44..72, y = 2..7) + Downspout Pipe
-  g.box(5, 2, 44, 14, 7, 72, PAINT_QUOIN, MAT_STONE);
-  g.clearBox(7, 2, 46, 13, 8, 70);
-  g.box(7, 2, 46, 13, 5, 70, PAL.cisternWater, MAT_WATER);
-  // Vertical forged-iron downspout along West wall (x = 14..15, z = 58, y = 13..EAVES2_Y)
-  g.box(14, 13, 57, 15, EAVES2_Y, 59, PAINT_IRON, MAT_METAL);
-  g.box(13, 13, 57, 15, 14, 59, PAINT_BRASS, MAT_METAL);
+  // West Rainwater Cistern Trough (x = 8..22, z = 70..115, y = 3..11) + Downspout Pipe
+  g.box(8, 3, 70, 22, 11, 115, PAINT_QUOIN, MAT_STONE);
+  g.clearBox(11, 3, 74, 21, 13, 112);
+  g.box(11, 3, 74, 21, 8, 112, PAL.cisternWater, MAT_WATER);
+  // Vertical forged-iron downspout along West wall (x = 22..24, z = 91..94, y = 21..EAVES2_Y)
+  g.box(22, 21, 91, 24, EAVES2_Y, 94, PAINT_IRON, MAT_METAL);
+  g.box(21, 21, 91, 24, 23, 94, PAINT_BRASS, MAT_METAL);
 }
 
 function carveMullionWindow(g, paneList, opts) {
   const { face, plane, u0, u1, v0, v1, tint = 0xffe6a8 } = opts;
   const isSide = face === 'left' || face === 'right';
   const outSign = (face === 'front' || face === 'right') ? 1 : -1;
+  const uMid = Math.floor((u0 + u1) * 0.5);
+  const vMid = Math.floor((v0 + v1) * 0.5);
 
   if (isSide) {
-    g.clearBox(plane - 3, v0, u0, plane + 3, v1, u1);
-    g.box(plane - 1, v0 - 2, u0 - 2, plane + outSign * 2, v0 - 1, u1 + 2, PAINT_CREAM, MAT_WOOD);
-    g.box(plane - 1, v1 + 1, u0 - 2, plane + outSign * 2, v1 + 2, u1 + 2, PAINT_CREAM, MAT_WOOD);
-    g.box(plane, v0, u0 - 1, plane + outSign, v1, u0 - 1, PAINT_CREAM, MAT_WOOD);
-    g.box(plane, v0, u1 + 1, plane + outSign, v1, u1 + 1, PAINT_CREAM, MAT_WOOD);
+    g.clearBox(plane - 5, v0, u0, plane + 5, v1, u1);
+    g.box(plane - 2, v0 - 3, u0 - 3, plane + outSign * 3, v0 - 1, u1 + 3, PAINT_CREAM, MAT_WOOD);
+    g.box(plane - 2, v1 + 1, u0 - 3, plane + outSign * 3, v1 + 3, u1 + 3, PAINT_CREAM_AGED, MAT_WOOD);
+    g.box(plane, v0, u0 - 2, plane + outSign * 2, v1, u0 - 1, PAINT_CREAM, MAT_WOOD);
+    g.box(plane, v0, u1 + 1, plane + outSign * 2, v1, u1 + 2, PAINT_CREAM, MAT_WOOD);
+    // Crisp 6.25cm timber cross-mullions
+    g.box(plane, v0, uMid, plane + outSign, v1, uMid, PAINT_TIMBER_DK, MAT_WOOD);
+    g.box(plane, vMid, u0, plane + outSign, vMid, u1, PAINT_TIMBER_DK, MAT_WOOD);
   } else {
-    g.clearBox(u0, v0, plane - 3, u1, v1, plane + 3);
-    g.box(u0 - 2, v0 - 2, plane - 1, u1 + 2, v0 - 1, plane + outSign * 2, PAINT_CREAM, MAT_WOOD);
-    g.box(u0 - 2, v1 + 1, plane - 1, u1 + 2, v1 + 2, plane + outSign * 2, PAINT_CREAM, MAT_WOOD);
-    g.box(u0 - 1, v0, plane, u0 - 1, v1, plane + outSign, PAINT_CREAM, MAT_WOOD);
-    g.box(u1 + 1, v0, plane, u1 + 1, v1, plane + outSign, PAINT_CREAM, MAT_WOOD);
+    g.clearBox(u0, v0, plane - 5, u1, v1, plane + 5);
+    g.box(u0 - 3, v0 - 3, plane - 2, u1 + 3, v0 - 1, plane + outSign * 3, PAINT_CREAM, MAT_WOOD);
+    g.box(u0 - 3, v1 + 1, plane - 2, u1 + 3, v1 + 3, plane + outSign * 3, PAINT_CREAM_AGED, MAT_WOOD);
+    g.box(u0 - 2, v0, plane, u0 - 1, v1, plane + outSign * 2, PAINT_CREAM, MAT_WOOD);
+    g.box(u1 + 1, v0, plane, u1 + 2, v1, plane + outSign * 2, PAINT_CREAM, MAT_WOOD);
+    g.box(uMid, v0, plane, uMid, v1, plane + outSign, PAINT_TIMBER_DK, MAT_WOOD);
+    g.box(u0, vMid, plane, u1, vMid, plane + outSign, PAINT_TIMBER_DK, MAT_WOOD);
   }
 
   const wM = +((u1 - u0 + 1) * VS).toFixed(4);
@@ -427,146 +458,168 @@ function carveMullionWindow(g, paneList, opts) {
 }
 
 function buildGranaryWallsInteriorAndRoof(g, glassPanes) {
-  // 1F & 2F Barn-Red Timber Shell (x = PLAN_A..PLAN_B, z = PLAN_C..PLAN_D, y = DECK_Y+1..EAVES2_Y)
-  g.box(PLAN_A, DECK_Y + 1, PLAN_C, PLAN_B, FLOOR2_Y, PLAN_D, PAINT_BARN, MAT_WOOD);
-  g.box(PLAN_A, FLOOR2_Y + 1, PLAN_C, PLAN_B, EAVES2_Y, PLAN_D, PAINT_BARN_DEEP, MAT_WOOD);
+  // 1F & 2F Barn-Red Timber Shell with weathered horizontal bands
+  g.box(PLAN_A, DECK_Y + 1, PLAN_C, PLAN_B, DECK_Y + 10, PLAN_D, PAINT_BARN_TRIM, MAT_WOOD);
+  g.box(PLAN_A, DECK_Y + 11, PLAN_C, PLAN_B, FLOOR2_Y, PLAN_D, PAINT_BARN, MAT_WOOD);
+  g.box(PLAN_A, FLOOR2_Y + 1, PLAN_C, PLAN_B, FLOOR2_Y + 18, PLAN_D, PAINT_BARN_W, MAT_WOOD);
+  g.box(PLAN_A, FLOOR2_Y + 19, PLAN_C, PLAN_B, EAVES2_Y, PLAN_D, PAINT_BARN_DEEP, MAT_WOOD);
+
   // Hollow 1F & 2F walkable interiors
-  g.clearBox(PLAN_A + 4, DECK_Y + 1, PLAN_C + 4, PLAN_B - 4, FLOOR2_Y - 2, PLAN_D - 4);
-  g.clearBox(PLAN_A + 4, FLOOR2_Y + 1, PLAN_C + 4, PLAN_B - 4, EAVES2_Y - 2, PLAN_D - 4);
+  g.clearBox(PLAN_A + 6, DECK_Y + 1, PLAN_C + 6, PLAN_B - 6, FLOOR2_Y - 3, PLAN_D - 6);
+  g.clearBox(PLAN_A + 6, FLOOR2_Y + 1, PLAN_C + 6, PLAN_B - 6, EAVES2_Y - 3, PLAN_D - 6);
   // 2F timber plank floor slab
-  g.box(PLAN_A + 2, FLOOR2_Y - 1, PLAN_C + 2, PLAN_B - 2, FLOOR2_Y, PLAN_D - 2, PAINT_FLOOR_DK, MAT_WOOD);
+  g.box(PLAN_A + 3, FLOOR2_Y - 2, PLAN_C + 3, PLAN_B - 3, FLOOR2_Y, PLAN_D - 3, PAINT_FLOOR_DK, MAT_WOOD);
 
-  // Cream-painted structural corner posts, mid pilasters & belt stringcourses on all 4 facades
-  for (const fx of [PLAN_A, 40, 48, 80, 88, PLAN_B - 2]) {
-    g.box(fx, DECK_Y + 1, PLAN_D, fx + 2, EAVES2_Y, PLAN_D + 1, PAINT_CREAM, MAT_WOOD);
-    g.box(fx, DECK_Y + 1, PLAN_C - 1, fx + 2, EAVES2_Y, PLAN_C, PAINT_CREAM, MAT_WOOD);
+  // ArchitecturalRelief 6.25cm stepped piers & arches on all 4 facades
+  const frontStamp = wallFrame(g, 'front', PLAN_D);
+  const rearStamp = wallFrame(g, 'rear', PLAN_C);
+  const leftStamp = wallFrame(g, 'left', PLAN_A);
+  const rightStamp = wallFrame(g, 'right', PLAN_B);
+
+  for (const fx of [PLAN_A + 2, 77, 127, PLAN_B - 2]) {
+    steppedPier(frontStamp, { center: fx, base: DECK_Y + 1, spring: EAVES2_Y - 2, half: 3, stone: PAINT_CREAM, trim: PAINT_QUOIN });
+    steppedPier(rearStamp, { center: fx, base: DECK_Y + 1, spring: EAVES2_Y - 2, half: 3, stone: PAINT_CREAM, trim: PAINT_QUOIN });
   }
-  for (const fz of [PLAN_C, 36, 54, 72, PLAN_D - 2]) {
-    g.box(PLAN_A - 1, DECK_Y + 1, fz, PLAN_A, EAVES2_Y, fz + 2, PAINT_CREAM, MAT_WOOD);
-    g.box(PLAN_B, DECK_Y + 1, fz, PLAN_B + 1, EAVES2_Y, fz + 2, PAINT_CREAM, MAT_WOOD);
-  }
-  // Belt beams at FLOOR2_Y & EAVES2_Y
-  g.box(PLAN_A - 1, FLOOR2_Y - 1, PLAN_C - 1, PLAN_B + 1, FLOOR2_Y + 1, PLAN_D + 1, PAINT_CREAM, MAT_WOOD);
-  g.box(PLAN_A - 1, EAVES2_Y - 2, PLAN_C - 1, PLAN_B + 1, EAVES2_Y, PLAN_D + 1, PAINT_CREAM, MAT_WOOD);
-
-  // 1F Wide South (+Z) Double Barn Doorway (x = 50..78, y = DECK_Y+1..33, z = 89..96)
-  g.clearBox(50, DECK_Y + 1, 89, 78, DECK_Y + 26, 96);
-  g.box(48, DECK_Y + 27, 93, 80, DECK_Y + 29, 96, PAINT_TIMBER, MAT_WOOD);
-  // 1F North (-Z) Rear Cart-Loading Doorway (x = 54..74, y = DECK_Y+1..31, z = 12..19)
-  g.clearBox(54, DECK_Y + 1, 12, 74, DECK_Y + 24, 19);
-  g.box(52, DECK_Y + 25, 12, 76, DECK_Y + 27, 15, PAINT_TIMBER, MAT_WOOD);
-
-  // 2F South Loft Grain-Loading Doorway (x = 56..72, y = FLOOR2_Y+1..64, z = 89..96)
-  g.clearBox(56, FLOOR2_Y + 1, 89, 72, FLOOR2_Y + 23, 96);
-  g.box(54, FLOOR2_Y + 24, 93, 74, FLOOR2_Y + 26, 96, PAINT_TIMBER, MAT_WOOD);
-  // Low protective sill beam on loft loading bay
-  g.box(56, FLOOR2_Y + 1, 93, 72, FLOOR2_Y + 3, 95, PAINT_TIMBER, MAT_WOOD);
-
-  // Twin South Entrance Porch Lanterns (3x3x3 emissive_glow on iron wall brackets)
-  for (const lx of [45, 83]) {
-    g.box(lx, DECK_Y + 22, 95, lx, DECK_Y + 23, 98, PAINT_IRON, MAT_METAL);
-    g.box(lx - 1, DECK_Y + 19, 96, lx + 1, DECK_Y + 21, 98, PAL.lanternGlow, MAT_GLOW);
+  for (const fz of [PLAN_C + 2, 58, 86, 115, PLAN_D - 2]) {
+    steppedPier(leftStamp, { center: fz, base: DECK_Y + 1, spring: EAVES2_Y - 2, half: 3, stone: PAINT_CREAM_AGED, trim: PAINT_TIMBER });
+    steppedPier(rightStamp, { center: fz, base: DECK_Y + 1, spring: EAVES2_Y - 2, half: 3, stone: PAINT_CREAM_AGED, trim: PAINT_TIMBER });
   }
 
-  // Clear full-height interior stairwell hatch along East wall (x = 93..108, z = 30..65)
-  g.clearBox(93, FLOOR2_Y - 1, 30, 108, EAVES2_Y - 2, 65);
-  // Continuous 34-Step Solid-Riser Interior Oak Staircase (1.60m wide, 0.10m rise x 0.10m run)
-  // Climbs from 1F floor (y = 7, z = 64..90) northward to 2F top landing (y = FLOOR2_Y = 41, z = 18..29)
-  for (let s = 0; s < 34; s += 1) {
-    const sy = DECK_Y + 1 + s; // 8 .. 41
-    const sz = 63 - s; // 63 .. 30
-    g.box(94, DECK_Y + 1, sz, 108, sy, sz, PAINT_TIMBER, MAT_WOOD);
-    g.box(94, sy, sz, 108, sy, sz, PAINT_FLOOR, MAT_WOOD);
+  // Mid pilasters & belt stringcourses
+  for (const fx of [64, 141]) {
+    g.box(fx, DECK_Y + 1, PLAN_D, fx + 3, EAVES2_Y, PLAN_D + 2, PAINT_CREAM, MAT_WOOD);
+    g.box(fx, DECK_Y + 1, PLAN_C - 2, fx + 3, EAVES2_Y, PLAN_C, PAINT_CREAM, MAT_WOOD);
   }
-  // Protective 2F timber guardrail along West edge of stairwell hatch (x = 92, z = 30..65)
-  g.box(92, FLOOR2_Y + 1, 30, 92, FLOOR2_Y + 9, 65, PAINT_TIMBER, MAT_WOOD);
+  g.box(PLAN_A - 2, FLOOR2_Y - 2, PLAN_C - 2, PLAN_B + 2, FLOOR2_Y + 1, PLAN_D + 2, PAINT_CREAM, MAT_WOOD);
+  g.box(PLAN_A - 2, EAVES2_Y - 3, PLAN_C - 2, PLAN_B + 2, EAVES2_Y, PLAN_D + 2, PAINT_CREAM, MAT_WOOD);
+
+  // 1F Wide South (+Z) Double Barn Doorway with archRing surround
+  archRing(frontStamp, {
+    center: MID_X, spring: DECK_Y + 38, radius: 22, thickness: 4, depth: 5,
+    stone: PAINT_CREAM, joint: PAINT_TIMBER_DK, key: PAINT_BRASS,
+  });
+  g.clearBox(80, DECK_Y + 1, 142, 124, DECK_Y + 42, 155);
+  g.box(77, DECK_Y + 43, 148, 127, DECK_Y + 46, 153, PAINT_TIMBER_DK, MAT_WOOD);
+
+  // 1F North (-Z) Rear Cart-Loading Doorway with archRing surround
+  archRing(rearStamp, {
+    center: MID_X, spring: DECK_Y + 35, radius: 16, thickness: 3, depth: 4,
+    stone: PAINT_CREAM, joint: PAINT_TIMBER_DK, key: PAINT_IRON,
+  });
+  g.clearBox(86, DECK_Y + 1, 18, 118, DECK_Y + 38, 30);
+  g.box(83, DECK_Y + 39, 19, 121, DECK_Y + 42, 24, PAINT_TIMBER_DK, MAT_WOOD);
+
+  // 2F South Loft Grain-Loading Doorway with archRing surround
+  archRing(frontStamp, {
+    center: MID_X, spring: FLOOR2_Y + 34, radius: 13, thickness: 3, depth: 4,
+    stone: PAINT_CREAM_AGED, joint: PAINT_TIMBER_DK, key: PAINT_IRON,
+  });
+  g.clearBox(90, FLOOR2_Y + 1, 142, 115, FLOOR2_Y + 37, 155);
+  g.box(86, FLOOR2_Y + 38, 148, 118, FLOOR2_Y + 41, 153, PAINT_TIMBER, MAT_WOOD);
+  g.box(90, FLOOR2_Y + 1, 148, 115, FLOOR2_Y + 5, 152, PAINT_TIMBER, MAT_WOOD);
+
+  // Twin South Entrance Porch Lanterns (emissive_glow on forged-iron brackets)
+  for (const lx of [72, 133]) {
+    g.box(lx - 1, DECK_Y + 35, 152, lx + 1, DECK_Y + 37, 157, PAINT_IRON, MAT_METAL);
+    g.box(lx - 2, DECK_Y + 30, 154, lx + 2, DECK_Y + 34, 157, PAL.lanternGlow, MAT_GLOW);
+  }
+
+  // Clear full-height interior stairwell hatch along East wall (x = 149..173, z = 48..104)
+  g.clearBox(149, FLOOR2_Y - 2, 48, 173, EAVES2_Y - 3, 104);
+  // Continuous 27-Step Solid-Riser Interior Oak Staircase (1.50m wide, 0.125m rise x 0.125m run)
+  // Climbs from 1F floor (y = 11) northward to 2F top landing (y = FLOOR2_Y = 66)
+  for (let st = 0; st < 27; st += 1) {
+    const sy = DECK_Y + 2 + st * 2; // 13 .. 65 (top step y=65..66 flush with FLOOR2_Y)
+    const sz = 101 - st * 2;        // 101 .. 49
+    g.box(150, DECK_Y + 1, sz - 1, 173, sy, sz, PAINT_TIMBER, MAT_WOOD);
+    g.box(150, sy, sz - 1, 173, Math.min(FLOOR2_Y, sy + 1), sz, PAINT_FLOOR, MAT_WOOD);
+  }
+  // Protective 2F timber guardrail along West edge of stairwell hatch (x = 147..148, z = 48..104)
+  g.box(147, FLOOR2_Y + 1, 48, 148, FLOOR2_Y + 14, 104, PAINT_TIMBER_DK, MAT_WOOD);
 
   // 12 Recessed Mullion Windows on all 4 facades (1F + 2F)
-  carveMullionWindow(g, glassPanes, { face: 'front', plane: 93, u0: 24, u1: 36, v0: 18, v1: 30 });
-  carveMullionWindow(g, glassPanes, { face: 'front', plane: 93, u0: 92, u1: 104, v0: 18, v1: 30 });
-  carveMullionWindow(g, glassPanes, { face: 'rear', plane: 15, u0: 24, u1: 38, v0: 18, v1: 30 });
-  carveMullionWindow(g, glassPanes, { face: 'rear', plane: 15, u0: 90, u1: 104, v0: 18, v1: 30 });
-  carveMullionWindow(g, glassPanes, { face: 'left', plane: 17, u0: 24, u1: 36, v0: 18, v1: 30 });
-  carveMullionWindow(g, glassPanes, { face: 'left', plane: 17, u0: 74, u1: 86, v0: 18, v1: 30 });
-  carveMullionWindow(g, glassPanes, { face: 'right', plane: 111, u0: 24, u1: 36, v0: 18, v1: 30 });
-  carveMullionWindow(g, glassPanes, { face: 'right', plane: 111, u0: 74, u1: 86, v0: 18, v1: 30 });
-  carveMullionWindow(g, glassPanes, { face: 'front', plane: 93, u0: 24, u1: 36, v0: FLOOR2_Y + 9, v1: FLOOR2_Y + 20 });
-  carveMullionWindow(g, glassPanes, { face: 'front', plane: 93, u0: 92, u1: 104, v0: FLOOR2_Y + 9, v1: FLOOR2_Y + 20 });
-  carveMullionWindow(g, glassPanes, { face: 'rear', plane: 15, u0: 56, u1: 72, v0: FLOOR2_Y + 9, v1: FLOOR2_Y + 20 });
-  carveMullionWindow(g, glassPanes, { face: 'left', plane: 17, u0: 48, u1: 60, v0: FLOOR2_Y + 9, v1: FLOOR2_Y + 20 });
+  carveMullionWindow(g, glassPanes, { face: 'front', plane: 149, u0: S(24), u1: S(36), v0: S(18), v1: S(30) });
+  carveMullionWindow(g, glassPanes, { face: 'front', plane: 149, u0: S(92), u1: S(104), v0: S(18), v1: S(30) });
+  carveMullionWindow(g, glassPanes, { face: 'rear', plane: 24, u0: S(24), u1: S(38), v0: S(18), v1: S(30) });
+  carveMullionWindow(g, glassPanes, { face: 'rear', plane: 24, u0: S(90), u1: S(104), v0: S(18), v1: S(30) });
+  carveMullionWindow(g, glassPanes, { face: 'left', plane: 27, u0: S(24), u1: S(36), v0: S(18), v1: S(30) });
+  carveMullionWindow(g, glassPanes, { face: 'left', plane: 27, u0: S(74), u1: S(86), v0: S(18), v1: S(30) });
+  carveMullionWindow(g, glassPanes, { face: 'right', plane: 178, u0: S(24), u1: S(36), v0: S(18), v1: S(30) });
+  carveMullionWindow(g, glassPanes, { face: 'right', plane: 178, u0: S(74), u1: S(86), v0: S(18), v1: S(30) });
+  carveMullionWindow(g, glassPanes, { face: 'front', plane: 149, u0: S(24), u1: S(36), v0: FLOOR2_Y + 14, v1: FLOOR2_Y + 32 });
+  carveMullionWindow(g, glassPanes, { face: 'front', plane: 149, u0: S(92), u1: S(104), v0: FLOOR2_Y + 14, v1: FLOOR2_Y + 32 });
+  carveMullionWindow(g, glassPanes, { face: 'rear', plane: 24, u0: S(56), u1: S(72), v0: FLOOR2_Y + 14, v1: FLOOR2_Y + 32 });
+  carveMullionWindow(g, glassPanes, { face: 'left', plane: 27, u0: S(48), u1: S(60), v0: FLOOR2_Y + 14, v1: FLOOR2_Y + 32 });
 
   // Interior 1F: Grain-Weighing Counter (West) & Stacked Burlap Sack Bay (Northwest)
-  g.box(24, DECK_Y + 1, 50, 38, DECK_Y + 9, 62, PAINT_TIMBER, MAT_WOOD);
-  g.box(23, DECK_Y + 10, 49, 39, DECK_Y + 10, 63, PAINT_FLOOR, MAT_WOOD);
-  g.box(29, DECK_Y + 11, 54, 33, DECK_Y + 14, 58, PAINT_BRASS, MAT_METAL);
-  g.box(24, DECK_Y + 1, 22, 42, DECK_Y + 11, 36, PAINT_SACK, MAT_WOOD);
-  g.box(26, DECK_Y + 12, 24, 38, DECK_Y + 17, 34, PAINT_WHEAT, MAT_WOOD);
-  // 1F & 2F interior ceiling lanterns (3x3x3 emissive_glow with iron chain to ceiling, zero detached cells)
-  g.box(64, FLOOR2_Y - 2, 54, 64, FLOOR2_Y, 54, PAINT_IRON, MAT_METAL);
-  g.box(63, FLOOR2_Y - 5, 53, 65, FLOOR2_Y - 3, 55, PAL.lanternGlow, MAT_GLOW);
-  g.box(64, EAVES2_Y - 2, 54, 64, EAVES2_Y, 54, PAINT_IRON, MAT_METAL);
-  g.box(63, EAVES2_Y - 5, 53, 65, EAVES2_Y - 3, 55, PAL.lanternGlow, MAT_GLOW);
+  g.box(38, DECK_Y + 1, 80, 61, DECK_Y + 14, 99, PAINT_TIMBER, MAT_WOOD);
+  g.box(37, DECK_Y + 15, 78, 62, DECK_Y + 16, 101, PAINT_FLOOR, MAT_WOOD);
+  g.box(46, DECK_Y + 17, 86, 53, DECK_Y + 22, 93, PAINT_BRASS, MAT_METAL);
+  g.box(38, DECK_Y + 1, 35, 67, DECK_Y + 18, 58, PAINT_SACK, MAT_WOOD);
+  g.box(42, DECK_Y + 19, 38, 61, DECK_Y + 27, 54, PAINT_WHEAT_HI, MAT_WOOD);
+  // 1F & 2F interior ceiling lanterns (emissive_glow with iron chain to ceiling)
+  g.box(MID_X, FLOOR2_Y - 4, 86, MID_X + 1, FLOOR2_Y, 87, PAINT_IRON, MAT_METAL);
+  g.box(MID_X - 2, FLOOR2_Y - 8, 84, MID_X + 2, FLOOR2_Y - 5, 88, PAL.lanternGlow, MAT_GLOW);
+  g.box(MID_X, EAVES2_Y - 4, 86, MID_X + 1, EAVES2_Y, 87, PAINT_IRON, MAT_METAL);
+  g.box(MID_X - 2, EAVES2_Y - 8, 84, MID_X + 2, EAVES2_Y - 5, 88, PAL.lanternGlow, MAT_GLOW);
 
-  // Watertight Two-Slope Gambrel Barn Roof (ridge running N-S along x = MID_X = 64)
-  // Solid attic core between PLAN_C..PLAN_D + overhanging gable eaves (z = PLAN_C-5..PLAN_D+5)
-  const z0 = PLAN_C - 5;
-  const z1 = PLAN_D + 5;
-  const totalH = RIDGE_Y - EAVES2_Y; // 32
-  const lowerH = GAMBREL_MID - EAVES2_Y; // 18
-  const upperH = RIDGE_Y - GAMBREL_MID; // 14
-  for (let dy = 0; dy <= totalH; dy += 2) {
+  // Watertight Two-Slope Gambrel Barn Roof (ridge running N-S along x = MID_X = 102)
+  const z0 = PLAN_C - 8;
+  const z1 = PLAN_D + 8;
+  const totalH = RIDGE_Y - EAVES2_Y; // 51
+  const lowerH = GAMBREL_MID - EAVES2_Y; // 29
+  const upperH = RIDGE_Y - GAMBREL_MID; // 22
+  for (let dy = 0; dy <= totalH; dy += 3) {
     const y = EAVES2_Y + dy;
-    const yTop = Math.min(RIDGE_Y, y + 1);
+    const yTop = Math.min(RIDGE_Y, y + 2);
     let halfX;
     if (dy <= lowerH) {
-      // Steep lower gambrel slope: 53 -> 34
-      halfX = Math.round(53 - (dy / lowerH) * 19);
+      halfX = Math.round(85 - (dy / lowerH) * 31);
     } else {
-      // Shallower upper gambrel slope: 34 -> 4
-      halfX = Math.max(4, Math.round(34 - ((dy - lowerH) / upperH) * 30));
+      halfX = Math.max(6, Math.round(54 - ((dy - lowerH) / upperH) * 48));
     }
     const x0 = MID_X - halfX;
     const x1 = MID_X + halfX;
-    const colFn = ((dy >> 1) % 2 === 0) ? PAINT_SLATE : PAINT_SLATE_ALT;
+    const stepIdx = Math.floor(dy / 3) % 3;
+    const colFn = stepIdx === 0 ? PAINT_SLATE : stepIdx === 1 ? PAINT_SLATE_ALT : PAINT_SLATE_DEEP;
 
     // Solid attic core between gable walls (PLAN_C..PLAN_D) + overhanging gable eaves
     g.box(x0, y, PLAN_C, x1, yTop, PLAN_D, colFn, MAT_STONE);
-    g.box(x0, y, z0, Math.min(x1, x0 + 4), yTop, z1, colFn, MAT_STONE);
-    g.box(Math.max(x0, x1 - 4), y, z0, x1, yTop, z1, colFn, MAT_STONE);
+    g.box(x0, y, z0, Math.min(x1, x0 + 6), yTop, z1, colFn, MAT_STONE);
+    g.box(Math.max(x0, x1 - 6), y, z0, x1, yTop, z1, colFn, MAT_STONE);
 
     // Barn-red gable faces framed by cream bargeboards
-    if (x0 + 4 <= x1 - 4) {
-      g.box(x0 + 4, y, PLAN_C, x1 - 4, yTop, PLAN_C + 1, PAINT_BARN_DEEP, MAT_WOOD);
-      g.box(x0 + 4, y, PLAN_D - 1, x1 - 4, yTop, PLAN_D, PAINT_BARN_DEEP, MAT_WOOD);
+    if (x0 + 6 <= x1 - 6) {
+      g.box(x0 + 6, y, PLAN_C, x1 - 6, yTop, PLAN_C + 2, PAINT_BARN_DEEP, MAT_WOOD);
+      g.box(x0 + 6, y, PLAN_D - 2, x1 - 6, yTop, PLAN_D, PAINT_BARN_DEEP, MAT_WOOD);
     }
   }
   // Ridge beam
-  g.box(MID_X - 2, RIDGE_Y + 1, z0, MID_X + 2, RIDGE_Y + 2, z1, PAINT_CREAM, MAT_WOOD);
+  g.box(MID_X - 3, RIDGE_Y + 1, z0, MID_X + 3, RIDGE_Y + 3, z1, PAINT_CREAM, MAT_WOOD);
 
-  // Cantilevered South Gable Grain-Hoist Beam (x = 62..66, y = EAVES2_Y+10..12, z = 92..105)
-  g.box(MID_X - 2, EAVES2_Y + 10, 92, MID_X + 2, EAVES2_Y + 12, 105, PAINT_TIMBER, MAT_WOOD);
-  g.box(MID_X - 1, EAVES2_Y + 5, 94, MID_X + 1, EAVES2_Y + 10, 97, PAINT_TIMBER, MAT_WOOD);
+  // Cantilevered South Gable Grain-Hoist Beam (x = 99..105, y = EAVES2_Y+16..19, z = 147..168)
+  g.box(MID_X - 3, EAVES2_Y + 16, 147, MID_X + 3, EAVES2_Y + 19, 168, PAINT_TIMBER_DK, MAT_WOOD);
+  g.box(MID_X - 2, EAVES2_Y + 8, 150, MID_X + 2, EAVES2_Y + 16, 155, PAINT_TIMBER, MAT_WOOD);
 
-  // Louvered Ridge Ventilation Cupola (x = 56..72, z = 46..62, y = RIDGE_Y+1..VANE_Y)
-  g.box(56, RIDGE_Y + 1, 46, 72, RIDGE_Y + 3, 62, PAINT_CREAM, MAT_WOOD);
-  for (const [cx, cz] of [[57, 47], [70, 47], [57, 60], [70, 60]]) {
-    g.box(cx, RIDGE_Y + 4, cz, cx + 1, RIDGE_Y + 9, cz + 1, PAINT_CREAM, MAT_WOOD);
+  // Louvered Ridge Ventilation Cupola (x = 90..115, z = 74..99, y = RIDGE_Y+1..189)
+  g.box(90, RIDGE_Y + 1, 74, 115, RIDGE_Y + 5, 99, PAINT_CREAM, MAT_WOOD);
+  for (const [cx, cz] of [[91, 75], [112, 75], [91, 96], [112, 96]]) {
+    g.box(cx, RIDGE_Y + 6, cz, cx + 2, RIDGE_Y + 14, cz + 2, PAINT_CREAM_AGED, MAT_WOOD);
   }
-  // Glowing cupola night lantern core (4x4x4 emissive_glow seated on cupola floor)
-  g.box(62, RIDGE_Y + 4, 52, 66, RIDGE_Y + 7, 56, PAL.lanternGlow, MAT_GLOW);
-  // Pyramidal slate cupola cap (y = RIDGE_Y+9..VANE_Y)
-  for (let dy = 0; dy <= 5; dy += 1) {
-    const r = Math.max(1, 9 - dy * 1.5);
-    const ri = Math.round(r);
-    g.box(MID_X - ri, RIDGE_Y + 9 + dy, 54 - ri, MID_X + ri, RIDGE_Y + 9 + dy, 54 + ri, PAINT_SLATE, MAT_STONE);
+  // Glowing cupola night lantern core (emissive_glow seated on cupola floor)
+  g.box(99, RIDGE_Y + 6, 83, 106, RIDGE_Y + 12, 90, PAL.lanternGlow, MAT_GLOW);
+  // Pyramidal slate cupola cap (y = RIDGE_Y+14..188, brass finial y=189 -> 11.875m)
+  for (let dy = 0; dy <= 8; dy += 2) {
+    const ri = Math.max(2, Math.round(14 - dy * 1.45));
+    g.box(MID_X - ri, RIDGE_Y + 14 + dy, 86 - ri, MID_X + ri, RIDGE_Y + 15 + dy, 86 + ri, dy % 4 === 0 ? PAINT_SLATE : PAINT_SLATE_ALT, MAT_STONE);
   }
-  g.box(MID_X, VANE_Y - 1, 54, MID_X, VANE_Y, 54, PAINT_BRASS, MAT_METAL);
+  g.box(MID_X - 1, VANE_Y - 1, 85, MID_X + 1, 189, 87, PAINT_BRASS, MAT_METAL);
 }
 
 function buildClothParts() {
   return Object.freeze([
     Object.freeze({
-      position: Object.freeze([toLX(41), toLY(32), toLZ(96.2)]),
+      position: Object.freeze([toLX(S(41)), toLY(S(32)), toLZ(153.8)]),
       size: Object.freeze([0.7, 1.6]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.bannerRed,
@@ -575,7 +628,7 @@ function buildClothParts() {
       phase: 0.0,
     }),
     Object.freeze({
-      position: Object.freeze([toLX(87), toLY(32), toLZ(96.2)]),
+      position: Object.freeze([toLX(S(87)), toLY(S(32)), toLZ(153.8)]),
       size: Object.freeze([0.7, 1.6]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.bannerGold,
@@ -584,7 +637,7 @@ function buildClothParts() {
       phase: 0.8,
     }),
     Object.freeze({
-      position: Object.freeze([toLX(48), toLY(62), toLZ(96.2)]),
+      position: Object.freeze([toLX(S(48)), toLY(S(62)), toLZ(153.8)]),
       size: Object.freeze([0.65, 1.4]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.bannerGold,
@@ -593,7 +646,7 @@ function buildClothParts() {
       phase: 1.6,
     }),
     Object.freeze({
-      position: Object.freeze([toLX(80), toLY(62), toLZ(96.2)]),
+      position: Object.freeze([toLX(S(80)), toLY(S(62)), toLZ(153.8)]),
       size: Object.freeze([0.65, 1.4]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.bannerRed,
@@ -602,7 +655,7 @@ function buildClothParts() {
       phase: 2.4,
     }),
     Object.freeze({
-      position: Object.freeze([toLX(48), toLY(32), toLZ(12.2)]),
+      position: Object.freeze([toLX(S(48)), toLY(S(32)), toLZ(19.5)]),
       size: Object.freeze([0.65, 1.4]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.bannerRed,
@@ -611,7 +664,7 @@ function buildClothParts() {
       phase: 3.2,
     }),
     Object.freeze({
-      position: Object.freeze([toLX(80), toLY(32), toLZ(12.2)]),
+      position: Object.freeze([toLX(S(80)), toLY(S(32)), toLZ(19.5)]),
       size: Object.freeze([0.65, 1.4]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.bannerGold,
@@ -678,36 +731,36 @@ function attachKineticChildren(handle, isLod1) {
   if (!root) return;
   if (!Array.isArray(root.children)) root.children = [];
 
-  // 1. Left Barn Door Leaf (hinge at x=0, extending +X across doorway)
-  const leftDoorBufs = buildLocalSubmeshBuffers(15, 25, 4, 1, 0, 2, (sg) => {
-    sg.box(0, 0, 1, 13, 23, 2, PAINT_BARN, MAT_WOOD);
-    sg.box(0, 0, 0, 13, 2, 3, PAINT_CREAM, MAT_WOOD);
-    sg.box(0, 11, 0, 13, 12, 3, PAINT_CREAM, MAT_WOOD);
-    sg.box(0, 21, 0, 13, 23, 3, PAINT_CREAM, MAT_WOOD);
-    sg.box(10, 10, 0, 11, 12, 3, PAINT_IRON, MAT_METAL);
+  // 1. Left Barn Door Leaf (hinge at x=1, extending +X across doorway)
+  const leftDoorBufs = buildLocalSubmeshBuffers(24, 40, 6, 2, 0, 3, (sg) => {
+    sg.box(0, 0, 2, 21, 37, 3, PAINT_BARN, MAT_WOOD);
+    sg.box(0, 0, 1, 21, 3, 4, PAINT_CREAM, MAT_WOOD);
+    sg.box(0, 18, 1, 21, 20, 4, PAINT_CREAM, MAT_WOOD);
+    sg.box(0, 34, 1, 21, 37, 4, PAINT_CREAM, MAT_WOOD);
+    sg.box(16, 16, 1, 18, 20, 4, PAINT_IRON, MAT_METAL);
   }, isLod1);
 
-  // 2. Right Barn Door Leaf (hinge at x=13, extending -X across doorway)
-  const rightDoorBufs = buildLocalSubmeshBuffers(15, 25, 4, 13, 0, 2, (sg) => {
-    sg.box(1, 0, 1, 14, 23, 2, PAINT_BARN, MAT_WOOD);
-    sg.box(1, 0, 0, 14, 2, 3, PAINT_CREAM, MAT_WOOD);
-    sg.box(1, 11, 0, 14, 12, 3, PAINT_CREAM, MAT_WOOD);
-    sg.box(1, 21, 0, 14, 23, 3, PAINT_CREAM, MAT_WOOD);
-    sg.box(3, 10, 0, 4, 12, 3, PAINT_IRON, MAT_METAL);
+  // 2. Right Barn Door Leaf (hinge at x=21, extending -X across doorway)
+  const rightDoorBufs = buildLocalSubmeshBuffers(24, 40, 6, 21, 0, 3, (sg) => {
+    sg.box(2, 0, 2, 23, 37, 3, PAINT_BARN, MAT_WOOD);
+    sg.box(2, 0, 1, 23, 3, 4, PAINT_CREAM, MAT_WOOD);
+    sg.box(2, 18, 1, 23, 20, 4, PAINT_CREAM, MAT_WOOD);
+    sg.box(2, 34, 1, 23, 37, 4, PAINT_CREAM, MAT_WOOD);
+    sg.box(5, 16, 1, 7, 20, 4, PAINT_IRON, MAT_METAL);
   }, isLod1);
 
-  // 3. Rotating Spoked Iron Grain-Hoist Pulley Wheel + Suspended Burlap Sack (pivot at pulley axle)
-  const pulleyBufs = buildLocalSubmeshBuffers(8, 16, 8, 4, 12, 4, (sg) => {
-    sg.box(3, 10, 2, 5, 14, 6, PAINT_IRON, MAT_METAL);
-    sg.box(4, 5, 4, 4, 10, 4, PAINT_FLOOR_DK, MAT_WOOD);
-    sg.box(2, 0, 2, 6, 5, 6, PAINT_SACK, MAT_WOOD);
+  // 3. Rotating Spoked Iron Grain-Hoist Pulley Wheel + Suspended Burlap Sack
+  const pulleyBufs = buildLocalSubmeshBuffers(13, 26, 13, 6, 19, 6, (sg) => {
+    sg.box(5, 16, 3, 8, 22, 10, PAINT_IRON, MAT_METAL);
+    sg.box(6, 8, 6, 7, 16, 7, PAINT_FLOOR_DK, MAT_WOOD);
+    sg.box(3, 0, 3, 10, 8, 10, PAINT_SACK, MAT_WOOD);
   }, isLod1);
 
-  // 4. Summit Brass Cupola Wind Vane (pivot at cupola finial)
-  const vaneBufs = buildLocalSubmeshBuffers(14, 6, 4, 7, 1, 2, (sg) => {
-    sg.box(1, 2, 1, 12, 3, 2, PAINT_BRASS, MAT_METAL);
-    sg.box(9, 3, 1, 12, 5, 2, PAINT_BRASS, MAT_METAL);
-    sg.box(1, 1, 1, 3, 4, 2, PAINT_IRON, MAT_METAL);
+  // 4. Summit Brass Cupola Wind Vane
+  const vaneBufs = buildLocalSubmeshBuffers(22, 10, 6, 11, 2, 3, (sg) => {
+    sg.box(2, 3, 2, 19, 5, 3, PAINT_BRASS, MAT_METAL);
+    sg.box(14, 5, 2, 19, 8, 3, PAINT_BRASS, MAT_METAL);
+    sg.box(2, 2, 2, 5, 6, 3, PAINT_IRON, MAT_METAL);
   }, isLod1);
 
   const defs = [
@@ -772,7 +825,7 @@ export function build(id = entryId, ctx = {}) {
   const lodLevel = effectiveCtx.lodLevel ?? effectiveCtx.lod ?? (effectiveCtx.detail === 'lod1' ? 1 : 0);
   const isLod1 = lodLevel >= 1;
 
-  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VS });
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const glassPanes = [];
 
   buildStaddlePlinthAndCistern(g);

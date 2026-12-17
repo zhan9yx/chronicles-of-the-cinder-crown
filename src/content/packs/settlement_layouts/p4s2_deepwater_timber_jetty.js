@@ -1,19 +1,19 @@
 /**
  * @file src/content/packs/settlement_layouts/p4s2_deepwater_timber_jetty.js
- * Phase 4 Wave P4B09 (Seat neon01) Building Asset Upgrade:
+ * Session 5 Unified Variant B Building Asset Upgrade (0.0625m):
  * `c1_settle_landmark_deepwater_timber_jetty` - 深水系缆橡木长栈桥与起重架
  * (Deepwater Oak Mooring Jetty and Cargo Derrick).
  *
  * Maritime Architecture & Upgrades:
  *  - Grounded coastal granite seawall abutment & stepped cobblestone ramp (+Z entry),
  *    extending north (-Z) across a deepwater harbor basin on rock-filled crib caissons
- *    and tarred-oak X-braced pilings (`12.8m x 10.6m x 15.6m`, VS = 0.1m, front +Z).
+ *    and tarred-oak X-braced pilings (`11.7m x 7.9m x 14.5m`, VS = 0.0625m, front +Z).
  *  - Twin deepwater harbor berthing basins flanking the timber trestle paired with
  *    strict v2 `waterLayout` (2 deepwater pools + 2 seawall/crib sluice `pour` flows,
  *    zero static water voxels).
  *  - Passable Dockmaster Watchhouse & Cargo Tally Shed on the west jetty flank with
- *    solid watertight slate-blue gable roof, masonry stove chimney, 6 recessed glazed
- *    watchhouse windows + 4 beacon lantern panes (`glassPanes = 10`), warm interior
+ *    solid watertight slate-blue gable roof, corbeled masonry stove chimney, 6 recessed
+ *    glazed watchhouse windows + 4 beacon lantern panes (`glassPanes = 10`), warm interior
  *    lantern (`emissive_glow` >= 2x2x2), harbor manifest counter, and customs strongbox
  *    (`storageProfile`).
  *  - Wide seaward T-head berthing quay with iron-hooped fender pilings, cast-iron
@@ -40,55 +40,55 @@ import {
 
 export const entryId = 'c1_settle_landmark_deepwater_timber_jetty';
 
-const VS = 0.1; // 0.10m per voxel
-const W = 128;
-const H = 120;
-const D = 156;
+const VS = 0.0625; // 1/16m (6.25cm) unified Variant B resolution (S = 1.6x)
+const W = 206;
+const H = 192;
+const D = 250;
 
-const MID_X = 64;
-const DECK_Y = 22;     // Main timber jetty deck top (2.2m above harbor bed y=0)
+const MID_X = 102;
+const DECK_Y = 35;     // Main timber jetty deck top (~2.19m above harbor bed y=0)
 
 // Landward granite seawall abutment (+Z front)
-const SHORE_Z0 = 114;
-const SHORE_Z1 = 148;
-const GATE_Z = 128;
+const SHORE_Z0 = 182;
+const SHORE_Z1 = 237;
+const GATE_Z = 205;
 
 // Central timber causeway trestle
-const CAUSEWAY_X0 = 48;
-const CAUSEWAY_X1 = 80;
+const CAUSEWAY_X0 = 77;
+const CAUSEWAY_X1 = 128;
 
 // Dockmaster Watchhouse & Cargo Tally Shed (West flank pier)
-const WH_X0 = 18;
-const WH_X1 = 48;
-const WH_Z0 = 72;
-const WH_Z1 = 108;
-const WH_PLATE = 54;   // Eaves at 5.4m (3.1m clear interior headroom)
+const WH_X0 = 29;
+const WH_X1 = 77;
+const WH_Z0 = 115;
+const WH_Z1 = 173;
+const WH_PLATE = 86;   // Eaves at ~5.38m (3.1m clear interior headroom)
 
 // Seaward T-head berthing quay (-Z north)
-const QUAY_X0 = 10;
-const QUAY_X1 = 118;
-const QUAY_Z0 = 14;
-const QUAY_Z1 = 48;
+const QUAY_X0 = 16;
+const QUAY_X1 = 189;
+const QUAY_Z0 = 22;
+const QUAY_Z1 = 77;
 
 // Twin deepwater harbor berthing pools (v2 waterLayout, zero static water voxels)
-const WPOOL_X0 = 12;
-const WPOOL_X1 = 46;
-const WPOOL_Z0 = 50;
-const WPOOL_Z1 = 70;
-const EPOOL_X0 = 82;
-const EPOOL_X1 = 116;
-const EPOOL_Z0 = 50;
-const EPOOL_Z1 = 112;
-const WATER_FLOOR_Y = 2;
-const WATER_LEVEL_Y = 14;
+const WPOOL_X0 = 19;
+const WPOOL_X1 = 74;
+const WPOOL_Z0 = 80;
+const WPOOL_Z1 = 112;
+const EPOOL_X0 = 131;
+const EPOOL_X1 = 186;
+const EPOOL_Z0 = 80;
+const EPOOL_Z1 = 179;
+const WATER_FLOOR_Y = 3;
+const WATER_LEVEL_Y = 22;
 const WATER_RIM_Y = DECK_Y;
 
 // Crane turntable & twin beacon mast coordinates
-const CRANE_X = 64;
-const CRANE_Z = 31;
-const NW_BEACON_X = 18;
-const NE_BEACON_X = 110;
-const BEACON_Z = 22;
+const CRANE_X = 102;
+const CRANE_Z = 50;
+const NW_BEACON_X = 29;
+const NE_BEACON_X = 176;
+const BEACON_Z = 35;
 
 const DERRICK_NODE = 'harbor_derrick_jib';
 const VANE_NODE = 'harbor_wind_sock_vane';
@@ -310,328 +310,393 @@ function addWatchhouseWindow(g, side, wallCoord, uStart, yStart, widthU, heightY
   const uMid = uStart + widthU * 0.5;
   const yMid = yStart + heightY * 0.5;
   if (side === 'front' || side === 'rear') {
-    const z0 = wallCoord - 2;
-    const z1 = wallCoord + 2;
-    g.box(uStart - 1, yStart - 1, z0, uStart + widthU, yStart + heightY, z1, frameCol);
-    g.clearBox(uStart, yStart, z0 - 1, uStart + widthU - 1, yStart + heightY - 1, z1 + 1);
-    g.box(uStart - 2, yStart - 2, z0 - 1, uStart + widthU + 1, yStart - 1, z1 + 1, trimCol);
-    g.box(uStart - 2, yStart + heightY, z0 - 1, uStart + widthU + 1, yStart + heightY + 1, z1 + 1, trimCol);
+    const z0 = wallCoord - 3;
+    const z1 = wallCoord + 3;
+    g.box(uStart - 2, yStart - 2, z0, uStart + widthU + 1, yStart + heightY + 1, z1, frameCol);
+    g.clearBox(uStart, yStart, z0 - 2, uStart + widthU - 1, yStart + heightY - 1, z1 + 2);
+    // Projecting stone sill and drip lintel
+    g.box(uStart - 3, yStart - 3, z0 - 2, uStart + widthU + 2, yStart - 1, z1 + 2, trimCol);
+    g.box(uStart - 3, yStart + heightY, z0 - 2, uStart + widthU + 2, yStart + heightY + 2, z1 + 2, trimCol);
+    // Mullion & transom crossbars
     const xm = Math.floor(uMid);
+    const ym = Math.floor(yMid);
     g.box(xm, yStart, wallCoord, xm, yStart + heightY - 1, wallCoord, frameCol);
+    g.box(uStart, ym, wallCoord, uStart + widthU - 1, ym, wallCoord, frameCol);
     glassRecords.push({ axis: 'z', x: uMid, y: yMid, z: wallCoord + 0.5, w: +(widthU * VS).toFixed(3), h: +(heightY * VS).toFixed(3) });
   } else {
-    const x0 = wallCoord - 2;
-    const x1 = wallCoord + 2;
-    g.box(x0, yStart - 1, uStart - 1, x1, yStart + heightY, uStart + widthU, frameCol);
-    g.clearBox(x0 - 1, yStart, uStart, x1 + 1, yStart + heightY - 1, uStart + widthU - 1);
-    g.box(x0 - 1, yStart - 2, uStart - 2, x1 + 1, yStart - 1, uStart + widthU + 1, trimCol);
-    g.box(x0 - 1, yStart + heightY, uStart - 2, x1 + 1, yStart + heightY + 1, uStart + widthU + 1, trimCol);
+    const x0 = wallCoord - 3;
+    const x1 = wallCoord + 3;
+    g.box(x0, yStart - 2, uStart - 2, x1, yStart + heightY + 1, uStart + widthU + 1, frameCol);
+    g.clearBox(x0 - 2, yStart, uStart, x1 + 2, yStart + heightY - 1, uStart + widthU - 1);
+    g.box(x0 - 2, yStart - 3, uStart - 3, x1 + 2, yStart - 1, uStart + widthU + 2, trimCol);
+    g.box(x0 - 2, yStart + heightY, uStart - 3, x1 + 2, yStart + heightY + 2, uStart + widthU + 2, trimCol);
     const zm = Math.floor(uMid);
+    const ym = Math.floor(yMid);
     g.box(wallCoord, yStart, zm, wallCoord, yStart + heightY - 1, zm, frameCol);
+    g.box(wallCoord, ym, uStart, wallCoord, ym, uStart + widthU - 1, frameCol);
     glassRecords.push({ axis: 'x', x: wallCoord + 0.5, y: yMid, z: uMid, w: +(widthU * VS).toFixed(3), h: +(heightY * VS).toFixed(3) });
   }
 }
 
 function addPilingWithBands(g, cx, cz, yBot, yTop, oakCol, ironCol, capCol) {
-  g.box(cx - 2, yBot, cz - 2, cx + 2, yTop, cz + 2, oakCol);
-  for (const by of [yBot + 5, yBot + 14, yTop - 3]) {
+  g.box(cx - 3, yBot, cz - 3, cx + 3, yTop, cz + 3, oakCol);
+  for (const by of [yBot + 8, yBot + 22, yTop - 5]) {
     if (by >= yBot && by <= yTop) {
-      g.box(cx - 2, by, cz - 2, cx + 2, by + 1, cz + 2, ironCol);
+      g.box(cx - 3, by, cz - 3, cx + 3, by + 1, cz + 3, ironCol);
     }
   }
   if (capCol) {
-    g.box(cx - 2, yTop, cz - 2, cx + 2, yTop + 1, cz + 2, capCol);
+    g.box(cx - 3, yTop, cz - 3, cx + 3, yTop + 1, cz + 3, capCol);
   }
 }
 
 function addMooringBollard(g, cx, yBase, cz, ironDark, ironSteel, ropeCol) {
-  g.box(cx - 2, yBase, cz - 2, cx + 2, yBase + 1, cz + 2, ironDark);
-  g.box(cx - 1, yBase + 2, cz - 1, cx + 1, yBase + 6, cz + 1, ironDark);
-  g.box(cx - 2, yBase + 7, cz - 2, cx + 2, yBase + 8, cz + 2, ironSteel);
-  g.box(cx - 2, yBase + 3, cz - 2, cx + 2, yBase + 4, cz + 2, ropeCol);
+  g.box(cx - 3, yBase, cz - 3, cx + 3, yBase + 2, cz + 3, ironDark);
+  g.box(cx - 2, yBase + 3, cz - 2, cx + 2, yBase + 10, cz + 2, ironDark);
+  g.box(cx - 3, yBase + 11, cz - 3, cx + 3, yBase + 12, cz + 3, ironSteel);
+  g.box(cx - 3, yBase + 5, cz - 3, cx + 3, yBase + 6, cz + 3, ropeCol);
 }
 
 function addCargoCrate(g, x0, y0, z0, w, h, d, woodCol, bandCol) {
   g.box(x0, y0, z0, x0 + w - 1, y0 + h - 1, z0 + d - 1, woodCol);
-  g.box(x0, y0, z0, x0 + w - 1, y0, z0 + d - 1, bandCol);
-  g.box(x0, y0 + h - 1, z0, x0 + w - 1, y0 + h - 1, z0 + d - 1, bandCol);
-  g.box(x0, y0, z0, x0, y0 + h - 1, z0, bandCol);
-  g.box(x0 + w - 1, y0, z0 + d - 1, x0 + w - 1, y0 + h - 1, z0 + d - 1, bandCol);
+  g.box(x0, y0, z0, x0 + w - 1, y0 + 1, z0 + d - 1, bandCol);
+  g.box(x0, y0 + h - 2, z0, x0 + w - 1, y0 + h - 1, z0 + d - 1, bandCol);
+  g.box(x0, y0, z0, x0 + 1, y0 + h - 1, z0 + 1, bandCol);
+  g.box(x0 + w - 2, y0, z0 + d - 2, x0 + w - 1, y0 + h - 1, z0 + d - 1, bandCol);
 }
 
 export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
-  // VoxelV3SurfaceCraft procedural material palette (17 distinct surfaces)
-  const graniteDeep = paint('ashlar', 0x41494f);
+  // VoxelV3SurfaceCraft procedural material palette (24 rich maritime weathered surfaces)
+  const graniteDeep = paint('ashlar', 0x3f474d);
+  const graniteWet = paint('ashlar', 0x485258);
   const graniteMid = paint('ashlar', 0x586268);
   const graniteLight = paint('ashlar', 0x78838a);
+  const graniteSoot = paint('ashlar', 0x3b3f44);
   const capstone = paint('ashlar', 0xb8b3a6);
-  const tideMoss = paint('plaster', 0x375947);
-  const tarredOak = paint('timber', 0x2e221a);
-  const oakBeam = paint('timber', 0x4a3525);
+  const cobbleWarm = paint('ashlar', 0x9b9588);
+  const tideMoss = paint('plaster', 0x355846);
+  const barnacleStone = paint('plaster', 0x4a6353);
+  const tarredOak = paint('timber', 0x2d2119);
+  const oakWet = paint('timber', 0x3d2c20);
+  const oakBeam = paint('timber', 0x4b3626);
   const oakPlank = paint('timber', 0x6d5038);
   const oakLight = paint('timber', 0x8b6a4c);
+  const oakSalt = paint('timber', 0x7c6753);
   const plasterWarm = paint('plaster', 0xd5cec0);
+  const plasterBase = paint('plaster', 0xbdb6a6);
   const slateRoof = paint('tile', 0x324654);
   const slateLight = paint('tile', 0x476173);
+  const slateDeep = paint('tile', 0x273844);
   const ironDark = paint('metal', 0x252a32);
   const ironSteel = paint('metal', 0x596473);
   const bronzeTrim = paint('metal', 0xa6823c);
   const copperRoof = paint('tile', 0x3c7669);
+  const copperPatina = paint('tile', 0x528d7e);
   const hempRope = paint('thatch', 0xb69564);
+  const kelpDark = paint('plaster', 0x274538);
+  const sandstoneTrim = paint('ashlar', 0x9c8e78);
+  const oakDrift = paint('timber', 0x98836b);
+  const rustIron = paint('metal', 0x5c3c2e);
+  const brassBright = paint('metal', 0xc79e49);
+  const cargoCrimson = paint('plaster', 0x8f3a32);
+  const cargoNavy = paint('plaster', 0x2c4766);
 
-  // 1. Harbor Bed Silt & Stone Perimeter Foundation (y = 0..2) grounded solidly to y=0
-  g.box(8, 0, 12, 120, 1, 150, graniteDeep);
-  g.box(10, 2, 48, 118, 2, 114, graniteDeep);
-  g.clearBox(WPOOL_X0, WATER_FLOOR_Y, WPOOL_Z0, WPOOL_X1, DECK_Y + 4, WPOOL_Z1);
-  g.clearBox(EPOOL_X0, WATER_FLOOR_Y, EPOOL_Z0, EPOOL_X1, DECK_Y + 4, EPOOL_Z1);
+  // 1. Harbor Bed Silt & Stone Perimeter Foundation (y = 0..3) grounded solidly to y=0
+  g.box(13, 0, 19, 192, 2, 240, graniteDeep);
+  g.box(16, 3, 77, 189, 3, 182, graniteDeep);
+  g.clearBox(WPOOL_X0, WATER_FLOOR_Y, WPOOL_Z0, WPOOL_X1, DECK_Y + 6, WPOOL_Z1);
+  g.clearBox(EPOOL_X0, WATER_FLOOR_Y, EPOOL_Z0, EPOOL_X1, DECK_Y + 6, EPOOL_Z1);
 
-  // 2. Coastal Granite Seawall Abutment & Stepped Approach Ramp (+Z front, z = 114..154, y = 0..22)
-  g.box(8, 0, SHORE_Z0, 120, 6, SHORE_Z1, tideMoss);
-  g.box(8, 6, SHORE_Z0, 120, 19, SHORE_Z1, graniteMid);
-  g.box(8, 20, SHORE_Z0, 120, DECK_Y, SHORE_Z1, graniteLight);
-  for (let x = 10; x <= 116; x += 8) {
-    g.box(x, 8, SHORE_Z0 - 1, x + 5, 18, SHORE_Z0, graniteLight);
-    g.box(x, 21, SHORE_Z0 - 1, x + 6, DECK_Y, SHORE_Z0 + 1, capstone);
+  // 2. Coastal Granite Seawall Abutment & Stepped Approach Ramp (+Z front, z = 182..247, y = 0..35)
+  g.box(13, 0, SHORE_Z0, 192, 4, SHORE_Z1, kelpDark);
+  g.box(13, 5, SHORE_Z0, 192, 9, SHORE_Z1, tideMoss);
+  g.box(13, 10, SHORE_Z0, 192, 13, SHORE_Z1, barnacleStone);
+  g.box(13, 14, SHORE_Z0, 192, 30, SHORE_Z1, graniteMid);
+  g.box(13, 31, SHORE_Z0, 192, DECK_Y, SHORE_Z1, graniteLight);
+  // Seawall battered buttress piers & ashlar coping stones facing harbor (-Z)
+  for (let x = 16; x <= 186; x += 13) {
+    g.box(x, 12, SHORE_Z0 - 2, x + 8, 29, SHORE_Z0, graniteWet);
+    g.box(x, 30, SHORE_Z0 - 2, x + 9, 33, SHORE_Z0 + 1, graniteLight);
+    g.box(x - 1, 34, SHORE_Z0 - 2, x + 10, DECK_Y, SHORE_Z0 + 2, capstone);
   }
-  // Stepped cobblestone landward ramp at +Z entrance (z = 144..154, strictly < D=156)
+  // Stepped cobblestone landward ramp at +Z entrance (z = 231..246, strictly < D=250)
   for (let step = 0; step < 5; step += 1) {
-    const sy = DECK_Y - step * 2;
-    const sz0 = SHORE_Z1 - 4 + step * 2;
-    g.box(MID_X - 18, 0, sz0, MID_X + 18, sy, sz0 + 2, step % 2 === 0 ? graniteLight : capstone);
+    const sy = DECK_Y - step * 3;
+    const sz0 = SHORE_Z1 - 6 + step * 3;
+    g.box(MID_X - 29, 0, sz0, MID_X + 29, sy, sz0 + 3, step % 2 === 0 ? cobbleWarm : capstone);
   }
-  // Low stone seawall parapets flanking the +Z approach
-  g.box(10, DECK_Y + 1, SHORE_Z0 + 2, 44, DECK_Y + 8, SHORE_Z0 + 6, graniteMid);
-  g.box(9, DECK_Y + 9, SHORE_Z0 + 1, 45, DECK_Y + 10, SHORE_Z0 + 7, capstone);
-  g.box(84, DECK_Y + 1, SHORE_Z0 + 2, 118, DECK_Y + 8, SHORE_Z0 + 6, graniteMid);
-  g.box(83, DECK_Y + 9, SHORE_Z0 + 1, 119, DECK_Y + 10, SHORE_Z0 + 7, capstone);
+  // Low stone seawall parapets flanking the +Z approach with recessed coping
+  g.box(16, DECK_Y + 1, SHORE_Z0 + 3, 70, DECK_Y + 13, SHORE_Z0 + 9, graniteMid);
+  g.box(15, DECK_Y + 14, SHORE_Z0 + 2, 71, DECK_Y + 16, SHORE_Z0 + 10, capstone);
+  g.box(134, DECK_Y + 1, SHORE_Z0 + 3, 189, DECK_Y + 13, SHORE_Z0 + 9, graniteMid);
+  g.box(133, DECK_Y + 14, SHORE_Z0 + 2, 190, DECK_Y + 16, SHORE_Z0 + 10, capstone);
 
-  // Bronze Sluice Drainage Spout on East Seawall (West spout mounted on Watchhouse North crib wall below)
-  g.box(96, 17, SHORE_Z0 - 3, 102, 20, SHORE_Z0 + 1, bronzeTrim);
+  // Bronze Sluice Drainage Spout on East Seawall
+  g.box(154, 27, SHORE_Z0 - 5, 163, 32, SHORE_Z0 + 2, bronzeTrim);
+  g.box(156, 28, SHORE_Z0 - 5, 161, 30, SHORE_Z0 - 4, ironDark);
 
-  // Landward +Z Customs Entry Archway & Twin Stone Gate Piers (z = GATE_Z = 128)
+  // Landward +Z Customs Entry Archway & Twin Stepped Stone Gate Piers (z = GATE_Z = 205)
   const gateFrontStamp = wallFrame(g, 'front', GATE_Z);
   steppedPier(gateFrontStamp, {
-    center: MID_X - 18, base: DECK_Y, spring: DECK_Y + 26, half: 3,
+    center: MID_X - 29, base: DECK_Y, spring: DECK_Y + 42, half: 5,
     stone: graniteMid, trim: capstone,
   });
   steppedPier(gateFrontStamp, {
-    center: MID_X + 18, base: DECK_Y, spring: DECK_Y + 26, half: 3,
+    center: MID_X + 29, base: DECK_Y, spring: DECK_Y + 42, half: 5,
     stone: graniteMid, trim: capstone,
   });
   archRing(gateFrontStamp, {
-    center: MID_X, spring: DECK_Y + 24, radius: 16, thickness: 3, depth: 5,
+    center: MID_X, spring: DECK_Y + 38, radius: 25, thickness: 5, depth: 8,
     stone: capstone, joint: graniteDeep, key: bronzeTrim,
   });
-  g.box(MID_X - 20, DECK_Y + 38, GATE_Z - 3, MID_X + 20, DECK_Y + 44, GATE_Z + 3, oakBeam);
-  g.box(MID_X - 22, DECK_Y + 44, GATE_Z - 4, MID_X + 22, DECK_Y + 46, GATE_Z + 4, slateRoof);
-  g.box(MID_X - 10, DECK_Y + 40, GATE_Z + 3, MID_X + 10, DECK_Y + 43, GATE_Z + 4, bronzeTrim);
-  // Twin warm glowing customs gate lanterns (`emissive_glow` 3x3x3)
-  for (const lx of [MID_X - 18, MID_X + 18]) {
-    g.box(lx - 2, DECK_Y + 16, GATE_Z + 3, lx + 2, DECK_Y + 17, GATE_Z + 6, ironDark);
-    g.box(lx - 1, DECK_Y + 18, GATE_Z + 4, lx + 1, DECK_Y + 20, GATE_Z + 6, 0xffc85c, 'emissive_glow');
-    g.box(lx - 2, DECK_Y + 21, GATE_Z + 3, lx + 2, DECK_Y + 22, GATE_Z + 7, bronzeTrim);
+  g.box(MID_X - 32, DECK_Y + 61, GATE_Z - 5, MID_X + 32, DECK_Y + 70, GATE_Z + 5, oakBeam);
+  g.box(MID_X - 35, DECK_Y + 71, GATE_Z - 6, MID_X + 35, DECK_Y + 74, GATE_Z + 6, slateRoof);
+  g.box(MID_X - 36, DECK_Y + 75, GATE_Z - 4, MID_X + 36, DECK_Y + 76, GATE_Z + 4, slateLight);
+  g.box(MID_X - 18, DECK_Y + 63, GATE_Z + 5, MID_X + 18, DECK_Y + 69, GATE_Z + 6, cargoNavy);
+  g.box(MID_X - 14, DECK_Y + 65, GATE_Z + 6, MID_X + 14, DECK_Y + 68, GATE_Z + 6, brassBright);
+  g.box(MID_X - 33, DECK_Y + 61, GATE_Z - 5, MID_X + 33, DECK_Y + 62, GATE_Z + 5, sandstoneTrim);
+  // Twin warm glowing customs gate lanterns (`emissive_glow` 5x5x5)
+  for (const lx of [MID_X - 29, MID_X + 29]) {
+    g.box(lx - 3, DECK_Y + 26, GATE_Z + 5, lx + 3, DECK_Y + 27, GATE_Z + 10, ironDark);
+    g.box(lx - 2, DECK_Y + 28, GATE_Z + 6, lx + 2, DECK_Y + 32, GATE_Z + 10, 0xffc85c, 'emissive_glow');
+    g.box(lx - 3, DECK_Y + 33, GATE_Z + 5, lx + 3, DECK_Y + 35, GATE_Z + 11, bronzeTrim);
   }
 
-  // 3. Timber Trestle Causeway (x = 48..80, z = 48..114) & Tarred-Oak Pilings + X-Bracing
-  for (let bz = 54; bz <= 108; bz += 14) {
-    for (const bx of [50, 64, 78]) {
-      addPilingWithBands(g, bx, bz, 0, DECK_Y - 2, tarredOak, ironDark, null);
+  // 3. Timber Trestle Causeway (x = 77..128, z = 77..182) & Tarred-Oak Pilings + X-Bracing
+  for (let bz = 86; bz <= 173; bz += 22) {
+    for (const bx of [80, 102, 125]) {
+      addPilingWithBands(g, bx, bz, 0, DECK_Y - 3, tarredOak, ironDark, null);
     }
-    g.box(CAUSEWAY_X0 - 1, DECK_Y - 4, bz - 2, CAUSEWAY_X1 + 1, DECK_Y - 2, bz + 2, oakBeam);
-    for (let t = 0; t <= 12; t += 1) {
-      const yDiag = 4 + Math.round((t / 12) * 14);
-      const xL = 51 + Math.round((t / 12) * 12);
-      const xR = 77 - Math.round((t / 12) * 12);
-      g.box(xL, yDiag, bz - 1, xL + 1, yDiag + 1, bz + 1, oakBeam);
-      g.box(xR, yDiag, bz - 1, xR + 1, yDiag + 1, bz + 1, oakBeam);
+    g.box(CAUSEWAY_X0 - 2, DECK_Y - 6, bz - 3, CAUSEWAY_X1 + 2, DECK_Y - 3, bz + 3, oakBeam);
+    for (let t = 0; t <= 10; t += 1) {
+      const yDiag = 6 + Math.round((t / 10) * 22);
+      const xL = 82 + Math.round((t / 10) * 18);
+      const xR = 123 - Math.round((t / 10) * 18);
+      g.box(xL, yDiag, bz - 1, xL + 2, yDiag + 2, bz + 1, oakWet);
+      g.box(xR, yDiag, bz - 1, xR + 2, yDiag + 2, bz + 1, oakWet);
     }
   }
-  for (const sx of [50, 57, 64, 71, 78]) {
-    g.box(sx - 1, DECK_Y - 3, QUAY_Z0 + 2, sx + 1, DECK_Y - 1, SHORE_Z0, oakBeam);
+  for (const sx of [80, 91, 102, 114, 125]) {
+    g.box(sx - 1, DECK_Y - 5, QUAY_Z0 + 3, sx + 1, DECK_Y - 2, SHORE_Z0, oakBeam);
   }
-  for (let pz = QUAY_Z1; pz <= SHORE_Z0; pz += 2) {
-    const col = (pz % 4 === 0) ? oakPlank : oakLight;
-    g.box(CAUSEWAY_X0, DECK_Y, pz, CAUSEWAY_X1, DECK_Y, pz + 1, col);
+  // Weathered timber causeway planks (4-voxel plank courses for crisp joinery without excess verts)
+  for (let pz = QUAY_Z1; pz <= SHORE_Z0; pz += 4) {
+    const mod4 = Math.floor((pz - QUAY_Z1) / 4) % 4;
+    const col = mod4 === 0 ? oakPlank : mod4 === 1 ? oakLight : mod4 === 2 ? oakSalt : oakDrift;
+    g.box(CAUSEWAY_X0, DECK_Y - 1, pz, CAUSEWAY_X1, DECK_Y, Math.min(SHORE_Z0, pz + 3), col);
   }
-  g.box(CAUSEWAY_X1 - 1, DECK_Y + 1, QUAY_Z1, CAUSEWAY_X1 + 1, DECK_Y + 2, SHORE_Z0, tarredOak);
-  g.box(CAUSEWAY_X0 - 1, DECK_Y + 1, QUAY_Z1, CAUSEWAY_X0 + 1, DECK_Y + 2, WH_Z0, tarredOak);
-  for (let pz = 52; pz <= 108; pz += 10) {
-    g.box(CAUSEWAY_X1 - 1, DECK_Y + 1, pz - 1, CAUSEWAY_X1 + 1, DECK_Y + 10, pz + 1, oakBeam);
-    g.box(CAUSEWAY_X1 - 1, DECK_Y + 10, pz - 1, CAUSEWAY_X1 + 1, DECK_Y + 11, pz + 1, ironSteel);
+  // Curb beams, mooring posts, and hemp safety line on east edge
+  g.box(CAUSEWAY_X1 - 2, DECK_Y + 1, QUAY_Z1, CAUSEWAY_X1 + 1, DECK_Y + 3, SHORE_Z0, tarredOak);
+  g.box(CAUSEWAY_X0 - 1, DECK_Y + 1, QUAY_Z1, CAUSEWAY_X0 + 2, DECK_Y + 3, WH_Z0, tarredOak);
+  for (let pz = 83; pz <= 173; pz += 16) {
+    g.box(CAUSEWAY_X1 - 1, DECK_Y + 1, pz - 1, CAUSEWAY_X1 + 1, DECK_Y + 16, pz + 1, oakBeam);
+    g.box(CAUSEWAY_X1 - 1, DECK_Y + 16, pz - 1, CAUSEWAY_X1 + 1, DECK_Y + 18, pz + 1, ironSteel);
   }
-  g.box(CAUSEWAY_X1, DECK_Y + 8, QUAY_Z1, CAUSEWAY_X1, DECK_Y + 9, SHORE_Z0, hempRope);
+  g.box(CAUSEWAY_X1, DECK_Y + 13, QUAY_Z1, CAUSEWAY_X1, DECK_Y + 14, SHORE_Z0, hempRope);
 
-  // 4. Dockmaster Watchhouse & Cargo Tally Shed (West Flank Pier, x = 18..48, z = 72..108)
-  g.box(WH_X0 - 2, 0, WH_Z0 - 2, WH_X1 + 1, 6, WH_Z1 + 2, tideMoss);
-  g.box(WH_X0 - 2, 6, WH_Z0 - 2, WH_X1 + 1, DECK_Y - 2, WH_Z1 + 2, graniteDeep);
-  g.box(WH_X0 - 2, DECK_Y - 1, WH_Z0 - 2, WH_X1 + 1, DECK_Y, WH_Z1 + 2, oakPlank);
+  // 4. Dockmaster Watchhouse & Cargo Tally Shed (West Flank Pier, x = 29..77, z = 115..173)
+  g.box(WH_X0 - 3, 0, WH_Z0 - 3, WH_X1 + 2, 9, WH_Z1 + 3, tideMoss);
+  g.box(WH_X0 - 3, 10, WH_Z0 - 3, WH_X1 + 2, 14, WH_Z1 + 3, barnacleStone);
+  g.box(WH_X0 - 3, 15, WH_Z0 - 3, WH_X1 + 2, DECK_Y - 3, WH_Z1 + 3, graniteDeep);
+  g.box(WH_X0 - 3, DECK_Y - 2, WH_Z0 - 3, WH_X1 + 2, DECK_Y, WH_Z1 + 3, oakPlank);
   // West Crib Bronze Drainage Spout discharging cleanly north into `west_berthing_basin`
-  g.box(26, 17, WH_Z0 - 4, 32, 20, WH_Z0, bronzeTrim);
-  for (const px of [WH_X0 - 2, WH_X0 + 14, WH_X1]) {
-    for (const pz of [WH_Z0 - 2, WH_Z1 + 2]) {
-      addPilingWithBands(g, px, pz, 0, DECK_Y + 1, tarredOak, ironDark, ironSteel);
+  g.box(42, 27, WH_Z0 - 6, 51, 32, WH_Z0, bronzeTrim);
+  g.box(44, 28, WH_Z0 - 6, 49, 30, WH_Z0 - 5, ironDark);
+  for (const px of [WH_X0 - 3, WH_X0 + 22, WH_X1]) {
+    for (const pz of [WH_Z0 - 3, WH_Z1 + 3]) {
+      addPilingWithBands(g, px, pz, 0, DECK_Y + 2, tarredOak, ironDark, ironSteel);
     }
   }
 
-  g.box(WH_X0, DECK_Y + 1, WH_Z0, WH_X1, DECK_Y + 7, WH_Z1, graniteMid);
-  g.box(WH_X0, DECK_Y + 8, WH_Z0, WH_X1, WH_PLATE, WH_Z1, plasterWarm);
-  g.clearBox(WH_X0 + 3, DECK_Y + 1, WH_Z0 + 3, WH_X1 - 3, WH_PLATE - 1, WH_Z1 - 3);
-  for (const px of [WH_X0, WH_X0 + 15, WH_X1]) {
+  // Watchhouse masonry plinth, damp plaster band, warm upper plaster & hollow interior
+  g.box(WH_X0, DECK_Y + 1, WH_Z0, WH_X1, DECK_Y + 11, WH_Z1, graniteMid);
+  g.box(WH_X0, DECK_Y + 12, WH_Z0, WH_X1, DECK_Y + 16, WH_Z1, plasterBase);
+  g.box(WH_X0, DECK_Y + 17, WH_Z0, WH_X1, WH_PLATE, WH_Z1, plasterWarm);
+  g.clearBox(WH_X0 + 5, DECK_Y + 1, WH_Z0 + 5, WH_X1 - 5, WH_PLATE - 2, WH_Z1 - 5);
+
+  // ArchitecturalRelief corner stepped piers on front (+Z) & right (+X) facades
+  const whFrontStamp = wallFrame(g, 'front', WH_Z1);
+  steppedPier(whFrontStamp, { center: WH_X0 + 2, base: DECK_Y + 1, spring: WH_PLATE - 2, half: 3, stone: graniteMid, trim: capstone });
+  steppedPier(whFrontStamp, { center: WH_X1 - 2, base: DECK_Y + 1, spring: WH_PLATE - 2, half: 3, stone: graniteMid, trim: capstone });
+
+  // Half-timbered posts & mid-rail framing
+  for (const px of [WH_X0, WH_X0 + 24, WH_X1]) {
     g.box(px - 1, DECK_Y + 1, WH_Z0 - 1, px + 1, WH_PLATE, WH_Z0 + 1, oakBeam);
     g.box(px - 1, DECK_Y + 1, WH_Z1 - 1, px + 1, WH_PLATE, WH_Z1 + 1, oakBeam);
   }
-  for (const pz of [WH_Z0, WH_Z0 + 18, WH_Z1]) {
+  for (const pz of [WH_Z0, WH_Z0 + 29, WH_Z1]) {
     g.box(WH_X0 - 1, DECK_Y + 1, pz - 1, WH_X0 + 1, WH_PLATE, pz + 1, oakBeam);
     g.box(WH_X1 - 1, DECK_Y + 1, pz - 1, WH_X1 + 1, WH_PLATE, pz + 1, oakBeam);
   }
-  g.box(WH_X0 - 1, DECK_Y + 20, WH_Z0 - 1, WH_X1 + 1, DECK_Y + 21, WH_Z0 + 1, oakBeam);
-  g.box(WH_X0 - 1, DECK_Y + 20, WH_Z1 - 1, WH_X1 + 1, DECK_Y + 21, WH_Z1 + 1, oakBeam);
-  g.box(WH_X0 - 1, DECK_Y + 20, WH_Z0 - 1, WH_X0 + 1, DECK_Y + 21, WH_Z1 + 1, oakBeam);
-  g.box(WH_X1 - 1, DECK_Y + 20, WH_Z0 - 1, WH_X1 + 1, DECK_Y + 21, WH_Z1 + 1, oakBeam);
+  g.box(WH_X0 - 1, DECK_Y + 32, WH_Z0 - 1, WH_X1 + 1, DECK_Y + 34, WH_Z0 + 1, oakBeam);
+  g.box(WH_X0 - 1, DECK_Y + 32, WH_Z1 - 1, WH_X1 + 1, DECK_Y + 34, WH_Z1 + 1, oakBeam);
+  g.box(WH_X0 - 1, DECK_Y + 32, WH_Z0 - 1, WH_X0 + 1, DECK_Y + 34, WH_Z1 + 1, oakBeam);
+  g.box(WH_X1 - 1, DECK_Y + 32, WH_Z0 - 1, WH_X1 + 1, DECK_Y + 34, WH_Z1 + 1, oakBeam);
 
-  // Passable Watchhouse Doorways (+X jetty-facing tally doorway & +Z seawall doorway)
-  g.clearBox(WH_X1 - 4, DECK_Y + 1, 86, WH_X1 + 4, DECK_Y + 24, 98);
-  g.box(WH_X1 - 1, DECK_Y + 24, 85, WH_X1 + 1, DECK_Y + 26, 99, oakBeam);
-  g.clearBox(30, DECK_Y + 1, WH_Z1 - 4, 40, DECK_Y + 24, WH_Z1 + 4);
-  g.box(29, DECK_Y + 24, WH_Z1 - 1, 41, DECK_Y + 26, WH_Z1 + 1, oakBeam);
+  // Passable Watchhouse Doorways (+X jetty-facing tally doorway & +Z seawall doorway) with arched lintels
+  const whRightStamp = wallFrame(g, 'right', WH_X1);
+  archRing(whRightStamp, {
+    center: 147, spring: DECK_Y + 34, radius: 9, thickness: 3, depth: 4,
+    stone: capstone, joint: graniteDeep, key: bronzeTrim,
+  });
+  g.clearBox(WH_X1 - 6, DECK_Y + 1, 138, WH_X1 + 6, DECK_Y + 38, 157);
+  g.box(WH_X1 - 2, DECK_Y + 38, 136, WH_X1 + 2, DECK_Y + 41, 159, oakBeam);
+
+  archRing(whFrontStamp, {
+    center: 56, spring: DECK_Y + 34, radius: 8, thickness: 3, depth: 4,
+    stone: capstone, joint: graniteDeep, key: bronzeTrim,
+  });
+  g.clearBox(48, DECK_Y + 1, WH_Z1 - 6, 64, DECK_Y + 38, WH_Z1 + 6);
+  g.box(46, DECK_Y + 38, WH_Z1 - 2, 66, DECK_Y + 41, WH_Z1 + 2, oakBeam);
 
   // Watchhouse Interior: Harbor Manifest Counter, Customs Iron Strongbox & Warm Lantern Core
-  g.box(24, DECK_Y + 1, 84, 38, DECK_Y + 9, 89, oakBeam);
-  g.box(23, DECK_Y + 10, 83, 39, DECK_Y + 10, 90, oakLight);
-  g.box(23, DECK_Y + 1, 76, 31, DECK_Y + 7, 81, ironDark);
-  g.box(23, DECK_Y + 4, 75, 31, DECK_Y + 5, 82, bronzeTrim);
-  g.box(32, WH_PLATE - 8, 89, 34, WH_PLATE - 6, 91, 0xffc85c, 'emissive_glow');
-  g.box(33, WH_PLATE - 5, 90, 33, WH_PLATE - 1, 90, ironDark);
+  g.box(38, DECK_Y + 1, 134, 61, DECK_Y + 14, 142, oakBeam);
+  g.box(37, DECK_Y + 15, 133, 62, DECK_Y + 16, 144, oakLight);
+  g.box(37, DECK_Y + 1, 122, 50, DECK_Y + 11, 130, ironDark);
+  g.box(37, DECK_Y + 6, 120, 50, DECK_Y + 8, 131, bronzeTrim);
+  g.box(51, WH_PLATE - 13, 142, 55, WH_PLATE - 9, 146, 0xffc85c, 'emissive_glow');
+  g.box(53, WH_PLATE - 8, 144, 53, WH_PLATE - 1, 144, ironDark);
 
   // 6 Recessed Glazed Watchhouse Windows (+ 4 beacon lantern panes below = 10 `glassPanes`)
   const glassRecords = [];
-  addWatchhouseWindow(g, 'front', WH_Z1, 21, DECK_Y + 11, 6, 11, oakBeam, capstone, glassRecords);
-  addWatchhouseWindow(g, 'rear', WH_Z0, 22, DECK_Y + 11, 6, 11, oakBeam, capstone, glassRecords);
-  addWatchhouseWindow(g, 'rear', WH_Z0, 36, DECK_Y + 11, 6, 11, oakBeam, capstone, glassRecords);
-  addWatchhouseWindow(g, 'left', WH_X0, 77, DECK_Y + 11, 6, 11, oakBeam, capstone, glassRecords);
-  addWatchhouseWindow(g, 'left', WH_X0, 94, DECK_Y + 11, 6, 11, oakBeam, capstone, glassRecords);
-  addWatchhouseWindow(g, 'right', WH_X1, 76, DECK_Y + 11, 6, 11, oakBeam, capstone, glassRecords);
+  addWatchhouseWindow(g, 'front', WH_Z1, 34, DECK_Y + 18, 10, 17, oakBeam, capstone, glassRecords);
+  addWatchhouseWindow(g, 'rear', WH_Z0, 35, DECK_Y + 18, 10, 17, oakBeam, capstone, glassRecords);
+  addWatchhouseWindow(g, 'rear', WH_Z0, 58, DECK_Y + 18, 10, 17, oakBeam, capstone, glassRecords);
+  addWatchhouseWindow(g, 'left', WH_X0, 123, DECK_Y + 18, 10, 17, oakBeam, capstone, glassRecords);
+  addWatchhouseWindow(g, 'left', WH_X0, 150, DECK_Y + 18, 10, 17, oakBeam, capstone, glassRecords);
+  addWatchhouseWindow(g, 'right', WH_X1, 122, DECK_Y + 18, 10, 17, oakBeam, capstone, glassRecords);
 
-  // Solid Watertight Slate-Blue Pitched Gable Roof (ridge along Z, y = WH_PLATE..72, zero slits)
+  // Solid Watertight Slate-Blue Pitched Gable Roof (ridge along Z, y = WH_PLATE..115, zero slits)
   const whMidX = Math.floor((WH_X0 + WH_X1) * 0.5);
-  const roofRise = 18;
-  for (let dy = 0; dy <= roofRise; dy += 1) {
-    const span = Math.max(1, 18 - dy);
-    const col = (dy % 4 === 0) ? slateLight : slateRoof;
-    g.box(whMidX - span, WH_PLATE + dy, WH_Z0 - 3, whMidX + span, WH_PLATE + dy + 1, WH_Z1 + 3, col);
-    g.box(whMidX - span, WH_PLATE + dy, WH_Z0 - 3, whMidX - span + 1, WH_PLATE + dy + 1, WH_Z0 - 2, oakBeam);
-    g.box(whMidX + span - 1, WH_PLATE + dy, WH_Z0 - 3, whMidX + span, WH_PLATE + dy + 1, WH_Z0 - 2, oakBeam);
-    g.box(whMidX - span, WH_PLATE + dy, WH_Z1 + 2, whMidX - span + 1, WH_PLATE + dy + 1, WH_Z1 + 3, oakBeam);
-    g.box(whMidX + span - 1, WH_PLATE + dy, WH_Z1 + 2, whMidX + span, WH_PLATE + dy + 1, WH_Z1 + 3, oakBeam);
+  const roofRise = 29;
+  for (let dy = 0; dy <= roofRise; dy += 2) {
+    const span = Math.max(2, 29 - dy);
+    const col = (dy % 6 === 0) ? slateLight : (dy % 4 === 0 ? slateDeep : slateRoof);
+    g.box(whMidX - span, WH_PLATE + dy, WH_Z0 - 5, whMidX + span, WH_PLATE + dy + 2, WH_Z1 + 5, col);
+    // Carved timber bargeboards on north and south gables
+    g.box(whMidX - span, WH_PLATE + dy, WH_Z0 - 5, whMidX - span + 2, WH_PLATE + dy + 2, WH_Z0 - 3, oakBeam);
+    g.box(whMidX + span - 2, WH_PLATE + dy, WH_Z0 - 5, whMidX + span, WH_PLATE + dy + 2, WH_Z0 - 3, oakBeam);
+    g.box(whMidX - span, WH_PLATE + dy, WH_Z1 + 3, whMidX - span + 2, WH_PLATE + dy + 2, WH_Z1 + 5, oakBeam);
+    g.box(whMidX + span - 2, WH_PLATE + dy, WH_Z1 + 3, whMidX + span, WH_PLATE + dy + 2, WH_Z1 + 5, oakBeam);
   }
-  g.box(whMidX - 1, WH_PLATE + roofRise + 1, WH_Z0 - 4, whMidX + 1, WH_PLATE + roofRise + 2, WH_Z1 + 4, copperRoof);
-  g.box(WH_X0 - 3, 0, 86, WH_X0 + 1, 76, 92, graniteMid);
-  g.box(WH_X0 - 4, 76, 85, WH_X0 + 2, 78, 93, capstone);
+  // Patinated copper ridge cresting
+  g.box(whMidX - 2, WH_PLATE + roofRise + 1, WH_Z0 - 6, whMidX + 2, WH_PLATE + roofRise + 2, WH_Z1 + 6, copperRoof);
+  g.box(whMidX - 1, WH_PLATE + roofRise + 3, WH_Z0 - 6, whMidX + 1, WH_PLATE + roofRise + 3, WH_Z1 + 6, copperPatina);
+  // Corbeled Masonry Stove Chimney with soot-charred crown (top y = 125 -> 7.875m)
+  g.box(WH_X0 - 5, 0, 138, WH_X0 + 2, 112, 147, graniteMid);
+  g.box(WH_X0 - 5, 113, 138, WH_X0 + 2, 121, 147, graniteSoot);
+  g.box(WH_X0 - 6, 122, 136, WH_X0 + 3, 125, 149, capstone);
 
-  // 5. Seaward T-Head Berthing Quay (x = 10..118, z = 14..48, y = 22)
-  for (const cx of [18, 40, 64, 88, 110]) {
-    g.box(cx - 6, 0, 18, cx + 6, 6, 44, tideMoss);
-    g.box(cx - 6, 6, 18, cx + 6, DECK_Y - 3, 44, graniteDeep);
-    for (const dx of [-6, 6]) {
-      for (const dz of [18, 44]) {
-        addPilingWithBands(g, cx + dx, dz, 0, DECK_Y - 1, tarredOak, ironDark, null);
+  // 5. Seaward T-Head Berthing Quay (x = 16..189, z = 22..77, y = 35)
+  for (const cx of [29, 64, 102, 141, 176]) {
+    g.box(cx - 10, 0, 29, cx + 10, 9, 70, tideMoss);
+    g.box(cx - 10, 10, 29, cx + 10, 14, 70, barnacleStone);
+    g.box(cx - 10, 15, 29, cx + 10, DECK_Y - 5, 70, graniteDeep);
+    for (const dx of [-10, 10]) {
+      for (const dz of [29, 70]) {
+        addPilingWithBands(g, cx + dx, dz, 0, DECK_Y - 2, tarredOak, ironDark, null);
       }
     }
   }
-  for (const qz of [16, 26, 36, 46]) {
-    g.box(QUAY_X0, DECK_Y - 3, qz - 1, QUAY_X1, DECK_Y - 1, qz + 1, oakBeam);
+  for (const qz of [26, 42, 58, 74]) {
+    g.box(QUAY_X0, DECK_Y - 5, qz - 2, QUAY_X1, DECK_Y - 2, qz + 2, oakBeam);
   }
-  for (let px = QUAY_X0; px <= QUAY_X1; px += 2) {
-    const col = (px % 4 === 0) ? oakPlank : oakLight;
-    g.box(px, DECK_Y, QUAY_Z0, px + 1, DECK_Y, QUAY_Z1, col);
+  for (let px = QUAY_X0; px <= QUAY_X1; px += 4) {
+    const mod4 = Math.floor((px - QUAY_X0) / 4) % 4;
+    const col = mod4 === 0 ? oakPlank : mod4 === 1 ? oakLight : mod4 === 2 ? oakSalt : oakDrift;
+    g.box(px, DECK_Y - 1, QUAY_Z0, Math.min(QUAY_X1, px + 3), DECK_Y, QUAY_Z1, col);
   }
-  g.box(QUAY_X0 - 1, DECK_Y - 1, QUAY_Z0 - 1, QUAY_X1 + 1, DECK_Y + 1, QUAY_Z0, tarredOak);
-  g.box(QUAY_X0 - 1, DECK_Y - 1, QUAY_Z0, QUAY_X0, DECK_Y + 1, QUAY_Z1, tarredOak);
-  g.box(QUAY_X1, DECK_Y - 1, QUAY_Z0, QUAY_X1 + 1, DECK_Y + 1, QUAY_Z1, tarredOak);
+  // Heavy tarred-oak quay bull-rails
+  g.box(QUAY_X0 - 2, DECK_Y - 2, QUAY_Z0 - 2, QUAY_X1 + 2, DECK_Y + 2, QUAY_Z0, tarredOak);
+  g.box(QUAY_X0 - 2, DECK_Y - 2, QUAY_Z0, QUAY_X0, DECK_Y + 2, QUAY_Z1, tarredOak);
+  g.box(QUAY_X1, DECK_Y - 2, QUAY_Z0, QUAY_X1 + 2, DECK_Y + 2, QUAY_Z1, tarredOak);
 
-  for (const fx of [12, 30, 50, 78, 98, 116]) {
-    addPilingWithBands(g, fx, QUAY_Z0 - 2, 0, DECK_Y + 12, tarredOak, ironDark, ironSteel);
+  // Iron-hooped seaward fender pilings
+  for (const fx of [19, 48, 80, 125, 157, 186]) {
+    addPilingWithBands(g, fx, QUAY_Z0 - 3, 0, DECK_Y + 19, tarredOak, rustIron, brassBright);
   }
-  for (const fz of [26, 42]) {
-    addPilingWithBands(g, QUAY_X0 - 2, fz, 0, DECK_Y + 10, tarredOak, ironDark, ironSteel);
-    addPilingWithBands(g, QUAY_X1 + 2, fz, 0, DECK_Y + 10, tarredOak, ironDark, ironSteel);
+  for (const fz of [42, 67]) {
+    addPilingWithBands(g, QUAY_X0 - 3, fz, 0, DECK_Y + 16, tarredOak, ironDark, ironSteel);
+    addPilingWithBands(g, QUAY_X1 + 3, fz, 0, DECK_Y + 16, tarredOak, ironDark, ironSteel);
   }
 
-  for (const [bx, bz] of [[26, 18], [46, 18], [82, 18], [102, 18], [16, 36], [112, 36]]) {
+  // Cast-iron mooring bollards wrapped with hemp hawsers
+  for (const [bx, bz] of [[42, 29], [74, 29], [131, 29], [163, 29], [26, 58], [179, 58]]) {
     addMooringBollard(g, bx, DECK_Y + 1, bz, ironDark, ironSteel, hempRope);
   }
 
-  addCargoCrate(g, 28, DECK_Y + 1, 34, 9, 8, 9, oakLight, ironDark);
-  addCargoCrate(g, 38, DECK_Y + 1, 36, 7, 6, 7, oakPlank, bronzeTrim);
-  addCargoCrate(g, 30, DECK_Y + 9, 35, 6, 6, 6, oakPlank, ironDark);
-  addCargoCrate(g, 84, DECK_Y + 1, 34, 9, 8, 8, oakLight, ironDark);
-  addCargoCrate(g, 94, DECK_Y + 1, 35, 7, 7, 7, oakPlank, bronzeTrim);
-  g.box(74, DECK_Y + 1, 36, 79, DECK_Y + 5, 41, hempRope);
-  g.box(75, DECK_Y + 6, 37, 78, DECK_Y + 6, 40, oakBeam);
+  // Cargo crates & coiled hawser reels on quay deck
+  addCargoCrate(g, 45, DECK_Y + 1, 54, 14, 13, 14, oakLight, rustIron);
+  addCargoCrate(g, 61, DECK_Y + 1, 58, 11, 10, 11, cargoCrimson, bronzeTrim);
+  addCargoCrate(g, 48, DECK_Y + 14, 56, 10, 10, 10, oakSalt, ironDark);
+  addCargoCrate(g, 134, DECK_Y + 1, 54, 14, 13, 13, oakDrift, rustIron);
+  addCargoCrate(g, 150, DECK_Y + 1, 56, 11, 11, 11, cargoNavy, brassBright);
+  g.box(118, DECK_Y + 1, 58, 126, DECK_Y + 8, 66, hempRope);
+  g.box(120, DECK_Y + 9, 60, 124, DECK_Y + 10, 64, oakBeam);
 
-  // 6. Twin Glazed Harbor Signal-Beacon Masts (NW & NE corners of T-Head, y = 22..76)
+  // 6. Twin Glazed Harbor Signal-Beacon Masts (NW & NE corners of T-Head, y = 35..121)
   for (const bx of [NW_BEACON_X, NE_BEACON_X]) {
-    g.box(bx - 4, DECK_Y + 1, BEACON_Z - 4, bx + 4, DECK_Y + 8, BEACON_Z + 4, graniteMid);
-    g.box(bx - 5, DECK_Y + 8, BEACON_Z - 5, bx + 5, DECK_Y + 9, BEACON_Z + 5, capstone);
-    g.box(bx - 2, DECK_Y + 10, BEACON_Z - 2, bx + 2, 58, BEACON_Z + 2, oakBeam);
-    for (const hy of [38, 46, 54]) {
-      g.box(bx - 3, hy, BEACON_Z - 3, bx + 3, hy + 1, BEACON_Z + 3, ironDark);
+    g.box(bx - 6, DECK_Y + 1, BEACON_Z - 6, bx + 6, DECK_Y + 13, BEACON_Z + 6, graniteMid);
+    g.box(bx - 8, DECK_Y + 13, BEACON_Z - 8, bx + 8, DECK_Y + 15, BEACON_Z + 8, capstone);
+    g.box(bx - 3, DECK_Y + 16, BEACON_Z - 3, bx + 3, 93, BEACON_Z + 3, oakBeam);
+    for (const hy of [61, 74, 86]) {
+      g.box(bx - 5, hy, BEACON_Z - 5, bx + 5, hy + 2, BEACON_Z + 5, ironDark);
     }
-    g.box(bx - 5, 58, BEACON_Z - 5, bx + 5, 60, BEACON_Z + 5, ironDark);
-    g.box(bx - 4, 60, BEACON_Z - 4, bx + 4, 61, BEACON_Z + 4, bronzeTrim);
-    for (const dx of [-4, 4]) {
-      for (const dz of [-4, 4]) {
-        g.box(bx + dx, 61, BEACON_Z + dz, bx + dx, 70, BEACON_Z + dz, bronzeTrim);
+    g.box(bx - 8, 93, BEACON_Z - 8, bx + 8, 96, BEACON_Z + 8, ironDark);
+    g.box(bx - 6, 96, BEACON_Z - 6, bx + 6, 98, BEACON_Z + 6, bronzeTrim);
+    for (const dx of [-6, 6]) {
+      for (const dz of [-6, 6]) {
+        g.box(bx + dx, 98, BEACON_Z + dz, bx + dx + (dx < 0 ? 1 : -1), 112, BEACON_Z + dz + (dz < 0 ? 1 : -1), bronzeTrim);
       }
     }
-    g.box(bx - 2, 62, BEACON_Z - 2, bx + 2, 68, BEACON_Z + 2, 0xffc85c, 'emissive_glow');
-    glassRecords.push({ axis: 'z', x: bx + 0.5, y: 65.5, z: BEACON_Z + 4.5, w: 0.7, h: 0.8 });
-    glassRecords.push({ axis: 'z', x: bx + 0.5, y: 65.5, z: BEACON_Z - 3.5, w: 0.7, h: 0.8 });
-    g.box(bx - 5, 70, BEACON_Z - 5, bx + 5, 71, BEACON_Z + 5, copperRoof);
-    g.box(bx - 3, 72, BEACON_Z - 3, bx + 3, 73, BEACON_Z + 3, copperRoof);
-    g.box(bx - 1, 74, BEACON_Z - 1, bx + 1, 75, BEACON_Z + 1, bronzeTrim);
+    g.box(bx - 3, 99, BEACON_Z - 3, bx + 3, 109, BEACON_Z + 3, 0xffc85c, 'emissive_glow');
+    glassRecords.push({ axis: 'z', x: bx + 0.5, y: 105.0, z: BEACON_Z + 7.2, w: 0.7, h: 0.8 });
+    glassRecords.push({ axis: 'z', x: bx + 0.5, y: 105.0, z: BEACON_Z - 5.6, w: 0.7, h: 0.8 });
+    g.box(bx - 8, 112, BEACON_Z - 8, bx + 8, 114, BEACON_Z + 8, copperRoof);
+    g.box(bx - 5, 115, BEACON_Z - 5, bx + 5, 117, BEACON_Z + 5, copperPatina);
+    g.box(bx - 2, 118, BEACON_Z - 2, bx + 2, 120, BEACON_Z + 2, brassBright);
   }
 
-  // 7. Towering Heavy-Timber Cargo Derrick Crane Pedestal & Winch Frame (Center T-Head, x = 64, z = 31)
-  g.box(CRANE_X - 8, DECK_Y + 1, CRANE_Z - 8, CRANE_X + 8, DECK_Y + 6, CRANE_Z + 8, graniteMid);
-  g.box(CRANE_X - 7, DECK_Y + 7, CRANE_Z - 7, CRANE_X + 7, DECK_Y + 9, CRANE_Z + 7, ironDark);
-  g.box(CRANE_X - 6, DECK_Y + 10, CRANE_Z - 6, CRANE_X + 6, DECK_Y + 11, CRANE_Z + 6, bronzeTrim);
-  g.box(CRANE_X - 3, 33, CRANE_Z - 3, CRANE_X + 3, 64, CRANE_Z + 3, tarredOak);
-  for (let t = 0; t <= 16; t += 1) {
-    const sy = 34 + t;
-    const off = Math.max(3, 8 - Math.round((t / 16) * 5));
-    g.box(CRANE_X - off, sy, CRANE_Z - 1, CRANE_X - off + 1, sy + 1, CRANE_Z + 1, oakBeam);
-    g.box(CRANE_X + off - 1, sy, CRANE_Z - 1, CRANE_X + off, sy + 1, CRANE_Z + 1, oakBeam);
-    g.box(CRANE_X - 1, sy, CRANE_Z - off, CRANE_X + 1, sy + 1, CRANE_Z - off + 1, oakBeam);
-    g.box(CRANE_X - 1, sy, CRANE_Z + off - 1, CRANE_X + 1, sy + 1, CRANE_Z + off, oakBeam);
+  // 7. Towering Heavy-Timber Cargo Derrick Crane Pedestal & Winch Frame (Center T-Head, x = 102, z = 50)
+  g.box(CRANE_X - 13, DECK_Y + 1, CRANE_Z - 13, CRANE_X + 13, DECK_Y + 10, CRANE_Z + 13, graniteMid);
+  g.box(CRANE_X - 11, DECK_Y + 11, CRANE_Z - 11, CRANE_X + 11, DECK_Y + 14, CRANE_Z + 11, ironDark);
+  g.box(CRANE_X - 10, DECK_Y + 15, CRANE_Z - 10, CRANE_X + 10, DECK_Y + 17, CRANE_Z + 10, bronzeTrim);
+  g.box(CRANE_X - 5, 53, CRANE_Z - 5, CRANE_X + 5, 102, CRANE_Z + 5, tarredOak);
+  for (let t = 0; t <= 12; t += 1) {
+    const sy = 54 + Math.round((t / 12) * 26);
+    const off = Math.max(5, 13 - Math.round((t / 12) * 8));
+    g.box(CRANE_X - off, sy, CRANE_Z - 2, CRANE_X - off + 2, sy + 2, CRANE_Z + 2, oakBeam);
+    g.box(CRANE_X + off - 2, sy, CRANE_Z - 2, CRANE_X + off, sy + 2, CRANE_Z + 2, oakBeam);
+    g.box(CRANE_X - 2, sy, CRANE_Z - off, CRANE_X + 2, sy + 2, CRANE_Z - off + 2, oakBeam);
+    g.box(CRANE_X - 2, sy, CRANE_Z + off - 2, CRANE_X + 2, sy + 2, CRANE_Z + off, oakBeam);
   }
-  g.box(CRANE_X - 5, 34, CRANE_Z + 5, CRANE_X + 5, 42, CRANE_Z + 9, ironDark);
-  g.box(CRANE_X - 4, 36, CRANE_Z + 6, CRANE_X + 4, 40, CRANE_Z + 8, hempRope);
-  g.box(CRANE_X - 6, 35, CRANE_Z + 6, CRANE_X - 5, 41, CRANE_Z + 8, bronzeTrim);
-  g.box(CRANE_X + 5, 35, CRANE_Z + 6, CRANE_X + 6, 41, CRANE_Z + 8, bronzeTrim);
-  g.box(CRANE_X - 4, 62, CRANE_Z - 4, CRANE_X + 4, 64, CRANE_Z + 4, ironSteel);
+  g.box(CRANE_X - 8, 54, CRANE_Z + 8, CRANE_X + 8, 67, CRANE_Z + 14, ironDark);
+  g.box(CRANE_X - 6, 58, CRANE_Z + 10, CRANE_X + 6, 64, CRANE_Z + 13, hempRope);
+  g.box(CRANE_X - 10, 56, CRANE_Z + 10, CRANE_X - 8, 66, CRANE_Z + 13, bronzeTrim);
+  g.box(CRANE_X + 8, 56, CRANE_Z + 10, CRANE_X + 10, 66, CRANE_Z + 13, bronzeTrim);
+  g.box(CRANE_X - 6, 99, CRANE_Z - 6, CRANE_X + 6, 102, CRANE_Z + 6, ironSteel);
 
   // 8. 8 Maritime Sailcloth Awnings & Harbor Signal Pennants (`clothParts`, pin: 'top')
   const clothAnchors = [
-    { axis: 'x', x: WH_X1 + 6, y: DECK_Y + 26, z: 82, w: 1.15, h: 1.10, tint: 0xd8cdb4, phase: 0.2 },
-    { axis: 'x', x: WH_X1 + 6, y: DECK_Y + 26, z: 98, w: 1.15, h: 1.10, tint: 0x9c3b32, phase: 0.8 },
-    { axis: 'z', x: NW_BEACON_X + 5, y: 54, z: BEACON_Z, w: 0.65, h: 1.50, tint: 0x26486e, phase: 1.4 },
-    { axis: 'z', x: NE_BEACON_X - 5, y: 54, z: BEACON_Z, w: 0.65, h: 1.50, tint: 0x26486e, phase: 2.0 },
-    { axis: 'z', x: MID_X - 18, y: DECK_Y + 34, z: GATE_Z + 4, w: 0.65, h: 1.60, tint: 0x9c3b32, phase: 2.6 },
-    { axis: 'z', x: MID_X + 18, y: DECK_Y + 34, z: GATE_Z + 4, w: 0.65, h: 1.60, tint: 0xc49538, phase: 3.2 },
-    { axis: 'x', x: QUAY_X0 - 2, y: DECK_Y + 10, z: 26, w: 0.55, h: 1.10, tint: 0xc49538, phase: 1.1 },
-    { axis: 'x', x: QUAY_X1 + 2, y: DECK_Y + 10, z: 26, w: 0.55, h: 1.10, tint: 0x9c3b32, phase: 2.4 },
+    { axis: 'x', x: WH_X1 + 10, y: DECK_Y + 42, z: 131, w: 1.15, h: 1.10, tint: 0xd8cdb4, phase: 0.2 },
+    { axis: 'x', x: WH_X1 + 10, y: DECK_Y + 42, z: 157, w: 1.15, h: 1.10, tint: 0x9c3b32, phase: 0.8 },
+    { axis: 'z', x: NW_BEACON_X + 8, y: 86, z: BEACON_Z, w: 0.65, h: 1.50, tint: 0x26486e, phase: 1.4 },
+    { axis: 'z', x: NE_BEACON_X - 8, y: 86, z: BEACON_Z, w: 0.65, h: 1.50, tint: 0x26486e, phase: 2.0 },
+    { axis: 'z', x: MID_X - 29, y: DECK_Y + 54, z: GATE_Z + 6, w: 0.65, h: 1.60, tint: 0x9c3b32, phase: 2.6 },
+    { axis: 'z', x: MID_X + 29, y: DECK_Y + 54, z: GATE_Z + 6, w: 0.65, h: 1.60, tint: 0xc49538, phase: 3.2 },
+    { axis: 'x', x: QUAY_X0 - 3, y: DECK_Y + 16, z: 42, w: 0.55, h: 1.10, tint: 0xc49538, phase: 1.1 },
+    { axis: 'x', x: QUAY_X1 + 3, y: DECK_Y + 16, z: 42, w: 0.55, h: 1.10, tint: 0x9c3b32, phase: 2.4 },
   ];
-  g.box(WH_X1, DECK_Y + 26, 75, WH_X1 + 7, DECK_Y + 27, 105, oakBeam);
-  g.box(NW_BEACON_X + 2, 54, BEACON_Z - 1, NW_BEACON_X + 9, 55, BEACON_Z + 1, ironDark);
-  g.box(NE_BEACON_X - 9, 54, BEACON_Z - 1, NE_BEACON_X - 2, 55, BEACON_Z + 1, ironDark);
-  for (const bx of [MID_X - 18, MID_X + 18]) {
-    g.box(bx - 3, DECK_Y + 34, GATE_Z + 2, bx + 3, DECK_Y + 35, GATE_Z + 5, bronzeTrim);
+  g.box(WH_X1, DECK_Y + 42, 120, WH_X1 + 11, DECK_Y + 43, 168, oakBeam);
+  g.box(NW_BEACON_X + 3, 86, BEACON_Z - 2, NW_BEACON_X + 14, 88, BEACON_Z + 2, ironDark);
+  g.box(NE_BEACON_X - 14, 86, BEACON_Z - 2, NE_BEACON_X - 3, 88, BEACON_Z + 2, ironDark);
+  for (const bx of [MID_X - 29, MID_X + 29]) {
+    g.box(bx - 5, DECK_Y + 54, GATE_Z + 3, bx + 5, DECK_Y + 56, GATE_Z + 8, bronzeTrim);
   }
-  g.box(QUAY_X0 - 3, DECK_Y + 10, 23, QUAY_X0 - 1, DECK_Y + 11, 29, ironDark);
-  g.box(QUAY_X1 + 1, DECK_Y + 10, 23, QUAY_X1 + 3, DECK_Y + 11, 29, ironDark);
+  g.box(QUAY_X0 - 5, DECK_Y + 16, 37, QUAY_X0 - 2, DECK_Y + 18, 46, ironDark);
+  g.box(QUAY_X1 + 2, DECK_Y + 16, 37, QUAY_X1 + 5, DECK_Y + 18, 46, ironDark);
 
   // Exact tight occupied bounds alignment matching meshWithBakedAO()
   const occ = measureOccupied(g);
@@ -695,17 +760,17 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'west_crib_sluice_pour',
         kind: 'pour',
-        source: Object.freeze([toX(29), toY(18), toZ(WH_Z0 - 3)]),
+        source: Object.freeze([toX(46), toY(29), toZ(WH_Z0 - 5)]),
         receiver: 'west_berthing_basin',
-        landingXZ: Object.freeze([toX(29), toZ(WPOOL_Z1 - 3)]),
+        landingXZ: Object.freeze([toX(46), toZ(WPOOL_Z1 - 5)]),
         widthM: 0.24,
       }),
       Object.freeze({
         id: 'east_seawall_sluice_pour',
         kind: 'pour',
-        source: Object.freeze([toX(99), toY(18), toZ(SHORE_Z0 - 2)]),
+        source: Object.freeze([toX(158), toY(29), toZ(SHORE_Z0 - 3)]),
         receiver: 'east_berthing_basin',
-        landingXZ: Object.freeze([toX(99), toZ(EPOOL_Z1 - 3)]),
+        landingXZ: Object.freeze([toX(158), toZ(EPOOL_Z1 - 5)]),
         widthM: 0.24,
       }),
     ]),
@@ -714,46 +779,46 @@ export function build(id = entryId, ctx = {}) {
   // 9. Build 3 Real Separable Kinetic Sub-Meshes (local coords relative to pivot, localMinY === 0!)
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
-  // Sub-mesh A: Slewing Heavy-Timber Triangular-Truss Cargo Derrick Jib Boom (10x28x44)
-  const jibGrid = new VoxelCraftGrid(10, 28, 44, { voxelSizeMeters: VS });
-  jibGrid.box(3, 0, 26, 6, 8, 30, ironDark);
-  jibGrid.box(2, 3, 31, 7, 9, 41, graniteMid);
-  jibGrid.box(2, 5, 31, 7, 6, 41, ironSteel);
-  for (let t = 0; t <= 26; t += 1) {
-    const bz = 26 - t;
-    const by = 4 + Math.round((t / 26) * 20);
-    jibGrid.box(3, by, bz, 6, by + 2, bz + 1, oakBeam);
-    if (t % 5 === 0) {
-      jibGrid.box(3, by, bz, 6, by + 2, bz, ironDark);
+  // Sub-mesh A: Slewing Heavy-Timber Triangular-Truss Cargo Derrick Jib Boom (16x45x70)
+  const jibGrid = new VoxelCraftGrid(16, 45, 70, { voxelSizeMeters: VS });
+  jibGrid.box(5, 0, 42, 10, 13, 48, ironDark);
+  jibGrid.box(3, 5, 50, 11, 14, 66, graniteMid);
+  jibGrid.box(3, 8, 50, 11, 10, 66, ironSteel);
+  for (let t = 0; t <= 20; t += 1) {
+    const bz = 42 - t * 2;
+    const by = 6 + Math.round((t / 20) * 32);
+    jibGrid.box(5, by, bz, 10, by + 3, bz + 2, oakBeam);
+    if (t % 4 === 0) {
+      jibGrid.box(5, by, bz, 10, by + 3, bz, ironDark);
     }
   }
-  jibGrid.box(4, 9, 27, 5, 25, 29, tarredOak);
-  jibGrid.box(4, 24, 2, 5, 25, 28, ironSteel);
-  jibGrid.box(3, 21, 1, 6, 24, 4, bronzeTrim);
-  jibGrid.box(4, 8, 2, 5, 20, 3, hempRope);
-  jibGrid.box(3, 4, 1, 6, 7, 4, ironDark);
-  jibGrid.box(4, 2, 2, 5, 3, 4, ironSteel);
-  const jibPivot = Object.freeze([toX(CRANE_X), toY(64), toZ(CRANE_Z)]);
+  jibGrid.box(6, 14, 43, 8, 40, 46, tarredOak);
+  jibGrid.box(6, 38, 3, 8, 40, 45, ironSteel);
+  jibGrid.box(5, 34, 2, 10, 38, 6, bronzeTrim);
+  jibGrid.box(6, 13, 3, 8, 32, 5, hempRope);
+  jibGrid.box(5, 6, 2, 10, 11, 6, ironDark);
+  jibGrid.box(6, 3, 3, 8, 5, 6, ironSteel);
+  const jibPivot = Object.freeze([toX(CRANE_X), toY(102), toZ(CRANE_Z)]);
 
-  // Sub-mesh B: Wind-Reactive Harbor Signal Vane atop NE Beacon Lantern (12x10x4)
-  const vaneGrid = new VoxelCraftGrid(12, 10, 4, { voxelSizeMeters: VS });
-  vaneGrid.box(5, 0, 1, 6, 9, 2, ironDark);
-  vaneGrid.box(0, 6, 1, 11, 7, 2, bronzeTrim);
-  vaneGrid.box(0, 5, 1, 3, 8, 2, ironSteel);
-  vaneGrid.box(9, 6, 1, 11, 8, 2, bronzeTrim);
-  const vanePivot = Object.freeze([toX(NE_BEACON_X), toY(76), toZ(BEACON_Z)]);
+  // Sub-mesh B: Wind-Reactive Harbor Signal Vane atop NE Beacon Lantern (20x16x6)
+  const vaneGrid = new VoxelCraftGrid(20, 16, 6, { voxelSizeMeters: VS });
+  vaneGrid.box(8, 0, 2, 10, 14, 3, ironDark);
+  vaneGrid.box(0, 10, 2, 18, 11, 3, bronzeTrim);
+  vaneGrid.box(0, 8, 2, 5, 13, 3, ironSteel);
+  vaneGrid.box(14, 10, 2, 18, 13, 3, bronzeTrim);
+  const vanePivot = Object.freeze([toX(NE_BEACON_X), toY(121), toZ(BEACON_Z)]);
 
-  // Sub-mesh C: Operable Iron-and-Oak Jetty Customs Gate Leaf (14x22x2)
-  const gateGrid = new VoxelCraftGrid(14, 22, 2, { voxelSizeMeters: VS });
-  gateGrid.box(0, 0, 0, 1, 21, 1, ironDark);
-  gateGrid.box(12, 0, 0, 13, 21, 1, ironDark);
-  gateGrid.box(0, 0, 0, 13, 2, 1, oakBeam);
-  gateGrid.box(0, 19, 0, 13, 21, 1, oakBeam);
-  gateGrid.box(0, 9, 0, 13, 11, 1, bronzeTrim);
-  for (const gx of [4, 8]) {
-    gateGrid.box(gx, 3, 0, gx + 1, 18, 1, ironSteel);
+  // Sub-mesh C: Operable Iron-and-Oak Jetty Customs Gate Leaf (22x35x3)
+  const gateGrid = new VoxelCraftGrid(22, 35, 3, { voxelSizeMeters: VS });
+  gateGrid.box(0, 0, 0, 2, 34, 2, ironDark);
+  gateGrid.box(19, 0, 0, 21, 34, 2, ironDark);
+  gateGrid.box(0, 0, 0, 21, 3, 2, oakBeam);
+  gateGrid.box(0, 31, 0, 21, 34, 2, oakBeam);
+  gateGrid.box(0, 14, 0, 21, 18, 2, bronzeTrim);
+  for (const gx of [6, 13]) {
+    gateGrid.box(gx, 4, 0, gx + 2, 30, 2, ironSteel);
   }
-  const gatePivot = Object.freeze([toX(MID_X - 14), toY(DECK_Y + 1), toZ(GATE_Z + 1)]);
+  const gatePivot = Object.freeze([toX(MID_X - 22), toY(DECK_Y + 1), toZ(GATE_Z + 2)]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: jibPivot }),

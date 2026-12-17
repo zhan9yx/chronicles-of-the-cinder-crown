@@ -1,58 +1,59 @@
 /**
- * Phase 3 (S2_PHASE3) Wave P3B35 Seat 2 - Striped-Awning Spice and Dried-Fruit Arcade
+ * Phase 3 (S2_PHASE3) Wave P3B35 Seat 2 / U1F16 Seat 5 Mastercraft Upgrade
+ * Striped-Awning Spice and Dried-Fruit Arcade
  * (c8_str_spice_driedfruit_arcade / 香料干果拱廊市集)
  *
- * Independent standalone Voxel V3 architecture module:
- *  - Grounded Sandstone Plinth & Three-Bay Vaulted Arcade (0.16m): Grounded
+ * Independent standalone Voxel V3 architecture module (0.0625m high-resolution):
+ *  - Grounded Sandstone Plinth & Three-Bay Vaulted Arcade (0.1875m): Grounded
  *    cobbled street apron (minY = 0, groundOffsetY = 0), three clearBox-excavated
- *    front sandstone arches and twin side end-arches forming a fully walkable
- *    bazaar colonnade (zero glass in passages), lined with heaped spice hoppers
- *    (saffron turmeric, crimson paprika, pistachio, raisin), celadon amphorae,
- *    burlap sacks, hanging chili-and-garlic garlands, and striped silk awnings
- *    (clothParts).
+ *    front sandstone arches framed with steppedPier pilasters and archRing voussoirs,
+ *    plus twin side end-arches forming a fully walkable bazaar colonnade (zero glass
+ *    in passages), lined with heaped spice hoppers (saffron turmeric, crimson paprika,
+ *    pistachio, raisin), celadon and terracotta amphorae, burlap sacks, hanging
+ *    chili-and-garlic garlands, and striped silk awnings (clothParts).
  *  - Swinging Filigreed Brass Bazaar Lantern & Rear Spice Shop: Three hanging
  *    warm brass arcade lanterns (central lantern named child mesh
  *    spice_arcade_brass_lantern driven by kineticParts hinge), clearBox-excavated
  *    shopfront portal and North courtyard door, brass balance weighing counter,
  *    and 16-slot spice storeroom sacks.
- *  - Continuous 1:2 Switchback Cedar Staircase (0.16m -> 3.36m): Wide 0.96m
+ *  - Continuous 1:2 Switchback Cedar Staircase (0.1875m -> 3.375m): Wide ~1.0m
  *    East-West switchback cedar staircase climbing smoothly from the 1F spice
- *    storeroom (0.16m) via a mid-landing (1.76m) to the 2F spice-merchant drying
- *    loft (3.36m, >= 2.0m headroom throughout).
- *  - Cantilevered 2F Drying Loft & Terracotta Gable Roof (3.36m): Slatted herb
+ *    storeroom via a mid-landing to the 2F spice-merchant drying loft (>= 2.0m headroom).
+ *  - Cantilevered 2F Drying Loft & Terracotta Gable Roof (3.375m): Slatted herb
  *    and dried-fruit drying racks, merchant ledger desk, clearBox-excavated 2F
  *    South balcony doorway opening onto the sunlit fruit-drying terrace, warm
- *    recessed bazaar windows (glassPanes) with azure shutters, and terracotta
- *    gable roof with gilded bronze ridge cresting.
+ *    recessed bazaar windows (glassPanes) with louvered azure shutters, half-timbered
+ *    relief framing, and ribbed terracotta gable roof with gilded bronze ridge cresting.
  */
 
 import { VoxelCraftGrid, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_str_spice_driedfruit_arcade';
 
-const VS = 0.08;
-const W = 152;
-const H = 140;
-const D = 128;
+const VS = 0.0625; // 1 / 16 m (upgraded from 0.08m, S = 1.28)
+const W = 196;     // 12.25m canvas (occupied ~9.8m)
+const H = 180;     // 11.25m canvas (occupied ~9.4m)
+const D = 164;     // 10.25m canvas (occupied ~7.7m)
 
-const HALF_X = W * 0.5;
-const HALF_Z = D * 0.5;
+const HALF_X = W * 0.5; // 98
+const HALF_Z = D * 0.5; // 82
 
-const PLAN_A = 20;
-const PLAN_B = 132;
-const PLAN_C = 22;
-const ARCADE_BACK_Z = 72;
-const PLAN_D = 102;
-const MID_X = 76;
-const WALL_T = 4;
+const PLAN_A = 26;
+const PLAN_B = 170;
+const PLAN_C = 28;
+const ARCADE_BACK_Z = 92;
+const PLAN_D = 130;
+const MID_X = 98;
+const WALL_T = 5;
 
 const GRADE = 0;
-const FLOOR1_TOP = 2;       // 0.16m sandstone arcade & storeroom floor
-const FLOOR2_SLAB_Y0 = 40;
-const FLOOR2_SLAB_Y1 = 41;
-const FLOOR2_TOP = 42;      // 3.36m 2F spice-merchant drying loft
-const PLATE = 80;           // 6.40m terracotta roof eave plate
+const FLOOR1_TOP = 3;       // 0.1875m sandstone arcade & storeroom floor
+const FLOOR2_SLAB_Y0 = 51;
+const FLOOR2_SLAB_Y1 = 53;
+const FLOOR2_TOP = 54;      // 3.375m 2F spice-merchant drying loft
+const PLATE = 102;          // 6.375m terracotta roof eave plate
 
 const MAT_METAL = 'forged_metal';
 const MAT_LAMP = 'emissive_lamp';
@@ -90,8 +91,8 @@ export const spec = Object.freeze({
   plate: PLATE,
   span: Object.freeze([W, H, D]),
   minY: 0,
-  doorW: +(21 * VS).toFixed(4),
-  doorH: +(30 * VS).toFixed(4),
+  doorW: +(27 * VS).toFixed(4),
+  doorH: +(38 * VS).toFixed(4),
 });
 
 export const interiorMeta = Object.freeze({
@@ -107,8 +108,8 @@ export const interiorMeta = Object.freeze({
       x: toX(MID_X),
       y: F1_M,
       z: toZ(PLAN_D),
-      clearWidthM: +(25 * VS).toFixed(4),
-      clearHeightM: +(30 * VS).toFixed(4),
+      clearWidthM: +(32 * VS).toFixed(4),
+      clearHeightM: +(38 * VS).toFixed(4),
     }),
     Object.freeze({
       id: 'arcade_shopfront_door',
@@ -116,17 +117,17 @@ export const interiorMeta = Object.freeze({
       x: toX(MID_X),
       y: F1_M,
       z: toZ(ARCADE_BACK_Z),
-      clearWidthM: +(21 * VS).toFixed(4),
-      clearHeightM: +(30 * VS).toFixed(4),
+      clearWidthM: +(27 * VS).toFixed(4),
+      clearHeightM: +(38 * VS).toFixed(4),
     }),
     Object.freeze({
       id: 'north_spice_courtyard_door',
       side: 'rear',
-      x: toX(44),
+      x: toX(56),
       y: F1_M,
       z: toZ(PLAN_C),
-      clearWidthM: +(17 * VS).toFixed(4),
-      clearHeightM: +(28 * VS).toFixed(4),
+      clearWidthM: +(22 * VS).toFixed(4),
+      clearHeightM: +(36 * VS).toFixed(4),
     }),
     Object.freeze({
       id: 'upper_drying_terrace_door',
@@ -134,8 +135,8 @@ export const interiorMeta = Object.freeze({
       x: toX(MID_X),
       y: F2_M,
       z: toZ(PLAN_D),
-      clearWidthM: +(17 * VS).toFixed(4),
-      clearHeightM: +(28 * VS).toFixed(4),
+      clearWidthM: +(22 * VS).toFixed(4),
+      clearHeightM: +(36 * VS).toFixed(4),
     }),
   ]),
   stairs: Object.freeze([
@@ -143,9 +144,9 @@ export const interiorMeta = Object.freeze({
       id: 'storeroom_to_drying_loft_stair',
       fromFloor: 0,
       toFloor: 1,
-      start: Object.freeze({ x: toX(66), y: F1_M, z: toZ(44) }),
-      end: Object.freeze({ x: toX(66), y: F2_M, z: toZ(32) }),
-      widthM: +(12 * VS).toFixed(4),
+      start: Object.freeze({ x: toX(84), y: F1_M, z: toZ(56) }),
+      end: Object.freeze({ x: toX(84), y: F2_M, z: toZ(41) }),
+      widthM: +(16 * VS).toFixed(4),
     }),
   ]),
   rooms: Object.freeze([
@@ -193,16 +194,16 @@ export const interiorMeta = Object.freeze({
       ceilingY: PLATE_M,
       openAir: true,
       bounds: Object.freeze({
-        min: Object.freeze({ x: toX(54), y: F2_M, z: toZ(PLAN_D) }),
-        max: Object.freeze({ x: toX(98), y: PLATE_M, z: toZ(110) }),
+        min: Object.freeze({ x: toX(70), y: F2_M, z: toZ(PLAN_D) }),
+        max: Object.freeze({ x: toX(126), y: PLATE_M, z: toZ(141) }),
       }),
     }),
   ]),
   furnitureZones: Object.freeze([
-    Object.freeze({ id: 'arcade_spice_bins_west', role: 'stall', floor: 0, x: toX(44), y: F1_M, z: toZ(76) }),
-    Object.freeze({ id: 'arcade_spice_bins_east', role: 'stall', floor: 0, x: toX(108), y: F1_M, z: toZ(76) }),
-    Object.freeze({ id: 'rear_weighing_counter', role: 'counter', floor: 0, x: toX(44), y: F1_M, z: toZ(54) }),
-    Object.freeze({ id: 'upper_drying_racks', role: 'rack', floor: 1, x: toX(38), y: F2_M, z: toZ(76) }),
+    Object.freeze({ id: 'arcade_spice_bins_west', role: 'stall', floor: 0, x: toX(56), y: F1_M, z: toZ(97) }),
+    Object.freeze({ id: 'arcade_spice_bins_east', role: 'stall', floor: 0, x: toX(138), y: F1_M, z: toZ(97) }),
+    Object.freeze({ id: 'rear_weighing_counter', role: 'counter', floor: 0, x: toX(56), y: F1_M, z: toZ(69) }),
+    Object.freeze({ id: 'upper_drying_racks', role: 'rack', floor: 1, x: toX(49), y: F2_M, z: toZ(97) }),
   ]),
 });
 
@@ -211,7 +212,7 @@ export const kineticParts = Object.freeze([
     node: MAT_LANTERN,
     mode: 'hinge',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([toX(MID_X), toY(37), toZ(94)]),
+    pivot: Object.freeze([toX(MID_X), toY(47), toZ(120)]),
     amplitude: 0.14,
     speed: 1.5,
   }),
@@ -225,40 +226,40 @@ export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
     Object.freeze({
       id: 'spice_arcade_shop_door_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: F1_M, z: toZ(ARCADE_BACK_Z + 8) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: F1_M, z: toZ(ARCADE_BACK_Z + 10) }) }),
       contactLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: F1_M, z: toZ(ARCADE_BACK_Z) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: F1_M, z: toZ(ARCADE_BACK_Z - 8) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: F1_M, z: toZ(ARCADE_BACK_Z - 10) }) }),
     }),
     Object.freeze({
       id: 'spice_arcade_north_door_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(44), y: F1_M, z: toZ(PLAN_C - 6) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(44), y: F1_M, z: toZ(PLAN_C) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(44), y: F1_M, z: toZ(PLAN_C + 8) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(56), y: F1_M, z: toZ(PLAN_C - 8) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(56), y: F1_M, z: toZ(PLAN_C) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(56), y: F1_M, z: toZ(PLAN_C + 10) }) }),
     }),
     Object.freeze({
       id: 'spice_arcade_brass_lantern_socket',
       part: MAT_LANTERN,
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: F1_M, z: toZ(90) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: toY(30), z: toZ(94) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: F1_M, z: toZ(88) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: F1_M, z: toZ(115) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: toY(38), z: toZ(120) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: F1_M, z: toZ(112) }) }),
     }),
     Object.freeze({
       id: 'spice_weighing_counter_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(54), y: F1_M, z: toZ(54) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(48), y: F1_M, z: toZ(54) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(56), y: F1_M, z: toZ(54) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(69), y: F1_M, z: toZ(69) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(61), y: F1_M, z: toZ(69) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(72), y: F1_M, z: toZ(69) }) }),
     }),
     Object.freeze({
       id: 'spice_burlap_storage_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(38), y: F1_M, z: toZ(40) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(32), y: F1_M, z: toZ(38) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(40), y: F1_M, z: toZ(40) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(49), y: F1_M, z: toZ(51) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(41), y: F1_M, z: toZ(49) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(51), y: F1_M, z: toZ(51) }) }),
     }),
     Object.freeze({
       id: 'spice_arcade_lights_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(40), y: F1_M, z: toZ(92) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(40), y: toY(30), z: toZ(94) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(40), y: F1_M, z: toZ(90) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(52), y: F1_M, z: toZ(118) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(52), y: toY(38), z: toZ(120) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(52), y: F1_M, z: toZ(115) }) }),
     }),
   ]),
 });
@@ -276,20 +277,20 @@ export const atomicSpec = Object.freeze({
       id: 'spice_arcade_north_door',
       kind: 'door',
       socket: 'spice_arcade_north_door_socket',
-      at: Object.freeze([toX(44), F1_M, toZ(PLAN_C)]),
+      at: Object.freeze([toX(56), F1_M, toZ(PLAN_C)]),
     }),
     Object.freeze({
       id: 'spice_arcade_brass_lantern',
       kind: 'control',
       socket: 'spice_arcade_brass_lantern_socket',
       node: MAT_LANTERN,
-      at: Object.freeze([toX(MID_X), toY(30), toZ(94)]),
+      at: Object.freeze([toX(MID_X), toY(38), toZ(120)]),
     }),
     Object.freeze({
       id: 'spice_weighing_counter',
       kind: 'counter',
       socket: 'spice_weighing_counter_socket',
-      at: Object.freeze([toX(48), F1_M, toZ(54)]),
+      at: Object.freeze([toX(61), F1_M, toZ(69)]),
     }),
     Object.freeze({
       id: 'spice_burlap_storage',
@@ -297,13 +298,13 @@ export const atomicSpec = Object.freeze({
       socket: 'spice_burlap_storage_socket',
       accepts: Object.freeze(['spice', 'fruit', 'food', 'ingredient']),
       slots: 16,
-      at: Object.freeze([toX(32), F1_M, toZ(38)]),
+      at: Object.freeze([toX(41), F1_M, toZ(49)]),
     }),
     Object.freeze({
       id: 'spice_arcade_lights',
       kind: 'light',
       socket: 'spice_arcade_lights_socket',
-      at: Object.freeze([toX(40), toY(30), toZ(94)]),
+      at: Object.freeze([toX(52), toY(38), toZ(120)]),
     }),
   ]),
 });
@@ -318,6 +319,7 @@ const PAL = Object.freeze({
   sandstoneA: 0xd6c4a3,
   sandstoneB: 0xbfa986,
   sandstoneTrim: 0xe6d7bc,
+  mortarJoint: 0x8f7c5e,
   wallPrimary: 0xded6c6,
   wallSecondary: 0xc8bea9,
   timberDark: 0x473120,
@@ -329,6 +331,7 @@ const PAL = Object.freeze({
   roofRidge: 0xc99a47,
   celadon: 0x7da394,
   shutterBlue: 0x3b5c73,
+  shutterDark: 0x284052,
   clothRed: 0x9c3b36,
   clothCream: 0xe8dec7,
   clothIndigo: 0x374e78,
@@ -342,308 +345,534 @@ const PAL = Object.freeze({
   windowGlow: 0xffcc73,
 });
 
-function sandstoneTone(x, y, z) {
-  return ((((x / 6) | 0) + ((y / 4) | 0) + ((z / 6) | 0)) & 1) === 0 ? PAL.sandstoneA : PAL.sandstoneB;
+// Coarse-quantized paint wrapper keeps rich multi-tone masonry/timber grain with tight greedy meshing
+function makePainter(kind, baseHex, step = 2) {
+  const fn = paint(kind, baseHex);
+  return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
 }
 
-function cobbleTone(x, _y, z) {
-  return ((((x / 6) | 0) + ((z / 6) | 0)) & 1) === 0 ? PAL.cobbleA : PAL.cobbleB;
-}
-
-function plasterTone(x, y, z) {
-  return ((((x / 8) | 0) + ((y / 6) | 0) + ((z / 8) | 0)) % 3) === 0 ? PAL.wallSecondary : PAL.wallPrimary;
-}
-
-function terracottaTone(x, y, _z) {
-  return ((((x / 6) | 0) + ((y / 2) | 0)) & 1) === 0 ? PAL.terracotta : PAL.roofAlt;
-}
+const MAT_PAINTS = Object.freeze({
+  plinth: makePainter('ashlar', PAL.plinthA, 3),
+  cobble: makePainter('ashlar', PAL.cobbleA, 3),
+  sandstone: makePainter('ashlar', PAL.sandstoneA, 3),
+  sandstoneDeep: makePainter('ashlar', PAL.sandstoneB, 3),
+  plaster: makePainter('plaster', PAL.wallPrimary, 4),
+  timberDark: makePainter('timber', PAL.timberDark, 3),
+  timberLight: makePainter('timber', PAL.timberLight, 3),
+  crateWood: makePainter('timber', PAL.crateWood, 3),
+  terracotta: makePainter('tile', PAL.terracotta, 3),
+  terracottaAlt: makePainter('tile', PAL.roofAlt, 3),
+  wicker: makePainter('thatch', PAL.wickerStraw, 2),
+  bronze: makePainter('metal', PAL.metalBronze, 2),
+  celadon: makePainter('glaze', PAL.celadon, 2),
+});
 
 function addSpiceHopper(g, x0, z0, spiceColor) {
-  // Staggered oak display bin brimming with heaped colorful spice
-  g.box(x0, 2, z0, x0 + 8, 7, z0 + 6, PAL.crateWood);
-  g.box(x0 + 1, 7, z0 + 1, x0 + 7, 9, z0 + 5, spiceColor);
-  g.box(x0 + 2, 10, z0 + 2, x0 + 6, 10, z0 + 4, spiceColor);
+  // Staggered oak display bin with timber corner posts and heaped conical spice mound
+  g.box(x0, FLOOR1_TOP, z0, x0 + 11, FLOOR1_TOP + 6, z0 + 8, MAT_PAINTS.crateWood);
+  // Corner iron straps and timber lip
+  g.box(x0, FLOOR1_TOP, z0, x0, FLOOR1_TOP + 6, z0, PAL.timberDark);
+  g.box(x0 + 11, FLOOR1_TOP, z0, x0 + 11, FLOOR1_TOP + 6, z0, PAL.timberDark);
+  g.box(x0, FLOOR1_TOP, z0 + 8, x0, FLOOR1_TOP + 6, z0 + 8, PAL.timberDark);
+  g.box(x0 + 11, FLOOR1_TOP, z0 + 8, x0 + 11, FLOOR1_TOP + 6, z0 + 8, PAL.timberDark);
+  g.box(x0, FLOOR1_TOP + 6, z0, x0 + 11, FLOOR1_TOP + 6, z0 + 8, PAL.timberLight);
+  // Heaped spice pyramid
+  const spiceHi = shadeColorHex(spiceColor, 1.12);
+  g.box(x0 + 1, FLOOR1_TOP + 6, z0 + 1, x0 + 10, FLOOR1_TOP + 8, z0 + 7, spiceColor);
+  g.box(x0 + 2, FLOOR1_TOP + 9, z0 + 2, x0 + 9, FLOOR1_TOP + 10, z0 + 6, spiceHi);
+  g.box(x0 + 4, FLOOR1_TOP + 11, z0 + 3, x0 + 7, FLOOR1_TOP + 11, z0 + 5, spiceColor);
+}
+
+function addCornerQuoins(stamp, uEdge, inwardSign, y0, y1, stoneCol, trimCol) {
+  for (let y = y0; y <= y1 - 4; y += 6) {
+    const longCourse = Math.floor((y - y0) / 6) % 2 === 0;
+    const len = longCourse ? 7 : 4;
+    const ua = uEdge;
+    const ub = uEdge + inwardSign * len;
+    stamp(Math.min(ua, ub), y, 1, Math.max(ua, ub), y + 4, 2, longCourse ? trimCol : stoneCol);
+  }
+}
+
+function addStringcourse(stamp, u0, u1, y, stoneCol, trimCol, dentils = true) {
+  stamp(u0, y, 1, u1, y + 1, 2, stoneCol);
+  stamp(u0, y + 2, 1, u1, y + 3, 3, trimCol);
+  if (dentils) {
+    for (let u = u0 + 2; u <= u1 - 2; u += 6) {
+      stamp(u, y - 2, 1, u + 1, y - 1, 2, stoneCol);
+    }
+  }
+}
+
+function addBazaarWindowBay(g, stamp, face, plane, uCenter, vBase, halfW, height, isLod1, withShutters = true) {
+  const side = face === 'left' || face === 'right';
+  const sign = face === 'left' || face === 'rear' ? -1 : 1;
+  const u0 = uCenter - halfW;
+  const u1 = uCenter + halfW;
+  const v1 = vBase + height;
+
+  const c0 = side ? [plane + sign * -WALL_T, vBase, u0] : [u0, vBase, plane + sign * -WALL_T];
+  const c1 = side ? [plane + sign * 2, v1, u1] : [u1, v1, plane + sign * 2];
+  g.clearBox(
+    Math.min(c0[0], c1[0]),
+    Math.min(c0[1], c1[1]),
+    Math.min(c0[2], c1[2]),
+    Math.max(c0[0], c1[0]),
+    Math.max(c0[1], c1[1]),
+    Math.max(c0[2], c1[2])
+  );
+
+  // Recessed timber frame & mullions
+  stamp(u0, vBase, -3, u0, v1, -2, PAL.timberDark);
+  stamp(u1, vBase, -3, u1, v1, -2, PAL.timberDark);
+  stamp(u0, vBase, -3, u1, vBase, -2, PAL.timberDark);
+  stamp(u0, v1, -3, u1, v1, -2, PAL.timberDark);
+  stamp(uCenter, vBase, -3, uCenter, v1, -2, PAL.timberDark);
+  const vMid = Math.round((vBase + v1) * 0.5);
+  stamp(u0, vMid, -3, u1, vMid, -2, PAL.timberDark);
+
+  // Projecting sandstone jambs, sill, and corbels
+  stamp(u0 - 2, vBase, -1, u0 - 1, v1, 2, PAL.sandstoneTrim);
+  stamp(u1 + 1, vBase, -1, u1 + 2, v1, 2, PAL.sandstoneTrim);
+  stamp(u0 - 3, vBase - 2, -1, u1 + 3, vBase - 1, 3, PAL.sandstoneTrim);
+  stamp(u0 - 2, vBase - 4, 1, u0, vBase - 3, 2, PAL.sandstoneB);
+  stamp(u1, vBase - 4, 1, u1 + 2, vBase - 3, 2, PAL.sandstoneB);
+
+  // Arched sandstone hood or corbelled terracotta lintel
+  if (halfW >= 6 && !isLod1) {
+    archRing(stamp, {
+      center: uCenter,
+      spring: v1 - 2,
+      radius: halfW - 1,
+      thickness: 2,
+      depth: 3,
+      stone: PAL.sandstoneTrim,
+      joint: PAL.mortarJoint,
+      key: PAL.terracotta,
+    });
+  } else {
+    stamp(u0 - 3, v1 + 1, -1, u1 + 3, v1 + 2, 2, PAL.terracotta);
+  }
+
+  // Louvered azure bazaar shutters with forged-iron hinges
+  if (withShutters && !isLod1) {
+    const sw = 5;
+    for (const dir of [-1, 1]) {
+      const su0 = dir < 0 ? u0 - 2 - sw : u1 + 3;
+      const su1 = dir < 0 ? u0 - 3 : u1 + 2 + sw;
+      stamp(su0, vBase, 1, su1, v1, 1, PAL.shutterDark);
+      stamp(su0, vBase, 2, su0, v1, 2, PAL.shutterBlue);
+      stamp(su1, vBase, 2, su1, v1, 2, PAL.shutterBlue);
+      stamp(su0, vBase, 2, su1, vBase + 1, 2, PAL.shutterBlue);
+      stamp(su0, v1 - 1, 2, su1, v1, 2, PAL.shutterBlue);
+      for (let lv = vBase + 3; lv <= v1 - 3; lv += 3) {
+        stamp(su0 + 1, lv, 2, su1 - 1, lv, 3, PAL.shutterBlue);
+      }
+      stamp(dir < 0 ? su1 - 1 : su0, vBase + 3, 3, dir < 0 ? su1 : su0 + 1, vBase + 4, 3, PAL.metalIron, MAT_METAL);
+      stamp(dir < 0 ? su1 - 1 : su0, v1 - 4, 3, dir < 0 ? su1 : su0 + 1, v1 - 3, 3, PAL.metalIron, MAT_METAL);
+    }
+  }
 }
 
 /**
  * 1. Grounded Sandstone Plinth, Three-Bay Front Arcade, Spice Stalls & Rear Storeroom.
  */
 function buildGroundArcadeAndShop(g, isLod1) {
-  // Grounded sandstone & cobble street apron (`y = 0..1`, minY = 0)
-  g.box(PLAN_A - 4, 0, PLAN_C - 4, PLAN_B + 4, 0, PLAN_D + 10, PAL.plinthB);
-  g.box(PLAN_A - 2, 1, PLAN_C - 2, PLAN_B + 2, 1, PLAN_D + 8, cobbleTone);
+  // Grounded sandstone & cobble street apron (`y = 0..2`, minY = 0)
+  g.box(PLAN_A - 5, 0, PLAN_C - 5, PLAN_B + 5, 0, PLAN_D + 13, MAT_PAINTS.plinth);
+  g.box(PLAN_A - 3, 1, PLAN_C - 3, PLAN_B + 3, 2, PLAN_D + 10, MAT_PAINTS.cobble);
   // Warm sandstone arcade colonnade paving (`z = ARCADE_BACK_Z..PLAN_D`)
-  g.box(PLAN_A, 1, ARCADE_BACK_Z, PLAN_B, 1, PLAN_D, sandstoneTone);
+  g.box(PLAN_A, 1, ARCADE_BACK_Z, PLAN_B, 2, PLAN_D, MAT_PAINTS.sandstone);
+  // Subtle patterned bazaar paving inlay in rear shop
+  g.box(PLAN_A + WALL_T, 2, PLAN_C + WALL_T, PLAN_B - WALL_T, 2, ARCADE_BACK_Z - WALL_T, MAT_PAINTS.sandstoneDeep);
 
-  // Front Three-Bay Sandstone Arcade Wall (`z = PLAN_D - WALL_T + 1..PLAN_D`, `y = 2..39`)
-  g.box(PLAN_A, 2, PLAN_D - WALL_T + 1, PLAN_B, FLOOR2_SLAB_Y0 - 1, PLAN_D, sandstoneTone);
-  // Carve Three Wide Walkable Front Sandstone Arches (`x = 28..52, 64..88, 100..124, y = 2..31`)
-  for (const [ax0, ax1] of [[28, 52], [64, 88], [100, 124]]) {
-    g.clearBox(ax0, FLOOR1_TOP, PLAN_D - WALL_T - 1, ax1, 31, PLAN_D + 2);
-    // Sandstone arch impost trim & keystone
-    g.box(ax0 - 2, 2, PLAN_D, ax0 - 1, 32, PLAN_D + 1, PAL.sandstoneTrim);
-    g.box(ax1 + 1, 2, PLAN_D, ax1 + 2, 32, PLAN_D + 1, PAL.sandstoneTrim);
-    g.box(ax0 - 1, 32, PLAN_D, ax1 + 1, 34, PLAN_D + 1, PAL.sandstoneTrim);
+  // Front Three-Bay Sandstone Arcade Wall (`z = PLAN_D - WALL_T + 1..PLAN_D`, `y = 3..50`)
+  g.box(PLAN_A, FLOOR1_TOP, PLAN_D - WALL_T + 1, PLAN_B, FLOOR2_SLAB_Y0 - 1, PLAN_D, MAT_PAINTS.sandstone);
+
+  const fFront = wallFrame(g, 'front', PLAN_D);
+  const fRear = wallFrame(g, 'rear', PLAN_C);
+  const fLeft = wallFrame(g, 'left', PLAN_A);
+  const fRight = wallFrame(g, 'right', PLAN_B);
+
+  // Four front sandstone arcade piers with stepped bases & capitals (`steppedPier`)
+  for (const px of [31, 75, 121, 165]) {
+    steppedPier(fFront, {
+      center: px,
+      base: FLOOR1_TOP,
+      spring: 44,
+      half: 3,
+      stone: PAL.sandstoneTrim,
+      trim: PAL.terracotta,
+    });
   }
 
-  // West & East Side End-Arches of the Arcade (`z = 74..94, y = 2..31`)
-  g.box(PLAN_A, 2, ARCADE_BACK_Z, PLAN_A + WALL_T - 1, FLOOR2_SLAB_Y0 - 1, PLAN_D, sandstoneTone);
-  g.box(PLAN_B - WALL_T + 1, 2, ARCADE_BACK_Z, PLAN_B, FLOOR2_SLAB_Y0 - 1, PLAN_D, sandstoneTone);
-  g.clearBox(PLAN_A - 1, FLOOR1_TOP, 76, PLAN_A + WALL_T + 1, 31, 95);
-  g.clearBox(PLAN_B - WALL_T - 1, FLOOR1_TOP, 76, PLAN_B + 1, 31, 95);
+  // Carve Three Wide Walkable Front Sandstone Arches (`x = 38..68, 82..114, 128..158, y = 3..40`)
+  // and crown each opening with carved radial voussoirs (`archRing`)
+  for (const [ax0, ax1, radius] of [
+    [38, 68, 14],
+    [82, 114, 15],
+    [128, 158, 14],
+  ]) {
+    const center = Math.round((ax0 + ax1) * 0.5);
+    g.clearBox(ax0, FLOOR1_TOP, PLAN_D - WALL_T - 2, ax1, 40, PLAN_D + 3);
+    archRing(fFront, {
+      center,
+      spring: 28,
+      radius,
+      thickness: 3,
+      depth: 4,
+      stone: PAL.sandstoneTrim,
+      joint: PAL.mortarJoint,
+      key: PAL.terracotta,
+    });
+  }
 
-  // Hanging Filigreed Brass Arcade Lanterns under the 3 Front Arches (`x = 40, 76, 112, z = 94`)
-  // Side static brass lanterns (`x = 40`, `x = 112`)
-  for (const lx of [40, 112]) {
-    g.box(lx, 34, 94, lx + 1, 39, 95, PAL.metalIron, MAT_METAL);
-    g.box(lx - 1, 29, 93, lx + 2, 34, 96, PAL.metalBronze, MAT_METAL);
-    g.box(lx, 30, 94, lx + 1, 32, 95, PAL.windowGlow, MAT_LAMP);
+  // West & East Side End-Arches of the Arcade (`z = 92..130, y = 3..50`)
+  g.box(PLAN_A, FLOOR1_TOP, ARCADE_BACK_Z, PLAN_A + WALL_T - 1, FLOOR2_SLAB_Y0 - 1, PLAN_D, MAT_PAINTS.sandstone);
+  g.box(PLAN_B - WALL_T + 1, FLOOR1_TOP, ARCADE_BACK_Z, PLAN_B, FLOOR2_SLAB_Y0 - 1, PLAN_D, MAT_PAINTS.sandstone);
+  // Carve side end-arches cleanly for full East-West arcade walkability (`z = 98..122, y = 3..40`)
+  g.clearBox(PLAN_A - 2, FLOOR1_TOP, 98, PLAN_A + WALL_T + 2, 40, 122);
+  g.clearBox(PLAN_B - WALL_T - 2, FLOOR1_TOP, 98, PLAN_B + 2, 40, 122);
+  archRing(fLeft, {
+    center: 110,
+    spring: 29,
+    radius: 12,
+    thickness: 3,
+    depth: 4,
+    stone: PAL.sandstoneTrim,
+    joint: PAL.mortarJoint,
+    key: PAL.terracotta,
+  });
+  archRing(fRight, {
+    center: 110,
+    spring: 29,
+    radius: 12,
+    thickness: 3,
+    depth: 4,
+    stone: PAL.sandstoneTrim,
+    joint: PAL.mortarJoint,
+    key: PAL.terracotta,
+  });
+
+  // Hanging Filigreed Brass Arcade Lanterns under the 3 Front Arches (`x = 53, 98, 143, z = 120`)
+  for (const lx of [53, 143]) {
+    g.box(lx, 44, 120, lx + 1, 50, 121, PAL.metalIron, MAT_METAL);
+    g.box(lx - 2, 37, 118, lx + 3, 43, 123, MAT_PAINTS.bronze, MAT_METAL);
+    g.box(lx - 1, 38, 119, lx + 2, 42, 122, PAL.windowGlow, MAT_LAMP);
+    g.box(lx, 35, 120, lx + 1, 36, 121, PAL.metalBronze, MAT_METAL);
   }
   // Central Swinging Filigreed Brass Bazaar Lantern (`MAT_LANTERN`, kinetic hinge)
-  g.box(MID_X, 34, 94, MID_X + 1, 39, 95, PAL.metalIron, MAT_LANTERN);
-  g.box(MID_X - 2, 28, 92, MID_X + 2, 34, 96, PAL.metalBronze, MAT_LANTERN);
-  g.box(MID_X - 1, 29, 93, MID_X + 1, 32, 95, PAL.windowGlow, MAT_LANTERN);
+  g.box(MID_X, 44, 120, MID_X + 1, 50, 121, PAL.metalIron, MAT_LANTERN);
+  g.box(MID_X - 2, 36, 118, MID_X + 3, 43, 123, PAL.metalBronze, MAT_LANTERN);
+  g.box(MID_X - 1, 37, 119, MID_X + 2, 41, 122, PAL.windowGlow, MAT_LANTERN);
+  g.box(MID_X, 34, 120, MID_X + 1, 35, 121, PAL.metalBronze, MAT_LANTERN);
 
-  // Hanging Dried Chili & Garlic Garlands under West & East arcade beams (`y = 33..37`)
+  // Hanging Dried Chili & Garlic Garlands under West & East arcade beams (`y = 43..49`)
   if (!isLod1) {
-    for (const gx of [34, 46, 106, 118]) {
-      g.box(gx, 34, PLAN_D - 4, gx + 1, 39, PLAN_D - 3, PAL.spicePaprika);
-      g.box(gx + 3, 35, PLAN_D - 4, gx + 4, 39, PLAN_D - 3, PAL.clothCream);
+    for (const gx of [44, 58, 136, 150]) {
+      g.box(gx, 44, PLAN_D - 5, gx + 1, 50, PLAN_D - 4, PAL.spicePaprika);
+      g.box(gx + 4, 45, PLAN_D - 5, gx + 5, 50, PLAN_D - 4, PAL.clothCream);
     }
   }
 
   // Shopfront Dividing Wall (`z = ARCADE_BACK_Z - WALL_T + 1..ARCADE_BACK_Z`) & Rear Storeroom Perimeter
-  g.box(PLAN_A, 2, ARCADE_BACK_Z - WALL_T + 1, PLAN_B, FLOOR2_SLAB_Y0 - 1, ARCADE_BACK_Z, sandstoneTone);
-  g.box(PLAN_A, 2, PLAN_C, PLAN_B, FLOOR2_SLAB_Y0 - 1, PLAN_C + WALL_T - 1, sandstoneTone);
-  g.box(PLAN_A, 2, PLAN_C, PLAN_A + WALL_T - 1, FLOOR2_SLAB_Y0 - 1, ARCADE_BACK_Z, sandstoneTone);
-  g.box(PLAN_B - WALL_T + 1, 2, PLAN_C, PLAN_B, FLOOR2_SLAB_Y0 - 1, ARCADE_BACK_Z, sandstoneTone);
+  g.box(PLAN_A, FLOOR1_TOP, ARCADE_BACK_Z - WALL_T + 1, PLAN_B, FLOOR2_SLAB_Y0 - 1, ARCADE_BACK_Z, MAT_PAINTS.sandstone);
+  g.box(PLAN_A, FLOOR1_TOP, PLAN_C, PLAN_B, FLOOR2_SLAB_Y0 - 1, PLAN_C + WALL_T - 1, MAT_PAINTS.sandstone);
+  g.box(PLAN_A, FLOOR1_TOP, PLAN_C, PLAN_A + WALL_T - 1, FLOOR2_SLAB_Y0 - 1, ARCADE_BACK_Z, MAT_PAINTS.sandstone);
+  g.box(PLAN_B - WALL_T + 1, FLOOR1_TOP, PLAN_C, PLAN_B, FLOOR2_SLAB_Y0 - 1, ARCADE_BACK_Z, MAT_PAINTS.sandstone);
 
-  // Clear Shopfront Main Doorway (`x = 66..86, y = 2..31`, 21v = 1.68m wide, 30v = 2.40m tall)
-  g.clearBox(MID_X - 10, FLOOR1_TOP, ARCADE_BACK_Z - WALL_T - 1, MID_X + 10, 31, ARCADE_BACK_Z + 2);
-  g.box(MID_X - 12, 2, ARCADE_BACK_Z, MID_X - 11, 32, ARCADE_BACK_Z + 1, PAL.timberDark);
-  g.box(MID_X + 11, 2, ARCADE_BACK_Z, MID_X + 12, 32, ARCADE_BACK_Z + 1, PAL.timberDark);
-  g.box(MID_X - 12, 32, ARCADE_BACK_Z, MID_X + 12, 34, ARCADE_BACK_Z + 1, PAL.timberDark);
-
-  // Clear North Rear Courtyard Doorway (`x = 36..52, y = 2..29`, West of East-West stairwell)
-  g.clearBox(36, FLOOR1_TOP, PLAN_C - 2, 52, 29, PLAN_C + WALL_T + 1);
-  g.box(34, 2, PLAN_C - 1, 35, 30, PLAN_C + 1, PAL.sandstoneTrim);
-  g.box(53, 2, PLAN_C - 1, 54, 30, PLAN_C + 1, PAL.sandstoneTrim);
-  g.box(34, 30, PLAN_C - 1, 54, 32, PLAN_C + 1, PAL.sandstoneTrim);
-
-  // Shopfront Display Windows flanking the shop doorway (`x = 34..54` & `x = 98..118`)
-  for (const wx of [36, 100]) {
-    g.clearBox(wx, 14, ARCADE_BACK_Z - WALL_T, wx + 14, 28, ARCADE_BACK_Z + 1);
-    g.box(wx - 1, 13, ARCADE_BACK_Z, wx + 15, 13, ARCADE_BACK_Z + 2, PAL.sandstoneTrim);
+  // 1F Stepped piers & quoins on rear, left, and right elevations
+  for (const px of [34, 86, 126, 162]) {
+    steppedPier(fRear, { center: px, base: FLOOR1_TOP, spring: 46, half: 3, stone: PAL.sandstoneTrim, trim: PAL.terracotta });
   }
-  // Heaped Colorful Spice & Dried-Fruit Hoppers lining the Arcade Shopfront (`z = ARCADE_BACK_Z + 2..78`)
-  addSpiceHopper(g, 32, ARCADE_BACK_Z + 2, PAL.spiceTurmeric);
-  addSpiceHopper(g, 44, ARCADE_BACK_Z + 2, PAL.spicePaprika);
-  addSpiceHopper(g, 96, ARCADE_BACK_Z + 2, PAL.spicePistachio);
-  addSpiceHopper(g, 108, ARCADE_BACK_Z + 2, PAL.spiceRaisin);
-  // Celadon & Terracotta Glazed Spice Amphorae flanking the shop door (`x = 60, 90`)
-  for (const ax of [60, 90]) {
-    g.box(ax - 1, 2, ARCADE_BACK_Z + 2, ax + 1, 10, ARCADE_BACK_Z + 4, ax < MID_X ? PAL.celadon : PAL.terracotta);
-    g.box(ax, 11, ARCADE_BACK_Z + 3, ax, 12, ARCADE_BACK_Z + 3, PAL.metalBronze, MAT_METAL);
+  for (const pz of [34, 62, 90]) {
+    steppedPier(fLeft, { center: pz, base: FLOOR1_TOP, spring: 46, half: 3, stone: PAL.sandstoneTrim, trim: PAL.terracotta });
+    steppedPier(fRight, { center: pz, base: FLOOR1_TOP, spring: 46, half: 3, stone: PAL.sandstoneTrim, trim: PAL.terracotta });
+  }
+  addCornerQuoins(fRear, PLAN_A, 1, FLOOR1_TOP + 2, 48, PAL.sandstoneB, PAL.sandstoneTrim);
+  addCornerQuoins(fRear, PLAN_B, -1, FLOOR1_TOP + 2, 48, PAL.sandstoneB, PAL.sandstoneTrim);
+
+  // Clear Shopfront Main Doorway (`x = 85..111, y = 3..40`, 27v = 1.6875m wide, 38v = 2.375m tall)
+  const fShopFront = wallFrame(g, 'front', ARCADE_BACK_Z);
+  g.clearBox(MID_X - 13, FLOOR1_TOP, ARCADE_BACK_Z - WALL_T - 2, MID_X + 13, 40, ARCADE_BACK_Z + 2);
+  g.box(MID_X - 16, FLOOR1_TOP, ARCADE_BACK_Z - 1, MID_X - 14, 41, ARCADE_BACK_Z + 2, MAT_PAINTS.timberDark);
+  g.box(MID_X + 14, FLOOR1_TOP, ARCADE_BACK_Z - 1, MID_X + 16, 41, ARCADE_BACK_Z + 2, MAT_PAINTS.timberDark);
+  g.box(MID_X - 16, 41, ARCADE_BACK_Z - 1, MID_X + 16, 44, ARCADE_BACK_Z + 2, MAT_PAINTS.timberDark);
+  archRing(fShopFront, {
+    center: MID_X,
+    spring: 30,
+    radius: 13,
+    thickness: 3,
+    depth: 3,
+    stone: PAL.sandstoneTrim,
+    joint: PAL.mortarJoint,
+    key: PAL.terracotta,
+  });
+
+  // Clear North Rear Courtyard Doorway (`x = 46..67, y = 3..38`, West of East-West stairwell)
+  g.clearBox(46, FLOOR1_TOP, PLAN_C - 3, 67, 38, PLAN_C + WALL_T + 2);
+  g.box(43, FLOOR1_TOP, PLAN_C - 2, 45, 39, PLAN_C + 1, PAL.sandstoneTrim);
+  g.box(68, FLOOR1_TOP, PLAN_C - 2, 70, 39, PLAN_C + 1, PAL.sandstoneTrim);
+  archRing(fRear, {
+    center: 56,
+    spring: 29,
+    radius: 11,
+    thickness: 3,
+    depth: 4,
+    stone: PAL.sandstoneTrim,
+    joint: PAL.mortarJoint,
+    key: PAL.terracotta,
+  });
+
+  // Shopfront Display Windows flanking the shop doorway (`x = 46..64` & `x = 128..146`)
+  for (const wx of [55, 137]) {
+    addBazaarWindowBay(g, fShopFront, 'front', ARCADE_BACK_Z, wx, 18, 9, 18, isLod1, false);
   }
 
-  // Rear 1F Spice Storeroom Furnishings (West half, clear of East-West stairwell `x = 66..124, z = 26..50`)
-  // Brass Balance Weighing Counter (`x = 34..54, z = 50..56`)
-  g.box(34, 2, 50, 54, 11, 56, PAL.timberDark);
-  g.box(33, 12, 49, 55, 13, 57, PAL.crateWood);
-  g.box(43, 14, 52, 45, 19, 54, PAL.metalBronze, MAT_METAL);
-  g.box(40, 18, 53, 48, 18, 53, PAL.metalBronze, MAT_METAL);
-  // Stacked Burlap Spice Sacks & Wicker Baskets (`x = 26..34, z = 32..46`)
-  g.box(26, 2, 32, 33, 10, 44, PAL.wickerStraw);
-  g.box(27, 11, 34, 32, 16, 42, PAL.sandstoneTrim);
+  // Heaped Colorful Spice & Dried-Fruit Hoppers lining the Arcade Shopfront (`z = ARCADE_BACK_Z + 3..103`)
+  addSpiceHopper(g, 41, ARCADE_BACK_Z + 3, PAL.spiceTurmeric);
+  addSpiceHopper(g, 56, ARCADE_BACK_Z + 3, PAL.spicePaprika);
+  addSpiceHopper(g, 123, ARCADE_BACK_Z + 3, PAL.spicePistachio);
+  addSpiceHopper(g, 138, ARCADE_BACK_Z + 3, PAL.spiceRaisin);
+
+  // Celadon & Terracotta Glazed Spice Amphorae flanking the shop door (`x = 77, 117`)
+  for (const ax of [77, 117]) {
+    g.box(ax - 2, FLOOR1_TOP, ARCADE_BACK_Z + 3, ax + 2, FLOOR1_TOP + 9, ARCADE_BACK_Z + 7, ax < MID_X ? MAT_PAINTS.celadon : MAT_PAINTS.terracotta);
+    g.box(ax - 1, FLOOR1_TOP + 10, ARCADE_BACK_Z + 4, ax + 1, FLOOR1_TOP + 13, ARCADE_BACK_Z + 6, ax < MID_X ? MAT_PAINTS.celadon : MAT_PAINTS.terracotta);
+    g.box(ax, FLOOR1_TOP + 14, ARCADE_BACK_Z + 5, ax, FLOOR1_TOP + 15, ARCADE_BACK_Z + 5, PAL.metalBronze, MAT_METAL);
+  }
+
+  // Rear 1F Spice Storeroom Furnishings (West half, clear of East-West stairwell `x = 85..158, z = 34..64`)
+  // Brass Balance Weighing Counter (`x = 44..69, z = 64..72`)
+  g.box(44, FLOOR1_TOP, 64, 69, 14, 72, MAT_PAINTS.timberDark);
+  g.box(43, 15, 63, 70, 17, 73, MAT_PAINTS.crateWood);
+  g.box(55, 18, 67, 57, 24, 69, PAL.metalBronze, MAT_METAL);
+  g.box(51, 23, 68, 61, 23, 68, PAL.metalBronze, MAT_METAL);
+  // Stacked Burlap Spice Sacks & Wicker Baskets (`x = 33..43, z = 41..59`)
+  g.box(33, FLOOR1_TOP, 41, 42, 13, 56, MAT_PAINTS.wicker);
+  g.box(34, 14, 43, 41, 20, 54, MAT_PAINTS.sandstone);
 }
 
 /**
  * 2. Cantilevered 2F Spice-Merchant Drying Loft, Sunlit Balcony & Terracotta Gable Roof.
  */
 function buildUpperDryingLoftAndRoof(g, isLod1) {
-  // Floor 2 Cedar Deck (`y = 40..41`) + South Fruit-Drying Terrace Balcony (`x = 54..98, z = 102..110`)
-  g.box(PLAN_A - 1, FLOOR2_SLAB_Y0, PLAN_C - 1, PLAN_B + 1, FLOOR2_SLAB_Y1, PLAN_D + 1, PAL.timberLight);
-  g.box(54, FLOOR2_SLAB_Y0, PLAN_D, 98, FLOOR2_SLAB_Y1, 110, PAL.sandstoneTrim);
+  // Floor 2 Cedar Deck (`y = 51..53`) + South Fruit-Drying Terrace Balcony (`x = 70..126, z = 130..141`)
+  g.box(PLAN_A - 1, FLOOR2_SLAB_Y0, PLAN_C - 1, PLAN_B + 1, FLOOR2_SLAB_Y1, PLAN_D + 1, MAT_PAINTS.timberLight);
+  g.box(70, FLOOR2_SLAB_Y0, PLAN_D, 126, FLOOR2_SLAB_Y1, 141, MAT_PAINTS.sandstone);
   // Carved cedar jetty corbels along front & rear
-  for (const cx of [28, 54, 98, 124]) {
-    g.box(cx, 37, PLAN_D + 1, cx + 2, 39, PLAN_D + 2, PAL.timberDark);
-    g.box(cx, 37, PLAN_C - 2, cx + 2, 39, PLAN_C - 1, PAL.timberDark);
+  for (const cx of [36, 68, 98, 126, 158]) {
+    g.box(cx - 1, 47, PLAN_D + 1, cx + 1, 50, PLAN_D + 3, MAT_PAINTS.timberDark);
+    g.box(cx - 1, 47, PLAN_C - 3, cx + 1, 50, PLAN_C - 1, MAT_PAINTS.timberDark);
   }
 
-  // 2F Warm-Sandstone & Cream-Plaster Half-Timbered Walls (`y = 42..79`)
-  g.box(PLAN_A, FLOOR2_TOP, PLAN_D - WALL_T + 1, PLAN_B, PLATE - 1, PLAN_D, plasterTone);
-  g.box(PLAN_A, FLOOR2_TOP, PLAN_C, PLAN_B, PLATE - 1, PLAN_C + WALL_T - 1, plasterTone);
-  g.box(PLAN_A, FLOOR2_TOP, PLAN_C, PLAN_A + WALL_T - 1, PLATE - 1, PLAN_D, plasterTone);
-  g.box(PLAN_B - WALL_T + 1, FLOOR2_TOP, PLAN_C, PLAN_B, PLATE - 1, PLAN_D, plasterTone);
+  // 2F Warm-Sandstone & Cream-Plaster Half-Timbered Walls (`y = 54..101`)
+  g.box(PLAN_A, FLOOR2_TOP, PLAN_D - WALL_T + 1, PLAN_B, PLATE - 1, PLAN_D, MAT_PAINTS.plaster);
+  g.box(PLAN_A, FLOOR2_TOP, PLAN_C, PLAN_B, PLATE - 1, PLAN_C + WALL_T - 1, MAT_PAINTS.plaster);
+  g.box(PLAN_A, FLOOR2_TOP, PLAN_C, PLAN_A + WALL_T - 1, PLATE - 1, PLAN_D, MAT_PAINTS.plaster);
+  g.box(PLAN_B - WALL_T + 1, FLOOR2_TOP, PLAN_C, PLAN_B, PLATE - 1, PLAN_D, MAT_PAINTS.plaster);
 
-  // Dark cedar half-timber framing bands & corner posts on 2F
-  g.box(PLAN_A - 1, 58, PLAN_C - 1, PLAN_B + 1, 60, PLAN_C, PAL.timberDark);
-  g.box(PLAN_A - 1, 58, PLAN_D, PLAN_B + 1, 60, PLAN_D + 1, PAL.timberDark);
-  g.box(PLAN_A - 1, 58, PLAN_C, PLAN_A, 60, PLAN_D, PAL.timberDark);
-  g.box(PLAN_B, 58, PLAN_C, PLAN_B + 1, 60, PLAN_D, PAL.timberDark);
-  for (const tx of [PLAN_A, 48, 64, 88, 104, PLAN_B - 2]) {
-    g.box(tx, FLOOR2_TOP, PLAN_C - 1, tx + 2, PLATE - 1, PLAN_C, PAL.timberDark);
-    g.box(tx, FLOOR2_TOP, PLAN_D, tx + 2, PLATE - 1, PLAN_D + 1, PAL.timberDark);
+  const fFront = wallFrame(g, 'front', PLAN_D);
+  const fRear = wallFrame(g, 'rear', PLAN_C);
+  const fLeft = wallFrame(g, 'left', PLAN_A);
+  const fRight = wallFrame(g, 'right', PLAN_B);
+
+  // Continuous belt stringcourses, mid-wall timber girt rails, eave cornices & corner quoins on all 4 facades
+  for (const [stamp, u0, u1] of [
+    [fFront, PLAN_A, PLAN_B],
+    [fRear, PLAN_A, PLAN_B],
+    [fLeft, PLAN_C, PLAN_D],
+    [fRight, PLAN_C, PLAN_D],
+  ]) {
+    addStringcourse(stamp, u0, u1, FLOOR2_SLAB_Y0, PAL.sandstoneTrim, PAL.timberDark, true);
+    stamp(u0, 74, 1, u1, 76, 2, PAL.timberDark);
+    addStringcourse(stamp, u0, u1, PLATE - 4, PAL.sandstoneTrim, PAL.terracotta, true);
+    addCornerQuoins(stamp, u0, 1, FLOOR2_TOP + 2, PLATE - 6, PAL.sandstoneB, PAL.sandstoneTrim);
+    addCornerQuoins(stamp, u1, -1, FLOOR2_TOP + 2, PLATE - 6, PAL.sandstoneB, PAL.sandstoneTrim);
   }
 
-  // Clear 2F South Fruit-Drying Terrace Doorway (`x = 68..84, y = 42..69`, 17v = 1.36m wide, 28v = 2.24m tall)
-  g.clearBox(MID_X - 8, FLOOR2_TOP, PLAN_D - WALL_T - 1, MID_X + 8, 69, PLAN_D + 2);
-  g.box(MID_X - 10, FLOOR2_TOP, PLAN_D - 1, MID_X - 9, 70, PLAN_D + 1, PAL.timberDark);
-  g.box(MID_X + 9, FLOOR2_TOP, PLAN_D - 1, MID_X + 10, 70, PLAN_D + 1, PAL.timberDark);
-  g.box(MID_X - 10, 70, PLAN_D - 1, MID_X + 10, 72, PLAN_D + 1, PAL.timberDark);
-
-  // 2F South Fruit-Drying Terrace Balustrade & Night Brass Lanterns (`x = 54..98, z = 109..110`)
-  g.box(54, 51, 109, 98, 53, 110, PAL.timberDark);
-  g.box(54, 51, PLAN_D, 55, 53, 110, PAL.timberDark);
-  g.box(97, 51, PLAN_D, 98, 53, 110, PAL.timberDark);
-  for (let px = 54; px <= 98; px += 6) {
-    g.box(px, FLOOR2_TOP, 109, px + 1, 51, 110, PAL.sandstoneTrim);
+  // Dark cedar half-timber framing vertical posts on 2F
+  for (const tx of [PLAN_A + 2, 62, 82, 114, 134, PLAN_B - 2]) {
+    fFront(tx - 1, FLOOR2_TOP, 1, tx + 1, PLATE - 1, 2, PAL.timberDark);
+    fRear(tx - 1, FLOOR2_TOP, 1, tx + 1, PLATE - 1, 2, PAL.timberDark);
   }
-  for (const lx of [62, 90]) {
-    g.box(lx, 54, 109, lx + 1, 59, 110, PAL.metalBronze, MAT_METAL);
-    g.box(lx, 56, 109, lx + 1, 58, 110, PAL.windowGlow, MAT_LAMP);
+  for (const tz of [PLAN_C + 2, 79, PLAN_D - 2]) {
+    fLeft(tz - 1, FLOOR2_TOP, 1, tz + 1, PLATE - 1, 2, PAL.timberDark);
+    fRight(tz - 1, FLOOR2_TOP, 1, tz + 1, PLATE - 1, 2, PAL.timberDark);
   }
 
-  // 2F Recessed Bazaar Windows with Azure Timber Shutters (South, North, West & East)
-  for (const wx of [30, 110]) {
-    g.clearBox(wx, 52, PLAN_D - WALL_T, wx + 10, 66, PLAN_D + 1);
-    g.clearBox(wx, 52, PLAN_C - 1, wx + 10, 66, PLAN_C + WALL_T);
-    if (!isLod1) {
-      g.box(wx - 3, 52, PLAN_D + 1, wx - 1, 66, PLAN_D + 1, PAL.shutterBlue);
-      g.box(wx + 11, 52, PLAN_D + 1, wx + 13, 66, PLAN_D + 1, PAL.shutterBlue);
-    }
+  // Clear 2F South Fruit-Drying Terrace Doorway (`x = 87..109, y = 54..89`, 22v = 1.375m wide, 36v = 2.25m tall)
+  g.clearBox(MID_X - 11, FLOOR2_TOP, PLAN_D - WALL_T - 2, MID_X + 11, 89, PLAN_D + 3);
+  fFront(MID_X - 13, FLOOR2_TOP, -1, MID_X - 12, 90, 2, PAL.timberDark);
+  fFront(MID_X + 12, FLOOR2_TOP, -1, MID_X + 13, 90, 2, PAL.timberDark);
+  archRing(fFront, {
+    center: MID_X,
+    spring: 80,
+    radius: 11,
+    thickness: 2,
+    depth: 3,
+    stone: PAL.sandstoneTrim,
+    joint: PAL.mortarJoint,
+    key: PAL.terracotta,
+  });
+
+  // 2F South Fruit-Drying Terrace Balustrade & Night Brass Lanterns (`x = 70..126, z = 139..141`)
+  g.box(70, 65, 139, 126, 67, 141, MAT_PAINTS.timberDark);
+  g.box(70, 65, PLAN_D, 72, 67, 141, MAT_PAINTS.timberDark);
+  g.box(124, 65, PLAN_D, 126, 67, 141, MAT_PAINTS.timberDark);
+  for (let px = 70; px <= 126; px += 7) {
+    g.box(px, FLOOR2_TOP, 139, px + 1, 64, 140, PAL.sandstoneTrim);
   }
-  for (const wz of [38, 76]) {
-    g.clearBox(PLAN_A - 1, 52, wz, PLAN_A + WALL_T, 65, wz + 9);
-    g.clearBox(PLAN_B - WALL_T, 52, wz, PLAN_B + 1, 65, wz + 9);
+  for (const lx of [80, 116]) {
+    g.box(lx, 68, 139, lx + 2, 75, 141, PAL.metalBronze, MAT_METAL);
+    g.box(lx, 70, 139, lx + 1, 73, 141, PAL.windowGlow, MAT_LAMP);
+  }
+
+  // 2F Recessed Bazaar Windows with Louvered Azure Shutters (South, North, West & East)
+  for (const wx of [45, 149]) {
+    addBazaarWindowBay(g, fFront, 'front', PLAN_D, wx, 66, 6, 18, isLod1, true);
+    addBazaarWindowBay(g, fRear, 'rear', PLAN_C, wx, 66, 6, 18, isLod1, true);
+  }
+  for (const wz of [54, 103]) {
+    addBazaarWindowBay(g, fLeft, 'left', PLAN_A, wz, 66, 6, 17, isLod1, true);
+    addBazaarWindowBay(g, fRight, 'right', PLAN_B, wz, 66, 6, 17, isLod1, true);
   }
 
   // 2F Interior Dried-Fruit & Herb Drying Racks + Merchant Ledger Desk (South/West half, clear of NE stairwell)
-  // Slatted herb & apricot/raisin drying racks (`x = 28..44, z = 62..88`)
-  g.box(28, FLOOR2_TOP, 62, 42, 62, 86, PAL.timberDark);
-  g.box(29, 48, 63, 41, 49, 85, PAL.spiceTurmeric);
-  g.box(29, 55, 63, 41, 56, 85, PAL.spicePaprika);
-  g.box(29, 61, 63, 41, 62, 85, PAL.spicePistachio);
-  // Merchant Ledger Desk with warm brass lamp (`x = 96..118, z = 72..82`)
-  g.box(96, FLOOR2_TOP, 72, 118, 50, 82, PAL.timberDark);
-  g.box(95, 51, 71, 119, 52, 83, PAL.crateWood);
-  g.box(106, 53, 76, 108, 55, 78, PAL.metalBronze, MAT_METAL);
-  g.box(107, 56, 77, 107, 57, 77, PAL.windowGlow, MAT_LAMP);
+  // Slatted herb & apricot/raisin drying racks (`x = 36..54, z = 79..110`)
+  g.box(36, FLOOR2_TOP, 79, 54, 79, 110, MAT_PAINTS.timberDark);
+  g.clearBox(38, FLOOR2_TOP, 81, 52, 77, 108);
+  g.box(37, 61, 80, 53, 63, 109, PAL.spiceTurmeric);
+  g.box(37, 70, 80, 53, 72, 109, PAL.spicePaprika);
+  g.box(37, 78, 80, 53, 79, 109, PAL.spicePistachio);
+  // Merchant Ledger Desk with warm brass lamp (`x = 123..151, z = 92..105`)
+  g.box(123, FLOOR2_TOP, 92, 151, 64, 105, MAT_PAINTS.timberDark);
+  g.box(122, 65, 91, 152, 67, 106, MAT_PAINTS.crateWood);
+  g.box(136, 68, 97, 139, 71, 100, PAL.metalBronze, MAT_METAL);
+  g.box(137, 72, 98, 138, 73, 99, PAL.windowGlow, MAT_LAMP);
 
-  // Steep Terracotta Tile Gable Roof (`z = 17..107`, ridge along `z = 62`, thick = 3)
-  const roofHalfZ = 45;
-  const roofRise = 33;
-  const roofMidZ = 62;
+  // Steep Ribbed Terracotta Tile Gable Roof (`z = 21..137`, ridge along `z = 79`, rise = 42)
+  const roofHalfZ = 58;
+  const roofRise = 42;
+  const roofMidZ = 79;
   for (let dz = 0; dz <= roofHalfZ; dz += 1) {
     const ry = PLATE + Math.round(((roofHalfZ - dz) / roofHalfZ) * roofRise);
     const zN = roofMidZ - dz;
     const zS = roofMidZ + dz;
-    g.box(PLAN_A - 4, ry, zN, PLAN_B + 4, ry + 2, zN, terracottaTone);
-    g.box(PLAN_A - 4, ry, zS, PLAN_B + 4, ry + 2, zS, terracottaTone);
-    if (zN >= PLAN_C && zN <= PLAN_D) {
-      g.box(PLAN_A, PLATE, zN, PLAN_A + 2, ry, zN, plasterTone);
-      g.box(PLAN_B - 2, PLATE, zN, PLAN_B, ry, zN, plasterTone);
-    }
-    if (zS >= PLAN_C && zS <= PLAN_D) {
-      g.box(PLAN_A, PLATE, zS, PLAN_A + 2, ry, zS, plasterTone);
-      g.box(PLAN_B - 2, PLATE, zS, PLAN_B, ry, zS, plasterTone);
-    }
-    if (!isLod1) {
-      g.box(PLAN_A - 5, ry - 1, zN, PLAN_A - 4, ry + 3, zN, PAL.timberDark);
-      g.box(PLAN_A - 5, ry - 1, zS, PLAN_A - 4, ry + 3, zS, PAL.timberDark);
-      g.box(PLAN_B + 4, ry - 1, zN, PLAN_B + 5, ry + 3, zN, PAL.timberDark);
-      g.box(PLAN_B + 4, ry - 1, zS, PLAN_B + 5, ry + 3, zS, PAL.timberDark);
+    // Tile courses with subtle rib modulation every 6 voxels
+    for (const zRow of [zN, zS]) {
+      g.box(PLAN_A - 5, ry, zRow, PLAN_B + 5, ry + 3, zRow, dz % 5 === 0 ? MAT_PAINTS.terracottaAlt : MAT_PAINTS.terracotta);
+      if (zRow >= PLAN_C && zRow <= PLAN_D) {
+        g.box(PLAN_A, PLATE, zRow, PLAN_A + 3, ry, zRow, MAT_PAINTS.plaster);
+        g.box(PLAN_B - 3, PLATE, zRow, PLAN_B, ry, zRow, MAT_PAINTS.plaster);
+      }
+      if (!isLod1) {
+        // Carved cedar bargeboards at West & East gables
+        g.box(PLAN_A - 6, ry - 1, zRow, PLAN_A - 5, ry + 4, zRow, MAT_PAINTS.timberDark);
+        g.box(PLAN_B + 5, ry - 1, zRow, PLAN_B + 6, ry + 4, zRow, MAT_PAINTS.timberDark);
+      }
     }
   }
-  // Gilded bronze ridge cresting (`y = 114..117`)
-  g.box(PLAN_A - 5, PLATE + roofRise + 1, roofMidZ - 2, PLAN_B + 5, PLATE + roofRise + 4, roofMidZ + 2, PAL.roofRidge, MAT_METAL);
+  // Exposed cedar rafter tails along South & North eaves
+  if (!isLod1) {
+    for (let rx = PLAN_A - 2; rx <= PLAN_B + 2; rx += 7) {
+      g.box(rx, PLATE - 2, PLAN_C - 5, rx + 1, PLATE, PLAN_C, PAL.timberDark);
+      g.box(rx, PLATE - 2, PLAN_D, rx + 1, PLATE, PLAN_D + 5, PAL.timberDark);
+    }
+    // Gable king-post timber truss relief on West & East gables
+    for (const gx of [PLAN_A - 1, PLAN_B + 1]) {
+      g.box(gx, PLATE + 2, roofMidZ - 1, gx, PLATE + roofRise - 2, roofMidZ + 1, PAL.timberDark);
+      g.box(gx, PLATE + 16, roofMidZ - 24, gx, PLATE + 18, roofMidZ + 24, PAL.timberDark);
+    }
+  }
+  // Gilded bronze ridge cresting (`y = 145..149`)
+  g.box(PLAN_A - 6, PLATE + roofRise + 1, roofMidZ - 2, PLAN_B + 6, PLATE + roofRise + 5, roofMidZ + 2, MAT_PAINTS.bronze, MAT_METAL);
 }
 
 /**
- * 3. Continuous Walkable 1:2 East-West Switchback Cedar Staircase (0.16m -> 3.36m).
+ * 3. Continuous Walkable 1:2 East-West Switchback Cedar Staircase (0.1875m -> 3.375m).
  */
 function buildSwitchbackStaircase(g) {
-  // Carve full Floor 2 stairwell opening (`x = 67..124, z = 26..50, y = 40..41`) for >= 2.0m headroom
-  g.clearBox(67, FLOOR2_SLAB_Y0, 26, 124, FLOOR2_SLAB_Y1, 50);
+  // Carve full Floor 2 stairwell opening (`x = 85..158, z = 34..64, y = 51..53`) for >= 2.0m headroom
+  g.clearBox(85, FLOOR2_SLAB_Y0, 34, 158, FLOOR2_SLAB_Y1, 64);
 
-  // Flight 1: South run ascending West-to-East (`z = 39..50`, 12v = 0.96m wide, 20 steps, 1:2 slope)
-  for (let s = 0; s < 20; s += 1) {
-    const x0 = 66 + s * 2;
+  // Flight 1: South run ascending West-to-East (`z = 50..64`, 15v = 0.9375m wide, 25 steps, 1:2 slope)
+  for (let s = 0; s < 25; s += 1) {
+    const x0 = 84 + s * 2;
     const x1 = x0 + 2;
-    const sy = FLOOR1_TOP + s; // s=0 at y=2 .. s=19 at y=21
-    const baseY = Math.max(2, sy - 3);
-    g.box(x0, baseY, 39, x1, Math.max(baseY, sy - 1), 50, PAL.timberDark);
-    g.box(x0, sy, 39, x1, sy, 50, PAL.crateWood);
+    const sy = FLOOR1_TOP + s; // s=0 at y=3 .. s=24 at y=27
+    const baseY = Math.max(FLOOR1_TOP, sy - 3);
+    g.box(x0, baseY, 50, x1, Math.max(baseY, sy - 1), 64, MAT_PAINTS.timberDark);
+    g.box(x0, sy, 50, x1, sy, 64, MAT_PAINTS.crateWood);
   }
 
-  // East Mid-Landing (`x = 106..124, z = 26..50, y = 20..21`, top = 22 = 1.76m)
-  g.box(106, 19, 26, 124, 20, 50, PAL.timberDark);
-  g.box(106, 21, 26, 124, 21, 50, PAL.crateWood);
-  for (const [px, pz] of [[106, 26], [122, 26], [106, 48], [122, 48]]) {
-    g.box(px, 2, pz, px + 2, 19, pz + 2, PAL.timberDark);
+  // East Mid-Landing (`x = 135..158, z = 34..64, y = 26..27`, top = 28 = 1.75m)
+  g.box(135, 25, 34, 158, 26, 64, MAT_PAINTS.timberDark);
+  g.box(135, 27, 34, 158, 27, 64, MAT_PAINTS.crateWood);
+  for (const [px, pz] of [[135, 34], [156, 34], [135, 62], [156, 62]]) {
+    g.box(px, FLOOR1_TOP, pz, px + 2, 24, pz + 2, MAT_PAINTS.timberDark);
   }
 
-  // Flight 2: North run ascending East-to-West (`z = 26..37`, 12v = 0.96m wide, 20 steps, 1:2 slope)
-  for (let s = 0; s < 20; s += 1) {
-    const x1 = 106 - s * 2;
-    const x0 = x1 - 2; // s=19 reaches x=66, y=41 (flush with FLOOR2_SLAB_Y1)
-    const sy = 22 + s;
-    const baseY = Math.max(20, sy - 3);
-    g.box(x0, baseY, 26, x1, Math.max(baseY, sy - 1), 37, PAL.timberDark);
-    g.box(x0, sy, 26, x1, sy, 37, PAL.crateWood);
+  // Flight 2: North run ascending East-to-West (`z = 34..48`, 15v = 0.9375m wide, 26 steps, 1:2 slope)
+  for (let s = 0; s < 26; s += 1) {
+    const x1 = 135 - s * 2;
+    const x0 = x1 - 2; // s=25 reaches x=83, y=53 (flush with FLOOR2_SLAB_Y1)
+    const sy = 28 + s;
+    const baseY = Math.max(26, sy - 3);
+    g.box(x0, baseY, 34, x1, Math.max(baseY, sy - 1), 48, MAT_PAINTS.timberDark);
+    g.box(x0, sy, 34, x1, sy, 48, MAT_PAINTS.crateWood);
   }
 
-  // Divider newel post & 2F stairwell safety balustrades (leaving top landing `x = 66, z = 26..37` open)
-  g.box(105, 2, 38, 106, 52, 38, PAL.timberDark);
-  g.box(67, FLOOR2_TOP, 51, 124, 52, 51, PAL.timberDark);
-  g.box(66, FLOOR2_TOP, 38, 66, 52, 51, PAL.timberDark);
-  g.box(66, 51, 51, 124, 52, 52, PAL.timberLight);
-  g.box(65, 51, 38, 66, 52, 51, PAL.timberLight);
+  // Divider newel post & 2F stairwell safety balustrades (leaving top landing `x = 84, z = 34..48` open)
+  g.box(134, FLOOR1_TOP, 49, 135, 66, 49, PAL.timberDark);
+  g.box(85, FLOOR2_TOP, 65, 158, 66, 65, PAL.timberDark);
+  g.box(84, FLOOR2_TOP, 49, 84, 66, 65, PAL.timberDark);
+  g.box(84, 65, 65, 158, 67, 66, PAL.timberLight);
+  g.box(83, 65, 49, 84, 67, 65, PAL.timberLight);
 }
 
 function buildGlassPanes() {
   const panes = [];
-  // 1F Shopfront warm bazaar display windows (`x = 36..50, 100..114, z = ARCADE_BACK_Z - 1.5`)
-  for (const wx of [43, 107]) {
+  // 1F Shopfront warm bazaar display windows (`x = 55, 137, z = ARCADE_BACK_Z - 2`)
+  for (const wx of [55, 137]) {
     panes.push(
       Object.freeze({
-        position: Object.freeze([toX(wx), toY(21), toZ(ARCADE_BACK_Z - 1.5)]),
+        position: Object.freeze([toX(wx), toY(27), toZ(ARCADE_BACK_Z - 2)]),
         rotation: Object.freeze([0, 0, 0]),
-        size: Object.freeze([+(14.5 * VS).toFixed(4), +(14.5 * VS).toFixed(4)]),
+        size: Object.freeze([+(18 * VS).toFixed(4), +(18 * VS).toFixed(4)]),
         tint: 0xffd078,
       })
     );
   }
   // 2F South & North warm merchant windows
-  for (const wx of [35, 115]) {
+  for (const wx of [45, 149]) {
     panes.push(
       Object.freeze({
-        position: Object.freeze([toX(wx), toY(59), toZ(PLAN_D - 1.5)]),
+        position: Object.freeze([toX(wx), toY(75), toZ(PLAN_D - 2)]),
         rotation: Object.freeze([0, 0, 0]),
-        size: Object.freeze([+(10.5 * VS).toFixed(4), +(14.5 * VS).toFixed(4)]),
+        size: Object.freeze([+(12.5 * VS).toFixed(4), +(18 * VS).toFixed(4)]),
         tint: 0xffd98a,
       }),
       Object.freeze({
-        position: Object.freeze([toX(wx), toY(59), toZ(PLAN_C + 1.5)]),
+        position: Object.freeze([toX(wx), toY(75), toZ(PLAN_C + 2)]),
         rotation: Object.freeze([0, 0, 0]),
-        size: Object.freeze([+(10.5 * VS).toFixed(4), +(14.5 * VS).toFixed(4)]),
+        size: Object.freeze([+(12.5 * VS).toFixed(4), +(18 * VS).toFixed(4)]),
         tint: 0xffd98a,
       })
     );
   }
   // 2F West & East gallery windows
-  for (const wz of [42.5, 80.5]) {
+  for (const wz of [54, 103]) {
     panes.push(
       Object.freeze({
-        position: Object.freeze([toX(PLAN_A + 1.5), toY(58.5), toZ(wz)]),
+        position: Object.freeze([toX(PLAN_A + 2), toY(74.5), toZ(wz)]),
         rotation: Object.freeze([0, Math.PI * 0.5, 0]),
-        size: Object.freeze([+(9.5 * VS).toFixed(4), +(13.5 * VS).toFixed(4)]),
+        size: Object.freeze([+(12 * VS).toFixed(4), +(17 * VS).toFixed(4)]),
         tint: 0xffd98a,
       }),
       Object.freeze({
-        position: Object.freeze([toX(PLAN_B - 1.5), toY(58.5), toZ(wz)]),
+        position: Object.freeze([toX(PLAN_B - 2), toY(74.5), toZ(wz)]),
         rotation: Object.freeze([0, Math.PI * 0.5, 0]),
-        size: Object.freeze([+(9.5 * VS).toFixed(4), +(13.5 * VS).toFixed(4)]),
+        size: Object.freeze([+(12 * VS).toFixed(4), +(17 * VS).toFixed(4)]),
         tint: 0xffd98a,
       })
     );
@@ -655,7 +884,7 @@ function buildClothParts() {
   return Object.freeze([
     Object.freeze({
       name: 'spice_arcade_awning_west',
-      position: Object.freeze([toX(40), toY(34), toZ(PLAN_D + 1.6)]),
+      position: Object.freeze([toX(53), toY(44), toZ(PLAN_D + 2.2)]),
       rotation: Object.freeze([0, 0, 0]),
       size: Object.freeze([1.95, 0.72]),
       tint: PAL.clothRed,
@@ -666,7 +895,7 @@ function buildClothParts() {
     }),
     Object.freeze({
       name: 'spice_arcade_awning_center',
-      position: Object.freeze([toX(MID_X), toY(34), toZ(PLAN_D + 1.6)]),
+      position: Object.freeze([toX(MID_X), toY(44), toZ(PLAN_D + 2.2)]),
       rotation: Object.freeze([0, 0, 0]),
       size: Object.freeze([1.95, 0.72]),
       tint: PAL.clothOchre,
@@ -677,7 +906,7 @@ function buildClothParts() {
     }),
     Object.freeze({
       name: 'spice_arcade_awning_east',
-      position: Object.freeze([toX(112), toY(34), toZ(PLAN_D + 1.6)]),
+      position: Object.freeze([toX(143), toY(44), toZ(PLAN_D + 2.2)]),
       rotation: Object.freeze([0, 0, 0]),
       size: Object.freeze([1.95, 0.72]),
       tint: PAL.clothIndigo,
@@ -688,7 +917,7 @@ function buildClothParts() {
     }),
     Object.freeze({
       name: 'spice_bazaar_pennant_west',
-      position: Object.freeze([toX(56), toY(72), toZ(PLAN_D + 1.2)]),
+      position: Object.freeze([toX(72), toY(92), toZ(PLAN_D + 1.8)]),
       rotation: Object.freeze([0, 0, 0]),
       size: Object.freeze([0.46, 1.32]),
       tint: PAL.clothRed,
@@ -699,7 +928,7 @@ function buildClothParts() {
     }),
     Object.freeze({
       name: 'spice_bazaar_pennant_east',
-      position: Object.freeze([toX(96), toY(72), toZ(PLAN_D + 1.2)]),
+      position: Object.freeze([toX(124), toY(92), toZ(PLAN_D + 1.8)]),
       rotation: Object.freeze([0, 0, 0]),
       size: Object.freeze([0.46, 1.32]),
       tint: PAL.clothCream,
@@ -712,7 +941,13 @@ function buildClothParts() {
 }
 
 export function build(id = entryId, ctx = {}) {
-  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
+  let resolvedId = id;
+  let resolvedCtx = ctx;
+  if (typeof id === 'object' && id !== null) {
+    resolvedCtx = id;
+    resolvedId = entryId;
+  }
+  const effectiveCtx = { ...resolvedCtx, lodLevel: resolvedCtx.lodLevel ?? resolvedCtx.lod ?? 0 };
   const isLod1 = effectiveCtx.lodLevel >= 1;
 
   const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS });
@@ -723,7 +958,7 @@ export function build(id = entryId, ctx = {}) {
 
   effectiveCtx.inspectGrid?.(g, 'root');
 
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(resolvedId, g, effectiveCtx, {
     interiorMeta,
     interiorMode: 'procedural',
     groundOffsetY: 0,

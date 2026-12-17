@@ -2,41 +2,43 @@
  * @file src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_lost_miner_stonehut.js
  * Phase 4 S2 Mastercraft upgrade module for `pack_c9_deepwell_secret_floors_and_bosses`:
  * `c9_dws_enc_lost_miner_stonehut` (失落矿工石屋 / Lost Delver Masonry Shelter Hut).
+ * Variant B High-Resolution In-Place Craft Upgrade (VS = 0.0625m, S = 1.28)
  *
  * Deepwell side-adit lost-miner dry-masonry refuge architecture:
  * - Solid grounded rubble-stone plinth from y = 0 (`groundOffsetY = 0`) with front (+Z) rock
- *   approach steps and a carved subterranean wayfinder rune milestone (`emissive_rune` 2x5x2).
+ *   approach steps and a carved subterranean wayfinder rune milestone (`emissive_rune`).
  * - Forecourt dry-carved rough-stone ore-washing and seepage cistern trough
  *   (`forecourt_ore_wash_cistern`) fed by a rusted iron adit-seepage launder spout driven by
  *   strict v2 `waterLayout` (1 pool + 1 pour flow, zero static water voxels).
- * - Thick dry-stacked rubble walls reinforced by salvaged mine-shaft oak timbers and iron straps,
- *   arched stone portal (`archRing` via `wallFrame`), 6 iron-barred real glass windows
- *   (`glassPanes`), and patched slate-and-plank pitched roof with 4 physically anchored miner
- *   storm lanterns (`emissive_glow` 2x3x2).
+ * - Thick dry-stacked rubble walls reinforced by salvaged mine-shaft oak stepped pilasters
+ *   (`steppedPier`), stepped stone cornice corbels, corner quoins and iron straps, arched stone
+ *   portal and window crowns (`archRing` via `wallFrame`), 6 iron-barred real glass windows
+ *   (`glassPanes`), and patched slate-and-plank pitched roof with overlapping shingle courses,
+ *   rafter tails, and 4 physically anchored miner storm lanterns (`emissive_glow`).
  * - Walkable interior (`lost_miner_stonehut_room`) featuring a NW fieldstone coal stove and
- *   hearth (`emissive_glow` 4x3x4 coal embers + iron chimney stack), stacked dry firewood,
- *   timber bunk, ore-assay workbench with copper/quartz samples and delver journal, and
- *   iron-bound tool chest.
+ *   hearth (`emissive_glow` coal embers + iron chimney stack), stacked dry firewood, timber
+ *   bunk, ore-assay workbench with copper/quartz samples and delver journal, iron-bound tool
+ *   chest, and exposed timber ceiling joists.
  * - 4 mine-safety marker pennants and worn canvas draft-curtains (`clothParts`), and 3 pivot-
  *   centered kinetic sub-meshes (`localMinY === 0`, zero double-offset): hanging ore-pulley
  *   bucket, ridge pickaxe draft vane, and swaying miner refuge signboard.
  */
 
-import { archRing, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_dws_enc_lost_miner_stonehut';
 
-const VS = 0.08; // 12.5 voxels/m
-const W = 132; // 10.56m
-const H = 96; // 7.68m
-const D = 112; // 8.96m
+const VS = 0.0625; // 16 voxels/m
+const W = 170; // 10.625m
+const H = 124; // 7.75m
+const D = 144; // 9.00m
 
-const CX = 66;
-const CZ = 56;
-const FLOOR_Y = 8;
-const PLATE_Y = 48;
+const CX = 85;
+const CZ = 72;
+const FLOOR_Y = 10;
+const PLATE_Y = 61;
 
 const BUCKET_NODE = 'miner_hut_ore_pulley_bucket';
 const VANE_NODE = 'miner_hut_draft_wind_vane';
@@ -60,10 +62,10 @@ const staticVec3 = (vx, vy, vz) =>
   ]);
 
 export const facadePlan = Object.freeze({
-  a: 16,
-  b: 116,
-  c: 16,
-  d: 84,
+  a: 20,
+  b: 149,
+  c: 20,
+  d: 108,
   grade: FLOOR_Y,
   plate: PLATE_Y,
 });
@@ -77,7 +79,7 @@ export const interiorMeta = Object.freeze({
       name: '旧矿脉干砌石屋避难室',
       floor: 1,
       floorYMeters: r3(FLOOR_Y * VS),
-      boundsVoxels: Object.freeze({ x0: 21, x1: 111, y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: 21, z1: 79 }),
+      boundsVoxels: Object.freeze({ x0: 27, x1: 142, y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: 27, z1: 101 }),
       walkable: true,
     }),
   ]),
@@ -86,7 +88,7 @@ export const interiorMeta = Object.freeze({
       id: 'south_miner_hut_steps',
       fromFloor: 0,
       toFloor: 1,
-      boundsVoxels: Object.freeze({ x0: 50, x1: 82, y0: 0, y1: FLOOR_Y, z0: 84, z1: 96 }),
+      boundsVoxels: Object.freeze({ x0: 64, x1: 105, y0: 0, y1: FLOOR_Y, z0: 108, z1: 123 }),
       direction: 'north',
     }),
   ]),
@@ -95,19 +97,19 @@ export const interiorMeta = Object.freeze({
       id: 'south_miner_hut_portal',
       face: 'front',
       floor: 1,
-      clearWidthMeters: r3(24 * VS),
-      clearHeightMeters: r3(28 * VS),
-      boundsVoxels: Object.freeze({ x0: 54, x1: 77, y0: FLOOR_Y + 1, y1: 37, z0: 79, z1: 86 }),
+      clearWidthMeters: r3(31 * VS),
+      clearHeightMeters: r3(36 * VS),
+      boundsVoxels: Object.freeze({ x0: 70, x1: 100, y0: FLOOR_Y + 1, y1: 47, z0: 101, z1: 111 }),
     }),
   ]),
   waterCavities: Object.freeze([
     Object.freeze({
       id: 'forecourt_ore_wash_cistern',
       kind: 'ore_wash_seepage_trough',
-      bedYMeters: r4(5 * VS),
-      rimYMeters: r4(10 * VS),
-      surfaceYMeters: r4(9.0 * VS),
-      boundsVoxels: Object.freeze({ x0: 21, y0: 5, z0: 91, x1: 39, y1: 10, z1: 97 }),
+      bedYMeters: r4(6 * VS),
+      rimYMeters: r4(13 * VS),
+      surfaceYMeters: r4(11.5 * VS),
+      boundsVoxels: Object.freeze({ x0: 27, y0: 6, z0: 116, x1: 50, y1: 13, z1: 124 }),
     }),
   ]),
 });
@@ -117,57 +119,57 @@ const INTERACTION_SOCKETS = Object.freeze([
     id: 'sock_coal_stove_hearth',
     role: 'light',
     label: '添柴拨旺取暖石灶与矿工提灯',
-    approachLocal: Object.freeze({ position: staticPos(40, FLOOR_Y, 34) }),
-    contactLocal: Object.freeze({ position: staticPos(29, FLOOR_Y + 7, 29) }),
-    exitLocal: Object.freeze({ position: staticPos(44, FLOOR_Y, 40) }),
+    approachLocal: Object.freeze({ position: staticPos(51, FLOOR_Y, 44) }),
+    contactLocal: Object.freeze({ position: staticPos(37, FLOOR_Y + 9, 37) }),
+    exitLocal: Object.freeze({ position: staticPos(56, FLOOR_Y, 51) }),
   }),
   Object.freeze({
     id: 'sock_miner_tool_chest',
     role: 'storage',
     label: '开启旧矿工铁箍工具补给箱',
-    approachLocal: Object.freeze({ position: staticPos(92, FLOOR_Y, 36) }),
-    contactLocal: Object.freeze({ position: staticPos(102, FLOOR_Y + 7, 28) }),
-    exitLocal: Object.freeze({ position: staticPos(88, FLOOR_Y, 42) }),
+    approachLocal: Object.freeze({ position: staticPos(118, FLOOR_Y, 46) }),
+    contactLocal: Object.freeze({ position: staticPos(131, FLOOR_Y + 9, 36) }),
+    exitLocal: Object.freeze({ position: staticPos(113, FLOOR_Y, 54) }),
   }),
   Object.freeze({
     id: 'sock_miner_journal_text',
     role: 'text',
     label: '翻阅旧矿脉枯竭日志与矿样手记',
-    approachLocal: Object.freeze({ position: staticPos(88, FLOOR_Y, 60) }),
-    contactLocal: Object.freeze({ position: staticPos(98, FLOOR_Y + 9, 60) }),
-    exitLocal: Object.freeze({ position: staticPos(82, FLOOR_Y, 60) }),
+    approachLocal: Object.freeze({ position: staticPos(113, FLOOR_Y, 77) }),
+    contactLocal: Object.freeze({ position: staticPos(125, FLOOR_Y + 12, 77) }),
+    exitLocal: Object.freeze({ position: staticPos(105, FLOOR_Y, 77) }),
   }),
   Object.freeze({
     id: 'sock_ore_wash_cistern_water',
     role: 'water',
     label: '检视门前渗水洗矿蓄水石槽',
-    approachLocal: Object.freeze({ position: staticPos(30, 2, 102) }),
-    contactLocal: Object.freeze({ position: staticPos(30, 9, 94) }),
-    exitLocal: Object.freeze({ position: staticPos(30, 2, 106) }),
+    approachLocal: Object.freeze({ position: staticPos(38, 3, 131) }),
+    contactLocal: Object.freeze({ position: staticPos(38, 12, 120) }),
+    exitLocal: Object.freeze({ position: staticPos(38, 3, 136) }),
   }),
   Object.freeze({
     id: 'sock_wayfinder_rune_clue',
     role: 'clue',
     label: '辨识井下指路符文矿标石柱',
-    approachLocal: Object.freeze({ position: staticPos(86, 2, 96) }),
-    contactLocal: Object.freeze({ position: staticPos(92, 18, 91) }),
-    exitLocal: Object.freeze({ position: staticPos(86, 2, 100) }),
+    approachLocal: Object.freeze({ position: staticPos(110, 3, 123) }),
+    contactLocal: Object.freeze({ position: staticPos(118, 23, 116) }),
+    exitLocal: Object.freeze({ position: staticPos(110, 3, 128) }),
   }),
   Object.freeze({
     id: 'sock_ore_pulley_control',
     role: 'control',
     label: '拉动门廊吊矿木桶铁滑轮',
-    approachLocal: Object.freeze({ position: staticPos(34, 2, 98) }),
-    contactLocal: Object.freeze({ position: staticPos(30, 38, 92) }),
-    exitLocal: Object.freeze({ position: staticPos(38, 2, 102) }),
+    approachLocal: Object.freeze({ position: staticPos(44, 3, 125) }),
+    contactLocal: Object.freeze({ position: staticPos(38, 49, 118) }),
+    exitLocal: Object.freeze({ position: staticPos(49, 3, 131) }),
   }),
   Object.freeze({
     id: 'sock_refuge_sign_control',
     role: 'control',
     label: '拨动门侧矿镐避难木牌',
-    approachLocal: Object.freeze({ position: staticPos(118, 2, 92) }),
-    contactLocal: Object.freeze({ position: staticPos(119, 28, 85) }),
-    exitLocal: Object.freeze({ position: staticPos(120, 2, 96) }),
+    approachLocal: Object.freeze({ position: staticPos(151, 3, 118) }),
+    contactLocal: Object.freeze({ position: staticPos(152, 36, 109) }),
+    exitLocal: Object.freeze({ position: staticPos(154, 3, 123) }),
   }),
 ]);
 
@@ -187,7 +189,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.1,
     speed: 1.2,
     phase: 0.2,
-    pivot: staticVec3(30, 44, 92),
+    pivot: staticVec3(38, 56, 118),
   }),
   Object.freeze({
     id: VANE_NODE,
@@ -198,7 +200,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.38,
     speed: 1.15,
     phase: 0.6,
-    pivot: staticVec3(66, 78, 50),
+    pivot: staticVec3(CX, 100, 64),
   }),
   Object.freeze({
     id: SIGN_NODE,
@@ -209,7 +211,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.12,
     speed: 1.35,
     phase: 1.5,
-    pivot: staticVec3(119, 32, 85),
+    pivot: staticVec3(152, 41, 109),
   }),
 ]);
 
@@ -220,7 +222,7 @@ export const atomicSpec = Object.freeze({
       id: 'port_coal_stove_light',
       kind: 'light',
       socket: 'sock_coal_stove_hearth',
-      at: staticVec3(29, FLOOR_Y + 7, 29),
+      at: staticVec3(37, FLOOR_Y + 9, 37),
     }),
     Object.freeze({
       id: 'port_miner_chest_storage',
@@ -228,39 +230,39 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_miner_tool_chest',
       slots: 14,
       accepts: Object.freeze(['iron_pickaxe', 'coal_briquette', 'copper_ore', 'lamp_oil']),
-      at: staticVec3(102, FLOOR_Y + 7, 28),
+      at: staticVec3(131, FLOOR_Y + 9, 36),
     }),
     Object.freeze({
       id: 'port_miner_journal_text',
       kind: 'text',
       socket: 'sock_miner_journal_text',
-      at: staticVec3(98, FLOOR_Y + 9, 60),
+      at: staticVec3(125, FLOOR_Y + 12, 77),
     }),
     Object.freeze({
       id: 'port_ore_cistern_water',
       kind: 'water',
       socket: 'sock_ore_wash_cistern_water',
-      at: staticVec3(30, 9, 94),
+      at: staticVec3(38, 12, 120),
     }),
     Object.freeze({
       id: 'port_wayfinder_rune_clue',
       kind: 'clue',
       socket: 'sock_wayfinder_rune_clue',
-      at: staticVec3(92, 18, 91),
+      at: staticVec3(118, 23, 116),
     }),
     Object.freeze({
       id: 'port_ore_pulley_control',
       kind: 'control',
       socket: 'sock_ore_pulley_control',
       node: BUCKET_NODE,
-      at: staticVec3(30, 38, 92),
+      at: staticVec3(38, 49, 118),
     }),
     Object.freeze({
       id: 'port_refuge_sign_control',
       kind: 'control',
       socket: 'sock_refuge_sign_control',
       node: SIGN_NODE,
-      at: staticVec3(119, 28, 85),
+      at: staticVec3(152, 36, 109),
     }),
   ]),
 });
@@ -274,8 +276,9 @@ export const spec = Object.freeze({
   familyId: 'deepwell_lost_miner_shelters',
   variantId: 'p4s2_lost_miner_stonehut',
   voxelSize: VS,
+  voxelSizeMeters: VS,
   dimensions: Object.freeze([W, H, D]),
-  doorClearWidthM: r3(24 * VS),
+  doorClearWidthM: r3(31 * VS),
   facadePlan,
   interiorMeta,
   furnishingMeta,
@@ -353,209 +356,315 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
 }
 
 export function build(id = entryId, ctx = {}) {
+  const resolvedId = typeof id === 'string' ? id : entryId;
+  const resolvedCtx = id && typeof id === 'object' ? id : ctx;
+  const lodLevel = resolvedCtx.lodLevel ?? resolvedCtx.lod ?? 0;
+  const isLod1 = lodLevel >= 1;
   const g = grid(W, H, D, VS);
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   // VoxelV3SurfaceCraft procedural Forge-Amber Lost-Miner Stonehut palette (15 distinct surfaces)
-  const C_RUBBLE_DARK = paint('ashlar', 0x3e3c39);
-  const C_RUBBLE_MID = paint('ashlar', 0x5c5954);
-  const C_RUBBLE_LIGHT = paint('ashlar', 0x7d7972);
-  const C_RUBBLE_TRIM = paint('ashlar', 0x9c968c);
-  const C_DAMP_MOSS = paint('plaster', 0x4b5c42);
-  const C_PITWOOD_DARK = paint('timber', 0x3d2a1d);
-  const C_PITWOOD_MID = paint('timber', 0x61442e);
-  const C_PITWOOD_WARM = paint('timber', 0x855e3e);
-  const C_SLATE_PATCH = paint('tile', 0x37414a);
-  const C_RUST_IRON = paint('metal', 0x54382d);
-  const C_IRON_DARK = paint('metal', 0x26292e);
-  const C_ORE_COPPER = paint('metal', 0xb5763f);
-  const C_ORE_QUARTZ = paint('plaster', 0xd9d2c5);
-  const C_BLANKET = paint('fur', 0x6b4b3d);
-  const C_LEDGER = paint('silk', 0xe0d4b8);
+  const C_RUBBLE_DARK = isLod1 ? 0x3e3c39 : paint('ashlar', 0x3e3c39);
+  const C_RUBBLE_MID = isLod1 ? 0x5c5954 : paint('ashlar', 0x5c5954);
+  const C_RUBBLE_LIGHT = isLod1 ? 0x7d7972 : paint('ashlar', 0x7d7972);
+  const C_RUBBLE_TRIM = isLod1 ? 0x9c968c : paint('ashlar', 0x9c968c);
+  const C_DAMP_MOSS = isLod1 ? 0x4b5c42 : paint('plaster', 0x4b5c42);
+  const C_PITWOOD_DARK = isLod1 ? 0x3d2a1d : paint('timber', 0x3d2a1d);
+  const C_PITWOOD_MID = isLod1 ? 0x61442e : paint('timber', 0x61442e);
+  const C_PITWOOD_WARM = isLod1 ? 0x855e3e : paint('timber', 0x855e3e);
+  const C_SLATE_PATCH = isLod1 ? 0x37414a : paint('tile', 0x37414a);
+  const C_RUST_IRON = isLod1 ? 0x54382d : paint('metal', 0x54382d);
+  const C_IRON_DARK = isLod1 ? 0x26292e : paint('metal', 0x26292e);
+  const C_ORE_COPPER = isLod1 ? 0xb5763f : paint('metal', 0xb5763f);
+  const C_ORE_QUARTZ = isLod1 ? 0xd9d2c5 : paint('plaster', 0xd9d2c5);
+  const C_BLANKET = isLod1 ? 0x6b4b3d : paint('fur', 0x6b4b3d);
+  const C_LEDGER = isLod1 ? 0xe0d4b8 : paint('silk', 0xe0d4b8);
 
-  const A = facadePlan.a; // 16
-  const B = facadePlan.b; // 116
-  const C = facadePlan.c; // 16
-  const DW = facadePlan.d; // 84
+  const A = facadePlan.a; // 20
+  const B = facadePlan.b; // 149
+  const C = facadePlan.c; // 20
+  const DW = facadePlan.d; // 108
 
   // 1. Solid Grounded Dry-Masonry Rubble Plinth (`y = 0..FLOOR_Y`, solid to y = 0)
-  g.box(8, 0, 8, 124, 2, 104, C_RUBBLE_DARK);
-  g.box(A - 2, 3, C - 2, B + 2, FLOOR_Y, DW + 4, C_RUBBLE_MID);
+  g.box(10, 0, 10, 159, 3, 133, C_RUBBLE_DARK);
+  g.box(A - 3, 4, C - 3, B + 3, FLOOR_Y, DW + 5, C_RUBBLE_MID);
   g.box(A, FLOOR_Y, C, B, FLOOR_Y, DW, C_RUBBLE_LIGHT);
-  // Damp cavern moss patches along base skirt
-  for (let z = C; z <= DW; z += 14) {
-    g.box(10, 1, z, 13, 3, Math.min(z + 5, DW), C_DAMP_MOSS);
-    g.box(119, 1, z, 122, 3, Math.min(z + 5, DW), C_DAMP_MOSS);
+  // Damp cavern moss patches & rough dressed plinth edge stones along base skirt
+  if (!isLod1) {
+    for (let z = C; z <= DW; z += 12) {
+      g.box(13, 1, z, 17, 4, Math.min(z + 5, DW), C_DAMP_MOSS);
+      g.box(152, 1, z, 156, 4, Math.min(z + 5, DW), C_DAMP_MOSS);
+    }
+    for (let x = A - 2; x <= B + 2; x += 6) {
+      g.box(x, 4, C - 4, x + 2, 7, C - 3, C_RUBBLE_TRIM);
+      g.box(x, 4, DW + 5, x + 2, 7, DW + 6, C_RUBBLE_TRIM);
+    }
+    for (let z = C - 2; z <= DW + 2; z += 6) {
+      g.box(A - 4, 4, z, A - 3, 7, z + 2, C_RUBBLE_TRIM);
+      g.box(B + 3, 4, z, B + 4, 7, z + 2, C_RUBBLE_TRIM);
+    }
   }
 
-  // 2. Front (+Z) Rock Approach Steps (`x = 50..82, z = 85..96`) & Wayfinder Rune Milestone
-  for (let step = 0; step < 4; step += 1) {
+  // 2. Front (+Z) Rock Approach Steps (`x = 64..105, z = 110..123`) & Wayfinder Rune Milestone
+  for (let step = 0; step < 5; step += 1) {
     const syTop = FLOOR_Y - step * 2;
     const z0 = DW + 2 + step * 3;
     const z1 = z0 + 2;
-    g.box(50 - step, 0, z0, 82 + step, Math.max(2, syTop), z1, step % 2 === 0 ? C_RUBBLE_TRIM : C_RUBBLE_MID);
+    g.box(64 - step, 0, z0, 105 + step, Math.max(3, syTop), z1, step % 2 === 0 ? C_RUBBLE_TRIM : C_RUBBLE_MID);
   }
-  // Subterranean Wayfinder Rune Milestone beside front-east steps (`x = 89..95, z = 88..94, y = 2..28`)
-  g.box(89, 2, 88, 95, 10, 94, C_RUBBLE_DARK);
-  g.box(90, 11, 89, 94, 24, 93, C_RUBBLE_MID);
-  g.box(89, 24, 88, 95, 26, 94, C_RUBBLE_TRIM);
-  g.box(91, 27, 90, 93, 28, 92, C_ORE_COPPER);
-  // Physically embedded 2x5x2 wayfinder rune core (`emissive_rune`)
-  g.box(91, 15, 92, 92, 20, 93, 0x5ee0ff, 'emissive_rune');
+  // Subterranean Wayfinder Rune Milestone beside front-east steps
+  g.box(114, 3, 113, 122, 13, 120, C_RUBBLE_DARK);
+  g.box(115, 14, 114, 121, 31, 119, C_RUBBLE_MID);
+  g.box(114, 31, 113, 122, 33, 120, C_RUBBLE_TRIM);
+  g.box(117, 34, 115, 119, 36, 118, C_ORE_COPPER);
+  // Physically embedded wayfinder rune core (`emissive_rune`)
+  g.box(117, 19, 118, 119, 26, 119, 0x5ee0ff, 'emissive_rune');
 
-  // 3. Forecourt Dry-Carved Ore-Washing & Seepage Cistern Trough (`x = 18..42, z = 88..100, y = 2..10`)
-  g.box(18, 2, 88, 42, 10, 100, C_RUBBLE_MID);
-  g.box(17, 9, 87, 43, 10, 101, C_RUBBLE_TRIM);
+  // 3. Forecourt Dry-Carved Ore-Washing & Seepage Cistern Trough (`x = 23..54, z = 113..128, y = 3..13`)
+  g.box(23, 3, 113, 54, 13, 128, C_RUBBLE_MID);
+  g.box(22, 12, 112, 55, 13, 129, C_RUBBLE_TRIM);
   // Genuine hollow dry-stone cavity (ZERO static water voxels; waterLayout v2 fills this)
-  g.clearBox(21, 5, 91, 39, 10, 97);
-  // Rusted iron adit-seepage launder spout feeding cistern (`x = 28..32, z = 84..91`)
-  g.box(27, 2, 85, 33, 15, 88, C_RUBBLE_DARK);
-  g.box(29, 13, 88, 31, 15, 92, C_RUST_IRON);
+  g.clearBox(27, 6, 116, 50, 13, 124);
+  // Rusted iron adit-seepage launder spout feeding cistern
+  g.box(35, 3, 109, 42, 19, 113, C_RUBBLE_DARK);
+  g.box(37, 17, 113, 40, 19, 118, C_RUST_IRON);
 
   // 4. Thick Dry-Stacked Rubble Walls with Salvaged Pit-Timber Braces (`y = FLOOR_Y..PLATE_Y`)
-  g.box(A, FLOOR_Y, C, B, PLATE_Y, C + 5, C_RUBBLE_MID);
-  g.box(A, FLOOR_Y, DW - 5, B, PLATE_Y, DW, C_RUBBLE_MID);
-  g.box(A, FLOOR_Y, C, A + 5, PLATE_Y, DW, C_RUBBLE_MID);
-  g.box(B - 5, FLOOR_Y, C, B, PLATE_Y, DW, C_RUBBLE_MID);
+  g.box(A, FLOOR_Y, C, B, PLATE_Y, C + 6, C_RUBBLE_MID);
+  g.box(A, FLOOR_Y, DW - 6, B, PLATE_Y, DW, C_RUBBLE_MID);
+  g.box(A, FLOOR_Y, C, A + 6, PLATE_Y, DW, C_RUBBLE_MID);
+  g.box(B - 6, FLOOR_Y, C, B, PLATE_Y, DW, C_RUBBLE_MID);
 
-  // Alternating rough-stone quoin blocks & salvaged adit timber reinforcement posts
-  for (const px of [A, 44, 88, B]) {
-    g.box(px - 2, FLOOR_Y, C - 2, px + 2, PLATE_Y + 2, C + 4, C_PITWOOD_DARK);
-    g.box(px - 2, FLOOR_Y, DW - 4, px + 2, PLATE_Y + 2, DW + 2, C_PITWOOD_DARK);
+  // Salvaged adit timber corner reinforcement posts & alternating dressed corner quoins
+  for (const px of [A, B]) {
+    g.box(px - 2, FLOOR_Y, C - 2, px + 2, PLATE_Y + 2, C + 5, C_PITWOOD_DARK);
+    g.box(px - 2, FLOOR_Y, DW - 5, px + 2, PLATE_Y + 2, DW + 2, C_PITWOOD_DARK);
   }
-  for (const pz of [34, 50, 66]) {
-    g.box(A - 2, FLOOR_Y, pz - 2, A + 4, PLATE_Y + 2, pz + 2, C_PITWOOD_DARK);
-    g.box(B - 4, FLOOR_Y, pz - 2, B + 2, PLATE_Y + 2, pz + 2, C_PITWOOD_DARK);
-  }
-  // Iron tie-beam straps around mid-wall
-  g.box(A - 1, 24, C - 1, B + 1, 25, DW + 1, C_RUST_IRON);
-  g.clearBox(A + 6, 24, C + 6, B - 6, 25, DW - 6);
-
-  // 5. Front (+Z) Arched Stone Shelter Portal (`x = 54..77, y = 9..37`)
-  g.clearBox(54, FLOOR_Y + 1, DW - 7, 77, 26, DW + 3);
-  for (let y = 27; y <= 39; y += 1) {
-    const dy = y - 26;
-    const hw = Math.round(12 * Math.sqrt(Math.max(0, 1 - (dy / 13) * (dy / 13))));
-    if (hw > 0) {
-      g.clearBox(CX - hw, y, DW - 7, CX + hw - 1, y, DW + 3);
+  if (!isLod1) {
+    for (let qy = FLOOR_Y + 2; qy <= PLATE_Y - 4; qy += 6) {
+      const longX = ((qy - FLOOR_Y) / 6) % 2 === 0;
+      const dx = longX ? 5 : 3;
+      const dz = longX ? 3 : 5;
+      g.box(A - 2, qy, C - 2, A + dx, qy + 3, C + dz, C_RUBBLE_TRIM);
+      g.box(B - dx, qy, C - 2, B + 2, qy + 3, C + dz, C_RUBBLE_TRIM);
+      g.box(A - 2, qy, DW - dz, A + dx, qy + 3, DW + 2, C_RUBBLE_TRIM);
+      g.box(B - dx, qy, DW - dz, B + 2, qy + 3, DW + 2, C_RUBBLE_TRIM);
+    }
+    // Stepped stone cornice corbels under roof eaves along all 4 facades
+    for (let cx = A + 4; cx <= B - 4; cx += 5) {
+      g.box(cx, PLATE_Y - 3, C - 2, cx + 1, PLATE_Y - 1, C, C_RUBBLE_TRIM);
+      g.box(cx, PLATE_Y - 3, DW, cx + 1, PLATE_Y - 1, DW + 2, C_RUBBLE_TRIM);
+    }
+    for (let cz = C + 4; cz <= DW - 4; cz += 5) {
+      g.box(A - 2, PLATE_Y - 3, cz, A, PLATE_Y - 1, cz + 1, C_RUBBLE_TRIM);
+      g.box(B, PLATE_Y - 3, cz, B + 2, PLATE_Y - 1, cz + 1, C_RUBBLE_TRIM);
+    }
+    // Recessed horizontal dry-masonry stringcourse & iron rivet plates
+    for (let rx = A + 6; rx <= B - 6; rx += 10) {
+      g.box(rx, 30, C - 2, rx + 2, 33, C - 1, C_IRON_DARK);
+      g.box(rx, 30, DW + 1, rx + 2, 33, DW + 2, C_IRON_DARK);
+    }
+    for (let rz = C + 6; rz <= DW - 6; rz += 10) {
+      g.box(A - 2, 30, rz, A - 1, 33, rz + 2, C_IRON_DARK);
+      g.box(B + 1, 30, rz, B + 2, 33, rz + 2, C_IRON_DARK);
     }
   }
+  // Iron tie-beam straps around mid-wall
+  g.box(A - 1, 31, C - 1, B + 1, 32, DW + 1, C_RUST_IRON);
+  g.clearBox(A + 7, 31, C + 7, B - 7, 32, DW - 7);
+
+  // 6.25cm Architectural Relief: stepped pilasters & radial stone arch rings on all 4 facades
   const frontStamp = wallFrame(g, 'front', DW);
+  const rearStamp = wallFrame(g, 'rear', C);
+  const westStamp = wallFrame(g, 'left', A);
+  const eastStamp = wallFrame(g, 'right', B);
+
+  if (!isLod1) {
+    for (const cx of [25, 57, 113, 144]) {
+      steppedPier(frontStamp, { center: cx, base: FLOOR_Y + 1, spring: PLATE_Y - 2, half: 2, stone: C_PITWOOD_DARK, trim: C_RUBBLE_TRIM });
+    }
+    for (const cx of [25, 51, 88, 128, 144]) {
+      steppedPier(rearStamp, { center: cx, base: FLOOR_Y + 1, spring: PLATE_Y - 2, half: 2, stone: C_PITWOOD_DARK, trim: C_RUBBLE_TRIM });
+    }
+    for (const cz of [27, 46, 82, 101]) {
+      steppedPier(westStamp, { center: cz, base: FLOOR_Y + 1, spring: PLATE_Y - 2, half: 2, stone: C_PITWOOD_DARK, trim: C_RUBBLE_TRIM });
+      steppedPier(eastStamp, { center: cz, base: FLOOR_Y + 1, spring: PLATE_Y - 2, half: 2, stone: C_PITWOOD_DARK, trim: C_RUBBLE_TRIM });
+    }
+    // Arched stone lintel crowns over all 6 iron-barred windows
+    archRing(frontStamp, { center: 39, spring: 44, radius: 8, thickness: 2, depth: 3, stone: C_RUBBLE_TRIM, joint: C_RUBBLE_DARK, key: C_ORE_COPPER });
+    archRing(frontStamp, { center: 130, spring: 44, radius: 8, thickness: 2, depth: 3, stone: C_RUBBLE_TRIM, joint: C_RUBBLE_DARK, key: C_ORE_COPPER });
+    archRing(westStamp, { center: 64, spring: 44, radius: 10, thickness: 2, depth: 3, stone: C_RUBBLE_TRIM, joint: C_RUBBLE_DARK, key: C_ORE_COPPER });
+    archRing(eastStamp, { center: 64, spring: 44, radius: 10, thickness: 2, depth: 3, stone: C_RUBBLE_TRIM, joint: C_RUBBLE_DARK, key: C_ORE_COPPER });
+    archRing(rearStamp, { center: 67, spring: 44, radius: 8, thickness: 2, depth: 3, stone: C_RUBBLE_TRIM, joint: C_RUBBLE_DARK, key: C_ORE_COPPER });
+    archRing(rearStamp, { center: 110, spring: 44, radius: 8, thickness: 2, depth: 3, stone: C_RUBBLE_TRIM, joint: C_RUBBLE_DARK, key: C_ORE_COPPER });
+  }
+
+  // 5. Front (+Z) Arched Stone Shelter Portal (`x = 70..100, y = 11..47`)
   archRing(frontStamp, {
     center: CX,
-    spring: 26,
-    radius: 12,
-    thickness: 3,
+    spring: 33,
+    radius: 15,
+    thickness: 4,
     depth: 6,
     stone: C_RUBBLE_TRIM,
     joint: C_RUBBLE_DARK,
     key: C_ORE_COPPER,
   });
+  g.clearBox(70, FLOOR_Y + 1, DW - 8, 100, 33, DW + 4);
+  for (let y = 34; y <= 48; y += 1) {
+    const dy = y - 33;
+    const hw = Math.floor(Math.sqrt(Math.max(0, 15 * 15 - dy * dy)));
+    if (hw > 0) {
+      g.clearBox(CX - hw, y, DW - 8, CX + hw, y, DW + 4);
+    }
+  }
 
   // 6. 6 Iron-Barred Real-Glass Windows (`glassPanes`)
   const glassRecords = [];
-  for (const [wid, x0, x1] of [['win_front_west', 24, 36], ['win_front_east', 96, 108]]) {
-    g.clearBox(x0, 26, DW - 6, x1, 37, DW + 1);
-    g.box(x0 - 1, 24, DW - 5, x1 + 1, 25, DW + 1, C_RUBBLE_TRIM);
-    g.box(x0 - 1, 38, DW - 5, x1 + 1, 39, DW + 1, C_PITWOOD_DARK);
-    g.box(Math.floor((x0 + x1) / 2), 26, DW - 3, Math.floor((x0 + x1) / 2), 37, DW - 2, C_IRON_DARK);
-    glassRecords.push({ id: wid, axis: 'z', x: (x0 + x1 + 1) * 0.5, y: 32, z: DW - 2.5, w: 13 * VS, h: 12 * VS });
+  for (const [wid, x0, x1] of [['win_front_west', 31, 47], ['win_front_east', 122, 138]]) {
+    g.clearBox(x0, 33, DW - 7, x1, 47, DW + 2);
+    g.box(x0 - 2, 31, DW - 6, x1 + 2, 32, DW + 2, C_RUBBLE_TRIM);
+    if (!isLod1) {
+      g.box(x0 - 2, 33, DW - 1, x0 - 1, 47, DW + 1, C_RUBBLE_TRIM);
+      g.box(x1 + 1, 33, DW - 1, x1 + 2, 47, DW + 1, C_RUBBLE_TRIM);
+      for (const bx of [x0 + 4, Math.floor((x0 + x1) / 2), x1 - 4]) {
+        g.box(bx, 33, DW - 3, bx, 47, DW - 2, C_IRON_DARK);
+      }
+      g.box(x0, 38, DW - 3, x1, 38, DW - 2, C_IRON_DARK);
+      g.box(x0, 43, DW - 3, x1, 43, DW - 2, C_IRON_DARK);
+    }
+    glassRecords.push({ id: wid, axis: 'z', x: (x0 + x1 + 1) * 0.5, y: 40, z: DW - 3, w: 17 * VS, h: 15 * VS });
   }
-  for (const [wid, sx, gx] of [['win_west_side', A, A + 2.5], ['win_east_side', B - 5, B - 2.5]]) {
-    g.clearBox(sx - 1, 26, 42, sx + 6, 37, 58);
-    g.box(sx, 24, 41, sx + 5, 25, 59, C_RUBBLE_TRIM);
-    g.box(sx, 38, 41, sx + 5, 39, 59, C_PITWOOD_DARK);
-    g.box(sx + 2, 26, 50, sx + 3, 37, 50, C_IRON_DARK);
-    glassRecords.push({ id: wid, axis: 'x', x: gx, y: 32, z: 50.5, w: 17 * VS, h: 12 * VS });
+  for (const [wid, sx, gx] of [['win_west_side', A, A + 3], ['win_east_side', B - 6, B - 3]]) {
+    g.clearBox(sx - 2, 33, 54, sx + 7, 47, 74);
+    g.box(sx - 1, 31, 52, sx + 7, 32, 76, C_RUBBLE_TRIM);
+    if (!isLod1) {
+      for (const bz of [59, 64, 69]) {
+        g.box(sx + 3, 33, bz, sx + 4, 47, bz, C_IRON_DARK);
+      }
+      g.box(sx + 3, 38, 54, sx + 4, 38, 74, C_IRON_DARK);
+      g.box(sx + 3, 43, 54, sx + 4, 43, 74, C_IRON_DARK);
+    }
+    glassRecords.push({ id: wid, axis: 'x', x: gx, y: 40, z: 64.5, w: 21 * VS, h: 15 * VS });
   }
-  for (const [wid, x0, x1] of [['win_rear_west', 46, 58], ['win_rear_east', 80, 92]]) {
-    g.clearBox(x0, 26, C - 1, x1, 37, C + 6);
-    g.box(x0 - 1, 24, C - 1, x1 + 1, 25, C + 5, C_RUBBLE_TRIM);
-    g.box(x0 - 1, 38, C - 1, x1 + 1, 39, C + 5, C_PITWOOD_DARK);
-    g.box(Math.floor((x0 + x1) / 2), 26, C + 2, Math.floor((x0 + x1) / 2), 37, C + 3, C_IRON_DARK);
-    glassRecords.push({ id: wid, axis: 'z', x: (x0 + x1 + 1) * 0.5, y: 32, z: C + 2.5, w: 13 * VS, h: 12 * VS });
+  for (const [wid, x0, x1] of [['win_rear_west', 59, 75], ['win_rear_east', 102, 118]]) {
+    g.clearBox(x0, 33, C - 2, x1, 47, C + 7);
+    g.box(x0 - 2, 31, C - 2, x1 + 2, 32, C + 6, C_RUBBLE_TRIM);
+    if (!isLod1) {
+      for (const bx of [x0 + 4, Math.floor((x0 + x1) / 2), x1 - 4]) {
+        g.box(bx, 33, C + 2, bx, 47, C + 3, C_IRON_DARK);
+      }
+      g.box(x0, 38, C + 2, x1, 38, C + 3, C_IRON_DARK);
+      g.box(x0, 43, C + 2, x1, 43, C + 3, C_IRON_DARK);
+    }
+    glassRecords.push({ id: wid, axis: 'z', x: (x0 + x1 + 1) * 0.5, y: 40, z: C + 3, w: 17 * VS, h: 15 * VS });
   }
 
   // 7. Walkable Interior: NW Fieldstone Coal Stove, Dry Firewood, Bunk, Tool Chest & Ore Workbench
-  // NW Fieldstone Coal Stove & Chimney Flue (`x = 22..36, z = 22..34`)
-  g.box(22, FLOOR_Y + 1, 22, 36, FLOOR_Y + 11, 34, C_RUBBLE_DARK);
-  g.clearBox(25, FLOOR_Y + 3, 26, 33, FLOOR_Y + 9, 34);
-  g.box(27, FLOOR_Y + 3, 27, 30, FLOOR_Y + 5, 30, 0xe86424, 'emissive_glow');
-  g.box(25, FLOOR_Y + 12, 23, 33, 84, 31, C_RUBBLE_MID);
-  g.box(24, 82, 22, 34, 84, 32, C_IRON_DARK);
+  // NW Fieldstone Coal Stove & Chimney Flue (`x = 28..46, z = 28..44`)
+  g.box(28, FLOOR_Y + 1, 28, 46, FLOOR_Y + 14, 44, C_RUBBLE_DARK);
+  g.clearBox(32, FLOOR_Y + 4, 33, 42, FLOOR_Y + 12, 44);
+  g.box(35, FLOOR_Y + 4, 35, 39, FLOOR_Y + 7, 39, 0xe86424, 'emissive_glow');
+  g.box(32, FLOOR_Y + 15, 29, 42, 108, 40, C_RUBBLE_MID);
+  g.box(31, 105, 28, 43, 108, 41, C_IRON_DARK);
 
-  // Stacked dry firewood logs beside hearth (`x = 38..48, z = 22..28`)
-  g.box(38, FLOOR_Y + 1, 22, 48, FLOOR_Y + 6, 28, C_PITWOOD_WARM);
-  g.box(39, FLOOR_Y + 7, 23, 47, FLOOR_Y + 9, 27, C_PITWOOD_MID);
+  if (!isLod1) {
+    // Stacked dry firewood logs beside hearth
+    g.box(49, FLOOR_Y + 1, 28, 61, FLOOR_Y + 8, 36, C_PITWOOD_WARM);
+    g.box(50, FLOOR_Y + 9, 29, 60, FLOOR_Y + 12, 35, C_PITWOOD_MID);
+    // Chimney iron banding collars
+    for (const cy of [74, 90]) {
+      g.box(31, cy, 28, 43, cy + 1, 41, C_IRON_DARK);
+    }
 
-  // NE Timber Delver Bunk (`x = 64..88, z = 22..33`) & Iron-Bound Tool Chest (`x = 96..108, z = 23..32`)
-  g.box(64, FLOOR_Y + 1, 22, 88, FLOOR_Y + 5, 33, C_PITWOOD_DARK);
-  g.box(65, FLOOR_Y + 6, 23, 87, FLOOR_Y + 8, 32, C_BLANKET);
-  g.box(96, FLOOR_Y + 1, 23, 108, FLOOR_Y + 7, 32, C_PITWOOD_MID);
-  g.box(96, FLOOR_Y + 3, 23, 108, FLOOR_Y + 4, 32, C_IRON_DARK);
-  g.box(101, FLOOR_Y + 5, 32, 103, FLOOR_Y + 7, 33, C_ORE_COPPER);
+    // NE Timber Delver Bunk & Iron-Bound Tool Chest
+    g.box(82, FLOOR_Y + 1, 28, 113, FLOOR_Y + 6, 42, C_PITWOOD_DARK);
+    g.box(83, FLOOR_Y + 7, 29, 111, FLOOR_Y + 10, 41, C_BLANKET);
+    g.box(123, FLOOR_Y + 1, 29, 138, FLOOR_Y + 9, 41, C_PITWOOD_MID);
+    g.box(123, FLOOR_Y + 4, 29, 138, FLOOR_Y + 5, 41, C_IRON_DARK);
+    g.box(129, FLOOR_Y + 6, 41, 132, FLOOR_Y + 9, 42, C_ORE_COPPER);
 
-  // East Ore-Assay Workbench with Copper/Quartz Samples & Delver Ledger (`x = 90..108, z = 54..66`)
-  g.box(90, FLOOR_Y + 1, 54, 108, FLOOR_Y + 7, 66, C_PITWOOD_DARK);
-  g.box(89, FLOOR_Y + 8, 53, 109, FLOOR_Y + 9, 67, C_PITWOOD_WARM);
-  g.box(93, FLOOR_Y + 10, 56, 100, FLOOR_Y + 10, 63, C_LEDGER);
-  g.box(102, FLOOR_Y + 10, 56, 105, FLOOR_Y + 12, 59, C_ORE_COPPER);
-  g.box(103, FLOOR_Y + 10, 61, 106, FLOOR_Y + 13, 64, C_ORE_QUARTZ);
+    // East Ore-Assay Workbench with Copper/Quartz Samples & Delver Ledger
+    g.box(115, FLOOR_Y + 1, 69, 138, FLOOR_Y + 9, 84, C_PITWOOD_DARK);
+    g.box(114, FLOOR_Y + 10, 68, 139, FLOOR_Y + 12, 85, C_PITWOOD_WARM);
+    g.box(119, FLOOR_Y + 13, 72, 128, FLOOR_Y + 13, 81, C_LEDGER);
+    g.box(131, FLOOR_Y + 13, 72, 134, FLOOR_Y + 15, 76, C_ORE_COPPER);
+    g.box(132, FLOOR_Y + 13, 78, 136, FLOOR_Y + 17, 82, C_ORE_QUARTZ);
 
-  // 8. Patched Slate-and-Plank Pitched Roof (`y = PLATE_Y..78`), Ore Hoist Beam & Storm Lanterns
-  g.box(A, PLATE_Y, C, B, PLATE_Y + 1, DW, C_PITWOOD_DARK);
-  for (let bx = A + 4; bx <= B - 4; bx += 14) {
-    g.box(bx, PLATE_Y - 2, C - 4, bx + 2, PLATE_Y + 1, DW + 5, C_PITWOOD_WARM);
-  }
-  for (let tier = 0; tier < 15; tier += 1) {
-    const ry = PLATE_Y + 2 + tier * 2;
-    const insetZ = Math.min(34, tier * 2 + Math.floor(tier * 0.4));
-    const insetX = Math.min(10, Math.floor(tier * 0.7));
-    const x0 = A - 4 + insetX;
-    const x1 = B + 4 - insetX;
-    const z0 = C - 4 + insetZ;
-    const z1 = DW + 5 - insetZ;
-    if (x0 <= x1 && z0 <= z1) {
-      g.box(x0, ry, z0, x1, ry + 1, z1, tier % 3 === 0 ? C_PITWOOD_MID : C_SLATE_PATCH);
+    // West interior timber ore-sample shelf & supply crates
+    g.box(27, FLOOR_Y + 1, 56, 36, FLOOR_Y + 8, 72, C_PITWOOD_MID);
+    g.box(27, FLOOR_Y + 9, 57, 35, FLOOR_Y + 12, 63, C_ORE_QUARTZ);
+    g.box(27, FLOOR_Y + 24, 48, 34, FLOOR_Y + 25, 80, C_PITWOOD_DARK);
+    // Exposed interior ceiling rafters
+    for (let jx = A + 12; jx <= B - 12; jx += 12) {
+      g.box(jx, PLATE_Y - 2, C + 6, jx + 2, PLATE_Y - 1, DW - 6, C_PITWOOD_DARK);
     }
   }
-  // Iron ridge cap & ore-copper ridge bosses (`y = 76..80`)
-  g.box(24, 76, 48, 108, 78, 52, C_IRON_DARK);
-  g.box(22, 78, 48, 26, 81, 52, C_ORE_COPPER);
-  g.box(106, 78, 48, 110, 81, 52, C_ORE_COPPER);
 
-  // Overhanging ore-bucket hoist beam above front-west cistern (`x = 28..32, y = 46..50, z = DW..DW+10`)
-  g.box(28, 46, DW - 2, 32, 50, DW + 10, C_PITWOOD_DARK);
-  g.box(29, 45, DW + 7, 31, 46, DW + 9, C_IRON_DARK);
-  g.box(29, 41, DW, 31, 46, DW + 4, C_PITWOOD_WARM);
+  // 8. Patched Slate-and-Plank Pitched Roof (`y = PLATE_Y..100`), Ore Hoist Beam & Storm Lanterns
+  g.box(A, PLATE_Y, C, B, PLATE_Y + 2, DW, C_PITWOOD_DARK);
+  if (!isLod1) {
+    for (let bx = A + 4; bx <= B - 4; bx += 8) {
+      g.box(bx, PLATE_Y - 2, C - 5, bx + 1, PLATE_Y + 2, DW + 6, C_PITWOOD_WARM);
+    }
+  }
+  for (let tier = 0; tier < 19; tier += 1) {
+    const ry = PLATE_Y + 3 + tier * 2;
+    const insetZ = Math.min(44, tier * 2 + Math.floor(tier * 0.42));
+    const insetX = Math.min(13, Math.floor(tier * 0.7));
+    const x0 = A - 5 + insetX;
+    const x1 = B + 5 - insetX;
+    const z0 = C - 5 + insetZ;
+    const z1 = DW + 6 - insetZ;
+    if (x0 <= x1 && z0 <= z1) {
+      const mat = tier % 3 === 0 ? C_PITWOOD_MID : C_SLATE_PATCH;
+      g.box(x0, ry, z0, x1, ry + 1, z1, mat);
+      // Raised overlapping slate-shingle & timber-patch ribs along slopes
+      if (!isLod1 && tier < 17) {
+        const stepOff = (tier % 2) * 4;
+        for (let sx = x0 + 2 + stepOff; sx <= x1 - 4; sx += 8) {
+          g.box(sx, ry + 1, z0, sx + 3, ry + 2, z0 + 1, tier % 3 === 0 ? C_PITWOOD_WARM : C_RUBBLE_DARK);
+          g.box(sx, ry + 1, z1 - 1, sx + 3, ry + 2, z1, tier % 3 === 0 ? C_PITWOOD_WARM : C_RUBBLE_DARK);
+        }
+      }
+    }
+  }
+  // Iron ridge cap & ore-copper ridge bosses (`y = 97..103`)
+  g.box(31, 97, 61, 138, 100, 67, C_IRON_DARK);
+  g.box(28, 100, 61, 33, 104, 67, C_ORE_COPPER);
+  g.box(136, 100, 61, 141, 104, 67, C_ORE_COPPER);
 
-  // Front-east miner refuge sign iron bracket (`x = B..B+5, y = 31..34, z = DW..DW+2`)
-  g.box(B - 1, 32, DW, B + 5, 34, DW + 2, C_IRON_DARK);
-  g.box(B, 27, DW, B + 2, 32, DW + 2, C_IRON_DARK);
+  // Overhanging ore-bucket hoist beam above front-west cistern
+  g.box(36, 59, DW - 3, 41, 64, DW + 13, C_PITWOOD_DARK);
+  g.box(37, 58, DW + 9, 40, 59, DW + 12, C_IRON_DARK);
+  g.box(37, 52, DW, 40, 59, DW + 5, C_PITWOOD_WARM);
 
-  // 4 Physically Anchored Hanging Miner Storm Lanterns (`emissive_glow` 2x3x2, stems up to PLATE_Y+2)
+  // Front-east miner refuge sign iron bracket
+  g.box(B - 1, 41, DW, B + 6, 44, DW + 3, C_IRON_DARK);
+  g.box(B, 35, DW, B + 3, 41, DW + 3, C_IRON_DARK);
+
+  // 4 Physically Anchored Hanging Miner Storm Lanterns (`emissive_glow`)
   const stormLanterns = [
-    [48, DW + 3],
-    [84, DW + 3],
-    [22, C - 3],
-    [110, C - 3],
+    [61, DW + 4],
+    [108, DW + 4],
+    [28, C - 4],
+    [141, C - 4],
   ];
   for (const [lx, lz] of stormLanterns) {
-    g.box(lx, 41, lz, lx + 1, PLATE_Y + 2, lz + 1, C_IRON_DARK);
-    g.box(lx - 1, 41, lz - 1, lx + 2, 42, lz + 2, C_ORE_COPPER);
-    g.box(lx, 38, lz, lx + 1, 40, lz + 1, 0xffc864, 'emissive_glow');
-    g.box(lx - 1, 37, lz - 1, lx + 2, 37, lz + 2, C_IRON_DARK);
+    g.box(lx, 52, lz, lx + 1, PLATE_Y + 3, lz + 1, C_IRON_DARK);
+    g.box(lx - 1, 52, lz - 1, lx + 2, 54, lz + 2, C_ORE_COPPER);
+    g.box(lx, 48, lz, lx + 1, 51, lz + 1, 0xffc864, 'emissive_glow');
+    g.box(lx - 1, 47, lz - 1, lx + 2, 47, lz + 2, C_IRON_DARK);
   }
 
   // Banner mounting bars physically anchored into front & side walls
-  for (const bx of [42, 90]) {
-    g.box(bx - 3, 44, DW, bx + 3, 45, DW + 3, C_ORE_COPPER);
+  for (const bx of [54, 115]) {
+    g.box(bx - 4, 56, DW, bx + 4, 58, DW + 4, C_ORE_COPPER);
   }
-  g.box(A - 3, 42, 60, A, 43, 72, C_PITWOOD_WARM);
-  g.box(B, 42, 60, B + 3, 43, 72, C_PITWOOD_WARM);
+  g.box(A - 4, 54, 77, A, 55, 92, C_PITWOOD_WARM);
+  g.box(B, 54, 77, B + 4, 55, 92, C_PITWOOD_WARM);
 
   // Required inspection hook before meshing
-  ctx?.inspectGrid?.(g, 'root');
+  resolvedCtx?.inspectGrid?.(g, 'root');
 
   // Measure actual occupied bounds for exact overlay & kinetic alignment
   const occ = measureOccupied(g);
@@ -577,8 +686,8 @@ export function build(id = entryId, ctx = {}) {
   const clothParts = [
     {
       id: 'miner_marker_pennant_west',
-      position: [wx(42), wy(35.5), wz(DW + 2.8)],
-      size: [r3(6 * VS), r3(17 * VS)],
+      position: [wx(54), wy(45.5), wz(DW + 3.5)],
+      size: [r3(8 * VS), r3(22 * VS)],
       rotation: [0, 0, 0],
       tint: 0xc98c32,
       pin: 'top',
@@ -587,8 +696,8 @@ export function build(id = entryId, ctx = {}) {
     },
     {
       id: 'miner_marker_pennant_east',
-      position: [wx(90), wy(35.5), wz(DW + 2.8)],
-      size: [r3(6 * VS), r3(17 * VS)],
+      position: [wx(115), wy(45.5), wz(DW + 3.5)],
+      size: [r3(8 * VS), r3(22 * VS)],
       rotation: [0, 0, 0],
       tint: 0x993e2b,
       pin: 'top',
@@ -597,8 +706,8 @@ export function build(id = entryId, ctx = {}) {
     },
     {
       id: 'adit_canvas_curtain_west',
-      position: [wx(A - 2.6), wy(34.5), wz(66)],
-      size: [r3(11 * VS), r3(15 * VS)],
+      position: [wx(A - 3.3), wy(44), wz(84)],
+      size: [r3(14 * VS), r3(19 * VS)],
       rotation: [0, Math.PI * 0.5, 0],
       tint: 0x968970,
       pin: 'top',
@@ -607,8 +716,8 @@ export function build(id = entryId, ctx = {}) {
     },
     {
       id: 'adit_canvas_curtain_east',
-      position: [wx(B + 2.6), wy(34.5), wz(66)],
-      size: [r3(11 * VS), r3(15 * VS)],
+      position: [wx(B + 3.3), wy(44), wz(84)],
+      size: [r3(14 * VS), r3(19 * VS)],
       rotation: [0, Math.PI * 0.5, 0],
       tint: 0x6e6452,
       pin: 'top',
@@ -624,14 +733,14 @@ export function build(id = entryId, ctx = {}) {
       {
         id: 'forecourt_ore_wash_cistern',
         outlineXZ: [
-          [wx(21), wz(91)],
-          [wx(39.9), wz(91)],
-          [wx(39.9), wz(97.9)],
-          [wx(21), wz(97.9)],
+          [wx(27), wz(116)],
+          [wx(50.9), wz(116)],
+          [wx(50.9), wz(124.9)],
+          [wx(27), wz(124.9)],
         ],
-        bottomY: wy(5.2),
-        levelY: wy(9.0),
-        rimY: wy(10.2),
+        bottomY: wy(6.2),
+        levelY: wy(11.5),
+        rimY: wy(13.2),
         waveM: 0.012,
       },
     ],
@@ -639,10 +748,10 @@ export function build(id = entryId, ctx = {}) {
       {
         id: 'mine_seepage_launder_spout',
         kind: 'pour',
-        source: [wx(30), wy(13.8), wz(91.5)],
+        source: [wx(38.5), wy(17.6), wz(117)],
         receiver: 'forecourt_ore_wash_cistern',
-        landingXZ: [wx(30), wz(93.5)],
-        widthM: r3(1.5 * VS),
+        landingXZ: [wx(38.5), wz(119.5)],
+        widthM: r3(2 * VS),
       },
     ],
   };
@@ -651,22 +760,22 @@ export function build(id = entryId, ctx = {}) {
   const resolvedKineticParts = [
     {
       ...kineticParts[0],
-      pivot: [wx(30), wy(32), wz(DW + 8)],
+      pivot: [wx(38.5), wy(41), wz(DW + 10)],
     },
     {
       ...kineticParts[1],
-      pivot: [wx(CX), wy(78), wz(50)],
+      pivot: [wx(CX), wy(100), wz(64)],
     },
     {
       ...kineticParts[2],
-      pivot: [wx(B + 3), wy(21), wz(DW + 1)],
+      pivot: [wx(B + 4), wy(27), wz(DW + 1)],
     },
   ];
 
   const handle = finish(
-    id,
+    resolvedId,
     g,
-    { ...ctx, lodLevel },
+    { ...resolvedCtx, lodLevel },
     {
       roughness: 0.86,
       metalness: 0.2,
@@ -684,47 +793,47 @@ export function build(id = entryId, ctx = {}) {
   );
 
   // Build 3 pivot-centered separable kinetic sub-meshes (`localMinY === 0`, zero double-offset)
-  // 1. Hanging iron-hooped ore/water bucket (`8x14x8`)
-  const bucketGrid = new VoxelCraftGrid(8, 14, 8, { voxelSizeMeters: VS });
-  bucketGrid.box(3, 7, 3, 4, 13, 4, C_IRON_DARK);
-  bucketGrid.box(1, 0, 1, 6, 6, 6, C_PITWOOD_MID);
-  bucketGrid.clearBox(2, 2, 2, 5, 6, 5);
-  bucketGrid.box(1, 1, 1, 6, 1, 6, C_IRON_DARK);
-  bucketGrid.box(1, 5, 1, 6, 5, 6, C_IRON_DARK);
+  // 1. Hanging iron-hooped ore/water bucket (`10x18x10`)
+  const bucketGrid = new VoxelCraftGrid(10, 18, 10, { voxelSizeMeters: VS });
+  bucketGrid.box(4, 9, 4, 5, 17, 5, C_IRON_DARK);
+  bucketGrid.box(1, 0, 1, 8, 8, 8, C_PITWOOD_MID);
+  bucketGrid.clearBox(2, 2, 2, 7, 8, 7);
+  bucketGrid.box(1, 1, 1, 8, 2, 8, C_IRON_DARK);
+  bucketGrid.box(1, 6, 1, 8, 7, 8, C_IRON_DARK);
 
   const bucketNode = buildKineticSubNode(
     BUCKET_NODE,
     bucketGrid,
-    [wx(30), wy(32), wz(DW + 8)],
+    [wx(38.5), wy(41), wz(DW + 10)],
     lodLevel
   );
 
-  // 2. Ridge pickaxe-shaped mine-draft wind vane (`12x10x4`)
-  const vaneGrid = new VoxelCraftGrid(12, 10, 4, { voxelSizeMeters: VS });
-  vaneGrid.box(5, 0, 1, 6, 8, 2, C_IRON_DARK);
-  vaneGrid.box(1, 6, 1, 10, 7, 2, C_ORE_COPPER);
-  vaneGrid.box(0, 5, 1, 2, 8, 2, C_IRON_DARK);
-  vaneGrid.box(9, 5, 1, 11, 8, 2, C_IRON_DARK);
+  // 2. Ridge pickaxe-shaped mine-draft wind vane (`15x13x5`)
+  const vaneGrid = new VoxelCraftGrid(15, 13, 5, { voxelSizeMeters: VS });
+  vaneGrid.box(6, 0, 1, 8, 10, 3, C_IRON_DARK);
+  vaneGrid.box(1, 8, 1, 13, 9, 3, C_ORE_COPPER);
+  vaneGrid.box(0, 6, 1, 3, 10, 3, C_IRON_DARK);
+  vaneGrid.box(11, 6, 1, 14, 10, 3, C_IRON_DARK);
 
   const vaneNode = buildKineticSubNode(
     VANE_NODE,
     vaneGrid,
-    [wx(CX), wy(78), wz(50)],
+    [wx(CX), wy(100), wz(64)],
     lodLevel
   );
 
-  // 3. Hanging iron-chained miner refuge signboard (`8x12x4`)
-  const signGrid = new VoxelCraftGrid(8, 12, 4, { voxelSizeMeters: VS });
-  signGrid.box(1, 8, 1, 1, 11, 2, C_IRON_DARK);
-  signGrid.box(6, 8, 1, 6, 11, 2, C_IRON_DARK);
-  signGrid.box(0, 1, 1, 7, 8, 2, C_PITWOOD_DARK);
-  signGrid.box(1, 2, 0, 6, 7, 3, C_PITWOOD_WARM);
-  signGrid.box(3, 3, 0, 4, 6, 3, C_ORE_COPPER);
+  // 3. Hanging iron-chained miner refuge signboard (`10x15x5`)
+  const signGrid = new VoxelCraftGrid(10, 15, 5, { voxelSizeMeters: VS });
+  signGrid.box(1, 10, 1, 2, 14, 3, C_IRON_DARK);
+  signGrid.box(7, 10, 1, 8, 14, 3, C_IRON_DARK);
+  signGrid.box(0, 1, 1, 9, 10, 3, C_PITWOOD_DARK);
+  signGrid.box(1, 2, 0, 8, 9, 4, C_PITWOOD_WARM);
+  signGrid.box(4, 4, 0, 5, 7, 4, C_ORE_COPPER);
 
   const signNode = buildKineticSubNode(
     SIGN_NODE,
     signGrid,
-    [wx(B + 3), wy(21), wz(DW + 1)],
+    [wx(B + 4), wy(27), wz(DW + 1)],
     lodLevel
   );
 

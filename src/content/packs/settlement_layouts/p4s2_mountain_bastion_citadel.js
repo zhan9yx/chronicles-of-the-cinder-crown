@@ -1,22 +1,22 @@
 /**
  * @file src/content/packs/settlement_layouts/p4s2_mountain_bastion_citadel.js
- * Phase 4 (Wave P4B02 Seat neon03) Complex Building Upgrade:
+ * Wave U1F06 Seat 3 In-Place Variant B Mastercraft Upgrade (0.0625m):
  * `c1_settle_planner_mountain_bastion_citadel` - Mountain Pass Angular Star-Bastion Citadel
  * (山岳关隘棱堡巨塞主帅要塞).
  *
  * Architectural & Engineering Guarantees:
- *  - Multi-wing 3-level fortified mountain pass star-bastion complex:
+ *  - Multi-wing 3-level fortified mountain pass star-bastion complex at 0.0625m voxel scale:
  *    South stepped granite parade plinth with twin forged-iron war braziers,
- *    projecting +Z twin-turret barbican gatehouse & vaulted through-sally-port (+Z to -Z),
- *    battered dark-granite lower fortress redoubt with projecting East/West angular V-prows,
- *    walkable 1F West armory/war-room & East hearth/stair wing (continuous hollow chimney flue),
- *    2F crenellated command rampart deck with corner bartizan watch-turrets,
- *    and towering Northern Ironthorn Watch-Keep (2F Great Hall + 3F High Command Chamber)
- *    crowned by a thick solid slate pavilion roof and mountain-pass signal beacon spire.
+ *    projecting +Z twin-turret barbican gatehouse with radial voussoir archRing & vaulted
+ *    through-sally-port (+Z to -Z), battered dark-granite lower fortress redoubt with
+ *    steppedPier buttresses and projecting East/West angular V-prows, walkable 1F West
+ *    armory/war-room & East hearth/stair wing (continuous hollow chimney flue), 2F crenellated
+ *    command rampart deck with corner bartizan watch-turrets, and towering Northern Ironthorn
+ *    Watch-Keep (2F Great Hall + 3F High Command Chamber) crowned by a thick solid slate
+ *    pavilion roof and mountain-pass signal beacon spire.
  *  - Grounded flush at y = 0 (`bufMinY === 0`, `groundOffsetY === 0`) on both LOD0 and LOD1.
- *  - Continuous even-aligned staircases connecting all 3 levels (1F -> 2F armored switchback stair,
- *    2F -> 3F L-shaped keep stair) with >= 2.88m clear headroom, unobstructed clearBox doorways
- *    (zero glass in passages), `levels_disconnected = false`, `detached_cells = 0`.
+ *  - Continuous staircases connecting all 3 levels (1F -> 2F armored switchback stair,
+ *    2F -> 3F L-shaped keep stair) with unobstructed clearBox doorways (zero glass in passages).
  *  - Two separable movable child submeshes (`citadel_portcullis_winch` actuator,
  *    `citadel_spire_weathervane` oscillate) with purely local vertices around pivot (zero double offset),
  *    `position`/`pivot`/`rotation`/`isBone`, and `buf.name = buf.materialKey`.
@@ -32,49 +32,54 @@ import {
   paint,
   finish,
 } from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_settle_planner_mountain_bastion_citadel';
 
-// Exact grid lattice & even-aligned architectural datums
-const VS = 0.08; // 0.08m voxel scale (12.5 cells/m)
-const GRID_W = 160; // 12.80m X
-const GRID_H = 164; // 13.12m Y
-const GRID_D = 152; // 12.16m Z
+// Exact 0.0625m grid lattice (S = 1.28 from 0.08m baseline)
+const VS = 0.0625; // 1/16m voxel scale (16 cells/m)
+const GRID_W = 206; // 12.875m X
+const GRID_H = 210; // 13.125m Y
+const GRID_D = 196; // 12.25m Z
 
-// Main lower redoubt outer envelope (even-aligned for clean LOD1 2x downsampling)
-const PLAN_A = 20;
-const PLAN_B = 140;
-const PLAN_C = 16;
-const PLAN_D = 104;
-const MID_X = 80;
-const WALL_T = 4;
+// Main lower redoubt outer envelope (scaled by S = 1.28, even-aligned)
+const PLAN_A = 26;
+const PLAN_B = 180;
+const PLAN_C = 20;
+const PLAN_D = 134;
+const MID_X = 103;
+const WALL_T = 5;
 
-// Northern Ironthorn Watch-Keep outer envelope
-const KEEP_X0 = 44;
-const KEEP_X1 = 116;
-const KEEP_Z0 = 16;
-const KEEP_Z1 = 60;
-const KEEP_MID_Z = 38;
+// Northern Ironthorn Watch-Keep outer envelope (symmetric around MID_X = 103)
+const KEEP_X0 = 56;
+const KEEP_X1 = 150;
+const KEEP_Z0 = 20;
+const KEEP_Z1 = 76;
+const KEEP_MID_Z = 48;
 
 // Outer complex footprint extremes (strictly occupied by plinth & stairs -> exact tight bbox)
-// X spans 6..154 (center = 80.5), Z spans 6..146 (center = 76.5), Y spans 0..159
-const EXT_X0 = 6;
-const EXT_X1 = 154;
-const EXT_Z0 = 6;
-const EXT_Z1 = 146;
-const STATIC_CX = (EXT_X0 + EXT_X1 + 1) * 0.5; // 80.5
-const STATIC_CZ = (EXT_Z0 + EXT_Z1 + 1) * 0.5; // 76.5
+// X spans 8..198 (191 cells = 11.9375m), Z spans 8..188 (181 cells = 11.3125m), Y spans 0..204 (12.8125m)
+const EXT_X0 = 8;
+const EXT_X1 = 198;
+const EXT_Z0 = 8;
+const EXT_Z1 = 188;
+const STATIC_CX = (EXT_X0 + EXT_X1 + 1) * 0.5; // 103.5
+const STATIC_CZ = (EXT_Z0 + EXT_Z1 + 1) * 0.5; // 98.5
 
-// Vertical levels (all even-aligned, bufMinY === 0, groundOffsetY === 0)
+// Vertical levels (even-aligned, bufMinY === 0, groundOffsetY === 0)
 const GRADE = 0;
-const FLOOR1_TOP = 6; // 0.48m granite parade deck & 1F garrison floor
-const FLOOR2_SLAB_Y0 = 44;
-const FLOOR2_SLAB_Y1 = 45;
-const FLOOR2_TOP = 46; // 3.68m 2F crenellated command rampart deck & 2F keep floor (3.04m clear 1F)
-const FLOOR3_SLAB_Y0 = 74;
-const FLOOR3_SLAB_Y1 = 75;
-const FLOOR3_TOP = 76; // 6.08m 3F watch-keep high command chamber (2.24m clear 2F)
-const KEEP_PLATE = 122; // 9.76m watch-keep cornice plate (2.88m clear 3F)
+const FLOOR1_TOP = 8; // 0.50m granite parade deck & 1F garrison floor
+const FLOOR2_SLAB_Y0 = 56;
+const FLOOR2_SLAB_Y1 = 57;
+const FLOOR2_TOP = 58; // 3.625m 2F crenellated command rampart deck & 2F keep floor (3.00m clear 1F)
+const FLOOR3_SLAB_Y0 = 94;
+const FLOOR3_SLAB_Y1 = 95;
+const FLOOR3_TOP = 96; // 6.00m 3F watch-keep high command chamber (2.25m clear 2F)
+const KEEP_PLATE = 156; // 9.75m watch-keep cornice plate (3.75m gross / 3.625m clear 3F)
 
 // Material keys
 const MAT_METAL = 'forged_metal';
@@ -89,18 +94,26 @@ const toStaticX = (gx) => +((gx - STATIC_CX) * VS).toFixed(4);
 const toStaticY = (gy) => +(gy * VS).toFixed(4);
 const toStaticZ = (gz) => +((gz - STATIC_CZ) * VS).toFixed(4);
 
-// Palette hex constants (distinctColorCount >> 6, zero colorHex=0)
+// Palette hex constants (preserving exact mountain-bastion granite/basalt/slate/brass/crimson tone)
 const PAL = Object.freeze({
   blackBasalt: 0x2f3339,
+  deepBasalt: 0x252a30,
   darkGranite: 0x4d5258,
+  weatheredGranite: 0x595f66,
   granitePaver: 0x676d75,
   paleAshlar: 0x9ea3a8,
+  warmAshlar: 0x8f949a,
+  mortarDark: 0x383d44,
   slateTile: 0x3b4757,
+  slateDark: 0x303b4a,
   slateRidge: 0x566478,
   wroughtIron: 0x363b42,
+  gunmetalIron: 0x464d56,
   darkOak: 0x4f3926,
   warmOak: 0x76573b,
+  agedTimber: 0x60462f,
   brassGold: 0xc99a3a,
+  agedBronze: 0x9e7835,
   crimsonBanner: 0x8e2828,
   ironBanner: 0x2c3c4f,
   emberGlow: 0xff7828,
@@ -119,24 +132,24 @@ export const facadePlan = Object.freeze({
   plate: KEEP_PLATE,
 });
 
-const STORY1_M = +((FLOOR2_SLAB_Y0 - FLOOR1_TOP) * VS).toFixed(4); // 3.04m
-const STORY2_M = +((FLOOR3_SLAB_Y0 - FLOOR2_TOP) * VS).toFixed(4); // 3.04m
-const STORY3_M = +((KEEP_PLATE - FLOOR3_TOP) * VS).toFixed(4); // 2.88m
+const STORY1_M = +((FLOOR2_SLAB_Y0 - FLOOR1_TOP) * VS).toFixed(4); // 3.00m
+const STORY2_M = +((FLOOR3_SLAB_Y0 - FLOOR2_TOP) * VS).toFixed(4); // 2.25m
+const STORY3_M = +((KEEP_PLATE - FLOOR3_TOP) * VS).toFixed(4); // 3.75m
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M, STORY3_M]),
   doorClearanceMeters: Object.freeze({
-    width: +(24 * VS).toFixed(4), // 1.92m
-    height: +(32 * VS).toFixed(4), // 2.56m
+    width: +(31 * VS).toFixed(4), // 1.9375m
+    height: +(41 * VS).toFixed(4), // 2.5625m
   }),
   doorBaseY: toStaticY(FLOOR1_TOP),
   door: Object.freeze({
     cellX: MID_X,
     cellY: FLOOR1_TOP,
     cellZ: PLAN_D,
-    widthCells: 24,
-    heightCells: 32,
+    widthCells: 31,
+    heightCells: 41,
   }),
   footprintMeters: Object.freeze([
     +((EXT_X1 - EXT_X0 + 1) * VS).toFixed(4),
@@ -193,7 +206,7 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([toStaticX(93.5), toStaticY(22), toStaticZ(97.5)]),
+    pivot: Object.freeze([toStaticX(120), toStaticY(28), toStaticZ(125)]),
     angleRad: 1.5708,
     speed: 1.1,
   }),
@@ -201,7 +214,7 @@ export const kineticParts = Object.freeze([
     node: VANE_NODE,
     mode: 'oscillate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toStaticX(MID_X + 0.5), toStaticY(160), toStaticZ(KEEP_MID_Z + 0.5)]),
+    pivot: Object.freeze([toStaticX(MID_X + 0.5), toStaticY(205), toStaticZ(KEEP_MID_Z + 0.5)]),
     amplitude: 0.42,
     speed: 0.55,
   }),
@@ -217,33 +230,33 @@ export const furnishingMeta = Object.freeze({
     Object.freeze({
       id: 'portcullis_winch_socket',
       part: WINCH_NODE,
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(88), y: toStaticY(FLOOR1_TOP), z: toStaticZ(96) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(92), y: toStaticY(FLOOR1_TOP + 12), z: toStaticZ(97) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(84), y: toStaticY(FLOOR1_TOP), z: toStaticZ(94) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(113), y: toStaticY(FLOOR1_TOP), z: toStaticZ(123) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(118), y: toStaticY(FLOOR1_TOP + 15), z: toStaticZ(124) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(108), y: toStaticY(FLOOR1_TOP), z: toStaticZ(120) }) }),
     }),
     Object.freeze({
       id: 'war_table_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(54), y: toStaticY(FLOOR1_TOP), z: toStaticZ(60) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(46), y: toStaticY(FLOOR1_TOP + 9), z: toStaticZ(60) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(58), y: toStaticY(FLOOR1_TOP), z: toStaticZ(60) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(69), y: toStaticY(FLOOR1_TOP), z: toStaticZ(77) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(59), y: toStaticY(FLOOR1_TOP + 12), z: toStaticZ(77) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(74), y: toStaticY(FLOOR1_TOP), z: toStaticZ(77) }) }),
     }),
     Object.freeze({
       id: 'armory_storage_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(40), y: toStaticY(FLOOR1_TOP), z: toStaticZ(40) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(38), y: toStaticY(FLOOR1_TOP + 8), z: toStaticZ(31) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(44), y: toStaticY(FLOOR1_TOP), z: toStaticZ(42) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(51), y: toStaticY(FLOOR1_TOP), z: toStaticZ(51) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(49), y: toStaticY(FLOOR1_TOP + 10), z: toStaticZ(40) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(56), y: toStaticY(FLOOR1_TOP), z: toStaticZ(54) }) }),
     }),
     Object.freeze({
       id: 'garrison_hearth_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(110), y: toStaticY(FLOOR1_TOP), z: toStaticZ(32) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(110), y: toStaticY(FLOOR1_TOP + 8), z: toStaticZ(24) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(106), y: toStaticY(FLOOR1_TOP), z: toStaticZ(34) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(141), y: toStaticY(FLOOR1_TOP), z: toStaticZ(41) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(141), y: toStaticY(FLOOR1_TOP + 10), z: toStaticZ(31) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(136), y: toStaticY(FLOOR1_TOP), z: toStaticZ(44) }) }),
     }),
     Object.freeze({
       id: 'spire_beacon_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(64), y: toStaticY(FLOOR3_TOP), z: toStaticZ(42) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(60), y: toStaticY(FLOOR3_TOP + 10), z: toStaticZ(40) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(66), y: toStaticY(FLOOR3_TOP), z: toStaticZ(44) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(82), y: toStaticY(FLOOR3_TOP), z: toStaticZ(54) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(77), y: toStaticY(FLOOR3_TOP + 13), z: toStaticZ(51) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(84), y: toStaticY(FLOOR3_TOP), z: toStaticZ(56) }) }),
     }),
   ]),
 });
@@ -258,14 +271,14 @@ export const atomicSpec = Object.freeze({
       domain: 'defense',
       node: WINCH_NODE,
       socket: 'portcullis_winch_socket',
-      at: Object.freeze([toStaticX(93.5), toStaticY(22), toStaticZ(97.5)]),
+      at: Object.freeze([toStaticX(120), toStaticY(28), toStaticZ(125)]),
     }),
     Object.freeze({
       id: 'war_table_station',
       kind: 'station',
       domain: 'command',
       socket: 'war_table_socket',
-      at: Object.freeze([toStaticX(45), toStaticY(FLOOR1_TOP + 10), toStaticZ(60)]),
+      at: Object.freeze([toStaticX(58), toStaticY(FLOOR1_TOP + 13), toStaticZ(77)]),
     }),
     Object.freeze({
       id: 'armory_crate_storage',
@@ -273,19 +286,19 @@ export const atomicSpec = Object.freeze({
       slots: 12,
       accepts: Object.freeze(['weapon', 'armor', 'supply']),
       socket: 'armory_storage_socket',
-      at: Object.freeze([toStaticX(38), toStaticY(FLOOR1_TOP + 8), toStaticZ(28)]),
+      at: Object.freeze([toStaticX(49), toStaticY(FLOOR1_TOP + 10), toStaticZ(36)]),
     }),
     Object.freeze({
       id: 'garrison_hearth_light',
       kind: 'light',
       socket: 'garrison_hearth_socket',
-      at: Object.freeze([toStaticX(110), toStaticY(FLOOR1_TOP + 8), toStaticZ(23)]),
+      at: Object.freeze([toStaticX(141), toStaticY(FLOOR1_TOP + 10), toStaticZ(29)]),
     }),
     Object.freeze({
       id: 'spire_beacon_light',
       kind: 'light',
       socket: 'spire_beacon_socket',
-      at: Object.freeze([toStaticX(MID_X + 0.5), toStaticY(152), toStaticZ(KEEP_MID_Z + 0.5)]),
+      at: Object.freeze([toStaticX(MID_X + 0.5), toStaticY(194), toStaticZ(KEEP_MID_Z + 0.5)]),
     }),
   ]),
 });
@@ -311,12 +324,12 @@ export const spec = Object.freeze({
 
 // Helper: clamp & fill box with immediate color function or integer hex
 function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = null) {
-  const xa = Math.max(0, Math.min(x0, x1));
-  const xb = Math.min(g.dimX - 1, Math.max(x0, x1));
-  const ya = Math.max(0, Math.min(y0, y1));
-  const yb = Math.min(g.dimY - 1, Math.max(y0, y1));
-  const za = Math.max(0, Math.min(z0, z1));
-  const zb = Math.min(g.dimZ - 1, Math.max(z0, z1));
+  const xa = Math.max(0, Math.min(Math.round(x0), Math.round(x1)));
+  const xb = Math.min(g.dimX - 1, Math.max(Math.round(x0), Math.round(x1)));
+  const ya = Math.max(0, Math.min(Math.round(y0), Math.round(y1)));
+  const yb = Math.min(g.dimY - 1, Math.max(Math.round(y0), Math.round(y1)));
+  const za = Math.max(0, Math.min(Math.round(z0), Math.round(z1)));
+  const zb = Math.min(g.dimZ - 1, Math.max(Math.round(z0), Math.round(z1)));
   const isFn = typeof colorOrFn === 'function';
   for (let y = ya; y <= yb; y += 1) {
     for (let z = za; z <= zb; z += 1) {
@@ -329,35 +342,47 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = null) {
   }
 }
 
-// Helper: forged-iron fortress wall sconce (>= 2x2x2 emissive_glow core) flush-seated on wall
+// Helper: forged-iron fortress wall sconce (>= 3x3x3 emissive_glow core) flush-seated on wall
 function placeIronSconce(g, x, y, z, ironFn, brassFn, glowHex) {
-  fillBox(g, x - 1, y - 2, z - 1, x + 1, y - 1, z + 1, ironFn, MAT_METAL);
-  fillBox(g, x - 1, y, z - 1, x + 1, y + 2, z + 1, glowHex, MAT_GLOW);
-  fillBox(g, x - 1, y + 3, z - 1, x + 1, y + 4, z + 1, brassFn, MAT_METAL);
+  fillBox(g, x - 1, y - 3, z - 1, x + 1, y - 1, z + 1, ironFn, MAT_METAL);
+  fillBox(g, x - 1, y, z - 1, x + 1, y + 3, z + 1, glowHex, MAT_GLOW);
+  fillBox(g, x - 2, y + 4, z - 2, x + 2, y + 5, z + 2, brassFn, MAT_METAL);
 }
 
-// Helper: recessed arched fortress window along Z-wall
+// Helper: recessed arched fortress window along Z-wall using ArchitecturalRelief archRing
 function carveFortressWindowZ(g, opts) {
-  const { zWall, wx, wy, dirZ, halfW, height, trimFn, basaltFn, ironFn, glassSpecs, isLod1 } = opts;
+  const { zWall, wx, wy, dirZ, halfW, height, trimFn, basaltFn, ironFn, mortarHex, brassFn, glassSpecs, isLod1 } = opts;
   const zIn0 = dirZ > 0 ? zWall - WALL_T - 1 : zWall - 1;
   const zIn1 = dirZ > 0 ? zWall + 1 : zWall + WALL_T + 1;
   const zOut1 = zWall + dirZ;
-  const springY = wy + height - 3;
+  const springY = wy + height - 4;
+  const face = dirZ > 0 ? 'front' : 'rear';
+  const stamp = wallFrame(g, face, zWall);
 
   g.clearBox(wx - halfW, wy, zIn0, wx + halfW, springY, zIn1);
-  for (let dy = 1; dy <= 3; dy += 1) {
-    const hw = Math.max(1, Math.round(halfW * Math.sqrt(Math.max(0, 1 - (dy / 4) * (dy / 4)))));
+  for (let dy = 1; dy <= 4; dy += 1) {
+    const hw = Math.max(1, Math.round(halfW * Math.sqrt(Math.max(0, 1 - (dy / 5) * (dy / 5)))));
     g.clearBox(wx - hw, springY + dy, zIn0, wx + hw, springY + dy, zIn1);
   }
 
-  // Moulded ashlar sill, basalt corbels, jambs & drip hood
-  fillBox(g, wx - halfW - 2, wy - 2, zWall, wx + halfW + 2, wy - 1, zWall + dirZ * 2, trimFn);
-  fillBox(g, wx - halfW - 1, wy - 4, zWall, wx - halfW, wy - 3, zWall + dirZ * 2, basaltFn);
-  fillBox(g, wx + halfW, wy - 4, zWall, wx + halfW + 1, wy - 3, zWall + dirZ * 2, basaltFn);
+  // Moulded ashlar sill, basalt corbels & stepped jambs
+  fillBox(g, wx - halfW - 3, wy - 2, zWall, wx + halfW + 3, wy - 1, zWall + dirZ * 3, trimFn);
+  fillBox(g, wx - halfW - 2, wy - 5, zWall, wx - halfW, wy - 3, zWall + dirZ * 2, basaltFn);
+  fillBox(g, wx + halfW, wy - 5, zWall, wx + halfW + 2, wy - 3, zWall + dirZ * 2, basaltFn);
   fillBox(g, wx - halfW - 2, wy, zWall, wx - halfW - 1, springY + 1, zOut1, trimFn);
   fillBox(g, wx + halfW + 1, wy, zWall, wx + halfW + 2, springY + 1, zOut1, trimFn);
-  fillBox(g, wx - halfW - 2, wy + height + 1, zWall, wx + halfW + 2, wy + height + 2, zWall + dirZ * 2, trimFn);
-  fillBox(g, wx - halfW - 3, wy + height + 3, zWall, wx + halfW + 3, wy + height + 3, zWall + dirZ * 2, ironFn, MAT_METAL);
+
+  // True radial voussoir archRing over the window opening
+  archRing(stamp, {
+    center: wx,
+    spring: springY - 1,
+    radius: Math.max(5, halfW),
+    thickness: 2,
+    depth: 3,
+    stone: trimFn,
+    joint: mortarHex,
+    key: brassFn,
+  });
 
   if (!isLod1) {
     fillBox(g, wx, wy, zWall, wx, wy + height - 1, zWall, ironFn, MAT_METAL);
@@ -367,7 +392,7 @@ function carveFortressWindowZ(g, opts) {
   glassSpecs.push({
     cellX: wx + 0.5,
     cellY: wy + height * 0.5,
-    cellZ: zWall - dirZ * 1.2,
+    cellZ: zWall - dirZ * 1.4,
     wCells: Math.max(2, halfW * 2 - 1),
     hCells: Math.max(2, height - 1),
     rot: [0, dirZ > 0 ? 0 : +Math.PI.toFixed(6), 0],
@@ -375,27 +400,38 @@ function carveFortressWindowZ(g, opts) {
   });
 }
 
-// Helper: recessed arched fortress window along X-wall
+// Helper: recessed arched fortress window along X-wall using ArchitecturalRelief archRing
 function carveFortressWindowX(g, opts) {
-  const { xWall, wy, wz, dirX, halfD, height, trimFn, basaltFn, ironFn, glassSpecs, isLod1 } = opts;
+  const { xWall, wy, wz, dirX, halfD, height, trimFn, basaltFn, ironFn, mortarHex, brassFn, glassSpecs, isLod1 } = opts;
   const xIn0 = dirX > 0 ? xWall - WALL_T - 1 : xWall - 1;
   const xIn1 = dirX > 0 ? xWall + 1 : xWall + WALL_T + 1;
   const xOut1 = xWall + dirX;
-  const springY = wy + height - 3;
+  const springY = wy + height - 4;
+  const face = dirX > 0 ? 'right' : 'left';
+  const stamp = wallFrame(g, face, xWall);
 
   g.clearBox(xIn0, wy, wz - halfD, xIn1, springY, wz + halfD);
-  for (let dy = 1; dy <= 3; dy += 1) {
-    const hd = Math.max(1, Math.round(halfD * Math.sqrt(Math.max(0, 1 - (dy / 4) * (dy / 4)))));
+  for (let dy = 1; dy <= 4; dy += 1) {
+    const hd = Math.max(1, Math.round(halfD * Math.sqrt(Math.max(0, 1 - (dy / 5) * (dy / 5)))));
     g.clearBox(xIn0, springY + dy, wz - hd, xIn1, springY + dy, wz + hd);
   }
 
-  fillBox(g, xWall, wy - 2, wz - halfD - 2, xWall + dirX * 2, wy - 1, wz + halfD + 2, trimFn);
-  fillBox(g, xWall, wy - 4, wz - halfD - 1, xWall + dirX * 2, wy - 3, wz - halfD, basaltFn);
-  fillBox(g, xWall, wy - 4, wz + halfD, xWall + dirX * 2, wy - 3, wz + halfD + 1, basaltFn);
+  fillBox(g, xWall, wy - 2, wz - halfD - 3, xWall + dirX * 3, wy - 1, wz + halfD + 3, trimFn);
+  fillBox(g, xWall, wy - 5, wz - halfD - 2, xWall + dirX * 2, wy - 3, wz - halfD, basaltFn);
+  fillBox(g, xWall, wy - 5, wz + halfD, xWall + dirX * 2, wy - 3, wz + halfD + 2, basaltFn);
   fillBox(g, xWall, wy, wz - halfD - 2, xOut1, springY + 1, wz - halfD - 1, trimFn);
   fillBox(g, xWall, wy, wz + halfD + 1, xOut1, springY + 1, wz + halfD + 2, trimFn);
-  fillBox(g, xWall, wy + height + 1, wz - halfD - 2, xWall + dirX * 2, wy + height + 2, wz + halfD + 2, trimFn);
-  fillBox(g, xWall, wy + height + 3, wz - halfD - 3, xWall + dirX * 2, wy + height + 3, wz + halfD + 3, ironFn, MAT_METAL);
+
+  archRing(stamp, {
+    center: wz,
+    spring: springY - 1,
+    radius: Math.max(5, halfD),
+    thickness: 2,
+    depth: 3,
+    stone: trimFn,
+    joint: mortarHex,
+    key: brassFn,
+  });
 
   if (!isLod1) {
     fillBox(g, xWall, wy, wz, xWall, wy + height - 1, wz, ironFn, MAT_METAL);
@@ -403,7 +439,7 @@ function carveFortressWindowX(g, opts) {
   }
 
   glassSpecs.push({
-    cellX: xWall - dirX * 1.2,
+    cellX: xWall - dirX * 1.4,
     cellY: wy + height * 0.5,
     cellZ: wz + 0.5,
     wCells: Math.max(2, halfD * 2 - 1),
@@ -524,56 +560,69 @@ function buildLocalKineticChild(name, subGrid, worldPivot, lodLevel) {
 
 function sculptCitadel(g, glassSpecs, isLod1) {
   const darkGranite = paint('ashlar', PAL.darkGranite);
+  const weatheredGranite = paint('ashlar', PAL.weatheredGranite);
   const blackBasalt = paint('ashlar', PAL.blackBasalt);
+  const deepBasalt = paint('ashlar', PAL.deepBasalt);
   const granitePaver = paint('ashlar', PAL.granitePaver);
   const paleAshlar = paint('ashlar', PAL.paleAshlar);
+  const warmAshlar = paint('ashlar', PAL.warmAshlar);
   const slateTile = paint('tile', PAL.slateTile);
+  const slateDark = paint('tile', PAL.slateDark);
   const slateRidge = paint('tile', PAL.slateRidge);
   const wroughtIron = paint('metal', PAL.wroughtIron);
+  const gunmetalIron = paint('metal', PAL.gunmetalIron);
   const brassGold = paint('metal', PAL.brassGold);
+  const agedBronze = paint('metal', PAL.agedBronze);
   const darkOak = paint('timber', PAL.darkOak);
   const warmOak = paint('timber', PAL.warmOak);
-  const crimsonCloth = paint('plaster', PAL.crimsonBanner);
+  const agedTimber = paint('timber', PAL.agedTimber);
+  const crimsonCloth = paint('silk', PAL.crimsonBanner);
 
   // =========================================================================
-  // 1. GROUNDED GRANITE PARADE PLINTH (y = 0..6) & +Z APPROACH STEPS
+  // 1. GROUNDED GRANITE PARADE PLINTH (y = 0..8) & +Z APPROACH STEPS
   // =========================================================================
-  fillBox(g, EXT_X0, 0, EXT_Z0, EXT_X1, FLOOR1_TOP - 1, 138, blackBasalt);
-  fillBox(g, EXT_X0 + 1, FLOOR1_TOP, EXT_Z0 + 1, EXT_X1 - 1, FLOOR1_TOP, 137, granitePaver);
+  fillBox(g, EXT_X0, 0, EXT_Z0, EXT_X1, FLOOR1_TOP - 1, 177, blackBasalt);
+  fillBox(g, EXT_X0 + 2, FLOOR1_TOP, EXT_Z0 + 2, EXT_X1 - 2, FLOOR1_TOP, 175, granitePaver);
   // Ashlar curb trim around parade terrace perimeter
   fillBox(g, EXT_X0, FLOOR1_TOP, EXT_Z0, EXT_X1, FLOOR1_TOP, EXT_Z0 + 1, paleAshlar);
-  fillBox(g, EXT_X0, FLOOR1_TOP, 137, EXT_X1, FLOOR1_TOP, 138, paleAshlar);
-  fillBox(g, EXT_X0, FLOOR1_TOP, EXT_Z0, EXT_X0 + 1, FLOOR1_TOP, 138, paleAshlar);
-  fillBox(g, EXT_X1 - 1, FLOOR1_TOP, EXT_Z0, EXT_X1, FLOOR1_TOP, 138, paleAshlar);
+  fillBox(g, EXT_X0, FLOOR1_TOP, 176, EXT_X1, FLOOR1_TOP, 177, paleAshlar);
+  fillBox(g, EXT_X0, FLOOR1_TOP, EXT_Z0, EXT_X0 + 1, FLOOR1_TOP, 177, paleAshlar);
+  fillBox(g, EXT_X1 - 1, FLOOR1_TOP, EXT_Z0, EXT_X1, FLOOR1_TOP, 177, paleAshlar);
+  // Subtle recessed plinth drain band along bottom edge
+  fillBox(g, EXT_X0, 0, EXT_Z0, EXT_X1, 1, EXT_Z0, deepBasalt);
+  fillBox(g, EXT_X0, 0, 177, EXT_X1, 1, 177, deepBasalt);
 
-  // Broad +Z ceremonial entrance stairs (y = 0 -> y = 6, 3 even steps)
-  fillBox(g, 62, 0, 139, 98, 5, 141, granitePaver);
-  fillBox(g, 62, 0, 142, 98, 3, 144, granitePaver);
-  fillBox(g, 62, 0, 145, 98, 1, 146, granitePaver);
+  // Broad +Z ceremonial entrance stairs (y = 0 -> y = 8, 4 crisp granite steps)
+  fillBox(g, 80, 0, 178, 126, 6, 180, granitePaver);
+  fillBox(g, 80, 0, 181, 126, 4, 183, granitePaver);
+  fillBox(g, 80, 0, 184, 126, 2, 186, granitePaver);
+  fillBox(g, 80, 0, 187, 126, 1, 188, granitePaver);
   // Stepped basalt cheek walls framing the +Z approach steps
-  fillBox(g, 58, 0, 139, 61, 7, 146, blackBasalt);
-  fillBox(g, 99, 0, 139, 102, 7, 146, blackBasalt);
-  fillBox(g, 58, 8, 139, 61, 8, 146, paleAshlar);
-  fillBox(g, 99, 8, 139, 102, 8, 146, paleAshlar);
+  fillBox(g, 75, 0, 178, 79, 9, 188, blackBasalt);
+  fillBox(g, 127, 0, 178, 131, 9, 188, blackBasalt);
+  fillBox(g, 75, 10, 178, 79, 10, 188, paleAshlar);
+  fillBox(g, 127, 10, 178, 131, 10, 188, paleAshlar);
 
-  // Twin forged-iron war braziers on South parade forecourt flanks (x=24, x=136, z=122)
-  for (const bx of [24, 136]) {
-    fillBox(g, bx - 5, FLOOR1_TOP + 1, 117, bx + 5, FLOOR1_TOP + 4, 127, blackBasalt);
-    fillBox(g, bx - 4, FLOOR1_TOP + 5, 118, bx + 4, FLOOR1_TOP + 5, 126, paleAshlar);
-    fillBox(g, bx - 2, FLOOR1_TOP + 6, 120, bx + 2, FLOOR1_TOP + 13, 124, wroughtIron, MAT_METAL);
-    fillBox(g, bx - 4, FLOOR1_TOP + 14, 118, bx + 4, FLOOR1_TOP + 16, 126, wroughtIron, MAT_METAL);
-    g.clearBox(bx - 2, FLOOR1_TOP + 15, 120, bx + 2, FLOOR1_TOP + 16, 124);
-    fillBox(g, bx - 2, FLOOR1_TOP + 15, 120, bx + 2, FLOOR1_TOP + 18, 124, PAL.emberGlow, MAT_GLOW);
-    fillBox(g, bx - 1, FLOOR1_TOP + 19, 121, bx + 1, FLOOR1_TOP + 20, 123, PAL.signalGold, MAT_GLOW);
+  // Twin forged-iron war braziers on South parade forecourt flanks (x=31, x=175, z=156)
+  for (const bx of [31, 175]) {
+    fillBox(g, bx - 6, FLOOR1_TOP + 1, 150, bx + 6, FLOOR1_TOP + 5, 162, blackBasalt);
+    fillBox(g, bx - 5, FLOOR1_TOP + 6, 151, bx + 5, FLOOR1_TOP + 6, 161, paleAshlar);
+    fillBox(g, bx - 3, FLOOR1_TOP + 7, 153, bx + 3, FLOOR1_TOP + 16, 159, wroughtIron, MAT_METAL);
+    fillBox(g, bx - 5, FLOOR1_TOP + 17, 151, bx + 5, FLOOR1_TOP + 20, 161, gunmetalIron, MAT_METAL);
+    g.clearBox(bx - 3, FLOOR1_TOP + 18, 153, bx + 3, FLOOR1_TOP + 20, 159);
+    fillBox(g, bx - 3, FLOOR1_TOP + 18, 153, bx + 3, FLOOR1_TOP + 23, 159, PAL.emberGlow, MAT_GLOW);
+    fillBox(g, bx - 1, FLOOR1_TOP + 24, 155, bx + 1, FLOOR1_TOP + 26, 157, PAL.signalGold, MAT_GLOW);
   }
 
   // =========================================================================
-  // 2. LOWER STAR-BASTION REDOUBT (1F: y = 7..46) & ANGULAR V-PROWS
+  // 2. LOWER STAR-BASTION REDOUBT (1F: y = 9..58) & ANGULAR V-PROWS
   // =========================================================================
   // Outer battered dark-granite bastion walls with ashlar stringcourses
   for (let y = FLOOR1_TOP + 1; y <= FLOOR2_TOP; y += 1) {
-    const batter = y <= 18 ? 2 : y <= 30 ? 1 : 0;
-    const wallFn = (y === 18 || y === 30 || y === FLOOR2_TOP) ? paleAshlar : darkGranite;
+    const batter = y <= 23 ? 3 : y <= 38 ? 1 : 0;
+    const wallFn = (y === 23 || y === 38 || y === FLOOR2_TOP)
+      ? paleAshlar
+      : (y % 9 === 0 ? weatheredGranite : darkGranite);
     // South & North walls
     fillBox(g, PLAN_A - batter, y, PLAN_D - WALL_T + 1, PLAN_B + batter, y, PLAN_D + batter, wallFn);
     fillBox(g, PLAN_A - batter, y, PLAN_C - batter, PLAN_B + batter, y, PLAN_C + WALL_T - 1, wallFn);
@@ -582,529 +631,560 @@ function sculptCitadel(g, glassSpecs, isLod1) {
     fillBox(g, PLAN_B - WALL_T + 1, y, PLAN_C - batter, PLAN_B + batter, y, PLAN_D + batter, wallFn);
   }
 
-  // Projecting East & West Angular Star-Bastion V-Prows (y = 7..46)
-  for (let s = 0; s < 12; s += 1) {
-    const zLo = 40 + s * 2;
-    const zHi = 80 - s * 2;
+  // ArchitecturalRelief steppedPier buttresses along Lower Redoubt facades (6.25cm relief)
+  const fRedoubtSouth = wallFrame(g, 'front', PLAN_D);
+  const fRedoubtNorth = wallFrame(g, 'rear', PLAN_C);
+  const fRedoubtWest = wallFrame(g, 'left', PLAN_A);
+  const fRedoubtEast = wallFrame(g, 'right', PLAN_B);
+
+  for (const px of [38, 66, 140, 168]) {
+    steppedPier(fRedoubtSouth, {
+      center: px, base: FLOOR1_TOP + 1, spring: FLOOR2_TOP - 2, half: 2,
+      stone: weatheredGranite, trim: paleAshlar,
+    });
+  }
+  for (const px of [38, 72, 134, 168]) {
+    steppedPier(fRedoubtNorth, {
+      center: px, base: FLOOR1_TOP + 1, spring: FLOOR2_TOP - 2, half: 2,
+      stone: weatheredGranite, trim: paleAshlar,
+    });
+  }
+  for (const pz of [30, 124]) {
+    steppedPier(fRedoubtWest, {
+      center: pz, base: FLOOR1_TOP + 1, spring: FLOOR2_TOP - 2, half: 2,
+      stone: weatheredGranite, trim: paleAshlar,
+    });
+    steppedPier(fRedoubtEast, {
+      center: pz, base: FLOOR1_TOP + 1, spring: FLOOR2_TOP - 2, half: 2,
+      stone: weatheredGranite, trim: paleAshlar,
+    });
+  }
+
+  // Projecting East & West Angular Star-Bastion V-Prows (y = 9..58)
+  for (let s = 0; s < 15; s += 1) {
+    const zLo = 51 + s * 2;
+    const zHi = 103 - s * 2;
     if (zLo > zHi) break;
-    // West V-prow (x = 19 down to 8)
-    fillBox(g, PLAN_A - 1 - s, FLOOR1_TOP + 1, zLo, PLAN_A - 1 - s, FLOOR2_TOP, zHi, s % 4 === 0 ? blackBasalt : darkGranite);
-    // East V-prow (x = 141 up to 152)
-    fillBox(g, PLAN_B + 1 + s, FLOOR1_TOP + 1, zLo, PLAN_B + 1 + s, FLOOR2_TOP, zHi, s % 4 === 0 ? blackBasalt : darkGranite);
+    const prowFn = s % 4 === 0 ? blackBasalt : (s % 2 === 0 ? weatheredGranite : darkGranite);
+    // West V-prow (x = 25 down to 11)
+    fillBox(g, PLAN_A - 1 - s, FLOOR1_TOP + 1, zLo, PLAN_A - 1 - s, FLOOR2_TOP, zHi, prowFn);
+    // East V-prow (x = 181 up to 195)
+    fillBox(g, PLAN_B + 1 + s, FLOOR1_TOP + 1, zLo, PLAN_B + 1 + s, FLOOR2_TOP, zHi, prowFn);
     // Ashlar cap & stringcourse bands on V-prows
-    fillBox(g, PLAN_A - 1 - s, 18, zLo, PLAN_A - 1 - s, 18, zHi, paleAshlar);
-    fillBox(g, PLAN_A - 1 - s, 30, zLo, PLAN_A - 1 - s, 30, zHi, paleAshlar);
+    fillBox(g, PLAN_A - 1 - s, 23, zLo, PLAN_A - 1 - s, 24, zHi, paleAshlar);
+    fillBox(g, PLAN_A - 1 - s, 38, zLo, PLAN_A - 1 - s, 39, zHi, paleAshlar);
     fillBox(g, PLAN_A - 1 - s, FLOOR2_TOP, zLo, PLAN_A - 1 - s, FLOOR2_TOP, zHi, granitePaver);
-    fillBox(g, PLAN_B + 1 + s, 18, zLo, PLAN_B + 1 + s, 18, zHi, paleAshlar);
-    fillBox(g, PLAN_B + 1 + s, 30, zLo, PLAN_B + 1 + s, 30, zHi, paleAshlar);
+    fillBox(g, PLAN_B + 1 + s, 23, zLo, PLAN_B + 1 + s, 24, zHi, paleAshlar);
+    fillBox(g, PLAN_B + 1 + s, 38, zLo, PLAN_B + 1 + s, 39, zHi, paleAshlar);
     fillBox(g, PLAN_B + 1 + s, FLOOR2_TOP, zLo, PLAN_B + 1 + s, FLOOR2_TOP, zHi, granitePaver);
   }
 
   // Corner basalt buttress quoins on main lower bastion
-  for (const cx of [PLAN_A - 2, PLAN_B - 2]) {
-    for (const cz of [PLAN_C - 2, PLAN_D - 2]) {
-      for (let y = FLOOR1_TOP + 1; y <= FLOOR2_TOP - 2; y += 6) {
-        fillBox(g, cx, y, cz, cx + 4, y + 3, cz + 4, blackBasalt);
+  for (const cx of [PLAN_A - 3, PLAN_B - 3]) {
+    for (const cz of [PLAN_C - 3, PLAN_D - 3]) {
+      for (let y = FLOOR1_TOP + 1; y <= FLOOR2_TOP - 3; y += 8) {
+        fillBox(g, cx, y, cz, cx + 6, y + 4, cz + 6, blackBasalt);
       }
     }
   }
 
-  // 2F Rampart Deck Floor Slab (y = 44..46)
+  // 2F Rampart Deck Floor Slab (y = 56..58)
   fillBox(g, PLAN_A, FLOOR2_SLAB_Y0, PLAN_C, PLAN_B, FLOOR2_SLAB_Y1, PLAN_D, darkGranite);
   fillBox(g, PLAN_A, FLOOR2_TOP, PLAN_C, PLAN_B, FLOOR2_TOP, PLAN_D, granitePaver);
 
   // =========================================================================
   // 3. SOUTH (+Z) BARBICAN GATEHOUSE & THROUGH-SALLY-PORT (+Z TO -Z)
   // =========================================================================
-  // Twin projecting barbican piers flanking the +Z entrance (x=58..67, x=93..102, z=100..112)
-  for (const [px0, px1] of [[58, 67], [93, 102]]) {
-    fillBox(g, px0, FLOOR1_TOP + 1, 100, px1, 56, 112, darkGranite);
-    fillBox(g, px0 - 1, FLOOR1_TOP + 1, 111, px1 + 1, 18, 113, blackBasalt);
-    fillBox(g, px0 - 1, 30, 100, px1 + 1, 31, 113, paleAshlar);
-    fillBox(g, px0 - 1, 46, 100, px1 + 1, 47, 113, paleAshlar);
-    fillBox(g, px0 - 1, 56, 99, px1 + 1, 57, 113, paleAshlar);
+  // Twin projecting barbican piers flanking the +Z entrance (x=74..86, x=120..132, z=128..144)
+  for (const [px0, px1] of [[74, 86], [120, 132]]) {
+    fillBox(g, px0, FLOOR1_TOP + 1, 128, px1, 72, 144, darkGranite);
+    fillBox(g, px0 - 1, FLOOR1_TOP + 1, 142, px1 + 1, 23, 145, blackBasalt);
+    fillBox(g, px0 - 1, 38, 128, px1 + 1, 40, 145, paleAshlar);
+    fillBox(g, px0 - 1, 58, 128, px1 + 1, 60, 145, paleAshlar);
+    fillBox(g, px0 - 1, 71, 127, px1 + 1, 73, 145, paleAshlar);
     // Barbican pier battlements
-    fillBox(g, px0, 58, 110, px0 + 3, 62, 112, blackBasalt);
-    fillBox(g, px1 - 3, 58, 110, px1, 62, 112, blackBasalt);
-    fillBox(g, px0 + 1, 63, 111, px0 + 2, 65, 111, wroughtIron, MAT_METAL);
-    fillBox(g, px1 - 2, 63, 111, px1 - 1, 65, 111, wroughtIron, MAT_METAL);
+    fillBox(g, px0, 74, 141, px0 + 4, 79, 144, blackBasalt);
+    fillBox(g, px1 - 4, 74, 141, px1, 79, 144, blackBasalt);
+    fillBox(g, px0 + 1, 80, 142, px0 + 2, 83, 143, wroughtIron, MAT_METAL);
+    fillBox(g, px1 - 2, 80, 142, px1 - 1, 83, 143, wroughtIron, MAT_METAL);
     // Arrow slit embrasures on front of barbican piers
-    g.clearBox(Math.floor((px0 + px1) * 0.5), 20, 110, Math.floor((px0 + px1) * 0.5) + 1, 38, 113);
+    g.clearBox(Math.floor((px0 + px1) * 0.5), 26, 141, Math.floor((px0 + px1) * 0.5) + 1, 49, 145);
   }
-  // Overhead barbican bridge linking the twin piers (y = 40..54, z = 100..111)
-  fillBox(g, 68, 40, 100, 92, 54, 111, darkGranite);
-  fillBox(g, 68, 46, 110, 92, 47, 112, paleAshlar);
+  // Overhead barbican bridge linking the twin piers (y = 51..69, z = 128..143)
+  fillBox(g, 87, 51, 128, 119, 69, 143, darkGranite);
+  fillBox(g, 87, 58, 142, 119, 60, 144, paleAshlar);
   // Machicolated parapet above gatehouse bridge
-  for (let mx = 68; mx <= 88; mx += 6) {
-    fillBox(g, mx, 55, 109, mx + 3, 60, 111, blackBasalt);
-    fillBox(g, mx + 1, 61, 110, mx + 2, 63, 110, wroughtIron, MAT_METAL);
+  for (let mx = 87; mx <= 114; mx += 7) {
+    fillBox(g, mx, 70, 140, mx + 4, 77, 143, blackBasalt);
+    fillBox(g, mx + 1, 78, 141, mx + 2, 81, 142, wroughtIron, MAT_METAL);
   }
   // Ironthorn crest relief medallion over gatehouse arch
-  fillBox(g, MID_X - 4, 48, 112, MID_X + 4, 53, 112, brassGold, MAT_METAL);
-  fillBox(g, MID_X - 2, 49, 113, MID_X + 2, 52, 113, crimsonCloth);
+  fillBox(g, MID_X - 5, 62, 144, MID_X + 5, 68, 144, brassGold, MAT_METAL);
+  fillBox(g, MID_X - 3, 63, 145, MID_X + 3, 67, 145, crimsonCloth);
 
-  // Carve arched +Z Main Gatehouse Entrance (x = 68..92, y = 7..38, z = 96..114)
-  g.clearBox(68, FLOOR1_TOP + 1, 96, 92, 34, 114);
-  for (let x = 68; x <= 92; x += 1) {
+  // Carve arched +Z Main Gatehouse Entrance (x = 87..119, y = 9..49, z = 123..146)
+  g.clearBox(87, FLOOR1_TOP + 1, 123, 119, 43, 146);
+  for (let x = 87; x <= 119; x += 1) {
     const dx = Math.abs(x - MID_X);
-    const archTop = 34 + Math.round(Math.sqrt(Math.max(0, 144 - dx * dx)) * 0.35);
-    g.clearBox(x, 34, 96, x, archTop, 114);
+    const archTop = 43 + Math.round(Math.sqrt(Math.max(0, 256 - dx * dx)) * 0.38);
+    g.clearBox(x, 43, 123, x, archTop, 146);
   }
-  // Raised forged-iron portcullis teeth cleanly above the 2.56m clear doorway (y = 37..40)
-  for (let px = 71; px <= 89; px += 3) {
-    fillBox(g, px, 38, 105, px, 41, 106, wroughtIron, MAT_METAL);
+  // True radial voussoir archRing framing the +Z Barbican Gatehouse portal
+  const fBarbicanSouth = wallFrame(g, 'front', 143);
+  archRing(fBarbicanSouth, {
+    center: MID_X,
+    spring: 38,
+    radius: 16,
+    thickness: 3,
+    depth: 3,
+    stone: paleAshlar,
+    joint: PAL.mortarDark,
+    key: brassGold,
+  });
+  // Raised forged-iron portcullis teeth cleanly above the 2.56m clear doorway (y = 48..52)
+  for (let px = 90; px <= 116; px += 4) {
+    fillBox(g, px, 48, 134, px, 52, 136, wroughtIron, MAT_METAL);
   }
-  fillBox(g, 69, 40, 105, 91, 41, 106, wroughtIron, MAT_METAL);
+  fillBox(g, 88, 51, 134, 118, 52, 136, wroughtIron, MAT_METAL);
 
-  // Carve North (-Z) Rear Sally-Port Exit (x = 70..90, y = 7..35, z = 12..24)
-  g.clearBox(70, FLOOR1_TOP + 1, 12, 90, 31, 24);
-  for (let x = 70; x <= 90; x += 1) {
+  // Carve North (-Z) Rear Sally-Port Exit (x = 90..116, y = 9..45, z = 15..30)
+  g.clearBox(90, FLOOR1_TOP + 1, 15, 116, 40, 30);
+  for (let x = 90; x <= 116; x += 1) {
     const dx = Math.abs(x - MID_X);
-    const archTop = 31 + Math.round(Math.sqrt(Math.max(0, 100 - dx * dx)) * 0.4);
-    g.clearBox(x, 31, 12, x, archTop, 24);
+    const archTop = 40 + Math.round(Math.sqrt(Math.max(0, 169 - dx * dx)) * 0.4);
+    g.clearBox(x, 40, 15, x, archTop, 30);
   }
-  // North sally-port ashlar arch surround
-  fillBox(g, 67, FLOOR1_TOP + 1, PLAN_C - 2, 69, 36, PLAN_C, paleAshlar);
-  fillBox(g, 91, FLOOR1_TOP + 1, PLAN_C - 2, 93, 36, PLAN_C, paleAshlar);
-  fillBox(g, 67, 36, PLAN_C - 2, 93, 38, PLAN_C, paleAshlar);
+  // North sally-port ashlar archRing & jambs
+  fillBox(g, 86, FLOOR1_TOP + 1, PLAN_C - 2, 89, 45, PLAN_C, paleAshlar);
+  fillBox(g, 117, FLOOR1_TOP + 1, PLAN_C - 2, 120, 45, PLAN_C, paleAshlar);
+  archRing(fRedoubtNorth, {
+    center: MID_X,
+    spring: 36,
+    radius: 13,
+    thickness: 3,
+    depth: 3,
+    stone: paleAshlar,
+    joint: PAL.mortarDark,
+    key: warmAshlar,
+  });
 
   // =========================================================================
   // 4. 1F WALKABLE INTERIOR: COLONNADE, ARMORY, WAR-TABLE, HEARTH & STAIR 1
   // =========================================================================
   // Central sally-port colonnade piers & overhead stone vault ribs
-  for (const cz of [38, 62, 86]) {
-    for (const cx of [62, 95]) {
-      fillBox(g, cx, FLOOR1_TOP + 1, cz, cx + 3, FLOOR2_SLAB_Y0 - 1, cz + 3, darkGranite);
-      fillBox(g, cx - 1, FLOOR1_TOP + 1, cz - 1, cx + 4, FLOOR1_TOP + 3, cz + 4, blackBasalt);
-      fillBox(g, cx - 1, FLOOR2_SLAB_Y0 - 3, cz - 1, cx + 4, FLOOR2_SLAB_Y0 - 1, cz + 4, paleAshlar);
+  for (const cz of [49, 79, 110]) {
+    for (const cx of [79, 122]) {
+      fillBox(g, cx, FLOOR1_TOP + 1, cz, cx + 4, FLOOR2_SLAB_Y0 - 1, cz + 4, darkGranite);
+      fillBox(g, cx - 1, FLOOR1_TOP + 1, cz - 1, cx + 5, FLOOR1_TOP + 4, cz + 5, blackBasalt);
+      fillBox(g, cx - 1, FLOOR2_SLAB_Y0 - 4, cz - 1, cx + 5, FLOOR2_SLAB_Y0 - 1, cz + 5, paleAshlar);
     }
-    // Transverse ceiling rib
-    fillBox(g, 62, FLOOR2_SLAB_Y0 - 3, cz, 98, FLOOR2_SLAB_Y0 - 1, cz + 3, paleAshlar);
+    fillBox(g, 79, FLOOR2_SLAB_Y0 - 4, cz, 126, FLOOR2_SLAB_Y0 - 1, cz + 4, paleAshlar);
   }
 
-  // West Armory & Tactical Command War-Room (x = 24..58, z = 20..98)
-  // Tactical war-table with brass compass trim & glowing lantern centerpiece
-  fillBox(g, 38, FLOOR1_TOP + 1, 54, 40, FLOOR1_TOP + 7, 56, darkOak);
-  fillBox(g, 50, FLOOR1_TOP + 1, 54, 52, FLOOR1_TOP + 7, 56, darkOak);
-  fillBox(g, 38, FLOOR1_TOP + 1, 64, 40, FLOOR1_TOP + 7, 66, darkOak);
-  fillBox(g, 50, FLOOR1_TOP + 1, 64, 52, FLOOR1_TOP + 7, 66, darkOak);
-  fillBox(g, 37, FLOOR1_TOP + 8, 53, 53, FLOOR1_TOP + 9, 67, warmOak);
-  fillBox(g, 39, FLOOR1_TOP + 10, 55, 51, FLOOR1_TOP + 10, 65, paleAshlar);
-  fillBox(g, 44, FLOOR1_TOP + 11, 59, 46, FLOOR1_TOP + 13, 61, PAL.lanternAmber, MAT_GLOW);
-  fillBox(g, 44, FLOOR1_TOP + 14, 59, 46, FLOOR1_TOP + 14, 61, brassGold, MAT_METAL);
+  // West Armory & Tactical Command War-Room (x = 31..74, z = 26..125)
+  fillBox(g, 49, FLOOR1_TOP + 1, 69, 51, FLOOR1_TOP + 9, 72, darkOak);
+  fillBox(g, 64, FLOOR1_TOP + 1, 69, 67, FLOOR1_TOP + 9, 72, darkOak);
+  fillBox(g, 49, FLOOR1_TOP + 1, 82, 51, FLOOR1_TOP + 9, 84, darkOak);
+  fillBox(g, 64, FLOOR1_TOP + 1, 82, 67, FLOOR1_TOP + 9, 84, darkOak);
+  fillBox(g, 47, FLOOR1_TOP + 10, 68, 68, FLOOR1_TOP + 12, 86, warmOak);
+  fillBox(g, 50, FLOOR1_TOP + 13, 70, 65, FLOOR1_TOP + 13, 83, paleAshlar);
+  fillBox(g, 56, FLOOR1_TOP + 14, 76, 59, FLOOR1_TOP + 17, 78, PAL.lanternAmber, MAT_GLOW);
+  fillBox(g, 56, FLOOR1_TOP + 18, 76, 59, FLOOR1_TOP + 18, 78, brassGold, MAT_METAL);
 
   // West armory supply crates & ironbound chests (storage socket)
-  fillBox(g, 28, FLOOR1_TOP + 1, 24, 36, FLOOR1_TOP + 7, 32, darkOak);
-  fillBox(g, 28, FLOOR1_TOP + 4, 24, 36, FLOOR1_TOP + 4, 32, wroughtIron, MAT_METAL);
-  fillBox(g, 38, FLOOR1_TOP + 1, 24, 46, FLOOR1_TOP + 9, 32, warmOak);
-  fillBox(g, 38, FLOOR1_TOP + 5, 24, 46, FLOOR1_TOP + 5, 32, wroughtIron, MAT_METAL);
-  fillBox(g, 38, FLOOR1_TOP + 9, 24, 46, FLOOR1_TOP + 9, 32, brassGold, MAT_METAL);
+  fillBox(g, 36, FLOOR1_TOP + 1, 31, 46, FLOOR1_TOP + 9, 41, darkOak);
+  fillBox(g, 36, FLOOR1_TOP + 5, 31, 46, FLOOR1_TOP + 5, 41, wroughtIron, MAT_METAL);
+  fillBox(g, 49, FLOOR1_TOP + 1, 31, 59, FLOOR1_TOP + 11, 41, warmOak);
+  fillBox(g, 49, FLOOR1_TOP + 6, 31, 59, FLOOR1_TOP + 6, 41, wroughtIron, MAT_METAL);
+  fillBox(g, 49, FLOOR1_TOP + 11, 31, 59, FLOOR1_TOP + 11, 41, brassGold, MAT_METAL);
 
   // West wall weapon & halberd rack
-  fillBox(g, 25, FLOOR1_TOP + 1, 74, 28, FLOOR1_TOP + 22, 92, darkOak);
-  for (let rz = 76; rz <= 90; rz += 4) {
-    fillBox(g, 27, FLOOR1_TOP + 4, rz, 28, FLOOR1_TOP + 20, rz, wroughtIron, MAT_METAL);
-    fillBox(g, 27, FLOOR1_TOP + 18, rz, 29, FLOOR1_TOP + 21, rz, paleAshlar, MAT_METAL);
+  fillBox(g, 32, FLOOR1_TOP + 1, 95, 36, FLOOR1_TOP + 28, 118, agedTimber);
+  for (let rz = 97; rz <= 115; rz += 5) {
+    fillBox(g, 35, FLOOR1_TOP + 5, rz, 36, FLOOR1_TOP + 25, rz, wroughtIron, MAT_METAL);
+    fillBox(g, 35, FLOOR1_TOP + 23, rz, 37, FLOOR1_TOP + 27, rz, paleAshlar, MAT_METAL);
   }
 
-  // East Garrison Hearth (x = 104..116, z = 20..26) + Continuous Hollow Chimney Flue
-  fillBox(g, 104, FLOOR1_TOP + 1, 20, 116, FLOOR1_TOP + 20, 26, blackBasalt);
-  g.clearBox(107, FLOOR1_TOP + 2, 22, 113, FLOOR1_TOP + 12, 26);
-  fillBox(g, 108, FLOOR1_TOP + 2, 22, 112, FLOOR1_TOP + 5, 24, PAL.emberGlow, MAT_GLOW);
-  fillBox(g, 104, FLOOR1_TOP + 15, 20, 116, FLOOR1_TOP + 16, 27, paleAshlar);
-  // Continuous hollow stone chimney shaft rising up to y = 62 (outside North bastion wall)
-  fillBox(g, 107, FLOOR1_TOP + 1, 12, 113, 60, 18, blackBasalt);
-  g.clearBox(109, FLOOR1_TOP + 2, 14, 111, 61, 16);
-  // Connect hearth smoke hood into chimney flue at y = 18..24
-  fillBox(g, 107, FLOOR1_TOP + 12, 16, 113, FLOOR1_TOP + 20, 22, blackBasalt);
-  g.clearBox(109, FLOOR1_TOP + 14, 16, 111, FLOOR1_TOP + 18, 22);
-  // Chimney crown cap & spark hood (seated on 4 corner piers)
-  fillBox(g, 107, 61, 12, 108, 63, 13, paleAshlar);
-  fillBox(g, 112, 61, 12, 113, 63, 13, paleAshlar);
-  fillBox(g, 107, 61, 17, 108, 63, 18, paleAshlar);
-  fillBox(g, 112, 61, 17, 113, 63, 18, paleAshlar);
-  fillBox(g, 106, 64, 11, 114, 65, 19, wroughtIron, MAT_METAL);
+  // East Garrison Hearth (x = 133..148, z = 26..33) + Continuous Hollow Chimney Flue
+  fillBox(g, 133, FLOOR1_TOP + 1, 26, 148, FLOOR1_TOP + 26, 33, blackBasalt);
+  g.clearBox(137, FLOOR1_TOP + 2, 28, 145, FLOOR1_TOP + 15, 33);
+  fillBox(g, 138, FLOOR1_TOP + 2, 28, 143, FLOOR1_TOP + 6, 31, PAL.emberGlow, MAT_GLOW);
+  fillBox(g, 133, FLOOR1_TOP + 19, 26, 148, FLOOR1_TOP + 21, 35, paleAshlar);
+  // Continuous hollow stone chimney shaft rising up to y = 78 (outside North bastion wall)
+  fillBox(g, 137, FLOOR1_TOP + 1, 15, 145, 77, 23, blackBasalt);
+  g.clearBox(139, FLOOR1_TOP + 2, 17, 143, 78, 21);
+  // Connect hearth smoke hood into chimney flue
+  fillBox(g, 137, FLOOR1_TOP + 15, 20, 145, FLOOR1_TOP + 26, 28, blackBasalt);
+  g.clearBox(139, FLOOR1_TOP + 18, 20, 143, FLOOR1_TOP + 23, 28);
+  // Chimney crown cap & spark hood
+  fillBox(g, 137, 78, 15, 139, 81, 17, paleAshlar);
+  fillBox(g, 143, 78, 15, 145, 81, 17, paleAshlar);
+  fillBox(g, 137, 78, 21, 139, 81, 23, paleAshlar);
+  fillBox(g, 143, 78, 21, 145, 81, 23, paleAshlar);
+  fillBox(g, 136, 82, 14, 146, 83, 24, wroughtIron, MAT_METAL);
 
-  // Portcullis winch mounting bracket on inner East gatehouse pier (x = 93..96, y = 20..24, z = 96..99)
-  fillBox(g, 95, 18, 96, 98, 26, 99, wroughtIron, MAT_METAL);
+  // Portcullis winch mounting bracket on inner East gatehouse pier
+  fillBox(g, 122, 23, 123, 126, 33, 127, wroughtIron, MAT_METAL);
 
   // =========================================================================
-  // 5. STAIRCASE 1: 1F (y=6) -> 2F RAMPART DECK (y=46) 1:2 SWITCHBACK STAIR
+  // 5. STAIRCASE 1: 1F (y=8) -> 2F RAMPART DECK (y=58) 1:2 SWITCHBACK STAIR
   // =========================================================================
-  // Carve 2F slab stairwell opening FIRST (x = 118..135, z = 26..85, leaving z>=86 uncut!)
-  g.clearBox(118, FLOOR2_SLAB_Y0, 26, 135, FLOOR2_TOP + 32, 85);
-  // Flight 1 (x = 118..126): 20 continuous 1:2 steps (rise 1, run 2) climbing North z = 85 -> 46, y = 7 -> 26
-  for (let step = 0; step < 20; step += 1) {
-    const sy = FLOOR1_TOP + 1 + step; // 7..26
-    const sz1 = 85 - step * 2;
+  // Carve 2F slab stairwell opening FIRST (x = 151..173, z = 33..109, leaving z>=110 uncut!)
+  g.clearBox(151, FLOOR2_SLAB_Y0, 33, 173, FLOOR2_TOP + 40, 109);
+  // Flight 1 (x = 151..161): 25 continuous 1:2 steps climbing North z = 109 -> 60, y = 9 -> 33
+  for (let step = 0; step < 25; step += 1) {
+    const sy = FLOOR1_TOP + 1 + step; // 9..33
+    const sz1 = 109 - step * 2;
     const sz0 = sz1 - 1;
-    fillBox(g, 118, FLOOR1_TOP + 1, sz0, 126, sy, sz1, darkGranite);
-    fillBox(g, 118, sy, sz0, 126, sy, sz1, granitePaver);
+    fillBox(g, 151, FLOOR1_TOP + 1, sz0, 161, sy, sz1, darkGranite);
+    fillBox(g, 151, sy, sz0, 161, sy, sz1, granitePaver);
   }
-  // Mid-Landing (x = 118..135, z = 26..45, y = 7..26)
-  fillBox(g, 118, FLOOR1_TOP + 1, 26, 135, 25, 45, darkGranite);
-  fillBox(g, 118, 26, 26, 135, 26, 45, granitePaver);
-  // Flight 2 (x = 127..135): 20 continuous 1:2 steps (rise 1, run 2) climbing South z = 46 -> 85, y = 27 -> 46
-  for (let step = 0; step < 20; step += 1) {
-    const sy = 27 + step; // 27..46
-    const sz0 = 46 + step * 2;
+  // Mid-Landing (x = 151..173, z = 33..59, y = 9..33)
+  fillBox(g, 151, FLOOR1_TOP + 1, 33, 173, 32, 59, darkGranite);
+  fillBox(g, 151, 33, 33, 173, 33, 59, granitePaver);
+  // Flight 2 (x = 162..173): 25 continuous 1:2 steps climbing South z = 60 -> 109, y = 34 -> 58
+  for (let step = 0; step < 25; step += 1) {
+    const sy = 34 + step; // 34..58
+    const sz0 = 60 + step * 2;
     const sz1 = sz0 + 1;
-    fillBox(g, 127, FLOOR1_TOP + 1, sz0, 135, sy, sz1, darkGranite);
-    fillBox(g, 127, sy, sz0, 135, sy, sz1, granitePaver);
+    fillBox(g, 162, FLOOR1_TOP + 1, sz0, 173, sy, sz1, darkGranite);
+    fillBox(g, 162, sy, sz0, 173, sy, sz1, granitePaver);
   }
-  // Safety stone parapet around the 2F stairwell cutout (West, North, South of Flight 1; Flight 2 exit z=86 open!)
-  fillBox(g, 117, FLOOR2_TOP + 1, 25, 117, FLOOR2_TOP + 6, 86, blackBasalt);
-  fillBox(g, 117, FLOOR2_TOP + 7, 25, 117, FLOOR2_TOP + 7, 86, paleAshlar);
-  fillBox(g, 117, FLOOR2_TOP + 1, 25, 136, FLOOR2_TOP + 6, 25, blackBasalt);
-  fillBox(g, 117, FLOOR2_TOP + 7, 25, 136, FLOOR2_TOP + 7, 25, paleAshlar);
-  fillBox(g, 117, FLOOR2_TOP + 1, 86, 126, FLOOR2_TOP + 6, 86, blackBasalt);
-  fillBox(g, 117, FLOOR2_TOP + 7, 86, 126, FLOOR2_TOP + 7, 86, paleAshlar);
+  // Safety stone parapet around the 2F stairwell cutout
+  fillBox(g, 150, FLOOR2_TOP + 1, 32, 150, FLOOR2_TOP + 8, 110, blackBasalt);
+  fillBox(g, 150, FLOOR2_TOP + 9, 32, 150, FLOOR2_TOP + 9, 110, paleAshlar);
+  fillBox(g, 150, FLOOR2_TOP + 1, 32, 174, FLOOR2_TOP + 8, 32, blackBasalt);
+  fillBox(g, 150, FLOOR2_TOP + 9, 32, 174, FLOOR2_TOP + 9, 32, paleAshlar);
+  fillBox(g, 150, FLOOR2_TOP + 1, 110, 161, FLOOR2_TOP + 8, 110, blackBasalt);
+  fillBox(g, 150, FLOOR2_TOP + 9, 110, 161, FLOOR2_TOP + 9, 110, paleAshlar);
 
-  // 1F Recessed Windows (+Z and -Z walls, clear of doors & stairs)
-  carveFortressWindowZ(g, {
-    zWall: PLAN_D, wx: 40, wy: FLOOR1_TOP + 12, dirZ: 1, halfW: 5, height: 14,
-    trimFn: paleAshlar, basaltFn: blackBasalt, ironFn: wroughtIron, glassSpecs, isLod1,
-  });
-  carveFortressWindowZ(g, {
-    zWall: PLAN_D, wx: 120, wy: FLOOR1_TOP + 12, dirZ: 1, halfW: 5, height: 14,
-    trimFn: paleAshlar, basaltFn: blackBasalt, ironFn: wroughtIron, glassSpecs, isLod1,
-  });
-  carveFortressWindowZ(g, {
-    zWall: PLAN_C, wx: 42, wy: FLOOR1_TOP + 12, dirZ: -1, halfW: 5, height: 14,
-    trimFn: paleAshlar, basaltFn: blackBasalt, ironFn: wroughtIron, glassSpecs, isLod1,
-  });
-  carveFortressWindowX(g, {
-    xWall: PLAN_A, wy: FLOOR1_TOP + 12, wz: 28, dirX: -1, halfD: 4, height: 14,
-    trimFn: paleAshlar, basaltFn: blackBasalt, ironFn: wroughtIron, glassSpecs, isLod1,
-  });
-  carveFortressWindowX(g, {
-    xWall: PLAN_A, wy: FLOOR1_TOP + 12, wz: 92, dirX: -1, halfD: 4, height: 14,
-    trimFn: paleAshlar, basaltFn: blackBasalt, ironFn: wroughtIron, glassSpecs, isLod1,
-  });
+  // 1F Recessed Windows (+Z, -Z, -X walls, clear of doors & stairs)
+  const winOpts = {
+    trimFn: paleAshlar,
+    basaltFn: blackBasalt,
+    ironFn: wroughtIron,
+    mortarHex: PAL.mortarDark,
+    brassFn: agedBronze,
+    glassSpecs,
+    isLod1,
+  };
+  carveFortressWindowZ(g, { zWall: PLAN_D, wx: 52, wy: FLOOR1_TOP + 15, dirZ: 1, halfW: 6, height: 18, ...winOpts });
+  carveFortressWindowZ(g, { zWall: PLAN_D, wx: 154, wy: FLOOR1_TOP + 15, dirZ: 1, halfW: 6, height: 18, ...winOpts });
+  carveFortressWindowZ(g, { zWall: PLAN_C, wx: 55, wy: FLOOR1_TOP + 15, dirZ: -1, halfW: 6, height: 18, ...winOpts });
+  carveFortressWindowX(g, { xWall: PLAN_A, wy: FLOOR1_TOP + 15, wz: 38, dirX: -1, halfD: 5, height: 18, ...winOpts });
+  carveFortressWindowX(g, { xWall: PLAN_A, wy: FLOOR1_TOP + 15, wz: 114, dirX: -1, halfD: 5, height: 18, ...winOpts });
 
   // =========================================================================
   // 6. 2F CRENELLATED COMMAND RAMPART DECK & CORNER BARTIZAN TURRETS
   // =========================================================================
-  // South rampart merlons (flanking the barbican)
-  for (let mx = 28; mx <= 52; mx += 8) {
-    fillBox(g, mx, FLOOR2_TOP + 1, PLAN_D - 2, mx + 4, FLOOR2_TOP + 9, PLAN_D, blackBasalt);
-    fillBox(g, mx + 2, FLOOR2_TOP + 10, PLAN_D - 1, mx + 2, FLOOR2_TOP + 12, PLAN_D - 1, wroughtIron, MAT_METAL);
+  for (let mx = 36; mx <= 66; mx += 10) {
+    fillBox(g, mx, FLOOR2_TOP + 1, PLAN_D - 3, mx + 5, FLOOR2_TOP + 11, PLAN_D, blackBasalt);
+    fillBox(g, mx + 2, FLOOR2_TOP + 12, PLAN_D - 1, mx + 3, FLOOR2_TOP + 15, PLAN_D - 1, wroughtIron, MAT_METAL);
   }
-  for (let mx = 106; mx <= 130; mx += 8) {
-    fillBox(g, mx, FLOOR2_TOP + 1, PLAN_D - 2, mx + 4, FLOOR2_TOP + 9, PLAN_D, blackBasalt);
-    fillBox(g, mx + 2, FLOOR2_TOP + 10, PLAN_D - 1, mx + 2, FLOOR2_TOP + 12, PLAN_D - 1, wroughtIron, MAT_METAL);
+  for (let mx = 136; mx <= 166; mx += 10) {
+    fillBox(g, mx, FLOOR2_TOP + 1, PLAN_D - 3, mx + 5, FLOOR2_TOP + 11, PLAN_D, blackBasalt);
+    fillBox(g, mx + 2, FLOOR2_TOP + 12, PLAN_D - 1, mx + 3, FLOOR2_TOP + 15, PLAN_D - 1, wroughtIron, MAT_METAL);
   }
-  // Low parapet wall connecting merlons
-  fillBox(g, 26, FLOOR2_TOP + 1, PLAN_D - 2, 58, FLOOR2_TOP + 4, PLAN_D, darkGranite);
-  fillBox(g, 102, FLOOR2_TOP + 1, PLAN_D - 2, 134, FLOOR2_TOP + 4, PLAN_D, darkGranite);
+  fillBox(g, 33, FLOOR2_TOP + 1, PLAN_D - 3, 74, FLOOR2_TOP + 5, PLAN_D, darkGranite);
+  fillBox(g, 131, FLOOR2_TOP + 1, PLAN_D - 3, 172, FLOOR2_TOP + 5, PLAN_D, darkGranite);
 
   // West & East perimeter rampart parapets & merlons (North & South of V-prows)
-  for (const [z0, z1] of [[18, 40], [80, 96]]) {
-    fillBox(g, PLAN_A, FLOOR2_TOP + 1, z0, PLAN_A + 2, FLOOR2_TOP + 4, z1, darkGranite);
-    fillBox(g, PLAN_B - 2, FLOOR2_TOP + 1, z0, PLAN_B, FLOOR2_TOP + 4, z1, darkGranite);
-    for (let mz = z0; mz <= z1 - 4; mz += 8) {
-      fillBox(g, PLAN_A, FLOOR2_TOP + 1, mz, PLAN_A + 2, FLOOR2_TOP + 9, mz + 4, blackBasalt);
-      fillBox(g, PLAN_B - 2, FLOOR2_TOP + 1, mz, PLAN_B, FLOOR2_TOP + 9, mz + 4, blackBasalt);
+  for (const [z0, z1] of [[23, 51], [103, 123]]) {
+    fillBox(g, PLAN_A, FLOOR2_TOP + 1, z0, PLAN_A + 3, FLOOR2_TOP + 5, z1, darkGranite);
+    fillBox(g, PLAN_B - 3, FLOOR2_TOP + 1, z0, PLAN_B, FLOOR2_TOP + 5, z1, darkGranite);
+    for (let mz = z0; mz <= z1 - 5; mz += 10) {
+      fillBox(g, PLAN_A, FLOOR2_TOP + 1, mz, PLAN_A + 3, FLOOR2_TOP + 11, mz + 5, blackBasalt);
+      fillBox(g, PLAN_B - 3, FLOOR2_TOP + 1, mz, PLAN_B, FLOOR2_TOP + 11, mz + 5, blackBasalt);
     }
   }
-  // Angular V-prow perimeter battlements (y = 47..54)
-  for (let s = 0; s < 12; s += 1) {
-    const zLo = 40 + s * 2;
-    const zHi = 80 - s * 2;
+  // Angular V-prow perimeter battlements (y = 59..68)
+  for (let s = 0; s < 15; s += 1) {
+    const zLo = 51 + s * 2;
+    const zHi = 103 - s * 2;
     if (zLo > zHi) break;
-    const h = s % 3 === 0 ? 8 : 4;
+    const h = s % 3 === 0 ? 10 : 5;
     fillBox(g, PLAN_A - 1 - s, FLOOR2_TOP + 1, zLo, PLAN_A - 1 - s, FLOOR2_TOP + h, zLo + 1, blackBasalt);
     fillBox(g, PLAN_A - 1 - s, FLOOR2_TOP + 1, zHi - 1, PLAN_A - 1 - s, FLOOR2_TOP + h, zHi, blackBasalt);
     fillBox(g, PLAN_B + 1 + s, FLOOR2_TOP + 1, zLo, PLAN_B + 1 + s, FLOOR2_TOP + h, zLo + 1, blackBasalt);
     fillBox(g, PLAN_B + 1 + s, FLOOR2_TOP + 1, zHi - 1, PLAN_B + 1 + s, FLOOR2_TOP + h, zHi, blackBasalt);
   }
   // V-prow tip iron finials & glowing lookout braziers
-  for (const tipX of [12, 148]) {
-    fillBox(g, tipX - 1, FLOOR2_TOP + 1, 59, tipX + 1, FLOOR2_TOP + 7, 61, wroughtIron, MAT_METAL);
-    fillBox(g, tipX - 1, FLOOR2_TOP + 8, 59, tipX + 1, FLOOR2_TOP + 10, 61, PAL.emberGlow, MAT_GLOW);
+  for (const tipX of [15, 191]) {
+    fillBox(g, tipX - 1, FLOOR2_TOP + 1, 76, tipX + 1, FLOOR2_TOP + 9, 78, wroughtIron, MAT_METAL);
+    fillBox(g, tipX - 1, FLOOR2_TOP + 10, 76, tipX + 1, FLOOR2_TOP + 13, 78, PAL.emberGlow, MAT_GLOW);
   }
 
-  // Twin South-West & South-East Corner Bartizan Watch-Turrets (y = 47..74)
-  for (const [bx0, bx1] of [[18, 28], [132, 142]]) {
-    fillBox(g, bx0, FLOOR2_TOP + 1, 96, bx1, 64, 106, darkGranite);
-    fillBox(g, bx0 - 1, 63, 95, bx1 + 1, 64, 107, paleAshlar);
-    // Corner watch-lantern slits with emissive_glow
+  // Twin South-West & South-East Corner Bartizan Watch-Turrets (y = 59..101)
+  for (const [bx0, bx1] of [[23, 36], [170, 183]]) {
+    fillBox(g, bx0, FLOOR2_TOP + 1, 123, bx1, 82, 136, darkGranite);
+    fillBox(g, bx0 - 1, 80, 122, bx1 + 1, 82, 137, paleAshlar);
     const bMidX = Math.floor((bx0 + bx1) * 0.5);
-    fillBox(g, bMidX - 1, 54, 105, bMidX + 1, 57, 107, PAL.lanternAmber, MAT_GLOW);
-    // Solid conical slate turret cap (y = 65..74)
-    for (let step = 0; step < 6; step += 1) {
-      const sy = 65 + step * 2;
-      fillBox(g, bx0 - 1 + step, sy, 95 + step, bx1 + 1 - step, Math.min(75, sy + 1), 107 - step, slateTile);
+    fillBox(g, bMidX - 1, 69, 135, bMidX + 1, 73, 137, PAL.lanternAmber, MAT_GLOW);
+    // Solid conical slate turret cap (y = 83..96)
+    for (let step = 0; step < 7; step += 1) {
+      const sy = 83 + step * 2;
+      fillBox(g, bx0 - 1 + step, sy, 122 + step, bx1 + 1 - step, Math.min(96, sy + 1), 137 - step, step % 2 === 0 ? slateTile : slateDark);
     }
-    fillBox(g, bMidX, 76, 101, bMidX, 79, 101, wroughtIron, MAT_METAL);
+    fillBox(g, bMidX, 97, 129, bMidX, 101, 130, wroughtIron, MAT_METAL);
   }
 
   // North Rampart Parapet flanking Watch-Keep
-  fillBox(g, PLAN_A, FLOOR2_TOP + 1, PLAN_C, KEEP_X0, FLOOR2_TOP + 5, PLAN_C + 2, darkGranite);
-  fillBox(g, KEEP_X1, FLOOR2_TOP + 1, PLAN_C, PLAN_B, FLOOR2_TOP + 5, PLAN_C + 2, darkGranite);
-  for (let mx = PLAN_A + 4; mx <= KEEP_X0 - 6; mx += 8) {
-    fillBox(g, mx, FLOOR2_TOP + 6, PLAN_C, mx + 4, FLOOR2_TOP + 9, PLAN_C + 2, blackBasalt);
+  fillBox(g, PLAN_A, FLOOR2_TOP + 1, PLAN_C, KEEP_X0, FLOOR2_TOP + 6, PLAN_C + 3, darkGranite);
+  fillBox(g, KEEP_X1, FLOOR2_TOP + 1, PLAN_C, PLAN_B, FLOOR2_TOP + 6, PLAN_C + 3, darkGranite);
+  for (let mx = PLAN_A + 5; mx <= KEEP_X0 - 7; mx += 10) {
+    fillBox(g, mx, FLOOR2_TOP + 7, PLAN_C, mx + 5, FLOOR2_TOP + 11, PLAN_C + 3, blackBasalt);
   }
-  for (let mx = KEEP_X1 + 4; mx <= PLAN_B - 6; mx += 8) {
-    fillBox(g, mx, FLOOR2_TOP + 6, PLAN_C, mx + 4, FLOOR2_TOP + 9, PLAN_C + 2, blackBasalt);
+  for (let mx = KEEP_X1 + 5; mx <= PLAN_B - 7; mx += 10) {
+    fillBox(g, mx, FLOOR2_TOP + 7, PLAN_C, mx + 5, FLOOR2_TOP + 11, PLAN_C + 3, blackBasalt);
   }
 
   // =========================================================================
-  // 7. TOWERING NORTHERN IRONTHORN WATCH-KEEP (2F + 3F: y = 47..122)
+  // 7. TOWERING NORTHERN IRONTHORN WATCH-KEEP (2F + 3F: y = 59..156)
   // =========================================================================
-  // Outer Keep walls (x = 44..116, z = 16..60, thickness 4)
   for (let y = FLOOR2_TOP + 1; y <= KEEP_PLATE; y += 1) {
-    const isBand = (y === FLOOR3_TOP || y === 104 || y === KEEP_PLATE);
-    const wallFn = isBand ? paleAshlar : darkGranite;
+    const isBand = (y === FLOOR3_TOP || y === 133 || y === KEEP_PLATE);
+    const wallFn = isBand ? paleAshlar : (y % 10 === 0 ? weatheredGranite : darkGranite);
     fillBox(g, KEEP_X0, y, KEEP_Z1 - WALL_T + 1, KEEP_X1, y, KEEP_Z1, wallFn);
     fillBox(g, KEEP_X0, y, KEEP_Z0, KEEP_X1, y, KEEP_Z0 + WALL_T - 1, wallFn);
     fillBox(g, KEEP_X0, y, KEEP_Z0, KEEP_X0 + WALL_T - 1, y, KEEP_Z1, wallFn);
     fillBox(g, KEEP_X1 - WALL_T + 1, y, KEEP_Z0, KEEP_X1, y, KEEP_Z1, wallFn);
   }
+  // ArchitecturalRelief steppedPier vertical pilasters rising along Watch-Keep faces
+  const fKeepSouth = wallFrame(g, 'front', KEEP_Z1);
+  const fKeepNorth = wallFrame(g, 'rear', KEEP_Z0);
+  const fKeepWest = wallFrame(g, 'left', KEEP_X0);
+  const fKeepEast = wallFrame(g, 'right', KEEP_X1);
+  for (const px of [88, 118]) {
+    steppedPier(fKeepSouth, { center: px, base: FLOOR2_TOP + 1, spring: KEEP_PLATE - 4, half: 2, stone: weatheredGranite, trim: paleAshlar });
+    steppedPier(fKeepNorth, { center: px, base: FLOOR2_TOP + 1, spring: KEEP_PLATE - 4, half: 2, stone: weatheredGranite, trim: paleAshlar });
+  }
+  for (const pz of [32, 64]) {
+    steppedPier(fKeepWest, { center: pz, base: FLOOR2_TOP + 1, spring: KEEP_PLATE - 4, half: 2, stone: weatheredGranite, trim: paleAshlar });
+    steppedPier(fKeepEast, { center: pz, base: FLOOR2_TOP + 1, spring: KEEP_PLATE - 4, half: 2, stone: weatheredGranite, trim: paleAshlar });
+  }
+
   // Pale ashlar corner quoins rising full height of the Watch-Keep
-  for (const qx of [KEEP_X0 - 1, KEEP_X1 - 4]) {
-    for (const qz of [KEEP_Z0 - 1, KEEP_Z1 - 4]) {
-      for (let y = FLOOR2_TOP + 2; y <= KEEP_PLATE - 4; y += 8) {
-        fillBox(g, qx, y, qz, qx + 5, y + 4, qz + 5, paleAshlar);
+  for (const qx of [KEEP_X0 - 1, KEEP_X1 - 5]) {
+    for (const qz of [KEEP_Z0 - 1, KEEP_Z1 - 5]) {
+      for (let y = FLOOR2_TOP + 2; y <= KEEP_PLATE - 5; y += 10) {
+        fillBox(g, qx, y, qz, qx + 6, y + 5, qz + 6, paleAshlar);
       }
     }
   }
-  // Machicolated stone cornice & corbels at KEEP_PLATE (y = 118..122)
-  fillBox(g, KEEP_X0 - 2, KEEP_PLATE - 1, KEEP_Z0 - 2, KEEP_X1 + 2, KEEP_PLATE, KEEP_Z1 + 2, paleAshlar);
-  g.clearBox(KEEP_X0 + WALL_T, KEEP_PLATE - 1, KEEP_Z0 + WALL_T, KEEP_X1 - WALL_T, KEEP_PLATE, KEEP_Z1 - WALL_T);
-  for (let cx = KEEP_X0; cx <= KEEP_X1; cx += 6) {
-    fillBox(g, cx, KEEP_PLATE - 4, KEEP_Z1 + 1, cx + 2, KEEP_PLATE - 2, KEEP_Z1 + 2, blackBasalt);
-    fillBox(g, cx, KEEP_PLATE - 4, KEEP_Z0 - 2, cx + 2, KEEP_PLATE - 2, KEEP_Z0 - 1, blackBasalt);
+  // Machicolated stone cornice & corbels at KEEP_PLATE (y = 151..156)
+  fillBox(g, KEEP_X0 - 3, KEEP_PLATE - 2, KEEP_Z0 - 3, KEEP_X1 + 3, KEEP_PLATE, KEEP_Z1 + 3, paleAshlar);
+  g.clearBox(KEEP_X0 + WALL_T, KEEP_PLATE - 2, KEEP_Z0 + WALL_T, KEEP_X1 - WALL_T, KEEP_PLATE, KEEP_Z1 - WALL_T);
+  for (let cx = KEEP_X0; cx <= KEEP_X1; cx += 7) {
+    fillBox(g, cx, KEEP_PLATE - 5, KEEP_Z1 + 1, cx + 2, KEEP_PLATE - 3, KEEP_Z1 + 3, blackBasalt);
+    fillBox(g, cx, KEEP_PLATE - 5, KEEP_Z0 - 3, cx + 2, KEEP_PLATE - 3, KEEP_Z0 - 1, blackBasalt);
   }
-  for (let cz = KEEP_Z0; cz <= KEEP_Z1; cz += 6) {
-    fillBox(g, KEEP_X0 - 2, KEEP_PLATE - 4, cz, KEEP_X0 - 1, KEEP_PLATE - 2, cz + 2, blackBasalt);
-    fillBox(g, KEEP_X1 + 1, KEEP_PLATE - 4, cz, KEEP_X1 + 2, KEEP_PLATE - 2, cz + 2, blackBasalt);
+  for (let cz = KEEP_Z0; cz <= KEEP_Z1; cz += 7) {
+    fillBox(g, KEEP_X0 - 3, KEEP_PLATE - 5, cz, KEEP_X0 - 1, KEEP_PLATE - 3, cz + 2, blackBasalt);
+    fillBox(g, KEEP_X1 + 1, KEEP_PLATE - 5, cz, KEEP_X1 + 3, KEEP_PLATE - 3, cz + 2, blackBasalt);
   }
 
-  // 3F Watch-Keep Floor Slab (y = 84..86)
+  // 3F Watch-Keep Floor Slab (y = 94..96)
   fillBox(g, KEEP_X0 + WALL_T, FLOOR3_SLAB_Y0, KEEP_Z0 + WALL_T, KEEP_X1 - WALL_T, FLOOR3_SLAB_Y1, KEEP_Z1 - WALL_T, darkOak);
   fillBox(g, KEEP_X0 + WALL_T, FLOOR3_TOP, KEEP_Z0 + WALL_T, KEEP_X1 - WALL_T, FLOOR3_TOP, KEEP_Z1 - WALL_T, warmOak);
 
-  // Carve 2F Keep Entrance Portal from 2F Rampart Deck (+Z face: x=72..88, y=47..76, >= 2.32m clear!)
-  g.clearBox(72, FLOOR2_TOP + 1, KEEP_Z1 - WALL_T - 1, 88, 72, KEEP_Z1 + 2);
-  for (let x = 72; x <= 88; x += 1) {
+  // Carve 2F Keep Entrance Portal from 2F Rampart Deck (+Z face: x=93..113, y=59..91)
+  g.clearBox(93, FLOOR2_TOP + 1, KEEP_Z1 - WALL_T - 1, 113, 89, KEEP_Z1 + 3);
+  for (let x = 93; x <= 113; x += 1) {
     const dx = Math.abs(x - MID_X);
-    const archY = 71 + Math.round(Math.sqrt(Math.max(0, 64 - dx * dx)) * 0.25);
-    g.clearBox(x, 71, KEEP_Z1 - WALL_T - 1, x, archY, KEEP_Z1 + 2);
+    const archY = 89 + Math.round(Math.sqrt(Math.max(0, 100 - dx * dx)) * 0.3);
+    g.clearBox(x, 89, KEEP_Z1 - WALL_T - 1, x, archY, KEEP_Z1 + 3);
   }
-  // Keep portal ashlar surround & drip hood
-  fillBox(g, 69, FLOOR2_TOP + 1, KEEP_Z1, 71, 73, KEEP_Z1 + 2, paleAshlar);
-  fillBox(g, 89, FLOOR2_TOP + 1, KEEP_Z1, 91, 73, KEEP_Z1 + 2, paleAshlar);
-  fillBox(g, 69, 74, KEEP_Z1, 91, 75, KEEP_Z1 + 2, paleAshlar);
+  // Keep portal ashlar jambs & radial voussoir archRing
+  fillBox(g, 89, FLOOR2_TOP + 1, KEEP_Z1, 92, 90, KEEP_Z1 + 2, paleAshlar);
+  fillBox(g, 114, FLOOR2_TOP + 1, KEEP_Z1, 117, 90, KEEP_Z1 + 2, paleAshlar);
+  archRing(fKeepSouth, {
+    center: MID_X,
+    spring: 83,
+    radius: 10,
+    thickness: 3,
+    depth: 3,
+    stone: paleAshlar,
+    joint: PAL.mortarDark,
+    key: brassGold,
+  });
 
-  // 2F Keep Interior: Commander's Ironthorn Dais & Desk (x=52..66, z=24..34)
-  fillBox(g, 52, FLOOR2_TOP + 1, 24, 66, FLOOR2_TOP + 2, 34, blackBasalt);
-  fillBox(g, 55, FLOOR2_TOP + 3, 27, 63, FLOOR2_TOP + 10, 31, darkOak);
-  fillBox(g, 54, FLOOR2_TOP + 11, 26, 64, FLOOR2_TOP + 11, 32, warmOak);
-  fillBox(g, 58, FLOOR2_TOP + 12, 28, 60, FLOOR2_TOP + 14, 30, PAL.lanternAmber, MAT_GLOW);
+  // 2F Keep Interior: Commander's Ironthorn Dais & Desk (x=67..84, z=31..44)
+  fillBox(g, 67, FLOOR2_TOP + 1, 31, 84, FLOOR2_TOP + 3, 44, blackBasalt);
+  fillBox(g, 70, FLOOR2_TOP + 4, 35, 81, FLOOR2_TOP + 13, 40, darkOak);
+  fillBox(g, 69, FLOOR2_TOP + 14, 33, 82, FLOOR2_TOP + 14, 41, warmOak);
+  fillBox(g, 74, FLOOR2_TOP + 15, 36, 77, FLOOR2_TOP + 18, 38, PAL.lanternAmber, MAT_GLOW);
 
   // =========================================================================
-  // 8. STAIRCASE 2: 2F KEEP (y=46) -> 3F COMMAND CHAMBER (y=76) WIDE 1:2 L-STAIR
+  // 8. STAIRCASE 2: 2F KEEP (y=58) -> 3F COMMAND CHAMBER (y=96) WIDE 1:2 L-STAIR
   // =========================================================================
-  // Carve generous 3F stairwell cutout FIRST (leaving West exit x<=63 uncut!)
-  g.clearBox(64, FLOOR3_SLAB_Y0, 20, 111, KEEP_PLATE - 2, 29);
-  g.clearBox(102, FLOOR3_SLAB_Y0, 29, 111, KEEP_PLATE - 2, 48);
-  // Flight A (x = 102..111, 10 cells wide): 10 continuous 1:2 steps climbing North z = 48 -> 29, y = 47 -> 56
-  for (let step = 0; step < 10; step += 1) {
-    const sy = FLOOR2_TOP + 1 + step; // 47..56
-    const sz1 = 48 - step * 2;
+  // Carve generous 3F stairwell cutout FIRST (leaving West exit x<=81 uncut!)
+  g.clearBox(82, FLOOR3_SLAB_Y0, 26, 143, KEEP_PLATE - 3, 38);
+  g.clearBox(131, FLOOR3_SLAB_Y0, 38, 143, KEEP_PLATE - 3, 62);
+  // Flight A (x = 131..143): 13 continuous 1:2 steps climbing North z = 62 -> 37, y = 59 -> 71
+  for (let step = 0; step < 13; step += 1) {
+    const sy = FLOOR2_TOP + 1 + step; // 59..71
+    const sz1 = 62 - step * 2;
     const sz0 = sz1 - 1;
-    fillBox(g, 102, FLOOR2_TOP + 1, sz0, 111, sy, sz1, darkGranite);
-    fillBox(g, 102, sy, sz0, 111, sy, sz1, granitePaver);
+    fillBox(g, 131, FLOOR2_TOP + 1, sz0, 143, sy, sz1, darkGranite);
+    fillBox(g, 131, sy, sz0, 143, sy, sz1, granitePaver);
   }
-  // Corner Landing (x = 102..111, z = 20..28, 10x9 cells, y = 47..57)
-  fillBox(g, 102, FLOOR2_TOP + 1, 20, 111, 56, 28, darkGranite);
-  fillBox(g, 102, 57, 20, 111, 57, 28, granitePaver);
-  // Flight B (z = 20..29, 10 cells wide): 19 continuous 1:2 steps climbing West x = 101 -> 64, y = 58 -> 76
-  for (let step = 0; step < 19; step += 1) {
-    const sy = 58 + step; // 58..76
-    const sx1 = 101 - step * 2;
+  // Corner Landing (x = 131..143, z = 26..36, y = 59..72)
+  fillBox(g, 131, FLOOR2_TOP + 1, 26, 143, 71, 36, darkGranite);
+  fillBox(g, 131, 72, 26, 143, 72, 36, granitePaver);
+  // Flight B (z = 26..38): 24 continuous 1:2 steps climbing West x = 130 -> 83, y = 73 -> 96
+  for (let step = 0; step < 24; step += 1) {
+    const sy = 73 + step; // 73..96
+    const sx1 = 130 - step * 2;
     const sx0 = sx1 - 1;
-    fillBox(g, sx0, FLOOR2_TOP + 1, 20, sx1, sy, 29, darkGranite);
-    fillBox(g, sx0, sy, 20, sx1, sy, 29, granitePaver);
+    fillBox(g, sx0, FLOOR2_TOP + 1, 26, sx1, sy, 38, darkGranite);
+    fillBox(g, sx0, sy, 26, sx1, sy, 38, granitePaver);
   }
-  // 3F Oak & Iron stairwell guardrails (South of Flight B & West of Flight A; West exit x=63 open!)
-  fillBox(g, 64, FLOOR3_TOP + 1, 30, 101, FLOOR3_TOP + 6, 30, darkOak);
-  fillBox(g, 101, FLOOR3_TOP + 1, 30, 101, FLOOR3_TOP + 6, 48, darkOak);
-  fillBox(g, 64, FLOOR3_TOP + 7, 30, 101, FLOOR3_TOP + 7, 30, wroughtIron, MAT_METAL);
-  fillBox(g, 101, FLOOR3_TOP + 7, 30, 101, FLOOR3_TOP + 7, 48, wroughtIron, MAT_METAL);
+  // 3F Oak & Iron stairwell guardrails
+  fillBox(g, 82, FLOOR3_TOP + 1, 39, 130, FLOOR3_TOP + 8, 39, darkOak);
+  fillBox(g, 130, FLOOR3_TOP + 1, 39, 130, FLOOR3_TOP + 8, 62, darkOak);
+  fillBox(g, 82, FLOOR3_TOP + 9, 39, 130, FLOOR3_TOP + 9, 39, wroughtIron, MAT_METAL);
+  fillBox(g, 130, FLOOR3_TOP + 9, 39, 130, FLOOR3_TOP + 9, 62, wroughtIron, MAT_METAL);
 
-  // 3F High Command Chamber Signal Astrolabe Plinth (x=56..64, z=36..44)
-  fillBox(g, 56, FLOOR3_TOP + 1, 36, 64, FLOOR3_TOP + 7, 44, blackBasalt);
-  fillBox(g, 57, FLOOR3_TOP + 8, 37, 63, FLOOR3_TOP + 9, 43, brassGold, MAT_METAL);
-  fillBox(g, 59, FLOOR3_TOP + 10, 39, 61, FLOOR3_TOP + 13, 41, PAL.signalGold, MAT_GLOW);
+  // 3F High Command Chamber Signal Astrolabe Plinth (x=72..82, z=46..56)
+  fillBox(g, 72, FLOOR3_TOP + 1, 46, 82, FLOOR3_TOP + 9, 56, blackBasalt);
+  fillBox(g, 73, FLOOR3_TOP + 10, 47, 81, FLOOR3_TOP + 12, 55, brassGold, MAT_METAL);
+  fillBox(g, 76, FLOOR3_TOP + 13, 50, 78, FLOOR3_TOP + 17, 52, PAL.signalGold, MAT_GLOW);
 
   // 2F & 3F Recessed Fortress Windows across ALL 4 Watch-Keep facades
-  // 2F Windows
-  carveFortressWindowZ(g, {
-    zWall: KEEP_Z1, wx: 57, wy: FLOOR2_TOP + 10, dirZ: 1, halfW: 4, height: 13,
-    trimFn: paleAshlar, basaltFn: blackBasalt, ironFn: wroughtIron, glassSpecs, isLod1,
-  });
-  carveFortressWindowZ(g, {
-    zWall: KEEP_Z1, wx: 103, wy: FLOOR2_TOP + 10, dirZ: 1, halfW: 4, height: 13,
-    trimFn: paleAshlar, basaltFn: blackBasalt, ironFn: wroughtIron, glassSpecs, isLod1,
-  });
-  carveFortressWindowZ(g, {
-    zWall: KEEP_Z0, wx: 60, wy: FLOOR2_TOP + 10, dirZ: -1, halfW: 4, height: 13,
-    trimFn: paleAshlar, basaltFn: blackBasalt, ironFn: wroughtIron, glassSpecs, isLod1,
-  });
-  carveFortressWindowZ(g, {
-    zWall: KEEP_Z0, wx: 80, wy: FLOOR2_TOP + 10, dirZ: -1, halfW: 4, height: 13,
-    trimFn: paleAshlar, basaltFn: blackBasalt, ironFn: wroughtIron, glassSpecs, isLod1,
-  });
-  carveFortressWindowX(g, {
-    xWall: KEEP_X0, wy: FLOOR2_TOP + 10, wz: KEEP_MID_Z, dirX: -1, halfD: 5, height: 13,
-    trimFn: paleAshlar, basaltFn: blackBasalt, ironFn: wroughtIron, glassSpecs, isLod1,
-  });
-  // 3F Windows (all 4 facades)
-  for (const wx of [58, 80, 102]) {
-    carveFortressWindowZ(g, {
-      zWall: KEEP_Z1, wx, wy: FLOOR3_TOP + 10, dirZ: 1, halfW: 4, height: 15,
-      trimFn: paleAshlar, basaltFn: blackBasalt, ironFn: wroughtIron, glassSpecs, isLod1,
-    });
-    carveFortressWindowZ(g, {
-      zWall: KEEP_Z0, wx, wy: FLOOR3_TOP + 10, dirZ: -1, halfW: 4, height: 15,
-      trimFn: paleAshlar, basaltFn: blackBasalt, ironFn: wroughtIron, glassSpecs, isLod1,
-    });
+  carveFortressWindowZ(g, { zWall: KEEP_Z1, wx: 73, wy: FLOOR2_TOP + 13, dirZ: 1, halfW: 5, height: 17, ...winOpts });
+  carveFortressWindowZ(g, { zWall: KEEP_Z1, wx: 133, wy: FLOOR2_TOP + 13, dirZ: 1, halfW: 5, height: 17, ...winOpts });
+  carveFortressWindowZ(g, { zWall: KEEP_Z0, wx: 73, wy: FLOOR2_TOP + 13, dirZ: -1, halfW: 5, height: 17, ...winOpts });
+  carveFortressWindowZ(g, { zWall: KEEP_Z0, wx: 103, wy: FLOOR2_TOP + 13, dirZ: -1, halfW: 5, height: 17, ...winOpts });
+  carveFortressWindowX(g, { xWall: KEEP_X0, wy: FLOOR2_TOP + 13, wz: KEEP_MID_Z, dirX: -1, halfD: 6, height: 17, ...winOpts });
+
+  for (const wx of [73, 103, 133]) {
+    carveFortressWindowZ(g, { zWall: KEEP_Z1, wx, wy: FLOOR3_TOP + 13, dirZ: 1, halfW: 5, height: 19, ...winOpts });
+    carveFortressWindowZ(g, { zWall: KEEP_Z0, wx, wy: FLOOR3_TOP + 13, dirZ: -1, halfW: 5, height: 19, ...winOpts });
   }
-  carveFortressWindowX(g, {
-    xWall: KEEP_X0, wy: FLOOR3_TOP + 10, wz: KEEP_MID_Z, dirX: -1, halfD: 5, height: 15,
-    trimFn: paleAshlar, basaltFn: blackBasalt, ironFn: wroughtIron, glassSpecs, isLod1,
-  });
-  carveFortressWindowX(g, {
-    xWall: KEEP_X1, wy: FLOOR3_TOP + 10, wz: KEEP_MID_Z, dirX: 1, halfD: 5, height: 15,
-    trimFn: paleAshlar, basaltFn: blackBasalt, ironFn: wroughtIron, glassSpecs, isLod1,
-  });
+  carveFortressWindowX(g, { xWall: KEEP_X0, wy: FLOOR3_TOP + 13, wz: KEEP_MID_Z, dirX: -1, halfD: 6, height: 19, ...winOpts });
+  carveFortressWindowX(g, { xWall: KEEP_X1, wy: FLOOR3_TOP + 13, wz: KEEP_MID_Z, dirX: 1, halfD: 6, height: 19, ...winOpts });
 
   // =========================================================================
   // 9. SOLID STEEP SLATE PAVILION ROOF & MOUNTAIN-PASS SIGNAL BEACON SPIRE
   // =========================================================================
-  // Solid ceiling deck at KEEP_PLATE (y = 121..122) closing 3F chamber cleanly
-  fillBox(g, KEEP_X0, KEEP_PLATE - 1, KEEP_Z0, KEEP_X1, KEEP_PLATE, KEEP_Z1, darkOak);
-  // Thick solid stepped hipped pavilion roof (y = 122..149, 4-cell overhanging eaves)
-  // Using 2-cell vertical thickness per course so every diagonal step overlaps solidly (zero gaps!)
-  const roofX0 = KEEP_X0 - 4;
-  const roofX1 = KEEP_X1 + 4;
-  const roofZ0 = KEEP_Z0 - 4;
-  const roofZ1 = KEEP_Z1 + 4;
-  const roofCourses = 27;
+  fillBox(g, KEEP_X0, KEEP_PLATE - 2, KEEP_Z0, KEEP_X1, KEEP_PLATE, KEEP_Z1, darkOak);
+  const roofX0 = KEEP_X0 - 5;
+  const roofX1 = KEEP_X1 + 5;
+  const roofZ0 = KEEP_Z0 - 5;
+  const roofZ1 = KEEP_Z1 + 5;
+  const roofCourses = 34;
   for (let step = 0; step < roofCourses; step += 1) {
     const sy = KEEP_PLATE + step;
-    const insetX = Math.floor(step * 1.15);
+    const insetX = Math.floor(step * 1.18);
     const insetZ = Math.floor(step * 0.78);
-    const rx0 = Math.min(MID_X - 4, roofX0 + insetX);
-    const rx1 = Math.max(MID_X + 4, roofX1 - insetX);
-    const rz0 = Math.min(KEEP_MID_Z - 4, roofZ0 + insetZ);
-    const rz1 = Math.max(KEEP_MID_Z + 4, roofZ1 - insetZ);
-    // Solid shell thickness (3 cells inward) so roof is 100% opaque from every angle
-    fillBox(g, rx0, sy, rz0, rx1, sy + 1, rz0 + 2, slateTile);
-    fillBox(g, rx0, sy, rz1 - 2, rx1, sy + 1, rz1, slateTile);
-    fillBox(g, rx0, sy, rz0, rx0 + 2, sy + 1, rz1, slateTile);
-    fillBox(g, rx1 - 2, sy, rz0, rx1, sy + 1, rz1, slateTile);
+    const rx0 = Math.min(MID_X - 5, roofX0 + insetX);
+    const rx1 = Math.max(MID_X + 5, roofX1 - insetX);
+    const rz0 = Math.min(KEEP_MID_Z - 5, roofZ0 + insetZ);
+    const rz1 = Math.max(KEEP_MID_Z + 5, roofZ1 - insetZ);
+    const tileFn = step % 4 === 0 ? slateDark : slateTile;
+    fillBox(g, rx0, sy, rz0, rx1, sy + 1, rz0 + 2, tileFn);
+    fillBox(g, rx0, sy, rz1 - 2, rx1, sy + 1, rz1, tileFn);
+    fillBox(g, rx0, sy, rz0, rx0 + 2, sy + 1, rz1, tileFn);
+    fillBox(g, rx1 - 2, sy, rz0, rx1, sy + 1, rz1, tileFn);
     // Ridge hip accent at the 4 diagonal corners
     fillBox(g, rx0, sy, rz0, rx0 + 1, sy + 1, rz0 + 1, slateRidge);
     fillBox(g, rx1 - 1, sy, rz0, rx1, sy + 1, rz0 + 1, slateRidge);
     fillBox(g, rx0, sy, rz1 - 1, rx0 + 1, sy + 1, rz1, slateRidge);
     fillBox(g, rx1 - 1, sy, rz1 - 1, rx1, sy + 1, rz1, slateRidge);
   }
-  // Solid ridge deck sealing top of pavilion roof (y = 148..149)
-  fillBox(g, MID_X - 9, 148, KEEP_MID_Z - 7, MID_X + 9, 149, KEEP_MID_Z + 7, slateRidge);
+  // Solid ridge deck sealing top of pavilion roof (y = 189..190)
+  fillBox(g, MID_X - 11, 189, KEEP_MID_Z - 9, MID_X + 11, 190, KEEP_MID_Z + 9, slateRidge);
 
-  // Mountain-Pass Signal Beacon Lantern Cupola (y = 149..159)
-  fillBox(g, MID_X - 6, 149, KEEP_MID_Z - 6, MID_X + 6, 150, KEEP_MID_Z + 6, blackBasalt);
-  for (const px of [MID_X - 5, MID_X + 4]) {
-    for (const pz of [KEEP_MID_Z - 5, KEEP_MID_Z + 4]) {
-      fillBox(g, px, 151, pz, px + 1, 155, pz + 1, wroughtIron, MAT_METAL);
+  // Mountain-Pass Signal Beacon Lantern Cupola (y = 190..204 -> 12.8125m)
+  fillBox(g, MID_X - 8, 190, KEEP_MID_Z - 8, MID_X + 8, 192, KEEP_MID_Z + 8, blackBasalt);
+  for (const px of [MID_X - 6, MID_X + 5]) {
+    for (const pz of [KEEP_MID_Z - 6, KEEP_MID_Z + 5]) {
+      fillBox(g, px, 193, pz, px + 1, 199, pz + 1, wroughtIron, MAT_METAL);
     }
   }
-  // Blazing 5x4x5 signal beacon core (emissive_glow >= 2x2x2)
-  fillBox(g, MID_X - 2, 151, KEEP_MID_Z - 2, MID_X + 2, 154, KEEP_MID_Z + 2, PAL.signalGold, MAT_GLOW);
+  // Blazing signal beacon core (emissive_glow)
+  fillBox(g, MID_X - 3, 193, KEEP_MID_Z - 3, MID_X + 3, 198, KEEP_MID_Z + 3, PAL.signalGold, MAT_GLOW);
   // Cupola pyramidal iron cap & finial mast supporting the kinetic weathervane
-  fillBox(g, MID_X - 6, 156, KEEP_MID_Z - 6, MID_X + 6, 156, KEEP_MID_Z + 6, wroughtIron, MAT_METAL);
-  fillBox(g, MID_X - 4, 157, KEEP_MID_Z - 4, MID_X + 4, 157, KEEP_MID_Z + 4, slateRidge);
-  fillBox(g, MID_X - 1, 158, KEEP_MID_Z - 1, MID_X + 1, 159, KEEP_MID_Z + 1, brassGold, MAT_METAL);
+  fillBox(g, MID_X - 8, 200, KEEP_MID_Z - 8, MID_X + 8, 200, KEEP_MID_Z + 8, wroughtIron, MAT_METAL);
+  fillBox(g, MID_X - 5, 201, KEEP_MID_Z - 5, MID_X + 5, 202, KEEP_MID_Z + 5, slateRidge);
+  fillBox(g, MID_X - 1, 203, KEEP_MID_Z - 1, MID_X + 1, 204, KEEP_MID_Z + 1, brassGold, MAT_METAL);
 
   // =========================================================================
-  // 10. NIGHT WALL SCONCES (emissive_glow >= 2x2x2) & BANNER WALL BRACKETS
+  // 10. NIGHT WALL SCONCES (emissive_glow) & BANNER WALL BRACKETS
   // =========================================================================
-  // Flanking +Z barbican gatehouse piers (flush-seated at z = 113)
-  placeIronSconce(g, 63, 24, 113, wroughtIron, brassGold, PAL.lanternAmber);
-  placeIronSconce(g, 97, 24, 113, wroughtIron, brassGold, PAL.lanternAmber);
-  // Flanking 2F Watch-Keep portal (flush-seated at z = KEEP_Z1 + 1)
-  placeIronSconce(g, 67, FLOOR2_TOP + 18, KEEP_Z1 + 1, wroughtIron, brassGold, PAL.lanternAmber);
-  placeIronSconce(g, 93, FLOOR2_TOP + 18, KEEP_Z1 + 1, wroughtIron, brassGold, PAL.lanternAmber);
-  // North sally-port flank sconces (flush-seated at z = PLAN_C - 2)
-  placeIronSconce(g, 66, 22, PLAN_C - 2, wroughtIron, brassGold, PAL.lanternAmber);
-  placeIronSconce(g, 94, 22, PLAN_C - 2, wroughtIron, brassGold, PAL.lanternAmber);
+  placeIronSconce(g, 80, 31, 145, wroughtIron, brassGold, PAL.lanternAmber);
+  placeIronSconce(g, 126, 31, 145, wroughtIron, brassGold, PAL.lanternAmber);
+  placeIronSconce(g, 86, FLOOR2_TOP + 23, KEEP_Z1 + 1, wroughtIron, brassGold, PAL.lanternAmber);
+  placeIronSconce(g, 120, FLOOR2_TOP + 23, KEEP_Z1 + 1, wroughtIron, brassGold, PAL.lanternAmber);
+  placeIronSconce(g, 84, 28, PLAN_C - 2, wroughtIron, brassGold, PAL.lanternAmber);
+  placeIronSconce(g, 122, 28, PLAN_C - 2, wroughtIron, brassGold, PAL.lanternAmber);
 
   // Solid forged-iron banner cross-arms anchoring all 6 clothParts
-  for (const bx of [63, 97]) {
-    fillBox(g, bx - 4, 48, 112, bx + 4, 49, 115, wroughtIron, MAT_METAL);
+  for (const bx of [80, 126]) {
+    fillBox(g, bx - 5, 61, 144, bx + 5, 63, 147, wroughtIron, MAT_METAL);
   }
-  for (const bx of [57, 103]) {
-    fillBox(g, bx - 4, 114, KEEP_Z1 + 1, bx + 4, 115, KEEP_Z1 + 4, wroughtIron, MAT_METAL);
+  for (const bx of [73, 133]) {
+    fillBox(g, bx - 5, 146, KEEP_Z1 + 1, bx + 5, 148, KEEP_Z1 + 5, wroughtIron, MAT_METAL);
   }
   // West & East V-prow pennant poles
-  fillBox(g, 11, FLOOR2_TOP + 1, 59, 12, FLOOR2_TOP + 22, 60, wroughtIron, MAT_METAL);
-  fillBox(g, 8, FLOOR2_TOP + 21, 59, 12, FLOOR2_TOP + 22, 60, brassGold, MAT_METAL);
-  fillBox(g, 148, FLOOR2_TOP + 1, 59, 149, FLOOR2_TOP + 22, 60, wroughtIron, MAT_METAL);
-  fillBox(g, 148, FLOOR2_TOP + 21, 59, 152, FLOOR2_TOP + 22, 60, brassGold, MAT_METAL);
+  fillBox(g, 14, FLOOR2_TOP + 1, 76, 15, FLOOR2_TOP + 28, 77, wroughtIron, MAT_METAL);
+  fillBox(g, 10, FLOOR2_TOP + 27, 76, 15, FLOOR2_TOP + 28, 77, brassGold, MAT_METAL);
+  fillBox(g, 191, FLOOR2_TOP + 1, 76, 192, FLOOR2_TOP + 28, 77, wroughtIron, MAT_METAL);
+  fillBox(g, 191, FLOOR2_TOP + 27, 76, 196, FLOOR2_TOP + 28, 77, brassGold, MAT_METAL);
 
   // Final pass guaranteeing +Z gatehouse, -Z sally-port, and 2F Keep portal stay 100% clear
-  g.clearBox(68, FLOOR1_TOP + 1, 96, 92, 34, 114);
-  g.clearBox(70, FLOOR1_TOP + 1, 12, 90, 31, 24);
-  g.clearBox(72, FLOOR2_TOP + 1, KEEP_Z1 - WALL_T - 1, 88, 72, KEEP_Z1 + 2);
+  g.clearBox(87, FLOOR1_TOP + 1, 123, 119, 43, 146);
+  g.clearBox(90, FLOOR1_TOP + 1, 15, 116, 40, 30);
+  g.clearBox(93, FLOOR2_TOP + 1, KEEP_Z1 - WALL_T - 1, 113, 89, KEEP_Z1 + 3);
 }
 
-// Kinetic Child 1: Forged-iron portcullis windlass / winch drum (strictly local grid)
+// Kinetic Child 1: Forged-iron portcullis windlass / winch drum (strictly local grid, 0.0625m)
 function sculptPortcullisWinchGrid() {
-  const wg = new VoxelCraftGrid(10, 14, 14, { voxelSizeMeters: VS });
+  const wg = new VoxelCraftGrid(13, 18, 18, { voxelSizeMeters: VS });
   const iron = paint('metal', PAL.wroughtIron);
   const brass = paint('metal', PAL.brassGold);
   const oak = paint('timber', PAL.darkOak);
-  const cy = 7;
-  const cz = 7;
-  // Horizontal oak & iron chain drum along X
-  fillBox(wg, 2, cy - 2, cz - 2, 7, cy + 2, cz + 2, oak);
-  fillBox(wg, 3, cy - 2, cz - 2, 6, cy + 2, cz + 2, iron, MAT_METAL);
-  // Hand-wheel spoked rim on X = 1..2
-  for (let y = 1; y <= 12; y += 1) {
-    for (let z = 1; z <= 12; z += 1) {
+  const cy = 9;
+  const cz = 9;
+  fillBox(wg, 3, cy - 3, cz - 3, 9, cy + 3, cz + 3, oak);
+  fillBox(wg, 4, cy - 3, cz - 3, 8, cy + 3, cz + 3, iron, MAT_METAL);
+  for (let y = 1; y <= 16; y += 1) {
+    for (let z = 1; z <= 16; z += 1) {
       const r = Math.hypot(y - cy, z - cz);
-      if (r >= 4.2 && r <= 5.8) {
+      if (r >= 5.2 && r <= 7.2) {
         wg.set(1, y, z, iron(1, y, z), MAT_METAL);
         wg.set(2, y, z, iron(2, y, z), MAT_METAL);
       }
     }
   }
-  fillBox(wg, 1, cy - 1, 2, 2, cy + 1, 12, iron, MAT_METAL);
-  fillBox(wg, 1, 2, cz - 1, 2, 12, cz + 1, iron, MAT_METAL);
-  fillBox(wg, 1, cy - 1, cz - 1, 8, cy + 1, cz + 1, brass, MAT_METAL);
+  fillBox(wg, 1, cy - 1, 2, 2, cy + 1, 16, iron, MAT_METAL);
+  fillBox(wg, 1, 2, cz - 1, 2, 16, cz + 1, iron, MAT_METAL);
+  fillBox(wg, 1, cy - 1, cz - 1, 11, cy + 1, cz + 1, brass, MAT_METAL);
   return wg;
 }
 
-// Kinetic Child 2: Ironthorn Spire Heraldic Weathervane (strictly local grid)
+// Kinetic Child 2: Ironthorn Spire Heraldic Weathervane (strictly local grid, 0.0625m)
 function sculptSpireWeathervaneGrid() {
-  const vg = new VoxelCraftGrid(16, 10, 6, { voxelSizeMeters: VS });
+  const vg = new VoxelCraftGrid(20, 13, 8, { voxelSizeMeters: VS });
   const iron = paint('metal', PAL.wroughtIron);
   const brass = paint('metal', PAL.brassGold);
-  // Vertical spindle & heraldic arrow bar
-  fillBox(vg, 7, 1, 2, 8, 8, 3, brass, MAT_METAL);
-  fillBox(vg, 1, 4, 2, 14, 5, 3, brass, MAT_METAL);
-  fillBox(vg, 11, 3, 2, 14, 6, 3, iron, MAT_METAL);
-  fillBox(vg, 2, 2, 2, 4, 7, 3, brass, MAT_METAL);
+  fillBox(vg, 9, 1, 3, 10, 10, 4, brass, MAT_METAL);
+  fillBox(vg, 1, 5, 3, 18, 6, 4, brass, MAT_METAL);
+  fillBox(vg, 14, 4, 3, 18, 8, 4, iron, MAT_METAL);
+  fillBox(vg, 2, 3, 3, 5, 9, 4, brass, MAT_METAL);
   return vg;
 }
 
 export function build(id = entryId, ctx = {}) {
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  let resolvedId = id;
+  let resolvedCtx = ctx;
+  if (id && typeof id === 'object') {
+    resolvedCtx = id;
+    resolvedId = entryId;
+  }
+  const lodLevel = resolvedCtx.lodLevel ?? resolvedCtx.lod ?? 0;
   const isLod1 = lodLevel >= 1;
-  const effectiveCtx = { ...ctx, lodLevel };
+  const effectiveCtx = { ...resolvedCtx, lodLevel };
 
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
   const glassSpecs = [];
@@ -1128,14 +1208,14 @@ export function build(id = entryId, ctx = {}) {
 
   const clothRaw = [
     // Twin crimson war banners on the +Z barbican gatehouse piers
-    { gx: 63, gy: 48, gz: 115, size: [0.68, 1.75], rot: [0, 0, 0], tint: PAL.crimsonBanner, phase: 0.2 },
-    { gx: 97, gy: 48, gz: 115, size: [0.68, 1.75], rot: [0, 0, 0], tint: PAL.crimsonBanner, phase: 1.1 },
+    { gx: 80, gy: 61, gz: 147, size: [0.68, 1.75], rot: [0, 0, 0], tint: PAL.crimsonBanner, phase: 0.2 },
+    { gx: 126, gy: 61, gz: 147, size: [0.68, 1.75], rot: [0, 0, 0], tint: PAL.crimsonBanner, phase: 1.1 },
     // Twin high Ironthorn banners on the +Z Watch-Keep crown
-    { gx: 57, gy: 114, gz: KEEP_Z1 + 4, size: [0.66, 1.85], rot: [0, 0, 0], tint: PAL.ironBanner, phase: 0.6 },
-    { gx: 103, gy: 114, gz: KEEP_Z1 + 4, size: [0.66, 1.85], rot: [0, 0, 0], tint: PAL.ironBanner, phase: 1.5 },
+    { gx: 73, gy: 146, gz: KEEP_Z1 + 5, size: [0.66, 1.85], rot: [0, 0, 0], tint: PAL.ironBanner, phase: 0.6 },
+    { gx: 133, gy: 146, gz: KEEP_Z1 + 5, size: [0.66, 1.85], rot: [0, 0, 0], tint: PAL.ironBanner, phase: 1.5 },
     // West & East V-prow battle pennants
-    { gx: 8, gy: FLOOR2_TOP + 21, gz: 59.5, size: [0.56, 1.35], rot: [0, -(Math.PI * 0.5).toFixed(6), 0], tint: PAL.crimsonBanner, phase: 0.4 },
-    { gx: 152, gy: FLOOR2_TOP + 21, gz: 59.5, size: [0.56, 1.35], rot: [0, +(Math.PI * 0.5).toFixed(6), 0], tint: PAL.crimsonBanner, phase: 1.3 },
+    { gx: 10, gy: FLOOR2_TOP + 27, gz: 76.5, size: [0.56, 1.35], rot: [0, -+(Math.PI * 0.5).toFixed(6), 0], tint: PAL.crimsonBanner, phase: 0.4 },
+    { gx: 196, gy: FLOOR2_TOP + 27, gz: 76.5, size: [0.56, 1.35], rot: [0, +(Math.PI * 0.5).toFixed(6), 0], tint: PAL.crimsonBanner, phase: 1.3 },
   ];
 
   const clothParts = Object.freeze(
@@ -1152,14 +1232,14 @@ export function build(id = entryId, ctx = {}) {
     ),
   );
 
-  const winchPivot = Object.freeze([mapper.toX(93.5), mapper.toY(22), mapper.toZ(97.5)]);
-  const vanePivot = Object.freeze([mapper.toX(MID_X + 0.5), mapper.toY(160), mapper.toZ(KEEP_MID_Z + 0.5)]);
+  const winchPivot = Object.freeze([mapper.toX(120), mapper.toY(28), mapper.toZ(125)]);
+  const vanePivot = Object.freeze([mapper.toX(MID_X + 0.5), mapper.toY(205), mapper.toZ(KEEP_MID_Z + 0.5)]);
   const builtKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: winchPivot }),
     Object.freeze({ ...kineticParts[1], pivot: vanePivot }),
   ]);
 
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(resolvedId, g, effectiveCtx, {
     spec,
     facadePlan,
     interiorMeta,

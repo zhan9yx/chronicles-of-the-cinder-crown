@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_darkriver_skiff_wharfhouse.js
- * Phase 4 P4S2 Standalone Architectural Module:
+ * Phase 4 P4S2 Standalone Architectural Module (Variant B 0.0625m Precision Upgrade):
  * `c9_dws_enc_darkriver_skiff_wharfhouse` - 暗河木舟渡埠 (Underground-River Skiff Wharf Boathouse).
  *
  * Architectural craft:
@@ -10,8 +10,9 @@
  *     top-level `waterLayout` v2), front-right timber landing jetty with stepped stairs,
  *     anti-fog amber brazier pierhead (`emissive_glow` >= 2x2x2), and a ferryman's cyan
  *     rune wayfinder pillar (`emissive_rune` >= 2x2x2).
- *  2. Four-facade wet-slate skirted & bolted-timber boathouse (`+Z` main ferryman portal
+ *  2. Four-facade wet-slate skirted & bolted-timber boathouse (`+Z` arched ferryman portal
  *     under a sheltered wharf porch + projecting cargo hoist gable over the mooring slip),
+ *     stepped masonry piers (`steppedPier`), radial stone voussoir arches (`archRing`),
  *     6 iron-mullioned wharf windows (`glassPanes = 6`), pitched slate-and-bronze gable
  *     roof (`detached_cells = 0`), and interior manifest counter, waiting bench, and cargo.
  *  3. Six oilcloth fog curtains & pilot signal banners (`clothParts = 6`) and 4
@@ -21,24 +22,30 @@
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_dws_enc_darkriver_skiff_wharfhouse';
 
-const VS = 0.1;
-const DIM_X = 120;
-const DIM_Y = 82;
-const DIM_Z = 108;
+const VS = 0.0625;
+const SCALE = 1.6;
+const DIM_X = 192;
+const DIM_Y = 132;
+const DIM_Z = 174;
 
-// Exact occupied bounds: x = 4..115 (11.2m), z = 4..103 (10.0m)
-const OCC_X0 = 4;
-const OCC_X1 = 115;
-const OCC_Z0 = 4;
-const OCC_Z1 = 103;
+// Exact occupied bounds: x = 6..185 (180 vox = 11.25m), z = 6..167 (162 vox = 10.125m)
+const OCC_X0 = 6;
+const OCC_X1 = 185;
+const OCC_Z0 = 6;
+const OCC_Z1 = 165;
 
-const CENTER_X = (OCC_X0 + OCC_X1 + 1) / 2; // 60.0
-const CENTER_Z = (OCC_Z0 + OCC_Z1 + 1) / 2; // 54.0
-const CX = 60;
-const CZ = 54;
+const CENTER_X = (OCC_X0 + OCC_X1 + 1) / 2; // 96.0
+const CENTER_Z = (OCC_Z0 + OCC_Z1 + 1) / 2; // 86.0
+const CX = 96;
+const CZ = 86;
+
+function sc(v) {
+  return Math.round(v * SCALE);
+}
 
 function toLocalX(vx) {
   return Number(((vx - CENTER_X) * VS).toFixed(3));
@@ -50,23 +57,33 @@ function toLocalZ(vz) {
   return Number(((vz - CENTER_Z) * VS).toFixed(3));
 }
 
-// ---- Evaluated integer paint functions ----
-const P_QUAY_DEEP = paint('ashlar', 0x2a3038);
+// ---- Evaluated integer paint functions (VoxelV3SurfaceCraft) ----
+const P_QUAY_DEEP = paint('ashlar', 0x262c34);
 const P_QUAY_MID = paint('ashlar', 0x454f5c);
 const P_QUAY_LT = paint('ashlar', 0x677485);
+const P_QUAY_TRIM = paint('ashlar', 0x7b8899);
+const P_QUAY_JOINT = paint('ashlar', 0x1d232b);
+const P_QUAY_MOSS = paint('ashlar', 0x2c3c36);
 const P_TIMBER_DK = paint('timber', 0x3b291d);
 const P_TIMBER_MID = paint('timber', 0x5c412d);
 const P_TIMBER_WARM = paint('timber', 0x805b3e);
 const P_SKIFF_WOOD = paint('timber', 0x9c744c);
+const P_CRATE_TAR = paint('timber', 0x4b3525);
 const P_PLASTER_MIST = paint('plaster', 0xb3b0a4);
+const P_PLASTER_DAMP = paint('plaster', 0x98978b);
 const P_SLATE_DK = paint('tile', 0x28323d);
 const P_SLATE_MID = paint('tile', 0x3e4d5c);
+const P_SLATE_EDGE = paint('tile', 0x516273);
 const P_IRON_DK = paint('metal', 0x20242b);
+const P_IRON_BOLT = paint('metal', 0x323944);
 const P_BRONZE_DK = paint('metal', 0x82632e);
 const P_BRONZE = paint('metal', 0xb88f46);
+const P_BRONZE_PATINA = paint('metal', 0x567f78);
 const P_ROPE_HEMP = paint('silk', 0xc4b082);
 const P_FOG_BRAZIER = paint('metal', 0xff9433);
+const P_FOG_CORE = paint('glaze', 0xffbe55);
 const P_PILOT_CYAN = paint('metal', 0x66e8ff);
+const P_CYAN_CORE = paint('glaze', 0x9bf6ff);
 
 export const spec = Object.freeze({
   id: entryId,
@@ -86,13 +103,13 @@ export const spec = Object.freeze({
 });
 
 export const facadePlan = Object.freeze({
-  a: 18,
-  b: 105,
-  c: 18,
-  d: 63,
+  a: 29,
+  b: 168,
+  c: 29,
+  d: 101,
   mid: CX,
-  grade: 11,
-  plate: 48,
+  grade: 18,
+  plate: 77,
 });
 
 export const interiorMeta = Object.freeze({
@@ -102,9 +119,9 @@ export const interiorMeta = Object.freeze({
   plan: facadePlan,
   door: Object.freeze({
     face: 'front',
-    x: toLocalX(77),
-    y: 1.1,
-    z: toLocalZ(63),
+    x: toLocalX(sc(77)),
+    y: toLocalY(18),
+    z: toLocalZ(101),
     widthMeters: 2.0,
     heightMeters: 2.5,
   }),
@@ -113,8 +130,8 @@ export const interiorMeta = Object.freeze({
       id: 'wharfhouse_ferry_hall',
       name: '暗河渡埠候船室',
       story: 1,
-      floorY: 1.1,
-      ceilingY: 4.8,
+      floorY: toLocalY(18),
+      ceilingY: toLocalY(77),
       bounds: Object.freeze({ minX: -3.6, maxX: 3.9, minZ: -3.0, maxZ: 0.6 }),
     }),
   ]),
@@ -127,14 +144,14 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'darkriver_mooring_slip',
       outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(14), toLocalZ(65)]),
-        Object.freeze([toLocalX(52), toLocalZ(65)]),
-        Object.freeze([toLocalX(52), toLocalZ(99)]),
-        Object.freeze([toLocalX(14), toLocalZ(99)]),
+        Object.freeze([toLocalX(sc(14)), toLocalZ(sc(65))]),
+        Object.freeze([toLocalX(sc(52)), toLocalZ(sc(65))]),
+        Object.freeze([toLocalX(sc(52)), toLocalZ(sc(99))]),
+        Object.freeze([toLocalX(sc(14)), toLocalZ(sc(99))]),
       ]),
-      bottomY: toLocalY(2),
-      levelY: toLocalY(8),
-      rimY: toLocalY(11),
+      bottomY: toLocalY(3),
+      levelY: toLocalY(13),
+      rimY: toLocalY(18),
       waveM: 0.022,
     }),
   ]),
@@ -142,9 +159,9 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'darkriver_culvert_inflow',
       kind: 'pour',
-      source: Object.freeze([toLocalX(33), toLocalY(10), toLocalZ(64)]),
+      source: Object.freeze([toLocalX(sc(33)), toLocalY(16), toLocalZ(sc(64))]),
       receiver: 'darkriver_mooring_slip',
-      landingXZ: Object.freeze([toLocalX(33), toLocalZ(69)]),
+      landingXZ: Object.freeze([toLocalX(sc(33)), toLocalZ(sc(69))]),
       widthM: 0.34,
     }),
   ]),
@@ -152,22 +169,22 @@ export const waterLayout = Object.freeze({
 
 // ---- Glass Panes (6 iron-mullioned wharf windows, 2-element positive size) ----
 export const glassPanes = Object.freeze([
-  Object.freeze({ position: Object.freeze([toLocalX(33), toLocalY(31), toLocalZ(60.5)]), size: Object.freeze([1.4, 1.0]), rotation: Object.freeze([0, 0, 0]), tint: 0x8ef0ff, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(44), toLocalY(31), toLocalZ(20.5)]), size: Object.freeze([1.4, 1.0]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0x8ef0ff, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(79), toLocalY(31), toLocalZ(20.5)]), size: Object.freeze([1.4, 1.0]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0x8ef0ff, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(20.5), toLocalY(31), toLocalZ(41)]), size: Object.freeze([1.4, 1.0]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0x8ef0ff, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(102.5), toLocalY(31), toLocalZ(33)]), size: Object.freeze([1.3, 1.0]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0x8ef0ff, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(102.5), toLocalY(31), toLocalZ(50)]), size: Object.freeze([1.3, 1.0]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0x8ef0ff, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(33)), toLocalY(sc(31)), toLocalZ(sc(60.5))]), size: Object.freeze([1.4, 1.0]), rotation: Object.freeze([0, 0, 0]), tint: 0x8ef0ff, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(44)), toLocalY(sc(31)), toLocalZ(sc(20.5))]), size: Object.freeze([1.4, 1.0]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0x8ef0ff, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(79)), toLocalY(sc(31)), toLocalZ(sc(20.5))]), size: Object.freeze([1.4, 1.0]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0x8ef0ff, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(20.5)), toLocalY(sc(31)), toLocalZ(sc(41))]), size: Object.freeze([1.4, 1.0]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0x8ef0ff, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(102.5)), toLocalY(sc(31)), toLocalZ(sc(33))]), size: Object.freeze([1.3, 1.0]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0x8ef0ff, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(102.5)), toLocalY(sc(31)), toLocalZ(sc(50))]), size: Object.freeze([1.3, 1.0]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0x8ef0ff, opacity: 0.46 }),
 ]);
 
 // ---- Cloth Parts (6 oilcloth fog curtains & pilot signal pennants) ----
 export const clothParts = Object.freeze([
-  Object.freeze({ position: Object.freeze([toLocalX(70), toLocalY(35), toLocalZ(64.2)]), size: Object.freeze([0.8, 2.3]), rotation: Object.freeze([0, 0, 0]), tint: 0x5b6670, pin: 'top', amplitude: 0.08, phase: 0.0 }),
-  Object.freeze({ position: Object.freeze([toLocalX(84), toLocalY(35), toLocalZ(64.2)]), size: Object.freeze([0.8, 2.3]), rotation: Object.freeze([0, 0, 0]), tint: 0x5b6670, pin: 'top', amplitude: 0.08, phase: 1.4 }),
-  Object.freeze({ position: Object.freeze([toLocalX(64), toLocalY(36), toLocalZ(78.6)]), size: Object.freeze([0.65, 1.9]), rotation: Object.freeze([0, 0, 0]), tint: 0x2b7a8c, pin: 'top', amplitude: 0.1, phase: 2.3 }),
-  Object.freeze({ position: Object.freeze([toLocalX(90), toLocalY(36), toLocalZ(78.6)]), size: Object.freeze([0.65, 1.9]), rotation: Object.freeze([0, 0, 0]), tint: 0xd9a43b, pin: 'top', amplitude: 0.1, phase: 3.6 }),
-  Object.freeze({ position: Object.freeze([toLocalX(27), toLocalY(45), toLocalZ(74.6)]), size: Object.freeze([0.7, 2.0]), rotation: Object.freeze([0, 0, 0]), tint: 0x8c8169, pin: 'top', amplitude: 0.11, phase: 4.4 }),
-  Object.freeze({ position: Object.freeze([toLocalX(41), toLocalY(45), toLocalZ(74.6)]), size: Object.freeze([0.7, 2.0]), rotation: Object.freeze([0, 0, 0]), tint: 0x8c8169, pin: 'top', amplitude: 0.11, phase: 5.5 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(70)), toLocalY(sc(35)), toLocalZ(sc(64.2))]), size: Object.freeze([0.8, 2.3]), rotation: Object.freeze([0, 0, 0]), tint: 0x5b6670, pin: 'top', amplitude: 0.08, phase: 0.0 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(84)), toLocalY(sc(35)), toLocalZ(sc(64.2))]), size: Object.freeze([0.8, 2.3]), rotation: Object.freeze([0, 0, 0]), tint: 0x5b6670, pin: 'top', amplitude: 0.08, phase: 1.4 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(64)), toLocalY(sc(36)), toLocalZ(sc(78.6))]), size: Object.freeze([0.65, 1.9]), rotation: Object.freeze([0, 0, 0]), tint: 0x2b7a8c, pin: 'top', amplitude: 0.1, phase: 2.3 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(90)), toLocalY(sc(36)), toLocalZ(sc(78.6))]), size: Object.freeze([0.65, 1.9]), rotation: Object.freeze([0, 0, 0]), tint: 0xd9a43b, pin: 'top', amplitude: 0.1, phase: 3.6 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(27)), toLocalY(sc(45)), toLocalZ(sc(74.6))]), size: Object.freeze([0.7, 2.0]), rotation: Object.freeze([0, 0, 0]), tint: 0x8c8169, pin: 'top', amplitude: 0.11, phase: 4.4 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(41)), toLocalY(sc(45)), toLocalZ(sc(74.6))]), size: Object.freeze([0.7, 2.0]), rotation: Object.freeze([0, 0, 0]), tint: 0x8c8169, pin: 'top', amplitude: 0.11, phase: 5.5 }),
 ]);
 
 // ---- Kinetic Parts (4 pivot-centered local-space child bones, ZERO double-offset) ----
@@ -177,8 +194,8 @@ export const kineticParts = Object.freeze([
     node: 'moored_darkriver_skiff',
     mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLocalX(33), toLocalY(8), toLocalZ(84)]),
-    position: Object.freeze([toLocalX(33), toLocalY(8), toLocalZ(84)]),
+    pivot: Object.freeze([toLocalX(sc(33)), toLocalY(sc(8)), toLocalZ(sc(84))]),
+    position: Object.freeze([toLocalX(sc(33)), toLocalY(sc(8)), toLocalZ(sc(84))]),
     rangeRad: 0.06,
     speed: 0.85,
   }),
@@ -188,8 +205,8 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLocalX(58), toLocalY(31), toLocalZ(82)]),
-    position: Object.freeze([toLocalX(58), toLocalY(31), toLocalZ(82)]),
+    pivot: Object.freeze([toLocalX(sc(58)), toLocalY(sc(31)), toLocalZ(sc(82))]),
+    position: Object.freeze([toLocalX(sc(58)), toLocalY(sc(31)), toLocalZ(sc(82))]),
     rangeRad: 0.95,
     speed: 0.8,
   }),
@@ -198,8 +215,8 @@ export const kineticParts = Object.freeze([
     node: 'wharf_pilot_lantern_left',
     mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLocalX(66), toLocalY(36), toLocalZ(75)]),
-    position: Object.freeze([toLocalX(66), toLocalY(36), toLocalZ(75)]),
+    pivot: Object.freeze([toLocalX(sc(66)), toLocalY(sc(36)), toLocalZ(sc(75))]),
+    position: Object.freeze([toLocalX(sc(66)), toLocalY(sc(36)), toLocalZ(sc(75))]),
     rangeRad: 0.14,
     speed: 1.32,
   }),
@@ -208,8 +225,8 @@ export const kineticParts = Object.freeze([
     node: 'wharf_pilot_lantern_right',
     mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLocalX(88), toLocalY(36), toLocalZ(75)]),
-    position: Object.freeze([toLocalX(88), toLocalY(36), toLocalZ(75)]),
+    pivot: Object.freeze([toLocalX(sc(88)), toLocalY(sc(36)), toLocalZ(sc(75))]),
+    position: Object.freeze([toLocalX(sc(88)), toLocalY(sc(36)), toLocalZ(sc(75))]),
     rangeRad: 0.14,
     speed: 1.46,
   }),
@@ -229,12 +246,12 @@ function makeSocket(id, ax, ay, az, cx, cy, cz, ex, ey, ez, part) {
 
 export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
-    makeSocket('sock_wharf_portal', toLocalX(77), toLocalY(11), toLocalZ(76), toLocalX(77), toLocalY(11), toLocalZ(66), toLocalX(77), toLocalY(11), toLocalZ(54)),
-    makeSocket('sock_cargo_derrick', toLocalX(65), toLocalY(11), toLocalZ(82), toLocalX(60), toLocalY(11), toLocalZ(82), toLocalX(68), toLocalY(11), toLocalZ(86), 'wharf_cargo_boom'),
-    makeSocket('sock_manifest_desk', toLocalX(72), toLocalY(11), toLocalZ(42), toLocalX(80), toLocalY(11), toLocalZ(42), toLocalX(70), toLocalY(11), toLocalZ(46)),
-    makeSocket('sock_ferry_bench', toLocalX(44), toLocalY(11), toLocalZ(40), toLocalX(36), toLocalY(11), toLocalZ(40), toLocalX(46), toLocalY(11), toLocalZ(44)),
-    makeSocket('sock_skiff_berth', toLocalX(60), toLocalY(11), toLocalZ(88), toLocalX(55), toLocalY(11), toLocalZ(88), toLocalX(64), toLocalY(11), toLocalZ(90)),
-    makeSocket('sock_wayfinder_pillar', toLocalX(97), toLocalY(11), toLocalZ(94), toLocalX(101), toLocalY(11), toLocalZ(94), toLocalX(94), toLocalY(11), toLocalZ(96)),
+    makeSocket('sock_wharf_portal', toLocalX(sc(77)), toLocalY(18), toLocalZ(sc(76)), toLocalX(sc(77)), toLocalY(18), toLocalZ(sc(66)), toLocalX(sc(77)), toLocalY(18), toLocalZ(sc(54))),
+    makeSocket('sock_cargo_derrick', toLocalX(sc(65)), toLocalY(18), toLocalZ(sc(82)), toLocalX(sc(60)), toLocalY(18), toLocalZ(sc(82)), toLocalX(sc(68)), toLocalY(18), toLocalZ(sc(86)), 'wharf_cargo_boom'),
+    makeSocket('sock_manifest_desk', toLocalX(sc(72)), toLocalY(18), toLocalZ(sc(42)), toLocalX(sc(80)), toLocalY(18), toLocalZ(sc(42)), toLocalX(sc(70)), toLocalY(18), toLocalZ(sc(46))),
+    makeSocket('sock_ferry_bench', toLocalX(sc(44)), toLocalY(18), toLocalZ(sc(40)), toLocalX(sc(36)), toLocalY(18), toLocalZ(sc(40)), toLocalX(sc(46)), toLocalY(18), toLocalZ(sc(44))),
+    makeSocket('sock_skiff_berth', toLocalX(sc(60)), toLocalY(18), toLocalZ(sc(88)), toLocalX(sc(55)), toLocalY(18), toLocalZ(sc(88)), toLocalX(sc(64)), toLocalY(18), toLocalZ(sc(90))),
+    makeSocket('sock_wayfinder_pillar', toLocalX(sc(97)), toLocalY(18), toLocalZ(sc(94)), toLocalX(sc(101)), toLocalY(18), toLocalZ(sc(94)), toLocalX(sc(94)), toLocalY(18), toLocalZ(sc(96))),
   ]),
 });
 
@@ -246,38 +263,38 @@ export const atomicSpec = Object.freeze({
       id: 'port_wharfhouse_door',
       kind: 'door',
       socket: 'sock_wharf_portal',
-      at: Object.freeze([toLocalX(77), toLocalY(22), toLocalZ(63)]),
+      at: Object.freeze([toLocalX(sc(77)), toLocalY(sc(22)), toLocalZ(101)]),
     }),
     Object.freeze({
       id: 'port_cargo_hoist_boom',
       kind: 'control',
       socket: 'sock_cargo_derrick',
       node: 'wharf_cargo_boom',
-      at: Object.freeze([toLocalX(58), toLocalY(24), toLocalZ(82)]),
+      at: Object.freeze([toLocalX(sc(58)), toLocalY(sc(24)), toLocalZ(sc(82))]),
     }),
     Object.freeze({
       id: 'port_ferry_manifest_counter',
       kind: 'counter',
       socket: 'sock_manifest_desk',
-      at: Object.freeze([toLocalX(88), toLocalY(18), toLocalZ(42)]),
+      at: Object.freeze([toLocalX(sc(88)), toLocalY(sc(18)), toLocalZ(sc(42))]),
     }),
     Object.freeze({
       id: 'port_passenger_bench',
       kind: 'seat',
       socket: 'sock_ferry_bench',
-      at: Object.freeze([toLocalX(30), toLocalY(16), toLocalZ(40)]),
+      at: Object.freeze([toLocalX(sc(30)), toLocalY(sc(16)), toLocalZ(sc(40))]),
     }),
     Object.freeze({
       id: 'port_darkriver_slip',
       kind: 'water',
       socket: 'sock_skiff_berth',
-      at: Object.freeze([toLocalX(33), toLocalY(8), toLocalZ(84)]),
+      at: Object.freeze([toLocalX(sc(33)), toLocalY(13), toLocalZ(sc(84))]),
     }),
     Object.freeze({
       id: 'port_wharf_pilot_beacon',
       kind: 'light',
       socket: 'sock_wayfinder_pillar',
-      at: Object.freeze([toLocalX(106), toLocalY(32), toLocalZ(94)]),
+      at: Object.freeze([toLocalX(sc(106)), toLocalY(sc(32)), toLocalZ(sc(94))]),
     }),
   ]),
 });
@@ -336,45 +353,82 @@ function meshLocalGrid(subGrid, lodStep, offsetX, offsetY, offsetZ) {
 }
 
 function buildMooredSkiffBuffers(lodStep) {
-  // Flat-bottomed dark-river wooden ferry skiff (14x7x24 -> 1.4m x 0.7m x 2.4m) centered at local (0, 0, 0)
-  const sg = new VoxelCraftGrid(14, 7, 24, { voxelSizeMeters: VS });
-  // Hull floor & curved gunwales
-  sg.box(2, 0, 3, 11, 1, 20, P_TIMBER_DK, 'wood_planks');
-  sg.box(1, 2, 2, 12, 4, 21, P_SKIFF_WOOD, 'wood_planks');
-  sg.clearBox(3, 2, 4, 10, 4, 19);
-  // Tapered bow (+Z) & stern (-Z) prows
-  sg.box(4, 1, 0, 9, 4, 2, P_TIMBER_WARM, 'wood_planks');
-  sg.box(4, 1, 21, 9, 4, 23, P_TIMBER_WARM, 'wood_planks');
-  // Cross-thwart seats & bronze bow pilot lantern
-  sg.box(2, 3, 8, 11, 3, 10, P_TIMBER_MID, 'wood_planks');
-  sg.box(2, 3, 15, 11, 3, 17, P_TIMBER_MID, 'wood_planks');
-  sg.box(6, 5, 21, 7, 6, 22, P_PILOT_CYAN, 'emissive_rune');
+  // Flat-bottomed dark-river wooden ferry skiff (22x12x38 -> 1.375m x 0.75m x 2.375m) at 0.0625m
+  const sg = new VoxelCraftGrid(22, 12, 38, { voxelSizeMeters: VS });
+  // Lower hull chine & keel strakes
+  sg.box(3, 0, 5, 18, 1, 32, P_TIMBER_DK, 'wood_planks');
+  sg.box(2, 2, 4, 19, 6, 33, P_SKIFF_WOOD, 'wood_planks');
+  // Hollow cockpit
+  sg.clearBox(4, 2, 6, 17, 6, 31);
+  // Rub-rail gunwale rim & iron oarlocks
+  sg.box(1, 6, 4, 3, 6, 33, P_TIMBER_DK, 'wood_planks');
+  sg.box(18, 6, 4, 20, 6, 33, P_TIMBER_DK, 'wood_planks');
+  sg.box(1, 7, 17, 2, 7, 19, P_IRON_DK, 'forged_metal');
+  sg.box(19, 7, 17, 20, 7, 19, P_IRON_DK, 'forged_metal');
+  // Floor duckboards & ribs
+  for (let rz = 9; rz <= 29; rz += 5) {
+    sg.box(4, 2, rz, 17, 2, rz, P_TIMBER_MID, 'wood_planks');
+  }
+  // Tapered stern (-Z) & bow (+Z) prows with bronze stem bands
+  sg.box(5, 1, 2, 16, 6, 4, P_TIMBER_WARM, 'wood_planks');
+  sg.box(7, 2, 0, 14, 7, 2, P_TIMBER_WARM, 'wood_planks');
+  sg.box(5, 1, 33, 16, 6, 35, P_TIMBER_WARM, 'wood_planks');
+  sg.box(7, 2, 35, 14, 7, 37, P_TIMBER_WARM, 'wood_planks');
+  sg.box(10, 3, 37, 11, 7, 37, P_BRONZE_DK, 'forged_metal');
+  // Cross-thwart seats & coiled mooring rope
+  sg.box(3, 5, 12, 18, 5, 15, P_TIMBER_MID, 'wood_planks');
+  sg.box(3, 5, 24, 18, 5, 27, P_TIMBER_MID, 'wood_planks');
+  sg.box(5, 3, 7, 8, 4, 10, P_ROPE_HEMP, 'fabric');
+  // Caged bronze bow pilot lantern
+  sg.box(9, 7, 33, 12, 7, 36, P_BRONZE_DK, 'forged_metal');
+  sg.box(10, 8, 34, 11, 10, 35, P_PILOT_CYAN, 'emissive_rune');
+  sg.box(9, 11, 33, 12, 11, 36, P_BRONZE, 'forged_metal');
   return meshLocalGrid(sg, lodStep, 0, -0.25, 0);
 }
 
 function buildCargoBoomBuffers(lodStep) {
-  // Timber-and-iron wharf cargo derrick boom arm extending in -X over the moored skiff
-  // Mast pivot sits strictly at local x = 0, y = 0, z = 0.
-  const sg = new VoxelCraftGrid(24, 14, 4, { voxelSizeMeters: VS });
-  // Pivot collar at right end (x = 20..23)
-  sg.box(20, 0, 0, 23, 10, 3, P_IRON_DK, 'forged_metal');
-  // Angled boom jib extending toward -X (x = 0..22)
-  sg.box(0, 8, 1, 21, 10, 2, P_TIMBER_WARM, 'wood_planks');
-  sg.box(10, 2, 1, 21, 4, 2, P_TIMBER_DK, 'wood_planks');
-  // Hanging hemp hoist rope & bronze cargo hook at tip (x = 1..3)
-  sg.box(1, 2, 1, 2, 8, 2, P_ROPE_HEMP, 'fabric');
-  sg.box(0, 0, 0, 3, 2, 3, P_BRONZE, 'forged_metal');
+  // Timber-and-iron wharf cargo derrick boom arm extending in -X over the moored skiff (38x22x7)
+  const sg = new VoxelCraftGrid(38, 22, 7, { voxelSizeMeters: VS });
+  // Bolted iron pivot collar at right end (x = 32..37)
+  sg.box(32, 1, 1, 37, 17, 5, P_IRON_DK, 'forged_metal');
+  sg.box(31, 3, 0, 37, 5, 6, P_IRON_BOLT, 'forged_metal');
+  sg.box(31, 13, 0, 37, 15, 6, P_IRON_BOLT, 'forged_metal');
+  // Main horizontal jib beam extending toward -X (x = 1..33)
+  sg.box(1, 13, 2, 33, 16, 4, P_TIMBER_WARM, 'wood_planks');
+  // Diagonal timber brace from lower collar to mid-jib
+  for (let i = 0; i <= 14; i += 1) {
+    const bx = 32 - i;
+    const by = 3 + Math.round((i * 10) / 14);
+    sg.box(bx, by, 2, bx + 1, by + 1, 4, P_TIMBER_DK, 'wood_planks');
+  }
+  // Iron tip sheave housing & bronze pulley wheel
+  sg.box(0, 12, 1, 4, 17, 5, P_IRON_DK, 'forged_metal');
+  sg.box(1, 13, 2, 3, 15, 4, P_BRONZE, 'forged_metal');
+  // Hanging hemp hoist rope & heavy bronze cargo hook at tip
+  sg.box(2, 4, 3, 3, 12, 3, P_ROPE_HEMP, 'fabric');
+  sg.box(1, 1, 2, 4, 4, 4, P_BRONZE, 'forged_metal');
+  sg.box(0, 0, 2, 3, 1, 4, P_BRONZE_DK, 'forged_metal');
   return meshLocalGrid(sg, lodStep, -1.0, -0.3, 0);
 }
 
 function buildPilotLanternBuffers(lodStep) {
-  // Hanging bronze-caged cyan pilot lantern centered at X/Z = 0, hanging below pivot
-  const sg = new VoxelCraftGrid(6, 9, 6, { voxelSizeMeters: VS });
-  sg.box(2, 6, 2, 3, 8, 3, P_IRON_DK, 'forged_metal');
-  sg.box(1, 5, 1, 4, 5, 4, P_BRONZE, 'forged_metal');
-  sg.box(2, 2, 2, 3, 4, 3, P_PILOT_CYAN, 'emissive_rune');
-  sg.box(1, 1, 1, 4, 1, 4, P_BRONZE_DK, 'forged_metal');
-  sg.box(2, 0, 2, 3, 0, 3, P_IRON_DK, 'forged_metal');
+  // Hanging bronze-caged cyan pilot lantern (10x15x10 at 0.0625m) centered at X/Z = 0
+  const sg = new VoxelCraftGrid(10, 15, 10, { voxelSizeMeters: VS });
+  // Suspension chain & ceiling ring
+  sg.box(4, 11, 4, 5, 14, 5, P_IRON_DK, 'forged_metal');
+  // Flared pagoda bronze hood
+  sg.box(3, 10, 3, 6, 10, 6, P_BRONZE_PATINA, 'forged_metal');
+  sg.box(1, 9, 1, 8, 9, 8, P_BRONZE, 'forged_metal');
+  // Corner cage bars
+  for (const [cx, cz] of [[2, 2], [7, 2], [2, 7], [7, 7]]) {
+    sg.box(cx, 3, cz, cx, 8, cz, P_IRON_DK, 'forged_metal');
+  }
+  // Glowing cyan pilot rune crystal core
+  sg.box(3, 4, 3, 6, 8, 6, P_PILOT_CYAN, 'emissive_rune');
+  sg.box(4, 5, 4, 5, 7, 5, P_CYAN_CORE, 'emissive_rune');
+  // Molded bronze drip-pan & lower finial
+  sg.box(2, 2, 2, 7, 3, 7, P_BRONZE_DK, 'forged_metal');
+  sg.box(4, 0, 4, 5, 1, 5, P_IRON_DK, 'forged_metal');
   return meshLocalGrid(sg, lodStep, 0, -0.85, 0);
 }
 
@@ -383,10 +437,10 @@ function attachKineticChildren(handle, isLod1) {
   const lodStep = isLod1 ? 2 : 1;
   if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
 
-  const pSkiff = [toLocalX(33), toLocalY(8), toLocalZ(84)];
-  const pBoom = [toLocalX(58), toLocalY(31), toLocalZ(82)];
-  const pLampL = [toLocalX(66), toLocalY(36), toLocalZ(75)];
-  const pLampR = [toLocalX(88), toLocalY(36), toLocalZ(75)];
+  const pSkiff = [toLocalX(sc(33)), toLocalY(sc(8)), toLocalZ(sc(84))];
+  const pBoom = [toLocalX(sc(58)), toLocalY(sc(31)), toLocalZ(sc(82))];
+  const pLampL = [toLocalX(sc(66)), toLocalY(sc(36)), toLocalZ(sc(75))];
+  const pLampR = [toLocalX(sc(88)), toLocalY(sc(36)), toLocalZ(sc(75))];
 
   handle.object3D.children.push(
     {
@@ -428,153 +482,351 @@ function attachKineticChildren(handle, isLod1) {
   );
 }
 
+function carveMullionedWindow(g, wf, face, uCenter, v0, v1, halfW, wallMin, wallMax, plane, archRadius) {
+  const u0 = uCenter - halfW;
+  const u1 = uCenter + halfW;
+  const side = face === 'left' || face === 'right';
+  const sign = face === 'left' || face === 'rear' ? -1 : 1;
+
+  // Radial stone voussoir eyebrow arch above window
+  archRing(wf, {
+    center: uCenter,
+    spring: v1 - 5,
+    radius: archRadius,
+    thickness: 2,
+    depth: 2,
+    stone: P_QUAY_LT,
+    joint: P_QUAY_JOINT,
+    key: P_QUAY_TRIM,
+  });
+
+  // Clear through-wall window opening
+  if (side) {
+    g.clearBox(wallMin, v0, u0, wallMax, v1, u1);
+  } else {
+    g.clearBox(u0, v0, wallMin, u1, v1, wallMax);
+  }
+
+  // Stepped stone sill + twin corbel brackets
+  wf(u0 - 2, v0 - 1, -2, u1 + 2, v0 - 1, 2, P_QUAY_TRIM, 'stone_masonry');
+  wf(u0 - 1, v0 - 2, 0, u0 + 1, v0 - 2, 2, P_QUAY_DEEP, 'stone_masonry');
+  wf(u1 - 1, v0 - 2, 0, u1 + 1, v0 - 2, 2, P_QUAY_DEEP, 'stone_masonry');
+
+  // Forged-iron window frame, lintel & fine 6.25cm cross mullions
+  wf(u0 - 1, v0, -1, u0 - 1, v1, 1, P_IRON_DK, 'forged_metal');
+  wf(u1 + 1, v0, -1, u1 + 1, v1, 1, P_IRON_DK, 'forged_metal');
+  wf(u0 - 1, v1 + 1, -1, u1 + 1, v1 + 1, 1, P_IRON_DK, 'forged_metal');
+  const vMid = Math.round((v0 + v1) / 2);
+  wf(uCenter, v0, 0, uCenter, v1, 0, P_IRON_DK, 'forged_metal');
+  wf(u0, vMid, 0, u1, vMid, 0, P_IRON_DK, 'forged_metal');
+  // Quarter vertical muntins for fine 6.25cm pane rhythm
+  const qOff = Math.max(3, Math.floor(halfW / 2));
+  wf(uCenter - qOff, v0, 0, uCenter - qOff, v1, 0, P_IRON_BOLT, 'forged_metal');
+  wf(uCenter + qOff, v0, 0, uCenter + qOff, v1, 0, P_IRON_BOLT, 'forged_metal');
+  // Ensure inner recess stays clean behind plane
+  const inA = side ? plane - sign * 2 : u0;
+  void inA;
+}
+
 function sculptDarkriverSkiffWharfhouse(g) {
-  const FLOOR_Y = 11;
-  const PLATE_Y = 48;
+  const FLOOR_Y = 18;
+  const SKIRT_Y = 38;
+  const PLATE_Y = 77;
+  const X0 = 29;
+  const X1 = 168;
+  const Z0 = 29;
+  const Z1 = 101;
 
-  // 1. Ground-flush Dark-Slate Seawall Foundation & Dry-Cavity Mooring Slip (y = 0..11)
-  g.box(OCC_X0, 0, OCC_Z0, OCC_X1, 1, OCC_Z1, P_QUAY_DEEP, 'stone_masonry');
-  // Main boathouse stone quay block (z = 8..63)
-  g.box(6, 2, 8, 113, FLOOR_Y, 63, P_QUAY_MID, 'stone_masonry');
-  // Front-left seawall pier arm & front low quay sill enclosing dry mooring slip (x = 12..54, z = 64..100, ZERO baked water!)
-  g.box(6, 2, 63, 13, FLOOR_Y, 102, P_QUAY_MID, 'stone_masonry');
-  g.box(6, 2, 100, 55, 9, 102, P_QUAY_DEEP, 'stone_masonry');
-  // Arched stone culvert inflow frame at back of mooring slip (x = 30..36, z = 62..64)
-  g.box(29, 7, 62, 37, 11, 64, P_IRON_DK, 'forged_metal');
-  g.clearBox(31, 8, 63, 35, 10, 64);
+  // 1. Ground-flush Dark-Slate Seawall Foundation & Dry-Cavity Mooring Slip (y = 0..18)
+  g.box(OCC_X0, 0, OCC_Z0, OCC_X1, 2, OCC_Z1, P_QUAY_DEEP, 'stone_masonry');
+  // Main boathouse stone quay block (z = 13..101)
+  g.box(10, 3, 13, 181, FLOOR_Y, Z1, P_QUAY_MID, 'stone_masonry');
+  // Wet moss waterline band along outer seawall base (y = 3..9)
+  g.box(10, 3, 13, 181, 8, 14, P_QUAY_MOSS, 'stone_masonry');
+  g.box(10, 3, 13, 11, 8, Z1, P_QUAY_MOSS, 'stone_masonry');
+  g.box(180, 3, 13, 181, 8, Z1, P_QUAY_MOSS, 'stone_masonry');
 
-  // Front-right timber landing jetty & stone wharf pier (x = 55..113, z = 63..101, y = 2..11)
-  g.box(55, 2, 63, 113, FLOOR_Y - 1, 101, P_QUAY_MID, 'stone_masonry');
-  g.box(55, FLOOR_Y, 63, 112, FLOOR_Y, 100, P_TIMBER_MID, 'wood_planks');
-  // Stepped stone boarding stairs on front-right wharf edge (x = 70..89, z = 98..103)
-  for (let s = 0; s < 3; s += 1) {
-    const sy = FLOOR_Y - s * 2;
-    g.box(70, 2, 99 + s * 2, 89, Math.max(2, sy), 100 + s * 2, (s % 2 === 0) ? P_QUAY_LT : P_QUAY_MID, 'stone_masonry');
+  // Front-left seawall pier arm & front low quay sill enclosing dry mooring slip (x = 22..84, z = 103..159, ZERO baked water!)
+  g.box(10, 3, Z1, 21, FLOOR_Y, 163, P_QUAY_MID, 'stone_masonry');
+  g.box(10, 3, 160, 88, 14, 163, P_QUAY_DEEP, 'stone_masonry');
+  // Mossy wet-stone lining along mooring slip inner walls
+  g.box(20, 3, 102, 21, 12, 160, P_QUAY_MOSS, 'stone_masonry');
+  g.box(22, 3, 101, 87, 12, 102, P_QUAY_MOSS, 'stone_masonry');
+  g.box(87, 3, 102, 88, 12, 160, P_QUAY_MOSS, 'stone_masonry');
+  // Carved light-slate coping stones capping the seawall pier arm & slip edge
+  g.box(9, FLOOR_Y, 101, 22, FLOOR_Y, 163, P_QUAY_TRIM, 'stone_masonry');
+  // Timber fender pilings lining mooring slip edges (keeps dry cavity clear)
+  for (const fz of [112, 128, 144]) {
+    g.box(21, 3, fz, 22, 17, fz + 2, P_TIMBER_DK, 'wood_planks');
+    g.box(86, 3, fz, 87, 17, fz + 2, P_TIMBER_DK, 'wood_planks');
   }
-  // Timber mooring bollards & cargo crane mast base along wharf slip edge (x = 56..60)
-  for (const bz of [69, 93]) {
-    g.box(56, 12, bz, 59, 17, bz + 3, P_TIMBER_DK, 'wood_planks');
-    g.box(56, 15, bz, 59, 16, bz + 3, P_ROPE_HEMP, 'fabric');
+
+  // Front-right timber landing jetty & stone wharf pier (x = 88..181, z = 101..162, y = 3..18)
+  g.box(88, 3, Z1, 181, FLOOR_Y - 2, 162, P_QUAY_MID, 'stone_masonry');
+  g.box(88, 3, 161, 181, 9, 162, P_QUAY_MOSS, 'stone_masonry');
+  g.box(180, 3, Z1, 181, 9, 162, P_QUAY_MOSS, 'stone_masonry');
+  // Heavy stone quay coping rim & recessed planked timber wharf deck
+  g.box(88, FLOOR_Y - 1, Z1, 181, FLOOR_Y, 162, P_QUAY_LT, 'stone_masonry');
+  g.box(90, FLOOR_Y - 1, 102, 179, FLOOR_Y, 160, P_TIMBER_MID, 'wood_planks');
+  // Transverse timber deck joists/plank seams for crisp 6.25cm deck texture
+  for (let dz = 106; dz <= 156; dz += 6) {
+    g.box(90, FLOOR_Y, dz, 179, FLOOR_Y, dz, P_TIMBER_DK, 'wood_planks');
   }
-  // Vertical cargo derrick mast anchored solidly to wharf deck (x = 56..60, z = 80..84, y = 12..34)
-  g.box(56, 12, 80, 60, 34, 84, P_TIMBER_DK, 'wood_planks');
-  g.box(55, 12, 79, 61, 15, 85, P_IRON_DK, 'forged_metal');
+
+  // Stepped stone boarding stairs on front-right wharf edge (x = 112..142, z = 158..167)
+  for (let s = 0; s < 5; s += 1) {
+    const sy = FLOOR_Y - s * 3;
+    const sz0 = 158 + s * 2;
+    g.box(112, 3, sz0, 142, Math.max(3, sy), sz0 + 1, (s % 2 === 0) ? P_QUAY_TRIM : P_QUAY_MID, 'stone_masonry');
+  }
+  // Low stone cheek walls flanking the boarding stairs
+  g.box(110, 3, 158, 111, FLOOR_Y, 166, P_QUAY_DEEP, 'stone_masonry');
+  g.box(143, 3, 158, 144, FLOOR_Y, 166, P_QUAY_DEEP, 'stone_masonry');
+
+  // Timber mooring bollards with iron caps & coiled hemp rope along wharf slip edge (x = 90..95)
+  for (const bz of [110, 149]) {
+    g.box(90, 19, bz, 95, 27, bz + 5, P_TIMBER_DK, 'wood_planks');
+    g.box(89, 27, bz - 1, 96, 28, bz + 6, P_IRON_DK, 'forged_metal');
+    g.box(89, 23, bz - 1, 96, 25, bz + 6, P_ROPE_HEMP, 'fabric');
+  }
+
+  // Vertical cargo derrick mast anchored solidly to wharf deck (x = 90..96, z = 128..134, y = 19..55)
+  g.box(90, 19, 128, 96, 55, 134, P_TIMBER_DK, 'wood_planks');
+  g.box(88, 19, 126, 98, 24, 136, P_IRON_DK, 'forged_metal');
+  g.box(89, 25, 127, 97, 26, 135, P_IRON_BOLT, 'forged_metal');
+  g.box(89, 46, 127, 97, 48, 135, P_IRON_DK, 'forged_metal');
+  g.box(89, 55, 127, 97, 56, 135, P_BRONZE_DK, 'forged_metal');
 
   // 2. Front-Left Anti-Fog Brazier Pierhead & Front-Right Ferryman's Rune Wayfinder Pillar
-  // Anti-fog amber brazier at front-left seawall corner (x = 6..13, z = 91..98, emissive_glow >= 2x2x2)
-  g.box(6, 12, 91, 13, 24, 98, P_QUAY_MID, 'stone_masonry');
-  g.box(7, 25, 92, 12, 26, 97, P_IRON_DK, 'forged_metal');
-  g.box(8, 26, 93, 11, 28, 96, P_FOG_BRAZIER, 'emissive_glow');
+  // Anti-fog amber brazier at front-left seawall corner (x = 10..21, z = 146..157, emissive_glow >= 2x2x2)
+  g.box(9, 19, 145, 22, 22, 158, P_QUAY_DEEP, 'stone_masonry');
+  g.box(10, 23, 146, 21, 37, 157, P_QUAY_MID, 'stone_masonry');
+  g.box(9, 38, 145, 22, 39, 158, P_QUAY_TRIM, 'stone_masonry');
+  g.box(11, 40, 147, 20, 42, 156, P_IRON_DK, 'forged_metal');
+  // Iron brazier cage legs
+  for (const [bx, bz] of [[11, 147], [20, 147], [11, 156], [20, 156]]) {
+    g.box(bx, 43, bz, bx, 46, bz, P_IRON_BOLT, 'forged_metal');
+  }
+  g.box(13, 42, 149, 18, 45, 154, P_FOG_BRAZIER, 'emissive_glow');
+  g.box(14, 44, 150, 17, 46, 153, P_FOG_CORE, 'emissive_glow');
 
-  // Ferryman's cyan rune wayfinder pillar at front-right wharf corner (x = 102..110, z = 90..98, emissive_rune >= 2x2x2)
-  g.box(102, 12, 90, 110, 29, 98, P_QUAY_LT, 'stone_masonry');
-  g.box(103, 30, 91, 109, 31, 97, P_BRONZE_DK, 'forged_metal');
-  g.box(104, 32, 92, 108, 36, 96, P_PILOT_CYAN, 'emissive_rune');
-  g.box(103, 37, 91, 109, 38, 97, P_SLATE_DK, 'roof_tile');
+  // Ferryman's cyan rune wayfinder pillar at front-right wharf corner (x = 163..176, z = 144..157, emissive_rune >= 2x2x2)
+  g.box(162, 19, 143, 177, 23, 158, P_QUAY_DEEP, 'stone_masonry');
+  g.box(163, 24, 144, 176, 46, 157, P_QUAY_LT, 'stone_masonry');
+  // Recessed vertical flute bands on wayfinder shaft
+  g.box(164, 26, 143, 175, 44, 143, P_QUAY_MID, 'stone_masonry');
+  g.box(164, 26, 158, 175, 44, 158, P_QUAY_MID, 'stone_masonry');
+  g.box(164, 47, 145, 175, 50, 156, P_BRONZE_DK, 'forged_metal');
+  // Corner bronze lantern mullions & glowing cyan rune core
+  for (const [lx, lz] of [[165, 146], [174, 146], [165, 155], [174, 155]]) {
+    g.box(lx, 51, lz, lx, 58, lz, P_BRONZE, 'forged_metal');
+  }
+  g.box(166, 51, 147, 173, 58, 154, P_PILOT_CYAN, 'emissive_rune');
+  g.box(168, 52, 149, 171, 57, 152, P_CYAN_CORE, 'emissive_rune');
+  // Stepped dark-slate & bronze cap on wayfinder pillar
+  g.box(163, 59, 144, 176, 60, 157, P_SLATE_DK, 'roof_tile');
+  g.box(165, 61, 146, 174, 62, 155, P_SLATE_MID, 'roof_tile');
+  g.box(168, 63, 149, 171, 64, 152, P_BRONZE_PATINA, 'forged_metal');
 
-  // 3. Four-Facade Wet-Slate Skirted & Bolted-Timber Wharf Boathouse (x = 18..105, z = 18..63, y = 12..48)
-  // Heavy stone seawall lower skirt (y = 12..24)
-  g.box(18, 12, 18, 105, 24, 63, P_QUAY_MID, 'stone_masonry');
-  // Weathered plaster & plank upper story (y = 25..48)
-  g.box(18, 25, 18, 105, PLATE_Y, 63, P_PLASTER_MIST, 'plaster_wall');
+  // 3. Four-Facade Wet-Slate Skirted & Bolted-Timber Wharf Boathouse (x = 29..168, z = 29..101, y = 19..77)
+  // Heavy stone seawall lower skirt (y = 19..38)
+  g.box(X0, 19, Z0, X1, SKIRT_Y, Z1, P_QUAY_MID, 'stone_masonry');
+  // Moulded stone water-table belt course capping the stone skirt
+  g.box(X0 - 1, SKIRT_Y, Z0 - 1, X1 + 1, SKIRT_Y + 1, Z1 + 1, P_QUAY_TRIM, 'stone_masonry');
+  // Damp lower plaster transition band (y = 40..44) & mist plaster upper story (y = 45..77)
+  g.box(X0, SKIRT_Y + 2, Z0, X1, SKIRT_Y + 6, Z1, P_PLASTER_DAMP, 'plaster_wall');
+  g.box(X0, SKIRT_Y + 7, Z0, X1, PLATE_Y, Z1, P_PLASTER_MIST, 'plaster_wall');
   // Hollow interior boathouse waiting hall
-  g.clearBox(23, 12, 23, 100, PLATE_Y - 1, 58);
+  g.clearBox(37, 19, 37, 160, PLATE_Y - 1, 93);
+  // Planked interior floor inside waiting hall (flush at y = 18)
+  g.box(37, FLOOR_Y, 37, 160, FLOOR_Y, 93, P_TIMBER_MID, 'wood_planks');
 
-  // Dark bolted timber framing posts & beams wrapping all 4 facades
-  for (const tx of [18, 48, 76, 102]) {
-    g.box(tx, 12, 61, tx + 3, PLATE_Y, 64, P_TIMBER_DK, 'wood_planks');
-    g.box(tx, 12, 17, tx + 3, PLATE_Y, 20, P_TIMBER_DK, 'wood_planks');
-  }
-  for (const tz of [18, 40, 60]) {
-    g.box(17, 12, tz, 20, PLATE_Y, tz + 3, P_TIMBER_DK, 'wood_planks');
-    g.box(103, 12, tz, 106, PLATE_Y, tz + 3, P_TIMBER_DK, 'wood_planks');
-  }
-  for (const ty of [24, 46]) {
-    g.box(17, ty, 17, 106, ty + 1, 19, P_TIMBER_DK, 'wood_planks');
-    g.box(17, ty, 62, 106, ty + 1, 64, P_TIMBER_DK, 'wood_planks');
-    g.box(17, ty, 17, 19, ty + 1, 64, P_TIMBER_DK, 'wood_planks');
-    g.box(104, ty, 17, 106, ty + 1, 64, P_TIMBER_DK, 'wood_planks');
-  }
+  // ArchitecturalRelief: Wall frames on all 4 facades
+  const wfFront = wallFrame(g, 'front', Z1);
+  const wfRear = wallFrame(g, 'rear', Z0);
+  const wfLeft = wallFrame(g, 'left', X0);
+  const wfRight = wallFrame(g, 'right', X1);
 
-  // Front (+Z) Main Ferryman Portal (x = 67..86, y = 12..36, z = 58..64)
-  g.clearBox(67, 12, 58, 86, 36, 64);
-  g.box(64, 12, 62, 66, 37, 65, P_TIMBER_WARM, 'wood_planks');
-  g.box(87, 12, 62, 89, 37, 65, P_TIMBER_WARM, 'wood_planks');
-  g.box(63, 37, 62, 90, 39, 65, P_BRONZE_DK, 'forged_metal');
+  // Arched stone culvert inflow frame at back of mooring slip (x = 46..60, z = 99..103)
+  archRing(wfFront, {
+    center: 53,
+    spring: 11,
+    radius: 5,
+    thickness: 2,
+    depth: 3,
+    stone: P_QUAY_TRIM,
+    joint: P_QUAY_JOINT,
+    key: P_BRONZE_DK,
+  });
+  g.box(46, 11, 99, 48, 17, 103, P_IRON_DK, 'forged_metal');
+  g.box(58, 11, 99, 60, 17, 103, P_IRON_DK, 'forged_metal');
+  g.clearBox(49, 12, 100, 57, 16, 105);
 
-  // Front-Right Sheltered Wharf Porch Awning & Twin Porch Posts (x = 61..94, z = 63..78)
-  for (const px of [63, 89]) {
-    g.box(px, 12, 74, px + 3, 37, 77, P_TIMBER_DK, 'wood_planks');
-    g.box(px - 1, 12, 73, px + 4, 15, 78, P_QUAY_DEEP, 'stone_masonry');
+  // Stepped masonry-and-timber pilasters across all 4 facades (ArchitecturalRelief.steppedPier)
+  for (const u of [31, 77, 102, 144, 166]) {
+    steppedPier(wfFront, { center: u, base: 19, spring: 74, half: 2, stone: P_TIMBER_DK, trim: P_QUAY_TRIM });
   }
-  g.box(61, 38, 63, 94, 40, 78, P_SLATE_MID, 'roof_tile');
-  g.box(62, 41, 63, 93, 42, 72, P_SLATE_DK, 'roof_tile');
-
-  // Six Iron-Mullioned Through-Wall Wharf Windows
-  // Front-left window overlooking mooring slip
-  g.clearBox(27, 27, 58, 39, 35, 64);
-  g.box(26, 26, 61, 40, 26, 64, P_IRON_DK, 'forged_metal');
-  g.box(26, 36, 61, 40, 36, 64, P_IRON_DK, 'forged_metal');
-  g.box(33, 27, 62, 34, 35, 63, P_IRON_DK, 'forged_metal');
-  // Rear (-Z) twin windows
-  for (const wx of [38, 73]) {
-    g.clearBox(wx, 27, 17, wx + 12, 35, 23);
-    g.box(wx - 1, 26, 17, wx + 13, 26, 20, P_IRON_DK, 'forged_metal');
-    g.box(wx - 1, 36, 17, wx + 13, 36, 20, P_IRON_DK, 'forged_metal');
-    g.box(wx + 6, 27, 18, wx + 6, 35, 19, P_IRON_DK, 'forged_metal');
+  for (const u of [31, 56, 97, 142, 166]) {
+    steppedPier(wfRear, { center: u, base: 19, spring: 74, half: 2, stone: P_TIMBER_DK, trim: P_QUAY_TRIM });
   }
-  // West (-X) window
-  g.clearBox(17, 27, 35, 23, 35, 47);
-  g.box(17, 26, 34, 20, 26, 48, P_IRON_DK, 'forged_metal');
-  g.box(17, 36, 34, 20, 36, 48, P_IRON_DK, 'forged_metal');
-  g.box(18, 27, 41, 19, 35, 42, P_IRON_DK, 'forged_metal');
-  // East (+X) twin windows
-  for (const wz of [27, 44]) {
-    g.clearBox(100, 27, wz, 106, 35, wz + 11);
-    g.box(103, 26, wz - 1, 106, 26, wz + 12, P_IRON_DK, 'forged_metal');
-    g.box(103, 36, wz - 1, 106, 36, wz + 12, P_IRON_DK, 'forged_metal');
-    g.box(104, 27, wz + 5, 105, 35, wz + 6, P_IRON_DK, 'forged_metal');
+  for (const u of [31, 50, 81, 99]) {
+    steppedPier(wfLeft, { center: u, base: 19, spring: 74, half: 2, stone: P_TIMBER_DK, trim: P_QUAY_TRIM });
+  }
+  for (const u of [31, 65, 99]) {
+    steppedPier(wfRight, { center: u, base: 19, spring: 74, half: 2, stone: P_TIMBER_DK, trim: P_QUAY_TRIM });
   }
 
-  // 4. Interior Wharfhouse Furnishings (y = 12..24)
-  // Ferryman's manifest & ticket counter on east side (x = 85..96, z = 32..50)
-  g.box(85, 12, 32, 96, 19, 50, P_TIMBER_MID, 'wood_planks');
-  g.box(84, 20, 31, 96, 21, 51, P_TIMBER_WARM, 'wood_planks');
-  // Passenger waiting bench on west side (x = 26..34, z = 30..50)
-  g.box(26, 16, 30, 34, 17, 50, P_TIMBER_WARM, 'wood_planks');
-  g.box(27, 12, 32, 33, 15, 34, P_TIMBER_DK, 'wood_planks');
-  g.box(27, 12, 46, 33, 15, 48, P_TIMBER_DK, 'wood_planks');
-  // Stacked river-cargo crates near rear wall
-  g.box(46, 12, 24, 55, 18, 31, P_SKIFF_WOOD, 'wood_planks');
-  g.box(57, 12, 24, 65, 20, 30, P_TIMBER_WARM, 'wood_planks');
+  // Horizontal bolted timber girth beams & iron tie-plates wrapping all 4 facades
+  for (const ty of [39, 74]) {
+    wfFront(X0 - 1, ty, -1, X1 + 1, ty + 2, 2, P_TIMBER_DK, 'wood_planks');
+    wfRear(X0 - 1, ty, -1, X1 + 1, ty + 2, 2, P_TIMBER_DK, 'wood_planks');
+    wfLeft(Z0 - 1, ty, -1, Z1 + 1, ty + 2, 2, P_TIMBER_DK, 'wood_planks');
+    wfRight(Z0 - 1, ty, -1, Z1 + 1, ty + 2, 2, P_TIMBER_DK, 'wood_planks');
+  }
+  // Iron tie-bolts at timber beam intersections
+  for (const u of [31, 77, 102, 144, 166]) {
+    wfFront(u - 1, 74, 2, u + 1, 76, 3, P_IRON_BOLT, 'forged_metal');
+  }
+  for (const u of [31, 56, 97, 142, 166]) {
+    wfRear(u - 1, 74, 2, u + 1, 76, 3, P_IRON_BOLT, 'forged_metal');
+  }
 
-  // 5. Pitched Dark-Slate Gable Roof & Projecting Cargo Hoist Dormer (y = 48..75, 100% 6-connected)
-  g.box(14, 48, 14, 109, 50, 67, P_SLATE_DK, 'roof_tile');
-  g.clearBox(23, 48, 23, 100, 50, 58);
-  for (let tier = 0; tier < 8; tier += 1) {
-    const ry0 = 51 + tier * 3;
+  // Front (+Z) Main Ferryman Portal with Radial Voussoir Arch (x = 107..138 -> 2.0m clear width, y = 19..58 -> 2.5m clear height)
+  archRing(wfFront, {
+    center: 123,
+    spring: 43,
+    radius: 15,
+    thickness: 3,
+    depth: 3,
+    stone: P_QUAY_TRIM,
+    joint: P_QUAY_JOINT,
+    key: P_BRONZE,
+  });
+  // Clear main rectangular doorway & arched fanlight cleanly
+  g.clearBox(107, 19, 92, 138, 43, 105);
+  for (let dx = -15; dx <= 15; dx += 1) {
+    const h = Math.floor(Math.sqrt(Math.max(0, 15 * 15 - dx * dx)));
+    if (h > 0) {
+      g.clearBox(123 + dx, 44, 92, 123 + dx, 43 + h, 105);
+    }
+  }
+  // Warm bolted oak portal jambs & threshold sill
+  g.box(103, 19, 98, 106, 58, 103, P_TIMBER_WARM, 'wood_planks');
+  g.box(139, 19, 98, 142, 58, 103, P_TIMBER_WARM, 'wood_planks');
+  g.box(106, 18, 97, 139, 18, 103, P_QUAY_TRIM, 'stone_masonry');
+  // Bronze portal lintel plaque above arch crown
+  g.box(102, 59, 99, 143, 61, 104, P_BRONZE_DK, 'forged_metal');
+
+  // Front-Right Sheltered Wharf Porch Awning & Twin Braced Porch Posts (x = 98..150, z = 101..125)
+  for (const px of [101, 142]) {
+    g.box(px - 1, 19, 117, px + 6, 24, 124, P_QUAY_DEEP, 'stone_masonry');
+    g.box(px, 24, 118, px + 5, 25, 123, P_QUAY_TRIM, 'stone_masonry');
+    g.box(px + 1, 26, 119, px + 4, 60, 122, P_TIMBER_DK, 'wood_planks');
+    // Iron post collar & diagonal knee braces
+    g.box(px, 56, 118, px + 5, 58, 123, P_IRON_DK, 'forged_metal');
+    for (let b = 0; b < 5; b += 1) {
+      g.box(px + 1, 52 + b, 118 - b, px + 4, 53 + b, 119 - b, P_TIMBER_WARM, 'wood_planks');
+    }
+  }
+  // Porch eave beam & stepped slate awning roof
+  g.box(98, 59, 118, 150, 61, 123, P_TIMBER_DK, 'wood_planks');
+  g.box(97, 61, 101, 151, 63, 125, P_SLATE_MID, 'roof_tile');
+  g.box(98, 64, 101, 150, 66, 119, P_SLATE_DK, 'roof_tile');
+  g.box(99, 67, 101, 149, 68, 113, P_SLATE_EDGE, 'roof_tile');
+
+  // Six Iron-Mullioned Through-Wall Wharf Windows with Arched Stone Eyebrows
+  // Front-left window overlooking mooring slip (center x = 53, y = 43..56)
+  carveMullionedWindow(g, wfFront, 'front', 53, 43, 56, 10, 92, 104, Z1, 9);
+  // Rear (-Z) twin windows (centers x = 71, 127)
+  carveMullionedWindow(g, wfRear, 'rear', 71, 43, 56, 9, 26, 38, Z0, 9);
+  carveMullionedWindow(g, wfRear, 'rear', 127, 43, 56, 9, 26, 38, Z0, 9);
+  // West (-X) window (center z = 66)
+  carveMullionedWindow(g, wfLeft, 'left', 66, 43, 56, 9, 26, 38, X0, 9);
+  // East (+X) twin windows (centers z = 52, 79)
+  carveMullionedWindow(g, wfRight, 'right', 52, 43, 56, 8, 159, 171, X1, 8);
+  carveMullionedWindow(g, wfRight, 'right', 79, 43, 56, 8, 159, 171, X1, 8);
+
+  // 4. Interior Wharfhouse Furnishings (y = 19..38, keeping portal & aisle fully clear)
+  // Ferryman's manifest & ticket counter on east side (x = 136..154, z = 51..80)
+  g.box(136, 19, 51, 154, 30, 80, P_TIMBER_MID, 'wood_planks');
+  g.box(134, 31, 49, 154, 33, 82, P_TIMBER_WARM, 'wood_planks');
+  // Counterfront vertical trim panels & brass ledger box
+  for (let pz = 54; pz <= 76; pz += 6) {
+    g.box(135, 21, pz, 135, 29, pz + 3, P_TIMBER_DK, 'wood_planks');
+  }
+  g.box(138, 34, 62, 144, 35, 69, P_ROPE_HEMP, 'fabric');
+  g.box(146, 34, 54, 149, 37, 57, P_BRONZE, 'forged_metal');
+
+  // Passenger waiting bench on west side (x = 42..54, z = 48..80)
+  g.box(42, 25, 48, 54, 27, 80, P_TIMBER_WARM, 'wood_planks');
+  g.box(42, 28, 48, 44, 35, 80, P_TIMBER_MID, 'wood_planks');
+  for (const lz of [51, 64, 76]) {
+    g.box(43, 19, lz, 53, 24, lz + 2, P_TIMBER_DK, 'wood_planks');
+  }
+
+  // Stacked river-cargo crates & iron-banded barrels near rear wall
+  g.box(74, 19, 38, 88, 29, 50, P_SKIFF_WOOD, 'wood_planks');
+  g.box(74, 23, 38, 88, 24, 50, P_IRON_DK, 'forged_metal');
+  g.box(91, 19, 38, 104, 32, 48, P_TIMBER_WARM, 'wood_planks');
+  g.box(91, 25, 38, 104, 26, 48, P_CRATE_TAR, 'wood_planks');
+  g.box(78, 30, 40, 86, 36, 47, P_CRATE_TAR, 'wood_planks');
+
+  // 5. Pitched Dark-Slate Gable Roof & Projecting Cargo Hoist Dormer (y = 77..122, 100% 6-connected)
+  // Deep timber eaves cornice & carved rafter tails
+  g.box(22, PLATE_Y, 22, 175, PLATE_Y + 3, 108, P_SLATE_DK, 'roof_tile');
+  g.clearBox(37, PLATE_Y, 37, 160, PLATE_Y + 3, 93);
+  for (let rx = 26; rx <= 170; rx += 8) {
+    g.box(rx, PLATE_Y - 2, 22, rx + 2, PLATE_Y - 1, 27, P_TIMBER_DK, 'wood_planks');
+    g.box(rx, PLATE_Y - 2, 103, rx + 2, PLATE_Y - 1, 108, P_TIMBER_DK, 'wood_planks');
+  }
+
+  // 13 stepped slate shingle courses (y = 81..119, 3 voxels per course)
+  for (let tier = 0; tier < 13; tier += 1) {
+    const ry0 = 81 + tier * 3;
     const ry1 = ry0 + 2;
     const zPad = tier * 3;
-    const z0 = 16 + zPad;
-    const z1 = 65 - zPad;
+    const z0 = 25 + zPad;
+    const z1 = 105 - zPad;
     if (z0 <= z1) {
-      g.box(15, ry0, z0, 108, ry1, z1, (tier % 2 === 0) ? P_SLATE_MID : P_SLATE_DK, 'roof_tile');
-      g.box(15, ry0, z0, 17, ry1, z1, P_TIMBER_DK, 'wood_planks');
-      g.box(106, ry0, z0, 108, ry1, z1, P_TIMBER_DK, 'wood_planks');
-      if (tier < 6 && z0 + 5 < z1 - 5) {
-        g.clearBox(22, ry0, z0 + 5, 101, ry1, z1 - 5);
+      const slatePaint = tier % 3 === 0 ? P_SLATE_MID : (tier % 3 === 1 ? P_SLATE_DK : P_SLATE_EDGE);
+      g.box(24, ry0, z0, 173, ry1, z1, slatePaint, 'roof_tile');
+      // Timber bargeboards wrapping West & East gable verges
+      g.box(24, ry0, z0, 27, ry1, z1, P_TIMBER_DK, 'wood_planks');
+      g.box(170, ry0, z0, 173, ry1, z1, P_TIMBER_DK, 'wood_planks');
+      // Gable plaster infill under verge trim
+      if (z0 + 4 <= z1 - 4) {
+        g.box(28, ry0, z0 + 4, 31, ry1, z1 - 4, P_PLASTER_MIST, 'plaster_wall');
+        g.box(166, ry0, z0 + 4, 169, ry1, z1 - 4, P_PLASTER_MIST, 'plaster_wall');
+      }
+      // Hollow attic cavity for roof volume
+      if (tier < 10 && z0 + 8 < z1 - 8) {
+        g.clearBox(35, ry0, z0 + 8, 162, ry1, z1 - 8);
       }
     }
   }
-  // Bronze-capped ridge beam (y = 74..76)
-  g.box(14, 74, 38, 109, 76, 43, P_BRONZE, 'forged_metal');
+  // Sculpted bronze ridge beam & verdigris crest finials (y = 119..122, maxY = 123 * 0.0625 = 7.6875m)
+  g.box(22, 119, 62, 175, 121, 68, P_BRONZE, 'forged_metal');
+  g.box(23, 122, 64, 174, 122, 66, P_BRONZE_PATINA, 'forged_metal');
+  // End ridge finials
+  g.box(22, 122, 63, 25, 122, 67, P_BRONZE_DK, 'forged_metal');
+  g.box(172, 122, 63, 175, 122, 67, P_BRONZE_DK, 'forged_metal');
 
-  // Projecting Front-Left Cargo Hoist Gable & Glowing Pilot Beacon over Mooring Slip (x = 24..43, z = 63..74, y = 46..61)
-  g.box(24, 46, 62, 43, 56, 74, P_TIMBER_DK, 'wood_planks');
-  g.box(23, 55, 62, 44, 58, 75, P_SLATE_MID, 'roof_tile');
-  g.box(26, 59, 62, 41, 61, 75, P_BRONZE_DK, 'forged_metal');
-  // Glowing cyan pilot beacon core under hoist gable (emissive_rune 4x3x2)
-  g.box(32, 48, 73, 35, 51, 74, P_PILOT_CYAN, 'emissive_rune');
+  // Projecting Front-Left Cargo Hoist Gable & Glowing Pilot Beacon over Mooring Slip (x = 38..69, z = 100..119, y = 74..98)
+  g.box(38, 74, 100, 69, 90, 118, P_TIMBER_DK, 'wood_planks');
+  g.box(41, 76, 101, 66, 88, 117, P_TIMBER_MID, 'wood_planks');
+  // Diagonal timber support brackets beneath hoist dormer
+  for (let b = 0; b < 8; b += 1) {
+    g.box(40, 66 + b, 101 + b, 43, 68 + b, 104 + b, P_TIMBER_DK, 'wood_planks');
+    g.box(64, 66 + b, 101 + b, 67, 68 + b, 104 + b, P_TIMBER_DK, 'wood_planks');
+  }
+  // Stepped dormer slate roof & bronze ridge cap
+  g.box(36, 89, 100, 71, 93, 120, P_SLATE_MID, 'roof_tile');
+  g.box(39, 94, 100, 68, 96, 120, P_SLATE_DK, 'roof_tile');
+  g.box(42, 97, 100, 65, 98, 120, P_BRONZE_DK, 'forged_metal');
+  // Caged glowing cyan pilot beacon core under hoist gable (emissive_rune >= 4x4x2)
+  g.box(50, 76, 117, 57, 84, 119, P_BRONZE_DK, 'forged_metal');
+  g.box(51, 77, 117, 56, 83, 119, P_PILOT_CYAN, 'emissive_rune');
+  g.box(52, 78, 118, 55, 82, 119, P_CYAN_CORE, 'emissive_rune');
 }
 
 // ---- Main build / buildVisual entrypoints ----

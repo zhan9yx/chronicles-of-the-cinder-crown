@@ -1,39 +1,35 @@
 /**
  * @file src/content/packs/labyrinth_structures/p4s2_aquifer_crystal_survey_shelter.js
- * Phase 4 S2 Mastercraft upgrade module for `pack_c1_labyrinth_structures_enclaves`:
+ * Session 5 Unified Variant B (Wave U1F04 / Seat 3) In-Place 6.25cm Refinement Upgrade:
  * `c1_lab_aquifer_crystal_survey_shelter` (冰晶蓄水层探险暖炉石舍 / Frozen Crystal Aquifer Expedition Stove-Hearth Shelter).
  *
- * Subterranean Dwarven crystal-aquifer expedition shelter architecture:
- * - Solid grounded damp-proof cut-granite plinth and battered corner buttresses from y = 0
- *   (`groundOffsetY = 0`) with stone approach stairs facing +Z.
- * - Forecourt dry-carved granite aquifer spring-sounding pool fed by a copper hydro-sampling
- *   siphon pipe driven by strict v2 `waterLayout` (1 pool + 1 pour flow, zero static water voxels).
- * - Double-walled ashlar granite lodge (`aquifer_survey_hall`) with riveted iron tie beams,
- *   arched south entrance, twin-flue copper warmth stove (`emissive_glow` 3x3x3 firebox +
- *   stewing cauldron), hydro-mapping drafting table with glowing crystal specimen (`emissive_rune`),
- *   specimen storage locker, and 6 thick iron-framed windows (`glassPanes`).
- * - Dwarven stepped slate-and-copper roof crowned by a central crystal prism survey beacon
- *   (`emissive_rune` 4x4x4), flanked by side buttress prism clusters (`emissive_rune` 3x5x3),
- *   four physically anchored cavern miner lanterns (`emissive_glow` 3x4x3), 4 teal-slate survey
- *   banners (`clothParts`), and 3 separable kinetic sub-meshes (`localMinY === 0`, zero double-offset):
- *   rotating crystal survey vane, oscillating depth-sounding plumb reel, and swaying iron crest sign.
+ * Upgraded to 0.0625m (1/16m) resolution (`S = 1.28`) with `paint()` surface craft
+ * and `ArchitecturalRelief` (`wallFrame`, `steppedPier`, `archRing`) while preserving
+ * all original exports, silhouette, waterLayout v2, 6 glassPanes, 4 banners, and 3
+ * separable kinetic sub-meshes (`localMinY === 0`, zero double-offset).
  */
 
-import { archRing, wallFrame } from '../../../core/ArchitecturalRelief.js';
+import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
 import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c1_lab_aquifer_crystal_survey_shelter';
 
-const VS = 0.08; // 12.5 voxels/m
-const W = 136; // 10.88m
-const H = 96;  // 7.68m
-const D = 104; // 8.32m
+const VS = 0.0625; // 16 voxels/m (62.5mm)
+const OLD_VS = 0.08;
+const SCALE = OLD_VS / VS; // 1.28
+const sc = (v) => Math.round(v * SCALE);
 
-const CX = 68;
-const CZ = 52;
-const FLOOR_Y = 6;
-const PLATE_Y = 48;
+const W = 174; // 10.875m
+const H = 124; // 7.75m
+const D = 134; // 8.375m
+
+const CX = 87;
+const CZ = 67;
+const OLD_CX = 68;
+const OLD_CZ = 52;
+const FLOOR_Y = 8;
+const PLATE_Y = 61;
 
 const VANE_NODE = 'aquifer_prism_survey_vane';
 const PLUMB_NODE = 'aquifer_sounding_plumb_bob';
@@ -42,27 +38,35 @@ const SIGN_NODE = 'aquifer_expedition_flag_sign';
 const r3 = (n) => Number(n.toFixed(3));
 const r4 = (n) => Number(n.toFixed(4));
 
-const staticPos = (vx, vy, vz) =>
+// Maps original 0.08m coordinates cleanly into world meters so sockets/ports stay locked
+const staticPos = (oldVx, oldVy, oldVz) =>
   Object.freeze({
-    x: r4((vx - CX) * VS),
-    y: r4(vy * VS),
-    z: r4((vz - CZ) * VS),
+    x: r4((oldVx - OLD_CX) * OLD_VS),
+    y: r4(oldVy * OLD_VS),
+    z: r4((oldVz - OLD_CZ) * OLD_VS),
   });
 
-const staticVec3 = (vx, vy, vz) =>
+const staticVec3 = (oldVx, oldVy, oldVz) =>
   Object.freeze([
-    r4((vx - CX) * VS),
-    r4(vy * VS),
-    r4((vz - CZ) * VS),
+    r4((oldVx - OLD_CX) * OLD_VS),
+    r4(oldVy * OLD_VS),
+    r4((oldVz - OLD_CZ) * OLD_VS),
   ]);
 
+function hash3(x, y, z) {
+  let n = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
+  n = (n ^ (n >> 13)) * 1274126177;
+  return ((n ^ (n >> 16)) >>> 0) & 255;
+}
+
 export const facadePlan = Object.freeze({
-  a: 16,
-  b: 120,
-  c: 16,
-  d: 76,
+  a: 20,
+  b: 154,
+  c: 20,
+  d: 97,
   grade: FLOOR_Y,
   plate: PLATE_Y,
+  voxelSizeMeters: VS,
 });
 
 export const interiorMeta = Object.freeze({
@@ -74,7 +78,7 @@ export const interiorMeta = Object.freeze({
       name: '冰晶蓄水层水文测绘与暖炉主厅',
       floor: 1,
       floorYMeters: r3(FLOOR_Y * VS),
-      boundsVoxels: Object.freeze({ x0: 20, x1: 116, y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: 20, z1: 72 }),
+      boundsVoxels: Object.freeze({ x0: 26, x1: 148, y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: 26, z1: 92 }),
       walkable: true,
     }),
   ]),
@@ -83,7 +87,7 @@ export const interiorMeta = Object.freeze({
       id: 'south_granite_entry_steps',
       fromFloor: 0,
       toFloor: 1,
-      boundsVoxels: Object.freeze({ x0: 50, x1: 86, y0: 0, y1: FLOOR_Y, z0: 76, z1: 88 }),
+      boundsVoxels: Object.freeze({ x0: 64, x1: 110, y0: 0, y1: FLOOR_Y, z0: 97, z1: 113 }),
       direction: 'north',
     }),
   ]),
@@ -92,19 +96,19 @@ export const interiorMeta = Object.freeze({
       id: 'south_survey_lodge_portal',
       face: 'front',
       floor: 1,
-      clearWidthMeters: r3(24 * VS),
-      clearHeightMeters: r3(30 * VS),
-      boundsVoxels: Object.freeze({ x0: 56, x1: 79, y0: FLOOR_Y + 1, y1: 37, z0: 72, z1: 78 }),
+      clearWidthMeters: r3(31 * VS),
+      clearHeightMeters: r3(39 * VS),
+      boundsVoxels: Object.freeze({ x0: 72, x1: 102, y0: FLOOR_Y + 1, y1: 47, z0: 92, z1: 100 }),
     }),
   ]),
   waterCavities: Object.freeze([
     Object.freeze({
       id: 'forecourt_aquifer_sounding_pool',
       kind: 'aquifer_spring_pool',
-      bedYMeters: r4(7 * VS),
-      rimYMeters: r4(13 * VS),
-      surfaceYMeters: r4(11.8 * VS),
-      boundsVoxels: Object.freeze({ x0: 17, y0: 7, z0: 85, x1: 39, y1: 13, z1: 91 }),
+      bedYMeters: r4(9 * VS),
+      rimYMeters: r4(17 * VS),
+      surfaceYMeters: r4(15.1 * VS),
+      boundsVoxels: Object.freeze({ x0: 22, y0: 9, z0: 109, x1: 50, y1: 17, z1: 117 }),
     }),
   ]),
 });
@@ -122,17 +126,17 @@ const INTERACTION_SOCKETS = Object.freeze([
     id: 'sock_survey_specimen_chest',
     role: 'storage',
     label: '开启冰晶标本与勘探装备柜',
-    approachLocal: Object.freeze({ position: staticPos(36, FLOOR_Y, 34) }),
-    contactLocal: Object.freeze({ position: staticPos(36, FLOOR_Y + 12, 24) }),
-    exitLocal: Object.freeze({ position: staticPos(36, FLOOR_Y, 40) }),
+    approachLocal: Object.freeze({ position: staticPos(36, 6, 34) }),
+    contactLocal: Object.freeze({ position: staticPos(36, 18, 24) }),
+    exitLocal: Object.freeze({ position: staticPos(36, 6, 40) }),
   }),
   Object.freeze({
     id: 'sock_hydro_survey_journal',
     role: 'text',
     label: '翻阅第五层冰晶暗湖水文测绘日志',
-    approachLocal: Object.freeze({ position: staticPos(68, FLOOR_Y, 52) }),
-    contactLocal: Object.freeze({ position: staticPos(68, FLOOR_Y + 11, 44) }),
-    exitLocal: Object.freeze({ position: staticPos(68, FLOOR_Y, 58) }),
+    approachLocal: Object.freeze({ position: staticPos(68, 6, 52) }),
+    contactLocal: Object.freeze({ position: staticPos(68, 17, 44) }),
+    exitLocal: Object.freeze({ position: staticPos(68, 6, 58) }),
   }),
   Object.freeze({
     id: 'sock_aquifer_spring_pool',
@@ -146,9 +150,9 @@ const INTERACTION_SOCKETS = Object.freeze([
     id: 'sock_miner_lantern_switch',
     role: 'light',
     label: '拨亮洞窟探险提灯与紫铜暖炉',
-    approachLocal: Object.freeze({ position: staticPos(104, FLOOR_Y, 42) }),
-    contactLocal: Object.freeze({ position: staticPos(104, FLOOR_Y + 12, 34) }),
-    exitLocal: Object.freeze({ position: staticPos(104, FLOOR_Y, 48) }),
+    approachLocal: Object.freeze({ position: staticPos(104, 6, 42) }),
+    contactLocal: Object.freeze({ position: staticPos(104, 18, 34) }),
+    exitLocal: Object.freeze({ position: staticPos(104, 6, 48) }),
   }),
   Object.freeze({
     id: 'sock_prism_beacon_clue',
@@ -223,7 +227,7 @@ export const atomicSpec = Object.freeze({
       id: 'port_survey_specimen_chest',
       kind: 'storage',
       socket: 'sock_survey_specimen_chest',
-      at: staticVec3(36, FLOOR_Y + 12, 24),
+      at: staticVec3(36, 18, 24),
       slots: 24,
       accepts: Object.freeze(['ice_crystals', 'survey_charts', 'mining_lanterns', 'rations']),
     }),
@@ -231,7 +235,7 @@ export const atomicSpec = Object.freeze({
       id: 'port_hydro_survey_journal',
       kind: 'text',
       socket: 'sock_hydro_survey_journal',
-      at: staticVec3(68, FLOOR_Y + 11, 44),
+      at: staticVec3(68, 17, 44),
     }),
     Object.freeze({
       id: 'port_aquifer_spring_pool',
@@ -243,7 +247,7 @@ export const atomicSpec = Object.freeze({
       id: 'port_miner_lantern_switch',
       kind: 'light',
       socket: 'sock_miner_lantern_switch',
-      at: staticVec3(104, FLOOR_Y + 12, 34),
+      at: staticVec3(104, 18, 34),
     }),
     Object.freeze({
       id: 'port_prism_beacon_clue',
@@ -270,8 +274,9 @@ export const spec = Object.freeze({
   familyId: 'labyrinth_aquifer_shelter',
   variantId: 'p4s2_aquifer_crystal_survey_shelter',
   voxelSize: VS,
+  voxelSizeMeters: VS,
   dimensions: Object.freeze([W, H, D]),
-  doorClearWidthM: r3(24 * VS),
+  doorClearWidthM: r3(31 * VS),
   facadePlan,
   interiorMeta,
   furnishingMeta,
@@ -308,6 +313,24 @@ function measureOccupied(g) {
     cz: (minZ + maxZ + 1) * 0.5,
     minY,
   };
+}
+
+function clearArchVoid(g, face, plane, center, spring, radius, dMin, dMax) {
+  const side = face === 'left' || face === 'right';
+  const sign = face === 'left' || face === 'rear' ? -1 : 1;
+  for (let u = -radius + 1; u <= radius - 1; u += 1) {
+    const maxV = Math.floor(Math.sqrt(Math.max(0, (radius - 0.5) ** 2 - u * u)));
+    for (let v = 0; v <= maxV; v += 1) {
+      for (let d = dMin; d <= dMax; d += 1) {
+        const x = side ? plane + sign * d : center + u;
+        const y = spring + v;
+        const z = side ? center + u : plane + sign * d;
+        if (x >= 0 && x < g.dimX && y >= 0 && y < g.dimY && z >= 0 && z < g.dimZ) {
+          g.clear(x, y, z);
+        }
+      }
+    }
+  }
 }
 
 function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
@@ -349,202 +372,298 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
 }
 
 export function build(id = entryId, ctx = {}) {
+  const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
+  const rawCtx = typeof id === 'object' && id !== null ? id : (ctx || {});
   const g = grid(W, H, D, VS);
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const lodLevel = rawCtx.lodLevel ?? rawCtx.lod ?? 0;
 
-  // VoxelV3SurfaceCraft procedural Subterranean Crystal-Aquifer Dwarven palette (16 distinct surfaces)
+  // VoxelV3SurfaceCraft procedural Subterranean Crystal-Aquifer Dwarven palette
   const cavernSlate = paint('ashlar', 0x3f4a56);
+  const cavernDeep = paint('ashlar', 0x2f3842);
   const graniteBase = paint('ashlar', 0x4f5d6b);
   const graniteWall = paint('ashlar', 0x738494);
+  const graniteLight = paint('ashlar', 0x8697a8);
   const graniteTrim = paint('ashlar', 0x97a8b8);
-  const dampMoss = paint('plaster', 0x46706e);
+  const graniteShadow = paint('ashlar', 0x566472);
+  const dampMoss = paint('thatch', 0x46706e);
+  const lichenTeal = paint('thatch', 0x3b6362);
+  const mortarDark = paint('plaster', 0x3b444f);
   const parchmentCream = paint('plaster', 0xdcd4c0);
   const oakTimber = paint('timber', 0x6b4b32);
   const oakBeam = paint('timber', 0x8a6444);
+  const oakEnd = paint('endgrain', 0x9a7350);
   const roofSlate = paint('tile', 0x354658);
   const roofRib = paint('tile', 0x4d6278);
+  const roofDark = paint('tile', 0x293746);
   const copperAnvil = paint('metal', 0xb87644);
+  const copperBright = paint('metal', 0xd18e58);
   const rivetedIron = paint('metal', 0x323b44);
+  const ironRivet = paint('metal', 0x52606e);
   const brassGauge = paint('metal', 0xc99c46);
   const iceCrystal = paint('glaze', 0x68c4e0);
   const bannerTeal = paint('silk', 0x4b92a8);
   const bunkNavy = paint('silk', 0x475a70);
 
-  // 1. Grounded Damp-Proof Granite Plinth & Stepped Forecourt (`y = 0..6`, solid to y = 0)
-  g.box(4, 0, 4, W - 5, 1, D - 5, cavernSlate);
-  g.box(10, 2, 12, W - 11, 3, 80, dampMoss);
-  g.box(12, 4, 14, W - 13, FLOOR_Y, 78, graniteBase);
-  g.box(12, FLOOR_Y, 14, W - 13, FLOOR_Y, 15, graniteTrim);
-  g.box(12, FLOOR_Y, 77, W - 13, FLOOR_Y, 78, graniteTrim);
-  g.box(12, FLOOR_Y, 14, 13, FLOOR_Y, 78, graniteTrim);
-  g.box(W - 14, FLOOR_Y, 14, W - 13, FLOOR_Y, 78, graniteTrim);
+  // Composite subterranean stratified bedrock plinth painter
+  const bedrockStrata = (x, y, z) => {
+    const h = hash3(Math.floor(x / 6), y, Math.floor(z / 6));
+    if (h < 60) return cavernDeep(x, y, z);
+    return h < 200 ? cavernSlate(x, y, z) : graniteBase(x, y, z);
+  };
 
-  // Stepped Granite Front Approach Stairs (`x = 50..86, z = 78..88`)
-  for (let s = 0; s < 3; s += 1) {
+  // Composite subterranean ashlar lodge wall painter with damp base + under-eave shadow
+  const strataWall = (x, y, z) => {
+    const course = Math.floor(y / 5);
+    const h = hash3(Math.floor(x / 8), course, Math.floor(z / 8));
+    if (y >= PLATE_Y - 6 && y <= PLATE_Y - 2) {
+      return h < 110 ? graniteShadow(x, y, z) : graniteBase(x, y, z);
+    }
+    if (y <= 20) {
+      const mh = hash3(Math.floor(x / 4), Math.floor(y / 4), Math.floor(z / 4));
+      if (y <= 14 && mh < 55) return mh < 25 ? lichenTeal(x, y, z) : dampMoss(x, y, z);
+      return h < 130 ? graniteBase(x, y, z) : graniteShadow(x, y, z);
+    }
+    if (h < 70) return graniteBase(x, y, z);
+    return h < 195 ? graniteWall(x, y, z) : graniteLight(x, y, z);
+  };
+
+  // Composite corrugated dwarven slate-and-copper roof painter
+  const dwarvenRoof = (t) => (x, y, z) => {
+    const isBatten = (x % 6 === 0);
+    const h = hash3(Math.floor(x / 7), t, Math.floor(z / 7));
+    if (isBatten) return roofRib(x, y, z);
+    if (h < 50) return roofDark(x, y, z);
+    return t % 2 === 0 ? roofSlate(x, y, z) : roofRib(x, y, z);
+  };
+
+  // ---------------------------------------------------------------------------
+  // 1. Grounded Damp-Proof Granite Plinth & Stepped Forecourt (`y = 0..8`, solid to y = 0)
+  //    Exact footprint: X = 5..168 (164 * 0.0625 = 10.25m), Z = 5..127 (123 * 0.0625 = 7.6875m)
+  // ---------------------------------------------------------------------------
+  g.box(5, 0, 5, 168, 2, 127, bedrockStrata);
+  g.box(13, 3, 15, 160, 4, 102, dampMoss);
+  g.box(15, 5, 18, 158, FLOOR_Y, 100, graniteBase);
+  // Molded chamfered terrace coping trim
+  g.box(15, FLOOR_Y, 18, 158, FLOOR_Y, 19, graniteTrim);
+  g.box(15, FLOOR_Y, 99, 158, FLOOR_Y, 100, graniteTrim);
+  g.box(15, FLOOR_Y, 18, 16, FLOOR_Y, 100, graniteTrim);
+  g.box(157, FLOOR_Y, 18, 158, FLOOR_Y, 100, graniteTrim);
+
+  // Stepped Granite Front Approach Stairs (`x = 64..110, z = 100..113`)
+  for (let s = 0; s < 4; s += 1) {
     const sy = FLOOR_Y - s * 2;
-    g.box(50 - s * 2, 2, 79 + s * 3, 86 + s * 2, sy, 81 + s * 3, s === 0 ? graniteTrim : graniteWall);
+    const z0 = 101 + s * 3;
+    const z1 = 103 + s * 3;
+    g.box(64 - s * 2, 3, z0, 110 + s * 2, sy, z1, s === 0 ? graniteTrim : graniteWall);
+    g.box(64 - s * 2, sy, z1, 110 + s * 2, sy, z1, graniteTrim);
   }
 
-  // 2. Forecourt Dry-Carved Granite Aquifer Spring-Sounding Pool (`x = 14..42, z = 82..94, y = 2..13`)
-  g.box(14, 2, 82, 42, 13, 94, graniteBase);
-  g.box(13, 12, 81, 43, 13, 95, graniteTrim);
+  // ---------------------------------------------------------------------------
+  // 2. Forecourt Dry-Carved Granite Aquifer Spring-Sounding Pool (`x = 18..54, z = 105..120, y = 3..17`)
+  // ---------------------------------------------------------------------------
+  g.box(18, 3, 105, 54, 16, 120, (x, y, z) =>
+    y <= 10 && hash3(Math.floor(x / 4), y, Math.floor(z / 4)) < 65 ? dampMoss(x, y, z) : graniteBase(x, y, z),
+  );
+  g.box(17, 15, 104, 55, 17, 121, graniteTrim);
   // Genuine hollow dry-stone cavity (zero static water voxels; waterLayout v2 fills this)
-  g.clearBox(17, 7, 85, 39, 13, 91);
-  // Copper hydro-sampling siphon pier & overhanging iron sounding gantry frame (`x = 26..30, y = 2..28`)
-  g.box(25, 2, 79, 31, 18, 82, graniteBase);
-  g.box(27, 14, 82, 29, 16, 86, copperAnvil);
-  g.box(27, 18, 80, 29, 28, 82, rivetedIron);
-  g.box(27, 26, 82, 29, 28, 89, rivetedIron);
+  g.clearBox(22, 9, 109, 50, 17, 117);
+  // Copper hydro-sampling siphon pier & overhanging iron sounding gantry frame
+  g.box(32, 3, 101, 40, 23, 105, graniteBase);
+  g.box(34, 18, 105, 37, 21, 110, copperAnvil);
+  g.box(34, 23, 102, 37, 36, 105, rivetedIron);
+  g.box(34, 33, 105, 37, 36, 114, rivetedIron);
+  g.box(35, 34, 103, 36, 35, 113, ironRivet);
 
-  // 3. Double-Walled Cut-Granite Expedition Lodge (`x = 16..120, z = 16..76, y = 7..48`)
-  // North Rear Wall (`z = 16..19`)
-  g.box(16, FLOOR_Y + 1, 16, 120, 18, 19, graniteBase);
-  g.box(16, 19, 16, 120, PLATE_Y - 2, 19, graniteWall);
-  // West Wall (`x = 16..19`)
-  g.box(16, FLOOR_Y + 1, 16, 19, 18, 76, graniteBase);
-  g.box(16, 19, 16, 19, PLATE_Y - 2, 76, graniteWall);
-  // East Wall (`x = 117..120`)
-  g.box(117, FLOOR_Y + 1, 16, 120, 18, 76, graniteBase);
-  g.box(117, 19, 16, 120, PLATE_Y - 2, 76, graniteWall);
-  // South Front Wall (`z = 73..76`)
-  g.box(16, FLOOR_Y + 1, 73, 120, 18, 76, graniteBase);
-  g.box(16, 19, 73, 120, PLATE_Y - 2, 76, graniteWall);
+  // ---------------------------------------------------------------------------
+  // 3. Double-Walled Cut-Granite Expedition Lodge (`x = 20..154, z = 20..97, y = 9..61`)
+  // ---------------------------------------------------------------------------
+  g.box(20, FLOOR_Y + 1, 20, 154, PLATE_Y - 2, 24, strataWall);
+  g.box(20, FLOOR_Y + 1, 20, 24, PLATE_Y - 2, 97, strataWall);
+  g.box(150, FLOOR_Y + 1, 20, 154, PLATE_Y - 2, 97, strataWall);
+  g.box(20, FLOOR_Y + 1, 93, 154, PLATE_Y - 2, 97, strataWall);
 
-  // Riveted Iron Tie Columns, Battered Corner Buttresses & Glowing Ice-Crystal Beacons (`emissive_rune`)
-  for (const px of [16, 52, 81, 117]) {
-    g.box(px, FLOOR_Y + 1, 73, px + 3, PLATE_Y, 76, rivetedIron);
-    g.box(px, FLOOR_Y + 1, 16, px + 3, PLATE_Y, 19, rivetedIron);
+  // ArchitecturalRelief steppedPier buttresses on all 4 facades
+  const frontStamp = wallFrame(g, 'front', 97);
+  const rearStamp = wallFrame(g, 'rear', 20);
+  const leftStamp = wallFrame(g, 'left', 20);
+  const rightStamp = wallFrame(g, 'right', 154);
+
+  steppedPier(frontStamp, { center: 68, base: FLOOR_Y, spring: 46, half: 3, stone: strataWall, trim: graniteTrim });
+  steppedPier(frontStamp, { center: 106, base: FLOOR_Y, spring: 46, half: 3, stone: strataWall, trim: graniteTrim });
+  steppedPier(rearStamp, { center: 68, base: FLOOR_Y, spring: 54, half: 3, stone: strataWall, trim: graniteTrim });
+  steppedPier(rearStamp, { center: 106, base: FLOOR_Y, spring: 54, half: 3, stone: strataWall, trim: graniteTrim });
+  steppedPier(leftStamp, { center: 36, base: FLOOR_Y, spring: 54, half: 3, stone: strataWall, trim: graniteTrim });
+  steppedPier(leftStamp, { center: 80, base: FLOOR_Y, spring: 54, half: 3, stone: strataWall, trim: graniteTrim });
+  steppedPier(rightStamp, { center: 36, base: FLOOR_Y, spring: 54, half: 3, stone: strataWall, trim: graniteTrim });
+  steppedPier(rightStamp, { center: 80, base: FLOOR_Y, spring: 54, half: 3, stone: strataWall, trim: graniteTrim });
+
+  // Riveted Iron Tie Columns with exposed bolt rivets & Upper Ring Girder
+  for (const px of [20, 66, 104, 150]) {
+    g.box(px, FLOOR_Y + 1, 93, px + 4, PLATE_Y, 97, rivetedIron);
+    g.box(px, FLOOR_Y + 1, 20, px + 4, PLATE_Y, 24, rivetedIron);
+    for (let ry = 14; ry <= PLATE_Y - 4; ry += 8) {
+      g.box(px + 1, ry, 97, px + 3, ry + 1, 98, ironRivet);
+      g.box(px + 1, ry, 19, px + 3, ry + 1, 20, ironRivet);
+    }
   }
-  g.box(16, PLATE_Y - 2, 16, 120, PLATE_Y, 19, rivetedIron);
-  g.box(16, PLATE_Y - 2, 73, 120, PLATE_Y, 76, rivetedIron);
-  g.box(16, PLATE_Y - 2, 16, 19, PLATE_Y, 76, rivetedIron);
-  g.box(117, PLATE_Y - 2, 16, 120, PLATE_Y, 76, rivetedIron);
+  g.box(20, PLATE_Y - 3, 20, 154, PLATE_Y, 24, rivetedIron);
+  g.box(20, PLATE_Y - 3, 93, 154, PLATE_Y, 97, rivetedIron);
+  g.box(20, PLATE_Y - 3, 20, 24, PLATE_Y, 97, rivetedIron);
+  g.box(150, PLATE_Y - 3, 20, 154, PLATE_Y, 97, rivetedIron);
 
-  // Flanking Stepped Buttress Piers with Embedded Ice-Crystal Prism Survey Beacons (`emissive_rune` 3x5x3)
-  for (const bx of [11, 121]) {
-    g.box(bx, 2, 71, bx + 4, 24, 77, graniteBase);
-    g.box(bx, 24, 71, bx + 4, 25, 77, copperAnvil);
-    g.box(bx + 1, 26, 73, bx + 3, 30, 75, 0x52e0ff, 'emissive_rune');
-    g.box(bx + 1, 31, 73, bx + 3, 32, 75, iceCrystal);
+  // Flanking Stepped Buttress Piers with Embedded Ice-Crystal Prism Survey Beacons (`emissive_rune`)
+  for (const bx of [14, 155]) {
+    g.box(bx, 3, 91, bx + 5, 31, 99, graniteBase);
+    g.box(bx, 30, 90, bx + 5, 32, 100, copperAnvil);
+    g.box(bx + 1, 33, 93, bx + 4, 39, 97, 0x52e0ff, 'emissive_rune');
+    g.box(bx + 1, 40, 93, bx + 4, 42, 97, iceCrystal);
   }
 
-  // Carve Dwarven Arched Front Portal (`x = 56..79, y = 7..36`) + projecting stone archRing
-  g.clearBox(56, FLOOR_Y + 1, 72, 79, 36, 77);
-  const frontStamp = wallFrame(g, 'front', 76);
+  // Carve Dwarven Arched Front Portal (`x = 72..102, y = 9..47`) + projecting ArchitecturalRelief archRing
+  g.clearBox(72, FLOOR_Y + 1, 92, 102, 34, 100);
   archRing(frontStamp, {
-    center: 68,
-    spring: 25,
-    radius: 12,
-    thickness: 2,
-    depth: 2,
+    center: 87,
+    spring: 33,
+    radius: 15,
+    thickness: 3,
+    depth: 3,
     stone: graniteTrim,
-    joint: rivetedIron,
-    key: copperAnvil,
+    joint: mortarDark,
+    key: copperBright,
   });
+  clearArchVoid(g, 'front', 97, 87, 33, 15, -6, 2);
 
-  // 4. Six Thick Iron-Framed Warm-Frosted Expedition Windows (`glassPanes`)
+  // ---------------------------------------------------------------------------
+  // 4. Six Thick Iron-Framed Warm-Frosted Expedition Windows (`glassPanes`) + Arch Reliefs
+  // ---------------------------------------------------------------------------
   const glassRecords = [];
-  // South front windows (`x = 26..40`, `x = 94..108`)
-  for (const [wx0, wx1] of [[26, 40], [94, 108]]) {
-    g.clearBox(wx0, 21, 72, wx1, 35, 77);
-    g.box(wx0 - 1, 19, 73, wx1 + 1, 20, 77, graniteTrim);
-    g.box(wx0 - 1, 36, 73, wx1 + 1, 37, 77, rivetedIron);
-    g.box(Math.floor((wx0 + wx1) / 2), 21, 74, Math.floor((wx0 + wx1) / 2), 35, 75, copperAnvil);
-    glassRecords.push({ axis: 'z', x: (wx0 + wx1 + 1) * 0.5, y: 28.5, z: 75, w: (wx1 - wx0 + 1) * VS, h: 15 * VS });
+  // South front windows (`x = 33..51`, `x = 120..138`)
+  for (const [wx0, wx1] of [[33, 51], [120, 138]]) {
+    const midX = Math.floor((wx0 + wx1) / 2);
+    g.clearBox(wx0, 27, 92, wx1, 45, 99);
+    g.box(wx0 - 2, 24, 93, wx1 + 2, 26, 99, graniteTrim);
+    g.box(wx0 - 2, 46, 93, wx1 + 2, 47, 99, rivetedIron);
+    g.box(midX, 27, 95, midX + 1, 45, 96, copperAnvil);
+    g.box(wx0, 36, 95, wx1, 36, 96, copperAnvil);
+    archRing(frontStamp, {
+      center: midX,
+      spring: 43,
+      radius: 8,
+      thickness: 2,
+      depth: 2,
+      stone: graniteTrim,
+      joint: rivetedIron,
+      key: copperAnvil,
+    });
+    glassRecords.push({ axis: 'z', x: (wx0 + wx1 + 1) * 0.5, y: 36.5, z: 96, w: (wx1 - wx0 + 1) * VS, h: 19 * VS });
   }
-  // West & East side windows (`z = 36..52`)
-  for (const [sx, gx] of [[16, 17.5], [117, 118.5]]) {
-    g.clearBox(sx - 1, 21, 36, sx + 4, 35, 52);
-    g.box(sx, 19, 35, sx + 3, 20, 53, graniteTrim);
-    g.box(sx, 36, 35, sx + 3, 37, 53, rivetedIron);
-    g.box(sx + 1, 21, 44, sx + 2, 35, 44, copperAnvil);
-    glassRecords.push({ axis: 'x', x: gx, y: 28.5, z: 44.5, w: 17 * VS, h: 15 * VS });
+  // West & East side windows (`z = 46..67`)
+  for (const [sx, gx] of [[20, 22.5], [150, 152.0]]) {
+    g.clearBox(sx - 1, 27, 46, sx + 5, 45, 67);
+    g.box(sx - 1, 24, 44, sx + 4, 26, 69, graniteTrim);
+    g.box(sx - 1, 46, 44, sx + 4, 47, 69, rivetedIron);
+    g.box(sx + 1, 27, 56, sx + 3, 45, 57, copperAnvil);
+    g.box(sx + 1, 36, 46, sx + 3, 36, 67, copperAnvil);
+    glassRecords.push({ axis: 'x', x: gx, y: 36.5, z: 57, w: 22 * VS, h: 19 * VS });
   }
-  // North rear windows (`x = 30..44`, `x = 76..90`)
-  for (const [wx0, wx1] of [[30, 44], [76, 90]]) {
-    g.clearBox(wx0, 21, 15, wx1, 35, 20);
-    g.box(wx0 - 1, 19, 15, wx1 + 1, 20, 19, graniteTrim);
-    g.box(wx0 - 1, 36, 15, wx1 + 1, 37, 19, rivetedIron);
-    g.box(Math.floor((wx0 + wx1) / 2), 21, 17, Math.floor((wx0 + wx1) / 2), 35, 18, copperAnvil);
-    glassRecords.push({ axis: 'z', x: (wx0 + wx1 + 1) * 0.5, y: 28.5, z: 17.5, w: (wx1 - wx0 + 1) * VS, h: 15 * VS });
+  // North rear windows (`x = 38..56`, `x = 97..115`)
+  for (const [wx0, wx1] of [[38, 56], [97, 115]]) {
+    const midX = Math.floor((wx0 + wx1) / 2);
+    g.clearBox(wx0, 27, 19, wx1, 45, 25);
+    g.box(wx0 - 2, 24, 19, wx1 + 2, 26, 24, graniteTrim);
+    g.box(wx0 - 2, 46, 19, wx1 + 2, 47, 24, rivetedIron);
+    g.box(midX, 27, 21, midX + 1, 45, 23, copperAnvil);
+    g.box(wx0, 36, 21, wx1, 36, 23, copperAnvil);
+    glassRecords.push({ axis: 'z', x: (wx0 + wx1 + 1) * 0.5, y: 36.5, z: 22.5, w: (wx1 - wx0 + 1) * VS, h: 19 * VS });
   }
 
-  // 5. Interior Furnishings: Twin-Flue Copper Warmth Stove, Hydro-Drafting Table, Specimen Locker & Bunk
-  // NE Twin-Flue Copper Warmth Stove & Stewing Pot (`x = 96..112, z = 22..36`)
-  g.box(96, FLOOR_Y + 1, 22, 112, FLOOR_Y + 14, 36, copperAnvil);
-  g.box(95, FLOOR_Y + 1, 21, 113, FLOOR_Y + 3, 37, rivetedIron);
-  g.clearBox(100, FLOOR_Y + 3, 31, 108, FLOOR_Y + 10, 36);
-  // Glowing stove firebox embers (`emissive_glow` 3x3x3 resting on iron hearth plate)
-  g.box(103, FLOOR_Y + 3, 31, 105, FLOOR_Y + 5, 33, 0xe87435, 'emissive_glow');
+  // ---------------------------------------------------------------------------
+  // 5. Interior Furnishings: Twin-Flue Copper Warmth Stove, Drafting Table, Locker & Bunk
+  // ---------------------------------------------------------------------------
+  // NE Twin-Flue Copper Warmth Stove & Stewing Pot (`x = 123..143, z = 28..46`)
+  g.box(123, FLOOR_Y + 1, 28, 143, FLOOR_Y + 18, 46, copperAnvil);
+  g.box(122, FLOOR_Y + 1, 27, 144, FLOOR_Y + 4, 47, rivetedIron);
+  g.box(122, FLOOR_Y + 17, 27, 144, FLOOR_Y + 18, 47, copperBright);
+  g.clearBox(128, FLOOR_Y + 4, 40, 138, FLOOR_Y + 13, 46);
+  // Glowing stove firebox embers (`emissive_glow`)
+  g.box(131, FLOOR_Y + 4, 40, 135, FLOOR_Y + 7, 43, 0xe87435, 'emissive_glow');
   // Stewing copper cauldron atop warmth stove
-  g.box(101, FLOOR_Y + 15, 27, 107, FLOOR_Y + 19, 33, brassGauge);
-  // Twin riveted copper-iron stove flues rising cleanly through the roof (`y = 21..82`)
-  g.box(98, FLOOR_Y + 15, 24, 101, 82, 27, rivetedIron);
-  g.box(107, FLOOR_Y + 15, 24, 110, 82, 27, rivetedIron);
-  g.box(97, 81, 23, 102, 83, 28, copperAnvil);
-  g.box(106, 81, 23, 111, 83, 28, copperAnvil);
+  g.box(129, FLOOR_Y + 19, 34, 137, FLOOR_Y + 24, 42, brassGauge);
+  // Twin riveted copper-iron stove flues rising cleanly through the roof (`y = 27..105`)
+  g.box(125, FLOOR_Y + 19, 31, 129, 105, 35, rivetedIron);
+  g.box(137, FLOOR_Y + 19, 31, 141, 105, 35, rivetedIron);
+  g.box(124, 103, 30, 130, 106, 36, copperAnvil);
+  g.box(136, 103, 30, 142, 106, 36, copperAnvil);
 
-  // Central Hydro-Mapping Drafting Table with Survey Journal & Glowing Crystal Specimen (`emissive_rune`)
-  g.box(58, FLOOR_Y + 1, 38, 78, FLOOR_Y + 9, 48, oakTimber);
-  g.box(57, FLOOR_Y + 10, 37, 79, FLOOR_Y + 11, 49, oakBeam);
-  g.box(61, FLOOR_Y + 12, 41, 67, FLOOR_Y + 12, 46, parchmentCream);
-  g.box(71, FLOOR_Y + 12, 40, 75, FLOOR_Y + 13, 44, brassGauge);
-  g.box(72, FLOOR_Y + 14, 41, 74, FLOOR_Y + 16, 43, 0x52e0ff, 'emissive_rune');
+  // Central Hydro-Mapping Drafting Table with Molded Edge, Journal & Glowing Crystal Specimen
+  g.box(74, FLOOR_Y + 1, 49, 100, FLOOR_Y + 11, 61, oakTimber);
+  g.box(73, FLOOR_Y + 12, 48, 101, FLOOR_Y + 14, 62, oakBeam);
+  g.box(78, FLOOR_Y + 15, 52, 86, FLOOR_Y + 15, 59, parchmentCream);
+  g.box(91, FLOOR_Y + 15, 51, 96, FLOOR_Y + 17, 56, brassGauge);
+  g.box(92, FLOOR_Y + 18, 52, 95, FLOOR_Y + 21, 55, 0x52e0ff, 'emissive_rune');
 
-  // NW Specimen & Expedition Gear Locker (`x = 24..48, z = 20..26`) + SW Expedition Bunk (`x = 22..44, z = 54..66`)
-  g.box(24, FLOOR_Y + 1, 20, 48, FLOOR_Y + 24, 26, oakTimber);
-  for (let sx = 26; sx <= 42; sx += 8) {
-    g.clearBox(sx, FLOOR_Y + 6, 22, sx + 5, FLOOR_Y + 15, 26);
-    g.box(sx + 1, FLOOR_Y + 6, 23, sx + 4, FLOOR_Y + 10, 25, iceCrystal);
+  // NW Specimen & Expedition Gear Locker + SW Expedition Bunk
+  g.box(31, FLOOR_Y + 1, 26, 61, FLOOR_Y + 30, 33, oakTimber);
+  for (let sx = 33; sx <= 53; sx += 10) {
+    g.clearBox(sx, FLOOR_Y + 8, 28, sx + 7, FLOOR_Y + 19, 33);
+    g.box(sx + 1, FLOOR_Y + 8, 29, sx + 5, FLOOR_Y + 13, 32, iceCrystal);
   }
-  g.box(22, FLOOR_Y + 1, 54, 44, FLOOR_Y + 7, 66, oakTimber);
-  g.box(23, FLOOR_Y + 8, 55, 43, FLOOR_Y + 10, 65, bunkNavy);
-  g.box(24, FLOOR_Y + 10, 56, 29, FLOOR_Y + 12, 64, parchmentCream);
+  g.box(28, FLOOR_Y + 1, 69, 56, FLOOR_Y + 9, 84, oakTimber);
+  g.box(29, FLOOR_Y + 10, 70, 55, FLOOR_Y + 13, 83, bunkNavy);
+  g.box(31, FLOOR_Y + 13, 72, 37, FLOOR_Y + 15, 82, parchmentCream);
 
-  // 6. Dwarven Stepped Slate-and-Copper Roof & Central Crystal Prism Beacon Tower (`y = 48..86`)
-  g.box(16, PLATE_Y, 16, 120, PLATE_Y + 1, 76, rivetedIron);
-  for (let bx = 18; bx <= 118; bx += 12) {
-    g.box(bx, PLATE_Y - 2, 10, bx + 2, PLATE_Y + 1, 82, oakBeam);
+  // ---------------------------------------------------------------------------
+  // 6. Dwarven Stepped Slate-and-Copper Roof & Central Crystal Prism Beacon Tower (`y = 61..110`)
+  // ---------------------------------------------------------------------------
+  g.box(20, PLATE_Y, 20, 154, PLATE_Y + 1, 97, rivetedIron);
+  // Overhanging oak rafter beams with endgrain tips
+  for (let bx = 23; bx <= 151; bx += 14) {
+    g.box(bx, PLATE_Y - 2, 14, bx + 2, PLATE_Y + 1, 104, oakBeam);
+    g.box(bx, PLATE_Y - 2, 13, bx + 2, PLATE_Y + 1, 13, oakEnd);
+    g.box(bx, PLATE_Y - 2, 105, bx + 2, PLATE_Y + 1, 105, oakEnd);
   }
-  for (let t = 0; t < 14; t += 1) {
+  for (let t = 0; t < 18; t += 1) {
     const ry = PLATE_Y + 2 + t * 2;
-    const insetZ = Math.min(28, t * 2);
-    const insetX = Math.min(16, Math.floor(t * 1.2));
-    const x0 = 10 + insetX;
-    const x1 = 126 - insetX;
-    const z0 = 10 + insetZ;
-    const z1 = 82 - insetZ;
+    const insetZ = Math.min(36, t * 2);
+    const insetX = Math.min(20, Math.floor(t * 1.2));
+    const x0 = 13 + insetX;
+    const x1 = 161 - insetX;
+    const z0 = 13 + insetZ;
+    const z1 = 105 - insetZ;
     if (x0 <= x1 && z0 <= z1) {
-      g.box(x0, ry, z0, x1, ry + 1, z1, t % 2 === 0 ? roofSlate : roofRib);
+      g.box(x0, ry, z0, x1, ry + 1, z1, dwarvenRoof(t));
     }
   }
   // Copper-clad dwarven ridge spine
-  g.box(26, 76, 44, 110, 78, 48, copperAnvil);
-  // Central Crystal Prism Survey Beacon Tower (`x = 62..74, y = 76..86, z = 42..50`)
-  g.box(63, 76, 42, 73, 79, 50, rivetedIron);
-  g.box(65, 79, 44, 71, 80, 48, copperAnvil);
-  g.box(66, 81, 44, 69, 84, 47, 0x52e0ff, 'emissive_rune');
-  g.box(66, 85, 44, 69, 86, 47, copperAnvil);
+  g.box(33, 97, 56, 141, 100, 62, copperAnvil);
+  // Central Crystal Prism Survey Beacon Tower (`x = 80..94, y = 97..110, z = 54..64`, top = 111 * 0.0625 = 6.9375m)
+  g.box(80, 97, 54, 94, 101, 64, rivetedIron);
+  g.box(83, 101, 56, 91, 103, 62, copperAnvil);
+  g.box(84, 104, 57, 90, 108, 61, 0x52e0ff, 'emissive_rune');
+  g.box(84, 109, 57, 90, 110, 61, copperBright);
 
-  // 7. Four Physically Anchored Cavern Miner Lanterns (`emissive_glow` 3x4x3, zero detached cells)
+  // ---------------------------------------------------------------------------
+  // 7. Four Physically Anchored Cavern Miner Lanterns (`emissive_glow`, zero detached cells)
+  // ---------------------------------------------------------------------------
   const lanternCoords = [
-    [16, 80],
-    [120, 80],
-    [16, 12],
-    [120, 12],
+    [20, 102],
+    [153, 102],
+    [20, 15],
+    [153, 15],
   ];
   for (const [lx, lz] of lanternCoords) {
-    // Riveted-iron stem anchored directly into y = 50 roof eave tier
-    g.box(lx, 46, lz, lx + 1, 50, lz + 1, rivetedIron);
-    g.box(lx - 1, 44, lz - 1, lx + 2, 45, lz + 2, copperAnvil);
-    g.box(lx - 1, 40, lz - 1, lx + 1, 43, lz + 1, 0xf5ba62, 'emissive_glow');
-    g.box(lx - 1, 38, lz - 1, lx + 2, 39, lz + 2, rivetedIron);
+    g.box(lx, 58, lz, lx + 1, 64, lz + 1, rivetedIron);
+    g.box(lx - 1, 56, lz - 1, lx + 2, 57, lz + 2, copperAnvil);
+    g.box(lx - 1, 51, lz - 1, lx + 2, 55, lz + 2, 0xf5ba62, 'emissive_glow');
+    g.box(lx - 1, 49, lz - 1, lx + 2, 50, lz + 2, rivetedIron);
   }
 
+  // ---------------------------------------------------------------------------
   // 8. Fixed Support Brackets for SE Expedition Sign & Survey Banners (`clothParts`)
-  g.box(120, 39, 76, 128, 41, 78, rivetedIron);
-  for (const bx of [26, 46, 88, 108]) {
-    g.box(bx, 45, 76, bx + 1, 49, 81, rivetedIron);
+  // ---------------------------------------------------------------------------
+  g.box(154, 50, 97, 164, 52, 100, rivetedIron);
+  for (const bx of [33, 59, 113, 138]) {
+    g.box(bx, 58, 97, bx + 2, 62, 104, rivetedIron);
   }
 
   // Align all overlays, waterLayout v2, and kinetic pivots to exact occupied bounds midpoint
@@ -568,10 +687,10 @@ export function build(id = entryId, ctx = {}) {
 
   // 4 Teal-Blue & Slate Expedition Survey Banners (`clothParts`, pin: 'top')
   const clothSpecs = [
-    { id: 'aquifer_banner_w1', x: 26.5, y: 45, z: 81.2, w: 0.48, h: 1.0, tint: 0x4b92a8, phase: 0.0 },
-    { id: 'aquifer_banner_w2', x: 46.5, y: 45, z: 81.2, w: 0.48, h: 1.0, tint: 0x475a70, phase: 0.7 },
-    { id: 'aquifer_banner_e1', x: 88.5, y: 45, z: 81.2, w: 0.48, h: 1.0, tint: 0x475a70, phase: 1.4 },
-    { id: 'aquifer_banner_e2', x: 108.5, y: 45, z: 81.2, w: 0.48, h: 1.0, tint: 0x4b92a8, phase: 2.1 },
+    { id: 'aquifer_banner_w1', x: 34, y: 58, z: 104.2, w: 0.48, h: 1.0, tint: 0x4b92a8, phase: 0.0 },
+    { id: 'aquifer_banner_w2', x: 60, y: 58, z: 104.2, w: 0.48, h: 1.0, tint: 0x475a70, phase: 0.7 },
+    { id: 'aquifer_banner_e1', x: 114, y: 58, z: 104.2, w: 0.48, h: 1.0, tint: 0x475a70, phase: 1.4 },
+    { id: 'aquifer_banner_e2', x: 139, y: 58, z: 104.2, w: 0.48, h: 1.0, tint: 0x4b92a8, phase: 2.1 },
   ];
   const clothParts = Object.freeze(
     clothSpecs.map((b) =>
@@ -595,14 +714,14 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'forecourt_aquifer_sounding_pool',
         outlineXZ: Object.freeze([
-          Object.freeze([toX(17.5), toZ(85.5)]),
-          Object.freeze([toX(39.5), toZ(85.5)]),
-          Object.freeze([toX(39.5), toZ(91.5)]),
-          Object.freeze([toX(17.5), toZ(91.5)]),
+          Object.freeze([toX(22.5), toZ(109.5)]),
+          Object.freeze([toX(50.5), toZ(109.5)]),
+          Object.freeze([toX(50.5), toZ(117.5)]),
+          Object.freeze([toX(22.5), toZ(117.5)]),
         ]),
-        bottomY: toY(7),
-        levelY: toY(11.8),
-        rimY: toY(13),
+        bottomY: toY(9),
+        levelY: toY(15.1),
+        rimY: toY(17),
         waveM: 0.025,
       }),
     ]),
@@ -610,37 +729,39 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'copper_siphon_spring_pour',
         kind: 'pour',
-        source: Object.freeze([toX(28.5), toY(15), toZ(86)]),
+        source: Object.freeze([toX(36.5), toY(19.2), toZ(110)]),
         receiver: 'forecourt_aquifer_sounding_pool',
-        landingXZ: Object.freeze([toX(28.5), toZ(87.5)]),
+        landingXZ: Object.freeze([toX(36.5), toZ(112)]),
         widthM: 0.14,
       }),
     ]),
   });
 
-  // 9. Build 3 Real Separable Kinetic Sub-Meshes (`localMinY === 0`, zero double-offset)
+  // ---------------------------------------------------------------------------
+  // 9. Build 3 Real Separable 6.25cm Kinetic Sub-Meshes (`localMinY === 0`, zero double-offset)
+  // ---------------------------------------------------------------------------
   // Sub-mesh A: Rotating Brass-and-Crystal Hydro-Compass Survey Vane atop Beacon Tower
-  const vaneGrid = new VoxelCraftGrid(12, 10, 4, { voxelSizeMeters: VS });
-  vaneGrid.box(5, 0, 1, 6, 8, 2, copperAnvil);
-  vaneGrid.box(1, 5, 1, 10, 6, 2, brassGauge);
-  vaneGrid.box(0, 4, 1, 2, 7, 2, iceCrystal);
-  vaneGrid.box(9, 4, 1, 11, 7, 2, iceCrystal);
-  const vanePivot = Object.freeze([toX(68), toY(86), toZ(46)]);
+  const vaneGrid = new VoxelCraftGrid(16, 13, 5, { voxelSizeMeters: VS });
+  vaneGrid.box(7, 0, 2, 8, 10, 3, copperAnvil);
+  vaneGrid.box(1, 7, 2, 14, 8, 3, brassGauge);
+  vaneGrid.box(0, 5, 2, 3, 9, 3, iceCrystal);
+  vaneGrid.box(12, 5, 2, 15, 9, 3, iceCrystal);
+  const vanePivot = Object.freeze([toX(87), toY(110), toZ(59)]);
 
   // Sub-mesh B: Oscillating Brass Depth-Sounding Plumb Reel above Spring-Sounding Pool
-  const plumbGrid = new VoxelCraftGrid(6, 10, 6, { voxelSizeMeters: VS });
-  plumbGrid.box(2, 4, 2, 3, 9, 3, rivetedIron);
-  plumbGrid.box(1, 1, 1, 4, 4, 4, brassGauge);
-  plumbGrid.box(2, 0, 2, 3, 1, 3, copperAnvil);
-  const plumbPivot = Object.freeze([toX(28), toY(16), toZ(88)]);
+  const plumbGrid = new VoxelCraftGrid(8, 13, 8, { voxelSizeMeters: VS });
+  plumbGrid.box(3, 5, 3, 4, 12, 4, rivetedIron);
+  plumbGrid.box(1, 2, 1, 6, 5, 6, brassGauge);
+  plumbGrid.box(3, 0, 3, 4, 2, 4, copperAnvil);
+  const plumbPivot = Object.freeze([toX(36), toY(20.5), toZ(113)]);
 
   // Sub-mesh C: Riveted Iron Copper-Anvil Expedition Crest Signboard on SE Corner
-  const signGrid = new VoxelCraftGrid(10, 11, 4, { voxelSizeMeters: VS });
-  signGrid.box(4, 9, 1, 5, 10, 2, rivetedIron);
-  signGrid.box(1, 1, 1, 8, 8, 2, rivetedIron);
-  signGrid.box(2, 2, 0, 7, 7, 3, bannerTeal);
-  signGrid.box(3, 3, 0, 6, 6, 3, copperAnvil);
-  const signPivot = Object.freeze([toX(126.5), toY(28), toZ(77)]);
+  const signGrid = new VoxelCraftGrid(13, 14, 5, { voxelSizeMeters: VS });
+  signGrid.box(5, 11, 2, 7, 13, 3, rivetedIron);
+  signGrid.box(1, 1, 2, 11, 10, 3, rivetedIron);
+  signGrid.box(2, 2, 1, 10, 9, 4, bannerTeal);
+  signGrid.box(4, 4, 1, 8, 7, 4, copperAnvil);
+  const signPivot = Object.freeze([toX(162), toY(36), toZ(98.5)]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: vanePivot }),
@@ -648,8 +769,8 @@ export function build(id = entryId, ctx = {}) {
     Object.freeze({ ...kineticParts[2], pivot: signPivot }),
   ]);
 
-  ctx?.inspectGrid?.(g, 'root');
-  const handle = finish(id, g, { ...ctx, lodLevel }, {
+  rawCtx?.inspectGrid?.(g, 'root');
+  const handle = finish(effectiveId, g, { ...rawCtx, lodLevel }, {
     roughness: 0.76,
     metalness: 0.28,
     groundOffsetY: 0,

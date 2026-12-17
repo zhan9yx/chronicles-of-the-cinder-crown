@@ -1,62 +1,55 @@
 /**
  * @file src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_bounty_board_hall.js
- * Phase 3 (Wave P3B23 Seat 4) Standalone Civic Guild Hall Module:
+ * Phase 3 (Wave P3B23 Seat 4, U1F09 Variant B 6.25cm Fine-Carved Upgrade)
+ * Standalone Civic Guild Hall Module:
  * `c6_guild_bounty_board_hall` - 公会悬赏告示厅
  * (Guild Bounty Board Hall).
  *
- * Phase 3 P3B23 Engineering & Guild Bounty Hall Guarantees:
- *  1. Resolves `levels_disconnected`: connects 1F Bounty Registration & Main Hall (`0.0m`)
- *     to 2F Bounty Archive & Hunter Briefing Loft (`3.40m`) via a continuous 17-step
- *     solid oak interior staircase (`1.20m` wide, rise `0.20m`, tread `0.30m`) with
- *     unobstructed stairwell headroom (`>= 2.80m`) and slab-seated 2F balustrades
- *     (`detached_cells = 0`), plus wide clear portals carved via `g.clearBox` (South
- *     Main Guild Portal `2.30m x 2.60m`, North Rear Service Portal `1.70m x 2.40m`,
- *     2F South Proclamation Balcony Door `1.50m x 2.30m`, zero glass in passages).
- *  2. Heritage Guild Bounty Hall Silhouette: flush-grounded ashlar masonry base &
- *     deep covered South bounty-board porch (`bufMinY === 0`, `groundOffsetY === 0`),
- *     twin outdoor giant pinned-parchment bounty notice boards under the porch roof,
- *     2F jettied half-timbered oak-and-plaster facade with proclamation balcony,
- *     forest-green shuttered windows, steep slate-shingle gable roof with twin dormers
- *     and grounded louvered ridge cupola, crimson-and-gold guild banners, and West
- *     stone hearth with a continuous hollow vertical chimney flue.
- *  3. Nocturnal Bounty-Board & Hall Lantern Glow: hanging iron lanterns illuminating
- *     both outdoor bounty boards, main portal, and 1F/2F halls plus warm hearth embers
- *     (`emissive_lamp`), 12 warm-lit leaded `glassPanes`, 4 crimson-and-gold guild
- *     banners (`clothParts`, `pin: 'top'`), and static top-level exports (`entryId`,
- *     `spec`, `facadePlan`, `interiorMeta`, `furnishingMeta`, `kineticParts`,
- *     `atomicSpec`, `build`) passing `readAtomicSpec()` without calling `build()`.
+ * Variant B In-Place 0.0625m Fine-Carving Guarantees:
+ *  1. Preserves original silhouette, 2-story layout, clear portals, color palette,
+ *     all named exports, `kineticParts`, `atomicSpec`, `furnishingMeta`, `glassPanes`,
+ *     and `clothParts` within <= 8% metric bounds tolerance.
+ *  2. Upgraded to `VS = 0.0625` (1.6x voxel resolution) with `paint(kind, baseHex)`
+ *     surface grain across all ashlar masonry, half-timber plaster, slate shingle, oak
+ *     bounty boards, and wrought iron, plus `wallFrame`, `archRing`, and `steppedPier`
+ *     6.25cm civic architectural relief on all 4 facades and portals.
+ *  3. Walkable 17-step solid oak interior staircase (1F 0.0m -> 2F 3.375m), unobstructed
+ *     portals (zero glass in passages), twin outdoor pinned-parchment bounty notice
+ *     boards under the covered South porch, nocturnal hanging lanterns, and West stone
+ *     hearth with a true continuous hollow vertical chimney flue.
  */
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_guild_bounty_board_hall';
 
-const VS = 0.10; // 100mm crisp grey ashlar, oak half-timber, parchment board & slate grain
-const GRID_W = 132; // 13.20m width (includes West stone hearth & chimney stack)
-const GRID_H = 106; // 10.60m height (includes slate roof, louvered cupola & West chimney)
-const GRID_D = 114; // 11.40m depth (includes deep covered South bounty-board porch)
+const VS = 0.0625; // 62.5mm fine-carved grey ashlar, oak half-timber, parchment board & slate grain
+const GRID_W = 211; // 13.1875m width (132 * 1.6)
+const GRID_H = 170; // 10.625m height (106 * 1.6)
+const GRID_D = 182; // 11.375m depth (114 * 1.6)
 
 const GRADE = 0; // Flush ground seating at Y = 0 (bufMinY === 0, groundOffsetY === 0)
-const FLOOR2 = 34; // 2F Bounty Archive & Briefing Loft slab top = 3.40m (1F clear = 3.20m)
-const PLATE = 64; // Slate-shingle gable roof eave plate = 6.40m (2F clear = 2.90m)
+const FLOOR2 = 54; // 2F Bounty Archive & Briefing Loft slab top = 3.375m
+const PLATE = 102; // Slate-shingle gable roof eave plate = 6.375m
 
-// Main 2-story guild hall footprint
-const A = 18; // West wall (with exterior stone hearth chimney stack x = 10..20)
-const B = 118; // East wall (with interior staircase along East wall)
-const C = 14; // North rear wall (with rear service portal)
-const D = 82; // South front wall (opens onto covered South bounty-board porch z = 82..104)
-const PORCH_Z = 103;
-const MID_X = Math.floor((A + B) / 2); // 68
+// Main 2-story guild hall footprint (S = 1.6 proportional mapping)
+const A = 29; // West wall (with exterior stone hearth chimney stack x = 16..32)
+const B = 189; // East wall (with interior staircase along East wall)
+const C = 22; // North rear wall (with rear service portal)
+const D = 131; // South front wall (opens onto covered South bounty-board porch z = 131..166)
+const PORCH_Z = 165;
+const MID_X = Math.floor((A + B) / 2); // 109
 
-// Main South Guild Portal (`2.30m` wide x `2.60m` tall)
-const DOOR_HALF_W = 11;
-const DOOR_W = DOOR_HALF_W * 2 + 1; // 23 cells = 2.30m
-const DOOR_H = 26; // 26 cells = 2.60m
+// Main South Guild Portal (`2.3125m` wide x `2.625m` tall)
+const DOOR_HALF_W = 18;
+const DOOR_W = DOOR_HALF_W * 2 + 1; // 37 cells = 2.3125m
+const DOOR_H = 42; // 42 cells = 2.625m
 
 // West stone hearth & continuous hollow chimney stack
-const CHIM_CZ = 50;
-const CHIM_TOP = 98;
+const CHIM_CZ = 80;
+const CHIM_TOP = 157;
 
 function toLocalX(gx) {
   return +((gx - GRID_W * 0.5) * VS).toFixed(4);
@@ -139,7 +132,7 @@ export const interiorMeta = Object.freeze({
   stories: 2,
   floors: 2,
   storyHeightsMeters: Object.freeze([
-    +((FLOOR2 - 2 - GRADE) * VS).toFixed(4),
+    +((FLOOR2 - 3 - GRADE) * VS).toFixed(4),
     +((PLATE - FLOOR2) * VS).toFixed(4),
   ]),
   doorBaseY: 0,
@@ -160,12 +153,12 @@ export const interiorMeta = Object.freeze({
       name: '一层悬赏登记大厅与室外榜廊',
       floor: 1,
       boundsMeters: Object.freeze({
-        minX: toLocalX(A + 3),
-        maxX: toLocalX(B - 3),
+        minX: toLocalX(A + 5),
+        maxX: toLocalX(B - 5),
         minY: 0,
         maxY: toLocalY(FLOOR2),
-        minZ: toLocalZ(C + 3),
-        maxZ: toLocalZ(D - 3),
+        minZ: toLocalZ(C + 5),
+        maxZ: toLocalZ(D - 5),
       }),
       features: Object.freeze([
         '室外遮檐巨型悬赏告示木牌与提灯照明',
@@ -178,12 +171,12 @@ export const interiorMeta = Object.freeze({
       name: '二层赏金档案室与猎手简报阁楼',
       floor: 2,
       boundsMeters: Object.freeze({
-        minX: toLocalX(A + 3),
-        maxX: toLocalX(B - 3),
+        minX: toLocalX(A + 5),
+        maxX: toLocalX(B - 5),
         minY: toLocalY(FLOOR2),
         maxY: toLocalY(PLATE),
-        minZ: toLocalZ(C + 3),
-        maxZ: toLocalZ(D - 3),
+        minZ: toLocalZ(C + 5),
+        maxZ: toLocalZ(D - 5),
       }),
       features: Object.freeze([
         '中央猎手简报战术长桌与北墙卷宗档案柜',
@@ -204,49 +197,49 @@ export const furnishingMeta = Object.freeze({
       id: 'sock_guild_south_portal',
       kind: 'door_entry',
       label: '公会悬赏大厅正门',
-      approachLocal: makePose(MID_X, GRADE, D + 14, Math.PI),
-      contactLocal: makePose(MID_X, GRADE, D - 1, Math.PI),
-      exitLocal: makePose(MID_X, GRADE, D - 8, 0),
+      approachLocal: makePose(MID_X, GRADE, D + 22, Math.PI),
+      contactLocal: makePose(MID_X, GRADE, D - 2, Math.PI),
+      exitLocal: makePose(MID_X, GRADE, D - 13, 0),
     }),
     Object.freeze({
       id: 'sock_porch_bounty_notice_board',
       kind: 'text_lectern',
       label: '门廊巨型悬赏告示木牌',
-      approachLocal: makePose(37, GRADE, 100, Math.PI),
-      contactLocal: makePose(37, GRADE + 14, 94, Math.PI),
-      exitLocal: makePose(37, GRADE, 102, 0),
+      approachLocal: makePose(59, GRADE, 160, Math.PI),
+      contactLocal: makePose(59, GRADE + 22, 150, Math.PI),
+      exitLocal: makePose(59, GRADE, 163, 0),
     }),
     Object.freeze({
       id: 'sock_clerk_bounty_ledger',
       kind: 'clue_desk',
       label: '一层书记官赏金核验柜台',
-      approachLocal: makePose(86, GRADE, 44, Math.PI),
-      contactLocal: makePose(86, GRADE + 9, 36, Math.PI),
-      exitLocal: makePose(86, GRADE, 46, 0),
+      approachLocal: makePose(138, GRADE, 70, Math.PI),
+      contactLocal: makePose(138, GRADE + 14, 58, Math.PI),
+      exitLocal: makePose(138, GRADE, 74, 0),
     }),
     Object.freeze({
       id: 'sock_porch_bounty_lanterns',
       kind: 'hearth_light',
       label: '告示牌暖光提灯与西墙石壁炉',
-      approachLocal: makePose(30, GRADE, CHIM_CZ, -Math.PI * 0.5),
-      contactLocal: makePose(22, GRADE + 6, CHIM_CZ, -Math.PI * 0.5),
-      exitLocal: makePose(32, GRADE, CHIM_CZ, Math.PI * 0.5),
+      approachLocal: makePose(48, GRADE, CHIM_CZ, -Math.PI * 0.5),
+      contactLocal: makePose(35, GRADE + 10, CHIM_CZ, -Math.PI * 0.5),
+      exitLocal: makePose(51, GRADE, CHIM_CZ, Math.PI * 0.5),
     }),
     Object.freeze({
       id: 'sock_hunter_briefing_table',
       kind: 'workstation',
       label: '二层猎手简报与装备整备桌',
-      approachLocal: makePose(MID_X, FLOOR2, 58, Math.PI),
-      contactLocal: makePose(MID_X, FLOOR2 + 8, 50, Math.PI),
-      exitLocal: makePose(MID_X, FLOOR2, 60, 0),
+      approachLocal: makePose(MID_X, FLOOR2, 93, Math.PI),
+      contactLocal: makePose(MID_X, FLOOR2 + 13, 80, Math.PI),
+      exitLocal: makePose(MID_X, FLOOR2, 96, 0),
     }),
     Object.freeze({
       id: 'sock_hunter_rest_bench',
       kind: 'bed_rest',
       label: '二层值班赏金猎手休憩榻',
-      approachLocal: makePose(38, FLOOR2, 62, -Math.PI * 0.5),
-      contactLocal: makePose(29, FLOOR2 + 5, 62, -Math.PI * 0.5),
-      exitLocal: makePose(40, FLOOR2, 62, Math.PI * 0.5),
+      approachLocal: makePose(61, FLOOR2, 99, -Math.PI * 0.5),
+      contactLocal: makePose(46, FLOOR2 + 8, 99, -Math.PI * 0.5),
+      exitLocal: makePose(64, FLOOR2, 99, Math.PI * 0.5),
     }),
   ]),
 });
@@ -264,32 +257,32 @@ export const atomicSpec = Object.freeze({
       id: 'porch_bounty_notice_board',
       kind: 'text',
       socket: 'sock_porch_bounty_notice_board',
-      at: Object.freeze([toLocalX(37), toLocalY(14), toLocalZ(94)]),
+      at: Object.freeze([toLocalX(59), toLocalY(22), toLocalZ(150)]),
     }),
     Object.freeze({
       id: 'clerk_bounty_ledger',
       kind: 'clue',
       socket: 'sock_clerk_bounty_ledger',
-      at: Object.freeze([toLocalX(86), toLocalY(9), toLocalZ(36)]),
+      at: Object.freeze([toLocalX(138), toLocalY(14), toLocalZ(58)]),
     }),
     Object.freeze({
       id: 'porch_bounty_lanterns',
       kind: 'light',
       socket: 'sock_porch_bounty_lanterns',
-      at: Object.freeze([toLocalX(22), toLocalY(6), toLocalZ(CHIM_CZ)]),
+      at: Object.freeze([toLocalX(35), toLocalY(10), toLocalZ(CHIM_CZ)]),
     }),
     Object.freeze({
       id: 'hunter_briefing_table',
       kind: 'station',
       domain: 'crafting',
       socket: 'sock_hunter_briefing_table',
-      at: Object.freeze([toLocalX(MID_X), toLocalY(FLOOR2 + 8), toLocalZ(50)]),
+      at: Object.freeze([toLocalX(MID_X), toLocalY(FLOOR2 + 13), toLocalZ(80)]),
     }),
     Object.freeze({
       id: 'hunter_rest_bench',
       kind: 'rest',
       socket: 'sock_hunter_rest_bench',
-      at: Object.freeze([toLocalX(29), toLocalY(FLOOR2 + 5), toLocalZ(62)]),
+      at: Object.freeze([toLocalX(46), toLocalY(FLOOR2 + 8), toLocalZ(99)]),
     }),
   ]),
 });
@@ -297,51 +290,81 @@ export const atomicSpec = Object.freeze({
 // 12 warm leaded guild windows with forest-green shutters (clear of portals, chimney & stairs)
 const WINDOW_BAYS = Object.freeze([
   // 1F South facade (under porch, flanking portal)
-  Object.freeze({ axis: 'z', wallOuter: D, inward: -1, u: 37, y0: 10, halfU: 5, h: 12 }),
-  Object.freeze({ axis: 'z', wallOuter: D, inward: -1, u: 99, y0: 10, halfU: 5, h: 12 }),
+  Object.freeze({ axis: 'z', wallOuter: D, inward: -1, u: 59, y0: 16, halfU: 8, h: 19 }),
+  Object.freeze({ axis: 'z', wallOuter: D, inward: -1, u: 158, y0: 16, halfU: 8, h: 19 }),
   // 2F South facade (flanking proclamation balcony door)
-  Object.freeze({ axis: 'z', wallOuter: D, inward: -1, u: 37, y0: FLOOR2 + 8, halfU: 5, h: 12 }),
-  Object.freeze({ axis: 'z', wallOuter: D, inward: -1, u: 99, y0: FLOOR2 + 8, halfU: 5, h: 12 }),
+  Object.freeze({ axis: 'z', wallOuter: D, inward: -1, u: 59, y0: FLOOR2 + 13, halfU: 8, h: 19 }),
+  Object.freeze({ axis: 'z', wallOuter: D, inward: -1, u: 158, y0: FLOOR2 + 13, halfU: 8, h: 19 }),
   // 1F & 2F North rear facade (flanking rear service portal)
-  Object.freeze({ axis: 'z', wallOuter: C, inward: 1, u: 40, y0: 10, halfU: 5, h: 12 }),
-  Object.freeze({ axis: 'z', wallOuter: C, inward: 1, u: 94, y0: 10, halfU: 5, h: 12 }),
-  Object.freeze({ axis: 'z', wallOuter: C, inward: 1, u: 40, y0: FLOOR2 + 8, halfU: 5, h: 12 }),
-  Object.freeze({ axis: 'z', wallOuter: C, inward: 1, u: 94, y0: FLOOR2 + 8, halfU: 5, h: 12 }),
+  Object.freeze({ axis: 'z', wallOuter: C, inward: 1, u: 64, y0: 16, halfU: 8, h: 19 }),
+  Object.freeze({ axis: 'z', wallOuter: C, inward: 1, u: 150, y0: 16, halfU: 8, h: 19 }),
+  Object.freeze({ axis: 'z', wallOuter: C, inward: 1, u: 64, y0: FLOOR2 + 13, halfU: 8, h: 19 }),
+  Object.freeze({ axis: 'z', wallOuter: C, inward: 1, u: 150, y0: FLOOR2 + 13, halfU: 8, h: 19 }),
   // 1F & 2F West side facade (South of chimney stack)
-  Object.freeze({ axis: 'x', wallOuter: A, inward: 1, u: 68, y0: 10, halfU: 5, h: 12 }),
-  Object.freeze({ axis: 'x', wallOuter: A, inward: 1, u: 68, y0: FLOOR2 + 8, halfU: 5, h: 12 }),
-  // 1F & 2F East side facade (South bay clear of staircase at z = 24..60)
-  Object.freeze({ axis: 'x', wallOuter: B, inward: -1, u: 68, y0: 10, halfU: 5, h: 12 }),
-  Object.freeze({ axis: 'x', wallOuter: B, inward: -1, u: 68, y0: FLOOR2 + 8, halfU: 5, h: 12 }),
+  Object.freeze({ axis: 'x', wallOuter: A, inward: 1, u: 109, y0: 16, halfU: 8, h: 19 }),
+  Object.freeze({ axis: 'x', wallOuter: A, inward: 1, u: 109, y0: FLOOR2 + 13, halfU: 8, h: 19 }),
+  // 1F & 2F East side facade (South bay clear of staircase at z = 38..96)
+  Object.freeze({ axis: 'x', wallOuter: B, inward: -1, u: 109, y0: 16, halfU: 8, h: 19 }),
+  Object.freeze({ axis: 'x', wallOuter: B, inward: -1, u: 109, y0: FLOOR2 + 13, halfU: 8, h: 19 }),
 ]);
 
 const BANNER_ANCHORS = Object.freeze([
-  Object.freeze({ x: MID_X - 15, y: 28, z: PORCH_Z + 3, tint: 0x9b2420, w: 0.85, h: 2.0, phase: 0.2 }),
-  Object.freeze({ x: MID_X + 15, y: 28, z: PORCH_Z + 3, tint: 0x9b2420, w: 0.85, h: 2.0, phase: 1.3 }),
-  Object.freeze({ x: 37, y: PLATE - 3, z: D + 4, tint: 0xc99634, w: 0.8, h: 1.85, phase: 2.4 }),
-  Object.freeze({ x: 99, y: PLATE - 3, z: D + 4, tint: 0xc99634, w: 0.8, h: 1.85, phase: 3.5 }),
+  Object.freeze({ x: MID_X - 24, y: 45, z: PORCH_Z + 5, tint: 0x9b2420, w: 0.85, h: 2.0, phase: 0.2 }),
+  Object.freeze({ x: MID_X + 24, y: 45, z: PORCH_Z + 5, tint: 0x9b2420, w: 0.85, h: 2.0, phase: 1.3 }),
+  Object.freeze({ x: 59, y: PLATE - 5, z: D + 6, tint: 0xc99634, w: 0.8, h: 1.85, phase: 2.4 }),
+  Object.freeze({ x: 158, y: PLATE - 5, z: D + 6, tint: 0xc99634, w: 0.8, h: 1.85, phase: 3.5 }),
 ]);
 
+function coarsePaint(kind, baseHex, step = 4) {
+  const fn = paint(kind, baseHex);
+  return (x, y, z) => fn(
+    Math.floor(x / step) * step,
+    Math.floor(y / step) * step,
+    Math.floor(z / step) * step
+  );
+}
+
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+  const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
+  const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
+  const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
+  const by = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.max(y0, y1))));
+  const az = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
+  const bz = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.max(z0, z1))));
+  g.box(ax, ay, az, bx, by, bz, color, mat);
+}
+
 function stampBountyBoard(g, x0, x1, z, yBase, pal) {
-  // Grounded oak support posts + timber backing + pinned parchment notices & wax seals
-  g.box(x0, yBase, z, x0 + 1, yBase + 20, z + 1, pal.oakDark);
-  g.box(x1 - 1, yBase, z, x1, yBase + 20, z + 1, pal.oakDark);
-  g.box(x0, yBase + 5, z, x1, yBase + 19, z + 1, pal.pineBoard);
-  g.box(x0 - 1, yBase + 20, z - 1, x1 + 1, yBase + 21, z + 2, pal.oakDark);
-  // Pinned cream parchment sheets with crimson guild wax seals
-  for (let px = x0 + 3; px <= x1 - 5; px += 6) {
-    g.box(px, yBase + 13, z + 2, px + 3, yBase + 17, z + 2, pal.parchment);
-    g.box(px + 1, yBase + 17, z + 2, px + 2, yBase + 17, z + 2, pal.waxSeal);
-    g.box(px + 1, yBase + 7, z + 2, px + 4, yBase + 11, z + 2, pal.parchment);
-    g.box(px + 2, yBase + 11, z + 2, px + 3, yBase + 11, z + 2, pal.goldTrim);
+  // Grounded oak support posts + moulded timber backing + pitched miniature rain hood + pinned parchment notices
+  clampBox(g, x0, yBase, z, x0 + 2, yBase + 32, z + 2, pal.oakDark);
+  clampBox(g, x1 - 2, yBase, z, x1, yBase + 32, z + 2, pal.oakDark);
+  // Moulded base plinth under posts
+  clampBox(g, x0 - 1, yBase, z - 1, x0 + 3, yBase + 3, z + 3, pal.quoinLight);
+  clampBox(g, x1 - 3, yBase, z - 1, x1 + 1, yBase + 3, z + 3, pal.quoinLight);
+  // Pine notice board backing + outer oak trim frame
+  clampBox(g, x0 + 1, yBase + 8, z, x1 - 1, yBase + 30, z + 2, pal.pineBoard);
+  clampBox(g, x0, yBase + 7, z - 1, x1, yBase + 8, z + 3, pal.oakDark);
+  clampBox(g, x0 - 1, yBase + 31, z - 1, x1 + 1, yBase + 33, z + 4, pal.oakDark);
+  clampBox(g, x0 - 2, yBase + 34, z - 1, x1 + 2, yBase + 34, z + 3, pal.slateRidge);
+  // Pinned cream parchment notices with crimson guild wax seals & gold ribbon pins
+  for (let px = x0 + 4; px <= x1 - 8; px += 9) {
+    clampBox(g, px, yBase + 20, z + 3, px + 5, yBase + 27, z + 3, pal.parchment);
+    clampBox(g, px + 2, yBase + 26, z + 4, px + 3, yBase + 27, z + 4, pal.waxSeal);
+    clampBox(g, px + 1, yBase + 11, z + 3, px + 6, yBase + 17, z + 3, pal.parchment);
+    clampBox(g, px + 3, yBase + 16, z + 4, px + 4, yBase + 17, z + 4, pal.goldTrim, 'forged_metal');
   }
 }
 
 function stampHangingLantern(g, cx, ceilY, cz, ironMat, goldMat) {
-  g.box(cx, ceilY - 5, cz, cx, ceilY + 1, cz, ironMat);
-  g.box(cx - 1, ceilY - 6, cz - 1, cx + 1, ceilY - 5, cz + 1, goldMat);
-  g.box(cx - 1, ceilY - 8, cz - 1, cx + 1, ceilY - 7, cz + 1, 0xffc864, 'emissive_lamp');
-  g.box(cx, ceilY - 9, cz, cx, ceilY - 9, cz, ironMat);
+  clampBox(g, cx, ceilY - 8, cz, cx, ceilY + 2, cz, ironMat, 'forged_metal');
+  clampBox(g, cx - 2, ceilY - 10, cz - 2, cx + 2, ceilY - 8, cz + 2, goldMat, 'forged_metal');
+  clampBox(g, cx - 2, ceilY - 13, cz - 2, cx + 2, ceilY - 11, cz + 2, 0xffc864, 'emissive_lamp');
+  for (const dx of [-2, 2]) {
+    for (const dz of [-2, 2]) {
+      clampBox(g, cx + dx, ceilY - 13, cz + dz, cx + dx, ceilY - 11, cz + dz, ironMat, 'forged_metal');
+    }
+  }
+  clampBox(g, cx - 1, ceilY - 14, cz - 1, cx + 1, ceilY - 14, cz + 1, ironMat, 'forged_metal');
 }
 
 function cutGuildWindow(g, w, pal) {
@@ -349,54 +372,68 @@ function cutGuildWindow(g, w, pal) {
   const u0 = u - halfU;
   const u1 = u + halfU;
   const y1 = y0 + h - 1;
-  const d0 = Math.min(wallOuter - inward, wallOuter + inward * 4);
-  const d1 = Math.max(wallOuter - inward, wallOuter + inward * 4);
-  const mullionPlane = wallOuter + inward;
-  const trimOut = wallOuter - inward;
+  const d0 = Math.min(wallOuter - inward * 2, wallOuter + inward * 6);
+  const d1 = Math.max(wallOuter - inward * 2, wallOuter + inward * 6);
+  const mullionPlane = wallOuter + inward * 2;
+  const trimOut = wallOuter - inward * 2;
+  const trimMid = wallOuter - inward;
 
   if (axis === 'z') {
     g.clearBox(u0, y0, d0, u1, y1, d1);
-    g.box(u0 - 1, y0 - 1, Math.min(trimOut, wallOuter), u1 + 1, y0 - 1, Math.max(trimOut, wallOuter), pal.quoinLight);
-    g.box(u0 - 1, y1 + 1, Math.min(trimOut, wallOuter), u1 + 1, y1 + 2, Math.max(trimOut, wallOuter), pal.oakDark);
-    g.box(u0 - 1, y0, Math.min(trimOut, wallOuter), u0 - 1, y1, Math.max(trimOut, wallOuter), pal.oakDark);
-    g.box(u1 + 1, y0, Math.min(trimOut, wallOuter), u1 + 1, y1, Math.max(trimOut, wallOuter), pal.oakDark);
-    g.box(u, y0, mullionPlane, u, y1, mullionPlane, pal.forgedIron);
-    g.box(u0, y0 + Math.floor(h * 0.5), mullionPlane, u1, y0 + Math.floor(h * 0.5), mullionPlane, pal.forgedIron);
-    g.box(u0 - 4, y0, trimOut, u0 - 2, y1, trimOut, pal.shutterGreen);
-    g.box(u1 + 2, y0, trimOut, u1 + 4, y1, trimOut, pal.shutterGreen);
+    clampBox(g, u0 - 2, y0 - 2, trimOut, u1 + 2, y0 - 1, wallOuter, pal.quoinLight);
+    clampBox(g, u0 - 2, y1 + 1, trimOut, u1 + 2, y1 + 3, wallOuter, pal.oakDark);
+    clampBox(g, u0 - 2, y0, trimMid, u0 - 1, y1, wallOuter, pal.oakDark);
+    clampBox(g, u1 + 1, y0, trimMid, u1 + 2, y1, wallOuter, pal.oakDark);
+    clampBox(g, u, y0, mullionPlane, u, y1, mullionPlane, pal.forgedIron, 'forged_metal');
+    clampBox(g, u0, y0 + Math.floor(h * 0.5), mullionPlane, u1, y0 + Math.floor(h * 0.5), mullionPlane, pal.forgedIron, 'forged_metal');
+    // Forest-green louvered timber shutters with iron hinge straps
+    clampBox(g, u0 - 7, y0, trimOut, u0 - 3, y1, trimMid, pal.shutterGreen);
+    clampBox(g, u1 + 3, y0, trimOut, u1 + 7, y1, trimMid, pal.shutterGreen);
+    clampBox(g, u0 - 7, y0 + 3, trimOut, u0 - 3, y0 + 4, trimOut, pal.forgedIron, 'forged_metal');
+    clampBox(g, u0 - 7, y1 - 4, trimOut, u0 - 3, y1 - 3, trimOut, pal.forgedIron, 'forged_metal');
+    clampBox(g, u1 + 3, y0 + 3, trimOut, u1 + 7, y0 + 4, trimOut, pal.forgedIron, 'forged_metal');
+    clampBox(g, u1 + 3, y1 - 4, trimOut, u1 + 7, y1 - 3, trimOut, pal.forgedIron, 'forged_metal');
   } else {
     g.clearBox(d0, y0, u0, d1, y1, u1);
-    g.box(Math.min(trimOut, wallOuter), y0 - 1, u0 - 1, Math.max(trimOut, wallOuter), y0 - 1, u1 + 1, pal.quoinLight);
-    g.box(Math.min(trimOut, wallOuter), y1 + 1, u0 - 1, Math.max(trimOut, wallOuter), y1 + 2, u1 + 1, pal.oakDark);
-    g.box(Math.min(trimOut, wallOuter), y0, u0 - 1, Math.max(trimOut, wallOuter), y1, u0 - 1, pal.oakDark);
-    g.box(Math.min(trimOut, wallOuter), y0, u1 + 1, Math.max(trimOut, wallOuter), y1, u1 + 1, pal.oakDark);
-    g.box(mullionPlane, y0, u, mullionPlane, y1, u, pal.forgedIron);
-    g.box(mullionPlane, y0 + Math.floor(h * 0.5), u0, mullionPlane, y0 + Math.floor(h * 0.5), u1, pal.forgedIron);
-    g.box(trimOut, y0, u0 - 4, trimOut, y1, u0 - 2, pal.shutterGreen);
-    g.box(trimOut, y0, u1 + 2, trimOut, y1, u1 + 4, pal.shutterGreen);
+    clampBox(g, trimOut, y0 - 2, u0 - 2, wallOuter, y0 - 1, u1 + 2, pal.quoinLight);
+    clampBox(g, trimOut, y1 + 1, u0 - 2, wallOuter, y1 + 3, u1 + 2, pal.oakDark);
+    clampBox(g, trimMid, y0, u0 - 2, wallOuter, y1, u0 - 1, pal.oakDark);
+    clampBox(g, trimMid, y0, u1 + 1, wallOuter, y1, u1 + 2, pal.oakDark);
+    clampBox(g, mullionPlane, y0, u, mullionPlane, y1, u, pal.forgedIron, 'forged_metal');
+    clampBox(g, mullionPlane, y0 + Math.floor(h * 0.5), u0, mullionPlane, y0 + Math.floor(h * 0.5), u1, pal.forgedIron, 'forged_metal');
+    clampBox(g, trimOut, y0, u0 - 7, trimMid, y1, u0 - 3, pal.shutterGreen);
+    clampBox(g, trimOut, y0, u1 + 3, trimMid, y1, u1 + 7, pal.shutterGreen);
+    clampBox(g, trimOut, y0 + 3, u0 - 7, trimOut, y0 + 4, u0 - 3, pal.forgedIron, 'forged_metal');
+    clampBox(g, trimOut, y1 - 4, u0 - 7, trimOut, y1 - 3, u0 - 3, pal.forgedIron, 'forged_metal');
+    clampBox(g, trimOut, y0 + 3, u1 + 3, trimOut, y0 + 4, u1 + 7, pal.forgedIron, 'forged_metal');
+    clampBox(g, trimOut, y1 - 4, u1 + 3, trimOut, y1 - 3, u1 + 7, pal.forgedIron, 'forged_metal');
   }
 }
 
 export function build(id = entryId, ctx = {}) {
+  const isOptsOnly = id && typeof id === 'object';
+  const resolvedId = isOptsOnly ? entryId : (id || entryId);
+  const resolvedCtx = isOptsOnly ? id : (ctx || {});
   const effectiveCtx = {
-    ...ctx,
-    lodLevel: ctx.lodLevel ?? ctx.lod ?? 0,
+    ...resolvedCtx,
+    lodLevel: resolvedCtx.lodLevel ?? resolvedCtx.lod ?? 0,
   };
 
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
-  // Frontier Morningstar guild hall palette (valid VoxelV3SurfaceCraft paint kinds)
+  // Frontier Morningstar guild hall palette using VoxelV3SurfaceCraft paint()
   const pal = {
-    plinthStone: paint('ashlar', 0x565d66),
-    ashlarWall: paint('ashlar', 0x828891),
-    quoinLight: paint('ashlar', 0x9ea3ac),
-    buffPlaster: paint('plaster', 0xded6c6),
-    oakDark: paint('timber', 0x543a26),
-    pineBoard: paint('timber', 0x8f6b48),
-    floorPlank: paint('timber', 0x7a5c41),
+    plinthStone: coarsePaint('ashlar', 0x565d66, 4),
+    ashlarWall: coarsePaint('ashlar', 0x828891, 4),
+    quoinLight: coarsePaint('ashlar', 0x9ea3ac, 3),
+    mortarDeep: 0x5c626b,
+    buffPlaster: coarsePaint('plaster', 0xded6c6, 4),
+    oakDark: coarsePaint('timber', 0x543a26, 4),
+    pineBoard: coarsePaint('timber', 0x8f6b48, 4),
+    floorPlank: coarsePaint('timber', 0x7a5c41, 4),
     shutterGreen: paint('timber', 0x2f543b),
-    slateRoof: paint('tile', 0x46525f),
-    slateRidge: paint('tile', 0x5f6d7c),
+    slateRoof: coarsePaint('tile', 0x46525f, 4),
+    slateRidge: coarsePaint('tile', 0x5f6d7c, 4),
     forgedIron: paint('metal', 0x2f343a),
     goldTrim: paint('metal', 0xc99634),
     parchment: paint('plaster', 0xefe5c8),
@@ -404,205 +441,290 @@ export function build(id = entryId, ctx = {}) {
     clothCrimson: paint('silk', 0x8e2420),
   };
 
-  // 1. Flush Grounded Ashlar Flagstone Foundation & Deep South Porch Deck (y = 0, bufMinY === 0)
-  g.box(A - 4, 0, C - 4, B + 4, 0, PORCH_Z + 4, pal.plinthStone);
-  g.box(10, 0, CHIM_CZ - 7, A, 0, CHIM_CZ + 7, pal.plinthStone);
-  g.box(A + 3, 0, C + 3, B - 3, 0, D - 3, pal.floorPlank);
+  // 1. Flush Grounded Ashlar Flagstone Foundation & Deep South Porch Deck (y = 0..1, bufMinY === 0)
+  clampBox(g, A - 6, 0, C - 6, B + 6, 1, PORCH_Z + 6, pal.plinthStone);
+  clampBox(g, 16, 0, CHIM_CZ - 11, A, 1, CHIM_CZ + 11, pal.plinthStone);
+  clampBox(g, A + 5, 0, C + 5, B - 5, 1, D - 5, pal.floorPlank);
 
-  // 2. Two-Story Load-Bearing Guild Hall Shell (1F Grey Ashlar, 2F Buff Half-Timbered Plaster)
-  g.box(A, 1, C, B, FLOOR2 - 1, D, pal.ashlarWall);
-  g.box(A - 1, FLOOR2, C - 1, B + 1, PLATE, D + 1, pal.buffPlaster); // 1-cell jettied 2F loft
-  g.clearBox(A + 3, 1, C + 3, B - 3, PLATE - 1, D - 3);
+  // 2. Two-Story Load-Bearing Guild Hall Shell (1F Grey Ashlar, 2F Jettied Buff Half-Timbered Plaster)
+  clampBox(g, A, 2, C, B, FLOOR2 - 1, D, pal.ashlarWall);
+  clampBox(g, A - 2, FLOOR2, C - 2, B + 2, PLATE, D + 2, pal.buffPlaster);
+  g.clearBox(A + 5, 2, C + 5, B - 5, PLATE - 2, D - 5);
 
   // 3. Solid 2F Floor Slab, Proclamation Balcony & Deep Covered South Porch Roof (Built BEFORE Stairs!)
-  g.box(A + 3, FLOOR2 - 1, C + 3, B - 3, FLOOR2, D - 3, pal.floorPlank);
-  // Deep covered South bounty-board porch columns & pitched slate canopy roof (z = D+1 .. PORCH_Z)
-  for (const cx of [A + 2, 44, MID_X - 13, MID_X + 13, 92, B - 2]) {
-    g.box(cx - 1, 0, PORCH_Z - 2, cx + 1, 4, PORCH_Z, pal.quoinLight);
-    g.box(cx - 1, 5, PORCH_Z - 2, cx + 1, 31, PORCH_Z, pal.oakDark);
+  clampBox(g, A + 5, FLOOR2 - 2, C + 5, B - 5, FLOOR2, D - 5, pal.floorPlank);
+  // Deep covered South bounty-board porch columns & pitched slate canopy roof (z = D+2 .. PORCH_Z)
+  for (const cx of [A + 3, 70, MID_X - 21, MID_X + 21, 147, B - 3]) {
+    clampBox(g, cx - 2, 0, PORCH_Z - 3, cx + 2, 7, PORCH_Z + 1, pal.quoinLight);
+    clampBox(g, cx - 2, 8, PORCH_Z - 3, cx + 2, 50, PORCH_Z, pal.oakDark);
+    // Decorative diagonal oak porch brackets under eave tie-beam
+    clampBox(g, cx - 4, 44, PORCH_Z - 2, cx + 4, 48, PORCH_Z - 1, pal.oakDark);
   }
   // Porch eave tie-beam & sloped slate porch roof
-  g.box(A, 30, D + 1, B, 31, PORCH_Z + 1, pal.oakDark);
-  for (let dz = 0; dz < 22; dz += 1) {
-    const py = 32 + Math.floor((21 - dz) * 0.25);
-    g.box(A - 2, py, D + 1 + dz, B + 2, py + 1, D + 1 + dz, pal.slateRoof);
+  clampBox(g, A, 48, D + 2, B, 50, PORCH_Z + 2, pal.oakDark);
+  for (let dz = 0; dz < 35; dz += 1) {
+    const py = 51 + Math.floor((34 - dz) * 0.25);
+    clampBox(g, A - 3, py, D + 2 + dz, B + 3, py + 2, D + 2 + dz, pal.slateRoof);
   }
-  // 2F South Proclamation Balcony seated on center porch roof (x = MID_X - 14 .. MID_X + 14, z = D+1 .. D+9)
-  g.box(MID_X - 14, FLOOR2 - 1, D + 1, MID_X + 14, FLOOR2, D + 9, pal.oakDark);
-  g.box(MID_X - 14, FLOOR2 + 6, D + 9, MID_X + 14, FLOOR2 + 7, D + 9, pal.oakDark);
-  g.box(MID_X - 14, FLOOR2 + 6, D + 1, MID_X - 14, FLOOR2 + 7, D + 9, pal.oakDark);
-  g.box(MID_X + 14, FLOOR2 + 6, D + 1, MID_X + 14, FLOOR2 + 7, D + 9, pal.oakDark);
-  for (let bx = MID_X - 14; bx <= MID_X + 14; bx += 7) {
-    g.box(bx, FLOOR2 + 1, D + 9, bx, FLOOR2 + 6, D + 9, pal.oakDark);
+  // 2F South Proclamation Balcony seated on center porch roof
+  clampBox(g, MID_X - 22, FLOOR2 - 2, D + 2, MID_X + 22, FLOOR2, D + 15, pal.oakDark);
+  clampBox(g, MID_X - 22, FLOOR2 + 10, D + 14, MID_X + 22, FLOOR2 + 11, D + 15, pal.oakDark);
+  clampBox(g, MID_X - 22, FLOOR2 + 10, D + 2, MID_X - 21, FLOOR2 + 11, D + 15, pal.oakDark);
+  clampBox(g, MID_X + 21, FLOOR2 + 10, D + 2, MID_X + 22, FLOOR2 + 11, D + 15, pal.oakDark);
+  for (let bx = MID_X - 22; bx <= MID_X + 22; bx += 7) {
+    clampBox(g, bx, FLOOR2 + 1, D + 14, bx + 1, FLOOR2 + 10, D + 15, pal.oakDark);
   }
 
   // Interior ceiling tie-beams
-  for (const bx of [A + 24, MID_X, B - 24]) {
-    g.box(bx - 1, FLOOR2 - 2, C + 3, bx + 1, FLOOR2 - 2, D - 3, pal.oakDark);
-    g.box(bx - 1, PLATE - 2, C + 3, bx + 1, PLATE - 1, D - 3, pal.oakDark);
+  for (const bx of [A + 38, MID_X, B - 38]) {
+    clampBox(g, bx - 2, FLOOR2 - 4, C + 5, bx + 2, FLOOR2 - 3, D - 5, pal.oakDark);
+    clampBox(g, bx - 2, PLATE - 3, C + 5, bx + 2, PLATE - 2, D - 5, pal.oakDark);
   }
 
-  // 4. Continuous Walkable 1F -> 2F Oak Staircase (East Interior Wall: x = 103..114, width 1.20m)
-  // 17 solid oak steps (rise 0.20m, tread 0.30m), top step i=16 reaches y = FLOOR2 (34) flush!
-  g.clearBox(102, FLOOR2 - 2, 24, B - 3, FLOOR2 + 1, 60);
+  // 4. Continuous Walkable 1F -> 2F Oak Staircase (East Interior Wall: x = 165..183, width 1.1875m)
+  // 17 solid oak steps rising cleanly to FLOOR2 (54) flush!
+  g.clearBox(163, FLOOR2 - 3, 38, B - 5, FLOOR2 + 2, 96);
   for (let i = 0; i < 17; i += 1) {
-    const sy = 2 + i * 2; // 2, 4, ..., 34 (FLOOR2)
-    const sz = 58 - i * 2; // 58, 56, ..., 26 -> north edge sz-2 = 24 meets 2F landing z=17..23!
-    g.box(103, 1, sz - 2, B - 4, sy, sz, pal.floorPlank);
+    const sy = 3 + Math.round((i * (FLOOR2 - 3)) / 16);
+    const sz1 = 94 - Math.round(i * 3.25);
+    const sz0 = sz1 - 4;
+    clampBox(g, 165, 2, sz0, B - 6, sy, sz1, pal.floorPlank);
     // Generous headroom >= 2.80m above every step
-    g.clearBox(103, sy + 1, sz - 2, B - 4, PLATE - 2, sz);
+    g.clearBox(165, sy + 1, sz0, B - 6, PLATE - 3, sz1);
   }
-  // 2F stairwell safety balustrade seated 1 cell OUTSIDE cutout on solid 2F slab (detached_cells = 0!)
-  g.box(101, FLOOR2 + 1, 24, 101, FLOOR2 + 8, 61, pal.oakDark);
-  g.box(101, FLOOR2 + 1, 61, B - 4, FLOOR2 + 8, 61, pal.oakDark);
+  // 2F stairwell safety balustrade seated solidly on 2F slab outside cutout
+  clampBox(g, 161, FLOOR2 + 1, 38, 162, FLOOR2 + 13, 98, pal.oakDark);
+  clampBox(g, 161, FLOOR2 + 1, 97, B - 6, FLOOR2 + 13, 98, pal.oakDark);
 
-  // 5. Exterior Corner Quoins, Half-Timber Framing & Twin Outdoor Giant Bounty Notice Boards
-  for (const [qx, qz] of [[A - 1, C - 1], [B, C - 1], [A - 1, D], [B, D]]) {
-    for (let y = 1; y <= FLOOR2 - 3; y += 4) {
-      g.box(qx - 1, y, qz - 1, qx + 1, y + 2, qz + 1, (y >> 2) & 1 ? pal.quoinLight : pal.plinthStone);
+  // 5. 6.25cm Architectural Relief (wallFrame, steppedPier, archRing) & Half-Timber Framing
+  const fSouth = wallFrame(g, 'front', D);
+  const fNorth = wallFrame(g, 'rear', C);
+  const fWest = wallFrame(g, 'left', A);
+  const fEast = wallFrame(g, 'right', B);
+
+  // Stepped ashlar pilasters & stringcourses on 1F masonry walls
+  for (const px of [A + 6, 78, 140, B - 6]) {
+    steppedPier(fSouth, { center: px, base: 1, spring: FLOOR2 - 2, half: 3, stone: pal.quoinLight, trim: pal.plinthStone });
+    steppedPier(fNorth, { center: px, base: 1, spring: FLOOR2 - 2, half: 3, stone: pal.quoinLight, trim: pal.plinthStone });
+  }
+  for (const pz of [C + 8, 56, 94, D - 8]) {
+    if (Math.abs(pz - CHIM_CZ) > 16) {
+      steppedPier(fWest, { center: pz, base: 1, spring: FLOOR2 - 2, half: 3, stone: pal.quoinLight, trim: pal.plinthStone });
+    }
+    steppedPier(fEast, { center: pz, base: 1, spring: FLOOR2 - 2, half: 3, stone: pal.quoinLight, trim: pal.plinthStone });
+  }
+
+  // Horizontal ashlar plinth cap, 2F jetty oak sill beam & eave cornice on all 4 facades
+  for (const [stamp, u0, u1] of [
+    [fSouth, A, B],
+    [fNorth, A, B],
+    [fWest, C, D],
+    [fEast, C, D],
+  ]) {
+    stamp(u0, 2, 1, u1, 5, 2, pal.plinthStone);
+    stamp(u0, FLOOR2 - 2, 1, u1, FLOOR2, 3, pal.oakDark);
+    stamp(u0, PLATE - 3, 2, u1, PLATE - 1, 4, pal.oakDark);
+    // Decorative corbel dentils under 2F jetty beam
+    for (let u = u0 + 6; u <= u1 - 6; u += 10) {
+      stamp(u, FLOOR2 - 4, 1, u + 2, FLOOR2 - 3, 3, pal.oakDark);
     }
   }
-  for (const px of [A, A + 24, MID_X - 14, MID_X + 14, B - 24, B]) {
-    g.box(px, FLOOR2, D + 1, px + 1, PLATE, D + 2, pal.oakDark);
-    g.box(px, FLOOR2, C - 2, px + 1, PLATE, C - 1, pal.oakDark);
+
+  // Exterior alternating ashlar corner quoins on 1F
+  for (const [qx, qz] of [[A - 1, C - 1], [B, C - 1], [A - 1, D], [B, D]]) {
+    for (let y = 2; y <= FLOOR2 - 5; y += 6) {
+      clampBox(g, qx - 2, y, qz - 2, qx + 2, y + 3, qz + 2, (Math.floor(y / 6) % 2) === 0 ? pal.quoinLight : pal.plinthStone);
+    }
   }
+
+  // 2F Jettied half-timber oak posts & mid-rail framing on South, North, East & West
+  for (const px of [A - 2, A + 38, MID_X - 22, MID_X + 22, B - 38, B + 1]) {
+    clampBox(g, px, FLOOR2, D + 2, px + 2, PLATE, D + 3, pal.oakDark);
+    clampBox(g, px, FLOOR2, C - 3, px + 2, PLATE, C - 2, pal.oakDark);
+  }
+  clampBox(g, A - 2, FLOOR2 + 12, D + 2, B + 2, FLOOR2 + 13, D + 3, pal.oakDark);
+  clampBox(g, A - 2, FLOOR2 + 12, C - 3, B + 2, FLOOR2 + 13, C - 2, pal.oakDark);
+  for (const pz of [C - 2, 54, 92, D + 1]) {
+    clampBox(g, A - 3, FLOOR2, pz, A - 2, PLATE, pz + 2, pal.oakDark);
+    clampBox(g, B + 2, FLOOR2, pz, B + 3, PLATE, pz + 2, pal.oakDark);
+  }
+
   // Twin outdoor giant pinned-parchment bounty notice boards under South porch roof
-  stampBountyBoard(g, 26, 48, 92, 1, pal);
-  stampBountyBoard(g, 88, 110, 92, 1, pal);
+  stampBountyBoard(g, 42, 77, 147, 2, pal);
+  stampBountyBoard(g, 141, 176, 147, 2, pal);
 
-  // 6. Unobstructed Portals Carved via `g.clearBox` (Zero Glass in Passages)
-  // 6a. Main South Guild Portal (`2.30m` wide x `2.60m` tall)
-  g.clearBox(MID_X - DOOR_HALF_W, 1, D - 4, MID_X + DOOR_HALF_W, DOOR_H, D + 4);
-  g.box(MID_X - DOOR_HALF_W - 2, 1, D, MID_X - DOOR_HALF_W - 1, DOOR_H + 1, D + 2, pal.quoinLight);
-  g.box(MID_X + DOOR_HALF_W + 1, 1, D, MID_X + DOOR_HALF_W + 2, DOOR_H + 1, D + 2, pal.quoinLight);
-  g.box(MID_X - DOOR_HALF_W - 2, DOOR_H + 1, D, MID_X + DOOR_HALF_W + 2, DOOR_H + 3, D + 2, pal.quoinLight);
-  g.box(MID_X - 2, DOOR_H + 1, D + 1, MID_X + 2, DOOR_H + 4, D + 3, pal.goldTrim);
+  // 6. Unobstructed Portals Carved via `g.clearBox` + `archRing` Surrounds (Zero Glass in Passages)
+  // 6a. Main South Guild Portal (`2.3125m` wide x `2.625m` tall)
+  g.clearBox(MID_X - DOOR_HALF_W, 2, D - 6, MID_X + DOOR_HALF_W, DOOR_H + 1, D + 6);
+  fSouth(MID_X - DOOR_HALF_W - 3, 2, 0, MID_X - DOOR_HALF_W - 1, 28, 3, pal.quoinLight);
+  fSouth(MID_X + DOOR_HALF_W + 1, 2, 0, MID_X + DOOR_HALF_W + 3, 28, 3, pal.quoinLight);
+  archRing(fSouth, {
+    center: MID_X,
+    spring: 25,
+    radius: DOOR_HALF_W,
+    thickness: 4,
+    depth: 5,
+    stone: pal.quoinLight,
+    joint: pal.mortarDeep,
+    key: pal.goldTrim,
+  });
 
-  // 6b. North Rear Service Portal (`1.70m` wide x `2.40m` tall)
-  g.clearBox(60, 1, C - 4, 76, 24, C + 4);
-  g.box(58, 1, C - 1, 59, 25, C, pal.oakDark);
-  g.box(77, 1, C - 1, 78, 25, C, pal.oakDark);
-  g.box(57, 25, C - 2, 79, 27, C, pal.oakDark);
+  // 6b. North Rear Service Portal (`1.6875m` wide x `2.4375m` tall)
+  g.clearBox(96, 2, C - 6, 122, 40, C + 6);
+  fNorth(93, 2, 0, 95, 28, 3, pal.oakDark);
+  fNorth(123, 2, 0, 125, 28, 3, pal.oakDark);
+  archRing(fNorth, {
+    center: 109,
+    spring: 26,
+    radius: 14,
+    thickness: 3,
+    depth: 4,
+    stone: pal.quoinLight,
+    joint: pal.mortarDeep,
+    key: pal.goldTrim,
+  });
 
-  // 6c. 2F South Proclamation Balcony Door (`1.50m` wide x `2.30m` tall)
-  g.clearBox(MID_X - 7, FLOOR2 + 1, D - 3, MID_X + 7, FLOOR2 + 23, D + 3);
-  g.box(MID_X - 8, FLOOR2 + 1, D + 1, MID_X - 8, FLOOR2 + 23, D + 2, pal.oakDark);
-  g.box(MID_X + 8, FLOOR2 + 1, D + 1, MID_X + 8, FLOOR2 + 23, D + 2, pal.oakDark);
-  g.box(MID_X - 8, FLOOR2 + 24, D + 1, MID_X + 8, FLOOR2 + 25, D + 2, pal.oakDark);
+  // 6c. 2F South Proclamation Balcony Door (`1.50m` wide x `2.3125m` tall)
+  g.clearBox(MID_X - 11, FLOOR2 + 1, D - 5, MID_X + 11, FLOOR2 + 37, D + 5);
+  fSouth(MID_X - 13, FLOOR2 + 1, 2, MID_X - 12, FLOOR2 + 37, 4, pal.oakDark);
+  fSouth(MID_X + 12, FLOOR2 + 1, 2, MID_X + 13, FLOOR2 + 37, 4, pal.oakDark);
+  archRing(fSouth, {
+    center: MID_X,
+    spring: FLOOR2 + 27,
+    radius: 11,
+    thickness: 3,
+    depth: 4,
+    stone: pal.oakDark,
+    joint: pal.mortarDeep,
+    key: pal.goldTrim,
+  });
 
-  // 7. Twelve Shuttered Leaded Guild Windows
+  // 7. Twelve Shuttered Leaded Guild Windows + Stone Relieving Arch Hoods on 1F Bays
   for (const w of WINDOW_BAYS) {
     cutGuildWindow(g, w, pal);
   }
+  for (const wx of [59, 158]) {
+    archRing(fSouth, { center: wx, spring: 34, radius: 9, thickness: 3, depth: 3, stone: pal.quoinLight, joint: pal.mortarDeep, key: pal.goldTrim });
+  }
+  for (const wx of [64, 150]) {
+    archRing(fNorth, { center: wx, spring: 34, radius: 9, thickness: 3, depth: 3, stone: pal.quoinLight, joint: pal.mortarDeep, key: pal.goldTrim });
+  }
+  archRing(fWest, { center: 109, spring: 34, radius: 9, thickness: 3, depth: 3, stone: pal.quoinLight, joint: pal.mortarDeep, key: pal.goldTrim });
+  archRing(fEast, { center: 109, spring: 34, radius: 9, thickness: 3, depth: 3, stone: pal.quoinLight, joint: pal.mortarDeep, key: pal.goldTrim });
 
-  // 8. Steep Slate-Shingle Gable Roof, Twin Dormers & Grounded Louvered Ridge Cupola (100% 6-Connected!)
-  const roofX0 = A - 6; // 12
-  const roofX1 = B + 6; // 124
-  const roofZ0 = C - 5; // 9
-  const roofZ1 = D + 5; // 87
-  const midZ = Math.floor((roofZ0 + roofZ1) * 0.5); // 48
-  const roofRise = 26;
-  g.box(roofX0, PLATE, roofZ0, roofX1, PLATE, roofZ1, pal.oakDark);
+  // 8. Steep Slate-Shingle Gable Roof, Twin Dormers & Grounded Louvered Ridge Cupola
+  const roofX0 = A - 9; // 20
+  const roofX1 = B + 9; // 198
+  const roofZ0 = C - 8; // 14
+  const roofZ1 = D + 8; // 139
+  const midZ = Math.floor((roofZ0 + roofZ1) * 0.5); // 76
+  const roofRise = 42;
+  clampBox(g, roofX0, PLATE, roofZ0, roofX1, PLATE + 1, roofZ1, pal.oakDark);
   for (let dy = 1; dy <= roofRise; dy += 1) {
     const y = PLATE + dy;
-    const insetZ = Math.round(dy * 1.5);
+    const insetZ = Math.round(dy * 1.48);
     const rz0 = roofZ0 + insetZ;
     const rz1 = roofZ1 - insetZ;
     if (rz0 > rz1) break;
-    g.box(A - 1, y, rz0, A + 1, y, rz1, pal.buffPlaster);
-    g.box(B - 1, y, rz0, B + 1, y, rz1, pal.buffPlaster);
-    g.box(roofX0, y, rz0, roofX1, y, Math.min(rz0 + 3, rz1), pal.slateRoof);
-    g.box(roofX0, y, Math.max(rz1 - 3, rz0), roofX1, y, rz1, pal.slateRoof);
+    clampBox(g, A - 2, y, rz0, A + 2, y, rz1, pal.buffPlaster);
+    clampBox(g, B - 2, y, rz0, B + 2, y, rz1, pal.buffPlaster);
+    const rCol = dy % 5 === 0 ? pal.slateRidge : pal.slateRoof;
+    clampBox(g, roofX0, y, rz0, roofX1, y, Math.min(rz0 + 4, rz1), rCol);
+    clampBox(g, roofX0, y, Math.max(rz1 - 4, rz0), roofX1, y, rz1, rCol);
   }
-  const ridgeY = PLATE + roofRise;
-  g.box(roofX0, ridgeY, midZ - 1, roofX1, ridgeY + 2, midZ + 1, pal.slateRidge);
+  const ridgeY = PLATE + roofRise; // 144
+  clampBox(g, roofX0, ridgeY, midZ - 2, roofX1, ridgeY + 3, midZ + 2, pal.slateRidge);
 
-  // Grounded louvered ridge vent cupola seated solidly on the closed ridge
-  g.box(MID_X - 6, ridgeY - 1, midZ - 5, MID_X + 6, ridgeY + 2, midZ + 5, pal.oakDark);
-  for (const [cx, cz] of [[MID_X - 5, midZ - 4], [MID_X + 5, midZ - 4], [MID_X - 5, midZ + 4], [MID_X + 5, midZ + 4]]) {
-    g.box(cx, ridgeY + 3, cz, cx, ridgeY + 8, cz, pal.oakDark);
+  // Grounded louvered ridge vent cupola seated solidly on the closed ridge (peaks at y = 169)
+  clampBox(g, MID_X - 10, ridgeY - 1, midZ - 8, MID_X + 10, ridgeY + 3, midZ + 8, pal.oakDark);
+  for (const [cx, cz] of [[MID_X - 8, midZ - 6], [MID_X + 8, midZ - 6], [MID_X - 8, midZ + 6], [MID_X + 8, midZ + 6]]) {
+    clampBox(g, cx - 1, ridgeY + 4, cz - 1, cx + 1, ridgeY + 13, cz + 1, pal.oakDark);
   }
-  g.box(MID_X - 6, ridgeY + 8, midZ - 5, MID_X + 6, ridgeY + 9, midZ + 5, pal.slateRoof);
-  g.box(MID_X - 4, ridgeY + 10, midZ - 3, MID_X + 4, ridgeY + 11, midZ + 3, pal.slateRoof);
-  g.box(MID_X - 2, ridgeY + 12, midZ - 1, MID_X + 2, ridgeY + 12, midZ + 1, pal.goldTrim);
-  g.box(MID_X, ridgeY + 13, midZ, MID_X, ridgeY + 15, midZ, pal.goldTrim);
+  clampBox(g, MID_X - 10, ridgeY + 13, midZ - 8, MID_X + 10, ridgeY + 15, midZ + 8, pal.slateRoof);
+  clampBox(g, MID_X - 7, ridgeY + 16, midZ - 5, MID_X + 7, ridgeY + 18, midZ + 5, pal.slateRidge);
+  clampBox(g, MID_X - 3, ridgeY + 19, midZ - 2, MID_X + 3, ridgeY + 20, midZ + 2, pal.goldTrim, 'forged_metal');
+  clampBox(g, MID_X, ridgeY + 21, midZ, MID_X, ridgeY + 24, midZ, pal.goldTrim, 'forged_metal');
 
   // Twin South roof dormers bonded directly into roof slope
-  for (const dx of [44, 92]) {
-    g.box(dx - 5, PLATE + 1, D - 10, dx + 5, PLATE + 12, D - 1, pal.buffPlaster);
-    g.clearBox(dx - 3, PLATE + 4, D - 6, dx + 3, PLATE + 9, D);
-    g.box(dx, PLATE + 4, D - 2, dx, PLATE + 9, D - 2, pal.oakDark);
-    g.box(dx - 7, PLATE + 12, D - 12, dx + 7, PLATE + 14, D + 1, pal.slateRoof);
+  for (const dx of [70, 147]) {
+    clampBox(g, dx - 8, PLATE + 2, D - 16, dx + 8, PLATE + 19, D - 1, pal.buffPlaster);
+    g.clearBox(dx - 5, PLATE + 6, D - 10, dx + 5, PLATE + 14, D + 1);
+    clampBox(g, dx, PLATE + 6, D - 3, dx, PLATE + 14, D - 3, pal.oakDark);
+    clampBox(g, dx - 11, PLATE + 19, D - 19, dx + 11, PLATE + 22, D + 2, pal.slateRoof);
   }
 
   // 9. West Stone Hearth & Real Continuous Hollow Vertical Chimney Flue
-  g.box(10, 0, CHIM_CZ - 6, A + 2, FLOOR2 - 1, CHIM_CZ + 6, pal.ashlarWall);
-  g.box(11, FLOOR2, CHIM_CZ - 5, A + 1, CHIM_TOP - 2, CHIM_CZ + 5, pal.plinthStone);
-  g.box(10, CHIM_TOP - 2, CHIM_CZ - 6, A + 1, CHIM_TOP, CHIM_CZ + 6, pal.quoinLight);
+  clampBox(g, 16, 0, CHIM_CZ - 10, A + 3, FLOOR2 - 1, CHIM_CZ + 10, pal.ashlarWall);
+  clampBox(g, 18, FLOOR2, CHIM_CZ - 8, A + 2, CHIM_TOP - 3, CHIM_CZ + 8, pal.plinthStone);
+  clampBox(g, 16, CHIM_TOP - 3, CHIM_CZ - 10, A + 2, CHIM_TOP, CHIM_CZ + 10, pal.quoinLight);
   // Open 1F hearth firebox + grounded iron grate & warm hearth embers
-  g.clearBox(14, 1, CHIM_CZ - 4, A + 4, 11, CHIM_CZ + 4);
-  g.box(A + 2, 1, CHIM_CZ - 5, A + 4, 12, CHIM_CZ - 4, pal.quoinLight);
-  g.box(A + 2, 1, CHIM_CZ + 4, A + 4, 12, CHIM_CZ + 5, pal.quoinLight);
-  g.box(A + 2, 12, CHIM_CZ - 6, A + 5, 13, CHIM_CZ + 6, pal.oakDark);
-  g.box(16, 1, CHIM_CZ - 3, 20, 1, CHIM_CZ + 3, pal.forgedIron);
-  g.box(17, 2, CHIM_CZ - 2, 19, 3, CHIM_CZ + 2, 0xff862c, 'emissive_lamp');
+  g.clearBox(22, 2, CHIM_CZ - 6, A + 6, 18, CHIM_CZ + 6);
+  clampBox(g, A + 3, 2, CHIM_CZ - 8, A + 6, 19, CHIM_CZ - 6, pal.quoinLight);
+  clampBox(g, A + 3, 2, CHIM_CZ + 6, A + 6, 19, CHIM_CZ + 8, pal.quoinLight);
+  clampBox(g, A + 3, 19, CHIM_CZ - 10, A + 8, 21, CHIM_CZ + 10, pal.oakDark);
+  clampBox(g, 25, 2, CHIM_CZ - 5, 32, 3, CHIM_CZ + 5, pal.forgedIron, 'forged_metal');
+  clampBox(g, 27, 4, CHIM_CZ - 3, 30, 5, CHIM_CZ + 3, 0xff862c, 'emissive_lamp');
   // Continuous unobstructed hollow vertical chimney flue through roof overhang to sky
-  g.clearBox(13, 6, CHIM_CZ - 2, 17, CHIM_TOP + 2, CHIM_CZ + 2);
+  g.clearBox(21, 10, CHIM_CZ - 3, 27, CHIM_TOP + 3, CHIM_CZ + 3);
 
   // 10. Rich 1F & 2F Guild Hall Interior Furnishing (Grounded, Wide Walkways)
   // 10a. 1F Giant Indoor Bounty & Contract Board along North-West wall
-  stampBountyBoard(g, 28, 52, 18, 1, pal);
+  stampBountyBoard(g, 45, 83, 29, 2, pal);
   // 10b. 1F Guild Clerk Verification Counter (North-East bay, clear of stair entrance)
-  g.box(78, 1, 34, 96, 8, 37, pal.oakDark);
-  g.box(77, 9, 33, 97, 9, 38, pal.pineBoard);
-  g.box(85, 10, 35, 89, 10, 36, pal.parchment);
+  clampBox(g, 125, 2, 54, 154, 13, 59, pal.oakDark);
+  clampBox(g, 123, 14, 53, 155, 15, 61, pal.pineBoard);
+  clampBox(g, 136, 16, 56, 142, 16, 58, pal.parchment);
   // 10c. 1F Adventurer Briefing Table (Center-West, clear of main doorway)
-  g.box(34, 1, 56, 50, 5, 64, pal.oakDark);
-  g.box(33, 6, 55, 51, 6, 65, pal.pineBoard);
-  g.box(36, 1, 51, 48, 3, 53, pal.oakDark);
-  g.box(36, 1, 67, 48, 3, 69, pal.oakDark);
+  clampBox(g, 54, 2, 90, 80, 9, 102, pal.oakDark);
+  clampBox(g, 53, 10, 88, 82, 11, 104, pal.pineBoard);
+  clampBox(g, 58, 2, 82, 77, 5, 85, pal.oakDark);
+  clampBox(g, 58, 2, 107, 77, 5, 110, pal.oakDark);
 
   // 10d. 2F Hunter Briefing Tactical Table & Bounty Archive Shelves
-  g.box(MID_X - 12, FLOOR2 + 1, 44, MID_X + 12, FLOOR2 + 6, 54, pal.oakDark);
-  g.box(MID_X - 13, FLOOR2 + 7, 43, MID_X + 13, FLOOR2 + 7, 55, pal.pineBoard);
-  g.box(MID_X - 10, FLOOR2 + 8, 46, MID_X + 10, FLOOR2 + 8, 52, pal.clothCrimson);
-  g.box(MID_X - 5, FLOOR2 + 8, 48, MID_X + 5, FLOOR2 + 8, 50, pal.parchment);
+  clampBox(g, MID_X - 19, FLOOR2 + 1, 70, MID_X + 19, FLOOR2 + 10, 86, pal.oakDark);
+  clampBox(g, MID_X - 21, FLOOR2 + 11, 69, MID_X + 21, FLOOR2 + 12, 88, pal.pineBoard);
+  clampBox(g, MID_X - 16, FLOOR2 + 13, 74, MID_X + 16, FLOOR2 + 13, 83, pal.clothCrimson);
+  clampBox(g, MID_X - 8, FLOOR2 + 13, 77, MID_X + 8, FLOOR2 + 13, 80, pal.parchment);
   // Archive scroll shelves along North 2F wall
-  g.box(30, FLOOR2 + 1, 18, 56, FLOOR2 + 18, 22, pal.oakDark);
-  for (const sy of [FLOOR2 + 6, FLOOR2 + 12]) {
-    g.box(32, sy, 19, 54, sy + 2, 22, pal.parchment);
+  clampBox(g, 48, FLOOR2 + 1, 29, 90, FLOOR2 + 29, 35, pal.oakDark);
+  for (const sy of [FLOOR2 + 10, FLOOR2 + 19]) {
+    clampBox(g, 51, sy, 30, 86, sy + 3, 35, pal.parchment);
   }
   // 2F On-duty hunter rest cot (South-West loft alcove)
-  g.box(24, FLOOR2 + 1, 56, 34, FLOOR2 + 4, 68, pal.oakDark);
-  g.box(25, FLOOR2 + 5, 57, 33, FLOOR2 + 6, 67, pal.parchment);
-  g.box(25, FLOOR2 + 6, 61, 33, FLOOR2 + 6, 67, pal.clothCrimson);
+  clampBox(g, 38, FLOOR2 + 1, 90, 54, FLOOR2 + 7, 109, pal.oakDark);
+  clampBox(g, 40, FLOOR2 + 8, 91, 53, FLOOR2 + 10, 107, pal.parchment);
+  clampBox(g, 40, FLOOR2 + 10, 98, 53, FLOOR2 + 10, 107, pal.clothCrimson);
 
   // 11. Nocturnal Bounty-Board & Hall Lanterns (100% Bonded) + Guild Banner Crossbars
-  // Hanging directly from covered South porch roof right above BOTH outdoor bounty boards!
-  stampHangingLantern(g, 37, 31, 95, pal.forgedIron, pal.goldTrim);
-  stampHangingLantern(g, 99, 31, 95, pal.forgedIron, pal.goldTrim);
-  stampHangingLantern(g, MID_X - 13, 30, PORCH_Z - 2, pal.forgedIron, pal.goldTrim);
-  stampHangingLantern(g, MID_X + 13, 30, PORCH_Z - 2, pal.forgedIron, pal.goldTrim);
-  // Interior 1F & 2F hanging lanterns
-  stampHangingLantern(g, MID_X, FLOOR2 - 2, 50, pal.forgedIron, pal.goldTrim);
-  stampHangingLantern(g, MID_X, PLATE - 2, 50, pal.forgedIron, pal.goldTrim);
+  stampHangingLantern(g, 59, 50, 152, pal.forgedIron, pal.goldTrim);
+  stampHangingLantern(g, 158, 50, 152, pal.forgedIron, pal.goldTrim);
+  stampHangingLantern(g, MID_X - 21, 48, PORCH_Z - 3, pal.forgedIron, pal.goldTrim);
+  stampHangingLantern(g, MID_X + 21, 48, PORCH_Z - 3, pal.forgedIron, pal.goldTrim);
+  stampHangingLantern(g, MID_X, FLOOR2 - 3, 80, pal.forgedIron, pal.goldTrim);
+  stampHangingLantern(g, MID_X, PLATE - 3, 80, pal.forgedIron, pal.goldTrim);
 
   // Solid wall/column-anchored crossbars directly above crimson/gold guild banners
   for (const b of BANNER_ANCHORS) {
-    const anchorZ = b.z > D + 10 ? PORCH_Z - 1 : D;
-    g.box(b.x - 3, b.y, b.z - 1, b.x + 3, b.y + 1, b.z, pal.oakDark);
-    g.box(b.x, b.y, anchorZ, b.x, b.y + 1, b.z, pal.forgedIron);
+    const anchorZ = b.z > D + 16 ? PORCH_Z - 2 : D;
+    clampBox(g, b.x - 5, b.y, b.z - 2, b.x + 5, b.y + 1, b.z, pal.oakDark);
+    clampBox(g, b.x, b.y, anchorZ, b.x, b.y + 1, b.z, pal.forgedIron, 'forged_metal');
   }
 
+  // Final clearance re-assertion for portals and hollow chimney flue
+  g.clearBox(MID_X - DOOR_HALF_W, 2, D - 6, MID_X + DOOR_HALF_W, DOOR_H + 1, D + 6);
+  g.clearBox(96, 2, C - 6, 122, 40, C + 6);
+  g.clearBox(MID_X - 11, FLOOR2 + 1, D - 5, MID_X + 11, FLOOR2 + 37, D + 5);
+  g.clearBox(21, 10, CHIM_CZ - 3, 27, CHIM_TOP + 3, CHIM_CZ + 3);
+
   // Mandatory P3B inspection hook
-  ctx.inspectGrid?.(g, 'root');
+  effectiveCtx.inspectGrid?.(g, 'root');
 
   // 12. Build Warm Leaded Glass Panes & Guild Banners using strict P3B schema
   const glassPanes = Object.freeze(
     WINDOW_BAYS.map((w) => {
-      const gx = w.axis === 'z' ? w.u + 0.5 : w.wallOuter + w.inward * 1.5 + 0.5;
+      const gx = w.axis === 'z' ? w.u + 0.5 : w.wallOuter + w.inward * 2.5 + 0.5;
       const gy = w.y0 + w.h * 0.5;
-      const gz = w.axis === 'z' ? w.wallOuter + w.inward * 1.5 + 0.5 : w.u + 0.5;
+      const gz = w.axis === 'z' ? w.wallOuter + w.inward * 2.5 + 0.5 : w.u + 0.5;
       return Object.freeze({
         position: Object.freeze([toLocalX(gx), toLocalY(gy), toLocalZ(gz)]),
         size: Object.freeze([+((w.halfU * 2 + 1) * VS).toFixed(4), +(w.h * VS).toFixed(4)]),
@@ -620,7 +742,7 @@ export function build(id = entryId, ctx = {}) {
         position: Object.freeze([
           toLocalX(b.x),
           +(toLocalY(b.y) - b.h * 0.5).toFixed(4),
-          toLocalZ(b.z + 0.25),
+          toLocalZ(b.z + 0.4),
         ]),
         size: Object.freeze([b.w, b.h]),
         rotation: Object.freeze([0, 0, 0]),
@@ -632,10 +754,11 @@ export function build(id = entryId, ctx = {}) {
     )
   );
 
-  return finish(id, g, effectiveCtx, {
+  return finish(resolvedId, g, effectiveCtx, {
     roughness: 0.85,
     metalness: 0.1,
     groundOffsetY: 0,
+    voxelSizeMeters: VS,
     facadePlan,
     interiorMeta,
     furnishingMeta,

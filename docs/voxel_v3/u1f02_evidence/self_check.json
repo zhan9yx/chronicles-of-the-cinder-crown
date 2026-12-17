@@ -1,0 +1,179 @@
+{
+  "wave": "U1F02",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalModified": [],
+  "illegalUntracked": [],
+  "results": [
+    {
+      "id": "c10_rdw_ironchain_slab_bridge",
+      "relPath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_ironchain_slab_bridge.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 64088,
+      "newVerts": 190796,
+      "lod1Verts": 89896,
+      "minVerts": 95000,
+      "maxVerts": 335000,
+      "oldColors": 1692,
+      "newColors": 4237,
+      "minColors": 2030,
+      "oldSizeM": [
+        14,
+        7.2,
+        6.4
+      ],
+      "newSizeM": [
+        14,
+        7.125,
+        6.375
+      ],
+      "driftPct": [
+        0,
+        1.04,
+        0.39
+      ],
+      "minY": 0,
+      "drawCalls": 3,
+      "errors": []
+    },
+    {
+      "id": "c10_rdw_masonry_elevated_aqueduct",
+      "relPath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_masonry_elevated_aqueduct.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 58176,
+      "newVerts": 187524,
+      "lod1Verts": 90224,
+      "minVerts": 95000,
+      "maxVerts": 335000,
+      "oldColors": 1491,
+      "newColors": 5709,
+      "minColors": 2000,
+      "oldSizeM": [
+        14.72,
+        9.84,
+        5.12
+      ],
+      "newSizeM": [
+        14.75,
+        9.8125,
+        5.0626
+      ],
+      "driftPct": [
+        0.2,
+        0.28,
+        1.12
+      ],
+      "minY": 0,
+      "drawCalls": 6,
+      "errors": []
+    },
+    {
+      "id": "c10_rdw_twinpier_covered_bridge",
+      "relPath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_twinpier_covered_bridge.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 90204,
+      "newVerts": 302416,
+      "lod1Verts": 124856,
+      "minVerts": 126286,
+      "maxVerts": 335000,
+      "oldColors": 3448,
+      "newColors": 6516,
+      "minColors": 4138,
+      "oldSizeM": [
+        14.4,
+        8.8,
+        7.2
+      ],
+      "newSizeM": [
+        14.375,
+        8.8125,
+        7.1876
+      ],
+      "driftPct": [
+        0.17,
+        0.14,
+        0.17
+      ],
+      "minY": 0,
+      "drawCalls": 8,
+      "errors": []
+    },
+    {
+      "id": "c11_mch_fruitwood_cured_smokehouse",
+      "relPath": "src/content/packs/premises/artisan_workshops_and_machines/p3b_c11_mch_fruitwood_cured_smokehouse.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 89860,
+      "newVerts": 270120,
+      "lod1Verts": 110740,
+      "minVerts": 125804,
+      "maxVerts": 335000,
+      "oldColors": 1936,
+      "newColors": 8143,
+      "minColors": 2323,
+      "oldSizeM": [
+        10.96,
+        12.48,
+        9.28
+      ],
+      "newSizeM": [
+        10.9376,
+        12.4375,
+        9.375
+      ],
+      "driftPct": [
+        0.2,
+        0.34,
+        1.02
+      ],
+      "minY": 0,
+      "drawCalls": 6,
+      "errors": []
+    },
+    {
+      "id": "c11_trp_icecavern_stove_felt_tent",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_icecavern_stove_felt_tent.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 107060,
+      "newVerts": 174172,
+      "lod1Verts": 82960,
+      "minVerts": 149884,
+      "maxVerts": 335000,
+      "oldColors": 5963,
+      "newColors": 7734,
+      "minColors": 7156,
+      "oldSizeM": [
+        10.16,
+        7.6,
+        9.2
+      ],
+      "newSizeM": [
+        10.1876,
+        7.625,
+        9.1876
+      ],
+      "driftPct": [
+        0.27,
+        0.33,
+        0.13
+      ],
+      "minY": 0,
+      "drawCalls": 3,
+      "errors": []
+    }
+  ]
+}

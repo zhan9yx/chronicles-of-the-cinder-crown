@@ -1,70 +1,86 @@
 /**
  * @file src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_star_refraction_plinth.js
- * Phase 4 P4S2 Standalone Architectural Module:
+ * Phase 4 P4S2 Standalone Architectural Module (Variant B 6.25cm Refined):
  * `c9_dws_str_star_refraction_plinth` - 星纹折光石盘 (Astral Refraction Dial Plinth).
  *
  * Architectural craft:
- *  1. Ground-flush stepped midnight-slate & star-marble observatory plinth (`y = 0`,
+ *  1. Ground-flush stepped midnight-slate and star-marble observatory plinth (`y = 0`,
  *     `groundOffsetY = 0`) with 4 cardinal staircases, 4 corner astral mirror beacon
  *     pillars (`emissive_rune` + `emissive_glow` >= 2x2x2), and a front-right dry-cavity
  *     star-mirror reflection pool fed by a gilded bronze spout (ZERO baked water_surface
- *     voxels; pool & spout pour declared via static top-level `waterLayout` v2).
- *  2. Four-sided arched star-marble & night-slate astronomical colonnade (`+Z` main portal)
- *     crowned by a clerestory prism-window drum (`glassPanes = 4`), six-tiered stepped
- *     night-slate dome with gilded-bronze meridian ribs, and a glowing astrolabe spire
- *     (`detached_cells = 0`).
- *  3. Central constellation refraction dial dais, west bench & north star-chart lectern;
+ *     voxels; pool and spout pour declared via static top-level `waterLayout` v2).
+ *  2. Four-sided arched star-marble and night-slate astronomical colonnade (`+Z` main portal)
+ *     carved with `wallFrame`, `steppedPier`, and `archRing` 6.25cm relief, crowned by a
+ *     clerestory prism-window drum (`glassPanes = 4`), ten-tiered stepped night-slate dome
+ *     with gilded-bronze meridian ribs, and a glowing astrolabe spire (`detached_cells = 0`).
+ *  3. Central constellation refraction dial dais, west bench and north star-chart lectern;
  *     6 deep-blue astronomical banners (`clothParts = 6`); and 4 pivot-centered local-space
  *     `kineticParts` (`astral_refraction_prism`, `star_dial_turntable`, `orbital_astrolabe_ring`,
  *     and `front_prism_lantern`).
  */
 
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_dws_str_star_refraction_plinth';
 
-const VS = 0.1;
-const DIM_X = 112;
-const DIM_Y = 98;
-const DIM_Z = 112;
+const VS = 0.0625; // 1/16m (scaled S = 1.6 from 0.10m baseline)
+const S = 1.6;
+const sc = (v) => Math.round(v * S);
 
-// Exact occupied bounds: x = 4..107 (10.4m), z = 4..107 (10.4m)
-const OCC_X0 = 4;
-const OCC_X1 = 107;
-const OCC_Z0 = 4;
-const OCC_Z1 = 107;
+const DIM_X = 180;
+const DIM_Y = 158;
+const DIM_Z = 180;
 
-const CENTER_X = (OCC_X0 + OCC_X1 + 1) / 2; // 56.0
-const CENTER_Z = (OCC_Z0 + OCC_Z1 + 1) / 2; // 56.0
-const CX = 56;
-const CZ = 56;
+// Exact occupied bounds: x = 6..171 (166 voxels = 10.375m), z = 6..171 (166 voxels = 10.375m)
+const OCC_X0 = 6;
+const OCC_X1 = 171;
+const OCC_Z0 = 6;
+const OCC_Z1 = 171;
 
-function toLocalX(vx) {
-  return Number(((vx - CENTER_X) * VS).toFixed(3));
+const CENTER_X = (OCC_X0 + OCC_X1 + 1) / 2; // 89.0
+const CENTER_Z = (OCC_Z0 + OCC_Z1 + 1) / 2; // 89.0
+const CX = 89;
+const CZ = 89;
+
+// Baseline-consistent local coordinate helpers (maps 0.10m logical coords to exact meters)
+function toLocalX(vx10) {
+  return Number(((vx10 - 56) * 0.1).toFixed(3));
 }
-function toLocalY(vy) {
-  return Number((vy * VS).toFixed(3));
+function toLocalY(vy10) {
+  return Number((vy10 * 0.1).toFixed(3));
 }
-function toLocalZ(vz) {
-  return Number(((vz - CENTER_Z) * VS).toFixed(3));
+function toLocalZ(vz10) {
+  return Number(((vz10 - 56) * 0.1).toFixed(3));
 }
 
-// ---- Evaluated integer paint functions ----
+// ---- Evaluated integer paint functions (midnight-slate, star-marble, gilded-bronze, astral prism) ----
 const P_NIGHT_DEEP = paint('ashlar', 0x1d2336);
+const P_NIGHT_VEIN = paint('ashlar', 0x252d44);
 const P_NIGHT_MID = paint('ashlar', 0x2f3954);
+const P_NIGHT_CAP = paint('ashlar', 0x3b4768);
 const P_NIGHT_LT = paint('ashlar', 0x4b587a);
+const P_MARBLE_VEIN = paint('plaster', 0x8e99ad);
 const P_MARBLE_MID = paint('plaster', 0xa6b0c2);
 const P_MARBLE_LT = paint('plaster', 0xd0d8e6);
+const P_MARBLE_WARM = paint('plaster', 0xdde2ec);
 const P_MARBLE_IVORY = paint('plaster', 0xebeef5);
 const P_DOME_SLATE = paint('tile', 0x252e45);
+const P_DOME_RIB = paint('tile', 0x2e3954);
 const P_DOME_STEP = paint('tile', 0x384566);
+const P_DOME_TRIM = paint('tile', 0x45547a);
 const P_BRONZE_DK = paint('metal', 0x6b532b);
+const P_BRONZE_MID = paint('metal', 0xa6813a);
 const P_BRONZE_BR = paint('metal', 0xd9ae52);
 const P_GILDED = paint('metal', 0xf0c969);
+const P_BRONZE_PATINA = paint('metal', 0x4d7375);
+const P_STAR_INDIGO = paint('metal', 0x5c78c4);
+const P_STAR_TEAL = paint('metal', 0x5cc8e0);
 const P_STAR_CYAN = paint('metal', 0x85ecff);
 const P_PRISM_GOLD = paint('metal', 0xffe494);
 const P_PRISM_VIOLET = paint('metal', 0xb299ff);
+const P_WOOD_LECTERN = paint('timber', 0x4a382c);
 
 export const spec = Object.freeze({
   id: entryId,
@@ -84,13 +100,13 @@ export const spec = Object.freeze({
 });
 
 export const facadePlan = Object.freeze({
-  a: 20,
-  b: 91,
-  c: 20,
-  d: 91,
+  a: 32,
+  b: 145,
+  c: 32,
+  d: 145,
   mid: CX,
-  grade: 7,
-  plate: 50,
+  grade: 11,
+  plate: 80,
 });
 
 export const interiorMeta = Object.freeze({
@@ -332,68 +348,89 @@ function meshLocalGrid(subGrid, lodStep, offsetX, offsetY, offsetZ) {
 }
 
 function buildAstralPrismBuffers(lodStep) {
-  // Faceted astral refraction crystal prism in gilded gimbal (10x16x10) centered at local (0, 0, 0)
-  const sg = new VoxelCraftGrid(10, 16, 10, { voxelSizeMeters: VS });
-  sg.box(2, 0, 2, 7, 1, 7, P_GILDED, 'forged_metal');
-  sg.box(3, 2, 3, 6, 4, 6, P_PRISM_VIOLET, 'emissive_rune');
-  sg.box(2, 5, 2, 7, 10, 7, P_STAR_CYAN, 'emissive_rune');
-  sg.box(3, 11, 3, 6, 13, 6, P_PRISM_GOLD, 'emissive_glow');
-  sg.box(4, 14, 4, 5, 15, 5, P_GILDED, 'forged_metal');
-  // Gilded gimbal brackets
-  sg.box(0, 6, 4, 9, 9, 5, P_BRONZE_BR, 'forged_metal');
-  sg.box(4, 6, 0, 5, 9, 9, P_BRONZE_BR, 'forged_metal');
-  return meshLocalGrid(sg, lodStep, 0, -0.8, 0);
+  // Faceted 6.25cm astral refraction crystal prism in gilded gimbal (16x26x16) centered at local (0, 0, 0)
+  const sg = new VoxelCraftGrid(16, 26, 16, { voxelSizeMeters: VS });
+  sg.box(4, 0, 4, 11, 2, 11, P_BRONZE_MID, 'forged_metal');
+  sg.box(5, 2, 5, 10, 3, 10, P_GILDED, 'forged_metal');
+  sg.box(5, 4, 5, 10, 7, 10, P_PRISM_VIOLET, 'emissive_rune');
+  sg.box(4, 8, 4, 11, 15, 11, P_STAR_CYAN, 'emissive_rune');
+  sg.box(3, 10, 5, 12, 13, 10, P_STAR_TEAL, 'emissive_rune');
+  sg.box(5, 10, 3, 10, 13, 12, P_STAR_TEAL, 'emissive_rune');
+  sg.box(5, 16, 5, 10, 20, 10, P_PRISM_GOLD, 'emissive_glow');
+  sg.box(6, 21, 6, 9, 23, 9, P_GILDED, 'forged_metal');
+  sg.box(7, 24, 7, 8, 25, 8, P_BRONZE_BR, 'forged_metal');
+  // Gilded gimbal meridian ring & brackets
+  sg.box(0, 9, 7, 15, 14, 8, P_BRONZE_BR, 'forged_metal');
+  sg.box(7, 9, 0, 8, 14, 15, P_BRONZE_BR, 'forged_metal');
+  sg.box(1, 11, 6, 2, 12, 9, P_GILDED, 'forged_metal');
+  sg.box(13, 11, 6, 14, 12, 9, P_GILDED, 'forged_metal');
+  return meshLocalGrid(sg, lodStep, 0, -0.8125, 0);
 }
 
 function buildStarDialTurntableBuffers(lodStep) {
-  // Symmetric 26x4x26 constellation refraction dial turntable centered at local (0, 0, 0)
-  const sg = new VoxelCraftGrid(26, 4, 26, { voxelSizeMeters: VS });
-  for (let x = 0; x < 26; x += 1) {
-    for (let z = 0; z < 26; z += 1) {
-      const dx = x - 12.5;
-      const dz = z - 12.5;
+  // Symmetric 42x6x42 constellation refraction dial turntable centered at local (0, 0, 0)
+  const sg = new VoxelCraftGrid(42, 6, 42, { voxelSizeMeters: VS });
+  for (let x = 0; x < 42; x += 1) {
+    for (let z = 0; z < 42; z += 1) {
+      const dx = x - 20.5;
+      const dz = z - 20.5;
       const dist = Math.hypot(dx, dz);
-      if (dist <= 12.2 && dist >= 9.6) {
-        sg.box(x, 1, z, x, 2, z, P_GILDED, 'forged_metal');
-      } else if (dist < 9.6) {
-        sg.box(x, 0, z, x, 1, z, P_MARBLE_LT, 'stone_masonry');
+      if (dist <= 20.0 && dist >= 16.0) {
+        sg.box(x, 1, z, x, 3, z, dist >= 18.4 ? P_GILDED : P_BRONZE_MID, 'forged_metal');
+      } else if (dist < 16.0 && dist >= 12.2) {
+        sg.box(x, 0, z, x, 2, z, P_MARBLE_LT, 'stone_masonry');
+      } else if (dist < 12.2) {
+        sg.box(x, 0, z, x, 2, z, dist < 6.0 ? P_MARBLE_IVORY : P_MARBLE_WARM, 'stone_masonry');
       }
-      if (dist >= 10.2 && dist <= 11.8 && (Math.abs(dx) < 1.5 || Math.abs(dz) < 1.5)) {
-        sg.box(x, 2, z, x, 3, z, P_STAR_CYAN, 'emissive_rune');
+      // Cardinal & diagonal astral rune pointers
+      const onAxis = Math.abs(dx) < 1.8 || Math.abs(dz) < 1.8;
+      const onDiag = Math.abs(Math.abs(dx) - Math.abs(dz)) < 1.6;
+      if (dist >= 16.4 && dist <= 19.2 && onAxis) {
+        sg.box(x, 3, z, x, 5, z, P_STAR_CYAN, 'emissive_rune');
+      } else if (dist >= 16.6 && dist <= 18.8 && onDiag) {
+        sg.box(x, 3, z, x, 4, z, P_PRISM_GOLD, 'emissive_glow');
+      } else if (dist >= 8.5 && dist <= 10.0) {
+        sg.box(x, 2, z, x, 3, z, P_BRONZE_PATINA, 'forged_metal');
       }
     }
   }
-  return meshLocalGrid(sg, lodStep, 0, -0.2, 0);
+  return meshLocalGrid(sg, lodStep, 0, -0.1875, 0);
 }
 
 function buildOrbitalAstrolabeBuffers(lodStep) {
-  // Symmetric 30x4x30 suspended gilded celestial astrolabe ring centered at local (0, 0, 0)
-  const sg = new VoxelCraftGrid(30, 4, 30, { voxelSizeMeters: VS });
-  for (let x = 0; x < 30; x += 1) {
-    for (let z = 0; z < 30; z += 1) {
-      const dx = x - 14.5;
-      const dz = z - 14.5;
+  // Symmetric 48x6x48 suspended gilded celestial astrolabe ring centered at local (0, 0, 0)
+  const sg = new VoxelCraftGrid(48, 6, 48, { voxelSizeMeters: VS });
+  for (let x = 0; x < 48; x += 1) {
+    for (let z = 0; z < 48; z += 1) {
+      const dx = x - 23.5;
+      const dz = z - 23.5;
       const dist = Math.hypot(dx, dz);
-      if (dist >= 12.0 && dist <= 14.2) {
-        sg.box(x, 1, z, x, 2, z, P_BRONZE_BR, 'forged_metal');
+      if (dist >= 19.5 && dist <= 23.2) {
+        sg.box(x, 1, z, x, 3, z, dist >= 21.8 ? P_GILDED : P_BRONZE_BR, 'forged_metal');
+      } else if (dist >= 11.5 && dist <= 13.5) {
+        sg.box(x, 2, z, x, 3, z, P_BRONZE_PATINA, 'forged_metal');
       }
     }
   }
-  sg.box(2, 1, 14, 27, 2, 15, P_BRONZE_DK, 'forged_metal');
-  sg.box(14, 1, 2, 15, 2, 27, P_BRONZE_DK, 'forged_metal');
-  sg.box(13, 0, 13, 16, 3, 16, P_PRISM_GOLD, 'emissive_glow');
-  return meshLocalGrid(sg, lodStep, 0, -0.2, 0);
+  sg.box(3, 2, 22, 44, 3, 25, P_BRONZE_DK, 'forged_metal');
+  sg.box(22, 2, 3, 25, 3, 44, P_BRONZE_DK, 'forged_metal');
+  sg.box(21, 0, 21, 26, 5, 26, P_PRISM_GOLD, 'emissive_glow');
+  return meshLocalGrid(sg, lodStep, 0, -0.1875, 0);
 }
 
 function buildPrismLanternBuffers(lodStep) {
-  // Hanging gilded prism-crystal sanctuary lantern centered at X/Z = 0, hanging below pivot
-  const sg = new VoxelCraftGrid(6, 9, 6, { voxelSizeMeters: VS });
-  sg.box(2, 6, 2, 3, 8, 3, P_BRONZE_DK, 'forged_metal');
-  sg.box(1, 5, 1, 4, 5, 4, P_GILDED, 'forged_metal');
-  sg.box(2, 2, 2, 3, 4, 3, P_STAR_CYAN, 'emissive_rune');
-  sg.box(1, 1, 1, 4, 1, 4, P_GILDED, 'forged_metal');
-  sg.box(2, 0, 2, 3, 0, 3, P_BRONZE_DK, 'forged_metal');
-  return meshLocalGrid(sg, lodStep, 0, -0.85, 0);
+  // Hanging gilded prism-crystal sanctuary lantern (10x14x10) hanging below pivot
+  const sg = new VoxelCraftGrid(10, 14, 10, { voxelSizeMeters: VS });
+  sg.box(4, 10, 4, 5, 13, 5, P_BRONZE_DK, 'forged_metal');
+  sg.box(2, 8, 2, 7, 9, 7, P_GILDED, 'forged_metal');
+  sg.box(3, 3, 3, 6, 7, 6, P_STAR_CYAN, 'emissive_rune');
+  sg.box(2, 3, 2, 2, 7, 2, P_BRONZE_MID, 'forged_metal');
+  sg.box(7, 3, 2, 7, 7, 2, P_BRONZE_MID, 'forged_metal');
+  sg.box(2, 3, 7, 2, 7, 7, P_BRONZE_MID, 'forged_metal');
+  sg.box(7, 3, 7, 7, 7, 7, P_BRONZE_MID, 'forged_metal');
+  sg.box(2, 2, 2, 7, 2, 7, P_GILDED, 'forged_metal');
+  sg.box(4, 0, 4, 5, 1, 5, P_BRONZE_DK, 'forged_metal');
+  return meshLocalGrid(sg, lodStep, 0, -0.875, 0);
 }
 
 function attachKineticChildren(handle, isLod1) {
@@ -447,147 +484,301 @@ function attachKineticChildren(handle, isLod1) {
 }
 
 function sculptStarRefractionPlinth(g) {
-  const FLOOR_Y = 7;
-  const PLATE_Y = 50;
+  const { a, b, c, d, grade, plate } = facadePlan;
+  const FLOOR_Y = grade; // 11 (0.6875m)
+  const PLATE_Y = plate; // 80 (5.00m)
 
-  // 1. Ground-flush Stepped Night-Slate & Star-Marble Astronomical Plinth (y = 0..7)
-  g.box(OCC_X0, 0, OCC_Z0, OCC_X1, 1, OCC_Z1, P_NIGHT_DEEP, 'stone_masonry');
-  g.box(10, 2, 10, 101, 4, 101, P_NIGHT_MID, 'stone_masonry');
-  g.box(16, 5, 16, 95, FLOOR_Y, 95, P_MARBLE_MID, 'stone_masonry');
+  // =========================================================================
+  // 1. GROUND-FLUSH STEPPED NIGHT-SLATE & STAR-MARBLE PLINTH (y = 0..11)
+  // =========================================================================
+  g.box(OCC_X0, 0, OCC_Z0, OCC_X1, 2, OCC_Z1, P_NIGHT_DEEP, 'stone_masonry');
+  g.box(11, 3, 11, 166, 5, 166, P_NIGHT_VEIN, 'stone_masonry');
+  g.box(16, 6, 16, 161, 8, 161, P_NIGHT_MID, 'stone_masonry');
+  g.box(24, 9, 24, 153, FLOOR_Y, 153, P_MARBLE_VEIN, 'stone_masonry');
+  g.box(26, FLOOR_Y, 26, 151, FLOOR_Y, 151, P_MARBLE_MID, 'stone_masonry');
+
+  // Plinth perimeter bronze molding & carved dado notch accents
+  g.box(15, 6, 15, 162, 6, 17, P_NIGHT_CAP, 'stone_masonry');
+  g.box(15, 6, 160, 162, 6, 162, P_NIGHT_CAP, 'stone_masonry');
+  g.box(15, 6, 15, 17, 6, 162, P_NIGHT_CAP, 'stone_masonry');
+  g.box(160, 6, 15, 162, 6, 162, P_NIGHT_CAP, 'stone_masonry');
+
   // Inlaid concentric star-marble & gilded-bronze astronomical floor compass
-  g.box(28, FLOOR_Y, 28, 83, FLOOR_Y, 83, P_MARBLE_LT, 'stone_masonry');
-  g.box(38, FLOOR_Y, 38, 73, FLOOR_Y, 73, P_MARBLE_IVORY, 'stone_masonry');
-  g.box(55, FLOOR_Y, 24, 56, FLOOR_Y, 87, P_BRONZE_BR, 'forged_metal');
-  g.box(24, FLOOR_Y, 55, 87, FLOOR_Y, 56, P_BRONZE_BR, 'forged_metal');
+  g.box(44, FLOOR_Y, 44, 133, FLOOR_Y, 133, P_MARBLE_LT, 'stone_masonry');
+  g.box(60, FLOOR_Y, 60, 117, FLOOR_Y, 117, P_MARBLE_IVORY, 'stone_masonry');
+  g.box(87, FLOOR_Y, 38, 90, FLOOR_Y, 139, P_BRONZE_BR, 'forged_metal');
+  g.box(38, FLOOR_Y, 87, 139, FLOOR_Y, 90, P_BRONZE_BR, 'forged_metal');
+  // Subtle bronze patina quadrant trim lines
+  g.box(52, FLOOR_Y, 52, 125, FLOOR_Y, 53, P_BRONZE_PATINA, 'forged_metal');
+  g.box(52, FLOOR_Y, 124, 125, FLOOR_Y, 125, P_BRONZE_PATINA, 'forged_metal');
+  g.box(52, FLOOR_Y, 52, 53, FLOOR_Y, 125, P_BRONZE_PATINA, 'forged_metal');
+  g.box(124, FLOOR_Y, 52, 125, FLOOR_Y, 125, P_BRONZE_PATINA, 'forged_metal');
 
-  // Four cardinal star-marble staircases (+Z, -Z, -X, +X)
-  for (let s = 0; s < 5; s += 1) {
-    const sy = FLOOR_Y - s;
-    g.box(44, 2, 95 + s * 2, 67, Math.max(2, sy), 96 + s * 2, (s % 2 === 0) ? P_MARBLE_IVORY : P_MARBLE_LT, 'stone_masonry');
-    g.box(44, 2, 15 - s * 2, 67, Math.max(2, sy), 16 - s * 2, (s % 2 === 0) ? P_MARBLE_IVORY : P_MARBLE_LT, 'stone_masonry');
-    g.box(15 - s * 2, 2, 44, 16 - s * 2, Math.max(2, sy), 67, (s % 2 === 0) ? P_MARBLE_IVORY : P_MARBLE_LT, 'stone_masonry');
-    g.box(95 + s * 2, 2, 44, 96 + s * 2, Math.max(2, sy), 67, (s % 2 === 0) ? P_MARBLE_IVORY : P_MARBLE_LT, 'stone_masonry');
+  // Four cardinal star-marble staircases (+Z, -Z, -X, +X) with cheek moldings
+  for (let s = 0; s < 8; s += 1) {
+    const sy = Math.max(3, FLOOR_Y - s);
+    const col = (s % 2 === 0) ? P_MARBLE_IVORY : P_MARBLE_WARM;
+    // South (+Z)
+    g.box(70, 3, 152 + s * 2, 107, sy, 153 + s * 2, col, 'stone_masonry');
+    // North (-Z)
+    g.box(70, 3, 24 - s * 2, 107, sy, 25 - s * 2, col, 'stone_masonry');
+    // West (-X)
+    g.box(24 - s * 2, 3, 70, 25 - s * 2, sy, 107, col, 'stone_masonry');
+    // East (+X)
+    g.box(152 + s * 2, 3, 70, 153 + s * 2, sy, 107, col, 'stone_masonry');
+  }
+  // Stair cheek curb stones with bronze cap strips
+  for (const sx of [68, 108]) {
+    g.box(sx, 3, 152, sx + 1, FLOOR_Y + 1, 167, P_NIGHT_CAP, 'stone_masonry');
+    g.box(sx, 3, 10, sx + 1, FLOOR_Y + 1, 25, P_NIGHT_CAP, 'stone_masonry');
+  }
+  for (const sz of [68, 108]) {
+    g.box(10, 3, sz, 25, FLOOR_Y + 1, sz + 1, P_NIGHT_CAP, 'stone_masonry');
+    g.box(152, 3, sz, 167, FLOOR_Y + 1, sz + 1, P_NIGHT_CAP, 'stone_masonry');
   }
 
-  // 2. Four Corner Astral Mirror Beacon Pillars (emissive_rune + emissive_glow >= 2x2x2)
-  for (const bx of [12, 93]) {
-    for (const bz of [12, 93]) {
-      g.box(bx, 2, bz, bx + 6, 17, bz + 6, P_NIGHT_LT, 'stone_masonry');
-      g.box(bx + 1, 18, bz + 1, bx + 5, 19, bz + 5, P_BRONZE_BR, 'forged_metal');
-      g.box(bx + 2, 20, bz + 2, bx + 4, 22, bz + 4, P_PRISM_GOLD, 'emissive_glow');
-      g.box(bx + 1, 23, bz + 1, bx + 5, 24, bz + 5, P_DOME_SLATE, 'roof_tile');
-      const fz = bz < CZ ? bz : bz + 6;
-      const fx = bx < CX ? bx : bx + 6;
-      g.box(bx + 2, 10, fz, bx + 4, 13, fz, P_STAR_CYAN, 'emissive_rune');
-      g.box(fx, 10, bz + 2, fx, 13, bz + 4, P_STAR_CYAN, 'emissive_rune');
+  // =========================================================================
+  // 2. FOUR CORNER ASTRAL MIRROR BEACON PILLARS (emissive_rune + emissive_glow)
+  // =========================================================================
+  for (const bx of [19, 148]) {
+    for (const bz of [19, 148]) {
+      // Stepped plinth base
+      g.box(bx - 1, 3, bz - 1, bx + 11, 7, bz + 11, P_NIGHT_DEEP, 'stone_masonry');
+      g.box(bx, 8, bz, bx + 10, 11, bz + 10, P_NIGHT_CAP, 'stone_masonry');
+      // Main fluted shaft
+      g.box(bx + 1, 12, bz + 1, bx + 9, 27, bz + 9, P_NIGHT_LT, 'stone_masonry');
+      g.box(bx, 18, bz, bx + 10, 19, bz + 10, P_MARBLE_VEIN, 'stone_masonry');
+      // Bronze capital collar & glowing astral prism lantern cage
+      g.box(bx + 1, 28, bz + 1, bx + 9, 30, bz + 9, P_BRONZE_BR, 'forged_metal');
+      g.box(bx + 2, 31, bz + 2, bx + 8, 35, bz + 8, P_PRISM_GOLD, 'emissive_glow');
+      // Corner bronze cage bars
+      for (const ox of [1, 9]) {
+        for (const oz of [1, 9]) {
+          g.box(bx + ox, 31, bz + oz, bx + ox, 35, bz + oz, P_BRONZE_DK, 'forged_metal');
+        }
+      }
+      // Stepped slate cap + bronze pinnacle
+      g.box(bx + 1, 36, bz + 1, bx + 9, 37, bz + 9, P_DOME_SLATE, 'roof_tile');
+      g.box(bx + 3, 38, bz + 3, bx + 7, 39, bz + 7, P_DOME_TRIM, 'roof_tile');
+      g.box(bx + 4, 40, bz + 4, bx + 6, 41, bz + 6, P_GILDED, 'forged_metal');
+      // Outer glowing star-cyan rune tablets on both exposed outer faces
+      const fz = bz < CZ ? bz + 1 : bz + 9;
+      const fx = bx < CX ? bx + 1 : bx + 9;
+      g.box(bx + 3, 15, fz, bx + 7, 22, fz, P_STAR_CYAN, 'emissive_rune');
+      g.box(fx, 15, bz + 3, fx, 22, bz + 7, P_STAR_CYAN, 'emissive_rune');
     }
   }
 
-  // 3. Front-Right Dry-Cavity Star-Mirror Reflection Pool (x = 74..90, z = 78..92, ZERO baked water!)
-  g.box(74, 5, 78, 90, 13, 92, P_MARBLE_LT, 'stone_masonry');
-  g.box(75, 13, 79, 89, 13, 91, P_GILDED, 'forged_metal');
-  g.clearBox(77, 6, 81, 87, 13, 89);
-  // Carved marble backplate + gilded star-spout grounded solidly on pool rear rim
-  g.box(79, 13, 78, 85, 18, 79, P_MARBLE_IVORY, 'stone_masonry');
-  g.box(80, 15, 79, 84, 17, 81, P_GILDED, 'forged_metal');
+  // =========================================================================
+  // 3. FRONT-RIGHT DRY-CAVITY STAR-MIRROR REFLECTION POOL (ZERO baked water!)
+  // =========================================================================
+  // Aligned to waterLayout.pools[0] (logical 77..87, 81..89 -> scaled 123..139, 129..142)
+  g.box(118, 8, 124, 144, 21, 147, P_MARBLE_LT, 'stone_masonry');
+  g.box(117, 8, 123, 145, 12, 148, P_MARBLE_VEIN, 'stone_masonry');
+  g.box(119, 20, 125, 143, 21, 146, P_GILDED, 'forged_metal');
+  g.clearBox(123, 10, 129, 139, 21, 142);
+  // Subtle inlaid star-indigo floor tile at bottom of dry cavity (y = 9)
+  g.box(123, 9, 129, 139, 9, 142, P_STAR_INDIGO, 'stone_masonry');
+  // Carved marble backplate & gilded bronze star-spout grounded on rear rim
+  g.box(126, 21, 124, 136, 29, 126, P_MARBLE_IVORY, 'stone_masonry');
+  g.box(125, 29, 123, 137, 30, 127, P_MARBLE_WARM, 'stone_masonry');
+  g.box(128, 24, 126, 134, 27, 130, P_GILDED, 'forged_metal');
+  g.box(130, 25, 129, 132, 26, 131, P_BRONZE_DK, 'forged_metal');
 
-  // 4. Four-Sided Star-Marble & Night-Slate Arched Astronomical Colonnade (x = 20..91, z = 20..91, y = 8..50)
-  // Four massive corner observatory bastion piers (10x10 each)
-  for (const px of [20, 82]) {
-    for (const pz of [20, 82]) {
-      g.box(px, 8, pz, px + 9, PLATE_Y, pz + 9, P_NIGHT_MID, 'stone_masonry');
-      g.box(px - 1, 8, pz - 1, px + 10, 12, pz + 10, P_NIGHT_DEEP, 'stone_masonry');
-      g.box(px - 1, 46, pz - 1, px + 10, 48, pz + 10, P_BRONZE_BR, 'forged_metal');
-      const rx = px < CX ? px : px + 8;
-      const rz = pz < CZ ? pz : pz + 8;
-      g.box(rx, 24, rz, rx + 1, 32, rz + 1, P_PRISM_VIOLET, 'emissive_rune');
+  // =========================================================================
+  // 4. FOUR-SIDED STAR-MARBLE & NIGHT-SLATE COLONNADE (x=32..145, z=32..145)
+  // =========================================================================
+  // Four massive corner observatory bastion piers (16x16 each)
+  for (const px of [a, b - 15]) {
+    for (const pz of [c, d - 15]) {
+      g.box(px, FLOOR_Y + 1, pz, px + 15, PLATE_Y, pz + 15, P_NIGHT_MID, 'stone_masonry');
+      // Stepped dark plinth collar at base & mid-pier banding
+      g.box(px - 2, FLOOR_Y + 1, pz - 2, px + 17, FLOOR_Y + 8, pz + 17, P_NIGHT_DEEP, 'stone_masonry');
+      g.box(px - 1, FLOOR_Y + 9, pz - 1, px + 16, FLOOR_Y + 11, pz + 16, P_NIGHT_CAP, 'stone_masonry');
+      g.box(px - 1, 44, pz - 1, px + 16, 46, pz + 16, P_MARBLE_VEIN, 'stone_masonry');
+      // Gilded bronze entablature capital band
+      g.box(px - 2, PLATE_Y - 6, pz - 2, px + 17, PLATE_Y - 3, pz + 17, P_BRONZE_BR, 'forged_metal');
+      g.box(px - 1, PLATE_Y - 2, pz - 1, px + 16, PLATE_Y, pz + 16, P_MARBLE_LT, 'stone_masonry');
+      // Recessed glowing astral-violet corner rune strip
+      const rx = px < CX ? px : px + 13;
+      const rz = pz < CZ ? pz : pz + 13;
+      g.box(rx, 38, rz, rx + 2, 52, rz + 2, P_PRISM_VIOLET, 'emissive_rune');
     }
   }
-  // Four cardinal semicircular star-marble archways (+Z, -Z, -X, +X)
-  for (const sideZ of [20, 86]) {
-    for (let x = 30; x <= 81; x += 1) {
-      const dx = Math.abs(x - 55.5) / 14.0;
-      const clearTop = dx < 1.0 ? Math.round(28 + Math.sqrt(Math.max(0, 1 - dx * dx)) * 13) : 8;
+
+  // Solid colonnade spandrel walls & cardinal semicircular star-marble archways (wall thickness = 9 voxels)
+  for (const sideZ of [c, d - 8]) {
+    for (let x = a + 16; x <= b - 16; x += 1) {
+      const dx = Math.abs(x - CX) / 22.0;
+      const clearTop = dx < 1.0 ? Math.round(45 + Math.sqrt(Math.max(0, 1 - dx * dx)) * 21) : FLOOR_Y + 1;
       if (dx >= 1.0) {
-        g.box(x, 8, sideZ, x, PLATE_Y, sideZ + 5, P_NIGHT_MID, 'stone_masonry');
+        g.box(x, FLOOR_Y + 1, sideZ, x, PLATE_Y, sideZ + 8, P_NIGHT_MID, 'stone_masonry');
       } else {
-        g.box(x, clearTop, sideZ, x, PLATE_Y, sideZ + 5, P_NIGHT_MID, 'stone_masonry');
-        g.box(x, clearTop, sideZ - 1, x, clearTop + 1, sideZ + 6, P_MARBLE_IVORY, 'stone_masonry');
+        g.box(x, clearTop, sideZ, x, PLATE_Y, sideZ + 8, P_NIGHT_MID, 'stone_masonry');
+        // Recessed star-marble soffit lining inside arch barrel
+        g.box(x, clearTop, sideZ, x, clearTop + 1, sideZ + 8, P_MARBLE_WARM, 'stone_masonry');
       }
     }
-    g.box(54, 41, sideZ - 1, 57, 45, sideZ + 6, P_GILDED, 'forged_metal');
   }
-  for (const sideX of [20, 86]) {
-    for (let z = 30; z <= 81; z += 1) {
-      const dz = Math.abs(z - 55.5) / 14.0;
-      const clearTop = dz < 1.0 ? Math.round(28 + Math.sqrt(Math.max(0, 1 - dz * dz)) * 13) : 8;
+  for (const sideX of [a, b - 8]) {
+    for (let z = c + 16; z <= d - 16; z += 1) {
+      const dz = Math.abs(z - CZ) / 22.0;
+      const clearTop = dz < 1.0 ? Math.round(45 + Math.sqrt(Math.max(0, 1 - dz * dz)) * 21) : FLOOR_Y + 1;
       if (dz >= 1.0) {
-        g.box(sideX, 8, z, sideX + 5, PLATE_Y, z, P_NIGHT_MID, 'stone_masonry');
+        g.box(sideX, FLOOR_Y + 1, z, sideX + 8, PLATE_Y, z, P_NIGHT_MID, 'stone_masonry');
       } else {
-        g.box(sideX, clearTop, z, sideX + 5, PLATE_Y, z, P_NIGHT_MID, 'stone_masonry');
-        g.box(sideX - 1, clearTop, z, sideX + 6, clearTop + 1, z, P_MARBLE_IVORY, 'stone_masonry');
+        g.box(sideX, clearTop, z, sideX + 8, PLATE_Y, z, P_NIGHT_MID, 'stone_masonry');
+        g.box(sideX, clearTop, z, sideX + 8, clearTop + 1, z, P_MARBLE_WARM, 'stone_masonry');
       }
     }
-    g.box(sideX - 1, 41, 54, sideX + 6, 45, 57, P_GILDED, 'forged_metal');
   }
 
-  // 5. Central Constellation Refraction Dial Pedestal & Interior Observatory Furnishings (y = 8..16)
-  g.box(44, 8, 44, 67, 10, 67, P_NIGHT_DEEP, 'stone_masonry');
-  g.box(47, 11, 47, 64, 13, 64, P_MARBLE_LT, 'stone_masonry');
-  g.box(50, 14, 50, 61, 16, 61, P_BRONZE_DK, 'forged_metal');
+  // ---- 6.25cm True 3D Architectural Relief via wallFrame, steppedPier & archRing ----
+  const fFront = wallFrame(g, 'front', d);
+  const fRear = wallFrame(g, 'rear', c);
+  const fLeft = wallFrame(g, 'left', a);
+  const fRight = wallFrame(g, 'right', b);
+
+  for (const [stamp, u0, u1, uMid] of [
+    [fFront, a, b, CX],
+    [fRear, a, b, CX],
+    [fLeft, c, d, CZ],
+    [fRight, c, d, CZ],
+  ]) {
+    // Stepped framing piers flanking the cardinal archway and corner bastions
+    for (const pc of [u0 + 20, uMid - 25, uMid + 25, u1 - 20]) {
+      steppedPier(stamp, {
+        center: pc,
+        base: FLOOR_Y + 1,
+        spring: PLATE_Y - 5,
+        half: 3,
+        stone: P_MARBLE_MID,
+        trim: P_GILDED,
+      });
+    }
+    // Carved star-marble arch ring with dark mortar voussoirs & gilded keystone
+    archRing(stamp, {
+      center: uMid,
+      spring: 45,
+      radius: 22,
+      thickness: 4,
+      depth: 5,
+      stone: P_MARBLE_IVORY,
+      joint: P_NIGHT_DEEP,
+      key: P_GILDED,
+    });
+    // Spandrel carved bronze star medallions flanking the arch crown
+    for (const sgn of [-1, 1]) {
+      const su = uMid + sgn * 18;
+      stamp(su - 2, 66, 1, su + 2, 70, 2, P_BRONZE_MID, 'forged_metal');
+      stamp(su - 1, 67, 2, su + 1, 69, 3, P_STAR_TEAL, 'emissive_rune');
+    }
+    // Continuous upper frieze molding & gilded dentil blocks (y = 72..78)
+    stamp(u0 + 2, 72, 1, u1 - 2, 73, 2, P_MARBLE_LT);
+    stamp(u0 + 2, 74, 1, u1 - 2, 75, 3, P_BRONZE_BR, 'forged_metal');
+    for (let u = u0 + 6; u <= u1 - 6; u += 6) {
+      stamp(u, 70, 1, u + 2, 71, 3, P_MARBLE_IVORY);
+    }
+  }
+
+  // =========================================================================
+  // 5. CENTRAL REFRACTION DIAL DAIS & INTERIOR OBSERVATORY FURNISHINGS
+  // =========================================================================
+  g.box(70, FLOOR_Y + 1, 70, 107, 16, 107, P_NIGHT_DEEP, 'stone_masonry');
+  g.box(72, 16, 72, 105, 17, 105, P_NIGHT_CAP, 'stone_masonry');
+  g.box(75, 17, 75, 102, 21, 102, P_MARBLE_LT, 'stone_masonry');
+  g.box(79, 22, 79, 98, 25, 98, P_BRONZE_DK, 'forged_metal');
+  g.box(80, 25, 80, 97, 26, 97, P_BRONZE_MID, 'forged_metal');
+
   // Four cardinal floor-embedded astral star markers around dais (emissive_rune >= 2x2x2)
-  g.box(55, 8, 69, 56, 9, 71, P_STAR_CYAN, 'emissive_rune');
-  g.box(55, 8, 40, 56, 9, 42, P_STAR_CYAN, 'emissive_rune');
-  g.box(69, 8, 55, 71, 9, 56, P_STAR_CYAN, 'emissive_rune');
-  g.box(40, 8, 55, 42, 9, 56, P_STAR_CYAN, 'emissive_rune');
+  g.box(87, FLOOR_Y + 1, 110, 90, FLOOR_Y + 3, 114, P_STAR_CYAN, 'emissive_rune');
+  g.box(87, FLOOR_Y + 1, 63, 90, FLOOR_Y + 3, 67, P_STAR_CYAN, 'emissive_rune');
+  g.box(110, FLOOR_Y + 1, 87, 114, FLOOR_Y + 3, 90, P_STAR_CYAN, 'emissive_rune');
+  g.box(63, FLOOR_Y + 1, 87, 67, FLOOR_Y + 3, 90, P_STAR_CYAN, 'emissive_rune');
 
-  // West star-marble observatory bench
-  g.box(25, 11, 46, 30, 12, 65, P_MARBLE_IVORY, 'stone_masonry');
-  g.box(26, 8, 48, 29, 10, 50, P_NIGHT_DEEP, 'stone_masonry');
-  g.box(26, 8, 61, 29, 10, 63, P_NIGHT_DEEP, 'stone_masonry');
+  // West star-marble observatory bench with carved dark walnut trim
+  g.box(40, 17, 74, 48, 19, 104, P_MARBLE_IVORY, 'stone_masonry');
+  g.box(41, 19, 75, 47, 19, 103, P_WOOD_LECTERN, 'stone_masonry');
+  g.box(42, FLOOR_Y + 1, 77, 46, 16, 81, P_NIGHT_DEEP, 'stone_masonry');
+  g.box(42, FLOOR_Y + 1, 97, 46, 16, 101, P_NIGHT_DEEP, 'stone_masonry');
+
   // North star-chart lectern
-  g.box(52, 8, 25, 59, 14, 30, P_NIGHT_DEEP, 'stone_masonry');
-  g.box(51, 15, 25, 60, 16, 31, P_BRONZE_BR, 'forged_metal');
+  g.box(83, FLOOR_Y + 1, 40, 94, 22, 48, P_NIGHT_DEEP, 'stone_masonry');
+  g.box(84, 16, 41, 93, 21, 47, P_WOOD_LECTERN, 'stone_masonry');
+  g.box(82, 23, 39, 95, 25, 49, P_BRONZE_BR, 'forged_metal');
+  g.box(84, 26, 41, 93, 26, 46, P_MARBLE_IVORY, 'stone_masonry');
 
-  // 6. Cornice, Clerestory Prism Drum, Stepped Night-Slate Dome & Astrolabe Spire (y = 49..94, 100% 6-connected!)
-  // Overhanging cornice ring (inner opening strictly 30..81 so clerestory drum 26..85 rests 100% flush on y = 51!)
-  g.box(17, 49, 17, 94, 51, 94, P_MARBLE_LT, 'stone_masonry');
-  g.box(17, 51, 17, 94, 51, 94, P_GILDED, 'forged_metal');
-  g.clearBox(30, 49, 30, 81, 51, 81);
+  // =========================================================================
+  // 6. CORNICE, CLERESTORY PRISM DRUM, STEPPED DOME & ASTROLABE SPIRE
+  // =========================================================================
+  // Overhanging carved cornice ring (y = 78..82; inner opening 48..129 so drum 42..135 rests 100% flush!)
+  g.box(27, 78, 27, 150, 81, 150, P_MARBLE_LT, 'stone_masonry');
+  g.box(26, 81, 26, 151, 82, 151, P_GILDED, 'forged_metal');
+  g.clearBox(48, 78, 48, 129, 82, 129);
 
-  // Clerestory lantern drum (x = 26..85, z = 26..85, y = 52..61) with 4 cardinal arched prism windows
-  g.box(26, 52, 26, 85, 61, 85, P_NIGHT_MID, 'stone_masonry');
-  g.clearBox(30, 52, 30, 81, 61, 81);
-  g.clearBox(47, 53, 81, 64, 59, 85);
-  g.clearBox(47, 53, 26, 64, 59, 30);
-  g.clearBox(26, 53, 47, 30, 59, 64);
-  g.clearBox(81, 53, 47, 85, 59, 64);
+  // Clerestory lantern drum (x = 42..135, z = 42..135, y = 83..98) with 4 cardinal prism windows
+  g.box(42, 83, 42, 135, 98, 135, P_NIGHT_MID, 'stone_masonry');
+  g.clearBox(48, 83, 48, 129, 98, 129);
+  // 4 cardinal clerestory prism window openings aligned to glassPanes
+  g.clearBox(75, 85, 129, 102, 95, 136);
+  g.clearBox(75, 85, 41, 102, 95, 48);
+  g.clearBox(41, 85, 75, 48, 95, 102);
+  g.clearBox(129, 85, 75, 136, 95, 102);
 
-  // Seven-tiered stepped night-slate dome with 4 gilded-bronze meridian ribs (y = 62..82)
-  for (let tier = 0; tier < 7; tier += 1) {
-    const ry0 = 62 + tier * 3;
-    const ry1 = ry0 + 2;
-    const pad = tier * 3;
-    const x0 = 24 + pad;
-    const x1 = 87 - pad;
-    const z0 = 24 + pad;
-    const z1 = 87 - pad;
+  // Clerestory drum 6.25cm relief pilasters & window surrounds via wallFrame
+  const dFront = wallFrame(g, 'front', 135);
+  const dRear = wallFrame(g, 'rear', 42);
+  const dLeft = wallFrame(g, 'left', 42);
+  const dRight = wallFrame(g, 'right', 135);
+  for (const [dstamp, uMid] of [
+    [dFront, CX],
+    [dRear, CX],
+    [dLeft, CZ],
+    [dRight, CZ],
+  ]) {
+    dstamp(42, 96, 1, 135, 98, 2, P_MARBLE_WARM);
+    dstamp(uMid - 16, 84, 1, uMid - 14, 96, 2, P_MARBLE_IVORY);
+    dstamp(uMid + 14, 84, 1, uMid + 16, 96, 2, P_MARBLE_IVORY);
+    dstamp(uMid - 16, 95, 1, uMid + 16, 96, 3, P_GILDED, 'forged_metal');
+    for (const pu of [46, 60, 117, 131]) {
+      dstamp(pu - 1, 83, 1, pu + 1, 96, 2, P_NIGHT_CAP);
+    }
+  }
+
+  // Ten-tiered stepped night-slate dome with 4 gilded-bronze meridian ribs (y = 99..132)
+  for (let tier = 0; tier < 10; tier += 1) {
+    const ry0 = 99 + tier * 3 + Math.floor(tier / 3);
+    const ry1 = ry0 + 3;
+    const pad = tier * 3 + Math.floor(tier / 2);
+    const x0 = 38 + pad;
+    const x1 = 139 - pad;
+    const z0 = 38 + pad;
+    const z1 = 139 - pad;
     if (x0 <= x1 && z0 <= z1) {
-      g.box(x0, ry0, z0, x1, ry1, z1, (tier % 2 === 0) ? P_DOME_SLATE : P_DOME_STEP, 'roof_tile');
+      const tilePaint = tier % 3 === 0 ? P_DOME_SLATE : (tier % 3 === 1 ? P_DOME_STEP : P_DOME_RIB);
+      g.box(x0, ry0, z0, x1, ry1, z1, tilePaint, 'roof_tile');
       // Four gilded-bronze meridian ribs
-      g.box(54, ry0, z0 - 1, 57, ry1 + 1, z1 + 1, P_GILDED, 'forged_metal');
-      g.box(x0 - 1, ry0, 54, x1 + 1, ry1 + 1, 57, P_GILDED, 'forged_metal');
-      if (tier < 5 && x0 + 4 < x1 - 4 && z0 + 4 < z1 - 4) {
-        g.clearBox(x0 + 4, ry0, z0 + 4, x1 - 4, ry1, z1 - 4);
+      g.box(CX - 2, ry0, z0 - 1, CX + 2, ry1 + 1, z1 + 1, P_GILDED, 'forged_metal');
+      g.box(x0 - 1, ry0, CZ - 2, x1 + 1, ry1 + 1, CZ + 2, P_GILDED, 'forged_metal');
+      // Bronze eave step accent on alternating tiers
+      if (tier % 2 === 0) {
+        g.box(x0, ry0, z0, x1, ry0, z0 + 1, P_BRONZE_MID, 'forged_metal');
+        g.box(x0, ry0, z1 - 1, x1, ry0, z1, P_BRONZE_MID, 'forged_metal');
+      }
+      if (tier < 7 && x0 + 6 < x1 - 6 && z0 + 6 < z1 - 6) {
+        g.clearBox(x0 + 6, ry0, z0 + 6, x1 - 6, ry1, z1 - 6);
       }
     }
   }
 
-  // Gilded Bronze Astrolabe Finial Spire & Astral Star Beacon Crown (y = 82..94, 100% 6-connected)
-  g.box(48, 82, 48, 63, 84, 63, P_BRONZE_DK, 'forged_metal');
-  g.box(51, 85, 51, 60, 86, 60, P_GILDED, 'forged_metal');
-  g.box(54, 87, 54, 57, 91, 57, P_STAR_CYAN, 'emissive_rune');
-  g.box(55, 92, 55, 56, 94, 56, P_PRISM_GOLD, 'emissive_glow');
+  // Gilded Bronze Astrolabe Finial Spire & Astral Star Beacon Crown (y = 131..151, 152 voxels = 9.50m)
+  g.box(77, 131, 77, 100, 135, 100, P_BRONZE_DK, 'forged_metal');
+  g.box(80, 136, 80, 97, 138, 97, P_GILDED, 'forged_metal');
+  g.box(84, 139, 84, 93, 141, 93, P_BRONZE_BR, 'forged_metal');
+  g.box(86, 142, 86, 91, 147, 91, P_STAR_CYAN, 'emissive_rune');
+  g.box(84, 144, 88, 93, 145, 89, P_GILDED, 'forged_metal');
+  g.box(88, 144, 84, 89, 145, 93, P_GILDED, 'forged_metal');
+  g.box(87, 148, 87, 90, 151, 90, P_PRISM_GOLD, 'emissive_glow');
 }
 
 // ---- Main build / buildVisual entrypoints ----

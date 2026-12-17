@@ -1,21 +1,22 @@
 /**
  * @file src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_precursor_wayfinder_stele.js
- * Phase 4 S2 Mastercraft upgrade module for `pack_c9_deepwell_secret_floors_and_bosses`:
+ * Phase 4 S2 Mastercraft Variant B (Wave U1F18, 0.0625m) upgrade module for
+ * `pack_c9_deepwell_secret_floors_and_bosses`:
  * `c9_dws_str_precursor_wayfinder_stele` (古先驱指路碑 / Precursor Delver Wayfinder Stele).
  *
- * Deepwell precursor astrolabe-pavilion & wayfinder stele architecture:
+ * Deepwell precursor astrolabe-pavilion & wayfinder stele architecture (`VS = 0.0625m`, `S = 1.28`):
  * - Grounded stepped octagonal obsidian-slate and pale-marble dais with four cardinal approach
  *   stairs from y = 0 (`groundOffsetY = 0`), inlaid with an eight-point bronze compass rose.
  * - Twin dry-carved star-reflection spring basins flanking the central stele plinth, fed by two
  *   bronze spring spouts via strict v2 `waterLayout` (2 pools + 2 gentle pour cascades, zero
  *   baked static water voxels).
- * - Eight-pillar colonnade with four cardinal `archRing` portals, `steppedPier` pilasters, an
- *   openwork ribbed celestial dome with bronze latitude rings, 8 arched bronze-mullion starlight
+ * - Eight-pillar colonnade with four cardinal 6.25cm `archRing` portals, `steppedPier` pilasters,
+ *   an openwork ribbed celestial dome with bronze latitude rings, 8 arched bronze-mullion starlight
  *   observation panes (`glassPanes`), and 8 deep-indigo heraldic star banners (`clothParts`).
  * - Central tapered basalt-and-bronze precursor stele featuring flush-connected exterior
  *   `emissive_rune` star-rune columns on all four faces, a crowned guiding crystal core
  *   (`emissive_rune` + `emissive_glow`), and four corner stone-and-bronze braziers with
- *   `emissive_glow` fire cores (`>= 2x2x2`, zero detached voxels).
+ *   `emissive_glow` fire cores (zero detached voxels).
  * - Three separable pivot-centered kinetic sub-meshes (zero double-offset): orbiting bronze
  *   armillary ring, front `+Z` star-chart astrolabe dial wheel, and dome-crown celestial compass
  *   pointer needle.
@@ -27,25 +28,28 @@ import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_dws_str_precursor_wayfinder_stele';
 
-const VS = 0.08; // 12.5 voxels/m
-const W = 140; // 11.20m
-const H = 112; // 8.96m
-const D = 140; // 11.20m
+const VS = 0.0625; // 16 voxels/m (S = 1.28 from 0.08m)
+const S = 1.28;
+const sc = (n) => Math.round(n * S);
 
-const A = 20;
-const B = 120;
-const C = 20;
-const D_WALL = 120;
-const MID_X = 70;
-const MID_Z = 70;
+const W = 180; // 11.25m
+const H = 144; // 9.00m
+const D = 180; // 11.25m
 
-const FLOOR_Y = 10; // 0.80m walkable octagonal dais deck
-const PLATE_Y = 60; // 4.80m colonnade entablature plate
-const OCULUS_Y = 90; // 7.20m openwork dome oculus ring
+const A = 26;
+const B = 154;
+const C = 26;
+const D_WALL = 154;
+const MID_X = 90;
+const MID_Z = 90;
+
+const FLOOR_Y = sc(10); // 13 -> 0.8125m walkable octagonal dais deck
+const PLATE_Y = sc(60); // 77 -> 4.8125m colonnade entablature plate
+const OCULUS_Y = sc(90); // 115 -> 7.1875m openwork dome oculus ring
 
 // Nominal occupied bounds midpoint (aligned dynamically via measureOccupied at build time)
-const CX = 70;
-const CZ = 70;
+const CX = MID_X;
+const CZ = MID_Z;
 
 const RING_NODE = 'astrolabe_outer_ring';
 const DIAL_NODE = 'star_chart_dial_wheel';
@@ -76,6 +80,7 @@ export const facadePlan = Object.freeze({
   mid: MID_X,
   grade: FLOOR_Y,
   plate: PLATE_Y,
+  voxelSizeMeters: VS,
 });
 
 export const interiorMeta = Object.freeze({
@@ -88,12 +93,12 @@ export const interiorMeta = Object.freeze({
       floor: 1,
       floorYMeters: r3(FLOOR_Y * VS),
       boundsVoxels: Object.freeze({
-        x0: A + 4,
-        x1: B - 4,
+        x0: A + 5,
+        x1: B - 5,
         y0: FLOOR_Y + 1,
-        y1: PLATE_Y - 2,
-        z0: C + 4,
-        z1: D_WALL - 4,
+        y1: PLATE_Y - 3,
+        z0: C + 5,
+        z1: D_WALL - 5,
       }),
       walkable: true,
     }),
@@ -102,25 +107,25 @@ export const interiorMeta = Object.freeze({
     Object.freeze({
       id: 'south_cardinal_portal',
       face: '+z',
-      x0: MID_X - 11,
-      x1: MID_X + 11,
+      x0: MID_X - sc(11),
+      x1: MID_X + sc(11),
       y0: FLOOR_Y,
-      y1: FLOOR_Y + 34,
-      z: D_WALL - 4,
-      widthMeters: r3(22 * VS),
-      heightMeters: r3(34 * VS),
+      y1: FLOOR_Y + sc(34),
+      z: D_WALL - 5,
+      widthMeters: r3(sc(22) * VS),
+      heightMeters: r3(sc(34) * VS),
       floorYMeters: r3(FLOOR_Y * VS),
     }),
     Object.freeze({
       id: 'north_cardinal_portal',
       face: '-z',
-      x0: MID_X - 11,
-      x1: MID_X + 11,
+      x0: MID_X - sc(11),
+      x1: MID_X + sc(11),
       y0: FLOOR_Y,
-      y1: FLOOR_Y + 34,
-      z: C + 4,
-      widthMeters: r3(22 * VS),
-      heightMeters: r3(34 * VS),
+      y1: FLOOR_Y + sc(34),
+      z: C + 5,
+      widthMeters: r3(sc(22) * VS),
+      heightMeters: r3(sc(34) * VS),
       floorYMeters: r3(FLOOR_Y * VS),
     }),
   ]),
@@ -131,57 +136,57 @@ const INTERACTION_SOCKETS = Object.freeze([
     id: 'sock_star_chart_dial',
     role: 'control',
     label: '转动碑面青铜星图方位转轮校准深井捷径方位角',
-    approachLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y, 92) }),
-    contactLocal: Object.freeze({ position: staticPos(MID_X, 34, 80) }),
-    exitLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y, 96) }),
+    approachLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y, MID_Z + sc(22)) }),
+    contactLocal: Object.freeze({ position: staticPos(MID_X, sc(34), MID_Z + sc(10)) }),
+    exitLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y, MID_Z + sc(26)) }),
   }),
   Object.freeze({
     id: 'sock_stele_inscription',
     role: 'text',
     label: '研读碑阴避毒捷径方位角与安全水源深度铭文',
-    approachLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y, 48) }),
-    contactLocal: Object.freeze({ position: staticPos(MID_X, 28, 59) }),
-    exitLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y, 44) }),
+    approachLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y, MID_Z - sc(22)) }),
+    contactLocal: Object.freeze({ position: staticPos(MID_X, sc(28), MID_Z - sc(11)) }),
+    exitLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y, MID_Z - sc(26)) }),
   }),
   Object.freeze({
     id: 'sock_celestial_survey_station',
     role: 'station',
     label: '使用先驱星盘浑天仪进行深层地穴方位测绘',
-    approachLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y, 90) }),
-    contactLocal: Object.freeze({ position: staticPos(MID_X, 71, MID_Z) }),
-    exitLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y, 95) }),
+    approachLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y, MID_Z + sc(20)) }),
+    contactLocal: Object.freeze({ position: staticPos(MID_X, sc(71), MID_Z) }),
+    exitLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y, MID_Z + sc(25)) }),
   }),
   Object.freeze({
     id: 'sock_star_reflection_pool',
     role: 'water',
     label: '于星影映水圣泉环渠汲取清冽暗泉并观星定北',
-    approachLocal: Object.freeze({ position: staticPos(32, FLOOR_Y, MID_Z) }),
-    contactLocal: Object.freeze({ position: staticPos(44, FLOOR_Y, MID_Z) }),
-    exitLocal: Object.freeze({ position: staticPos(28, FLOOR_Y, MID_Z) }),
+    approachLocal: Object.freeze({ position: staticPos(MID_X - sc(38), FLOOR_Y, MID_Z) }),
+    contactLocal: Object.freeze({ position: staticPos(MID_X - sc(26), FLOOR_Y, MID_Z) }),
+    exitLocal: Object.freeze({ position: staticPos(MID_X - sc(42), FLOOR_Y, MID_Z) }),
   }),
   Object.freeze({
     id: 'sock_delver_supply_cache',
     role: 'storage',
     label: '开启拓荒团防水青铜补给暗匣取用探险物资',
-    approachLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y, 50) }),
-    contactLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y + 6, 56) }),
-    exitLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y, 46) }),
+    approachLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y, MID_Z - sc(20)) }),
+    contactLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y + sc(6), MID_Z - sc(14)) }),
+    exitLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y, MID_Z - sc(24)) }),
   }),
   Object.freeze({
     id: 'sock_wayfinder_beacon',
     role: 'light',
     label: '唤醒先驱指引晶核与四角玄武星火盆',
-    approachLocal: Object.freeze({ position: staticPos(40, FLOOR_Y, 102) }),
-    contactLocal: Object.freeze({ position: staticPos(34, FLOOR_Y + 15, 106) }),
-    exitLocal: Object.freeze({ position: staticPos(44, FLOOR_Y, 106) }),
+    approachLocal: Object.freeze({ position: staticPos(MID_X - sc(30), FLOOR_Y, MID_Z + sc(32)) }),
+    contactLocal: Object.freeze({ position: staticPos(MID_X - sc(36), FLOOR_Y + sc(15), MID_Z + sc(36)) }),
+    exitLocal: Object.freeze({ position: staticPos(MID_X - sc(26), FLOOR_Y, MID_Z + sc(36)) }),
   }),
   Object.freeze({
     id: 'sock_offering_display_plinth',
     role: 'display',
     label: '于碑前青铜供台摆放星象罗盘或拓荒信物',
-    approachLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y, 90) }),
-    contactLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y + 11, 83) }),
-    exitLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y, 94) }),
+    approachLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y, MID_Z + sc(20)) }),
+    contactLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y + sc(11), MID_Z + sc(13)) }),
+    exitLocal: Object.freeze({ position: staticPos(MID_X, FLOOR_Y, MID_Z + sc(24)) }),
   }),
 ]);
 
@@ -204,7 +209,7 @@ export const kineticParts = Object.freeze([
     axis: Object.freeze([0, 1, 0]),
     speed: 0.42,
     phase: 0.0,
-    pivot: staticVec3(MID_X, 71, MID_Z),
+    pivot: staticVec3(MID_X, sc(71), MID_Z),
   }),
   Object.freeze({
     id: DIAL_NODE,
@@ -214,7 +219,7 @@ export const kineticParts = Object.freeze([
     axis: Object.freeze([0, 0, 1]),
     speed: 0.36,
     phase: 0.4,
-    pivot: staticVec3(MID_X, 34, 80),
+    pivot: staticVec3(MID_X, sc(34), MID_Z + sc(10)),
   }),
   Object.freeze({
     id: NEEDLE_NODE,
@@ -225,7 +230,7 @@ export const kineticParts = Object.freeze([
     range: Object.freeze([-0.45, 0.45]),
     speed: 0.65,
     phase: 0.2,
-    pivot: staticVec3(MID_X, 98, MID_Z),
+    pivot: staticVec3(MID_X, OCULUS_Y + sc(8), MID_Z),
   }),
 ]);
 
@@ -237,13 +242,13 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       socket: 'sock_star_chart_dial',
       node: DIAL_NODE,
-      at: staticVec3(MID_X, 34, 80),
+      at: staticVec3(MID_X, sc(34), MID_Z + sc(10)),
     }),
     Object.freeze({
       id: 'port_stele_inscription',
       kind: 'text',
       socket: 'sock_stele_inscription',
-      at: staticVec3(MID_X, 28, 59),
+      at: staticVec3(MID_X, sc(28), MID_Z - sc(11)),
     }),
     Object.freeze({
       id: 'port_celestial_survey_station',
@@ -251,19 +256,19 @@ export const atomicSpec = Object.freeze({
       domain: 'astronomy',
       socket: 'sock_celestial_survey_station',
       node: RING_NODE,
-      at: staticVec3(MID_X, 71, MID_Z),
+      at: staticVec3(MID_X, sc(71), MID_Z),
     }),
     Object.freeze({
       id: 'port_star_reflection_pool',
       kind: 'water',
       socket: 'sock_star_reflection_pool',
-      at: staticVec3(44, FLOOR_Y, MID_Z),
+      at: staticVec3(MID_X - sc(26), FLOOR_Y, MID_Z),
     }),
     Object.freeze({
       id: 'port_delver_supply_cache',
       kind: 'storage',
       socket: 'sock_delver_supply_cache',
-      at: staticVec3(MID_X, FLOOR_Y + 6, 56),
+      at: staticVec3(MID_X, FLOOR_Y + sc(6), MID_Z - sc(14)),
       slots: 12,
       accepts: Object.freeze(['compasses', 'survey_maps', 'crystal_shards', 'water_flasks']),
     }),
@@ -271,13 +276,13 @@ export const atomicSpec = Object.freeze({
       id: 'port_wayfinder_beacon',
       kind: 'light',
       socket: 'sock_wayfinder_beacon',
-      at: staticVec3(34, FLOOR_Y + 15, 106),
+      at: staticVec3(MID_X - sc(36), FLOOR_Y + sc(15), MID_Z + sc(36)),
     }),
     Object.freeze({
       id: 'port_offering_display_plinth',
       kind: 'display',
       socket: 'sock_offering_display_plinth',
-      at: staticVec3(MID_X, FLOOR_Y + 11, 83),
+      at: staticVec3(MID_X, FLOOR_Y + sc(11), MID_Z + sc(13)),
       accepts: Object.freeze(['relic', 'crystal', 'compass', 'scroll', 'lantern']),
       clearanceM: Object.freeze([0.64, 0.48, 0.48]),
     }),
@@ -293,8 +298,9 @@ export const spec = Object.freeze({
   familyId: 'deepwell_precursor_wayfinder_stele',
   variantId: 'p4s2_precursor_wayfinder_stele',
   voxelSize: VS,
+  voxelSizeMeters: VS,
   dimensions: Object.freeze([W, H, D]),
-  doorClearWidthM: r3(22 * VS),
+  doorClearWidthM: r3(sc(22) * VS),
   facadePlan,
   interiorMeta,
   furnishingMeta,
@@ -302,7 +308,7 @@ export const spec = Object.freeze({
   atomicSpec,
 });
 
-// Evaluated surface paint functions (>= 6 distinct colors)
+// Evaluated surface paint functions (VoxelV3SurfaceCraft.js)
 const P = Object.freeze({
   basaltDeep: paint('ashlar', 0x252b38),
   basaltMid: paint('ashlar', 0x384152),
@@ -323,6 +329,10 @@ const P = Object.freeze({
   timberDark: paint('timber', 0x523a27),
   runeCyan: paint('glaze', 0x62e4ff),
   fireAmber: paint('glaze', 0xffbe55),
+  obsidianInlay: paint('tile', 0x1e283c),
+  starSilver: paint('metal', 0xbac6d6),
+  amberBronze: paint('metal', 0xc48b3b),
+  verdigrisStone: paint('ashlar', 0x4c686a),
 });
 
 function evalColor(c, x, y, z) {
@@ -416,197 +426,215 @@ function fillOctagon(g, cx, cz, y0, y1, radius, color) {
 }
 
 function buildDaisAndBasins(g) {
-  // Grounded octagonal stepped podium (y = 0..10)
-  fillOctagon(g, MID_X, MID_Z, 0, 2, 54, P.basaltDeep);
-  fillOctagon(g, MID_X, MID_Z, 3, 5, 51, P.basaltMid);
-  fillOctagon(g, MID_X, MID_Z, 6, 8, 48, P.marbleShadow);
-  fillOctagon(g, MID_X, MID_Z, 9, FLOOR_Y, 46, P.marbleMid);
+  // Grounded octagonal stepped podium (y = 0..FLOOR_Y)
+  fillOctagon(g, MID_X, MID_Z, 0, 3, sc(54), P.basaltDeep);
+  fillOctagon(g, MID_X, MID_Z, 4, 6, sc(51), P.basaltMid);
+  fillOctagon(g, MID_X, MID_Z, 7, 10, sc(48), P.marbleShadow);
+  fillOctagon(g, MID_X, MID_Z, 11, FLOOR_Y, sc(46), P.marbleMid);
 
   // Octagonal deck paving border & 8-point bronze compass inlay at y = FLOOR_Y
-  for (let z = MID_Z - 44; z <= MID_Z + 44; z++) {
+  const deckR = sc(44); // 56
+  const deckCut = Math.round(deckR * 1.41);
+  for (let z = MID_Z - deckR; z <= MID_Z + deckR; z++) {
     const dz = Math.abs(z - MID_Z);
-    for (let x = MID_X - 44; x <= MID_X + 44; x++) {
+    for (let x = MID_X - deckR; x <= MID_X + deckR; x++) {
       const dx = Math.abs(x - MID_X);
-      if (dx + dz > 62) continue;
+      if (dx + dz > deckCut) continue;
       const dist = Math.hypot(dx, dz);
-      if (dist >= 37 && dist <= 39) {
+      if (dist >= sc(37) && dist <= sc(39)) {
         setCell(g, x, FLOOR_Y, z, P.bronzeMid);
-      } else if (dist >= 23 && dist <= 25) {
+      } else if (dist >= sc(23) && dist <= sc(25)) {
         setCell(g, x, FLOOR_Y, z, P.slateAzure);
       } else if (dx <= 1 || dz <= 1 || Math.abs(dx - dz) <= 1) {
-        if (dist > 14 && dist < 41) {
+        if (dist > sc(14) && dist < sc(41)) {
           setCell(g, x, FLOOR_Y, z, (dx + dz) % 3 === 0 ? P.bronzeBright : P.bronzeMid);
         }
-      } else if ((x + z) % 8 === 0 || (x - z + 200) % 8 === 0) {
-        setCell(g, x, FLOOR_Y, z, P.marbleLight);
+      } else if (dist >= sc(30) && dist <= sc(31.5)) {
+        setCell(g, x, FLOOR_Y, z, (x + z) % 2 === 0 ? P.starSilver : P.obsidianInlay);
+      } else if (dist >= sc(17) && dist <= sc(18.5)) {
+        setCell(g, x, FLOOR_Y, z, P.verdigrisStone);
+      } else if ((x + z) % 8 === 0 || (x - z + 260) % 8 === 0) {
+        setCell(g, x, FLOOR_Y, z, (x * 3 + z) % 4 === 0 ? P.amberBronze : P.marbleLight);
       }
     }
   }
 
-  // Four cardinal stepped stairs grounded solidly to y = 0
+  // Four cardinal stepped stairs grounded solidly to y = 0 (span stays within 9.44m)
   // +Z Grand Front Stair (wider, ceremonial)
   for (let step = 0; step < 5; step++) {
-    const yTop = FLOOR_Y - step * 2;
-    const z0 = D_WALL - 2 + step * 2;
+    const yTop = Math.max(1, FLOOR_Y - step * 3);
+    const z0 = D_WALL - 3 + step * 3;
     const z1 = z0 + 2;
-    fillBox(g, MID_X - 13, 0, z0, MID_X + 13, yTop, z1, step % 2 === 0 ? P.marbleMid : P.basaltMid);
-    fillBox(g, MID_X - 15, 0, z0, MID_X - 14, yTop + 3, z1, P.basaltLight);
-    fillBox(g, MID_X + 14, 0, z0, MID_X + 15, yTop + 3, z1, P.basaltLight);
-    setCell(g, MID_X - 14, yTop + 4, z0 + 1, P.bronzeBright);
-    setCell(g, MID_X + 14, yTop + 4, z0 + 1, P.bronzeBright);
+    fillBox(g, MID_X - sc(13), 0, z0, MID_X + sc(13), yTop, z1, step % 2 === 0 ? P.marbleMid : P.basaltMid);
+    fillBox(g, MID_X - sc(15), 0, z0, MID_X - sc(14), yTop + 4, z1, P.basaltLight);
+    fillBox(g, MID_X + sc(14), 0, z0, MID_X + sc(15), yTop + 4, z1, P.basaltLight);
+    setCell(g, MID_X - sc(14), yTop + 5, z0 + 1, P.bronzeBright);
+    setCell(g, MID_X + sc(14), yTop + 5, z0 + 1, P.bronzeBright);
   }
   // -Z Rear Stair
   for (let step = 0; step < 5; step++) {
-    const yTop = FLOOR_Y - step * 2;
-    const z1 = C + 2 - step * 2;
+    const yTop = Math.max(1, FLOOR_Y - step * 3);
+    const z1 = C + 3 - step * 3;
     const z0 = z1 - 2;
-    fillBox(g, MID_X - 10, 0, z0, MID_X + 10, yTop, z1, step % 2 === 0 ? P.marbleMid : P.basaltMid);
-    fillBox(g, MID_X - 12, 0, z0, MID_X - 11, yTop + 2, z1, P.basaltLight);
-    fillBox(g, MID_X + 11, 0, z0, MID_X + 12, yTop + 2, z1, P.basaltLight);
+    fillBox(g, MID_X - sc(10), 0, z0, MID_X + sc(10), yTop, z1, step % 2 === 0 ? P.marbleMid : P.basaltMid);
+    fillBox(g, MID_X - sc(12), 0, z0, MID_X - sc(11), yTop + 3, z1, P.basaltLight);
+    fillBox(g, MID_X + sc(11), 0, z0, MID_X + sc(12), yTop + 3, z1, P.basaltLight);
   }
   // -X West Stair
   for (let step = 0; step < 5; step++) {
-    const yTop = FLOOR_Y - step * 2;
-    const x1 = A + 2 - step * 2;
+    const yTop = Math.max(1, FLOOR_Y - step * 3);
+    const x1 = A + 3 - step * 3;
     const x0 = x1 - 2;
-    fillBox(g, x0, 0, MID_Z - 10, x1, yTop, MID_Z + 10, step % 2 === 0 ? P.marbleMid : P.basaltMid);
-    fillBox(g, x0, 0, MID_Z - 12, x1, yTop + 2, MID_Z - 11, P.basaltLight);
-    fillBox(g, x0, 0, MID_Z + 11, x1, yTop + 2, MID_Z + 12, P.basaltLight);
+    fillBox(g, x0, 0, MID_Z - sc(10), x1, yTop, MID_Z + sc(10), step % 2 === 0 ? P.marbleMid : P.basaltMid);
+    fillBox(g, x0, 0, MID_Z - sc(12), x1, yTop + 3, MID_Z - sc(11), P.basaltLight);
+    fillBox(g, x0, 0, MID_Z + sc(11), x1, yTop + 3, MID_Z + sc(12), P.basaltLight);
   }
   // +X East Stair
   for (let step = 0; step < 5; step++) {
-    const yTop = FLOOR_Y - step * 2;
-    const x0 = B - 2 + step * 2;
+    const yTop = Math.max(1, FLOOR_Y - step * 3);
+    const x0 = B - 3 + step * 3;
     const x1 = x0 + 2;
-    fillBox(g, x0, 0, MID_Z - 10, x1, yTop, MID_Z + 10, step % 2 === 0 ? P.marbleMid : P.basaltMid);
-    fillBox(g, x0, 0, MID_Z - 12, x1, yTop + 2, MID_Z - 11, P.basaltLight);
-    fillBox(g, x0, 0, MID_Z + 11, x1, yTop + 2, MID_Z + 12, P.basaltLight);
+    fillBox(g, x0, 0, MID_Z - sc(10), x1, yTop, MID_Z + sc(10), step % 2 === 0 ? P.marbleMid : P.basaltMid);
+    fillBox(g, x0, 0, MID_Z - sc(12), x1, yTop + 3, MID_Z - sc(11), P.basaltLight);
+    fillBox(g, x0, 0, MID_Z + sc(11), x1, yTop + 3, MID_Z + sc(12), P.basaltLight);
   }
 
   // Twin dry-carved Star-Reflection Spring Basins (West & East of central stele)
-  // Zero baked static water voxels; dry obsidian basin floor at y = 5, rim at y = 10..11
+  // Zero baked static water voxels; dry obsidian basin floor at y = 7, rim at y = FLOOR_Y..FLOOR_Y+1
   const basins = [
-    { x0: 36, x1: 52, z0: 56, z1: 84 },
-    { x0: 88, x1: 104, z0: 56, z1: 84 },
+    { x0: MID_X - sc(34), x1: MID_X - sc(18), z0: MID_Z - sc(14), z1: MID_Z + sc(14) },
+    { x0: MID_X + sc(18), x1: MID_X + sc(34), z0: MID_Z - sc(14), z1: MID_Z + sc(14) },
   ];
   for (const b of basins) {
-    fillBox(g, b.x0 - 2, FLOOR_Y, b.z0 - 2, b.x1 + 2, FLOOR_Y + 1, b.z1 + 2, P.basaltLight);
+    fillBox(g, b.x0 - 3, FLOOR_Y, b.z0 - 3, b.x1 + 3, FLOOR_Y + 1, b.z1 + 3, P.basaltLight);
     fillBox(g, b.x0 - 1, FLOOR_Y + 1, b.z0 - 1, b.x1 + 1, FLOOR_Y + 1, b.z1 + 1, P.bronzeMid);
-    g.clearBox(b.x0, 6, b.z0, b.x1, FLOOR_Y + 2, b.z1);
-    fillBox(g, b.x0, 4, b.z0, b.x1, 5, b.z1, P.slateInlay);
+    g.clearBox(b.x0, 8, b.z0, b.x1, FLOOR_Y + 2, b.z1);
+    fillBox(g, b.x0, 5, b.z0, b.x1, 7, b.z1, P.slateInlay);
     const bx = Math.round((b.x0 + b.x1) * 0.5);
     const bz = Math.round((b.z0 + b.z1) * 0.5);
-    fillBox(g, bx - 1, 5, bz - 5, bx + 1, 5, bz + 5, P.bronzeDark);
-    fillBox(g, bx - 4, 5, bz - 1, bx + 4, 5, bz + 1, P.bronzeDark);
+    fillBox(g, bx - 1, 7, bz - 6, bx + 1, 7, bz + 6, P.bronzeDark);
+    fillBox(g, bx - 5, 7, bz - 1, bx + 5, 7, bz + 1, P.bronzeDark);
   }
 }
 
 function buildCornerBraziers(g) {
+  const off = sc(36); // 46
   const corners = [
-    [34, 34],
-    [106, 34],
-    [34, 106],
-    [106, 106],
+    [MID_X - off, MID_Z - off],
+    [MID_X + off, MID_Z - off],
+    [MID_X - off, MID_Z + off],
+    [MID_X + off, MID_Z + off],
   ];
   for (const [bx, bz] of corners) {
-    fillBox(g, bx - 3, FLOOR_Y, bz - 3, bx + 3, FLOOR_Y + 2, bz + 3, P.basaltDeep);
-    fillBox(g, bx - 2, FLOOR_Y + 3, bz - 2, bx + 2, FLOOR_Y + 11, bz + 2, P.basaltLight);
-    fillBox(g, bx - 3, FLOOR_Y + 12, bz - 3, bx + 3, FLOOR_Y + 13, bz + 3, P.bronzeMid);
-    fillBox(g, bx - 3, FLOOR_Y + 14, bz - 3, bx + 3, FLOOR_Y + 15, bz + 3, P.bronzeDark);
-    g.clearBox(bx - 1, FLOOR_Y + 15, bz - 1, bx + 1, FLOOR_Y + 16, bz + 1);
-    // Flush-connected 3x3x3 emissive_glow fire core seated directly on bowl floor (y = 24..26)
-    fillBox(g, bx - 1, FLOOR_Y + 14, bz - 1, bx + 1, FLOOR_Y + 16, bz + 1, P.fireAmber, 'emissive_glow');
+    fillBox(g, bx - 4, FLOOR_Y, bz - 4, bx + 4, FLOOR_Y + 3, bz + 4, P.basaltDeep);
+    fillBox(g, bx - 3, FLOOR_Y + 4, bz - 3, bx + 3, FLOOR_Y + sc(11), bz + 3, P.basaltLight);
+    fillBox(g, bx - 4, FLOOR_Y + sc(12), bz - 4, bx + 4, FLOOR_Y + sc(13), bz + 4, P.bronzeMid);
+    fillBox(g, bx - 4, FLOOR_Y + sc(14), bz - 4, bx + 4, FLOOR_Y + sc(15), bz + 4, P.bronzeDark);
+    g.clearBox(bx - 2, FLOOR_Y + sc(15), bz - 2, bx + 2, FLOOR_Y + sc(16), bz + 2);
+    fillBox(g, bx - 2, FLOOR_Y + sc(14), bz - 2, bx + 2, FLOOR_Y + sc(16), bz + 2, P.fireAmber, 'emissive_glow');
   }
 }
 
 function buildColonnadeAndDome(g) {
+  const pOff = sc(16); // 20
+  const inset = 5;
   const pierCenters = [
-    [MID_X - 16, D_WALL - 4],
-    [MID_X + 16, D_WALL - 4],
-    [MID_X - 16, C + 4],
-    [MID_X + 16, C + 4],
-    [A + 4, MID_Z - 16],
-    [A + 4, MID_Z + 16],
-    [B - 4, MID_Z - 16],
-    [B - 4, MID_Z + 16],
+    [MID_X - pOff, D_WALL - inset],
+    [MID_X + pOff, D_WALL - inset],
+    [MID_X - pOff, C + inset],
+    [MID_X + pOff, C + inset],
+    [A + inset, MID_Z - pOff],
+    [A + inset, MID_Z + pOff],
+    [B - inset, MID_Z - pOff],
+    [B - inset, MID_Z + pOff],
   ];
 
   for (const [px, pz] of pierCenters) {
-    fillBox(g, px - 4, FLOOR_Y, pz - 4, px + 4, FLOOR_Y + 4, pz + 4, P.basaltDeep);
-    fillBox(g, px - 3, FLOOR_Y + 5, pz - 3, px + 3, FLOOR_Y + 7, pz + 3, P.bronzeMid);
-    fillBox(g, px - 3, FLOOR_Y + 8, pz - 3, px + 3, PLATE_Y - 6, pz + 3, P.marbleLight);
-    for (let y = FLOOR_Y + 8; y <= PLATE_Y - 6; y++) {
-      setCell(g, px - 3, y, pz - 3, P.bronzeDark);
-      setCell(g, px + 3, y, pz - 3, P.bronzeDark);
-      setCell(g, px - 3, y, pz + 3, P.bronzeDark);
-      setCell(g, px + 3, y, pz + 3, P.bronzeDark);
+    fillBox(g, px - 5, FLOOR_Y, pz - 5, px + 5, FLOOR_Y + 5, pz + 5, P.basaltDeep);
+    fillBox(g, px - 4, FLOOR_Y + 6, pz - 4, px + 4, FLOOR_Y + 9, pz + 4, P.bronzeMid);
+    fillBox(g, px - 4, FLOOR_Y + 10, pz - 4, px + 4, PLATE_Y - 8, pz + 4, P.marbleLight);
+    for (let y = FLOOR_Y + 10; y <= PLATE_Y - 8; y++) {
+      setCell(g, px - 4, y, pz - 4, P.bronzeDark);
+      setCell(g, px + 4, y, pz - 4, P.bronzeDark);
+      setCell(g, px - 4, y, pz + 4, P.bronzeDark);
+      setCell(g, px + 4, y, pz + 4, P.bronzeDark);
     }
-    fillBox(g, px - 4, PLATE_Y - 5, pz - 4, px + 4, PLATE_Y - 3, pz + 4, P.bronzeMid);
-    fillBox(g, px - 4, PLATE_Y - 2, pz - 4, px + 4, PLATE_Y, pz + 4, P.marbleIvory);
+    for (let y = FLOOR_Y + 12; y <= PLATE_Y - 10; y += 6) {
+      setCell(g, px, y, pz - 4, P.starSilver);
+      setCell(g, px, y, pz + 4, P.starSilver);
+      setCell(g, px - 4, y, pz, P.starSilver);
+      setCell(g, px + 4, y, pz, P.starSilver);
+    }
+    fillBox(g, px - 5, PLATE_Y - 7, pz - 5, px + 5, PLATE_Y - 4, pz + 5, P.amberBronze);
+    fillBox(g, px - 5, PLATE_Y - 3, pz - 5, px + 5, PLATE_Y, pz + 5, P.marbleIvory);
+    fillBox(g, px - 5, PLATE_Y - 2, pz - 5, px + 5, PLATE_Y - 2, pz + 5, P.verdigrisStone);
   }
 
   // Four cardinal arched portals using wallFrame + archRing + steppedPier
   const faces = [
-    { face: 'front', plane: D_WALL - 4, axis: 'z', z0: D_WALL - 6, z1: D_WALL - 2 },
-    { face: 'rear', plane: C + 4, axis: 'z', z0: C + 2, z1: C + 6 },
-    { face: 'left', plane: A + 4, axis: 'x', x0: A + 2, x1: A + 6 },
-    { face: 'right', plane: B - 4, axis: 'x', x0: B - 6, x1: B - 2 },
+    { face: 'front', plane: D_WALL - inset, axis: 'z', z0: D_WALL - inset - 2, z1: D_WALL - inset + 2 },
+    { face: 'rear', plane: C + inset, axis: 'z', z0: C + inset - 2, z1: C + inset + 2 },
+    { face: 'left', plane: A + inset, axis: 'x', x0: A + inset - 2, x1: A + inset + 2 },
+    { face: 'right', plane: B - inset, axis: 'x', x0: B - inset - 2, x1: B - inset + 2 },
   ];
+  const archSpring = FLOOR_Y + sc(34); // 57
+  const archRad = sc(13); // 17
   for (const f of faces) {
     const frame = wallFrame(g, f.face, f.plane);
     steppedPier(frame, {
-      center: MID_X - 16,
+      center: MID_X - pOff,
       base: FLOOR_Y + 1,
-      spring: FLOOR_Y + 34,
-      half: 4,
+      spring: archSpring,
+      half: 5,
       stone: P.marbleLight,
       trim: P.bronzeMid,
     });
     steppedPier(frame, {
-      center: MID_X + 16,
+      center: MID_X + pOff,
       base: FLOOR_Y + 1,
-      spring: FLOOR_Y + 34,
-      half: 4,
+      spring: archSpring,
+      half: 5,
       stone: P.marbleLight,
       trim: P.bronzeMid,
     });
     archRing(frame, {
       center: MID_X,
-      spring: FLOOR_Y + 34,
-      radius: 13,
-      thickness: 4,
-      depth: 3,
+      spring: archSpring,
+      radius: archRad,
+      thickness: 5,
+      depth: 4,
       stone: P.marbleIvory,
       joint: P.bronzeMid,
       key: P.bronzeBright,
     });
 
     // Spandrel infill & bronze pediment crest above each cardinal arch
+    const outerR = archRad + 4.5;
     if (f.axis === 'z') {
-      for (let u = MID_X - 16; u <= MID_X + 16; u++) {
-        for (let v = FLOOR_Y + 36; v <= PLATE_Y; v++) {
-          if (Math.hypot(u - MID_X, v - (FLOOR_Y + 34)) >= 16.5) {
-            fillBox(g, u, v, f.z0, u, v, f.z1, v >= PLATE_Y - 2 ? P.bronzeMid : P.basaltMid);
+      for (let u = MID_X - pOff; u <= MID_X + pOff; u++) {
+        for (let v = archSpring + 2; v <= PLATE_Y; v++) {
+          if (Math.hypot(u - MID_X, v - archSpring) >= outerR) {
+            fillBox(g, u, v, f.z0, u, v, f.z1, v >= PLATE_Y - 3 ? P.bronzeMid : P.basaltMid);
           }
         }
       }
-      for (let h = 0; h < 7; h++) {
-        const halfW = 14 - h * 2;
-        fillBox(g, MID_X - halfW, PLATE_Y + 1 + h, f.z0, MID_X + halfW, PLATE_Y + 1 + h, f.z1, h === 6 ? P.bronzeBright : P.slateInlay);
+      for (let h = 0; h < 9; h++) {
+        const halfW = 18 - h * 2;
+        fillBox(g, MID_X - halfW, PLATE_Y + 1 + h, f.z0, MID_X + halfW, PLATE_Y + 1 + h, f.z1, h === 8 ? P.bronzeBright : P.slateInlay);
         fillBox(g, MID_X - halfW, PLATE_Y + 1 + h, f.z0, MID_X - halfW, PLATE_Y + 1 + h, f.z1, P.bronzeBright);
         fillBox(g, MID_X + halfW, PLATE_Y + 1 + h, f.z0, MID_X + halfW, PLATE_Y + 1 + h, f.z1, P.bronzeBright);
       }
     } else {
-      for (let u = MID_Z - 16; u <= MID_Z + 16; u++) {
-        for (let v = FLOOR_Y + 36; v <= PLATE_Y; v++) {
-          if (Math.hypot(u - MID_Z, v - (FLOOR_Y + 34)) >= 16.5) {
-            fillBox(g, f.x0, v, u, f.x1, v, u, v >= PLATE_Y - 2 ? P.bronzeMid : P.basaltMid);
+      for (let u = MID_Z - pOff; u <= MID_Z + pOff; u++) {
+        for (let v = archSpring + 2; v <= PLATE_Y; v++) {
+          if (Math.hypot(u - MID_Z, v - archSpring) >= outerR) {
+            fillBox(g, f.x0, v, u, f.x1, v, u, v >= PLATE_Y - 3 ? P.bronzeMid : P.basaltMid);
           }
         }
       }
-      for (let h = 0; h < 7; h++) {
-        const halfW = 14 - h * 2;
-        fillBox(g, f.x0, PLATE_Y + 1 + h, MID_Z - halfW, f.x1, PLATE_Y + 1 + h, MID_Z + halfW, h === 6 ? P.bronzeBright : P.slateInlay);
+      for (let h = 0; h < 9; h++) {
+        const halfW = 18 - h * 2;
+        fillBox(g, f.x0, PLATE_Y + 1 + h, MID_Z - halfW, f.x1, PLATE_Y + 1 + h, MID_Z + halfW, h === 8 ? P.bronzeBright : P.slateInlay);
         fillBox(g, f.x0, PLATE_Y + 1 + h, MID_Z - halfW, f.x1, PLATE_Y + 1 + h, MID_Z - halfW, P.bronzeBright);
         fillBox(g, f.x0, PLATE_Y + 1 + h, MID_Z + halfW, f.x1, PLATE_Y + 1 + h, MID_Z + halfW, P.bronzeBright);
       }
@@ -615,36 +643,37 @@ function buildColonnadeAndDome(g) {
 
   // Diagonal low balustrade walls & arched starlight window frames connecting adjacent piers
   const diagBays = [
-    { x0: A + 4, z0: MID_Z - 16, x1: MID_X - 16, z1: C + 4 },
-    { x0: B - 4, z0: MID_Z - 16, x1: MID_X + 16, z1: C + 4 },
-    { x0: A + 4, z0: MID_Z + 16, x1: MID_X - 16, z1: D_WALL - 4 },
-    { x0: B - 4, z0: MID_Z + 16, x1: MID_X + 16, z1: D_WALL - 4 },
+    { x0: A + inset, z0: MID_Z - pOff, x1: MID_X - pOff, z1: C + inset },
+    { x0: B - inset, z0: MID_Z - pOff, x1: MID_X + pOff, z1: C + inset },
+    { x0: A + inset, z0: MID_Z + pOff, x1: MID_X - pOff, z1: D_WALL - inset },
+    { x0: B - inset, z0: MID_Z + pOff, x1: MID_X + pOff, z1: D_WALL - inset },
   ];
   for (const bay of diagBays) {
-    const steps = 32;
+    const steps = 42;
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
       const x = Math.round(bay.x0 + (bay.x1 - bay.x0) * t);
       const z = Math.round(bay.z0 + (bay.z1 - bay.z0) * t);
-      fillBox(g, x - 1, FLOOR_Y, z - 1, x + 1, FLOOR_Y + 10, z + 1, P.basaltMid);
-      fillBox(g, x - 1, FLOOR_Y + 11, z - 1, x + 1, FLOOR_Y + 12, z + 1, P.marbleLight);
-      fillBox(g, x - 2, PLATE_Y - 4, z - 2, x + 2, PLATE_Y, z + 2, P.basaltMid);
-      fillBox(g, x - 2, PLATE_Y - 1, z - 2, x + 2, PLATE_Y, z + 2, P.bronzeMid);
-      if (i === 16) {
-        fillBox(g, x - 1, FLOOR_Y + 12, z - 1, x + 1, PLATE_Y - 4, z + 1, P.bronzeDark);
+      fillBox(g, x - 1, FLOOR_Y, z - 1, x + 1, FLOOR_Y + sc(10), z + 1, P.basaltMid);
+      fillBox(g, x - 1, FLOOR_Y + sc(11), z - 1, x + 1, FLOOR_Y + sc(12), z + 1, P.marbleLight);
+      fillBox(g, x - 2, PLATE_Y - 5, z - 2, x + 2, PLATE_Y, z + 2, P.basaltMid);
+      fillBox(g, x - 2, PLATE_Y - 2, z - 2, x + 2, PLATE_Y, z + 2, P.bronzeMid);
+      if (i === 21) {
+        fillBox(g, x - 1, FLOOR_Y + sc(12), z - 1, x + 1, PLATE_Y - 5, z + 1, P.bronzeDark);
       }
-      fillBox(g, x - 1, FLOOR_Y + 29, z - 1, x + 1, FLOOR_Y + 30, z + 1, P.bronzeDark);
+      fillBox(g, x - 1, FLOOR_Y + sc(29), z - 1, x + 1, FLOOR_Y + sc(30), z + 1, P.bronzeDark);
     }
   }
 
   // Openwork Ribbed Celestial Dome (y = PLATE_Y .. OCULUS_Y)
-  const rPier = Math.hypot(16, D_WALL - 4 - MID_Z);
-  for (let a = 0; a < 200; a++) {
-    const ang = (a / 200) * Math.PI * 2;
+  const rPier = Math.hypot(pOff, D_WALL - inset - MID_Z);
+  const oculusR = sc(12); // 15
+  for (let a = 0; a < 240; a++) {
+    const ang = (a / 240) * Math.PI * 2;
     const rx = Math.round(MID_X + Math.cos(ang) * rPier);
     const rz = Math.round(MID_Z + Math.sin(ang) * rPier);
-    fillBox(g, rx - 1, PLATE_Y - 1, rz - 1, rx + 1, PLATE_Y + 3, rz + 1, P.marbleMid);
-    setCell(g, rx, PLATE_Y + 4, rz, P.bronzeBright);
+    fillBox(g, rx - 1, PLATE_Y - 1, rz - 1, rx + 1, PLATE_Y + 4, rz + 1, P.marbleMid);
+    setCell(g, rx, PLATE_Y + 5, rz, P.bronzeBright);
   }
 
   for (const [px, pz] of pierCenters) {
@@ -653,40 +682,41 @@ function buildColonnadeAndDome(g) {
     const r0 = Math.hypot(dx0, dz0);
     const ux = dx0 / r0;
     const uz = dz0 / r0;
-    const steps = 64;
+    const steps = 80;
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
       const theta = t * (Math.PI * 0.5);
-      const r = 12 + (r0 - 12) * Math.cos(theta);
+      const r = oculusR + (r0 - oculusR) * Math.cos(theta);
       const y = Math.round(PLATE_Y + (OCULUS_Y - PLATE_Y) * Math.sin(theta));
       const rx = Math.round(MID_X + ux * r);
       const rz = Math.round(MID_Z + uz * r);
-      fillBox(g, rx - 1, y - 1, rz - 1, rx + 1, y + 1, rz + 1, i % 4 === 0 ? P.bronzeMid : P.marbleLight);
+      fillBox(g, rx - 1, y - 1, rz - 1, rx + 1, y + 1, rz + 1, i % 5 === 0 ? P.bronzeMid : P.marbleLight);
     }
   }
 
   const latRings = [
-    { t: 0.34, col: P.bronzeMid },
-    { t: 0.68, col: P.bronzeBright },
+    { t: 0.25, col: P.verdigrisStone },
+    { t: 0.50, col: P.amberBronze },
+    { t: 0.75, col: P.starSilver },
   ];
   for (const lr of latRings) {
     const theta = lr.t * (Math.PI * 0.5);
-    const rLat = 12 + (rPier - 12) * Math.cos(theta);
+    const rLat = oculusR + (rPier - oculusR) * Math.cos(theta);
     const yLat = Math.round(PLATE_Y + (OCULUS_Y - PLATE_Y) * Math.sin(theta));
-    for (let a = 0; a < 180; a++) {
-      const ang = (a / 180) * Math.PI * 2;
+    for (let a = 0; a < 220; a++) {
+      const ang = (a / 220) * Math.PI * 2;
       const rx = Math.round(MID_X + Math.cos(ang) * rLat);
       const rz = Math.round(MID_Z + Math.sin(ang) * rLat);
       fillBox(g, rx - 1, yLat - 1, rz - 1, rx + 1, yLat + 1, rz + 1, lr.col);
     }
   }
 
-  for (let a = 0; a < 120; a++) {
-    const ang = (a / 120) * Math.PI * 2;
-    const rx = Math.round(MID_X + Math.cos(ang) * 12);
-    const rz = Math.round(MID_Z + Math.sin(ang) * 12);
-    fillBox(g, rx - 1, OCULUS_Y, rz - 1, rx + 1, OCULUS_Y + 2, rz + 1, P.bronzeMid);
-    setCell(g, rx, OCULUS_Y + 3, rz, P.bronzeBright);
+  for (let a = 0; a < 140; a++) {
+    const ang = (a / 140) * Math.PI * 2;
+    const rx = Math.round(MID_X + Math.cos(ang) * oculusR);
+    const rz = Math.round(MID_Z + Math.sin(ang) * oculusR);
+    fillBox(g, rx - 1, OCULUS_Y, rz - 1, rx + 1, OCULUS_Y + 3, rz + 1, P.bronzeMid);
+    setCell(g, rx, OCULUS_Y + 4, rz, P.bronzeBright);
   }
   const dirs = [
     [1, 0],
@@ -695,41 +725,44 @@ function buildColonnadeAndDome(g) {
     [0, -1],
   ];
   for (const [dx, dz] of dirs) {
-    for (let s = 0; s <= 12; s++) {
-      const r = 12 - s;
-      const y = OCULUS_Y + 2 + Math.round((s / 12) * 4);
+    for (let s = 0; s <= oculusR; s++) {
+      const r = oculusR - s;
+      const y = OCULUS_Y + 3 + Math.round((s / oculusR) * 5);
       const rx = MID_X + dx * r;
       const rz = MID_Z + dz * r;
       fillBox(g, rx, y, rz, rx, y + 1, rz, P.bronzeBright);
     }
   }
-  fillBox(g, MID_X - 1, OCULUS_Y + 4, MID_Z - 1, MID_X + 1, OCULUS_Y + 7, MID_Z + 1, P.bronzeDark);
+  fillBox(g, MID_X - 1, OCULUS_Y + 5, MID_Z - 1, MID_X + 1, OCULUS_Y + 9, MID_Z + 1, P.bronzeDark);
 }
 
 function buildCentralStele(g) {
-  fillBox(g, MID_X - 11, FLOOR_Y, MID_Z - 11, MID_X + 11, FLOOR_Y + 3, MID_Z + 11, P.basaltDeep);
-  fillBox(g, MID_X - 9, FLOOR_Y + 4, MID_Z - 9, MID_X + 9, FLOOR_Y + 7, MID_Z + 9, P.basaltMid);
-  fillBox(g, MID_X - 8, FLOOR_Y + 8, MID_Z - 8, MID_X + 8, FLOOR_Y + 10, MID_Z + 8, P.bronzeMid);
+  fillBox(g, MID_X - sc(11), FLOOR_Y, MID_Z - sc(11), MID_X + sc(11), FLOOR_Y + 4, MID_Z + sc(11), P.basaltDeep);
+  fillBox(g, MID_X - sc(9), FLOOR_Y + 5, MID_Z - sc(9), MID_X + sc(9), FLOOR_Y + 9, MID_Z + sc(9), P.basaltMid);
+  fillBox(g, MID_X - sc(8), FLOOR_Y + 10, MID_Z - sc(8), MID_X + sc(8), FLOOR_Y + 13, MID_Z + sc(8), P.bronzeMid);
 
   // Front (+Z) bronze offering shelf & compass plinth
-  fillBox(g, MID_X - 5, FLOOR_Y + 1, MID_Z + 11, MID_X + 5, FLOOR_Y + 9, MID_Z + 14, P.basaltMid);
-  fillBox(g, MID_X - 6, FLOOR_Y + 10, MID_Z + 10, MID_X + 6, FLOOR_Y + 11, MID_Z + 15, P.bronzeBright);
+  fillBox(g, MID_X - sc(5), FLOOR_Y + 1, MID_Z + sc(11), MID_X + sc(5), FLOOR_Y + sc(9), MID_Z + sc(14), P.basaltMid);
+  fillBox(g, MID_X - sc(6), FLOOR_Y + sc(10), MID_Z + sc(10), MID_X + sc(6), FLOOR_Y + sc(11), MID_Z + sc(15), P.bronzeBright);
 
   // Rear (-Z) waterproof bronze supply cache box recessed on rear plinth
-  fillBox(g, MID_X - 5, FLOOR_Y + 1, MID_Z - 14, MID_X + 5, FLOOR_Y + 8, MID_Z - 11, P.bronzeDark);
-  fillBox(g, MID_X - 4, FLOOR_Y + 9, MID_Z - 13, MID_X + 4, FLOOR_Y + 9, MID_Z - 11, P.bronzeBright);
+  fillBox(g, MID_X - sc(5), FLOOR_Y + 1, MID_Z - sc(14), MID_X + sc(5), FLOOR_Y + sc(8), MID_Z - sc(11), P.bronzeDark);
+  fillBox(g, MID_X - sc(4), FLOOR_Y + sc(9), MID_Z - sc(13), MID_X + sc(4), FLOOR_Y + sc(9), MID_Z - sc(11), P.bronzeBright);
 
   // Twin bronze spring spouts jutting West (-X) and East (+X) toward the dry-carved basins
-  fillBox(g, MID_X - 14, FLOOR_Y + 5, MID_Z - 1, MID_X - 9, FLOOR_Y + 7, MID_Z + 1, P.bronzeMid);
-  fillBox(g, MID_X - 15, FLOOR_Y + 5, MID_Z - 1, MID_X - 14, FLOOR_Y + 6, MID_Z + 1, P.patinaTeal);
-  fillBox(g, MID_X + 9, FLOOR_Y + 5, MID_Z - 1, MID_X + 14, FLOOR_Y + 7, MID_Z + 1, P.bronzeMid);
-  fillBox(g, MID_X + 14, FLOOR_Y + 5, MID_Z - 1, MID_X + 15, FLOOR_Y + 6, MID_Z + 1, P.patinaTeal);
+  fillBox(g, MID_X - sc(14), FLOOR_Y + sc(5), MID_Z - 2, MID_X - sc(9), FLOOR_Y + sc(7), MID_Z + 2, P.bronzeMid);
+  fillBox(g, MID_X - sc(15), FLOOR_Y + sc(5), MID_Z - 2, MID_X - sc(14), FLOOR_Y + sc(6), MID_Z + 2, P.patinaTeal);
+  fillBox(g, MID_X + sc(9), FLOOR_Y + sc(5), MID_Z - 2, MID_X + sc(14), FLOOR_Y + sc(7), MID_Z + 2, P.bronzeMid);
+  fillBox(g, MID_X + sc(14), FLOOR_Y + sc(5), MID_Z - 2, MID_X + sc(15), FLOOR_Y + sc(6), MID_Z + 2, P.patinaTeal);
 
-  // Tapered central precursor basalt-and-bronze stele shaft (y = 21..66)
-  for (let y = 21; y <= 66; y++) {
-    const t = (y - 21) / 45;
-    const half = t < 0.45 ? 7 : t < 0.8 ? 6 : 5;
-    fillBox(g, MID_X - half, y, MID_Z - half, MID_X + half, y, MID_Z + half, y % 8 === 0 ? P.bronzeMid : P.basaltDeep);
+  // Tapered central precursor basalt-and-bronze stele shaft
+  const shaftY0 = sc(21); // 27
+  const shaftY1 = sc(66); // 84
+  for (let y = shaftY0; y <= shaftY1; y++) {
+    const t = (y - shaftY0) / (shaftY1 - shaftY0);
+    const half = t < 0.45 ? 9 : t < 0.8 ? 8 : 6;
+    const shaftCol = y % 10 === 0 ? P.amberBronze : (y % 5 === 0 ? P.obsidianInlay : P.basaltDeep);
+    fillBox(g, MID_X - half, y, MID_Z - half, MID_X + half, y, MID_Z + half, shaftCol);
     setCell(g, MID_X - half, y, MID_Z - half, P.bronzeBright);
     setCell(g, MID_X + half, y, MID_Z - half, P.bronzeBright);
     setCell(g, MID_X - half, y, MID_Z + half, P.bronzeBright);
@@ -737,32 +770,34 @@ function buildCentralStele(g) {
   }
 
   // Front (+Z) spindle housing for the kinetic star-chart dial wheel
-  fillBox(g, MID_X - 2, 32, MID_Z + 7, MID_X + 2, 36, MID_Z + 9, P.bronzeDark);
-  fillBox(g, MID_X - 1, 33, MID_Z + 9, MID_X + 1, 35, MID_Z + 10, P.bronzeBright);
+  fillBox(g, MID_X - 3, sc(32), MID_Z + 9, MID_X + 3, sc(36), MID_Z + 12, P.bronzeDark);
+  fillBox(g, MID_X - 2, sc(33), MID_Z + 12, MID_X + 2, sc(35), MID_Z + 13, P.bronzeBright);
 
-  // Exterior flush-connected emissive_rune star-rune columns on all 4 stele faces (y = 44..62)
-  for (let y = 44; y <= 62; y += 6) {
-    const half = y - 21 < 20 ? 7 : y - 21 < 36 ? 6 : 5;
-    fillBox(g, MID_X - 1, y, MID_Z + half - 1, MID_X + 1, y + 2, MID_Z + half, P.runeCyan, 'emissive_rune');
-    fillBox(g, MID_X - 1, y, MID_Z - half, MID_X + 1, y + 2, MID_Z - half + 1, P.runeCyan, 'emissive_rune');
-    fillBox(g, MID_X - half, y, MID_Z - 1, MID_X - half + 1, y + 2, MID_Z + 1, P.runeCyan, 'emissive_rune');
-    fillBox(g, MID_X + half - 1, y, MID_Z - 1, MID_X + half, y + 2, MID_Z + 1, P.runeCyan, 'emissive_rune');
+  // Exterior flush-connected emissive_rune star-rune columns on all 4 stele faces
+  for (let y = sc(44); y <= sc(62); y += 8) {
+    const t = (y - shaftY0) / (shaftY1 - shaftY0);
+    const half = t < 0.45 ? 9 : t < 0.8 ? 8 : 6;
+    fillBox(g, MID_X - 1, y, MID_Z + half - 1, MID_X + 1, y + 3, MID_Z + half, P.runeCyan, 'emissive_rune');
+    fillBox(g, MID_X - 1, y, MID_Z - half, MID_X + 1, y + 3, MID_Z - half + 1, P.runeCyan, 'emissive_rune');
+    fillBox(g, MID_X - half, y, MID_Z - 1, MID_X - half + 1, y + 3, MID_Z + 1, P.runeCyan, 'emissive_rune');
+    fillBox(g, MID_X + half - 1, y, MID_Z - 1, MID_X + half, y + 3, MID_Z + 1, P.runeCyan, 'emissive_rune');
   }
 
-  // Bronze crystal cradle crown (y = 66..68) + Guiding Crystal Core (y = 68..75)
-  fillBox(g, MID_X - 6, 66, MID_Z - 6, MID_X + 6, 67, MID_Z + 6, P.bronzeMid);
-  fillBox(g, MID_X - 4, 68, MID_Z - 4, MID_X + 4, 68, MID_Z + 4, P.bronzeBright);
+  // Bronze crystal cradle crown + Guiding Crystal Core
+  const crownY0 = shaftY1; // 84
+  fillBox(g, MID_X - 8, crownY0, MID_Z - 8, MID_X + 8, crownY0 + 2, MID_Z + 8, P.bronzeMid);
+  fillBox(g, MID_X - 5, crownY0 + 3, MID_Z - 5, MID_X + 5, crownY0 + 3, MID_Z + 5, P.bronzeBright);
   const prongs = [
-    [-4, -4],
-    [4, -4],
-    [-4, 4],
-    [4, 4],
+    [-5, -5],
+    [5, -5],
+    [-5, 5],
+    [5, 5],
   ];
   for (const [dx, dz] of prongs) {
-    fillBox(g, MID_X + dx, 68, MID_Z + dz, MID_X + dx, 73, MID_Z + dz, P.bronzeBright);
+    fillBox(g, MID_X + dx, crownY0 + 3, MID_Z + dz, MID_X + dx, crownY0 + 9, MID_Z + dz, P.bronzeBright);
   }
-  fillBox(g, MID_X - 2, 68, MID_Z - 2, MID_X + 2, 73, MID_Z + 2, P.runeCyan, 'emissive_rune');
-  fillBox(g, MID_X - 1, 74, MID_Z - 1, MID_X + 1, 75, MID_Z + 1, P.fireAmber, 'emissive_glow');
+  fillBox(g, MID_X - 3, crownY0 + 3, MID_Z - 3, MID_X + 3, crownY0 + 9, MID_Z + 3, P.runeCyan, 'emissive_rune');
+  fillBox(g, MID_X - 2, crownY0 + 10, MID_Z - 2, MID_X + 2, crownY0 + 12, MID_Z + 2, P.fireAmber, 'emissive_glow');
 }
 
 function buildKineticSubNode(name, subGrid, pivot, lodLevel, opts = {}) {
@@ -820,66 +855,66 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel, opts = {}) {
 }
 
 function buildAstrolabeRingGrid() {
-  const sg = new VoxelCraftGrid(32, 8, 32, { voxelSizeMeters: VS });
-  const c = 16;
-  const rOut = 14;
-  const rIn = 11.5;
-  for (let z = 1; z < 31; z++) {
-    for (let x = 1; x < 31; x++) {
+  const sg = new VoxelCraftGrid(41, 10, 41, { voxelSizeMeters: VS });
+  const c = 20;
+  const rOut = 18;
+  const rIn = 14.7;
+  for (let z = 1; z < 40; z++) {
+    for (let x = 1; x < 40; x++) {
       const d = Math.hypot(x - c, z - c);
       if (d >= rIn && d <= rOut) {
-        setCell(sg, x, 3, z, P.bronzeMid);
-        setCell(sg, x, 4, z, d > 13 ? P.bronzeBright : P.bronzeDark);
+        setCell(sg, x, 4, z, P.bronzeMid);
+        setCell(sg, x, 5, z, d > 16.5 ? P.bronzeBright : P.bronzeDark);
       }
     }
   }
   const lugs = [
     [c, 2],
-    [c, 30],
+    [c, 38],
     [2, c],
-    [30, c],
+    [38, c],
   ];
   for (const [lx, lz] of lugs) {
-    fillBox(sg, lx - 1, 2, lz - 1, lx + 1, 5, lz + 1, P.bronzeBright);
-    setCell(sg, lx, 4, lz, P.patinaTeal);
+    fillBox(sg, lx - 1, 3, lz - 1, lx + 1, 6, lz + 1, P.bronzeBright);
+    setCell(sg, lx, 5, lz, P.patinaTeal);
   }
   return sg;
 }
 
 function buildStarChartDialGrid() {
-  const sg = new VoxelCraftGrid(18, 18, 4, { voxelSizeMeters: VS });
-  const c = 9;
-  for (let y = 1; y < 17; y++) {
-    for (let x = 1; x < 17; x++) {
+  const sg = new VoxelCraftGrid(23, 23, 5, { voxelSizeMeters: VS });
+  const c = 11;
+  for (let y = 1; y < 22; y++) {
+    for (let x = 1; x < 22; x++) {
       const d = Math.hypot(x - c, y - c);
-      if (d >= 6.2 && d <= 8.0) {
+      if (d >= 7.9 && d <= 10.2) {
         setCell(sg, x, y, 1, P.bronzeMid);
         setCell(sg, x, y, 2, P.bronzeBright);
-      } else if (d <= 2.4) {
+      } else if (d <= 3.1) {
         setCell(sg, x, y, 1, P.bronzeDark);
         setCell(sg, x, y, 2, P.patinaTeal);
-      } else if (d < 6.2 && (Math.abs(x - c) <= 0 || Math.abs(y - c) <= 0 || Math.abs(Math.abs(x - c) - Math.abs(y - c)) <= 0)) {
+      } else if (d < 7.9 && (Math.abs(x - c) <= 0 || Math.abs(y - c) <= 0 || Math.abs(Math.abs(x - c) - Math.abs(y - c)) <= 0)) {
         setCell(sg, x, y, 1, P.bronzeDark);
         setCell(sg, x, y, 2, P.bronzeMid);
       }
     }
   }
-  setCell(sg, c, 16, 3, P.bronzeBright);
+  setCell(sg, c, 20, 3, P.bronzeBright);
   setCell(sg, c, 2, 3, P.bronzeBright);
   setCell(sg, 2, c, 3, P.bronzeBright);
-  setCell(sg, 16, c, 3, P.bronzeBright);
+  setCell(sg, 20, c, 3, P.bronzeBright);
   return sg;
 }
 
 function buildCompassNeedleGrid() {
-  const sg = new VoxelCraftGrid(24, 6, 10, { voxelSizeMeters: VS });
-  fillBox(sg, 10, 1, 3, 13, 4, 6, P.bronzeDark);
-  fillBox(sg, 11, 2, 4, 12, 4, 5, P.bronzeBright);
-  fillBox(sg, 3, 2, 4, 20, 3, 5, P.bronzeMid);
-  fillBox(sg, 19, 2, 3, 21, 3, 6, P.bronzeBright);
-  fillBox(sg, 21, 2, 4, 23, 3, 5, P.patinaTeal);
-  fillBox(sg, 1, 1, 3, 3, 4, 6, P.bronzeDark);
-  fillBox(sg, 2, 2, 4, 2, 3, 5, P.bronzeBright);
+  const sg = new VoxelCraftGrid(31, 8, 13, { voxelSizeMeters: VS });
+  fillBox(sg, 13, 1, 4, 17, 5, 8, P.bronzeDark);
+  fillBox(sg, 14, 2, 5, 16, 5, 7, P.bronzeBright);
+  fillBox(sg, 4, 2, 5, 26, 4, 7, P.bronzeMid);
+  fillBox(sg, 24, 2, 4, 27, 4, 8, P.bronzeBright);
+  fillBox(sg, 27, 2, 5, 29, 4, 7, P.patinaTeal);
+  fillBox(sg, 1, 1, 4, 4, 5, 8, P.bronzeDark);
+  fillBox(sg, 2, 2, 5, 3, 4, 7, P.bronzeBright);
   return sg;
 }
 
@@ -902,14 +937,14 @@ export function build(id = entryId, ctx = {}) {
 
   // 8 arched bronze-mullion starlight glass panes (2 per diagonal bay, positive 2-tuple size)
   const glassSpecs = [
-    { id: 'pane_nw_1', x: 30, y: 36, z: 45, rotY: r4(Math.PI * 0.25) },
-    { id: 'pane_nw_2', x: 45, y: 36, z: 30, rotY: r4(Math.PI * 0.25) },
-    { id: 'pane_ne_1', x: 110, y: 36, z: 45, rotY: r4(-Math.PI * 0.25) },
-    { id: 'pane_ne_2', x: 95, y: 36, z: 30, rotY: r4(-Math.PI * 0.25) },
-    { id: 'pane_sw_1', x: 30, y: 36, z: 95, rotY: r4(-Math.PI * 0.25) },
-    { id: 'pane_sw_2', x: 45, y: 36, z: 110, rotY: r4(-Math.PI * 0.25) },
-    { id: 'pane_se_1', x: 110, y: 36, z: 95, rotY: r4(Math.PI * 0.25) },
-    { id: 'pane_se_2', x: 95, y: 36, z: 110, rotY: r4(Math.PI * 0.25) },
+    { id: 'pane_nw_1', x: MID_X - sc(40), y: sc(36), z: MID_Z - sc(25), rotY: r4(Math.PI * 0.25) },
+    { id: 'pane_nw_2', x: MID_X - sc(25), y: sc(36), z: MID_Z - sc(40), rotY: r4(Math.PI * 0.25) },
+    { id: 'pane_ne_1', x: MID_X + sc(40), y: sc(36), z: MID_Z - sc(25), rotY: r4(-Math.PI * 0.25) },
+    { id: 'pane_ne_2', x: MID_X + sc(25), y: sc(36), z: MID_Z - sc(40), rotY: r4(-Math.PI * 0.25) },
+    { id: 'pane_sw_1', x: MID_X - sc(40), y: sc(36), z: MID_Z + sc(25), rotY: r4(-Math.PI * 0.25) },
+    { id: 'pane_sw_2', x: MID_X - sc(25), y: sc(36), z: MID_Z + sc(40), rotY: r4(-Math.PI * 0.25) },
+    { id: 'pane_se_1', x: MID_X + sc(40), y: sc(36), z: MID_Z + sc(25), rotY: r4(Math.PI * 0.25) },
+    { id: 'pane_se_2', x: MID_X + sc(25), y: sc(36), z: MID_Z + sc(40), rotY: r4(Math.PI * 0.25) },
   ];
   const glassPanes = Object.freeze(
     glassSpecs.map((gp) =>
@@ -925,15 +960,16 @@ export function build(id = entryId, ctx = {}) {
   );
 
   // 8 deep-indigo & gold heraldic star banners hanging from the 8 colonnade piers
+  const pOff = sc(16);
   const clothSpecs = [
-    { id: 'banner_s_west', x: MID_X - 16, y: 52, z: D_WALL, rotY: 0, phase: 0.0 },
-    { id: 'banner_s_east', x: MID_X + 16, y: 52, z: D_WALL, rotY: 0, phase: 0.6 },
-    { id: 'banner_n_west', x: MID_X - 16, y: 52, z: C, rotY: r4(Math.PI), phase: 1.1 },
-    { id: 'banner_n_east', x: MID_X + 16, y: 52, z: C, rotY: r4(Math.PI), phase: 1.7 },
-    { id: 'banner_w_north', x: A, y: 52, z: MID_Z - 16, rotY: r4(-Math.PI * 0.5), phase: 0.3 },
-    { id: 'banner_w_south', x: A, y: 52, z: MID_Z + 16, rotY: r4(-Math.PI * 0.5), phase: 0.9 },
-    { id: 'banner_e_north', x: B, y: 52, z: MID_Z - 16, rotY: r4(Math.PI * 0.5), phase: 1.4 },
-    { id: 'banner_e_south', x: B, y: 52, z: MID_Z + 16, rotY: r4(Math.PI * 0.5), phase: 2.0 },
+    { id: 'banner_s_west', x: MID_X - pOff, y: sc(52), z: D_WALL, rotY: 0, phase: 0.0 },
+    { id: 'banner_s_east', x: MID_X + pOff, y: sc(52), z: D_WALL, rotY: 0, phase: 0.6 },
+    { id: 'banner_n_west', x: MID_X - pOff, y: sc(52), z: C, rotY: r4(Math.PI), phase: 1.1 },
+    { id: 'banner_n_east', x: MID_X + pOff, y: sc(52), z: C, rotY: r4(Math.PI), phase: 1.7 },
+    { id: 'banner_w_north', x: A, y: sc(52), z: MID_Z - pOff, rotY: r4(-Math.PI * 0.5), phase: 0.3 },
+    { id: 'banner_w_south', x: A, y: sc(52), z: MID_Z + pOff, rotY: r4(-Math.PI * 0.5), phase: 0.9 },
+    { id: 'banner_e_north', x: B, y: sc(52), z: MID_Z - pOff, rotY: r4(Math.PI * 0.5), phase: 1.4 },
+    { id: 'banner_e_south', x: B, y: sc(52), z: MID_Z + pOff, rotY: r4(Math.PI * 0.5), phase: 2.0 },
   ];
   const clothParts = Object.freeze(
     clothSpecs.map((cp) =>
@@ -951,33 +987,39 @@ export function build(id = entryId, ctx = {}) {
   );
 
   // Strict v2 waterLayout: 2 dry-carved star-reflection spring basins + 2 gentle spout pours
+  const bxW0 = MID_X - sc(34);
+  const bxW1 = MID_X - sc(18);
+  const bxE0 = MID_X + sc(18);
+  const bxE1 = MID_X + sc(34);
+  const bz0 = MID_Z - sc(14);
+  const bz1 = MID_Z + sc(14);
   const waterLayout = Object.freeze({
     version: 2,
     pools: Object.freeze([
       Object.freeze({
         id: 'star_reflection_pool_west',
         outlineXZ: Object.freeze([
-          Object.freeze([toX(36.5), toZ(56.5)]),
-          Object.freeze([toX(51.5), toZ(56.5)]),
-          Object.freeze([toX(51.5), toZ(83.5)]),
-          Object.freeze([toX(36.5), toZ(83.5)]),
+          Object.freeze([toX(bxW0 + 0.5), toZ(bz0 + 0.5)]),
+          Object.freeze([toX(bxW1 - 0.5), toZ(bz0 + 0.5)]),
+          Object.freeze([toX(bxW1 - 0.5), toZ(bz1 - 0.5)]),
+          Object.freeze([toX(bxW0 + 0.5), toZ(bz1 - 0.5)]),
         ]),
-        bottomY: toY(6),
-        levelY: toY(9.4),
-        rimY: toY(11),
+        bottomY: toY(8),
+        levelY: toY(FLOOR_Y - 0.8),
+        rimY: toY(FLOOR_Y + 1),
         waveM: 0.014,
       }),
       Object.freeze({
         id: 'star_reflection_pool_east',
         outlineXZ: Object.freeze([
-          Object.freeze([toX(88.5), toZ(56.5)]),
-          Object.freeze([toX(103.5), toZ(56.5)]),
-          Object.freeze([toX(103.5), toZ(83.5)]),
-          Object.freeze([toX(88.5), toZ(83.5)]),
+          Object.freeze([toX(bxE0 + 0.5), toZ(bz0 + 0.5)]),
+          Object.freeze([toX(bxE1 - 0.5), toZ(bz0 + 0.5)]),
+          Object.freeze([toX(bxE1 - 0.5), toZ(bz1 - 0.5)]),
+          Object.freeze([toX(bxE0 + 0.5), toZ(bz1 - 0.5)]),
         ]),
-        bottomY: toY(6),
-        levelY: toY(9.4),
-        rimY: toY(11),
+        bottomY: toY(8),
+        levelY: toY(FLOOR_Y - 0.8),
+        rimY: toY(FLOOR_Y + 1),
         waveM: 0.014,
       }),
     ]),
@@ -985,25 +1027,25 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'stele_spring_pour_west',
         kind: 'pour',
-        source: Object.freeze([toX(55), toY(15.5), toZ(MID_Z)]),
+        source: Object.freeze([toX(MID_X - sc(15)), toY(FLOOR_Y + sc(5) + 0.5), toZ(MID_Z)]),
         receiver: 'star_reflection_pool_west',
-        landingXZ: Object.freeze([toX(48), toZ(MID_Z)]),
+        landingXZ: Object.freeze([toX(MID_X - sc(22)), toZ(MID_Z)]),
         widthM: 0.16,
       }),
       Object.freeze({
         id: 'stele_spring_pour_east',
         kind: 'pour',
-        source: Object.freeze([toX(85), toY(15.5), toZ(MID_Z)]),
+        source: Object.freeze([toX(MID_X + sc(15)), toY(FLOOR_Y + sc(5) + 0.5), toZ(MID_Z)]),
         receiver: 'star_reflection_pool_east',
-        landingXZ: Object.freeze([toX(92), toZ(MID_Z)]),
+        landingXZ: Object.freeze([toX(MID_X + sc(22)), toZ(MID_Z)]),
         widthM: 0.16,
       }),
     ]),
   });
 
-  const pivotRing = Object.freeze([toX(MID_X), toY(71), toZ(MID_Z)]);
-  const pivotDial = Object.freeze([toX(MID_X), toY(34), toZ(80)]);
-  const pivotNeedle = Object.freeze([toX(MID_X), toY(98), toZ(MID_Z)]);
+  const pivotRing = Object.freeze([toX(MID_X), toY(sc(71)), toZ(MID_Z)]);
+  const pivotDial = Object.freeze([toX(MID_X), toY(sc(34)), toZ(MID_Z + sc(10))]);
+  const pivotNeedle = Object.freeze([toX(MID_X), toY(OCULUS_Y + sc(8)), toZ(MID_Z)]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: pivotRing }),

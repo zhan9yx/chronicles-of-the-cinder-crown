@@ -1,25 +1,26 @@
 /**
  * @file src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_fishmarket_boardwalk.js
- * Phase 4 Wave P4B13 (Cross-Seat neon02) Building Asset Upgrade:
+ * Phase 4 Wave P4B13 Building Asset Upgrade (Unified Standard Variant B, 6.25cm micro-voxel relief):
  * `c8_str_fishmarket_boardwalk` - 鱼市木栈桥 (Canal-Side Pine Fishmarket Boardwalk).
  *
  * Waterfront Commerce Architecture & Upgrades:
  *  - Grounded granite canal bed, tide-moss embankment quay, and tarred-pine piling
- *    trestle boardwalk (`12.0m x 9.6m x 6.9m`, VS = 0.1m, front +Z) with arched
- *    canal sluice, mooring bollards, and three-sided stepped timber approaches.
- *  - Twin-bay north quay fishmarket pavilion with dressed-stone wainscot, weathered
- *    pine backwall, 2 recessed glazed clerestory transoms + 2 glazed display vitrines
- *    (`glassPanes = 4`), solid watertight nautical blue-and-cream striped pitched roof,
- *    fresh-catch counters, brine barrels, multi-tier fish-drying racks, and iron-bound
- *    fishmonger ice & tally strongbox (`storageProfile: 24 slots`).
+ *    trestle boardwalk (`10.8m x 8.8m x 6.1m`, VS = 0.0625m, front +Z) with `archRing`
+ *    canal sluice, mooring bollards, and stepped timber/stone approaches.
+ *  - Twin-bay north quay fishmarket pavilion with dressed-stone wainscot, `steppedPier`
+ *    rear buttresses, weathered pine backwall, 2 recessed `archRing`-framed glazed
+ *    clerestory transoms + 2 glazed display vitrines (`glassPanes = 4`), solid watertight
+ *    nautical blue-and-cream striped pitched roof, fresh-catch counters, brine barrels,
+ *    multi-tier fish-drying racks, and iron-bound fishmonger ice & tally strongbox
+ *    (`storageProfile: 24 slots`).
  *  - Strict v2 `waterLayout` (zero static water voxels): 1 dry-carved bluestone
  *    `live_fish_holding_pool` on the boardwalk deck with bronze aerator `pour` flow +
  *    1 `canal_under_boardwalk_channel` pool beneath the southern pier fed by a quay
  *    sluice `pour` flow.
- *  - South (+Z) canal-skiff unloading gantry with stepped stone plinths, 4 warm night
- *    fishmarket lanterns (`emissive_glow` 3x3x3), 8 nautical guild pennants & awning
- *    valances (`clothParts`), and 3 separable kinetic sub-meshes: swinging
- *    `fishmarket_hoist_pulley` (`oscillate`), hinged `fish_ice_chest_lid`
+ *  - South (+Z) canal-skiff unloading gantry with `steppedPier` stone plinths and carved
+ *    `archRing` portal span, 4 warm night fishmarket lanterns (`emissive_glow`), 8 nautical
+ *    guild pennants & awning valances (`clothParts`), and 3 separable kinetic sub-meshes:
+ *    swinging `fishmarket_hoist_pulley` (`oscillate`), hinged `fish_ice_chest_lid`
  *    (`actuator`+`rotate`), and wind-reactive bronze `fishmarket_gale_vane` (`wind`).
  */
 
@@ -34,50 +35,51 @@ import {
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   wallFrame,
+  archRing,
   steppedPier,
 } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_str_fishmarket_boardwalk';
 
-const VS = 0.1; // 0.10m per voxel
-const W = 120;
-const H = 72;
-const D = 96;
+const VS = 0.0625; // 6.25cm micro-voxel grid (1.6x upgrade from 0.10m)
+const W = 192;
+const H = 116;
+const D = 154;
 
-const MID_X = 60;
-const DECK_Y = 16; // Walkable pine boardwalk deck top at y=16 (1.6m above canal bed y=0)
+const MID_X = 96;
+const DECK_Y = 26; // Walkable pine boardwalk deck top at y=26 (1.625m above canal bed y=0)
 
 // North quay fishmarket pavilion footprint
-const PAV_X0 = 12;
-const PAV_X1 = 108;
-const PAV_Z0 = 8;
-const PAV_Z1 = 34;
-const PAV_EAVE = 46;
+const PAV_X0 = 19;
+const PAV_X1 = 173;
+const PAV_Z0 = 13;
+const PAV_Z1 = 54;
+const PAV_EAVE = 74;
 
 // Boardwalk deck span over canal pilings
-const DECK_Z0 = 34;
-const DECK_Z1 = 68;
+const DECK_Z0 = 54;
+const DECK_Z1 = 109;
 
 // South waterside unloading gantry
-const GANTRY_Z = 66;
+const GANTRY_Z = 106;
 
 // Dry-carved live-fish holding pool on boardwalk deck (strict v2 waterLayout)
-const LIVE_X0 = 49;
-const LIVE_X1 = 71;
-const LIVE_Z0 = 42;
-const LIVE_Z1 = 52;
-const LIVE_FLOOR_Y = DECK_Y + 2;
-const LIVE_LEVEL_Y = DECK_Y + 6;
-const LIVE_RIM_Y = DECK_Y + 8;
+const LIVE_X0 = 78;
+const LIVE_X1 = 114;
+const LIVE_Z0 = 67;
+const LIVE_Z1 = 83;
+const LIVE_FLOOR_Y = DECK_Y + 3;
+const LIVE_LEVEL_Y = DECK_Y + 10;
+const LIVE_RIM_Y = DECK_Y + 13;
 
 // Southern canal water channel beneath & seaward of boardwalk (strict v2 waterLayout)
-const CANAL_X0 = 10;
-const CANAL_X1 = 110;
-const CANAL_Z0 = 66;
-const CANAL_Z1 = 90;
-const CANAL_FLOOR_Y = 2;
-const CANAL_LEVEL_Y = 10;
-const CANAL_RIM_Y = DECK_Y - 1;
+const CANAL_X0 = 16;
+const CANAL_X1 = 176;
+const CANAL_Z0 = 106;
+const CANAL_Z1 = 144;
+const CANAL_FLOOR_Y = 3;
+const CANAL_LEVEL_Y = 16;
+const CANAL_RIM_Y = DECK_Y - 2;
 
 const HOIST_NODE = 'fishmarket_hoist_pulley';
 const CHEST_NODE = 'fish_ice_chest_lid';
@@ -237,6 +239,37 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
+function shadeHex(hex, factor) {
+  const r = Math.max(0, Math.min(255, Math.round(((hex >> 16) & 255) * factor)));
+  const g = Math.max(0, Math.min(255, Math.round(((hex >> 8) & 255) * factor)));
+  const b = Math.max(0, Math.min(255, Math.round((hex & 255) * factor)));
+  return (r << 16) | (g << 8) | b;
+}
+
+function weatherPaint(surface, baseHex) {
+  const fn = paint(surface, baseHex);
+  return (x, y, z) => {
+    const qx = x & ~1;
+    const qy = y & ~1;
+    const qz = z & ~1;
+    const base = fn(qx, qy, qz);
+    const wave = Math.sin(qx * 0.11 + qz * 0.13) * 0.026 + Math.cos(qy * 0.17 - qx * 0.07) * 0.022;
+    let tint = 1 + wave;
+    if (surface === 'ashlar') {
+      const damp = qy <= 18 ? -0.07 * (1 - qy / 18) : 0;
+      const sun = qy > 26 ? Math.min(0.05, (qy - 26) * 0.0014) : 0;
+      tint += damp + sun;
+    } else if (surface === 'timber') {
+      const waterline = qy <= 24 ? -0.06 * (1 - qy / 24) : 0;
+      const salt = qy > 28 ? Math.min(0.045, (qy - 28) * 0.001) : 0;
+      tint += waterline + salt;
+    } else if (surface === 'silk') {
+      tint += Math.max(0, (qy - 72) / 30) * 0.07;
+    }
+    return shadeHex(base, tint);
+  };
+}
+
 function measureOccupied(g) {
   const gx = g.dimX ?? g.w ?? g.width;
   const gy = g.dimY ?? g.h ?? g.height;
@@ -307,238 +340,303 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
 }
 
 function addPiling(g, cx, cz, yTop, pineDark, ironDark, capCol) {
-  g.box(cx - 2, 0, cz - 2, cx + 2, yTop, cz + 2, pineDark);
-  for (const by of [5, 12, yTop - 2]) {
+  g.box(cx - 3, 0, cz - 3, cx + 3, yTop, cz + 3, pineDark);
+  for (const by of [8, 19, yTop - 3]) {
     if (by >= 1 && by <= yTop) {
-      g.box(cx - 2, by, cz - 2, cx + 2, by + 1, cz + 2, ironDark);
+      g.box(cx - 3, by, cz - 3, cx + 3, by + 1, cz + 3, ironDark);
     }
   }
   if (capCol) {
-    g.box(cx - 2, yTop, cz - 2, cx + 2, yTop + 1, cz + 2, capCol);
+    g.box(cx - 3, yTop, cz - 3, cx + 3, yTop + 2, cz + 3, capCol);
   }
 }
 
 function addBrineBarrel(g, cx, y0, cz, pineMid, pineLight, ironDark) {
-  g.box(cx - 2, y0, cz - 2, cx + 2, y0 + 7, cz + 2, pineMid);
-  g.box(cx - 3, y0 + 1, cz - 2, cx + 3, y0 + 6, cz + 2, pineLight);
-  g.box(cx - 2, y0 + 1, cz - 3, cx + 2, y0 + 6, cz + 3, pineLight);
-  g.box(cx - 3, y0 + 2, cz - 3, cx + 3, y0 + 2, cz + 3, ironDark);
-  g.box(cx - 3, y0 + 5, cz - 3, cx + 3, y0 + 5, cz + 3, ironDark);
+  g.box(cx - 3, y0, cz - 3, cx + 3, y0 + 11, cz + 3, pineMid);
+  g.box(cx - 4, y0 + 2, cz - 3, cx + 4, y0 + 9, cz + 3, pineLight);
+  g.box(cx - 3, y0 + 2, cz - 4, cx + 3, y0 + 9, cz + 4, pineLight);
+  g.box(cx - 4, y0 + 3, cz - 4, cx + 4, y0 + 4, cz + 4, ironDark);
+  g.box(cx - 4, y0 + 8, cz - 4, cx + 4, y0 + 9, cz + 4, ironDark);
 }
 
 export function build(id = entryId, ctx = {}) {
+  const isCtxOnly = id && typeof id === 'object';
+  const resolvedId = isCtxOnly ? entryId : (id || entryId);
+  const resolvedCtx = isCtxOnly ? id : (ctx || {});
+  const lodLevel = resolvedCtx.lodLevel ?? resolvedCtx.lod ?? 0;
+  const isFar = lodLevel >= 1;
+
   const g = grid(W, H, D, VS);
 
-  // VoxelV3SurfaceCraft procedural material palette (20 distinct surfaces)
-  const graniteBed = paint('ashlar', 0x3e474e);
-  const bluestone = paint('ashlar', 0x566470);
-  const stoneQuoin = paint('ashlar', 0x8f99a0);
-  const capstone = paint('ashlar', 0xb7b8ae);
-  const tideMoss = paint('plaster', 0x375946);
-  const tarredPine = paint('timber', 0x2f231a);
-  const pineBeam = paint('timber', 0x563d28);
-  const pinePlank = paint('timber', 0x7b5a3c);
-  const pineLight = paint('timber', 0x9c7852);
-  const weatheredWall = paint('plaster', 0xd6cfc0);
-  const nauticalBlue = paint('silk', 0x29527a);
-  const sailCream = paint('silk', 0xe5dac4);
-  const coralRed = paint('silk', 0xa33b30);
-  const ochreTrim = paint('silk', 0xc99234);
-  const silverFish = paint('glaze', 0x9bb5c7);
-  const iceCrushed = paint('glaze', 0xd5e8f2);
-  const reedCreel = paint('thatch', 0xb8965c);
-  const ironDark = paint('metal', 0x262b32);
-  const bronzeGold = paint('metal', 0xb88b3a);
-  const copperCap = paint('tile', 0x3b7266);
+  // VoxelV3SurfaceCraft procedural material palette (20 distinct weathered surfaces)
+  const graniteBed = weatherPaint('ashlar', 0x3e474e);
+  const bluestone = weatherPaint('ashlar', 0x566470);
+  const stoneQuoin = weatherPaint('ashlar', 0x8f99a0);
+  const capstone = weatherPaint('ashlar', 0xb7b8ae);
+  const tideMoss = weatherPaint('plaster', 0x375946);
+  const tarredPine = weatherPaint('timber', 0x2f231a);
+  const pineBeam = weatherPaint('timber', 0x563d28);
+  const pinePlank = weatherPaint('timber', 0x7b5a3c);
+  const pineLight = weatherPaint('timber', 0x9c7852);
+  const weatheredWall = weatherPaint('plaster', 0xd6cfc0);
+  const nauticalBlue = weatherPaint('silk', 0x29527a);
+  const sailCream = weatherPaint('silk', 0xe5dac4);
+  const coralRed = weatherPaint('silk', 0xa33b30);
+  const ochreTrim = weatherPaint('silk', 0xc99234);
+  const silverFish = weatherPaint('glaze', 0x9bb5c7);
+  const iceCrushed = weatherPaint('glaze', 0xd5e8f2);
+  const reedCreel = weatherPaint('thatch', 0xb8965c);
+  const ironDark = weatherPaint('metal', 0x262b32);
+  const bronzeGold = weatherPaint('metal', 0xb88b3a);
+  const copperCap = weatherPaint('tile', 0x3b7266);
 
   // 1. Grounded Granite Canal Bed & Perimeter Containment (`y = 0..2`, solid to y=0)
-  g.box(6, 0, 6, W - 7, 1, D - 4, graniteBed);
-  // Canal flank stone retaining walls framing the water channel (`x = 6..9` & `x = 111..114`, south sill `z = 90..92`)
-  g.box(6, 0, 6, 9, DECK_Y - 1, D - 4, bluestone);
-  g.box(W - 10, 0, 6, W - 7, DECK_Y - 1, D - 4, bluestone);
-  g.box(6, 0, 90, W - 7, 4, 92, graniteBed);
-  g.box(6, 2, 34, 9, 6, 90, tideMoss);
-  g.box(W - 10, 2, 34, W - 7, 6, 90, tideMoss);
+  // Occupied X: 10..182 (173 cells -> 10.8125m), Z: 8..148 (141 cells -> 8.8125m)
+  g.box(10, 0, 10, 182, 2, 148, graniteBed);
+  // Canal flank stone retaining walls framing the water channel (`x = 10..15` & `x = 177..182`, south sill `z = 144..148`)
+  g.box(10, 0, 10, 15, DECK_Y - 1, 148, bluestone);
+  g.box(177, 0, 10, 182, DECK_Y - 1, 148, bluestone);
+  g.box(10, 0, 144, 182, 6, 148, graniteBed);
+  g.box(10, 3, 54, 15, 10, 144, tideMoss);
+  g.box(177, 3, 54, 182, 10, 144, tideMoss);
 
-  // 2. North Dressed Bluestone Embankment Quay (`z = 6..34, y = 0..16`)
-  g.box(8, 0, 6, W - 9, 6, 34, tideMoss);
-  g.box(8, 6, 6, W - 9, DECK_Y - 2, 34, bluestone);
-  g.box(8, DECK_Y - 1, 6, W - 9, DECK_Y, 34, capstone);
-  // Arched drainage sluice opening on south face of north quay (`x = 54..66, z = 31..35, y = 3..11`)
-  g.clearBox(54, 3, 30, 66, 10, 35);
-  for (let gx = 56; gx <= 64; gx += 2) {
-    g.box(gx, 3, 33, gx, 10, 33, ironDark);
+  // 2. North Dressed Bluestone Embankment Quay (`z = 10..54, y = 0..26`)
+  g.box(13, 0, 10, 179, 10, 54, tideMoss);
+  g.box(13, 10, 10, 179, DECK_Y - 3, 54, bluestone);
+  g.box(13, DECK_Y - 2, 10, 179, DECK_Y, 54, capstone);
+
+  // ArchitecturalRelief arched drainage sluice on south face of north quay (`z = 54`)
+  const quayFrontStamp = wallFrame(g, 'front', 54);
+  archRing(quayFrontStamp, {
+    center: MID_X,
+    spring: 9,
+    radius: 9,
+    thickness: 3,
+    depth: 3,
+    stone: bluestone,
+    joint: graniteBed,
+    key: capstone,
+  });
+  g.clearBox(86, 5, 48, 106, 16, 56);
+  for (let gx = 89; gx <= 103; gx += 3) {
+    g.box(gx, 5, 53, gx, 16, 53, ironDark);
   }
-  // Bronze sluice discharge spout jutting south into `canal_under_boardwalk_channel` (`x = 58..62, z = 64..68, y = 12..14`)
-  g.box(58, 12, 64, 62, 14, 68, bronzeGold);
+  // Bronze sluice discharge spout jutting south into `canal_under_boardwalk_channel`
+  g.box(93, 19, 102, 99, 22, 109, bronzeGold);
 
-  // 3. Tarred-Pine Piling Trestle & Walkable Plank Boardwalk (`z = 34..68, y = 16`)
-  for (const pz of [42, 54, 66]) {
-    for (const px of [14, 36, 60, 84, 106]) {
-      addPiling(g, px, pz, pz === 66 ? DECK_Y + 6 : DECK_Y - 2, tarredPine, ironDark, pz === 66 ? bronzeGold : null);
+  // 3. Tarred-Pine Piling Trestle & Walkable Plank Boardwalk (`z = 54..109, y = 26`)
+  for (const pz of [67, 86, 106]) {
+    for (const px of [22, 58, 96, 134, 170]) {
+      addPiling(g, px, pz, pz === 106 ? DECK_Y + 10 : DECK_Y - 3, tarredPine, ironDark, pz === 106 ? bronzeGold : null);
     }
-    g.box(10, DECK_Y - 3, pz - 1, W - 11, DECK_Y - 1, pz + 1, pineBeam);
+    g.box(16, DECK_Y - 5, pz - 2, 176, DECK_Y - 1, pz + 2, pineBeam);
     // Diagonal X-bracing between pilings
-    for (let t = 0; t <= 10; t += 1) {
-      const yD = 4 + Math.round((t / 10) * 10);
-      g.box(16 + Math.round((t / 10) * 18), yD, pz, 17 + Math.round((t / 10) * 18), yD + 1, pz, pineBeam);
-      g.box(104 - Math.round((t / 10) * 18), yD, pz, 105 - Math.round((t / 10) * 18), yD + 1, pz, pineBeam);
+    for (let t = 0; t <= 14; t += 1) {
+      const yD = 6 + Math.round((t / 14) * 16);
+      const dx = Math.round((t / 14) * 29);
+      g.box(25 + dx, yD, pz, 27 + dx, yD + 1, pz, pineBeam);
+      g.box(167 - dx, yD, pz, 169 - dx, yD + 1, pz, pineBeam);
     }
   }
-  for (const sx of [14, 36, 60, 84, 106]) {
-    g.box(sx - 1, DECK_Y - 2, DECK_Z0, sx + 1, DECK_Y - 1, DECK_Z1, pineBeam);
+  for (const sx of [22, 58, 96, 134, 170]) {
+    g.box(sx - 2, DECK_Y - 3, DECK_Z0, sx + 2, DECK_Y - 1, DECK_Z1, pineBeam);
   }
-  // Anti-slip slatted pine boardwalk planking (`z = 34..68, y = DECK_Y`)
-  for (let pz = DECK_Z0; pz <= DECK_Z1; pz += 2) {
-    g.box(10, DECK_Y, pz, W - 11, DECK_Y, pz + 1, (pz % 4 === 0) ? pinePlank : pineLight);
+  // Anti-slip slatted pine boardwalk planking (`z = 54..109, y = DECK_Y`)
+  for (let pz = DECK_Z0; pz <= DECK_Z1; pz += 3) {
+    const pzEnd = Math.min(DECK_Z1, pz + 2);
+    g.box(16, DECK_Y, pz, 176, DECK_Y, pzEnd, (Math.floor(pz / 3) % 2 === 0) ? pinePlank : pineLight);
   }
   // Timber edge bull-rails & west/east stepped quay entry stairs
-  g.box(10, DECK_Y + 1, DECK_Z1 - 1, 44, DECK_Y + 2, DECK_Z1, tarredPine);
-  g.box(76, DECK_Y + 1, DECK_Z1 - 1, W - 11, DECK_Y + 2, DECK_Z1, tarredPine);
+  g.box(16, DECK_Y + 1, DECK_Z1 - 2, 70, DECK_Y + 3, DECK_Z1, tarredPine);
+  g.box(122, DECK_Y + 1, DECK_Z1 - 2, 176, DECK_Y + 3, DECK_Z1, tarredPine);
   // Mooring bollards flanking south landing
-  for (const bx of [24, 42, 78, 96]) {
-    g.box(bx - 1, DECK_Y + 1, DECK_Z1 - 2, bx + 1, DECK_Y + 5, DECK_Z1, ironDark);
-    g.box(bx - 2, DECK_Y + 5, DECK_Z1 - 3, bx + 2, DECK_Y + 6, DECK_Z1 + 1, bronzeGold);
+  for (const bx of [38, 67, 125, 154]) {
+    g.box(bx - 2, DECK_Y + 1, DECK_Z1 - 3, bx + 2, DECK_Y + 8, DECK_Z1, ironDark);
+    g.box(bx - 3, DECK_Y + 8, DECK_Z1 - 4, bx + 3, DECK_Y + 10, DECK_Z1 + 1, bronzeGold);
   }
-  // West & East stepped side ramps (`x = 6..10` and `x = 110..114`, `z = 40..54`)
-  g.box(6, DECK_Y - 2, 40, 10, DECK_Y, 54, capstone);
-  g.box(W - 11, DECK_Y - 2, 40, W - 7, DECK_Y, 54, capstone);
+  // West & East stepped side ramps (`x = 10..16` and `x = 176..182`, `z = 64..86`)
+  g.box(10, DECK_Y - 3, 64, 16, DECK_Y, 86, capstone);
+  g.box(176, DECK_Y - 3, 64, 182, DECK_Y, 86, capstone);
 
-  // 4. Dry-Carved Bluestone Live-Fish Holding Pool on Boardwalk (`x = 48..72, z = 41..53`, zero static water!)
-  g.box(LIVE_X0 - 1, DECK_Y + 1, LIVE_Z0 - 1, LIVE_X1 + 1, LIVE_RIM_Y, LIVE_Z1 + 1, bluestone);
-  g.box(LIVE_X0 - 1, LIVE_RIM_Y, LIVE_Z0 - 1, LIVE_X1 + 1, LIVE_RIM_Y, LIVE_Z1 + 1, capstone);
-  g.clearBox(LIVE_X0, LIVE_FLOOR_Y + 1, LIVE_Z0, LIVE_X1, LIVE_RIM_Y + 2, LIVE_Z1);
-  // Bronze aerator pump standpipe on north rim (`x = 59..61, z = 39..43, y = 17..28`)
-  g.box(59, DECK_Y + 1, 39, 61, DECK_Y + 11, 41, ironDark);
-  g.box(59, DECK_Y + 10, 41, 61, DECK_Y + 11, 44, bronzeGold);
+  // 4. Dry-Carved Bluestone Live-Fish Holding Pool on Boardwalk (`x = 76..116, z = 65..85`, zero static water!)
+  g.box(LIVE_X0 - 2, DECK_Y + 1, LIVE_Z0 - 2, LIVE_X1 + 2, LIVE_RIM_Y, LIVE_Z1 + 2, bluestone);
+  g.box(LIVE_X0 - 2, LIVE_RIM_Y, LIVE_Z0 - 2, LIVE_X1 + 2, LIVE_RIM_Y, LIVE_Z1 + 2, capstone);
+  g.clearBox(LIVE_X0, LIVE_FLOOR_Y + 1, LIVE_Z0, LIVE_X1, LIVE_RIM_Y + 3, LIVE_Z1);
+  // Bronze aerator pump standpipe on north rim
+  g.box(94, DECK_Y + 1, 62, 98, DECK_Y + 18, 66, ironDark);
+  g.box(94, DECK_Y + 16, 66, 98, DECK_Y + 18, 70, bronzeGold);
 
-  // 5. South (+Z) Canal-Skiff Unloading Gantry (`z = GANTRY_Z = 66`)
+  // 5. South (+Z) Canal-Skiff Unloading Gantry (`z = GANTRY_Z = 106`)
   const gantryStamp = wallFrame(g, 'front', GANTRY_Z);
   steppedPier(gantryStamp, {
-    center: MID_X - 16, base: DECK_Y, spring: DECK_Y + 15, half: 2,
-    stone: bluestone, trim: capstone,
+    center: MID_X - 26,
+    base: DECK_Y,
+    spring: DECK_Y + 24,
+    half: 3,
+    stone: bluestone,
+    trim: capstone,
   });
   steppedPier(gantryStamp, {
-    center: MID_X + 16, base: DECK_Y, spring: DECK_Y + 15, half: 2,
-    stone: bluestone, trim: capstone,
+    center: MID_X + 26,
+    base: DECK_Y,
+    spring: DECK_Y + 24,
+    half: 3,
+    stone: bluestone,
+    trim: capstone,
   });
-  for (const gx of [MID_X - 16, MID_X + 16]) {
-    g.box(gx - 1, DECK_Y + 15, GANTRY_Z - 1, gx + 1, DECK_Y + 33, GANTRY_Z + 1, tarredPine);
-    g.box(gx - 3, DECK_Y + 27, GANTRY_Z - 1, gx + 3, DECK_Y + 30, GANTRY_Z + 1, pineBeam);
+  archRing(gantryStamp, {
+    center: MID_X,
+    spring: DECK_Y + 28,
+    radius: 22,
+    thickness: 3,
+    depth: 3,
+    stone: pineBeam,
+    joint: tarredPine,
+    key: bronzeGold,
+  });
+
+  for (const gx of [MID_X - 26, MID_X + 26]) {
+    g.box(gx - 2, DECK_Y + 24, GANTRY_Z - 2, gx + 2, DECK_Y + 53, GANTRY_Z + 2, tarredPine);
+    g.box(gx - 5, DECK_Y + 43, GANTRY_Z - 2, gx + 5, DECK_Y + 48, GANTRY_Z + 2, pineBeam);
   }
-  g.box(MID_X - 20, DECK_Y + 31, GANTRY_Z - 2, MID_X + 20, DECK_Y + 34, GANTRY_Z + 2, tarredPine);
-  g.box(MID_X - 21, DECK_Y + 35, GANTRY_Z - 3, MID_X + 21, DECK_Y + 36, GANTRY_Z + 3, nauticalBlue);
-  g.box(MID_X - 18, DECK_Y + 37, GANTRY_Z - 2, MID_X + 18, DECK_Y + 37, GANTRY_Z + 2, copperCap);
+  g.box(MID_X - 32, DECK_Y + 50, GANTRY_Z - 3, MID_X + 32, DECK_Y + 55, GANTRY_Z + 3, tarredPine);
+  g.box(MID_X - 34, DECK_Y + 56, GANTRY_Z - 4, MID_X + 34, DECK_Y + 58, GANTRY_Z + 4, nauticalBlue);
+  g.box(MID_X - 29, DECK_Y + 59, GANTRY_Z - 3, MID_X + 29, DECK_Y + 60, GANTRY_Z + 3, copperCap);
   // Twin warm gantry night lanterns (`emissive_glow` 3x3x3)
-  for (const lx of [MID_X - 11, MID_X + 11]) {
-    g.box(lx, DECK_Y + 28, GANTRY_Z, lx, DECK_Y + 31, GANTRY_Z, ironDark);
-    g.box(lx - 1, DECK_Y + 27, GANTRY_Z - 1, lx + 1, DECK_Y + 27, GANTRY_Z + 1, bronzeGold);
-    g.box(lx - 1, DECK_Y + 24, GANTRY_Z - 1, lx + 1, DECK_Y + 26, GANTRY_Z + 1, 0xffd066, 'emissive_glow');
-    g.box(lx - 1, DECK_Y + 23, GANTRY_Z - 1, lx + 1, DECK_Y + 23, GANTRY_Z + 1, ironDark);
+  for (const lx of [MID_X - 18, MID_X + 18]) {
+    g.box(lx, DECK_Y + 45, GANTRY_Z, lx, DECK_Y + 50, GANTRY_Z, ironDark);
+    g.box(lx - 2, DECK_Y + 43, GANTRY_Z - 2, lx + 2, DECK_Y + 44, GANTRY_Z + 2, bronzeGold);
+    g.box(lx - 1, DECK_Y + 39, GANTRY_Z - 1, lx + 1, DECK_Y + 42, GANTRY_Z + 1, 0xffd066, 'emissive_glow');
+    g.box(lx - 2, DECK_Y + 38, GANTRY_Z - 2, lx + 2, DECK_Y + 38, GANTRY_Z + 2, ironDark);
   }
   // Gantry side pennant arms
-  for (const px of [MID_X - 20, MID_X + 20]) {
-    g.box(px - 2, DECK_Y + 29, GANTRY_Z + 1, px + 2, DECK_Y + 29, GANTRY_Z + 3, ironDark);
+  for (const px of [MID_X - 32, MID_X + 32]) {
+    g.box(px - 3, DECK_Y + 46, GANTRY_Z + 2, px + 3, DECK_Y + 47, GANTRY_Z + 5, ironDark);
   }
 
-  // 6. North Quay Twin-Bay Fishmarket Pavilion (`x = 12..108, z = 8..34, y = 16..60`)
-  g.box(PAV_X0, DECK_Y + 1, PAV_Z0, PAV_X1, DECK_Y + 11, PAV_Z0 + 2, bluestone);
-  g.box(PAV_X0, DECK_Y + 12, PAV_Z0, PAV_X1, PAV_EAVE, PAV_Z0 + 2, weatheredWall);
+  // 6. North Quay Twin-Bay Fishmarket Pavilion (`x = 19..173, z = 13..54, y = 26..97`)
+  g.box(PAV_X0, DECK_Y + 1, PAV_Z0, PAV_X1, DECK_Y + 18, PAV_Z0 + 3, bluestone);
+  g.box(PAV_X0, DECK_Y + 19, PAV_Z0, PAV_X1, PAV_EAVE, PAV_Z0 + 3, weatheredWall);
   // West & East partial wing walls
-  g.box(PAV_X0, DECK_Y + 1, PAV_Z0, PAV_X0 + 2, DECK_Y + 11, PAV_Z0 + 12, bluestone);
-  g.box(PAV_X0, DECK_Y + 12, PAV_Z0, PAV_X0 + 2, PAV_EAVE, PAV_Z0 + 12, weatheredWall);
-  g.box(PAV_X1 - 2, DECK_Y + 1, PAV_Z0, PAV_X1, DECK_Y + 11, PAV_Z0 + 12, bluestone);
-  g.box(PAV_X1 - 2, DECK_Y + 12, PAV_Z0, PAV_X1, PAV_EAVE, PAV_Z0 + 12, weatheredWall);
+  g.box(PAV_X0, DECK_Y + 1, PAV_Z0, PAV_X0 + 3, DECK_Y + 18, PAV_Z0 + 19, bluestone);
+  g.box(PAV_X0, DECK_Y + 19, PAV_Z0, PAV_X0 + 3, PAV_EAVE, PAV_Z0 + 19, weatheredWall);
+  g.box(PAV_X1 - 3, DECK_Y + 1, PAV_Z0, PAV_X1, DECK_Y + 18, PAV_Z0 + 19, bluestone);
+  g.box(PAV_X1 - 3, DECK_Y + 19, PAV_Z0, PAV_X1, PAV_EAVE, PAV_Z0 + 19, weatheredWall);
+
+  // ArchitecturalRelief rear buttress piers & transom arches on North backwall (`z = PAV_Z0`)
+  const rearStamp = wallFrame(g, 'rear', PAV_Z0);
+  for (const pierX of [PAV_X0 + 2, MID_X, PAV_X1 - 2]) {
+    steppedPier(rearStamp, {
+      center: pierX,
+      base: DECK_Y + 1,
+      spring: PAV_EAVE - 2,
+      half: 2,
+      stone: bluestone,
+      trim: stoneQuoin,
+    });
+  }
 
   // Heavy pine pavilion posts & rafters
-  for (const px of [PAV_X0 + 1, 36, MID_X, 84, PAV_X1 - 1]) {
-    g.box(px - 1, DECK_Y + 1, PAV_Z0, px + 1, PAV_EAVE + 2, PAV_Z0 + 2, tarredPine);
-    g.box(px - 1, DECK_Y + 1, PAV_Z1 - 2, px + 1, PAV_EAVE, PAV_Z1, tarredPine);
-    g.box(px - 1, PAV_EAVE - 2, PAV_Z0, px + 1, PAV_EAVE, PAV_Z1, pineBeam);
+  for (const px of [PAV_X0 + 2, 58, MID_X, 134, PAV_X1 - 2]) {
+    g.box(px - 2, DECK_Y + 1, PAV_Z0, px + 2, PAV_EAVE + 3, PAV_Z0 + 3, tarredPine);
+    g.box(px - 2, DECK_Y + 1, PAV_Z1 - 3, px + 2, PAV_EAVE, PAV_Z1, tarredPine);
+    g.box(px - 2, PAV_EAVE - 3, PAV_Z0, px + 2, PAV_EAVE, PAV_Z1, pineBeam);
   }
-  g.box(PAV_X0 - 1, PAV_EAVE - 2, PAV_Z1 - 2, PAV_X1 + 1, PAV_EAVE, PAV_Z1, tarredPine);
-  g.box(PAV_X0 - 1, PAV_EAVE - 2, PAV_Z0, PAV_X1 + 1, PAV_EAVE, PAV_Z0 + 2, tarredPine);
+  g.box(PAV_X0 - 2, PAV_EAVE - 3, PAV_Z1 - 3, PAV_X1 + 2, PAV_EAVE, PAV_Z1, tarredPine);
+  g.box(PAV_X0 - 2, PAV_EAVE - 3, PAV_Z0, PAV_X1 + 2, PAV_EAVE, PAV_Z0 + 3, tarredPine);
 
   // 2 Recessed Glazed Clerestory Transom Windows in North Backwall (`glassPanes` #1 & #2)
   const glassRecords = [];
-  for (const wx of [22, 86]) {
-    g.box(wx - 1, DECK_Y + 15, PAV_Z0 - 1, wx + 11, DECK_Y + 24, PAV_Z0 + 3, tarredPine);
-    g.clearBox(wx, DECK_Y + 16, PAV_Z0 - 2, wx + 10, DECK_Y + 23, PAV_Z0 + 4);
-    g.box(wx + 5, DECK_Y + 16, PAV_Z0 + 1, wx + 5, DECK_Y + 23, PAV_Z0 + 1, tarredPine);
-    glassRecords.push({ axis: 'z', x: wx + 5.5, y: DECK_Y + 20.0, z: PAV_Z0 + 1.5, w: 1.1, h: 0.8 });
+  for (const wx of [35, 138]) {
+    g.box(wx - 2, DECK_Y + 24, PAV_Z0 - 1, wx + 18, DECK_Y + 38, PAV_Z0 + 4, tarredPine);
+    g.clearBox(wx, DECK_Y + 26, PAV_Z0 - 3, wx + 16, DECK_Y + 36, PAV_Z0 + 5);
+    if (!isFar) {
+      g.box(wx + 8, DECK_Y + 26, PAV_Z0 + 1, wx + 8, DECK_Y + 36, PAV_Z0 + 2, tarredPine);
+    }
+    archRing(rearStamp, {
+      center: wx + 8,
+      spring: DECK_Y + 31,
+      radius: 7,
+      thickness: 2,
+      depth: 2,
+      stone: pineBeam,
+      joint: tarredPine,
+      key: stoneQuoin,
+    });
+    glassRecords.push({ axis: 'z', x: wx + 8.5, y: DECK_Y + 31.5, z: PAV_Z0 + 1.5, w: 1.1, h: 0.8 });
   }
 
-  // Solid Watertight Nautical Blue-and-Cream Striped Pitched Roof (`y = 46..60`)
-  const pavMidZ = 21;
-  for (let dz = 0; dz <= 16; dz += 1) {
-    const ry = 59 - Math.floor((dz * 13) / 16);
+  // Solid Watertight Nautical Blue-and-Cream Striped Pitched Roof (`y = 74..96`)
+  const pavMidZ = 34;
+  for (let dz = 0; dz <= 26; dz += 1) {
+    const ry = 95 - Math.floor((dz * 21) / 26);
     const zN = pavMidZ - dz;
     const zS = pavMidZ + dz;
-    for (let sx = PAV_X0 - 3; sx <= PAV_X1 + 3; sx += 1) {
-      const stripe = Math.floor((sx - PAV_X0 + 6) / 6) % 2 === 0 ? nauticalBlue : sailCream;
-      if (zN >= 3 && zN < D) g.box(sx, ry - 1, zN, sx, ry, zN, stripe);
-      if (zS >= 3 && zS < D) g.box(sx, ry - 1, zS, sx, ry, zS, stripe);
+    for (let sx = PAV_X0 - 5; sx <= PAV_X1 + 5; sx += 1) {
+      const stripe = Math.floor((sx - PAV_X0 + 10) / 10) % 2 === 0 ? nauticalBlue : sailCream;
+      if (zN >= 8 && zN < D) g.box(sx, ry - 2, zN, sx, ry, zN, stripe);
+      if (zS >= 8 && zS < D) g.box(sx, ry - 2, zS, sx, ry, zS, stripe);
     }
-    if (dz <= 12) {
-      g.box(PAV_X0, PAV_EAVE, zN, PAV_X0 + 1, ry - 1, zS, pinePlank);
-      g.box(PAV_X1 - 1, PAV_EAVE, zN, PAV_X1, ry - 1, zS, pinePlank);
+    if (dz <= 19) {
+      g.box(PAV_X0, PAV_EAVE, zN, PAV_X0 + 2, ry - 1, zS, pinePlank);
+      g.box(PAV_X1 - 2, PAV_EAVE, zN, PAV_X1, ry - 1, zS, pinePlank);
     }
   }
-  g.box(PAV_X0 - 3, 59, pavMidZ - 1, PAV_X1 + 3, 60, pavMidZ + 1, bronzeGold);
-  g.box(MID_X - 2, 60, pavMidZ - 2, MID_X + 2, 60, pavMidZ + 2, copperCap);
+  g.box(PAV_X0 - 5, 94, pavMidZ - 2, PAV_X1 + 5, 96, pavMidZ + 2, bronzeGold);
+  g.box(MID_X - 3, 96, pavMidZ - 3, MID_X + 3, 97, pavMidZ + 3, copperCap);
 
   // Twin Warm Pavilion Eave Night Lanterns (`emissive_glow` 3x3x3)
-  for (const lx of [36, 84]) {
-    g.box(lx, PAV_EAVE - 4, PAV_Z1 - 1, lx, PAV_EAVE - 1, PAV_Z1 - 1, ironDark);
-    g.box(lx - 1, PAV_EAVE - 7, PAV_Z1 - 2, lx + 1, PAV_EAVE - 5, PAV_Z1, 0xffd066, 'emissive_glow');
-    g.box(lx - 1, PAV_EAVE - 4, PAV_Z1 - 2, lx + 1, PAV_EAVE - 4, PAV_Z1, bronzeGold);
+  for (const lx of [58, 134]) {
+    g.box(lx, PAV_EAVE - 6, PAV_Z1 - 2, lx, PAV_EAVE - 1, PAV_Z1 - 2, ironDark);
+    g.box(lx - 1, PAV_EAVE - 11, PAV_Z1 - 3, lx + 1, PAV_EAVE - 8, PAV_Z1 - 1, 0xffd066, 'emissive_glow');
+    g.box(lx - 2, PAV_EAVE - 7, PAV_Z1 - 4, lx + 2, PAV_EAVE - 6, PAV_Z1, bronzeGold);
   }
   // Rear banner hanger rods on north exterior
-  for (const bx of [44, 76]) {
-    g.box(bx - 3, 41, PAV_Z0 - 2, bx + 3, 41, PAV_Z0 - 1, ironDark);
+  for (const bx of [70, 122]) {
+    g.box(bx - 5, 66, PAV_Z0 - 3, bx + 5, 67, PAV_Z0 - 1, ironDark);
   }
 
   // 7. West Bay: Fresh-Catch Iced Display Counter, Creels, Brine Barrels & Smoked-Fish Vitrine
-  g.box(18, DECK_Y + 1, 25, 50, DECK_Y + 9, 31, pineBeam);
-  g.box(17, DECK_Y + 10, 24, 51, DECK_Y + 10, 32, pineLight);
+  g.box(29, DECK_Y + 1, 40, 80, DECK_Y + 14, 50, pineBeam);
+  g.box(27, DECK_Y + 15, 38, 82, DECK_Y + 16, 51, pineLight);
   // Crushed ice bed & silver fish rows on counter
-  g.box(19, DECK_Y + 11, 25, 38, DECK_Y + 12, 30, iceCrushed);
-  for (let fx = 21; fx <= 36; fx += 4) {
-    g.box(fx, DECK_Y + 13, 26, fx + 2, DECK_Y + 13, 29, silverFish);
+  g.box(30, DECK_Y + 17, 40, 61, DECK_Y + 19, 48, iceCrushed);
+  for (let fx = 34; fx <= 58; fx += 6) {
+    g.box(fx, DECK_Y + 20, 42, fx + 3, DECK_Y + 21, 46, silverFish);
   }
-  // Glazed smoked-fish display vitrine (`x = 40..49, z = 25..30`, `glassPanes` #3)
-  g.box(40, DECK_Y + 11, 25, 49, DECK_Y + 18, 30, tarredPine);
-  g.clearBox(41, DECK_Y + 12, 26, 48, DECK_Y + 17, 31);
-  g.box(42, DECK_Y + 12, 27, 47, DECK_Y + 13, 29, coralRed);
-  glassRecords.push({ axis: 'z', x: 45.0, y: DECK_Y + 15.0, z: 30.5, w: 0.8, h: 0.6 });
+  // Glazed smoked-fish display vitrine (`x = 64..78, z = 40..48`, `glassPanes` #3)
+  g.box(64, DECK_Y + 17, 40, 78, DECK_Y + 29, 48, tarredPine);
+  g.clearBox(66, DECK_Y + 19, 42, 76, DECK_Y + 27, 50);
+  g.box(67, DECK_Y + 19, 43, 75, DECK_Y + 21, 46, coralRed);
+  glassRecords.push({ axis: 'z', x: 71.5, y: DECK_Y + 23.5, z: 48.5, w: 0.8, h: 0.6 });
   // Back brine barrels & reed creels
-  addBrineBarrel(g, 22, DECK_Y + 1, 15, pinePlank, pineLight, ironDark);
-  addBrineBarrel(g, 30, DECK_Y + 1, 15, pinePlank, pineLight, ironDark);
-  g.box(37, DECK_Y + 1, 13, 43, DECK_Y + 6, 19, reedCreel);
+  addBrineBarrel(g, 35, DECK_Y + 1, 24, pinePlank, pineLight, ironDark);
+  addBrineBarrel(g, 48, DECK_Y + 1, 24, pinePlank, pineLight, ironDark);
+  g.box(59, DECK_Y + 1, 21, 69, DECK_Y + 10, 30, reedCreel);
 
   // 8. East Bay: Fish-Drying Racks, Curing Counter, Glazed Brine Vitrine & Ice Strongbox Base
-  g.box(70, DECK_Y + 1, 25, 102, DECK_Y + 9, 31, pineBeam);
-  g.box(69, DECK_Y + 10, 24, 103, DECK_Y + 10, 32, pineLight);
-  // Glazed brine-jar vitrine (`x = 71..80, z = 25..30`, `glassPanes` #4)
-  g.box(71, DECK_Y + 11, 25, 80, DECK_Y + 18, 30, tarredPine);
-  g.clearBox(72, DECK_Y + 12, 26, 79, DECK_Y + 17, 31);
-  g.box(74, DECK_Y + 12, 27, 77, DECK_Y + 15, 29, ochreTrim);
-  glassRecords.push({ axis: 'z', x: 76.0, y: DECK_Y + 15.0, z: 30.5, w: 0.8, h: 0.6 });
-  // Multi-tier timber fish-drying rack (`x = 84..100, z = 25..30, y = 27..39`)
-  g.box(84, DECK_Y + 11, 27, 85, DECK_Y + 23, 28, tarredPine);
-  g.box(99, DECK_Y + 11, 27, 100, DECK_Y + 23, 28, tarredPine);
-  for (const ry of [DECK_Y + 16, DECK_Y + 22]) {
-    g.box(84, ry, 27, 100, ry, 28, pineBeam);
-    for (let dx = 87; dx <= 97; dx += 3) {
-      g.box(dx, ry - 4, 27, dx + 1, ry - 1, 28, silverFish);
+  g.box(112, DECK_Y + 1, 40, 163, DECK_Y + 14, 50, pineBeam);
+  g.box(110, DECK_Y + 15, 38, 165, DECK_Y + 16, 51, pineLight);
+  // Glazed brine-jar vitrine (`x = 114..128, z = 40..48`, `glassPanes` #4)
+  g.box(114, DECK_Y + 17, 40, 128, DECK_Y + 29, 48, tarredPine);
+  g.clearBox(116, DECK_Y + 19, 42, 126, DECK_Y + 27, 50);
+  g.box(118, DECK_Y + 19, 43, 124, DECK_Y + 24, 46, ochreTrim);
+  glassRecords.push({ axis: 'z', x: 121.5, y: DECK_Y + 23.5, z: 48.5, w: 0.8, h: 0.6 });
+  // Multi-tier timber fish-drying rack (`x = 134..160, z = 43..45`)
+  g.box(134, DECK_Y + 17, 43, 136, DECK_Y + 37, 45, tarredPine);
+  g.box(158, DECK_Y + 17, 43, 160, DECK_Y + 37, 45, tarredPine);
+  for (const ry of [DECK_Y + 26, DECK_Y + 35]) {
+    g.box(134, ry, 43, 160, ry + 1, 45, pineBeam);
+    for (let dx = 139; dx <= 155; dx += 5) {
+      g.box(dx, ry - 6, 43, dx + 2, ry - 1, 45, silverFish);
     }
   }
-  // Iron-bound Fishmonger Ice Strongbox base (`x = 87..97, z = 12..19, y = 17..23`, lid is kinetic CHEST_NODE!)
-  g.box(87, DECK_Y + 1, 12, 97, DECK_Y + 7, 19, tarredPine);
-  g.box(87, DECK_Y + 1, 12, 97, DECK_Y + 2, 19, ironDark);
-  g.box(87, DECK_Y + 6, 12, 97, DECK_Y + 7, 19, ironDark);
-  g.box(91, DECK_Y + 4, 19, 93, DECK_Y + 6, 20, bronzeGold);
-  addBrineBarrel(g, 76, DECK_Y + 1, 15, pinePlank, pineLight, ironDark);
+  // Iron-bound Fishmonger Ice Strongbox base (`x = 139..155, z = 19..30`, lid is kinetic CHEST_NODE!)
+  g.box(139, DECK_Y + 1, 19, 155, DECK_Y + 11, 30, tarredPine);
+  g.box(139, DECK_Y + 1, 19, 155, DECK_Y + 3, 30, ironDark);
+  g.box(139, DECK_Y + 9, 19, 155, DECK_Y + 11, 30, ironDark);
+  g.box(145, DECK_Y + 6, 30, 149, DECK_Y + 10, 32, bronzeGold);
+  addBrineBarrel(g, 122, DECK_Y + 1, 24, pinePlank, pineLight, ironDark);
 
   // Align all dynamic channels & kinetic pivots to exact occupied voxel bounds midpoint
   const { cx, cz, minY } = measureOccupied(g);
@@ -561,14 +659,14 @@ export function build(id = entryId, ctx = {}) {
 
   // 8 Nautical Pennants, Pavilion Valances & Windbreak Tarps (`clothParts`, pin: 'top')
   const clothSpecs = [
-    { id: 'gantry_west_pennant', axis: 'z', x: MID_X - 20, y: DECK_Y + 28, z: GANTRY_Z + 3, w: 0.55, h: 1.45, tint: 0x29527a, phase: 0.0 },
-    { id: 'gantry_east_pennant', axis: 'z', x: MID_X + 20, y: DECK_Y + 28, z: GANTRY_Z + 3, w: 0.55, h: 1.45, tint: 0xa33b30, phase: 0.6 },
-    { id: 'pav_west_valance', axis: 'z', x: 34, y: PAV_EAVE - 2, z: PAV_Z1 + 1, w: 2.0, h: 0.55, tint: 0x29527a, phase: 1.2 },
-    { id: 'pav_east_valance', axis: 'z', x: 86, y: PAV_EAVE - 2, z: PAV_Z1 + 1, w: 2.0, h: 0.55, tint: 0xe5dac4, phase: 1.8 },
-    { id: 'west_windbreak_tarp', axis: 'x', x: PAV_X0 - 1, y: PAV_EAVE - 4, z: 26, w: 1.4, h: 1.2, tint: 0xc99234, phase: 2.4 },
-    { id: 'east_windbreak_tarp', axis: 'x', x: PAV_X1 + 1, y: PAV_EAVE - 4, z: 26, w: 1.4, h: 1.2, tint: 0x29527a, phase: 3.0 },
-    { id: 'rear_west_banner', axis: 'z', x: 44, y: 40, z: PAV_Z0 - 2, w: 0.65, h: 1.5, tint: 0xa33b30, phase: 3.6 },
-    { id: 'rear_east_banner', axis: 'z', x: 76, y: 40, z: PAV_Z0 - 2, w: 0.65, h: 1.5, tint: 0x29527a, phase: 4.2 },
+    { id: 'gantry_west_pennant', axis: 'z', x: MID_X - 32, y: DECK_Y + 45, z: GANTRY_Z + 5, w: 0.55, h: 1.45, tint: 0x29527a, phase: 0.0 },
+    { id: 'gantry_east_pennant', axis: 'z', x: MID_X + 32, y: DECK_Y + 45, z: GANTRY_Z + 5, w: 0.55, h: 1.45, tint: 0xa33b30, phase: 0.6 },
+    { id: 'pav_west_valance', axis: 'z', x: 54, y: PAV_EAVE - 3, z: PAV_Z1 + 2, w: 2.0, h: 0.55, tint: 0x29527a, phase: 1.2 },
+    { id: 'pav_east_valance', axis: 'z', x: 138, y: PAV_EAVE - 3, z: PAV_Z1 + 2, w: 2.0, h: 0.55, tint: 0xe5dac4, phase: 1.8 },
+    { id: 'west_windbreak_tarp', axis: 'x', x: PAV_X0 - 2, y: PAV_EAVE - 6, z: 42, w: 1.4, h: 1.2, tint: 0xc99234, phase: 2.4 },
+    { id: 'east_windbreak_tarp', axis: 'x', x: PAV_X1 + 2, y: PAV_EAVE - 6, z: 42, w: 1.4, h: 1.2, tint: 0x29527a, phase: 3.0 },
+    { id: 'rear_west_banner', axis: 'z', x: 70, y: 65, z: PAV_Z0 - 3, w: 0.65, h: 1.5, tint: 0xa33b30, phase: 3.6 },
+    { id: 'rear_east_banner', axis: 'z', x: 122, y: 65, z: PAV_Z0 - 3, w: 0.65, h: 1.5, tint: 0x29527a, phase: 4.2 },
   ];
   const clothParts = Object.freeze(
     clothSpecs.map((b) =>
@@ -613,49 +711,47 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'live_pool_aerator_pour',
         kind: 'pour',
-        source: Object.freeze([toX(60), toY(DECK_Y + 10), toZ(44)]),
+        source: Object.freeze([toX(MID_X), toY(DECK_Y + 16), toZ(70)]),
         receiver: 'live_fish_holding_pool',
-        landingXZ: Object.freeze([toX(60), toZ(46)]),
+        landingXZ: Object.freeze([toX(MID_X), toZ(74)]),
         widthM: 0.14,
       }),
       Object.freeze({
         id: 'canal_sluice_pour',
         kind: 'pour',
-        source: Object.freeze([toX(60), toY(13), toZ(68)]),
+        source: Object.freeze([toX(MID_X), toY(21), toZ(109)]),
         receiver: 'canal_under_boardwalk_channel',
-        landingXZ: Object.freeze([toX(60), toZ(72)]),
+        landingXZ: Object.freeze([toX(MID_X), toZ(115)]),
         widthM: 0.24,
       }),
     ]),
   });
 
   // 9. Build 3 Real Separable Kinetic Sub-Meshes (local coords relative to pivot, localMinY === 0)
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  // Sub-mesh A: Swinging Wrought-Iron Pulley Block & Catch Basket (13x22x13)
+  const hoistGrid = new VoxelCraftGrid(13, 22, 13, { voxelSizeMeters: VS });
+  hoistGrid.box(5, 10, 5, 7, 21, 7, ironDark);
+  hoistGrid.box(3, 16, 3, 9, 19, 9, bronzeGold);
+  hoistGrid.box(2, 0, 2, 10, 8, 10, reedCreel);
+  hoistGrid.box(3, 8, 3, 9, 10, 9, silverFish);
+  const hoistPivot = Object.freeze([toX(MID_X), toY(DECK_Y + 29), toZ(GANTRY_Z)]);
 
-  // Sub-mesh A: Swinging Wrought-Iron Pulley Block & Catch Basket (8x14x8)
-  const hoistGrid = new VoxelCraftGrid(8, 14, 8, { voxelSizeMeters: VS });
-  hoistGrid.box(3, 6, 3, 4, 13, 4, ironDark);
-  hoistGrid.box(2, 10, 2, 5, 12, 5, bronzeGold);
-  hoistGrid.box(1, 0, 1, 6, 5, 6, reedCreel);
-  hoistGrid.box(2, 5, 2, 5, 6, 5, silverFish);
-  const hoistPivot = Object.freeze([toX(MID_X), toY(DECK_Y + 18), toZ(GANTRY_Z)]);
+  // Sub-mesh B: Operable Hinged Ice Strongbox Lid (18x5x13)
+  const chestGrid = new VoxelCraftGrid(18, 5, 13, { voxelSizeMeters: VS });
+  chestGrid.box(0, 0, 0, 17, 2, 11, tarredPine);
+  chestGrid.box(2, 3, 2, 15, 4, 9, pineBeam);
+  chestGrid.box(0, 0, 0, 2, 4, 11, ironDark);
+  chestGrid.box(15, 0, 0, 17, 4, 11, ironDark);
+  chestGrid.box(7, 0, 11, 10, 2, 12, bronzeGold);
+  const chestPivot = Object.freeze([toX(147), toY(DECK_Y + 12), toZ(24.5)]);
 
-  // Sub-mesh B: Operable Hinged Ice Strongbox Lid (11x3x8)
-  const chestGrid = new VoxelCraftGrid(11, 3, 8, { voxelSizeMeters: VS });
-  chestGrid.box(0, 0, 0, 10, 1, 7, tarredPine);
-  chestGrid.box(1, 2, 1, 9, 2, 6, pineBeam);
-  chestGrid.box(0, 0, 0, 1, 2, 7, ironDark);
-  chestGrid.box(9, 0, 0, 10, 2, 7, ironDark);
-  chestGrid.box(4, 0, 7, 6, 1, 7, bronzeGold);
-  const chestPivot = Object.freeze([toX(92), toY(DECK_Y + 8), toZ(15.5)]);
-
-  // Sub-mesh C: Wind-Reactive Bronze Fish-Shaped Weathervane atop North Pavilion Ridge (12x9x4)
-  const vaneGrid = new VoxelCraftGrid(12, 9, 4, { voxelSizeMeters: VS });
-  vaneGrid.box(5, 0, 1, 6, 8, 2, ironDark);
-  vaneGrid.box(2, 5, 1, 9, 7, 2, bronzeGold);
-  vaneGrid.box(0, 4, 1, 2, 8, 2, copperCap);
-  vaneGrid.box(9, 6, 1, 11, 6, 2, bronzeGold);
-  const vanePivot = Object.freeze([toX(MID_X), toY(60), toZ(pavMidZ)]);
+  // Sub-mesh C: Wind-Reactive Bronze Fish-Shaped Weathervane atop North Pavilion Ridge (19x14x6)
+  const vaneGrid = new VoxelCraftGrid(19, 14, 6, { voxelSizeMeters: VS });
+  vaneGrid.box(8, 0, 2, 10, 13, 3, ironDark);
+  vaneGrid.box(3, 8, 2, 14, 11, 3, bronzeGold);
+  vaneGrid.box(0, 6, 2, 3, 13, 3, copperCap);
+  vaneGrid.box(14, 9, 2, 18, 10, 3, bronzeGold);
+  const vanePivot = Object.freeze([toX(MID_X), toY(97), toZ(pavMidZ)]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: hoistPivot }),
@@ -663,8 +759,8 @@ export function build(id = entryId, ctx = {}) {
     Object.freeze({ ...kineticParts[2], pivot: vanePivot }),
   ]);
 
-  ctx?.inspectGrid?.(g, 'root');
-  const handle = finish(id, g, { ...ctx, lodLevel }, {
+  resolvedCtx?.inspectGrid?.(g, 'root');
+  const handle = finish(resolvedId, g, { ...resolvedCtx, lodLevel }, {
     roughness: 0.76,
     metalness: 0.24,
     groundOffsetY: 0,

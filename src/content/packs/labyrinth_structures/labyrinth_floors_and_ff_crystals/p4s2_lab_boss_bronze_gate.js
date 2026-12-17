@@ -1,20 +1,20 @@
 /**
  * @file src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_boss_bronze_gate.js
- * Phase 4 (Wave P4B25) Building Upgrade:
+ * Session 5 Unified Variant B Building Upgrade (0.0625m):
  * `c6_lab_boss_bronze_gate` (首领青铜门 / Boss Chamber Relief Bronze Gate).
  *
- * Monumental Subterranean Labyrinth Boss-Sanctum Bronze Gatehouse (`VS = 0.08m`, grounded at `minY = 0`):
+ * Monumental Subterranean Labyrinth Boss-Sanctum Bronze Gatehouse (`VS = 0.0625m`, grounded at `minY = 0`):
  * - Grounded dark basalt & obsidian terrace plinth (`minY = 0`) with wide `+Z` & `-Z` ceremonial
- *   steps, stepped four-facade corner buttresses, and twin towering basalt bastion pylons (`10.56m` peak)
- *   crowned with crenellated battlements and bronze pyramidal spire caps.
+ *   steps, stepped four-facade corner buttresses via `ArchitecturalRelief`, and twin towering
+ *   basalt bastion pylons (`10.625m` peak) crowned with crenellated battlements and bronze pyramidal spires.
  * - Monumental `+Z` / `-Z` vaulted through-passage (`2.88m` wide x `3.68m` tall, zero glass) framed
- *   by multi-order stepped granite archivolts and topped with three glowing arcane resonance crystal
- *   seal sockets (`emissive_rune` 3x5x3 each) in gilded-bronze claw bezels.
- * - Twin front sanctuary braziers & upper pylon beacon braziers (`emissive_glow` >= 3x3x3),
+ *   by multi-order `archRing` granite/bronze archivolts and topped with three glowing arcane resonance
+ *   crystal seal sockets (`emissive_rune`) in gilded-bronze claw bezels.
+ * - Twin front sanctuary braziers & upper pylon beacon braziers (`emissive_glow`),
  *   dry-carved East terrace ceremonial spring channel fed by a bronze gargoyle spout (`waterLayout` v2),
  *   8 narrow lancet leaded-amber windows (`glassPanes`), and 6 crimson-and-bronze imperial banners (`clothParts`).
- * - Walkable single-story interior (`1F 0.40m`) uniting the central vaulted gate passage with
- *   flanking West & East bastion guard chambers.
+ * - Walkable single-story interior uniting the central vaulted gate passage with flanking West & East
+ *   bastion guard chambers.
  * - 4 separable kinetic submeshes (local pivot centered, zero double offset):
  *   `boss_bronze_gate_left` & `boss_bronze_gate_right` (`actuator` + `rotate`),
  *   `boss_seal_wheel` (`rotate`), and `boss_sanctum_plaque` (`oscillate`).
@@ -22,76 +22,88 @@
 
 import { Vector3, Quaternion, Euler } from 'three';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
-import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { grid, paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_lab_boss_bronze_gate';
 
-const VS = 0.08;
-const GRID_W = 164;
-const GRID_H = 152;
-const GRID_D = 112;
+const VS = 0.0625; // 1/16m (6.25cm) unified Variant B resolution (S = 1.28x)
+const GRID_W = 210;
+const GRID_H = 196;
+const GRID_D = 144;
 
-// Grounded occupied footprint envelope: X = 12..151 (11.20m), Z = 12..99 (7.04m)
-const ENV_X0 = 12;
-const ENV_X1 = 151;
-const ENV_Z0 = 12;
-const ENV_Z1 = 99;
+const S = (v) => Math.round(v * 1.28);
 
-const OCC_MID_X = (ENV_X0 + ENV_X1 + 1) * 0.5; // 82.0
-const OCC_MID_Z = (ENV_Z0 + ENV_Z1 + 1) * 0.5; // 56.0
+// Grounded occupied footprint envelope: X = 15..193 (11.1875m), Z = 15..127 (7.0625m)
+const ENV_X0 = 15;
+const ENV_X1 = 193;
+const ENV_Z0 = 15;
+const ENV_Z1 = 127;
+
+const OCC_MID_X = (ENV_X0 + ENV_X1 + 1) * 0.5; // 104.5
+const OCC_MID_Z = (ENV_Z0 + ENV_Z1 + 1) * 0.5; // 71.5
 
 const GRADE = 0;
-const FLOOR1 = 5; // 0.40m ceremonial causeway floor
-const PLATE = 80; // 6.40m central gatehouse parapet
-const TOWER_TOP = 116; // 9.28m twin bastion tower crowns
+const FLOOR1 = 6;       // 0.375m ceremonial causeway floor
+const PLATE = 102;      // 6.375m central gatehouse parapet
+const TOWER_TOP = 148;  // 9.25m twin bastion tower crowns (spire top y=169 -> 10.625m)
 
-const CX = 82;
-const CZ = 56;
-const BODY_X0 = 16;
-const BODY_X1 = 147;
-const BODY_Z0 = 22;
-const BODY_Z1 = 90;
+const CX = 105;
+const CZ = 72;
+const BODY_X0 = 20;
+const BODY_X1 = 188;
+const BODY_Z0 = 28;
+const BODY_Z1 = 115;
 
 // East front terrace ceremonial stone spring channel (`waterLayout` v2, dry cavity in voxel grid)
 const CHANNEL = Object.freeze({
-  x0: 120,
-  x1: 136,
-  z0: 91,
-  z1: 96,
-  bottomVox: 6,
-  rimVox: 11,
+  x0: 154,
+  x1: 174,
+  z0: 116,
+  z1: 123,
+  bottomVox: 8,
+  rimVox: 14,
 });
 
 // Kinetic submesh anchor coordinates (voxel space)
 const LEFT_GATE_NODE = 'boss_bronze_gate_left';
-const LEFT_GATE_GX = 65; // hinge X = 65, spans 17v -> 65..82
-const LEFT_GATE_GY = FLOOR1 + 1; // 6 -> 0.48m
+const LEFT_GATE_GX = 83;
+const LEFT_GATE_GY = FLOOR1 + 1;
 const LEFT_GATE_GZ = CZ;
 
 const RIGHT_GATE_NODE = 'boss_bronze_gate_right';
-const RIGHT_GATE_GX = 99; // hinge X = 99, spans 17v -> 82..99
-const RIGHT_GATE_GY = FLOOR1 + 1; // 6 -> 0.48m
+const RIGHT_GATE_GX = 127;
+const RIGHT_GATE_GY = FLOOR1 + 1;
 const RIGHT_GATE_GZ = CZ;
 
 const SEAL_WHEEL_NODE = 'boss_seal_wheel';
 const SEAL_WHEEL_GX = CX;
-const SEAL_WHEEL_GY = 63; // 14v tall -> 63..77, centered at 70
-const SEAL_WHEEL_GZ = BODY_Z1 + 2; // 92
+const SEAL_WHEEL_GY = 81;
+const SEAL_WHEEL_GZ = BODY_Z1 + 3;
 
 const PLAQUE_NODE = 'boss_sanctum_plaque';
-const PLAQUE_GX = 50;
-const PLAQUE_GY = 25; // 11v tall -> 25..36, hung from bracket at Y=36
-const PLAQUE_GZ = 95;
+const PLAQUE_GX = 64;
+const PLAQUE_GY = 32;
+const PLAQUE_GZ = 122;
 
 const PAL = Object.freeze({
   basaltDeep: 0x2b2d34,
+  basaltDamp: 0x23262e,
   basaltMid: 0x434752,
+  basaltWeather: 0x525764,
   basaltLight: 0x626775,
   graniteTrim: 0x7f8594,
+  granitePale: 0x959ba8,
   obsidianDark: 0x1d1a24,
   bronzeDark: 0x5c4727,
+  bronzeAged: 0x735931,
   bronzeMid: 0x8f6d34,
   bronzeGold: 0xc99c47,
+  verdigrisDeep: 0x2f524a,
   verdigrisDark: 0x3b6359,
   verdigrisMid: 0x4f8275,
   ironDark: 0x272a30,
@@ -146,8 +158,8 @@ export const interiorMeta = Object.freeze({
     x: toLocalX(CX),
     y: toLocalY(FLOOR1),
     z: toLocalZ(BODY_Z1),
-    widthMeters: +(36 * VS).toFixed(4),
-    heightMeters: +(46 * VS).toFixed(4),
+    widthMeters: +(46 * VS).toFixed(4),
+    heightMeters: +(59 * VS).toFixed(4),
   }),
   rooms: Object.freeze([
     Object.freeze({
@@ -156,8 +168,8 @@ export const interiorMeta = Object.freeze({
       story: 1,
       floorY: toLocalY(FLOOR1),
       bounds: Object.freeze({
-        minX: toLocalX(62),
-        maxX: toLocalX(101),
+        minX: toLocalX(79),
+        maxX: toLocalX(129),
         minZ: toLocalZ(BODY_Z0),
         maxZ: toLocalZ(BODY_Z1),
       }),
@@ -168,10 +180,10 @@ export const interiorMeta = Object.freeze({
       story: 1,
       floorY: toLocalY(FLOOR1),
       bounds: Object.freeze({
-        minX: toLocalX(BODY_X0 + 4),
-        maxX: toLocalX(BODY_X1 - 4),
-        minZ: toLocalZ(BODY_Z0 + 4),
-        maxZ: toLocalZ(BODY_Z1 - 4),
+        minX: toLocalX(BODY_X0 + 5),
+        maxX: toLocalX(BODY_X1 - 5),
+        minZ: toLocalZ(BODY_Z0 + 5),
+        maxZ: toLocalZ(BODY_Z1 - 5),
       }),
     }),
   ]),
@@ -190,7 +202,7 @@ export const waterLayout = Object.freeze({
         Object.freeze([toLocalX(CHANNEL.x0), toLocalZ(CHANNEL.z1 + 1)]),
       ]),
       bottomY: toLocalY(CHANNEL.bottomVox),
-      levelY: toLocalY(CHANNEL.rimVox - 1.5),
+      levelY: toLocalY(CHANNEL.rimVox - 2.0),
       rimY: toLocalY(CHANNEL.rimVox),
       waveM: 0.012,
     }),
@@ -200,14 +212,14 @@ export const waterLayout = Object.freeze({
       id: 'bronze_gargoyle_spout',
       kind: 'pour',
       source: Object.freeze([
-        toLocalX(128),
-        toLocalY(16),
-        toLocalZ(90),
+        toLocalX(164),
+        toLocalY(20),
+        toLocalZ(BODY_Z1),
       ]),
       receiver: 'boss_sanctum_channel',
       landingXZ: Object.freeze([
-        toLocalX(128),
-        toLocalZ(93),
+        toLocalX(164),
+        toLocalZ(119),
       ]),
       widthM: 0.14,
     }),
@@ -238,7 +250,7 @@ export const kineticParts = Object.freeze([
     mode: 'rotate',
     axis: Object.freeze([0, 0, 1]),
     speed: 0.36,
-    pivot: Object.freeze([toLocalX(SEAL_WHEEL_GX), toLocalY(SEAL_WHEEL_GY + 7), toLocalZ(SEAL_WHEEL_GZ)]),
+    pivot: Object.freeze([toLocalX(SEAL_WHEEL_GX), toLocalY(SEAL_WHEEL_GY + 9), toLocalZ(SEAL_WHEEL_GZ)]),
   }),
   Object.freeze({
     node: PLAQUE_NODE,
@@ -246,7 +258,7 @@ export const kineticParts = Object.freeze([
     axis: Object.freeze([0, 0, 1]),
     amplitude: 0.07,
     speed: 1.25,
-    pivot: Object.freeze([toLocalX(PLAQUE_GX), toLocalY(PLAQUE_GY + 11), toLocalZ(PLAQUE_GZ)]),
+    pivot: Object.freeze([toLocalX(PLAQUE_GX), toLocalY(PLAQUE_GY + 14), toLocalZ(PLAQUE_GZ)]),
   }),
 ]);
 
@@ -256,46 +268,46 @@ export const furnishingMeta = Object.freeze({
     Object.freeze({
       id: 'sock_boss_gate_portal',
       label: '首领青铜巨门主拱廊',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(CX), y: toLocalY(FLOOR1), z: toLocalZ(94) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(CX), y: toLocalY(FLOOR1), z: toLocalZ(120) }) }),
       contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(CX), y: toLocalY(FLOOR1), z: toLocalZ(BODY_Z1) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(CX), y: toLocalY(FLOOR1), z: toLocalZ(72) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(CX), y: toLocalY(FLOOR1), z: toLocalZ(92) }) }),
     }),
     Object.freeze({
       id: 'sock_bronze_gate_left',
       label: '左扇绿锈青铜浮雕门扉',
       part: LEFT_GATE_NODE,
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(74), y: toLocalY(FLOOR1), z: toLocalZ(66) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(74), y: toLocalY(FLOOR1 + 16), z: toLocalZ(CZ) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(74), y: toLocalY(FLOOR1), z: toLocalZ(46) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(95), y: toLocalY(FLOOR1), z: toLocalZ(84) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(95), y: toLocalY(FLOOR1 + 20), z: toLocalZ(CZ) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(95), y: toLocalY(FLOOR1), z: toLocalZ(59) }) }),
     }),
     Object.freeze({
       id: 'sock_bronze_gate_right',
       label: '右扇绿锈青铜浮雕门扉',
       part: RIGHT_GATE_NODE,
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(90), y: toLocalY(FLOOR1), z: toLocalZ(66) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(90), y: toLocalY(FLOOR1 + 16), z: toLocalZ(CZ) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(90), y: toLocalY(FLOOR1), z: toLocalZ(46) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(115), y: toLocalY(FLOOR1), z: toLocalZ(84) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(115), y: toLocalY(FLOOR1 + 20), z: toLocalZ(CZ) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(115), y: toLocalY(FLOOR1), z: toLocalZ(59) }) }),
     }),
     Object.freeze({
       id: 'sock_sanctum_water_channel',
       label: '东阶青铜兽首圣泉石渠',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(128), y: toLocalY(FLOOR1), z: toLocalZ(98) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(128), y: toLocalY(CHANNEL.rimVox), z: toLocalZ(CHANNEL.z1) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(128), y: toLocalY(FLOOR1), z: toLocalZ(99) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(164), y: toLocalY(FLOOR1), z: toLocalZ(125) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(164), y: toLocalY(CHANNEL.rimVox), z: toLocalZ(CHANNEL.z1) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(164), y: toLocalY(FLOOR1), z: toLocalZ(127) }) }),
     }),
     Object.freeze({
       id: 'sock_west_reliquary_chest',
       label: '西塔封印守卫圣物箱',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(40), y: toLocalY(FLOOR1), z: toLocalZ(56) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(32), y: toLocalY(FLOOR1 + 7), z: toLocalZ(56) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(42), y: toLocalY(FLOOR1), z: toLocalZ(56) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(51), y: toLocalY(FLOOR1), z: toLocalZ(72) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(41), y: toLocalY(FLOOR1 + 9), z: toLocalZ(72) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(54), y: toLocalY(FLOOR1), z: toLocalZ(72) }) }),
     }),
     Object.freeze({
       id: 'sock_boss_sanctum_plaque',
       label: '首领封印青铜警示铭牌',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(PLAQUE_GX), y: toLocalY(FLOOR1), z: toLocalZ(98) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(PLAQUE_GX), y: toLocalY(30), z: toLocalZ(PLAQUE_GZ) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(PLAQUE_GX), y: toLocalY(FLOOR1), z: toLocalZ(99) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(PLAQUE_GX), y: toLocalY(FLOOR1), z: toLocalZ(125) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(PLAQUE_GX), y: toLocalY(38), z: toLocalZ(PLAQUE_GZ) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(PLAQUE_GX), y: toLocalY(FLOOR1), z: toLocalZ(127) }) }),
     }),
   ]),
 });
@@ -307,27 +319,27 @@ export const atomicSpec = Object.freeze({
       id: 'door_boss_gate_portal',
       kind: 'door',
       socket: 'sock_boss_gate_portal',
-      at: Object.freeze([toLocalX(CX), toLocalY(FLOOR1 + 20), toLocalZ(BODY_Z1)]),
+      at: Object.freeze([toLocalX(CX), toLocalY(FLOOR1 + 26), toLocalZ(BODY_Z1)]),
     }),
     Object.freeze({
       id: 'control_bronze_gate_left',
       kind: 'control',
       socket: 'sock_bronze_gate_left',
       node: LEFT_GATE_NODE,
-      at: Object.freeze([toLocalX(74), toLocalY(FLOOR1 + 16), toLocalZ(CZ)]),
+      at: Object.freeze([toLocalX(95), toLocalY(FLOOR1 + 20), toLocalZ(CZ)]),
     }),
     Object.freeze({
       id: 'control_bronze_gate_right',
       kind: 'control',
       socket: 'sock_bronze_gate_right',
       node: RIGHT_GATE_NODE,
-      at: Object.freeze([toLocalX(90), toLocalY(FLOOR1 + 16), toLocalZ(CZ)]),
+      at: Object.freeze([toLocalX(115), toLocalY(FLOOR1 + 20), toLocalZ(CZ)]),
     }),
     Object.freeze({
       id: 'water_sanctum_channel',
       kind: 'water',
       socket: 'sock_sanctum_water_channel',
-      at: Object.freeze([toLocalX(128), toLocalY(CHANNEL.rimVox - 1), toLocalZ(93)]),
+      at: Object.freeze([toLocalX(164), toLocalY(CHANNEL.rimVox - 1), toLocalZ(119)]),
     }),
     Object.freeze({
       id: 'storage_west_reliquary',
@@ -335,13 +347,13 @@ export const atomicSpec = Object.freeze({
       slots: 12,
       accepts: Object.freeze(['relic', 'crystal', 'weapon', 'supply']),
       socket: 'sock_west_reliquary_chest',
-      at: Object.freeze([toLocalX(32), toLocalY(FLOOR1 + 7), toLocalZ(56)]),
+      at: Object.freeze([toLocalX(41), toLocalY(FLOOR1 + 9), toLocalZ(72)]),
     }),
     Object.freeze({
       id: 'text_boss_sanctum_plaque',
       kind: 'text',
       socket: 'sock_boss_sanctum_plaque',
-      at: Object.freeze([toLocalX(PLAQUE_GX), toLocalY(30), toLocalZ(PLAQUE_GZ)]),
+      at: Object.freeze([toLocalX(PLAQUE_GX), toLocalY(38), toLocalZ(PLAQUE_GZ)]),
     }),
   ]),
 });
@@ -353,13 +365,18 @@ export const atomicSpec = Object.freeze({
 function makeMats() {
   return {
     basaltDeep: paint('ashlar', PAL.basaltDeep),
+    basaltDamp: paint('ashlar', PAL.basaltDamp),
     basaltMid: paint('ashlar', PAL.basaltMid),
+    basaltWeather: paint('ashlar', PAL.basaltWeather),
     basaltLight: paint('ashlar', PAL.basaltLight),
     graniteTrim: paint('ashlar', PAL.graniteTrim),
+    granitePale: paint('ashlar', PAL.granitePale),
     obsidianDark: paint('ashlar', PAL.obsidianDark),
     bronzeDark: paint('metal', PAL.bronzeDark),
+    bronzeAged: paint('metal', PAL.bronzeAged),
     bronzeMid: paint('metal', PAL.bronzeMid),
     bronzeGold: paint('metal', PAL.bronzeGold),
+    verdigrisDeep: paint('metal', PAL.verdigrisDeep),
     verdigrisDark: paint('metal', PAL.verdigrisDark),
     verdigrisMid: paint('metal', PAL.verdigrisMid),
     ironDark: paint('metal', PAL.ironDark),
@@ -375,13 +392,13 @@ function addLancetWindow(g, paneRecords, mats, { face, plane, centerU, y0, halfW
   const outDir = (face === 'front' || face === 'right') ? 1 : -1;
 
   if (face === 'front' || face === 'rear') {
-    const zMin = Math.min(plane - 3, plane + outDir * 2);
-    const zMax = Math.max(plane - 3, plane + outDir * 2);
+    const zMin = Math.min(plane - 4, plane + outDir * 3);
+    const zMax = Math.max(plane - 4, plane + outDir * 3);
     g.clearBox(centerU - halfW, y0, zMin, centerU + halfW, y1, zMax);
-    g.box(centerU - halfW - 2, y0 - 2, plane - 1, centerU + halfW + 2, y0 - 1, plane + outDir * 2, mats.graniteTrim, 'ashlar');
-    g.box(centerU - halfW - 2, y1 + 1, plane - 1, centerU + halfW + 2, y1 + 3, plane + outDir * 2, mats.bronzeDark, 'metal');
-    g.box(centerU - halfW - 1, y0, plane - 1, centerU - halfW, y1, plane + outDir, mats.obsidianDark, 'ashlar');
-    g.box(centerU + halfW, y0, plane - 1, centerU + halfW + 1, y1, plane + outDir, mats.obsidianDark, 'ashlar');
+    g.box(centerU - halfW - 2, y0 - 2, plane - 1, centerU + halfW + 2, y0 - 1, plane + outDir * 3, mats.granitePale, 'ashlar');
+    g.box(centerU - halfW - 2, y1 + 1, plane - 1, centerU + halfW + 2, y1 + 3, plane + outDir * 3, mats.bronzeDark, 'metal');
+    g.box(centerU - halfW - 1, y0, plane - 1, centerU - halfW, y1, plane + outDir * 2, mats.obsidianDark, 'ashlar');
+    g.box(centerU + halfW, y0, plane - 1, centerU + halfW + 1, y1, plane + outDir * 2, mats.obsidianDark, 'ashlar');
     g.box(centerU, y0, plane, centerU, y1, plane + outDir, mats.bronzeGold, 'metal');
     g.box(centerU - halfW, midY, plane, centerU + halfW, midY, plane + outDir, mats.bronzeGold, 'metal');
 
@@ -393,13 +410,13 @@ function addLancetWindow(g, paneRecords, mats, { face, plane, centerU, y0, halfW
       opacity: 0.46,
     }));
   } else {
-    const xMin = Math.min(plane - 3, plane + outDir * 2);
-    const xMax = Math.max(plane - 3, plane + outDir * 2);
+    const xMin = Math.min(plane - 4, plane + outDir * 3);
+    const xMax = Math.max(plane - 4, plane + outDir * 3);
     g.clearBox(xMin, y0, centerU - halfW, xMax, y1, centerU + halfW);
-    g.box(plane - 1, y0 - 2, centerU - halfW - 2, plane + outDir * 2, y0 - 1, centerU + halfW + 2, mats.graniteTrim, 'ashlar');
-    g.box(plane - 1, y1 + 1, centerU - halfW - 2, plane + outDir * 2, y1 + 3, centerU + halfW + 2, mats.bronzeDark, 'metal');
-    g.box(plane - 1, y0, centerU - halfW - 1, plane + outDir, y1, centerU - halfW, mats.obsidianDark, 'ashlar');
-    g.box(plane - 1, y0, centerU + halfW, plane + outDir, y1, centerU + halfW + 1, mats.obsidianDark, 'ashlar');
+    g.box(plane - 1, y0 - 2, centerU - halfW - 2, plane + outDir * 3, y0 - 1, centerU + halfW + 2, mats.granitePale, 'ashlar');
+    g.box(plane - 1, y1 + 1, centerU - halfW - 2, plane + outDir * 3, y1 + 3, centerU + halfW + 2, mats.bronzeDark, 'metal');
+    g.box(plane - 1, y0, centerU - halfW - 1, plane + outDir * 2, y1, centerU - halfW, mats.obsidianDark, 'ashlar');
+    g.box(plane - 1, y0, centerU + halfW, plane + outDir * 2, y1, centerU + halfW + 1, mats.obsidianDark, 'ashlar');
     g.box(plane, y0, centerU, plane + outDir, y1, centerU, mats.bronzeGold, 'metal');
     g.box(plane, midY, centerU - halfW, plane + outDir, midY, centerU + halfW, mats.bronzeGold, 'metal');
 
@@ -414,215 +431,229 @@ function addLancetWindow(g, paneRecords, mats, { face, plane, centerU, y0, halfW
 }
 
 function buildSanctumBrazier(g, cx, yBase, cz, mats) {
-  g.box(cx - 3, yBase, cz - 3, cx + 3, yBase + 6, cz + 3, mats.obsidianDark, 'ashlar');
-  g.box(cx - 4, yBase + 7, cz - 4, cx + 4, yBase + 9, cz + 4, mats.bronzeDark, 'metal');
-  g.box(cx - 3, yBase + 10, cz - 3, cx + 3, yBase + 11, cz + 3, mats.bronzeGold, 'metal');
-  // 3x4x3 emissive_glow sacrificial flame core
-  g.box(cx - 1, yBase + 11, cz - 1, cx + 1, yBase + 14, cz + 1, mats.fireCore, 'emissive_glow');
-  g.box(cx, yBase + 13, cz, cx, yBase + 15, cz, mats.fireBright, 'emissive_glow');
+  g.box(cx - 4, yBase, cz - 4, cx + 4, yBase + 8, cz + 4, mats.obsidianDark, 'ashlar');
+  g.box(cx - 5, yBase + 9, cz - 5, cx + 5, yBase + 11, cz + 5, mats.bronzeDark, 'metal');
+  g.box(cx - 4, yBase + 12, cz - 4, cx + 4, yBase + 14, cz + 4, mats.bronzeGold, 'metal');
+  // Emissive_glow sacrificial flame core
+  g.box(cx - 2, yBase + 14, cz - 2, cx + 2, yBase + 18, cz + 2, mats.fireCore, 'emissive_glow');
+  g.box(cx - 1, yBase + 17, cz - 1, cx + 1, yBase + 20, cz + 1, mats.fireBright, 'emissive_glow');
 }
 
 function buildBossGateGrid(paneRecords) {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const g = grid(GRID_W, GRID_H, GRID_D, VS);
   const mats = makeMats();
 
   // ---------------------------------------------------------------------------
   // 1. GROUNDED MONUMENTAL BASALT PLINTH & CEREMONIAL STEPS (minY = 0)
   // ---------------------------------------------------------------------------
-  g.box(BODY_X0 - 2, 0, BODY_Z0 - 4, BODY_X1 + 2, FLOOR1, BODY_Z1 + 7, mats.basaltDeep, 'ashlar');
-  g.box(BODY_X0 - 2, 2, BODY_Z0 - 4, BODY_X1 + 2, 3, BODY_Z1 + 7, mats.basaltMid, 'ashlar');
-  g.box(BODY_X0, FLOOR1, BODY_Z0 - 2, BODY_X1, FLOOR1, BODY_Z1 + 5, mats.basaltLight, 'ashlar');
+  g.box(BODY_X0 - 3, 0, BODY_Z0 - 5, BODY_X1 + 3, 2, BODY_Z1 + 9, mats.basaltDamp, 'ashlar');
+  g.box(BODY_X0 - 3, 3, BODY_Z0 - 5, BODY_X1 + 3, FLOOR1, BODY_Z1 + 9, mats.basaltDeep, 'ashlar');
+  g.box(BODY_X0 - 2, 4, BODY_Z0 - 5, BODY_X1 + 2, 5, BODY_Z1 + 9, mats.basaltMid, 'ashlar');
+  g.box(BODY_X0, FLOOR1, BODY_Z0 - 3, BODY_X1, FLOOR1, BODY_Z1 + 6, mats.basaltLight, 'ashlar');
 
-  // Front +Z & Rear -Z monumental ceremonial stairs touching ENV_Z1=99 and ENV_Z0=12
-  g.box(60, 0, 91, 103, 4, 93, mats.graniteTrim, 'ashlar');
-  g.box(60, 0, 94, 103, 3, 95, mats.basaltLight, 'ashlar');
-  g.box(60, 0, 96, 103, 2, 97, mats.graniteTrim, 'ashlar');
-  g.box(60, 0, 98, 103, 1, ENV_Z1, mats.basaltMid, 'ashlar');
+  // Front +Z & Rear -Z monumental ceremonial stairs touching ENV_Z1=127 and ENV_Z0=15
+  g.box(77, 0, 116, 132, 5, 119, mats.graniteTrim, 'ashlar');
+  g.box(77, 0, 120, 132, 4, 122, mats.basaltLight, 'ashlar');
+  g.box(77, 0, 123, 132, 3, 124, mats.granitePale, 'ashlar');
+  g.box(77, 0, 125, 132, 1, ENV_Z1, mats.basaltMid, 'ashlar');
 
-  g.box(60, 0, 18, 103, 4, 21, mats.graniteTrim, 'ashlar');
-  g.box(60, 0, 15, 103, 3, 17, mats.basaltLight, 'ashlar');
-  g.box(60, 0, ENV_Z0, 103, 2, 14, mats.basaltMid, 'ashlar');
+  g.box(77, 0, 23, 132, 5, 27, mats.graniteTrim, 'ashlar');
+  g.box(77, 0, 19, 132, 4, 22, mats.basaltLight, 'ashlar');
+  g.box(77, 0, ENV_Z0, 132, 2, 18, mats.basaltMid, 'ashlar');
 
-  // West & East stepped bastion buttresses grounded to Y = 0 touching ENV_X0=12 & ENV_X1=151
-  for (const bz of [28, 56, 84]) {
-    g.box(ENV_X0, 0, bz - 4, BODY_X0 - 1, 28, bz + 4, mats.basaltDeep, 'ashlar');
-    g.box(ENV_X0 + 2, 29, bz - 3, BODY_X0 - 1, 66, bz + 3, mats.basaltMid, 'ashlar');
-    g.box(ENV_X0, 28, bz - 4, ENV_X0 + 2, 29, bz + 4, mats.bronzeGold, 'metal');
+  // West & East stepped bastion buttresses grounded to Y = 0 touching ENV_X0=15 & ENV_X1=193
+  for (const bz of [36, 72, 107]) {
+    g.box(ENV_X0, 0, bz - 5, BODY_X0 - 1, 36, bz + 5, mats.basaltDeep, 'ashlar');
+    g.box(ENV_X0 + 2, 37, bz - 4, BODY_X0 - 1, 84, bz + 4, mats.basaltWeather, 'ashlar');
+    g.box(ENV_X0, 36, bz - 5, ENV_X0 + 3, 37, bz + 5, mats.bronzeGold, 'metal');
 
-    g.box(BODY_X1 + 1, 0, bz - 4, ENV_X1, 28, bz + 4, mats.basaltDeep, 'ashlar');
-    g.box(BODY_X1 + 1, 29, bz - 3, ENV_X1 - 2, 66, bz + 3, mats.basaltMid, 'ashlar');
-    g.box(ENV_X1 - 2, 28, bz - 4, ENV_X1, 29, bz + 4, mats.bronzeGold, 'metal');
+    g.box(BODY_X1 + 1, 0, bz - 5, ENV_X1, 36, bz + 5, mats.basaltDeep, 'ashlar');
+    g.box(BODY_X1 + 1, 37, bz - 4, ENV_X1 - 2, 84, bz + 4, mats.basaltWeather, 'ashlar');
+    g.box(ENV_X1 - 3, 36, bz - 5, ENV_X1, 37, bz + 5, mats.bronzeGold, 'metal');
   }
 
   // ---------------------------------------------------------------------------
   // 2. CENTRAL GATEHOUSE BLOCK & TWIN TOWERING BASTION PYLONS
   // ---------------------------------------------------------------------------
-  // Central gatehouse bridge block (X = 56..107, Y = FLOOR1+1..PLATE, Z = BODY_Z0..BODY_Z1)
-  g.box(56, FLOOR1 + 1, BODY_Z0, 107, PLATE, BODY_Z1, mats.basaltMid, 'ashlar');
-  // Twin flanking bastion pylons (X = 16..56 & 107..147, Y = FLOOR1+1..TOWER_TOP)
-  g.box(BODY_X0, FLOOR1 + 1, BODY_Z0, 56, TOWER_TOP, BODY_Z1, mats.basaltMid, 'ashlar');
-  g.box(107, FLOOR1 + 1, BODY_Z0, BODY_X1, TOWER_TOP, BODY_Z1, mats.basaltMid, 'ashlar');
+  g.box(72, FLOOR1 + 1, BODY_Z0, 137, 46, BODY_Z1, mats.basaltMid, 'ashlar');
+  g.box(72, 47, BODY_Z0, 137, PLATE, BODY_Z1, mats.basaltWeather, 'ashlar');
+
+  g.box(BODY_X0, FLOOR1 + 1, BODY_Z0, 72, 56, BODY_Z1, mats.basaltMid, 'ashlar');
+  g.box(BODY_X0, 57, BODY_Z0, 72, TOWER_TOP, BODY_Z1, mats.basaltWeather, 'ashlar');
+  g.box(137, FLOOR1 + 1, BODY_Z0, BODY_X1, 56, BODY_Z1, mats.basaltMid, 'ashlar');
+  g.box(137, 57, BODY_Z0, BODY_X1, TOWER_TOP, BODY_Z1, mats.basaltWeather, 'ashlar');
 
   // Carve interior West & East Bastion Guard Chambers (walkable single-story)
-  g.clearBox(BODY_X0 + 5, FLOOR1 + 1, BODY_Z0 + 5, 51, 44, BODY_Z1 - 5);
-  g.clearBox(112, FLOOR1 + 1, BODY_Z0 + 5, BODY_X1 - 5, 44, BODY_Z1 - 5);
-  // Hollow upper tower interiors to keep vertex count crisp
-  g.clearBox(BODY_X0 + 5, 48, BODY_Z0 + 5, 51, TOWER_TOP - 4, BODY_Z1 - 5);
-  g.clearBox(112, 48, BODY_Z0 + 5, BODY_X1 - 5, TOWER_TOP - 4, BODY_Z1 - 5);
+  g.clearBox(BODY_X0 + 6, FLOOR1 + 1, BODY_Z0 + 6, 65, 56, BODY_Z1 - 6);
+  g.clearBox(143, FLOOR1 + 1, BODY_Z0 + 6, BODY_X1 - 6, 56, BODY_Z1 - 6);
+  // Upper tower interiors kept solid (sealed/unwalkable core) to avoid hidden interior face bloat
+
+  // ArchitecturalRelief 6.25cm stepped piers on Front (+Z), Rear (-Z), Left (-X), Right (+X)
+  const frontStamp = wallFrame(g, 'front', BODY_Z1);
+  const rearStamp = wallFrame(g, 'rear', BODY_Z0);
+  const leftStamp = wallFrame(g, 'left', BODY_X0);
+  const rightStamp = wallFrame(g, 'right', BODY_X1);
+
+  for (const px of [BODY_X0 + 4, 74, 135, BODY_X1 - 4]) {
+    steppedPier(frontStamp, { center: px, base: FLOOR1 + 1, spring: PLATE - 2, half: 4, stone: mats.basaltDeep, trim: mats.bronzeGold });
+    steppedPier(rearStamp, { center: px, base: FLOOR1 + 1, spring: PLATE - 2, half: 4, stone: mats.basaltDeep, trim: mats.bronzeGold });
+  }
+  for (const pz of [36, 107]) {
+    steppedPier(leftStamp, { center: pz, base: FLOOR1 + 1, spring: TOWER_TOP - 4, half: 3, stone: mats.basaltDeep, trim: mats.verdigrisMid });
+    steppedPier(rightStamp, { center: pz, base: FLOOR1 + 1, spring: TOWER_TOP - 4, half: 3, stone: mats.basaltDeep, trim: mats.verdigrisMid });
+  }
 
   // Horizontal verdigris-patina & gilded-bronze imperial relief bands around all 4 facades
   for (const [by, col, mat] of [
-    [18, mats.obsidianDark, 'ashlar'],
-    [20, mats.verdigrisDark, 'metal'],
-    [48, mats.bronzeDark, 'metal'],
-    [50, mats.bronzeGold, 'metal'],
-    [PLATE - 4, mats.verdigrisMid, 'metal'],
+    [23, mats.obsidianDark, 'ashlar'],
+    [26, mats.verdigrisDeep, 'metal'],
+    [61, mats.bronzeAged, 'metal'],
+    [64, mats.bronzeGold, 'metal'],
+    [PLATE - 5, mats.verdigrisMid, 'metal'],
     [PLATE, mats.bronzeGold, 'metal'],
   ]) {
-    g.box(BODY_X0 - 1, by, BODY_Z0 - 1, BODY_X1 + 1, by + 1, BODY_Z0 + 1, col, mat);
-    g.box(BODY_X0 - 1, by, BODY_Z1 - 1, BODY_X1 + 1, by + 1, BODY_Z1 + 1, col, mat);
-    g.box(BODY_X0 - 1, by, BODY_Z0 - 1, BODY_X0 + 1, by + 1, BODY_Z1 + 1, col, mat);
-    g.box(BODY_X1 - 1, by, BODY_Z0 - 1, BODY_X1 + 1, by + 1, BODY_Z1 + 1, col, mat);
+    g.box(BODY_X0 - 1, by, BODY_Z0 - 1, BODY_X1 + 1, by + 2, BODY_Z0 + 1, col, mat);
+    g.box(BODY_X0 - 1, by, BODY_Z1 - 1, BODY_X1 + 1, by + 2, BODY_Z1 + 1, col, mat);
+    g.box(BODY_X0 - 1, by, BODY_Z0 - 1, BODY_X0 + 1, by + 2, BODY_Z1 + 1, col, mat);
+    g.box(BODY_X1 - 1, by, BODY_Z0 - 1, BODY_X1 + 1, by + 2, BODY_Z1 + 1, col, mat);
   }
-  // Upper pylon bronze entablature bands & stepped pyramidal bronze spire crowns (Y = TOWER_TOP..132)
-  for (const [tx0, tx1] of [[BODY_X0, 56], [107, BODY_X1]]) {
-    g.box(tx0 - 1, 96, BODY_Z0 - 1, tx1 + 1, 98, BODY_Z1 + 1, mats.verdigrisDark, 'metal');
-    g.box(tx0 - 2, TOWER_TOP - 2, BODY_Z0 - 2, tx1 + 2, TOWER_TOP, BODY_Z1 + 2, mats.bronzeDark, 'metal');
+
+  // Upper pylon bronze entablature bands & stepped pyramidal bronze spire crowns (Y = TOWER_TOP..169)
+  for (const [tx0, tx1] of [[BODY_X0, 72], [137, BODY_X1]]) {
+    g.box(tx0 - 1, 123, BODY_Z0 - 1, tx1 + 1, 126, BODY_Z1 + 1, mats.verdigrisDark, 'metal');
+    g.box(tx0 - 3, TOWER_TOP - 3, BODY_Z0 - 3, tx1 + 3, TOWER_TOP, BODY_Z1 + 3, mats.bronzeDark, 'metal');
     // Crenellated corner merlons
-    for (const mx of [tx0 - 1, tx0 + 14, tx1 - 16, tx1 - 2]) {
-      g.box(mx, TOWER_TOP + 1, BODY_Z1 - 2, mx + 4, TOWER_TOP + 5, BODY_Z1 + 2, mats.basaltDeep, 'ashlar');
-      g.box(mx, TOWER_TOP + 1, BODY_Z0 - 2, mx + 4, TOWER_TOP + 5, BODY_Z0 + 2, mats.basaltDeep, 'ashlar');
+    for (const mx of [tx0 - 1, tx0 + 18, tx1 - 21, tx1 - 3]) {
+      g.box(mx, TOWER_TOP + 1, BODY_Z1 - 3, mx + 5, TOWER_TOP + 6, BODY_Z1 + 3, mats.basaltDeep, 'ashlar');
+      g.box(mx, TOWER_TOP + 1, BODY_Z0 - 3, mx + 5, TOWER_TOP + 6, BODY_Z0 + 3, mats.basaltDeep, 'ashlar');
     }
-    // Stepped bronze pyramidal spire crown (4 steps -> Y = 117..132)
+    // Stepped bronze pyramidal spire crown (Y = 149..169 -> 10.625m peak)
     const tcx = Math.floor((tx0 + tx1) * 0.5);
-    g.box(tcx - 14, TOWER_TOP + 1, CZ - 20, tcx + 14, TOWER_TOP + 4, CZ + 20, mats.verdigrisDark, 'metal');
-    g.box(tcx - 10, TOWER_TOP + 5, CZ - 14, tcx + 10, TOWER_TOP + 8, CZ + 14, mats.bronzeDark, 'metal');
-    g.box(tcx - 6, TOWER_TOP + 9, CZ - 8, tcx + 6, TOWER_TOP + 12, CZ + 8, mats.bronzeMid, 'metal');
-    g.box(tcx - 2, TOWER_TOP + 13, CZ - 2, tcx + 2, TOWER_TOP + 16, CZ + 2, mats.bronzeGold, 'metal');
+    g.box(tcx - 18, TOWER_TOP + 1, CZ - 26, tcx + 18, TOWER_TOP + 5, CZ + 26, mats.verdigrisDeep, 'metal');
+    g.box(tcx - 13, TOWER_TOP + 6, CZ - 18, tcx + 13, TOWER_TOP + 10, CZ + 18, mats.bronzeDark, 'metal');
+    g.box(tcx - 8, TOWER_TOP + 11, CZ - 10, tcx + 8, TOWER_TOP + 15, CZ + 10, mats.bronzeMid, 'metal');
+    g.box(tcx - 3, TOWER_TOP + 16, CZ - 3, tcx + 3, TOWER_TOP + 21, CZ + 3, mats.bronzeGold, 'metal');
   }
-  // Central gatehouse parapet battlements (Y = PLATE+1..PLATE+6)
-  for (let mx = 58; mx <= 102; mx += 8) {
-    g.box(mx, PLATE + 1, BODY_Z1 - 2, mx + 4, PLATE + 5, BODY_Z1 + 1, mats.basaltDeep, 'ashlar');
-    g.box(mx, PLATE + 1, BODY_Z0 - 1, mx + 4, PLATE + 5, BODY_Z0 + 2, mats.basaltDeep, 'ashlar');
+
+  // Central gatehouse parapet battlements (Y = PLATE+1..PLATE+8)
+  for (let mx = 74; mx <= 130; mx += 10) {
+    g.box(mx, PLATE + 1, BODY_Z1 - 3, mx + 5, PLATE + 6, BODY_Z1 + 1, mats.basaltDeep, 'ashlar');
+    g.box(mx, PLATE + 1, BODY_Z0 - 1, mx + 5, PLATE + 6, BODY_Z0 + 3, mats.basaltDeep, 'ashlar');
   }
 
   // ---------------------------------------------------------------------------
   // 3. MONUMENTAL VAULTED THROUGH-PASSAGE, CRYSTAL SEAL SOCKETS & SIDE ARCHES
   // ---------------------------------------------------------------------------
-  // Carve monumental +Z to -Z vaulted passage (X = 64..99, Y = FLOOR1+1..FLOOR1+46, ZERO glass)
-  for (let dx = -18; dx <= 17; dx += 1) {
-    const h = 32 + Math.floor(Math.sqrt(Math.max(0, 324 - dx * dx)) * 0.78);
-    g.clearBox(CX + dx, FLOOR1 + 1, BODY_Z0 - 2, CX + dx, FLOOR1 + h, BODY_Z1 + 3);
+  // ArchitecturalRelief multi-order archRing on +Z & -Z facades
+  archRing(frontStamp, {
+    center: CX, spring: FLOOR1 + 41, radius: 24, thickness: 5, depth: 6,
+    stone: mats.graniteTrim, joint: mats.obsidianDark, key: mats.bronzeGold,
+  });
+  archRing(rearStamp, {
+    center: CX, spring: FLOOR1 + 41, radius: 24, thickness: 5, depth: 6,
+    stone: mats.graniteTrim, joint: mats.obsidianDark, key: mats.bronzeGold,
+  });
+
+  // Carve monumental +Z to -Z vaulted through-passage (unobstructed, ZERO glass)
+  for (let dx = -23; dx <= 22; dx += 1) {
+    const h = 41 + Math.floor(Math.sqrt(Math.max(0, 529 - dx * dx)) * 0.78);
+    g.clearBox(CX + dx, FLOOR1 + 1, BODY_Z0 - 3, CX + dx, FLOOR1 + h, BODY_Z1 + 4);
   }
-  // 3D stepped granite & bronze archivolt rings on +Z & -Z facades
-  for (let dx = -21; dx <= 20; dx += 1) {
-    for (let dy = 0; dy <= 21; dy += 1) {
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist >= 17.5 && dist <= 21) {
-        const gy = FLOOR1 + 32 + Math.round(dy * 0.78);
-        const isGold = dist >= 19.8 || Math.abs(dx) <= 2;
-        const col = isGold ? mats.bronzeGold : (Math.abs(dx) % 4 === 0 ? mats.verdigrisMid : mats.obsidianDark);
-        const mat = isGold || Math.abs(dx) % 4 === 0 ? 'metal' : 'ashlar';
-        g.box(CX + dx, gy, BODY_Z1 - 1, CX + dx, gy, BODY_Z1 + 3, col, mat);
-        g.box(CX + dx, gy, BODY_Z0 - 3, CX + dx, gy, BODY_Z0 + 1, col, mat);
-      }
-    }
-  }
+
   // Heavy bronze door-hinge jamb pilasters inside vault at Z = CZ
-  g.box(62, FLOOR1 + 1, CZ - 2, 64, 44, CZ + 2, mats.bronzeDark, 'metal');
-  g.box(100, FLOOR1 + 1, CZ - 2, 102, 44, CZ + 2, mats.bronzeDark, 'metal');
+  g.box(79, FLOOR1 + 1, CZ - 3, 82, 56, CZ + 3, mats.bronzeDark, 'metal');
+  g.box(128, FLOOR1 + 1, CZ - 3, 131, 56, CZ + 3, mats.bronzeDark, 'metal');
 
-  // Carve interior side arches connecting central passage to West & East guard chambers (Z = 48..64)
-  g.clearBox(50, FLOOR1 + 1, 48, 65, FLOOR1 + 26, 64);
-  g.clearBox(99, FLOOR1 + 1, 48, 114, FLOOR1 + 26, 64);
+  // Carve interior side arches connecting central passage to West & East guard chambers
+  g.clearBox(64, FLOOR1 + 1, 61, 83, FLOOR1 + 33, 82);
+  g.clearBox(127, FLOOR1 + 1, 61, 146, FLOOR1 + 33, 82);
 
-  // THREE GLOWING RESONANCE CRYSTAL SEAL SOCKETS IN +Z LINTEL (`emissive_rune` 3x5x3 each!)
-  for (const sx of [68, CX, 96]) {
-    g.box(sx - 3, 55, BODY_Z1 - 1, sx + 3, 63, BODY_Z1 + 3, mats.bronzeDark, 'metal');
-    g.box(sx - 2, 56, BODY_Z1 + 1, sx + 2, 62, BODY_Z1 + 3, mats.bronzeGold, 'metal');
-    g.box(sx - 1, 57, BODY_Z1 + 1, sx + 1, 61, BODY_Z1 + 3, mats.runeArcane, 'emissive_rune');
+  // THREE GLOWING RESONANCE CRYSTAL SEAL SOCKETS IN +Z LINTEL (`emissive_rune`)
+  for (const sx of [87, CX, 123]) {
+    g.box(sx - 4, 70, BODY_Z1 - 1, sx + 4, 81, BODY_Z1 + 4, mats.bronzeDark, 'metal');
+    g.box(sx - 3, 72, BODY_Z1 + 1, sx + 3, 79, BODY_Z1 + 4, mats.bronzeGold, 'metal');
+    g.box(sx - 2, 73, BODY_Z1 + 2, sx + 2, 78, BODY_Z1 + 4, mats.runeArcane, 'emissive_rune');
   }
-  // Bronze axle spindle supporting rotating SEAL_WHEEL_NODE on +Z upper pediment (Y=68..72, Z=90..92)
-  g.box(CX - 2, 68, BODY_Z1, CX + 2, 72, SEAL_WHEEL_GZ, mats.bronzeDark, 'metal');
+  // Bronze axle spindle supporting rotating SEAL_WHEEL_NODE on +Z upper pediment
+  g.box(CX - 3, 87, BODY_Z1, CX + 3, 92, SEAL_WHEEL_GZ, mats.bronzeDark, 'metal');
 
   // ---------------------------------------------------------------------------
-  // 4. RECESSED LANCET WINDOWS (8 glassPanes)
+  // 4. RECESSED LANCET WINDOWS (8 glassPanes) WITH ARCHED HEADS
   // ---------------------------------------------------------------------------
-  for (const wx of [36, 127]) {
+  for (const wx of [46, 163]) {
     addLancetWindow(g, paneRecords, mats, {
       face: 'front',
       plane: BODY_Z1,
       centerU: wx,
-      y0: 66,
-      halfW: 4,
-      height: 18,
+      y0: 84,
+      halfW: 5,
+      height: 23,
     });
     addLancetWindow(g, paneRecords, mats, {
       face: 'rear',
       plane: BODY_Z0,
       centerU: wx,
-      y0: 66,
-      halfW: 4,
-      height: 18,
+      y0: 84,
+      halfW: 5,
+      height: 23,
     });
   }
-  for (const wz of [42, 70]) {
+  for (const wz of [54, 90]) {
+    archRing(leftStamp, { center: wz, spring: 60, radius: 6, thickness: 2, depth: 3, stone: mats.bronzeAged, joint: mats.obsidianDark, key: mats.bronzeGold });
+    archRing(rightStamp, { center: wz, spring: 60, radius: 6, thickness: 2, depth: 3, stone: mats.bronzeAged, joint: mats.obsidianDark, key: mats.bronzeGold });
     addLancetWindow(g, paneRecords, mats, {
       face: 'left',
       plane: BODY_X0,
       centerU: wz,
-      y0: 30,
-      halfW: 4,
-      height: 18,
+      y0: 38,
+      halfW: 5,
+      height: 23,
     });
     addLancetWindow(g, paneRecords, mats, {
       face: 'right',
       plane: BODY_X1,
       centerU: wz,
-      y0: 30,
-      halfW: 4,
-      height: 18,
+      y0: 38,
+      halfW: 5,
+      height: 23,
     });
   }
 
   // ---------------------------------------------------------------------------
   // 5. BRAZIERS, CEREMONIAL SPRING CHANNEL (DRY CAVITY), RELIQUARY & BARS
   // ---------------------------------------------------------------------------
-  // Twin Front +Z Sanctuary Braziers flanking main steps (solidly grounded on plinth)
-  buildSanctumBrazier(g, 52, FLOOR1 + 1, 93, mats);
-  buildSanctumBrazier(g, 111, FLOOR1 + 1, 93, mats);
-  // Twin Upper Gatehouse Parapet Beacon Braziers
-  buildSanctumBrazier(g, 64, PLATE + 1, 84, mats);
-  buildSanctumBrazier(g, 100, PLATE + 1, 84, mats);
+  buildSanctumBrazier(g, 67, FLOOR1 + 1, 119, mats);
+  buildSanctumBrazier(g, 142, FLOOR1 + 1, 119, mats);
+  buildSanctumBrazier(g, 82, PLATE + 1, 108, mats);
+  buildSanctumBrazier(g, 128, PLATE + 1, 108, mats);
 
   // East Front Terrace Ceremonial Spring Channel (DRY cavity for waterLayout v2!)
-  g.box(CHANNEL.x0 - 2, FLOOR1 + 1, CHANNEL.z0 - 2, CHANNEL.x1 + 2, CHANNEL.rimVox, CHANNEL.z1 + 2, mats.obsidianDark, 'ashlar');
-  g.box(CHANNEL.x0 - 2, CHANNEL.rimVox, CHANNEL.z0 - 2, CHANNEL.x1 + 2, CHANNEL.rimVox, CHANNEL.z1 + 2, mats.verdigrisMid, 'metal');
+  g.box(CHANNEL.x0 - 3, FLOOR1 + 1, CHANNEL.z0 - 3, CHANNEL.x1 + 3, CHANNEL.rimVox, CHANNEL.z1 + 3, mats.obsidianDark, 'ashlar');
+  g.box(CHANNEL.x0 - 3, CHANNEL.rimVox, CHANNEL.z0 - 3, CHANNEL.x1 + 3, CHANNEL.rimVox, CHANNEL.z1 + 3, mats.verdigrisMid, 'metal');
   g.clearBox(CHANNEL.x0, CHANNEL.bottomVox + 1, CHANNEL.z0, CHANNEL.x1, CHANNEL.rimVox, CHANNEL.z1);
   g.box(CHANNEL.x0, FLOOR1 + 1, CHANNEL.z0, CHANNEL.x1, CHANNEL.bottomVox, CHANNEL.z1, mats.basaltDeep, 'ashlar');
-  // Carved bronze gargoyle water-spout on East bastion front wall (X = 126..130, Y = 14..18, Z = 88..91)
-  g.box(126, 14, BODY_Z1 - 2, 130, 18, BODY_Z1 + 1, mats.bronzeDark, 'metal');
-  g.box(127, 15, BODY_Z1 + 1, 129, 17, BODY_Z1 + 2, mats.bronzeGold, 'metal');
+  // Carved bronze gargoyle water-spout on East bastion front wall
+  g.box(161, 18, BODY_Z1 - 3, 166, 23, BODY_Z1 + 2, mats.bronzeDark, 'metal');
+  g.box(162, 19, BODY_Z1 + 1, 165, 22, BODY_Z1 + 3, mats.bronzeGold, 'metal');
 
-  // West Guard Chamber Reliquary Chest & Bronze Seal Pedestal
-  g.box(26, FLOOR1 + 1, 50, 36, FLOOR1 + 8, 62, mats.bronzeDark, 'metal');
-  g.box(27, FLOOR1 + 9, 51, 35, FLOOR1 + 10, 61, mats.bronzeGold, 'metal');
-  // East Guard Chamber Ancient Weapon Rack
-  g.box(128, FLOOR1 + 1, 50, 138, FLOOR1 + 12, 62, mats.obsidianDark, 'ashlar');
-  g.box(129, FLOOR1 + 13, 52, 137, FLOOR1 + 15, 60, mats.verdigrisMid, 'metal');
+  // West Guard Chamber Reliquary Chest & East Ancient Weapon Rack
+  g.box(33, FLOOR1 + 1, 64, 46, FLOOR1 + 10, 79, mats.bronzeDark, 'metal');
+  g.box(35, FLOOR1 + 11, 65, 45, FLOOR1 + 13, 78, mats.bronzeGold, 'metal');
+  g.box(164, FLOOR1 + 1, 64, 177, FLOOR1 + 15, 79, mats.obsidianDark, 'ashlar');
+  g.box(165, FLOOR1 + 16, 67, 175, FLOOR1 + 19, 77, mats.verdigrisMid, 'metal');
 
   // Imperial banner mounting bronze crossbars on Front & Rear facades
-  for (const bx of [36, 127]) {
-    g.box(bx - 4, 58, BODY_Z1 + 1, bx + 4, 59, BODY_Z1 + 3, mats.bronzeDark, 'metal');
-    g.box(bx - 4, 58, BODY_Z0 - 3, bx + 4, 59, BODY_Z0 - 1, mats.bronzeDark, 'metal');
+  for (const bx of [46, 163]) {
+    g.box(bx - 5, 74, BODY_Z1 + 1, bx + 5, 76, BODY_Z1 + 4, mats.bronzeDark, 'metal');
+    g.box(bx - 5, 74, BODY_Z0 - 4, bx + 5, 76, BODY_Z0 - 1, mats.bronzeDark, 'metal');
   }
-  for (const bx of [58, 105]) {
-    g.box(bx - 3, 52, BODY_Z1 + 1, bx + 3, 53, BODY_Z1 + 3, mats.bronzeDark, 'metal');
+  for (const bx of [74, 134]) {
+    g.box(bx - 4, 67, BODY_Z1 + 1, bx + 4, 68, BODY_Z1 + 4, mats.bronzeDark, 'metal');
   }
 
-  // Hanging Boss-Sanctum Warning Plaque Bracket on +Z West Pylon (X = 49..51, Y = 36..38, Z = 91..96)
-  g.box(49, 36, BODY_Z1 + 1, 51, 38, PLAQUE_GZ + 1, mats.bronzeDark, 'metal');
-  g.box(49, 33, BODY_Z1 + 1, 51, 35, BODY_Z1 + 3, mats.bronzeGold, 'metal');
+  // Hanging Boss-Sanctum Warning Plaque Bracket on +Z West Pylon
+  g.box(63, 46, BODY_Z1 + 1, 65, 49, PLAQUE_GZ + 1, mats.bronzeDark, 'metal');
+  g.box(63, 42, BODY_Z1 + 1, 65, 45, BODY_Z1 + 4, mats.bronzeGold, 'metal');
 
   return g;
 }
@@ -632,53 +663,49 @@ function buildBossGateGrid(paneRecords) {
 // =============================================================================
 
 function buildBronzeGateLeafSubGrid(isRight) {
-  const sg = new VoxelCraftGrid(17, 38, 4, { voxelSizeMeters: VS });
+  const sg = new VoxelCraftGrid(22, 49, 5, { voxelSizeMeters: VS });
   const bronzeDark = paint('metal', PAL.bronzeDark);
   const bronzeMid = paint('metal', PAL.bronzeMid);
   const bronzeGold = paint('metal', PAL.bronzeGold);
   const verdigrisDark = paint('metal', PAL.verdigrisDark);
   const verdigrisMid = paint('metal', PAL.verdigrisMid);
 
-  // Heavy embossed verdigris-patina bronze panel
-  sg.box(0, 0, 1, 16, 37, 2, verdigrisDark, 'metal');
-  // Outer bronze border stiles & relief rails
-  sg.box(0, 0, 0, 16, 2, 3, bronzeDark, 'metal');
-  sg.box(0, 35, 0, 16, 37, 3, bronzeDark, 'metal');
-  sg.box(0, 0, 0, 2, 37, 3, bronzeMid, 'metal');
-  sg.box(14, 0, 0, 16, 37, 3, bronzeMid, 'metal');
-  for (const ry of [12, 24]) {
-    sg.box(2, ry, 0, 14, ry + 1, 3, bronzeGold, 'metal');
+  sg.box(0, 0, 1, 21, 48, 3, verdigrisDark, 'metal');
+  sg.box(0, 0, 0, 21, 3, 4, bronzeDark, 'metal');
+  sg.box(0, 45, 0, 21, 48, 4, bronzeDark, 'metal');
+  sg.box(0, 0, 0, 3, 48, 4, bronzeMid, 'metal');
+  sg.box(18, 0, 0, 21, 48, 4, bronzeMid, 'metal');
+  for (const ry of [15, 31]) {
+    sg.box(3, ry, 0, 18, ry + 2, 4, bronzeGold, 'metal');
   }
-  // Raised verdigris-and-gold relief boss panels
-  sg.box(4, 5, 0, 12, 9, 3, verdigrisMid, 'metal');
-  sg.box(4, 16, 0, 12, 21, 3, bronzeGold, 'metal');
-  sg.box(4, 27, 0, 12, 32, 3, verdigrisMid, 'metal');
-  // Massive ring pull on meeting edge
-  const pullX = isRight ? 3 : 12;
-  sg.box(pullX, 17, 0, pullX + 1, 20, 3, bronzeDark, 'metal');
+  sg.box(5, 6, 0, 16, 12, 4, verdigrisMid, 'metal');
+  sg.box(5, 20, 0, 16, 27, 4, bronzeGold, 'metal');
+  sg.box(5, 35, 0, 16, 41, 4, verdigrisMid, 'metal');
+  const pullX = isRight ? 4 : 15;
+  sg.box(pullX, 22, 0, pullX + 2, 26, 4, bronzeDark, 'metal');
   return sg;
 }
 
 function buildSealWheelSubGrid() {
-  const sg = new VoxelCraftGrid(14, 14, 4, { voxelSizeMeters: VS });
+  const sg = new VoxelCraftGrid(18, 18, 5, { voxelSizeMeters: VS });
   const bronzeDark = paint('metal', PAL.bronzeDark);
   const bronzeGold = paint('metal', PAL.bronzeGold);
   const verdigrisMid = paint('metal', PAL.verdigrisMid);
-  const c = 6.5;
+  const c = 8.5;
 
-  for (let x = 0; x < 14; x += 1) {
-    for (let y = 0; y < 14; y += 1) {
+  for (let x = 0; x < 18; x += 1) {
+    for (let y = 0; y < 18; y += 1) {
       const dx = x - c;
       const dy = y - c;
       const r = Math.sqrt(dx * dx + dy * dy);
-      if (r <= 2.1) {
-        sg.box(x, y, 0, x, y, 3, bronzeDark, 'metal');
-      } else if (r >= 4.2 && r <= 6.2) {
-        sg.box(x, y, 1, x, y, 2, bronzeGold, 'metal');
-      } else if (r > 6.2 && r <= 7.0 && (Math.abs(dx) < 1.3 || Math.abs(dy) < 1.3 || Math.abs(Math.abs(dx) - Math.abs(dy)) < 1.3)) {
-        sg.box(x, y, 1, x, y, 2, bronzeDark, 'metal');
-      } else if (r < 4.2 && (Math.abs(dx) < 1.0 || Math.abs(dy) < 1.0)) {
-        sg.box(x, y, 1, x, y, 2, verdigrisMid, 'metal');
+      if (r <= 2.7) {
+        sg.box(x, y, 0, x, y, 4, bronzeDark, 'metal');
+      } else if (r >= 5.4 && r <= 7.9) {
+        sg.box(x, y, 1, x, y, 3, bronzeGold, 'metal');
+      } else if (r > 7.9 && r <= 9.0 && (Math.abs(dx) < 1.6 || Math.abs(dy) < 1.6 || Math.abs(Math.abs(dx) - Math.abs(dy)) < 1.6)) {
+        sg.box(x, y, 1, x, y, 3, bronzeDark, 'metal');
+      } else if (r < 5.4 && (Math.abs(dx) < 1.3 || Math.abs(dy) < 1.3)) {
+        sg.box(x, y, 1, x, y, 3, verdigrisMid, 'metal');
       }
     }
   }
@@ -686,17 +713,17 @@ function buildSealWheelSubGrid() {
 }
 
 function buildPlaqueSubGrid() {
-  const sg = new VoxelCraftGrid(10, 11, 4, { voxelSizeMeters: VS });
+  const sg = new VoxelCraftGrid(13, 14, 5, { voxelSizeMeters: VS });
   const bronzeDark = paint('metal', PAL.bronzeDark);
   const bronzeGold = paint('metal', PAL.bronzeGold);
   const verdigrisDark = paint('metal', PAL.verdigrisDark);
 
-  sg.box(2, 9, 1, 3, 10, 2, bronzeDark, 'metal');
-  sg.box(6, 9, 1, 7, 10, 2, bronzeDark, 'metal');
-  sg.box(1, 0, 1, 8, 8, 2, bronzeDark, 'metal');
-  sg.box(2, 1, 1, 7, 7, 2, verdigrisDark, 'metal');
-  sg.box(4, 2, 1, 5, 6, 2, bronzeGold, 'metal');
-  sg.box(3, 4, 1, 6, 4, 2, bronzeGold, 'metal');
+  sg.box(3, 11, 1, 4, 13, 3, bronzeDark, 'metal');
+  sg.box(8, 11, 1, 9, 13, 3, bronzeDark, 'metal');
+  sg.box(1, 0, 1, 11, 10, 3, bronzeDark, 'metal');
+  sg.box(3, 1, 1, 9, 9, 3, verdigrisDark, 'metal');
+  sg.box(5, 3, 1, 7, 8, 3, bronzeGold, 'metal');
+  sg.box(4, 5, 1, 8, 6, 3, bronzeGold, 'metal');
   return sg;
 }
 
@@ -741,7 +768,9 @@ function attachKineticChild(handle, nodeName, subGrid, worldPos, pivotLocal, lod
 // =============================================================================
 
 export function build(id = entryId, ctx = {}) {
-  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
+  const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
+  const rawCtx = (typeof id === 'object' && id !== null) ? id : (ctx || {});
+  const effectiveCtx = { ...rawCtx, lodLevel: rawCtx.lodLevel ?? rawCtx.lod ?? 0 };
   const lodLevel = effectiveCtx.lodLevel;
   const paneRecords = [];
   const g = buildBossGateGrid(paneRecords);
@@ -752,15 +781,15 @@ export function build(id = entryId, ctx = {}) {
   const plaqueGrid = buildPlaqueSubGrid();
 
   // Mandatory grid inspection before meshing
-  ctx?.inspectGrid?.(g, 'root');
-  ctx?.inspectGrid?.(leftGateGrid, LEFT_GATE_NODE);
-  ctx?.inspectGrid?.(rightGateGrid, RIGHT_GATE_NODE);
-  ctx?.inspectGrid?.(sealWheelGrid, SEAL_WHEEL_NODE);
-  ctx?.inspectGrid?.(plaqueGrid, PLAQUE_NODE);
+  rawCtx?.inspectGrid?.(g, 'root');
+  rawCtx?.inspectGrid?.(leftGateGrid, LEFT_GATE_NODE);
+  rawCtx?.inspectGrid?.(rightGateGrid, RIGHT_GATE_NODE);
+  rawCtx?.inspectGrid?.(sealWheelGrid, SEAL_WHEEL_NODE);
+  rawCtx?.inspectGrid?.(plaqueGrid, PLAQUE_NODE);
 
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toLocalX(36), toLocalY(45), toLocalZ(BODY_Z1 + 3.2)]),
+      position: Object.freeze([toLocalX(46), toLocalY(58), toLocalZ(BODY_Z1 + 4.1)]),
       size: Object.freeze([0.76, 2.08]),
       rotation: Object.freeze([0, 0, 0]),
       pin: 'top',
@@ -769,7 +798,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.2,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(127), toLocalY(45), toLocalZ(BODY_Z1 + 3.2)]),
+      position: Object.freeze([toLocalX(163), toLocalY(58), toLocalZ(BODY_Z1 + 4.1)]),
       size: Object.freeze([0.76, 2.08]),
       rotation: Object.freeze([0, 0, 0]),
       pin: 'top',
@@ -778,7 +807,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.9,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(58), toLocalY(41), toLocalZ(BODY_Z1 + 3.2)]),
+      position: Object.freeze([toLocalX(74), toLocalY(52), toLocalZ(BODY_Z1 + 4.1)]),
       size: Object.freeze([0.60, 1.68]),
       rotation: Object.freeze([0, 0, 0]),
       pin: 'top',
@@ -787,7 +816,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 1.6,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(105), toLocalY(41), toLocalZ(BODY_Z1 + 3.2)]),
+      position: Object.freeze([toLocalX(134), toLocalY(52), toLocalZ(BODY_Z1 + 4.1)]),
       size: Object.freeze([0.60, 1.68]),
       rotation: Object.freeze([0, 0, 0]),
       pin: 'top',
@@ -796,7 +825,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 2.3,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(36), toLocalY(45), toLocalZ(BODY_Z0 - 3.2)]),
+      position: Object.freeze([toLocalX(46), toLocalY(58), toLocalZ(BODY_Z0 - 4.1)]),
       size: Object.freeze([0.76, 2.00]),
       rotation: Object.freeze([0, 0, 0]),
       pin: 'top',
@@ -805,7 +834,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 2.9,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(127), toLocalY(45), toLocalZ(BODY_Z0 - 3.2)]),
+      position: Object.freeze([toLocalX(163), toLocalY(58), toLocalZ(BODY_Z0 - 4.1)]),
       size: Object.freeze([0.76, 2.00]),
       rotation: Object.freeze([0, 0, 0]),
       pin: 'top',
@@ -815,7 +844,7 @@ export function build(id = entryId, ctx = {}) {
     }),
   ]);
 
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(effectiveId, g, effectiveCtx, {
     roughness: 0.72,
     metalness: 0.36,
     groundOffsetY: 0,
@@ -834,7 +863,7 @@ export function build(id = entryId, ctx = {}) {
     handle,
     LEFT_GATE_NODE,
     leftGateGrid,
-    [toLocalX(LEFT_GATE_GX + 8.5), toLocalY(LEFT_GATE_GY), toLocalZ(LEFT_GATE_GZ)],
+    [toLocalX(LEFT_GATE_GX + 11), toLocalY(LEFT_GATE_GY), toLocalZ(LEFT_GATE_GZ)],
     [toLocalX(LEFT_GATE_GX), toLocalY(LEFT_GATE_GY), toLocalZ(LEFT_GATE_GZ)],
     lodLevel
   );
@@ -842,7 +871,7 @@ export function build(id = entryId, ctx = {}) {
     handle,
     RIGHT_GATE_NODE,
     rightGateGrid,
-    [toLocalX(RIGHT_GATE_GX - 8.5), toLocalY(RIGHT_GATE_GY), toLocalZ(RIGHT_GATE_GZ)],
+    [toLocalX(RIGHT_GATE_GX - 11), toLocalY(RIGHT_GATE_GY), toLocalZ(RIGHT_GATE_GZ)],
     [toLocalX(RIGHT_GATE_GX), toLocalY(RIGHT_GATE_GY), toLocalZ(RIGHT_GATE_GZ)],
     lodLevel
   );
@@ -851,7 +880,7 @@ export function build(id = entryId, ctx = {}) {
     SEAL_WHEEL_NODE,
     sealWheelGrid,
     [toLocalX(SEAL_WHEEL_GX), toLocalY(SEAL_WHEEL_GY), toLocalZ(SEAL_WHEEL_GZ)],
-    [toLocalX(SEAL_WHEEL_GX), toLocalY(SEAL_WHEEL_GY + 7), toLocalZ(SEAL_WHEEL_GZ)],
+    [toLocalX(SEAL_WHEEL_GX), toLocalY(SEAL_WHEEL_GY + 9), toLocalZ(SEAL_WHEEL_GZ)],
     lodLevel
   );
   attachKineticChild(
@@ -859,7 +888,7 @@ export function build(id = entryId, ctx = {}) {
     PLAQUE_NODE,
     plaqueGrid,
     [toLocalX(PLAQUE_GX), toLocalY(PLAQUE_GY), toLocalZ(PLAQUE_GZ)],
-    [toLocalX(PLAQUE_GX), toLocalY(PLAQUE_GY + 11), toLocalZ(PLAQUE_GZ)],
+    [toLocalX(PLAQUE_GX), toLocalY(PLAQUE_GY + 14), toLocalZ(PLAQUE_GZ)],
     lodLevel
   );
 

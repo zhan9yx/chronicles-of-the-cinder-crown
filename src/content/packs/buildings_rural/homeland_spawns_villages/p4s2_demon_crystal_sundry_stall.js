@@ -1,22 +1,23 @@
 /**
  * @file src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_demon_crystal_sundry_stall.js
- * Phase 4 Wave P4B17 (Cross-Seat neon02) Building Asset Upgrade:
+ * Wave U1F10 Seat 1 In-Place Mastercraft Variant B Upgrade (0.0625m):
  * `c6_homeland_demon_crystal_sundry_stall` - 晶尘杂货摊 (Crystal-Dust Ravine Sundry Stall).
  *
- * Demonfolk Ravine Market Pavilion & Apothecary Sundry Stall Architecture:
- *  - Grounded dark-slate flagstone apron and stepped ravine-slate plinth (`9.60m x 7.68m x 8.32m`,
- *    VS = 0.08m, front +Z, `bufMinY === 0`, `groundOffsetY === 0`) supporting a rear enclosed
+ * Demonfolk Ravine Market Pavilion & Apothecary Sundry Stall Architecture at 0.0625m:
+ *  - Grounded dark-slate flagstone apron and stepped ravine-slate plinth (`9.63m x 7.69m x 8.31m`,
+ *    VS = 0.0625m, front +Z, `bufMinY === 0`, `groundOffsetY === 0`) supporting a rear enclosed
  *    stockroom & accounting pavilion and a front open-arcaded crystal-dust market porch.
  *  - Steep double-pitched plum-violet slate gable roof crowned with curved twin-horn silver-iron
- *    ridge finials, stepped slate corner piers (`steppedPier`), recessed lancet windows (`glassPanes`),
- *    and 4 hanging plum-and-parchment striped awnings & guild banners (`clothParts`, `pin: 'top'`).
+ *    ridge finials, 4-face stepped slate piers (`steppedPier`), arched lancet windows (`archRing`,
+ *    `glassPanes`), carved porch arcade arches, eave corbel brackets, and 4 hanging plum-and-parchment
+ *    awnings & guild banners (`clothParts`, `pin: 'top'`).
  *  - Twin front L-shaped sundry counters stacked with mineral-crystal powder bowls, sealed potion
- *    vials, pickled valley mushroom barrels, and twin faceted amethyst crystal clusters (`emissive_rune`
- *    >= 3x4x3), illuminated by 4 silver-caged rune-lanterns (`emissive_glow` 3x3x3 cores).
+ *    vials, pickled valley mushroom barrels, and twin faceted amethyst crystal clusters (`emissive_rune`),
+ *    illuminated by 4 silver-caged rune-lanterns (`emissive_glow`).
  *  - East dry-carved slate mineral-rinsing trough paired with strict v2 `waterLayout` (1 pool
  *    `crystal_mineral_rinse_trough` + 1 silver eaves spout `pour` flow, ZERO static water voxels).
  *  - Walkable furnished rear stockroom with apothecary cubby shelves, accounting ledger desk,
- *    desk crystal lamp (`emissive_glow` 2x2x2), and 12-slot crystal-dust storage chest.
+ *    desk crystal lamp (`emissive_glow`), and 12-slot crystal-dust storage chest.
  *  - 3 real separable kinetic sub-meshes aligned to occupied bounds midpoint (zero double-offset):
  *    operable `crystal_stall_stockroom_door` (`actuator` + `travel: 'rotate'`), swinging
  *    `crystal_stall_hanging_sign` (`oscillate`), and `crystal_stall_ridge_spinner` (`wind`).
@@ -39,38 +40,38 @@ import {
 
 export const entryId = 'c6_homeland_demon_crystal_sundry_stall';
 
-const VS = 0.08; // 0.08m per voxel
-const W = 120;   // 9.60m
-const H = 96;    // 7.68m
-const D = 104;   // 8.32m
+const VS = 0.0625; // 62.5mm Variant B mastercraft voxel resolution
+const W = 154;     // 9.625m
+const H = 123;     // 7.6875m
+const D = 133;     // 8.3125m
 
-const MID_X = 60;
+const MID_X = 77;
 
 // Rear enclosed stockroom & accounting pavilion footprint
-const A = 16;
-const B = 104;
-const C = 14;
-const D_WALL = 58;
+const A = 20;
+const B = 133;
+const C = 18;
+const D_WALL = 74;
 
-// Front open-arcaded crystal market porch extends from z = 58 to z = 88
-const PORCH_Z1 = 88;
+// Front open-arcaded crystal market porch extends from z = 74 to z = 113
+const PORCH_Z1 = 113;
 
-const GRADE = 5;    // Interior plank floor & plinth crown at y=5 (0.40m)
-const PLATE = 46;   // Main eaves wall-plate at y=46 (3.68m)
-const RIDGE_Y = 74; // Roof ridge peak at y=74 (5.92m)
+const GRADE = 6;    // Interior plank floor & plinth crown at y=6 (0.375m)
+const PLATE = 59;   // Main eaves wall-plate at y=59 (3.6875m)
+const RIDGE_Y = 95; // Roof ridge peak at y=95 (5.9375m)
 
-// Central stockroom doorway (clear width = 23 * 0.08 = 1.84m, clear height = 33 * 0.08 = 2.64m)
-const DOOR_X0 = 49;
-const DOOR_X1 = 71;
+// Central stockroom doorway (clear width = 29 * 0.0625 = 1.8125m, clear height = 42 * 0.0625 = 2.625m)
+const DOOR_X0 = 63;
+const DOOR_X1 = 91;
 
 // East dry-carved slate mineral-rinsing trough (strict v2 waterLayout, zero static water voxels)
-const POOL_X0 = 90;
-const POOL_X1 = 104;
-const POOL_Z0 = 62;
-const POOL_Z1 = 74;
-const POOL_FLOOR_Y = 4;
-const POOL_LEVEL_Y = 9;
-const POOL_RIM_Y = 11;
+const POOL_X0 = 115;
+const POOL_X1 = 133;
+const POOL_Z0 = 79;
+const POOL_Z1 = 95;
+const POOL_FLOOR_Y = 5;
+const POOL_LEVEL_Y = 12;
+const POOL_RIM_Y = 14;
 
 const DOOR_NODE = 'crystal_stall_stockroom_door';
 const SIGN_NODE = 'crystal_stall_hanging_sign';
@@ -102,8 +103,8 @@ export const spec = Object.freeze({
   voxelSizeMeters: VS,
   stories: 1,
   frontDir: '+Z',
-  doorClearWidthM: 1.84,
-  doorClearHeightM: 2.64,
+  doorClearWidthM: 1.8125,
+  doorClearHeightM: 2.625,
   groundOffsetY: 0,
   style: 'demonfolk_ravine_slate_violet_crystal_pavilion',
 });
@@ -322,7 +323,7 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
   };
 }
 
-function addLancetWindow(g, face, plane, uCenter, vBase, halfW, height, P, glassRecs) {
+function addLancetWindow(g, wf, face, plane, uCenter, vBase, halfW, height, P, glassRecs) {
   const isSide = face === 'left' || face === 'right';
   const sign = face === 'left' || face === 'rear' ? -1 : 1;
   const u0 = uCenter - halfW;
@@ -339,10 +340,10 @@ function addLancetWindow(g, face, plane, uCenter, vBase, halfW, height, P, glass
 
   if (isSide) {
     g.clearBox(
-      Math.min(plane + sign * -4, plane + sign * 2),
+      Math.min(plane + sign * -5, plane + sign * 3),
       vBase,
       u0,
-      Math.max(plane + sign * -4, plane + sign * 2),
+      Math.max(plane + sign * -5, plane + sign * 3),
       v1,
       u1
     );
@@ -350,66 +351,80 @@ function addLancetWindow(g, face, plane, uCenter, vBase, halfW, height, P, glass
     g.clearBox(
       u0,
       vBase,
-      Math.min(plane + sign * -4, plane + sign * 2),
+      Math.min(plane + sign * -5, plane + sign * 3),
       u1,
       v1,
-      Math.max(plane + sign * -4, plane + sign * 2)
+      Math.max(plane + sign * -5, plane + sign * 3)
     );
   }
 
-  // Carved slate jambs, stepped lancet crown, sill, and violet-slate rain hood
-  stamp(u0 - 2, vBase, -2, u0 - 1, v1, 2, P.slateTrim);
-  stamp(u1 + 1, vBase, -2, u1 + 2, v1, 2, P.slateTrim);
-  stamp(u0 - 3, vBase - 2, -2, u1 + 3, vBase - 1, 3, P.slateTrim);
-  stamp(u0 - 2, v1 + 1, -2, u1 + 2, v1 + 2, 2, P.slateTrim);
-  stamp(u0 - 3, v1 + 3, -1, u1 + 3, v1 + 4, 4, P.violetRoofFlat);
+  // Carved slate jambs, projecting corbelled sill & stone arch ring hood
+  stamp(u0 - 3, vBase, -2, u0 - 1, v1, 2, P.slateTrimPaint);
+  stamp(u1 + 1, vBase, -2, u1 + 3, v1, 2, P.slateTrimPaint);
+  stamp(u0 - 4, vBase - 3, -2, u1 + 4, vBase - 1, 4, P.slateTrimPaint);
+  stamp(u0 - 3, vBase - 5, 1, u0 - 1, vBase - 4, 3, P.slateDeep);
+  stamp(u1 + 1, vBase - 5, 1, u1 + 3, vBase - 4, 3, P.slateDeep);
+
+  if (halfW >= 6) {
+    archRing(wf, {
+      center: uCenter,
+      spring: v1 - 2,
+      radius: halfW,
+      thickness: 3,
+      depth: 3,
+      stone: P.slateTrimPaint,
+      joint: P.ironDark,
+      key: P.silverTrim,
+    });
+  } else {
+    stamp(u0 - 3, v1 + 1, -2, u1 + 3, v1 + 3, 3, P.slateTrimPaint);
+  }
+  stamp(u0 - 4, v1 + 4, -1, u1 + 4, v1 + 5, 5, P.violetRoof);
+
   // Recessed silver-iron lancet mullions
-  stamp(uCenter, vBase, -1, uCenter, v1, -1, P.ironDark, 'metal');
-  stamp(u0, vBase + Math.floor(height * 0.5), -1, u1, vBase + Math.floor(height * 0.5), -1, P.ironDark, 'metal');
+  stamp(uCenter, vBase, -1, uCenter, v1, -1, P.ironPaint, 'metal');
+  stamp(u0, vBase + Math.floor(height * 0.5), -1, u1, vBase + Math.floor(height * 0.5), -1, P.ironPaint, 'metal');
 
   glassRecs.push({
     axis: isSide ? 'x' : 'z',
-    x: isSide ? plane + sign * -1.2 : uCenter,
+    x: isSide ? plane + sign * -1.5 : uCenter,
     y: vBase + height * 0.5,
-    z: isSide ? uCenter : plane + sign * -1.2,
+    z: isSide ? uCenter : plane + sign * -1.5,
     w: Number(((halfW * 2 - 1) * VS).toFixed(3)),
     h: Number(((height - 1) * VS).toFixed(3)),
   });
 }
 
 function addRuneLantern(g, cx, topY, cz, P) {
-  // Forged-iron suspension bracket & tarnished silver hood
-  clampBox(g, cx, topY - 2, cz, cx, topY, cz, P.ironDark, 'metal');
-  clampBox(g, cx - 2, topY - 4, cz - 2, cx + 2, topY - 3, cz + 2, P.silverTrim, 'metal');
-  // Flush-mounted 3x3x3 emissive_glow rune-lantern core (zero detached cells!)
-  clampBox(g, cx - 1, topY - 7, cz - 1, cx + 1, topY - 5, cz + 1, P.lampGlow, 'emissive_glow');
-  // Forged-iron corner cage bars connecting hood to lower silver rim
-  for (const dx of [-2, 2]) {
-    for (const dz of [-2, 2]) {
-      clampBox(g, cx + dx, topY - 8, cz + dz, cx + dx, topY - 4, cz + dz, P.ironDark, 'metal');
+  clampBox(g, cx, topY - 3, cz, cx, topY, cz, P.ironPaint, 'metal');
+  clampBox(g, cx - 3, topY - 5, cz - 3, cx + 3, topY - 4, cz + 3, P.silverPaint, 'metal');
+  clampBox(g, cx - 2, topY - 9, cz - 2, cx + 2, topY - 6, cz + 2, P.lampGlow, 'emissive_glow');
+  for (const dx of [-3, 3]) {
+    for (const dz of [-3, 3]) {
+      clampBox(g, cx + dx, topY - 10, cz + dz, cx + dx, topY - 5, cz + dz, P.ironPaint, 'metal');
     }
   }
-  clampBox(g, cx - 2, topY - 8, cz - 2, cx + 2, topY - 8, cz + 2, P.silverTrim, 'metal');
-  clampBox(g, cx, topY - 10, cz, cx, topY - 9, cz, P.amethystDeep);
+  clampBox(g, cx - 3, topY - 10, cz - 3, cx + 3, topY - 10, cz + 3, P.silverPaint, 'metal');
+  clampBox(g, cx, topY - 13, cz, cx, topY - 11, cz, P.amethystDeep);
 }
 
 function addCrystalCluster(g, cx, baseY, cz, P) {
-  // Grounded slate display pedestal
-  clampBox(g, cx - 3, baseY, cz - 3, cx + 3, baseY + 2, cz + 3, P.slateDeep);
-  clampBox(g, cx - 2, baseY + 3, cz - 2, cx + 2, baseY + 3, cz + 2, P.silverTrim, 'metal');
-  // Primary central faceted amethyst spire (3x5x3 emissive_rune, flush on pedestal!)
-  clampBox(g, cx - 1, baseY + 4, cz - 1, cx + 1, baseY + 8, cz + 1, P.amethystBright, 'emissive_rune');
-  clampBox(g, cx, baseY + 9, cz, cx, baseY + 11, cz, P.lampGlow, 'emissive_rune');
-  // Secondary flanking crystal points flush-attached to central spire
-  clampBox(g, cx - 2, baseY + 4, cz, cx - 2, baseY + 6, cz + 1, P.amethystBright, 'emissive_rune');
-  clampBox(g, cx + 2, baseY + 4, cz - 1, cx + 2, baseY + 7, cz, P.amethystBright, 'emissive_rune');
+  clampBox(g, cx - 4, baseY, cz - 4, cx + 4, baseY + 3, cz + 4, P.slateDeep);
+  clampBox(g, cx - 3, baseY + 4, cz - 3, cx + 3, baseY + 4, cz + 3, P.silverPaint, 'metal');
+  clampBox(g, cx - 2, baseY + 5, cz - 2, cx + 2, baseY + 11, cz + 2, P.amethystBright, 'emissive_rune');
+  clampBox(g, cx - 1, baseY + 12, cz - 1, cx + 1, baseY + 14, cz + 1, P.lampGlow, 'emissive_rune');
+  clampBox(g, cx - 3, baseY + 5, cz, cx - 3, baseY + 8, cz + 2, P.amethystBright, 'emissive_rune');
+  clampBox(g, cx + 3, baseY + 5, cz - 2, cx + 3, baseY + 9, cz, P.amethystBright, 'emissive_rune');
 }
 
-export function build(id = entryId, ctx = {}) {
+export function build(idOrCtx = entryId, maybeCtx = {}) {
+  const isObj = typeof idOrCtx === 'object' && idOrCtx !== null;
+  const id = isObj ? entryId : (idOrCtx || entryId);
+  const ctx = isObj ? idOrCtx : (maybeCtx || {});
+
   const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
   const g = grid(W, H, D, VS);
 
-  // Legal surface names only; immediately evaluated integer flat colors + surface-craft brushes
   const evalColor = (surface, hex) => paint(surface, hex)(0, 0, 0);
 
   const P = {
@@ -417,6 +432,7 @@ export function build(id = entryId, ctx = {}) {
     slateDeep: paint('ashlar', 0x363142),
     slateMid: paint('ashlar', 0x4e475e),
     slateLight: paint('ashlar', 0x6b627d),
+    slateTrimPaint: paint('ashlar', 0x89809c),
     slateTrim: evalColor('ashlar', 0x89809c),
     wallPlaster: paint('plaster', 0xd7cedd),
     violetRoof: paint('tile', 0x4d3366),
@@ -426,12 +442,15 @@ export function build(id = entryId, ctx = {}) {
     woodDarkFlat: evalColor('timber', 0x4a3540),
     woodWarm: paint('timber', 0x6f4f5a),
     woodPlank: paint('timber', 0x8a646e),
+    ironPaint: paint('metal', 0x26242e),
+    silverPaint: paint('metal', 0xb8bcc9),
     ironDark: evalColor('metal', 0x26242e),
     silverTrim: evalColor('metal', 0xb8bcc9),
     amethystBright: evalColor('glaze', 0xb566e8),
     amethystDeep: evalColor('glaze', 0x7a3ba8),
     cyanDust: evalColor('glaze', 0x64c2d4),
     goldDust: evalColor('glaze', 0xe3b854),
+    parchmentPaint: paint('plaster', 0xe6dac2),
     parchment: evalColor('silk', 0xe6dac2),
     plumAwning: evalColor('silk', 0x5d2f75),
     deepPlumCloth: evalColor('silk', 0x3d1e52),
@@ -440,230 +459,251 @@ export function build(id = entryId, ctx = {}) {
   };
 
   // 1. Grounded Ravine-Slate Courtyard Apron (y = 0..1) & Stepped Slate Plinth (y = 0..GRADE)
-  g.box(6, 0, 6, 113, 1, 97, P.apronSlate);
-  // Subtle perimeter slate curb framing the market stall pad
-  g.box(6, 0, 96, 113, 2, 97, P.slateDeep);
-  g.box(6, 0, 6, 113, 2, 7, P.slateDeep);
-  g.box(6, 0, 6, 7, 2, 97, P.slateDeep);
-  g.box(112, 0, 6, 113, 2, 97, P.slateDeep);
+  g.box(8, 0, 8, 145, 1, 124, P.apronSlate);
+  g.box(8, 0, 123, 145, 3, 124, P.slateDeep);
+  g.box(8, 0, 8, 145, 3, 9, P.slateDeep);
+  g.box(8, 0, 8, 9, 3, 124, P.slateDeep);
+  g.box(144, 0, 8, 145, 3, 124, P.slateDeep);
 
   // Main pavilion + front porch stepped dark-slate platform (y = 0..GRADE)
-  g.box(A - 2, 0, C - 2, B + 2, GRADE - 1, PORCH_Z1 + 2, P.slateDeep);
-  g.box(A - 1, GRADE, C - 1, B + 1, GRADE, PORCH_Z1 + 1, P.slateTrim);
+  g.box(A - 3, 0, C - 3, B + 3, GRADE - 1, PORCH_Z1 + 3, P.slateDeep);
+  g.box(A - 1, GRADE, C - 1, B + 1, GRADE, PORCH_Z1 + 1, P.slateTrimPaint);
   // Warm plum-wood plank floor inside stockroom & front porch deck
-  g.box(A + 2, GRADE, C + 2, B - 2, GRADE, PORCH_Z1 - 2, P.woodPlank);
-  // Front entry steps (+Z, x = 44..76, z = PORCH_Z1+1 .. PORCH_Z1+7)
-  g.box(44, 0, PORCH_Z1 + 1, 76, 4, PORCH_Z1 + 3, P.slateMid);
-  g.box(46, 0, PORCH_Z1 + 4, 74, 2, PORCH_Z1 + 6, P.slateLight);
+  g.box(A + 3, GRADE, C + 3, B - 3, GRADE, PORCH_Z1 - 3, P.woodPlank);
+  // Front entry steps (+Z, x = 56..97, z = PORCH_Z1+1 .. PORCH_Z1+8)
+  g.box(56, 0, PORCH_Z1 + 1, 97, 5, PORCH_Z1 + 4, P.slateMid);
+  g.box(59, 0, PORCH_Z1 + 5, 95, 3, PORCH_Z1 + 8, P.slateLight);
 
   // 2. Rear Enclosed Stockroom & Accounting Pavilion Walls (x = A..B, z = C..D_WALL, y = GRADE+1..PLATE)
-  // Lower ravine-slate dado course (y = 6..16)
-  g.box(A, GRADE + 1, C, B, 16, C + 3, P.slateMid);
-  g.box(A, GRADE + 1, D_WALL - 3, B, 16, D_WALL, P.slateMid);
-  g.box(A, GRADE + 1, C, A + 3, 16, D_WALL, P.slateMid);
-  g.box(B - 3, GRADE + 1, C, B, 16, D_WALL, P.slateMid);
-  // Molded slate belt course at y = 17
-  g.box(A - 1, 17, C - 1, B + 1, 17, C + 3, P.slateTrim);
-  g.box(A - 1, 17, D_WALL - 3, B + 1, 17, D_WALL + 1, P.slateTrim);
-  g.box(A - 1, 17, C - 1, A + 3, 17, D_WALL + 1, P.slateTrim);
-  g.box(B - 3, 17, C - 1, B + 1, 17, D_WALL + 1, P.slateTrim);
+  g.box(A, GRADE + 1, C, B, 20, C + 4, P.slateMid);
+  g.box(A, GRADE + 1, D_WALL - 4, B, 20, D_WALL, P.slateMid);
+  g.box(A, GRADE + 1, C, A + 4, 20, D_WALL, P.slateMid);
+  g.box(B - 4, GRADE + 1, C, B, 20, D_WALL, P.slateMid);
+  // Molded slate belt course at y = 21..22
+  g.box(A - 1, 21, C - 1, B + 1, 22, C + 4, P.slateTrimPaint);
+  g.box(A - 1, 21, D_WALL - 4, B + 1, 22, D_WALL + 1, P.slateTrimPaint);
+  g.box(A - 1, 21, C - 1, A + 4, 22, D_WALL + 1, P.slateTrimPaint);
+  g.box(B - 4, 21, C - 1, B + 1, 22, D_WALL + 1, P.slateTrimPaint);
 
-  // Upper lavender-tinted lime plaster walls (y = 18..PLATE)
-  g.box(A, 18, C, B, PLATE, C + 3, P.wallPlaster);
-  g.box(A, 18, D_WALL - 3, B, PLATE, D_WALL, P.wallPlaster);
-  g.box(A, 18, C, A + 3, PLATE, D_WALL, P.wallPlaster);
-  g.box(B - 3, 18, C, B, PLATE, D_WALL, P.wallPlaster);
+  // Upper lavender-tinted lime plaster walls (y = 23..PLATE)
+  g.box(A, 23, C, B, PLATE, C + 4, P.wallPlaster);
+  g.box(A, 23, D_WALL - 4, B, PLATE, D_WALL, P.wallPlaster);
+  g.box(A, 23, C, A + 4, PLATE, D_WALL, P.wallPlaster);
+  g.box(B - 4, 23, C, B, PLATE, D_WALL, P.wallPlaster);
   // Clear walkable interior
-  g.clearBox(A + 4, GRADE + 1, C + 4, B - 4, PLATE - 1, D_WALL - 4);
+  g.clearBox(A + 5, GRADE + 1, C + 5, B - 5, PLATE - 1, D_WALL - 5);
 
-  // Stepped corner slate piers (`steppedPier`) & dark plum-timber corner posts/rails
+  // 6.25cm True 3D Architectural Relief on All 4 Stockroom Facades (`wallFrame`, `steppedPier`, `archRing`)
   const rearStamp = wallFrame(g, 'rear', C);
   const frontStockStamp = wallFrame(g, 'front', D_WALL);
-  steppedPier(rearStamp, { center: A, base: 0, spring: 17, half: 2, stone: P.slateDeep, trim: P.slateTrim });
-  steppedPier(rearStamp, { center: B, base: 0, spring: 17, half: 2, stone: P.slateDeep, trim: P.slateTrim });
-  steppedPier(frontStockStamp, { center: A, base: 0, spring: 17, half: 2, stone: P.slateDeep, trim: P.slateTrim });
-  steppedPier(frontStockStamp, { center: B, base: 0, spring: 17, half: 2, stone: P.slateDeep, trim: P.slateTrim });
+  const leftStamp = wallFrame(g, 'left', A);
+  const rightStamp = wallFrame(g, 'right', B);
 
-  for (const [cx, cz] of [[A, C], [B, C], [A, D_WALL], [B, D_WALL]]) {
-    clampBox(g, cx - 1, 18, cz - 1, cx + 1, PLATE + 1, cz + 1, P.woodDark);
+  for (const cx of [A + 2, MID_X, B - 2]) {
+    steppedPier(rearStamp, { center: cx, base: 0, spring: 22, half: 3, stone: P.slateDeep, trim: P.slateTrimPaint });
   }
-  for (const ry of [18, 33, PLATE - 1]) {
-    clampBox(g, A - 1, ry, C - 1, B + 1, ry + 1, C + 1, P.woodDark);
-    clampBox(g, A - 1, ry, D_WALL - 1, B + 1, ry + 1, D_WALL + 1, P.woodDark);
-    clampBox(g, A - 1, ry, C - 1, A + 1, ry + 1, D_WALL + 1, P.woodDark);
-    clampBox(g, B - 1, ry, C - 1, B + 1, ry + 1, D_WALL + 1, P.woodDark);
+  for (const cx of [A + 2, B - 2]) {
+    steppedPier(frontStockStamp, { center: cx, base: 0, spring: 22, half: 3, stone: P.slateDeep, trim: P.slateTrimPaint });
+  }
+  for (const cz of [C + 2, D_WALL - 2]) {
+    steppedPier(leftStamp, { center: cz, base: 0, spring: 22, half: 3, stone: P.slateDeep, trim: P.slateTrimPaint });
+    steppedPier(rightStamp, { center: cz, base: 0, spring: 22, half: 3, stone: P.slateDeep, trim: P.slateTrimPaint });
+  }
+
+  // Dark plum-timber corner posts, horizontal rails & carved eave corbels
+  for (const [cx, cz] of [[A, C], [B, C], [A, D_WALL], [B, D_WALL]]) {
+    clampBox(g, cx - 2, 23, cz - 2, cx + 2, PLATE + 1, cz + 2, P.woodDark);
+  }
+  for (const [wf, u0, u1] of [
+    [rearStamp, A, B],
+    [frontStockStamp, A, B],
+    [leftStamp, C, D_WALL],
+    [rightStamp, C, D_WALL],
+  ]) {
+    for (const ry of [23, 42, PLATE - 2]) {
+      wf(u0, ry, 1, u1, ry + 2, 2, P.woodDark);
+    }
+    for (let u = u0 + 8; u <= u1 - 8; u += 10) {
+      wf(u - 1, PLATE - 5, 1, u + 1, PLATE - 2, 3, P.woodWarm);
+    }
   }
 
   // Central arched stockroom doorway on D_WALL (+Z)
-  g.clearBox(DOOR_X0, GRADE + 1, D_WALL - 5, DOOR_X1, 38, D_WALL + 2);
-  g.box(DOOR_X0 - 2, GRADE + 1, D_WALL - 3, DOOR_X0 - 1, 39, D_WALL + 1, P.woodDark);
-  g.box(DOOR_X1 + 1, GRADE + 1, D_WALL - 3, DOOR_X1 + 2, 39, D_WALL + 1, P.woodDark);
+  g.clearBox(DOOR_X0, GRADE + 1, D_WALL - 6, DOOR_X1, 48, D_WALL + 3);
+  g.box(DOOR_X0 - 3, GRADE + 1, D_WALL - 4, DOOR_X0 - 1, 50, D_WALL + 2, P.woodDark);
+  g.box(DOOR_X1 + 1, GRADE + 1, D_WALL - 4, DOOR_X1 + 3, 50, D_WALL + 2, P.woodDark);
   archRing(frontStockStamp, {
     center: MID_X,
-    spring: 30,
-    radius: 11,
-    thickness: 2,
-    depth: 2,
-    stone: P.slateTrim,
+    spring: 38,
+    radius: 14,
+    thickness: 3,
+    depth: 3,
+    stone: P.slateTrimPaint,
     joint: P.ironDark,
     key: P.silverTrim,
   });
 
-  // 3. Four Recessed Lancet Windows (`glassPanes`) on Rear, West & East Facades
+  // 3. Four Recessed Arched Lancet Windows (`glassPanes`) on Rear, West & East Facades
   const glassRecs = [];
-  addLancetWindow(g, 'rear', C, 38, 20, 6, 15, P, glassRecs);
-  addLancetWindow(g, 'rear', C, 82, 20, 6, 15, P, glassRecs);
-  addLancetWindow(g, 'left', A, 36, 20, 7, 15, P, glassRecs);
-  addLancetWindow(g, 'right', B, 36, 20, 7, 15, P, glassRecs);
+  addLancetWindow(g, rearStamp, 'rear', C, 49, 25, 8, 19, P, glassRecs);
+  addLancetWindow(g, rearStamp, 'rear', C, 105, 25, 8, 19, P, glassRecs);
+  addLancetWindow(g, leftStamp, 'left', A, 46, 25, 9, 19, P, glassRecs);
+  addLancetWindow(g, rightStamp, 'right', B, 46, 25, 9, 19, P, glassRecs);
 
   // 4. Steep Double-Pitched Violet-Slate Gable Roof & Twin-Horn Silver-Iron Ridge Finials
-  const rx0 = A - 6;
-  const rx1 = B + 6;
-  const rz0 = C - 5;
-  const rz1 = D_WALL + 5;
+  const rx0 = A - 8;
+  const rx1 = B + 8;
+  const rz0 = C - 6;
+  const rz1 = D_WALL + 6;
   const midRoofZ = (rz0 + rz1) * 0.5;
   const halfSpanZ = (rz1 - rz0) * 0.5;
 
-  // Solid gable triangles at West (x = A..A+3) and East (x = B-3..B)
   for (let z = C; z <= D_WALL; z += 1) {
     const dist = Math.abs(z - midRoofZ);
-    const roofY = Math.round(RIDGE_Y - (dist / halfSpanZ) * (RIDGE_Y - PLATE + 2));
+    const roofY = Math.round(RIDGE_Y - (dist / halfSpanZ) * (RIDGE_Y - PLATE + 3));
     if (roofY > PLATE) {
-      g.box(A, PLATE + 1, z, A + 3, roofY - 1, z, P.wallPlaster);
-      g.box(B - 3, PLATE + 1, z, B, roofY - 1, z, P.wallPlaster);
-      if ((z - C) % 10 === 0) {
-        g.box(A - 1, PLATE + 1, z, A, roofY - 1, z, P.woodDarkFlat);
-        g.box(B, PLATE + 1, z, B + 1, roofY - 1, z, P.woodDarkFlat);
+      g.box(A, PLATE + 1, z, A + 4, roofY - 1, z, P.wallPlaster);
+      g.box(B - 4, PLATE + 1, z, B, roofY - 1, z, P.wallPlaster);
+      if ((z - C) % 12 === 0) {
+        g.box(A - 1, PLATE + 1, z, A, roofY - 1, z, P.woodDark);
+        g.box(B, PLATE + 1, z, B + 1, roofY - 1, z, P.woodDark);
       }
     }
   }
 
-  // Pitched violet-slate roof slopes with alternating dark plum bands & silver-tipped bargeboards
   for (let z = rz0; z <= rz1; z += 1) {
     const dist = Math.abs(z - midRoofZ);
-    const roofY = Math.round(RIDGE_Y - (dist / halfSpanZ) * (RIDGE_Y - PLATE + 2));
-    const brush = Math.round(dist) % 5 === 0 ? P.violetRoofDark : P.violetRoof;
-    g.box(rx0, roofY, z, rx1, roofY + 2, z, brush);
-    g.box(rx0 + 2, roofY - 1, z, rx1 - 2, roofY - 1, z, P.woodWarm);
-    clampBox(g, rx0 - 1, roofY - 1, z, rx0, roofY + 2, z, P.woodDarkFlat);
-    clampBox(g, rx1, roofY - 1, z, rx1 + 1, roofY + 2, z, P.woodDarkFlat);
+    const roofY = Math.round(RIDGE_Y - (dist / halfSpanZ) * (RIDGE_Y - PLATE + 3));
+    const brush = Math.round(dist) % 6 === 0 ? P.violetRoofDark : P.violetRoof;
+    g.box(rx0, roofY, z, rx1, roofY + 3, z, brush);
+    g.box(rx0 + 3, roofY - 1, z, rx1 - 3, roofY - 1, z, P.woodWarm);
+    clampBox(g, rx0 - 1, roofY - 1, z, rx0, roofY + 3, z, P.woodDark);
+    clampBox(g, rx1, roofY - 1, z, rx1 + 1, roofY + 3, z, P.woodDark);
   }
-  // Silver-trimmed ridge beam & curved twin-horn demonfolk gable finials (west & east peaks)
-  g.box(rx0 - 1, RIDGE_Y + 2, Math.floor(midRoofZ) - 1, rx1 + 1, RIDGE_Y + 4, Math.ceil(midRoofZ) + 1, P.slateTrim);
+  // Silver-trimmed ridge beam & curved twin-horn demonfolk gable finials
+  g.box(rx0 - 1, RIDGE_Y + 3, Math.floor(midRoofZ) - 2, rx1 + 1, RIDGE_Y + 5, Math.ceil(midRoofZ) + 2, P.slateTrimPaint);
   for (const fx of [rx0, rx1]) {
-    clampBox(g, fx - 1, RIDGE_Y + 4, Math.floor(midRoofZ) - 1, fx + 1, RIDGE_Y + 7, Math.ceil(midRoofZ) + 1, P.ironDark, 'metal');
-    clampBox(g, fx - 1, RIDGE_Y + 7, Math.floor(midRoofZ) - 3, fx + 1, RIDGE_Y + 10, Math.floor(midRoofZ) - 1, P.silverTrim, 'metal');
-    clampBox(g, fx - 1, RIDGE_Y + 7, Math.ceil(midRoofZ) + 1, fx + 1, RIDGE_Y + 10, Math.ceil(midRoofZ) + 3, P.silverTrim, 'metal');
+    clampBox(g, fx - 1, RIDGE_Y + 5, Math.floor(midRoofZ) - 1, fx + 1, RIDGE_Y + 9, Math.ceil(midRoofZ) + 1, P.ironPaint, 'metal');
+    clampBox(g, fx - 1, RIDGE_Y + 9, Math.floor(midRoofZ) - 4, fx + 1, RIDGE_Y + 13, Math.floor(midRoofZ) - 1, P.silverPaint, 'metal');
+    clampBox(g, fx - 1, RIDGE_Y + 9, Math.ceil(midRoofZ) + 1, fx + 1, RIDGE_Y + 13, Math.ceil(midRoofZ) + 4, P.silverPaint, 'metal');
   }
 
-  // 5. Front Open-Arcaded Market Porch (+Z, z = 58..88), Striped Canopy & Twin Sundry Counters
-  // Front arcade timber posts (4 piers along z = PORCH_Z1 - 2)
-  for (const px of [A + 2, 44, 76, B - 2]) {
-    clampBox(g, px - 2, GRADE + 1, PORCH_Z1 - 4, px + 2, GRADE + 4, PORCH_Z1, P.slateDeep);
-    clampBox(g, px - 1, GRADE + 5, PORCH_Z1 - 3, px + 1, 36, PORCH_Z1 - 1, P.woodDark);
-    clampBox(g, px - 2, 35, PORCH_Z1 - 4, px + 2, 36, PORCH_Z1, P.silverTrim, 'metal');
+  // 5. Front Open-Arcaded Market Porch (+Z, z = 74..113), Striped Canopy & Twin Sundry Counters
+  const porchPosts = [A + 3, 56, 97, B - 3];
+  for (const px of porchPosts) {
+    clampBox(g, px - 3, GRADE + 1, PORCH_Z1 - 5, px + 3, GRADE + 5, PORCH_Z1, P.slateDeep);
+    clampBox(g, px - 2, GRADE + 6, PORCH_Z1 - 4, px + 2, 46, PORCH_Z1 - 1, P.woodDark);
+    clampBox(g, px - 3, 45, PORCH_Z1 - 5, px + 3, 46, PORCH_Z1, P.silverPaint, 'metal');
   }
   // Front porch lintel beam & side tie-beams
-  g.box(A, 36, PORCH_Z1 - 3, B, 38, PORCH_Z1 - 1, P.woodDark);
-  g.box(A, 36, D_WALL, A + 2, 38, PORCH_Z1 - 1, P.woodDark);
-  g.box(B - 2, 36, D_WALL, B, 38, PORCH_Z1 - 1, P.woodDark);
+  g.box(A, 46, PORCH_Z1 - 4, B, 49, PORCH_Z1 - 1, P.woodDark);
+  g.box(A, 46, D_WALL, A + 3, 49, PORCH_Z1 - 1, P.woodDark);
+  g.box(B - 3, 46, D_WALL, B, 49, PORCH_Z1 - 1, P.woodDark);
+  // Carved timber arcade knee arches under front porch lintel
+  const frontPorchStamp = wallFrame(g, 'front', PORCH_Z1 - 2);
+  archRing(frontPorchStamp, {
+    center: MID_X,
+    spring: 33,
+    radius: 14,
+    thickness: 3,
+    depth: 2,
+    stone: P.woodDark,
+    joint: P.ironDark,
+    key: P.silverTrim,
+  });
 
-  // Sloped deep-violet & parchment striped awning roof over front market porch (z = D_WALL..PORCH_Z1+3)
-  for (let dz = 0; dz <= 33; dz += 1) {
+  // Sloped deep-violet & parchment striped awning roof over front market porch
+  for (let dz = 0; dz <= 42; dz += 1) {
     const z = D_WALL + dz;
-    const py = 46 - Math.floor((dz / 33) * 9);
-    for (let x = A - 4; x <= B + 4; x += 1) {
-      const stripe = Math.floor((x - (A - 4)) / 6) % 2 === 0 ? P.violetRoof : P.parchment;
-      g.box(x, py, z, x, py + 1, z, stripe);
+    const py = 59 - Math.floor((dz / 42) * 12);
+    for (let x = A - 5; x <= B + 5; x += 1) {
+      const stripe = Math.floor((x - (A - 5)) / 8) % 2 === 0 ? P.violetRoof : P.parchmentPaint;
+      g.box(x, py, z, x, py + 2, z, stripe);
     }
   }
-  // Front eave timber fascia & swinging sign iron bracket at x = 78..82
-  g.box(A - 4, 36, PORCH_Z1 + 3, B + 4, 37, PORCH_Z1 + 4, P.woodDarkFlat);
-  clampBox(g, 79, 34, PORCH_Z1, 81, 35, PORCH_Z1 + 4, P.ironDark, 'metal');
+  g.box(A - 5, 46, PORCH_Z1 + 3, B + 5, 48, PORCH_Z1 + 5, P.woodDark);
+  clampBox(g, 101, 44, PORCH_Z1, 104, 45, PORCH_Z1 + 5, P.ironPaint, 'metal');
 
-  // West L-shaped crystal-dust sundry counter (x = 20..42, z = 68..80)
-  g.box(20, GRADE + 1, 70, 42, GRADE + 10, 79, P.woodWarm);
-  g.box(19, GRADE + 11, 69, 43, GRADE + 12, 80, P.slateTrim);
-  // Crystal powder mortar bowls & glowing cyan/gold/amethyst vials on west counter
-  clampBox(g, 23, GRADE + 13, 72, 26, GRADE + 15, 75, P.cyanDust);
-  clampBox(g, 29, GRADE + 13, 72, 32, GRADE + 15, 75, P.goldDust);
-  clampBox(g, 35, GRADE + 13, 72, 38, GRADE + 15, 75, P.amethystDeep);
+  // West L-shaped crystal-dust sundry counter
+  g.box(26, GRADE + 1, 90, 54, GRADE + 13, 101, P.woodWarm);
+  g.box(24, GRADE + 14, 88, 55, GRADE + 15, 102, P.slateTrimPaint);
+  clampBox(g, 29, GRADE + 16, 92, 33, GRADE + 19, 96, P.cyanDust);
+  clampBox(g, 37, GRADE + 16, 92, 41, GRADE + 19, 96, P.goldDust);
+  clampBox(g, 45, GRADE + 16, 92, 49, GRADE + 19, 96, P.amethystDeep);
   // Pickled valley mushroom barrels beside west counter
-  clampBox(g, 20, GRADE + 1, 61, 26, GRADE + 9, 67, P.woodDark);
-  clampBox(g, 20, GRADE + 5, 61, 26, GRADE + 5, 67, P.ironDark, 'metal');
+  clampBox(g, 26, GRADE + 1, 78, 33, GRADE + 12, 86, P.woodDark);
+  clampBox(g, 26, GRADE + 6, 78, 33, GRADE + 7, 86, P.ironPaint, 'metal');
 
-  // East L-shaped apothecary & price-slate counter (x = 74..86, z = 68..80)
-  g.box(74, GRADE + 1, 70, 86, GRADE + 10, 79, P.woodWarm);
-  g.box(73, GRADE + 11, 69, 87, GRADE + 12, 80, P.slateTrim);
-  clampBox(g, 76, GRADE + 13, 73, 79, GRADE + 16, 76, P.goldDust);
-  clampBox(g, 81, GRADE + 13, 73, 84, GRADE + 15, 76, P.cyanDust);
-  // Standing market price slate board on east porch post (x = 76)
-  clampBox(g, 78, GRADE + 12, 80, 86, GRADE + 21, 81, P.slateDeep);
-  clampBox(g, 79, GRADE + 18, 81, 85, GRADE + 18, 81, P.parchment);
-  clampBox(g, 79, GRADE + 15, 81, 84, GRADE + 15, 81, P.parchment);
+  // East L-shaped apothecary & price-slate counter
+  g.box(95, GRADE + 1, 90, 110, GRADE + 13, 101, P.woodWarm);
+  g.box(93, GRADE + 14, 88, 111, GRADE + 15, 102, P.slateTrimPaint);
+  clampBox(g, 97, GRADE + 16, 93, 101, GRADE + 20, 97, P.goldDust);
+  clampBox(g, 104, GRADE + 16, 93, 108, GRADE + 19, 97, P.cyanDust);
+  // Standing market price slate board on east porch post
+  clampBox(g, 100, GRADE + 15, 102, 110, GRADE + 27, 104, P.slateDeep);
+  clampBox(g, 101, GRADE + 23, 104, 109, GRADE + 24, 104, P.parchment);
+  clampBox(g, 101, GRADE + 19, 104, 108, GRADE + 20, 104, P.parchment);
 
-  // Twin Faceted Amethyst Crystal Display Clusters flanking the entrance (`emissive_rune` >= 3x4x3)
-  addCrystalCluster(g, 38, GRADE + 1, 83, P);
-  addCrystalCluster(g, 82, GRADE + 1, 83, P);
+  // Twin Faceted Amethyst Crystal Display Clusters flanking the entrance
+  addCrystalCluster(g, 49, GRADE + 1, 106, P);
+  addCrystalCluster(g, 105, GRADE + 1, 106, P);
 
   // 6. East Dry-Carved Slate Mineral-Rinsing Trough (strict v2 waterLayout, ZERO static water voxels!)
-  g.box(POOL_X0 - 2, 2, POOL_Z0 - 2, POOL_X1 + 2, POOL_RIM_Y, POOL_Z1 + 2, P.slateDeep);
-  g.box(POOL_X0 - 2, POOL_RIM_Y, POOL_Z0 - 2, POOL_X1 + 2, POOL_RIM_Y, POOL_Z1 + 2, P.slateTrim);
-  // Dry-carve basin cavity down to POOL_FLOOR_Y
-  g.clearBox(POOL_X0, POOL_FLOOR_Y + 1, POOL_Z0, POOL_X1, POOL_RIM_Y + 4, POOL_Z1);
+  g.box(POOL_X0 - 3, 2, POOL_Z0 - 3, POOL_X1 + 3, POOL_RIM_Y, POOL_Z1 + 3, P.slateDeep);
+  g.box(POOL_X0 - 3, POOL_RIM_Y, POOL_Z0 - 3, POOL_X1 + 3, POOL_RIM_Y, POOL_Z1 + 3, P.slateTrimPaint);
+  g.clearBox(POOL_X0, POOL_FLOOR_Y + 1, POOL_Z0, POOL_X1, POOL_RIM_Y + 5, POOL_Z1);
   // Silver-iron eaves spout channeling rainwater into the mineral-rinsing trough
-  clampBox(g, POOL_X1 + 1, 16, 67, POOL_X1 + 2, 36, 69, P.silverTrim, 'metal');
-  clampBox(g, POOL_X1 - 2, 15, 67, POOL_X1 + 1, 16, 69, P.silverTrim, 'metal');
+  clampBox(g, POOL_X1 + 1, 20, 86, POOL_X1 + 3, 46, 88, P.silverPaint, 'metal');
+  clampBox(g, POOL_X1 - 3, 19, 86, POOL_X1 + 1, 20, 88, P.silverPaint, 'metal');
 
-  // 7. Four Silver-Caged Rune-Lanterns (all flush-attached 3x3x3 `emissive_glow` cores!)
-  // Front twin porch lanterns
-  clampBox(g, 43, 34, PORCH_Z1, 45, 35, PORCH_Z1 + 3, P.ironDark, 'metal');
-  addRuneLantern(g, 44, 34, PORCH_Z1 + 3, P);
-  clampBox(g, 75, 34, PORCH_Z1, 77, 35, PORCH_Z1 + 3, P.ironDark, 'metal');
-  addRuneLantern(g, 76, 34, PORCH_Z1 + 3, P);
-  // West wall bracket lantern
-  clampBox(g, A - 5, 36, 22, A - 1, 37, 23, P.ironDark, 'metal');
-  addRuneLantern(g, A - 5, 36, 22, P);
-  // Rear north eaves rune-lantern
-  clampBox(g, MID_X - 1, 38, C - 5, MID_X + 1, 39, C - 1, P.ironDark, 'metal');
-  addRuneLantern(g, MID_X, 38, C - 5, P);
+  // 7. Four Silver-Caged Rune-Lanterns
+  clampBox(g, 55, 44, PORCH_Z1, 58, 45, PORCH_Z1 + 4, P.ironPaint, 'metal');
+  addRuneLantern(g, 56, 44, PORCH_Z1 + 4, P);
+  clampBox(g, 96, 44, PORCH_Z1, 99, 45, PORCH_Z1 + 4, P.ironPaint, 'metal');
+  addRuneLantern(g, 97, 44, PORCH_Z1 + 4, P);
+  clampBox(g, A - 6, 46, 28, A - 1, 47, 29, P.ironPaint, 'metal');
+  addRuneLantern(g, A - 6, 46, 28, P);
+  clampBox(g, MID_X - 1, 49, C - 6, MID_X + 1, 50, C - 1, P.ironPaint, 'metal');
+  addRuneLantern(g, MID_X, 49, C - 6, P);
 
   // 8. Walkable Furnished Rear Stockroom Interior
-  // Rear wall apothecary cubby-hole shelving (x = 22..98, z = 18..23, y = GRADE+1..32)
-  g.box(22, GRADE + 1, 18, 98, 32, 22, P.woodDark);
-  for (let sy = GRADE + 6; sy <= 28; sy += 7) {
-    g.clearBox(24, sy - 4, 20, 96, sy - 1, 23);
-    g.box(23, sy, 19, 97, sy, 23, P.woodWarm);
-    // Colored mineral-dust & potion jars on each shelf
-    for (let sx = 26; sx <= 92; sx += 8) {
-      const jarColor = (sx / 8) % 3 === 0 ? P.cyanDust : (sx / 8) % 3 === 1 ? P.goldDust : P.amethystBright;
-      clampBox(g, sx, sy - 4, 20, sx + 2, sy - 2, 22, jarColor);
+  g.box(28, GRADE + 1, 23, 125, 41, 28, P.woodDark);
+  for (let sy = GRADE + 8; sy <= 36; sy += 9) {
+    g.clearBox(31, sy - 5, 26, 123, sy - 1, 29);
+    g.box(29, sy, 24, 124, sy, 29, P.woodWarm);
+    for (let sx = 33; sx <= 118; sx += 10) {
+      const jarColor = (Math.floor(sx / 10)) % 3 === 0 ? P.cyanDust : (Math.floor(sx / 10)) % 3 === 1 ? P.goldDust : P.amethystBright;
+      clampBox(g, sx, sy - 5, 26, sx + 3, sy - 2, 28, jarColor);
     }
   }
 
-  // East interior accounting desk with parchment ledger & 2x2x2 crystal lamp (x = 72..94, z = 34..44)
-  clampBox(g, 72, GRADE + 1, 34, 74, GRADE + 10, 44, P.woodDarkFlat);
-  clampBox(g, 92, GRADE + 1, 34, 94, GRADE + 10, 44, P.woodDarkFlat);
-  clampBox(g, 71, GRADE + 11, 33, 95, GRADE + 12, 45, P.woodPlank);
-  clampBox(g, 78, GRADE + 13, 37, 85, GRADE + 13, 41, P.parchment);
-  clampBox(g, 89, GRADE + 13, 37, 90, GRADE + 14, 38, P.lampGlow, 'emissive_glow');
+  // East interior accounting desk with parchment ledger & crystal lamp
+  clampBox(g, 92, GRADE + 1, 44, 95, GRADE + 13, 56, P.woodDark);
+  clampBox(g, 118, GRADE + 1, 44, 120, GRADE + 13, 56, P.woodDark);
+  clampBox(g, 91, GRADE + 14, 42, 122, GRADE + 15, 58, P.woodPlank);
+  clampBox(g, 100, GRADE + 16, 47, 109, GRADE + 16, 52, P.parchment);
+  clampBox(g, 114, GRADE + 16, 47, 116, GRADE + 18, 49, P.lampGlow, 'emissive_glow');
 
-  // West interior heavy iron-banded crystal-dust supply chest (x = 22..34, z = 36..48)
-  clampBox(g, 22, GRADE + 1, 36, 34, GRADE + 9, 48, P.woodWarm);
-  clampBox(g, 22, GRADE + 9, 36, 34, GRADE + 10, 48, P.woodDarkFlat);
-  clampBox(g, 22, GRADE + 5, 36, 34, GRADE + 5, 48, P.ironDark, 'metal');
-  clampBox(g, 34, GRADE + 5, 41, 34, GRADE + 7, 43, P.silverTrim, 'metal');
+  // West interior heavy iron-banded crystal-dust supply chest
+  clampBox(g, 28, GRADE + 1, 46, 44, GRADE + 12, 61, P.woodWarm);
+  clampBox(g, 28, GRADE + 12, 46, 44, GRADE + 13, 61, P.woodDark);
+  clampBox(g, 28, GRADE + 6, 46, 44, GRADE + 7, 61, P.ironPaint, 'metal');
+  clampBox(g, 44, GRADE + 6, 52, 44, GRADE + 9, 55, P.silverPaint, 'metal');
 
-  // Interior exposed plum-timber ceiling joists at y = PLATE - 2
-  for (let x = A + 10; x <= B - 10; x += 14) {
-    clampBox(g, x, PLATE - 2, C + 4, x + 1, PLATE - 1, D_WALL - 4, P.woodDarkFlat);
+  // Interior exposed plum-timber ceiling joists at y = PLATE - 3
+  for (let x = A + 13; x <= B - 13; x += 18) {
+    clampBox(g, x, PLATE - 3, C + 5, x + 2, PLATE - 1, D_WALL - 5, P.woodDark);
   }
+
+  // Re-assert clear stockroom portal & empty mineral rinse trough
+  g.clearBox(DOOR_X0, GRADE + 1, D_WALL - 6, DOOR_X1, 48, D_WALL + 3);
+  g.clearBox(POOL_X0, POOL_FLOOR_Y + 1, POOL_Z0, POOL_X1, POOL_RIM_Y + 5, POOL_Z1);
 
   // 9. Compute exact occupied voxel bounds for centered multi-channel alignment
   const bounds = computeOccupiedBounds(g);
   const centerX = (bounds.minX + bounds.maxX + 1) * 0.5 * VS;
   const centerZ = (bounds.minZ + bounds.maxZ + 1) * 0.5 * VS;
-  const baseY = bounds.minY * VS; // 0
+  const baseY = bounds.minY * VS;
   const toX = (vx) => Number(((vx + 0.5) * VS - centerX).toFixed(3));
   const toY = (vy) => Number((vy * VS - baseY).toFixed(3));
   const toZ = (vz) => Number(((vz + 0.5) * VS - centerZ).toFixed(3));
@@ -681,12 +721,11 @@ export function build(id = entryId, ctx = {}) {
     )
   );
 
-  // 4 Plum-and-Parchment Awning Valances & Apothecary Coven Banners (`clothParts`, strict `pin: 'top'`)
   const clothSpecs = [
-    { id: 'front_porch_valance_w', x: 31, y: 36, z: PORCH_Z1 + 4, w: 1.5, h: 0.5, rotY: 0, tint: P.plumAwning, phase: 0.0 },
-    { id: 'front_porch_valance_e', x: 89, y: 36, z: PORCH_Z1 + 4, w: 1.5, h: 0.5, rotY: 0, tint: P.deepPlumCloth, phase: 0.8 },
-    { id: 'west_coven_banner', x: A - 2, y: 42, z: 48, w: 0.65, h: 1.65, rotY: Math.PI * 0.5, tint: P.plumAwning, phase: 1.6 },
-    { id: 'east_coven_banner', x: B + 2, y: 42, z: 48, w: 0.65, h: 1.65, rotY: Math.PI * 0.5, tint: P.deepPlumCloth, phase: 2.4 },
+    { id: 'front_porch_valance_w', x: 40, y: 46, z: PORCH_Z1 + 5, w: 1.5, h: 0.5, rotY: 0, tint: P.plumAwning, phase: 0.0 },
+    { id: 'front_porch_valance_e', x: 114, y: 46, z: PORCH_Z1 + 5, w: 1.5, h: 0.5, rotY: 0, tint: P.deepPlumCloth, phase: 0.8 },
+    { id: 'west_coven_banner', x: A - 3, y: 54, z: 61, w: 0.65, h: 1.65, rotY: Math.PI * 0.5, tint: P.plumAwning, phase: 1.6 },
+    { id: 'east_coven_banner', x: B + 3, y: 54, z: 61, w: 0.65, h: 1.65, rotY: Math.PI * 0.5, tint: P.deepPlumCloth, phase: 2.4 },
   ];
   const clothParts = Object.freeze(
     clothSpecs.map((b) =>
@@ -725,42 +764,39 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'silver_eaves_rinse_spout',
         kind: 'pour',
-        source: Object.freeze([toX(POOL_X1 - 2), toY(15.5), toZ(68)]),
+        source: Object.freeze([toX(POOL_X1 - 3), toY(19.5), toZ(87)]),
         receiver: 'crystal_mineral_rinse_trough',
-        landingXZ: Object.freeze([toX(POOL_X1 - 4), toZ(68)]),
+        landingXZ: Object.freeze([toX(POOL_X1 - 5), toZ(87)]),
         widthM: 0.1,
       }),
     ]),
   });
 
   // 10. Build 3 Real Separable Kinetic Sub-Meshes (local coords relative to pivot, localMinY === 0)
-  // (a) Operable iron-strapped plum-wood stockroom door (`actuator` + `travel: 'rotate'`)
-  const doorGrid = new VoxelCraftGrid(22, 32, 2, { voxelSizeMeters: VS });
-  doorGrid.box(0, 0, 0, 21, 31, 1, P.woodDarkFlat);
-  doorGrid.box(2, 2, 0, 19, 29, 1, evalColor('timber', 0x6f4f5a));
-  doorGrid.box(0, 0, 0, 21, 2, 1, P.ironDark);
-  doorGrid.box(0, 14, 0, 21, 16, 1, P.ironDark);
-  doorGrid.box(0, 29, 0, 21, 31, 1, P.ironDark);
-  doorGrid.box(17, 13, 1, 19, 15, 1, P.silverTrim);
+  const doorGrid = new VoxelCraftGrid(28, 41, 3, { voxelSizeMeters: VS });
+  doorGrid.box(0, 0, 0, 27, 40, 2, P.woodDark);
+  doorGrid.box(3, 3, 0, 24, 37, 2, P.woodWarm);
+  doorGrid.box(0, 0, 0, 27, 3, 2, P.ironPaint);
+  doorGrid.box(0, 18, 0, 27, 21, 2, P.ironPaint);
+  doorGrid.box(0, 37, 0, 27, 40, 2, P.ironPaint);
+  doorGrid.box(22, 17, 2, 24, 20, 2, P.silverPaint);
   const doorPivot = Object.freeze([toX(DOOR_X0), toY(GRADE + 1), toZ(D_WALL - 1)]);
 
-  // (b) Swinging carved crystal-star shop sign suspended from front porch bracket (`oscillate`)
-  const signGrid = new VoxelCraftGrid(12, 10, 2, { voxelSizeMeters: VS });
-  signGrid.box(2, 8, 0, 2, 9, 1, P.ironDark);
-  signGrid.box(9, 8, 0, 9, 9, 1, P.ironDark);
-  signGrid.box(0, 0, 0, 11, 7, 1, P.woodDarkFlat);
-  signGrid.box(1, 1, 0, 10, 6, 1, P.plumAwning);
-  signGrid.box(4, 2, 0, 7, 5, 1, P.amethystBright);
-  signGrid.box(5, 3, 0, 6, 4, 1, P.silverTrim);
-  const signPivot = Object.freeze([toX(80), toY(24), toZ(PORCH_Z1 + 3)]);
+  const signGrid = new VoxelCraftGrid(15, 13, 3, { voxelSizeMeters: VS });
+  signGrid.box(3, 10, 0, 3, 12, 2, P.ironPaint);
+  signGrid.box(11, 10, 0, 11, 12, 2, P.ironPaint);
+  signGrid.box(0, 0, 0, 14, 9, 2, P.woodDark);
+  signGrid.box(2, 2, 0, 12, 7, 2, P.plumAwning);
+  signGrid.box(5, 3, 0, 9, 6, 2, P.amethystBright);
+  signGrid.box(6, 4, 0, 8, 5, 2, P.silverPaint);
+  const signPivot = Object.freeze([toX(102), toY(31), toZ(PORCH_Z1 + 4)]);
 
-  // (c) Twin-horned silver-iron roof ridge wind spinner (`wind`)
-  const spinnerGrid = new VoxelCraftGrid(12, 10, 4, { voxelSizeMeters: VS });
-  spinnerGrid.box(5, 0, 1, 6, 9, 2, P.ironDark);
-  spinnerGrid.box(0, 5, 1, 11, 6, 2, P.silverTrim);
-  spinnerGrid.box(0, 4, 1, 2, 8, 2, P.amethystBright);
-  spinnerGrid.box(9, 4, 1, 11, 8, 2, P.amethystBright);
-  const spinnerPivot = Object.freeze([toX(MID_X), toY(RIDGE_Y + 4), toZ(midRoofZ)]);
+  const spinnerGrid = new VoxelCraftGrid(15, 13, 5, { voxelSizeMeters: VS });
+  spinnerGrid.box(6, 0, 1, 8, 12, 3, P.ironPaint);
+  spinnerGrid.box(0, 6, 1, 14, 8, 3, P.silverPaint);
+  spinnerGrid.box(0, 5, 1, 3, 10, 3, P.amethystBright);
+  spinnerGrid.box(11, 5, 1, 14, 10, 3, P.amethystBright);
+  const spinnerPivot = Object.freeze([toX(MID_X), toY(RIDGE_Y + 5), toZ(midRoofZ)]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: doorPivot }),

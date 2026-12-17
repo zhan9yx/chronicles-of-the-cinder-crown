@@ -1,0 +1,179 @@
+{
+  "wave": "U1F12",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalModified": [],
+  "illegalUntracked": [],
+  "results": [
+    {
+      "id": "c7_homeb_drow_fungal_stonehouse",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_drow_fungal_stonehouse.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 132320,
+      "newVerts": 248472,
+      "lod1Verts": 73500,
+      "minVerts": 185248,
+      "maxVerts": 335000,
+      "oldColors": 4268,
+      "newColors": 5716,
+      "minColors": 5122,
+      "oldSizeM": [
+        9.5,
+        10,
+        8.5
+      ],
+      "newSizeM": [
+        9.4376,
+        10,
+        8.5
+      ],
+      "driftPct": [
+        0.66,
+        0,
+        0
+      ],
+      "minY": 0,
+      "drawCalls": 2,
+      "errors": []
+    },
+    {
+      "id": "c7_homeb_drow_glowcap_waypavilion",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_drow_glowcap_waypavilion.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 132384,
+      "newVerts": 210064,
+      "lod1Verts": 73600,
+      "minVerts": 185338,
+      "maxVerts": 335000,
+      "oldColors": 2616,
+      "newColors": 4577,
+      "minColors": 3139,
+      "oldSizeM": [
+        7.44,
+        7.92,
+        7.44
+      ],
+      "newSizeM": [
+        7.5626,
+        7.9375,
+        7.5626
+      ],
+      "driftPct": [
+        1.65,
+        0.22,
+        1.65
+      ],
+      "minY": 0,
+      "drawCalls": 4,
+      "errors": []
+    },
+    {
+      "id": "c7_homeb_duergar_rail_ore_depot",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_duergar_rail_ore_depot.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 76032,
+      "newVerts": 249256,
+      "lod1Verts": 102832,
+      "minVerts": 106445,
+      "maxVerts": 335000,
+      "oldColors": 1334,
+      "newColors": 3772,
+      "minColors": 2000,
+      "oldSizeM": [
+        11.52,
+        9.84,
+        8.08
+      ],
+      "newSizeM": [
+        11.5,
+        9.8125,
+        8
+      ],
+      "driftPct": [
+        0.17,
+        0.28,
+        0.99
+      ],
+      "minY": 0,
+      "drawCalls": 4,
+      "errors": []
+    },
+    {
+      "id": "c7_homeb_giantkin_mossstone_sheepfold",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_giantkin_mossstone_sheepfold.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 66472,
+      "newVerts": 126908,
+      "lod1Verts": 49432,
+      "minVerts": 95000,
+      "maxVerts": 335000,
+      "oldColors": 3659,
+      "newColors": 4541,
+      "minColors": 4391,
+      "oldSizeM": [
+        10.24,
+        8.16,
+        8.32
+      ],
+      "newSizeM": [
+        10.25,
+        8.1875,
+        8.3126
+      ],
+      "driftPct": [
+        0.1,
+        0.34,
+        0.09
+      ],
+      "minY": 0,
+      "drawCalls": 7,
+      "errors": []
+    },
+    {
+      "id": "c7_homeb_halfling_creek_grist_cot",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_halfling_creek_grist_cot.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 85512,
+      "newVerts": 181904,
+      "lod1Verts": 73532,
+      "minVerts": 119717,
+      "maxVerts": 335000,
+      "oldColors": 4661,
+      "newColors": 7300,
+      "minColors": 5593,
+      "oldSizeM": [
+        11,
+        10.2,
+        8.4
+      ],
+      "newSizeM": [
+        10.9376,
+        10.1875,
+        8.375
+      ],
+      "driftPct": [
+        0.57,
+        0.12,
+        0.3
+      ],
+      "minY": 0,
+      "drawCalls": 2,
+      "errors": []
+    }
+  ]
+}

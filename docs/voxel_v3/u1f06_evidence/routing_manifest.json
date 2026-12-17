@@ -1,0 +1,51 @@
+{
+  "wave": "U1F06",
+  "standard": "unified_variant_b_0.0625m",
+  "assignedIds": [
+    "c1_settle_landmark_stepped_plaza_fountain_obelisk",
+    "c1_settle_planner_coastal_harbor_port",
+    "c1_settle_planner_mountain_bastion_citadel",
+    "c3_as_bld_starfall_vellum_cloister_library",
+    "c3_ca_bld_geothermal_malt_brewhouse"
+  ],
+  "manifestIds": [
+    "c1_settle_landmark_stepped_plaza_fountain_obelisk",
+    "c1_settle_planner_coastal_harbor_port",
+    "c1_settle_planner_mountain_bastion_citadel",
+    "c3_as_bld_starfall_vellum_cloister_library",
+    "c3_ca_bld_geothermal_malt_brewhouse"
+  ],
+  "idSetParity": true,
+  "routes": [
+    {
+      "id": "c1_settle_landmark_stepped_plaza_fountain_obelisk",
+      "file": "src/content/packs/settlement_layouts/p4s2_stepped_plaza_fountain_obelisk.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c1_settle_planner_coastal_harbor_port",
+      "file": "src/content/packs/settlement_layouts/p4s2_coastal_harbor_port.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c1_settle_planner_mountain_bastion_citadel",
+      "file": "src/content/packs/settlement_layouts/p4s2_mountain_bastion_citadel.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c3_as_bld_starfall_vellum_cloister_library",
+      "file": "src/content/packs/cultures/neutral_astral_monastic_order/p3b_c3_as_bld_starfall_vellum_cloister_library.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c3_ca_bld_geothermal_malt_brewhouse",
+      "file": "src/content/packs/cultures/commonwealth_copperanvil/p3b_c3_ca_bld_geothermal_malt_brewhouse.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    }
+  ]
+}

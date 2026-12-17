@@ -1,0 +1,179 @@
+{
+  "wave": "U1F08",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalModified": [],
+  "illegalUntracked": [],
+  "results": [
+    {
+      "id": "c4_as_lab_starfall_resonator_vault",
+      "relPath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p3b_c4_as_lab_starfall_resonator_vault.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 76224,
+      "newVerts": 250192,
+      "lod1Verts": 109296,
+      "minVerts": 106714,
+      "maxVerts": 335000,
+      "oldColors": 1609,
+      "newColors": 8184,
+      "minColors": 2000,
+      "oldSizeM": [
+        11.28,
+        12.88,
+        10.64
+      ],
+      "newSizeM": [
+        11.3126,
+        12.875,
+        10.6876
+      ],
+      "driftPct": [
+        0.29,
+        0.04,
+        0.45
+      ],
+      "minY": 0,
+      "drawCalls": 5,
+      "errors": []
+    },
+    {
+      "id": "c4_gh_bld_maritime_prize_auction_rotunda",
+      "relPath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p3b_c4_gh_bld_maritime_prize_auction_rotunda.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 117288,
+      "newVerts": 316020,
+      "lod1Verts": 127084,
+      "minVerts": 164203,
+      "maxVerts": 335000,
+      "oldColors": 1248,
+      "newColors": 6472,
+      "minColors": 2000,
+      "oldSizeM": [
+        10,
+        10.88,
+        10.48
+      ],
+      "newSizeM": [
+        10.0626,
+        10.875,
+        10.5
+      ],
+      "driftPct": [
+        0.63,
+        0.05,
+        0.19
+      ],
+      "minY": 0,
+      "drawCalls": 6,
+      "errors": []
+    },
+    {
+      "id": "c4_ms_bld_royal_jousting_grandstand_pavilion",
+      "relPath": "src/content/packs/cultures/morningstar_harvest_tourney/p3b_c4_ms_bld_royal_jousting_grandstand_pavilion.js",
+      "ok": true,
+      "compactStructure": true,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 18016,
+      "newVerts": 187368,
+      "lod1Verts": 92092,
+      "minVerts": 35000,
+      "maxVerts": 335000,
+      "oldColors": 971,
+      "newColors": 6372,
+      "minColors": 2000,
+      "oldSizeM": [
+        12.5,
+        11.5,
+        8.9
+      ],
+      "newSizeM": [
+        12.5626,
+        11.5,
+        8.8126
+      ],
+      "driftPct": [
+        0.5,
+        0,
+        0.98
+      ],
+      "minY": 0,
+      "drawCalls": 8,
+      "errors": []
+    },
+    {
+      "id": "c6_guild_adventurer_mess_hall",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_adventurer_mess_hall.js",
+      "ok": true,
+      "compactStructure": true,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 23696,
+      "newVerts": 132780,
+      "lod1Verts": 78060,
+      "minVerts": 35000,
+      "maxVerts": 335000,
+      "oldColors": 834,
+      "newColors": 3655,
+      "minColors": 2000,
+      "oldSizeM": [
+        12.5,
+        10.8,
+        9.3
+      ],
+      "newSizeM": [
+        12.5,
+        10.8125,
+        9.25
+      ],
+      "driftPct": [
+        0,
+        0.12,
+        0.54
+      ],
+      "minY": 0,
+      "drawCalls": 8,
+      "errors": []
+    },
+    {
+      "id": "c6_guild_beast_tamer_paddock",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_beast_tamer_paddock.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 106004,
+      "newVerts": 173268,
+      "lod1Verts": 93880,
+      "minVerts": 148406,
+      "maxVerts": 335000,
+      "oldColors": 3801,
+      "newColors": 4760,
+      "minColors": 4561,
+      "oldSizeM": [
+        13.3,
+        9.4,
+        11.9
+      ],
+      "newSizeM": [
+        13.3126,
+        9.375,
+        11.6876
+      ],
+      "driftPct": [
+        0.09,
+        0.27,
+        1.78
+      ],
+      "minY": 0,
+      "drawCalls": 2,
+      "errors": []
+    }
+  ]
+}

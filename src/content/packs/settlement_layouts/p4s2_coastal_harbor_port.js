@@ -1,25 +1,26 @@
 /**
  * @file src/content/packs/settlement_layouts/p4s2_coastal_harbor_port.js
- * Phase 4 (Wave P4B01 Seat neon04) Complex Precinct Upgrade Module:
+ * Phase 4 (Wave P4B01 Seat neon04) -> U1F06 Variant B In-Place 0.0625m Precision Upgrade:
  * `c1_settle_planner_coastal_harbor_port` (Crescent Bay Deepwater Harbor Port Complex / 新月海湾深水商港建筑群)
  *
- * Complex Precinct Architecture & Craft Systems:
- *  1. Deepwater Harbor Basin & Stone Quay Esplanade (y = 0..6, flush grounded at bufMinY === 0):
+ * Complex Precinct Architecture & Craft Systems (6.25cm micro-voxel grade):
+ *  1. Deepwater Harbor Basin & Stone Quay Esplanade (y = 0..10, flush grounded at bufMinY === 0):
  *     Coral-limestone seawall with bluestone coping, carved deepwater harbor basin (WaterLayout v2
  *     with tidal sluice spillway cascade), West timber cargo pier, iron mooring bollards, timber
  *     capstan, and swiveling harbor cargo crane (`harbor_cargo_crane_boom`).
- *  2. Ground-Floor Admiralty Customs House & Vaulted Port Arch (1F y = 6..44):
+ *  2. Ground-Floor Admiralty Customs House & Vaulted Port Arch (1F y = 10..70):
  *     Unobstructed central vaulted customs thoroughfare (2.80m wide x 3.00m clear) facing +Z quay
- *     and -Z town road, flanked by hollow walkable West Tariff Office and East Bonded Warehouse
- *     with interior arch doorways, recessed mullion windows (`glassPanes`), and swinging customs
- *     gate leaf (`harbor_customs_gate_leaf`).
- *  3. Continuous Even-Step Stone Quay Staircase & 2F Admiralty Chart Terrace (2F y = 44..82):
- *     19 solid-riser even steps (0.20m rise x 0.30m tread, 1.60m clear width, open headroom) linking
- *     the 1F quay directly to the 2F panoramic Chart Terrace and hollow walkable Harbor-Master
- *     Navigation Hall crowned by a watertight verdigris-copper hipped pavilion roof.
- *  4. East Octagonal Harbor Beacon Lighthouse & Semaphore Spire (y = 7..144):
+ *     and -Z town road framed by ArchitecturalRelief `archRing` voussoirs and `steppedPier`
+ *     pilasters, flanked by hollow walkable West Tariff Office and East Bonded Warehouse with
+ *     interior arch doorways, recessed mullion windows (`glassPanes`), and swinging customs gate
+ *     leaf (`harbor_customs_gate_leaf`).
+ *  3. Continuous Even-Step Stone Quay Staircase & 2F Admiralty Chart Terrace (2F y = 70..131):
+ *     20 solid-riser even steps (0.1875m rise x 0.3125m tread, 1.625m clear width, open headroom)
+ *     linking the 1F quay directly to the 2F panoramic Chart Terrace and hollow walkable
+ *     Harbor-Master Navigation Hall crowned by a watertight verdigris-copper hipped pavilion roof.
+ *  4. East Octagonal Harbor Beacon Lighthouse & Semaphore Spire (y = 11..230):
  *     Banded coral-limestone and bluestone octagonal tower rising to an open lantern chamber with
- *     a 4x4x4 `emissive_glow` nighttime beacon core, rotating bronze Fresnel lens cage
+ *     a 6x6x8 `emissive_glow` nighttime beacon core, rotating bronze Fresnel lens cage
  *     (`harbor_lighthouse_fresnel`), copper cupola, and wind-driven maritime weathervane
  *     (`harbor_semaphore_vane`).
  *  5. Static Top-Level Contracts:
@@ -30,36 +31,43 @@
 
 import { VoxelCraftGrid, shadeColorHex } from '../../../core/VoxelCraftKernel.js';
 import { finish, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_settle_planner_coastal_harbor_port';
 
-const VS = 0.1; // 0.10m per voxel -> 18.0m x 14.8m x 14.4m complex precinct
-const DIM_X = 180;
-const DIM_Y = 148;
-const DIM_Z = 144;
+const VS = 0.0625; // 0.0625m per voxel (S = 1.6x Y/Z, SX = 255/171 X within 256-voxel grid cap) -> 16.0m x 14.5m x 13.8m
+const S = 1.6;
+const SX = 255 / 171;
+const sc = (v) => Math.round(v * S);
+const scX = (v) => Math.round((v - 4) * SX);
+const scW = (v) => Math.max(1, Math.round(v * SX));
 
-// Exact occupied outer bounds: x = 4..175, y = 0..144, z = 4..141
-const OCC_MIN_X = 4;
-const OCC_MAX_X = 175;
-const OCC_MIN_Z = 4;
-const OCC_MAX_Z = 141;
-const CENTER_X = (OCC_MIN_X + OCC_MAX_X + 1) * 0.5; // 90.0
-const CENTER_Z = (OCC_MIN_Z + OCC_MAX_Z + 1) * 0.5; // 73.0
+const DIM_X = 256;
+const DIM_Y = 238;
+const DIM_Z = 232;
 
-// Key structural elevations (voxels)
-const DECK_Y = 6; // 0.60m quay esplanade & 1F floor surface
-const FLOOR2_Y = 44; // 4.40m 2F Admiralty Chart Terrace & Navigation Hall floor
-const EAVES2_Y = 82; // 8.20m 2F eaves plate
-const ROOF2_PEAK = 108; // 10.80m navigation hall roof ridge
-const LANTERN_Y = 108; // 10.80m beacon lantern sill
-const TOWER_PEAK = 144; // 14.40m weathervane finial tip
+// Exact occupied outer bounds: x = 0..255 (16.0m, 6.98% <= 8% vs 17.2m), y = 0..230, z = 6..226
+const OCC_MIN_X = scX(4); // 0
+const OCC_MAX_X = scX(175); // 255
+const OCC_MIN_Z = sc(4); // 6
+const OCC_MAX_Z = sc(141); // 226
+const CENTER_X = (OCC_MIN_X + OCC_MAX_X + 1) * 0.5; // 128.0
+const CENTER_Z = (OCC_MIN_Z + OCC_MAX_Z + 1) * 0.5; // 116.5
+
+// Key structural elevations (voxels at 0.0625m)
+const DECK_Y = sc(6); // 10 -> 0.625m quay esplanade & 1F floor surface
+const FLOOR2_Y = sc(44); // 70 -> 4.375m 2F Admiralty Chart Terrace & Navigation Hall floor
+const EAVES2_Y = sc(82); // 131 -> 8.1875m 2F eaves plate
+const ROOF2_PEAK = sc(108); // 173 -> 10.8125m navigation hall roof ridge
+const LANTERN_Y = sc(108); // 173 -> 10.8125m beacon lantern sill
+const TOWER_PEAK = sc(144); // 230 -> 14.375m weathervane finial tip
 
 // Main customs house plan bounds (for facadePlan)
-const PLAN_A = 32;
-const PLAN_B = 166;
-const PLAN_C = 12;
-const PLAN_D = 80;
-const MID_X = 90;
+const PLAN_A = scX(32); // 42
+const PLAN_B = scX(166); // 242
+const PLAN_C = sc(12); // 19
+const PLAN_D = sc(80); // 128
+const MID_X = scX(90); // 128
 
 const MAT_STONE = 'stone_masonry';
 const MAT_WOOD = 'timber_oak';
@@ -67,23 +75,37 @@ const MAT_METAL = 'forged_metal';
 const MAT_GLOW = 'emissive_glow';
 const MAT_WATER = 'water_surface';
 
-// Immediate paint() calls with integer hex values (>= 12 distinct colors)
+// Immediate paint() calls with rich coastal stone, weathered timber, copper & maritime accents
 const PAL = Object.freeze({
   coralStone: 0xd8ccb4,
+  coralWarm: 0xcbbba0,
   paleAshlar: 0xe6dcc8,
+  ashlarCream: 0xefe7d6,
   bluestone: 0x5c6976,
+  bluestoneDark: 0x434e59,
   cobbleMid: 0x8a8780,
   cobbleDark: 0x67655f,
+  cobbleWet: 0x505559,
   limePlaster: 0xeee5d3,
+  plasterWarm: 0xe3d6be,
   shipTeak: 0x6b472b,
   teakDark: 0x472d1b,
+  teakLight: 0x865d3b,
   pineCrate: 0xb78852,
+  pineLight: 0xcca06a,
   copperTile: 0x458b7e,
   copperLight: 0x5da899,
+  copperDeep: 0x336d63,
   wroughtIron: 0x383e45,
+  ironDark: 0x262b30,
   bronzeGold: 0xc89a42,
+  bronzeBright: 0xe0b65c,
+  bronzeDark: 0x946e2a,
   deepWater: 0x1d5f78,
+  shallowWater: 0x2c7d96,
+  seaFoam: 0xcbe8ee,
   beaconGlow: 0xffe082,
+  beaconCore: 0xfff4c2,
   lanternWarm: 0xffb84d,
   bannerTeal: 0x1e6b7b,
   bannerSaffron: 0xd99b26,
@@ -91,17 +113,33 @@ const PAL = Object.freeze({
 });
 
 const PAINT_CORAL = paint('ashlar', PAL.coralStone);
+const PAINT_CORAL_WARM = paint('ashlar', PAL.coralWarm);
 const PAINT_ASHLAR = paint('ashlar', PAL.paleAshlar);
+const PAINT_ASHLAR_CREAM = paint('ashlar', PAL.ashlarCream);
 const PAINT_BLUE = paint('ashlar', PAL.bluestone);
+const PAINT_BLUE_DARK = paint('ashlar', PAL.bluestoneDark);
 const PAINT_COBBLE = paint('ashlar', PAL.cobbleMid);
+const PAINT_COBBLE_WET = paint('ashlar', PAL.cobbleWet);
 const PAINT_PLASTER = paint('plaster', PAL.limePlaster);
+const PAINT_PLASTER_WARM = paint('plaster', PAL.plasterWarm);
 const PAINT_TEAK = paint('timber', PAL.shipTeak);
 const PAINT_TEAK_DARK = paint('timber', PAL.teakDark);
+const PAINT_TEAK_LIGHT = paint('timber', PAL.teakLight);
 const PAINT_PINE = paint('timber', PAL.pineCrate);
+const PAINT_PINE_LT = paint('timber', PAL.pineLight);
 const PAINT_COPPER = paint('tile', PAL.copperTile);
 const PAINT_COPPER_LT = paint('tile', PAL.copperLight);
+const PAINT_COPPER_DEEP = paint('tile', PAL.copperDeep);
 const PAINT_IRON = paint('metal', PAL.wroughtIron);
+const PAINT_IRON_DARK = paint('metal', PAL.ironDark);
 const PAINT_BRONZE = paint('metal', PAL.bronzeGold);
+const PAINT_BRONZE_LT = paint('metal', PAL.bronzeBright);
+const PAINT_BRONZE_DK = paint('metal', PAL.bronzeDark);
+const PAINT_WATER_DEEP = paint('glaze', PAL.deepWater);
+const PAINT_WATER_SHALLOW = paint('glaze', PAL.shallowWater);
+const PAINT_WATER_FOAM = paint('glaze', PAL.seaFoam);
+const PAINT_BEACON = paint('glaze', PAL.beaconGlow);
+const PAINT_LANTERN = paint('glaze', PAL.lanternWarm);
 
 function toLX(gx) {
   return +((gx - CENTER_X) * VS).toFixed(4);
@@ -111,6 +149,18 @@ function toLY(gy) {
 }
 function toLZ(gz) {
   return +((gz - CENTER_Z) * VS).toFixed(4);
+}
+
+/**
+ * Helper binding ArchitecturalRelief.wallFrame to a default material key so
+ * `archRing` and `steppedPier` emit cleanly into `MAT_STONE` without adding
+ * extra draw calls.
+ */
+function makeStoneFrame(g, face, plane) {
+  const raw = wallFrame(g, face, plane);
+  return (u0, v0, d0, u1, v1, d1, color, key = MAT_STONE) => {
+    raw(u0, v0, d0, u1, v1, d1, color, key);
+  };
 }
 
 export const facadePlan = Object.freeze({
@@ -138,12 +188,12 @@ export const spec = Object.freeze({
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
-  storyHeightsMeters: Object.freeze([3.8, 3.8]),
+  storyHeightsMeters: Object.freeze([3.75, 3.8125]),
   door: Object.freeze({
     face: 'front',
-    x: toLX(90),
+    x: toLX(scX(90)),
     y: toLY(DECK_Y + 1),
-    z: toLZ(80),
+    z: toLZ(sc(80)),
     widthMeters: 2.8,
     heightMeters: 3.0,
   }),
@@ -153,12 +203,12 @@ export const interiorMeta = Object.freeze({
       name: '一层西翼海政关税房',
       story: 1,
       floorY: toLY(DECK_Y + 1),
-      ceilingY: toLY(FLOOR2_Y - 1),
+      ceilingY: toLY(FLOOR2_Y - 2),
       bounds: Object.freeze({
-        minX: toLX(36),
-        maxX: toLX(72),
-        minZ: toLZ(16),
-        maxZ: toLZ(76),
+        minX: toLX(scX(36)),
+        maxX: toLX(scX(72)),
+        minZ: toLZ(sc(16)),
+        maxZ: toLZ(sc(76)),
       }),
     }),
     Object.freeze({
@@ -166,12 +216,12 @@ export const interiorMeta = Object.freeze({
       name: '一层东翼保税货仓',
       story: 1,
       floorY: toLY(DECK_Y + 1),
-      ceilingY: toLY(FLOOR2_Y - 1),
+      ceilingY: toLY(FLOOR2_Y - 2),
       bounds: Object.freeze({
-        minX: toLX(108),
-        maxX: toLX(144),
-        minZ: toLZ(16),
-        maxZ: toLZ(76),
+        minX: toLX(scX(108)),
+        maxX: toLX(scX(144)),
+        minZ: toLZ(sc(16)),
+        maxZ: toLZ(sc(76)),
       }),
     }),
     Object.freeze({
@@ -179,12 +229,12 @@ export const interiorMeta = Object.freeze({
       name: '二层港务海图导航大厅',
       story: 2,
       floorY: toLY(FLOOR2_Y + 1),
-      ceilingY: toLY(EAVES2_Y - 1),
+      ceilingY: toLY(EAVES2_Y - 2),
       bounds: Object.freeze({
-        minX: toLX(40),
-        maxX: toLX(122),
-        minZ: toLZ(18),
-        maxZ: toLZ(44),
+        minX: toLX(scX(40)),
+        maxX: toLX(scX(122)),
+        minZ: toLZ(sc(18)),
+        maxZ: toLZ(sc(44)),
       }),
     }),
   ]),
@@ -197,10 +247,10 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'harbor_basin',
       outlineXZ: Object.freeze([
-        Object.freeze([toLX(36), toLZ(115)]),
-        Object.freeze([toLX(170), toLZ(115)]),
-        Object.freeze([toLX(170), toLZ(138)]),
-        Object.freeze([toLX(36), toLZ(138)]),
+        Object.freeze([toLX(scX(36)), toLZ(sc(115))]),
+        Object.freeze([toLX(scX(170)), toLZ(sc(115))]),
+        Object.freeze([toLX(scX(170)), toLZ(sc(138))]),
+        Object.freeze([toLX(scX(36)), toLZ(sc(138))]),
       ]),
       bottomY: 0.3,
       levelY: 0.52,
@@ -212,16 +262,16 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'quay_sluice_spillway',
       kind: 'cascade',
-      source: Object.freeze([toLX(35), 0.95, toLZ(126)]),
+      source: Object.freeze([toLX(scX(35)), 0.95, toLZ(sc(126))]),
       receiver: 'harbor_basin',
-      landingXZ: Object.freeze([toLX(44), toLZ(126)]),
+      landingXZ: Object.freeze([toLX(scX(44)), toLZ(sc(126))]),
       widthM: 0.8,
       spanXZ: Object.freeze([0, 1]),
     }),
   ]),
 });
 
-// Static top-level kineticParts (4 named movable submeshes, strict schema)
+// Static top-level kineticParts (4 named movable submeshes, strict schema preserved)
 export const kineticParts = Object.freeze([
   Object.freeze({
     id: 'harbor_cargo_crane_boom',
@@ -229,8 +279,8 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLX(24), toLY(DECK_Y + 26), toLZ(122)]),
-    position: Object.freeze([toLX(24), toLY(DECK_Y + 26), toLZ(122)]),
+    pivot: Object.freeze([toLX(scX(24)), toLY(DECK_Y + sc(26)), toLZ(sc(122))]),
+    position: Object.freeze([toLX(scX(24)), toLY(DECK_Y + sc(26)), toLZ(sc(122))]),
     rangeRad: 1.15,
     speed: 0.65,
   }),
@@ -240,8 +290,8 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLX(76), toLY(DECK_Y + 1), toLZ(78)]),
-    position: Object.freeze([toLX(76), toLY(DECK_Y + 1), toLZ(78)]),
+    pivot: Object.freeze([toLX(scX(76)), toLY(DECK_Y + 1), toLZ(sc(78))]),
+    position: Object.freeze([toLX(scX(76)), toLY(DECK_Y + 1), toLZ(sc(78))]),
     rangeRad: 1.35,
     speed: 0.9,
   }),
@@ -250,8 +300,8 @@ export const kineticParts = Object.freeze([
     node: 'harbor_lighthouse_fresnel',
     mode: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLX(149), toLY(LANTERN_Y + 10), toLZ(31)]),
-    position: Object.freeze([toLX(149), toLY(LANTERN_Y + 10), toLZ(31)]),
+    pivot: Object.freeze([toLX(scX(149)), toLY(LANTERN_Y + sc(10)), toLZ(sc(31))]),
+    position: Object.freeze([toLX(scX(149)), toLY(LANTERN_Y + sc(10)), toLZ(sc(31))]),
     speed: 0.55,
   }),
   Object.freeze({
@@ -259,8 +309,8 @@ export const kineticParts = Object.freeze([
     node: 'harbor_semaphore_vane',
     mode: 'wind',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLX(149), toLY(TOWER_PEAK - 2), toLZ(31)]),
-    position: Object.freeze([toLX(149), toLY(TOWER_PEAK - 2), toLZ(31)]),
+    pivot: Object.freeze([toLX(scX(149)), toLY(TOWER_PEAK - sc(2)), toLZ(sc(31))]),
+    position: Object.freeze([toLX(scX(149)), toLY(TOWER_PEAK - sc(2)), toLZ(sc(31))]),
     speed: 0.8,
   }),
 ]);
@@ -281,41 +331,41 @@ export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
     makeSocket(
       'sock_customs_gate',
-      toLX(90), toLY(DECK_Y + 1), toLZ(86),
-      toLX(84), toLY(DECK_Y + 1), toLZ(79),
-      toLX(90), toLY(DECK_Y + 1), toLZ(88),
+      toLX(scX(90)), toLY(DECK_Y + 1), toLZ(sc(86)),
+      toLX(scX(84)), toLY(DECK_Y + 1), toLZ(sc(79)),
+      toLX(scX(90)), toLY(DECK_Y + 1), toLZ(sc(88)),
       'harbor_customs_gate_leaf',
     ),
     makeSocket(
       'sock_tariff_counter',
-      toLX(54), toLY(DECK_Y + 1), toLZ(52),
-      toLX(54), toLY(DECK_Y + 1), toLZ(44),
-      toLX(54), toLY(DECK_Y + 1), toLZ(54),
+      toLX(scX(54)), toLY(DECK_Y + 1), toLZ(sc(52)),
+      toLX(scX(54)), toLY(DECK_Y + 1), toLZ(sc(44)),
+      toLX(scX(54)), toLY(DECK_Y + 1), toLZ(sc(54)),
     ),
     makeSocket(
       'sock_bonded_storage',
-      toLX(126), toLY(DECK_Y + 1), toLZ(46),
-      toLX(126), toLY(DECK_Y + 1), toLZ(34),
-      toLX(126), toLY(DECK_Y + 1), toLZ(48),
+      toLX(scX(126)), toLY(DECK_Y + 1), toLZ(sc(46)),
+      toLX(scX(126)), toLY(DECK_Y + 1), toLZ(sc(34)),
+      toLX(scX(126)), toLY(DECK_Y + 1), toLZ(sc(48)),
     ),
     makeSocket(
       'sock_crane_control',
-      toLX(24), toLY(DECK_Y + 1), toLZ(114),
-      toLX(24), toLY(DECK_Y + 1), toLZ(119),
-      toLX(24), toLY(DECK_Y + 1), toLZ(112),
+      toLX(scX(24)), toLY(DECK_Y + 1), toLZ(sc(114)),
+      toLX(scX(24)), toLY(DECK_Y + 1), toLZ(sc(119)),
+      toLX(scX(24)), toLY(DECK_Y + 1), toLZ(sc(112)),
       'harbor_cargo_crane_boom',
     ),
     makeSocket(
       'sock_chart_table',
-      toLX(81), toLY(FLOOR2_Y + 1), toLZ(38),
-      toLX(81), toLY(FLOOR2_Y + 1), toLZ(31),
-      toLX(81), toLY(FLOOR2_Y + 1), toLZ(40),
+      toLX(scX(81)), toLY(FLOOR2_Y + 1), toLZ(sc(38)),
+      toLX(scX(81)), toLY(FLOOR2_Y + 1), toLZ(sc(31)),
+      toLX(scX(81)), toLY(FLOOR2_Y + 1), toLZ(sc(40)),
     ),
     makeSocket(
       'sock_beacon_switch',
-      toLX(130), toLY(FLOOR2_Y + 1), toLZ(56),
-      toLX(134), toLY(FLOOR2_Y + 1), toLZ(48),
-      toLX(130), toLY(FLOOR2_Y + 1), toLZ(58),
+      toLX(scX(130)), toLY(FLOOR2_Y + 1), toLZ(sc(56)),
+      toLX(scX(134)), toLY(FLOOR2_Y + 1), toLZ(sc(48)),
+      toLX(scX(130)), toLY(FLOOR2_Y + 1), toLZ(sc(58)),
     ),
   ]),
 });
@@ -328,19 +378,19 @@ export const atomicSpec = Object.freeze({
       kind: 'door',
       socket: 'sock_customs_gate',
       node: 'harbor_customs_gate_leaf',
-      at: Object.freeze([toLX(76), toLY(DECK_Y + 1), toLZ(78)]),
+      at: Object.freeze([toLX(scX(76)), toLY(DECK_Y + 1), toLZ(sc(78))]),
     }),
     Object.freeze({
       id: 'port_tariff_counter',
       kind: 'counter',
       socket: 'sock_tariff_counter',
-      at: Object.freeze([toLX(54), toLY(DECK_Y + 10), toLZ(42)]),
+      at: Object.freeze([toLX(scX(54)), toLY(DECK_Y + sc(10)), toLZ(sc(42))]),
     }),
     Object.freeze({
       id: 'port_bonded_vault',
       kind: 'storage',
       socket: 'sock_bonded_storage',
-      at: Object.freeze([toLX(126), toLY(DECK_Y + 10), toLZ(30)]),
+      at: Object.freeze([toLX(scX(126)), toLY(DECK_Y + sc(10)), toLZ(sc(30))]),
       accepts: Object.freeze(['cargo', 'crate', 'trade_goods', 'supply']),
       slots: 24,
     }),
@@ -349,107 +399,178 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       socket: 'sock_crane_control',
       node: 'harbor_cargo_crane_boom',
-      at: Object.freeze([toLX(24), toLY(DECK_Y + 12), toLZ(120)]),
+      at: Object.freeze([toLX(scX(24)), toLY(DECK_Y + sc(12)), toLZ(sc(120))]),
     }),
     Object.freeze({
       id: 'port_navigation_desk',
       kind: 'station',
       domain: 'cartography',
       socket: 'sock_chart_table',
-      at: Object.freeze([toLX(81), toLY(FLOOR2_Y + 10), toLZ(30)]),
+      at: Object.freeze([toLX(scX(81)), toLY(FLOOR2_Y + sc(10)), toLZ(sc(30))]),
     }),
     Object.freeze({
       id: 'port_beacon_lamp',
       kind: 'light',
       socket: 'sock_beacon_switch',
-      at: Object.freeze([toLX(136), toLY(FLOOR2_Y + 12), toLZ(48)]),
+      at: Object.freeze([toLX(scX(136)), toLY(FLOOR2_Y + sc(12)), toLZ(sc(48))]),
     }),
   ]),
 });
 
 function buildQuayAndBasin(g) {
-  // Full-perimeter flush foundation slab (y = 0..2) anchoring exact occupied bounds (4..175, 4..141)
-  g.box(OCC_MIN_X, 0, OCC_MIN_Z, OCC_MAX_X, 2, OCC_MAX_Z, PAINT_COBBLE, MAT_STONE);
+  // Full-perimeter flush foundation slab (y = 0..4) anchoring exact occupied bounds (6..280, 6..226)
+  g.box(OCC_MIN_X, 0, OCC_MIN_Z, OCC_MAX_X, 4, OCC_MAX_Z, PAINT_COBBLE_WET, MAT_STONE);
 
-  // Main coral-limestone quay esplanade & north road apron (z = 4..114, y = 3..DECK_Y)
-  g.box(OCC_MIN_X, 3, OCC_MIN_Z, OCC_MAX_X, DECK_Y, 114, PAINT_CORAL, MAT_STONE);
-  g.box(OCC_MIN_X + 2, DECK_Y, OCC_MIN_Z + 2, OCC_MAX_X - 2, DECK_Y, 112, PAINT_COBBLE, MAT_STONE);
+  // Main coral-limestone quay esplanade & north road apron (z = 6..182, y = 5..DECK_Y)
+  const quayZ = sc(114); // 182
+  g.box(OCC_MIN_X, 5, OCC_MIN_Z, OCC_MAX_X, DECK_Y, quayZ, PAINT_CORAL, MAT_STONE);
+  g.box(OCC_MIN_X + 3, DECK_Y, OCC_MIN_Z + 3, OCC_MAX_X - 3, DECK_Y, quayZ - 3, PAINT_COBBLE, MAT_STONE);
 
-  // Bluestone seawall coping along the basin edge
-  g.box(34, DECK_Y, 112, OCC_MAX_X, DECK_Y, 114, PAINT_BLUE, MAT_STONE);
+  // Subtle decorative bluestone paving bands crossing the South quay promenade
+  for (let bx = scX(40); bx <= scX(160); bx += scW(16)) {
+    g.box(bx, DECK_Y, sc(84), bx + 2, DECK_Y, quayZ - 4, PAINT_BLUE, MAT_STONE);
+  }
+  // Ceremonial pale-ashlar approach runner leading straight into the central customs vault
+  g.box(scX(76), DECK_Y, sc(80), scX(104), DECK_Y, quayZ - 4, PAINT_ASHLAR, MAT_STONE);
+  g.box(scX(78), DECK_Y, sc(82), scX(102), DECK_Y, quayZ - 5, PAINT_CORAL_WARM, MAT_STONE);
 
-  // Perimeter seawall enclosing the South deepwater harbor basin (x = 36..169, z = 115..137)
-  g.box(OCC_MIN_X, 3, 138, OCC_MAX_X, DECK_Y, OCC_MAX_Z, PAINT_BLUE, MAT_STONE);
-  g.box(170, 3, 114, OCC_MAX_X, DECK_Y, OCC_MAX_Z, PAINT_BLUE, MAT_STONE);
-  g.box(OCC_MIN_X, 3, 114, 11, DECK_Y, OCC_MAX_Z, PAINT_BLUE, MAT_STONE);
+  // Bluestone seawall coping along the basin edge (stepped 2-course molded coping)
+  g.box(scX(34), DECK_Y - 1, sc(112), OCC_MAX_X, DECK_Y, quayZ, PAINT_BLUE, MAT_STONE);
+  g.box(scX(34), DECK_Y, quayZ - 1, OCC_MAX_X, DECK_Y, quayZ, PAINT_BLUE_DARK, MAT_STONE);
 
-  // West Timber Cargo Pier projecting into the harbor basin (x = 12..35, z = 112..137)
-  g.box(12, 3, 112, 35, DECK_Y, 137, PAINT_CORAL, MAT_STONE);
-  g.box(13, DECK_Y, 112, 34, DECK_Y, 136, PAINT_TEAK, MAT_WOOD);
-  // Pier timber bumper fenders & carved tidal sluice spout on east face (x = 34..35, z = 122..130)
-  g.box(34, DECK_Y + 1, 121, 35, DECK_Y + 5, 131, PAINT_BLUE, MAT_STONE);
-  g.clearBox(34, DECK_Y + 2, 124, 35, DECK_Y + 4, 128);
-  g.box(33, DECK_Y + 3, 124, 35, DECK_Y + 3, 128, PAL.deepWater, MAT_WATER);
+  // Perimeter seawall enclosing the South deepwater harbor basin (x = 58..270, z = 184..220)
+  g.box(OCC_MIN_X, 5, sc(138), OCC_MAX_X, DECK_Y, OCC_MAX_Z, PAINT_BLUE, MAT_STONE);
+  g.box(scX(170), 5, quayZ, OCC_MAX_X, DECK_Y, OCC_MAX_Z, PAINT_BLUE, MAT_STONE);
+  g.box(OCC_MIN_X, 5, quayZ, scX(11), DECK_Y, OCC_MAX_Z, PAINT_BLUE, MAT_STONE);
 
-  // Deepwater harbor basin surface voxels inside x = 36..169, z = 115..137 at y = 3..4
-  g.box(36, 3, 115, 169, 4, 137, PAL.deepWater, MAT_WATER);
-
-  // Iron mooring bollards along South quay edge (keeping central thoroughfare x = 74..106 clear)
-  for (const bx of [44, 62, 118, 138, 158]) {
-    g.box(bx, DECK_Y + 1, 112, bx + 2, DECK_Y + 6, 114, PAINT_IRON, MAT_METAL);
-    g.box(bx - 1, DECK_Y + 6, 111, bx + 3, DECK_Y + 7, 115, PAINT_BRONZE, MAT_METAL);
+  // West Timber Cargo Pier projecting into the harbor basin (x = 19..56, z = 179..219)
+  g.box(scX(12), 5, sc(112), scX(35), DECK_Y - 1, sc(137), PAINT_CORAL_WARM, MAT_STONE);
+  g.box(scX(13), DECK_Y, sc(112), scX(34), DECK_Y, sc(136), PAINT_TEAK, MAT_WOOD);
+  // 6.25cm timber plank seams & heavy cross-stringers along the cargo pier deck
+  for (let pz = sc(114); pz <= sc(134); pz += 4) {
+    g.box(scX(13), DECK_Y, pz, scX(34), DECK_Y, pz, PAINT_TEAK_DARK, MAT_WOOD);
+  }
+  // Pier timber fender pilings along east basin edge
+  for (const fz of [sc(116), sc(121), sc(132), sc(136)]) {
+    g.box(scX(35), 5, fz - 1, scX(35) + 1, DECK_Y + 3, fz + 1, PAINT_TEAK_DARK, MAT_WOOD);
+    g.box(scX(35), DECK_Y + 2, fz - 1, scX(35) + 1, DECK_Y + 2, fz + 1, PAINT_IRON, MAT_METAL);
   }
 
-  // Timber cargo crane mast base on West Cargo Pier (x = 22..26, z = 120..124, y = 7..32)
-  g.box(21, DECK_Y + 1, 119, 27, DECK_Y + 6, 125, PAINT_BLUE, MAT_STONE);
-  g.box(23, DECK_Y + 7, 121, 25, DECK_Y + 27, 123, PAINT_TEAK_DARK, MAT_WOOD);
-  g.box(22, DECK_Y + 14, 120, 26, DECK_Y + 15, 124, PAINT_IRON, MAT_METAL);
-  g.box(22, DECK_Y + 24, 120, 26, DECK_Y + 25, 124, PAINT_IRON, MAT_METAL);
+  // Carved bluestone tidal sluice spout on east face of West Pier (x = 54..56, z = 194..210)
+  g.box(scX(34), DECK_Y + 1, sc(121), scX(35), DECK_Y + sc(5), sc(131), PAINT_BLUE, MAT_STONE);
+  g.box(scX(34) - 1, DECK_Y + sc(5), sc(120), scX(35) + 1, DECK_Y + sc(5) + 1, sc(132), PAINT_BLUE_DARK, MAT_STONE);
+  g.clearBox(scX(34), DECK_Y + 3, sc(124), scX(35), DECK_Y + sc(4), sc(128));
+  g.box(scX(33), DECK_Y + 4, sc(124), scX(35), DECK_Y + 5, sc(128), PAINT_WATER_SHALLOW, MAT_WATER);
 
-  // Moored cargo crates & barrels on East quay apron (x = 152..168, z = 88..104)
-  g.box(152, DECK_Y + 1, 90, 162, DECK_Y + 9, 100, PAINT_PINE, MAT_WOOD);
-  g.box(152, DECK_Y + 1, 90, 162, DECK_Y + 2, 100, PAINT_TEAK_DARK, MAT_WOOD);
-  g.box(154, DECK_Y + 10, 92, 160, DECK_Y + 16, 98, PAINT_PINE, MAT_WOOD);
-  g.box(164, DECK_Y + 1, 94, 170, DECK_Y + 7, 100, PAINT_TEAK, MAT_WOOD);
+  // Deepwater harbor basin surface voxels inside x = 58..270, z = 184..219 at y = 5..7
+  g.box(scX(36), 5, sc(115), scX(169), 7, sc(137), PAINT_WATER_DEEP, MAT_WATER);
+  // Subtle shallow turquoise edge & sea-foam splash below the tidal sluice spillway
+  g.box(scX(36), 7, sc(122), scX(46), 7, sc(130), PAINT_WATER_SHALLOW, MAT_WATER);
+  g.box(scX(37), 7, sc(124), scX(42), 7, sc(128), PAINT_WATER_FOAM, MAT_WATER);
 
-  // Twin Quay Guide Lantern Posts flanking central South approach (x = 70 & 110, z = 104)
-  for (const lx of [70, 110]) {
-    g.box(lx - 1, DECK_Y + 1, 103, lx + 1, DECK_Y + 5, 105, PAINT_BLUE, MAT_STONE);
-    g.box(lx, DECK_Y + 6, 104, lx, DECK_Y + 20, 104, PAINT_IRON, MAT_METAL);
-    g.box(lx - 1, DECK_Y + 21, 103, lx + 1, DECK_Y + 23, 105, PAL.lanternWarm, MAT_GLOW);
-    g.box(lx - 2, DECK_Y + 24, 102, lx + 2, DECK_Y + 25, 106, PAINT_IRON, MAT_METAL);
+  // Forged-iron mooring bollards with bronze caps along South quay edge (keeping central x = 118..170 clear)
+  for (const bxRaw of [44, 62, 118, 138, 158]) {
+    const bx = scX(bxRaw);
+    const bz = sc(112);
+    g.box(bx - 1, DECK_Y + 1, bz - 1, bx + 4, DECK_Y + 2, bz + 4, PAINT_BLUE_DARK, MAT_STONE);
+    g.box(bx, DECK_Y + 3, bz, bx + 3, DECK_Y + 9, bz + 3, PAINT_IRON, MAT_METAL);
+    g.box(bx - 1, DECK_Y + 9, bz - 1, bx + 4, DECK_Y + 11, bz + 4, PAINT_BRONZE, MAT_METAL);
+    g.box(bx, DECK_Y + 11, bz, bx + 3, DECK_Y + 11, bz + 3, PAINT_BRONZE_LT, MAT_METAL);
+  }
+
+  // Timber cargo crane mast base on West Cargo Pier (x = 34..43, z = 190..200, y = 11..54)
+  g.box(scX(21), DECK_Y + 1, sc(119), scX(27), DECK_Y + sc(6), sc(125), PAINT_BLUE, MAT_STONE);
+  g.box(scX(21) - 1, DECK_Y + sc(6), sc(119) - 1, scX(27) + 1, DECK_Y + sc(6) + 1, sc(125) + 1, PAINT_ASHLAR, MAT_STONE);
+  g.box(scX(23), DECK_Y + sc(7), sc(121), scX(25), DECK_Y + sc(27), sc(123), PAINT_TEAK_DARK, MAT_WOOD);
+  // Diagonal timber knee-braces supporting crane mast
+  for (let b = 0; b < 6; b += 1) {
+    g.box(scX(22) - Math.floor(b * 0.5), DECK_Y + sc(7) + b, sc(122) - 1, scX(23), DECK_Y + sc(7) + b, sc(122) + 1, PAINT_TEAK, MAT_WOOD);
+    g.box(scX(25), DECK_Y + sc(7) + b, sc(122) - 1, scX(26) + Math.floor(b * 0.5), DECK_Y + sc(7) + b, sc(122) + 1, PAINT_TEAK, MAT_WOOD);
+  }
+  g.box(scX(22), DECK_Y + sc(14), sc(120), scX(26), DECK_Y + sc(15) + 1, sc(124), PAINT_IRON, MAT_METAL);
+  g.box(scX(22), DECK_Y + sc(24), sc(120), scX(26), DECK_Y + sc(25) + 1, sc(124), PAINT_BRONZE_DK, MAT_METAL);
+
+  // Timber mooring capstan winch on West quay approach (x = 46..54, z = 160..168)
+  g.box(scX(29), DECK_Y + 1, sc(100), scX(33), DECK_Y + 3, sc(104), PAINT_BLUE_DARK, MAT_STONE);
+  g.box(scX(30), DECK_Y + 4, sc(101), scX(32), DECK_Y + 11, sc(103), PAINT_TEAK, MAT_WOOD);
+  g.box(scX(29), DECK_Y + 11, sc(100), scX(33), DECK_Y + 13, sc(104), PAINT_IRON, MAT_METAL);
+
+  // Detailed stacked cargo crates & strapped barrels on East quay apron (x = 243..272, z = 144..164)
+  g.box(scX(152), DECK_Y + 1, sc(90), scX(162), DECK_Y + sc(9), sc(100), PAINT_PINE, MAT_WOOD);
+  g.box(scX(152), DECK_Y + 1, sc(90), scX(162), DECK_Y + 3, sc(100), PAINT_TEAK_DARK, MAT_WOOD);
+  g.box(scX(152), DECK_Y + sc(9) - 1, sc(90), scX(162), DECK_Y + sc(9), sc(100), PAINT_TEAK_DARK, MAT_WOOD);
+  g.box(scX(154), DECK_Y + sc(10), sc(92), scX(160), DECK_Y + sc(16), sc(98), PAINT_PINE_LT, MAT_WOOD);
+  g.box(scX(154), DECK_Y + sc(13), sc(92), scX(160), DECK_Y + sc(13), sc(98), PAINT_IRON_DARK, MAT_METAL);
+  g.box(scX(164), DECK_Y + 1, sc(94), scX(170), DECK_Y + sc(7), sc(100), PAINT_TEAK, MAT_WOOD);
+  g.box(scX(164), DECK_Y + 3, sc(94), scX(170), DECK_Y + 4, sc(100), PAINT_IRON, MAT_METAL);
+
+  // Twin Quay Guide Lantern Posts flanking central South approach (x = 112 & 176, z = 166)
+  for (const lxRaw of [70, 110]) {
+    const lx = scX(lxRaw);
+    const lz = sc(104);
+    g.box(lx - 2, DECK_Y + 1, lz - 2, lx + 2, DECK_Y + 8, lz + 2, PAINT_BLUE, MAT_STONE);
+    g.box(lx - 3, DECK_Y + 1, lz - 3, lx + 3, DECK_Y + 3, lz + 3, PAINT_BLUE_DARK, MAT_STONE);
+    g.box(lx - 1, DECK_Y + 9, lz - 1, lx + 1, DECK_Y + sc(20), lz + 1, PAINT_IRON, MAT_METAL);
+    g.box(lx - 2, DECK_Y + sc(21), lz - 2, lx + 2, DECK_Y + sc(23) + 1, lz + 2, PAINT_LANTERN, MAT_GLOW);
+    // Forged-iron lantern cage ribs & finial cap
+    g.box(lx - 3, DECK_Y + sc(20) + 1, lz - 3, lx + 3, DECK_Y + sc(20) + 1, lz + 3, PAINT_BRONZE_DK, MAT_METAL);
+    g.box(lx - 3, DECK_Y + sc(24), lz - 3, lx + 3, DECK_Y + sc(25) + 1, lz + 3, PAINT_IRON_DARK, MAT_METAL);
+    g.box(lx - 1, DECK_Y + sc(26), lz - 1, lx + 1, DECK_Y + sc(27), lz + 1, PAINT_BRONZE, MAT_METAL);
   }
 }
 
 function carveArchWindow(g, paneList, opts) {
   const { face, plane, u0, u1, v0, v1, tint = 0xffe4a8 } = opts;
   const isSide = face === 'left' || face === 'right';
-  const midU = (u0 + u1) * 0.5;
-  const halfU = (u1 - u0) * 0.5;
+  const midU = Math.round((u0 + u1) * 0.5);
+  const halfU = Math.round((u1 - u0) * 0.5);
   const outSign = (face === 'front' || face === 'right') ? 1 : -1;
 
-  // Carve full wall thickness (4 voxels deep) with arched top
+  // Carve full wall thickness (5 voxels deep) with smooth semicircular arch head
   for (let u = u0; u <= u1; u += 1) {
     const du = Math.abs(u - midU);
-    const archLift = Math.round(Math.sqrt(Math.max(0, halfU * halfU - du * du)) * 0.45);
+    const archLift = Math.round(Math.sqrt(Math.max(0, halfU * halfU - du * du)) * 0.48);
     const topV = v1 + archLift;
     if (isSide) {
-      g.clearBox(plane - 3, v0, u, plane + 3, topV, u);
-      g.box(plane + outSign, topV + 1, u, plane + outSign * 2, topV + 2, u, PAINT_ASHLAR, MAT_STONE);
+      g.clearBox(plane - 5, v0, u, plane + 5, topV, u);
     } else {
-      g.clearBox(u, v0, plane - 3, u, topV, plane + 3);
-      g.box(u, topV + 1, plane + outSign, u, topV + 2, plane + outSign * 2, PAINT_ASHLAR, MAT_STONE);
+      g.clearBox(u, v0, plane - 5, u, topV, plane + 5);
     }
   }
-  // Stone sill & timber jambs
+
+  // Apply ArchitecturalRelief archRing voussoir trim around the arched window head
+  const stamp = makeStoneFrame(g, face, plane);
+  if (halfU >= 5) {
+    archRing(stamp, {
+      center: midU,
+      spring: v1 - 2,
+      radius: halfU,
+      thickness: 3,
+      depth: 3,
+      stone: PAINT_ASHLAR,
+      joint: PAINT_BLUE,
+      key: PAINT_BRONZE,
+    });
+  }
+
+  // Molded bluestone sill, stepped timber jambs, and fine 6.25cm wooden mullion crossbars
+  const midV = Math.round((v0 + v1) * 0.5);
   if (isSide) {
-    g.box(plane - 1, v0 - 2, u0 - 2, plane + outSign * 2, v0 - 1, u1 + 2, PAINT_BLUE, MAT_STONE);
-    g.box(plane, v0, u0 - 1, plane + outSign, v1, u0 - 1, PAINT_TEAK_DARK, MAT_WOOD);
-    g.box(plane, v0, u1 + 1, plane + outSign, v1, u1 + 1, PAINT_TEAK_DARK, MAT_WOOD);
+    g.box(plane - 2, v0 - 3, u0 - 3, plane + outSign * 3, v0 - 1, u1 + 3, PAINT_BLUE, MAT_STONE);
+    g.box(plane - 1, v0 - 1, u0 - 2, plane + outSign * 4, v0 - 1, u1 + 2, PAINT_ASHLAR_CREAM, MAT_STONE);
+    g.box(plane - 1, v0, u0 - 2, plane + outSign * 2, v1, u0 - 1, PAINT_TEAK_DARK, MAT_WOOD);
+    g.box(plane - 1, v0, u1 + 1, plane + outSign * 2, v1, u1 + 2, PAINT_TEAK_DARK, MAT_WOOD);
+    // Fine mullion cross inside window recess
+    g.box(plane, v0, midU, plane, v1 + Math.round(halfU * 0.4), midU, PAINT_TEAK, MAT_WOOD);
+    g.box(plane, midV, u0, plane, midV, u1, PAINT_TEAK, MAT_WOOD);
   } else {
-    g.box(u0 - 2, v0 - 2, plane - 1, u1 + 2, v0 - 1, plane + outSign * 2, PAINT_BLUE, MAT_STONE);
-    g.box(u0 - 1, v0, plane, u0 - 1, v1, plane + outSign, PAINT_TEAK_DARK, MAT_WOOD);
-    g.box(u1 + 1, v0, plane, u1 + 1, v1, plane + outSign, PAINT_TEAK_DARK, MAT_WOOD);
+    g.box(u0 - 3, v0 - 3, plane - 2, u1 + 3, v0 - 1, plane + outSign * 3, PAINT_BLUE, MAT_STONE);
+    g.box(u0 - 2, v0 - 1, plane - 1, u1 + 2, v0 - 1, plane + outSign * 4, PAINT_ASHLAR_CREAM, MAT_STONE);
+    g.box(u0 - 2, v0, plane - 1, u0 - 1, v1, plane + outSign * 2, PAINT_TEAK_DARK, MAT_WOOD);
+    g.box(u1 + 1, v0, plane - 1, u1 + 2, v1, plane + outSign * 2, PAINT_TEAK_DARK, MAT_WOOD);
+    // Fine mullion cross inside window recess
+    g.box(midU, v0, plane, midU, v1 + Math.round(halfU * 0.4), plane, PAINT_TEAK, MAT_WOOD);
+    g.box(u0, midV, plane, u1, midV, plane, PAINT_TEAK, MAT_WOOD);
   }
 
   const wM = +((u1 - u0 + 1) * VS).toFixed(4);
@@ -467,181 +588,265 @@ function carveArchWindow(g, paneList, opts) {
 }
 
 function buildGroundCustomsHouse(g, glassPanes) {
-  // Ground-floor Admiralty Customs House shell (x = 32..148, z = 12..80, y = 7..FLOOR2_Y)
-  g.box(32, DECK_Y + 1, 12, 148, FLOOR2_Y, 80, PAINT_CORAL, MAT_STONE);
-  // Rusticated bluestone plinth base course (y = 7..13)
-  g.box(31, DECK_Y + 1, 11, 149, DECK_Y + 7, 81, PAINT_BLUE, MAT_STONE);
-  // Hollow out West Tariff Office (x = 36..72, z = 16..76) and East Bonded Warehouse (x = 108..144, z = 16..76)
-  g.clearBox(36, DECK_Y + 1, 16, 72, FLOOR2_Y - 2, 76);
-  g.clearBox(108, DECK_Y + 1, 16, 144, FLOOR2_Y - 2, 76);
+  // Ground-floor Admiralty Customs House shell (x = 51..237, z = 19..128, y = 11..FLOOR2_Y)
+  g.box(scX(32), DECK_Y + 1, sc(12), scX(148), FLOOR2_Y, sc(80), PAINT_CORAL, MAT_STONE);
+  // Rusticated two-course bluestone plinth base (y = 11..22)
+  g.box(scX(31), DECK_Y + 1, sc(11), scX(149), DECK_Y + sc(7), sc(81), PAINT_BLUE, MAT_STONE);
+  g.box(scX(31) - 1, DECK_Y + 1, sc(11) - 1, scX(149) + 1, DECK_Y + 4, sc(81) + 1, PAINT_BLUE_DARK, MAT_STONE);
 
-  // Central vaulted customs port passage (x = 76..104, z = 10..82, y = 7..36)
-  for (let x = 76; x <= 104; x += 1) {
-    const dx = Math.abs(x - 90);
-    const archTop = 29 + Math.round(Math.sqrt(Math.max(0, 196 - dx * dx)) * 0.55);
-    g.clearBox(x, DECK_Y + 1, 10, x, archTop, 82);
-    // Arch voussoir molding on South (+Z) and North (-Z) portals
-    g.box(x, archTop + 1, 80, x, archTop + 3, 82, PAINT_ASHLAR, MAT_STONE);
-    g.box(x, archTop + 1, 10, x, archTop + 3, 12, PAINT_ASHLAR, MAT_STONE);
+  // Hollow out West Tariff Office (x = 58..115, z = 26..122) and East Bonded Warehouse (x = 173..230, z = 26..122)
+  g.clearBox(scX(36), DECK_Y + 1, sc(16), scX(72), FLOOR2_Y - 3, sc(76));
+  g.clearBox(scX(108), DECK_Y + 1, sc(16), scX(144), FLOOR2_Y - 3, sc(76));
+
+  // Central vaulted customs port passage (x = 122..166, z = 16..131, y = 11..58)
+  const archR = scW(14); // 21
+  const archSpring = sc(26); // 42
+  for (let x = MID_X - archR; x <= MID_X + archR; x += 1) {
+    const dx = Math.abs(x - MID_X);
+    const archTop = archSpring + Math.round(Math.sqrt(Math.max(0, archR * archR - dx * dx)) * 0.72);
+    g.clearBox(x, DECK_Y + 1, sc(10), x, archTop, sc(82));
   }
-  // Central keystone medallions
-  g.box(88, 36, 80, 92, 41, 83, PAINT_BRONZE, MAT_METAL);
-  g.box(88, 36, 9, 92, 41, 12, PAINT_BRONZE, MAT_METAL);
+
+  // ArchitecturalRelief archRing portals on both South (+Z) and North (-Z) facades
+  const front1F = makeStoneFrame(g, 'front', sc(80));
+  const rear1F = makeStoneFrame(g, 'rear', sc(12));
+  archRing(front1F, {
+    center: MID_X,
+    spring: archSpring - 4,
+    radius: archR,
+    thickness: 5,
+    depth: 4,
+    stone: PAINT_ASHLAR,
+    joint: PAINT_BLUE,
+    key: PAINT_BRONZE,
+  });
+  archRing(rear1F, {
+    center: MID_X,
+    spring: archSpring - 4,
+    radius: archR,
+    thickness: 5,
+    depth: 4,
+    stone: PAINT_ASHLAR,
+    joint: PAINT_BLUE,
+    key: PAINT_BRONZE,
+  });
+
+  // Central heraldic bronze keystone medallions crowning both customs portals
+  g.box(MID_X - 3, sc(37), sc(80) + 1, MID_X + 3, sc(41), sc(80) + 4, PAINT_BRONZE, MAT_METAL);
+  g.box(MID_X - 3, sc(37), sc(12) - 4, MID_X + 3, sc(41), sc(12) - 1, PAINT_BRONZE, MAT_METAL);
 
   // Interior connecting doorways from Central Passage into West Tariff Office & East Warehouse
-  g.clearBox(72, DECK_Y + 1, 40, 76, DECK_Y + 26, 54);
-  g.clearBox(104, DECK_Y + 1, 40, 108, DECK_Y + 26, 54);
+  g.clearBox(scX(72), DECK_Y + 1, sc(40), scX(76), DECK_Y + sc(26), sc(54));
+  g.clearBox(scX(104), DECK_Y + 1, sc(40), scX(108), DECK_Y + sc(26), sc(54));
   // South quay entry doorway into West Tariff Office & East cargo double-door
-  g.clearBox(48, DECK_Y + 1, 76, 60, DECK_Y + 26, 82);
-  g.clearBox(144, DECK_Y + 1, 52, 150, DECK_Y + 26, 66);
+  g.clearBox(scX(48), DECK_Y + 1, sc(76), scX(60), DECK_Y + sc(26), sc(83));
+  g.box(scX(47), DECK_Y + 1, sc(80), scX(48), DECK_Y + sc(27), sc(82), PAINT_ASHLAR, MAT_STONE);
+  g.box(scX(60), DECK_Y + 1, sc(80), scX(61), DECK_Y + sc(27), sc(82), PAINT_ASHLAR, MAT_STONE);
+  g.box(scX(46), DECK_Y + sc(27), sc(80), scX(62), DECK_Y + sc(29), sc(83), PAINT_BLUE, MAT_STONE);
+  g.clearBox(scX(144), DECK_Y + 1, sc(52), scX(151), DECK_Y + sc(26), sc(66));
 
-  // Stepped masonry pilasters on South (+Z) and North (-Z) facades
-  for (const px of [32, 42, 68, 74, 106, 112, 138, 146]) {
-    g.box(px, DECK_Y + 1, 80, px + 2, FLOOR2_Y, 82, PAINT_ASHLAR, MAT_STONE);
-    g.box(px, DECK_Y + 1, 10, px + 2, FLOOR2_Y, 12, PAINT_ASHLAR, MAT_STONE);
+  // ArchitecturalRelief steppedPier classical pilasters on South (+Z) and North (-Z) facades
+  for (const pxRaw of [33, 43, 69, 75, 105, 111, 137, 147]) {
+    const px = scX(pxRaw);
+    steppedPier(front1F, {
+      center: px,
+      base: DECK_Y + 1,
+      spring: FLOOR2_Y - 2,
+      half: 2,
+      stone: PAINT_ASHLAR,
+      trim: PAINT_BLUE,
+    });
+    steppedPier(rear1F, {
+      center: px,
+      base: DECK_Y + 1,
+      spring: FLOOR2_Y - 2,
+      half: 2,
+      stone: PAINT_ASHLAR,
+      trim: PAINT_BLUE,
+    });
   }
-  // Belt cornice molding at FLOOR2_Y
-  g.box(30, FLOOR2_Y - 1, 10, 150, FLOOR2_Y + 1, 82, PAINT_ASHLAR, MAT_STONE);
+
+  // Stepped corbelled belt cornice molding at FLOOR2_Y
+  g.box(scX(30), FLOOR2_Y - 2, sc(10), scX(150), FLOOR2_Y - 1, sc(82), PAINT_BLUE, MAT_STONE);
+  g.box(scX(29), FLOOR2_Y, sc(9), scX(151), FLOOR2_Y + 2, sc(83), PAINT_ASHLAR_CREAM, MAT_STONE);
 
   // 1F Arched Mullion Windows on South, North, West, East facades
-  carveArchWindow(g, glassPanes, { face: 'front', plane: 79, u0: 118, u1: 132, v0: 18, v1: 31 });
-  carveArchWindow(g, glassPanes, { face: 'rear', plane: 13, u0: 46, u1: 60, v0: 18, v1: 31 });
-  carveArchWindow(g, glassPanes, { face: 'rear', plane: 13, u0: 118, u1: 132, v0: 18, v1: 31 });
-  carveArchWindow(g, glassPanes, { face: 'left', plane: 33, u0: 48, u1: 62, v0: 18, v1: 31 });
-  carveArchWindow(g, glassPanes, { face: 'right', plane: 147, u0: 26, u1: 38, v0: 18, v1: 31 });
+  carveArchWindow(g, glassPanes, { face: 'front', plane: sc(79), u0: scX(118), u1: scX(132), v0: sc(18), v1: sc(31) });
+  carveArchWindow(g, glassPanes, { face: 'rear', plane: sc(13), u0: scX(46), u1: scX(60), v0: sc(18), v1: sc(31) });
+  carveArchWindow(g, glassPanes, { face: 'rear', plane: sc(13), u0: scX(118), u1: scX(132), v0: sc(18), v1: sc(31) });
+  carveArchWindow(g, glassPanes, { face: 'left', plane: scX(33), u0: sc(48), u1: sc(62), v0: sc(18), v1: sc(31) });
+  carveArchWindow(g, glassPanes, { face: 'right', plane: scX(147), u0: sc(26), u1: sc(38), v0: sc(18), v1: sc(31) });
 
   // Fixed interior counters & shelving (keeping all doorways and rooms walkable)
-  g.box(42, DECK_Y + 1, 38, 66, DECK_Y + 9, 43, PAINT_TEAK, MAT_WOOD);
-  g.box(41, DECK_Y + 10, 37, 67, DECK_Y + 10, 44, PAINT_ASHLAR, MAT_STONE);
+  g.box(scX(42), DECK_Y + 1, sc(38), scX(66), DECK_Y + sc(9), sc(43), PAINT_TEAK, MAT_WOOD);
+  g.box(scX(41), DECK_Y + sc(10), sc(37), scX(67), DECK_Y + sc(10) + 1, sc(44), PAINT_ASHLAR_CREAM, MAT_STONE);
   // Bonded cargo shelf rack on North wall of East Warehouse
-  g.box(116, DECK_Y + 1, 18, 136, DECK_Y + 18, 24, PAINT_TEAK_DARK, MAT_WOOD);
-  g.box(118, DECK_Y + 2, 19, 126, DECK_Y + 8, 23, PAINT_PINE, MAT_WOOD);
-  g.box(128, DECK_Y + 10, 19, 134, DECK_Y + 16, 23, PAINT_PINE, MAT_WOOD);
-  // Interior ceiling warm lanterns (3x3x3 emissive_glow) with forged-iron suspension chains to ceiling
-  g.box(54, FLOOR2_Y - 2, 46, 54, FLOOR2_Y, 46, PAINT_IRON, MAT_METAL);
-  g.box(53, FLOOR2_Y - 5, 45, 55, FLOOR2_Y - 3, 47, PAL.lanternWarm, MAT_GLOW);
-  g.box(126, FLOOR2_Y - 2, 46, 126, FLOOR2_Y, 46, PAINT_IRON, MAT_METAL);
-  g.box(125, FLOOR2_Y - 5, 45, 127, FLOOR2_Y - 3, 47, PAL.lanternWarm, MAT_GLOW);
+  g.box(scX(116), DECK_Y + 1, sc(18), scX(136), DECK_Y + sc(18), sc(24), PAINT_TEAK_DARK, MAT_WOOD);
+  g.box(scX(118), DECK_Y + 3, sc(19), scX(126), DECK_Y + sc(8), sc(23), PAINT_PINE, MAT_WOOD);
+  g.box(scX(128), DECK_Y + sc(10), sc(19), scX(134), DECK_Y + sc(16), sc(23), PAINT_PINE_LT, MAT_WOOD);
+
+  // Interior ceiling warm lanterns with forged-iron suspension chains to ceiling
+  g.box(scX(54), FLOOR2_Y - 4, sc(46), scX(54), FLOOR2_Y - 1, sc(46), PAINT_IRON, MAT_METAL);
+  g.box(scX(53), FLOOR2_Y - 9, sc(45), scX(55), FLOOR2_Y - 5, sc(47), PAINT_LANTERN, MAT_GLOW);
+  g.box(scX(126), FLOOR2_Y - 4, sc(46), scX(126), FLOOR2_Y - 1, sc(46), PAINT_IRON, MAT_METAL);
+  g.box(scX(125), FLOOR2_Y - 9, sc(45), scX(127), FLOOR2_Y - 5, sc(47), PAINT_LANTERN, MAT_GLOW);
 }
 
 function buildQuayStairAndUpperHall(g, glassPanes) {
-  // Continuous even-step West stone quay staircase (19 steps: +2y rise, 3z tread, 1.60m clear width)
-  // Climbs from z = 88 (y = 8) up to top landing z = 14..32 (y = FLOOR2_Y = 44)
-  for (let s = 0; s < 19; s += 1) {
-    const sy = DECK_Y + 2 + s * 2; // 8, 10, ..., 44
-    const sz1 = 88 - s * 3;
-    const sz0 = Math.max(14, sz1 - 3);
-    g.box(14, DECK_Y + 1, sz0, 31, sy, sz1, PAINT_CORAL, MAT_STONE);
-    g.box(14, sy, sz0, 31, sy, sz1, PAINT_ASHLAR, MAT_STONE);
-    // West bluestone parapet balustrade along stair outer edge
-    g.box(13, sy + 1, sz0, 15, sy + 8, sz1, PAINT_BLUE, MAT_STONE);
+  // Continuous even-step West stone quay staircase (20 steps: +3y rise = 0.1875m, 5z tread = 0.3125m)
+  // Climbs smoothly from z = 141 (y = 13) up to top landing z = 22..53 (y = FLOOR2_Y = 70)
+  for (let s = 0; s < 20; s += 1) {
+    const sy = DECK_Y + 3 + s * 3; // 13, 16, ..., 70
+    const sz1 = sc(88) - s * 5;
+    const sz0 = Math.max(sc(14), sz1 - 5);
+    g.box(scX(14), DECK_Y + 1, sz0, scX(31), sy, sz1, PAINT_CORAL, MAT_STONE);
+    g.box(scX(14), sy, sz0, scX(31), sy, sz1, PAINT_ASHLAR_CREAM, MAT_STONE);
+    // West bluestone parapet balustrade with coping cap along stair outer edge
+    g.box(scX(13), sy + 1, sz0, scX(15), sy + 12, sz1, PAINT_BLUE, MAT_STONE);
+    g.box(scX(13) - 1, sy + 12, sz0, scX(15) + 1, sy + 13, sz1, PAINT_ASHLAR, MAT_STONE);
   }
   // Top landing slab connecting stair to 2F Chart Terrace
-  g.box(14, DECK_Y + 1, 14, 31, FLOOR2_Y, 33, PAINT_CORAL, MAT_STONE);
-  g.box(14, FLOOR2_Y, 14, 31, FLOOR2_Y, 33, PAINT_ASHLAR, MAT_STONE);
+  g.box(scX(14), DECK_Y + 1, sc(14), scX(31), FLOOR2_Y, sc(33), PAINT_CORAL, MAT_STONE);
+  g.box(scX(14), FLOOR2_Y, sc(14), scX(31), FLOOR2_Y, sc(33), PAINT_ASHLAR, MAT_STONE);
   // Arched relieving alcove carved under the upper stair spandrel (West facade relief)
-  g.clearBox(14, DECK_Y + 1, 22, 26, DECK_Y + 22, 34);
-  g.box(14, DECK_Y + 23, 21, 16, DECK_Y + 25, 35, PAINT_BLUE, MAT_STONE);
+  g.clearBox(scX(14), DECK_Y + 1, sc(22), scX(26), DECK_Y + sc(22), sc(34));
+  const stairWest = makeStoneFrame(g, 'left', scX(14));
+  archRing(stairWest, {
+    center: sc(28),
+    spring: DECK_Y + sc(16),
+    radius: sc(6),
+    thickness: 3,
+    depth: 3,
+    stone: PAINT_ASHLAR,
+    joint: PAINT_BLUE,
+    key: PAINT_BRONZE,
+  });
 
-  // 2F Open Panoramic Admiralty Chart Terrace floor (x = 32..148, z = 48..80, y = FLOOR2_Y)
-  g.box(32, FLOOR2_Y, 12, 148, FLOOR2_Y, 80, PAINT_ASHLAR, MAT_STONE);
-  // Terrace South & West stone balustrades (open at x = 32, z = 14..33 for stair arrival!)
-  g.box(32, FLOOR2_Y + 1, 78, 148, FLOOR2_Y + 2, 80, PAINT_BLUE, MAT_STONE);
-  g.box(32, FLOOR2_Y + 9, 78, 148, FLOOR2_Y + 10, 80, PAINT_TEAK, MAT_WOOD);
-  for (let bx = 34; bx <= 146; bx += 6) {
-    g.box(bx, FLOOR2_Y + 3, 78, bx + 2, FLOOR2_Y + 8, 80, PAINT_ASHLAR, MAT_STONE);
+  // 2F Open Panoramic Admiralty Chart Terrace floor (x = 51..237, z = 19..128, y = FLOOR2_Y)
+  g.box(scX(32), FLOOR2_Y, sc(12), scX(148), FLOOR2_Y, sc(80), PAINT_ASHLAR, MAT_STONE);
+  // Terrace South & West stone balustrades (open at x = 51, z = 22..53 for stair arrival!)
+  g.box(scX(32), FLOOR2_Y + 1, sc(78), scX(148), FLOOR2_Y + 3, sc(80), PAINT_BLUE, MAT_STONE);
+  g.box(scX(32), FLOOR2_Y + 14, sc(78), scX(148), FLOOR2_Y + 16, sc(80), PAINT_TEAK, MAT_WOOD);
+  g.box(scX(32), FLOOR2_Y + 16, sc(78) - 1, scX(148), FLOOR2_Y + 16, sc(80) + 1, PAINT_TEAK_LIGHT, MAT_WOOD);
+  for (let bx = scX(34); bx <= scX(146); bx += 9) {
+    g.box(bx, FLOOR2_Y + 4, sc(78), bx + 3, FLOOR2_Y + 13, sc(80), PAINT_ASHLAR, MAT_STONE);
   }
-  // West edge balustrade south of stair landing (z = 36..78)
-  g.box(32, FLOOR2_Y + 9, 36, 34, FLOOR2_Y + 10, 78, PAINT_TEAK, MAT_WOOD);
-  for (let bz = 38; bz <= 76; bz += 6) {
-    g.box(32, FLOOR2_Y + 1, bz, 34, FLOOR2_Y + 8, bz + 2, PAINT_ASHLAR, MAT_STONE);
+  // West edge balustrade south of stair landing (z = 58..125)
+  g.box(scX(32), FLOOR2_Y + 14, sc(36), scX(34), FLOOR2_Y + 16, sc(78), PAINT_TEAK, MAT_WOOD);
+  for (let bz = sc(38); bz <= sc(76); bz += 9) {
+    g.box(scX(32), FLOOR2_Y + 1, bz, scX(34), FLOOR2_Y + 13, bz + 3, PAINT_ASHLAR, MAT_STONE);
   }
   // Brass harbor spyglass pedestal on South terrace
-  g.box(112, FLOOR2_Y + 1, 68, 114, FLOOR2_Y + 10, 70, PAINT_IRON, MAT_METAL);
-  g.box(112, FLOOR2_Y + 11, 67, 114, FLOOR2_Y + 12, 74, PAINT_BRONZE, MAT_METAL);
+  g.box(scX(112), FLOOR2_Y + 1, sc(68), scX(114), FLOOR2_Y + 16, sc(70), PAINT_IRON, MAT_METAL);
+  g.box(scX(112) - 1, FLOOR2_Y + 1, sc(68) - 1, scX(114) + 1, FLOOR2_Y + 3, sc(70) + 1, PAINT_BLUE_DARK, MAT_STONE);
+  g.box(scX(112), FLOOR2_Y + 17, sc(67), scX(114), FLOOR2_Y + 19, sc(74), PAINT_BRONZE, MAT_METAL);
+  g.box(scX(112), FLOOR2_Y + 18, sc(73), scX(114), FLOOR2_Y + 19, sc(75), PAINT_BRONZE_LT, MAT_METAL);
 
-  // 2F Harbor-Master Navigation Hall (x = 36..126, z = 14..48, y = FLOOR2_Y+1..EAVES2_Y)
-  g.box(36, FLOOR2_Y + 1, 14, 126, EAVES2_Y, 48, PAINT_PLASTER, MAT_STONE);
-  g.clearBox(40, FLOOR2_Y + 1, 18, 122, EAVES2_Y - 2, 44);
-  // Wide arched doorway opening South onto Chart Terrace (x = 74..88, z = 44..50, y = 45..70)
-  g.clearBox(74, FLOOR2_Y + 1, 43, 88, FLOOR2_Y + 26, 50);
-  g.box(72, FLOOR2_Y + 1, 47, 73, FLOOR2_Y + 27, 49, PAINT_TEAK_DARK, MAT_WOOD);
-  g.box(89, FLOOR2_Y + 1, 47, 90, FLOOR2_Y + 27, 49, PAINT_TEAK_DARK, MAT_WOOD);
-  g.box(72, FLOOR2_Y + 27, 47, 90, FLOOR2_Y + 29, 50, PAINT_TEAK_DARK, MAT_WOOD);
+  // 2F Harbor-Master Navigation Hall (x = 58..202, z = 22..77, y = FLOOR2_Y+1..EAVES2_Y)
+  g.box(scX(36), FLOOR2_Y + 1, sc(14), scX(126), EAVES2_Y, sc(48), PAINT_PLASTER, MAT_STONE);
+  g.clearBox(scX(40), FLOOR2_Y + 1, sc(18), scX(122), EAVES2_Y - 3, sc(44));
 
-  // Timber framing pilasters on 2F Navigation Hall (all 4 facades)
-  for (const fx of [36, 54, 70, 92, 108, 124]) {
-    g.box(fx, FLOOR2_Y + 1, 48, fx + 2, EAVES2_Y, 49, PAINT_TEAK_DARK, MAT_WOOD);
-    g.box(fx, FLOOR2_Y + 1, 13, fx + 2, EAVES2_Y, 14, PAINT_TEAK_DARK, MAT_WOOD);
+  // Wide arched doorway opening South onto Chart Terrace (x = 118..141, z = 69..80, y = 71..112)
+  g.clearBox(scX(74), FLOOR2_Y + 1, sc(43), scX(88), FLOOR2_Y + sc(26), sc(50));
+  const hallFront = makeStoneFrame(g, 'front', sc(48));
+  archRing(hallFront, {
+    center: scX(81),
+    spring: FLOOR2_Y + sc(22),
+    radius: scW(7),
+    thickness: 3,
+    depth: 3,
+    stone: PAINT_ASHLAR,
+    joint: PAINT_BLUE,
+    key: PAINT_BRONZE,
+  });
+  g.box(scX(72), FLOOR2_Y + 1, sc(47), scX(73) + 1, FLOOR2_Y + sc(27), sc(49), PAINT_TEAK_DARK, MAT_WOOD);
+  g.box(scX(89) - 1, FLOOR2_Y + 1, sc(47), scX(90), FLOOR2_Y + sc(27), sc(49), PAINT_TEAK_DARK, MAT_WOOD);
+
+  // Half-timbered framing pilasters & stepped corner piers on 2F Navigation Hall (all 4 facades)
+  for (const fxRaw of [36, 54, 70, 92, 108, 124]) {
+    const fx = scX(fxRaw);
+    g.box(fx, FLOOR2_Y + 1, sc(48), fx + 3, EAVES2_Y, sc(49) + 1, PAINT_TEAK_DARK, MAT_WOOD);
+    g.box(fx, FLOOR2_Y + 1, sc(13) - 1, fx + 3, EAVES2_Y, sc(14), PAINT_TEAK_DARK, MAT_WOOD);
   }
-  g.box(35, FLOOR2_Y + 1, 13, 127, FLOOR2_Y + 3, 49, PAINT_TEAK_DARK, MAT_WOOD);
-  g.box(35, EAVES2_Y - 2, 13, 127, EAVES2_Y, 49, PAINT_TEAK_DARK, MAT_WOOD);
+  // Timber sill & eaves beam bands with warm plaster contrast
+  g.box(scX(35), FLOOR2_Y + 1, sc(13), scX(127), FLOOR2_Y + 5, sc(49), PAINT_TEAK_DARK, MAT_WOOD);
+  g.box(scX(35), EAVES2_Y - 4, sc(13), scX(127), EAVES2_Y, sc(49), PAINT_TEAK_DARK, MAT_WOOD);
+  g.box(scX(36), FLOOR2_Y + 6, sc(48), scX(126), FLOOR2_Y + 8, sc(48), PAINT_PLASTER_WARM, MAT_STONE);
 
   // 2F Recessed Arched Mullion Windows on South, North, West facades
-  carveArchWindow(g, glassPanes, { face: 'front', plane: 47, u0: 44, u1: 58, v0: FLOOR2_Y + 10, v1: FLOOR2_Y + 23 });
-  carveArchWindow(g, glassPanes, { face: 'front', plane: 47, u0: 104, u1: 118, v0: FLOOR2_Y + 10, v1: FLOOR2_Y + 23 });
-  carveArchWindow(g, glassPanes, { face: 'rear', plane: 15, u0: 46, u1: 60, v0: FLOOR2_Y + 10, v1: FLOOR2_Y + 23 });
-  carveArchWindow(g, glassPanes, { face: 'rear', plane: 15, u0: 76, u1: 88, v0: FLOOR2_Y + 10, v1: FLOOR2_Y + 23 });
-  carveArchWindow(g, glassPanes, { face: 'rear', plane: 15, u0: 104, u1: 118, v0: FLOOR2_Y + 10, v1: FLOOR2_Y + 23 });
-  carveArchWindow(g, glassPanes, { face: 'left', plane: 37, u0: 24, u1: 38, v0: FLOOR2_Y + 10, v1: FLOOR2_Y + 23 });
+  carveArchWindow(g, glassPanes, { face: 'front', plane: sc(47), u0: scX(44), u1: scX(58), v0: FLOOR2_Y + sc(10), v1: FLOOR2_Y + sc(23) });
+  carveArchWindow(g, glassPanes, { face: 'front', plane: sc(47), u0: scX(104), u1: scX(118), v0: FLOOR2_Y + sc(10), v1: FLOOR2_Y + sc(23) });
+  carveArchWindow(g, glassPanes, { face: 'rear', plane: sc(15), u0: scX(46), u1: scX(60), v0: FLOOR2_Y + sc(10), v1: FLOOR2_Y + sc(23) });
+  carveArchWindow(g, glassPanes, { face: 'rear', plane: sc(15), u0: scX(76), u1: scX(88), v0: FLOOR2_Y + sc(10), v1: FLOOR2_Y + sc(23) });
+  carveArchWindow(g, glassPanes, { face: 'rear', plane: sc(15), u0: scX(104), u1: scX(118), v0: FLOOR2_Y + sc(10), v1: FLOOR2_Y + sc(23) });
+  carveArchWindow(g, glassPanes, { face: 'left', plane: scX(37), u0: sc(24), u1: sc(38), v0: FLOOR2_Y + sc(10), v1: FLOOR2_Y + sc(23) });
 
-  // Fixed Admiralty Chart Table & Compass Rose inside 2F Navigation Hall
-  g.box(74, FLOOR2_Y + 1, 26, 88, FLOOR2_Y + 9, 34, PAINT_TEAK, MAT_WOOD);
-  g.box(73, FLOOR2_Y + 10, 25, 89, FLOOR2_Y + 10, 35, PAINT_ASHLAR, MAT_STONE);
-  g.box(80, FLOOR2_Y + 11, 29, 82, FLOOR2_Y + 11, 31, PAINT_BRONZE, MAT_METAL);
+  // Fixed Admiralty Chart Table & Brass Compass Rose inside 2F Navigation Hall
+  g.box(scX(74), FLOOR2_Y + 1, sc(26), scX(88), FLOOR2_Y + sc(9), sc(34), PAINT_TEAK, MAT_WOOD);
+  g.box(scX(73), FLOOR2_Y + sc(10), sc(25), scX(89), FLOOR2_Y + sc(10) + 1, sc(35), PAINT_ASHLAR_CREAM, MAT_STONE);
+  g.box(scX(80), FLOOR2_Y + sc(11) + 1, sc(29), scX(82), FLOOR2_Y + sc(11) + 1, sc(31), PAINT_BRONZE_LT, MAT_METAL);
   // 2F warm hanging lantern core with forged-iron suspension chain to ceiling
-  g.box(81, EAVES2_Y - 2, 30, 81, EAVES2_Y, 30, PAINT_IRON, MAT_METAL);
-  g.box(80, EAVES2_Y - 5, 29, 82, EAVES2_Y - 3, 31, PAL.lanternWarm, MAT_GLOW);
+  g.box(scX(81), EAVES2_Y - 4, sc(30), scX(81), EAVES2_Y - 1, sc(30), PAINT_IRON, MAT_METAL);
+  g.box(scX(80), EAVES2_Y - 9, sc(29), scX(82), EAVES2_Y - 5, sc(31), PAINT_LANTERN, MAT_GLOW);
 
   // Watertight Verdigris-Copper Hipped Pavilion Roof (solid attic core above EAVES2_Y, zero slits!)
-  const roofH = ROOF2_PEAK - EAVES2_Y; // 26
-  const baseX0 = 31;
-  const baseX1 = 131;
-  const baseZ0 = 9;
-  const baseZ1 = 53;
+  const roofH = ROOF2_PEAK - EAVES2_Y; // 42
+  const baseX0 = scX(31);
+  const baseX1 = scX(131);
+  const baseZ0 = sc(9);
+  const baseZ1 = sc(53);
   for (let dy = 0; dy <= roofH; dy += 2) {
     const t = dy / roofH;
-    const insetX = Math.floor(t * 28);
-    const insetZ = Math.floor(t * 20);
+    const insetX = Math.floor(t * scW(28));
+    const insetZ = Math.floor(t * sc(20));
     const x0 = baseX0 + insetX;
     const x1 = baseX1 - insetX;
     const z0 = baseZ0 + insetZ;
     const z1 = baseZ1 - insetZ;
     const ry = EAVES2_Y + dy;
     const ryTop = Math.min(ROOF2_PEAK, ry + 1);
-    const colFn = ((dy >> 1) % 2 === 0) ? PAINT_COPPER : PAINT_COPPER_LT;
+    const band = (dy >> 1) % 3;
+    const colFn = band === 0 ? PAINT_COPPER : (band === 1 ? PAINT_COPPER_LT : PAINT_COPPER_DEEP);
     g.box(x0, ry, z0, x1, ryTop, z1, colFn, MAT_METAL);
     // Bronze hip ribs on the 4 corners
-    if (x1 - x0 > 6 && z1 - z0 > 4) {
-      g.box(x0, ry, z0, x0 + 1, ryTop, z0 + 1, PAINT_BRONZE, MAT_METAL);
-      g.box(x1 - 1, ry, z0, x1, ryTop, z0 + 1, PAINT_BRONZE, MAT_METAL);
-      g.box(x0, ry, z1 - 1, x0 + 1, ryTop, z1, PAINT_BRONZE, MAT_METAL);
-      g.box(x1 - 1, ry, z1 - 1, x1, ryTop, z1, PAINT_BRONZE, MAT_METAL);
+    if (x1 - x0 > 10 && z1 - z0 > 6) {
+      g.box(x0, ry, z0, x0 + 2, ryTop, z0 + 2, PAINT_BRONZE, MAT_METAL);
+      g.box(x1 - 2, ry, z0, x1, ryTop, z0 + 2, PAINT_BRONZE, MAT_METAL);
+      g.box(x0, ry, z1 - 2, x0 + 2, ryTop, z1, PAINT_BRONZE, MAT_METAL);
+      g.box(x1 - 2, ry, z1 - 2, x1, ryTop, z1, PAINT_BRONZE, MAT_METAL);
     }
   }
-  // Gilded roof ridge bar & twin ornamental finials
-  g.box(58, ROOF2_PEAK + 1, 30, 104, ROOF2_PEAK + 2, 32, PAINT_BRONZE, MAT_METAL);
-  g.box(59, ROOF2_PEAK + 3, 30, 61, ROOF2_PEAK + 6, 32, PAINT_BRONZE, MAT_METAL);
-  g.box(101, ROOF2_PEAK + 3, 30, 103, ROOF2_PEAK + 6, 32, PAINT_BRONZE, MAT_METAL);
+  // Gilded roof ridge bar & twin ornamental maritime finials
+  g.box(scX(58), ROOF2_PEAK + 1, sc(30), scX(104), ROOF2_PEAK + 3, sc(32), PAINT_BRONZE, MAT_METAL);
+  g.box(scX(59), ROOF2_PEAK + 4, sc(30), scX(61), ROOF2_PEAK + 10, sc(32), PAINT_BRONZE_LT, MAT_METAL);
+  g.box(scX(101), ROOF2_PEAK + 4, sc(30), scX(103), ROOF2_PEAK + 10, sc(32), PAINT_BRONZE_LT, MAT_METAL);
 }
 
 function buildOctagonalBeaconTower(g, glassPanes) {
-  // Grounded East Octagonal Harbor Beacon Lighthouse (center x = 149, z = 31, y = 7..TOWER_PEAK)
-  const cx = 149;
-  const cz = 31;
+  // Grounded East Octagonal Harbor Beacon Lighthouse (center x = 238, z = 50, y = 11..TOWER_PEAK)
+  const cx = scX(149); // 216
+  const cz = sc(31); // 50
 
-  // Square battered bluestone & coral-limestone base integrated with East wing (y = 7..FLOOR2_Y+6)
-  g.box(134, DECK_Y + 1, 16, 164, FLOOR2_Y + 6, 46, PAINT_CORAL, MAT_STONE);
-  g.box(133, DECK_Y + 1, 15, 165, DECK_Y + 8, 47, PAINT_BLUE, MAT_STONE);
-  g.box(133, FLOOR2_Y + 4, 15, 165, FLOOR2_Y + 6, 47, PAINT_BLUE, MAT_STONE);
+  // Square battered bluestone & coral-limestone base integrated with East wing (y = 11..FLOOR2_Y+10)
+  g.box(scX(134), DECK_Y + 1, sc(16), scX(164), FLOOR2_Y + 10, sc(46), PAINT_CORAL, MAT_STONE);
+  g.box(scX(133), DECK_Y + 1, sc(15), scX(165), DECK_Y + sc(8), sc(47), PAINT_BLUE, MAT_STONE);
+  g.box(scX(133), FLOOR2_Y + 6, sc(15), scX(165), FLOOR2_Y + 10, sc(47), PAINT_BLUE_DARK, MAT_STONE);
+  // Corner rusticated quoins on the lighthouse base East & North faces
+  for (let qy = DECK_Y + sc(10); qy <= FLOOR2_Y + 2; qy += 8) {
+    g.box(scX(163), qy, sc(15), scX(165), qy + 4, sc(18), PAINT_ASHLAR, MAT_STONE);
+    g.box(scX(163), qy, sc(44), scX(165), qy + 4, sc(47), PAINT_ASHLAR, MAT_STONE);
+  }
 
-  // Tapered Octagonal Masonry Tower Shaft (y = FLOOR2_Y+7 .. LANTERN_Y-4)
-  for (let y = FLOOR2_Y + 7; y <= LANTERN_Y - 4; y += 1) {
-    const t = (y - (FLOOR2_Y + 7)) / (LANTERN_Y - 4 - (FLOOR2_Y + 7));
-    const r = Math.round(14 - t * 3.5); // tapers 14 -> 10.5
+  // Tapered Octagonal Masonry Tower Shaft (y = FLOOR2_Y+11 .. LANTERN_Y-6)
+  const shaftY0 = FLOOR2_Y + 11;
+  const shaftY1 = LANTERN_Y - 6;
+  for (let y = shaftY0; y <= shaftY1; y += 1) {
+    const t = (y - shaftY0) / Math.max(1, shaftY1 - shaftY0);
+    const r = Math.round(scW(14) - t * scW(3.5)); // tapers 21 -> 16
     const oct = Math.round(r * 1.42);
-    const isBand = (y % 12 === 0 || y % 12 === 1);
-    const colFn = isBand ? PAINT_BLUE : PAINT_ASHLAR;
+    const mod = y % 18;
+    const isBand = mod <= 2;
+    const colFn = isBand ? PAINT_BLUE : (mod === 3 || mod === 17 ? PAINT_CORAL_WARM : PAINT_ASHLAR);
     for (let x = cx - r; x <= cx + r; x += 1) {
       const ax = Math.abs(x - cx);
       for (let z = cz - r; z <= cz + r; z += 1) {
@@ -652,88 +857,95 @@ function buildOctagonalBeaconTower(g, glassPanes) {
     }
   }
   // Arrow-slit lookout recesses on tower East & South faces
-  for (const wy of [64, 86]) {
-    g.clearBox(cx + 9, wy, cz - 1, cx + 14, wy + 7, cz + 1);
-    g.box(cx + 9, wy + 1, cz, cx + 10, wy + 6, cz, PAL.lanternWarm, MAT_GLOW);
-    g.clearBox(cx - 1, wy, cz + 9, cx + 1, wy + 7, cz + 14);
-    g.box(cx, wy + 1, cz + 9, cx, wy + 6, cz + 10, PAL.lanternWarm, MAT_GLOW);
+  for (const wyRaw of [64, 86]) {
+    const wy = sc(wyRaw);
+    g.clearBox(cx + sc(9), wy, cz - 2, cx + sc(14), wy + 11, cz + 2);
+    g.box(cx + sc(9), wy + 2, cz - 1, cx + sc(10), wy + 9, cz + 1, PAINT_LANTERN, MAT_GLOW);
+    g.clearBox(cx - 2, wy, cz + sc(9), cx + 2, wy + 11, cz + sc(14));
+    g.box(cx - 1, wy + 2, cz + sc(9), cx + 1, wy + 9, cz + sc(10), PAINT_LANTERN, MAT_GLOW);
   }
 
-  // Corbelled Stone Gallery Cornice & Iron Railing (y = LANTERN_Y-3 .. LANTERN_Y+2)
-  for (let dy = 0; dy <= 3; dy += 1) {
-    const r = 11 + dy;
+  // Corbelled Stone Gallery Cornice & Iron Railing (y = LANTERN_Y-5 .. LANTERN_Y+3)
+  for (let dy = 0; dy <= 5; dy += 1) {
+    const r = scW(11) + Math.round(dy * 1.0);
     const oct = Math.round(r * 1.42);
+    const colFn = dy >= 4 ? PAINT_ASHLAR : PAINT_BLUE;
     for (let x = cx - r; x <= cx + r; x += 1) {
       const ax = Math.abs(x - cx);
       for (let z = cz - r; z <= cz + r; z += 1) {
         const az = Math.abs(z - cz);
         if (ax + az > oct) continue;
-        g.set(x, LANTERN_Y - 3 + dy, z, PAINT_BLUE(x, LANTERN_Y, z), MAT_STONE);
+        g.set(x, LANTERN_Y - 5 + dy, z, colFn(x, LANTERN_Y, z), MAT_STONE);
       }
     }
   }
-  // Open Lantern Gallery Ring (y = LANTERN_Y+1 .. LANTERN_Y+18)
+
+  // Open Lantern Gallery Ring (y = LANTERN_Y+1 .. LANTERN_Y+29)
   // 4 forged-iron corner mullions framing the open beacon lantern
-  for (const [dx, dz] of [[-7, -7], [7, -7], [-7, 7], [7, 7]]) {
-    g.box(cx + dx - 1, LANTERN_Y + 1, cz + dz - 1, cx + dx + 1, LANTERN_Y + 18, cz + dz + 1, PAINT_IRON, MAT_METAL);
+  const mulD = scW(7); // 10
+  for (const [dx, dz] of [[-mulD, -mulD], [mulD, -mulD], [-mulD, mulD], [mulD, mulD]]) {
+    g.box(cx + dx - 1, LANTERN_Y + 1, cz + dz - 1, cx + dx + 2, LANTERN_Y + sc(18), cz + dz + 2, PAINT_IRON, MAT_METAL);
+    g.box(cx + dx - 2, LANTERN_Y + sc(9), cz + dz - 2, cx + dx + 3, LANTERN_Y + sc(9) + 1, cz + dz + 3, PAINT_BRONZE_DK, MAT_METAL);
   }
-  // Beacon Crystal Core: 4x4x4 emissive_glow (>= 2x2x2 mandatory)
-  g.box(cx - 2, LANTERN_Y + 7, cz - 2, cx + 2, LANTERN_Y + 12, cz + 2, PAL.beaconGlow, MAT_GLOW);
+  // Beacon Crystal Core: 6x6x8 emissive_glow
+  g.box(cx - 3, LANTERN_Y + sc(7), cz - 3, cx + 3, LANTERN_Y + sc(12), cz + 3, PAINT_BEACON, MAT_GLOW);
   // Pedestal directly under beacon core (connected to gallery slab, zero detached cells)
-  g.box(cx - 3, LANTERN_Y + 1, cz - 3, cx + 3, LANTERN_Y + 6, cz + 3, PAINT_BRONZE, MAT_METAL);
+  g.box(cx - 5, LANTERN_Y + 1, cz - 5, cx + 5, LANTERN_Y + sc(6), cz + 5, PAINT_BRONZE, MAT_METAL);
+  g.box(cx - 6, LANTERN_Y + 1, cz - 6, cx + 6, LANTERN_Y + 3, cz + 6, PAINT_IRON_DARK, MAT_METAL);
 
   // 4 Lantern Room Glass Panes (N/S/E/W)
   glassPanes.push(
     Object.freeze({
-      position: Object.freeze([toLX(cx + 0.5), toLY(LANTERN_Y + 10), toLZ(cz + 8.5)]),
+      position: Object.freeze([toLX(cx + 0.5), toLY(LANTERN_Y + sc(10)), toLZ(cz + sc(8.5))]),
       size: Object.freeze([1.2, 1.5]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xfff0b8,
     }),
     Object.freeze({
-      position: Object.freeze([toLX(cx + 0.5), toLY(LANTERN_Y + 10), toLZ(cz - 7.5)]),
+      position: Object.freeze([toLX(cx + 0.5), toLY(LANTERN_Y + sc(10)), toLZ(cz - sc(7.5))]),
       size: Object.freeze([1.2, 1.5]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xfff0b8,
     }),
     Object.freeze({
-      position: Object.freeze([toLX(cx + 8.5), toLY(LANTERN_Y + 10), toLZ(cz + 0.5)]),
+      position: Object.freeze([toLX(cx + scW(8.5)), toLY(LANTERN_Y + sc(10)), toLZ(cz + 0.5)]),
       size: Object.freeze([1.2, 1.5]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(4), 0]),
       tint: 0xfff0b8,
     }),
     Object.freeze({
-      position: Object.freeze([toLX(cx - 7.5), toLY(LANTERN_Y + 10), toLZ(cz + 0.5)]),
+      position: Object.freeze([toLX(cx - scW(7.5)), toLY(LANTERN_Y + sc(10)), toLZ(cz + 0.5)]),
       size: Object.freeze([1.2, 1.5]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(4), 0]),
       tint: 0xfff0b8,
     }),
   );
 
-  // Solid Verdigris-Copper Octagonal Cupola Dome & Spire Finial (y = LANTERN_Y+18 .. TOWER_PEAK)
-  for (let dy = 0; dy <= 18; dy += 1) {
-    const t = dy / 18;
-    const r = Math.max(1, Math.round(11 * Math.cos(t * Math.PI * 0.46)));
+  // Solid Verdigris-Copper Octagonal Cupola Dome & Spire Finial (y = LANTERN_Y+29 .. TOWER_PEAK)
+  const domeH = sc(18); // 29
+  for (let dy = 0; dy <= domeH; dy += 1) {
+    const t = dy / domeH;
+    const r = Math.max(2, Math.round(scW(11) * Math.cos(t * Math.PI * 0.46)));
     const oct = Math.round(r * 1.42);
-    const colFn = (dy % 3 === 0) ? PAINT_COPPER_LT : PAINT_COPPER;
+    const colFn = (dy % 4 === 0) ? PAINT_COPPER_LT : (dy % 4 === 2 ? PAINT_COPPER_DEEP : PAINT_COPPER);
     for (let x = cx - r; x <= cx + r; x += 1) {
       const ax = Math.abs(x - cx);
       for (let z = cz - r; z <= cz + r; z += 1) {
         const az = Math.abs(z - cz);
         if (ax + az > oct) continue;
-        g.set(x, LANTERN_Y + 18 + dy, z, colFn(x, dy, z), MAT_METAL);
+        g.set(x, LANTERN_Y + domeH + dy, z, colFn(x, dy, z), MAT_METAL);
       }
     }
   }
   // Gilded finial rod connecting cleanly to weathervane pivot
-  g.box(cx - 1, LANTERN_Y + 35, cz - 1, cx + 1, TOWER_PEAK, cz + 1, PAINT_BRONZE, MAT_METAL);
+  g.box(cx - 1, LANTERN_Y + sc(35), cz - 1, cx + 1, TOWER_PEAK, cz + 1, PAINT_BRONZE_LT, MAT_METAL);
 }
 
 function buildClothParts() {
   return Object.freeze([
     // South customs arch flanking Admiralty banners
     Object.freeze({
-      position: Object.freeze([toLX(71), toLY(32), toLZ(83.2)]),
+      position: Object.freeze([toLX(scX(71)), toLY(sc(32)), toLZ(sc(83.2))]),
       size: Object.freeze([0.75, 1.8]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.bannerTeal,
@@ -742,7 +954,7 @@ function buildClothParts() {
       phase: 0.0,
     }),
     Object.freeze({
-      position: Object.freeze([toLX(109), toLY(32), toLZ(83.2)]),
+      position: Object.freeze([toLX(scX(109)), toLY(sc(32)), toLZ(sc(83.2))]),
       size: Object.freeze([0.75, 1.8]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.bannerSaffron,
@@ -752,7 +964,7 @@ function buildClothParts() {
     }),
     // North town-side archway banners
     Object.freeze({
-      position: Object.freeze([toLX(71), toLY(32), toLZ(9.2)]),
+      position: Object.freeze([toLX(scX(71)), toLY(sc(32)), toLZ(sc(9.2))]),
       size: Object.freeze([0.75, 1.8]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.bannerSaffron,
@@ -761,7 +973,7 @@ function buildClothParts() {
       phase: 1.4,
     }),
     Object.freeze({
-      position: Object.freeze([toLX(109), toLY(32), toLZ(9.2)]),
+      position: Object.freeze([toLX(scX(109)), toLY(sc(32)), toLZ(sc(9.2))]),
       size: Object.freeze([0.75, 1.8]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.bannerTeal,
@@ -771,7 +983,7 @@ function buildClothParts() {
     }),
     // 2F Navigation Hall terrace pennants
     Object.freeze({
-      position: Object.freeze([toLX(65), toLY(74), toLZ(50.2)]),
+      position: Object.freeze([toLX(scX(65)), toLY(sc(74)), toLZ(sc(50.2))]),
       size: Object.freeze([0.65, 1.5]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.bannerCrimson,
@@ -780,7 +992,7 @@ function buildClothParts() {
       phase: 2.8,
     }),
     Object.freeze({
-      position: Object.freeze([toLX(97), toLY(74), toLZ(50.2)]),
+      position: Object.freeze([toLX(scX(97)), toLY(sc(74)), toLZ(sc(50.2))]),
       size: Object.freeze([0.65, 1.5]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.bannerCrimson,
@@ -796,7 +1008,7 @@ function buildLocalSubmeshBuffers(dimX, dimY, dimZ, pivotGx, pivotGy, pivotGz, f
   fillFn(sg);
   const meshed = sg.meshWithBakedAO({ lodStep: isLod1 ? 2 : 1 });
   const raw = Array.isArray(meshed) ? meshed : (meshed.buffers || []);
-  // Shift submesh vertices so pivot sits strictly at local (0, 0, 0) — ZERO double-offset!
+  // Shift submesh vertices so pivot sits strictly at local (0, 0, 0) - ZERO double-offset!
   const occ = measureOccupied(sg);
   const meshCenterX = (occ.minX + occ.maxX + 1) * 0.5;
   const meshCenterZ = (occ.minZ + occ.maxZ + 1) * 0.5;
@@ -848,45 +1060,44 @@ function attachKineticChildren(handle, isLod1) {
   if (!root) return;
   if (!Array.isArray(root.children)) root.children = [];
 
-  // 1. Swiveling West Pier Harbor Cargo Crane Boom (pivot at local 0,0,0 -> world [toLX(24), toLY(32), toLZ(122)])
-  const craneBufs = buildLocalSubmeshBuffers(28, 14, 10, 4, 2, 5, (sg) => {
-    // Diagonal timber jib boom extending +X over the harbor basin + hanging iron hook block
-    for (let i = 0; i <= 20; i += 1) {
-      const by = 2 + Math.floor(i * 0.45);
-      sg.box(4 + i, by, 4, 5 + i, by + 1, 5, PAINT_TEAK, MAT_WOOD);
+  // 1. Swiveling West Pier Harbor Cargo Crane Boom (scaled 1.6x to 0.0625m)
+  const craneBufs = buildLocalSubmeshBuffers(46, 24, 16, 6, 3, 8, (sg) => {
+    for (let i = 0; i <= 32; i += 1) {
+      const by = 3 + Math.floor(i * 0.45);
+      sg.box(6 + i, by, 7, 8 + i, by + 2, 9, PAINT_TEAK, MAT_WOOD);
     }
-    sg.box(3, 1, 3, 6, 4, 6, PAINT_IRON, MAT_METAL);
-    // Counterweight beam on -X
-    sg.box(0, 2, 4, 3, 4, 5, PAINT_BLUE, MAT_STONE);
-    // Hanging hoist cable & iron cargo hook at boom tip
-    sg.box(24, 3, 4, 24, 11, 5, PAINT_IRON, MAT_METAL);
-    sg.box(23, 1, 3, 25, 3, 6, PAINT_BRONZE, MAT_METAL);
+    sg.box(5, 2, 5, 10, 6, 11, PAINT_IRON, MAT_METAL);
+    // Counterweight stone block on -X
+    sg.box(0, 3, 6, 5, 7, 10, PAINT_BLUE, MAT_STONE);
+    // Hanging hoist cable & bronze pulley hook at boom tip
+    sg.box(38, 5, 7, 39, 18, 8, PAINT_IRON, MAT_METAL);
+    sg.box(36, 2, 6, 41, 5, 10, PAINT_BRONZE, MAT_METAL);
   }, isLod1);
 
-  // 2. Swinging Customs Archway Oak-and-Iron Gate Leaf (hinge at x=76, y=7, z=78)
-  const gateBufs = buildLocalSubmeshBuffers(14, 24, 4, 1, 0, 2, (sg) => {
-    sg.box(0, 0, 1, 12, 22, 2, PAINT_TEAK_DARK, MAT_WOOD);
-    sg.box(0, 3, 0, 12, 4, 3, PAINT_IRON, MAT_METAL);
-    sg.box(0, 11, 0, 12, 12, 3, PAINT_IRON, MAT_METAL);
-    sg.box(0, 19, 0, 12, 20, 3, PAINT_IRON, MAT_METAL);
-    sg.box(9, 10, 0, 10, 12, 3, PAINT_BRONZE, MAT_METAL);
+  // 2. Swinging Customs Archway Oak-and-Iron Gate Leaf (hinge at x=122, y=11, z=125)
+  const gateBufs = buildLocalSubmeshBuffers(22, 38, 6, 1, 0, 3, (sg) => {
+    sg.box(0, 0, 2, 19, 35, 3, PAINT_TEAK_DARK, MAT_WOOD);
+    sg.box(0, 5, 1, 19, 7, 4, PAINT_IRON, MAT_METAL);
+    sg.box(0, 17, 1, 19, 19, 4, PAINT_IRON, MAT_METAL);
+    sg.box(0, 30, 1, 19, 32, 4, PAINT_IRON, MAT_METAL);
+    sg.box(14, 16, 1, 16, 19, 4, PAINT_BRONZE_LT, MAT_METAL);
   }, isLod1);
 
   // 3. Rotating Bronze Fresnel Lens Cage inside Beacon Lantern (centered on pivot)
-  const fresnelBufs = buildLocalSubmeshBuffers(12, 10, 12, 6, 5, 6, (sg) => {
-    for (const [dx, dz] of [[-4, 0], [4, 0], [0, -4], [0, 4]]) {
-      sg.box(6 + dx, 1, 6 + dz, 6 + dx, 8, 6 + dz, PAINT_BRONZE, MAT_METAL);
+  const fresnelBufs = buildLocalSubmeshBuffers(20, 16, 20, 10, 8, 10, (sg) => {
+    for (const [dx, dz] of [[-6, 0], [6, 0], [0, -6], [0, 6]]) {
+      sg.box(10 + dx, 2, 10 + dz, 10 + dx + 1, 13, 10 + dz + 1, PAINT_BRONZE, MAT_METAL);
     }
-    sg.box(2, 1, 2, 10, 1, 10, PAINT_BRONZE, MAT_METAL);
-    sg.box(2, 8, 2, 10, 8, 10, PAINT_BRONZE, MAT_METAL);
-    sg.clearBox(3, 1, 3, 9, 8, 9);
+    sg.box(3, 2, 3, 17, 3, 17, PAINT_BRONZE_LT, MAT_METAL);
+    sg.box(3, 12, 3, 17, 13, 17, PAINT_BRONZE_LT, MAT_METAL);
+    sg.clearBox(5, 2, 5, 15, 13, 15);
   }, isLod1);
 
   // 4. Summit Maritime Weathervane (centered on finial tip)
-  const vaneBufs = buildLocalSubmeshBuffers(14, 6, 4, 7, 2, 2, (sg) => {
-    sg.box(1, 2, 1, 12, 3, 2, PAINT_BRONZE, MAT_METAL);
-    sg.box(11, 1, 1, 13, 4, 2, PAINT_BRONZE, MAT_METAL);
-    sg.box(0, 1, 1, 3, 4, 2, PAINT_IRON, MAT_METAL);
+  const vaneBufs = buildLocalSubmeshBuffers(22, 10, 6, 11, 3, 3, (sg) => {
+    sg.box(2, 3, 2, 19, 5, 3, PAINT_BRONZE_LT, MAT_METAL);
+    sg.box(17, 1, 2, 21, 7, 3, PAINT_BRONZE, MAT_METAL);
+    sg.box(0, 1, 2, 5, 7, 3, PAINT_IRON, MAT_METAL);
   }, isLod1);
 
   const defs = [

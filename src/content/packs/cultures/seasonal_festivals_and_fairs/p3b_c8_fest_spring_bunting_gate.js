@@ -1,62 +1,69 @@
 /**
  * @file src/content/packs/cultures/seasonal_festivals_and_fairs/p3b_c8_fest_spring_bunting_gate.js
- * Phase 3 (Wave P3B08 Seat 3) Standalone Seasonal Festivals & Fairs Module:
+ * Phase 3 (Wave U1F17 Variant B 0.0625m) Standalone Seasonal Festivals & Fairs Module:
  * `c8_fest_spring_bunting_gate` - 春耕彩旗门
  * (Vernal Plowing Bunting Archway, 2 Stories).
  *
- * Phase 3 P3B08 Guarantees:
+ * Variant B 6.25cm Guarantees (`VS = 0.0625m`, `S = 1.28`):
  *  1. Two real named movable child meshes (`spring_festival_gate_bell`,
  *     `spring_bunting_crest_sign`) with real geometry buffers mounted on `handle.object3D`
  *     (`getObjectByName(node)` 100% hit), bound to `kineticParts` and `atomicSpec` `control` ports.
- *  2. Grand unobstructed central carriage archway (2.96m wide x 2.88m tall carved via `g.clearBox`,
- *     zero glass in passage) + East pedestrian blessing alcove + continuous 1:2 L-shaped
- *     ceremonial stone-and-oak staircase (NW -> SW, rise 0.08m, run 0.16m, width 1.20m) connecting
- *     the ground boulevard (0.16m) to the 2F Garland & Lantern Gallery (3.20m), ensuring zero
- *     `levels_disconnected`, zero `portal_obstructed`, zero `glass_in_passage`, zero `detached_cells`.
- *  3. Eight four-color spring prayer bunting flags (`clothParts`, strictly `pin: 'top'`) hung flush
- *     from wall-anchored oak-and-iron crossbars with active staggered wind-sway kinematics
- *     (`amplitude: 0.085–0.11`, `frequency: 1.75–2.25`, staggered `phase`).
- *  4. Twin front dry-carved limestone welcoming flower basins paired with `waterLayout` v2
- *     (zero baked water voxels).
+ *  2. Grand unobstructed central carriage archway (`2.9375m` wide x `2.75m` tall, framed by
+ *     `ArchitecturalRelief.js` `archRing` voussoirs and carved via `g.clearBox`, zero glass in
+ *     passage) + East pedestrian blessing alcove (`archRing`-framed) + continuous 1:2 L-shaped
+ *     ceremonial stone-and-oak staircase connecting the ground boulevard (`0.1875m`) to the 2F
+ *     Garland & Lantern Gallery (`3.1875m`).
+ *  3. Full `VoxelV3SurfaceCraft.js` `paint()` surface craft across all limestone, oak, cobble,
+ *     sage/terracotta roof, and gilded bronze surfaces, plus 6.25cm `steppedPier` pilasters.
+ *  4. Eight four-color spring prayer bunting flags (`clothParts`, strictly `pin: 'top'`) and
+ *     twin front dry-carved limestone welcoming flower basins paired with `WATER_LAYOUT_V2`.
  *  5. Top-level static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`, `atomicSpec`,
- *     `furnishingMeta`, `kineticParts`) passing `readAtomicSpec(entry)` without calling `build()`.
+ *     `furnishingMeta`, `kineticParts`, `WATER_LAYOUT_V2`) passing `readAtomicSpec(entry)` without
+ *     calling `build()`.
  */
 
-import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { VoxelCraftGrid, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c8_fest_spring_bunting_gate';
 
-const VS = 0.08; // 80mm limestone, warm oak & spring blossom archway lattice (13.44m x 10.56m x 9.28m)
-const W = 168;
-const H = 132;
-const D = 116;
+const VS = 0.0625; // 62.5mm limestone, warm oak & spring blossom archway lattice
+const S = 1.28; // 0.08 / 0.0625
+const sc = (n) => Math.round(n * S);
 
-const A = 28; // Gatehouse West pier outer face
-const B = 140; // Gatehouse East pier outer face
-const C = 32; // Gatehouse North outer face
-const D_WALL = 84; // Gatehouse South outer face
-const MID_X = 84;
-const MID_Z = 58;
+const W = 216;
+const H = 170;
+const D = 150;
+
+const A = sc(28); // 36 Gatehouse West pier outer face
+const B = sc(140); // 179 Gatehouse East pier outer face
+const C = sc(32); // 41 Gatehouse North outer face
+const D_WALL = sc(84); // 108 Gatehouse South outer face
+const MID_X = sc(84); // 108
+const MID_Z = sc(58); // 74
 
 const GRADE = 0; // Flush ground seating at Y = 0
-const FLOOR1_TOP = 2; // Walkable cobbled ceremonial boulevard at y = 0.16m
-const GALLERY_SLAB = 38; // 2F gallery slab y = 38..39, walkable top at y = 40 (3.20m)
-const GALLERY_TOP = 40;
-const PLATE = 74; // Festive pavilion eave plate at y = 5.92m
-const RIDGE_Y = 102; // Ceremonial ridge at y = 8.16m
+const FLOOR1_TOP = sc(2); // 3 -> 0.1875m walkable cobbled ceremonial boulevard
+const GALLERY_SLAB = sc(38); // 49 -> 2F gallery slab
+const GALLERY_TOP = sc(40); // 51 -> 3.1875m walkable 2F gallery top
+const PLATE = sc(74); // 95 -> 5.9375m festive pavilion eave plate
+const RIDGE_Y = sc(102); // 131 -> 8.1875m ceremonial ridge
 
-// Grand central triumphal carriage archway: 37 vx = 2.96m wide x 34 vx = 2.72m tall
-const ARCH_HALF = 18;
-const ARCH_H = 34;
+// Grand central triumphal carriage archway: 47 vx = 2.9375m wide x 44 vx = 2.75m tall
+const ARCH_HALF = sc(18); // 23
+const ARCH_H = sc(34); // 44
 
 const r4 = (n) => +n.toFixed(4);
 const toM = (cells) => r4(cells * VS);
 
-// Symmetric cobbled boulevard footprint: minX = 12..156 (84.5), minZ = 12..104 (58.5)
-const NOMINAL_CX = 84.5;
-const NOMINAL_CZ = 58.5;
+// Symmetric cobbled boulevard footprint: minX = 15..200, minZ = 15..133
+const BOUL_X0 = sc(12); // 15
+const BOUL_X1 = sc(156); // 200
+const BOUL_Z0 = sc(12); // 15
+const BOUL_Z1 = sc(104); // 133
+const NOMINAL_CX = (BOUL_X0 + BOUL_X1 + 1) * 0.5;
+const NOMINAL_CZ = (BOUL_Z0 + BOUL_Z1 + 1) * 0.5;
 const lx = (gx) => r4((gx - NOMINAL_CX) * VS);
 const ly = (gy) => r4(gy * VS);
 const lz = (gz) => r4((gz - NOMINAL_CZ) * VS);
@@ -72,21 +79,21 @@ export const WATER_LAYOUT_V2 = Object.freeze({
     Object.freeze({
       id: 'spring_gate_west_welcoming_basin',
       shape: 'box',
-      min: Object.freeze([lx(32), ly(3), lz(90)]),
-      max: Object.freeze([lx(52), ly(8), lz(98)]),
-      floorY: ly(3),
-      rimY: ly(8),
-      surfaceY: ly(6.8),
+      min: Object.freeze([lx(sc(32)), ly(sc(3)), lz(sc(90))]),
+      max: Object.freeze([lx(sc(52)), ly(sc(8)), lz(sc(98))]),
+      floorY: ly(sc(3)),
+      rimY: ly(sc(8)),
+      surfaceY: ly(sc(7) - 0.3),
       tint: 0x4a8fc9,
     }),
     Object.freeze({
       id: 'spring_gate_east_welcoming_basin',
       shape: 'box',
-      min: Object.freeze([lx(116), ly(3), lz(90)]),
-      max: Object.freeze([lx(136), ly(8), lz(98)]),
-      floorY: ly(3),
-      rimY: ly(8),
-      surfaceY: ly(6.8),
+      min: Object.freeze([lx(sc(116)), ly(sc(3)), lz(sc(90))]),
+      max: Object.freeze([lx(sc(136)), ly(sc(8)), lz(sc(98))]),
+      floorY: ly(sc(3)),
+      rimY: ly(sc(8)),
+      surfaceY: ly(sc(7) - 0.3),
       tint: 0x4a8fc9,
     }),
   ]),
@@ -102,6 +109,7 @@ export const facadePlan = Object.freeze({
   plate: PLATE,
   stories: 2,
   floors: 2,
+  voxelSizeMeters: VS,
 });
 
 export const spec = Object.freeze({
@@ -159,15 +167,15 @@ export const interiorMeta = Object.freeze({
     Object.freeze({
       id: 'spring_gate_east_alcove_arch',
       face: 'front',
-      clearWidthMeters: toM(15),
-      clearHeightMeters: toM(30),
+      clearWidthMeters: toM(sc(15)),
+      clearHeightMeters: toM(sc(30)),
       boundsVoxels: Object.freeze({
-        x0: 116,
-        x1: 130,
+        x0: sc(116),
+        x1: sc(130),
         y0: FLOOR1_TOP,
-        y1: FLOOR1_TOP + 29,
-        z0: C - 2,
-        z1: D_WALL + 2,
+        y1: FLOOR1_TOP + sc(29),
+        z0: C - 3,
+        z1: D_WALL + 3,
       }),
     }),
   ]),
@@ -190,7 +198,7 @@ export const interiorMeta = Object.freeze({
       name: '二层彩绸灯笼庆典花廊',
       story: 2,
       floorY: ly(GALLERY_TOP),
-      ceilingY: ly(PLATE - 2),
+      ceilingY: ly(PLATE - 3),
       bounds: Object.freeze({
         minX: lx(A),
         maxX: lx(B),
@@ -223,7 +231,7 @@ export const kineticParts = Object.freeze([
     node: BELL_NODE,
     mode: 'hinge',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([lx(MID_X + 0.5), ly(PLATE - 3), lz(MID_Z + 0.5)]),
+    pivot: Object.freeze([lx(MID_X + 0.5), ly(PLATE - 4), lz(MID_Z + 0.5)]),
     amplitude: 0.16,
     speed: 0.72,
   }),
@@ -231,7 +239,7 @@ export const kineticParts = Object.freeze([
     node: SIGN_NODE,
     mode: 'hinge',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([lx(58.5), ly(34), lz(D_WALL + 4.5)]),
+    pivot: Object.freeze([lx(sc(58) + 0.5), ly(sc(34)), lz(D_WALL + 6)]),
     amplitude: 0.14,
     speed: 0.65,
   }),
@@ -241,35 +249,35 @@ export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
     makeSocket(
       'sock_spring_gate_central_arch',
-      [lx(MID_X + 0.5), ly(FLOOR1_TOP), lz(D_WALL + 16)],
-      [lx(MID_X + 0.5), ly(FLOOR1_TOP), lz(D_WALL + 2)],
-      [lx(MID_X + 0.5), ly(FLOOR1_TOP), lz(C - 12)],
+      [lx(MID_X + 0.5), ly(FLOOR1_TOP), lz(D_WALL + sc(16))],
+      [lx(MID_X + 0.5), ly(FLOOR1_TOP), lz(D_WALL + 3)],
+      [lx(MID_X + 0.5), ly(FLOOR1_TOP), lz(C - sc(12))],
     ),
     makeSocket(
       'sock_spring_gate_bell',
-      [lx(MID_X + 0.5), ly(GALLERY_TOP), lz(MID_Z + 12)],
-      [lx(MID_X + 0.5), ly(PLATE - 10), lz(MID_Z + 2)],
-      [lx(MID_X + 0.5), ly(GALLERY_TOP), lz(MID_Z + 16)],
+      [lx(MID_X + 0.5), ly(GALLERY_TOP), lz(MID_Z + sc(12))],
+      [lx(MID_X + 0.5), ly(PLATE - sc(10)), lz(MID_Z + 3)],
+      [lx(MID_X + 0.5), ly(GALLERY_TOP), lz(MID_Z + sc(16))],
       BELL_NODE,
     ),
     makeSocket(
       'sock_spring_gate_crest_sign',
-      [lx(58.5), ly(FLOOR1_TOP), lz(D_WALL + 14)],
-      [lx(58.5), ly(28), lz(D_WALL + 4.5)],
-      [lx(58.5), ly(FLOOR1_TOP), lz(D_WALL + 16)],
+      [lx(sc(58) + 0.5), ly(FLOOR1_TOP), lz(D_WALL + sc(14))],
+      [lx(sc(58) + 0.5), ly(sc(28)), lz(D_WALL + 6)],
+      [lx(sc(58) + 0.5), ly(FLOOR1_TOP), lz(D_WALL + sc(16))],
       SIGN_NODE,
     ),
     makeSocket(
       'sock_spring_gate_welcoming_basin',
-      [lx(42), ly(FLOOR1_TOP), lz(102)],
-      [lx(42), ly(7), lz(98)],
-      [lx(42), ly(FLOOR1_TOP), lz(104)],
+      [lx(sc(42)), ly(FLOOR1_TOP), lz(sc(102))],
+      [lx(sc(42)), ly(sc(7)), lz(sc(98))],
+      [lx(sc(42)), ly(FLOOR1_TOP), lz(sc(104))],
     ),
     makeSocket(
       'sock_spring_gate_festival_edict',
-      [lx(123), ly(FLOOR1_TOP), lz(D_WALL + 12)],
-      [lx(123), ly(18), lz(D_WALL + 2)],
-      [lx(123), ly(FLOOR1_TOP), lz(D_WALL + 14)],
+      [lx(sc(123)), ly(FLOOR1_TOP), lz(D_WALL + sc(12))],
+      [lx(sc(123)), ly(sc(18)), lz(D_WALL + 3)],
+      [lx(sc(123)), ly(FLOOR1_TOP), lz(D_WALL + sc(14))],
     ),
   ]),
 });
@@ -288,26 +296,26 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: BELL_NODE,
       socket: 'sock_spring_gate_bell',
-      at: Object.freeze([lx(MID_X + 0.5), ly(PLATE - 10), lz(MID_Z + 0.5)]),
+      at: Object.freeze([lx(MID_X + 0.5), ly(PLATE - sc(10)), lz(MID_Z + 0.5)]),
     }),
     Object.freeze({
       id: 'spring_gate_crest_sign_swing',
       kind: 'control',
       node: SIGN_NODE,
       socket: 'sock_spring_gate_crest_sign',
-      at: Object.freeze([lx(58.5), ly(28), lz(D_WALL + 4.5)]),
+      at: Object.freeze([lx(sc(58) + 0.5), ly(sc(28)), lz(D_WALL + 6)]),
     }),
     Object.freeze({
       id: 'spring_gate_welcoming_basin',
       kind: 'water',
       socket: 'sock_spring_gate_welcoming_basin',
-      at: Object.freeze([lx(42), ly(6.8), lz(94)]),
+      at: Object.freeze([lx(sc(42)), ly(sc(7) - 0.3), lz(sc(94))]),
     }),
     Object.freeze({
       id: 'spring_gate_festival_edict',
       kind: 'text',
       socket: 'sock_spring_gate_festival_edict',
-      at: Object.freeze([lx(123), ly(18), lz(D_WALL + 1)]),
+      at: Object.freeze([lx(sc(123)), ly(sc(18)), lz(D_WALL + 2)]),
     }),
   ]),
 });
@@ -339,6 +347,27 @@ const COL = Object.freeze({
   lanternGlow: 0xffd275,
 });
 
+function makeMats() {
+  return {
+    limestoneA: paint('ashlar', COL.limestoneA),
+    limestoneB: paint('ashlar', COL.limestoneB),
+    limestoneTrim: paint('ashlar', COL.limestoneTrim),
+    cobbleA: paint('ashlar', COL.cobbleA),
+    cobbleB: paint('ashlar', COL.cobbleB),
+    oakDark: paint('timber', COL.oakDark),
+    oakWarm: paint('timber', COL.oakWarm),
+    roofSage: paint('ashlar', COL.roofSage),
+    roofSageDark: paint('ashlar', COL.roofSageDark),
+    roofTerracotta: paint('ashlar', COL.roofTerracotta),
+    goldBronze: paint('metal', COL.goldBronze),
+    iron: paint('metal', COL.iron),
+    vineGreen: paint('plaster', COL.vineGreen),
+    blossomPink: paint('plaster', COL.blossomPink),
+    marigoldGold: paint('plaster', COL.marigoldGold),
+    buntingRose: paint('plaster', COL.buntingRose),
+  };
+}
+
 function measureOccupiedBounds(g) {
   let minX = W;
   let maxX = -1;
@@ -359,218 +388,284 @@ function measureOccupiedBounds(g) {
   return { minX, maxX, minZ, maxZ };
 }
 
-export function build(id = entryId, ctx = {}) {
+export function build(idOrCtx = entryId, maybeCtx = {}) {
+  const isObj = typeof idOrCtx === 'object' && idOrCtx !== null;
+  const id = isObj ? (idOrCtx.id ?? entryId) : (idOrCtx || entryId);
+  const ctx = isObj ? idOrCtx : (maybeCtx || {});
+  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
+
   const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS });
+  const mats = makeMats();
   const rawPanes = [];
   const rawCloths = [];
 
   // =========================================================================
   // 1. FLUSH COBBLED CEREMONIAL BOULEVARD & TWIN DRY WELCOMING BASINS
   // =========================================================================
-  // Symmetric cobbled terrace seated flush at y = 0 (minX=12..156, minZ=12..104)
-  g.box(12, 0, 12, 156, 0, 104, COL.cobbleB);
-  g.box(16, 1, 14, 152, 1, 102, COL.cobbleA);
+  // Symmetric cobbled terrace seated flush at y = 0
+  g.box(BOUL_X0, 0, BOUL_Z0, BOUL_X1, 0, BOUL_Z1, COL.cobbleB);
+  g.box(sc(16), 1, sc(14), sc(152), 2, sc(102), mats.cobbleA);
 
-  // Twin Front (+Z) Dry-Carved Limestone Welcoming Basins (ZERO baked water voxels!)
-  for (const [bx0, bx1] of [[30, 54], [114, 138]]) {
-    g.box(bx0, 0, 88, bx1, 7, 100, COL.limestoneB);
-    g.box(bx0 - 1, 7, 87, bx1 + 1, 8, 101, COL.limestoneTrim);
-    g.clearBox(bx0 + 2, 3, 90, bx1 - 2, 10, 98);
+  // Twin Front (+Z) Dry-Carved Limestone Welcoming Basins (ZERO baked water voxels)
+  for (const [bx0, bx1] of [
+    [sc(30), sc(54)],
+    [sc(114), sc(138)],
+  ]) {
+    g.box(bx0, 0, sc(88), bx1, sc(7), sc(100), mats.limestoneB);
+    g.box(bx0 - 1, sc(7), sc(87), bx1 + 1, sc(8), sc(101), mats.limestoneTrim);
+    g.clearBox(bx0 + 3, sc(3), sc(90), bx1 - 3, sc(10), sc(98));
     // Blossom tufts anchored on outer rim corners
-    g.box(bx0, 8, 98, bx0 + 2, 9, 100, COL.vineGreen);
-    g.box(bx0 + 1, 10, 99, bx0 + 1, 10, 99, COL.blossomPink);
+    g.box(bx0, sc(8), sc(98), bx0 + 3, sc(9) + 1, sc(100), mats.vineGreen);
+    g.box(bx0 + 1, sc(10), sc(99), bx0 + 2, sc(10) + 1, sc(99), mats.blossomPink);
   }
-  // Rear (-Z) East Blossom Urn Planter (West side reserved for ceremonial staircase!)
-  g.box(118, 0, 18, 136, 7, 26, COL.limestoneB);
-  g.box(120, 8, 19, 134, 10, 25, COL.vineGreen);
-  g.box(122, 11, 20, 125, 11, 23, COL.blossomPink);
-  g.box(129, 11, 21, 132, 11, 24, COL.marigoldGold);
+  // Rear (-Z) East Blossom Urn Planter (West side reserved for ceremonial staircase)
+  g.box(sc(118), 0, sc(18), sc(136), sc(7), sc(26), mats.limestoneB);
+  g.box(sc(120), sc(8), sc(19), sc(134), sc(10), sc(25), mats.vineGreen);
+  g.box(sc(122), sc(11), sc(20), sc(125), sc(11) + 1, sc(23), mats.blossomPink);
+  g.box(sc(129), sc(11), sc(21), sc(132), sc(11) + 1, sc(24), mats.marigoldGold);
 
   // =========================================================================
-  // 2. LIMESTONE GATEHOUSE PIERS, GRAND ARCHWAY & BLOSSOM GARLANDS
+  // 2. LIMESTONE GATEHOUSE PIERS, GRAND ARCHWAY & 6.25cm ARCHITECTURAL RELIEF
   // =========================================================================
-  g.box(A, FLOOR1_TOP, C, B, GALLERY_SLAB - 1, D_WALL, COL.limestoneA);
+  g.box(A, FLOOR1_TOP, C, B, GALLERY_SLAB - 1, D_WALL, mats.limestoneA);
   // Coursed limestone bands & upper cornice
-  for (let y = FLOOR1_TOP + 6; y < GALLERY_SLAB - 3; y += 8) {
-    g.box(A, y, C, B, y, C + 1, COL.limestoneB);
-    g.box(A, y, D_WALL - 1, B, y, D_WALL, COL.limestoneB);
+  for (let y = FLOOR1_TOP + 8; y < GALLERY_SLAB - 4; y += 10) {
+    g.box(A, y, C, B, y + 1, C + 1, mats.limestoneB);
+    g.box(A, y, D_WALL - 1, B, y + 1, D_WALL, mats.limestoneB);
   }
-  g.box(A - 2, GALLERY_SLAB - 2, C - 2, B + 2, GALLERY_SLAB - 1, D_WALL + 2, COL.limestoneTrim);
+  g.box(A - 3, GALLERY_SLAB - 3, C - 3, B + 3, GALLERY_SLAB - 1, D_WALL + 3, mats.limestoneTrim);
 
-  // Carve Grand Central Triumphal Carriage Archway (2.96m wide x 2.72m tall, ZERO glass!)
-  g.clearBox(MID_X - ARCH_HALF, FLOOR1_TOP, C - 4, MID_X + ARCH_HALF, FLOOR1_TOP + ARCH_H - 1, D_WALL + 4);
-  // Carve East Pedestrian Blessing Alcove (1.20m wide x 2.40m tall)
-  g.clearBox(116, FLOOR1_TOP, C - 4, 130, FLOOR1_TOP + 29, D_WALL + 4);
+  // ArchitecturalRelief: stepped piers + radial archRings on Front & Rear elevations
+  const frontStamp = wallFrame(g, 'front', D_WALL);
+  const rearStamp = wallFrame(g, 'rear', C);
+  for (const px of [A + 5, sc(62), sc(106), B - 5]) {
+    steppedPier(frontStamp, { center: px, base: FLOOR1_TOP, spring: GALLERY_SLAB - 3, half: 3, stone: mats.limestoneB, trim: mats.limestoneTrim });
+    steppedPier(rearStamp, { center: px, base: FLOOR1_TOP, spring: GALLERY_SLAB - 3, half: 3, stone: mats.limestoneB, trim: mats.limestoneTrim });
+  }
 
-  // Carved Limestone & Gilded-Bronze Arch Trim on BOTH Front (+Z) & Rear (-Z)
+  // Grand Central Carriage Archway radial stone archRings (front & rear)
+  const mainArchSpring = FLOOR1_TOP + 22;
+  archRing(frontStamp, {
+    center: MID_X,
+    spring: mainArchSpring,
+    radius: ARCH_HALF,
+    thickness: 4,
+    depth: 5,
+    stone: mats.limestoneTrim,
+    joint: mats.limestoneB,
+    key: mats.goldBronze,
+  });
+  archRing(rearStamp, {
+    center: MID_X,
+    spring: mainArchSpring,
+    radius: ARCH_HALF,
+    thickness: 4,
+    depth: 5,
+    stone: mats.limestoneTrim,
+    joint: mats.limestoneB,
+    key: mats.goldBronze,
+  });
+
+  // East Pedestrian Blessing Alcove radial stone archRings (front & rear)
+  const eastAlcX0 = sc(116); // 148
+  const eastAlcX1 = sc(130); // 166
+  const eastAlcMid = Math.round((eastAlcX0 + eastAlcX1) * 0.5); // 157
+  const eastAlcRad = 9;
+  const eastAlcSpring = FLOOR1_TOP + sc(29) - eastAlcRad;
+  archRing(frontStamp, {
+    center: eastAlcMid,
+    spring: eastAlcSpring,
+    radius: eastAlcRad,
+    thickness: 3,
+    depth: 4,
+    stone: mats.limestoneTrim,
+    joint: mats.limestoneB,
+    key: mats.goldBronze,
+  });
+  archRing(rearStamp, {
+    center: eastAlcMid,
+    spring: eastAlcSpring,
+    radius: eastAlcRad,
+    thickness: 3,
+    depth: 4,
+    stone: mats.limestoneTrim,
+    joint: mats.limestoneB,
+    key: mats.goldBronze,
+  });
+
+  // Carve Grand Central Triumphal Carriage Archway & East Pedestrian Alcove (zero glass)
+  g.clearBox(MID_X - ARCH_HALF, FLOOR1_TOP, C - 5, MID_X + ARCH_HALF, FLOOR1_TOP + ARCH_H - 1, D_WALL + 5);
+  g.clearBox(eastAlcX0, FLOOR1_TOP, C - 5, eastAlcX1, FLOOR1_TOP + sc(29), D_WALL + 5);
+
+  // Carved Limestone & Gilded-Bronze Arch Jambs on BOTH Front (+Z) & Rear (-Z)
   for (const zFace of [C - 1, D_WALL + 1]) {
-    g.box(MID_X - ARCH_HALF - 2, FLOOR1_TOP, zFace, MID_X - ARCH_HALF - 1, FLOOR1_TOP + ARCH_H, zFace, COL.limestoneTrim);
-    g.box(MID_X + ARCH_HALF + 1, FLOOR1_TOP, zFace, MID_X + ARCH_HALF + 2, FLOOR1_TOP + ARCH_H, zFace, COL.limestoneTrim);
-    g.box(MID_X - ARCH_HALF - 2, FLOOR1_TOP + ARCH_H, zFace, MID_X + ARCH_HALF + 2, FLOOR1_TOP + ARCH_H + 1, zFace, COL.goldBronze, MAT_METAL);
+    g.box(MID_X - ARCH_HALF - 3, FLOOR1_TOP, zFace, MID_X - ARCH_HALF - 1, mainArchSpring, zFace, mats.limestoneTrim);
+    g.box(MID_X + ARCH_HALF + 1, FLOOR1_TOP, zFace, MID_X + ARCH_HALF + 3, mainArchSpring, zFace, mats.limestoneTrim);
   }
-  // Continuous 3D Vine & Spring Blossom Garland Band draped across Front & Rear arch lintels
-  for (const zFace of [C - 2, D_WALL + 2]) {
-    g.box(MID_X - ARCH_HALF - 4, GALLERY_SLAB - 2, zFace, MID_X + ARCH_HALF + 4, GALLERY_SLAB - 1, zFace, COL.vineGreen);
-    for (let x = MID_X - ARCH_HALF - 2; x <= MID_X + ARCH_HALF + 2; x += 6) {
-      const fCol = (x - MID_X) % 12 === 0 ? COL.blossomPink : COL.marigoldGold;
+  // Continuous 3D Vine & Spring Blossom Garland Band draped across Front & Rear upper lintels
+  for (const zFace of [C - 3, D_WALL + 3]) {
+    g.box(MID_X - ARCH_HALF - 5, GALLERY_SLAB - 3, zFace, MID_X + ARCH_HALF + 5, GALLERY_SLAB - 1, zFace, mats.vineGreen);
+    for (let x = MID_X - ARCH_HALF - 3; x <= MID_X + ARCH_HALF + 3; x += 8) {
+      const fCol = (x - MID_X) % 16 === 0 ? mats.blossomPink : mats.marigoldGold;
       const outZ = zFace > MID_Z ? zFace + 1 : zFace - 1;
-      g.box(x, GALLERY_SLAB - 2, outZ, x + 1, GALLERY_SLAB - 1, outZ, fCol);
+      g.box(x, GALLERY_SLAB - 3, outZ, x + 2, GALLERY_SLAB - 1, outZ, fCol);
     }
   }
 
-  // Stepped Limestone Buttress Piers on Front & Rear elevations
-  const frontStamp = wallFrame(g, 'front', D_WALL);
-  const rearStamp = wallFrame(g, 'rear', C);
-  for (const px of [A + 4, 62, 106, B - 4]) {
-    steppedPier(frontStamp, { center: px, base: FLOOR1_TOP, spring: GALLERY_SLAB - 2, half: 3, stone: COL.limestoneB, trim: COL.limestoneTrim });
-    steppedPier(rearStamp, { center: px, base: FLOOR1_TOP, spring: GALLERY_SLAB - 2, half: 3, stone: COL.limestoneB, trim: COL.limestoneTrim });
-  }
-
-  // East Outer Side Wall Arched Blessing Window (`glassPanes`, strictly outside all walk paths!)
-  g.clearBox(B - 5, FLOOR1_TOP + 10, MID_Z - 6, B + 2, FLOOR1_TOP + 24, MID_Z + 6);
-  g.box(B - 3, FLOOR1_TOP + 9, MID_Z - 7, B + 1, FLOOR1_TOP + 10, MID_Z + 7, COL.limestoneTrim);
-  g.box(B - 3, FLOOR1_TOP + 24, MID_Z - 7, B + 1, FLOOR1_TOP + 25, MID_Z + 7, COL.goldBronze, MAT_METAL);
-  g.box(B - 2, FLOOR1_TOP + 10, MID_Z, B - 2, FLOOR1_TOP + 24, MID_Z, COL.oakWarm);
+  // East Outer Side Wall Arched Blessing Window (`glassPanes`, strictly outside all walk paths)
+  const eastStamp = wallFrame(g, 'right', B);
+  g.clearBox(B - 6, FLOOR1_TOP + sc(10), MID_Z - sc(6), B + 3, FLOOR1_TOP + sc(24), MID_Z + sc(6));
+  eastStamp(MID_Z - sc(7), FLOOR1_TOP + sc(9), -3, MID_Z + sc(7), FLOOR1_TOP + sc(10), 2, mats.limestoneTrim);
+  eastStamp(MID_Z - sc(7), FLOOR1_TOP + sc(24), -3, MID_Z + sc(7), FLOOR1_TOP + sc(25), 2, mats.goldBronze, MAT_METAL);
+  g.box(B - 2, FLOOR1_TOP + sc(10), MID_Z, B - 2, FLOOR1_TOP + sc(24), MID_Z + 1, mats.oakWarm);
   rawPanes.push({
-    gx: B - 2.5,
-    gy: FLOOR1_TOP + 17.5,
+    gx: B - 3,
+    gy: FLOOR1_TOP + sc(17) + 0.5,
     gz: MID_Z + 0.5,
-    size: [toM(12), toM(14)],
+    size: [toM(sc(12)), toM(sc(14))],
     rotation: [0, 1.5708, 0],
     tint: 0xffd275,
   });
 
   // Wall-anchored Iron Bracket & Movable Swinging Festival Crest Sign (`SIGN_NODE`) on South-West Pier
-  g.box(58, 34, D_WALL, 58, 35, D_WALL + 6, COL.iron, MAT_METAL);
-  g.box(58, 32, D_WALL + 4, 58, 33, D_WALL + 4, COL.iron, SIGN_NODE);
-  g.box(54, 24, D_WALL + 4, 62, 31, D_WALL + 5, COL.goldBronze, SIGN_NODE);
-  g.box(55, 25, D_WALL + 5, 61, 30, D_WALL + 5, COL.buntingRose, SIGN_NODE);
-  g.box(57, 27, D_WALL + 5, 59, 28, D_WALL + 5, COL.marigoldGold, SIGN_NODE);
+  const signX = sc(58); // 74
+  g.box(signX, sc(34), D_WALL, signX + 1, sc(35) + 1, D_WALL + 8, mats.iron, MAT_METAL);
+  g.box(signX, sc(32), D_WALL + 5, signX + 1, sc(33) + 1, D_WALL + 6, mats.iron, SIGN_NODE);
+  g.box(signX - 5, sc(24), D_WALL + 5, signX + 5, sc(31), D_WALL + 7, mats.goldBronze, SIGN_NODE);
+  g.box(signX - 4, sc(25), D_WALL + 7, signX + 4, sc(30), D_WALL + 7, mats.buntingRose, SIGN_NODE);
+  g.box(signX - 1, sc(27), D_WALL + 7, signX + 2, sc(28) + 1, D_WALL + 7, mats.marigoldGold, SIGN_NODE);
 
   // =========================================================================
-  // 3. CONTINUOUS 1:2 L-SHAPED CEREMONIAL STAIRCASE (1F 0.16m -> 2F 3.20m)
+  // 3. CONTINUOUS 1:2 L-SHAPED CEREMONIAL STAIRCASE (1F 0.1875m -> 2F 3.1875m)
   // =========================================================================
-  // Flight 1 (ascending West -X along NW flank z = 14..28, width 1.20m): 19 steps (x = 64..27, y_top = 2..20)
-  for (let i = 0; i < 19; i += 1) {
-    const sx1 = 64 - i * 2;
+  const stZ0 = sc(14); // 18
+  const stZ1 = sc(28); // 36
+  const stX0 = BOUL_X0; // 15
+  const stXMid = sc(26); // 33
+  const flight1Steps = 24; // 24 steps -> y_top = 3..26
+  const flight1StartX = stXMid + 1 + flight1Steps * 2; // 82 (~sc(64))
+  for (let i = 0; i < flight1Steps; i += 1) {
+    const sx1 = flight1StartX - i * 2;
     const sx0 = sx1 - 1;
     const syTop = FLOOR1_TOP + i;
-    g.box(sx0, 0, 14, sx1, syTop - 1, 28, COL.limestoneB);
-    g.box(sx0, syTop, 14, sx1, syTop, 28, COL.oakWarm);
+    g.box(sx0, 0, stZ0, sx1, syTop - 1, stZ1, mats.limestoneB);
+    g.box(sx0, syTop, stZ0, sx1, syTop, stZ1, mats.oakWarm);
   }
-  // NW Corner Mid-Landing (x = 12..26, z = 14..28, walkable top = 21)
-  g.box(12, 0, 14, 26, 19, 28, COL.limestoneB);
-  g.box(12, 20, 14, 26, 20, 28, COL.oakWarm);
+  // NW Corner Mid-Landing (y_top = FLOOR1_TOP + flight1Steps = 27)
+  const midLandY = FLOOR1_TOP + flight1Steps; // 27
+  g.box(stX0, 0, stZ0, stXMid, midLandY - 1, stZ1, mats.limestoneB);
+  g.box(stX0, midLandY, stZ0, stXMid, midLandY, stZ1, mats.oakWarm);
 
-  // Flight 2 (ascending South +Z along West flank x = 12..26, width 1.20m): 19 steps (z = 29..66, y_top = 21..39)
-  for (let i = 0; i < 19; i += 1) {
-    const sz0 = 29 + i * 2;
-    const syTop = 21 + i;
-    g.box(12, 0, sz0, 26, syTop - 1, sz0 + 1, COL.limestoneB);
-    g.box(12, syTop, sz0, 26, syTop, sz0 + 1, COL.oakWarm);
+  // Flight 2 (ascending South +Z along West flank): 23 steps (y_top = 28..50)
+  const flight2Steps = GALLERY_TOP - 1 - midLandY; // 23
+  for (let i = 0; i < flight2Steps; i += 1) {
+    const sz0 = stZ1 + 1 + i * 2;
+    const syTop = midLandY + 1 + i;
+    g.box(stX0, 0, sz0, stXMid, syTop - 1, sz0 + 1, mats.limestoneB);
+    g.box(stX0, syTop, sz0, stXMid, syTop, sz0 + 1, mats.oakWarm);
   }
-  // SW Upper Arrival Deck flush with 2F Garland Gallery (x = 12..27, z = 67..84, walkable top = 40 = GALLERY_TOP!)
-  g.box(12, 0, 67, 27, GALLERY_TOP - 2, 84, COL.limestoneB);
-  g.box(12, GALLERY_TOP - 1, 67, 27, GALLERY_TOP - 1, 84, COL.oakWarm);
-  // Protective oak rail on outer South & West edges of SW arrival deck (leaving East entry into gallery wide open!)
-  g.box(12, GALLERY_TOP, 83, 27, GALLERY_TOP + 8, 84, COL.oakDark);
-  g.box(12, GALLERY_TOP, 67, 13, GALLERY_TOP + 8, 84, COL.oakDark);
+  const arrZ0 = stZ1 + 1 + flight2Steps * 2; // 83 (~sc(65))
+  // SW Upper Arrival Deck flush with 2F Garland Gallery
+  g.box(stX0, 0, arrZ0, A - 1, GALLERY_TOP - 2, D_WALL, mats.limestoneB);
+  g.box(stX0, GALLERY_TOP - 1, arrZ0, A - 1, GALLERY_TOP - 1, D_WALL, mats.oakWarm);
+  // Protective oak rail on outer South & West edges of SW arrival deck (leaving East entry open)
+  g.box(stX0, GALLERY_TOP, D_WALL - 2, A - 1, GALLERY_TOP + sc(8), D_WALL, mats.oakDark);
+  g.box(stX0, GALLERY_TOP, arrZ0, stX0 + 2, GALLERY_TOP + sc(8), D_WALL, mats.oakDark);
 
   // =========================================================================
   // 4. UPPER GARLAND & LANTERN GALLERY (2F) + MOVABLE SPRING FESTIVAL BELL
   // =========================================================================
   const gA = A - 1;
-  const gB = B + 2;
-  const gC = C - 2;
-  const gD = D_WALL + 2;
-  // Solid 2F oak gallery floor deck (y = GALLERY_SLAB..GALLERY_TOP - 1 = 38..39, walkable top = 40)
-  g.box(gA, GALLERY_SLAB, gC, gB, GALLERY_TOP - 1, gD, COL.oakDark);
-  g.box(gA + 1, GALLERY_TOP - 1, gC + 1, gB - 1, GALLERY_TOP - 1, gD - 1, COL.oakWarm);
+  const gB = B + 3;
+  const gC = C - 3;
+  const gD = D_WALL + 3;
+  // Solid 2F oak gallery floor deck
+  g.box(gA, GALLERY_SLAB, gC, gB, GALLERY_TOP - 1, gD, mats.oakDark);
+  g.box(gA + 1, GALLERY_TOP - 1, gC + 1, gB - 1, GALLERY_TOP - 1, gD - 1, mats.oakWarm);
 
   // Open colonnaded gallery oak posts on all 4 sides
-  for (const px of [gA + 1, 48, 70, 98, 120, gB - 1]) {
-    g.box(px - 1, GALLERY_TOP, gC, px + 1, PLATE, gC + 2, COL.oakWarm);
-    g.box(px - 1, GALLERY_TOP, gD - 2, px + 1, PLATE, gD, COL.oakWarm);
+  for (const px of [gA + 1, sc(48), sc(70), sc(98), sc(120), gB - 1]) {
+    g.box(px - 1, GALLERY_TOP, gC, px + 2, PLATE, gC + 3, mats.oakWarm);
+    g.box(px - 1, GALLERY_TOP, gD - 3, px + 2, PLATE, gD, mats.oakWarm);
   }
-  for (const pz of [gC + 16, MID_Z, gD - 16]) {
-    g.box(gB - 2, GALLERY_TOP, pz - 1, gB, PLATE, pz + 1, COL.oakWarm);
+  for (const pz of [gC + sc(16), MID_Z, gD - sc(16)]) {
+    g.box(gB - 3, GALLERY_TOP, pz - 1, gB, PLATE, pz + 2, mats.oakWarm);
   }
-  // West gallery posts (leaving z = 68..82 wide open for staircase arrival!)
-  g.box(gA, GALLERY_TOP, gC + 16, gA + 2, PLATE, gC + 18, COL.oakWarm);
-  g.box(gA, GALLERY_TOP, MID_Z - 1, gA + 2, PLATE, MID_Z + 1, COL.oakWarm);
+  // West gallery posts (leaving arrival gap wide open for staircase arrival)
+  g.box(gA, GALLERY_TOP, gC + sc(16), gA + 3, PLATE, gC + sc(18), mats.oakWarm);
+  g.box(gA, GALLERY_TOP, MID_Z - 1, gA + 3, PLATE, MID_Z + 2, mats.oakWarm);
 
-  // Carved oak gallery balustrades (leaving West arrival gap z = 68..82 completely clear!)
-  g.box(gA, GALLERY_TOP, gC, gB, GALLERY_TOP + 8, gC + 1, COL.oakDark);
-  g.box(gA, GALLERY_TOP, gD - 1, gB, GALLERY_TOP + 8, gD, COL.oakDark);
-  g.box(gB - 1, GALLERY_TOP, gC, gB, GALLERY_TOP + 8, gD, COL.oakDark);
-  g.box(gA, GALLERY_TOP, gC, gA + 1, GALLERY_TOP + 8, 66, COL.oakDark);
+  // Carved oak gallery balustrades (leaving West arrival gap completely clear)
+  g.box(gA, GALLERY_TOP, gC, gB, GALLERY_TOP + sc(8), gC + 2, mats.oakDark);
+  g.box(gA, GALLERY_TOP, gD - 2, gB, GALLERY_TOP + sc(8), gD, mats.oakDark);
+  g.box(gB - 2, GALLERY_TOP, gC, gB, GALLERY_TOP + sc(8), gD, mats.oakDark);
+  g.box(gA, GALLERY_TOP, gC, gA + 2, GALLERY_TOP + sc(8), arrZ0 - 1, mats.oakDark);
 
   // Upper gallery eave beam frame & glowing amber lantern sconces
-  g.box(gA, PLATE - 2, gC - 1, gB, PLATE, gD + 1, COL.oakDark);
-  g.clearBox(gA + 3, GALLERY_TOP, gC + 3, gB - 3, PLATE - 3, gD - 3);
-  for (const lxPos of [58, 84, 110]) {
-    g.box(lxPos - 1, PLATE - 6, gD, lxPos + 1, PLATE - 3, gD + 1, COL.lanternGlow, MAT_LAMP);
-    g.box(lxPos - 1, PLATE - 6, gC - 1, lxPos + 1, PLATE - 3, gC, COL.lanternGlow, MAT_LAMP);
+  g.box(gA, PLATE - 3, gC - 1, gB, PLATE, gD + 1, mats.oakDark);
+  g.clearBox(gA + 4, GALLERY_TOP, gC + 4, gB - 4, PLATE - 4, gD - 4);
+  for (const lxPos of [sc(58), MID_X, sc(110)]) {
+    g.box(lxPos - 2, PLATE - sc(6), gD, lxPos + 2, PLATE - 4, gD + 2, COL.lanternGlow, MAT_LAMP);
+    g.box(lxPos - 2, PLATE - sc(6), gC - 2, lxPos + 2, PLATE - 4, gC, COL.lanternGlow, MAT_LAMP);
   }
 
   // Central Heavy Oak Bell Beam across 2F Gallery + Movable Spring Festival Bronze Bell (`BELL_NODE`)
-  // Bottom of bell at y = PLATE - 15 = 59 (19 vx = 1.52m? Let's keep bell y = PLATE - 12..PLATE - 3 = 62..71 => 22 vx = 1.76m headroom!)
-  g.box(MID_X - 10, PLATE - 2, MID_Z - 2, MID_X + 10, PLATE, MID_Z + 2, COL.oakDark);
-  g.box(MID_X - 1, PLATE - 4, MID_Z - 1, MID_X + 1, PLATE - 3, MID_Z + 1, COL.iron, BELL_NODE);
-  g.box(MID_X - 3, PLATE - 7, MID_Z - 3, MID_X + 3, PLATE - 5, MID_Z + 3, COL.goldBronze, BELL_NODE);
-  g.box(MID_X - 5, PLATE - 10, MID_Z - 5, MID_X + 5, PLATE - 8, MID_Z + 5, COL.goldBronze, BELL_NODE);
-  g.box(MID_X - 6, PLATE - 12, MID_Z - 6, MID_X + 6, PLATE - 11, MID_Z + 6, COL.goldBronze, BELL_NODE);
-  g.clearBox(MID_X - 4, PLATE - 12, MID_Z - 4, MID_X + 4, PLATE - 9, MID_Z + 4);
-  g.box(MID_X, PLATE - 13, MID_Z, MID_X, PLATE - 8, MID_Z, COL.iron, BELL_NODE);
+  g.box(MID_X - sc(10), PLATE - 3, MID_Z - 3, MID_X + sc(10), PLATE, MID_Z + 3, mats.oakDark);
+  g.box(MID_X - 1, PLATE - 5, MID_Z - 1, MID_X + 1, PLATE - 4, MID_Z + 1, mats.iron, BELL_NODE);
+  g.box(MID_X - 4, PLATE - 9, MID_Z - 4, MID_X + 4, PLATE - 6, MID_Z + 4, mats.goldBronze, BELL_NODE);
+  g.box(MID_X - 6, PLATE - 13, MID_Z - 6, MID_X + 6, PLATE - 10, MID_Z + 6, mats.goldBronze, BELL_NODE);
+  g.box(MID_X - 8, PLATE - 15, MID_Z - 8, MID_X + 8, PLATE - 14, MID_Z + 8, mats.goldBronze, BELL_NODE);
+  g.clearBox(MID_X - 5, PLATE - 15, MID_Z - 5, MID_X + 5, PLATE - 11, MID_Z + 5);
+  g.box(MID_X, PLATE - 17, MID_Z, MID_X + 1, PLATE - 10, MID_Z + 1, mats.iron, BELL_NODE);
 
   // =========================================================================
   // 5. FESTIVE SAGE & TERRACOTTA PAVILION ROOF & GILDED SUNBURST FINIAL
   // =========================================================================
-  const rA = A - 6;
-  const rB = B + 6;
-  const rC = C - 6;
-  const rD = D_WALL + 6;
+  const rA = A - sc(6);
+  const rB = B + sc(6);
+  const rC = C - sc(6);
+  const rD = D_WALL + sc(6);
   const halfZ = Math.floor((rD - rC) * 0.5);
   const rise = RIDGE_Y - PLATE;
   for (let dz = 0; dz <= halfZ; dz += 1) {
     const t = 1 - dz / halfZ;
     const roofY = PLATE + Math.round(t * rise);
-    const shrinkX = Math.round(t * 14);
-    const col = dz < 5 ? COL.roofTerracotta : dz % 4 === 0 ? COL.roofSageDark : COL.roofSage;
+    const shrinkX = Math.round(t * sc(14));
+    const col = dz < 6 ? mats.roofTerracotta : dz % 5 === 0 ? mats.roofSageDark : mats.roofSage;
     for (const z of [MID_Z - dz, MID_Z + dz]) {
-      g.box(rA + shrinkX, roofY - 1, z, rB - shrinkX, roofY + 1, z, col);
+      g.box(rA + shrinkX, roofY - 1, z, rB - shrinkX, roofY + 2, z, col);
     }
   }
   // Gilded bronze ridge crest & vernal sunburst finial
-  g.box(rA + 14, RIDGE_Y + 1, MID_Z - 1, rB - 14, RIDGE_Y + 3, MID_Z + 1, COL.goldBronze, MAT_METAL);
-  g.box(MID_X - 3, RIDGE_Y + 4, MID_Z - 3, MID_X + 3, RIDGE_Y + 7, MID_Z + 3, COL.goldBronze, MAT_METAL);
-  g.box(MID_X - 2, RIDGE_Y + 8, MID_Z - 2, MID_X + 2, RIDGE_Y + 14, MID_Z + 2, COL.goldBronze, MAT_METAL);
-  g.box(MID_X - 3, RIDGE_Y + 10, MID_Z - 1, MID_X + 3, RIDGE_Y + 12, MID_Z + 1, COL.lanternGlow, MAT_LAMP);
+  g.box(rA + sc(14), RIDGE_Y + 2, MID_Z - 2, rB - sc(14), RIDGE_Y + 4, MID_Z + 2, mats.goldBronze, MAT_METAL);
+  g.box(MID_X - 4, RIDGE_Y + 5, MID_Z - 4, MID_X + 4, RIDGE_Y + 9, MID_Z + 4, mats.goldBronze, MAT_METAL);
+  g.box(MID_X - 3, RIDGE_Y + 10, MID_Z - 3, MID_X + 3, RIDGE_Y + sc(14), MID_Z + 3, mats.goldBronze, MAT_METAL);
+  g.box(MID_X - 4, RIDGE_Y + sc(10), MID_Z - 2, MID_X + 4, RIDGE_Y + sc(12), MID_Z + 2, COL.lanternGlow, MAT_LAMP);
 
   // =========================================================================
-  // 6. EIGHT FOUR-COLOR SPRING BUNTING FLAGS (`clothParts`, ACTIVE WIND-SWAY!)
+  // 6. EIGHT FOUR-COLOR SPRING BUNTING FLAGS (`clothParts`, ACTIVE WIND-SWAY)
   // =========================================================================
   const buntingDefs = [
-    { id: 'south_bunting_1', cx: 46, wallZ: gD, outDir: 1, tint: COL.buntingRose, amp: 0.095, freq: 1.85, ph: 0.25 },
-    { id: 'south_bunting_2', cx: 70, wallZ: gD, outDir: 1, tint: COL.buntingGold, amp: 0.105, freq: 2.05, ph: 1.15 },
-    { id: 'south_bunting_3', cx: 98, wallZ: gD, outDir: 1, tint: COL.buntingEmerald, amp: 0.09, freq: 1.78, ph: 2.05 },
-    { id: 'south_bunting_4', cx: 122, wallZ: gD, outDir: 1, tint: COL.buntingAzure, amp: 0.11, freq: 2.22, ph: 2.95 },
-    { id: 'north_bunting_1', cx: 46, wallZ: gC, outDir: -1, tint: COL.buntingAzure, amp: 0.095, freq: 1.9, ph: 0.7 },
-    { id: 'north_bunting_2', cx: 70, wallZ: gC, outDir: -1, tint: COL.buntingEmerald, amp: 0.1, freq: 2.1, ph: 1.6 },
-    { id: 'north_bunting_3', cx: 98, wallZ: gC, outDir: -1, tint: COL.buntingGold, amp: 0.088, freq: 1.75, ph: 2.5 },
-    { id: 'north_bunting_4', cx: 122, wallZ: gC, outDir: -1, tint: COL.buntingRose, amp: 0.108, freq: 2.18, ph: 3.4 },
+    { id: 'south_bunting_1', cx: sc(46), wallZ: gD, outDir: 1, tint: COL.buntingRose, amp: 0.095, freq: 1.85, ph: 0.25 },
+    { id: 'south_bunting_2', cx: sc(70), wallZ: gD, outDir: 1, tint: COL.buntingGold, amp: 0.105, freq: 2.05, ph: 1.15 },
+    { id: 'south_bunting_3', cx: sc(98), wallZ: gD, outDir: 1, tint: COL.buntingEmerald, amp: 0.09, freq: 1.78, ph: 2.05 },
+    { id: 'south_bunting_4', cx: sc(122), wallZ: gD, outDir: 1, tint: COL.buntingAzure, amp: 0.11, freq: 2.22, ph: 2.95 },
+    { id: 'north_bunting_1', cx: sc(46), wallZ: gC, outDir: -1, tint: COL.buntingAzure, amp: 0.095, freq: 1.9, ph: 0.7 },
+    { id: 'north_bunting_2', cx: sc(70), wallZ: gC, outDir: -1, tint: COL.buntingEmerald, amp: 0.1, freq: 2.1, ph: 1.6 },
+    { id: 'north_bunting_3', cx: sc(98), wallZ: gC, outDir: -1, tint: COL.buntingGold, amp: 0.088, freq: 1.75, ph: 2.5 },
+    { id: 'north_bunting_4', cx: sc(122), wallZ: gC, outDir: -1, tint: COL.buntingRose, amp: 0.108, freq: 2.18, ph: 3.4 },
   ];
   for (const bd of buntingDefs) {
-    const barZ = bd.wallZ + bd.outDir * 3;
+    const barZ = bd.wallZ + bd.outDir * 4;
     const armZ0 = Math.min(bd.wallZ - bd.outDir, barZ);
     const armZ1 = Math.max(bd.wallZ - bd.outDir, barZ);
     // Solid oak-and-iron crossbar anchored directly into upper gallery eave beam
-    g.box(bd.cx, PLATE - 2, armZ0, bd.cx, PLATE - 1, armZ1, COL.iron, MAT_METAL);
-    g.box(bd.cx - 4, PLATE - 2, barZ, bd.cx + 4, PLATE - 2, barZ, COL.iron, MAT_METAL);
+    g.box(bd.cx, PLATE - 3, armZ0, bd.cx + 1, PLATE - 1, armZ1, mats.iron, MAT_METAL);
+    g.box(bd.cx - 5, PLATE - 3, barZ, bd.cx + 5, PLATE - 2, barZ, mats.iron, MAT_METAL);
     rawCloths.push({
       id: bd.id,
       gx: bd.cx + 0.5,
-      gy: PLATE - 10,
+      gy: PLATE - sc(10),
       gz: barZ + 0.5,
       size: [0.72, 1.36],
       rotation: [0, 0, 0],
@@ -583,8 +678,16 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // Final re-carve safety pass on central carriage archway & East pedestrian alcove
-  g.clearBox(MID_X - ARCH_HALF, FLOOR1_TOP, C - 4, MID_X + ARCH_HALF, FLOOR1_TOP + ARCH_H - 1, D_WALL + 4);
-  g.clearBox(116, FLOOR1_TOP, C - 4, 130, FLOOR1_TOP + 29, D_WALL + 4);
+  g.clearBox(MID_X - ARCH_HALF, FLOOR1_TOP, C - 5, MID_X + ARCH_HALF, mainArchSpring, D_WALL + 5);
+  for (let dx = -ARCH_HALF; dx <= ARCH_HALF; dx += 1) {
+    const ah = Math.floor(Math.sqrt(Math.max(0, ARCH_HALF * ARCH_HALF - dx * dx)));
+    g.clearBox(MID_X + dx, mainArchSpring, C - 5, MID_X + dx, mainArchSpring + ah - 1, D_WALL + 5);
+  }
+  g.clearBox(eastAlcX0, FLOOR1_TOP, C - 5, eastAlcX1, eastAlcSpring, D_WALL + 5);
+  for (let dx = -eastAlcRad; dx <= eastAlcRad; dx += 1) {
+    const ah = Math.floor(Math.sqrt(Math.max(0, eastAlcRad * eastAlcRad - dx * dx)));
+    g.clearBox(eastAlcMid + dx, eastAlcSpring, C - 5, eastAlcMid + dx, eastAlcSpring + ah - 1, D_WALL + 5);
+  }
 
   // Exact occupied center alignment so glassPanes & clothParts align 1:1 with mesh buffers
   const occ = measureOccupiedBounds(g);
@@ -628,8 +731,7 @@ export function build(id = entryId, ctx = {}) {
     waterLayout: WATER_LAYOUT_V2,
   });
 
-  ctx.inspectGrid?.(g, 'root');
-  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
+  effectiveCtx.inspectGrid?.(g, 'root');
   const handle = finish(id, g, effectiveCtx, {
     interiorMode: 'procedural',
     interiorMeta,

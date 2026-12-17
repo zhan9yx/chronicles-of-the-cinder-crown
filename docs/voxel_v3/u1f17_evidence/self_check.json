@@ -1,0 +1,179 @@
+{
+  "wave": "U1F17",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalModified": [],
+  "illegalUntracked": [],
+  "results": [
+    {
+      "id": "c8_fest_spring_bunting_gate",
+      "relPath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3b_c8_fest_spring_bunting_gate.js",
+      "ok": true,
+      "compactStructure": true,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 23840,
+      "newVerts": 88780,
+      "lod1Verts": 38712,
+      "minVerts": 35000,
+      "maxVerts": 335000,
+      "oldColors": 973,
+      "newColors": 4296,
+      "minColors": 2000,
+      "oldSizeM": [
+        11.6,
+        9.36,
+        7.44
+      ],
+      "newSizeM": [
+        11.625,
+        9.375,
+        7.4376
+      ],
+      "driftPct": [
+        0.22,
+        0.16,
+        0.03
+      ],
+      "minY": 0,
+      "drawCalls": 5,
+      "errors": []
+    },
+    {
+      "id": "c9_dws_enc_darkriver_skiff_wharfhouse",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_darkriver_skiff_wharfhouse.js",
+      "ok": true,
+      "compactStructure": true,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 38260,
+      "newVerts": 112996,
+      "lod1Verts": 56580,
+      "minVerts": 53564,
+      "maxVerts": 335000,
+      "oldColors": 2488,
+      "newColors": 5091,
+      "minColors": 2986,
+      "oldSizeM": [
+        11.2,
+        7.7,
+        10.1
+      ],
+      "newSizeM": [
+        11.25,
+        7.6875,
+        10.125
+      ],
+      "driftPct": [
+        0.45,
+        0.16,
+        0.25
+      ],
+      "minY": 0,
+      "drawCalls": 9,
+      "errors": []
+    },
+    {
+      "id": "c9_dws_enc_lost_miner_stonehut",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_lost_miner_stonehut.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 54196,
+      "newVerts": 162576,
+      "lod1Verts": 10808,
+      "minVerts": 95000,
+      "maxVerts": 335000,
+      "oldColors": 2621,
+      "newColors": 3774,
+      "minColors": 3145,
+      "oldSizeM": [
+        9.36,
+        6.8,
+        7.76
+      ],
+      "newSizeM": [
+        9.375,
+        6.8125,
+        7.75
+      ],
+      "driftPct": [
+        0.16,
+        0.18,
+        0.13
+      ],
+      "minY": 0,
+      "drawCalls": 3,
+      "errors": []
+    },
+    {
+      "id": "c9_dws_enc_subterranean_moss_conservatory",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_subterranean_moss_conservatory.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 100636,
+      "newVerts": 178468,
+      "lod1Verts": 98356,
+      "minVerts": 140890,
+      "maxVerts": 335000,
+      "oldColors": 3320,
+      "newColors": 4429,
+      "minColors": 3984,
+      "oldSizeM": [
+        10.4,
+        8.6,
+        8.4
+      ],
+      "newSizeM": [
+        10.375,
+        8.625,
+        8.375
+      ],
+      "driftPct": [
+        0.24,
+        0.29,
+        0.3
+      ],
+      "minY": 0,
+      "drawCalls": 7,
+      "errors": []
+    },
+    {
+      "id": "c9_dws_str_biolume_moss_stair",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_biolume_moss_stair.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 78872,
+      "newVerts": 193276,
+      "lod1Verts": 90048,
+      "minVerts": 110421,
+      "maxVerts": 335000,
+      "oldColors": 3272,
+      "newColors": 5761,
+      "minColors": 3926,
+      "oldSizeM": [
+        8.72,
+        7.92,
+        10
+      ],
+      "newSizeM": [
+        8.6876,
+        7.875,
+        10
+      ],
+      "driftPct": [
+        0.37,
+        0.57,
+        0
+      ],
+      "minY": 0,
+      "drawCalls": 3,
+      "errors": []
+    }
+  ]
+}

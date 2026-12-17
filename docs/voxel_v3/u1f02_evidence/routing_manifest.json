@@ -1,0 +1,51 @@
+{
+  "wave": "U1F02",
+  "standard": "unified_variant_b_0.0625m",
+  "assignedIds": [
+    "c10_rdw_ironchain_slab_bridge",
+    "c10_rdw_masonry_elevated_aqueduct",
+    "c10_rdw_twinpier_covered_bridge",
+    "c11_mch_fruitwood_cured_smokehouse",
+    "c11_trp_icecavern_stove_felt_tent"
+  ],
+  "manifestIds": [
+    "c10_rdw_ironchain_slab_bridge",
+    "c10_rdw_masonry_elevated_aqueduct",
+    "c10_rdw_twinpier_covered_bridge",
+    "c11_mch_fruitwood_cured_smokehouse",
+    "c11_trp_icecavern_stove_felt_tent"
+  ],
+  "idSetParity": true,
+  "routes": [
+    {
+      "id": "c10_rdw_ironchain_slab_bridge",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_ironchain_slab_bridge.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c10_rdw_masonry_elevated_aqueduct",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_masonry_elevated_aqueduct.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c10_rdw_twinpier_covered_bridge",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_twinpier_covered_bridge.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c11_mch_fruitwood_cured_smokehouse",
+      "file": "src/content/packs/premises/artisan_workshops_and_machines/p3b_c11_mch_fruitwood_cured_smokehouse.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c11_trp_icecavern_stove_felt_tent",
+      "file": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_icecavern_stove_felt_tent.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    }
+  ]
+}

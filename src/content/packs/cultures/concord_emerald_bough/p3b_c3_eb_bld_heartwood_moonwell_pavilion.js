@@ -1,29 +1,25 @@
 /**
  * @file src/content/packs/cultures/concord_emerald_bough/p3b_c3_eb_bld_heartwood_moonwell_pavilion.js
- * Phase 3 (Wave P3B11 Seat 2) Standalone Concord of the Emerald Bough Module:
+ * Phase 3 / Session 5 Unified Variant B (6.25cm In-Place Craft Upgrade) Concord of the Emerald Bough Module:
  * `c3_eb_bld_heartwood_moonwell_pavilion` - 心木月井圣亭
  * (Heartwood Curved-Eave Moonwell Brocade Pavilion).
  *
- * Phase 3 P3B11 Engineering & Emerald Bough Guarantees:
- *  1. Resolves `levels_disconnected`: connects the 1F moonwhite fluorite Moonwell sanctum
- *     (`0.0m`) to the 2F open-well Starlight Loom Gallery (`3.40m`) via a continuous 17-step
- *     solid living-heartwood interior staircase (`1.20m` wide, rise `0.20m`, tread `0.30m`)
- *     with an unobstructed stairwell (`>= 2.60m` headroom at every step and landing), plus
- *     wide clear portals carved via `g.clearBox` (South `2.00m x 2.60m`, East & West
- *     `1.60m x 2.40m`, zero glass in passages, `detached_cells = 0`).
- *  2. 3D `waterLayout` v2 Moonwell & Nocturnal Moonlit Glow: central dry-carved moonwhite
+ * Engineering & Emerald Bough Guarantees:
+ *  1. 6.25cm (0.0625m) micro-voxel sanctum with `paint()` moonwhite fluorite/damp plinth/
+ *     living heartwood/emerald silver-leaf tile/orchid silk/silver metal surface craft and
+ *     `ArchitecturalRelief` (`wallFrame`, `steppedPier`, `archRing`) root buttresses, portal
+ *     arches, and elven lancet arch hoods.
+ *  2. Continuous 27-step solid living-heartwood interior staircase connecting 1F Moonwell sanctum
+ *     (`0.0m`) to 2F open-well Starlight Loom Gallery (`3.375m`) with unobstructed stairwell
+ *     (`>= 2.60m` headroom) and wide clear portals (South `2.00m x 2.625m`, East & West
+ *     `1.625m x 2.4375m`, zero glass in passages).
+ *  3. 3D `waterLayout` v2 Moonwell & Nocturnal Moonlit Glow: central dry-carved moonwhite
  *     fluorite Moonwell basin with ZERO baked water voxels, paired with canonical 3D
- *     `waterLayout` v2 (`version: 2`, `pools`, `flows`) and soft nocturnal moonlit/firefly
- *     pedestal lanterns, NE incense censer hearth with continuous unobstructed vertical flue,
- *     and 3D orchid blossoms & glowing rune-vines.
- *  3. Signature Concord of the Emerald Bough silhouette: grounded fluorite-root plinth
- *     (`bufMinY === 0`, `groundOffsetY === 0`), living-heartwood root buttresses, tiered
- *     curved-eave emerald silver-leaf dome, and NE Starlight Blossom Spire.
+ *     `waterLayout` v2 (`version: 2`, `pools`, `flows`), nocturnal moonlit/firefly pedestal
+ *     lanterns, NE incense censer hearth with unobstructed vertical flue, and 3D orchid vines.
  *  4. Real separable named movable child submesh `moonwell_orchid_chime` built in its own
- *     `VoxelCraftGrid` with real voxel `buffers` and mounted on `handle.object3D`, with
- *     top-level static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`,
- *     `furnishingMeta`, `kineticParts`, `atomicSpec`, `waterLayout`, `build`) passing
- *     `readAtomicSpec()` statically without calling `build()`.
+ *     `VoxelCraftGrid` with real voxel `buffers` and mounted on `handle.object3D`, with all
+ *     top-level static exports passing `readAtomicSpec()` statically without calling `build()`.
  */
 
 import { Vector3, Quaternion } from 'three';
@@ -35,50 +31,55 @@ import {
   paint,
   finish,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c3_eb_bld_heartwood_moonwell_pavilion';
 
-const VS = 0.10; // 100mm moonwhite fluorite, living heartwood & emerald silver-leaf grain
-const GRID_W = 108; // 10.80m width
-const GRID_H = 112; // 11.20m height
-const GRID_D = 104; // 10.40m depth
+const VS = 0.0625; // 62.5mm unified Variant B fluorite, living heartwood & silver-leaf craft
+const GRID_W = 174; // 10.875m width
+const GRID_H = 180; // 11.25m height
+const GRID_D = 166; // 10.375m depth
 
 const GRADE = 0; // Flush ground seating at Y = 0 (bufMinY === 0, groundOffsetY === 0)
-const FLOOR2 = 34; // 2F Starlight Loom Gallery deck = 3.40m
-const PLATE = 66; // Curved-eave emerald silver-leaf dome collar = 6.60m
+const FLOOR2 = 54; // 2F Starlight Loom Gallery deck = 3.375m
+const PLATE = 106; // Curved-eave emerald silver-leaf dome collar = 6.625m
 
-// Main pavilion sanctum footprint
-const A = 14; // West wall
-const B = 94; // East wall
-const C = 14; // North apse wall
-const D = 88; // South curved-eave portal wall
-const MID_X = Math.floor((A + B) / 2); // 54
-const MID_Z = Math.floor((C + D) / 2); // 51
+// Main pavilion sanctum footprint (scaled x1.6 from 0.10m baseline)
+const A = 22; // West wall
+const B = 150; // East wall
+const C = 22; // North apse wall
+const D = 141; // South curved-eave portal wall
+const MID_X = Math.floor((A + B) / 2); // 86
+const MID_Z = Math.floor((C + D) / 2); // 81
 
-// Main South Heartwood Moon Portal (`2.00m` wide x `2.60m` tall)
-const DOOR_W = 20;
-const DOOR_H = 26;
+// Main South Heartwood Moon Portal (`2.00m` wide x `2.625m` tall)
+const DOOR_W = 32;
+const DOOR_H = 42;
 
 // Central dry-carved moonwhite fluorite Moonwell basin (zero baked water voxels)
 const MOONWELL = Object.freeze({
-  x0: 44,
-  x1: 64,
-  z0: 43,
-  z1: 63,
-  floorY: 3,
-  rimY: 7,
+  x0: 70,
+  x1: 102,
+  z0: 69,
+  z1: 101,
+  floorY: 5,
+  rimY: 11,
 });
 
 // Northeast sanctum incense censer hearth & vertical spire flue
-const HEARTH_CX = 81;
-const HEARTH_CZ = 23;
-const FLUE_TOP = 102;
+const HEARTH_CX = 130;
+const HEARTH_CZ = 37;
+const FLUE_TOP = 163;
 
 // Real separable named movable child submesh: silver-leaf & glowing orchid hanging wind chime
 const CHIME_NODE = 'moonwell_orchid_chime';
-const CHIME_VX = MID_X; // 54
-const CHIME_VY = 35; // Center at 3.50m (2.90m..4.10m), cleanly above 2.60m South portal
-const CHIME_VZ = D + 4; // 92
+const CHIME_VX = MID_X; // 86
+const CHIME_VY = 56; // Center at 3.50m, cleanly above 2.625m South portal
+const CHIME_VZ = D + 6; // 147
 
 function toLocalX(gx) {
   return +((gx - GRID_W * 0.5) * VS).toFixed(4);
@@ -98,14 +99,14 @@ const CHIME_CENTER_WORLD = Object.freeze([
 
 const CHIME_PIVOT_WORLD = Object.freeze([
   toLocalX(CHIME_VX),
-  toLocalY(CHIME_VY + 5),
+  toLocalY(CHIME_VY + 8),
   toLocalZ(CHIME_VZ),
 ]);
 
-const WELL_MIN_X = toLocalX(MOONWELL.x0 + 2);
-const WELL_MAX_X = toLocalX(MOONWELL.x1 - 2);
-const WELL_MIN_Z = toLocalZ(MOONWELL.z0 + 2);
-const WELL_MAX_Z = toLocalZ(MOONWELL.z1 - 2);
+const WELL_MIN_X = toLocalX(MOONWELL.x0 + 3);
+const WELL_MAX_X = toLocalX(MOONWELL.x1 - 3);
+const WELL_MIN_Z = toLocalZ(MOONWELL.z0 + 3);
+const WELL_MAX_Z = toLocalZ(MOONWELL.z1 - 3);
 
 // Canonical 3D waterLayout v2 for the central dry-carved Moonwell basin
 export const waterLayout = Object.freeze({
@@ -151,7 +152,7 @@ const FACILITIES = Object.freeze({
     Object.freeze({
       id: 'sanctum_moon_incense_hearth',
       roomId: 'moonwell_brocade_sanctum',
-      positionMeters: Object.freeze([toLocalX(HEARTH_CX), toLocalY(4), toLocalZ(HEARTH_CZ)]),
+      positionMeters: Object.freeze([toLocalX(HEARTH_CX), toLocalY(6), toLocalZ(HEARTH_CZ)]),
       flueExitMeters: Object.freeze([toLocalX(HEARTH_CX), toLocalY(FLUE_TOP), toLocalZ(HEARTH_CZ)]),
       throughFlue: true,
     }),
@@ -177,7 +178,7 @@ export const interiorMeta = Object.freeze({
   walkable: true,
   stories: 2,
   floors: 2,
-  storyHeightsMeters: Object.freeze([3.4, 3.2]),
+  storyHeightsMeters: Object.freeze([3.375, 3.25]),
   doorBaseY: 0,
   doorClearanceMeters: Object.freeze({
     width: +(DOOR_W * VS).toFixed(4),
@@ -199,17 +200,17 @@ export const interiorMeta = Object.freeze({
       name: '一层月白莹石月井圣殿',
       floor: 1,
       boundsMeters: Object.freeze({
-        minX: toLocalX(A + 3),
-        maxX: toLocalX(B - 3),
+        minX: toLocalX(A + 5),
+        maxX: toLocalX(B - 5),
         minY: 0,
         maxY: toLocalY(FLOOR2),
-        minZ: toLocalZ(C + 3),
-        maxZ: toLocalZ(D - 3),
+        minZ: toLocalZ(C + 5),
+        maxZ: toLocalZ(D - 5),
       }),
       features: Object.freeze([
         '中央干雕月白莹石月井圣泉池（3D waterLayout v2）',
         '东北星辉焚香炉与直通塔顶竖向烟道',
-        '17级活心木室内阶梯直通二层观星织锦环廊',
+        '27级活心木室内阶梯直通二层观星织锦环廊',
         '夜间月华石柱灯盏与北龛月纹圣碑',
       ]),
     }),
@@ -218,12 +219,12 @@ export const interiorMeta = Object.freeze({
       name: '二层星辉织锦观星环廊',
       floor: 2,
       boundsMeters: Object.freeze({
-        minX: toLocalX(A + 3),
-        maxX: toLocalX(B - 3),
+        minX: toLocalX(A + 5),
+        maxX: toLocalX(B - 5),
         minY: toLocalY(FLOOR2),
         maxY: toLocalY(PLATE),
-        minZ: toLocalZ(C + 3),
-        maxZ: toLocalZ(D - 3),
+        minZ: toLocalZ(C + 5),
+        maxZ: toLocalZ(D - 5),
       }),
       features: Object.freeze([
         '中庭月井采光天井与月白莹石环栏',
@@ -242,7 +243,7 @@ export const spec = Object.freeze({
   culture: 'concord_emerald_bough',
   buildingRole: 'moonwell_brocade_pavilion',
   massingTopology: 'heartwood_dome_pavilion',
-  lore: '翠枝同盟以活体心木巨柱与月白莹石筑成的双层曲檐圣亭，层叠翠叶银纹穹顶与东北星辉花塔相映；三向拱门敞开可通，中庭设干雕月井圣泉池并配十七级心木阶梯直上二层观星织锦环廊，入夜时月华灯盏与兰花风铃泛起柔和幽光。',
+  lore: '翠枝同盟以活体心木巨柱与月白莹石筑成的双层曲檐圣亭，层叠翠叶银纹穹顶与东北星辉花塔相映；三向拱门敞开可通，中庭设干雕月井圣泉池并配心木阶梯直上二层观星织锦环廊，入夜时月华灯盏与兰花风铃泛起柔和幽光。',
   stories: 2,
   voxelSizeMeters: VS,
   grade: GRADE,
@@ -299,50 +300,50 @@ export const furnishingMeta = Object.freeze({
       id: 'sock_moonwell_south_portal',
       kind: 'door_entry',
       label: '心木曲檐南向圣门',
-      approachLocal: makePose(MID_X, GRADE, D + 8, Math.PI),
-      contactLocal: makePose(MID_X, GRADE, D + 1, Math.PI),
-      exitLocal: makePose(MID_X, GRADE, D - 8, Math.PI),
+      approachLocal: makePose(MID_X, GRADE, D + 13, Math.PI),
+      contactLocal: makePose(MID_X, GRADE, D + 2, Math.PI),
+      exitLocal: makePose(MID_X, GRADE, D - 13, Math.PI),
     }),
     Object.freeze({
       id: 'sock_central_moonwell_spring',
       kind: 'water_trough',
       label: '中庭月白莹石月井圣泉',
-      approachLocal: makePose(MID_X, GRADE, MOONWELL.z1 + 5, Math.PI),
-      contactLocal: makePose(MID_X, GRADE + 6, MOONWELL.z1, Math.PI),
-      exitLocal: makePose(MID_X, GRADE, MOONWELL.z1 + 7, 0),
+      approachLocal: makePose(MID_X, GRADE, MOONWELL.z1 + 8, Math.PI),
+      contactLocal: makePose(MID_X, GRADE + 10, MOONWELL.z1, Math.PI),
+      exitLocal: makePose(MID_X, GRADE, MOONWELL.z1 + 11, 0),
     }),
     Object.freeze({
       id: 'sock_starlight_brocade_loom',
       kind: 'workstation',
       label: '二层星辉银叶织锦机',
-      approachLocal: makePose(54, FLOOR2, 32, Math.PI),
-      contactLocal: makePose(54, FLOOR2 + 8, 24, Math.PI),
-      exitLocal: makePose(54, FLOOR2, 34, 0),
+      approachLocal: makePose(MID_X, FLOOR2, 51, Math.PI),
+      contactLocal: makePose(MID_X, FLOOR2 + 13, 38, Math.PI),
+      exitLocal: makePose(MID_X, FLOOR2, 54, 0),
     }),
     Object.freeze({
       id: 'sock_sanctum_incense_hearth',
       kind: 'hearth_light',
       label: '东北月华焚香圣炉',
-      approachLocal: makePose(74, GRADE, 30, Math.PI * 0.5),
-      contactLocal: makePose(HEARTH_CX, GRADE + 5, 28, Math.PI * 0.5),
-      exitLocal: makePose(72, GRADE, 32, -Math.PI * 0.5),
+      approachLocal: makePose(118, GRADE, 48, Math.PI * 0.5),
+      contactLocal: makePose(HEARTH_CX, GRADE + 8, 45, Math.PI * 0.5),
+      exitLocal: makePose(115, GRADE, 51, -Math.PI * 0.5),
     }),
     Object.freeze({
       id: 'sock_moon_rune_stele',
       kind: 'relic_clue',
       label: '北龛翠枝月纹铭文碑',
-      approachLocal: makePose(54, GRADE, 26, Math.PI),
-      contactLocal: makePose(54, GRADE + 12, 19, Math.PI),
-      exitLocal: makePose(54, GRADE, 28, 0),
+      approachLocal: makePose(MID_X, GRADE, 42, Math.PI),
+      contactLocal: makePose(MID_X, GRADE + 19, 30, Math.PI),
+      exitLocal: makePose(MID_X, GRADE, 45, 0),
     }),
     Object.freeze({
       id: 'sock_orchid_chime_control',
       kind: 'mechanism_control',
       label: '门廊兰花银叶风铃',
       part: CHIME_NODE,
-      approachLocal: makePose(MID_X + 8, GRADE, D + 6, Math.PI),
+      approachLocal: makePose(MID_X + 13, GRADE, D + 10, Math.PI),
       contactLocal: makePose(CHIME_VX, CHIME_VY, CHIME_VZ, Math.PI),
-      exitLocal: makePose(MID_X + 8, GRADE, D + 8, 0),
+      exitLocal: makePose(MID_X + 13, GRADE, D + 13, 0),
     }),
   ]),
 });
@@ -360,14 +361,14 @@ export const atomicSpec = Object.freeze({
       id: 'central_moonwell_spring',
       kind: 'water',
       socket: 'sock_central_moonwell_spring',
-      at: Object.freeze([toLocalX(MID_X), toLocalY(MOONWELL.rimY), toLocalZ(53)]),
+      at: Object.freeze([toLocalX(MID_X), toLocalY(MOONWELL.rimY), toLocalZ(85)]),
     }),
     Object.freeze({
       id: 'silver_brocade_loom',
       kind: 'station',
       domain: 'weaving',
       socket: 'sock_starlight_brocade_loom',
-      at: Object.freeze([toLocalX(54), toLocalY(FLOOR2 + 9), toLocalZ(23)]),
+      at: Object.freeze([toLocalX(MID_X), toLocalY(FLOOR2 + 14), toLocalZ(37)]),
     }),
     Object.freeze({
       id: 'sanctum_incense_hearth',
@@ -379,7 +380,7 @@ export const atomicSpec = Object.freeze({
       id: 'moon_rune_stele',
       kind: 'clue',
       socket: 'sock_moon_rune_stele',
-      at: Object.freeze([toLocalX(54), 1.3, toLocalZ(18)]),
+      at: Object.freeze([toLocalX(MID_X), 1.3, toLocalZ(29)]),
     }),
     Object.freeze({
       id: 'orchid_chime_control',
@@ -395,6 +396,7 @@ const PAL = Object.freeze({
   fluoriteLight: 0xe6ece6,
   fluoriteMid: 0xcbd6cc,
   fluoriteDark: 0x9aa89e,
+  fluoriteDamp: 0x7e8f86,
   heartwoodDark: 0x4b3525,
   heartwoodMid: 0x6d4e37,
   heartwoodWarm: 0x8b6749,
@@ -411,243 +413,358 @@ const PAL = Object.freeze({
 });
 
 function buildOrchidChimeGrid() {
-  // Real separable movable child submesh: silver-leaf & glowing orchid hanging wind chime
-  const cg = new VoxelCraftGrid(8, 12, 8, { voxelSizeMeters: VS });
+  // Real separable movable child submesh at 6.25cm: silver-leaf & glowing orchid wind chime
+  const cg = new VoxelCraftGrid(12, 18, 12, { voxelSizeMeters: VS });
   const silverMat = paint('metal', PAL.silverTrim);
-  const emeraldMat = paint('plaster', PAL.emeraldLeaf);
-  const orchidMat = paint('plaster', PAL.orchidPetal);
+  const emeraldMat = paint('tile', PAL.emeraldLeaf);
+  const orchidMat = paint('silk', PAL.orchidPetal);
 
-  // Silver suspension ring & curved leaf canopy (y = 8..11)
-  cg.box(3, 9, 3, 4, 11, 4, silverMat);
-  cg.box(1, 8, 1, 6, 8, 6, emeraldMat);
+  // Silver suspension ring & curved leaf canopy (y = 12..17)
+  cg.box(5, 14, 5, 6, 17, 6, silverMat);
+  cg.box(2, 12, 2, 9, 13, 9, emeraldMat);
   // Four hanging silver chimes & orchid blossom petals around central glowing moon-pearl
-  cg.box(1, 3, 3, 1, 7, 4, silverMat);
-  cg.box(6, 4, 3, 6, 7, 4, silverMat);
-  cg.box(3, 2, 1, 4, 7, 1, orchidMat);
-  cg.box(3, 3, 6, 4, 7, 6, orchidMat);
-  cg.box(3, 4, 3, 4, 6, 4, PAL.moonGlow, 'emissive_lamp');
+  cg.box(2, 4, 5, 3, 11, 6, silverMat);
+  cg.box(8, 5, 5, 9, 11, 6, silverMat);
+  cg.box(5, 3, 2, 6, 11, 3, orchidMat);
+  cg.box(5, 4, 8, 6, 11, 9, orchidMat);
+  cg.box(4, 6, 4, 7, 10, 7, PAL.moonGlow, 'emissive_lamp');
   return cg;
 }
 
 function drawMoonPedestalLantern(g, cx, y0, cz, stoneMat, silverMat, glowHex) {
-  g.box(cx - 1, y0, cz - 1, cx + 1, y0 + 4, cz + 1, stoneMat);
-  g.box(cx - 1, y0 + 5, cz - 1, cx + 1, y0 + 5, cz + 1, silverMat);
-  g.box(cx, y0 + 6, cz, cx, y0 + 7, cz, glowHex, 'emissive_lamp');
-  g.box(cx - 1, y0 + 8, cz - 1, cx + 1, y0 + 8, cz + 1, silverMat);
+  g.box(cx - 2, y0, cz - 2, cx + 2, y0 + 2, cz + 2, stoneMat);
+  g.box(cx - 1, y0 + 3, cz - 1, cx + 1, y0 + 7, cz + 1, stoneMat);
+  g.box(cx - 2, y0 + 8, cz - 2, cx + 2, y0 + 9, cz + 2, silverMat);
+  g.box(cx - 1, y0 + 10, cz - 1, cx + 1, y0 + 12, cz + 1, glowHex, 'emissive_lamp');
+  g.box(cx - 2, y0 + 13, cz - 2, cx + 2, y0 + 14, cz + 2, silverMat);
 }
 
-function carveElvenLancetNS(g, cx, y0, y1, wallZ, outDir, mats) {
-  const hw = 3;
-  g.clearBox(cx - hw, y0, wallZ - 2, cx + hw, y1, wallZ + 2);
-  g.box(cx - hw - 1, y0 - 1, wallZ - 1, cx + hw + 1, y0 - 1, wallZ + outDir * 2, mats.silverTrim);
-  g.box(cx - hw - 1, y1 + 1, wallZ - 1, cx + hw + 1, y1 + 1, wallZ + outDir * 2, mats.heartwood);
+function carveElvenLancetNS(g, cx, y0, y1, wallZ, outDir, mats, wallStamp) {
+  const hw = 5;
+  g.clearBox(cx - hw, y0, wallZ - 4, cx + hw, y1, wallZ + 4);
+  g.box(cx - hw - 2, y0 - 2, wallZ - 2, cx + hw + 2, y0 - 1, wallZ + outDir * 3, mats.silverTrim);
+  g.box(cx - hw - 2, y0, wallZ - 1, cx - hw - 1, y1, wallZ + outDir * 2, mats.heartwood);
+  g.box(cx + hw + 1, y0, wallZ - 1, cx + hw + 2, y1, wallZ + outDir * 2, mats.heartwood);
+  if (wallStamp) {
+    archRing(wallStamp, {
+      center: cx,
+      spring: y1 - 3,
+      radius: hw,
+      thickness: 2,
+      depth: 2,
+      stone: PAL.silverTrim,
+      joint: PAL.heartwoodDark,
+    });
+  }
+  g.clearBox(cx - hw, y0, wallZ - 4, cx + hw, y1 - 2, wallZ + 4);
 }
 
-function carveElvenLancetEW(g, wallX, y0, y1, cz, outDir, mats) {
-  const hw = 3;
-  g.clearBox(wallX - 2, y0, cz - hw, wallX + 2, y1, cz + hw);
-  g.box(wallX - 1, y0 - 1, cz - hw - 1, wallX + outDir * 2, y0 - 1, cz + hw + 1, mats.silverTrim);
-  g.box(wallX - 1, y1 + 1, cz - hw - 1, wallX + outDir * 2, y1 + 1, cz + hw + 1, mats.heartwood);
+function carveElvenLancetEW(g, wallX, y0, y1, cz, outDir, mats, wallStamp) {
+  const hw = 5;
+  g.clearBox(wallX - 4, y0, cz - hw, wallX + 4, y1, cz + hw);
+  g.box(wallX - 2, y0 - 2, cz - hw - 2, wallX + outDir * 3, y0 - 1, cz + hw + 2, mats.silverTrim);
+  g.box(wallX - 1, y0, cz - hw - 2, wallX + outDir * 2, y1, cz - hw - 1, mats.heartwood);
+  g.box(wallX - 1, y0, cz + hw + 1, wallX + outDir * 2, y1, cz + hw + 2, mats.heartwood);
+  if (wallStamp) {
+    archRing(wallStamp, {
+      center: cz,
+      spring: y1 - 3,
+      radius: hw,
+      thickness: 2,
+      depth: 2,
+      stone: PAL.silverTrim,
+      joint: PAL.heartwoodDark,
+    });
+  }
+  g.clearBox(wallX - 4, y0, cz - hw, wallX + 4, y1 - 2, cz + hw);
 }
 
 function buildMoonwellPavilionVoxels() {
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
+  const fluoriteLightP = paint('ashlar', PAL.fluoriteLight);
+  const fluoriteMidP = paint('ashlar', PAL.fluoriteMid);
+  const fluoriteDarkP = paint('ashlar', PAL.fluoriteDark);
+  const fluoriteDampP = paint('ashlar', PAL.fluoriteDamp);
+  const fluoriteWall1F = (x, y, z) => (y <= 10 ? fluoriteDampP(x, y, z) : fluoriteLightP(x, y, z));
+
   const mats = {
-    fluoriteLight: paint('ashlar', PAL.fluoriteLight),
-    fluoriteMid: paint('ashlar', PAL.fluoriteMid),
-    fluoriteDark: paint('ashlar', PAL.fluoriteDark),
+    fluoriteLight: fluoriteLightP,
+    fluoriteMid: fluoriteMidP,
+    fluoriteDark: fluoriteDarkP,
+    fluoriteDamp: fluoriteDampP,
     heartwood: paint('timber', PAL.heartwoodDark),
     heartwoodMid: paint('timber', PAL.heartwoodMid),
     heartwoodWarm: paint('timber', PAL.heartwoodWarm),
-    emerald: paint('plaster', PAL.emeraldLeaf),
-    emeraldDeep: paint('plaster', PAL.emeraldDeep),
-    silverLeaf: paint('plaster', PAL.silverLeaf),
+    heartwoodEnd: paint('endgrain', PAL.heartwoodDark),
+    emerald: paint('tile', PAL.emeraldLeaf),
+    emeraldDeep: paint('tile', PAL.emeraldDeep),
+    silverLeaf: paint('tile', PAL.silverLeaf),
     silverTrim: paint('metal', PAL.silverTrim),
-    orchid: paint('plaster', PAL.orchidPetal),
+    orchid: paint('silk', PAL.orchidPetal),
+    brocadeSilver: paint('silk', PAL.brocadeSilver),
+    brocadeOrchid: paint('silk', PAL.brocadeOrchid),
   };
 
   // =========================================================================
   // 1. GROUNDED FLUORITE-ROOT PLINTH & TWO-STORY HEARTWOOD SANCTUM SHELL
   // =========================================================================
-  // Continuous ground fluorite terrace at gy = 0..1 (bufMinY === 0)
-  g.box(A - 4, GRADE, C - 4, B + 4, 1, D + 6, mats.fluoriteDark);
-  g.box(A - 1, 1, C - 1, B + 1, 1, D + 1, mats.fluoriteLight);
+  // Continuous ground fluorite terrace at gy = 0..2 (bufMinY === 0)
+  g.box(A - 6, GRADE, C - 6, B + 6, 2, D + 10, mats.fluoriteDamp);
+  g.box(A - 2, 2, C - 2, B + 2, 2, D + 2, mats.fluoriteLight);
 
-  // Main two-story moonwhite fluorite sanctum shell (gy = 1..PLATE)
-  g.box(A, 1, C, B, FLOOR2 - 1, D, mats.fluoriteLight);
+  // Main two-story moonwhite fluorite sanctum shell (gy = 2..PLATE)
+  const T = 5;
+  g.box(A, 2, C, B, FLOOR2 - 1, D, fluoriteWall1F);
   g.box(A, FLOOR2, C, B, PLATE, D, mats.fluoriteMid);
-  g.clearBox(A + 3, 2, C + 3, B - 3, PLATE - 1, D - 3);
+  g.clearBox(A + T, 3, C + T, B - T, PLATE - 2, D - T);
 
-  // 2F Starlight Loom Gallery deck at gy = FLOOR2 - 1..FLOOR2 with open central Moonwell light-well
-  g.box(A + 2, FLOOR2 - 1, C + 2, B - 2, FLOOR2, D - 2, mats.heartwoodWarm);
-  g.clearBox(40, FLOOR2 - 1, 41, 68, FLOOR2 + 2, 65);
+  // 2F Starlight Loom Gallery deck at gy = FLOOR2 - 2..FLOOR2 with open central Moonwell light-well
+  g.box(A + 3, FLOOR2 - 2, C + 3, B - 3, FLOOR2, D - 3, mats.heartwoodWarm);
+  g.clearBox(64, FLOOR2 - 2, 66, 108, FLOOR2 + 3, 104);
   // Moonwhite fluorite & silver-leaf balustrade around the central 2F Moonwell overlook
-  g.box(39, FLOOR2 + 1, 40, 69, FLOOR2 + 7, 40, mats.fluoriteLight);
-  g.box(39, FLOOR2 + 1, 66, 69, FLOOR2 + 7, 66, mats.fluoriteLight);
-  g.box(39, FLOOR2 + 1, 40, 39, FLOOR2 + 7, 66, mats.fluoriteLight);
-  g.box(69, FLOOR2 + 1, 40, 69, FLOOR2 + 7, 66, mats.fluoriteLight);
-  g.box(39, FLOOR2 + 8, 40, 69, FLOOR2 + 8, 40, mats.silverTrim);
-  g.box(39, FLOOR2 + 8, 66, 69, FLOOR2 + 8, 66, mats.silverTrim);
-  g.box(39, FLOOR2 + 8, 40, 39, FLOOR2 + 8, 66, mats.silverTrim);
-  g.box(69, FLOOR2 + 8, 40, 69, FLOOR2 + 8, 66, mats.silverTrim);
+  g.box(62, FLOOR2 + 1, 64, 110, FLOOR2 + 11, 65, mats.fluoriteLight);
+  g.box(62, FLOOR2 + 1, 105, 110, FLOOR2 + 11, 106, mats.fluoriteLight);
+  g.box(62, FLOOR2 + 1, 64, 63, FLOOR2 + 11, 106, mats.fluoriteLight);
+  g.box(109, FLOOR2 + 1, 64, 110, FLOOR2 + 11, 106, mats.fluoriteLight);
+  g.box(62, FLOOR2 + 12, 64, 110, FLOOR2 + 13, 65, mats.silverTrim);
+  g.box(62, FLOOR2 + 12, 105, 110, FLOOR2 + 13, 106, mats.silverTrim);
+  g.box(62, FLOOR2 + 12, 64, 63, FLOOR2 + 13, 106, mats.silverTrim);
+  g.box(109, FLOOR2 + 12, 64, 110, FLOOR2 + 13, 106, mats.silverTrim);
 
-  // Living-heartwood root buttresses & soaring structural columns embracing all 4 facades
-  for (const px of [A, A + 22, B - 22, B]) {
-    g.box(px - 2, 1, D - 1, px + 2, 14, D + 3, mats.heartwood);
-    g.box(px - 1, 15, D - 1, px + 1, PLATE + 2, D + 2, mats.heartwoodMid);
-    g.box(px - 2, 1, C - 3, px + 2, 14, C + 1, mats.heartwood);
-    g.box(px - 1, 15, C - 2, px + 1, PLATE + 2, C + 1, mats.heartwoodMid);
+  // ArchitecturalRelief: stepped living-heartwood root buttress piers on all 4 facades
+  const frontWall = wallFrame(g, 'front', D);
+  const rearWall = wallFrame(g, 'rear', C);
+  const westWall = wallFrame(g, 'left', A);
+  const eastWall = wallFrame(g, 'right', B);
+
+  for (const px of [A + 4, A + 35, B - 35, B - 4]) {
+    steppedPier(frontWall, {
+      center: px,
+      base: 0,
+      spring: FLOOR2 - 2,
+      half: 3,
+      stone: PAL.heartwoodDark,
+      trim: PAL.silverTrim,
+    });
+    steppedPier(rearWall, {
+      center: px,
+      base: 0,
+      spring: FLOOR2 - 2,
+      half: 3,
+      stone: PAL.heartwoodDark,
+      trim: PAL.silverTrim,
+    });
+    // Soaring 2F heartwood structural columns
+    g.box(px - 2, FLOOR2 + 1, D - 1, px + 2, PLATE + 3, D + 3, mats.heartwoodMid);
+    g.box(px - 2, FLOOR2 + 1, C - 3, px + 2, PLATE + 3, C + 1, mats.heartwoodMid);
   }
-  for (const pz of [C, MID_Z - 14, MID_Z + 14, D]) {
-    g.box(A - 3, 1, pz - 2, A + 1, 14, pz + 2, mats.heartwood);
-    g.box(A - 2, 15, pz - 1, A + 1, PLATE + 2, pz + 1, mats.heartwoodMid);
-    g.box(B - 1, 1, pz - 2, B + 3, 14, pz + 2, mats.heartwood);
-    g.box(B - 1, 15, pz - 1, B + 2, PLATE + 2, pz + 1, mats.heartwoodMid);
+  for (const pz of [C + 4, MID_Z - 22, MID_Z + 22, D - 4]) {
+    steppedPier(westWall, {
+      center: pz,
+      base: 0,
+      spring: FLOOR2 - 2,
+      half: 3,
+      stone: PAL.heartwoodDark,
+      trim: PAL.silverTrim,
+    });
+    steppedPier(eastWall, {
+      center: pz,
+      base: 0,
+      spring: FLOOR2 - 2,
+      half: 3,
+      stone: PAL.heartwoodDark,
+      trim: PAL.silverTrim,
+    });
+    g.box(A - 3, FLOOR2 + 1, pz - 2, A + 1, PLATE + 3, pz + 2, mats.heartwoodMid);
+    g.box(B - 1, FLOOR2 + 1, pz - 2, B + 3, PLATE + 3, pz + 2, mats.heartwoodMid);
   }
-  // Curved-eave heartwood cornice collar at FLOOR2 & PLATE
-  for (const by of [FLOOR2, PLATE - 1]) {
-    g.box(A - 2, by, C - 2, B + 2, by + 1, C + 1, mats.heartwood);
-    g.box(A - 2, by, D - 1, B + 2, by + 1, D + 2, mats.heartwood);
-    g.box(A - 2, by, C - 2, A + 1, by + 1, D + 2, mats.heartwood);
-    g.box(B - 1, by, C - 2, B + 2, by + 1, D + 2, mats.heartwood);
+
+  // Curved-eave heartwood cornice collar & silver-leaf stringcourse at FLOOR2 & PLATE
+  for (const by of [FLOOR2, PLATE - 2]) {
+    g.box(A - 3, by, C - 3, B + 3, by + 2, C + 2, mats.heartwood);
+    g.box(A - 3, by, D - 2, B + 3, by + 2, D + 3, mats.heartwood);
+    g.box(A - 3, by, C - 3, A + 2, by + 2, D + 3, mats.heartwood);
+    g.box(B - 2, by, C - 3, B + 3, by + 2, D + 3, mats.heartwood);
+    g.box(A - 4, by + 2, C - 4, B + 4, by + 2, C - 2, mats.silverTrim);
+    g.box(A - 4, by + 2, D + 2, B + 4, by + 2, D + 4, mats.silverTrim);
+  }
+  // Exposed curved heartwood eave rafter tails under PLATE collar
+  for (let rx = A; rx <= B; rx += 12) {
+    g.box(rx, PLATE - 5, D + 2, rx + 2, PLATE - 2, D + 6, mats.heartwoodEnd);
+    g.box(rx, PLATE - 5, C - 6, rx + 2, PLATE - 2, C - 2, mats.heartwoodEnd);
   }
 
   // =========================================================================
-  // 2. WIDE UNOBSTRUCTED PORTALS & 17-STEP CONTINUOUS HEARTWOOD STAIRCASE
+  // 2. WIDE UNOBSTRUCTED PORTALS & 27-STEP CONTINUOUS HEARTWOOD STAIRCASE
   // =========================================================================
-  // South Heartwood Curved-Eave Moon Portal (`2.00m` wide x `2.60m` tall, zero glass)
-  const doorX0 = MID_X - Math.floor(DOOR_W / 2); // 44
-  const doorX1 = doorX0 + DOOR_W - 1; // 63
-  g.clearBox(doorX0, 2, D - 4, doorX1, 1 + DOOR_H, D + 5);
-  g.box(doorX0 - 2, 1, D - 1, doorX0 - 1, 2 + DOOR_H, D + 3, mats.heartwood);
-  g.box(doorX1 + 1, 1, D - 1, doorX1 + 2, 2 + DOOR_H, D + 3, mats.heartwood);
-  // Curved-eave emerald portal canopy arch above South doorway (gy = 30..41)
-  g.box(doorX0 - 4, 29, D + 1, doorX1 + 4, 31, D + 6, mats.heartwood);
-  g.box(doorX0 - 6, 32, D + 1, doorX1 + 6, 34, D + 7, mats.emerald);
-  g.box(doorX0 - 4, 35, D + 1, doorX1 + 4, 37, D + 6, mats.silverLeaf);
-  // Solid bracket arm at gy = 40 projecting to CHIME_VZ = 92 for separable orchid wind chime
-  g.box(CHIME_VX - 1, 39, D + 1, CHIME_VX + 1, 41, CHIME_VZ + 1, mats.heartwood);
+  // South Heartwood Curved-Eave Moon Portal (`2.00m` wide x `2.625m` tall, zero glass)
+  const doorX0 = MID_X - Math.floor(DOOR_W / 2); // 70
+  const doorX1 = doorX0 + DOOR_W - 1; // 101
+  g.clearBox(doorX0, 3, D - 6, doorX1, 2 + DOOR_H, D + 8);
+  g.box(doorX0 - 3, 2, D - 2, doorX0 - 1, 28, D + 4, mats.heartwood);
+  g.box(doorX1 + 1, 2, D - 2, doorX1 + 3, 28, D + 4, mats.heartwood);
+  archRing(frontWall, {
+    center: MID_X,
+    spring: 26,
+    radius: 16,
+    thickness: 4,
+    depth: 3,
+    stone: PAL.heartwoodMid,
+    joint: PAL.silverTrim,
+  });
+  g.clearBox(doorX0, 3, D - 6, doorX1, 2 + DOOR_H, D + 8);
+
+  // Curved-eave emerald portal canopy arch above South doorway (gy = 46..59)
+  g.box(doorX0 - 6, 46, D + 1, doorX1 + 6, 49, D + 10, mats.heartwood);
+  g.box(doorX0 - 10, 50, D + 1, doorX1 + 10, 54, D + 11, mats.emerald);
+  g.box(doorX0 - 6, 55, D + 1, doorX1 + 6, 58, D + 10, mats.silverLeaf);
+  // Solid bracket arm at gy = 62..65 projecting to CHIME_VZ = 147 for separable orchid wind chime
+  g.box(CHIME_VX - 2, 62, D + 1, CHIME_VX + 2, 65, CHIME_VZ + 2, mats.heartwood);
   // Flanking nocturnal moonlit pedestal lanterns outside South portal
-  drawMoonPedestalLantern(g, doorX0 - 5, 2, D + 4, mats.fluoriteMid, mats.silverTrim, PAL.moonGlow);
-  drawMoonPedestalLantern(g, doorX1 + 5, 2, D + 4, mats.fluoriteMid, mats.silverTrim, PAL.moonGlow);
+  drawMoonPedestalLantern(g, doorX0 - 8, 3, D + 6, mats.fluoriteMid, mats.silverTrim, PAL.moonGlow);
+  drawMoonPedestalLantern(g, doorX1 + 8, 3, D + 6, mats.fluoriteMid, mats.silverTrim, PAL.moonGlow);
 
-  // Secondary East & West arched cloister portals (`1.60m` wide x `2.40m` tall, zero glass)
-  g.clearBox(A - 4, 2, 44, A + 4, 25, 59);
-  g.clearBox(B - 4, 2, 44, B + 4, 25, 59);
-  g.box(A - 2, 26, 43, A + 1, 28, 60, mats.heartwood);
-  g.box(B - 1, 26, 43, B + 2, 28, 60, mats.heartwood);
+  // Secondary East & West arched cloister portals (`1.625m` wide x `2.4375m` tall, zero glass)
+  archRing(westWall, {
+    center: 82,
+    spring: 26,
+    radius: 13,
+    thickness: 3,
+    depth: 2,
+    stone: PAL.heartwoodMid,
+    joint: PAL.silverTrim,
+  });
+  archRing(eastWall, {
+    center: 82,
+    spring: 26,
+    radius: 13,
+    thickness: 3,
+    depth: 2,
+    stone: PAL.heartwoodMid,
+    joint: PAL.silverTrim,
+  });
+  g.clearBox(A - 6, 3, 70, A + 6, 41, 95);
+  g.clearBox(B - 6, 3, 70, B + 6, 41, 95);
 
-  // 17-Step Solid Living-Heartwood Interior Staircase along West wall (FLOOR1 -> FLOOR2 = 34)
-  // Width = 12 voxels (1.20m), rise = 2 voxels (0.20m), tread = 3 voxels (0.30m)
-  const ST_X0 = A + 4; // 18
-  const ST_X1 = A + 15; // 29
-  g.clearBox(ST_X0 - 1, FLOOR2 - 1, C + 8, ST_X1 + 1, FLOOR2 + 26, D - 8);
-  for (let i = 0; i < 17; i += 1) {
-    const sy = (i + 1) * 2; // 2, 4, ..., 34
-    const sz1 = 75 - i * 3; // 75, 72, ..., 27
-    const sz0 = sz1 - 2; // 73, 70, ..., 25
-    g.box(ST_X0, 2, sz0, ST_X1, sy, sz1, mats.heartwoodWarm);
+  // 27-Step Solid Living-Heartwood Interior Staircase along West wall (FLOOR1 -> FLOOR2 = 54)
+  // Width = 19 voxels (1.1875m), rise = 2 voxels (0.125m), tread = 3 voxels (0.1875m)
+  const ST_X0 = A + 6; // 28
+  const ST_X1 = A + 24; // 46
+  g.clearBox(ST_X0 - 2, FLOOR2 - 2, C + 13, ST_X1 + 2, FLOOR2 + 42, D - 13);
+  for (let i = 0; i < 27; i += 1) {
+    const sy = (i + 1) * 2; // 2, 4, ..., 54
+    const sz1 = 120 - i * 3; // 120 down to 42
+    const sz0 = sz1 - 2; // 118 down to 40
+    g.box(ST_X0, 3, sz0, ST_X1, sy, sz1, mats.heartwoodWarm);
   }
   // Carved fluorite stair rail along East edge on 2F
-  g.box(ST_X1 + 1, FLOOR2 + 1, 26, ST_X1 + 2, FLOOR2 + 8, 74, mats.fluoriteLight);
+  g.box(ST_X1 + 1, FLOOR2 + 1, 42, ST_X1 + 3, FLOOR2 + 12, 118, mats.fluoriteLight);
+  g.box(ST_X1 + 1, FLOOR2 + 13, 42, ST_X1 + 3, FLOOR2 + 13, 118, mats.silverTrim);
 
   // =========================================================================
   // 3. CENTRAL DRY-CARVED MOONWELL BASIN (3D waterLayout v2) & SANCTUM FEATURES
   // =========================================================================
   // Dry-carved moonwhite fluorite Moonwell basin (ZERO baked water voxels!)
-  g.box(MOONWELL.x0, 2, MOONWELL.z0, MOONWELL.x1, MOONWELL.rimY, MOONWELL.z1, mats.fluoriteLight);
-  g.box(MOONWELL.x0, MOONWELL.rimY, MOONWELL.z0, MOONWELL.x1, MOONWELL.rimY, MOONWELL.z1, mats.silverTrim);
-  g.clearBox(MOONWELL.x0 + 2, MOONWELL.floorY + 1, MOONWELL.z0 + 2, MOONWELL.x1 - 2, MOONWELL.rimY + 3, MOONWELL.z1 - 2);
-  g.box(MOONWELL.x0 + 2, MOONWELL.floorY, MOONWELL.z0 + 2, MOONWELL.x1 - 2, MOONWELL.floorY, MOONWELL.z1 - 2, mats.fluoriteDark);
+  g.box(MOONWELL.x0, 3, MOONWELL.z0, MOONWELL.x1, MOONWELL.rimY, MOONWELL.z1, mats.fluoriteLight);
+  g.box(MOONWELL.x0 - 1, MOONWELL.rimY, MOONWELL.z0 - 1, MOONWELL.x1 + 1, MOONWELL.rimY + 1, MOONWELL.z1 + 1, mats.silverTrim);
+  g.clearBox(MOONWELL.x0 + 3, MOONWELL.floorY + 1, MOONWELL.z0 + 3, MOONWELL.x1 - 3, MOONWELL.rimY + 5, MOONWELL.z1 - 3);
+  g.box(MOONWELL.x0 + 3, MOONWELL.floorY, MOONWELL.z0 + 3, MOONWELL.x1 - 3, MOONWELL.floorY, MOONWELL.z1 - 3, mats.fluoriteDamp);
   // Four corner nocturnal firefly/moonlit pedestal lanterns framing the central Moonwell
-  for (const lx of [MOONWELL.x0 - 1, MOONWELL.x1 + 1]) {
-    for (const lz of [MOONWELL.z0 - 1, MOONWELL.z1 + 1]) {
-      drawMoonPedestalLantern(g, lx, 2, lz, mats.fluoriteMid, mats.silverTrim, PAL.fireflyGlow);
+  for (const lx of [MOONWELL.x0 - 2, MOONWELL.x1 + 2]) {
+    for (const lz of [MOONWELL.z0 - 2, MOONWELL.z1 + 2]) {
+      drawMoonPedestalLantern(g, lx, 3, lz, mats.fluoriteMid, mats.silverTrim, PAL.fireflyGlow);
     }
   }
 
   // North Moon-Rune Sanctuary Stele (matched to clue port)
-  g.box(48, 2, C + 4, 60, 22, C + 6, mats.fluoriteLight);
-  g.box(51, 8, C + 6, 57, 16, C + 6, PAL.moonGlow, 'emissive_lamp');
+  g.box(77, 3, C + 6, 95, 35, C + 10, mats.fluoriteLight);
+  g.box(82, 13, C + 10, 90, 26, C + 10, PAL.moonGlow, 'emissive_lamp');
 
   // 2F Starlight Silver-Brocade Loom along North gallery wall (matched to weaving station port)
-  g.box(46, FLOOR2 + 1, C + 6, 62, FLOOR2 + 12, C + 12, mats.heartwoodMid);
-  g.box(48, FLOOR2 + 4, C + 8, 60, FLOOR2 + 10, C + 10, mats.silverLeaf);
+  g.box(74, FLOOR2 + 1, C + 10, 98, FLOOR2 + 19, C + 19, mats.heartwoodMid);
+  g.box(77, FLOOR2 + 6, C + 13, 95, FLOOR2 + 16, C + 16, mats.brocadeSilver);
+  g.box(80, FLOOR2 + 9, C + 14, 92, FLOOR2 + 13, C + 15, mats.brocadeOrchid);
 
   // NE Sanctum Incense Censer Hearth & Continuous Unobstructed Vertical Spire Flue
-  g.box(HEARTH_CX - 5, 2, HEARTH_CZ - 5, HEARTH_CX + 5, FLUE_TOP, HEARTH_CZ + 5, mats.fluoriteMid);
-  g.clearBox(HEARTH_CX - 2, 2, HEARTH_CZ - 1, HEARTH_CX + 2, 11, HEARTH_CZ + 6);
-  g.box(HEARTH_CX - 1, 2, HEARTH_CZ - 1, HEARTH_CX + 1, 4, HEARTH_CZ + 1, PAL.incenseGlow, 'emissive_lamp');
-  g.box(HEARTH_CX - 6, FLUE_TOP - 2, HEARTH_CZ - 6, HEARTH_CX + 6, FLUE_TOP, HEARTH_CZ + 6, mats.emerald);
-  g.box(HEARTH_CX - 3, FLUE_TOP + 1, HEARTH_CZ - 3, HEARTH_CX + 3, FLUE_TOP + 4, HEARTH_CZ + 3, mats.silverLeaf);
-  g.clearBox(HEARTH_CX - 1, 5, HEARTH_CZ - 1, HEARTH_CX + 1, FLUE_TOP + 6, HEARTH_CZ + 1);
+  g.box(HEARTH_CX - 8, 3, HEARTH_CZ - 8, HEARTH_CX + 8, FLUE_TOP, HEARTH_CZ + 8, mats.fluoriteMid);
+  g.clearBox(HEARTH_CX - 3, 3, HEARTH_CZ - 2, HEARTH_CX + 3, 18, HEARTH_CZ + 10);
+  g.box(HEARTH_CX - 2, 3, HEARTH_CZ - 2, HEARTH_CX + 2, 6, HEARTH_CZ + 2, PAL.incenseGlow, 'emissive_lamp');
+  g.box(HEARTH_CX - 10, FLUE_TOP - 3, HEARTH_CZ - 10, HEARTH_CX + 10, FLUE_TOP, HEARTH_CZ + 10, mats.emerald);
+  g.box(HEARTH_CX - 5, FLUE_TOP + 1, HEARTH_CZ - 5, HEARTH_CX + 5, FLUE_TOP + 7, HEARTH_CZ + 5, mats.silverLeaf);
+  g.clearBox(HEARTH_CX - 2, 8, HEARTH_CZ - 2, HEARTH_CX + 2, FLUE_TOP + 10, HEARTH_CZ + 2);
 
   // =========================================================================
   // 4. TIERED EMERALD SILVER-LEAF CURVED-EAVE DOME & 3D RUNE-VINES
   // =========================================================================
-  // Sweeping curved-eave emerald roof collar (gy = PLATE..PLATE+4)
-  g.box(A - 6, PLATE, C - 6, B + 6, PLATE + 2, D + 6, mats.emeraldDeep);
-  g.box(A - 4, PLATE + 3, C - 4, B + 4, PLATE + 4, D + 4, mats.emerald);
-  g.clearBox(A + 3, PLATE, C + 3, B - 3, PLATE + 4, D - 3);
+  // Sweeping curved-eave emerald roof collar (gy = PLATE..PLATE+7)
+  g.box(A - 10, PLATE, C - 10, B + 10, PLATE + 3, D + 10, mats.emeraldDeep);
+  g.box(A - 6, PLATE + 4, C - 6, B + 6, PLATE + 6, D + 6, mats.emerald);
+  // Upturned silver-leaf curved-eave corner tips
+  for (const [cx, cz] of [[A - 10, C - 10], [B + 10, C - 10], [A - 10, D + 10], [B + 10, D + 10]]) {
+    g.box(cx - 2, PLATE + 4, cz - 2, cx + 2, PLATE + 7, cz + 2, mats.silverLeaf);
+  }
+  g.clearBox(A + 5, PLATE, C + 5, B - 5, PLATE + 6, D - 5);
 
-  // Tiered Emerald & Silver-Leaf Dome rising from gy = 70 to gy = 92 (thick 6-connected walls)
-  for (let dy = 0; dy <= 22; dy += 1) {
-    const t = dy / 22;
-    const rx = Math.max(3, Math.round(38 * Math.cos(t * Math.PI * 0.45)));
-    const rz = Math.max(3, Math.round(35 * Math.cos(t * Math.PI * 0.45)));
-    const dMat = dy % 5 === 0 ? mats.silverLeaf : (dy % 2 === 0 ? mats.emerald : mats.emeraldDeep);
-    g.box(MID_X - rx, PLATE + 4 + dy, MID_Z - rz, MID_X + rx, PLATE + 4 + dy, MID_Z + rz, dMat);
-    if (rx > 8 && rz > 8) {
-      g.clearBox(MID_X - rx + 4, PLATE + 4 + dy, MID_Z - rz + 4, MID_X + rx - 4, PLATE + 4 + dy, MID_Z + rz - 4);
+  // Tiered Emerald & Silver-Leaf Dome rising from gy = 112 to gy = 148
+  for (let dy = 0; dy <= 36; dy += 1) {
+    const t = dy / 36;
+    const rx = Math.max(5, Math.round(60 * Math.cos(t * Math.PI * 0.45)));
+    const rz = Math.max(5, Math.round(56 * Math.cos(t * Math.PI * 0.45)));
+    const dMat = dy % 8 === 0 ? mats.silverLeaf : (dy % 2 === 0 ? mats.emerald : mats.emeraldDeep);
+    g.box(MID_X - rx, PLATE + 6 + dy, MID_Z - rz, MID_X + rx, PLATE + 6 + dy, MID_Z + rz, dMat);
+    if (rx > 12 && rz > 12) {
+      g.clearBox(MID_X - rx + 6, PLATE + 6 + dy, MID_Z - rz + 6, MID_X + rx - 6, PLATE + 6 + dy, MID_Z + rz - 6);
     }
   }
-  // Silver-leaf moon-crescent finial atop dome apex (gy = 93..105)
-  g.box(MID_X - 1, 93, MID_Z - 1, MID_X + 1, 102, MID_Z + 1, mats.silverTrim);
-  g.box(MID_X - 3, 101, MID_Z, MID_X + 3, 103, MID_Z, PAL.moonGlow, 'emissive_lamp');
+  // Silver-leaf moon-crescent finial atop dome apex (gy = 149..170 -> 10.6875m)
+  g.box(MID_X - 2, 149, MID_Z - 2, MID_X + 2, 165, MID_Z + 2, mats.silverTrim);
+  g.box(MID_X - 5, 164, MID_Z - 1, MID_X + 5, 168, MID_Z + 1, PAL.moonGlow, 'emissive_lamp');
+  g.box(MID_X - 6, 168, MID_Z - 1, MID_X - 4, 170, MID_Z + 1, mats.silverTrim);
+  g.box(MID_X + 4, 168, MID_Z - 1, MID_X + 6, 170, MID_Z + 1, mats.silverTrim);
 
   // 3D Wall-Attached Emerald Rune-Vines & Orchid Blossoms (100% attached to masonry!)
-  g.box(20, 12, D, 28, 48, D + 1, mats.emerald);
-  g.box(22, 24, D + 1, 26, 36, D + 1, mats.orchid);
-  g.box(80, 14, D, 88, 50, D + 1, mats.emerald);
-  g.box(82, 26, D + 1, 86, 38, D + 1, mats.orchid);
-  g.box(A - 1, 14, 24, A, 48, 34, mats.emerald);
-  g.box(A - 1, 24, 26, A, 36, 31, mats.orchid);
-  g.box(B, 14, 68, B + 1, 48, 78, mats.emerald);
-  g.box(B, 24, 70, B + 1, 36, 75, mats.orchid);
+  g.box(32, 19, D, 45, 77, D + 2, mats.emerald);
+  g.box(35, 38, D + 2, 42, 58, D + 2, mats.orchid);
+  g.box(128, 22, D, 141, 80, D + 2, mats.emerald);
+  g.box(131, 42, D + 2, 138, 61, D + 2, mats.orchid);
+  g.box(A - 2, 22, 38, A, 77, 54, mats.emerald);
+  g.box(A - 2, 38, 42, A, 58, 50, mats.orchid);
+  g.box(B, 22, 109, B + 2, 77, 125, mats.emerald);
+  g.box(B, 38, 112, B + 2, 58, 120, mats.orchid);
 
   // =========================================================================
-  // 5. RECESSED ELVEN LANCET WINDOWS (glassPanes) & SILVER-BROCADE BANNERS
+  // 5. RECESSED ELVEN LANCET WINDOWS (6 glassPanes) & SILVER-BROCADE BANNERS
   // =========================================================================
-  carveElvenLancetNS(g, 33, FLOOR2 + 8, FLOOR2 + 22, D, 1, mats);
-  carveElvenLancetNS(g, 75, FLOOR2 + 8, FLOOR2 + 22, D, 1, mats);
-  carveElvenLancetNS(g, 36, FLOOR2 + 8, FLOOR2 + 22, C, -1, mats);
-  carveElvenLancetNS(g, 66, FLOOR2 + 8, FLOOR2 + 22, C, -1, mats);
-  carveElvenLancetEW(g, A, FLOOR2 + 8, FLOOR2 + 22, MID_Z, -1, mats);
-  carveElvenLancetEW(g, B, FLOOR2 + 8, FLOOR2 + 22, MID_Z, 1, mats);
+  carveElvenLancetNS(g, 53, FLOOR2 + 13, FLOOR2 + 35, D, 1, mats, frontWall);
+  carveElvenLancetNS(g, 119, FLOOR2 + 13, FLOOR2 + 35, D, 1, mats, frontWall);
+  carveElvenLancetNS(g, 58, FLOOR2 + 13, FLOOR2 + 35, C, -1, mats, rearWall);
+  carveElvenLancetNS(g, 106, FLOOR2 + 13, FLOOR2 + 35, C, -1, mats, rearWall);
+  carveElvenLancetEW(g, A, FLOOR2 + 13, FLOOR2 + 35, MID_Z, -1, mats, westWall);
+  carveElvenLancetEW(g, B, FLOOR2 + 13, FLOOR2 + 35, MID_Z, 1, mats, eastWall);
 
   // Solid projecting heartwood/silver banner arms for 4 silk banners
-  for (const bx of [36, 72]) {
-    g.box(bx - 3, 30, D, bx + 3, 30, D + 3, mats.heartwood);
+  for (const bx of [58, 115]) {
+    g.box(bx - 5, 48, D, bx + 5, 49, D + 5, mats.heartwood);
   }
-  g.box(A - 3, 32, 34, A, 32, 40, mats.heartwood);
-  g.box(B, 32, 64, B + 3, 32, 70, mats.heartwood);
+  g.box(A - 5, 51, 54, A, 52, 64, mats.heartwood);
+  g.box(B, 51, 102, B + 5, 52, 112, mats.heartwood);
 
   const glassPanes = Object.freeze([
-    Object.freeze({ position: Object.freeze([toLocalX(33), toLocalY(FLOOR2 + 15), toLocalZ(D)]), size: Object.freeze([0.6, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: PAL.moonGlow, opacity: 0.34 }),
-    Object.freeze({ position: Object.freeze([toLocalX(75), toLocalY(FLOOR2 + 15), toLocalZ(D)]), size: Object.freeze([0.6, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: PAL.moonGlow, opacity: 0.34 }),
-    Object.freeze({ position: Object.freeze([toLocalX(36), toLocalY(FLOOR2 + 15), toLocalZ(C)]), size: Object.freeze([0.6, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: PAL.moonGlow, opacity: 0.34 }),
-    Object.freeze({ position: Object.freeze([toLocalX(66), toLocalY(FLOOR2 + 15), toLocalZ(C)]), size: Object.freeze([0.6, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: PAL.moonGlow, opacity: 0.34 }),
-    Object.freeze({ position: Object.freeze([toLocalX(A), toLocalY(FLOOR2 + 15), toLocalZ(MID_Z)]), size: Object.freeze([0.6, 1.4]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: PAL.moonGlow, opacity: 0.34 }),
-    Object.freeze({ position: Object.freeze([toLocalX(B), toLocalY(FLOOR2 + 15), toLocalZ(MID_Z)]), size: Object.freeze([0.6, 1.4]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: PAL.moonGlow, opacity: 0.34 }),
+    Object.freeze({ position: Object.freeze([toLocalX(53), toLocalY(FLOOR2 + 24), toLocalZ(D)]), size: Object.freeze([0.6, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: PAL.moonGlow, opacity: 0.34 }),
+    Object.freeze({ position: Object.freeze([toLocalX(119), toLocalY(FLOOR2 + 24), toLocalZ(D)]), size: Object.freeze([0.6, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: PAL.moonGlow, opacity: 0.34 }),
+    Object.freeze({ position: Object.freeze([toLocalX(58), toLocalY(FLOOR2 + 24), toLocalZ(C)]), size: Object.freeze([0.6, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: PAL.moonGlow, opacity: 0.34 }),
+    Object.freeze({ position: Object.freeze([toLocalX(106), toLocalY(FLOOR2 + 24), toLocalZ(C)]), size: Object.freeze([0.6, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: PAL.moonGlow, opacity: 0.34 }),
+    Object.freeze({ position: Object.freeze([toLocalX(A), toLocalY(FLOOR2 + 24), toLocalZ(MID_Z)]), size: Object.freeze([0.6, 1.4]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: PAL.moonGlow, opacity: 0.34 }),
+    Object.freeze({ position: Object.freeze([toLocalX(B), toLocalY(FLOOR2 + 24), toLocalZ(MID_Z)]), size: Object.freeze([0.6, 1.4]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: PAL.moonGlow, opacity: 0.34 }),
   ]);
 
   // 4 Silver-Brocade & Orchid Silk Banners pinned strictly below solid heartwood arms (`pin: 'top'`)
   const clothParts = Object.freeze([
-    Object.freeze({ position: Object.freeze([toLocalX(36), 2.35, toLocalZ(D + 2.5)]), size: Object.freeze([0.55, 1.2]), rotation: Object.freeze([0, 0, 0]), pin: 'top', tint: PAL.brocadeSilver, amplitude: 0.08, phase: 0.2 }),
-    Object.freeze({ position: Object.freeze([toLocalX(72), 2.35, toLocalZ(D + 2.5)]), size: Object.freeze([0.55, 1.2]), rotation: Object.freeze([0, 0, 0]), pin: 'top', tint: PAL.brocadeOrchid, amplitude: 0.08, phase: 1.3 }),
-    Object.freeze({ position: Object.freeze([toLocalX(A - 2.5), 2.55, toLocalZ(37)]), size: Object.freeze([0.55, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), pin: 'top', tint: PAL.brocadeSilver, amplitude: 0.08, phase: 2.4 }),
-    Object.freeze({ position: Object.freeze([toLocalX(B + 2.5), 2.55, toLocalZ(67)]), size: Object.freeze([0.55, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), pin: 'top', tint: PAL.brocadeOrchid, amplitude: 0.08, phase: 3.5 }),
+    Object.freeze({ position: Object.freeze([toLocalX(58), 2.35, toLocalZ(D + 4)]), size: Object.freeze([0.55, 1.2]), rotation: Object.freeze([0, 0, 0]), pin: 'top', tint: PAL.brocadeSilver, amplitude: 0.08, phase: 0.2 }),
+    Object.freeze({ position: Object.freeze([toLocalX(115), 2.35, toLocalZ(D + 4)]), size: Object.freeze([0.55, 1.2]), rotation: Object.freeze([0, 0, 0]), pin: 'top', tint: PAL.brocadeOrchid, amplitude: 0.08, phase: 1.3 }),
+    Object.freeze({ position: Object.freeze([toLocalX(A - 4), 2.55, toLocalZ(59)]), size: Object.freeze([0.55, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), pin: 'top', tint: PAL.brocadeSilver, amplitude: 0.08, phase: 2.4 }),
+    Object.freeze({ position: Object.freeze([toLocalX(B + 4), 2.55, toLocalZ(107)]), size: Object.freeze([0.55, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), pin: 'top', tint: PAL.brocadeOrchid, amplitude: 0.08, phase: 3.5 }),
   ]);
 
   return { g, glassPanes, clothParts };

@@ -1,0 +1,179 @@
+{
+  "wave": "U1F18",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalModified": [],
+  "illegalUntracked": [],
+  "results": [
+    {
+      "id": "c9_dws_str_darkriver_siphon_sluice",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_darkriver_siphon_sluice.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 76444,
+      "newVerts": 146876,
+      "lod1Verts": 62724,
+      "minVerts": 107022,
+      "maxVerts": 335000,
+      "oldColors": 3813,
+      "newColors": 4959,
+      "minColors": 4576,
+      "oldSizeM": [
+        8.88,
+        6.32,
+        9.04
+      ],
+      "newSizeM": [
+        9,
+        6.3125,
+        9.125
+      ],
+      "driftPct": [
+        1.35,
+        0.12,
+        0.94
+      ],
+      "minY": 0,
+      "drawCalls": 3,
+      "errors": []
+    },
+    {
+      "id": "c9_dws_str_fissure_glimmer_door",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_fissure_glimmer_door.js",
+      "ok": true,
+      "compactStructure": true,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 43232,
+      "newVerts": 135268,
+      "lod1Verts": 62000,
+      "minVerts": 60525,
+      "maxVerts": 335000,
+      "oldColors": 2123,
+      "newColors": 3909,
+      "minColors": 2548,
+      "oldSizeM": [
+        11.2,
+        8.5,
+        9.6
+      ],
+      "newSizeM": [
+        11.25,
+        8.5,
+        9.625
+      ],
+      "driftPct": [
+        0.45,
+        0,
+        0.26
+      ],
+      "minY": 0,
+      "drawCalls": 6,
+      "errors": []
+    },
+    {
+      "id": "c9_dws_str_precursor_wayfinder_stele",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_precursor_wayfinder_stele.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 149860,
+      "newVerts": 219276,
+      "lod1Verts": 82780,
+      "minVerts": 209804,
+      "maxVerts": 335000,
+      "oldColors": 5159,
+      "newColors": 6473,
+      "minColors": 6191,
+      "oldSizeM": [
+        9.36,
+        7.84,
+        9.36
+      ],
+      "newSizeM": [
+        9.4376,
+        7.8125,
+        9.4376
+      ],
+      "driftPct": [
+        0.83,
+        0.35,
+        0.83
+      ],
+      "minY": 0,
+      "drawCalls": 3,
+      "errors": []
+    },
+    {
+      "id": "c9_dws_str_star_refraction_plinth",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_star_refraction_plinth.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 60592,
+      "newVerts": 165328,
+      "lod1Verts": 78024,
+      "minVerts": 95000,
+      "maxVerts": 335000,
+      "oldColors": 3338,
+      "newColors": 6641,
+      "minColors": 4006,
+      "oldSizeM": [
+        10.4,
+        9.5,
+        10.4
+      ],
+      "newSizeM": [
+        10.375,
+        9.5,
+        10.375
+      ],
+      "driftPct": [
+        0.24,
+        0,
+        0.24
+      ],
+      "minY": 0,
+      "drawCalls": 6,
+      "errors": []
+    },
+    {
+      "id": "c9_cap_iv_brass_gear_clocktower",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_brass_gear_clocktower.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 178388,
+      "newVerts": 303328,
+      "lod1Verts": 132480,
+      "minVerts": 249743,
+      "maxVerts": 335000,
+      "oldColors": 6445,
+      "newColors": 8736,
+      "minColors": 7734,
+      "oldSizeM": [
+        9.28,
+        15.76,
+        9.28
+      ],
+      "newSizeM": [
+        9.25,
+        15.75,
+        9.25
+      ],
+      "driftPct": [
+        0.32,
+        0.06,
+        0.32
+      ],
+      "minY": 0,
+      "drawCalls": 5,
+      "errors": []
+    }
+  ]
+}

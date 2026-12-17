@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/cultures/pelagic_eight_isles/p5b_obsidian_coral_navigator_shrine.js
- * Phase 5 Standalone Pure Hard-Voxel Architectural Module:
+ * Session 5 Unified Variant B Architectural Upgrade (0.0625m):
  * `c3_pi_bld_obsidian_coral_navigator_shrine` - Pelagic Obsidian-Coral Sea-Compass Navigator Shrine.
  *
  * Pure deterministic hard-surface micro-voxel craft (strictly solid masonry & timber, zero fluid
@@ -8,10 +8,10 @@
  *  - Stepped volcanic-obsidian & sculpted reef-coral wave-breaker plinth grounded at Y = 0.0m.
  *  - Two-story main sanctuary hall (FL1 = 0.5m, FL2 = 3.5m) with unobstructed +Z coral-pillared
  *    arched portal, 2F driftwood sea-watch balcony, rear -Z projecting star-gazing apse, and
- *    continuous even-aligned 15-step interior staircase (rise=2, run=3, w=12, zero disconnected levels).
+ *    continuous even-aligned interior staircase (zero disconnected levels).
  *  - SW forecourt sculpted dry obsidian-coral sea-compass basin with inlaid mother-of-pearl rose
  *    and emissive_rune pearl core (100% solid carved masonry).
- *  - Towering East (+X) Night-Navigation Beacon Turret (height 12.6m) with glazed lantern arcade,
+ *  - Towering East (+X) Night-Navigation Beacon Turret with glazed lantern arcade,
  *    bright emissive_glow + emissive_rune beacon core visible from front/back/side night angles,
  *    and turquoise ceramic cupola dome.
  *  - Three zero-double-offset articulated kinetic sub-meshes (`altar_starfish_astrolabe`,
@@ -20,37 +20,51 @@
  */
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
-import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c3_pi_bld_obsidian_coral_navigator_shrine';
 
-const VS = 0.1;
-const NX = 136;
-const NY = 124;
-const NZ = 104;
-const CX = NX / 2; // 68.0 (plinth occupies x: 0..135)
-const CZ = NZ / 2; // 52.0 (plinth occupies z: 0..103)
+const VS = 0.0625; // 1/16m (6.25cm) unified Variant B resolution (S = 1.6x)
+const NX = 218;
+const NY = 198;
+const NZ = 166;
+const CX = NX / 2; // 109.0 (plinth occupies x: 0..217)
+const CZ = NZ / 2; // 83.0 (plinth occupies z: 0..165)
 
-const FL1 = 5;    // 0.5m
-const FL2 = 35;   // 3.5m (3.0m clear 1F story height, 15 steps x rise=2, run=3)
-const PLATE = 70; // 7.0m eave line (3.5m clear 2F story height)
+const FL1 = 8;     // 0.5m
+const FL2 = 56;    // 3.5m (3.0m clear 1F story height)
+const PLATE = 112; // 7.0m eave line (3.5m clear 2F story height)
 
+const S = (v) => Math.round(v * 1.6);
 const wx = (gx) => +((gx - CX) * VS).toFixed(4);
 const wy = (gy) => +(gy * VS).toFixed(4);
 const wz = (gz) => +((gz - CZ) * VS).toFixed(4);
 
-// Immediate-evaluated surface paints
+// Procedural surface paints (21 pelagic obsidian, coral, timber & ceramic surfaces)
 const OBSIDIAN = paint('ashlar', 0x242834);
 const OBSIDIAN_DARK = paint('ashlar', 0x161922);
+const OBSIDIAN_WET = paint('ashlar', 0x1d212c);
+const OBSIDIAN_BLUE = paint('ashlar', 0x2b3242);
 const CORAL_WHITE = paint('ashlar', 0xe2dcd0);
+const CORAL_CREAM = paint('ashlar', 0xd6cfc0);
 const CORAL_PINK = paint('ashlar', 0xd66b64);
+const CORAL_DEEP = paint('ashlar', 0xb8524d);
 const CORAL_ORANGE = paint('ashlar', 0xe08956);
+const CORAL_SALMON = paint('ashlar', 0xe59d72);
 const PEARL = paint('plaster', 0xddebe6);
 const DRIFTWOOD = paint('timber', 0x7b634e);
+const TEAK_WEATHERED = paint('timber', 0x624d3b);
 const DARK_TEAK = paint('timber', 0x4b382a);
 const TURQUOISE_TILE = paint('tile', 0x2c6e72);
+const TURQUOISE_LIGHT = paint('tile', 0x3b868a);
 const DEEP_SLATE = paint('tile', 0x243b46);
 const BRONZE = paint('metal', 0x947844);
+const BRONZE_BRIGHT = paint('metal', 0xb59553);
 const VERDIGRIS = paint('metal', 0x458077);
 const BASIN_MOSAIC = paint('glaze', 0x356470);
 
@@ -104,30 +118,30 @@ const clearBox = (g, x0, y0, z0, x1, y1, z1) => {
 };
 
 const stampCoralCluster = (g, cx, by, cz, h, fnPrimary, fnAccent) => {
-  pBox(g, cx - 1, by, cz - 1, cx + 1, by + 1, cz + 1, fnPrimary, MAT_STONE);
-  for (let dy = 2; dy <= h; dy += 1) {
-    pSet(g, cx, by + dy, cz, fnPrimary, MAT_STONE);
-    if (dy <= h - 1) {
-      pSet(g, cx - 1, by + dy, cz, dy % 2 === 0 ? fnAccent : fnPrimary, MAT_STONE);
-      pSet(g, cx + 1, by + dy, cz, dy % 2 === 1 ? fnAccent : fnPrimary, MAT_STONE);
+  pBox(g, cx - 2, by, cz - 2, cx + 2, by + 2, cz + 2, fnPrimary, MAT_STONE);
+  for (let dy = 3; dy <= h; dy += 2) {
+    pBox(g, cx - 1, by + dy, cz - 1, cx, by + dy + 1, cz, fnPrimary, MAT_STONE);
+    if (dy <= h - 2) {
+      pBox(g, cx - 2, by + dy, cz, cx - 1, by + dy + 1, cz + 1, dy % 4 === 0 ? fnAccent : fnPrimary, MAT_STONE);
+      pBox(g, cx + 1, by + dy, cz - 1, cx + 2, by + dy + 1, cz, dy % 4 === 2 ? fnAccent : fnPrimary, MAT_STONE);
     }
-    if (dy >= 3 && dy <= h - 1) {
-      pSet(g, cx, by + dy, cz - 1, fnAccent, MAT_STONE);
-      pSet(g, cx, by + dy, cz + 1, fnPrimary, MAT_STONE);
+    if (dy >= 4 && dy <= h - 2) {
+      pBox(g, cx, by + dy, cz - 2, cx + 1, by + dy + 1, cz - 1, fnAccent, MAT_STONE);
+      pBox(g, cx - 1, by + dy, cz + 1, cx, by + dy + 1, cz + 2, fnPrimary, MAT_STONE);
     }
   }
 };
 
 const stampLantern = (g, cx, by, cz, coreHex = EMISSIVE_GLOW_HEX, coreMat = MAT_GLOW) => {
-  pBox(g, cx - 2, by, cz - 2, cx + 2, by + 1, cz + 2, OBSIDIAN_DARK, MAT_STONE);
-  pBox(g, cx - 1, by + 2, cz - 1, cx + 1, by + 4, cz + 1, coreHex, coreMat);
-  for (const sx of [-2, 2]) {
-    for (const sz of [-2, 2]) {
-      pBox(g, cx + sx, by + 2, cz + sz, cx + sx, by + 4, cz + sz, VERDIGRIS, MAT_METAL);
+  pBox(g, cx - 3, by, cz - 3, cx + 3, by + 2, cz + 3, OBSIDIAN_DARK, MAT_STONE);
+  pBox(g, cx - 2, by + 3, cz - 2, cx + 2, by + 7, cz + 2, coreHex, coreMat);
+  for (const sx of [-3, 3]) {
+    for (const sz of [-3, 3]) {
+      pBox(g, cx + sx, by + 3, cz + sz, cx + sx, by + 7, cz + sz, VERDIGRIS, MAT_METAL);
     }
   }
-  pBox(g, cx - 2, by + 5, cz - 2, cx + 2, by + 5, cz + 2, TURQUOISE_TILE, MAT_STONE);
-  pBox(g, cx - 1, by + 6, cz - 1, cx + 1, by + 6, cz + 1, CORAL_PINK, MAT_STONE);
+  pBox(g, cx - 3, by + 8, cz - 3, cx + 3, by + 9, cz + 3, TURQUOISE_TILE, MAT_STONE);
+  pBox(g, cx - 2, by + 10, cz - 2, cx + 2, by + 10, cz + 2, CORAL_PINK, MAT_STONE);
 };
 
 export const spec = Object.freeze({
@@ -170,8 +184,8 @@ export const interiorMeta = Object.freeze({
       id: 'front_coral_portal',
       face: 'front',
       clearWidthMeters: 1.8,
-      boundsVoxels: Object.freeze({ x0: 44, x1: 62, y0: FL1, y1: FL1 + 25, z0: 79, z1: 82 }),
-      center: Object.freeze([wx(53), wy(FL1 + 12), wz(81)]),
+      boundsVoxels: Object.freeze({ x0: S(44), x1: S(62), y0: FL1, y1: FL1 + 40, z0: S(79), z1: S(82) }),
+      center: Object.freeze([wx(S(53)), wy(FL1 + 20), wz(S(81))]),
       width: 1.8,
       height: 2.5,
       thresholdY: wy(FL1),
@@ -180,25 +194,25 @@ export const interiorMeta = Object.freeze({
   stairwell: Object.freeze({
     fromFloor: 0,
     toFloor: 1,
-    xMin: wx(32),
-    xMax: wx(76),
-    zMin: wz(22),
-    zMax: wz(33),
-    stepCount: 15,
-    riseM: 0.2,
-    runM: 0.3,
+    xMin: wx(S(32)),
+    xMax: wx(S(76)),
+    zMin: wz(S(22)),
+    zMax: wz(S(33)),
+    stepCount: 16,
+    riseM: 0.1875,
+    runM: 0.25,
     widthM: 1.2,
   }),
   rooms: Object.freeze([
-    Object.freeze({ id: 'sanctuary_hall_1f', floor: 0, floorY: wy(FL1), kind: 'shrine', x: wx(53), z: wz(50), hx: 3.6, hz: 3.0 }),
-    Object.freeze({ id: 'beacon_base_1f', floor: 0, floorY: wy(FL1), kind: 'tower', x: wx(109), z: wz(51), hx: 1.5, hz: 1.9 }),
-    Object.freeze({ id: 'starchart_gallery_2f', floor: 1, floorY: wy(FL2), kind: 'library', x: wx(53), z: wz(50), hx: 3.6, hz: 3.0 }),
-    Object.freeze({ id: 'beacon_watch_2f', floor: 1, floorY: wy(FL2), kind: 'tower', x: wx(109), z: wz(51), hx: 1.5, hz: 1.9 }),
+    Object.freeze({ id: 'sanctuary_hall_1f', floor: 0, floorY: wy(FL1), kind: 'shrine', x: wx(S(53)), z: wz(S(50)), hx: 3.6, hz: 3.0 }),
+    Object.freeze({ id: 'beacon_base_1f', floor: 0, floorY: wy(FL1), kind: 'tower', x: wx(S(109)), z: wz(S(51)), hx: 1.5, hz: 1.9 }),
+    Object.freeze({ id: 'starchart_gallery_2f', floor: 1, floorY: wy(FL2), kind: 'library', x: wx(S(53)), z: wz(S(50)), hx: 3.6, hz: 3.0 }),
+    Object.freeze({ id: 'beacon_watch_2f', floor: 1, floorY: wy(FL2), kind: 'tower', x: wx(S(109)), z: wz(S(51)), hx: 1.5, hz: 1.9 }),
   ]),
   furnitureZones: Object.freeze([
-    Object.freeze({ floor: 0, x: 53, z: 50, tag: 'astrolabe_altar' }),
-    Object.freeze({ floor: 0, x: 73, z: 66, tag: 'chart_reliquary' }),
-    Object.freeze({ floor: 1, x: 58, z: 52, tag: 'navigator_chart_table' }),
+    Object.freeze({ floor: 0, x: S(53), z: S(50), tag: 'astrolabe_altar' }),
+    Object.freeze({ floor: 0, x: S(73), z: S(66), tag: 'chart_reliquary' }),
+    Object.freeze({ floor: 1, x: S(58), z: S(52), tag: 'navigator_chart_table' }),
   ]),
 });
 
@@ -231,46 +245,46 @@ export const furnishingMeta = Object.freeze({
     Object.freeze({
       id: 'sock_front_portal',
       role: 'door',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: wx(53), y: wy(FL1), z: wz(90) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: wx(53), y: wy(FL1), z: wz(82) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: wx(53), y: wy(FL1), z: wz(76) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: wx(S(53)), y: wy(FL1), z: wz(S(90)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: wx(S(53)), y: wy(FL1), z: wz(S(82)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: wx(S(53)), y: wy(FL1), z: wz(S(76)) }) }),
     }),
     Object.freeze({
       id: 'sock_tide_bell_pull',
       role: 'control',
       part: 'shrine_bronze_tide_bell',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: wx(53), y: wy(FL1), z: wz(88) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: wx(53), y: wy(FL1 + 12), z: wz(86) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: wx(53), y: wy(FL1), z: wz(91) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: wx(S(53)), y: wy(FL1), z: wz(S(88)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: wx(S(53)), y: wy(FL1 + 19), z: wz(S(86)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: wx(S(53)), y: wy(FL1), z: wz(S(91)) }) }),
     }),
     Object.freeze({
       id: 'sock_astrolabe_altar',
       role: 'station',
       part: 'altar_starfish_astrolabe',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: wx(53), y: wy(FL1), z: wz(59) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: wx(53), y: wy(FL1 + 12), z: wz(50) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: wx(53), y: wy(FL1), z: wz(62) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: wx(S(53)), y: wy(FL1), z: wz(S(59)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: wx(S(53)), y: wy(FL1 + 19), z: wz(S(50)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: wx(S(53)), y: wy(FL1), z: wz(S(62)) }) }),
     }),
     Object.freeze({
       id: 'sock_chart_reliquary',
       role: 'storage',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: wx(73), y: wy(FL1), z: wz(60) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: wx(73), y: wy(FL1 + 6), z: wz(66) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: wx(73), y: wy(FL1), z: wz(58) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: wx(S(73)), y: wy(FL1), z: wz(S(60)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: wx(S(73)), y: wy(FL1 + 10), z: wz(S(66)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: wx(S(73)), y: wy(FL1), z: wz(S(58)) }) }),
     }),
     Object.freeze({
       id: 'sock_prayer_bench',
       role: 'seat',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: wx(29), y: wy(FL1), z: wz(60) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: wx(29), y: wy(FL1 + 5), z: wz(65) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: wx(29), y: wy(FL1), z: wz(58) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: wx(S(29)), y: wy(FL1), z: wz(S(60)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: wx(S(29)), y: wy(FL1 + 8), z: wz(S(65)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: wx(S(29)), y: wy(FL1), z: wz(S(58)) }) }),
     }),
     Object.freeze({
       id: 'sock_beacon_brazier',
       role: 'light',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: wx(104), y: wy(FL2), z: wz(51) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: wx(109), y: wy(FL2 + 10), z: wz(51) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: wx(102), y: wy(FL2), z: wz(51) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: wx(S(104)), y: wy(FL2), z: wz(S(51)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: wx(S(109)), y: wy(FL2 + 16), z: wz(S(51)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: wx(S(102)), y: wy(FL2), z: wz(S(51)) }) }),
     }),
   ]),
 });
@@ -282,14 +296,14 @@ export const atomicSpec = Object.freeze({
       id: 'door_front_coral_portal',
       kind: 'door',
       socket: 'sock_front_portal',
-      at: Object.freeze([wx(53), wy(FL1), wz(82)]),
+      at: Object.freeze([wx(S(53)), wy(FL1), wz(S(82))]),
     }),
     Object.freeze({
       id: 'control_tide_bell',
       kind: 'control',
       socket: 'sock_tide_bell_pull',
       node: 'shrine_bronze_tide_bell',
-      at: Object.freeze([wx(53), wy(27), wz(86)]),
+      at: Object.freeze([wx(S(53)), wy(S(27)), wz(S(86))]),
     }),
     Object.freeze({
       id: 'station_navigator_astrolabe',
@@ -297,7 +311,7 @@ export const atomicSpec = Object.freeze({
       domain: 'shrine',
       socket: 'sock_astrolabe_altar',
       node: 'altar_starfish_astrolabe',
-      at: Object.freeze([wx(53), wy(17), wz(50)]),
+      at: Object.freeze([wx(S(53)), wy(S(17)), wz(S(50))]),
     }),
     Object.freeze({
       id: 'storage_chart_reliquary',
@@ -305,19 +319,19 @@ export const atomicSpec = Object.freeze({
       slots: 16,
       accepts: Object.freeze(['chart', 'scroll', 'relic', 'compass']),
       socket: 'sock_chart_reliquary',
-      at: Object.freeze([wx(73), wy(FL1 + 6), wz(66)]),
+      at: Object.freeze([wx(S(73)), wy(FL1 + 10), wz(S(66))]),
     }),
     Object.freeze({
       id: 'seat_shrine_bench',
       kind: 'seat',
       socket: 'sock_prayer_bench',
-      at: Object.freeze([wx(29), wy(FL1 + 5), wz(65)]),
+      at: Object.freeze([wx(S(29)), wy(FL1 + 8), wz(S(65))]),
     }),
     Object.freeze({
       id: 'light_beacon_flame',
       kind: 'light',
       socket: 'sock_beacon_brazier',
-      at: Object.freeze([wx(109), wy(FL2 + 10), wz(51)]),
+      at: Object.freeze([wx(S(109)), wy(FL2 + 16), wz(S(51))]),
     }),
   ]),
 });
@@ -325,340 +339,371 @@ export const atomicSpec = Object.freeze({
 // Glass panes for glazed sanctuary windows & beacon lantern gallery (none in doorway)
 const GLASS_PANES = Object.freeze([
   // Front (+Z) 1F flanking windows
-  Object.freeze({ position: Object.freeze([wx(27), wy(19), wz(81)]), size: Object.freeze([1.0, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xaef2ec, opacity: 0.42 }),
-  Object.freeze({ position: Object.freeze([wx(79), wy(19), wz(81)]), size: Object.freeze([1.0, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xaef2ec, opacity: 0.42 }),
+  Object.freeze({ position: Object.freeze([wx(S(27)), wy(S(19)), wz(S(81))]), size: Object.freeze([1.0, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xaef2ec, opacity: 0.42 }),
+  Object.freeze({ position: Object.freeze([wx(S(79)), wy(S(19)), wz(S(81))]), size: Object.freeze([1.0, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xaef2ec, opacity: 0.42 }),
   // Front (+Z) 2F flanking windows
-  Object.freeze({ position: Object.freeze([wx(27), wy(50), wz(81)]), size: Object.freeze([1.0, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xc2f5ee, opacity: 0.40 }),
-  Object.freeze({ position: Object.freeze([wx(79), wy(50), wz(81)]), size: Object.freeze([1.0, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xc2f5ee, opacity: 0.40 }),
+  Object.freeze({ position: Object.freeze([wx(S(27)), wy(S(50)), wz(S(81))]), size: Object.freeze([1.0, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xc2f5ee, opacity: 0.40 }),
+  Object.freeze({ position: Object.freeze([wx(S(79)), wy(S(50)), wz(S(81))]), size: Object.freeze([1.0, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xc2f5ee, opacity: 0.40 }),
   // West (-X) 1F & 2F windows
-  Object.freeze({ position: Object.freeze([wx(17), wy(19), wz(38)]), size: Object.freeze([1.0, 1.4]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0xaef2ec, opacity: 0.42 }),
-  Object.freeze({ position: Object.freeze([wx(17), wy(19), wz(62)]), size: Object.freeze([1.0, 1.4]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0xaef2ec, opacity: 0.42 }),
-  Object.freeze({ position: Object.freeze([wx(17), wy(50), wz(50)]), size: Object.freeze([1.2, 1.4]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0xc2f5ee, opacity: 0.40 }),
+  Object.freeze({ position: Object.freeze([wx(S(17)), wy(S(19)), wz(S(38))]), size: Object.freeze([1.0, 1.4]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0xaef2ec, opacity: 0.42 }),
+  Object.freeze({ position: Object.freeze([wx(S(17)), wy(S(19)), wz(S(62))]), size: Object.freeze([1.0, 1.4]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0xaef2ec, opacity: 0.42 }),
+  Object.freeze({ position: Object.freeze([wx(S(17)), wy(S(50)), wz(S(50))]), size: Object.freeze([1.2, 1.4]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0xc2f5ee, opacity: 0.40 }),
   // Rear (-Z) Star-Gazing Apse lancet windows
-  Object.freeze({ position: Object.freeze([wx(53), wy(20), wz(6)]), size: Object.freeze([1.0, 1.6]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xb6f4ee, opacity: 0.44 }),
-  Object.freeze({ position: Object.freeze([wx(53), wy(50), wz(19)]), size: Object.freeze([1.2, 1.4]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xb6f4ee, opacity: 0.42 }),
+  Object.freeze({ position: Object.freeze([wx(S(53)), wy(S(20)), wz(S(6))]), size: Object.freeze([1.0, 1.6]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xb6f4ee, opacity: 0.44 }),
+  Object.freeze({ position: Object.freeze([wx(S(53)), wy(S(50)), wz(S(19))]), size: Object.freeze([1.2, 1.4]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xb6f4ee, opacity: 0.42 }),
   // East Beacon Turret lantern gallery glazing (3 cardinal faces)
-  Object.freeze({ position: Object.freeze([wx(124), wy(90), wz(51)]), size: Object.freeze([1.4, 1.8]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0xffe4a8, opacity: 0.34 }),
-  Object.freeze({ position: Object.freeze([wx(109), wy(90), wz(70)]), size: Object.freeze([1.4, 1.8]), rotation: Object.freeze([0, 0, 0]), tint: 0xffe4a8, opacity: 0.34 }),
-  Object.freeze({ position: Object.freeze([wx(109), wy(90), wz(32)]), size: Object.freeze([1.4, 1.8]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xffe4a8, opacity: 0.34 }),
+  Object.freeze({ position: Object.freeze([wx(S(124)), wy(S(90)), wz(S(51))]), size: Object.freeze([1.4, 1.8]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0xffe4a8, opacity: 0.34 }),
+  Object.freeze({ position: Object.freeze([wx(S(109)), wy(S(90)), wz(S(70))]), size: Object.freeze([1.4, 1.8]), rotation: Object.freeze([0, 0, 0]), tint: 0xffe4a8, opacity: 0.34 }),
+  Object.freeze({ position: Object.freeze([wx(S(109)), wy(S(90)), wz(S(32))]), size: Object.freeze([1.4, 1.8]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xffe4a8, opacity: 0.34 }),
 ]);
 
 function buildRootGrid() {
-  const g = new VoxelCraftGrid(NX, NY, NZ, { voxelSizeMeters: VS });
+  const g = grid(NX, NY, NZ, VS);
 
-  // 1. Grounded Stepped Volcanic-Obsidian Wave-Breaker Plinth (y: 0..4, full footprint 0..135 x 0..103)
-  pBox(g, 0, 0, 0, NX - 1, 1, NZ - 1, OBSIDIAN_DARK, MAT_STONE);
-  pBox(g, 2, 2, 2, NX - 3, 3, NZ - 3, OBSIDIAN, MAT_STONE);
-  pBox(g, 4, 4, 4, NX - 5, 4, NZ - 5, (x, y, z) => ((x + z) % 8 === 0 ? CORAL_WHITE(x, y, z) : OBSIDIAN(x, y, z)), MAT_STONE);
+  // 1. Grounded Stepped Volcanic-Obsidian Wave-Breaker Plinth (y: 0..7, full footprint 0..217 x 0..165)
+  pBox(g, 0, 0, 0, NX - 1, 2, NZ - 1, OBSIDIAN_DARK, MAT_STONE);
+  pBox(g, 3, 3, 3, NX - 4, 5, NZ - 4, OBSIDIAN_WET, MAT_STONE);
+  pBox(g, 6, 6, 6, NX - 7, 7, NZ - 7, (x, y, z) => (
+    ((Math.floor(x / 4) + Math.floor(z / 4)) % 6 === 0) ? CORAL_CREAM(x, y, z) : OBSIDIAN(x, y, z)
+  ), MAT_STONE);
 
   // Corner obsidian mooring bollards + hard-voxel reef coral clusters hugging the plinth
-  for (const [bx, bz] of [[4, 4], [131, 4], [4, 99], [131, 99]]) {
-    pBox(g, bx - 2, 2, bz - 2, bx + 2, 7, bz + 2, OBSIDIAN_DARK, MAT_STONE);
-    pBox(g, bx - 1, 8, bz - 1, bx + 1, 9, bz + 1, CORAL_PINK, MAT_STONE);
+  for (const [bx, bz] of [[6, 6], [210, 6], [6, 158], [210, 158]]) {
+    pBox(g, bx - 3, 3, bz - 3, bx + 3, 11, bz + 3, OBSIDIAN_DARK, MAT_STONE);
+    pBox(g, bx - 2, 12, bz - 2, bx + 2, 14, bz + 2, CORAL_PINK, MAT_STONE);
+    pBox(g, bx - 1, 15, bz - 1, bx + 1, 15, bz + 1, BRONZE_BRIGHT, MAT_METAL);
   }
-  stampCoralCluster(g, 10, 4, 92, 6, CORAL_PINK, CORAL_ORANGE);
-  stampCoralCluster(g, 124, 4, 92, 7, CORAL_ORANGE, CORAL_PINK);
-  stampCoralCluster(g, 10, 4, 12, 6, CORAL_PINK, CORAL_ORANGE);
-  stampCoralCluster(g, 126, 4, 14, 6, CORAL_ORANGE, CORAL_PINK);
+  stampCoralCluster(g, 16, 6, 147, 10, CORAL_PINK, CORAL_ORANGE);
+  stampCoralCluster(g, 198, 6, 147, 11, CORAL_ORANGE, CORAL_SALMON);
+  stampCoralCluster(g, 16, 6, 19, 10, CORAL_PINK, CORAL_DEEP);
+  stampCoralCluster(g, 202, 6, 22, 10, CORAL_ORANGE, CORAL_PINK);
 
-  // Front (+Z) ceremonial stepped approach up to FL1 = 5 (z: 92..103, x: 42..64)
-  pBox(g, 42, 2, 92, 64, 4, 96, CORAL_WHITE, MAT_STONE);
-  pBox(g, 43, 2, 97, 63, 3, 99, CORAL_WHITE, MAT_STONE);
-  pBox(g, 44, 2, 100, 62, 2, 102, OBSIDIAN, MAT_STONE);
+  // Front (+Z) ceremonial stepped approach up to FL1 = 8 (z: 147..164, x: 67..102)
+  pBox(g, 67, 3, 147, 102, 7, 154, CORAL_WHITE, MAT_STONE);
+  pBox(g, 69, 3, 155, 101, 5, 159, CORAL_CREAM, MAT_STONE);
+  pBox(g, 70, 3, 160, 99, 3, 164, OBSIDIAN_BLUE, MAT_STONE);
   // Flanking coral step cheeks with glowing front shrine lanterns
-  pBox(g, 38, 2, 92, 41, 6, 100, OBSIDIAN_DARK, MAT_STONE);
-  pBox(g, 65, 2, 92, 68, 6, 100, OBSIDIAN_DARK, MAT_STONE);
-  stampLantern(g, 39, 7, 96, EMISSIVE_GLOW_HEX, MAT_GLOW);
-  stampLantern(g, 67, 7, 96, EMISSIVE_GLOW_HEX, MAT_GLOW);
+  pBox(g, 61, 3, 147, 66, 10, 160, OBSIDIAN_DARK, MAT_STONE);
+  pBox(g, 104, 3, 147, 109, 10, 160, OBSIDIAN_DARK, MAT_STONE);
+  stampLantern(g, 63, 11, 154, EMISSIVE_GLOW_HEX, MAT_GLOW);
+  stampLantern(g, 107, 11, 154, EMISSIVE_GLOW_HEX, MAT_GLOW);
 
   // 2. SW Forecourt Sculpted Dry Obsidian-Coral Sea-Compass Basin (pure solid masonry)
-  for (let z = 72; z <= 92; z += 1) {
-    for (let x = 10; x <= 32; x += 1) {
-      const dx = Math.abs(x - 21);
-      const dz = Math.abs(z - 82);
+  for (let z = 115; z <= 147; z += 1) {
+    for (let x = 16; x <= 51; x += 1) {
+      const dx = Math.abs(x - 34);
+      const dz = Math.abs(z - 131);
       const oct = Math.max(dx, dz, (dx + dz) * 0.72);
-      if (oct <= 10.2) {
-        if (oct >= 8.2) {
-          pBox(g, x, 5, z, x, 9, z, (x + z) % 3 === 0 ? CORAL_PINK : OBSIDIAN, MAT_STONE);
-          if (oct <= 9.2) pSet(g, x, 10, z, CORAL_WHITE, MAT_STONE);
+      if (oct <= 16.3) {
+        if (oct >= 13.1) {
+          const rimFn = (Math.floor((x + z) / 3) % 3 === 0) ? CORAL_PINK : OBSIDIAN_BLUE;
+          pBox(g, x, 8, z, x, 14, z, rimFn, MAT_STONE);
+          if (oct <= 14.8) pSet(g, x, 15, z, CORAL_WHITE, MAT_STONE);
         } else {
-          const isAxis = dx === 0 || dz === 0 || Math.abs(dx - dz) <= 1;
-          pSet(g, x, 5, z, isAxis ? PEARL : BASIN_MOSAIC, MAT_STONE);
+          const isAxis = dx <= 1 || dz <= 1 || Math.abs(dx - dz) <= 1;
+          pSet(g, x, 8, z, isAxis ? PEARL : BASIN_MOSAIC, MAT_STONE);
         }
       }
     }
   }
-  pBox(g, 19, 6, 80, 23, 8, 84, OBSIDIAN_DARK, MAT_STONE);
-  pBox(g, 20, 9, 81, 22, 11, 83, EMISSIVE_RUNE_HEX, MAT_RUNE);
-  pBox(g, 20, 12, 81, 22, 12, 83, CORAL_PINK, MAT_STONE);
+  pBox(g, 30, 9, 128, 37, 13, 134, OBSIDIAN_DARK, MAT_STONE);
+  pBox(g, 32, 14, 130, 35, 18, 133, EMISSIVE_RUNE_HEX, MAT_RUNE);
+  pBox(g, 32, 19, 130, 35, 20, 133, CORAL_DEEP, MAT_STONE);
 
-  // 3. Main Two-Story Sanctuary Shell (x: 16..92, z: 18..82, FL1 = 5, FL2 = 35, PLATE = 70)
-  pBox(g, 16, 4, 18, 92, 4, 82, (x, y, z) => {
-    const dx = Math.abs(x - 53);
-    const dz = Math.abs(z - 50);
-    if (dx <= 14 && dz <= 14 && (dx === 0 || dz === 0 || Math.abs(dx - dz) <= 1)) return PEARL(x, y, z);
-    return (x + z) % 6 === 0 ? CORAL_WHITE(x, y, z) : OBSIDIAN(x, y, z);
+  // 3. Main Two-Story Sanctuary Shell (x: 26..147, z: 29..131, FL1 = 8, FL2 = 56, PLATE = 112)
+  pBox(g, 26, 6, 29, 147, 7, 131, (x, y, z) => {
+    const dx = Math.abs(x - 85);
+    const dz = Math.abs(z - 80);
+    if (dx <= 22 && dz <= 22 && (dx <= 1 || dz <= 1 || Math.abs(dx - dz) <= 2)) return PEARL(x, y, z);
+    return ((Math.floor(x / 4) + Math.floor(z / 4)) % 5 === 0) ? CORAL_CREAM(x, y, z) : OBSIDIAN(x, y, z);
   }, MAT_STONE);
 
   const wallColor = (x, y, z) => {
-    if (y < 14) return OBSIDIAN(x, y, z);
-    if (y === 14 || y === 34 || y === 68) return CORAL_PINK(x, y, z);
-    if (y === 15 || y === 35 || y === 69) return PEARL(x, y, z);
-    return CORAL_WHITE(x, y, z);
+    if (y < 14) return OBSIDIAN_WET(x, y, z);
+    if (y < 22) return OBSIDIAN(x, y, z);
+    if (y === 22 || y === 23 || y === 54 || y === 55 || y === 108 || y === 109) return CORAL_PINK(x, y, z);
+    if (y === 24 || y === 56 || y === 110) return PEARL(x, y, z);
+    return (Math.floor(y / 8) % 2 === 0) ? CORAL_WHITE(x, y, z) : CORAL_CREAM(x, y, z);
   };
-  pBox(g, 16, 5, 18, 92, PLATE, 21, wallColor, MAT_STONE); // Rear (-Z)
-  pBox(g, 16, 5, 79, 92, PLATE, 82, wallColor, MAT_STONE); // Front (+Z)
-  pBox(g, 16, 5, 18, 19, PLATE, 82, wallColor, MAT_STONE); // West (-X)
-  pBox(g, 89, 5, 18, 92, PLATE, 82, wallColor, MAT_STONE); // East (+X) shared with turret
+  pBox(g, 26, 8, 29, 147, PLATE, 34, wallColor, MAT_STONE);   // Rear (-Z)
+  pBox(g, 26, 8, 126, 147, PLATE, 131, wallColor, MAT_STONE); // Front (+Z)
+  pBox(g, 26, 8, 29, 31, PLATE, 131, wallColor, MAT_STONE);   // West (-X)
+  pBox(g, 142, 8, 29, 147, PLATE, 131, wallColor, MAT_STONE); // East (+X) shared with turret
 
   // Corner volcanic-obsidian & coral-pink stepped quoins/buttresses on all 4 corners
-  for (const [qx, qz] of [[15, 17], [93, 17], [15, 83], [93, 83]]) {
-    pBox(g, qx - 1, 5, qz - 1, qx + 1, PLATE + 1, qz + 1, (x, y, z) => (y % 6 < 3 ? OBSIDIAN_DARK(x, y, z) : CORAL_PINK(x, y, z)), MAT_STONE);
+  for (const [qx, qz] of [[25, 28], [148, 28], [25, 132], [148, 132]]) {
+    pBox(g, qx - 2, 8, qz - 2, qx + 2, PLATE + 2, qz + 2, (x, y, z) => (
+      (Math.floor(y / 4) % 2 === 0) ? OBSIDIAN_DARK(x, y, z) : CORAL_DEEP(x, y, z)
+    ), MAT_STONE);
   }
 
-  // West (-X) facade rhythmic stepped buttresses & coral relief bands
-  for (const bz of [30, 50, 70]) {
-    pBox(g, 13, 5, bz - 2, 15, 36, bz + 2, OBSIDIAN_DARK, MAT_STONE);
-    pBox(g, 14, 37, bz - 1, 15, PLATE - 2, bz + 1, CORAL_PINK, MAT_STONE);
-    pBox(g, 13, 36, bz - 2, 15, 37, bz + 2, CORAL_WHITE, MAT_STONE);
+  // ArchitecturalRelief: West (-X) facade rhythmic stepped buttresses & coral relief bands
+  const westStamp = wallFrame(g, 'left', 26);
+  for (const bz of [48, 80, 112]) {
+    steppedPier(westStamp, {
+      center: bz, base: FL1, spring: PLATE - 4, half: 3,
+      stone: OBSIDIAN_DARK, trim: CORAL_PINK,
+    });
   }
   // West (-X) exterior glowing wall lantern for -X night visibility
-  pBox(g, 11, 20, 49, 15, 21, 51, DARK_TEAK, MAT_WOOD);
-  stampLantern(g, 11, 22, 50, EMISSIVE_GLOW_HEX, MAT_GLOW);
+  pBox(g, 18, 32, 78, 25, 34, 82, DARK_TEAK, MAT_WOOD);
+  stampLantern(g, 18, 35, 80, EMISSIVE_GLOW_HEX, MAT_GLOW);
 
   // 4. Front (+Z) Coral-Pillared Arched Portico & 2F Sea-Watch Driftwood Balcony
-  clearBox(g, 44, 5, 78, 62, 26, 83);
-  for (let x = 44; x <= 62; x += 1) {
-    const dx = x - 53;
-    const archTop = 26 + Math.round(Math.sqrt(Math.max(0, 81 - dx * dx)) * 0.45);
-    clearBox(g, x, 26, 78, x, archTop, 83);
-    pBox(g, x, archTop + 1, 79, x, archTop + 3, 83, CORAL_PINK, MAT_STONE);
+  const frontStamp = wallFrame(g, 'front', 131);
+  steppedPier(frontStamp, {
+    center: 68, base: FL1, spring: FL2 - 2, half: 3,
+    stone: CORAL_WHITE, trim: CORAL_DEEP,
+  });
+  steppedPier(frontStamp, {
+    center: 102, base: FL1, spring: FL2 - 2, half: 3,
+    stone: CORAL_WHITE, trim: CORAL_DEEP,
+  });
+  archRing(frontStamp, {
+    center: 85, spring: 40, radius: 15, thickness: 4, depth: 6,
+    stone: CORAL_PINK, joint: OBSIDIAN_DARK, key: BRONZE_BRIGHT,
+  });
+  // Unobstructed +Z 1F Coral Portal opening
+  clearBox(g, 70, FL1, 124, 100, 42, 135);
+  for (let x = 71; x <= 99; x += 1) {
+    const dx = x - 85;
+    const archH = Math.round(Math.sqrt(Math.max(0, 196 - dx * dx)) * 0.72);
+    if (archH > 0) clearBox(g, x, 42, 124, x, 40 + archH, 135);
   }
-  // Portico twin fluted coral-pink columns (x: 34..38 & x: 68..72, z: 84..88)
-  for (const cx of [36, 70]) {
-    pBox(g, cx - 2, 5, 84, cx + 2, 8, 88, OBSIDIAN_DARK, MAT_STONE);
-    pBox(g, cx - 1, 9, 85, cx + 1, 32, 87, CORAL_PINK, MAT_STONE);
-    pBox(g, cx - 2, 33, 84, cx + 2, 34, 88, PEARL, MAT_STONE);
+
+  // Portico twin fluted coral-pink columns (x: 55..61 & x: 109..115, z: 134..141)
+  for (const cx of [58, 112]) {
+    pBox(g, cx - 3, 8, 134, cx + 3, 13, 141, OBSIDIAN_DARK, MAT_STONE);
+    pBox(g, cx - 2, 14, 136, cx + 2, 51, 140, CORAL_PINK, MAT_STONE);
+    pBox(g, cx - 3, 52, 134, cx + 3, 54, 141, PEARL, MAT_STONE);
   }
-  // Portico lintel beam + 2F Sea-Watch Driftwood Balcony (x: 33..73, y: 33..34, z: 82..90)
-  pBox(g, 33, 33, 82, 73, 34, 90, DRIFTWOOD, MAT_WOOD);
-  pBox(g, 33, 35, 89, 73, 41, 90, (x, y, z) => (y === 41 || x % 4 === 0 ? DARK_TEAK(x, y, z) : 0), MAT_WOOD);
-  pBox(g, 33, 35, 83, 34, 41, 89, DARK_TEAK, MAT_WOOD);
-  pBox(g, 72, 35, 83, 73, 41, 89, DARK_TEAK, MAT_WOOD);
+  // Portico lintel beam + 2F Sea-Watch Driftwood Balcony (x: 53..117, y: 53..55, z: 131..144)
+  pBox(g, 53, 53, 131, 117, 55, 144, DRIFTWOOD, MAT_WOOD);
+  pBox(g, 53, 56, 142, 117, 66, 144, (x, y, z) => (y >= 65 || x % 6 === 0 ? DARK_TEAK(x, y, z) : 0), MAT_WOOD);
+  pBox(g, 53, 56, 133, 55, 66, 142, DARK_TEAK, MAT_WOOD);
+  pBox(g, 115, 56, 133, 117, 66, 142, DARK_TEAK, MAT_WOOD);
   // Sculpted Starfish & Mother-of-Pearl Emblem on 2F portico pediment
-  pBox(g, 49, 57, 83, 57, 65, 84, CORAL_ORANGE, MAT_STONE);
-  pBox(g, 52, 60, 84, 54, 62, 85, EMISSIVE_RUNE_HEX, MAT_RUNE);
-  // 2F Balcony doorway cut cleanly through +Z wall (x: 47..59, y: 35..54)
-  clearBox(g, 47, 35, 78, 59, 54, 83);
-  pBox(g, 46, 35, 79, 46, 55, 83, DARK_TEAK, MAT_WOOD);
-  pBox(g, 60, 35, 79, 60, 55, 83, DARK_TEAK, MAT_WOOD);
-  pBox(g, 46, 55, 79, 60, 56, 83, CORAL_PINK, MAT_STONE);
+  pBox(g, 78, 91, 132, 92, 104, 134, CORAL_ORANGE, MAT_STONE);
+  pBox(g, 83, 96, 134, 87, 100, 136, EMISSIVE_RUNE_HEX, MAT_RUNE);
+  // 2F Balcony arched doorway cut cleanly through +Z wall (x: 75..95, y: 56..86)
+  archRing(frontStamp, {
+    center: 85, spring: 84, radius: 10, thickness: 3, depth: 5,
+    stone: CORAL_SALMON, joint: OBSIDIAN_DARK, key: PEARL,
+  });
+  clearBox(g, 75, FL2, 124, 95, 86, 135);
+  pBox(g, 74, FL2, 126, 75, 87, 132, DARK_TEAK, MAT_WOOD);
+  pBox(g, 95, FL2, 126, 96, 87, 132, DARK_TEAK, MAT_WOOD);
 
   // Front portico overhead timber crossbeam for kinetic `shrine_bronze_tide_bell`
-  pBox(g, 38, 33, 85, 68, 34, 87, DARK_TEAK, MAT_WOOD);
+  pBox(g, 61, 53, 136, 109, 55, 139, DARK_TEAK, MAT_WOOD);
 
-  // 5. Rear (-Z) Projecting Polygonal Star-Gazing Apse (x: 36..70, z: 4..18, y: 5..44)
-  for (let z = 4; z <= 18; z += 1) {
-    for (let x = 36; x <= 70; x += 1) {
-      const dx = Math.abs(x - 53);
-      const dz = 18 - z;
+  // 5. Rear (-Z) Projecting Polygonal Star-Gazing Apse (x: 58..112, z: 6..29, y: 8..61)
+  for (let z = 6; z <= 29; z += 1) {
+    for (let x = 58; x <= 112; x += 1) {
+      const dx = Math.abs(x - 85);
+      const dz = 29 - z;
       const dist = Math.hypot(dx, dz * 1.15);
-      if (dist <= 16.5) {
-        if (dist >= 13.5) {
-          pBox(g, x, 5, z, x, 38, z, wallColor, MAT_STONE);
+      if (dist <= 26.4) {
+        if (dist >= 21.6) {
+          pBox(g, x, 8, z, x, 61, z, wallColor, MAT_STONE);
         } else {
-          pSet(g, x, 4, z, PEARL, MAT_STONE);
+          pBox(g, x, 6, z, x, 7, z, PEARL, MAT_STONE);
         }
       }
     }
   }
-  // Apse stepped turquoise half-dome roof (y: 39..48, connected continuously down to apse wall y=38)
-  for (let dy = 0; dy <= 9; dy += 1) {
-    const r = 16.5 - dy * 1.3;
-    for (let z = 4; z <= 18; z += 1) {
-      for (let x = 36; x <= 70; x += 1) {
-        const dist = Math.hypot(x - 53, (18 - z) * 1.15);
-        if (dist <= r && dist >= Math.max(0, r - 3.2)) {
-          pSet(g, x, 39 + dy, z, dy % 3 === 0 ? CORAL_PINK : TURQUOISE_TILE, MAT_STONE);
+  // Apse stepped turquoise half-dome roof (y: 62..77, 2-voxel tile courses)
+  for (let dy = 0; dy <= 14; dy += 2) {
+    const r = 26.4 - dy * 1.3;
+    for (let z = 6; z <= 29; z += 1) {
+      for (let x = 58; x <= 112; x += 1) {
+        const dist = Math.hypot(x - 85, (29 - z) * 1.15);
+        if (dist <= r && dist >= Math.max(0, r - 5.0)) {
+          const domeCol = dy % 6 === 0 ? CORAL_PINK : (dy % 4 === 0 ? TURQUOISE_LIGHT : TURQUOISE_TILE);
+          pBox(g, x, 62 + dy, z, x, 63 + dy, z, domeCol, MAT_STONE);
         }
       }
     }
   }
   // Rear (-Z) exterior glowing lanterns & emissive_rune sea-star plaque
-  stampLantern(g, 28, 5, 13, EMISSIVE_GLOW_HEX, MAT_GLOW);
-  stampLantern(g, 78, 5, 13, EMISSIVE_GLOW_HEX, MAT_GLOW);
-  pBox(g, 51, 33, 3, 55, 37, 4, CORAL_PINK, MAT_STONE);
-  pBox(g, 52, 34, 2, 54, 36, 3, EMISSIVE_RUNE_HEX, MAT_RUNE);
+  stampLantern(g, 45, 8, 21, EMISSIVE_GLOW_HEX, MAT_GLOW);
+  stampLantern(g, 125, 8, 21, EMISSIVE_GLOW_HEX, MAT_GLOW);
+  pBox(g, 82, 53, 5, 88, 59, 6, CORAL_PINK, MAT_STONE);
+  pBox(g, 83, 54, 4, 87, 58, 5, EMISSIVE_RUNE_HEX, MAT_RUNE);
 
   // 6. Glazed Window Openings across Front, West, and Rear Facades
   const cutWindowZ = (cx, by, zWall, w, h) => {
     const hw = Math.floor(w / 2);
-    clearBox(g, cx - hw, by, zWall - 2, cx + hw, by + h, zWall + 2);
-    pBox(g, cx - hw - 1, by - 1, zWall - 1, cx + hw + 1, by - 1, zWall + 2, CORAL_PINK, MAT_STONE);
-    pBox(g, cx - hw - 1, by + h + 1, zWall - 1, cx + hw + 1, by + h + 2, zWall + 2, CORAL_PINK, MAT_STONE);
-    pBox(g, cx - hw - 1, by, zWall, cx - hw - 1, by + h, zWall + 1, DARK_TEAK, MAT_WOOD);
-    pBox(g, cx + hw + 1, by, zWall, cx + hw + 1, by + h, zWall + 1, DARK_TEAK, MAT_WOOD);
+    clearBox(g, cx - hw, by, zWall - 3, cx + hw, by + h, zWall + 3);
+    pBox(g, cx - hw - 2, by - 2, zWall - 2, cx + hw + 2, by - 1, zWall + 3, CORAL_PINK, MAT_STONE);
+    pBox(g, cx - hw - 2, by + h + 1, zWall - 2, cx + hw + 2, by + h + 3, zWall + 3, CORAL_DEEP, MAT_STONE);
+    pBox(g, cx - hw - 2, by, zWall - 1, cx - hw - 1, by + h, zWall + 2, DARK_TEAK, MAT_WOOD);
+    pBox(g, cx + hw + 1, by, zWall - 1, cx + hw + 2, by + h, zWall + 2, DARK_TEAK, MAT_WOOD);
   };
   const cutWindowX = (xWall, by, cz, w, h) => {
     const hw = Math.floor(w / 2);
-    clearBox(g, xWall - 2, by, cz - hw, xWall + 2, by + h, cz + hw);
-    pBox(g, xWall - 2, by - 1, cz - hw - 1, xWall + 1, by - 1, cz + hw + 1, CORAL_PINK, MAT_STONE);
-    pBox(g, xWall - 2, by + h + 1, cz - hw - 1, xWall + 1, by + h + 2, cz + hw + 1, CORAL_PINK, MAT_STONE);
-    pBox(g, xWall - 1, by, cz - hw - 1, xWall, by + h, cz - hw - 1, DARK_TEAK, MAT_WOOD);
-    pBox(g, xWall - 1, by, cz + hw + 1, xWall, by + h, cz + hw + 1, DARK_TEAK, MAT_WOOD);
+    clearBox(g, xWall - 3, by, cz - hw, xWall + 3, by + h, cz + hw);
+    pBox(g, xWall - 3, by - 2, cz - hw - 2, xWall + 2, by - 1, cz + hw + 2, CORAL_PINK, MAT_STONE);
+    pBox(g, xWall - 3, by + h + 1, cz - hw - 2, xWall + 2, by + h + 3, cz + hw + 2, CORAL_DEEP, MAT_STONE);
+    pBox(g, xWall - 2, by, cz - hw - 2, xWall + 1, by + h, cz - hw - 1, DARK_TEAK, MAT_WOOD);
+    pBox(g, xWall - 2, by, cz + hw + 1, xWall + 1, by + h, cz + hw + 2, DARK_TEAK, MAT_WOOD);
   };
-  cutWindowZ(27, 12, 81, 10, 14);
-  cutWindowZ(79, 12, 81, 10, 14);
-  cutWindowZ(27, 43, 81, 10, 14);
-  cutWindowZ(79, 43, 81, 10, 14);
-  cutWindowX(17, 12, 38, 10, 14);
-  cutWindowX(17, 12, 62, 10, 14);
-  cutWindowX(17, 43, 50, 12, 14);
-  cutWindowZ(53, 12, 6, 10, 16);
-  cutWindowZ(53, 43, 19, 12, 14);
+  cutWindowZ(S(27), S(12), S(81), S(10), S(14));
+  cutWindowZ(S(79), S(12), S(81), S(10), S(14));
+  cutWindowZ(S(27), S(43), S(81), S(10), S(14));
+  cutWindowZ(S(79), S(43), S(81), S(10), S(14));
+  cutWindowX(S(17), S(12), S(38), S(10), S(14));
+  cutWindowX(S(17), S(12), S(62), S(10), S(14));
+  cutWindowX(S(17), S(43), S(50), S(12), S(14));
+  cutWindowZ(S(53), S(12), S(6), S(10), S(16));
+  cutWindowZ(S(53), S(43), S(19), S(12), S(14));
 
-  // 7. 2F Driftwood Floor Slab (y: 33..34) + Continuous Even-Aligned 15-Step Staircase (FL1=5 -> FL2=35)
-  // Staircase runs along X against the rear interior wall (z: 22..33, width = 12 voxels = 1.2m)
-  // Bottom 1F landing at x: 77..88, z: 22..40; Top 2F landing at x: 20..31, z: 22..40.
-  pBox(g, 20, 33, 22, 88, 34, 78, DRIFTWOOD, MAT_WOOD);
-  // Carve generous stairwell opening in 2F floor (x: 32..80, z: 22..33)
-  clearBox(g, 32, 33, 22, 80, 36, 33);
-  // Build 15 solid driftwood steps: rise=2, run=3, width=12 (z: 22..33), x=76 down to x=32
-  // Step s=0..14 -> xHi = 76 - 3*s, xLo = xHi - 2, topY = 6 + 2*s (standing surface = 7 + 2*s)
-  // Step 14: x=32..34, topY=34 -> standing surface = 35 = FL2, flush with 2F top landing x=20..31!
-  for (let s = 0; s < 15; s += 1) {
-    const xHi = 76 - 3 * s;
-    const xLo = xHi - 2;
-    const topY = 6 + 2 * s;
-    pBox(g, xLo, 5, 22, xHi, topY, 33, s % 2 === 0 ? DRIFTWOOD : DARK_TEAK, MAT_WOOD);
+  // 7. 2F Driftwood Floor Slab (y: 53..55) + Continuous Even-Aligned 16-Step Staircase (FL1=8 -> FL2=56)
+  pBox(g, 32, 53, 35, 141, 55, 125, TEAK_WEATHERED, MAT_WOOD);
+  clearBox(g, 51, 53, 35, 128, 58, 53);
+  for (let st = 0; st < 16; st += 1) {
+    const xHi = 122 - 4 * st;
+    const xLo = xHi - 3;
+    const topY = 10 + 3 * st;
+    pBox(g, xLo, 8, 35, xHi, topY, 53, st % 2 === 0 ? DRIFTWOOD : DARK_TEAK, MAT_WOOD);
   }
-  // 2F stairwell safety balustrade grounded solidly on 2F floor slab at z=34 (x: 32..80, y: 35..42)
-  pBox(g, 32, 35, 34, 80, 42, 34, (x, y, z) => (y === 42 || x % 4 === 0 ? DARK_TEAK(x, y, z) : 0), MAT_WOOD);
+  // 2F stairwell safety balustrade grounded solidly on 2F floor slab at z=54..55
+  pBox(g, 51, 56, 54, 128, 67, 55, (x, y, z) => (y >= 66 || x % 6 === 0 ? DARK_TEAK(x, y, z) : 0), MAT_WOOD);
 
-  // 8. Main Sanctuary Pitched Ship-Rib Gable Roof (y: 70..94, ridge along X at z = 50)
-  for (let dy = 0; dy <= 24; dy += 1) {
-    const zMin = Math.max(12, 14 + Math.round(dy * 1.48));
-    const zMax = Math.min(88, 86 - Math.round(dy * 1.48));
+  // 8. Main Sanctuary Pitched Ship-Rib Gable Roof (y: 112..150, ridge along X at z = 80, 2-voxel courses)
+  for (let dy = 0; dy <= 38; dy += 2) {
+    const zMin = Math.max(19, 22 + Math.round(dy * 1.48));
+    const zMax = Math.min(141, 138 - Math.round(dy * 1.48));
     if (zMin > zMax) break;
-    if (zMin + 2 <= zMax - 2) {
-      pBox(g, 16, PLATE + dy, zMin + 2, 19, PLATE + dy, zMax - 2, CORAL_WHITE, MAT_STONE);
-      pBox(g, 89, PLATE + dy, zMin + 2, 92, PLATE + dy, zMax - 2, CORAL_WHITE, MAT_STONE);
+    if (zMin + 3 <= zMax - 3) {
+      pBox(g, 26, PLATE + dy, zMin + 3, 31, PLATE + dy + 1, zMax - 3, CORAL_WHITE, MAT_STONE);
+      pBox(g, 142, PLATE + dy, zMin + 3, 147, PLATE + dy + 1, zMax - 3, CORAL_WHITE, MAT_STONE);
     }
-    for (let x = 13; x <= 93; x += 1) {
-      const isRib = x <= 15 || x >= 91 || x % 10 === 0;
-      const roofFn = isRib ? DRIFTWOOD : TURQUOISE_TILE;
-      const roofMat = isRib ? MAT_WOOD : MAT_STONE;
-      pBox(g, x, PLATE + dy, zMin, x, PLATE + dy, zMin + 2, roofFn, roofMat);
-      pBox(g, x, PLATE + dy, zMax - 2, x, PLATE + dy, zMax, roofFn, roofMat);
+    const tileFn = (dy % 6 === 0) ? TURQUOISE_LIGHT : TURQUOISE_TILE;
+    pBox(g, 21, PLATE + dy, zMin, 149, PLATE + dy + 1, zMin + 3, tileFn, MAT_STONE);
+    pBox(g, 21, PLATE + dy, zMax - 3, 149, PLATE + dy + 1, zMax, tileFn, MAT_STONE);
+    // Raised ship-rib driftwood rafters along roof pitch
+    for (let x = 21; x <= 149; x += 16) {
+      pBox(g, x, PLATE + dy, zMin, x + 2, PLATE + dy + 1, zMin + 3, DRIFTWOOD, MAT_WOOD);
+      pBox(g, x, PLATE + dy, zMax - 3, x + 2, PLATE + dy + 1, zMax, DRIFTWOOD, MAT_WOOD);
     }
+    pBox(g, 146, PLATE + dy, zMin, 149, PLATE + dy + 1, zMin + 3, DRIFTWOOD, MAT_WOOD);
+    pBox(g, 146, PLATE + dy, zMax - 3, 149, PLATE + dy + 1, zMax, DRIFTWOOD, MAT_WOOD);
   }
   // Deep-slate roof ridge crest + sculpted coral ridge finials
-  pBox(g, 13, 93, 48, 93, 95, 52, DEEP_SLATE, MAT_STONE);
-  pBox(g, 13, 96, 49, 16, 100, 51, CORAL_PINK, MAT_STONE);
-  pBox(g, 51, 96, 49, 55, 99, 51, BRONZE, MAT_METAL);
+  pBox(g, 21, 149, 77, 149, 152, 83, DEEP_SLATE, MAT_STONE);
+  pBox(g, 21, 153, 78, 26, 160, 82, CORAL_PINK, MAT_STONE);
+  pBox(g, 82, 153, 78, 88, 158, 82, BRONZE_BRIGHT, MAT_METAL);
 
-  // 9. Towering East (+X) Night-Navigation Beacon Turret (x: 92..126, z: 30..72, center 109, 51)
-  const TX0 = 92;
-  const TX1 = 126;
-  const TZ0 = 30;
-  const TZ1 = 72;
-  const TCX = 109;
-  const TCZ = 51;
-  pBox(g, TX0, 4, TZ0, TX1, 4, TZ1, OBSIDIAN, MAT_STONE);
-  pBox(g, TX0 + 2, 33, TZ0 + 2, TX1 - 2, 34, TZ1 - 2, DRIFTWOOD, MAT_WOOD);
-  for (let y = 5; y <= 77; y += 1) {
-    const bandFn = y < 16 ? OBSIDIAN : (y % 12 === 0 ? CORAL_PINK : (y % 12 === 1 ? PEARL : CORAL_WHITE));
+  // 9. Towering East (+X) Night-Navigation Beacon Turret (x: 147..202, z: 48..115, center 174, 82)
+  const TX0 = 147;
+  const TX1 = 202;
+  const TZ0 = 48;
+  const TZ1 = 115;
+  const TCX = 174;
+  const TCZ = 82;
+  pBox(g, TX0, 6, TZ0, TX1, 7, TZ1, OBSIDIAN, MAT_STONE);
+  pBox(g, TX0 + 3, 53, TZ0 + 3, TX1 - 3, 55, TZ1 - 3, DRIFTWOOD, MAT_WOOD);
+  for (let y = 8; y <= 123; y += 2) {
+    const bandFn = y < 26 ? OBSIDIAN : (y % 20 === 0 ? CORAL_PINK : (y % 20 === 2 ? PEARL : CORAL_WHITE));
     for (let z = TZ0; z <= TZ1; z += 1) {
       for (let x = TX0; x <= TX1; x += 1) {
         const dx = Math.abs(x - TCX);
         const dz = Math.abs(z - TCZ);
-        if (dx + dz > 33) continue;
-        const isShell = x <= TX0 + 2 || x >= TX1 - 2 || z <= TZ0 + 2 || z >= TZ1 - 2 || dx + dz >= 31;
+        if (dx + dz > 53) continue;
+        const isShell = x <= TX0 + 4 || x >= TX1 - 4 || z <= TZ0 + 4 || z >= TZ1 - 4 || dx + dz >= 49;
         if (isShell) {
-          const isRib = dx + dz >= 31;
-          pSet(g, x, y, z, isRib ? CORAL_PINK : bandFn, MAT_STONE);
+          const isRib = dx + dz >= 49;
+          pBox(g, x, y, z, x, y + 1, z, isRib ? CORAL_DEEP : bandFn, MAT_STONE);
         }
       }
     }
   }
+  // ArchitecturalRelief on East (+X) Beacon Turret wall
+  const turretEastStamp = wallFrame(g, 'right', TX1);
+  steppedPier(turretEastStamp, { center: 66, base: FL1, spring: 120, half: 3, stone: CORAL_CREAM, trim: CORAL_PINK });
+  steppedPier(turretEastStamp, { center: 98, base: FL1, spring: 120, half: 3, stone: CORAL_CREAM, trim: CORAL_PINK });
+  archRing(turretEastStamp, { center: TCZ, spring: 44, radius: 7, thickness: 3, depth: 4, stone: CORAL_PINK, joint: OBSIDIAN_DARK, key: BRONZE });
+  archRing(turretEastStamp, { center: TCZ, spring: 94, radius: 7, thickness: 3, depth: 4, stone: CORAL_PINK, joint: OBSIDIAN_DARK, key: BRONZE });
+
   // Open interior archways connecting Main Hall -> Turret on 1F & 2F
-  clearBox(g, 88, 5, 43, 96, 26, 59);
-  clearBox(g, 88, 35, 43, 96, 58, 59);
+  clearBox(g, 141, 8, 69, 154, 42, 94);
+  clearBox(g, 141, 56, 69, 154, 93, 94);
   // Turret East (+X) decorative lancet windows on 1F & 2F
-  cutWindowX(125, 14, 51, 8, 14);
-  cutWindowX(125, 45, 51, 8, 14);
+  cutWindowX(200, 22, TCZ, 12, 22);
+  cutWindowX(200, 72, TCZ, 12, 22);
 
-  // Turret Observation Cornice & Beacon Gallery Deck (y: 76..79)
-  pBox(g, TX0 - 2, 76, TZ0 - 2, TX1 + 2, 78, TZ1 + 2, OBSIDIAN_DARK, MAT_STONE);
-  pBox(g, TX0 - 1, 79, TZ0 - 1, TX1 + 1, 79, TZ1 + 1, PEARL, MAT_STONE);
+  // Turret Observation Cornice & Beacon Gallery Deck (y: 122..126)
+  pBox(g, TX0 - 3, 122, TZ0 - 3, TX1 + 3, 125, TZ1 + 3, OBSIDIAN_DARK, MAT_STONE);
+  pBox(g, TX0 - 2, 126, TZ0 - 2, TX1 + 2, 127, TZ1 + 2, PEARL, MAT_STONE);
 
-  // Glazed Open-Arcade Beacon Lantern Chamber (y: 80..101) with 4 corner coral piers
-  for (const [px, pz] of [[TX0 + 3, TZ0 + 4], [TX1 - 3, TZ0 + 4], [TX0 + 3, TZ1 - 4], [TX1 - 3, TZ1 - 4]]) {
-    pBox(g, px - 2, 80, pz - 2, px + 2, 101, pz + 2, CORAL_PINK, MAT_STONE);
-    pBox(g, px - 1, 80, pz - 1, px + 1, 101, pz + 1, BRONZE, MAT_METAL);
+  // Glazed Open-Arcade Beacon Lantern Chamber (y: 128..162) with 4 corner coral piers
+  for (const [px, pz] of [[TX0 + 5, TZ0 + 6], [TX1 - 5, TZ0 + 6], [TX0 + 5, TZ1 - 6], [TX1 - 5, TZ1 - 6]]) {
+    pBox(g, px - 3, 128, pz - 3, px + 3, 162, pz + 3, CORAL_PINK, MAT_STONE);
+    pBox(g, px - 2, 128, pz - 2, px + 2, 162, pz + 2, BRONZE, MAT_METAL);
   }
-  pBox(g, TX0 + 1, 80, TZ0 + 2, TX1 - 1, 82, TZ0 + 4, OBSIDIAN, MAT_STONE);
-  pBox(g, TX0 + 1, 80, TZ1 - 4, TX1 - 1, 82, TZ1 - 2, OBSIDIAN, MAT_STONE);
-  pBox(g, TX0 + 1, 80, TZ0 + 2, TX0 + 3, 82, TZ1 - 2, OBSIDIAN, MAT_STONE);
-  pBox(g, TX1 - 3, 80, TZ0 + 2, TX1 - 1, 82, TZ1 - 2, OBSIDIAN, MAT_STONE);
+  pBox(g, TX0 + 2, 128, TZ0 + 3, TX1 - 2, 131, TZ0 + 6, OBSIDIAN_BLUE, MAT_STONE);
+  pBox(g, TX0 + 2, 128, TZ1 - 6, TX1 - 2, 131, TZ1 - 3, OBSIDIAN_BLUE, MAT_STONE);
+  pBox(g, TX0 + 2, 128, TZ0 + 3, TX0 + 5, 131, TZ1 - 3, OBSIDIAN_BLUE, MAT_STONE);
+  pBox(g, TX1 - 5, 128, TZ0 + 3, TX1 - 2, 131, TZ1 - 3, OBSIDIAN_BLUE, MAT_STONE);
 
-  // Solid Turret Upper Cornice Plate (y: 100..102) tying all 4 corner piers cleanly into the cupola dome
-  pBox(g, TX0, 100, TZ0 + 1, TX1, 102, TZ1 - 1, OBSIDIAN_DARK, MAT_STONE);
-  clearBox(g, TX0 + 5, 100, TZ0 + 6, TX1 - 5, 101, TZ1 - 6);
+  // Solid Turret Upper Cornice Plate (y: 160..163) tying all 4 corner piers cleanly into the cupola dome
+  pBox(g, TX0, 160, TZ0 + 2, TX1, 163, TZ1 - 2, OBSIDIAN_DARK, MAT_STONE);
+  clearBox(g, TX0 + 8, 160, TZ0 + 10, TX1 - 8, 162, TZ1 - 10);
 
-  // Massive Eternal Navigator Beacon Core (6x6x6 emissive_glow + 4x4x4 emissive_rune crown)
-  pBox(g, TCX - 4, 80, TCZ - 4, TCX + 4, 84, TCZ + 4, OBSIDIAN_DARK, MAT_STONE);
-  pBox(g, TCX - 3, 85, TCZ - 3, TCX + 3, 93, TCZ + 3, EMISSIVE_GLOW_HEX, MAT_GLOW);
-  pBox(g, TCX - 2, 94, TCZ - 2, TCX + 2, 97, TCZ + 2, EMISSIVE_RUNE_HEX, MAT_RUNE);
+  // Massive Eternal Navigator Beacon Core (emissive_glow + emissive_rune crown)
+  pBox(g, TCX - 6, 128, TCZ - 6, TCX + 6, 134, TCZ + 6, OBSIDIAN_DARK, MAT_STONE);
+  pBox(g, TCX - 5, 135, TCZ - 5, TCX + 5, 149, TCZ + 5, EMISSIVE_GLOW_HEX, MAT_GLOW);
+  pBox(g, TCX - 3, 150, TCZ - 3, TCX + 3, 155, TCZ + 3, EMISSIVE_RUNE_HEX, MAT_RUNE);
 
-  // Turret Ribbed Turquoise Ceramic Cupola Dome (y: 103..114, solidly anchored on cornice plate y=102)
-  for (let dy = 0; dy <= 12; dy += 1) {
-    const r = 17.5 * Math.cos((dy / 13) * (Math.PI * 0.48));
+  // Turret Ribbed Turquoise Ceramic Cupola Dome (y: 163..181, finial 182..183 -> 11.5m exact)
+  for (let dy = 0; dy <= 18; dy += 2) {
+    const r = 28.0 * Math.cos((dy / 20) * (Math.PI * 0.48));
     for (let z = TZ0; z <= TZ1; z += 1) {
       for (let x = TX0; x <= TX1; x += 1) {
         const dx = x - TCX;
         const dz = z - TCZ;
         const dist = Math.hypot(dx, dz);
-        if (dist <= r && dist >= Math.max(0, r - 3.0)) {
+        if (dist <= r && dist >= Math.max(0, r - 4.8)) {
           const isGoldRib = Math.abs(dx) <= 1 || Math.abs(dz) <= 1;
-          pSet(g, x, 102 + dy, z, isGoldRib ? BRONZE : TURQUOISE_TILE, isGoldRib ? MAT_METAL : MAT_STONE);
+          const domeCol = isGoldRib ? BRONZE_BRIGHT : (dy % 6 === 0 ? TURQUOISE_LIGHT : TURQUOISE_TILE);
+          pBox(g, x, 163 + dy, z, x, 164 + dy, z, domeCol, isGoldRib ? MAT_METAL : MAT_STONE);
         }
       }
     }
   }
-  pBox(g, TCX - 2, 113, TCZ - 2, TCX + 2, 114, TCZ + 2, BRONZE, MAT_METAL);
+  pBox(g, TCX - 3, 181, TCZ - 3, TCX + 3, 183, TCZ + 3, BRONZE_BRIGHT, MAT_METAL);
 
   // 10. Interior Furnishings (1F Altar, Chest, Bench, Braziers; 2F Chart Table & Vigil Brazier)
-  // 1F Central Sea-Compass Altar Pedestal (x: 48..58, z: 45..55, y: 5..16)
-  pBox(g, 48, 5, 45, 58, 7, 55, OBSIDIAN_DARK, MAT_STONE);
-  pBox(g, 49, 8, 46, 57, 14, 54, CORAL_WHITE, MAT_STONE);
-  pBox(g, 48, 15, 45, 58, 16, 55, PEARL, MAT_STONE);
-  // Twin 1F interior altar braziers (2x2x2 emissive_glow)
-  pBox(g, 42, 5, 49, 44, 10, 51, OBSIDIAN_DARK, MAT_STONE);
-  pBox(g, 42, 11, 49, 43, 12, 50, EMISSIVE_GLOW_HEX, MAT_GLOW);
-  pBox(g, 62, 5, 49, 64, 10, 51, OBSIDIAN_DARK, MAT_STONE);
-  pBox(g, 63, 11, 49, 64, 12, 50, EMISSIVE_GLOW_HEX, MAT_GLOW);
+  pBox(g, 77, 8, 72, 93, 11, 88, OBSIDIAN_DARK, MAT_STONE);
+  pBox(g, 78, 12, 74, 91, 22, 86, CORAL_WHITE, MAT_STONE);
+  pBox(g, 77, 23, 72, 93, 26, 88, PEARL, MAT_STONE);
+  // Twin 1F interior altar braziers (emissive_glow)
+  pBox(g, 67, 8, 78, 70, 16, 82, OBSIDIAN_DARK, MAT_STONE);
+  pBox(g, 67, 17, 78, 70, 20, 81, EMISSIVE_GLOW_HEX, MAT_GLOW);
+  pBox(g, 99, 8, 78, 102, 16, 82, OBSIDIAN_DARK, MAT_STONE);
+  pBox(g, 100, 17, 78, 102, 20, 81, EMISSIVE_GLOW_HEX, MAT_GLOW);
 
-  // 1F Pelagic Chart Reliquary Chest (x: 68..78, z: 64..70, y: 5..12)
-  pBox(g, 68, 5, 64, 78, 11, 70, DARK_TEAK, MAT_WOOD);
-  pBox(g, 68, 12, 64, 78, 12, 70, BRONZE, MAT_METAL);
-  pBox(g, 72, 9, 63, 74, 11, 64, BRONZE, MAT_METAL);
+  // 1F Pelagic Chart Reliquary Chest
+  pBox(g, 109, 8, 102, 125, 18, 112, DARK_TEAK, MAT_WOOD);
+  pBox(g, 109, 19, 102, 125, 20, 112, BRONZE, MAT_METAL);
+  pBox(g, 115, 14, 101, 119, 18, 102, BRONZE_BRIGHT, MAT_METAL);
 
-  // 1F Carved Obsidian Prayer Bench (x: 24..34, z: 64..68, y: 5..9)
-  pBox(g, 25, 5, 64, 26, 8, 68, OBSIDIAN_DARK, MAT_STONE);
-  pBox(g, 32, 5, 64, 33, 8, 68, OBSIDIAN_DARK, MAT_STONE);
-  pBox(g, 24, 9, 64, 34, 9, 68, DRIFTWOOD, MAT_WOOD);
+  // 1F Carved Obsidian Prayer Bench
+  pBox(g, 40, 8, 102, 42, 13, 109, OBSIDIAN_DARK, MAT_STONE);
+  pBox(g, 51, 8, 102, 53, 13, 109, OBSIDIAN_DARK, MAT_STONE);
+  pBox(g, 38, 14, 102, 54, 15, 109, DRIFTWOOD, MAT_WOOD);
 
-  // 2F Star-Chart Table (x: 50..66, z: 48..58, y: 35..43)
-  pBox(g, 51, 35, 49, 52, 41, 50, DARK_TEAK, MAT_WOOD);
-  pBox(g, 64, 35, 49, 65, 41, 50, DARK_TEAK, MAT_WOOD);
-  pBox(g, 51, 35, 56, 52, 41, 57, DARK_TEAK, MAT_WOOD);
-  pBox(g, 64, 35, 56, 65, 41, 57, DARK_TEAK, MAT_WOOD);
-  pBox(g, 50, 42, 48, 66, 43, 58, DRIFTWOOD, MAT_WOOD);
-  pBox(g, 52, 44, 50, 64, 44, 56, PEARL, MAT_STONE);
-  // 2F Turret Vigil Brazier (x: 107..111, z: 49..53, y: 35..45)
-  pBox(g, 107, 35, 49, 111, 42, 53, OBSIDIAN_DARK, MAT_STONE);
-  pBox(g, 108, 43, 50, 110, 45, 52, EMISSIVE_GLOW_HEX, MAT_GLOW);
+  // 2F Star-Chart Table
+  pBox(g, 82, 56, 78, 84, 66, 80, DARK_TEAK, MAT_WOOD);
+  pBox(g, 102, 56, 78, 104, 66, 80, DARK_TEAK, MAT_WOOD);
+  pBox(g, 82, 56, 90, 84, 66, 92, DARK_TEAK, MAT_WOOD);
+  pBox(g, 102, 56, 90, 104, 66, 92, DARK_TEAK, MAT_WOOD);
+  pBox(g, 80, 67, 77, 106, 69, 93, DRIFTWOOD, MAT_WOOD);
+  pBox(g, 83, 70, 80, 102, 71, 90, PEARL, MAT_STONE);
+  // 2F Turret Vigil Brazier
+  pBox(g, 171, 56, 78, 178, 67, 85, OBSIDIAN_DARK, MAT_STONE);
+  pBox(g, 173, 68, 80, 176, 72, 83, EMISSIVE_GLOW_HEX, MAT_GLOW);
 
   return g;
 }
@@ -688,55 +733,59 @@ function makeKineticChild(name, gridObj, worldPos, lodStep) {
 }
 
 function buildAstrolabeChild(lodStep) {
-  const g = new VoxelCraftGrid(13, 12, 13, { voxelSizeMeters: VS });
-  pBox(g, 5, 0, 5, 7, 2, 7, BRONZE, MAT_METAL);
-  for (let a = 0; a < 24; a += 1) {
-    const ang = (a / 24) * Math.PI * 2;
-    const rx = Math.round(6 + Math.cos(ang) * 4.5);
-    const ry = Math.round(6 + Math.sin(ang) * 4.2);
-    pSet(g, rx, ry, 6, BRONZE, MAT_METAL);
-    pSet(g, 6, ry, rx, VERDIGRIS, MAT_METAL);
+  const g = new VoxelCraftGrid(21, 19, 21, { voxelSizeMeters: VS });
+  pBox(g, 8, 0, 8, 12, 3, 12, BRONZE, MAT_METAL);
+  for (let a = 0; a < 32; a += 1) {
+    const ang = (a / 32) * Math.PI * 2;
+    const rx = Math.round(10 + Math.cos(ang) * 7.2);
+    const ry = Math.round(10 + Math.sin(ang) * 6.8);
+    pBox(g, rx, ry, 9, rx + 1, ry + 1, 10, BRONZE_BRIGHT, MAT_METAL);
+    pBox(g, 9, ry, rx, 10, ry + 1, rx + 1, VERDIGRIS, MAT_METAL);
   }
-  pBox(g, 5, 5, 5, 7, 7, 7, EMISSIVE_RUNE_HEX, MAT_RUNE);
+  pBox(g, 8, 8, 8, 12, 12, 12, EMISSIVE_RUNE_HEX, MAT_RUNE);
   return makeKineticChild(
     'altar_starfish_astrolabe',
     g,
-    { x: wx(53), y: wy(17), z: wz(50) },
+    { x: wx(S(53)), y: wy(S(17)), z: wz(S(50)) },
     lodStep
   );
 }
 
 function buildBeaconVaneChild(lodStep) {
-  const g = new VoxelCraftGrid(15, 11, 5, { voxelSizeMeters: VS });
-  pBox(g, 7, 0, 2, 7, 9, 2, BRONZE, MAT_METAL);
-  pBox(g, 6, 0, 1, 8, 1, 3, BRONZE, MAT_METAL);
-  pBox(g, 1, 6, 2, 13, 6, 2, BRONZE, MAT_METAL);
-  pBox(g, 11, 5, 2, 12, 7, 2, CORAL_PINK, MAT_STONE);
-  pBox(g, 1, 5, 2, 3, 7, 2, VERDIGRIS, MAT_METAL);
-  pBox(g, 6, 9, 1, 8, 10, 3, EMISSIVE_GLOW_HEX, MAT_GLOW);
+  const g = new VoxelCraftGrid(24, 18, 8, { voxelSizeMeters: VS });
+  pBox(g, 11, 0, 3, 12, 14, 4, BRONZE, MAT_METAL);
+  pBox(g, 9, 0, 2, 14, 2, 5, BRONZE, MAT_METAL);
+  pBox(g, 2, 9, 3, 21, 10, 4, BRONZE_BRIGHT, MAT_METAL);
+  pBox(g, 17, 8, 3, 20, 12, 4, CORAL_PINK, MAT_STONE);
+  pBox(g, 2, 8, 3, 5, 12, 4, VERDIGRIS, MAT_METAL);
+  pBox(g, 10, 14, 2, 13, 17, 5, EMISSIVE_GLOW_HEX, MAT_GLOW);
   return makeKineticChild(
     'beacon_navigator_vane',
     g,
-    { x: wx(109), y: wy(115), z: wz(51) },
+    { x: wx(S(109)), y: wy(184), z: wz(S(51)) },
     lodStep
   );
 }
 
 function buildTideBellChild(lodStep) {
-  const g = new VoxelCraftGrid(7, 8, 7, { voxelSizeMeters: VS });
-  pBox(g, 3, 0, 3, 3, 2, 3, BRONZE, MAT_METAL);
-  pBox(g, 1, 1, 1, 5, 2, 5, VERDIGRIS, MAT_METAL);
-  pBox(g, 2, 3, 2, 4, 5, 4, VERDIGRIS, MAT_METAL);
-  pBox(g, 3, 6, 3, 3, 7, 3, BRONZE, MAT_METAL);
+  const g = new VoxelCraftGrid(11, 13, 11, { voxelSizeMeters: VS });
+  pBox(g, 5, 0, 5, 6, 3, 6, BRONZE_BRIGHT, MAT_METAL);
+  pBox(g, 2, 2, 2, 8, 4, 8, VERDIGRIS, MAT_METAL);
+  pBox(g, 3, 5, 3, 7, 9, 7, VERDIGRIS, MAT_METAL);
+  pBox(g, 5, 10, 5, 6, 12, 6, BRONZE, MAT_METAL);
   return makeKineticChild(
     'shrine_bronze_tide_bell',
     g,
-    { x: wx(53), y: wy(26), z: wz(86) },
+    { x: wx(S(53)), y: wy(S(26)), z: wz(S(86)) },
     lodStep
   );
 }
 
 export function build(id = entryId, ctx = {}) {
+  if (id && typeof id === 'object') {
+    ctx = id;
+    id = entryId;
+  }
   const lod = Number(ctx?.lodLevel ?? ctx?.lod ?? 0);
   const lodStep = lod >= 1 ? 2 : 1;
 

@@ -1,0 +1,51 @@
+{
+  "wave": "U1F01",
+  "standard": "unified_variant_b_0.0625m",
+  "assignedIds": [
+    "c10_run_half_collapsed_cloister",
+    "c10_run_moss_roof_prayer_pavilion",
+    "c10_run_sunken_stairwell_mouth",
+    "c10_frm_tool_thatch_shed",
+    "c10_rdw_fork_twinpost_wood_arch"
+  ],
+  "manifestIds": [
+    "c10_run_half_collapsed_cloister",
+    "c10_run_moss_roof_prayer_pavilion",
+    "c10_run_sunken_stairwell_mouth",
+    "c10_frm_tool_thatch_shed",
+    "c10_rdw_fork_twinpost_wood_arch"
+  ],
+  "idSetParity": true,
+  "routes": [
+    {
+      "id": "c10_run_half_collapsed_cloister",
+      "file": "src/content/packs/biomes/ancient_ruins_and_shrines/p4s2_half_collapsed_cloister.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c10_run_moss_roof_prayer_pavilion",
+      "file": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_moss_roof_prayer_pavilion.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c10_run_sunken_stairwell_mouth",
+      "file": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_sunken_stairwell_mouth.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c10_frm_tool_thatch_shed",
+      "file": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/p3b_c10_frm_tool_thatch_shed.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c10_rdw_fork_twinpost_wood_arch",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_fork_twinpost_wood_arch.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    }
+  ]
+}

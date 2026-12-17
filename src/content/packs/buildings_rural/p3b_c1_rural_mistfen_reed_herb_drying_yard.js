@@ -1,32 +1,37 @@
 /**
  * @file src/content/packs/buildings_rural/p3b_c1_rural_mistfen_reed_herb_drying_yard.js
- * Phase 3 (Wave P3B10 Seat 2) Standalone Rural Building Module:
+ * Session 5 Unified Variant B Upgrade (0.0625m) Standalone Rural Building Module:
  * `c1_rural_mistfen_reed_herb_drying_yard` - 雾沼芦苇药草晾晒棚院
  * (Mistfen Reed-Thatch Herb Drying Yard).
  *
- * Phase 3 P3B10 Engineering & Mistfen Heritage Guarantees:
- *  1. Resolves `levels_disconnected`: connects the 1F apothecary sorting hall (`0.0m`) to
- *     the 2F ventilated herb-drying loft & NE drying turret (`3.40m`) via a continuous 17-step
- *     solid marsh-oak interior staircase (`1.20m` wide, rise `0.20m`, tread `0.30m`) with an
- *     unobstructed stairwell (`>= 2.60m` headroom along every step and landing), plus open
- *     archways connecting the NE drying turret on both floors (`detached_cells = 0`).
- *  2. Preserves the signature Mistfen wetland architecture: mossy marsh-basalt foundation
- *     (`bufMinY === 0`, `groundOffsetY === 0`), sage-plaster & dark marsh-timber walls,
- *     golden-olive reed-thatch pitched roof & NE louvered drying spire, wide unobstructed
- *     South portal (`1.80m x 2.60m`) and East yard portal (`1.60m x 2.40m`) carved via
- *     `g.clearBox` with zero glass in passages, SE covered bamboo herb-drying porch hung with
- *     6-connected lavender & lime-mist herb bundles, SE dry-carved herb-washing trough (zero
- *     baked water voxels), and West stone drying kiln with true unobstructed vertical flue.
+ * Unified Variant B (0.0625m + ArchitecturalRelief + paint()) Guarantees:
+ *  1. Connects the 1F apothecary sorting hall (`0.0m`) to the 2F ventilated herb-drying loft
+ *     and NE drying turret (`3.375m`) via a continuous 17-step solid marsh-oak interior
+ *     staircase (`1.1875m` wide) with unobstructed stairwell headroom and open archways
+ *     connecting the NE drying turret on both floors.
+ *  2. Preserves the signature Mistfen wetland architecture at 6.25cm grain: damp mossy
+ *     marsh-basalt foundation with stone drainage gutter curbing (`bufMinY === 0`,
+ *     `groundOffsetY === 0`), stepped marsh-stone buttress piers (`steppedPier`), sage-plaster
+ *     and dark marsh-timber walls with diagonal knee braces, carved portal `archRing` hoods,
+ *     layered `thatch` golden-olive reed-thatch pitched roof with exposed `endgrain` rafter
+ *     tails and NE louvered drying spire, wide unobstructed South and East portals carved via
+ *     `g.clearBox`, SE covered bamboo herb-drying porch hung with lavender and lime-mist herb
+ *     bundles, SE dry-carved herb-washing trough (zero baked water voxels), and West stone
+ *     drying kiln with true unobstructed vertical flue.
  *  3. Atmospheric night-time micro-glow: glowing West herb-drying kiln embers, warm marsh-iron
- *     entrance & yard lanterns, and interior apothecary wall sconce.
+ *     entrance and yard lanterns, and interior apothecary wall sconce.
  *  4. Real separable named movable child submesh `herb_yard_chime_bundle` built in its own
  *     `VoxelCraftGrid` with real voxel `buffers` and mounted on `handle.object3D`, with
  *     top-level static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`,
- *     `furnishingMeta`, `kineticParts`, `atomicSpec`, `build`) passing `readAtomicSpec()`
- *     statically without calling `build()`.
+ *     `furnishingMeta`, `kineticParts`, `atomicSpec`, `build`).
  */
 
 import { Vector3, Quaternion } from 'three';
+import {
+  archRing,
+  steppedPier,
+  wallFrame,
+} from '../../../core/ArchitecturalRelief.js';
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
@@ -38,47 +43,47 @@ import {
 
 export const entryId = 'c1_rural_mistfen_reed_herb_drying_yard';
 
-const VS = 0.10; // 100mm Mistfen marsh-stone, dark timber & reed-thatch architectural grain
-const GRID_W = 128; // 12.80m width
-const GRID_H = 104; // 10.40m height
-const GRID_D = 104; // 10.40m depth
+const VS = 0.0625; // 1/16m (62.5mm grain, scaled 1.6x from 0.10m)
+const GRID_W = 205; // 12.8125m width
+const GRID_H = 167; // 10.4375m height
+const GRID_D = 167; // 10.4375m depth
 
 const GRADE = 0; // Flush ground seating at Y = 0 (bufMinY === 0, groundOffsetY === 0)
-const FLOOR2 = 34; // 2F herb-drying loft & NE turret access = 3.40m
-const PLATE = 64; // Main reed-thatch eaves collar = 6.40m
+const FLOOR2 = 54; // 2F herb-drying loft & NE turret access = 3.375m
+const PLATE = 102; // Main reed-thatch eaves collar = 6.375m
 
 // Main apothecary cottage & drying loft footprint
-const A = 18; // West wall
-const B = 88; // East wall
-const C = 16; // North rear wall
-const D = 82; // South front facade wall
-const MID_X = Math.floor((A + B) / 2); // 53
-const MID_Z = Math.floor((C + D) / 2); // 49
+const A = 29; // West wall
+const B = 141; // East wall
+const C = 26; // North rear wall
+const D = 131; // South front facade wall
+const MID_X = Math.floor((A + B) / 2); // 85
+const MID_Z = Math.floor((C + D) / 2); // 78
 
-// Main South apothecary doorway (`1.80m` wide x `2.60m` tall)
-const DOOR_W = 18;
-const DOOR_H = 26;
+// Main South apothecary doorway (`1.8125m` wide x `2.625m` tall)
+const DOOR_W = 29;
+const DOOR_H = 42;
 
 // West stone herb-drying kiln & true unobstructed hollow vertical flue
-const KILN_CX = 12;
-const KILN_CZ = 47;
-const FLUE_TOP = 92;
+const KILN_CX = 19;
+const KILN_CZ = 75;
+const FLUE_TOP = 147;
 
 // SE covered yard dry-carved mossy stone herb-washing trough (zero baked water voxels)
 const TROUGH = Object.freeze({
-  x0: 100,
-  x1: 110,
-  z0: 62,
-  z1: 76,
-  floorY: 4,
-  rimY: 8,
+  x0: 160,
+  x1: 176,
+  z0: 99,
+  z1: 122,
+  floorY: 6,
+  rimY: 13,
 });
 
 // Real separable named movable child submesh: hanging lavender-herb & brass wind-chime bundle
 const CHIME_NODE = 'herb_yard_chime_bundle';
-const CHIME_VX = 100;
-const CHIME_VY = 24; // Center at 2.40m (1.80m..3.00m), strictly below SE porch beam at gy = 31
-const CHIME_VZ = 80;
+const CHIME_VX = 160;
+const CHIME_VY = 38; // Center at 2.375m, strictly below SE porch beam at gy = 50
+const CHIME_VZ = 128;
 
 function toLocalX(gx) {
   return +((gx - GRID_W * 0.5) * VS).toFixed(4);
@@ -98,7 +103,7 @@ const CHIME_CENTER_WORLD = Object.freeze([
 
 const CHIME_PIVOT_WORLD = Object.freeze([
   toLocalX(CHIME_VX),
-  toLocalY(CHIME_VY + 6),
+  toLocalY(CHIME_VY + 10),
   toLocalZ(CHIME_VZ),
 ]);
 
@@ -109,14 +114,14 @@ const HERB_WASH_BASIN = Object.freeze({
   bakedWaterVoxels: 0,
   floorY: toLocalY(TROUGH.floorY),
   rimY: toLocalY(TROUGH.rimY),
-  waterLevelY: toLocalY(TROUGH.rimY - 1),
+  waterLevelY: toLocalY(TROUGH.rimY - 2),
   boundsMeters: Object.freeze({
-    minX: toLocalX(TROUGH.x0 + 2),
-    maxX: toLocalX(TROUGH.x1 - 2),
+    minX: toLocalX(TROUGH.x0 + 3),
+    maxX: toLocalX(TROUGH.x1 - 3),
     minY: toLocalY(TROUGH.floorY),
     maxY: toLocalY(TROUGH.rimY),
-    minZ: toLocalZ(TROUGH.z0 + 2),
-    maxZ: toLocalZ(TROUGH.z1 - 2),
+    minZ: toLocalZ(TROUGH.z0 + 3),
+    maxZ: toLocalZ(TROUGH.z1 - 3),
   }),
 });
 
@@ -125,7 +130,7 @@ const FACILITIES = Object.freeze({
     Object.freeze({
       id: 'west_herb_drying_kiln_hearth',
       roomId: 'apothecary_sorting_hall',
-      positionMeters: Object.freeze([toLocalX(KILN_CX), toLocalY(4), toLocalZ(KILN_CZ)]),
+      positionMeters: Object.freeze([toLocalX(KILN_CX), toLocalY(6), toLocalZ(KILN_CZ)]),
       flueExitMeters: Object.freeze([toLocalX(KILN_CX), toLocalY(FLUE_TOP), toLocalZ(KILN_CZ)]),
       throughFlue: true,
     }),
@@ -151,7 +156,7 @@ export const interiorMeta = Object.freeze({
   walkable: true,
   stories: 2,
   floors: 2,
-  storyHeightsMeters: Object.freeze([3.4, 3.0]),
+  storyHeightsMeters: Object.freeze([3.375, 3.0]),
   doorBaseY: 0,
   doorClearanceMeters: Object.freeze({
     width: +(DOOR_W * VS).toFixed(4),
@@ -172,12 +177,12 @@ export const interiorMeta = Object.freeze({
       name: '一层药草分拣焙干厅',
       floor: 1,
       boundsMeters: Object.freeze({
-        minX: toLocalX(A + 3),
-        maxX: toLocalX(B - 3),
+        minX: toLocalX(A + 5),
+        maxX: toLocalX(B - 5),
         minY: 0,
         maxY: toLocalY(FLOOR2),
-        minZ: toLocalZ(C + 3),
-        maxZ: toLocalZ(D - 3),
+        minZ: toLocalZ(C + 5),
+        maxZ: toLocalZ(D - 5),
       }),
       features: Object.freeze([
         '草药研钵分拣长台与夜间暖光药炉壁灯',
@@ -191,12 +196,12 @@ export const interiorMeta = Object.freeze({
       name: '二层通风晾药阁与东北风干塔',
       floor: 2,
       boundsMeters: Object.freeze({
-        minX: toLocalX(A + 3),
-        maxX: toLocalX(110),
+        minX: toLocalX(A + 5),
+        maxX: toLocalX(176),
         minY: toLocalY(FLOOR2),
         maxY: toLocalY(PLATE),
-        minZ: toLocalZ(C + 3),
-        maxZ: toLocalZ(D - 3),
+        minZ: toLocalZ(C + 5),
+        maxZ: toLocalZ(D - 5),
       }),
       features: Object.freeze([
         '东北四面木百叶通风风干塔与金榄芦苇尖顶',
@@ -216,6 +221,7 @@ export const spec = Object.freeze({
   massingTopology: 'L_turret_drying_yard',
   lore: '雾沼草药结社用于分拣、漂洗与阴干湿地灵草的芦苇茅顶棚院，灰绿抹灰木骨主屋连通东北百叶风干塔与东南竹构晾药连廊；室内十七级实木阶梯直抵二层晾药阁，西附贯通烟道石砌焙药窑，夜色中炉火与檐下暖光提灯照映悬垂薰衣草束。',
   stories: 2,
+  voxelSize: VS,
   voxelSizeMeters: VS,
   grade: GRADE,
   plate: PLATE,
@@ -270,50 +276,50 @@ export const furnishingMeta = Object.freeze({
       id: 'sock_herb_yard_front_door',
       kind: 'door_entry',
       label: '药草棚院南向主门',
-      approachLocal: makePose(MID_X, GRADE, D + 8, Math.PI),
-      contactLocal: makePose(MID_X, GRADE, D + 1, Math.PI),
-      exitLocal: makePose(MID_X, GRADE, D - 8, Math.PI),
+      approachLocal: makePose(MID_X, GRADE, D + 13, Math.PI),
+      contactLocal: makePose(MID_X, GRADE, D + 2, Math.PI),
+      exitLocal: makePose(MID_X, GRADE, D - 13, Math.PI),
     }),
     Object.freeze({
       id: 'sock_apothecary_sorting_bench',
       kind: 'workstation',
       label: '一层草药研钵分拣台',
-      approachLocal: makePose(60, GRADE, 34, Math.PI),
-      contactLocal: makePose(60, GRADE + 8, 25, Math.PI),
-      exitLocal: makePose(60, GRADE, 36, 0),
+      approachLocal: makePose(96, GRADE, 54, Math.PI),
+      contactLocal: makePose(96, GRADE + 13, 40, Math.PI),
+      exitLocal: makePose(96, GRADE, 58, 0),
     }),
     Object.freeze({
       id: 'sock_herb_washing_trough',
       kind: 'water_trough',
       label: '东南棚院青苔洗药石槽',
-      approachLocal: makePose(96, GRADE, 69, Math.PI * 0.5),
-      contactLocal: makePose(105, GRADE + 6, 69, Math.PI * 0.5),
-      exitLocal: makePose(95, GRADE, 69, -Math.PI * 0.5),
+      approachLocal: makePose(154, GRADE, 110, Math.PI * 0.5),
+      contactLocal: makePose(168, GRADE + 10, 110, Math.PI * 0.5),
+      exitLocal: makePose(152, GRADE, 110, -Math.PI * 0.5),
     }),
     Object.freeze({
       id: 'sock_herb_drying_kiln',
       kind: 'hearth_light',
       label: '西侧石砌药草焙干窑',
-      approachLocal: makePose(12, GRADE, 60, Math.PI),
-      contactLocal: makePose(12, GRADE + 6, 52, Math.PI),
-      exitLocal: makePose(12, GRADE, 62, 0),
+      approachLocal: makePose(19, GRADE, 96, Math.PI),
+      contactLocal: makePose(19, GRADE + 10, 83, Math.PI),
+      exitLocal: makePose(19, GRADE, 99, 0),
     }),
     Object.freeze({
       id: 'sock_herb_harvest_ledger',
       kind: 'notice_board',
       label: '雾沼采药晾晒记事牌',
-      approachLocal: makePose(36, GRADE, D + 6, Math.PI),
-      contactLocal: makePose(36, GRADE + 14, D + 1, Math.PI),
-      exitLocal: makePose(36, GRADE, D + 8, 0),
+      approachLocal: makePose(58, GRADE, D + 10, Math.PI),
+      contactLocal: makePose(58, GRADE + 22, D + 2, Math.PI),
+      exitLocal: makePose(58, GRADE, D + 13, 0),
     }),
     Object.freeze({
       id: 'sock_herb_chime_control',
       kind: 'mechanism_control',
       label: '悬垂薰衣草风铃药束',
       part: CHIME_NODE,
-      approachLocal: makePose(CHIME_VX, GRADE, CHIME_VZ + 6, Math.PI),
+      approachLocal: makePose(CHIME_VX, GRADE, CHIME_VZ + 10, Math.PI),
       contactLocal: makePose(CHIME_VX, CHIME_VY, CHIME_VZ, Math.PI),
-      exitLocal: makePose(CHIME_VX, GRADE, CHIME_VZ + 8, 0),
+      exitLocal: makePose(CHIME_VX, GRADE, CHIME_VZ + 13, 0),
     }),
   ]),
 });
@@ -332,13 +338,13 @@ export const atomicSpec = Object.freeze({
       kind: 'station',
       domain: 'alchemy',
       socket: 'sock_apothecary_sorting_bench',
-      at: Object.freeze([toLocalX(60), 0.9, toLocalZ(24)]),
+      at: Object.freeze([toLocalX(96), 0.9, toLocalZ(38)]),
     }),
     Object.freeze({
       id: 'herb_washing_trough',
       kind: 'water',
       socket: 'sock_herb_washing_trough',
-      at: Object.freeze([toLocalX(105), toLocalY(TROUGH.rimY), toLocalZ(69)]),
+      at: Object.freeze([toLocalX(168), toLocalY(TROUGH.rimY), toLocalZ(110)]),
     }),
     Object.freeze({
       id: 'herb_drying_kiln_light',
@@ -350,7 +356,7 @@ export const atomicSpec = Object.freeze({
       id: 'herb_harvest_ledger',
       kind: 'text',
       socket: 'sock_herb_harvest_ledger',
-      at: Object.freeze([toLocalX(36), 1.4, toLocalZ(D + 1)]),
+      at: Object.freeze([toLocalX(58), 1.4, toLocalZ(D + 2)]),
     }),
     Object.freeze({
       id: 'herb_chime_control',
@@ -363,14 +369,18 @@ export const atomicSpec = Object.freeze({
 });
 
 const PAL = Object.freeze({
+  marshStoneDamp: 0x38423a,
   marshStoneDark: 0x4b514c,
   marshStoneMid: 0x646b62,
+  marshStoneLight: 0x7d8579,
   mossStone: 0x566952,
   sagePlaster: 0xb4bfa8,
   sagePlasterB: 0xa2ae96,
+  sagePlasterTrim: 0x93a087,
   marshTimber: 0x3f3023,
   timberMid: 0x5d4732,
   plank: 0x7c6042,
+  timberEndgrain: 0x8d6e4c,
   bamboo: 0x9b9258,
   reedGold: 0xa89249,
   reedOlive: 0x867b3c,
@@ -378,6 +388,7 @@ const PAL = Object.freeze({
   shutterGreen: 0x3b5c49,
   lavenderHerb: 0x7d5d96,
   limeHerb: 0x7da354,
+  sageHerb: 0x5f824b,
   linenAwning: 0xc8be9e,
   oliveAwning: 0x5d6e46,
   iron: 0x2f3336,
@@ -387,289 +398,379 @@ const PAL = Object.freeze({
 });
 
 function buildHerbChimeBundleGrid() {
-  // Real separable movable child submesh: hanging lavender-herb & brass wind-chime bundle
-  const cg = new VoxelCraftGrid(8, 12, 8, { voxelSizeMeters: VS });
+  // Real separable movable child submesh (scaled 1.6x to 0.0625m): hanging lavender-herb & brass wind-chime bundle
+  const cg = new VoxelCraftGrid(13, 19, 13, { voxelSizeMeters: VS });
   const bambooMat = paint('timber', PAL.bamboo);
   const brassMat = paint('metal', PAL.brass);
-  const lavMat = paint('plaster', PAL.lavenderHerb);
-  const limeMat = paint('plaster', PAL.limeHerb);
+  const lavMat = paint('fur', PAL.lavenderHerb);
+  const limeMat = paint('fur', PAL.limeHerb);
 
-  // Top suspension cord & brass chime ring (y = 9..11)
-  cg.box(3, 10, 3, 4, 11, 4, brassMat);
-  cg.box(1, 9, 3, 6, 9, 4, bambooMat);
-  cg.box(3, 9, 1, 4, 9, 6, bambooMat);
+  // Top suspension cord & brass chime ring (y = 14..18)
+  cg.box(5, 16, 5, 7, 18, 7, brassMat);
+  cg.box(2, 14, 5, 10, 15, 7, bambooMat);
+  cg.box(5, 14, 2, 7, 15, 10, bambooMat);
   // Hanging purple lavender & lime-mist herb bundles
-  cg.box(1, 3, 3, 2, 8, 4, lavMat);
-  cg.box(5, 4, 3, 6, 8, 4, limeMat);
-  cg.box(3, 2, 1, 4, 8, 2, lavMat);
-  cg.box(3, 4, 5, 4, 8, 6, limeMat);
-  cg.box(3, 5, 3, 4, 8, 4, brassMat);
+  cg.box(2, 5, 5, 4, 13, 7, lavMat);
+  cg.box(8, 6, 5, 10, 13, 7, limeMat);
+  cg.box(5, 3, 2, 7, 13, 4, lavMat);
+  cg.box(5, 6, 8, 7, 13, 10, limeMat);
+  cg.box(5, 8, 5, 7, 13, 7, brassMat);
   return cg;
 }
 
-function drawWallLanternZ(g, cx, cy, wallZ, outDir, ironMat) {
-  g.box(cx, cy + 3, Math.min(wallZ, wallZ + outDir * 3), cx, cy + 3, Math.max(wallZ, wallZ + outDir * 3), ironMat);
-  const lz = wallZ + outDir * 3;
-  g.box(cx, cy + 2, lz, cx, cy + 3, lz, ironMat);
-  g.box(cx, cy + 1, lz, cx, cy + 1, lz, PAL.lanternGlow, 'emissive_lamp');
-  g.box(cx, cy, lz, cx, cy, lz, ironMat);
+function drawWallLanternZ(g, cx, cy, wallZ, outDir, ironMat, brassMat) {
+  g.box(cx, cy + 5, Math.min(wallZ, wallZ + outDir * 5), cx, cy + 5, Math.max(wallZ, wallZ + outDir * 5), ironMat);
+  const lz = wallZ + outDir * 5;
+  g.box(cx - 1, cy + 4, lz - 1, cx + 1, cy + 5, lz + 1, brassMat);
+  g.box(cx - 1, cy + 1, lz - 1, cx + 1, cy + 3, lz + 1, PAL.lanternGlow, 'emissive_lamp');
+  g.box(cx - 1, cy, lz - 1, cx + 1, cy, lz + 1, ironMat);
+}
+
+function addKneeBraceZ(g, xPost, yTop, zWall, dirX, outDir, timberMat) {
+  for (let s = 0; s < 6; s += 1) {
+    const bx = xPost + dirX * (s + 2);
+    const by = yTop - 6 + s;
+    g.box(bx, by, zWall, bx + 1, by + 1, zWall + outDir * 2, timberMat);
+  }
 }
 
 function carveHerbWindowNS(g, cx, y0, y1, wallZ, outDir, mats) {
-  const hw = 4;
-  g.clearBox(cx - hw, y0, wallZ - 2, cx + hw, y1, wallZ + 2);
-  g.box(cx - hw - 1, y0 - 1, wallZ - 1, cx + hw + 1, y0 - 1, wallZ + outDir * 2, mats.timber);
-  g.box(cx - hw - 1, y1 + 1, wallZ - 1, cx + hw + 1, y1 + 1, wallZ + outDir * 2, mats.timber);
-  g.box(cx - hw - 3, y0, wallZ + outDir, cx - hw - 1, y1, wallZ + outDir, mats.shutter);
-  g.box(cx + hw + 1, y0, wallZ + outDir, cx + hw + 3, y1, wallZ + outDir, mats.shutter);
-  g.box(cx - hw, y0 - 2, wallZ + outDir, cx + hw, y0 - 1, wallZ + outDir * 2, mats.limeHerb);
+  const hw = 6;
+  g.clearBox(cx - hw, y0, wallZ - 3, cx + hw, y1, wallZ + 3);
+  g.box(cx - hw - 2, y0 - 2, wallZ - 2, cx + hw + 2, y0 - 1, wallZ + outDir * 3, mats.timber);
+  g.box(cx - hw - 2, y1 + 1, wallZ - 2, cx + hw + 2, y1 + 2, wallZ + outDir * 3, mats.timber);
+  // Window mullions & louvered timber shutters
+  g.box(cx, y0, wallZ, cx, y1, wallZ + outDir, mats.timberMid);
+  g.box(cx - hw, Math.floor((y0 + y1) * 0.5), wallZ, cx + hw, Math.floor((y0 + y1) * 0.5), wallZ + outDir, mats.timberMid);
+  g.box(cx - hw - 5, y0, wallZ + outDir, cx - hw - 1, y1, wallZ + outDir * 2, mats.shutter);
+  g.box(cx + hw + 1, y0, wallZ + outDir, cx + hw + 5, y1, wallZ + outDir * 2, mats.shutter);
+  g.box(cx - hw, y0 - 4, wallZ + outDir, cx + hw, y0 - 2, wallZ + outDir * 3, mats.limeHerb);
 }
 
 function carveHerbWindowEW(g, wallX, y0, y1, cz, outDir, mats) {
-  const hw = 4;
-  g.clearBox(wallX - 2, y0, cz - hw, wallX + 2, y1, cz + hw);
-  g.box(wallX - 1, y0 - 1, cz - hw - 1, wallX + outDir * 2, y0 - 1, cz + hw + 1, mats.timber);
-  g.box(wallX - 1, y1 + 1, cz - hw - 1, wallX + outDir * 2, y1 + 1, cz + hw + 1, mats.timber);
-  g.box(wallX + outDir, y0, cz - hw - 3, wallX + outDir, y1, cz - hw - 1, mats.shutter);
-  g.box(wallX + outDir, y0, cz + hw + 1, wallX + outDir, y1, cz + hw + 3, mats.shutter);
+  const hw = 6;
+  g.clearBox(wallX - 3, y0, cz - hw, wallX + 3, y1, cz + hw);
+  g.box(wallX - 2, y0 - 2, cz - hw - 2, wallX + outDir * 3, y0 - 1, cz + hw + 2, mats.timber);
+  g.box(wallX - 2, y1 + 1, cz - hw - 2, wallX + outDir * 3, y1 + 2, cz + hw + 2, mats.timber);
+  g.box(wallX, y0, cz, wallX + outDir, y1, cz, mats.timberMid);
+  g.box(wallX, Math.floor((y0 + y1) * 0.5), cz - hw, wallX + outDir, Math.floor((y0 + y1) * 0.5), cz + hw, mats.timberMid);
+  g.box(wallX + outDir, y0, cz - hw - 5, wallX + outDir * 2, y1, cz - hw - 1, mats.shutter);
+  g.box(wallX + outDir, y0, cz + hw + 1, wallX + outDir * 2, y1, cz + hw + 5, mats.shutter);
 }
 
 function buildHerbDryingYardVoxels() {
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
   const mats = {
+    stoneDamp: paint('ashlar', PAL.marshStoneDamp),
     stoneDark: paint('ashlar', PAL.marshStoneDark),
     stoneMid: paint('ashlar', PAL.marshStoneMid),
+    stoneLight: paint('ashlar', PAL.marshStoneLight),
     mossStone: paint('ashlar', PAL.mossStone),
     plasterA: paint('plaster', PAL.sagePlaster),
     plasterB: paint('plaster', PAL.sagePlasterB),
+    plasterTrim: paint('plaster', PAL.sagePlasterTrim),
     timber: paint('timber', PAL.marshTimber),
     timberMid: paint('timber', PAL.timberMid),
     plank: paint('timber', PAL.plank),
+    endgrain: paint('endgrain', PAL.timberEndgrain),
     bamboo: paint('timber', PAL.bamboo),
-    reedGold: paint('plaster', PAL.reedGold),
-    reedOlive: paint('plaster', PAL.reedOlive),
-    reedDark: paint('plaster', PAL.reedDark),
+    reedGold: paint('thatch', PAL.reedGold),
+    reedOlive: paint('thatch', PAL.reedOlive),
+    reedDark: paint('thatch', PAL.reedDark),
     shutter: paint('timber', PAL.shutterGreen),
-    lavHerb: paint('plaster', PAL.lavenderHerb),
-    limeHerb: paint('plaster', PAL.limeHerb),
+    lavHerb: paint('fur', PAL.lavenderHerb),
+    limeHerb: paint('fur', PAL.limeHerb),
+    sageHerb: paint('fur', PAL.sageHerb),
     iron: paint('metal', PAL.iron),
+    brass: paint('metal', PAL.brass),
   };
 
   // =========================================================================
-  // 1. GROUNDED MARSH-STONE PLINTH & TWO-STORY APOTHECARY COTTAGE SHELL
+  // 1. GROUNDED MARSH-STONE PLINTH, DRAINAGE CURBING & TWO-STORY COTTAGE SHELL
   // =========================================================================
-  // Continuous ground slabs at gy = 0..1 (bufMinY === 0)
-  g.box(A - 3, GRADE, C - 2, 116, 1, D + 5, mats.stoneDark);
-  g.box(6, GRADE, 38, A, 1, 56, mats.stoneDark);
+  // Continuous ground slabs at gy = 0..2 (bufMinY === 0) with stone drainage gutter curbing
+  g.box(A - 5, GRADE, C - 4, 186, 1, D + 8, mats.stoneDamp);
+  g.box(A - 4, 2, C - 3, 185, 2, D + 7, mats.stoneDark);
+  g.box(10, GRADE, 61, A, 2, 90, mats.stoneDamp);
+  // Carved stone drainage channel lip around perimeter apron
+  g.box(A - 5, 2, D + 6, 186, 3, D + 8, mats.stoneMid);
+  g.box(184, 2, C - 4, 186, 3, D + 8, mats.stoneMid);
 
-  // Main two-story sage-plaster & dark marsh-timber shell (A..B, C..D, gy = 1..PLATE)
-  g.box(A, 1, C, B, 9, D, mats.mossStone);
-  g.box(A, 10, C, B, FLOOR2 - 1, D, mats.plasterA);
+  // Main two-story sage-plaster & dark marsh-timber shell (A..B, C..D, gy = 2..PLATE)
+  g.box(A, 2, C, B, 7, D, mats.stoneDamp);
+  g.box(A, 8, C, B, 15, D, mats.mossStone);
+  g.box(A - 1, 15, C - 1, B + 1, 16, D + 1, mats.stoneLight);
+  g.box(A, 17, C, B, FLOOR2 - 1, D, mats.plasterA);
   g.box(A, FLOOR2, C, B, PLATE, D, mats.plasterB);
-  g.clearBox(A + 3, 2, C + 3, B - 3, PLATE - 1, D - 3);
-  // 2F marsh-plank loft floor deck at gy = FLOOR2 - 1..FLOOR2
-  g.box(A + 2, FLOOR2 - 1, C + 2, B - 2, FLOOR2, D - 2, mats.plank);
+  g.clearBox(A + 5, 3, C + 5, B - 5, PLATE - 2, D - 5);
+  // 2F marsh-plank loft floor deck at gy = FLOOR2 - 2..FLOOR2
+  g.box(A + 4, FLOOR2 - 2, C + 4, B - 4, FLOOR2, D - 4, mats.plank);
 
-  // Dark marsh-timber corner posts, framing studs & horizontal tie-beams
-  for (const px of [A, A + 22, B - 22, B]) {
-    g.box(px - 1, 1, D - 1, px + 1, PLATE, D + 1, mats.timber);
-    g.box(px - 1, 1, C - 1, px + 1, PLATE, C + 1, mats.timber);
+  // Dark marsh-timber corner posts, framing studs, mid-rails & diagonal knee braces
+  for (const px of [A, A + 35, B - 35, B]) {
+    g.box(px - 2, 2, D - 2, px + 2, PLATE, D + 2, mats.timber);
+    g.box(px - 2, 2, C - 2, px + 2, PLATE, C + 2, mats.timber);
   }
   for (const pz of [C, MID_Z, D]) {
-    g.box(A - 1, 1, pz - 1, A + 1, PLATE, pz + 1, mats.timber);
-    g.box(B - 1, 1, pz - 1, B + 1, PLATE, pz + 1, mats.timber);
+    g.box(A - 2, 2, pz - 2, A + 2, PLATE, pz + 2, mats.timber);
+    g.box(B - 2, 2, pz - 2, B + 2, PLATE, pz + 2, mats.timber);
   }
-  for (const by of [FLOOR2, PLATE - 1]) {
-    g.box(A - 1, by, C - 1, B + 1, by + 1, C + 1, mats.timber);
-    g.box(A - 1, by, D - 1, B + 1, by + 1, D + 1, mats.timber);
-    g.box(A - 1, by, C - 1, A + 1, by + 1, D + 1, mats.timber);
-    g.box(B - 1, by, C - 1, B + 1, by + 1, D + 1, mats.timber);
+  for (const by of [34, FLOOR2, 78, PLATE - 2]) {
+    g.box(A - 2, by, C - 2, B + 2, by + 2, C + 1, mats.timber);
+    g.box(A - 2, by, D - 1, B + 2, by + 2, D + 2, mats.timber);
+    g.box(A - 2, by, C - 2, A + 1, by + 2, D + 2, mats.timber);
+    g.box(B - 1, by, C - 2, B + 2, by + 2, D + 2, mats.timber);
   }
+  // Diagonal timber knee braces under 2F belt beam on South & North facades
+  addKneeBraceZ(g, A + 35, FLOOR2, D, -1, 1, mats.timberMid);
+  addKneeBraceZ(g, B - 35, FLOOR2, D, 1, 1, mats.timberMid);
+  addKneeBraceZ(g, A + 35, FLOOR2, C, -1, -1, mats.timberMid);
+  addKneeBraceZ(g, B - 35, FLOOR2, C, 1, -1, mats.timberMid);
+
+  // ArchitecturalRelief Stepped Marsh-Stone Buttress Piers on all 4 facades
+  const fSouth = wallFrame(g, 'front', D);
+  const fNorth = wallFrame(g, 'rear', C);
+  const fWest = wallFrame(g, 'left', A);
+  steppedPier(fSouth, { center: A + 5, base: 1, spring: 28, half: 3, stone: mats.mossStone, trim: mats.stoneLight });
+  steppedPier(fSouth, { center: B - 5, base: 1, spring: 28, half: 3, stone: mats.mossStone, trim: mats.stoneLight });
+  steppedPier(fNorth, { center: A + 5, base: 1, spring: 28, half: 3, stone: mats.mossStone, trim: mats.stoneLight });
+  steppedPier(fNorth, { center: A + 35, base: 1, spring: 28, half: 3, stone: mats.mossStone, trim: mats.stoneLight });
+  steppedPier(fNorth, { center: B - 35, base: 1, spring: 28, half: 3, stone: mats.mossStone, trim: mats.stoneLight });
+  steppedPier(fNorth, { center: B - 5, base: 1, spring: 28, half: 3, stone: mats.mossStone, trim: mats.stoneLight });
+  steppedPier(fWest, { center: C + 7, base: 1, spring: 28, half: 3, stone: mats.mossStone, trim: mats.stoneLight });
+  steppedPier(fWest, { center: D - 7, base: 1, spring: 28, half: 3, stone: mats.mossStone, trim: mats.stoneLight });
 
   // =========================================================================
   // 2. CONTINUOUS 17-STEP INTERIOR STAIRCASE (FLOOR1 -> FLOOR2) & DOORWAYS
   // =========================================================================
-  // 17-Step Solid Marsh-Oak Staircase along West interior wall (x = 22..33, 1.20m wide)
-  const ST_X0 = A + 4; // 22
-  const ST_X1 = A + 15; // 33
-  g.clearBox(ST_X0 - 1, FLOOR2 - 1, C + 6, ST_X1 + 1, FLOOR2 + 26, D - 6);
+  // 17-Step Solid Marsh-Oak Staircase along West interior wall (x = 35..53, 1.1875m wide)
+  const ST_X0 = A + 6; // 35
+  const ST_X1 = A + 24; // 53
+  g.clearBox(ST_X0 - 1, FLOOR2 - 2, C + 9, ST_X1 + 2, FLOOR2 + 42, D - 10);
   for (let i = 0; i < 17; i += 1) {
-    const sy = (i + 1) * 2; // 2, 4, ..., 34
-    const sz1 = 73 - i * 3; // 73, 70, ..., 25
-    const sz0 = sz1 - 2; // 71, 68, ..., 23
-    g.box(ST_X0, 2, sz0, ST_X1, sy, sz1, mats.plank);
+    const sy = Math.min(FLOOR2, 3 + (i + 1) * 3); // 6, 9, ..., 54
+    const sz1 = 117 - i * 5; // 117, 112, ..., 37
+    const sz0 = sz1 - 4; // 113, 108, ..., 33
+    g.box(ST_X0, 3, sz0, ST_X1, sy, sz1, mats.plank);
   }
   // Safety timber stair balustrade along East edge of stairwell on 2F
-  g.box(ST_X1 + 1, FLOOR2 + 1, 26, ST_X1 + 2, FLOOR2 + 8, 72, mats.timber);
+  g.box(ST_X1 + 1, FLOOR2 + 1, 41, ST_X1 + 3, FLOOR2 + 13, 115, mats.timber);
 
-  // Main South Apothecary Doorway (`1.80m` wide x `2.60m` tall, zero glass in passage)
-  const doorX0 = MID_X - Math.floor(DOOR_W / 2); // 44
-  const doorX1 = doorX0 + DOOR_W - 1; // 61
-  g.clearBox(doorX0, 2, D - 4, doorX1, 1 + DOOR_H, D + 5);
-  g.box(doorX0 - 2, 1, D - 1, doorX0 - 1, 2 + DOOR_H, D + 2, mats.timber);
-  g.box(doorX1 + 1, 1, D - 1, doorX1 + 2, 2 + DOOR_H, D + 2, mats.timber);
-  g.box(doorX0 - 3, 2 + DOOR_H, D - 1, doorX1 + 3, 4 + DOOR_H, D + 2, mats.timber);
-  // Sloped South entry reed-thatch rain hood (gy = 31..36) & flanking warm entrance lanterns
-  for (let dz = 0; dz <= 8; dz += 1) {
-    const ry = 35 - Math.floor(dz / 2);
-    g.box(doorX0 - 6, ry, D + 1 + dz, doorX1 + 6, ry + 1, D + 1 + dz, dz % 2 === 0 ? mats.reedGold : mats.reedOlive);
+  // Main South Apothecary Doorway (`1.8125m` wide x `2.625m` tall, zero glass in passage)
+  const doorX0 = MID_X - Math.floor(DOOR_W / 2); // 71
+  const doorX1 = doorX0 + DOOR_W - 1; // 99
+  g.clearBox(doorX0, 3, D - 6, doorX1, 2 + DOOR_H, D + 7);
+  g.box(doorX0 - 3, 2, D - 2, doorX0 - 1, 3 + DOOR_H, D + 3, mats.timber);
+  g.box(doorX1 + 1, 2, D - 2, doorX1 + 3, 3 + DOOR_H, D + 3, mats.timber);
+  g.box(doorX0 - 4, 3 + DOOR_H, D - 2, doorX1 + 4, 6 + DOOR_H, D + 3, mats.timber);
+  // ArchitecturalRelief archRing crowning the South apothecary portal (open underneath)
+  archRing(fSouth, {
+    center: MID_X,
+    spring: 30,
+    radius: 15,
+    thickness: 3,
+    depth: 3,
+    stone: mats.stoneLight,
+    joint: mats.stoneDark,
+    key: mats.brass,
+  });
+  // Sloped South entry reed-thatch rain hood (gy = 50..58) & flanking warm entrance lanterns
+  for (let dz = 0; dz <= 13; dz += 1) {
+    const ry = 57 - Math.floor(dz / 2);
+    g.box(doorX0 - 9, ry, D + 2 + dz, doorX1 + 9, ry + 2, D + 2 + dz, dz % 3 === 0 ? mats.reedDark : (dz % 2 === 0 ? mats.reedGold : mats.reedOlive));
   }
-  drawWallLanternZ(g, doorX0 - 4, 18, D + 1, 1, mats.iron);
-  drawWallLanternZ(g, doorX1 + 4, 18, D + 1, 1, mats.iron);
+  // Exposed endgrain rafter tails under South entry hood
+  for (let rx = doorX0 - 6; rx <= doorX1 + 6; rx += 6) {
+    g.box(rx, 49, D + 14, rx + 1, 50, D + 15, mats.endgrain);
+  }
+  drawWallLanternZ(g, doorX0 - 7, 29, D + 2, 1, mats.iron, mats.brass);
+  drawWallLanternZ(g, doorX1 + 7, 29, D + 2, 1, mats.iron, mats.brass);
   // Apothecary herb-harvest ledger board beside South entrance (matched to text port)
-  g.box(32, 10, D + 1, 40, 18, D + 1, mats.timber);
-  g.box(33, 11, D + 2, 39, 17, D + 2, mats.plasterA);
+  g.box(51, 16, D + 2, 64, 29, D + 2, mats.timber);
+  g.box(53, 18, D + 3, 62, 27, D + 3, mats.plasterA);
 
-  // Secondary East Yard Doorway opening onto SE covered herb-drying porch (`1.60m x 2.40m`, zero glass)
-  g.clearBox(B - 4, 2, 56, B + 5, 25, 71);
-  g.box(B - 1, 26, 55, B + 1, 27, 72, mats.timber);
+  // Secondary East Yard Doorway opening onto SE covered herb-drying porch (`1.625m x 2.4375m`, zero glass)
+  g.clearBox(B - 6, 3, 90, B + 7, 41, 115);
+  g.box(B - 2, 42, 88, B + 2, 44, 117, mats.timber);
+  const fEastMain = wallFrame(g, 'right', B);
+  archRing(fEastMain, {
+    center: 102,
+    spring: 29,
+    radius: 12,
+    thickness: 2,
+    depth: 2,
+    stone: mats.timberMid,
+    joint: mats.timber,
+    key: mats.brass,
+  });
 
   // =========================================================================
   // 3. NE VENTILATED LOUVERED HERB-DRYING TURRET (CONNECTED ON BOTH FLOORS)
   // =========================================================================
-  const TX0 = B - 2; // 86
-  const TX1 = 112;
-  const TZ0 = C; // 16
-  const TZ1 = 46;
-  g.box(TX0, 1, TZ0, TX1, 68, TZ1, mats.plasterB);
-  g.clearBox(TX0 + 3, 2, TZ0 + 3, TX1 - 3, 66, TZ1 - 3);
-  g.box(TX0 + 2, FLOOR2 - 1, TZ0 + 2, TX1 - 2, FLOOR2, TZ1 - 2, mats.plank);
-  // Open connecting archways between main hall/loft and NE drying turret on BOTH 1F & 2F!
-  g.clearBox(B - 4, 2, 24, B + 4, 25, 38);
-  g.clearBox(B - 4, FLOOR2 + 1, 24, B + 4, FLOOR2 + 24, 38);
-  // Turret corner timber framing posts
+  const TX0 = B - 3; // 138
+  const TX1 = 179;
+  const TZ0 = C; // 26
+  const TZ1 = 74;
+  g.box(TX0, 2, TZ0, TX1, 109, TZ1, mats.plasterB);
+  g.box(TX0, 2, TZ0, TX1, 15, TZ1, mats.mossStone);
+  g.clearBox(TX0 + 5, 3, TZ0 + 5, TX1 - 5, 106, TZ1 - 5);
+  g.box(TX0 + 4, FLOOR2 - 2, TZ0 + 4, TX1 - 4, FLOOR2, TZ1 - 4, mats.plank);
+  // Open connecting archways between main hall/loft and NE drying turret on BOTH 1F & 2F
+  g.clearBox(B - 6, 3, 38, B + 6, 40, 61);
+  g.clearBox(B - 6, FLOOR2 + 1, 38, B + 6, FLOOR2 + 38, 61);
+  // Turret corner timber framing posts & steppedPier buttresses
   for (const tx of [TX0, TX1]) {
     for (const tz of [TZ0, TZ1]) {
-      g.box(tx - 1, 1, tz - 1, tx + 1, 68, tz + 1, mats.timber);
+      g.box(tx - 2, 2, tz - 2, tx + 2, 109, tz + 2, mats.timber);
     }
   }
-  // Louvered ventilation timber slats on upper turret facades (gy = 46..62)
-  for (let ly = 48; ly <= 60; ly += 3) {
-    g.box(TX0 + 5, ly, TZ0 - 1, TX1 - 5, ly + 1, TZ0, mats.timberMid);
-    g.box(TX0 + 5, ly, TZ1, TX1 - 5, ly + 1, TZ1 + 1, mats.timberMid);
-    g.box(TX1, ly, TZ0 + 5, TX1 + 1, ly + 1, TZ1 - 5, mats.timberMid);
+  const fTurretEast = wallFrame(g, 'right', TX1);
+  steppedPier(fTurretEast, { center: TZ0 + 6, base: 1, spring: 28, half: 3, stone: mats.mossStone, trim: mats.stoneLight });
+  steppedPier(fTurretEast, { center: TZ1 - 6, base: 1, spring: 28, half: 3, stone: mats.mossStone, trim: mats.stoneLight });
+
+  // Louvered ventilation timber slats on upper turret facades (gy = 74..99)
+  for (let ly = 76; ly <= 96; ly += 5) {
+    g.box(TX0 + 8, ly, TZ0 - 2, TX1 - 8, ly + 2, TZ0, mats.timberMid);
+    g.box(TX0 + 8, ly, TZ1, TX1 - 8, ly + 2, TZ1 + 2, mats.timberMid);
+    g.box(TX1, ly, TZ0 + 8, TX1 + 2, ly + 2, TZ1 - 8, mats.timberMid);
   }
-  // Stepped pyramidal golden-olive reed-thatch spire atop NE drying turret (gy = 68..94)
-  const T_CX = Math.floor((TX0 + TX1) * 0.5); // 99
-  const T_CZ = Math.floor((TZ0 + TZ1) * 0.5); // 31
-  for (let dy = 0; dy <= 24; dy += 1) {
-    const t = dy / 24;
-    const rx = Math.max(1, Math.round(16 * (1 - t)));
-    const rz = Math.max(1, Math.round(17 * (1 - t)));
-    const rMat = dy % 4 === 0 ? mats.reedDark : (dy % 2 === 0 ? mats.reedGold : mats.reedOlive);
-    g.box(T_CX - rx, 68 + dy, T_CZ - rz, T_CX + rx, 68 + dy, T_CZ + rz, rMat);
+  // Stepped pyramidal golden-olive reed-thatch spire atop NE drying turret (gy = 109..150)
+  const T_CX = Math.floor((TX0 + TX1) * 0.5); // 158
+  const T_CZ = Math.floor((TZ0 + TZ1) * 0.5); // 50
+  for (let dy = 0; dy <= 39; dy += 1) {
+    const t = dy / 39;
+    const rx = Math.max(2, Math.round(26 * (1 - t)));
+    const rz = Math.max(2, Math.round(27 * (1 - t)));
+    const rMat = dy % 5 === 0 ? mats.reedDark : (dy % 2 === 0 ? mats.reedGold : mats.reedOlive);
+    g.box(T_CX - rx, 109 + dy, T_CZ - rz, T_CX + rx, 109 + dy, T_CZ + rz, rMat);
   }
-  g.box(T_CX, 93, T_CZ, T_CX, 98, T_CZ, mats.iron);
-  g.box(T_CX - 3, 95, T_CZ, T_CX + 3, 96, T_CZ, mats.iron);
+  // Iron spire finial reaching y = 157 (158 * 0.0625 = 9.875m)
+  g.box(T_CX, 149, T_CZ, T_CX + 1, 157, T_CZ + 1, mats.iron);
+  g.box(T_CX - 4, 152, T_CZ, T_CX + 5, 154, T_CZ + 1, mats.iron);
 
   // =========================================================================
   // 4. SE COVERED BAMBOO HERB-DRYING PORCH, HERB BUNDLES & DRY WASHING TROUGH
   // =========================================================================
-  const YX1 = 114;
-  const YZ0 = 47;
-  const YZ1 = D; // 82
-  for (const pz of [50, 66, YZ1 - 1]) {
-    g.box(YX1 - 1, 2, pz - 1, YX1 + 1, 33, pz + 1, mats.timber);
+  const YX1 = 182;
+  const YZ0 = 75;
+  const YZ1 = D; // 131
+  for (const pz of [80, 106, YZ1 - 2]) {
+    g.box(YX1 - 2, 3, pz - 2, YX1 + 2, 53, pz + 2, mats.timber);
+    // Stone plinth shoes under porch posts
+    g.box(YX1 - 3, 2, pz - 3, YX1 + 3, 7, pz + 3, mats.mossStone);
   }
-  g.box(B + 12, 2, YZ1 - 1, B + 14, 33, YZ1 + 1, mats.timber);
-  // Sloped golden-olive reed-thatch drying porch roof (gy = 33..41)
-  for (let dx = 0; dx <= YX1 - B + 2; dx += 1) {
-    const ry = 41 - Math.floor((dx * 8) / Math.max(1, YX1 - B + 2));
-    g.box(B + dx, ry, YZ0 - 1, B + dx, ry + 1, YZ1 + 2, dx % 3 === 0 ? mats.reedDark : mats.reedOlive);
+  g.box(B + 19, 3, YZ1 - 2, B + 22, 53, YZ1 + 2, mats.timber);
+  // Sloped golden-olive reed-thatch drying porch roof (gy = 53..66)
+  for (let dx = 0; dx <= YX1 - B + 3; dx += 1) {
+    const ry = 66 - Math.floor((dx * 13) / Math.max(1, YX1 - B + 3));
+    g.box(B + dx, ry, YZ0 - 2, B + dx, ry + 2, YZ1 + 3, dx % 4 === 0 ? mats.reedDark : mats.reedOlive);
   }
-  // Overhead bamboo drying poles at gy = 31 (strictly below porch roof gy >= 33)
-  g.box(B, 31, YZ1 - 2, YX1, 31, YZ1 - 1, mats.bamboo);
-  for (const pz of [54, 64, 74]) {
-    g.box(B, 31, pz, YX1, 31, pz, mats.bamboo);
-    // Sculpted 3D purple lavender & lime-mist herb bundles hanging from bamboo poles (6-connected!)
-    for (const bx of [B + 8, B + 16, B + 22]) {
-      g.box(bx, 25, pz, bx + 1, 30, pz, (bx + pz) % 4 === 0 ? mats.lavHerb : mats.limeHerb);
+  // Exposed rafter tails along SE porch outer eave
+  for (let rz = YZ0; rz <= YZ1; rz += 7) {
+    g.box(YX1 + 3, 52, rz, YX1 + 4, 53, rz + 1, mats.endgrain);
+  }
+  // Overhead bamboo drying poles with mortise tenon pegs at gy = 50 (strictly below porch roof gy >= 53)
+  g.box(B, 50, YZ1 - 3, YX1, 50, YZ1 - 2, mats.bamboo);
+  for (const pz of [86, 102, 118]) {
+    g.box(B, 50, pz, YX1 + 1, 50, pz + 1, mats.bamboo);
+    g.box(YX1 + 2, 50, pz, YX1 + 3, 50, pz + 1, mats.endgrain);
+    // Sculpted 3D purple lavender, sage & lime-mist herb bundles hanging from bamboo poles (6-connected!)
+    for (const bx of [B + 12, B + 25, B + 35]) {
+      const hMat = (bx + pz) % 3 === 0 ? mats.lavHerb : (bx + pz) % 3 === 1 ? mats.limeHerb : mats.sageHerb;
+      g.box(bx, 40, pz, bx + 2, 49, pz + 1, hMat);
     }
   }
-  // Night-time warm hanging yard lantern connected solidly to bamboo beam at (102, 27..30, 54)
-  g.box(102, 28, 54, 102, 30, 54, mats.iron);
-  g.box(102, 26, 54, 102, 27, 54, PAL.lanternGlow, 'emissive_lamp');
-  g.box(102, 25, 54, 102, 25, 54, mats.iron);
+  // Night-time warm hanging yard lantern connected solidly to bamboo beam at (163, 41..49, 86)
+  g.box(163, 45, 86, 163, 49, 86, mats.iron);
+  g.box(162, 42, 85, 164, 44, 87, PAL.lanternGlow, 'emissive_lamp');
+  g.box(162, 41, 85, 164, 41, 87, mats.iron);
 
   // Dry-Carved Mossy Stone Herb-Washing Trough on SE yard (ZERO baked water voxels)
-  g.box(TROUGH.x0, 2, TROUGH.z0, TROUGH.x1, TROUGH.rimY, TROUGH.z1, mats.stoneMid);
-  g.box(TROUGH.x0, TROUGH.rimY, TROUGH.z0, TROUGH.x1, TROUGH.rimY, TROUGH.z1, mats.mossStone);
-  g.clearBox(TROUGH.x0 + 2, TROUGH.floorY + 1, TROUGH.z0 + 2, TROUGH.x1 - 2, TROUGH.rimY + 2, TROUGH.z1 - 2);
-  g.box(TROUGH.x0 + 2, TROUGH.floorY, TROUGH.z0 + 2, TROUGH.x1 - 2, TROUGH.floorY, TROUGH.z1 - 2, mats.stoneDark);
+  g.box(TROUGH.x0, 3, TROUGH.z0, TROUGH.x1, TROUGH.rimY, TROUGH.z1, mats.stoneMid);
+  g.box(TROUGH.x0 - 1, TROUGH.rimY, TROUGH.z0 - 1, TROUGH.x1 + 1, TROUGH.rimY, TROUGH.z1 + 1, mats.mossStone);
+  g.clearBox(TROUGH.x0 + 3, TROUGH.floorY + 1, TROUGH.z0 + 3, TROUGH.x1 - 3, TROUGH.rimY + 2, TROUGH.z1 - 3);
+  g.box(TROUGH.x0 + 3, TROUGH.floorY, TROUGH.z0 + 3, TROUGH.x1 - 3, TROUGH.floorY, TROUGH.z1 - 3, mats.stoneDamp);
 
   // =========================================================================
   // 5. WEST STONE HERB-DRYING KILN (TRUE HOLLOW FLUE) & MAIN REED-THATCH ROOF
   // =========================================================================
-  g.box(7, 2, 41, A, 22, 53, mats.stoneMid);
-  g.box(8, 23, 43, 16, FLUE_TOP, 51, mats.stoneDark);
-  g.box(7, FLUE_TOP - 2, 42, 17, FLUE_TOP, 52, mats.mossStone);
+  g.box(11, 3, 66, A, 35, 85, mats.stoneMid);
+  g.box(13, 36, 69, 26, FLUE_TOP, 82, mats.stoneDark);
+  g.box(11, FLUE_TOP - 3, 67, 27, FLUE_TOP, 83, mats.mossStone);
   // Open firebox mouth facing South (+Z) with glowing herb-roasting embers
-  g.clearBox(10, 3, 46, 14, 11, 54);
-  g.box(11, 3, 46, 13, 4, 49, PAL.kilnGlow, 'emissive_lamp');
-  // Continuous 3x3 unobstructed vertical hollow chimney flue straight to open sky
-  g.clearBox(11, 5, 46, 13, FLUE_TOP + 3, 48);
+  g.clearBox(16, 5, 74, 22, 18, 86);
+  g.box(17, 5, 74, 21, 7, 79, PAL.kilnGlow, 'emissive_lamp');
+  // Continuous 5x5 unobstructed vertical hollow chimney flue straight to open sky
+  g.clearBox(17, 8, 73, 21, FLUE_TOP + 4, 77);
 
-  // Layered Pitched Golden-Olive Reed-Thatch Main Roof (gy = PLATE..86)
-  const ROOF_HALF_Z = Math.floor((D - C) * 0.5) + 4; // 37
+  // Layered Pitched Golden-Olive Reed-Thatch Main Roof (gy = PLATE..138)
+  const ROOF_HALF_Z = Math.floor((D - C) * 0.5) + 6; // 58
   for (let dz = 0; dz <= ROOF_HALF_Z; dz += 1) {
-    const ry = PLATE + Math.floor((ROOF_HALF_Z - dz) * 0.60);
+    const ry = PLATE + Math.floor((ROOF_HALF_Z - dz) * 0.61);
     const zN = MID_Z - dz;
     const zS = MID_Z + dz;
-    const rMat = dz % 4 === 0 ? mats.reedDark : (dz % 2 === 0 ? mats.reedGold : mats.reedOlive);
-    g.box(A - 4, ry, zN, B + 3, ry + 2, zN, rMat);
-    g.box(A - 4, ry, zS, B + 3, ry + 2, zS, rMat);
-    if (dz <= ROOF_HALF_Z - 4) {
-      g.box(A, PLATE, zN, A + 2, ry, zN, mats.plasterB);
-      g.box(B - 2, PLATE, zN, B, ry, zN, mats.plasterB);
-      g.box(A, PLATE, zS, A + 2, ry, zS, mats.plasterB);
-      g.box(B - 2, PLATE, zS, B, ry, zS, mats.plasterB);
+    const rMat = dz % 5 === 0 ? mats.reedDark : (dz % 2 === 0 ? mats.reedGold : mats.reedOlive);
+    g.box(A - 6, ry, zN, B + 5, ry + 3, zN, rMat);
+    g.box(A - 6, ry, zS, B + 5, ry + 3, zS, rMat);
+    if (dz <= ROOF_HALF_Z - 6) {
+      g.box(A, PLATE, zN, A + 3, ry, zN, mats.plasterB);
+      g.box(B - 3, PLATE, zN, B, ry, zN, mats.plasterB);
+      g.box(A, PLATE, zS, A + 3, ry, zS, mats.plasterB);
+      g.box(B - 3, PLATE, zS, B, ry, zS, mats.plasterB);
     }
   }
-  const RIDGE_Y = PLATE + Math.floor(ROOF_HALF_Z * 0.60); // 86
-  g.box(A - 5, RIDGE_Y, MID_Z - 1, B + 4, RIDGE_Y + 3, MID_Z + 1, mats.timber);
+  // Exposed endgrain eave rafter tails along North & South main eaves
+  for (let rx = A - 4; rx <= B + 3; rx += 7) {
+    g.box(rx, PLATE - 2, C - 6, rx + 1, PLATE - 1, C - 4, mats.endgrain);
+    g.box(rx, PLATE - 2, D + 4, rx + 1, PLATE - 1, D + 6, mats.endgrain);
+  }
+  const RIDGE_Y = PLATE + Math.floor(ROOF_HALF_Z * 0.61); // 137
+  g.box(A - 8, RIDGE_Y, MID_Z - 2, B + 6, RIDGE_Y + 4, MID_Z + 2, mats.timber);
+  g.box(A - 8, RIDGE_Y + 1, MID_Z - 1, A - 8, RIDGE_Y + 3, MID_Z + 1, mats.endgrain);
+  g.box(B + 6, RIDGE_Y + 1, MID_Z - 1, B + 6, RIDGE_Y + 3, MID_Z + 1, mats.endgrain);
 
   // =========================================================================
   // 6. RECESSED SHUTTERED WINDOWS, INTERIOR BENCH & STRICTLY UNDER-POLE CLOTHS
   // =========================================================================
   // 6 Recessed shuttered windows (away from doorways)
-  carveHerbWindowNS(g, 33, FLOOR2 + 8, FLOOR2 + 20, D, 1, mats);
-  carveHerbWindowNS(g, 73, FLOOR2 + 8, FLOOR2 + 20, D, 1, mats);
-  carveHerbWindowNS(g, 53, 12, 24, C, -1, mats);
-  carveHerbWindowNS(g, 53, FLOOR2 + 8, FLOOR2 + 20, C, -1, mats);
-  carveHerbWindowEW(g, A, FLOOR2 + 8, FLOOR2 + 20, 62, -1, mats);
-  carveHerbWindowEW(g, TX1, 12, 24, 31, 1, mats);
+  carveHerbWindowNS(g, 53, FLOOR2 + 13, FLOOR2 + 32, D, 1, mats);
+  carveHerbWindowNS(g, 117, FLOOR2 + 13, FLOOR2 + 32, D, 1, mats);
+  carveHerbWindowNS(g, 85, 19, 38, C, -1, mats);
+  carveHerbWindowNS(g, 85, FLOOR2 + 13, FLOOR2 + 32, C, -1, mats);
+  carveHerbWindowEW(g, A, FLOOR2 + 13, FLOOR2 + 32, 99, -1, mats);
+  carveHerbWindowEW(g, TX1, 19, 38, 50, 1, mats);
 
   // 1F Apothecary Herb Sorting & Mortar Workbench along North wall + warm interior wall sconce
-  g.box(50, 2, C + 5, 70, 8, C + 12, mats.plank);
-  g.box(52, 9, C + 6, 58, 10, C + 10, mats.lavHerb);
-  g.box(62, 9, C + 6, 68, 10, C + 10, mats.limeHerb);
-  drawWallLanternZ(g, 60, 18, C + 3, 1, mats.iron);
+  g.box(80, 3, C + 8, 112, 13, C + 19, mats.plank);
+  g.box(83, 14, C + 10, 93, 16, C + 16, mats.lavHerb);
+  g.box(99, 14, C + 10, 109, 16, C + 16, mats.limeHerb);
+  drawWallLanternZ(g, 96, 29, C + 5, 1, mats.iron, mats.brass);
 
-  // 2F High Herb-Drying Racks along North loft wall
-  g.box(42, FLOOR2 + 1, C + 5, 76, FLOOR2 + 8, C + 12, mats.bamboo);
-  g.box(44, FLOOR2 + 9, C + 6, 74, FLOOR2 + 10, C + 11, mats.limeHerb);
+  // 2F High Herb-Drying Racks with mortise tenon ends along North loft wall
+  g.box(67, FLOOR2 + 1, C + 8, 122, FLOOR2 + 13, C + 19, mats.bamboo);
+  g.box(70, FLOOR2 + 14, C + 10, 118, FLOOR2 + 16, C + 18, mats.limeHerb);
 
-  // Projecting solid bamboo awning poles flanking South entrance at gy = 30 (for 2 cloth awnings)
-  for (const bx of [30, 76]) {
-    g.box(bx - 4, 30, D, bx + 4, 30, D + 3, mats.bamboo);
+  // Projecting solid bamboo awning poles flanking South entrance at gy = 48 (for 2 cloth awnings)
+  for (const bx of [48, 122]) {
+    g.box(bx - 6, 48, D, bx + 6, 48, D + 5, mats.bamboo);
   }
 
   const glassPanes = Object.freeze([
-    Object.freeze({ position: Object.freeze([toLocalX(33), toLocalY(FLOOR2 + 14), toLocalZ(D)]), size: Object.freeze([0.8, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xdcc898, opacity: 0.36 }),
-    Object.freeze({ position: Object.freeze([toLocalX(73), toLocalY(FLOOR2 + 14), toLocalZ(D)]), size: Object.freeze([0.8, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xdcc898, opacity: 0.36 }),
-    Object.freeze({ position: Object.freeze([toLocalX(53), toLocalY(18), toLocalZ(C)]), size: Object.freeze([0.8, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xdcc898, opacity: 0.36 }),
-    Object.freeze({ position: Object.freeze([toLocalX(53), toLocalY(FLOOR2 + 14), toLocalZ(C)]), size: Object.freeze([0.8, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xdcc898, opacity: 0.36 }),
-    Object.freeze({ position: Object.freeze([toLocalX(A), toLocalY(FLOOR2 + 14), toLocalZ(62)]), size: Object.freeze([0.8, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: 0xdcc898, opacity: 0.36 }),
-    Object.freeze({ position: Object.freeze([toLocalX(TX1), toLocalY(18), toLocalZ(31)]), size: Object.freeze([0.8, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: 0xdcc898, opacity: 0.36 }),
+    Object.freeze({ position: Object.freeze([toLocalX(53), toLocalY(FLOOR2 + 22), toLocalZ(D)]), size: Object.freeze([0.8, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xdcc898, opacity: 0.36 }),
+    Object.freeze({ position: Object.freeze([toLocalX(117), toLocalY(FLOOR2 + 22), toLocalZ(D)]), size: Object.freeze([0.8, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xdcc898, opacity: 0.36 }),
+    Object.freeze({ position: Object.freeze([toLocalX(85), toLocalY(28), toLocalZ(C)]), size: Object.freeze([0.8, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xdcc898, opacity: 0.36 }),
+    Object.freeze({ position: Object.freeze([toLocalX(85), toLocalY(FLOOR2 + 22), toLocalZ(C)]), size: Object.freeze([0.8, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xdcc898, opacity: 0.36 }),
+    Object.freeze({ position: Object.freeze([toLocalX(A), toLocalY(FLOOR2 + 22), toLocalZ(99)]), size: Object.freeze([0.8, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: 0xdcc898, opacity: 0.36 }),
+    Object.freeze({ position: Object.freeze([toLocalX(TX1), toLocalY(28), toLocalZ(50)]), size: Object.freeze([0.8, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: 0xdcc898, opacity: 0.36 }),
   ]);
 
   // 4 Herbal Drying-Yard Curtains & Awnings strictly below solid bamboo poles (`pin: 'top'`)
   const clothParts = Object.freeze([
-    Object.freeze({ position: Object.freeze([toLocalX(30), 2.35, toLocalZ(D + 2.5)]), size: Object.freeze([0.7, 1.2]), rotation: Object.freeze([0, 0, 0]), pin: 'top', tint: PAL.oliveAwning, amplitude: 0.08, phase: 0.3 }),
-    Object.freeze({ position: Object.freeze([toLocalX(76), 2.35, toLocalZ(D + 2.5)]), size: Object.freeze([0.7, 1.2]), rotation: Object.freeze([0, 0, 0]), pin: 'top', tint: PAL.linenAwning, amplitude: 0.08, phase: 1.4 }),
-    Object.freeze({ position: Object.freeze([toLocalX(108), 2.40, toLocalZ(YZ1 - 1.5)]), size: Object.freeze([1.0, 1.3]), rotation: Object.freeze([0, 0, 0]), pin: 'top', tint: PAL.linenAwning, amplitude: 0.09, phase: 2.2 }),
-    Object.freeze({ position: Object.freeze([toLocalX(113), 2.40, toLocalZ(58)]), size: Object.freeze([1.0, 1.3]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), pin: 'top', tint: PAL.oliveAwning, amplitude: 0.09, phase: 3.3 }),
+    Object.freeze({ position: Object.freeze([toLocalX(48), 2.35, toLocalZ(D + 4.0)]), size: Object.freeze([0.7, 1.2]), rotation: Object.freeze([0, 0, 0]), pin: 'top', tint: PAL.oliveAwning, amplitude: 0.08, phase: 0.3 }),
+    Object.freeze({ position: Object.freeze([toLocalX(122), 2.35, toLocalZ(D + 4.0)]), size: Object.freeze([0.7, 1.2]), rotation: Object.freeze([0, 0, 0]), pin: 'top', tint: PAL.linenAwning, amplitude: 0.08, phase: 1.4 }),
+    Object.freeze({ position: Object.freeze([toLocalX(173), 2.40, toLocalZ(YZ1 - 2.4)]), size: Object.freeze([1.0, 1.3]), rotation: Object.freeze([0, 0, 0]), pin: 'top', tint: PAL.linenAwning, amplitude: 0.09, phase: 2.2 }),
+    Object.freeze({ position: Object.freeze([toLocalX(181), 2.40, toLocalZ(93)]), size: Object.freeze([1.0, 1.3]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), pin: 'top', tint: PAL.oliveAwning, amplitude: 0.09, phase: 3.3 }),
   ]);
 
   return { g, glassPanes, clothParts };

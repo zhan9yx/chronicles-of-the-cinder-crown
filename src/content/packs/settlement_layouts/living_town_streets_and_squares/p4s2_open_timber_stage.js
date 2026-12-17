@@ -1,41 +1,41 @@
 /**
  * @file src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_open_timber_stage.js
- * Phase 4 P4S2 Standalone Architectural Module:
+ * Phase 4 P4S2 / Session 5 Unified Variant B (6.25cm In-Place Craft Upgrade) Architectural Module:
  * `c8_str_open_timber_stage` - 露天木戏台 (Open-Air Camphor Timber Stage).
  *
- * Upgraded carved stone-and-camphor open-air town performance stage featuring:
- *  1. Ground-flush cobblestone festival plaza skirt (`y = 0..1`, `groundOffsetY = 0`),
- *     dressed-stone raised stage podium (`1.4m`) with blind relieving arches,
- *     under-stage prop locker, continuous west/east side access stairs, front
- *     spectator benches, and warm front footlight lantern boxes (`emissive_glow`).
- *  2. Four crimson-lacquered camphor stage pillars on drum-stone plinths, carved
- *     camphor backdrop screen with twin arched actor portals, gilded opera frieze
- *     crest (`emissive_rune`), and enclosed walkable backstage dressing hall with
- *     glazed lattice windows (`glassPanes`).
- *  3. Sweeping two-tiered glazed-tile flying-eave hipped canopy roof, hanging
- *     octagonal eave lanterns (`emissive_glow`), crimson stage curtains and
- *     festival banners (`clothParts`), and four local-space kinetic mechanisms
- *     (`kineticParts`, zero double-offset).
+ * Upgraded 6.25cm (0.0625m) carved stone-and-camphor open-air town performance stage featuring:
+ *  1. Ground-flush cobblestone festival plaza skirt (`y = 0..2`, `groundOffsetY = 0`),
+ *     dressed-stone raised stage podium (`1.375m`) with `ArchitecturalRelief` blind relieving
+ *     arches (`wallFrame` + `archRing`), under-stage prop locker, continuous 19-step west/east
+ *     side access stairs, front spectator benches, and warm front footlight lantern boxes.
+ *  2. Four crimson-lacquered camphor stage pillars on drum-stone plinths with gilded bracket
+ *     capitals, carved camphor backdrop screen with `ArchitecturalRelief` (`steppedPier` +
+ *     `archRing`) twin arched actor portals, gilded opera frieze crest (`emissive_rune`), and
+ *     enclosed walkable backstage dressing hall with arched glazed lattice windows (`glassPanes`).
+ *  3. Sweeping two-tiered glazed-tile flying-eave hipped canopy roof, hanging octagonal eave
+ *     lanterns (`emissive_glow`), crimson stage curtains and festival banners (`clothParts`),
+ *     and four local-space kinetic mechanisms (`kineticParts`, zero double-offset).
  */
 
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c8_str_open_timber_stage';
 
-const VS = 0.1;
-const DIM_X = 128;
-const DIM_Y = 96;
-const DIM_Z = 96;
+const VS = 0.0625; // 16 voxels/m (6.25cm Unified Variant B)
+const DIM_X = 205;
+const DIM_Y = 154;
+const DIM_Z = 154;
 
-const OCC_MIN_X = 4;
-const OCC_MAX_X = 123;
-const OCC_MIN_Z = 4;
-const OCC_MAX_Z = 91;
+const OCC_MIN_X = 6;
+const OCC_MAX_X = 197;
+const OCC_MIN_Z = 6;
+const OCC_MAX_Z = 146;
 
-const CENTER_X = (OCC_MIN_X + OCC_MAX_X + 1) / 2; // 64.0
-const CENTER_Z = (OCC_MIN_Z + OCC_MAX_Z + 1) / 2; // 48.0
-const CX = 64;
+const CENTER_X = (OCC_MIN_X + OCC_MAX_X + 1) / 2; // 102.0
+const CENTER_Z = (OCC_MIN_Z + OCC_MAX_Z + 1) / 2; // 76.5
+const CX = 102;
 
 function toLocalX(vx) {
   return Number(((vx - CENTER_X) * VS).toFixed(3));
@@ -47,7 +47,8 @@ function toLocalZ(vz) {
   return Number(((vz - CENTER_Z) * VS).toFixed(3));
 }
 
-// ---- Evaluated integer paint functions ----
+// ---- Evaluated integer paint functions (VoxelV3SurfaceCraft) ----
+const P_GRANITE_DAMP = paint('ashlar', 0x45494e);
 const P_GRANITE = paint('ashlar', 0x7b7f86);
 const P_GRANITE_DK = paint('ashlar', 0x52565d);
 const P_GRANITE_LT = paint('ashlar', 0xa0a4ab);
@@ -62,6 +63,7 @@ const P_CAMPHOR_LT = paint('timber', 0xa66d41);
 const P_LACQUER_RED = paint('timber', 0x8c2320);
 const P_LACQUER_DK = paint('timber', 0x631614);
 const P_PLASTER = paint('plaster', 0xe8dfc9);
+const P_PLASTER_EAVE = paint('plaster', 0xd4cbb5);
 const P_IRON_DK = paint('metal', 0x2d3238);
 const P_BRONZE = paint('metal', 0xb88934);
 const P_GOLD = paint('metal', 0xe6b44c);
@@ -93,25 +95,25 @@ export const spec = Object.freeze({
 });
 
 export const facadePlan = Object.freeze({
-  a: 18,
-  b: 110,
-  c: 14,
-  d: 78,
+  a: 29,
+  b: 176,
+  c: 22,
+  d: 125,
   mid: CX,
-  grade: 14,
-  plate: 53,
+  grade: 22,
+  plate: 85,
 });
 
 export const interiorMeta = Object.freeze({
   interiorMode: 'procedural',
   floors: 1,
-  storyHeightsMeters: Object.freeze([3.9]),
+  storyHeightsMeters: Object.freeze([3.9375]),
   plan: facadePlan,
   door: Object.freeze({
     face: 'front',
     x: 0,
-    y: 1.4,
-    z: toLocalZ(78),
+    y: 1.375,
+    z: toLocalZ(125),
     widthMeters: 8.0,
     heightMeters: 3.6,
   }),
@@ -120,16 +122,16 @@ export const interiorMeta = Object.freeze({
       id: 'main_camphor_performance_stage',
       name: '前部樟木露天主戏台',
       story: 1,
-      floorY: 1.4,
-      ceilingY: 5.3,
+      floorY: 1.375,
+      ceilingY: 5.3125,
       bounds: Object.freeze({ minX: -4.2, maxX: 4.2, minZ: -0.2, maxZ: 2.8 }),
     }),
     Object.freeze({
       id: 'backstage_dressing_hall',
       name: '后台检场与化妆通廊',
       story: 1,
-      floorY: 1.4,
-      ceilingY: 5.3,
+      floorY: 1.375,
+      ceilingY: 5.3125,
       bounds: Object.freeze({ minX: -4.2, maxX: 4.2, minZ: -3.0, maxZ: -0.5 }),
     }),
   ]),
@@ -137,20 +139,20 @@ export const interiorMeta = Object.freeze({
 
 // ---- Glass Panes (4 backstage lattice dressing-hall windows) ----
 export const glassPanes = Object.freeze([
-  Object.freeze({ position: Object.freeze([toLocalX(44), toLocalY(31), toLocalZ(15.5)]), size: Object.freeze([1.1, 1.1]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0xffe4b0, opacity: 0.44 }),
-  Object.freeze({ position: Object.freeze([toLocalX(84), toLocalY(31), toLocalZ(15.5)]), size: Object.freeze([1.1, 1.1]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0xffe4b0, opacity: 0.44 }),
-  Object.freeze({ position: Object.freeze([toLocalX(19.5), toLocalY(31), toLocalZ(28)]), size: Object.freeze([1.0, 1.1]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0xffe4b0, opacity: 0.44 }),
-  Object.freeze({ position: Object.freeze([toLocalX(108.5), toLocalY(31), toLocalZ(28)]), size: Object.freeze([1.0, 1.1]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0xffe4b0, opacity: 0.44 }),
+  Object.freeze({ position: Object.freeze([toLocalX(70), toLocalY(50), toLocalZ(25)]), size: Object.freeze([1.1, 1.1]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0xffe4b0, opacity: 0.44 }),
+  Object.freeze({ position: Object.freeze([toLocalX(134), toLocalY(50), toLocalZ(25)]), size: Object.freeze([1.1, 1.1]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0xffe4b0, opacity: 0.44 }),
+  Object.freeze({ position: Object.freeze([toLocalX(31.5), toLocalY(50), toLocalZ(45)]), size: Object.freeze([1.0, 1.1]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0xffe4b0, opacity: 0.44 }),
+  Object.freeze({ position: Object.freeze([toLocalX(173.5), toLocalY(50), toLocalZ(45)]), size: Object.freeze([1.0, 1.1]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0xffe4b0, opacity: 0.44 }),
 ]);
 
 // ---- Cloth Parts (6 crimson stage curtains, portal drapes & festival banners) ----
 export const clothParts = Object.freeze([
-  Object.freeze({ position: Object.freeze([toLocalX(27), toLocalY(34), toLocalZ(74.5)]), size: Object.freeze([1.2, 3.0]), rotation: Object.freeze([0, 0, 0]), tint: 0x9c1f22, pin: 'top', amplitude: 0.07, phase: 0.0 }),
-  Object.freeze({ position: Object.freeze([toLocalX(101), toLocalY(34), toLocalZ(74.5)]), size: Object.freeze([1.2, 3.0]), rotation: Object.freeze([0, 0, 0]), tint: 0x9c1f22, pin: 'top', amplitude: 0.07, phase: 1.1 }),
-  Object.freeze({ position: Object.freeze([toLocalX(38), toLocalY(26), toLocalZ(45.5)]), size: Object.freeze([1.1, 2.0]), rotation: Object.freeze([0, 0, 0]), tint: 0xd19c36, pin: 'top', amplitude: 0.05, phase: 2.2 }),
-  Object.freeze({ position: Object.freeze([toLocalX(90), toLocalY(26), toLocalZ(45.5)]), size: Object.freeze([1.1, 2.0]), rotation: Object.freeze([0, 0, 0]), tint: 0xd19c36, pin: 'top', amplitude: 0.05, phase: 3.3 }),
-  Object.freeze({ position: Object.freeze([toLocalX(16), toLocalY(38), toLocalZ(78.5)]), size: Object.freeze([0.6, 1.8]), rotation: Object.freeze([0, 0, 0]), tint: 0xb8292b, pin: 'top', amplitude: 0.08, phase: 4.4 }),
-  Object.freeze({ position: Object.freeze([toLocalX(112), toLocalY(38), toLocalZ(78.5)]), size: Object.freeze([0.6, 1.8]), rotation: Object.freeze([0, 0, 0]), tint: 0xb8292b, pin: 'top', amplitude: 0.08, phase: 5.5 }),
+  Object.freeze({ position: Object.freeze([toLocalX(43), toLocalY(54), toLocalZ(119)]), size: Object.freeze([1.2, 3.0]), rotation: Object.freeze([0, 0, 0]), tint: 0x9c1f22, pin: 'top', amplitude: 0.07, phase: 0.0 }),
+  Object.freeze({ position: Object.freeze([toLocalX(162), toLocalY(54), toLocalZ(119)]), size: Object.freeze([1.2, 3.0]), rotation: Object.freeze([0, 0, 0]), tint: 0x9c1f22, pin: 'top', amplitude: 0.07, phase: 1.1 }),
+  Object.freeze({ position: Object.freeze([toLocalX(61), toLocalY(42), toLocalZ(73)]), size: Object.freeze([1.1, 2.0]), rotation: Object.freeze([0, 0, 0]), tint: 0xd19c36, pin: 'top', amplitude: 0.05, phase: 2.2 }),
+  Object.freeze({ position: Object.freeze([toLocalX(144), toLocalY(42), toLocalZ(73)]), size: Object.freeze([1.1, 2.0]), rotation: Object.freeze([0, 0, 0]), tint: 0xd19c36, pin: 'top', amplitude: 0.05, phase: 3.3 }),
+  Object.freeze({ position: Object.freeze([toLocalX(26), toLocalY(61), toLocalZ(126)]), size: Object.freeze([0.6, 1.8]), rotation: Object.freeze([0, 0, 0]), tint: 0xb8292b, pin: 'top', amplitude: 0.08, phase: 4.4 }),
+  Object.freeze({ position: Object.freeze([toLocalX(179), toLocalY(61), toLocalZ(126)]), size: Object.freeze([0.6, 1.8]), rotation: Object.freeze([0, 0, 0]), tint: 0xb8292b, pin: 'top', amplitude: 0.08, phase: 5.5 }),
 ]);
 
 // ---- Kinetic Parts (4 local-space child bones, ZERO double-offset) ----
@@ -161,8 +163,8 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLocalX(58), toLocalY(2), toLocalZ(77)]),
-    position: Object.freeze([toLocalX(58), toLocalY(2), toLocalZ(77)]),
+    pivot: Object.freeze([toLocalX(93), toLocalY(3), toLocalZ(123)]),
+    position: Object.freeze([toLocalX(93), toLocalY(3), toLocalZ(123)]),
     rangeRad: 1.4,
     speed: 1.3,
   }),
@@ -171,8 +173,8 @@ export const kineticParts = Object.freeze([
     node: 'stage_gong_frame',
     mode: 'oscillate',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([toLocalX(98), toLocalY(32), toLocalZ(56)]),
-    position: Object.freeze([toLocalX(98), toLocalY(32), toLocalZ(56)]),
+    pivot: Object.freeze([toLocalX(157), toLocalY(51), toLocalZ(90)]),
+    position: Object.freeze([toLocalX(157), toLocalY(51), toLocalZ(90)]),
     rangeRad: 0.25,
     speed: 1.9,
   }),
@@ -181,8 +183,8 @@ export const kineticParts = Object.freeze([
     node: 'proscenium_lantern_center',
     mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLocalX(64), toLocalY(52), toLocalZ(78)]),
-    position: Object.freeze([toLocalX(64), toLocalY(52), toLocalZ(78)]),
+    pivot: Object.freeze([toLocalX(CX), toLocalY(83), toLocalZ(125)]),
+    position: Object.freeze([toLocalX(CX), toLocalY(83), toLocalZ(125)]),
     rangeRad: 0.16,
     speed: 1.4,
   }),
@@ -191,8 +193,8 @@ export const kineticParts = Object.freeze([
     node: 'stage_ridge_finial_vane',
     mode: 'wind',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLocalX(64), toLocalY(84), toLocalZ(45)]),
-    position: Object.freeze([toLocalX(64), toLocalY(84), toLocalZ(45)]),
+    pivot: Object.freeze([toLocalX(CX), toLocalY(135), toLocalZ(72)]),
+    position: Object.freeze([toLocalX(CX), toLocalY(135), toLocalZ(72)]),
     rangeRad: 0.85,
     speed: 0.8,
   }),
@@ -212,11 +214,11 @@ function makeSocket(id, ax, ay, az, cx, cy, cz, ex, ey, ez, part) {
 
 export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
-    makeSocket('sock_stage_west_stairs', toLocalX(6), toLocalY(2), toLocalZ(48), toLocalX(18), toLocalY(14), toLocalZ(48), toLocalX(4), toLocalY(2), toLocalZ(48)),
-    makeSocket('sock_understage_prop_door', toLocalX(64), toLocalY(2), toLocalZ(83), toLocalX(64), toLocalY(2), toLocalZ(78), toLocalX(64), toLocalY(2), toLocalZ(84), 'understage_prop_door'),
-    makeSocket('sock_stage_center_mark', toLocalX(64), toLocalY(14), toLocalZ(64), toLocalX(64), toLocalY(14), toLocalZ(60), toLocalX(64), toLocalY(14), toLocalZ(66)),
-    makeSocket('sock_spectator_bench', toLocalX(40), toLocalY(2), toLocalZ(90), toLocalX(40), toLocalY(2), toLocalZ(86), toLocalX(40), toLocalY(2), toLocalZ(91)),
-    makeSocket('sock_footlight_box', toLocalX(52), toLocalY(14), toLocalZ(73), toLocalX(52), toLocalY(14), toLocalZ(76), toLocalX(52), toLocalY(14), toLocalZ(71)),
+    makeSocket('sock_stage_west_stairs', toLocalX(10), toLocalY(3), toLocalZ(77), toLocalX(29), toLocalY(22), toLocalZ(77), toLocalX(6), toLocalY(3), toLocalZ(77)),
+    makeSocket('sock_understage_prop_door', toLocalX(CX), toLocalY(3), toLocalZ(133), toLocalX(CX), toLocalY(3), toLocalZ(125), toLocalX(CX), toLocalY(3), toLocalZ(134), 'understage_prop_door'),
+    makeSocket('sock_stage_center_mark', toLocalX(CX), toLocalY(22), toLocalZ(102), toLocalX(CX), toLocalY(22), toLocalZ(96), toLocalX(CX), toLocalY(22), toLocalZ(106)),
+    makeSocket('sock_spectator_bench', toLocalX(64), toLocalY(3), toLocalZ(144), toLocalX(64), toLocalY(3), toLocalZ(138), toLocalX(64), toLocalY(3), toLocalZ(146)),
+    makeSocket('sock_footlight_box', toLocalX(83), toLocalY(22), toLocalZ(117), toLocalX(83), toLocalY(22), toLocalZ(122), toLocalX(83), toLocalY(22), toLocalZ(114)),
   ]),
 });
 
@@ -228,32 +230,32 @@ export const atomicSpec = Object.freeze({
       id: 'port_stage_entry',
       kind: 'door',
       socket: 'sock_stage_west_stairs',
-      at: Object.freeze([toLocalX(18), toLocalY(22), toLocalZ(48)]),
+      at: Object.freeze([toLocalX(29), toLocalY(35), toLocalZ(77)]),
     }),
     Object.freeze({
       id: 'port_prop_locker_ctrl',
       kind: 'control',
       socket: 'sock_understage_prop_door',
       node: 'understage_prop_door',
-      at: Object.freeze([toLocalX(64), toLocalY(8), toLocalZ(77)]),
+      at: Object.freeze([toLocalX(CX), toLocalY(13), toLocalZ(123)]),
     }),
     Object.freeze({
       id: 'port_stage_counter',
       kind: 'counter',
       socket: 'sock_stage_center_mark',
-      at: Object.freeze([toLocalX(64), toLocalY(18), toLocalZ(60)]),
+      at: Object.freeze([toLocalX(CX), toLocalY(29), toLocalZ(96)]),
     }),
     Object.freeze({
       id: 'port_spectator_seat',
       kind: 'seat',
       socket: 'sock_spectator_bench',
-      at: Object.freeze([toLocalX(40), toLocalY(6), toLocalZ(86)]),
+      at: Object.freeze([toLocalX(64), toLocalY(10), toLocalZ(138)]),
     }),
     Object.freeze({
       id: 'port_footlight_light',
       kind: 'light',
       socket: 'sock_footlight_box',
-      at: Object.freeze([toLocalX(52), toLocalY(16), toLocalZ(79)]),
+      at: Object.freeze([toLocalX(83), toLocalY(26), toLocalZ(126)]),
     }),
   ]),
 });
@@ -313,22 +315,22 @@ function meshLocalGrid(subGrid, lodStep, offsetX, offsetY, offsetZ) {
 
 // ---- Local-space kinetic child meshes (ZERO double-offset!) ----
 function buildPropDoorBuffers(lodStep) {
-  const sg = new VoxelCraftGrid(14, 11, 3, { voxelSizeMeters: VS });
-  sg.box(1, 0, 1, 12, 9, 1, P_CAMPHOR_DK, 'wood_planks');
-  sg.box(1, 2, 0, 12, 3, 2, P_IRON_DK, 'forged_metal');
-  sg.box(1, 7, 0, 12, 8, 2, P_IRON_DK, 'forged_metal');
-  sg.box(10, 4, 0, 11, 5, 2, P_GOLD, 'forged_metal');
+  const sg = new VoxelCraftGrid(22, 18, 5, { voxelSizeMeters: VS });
+  sg.box(2, 0, 2, 19, 15, 2, P_CAMPHOR_DK, 'wood_planks');
+  sg.box(2, 3, 1, 19, 5, 3, P_IRON_DK, 'forged_metal');
+  sg.box(2, 11, 1, 19, 13, 3, P_IRON_DK, 'forged_metal');
+  sg.box(16, 6, 1, 18, 8, 3, P_GOLD, 'forged_metal');
   return meshLocalGrid(sg, lodStep, 0.6, 0, 0);
 }
 
 function buildStageGongBuffers(lodStep) {
-  const sg = new VoxelCraftGrid(9, 10, 3, { voxelSizeMeters: VS });
-  sg.box(4, 7, 1, 4, 9, 1, P_IRON_DK, 'forged_metal');
-  for (let x = 1; x <= 7; x++) {
-    for (let y = 1; y <= 7; y++) {
-      const d = Math.hypot(x - 4, y - 4);
-      if (d <= 3.3) {
-        sg.set(x, y, 1, (d <= 1.3 ? P_GOLD : P_BRONZE)(x, y, 1), 'forged_metal');
+  const sg = new VoxelCraftGrid(14, 16, 5, { voxelSizeMeters: VS });
+  sg.box(6, 11, 2, 7, 15, 2, P_IRON_DK, 'forged_metal');
+  for (let x = 2; x <= 11; x++) {
+    for (let y = 2; y <= 11; y++) {
+      const d = Math.hypot(x - 6.5, y - 6.5);
+      if (d <= 5.2) {
+        sg.set(x, y, 2, (d <= 2.1 ? P_GOLD : P_BRONZE)(x, y, 2), 'forged_metal');
       }
     }
   }
@@ -336,22 +338,22 @@ function buildStageGongBuffers(lodStep) {
 }
 
 function buildProsceniumLanternBuffers(lodStep) {
-  const sg = new VoxelCraftGrid(8, 10, 8, { voxelSizeMeters: VS });
-  sg.box(3, 7, 3, 4, 9, 4, P_IRON_DK, 'forged_metal');
-  sg.box(2, 6, 2, 5, 6, 5, P_LACQUER_RED, 'wood_planks');
-  sg.box(2, 2, 2, 5, 5, 5, P_LANTERN_GLOW, 'emissive_glow');
-  sg.box(2, 1, 2, 5, 1, 5, P_GOLD, 'forged_metal');
+  const sg = new VoxelCraftGrid(13, 16, 13, { voxelSizeMeters: VS });
+  sg.box(5, 11, 5, 7, 15, 7, P_IRON_DK, 'forged_metal');
+  sg.box(3, 10, 3, 9, 10, 9, P_LACQUER_RED, 'wood_planks');
+  sg.box(3, 3, 3, 9, 9, 9, P_LANTERN_GLOW, 'emissive_glow');
+  sg.box(3, 1, 3, 9, 2, 9, P_GOLD, 'forged_metal');
   return meshLocalGrid(sg, lodStep, 0, -0.9, 0);
 }
 
 function buildStageFinialVaneBuffers(lodStep) {
-  const sg = new VoxelCraftGrid(15, 9, 4, { voxelSizeMeters: VS });
-  const cx = 7;
-  const cz = 2;
-  sg.box(cx, 0, cz, cx, 7, cz, P_BRONZE, 'forged_metal');
-  sg.box(2, 5, cz, 12, 5, cz, P_GOLD, 'forged_metal');
-  sg.box(10, 4, cz, 13, 6, cz, P_GOLD, 'forged_metal');
-  sg.box(1, 4, cz, 3, 7, cz, P_BRONZE, 'forged_metal');
+  const sg = new VoxelCraftGrid(24, 14, 6, { voxelSizeMeters: VS });
+  const cx = 11;
+  const cz = 3;
+  sg.box(cx, 0, cz, cx + 1, 11, cz, P_BRONZE, 'forged_metal');
+  sg.box(3, 8, cz, 20, 9, cz, P_GOLD, 'forged_metal');
+  sg.box(16, 6, cz, 21, 10, cz, P_GOLD, 'forged_metal');
+  sg.box(2, 6, cz, 5, 11, cz, P_BRONZE, 'forged_metal');
   return meshLocalGrid(sg, lodStep, 0, 0, 0);
 }
 
@@ -363,239 +365,285 @@ function attachKineticChildren(handle, isLod1) {
     {
       name: 'understage_prop_door',
       isBone: true,
-      position: [toLocalX(58), toLocalY(2), toLocalZ(77)],
-      pivot: [toLocalX(58), toLocalY(2), toLocalZ(77)],
+      position: [toLocalX(93), toLocalY(3), toLocalZ(123)],
+      pivot: [toLocalX(93), toLocalY(3), toLocalZ(123)],
       rotation: [0, 0, 0],
       buffers: buildPropDoorBuffers(lodStep),
     },
     {
       name: 'stage_gong_frame',
       isBone: true,
-      position: [toLocalX(98), toLocalY(32), toLocalZ(56)],
-      pivot: [toLocalX(98), toLocalY(32), toLocalZ(56)],
+      position: [toLocalX(157), toLocalY(51), toLocalZ(90)],
+      pivot: [toLocalX(157), toLocalY(51), toLocalZ(90)],
       rotation: [0, 0, 0],
       buffers: buildStageGongBuffers(lodStep),
     },
     {
       name: 'proscenium_lantern_center',
       isBone: true,
-      position: [toLocalX(64), toLocalY(52), toLocalZ(78)],
-      pivot: [toLocalX(64), toLocalY(52), toLocalZ(78)],
+      position: [toLocalX(CX), toLocalY(83), toLocalZ(125)],
+      pivot: [toLocalX(CX), toLocalY(83), toLocalZ(125)],
       rotation: [0, 0, 0],
       buffers: buildProsceniumLanternBuffers(lodStep),
     },
     {
       name: 'stage_ridge_finial_vane',
       isBone: true,
-      position: [toLocalX(64), toLocalY(84), toLocalZ(45)],
-      pivot: [toLocalX(64), toLocalY(84), toLocalZ(45)],
+      position: [toLocalX(CX), toLocalY(135), toLocalZ(72)],
+      pivot: [toLocalX(CX), toLocalY(135), toLocalZ(72)],
       rotation: [0, 0, 0],
       buffers: buildStageFinialVaneBuffers(lodStep),
     },
   );
 }
 
-// ---- Main voxel sculpting ----
+// ---- Main voxel sculpting (0.0625m / 16 voxels/m) ----
 function sculptOpenTimberStage(g) {
-  // 1. Ground-flush Cobblestone Festival Plaza Skirt (y = 0..1, exact x=4..123, z=4..91)
+  // 1. Ground-flush Cobblestone Festival Plaza Skirt (y = 0..2, exact x=6..197 = 12.0m, z=6..146 = 8.8125m)
   for (let x = OCC_MIN_X; x <= OCC_MAX_X; x++) {
     for (let z = OCC_MIN_Z; z <= OCC_MAX_Z; z++) {
-      const isBorder = x <= OCC_MIN_X + 2 || x >= OCC_MAX_X - 2 || z <= OCC_MIN_Z + 2 || z >= OCC_MAX_Z - 2;
+      const isBorder = x <= OCC_MIN_X + 3 || x >= OCC_MAX_X - 3 || z <= OCC_MIN_Z + 3 || z >= OCC_MAX_Z - 3;
       let fn = P_COBBLE;
       if (isBorder) fn = P_GRANITE_DK;
-      else if (((Math.floor(x / 5) + Math.floor(z / 5)) & 1) === 0) fn = P_GRANITE_LT;
+      else if (((Math.floor(x / 8) + Math.floor(z / 8)) & 1) === 0) fn = P_GRANITE_LT;
       g.set(x, 0, z, fn(x, 0, z), 'stone_masonry');
       g.set(x, 1, z, fn(x, 1, z), 'stone_masonry');
+      g.set(x, 2, z, fn(x, 2, z), 'stone_masonry');
     }
   }
 
-  // Front Spectator Timber Benches (z = 84..88)
-  for (const [bx0, bx1] of [[24, 54], [74, 104]]) {
-    g.box(bx0, 2, 85, bx0 + 2, 5, 87, P_CAMPHOR_DK, 'wood_planks');
-    g.box(bx1 - 2, 2, 85, bx1, 5, 87, P_CAMPHOR_DK, 'wood_planks');
-    g.box(bx0, 5, 84, bx1, 6, 88, P_CAMPHOR_LT, 'wood_planks');
+  // Front Spectator Timber Benches (z = 134..141)
+  for (const [bx0, bx1] of [[38, 86], [118, 166]]) {
+    g.box(bx0, 3, 136, bx0 + 3, 8, 139, P_CAMPHOR_DK, 'wood_planks');
+    g.box(bx1 - 3, 3, 136, bx1, 8, 139, P_CAMPHOR_DK, 'wood_planks');
+    g.box(Math.floor((bx0 + bx1) / 2) - 1, 3, 136, Math.floor((bx0 + bx1) / 2) + 1, 8, 139, P_CAMPHOR_DK, 'wood_planks');
+    g.box(bx0, 8, 134, bx1, 10, 141, P_CAMPHOR_LT, 'wood_planks');
   }
 
-  // 2. Dressed-Stone Raised Stage Podium (x = 18..110, z = 14..78, y = 2..14)
-  for (let x = 18; x <= 110; x++) {
-    for (let z = 14; z <= 78; z++) {
-      for (let y = 2; y <= 13; y++) {
-        const isCap = y === 13;
-        const isBase = y <= 4;
-        const fn = isCap ? P_LIMESTONE : (isBase ? P_GRANITE_DK : P_GRANITE);
+  // 2. Dressed-Stone Raised Stage Podium (x = 29..176, z = 22..125, y = 3..22)
+  for (let x = 29; x <= 176; x++) {
+    for (let z = 22; z <= 125; z++) {
+      for (let y = 3; y <= 21; y++) {
+        const isCap = y >= 20;
+        const isBase = y <= 6;
+        const fn = isCap ? P_LIMESTONE : (isBase ? P_GRANITE_DAMP : P_GRANITE);
         g.set(x, y, z, fn(x, y, z), 'stone_masonry');
       }
-      // Polished camphor plank deck at y = 14
-      const plank = (x % 4 === 0) ? P_CAMPHOR : P_CAMPHOR_LT;
-      g.set(x, 14, z, plank(x, 14, z), 'wood_planks');
+      // Polished camphor plank deck at y = 22
+      const plank = (x % 6 === 0) ? P_CAMPHOR : P_CAMPHOR_LT;
+      g.set(x, 22, z, plank(x, 22, z), 'wood_planks');
     }
   }
-  // Corner ashlar quoins & 3 recessed blind relieving arches on +Z front plinth
-  for (const qx of [18, 107]) {
-    g.box(qx, 2, 76, qx + 3, 14, 79, P_LIMESTONE, 'stone_masonry');
+  // Corner ashlar quoins & 3 ArchitecturalRelief blind relieving arches on +Z front plinth
+  for (const qx of [29, 171]) {
+    g.box(qx, 3, 122, qx + 5, 22, 126, P_LIMESTONE, 'stone_masonry');
   }
-  for (const ax of [34, 64, 94]) {
-    for (let dx = -6; dx <= 6; dx++) {
-      for (let y = 2; y <= 11; y++) {
-        if (y > 7 && dx * dx + (y - 7) * (y - 7) > 25) continue;
-        g.clear(ax + dx, y, 77);
-        g.clear(ax + dx, y, 78);
+  const frontPodium = wallFrame(g, 'front', 125);
+  for (const ax of [54, CX, 150]) {
+    for (let dx = -9; dx <= 9; dx++) {
+      for (let y = 3; y <= 18; y++) {
+        if (y > 11 && dx * dx + (y - 11) * (y - 11) > 64) continue;
+        g.clear(ax + dx, y, 123);
+        g.clear(ax + dx, y, 124);
+        g.clear(ax + dx, y, 125);
       }
     }
+    archRing(frontPodium, {
+      center: ax,
+      spring: 11,
+      radius: 8,
+      thickness: 2,
+      depth: 2,
+      stone: P_LIMESTONE,
+      joint: P_GRANITE_DK,
+      key: P_GOLD,
+    });
     // Recessed dark wood prop locker back in center arch
-    if (ax === 64) {
-      g.box(58, 2, 75, 70, 11, 76, P_CAMPHOR_DK, 'wood_planks');
+    if (ax === CX) {
+      g.box(93, 3, 120, 111, 18, 122, P_CAMPHOR_DK, 'wood_planks');
     }
   }
-  // 4 Warm Front Footlight Lantern Boxes along stage front edge (z = 78..80, y = 14..16)
-  for (const fx of [30, 52, 76, 98]) {
-    g.box(fx - 2, 14, 77, fx + 2, 14, 80, P_BRONZE, 'forged_metal');
-    g.box(fx - 1, 15, 78, fx, 16, 79, P_FOOTLIGHT_GLOW, 'emissive_glow');
-    g.box(fx - 2, 15, 80, fx + 2, 16, 80, P_IRON_DK, 'forged_metal');
+  // 4 Warm Front Footlight Lantern Boxes along stage front edge (z = 125..128, y = 22..26)
+  for (const fx of [48, 83, 122, 157]) {
+    g.box(fx - 3, 22, 123, fx + 3, 23, 128, P_BRONZE, 'forged_metal');
+    g.box(fx - 2, 24, 125, fx + 1, 26, 126, P_FOOTLIGHT_GLOW, 'emissive_glow');
+    g.box(fx - 3, 24, 128, fx + 3, 26, 128, P_IRON_DK, 'forged_metal');
   }
 
-  // Continuous West & East Stone-and-Timber Side Access Stairs (y = 2..14)
-  for (let s = 0; s < 12; s++) {
-    const sy = 2 + s;
-    // West stair ascending East from x = 6 to x = 17
-    g.box(6 + s, 2, 38, 6 + s, sy, 54, P_GRANITE_LT, 'stone_masonry');
-    g.box(6 + s, sy, 38, 6 + s, sy, 54, P_LIMESTONE, 'stone_masonry');
-    g.box(6 + s, sy + 1, 38, 6 + s, sy + 5, 39, P_CAMPHOR_DK, 'wood_planks');
-    g.box(6 + s, sy + 1, 53, 6 + s, sy + 5, 54, P_CAMPHOR_DK, 'wood_planks');
-    // East stair ascending West from x = 122 to x = 111
-    g.box(122 - s, 2, 38, 122 - s, sy, 54, P_GRANITE_LT, 'stone_masonry');
-    g.box(122 - s, sy, 38, 122 - s, sy, 54, P_LIMESTONE, 'stone_masonry');
-    g.box(122 - s, sy + 1, 38, 122 - s, sy + 5, 39, P_CAMPHOR_DK, 'wood_planks');
-    g.box(122 - s, sy + 1, 53, 122 - s, sy + 5, 54, P_CAMPHOR_DK, 'wood_planks');
+  // Continuous 19-Step West & East Stone-and-Timber Side Access Stairs (y = 3..22)
+  for (let s = 0; s < 19; s++) {
+    const sy = 3 + s;
+    // West stair ascending East from x = 10 to x = 28
+    g.box(10 + s, 3, 61, 10 + s, sy, 86, P_GRANITE_LT, 'stone_masonry');
+    g.box(10 + s, sy, 61, 10 + s, sy, 86, P_LIMESTONE, 'stone_masonry');
+    g.box(10 + s, sy + 1, 61, 10 + s, sy + 8, 62, P_CAMPHOR_DK, 'wood_planks');
+    g.box(10 + s, sy + 1, 85, 10 + s, sy + 8, 86, P_CAMPHOR_DK, 'wood_planks');
+    // East stair ascending West from x = 195 to x = 177
+    g.box(195 - s, 3, 61, 195 - s, sy, 86, P_GRANITE_LT, 'stone_masonry');
+    g.box(195 - s, sy, 61, 195 - s, sy, 86, P_LIMESTONE, 'stone_masonry');
+    g.box(195 - s, sy + 1, 61, 195 - s, sy + 8, 62, P_CAMPHOR_DK, 'wood_planks');
+    g.box(195 - s, sy + 1, 85, 195 - s, sy + 8, 86, P_CAMPHOR_DK, 'wood_planks');
   }
 
-  // 3. Four Crimson-Lacquered Stage Pillars, Carved Backdrop Screen & Backstage Hall (y = 15..53)
-  for (const px of [22, 106]) {
-    for (const pz of [74, 46]) {
-      g.box(px - 2, 15, pz - 2, px + 2, 18, pz + 2, P_LIMESTONE, 'stone_masonry');
-      g.box(px - 1, 19, pz - 1, px + 1, 53, pz + 1, P_LACQUER_RED, 'wood_planks');
-      g.box(px - 3, 49, pz - 3, px + 3, 50, pz + 3, P_GOLD, 'forged_metal');
-      g.box(px - 4, 51, pz - 4, px + 4, 52, pz + 4, P_LACQUER_DK, 'wood_planks');
+  // 3. Four Crimson-Lacquered Stage Pillars, Carved Backdrop Screen & Backstage Hall (y = 23..85)
+  for (const px of [35, 170]) {
+    for (const pz of [118, 74]) {
+      g.box(px - 3, 23, pz - 3, px + 3, 29, pz + 3, P_LIMESTONE, 'stone_masonry');
+      g.box(px - 2, 30, pz - 2, px + 2, 85, pz + 2, P_LACQUER_RED, 'wood_planks');
+      g.box(px - 4, 78, pz - 4, px + 4, 80, pz + 4, P_GOLD, 'forged_metal');
+      g.box(px - 6, 81, pz - 6, px + 6, 84, pz + 6, P_LACQUER_DK, 'wood_planks');
     }
   }
-  // Open carved side balustrades on front stage wings (z = 56..74)
-  for (const sx of [21, 107]) {
-    g.box(sx, 15, 56, sx, 22, 74, P_LACQUER_DK, 'wood_planks');
-    g.box(sx, 22, 56, sx, 23, 74, P_GOLD, 'forged_metal');
+  // Open carved side balustrades with vertical balusters on front stage wings (z = 90..118)
+  for (const sx of [33, 172]) {
+    g.box(sx, 23, 90, sx + 1, 25, 118, P_LACQUER_DK, 'wood_planks');
+    g.box(sx, 34, 90, sx + 1, 36, 118, P_GOLD, 'forged_metal');
+    for (let bz = 92; bz <= 116; bz += 4) {
+      g.box(sx, 26, bz, sx + 1, 33, bz + 1, P_LACQUER_RED, 'wood_planks');
+    }
   }
-  // East stage wooden gong stand frame supporting stage_gong_frame at (98, 32, 56)
-  g.box(94, 15, 55, 95, 33, 57, P_CAMPHOR_DK, 'wood_planks');
-  g.box(101, 15, 55, 102, 33, 57, P_CAMPHOR_DK, 'wood_planks');
-  g.box(93, 33, 55, 103, 34, 57, P_LACQUER_RED, 'wood_planks');
+  // East stage wooden gong stand frame supporting stage_gong_frame at (157, 51, 90)
+  g.box(150, 23, 88, 152, 53, 91, P_CAMPHOR_DK, 'wood_planks');
+  g.box(162, 23, 88, 164, 53, 91, P_CAMPHOR_DK, 'wood_planks');
+  g.box(149, 53, 88, 165, 55, 91, P_LACQUER_RED, 'wood_planks');
 
-  // Carved Camphor Backdrop Screen (x = 20..108, z = 43..45, y = 15..52)
-  g.box(20, 15, 43, 108, 52, 45, P_CAMPHOR_DK, 'wood_planks');
-  g.box(46, 18, 45, 82, 46, 45, P_LACQUER_RED, 'wood_planks');
-  g.box(48, 20, 45, 80, 44, 45, P_CAMPHOR, 'wood_planks');
-  // Gilded opera frieze plaque & glowing stage rune crest (2x2x2 emissive_rune)
-  g.box(50, 39, 45, 78, 43, 46, P_GOLD, 'forged_metal');
-  g.box(CX - 1, 40, 45, CX, 41, 46, P_RUNE_GLOW, 'emissive_rune');
-  // Twin Arched Actor Portals ("出将" West x=32..44, "入相" East x=84..96)
-  for (const px of [38, 90]) {
-    for (let dx = -5; dx <= 5; dx++) {
-      for (let y = 15; y <= 34; y++) {
-        if (y > 29 && dx * dx + (y - 29) * (y - 29) > 25) continue;
-        g.clear(px + dx, y, 43);
-        g.clear(px + dx, y, 44);
-        g.clear(px + dx, y, 45);
+  // Carved Camphor Backdrop Screen (x = 32..173, z = 69..72, y = 23..83)
+  g.box(32, 23, 69, 173, 83, 72, P_CAMPHOR_DK, 'wood_planks');
+  g.box(74, 29, 72, 131, 74, 72, P_LACQUER_RED, 'wood_planks');
+  g.box(77, 32, 72, 128, 70, 72, P_CAMPHOR, 'wood_planks');
+  // Gilded opera frieze plaque & glowing stage rune crest (emissive_rune)
+  g.box(80, 62, 72, 125, 69, 74, P_GOLD, 'forged_metal');
+  g.box(CX - 2, 64, 72, CX + 1, 67, 74, P_RUNE_GLOW, 'emissive_rune');
+
+  // ArchitecturalRelief stepped piers & twin arched actor portals ("出将" West 61, "入相" East 144)
+  const backdropFront = wallFrame(g, 'front', 72);
+  for (const spx of [47, 75, 129, 157]) {
+    steppedPier(backdropFront, {
+      center: spx,
+      base: 23,
+      spring: 78,
+      half: 2,
+      stone: P_LACQUER_DK,
+      trim: P_GOLD,
+    });
+  }
+  for (const px of [61, 144]) {
+    for (let dx = -8; dx <= 8; dx++) {
+      for (let y = 23; y <= 55; y++) {
+        if (y > 46 && dx * dx + (y - 46) * (y - 46) > 64) continue;
+        g.clear(px + dx, y, 69);
+        g.clear(px + dx, y, 70);
+        g.clear(px + dx, y, 71);
+        g.clear(px + dx, y, 72);
       }
     }
-    g.box(px - 6, 35, 45, px + 6, 36, 46, P_GOLD, 'forged_metal');
+    archRing(backdropFront, {
+      center: px,
+      spring: 46,
+      radius: 8,
+      thickness: 2,
+      depth: 2,
+      stone: P_GOLD,
+      joint: P_LACQUER_DK,
+      key: P_LACQUER_RED,
+    });
   }
 
-  // Enclosed Backstage Dressing Hall Walls (x = 20..108, z = 16..43, y = 15..53)
-  for (let y = 15; y <= 53; y++) {
-    const isDado = y <= 24;
-    const isBeam = y === 25 || y === 52 || y === 53;
-    for (let x = 20; x <= 108; x++) {
-      const isPost = (x - 20) % 22 === 0 || x === 20 || x === 108;
-      const fn = isDado ? P_CAMPHOR_DK : (isBeam || isPost ? P_LACQUER_DK : P_PLASTER);
+  // Enclosed Backstage Dressing Hall Walls (x = 32..173, z = 26..69, y = 23..85)
+  for (let y = 23; y <= 85; y++) {
+    const isDado = y <= 38;
+    const isBeam = y === 39 || y === 40 || y >= 83;
+    const isEave = y >= 78 && y <= 82;
+    for (let x = 32; x <= 173; x++) {
+      const isPost = (x - 32) % 35 === 0 || x === 32 || x === 173;
+      const fn = isDado ? P_CAMPHOR_DK : (isBeam || isPost ? P_LACQUER_DK : (isEave ? P_PLASTER_EAVE : P_PLASTER));
       const mat = isDado || isBeam || isPost ? 'wood_planks' : 'stone_masonry';
-      g.box(x, y, 16, x, y, 17, fn, mat);
+      g.box(x, y, 26, x, y, 28, fn, mat);
     }
-    for (let z = 16; z <= 43; z++) {
-      const isPost = z === 16 || z === 30 || z === 43;
-      const fn = isDado ? P_CAMPHOR_DK : (isBeam || isPost ? P_LACQUER_DK : P_PLASTER);
+    for (let z = 26; z <= 69; z++) {
+      const isPost = z === 26 || z === 48 || z === 69;
+      const fn = isDado ? P_CAMPHOR_DK : (isBeam || isPost ? P_LACQUER_DK : (isEave ? P_PLASTER_EAVE : P_PLASTER));
       const mat = isDado || isBeam || isPost ? 'wood_planks' : 'stone_masonry';
-      g.box(20, y, z, 21, y, z, fn, mat);
-      g.box(107, y, z, 108, y, z, fn, mat);
+      g.box(32, y, z, 34, y, z, fn, mat);
+      g.box(171, y, z, 173, y, z, fn, mat);
     }
   }
-  // Carve 4 backstage lattice windows
-  for (const wx of [44, 84]) {
-    for (let x = wx - 5; x <= wx + 5; x++) {
-      for (let y = 26; y <= 35; y++) {
-        g.clear(x, y, 16);
-        g.clear(x, y, 17);
-      }
-    }
-    g.box(wx - 6, 25, 15, wx + 6, 25, 18, P_CAMPHOR_DK, 'wood_planks');
-    g.box(wx - 6, 36, 15, wx + 6, 36, 18, P_CAMPHOR_DK, 'wood_planks');
+  // ArchitecturalRelief stepped piers & arched window hoods on backstage dressing hall facades
+  const rearWall = wallFrame(g, 'rear', 26);
+  const westWall = wallFrame(g, 'left', 32);
+  const eastWall = wallFrame(g, 'right', 173);
+  for (const rpx of [38, CX, 167]) {
+    steppedPier(rearWall, { center: rpx, base: 23, spring: 82, half: 2, stone: P_LACQUER_DK, trim: P_GOLD });
   }
-  for (const sx of [20, 107]) {
-    for (let z = 24; z <= 32; z++) {
-      for (let y = 26; y <= 35; y++) {
-        g.clear(sx, y, z);
-        g.clear(sx + 1, y, z);
-      }
-    }
+  steppedPier(westWall, { center: 31, base: 23, spring: 82, half: 2, stone: P_LACQUER_DK, trim: P_GOLD });
+  steppedPier(westWall, { center: 64, base: 23, spring: 82, half: 2, stone: P_LACQUER_DK, trim: P_GOLD });
+  steppedPier(eastWall, { center: 31, base: 23, spring: 82, half: 2, stone: P_LACQUER_DK, trim: P_GOLD });
+  steppedPier(eastWall, { center: 64, base: 23, spring: 82, half: 2, stone: P_LACQUER_DK, trim: P_GOLD });
+
+  // Carve 4 backstage lattice windows + archRing hoods
+  for (const wx of [70, 134]) {
+    g.clearBox(wx - 8, 42, 25, wx + 8, 56, 29);
+    g.box(wx - 9, 40, 24, wx + 9, 41, 29, P_CAMPHOR_DK, 'wood_planks');
+    g.box(wx - 9, 57, 24, wx + 9, 58, 29, P_CAMPHOR_DK, 'wood_planks');
+    archRing(rearWall, { center: wx, spring: 54, radius: 8, thickness: 2, depth: 2, stone: P_CAMPHOR_LT, joint: P_LACQUER_DK, key: P_GOLD });
+  }
+  for (const [sx, wFrame] of [[32, westWall], [171, eastWall]]) {
+    g.clearBox(sx - 1, 42, 38, sx + 3, 56, 52);
+    g.box(sx - 1, 40, 37, sx + 3, 41, 53, P_CAMPHOR_DK, 'wood_planks');
+    g.box(sx - 1, 57, 37, sx + 3, 58, 53, P_CAMPHOR_DK, 'wood_planks');
+    archRing(wFrame, { center: 45, spring: 54, radius: 7, thickness: 2, depth: 2, stone: P_CAMPHOR_LT, joint: P_LACQUER_DK, key: P_GOLD });
   }
   // Backstage costume chests & makeup table
-  g.box(50, 15, 20, 78, 22, 26, P_CAMPHOR, 'wood_planks');
-  g.box(26, 15, 20, 38, 21, 27, P_LACQUER_DK, 'wood_planks');
+  g.box(80, 23, 32, 125, 35, 42, P_CAMPHOR, 'wood_planks');
+  g.box(42, 23, 32, 61, 34, 43, P_LACQUER_DK, 'wood_planks');
 
-  // Front Proscenium Crossbeam & Carved Clerestory Frieze (z = 73..76, y = 48..53)
-  g.box(20, 51, 73, 108, 53, 76, P_LACQUER_RED, 'wood_planks');
-  g.box(22, 48, 74, 106, 49, 75, P_GOLD, 'forged_metal');
-  for (let x = 26; x <= 102; x += 6) {
-    g.box(x, 49, 74, x + 1, 51, 75, P_LACQUER_DK, 'wood_planks');
+  // Front Proscenium Crossbeam & Carved Clerestory Frieze (z = 117..122, y = 77..85)
+  g.box(32, 82, 117, 173, 85, 122, P_LACQUER_RED, 'wood_planks');
+  g.box(35, 77, 118, 170, 79, 120, P_GOLD, 'forged_metal');
+  for (let x = 42; x <= 163; x += 9) {
+    g.box(x, 79, 118, x + 2, 82, 120, P_LACQUER_DK, 'wood_planks');
   }
 
-  // 4. Sweeping Two-Tiered Glazed-Tile Upturned Canopy Roof (y = 53..84)
-  for (let dy = 0; dy <= 13; dy++) {
-    const x0 = 10 + dy * 1.6;
-    const x1 = 118 - dy * 1.6;
-    const z0 = 8 + dy * 1.2;
-    const z1 = 84 - dy * 1.2;
+  // 4. Sweeping Two-Tiered Glazed-Tile Upturned Canopy Roof (y = 85..135 -> 8.50m)
+  for (let dy = 0; dy <= 21; dy++) {
+    const x0 = 16 + dy * 1.6;
+    const x1 = 189 - dy * 1.6;
+    const z0 = 13 + dy * 1.2;
+    const z1 = 134 - dy * 1.2;
     if (x0 > x1 || z0 > z1) break;
     const fn = (dy % 3 === 0) ? P_TILE_DK : ((dy % 3 === 1) ? P_TILE : P_TILE_LT);
-    g.box(Math.round(x0), 53 + dy, Math.round(z0), Math.round(x1), 53 + dy, Math.round(z1), fn, 'stone_masonry');
+    g.box(Math.round(x0), 85 + dy, Math.round(z0), Math.round(x1), 85 + dy, Math.round(z1), fn, 'stone_masonry');
   }
-  // Upturned gilded flying-eave corner tips + 4 Corner Hanging Stage Lanterns (emissive_glow 2x3x2)
-  for (const ex of [11, 116]) {
-    for (const ez of [9, 82]) {
-      g.box(ex, 54, ez, ex + 1, 57, ez + 1, P_GOLD, 'forged_metal');
-      const lx = ex === 11 ? 16 : 111;
-      const lz = ez === 9 ? 14 : 77;
-      g.box(lx, 51, lz, lx + 1, 53, lz + 1, P_IRON_DK, 'forged_metal');
-      g.box(lx, 48, lz, lx + 1, 50, lz + 1, P_LANTERN_GLOW, 'emissive_glow');
-      g.box(lx, 47, lz, lx + 1, 47, lz + 1, P_GOLD, 'forged_metal');
+  // Upturned gilded flying-eave corner tips + 4 Corner Hanging Stage Lanterns (emissive_glow)
+  for (const ex of [18, 185]) {
+    for (const ez of [14, 131]) {
+      g.box(ex, 86, ez, ex + 2, 91, ez + 2, P_GOLD, 'forged_metal');
+      const lx = ex === 18 ? 26 : 177;
+      const lz = ez === 14 ? 22 : 123;
+      g.box(lx, 82, lz, lx + 2, 85, lz + 2, P_IRON_DK, 'forged_metal');
+      g.box(lx, 77, lz, lx + 2, 81, lz + 2, P_LANTERN_GLOW, 'emissive_glow');
+      g.box(lx, 75, lz, lx + 2, 76, lz + 2, P_GOLD, 'forged_metal');
     }
   }
-  // Clerestory Opera Monitor Collar (x = 30..98, z = 22..68, y = 66..71)
-  g.box(30, 66, 22, 98, 71, 68, P_LACQUER_DK, 'wood_planks');
-  for (let x = 36; x <= 90; x += 8) {
-    g.box(x, 67, 67, x + 2, 70, 68, P_LANTERN_GLOW, 'emissive_glow');
-    g.box(x, 67, 22, x + 2, 70, 23, P_LANTERN_GLOW, 'emissive_glow');
+  // Clerestory Opera Monitor Collar (x = 48..157, z = 35..109, y = 106..114)
+  g.box(48, 106, 35, 157, 114, 109, P_LACQUER_DK, 'wood_planks');
+  for (let x = 58; x <= 144; x += 12) {
+    g.box(x, 107, 107, x + 4, 112, 109, P_LANTERN_GLOW, 'emissive_glow');
+    g.box(x, 107, 35, x + 4, 112, 37, P_LANTERN_GLOW, 'emissive_glow');
   }
-  // Upper Hipped Glazed-Tile Roof (y = 71..82)
-  for (let dy = 0; dy <= 10; dy++) {
-    const x0 = 24 + dy * 2.5;
-    const x1 = 104 - dy * 2.5;
-    const z0 = 18 + dy * 2.4;
-    const z1 = 72 - dy * 2.4;
+  // Upper Hipped Glazed-Tile Roof (y = 114..131)
+  for (let dy = 0; dy <= 16; dy++) {
+    const x0 = 38 + dy * 2.5;
+    const x1 = 166 - dy * 2.5;
+    const z0 = 29 + dy * 2.4;
+    const z1 = 115 - dy * 2.4;
     if (x0 > x1 || z0 > z1) break;
     const fn = (dy & 1) === 0 ? P_TILE_DK : P_TILE;
-    g.box(Math.round(x0), 71 + dy, Math.round(z0), Math.round(x1), 71 + dy, Math.round(z1), fn, 'stone_masonry');
+    g.box(Math.round(x0), 114 + dy, Math.round(z0), Math.round(x1), 114 + dy, Math.round(z1), fn, 'stone_masonry');
   }
-  // Bronze & Gold Ridge Beam + Center Finial Pedestal (y = 82..84)
-  g.box(46, 82, 44, 82, 83, 46, P_BRONZE, 'forged_metal');
-  g.box(62, 83, 43, 66, 84, 47, P_GOLD, 'forged_metal');
+  // Bronze & Gold Ridge Beam + Center Finial Pedestal (y = 131..135 -> 8.50m)
+  g.box(74, 131, 70, 131, 133, 74, P_BRONZE, 'forged_metal');
+  g.box(99, 133, 69, 105, 135, 75, P_GOLD, 'forged_metal');
 }
 
 // ---- Main build / buildVisual entrypoints ----

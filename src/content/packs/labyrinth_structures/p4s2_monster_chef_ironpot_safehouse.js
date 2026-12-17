@@ -1,25 +1,25 @@
 /**
  * @file src/content/packs/labyrinth_structures/p4s2_monster_chef_ironpot_safehouse.js
- * Phase 4 Wave P4B24 (Seat neon02) Building Asset Upgrade:
+ * Session 5 Unified Variant B Upgrade (Wave U1F04 Seat 5) - In-Place 6.25cm Refinement:
  * `c1_lab_monster_chef_ironpot_safehouse` - 魔物料理猎人铁锅安全屋 (Monster-Cuisine Hunter Cast-Iron Cauldron Safehouse).
  *
- * Subterranean Labyrinth Culinary Safehouse & Interactive Upgrades:
- *  - Fortified mossy labyrinth-stone plinth grounded continuously at `y = 0` (`9.6m x 7.6m`,
- *    `VS = 0.1m`, front `+Z` reinforced portal), heavy dark-oak timber framing, stepped
- *    shingle roof, damp-proof front porch, and wide iron-banded chimney stack (`8.0m` tall).
- *  - Walkable fortified interior featuring an east-rear giant cast-iron stew cauldron hearth
- *    (`emissive_glow` 3x3x3 firebox ember bed + dry-cavity `waterLayout` v2 simmering broth
- *    pool), butcher-block prep table, 16-slot iron-bound larder chest, hunter's rest bunk,
- *    left-behind monster-cuisine journal, and overhead rafters hung with dried detox herbs.
- *  - Front arched portal crowned by a glowing hunter ward-rune lintel (`emissive_rune` 4x2x2)
- *    and flanked by copper-pot porch lanterns (`emissive_glow` 3x3x3), 10 warm `glassPanes`,
- *    4 culinary banners (`clothParts`, `pin: 'top'`), and a west-terrace dry-masonry stone
- *    vegetable wash trough (`waterLayout` v2 pool + wooden eave spout `pour` flow; zero static
- *    water voxels).
- *  - Three separable kinetic sub-meshes (`localMinY = 0`, zero double-offset): operable
- *    monster-proof iron-strapped door (`safehouse_iron_door`, `actuator`+`rotate`), swaying
- *    cauldron signboard (`safehouse_cauldron_sign`), and oscillating copper-pot porch lantern
- *    (`safehouse_herb_lantern`).
+ * Unified Variant B (0.0625m / 1/16m) Mastercraft Upgrades:
+ *  1. 0.0625m (6.25cm) grid resolution (`S = 1.6x` from 0.10m) preserving exact metric
+ *     footprint (`9.6m x 7.8m x 8.0m`), fortified subterranean stone plinth (`y = 0`),
+ *     walkable interior, giant cast-iron stew cauldron hearth, west-terrace dry-masonry
+ *     wash trough (`waterLayout` v2 pools + eave spout pour), 10 warm `glassPanes`, and
+ *     4 bracketed culinary `clothParts`.
+ *  2. ArchitecturalRelief (`wallFrame`, `steppedPier`, `archRing`) sculpted across four-face
+ *     stepped stone corner & wall buttress piers, front reinforced arched portal with iron
+ *     keystone, interior arched cauldron firebox mouth, multi-stepped corbeled chimney crown,
+ *     porch timber knee braces, exposed eaves rafter tails, and riveted forged-iron straps.
+ *  3. Full `paint()` surface craft replacing flat fills with weathered labyrinth ashlar,
+ *     damp subterranean base stone, soot-charred hearth & chimney masonry, smoked oak timber,
+ *     exposed endgrain, shingle roof courses, cast iron, copper, and herb moss.
+ *  4. 100% preservation of all 9 named exports (`entryId`, `spec`, `facadePlan`,
+ *     `interiorMeta`, `furnishingMeta`, `kineticParts`, `atomicSpec`, `build`, `default`),
+ *     all 8 interaction socket IDs, and all 3 separable kinetic sub-meshes
+ *     (`safehouse_iron_door`, `safehouse_cauldron_sign`, `safehouse_herb_lantern`).
  */
 
 import {
@@ -31,40 +31,45 @@ import {
   grid,
   paint,
 } from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_lab_monster_chef_ironpot_safehouse';
 
-const VS = 0.1; // 0.10m per voxel
-const W = 116;
-const H = 86;
-const D = 96;
+const VS = 0.0625; // 62.5mm (1/16m) Unified Variant B micro-masonry craft
+const W = 186;
+const H = 138;
+const D = 154;
 
-const HX0 = 18;
-const HX1 = 97;
-const HZ0 = 16;
-const HZ1 = 70;
-const MID_X = 58;
+const HX0 = 29;
+const HX1 = 155;
+const HZ0 = 26;
+const HZ1 = 112;
+const MID_X = 92;
 
-const FLOOR_Y = 4; // 0.4m labyrinth stone plinth top
-const PLATE_Y = 42; // 4.2m timber eaves plate
+const FLOOR_Y = 6; // 0.375m labyrinth stone plinth top
+const PLATE_Y = 67; // 4.1875m timber eaves plate
 
 // West-terrace dry-masonry vegetable & monster-cut wash stone trough (waterLayout v2)
-const WASH_X0 = 12;
-const WASH_X1 = 24;
-const WASH_Z0 = 71;
-const WASH_Z1 = 81;
-const WASH_FLOOR_Y = 3;
-const WASH_LEVEL_Y = 7.5;
-const WASH_RIM_Y = 11;
+const WASH_X0 = 19;
+const WASH_X1 = 38;
+const WASH_Z0 = 114;
+const WASH_Z1 = 130;
+const WASH_FLOOR_Y = 5;
+const WASH_LEVEL_Y = 12;
+const WASH_RIM_Y = 18;
 
 // Interior giant cast-iron stew cauldron dry cavity (waterLayout v2 broth pool)
-const POT_X0 = 78;
-const POT_X1 = 90;
-const POT_Z0 = 27;
-const POT_Z1 = 39;
-const POT_FLOOR_Y = 15;
-const POT_LEVEL_Y = 19.5;
-const POT_RIM_Y = 22;
+const POT_X0 = 125;
+const POT_X1 = 144;
+const POT_Z0 = 43;
+const POT_Z1 = 62;
+const POT_FLOOR_Y = 24;
+const POT_LEVEL_Y = 31.2;
+const POT_RIM_Y = 35;
 
 const DOOR_NODE = 'safehouse_iron_door';
 const SIGN_NODE = 'safehouse_cauldron_sign';
@@ -270,34 +275,39 @@ export const atomicSpec = Object.freeze({
 });
 
 // ---------------------------------------------------------------------------
-// Palette & Helpers
+// Palette & Helpers (100% paint() surface craft)
 // ---------------------------------------------------------------------------
 
 function makePalette() {
   return {
-    // Subterranean labyrinth stone & damp moss
+    // Subterranean labyrinth stone, damp wall-base & soot-charred hearth masonry
     stoneBase: paint('ashlar', 0x4f4d48),
+    dampStone: paint('ashlar', 0x3b4038),
+    sootStone: paint('ashlar', 0x33302f),
     stoneTrim: paint('ashlar', 0x69655d),
     floorStone: paint('ashlar', 0x5c554c),
     wallMain: paint('ashlar', 0x7d7668),
     wallAlt: paint('ashlar', 0x6b6457),
-    mossGreen: paint('ashlar', 0x536b3e),
+    mossGreen: paint('thatch', 0x536b3e),
 
-    // Heavy timber frame, shingle roof & culinary accents
+    // Heavy timber frame, exposed endgrain, shingle roof & culinary accents
     timberDark: paint('timber', 0x423022),
     timberWarm: paint('timber', 0x694a31),
+    logEndgrain: paint('endgrain', 0x8a6443),
     roofMain: paint('tile', 0x544437),
     roofRidge: paint('tile', 0x3b2e25),
-    bunkCloth: paint('plaster', 0x6e473b),
+    bunkCloth: paint('silk', 0x6e473b),
     bannerOchre: paint('plaster', 0x9e5a34),
     parchment: paint('plaster', 0xe3d2ad),
 
-    // Cast iron cauldron, copper pot lanterns & warm emissives
+    // Cast iron cauldron, soot iron, steel rivets, copper pot lanterns & warm emissives
     castIron: paint('metal', 0x2e3338),
+    castIronSoot: paint('metal', 0x212429),
+    ironRivet: paint('metal', 0x5d6570),
     copperPot: paint('metal', 0xc27b42),
-    emberGlow: paint('plaster', 0xeb5e28),
-    lanternGlow: paint('plaster', 0xf5ad4c),
-    wardRune: paint('plaster', 0x6ce89c),
+    emberGlow: paint('glaze', 0xeb5e28),
+    lanternGlow: paint('glaze', 0xf5ad4c),
+    wardRune: paint('glaze', 0x6ce89c),
   };
 }
 
@@ -338,221 +348,320 @@ function measureOccupied(g) {
 }
 
 // ---------------------------------------------------------------------------
-// Main Monster Chef Ironpot Safehouse Sculptor
+// Main Monster Chef Ironpot Safehouse Sculptor (0.0625m + ArchitecturalRelief)
 // ---------------------------------------------------------------------------
 
 function buildSafehouseGrid(p) {
   const g = grid(W, H, D, VS);
 
-  // 1. Fortified mossy subterranean stone plinth grounded at y = 0..4
-  g.box(10, 0, 10, 105, 2, 85, p.stoneBase);
-  g.box(12, 3, 12, 103, FLOOR_Y, 83, p.stoneTrim);
-  g.box(HX0 + 3, FLOOR_Y, HZ0 + 3, HX1 - 3, FLOOR_Y, HZ1 - 3, p.floorStone);
+  const frontWall = wallFrame(g, 'front', HZ1);
+  const rearWall = wallFrame(g, 'rear', HZ0);
+  const leftWall = wallFrame(g, 'left', HX0);
+  const rightWall = wallFrame(g, 'right', HX1);
+
+  // 1. Fortified mossy subterranean stone plinth grounded at y = 0..6
+  g.box(16, 0, 16, 168, 2, 136, p.dampStone);
+  g.box(16, 3, 16, 168, 4, 136, p.stoneBase);
+  g.box(19, 5, 19, 165, FLOOR_Y, 133, p.stoneTrim);
+  g.box(HX0 + 5, FLOOR_Y, HZ0 + 5, HX1 - 5, FLOOR_Y, HZ1 - 5, p.floorStone);
   // Front stone approach steps (+Z)
-  g.box(42, 0, 84, 73, 1, 87, p.stoneTrim);
-  g.box(44, 2, 82, 71, 3, 85, p.stoneTrim);
+  g.box(67, 0, 134, 117, 2, 139, p.stoneTrim);
+  g.box(70, 3, 131, 114, 5, 136, p.stoneTrim);
   // Damp subterranean moss flecks along plinth rim
-  for (let x = 14; x <= 100; x += 12) {
-    g.box(x, 0, 10, x + 3, 1, 10, p.mossGreen);
-    g.box(x, 0, 85, x + 3, 1, 85, p.mossGreen);
+  for (let x = 22; x <= 160; x += 18) {
+    g.box(x, 0, 16, x + 5, 2, 17, p.mossGreen);
+    g.box(x, 0, 135, x + 5, 2, 136, p.mossGreen);
   }
 
-  // 2. Main Fortified Stone-and-Timber Safehouse Walls (x = 18..97, z = 16..70, y = 5..42)
-  g.box(HX0, FLOOR_Y + 1, HZ0, HX1, 18, HZ1, p.wallAlt);
-  g.box(HX0, 19, HZ0, HX1, PLATE_Y, HZ1, p.wallMain);
-  g.clearBox(HX0 + 4, FLOOR_Y + 1, HZ0 + 4, HX1 - 4, PLATE_Y - 1, HZ1 - 4);
+  // 2. Main Fortified Stone-and-Timber Safehouse Walls (x = 29..155, z = 26..112, y = 7..67)
+  g.box(HX0, FLOOR_Y + 1, HZ0, HX1, 14, HZ1, p.dampStone);
+  g.box(HX0, 15, HZ0, HX1, 29, HZ1, p.wallAlt);
+  g.box(HX0, 30, HZ0, HX1, PLATE_Y, HZ1, p.wallMain);
+  g.clearBox(HX0 + 6, FLOOR_Y + 1, HZ0 + 6, HX1 - 6, PLATE_Y - 1, HZ1 - 6);
 
-  // Stepped corner stone buttresses & heavy dark-oak timber framing
-  const corners = [
-    [HX0 - 2, HZ0 - 2],
-    [HX1 - 3, HZ0 - 2],
-    [HX0 - 2, HZ1 - 3],
-    [HX1 - 3, HZ1 - 3],
-  ];
-  for (const [cx, cz] of corners) {
-    g.box(cx, 0, cz, cx + 5, 18, cz + 5, p.stoneBase);
-    g.box(cx + 1, 19, cz + 1, cx + 4, PLATE_Y, cz + 4, p.timberDark);
-    g.box(cx, 18, cz, cx + 5, 19, cz + 5, p.castIron);
+  // Projecting horizontal stringcourse & timber eaves plate around all 4 facades
+  for (const [frame, u0, u1] of [
+    [frontWall, HX0, HX1],
+    [rearWall, HX0, HX1],
+    [leftWall, HZ0, HZ1],
+    [rightWall, HZ0, HZ1],
+  ]) {
+    frame(u0 - 1, 29, 1, u1 + 1, 30, 2, p.stoneTrim);
+    frame(u0 - 1, PLATE_Y - 2, 1, u1 + 1, PLATE_Y, 2, p.timberDark);
   }
+
+  // Stepped corner stone buttresses (`steppedPier`) & heavy dark-oak timber upper posts with riveted iron collars
+  for (const bx of [HX0 + 3, HX1 - 3]) {
+    steppedPier(frontWall, { center: bx, base: 1, spring: 30, half: 4, stone: p.stoneBase, trim: p.stoneTrim });
+    steppedPier(rearWall, { center: bx, base: 1, spring: 30, half: 4, stone: p.stoneBase, trim: p.stoneTrim });
+    frontWall(bx - 2, 31, 0, bx + 2, PLATE_Y, 3, p.timberDark);
+    rearWall(bx - 2, 31, 0, bx + 2, PLATE_Y, 3, p.timberDark);
+    // Riveted iron corner collar bands
+    frontWall(bx - 3, 29, 1, bx + 3, 31, 4, p.castIron);
+    frontWall(bx - 2, 30, 4, bx - 2, 30, 4, p.ironRivet);
+    frontWall(bx + 2, 30, 4, bx + 2, 30, 4, p.ironRivet);
+    rearWall(bx - 3, 29, 1, bx + 3, 31, 4, p.castIron);
+  }
+  for (const bz of [HZ0 + 3, HZ1 - 3]) {
+    steppedPier(leftWall, { center: bz, base: 1, spring: 30, half: 4, stone: p.stoneBase, trim: p.stoneTrim });
+    steppedPier(rightWall, { center: bz, base: 1, spring: 30, half: 4, stone: p.stoneBase, trim: p.stoneTrim });
+    leftWall(bz - 2, 31, 0, bz + 2, PLATE_Y, 3, p.timberDark);
+    rightWall(bz - 2, 31, 0, bz + 2, PLATE_Y, 3, p.timberDark);
+  }
+  // Intermediate rear wall stepped stone buttress
+  steppedPier(rearWall, { center: MID_X, base: 1, spring: 30, half: 3, stone: p.stoneBase, trim: p.stoneTrim });
+
   // Exposed interior ceiling oak rafters carrying hanging dried detox herb bundles
-  for (const rx of [32, 48, 64]) {
-    g.box(rx, PLATE_Y - 2, HZ0 + 4, rx + 1, PLATE_Y - 1, HZ1 - 4, p.timberDark);
-    g.box(rx, PLATE_Y - 6, 36, rx + 1, PLATE_Y - 3, 38, p.mossGreen);
-    g.box(rx, PLATE_Y - 6, 50, rx + 1, PLATE_Y - 3, 52, p.bannerOchre);
+  for (const rx of [51, 77, 102]) {
+    g.box(rx, PLATE_Y - 3, HZ0 + 6, rx + 2, PLATE_Y - 1, HZ1 - 6, p.timberDark);
+    g.box(rx, PLATE_Y - 10, 57, rx + 2, PLATE_Y - 4, 61, p.mossGreen);
+    g.box(rx, PLATE_Y - 10, 80, rx + 2, PLATE_Y - 4, 83, p.bannerOchre);
   }
 
-  // 3. Front (+Z) Reinforced Arched Portal with Hunter Ward-Rune Lintel & Damp-Proof Porch
-  // Clear doorway x = 50..65 (1.6m wide), y = 5..27 (2.3m tall)
-  g.clearBox(50, FLOOR_Y + 1, HZ1 - 3, 65, FLOOR_Y + 23, HZ1 + 1);
-  g.box(47, FLOOR_Y + 1, HZ1 - 2, 49, FLOOR_Y + 25, HZ1 + 1, p.stoneTrim);
-  g.box(66, FLOOR_Y + 1, HZ1 - 2, 68, FLOOR_Y + 25, HZ1 + 1, p.stoneTrim);
-  g.box(47, FLOOR_Y + 24, HZ1 - 2, 68, FLOOR_Y + 28, HZ1 + 1, p.timberDark);
-  // Glowing hunter ward-rune inlay centered in portal lintel (4x2x2 emissive_rune, 6-connected)
-  g.box(56, FLOOR_Y + 25, HZ1, 59, FLOOR_Y + 26, HZ1 + 1, p.wardRune, 'emissive_rune');
-
-  // Damp-proof front porch (+Z, x = 38..77, z = 71..81)
-  for (const px of [40, 72]) {
-    g.box(px, FLOOR_Y + 1, 77, px + 3, FLOOR_Y + 10, 80, p.stoneTrim);
-    g.box(px + 1, FLOOR_Y + 11, 78, px + 2, 32, 79, p.timberDark);
-    g.box(px, FLOOR_Y + 10, 77, px + 3, FLOOR_Y + 10, 80, p.castIron);
-    g.box(px + 1, 31, HZ1, px + 2, 32, 79, p.timberDark);
+  // 3. Front (+Z) Reinforced Arched Portal (`archRing`) with Hunter Ward-Rune Lintel & Damp-Proof Porch
+  // Clear doorway x = 80..104 (1.56m wide), straight jambs y = 7..31, semicircular arch to y = 43 (2.31m tall)
+  const doorHalf = 12;
+  const doorSpring = 31;
+  for (let dx = -doorHalf; dx <= doorHalf; dx += 1) {
+    const ah = doorSpring + Math.floor(Math.sqrt(Math.max(0, doorHalf * doorHalf - dx * dx)));
+    g.clearBox(MID_X + dx, FLOOR_Y + 1, HZ1 - 5, MID_X + dx, ah, HZ1 + 3);
   }
-  g.box(38, 31, 77, 77, 32, 80, p.timberDark);
-  // Sloped porch shingle canopy (6-connected 3-voxel Z overlap per step)
-  for (let step = 0; step <= 6; step += 1) {
-    const py = 33 + step;
-    const pz1 = 81 - step * 2;
-    const pz0 = Math.max(HZ1, pz1 - 2);
-    g.box(37, py, pz0, 78, py, pz1, step % 2 === 0 ? p.roofMain : p.roofRidge);
-  }
-  // Projecting wrought-iron sign bracket at front-west porch corner (x = 39)
-  g.box(38, 29, 79, 40, 30, 84, p.castIron);
+  g.box(MID_X - doorHalf - 4, FLOOR_Y + 1, HZ1 - 3, MID_X - doorHalf - 1, doorSpring + 2, HZ1 + 2, p.stoneTrim);
+  g.box(MID_X + doorHalf + 1, FLOOR_Y + 1, HZ1 - 3, MID_X + doorHalf + 4, doorSpring + 2, HZ1 + 2, p.stoneTrim);
+  archRing(frontWall, {
+    center: MID_X,
+    spring: doorSpring,
+    radius: doorHalf,
+    thickness: 4,
+    depth: 5,
+    stone: p.stoneTrim,
+    joint: p.stoneBase,
+    key: p.castIron,
+  });
+  // Timber lintel beam & glowing hunter ward-rune inlay above portal arch
+  g.box(MID_X - doorHalf - 5, 45, HZ1 - 3, MID_X + doorHalf + 5, 50, HZ1 + 2, p.timberDark);
+  g.box(MID_X - 3, 46, HZ1 + 1, MID_X + 3, 48, HZ1 + 3, p.wardRune, 'emissive_rune');
 
-  // Twin copper-pot porch gate lanterns seated on front porch pedestals (emissive_glow 3x3x3)
-  for (const lx of [41, 73]) {
-    const lz = 81;
-    const ly = FLOOR_Y + 11;
-    g.box(lx - 1, ly - 1, lz - 1, lx + 1, ly - 1, lz + 1, p.castIron);
-    g.box(lx - 1, ly, lz - 1, lx + 1, ly + 2, lz + 1, p.lanternGlow, 'emissive_glow');
-    g.box(lx - 1, ly + 3, lz - 1, lx + 1, ly + 3, lz + 1, p.copperPot);
-    g.set(lx, ly + 4, lz, p.castIron);
+  // Damp-proof front porch (+Z, x = 61..123, z = 113..130) with knee braces & riveted iron collars
+  for (const px of [64, 115]) {
+    g.box(px, FLOOR_Y + 1, 123, px + 5, FLOOR_Y + 16, 128, p.stoneTrim);
+    g.box(px + 1, FLOOR_Y + 17, 124, px + 4, 51, 127, p.timberDark);
+    g.box(px, FLOOR_Y + 16, 123, px + 5, FLOOR_Y + 17, 128, p.castIron);
+    g.set(px + 2, FLOOR_Y + 16, 128, p.ironRivet);
+    g.box(px + 1, 49, HZ1, px + 4, 51, 127, p.timberDark);
+    // Diagonal timber knee braces under porch eaves beam
+    for (let k = 0; k < 5; k += 1) {
+      g.box(px + 1, 42 + k, 122 - k, px + 4, 44 + k, 123 - k, p.timberWarm);
+    }
+  }
+  g.box(61, 49, 123, 123, 51, 128, p.timberDark);
+  // Exposed porch canopy rafter tails with endgrain tips
+  for (let rx = 64; rx <= 120; rx += 8) {
+    g.box(rx, 50, 128, rx + 1, 51, 130, p.timberDark);
+    g.box(rx, 50, 131, rx + 1, 51, 131, p.logEndgrain);
+  }
+  // Sloped porch shingle canopy (6-connected overlap)
+  for (let step = 0; step <= 9; step += 1) {
+    const py = 52 + step;
+    const pz1 = 130 - step * 2;
+    const pz0 = Math.max(HZ1, pz1 - 3);
+    g.box(59, py, pz0, 125, py, pz1, step % 2 === 0 ? p.roofMain : p.roofRidge);
+  }
+  // Projecting wrought-iron sign bracket at front-west porch corner (x = 62)
+  g.box(61, 46, 126, 64, 48, 134, p.castIron);
+
+  // Twin copper-pot porch gate lanterns seated on front porch pedestals (emissive_glow)
+  for (const lx of [66, 117]) {
+    const lz = 130;
+    const ly = FLOOR_Y + 18;
+    g.box(lx - 2, ly - 1, lz - 2, lx + 2, ly - 1, lz + 2, p.castIron);
+    g.box(lx - 1, ly, lz - 1, lx + 1, ly + 3, lz + 1, p.lanternGlow, 'emissive_glow');
+    g.box(lx - 2, ly + 4, lz - 2, lx + 2, ly + 5, lz + 2, p.copperPot);
+    g.box(lx, ly + 6, lz, lx, ly + 7, lz, p.castIron);
   }
 
-  // 4. Warm-Lit Wooden Mullion Windows on All 4 Facades (paired with glassPanes)
+  // 4. Warm-Lit Deep-Recessed Wooden Mullion Windows on All 4 Facades (paired with 10 glassPanes)
   const cutWindow = (x0, y0, z0, x1, y1, z1, axis) => {
     g.clearBox(x0, y0, z0, x1, y1, z1);
     if (axis === 'z' || axis === '-z') {
       const zf = axis === 'z' ? z1 : z0;
-      g.box(x0 - 1, y0 - 1, zf - 1, x1 + 1, y0 - 1, zf + 1, p.stoneTrim);
-      g.box(x0 - 1, y1 + 1, zf - 1, x1 + 1, y1 + 1, zf + 1, p.timberDark);
+      const out = axis === 'z' ? 1 : -1;
+      g.box(x0 - 2, y0 - 2, zf - 1, x1 + 2, y0 - 1, zf + out * 2, p.stoneTrim);
+      g.box(x0 - 2, y1 + 1, zf - 1, x1 + 2, y1 + 3, zf + out * 2, p.timberDark);
+      g.box(x0 - 2, y0, zf - 1, x0 - 1, y1, zf + out, p.timberDark);
+      g.box(x1 + 1, y0, zf - 1, x1 + 2, y1, zf + out, p.timberDark);
       const mx = Math.floor((x0 + x1) * 0.5);
+      const my = Math.floor((y0 + y1) * 0.5);
       g.box(mx, y0, zf, mx, y1, zf, p.timberWarm);
+      g.box(x0, my, zf, x1, my, zf, p.timberWarm);
     } else {
       const xf = axis === 'x' ? x1 : x0;
-      g.box(xf - 1, y0 - 1, z0 - 1, xf + 1, y0 - 1, z1 + 1, p.stoneTrim);
-      g.box(xf - 1, y1 + 1, z0 - 1, xf + 1, y1 + 1, z1 + 1, p.timberDark);
+      const out = axis === 'x' ? 1 : -1;
+      g.box(xf - 1, y0 - 2, z0 - 2, xf + out * 2, y0 - 1, z1 + 2, p.stoneTrim);
+      g.box(xf - 1, y1 + 1, z0 - 2, xf + out * 2, y1 + 3, z1 + 2, p.timberDark);
+      g.box(xf - 1, y0, z0 - 2, xf + out, y1, z0 - 1, p.timberDark);
+      g.box(xf - 1, y0, z1 + 1, xf + out, y1, z1 + 2, p.timberDark);
       const mz = Math.floor((z0 + z1) * 0.5);
+      const my = Math.floor((y0 + y1) * 0.5);
       g.box(xf, y0, mz, xf, y1, mz, p.timberWarm);
+      g.box(xf, my, z0, xf, my, z1, p.timberWarm);
     }
   };
-  cutWindow(27, 16, HZ1 - 3, 35, 26, HZ1, 'z');
-  cutWindow(80, 16, HZ1 - 3, 88, 26, HZ1, 'z');
-  cutWindow(28, 16, HZ0, 38, 26, HZ0 + 3, '-z');
-  cutWindow(72, 16, HZ0, 82, 26, HZ0 + 3, '-z');
-  cutWindow(HX0, 16, 38, HX0 + 3, 26, 48, '-x');
-  cutWindow(HX1 - 3, 16, 52, HX1, 26, 61, 'x');
+  cutWindow(43, 26, HZ1 - 5, 56, 42, HZ1, 'z');
+  cutWindow(128, 26, HZ1 - 5, 141, 42, HZ1, 'z');
+  cutWindow(45, 26, HZ0, 61, 42, HZ0 + 5, '-z');
+  cutWindow(115, 26, HZ0, 131, 42, HZ0 + 5, '-z');
+  cutWindow(HX0, 26, 61, HX0 + 5, 42, 77, '-x');
+  cutWindow(HX1 - 5, 26, 83, HX1, 42, 98, 'x');
 
-  // 5. Pitched Stepped Timber-Shingle Roof (y = 42..66, 6-connected overlap)
-  const ROOF_MID_Z = 43;
-  const ROOF_HALF_Z = 29; // z = 14..72
-  for (let step = 0; step <= 23; step += 1) {
+  // 5. Pitched Stepped Timber-Shingle Roof (y = 67..106, exposed eaves rafter tails)
+  const ROOF_MID_Z = 69;
+  const ROOF_HALF_Z = 46; // z = 23..115
+  // Exposed timber eaves rafter tails along front & rear eaves
+  for (let rx = HX0 - 2; rx <= HX1 + 2; rx += 8) {
+    g.box(rx, PLATE_Y - 2, HZ0 - 3, rx + 1, PLATE_Y - 1, HZ0, p.timberDark);
+    g.box(rx, PLATE_Y - 2, HZ1, rx + 1, PLATE_Y - 1, HZ1 + 3, p.timberDark);
+  }
+  for (let step = 0; step <= 37; step += 1) {
     const ry = PLATE_Y + step;
     const rz0 = ROOF_MID_Z - (ROOF_HALF_Z - step);
     const rz1 = ROOF_MID_Z + (ROOF_HALF_Z - step);
     if (rz0 <= rz1) {
-      const col = step % 2 === 0 ? p.roofMain : p.roofRidge;
-      g.box(HX0 - 2, ry, rz0, HX1 + 2, ry, Math.min(rz0 + 3, rz1), col);
-      g.box(HX0 - 2, ry, Math.max(rz1 - 3, rz0), HX1 + 2, ry, rz1, col);
-      g.box(HX0, ry, rz0 + 1, HX0 + 2, ry, rz1 - 1, p.wallMain);
-      g.box(HX1 - 2, ry, rz0 + 1, HX1, ry, rz1 - 1, p.wallMain);
+      const col = step % 3 === 0 ? p.roofRidge : p.roofMain;
+      g.box(HX0 - 3, ry, rz0, HX1 + 3, ry, Math.min(rz0 + 4, rz1), col);
+      g.box(HX0 - 3, ry, Math.max(rz1 - 4, rz0), HX1 + 3, ry, rz1, col);
+      g.box(HX0, ry, rz0 + 2, HX0 + 3, ry, rz1 - 2, p.wallMain);
+      g.box(HX1 - 3, ry, rz0 + 2, HX1, ry, rz1 - 2, p.wallMain);
     }
   }
-  g.box(HX0 - 2, PLATE_Y + 23, ROOF_MID_Z - 1, HX1 + 2, PLATE_Y + 24, ROOF_MID_Z + 1, p.timberDark);
+  g.box(HX0 - 3, PLATE_Y + 37, ROOF_MID_Z - 2, HX1 + 3, PLATE_Y + 39, ROOF_MID_Z + 2, p.timberDark);
 
-  // 6. East-Rear Giant Cast-Iron Cauldron Hearth & Wide Iron-Banded Chimney Stack (y = 0..80)
-  // Hearth masonry bench & hollow firebox facing west (-X)
-  g.box(76, FLOOR_Y + 1, 24, 94, 14, 42, p.stoneBase);
-  g.clearBox(76, FLOOR_Y + 1, 29, 86, 11, 37);
-  // 3x3x3 roaring firebox ember coal bed seated on Floor 1 hearth floor (emissive_glow, 6-connected)
-  g.box(80, FLOOR_Y + 1, 32, 82, FLOOR_Y + 3, 34, p.emberGlow, 'emissive_glow');
+  // 6. East-Rear Giant Cast-Iron Cauldron Hearth (`archRing` firebox) & Wide Iron-Banded Chimney Stack (y = 0..127)
+  // Hearth masonry bench with soot-darkened firebox facing west (-X)
+  g.box(122, FLOOR_Y + 1, 38, 150, 22, 67, p.stoneBase);
+  g.box(122, 16, 38, 150, 22, 67, p.sootStone);
+  // Arched firebox mouth (`archRing`) carved cleanly facing west (-X)
+  const fbCenterZ = 53;
+  const fbSpring = 14;
+  const fbR = 6;
+  g.clearBox(121, FLOOR_Y + 1, fbCenterZ - fbR, 138, fbSpring, fbCenterZ + fbR);
+  for (let dz = -fbR; dz <= fbR; dz += 1) {
+    const ah = Math.floor(Math.sqrt(Math.max(0, fbR * fbR - dz * dz)));
+    g.clearBox(121, fbSpring, fbCenterZ + dz, 138, fbSpring + ah, fbCenterZ + dz);
+  }
+  const hearthFace = wallFrame(g, 'left', 122);
+  archRing(hearthFace, {
+    center: fbCenterZ,
+    spring: fbSpring,
+    radius: fbR,
+    thickness: 2,
+    depth: 3,
+    stone: p.sootStone,
+    joint: p.stoneBase,
+    key: p.castIron,
+  });
+  // Roaring firebox ember coal bed seated on Floor 1 hearth floor (emissive_glow)
+  g.box(128, FLOOR_Y + 1, 50, 132, FLOOR_Y + 5, 55, p.emberGlow, 'emissive_glow');
 
   // Giant Thick-Walled Cast-Iron Stew Cauldron seated over the firebox (dry cavity -> waterLayout v2)
-  g.box(POT_X0, 13, POT_Z0, POT_X1, POT_RIM_Y, POT_Z1, p.castIron);
-  g.clearBox(POT_X0 + 2, POT_FLOOR_Y + 1, POT_Z0 + 2, POT_X1 - 2, POT_RIM_Y, POT_Z1 - 2);
-  g.box(POT_X0 + 2, POT_FLOOR_Y, POT_Z0 + 2, POT_X1 - 2, POT_FLOOR_Y, POT_Z1 - 2, p.castIron);
-  // Copper cauldron rim accent handles
-  g.box(POT_X0 - 1, POT_RIM_Y - 2, 32, POT_X0, POT_RIM_Y - 1, 34, p.copperPot);
-  g.box(POT_X1, POT_RIM_Y - 2, 32, POT_X1 + 1, POT_RIM_Y - 1, 34, p.copperPot);
+  g.box(POT_X0, 21, POT_Z0, POT_X1, POT_RIM_Y, POT_Z1, p.castIron);
+  g.box(POT_X0, 21, POT_Z0, POT_X1, 25, POT_Z1, p.castIronSoot);
+  g.clearBox(POT_X0 + 3, POT_FLOOR_Y + 1, POT_Z0 + 3, POT_X1 - 3, POT_RIM_Y, POT_Z1 - 3);
+  g.box(POT_X0 + 3, POT_FLOOR_Y, POT_Z0 + 3, POT_X1 - 3, POT_FLOOR_Y, POT_Z1 - 3, p.castIronSoot);
+  // Riveted copper cauldron rim accent handles
+  g.box(POT_X0 - 2, POT_RIM_Y - 3, 51, POT_X0, POT_RIM_Y - 1, 54, p.copperPot);
+  g.box(POT_X1, POT_RIM_Y - 3, 51, POT_X1 + 2, POT_RIM_Y - 1, 54, p.copperPot);
 
-  // Wide projecting stone chimney stack on east wall rising continuously to y = 80
-  g.box(92, 0, 26, 103, 79, 41, p.stoneBase);
-  g.clearBox(95, 22, 29, 100, 79, 38); // continuous hollow vertical smoke flue
-  for (const cy of [42, 56, 70, 78]) {
-    g.box(91, cy, 25, 104, cy + 1, 42, p.castIron);
-    g.clearBox(95, cy, 29, 100, cy + 1, 38);
+  // Wide projecting stone chimney stack on east wall rising continuously to y = 127 (8.00m)
+  g.box(147, 0, 42, 165, 118, 66, p.stoneBase);
+  g.box(147, 92, 42, 165, 118, 66, p.sootStone);
+  // Multi-stepped corbeled chimney crown (烟囱叠涩帽, y = 119..127)
+  g.box(146, 119, 41, 166, 121, 67, p.stoneTrim);
+  g.box(145, 122, 40, 167, 125, 68, p.sootStone);
+  g.box(144, 126, 39, 168, 127, 69, p.stoneTrim);
+  g.clearBox(152, 35, 46, 160, 129, 61); // continuous hollow vertical smoke flue
+  // Iron reinforcement bands with steel rivets around chimney shaft
+  for (const cy of [67, 90, 112, 124]) {
+    g.box(145, cy, 40, 167, cy + 1, 68, p.castIron);
+    for (const rz of [44, 54, 64]) {
+      g.set(167, cy, rz, p.ironRivet);
+    }
+    g.clearBox(152, cy, 46, 160, cy + 1, 61);
   }
 
   // 7. West-Terrace Dry-Masonry Stone Vegetable Wash Trough (waterLayout v2, zero static water)
   g.box(WASH_X0, 0, WASH_Z0, WASH_X1, WASH_RIM_Y, WASH_Z1, p.stoneTrim);
-  g.clearBox(WASH_X0 + 2, WASH_FLOOR_Y + 1, WASH_Z0 + 2, WASH_X1 - 2, WASH_RIM_Y, WASH_Z1 - 2);
-  g.box(WASH_X0 + 2, WASH_FLOOR_Y, WASH_Z0 + 2, WASH_X1 - 2, WASH_FLOOR_Y, WASH_Z1 - 2, p.stoneBase);
+  g.box(WASH_X0, 0, WASH_Z0, WASH_X1, 3, WASH_Z1, p.dampStone);
+  g.clearBox(WASH_X0 + 3, WASH_FLOOR_Y + 1, WASH_Z0 + 3, WASH_X1 - 3, WASH_RIM_Y, WASH_Z1 - 3);
+  g.box(WASH_X0 + 3, WASH_FLOOR_Y, WASH_Z0 + 3, WASH_X1 - 3, WASH_FLOOR_Y, WASH_Z1 - 3, p.stoneBase);
   // Wooden roof-eave rainwater spout feeding the west wash trough (pour flow)
-  g.box(17, 22, 70, 18, PLATE_Y - 1, 72, p.timberDark);
-  g.box(17, 22, 71, 18, 23, 76, p.copperPot);
+  g.box(27, 35, 112, 29, PLATE_Y - 1, 115, p.timberDark);
+  g.box(27, 35, 114, 29, 37, 122, p.copperPot);
 
   // 8. Interior Culinary Furnishings: Butcher Block, Larder Chest, Bunk, Journal Desk & Stool
   // Heavy butcher-block prep table
-  g.box(34, FLOOR_Y + 1, 36, 48, FLOOR_Y + 8, 44, p.timberWarm);
-  g.box(36, FLOOR_Y + 9, 38, 42, FLOOR_Y + 10, 41, p.bunkCloth); // monster cut
-  g.box(44, FLOOR_Y + 9, 39, 46, FLOOR_Y + 9, 42, p.castIron); // cleaver
+  g.box(54, FLOOR_Y + 1, 58, 77, FLOOR_Y + 13, 70, p.timberWarm);
+  g.box(54, FLOOR_Y + 12, 58, 77, FLOOR_Y + 13, 70, p.logEndgrain);
+  g.box(58, FLOOR_Y + 14, 61, 67, FLOOR_Y + 16, 66, p.bunkCloth); // monster cut
+  g.box(70, FLOOR_Y + 14, 62, 74, FLOOR_Y + 15, 67, p.castIron); // cleaver
   // Iron-bound hunter larder chest (16 slots)
-  g.box(24, FLOOR_Y + 1, 24, 35, FLOOR_Y + 8, 31, p.timberDark);
-  g.box(24, FLOOR_Y + 4, 24, 35, FLOOR_Y + 4, 31, p.castIron);
-  g.box(29, FLOOR_Y + 6, 31, 30, FLOOR_Y + 7, 31, p.copperPot);
+  g.box(38, FLOOR_Y + 1, 38, 56, FLOOR_Y + 13, 50, p.timberDark);
+  g.box(38, FLOOR_Y + 6, 38, 56, FLOOR_Y + 7, 50, p.castIron);
+  g.box(46, FLOOR_Y + 9, 50, 48, FLOOR_Y + 11, 50, p.copperPot);
   // Hunter rest bunk
-  g.box(46, FLOOR_Y + 1, 22, 64, FLOOR_Y + 5, 32, p.timberDark);
-  g.box(47, FLOOR_Y + 5, 23, 63, FLOOR_Y + 7, 31, p.bunkCloth);
-  g.box(47, FLOOR_Y + 7, 24, 52, FLOOR_Y + 8, 30, p.parchment);
+  g.box(74, FLOOR_Y + 1, 35, 102, FLOOR_Y + 8, 51, p.timberDark);
+  g.box(75, FLOOR_Y + 8, 37, 101, FLOOR_Y + 11, 50, p.bunkCloth);
+  g.box(75, FLOOR_Y + 11, 38, 83, FLOOR_Y + 13, 48, p.parchment);
   // Recipe journal side desk & parchment ledger
-  g.box(24, FLOOR_Y + 1, 52, 33, FLOOR_Y + 7, 59, p.timberWarm);
-  g.box(26, FLOOR_Y + 8, 54, 31, FLOOR_Y + 8, 57, p.parchment);
+  g.box(38, FLOOR_Y + 1, 83, 53, FLOOR_Y + 11, 94, p.timberWarm);
+  g.box(42, FLOOR_Y + 12, 86, 50, FLOOR_Y + 13, 91, p.parchment);
   // Dining stool beside cauldron
-  g.box(64, FLOOR_Y + 1, 42, 68, FLOOR_Y + 4, 46, p.timberDark);
-  g.box(63, FLOOR_Y + 5, 41, 69, FLOOR_Y + 5, 47, p.timberWarm);
+  g.box(102, FLOOR_Y + 1, 67, 109, FLOOR_Y + 7, 74, p.timberDark);
+  g.box(101, FLOOR_Y + 8, 66, 110, FLOOR_Y + 9, 75, p.timberWarm);
 
   // 9. Four Front Banner Brackets for Hunter Culinary Banners
-  for (const bx of [24, 42, 73, 91]) {
-    g.box(bx - 2, 34, HZ1, bx + 2, 35, HZ1 + 3, p.castIron);
+  for (const bx of [38, 67, 117, 146]) {
+    g.box(bx - 3, 54, HZ1, bx + 3, 56, HZ1 + 5, p.castIron);
   }
 
   return g;
 }
 
 // ---------------------------------------------------------------------------
-// Separable Kinetic Sub-Meshes (localMinY = 0, zero double-offset)
+// Separable Kinetic Sub-Meshes (localMinY = 0, zero double-offset, 0.0625m)
 // ---------------------------------------------------------------------------
 
 function buildSafehouseDoorGrid(p) {
-  const sg = new VoxelCraftGrid(15, 22, 3, { voxelSizeMeters: VS });
-  sg.box(0, 0, 0, 14, 21, 2, p.timberDark);
-  sg.box(1, 1, 1, 13, 20, 1, p.timberWarm);
-  for (const sy of [3, 11, 18]) {
-    sg.box(0, sy, 0, 14, sy + 1, 2, p.castIron);
-    sg.box(2, sy, 2, 3, sy + 1, 2, p.copperPot);
-    sg.box(11, sy, 2, 12, sy + 1, 2, p.copperPot);
+  const sg = new VoxelCraftGrid(24, 35, 4, { voxelSizeMeters: VS });
+  sg.box(0, 0, 0, 23, 34, 3, p.timberDark);
+  sg.box(2, 2, 1, 21, 32, 2, p.timberWarm);
+  for (const sy of [5, 17, 28]) {
+    sg.box(0, sy, 0, 23, sy + 2, 3, p.castIron);
+    sg.box(3, sy + 1, 3, 5, sy + 1, 3, p.copperPot);
+    sg.box(18, sy + 1, 3, 20, sy + 1, 3, p.copperPot);
   }
-  sg.box(11, 9, 2, 13, 12, 2, p.copperPot);
+  sg.box(18, 14, 3, 21, 19, 3, p.copperPot);
   return sg;
 }
 
 function buildCauldronSignGrid(p) {
-  // Hanging cast-iron mini-cauldron & signboard (12 x 8 x 3)
-  const sg = new VoxelCraftGrid(12, 8, 3, { voxelSizeMeters: VS });
-  sg.box(2, 6, 1, 2, 7, 1, p.castIron);
-  sg.box(9, 6, 1, 9, 7, 1, p.castIron);
-  sg.box(1, 1, 0, 10, 5, 2, p.timberDark);
-  sg.box(2, 2, 0, 9, 4, 2, p.bannerOchre);
-  sg.box(4, 1, 1, 7, 4, 2, p.castIron); // cauldron emblem
-  sg.box(5, 4, 1, 6, 4, 2, p.copperPot);
+  // Hanging cast-iron mini-cauldron & signboard (19 x 13 x 4)
+  const sg = new VoxelCraftGrid(19, 13, 4, { voxelSizeMeters: VS });
+  sg.box(3, 10, 1, 4, 12, 2, p.castIron);
+  sg.box(14, 10, 1, 15, 12, 2, p.castIron);
+  sg.box(1, 2, 0, 17, 9, 3, p.timberDark);
+  sg.box(3, 3, 0, 15, 8, 3, p.bannerOchre);
+  sg.box(6, 2, 1, 12, 7, 3, p.castIron); // cauldron emblem
+  sg.box(8, 7, 1, 10, 7, 3, p.copperPot);
   return sg;
 }
 
 function buildHerbLanternGrid(p) {
-  const sg = new VoxelCraftGrid(6, 9, 6, { voxelSizeMeters: VS });
-  sg.box(1, 0, 1, 4, 1, 4, p.copperPot);
-  sg.box(2, 2, 2, 3, 4, 3, p.lanternGlow, 'emissive_glow');
-  sg.box(1, 5, 1, 4, 5, 4, p.castIron);
-  sg.box(2, 6, 2, 3, 8, 3, p.castIron);
+  const sg = new VoxelCraftGrid(10, 14, 10, { voxelSizeMeters: VS });
+  sg.box(2, 0, 2, 7, 2, 7, p.copperPot);
+  sg.box(3, 3, 3, 6, 7, 6, p.lanternGlow, 'emissive_glow');
+  sg.box(2, 8, 2, 7, 9, 7, p.castIron);
+  sg.box(4, 10, 4, 5, 13, 5, p.castIron);
   return sg;
 }
 
@@ -609,25 +718,25 @@ export function build(id = entryId, ctx = {}) {
 
   // 10 Warm-Lit Window & Porch Lantern Glass Panes
   const glassPanes = Object.freeze([
-    Object.freeze({ position: Object.freeze([toX(31), toY(21), toZ(HZ1 + 0.1)]), size: Object.freeze([0.85, 1.05]), rotation: Object.freeze([0, 0, 0]), tint: 0xf5ad4c, opacity: 0.46 }),
-    Object.freeze({ position: Object.freeze([toX(84), toY(21), toZ(HZ1 + 0.1)]), size: Object.freeze([0.85, 1.05]), rotation: Object.freeze([0, 0, 0]), tint: 0xf5ad4c, opacity: 0.46 }),
-    Object.freeze({ position: Object.freeze([toX(33), toY(21), toZ(HZ0 - 0.1)]), size: Object.freeze([1.0, 1.05]), rotation: Object.freeze([0, 0, 0]), tint: 0xf5ad4c, opacity: 0.46 }),
-    Object.freeze({ position: Object.freeze([toX(77), toY(21), toZ(HZ0 - 0.1)]), size: Object.freeze([1.0, 1.05]), rotation: Object.freeze([0, 0, 0]), tint: 0xf5ad4c, opacity: 0.46 }),
-    Object.freeze({ position: Object.freeze([toX(HX0 - 0.1), toY(21), toZ(43)]), size: Object.freeze([1.0, 1.05]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]), tint: 0xf5ad4c, opacity: 0.46 }),
-    Object.freeze({ position: Object.freeze([toX(HX1 + 0.1), toY(21), toZ(56.5)]), size: Object.freeze([0.9, 1.05]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]), tint: 0xf5ad4c, opacity: 0.46 }),
+    Object.freeze({ position: Object.freeze([toX(49.5), toY(34), toZ(HZ1 + 0.2)]), size: Object.freeze([0.85, 1.05]), rotation: Object.freeze([0, 0, 0]), tint: 0xf5ad4c, opacity: 0.46 }),
+    Object.freeze({ position: Object.freeze([toX(134.5), toY(34), toZ(HZ1 + 0.2)]), size: Object.freeze([0.85, 1.05]), rotation: Object.freeze([0, 0, 0]), tint: 0xf5ad4c, opacity: 0.46 }),
+    Object.freeze({ position: Object.freeze([toX(53), toY(34), toZ(HZ0 - 0.2)]), size: Object.freeze([1.0, 1.05]), rotation: Object.freeze([0, 0, 0]), tint: 0xf5ad4c, opacity: 0.46 }),
+    Object.freeze({ position: Object.freeze([toX(123), toY(34), toZ(HZ0 - 0.2)]), size: Object.freeze([1.0, 1.05]), rotation: Object.freeze([0, 0, 0]), tint: 0xf5ad4c, opacity: 0.46 }),
+    Object.freeze({ position: Object.freeze([toX(HX0 - 0.2), toY(34), toZ(69)]), size: Object.freeze([1.0, 1.05]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]), tint: 0xf5ad4c, opacity: 0.46 }),
+    Object.freeze({ position: Object.freeze([toX(HX1 + 0.2), toY(34), toZ(90.5)]), size: Object.freeze([0.9, 1.05]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]), tint: 0xf5ad4c, opacity: 0.46 }),
     // Copper-pot porch lantern panes
-    Object.freeze({ position: Object.freeze([toX(41), toY(FLOOR_Y + 12), toZ(82.6)]), size: Object.freeze([0.32, 0.34]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd78c, opacity: 0.4 }),
-    Object.freeze({ position: Object.freeze([toX(42.6), toY(FLOOR_Y + 12), toZ(81)]), size: Object.freeze([0.32, 0.34]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]), tint: 0xffd78c, opacity: 0.4 }),
-    Object.freeze({ position: Object.freeze([toX(73), toY(FLOOR_Y + 12), toZ(82.6)]), size: Object.freeze([0.32, 0.34]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd78c, opacity: 0.4 }),
-    Object.freeze({ position: Object.freeze([toX(74.6), toY(FLOOR_Y + 12), toZ(81)]), size: Object.freeze([0.32, 0.34]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]), tint: 0xffd78c, opacity: 0.4 }),
+    Object.freeze({ position: Object.freeze([toX(66), toY(FLOOR_Y + 20), toZ(132.2)]), size: Object.freeze([0.32, 0.34]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd78c, opacity: 0.4 }),
+    Object.freeze({ position: Object.freeze([toX(68.2), toY(FLOOR_Y + 20), toZ(130)]), size: Object.freeze([0.32, 0.34]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]), tint: 0xffd78c, opacity: 0.4 }),
+    Object.freeze({ position: Object.freeze([toX(117), toY(FLOOR_Y + 20), toZ(132.2)]), size: Object.freeze([0.32, 0.34]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd78c, opacity: 0.4 }),
+    Object.freeze({ position: Object.freeze([toX(119.2), toY(FLOOR_Y + 20), toZ(130)]), size: Object.freeze([0.32, 0.34]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]), tint: 0xffd78c, opacity: 0.4 }),
   ]);
 
   // 4 Culinary Hunter Banners & Porch Eave Curtains (`clothParts`, pin: 'top')
   const clothParts = Object.freeze([
-    Object.freeze({ position: Object.freeze([toX(24), +(toY(34) - 0.55).toFixed(4), toZ(HZ1 + 3.2)]), size: Object.freeze([0.48, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0x9e5a34, pin: 'top', amplitude: 0.09, phase: 0.1 }),
-    Object.freeze({ position: Object.freeze([toX(42), +(toY(34) - 0.55).toFixed(4), toZ(HZ1 + 3.2)]), size: Object.freeze([0.48, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0x536b3e, pin: 'top', amplitude: 0.09, phase: 0.8 }),
-    Object.freeze({ position: Object.freeze([toX(73), +(toY(34) - 0.55).toFixed(4), toZ(HZ1 + 3.2)]), size: Object.freeze([0.48, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0x536b3e, pin: 'top', amplitude: 0.09, phase: 1.5 }),
-    Object.freeze({ position: Object.freeze([toX(91), +(toY(34) - 0.55).toFixed(4), toZ(HZ1 + 3.2)]), size: Object.freeze([0.48, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0x9e5a34, pin: 'top', amplitude: 0.09, phase: 2.2 }),
+    Object.freeze({ position: Object.freeze([toX(38), +(toY(54) - 0.55).toFixed(4), toZ(HZ1 + 5.2)]), size: Object.freeze([0.48, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0x9e5a34, pin: 'top', amplitude: 0.09, phase: 0.1 }),
+    Object.freeze({ position: Object.freeze([toX(67), +(toY(54) - 0.55).toFixed(4), toZ(HZ1 + 5.2)]), size: Object.freeze([0.48, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0x536b3e, pin: 'top', amplitude: 0.09, phase: 0.8 }),
+    Object.freeze({ position: Object.freeze([toX(117), +(toY(54) - 0.55).toFixed(4), toZ(HZ1 + 5.2)]), size: Object.freeze([0.48, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0x536b3e, pin: 'top', amplitude: 0.09, phase: 1.5 }),
+    Object.freeze({ position: Object.freeze([toX(146), +(toY(54) - 0.55).toFixed(4), toZ(HZ1 + 5.2)]), size: Object.freeze([0.48, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0x9e5a34, pin: 'top', amplitude: 0.09, phase: 2.2 }),
   ]);
 
   // Strict v2 waterLayout: west stone wash trough + interior giant cauldron simmering broth pool
@@ -637,10 +746,10 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'vegetable_wash_trough',
         outlineXZ: Object.freeze([
-          Object.freeze([toX(WASH_X0 + 2), toZ(WASH_Z0 + 2)]),
-          Object.freeze([toX(WASH_X1 - 2), toZ(WASH_Z0 + 2)]),
-          Object.freeze([toX(WASH_X1 - 2), toZ(WASH_Z1 - 2)]),
-          Object.freeze([toX(WASH_X0 + 2), toZ(WASH_Z1 - 2)]),
+          Object.freeze([toX(WASH_X0 + 3), toZ(WASH_Z0 + 3)]),
+          Object.freeze([toX(WASH_X1 - 3), toZ(WASH_Z0 + 3)]),
+          Object.freeze([toX(WASH_X1 - 3), toZ(WASH_Z1 - 3)]),
+          Object.freeze([toX(WASH_X0 + 3), toZ(WASH_Z1 - 3)]),
         ]),
         bottomY: toY(WASH_FLOOR_Y),
         levelY: toY(WASH_LEVEL_Y),
@@ -650,10 +759,10 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'cast_iron_broth_cauldron',
         outlineXZ: Object.freeze([
-          Object.freeze([toX(POT_X0 + 2), toZ(POT_Z0 + 2)]),
-          Object.freeze([toX(POT_X1 - 2), toZ(POT_Z0 + 2)]),
-          Object.freeze([toX(POT_X1 - 2), toZ(POT_Z1 - 2)]),
-          Object.freeze([toX(POT_X0 + 2), toZ(POT_Z1 - 2)]),
+          Object.freeze([toX(POT_X0 + 3), toZ(POT_Z0 + 3)]),
+          Object.freeze([toX(POT_X1 - 3), toZ(POT_Z0 + 3)]),
+          Object.freeze([toX(POT_X1 - 3), toZ(POT_Z1 - 3)]),
+          Object.freeze([toX(POT_X0 + 3), toZ(POT_Z1 - 3)]),
         ]),
         bottomY: toY(POT_FLOOR_Y),
         levelY: toY(POT_LEVEL_Y),
@@ -665,9 +774,9 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'eave_wash_spout_pour',
         kind: 'pour',
-        source: Object.freeze([toX(17.5), toY(22), toZ(75.5)]),
+        source: Object.freeze([toX(28), toY(35), toZ(121)]),
         receiver: 'vegetable_wash_trough',
-        landingXZ: Object.freeze([toX(18), toZ(76)]),
+        landingXZ: Object.freeze([toX(28.5), toZ(122)]),
         widthM: 0.12,
       }),
     ]),
@@ -675,9 +784,9 @@ export function build(id = entryId, ctx = {}) {
 
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
-  const doorPivot = Object.freeze([toX(57.5), toY(FLOOR_Y + 1), toZ(HZ1 - 1)]);
-  const signPivot = Object.freeze([toX(39), toY(22), toZ(83)]);
-  const lanternPivot = Object.freeze([toX(MID_X), toY(22), toZ(78.5)]);
+  const doorPivot = Object.freeze([toX(MID_X), toY(FLOOR_Y + 1), toZ(HZ1 - 2)]);
+  const signPivot = Object.freeze([toX(62.5), toY(35), toZ(133)]);
+  const lanternPivot = Object.freeze([toX(MID_X), toY(35), toZ(125.5)]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: doorPivot }),

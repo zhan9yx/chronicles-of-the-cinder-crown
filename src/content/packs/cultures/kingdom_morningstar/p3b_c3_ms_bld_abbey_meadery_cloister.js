@@ -1,31 +1,22 @@
 /**
  * @file src/content/packs/cultures/kingdom_morningstar/p3b_c3_ms_bld_abbey_meadery_cloister.js
- * Phase 3 (Wave P3B12 Seat 2) Standalone Kingdom of the Morningstar Module:
+ * Phase 3 (Wave P3B12 Seat 2, U1F07 Variant B 6.25cm Fine-Carved Upgrade)
+ * Standalone Kingdom of the Morningstar Module:
  * `c3_ms_bld_abbey_meadery_cloister` - 金穗修道院蜂蜜酿酒回廊坊
  * (Golden-Ear Abbey Meadery Cloister).
  *
- * Phase 3 P3B12 Engineering & Kingdom of the Morningstar Guarantees:
- *  1. Resolves `levels_disconnected`: connects the 1F Abbey Meadery Nave & Cloister
- *     (`0.0m`) to the 2F Rose-Window Honey Loft (`3.40m`) via a continuous 17-step
- *     solid oak interior staircase (`1.20m` wide, rise `0.20m`, tread `0.30m`) with an
- *     unobstructed stairwell (`>= 2.80m` headroom at every step and landing), plus wide
- *     clear portals carved via `g.clearBox` (South Gatehouse `2.00m x 2.60m`, North Nave
- *     Portal `2.00m x 2.60m`, East & West Cloister Arcades, zero glass in passages,
- *     `detached_cells = 0`).
- *  2. Heritage Morningstar Abbey Meadery Silhouette: warm white-limestone arched cloister
- *     arcades, blue-grey slate pitched monastic roofs, oak mead aging casks on cradles,
- *     Morningstar stained-glass rose windows, central herb-and-moss garth with dry-carved
- *     octagonal limestone cistern paired with canonical 3D `waterLayout` v2 (zero baked
- *     water voxels), and NE burnished-copper honey-boiling kettle hearth with a true
- *     continuous hollow vertical stone chimney flue.
- *  3. Nocturnal Amber Glow & Grounded Banners: moderate warm amber gatehouse, cloister,
- *     and cupola lanterns (`emissive_lamp`) plus hearth embers; four crimson-and-gold
- *     abbey banners (`pin: 'top'`) suspended strictly below solid stone-anchored brackets.
- *  4. Real separable named movable child submesh `abbey_honeycomb_sign` built in its own
- *     `VoxelCraftGrid` with real voxel `buffers` and mounted on `handle.object3D`, with
- *     top-level static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`,
- *     `furnishingMeta`, `kineticParts`, `atomicSpec`, `waterLayout`, `build`) passing
- *     `readAtomicSpec()` statically without calling `build()`.
+ * Variant B In-Place 0.0625m Fine-Carving Guarantees:
+ *  1. Preserves original silhouette, 2-story layout, clear portals, color palette,
+ *     all named exports, `kineticParts`, `atomicSpec`, `furnishingMeta`, `waterLayout`,
+ *     `glassPanes`, and `clothParts` within <= 8% metric bounds tolerance.
+ *  2. Upgraded to `VS = 0.0625` (1.6x voxel resolution) with `paint(kind, baseHex)`
+ *     surface grain across all masonry, slate, timber, metal, copper, and herb planes,
+ *     plus `wallFrame`, `archRing`, and `steppedPier` 6.25cm Gothic relief on all
+ *     facades, cloister arcades, gatehouse, and Morningstar rose-window surrounds.
+ *  3. Walkable 17-step solid oak interior staircase (1F 0.0m -> 2F 3.375m), unobstructed
+ *     2.00m x 2.625m portals, dry-carved octagonal limestone cistern (zero baked water),
+ *     NE copper honey-boiling kettle hearth with true continuous hollow chimney flue,
+ *     and separable movable child submesh `abbey_honeycomb_sign`.
  */
 
 import { Vector3, Quaternion } from 'three';
@@ -37,55 +28,60 @@ import {
   paint,
   finish,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c3_ms_bld_abbey_meadery_cloister';
 
-const VS = 0.10; // 100mm white limestone, blue-grey slate, oak cask & copper grain
-const GRID_W = 116; // 11.60m width
-const GRID_H = 104; // 10.40m height
-const GRID_D = 112; // 11.20m depth
+const VS = 0.0625; // 62.5mm fine-carved white limestone, blue-grey slate, oak cask & copper grain
+const GRID_W = 186; // 11.625m width (116 * 1.6)
+const GRID_H = 166; // 10.375m height (104 * 1.6)
+const GRID_D = 179; // 11.1875m depth (112 * 1.6)
 
 const GRADE = 0; // Flush ground seating at Y = 0 (bufMinY === 0, groundOffsetY === 0)
-const FLOOR2 = 34; // 2F Honey-Loft & Rose-Window Scriptorium deck = 3.40m
-const PLATE = 64; // North Abbey Nave eave plate = 6.40m
-const ARCADE_PLATE = 34; // East/West cloister arcade eave = 3.40m
+const FLOOR2 = 54; // 2F Honey-Loft & Rose-Window Scriptorium deck = 3.375m
+const PLATE = 102; // North Abbey Nave eave plate = 6.375m
+const ARCADE_PLATE = 54; // East/West cloister arcade eave = 3.375m
 
-// Compound footprint
-const A = 10; // West cloister outer wall
-const B = 106; // East cloister outer wall
-const C = 10; // North abbey nave outer wall
-const NAVE_S = 48; // South facade of 2-story North nave
-const D = 100; // South gatehouse outer wall
-const MID_X = Math.floor((A + B) / 2); // 58
+// Compound footprint (S = 1.6 proportional mapping)
+const A = 16; // West cloister outer wall
+const B = 170; // East cloister outer wall
+const C = 16; // North abbey nave outer wall
+const NAVE_S = 77; // South facade of 2-story North nave
+const D = 160; // South gatehouse outer wall
+const MID_X = Math.floor((A + B) / 2); // 93
 
 // Cloister arcade inner colonnade lines
-const WEST_ARC_IN = 26;
-const EAST_ARC_IN = 90;
+const WEST_ARC_IN = 42;
+const EAST_ARC_IN = 144;
 
-// Portals (2.00m wide x 2.60m tall, carved cleanly via g.clearBox)
-const DOOR_W = 20;
-const DOOR_H = 26;
+// Portals (2.00m wide x 2.625m tall, carved cleanly via g.clearBox)
+const DOOR_W = 32;
+const DOOR_H = 42;
 
 // Central dry-carved octagonal limestone cistern (zero baked water voxels)
 const CISTERN = Object.freeze({
-  x0: 50,
-  x1: 66,
-  z0: 66,
-  z1: 82,
-  floorY: 3,
-  rimY: 8,
+  x0: 80,
+  x1: 106,
+  z0: 106,
+  z1: 131,
+  floorY: 5,
+  rimY: 13,
 });
 
 // NE burnished-copper honey-boiling kettle hearth & hollow vertical chimney flue
-const HEARTH_CX = 94;
-const HEARTH_CZ = 20;
-const FLUE_TOP = 94;
+const HEARTH_CX = 150;
+const HEARTH_CZ = 32;
+const FLUE_TOP = 150;
 
 // Real separable named movable child submesh: forged-iron & honey-gold hanging meadery sign
 const SIGN_NODE = 'abbey_honeycomb_sign';
-const SIGN_VX = 73; // Mounted east of the 48..68 South gatehouse portal
-const SIGN_VY = 26; // Center at 2.60m (2.10m..3.10m), clear of ground passage
-const SIGN_VZ = D + 4; // 104
+const SIGN_VX = 117; // Mounted east of the South gatehouse portal
+const SIGN_VY = 42; // Center at 2.625m, clear of ground passage
+const SIGN_VZ = D + 6; // 166
 
 function toLocalX(gx) {
   return +((gx - GRID_W * 0.5) * VS).toFixed(4);
@@ -105,14 +101,14 @@ const SIGN_CENTER_WORLD = Object.freeze([
 
 const SIGN_PIVOT_WORLD = Object.freeze([
   toLocalX(SIGN_VX),
-  toLocalY(SIGN_VY + 5),
+  toLocalY(SIGN_VY + 8),
   toLocalZ(SIGN_VZ),
 ]);
 
-const CISTERN_MIN_X = toLocalX(CISTERN.x0 + 2);
-const CISTERN_MAX_X = toLocalX(CISTERN.x1 - 2);
-const CISTERN_MIN_Z = toLocalZ(CISTERN.z0 + 2);
-const CISTERN_MAX_Z = toLocalZ(CISTERN.z1 - 2);
+const CISTERN_MIN_X = toLocalX(CISTERN.x0 + 3);
+const CISTERN_MAX_X = toLocalX(CISTERN.x1 - 3);
+const CISTERN_MIN_Z = toLocalZ(CISTERN.z0 + 3);
+const CISTERN_MAX_Z = toLocalZ(CISTERN.z1 - 3);
 
 // Canonical 3D waterLayout v2 for the central dry-carved cloister cistern
 export const waterLayout = Object.freeze({
@@ -127,7 +123,7 @@ export const waterLayout = Object.freeze({
         Object.freeze([CISTERN_MIN_X, CISTERN_MAX_Z]),
       ]),
       bottomY: toLocalY(CISTERN.floorY + 1),
-      levelY: toLocalY(CISTERN.rimY - 1),
+      levelY: toLocalY(CISTERN.rimY - 2),
       rimY: toLocalY(CISTERN.rimY),
       waveM: 0.012,
     }),
@@ -146,7 +142,7 @@ const CENTRAL_CISTERN_BASIN = Object.freeze({
     minZ: CISTERN_MIN_Z,
     maxZ: CISTERN_MAX_Z,
   }),
-  waterLevelY: toLocalY(CISTERN.rimY - 1),
+  waterLevelY: toLocalY(CISTERN.rimY - 2),
   dryCarved: true,
 });
 
@@ -155,19 +151,19 @@ const FACILITIES = Object.freeze([
     id: 'abbey_kettle_brewing',
     kind: 'brewing_kettle',
     label: '东北紫铜煮蜜酿酒釜',
-    positionLocal: Object.freeze([toLocalX(HEARTH_CX), 0.9, toLocalZ(HEARTH_CZ + 2)]),
+    positionLocal: Object.freeze([toLocalX(HEARTH_CX), 0.9, toLocalZ(HEARTH_CZ + 3)]),
   }),
   Object.freeze({
     id: 'abbey_cistern_water',
     kind: 'water_cistern',
     label: '回廊中庭八角石砌洗瓶池',
-    positionLocal: Object.freeze([toLocalX(MID_X), toLocalY(CISTERN.rimY), toLocalZ(74)]),
+    positionLocal: Object.freeze([toLocalX(MID_X), toLocalY(CISTERN.rimY), toLocalZ(118)]),
   }),
   Object.freeze({
     id: 'abbey_vintage_ledger',
     kind: 'scriptorium_lectern',
     label: '二层晨星年份蜜酒抄录台',
-    positionLocal: Object.freeze([toLocalX(80), toLocalY(FLOOR2 + 10), toLocalZ(28)]),
+    positionLocal: Object.freeze([toLocalX(128), toLocalY(FLOOR2 + 16), toLocalZ(45)]),
   }),
 ]);
 
@@ -190,7 +186,7 @@ export const interiorMeta = Object.freeze({
   walkable: true,
   stories: 2,
   floors: 2,
-  storyHeightsMeters: Object.freeze([3.4, 3.0]),
+  storyHeightsMeters: Object.freeze([3.375, 3.0]),
   doorBaseY: 0,
   doorClearanceMeters: Object.freeze({
     width: +(DOOR_W * VS).toFixed(4),
@@ -217,7 +213,7 @@ export const interiorMeta = Object.freeze({
         minY: 0,
         maxY: toLocalY(ARCADE_PLATE),
         minZ: toLocalZ(NAVE_S),
-        maxZ: toLocalZ(D - 2),
+        maxZ: toLocalZ(D - 3),
       }),
       features: Object.freeze([
         '东西白石尖券回廊与陈酿橡木蜜酒桶阵',
@@ -230,12 +226,12 @@ export const interiorMeta = Object.freeze({
       name: '一层铜釜煮蜜酿酒大厅',
       floor: 1,
       boundsMeters: Object.freeze({
-        minX: toLocalX(A + 3),
-        maxX: toLocalX(B - 3),
+        minX: toLocalX(A + 5),
+        maxX: toLocalX(B - 5),
         minY: 0,
         maxY: toLocalY(FLOOR2),
-        minZ: toLocalZ(C + 3),
-        maxZ: toLocalZ(NAVE_S - 2),
+        minZ: toLocalZ(C + 5),
+        maxZ: toLocalZ(NAVE_S - 4),
       }),
       features: Object.freeze([
         '东北红铜煮蜜釜灶膛与贯穿屋顶空心竖向烟道',
@@ -247,12 +243,12 @@ export const interiorMeta = Object.freeze({
       name: '二层玫瑰窗蜜酒窖藏与抄录阁',
       floor: 2,
       boundsMeters: Object.freeze({
-        minX: toLocalX(A + 3),
-        maxX: toLocalX(B - 3),
+        minX: toLocalX(A + 5),
+        maxX: toLocalX(B - 5),
         minY: toLocalY(FLOOR2),
         maxY: toLocalY(PLATE),
-        minZ: toLocalZ(C + 3),
-        maxZ: toLocalZ(NAVE_S - 2),
+        minZ: toLocalZ(C + 5),
+        maxZ: toLocalZ(NAVE_S - 4),
       }),
       features: Object.freeze([
         '南北晨星彩绘玫瑰窗与蓝灰瓦坡顶铜穹顶灯楼',
@@ -328,50 +324,50 @@ export const furnishingMeta = Object.freeze({
       id: 'sock_abbey_gatehouse_portal',
       kind: 'door_entry',
       label: '修院南门楼白石拱门',
-      approachLocal: makePose(MID_X, GRADE, D + 6, Math.PI),
-      contactLocal: makePose(MID_X, GRADE, D - 1, Math.PI),
-      exitLocal: makePose(MID_X, GRADE, D - 6, 0),
+      approachLocal: makePose(MID_X, GRADE, D + 10, Math.PI),
+      contactLocal: makePose(MID_X, GRADE, D - 2, Math.PI),
+      exitLocal: makePose(MID_X, GRADE, D - 10, 0),
     }),
     Object.freeze({
       id: 'sock_abbey_kettle_brewing',
       kind: 'workstation',
       label: '东北紫铜煮蜜酿酒釜',
-      approachLocal: makePose(86, GRADE, 26, Math.PI * 0.5),
-      contactLocal: makePose(HEARTH_CX, GRADE + 7, 23, Math.PI * 0.5),
-      exitLocal: makePose(84, GRADE, 28, -Math.PI * 0.5),
+      approachLocal: makePose(138, GRADE, 42, Math.PI * 0.5),
+      contactLocal: makePose(HEARTH_CX, GRADE + 11, 37, Math.PI * 0.5),
+      exitLocal: makePose(134, GRADE, 45, -Math.PI * 0.5),
     }),
     Object.freeze({
       id: 'sock_abbey_cistern_water',
       kind: 'water_trough',
       label: '回廊中庭八角石砌洗瓶池',
-      approachLocal: makePose(MID_X, GRADE, CISTERN.z1 + 5, Math.PI),
-      contactLocal: makePose(MID_X, GRADE + 7, CISTERN.z1, Math.PI),
-      exitLocal: makePose(MID_X, GRADE, CISTERN.z1 + 7, 0),
+      approachLocal: makePose(MID_X, GRADE, CISTERN.z1 + 8, Math.PI),
+      contactLocal: makePose(MID_X, GRADE + 11, CISTERN.z1, Math.PI),
+      exitLocal: makePose(MID_X, GRADE, CISTERN.z1 + 11, 0),
     }),
     Object.freeze({
       id: 'sock_abbey_kettle_hearth',
       kind: 'hearth_light',
       label: '酿酒厅红铜灶膛炉火',
-      approachLocal: makePose(86, GRADE, 24, Math.PI * 0.5),
-      contactLocal: makePose(HEARTH_CX, GRADE + 5, 22, Math.PI * 0.5),
-      exitLocal: makePose(84, GRADE, 26, -Math.PI * 0.5),
+      approachLocal: makePose(138, GRADE, 38, Math.PI * 0.5),
+      contactLocal: makePose(HEARTH_CX, GRADE + 8, 35, Math.PI * 0.5),
+      exitLocal: makePose(134, GRADE, 42, -Math.PI * 0.5),
     }),
     Object.freeze({
       id: 'sock_abbey_vintage_ledger',
       kind: 'text_lectern',
       label: '二层晨星年份蜜酒抄录台',
-      approachLocal: makePose(80, FLOOR2, 34, Math.PI),
-      contactLocal: makePose(80, FLOOR2 + 9, 28, Math.PI),
-      exitLocal: makePose(80, FLOOR2, 36, 0),
+      approachLocal: makePose(128, FLOOR2, 54, Math.PI),
+      contactLocal: makePose(128, FLOOR2 + 14, 45, Math.PI),
+      exitLocal: makePose(128, FLOOR2, 58, 0),
     }),
     Object.freeze({
       id: 'sock_abbey_sign_control',
       kind: 'mechanism_control',
       label: '门楼金穗蜂巢锻铁挂牌',
       part: SIGN_NODE,
-      approachLocal: makePose(SIGN_VX, GRADE, D + 8, Math.PI),
+      approachLocal: makePose(SIGN_VX, GRADE, D + 13, Math.PI),
       contactLocal: makePose(SIGN_VX, SIGN_VY, SIGN_VZ, Math.PI),
-      exitLocal: makePose(SIGN_VX, GRADE, D + 10, 0),
+      exitLocal: makePose(SIGN_VX, GRADE, D + 16, 0),
     }),
   ]),
 });
@@ -390,13 +386,13 @@ export const atomicSpec = Object.freeze({
       kind: 'station',
       domain: 'brewing',
       socket: 'sock_abbey_kettle_brewing',
-      at: Object.freeze([toLocalX(HEARTH_CX), 0.9, toLocalZ(HEARTH_CZ + 2)]),
+      at: Object.freeze([toLocalX(HEARTH_CX), 0.9, toLocalZ(HEARTH_CZ + 3)]),
     }),
     Object.freeze({
       id: 'abbey_cistern_water',
       kind: 'water',
       socket: 'sock_abbey_cistern_water',
-      at: Object.freeze([toLocalX(MID_X), toLocalY(CISTERN.rimY), toLocalZ(74)]),
+      at: Object.freeze([toLocalX(MID_X), toLocalY(CISTERN.rimY), toLocalZ(118)]),
     }),
     Object.freeze({
       id: 'abbey_kettle_hearth',
@@ -408,7 +404,7 @@ export const atomicSpec = Object.freeze({
       id: 'abbey_vintage_ledger',
       kind: 'text',
       socket: 'sock_abbey_vintage_ledger',
-      at: Object.freeze([toLocalX(80), toLocalY(FLOOR2 + 10), toLocalZ(28)]),
+      at: Object.freeze([toLocalX(128), toLocalY(FLOOR2 + 16), toLocalZ(45)]),
     }),
     Object.freeze({
       id: 'abbey_sign_control',
@@ -423,7 +419,9 @@ export const atomicSpec = Object.freeze({
 const PAL = Object.freeze({
   limestone: 0xd8ccb8,
   limestoneLight: 0xe6ddd0,
+  limestoneWarm: 0xcabca5,
   quoinWarm: 0x9e9584,
+  mortarDeep: 0x7c7467,
   plinthDark: 0x665e54,
   slateRoof: 0x4d5b6e,
   slateDark: 0x3a4656,
@@ -435,8 +433,11 @@ const PAL = Object.freeze({
   copperKettle: 0xc2703a,
   copperPatina: 0x5c8b7e,
   honeyGold: 0xe3b13c,
+  gildedBrass: 0xc99632,
   herbMoss: 0x4e7c3e,
   herbDark: 0x385c2d,
+  herbSage: 0x6b9459,
+  herbBloom: 0xd9a84e,
   bannerCrimson: 0xa63434,
   emberGlow: 0xff7a28,
   lanternGlow: 0xffd97d,
@@ -444,354 +445,550 @@ const PAL = Object.freeze({
   roseBlueGlass: 0x4b74a8,
 });
 
+// Quantized paint helper keeps rich multi-tone architectural grain while staying inside vertex budget
+function coarsePaint(kind, baseHex, step = 4) {
+  const fn = paint(kind, baseHex);
+  return (x, y, z) => fn(
+    Math.floor(x / step) * step,
+    Math.floor(y / step) * step,
+    Math.floor(z / step) * step
+  );
+}
+
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+  const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
+  const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
+  const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
+  const by = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.max(y0, y1))));
+  const az = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
+  const bz = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.max(z0, z1))));
+  g.box(ax, ay, az, bx, by, bz, color, mat);
+}
+
 function buildHoneycombSignGrid() {
-  // Real separable movable child submesh: forged-iron frame & golden honeycomb crest sign
-  const sg = new VoxelCraftGrid(8, 10, 4, { voxelSizeMeters: VS });
+  // Real separable movable child submesh (1.6x resolution): forged-iron frame & golden honeycomb crest
+  const sg = new VoxelCraftGrid(13, 16, 6, { voxelSizeMeters: VS });
   const ironMat = paint('metal', PAL.forgedIron);
   const oakMat = paint('timber', PAL.oakDark);
   const goldMat = paint('metal', PAL.honeyGold);
+  const brassMat = paint('metal', PAL.gildedBrass);
 
-  // Top iron suspension rings (y = 8..9)
-  sg.box(1, 8, 1, 2, 9, 2, ironMat);
-  sg.box(5, 8, 1, 6, 9, 2, ironMat);
-
-  // Outer forged-iron border frame (y = 1..7)
-  sg.box(0, 1, 1, 7, 7, 2, ironMat);
-
-  // Recessed dark oak sign plaque (x = 1..6, y = 2..6)
-  sg.box(1, 2, 1, 6, 6, 2, oakMat);
-
-  // Raised golden honeycomb & morningstar emblem on both front and back faces
-  sg.box(3, 3, 0, 4, 5, 3, goldMat);
-  sg.box(2, 4, 0, 5, 4, 3, goldMat);
-
+  // Top iron suspension rings (y = 13..15)
+  sg.box(2, 13, 2, 3, 15, 3, ironMat);
+  sg.box(9, 13, 2, 10, 15, 3, ironMat);
+  // Outer forged-iron border frame (y = 2..12)
+  sg.box(0, 2, 2, 12, 12, 3, ironMat);
+  // Corner brass rivets
+  for (const rx of [1, 11]) {
+    for (const ry of [3, 11]) {
+      sg.box(rx, ry, 1, rx, ry, 4, brassMat);
+    }
+  }
+  // Recessed dark oak sign plaque (x = 2..10, y = 4..10)
+  sg.box(2, 4, 2, 10, 10, 3, oakMat);
+  // Raised sculpted golden honeycomb & morningstar emblem on both front and back faces
+  sg.box(5, 5, 1, 7, 9, 4, goldMat);
+  sg.box(4, 6, 1, 8, 8, 4, goldMat);
+  sg.box(6, 7, 0, 6, 7, 5, brassMat);
   // Bottom wrought-iron finial
-  sg.box(3, 0, 1, 4, 0, 2, ironMat);
+  sg.box(5, 0, 2, 7, 1, 3, ironMat);
   return sg;
 }
 
-function buildOakCask(g, x0, y0, z0, oakMat, darkMat, ironMat, axisZ = true) {
+function buildOakCask(g, x0, y0, z0, oakMat, darkMat, ironMat, goldMat, axisZ = true) {
   if (axisZ) {
     // Timber cradle feet grounded on floor
-    g.box(x0, y0, z0 + 1, x0 + 4, y0, z0 + 1, darkMat);
-    g.box(x0, y0, z0 + 5, x0 + 4, y0, z0 + 5, darkMat);
-    // Barrel belly
-    g.box(x0, y0 + 1, z0, x0 + 4, y0 + 5, z0 + 6, oakMat);
+    clampBox(g, x0, y0, z0 + 1, x0 + 7, y0 + 1, z0 + 2, darkMat);
+    clampBox(g, x0, y0, z0 + 8, x0 + 7, y0 + 1, z0 + 9, darkMat);
+    // Barrel belly with stave contour
+    clampBox(g, x0 + 1, y0 + 2, z0, x0 + 6, y0 + 8, z0 + 10, oakMat);
+    clampBox(g, x0, y0 + 3, z0 + 1, x0 + 7, y0 + 7, z0 + 9, oakMat);
     // Iron hoops
-    g.box(x0, y0 + 1, z0 + 1, x0 + 4, y0 + 5, z0 + 1, ironMat);
-    g.box(x0, y0 + 1, z0 + 5, x0 + 4, y0 + 5, z0 + 5, ironMat);
+    clampBox(g, x0, y0 + 2, z0 + 2, x0 + 7, y0 + 8, z0 + 2, ironMat, 'forged_metal');
+    clampBox(g, x0, y0 + 2, z0 + 8, x0 + 7, y0 + 8, z0 + 8, ironMat, 'forged_metal');
+    // Brass spigot on front head
+    clampBox(g, x0 + 3, y0 + 4, z0 + 10, x0 + 4, y0 + 5, z0 + 11, goldMat, 'forged_metal');
   } else {
-    g.box(x0 + 1, y0, z0, x0 + 1, y0, z0 + 4, darkMat);
-    g.box(x0 + 5, y0, z0, x0 + 5, y0, z0 + 4, darkMat);
-    g.box(x0, y0 + 1, z0, x0 + 6, y0 + 5, z0 + 4, oakMat);
-    g.box(x0 + 1, y0 + 1, z0, x0 + 1, y0 + 5, z0 + 4, ironMat);
-    g.box(x0 + 5, y0 + 1, z0, x0 + 5, y0 + 5, z0 + 4, ironMat);
+    clampBox(g, x0 + 1, y0, z0, x0 + 2, y0 + 1, z0 + 7, darkMat);
+    clampBox(g, x0 + 8, y0, z0, x0 + 9, y0 + 1, z0 + 7, darkMat);
+    clampBox(g, x0, y0 + 2, z0 + 1, x0 + 10, y0 + 8, z0 + 6, oakMat);
+    clampBox(g, x0 + 1, y0 + 3, z0, x0 + 9, y0 + 7, z0 + 7, oakMat);
+    clampBox(g, x0 + 2, y0 + 2, z0, x0 + 2, y0 + 8, z0 + 7, ironMat, 'forged_metal');
+    clampBox(g, x0 + 8, y0 + 2, z0, x0 + 8, y0 + 8, z0 + 7, ironMat, 'forged_metal');
+    clampBox(g, x0 + 10, y0 + 4, z0 + 3, x0 + 11, y0 + 5, z0 + 4, goldMat, 'forged_metal');
   }
 }
 
-function buildWallLantern(g, cx, yBase, cz, wallDx, wallDz, ironMat) {
-  // Iron wall bracket strictly anchored into the adjacent masonry wall
+function buildWallLantern(g, cx, yBase, cz, wallDx, wallDz, ironMat, goldMat) {
   const bx0 = Math.min(cx, cx + wallDx);
   const bx1 = Math.max(cx, cx + wallDx);
   const bz0 = Math.min(cz, cz + wallDz);
   const bz1 = Math.max(cz, cz + wallDz);
-  g.box(bx0, yBase + 3, bz0, bx1, yBase + 4, bz1, ironMat);
-  // Lantern cage cap & base
-  g.box(cx - 1, yBase + 3, cz - 1, cx + 1, yBase + 3, cz + 1, ironMat);
-  g.box(cx - 1, yBase, cz - 1, cx + 1, yBase, cz + 1, ironMat);
+  clampBox(g, bx0, yBase + 5, bz0, bx1, yBase + 6, bz1, ironMat, 'forged_metal');
+  // Lantern roof hood & base
+  clampBox(g, cx - 2, yBase + 5, cz - 2, cx + 2, yBase + 5, cz + 2, ironMat, 'forged_metal');
+  clampBox(g, cx - 1, yBase + 6, cz - 1, cx + 1, yBase + 6, cz + 1, goldMat, 'forged_metal');
+  clampBox(g, cx - 2, yBase, cz - 2, cx + 2, yBase, cz + 2, ironMat, 'forged_metal');
+  // Corner cage bars
+  for (const dx of [-1, 1]) {
+    for (const dz of [-1, 1]) {
+      clampBox(g, cx + dx, yBase + 1, cz + dz, cx + dx, yBase + 4, cz + dz, ironMat, 'forged_metal');
+    }
+  }
   // Warm amber emissive lantern core
-  g.box(cx, yBase + 1, cz, cx, yBase + 2, cz, PAL.lanternGlow, 'emissive_lamp');
+  clampBox(g, cx - 1, yBase + 1, cz - 1, cx + 1, yBase + 4, cz + 1, PAL.lanternGlow, 'emissive_lamp');
+}
+
+function addBlindGothicArch(stamp, uCenter, vBase, radius, height, stone, joint, key, trim) {
+  const spring = vBase + height - radius;
+  stamp(uCenter - radius - 2, vBase, 1, uCenter - radius, spring, 3, stone);
+  stamp(uCenter + radius, vBase, 1, uCenter + radius + 2, spring, 3, stone);
+  stamp(uCenter - radius - 3, vBase - 1, 1, uCenter + radius + 3, vBase, 3, trim);
+  archRing(stamp, {
+    center: uCenter,
+    spring,
+    radius,
+    thickness: 3,
+    depth: 3,
+    stone,
+    joint,
+    key,
+  });
 }
 
 function buildVoxelGrid() {
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
-  const limeMat = paint('ashlar', PAL.limestone);
-  const limeLightMat = paint('ashlar', PAL.limestoneLight);
-  const quoinMat = paint('ashlar', PAL.quoinWarm);
-  const plinthMat = paint('ashlar', PAL.plinthDark);
-  const slateMat = paint('tile', PAL.slateRoof);
-  const slateDarkMat = paint('tile', PAL.slateDark);
-  const slateTrimMat = paint('ashlar', PAL.slateTrim);
-  const oakMat = paint('timber', PAL.oakBarrel);
-  const oakLightMat = paint('timber', PAL.oakLight);
-  const oakDarkMat = paint('timber', PAL.oakDark);
+  const limeMat = coarsePaint('ashlar', PAL.limestone, 4);
+  const limeLightMat = coarsePaint('ashlar', PAL.limestoneLight, 4);
+  const limeWarmMat = coarsePaint('ashlar', PAL.limestoneWarm, 4);
+  const quoinMat = coarsePaint('ashlar', PAL.quoinWarm, 3);
+  const plinthMat = coarsePaint('ashlar', PAL.plinthDark, 4);
+  const slateMat = coarsePaint('tile', PAL.slateRoof, 4);
+  const slateDarkMat = coarsePaint('tile', PAL.slateDark, 4);
+  const slateTrimMat = coarsePaint('ashlar', PAL.slateTrim, 3);
+  const oakMat = coarsePaint('timber', PAL.oakBarrel, 4);
+  const oakLightMat = coarsePaint('timber', PAL.oakLight, 4);
+  const oakDarkMat = coarsePaint('timber', PAL.oakDark, 4);
   const ironMat = paint('metal', PAL.forgedIron);
   const copperMat = paint('metal', PAL.copperKettle);
   const patinaMat = paint('metal', PAL.copperPatina);
   const goldMat = paint('metal', PAL.honeyGold);
+  const brassMat = paint('metal', PAL.gildedBrass);
   const herbMat = paint('thatch', PAL.herbMoss);
   const herbDarkMat = paint('thatch', PAL.herbDark);
+  const herbSageMat = paint('thatch', PAL.herbSage);
+  const herbBloomMat = paint('glaze', PAL.herbBloom);
 
   // =========================================================================
-  // 1. GROUNDED LIMESTONE PLINTH & COURTYARD PAVING (gy = 0..1, bufMinY === 0)
+  // 1. GROUNDED LIMESTONE PLINTH & COURTYARD PAVING (gy = 0..2, bufMinY === 0)
   // =========================================================================
-  g.box(A - 2, GRADE, C - 2, B + 2, GRADE, D + 2, plinthMat);
-  g.box(A - 1, GRADE + 1, C - 1, B + 1, GRADE + 1, D + 1, limeMat);
+  clampBox(g, A - 3, GRADE, C - 3, B + 3, GRADE + 1, D + 3, plinthMat);
+  clampBox(g, A - 2, GRADE + 2, C - 2, B + 2, GRADE + 2, D + 2, limeMat);
 
-  // Courtyard flagstone paving & 4 sunken-border herb-and-moss beds
-  g.box(WEST_ARC_IN + 1, GRADE + 1, NAVE_S + 1, EAST_ARC_IN - 1, GRADE + 1, D - 3, quoinMat);
-  // Cross flagstone paths connecting South gatehouse, cistern, East/West arcades & North nave
-  g.box(MID_X - 7, GRADE + 1, NAVE_S, MID_X + 7, GRADE + 1, D, limeLightMat);
-  g.box(WEST_ARC_IN, GRADE + 1, 69, EAST_ARC_IN, GRADE + 1, 79, limeLightMat);
+  // Courtyard flagstone paving & cross paths
+  clampBox(g, WEST_ARC_IN + 2, GRADE + 2, NAVE_S + 2, EAST_ARC_IN - 2, GRADE + 2, D - 4, quoinMat);
+  clampBox(g, MID_X - 11, GRADE + 2, NAVE_S, MID_X + 11, GRADE + 2, D, limeLightMat);
+  clampBox(g, WEST_ARC_IN, GRADE + 2, 110, EAST_ARC_IN, GRADE + 2, 126, limeLightMat);
 
   // Four low-curbed monastic herb & moss beds in the cloister garth corners
   const herbBeds = [
-    [30, 53, 47, 65],
-    [69, 53, 86, 65],
-    [30, 83, 47, 94],
-    [69, 83, 86, 94],
+    [48, 85, 75, 104],
+    [111, 85, 138, 104],
+    [48, 133, 75, 150],
+    [111, 133, 138, 150],
   ];
   for (const [hx0, hz0, hx1, hz1] of herbBeds) {
-    g.box(hx0, GRADE + 2, hz0, hx1, GRADE + 3, hz1, limeLightMat);
-    g.box(hx0 + 1, GRADE + 2, hz0 + 1, hx1 - 1, GRADE + 3, hz1 - 1, herbMat);
-    g.box(hx0 + 3, GRADE + 4, hz0 + 3, hx0 + 6, GRADE + 4, hz0 + 6, herbDarkMat);
-    g.box(hx1 - 6, GRADE + 4, hz1 - 6, hx1 - 3, GRADE + 4, hz1 - 3, herbDarkMat);
+    clampBox(g, hx0, GRADE + 3, hz0, hx1, GRADE + 5, hz1, limeLightMat);
+    clampBox(g, hx0 + 2, GRADE + 3, hz0 + 2, hx1 - 2, GRADE + 5, hz1 - 2, herbMat);
+    clampBox(g, hx0 + 4, GRADE + 6, hz0 + 4, hx0 + 10, GRADE + 7, hz0 + 9, herbDarkMat);
+    clampBox(g, hx1 - 10, GRADE + 6, hz1 - 9, hx1 - 4, GRADE + 7, hz1 - 4, herbSageMat);
+    clampBox(g, hx0 + 6, GRADE + 8, hz0 + 6, hx0 + 8, GRADE + 8, hz0 + 7, herbBloomMat);
+    clampBox(g, hx1 - 8, GRADE + 8, hz1 - 7, hx1 - 6, GRADE + 8, hz1 - 6, herbBloomMat);
   }
 
   // Central dry-carved octagonal limestone bottle-washing cistern (zero baked water voxels)
-  g.box(CISTERN.x0, GRADE + 1, CISTERN.z0, CISTERN.x1, CISTERN.rimY, CISTERN.z1, limeLightMat);
-  // Chamfer outer corners to form octagonal silhouette
-  g.clearBox(CISTERN.x0, GRADE + 2, CISTERN.z0, CISTERN.x0 + 2, CISTERN.rimY, CISTERN.z0 + 2);
-  g.clearBox(CISTERN.x1 - 2, GRADE + 2, CISTERN.z0, CISTERN.x1, CISTERN.rimY, CISTERN.z0 + 2);
-  g.clearBox(CISTERN.x0, GRADE + 2, CISTERN.z1 - 2, CISTERN.x0 + 2, CISTERN.rimY, CISTERN.z1);
-  g.clearBox(CISTERN.x1 - 2, GRADE + 2, CISTERN.z1 - 2, CISTERN.x1, CISTERN.rimY, CISTERN.z1);
-  // Carve dry interior cistern cavity cleanly (floor at floorY = 3, zero baked water)
-  g.clearBox(CISTERN.x0 + 2, CISTERN.floorY + 1, CISTERN.z0 + 2, CISTERN.x1 - 2, CISTERN.rimY + 2, CISTERN.z1 - 2);
-  g.box(CISTERN.x0 + 2, CISTERN.floorY, CISTERN.z0 + 2, CISTERN.x1 - 2, CISTERN.floorY, CISTERN.z1 - 2, plinthMat);
+  clampBox(g, CISTERN.x0, GRADE + 2, CISTERN.z0, CISTERN.x1, CISTERN.rimY, CISTERN.z1, limeLightMat);
+  // Moulded projecting stone coping lip around cistern rim
+  clampBox(g, CISTERN.x0 - 1, CISTERN.rimY - 1, CISTERN.z0 - 1, CISTERN.x1 + 1, CISTERN.rimY, CISTERN.z1 + 1, limeWarmMat);
+  // Chamfer outer corners to form crisp octagonal silhouette
+  g.clearBox(CISTERN.x0 - 1, GRADE + 3, CISTERN.z0 - 1, CISTERN.x0 + 3, CISTERN.rimY + 1, CISTERN.z0 + 3);
+  g.clearBox(CISTERN.x1 - 3, GRADE + 3, CISTERN.z0 - 1, CISTERN.x1 + 1, CISTERN.rimY + 1, CISTERN.z0 + 3);
+  g.clearBox(CISTERN.x0 - 1, GRADE + 3, CISTERN.z1 - 3, CISTERN.x0 + 3, CISTERN.rimY + 1, CISTERN.z1 + 1);
+  g.clearBox(CISTERN.x1 - 3, GRADE + 3, CISTERN.z1 - 3, CISTERN.x1 + 1, CISTERN.rimY + 1, CISTERN.z1 + 1);
+  // Carve dry interior cistern cavity cleanly (floor at floorY = 5, zero baked water)
+  g.clearBox(CISTERN.x0 + 3, CISTERN.floorY + 1, CISTERN.z0 + 3, CISTERN.x1 - 3, CISTERN.rimY + 2, CISTERN.z1 - 3);
+  clampBox(g, CISTERN.x0 + 3, CISTERN.floorY, CISTERN.z0 + 3, CISTERN.x1 - 3, CISTERN.floorY, CISTERN.z1 - 3, plinthMat);
 
   // =========================================================================
   // 2. TWO-STORY NORTH ABBEY MEADERY NAVE (x = A..B, z = C..NAVE_S)
   // =========================================================================
-  // Perimeter walls (thickness 3 voxels)
-  g.box(A, GRADE + 2, C, B, PLATE, C + 2, limeMat); // North wall
-  g.box(A, GRADE + 2, NAVE_S - 2, B, PLATE, NAVE_S, limeMat); // South nave wall
-  g.box(A, GRADE + 2, C, A + 2, PLATE, NAVE_S, limeMat); // West nave wall
-  g.box(B - 2, GRADE + 2, C, B, PLATE, NAVE_S, limeMat); // East nave wall
+  // Perimeter walls (thickness 5 voxels = 31.25cm solid limestone)
+  clampBox(g, A, GRADE + 3, C, B, PLATE, C + 4, limeMat); // North wall
+  clampBox(g, A, GRADE + 3, NAVE_S - 4, B, PLATE, NAVE_S, limeMat); // South nave wall
+  clampBox(g, A, GRADE + 3, C, A + 4, PLATE, NAVE_S, limeMat); // West nave wall
+  clampBox(g, B - 4, GRADE + 3, C, B, PLATE, NAVE_S, limeMat); // East nave wall
 
-  // Stepped Gothic limestone buttresses & stringcourse mouldings
-  for (const bx of [A, 34, 82, B]) {
-    const x0 = Math.max(A - 2, bx - 1);
-    const x1 = Math.min(B + 2, bx + 1);
-    g.box(x0, GRADE + 1, C - 3, x1, FLOOR2 + 4, C - 1, quoinMat);
-    g.box(x0, GRADE + 1, C - 2, x1, PLATE - 2, C - 1, limeLightMat);
-    g.box(x0, GRADE + 1, NAVE_S + 1, x1, FLOOR2 + 2, NAVE_S + 2, quoinMat);
-  }
-  // Horizontal limestone belt course at FLOOR2
-  g.box(A - 1, FLOOR2, C - 1, B + 1, FLOOR2 + 1, C, limeLightMat);
-  g.box(A - 1, FLOOR2, NAVE_S, B + 1, FLOOR2 + 1, NAVE_S + 1, limeLightMat);
-
-  // 2F Oak Floor Deck (gy = FLOOR2..FLOOR2+1)
-  g.box(A + 3, FLOOR2, C + 3, B - 3, FLOOR2 + 1, NAVE_S - 3, oakMat);
+  // 2F Oak Floor Deck (gy = FLOOR2..FLOOR2+2)
+  clampBox(g, A + 5, FLOOR2, C + 5, B - 5, FLOOR2 + 2, NAVE_S - 5, oakMat);
   // Heavy exposed oak ceiling joists under 2F deck
-  for (let jx = A + 6; jx <= B - 6; jx += 12) {
-    g.box(jx, FLOOR2 - 2, C + 3, jx + 1, FLOOR2 - 1, NAVE_S - 3, oakDarkMat);
+  for (let jx = A + 10; jx <= B - 10; jx += 18) {
+    clampBox(g, jx, FLOOR2 - 3, C + 5, jx + 2, FLOOR2 - 1, NAVE_S - 5, oakDarkMat);
   }
 
   // =========================================================================
   // 3. CONTINUOUS 17-STEP WALKABLE INTERIOR OAK STAIRCASE (1F -> 2F)
   // =========================================================================
-  // Stairwell cutout through 2F deck along North bay (x = 14..68, z = 13..26)
-  g.clearBox(14, FLOOR2, 13, 68, PLATE - 1, 26);
+  // Stairwell cutout through 2F deck along North bay (x = 22..110, z = 21..42)
+  g.clearBox(22, FLOOR2, 21, 110, PLATE - 2, 42);
 
-  // 17 solid oak steps rising West-to-East (x = 18..68, z = 14..25, width = 1.20m)
+  // 17 solid oak steps rising West-to-East (x = 29..109, z = 22..40, width = 1.1875m)
   for (let i = 0; i < 17; i += 1) {
-    const sx0 = 18 + i * 3;
-    const sx1 = sx0 + 2;
-    const topY = GRADE + 3 + i * 2; // i=0 -> gy=3, i=16 -> gy=35 (flush with FLOOR2+1)
-    g.box(sx0, GRADE + 1, 14, sx1, topY, 25, oakMat);
-    g.box(sx0, topY, 14, sx1, topY, 25, oakLightMat);
+    const sx0 = 29 + Math.round(i * 4.8);
+    const sx1 = 29 + Math.round((i + 1) * 4.8) - 1;
+    const topY = GRADE + 5 + Math.round((i * (FLOOR2 + 2 - (GRADE + 5))) / 16);
+    clampBox(g, sx0, GRADE + 2, 22, sx1, topY, 40, oakMat);
+    clampBox(g, sx0, topY, 22, sx1, topY, 40, oakLightMat);
     // Solid outer stringer rail on South side of stairs
-    g.box(sx0, GRADE + 1, 26, sx1, topY + 2, 26, oakDarkMat);
+    clampBox(g, sx0, GRADE + 2, 41, sx1, topY + 3, 42, oakDarkMat);
   }
 
-  // 2F oak balustrade along South edge of stairwell (z = 27, grounded onto 2F deck at z = 27)
-  g.box(14, FLOOR2 + 2, 27, 68, FLOOR2 + 2, 27, oakDarkMat);
-  g.box(14, FLOOR2 + 9, 27, 68, FLOOR2 + 9, 27, oakLightMat);
-  for (let px = 14; px <= 68; px += 6) {
-    g.box(px, FLOOR2 + 2, 27, px + 1, FLOOR2 + 9, 27, oakDarkMat);
+  // 2F oak balustrade along South edge of stairwell (z = 43..44, grounded onto 2F deck)
+  clampBox(g, 22, FLOOR2 + 3, 43, 110, FLOOR2 + 4, 44, oakDarkMat);
+  clampBox(g, 22, FLOOR2 + 14, 43, 110, FLOOR2 + 15, 44, oakLightMat);
+  for (let px = 22; px <= 110; px += 9) {
+    clampBox(g, px, FLOOR2 + 3, 43, px + 1, FLOOR2 + 14, 44, oakDarkMat);
   }
 
   // =========================================================================
   // 4. BLUE-GREY SLATE PITCHED ROOF, STONE GABLES & COPPER CUPOLA LANTERN
   // =========================================================================
-  const MID_NAVE_Z = Math.floor((C + NAVE_S) / 2); // 29
-  const ROOF_H = 22; // Peaks at gy = 64 + 22 = 86
+  const MID_NAVE_Z = Math.floor((C + NAVE_S) / 2); // 46
+  const ROOF_H = 35; // Peaks at gy = 102 + 35 = 137 (8.5625m)
   for (let ry = 0; ry <= ROOF_H; ry += 1) {
     const gy = PLATE + ry;
-    const zMin = C - 2 + ry;
-    const zMax = NAVE_S + 2 - ry;
+    const zMin = C - 3 + ry;
+    const zMax = NAVE_S + 3 - ry;
     if (zMin > zMax) break;
-    // Slate roof shell (2-voxel thick for watertight silhouette)
-    const roofMat = ry % 3 === 0 ? slateDarkMat : slateMat;
-    g.box(A - 2, gy, zMin, B + 2, gy, zMin + 1, roofMat);
-    g.box(A - 2, gy, zMax - 1, B + 2, gy, zMax, roofMat);
+    const roofMat = ry % 4 === 0 ? slateDarkMat : slateMat;
+    clampBox(g, A - 3, gy, zMin, B + 3, gy, zMin + 2, roofMat);
+    clampBox(g, A - 3, gy, zMax - 2, B + 3, gy, zMax, roofMat);
     // West & East white-limestone gable walls filling interior triangle
-    if (zMin + 2 <= zMax - 2) {
-      g.box(A, gy, zMin + 2, A + 2, gy, zMax - 2, limeMat);
-      g.box(B - 2, gy, zMin + 2, B, gy, zMax - 2, limeMat);
+    if (zMin + 3 <= zMax - 3) {
+      clampBox(g, A, gy, zMin + 3, A + 4, gy, zMax - 3, limeMat);
+      clampBox(g, B - 4, gy, zMin + 3, B, gy, zMax - 3, limeMat);
     }
   }
-  // Limestone & slate ridge beam
-  g.box(A - 2, PLATE + ROOF_H, MID_NAVE_Z - 1, B + 2, PLATE + ROOF_H + 1, MID_NAVE_Z + 1, slateTrimMat);
+  // Carved limestone & slate ridge beam with copper cresting
+  clampBox(g, A - 3, PLATE + ROOF_H, MID_NAVE_Z - 2, B + 3, PLATE + ROOF_H + 2, MID_NAVE_Z + 2, slateTrimMat);
+  clampBox(g, A - 2, PLATE + ROOF_H + 3, MID_NAVE_Z, B + 2, PLATE + ROOF_H + 3, MID_NAVE_Z, patinaMat, 'forged_metal');
 
   // Central Copper & Limestone Abbey Cupola Lantern (grounded firmly onto roof ridge)
-  g.box(MID_X - 5, PLATE + ROOF_H - 3, MID_NAVE_Z - 5, MID_X + 5, PLATE + ROOF_H + 3, MID_NAVE_Z + 5, limeLightMat);
-  // Four corner cupola piers & grounded glowing amber lantern column (y = +4..+10)
-  for (const cx of [MID_X - 4, MID_X + 3]) {
-    for (const cz of [MID_NAVE_Z - 4, MID_NAVE_Z + 3]) {
-      g.box(cx, PLATE + ROOF_H + 4, cz, cx + 1, PLATE + ROOF_H + 10, cz + 1, limeLightMat);
+  const cupBase = PLATE + ROOF_H; // 137
+  clampBox(g, MID_X - 8, cupBase - 4, MID_NAVE_Z - 8, MID_X + 8, cupBase + 4, MID_NAVE_Z + 8, limeLightMat);
+  clampBox(g, MID_X - 9, cupBase + 3, MID_NAVE_Z - 9, MID_X + 9, cupBase + 4, MID_NAVE_Z + 9, quoinMat);
+  // Four corner cupola piers & glowing amber lantern column (y = +5..+16)
+  for (const cx of [MID_X - 7, MID_X + 5]) {
+    for (const cz of [MID_NAVE_Z - 7, MID_NAVE_Z + 5]) {
+      clampBox(g, cx, cupBase + 5, cz, cx + 2, cupBase + 16, cz + 2, limeLightMat);
     }
   }
-  g.box(MID_X - 1, PLATE + ROOF_H + 4, MID_NAVE_Z - 1, MID_X + 1, PLATE + ROOF_H + 4, MID_NAVE_Z + 1, ironMat);
-  g.box(MID_X - 1, PLATE + ROOF_H + 5, MID_NAVE_Z - 1, MID_X + 1, PLATE + ROOF_H + 9, MID_NAVE_Z + 1, PAL.lanternGlow, 'emissive_lamp');
-  g.box(MID_X - 1, PLATE + ROOF_H + 10, MID_NAVE_Z - 1, MID_X + 1, PLATE + ROOF_H + 10, MID_NAVE_Z + 1, ironMat);
-  // Patinated copper spire roof & golden morningstar finial
-  for (let sy = 0; sy < 7; sy += 1) {
-    const r = Math.max(0, 5 - Math.floor(sy * 0.75));
-    g.box(MID_X - r, PLATE + ROOF_H + 11 + sy, MID_NAVE_Z - r, MID_X + r, PLATE + ROOF_H + 11 + sy, MID_NAVE_Z + r, sy % 2 === 0 ? patinaMat : copperMat);
+  clampBox(g, MID_X - 2, cupBase + 5, MID_NAVE_Z - 2, MID_X + 2, cupBase + 6, MID_NAVE_Z + 2, ironMat, 'forged_metal');
+  clampBox(g, MID_X - 2, cupBase + 7, MID_NAVE_Z - 2, MID_X + 2, cupBase + 14, MID_NAVE_Z + 2, PAL.lanternGlow, 'emissive_lamp');
+  clampBox(g, MID_X - 2, cupBase + 15, MID_NAVE_Z - 2, MID_X + 2, cupBase + 16, MID_NAVE_Z + 2, ironMat, 'forged_metal');
+  // Patinated copper spire roof & golden morningstar finial (reaching y = 165)
+  for (let sy = 0; sy < 10; sy += 1) {
+    const r = Math.max(0, 8 - Math.floor(sy * 0.8));
+    clampBox(
+      g,
+      MID_X - r,
+      cupBase + 17 + sy,
+      MID_NAVE_Z - r,
+      MID_X + r,
+      cupBase + 17 + sy,
+      MID_NAVE_Z + r,
+      sy % 2 === 0 ? patinaMat : copperMat,
+      'forged_metal'
+    );
   }
-  g.box(MID_X, PLATE + ROOF_H + 18, MID_NAVE_Z, MID_X, PLATE + ROOF_H + 19, MID_NAVE_Z, goldMat);
+  clampBox(g, MID_X, cupBase + 27, MID_NAVE_Z, MID_X, cupBase + 28, MID_NAVE_Z, goldMat, 'forged_metal');
 
   // =========================================================================
-  // 5. MORNINGSTAR STAINED-GLASS ROSE WINDOWS & LANCET WINDOWS
+  // 5. EAST & WEST WHITE-LIMESTONE CLOISTER ARCADES + SOUTH GATEHOUSE
   // =========================================================================
-  const roseCy = 51;
-  for (const rz of [NAVE_S - 2, C]) {
-    g.clearBox(MID_X - 6, roseCy - 6, rz, MID_X + 6, roseCy + 6, rz + 2);
-    // Stone ring & Morningstar tracery mullions
-    g.box(MID_X - 7, roseCy - 7, rz, MID_X + 7, roseCy - 6, rz + 2, limeLightMat);
-    g.box(MID_X - 7, roseCy + 6, rz, MID_X + 7, roseCy + 7, rz + 2, limeLightMat);
-    g.box(MID_X - 7, roseCy - 6, rz, MID_X - 6, roseCy + 6, rz + 2, limeLightMat);
-    g.box(MID_X + 6, roseCy - 6, rz, MID_X + 7, roseCy + 6, rz + 2, limeLightMat);
-    g.box(MID_X, roseCy - 6, rz, MID_X, roseCy + 6, rz + 2, limeLightMat);
-    g.box(MID_X - 6, roseCy, rz, MID_X + 6, roseCy, rz + 2, limeLightMat);
-    g.box(MID_X - 1, roseCy - 1, rz, MID_X + 1, roseCy + 1, rz + 2, goldMat);
-  }
-
-  // 2F lancet windows flanking the South rose window
-  for (const lx of [26, 90]) {
-    g.clearBox(lx - 3, FLOOR2 + 8, NAVE_S - 2, lx + 3, FLOOR2 + 22, NAVE_S);
-    g.box(lx, FLOOR2 + 8, NAVE_S - 1, lx, FLOOR2 + 22, NAVE_S - 1, limeLightMat);
-  }
-
-  // =========================================================================
-  // 6. EAST & WEST WHITE-LIMESTONE CLOISTER ARCADES + SOUTH GATEHOUSE
-  // =========================================================================
-  // Outer cloister perimeter walls (gy = 2..ARCADE_PLATE)
-  g.box(A, GRADE + 2, NAVE_S, A + 2, ARCADE_PLATE, D, limeMat); // West outer wall
-  g.box(B - 2, GRADE + 2, NAVE_S, B, ARCADE_PLATE, D, limeMat); // East outer wall
-  g.box(A, GRADE + 2, D - 2, B, ARCADE_PLATE, D, limeMat); // South gatehouse wall
+  // Outer cloister perimeter walls (gy = 3..ARCADE_PLATE)
+  clampBox(g, A, GRADE + 3, NAVE_S, A + 4, ARCADE_PLATE, D, limeMat); // West outer wall
+  clampBox(g, B - 4, GRADE + 3, NAVE_S, B, ARCADE_PLATE, D, limeMat); // East outer wall
+  clampBox(g, A, GRADE + 3, D - 4, B, ARCADE_PLATE, D, limeMat); // South gatehouse wall
 
   // Inner cloister colonnade walls
-  g.box(WEST_ARC_IN, GRADE + 2, NAVE_S, WEST_ARC_IN + 1, ARCADE_PLATE - 1, D - 2, limeLightMat);
-  g.box(EAST_ARC_IN - 1, GRADE + 2, NAVE_S, EAST_ARC_IN, ARCADE_PLATE - 1, D - 2, limeLightMat);
+  clampBox(g, WEST_ARC_IN, GRADE + 3, NAVE_S, WEST_ARC_IN + 2, ARCADE_PLATE - 1, D - 3, limeLightMat);
+  clampBox(g, EAST_ARC_IN - 2, GRADE + 3, NAVE_S, EAST_ARC_IN, ARCADE_PLATE - 1, D - 3, limeLightMat);
 
-  // Carve 3 wide Gothic cloister arches on each arcade side (gy = 2..27, zero glass)
+  // Carve 3 wide Gothic cloister arches on each arcade side (gy = 3..43, zero glass)
   const arcadeArchZ = [
-    [52, 64],
-    [68, 80],
-    [84, 94],
+    [83, 102],
+    [109, 128],
+    [134, 150],
   ];
   for (const [az0, az1] of arcadeArchZ) {
-    g.clearBox(WEST_ARC_IN - 1, GRADE + 2, az0, WEST_ARC_IN + 2, GRADE + 27, az1);
-    g.clearBox(EAST_ARC_IN - 2, GRADE + 2, az0, EAST_ARC_IN + 1, GRADE + 27, az1);
-    g.box(WEST_ARC_IN, GRADE + 26, az0, WEST_ARC_IN + 1, GRADE + 27, az0 + 1, limeLightMat);
-    g.box(WEST_ARC_IN, GRADE + 26, az1 - 1, WEST_ARC_IN + 1, GRADE + 27, az1, limeLightMat);
-    g.box(EAST_ARC_IN - 1, GRADE + 26, az0, EAST_ARC_IN, GRADE + 27, az0 + 1, limeLightMat);
-    g.box(EAST_ARC_IN - 1, GRADE + 26, az1 - 1, EAST_ARC_IN, GRADE + 27, az1, limeLightMat);
+    g.clearBox(WEST_ARC_IN - 2, GRADE + 3, az0, WEST_ARC_IN + 4, GRADE + 43, az1);
+    g.clearBox(EAST_ARC_IN - 4, GRADE + 3, az0, EAST_ARC_IN + 2, GRADE + 43, az1);
   }
 
   // Blue-grey slate lean-to roofs over West & East cloister arcades
-  for (let step = 0; step < 9; step += 1) {
+  for (let step = 0; step < 14; step += 1) {
     const gy = ARCADE_PLATE - 1 + step;
-    const wx0 = A - 1;
-    const wx1 = WEST_ARC_IN + 3 - step * 2;
+    const wx0 = A - 2;
+    const wx1 = WEST_ARC_IN + 5 - Math.round(step * 2.1);
     if (wx1 >= wx0) {
-      g.box(wx0, gy, NAVE_S + 1, wx1, gy, D + 1, step % 2 === 0 ? slateMat : slateDarkMat);
+      clampBox(g, wx0, gy, NAVE_S + 1, wx1, gy, D + 2, step % 2 === 0 ? slateMat : slateDarkMat);
     }
-    const ex0 = EAST_ARC_IN - 3 + step * 2;
-    const ex1 = B + 1;
+    const ex0 = EAST_ARC_IN - 5 + Math.round(step * 2.1);
+    const ex1 = B + 2;
     if (ex0 <= ex1) {
-      g.box(ex0, gy, NAVE_S + 1, ex1, gy, D + 1, step % 2 === 0 ? slateMat : slateDarkMat);
+      clampBox(g, ex0, gy, NAVE_S + 1, ex1, gy, D + 2, step % 2 === 0 ? slateMat : slateDarkMat);
     }
   }
   // Backing stone parapet behind arcade lean-to roofs so outer walls seal cleanly
-  g.box(A, ARCADE_PLATE, NAVE_S + 1, A + 2, ARCADE_PLATE + 7, D, limeMat);
-  g.box(B - 2, ARCADE_PLATE, NAVE_S + 1, B, ARCADE_PLATE + 7, D, limeMat);
+  clampBox(g, A, ARCADE_PLATE, NAVE_S + 1, A + 4, ARCADE_PLATE + 11, D, limeMat);
+  clampBox(g, B - 4, ARCADE_PLATE, NAVE_S + 1, B, ARCADE_PLATE + 11, D, limeMat);
 
-  // South Gatehouse Pitched Slate Roof & Golden Honeycomb Crest (x = 42..74, z = 95..103)
-  g.box(44, ARCADE_PLATE, D - 2, 72, ARCADE_PLATE + 4, D, limeLightMat);
-  for (let ry = 0; ry <= 8; ry += 1) {
-    const gy = ARCADE_PLATE + 4 + ry;
-    const z0 = D - 4 + Math.floor(ry * 0.5);
-    const z1 = D + 2 - Math.floor(ry * 0.5);
+  // South Gatehouse Pitched Slate Roof & Golden Honeycomb Crest (x = 67..119, z = 152..165)
+  clampBox(g, 70, ARCADE_PLATE, D - 4, 116, ARCADE_PLATE + 6, D, limeLightMat);
+  for (let ry = 0; ry <= 13; ry += 1) {
+    const gy = ARCADE_PLATE + 6 + ry;
+    const z0 = D - 6 + Math.floor(ry * 0.5);
+    const z1 = D + 3 - Math.floor(ry * 0.5);
     if (z0 <= z1) {
-      g.box(42, gy, z0, 74, gy, z1, ry % 2 === 0 ? slateMat : slateDarkMat);
+      clampBox(g, 67, gy, z0, 119, gy, z1, ry % 2 === 0 ? slateMat : slateDarkMat);
     }
   }
-  // Golden honeycomb crest above South Gatehouse arch
-  g.box(MID_X - 4, GRADE + 29, D + 1, MID_X + 4, GRADE + 34, D + 1, limeLightMat);
-  g.box(MID_X - 2, GRADE + 30, D + 2, MID_X + 2, GRADE + 33, D + 2, goldMat);
 
   // =========================================================================
-  // 7. NE COPPER HONEY-BOILING KETTLE HEARTH & HOLLOW CHIMNEY FLUE
+  // 6. 6.25CM ARCHITECTURAL RELIEF (wallFrame, steppedPier, archRing)
   // =========================================================================
-  g.box(89, GRADE + 2, 14, 99, GRADE + 10, 24, plinthMat);
-  g.clearBox(91, GRADE + 3, 16, 97, GRADE + 9, 24);
-  g.box(92, GRADE + 3, 17, 96, GRADE + 4, 21, PAL.emberGlow, 'emissive_lamp');
-  g.box(91, GRADE + 6, 17, 97, GRADE + 6, 22, ironMat);
-  g.box(92, GRADE + 7, 17, 96, GRADE + 12, 22, copperMat);
-  g.box(93, GRADE + 12, 18, 95, GRADE + 12, 21, goldMat);
+  const fNaveNorth = wallFrame(g, 'rear', C);
+  const fNaveSouth = wallFrame(g, 'front', NAVE_S);
+  const fGateSouth = wallFrame(g, 'front', D);
+  const fWestOuter = wallFrame(g, 'left', A);
+  const fEastOuter = wallFrame(g, 'right', B);
+  const fWestArcIn = wallFrame(g, 'right', WEST_ARC_IN + 2);
+  const fEastArcIn = wallFrame(g, 'left', EAST_ARC_IN - 2);
 
-  // Continuous limestone chimney shaft rising through 2F & roof to FLUE_TOP = 94
-  g.box(91, GRADE + 10, 14, 97, FLUE_TOP, 20, limeMat);
-  g.box(90, FLUE_TOP - 1, 13, 98, FLUE_TOP, 21, limeLightMat);
-  // Carve true continuous unobstructed hollow vertical chimney flue
-  g.clearBox(93, GRADE + 10, 16, 95, FLUE_TOP + 2, 18);
-
-  // =========================================================================
-  // 8. OAK MEAD AGING CASKS, 2F SCRIPTORIUM LECTERN & WALL LANTERNS
-  // =========================================================================
-  for (const cz of [54, 66, 78, 88]) {
-    buildOakCask(g, A + 3, GRADE + 2, cz, oakMat, oakDarkMat, ironMat, true);
-    buildOakCask(g, B - 7, GRADE + 2, cz, oakMat, oakDarkMat, ironMat, true);
+  // Horizontal limestone stringcourses, plinth caps & corbel cornices
+  for (const [stamp, u0, u1, topY] of [
+    [fNaveNorth, A, B, PLATE],
+    [fNaveSouth, A, B, PLATE],
+    [fGateSouth, A, B, ARCADE_PLATE],
+    [fWestOuter, C, NAVE_S, PLATE],
+    [fEastOuter, C, NAVE_S, PLATE],
+    [fWestOuter, NAVE_S, D, ARCADE_PLATE],
+    [fEastOuter, NAVE_S, D, ARCADE_PLATE],
+  ]) {
+    stamp(u0, GRADE + 3, 1, u1, GRADE + 5, 2, quoinMat);
+    stamp(u0, FLOOR2 - 1, 1, u1, FLOOR2 + 1, 3, limeLightMat);
+    for (let u = u0 + 4; u <= u1 - 4; u += 8) {
+      stamp(u, FLOOR2 - 3, 1, u + 2, FLOOR2 - 2, 2, quoinMat);
+    }
+    if (topY === PLATE) {
+      stamp(u0, PLATE - 3, 1, u1, PLATE - 1, 3, limeLightMat);
+      for (let u = u0 + 4; u <= u1 - 4; u += 8) {
+        stamp(u, PLATE - 5, 1, u + 2, PLATE - 4, 2, quoinMat);
+      }
+    }
   }
-  buildOakCask(g, 16, GRADE + 2, 37, oakMat, oakDarkMat, ironMat, false);
-  buildOakCask(g, 28, GRADE + 2, 37, oakMat, oakDarkMat, ironMat, false);
+
+  // Stepped Gothic limestone buttresses on North Nave, South Nave, Gatehouse, East & West walls
+  for (const bx of [22, 56, 130, 164]) {
+    steppedPier(fNaveNorth, { center: bx, base: GRADE + 2, spring: FLOOR2, half: 3, stone: quoinMat, trim: limeLightMat });
+    steppedPier(fNaveNorth, { center: bx, base: FLOOR2 + 1, spring: PLATE - 3, half: 2, stone: limeLightMat, trim: quoinMat });
+    steppedPier(fNaveSouth, { center: bx, base: GRADE + 2, spring: FLOOR2, half: 3, stone: quoinMat, trim: limeLightMat });
+    steppedPier(fNaveSouth, { center: bx, base: FLOOR2 + 1, spring: PLATE - 3, half: 2, stone: limeLightMat, trim: quoinMat });
+  }
+  for (const bx of [22, 48, 70, 116, 138, 164]) {
+    steppedPier(fGateSouth, { center: bx, base: GRADE + 2, spring: ARCADE_PLATE - 2, half: 3, stone: quoinMat, trim: limeLightMat });
+  }
+  for (const bz of [24, 48, 72]) {
+    steppedPier(fWestOuter, { center: bz, base: GRADE + 2, spring: FLOOR2, half: 3, stone: quoinMat, trim: limeLightMat });
+    steppedPier(fWestOuter, { center: bz, base: FLOOR2 + 1, spring: PLATE - 3, half: 2, stone: limeLightMat, trim: quoinMat });
+    steppedPier(fEastOuter, { center: bz, base: GRADE + 2, spring: FLOOR2, half: 3, stone: quoinMat, trim: limeLightMat });
+    steppedPier(fEastOuter, { center: bz, base: FLOOR2 + 1, spring: PLATE - 3, half: 2, stone: limeLightMat, trim: quoinMat });
+  }
+  for (const bz of [96, 124, 152]) {
+    steppedPier(fWestOuter, { center: bz, base: GRADE + 2, spring: ARCADE_PLATE - 2, half: 3, stone: quoinMat, trim: limeLightMat });
+    steppedPier(fEastOuter, { center: bz, base: GRADE + 2, spring: ARCADE_PLATE - 2, half: 3, stone: quoinMat, trim: limeLightMat });
+  }
+
+  // Carved Gothic portal archRings over South Gatehouse & North Nave entrances
+  archRing(fGateSouth, {
+    center: MID_X,
+    spring: GRADE + 29,
+    radius: 16,
+    thickness: 4,
+    depth: 5,
+    stone: limeLightMat,
+    joint: PAL.mortarDeep,
+    key: goldMat,
+  });
+  archRing(fNaveSouth, {
+    center: MID_X,
+    spring: GRADE + 29,
+    radius: 16,
+    thickness: 4,
+    depth: 5,
+    stone: limeLightMat,
+    joint: PAL.mortarDeep,
+    key: goldMat,
+  });
+
+  // Golden honeycomb crest medallion above South Gatehouse arch
+  fGateSouth(MID_X - 7, GRADE + 48, 1, MID_X + 7, GRADE + 56, 2, limeLightMat);
+  fGateSouth(MID_X - 4, GRADE + 50, 2, MID_X + 4, GRADE + 54, 4, goldMat, 'forged_metal');
+  fGateSouth(MID_X - 2, GRADE + 51, 4, MID_X + 2, GRADE + 53, 5, brassMat, 'forged_metal');
+
+  // Carved Gothic archRings over all 6 inner cloister arcade bays
+  for (const [az0, az1] of arcadeArchZ) {
+    const aMid = Math.floor((az0 + az1) * 0.5);
+    const aRad = Math.max(6, Math.floor((az1 - az0) * 0.5) - 1);
+    archRing(fWestArcIn, {
+      center: aMid,
+      spring: GRADE + 34,
+      radius: aRad,
+      thickness: 3,
+      depth: 3,
+      stone: limeLightMat,
+      joint: PAL.mortarDeep,
+      key: quoinMat,
+    });
+    archRing(fEastArcIn, {
+      center: aMid,
+      spring: GRADE + 34,
+      radius: aRad,
+      thickness: 3,
+      depth: 3,
+      stone: limeLightMat,
+      joint: PAL.mortarDeep,
+      key: quoinMat,
+    });
+  }
+
+  // Blind Gothic relieving arches on outer cloister flanks & gatehouse wings
+  for (const bz of [84, 110, 138]) {
+    addBlindGothicArch(fWestOuter, bz, GRADE + 10, 7, 32, limeLightMat, PAL.mortarDeep, quoinMat, quoinMat);
+    addBlindGothicArch(fEastOuter, bz, GRADE + 10, 7, 32, limeLightMat, PAL.mortarDeep, quoinMat, quoinMat);
+  }
+  for (const bx of [35, 151]) {
+    addBlindGothicArch(fGateSouth, bx, GRADE + 10, 7, 32, limeLightMat, PAL.mortarDeep, goldMat, quoinMat);
+  }
+  for (const bx of [39, 147]) {
+    addBlindGothicArch(fNaveNorth, bx, GRADE + 10, 8, 34, limeLightMat, PAL.mortarDeep, quoinMat, quoinMat);
+    addBlindGothicArch(fNaveNorth, bx, FLOOR2 + 8, 7, 28, limeLightMat, PAL.mortarDeep, goldMat, quoinMat);
+  }
+
+  // =========================================================================
+  // 7. MORNINGSTAR STAINED-GLASS ROSE WINDOWS & LANCET WINDOWS
+  // =========================================================================
+  const roseCy = 82; // 51 * 1.6 = 81.6
+  for (const [rz, stamp] of [[NAVE_S - 4, fNaveSouth], [C, fNaveNorth]]) {
+    g.clearBox(MID_X - 10, roseCy - 10, rz, MID_X + 10, roseCy + 10, rz + 4);
+    // Stone ring frame & Morningstar cross + diagonal tracery mullions
+    clampBox(g, MID_X - 11, roseCy - 11, rz, MID_X + 11, roseCy - 10, rz + 4, limeLightMat);
+    clampBox(g, MID_X - 11, roseCy + 10, rz, MID_X + 11, roseCy + 11, rz + 4, limeLightMat);
+    clampBox(g, MID_X - 11, roseCy - 10, rz, MID_X - 10, roseCy + 10, rz + 4, limeLightMat);
+    clampBox(g, MID_X + 10, roseCy - 10, rz, MID_X + 11, roseCy + 10, rz + 4, limeLightMat);
+    clampBox(g, MID_X - 1, roseCy - 10, rz + 1, MID_X + 1, roseCy + 10, rz + 3, limeLightMat);
+    clampBox(g, MID_X - 10, roseCy - 1, rz + 1, MID_X + 10, roseCy + 1, rz + 3, limeLightMat);
+    clampBox(g, MID_X - 2, roseCy - 2, rz + 1, MID_X + 2, roseCy + 2, rz + 3, goldMat, 'forged_metal');
+    archRing(stamp, {
+      center: MID_X,
+      spring: roseCy + 1,
+      radius: 10,
+      thickness: 3,
+      depth: 4,
+      stone: limeLightMat,
+      joint: PAL.mortarDeep,
+      key: goldMat,
+    });
+  }
+
+  // 2F lancet windows flanking the South rose window (x = 42, 144)
+  for (const lx of [42, 144]) {
+    g.clearBox(lx - 5, FLOOR2 + 12, NAVE_S - 4, lx + 5, FLOOR2 + 35, NAVE_S);
+    clampBox(g, lx, FLOOR2 + 12, NAVE_S - 2, lx, FLOOR2 + 35, NAVE_S - 1, limeLightMat);
+    clampBox(g, lx - 5, FLOOR2 + 23, NAVE_S - 2, lx + 5, FLOOR2 + 24, NAVE_S - 1, limeLightMat);
+    archRing(fNaveSouth, {
+      center: lx,
+      spring: FLOOR2 + 31,
+      radius: 5,
+      thickness: 2,
+      depth: 3,
+      stone: limeLightMat,
+      joint: PAL.mortarDeep,
+      key: goldMat,
+    });
+  }
+
+  // =========================================================================
+  // 8. NE COPPER HONEY-BOILING KETTLE HEARTH & HOLLOW CHIMNEY FLUE
+  // =========================================================================
+  clampBox(g, 142, GRADE + 3, 22, 158, GRADE + 16, 38, plinthMat);
+  g.clearBox(145, GRADE + 5, 25, 155, GRADE + 14, 38);
+  clampBox(g, 147, GRADE + 5, 27, 153, GRADE + 7, 34, PAL.emberGlow, 'emissive_lamp');
+  clampBox(g, 145, GRADE + 10, 27, 155, GRADE + 10, 35, ironMat, 'forged_metal');
+  clampBox(g, 147, GRADE + 11, 27, 153, GRADE + 19, 35, copperMat, 'forged_metal');
+  clampBox(g, 148, GRADE + 19, 29, 152, GRADE + 20, 33, goldMat, 'forged_metal');
+
+  // Continuous limestone chimney shaft rising through 2F & roof to FLUE_TOP = 150
+  clampBox(g, 145, GRADE + 16, 22, 155, FLUE_TOP, 32, limeMat);
+  clampBox(g, 144, FLUE_TOP - 2, 21, 156, FLUE_TOP, 33, limeLightMat);
+  // Carve true continuous unobstructed hollow vertical chimney flue
+  g.clearBox(148, GRADE + 16, 25, 152, FLUE_TOP + 3, 29);
+
+  // =========================================================================
+  // 9. OAK MEAD AGING CASKS, 2F SCRIPTORIUM LECTERN & WALL LANTERNS
+  // =========================================================================
+  for (const cz of [86, 106, 125, 141]) {
+    buildOakCask(g, A + 5, GRADE + 3, cz, oakMat, oakDarkMat, ironMat, goldMat, true);
+    buildOakCask(g, B - 12, GRADE + 3, cz, oakMat, oakDarkMat, ironMat, goldMat, true);
+  }
+  buildOakCask(g, 26, GRADE + 3, 59, oakMat, oakDarkMat, ironMat, goldMat, false);
+  buildOakCask(g, 45, GRADE + 3, 59, oakMat, oakDarkMat, ironMat, goldMat, false);
 
   // 2F Honey-Loft Scriptorium oak lectern & aged mead barrels
-  g.box(78, FLOOR2 + 2, 26, 82, FLOOR2 + 10, 29, oakDarkMat);
-  g.box(77, FLOOR2 + 10, 26, 83, FLOOR2 + 11, 30, oakLightMat);
-  g.box(79, FLOOR2 + 12, 27, 81, FLOOR2 + 12, 29, goldMat);
-  buildOakCask(g, 96, FLOOR2 + 2, 30, oakMat, oakDarkMat, ironMat, true);
-  buildOakCask(g, 96, FLOOR2 + 2, 38, oakMat, oakDarkMat, ironMat, true);
+  clampBox(g, 125, FLOOR2 + 3, 42, 131, FLOOR2 + 16, 46, oakDarkMat);
+  clampBox(g, 123, FLOOR2 + 16, 42, 133, FLOOR2 + 18, 48, oakLightMat);
+  clampBox(g, 126, FLOOR2 + 19, 43, 130, FLOOR2 + 19, 46, goldMat, 'forged_metal');
+  buildOakCask(g, 154, FLOOR2 + 3, 48, oakMat, oakDarkMat, ironMat, goldMat, true);
+  buildOakCask(g, 154, FLOOR2 + 3, 61, oakMat, oakDarkMat, ironMat, goldMat, true);
 
   // Night-time warm amber wall lanterns (all bracket-anchored to solid masonry)
-  buildWallLantern(g, MID_X - 13, GRADE + 18, D + 2, 0, -2, ironMat);
-  buildWallLantern(g, MID_X + 13, GRADE + 18, D + 2, 0, -2, ironMat);
-  buildWallLantern(g, MID_X - 13, GRADE + 18, NAVE_S + 2, 0, -2, ironMat);
-  buildWallLantern(g, MID_X + 13, GRADE + 18, NAVE_S + 2, 0, -2, ironMat);
-  buildWallLantern(g, WEST_ARC_IN + 3, GRADE + 19, 66, -2, 0, ironMat);
-  buildWallLantern(g, EAST_ARC_IN - 3, GRADE + 19, 66, 2, 0, ironMat);
-  buildWallLantern(g, 74, FLOOR2 + 16, NAVE_S - 4, 0, 2, ironMat);
+  buildWallLantern(g, MID_X - 21, GRADE + 29, D + 3, 0, -3, ironMat, goldMat);
+  buildWallLantern(g, MID_X + 21, GRADE + 29, D + 3, 0, -3, ironMat, goldMat);
+  buildWallLantern(g, MID_X - 21, GRADE + 29, NAVE_S + 3, 0, -3, ironMat, goldMat);
+  buildWallLantern(g, MID_X + 21, GRADE + 29, NAVE_S + 3, 0, -3, ironMat, goldMat);
+  buildWallLantern(g, WEST_ARC_IN + 5, GRADE + 30, 106, -3, 0, ironMat, goldMat);
+  buildWallLantern(g, EAST_ARC_IN - 5, GRADE + 30, 106, 3, 0, ironMat, goldMat);
+  buildWallLantern(g, 118, FLOOR2 + 26, NAVE_S - 7, 0, 3, ironMat, goldMat);
 
   // =========================================================================
-  // 9. SOLID WALL-ANCHORED BANNER ARMS & HANGING SIGN BRACKET
+  // 10. SOLID WALL-ANCHORED BANNER ARMS & HANGING SIGN BRACKET
   // =========================================================================
-  for (const bx of [36, 80]) {
-    g.box(bx - 3, GRADE + 28, D, bx + 3, GRADE + 28, D + 2, ironMat);
-    g.box(bx - 3, GRADE + 28, NAVE_S, bx + 3, GRADE + 28, NAVE_S + 2, ironMat);
+  for (const bx of [58, 128]) {
+    clampBox(g, bx - 5, GRADE + 45, D, bx + 5, GRADE + 46, D + 3, ironMat, 'forged_metal');
+    clampBox(g, bx - 5, GRADE + 45, NAVE_S, bx + 5, GRADE + 46, NAVE_S + 3, ironMat, 'forged_metal');
   }
   // Forged-iron bracket arm for separable movable `abbey_honeycomb_sign`
-  g.box(SIGN_VX - 1, SIGN_VY + 5, D, SIGN_VX + 1, SIGN_VY + 6, SIGN_VZ + 1, ironMat);
-  g.box(SIGN_VX, SIGN_VY + 3, D, SIGN_VX, SIGN_VY + 5, D + 2, ironMat);
+  clampBox(g, SIGN_VX - 2, SIGN_VY + 8, D, SIGN_VX + 2, SIGN_VY + 9, SIGN_VZ + 2, ironMat, 'forged_metal');
+  clampBox(g, SIGN_VX - 1, SIGN_VY + 5, D, SIGN_VX + 1, SIGN_VY + 8, D + 3, ironMat, 'forged_metal');
 
   // =========================================================================
-  // 10. FINAL PORTAL CLEARANCE PASS (GUARANTEED UNOBSTRUCTED, ZERO GLASS)
+  // 11. FINAL PORTAL & FLUE CLEARANCE PASS (GUARANTEED UNOBSTRUCTED)
   // =========================================================================
-  g.clearBox(MID_X - 10, GRADE + 2, D - 3, MID_X + 10, GRADE + 2 + DOOR_H - 1, D + 3);
-  g.clearBox(MID_X - 10, GRADE + 2, NAVE_S - 3, MID_X + 10, GRADE + 2 + DOOR_H - 1, NAVE_S + 3);
+  g.clearBox(MID_X - 16, GRADE + 3, D - 5, MID_X + 16, GRADE + 3 + DOOR_H - 1, D + 5);
+  g.clearBox(MID_X - 16, GRADE + 3, NAVE_S - 5, MID_X + 16, GRADE + 3 + DOOR_H - 1, NAVE_S + 5);
+  g.clearBox(148, GRADE + 16, 25, 152, FLUE_TOP + 3, 29);
+  g.clearBox(CISTERN.x0 + 3, CISTERN.floorY + 1, CISTERN.z0 + 3, CISTERN.x1 - 3, CISTERN.rimY + 2, CISTERN.z1 - 3);
 
   return g;
 }
@@ -799,7 +996,7 @@ function buildVoxelGrid() {
 const glassPanes = Object.freeze([
   // South Morningstar Rose Window stained glass (upper 2F, clear of all passages)
   Object.freeze({
-    position: Object.freeze([toLocalX(MID_X), toLocalY(51), toLocalZ(NAVE_S - 1)]),
+    position: Object.freeze([toLocalX(MID_X), toLocalY(82), toLocalZ(NAVE_S - 2)]),
     size: Object.freeze([1.1, 1.1]),
     rotation: Object.freeze([0, 0, 0]),
     tint: PAL.roseGoldGlass,
@@ -807,7 +1004,7 @@ const glassPanes = Object.freeze([
   }),
   // North Morningstar Rose Window stained glass
   Object.freeze({
-    position: Object.freeze([toLocalX(MID_X), toLocalY(51), toLocalZ(C + 1)]),
+    position: Object.freeze([toLocalX(MID_X), toLocalY(82), toLocalZ(C + 2)]),
     size: Object.freeze([1.1, 1.1]),
     rotation: Object.freeze([0, 0, 0]),
     tint: PAL.roseBlueGlass,
@@ -815,14 +1012,14 @@ const glassPanes = Object.freeze([
   }),
   // 2F South lancet windows
   Object.freeze({
-    position: Object.freeze([toLocalX(26), toLocalY(FLOOR2 + 15), toLocalZ(NAVE_S - 1)]),
+    position: Object.freeze([toLocalX(42), toLocalY(FLOOR2 + 24), toLocalZ(NAVE_S - 2)]),
     size: Object.freeze([0.56, 1.32]),
     rotation: Object.freeze([0, 0, 0]),
     tint: PAL.roseGoldGlass,
     opacity: 0.44,
   }),
   Object.freeze({
-    position: Object.freeze([toLocalX(90), toLocalY(FLOOR2 + 15), toLocalZ(NAVE_S - 1)]),
+    position: Object.freeze([toLocalX(144), toLocalY(FLOOR2 + 24), toLocalZ(NAVE_S - 2)]),
     size: Object.freeze([0.56, 1.32]),
     rotation: Object.freeze([0, 0, 0]),
     tint: PAL.roseGoldGlass,
@@ -833,7 +1030,7 @@ const glassPanes = Object.freeze([
 // Four crimson-and-gold abbey banners strictly pinned (`pin: 'top'`) below wall-anchored iron rods
 const clothParts = Object.freeze([
   Object.freeze({
-    position: Object.freeze([toLocalX(36), toLocalY(GRADE + 20), toLocalZ(D + 2)]),
+    position: Object.freeze([toLocalX(58), toLocalY(GRADE + 32), toLocalZ(D + 3)]),
     size: Object.freeze([0.56, 1.48]),
     rotation: Object.freeze([0, 0, 0]),
     pin: 'top',
@@ -842,7 +1039,7 @@ const clothParts = Object.freeze([
     phase: 0.2,
   }),
   Object.freeze({
-    position: Object.freeze([toLocalX(80), toLocalY(GRADE + 20), toLocalZ(D + 2)]),
+    position: Object.freeze([toLocalX(128), toLocalY(GRADE + 32), toLocalZ(D + 3)]),
     size: Object.freeze([0.56, 1.48]),
     rotation: Object.freeze([0, 0, 0]),
     pin: 'top',
@@ -851,7 +1048,7 @@ const clothParts = Object.freeze([
     phase: 1.2,
   }),
   Object.freeze({
-    position: Object.freeze([toLocalX(36), toLocalY(GRADE + 20), toLocalZ(NAVE_S + 2)]),
+    position: Object.freeze([toLocalX(58), toLocalY(GRADE + 32), toLocalZ(NAVE_S + 3)]),
     size: Object.freeze([0.56, 1.48]),
     rotation: Object.freeze([0, 0, 0]),
     pin: 'top',
@@ -860,7 +1057,7 @@ const clothParts = Object.freeze([
     phase: 2.2,
   }),
   Object.freeze({
-    position: Object.freeze([toLocalX(80), toLocalY(GRADE + 20), toLocalZ(NAVE_S + 2)]),
+    position: Object.freeze([toLocalX(128), toLocalY(GRADE + 32), toLocalZ(NAVE_S + 3)]),
     size: Object.freeze([0.56, 1.48]),
     rotation: Object.freeze([0, 0, 0]),
     pin: 'top',
@@ -871,17 +1068,21 @@ const clothParts = Object.freeze([
 ]);
 
 export function build(id = entryId, ctx = {}) {
-  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
+  const isOptsOnly = id && typeof id === 'object';
+  const resolvedId = isOptsOnly ? entryId : (id || entryId);
+  const resolvedCtx = isOptsOnly ? id : (ctx || {});
+  const effectiveCtx = { ...resolvedCtx, lodLevel: resolvedCtx.lodLevel ?? resolvedCtx.lod ?? 0 };
   const g = buildVoxelGrid();
   const signGrid = buildHoneycombSignGrid();
 
-  ctx.inspectGrid?.(g, 'root');
-  ctx.inspectGrid?.(signGrid, SIGN_NODE);
+  effectiveCtx.inspectGrid?.(g, 'root');
+  effectiveCtx.inspectGrid?.(signGrid, SIGN_NODE);
 
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(resolvedId, g, effectiveCtx, {
     roughness: 0.80,
     metalness: 0.16,
     groundOffsetY: 0,
+    voxelSizeMeters: VS,
     facadePlan,
     interiorMeta,
     glassPanes,
@@ -944,6 +1145,7 @@ export function build(id = entryId, ctx = {}) {
   }
 
   handle.groundOffsetY = 0;
+  handle.voxelSizeMeters = VS;
   handle.spec = spec;
   handle.facadePlan = facadePlan;
   handle.interiorMeta = interiorMeta;

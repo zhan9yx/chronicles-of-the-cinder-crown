@@ -1,0 +1,179 @@
+{
+  "wave": "U1F09",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalModified": [],
+  "illegalUntracked": [],
+  "results": [
+    {
+      "id": "c6_guild_bounty_board_hall",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_bounty_board_hall.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 76316,
+      "newVerts": 151168,
+      "lod1Verts": 88608,
+      "minVerts": 106842,
+      "maxVerts": 335000,
+      "oldColors": 4078,
+      "newColors": 5667,
+      "minColors": 4894,
+      "oldSizeM": [
+        11.5,
+        10.6,
+        9.9
+      ],
+      "newSizeM": [
+        11.4376,
+        10.5625,
+        9.875
+      ],
+      "driftPct": [
+        0.54,
+        0.35,
+        0.25
+      ],
+      "minY": 0,
+      "drawCalls": 3,
+      "errors": []
+    },
+    {
+      "id": "c6_guild_herb_kiln_drying_house",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_herb_kiln_drying_house.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 69920,
+      "newVerts": 160700,
+      "lod1Verts": 82548,
+      "minVerts": 97888,
+      "maxVerts": 335000,
+      "oldColors": 4181,
+      "newColors": 6101,
+      "minColors": 5017,
+      "oldSizeM": [
+        11.4,
+        10.9,
+        8.8
+      ],
+      "newSizeM": [
+        11.3126,
+        10.875,
+        8.8126
+      ],
+      "driftPct": [
+        0.77,
+        0.23,
+        0.14
+      ],
+      "minY": 0,
+      "drawCalls": 2,
+      "errors": []
+    },
+    {
+      "id": "c6_guild_homestead_timber_granary",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_homestead_timber_granary.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 66604,
+      "newVerts": 142056,
+      "lod1Verts": 82988,
+      "minVerts": 95000,
+      "maxVerts": 335000,
+      "oldColors": 3858,
+      "newColors": 5616,
+      "minColors": 4630,
+      "oldSizeM": [
+        12,
+        11.9,
+        11.2
+      ],
+      "newSizeM": [
+        12,
+        11.875,
+        11.1876
+      ],
+      "driftPct": [
+        0,
+        0.21,
+        0.11
+      ],
+      "minY": 0,
+      "drawCalls": 6,
+      "errors": []
+    },
+    {
+      "id": "c6_guild_mana_crystal_watchtower",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_mana_crystal_watchtower.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 92200,
+      "newVerts": 274124,
+      "lod1Verts": 97416,
+      "minVerts": 129080,
+      "maxVerts": 335000,
+      "oldColors": 2612,
+      "newColors": 8887,
+      "minColors": 3134,
+      "oldSizeM": [
+        7.76,
+        15.44,
+        8.16
+      ],
+      "newSizeM": [
+        7.8126,
+        15.4375,
+        8.1876
+      ],
+      "driftPct": [
+        0.68,
+        0.02,
+        0.34
+      ],
+      "minY": 0,
+      "drawCalls": 4,
+      "errors": []
+    },
+    {
+      "id": "c6_guild_tannery_drying_shed",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_tannery_drying_shed.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 76416,
+      "newVerts": 168192,
+      "lod1Verts": 89084,
+      "minVerts": 106982,
+      "maxVerts": 335000,
+      "oldColors": 2140,
+      "newColors": 4946,
+      "minColors": 2568,
+      "oldSizeM": [
+        11.2,
+        10.48,
+        8.16
+      ],
+      "newSizeM": [
+        11.3126,
+        10.5,
+        8.1876
+      ],
+      "driftPct": [
+        1.01,
+        0.19,
+        0.34
+      ],
+      "minY": 0,
+      "drawCalls": 4,
+      "errors": []
+    }
+  ]
+}

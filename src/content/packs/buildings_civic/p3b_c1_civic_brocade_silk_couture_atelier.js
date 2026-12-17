@@ -1,59 +1,58 @@
 /**
  * @file src/content/packs/buildings_civic/p3b_c1_civic_brocade_silk_couture_atelier.js
- * Phase 3 (Wave P3B01 Seat 3) Reworked Civic Landmark Module:
+ * Session 5 Unified Variant B (Wave U1F03) In-Place 6.25cm Relief Upgrade:
  * `c1_civic_brocade_silk_couture_atelier` - 锦缎丝绸华服庄 (Brocade Silk Couture Atelier, 3 Stories).
  *
- * Phase 3 Guarantees:
- *  1. Fixes Batch 3 review annotation (`side_normal`, `glass_seat`): all side windows,
- *     2-story projecting bay windows, and Mansard dormers emit standard `rotation: [rx, ry, rz]`
- *     radians (`[0, Math.PI / 2, 0]` on left/right faces, `[0, 0, 0]` on front/rear) with
- *     recessed four-corner frame seating and numeric `tint`.
- *  2. All silk banners and airing drapes use `pin: 'top'`, standard `rotation: [rx, ry, rz]`,
- *     numeric `tint`, and attach directly to solid wall-connected forged crossbars/rails
- *     (zero floating/detached voxels, zero clipping).
- *  3. Continuous 3-story walkable voxel staircases (F1 -> F2 -> F3) flush-joined to each floor
- *     slab with generous stairwells (headroom >= 2.4m, clear width 1.6m, step rise 0.16m),
- *     ensuring zero `levels_disconnected`, zero `portal_obstructed`, zero `glass_in_passage`,
- *     and zero `detached_cells`.
- *  4. Top-level static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`, `atomicSpec`,
- *     `furnishingMeta`, `kineticParts`) pass `readAtomicSpec(entry)` without invoking `build()`.
- *  5. Two real named movable child meshes (`couture_atelier_hanging_sign`,
- *     `couture_silk_hoist_pulley`) with real geometry buffers bound via
- *     `handle.object3D.getObjectByName(node)`.
+ * Unified Variant B (0.0625m / 1/16m) Guarantees:
+ *  1. Upgraded in place to 6.25cm (`0.0625m`, 1.28x uniform scale) while preserving original
+ *     3-story Mansard silhouette, metric bounds within <= 8% of baseline, all named exports,
+ *     all 4 interaction socket IDs, 44 recessed framed `glassPanes`, 6 `pin: 'top'` silk
+ *     `clothParts`, and both named kinetic child submeshes (`couture_atelier_hanging_sign`,
+ *     `couture_silk_hoist_pulley`).
+ *  2. Full `paint()` procedural surface craft (`ashlar`, `plaster`, `timber`, `endgrain`,
+ *     `tile`, `metal`, `silk`, `glaze`) with wall-root dampness, under-eave shadow patina,
+ *     and coursed stone/slate variation (zero large flat solid faces > 1.5m^2).
+ *  3. `ArchitecturalRelief` (`wallFrame`, `archRing`, `steppedPier`) carving 6.25cm stepped
+ *     buttress pilasters, corner quoins, molded stringcourses, corbelled eaves with exposed
+ *     rafter tails, recessed mullioned display windows, arched portals with gilded keystones,
+ *     and wrought-iron brackets across all 4 facades.
+ *  4. Continuous 3-story walkable voxel staircases (F1 -> F2 -> F3) flush-joined to slabs
+ *     with generous headroom, flush ground seating (`minY === 0`, `groundOffsetY === 0`),
+ *     and clean LOD0/LOD1 builds within vertex & color budgets.
  */
 
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
 import { VoxelCraftGrid, shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c1_civic_brocade_silk_couture_atelier';
 
-const VS = 0.08; // 80mm civic masonry lattice (12.80m x 13.76m x 10.24m)
-const W = 160;
-const H = 172;
-const D = 128;
+const VS = 0.0625; // 62.5mm (1/16m) unified Variant B architectural relief craft
+const W = 206;     // 12.875m grid width (occupied ~11.94m)
+const H = 220;     // 13.75m grid height (occupied ~13.25m)
+const D = 164;     // 10.25m grid depth (occupied ~9.13m)
 
-const A = 14;
-const B = 146;
-const C = 18;
-const D_WALL = 110;
-const MID = 80;
-const CZ = 64;
+const A = 19;
+const B = 187;
+const C = 23;
+const D_WALL = 141;
+const MID = 103;
+const CZ = 82;
 
 const GRADE = 0; // Flush ground seating at Y = 0
-const FLOOR1_TOP = 2; // Walkable F1 surface at y = 0.16m
-const FLOOR2_SLAB = 40; // F2 slab y = 40..41, walkable top at y = 42 (3.36m)
-const FLOOR2_TOP = 42;
-const FLOOR3_SLAB = 78; // F3 slab y = 78..79, walkable top at y = 80 (6.40m)
-const FLOOR3_TOP = 80;
-const PLATE = 116; // Eaves plate at y = 9.28m
+const FLOOR1_TOP = 3; // Walkable F1 surface at y = 0.1875m
+const FLOOR2_SLAB = 51; // F2 slab y = 51..53, walkable top at y = 54 (3.375m)
+const FLOOR2_TOP = 54;
+const FLOOR3_SLAB = 100; // F3 slab y = 100..102, walkable top at y = 103 (6.4375m)
+const FLOOR3_TOP = 103;
+const PLATE = 148; // Eaves plate at y = 9.25m
 
 const r4 = (n) => +n.toFixed(4);
 const toM = (cells) => r4(cells * VS);
 
-// Exact symmetric footprint center (minX = 7, maxX = 153 => 80.5; minZ = 8, maxZ = 120 => 64.5)
-const NOMINAL_CX = 80.5;
-const NOMINAL_CZ = 64.5;
+// Exact symmetric footprint center
+const NOMINAL_CX = 103.5;
+const NOMINAL_CZ = 82.5;
 const lx = (gx) => r4((gx - NOMINAL_CX) * VS);
 const ly = (gy) => r4(gy * VS);
 const lz = (gz) => r4((gz - NOMINAL_CZ) * VS);
@@ -91,7 +90,7 @@ export const interiorMeta = Object.freeze({
   plan: facadePlan,
   stories: 3,
   floors: 3,
-  storyHeightsMeters: Object.freeze([3.04, 2.88, 2.8]),
+  storyHeightsMeters: Object.freeze([3.0, 2.875, 2.8125]),
   door: Object.freeze({
     id: 'front_couture_portal',
     face: 'front',
@@ -102,24 +101,24 @@ export const interiorMeta = Object.freeze({
     x: lx(MID + 0.5),
     y: ly(FLOOR1_TOP),
     z: lz(D_WALL + 0.5),
-    widthCells: 22,
-    widthMeters: toM(22),
-    heightMeters: toM(34),
-    depthM: toM(8),
+    widthCells: 28,
+    widthMeters: toM(28),
+    heightMeters: toM(44),
+    depthM: toM(10),
   }),
   doors: Object.freeze([
     Object.freeze({
       id: 'rear_silk_delivery_arch',
       face: 'rear',
-      clearWidthMeters: toM(20),
-      clearHeightMeters: toM(30),
+      clearWidthMeters: toM(26),
+      clearHeightMeters: toM(38),
       boundsVoxels: Object.freeze({
-        x0: 70,
-        x1: 90,
+        x0: 90,
+        x1: 116,
         y0: FLOOR1_TOP,
-        y1: FLOOR1_TOP + 30,
-        z0: C - 2,
-        z1: C + 4,
+        y1: FLOOR1_TOP + 38,
+        z0: C - 3,
+        z1: C + 5,
       }),
     }),
   ]),
@@ -131,10 +130,10 @@ export const interiorMeta = Object.freeze({
       floorY: ly(FLOOR1_TOP),
       ceilingY: ly(FLOOR2_SLAB),
       bounds: Object.freeze({
-        minX: lx(A + 4),
-        maxX: lx(B - 4),
-        minZ: lz(C + 4),
-        maxZ: lz(D_WALL - 4),
+        minX: lx(A + 5),
+        maxX: lx(B - 5),
+        minZ: lz(C + 5),
+        maxZ: lz(D_WALL - 5),
       }),
     }),
     Object.freeze({
@@ -144,10 +143,10 @@ export const interiorMeta = Object.freeze({
       floorY: ly(FLOOR2_TOP),
       ceilingY: ly(FLOOR3_SLAB),
       bounds: Object.freeze({
-        minX: lx(A + 4),
-        maxX: lx(B - 4),
-        minZ: lz(C + 4),
-        maxZ: lz(D_WALL - 4),
+        minX: lx(A + 5),
+        maxX: lx(B - 5),
+        minZ: lz(C + 5),
+        maxZ: lz(D_WALL - 5),
       }),
     }),
     Object.freeze({
@@ -155,12 +154,12 @@ export const interiorMeta = Object.freeze({
       name: '三层首席裁缝画样阁楼',
       story: 3,
       floorY: ly(FLOOR3_TOP),
-      ceilingY: ly(PLATE - 1),
+      ceilingY: ly(PLATE - 2),
       bounds: Object.freeze({
-        minX: lx(A + 4),
-        maxX: lx(B - 4),
-        minZ: lz(C + 4),
-        maxZ: lz(D_WALL - 4),
+        minX: lx(A + 5),
+        maxX: lx(B - 5),
+        minZ: lz(C + 5),
+        maxZ: lz(D_WALL - 5),
       }),
     }),
   ]),
@@ -188,7 +187,7 @@ export const kineticParts = Object.freeze([
     node: SIGN_NODE,
     mode: 'hinge',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([lx(60.5), ly(36), lz(D_WALL + 7.5)]),
+    pivot: Object.freeze([lx(77.5), ly(46), lz(D_WALL + 9.5)]),
     amplitude: 0.14,
     speed: 0.75,
   }),
@@ -196,7 +195,7 @@ export const kineticParts = Object.freeze([
     node: HOIST_NODE,
     mode: 'spin',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([lx(MID + 0.5), ly(73), lz(C - 9.5)]),
+    pivot: Object.freeze([lx(MID + 0.5), ly(93), lz(C - 12)]),
     amplitude: 6.2832,
     speed: 0.55,
   }),
@@ -206,29 +205,29 @@ export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
     makeSocket(
       'sock_couture_main_door',
-      [lx(MID + 0.5), ly(FLOOR1_TOP), lz(D_WALL + 12)],
-      [lx(MID + 0.5), ly(FLOOR1_TOP), lz(D_WALL + 2)],
-      [lx(MID + 0.5), ly(FLOOR1_TOP), lz(D_WALL - 8)],
+      [lx(MID + 0.5), ly(FLOOR1_TOP), lz(D_WALL + 15)],
+      [lx(MID + 0.5), ly(FLOOR1_TOP), lz(D_WALL + 3)],
+      [lx(MID + 0.5), ly(FLOOR1_TOP), lz(D_WALL - 10)],
     ),
     makeSocket(
       'sock_couture_hanging_sign',
-      [lx(60.5), ly(FLOOR1_TOP), lz(D_WALL + 13)],
-      [lx(60.5), ly(20), lz(D_WALL + 8)],
-      [lx(60.5), ly(FLOOR1_TOP), lz(D_WALL + 14)],
+      [lx(77.5), ly(FLOOR1_TOP), lz(D_WALL + 16)],
+      [lx(77.5), ly(26), lz(D_WALL + 10)],
+      [lx(77.5), ly(FLOOR1_TOP), lz(D_WALL + 18)],
       SIGN_NODE,
     ),
     makeSocket(
       'sock_couture_silk_hoist',
+      [lx(MID + 0.5), ly(FLOOR2_TOP), lz(C - 5)],
+      [lx(MID + 0.5), ly(FLOOR2_TOP + 19), lz(C - 10)],
       [lx(MID + 0.5), ly(FLOOR2_TOP), lz(C - 4)],
-      [lx(MID + 0.5), ly(FLOOR2_TOP + 15), lz(C - 8)],
-      [lx(MID + 0.5), ly(FLOOR2_TOP), lz(C - 3)],
       HOIST_NODE,
     ),
     makeSocket(
       'sock_couture_plaque',
-      [lx(MID + 0.5), ly(FLOOR1_TOP), lz(D_WALL + 12)],
-      [lx(MID + 0.5), ly(24), lz(D_WALL + 5)],
-      [lx(MID + 0.5), ly(FLOOR1_TOP), lz(D_WALL + 13)],
+      [lx(MID + 0.5), ly(FLOOR1_TOP), lz(D_WALL + 15)],
+      [lx(MID + 0.5), ly(31), lz(D_WALL + 6)],
+      [lx(MID + 0.5), ly(FLOOR1_TOP), lz(D_WALL + 16)],
     ),
   ]),
 });
@@ -240,30 +239,39 @@ export const atomicSpec = Object.freeze({
       id: 'door_couture_main',
       kind: 'door',
       socket: 'sock_couture_main_door',
-      at: Object.freeze([lx(MID + 0.5), ly(FLOOR1_TOP + 14), lz(D_WALL + 0.5)]),
+      at: Object.freeze([lx(MID + 0.5), ly(FLOOR1_TOP + 18), lz(D_WALL + 0.5)]),
     }),
     Object.freeze({
       id: 'control_atelier_sign',
       kind: 'control',
       socket: 'sock_couture_hanging_sign',
       node: SIGN_NODE,
-      at: Object.freeze([lx(60.5), ly(31), lz(D_WALL + 7.5)]),
+      at: Object.freeze([lx(77.5), ly(40), lz(D_WALL + 9.5)]),
     }),
     Object.freeze({
       id: 'control_silk_hoist',
       kind: 'control',
       socket: 'sock_couture_silk_hoist',
       node: HOIST_NODE,
-      at: Object.freeze([lx(MID + 0.5), ly(73), lz(C - 9.5)]),
+      at: Object.freeze([lx(MID + 0.5), ly(93), lz(C - 12)]),
     }),
     Object.freeze({
       id: 'text_atelier_plaque',
       kind: 'text',
       socket: 'sock_couture_plaque',
-      at: Object.freeze([lx(MID + 0.5), ly(37), lz(D_WALL + 3.5)]),
+      at: Object.freeze([lx(MID + 0.5), ly(47), lz(D_WALL + 4.5)]),
     }),
   ]),
 });
+
+/**
+ * Coarse masonry/plank/tile `paint()` wrapper so every surface shows rich procedural
+ * variation (zero flat areas > 1.5m^2) while keeping greedy-meshing vertex counts lean.
+ */
+function blockPaint(kind, baseHex, sx = 4, sy = 2, sz = 4) {
+  const fn = paint(kind, baseHex);
+  return (x, y, z) => fn(Math.floor(x / sx), Math.floor(y / sy), Math.floor(z / sz));
+}
 
 function measureOccupiedBounds(g) {
   const { dimX: X, dimY: Y, dimZ: Z, cells } = g;
@@ -297,42 +305,42 @@ function carveFramedWindow(g, face, plane, u0, u1, v0, v1, pal, panes, pushPane)
   const isSide = face === 'left' || face === 'right';
   const sign = face === 'left' || face === 'rear' ? -1 : 1;
 
-  // Clear full 4-voxel wall thickness for true recessed opening.
+  // Clear full 5-voxel wall thickness for true deeply recessed window opening.
   if (isSide) {
-    const xA = Math.min(plane - sign * 4, plane + sign * 2);
-    const xB = Math.max(plane - sign * 4, plane + sign * 2);
+    const xA = Math.min(plane - sign * 5, plane + sign * 2);
+    const xB = Math.max(plane - sign * 5, plane + sign * 2);
     g.clearBox(xA, v0, u0, xB, v1, u1);
   } else {
-    const zA = Math.min(plane - sign * 4, plane + sign * 2);
-    const zB = Math.max(plane - sign * 4, plane + sign * 2);
+    const zA = Math.min(plane - sign * 5, plane + sign * 2);
+    const zB = Math.max(plane - sign * 5, plane + sign * 2);
     g.clearBox(u0, v0, zA, u1, v1, zB);
   }
 
-  // Molded stone sill with corbels, jamb pilasters and pediment lintel.
-  wf(u0 - 2, v0 - 2, -1, u1 + 2, v0 - 1, 3, pal.trim);
-  wf(u0 - 1, v0 - 4, 0, u0 + 1, v0 - 3, 2, pal.stoneDark);
-  wf(u1 - 1, v0 - 4, 0, u1 + 1, v0 - 3, 2, pal.stoneDark);
-  wf(u0 - 2, v0, -1, u0 - 1, v1 + 1, 2, pal.trim);
-  wf(u1 + 1, v0, -1, u1 + 2, v1 + 1, 2, pal.trim);
-  wf(u0 - 2, v1 + 1, -1, u1 + 2, v1 + 2, 3, pal.trim);
-  wf(u0 - 1, v1 + 3, 0, u1 + 1, v1 + 4, 2, pal.goldTrim);
+  // Molded stone sill with carved corbels, jamb pilasters and gilded pediment lintel.
+  wf(u0 - 3, v0 - 2, -1, u1 + 3, v0 - 1, 4, pal.trim);
+  wf(u0 - 2, v0 - 5, 0, u0 + 1, v0 - 3, 3, pal.stoneDark);
+  wf(u1 - 1, v0 - 5, 0, u1 + 2, v0 - 3, 3, pal.stoneDark);
+  wf(u0 - 2, v0, -1, u0 - 1, v1 + 1, 3, pal.trim);
+  wf(u1 + 1, v0, -1, u1 + 2, v1 + 1, 3, pal.trim);
+  wf(u0 - 3, v1 + 1, -1, u1 + 3, v1 + 3, 4, pal.trim);
+  wf(u0 - 1, v1 + 4, 0, u1 + 1, v1 + 5, 3, pal.goldTrim);
 
-  // Recessed timber frame and slender muntin bars (4-corner glass seating).
+  // Deeply recessed timber frame & slender cross muntin bars (4-corner glass seating).
   const uMid = Math.round((u0 + u1) / 2);
   const vMid = Math.round((v0 + v1) / 2);
-  wf(u0, v0, -2, u1, v0, -1, pal.timber);
-  wf(u0, v1, -2, u1, v1, -1, pal.timber);
-  wf(u0, v0, -2, u0, v1, -1, pal.timber);
-  wf(u1, v0, -2, u1, v1, -1, pal.timber);
-  wf(uMid, v0, -2, uMid, v1, -1, pal.timber);
-  wf(u0, vMid, -2, u1, vMid, -1, pal.timber);
+  wf(u0, v0, -3, u1, v0, -1, pal.timber);
+  wf(u0, v1, -3, u1, v1, -1, pal.timber);
+  wf(u0, v0, -3, u0, v1, -1, pal.timber);
+  wf(u1, v0, -3, u1, v1, -1, pal.timber);
+  wf(uMid, v0, -3, uMid, v1, -2, pal.timber);
+  wf(u0, vMid, -3, u1, vMid, -2, pal.timber);
 
   // Seat glass pane cleanly inside the recessed frame with exact standard rotation [rx, ry, rz].
   const uCenter = (u0 + u1 + 1) * 0.5;
   const vCenter = (v0 + v1 + 1) * 0.5;
   const spanW = (u1 - u0 - 1) * VS;
   const spanH = (v1 - v0 - 1) * VS;
-  const depthCenter = plane - sign * 1.5 + 0.5;
+  const depthCenter = plane - sign * 2.0 + 0.5;
   if (isSide) {
     pushPane(panes, depthCenter, vCenter, uCenter, spanW, spanH, [0, Math.PI * 0.5, 0], 0x9ec0cc);
   } else {
@@ -341,8 +349,8 @@ function carveFramedWindow(g, face, plane, u0, u1, v0, v1, pal, panes, pushPane)
 }
 
 function buildLantern(wf, u, v, d, pal) {
-  wf(u - 1, v + 2, 0, u + 1, v + 3, d + 1, pal.iron, 'forged_metal');
-  wf(u, v + 1, d, u, v + 3, d, pal.iron, 'forged_metal');
+  wf(u - 1, v + 3, 0, u + 1, v + 4, d + 1, pal.iron, 'forged_metal');
+  wf(u, v + 2, d, u, v + 4, d, pal.iron, 'forged_metal');
   wf(u - 1, v - 1, d - 1, u + 1, v + 1, d + 1, pal.lamp, 'emissive_lamp');
   wf(u - 1, v + 2, d - 1, u + 1, v + 2, d + 1, pal.copper, 'forged_metal');
   wf(u - 1, v - 2, d - 1, u + 1, v - 2, d + 1, pal.iron, 'forged_metal');
@@ -352,46 +360,46 @@ function buildSideBayWindow(g, side, pal, panes, pushPane) {
   const isLeft = side === 'left';
   const sign = isLeft ? -1 : 1;
   const wallX = isLeft ? A : B;
-  const z0 = 50;
-  const z1 = 78;
-  const proj = 6;
+  const z0 = 64;
+  const z1 = 100;
+  const proj = 8;
 
   // Solid foundation plinth grounded flush at gy = 0.
   const bx0 = isLeft ? wallX - proj : wallX;
   const bx1 = isLeft ? wallX : wallX + proj;
-  g.box(bx0 - 1, 0, z0 - 2, bx1 + 1, FLOOR1_TOP + 2, z1 + 2, pal.plinth);
-  g.box(bx0, FLOOR1_TOP + 3, z0 - 1, bx1, FLOOR1_TOP + 4, z1 + 1, pal.trim);
+  g.box(bx0 - 1, 0, z0 - 2, bx1 + 1, FLOOR1_TOP + 3, z1 + 2, pal.plinth);
+  g.box(bx0, FLOOR1_TOP + 4, z0 - 1, bx1, FLOOR1_TOP + 5, z1 + 1, pal.trim);
 
   // Hollow bay enclosure across F1 and F2.
-  g.box(bx0, FLOOR1_TOP + 5, z0, bx1, FLOOR3_SLAB - 1, z1, pal.plaster);
-  const inX0 = isLeft ? bx0 + 2 : wallX - 3;
-  const inX1 = isLeft ? wallX + 3 : bx1 - 2;
-  g.clearBox(inX0, FLOOR1_TOP + 5, z0 + 2, inX1, FLOOR2_SLAB - 1, z1 - 2);
-  g.clearBox(inX0, FLOOR2_TOP, z0 + 2, inX1, FLOOR3_SLAB - 1, z1 - 2);
+  g.box(bx0, FLOOR1_TOP + 6, z0, bx1, FLOOR3_SLAB - 1, z1, pal.plaster);
+  const inX0 = isLeft ? bx0 + 3 : wallX - 4;
+  const inX1 = isLeft ? wallX + 4 : bx1 - 3;
+  g.clearBox(inX0, FLOOR1_TOP + 6, z0 + 3, inX1, FLOOR2_SLAB - 1, z1 - 3);
+  g.clearBox(inX0, FLOOR2_TOP, z0 + 3, inX1, FLOOR3_SLAB - 1, z1 - 3);
   g.box(bx0 + 1, FLOOR2_SLAB, z0 + 1, bx1 - 1, FLOOR2_TOP - 1, z1 - 1, pal.parquet);
 
   // Corner stone quoins and molded mid-belt around bay.
   const outX = isLeft ? bx0 : bx1;
   for (const zCorner of [z0, z1]) {
-    g.box(bx0 - 1, FLOOR1_TOP + 3, zCorner - 1, bx1 + 1, FLOOR3_SLAB, zCorner + 1, pal.trim);
+    g.box(bx0 - 1, FLOOR1_TOP + 4, zCorner - 1, bx1 + 1, FLOOR3_SLAB, zCorner + 1, pal.trim);
   }
   g.box(bx0 - 1, FLOOR2_SLAB - 1, z0 - 2, bx1 + 1, FLOOR2_TOP, z1 + 2, pal.trim);
   g.box(bx0 - 1, FLOOR3_SLAB - 2, z0 - 2, bx1 + 1, FLOOR3_SLAB, z1 + 2, pal.trim);
 
   // Carve wide bay windows on outer side face (F1 & F2) with exact [0, Math.PI/2, 0] normal.
-  for (const [v0, v1] of [[10, 34], [48, 72]]) {
-    const clearX0 = isLeft ? bx0 - 1 : bx1 - 2;
-    const clearX1 = isLeft ? bx0 + 2 : bx1 + 1;
-    g.clearBox(clearX0, v0, z0 + 4, clearX1, v1, z1 - 4);
-    for (const zm of [z0 + 4, 60, 68, z1 - 4]) {
+  for (const [v0, v1] of [[13, 43], [61, 92]]) {
+    const clearX0 = isLeft ? bx0 - 1 : bx1 - 3;
+    const clearX1 = isLeft ? bx0 + 3 : bx1 + 1;
+    g.clearBox(clearX0, v0, z0 + 5, clearX1, v1, z1 - 5);
+    for (const zm of [z0 + 5, 77, 87, z1 - 5]) {
       g.box(outX, v0, zm, outX - sign, v1, zm, pal.timber);
     }
     const vMid = Math.round((v0 + v1) / 2);
-    g.box(outX, v0, z0 + 4, outX - sign, v0, z1 - 4, pal.timber);
-    g.box(outX, vMid, z0 + 4, outX - sign, vMid, z1 - 4, pal.timber);
-    g.box(outX, v1, z0 + 4, outX - sign, v1, z1 - 4, pal.timber);
-    g.box(outX + sign * 2, v0 - 2, z0 + 2, outX - sign, v0 - 1, z1 - 2, pal.trim);
-    g.box(outX + sign * 2, v1 + 1, z0 + 2, outX - sign, v1 + 2, z1 - 2, pal.trim);
+    g.box(outX, v0, z0 + 5, outX - sign, v0, z1 - 5, pal.timber);
+    g.box(outX, vMid, z0 + 5, outX - sign, vMid, z1 - 5, pal.timber);
+    g.box(outX, v1, z0 + 5, outX - sign, v1, z1 - 5, pal.timber);
+    g.box(outX + sign * 2, v0 - 2, z0 + 3, outX - sign, v0 - 1, z1 - 3, pal.trim);
+    g.box(outX + sign * 2, v1 + 1, z0 + 3, outX - sign, v1 + 2, z1 - 3, pal.trim);
 
     const glassX = outX - sign * 0.5 + 0.5;
     pushPane(
@@ -399,7 +407,7 @@ function buildSideBayWindow(g, side, pal, panes, pushPane) {
       glassX,
       (v0 + v1 + 1) * 0.5,
       (z0 + z1 + 1) * 0.5,
-      (z1 - z0 - 9) * VS,
+      (z1 - z0 - 11) * VS,
       (v1 - v0 - 1) * VS,
       [0, Math.PI * 0.5, 0],
       0xa2c5d1,
@@ -407,7 +415,7 @@ function buildSideBayWindow(g, side, pal, panes, pushPane) {
   }
 
   // Stepped copper-clad sloped roof over bay window.
-  for (let i = 0; i < 6; i += 1) {
+  for (let i = 0; i < 8; i += 1) {
     const y = FLOOR3_SLAB + 1 + i;
     const rx0 = isLeft ? bx0 + i : wallX;
     const rx1 = isLeft ? wallX : bx1 - i;
@@ -417,41 +425,41 @@ function buildSideBayWindow(g, side, pal, panes, pushPane) {
 
 function buildDormer(g, face, plane, uCenter, yBase, pal, panes, pushPane) {
   const wf = wallFrame(g, face, plane);
-  const halfW = 7;
-  const hDormer = 14;
-  wf(uCenter - halfW, yBase, -6, uCenter + halfW, yBase + hDormer, 3, pal.plaster);
-  wf(uCenter - halfW - 1, yBase, 2, uCenter - halfW + 1, yBase + hDormer, 4, pal.trim);
-  wf(uCenter + halfW - 1, yBase, 2, uCenter + halfW + 1, yBase + hDormer, 4, pal.trim);
+  const halfW = 9;
+  const hDormer = 18;
+  wf(uCenter - halfW, yBase, -8, uCenter + halfW, yBase + hDormer, 4, pal.plaster);
+  wf(uCenter - halfW - 1, yBase, 3, uCenter - halfW + 1, yBase + hDormer, 5, pal.trim);
+  wf(uCenter + halfW - 1, yBase, 3, uCenter + halfW + 1, yBase + hDormer, 5, pal.trim);
 
   const isSide = face === 'left' || face === 'right';
   const sign = face === 'left' || face === 'rear' ? -1 : 1;
   if (isSide) {
-    const xA = Math.min(plane - sign * 5, plane + sign * 4);
-    const xB = Math.max(plane - sign * 5, plane + sign * 4);
-    g.clearBox(xA, yBase + 2, uCenter - halfW + 2, xB, yBase + hDormer - 2, uCenter + halfW - 2);
+    const xA = Math.min(plane - sign * 7, plane + sign * 5);
+    const xB = Math.max(plane - sign * 7, plane + sign * 5);
+    g.clearBox(xA, yBase + 3, uCenter - halfW + 3, xB, yBase + hDormer - 3, uCenter + halfW - 3);
   } else {
-    const zA = Math.min(plane - sign * 5, plane + sign * 4);
-    const zB = Math.max(plane - sign * 5, plane + sign * 4);
-    g.clearBox(uCenter - halfW + 2, yBase + 2, zA, uCenter + halfW - 2, yBase + hDormer - 2, zB);
+    const zA = Math.min(plane - sign * 7, plane + sign * 5);
+    const zB = Math.max(plane - sign * 7, plane + sign * 5);
+    g.clearBox(uCenter - halfW + 3, yBase + 3, zA, uCenter + halfW - 3, yBase + hDormer - 3, zB);
   }
 
-  wf(uCenter - halfW + 2, yBase + 2, 1, uCenter + halfW - 2, yBase + 2, 2, pal.timber);
-  wf(uCenter - halfW + 2, yBase + hDormer - 2, 1, uCenter + halfW - 2, yBase + hDormer - 2, 2, pal.timber);
-  wf(uCenter - halfW + 2, yBase + 2, 1, uCenter - halfW + 2, yBase + hDormer - 2, 2, pal.timber);
-  wf(uCenter + halfW - 2, yBase + 2, 1, uCenter + halfW - 2, yBase + hDormer - 2, 2, pal.timber);
-  wf(uCenter, yBase + 2, 1, uCenter, yBase + hDormer - 2, 2, pal.timber);
-  wf(uCenter - halfW + 2, yBase + 7, 1, uCenter + halfW - 2, yBase + 7, 2, pal.timber);
-  wf(uCenter - halfW - 1, yBase, 2, uCenter + halfW + 1, yBase + 1, 5, pal.trim);
+  wf(uCenter - halfW + 3, yBase + 3, 2, uCenter + halfW - 3, yBase + 3, 3, pal.timber);
+  wf(uCenter - halfW + 3, yBase + hDormer - 3, 2, uCenter + halfW - 3, yBase + hDormer - 3, 3, pal.timber);
+  wf(uCenter - halfW + 3, yBase + 3, 2, uCenter - halfW + 3, yBase + hDormer - 3, 3, pal.timber);
+  wf(uCenter + halfW - 3, yBase + 3, 2, uCenter + halfW - 3, yBase + hDormer - 3, 3, pal.timber);
+  wf(uCenter, yBase + 3, 2, uCenter, yBase + hDormer - 3, 3, pal.timber);
+  wf(uCenter - halfW + 3, yBase + 9, 2, uCenter + halfW - 3, yBase + 9, 3, pal.timber);
+  wf(uCenter - halfW - 1, yBase, 3, uCenter + halfW + 1, yBase + 2, 6, pal.trim);
 
-  for (let i = 0; i <= 6; i += 1) {
+  for (let i = 0; i <= 8; i += 1) {
     const w = Math.max(0, halfW + 2 - i);
-    wf(uCenter - w, yBase + hDormer + i, -7, uCenter + w, yBase + hDormer + i, 5, pal.copper, 'forged_metal');
+    wf(uCenter - w, yBase + hDormer + i, -9, uCenter + w, yBase + hDormer + i, 6, pal.copper, 'forged_metal');
   }
 
-  const spanW = (halfW * 2 - 5) * VS;
-  const spanH = (hDormer - 5) * VS;
+  const spanW = (halfW * 2 - 7) * VS;
+  const spanH = (hDormer - 7) * VS;
   const vCenter = yBase + hDormer * 0.5 + 0.5;
-  const depthCenter = plane + sign * 1.5 + 0.5;
+  const depthCenter = plane + sign * 2.5 + 0.5;
   if (isSide) {
     pushPane(panes, depthCenter, vCenter, uCenter + 0.5, spanW, spanH, [0, Math.PI * 0.5, 0], 0xa7cad6);
   } else {
@@ -462,27 +470,51 @@ function buildDormer(g, face, plane, uCenter, yBase, pal, panes, pushPane) {
 export function build(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS });
 
-  // Clean coursed & solid architectural palette for crisp greedy-meshing vertex efficiency.
+  // Procedural `paint()` surface-craft brushes with coursed block granularity for
+  // rich civic masonry/plaster/slate/timber variation and optimal greedy-meshing vertex budget.
+  const plinthDamp = blockPaint('ashlar', 0x625c55, 4, 2, 4);
+  const plinthBase = blockPaint('ashlar', 0x7b7269, 4, 2, 4);
+  const stoneBase = blockPaint('ashlar', 0xc9b89c, 4, 3, 4);
+  const stoneCourse = blockPaint('ashlar', shadeColorHex(0xc9b89c, 0.93), 4, 2, 4);
+  const stoneDarkBase = blockPaint('ashlar', 0x9c8b73, 4, 2, 4);
+  const plasterBase = blockPaint('plaster', 0xe5d6be, 6, 4, 6);
+  const plasterShadow = blockPaint('plaster', shadeColorHex(0xe5d6be, 0.91), 6, 3, 6);
+  const plasterRoseBase = blockPaint('plaster', 0xd8bea8, 6, 4, 6);
+  const plasterRoseShadow = blockPaint('plaster', shadeColorHex(0xd8bea8, 0.9), 6, 3, 6);
+  const slateBase = blockPaint('tile', 0x384b5c, 4, 2, 4);
+  const slateCourseBase = blockPaint('tile', shadeColorHex(0x384b5c, 0.88), 4, 2, 4);
+
   const pal = {
-    plinth: 0x7b7269,
-    stone: 0xc9b89c,
-    stoneBand: shadeColorHex(0xc9b89c, 0.94),
-    stoneDark: 0x9c8b73,
-    trim: 0xebd8b7,
-    goldTrim: 0xd4a449,
-    plaster: 0xe5d6be,
-    plasterRose: 0xd8bea8,
-    timber: 0x5c3a28,
-    parquet: 0x9b6b43,
-    marbleLight: 0xe8dfd0,
-    marbleRose: 0xcba99c,
-    slate: 0x384b5c,
-    slateCourse: shadeColorHex(0x384b5c, 0.9),
-    iron: 0x2c2e33,
-    copper: 0x4b7d6b,
-    silkCrimson: 0x9e2b38,
-    silkGold: 0xd6a642,
-    lamp: 0xffd27a,
+    plinth: (x, y, z) => (y <= 2 ? plinthDamp(x, y, z) : plinthBase(x, y, z)),
+    stone: (x, y, z) => {
+      if (y <= 10) return stoneDarkBase(x, y, z);
+      if (y >= FLOOR2_SLAB - 4 && y <= FLOOR2_SLAB) return stoneCourse(x, y, z);
+      return stoneBase(x, y, z);
+    },
+    stoneBand: stoneCourse,
+    stoneDark: stoneDarkBase,
+    trim: blockPaint('ashlar', 0xebd8b7, 4, 2, 4),
+    goldTrim: blockPaint('metal', 0xd4a449, 2, 2, 2),
+    plaster: (x, y, z) => {
+      // Subtle under-eave / under-belt shadow darkening
+      if ((y >= FLOOR2_SLAB - 4 && y < FLOOR2_SLAB) || (y >= FLOOR3_SLAB - 4 && y < FLOOR3_SLAB) || y >= PLATE - 8) {
+        return plasterShadow(x, y, z);
+      }
+      return plasterBase(x, y, z);
+    },
+    plasterRose: (x, y, z) => (y >= PLATE - 9 ? plasterRoseShadow(x, y, z) : plasterRoseBase(x, y, z)),
+    timber: blockPaint('timber', 0x5c3a28, 4, 2, 4),
+    timberEnd: blockPaint('endgrain', 0x7b5238, 2, 2, 2),
+    parquet: blockPaint('timber', 0x9b6b43, 8, 2, 4),
+    marbleLight: blockPaint('ashlar', 0xe8dfd0, 6, 2, 6),
+    marbleRose: blockPaint('ashlar', 0xcba99c, 6, 2, 6),
+    slate: (x, y, z) => (((x + z) & 3) === 0 ? slateCourseBase(x, y, z) : slateBase(x, y, z)),
+    slateCourse: slateCourseBase,
+    iron: blockPaint('metal', 0x2c2e33, 2, 2, 2),
+    copper: blockPaint('metal', 0x4b7d6b, 4, 2, 4),
+    silkCrimson: blockPaint('silk', 0x9e2b38, 2, 2, 2),
+    silkGold: blockPaint('silk', 0xd6a642, 2, 2, 2),
+    lamp: paint('glaze', 0xffd27a),
   };
 
   const rawPanes = [];
@@ -494,279 +526,290 @@ export function build(id = entryId, ctx = {}) {
     list.push({ gx, gy, gz, size: [r4(w), r4(h)], rotation, tint, pin: 'top', amplitude });
   };
 
-  // 1. Ground-flush stone plinth & foundation collar (gy = 0..3, flush at Y = 0).
-  g.box(A - 2, 0, C - 2, B + 2, 1, D_WALL + 2, pal.plinth);
-  g.box(A - 1, 2, C - 1, B + 1, 3, D_WALL + 1, pal.trim);
+  // 1. Ground-flush stone plinth & foundation collar (gy = 0..4, flush at Y = 0).
+  g.box(A - 3, 0, C - 3, B + 3, 2, D_WALL + 3, pal.plinth);
+  g.box(A - 2, 3, C - 2, B + 2, 4, D_WALL + 2, pal.trim);
 
-  // 2. Main 3-story exterior structural shell (4-voxel thick masonry walls).
-  g.box(A, 2, C, B, PLATE, D_WALL, pal.plaster);
-  g.clearBox(A + 4, FLOOR1_TOP, C + 4, B - 4, FLOOR2_SLAB - 1, D_WALL - 4);
-  g.clearBox(A + 4, FLOOR2_TOP, C + 4, B - 4, FLOOR3_SLAB - 1, D_WALL - 4);
-  g.clearBox(A + 4, FLOOR3_TOP, C + 4, B - 4, PLATE - 2, D_WALL - 4);
+  // 2. Main 3-story exterior structural shell (5-voxel thick masonry walls).
+  g.box(A, 3, C, B, PLATE, D_WALL, pal.plaster);
+  g.clearBox(A + 5, FLOOR1_TOP, C + 5, B - 5, FLOOR2_SLAB - 1, D_WALL - 5);
+  g.clearBox(A + 5, FLOOR2_TOP, C + 5, B - 5, FLOOR3_SLAB - 1, D_WALL - 5);
+  g.clearBox(A + 5, FLOOR3_TOP, C + 5, B - 5, PLATE - 2, D_WALL - 5);
 
-  // Rusticated ashlar ground-floor cladding (with subtle horizontal coursing) & 3F rose-plaster frieze.
+  // Rusticated ashlar ground-floor cladding (with horizontal coursing & damp wall-root) + 3F rose-plaster frieze.
   for (const [x0, z0, x1, z1] of [
     [A, D_WALL - 1, B, D_WALL],
     [A, C, B, C + 1],
     [A, C, A + 1, D_WALL],
     [B - 1, C, B, D_WALL],
   ]) {
-    g.box(x0, 4, z0, x1, FLOOR2_SLAB - 1, z1, pal.stone);
-    for (let cy = 8; cy < FLOOR2_SLAB - 2; cy += 6) {
+    g.box(x0, 5, z0, x1, FLOOR2_SLAB - 1, z1, pal.stone);
+    for (let cy = 10; cy < FLOOR2_SLAB - 2; cy += 8) {
       g.box(x0, cy, z0, x1, cy, z1, pal.stoneBand);
     }
-    g.box(x0, FLOOR3_TOP + 2, z0, x1, PLATE - 4, z1, pal.plasterRose);
+    g.box(x0, FLOOR3_TOP + 2, z0, x1, PLATE - 5, z1, pal.plasterRose);
+  }
+
+  // Alternating carved stone corner quoins (`隅石`) on all 4 exterior corners across all 3 stories
+  for (const [qx, qz] of [[A, C], [B - 2, C], [A, D_WALL - 2], [B - 2, D_WALL - 2]]) {
+    for (let qy = 5; qy < PLATE - 4; qy += 6) {
+      const longX = ((qy / 6) & 1) === 0;
+      const sx0 = qx === A ? A - 1 : (longX ? B - 4 : B - 2);
+      const sx1 = qx === A ? (longX ? A + 4 : A + 2) : B + 1;
+      const sz0 = qz === C ? C - 1 : (longX ? D_WALL - 2 : D_WALL - 4);
+      const sz1 = qz === C ? (longX ? C + 2 : C + 4) : D_WALL + 1;
+      g.box(sx0, qy, sz0, sx1, Math.min(PLATE - 5, qy + 3), sz1, pal.trim);
+    }
   }
 
   // 3. Real 3-story interior floors, structural columns & continuous walkable staircases.
-  // Story 1 polished marble mosaic floor (gy = 0..1, walkable top at gy = 2).
-  for (let x = A + 4; x <= B - 4; x += 8) {
-    for (let z = C + 4; z <= D_WALL - 4; z += 8) {
-      const col = (((x - A) / 8 + (z - C) / 8) & 1) === 0 ? pal.marbleLight : pal.marbleRose;
-      g.box(x, 0, z, Math.min(B - 4, x + 7), FLOOR1_TOP - 1, Math.min(D_WALL - 4, z + 7), col);
+  // Story 1 polished marble mosaic floor (gy = 0..2, walkable top at gy = 3).
+  for (let x = A + 5; x <= B - 5; x += 10) {
+    for (let z = C + 5; z <= D_WALL - 5; z += 10) {
+      const col = (((Math.floor((x - A) / 10) + Math.floor((z - C) / 10)) & 1) === 0) ? pal.marbleLight : pal.marbleRose;
+      g.box(x, 0, z, Math.min(B - 5, x + 9), FLOOR1_TOP - 1, Math.min(D_WALL - 5, z + 9), col);
     }
   }
 
-  // Story 2 parquet floor slab (gy = 40..41, walkable top at gy = 42) with flush stairwell cutout.
-  g.box(A + 4, FLOOR2_SLAB, C + 4, B - 4, FLOOR2_TOP - 1, D_WALL - 4, pal.parquet);
-  // Staircase 1 climbs West from x=128 to x=50 (syTop=41), flush against F2 slab at x=49.
-  g.clearBox(50, FLOOR2_SLAB, 24, 134, FLOOR2_TOP - 1, 40);
+  // Story 2 parquet floor slab (gy = 51..53, walkable top at gy = 54) with flush stairwell cutout.
+  g.box(A + 5, FLOOR2_SLAB, C + 5, B - 5, FLOOR2_TOP - 1, D_WALL - 5, pal.parquet);
+  // Staircase 1 climbs West from x=166 to x=66 (syTop=53), flush against F2 slab at x=65.
+  g.clearBox(66, FLOOR2_SLAB, 30, 172, FLOOR2_TOP - 1, 51);
 
-  // Story 3 oak loft floor slab (gy = 78..79, walkable top at gy = 80) with flush stairwell cutout.
-  g.box(A + 4, FLOOR3_SLAB, C + 4, B - 4, FLOOR3_TOP - 1, D_WALL - 4, pal.parquet);
-  // Staircase 2 climbs East from x=34 to x=109 (syTop=79), flush against F3 slab at x=110.
-  g.clearBox(30, FLOOR3_SLAB, 43, 109, FLOOR3_TOP - 1, 58);
+  // Story 3 oak loft floor slab (gy = 100..102, walkable top at gy = 103) with flush stairwell cutout.
+  g.box(A + 5, FLOOR3_SLAB, C + 5, B - 5, FLOOR3_TOP - 1, D_WALL - 5, pal.parquet);
+  // Staircase 2 climbs East from x=44 to x=140 (syTop=102), flush against F3 slab at x=141.
+  g.clearBox(39, FLOOR3_SLAB, 55, 140, FLOOR3_TOP - 1, 74);
 
   // 4 interior structural columns positioned clear of both stairwells & central aisle.
-  for (const cx of [54, 106]) {
-    for (const cz of [68, 90]) {
+  for (const cx of [70, 136]) {
+    for (const cz of [87, 115]) {
       g.box(cx - 2, FLOOR1_TOP, cz - 2, cx + 2, PLATE - 2, cz + 2, pal.stone);
-      for (const yCap of [FLOOR2_SLAB - 2, FLOOR3_SLAB - 2, PLATE - 3]) {
-        g.box(cx - 3, yCap, cz - 3, cx + 3, yCap + 1, cz + 3, pal.trim);
+      for (const yCap of [FLOOR2_SLAB - 3, FLOOR3_SLAB - 3, PLATE - 4]) {
+        g.box(cx - 3, yCap, cz - 3, cx + 3, yCap + 2, cz + 3, pal.trim);
       }
     }
   }
 
-  // Continuous Walkable Staircase 1 (F1 gy=2 -> F2 gy=42):
-  // 40 gentle treads (rise = 1 voxel = 0.08m, run = 2 voxels = 0.16m, width = 16 voxels = 1.28m),
-  // guarantees 2-voxel rise over 4-voxel capsule reach <= maxStepUp (0.30m).
-  for (let step = 0; step < 40; step += 1) {
+  // Continuous Walkable Staircase 1 (F1 gy=3 -> F2 gy=54):
+  // 51 gentle treads (rise = 1 voxel = 0.0625m, run = 2 voxels = 0.125m, width = 20 voxels = 1.25m).
+  for (let step = 0; step < 51; step += 1) {
     const syTop = FLOOR1_TOP + step;
-    const sx0 = 128 - step * 2;
+    const sx0 = 166 - step * 2;
     const sx1 = sx0 + 1;
-    g.box(sx0, FLOOR1_TOP, 24, sx1, syTop, 39, pal.timber);
-    g.box(sx0, FLOOR1_TOP, 40, sx1, syTop + 5, 40, pal.timber);
+    g.box(sx0, FLOOR1_TOP, 30, sx1, syTop, 50, pal.timber);
+    g.box(sx0, FLOOR1_TOP, 51, sx1, syTop + 6, 51, pal.timber);
   }
 
-  // Continuous Walkable Staircase 2 (F2 gy=42 -> F3 gy=80):
-  // 38 gentle treads (rise = 1 voxel = 0.08m, run = 2 voxels = 0.16m, width = 15 voxels = 1.20m),
-  // seated solidly onto F2 slab (z = 43..57), flush-joined to F3 slab at x = 110.
-  for (let step = 0; step < 38; step += 1) {
+  // Continuous Walkable Staircase 2 (F2 gy=54 -> F3 gy=103):
+  // 49 gentle treads (rise = 1 voxel = 0.0625m, run = 2 voxels = 0.125m, width = 19 voxels = 1.1875m).
+  for (let step = 0; step < 49; step += 1) {
     const syTop = FLOOR2_TOP + step;
-    const sx0 = 34 + step * 2;
+    const sx0 = 44 + step * 2;
     const sx1 = sx0 + 1;
-    g.box(sx0, FLOOR2_SLAB, 43, sx1, syTop, 57, pal.timber);
-    g.box(sx0, FLOOR2_SLAB, 58, sx1, syTop + 5, 58, pal.timber);
+    g.box(sx0, FLOOR2_SLAB, 55, sx1, syTop, 73, pal.timber);
+    g.box(sx0, FLOOR2_SLAB, 74, sx1, syTop + 6, 74, pal.timber);
   }
 
-  // 4. Continuous horizontal molded stringcourses & corbelled eaves cornice on ALL 4 faces.
+  // 4. Continuous horizontal molded stringcourses, corbelled eaves cornice & exposed rafter tails on ALL 4 faces.
   const frontW = wallFrame(g, 'front', D_WALL);
   const rearW = wallFrame(g, 'rear', C);
   const leftW = wallFrame(g, 'left', A);
   const rightW = wallFrame(g, 'right', B);
 
   for (const [wf, u0, u1] of [
-    [frontW, A - 2, B + 2],
-    [rearW, A - 2, B + 2],
-    [leftW, C - 2, D_WALL + 2],
-    [rightW, C - 2, D_WALL + 2],
+    [frontW, A - 3, B + 3],
+    [rearW, A - 3, B + 3],
+    [leftW, C - 3, D_WALL + 3],
+    [rightW, C - 3, D_WALL + 3],
   ]) {
-    wf(u0, FLOOR2_SLAB - 1, 0, u1, FLOOR2_SLAB, 2, pal.stoneDark);
-    wf(u0, FLOOR2_SLAB + 1, 0, u1, FLOOR2_TOP, 4, pal.trim);
-    wf(u0, FLOOR3_SLAB - 1, 0, u1, FLOOR3_SLAB, 2, pal.stoneDark);
-    wf(u0, FLOOR3_SLAB + 1, 0, u1, FLOOR3_TOP, 4, pal.trim);
-    wf(u0, PLATE - 3, 0, u1, PLATE - 2, 2, pal.stoneDark);
-    wf(u0, PLATE - 1, 0, u1, PLATE + 1, 5, pal.trim);
-    for (let u = u0 + 4; u <= u1 - 4; u += 8) {
-      wf(u - 1, PLATE - 6, 0, u + 1, PLATE - 3, 3, pal.trim);
+    wf(u0, FLOOR2_SLAB - 1, 0, u1, FLOOR2_SLAB, 3, pal.stoneDark);
+    wf(u0, FLOOR2_SLAB + 1, 0, u1, FLOOR2_TOP, 5, pal.trim);
+    wf(u0, FLOOR3_SLAB - 1, 0, u1, FLOOR3_SLAB, 3, pal.stoneDark);
+    wf(u0, FLOOR3_SLAB + 1, 0, u1, FLOOR3_TOP, 5, pal.trim);
+    wf(u0, PLATE - 4, 0, u1, PLATE - 2, 3, pal.stoneDark);
+    wf(u0, PLATE - 1, 0, u1, PLATE + 1, 6, pal.trim);
+    // Rhythmic stone eaves corbels & alternating carved timber rafter tails (`檐椽`)
+    for (let u = u0 + 5; u <= u1 - 5; u += 10) {
+      wf(u - 1, PLATE - 8, 0, u + 1, PLATE - 4, 4, pal.trim);
+      wf(u + 4, PLATE - 3, 2, u + 5, PLATE - 2, 6, pal.timberEnd);
     }
   }
 
-  // 5. FRONT FACADE (D_WALL = 110): arched entrance portico, display windows, awnings, balconies & banners.
-  for (const px of [20, 60, 100, 140]) {
-    steppedPier(frontW, { center: px, base: FLOOR1_TOP, spring: FLOOR2_SLAB - 1, half: 2, stone: pal.stone, trim: pal.trim });
-    steppedPier(frontW, { center: px, base: FLOOR2_TOP + 1, spring: FLOOR3_SLAB - 1, half: 2, stone: pal.stone, trim: pal.trim });
-    steppedPier(frontW, { center: px, base: FLOOR3_TOP + 1, spring: PLATE - 4, half: 2, stone: pal.stone, trim: pal.trim });
-    buildLantern(frontW, px, 30, 4, pal);
-    buildLantern(frontW, px, 106, 4, pal);
+  // 5. FRONT FACADE (D_WALL = 141): arched entrance portico, display windows, awnings, balconies & banners.
+  for (const px of [26, 77, 129, 180]) {
+    steppedPier(frontW, { center: px, base: FLOOR1_TOP, spring: FLOOR2_SLAB - 1, half: 3, stone: pal.stone, trim: pal.trim });
+    steppedPier(frontW, { center: px, base: FLOOR2_TOP + 1, spring: FLOOR3_SLAB - 1, half: 3, stone: pal.stone, trim: pal.trim });
+    steppedPier(frontW, { center: px, base: FLOOR3_TOP + 1, spring: PLATE - 5, half: 3, stone: pal.stone, trim: pal.trim });
+    buildLantern(frontW, px, 38, 5, pal);
+    buildLantern(frontW, px, 136, 5, pal);
   }
 
-  // Grand central arched entrance doorway (1.76m wide x 2.72m tall, unobstructed walk-in, zero glass).
-  g.clearBox(69, FLOOR1_TOP, D_WALL - 5, 91, FLOOR1_TOP + 34, D_WALL + 8);
-  archRing(frontW, { center: MID, spring: 24, radius: 11, thickness: 3, depth: 4, stone: pal.stone, joint: pal.stoneDark, key: pal.goldTrim });
-  g.box(66, 0, D_WALL + 1, 94, 0, D_WALL + 10, pal.plinth);
-  g.box(68, 0, D_WALL + 1, 92, 1, D_WALL + 6, pal.marbleLight);
+  // Grand central arched entrance doorway (1.75m wide x 2.75m tall, unobstructed walk-in, zero glass).
+  g.clearBox(89, FLOOR1_TOP, D_WALL - 6, 117, FLOOR1_TOP + 44, D_WALL + 10);
+  archRing(frontW, { center: MID, spring: 31, radius: 14, thickness: 4, depth: 5, stone: pal.stone, joint: pal.stoneDark, key: pal.goldTrim });
+  g.box(85, 0, D_WALL + 1, 121, 0, D_WALL + 13, pal.plinth);
+  g.box(87, 0, D_WALL + 1, 119, 2, D_WALL + 8, pal.marbleLight);
   // Gilded atelier crest plaque centered above entrance arch (`text_atelier_plaque`).
-  frontW(MID - 6, 36, 0, MID + 6, 39, 3, pal.timber);
-  frontW(MID - 5, 37, 1, MID + 5, 38, 4, pal.goldTrim, 'forged_metal');
+  frontW(MID - 8, 46, 0, MID + 8, 50, 4, pal.timber);
+  frontW(MID - 6, 47, 1, MID + 6, 49, 5, pal.goldTrim, 'forged_metal');
 
   // REAL NAMED MOVABLE CHILD SUBMESH #1: `couture_atelier_hanging_sign`
-  frontW(59, 35, 0, 61, 37, 8, pal.iron, 'forged_metal');
-  frontW(59, 31, 0, 61, 35, 2, pal.iron, 'forged_metal');
-  g.box(59, 34, D_WALL + 6, 61, 35, D_WALL + 8, pal.iron, SIGN_NODE);
-  g.box(57, 26, D_WALL + 6, 63, 34, D_WALL + 8, pal.goldTrim, SIGN_NODE);
-  g.box(58, 28, D_WALL + 5, 62, 32, D_WALL + 9, pal.silkCrimson, SIGN_NODE);
+  frontW(76, 45, 0, 78, 47, 10, pal.iron, 'forged_metal');
+  frontW(76, 40, 0, 78, 45, 3, pal.iron, 'forged_metal');
+  g.box(76, 43, D_WALL + 8, 78, 45, D_WALL + 10, pal.iron, SIGN_NODE);
+  g.box(73, 33, D_WALL + 8, 81, 43, D_WALL + 10, pal.goldTrim, SIGN_NODE);
+  g.box(74, 35, D_WALL + 7, 80, 41, D_WALL + 11, pal.silkCrimson, SIGN_NODE);
 
   // Flanking 1F deeply recessed couture display windows with striped silk awnings.
-  for (const [u0, u1] of [[26, 54], [106, 134]]) {
-    carveFramedWindow(g, 'front', D_WALL, u0, u1, 10, 34, pal, rawPanes, pushPane);
-    for (let dStep = 1; dStep <= 6; dStep += 1) {
-      const ay = 38 - Math.floor(dStep * 0.65);
+  for (const [u0, u1] of [[34, 69], [137, 172]]) {
+    carveFramedWindow(g, 'front', D_WALL, u0, u1, 13, 43, pal, rawPanes, pushPane);
+    for (let dStep = 1; dStep <= 8; dStep += 1) {
+      const ay = 49 - Math.floor(dStep * 0.65);
       for (let u = u0 - 2; u <= u1 + 2; u += 1) {
-        const stripe = Math.floor((u - u0) / 3) % 2 === 0 ? pal.silkCrimson : pal.silkGold;
+        const stripe = Math.floor((u - u0) / 4) % 2 === 0 ? pal.silkCrimson : pal.silkGold;
         frontW(u, ay, dStep, u, ay + 1, dStep, stripe);
       }
     }
-    frontW(u0 - 2, 32, 0, u0 - 1, 37, 5, pal.iron, 'forged_metal');
-    frontW(u1 + 1, 32, 0, u1 + 2, 37, 5, pal.iron, 'forged_metal');
+    frontW(u0 - 3, 41, 0, u0 - 1, 47, 7, pal.iron, 'forged_metal');
+    frontW(u1 + 1, 41, 0, u1 + 3, 47, 7, pal.iron, 'forged_metal');
   }
 
   // Story 2 Front: central Juliet balcony + 3 tall couture salon windows.
-  carveFramedWindow(g, 'front', D_WALL, 68, 92, 48, 72, pal, rawPanes, pushPane);
-  carveFramedWindow(g, 'front', D_WALL, 28, 52, 48, 72, pal, rawPanes, pushPane);
-  carveFramedWindow(g, 'front', D_WALL, 108, 132, 48, 72, pal, rawPanes, pushPane);
-  frontW(65, FLOOR2_SLAB + 1, 0, 95, FLOOR2_TOP + 1, 6, pal.trim);
-  for (const cx of [68, 76, 84, 92]) {
-    frontW(cx - 1, FLOOR2_SLAB - 3, 0, cx + 1, FLOOR2_SLAB, 5, pal.stoneDark);
+  carveFramedWindow(g, 'front', D_WALL, 87, 119, 61, 92, pal, rawPanes, pushPane);
+  carveFramedWindow(g, 'front', D_WALL, 36, 67, 61, 92, pal, rawPanes, pushPane);
+  carveFramedWindow(g, 'front', D_WALL, 139, 170, 61, 92, pal, rawPanes, pushPane);
+  frontW(83, FLOOR2_SLAB + 1, 0, 123, FLOOR2_TOP + 1, 8, pal.trim);
+  for (const cx of [87, 98, 108, 119]) {
+    frontW(cx - 1, FLOOR2_SLAB - 4, 0, cx + 1, FLOOR2_SLAB, 6, pal.stoneDark);
   }
-  frontW(66, 53, 5, 94, 54, 6, pal.iron, 'forged_metal');
-  frontW(66, 44, 5, 67, 54, 6, pal.iron, 'forged_metal');
-  frontW(93, 44, 5, 94, 54, 6, pal.iron, 'forged_metal');
-  for (let bx = 70; bx <= 90; bx += 4) {
-    frontW(bx, 44, 5, bx, 53, 5, pal.iron, 'forged_metal');
+  frontW(85, 68, 6, 121, 69, 8, pal.iron, 'forged_metal');
+  frontW(85, 56, 6, 86, 69, 8, pal.iron, 'forged_metal');
+  frontW(120, 56, 6, 121, 69, 8, pal.iron, 'forged_metal');
+  for (let bx = 90; bx <= 116; bx += 5) {
+    frontW(bx, 56, 7, bx, 68, 7, pal.iron, 'forged_metal');
   }
 
   // Story 3 Front: 3 atelier loft windows with wrought-iron flower boxes.
-  for (const [u0, u1] of [[30, 50], [68, 92], [110, 130]]) {
-    carveFramedWindow(g, 'front', D_WALL, u0, u1, 86, 108, pal, rawPanes, pushPane);
-    frontW(u0 - 1, 83, 0, u1 + 1, 85, 5, pal.iron, 'forged_metal');
+  for (const [u0, u1] of [[38, 64], [87, 119], [142, 168]]) {
+    carveFramedWindow(g, 'front', D_WALL, u0, u1, 110, 138, pal, rawPanes, pushPane);
+    frontW(u0 - 1, 106, 0, u1 + 1, 109, 6, pal.iron, 'forged_metal');
   }
 
   // 4 flowing silk couture banners hung directly from wall-connected forged crossbars (`pin: 'top'`).
   const bannerColors = [0x9e2b38, 0x62315c, 0x62315c, 0x9e2b38];
-  const bannerXs = [20, 60, 100, 140];
+  const bannerXs = [26, 77, 129, 180];
   for (let i = 0; i < bannerXs.length; i += 1) {
     const bx = bannerXs[i];
-    frontW(bx - 1, 73, 0, bx + 1, 74, 7, pal.iron, 'forged_metal');
-    frontW(bx - 5, 73, 6, bx + 5, 74, 7, pal.goldTrim, 'forged_metal');
-    // Half-height = 11 voxels (0.88m), center at gy = 63 => top edge at gy = 74 (flush on crossbar!).
-    pushCloth(rawCloths, bx + 0.5, 63, D_WALL + 7.5, 0.72, 1.76, [0, 0, 0], bannerColors[i], 0.065);
+    frontW(bx - 1, 93, 0, bx + 1, 95, 9, pal.iron, 'forged_metal');
+    frontW(bx - 6, 93, 8, bx + 6, 95, 9, pal.goldTrim, 'forged_metal');
+    // Half-height = 14 voxels (0.88m), center at gy = 81 => top edge at gy = 95 (flush on crossbar).
+    pushCloth(rawCloths, bx + 0.5, 81, D_WALL + 9.5, 0.72, 1.76, [0, 0, 0], bannerColors[i], 0.065);
   }
 
-  // 6. REAR FACADE (C = 18): silk-bolt delivery arch, 2F silk-airing gallery, hoist pulley & 3F clerestory.
-  for (const px of [20, 60, 100, 140]) {
-    steppedPier(rearW, { center: px, base: FLOOR1_TOP, spring: FLOOR2_SLAB - 1, half: 2, stone: pal.stone, trim: pal.trim });
-    steppedPier(rearW, { center: px, base: FLOOR2_TOP + 1, spring: FLOOR3_SLAB - 1, half: 2, stone: pal.stone, trim: pal.trim });
-    steppedPier(rearW, { center: px, base: FLOOR3_TOP + 1, spring: PLATE - 4, half: 2, stone: pal.stone, trim: pal.trim });
-    buildLantern(rearW, px, 106, 4, pal);
+  // 6. REAR FACADE (C = 23): silk-bolt delivery arch, 2F silk-airing gallery, hoist pulley & 3F clerestory.
+  for (const px of [26, 77, 129, 180]) {
+    steppedPier(rearW, { center: px, base: FLOOR1_TOP, spring: FLOOR2_SLAB - 1, half: 3, stone: pal.stone, trim: pal.trim });
+    steppedPier(rearW, { center: px, base: FLOOR2_TOP + 1, spring: FLOOR3_SLAB - 1, half: 3, stone: pal.stone, trim: pal.trim });
+    steppedPier(rearW, { center: px, base: FLOOR3_TOP + 1, spring: PLATE - 5, half: 3, stone: pal.stone, trim: pal.trim });
+    buildLantern(rearW, px, 136, 5, pal);
   }
 
-  // Rear silk-bolt delivery archway (1.60m wide x 2.40m tall, unobstructed walk-in).
-  g.clearBox(70, FLOOR1_TOP, C - 8, 90, FLOOR1_TOP + 30, C + 5);
-  archRing(rearW, { center: MID, spring: 22, radius: 10, thickness: 3, depth: 4, stone: pal.stone, joint: pal.stoneDark, key: pal.trim });
-  g.box(67, 0, C - 10, 93, 0, C - 1, pal.plinth);
-  g.box(69, 0, C - 6, 91, 1, C - 1, pal.stoneDark);
-  carveFramedWindow(g, 'rear', C, 28, 50, 10, 34, pal, rawPanes, pushPane);
-  carveFramedWindow(g, 'rear', C, 110, 132, 10, 34, pal, rawPanes, pushPane);
+  // Rear silk-bolt delivery archway (1.625m wide x 2.375m tall, unobstructed walk-in).
+  g.clearBox(90, FLOOR1_TOP, C - 10, 116, FLOOR1_TOP + 38, C + 6);
+  archRing(rearW, { center: MID, spring: 28, radius: 13, thickness: 4, depth: 5, stone: pal.stone, joint: pal.stoneDark, key: pal.trim });
+  g.box(86, 0, C - 13, 120, 0, C - 1, pal.plinth);
+  g.box(88, 0, C - 8, 118, 2, C - 1, pal.stoneDark);
+  carveFramedWindow(g, 'rear', C, 36, 64, 13, 43, pal, rawPanes, pushPane);
+  carveFramedWindow(g, 'rear', C, 142, 170, 13, 43, pal, rawPanes, pushPane);
 
   // Story 2 Rear: projecting timber silk-airing gallery + overhead hoist beam + 2 airing silk drapes.
-  rearW(50, FLOOR2_SLAB + 1, 0, 110, FLOOR2_TOP + 1, 8, pal.timber);
-  for (const sx of [54, 67, 80, 93, 106]) {
-    rearW(sx - 1, FLOOR2_SLAB - 5, 0, sx + 1, FLOOR2_SLAB, 6, pal.timber);
+  rearW(64, FLOOR2_SLAB + 1, 0, 142, FLOOR2_TOP + 1, 10, pal.timber);
+  for (const sx of [69, 86, 103, 120, 137]) {
+    rearW(sx - 1, FLOOR2_SLAB - 6, 0, sx + 1, FLOOR2_SLAB, 8, pal.timber);
   }
-  rearW(50, 52, 7, 110, 54, 8, pal.timber);
-  for (let bx = 52; bx <= 108; bx += 6) {
-    rearW(bx, 44, 7, bx + 1, 52, 8, pal.timber);
+  rearW(64, 67, 9, 142, 69, 10, pal.timber);
+  for (let bx = 67; bx <= 139; bx += 8) {
+    rearW(bx, 56, 9, bx + 1, 67, 10, pal.timber);
   }
-  rearW(77, 76, 0, 83, 78, 11, pal.timber);
-  rearW(79, 74, 8, 81, 76, 11, pal.iron, 'forged_metal');
+  rearW(99, 97, 0, 107, 100, 14, pal.timber);
+  rearW(102, 95, 10, 104, 97, 14, pal.iron, 'forged_metal');
 
   // REAL NAMED MOVABLE CHILD SUBMESH #2: `couture_silk_hoist_pulley`
-  g.box(79, 71, C - 11, 81, 75, C - 8, pal.iron, HOIST_NODE);
-  g.box(78, 72, C - 10, 82, 74, C - 9, pal.goldTrim, HOIST_NODE);
-  g.box(80, 65, C - 10, 80, 71, C - 9, pal.iron, HOIST_NODE);
-  g.box(79, 63, C - 10, 81, 65, C - 9, pal.goldTrim, HOIST_NODE);
+  g.box(102, 91, C - 14, 104, 96, C - 10, pal.iron, HOIST_NODE);
+  g.box(100, 92, C - 13, 106, 95, C - 11, pal.goldTrim, HOIST_NODE);
+  g.box(103, 83, C - 13, 103, 91, C - 11, pal.iron, HOIST_NODE);
+  g.box(101, 80, C - 13, 105, 83, C - 11, pal.goldTrim, HOIST_NODE);
 
-  // 2 airing dyed silk drapes hung flush from the rear gallery top timber rail (y=52..54, gz=C-8).
-  // Half-height = 9 voxels (0.72m), center at gy = 44 => top edge at gy = 53 (flush on rail!).
-  pushCloth(rawCloths, 66.5, 44, C - 8.5, 0.72, 1.44, [0, Math.PI, 0], 0xd6a642, 0.055);
-  pushCloth(rawCloths, 94.5, 44, C - 8.5, 0.72, 1.44, [0, Math.PI, 0], 0x3b6e8c, 0.055);
+  // 2 airing dyed silk drapes hung flush from the rear gallery top timber rail (y=67..69, gz=C-10).
+  pushCloth(rawCloths, 85.5, 56, C - 10.5, 0.72, 1.44, [0, Math.PI, 0], 0xd6a642, 0.055);
+  pushCloth(rawCloths, 121.5, 56, C - 10.5, 0.72, 1.44, [0, Math.PI, 0], 0x3b6e8c, 0.055);
 
-  carveFramedWindow(g, 'rear', C, 68, 92, 48, 72, pal, rawPanes, pushPane);
-  carveFramedWindow(g, 'rear', C, 28, 46, 48, 72, pal, rawPanes, pushPane);
-  carveFramedWindow(g, 'rear', C, 114, 132, 48, 72, pal, rawPanes, pushPane);
+  carveFramedWindow(g, 'rear', C, 87, 119, 61, 92, pal, rawPanes, pushPane);
+  carveFramedWindow(g, 'rear', C, 36, 59, 61, 92, pal, rawPanes, pushPane);
+  carveFramedWindow(g, 'rear', C, 147, 170, 61, 92, pal, rawPanes, pushPane);
 
-  for (const [u0, u1] of [[28, 50], [68, 92], [110, 132]]) {
-    carveFramedWindow(g, 'rear', C, u0, u1, 86, 108, pal, rawPanes, pushPane);
+  for (const [u0, u1] of [[36, 64], [87, 119], [142, 170]]) {
+    carveFramedWindow(g, 'rear', C, u0, u1, 110, 138, pal, rawPanes, pushPane);
   }
 
-  // 7. LEFT (A = 14) & RIGHT (B = 146) FACADES: stepped buttress piers, 2-story bay windows & 3-floor windows.
+  // 7. LEFT (A = 19) & RIGHT (B = 187) FACADES: stepped buttress piers, 2-story bay windows & 3-floor windows.
   for (const [face, plane, wf] of [
     ['left', A, leftW],
     ['right', B, rightW],
   ]) {
-    for (const pz of [24, 46, 82, 104]) {
-      steppedPier(wf, { center: pz, base: FLOOR1_TOP, spring: FLOOR2_SLAB - 1, half: 2, stone: pal.stone, trim: pal.trim });
-      steppedPier(wf, { center: pz, base: FLOOR2_TOP + 1, spring: FLOOR3_SLAB - 1, half: 2, stone: pal.stone, trim: pal.trim });
-      steppedPier(wf, { center: pz, base: FLOOR3_TOP + 1, spring: PLATE - 4, half: 2, stone: pal.stone, trim: pal.trim });
-      buildLantern(wf, pz, 106, 4, pal);
+    for (const pz of [31, 59, 105, 133]) {
+      steppedPier(wf, { center: pz, base: FLOOR1_TOP, spring: FLOOR2_SLAB - 1, half: 3, stone: pal.stone, trim: pal.trim });
+      steppedPier(wf, { center: pz, base: FLOOR2_TOP + 1, spring: FLOOR3_SLAB - 1, half: 3, stone: pal.stone, trim: pal.trim });
+      steppedPier(wf, { center: pz, base: FLOOR3_TOP + 1, spring: PLATE - 5, half: 3, stone: pal.stone, trim: pal.trim });
+      buildLantern(wf, pz, 136, 5, pal);
     }
     buildSideBayWindow(g, face, pal, rawPanes, pushPane);
 
-    for (const [u0, u1] of [[28, 42], [86, 100]]) {
-      carveFramedWindow(g, face, plane, u0, u1, 10, 34, pal, rawPanes, pushPane);
-      carveFramedWindow(g, face, plane, u0, u1, 48, 72, pal, rawPanes, pushPane);
-      carveFramedWindow(g, face, plane, u0, u1, 86, 108, pal, rawPanes, pushPane);
+    for (const [u0, u1] of [[36, 54], [110, 128]]) {
+      carveFramedWindow(g, face, plane, u0, u1, 13, 43, pal, rawPanes, pushPane);
+      carveFramedWindow(g, face, plane, u0, u1, 61, 92, pal, rawPanes, pushPane);
+      carveFramedWindow(g, face, plane, u0, u1, 110, 138, pal, rawPanes, pushPane);
     }
-    carveFramedWindow(g, face, plane, 54, 74, 88, 108, pal, rawPanes, pushPane);
+    carveFramedWindow(g, face, plane, 69, 95, 112, 138, pal, rawPanes, pushPane);
   }
 
-  // 8. Mansard two-slope slate roof with copper ridge cresting & 10 dormers (y = 117..166).
-  for (let y = PLATE + 2; y <= PLATE + 26; y += 1) {
-    const t = (y - (PLATE + 2)) / 24;
-    const inset = Math.round(t * 11);
-    const rx0 = A - 3 + inset;
-    const rx1 = B + 3 - inset;
-    const rz0 = C - 3 + inset;
-    const rz1 = D_WALL + 3 - inset;
-    const roofCol = y % 4 === 0 ? pal.slateCourse : pal.slate;
-    g.box(rx0, y, rz0, rx1, y, rz0 + 3, roofCol);
-    g.box(rx0, y, rz1 - 3, rx1, y, rz1, roofCol);
-    g.box(rx0, y, rz0, rx0 + 3, y, rz1, roofCol);
-    g.box(rx1 - 3, y, rz0, rx1, y, rz1, roofCol);
+  // 8. Mansard two-slope slate roof with copper ridge cresting & 10 dormers (y = 150..211 -> 13.25m).
+  for (let y = PLATE + 2; y <= PLATE + 33; y += 1) {
+    const t = (y - (PLATE + 2)) / 31;
+    const inset = Math.round(t * 14);
+    const rx0 = A - 4 + inset;
+    const rx1 = B + 4 - inset;
+    const rz0 = C - 4 + inset;
+    const rz1 = D_WALL + 4 - inset;
+    const roofCol = y % 5 === 0 ? pal.slateCourse : pal.slate;
+    g.box(rx0, y, rz0, rx1, y, rz0 + 4, roofCol);
+    g.box(rx0, y, rz1 - 4, rx1, y, rz1, roofCol);
+    g.box(rx0, y, rz0, rx0 + 4, y, rz1, roofCol);
+    g.box(rx1 - 4, y, rz0, rx1, y, rz1, roofCol);
   }
-  g.box(A + 7, PLATE + 26, C + 7, B - 7, PLATE + 28, D_WALL - 7, pal.copper, 'forged_metal');
-  for (let y = PLATE + 29; y <= PLATE + 42; y += 1) {
-    const step = (y - (PLATE + 29)) * 2;
-    const rx0 = A + 9 + Math.min(38, step);
-    const rx1 = B - 9 - Math.min(38, step);
-    const rz0 = C + 9 + Math.min(32, step);
-    const rz1 = D_WALL - 9 - Math.min(32, step);
+  g.box(A + 9, PLATE + 33, C + 9, B - 9, PLATE + 36, D_WALL - 9, pal.copper, 'forged_metal');
+  for (let y = PLATE + 37; y <= PLATE + 54; y += 1) {
+    const step = (y - (PLATE + 37)) * 2;
+    const rx0 = A + 12 + Math.min(48, step);
+    const rx1 = B - 12 - Math.min(48, step);
+    const rz0 = C + 12 + Math.min(40, step);
+    const rz1 = D_WALL - 12 - Math.min(40, step);
     if (rx0 >= rx1 || rz0 >= rz1) break;
-    g.box(rx0, y, rz0, rx1, y, rz1, y % 3 === 0 ? pal.slateCourse : pal.slate);
+    g.box(rx0, y, rz0, rx1, y, rz1, y % 4 === 0 ? pal.slateCourse : pal.slate);
   }
-  g.box(A + 34, PLATE + 43, CZ - 2, B - 34, PLATE + 45, CZ + 2, pal.copper, 'forged_metal');
-  for (let fx = A + 38; fx <= B - 38; fx += 10) {
-    g.box(fx, PLATE + 46, CZ - 1, fx + 1, PLATE + 49, CZ + 1, pal.goldTrim, 'forged_metal');
+  g.box(A + 44, PLATE + 55, CZ - 2, B - 44, PLATE + 58, CZ + 2, pal.copper, 'forged_metal');
+  for (let fx = A + 49; fx <= B - 49; fx += 12) {
+    g.box(fx, PLATE + 59, CZ - 1, fx + 1, PLATE + 63, CZ + 1, pal.goldTrim, 'forged_metal');
   }
 
-  for (const dx of [40, MID, 120]) {
-    buildDormer(g, 'front', D_WALL - 2, dx, PLATE + 6, pal, rawPanes, pushPane);
-    buildDormer(g, 'rear', C + 2, dx, PLATE + 6, pal, rawPanes, pushPane);
+  for (const dx of [51, MID, 155]) {
+    buildDormer(g, 'front', D_WALL - 3, dx, PLATE + 8, pal, rawPanes, pushPane);
+    buildDormer(g, 'rear', C + 3, dx, PLATE + 8, pal, rawPanes, pushPane);
   }
-  for (const dz of [42, 86]) {
-    buildDormer(g, 'left', A + 2, dz, PLATE + 6, pal, rawPanes, pushPane);
-    buildDormer(g, 'right', B - 2, dz, PLATE + 6, pal, rawPanes, pushPane);
+  for (const dz of [54, 110]) {
+    buildDormer(g, 'left', A + 3, dz, PLATE + 8, pal, rawPanes, pushPane);
+    buildDormer(g, 'right', B - 3, dz, PLATE + 8, pal, rawPanes, pushPane);
   }
 
   // Exact occupied center alignment so glassPanes & clothParts align 1:1 with mesh buffers.

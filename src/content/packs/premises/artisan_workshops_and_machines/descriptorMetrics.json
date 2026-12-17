@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c11_mch_alchemy_copper_still_tower",
-      "inputDigest": "e1d912f422a962cde2574644a8b54dfd02209c652914f0df534a1f15e4742f88",
+      "inputDigest": "b4b16a14a21f45d70d7a96d609d343253b35b5dec2c4756eee48a92712d8edae",
       "metrics": {
         "bounds": {
           "min": {
@@ -72,7 +72,7 @@
     },
     {
       "id": "c11_mch_bamboo_screen_paper_vat",
-      "inputDigest": "a1320b9a4b46a67ec94e42c2f00cea2c99d8dbc1afcf5a8c618ef1153bedcc79",
+      "inputDigest": "c4239ac2975d0431ef43ac037231f82471d2609283e3277c105f4dfc889a3d3d",
       "metrics": {
         "bounds": {
           "min": {
@@ -140,7 +140,7 @@
     },
     {
       "id": "c11_mch_cane_iron_roller_crusher",
-      "inputDigest": "31ac1b7cec67f7e4592fab9a95ce864a26b25ee84893914f9bf52e039284ab58",
+      "inputDigest": "7ac8e09fd15f18a4c29188cd851a724249989241020b3ae592782534a528c7d6",
       "metrics": {
         "bounds": {
           "min": {
@@ -208,7 +208,7 @@
     },
     {
       "id": "c11_mch_clockwork_chime_calibrator",
-      "inputDigest": "2448bde967b1ce3c33bff1fc3ecf7d17a3539117341f6a78feb11cf4ddeb8f22",
+      "inputDigest": "969ebf82e144641b0a65effa7c0e9c8aecfee211e69ad598b329699374eecf12",
       "metrics": {
         "bounds": {
           "min": {
@@ -276,7 +276,7 @@
     },
     {
       "id": "c11_mch_copper_wire_drawbench",
-      "inputDigest": "01eb4c30d9a5f974357490e8fe9a1e8c0993648ce23ce1314b46480a67fa43c7",
+      "inputDigest": "57d98e1d5f8df158327290c2d4c0a6c7d26b8a810d8bea18be3bb2e30f2cc4d4",
       "metrics": {
         "bounds": {
           "min": {
@@ -344,7 +344,7 @@
     },
     {
       "id": "c11_mch_four_vat_stepped_dyeworks",
-      "inputDigest": "0822cf1d5e59f715ab56c13266b446993d1d9782e6ab39058bd6d853114d5f23",
+      "inputDigest": "5916d20fb2b5625953d547157a57e5d94dedad2604714f68e04346ade8158590",
       "metrics": {
         "bounds": {
           "min": {
@@ -412,7 +412,7 @@
     },
     {
       "id": "c11_mch_fruitwood_cured_smokehouse",
-      "inputDigest": "8f6b01a576869f66fc31362b05e8bd1fc46553d0a77d89c7a69aedcb21eae720",
+      "inputDigest": "edb8602a34acb522a8c7363faa19260892f1e77e572c96b3b7cd5eb23abdd416",
       "metrics": {
         "bounds": {
           "min": {
@@ -480,7 +480,7 @@
     },
     {
       "id": "c11_mch_gem_cutting_water_bench",
-      "inputDigest": "3b336277610737b6bab6f9f40ce7ed15ccdc54ad24a861302aa735afa80fd67f",
+      "inputDigest": "f3dac92c8d904d088addb2c2b98d13bab1a7e2d42379f0d871f188aaa39dda86",
       "metrics": {
         "bounds": {
           "min": {
@@ -548,7 +548,7 @@
     },
     {
       "id": "c11_mch_hand_crank_butter_churn",
-      "inputDigest": "877170da2cbc6db6b3003e7a69136cfac6bed8f71f5a361980ddb33109fbb228",
+      "inputDigest": "66aaca185014db91f78c8d4d7bddb34547a4f6daf7f179f02c162760c3cfcfa3",
       "metrics": {
         "bounds": {
           "min": {
@@ -616,7 +616,7 @@
     },
     {
       "id": "c11_mch_honey_spin_extractor_vat",
-      "inputDigest": "8538c3d4ea93de3d72459c77e2844347b1132db3f2d49e5bc330c6ba516c135c",
+      "inputDigest": "1e14324675aa95505dddf8a0363ad1a6c7362a7342f30215fc4e634da82a517c",
       "metrics": {
         "bounds": {
           "min": {
@@ -684,7 +684,7 @@
     },
     {
       "id": "c11_mch_icehouse_pulley_hoist",
-      "inputDigest": "ab2f803557cf66eeec01dcffc1d79064916f830396d5fcdb2a5cea45b800495c",
+      "inputDigest": "b476f0890bfcd8ee93f9b9e337aa4016792f569aab0a73ec1b3fe327e9215a15",
       "metrics": {
         "bounds": {
           "min": {
@@ -752,7 +752,7 @@
     },
     {
       "id": "c11_mch_leadscrew_precision_lathe",
-      "inputDigest": "895972eb13b20b09d3f6d082f589cc6e5f0b477e12fce318bc71984ed90c58dc",
+      "inputDigest": "34d39a214d007ffe98e5ce4f45d94d7538f9620da0bfb9d7f2e168ddb2c8eed9",
       "metrics": {
         "bounds": {
           "min": {
@@ -820,7 +820,7 @@
     },
     {
       "id": "c11_mch_leather_tanning_tumbler",
-      "inputDigest": "e36ce498408feb10612b7efbaaf6c40adc420025fa0df3b2c64dd60fb9a2584c",
+      "inputDigest": "46e18bf6355d7fee95c89050cdbfe9d989b67ee55770dfc1f4d175187592a9f2",
       "metrics": {
         "bounds": {
           "min": {
@@ -888,7 +888,7 @@
     },
     {
       "id": "c11_mch_luthier_steam_rib_bender",
-      "inputDigest": "ae0f55a8e6a88cd55b48c2cfba4d978c3f412bf591e7b2ff5b0d00b29d58797c",
+      "inputDigest": "cfd73c414714e5084e400c6822c716449b21d17b50ef928fdd6475699994f99e",
       "metrics": {
         "bounds": {
           "min": {
@@ -956,7 +956,7 @@
     },
     {
       "id": "c11_mch_malt_roast_stir_kiln",
-      "inputDigest": "520c5e7340425c73bf1191b1ed709b925c3dbbe16be263711962c01d26bc7395",
+      "inputDigest": "a96c135eacc464cc50a8bb8e612bcb2fe954eb823666726e9d30bda0a9392b24",
       "metrics": {
         "bounds": {
           "min": {
@@ -1024,7 +1024,7 @@
     },
     {
       "id": "c11_mch_mint_screw_coining_press",
-      "inputDigest": "22c871c2e748384af2b2f3a9f52377b14184470c3b6574138b333ab9c409d06a",
+      "inputDigest": "36a89f767e74cf3928d0619cbd101e18487d6f9981f4d0db2a61224782dd85f8",
       "metrics": {
         "bounds": {
           "min": {
@@ -1092,7 +1092,7 @@
     },
     {
       "id": "c11_mch_movable_lead_type_press",
-      "inputDigest": "533c0124d07e1f1971125ce657c8cb46f16160fbcd63d8533e404fa82f42516e",
+      "inputDigest": "5fa768e037efd102f78990fbb4bd4ef1b2377514459baa30ba1f104ea5eff33d",
       "metrics": {
         "bounds": {
           "min": {
@@ -1160,7 +1160,7 @@
     },
     {
       "id": "c11_mch_oak_screw_wine_press",
-      "inputDigest": "73ca79f4313cdcc2fb28447af67a98518370877011828c776369aa45f9bf627a",
+      "inputDigest": "236ca7a1b577ed0fc7be947b4ff74e71affa99a6dadd61023a5a8b1234aa9596",
       "metrics": {
         "bounds": {
           "min": {
@@ -1228,7 +1228,7 @@
     },
     {
       "id": "c11_mch_olive_stone_edge_press",
-      "inputDigest": "5fb2455a2a9bd73e1455f399e27db2cd97e31895b9052247a566abc26a26a1bf",
+      "inputDigest": "8f59d3efe22b534d29bd7e1cadb9dae462f9b412b84e1b2329284db472bfcc5a",
       "metrics": {
         "bounds": {
           "min": {
@@ -1296,7 +1296,7 @@
     },
     {
       "id": "c11_mch_pottery_kick_throw_wheel",
-      "inputDigest": "847519695ec8cbe3de4b8862025b3ae60a34f5b4f68fd8af9fdb5cf3e2c2bee7",
+      "inputDigest": "91a7a5bcc33bf60203ed8a77d14848a77be3e70781a1b0ca093d7539627f9c12",
       "metrics": {
         "bounds": {
           "min": {
@@ -1364,7 +1364,7 @@
     },
     {
       "id": "c11_mch_quench_fume_hood_trough",
-      "inputDigest": "748720040de930af4a9dc1801c2fd41771f412d78ce0eaea02e505b4e166a159",
+      "inputDigest": "4051a6f3d578160f9d5198b43c7bba2d41669e401faa0186b19f187337c70656",
       "metrics": {
         "bounds": {
           "min": {
@@ -1432,7 +1432,7 @@
     },
     {
       "id": "c11_mch_redbrick_glass_kiln",
-      "inputDigest": "f1640feb715b3862594e8a918ffff480b3c2272dbb0edf1aa62a17cfd2193141",
+      "inputDigest": "eebafdbffe8a06515efa4cbea2db0589810ba065bd0d7f26849abb03f2722b6e",
       "metrics": {
         "bounds": {
           "min": {
@@ -1500,7 +1500,7 @@
     },
     {
       "id": "c11_mch_sheet_metal_flattener",
-      "inputDigest": "47a41112de4c8ac352f803a660437d53eb9dad18378cb84915956169edb84774",
+      "inputDigest": "a7ec5e6412f06d56ea18a387ced7e9f891f568388738e98591651338bd34366e",
       "metrics": {
         "bounds": {
           "min": {
@@ -1568,7 +1568,7 @@
     },
     {
       "id": "c11_mch_spice_wind_winnow_sifter",
-      "inputDigest": "42e09bc405a355d56f370231a14a09a29be1fecf38bccf94cbdb8db447ad02c0",
+      "inputDigest": "bcc56148b9c16dfb8f23dc38336c282179f0e4b351a18686add7447c7c674e0f",
       "metrics": {
         "bounds": {
           "min": {
@@ -1636,7 +1636,7 @@
     },
     {
       "id": "c11_mch_tailor_steam_press_board",
-      "inputDigest": "8097dd4f034ed5f2742fe25f29f4ca88c28daee772be0fbd5df6f26194119555",
+      "inputDigest": "3a0186137b897e8a0afd687c94342171f695c92de5f809df576b012d98e1f95c",
       "metrics": {
         "bounds": {
           "min": {
@@ -1704,7 +1704,7 @@
     },
     {
       "id": "c11_mch_treadle_shuttle_loom",
-      "inputDigest": "0ec759fb1c299fb1502c68696453ba02fbfd36c7cc2ce6eb265b4ede84333a1b",
+      "inputDigest": "760bc05d80619bf0eba8ff41286d743b201bdd60c0907ca7e24613d49636a99a",
       "metrics": {
         "bounds": {
           "min": {
@@ -1772,7 +1772,7 @@
     },
     {
       "id": "c11_mch_twin_gear_bellows_forge",
-      "inputDigest": "bc61c9f12e951dbe9d4689cad5373d84e1dea01d0c89fe97ca99525a6257ff2c",
+      "inputDigest": "228e9cd8e6f80401bb0f2f0cfee8f135f29c6c856d1cf4c882b15e71f3cb2c16",
       "metrics": {
         "bounds": {
           "min": {
@@ -1840,7 +1840,7 @@
     },
     {
       "id": "c11_mch_twin_granite_stone_mill",
-      "inputDigest": "1b695f0da147db9a9ba73ad7eef8b59401cd908bc060b393ca37d99e931a98c8",
+      "inputDigest": "bf299a4ee1198151e6b12b253a2ec250084f334691f0f5850df1a20362bac96f",
       "metrics": {
         "bounds": {
           "min": {
@@ -1908,7 +1908,7 @@
     },
     {
       "id": "c11_mch_two_tier_jacquard_loom",
-      "inputDigest": "1eb16d496337b2b8d234d25d5559083308ab14a41559c052a1fa029fd45d9eb8",
+      "inputDigest": "bc20962610fafc4b6301f8d3b5efd303674649088704bd83b9b41d3ddc946cd4",
       "metrics": {
         "bounds": {
           "min": {
@@ -1976,7 +1976,7 @@
     },
     {
       "id": "c11_mch_veinsilver_assay_crucible",
-      "inputDigest": "eff27733c0a4988107f56b18ead3ee0a86c4951ac7d98bc6e198c470f4fa5864",
+      "inputDigest": "087fda5266701b7515f5bfbec4032e8b6b945cd61cdc32480db97c3b09d4cfd3",
       "metrics": {
         "bounds": {
           "min": {
@@ -2044,7 +2044,7 @@
     },
     {
       "id": "c11_mch_water_driven_rip_sawmill",
-      "inputDigest": "56cfa2f69301879598c4dfd12c7ec45164b25f550c73797fc7925c1f6c939d34",
+      "inputDigest": "13b86046c9c0b0944e67a61bcebf1d638ec7d7e1a96550d2b9309cb6da5351b5",
       "metrics": {
         "bounds": {
           "min": {
@@ -2112,7 +2112,7 @@
     },
     {
       "id": "c11_mch_water_drop_forge_hammer",
-      "inputDigest": "687100ca902c44b478cc133b100cbe6ba2f8318e14f56a8c639447866d155f3f",
+      "inputDigest": "239414863535db839ea51f53049fea92ddcd1cce5ef73c91ce4be25938cb583c",
       "metrics": {
         "bounds": {
           "min": {

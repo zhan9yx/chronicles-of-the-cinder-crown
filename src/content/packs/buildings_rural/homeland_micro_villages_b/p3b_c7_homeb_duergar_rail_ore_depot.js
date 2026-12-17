@@ -1,52 +1,55 @@
 /**
  * Phase 3 (S2_PHASE3) Wave P3B28 Seat 2 - Duergar Iron-Rail Ore Depot
  * (c7_homeb_duergar_rail_ore_depot / 灰矮人矿轨货站)
+ * Variant B High-Resolution In-Place Craft Upgrade (VS = 0.0625m, S = 1.28)
  *
  * Independent standalone Voxel V3 architecture module:
- *  - Ground Floor (0.16m): Heavy obsidian-basalt foundation and dressed-stone walls,
+ *  - Ground Floor (0.1875m): Heavy obsidian-basalt foundation and ashlar-dressed walls,
  *    through-going East-West forged-iron narrow-gauge rail tracks on dark timber
- *    sleepers piercing clearBox-excavated chamfered basalt rail portals (zero glass),
+ *    sleepers piercing clearBox-excavated arched basalt rail portals (zero glass),
  *    wide South freight archway with overhanging riveted cast-iron gantry crane and
  *    rotating bronze hoist winch wheel (named child mesh duergar_gantry_winch_wheel
- *    driven by kineticParts spin), loaded ore minecarts brimming with silver and copper
+ *    driven by kineticParts spin), loaded ore minecart brimming with silver and copper
  *    ore, ore weighing dispatch desk, ore-sorting chute, and NE cast-iron heating stove
  *    with continuous hollow vertical chimney flue.
- *  - Second Floor (3.20m): Full-span riveted iron-and-basalt dispatch and ore-hopper
+ *  - Second Floor (3.1875m): Full-span riveted iron-and-basalt dispatch and ore-hopper
  *    catwalk deck with upper ore-sorting hopper bin, signal-lever console, deep-recessed
- *    amber-lit iron-grated windows (glassPanes), heavy mining banners (clothParts), and
- *    stepped dark-slate monitor clerestory roof.
+ *    amber-lit arched iron-grated windows (glassPanes), heavy mining banners (clothParts),
+ *    stepped basalt pilasters, radial stone voussoir arches, and stepped dark-slate
+ *    monitor clerestory roof.
  *  - Continuous 1:2 switchback iron-and-timber staircase in NW stairwell connects 1F
- *    rail loading bay (0.16m) to 2F dispatch/hopper catwalk (3.20m) with >= 2.0m clear
+ *    rail loading bay (0.1875m) to 2F dispatch/hopper catwalk (3.1875m) with >= 2.0m clear
  *    headroom throughout.
  */
 
 import { VoxelCraftGrid, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_duergar_rail_ore_depot';
 
-const VS = 0.08;
-const W = 160;
-const H = 136;
-const D = 128;
+const VS = 0.0625;
+const W = 204;
+const H = 174;
+const D = 164;
 
 const HALF_X = W * 0.5;
 const HALF_Z = D * 0.5;
 
-const PLAN_A = 20;
-const PLAN_B = 136;
-const PLAN_C = 20;
-const PLAN_D = 100;
-const MID_X = 78;
-const MID_Z = 60;
-const WALL_T = 4;
+const PLAN_A = 26;
+const PLAN_B = 174;
+const PLAN_C = 26;
+const PLAN_D = 128;
+const MID_X = 100;
+const MID_Z = 77;
+const WALL_T = 5;
 
 const GRADE = 0;
-const FLOOR1_TOP = 2;
-const FLOOR2_SLAB_Y0 = 38;
-const FLOOR2_SLAB_Y1 = 39;
-const FLOOR2_TOP = 40;
-const PLATE = 76;
+const FLOOR1_TOP = 3;
+const FLOOR2_SLAB_Y0 = 49;
+const FLOOR2_SLAB_Y1 = 50;
+const FLOOR2_TOP = 51;
+const PLATE = 97;
 
 const MAT_METAL = 'forged_metal';
 const MAT_LAMP = 'emissive_lamp';
@@ -79,13 +82,14 @@ export const spec = Object.freeze({
   nameEn: 'Duergar Iron-Rail Ore Depot',
   districtId: 'homeland_micro_villages_b_duergar',
   paletteKey: 'duergar_basalt_iron_rust_copper',
+  voxelSizeMeters: VS,
   plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
   grade: GRADE,
   plate: PLATE,
   span: Object.freeze([W, H, D]),
   minY: 0,
-  doorW: +(27 * VS).toFixed(4),
-  doorH: +(29 * VS).toFixed(4),
+  doorW: +(35 * VS).toFixed(4),
+  doorH: +(37 * VS).toFixed(4),
 });
 
 export const interiorMeta = Object.freeze({
@@ -101,26 +105,26 @@ export const interiorMeta = Object.freeze({
       x: toX(MID_X),
       y: F1_M,
       z: toZ(PLAN_D),
-      clearWidthM: +(27 * VS).toFixed(4),
-      clearHeightM: +(29 * VS).toFixed(4),
+      clearWidthM: +(35 * VS).toFixed(4),
+      clearHeightM: +(37 * VS).toFixed(4),
     }),
     Object.freeze({
       id: 'west_rail_tunnel_portal',
       side: 'left',
       x: toX(PLAN_A),
       y: F1_M,
-      z: toZ(86),
-      clearWidthM: +(19 * VS).toFixed(4),
-      clearHeightM: +(27 * VS).toFixed(4),
+      z: toZ(110),
+      clearWidthM: +(25 * VS).toFixed(4),
+      clearHeightM: +(34 * VS).toFixed(4),
     }),
     Object.freeze({
       id: 'east_rail_tunnel_portal',
       side: 'right',
       x: toX(PLAN_B),
       y: F1_M,
-      z: toZ(86),
-      clearWidthM: +(19 * VS).toFixed(4),
-      clearHeightM: +(27 * VS).toFixed(4),
+      z: toZ(110),
+      clearWidthM: +(25 * VS).toFixed(4),
+      clearHeightM: +(34 * VS).toFixed(4),
     }),
   ]),
   rooms: Object.freeze([
@@ -154,16 +158,16 @@ export const interiorMeta = Object.freeze({
       id: 'rail_bay_to_catwalk_stair',
       fromFloor: 0,
       toFloor: 1,
-      start: Object.freeze({ x: toX(30), y: F1_M, z: toZ(74) }),
-      end: Object.freeze({ x: toX(43), y: F2_M, z: toZ(74) }),
-      widthM: +(13 * VS).toFixed(4),
+      start: Object.freeze({ x: toX(39), y: F1_M, z: toZ(94) }),
+      end: Object.freeze({ x: toX(55), y: F2_M, z: toZ(94) }),
+      widthM: +(16 * VS).toFixed(4),
     }),
   ]),
   furnitureZones: Object.freeze([
-    Object.freeze({ id: 'ore_weighing_dispatch_desk', role: 'desk', floor: 0, x: toX(101), y: F1_M, z: toZ(49) }),
-    Object.freeze({ id: 'ore_sorting_discharge_chute', role: 'hopper', floor: 0, x: toX(73), y: F1_M, z: toZ(38) }),
-    Object.freeze({ id: 'dispatch_heating_stove', role: 'hearth', floor: 0, x: toX(124), y: F1_M, z: toZ(32) }),
-    Object.freeze({ id: 'upper_signal_lever_console', role: 'console', floor: 1, x: toX(105), y: F2_M, z: toZ(51) }),
+    Object.freeze({ id: 'ore_weighing_dispatch_desk', role: 'desk', floor: 0, x: toX(129), y: F1_M, z: toZ(63) }),
+    Object.freeze({ id: 'ore_sorting_discharge_chute', role: 'hopper', floor: 0, x: toX(93), y: F1_M, z: toZ(49) }),
+    Object.freeze({ id: 'dispatch_heating_stove', role: 'hearth', floor: 0, x: toX(159), y: F1_M, z: toZ(41) }),
+    Object.freeze({ id: 'upper_signal_lever_console', role: 'console', floor: 1, x: toX(134), y: F2_M, z: toZ(65) }),
   ]),
 });
 
@@ -172,7 +176,7 @@ export const kineticParts = Object.freeze([
     node: MAT_WINCH,
     mode: 'spin',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([toX(MID_X), toY(42), toZ(PLAN_D + 12)]),
+    pivot: Object.freeze([toX(MID_X), toY(54), toZ(PLAN_D + 15)]),
     speed: 0.9,
   }),
 ]);
@@ -181,34 +185,34 @@ export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
     Object.freeze({
       id: 'depot_south_freight_arch_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: F1_M, z: toZ(114) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: F1_M, z: toZ(146) }) }),
       contactLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: F1_M, z: toZ(PLAN_D) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: F1_M, z: toZ(92) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: F1_M, z: toZ(118) }) }),
     }),
     Object.freeze({
       id: 'gantry_hoist_winch_control_socket',
       part: MAT_WINCH,
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: F1_M, z: toZ(116) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: toY(42), z: toZ(PLAN_D + 12) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: F1_M, z: toZ(118) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: F1_M, z: toZ(148) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: toY(54), z: toZ(PLAN_D + 15) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: F1_M, z: toZ(150) }) }),
     }),
     Object.freeze({
       id: 'ore_weighing_dispatch_desk_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(101), y: F1_M, z: toZ(62) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(101), y: F1_M, z: toZ(54) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(101), y: F1_M, z: toZ(64) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(129), y: F1_M, z: toZ(79) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(129), y: F1_M, z: toZ(69) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(129), y: F1_M, z: toZ(82) }) }),
     }),
     Object.freeze({
       id: 'ore_sorting_hopper_station_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(73), y: F2_M, z: toZ(54) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(73), y: toY(48), z: toZ(46) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(73), y: F2_M, z: toZ(56) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(93), y: F2_M, z: toZ(69) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(93), y: toY(61), z: toZ(59) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(93), y: F2_M, z: toZ(72) }) }),
     }),
     Object.freeze({
       id: 'rail_signal_beacon_light_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(60), y: F1_M, z: toZ(110) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(60), y: toY(24), z: toZ(PLAN_D + 3) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(60), y: F1_M, z: toZ(112) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(77), y: F1_M, z: toZ(141) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(77), y: toY(31), z: toZ(PLAN_D + 4) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(77), y: F1_M, z: toZ(143) }) }),
     }),
   ]),
 });
@@ -227,26 +231,26 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       socket: 'gantry_hoist_winch_control_socket',
       node: MAT_WINCH,
-      at: Object.freeze([toX(MID_X), toY(42), toZ(PLAN_D + 12)]),
+      at: Object.freeze([toX(MID_X), toY(54), toZ(PLAN_D + 15)]),
     }),
     Object.freeze({
       id: 'ore_weighing_dispatch_desk',
       kind: 'counter',
       socket: 'ore_weighing_dispatch_desk_socket',
-      at: Object.freeze([toX(101), F1_M, toZ(54)]),
+      at: Object.freeze([toX(129), F1_M, toZ(69)]),
     }),
     Object.freeze({
       id: 'ore_sorting_hopper_station',
       kind: 'station',
       domain: 'smelting',
       socket: 'ore_sorting_hopper_station_socket',
-      at: Object.freeze([toX(73), toY(48), toZ(46)]),
+      at: Object.freeze([toX(93), toY(61), toZ(59)]),
     }),
     Object.freeze({
       id: 'rail_signal_beacon_light',
       kind: 'light',
       socket: 'rail_signal_beacon_light_socket',
-      at: Object.freeze([toX(60), toY(24), toZ(PLAN_D + 3)]),
+      at: Object.freeze([toX(77), toY(31), toZ(PLAN_D + 4)]),
     }),
   ]),
 });
@@ -277,23 +281,62 @@ const PAL = Object.freeze({
   bannerAsh: 0x8f8a82,
 });
 
-function hash3(x, y, z) {
-  let n = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
-  n = (n ^ (n >> 13)) * 1274126177;
-  return ((n ^ (n >> 16)) >>> 0) / 4294967295;
-}
+function createSurfaces(isLod1) {
+  if (false && isLod1) {
+    return {
+      basaltDeep: PAL.basaltDeep,
+      basaltMid: PAL.basaltMid,
+      basaltWall: PAL.basaltWall,
+      quoin: PAL.quoinStone,
+      floorA: PAL.floorTileA,
+      floorB: PAL.floorTileB,
+      ironDark: PAL.ironDark,
+      ironMid: PAL.ironMid,
+      ironRivet: PAL.ironRivet,
+      bronze: PAL.bronzeTrim,
+      rust: PAL.rustAccent,
+      timberDark: PAL.timberDark,
+      timberMid: PAL.timberMid,
+      slate: PAL.slateRoofA,
+      slateAlt: PAL.slateRoofB,
+    };
+  }
+  const pBasaltMid = paint('ashlar', PAL.basaltMid);
+  const pBasaltWall = paint('ashlar', PAL.basaltWall);
+  const pBasaltLight = paint('ashlar', PAL.basaltLight);
+  const pFloorA = paint('tile', PAL.floorTileA);
+  const pFloorB = paint('tile', PAL.floorTileB);
+  const pSlateA = paint('tile', PAL.slateRoofA);
+  const pSlateB = paint('tile', PAL.slateRoofB);
 
-function blockTone(base, x, y, z, amp = 0.05, sx = 8, sy = 4, sz = 8) {
-  const bx = Math.floor(x / sx);
-  const by = Math.floor(y / sy);
-  const bz = Math.floor(z / sz);
-  const q = Math.round(hash3(bx, by, bz) * 4) / 4;
-  return shadeColorHex(base, 1 + (q * 2 - 1) * amp);
+  return {
+    basaltDeep: paint('ashlar', PAL.basaltDeep),
+    basaltMid: pBasaltMid,
+    basaltWall: (x, y, z) => {
+      const course = Math.floor(y / 6);
+      if (course % 5 === 0) return pBasaltMid(x, y, z);
+      if ((Math.floor(x / 10) + course + Math.floor(z / 10)) % 4 === 0) return pBasaltLight(x, y, z);
+      return pBasaltWall(x, y, z);
+    },
+    quoin: paint('ashlar', PAL.quoinStone),
+    floorA: (x, y, z) => (((Math.floor(x / 8) + Math.floor(z / 8)) & 1) === 0 ? pFloorA(x, y, z) : pFloorB(x, y, z)),
+    floorB: pFloorB,
+    ironDark: paint('metal', PAL.ironDark),
+    ironMid: paint('metal', PAL.ironMid),
+    ironRivet: paint('metal', PAL.ironRivet),
+    bronze: paint('metal', PAL.bronzeTrim),
+    rust: paint('metal', PAL.rustAccent),
+    timberDark: paint('timber', PAL.timberDark),
+    timberMid: paint('timber', PAL.timberMid),
+    slate: (x, y, z) => (((Math.floor(x / 8) + Math.floor(z / 5)) & 1) === 0 ? pSlateA(x, y, z) : pSlateB(x, y, z)),
+    slateAlt: pSlateB,
+  };
 }
 
 function setVox(g, x, y, z, color, mat = null) {
   if (x < 0 || x >= W || y < 0 || y >= H || z < 0 || z >= D) return;
-  g.set(x, y, z, color, mat);
+  const c = typeof color === 'function' ? color(x, y, z) : color;
+  g.set(x, y, z, c, mat);
 }
 
 function fillBox(g, x0, y0, z0, x1, y1, z1, colorFn, mat = null) {
@@ -313,186 +356,251 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, colorFn, mat = null) {
   }
 }
 
-function basaltTone(x, y, z) {
-  const bx = Math.floor(x / 8);
-  const by = Math.floor(y / 4);
-  const bz = Math.floor(z / 8);
-  const m = (bx + by + bz) % 3;
-  const base = m === 0 ? PAL.basaltMid : (m === 1 ? PAL.basaltWall : PAL.basaltLight);
-  return blockTone(base, x, y, z, 0.05, 8, 4, 8);
-}
+function buildRailBayAndGantry(g, S, isLod1) {
+  // Heavy obsidian-basalt plinth (y = 0..2) + connected East-West railbed apron + South freight apron
+  fillBox(g, PLAN_A - 4, 0, PLAN_C - 4, PLAN_B + 4, 2, PLAN_D + 4, S.basaltDeep);
+  fillBox(g, 10, 0, 95, W - 11, 2, 125, S.basaltMid);
+  fillBox(g, 72, 0, PLAN_D + 1, 128, 2, PLAN_D + 20, S.floorB);
 
-function floorTone(x, y, z) {
-  const tile = (Math.floor(x / 6) + Math.floor(z / 6)) & 1;
-  return tile === 0 ? PAL.floorTileA : PAL.floorTileB;
-}
-
-function slateTone(x, y, z) {
-  const tile = (Math.floor(x / 6) + Math.floor(z / 4)) & 1;
-  return tile === 0 ? PAL.slateRoofA : PAL.slateRoofB;
-}
-
-function buildRailBayAndGantry(g, isLod1) {
-  const wallFn = isLod1 ? PAL.basaltWall : basaltTone;
-  const floorFn = isLod1 ? PAL.floorTileA : floorTone;
-
-  // Heavy obsidian-basalt plinth (y = 0..1) + connected East-West railbed apron + South freight apron
-  fillBox(g, PLAN_A - 3, 0, PLAN_C - 3, PLAN_B + 3, 1, PLAN_D + 3, PAL.basaltDeep);
-  fillBox(g, 8, 0, 74, W - 9, 1, 98, PAL.basaltMid);
-  fillBox(g, 56, 0, PLAN_D + 1, 100, 1, PLAN_D + 16, PAL.floorTileB);
-
-  // Main 1F dressed basalt fortress-depot walls (y = 2..37)
-  fillBox(g, PLAN_A, FLOOR1_TOP, PLAN_C, PLAN_B, FLOOR2_SLAB_Y0 - 1, PLAN_D, wallFn);
+  // Main 1F dressed basalt fortress-depot walls (y = 3..48)
+  fillBox(g, PLAN_A, FLOOR1_TOP, PLAN_C, PLAN_B, FLOOR2_SLAB_Y0 - 1, PLAN_D, S.basaltWall);
 
   // Corner basalt buttresses & iron rivet corner straps
   const corners = [
-    [PLAN_A - 2, PLAN_A + 2, PLAN_C - 2, PLAN_C + 2],
-    [PLAN_B - 2, PLAN_B + 2, PLAN_C - 2, PLAN_C + 2],
-    [PLAN_A - 2, PLAN_A + 2, PLAN_D - 2, PLAN_D + 2],
-    [PLAN_B - 2, PLAN_B + 2, PLAN_D - 2, PLAN_D + 2],
+    [PLAN_A - 3, PLAN_A + 3, PLAN_C - 3, PLAN_C + 3],
+    [PLAN_B - 3, PLAN_B + 3, PLAN_C - 3, PLAN_C + 3],
+    [PLAN_A - 3, PLAN_A + 3, PLAN_D - 3, PLAN_D + 3],
+    [PLAN_B - 3, PLAN_B + 3, PLAN_D - 3, PLAN_D + 3],
   ];
   for (const [bx0, bx1, bz0, bz1] of corners) {
-    fillBox(g, bx0, 0, bz0, bx1, PLATE - 1, bz1, PAL.basaltMid);
-    fillBox(g, bx0, 12, bz0, bx1, 14, bz1, PAL.ironMid, MAT_METAL);
-    fillBox(g, bx0, 36, bz0, bx1, 38, bz1, PAL.bronzeTrim, MAT_METAL);
+    fillBox(g, bx0, 0, bz0, bx1, PLATE - 1, bz1, S.basaltMid);
+    fillBox(g, bx0, 15, bz0, bx1, 18, bz1, S.ironMid, MAT_METAL);
+    fillBox(g, bx0, 46, bz0, bx1, 49, bz1, S.bronze, MAT_METAL);
+    fillBox(g, bx0, 74, bz0, bx1, 76, bz1, S.ironMid, MAT_METAL);
   }
 
-  // Hollow out 1F interior (y = 2..37) and lay dressed basalt freight deck (y = 1)
+  // Hollow out 1F interior (y = 3..48) and lay dressed basalt freight deck (y = 2)
   g.clearBox(PLAN_A + WALL_T, FLOOR1_TOP, PLAN_C + WALL_T, PLAN_B - WALL_T, FLOOR2_SLAB_Y0 - 1, PLAN_D - WALL_T);
-  fillBox(g, PLAN_A + WALL_T, 1, PLAN_C + WALL_T, PLAN_B - WALL_T, 1, PLAN_D - WALL_T, floorFn);
+  fillBox(g, PLAN_A + WALL_T, 2, PLAN_C + WALL_T, PLAN_B - WALL_T, 2, PLAN_D - WALL_T, S.floorA);
+
+  // 1F Architectural Relief: stepped basalt pilasters & radial stone voussoir arches
+  const fSouth = wallFrame(g, 'front', PLAN_D);
+  const fNorth = wallFrame(g, 'rear', PLAN_C);
+  const fWest = wallFrame(g, 'left', PLAN_A);
+  const fEast = wallFrame(g, 'right', PLAN_B);
+
+  if (true) {
+    for (const cx of [36, 75, 125, 164]) {
+      steppedPier(fSouth, { center: cx, base: FLOOR1_TOP, spring: FLOOR2_SLAB_Y0 - 1, half: 2, stone: S.basaltMid, trim: S.bronze });
+    }
+    for (const cx of [36, 76, 132, 164]) {
+      steppedPier(fNorth, { center: cx, base: FLOOR1_TOP, spring: FLOOR2_SLAB_Y0 - 1, half: 2, stone: S.basaltMid, trim: S.bronze });
+    }
+    for (const cz of [38, 66, 92]) {
+      steppedPier(fWest, { center: cz, base: FLOOR1_TOP, spring: FLOOR2_SLAB_Y0 - 1, half: 2, stone: S.basaltMid, trim: S.bronze });
+      steppedPier(fEast, { center: cz, base: FLOOR1_TOP, spring: FLOOR2_SLAB_Y0 - 1, half: 2, stone: S.basaltMid, trim: S.bronze });
+    }
+    // South freight archway radial stone arch ring
+    archRing(fSouth, {
+      center: MID_X,
+      spring: 25,
+      radius: 17,
+      thickness: 3,
+      depth: 3,
+      stone: S.quoin,
+      joint: PAL.basaltDeep,
+      key: S.bronze,
+    });
+    // West & East rail tunnel radial stone arch rings
+    archRing(fWest, {
+      center: 110,
+      spring: 25,
+      radius: 12,
+      thickness: 3,
+      depth: 3,
+      stone: S.quoin,
+      joint: PAL.basaltDeep,
+      key: S.bronze,
+    });
+    archRing(fEast, {
+      center: 110,
+      spring: 25,
+      radius: 12,
+      thickness: 3,
+      depth: 3,
+      stone: S.quoin,
+      joint: PAL.basaltDeep,
+      key: S.bronze,
+    });
+    // 1F window radial arch rings
+    archRing(fSouth, { center: 53, spring: 28, radius: 9, thickness: 2, depth: 3, stone: S.quoin, joint: PAL.basaltDeep, key: S.ironMid });
+    archRing(fSouth, { center: 145, spring: 28, radius: 9, thickness: 2, depth: 3, stone: S.quoin, joint: PAL.basaltDeep, key: S.ironMid });
+    archRing(fNorth, { center: 105, spring: 28, radius: 10, thickness: 2, depth: 3, stone: S.quoin, joint: PAL.basaltDeep, key: S.ironMid });
+  }
 
   // Wide arched South Gantry Freight Entrance: clearBox true excavation (zero glass!)
-  fillBox(g, 62, FLOOR1_TOP, PLAN_D - WALL_T, 94, 33, PLAN_D + 1, PAL.quoinStone);
-  g.clearBox(65, FLOOR1_TOP, PLAN_D - WALL_T - 2, 91, 27, PLAN_D + 3);
-  for (let y = 28; y <= 31; y++) {
-    const inset = (y - 27) * 2;
-    g.clearBox(65 + inset, y, PLAN_D - WALL_T - 2, 91 - inset, y, PLAN_D + 3);
-  }
-  fillBox(g, 65, 1, PLAN_D - WALL_T, 91, 1, PLAN_D, PAL.floorTileA);
-
-  // West & East Through-Going Rail Tunnel Portals (z = 77..95, y = 2..29, clearBox, zero glass!)
-  for (const [px0, px1] of [[PLAN_A, PLAN_A + WALL_T], [PLAN_B - WALL_T, PLAN_B]]) {
-    fillBox(g, px0, FLOOR1_TOP, 75, px1, 31, 97, PAL.quoinStone);
-    g.clearBox(px0 - 2, FLOOR1_TOP, 77, px1 + 2, 26, 95);
-    for (let y = 27; y <= 29; y++) {
-      const inset = (y - 26) * 2;
-      g.clearBox(px0 - 2, y, 77 + inset, px1 + 2, y, 95 - inset);
+  fillBox(g, 80, FLOOR1_TOP, PLAN_D - WALL_T, 120, 26, PLAN_D + 1, S.quoin);
+  g.clearBox(83, FLOOR1_TOP, PLAN_D - WALL_T - 2, 117, 25, PLAN_D + 4);
+  for (let dy = 0; dy <= 16; dy++) {
+    const hw = Math.floor(Math.sqrt(Math.max(0, 17 * 17 - dy * dy)));
+    if (hw > 0) {
+      g.clearBox(MID_X - hw, 25 + dy, PLAN_D - WALL_T - 2, MID_X + hw, 25 + dy, PLAN_D + 4);
     }
-    fillBox(g, px0, 1, 77, px1, 1, 95, PAL.floorTileB);
+  }
+  fillBox(g, 83, 2, PLAN_D - WALL_T, 117, 2, PLAN_D + 1, S.floorA);
+
+  // West & East Through-Going Rail Tunnel Portals (z = 98..122, y = 3..37, clearBox, zero glass!)
+  for (const [px0, px1] of [[PLAN_A, PLAN_A + WALL_T], [PLAN_B - WALL_T, PLAN_B]]) {
+    fillBox(g, px0, FLOOR1_TOP, 96, px1, 26, 124, S.quoin);
+    g.clearBox(px0 - 4, FLOOR1_TOP, 98, px1 + 4, 25, 122);
+    for (let dy = 0; dy <= 11; dy++) {
+      const hw = Math.floor(Math.sqrt(Math.max(0, 12 * 12 - dy * dy)));
+      if (hw > 0) {
+        g.clearBox(px0 - 4, 25 + dy, 110 - hw, px1 + 4, 25 + dy, 110 + hw);
+      }
+    }
+    fillBox(g, px0 - 1, 2, 98, px1 + 1, 2, 122, S.floorB);
   }
 
-  // Through-going narrow-gauge forged-iron rails & dark timber sleepers (x = 10..149, z = 81..91)
-  for (let sx = 12; sx <= 148; sx += 5) {
-    fillBox(g, sx, 2, 80, sx + 1, 2, 92, PAL.timberDark);
+  // Through-going narrow-gauge forged-iron rails & dark timber sleepers (x = 12..191, z = 104..116)
+  for (let sx = 14; sx <= 189; sx += 6) {
+    fillBox(g, sx, 3, 102, sx + 1, 3, 118, S.timberDark);
   }
-  fillBox(g, 10, 2, 82, 149, 3, 83, PAL.ironRivet, MAT_METAL);
-  fillBox(g, 10, 2, 89, 149, 3, 90, PAL.ironRivet, MAT_METAL);
+  fillBox(g, 12, 3, 105, 191, 4, 106, S.ironRivet, MAT_METAL);
+  fillBox(g, 12, 3, 114, 191, 4, 115, S.ironRivet, MAT_METAL);
 
-  // Loaded Duergar iron ore minecart on East loading bay rail (x = 102..118, z = 81..91)
-  fillBox(g, 103, 4, 82, 117, 5, 90, PAL.ironDark, MAT_METAL);
-  fillBox(g, 102, 6, 81, 118, 13, 91, PAL.ironMid, MAT_METAL);
-  fillBox(g, 102, 12, 81, 118, 13, 91, PAL.rustAccent, MAT_METAL);
+  // Loaded Duergar iron ore minecart on East loading bay rail (x = 131..151, z = 104..116)
+  fillBox(g, 132, 5, 105, 150, 6, 115, S.ironDark, MAT_METAL);
+  fillBox(g, 131, 7, 104, 151, 16, 116, S.ironMid, MAT_METAL);
+  fillBox(g, 131, 15, 104, 151, 16, 116, S.rust, MAT_METAL);
+  if (!isLod1) {
+    // Riveted reinforcement ribs on minecart chassis
+    for (const rx of [135, 141, 147]) {
+      fillBox(g, rx, 7, 103, rx, 15, 104, S.ironRivet, MAT_METAL);
+      fillBox(g, rx, 7, 116, rx, 15, 117, S.ironRivet, MAT_METAL);
+    }
+  }
   // Brimming silver-vein & copper ore heap inside minecart
-  fillBox(g, 104, 13, 83, 116, 15, 89, (x, y, z) =>
+  fillBox(g, 133, 16, 106, 149, 19, 114, (x, y, z) =>
     ((x + z) % 3 === 0 ? PAL.oreCopper : ((x + y) & 1 ? PAL.oreSilver : PAL.cokeBlack)));
 
-  // Riveted Cast-Iron South Gantry Crane overhanging freight apron (z = PLAN_D..PLAN_D + 15)
-  for (const gx of [60, 96]) {
-    fillBox(g, gx - 1, 2, PLAN_D + 12, gx + 1, 46, PLAN_D + 14, PAL.ironDark, MAT_METAL);
-    fillBox(g, gx - 2, 2, PLAN_D + 11, gx + 2, 6, PLAN_D + 15, PAL.basaltMid);
+  // Riveted Cast-Iron South Gantry Crane overhanging freight apron (z = PLAN_D..PLAN_D + 19)
+  for (const gx of [77, 123]) {
+    fillBox(g, gx - 1, 3, PLAN_D + 15, gx + 1, 59, PLAN_D + 17, S.ironDark, MAT_METAL);
+    fillBox(g, gx - 3, 3, PLAN_D + 14, gx + 3, 8, PLAN_D + 19, S.basaltMid);
     // Horizontal gantry truss arms tying outer crane legs back to South depot wall
-    fillBox(g, gx - 1, 44, PLAN_D, gx + 1, 46, PLAN_D + 14, PAL.ironMid, MAT_METAL);
-    fillBox(g, gx, 38, PLAN_D, gx, 40, PLAN_D + 12, PAL.bronzeTrim, MAT_METAL);
-  }
-  // Overhead crane hoist bridge spanning x = 59..97 at z = PLAN_D + 11..13, y = 44..47
-  fillBox(g, 59, 44, PLAN_D + 11, 97, 47, PLAN_D + 13, PAL.ironMid, MAT_METAL);
-  fillBox(g, 59, 46, PLAN_D + 11, 97, 47, PLAN_D + 13, PAL.rustAccent, MAT_METAL);
-
-  // Rotating Rusted-Bronze Gantry Hoist Winch Wheel (MAT_WINCH -> dedicated child mesh!)
-  // Directly connected to overhead hoist carriage at y = 43..44 -> zero detached_cells
-  fillBox(g, MID_X - 2, 43, PLAN_D + 11, MID_X + 2, 44, PLAN_D + 13, PAL.ironDark, MAT_METAL);
-  for (let dy = -3; dy <= 3; dy++) {
-    for (let dz = -3; dz <= 3; dz++) {
-      const dist = Math.hypot(dy, dz);
-      if (dist <= 3.2) {
-        setVox(g, MID_X, 42 + dy, PLAN_D + 12 + dz, dist > 2.2 ? PAL.rustAccent : PAL.bronzeTrim, MAT_WINCH);
+    fillBox(g, gx - 1, 56, PLAN_D, gx + 1, 59, PLAN_D + 17, S.ironMid, MAT_METAL);
+    fillBox(g, gx, 49, PLAN_D, gx, 51, PLAN_D + 15, S.bronze, MAT_METAL);
+    if (!isLod1) {
+      // Diagonal iron knee braces on gantry legs
+      for (let d = 0; d < 6; d++) {
+        fillBox(g, gx, 43 + d, PLAN_D + 1 + d, gx, 45 + d, PLAN_D + 2 + d, S.ironRivet, MAT_METAL);
       }
     }
   }
-  fillBox(g, MID_X - 1, 42, PLAN_D + 12, MID_X + 1, 42, PLAN_D + 12, PAL.ironRivet, MAT_WINCH);
+  // Overhead crane hoist bridge spanning x = 75..125 at z = PLAN_D + 14..17, y = 56..60
+  fillBox(g, 75, 56, PLAN_D + 14, 125, 60, PLAN_D + 17, S.ironMid, MAT_METAL);
+  fillBox(g, 75, 59, PLAN_D + 14, 125, 60, PLAN_D + 17, S.rust, MAT_METAL);
+
+  // Rotating Rusted-Bronze Gantry Hoist Winch Wheel (MAT_WINCH -> dedicated child mesh!)
+  // Directly connected to overhead hoist carriage at y = 55..56 -> zero detached_cells
+  fillBox(g, MID_X - 3, 55, PLAN_D + 14, MID_X + 3, 56, PLAN_D + 17, S.ironDark, MAT_METAL);
+  for (let dy = -4; dy <= 4; dy++) {
+    for (let dz = -4; dz <= 4; dz++) {
+      const dist = Math.hypot(dy, dz);
+      if (dist <= 4.1) {
+        setVox(g, MID_X, 54 + dy, PLAN_D + 15 + dz, dist > 2.8 ? S.rust : S.bronze, MAT_WINCH);
+      }
+    }
+  }
+  fillBox(g, MID_X - 1, 54, PLAN_D + 15, MID_X + 1, 54, PLAN_D + 15, S.ironRivet, MAT_WINCH);
 
   // Night cast-iron wall lanterns flanking South freight arch & rail portal signal beacons
-  for (const lx of [60, 96]) {
-    fillBox(g, lx, 25, PLAN_D + 1, lx, 26, PLAN_D + 4, PAL.ironDark, MAT_METAL);
-    fillBox(g, lx - 1, 21, PLAN_D + 2, lx + 1, 24, PLAN_D + 4, PAL.forgeAmber, MAT_LAMP);
-    fillBox(g, lx - 1, 20, PLAN_D + 2, lx + 1, 20, PLAN_D + 4, PAL.ironDark, MAT_METAL);
+  for (const lx of [77, 123]) {
+    fillBox(g, lx, 32, PLAN_D + 1, lx, 33, PLAN_D + 5, S.ironDark, MAT_METAL);
+    fillBox(g, lx - 1, 27, PLAN_D + 3, lx + 1, 31, PLAN_D + 5, PAL.forgeAmber, MAT_LAMP);
+    fillBox(g, lx - 1, 26, PLAN_D + 3, lx + 1, 26, PLAN_D + 5, S.ironDark, MAT_METAL);
   }
   // West & East rail portal signal lamps mounted flush on portal piers
   for (const sx of [PLAN_A - 1, PLAN_B + 1]) {
-    fillBox(g, sx, 22, 74, sx, 23, 76, PAL.ironDark, MAT_METAL);
-    fillBox(g, sx, 24, 74, sx, 26, 76, PAL.forgeAmber, MAT_LAMP);
-    fillBox(g, sx, 27, 74, sx, 27, 76, PAL.ironDark, MAT_METAL);
+    fillBox(g, sx, 28, 94, sx, 29, 97, S.ironDark, MAT_METAL);
+    fillBox(g, sx, 30, 94, sx, 33, 97, PAL.forgeAmber, MAT_LAMP);
+    fillBox(g, sx, 34, 94, sx, 34, 97, S.ironDark, MAT_METAL);
   }
 
-  // Recessed 1F industrial iron-grated windows (South-East, South-West, North)
+  // Recessed 1F industrial iron-grated windows (South-West, South-East, North)
   const addWinZ = (x0, x1, zFace) => {
     const zMin = zFace === PLAN_D ? PLAN_D - WALL_T + 1 : PLAN_C;
     const zMax = zFace === PLAN_D ? PLAN_D : PLAN_C + WALL_T - 1;
-    g.clearBox(x0, 14, zMin, x1, 25, zMax);
+    g.clearBox(x0, 18, zMin, x1, 32, zMax);
     const outZ = zFace === PLAN_D ? PLAN_D + 1 : PLAN_C - 1;
-    fillBox(g, x0 - 1, 13, outZ, x1 + 1, 13, outZ, PAL.quoinStone);
-    fillBox(g, x0 - 1, 26, outZ, x1 + 1, 27, outZ, PAL.ironMid, MAT_METAL);
+    fillBox(g, x0 - 2, 16, outZ, x1 + 2, 17, outZ + (zFace === PLAN_D ? 1 : -1), S.quoin);
+    fillBox(g, x0 - 1, 33, outZ, x1 + 1, 34, outZ, S.ironMid, MAT_METAL);
+    if (true) {
+      // Recessed vertical iron security bars inside window embrasure
+      const barZ = zFace === PLAN_D ? PLAN_D - 2 : PLAN_C + 2;
+      const midWin = Math.round((x0 + x1) * 0.5);
+      fillBox(g, midWin, 18, barZ, midWin, 32, barZ, S.ironDark, MAT_METAL);
+      fillBox(g, x0, 25, barZ, x1, 25, barZ, S.ironDark, MAT_METAL);
+    }
   };
-  addWinZ(34, 48, PLAN_D);
-  addWinZ(106, 120, PLAN_D);
-  addWinZ(74, 90, PLAN_C);
+  addWinZ(44, 62, PLAN_D);
+  addWinZ(136, 154, PLAN_D);
+  addWinZ(95, 115, PLAN_C);
 }
 
-function buildStoveAndFlue(g, isLod1) {
+function buildStoveAndFlue(g, S, isLod1) {
   // NE Dispatch Cast-Iron Heating Stove & Continuous Unobstructed Vertical Chimney Flue
-  fillBox(g, 118, FLOOR1_TOP, 26, 130, 18, 38, PAL.ironDark, MAT_METAL);
-  fillBox(g, 120, 19, 26, 128, 120, 34, isLod1 ? PAL.basaltMid : basaltTone);
-  fillBox(g, 119, 121, 25, 129, 122, 35, PAL.ironMid, MAT_METAL);
+  fillBox(g, 151, FLOOR1_TOP, 33, 166, 23, 49, S.ironDark, MAT_METAL);
+  fillBox(g, 153, 24, 33, 164, 154, 44, isLod1 ? PAL.basaltMid : S.basaltMid);
+  fillBox(g, 152, 155, 32, 165, 156, 45, S.ironMid, MAT_METAL);
+  if (!isLod1) {
+    // Iron chimney bands at upper shaft
+    for (const by of [118, 136]) {
+      fillBox(g, 152, by, 32, 165, by + 1, 45, S.ironDark, MAT_METAL);
+    }
+  }
   // Carve firebox mouth (-X) and continuous hollow vertical flue
-  g.clearBox(118, 4, 29, 125, 12, 35);
-  g.clearBox(122, 6, 28, 126, 122, 32);
+  g.clearBox(151, 5, 37, 160, 15, 45);
+  g.clearBox(156, 8, 36, 161, 156, 41);
   // Glowing forge-amber coals inside stove
-  fillBox(g, 120, 3, 29, 125, 4, 34, PAL.forgeAmber, MAT_LAMP);
+  fillBox(g, 153, 4, 37, 160, 5, 44, PAL.forgeAmber, MAT_LAMP);
 }
 
-function buildDepotInterior1F(g, isLod1) {
+function buildDepotInterior1F(g, S, isLod1) {
   if (isLod1) return;
 
-  // Ore weighing & dispatch desk (x = 92..110, z = 44..54)
-  fillBox(g, 92, FLOOR1_TOP, 44, 94, 10, 54, PAL.ironDark, MAT_METAL);
-  fillBox(g, 108, FLOOR1_TOP, 44, 110, 10, 54, PAL.ironDark, MAT_METAL);
-  fillBox(g, 91, 11, 43, 111, 12, 55, PAL.timberMid);
-  fillBox(g, 95, 13, 46, 100, 15, 51, PAL.bronzeTrim, MAT_METAL);
-  fillBox(g, 104, 13, 47, 107, 15, 50, PAL.forgeAmber, MAT_LAMP);
+  // Ore weighing & dispatch desk (x = 118..141, z = 56..69)
+  fillBox(g, 118, FLOOR1_TOP, 56, 121, 13, 69, S.ironDark, MAT_METAL);
+  fillBox(g, 138, FLOOR1_TOP, 56, 141, 13, 69, S.ironDark, MAT_METAL);
+  fillBox(g, 117, 14, 55, 142, 15, 70, S.timberMid);
+  fillBox(g, 122, 16, 59, 128, 19, 65, S.bronze, MAT_METAL);
+  fillBox(g, 133, 16, 60, 137, 19, 64, PAL.forgeAmber, MAT_LAMP);
 
-  // Ore-sorting discharge chute legs & trough (x = 66..80, z = 32..44)
-  fillBox(g, 66, FLOOR1_TOP, 32, 68, 37, 34, PAL.ironMid, MAT_METAL);
-  fillBox(g, 78, FLOOR1_TOP, 32, 80, 37, 34, PAL.ironMid, MAT_METAL);
-  fillBox(g, 66, FLOOR1_TOP, 42, 68, 37, 44, PAL.ironMid, MAT_METAL);
-  fillBox(g, 78, FLOOR1_TOP, 42, 80, 37, 44, PAL.ironMid, MAT_METAL);
-  fillBox(g, 67, 22, 33, 79, 37, 43, PAL.rustAccent, MAT_METAL);
-  fillBox(g, 69, FLOOR1_TOP, 35, 77, 5, 41, PAL.oreSilver);
+  // Ore-sorting discharge chute legs & trough (x = 84..102, z = 41..56)
+  fillBox(g, 84, FLOOR1_TOP, 41, 87, FLOOR2_SLAB_Y0 - 1, 44, S.ironMid, MAT_METAL);
+  fillBox(g, 99, FLOOR1_TOP, 41, 102, FLOOR2_SLAB_Y0 - 1, 44, S.ironMid, MAT_METAL);
+  fillBox(g, 84, FLOOR1_TOP, 53, 87, FLOOR2_SLAB_Y0 - 1, 56, S.ironMid, MAT_METAL);
+  fillBox(g, 99, FLOOR1_TOP, 53, 102, FLOOR2_SLAB_Y0 - 1, 56, S.ironMid, MAT_METAL);
+  fillBox(g, 86, 28, 42, 101, FLOOR2_SLAB_Y0 - 1, 55, S.rust, MAT_METAL);
+  fillBox(g, 88, FLOOR1_TOP, 45, 98, 7, 52, PAL.oreSilver);
 
-  // Interior warm wall sconce touching inner East wall (x = 132)
-  fillBox(g, 131, 23, 56, 132, 24, 58, PAL.ironDark, MAT_METAL);
-  fillBox(g, 130, 25, 56, 132, 27, 58, PAL.forgeAmber, MAT_LAMP);
-  fillBox(g, 130, 28, 56, 132, 28, 58, PAL.ironDark, MAT_METAL);
+  // Interior warm wall sconce touching inner East wall (x = PLAN_B - WALL_T)
+  const eastIn = PLAN_B - WALL_T;
+  fillBox(g, eastIn - 2, 29, 72, eastIn, 31, 75, S.ironDark, MAT_METAL);
+  fillBox(g, eastIn - 3, 32, 72, eastIn, 35, 75, PAL.forgeAmber, MAT_LAMP);
+  fillBox(g, eastIn - 3, 36, 72, eastIn, 36, 75, S.ironDark, MAT_METAL);
 }
 
-function buildSwitchbackStair(g, isLod1) {
-  const stepCol = isLod1 ? PAL.floorTileA : PAL.timberMid;
-  const postCol = PAL.ironMid;
+function buildSwitchbackStair(g, S, isLod1) {
+  const stepCol = isLod1 ? PAL.floorTileA : S.timberMid;
+  const postCol = S.ironMid;
 
-  const x0 = 24;
-  const z0 = 25;
-  const flightW = 13;
-  const landingDepth = 12;
-  const stepsPerFlight = 19;
+  const x0 = 31;
+  const z0 = 32;
+  const flightW = 16;
+  const landingDepth = 15;
+  const stepsPerFlight = 24;
   const x1 = x0 + flightW * 2 - 1;
   const f1X0 = x0;
   const f1X1 = x0 + flightW - 1;
@@ -518,118 +626,158 @@ function buildSwitchbackStair(g, isLod1) {
     const sz0 = sz1 - 1;
     fillBox(g, f1X0, Math.max(FLOOR1_TOP, sy - 2), sz0, f1X1, sy, sz1, stepCol);
   }
-  fillBox(g, f1X0, FLOOR1_TOP, landZ1 + 14, f1X0 + 1, FLOOR1_TOP + 10, landZ1 + 15, postCol, MAT_METAL);
-  fillBox(g, f1X1 - 1, FLOOR1_TOP, landZ1 + 14, f1X1, FLOOR1_TOP + 10, landZ1 + 15, postCol, MAT_METAL);
+  fillBox(g, f1X0, FLOOR1_TOP, landZ1 + 18, f1X0 + 1, FLOOR1_TOP + 13, landZ1 + 19, postCol, MAT_METAL);
+  fillBox(g, f1X1 - 1, FLOOR1_TOP, landZ1 + 18, f1X1, FLOOR1_TOP + 13, landZ1 + 19, postCol, MAT_METAL);
 
-  // Flight 2 (Inner lane climbing +Z flush onto 2F catwalk slab at z = 75)
+  // Flight 2 (Inner lane climbing +Z flush onto 2F catwalk slab at z = 95)
   for (let s = 0; s < stepsPerFlight; s++) {
     const sy = midY + 1 + s;
     const sz0 = landZ1 + 1 + s * 2;
     const sz1 = sz0 + 1;
     fillBox(g, f2X0, Math.max(FLOOR1_TOP, sy - 2), sz0, f2X1, sy, sz1, stepCol);
   }
-  fillBox(g, f2X0, FLOOR1_TOP, landZ1 + 20, f2X0 + 1, midY + 8, landZ1 + 21, postCol, MAT_METAL);
-  fillBox(g, f2X1 - 1, FLOOR1_TOP, landZ1 + 20, f2X1, midY + 8, landZ1 + 21, postCol, MAT_METAL);
+  fillBox(g, f2X0, FLOOR1_TOP, landZ1 + 26, f2X0 + 1, midY + 10, landZ1 + 27, postCol, MAT_METAL);
+  fillBox(g, f2X1 - 1, FLOOR1_TOP, landZ1 + 26, f2X1, midY + 10, landZ1 + 27, postCol, MAT_METAL);
 }
 
-function buildUpperCatwalkAndRoof(g, isLod1) {
-  const wallFn = isLod1 ? PAL.basaltWall : basaltTone;
-  const floorFn = isLod1 ? PAL.floorTileA : floorTone;
-  const roofFn = isLod1 ? () => PAL.slateRoofA : slateTone;
+function buildUpperCatwalkAndRoof(g, S, isLod1) {
+  // 2F Dispatch & Ore-Hopper Catwalk Slab (y = 49..50)
+  fillBox(g, PLAN_A, FLOOR2_SLAB_Y0, PLAN_C, PLAN_B, FLOOR2_SLAB_Y1, PLAN_D, S.floorA);
+  // Clear NW stairwell opening (x = 31..62, z = 32..94)
+  g.clearBox(31, FLOOR2_SLAB_Y0, 32, 62, FLOOR2_SLAB_Y1, 94);
 
-  // 2F Dispatch & Ore-Hopper Catwalk Slab (y = 38..39)
-  fillBox(g, PLAN_A, FLOOR2_SLAB_Y0, PLAN_C, PLAN_B, FLOOR2_SLAB_Y1, PLAN_D, floorFn);
-  // Clear NW stairwell opening (x = 24..49, z = 25..74)
-  g.clearBox(24, FLOOR2_SLAB_Y0, 25, 49, FLOOR2_SLAB_Y1, 74);
-
-  // 2F Basalt & Riveted-Iron Clerestory Walls (y = 40..75)
-  fillBox(g, PLAN_A, FLOOR2_TOP, PLAN_C, PLAN_B, PLATE - 1, PLAN_D, wallFn);
+  // 2F Basalt & Riveted-Iron Clerestory Walls (y = 51..96)
+  fillBox(g, PLAN_A, FLOOR2_TOP, PLAN_C, PLAN_B, PLATE - 1, PLAN_D, S.basaltWall);
   // Horizontal iron girder belt & copper-bronze trim band
-  fillBox(g, PLAN_A - 1, FLOOR2_SLAB_Y0, PLAN_C - 1, PLAN_B + 1, FLOOR2_SLAB_Y1, PLAN_C, PAL.ironMid, MAT_METAL);
-  fillBox(g, PLAN_A - 1, FLOOR2_SLAB_Y0, PLAN_D, PLAN_B + 1, FLOOR2_SLAB_Y1, PLAN_D + 1, PAL.ironMid, MAT_METAL);
-  fillBox(g, PLAN_A - 1, FLOOR2_SLAB_Y0, PLAN_C, PLAN_A, FLOOR2_SLAB_Y1, PLAN_D, PAL.ironMid, MAT_METAL);
-  fillBox(g, PLAN_B, FLOOR2_SLAB_Y0, PLAN_C, PLAN_B + 1, FLOOR2_SLAB_Y1, PLAN_D, PAL.ironMid, MAT_METAL);
+  fillBox(g, PLAN_A - 2, FLOOR2_SLAB_Y0, PLAN_C - 2, PLAN_B + 2, FLOOR2_SLAB_Y1, PLAN_C, S.ironMid, MAT_METAL);
+  fillBox(g, PLAN_A - 2, FLOOR2_SLAB_Y0, PLAN_D, PLAN_B + 2, FLOOR2_SLAB_Y1, PLAN_D + 2, S.ironMid, MAT_METAL);
+  fillBox(g, PLAN_A - 2, FLOOR2_SLAB_Y0, PLAN_C, PLAN_A, FLOOR2_SLAB_Y1, PLAN_D, S.ironMid, MAT_METAL);
+  fillBox(g, PLAN_B, FLOOR2_SLAB_Y0, PLAN_C, PLAN_B + 2, FLOOR2_SLAB_Y1, PLAN_D, S.ironMid, MAT_METAL);
 
-  // Hollow out 2F upper catwalk interior (y = 40..75)
+  // Hollow out 2F upper catwalk interior (y = 51..96)
   g.clearBox(PLAN_A + WALL_T, FLOOR2_TOP, PLAN_C + WALL_T, PLAN_B - WALL_T, PLATE - 1, PLAN_D - WALL_T);
 
-  // 2F Industrial iron-grated amber windows (y = 52..64)
+  // 2F Architectural Relief: stepped piers & arched window voussoirs
+  if (true) {
+    const fSouth = wallFrame(g, 'front', PLAN_D);
+    const fNorth = wallFrame(g, 'rear', PLAN_C);
+    const fWest = wallFrame(g, 'left', PLAN_A);
+    const fEast = wallFrame(g, 'right', PLAN_B);
+
+    for (const cx of [36, 61, 100, 139, 164]) {
+      steppedPier(fSouth, { center: cx, base: FLOOR2_TOP, spring: PLATE - 2, half: 2, stone: S.basaltMid, trim: S.ironMid });
+    }
+    for (const cx of [36, 70, 110, 144, 164]) {
+      steppedPier(fNorth, { center: cx, base: FLOOR2_TOP, spring: PLATE - 2, half: 2, stone: S.basaltMid, trim: S.ironMid });
+    }
+    for (const cz of [38, 60, 94, 116]) {
+      steppedPier(fWest, { center: cz, base: FLOOR2_TOP, spring: PLATE - 2, half: 2, stone: S.basaltMid, trim: S.ironMid });
+      steppedPier(fEast, { center: cz, base: FLOOR2_TOP, spring: PLATE - 2, half: 2, stone: S.basaltMid, trim: S.ironMid });
+    }
+
+    archRing(fSouth, { center: 78, spring: 78, radius: 9, thickness: 2, depth: 3, stone: S.quoin, joint: PAL.basaltDeep, key: S.bronze });
+    archRing(fSouth, { center: 122, spring: 78, radius: 9, thickness: 2, depth: 3, stone: S.quoin, joint: PAL.basaltDeep, key: S.bronze });
+    archRing(fNorth, { center: 90, spring: 78, radius: 10, thickness: 2, depth: 3, stone: S.quoin, joint: PAL.basaltDeep, key: S.bronze });
+    archRing(fNorth, { center: 127, spring: 78, radius: 9, thickness: 2, depth: 3, stone: S.quoin, joint: PAL.basaltDeep, key: S.bronze });
+    archRing(fWest, { center: 77, spring: 78, radius: 10, thickness: 2, depth: 3, stone: S.quoin, joint: PAL.basaltDeep, key: S.bronze });
+    archRing(fEast, { center: 77, spring: 78, radius: 10, thickness: 2, depth: 3, stone: S.quoin, joint: PAL.basaltDeep, key: S.bronze });
+  }
+
+  // 2F Industrial iron-grated amber windows (y = 67..82)
   const addWin2Z = (x0, x1, zFace) => {
     const zMin = zFace === PLAN_D ? PLAN_D - WALL_T + 1 : PLAN_C;
     const zMax = zFace === PLAN_D ? PLAN_D : PLAN_C + WALL_T - 1;
-    g.clearBox(x0, 52, zMin, x1, 64, zMax);
+    g.clearBox(x0, 67, zMin, x1, 82, zMax);
+    const outZ = zFace === PLAN_D ? PLAN_D + 1 : PLAN_C - 1;
+    fillBox(g, x0 - 1, 65, outZ, x1 + 1, 66, outZ + (zFace === PLAN_D ? 1 : -1), S.quoin);
+    if (true) {
+      const barZ = zFace === PLAN_D ? PLAN_D - 2 : PLAN_C + 2;
+      const midW = Math.round((x0 + x1) * 0.5);
+      fillBox(g, midW, 67, barZ, midW, 82, barZ, S.ironDark, MAT_METAL);
+    }
   };
   const addWin2X = (z0, z1, xFace) => {
     const xMin = xFace === PLAN_B ? PLAN_B - WALL_T + 1 : PLAN_A;
     const xMax = xFace === PLAN_B ? PLAN_B : PLAN_A + WALL_T - 1;
-    g.clearBox(xMin, 52, z0, xMax, 64, z1);
+    g.clearBox(xMin, 67, z0, xMax, 82, z1);
+    const outX = xFace === PLAN_B ? PLAN_B + 1 : PLAN_A - 1;
+    fillBox(g, outX, 65, z0 - 1, outX + (xFace === PLAN_B ? 1 : -1), 66, z1 + 1, S.quoin);
+    if (true) {
+      const barX = xFace === PLAN_B ? PLAN_B - 2 : PLAN_A + 2;
+      const midW = Math.round((z0 + z1) * 0.5);
+      fillBox(g, barX, 67, midW, barX, 82, midW, S.ironDark, MAT_METAL);
+    }
   };
-  addWin2Z(54, 68, PLAN_D);
-  addWin2Z(88, 102, PLAN_D);
-  addWin2Z(62, 78, PLAN_C);
-  addWin2Z(92, 106, PLAN_C);
-  addWin2X(52, 68, PLAN_A);
-  addWin2X(52, 68, PLAN_B);
+  addWin2Z(69, 87, PLAN_D);
+  addWin2Z(113, 131, PLAN_D);
+  addWin2Z(80, 100, PLAN_C);
+  addWin2Z(118, 136, PLAN_C);
+  addWin2X(67, 87, PLAN_A);
+  addWin2X(67, 87, PLAN_B);
 
   if (!isLod1) {
-    // Stairwell protective riveted iron balustrade on 2F (keeping South exit x = 37..49, z = 75 open)
-    fillBox(g, 50, FLOOR2_TOP, 25, 50, 50, 74, PAL.ironMid, MAT_METAL);
-    fillBox(g, 24, FLOOR2_TOP, 75, 36, 50, 75, PAL.ironMid, MAT_METAL);
-    g.clearBox(50, 42, 27, 50, 48, 72);
-    for (let bz = 30; bz <= 70; bz += 6) {
-      fillBox(g, 50, 42, bz, 50, 48, bz, PAL.bronzeTrim, MAT_METAL);
+    // Stairwell protective riveted iron balustrade on 2F (keeping South exit x = 47..62, z = 95 open)
+    fillBox(g, 63, FLOOR2_TOP, 32, 63, 64, 94, S.ironMid, MAT_METAL);
+    fillBox(g, 31, FLOOR2_TOP, 95, 46, 64, 95, S.ironMid, MAT_METAL);
+    g.clearBox(63, 54, 35, 63, 61, 91);
+    for (let bz = 38; bz <= 88; bz += 7) {
+      fillBox(g, 63, 54, bz, 63, 61, bz, S.bronze, MAT_METAL);
     }
 
-    // Upper Ore-Sorting Hopper Bin (x = 64..82, z = 30..46, y = 40..56) brimming with raw ore
-    fillBox(g, 64, FLOOR2_TOP, 30, 82, 54, 46, PAL.ironMid, MAT_METAL);
-    fillBox(g, 63, 53, 29, 83, 55, 47, PAL.rustAccent, MAT_METAL);
-    g.clearBox(67, 45, 33, 79, 55, 43);
-    fillBox(g, 67, 45, 33, 79, 51, 43, (x, y, z) =>
+    // Upper Ore-Sorting Hopper Bin (x = 82..105, z = 38..59, y = 51..71) brimming with raw ore
+    fillBox(g, 82, FLOOR2_TOP, 38, 105, 69, 59, S.ironMid, MAT_METAL);
+    fillBox(g, 81, 68, 37, 106, 71, 60, S.rust, MAT_METAL);
+    g.clearBox(86, 58, 42, 101, 71, 55);
+    fillBox(g, 86, 58, 42, 101, 65, 55, (x, y, z) =>
       ((x + z) % 3 === 0 ? PAL.oreCopper : ((x + y) & 1 ? PAL.oreSilver : PAL.cokeBlack)));
 
-    // 2F Dispatch Signal-Lever Console (x = 96..114, z = 46..56)
-    fillBox(g, 96, FLOOR2_TOP, 46, 114, 48, 56, PAL.ironDark, MAT_METAL);
-    fillBox(g, 96, 49, 46, 114, 50, 56, PAL.bronzeTrim, MAT_METAL);
-    for (const lx of [100, 105, 110]) {
-      fillBox(g, lx, 51, 50, lx, 56, 51, PAL.ironRivet, MAT_METAL);
-      fillBox(g, lx, 56, 50, lx, 57, 51, PAL.rustAccent, MAT_METAL);
+    // 2F Dispatch Signal-Lever Console (x = 123..146, z = 59..72)
+    fillBox(g, 123, FLOOR2_TOP, 59, 146, 61, 72, S.ironDark, MAT_METAL);
+    fillBox(g, 123, 62, 59, 146, 64, 72, S.bronze, MAT_METAL);
+    for (const lx of [128, 134, 141]) {
+      fillBox(g, lx, 65, 64, lx, 71, 65, S.ironRivet, MAT_METAL);
+      fillBox(g, lx, 71, 64, lx, 73, 65, S.rust, MAT_METAL);
     }
 
     // Warm 2F catwalk iron wall sconce touching inner South wall (z = PLAN_D - WALL_T)
-    fillBox(g, 77, 62, PLAN_D - WALL_T - 2, 79, 63, PLAN_D - WALL_T, PAL.ironDark, MAT_METAL);
-    fillBox(g, 77, 64, PLAN_D - WALL_T - 2, 79, 66, PLAN_D - WALL_T, PAL.forgeAmber, MAT_LAMP);
-    fillBox(g, 77, 67, PLAN_D - WALL_T - 2, 79, 67, PLAN_D - WALL_T, PAL.ironDark, MAT_METAL);
+    const southIn = PLAN_D - WALL_T;
+    fillBox(g, 99, 79, southIn - 3, 101, 81, southIn, S.ironDark, MAT_METAL);
+    fillBox(g, 99, 82, southIn - 3, 101, 85, southIn, PAL.forgeAmber, MAT_LAMP);
+    fillBox(g, 99, 86, southIn - 3, 101, 86, southIn, S.ironDark, MAT_METAL);
   }
 
-  // Stepped Dark-Slate & Riveted-Iron Industrial Roof (y = 76..106, thick = 3 -> zero detached_cells!)
-  const roofHalfZ = 44;
-  const roofH = 28;
+  // Stepped Dark-Slate & Riveted-Iron Industrial Roof (y = 97..136, thick = 4 -> zero detached_cells!)
+  const roofHalfZ = 56;
+  const roofH = 36;
   for (let dz = 0; dz <= roofHalfZ; dz++) {
     const ry = PLATE + Math.round(((roofHalfZ - dz) * roofH) / roofHalfZ);
     const zN = MID_Z - dz;
     const zS = MID_Z + dz;
     for (const rz of [zN, zS]) {
-      fillBox(g, PLAN_A - 2, ry, rz, PLAN_B + 2, ry + 2, rz, (x, y, z) => roofFn(x, y, z));
+      fillBox(g, PLAN_A - 3, ry, rz, PLAN_B + 3, ry + 3, rz, S.slate);
     }
     if (dz <= PLAN_D - MID_Z) {
-      fillBox(g, PLAN_A, PLATE, zN, PLAN_A + 2, ry - 1, zN, wallFn);
-      fillBox(g, PLAN_A, PLATE, zS, PLAN_A + 2, ry - 1, zS, wallFn);
-      fillBox(g, PLAN_B - 2, PLATE, zN, PLAN_B, ry - 1, zN, wallFn);
-      fillBox(g, PLAN_B - 2, PLATE, zS, PLAN_B, ry - 1, zS, wallFn);
+      fillBox(g, PLAN_A, PLATE, zN, PLAN_A + 3, ry - 1, zN, S.basaltWall);
+      fillBox(g, PLAN_A, PLATE, zS, PLAN_A + 3, ry - 1, zS, S.basaltWall);
+      fillBox(g, PLAN_B - 3, PLATE, zN, PLAN_B, ry - 1, zN, S.basaltWall);
+      fillBox(g, PLAN_B - 3, PLATE, zS, PLAN_B, ry - 1, zS, S.basaltWall);
     }
   }
+  // Eave iron fascia along North & South roof edges
+  fillBox(g, PLAN_A - 3, PLATE, MID_Z - roofHalfZ, PLAN_B + 3, PLATE + 2, MID_Z - roofHalfZ, S.ironDark, MAT_METAL);
+  fillBox(g, PLAN_A - 3, PLATE, MID_Z + roofHalfZ, PLAN_B + 3, PLATE + 2, MID_Z + roofHalfZ, S.ironDark, MAT_METAL);
 
-  // Raised Industrial Monitor Clerestory (x = 46..110, z = 52..68, y = 102..118)
-  fillBox(g, 46, 102, 52, 110, 113, 68, PAL.ironMid, MAT_METAL);
-  g.clearBox(49, 105, 52, 107, 111, 68);
-  for (let mx = 52; mx <= 104; mx += 8) {
-    fillBox(g, mx, 104, 52, mx + 1, 112, 53, PAL.ironDark, MAT_METAL);
-    fillBox(g, mx, 104, 67, mx + 1, 112, 68, PAL.ironDark, MAT_METAL);
+  // Raised Industrial Monitor Clerestory (x = 59..141, z = 67..87, y = 131..151)
+  fillBox(g, 59, 131, 67, 141, 145, 87, S.ironMid, MAT_METAL);
+  g.clearBox(63, 134, 67, 137, 142, 87);
+  for (let mx = 67; mx <= 133; mx += 10) {
+    fillBox(g, mx, 133, 67, mx + 1, 144, 68, S.ironDark, MAT_METAL);
+    fillBox(g, mx, 133, 86, mx + 1, 144, 87, S.ironDark, MAT_METAL);
   }
-  for (let dmz = 0; dmz <= 9; dmz++) {
-    const my = 113 + Math.round(((9 - dmz) * 5) / 9);
-    fillBox(g, 44, my, MID_Z - dmz, 112, my + 1, MID_Z - dmz, PAL.slateRoofA);
-    fillBox(g, 44, my, MID_Z + dmz, 112, my + 1, MID_Z + dmz, PAL.slateRoofA);
+  for (let dmz = 0; dmz <= 12; dmz++) {
+    const my = 145 + Math.round(((12 - dmz) * 6) / 12);
+    fillBox(g, 56, my, MID_Z - dmz, 144, my + 1, MID_Z - dmz, S.slateAlt);
+    fillBox(g, 56, my, MID_Z + dmz, 144, my + 1, MID_Z + dmz, S.slateAlt);
   }
 }
 
@@ -646,23 +794,23 @@ function buildGlassPanes() {
     );
   };
   // 1F warm amber industrial windows
-  addPane(toX(41), toY(19.5), toZ(PLAN_D - 1), +(14 * VS).toFixed(4), +(12 * VS).toFixed(4), 0);
-  addPane(toX(113), toY(19.5), toZ(PLAN_D - 1), +(14 * VS).toFixed(4), +(12 * VS).toFixed(4), 0);
-  addPane(toX(82), toY(19.5), toZ(PLAN_C + 1), +(16 * VS).toFixed(4), +(12 * VS).toFixed(4), 0);
+  addPane(toX(53), toY(25), toZ(PLAN_D - 1), +(18 * VS).toFixed(4), +(15 * VS).toFixed(4), 0);
+  addPane(toX(145), toY(25), toZ(PLAN_D - 1), +(18 * VS).toFixed(4), +(15 * VS).toFixed(4), 0);
+  addPane(toX(105), toY(25), toZ(PLAN_C + 1), +(20 * VS).toFixed(4), +(15 * VS).toFixed(4), 0);
 
   // 2F amber-lit iron-grated catwalk windows
-  const f2Y = toY(58);
-  const f2H = +(12 * VS).toFixed(4);
-  addPane(toX(61), f2Y, toZ(PLAN_D - 1), +(14 * VS).toFixed(4), f2H, 0);
-  addPane(toX(95), f2Y, toZ(PLAN_D - 1), +(14 * VS).toFixed(4), f2H, 0);
-  addPane(toX(70), f2Y, toZ(PLAN_C + 1), +(16 * VS).toFixed(4), f2H, 0);
-  addPane(toX(99), f2Y, toZ(PLAN_C + 1), +(14 * VS).toFixed(4), f2H, 0);
-  addPane(toX(PLAN_A + 1), f2Y, toZ(60), +(16 * VS).toFixed(4), f2H, Math.PI * 0.5);
-  addPane(toX(PLAN_B - 1), f2Y, toZ(60), +(16 * VS).toFixed(4), f2H, Math.PI * 0.5);
+  const f2Y = toY(74.5);
+  const f2H = +(15 * VS).toFixed(4);
+  addPane(toX(78), f2Y, toZ(PLAN_D - 1), +(18 * VS).toFixed(4), f2H, 0);
+  addPane(toX(122), f2Y, toZ(PLAN_D - 1), +(18 * VS).toFixed(4), f2H, 0);
+  addPane(toX(90), f2Y, toZ(PLAN_C + 1), +(20 * VS).toFixed(4), f2H, 0);
+  addPane(toX(127), f2Y, toZ(PLAN_C + 1), +(18 * VS).toFixed(4), f2H, 0);
+  addPane(toX(PLAN_A + 1), f2Y, toZ(77), +(20 * VS).toFixed(4), f2H, Math.PI * 0.5);
+  addPane(toX(PLAN_B - 1), f2Y, toZ(77), +(20 * VS).toFixed(4), f2H, Math.PI * 0.5);
 
   // Raised roof monitor clerestory amber panes
-  addPane(toX(MID_X), toY(108), toZ(67), +(54 * VS).toFixed(4), +(6 * VS).toFixed(4), 0, 0xffc878);
-  addPane(toX(MID_X), toY(108), toZ(53), +(54 * VS).toFixed(4), +(6 * VS).toFixed(4), 0, 0xffc878);
+  addPane(toX(MID_X), toY(138), toZ(86), +(69 * VS).toFixed(4), +(8 * VS).toFixed(4), 0, 0xffc878);
+  addPane(toX(MID_X), toY(138), toZ(68), +(69 * VS).toFixed(4), +(8 * VS).toFixed(4), 0, 0xffc878);
   return Object.freeze(panes);
 }
 
@@ -671,8 +819,8 @@ function buildClothParts() {
     // Heavy Duergar mining guild banners flanking South upper facade
     Object.freeze({
       name: 'duergar_mining_banner_south_west',
-      position: Object.freeze([toX(36), toY(58), toZ(PLAN_D + 1.2)]),
-      size: Object.freeze([+(8 * VS).toFixed(4), +(20 * VS).toFixed(4)]),
+      position: Object.freeze([toX(46), toY(74), toZ(PLAN_D + 1.5)]),
+      size: Object.freeze([+(10 * VS).toFixed(4), +(26 * VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.bannerRust,
       pin: 'top',
@@ -682,8 +830,8 @@ function buildClothParts() {
     }),
     Object.freeze({
       name: 'duergar_mining_banner_south_east',
-      position: Object.freeze([toX(120), toY(58), toZ(PLAN_D + 1.2)]),
-      size: Object.freeze([+(8 * VS).toFixed(4), +(20 * VS).toFixed(4)]),
+      position: Object.freeze([toX(154), toY(74), toZ(PLAN_D + 1.5)]),
+      size: Object.freeze([+(10 * VS).toFixed(4), +(26 * VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.bannerRust,
       pin: 'top',
@@ -694,8 +842,8 @@ function buildClothParts() {
     // Freight dust-curtain strips above West & East rail portals
     Object.freeze({
       name: 'west_rail_portal_dust_valance',
-      position: Object.freeze([toX(PLAN_A - 0.8), toY(27.5), toZ(86)]),
-      size: Object.freeze([+(16 * VS).toFixed(4), +(4 * VS).toFixed(4)]),
+      position: Object.freeze([toX(PLAN_A - 1), toY(35), toZ(110)]),
+      size: Object.freeze([+(20 * VS).toFixed(4), +(5 * VS).toFixed(4)]),
       rotation: Object.freeze([0, Math.PI * 0.5, 0]),
       tint: PAL.bannerAsh,
       pin: 'top',
@@ -705,8 +853,8 @@ function buildClothParts() {
     }),
     Object.freeze({
       name: 'east_rail_portal_dust_valance',
-      position: Object.freeze([toX(PLAN_B + 0.8), toY(27.5), toZ(86)]),
-      size: Object.freeze([+(16 * VS).toFixed(4), +(4 * VS).toFixed(4)]),
+      position: Object.freeze([toX(PLAN_B + 1), toY(35), toZ(110)]),
+      size: Object.freeze([+(20 * VS).toFixed(4), +(5 * VS).toFixed(4)]),
       rotation: Object.freeze([0, Math.PI * 0.5, 0]),
       tint: PAL.bannerAsh,
       pin: 'top',
@@ -718,20 +866,23 @@ function buildClothParts() {
 }
 
 export function build(id = entryId, ctx = {}) {
-  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
+  const resolvedId = typeof id === 'string' ? id : entryId;
+  const resolvedCtx = id && typeof id === 'object' ? id : ctx;
+  const effectiveCtx = { ...resolvedCtx, lodLevel: resolvedCtx.lodLevel ?? resolvedCtx.lod ?? 0 };
   const isLod1 = effectiveCtx.lodLevel >= 1;
 
   const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS });
+  const S = createSurfaces(isLod1);
 
-  buildRailBayAndGantry(g, isLod1);
-  buildDepotInterior1F(g, isLod1);
-  buildUpperCatwalkAndRoof(g, isLod1);
-  buildStoveAndFlue(g, isLod1);
-  buildSwitchbackStair(g, isLod1);
+  buildRailBayAndGantry(g, S, isLod1);
+  buildDepotInterior1F(g, S, isLod1);
+  buildUpperCatwalkAndRoof(g, S, isLod1);
+  buildStoveAndFlue(g, S, isLod1);
+  buildSwitchbackStair(g, S, isLod1);
 
   effectiveCtx.inspectGrid?.(g, 'root');
 
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(resolvedId, g, effectiveCtx, {
     interiorMeta,
     interiorMode: 'procedural',
     groundOffsetY: 0,

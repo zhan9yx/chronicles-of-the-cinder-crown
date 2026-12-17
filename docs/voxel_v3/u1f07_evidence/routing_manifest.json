@@ -1,0 +1,51 @@
+{
+  "wave": "U1F07",
+  "standard": "unified_variant_b_0.0625m",
+  "assignedIds": [
+    "c3_eb_bld_heartwood_moonwell_pavilion",
+    "c3_ms_bld_abbey_meadery_cloister",
+    "c3_mf_bld_indigo_dyeworks_drying_pavilion",
+    "c3_pi_bld_obsidian_coral_navigator_shrine",
+    "c3_sk_bld_falconer_relay_horse_station"
+  ],
+  "manifestIds": [
+    "c3_eb_bld_heartwood_moonwell_pavilion",
+    "c3_ms_bld_abbey_meadery_cloister",
+    "c3_mf_bld_indigo_dyeworks_drying_pavilion",
+    "c3_pi_bld_obsidian_coral_navigator_shrine",
+    "c3_sk_bld_falconer_relay_horse_station"
+  ],
+  "idSetParity": true,
+  "routes": [
+    {
+      "id": "c3_eb_bld_heartwood_moonwell_pavilion",
+      "file": "src/content/packs/cultures/concord_emerald_bough/p3b_c3_eb_bld_heartwood_moonwell_pavilion.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c3_ms_bld_abbey_meadery_cloister",
+      "file": "src/content/packs/cultures/kingdom_morningstar/p3b_c3_ms_bld_abbey_meadery_cloister.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c3_mf_bld_indigo_dyeworks_drying_pavilion",
+      "file": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/p3b_c3_mf_bld_indigo_dyeworks_drying_pavilion.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c3_pi_bld_obsidian_coral_navigator_shrine",
+      "file": "src/content/packs/cultures/pelagic_eight_isles/p5b_obsidian_coral_navigator_shrine.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c3_sk_bld_falconer_relay_horse_station",
+      "file": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p3b_c3_sk_bld_falconer_relay_horse_station.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    }
+  ]
+}

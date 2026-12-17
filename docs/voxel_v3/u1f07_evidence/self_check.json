@@ -1,0 +1,179 @@
+{
+  "wave": "U1F07",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalModified": [],
+  "illegalUntracked": [],
+  "results": [
+    {
+      "id": "c3_eb_bld_heartwood_moonwell_pavilion",
+      "relPath": "src/content/packs/cultures/concord_emerald_bough/p3b_c3_eb_bld_heartwood_moonwell_pavilion.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 52760,
+      "newVerts": 154736,
+      "lod1Verts": 76752,
+      "minVerts": 95000,
+      "maxVerts": 335000,
+      "oldColors": 3690,
+      "newColors": 5426,
+      "minColors": 4428,
+      "oldSizeM": [
+        9.3,
+        10.7,
+        8.8
+      ],
+      "newSizeM": [
+        9.5626,
+        10.6875,
+        9
+      ],
+      "driftPct": [
+        2.82,
+        0.12,
+        2.27
+      ],
+      "minY": 0,
+      "drawCalls": 2,
+      "errors": []
+    },
+    {
+      "id": "c3_ms_bld_abbey_meadery_cloister",
+      "relPath": "src/content/packs/cultures/kingdom_morningstar/p3b_c3_ms_bld_abbey_meadery_cloister.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 74856,
+      "newVerts": 189608,
+      "lod1Verts": 94280,
+      "minVerts": 104798,
+      "maxVerts": 335000,
+      "oldColors": 4721,
+      "newColors": 7435,
+      "minColors": 5665,
+      "oldSizeM": [
+        10.1,
+        10.4,
+        9.9
+      ],
+      "newSizeM": [
+        10.3126,
+        10.375,
+        9.875
+      ],
+      "driftPct": [
+        2.1,
+        0.24,
+        0.25
+      ],
+      "minY": 0,
+      "drawCalls": 3,
+      "errors": []
+    },
+    {
+      "id": "c3_mf_bld_indigo_dyeworks_drying_pavilion",
+      "relPath": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/p3b_c3_mf_bld_indigo_dyeworks_drying_pavilion.js",
+      "ok": true,
+      "compactStructure": true,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 22940,
+      "newVerts": 174024,
+      "lod1Verts": 75120,
+      "minVerts": 35000,
+      "maxVerts": 335000,
+      "oldColors": 1045,
+      "newColors": 3696,
+      "minColors": 2000,
+      "oldSizeM": [
+        12,
+        8.8,
+        9
+      ],
+      "newSizeM": [
+        11.9376,
+        8.8125,
+        8.9376
+      ],
+      "driftPct": [
+        0.52,
+        0.14,
+        0.69
+      ],
+      "minY": 0,
+      "drawCalls": 1,
+      "errors": []
+    },
+    {
+      "id": "c3_pi_bld_obsidian_coral_navigator_shrine",
+      "relPath": "src/content/packs/cultures/pelagic_eight_isles/p5b_obsidian_coral_navigator_shrine.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 127092,
+      "newVerts": 258556,
+      "lod1Verts": 122108,
+      "minVerts": 177929,
+      "maxVerts": 335000,
+      "oldColors": 4911,
+      "newColors": 8183,
+      "minColors": 5893,
+      "oldSizeM": [
+        13.6,
+        11.5,
+        10.4
+      ],
+      "newSizeM": [
+        13.625,
+        11.5,
+        10.375
+      ],
+      "driftPct": [
+        0.18,
+        0,
+        0.24
+      ],
+      "minY": 0,
+      "drawCalls": 0,
+      "errors": []
+    },
+    {
+      "id": "c3_sk_bld_falconer_relay_horse_station",
+      "relPath": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p3b_c3_sk_bld_falconer_relay_horse_station.js",
+      "ok": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 51448,
+      "newVerts": 101948,
+      "lod1Verts": 56500,
+      "minVerts": 95000,
+      "maxVerts": 335000,
+      "oldColors": 4270,
+      "newColors": 5729,
+      "minColors": 5124,
+      "oldSizeM": [
+        10.6,
+        9.8,
+        8.5
+      ],
+      "newSizeM": [
+        10.5626,
+        9.8125,
+        8.4376
+      ],
+      "driftPct": [
+        0.35,
+        0.13,
+        0.73
+      ],
+      "minY": 0,
+      "drawCalls": 2,
+      "errors": []
+    }
+  ]
+}

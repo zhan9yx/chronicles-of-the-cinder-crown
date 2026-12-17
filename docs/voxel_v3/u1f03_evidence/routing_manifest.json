@@ -1,0 +1,51 @@
+{
+  "wave": "U1F03",
+  "standard": "unified_variant_b_0.0625m",
+  "assignedIds": [
+    "c1_civic_brocade_silk_couture_atelier",
+    "c1_civic_royal_coaching_exchange_stables",
+    "c5_civ_griffin_basin_fountain_plaza_pavilion",
+    "c1_rural_mistfen_reed_herb_drying_yard",
+    "c5_rur_carpenter_sawhorse_joinery"
+  ],
+  "manifestIds": [
+    "c1_civic_brocade_silk_couture_atelier",
+    "c1_civic_royal_coaching_exchange_stables",
+    "c5_civ_griffin_basin_fountain_plaza_pavilion",
+    "c1_rural_mistfen_reed_herb_drying_yard",
+    "c5_rur_carpenter_sawhorse_joinery"
+  ],
+  "idSetParity": true,
+  "routes": [
+    {
+      "id": "c1_civic_brocade_silk_couture_atelier",
+      "file": "src/content/packs/buildings_civic/p3b_c1_civic_brocade_silk_couture_atelier.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c1_civic_royal_coaching_exchange_stables",
+      "file": "src/content/packs/buildings_civic/p3b_c1_civic_royal_coaching_exchange_stables.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c5_civ_griffin_basin_fountain_plaza_pavilion",
+      "file": "src/content/packs/buildings_civic/p3b_c5_civ_griffin_basin_fountain_plaza_pavilion.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c1_rural_mistfen_reed_herb_drying_yard",
+      "file": "src/content/packs/buildings_rural/p3b_c1_rural_mistfen_reed_herb_drying_yard.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c5_rur_carpenter_sawhorse_joinery",
+      "file": "src/content/packs/buildings_rural/p3b_c5_rur_carpenter_sawhorse_joinery.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    }
+  ]
+}

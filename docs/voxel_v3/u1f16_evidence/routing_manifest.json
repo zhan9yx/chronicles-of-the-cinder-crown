@@ -1,0 +1,51 @@
+{
+  "wave": "U1F16",
+  "standard": "unified_variant_b_0.0625m",
+  "assignedIds": [
+    "c8_shop_tiered_archive_bookhall",
+    "c8_str_fishmarket_boardwalk",
+    "c8_str_locust_shade_court",
+    "c8_str_open_timber_stage",
+    "c8_str_spice_driedfruit_arcade"
+  ],
+  "manifestIds": [
+    "c8_shop_tiered_archive_bookhall",
+    "c8_str_fishmarket_boardwalk",
+    "c8_str_locust_shade_court",
+    "c8_str_open_timber_stage",
+    "c8_str_spice_driedfruit_arcade"
+  ],
+  "idSetParity": true,
+  "routes": [
+    {
+      "id": "c8_shop_tiered_archive_bookhall",
+      "file": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_tiered_archive_bookhall.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c8_str_fishmarket_boardwalk",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_fishmarket_boardwalk.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c8_str_locust_shade_court",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_locust_shade_court.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c8_str_open_timber_stage",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_open_timber_stage.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625
+    },
+    {
+      "id": "c8_str_spice_driedfruit_arcade",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3b_c8_str_spice_driedfruit_arcade.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625
+    }
+  ]
+}

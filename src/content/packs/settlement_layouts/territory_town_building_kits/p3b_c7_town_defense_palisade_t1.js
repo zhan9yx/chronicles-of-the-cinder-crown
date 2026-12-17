@@ -1,20 +1,21 @@
 /**
- * Phase 3 (S2_PHASE3) Wave P3B30 Seat 1 - Sharpened Log Palisade Wall (Tier 1)
+ * Phase 3 (Wave U1F13 Variant B 0.0625m) Building Upgrade - Sharpened Log Palisade Wall (Tier 1)
  * (c7_town_defense_palisade_t1 / 领地城防木栅墙段一阶)
  *
- * Independent standalone Voxel V3 architecture module:
- *  - Ground Muster Apron & Defensive Glacis (0.16m): Grounded fieldstone cobble
+ * Independent standalone Voxel V3 architecture module (`VS = 0.0625m`, grounded at `minY = 0`):
+ *  - Ground Muster Apron & Defensive Glacis (0.1875m): Grounded fieldstone cobble
  *    muster yard (minY = 0, groundOffsetY = 0) with stepped outer stone-and-earth
  *    defensive glacis embankment and three grounded chevaux-de-frise spiked barricades.
  *  - Sharpened Log Palisade Curtain & End Bastion Piers: Staggered sharpened oak
  *    logs bound by triple forged-iron strapped tie-beams, iron-rimmed archer mantlet
- *    shields with recessed arrow-slit loopholes, and two cribbed timber-and-stone
- *    end-bastion piers with clearBox-excavated catwalk pass-through archways.
- *  - Continuous 1:2 Timber Boarding Staircase & Elevated Patrol Catwalk (2.72m):
- *    Wide 32-step 1:2 boarding staircase ascending smoothly from the inner cobble
- *    apron (0.16m) to the elevated timber patrol catwalk (2.72m, >= 2.0m headroom
- *    throughout), supported by stone-shoed oak trestle bents with an under-walkway
- *    militia arsenal bay (arrow crates, fire-water barrel, spare sharpened stakes).
+ *    shields with recessed arrow-slit loopholes, 6.25cm stepped fieldstone pilasters
+ *    (`steppedPier`), and two cribbed timber-and-stone end-bastion piers with
+ *    `archRing`-framed, clearBox-excavated catwalk pass-through archways.
+ *  - Continuous 1:2 Timber Boarding Staircase & Elevated Patrol Catwalk (2.75m):
+ *    Wide 1:2 boarding staircase ascending smoothly from the inner cobble apron
+ *    to the elevated timber patrol catwalk (>= 2.0m headroom throughout), supported
+ *    by stone-shoed oak trestle bents with an under-walkway militia arsenal bay
+ *    (arrow crates, fire-water barrel, spare sharpened stakes).
  *  - Central Shingle Sentry Watchpost, Swinging Alarm Gong & Night Braziers:
  *    Pitched wood-shingle watch shelter housing a suspended bronze alarm gong
  *    (named child mesh palisade_watch_alarm_gong driven by kineticParts hinge),
@@ -23,31 +24,35 @@
  */
 
 import { VoxelCraftGrid, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_defense_palisade_t1';
 
-const VS = 0.08;
-const W = 152;
-const H = 112;
-const D = 96;
+const VS = 0.0625;
+const S = 1.28; // 0.08 / 0.0625
+const sc = (n) => Math.round(n * S);
+
+const W = 196;
+const H = 144;
+const D = 124;
 
 const HALF_X = W * 0.5;
 const HALF_Z = D * 0.5;
 
-const PLAN_A = 14;
-const PLAN_B = 138;
-const PLAN_C = 14;
-const PLAN_D = 76;
-const MID_X = 76;
-const MID_Z = 45;
+const PLAN_A = sc(14); // 18
+const PLAN_B = sc(138); // 177
+const PLAN_C = sc(14); // 18
+const PLAN_D = sc(76); // 97
+const MID_X = sc(76); // 97
+const MID_Z = sc(45); // 58
 
 const GRADE = 0;
-const FLOOR1_TOP = 2;      // 0.16m inner cobble muster apron
-const WALKWAY_SLAB_Y0 = 32;
-const WALKWAY_SLAB_Y1 = 33;
-const WALKWAY_TOP = 34;    // 2.72m elevated timber patrol catwalk
-const PLATE = 64;          // 5.12m sentry shelter eaves plate
+const FLOOR1_TOP = sc(2);        // 3 -> 0.1875m inner cobble muster apron
+const WALKWAY_SLAB_Y0 = sc(32);  // 41
+const WALKWAY_SLAB_Y1 = sc(33);  // 42
+const WALKWAY_TOP = sc(34);      // 44 -> 2.75m elevated timber patrol catwalk
+const PLATE = sc(64);            // 82 -> 5.125m sentry shelter eaves plate
 
 const MAT_METAL = 'forged_metal';
 const MAT_LAMP = 'emissive_lamp';
@@ -72,6 +77,7 @@ export const facadePlan = Object.freeze({
   mid: MID_X,
   grade: GRADE,
   plate: PLATE,
+  voxelSizeMeters: VS,
 });
 
 export const spec = Object.freeze({
@@ -80,14 +86,15 @@ export const spec = Object.freeze({
   nameEn: 'Sharpened Log Palisade Wall',
   buildingRole: 'territory_palisade_wall_t1',
   tier: 1,
+  voxelSizeMeters: VS,
   paletteKey: 'territory_frontier_oak_fieldstone_iron',
   plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
   grade: GRADE,
   plate: PLATE,
   span: Object.freeze([W, H, D]),
   minY: 0,
-  doorW: +(17 * VS).toFixed(4),
-  doorH: +(27 * VS).toFixed(4),
+  doorW: +(sc(17) * VS).toFixed(4),
+  doorH: +(sc(27) * VS).toFixed(4),
 });
 
 export const interiorMeta = Object.freeze({
@@ -100,29 +107,29 @@ export const interiorMeta = Object.freeze({
     Object.freeze({
       id: 'inner_muster_stair_entry',
       side: 'rear',
-      x: toX(24),
+      x: toX(sc(24)),
       y: FLOOR1_M,
       z: toZ(PLAN_C),
-      clearWidthM: +(20 * VS).toFixed(4),
-      clearHeightM: +(30 * VS).toFixed(4),
+      clearWidthM: +(sc(20) * VS).toFixed(4),
+      clearHeightM: +(sc(30) * VS).toFixed(4),
     }),
     Object.freeze({
       id: 'west_catwalk_archway',
       side: 'left',
       x: toX(PLAN_A),
       y: WALKWAY_M,
-      z: toZ(52),
-      clearWidthM: +(17 * VS).toFixed(4),
-      clearHeightM: +(27 * VS).toFixed(4),
+      z: toZ(sc(52)),
+      clearWidthM: +(sc(17) * VS).toFixed(4),
+      clearHeightM: +(sc(27) * VS).toFixed(4),
     }),
     Object.freeze({
       id: 'east_catwalk_archway',
       side: 'right',
       x: toX(PLAN_B),
       y: WALKWAY_M,
-      z: toZ(52),
-      clearWidthM: +(17 * VS).toFixed(4),
-      clearHeightM: +(27 * VS).toFixed(4),
+      z: toZ(sc(52)),
+      clearWidthM: +(sc(17) * VS).toFixed(4),
+      clearHeightM: +(sc(27) * VS).toFixed(4),
     }),
   ]),
   stairs: Object.freeze([
@@ -130,9 +137,9 @@ export const interiorMeta = Object.freeze({
       id: 'inner_boarding_stair_1to2',
       fromFloor: 0,
       toFloor: 1,
-      start: Object.freeze({ x: toX(28), y: FLOOR1_M, z: toZ(26) }),
-      end: Object.freeze({ x: toX(92), y: WALKWAY_M, z: toZ(26) }),
-      widthM: +(17 * VS).toFixed(4),
+      start: Object.freeze({ x: toX(sc(28)), y: FLOOR1_M, z: toZ(sc(26)) }),
+      end: Object.freeze({ x: toX(sc(92)), y: WALKWAY_M, z: toZ(sc(26)) }),
+      widthM: +(sc(17) * VS).toFixed(4),
     }),
   ]),
   rooms: Object.freeze([
@@ -144,8 +151,8 @@ export const interiorMeta = Object.freeze({
       ceilingY: toY(WALKWAY_SLAB_Y0),
       openAir: true,
       bounds: Object.freeze({
-        min: Object.freeze({ x: toX(26), y: FLOOR1_M, z: toZ(40) }),
-        max: Object.freeze({ x: toX(126), y: toY(WALKWAY_SLAB_Y0), z: toZ(64) }),
+        min: Object.freeze({ x: toX(sc(26)), y: FLOOR1_M, z: toZ(sc(40)) }),
+        max: Object.freeze({ x: toX(sc(126)), y: toY(WALKWAY_SLAB_Y0), z: toZ(sc(64)) }),
       }),
     }),
     Object.freeze({
@@ -153,11 +160,11 @@ export const interiorMeta = Object.freeze({
       name: '内侧木构巡逻马道',
       floor: 1,
       floorY: WALKWAY_M,
-      ceilingY: toY(PLATE + 14),
+      ceilingY: toY(PLATE + sc(14)),
       openAir: true,
       bounds: Object.freeze({
-        min: Object.freeze({ x: toX(20), y: WALKWAY_M, z: toZ(40) }),
-        max: Object.freeze({ x: toX(132), y: toY(PLATE + 14), z: toZ(64) }),
+        min: Object.freeze({ x: toX(sc(20)), y: WALKWAY_M, z: toZ(sc(40)) }),
+        max: Object.freeze({ x: toX(sc(132)), y: toY(PLATE + sc(14)), z: toZ(sc(64)) }),
       }),
     }),
     Object.freeze({
@@ -168,16 +175,16 @@ export const interiorMeta = Object.freeze({
       ceilingY: PLATE_M,
       openAir: false,
       bounds: Object.freeze({
-        min: Object.freeze({ x: toX(64), y: WALKWAY_M, z: toZ(40) }),
-        max: Object.freeze({ x: toX(88), y: PLATE_M, z: toZ(66) }),
+        min: Object.freeze({ x: toX(sc(64)), y: WALKWAY_M, z: toZ(sc(40)) }),
+        max: Object.freeze({ x: toX(sc(88)), y: PLATE_M, z: toZ(sc(66)) }),
       }),
     }),
   ]),
   furnitureZones: Object.freeze([
-    Object.freeze({ id: 'east_arsenal_crate_bay', role: 'arsenal', x: toX(112), y: FLOOR1_M, z: toZ(58) }),
-    Object.freeze({ id: 'central_watch_alarm_gong', role: 'signal', x: toX(76), y: WALKWAY_M, z: toZ(52) }),
-    Object.freeze({ id: 'west_patrol_brazier', role: 'hearth', x: toX(36), y: WALKWAY_M, z: toZ(61) }),
-    Object.freeze({ id: 'east_patrol_brazier', role: 'hearth', x: toX(116), y: WALKWAY_M, z: toZ(61) }),
+    Object.freeze({ id: 'east_arsenal_crate_bay', role: 'arsenal', x: toX(sc(112)), y: FLOOR1_M, z: toZ(sc(58)) }),
+    Object.freeze({ id: 'central_watch_alarm_gong', role: 'signal', x: toX(MID_X), y: WALKWAY_M, z: toZ(sc(52)) }),
+    Object.freeze({ id: 'west_patrol_brazier', role: 'hearth', x: toX(sc(36)), y: WALKWAY_M, z: toZ(sc(61)) }),
+    Object.freeze({ id: 'east_patrol_brazier', role: 'hearth', x: toX(sc(116)), y: WALKWAY_M, z: toZ(sc(61)) }),
   ]),
 });
 
@@ -186,7 +193,7 @@ export const kineticParts = Object.freeze([
     node: MAT_GONG,
     mode: 'hinge',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([toX(76), toY(62), toZ(52.5)]),
+    pivot: Object.freeze([toX(MID_X), toY(sc(62)), toZ(sc(52) + 0.5)]),
     amplitude: 0.14,
     speed: 1.5,
   }),
@@ -200,34 +207,34 @@ export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
     Object.freeze({
       id: 'west_catwalk_portal_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(PLAN_A + 6), y: WALKWAY_M, z: toZ(52) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(PLAN_A), y: WALKWAY_M, z: toZ(52) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(PLAN_A + 14), y: WALKWAY_M, z: toZ(52) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(PLAN_A + sc(6)), y: WALKWAY_M, z: toZ(sc(52)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(PLAN_A), y: WALKWAY_M, z: toZ(sc(52)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(PLAN_A + sc(14)), y: WALKWAY_M, z: toZ(sc(52)) }) }),
     }),
     Object.freeze({
       id: 'east_catwalk_portal_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(PLAN_B - 6), y: WALKWAY_M, z: toZ(52) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(PLAN_B), y: WALKWAY_M, z: toZ(52) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(PLAN_B - 14), y: WALKWAY_M, z: toZ(52) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(PLAN_B - sc(6)), y: WALKWAY_M, z: toZ(sc(52)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(PLAN_B), y: WALKWAY_M, z: toZ(sc(52)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(PLAN_B - sc(14)), y: WALKWAY_M, z: toZ(sc(52)) }) }),
     }),
     Object.freeze({
       id: 'watch_alarm_gong_socket',
       part: MAT_GONG,
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(76), y: WALKWAY_M, z: toZ(48) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(76), y: toY(53), z: toZ(52.5) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(76), y: WALKWAY_M, z: toZ(46) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: WALKWAY_M, z: toZ(sc(48)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: toY(sc(53)), z: toZ(sc(52) + 0.5) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: WALKWAY_M, z: toZ(sc(46)) }) }),
     }),
     Object.freeze({
       id: 'muster_arsenal_crates_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(108), y: FLOOR1_M, z: toZ(50) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(108), y: FLOOR1_M, z: toZ(56) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(108), y: FLOOR1_M, z: toZ(48) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(108)), y: FLOOR1_M, z: toZ(sc(50)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(108)), y: FLOOR1_M, z: toZ(sc(56)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(108)), y: FLOOR1_M, z: toZ(sc(48)) }) }),
     }),
     Object.freeze({
       id: 'catwalk_brazier_lights_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(36), y: WALKWAY_M, z: toZ(54) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(36), y: toY(42), z: toZ(61) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(36), y: WALKWAY_M, z: toZ(52) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(36)), y: WALKWAY_M, z: toZ(sc(54)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(36)), y: toY(sc(42)), z: toZ(sc(61)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(36)), y: WALKWAY_M, z: toZ(sc(52)) }) }),
     }),
   ]),
 });
@@ -239,20 +246,20 @@ export const atomicSpec = Object.freeze({
       id: 'west_catwalk_portal',
       kind: 'door',
       socket: 'west_catwalk_portal_socket',
-      at: Object.freeze([toX(PLAN_A), WALKWAY_M, toZ(52)]),
+      at: Object.freeze([toX(PLAN_A), WALKWAY_M, toZ(sc(52))]),
     }),
     Object.freeze({
       id: 'east_catwalk_portal',
       kind: 'door',
       socket: 'east_catwalk_portal_socket',
-      at: Object.freeze([toX(PLAN_B), WALKWAY_M, toZ(52)]),
+      at: Object.freeze([toX(PLAN_B), WALKWAY_M, toZ(sc(52))]),
     }),
     Object.freeze({
       id: 'watch_alarm_gong',
       kind: 'control',
       socket: 'watch_alarm_gong_socket',
       node: MAT_GONG,
-      at: Object.freeze([toX(76), toY(53), toZ(52.5)]),
+      at: Object.freeze([toX(MID_X), toY(sc(53)), toZ(sc(52) + 0.5)]),
     }),
     Object.freeze({
       id: 'muster_arsenal_crates',
@@ -260,13 +267,13 @@ export const atomicSpec = Object.freeze({
       socket: 'muster_arsenal_crates_socket',
       accepts: Object.freeze(['ammo', 'weapon', 'supply']),
       slots: 12,
-      at: Object.freeze([toX(108), FLOOR1_M, toZ(56)]),
+      at: Object.freeze([toX(sc(108)), FLOOR1_M, toZ(sc(56))]),
     }),
     Object.freeze({
       id: 'catwalk_brazier_lights',
       kind: 'light',
       socket: 'catwalk_brazier_lights_socket',
-      at: Object.freeze([toX(36), toY(42), toZ(61)]),
+      at: Object.freeze([toX(sc(36)), toY(sc(42)), toZ(sc(61))]),
     }),
   ]),
 });
@@ -298,347 +305,419 @@ const PAL = Object.freeze({
   lampGlow: 0xfff0c2,
 });
 
-function fieldstone(x, y, z) {
-  const h = (((x / 6) | 0) + ((y / 4) | 0) + ((z / 6) | 0)) % 3;
-  if (h === 0) return PAL.stoneDeep;
-  if (h === 1) return PAL.stoneMid;
-  return PAL.stoneLight;
-}
-
-function rammedEarth(x, y, z) {
-  return ((((x / 6) | 0) + ((y / 4) | 0) + ((z / 6) | 0)) & 1) === 0
-    ? PAL.earthDark
-    : PAL.earthMid;
-}
-
-function woodShingle(x, y, _z) {
-  return ((((y / 2) | 0) + ((x / 6) | 0)) & 1) === 0
-    ? PAL.shingleA
-    : PAL.shingleB;
+function makeMats() {
+  return {
+    stoneDeep: paint('ashlar', PAL.stoneDeep),
+    stoneMid: paint('ashlar', PAL.stoneMid),
+    stoneLight: paint('ashlar', PAL.stoneLight),
+    stoneCap: paint('ashlar', PAL.stoneCap),
+    earthDark: paint('plaster', PAL.earthDark),
+    earthMid: paint('plaster', PAL.earthMid),
+    barkDeep: paint('timber', PAL.barkDeep),
+    oakDark: paint('timber', PAL.oakDark),
+    oakMid: paint('timber', PAL.oakMid),
+    oakLight: paint('timber', PAL.oakLight),
+    plankDeck: paint('timber', PAL.plankDeck),
+    stakeTip: paint('timber', PAL.stakeTip),
+    shingleA: paint('timber', PAL.shingleA),
+    shingleB: paint('timber', PAL.shingleB),
+    shingleRidge: paint('timber', PAL.shingleRidge),
+    ironDark: paint('metal', PAL.ironDark),
+    ironMid: paint('metal', PAL.ironMid),
+    bronzeGong: paint('metal', PAL.bronzeGong),
+  };
 }
 
 /**
- * 1. Grounded Cobble Muster Apron (y = 0..1) & Stepped Outer Glacis Embankment.
+ * 1. Grounded Cobble Muster Apron (y = 0..2) & Stepped Outer Glacis Embankment.
  */
-function buildFoundationAndGlacis(g) {
-  // Full grounded cobble & fieldstone apron (`y = 0..1`, minY = 0)
-  g.box(10, 0, PLAN_C - 4, PLAN_B + 4, 0, PLAN_D + 12, PAL.stoneDeep);
-  g.box(12, 1, PLAN_C - 2, PLAN_B + 2, 1, PLAN_D + 10, fieldstone);
+function buildFoundationAndGlacis(g, mats) {
+  // Full grounded cobble & fieldstone apron (`y = 0..2`, minY = 0)
+  g.box(sc(10), 0, sc(10), sc(142), 0, sc(88), PAL.stoneDeep);
+  g.box(sc(12), 1, sc(12), sc(140), 2, sc(86), mats.stoneMid);
 
-  // Inner cobble muster apron border trim (`y = 1`, `z = PLAN_C..64`)
-  g.box(PLAN_A, 1, PLAN_C, PLAN_B, 1, 64, PAL.stoneMid);
+  // Inner cobble muster apron border trim (`y = 2`, `z = PLAN_C..sc(64)`)
+  g.box(PLAN_A, 2, PLAN_C, PLAN_B, 2, sc(64), mats.stoneLight);
 
-  // Outer stepped stone-and-earth defensive glacis embankment (`z = 64..86`, `y = 2..11`)
-  g.box(PLAN_A - 2, 2, 64, PLAN_B + 2, 9, 73, fieldstone);
-  g.box(PLAN_A - 2, 10, 64, PLAN_B + 2, 11, 73, PAL.stoneCap);
-  g.box(PLAN_A - 2, 2, 74, PLAN_B + 2, 6, 80, rammedEarth);
-  g.box(PLAN_A - 2, 2, 81, PLAN_B + 2, 3, 86, fieldstone);
+  // Outer stepped stone-and-earth defensive glacis embankment (`z = sc(64)..sc(86)`, `y = 3..sc(11)`)
+  g.box(PLAN_A - 2, 3, sc(64), PLAN_B + 2, sc(9), sc(73), mats.stoneMid);
+  g.box(PLAN_A - 2, sc(10), sc(64), PLAN_B + 2, sc(11), sc(73), mats.stoneCap);
+  g.box(PLAN_A - 2, 3, sc(74), PLAN_B + 2, sc(6), sc(80), mats.earthMid);
+  g.box(PLAN_A - 2, 3, sc(81), PLAN_B + 2, sc(3), sc(86), mats.stoneDeep);
 }
 
 /**
- * 2. Main Sharpened Log Palisade Wall, Iron-Banded End Bastions,
+ * 2. Main Sharpened Log Palisade Wall, Iron-Banded End Bastions with ArchitecturalRelief,
  *    Archer Mantlet Shields with Arrow Slits, and Chevaux-de-Frise Barricades.
  */
-function buildPalisadeAndBastions(g, isLod1) {
-  // Two fortified end-bastion piers (`x = 14..26` and `x = 126..138`)
+function buildPalisadeAndBastions(g, mats, isLod1) {
+  // Two fortified end-bastion piers (`x = PLAN_A..PLAN_A+15` and `x = PLAN_B-15..PLAN_B`)
+  const bastionW = sc(12); // 15
   for (const [bx0, bx1, isWest] of [
-    [PLAN_A, PLAN_A + 12, true],
-    [PLAN_B - 12, PLAN_B, false],
+    [PLAN_A, PLAN_A + bastionW, true],
+    [PLAN_B - bastionW, PLAN_B, false],
   ]) {
-    // Stepped fieldstone bastion plinth (`y = 2..17`)
-    g.box(bx0 - 2, 2, 39, bx1 + 2, 15, 75, fieldstone);
-    g.box(bx0 - 2, 16, 39, bx1 + 2, 17, 75, PAL.stoneCap);
+    // Stepped fieldstone bastion plinth (`y = 3..sc(17)`)
+    g.box(bx0 - 2, 3, sc(39), bx1 + 2, sc(15), sc(75), mats.stoneMid);
+    g.box(bx0 - 2, sc(16), sc(39), bx1 + 2, sc(17), sc(75), mats.stoneCap);
 
-    // Heavy cribbed timber bastion blockhouse (`y = 18..68`)
-    g.box(bx0, 18, 40, bx1, 68, 72, PAL.oakDark);
-    g.box(bx0 + 2, 18, 42, bx1 - 2, 68, 70, PAL.oakMid);
+    // Heavy cribbed timber bastion blockhouse (`y = sc(18)..sc(68)`)
+    g.box(bx0, sc(18), sc(40), bx1, sc(68), sc(72), mats.oakDark);
+    g.box(bx0 + 2, sc(18), sc(42), bx1 - 2, sc(68), sc(70), mats.oakMid);
 
-    // Clear walkable pass-through archway at catwalk level (`y = 34..60`, `z = 44..60`)
-    g.clearBox(bx0 - 2, WALKWAY_TOP, 44, bx1 + 2, 60, 60);
-    // Solid catwalk plank deck continuing cleanly through the bastion portal (`y = 32..33`)
-    g.box(bx0 - 1, WALKWAY_SLAB_Y0, 42, bx1 + 1, WALKWAY_SLAB_Y1, 62, PAL.plankDeck);
+    // ArchitecturalRelief: radial stone-and-timber archRing framing each side catwalk portal
+    const sideFace = isWest ? 'left' : 'right';
+    const sidePlane = isWest ? bx0 : bx1;
+    const sideStamp = wallFrame(g, sideFace, sidePlane);
+    const portalCenterZ = sc(52); // 67
+    const portalRad = 10;
+    const portalSpring = WALKWAY_TOP + 22; // 66
+    archRing(sideStamp, {
+      center: portalCenterZ,
+      spring: portalSpring,
+      radius: portalRad,
+      thickness: 3,
+      depth: 4,
+      stone: mats.stoneCap,
+      joint: mats.stoneDeep,
+      key: mats.barkDeep,
+    });
+    // Flanking stepped pilasters on outer bastion face
+    steppedPier(sideStamp, {
+      center: sc(43),
+      base: sc(18),
+      spring: sc(56),
+      half: 2,
+      stone: mats.oakMid,
+      trim: mats.barkDeep,
+    });
+    steppedPier(sideStamp, {
+      center: sc(66),
+      base: sc(18),
+      spring: sc(56),
+      half: 2,
+      stone: mats.oakMid,
+      trim: mats.barkDeep,
+    });
 
-    // Heavy oak lintel beam over side catwalk portal (`y = 61..64`)
-    g.box(bx0 - 1, 61, 42, bx1 + 1, 64, 62, PAL.barkDeep);
+    // Clear walkable pass-through archway at catwalk level (`y = WALKWAY_TOP..sc(60)`, `z = sc(44)..sc(60)`)
+    g.clearBox(bx0 - 3, WALKWAY_TOP, sc(44), bx1 + 3, sc(60), sc(60));
+    for (let dz = -portalRad; dz <= portalRad; dz += 1) {
+      const ah = Math.floor(Math.sqrt(Math.max(0, portalRad * portalRad - dz * dz)));
+      g.clearBox(bx0 - 3, WALKWAY_TOP, portalCenterZ + dz, bx1 + 3, portalSpring + ah - 1, portalCenterZ + dz);
+    }
+
+    // Solid catwalk plank deck continuing cleanly through the bastion portal (`y = WALKWAY_SLAB_Y0..WALKWAY_SLAB_Y1`)
+    g.box(bx0 - 1, WALKWAY_SLAB_Y0, sc(42), bx1 + 1, WALKWAY_SLAB_Y1, sc(62), mats.plankDeck);
+
+    // Heavy oak lintel beam over side catwalk portal (`y = sc(61)..sc(64)`)
+    g.box(bx0 - 1, sc(61), sc(42), bx1 + 1, sc(64), sc(62), mats.barkDeep);
 
     // Triple forged-iron binding hoops wrapping bastion outer & front faces
-    for (const hy of [22, 40, 58]) {
-      g.box(bx0 - 1, hy, 63, bx1 + 1, hy + 1, 73, PAL.ironDark, MAT_METAL);
-      g.box(bx0 - 1, hy, 39, bx1 + 1, hy + 1, 43, PAL.ironDark, MAT_METAL);
+    for (const hy of [sc(22), sc(40), sc(58)]) {
+      g.box(bx0 - 1, hy, sc(63), bx1 + 1, hy + 2, sc(73), mats.ironDark, MAT_METAL);
+      g.box(bx0 - 1, hy, sc(39), bx1 + 1, hy + 2, sc(43), mats.ironDark, MAT_METAL);
     }
 
-    // Crowned timber crenellation merlons on bastion top (`y = 69..76`)
-    for (const mz of [41, 53, 65]) {
-      g.box(bx0, 69, mz, bx1, 74, mz + 6, PAL.oakDark);
-      g.box(bx0 + 1, 75, mz + 1, bx1 - 1, 76, mz + 5, PAL.stakeTip);
-    }
-
-    // Outer side timber buttress struts (flush face-to-face)
-    const ox0 = isWest ? bx0 - 2 : bx1 + 1;
-    const ox1 = isWest ? bx0 - 1 : bx1 + 2;
-    for (const bz of [43, 66]) {
-      g.box(ox0, 18, bz, ox1, 56, bz + 3, PAL.oakMid);
-      g.box(ox0, 57, bz - 1, ox1, 59, bz + 4, PAL.oakDark);
+    // Crowned timber crenellation merlons on bastion top (`y = sc(69)..sc(76)`)
+    for (const mz of [sc(41), sc(53), sc(65)]) {
+      g.box(bx0, sc(69), mz, bx1, sc(74), mz + sc(6), mats.oakDark);
+      g.box(bx0 + 1, sc(75), mz + 1, bx1 - 1, sc(76), mz + sc(6) - 1, mats.stakeTip);
     }
   }
 
-  // Main sharpened vertical log palisade curtain (`x = 26..126`, `z = 65..70`)
-  const logHeights = [72, 76, 70, 78, 74, 68, 76, 72];
+  // Main sharpened vertical log palisade curtain (`x = PLAN_A+16..PLAN_B-19`, `z = sc(65)..sc(70)`)
+  const logHeights = [sc(72), sc(76), sc(70), sc(78), sc(74), sc(68), sc(76), sc(72)];
+  const zLog0 = sc(65); // 83
+  const zLog1 = sc(68); // 87
   let idx = 0;
-  for (let lx = PLAN_A + 13; lx <= PLAN_B - 16; lx += 4) {
+  for (let lx = PLAN_A + 16; lx <= PLAN_B - 20; lx += 5) {
     const topY = logHeights[idx % logHeights.length];
     const zOff = idx % 2 === 0 ? 0 : 1;
-    const tone = idx % 3 === 0 ? PAL.barkDeep : (idx % 3 === 1 ? PAL.oakDark : PAL.oakMid);
-    // Log trunk anchored into stone glacis (`y = 10..topY - 5`)
-    g.box(lx, 10, 65 + zOff, lx + 3, topY - 5, 68 + zOff, tone);
+    const tone = idx % 3 === 0 ? mats.barkDeep : (idx % 3 === 1 ? mats.oakDark : mats.oakMid);
+    // Log trunk anchored into stone glacis (`y = sc(10)..topY - 6`)
+    g.box(lx, sc(10), zLog0 + zOff, lx + 4, topY - 6, zLog1 + zOff, tone);
     // Tapered freshly hewn stake tip
-    g.box(lx + 1, topY - 4, 66 + zOff, lx + 2, topY - 2, 67 + zOff, PAL.oakLight);
-    g.box(lx + 1, topY - 1, 66 + zOff, lx + 2, topY, 67 + zOff, PAL.stakeTip);
+    g.box(lx + 1, topY - 5, zLog0 + 1 + zOff, lx + 3, topY - 2, zLog1 - 1 + zOff, mats.oakLight);
+    g.box(lx + 2, topY - 1, zLog0 + 1 + zOff, lx + 2, topY, zLog1 - 1 + zOff, mats.stakeTip);
     idx += 1;
   }
 
   // Three heavy horizontal palisade tie-beams with forged-iron strap bolts
-  for (const by of [18, 36, 54]) {
-    g.box(PLAN_A + 11, by, 69, PLAN_B - 11, by + 2, 71, PAL.barkDeep);
-    g.box(PLAN_A + 11, by, 64, PLAN_B - 11, by + 2, 65, PAL.barkDeep);
+  for (const by of [sc(18), sc(36), sc(54)]) {
+    g.box(PLAN_A + 14, by, sc(69), PLAN_B - 14, by + 3, sc(71), mats.barkDeep);
+    g.box(PLAN_A + 14, by, sc(64), PLAN_B - 14, by + 3, sc(65), mats.barkDeep);
     if (!isLod1) {
-      for (let rx = PLAN_A + 18; rx <= PLAN_B - 18; rx += 12) {
-        g.box(rx, by - 1, 70, rx + 1, by + 3, 72, PAL.ironDark, MAT_METAL);
+      for (let rx = PLAN_A + sc(18); rx <= PLAN_B - sc(18); rx += sc(12)) {
+        g.box(rx, by - 1, sc(70), rx + 2, by + 4, sc(72), mats.ironDark, MAT_METAL);
       }
     }
   }
 
-  // Front stepped fieldstone buttress pilasters along outer palisade (`x = 46, 76, 106`)
-  for (const cx of [46, 76, 106]) {
-    g.box(cx - 3, 2, 70, cx + 3, 24, 74, fieldstone);
-    g.box(cx - 2, 25, 70, cx + 2, 42, 73, PAL.stoneLight);
-    g.box(cx - 2, 43, 70, cx + 2, 44, 73, PAL.stoneCap);
+  // ArchitecturalRelief: front stepped fieldstone buttress pilasters along outer palisade (`x = sc(46), sc(76), sc(106)`)
+  const frontPalisadeStamp = wallFrame(g, 'front', sc(71));
+  for (const cx of [sc(46), MID_X, sc(106)]) {
+    steppedPier(frontPalisadeStamp, {
+      center: cx,
+      base: 3,
+      spring: sc(43),
+      half: 3,
+      stone: mats.stoneLight,
+      trim: mats.stoneCap,
+    });
   }
 
-  // Timber archer mantlet shields with recessed arrow-slit loopholes (`y = 44..61, z = 70..72`)
-  for (const [mx0, mx1] of [[32, 41], [51, 61], [91, 101], [111, 120]]) {
-    g.box(mx0, 44, 70, mx1, 61, 72, PAL.oakMid);
-    g.box(mx0, 44, 72, mx1, 45, 73, PAL.ironDark, MAT_METAL);
-    g.box(mx0, 60, 72, mx1, 61, 73, PAL.ironDark, MAT_METAL);
+  // Timber archer mantlet shields with recessed arrow-slit loopholes (`y = sc(44)..sc(61), z = sc(70)..sc(72)`)
+  for (const [mx0, mx1] of [
+    [sc(32), sc(41)],
+    [sc(51), sc(61)],
+    [sc(91), sc(101)],
+    [sc(111), sc(120)],
+  ]) {
+    g.box(mx0, sc(44), sc(70), mx1, sc(61), sc(72), mats.oakMid);
+    g.box(mx0, sc(44), sc(72), mx1, sc(45) + 1, sc(73), mats.ironDark, MAT_METAL);
+    g.box(mx0, sc(60), sc(72), mx1, sc(61) + 1, sc(73), mats.ironDark, MAT_METAL);
     const midM = Math.round((mx0 + mx1) * 0.5);
-    g.clearBox(midM - 1, 47, 65, midM + 1, 58, 73);
-    g.box(midM - 2, 47, 72, midM - 2, 58, 73, PAL.ironMid, MAT_METAL);
-    g.box(midM + 2, 47, 72, midM + 2, 58, 73, PAL.ironMid, MAT_METAL);
+    g.clearBox(midM - 1, sc(47), sc(65), midM + 1, sc(58), sc(73));
+    g.box(midM - 2, sc(47), sc(72), midM - 2, sc(58), sc(73), mats.ironMid, MAT_METAL);
+    g.box(midM + 2, sc(47), sc(72), midM + 2, sc(58), sc(73), mats.ironMid, MAT_METAL);
   }
 
-  // Three outer grounded chevaux-de-frise anti-cavalry spiked barricades (`z = 76..85`)
-  for (const [cx0, cx1] of [[30, 50], [66, 86], [102, 122]]) {
-    // Horizontal timber spine (`y = 9..11, z = 80..82`)
-    g.box(cx0, 9, 80, cx1, 11, 82, PAL.oakDark);
+  // Three outer grounded chevaux-de-frise anti-cavalry spiked barricades (`z = sc(76)..sc(85)`)
+  for (const [cx0, cx1] of [
+    [sc(30), sc(50)],
+    [sc(66), sc(86)],
+    [sc(102), sc(122)],
+  ]) {
+    // Horizontal timber spine
+    g.box(cx0, sc(9), sc(80), cx1, sc(11), sc(82), mats.oakDark);
     // Grounded support feet beneath spine
-    g.box(cx0 + 2, 2, 80, cx0 + 4, 8, 82, PAL.barkDeep);
-    g.box(cx1 - 4, 2, 80, cx1 - 2, 8, 82, PAL.barkDeep);
+    g.box(cx0 + 3, 3, sc(80), cx0 + 5, sc(8), sc(82), mats.barkDeep);
+    g.box(cx1 - 5, 3, sc(80), cx1 - 3, sc(8), sc(82), mats.barkDeep);
     // Forged-iron binding collars
-    g.box(cx0 + 2, 8, 79, cx0 + 4, 12, 83, PAL.ironDark, MAT_METAL);
-    g.box(cx1 - 4, 8, 79, cx1 - 2, 12, 83, PAL.ironDark, MAT_METAL);
-    // Crossed sharpened stakes anchored solidly into stone glacis (2x2x2 contiguous steps)
-    for (let sx = cx0 + 4; sx <= cx1 - 5; sx += 6) {
-      for (let k = 0; k <= 10; k += 1) {
-        const y1 = 4 + Math.round(k * 1.4);
-        const z1 = 76 + Math.round(k * 0.9);
-        g.box(sx, y1, z1, sx + 1, y1 + 1, z1 + 1, k >= 8 ? PAL.stakeTip : PAL.oakMid);
-        const y2 = 4 + Math.round(k * 1.1);
-        const z2 = 85 - Math.round(k * 0.8);
-        g.box(sx, y2, z2, sx + 1, y2 + 1, z2 + 1, PAL.barkDeep);
+    g.box(cx0 + 3, sc(8), sc(79), cx0 + 5, sc(12), sc(83), mats.ironDark, MAT_METAL);
+    g.box(cx1 - 5, sc(8), sc(79), cx1 - 3, sc(12), sc(83), mats.ironDark, MAT_METAL);
+    // Crossed sharpened stakes anchored solidly into stone glacis
+    for (let sx = cx0 + 5; sx <= cx1 - 6; sx += 8) {
+      for (let k = 0; k <= 12; k += 1) {
+        const y1 = sc(4) + Math.round(k * 1.5);
+        const z1 = sc(76) + Math.round(k * 0.95);
+        g.box(sx, y1, z1, sx + 1, y1 + 1, z1 + 1, k >= 9 ? mats.stakeTip : mats.oakMid);
+        const y2 = sc(4) + Math.round(k * 1.15);
+        const z2 = sc(85) - Math.round(k * 0.85);
+        g.box(sx, y2, z2, sx + 1, y2 + 1, z2 + 1, mats.barkDeep);
       }
     }
   }
 
-  // Two front outer forged-iron wall lanterns flanking the central sentry shelter (`x = 58`, `x = 92`)
-  for (const lx of [58, 92]) {
-    g.box(lx, 53, 70, lx + 2, 54, 74, PAL.ironDark, MAT_METAL);
-    g.box(lx, 47, 72, lx + 2, 53, 74, PAL.ironDark, MAT_METAL);
-    g.box(lx + 1, 48, 73, lx + 1, 51, 73, PAL.lampGlow, MAT_LAMP);
+  // Two front outer forged-iron wall lanterns flanking the central sentry shelter (`x = sc(58), sc(92)`)
+  for (const lx of [sc(58), sc(92)]) {
+    g.box(lx, sc(53), sc(70), lx + 3, sc(54) + 1, sc(74), mats.ironDark, MAT_METAL);
+    g.box(lx, sc(47), sc(72), lx + 3, sc(53), sc(74), mats.ironDark, MAT_METAL);
+    g.box(lx + 1, sc(48), sc(73), lx + 2, sc(51), sc(73), PAL.lampGlow, MAT_LAMP);
   }
 }
 
 /**
- * 3. Elevated Timber Patrol Catwalk (y = 34 / 2.72m), X-Braced Trestle Bents,
- *    Continuous 1:2 Boarding Staircase (0.16m -> 2.72m), Arsenal Alcove,
- *    Night Patrol Braziers, and Central Shingle Sentry Watch Shelter + Alarm Gong.
+ * 3. Elevated Timber Patrol Catwalk (y = WALKWAY_TOP / 2.75m), X-Braced Trestle Bents,
+ *    Continuous 1:2 Boarding Staircase, Arsenal Alcove, Night Patrol Braziers,
+ *    and Central Shingle Sentry Watch Shelter + Alarm Gong.
  */
-function buildCatwalkStairsAndSentryBox(g, isLod1) {
-  // Five heavy stone-shoed oak trestle bents supporting the inner patrol catwalk (`z = 40..64`)
-  const bents = [30, 52, 76, 100, 122];
+function buildCatwalkStairsAndSentryBox(g, mats, isLod1) {
+  // Five heavy stone-shoed oak trestle bents supporting the inner patrol catwalk
+  const bents = [sc(30), sc(52), MID_X, sc(100), sc(122)];
   for (const bx of bents) {
     // Stone pier shoe at rear trestle post
-    g.box(bx - 1, 2, 39, bx + 4, 8, 44, fieldstone);
-    g.box(bx - 1, 9, 39, bx + 4, 9, 44, PAL.stoneCap);
-    // Vertical oak trestle posts (`y = 10..32` rear, `y = 2..32` front against palisade)
-    g.box(bx, 10, 40, bx + 3, WALKWAY_SLAB_Y0, 43, PAL.oakDark);
-    g.box(bx, 2, 61, bx + 3, WALKWAY_SLAB_Y0, 64, PAL.oakDark);
-    // Transverse tie beam under catwalk (`y = 29..31`) projecting slightly past rear rail
-    g.box(bx, 29, 38, bx + 3, 31, 65, PAL.oakDark);
-    // Upper diagonal knee braces (`y = 23..28`) leaving >= 2.0m clear headroom in the muster aisle
-    for (let k = 0; k < 6; k += 1) {
-      g.box(bx + 1, 23 + k, 44 + k, bx + 2, 24 + k, 45 + k, PAL.oakMid);
-      g.box(bx + 1, 23 + k, 60 - k, bx + 2, 24 + k, 61 - k, PAL.oakMid);
+    g.box(bx - 1, 3, sc(39), bx + 5, sc(8), sc(44), mats.stoneMid);
+    g.box(bx - 1, sc(9), sc(39), bx + 5, sc(9) + 1, sc(44), mats.stoneCap);
+    // Vertical oak trestle posts
+    g.box(bx, sc(10), sc(40), bx + 4, WALKWAY_SLAB_Y0, sc(43), mats.oakDark);
+    g.box(bx, 3, sc(61), bx + 4, WALKWAY_SLAB_Y0, sc(64), mats.oakDark);
+    // Transverse tie beam under catwalk projecting slightly past rear rail
+    g.box(bx, sc(29), sc(38), bx + 4, sc(31), sc(65), mats.oakDark);
+    // Upper diagonal knee braces leaving >= 2.0m clear headroom in the muster aisle
+    for (let k = 0; k < 8; k += 1) {
+      g.box(bx + 1, sc(23) + k, sc(44) + k, bx + 3, sc(24) + k, sc(45) + k, mats.oakMid);
+      g.box(bx + 1, sc(23) + k, sc(60) - k, bx + 3, sc(24) + k, sc(61) - k, mats.oakMid);
     }
   }
 
-  // Longitudinal catwalk stringers & solid plank deck (`y = 32..33`, top = 34 = 2.72m)
-  g.box(PLAN_A + 4, 30, 40, PLAN_B - 4, 31, 43, PAL.oakDark);
-  g.box(PLAN_A + 4, 30, 61, PLAN_B - 4, 31, 64, PAL.oakDark);
-  g.box(PLAN_A + 4, WALKWAY_SLAB_Y0, 40, PLAN_B - 4, WALKWAY_SLAB_Y1, 64, PAL.plankDeck);
+  // Longitudinal catwalk stringers & solid plank deck (`y = WALKWAY_SLAB_Y0..WALKWAY_SLAB_Y1`)
+  g.box(PLAN_A + 5, sc(30), sc(40), PLAN_B - 5, sc(31), sc(43), mats.oakDark);
+  g.box(PLAN_A + 5, sc(30), sc(61), PLAN_B - 5, sc(31), sc(64), mats.oakDark);
+  g.box(PLAN_A + 5, WALKWAY_SLAB_Y0, sc(40), PLAN_B - 5, WALKWAY_SLAB_Y1, sc(64), mats.plankDeck);
 
-  // Rear catwalk timber safety balustrade (`z = 40..41, y = 34..45`), open at stair landing (`x = 92..105`)
-  for (const [rx0, rx1] of [[PLAN_A + 13, 91], [106, PLAN_B - 13]]) {
-    g.box(rx0, 44, 40, rx1, 45, 41, PAL.oakDark);
-    g.box(rx0, 39, 40, rx1, 40, 41, PAL.oakMid);
-    for (let px = rx0; px <= rx1; px += 6) {
-      g.box(px, 34, 40, px + 1, 44, 41, PAL.oakDark);
+  // Rear catwalk timber safety balustrade, open at stair landing (`x = sc(92)..sc(105)`)
+  for (const [rx0, rx1] of [
+    [PLAN_A + 16, sc(91)],
+    [sc(106), PLAN_B - 16],
+  ]) {
+    g.box(rx0, sc(44), sc(40), rx1, sc(45), sc(41) + 1, mats.oakDark);
+    g.box(rx0, sc(39), sc(40), rx1, sc(40), sc(41) + 1, mats.oakMid);
+    for (let px = rx0; px <= rx1; px += 8) {
+      g.box(px, WALKWAY_TOP, sc(40), px + 1, sc(44), sc(41) + 1, mats.oakDark);
     }
   }
 
-  // Continuous 32-step 1:2 Timber Boarding Staircase ascending West-to-East (`x = 28..92, z = 20..36`)
-  // Grounded stone-and-timber boarding pad at stair foot (`x = 18..28, z = 19..37, y = 1..1`)
-  g.box(18, 1, 19, 28, 1, 37, PAL.stoneCap);
+  // Continuous 1:2 Timber Boarding Staircase ascending West-to-East
+  g.box(sc(18), 2, sc(19), sc(28), 2, sc(37), mats.stoneCap);
 
-  const totalSteps = WALKWAY_TOP - FLOOR1_TOP; // 32 steps -> exact 1:2 slope (1v rise / 2v run)
+  const stairX0 = sc(28); // 36
+  const totalSteps = WALKWAY_TOP - FLOOR1_TOP; // 41 steps -> exact 1:2 slope (1v rise / 2v run)
   for (let s = 0; s < totalSteps; s += 1) {
-    const sx0 = 28 + s * 2;
-    const sx1 = sx0 + 2; // 1-voxel overlap ensures seamless solid stringer connectivity
-    const sy = FLOOR1_TOP + s; // top of step s is sy -> s=0 at y=2, s=31 at y=33 (matches WALKWAY_SLAB_Y1)
-    const baseY = Math.max(2, sy - 3);
-    // Solid timber cheek beam & plank tread (`z = 20..36`, 17v = 1.36m walkable width)
-    g.box(sx0, baseY, 20, sx1, Math.max(baseY, sy - 1), 36, PAL.oakMid);
-    g.box(sx0, sy, 20, sx1, sy, 36, PAL.plankDeck);
-    // Stepped outer North handrail (`z = 20..21`)
-    if (s % 4 === 0 || s === totalSteps - 1) {
-      g.box(sx0, sy + 1, 20, sx0 + 1, sy + 11, 21, PAL.oakDark);
+    const sx0 = stairX0 + s * 2;
+    const sx1 = sx0 + 2;
+    const sy = FLOOR1_TOP + s;
+    const baseY = Math.max(3, sy - 4);
+    g.box(sx0, baseY, sc(20), sx1, Math.max(baseY, sy - 1), sc(36), mats.oakMid);
+    g.box(sx0, sy, sc(20), sx1, sy, sc(36), mats.plankDeck);
+    if (s % 5 === 0 || s === totalSteps - 1) {
+      g.box(sx0, sy + 1, sc(20), sx0 + 1, sy + 14, sc(21) + 1, mats.oakDark);
     }
-    g.box(sx0, sy + 10, 20, sx1, sy + 11, 21, PAL.barkDeep);
+    g.box(sx0, sy + 13, sc(20), sx1, sy + 14, sc(21) + 1, mats.barkDeep);
   }
 
-  // Grounded oak support trestle posts under the ascending staircase (`x = 46, 68, 90`)
-  for (const [px, topPostY] of [[46, 10], [68, 21], [90, 32]]) {
-    g.box(px, 2, 20, px + 2, topPostY, 22, PAL.oakDark);
-    g.box(px, 2, 34, px + 2, topPostY, 36, PAL.oakDark);
-    g.box(px, topPostY - 2, 20, px + 2, topPostY, 36, PAL.oakMid);
+  // Grounded oak support trestle posts under the ascending staircase
+  for (const [px, topPostY] of [
+    [sc(46), sc(10)],
+    [sc(68), sc(21)],
+    [sc(90), sc(32)],
+  ]) {
+    g.box(px, 3, sc(20), px + 3, topPostY, sc(22), mats.oakDark);
+    g.box(px, 3, sc(34), px + 3, topPostY, sc(36), mats.oakDark);
+    g.box(px, topPostY - 3, sc(20), px + 3, topPostY, sc(36), mats.oakMid);
   }
 
-  // Top stair landing bridge connecting smoothly into the elevated catwalk (`x = 92..105, z = 20..40`)
-  g.box(92, 30, 20, 105, 31, 40, PAL.oakDark);
-  g.box(92, WALKWAY_SLAB_Y0, 20, 105, WALKWAY_SLAB_Y1, 40, PAL.plankDeck);
-  // Support posts under east corner of top stair landing (`x = 103..105`)
-  g.box(103, 2, 20, 105, 31, 22, PAL.oakDark);
-  g.box(103, 2, 36, 105, 31, 38, PAL.oakDark);
+  // Top stair landing bridge connecting smoothly into the elevated catwalk
+  const landX0 = stairX0 + totalSteps * 2; // 118 (~sc(92))
+  const landX1 = sc(105); // 134
+  g.box(landX0, sc(30), sc(20), landX1, sc(31), sc(40), mats.oakDark);
+  g.box(landX0, WALKWAY_SLAB_Y0, sc(20), landX1, WALKWAY_SLAB_Y1, sc(40), mats.plankDeck);
+  // Support posts under east corner of top stair landing
+  g.box(landX1 - 3, 3, sc(20), landX1, sc(31), sc(22), mats.oakDark);
+  g.box(landX1 - 3, 3, sc(36), landX1, sc(31), sc(38), mats.oakDark);
   // Safety railing along North & East edges of top stair landing
-  g.box(92, 44, 20, 105, 45, 21, PAL.oakDark);
-  g.box(104, 44, 20, 105, 45, 40, PAL.oakDark);
-  for (const [px, pz] of [[92, 20], [98, 20], [104, 20], [104, 27], [104, 34], [104, 39]]) {
-    g.box(px, 34, pz, px + 1, 44, pz + 1, PAL.oakDark);
+  g.box(landX0, sc(44), sc(20), landX1, sc(45), sc(21) + 1, mats.oakDark);
+  g.box(landX1 - 2, sc(44), sc(20), landX1, sc(45), sc(40), mats.oakDark);
+  for (const [px, pz] of [
+    [landX0, sc(20)],
+    [Math.round((landX0 + landX1) * 0.5), sc(20)],
+    [landX1 - 2, sc(20)],
+    [landX1 - 2, sc(27)],
+    [landX1 - 2, sc(34)],
+    [landX1 - 2, sc(39)],
+  ]) {
+    g.box(px, WALKWAY_TOP, pz, px + 1, sc(44), pz + 1, mats.oakDark);
   }
 
-  // Under-walkway East militia arsenal & supply alcove (`x = 102..120, z = 54..62, y = 2..20`)
-  // Stacked arrow-quiver supply crates
-  g.box(103, 2, 55, 111, 9, 62, PAL.oakMid);
-  g.box(103, 5, 55, 111, 6, 62, PAL.ironDark, MAT_METAL);
-  g.box(104, 10, 56, 110, 15, 61, PAL.plankDeck);
+  // Under-walkway East militia arsenal & supply alcove
+  g.box(sc(103), 3, sc(55), sc(111), sc(9), sc(62), mats.oakMid);
+  g.box(sc(103), sc(5), sc(55), sc(111), sc(6), sc(62), mats.ironDark, MAT_METAL);
+  g.box(sc(104), sc(10), sc(56), sc(110), sc(15), sc(61), mats.plankDeck);
   // Iron-banded fire-suppression water barrel (dry hollow rim)
-  g.box(113, 2, 56, 118, 11, 61, PAL.oakDark);
-  g.box(113, 4, 56, 118, 5, 61, PAL.ironDark, MAT_METAL);
-  g.box(113, 8, 56, 118, 9, 61, PAL.ironDark, MAT_METAL);
-  g.clearBox(114, 10, 57, 117, 11, 60);
+  g.box(sc(113), 3, sc(56), sc(118), sc(11), sc(61), mats.oakDark);
+  g.box(sc(113), sc(4), sc(56), sc(118), sc(5), sc(61), mats.ironDark, MAT_METAL);
+  g.box(sc(113), sc(8), sc(56), sc(118), sc(9), sc(61), mats.ironDark, MAT_METAL);
+  g.clearBox(sc(114), sc(10), sc(57), sc(117), sc(11), sc(60));
   // Leaning spare sharpened stakes against inner palisade
   for (let k = 0; k < 3; k += 1) {
-    g.box(96 + k * 2, 2, 61, 97 + k * 2, 22, 62, PAL.oakLight);
-    g.box(96 + k * 2, 23, 61, 97 + k * 2, 25, 62, PAL.stakeTip);
+    const sx = sc(96) + k * 3;
+    g.box(sx, 3, sc(61), sx + 1, sc(22), sc(62) + 1, mats.oakLight);
+    g.box(sx, sc(23), sc(61), sx + 1, sc(25), sc(62) + 1, mats.stakeTip);
   }
 
-  // Two night patrol fire-braziers on the elevated catwalk (`x = 35..38` and `x = 114..117`, `z = 60..63`)
-  for (const bx of [35, 114]) {
-    // Stone hearth slab + forged-iron brazier pedestal & cage
-    g.box(bx - 1, 34, 59, bx + 4, 34, 63, PAL.stoneCap);
-    g.box(bx + 1, 35, 60, bx + 2, 39, 62, PAL.ironDark, MAT_METAL);
-    g.box(bx, 40, 59, bx + 3, 42, 63, PAL.ironDark, MAT_METAL);
-    // Glowing night ember core (`emissive_lamp`)
-    g.box(bx + 1, 41, 60, bx + 2, 43, 62, PAL.emberGlow, MAT_LAMP);
-    g.box(bx + 1, 44, 61, bx + 2, 44, 61, PAL.lampGlow, MAT_LAMP);
+  // Two night patrol fire-braziers on the elevated catwalk
+  for (const bx of [sc(35), sc(114)]) {
+    g.box(bx - 1, WALKWAY_TOP, sc(59), bx + 5, WALKWAY_TOP, sc(63), mats.stoneCap);
+    g.box(bx + 1, WALKWAY_TOP + 1, sc(60), bx + 3, sc(39), sc(62), mats.ironDark, MAT_METAL);
+    g.box(bx, sc(40), sc(59), bx + 4, sc(42), sc(63), mats.ironDark, MAT_METAL);
+    g.box(bx + 1, sc(41), sc(60), bx + 3, sc(43), sc(62), PAL.emberGlow, MAT_LAMP);
+    g.box(bx + 1, sc(44), sc(61), bx + 3, sc(44) + 1, sc(61), PAL.lampGlow, MAT_LAMP);
   }
 
-  // Central Shingle-Roofed Sentry Watch Shelter (`x = 64..88, z = 40..66, y = 34..84`)
-  for (const [px, pz] of [[64, 40], [86, 40], [64, 63], [86, 63]]) {
-    g.box(px, WALKWAY_TOP, pz, px + 2, PLATE, pz + 2, PAL.oakDark);
-    // Knee braces under shelter eaves
-    for (let k = 0; k < 5; k += 1) {
-      const dx = px === 64 ? k : -k;
-      g.box(px + 1 + dx, PLATE - 7 + k, pz + 1, px + 2 + dx, PLATE - 6 + k, pz + 2, PAL.oakMid);
+  // Central Shingle-Roofed Sentry Watch Shelter
+  const shX0 = sc(64); // 82
+  const shX1 = sc(86); // 110
+  for (const [px, pz] of [
+    [shX0, sc(40)],
+    [shX1, sc(40)],
+    [shX0, sc(63)],
+    [shX1, sc(63)],
+  ]) {
+    g.box(px, WALKWAY_TOP, pz, px + 3, PLATE, pz + 3, mats.oakDark);
+    for (let k = 0; k < 6; k += 1) {
+      const dx = px === shX0 ? k : -k;
+      g.box(px + 1 + dx, PLATE - 9 + k, pz + 1, px + 3 + dx, PLATE - 7 + k, pz + 2, mats.oakMid);
     }
   }
-  // Shelter eaves plate beams (`y = 62..64`)
-  g.box(63, 62, 40, 89, PLATE, 42, PAL.oakDark);
-  g.box(63, 62, 63, 89, PLATE, 65, PAL.oakDark);
-  g.box(64, 62, 40, 66, PLATE, 65, PAL.oakDark);
-  g.box(86, 62, 40, 88, PLATE, 65, PAL.oakDark);
-  // Central tie beam carrying the suspended bronze alarm gong (`z = 51..53`)
-  g.box(66, 62, 51, 86, PLATE, 53, PAL.oakDark);
+  // Shelter eaves plate beams
+  g.box(sc(63), PLATE - 3, sc(40), sc(89), PLATE, sc(42), mats.oakDark);
+  g.box(sc(63), PLATE - 3, sc(63), sc(89), PLATE, sc(65), mats.oakDark);
+  g.box(shX0, PLATE - 3, sc(40), shX0 + 3, PLATE, sc(65), mats.oakDark);
+  g.box(shX1, PLATE - 3, sc(40), shX1 + 3, PLATE, sc(65), mats.oakDark);
+  // Central tie beam carrying the suspended bronze alarm gong
+  g.box(sc(66), PLATE - 3, sc(51), sc(86), PLATE, sc(53), mats.oakDark);
 
   // Suspended bronze alarm gong (named child mesh `palisade_watch_alarm_gong`, kinetic hinge)
-  g.box(76, 56, 52, 76, 62, 53, PAL.ironDark, MAT_GONG);
-  g.box(74, 50, 52, 78, 55, 53, PAL.bronzeGong, MAT_GONG);
-  g.box(75, 49, 52, 77, 56, 53, PAL.bronzeGong, MAT_GONG);
+  g.box(MID_X, sc(56), sc(52), MID_X + 1, sc(62), sc(53), mats.ironDark, MAT_GONG);
+  g.box(MID_X - 3, sc(50), sc(52), MID_X + 3, sc(55), sc(53), mats.bronzeGong, MAT_GONG);
+  g.box(MID_X - 2, sc(49), sc(52), MID_X + 2, sc(56), sc(53), mats.bronzeGong, MAT_GONG);
 
-  // Thick 3-voxel pitched wood-shingle gable roof over sentry shelter (`x = 60..92, z = 37..68`)
-  const roofHalf = 16;
-  const roofRise = 14;
+  // Thick pitched wood-shingle gable roof over sentry shelter (`x = sc(60)..sc(92)`)
+  const roofHalf = sc(16); // 20
+  const roofRise = sc(14); // 18
+  const roofCenterZ = sc(52); // 67
   for (let dz = 0; dz <= roofHalf; dz += 1) {
     const ry = PLATE + 1 + Math.round(((roofHalf - dz) / roofHalf) * roofRise);
-    const zN = 52 - dz;
-    const zS = 53 + dz;
-    g.box(60, ry, zN, 92, ry + 2, zN, woodShingle);
-    g.box(60, ry, zS, 92, ry + 2, zS, woodShingle);
+    const zN = roofCenterZ - dz;
+    const zS = roofCenterZ + 1 + dz;
+    const shMat = dz % 2 === 0 ? mats.shingleA : mats.shingleB;
+    g.box(sc(60), ry, zN, sc(92), ry + 3, zN, shMat);
+    g.box(sc(60), ry, zS, sc(92), ry + 3, zS, shMat);
     if (!isLod1) {
-      g.box(59, ry - 1, zN, 60, ry + 2, zN, PAL.oakDark);
-      g.box(59, ry - 1, zS, 60, ry + 2, zS, PAL.oakDark);
-      g.box(92, ry - 1, zN, 93, ry + 2, zN, PAL.oakDark);
-      g.box(92, ry - 1, zS, 93, ry + 2, zS, PAL.oakDark);
+      g.box(sc(59), ry - 1, zN, sc(60), ry + 3, zN, mats.oakDark);
+      g.box(sc(59), ry - 1, zS, sc(60), ry + 3, zS, mats.oakDark);
+      g.box(sc(92), ry - 1, zN, sc(93), ry + 3, zN, mats.oakDark);
+      g.box(sc(92), ry - 1, zS, sc(93), ry + 3, zS, mats.oakDark);
     }
   }
-  g.box(59, PLATE + roofRise + 2, 51, 93, PLATE + roofRise + 4, 54, PAL.shingleRidge);
+  g.box(sc(59), PLATE + roofRise + 2, sc(51), sc(93), PLATE + roofRise + 5, sc(54), mats.shingleRidge);
 
-  // Two rear sentry shelter guard lanterns (`x = 65`, `x = 85`, `z = 38..39`, flush with shelter posts)
-  for (const lx of [65, 85]) {
-    g.box(lx, 54, 38, lx + 2, 59, 40, PAL.ironDark, MAT_METAL);
-    g.box(lx + 1, 55, 39, lx + 1, 57, 39, PAL.lampGlow, MAT_LAMP);
+  // Two rear sentry shelter guard lanterns
+  for (const lx of [sc(65), sc(85)]) {
+    g.box(lx, sc(54), sc(38), lx + 3, sc(59), sc(40), mats.ironDark, MAT_METAL);
+    g.box(lx + 1, sc(55), sc(39), lx + 2, sc(57), sc(39), PAL.lampGlow, MAT_LAMP);
   }
 }
 
 function buildGlassPanes() {
   const panes = [];
-  // Front outer wall lantern panes (`x = 58, 92`)
-  for (const lx of [58, 92]) {
+  for (const lx of [sc(58), sc(92)]) {
     panes.push(
       Object.freeze({
-        position: Object.freeze([toX(lx + 1), toY(50), toZ(74.3)]),
+        position: Object.freeze([toX(lx + 1.5), toY(sc(50)), toZ(sc(74) + 0.5)]),
         rotation: Object.freeze([0, 0, 0]),
         size: Object.freeze([0.16, 0.28]),
         tint: 0xffe4a8,
       }),
       Object.freeze({
-        position: Object.freeze([toX(lx - 0.2), toY(50), toZ(73)]),
+        position: Object.freeze([toX(lx - 0.3), toY(sc(50)), toZ(sc(73))]),
         rotation: Object.freeze([0, Math.PI * 0.5, 0]),
         size: Object.freeze([0.16, 0.28]),
         tint: 0xffe4a8,
       })
     );
   }
-  // Rear sentry shelter lantern panes (`x = 65, 85`)
-  for (const lx of [65, 85]) {
+  for (const lx of [sc(65), sc(85)]) {
     panes.push(
       Object.freeze({
-        position: Object.freeze([toX(lx + 1), toY(56.5), toZ(37.7)]),
+        position: Object.freeze([toX(lx + 1.5), toY(sc(56) + 0.5), toZ(sc(38) - 0.5)]),
         rotation: Object.freeze([0, 0, 0]),
         size: Object.freeze([0.16, 0.26]),
         tint: 0xffe4a8,
       }),
       Object.freeze({
-        position: Object.freeze([toX(lx - 0.2), toY(56.5), toZ(39)]),
+        position: Object.freeze([toX(lx - 0.3), toY(sc(56) + 0.5), toZ(sc(39))]),
         rotation: Object.freeze([0, Math.PI * 0.5, 0]),
         size: Object.freeze([0.16, 0.26]),
         tint: 0xffe4a8,
@@ -652,7 +731,7 @@ function buildClothParts() {
   return Object.freeze([
     Object.freeze({
       name: 'palisade_front_banner_west',
-      position: Object.freeze([toX(46), toY(42), toZ(74.4)]),
+      position: Object.freeze([toX(sc(46)), toY(sc(42)), toZ(sc(74) + 0.6)]),
       rotation: Object.freeze([0, 0, 0]),
       size: Object.freeze([0.48, 1.18]),
       tint: PAL.bannerCrimson,
@@ -663,7 +742,7 @@ function buildClothParts() {
     }),
     Object.freeze({
       name: 'palisade_front_banner_east',
-      position: Object.freeze([toX(106), toY(42), toZ(74.4)]),
+      position: Object.freeze([toX(sc(106)), toY(sc(42)), toZ(sc(74) + 0.6)]),
       rotation: Object.freeze([0, 0, 0]),
       size: Object.freeze([0.48, 1.18]),
       tint: PAL.bannerOchre,
@@ -674,7 +753,7 @@ function buildClothParts() {
     }),
     Object.freeze({
       name: 'bastion_side_banner_west',
-      position: Object.freeze([toX(PLAN_A - 2.3), toY(52), toZ(67)]),
+      position: Object.freeze([toX(PLAN_A - 3), toY(sc(52)), toZ(sc(67))]),
       rotation: Object.freeze([0, Math.PI * 0.5, 0]),
       size: Object.freeze([0.44, 1.12]),
       tint: PAL.bannerCrimson,
@@ -685,7 +764,7 @@ function buildClothParts() {
     }),
     Object.freeze({
       name: 'bastion_side_banner_east',
-      position: Object.freeze([toX(PLAN_B + 2.3), toY(52), toZ(67)]),
+      position: Object.freeze([toX(PLAN_B + 3), toY(sc(52)), toZ(sc(67))]),
       rotation: Object.freeze([0, Math.PI * 0.5, 0]),
       size: Object.freeze([0.44, 1.12]),
       tint: PAL.bannerSlate,
@@ -697,15 +776,19 @@ function buildClothParts() {
   ]);
 }
 
-export function build(id = entryId, ctx = {}) {
+export function build(idOrCtx = entryId, maybeCtx = {}) {
+  const isObj = typeof idOrCtx === 'object' && idOrCtx !== null;
+  const id = isObj ? (idOrCtx.id ?? entryId) : (idOrCtx || entryId);
+  const ctx = isObj ? idOrCtx : (maybeCtx || {});
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
   const isLod1 = effectiveCtx.lodLevel >= 1;
 
   const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS });
+  const mats = makeMats();
 
-  buildFoundationAndGlacis(g);
-  buildPalisadeAndBastions(g, isLod1);
-  buildCatwalkStairsAndSentryBox(g, isLod1);
+  buildFoundationAndGlacis(g, mats);
+  buildPalisadeAndBastions(g, mats, isLod1);
+  buildCatwalkStairsAndSentryBox(g, mats, isLod1);
 
   effectiveCtx.inspectGrid?.(g, 'root');
 
