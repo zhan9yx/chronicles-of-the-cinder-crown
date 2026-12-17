@@ -222,16 +222,16 @@ function buildInnerParapetAndGuardRack(m, pal, lod) {
 }
 
 function build(options = {}) {
-  const lod = Math.max(0, Math.min(2, Math.round(options.lod ?? options.lodLevel ?? 0)));
-  // VoxelCraftGrid clamps voxelSizeMeters at 0.25m (including inside downsample()),
-  // so LOD0=0.1m (80x40x40), LOD1=0.2m (40x20x20), LOD2=0.25m (32x16x16) with exact 8x4x4m span.
-  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.4;
+  const rawLod = options?.lod ?? options?.lodLevel ?? 0;
+  const lod = Number.isFinite(rawLod) ? Math.max(0, Math.min(2, Math.round(rawLod))) : 0;
+  // VoxelCraftGrid preserves voxelSizeMeters <= 0.25m natively:
+  // LOD0=0.10m (80x40x40), LOD1=0.20m (40x20x20), LOD2=0.25m (32x16x16) with exact 8x4x4m span.
+  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.25;
   const dimX = Math.round(8.0 / vs);
   const dimY = Math.round(4.0 / vs);
   const dimZ = Math.round(4.0 / vs);
 
   const g = grid(dimX, dimY, dimZ, vs);
-  g.voxelSizeMeters = vs;
 
   const pal = {
     graniteDark: paint('ashlar', 0x4d4b48),
@@ -253,14 +253,18 @@ function build(options = {}) {
   const m = makeMeterHelpers(g, vs, dimX, dimY, dimZ);
 
   if (lod === 2) {
-    // Lean LOD2 rampart wall silhouette (exact 8x4x4m, bufMinY === 0, single material, <= 1,600 verts)
+    // Lean LOD2 rampart wall silhouette on 32x16x16 @ 0.25m (exact 8x4x4m, bufMinY === 0, single material).
+    // Walkway floor sits at y = 0.25m (within 0.05m of LOD0 0.30m and LOD1 0.20m, matching corner LOD2),
+    // leaving z = -1.25..+1.25 (2.50m) cleanly open for the 2.2m +/-X rampart_walk portals.
     const { boxM } = m;
-    boxM(-4.0, 0.0, -2.0, 4.0, 0.4, 2.0, pal.bluestoneDark);
-    boxM(-4.0, 0.4, 1.2, 4.0, 3.2, 2.0, pal.sandstoneAshlar);
-    for (const [mx0, mx1] of [[-4.0, -2.8], [-1.6, -0.4], [0.4, 1.6], [2.8, 4.0]]) {
-      boxM(mx0, 3.2, 1.2, mx1, 4.0, 2.0, pal.limestoneLight);
+    boxM(-4.0, 0.0, -2.0, 4.0, 0.25, 2.0, 0x676f75);
+    // Outer +Z fortress wall body (z = 1.25..2.00) with crenelated merlons to exact 4.00m
+    boxM(-4.0, 0.25, 1.25, 4.0, 3.25, 2.0, 0xc2aa88);
+    for (const [mx0, mx1] of [[-4.0, -2.75], [-1.75, -0.25], [0.25, 1.75], [2.75, 4.0]]) {
+      boxM(mx0, 3.25, 1.25, mx1, 4.0, 2.0, 0xd9ccb4);
     }
-    boxM(-4.0, 0.4, -2.0, 4.0, 1.6, -1.2, pal.graniteMid);
+    // Inner -Z safety parapet (z = -2.00..-1.25)
+    boxM(-4.0, 0.25, -2.0, 4.0, 1.5, -1.25, 0x6b6863);
   } else {
     // 1. 8m x 4m granite base & dressed bluestone rampart walkway
     buildRampartWalkwayDeck(m, pal);

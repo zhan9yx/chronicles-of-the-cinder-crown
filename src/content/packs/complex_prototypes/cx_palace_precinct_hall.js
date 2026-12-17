@@ -60,18 +60,17 @@ function clampInt(v, lo, hi) {
 
 /**
  * Builds the 8m x 4m x 8m four-way open palace audience hall bay at the requested LOD.
- * LOD0: 80x40x80 @ 0.1m, LOD1: 40x20x40 @ 0.2m, LOD2: 20x10x20 @ 0.4m.
+ * LOD0: 80x40x80 @ 0.10m, LOD1: 40x20x40 @ 0.20m, LOD2: 32x16x32 @ 0.25m.
  */
 function build(options = {}) {
-  const rawLod = options?.lodLevel ?? options?.lod ?? 0;
+  const rawLod = options?.lod ?? options?.lodLevel ?? 0;
   const lod = rawLod >= 2 ? 2 : rawLod >= 1 ? 1 : 0;
-  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.4;
+  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.25;
   const W = Math.round(8 / vs);
   const H = Math.round(4 / vs);
   const D = Math.round(8 / vs);
 
   const g = grid(W, H, D, vs);
-  g.voxelSizeMeters = vs;
 
   const pal = {
     // Polished palace marble floor, carved plinths & limestone vault ribs
@@ -114,22 +113,20 @@ function build(options = {}) {
   }
 
   if (lod === 2) {
-    // Lean LOD2 open audience hall bay (exact 8x4x8m, bufMinY === 0, single material, <= 1,600 verts)
-    boxM(-4.0, 0.0, -4.0, 4.0, 0.4, 4.0, pal.marbleWhite, 1);
-    boxM(-2.8, 0.0, -2.8, 2.8, 0.4, 2.8, pal.marbleIvory, 1);
-    for (const [cx, cz] of [[-3.4, -3.4], [3.4, -3.4], [-3.4, 3.4], [3.4, 3.4]]) {
-      boxM(cx - 0.6, 0.4, cz - 0.6, cx + 0.6, 0.8, cz + 0.6, pal.stonePlinth, 1);
-      boxM(cx - 0.6, 0.8, cz - 0.6, cx + 0.6, 3.2, cz + 0.6, pal.lacquerRed, 1);
-      boxM(cx - 0.6, 3.2, cz - 0.6, cx + 0.6, 3.6, cz + 0.6, pal.goldMain, 1);
+    // Lean LOD2 open audience hall bay on 32x16x32 @ 0.25m (exact 8x4x8m, bufMinY === 0, single material).
+    // Floor sits at y = 0.25m (within 0.05m of LOD0/1 0.20m), corner piers are 1.25m square leaving
+    // 5.50m x 3.25m unobstructed portals across all four 5.0m x 3.4m hall_bay openings.
+    boxM(-4.0, 0.0, -4.0, 4.0, 0.25, 4.0, 0xe6e1d8, 1);
+    boxM(-2.75, 0.0, -2.75, 2.75, 0.25, 2.75, 0xd6cfc2, 1);
+    for (const [x0, x1] of [[-4.0, -2.75], [2.75, 4.0]]) {
+      for (const [z0, z1] of [[-4.0, -2.75], [2.75, 4.0]]) {
+        boxM(x0, 0.25, z0, x1, 0.75, z1, 0x7b7e82, 1);
+        boxM(x0, 0.75, z0, x1, 3.0, z1, 0x8f221d, 1);
+        boxM(x0, 3.0, z0, x1, 3.5, z1, 0xd4a437, 1);
+      }
     }
-    boxM(-4.0, 3.6, -4.0, 4.0, 4.0, 4.0, pal.stonePlinth, 1);
-    const handle = buildCraftAssetHandle(ID, g, { lodLevel: 0 });
-    handle.id = ID;
-    handle.groundOffsetY = 0;
-    handle.complexMeta = complexMeta;
-    handle.kineticParts = [];
-    return handle;
-  }
+    boxM(-4.0, 3.5, -4.0, 4.0, 4.0, 4.0, 0x7b7e82, 1);
+  } else {
 
   // 1. Grounded 8m x 8m Inlaid White-and-Grey Marble Floor with Gold Border Strips (y = 0..0.2m)
   const floorTopY = Math.max(0, toY(0.2) - 1);
@@ -155,7 +152,6 @@ function build(options = {}) {
 
       if (isOuterGold) {
         floorFn = pal.goldMain;
-        mat = 'metal';
       } else if (isDarkBand) {
         floorFn = pal.marbleDark;
       } else if (isCenterMedallion) {
@@ -191,7 +187,7 @@ function build(options = {}) {
     boxM(cx - 0.6, 0.2, cz - 0.6, cx + 0.6, 0.46, cz + 0.6, pal.stonePlinth, 1);
     boxM(cx - 0.52, 0.46, cz - 0.52, cx + 0.52, 0.62, cz + 0.52, pal.marbleGrey, 1);
     // Gilded bronze base torus ring (y = 0.62..0.74m)
-    boxM(cx - 0.48, 0.62, cz - 0.48, cx + 0.48, 0.74, cz + 0.48, pal.goldMain, 'metal');
+    boxM(cx - 0.48, 0.62, cz - 0.48, cx + 0.48, 0.74, cz + 0.48, pal.goldMain, 1);
 
     // Octagonal/cylindrical vermilion lacquer & charcoal ribbed column shaft (y = 0.74..2.98m)
     const iyShaft0 = toY(0.74);
@@ -212,7 +208,7 @@ function build(options = {}) {
           const r = Math.hypot(dx, dz);
           if (r > 0.44) continue;
           if (isMidBand || isNeckBand) {
-            g.set(ix, iy, iz, (isNeckBand ? pal.goldBright : pal.goldMain)(ix, iy, iz), 'metal');
+            g.set(ix, iy, iz, (isNeckBand ? pal.goldBright : pal.goldMain)(ix, iy, iz), 1);
           } else {
             const onCardinalRib =
               r > 0.34 && (Math.abs(dx) < 0.11 || Math.abs(dz) < 0.11);
@@ -228,9 +224,9 @@ function build(options = {}) {
     }
 
     // Flared carved stone & gilded imperial capital crown (y = 2.98..3.46m)
-    boxM(cx - 0.5, 2.98, cz - 0.5, cx + 0.5, 3.14, cz + 0.5, pal.goldMain, 'metal');
+    boxM(cx - 0.5, 2.98, cz - 0.5, cx + 0.5, 3.14, cz + 0.5, pal.goldMain, 1);
     boxM(cx - 0.58, 3.14, cz - 0.58, cx + 0.58, 3.3, cz + 0.58, pal.lacquerRed, 1);
-    boxM(cx - 0.6, 3.3, cz - 0.6, cx + 0.6, 3.46, cz + 0.6, pal.goldBright, 'metal');
+    boxM(cx - 0.6, 3.3, cz - 0.6, cx + 0.6, 3.46, cz + 0.6, pal.goldBright, 1);
   }
 
   // 3. Four Open Perimeter Transverse Stone Arches (+X, -X, +Z, -Z faces, y = 3.2..3.85m)
@@ -261,7 +257,7 @@ function build(options = {}) {
           : isArchRib
             ? pal.stoneRib
             : pal.marbleIvory;
-        const mat = isKeystone && isArchRib ? 'metal' : 1;
+        const mat = 1;
         for (let iz = iz0; iz <= iz1; iz += 1) {
           g.set(ix, iy, iz, fn(ix, iy, iz), mat);
         }
@@ -291,7 +287,7 @@ function build(options = {}) {
           : isArchRib
             ? pal.stoneRib
             : pal.marbleIvory;
-        const mat = isKeystone && isArchRib ? 'metal' : 1;
+        const mat = 1;
         for (let ix = ix0; ix <= ix1; ix += 1) {
           g.set(ix, iy, iz, fn(ix, iy, iz), mat);
         }
@@ -323,7 +319,7 @@ function build(options = {}) {
         for (let iy = iyRib0; iy <= iyRib1; iy += 1) {
           const isBottomFillet = iy === iyRib0 && onGoldFillet;
           const fn = isBottomFillet ? pal.goldMain : pal.stoneRib;
-          g.set(ix, iy, iz, fn(ix, iy, iz), isBottomFillet ? 'metal' : 1);
+          g.set(ix, iy, iz, fn(ix, iy, iz), 1);
         }
       }
 
@@ -340,7 +336,6 @@ function build(options = {}) {
         // Gilded octagonal caisson molding frame
         soffitLevelY = 3.68;
         ceilingFn = pal.goldMain;
-        ceilingMat = 'metal';
       } else if (maxA <= 2.2) {
         // Mid coffered ceiling bays in deep teal-lacquer & crimson beams
         const isCrossBeam = ax <= 0.14 || az <= 0.14;
@@ -369,8 +364,11 @@ function build(options = {}) {
   }
 
   // Central carved gilded ceiling boss rosette at the crossing of the diagonal vault ribs
-  boxM(-0.42, 3.6, -0.42, 0.42, 3.82, 0.42, pal.goldBright, 'metal');
-  boxM(-0.24, 3.5, -0.24, 0.24, 3.64, 0.24, pal.bronzeDark, 'metal');
+  boxM(-0.42, 3.6, -0.42, 0.42, 3.82, 0.42, pal.goldBright, 1);
+  boxM(-0.24, 3.5, -0.24, 0.24, 3.64, 0.24, pal.bronzeDark, 1);
+  }
+
+  options?.inspectGrid?.(g, 'root');
 
   const handle = buildCraftAssetHandle(ID, g, { lodLevel: 0 });
   handle.id = ID;

@@ -80,33 +80,37 @@ function makePalette() {
 }
 
 function buildCornerSpireGrid(lod) {
-  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.4;
+  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.25;
   const dimX = Math.round(8 / vs);
   const dimY = Math.round(4 / vs);
   const dimZ = Math.round(8 / vs);
   const g = grid(dimX, dimY, dimZ, vs);
-  g.voxelSizeMeters = vs;
   const pal = makePalette();
 
   if (lod === 2) {
-    // Lean LOD2 pyramidal spire cap (exact 8x4x8m, bufMinY === 0, single material)
-    boxM(g, vs, 0, 0, 0, 8, 0.4, 8, pal.ashlarMid);
-    // Perimeter parapet & 4 corner merlons
-    boxM(g, vs, 0, 0.4, 0, 8, 1.2, 0.4, pal.ashlarPale);
-    boxM(g, vs, 0, 0.4, 7.6, 8, 1.2, 8, pal.ashlarPale);
-    boxM(g, vs, 0, 0.4, 0, 0.4, 1.2, 8, pal.ashlarPale);
-    boxM(g, vs, 7.6, 0.4, 0, 8, 1.2, 8, pal.ashlarPale);
-    for (const [cx, cz] of [[0, 0], [7.2, 0], [0, 7.2], [7.2, 7.2]]) {
-      boxM(g, vs, cx, 1.2, cz, cx + 0.8, 1.6, cz + 0.8, pal.sandstoneWarm);
+    // Lean LOD2 pyramidal spire cap on 32x16x32 @ 0.25m (exact 8x4x8m, bufMinY === 0, single material).
+    // Parapet deck sits at y = 0.50m (matching LOD0 0.50m) and keeps -Y tower_cap_seal solid/closed.
+    boxM(g, vs, 0, 0, 0, 8, 0.5, 8, 0x918e87);
+    // Perimeter breastwork (0.50m thick, leaving continuous 1.00m parapet walk around the drum)
+    boxM(g, vs, 0, 0.5, 0, 8, 1.0, 0.5, 0xc9c6be);
+    boxM(g, vs, 0, 0.5, 7.5, 8, 1.0, 8, 0xc9c6be);
+    boxM(g, vs, 0, 0.5, 0, 0.5, 1.0, 8, 0xc9c6be);
+    boxM(g, vs, 7.5, 0.5, 0, 8, 1.0, 8, 0xc9c6be);
+    for (const [cx, cz] of [[0, 0], [7.0, 0], [0, 7.0], [7.0, 7.0]]) {
+      boxM(g, vs, cx, 1.0, cz, cx + 1.0, 1.5, cz + 1.0, 0xcfa978);
     }
-    // Central drum & stepped pyramidal spire up to 4.0m
-    boxM(g, vs, 2.0, 0.4, 2.0, 6.0, 1.2, 6.0, pal.ashlarDark);
-    boxM(g, vs, 1.6, 1.2, 1.6, 6.4, 1.6, 6.4, pal.bronzeGlaze);
-    boxM(g, vs, 2.0, 1.6, 2.0, 6.0, 2.0, 6.0, pal.roofSlateDeep);
-    boxM(g, vs, 2.4, 2.0, 2.4, 5.6, 2.4, 5.6, pal.roofSlateMid);
-    boxM(g, vs, 2.8, 2.4, 2.8, 5.2, 2.8, 5.2, pal.roofSlateDeep);
-    boxM(g, vs, 3.2, 2.8, 3.2, 4.8, 3.2, 4.8, pal.bronzeGlazeLight);
-    boxM(g, vs, 3.6, 3.2, 3.6, 4.4, 4.0, 4.4, pal.giltGold);
+    // Central masonry drum & stepped pyramidal spire reaching exact y = 4.00m
+    boxM(g, vs, 2.25, 0.5, 2.25, 5.75, 1.25, 5.75, 0x8a867e);
+    boxM(g, vs, 1.5, 1.25, 1.5, 6.5, 1.5, 6.5, 0x3b6e64);
+    boxM(g, vs, 1.75, 1.5, 1.75, 6.25, 1.75, 6.25, 0x354654);
+    boxM(g, vs, 2.0, 1.75, 2.0, 6.0, 2.0, 6.0, 0x354654);
+    boxM(g, vs, 2.25, 2.0, 2.25, 5.75, 2.25, 5.75, 0x455a6b);
+    boxM(g, vs, 2.5, 2.25, 2.5, 5.5, 2.5, 5.5, 0x3b6e64);
+    boxM(g, vs, 2.75, 2.5, 2.75, 5.25, 2.75, 5.25, 0x354654);
+    boxM(g, vs, 3.0, 2.75, 3.0, 5.0, 3.0, 5.0, 0x354654);
+    boxM(g, vs, 3.25, 3.0, 3.25, 4.75, 3.25, 4.75, 0x3b6e64);
+    boxM(g, vs, 3.5, 3.25, 3.5, 4.5, 3.5, 4.5, 0x3b6e64);
+    boxM(g, vs, 3.75, 3.5, 3.75, 4.25, 4.0, 4.25, 0xd9b048);
     return g;
   }
 
@@ -299,9 +303,10 @@ export default Object.freeze({
   groundOffsetY: 0,
   complexMeta,
   build(options = {}) {
-    const rawLod = options.lod ?? options.lodLevel ?? 0;
+    const rawLod = options?.lod ?? options?.lodLevel ?? 0;
     const lod = rawLod === 1 ? 1 : rawLod >= 2 ? 2 : 0;
     const g = buildCornerSpireGrid(lod);
+    options?.inspectGrid?.(g, 'root');
     const handle = buildCraftAssetHandle(`${ENTRY_ID}_lod${lod}`, g, { lodLevel: 0 });
     handle.groundOffsetY = 0;
     handle.complexMeta = complexMeta;

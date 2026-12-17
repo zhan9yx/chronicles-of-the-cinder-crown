@@ -6,7 +6,7 @@
  * double-pitched concave deep-cyan glazed & slate barrel-tile roof slopes, vermilion
  * gable bargeboards, and central gilded + deep-ochre carved stone main ridge with
  * twin chiwen dragon finials and central lotus spire reaching 4.0m.
- * Builds 3 true resolution LODs via options.lod (0.1m / 0.2m / 0.4m).
+ * Builds 3 true resolution LODs via options.lod (0.10m / 0.20m / 0.25m).
  */
 
 import { grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
@@ -223,16 +223,75 @@ function buildMainRidgeAndChiwen(g, m, lod) {
   }
 }
 
+function buildRoofLod2(g, vs) {
+  // Half-open 0.25m-aligned helper for lean 32x16x32 LOD2 silhouette (exact 8x4x8m, bufMinY === 0).
+  const toX = (mx) => Math.max(0, Math.min(g.dimX, Math.round((mx + 4.0) / vs)));
+  const toY = (my) => Math.max(0, Math.min(g.dimY, Math.round(my / vs)));
+  const toZ = (mz) => Math.max(0, Math.min(g.dimZ, Math.round((mz + 4.0) / vs)));
+  const fill = (x0, y0, z0, x1, y1, z1, col) => {
+    const ix0 = toX(x0);
+    const ix1 = toX(x1) - 1;
+    const iy0 = toY(y0);
+    const iy1 = toY(y1) - 1;
+    const iz0 = toZ(z0);
+    const iz1 = toZ(z1) - 1;
+    if (ix1 < ix0 || iy1 < iy0 || iz1 < iz0) return;
+    g.box(ix0, iy0, iz0, ix1, iy1, iz1, col, 1);
+  };
+  const clear = (x0, y0, z0, x1, y1, z1) => {
+    const ix0 = toX(x0);
+    const ix1 = toX(x1) - 1;
+    const iy0 = toY(y0);
+    const iy1 = toY(y1) - 1;
+    const iz0 = toZ(z0);
+    const iz1 = toZ(z1) - 1;
+    if (ix1 < ix0 || iy1 < iy0 || iz1 < iz0) return;
+    g.clearBox(ix0, iy0, iz0, ix1, iy1, iz1);
+  };
+
+  // Grounded stone base ring & open -Y sanctum_roof_cap portal (5.0m x 5.5m = 27.5m^2)
+  fill(-3.25, 0.0, -3.5, 3.25, 0.5, 3.5, 0x8c8478);
+  clear(-2.5, 0.0, -2.75, 2.5, 0.25, 2.75);
+
+  // Solid far-LOD frieze & eave skirt reaching exact +/-4.0m in X and Z (no hidden interior faces)
+  fill(-3.5, 0.5, -3.75, 3.5, 1.0, 3.75, 0x8b2820);
+  fill(-4.0, 1.0, -4.0, 4.0, 1.25, 4.0, 0x434c54);
+
+  // Stepped solid double-pitched glazed cyan & slate roof silhouette (0.25m rise keeps slopes walkable)
+  const tiers = [
+    [1.25, 1.5, 4.0, 0x357685],
+    [1.5, 1.75, 3.25, 0x28606e],
+    [1.75, 2.0, 2.75, 0x28606e],
+    [2.0, 2.25, 2.25, 0x374550],
+    [2.25, 2.5, 1.75, 0x374550],
+    [2.5, 2.75, 1.25, 0x28606e],
+    [2.75, 3.0, 1.0, 0x28606e],
+    [3.0, 3.25, 0.75, 0x357685],
+  ];
+  for (const [y0, y1, halfX, col] of tiers) {
+    fill(-halfX, y0, -4.0, halfX, y1, 4.0, col);
+  }
+
+  // Carved ochre main ridge, central lotus finial & twin chiwen finials reaching exact y = 4.0m
+  fill(-0.25, 3.25, -4.0, 0.25, 3.75, 4.0, 0x995e3a);
+  fill(-0.25, 3.75, -0.25, 0.25, 4.0, 0.25, 0xdab04c);
+  fill(-0.25, 3.75, -3.75, 0.25, 4.0, -3.25, 0xdab04c);
+  fill(-0.25, 3.75, 3.25, 0.25, 4.0, 3.75, 0xdab04c);
+}
+
 function buildRoofGrid(lodLevel) {
   const lod = lodLevel >= 2 ? 2 : lodLevel >= 1 ? 1 : 0;
-  const vs = lod === 2 ? 0.4 : lod === 1 ? 0.2 : 0.1;
+  const vs = lod === 2 ? 0.25 : lod === 1 ? 0.2 : 0.1;
   const dimX = Math.round(8.0 / vs);
   const dimY = Math.round(4.0 / vs);
   const dimZ = Math.round(8.0 / vs);
 
   const g = grid(dimX, dimY, dimZ, vs);
-  // Preserve LOD2 voxelSize (0.4m) past VoxelCraftGrid's 0.25m clamp
-  g.voxelSizeMeters = vs;
+
+  if (lod === 2) {
+    buildRoofLod2(g, vs);
+    return g;
+  }
 
   const m = createMapper(g, vs);
 
@@ -254,6 +313,7 @@ export default Object.freeze({
     const rawLod = options?.lod ?? options?.lodLevel ?? 0;
     const lod = Number.isFinite(rawLod) ? (rawLod >= 2 ? 2 : rawLod >= 1 ? 1 : 0) : 0;
     const g = buildRoofGrid(lod);
+    options?.inspectGrid?.(g, 'root');
     // Grid is already built at exact target LOD resolution
     const handle = buildCraftAssetHandle(MODULE_ID, g, { lodLevel: 0 });
     handle.groundOffsetY = 0;

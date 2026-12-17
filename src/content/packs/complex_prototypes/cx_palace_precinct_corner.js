@@ -94,30 +94,44 @@ function makePalette() {
 }
 
 function buildCornerTowerGrid(lod) {
-  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.4;
+  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.25;
   const dimX = Math.round(8 / vs);
   const dimY = Math.round(4 / vs);
   const dimZ = Math.round(8 / vs);
   const g = grid(dimX, dimY, dimZ, vs);
-  g.voxelSizeMeters = vs;
   const pal = makePalette();
 
   if (lod === 2) {
-    // Lean LOD2 corner tower shell (exact 8x4x8m, bufMinY === 0, single material)
-    boxM(g, vs, 0, 0, 0, 8, 0.4, 8, pal.flagstoneMid);
-    boxM(g, vs, 0, 0.4, 0, 0.8, 3.6, 8, pal.ashlarMid);
-    boxM(g, vs, 0, 0.4, 0, 8, 3.6, 0.8, pal.ashlarMid);
-    boxM(g, vs, 7.2, 0.4, 0, 8, 3.6, 8, pal.ashlarPale);
-    boxM(g, vs, 0, 0.4, 7.2, 8, 3.6, 8, pal.ashlarPale);
-    boxM(g, vs, 0, 3.6, 0, 8, 4.0, 8, pal.sandstoneWarm);
-    // Corner sandstone quoins
-    for (const [qx, qz] of [[0, 0], [7.2, 0], [0, 7.2], [7.2, 7.2]]) {
-      boxM(g, vs, qx, 0.4, qz, qx + 0.8, 3.6, qz + 0.8, pal.sandstoneWarm);
+    // Lean LOD2 corner tower shell on 32x16x32 @ 0.25m (exact 8x4x8m, bufMinY === 0, single material).
+    // Floor sits at y = 0.25m (within 0.05m of LOD0/1 0.20m and flush with wall LOD2 0.25m).
+    boxM(g, vs, 0, 0, 0, 8, 0.25, 8, 0x8d8a83);
+    boxM(g, vs, 0, 0.25, 0, 0.75, 3.5, 8, 0xb0aca2);
+    boxM(g, vs, 0, 0.25, 0, 8, 3.5, 0.75, 0xb0aca2);
+    boxM(g, vs, 7.25, 0.25, 0, 8, 3.5, 8, 0xc9c6be);
+    boxM(g, vs, 0, 0.25, 7.25, 8, 3.5, 8, 0xc9c6be);
+    boxM(g, vs, 0, 3.5, 0, 8, 4.0, 8, 0xcfa978);
+    // Corner sandstone quoins aligned to 0.25m grid
+    for (const [qx, qz] of [[0, 0], [7.25, 0], [0, 7.25], [7.25, 7.25]]) {
+      boxM(g, vs, qx, 0.25, qz, qx + 0.75, 3.5, qz + 0.75, 0xcfa978);
     }
-    // Clear +X, +Z rampart portals & +Y stair hatch
-    clearBoxM(g, vs, 7.2, 0.4, 2.8, 8.0, 2.8, 5.2);
-    clearBoxM(g, vs, 2.8, 0.4, 7.2, 5.2, 2.8, 8.0);
-    clearBoxM(g, vs, 2.8, 3.6, 2.8, 5.2, 4.0, 5.2);
+    // Simplified solid-backed L-shaped corner stone staircase aligned to 0.25m steps (<= 0.30m maxStepUp)
+    for (let s = 0; s < 6; s += 1) {
+      const sz1 = 4.75 - s * 0.5;
+      const sz0 = Math.max(2.25, sz1 - 0.5);
+      const syTop = 0.5 + s * 0.25;
+      boxM(g, vs, 0.75, 0.25, sz0, 2.0, syTop, sz1, 0xa69c8e);
+    }
+    boxM(g, vs, 0.75, 0.25, 0.75, 2.25, 2.0, 2.25, 0xa69c8e);
+    for (let s = 0; s < 6; s += 1) {
+      const sx0 = 2.25 + s * 0.5;
+      const sx1 = Math.min(4.75, sx0 + 0.5);
+      const syTop = 2.25 + s * 0.25;
+      boxM(g, vs, sx0, 0.25, 0.75, sx1, syTop, 2.0, 0xa69c8e);
+    }
+    // Clear +X, +Z rampart_link portals (2.50m x 2.50m) & +Y tower_stair hatch (2.50m x 2.50m)
+    clearBoxM(g, vs, 7.25, 0.25, 2.75, 8.0, 2.75, 5.25);
+    clearBoxM(g, vs, 2.75, 0.25, 7.25, 5.25, 2.75, 8.0);
+    clearBoxM(g, vs, 2.75, 3.5, 2.75, 5.25, 4.0, 5.25);
     return g;
   }
 
@@ -378,9 +392,10 @@ export default Object.freeze({
   groundOffsetY: 0,
   complexMeta,
   build(options = {}) {
-    const rawLod = options.lod ?? options.lodLevel ?? 0;
+    const rawLod = options?.lod ?? options?.lodLevel ?? 0;
     const lod = rawLod === 1 ? 1 : rawLod >= 2 ? 2 : 0;
     const g = buildCornerTowerGrid(lod);
+    options?.inspectGrid?.(g, 'root');
     const handle = buildCraftAssetHandle(`${ENTRY_ID}_lod${lod}`, g, { lodLevel: 0 });
     handle.groundOffsetY = 0;
     handle.complexMeta = complexMeta;

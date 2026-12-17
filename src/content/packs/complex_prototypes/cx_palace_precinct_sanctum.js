@@ -96,23 +96,24 @@ function makePalette() {
 }
 
 function buildSanctumGrid(lod) {
-  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.4;
+  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.25;
   const dimX = Math.round(8 / vs);
   const dimY = Math.round(4 / vs);
   const dimZ = Math.round(8 / vs);
   const g = grid(dimX, dimY, dimZ, vs);
-  g.voxelSizeMeters = vs;
   const pal = makePalette();
 
   if (lod === 2) {
-    // Lean LOD2 sanctum bay (exact 8x4x8m, bufMinY === 0, single material, greedy-friendly <= 1,600 verts)
-    boxM(g, vs, 0, 0, 0, 8, 0.4, 8, 0x3b4a59);
-    boxM(g, vs, 2.0, 0, 2.0, 6.0, 0.4, 6.0, 0x8f2428);
-    for (const [cx, cz] of [[0, 0], [6.8, 0], [0, 6.8], [6.8, 6.8]]) {
-      boxM(g, vs, cx, 0.4, cz, cx + 1.2, 3.2, cz + 1.2, 0xd8b174);
-      boxM(g, vs, cx, 3.2, cz, cx + 1.2, 3.6, cz + 1.2, 0xdbb24b);
+    // Lean LOD2 sanctum bay on 32x16x32 @ 0.25m (exact 8x4x8m, bufMinY === 0, single material).
+    // Floor sits at y = 0.25m (within 0.05m of LOD0/1 0.20m); 1.25m corner piers keep all four
+    // 5.0m x 3.4m sanctum_bay portals open across 5.50m x 3.25m.
+    boxM(g, vs, 0, 0, 0, 8, 0.25, 8, 0x3b4a59);
+    boxM(g, vs, 2.0, 0, 2.0, 6.0, 0.25, 6.0, 0x8f2428);
+    for (const [cx, cz] of [[0, 0], [6.75, 0], [0, 6.75], [6.75, 6.75]]) {
+      boxM(g, vs, cx, 0.25, cz, cx + 1.25, 3.0, cz + 1.25, 0xd8b174);
+      boxM(g, vs, cx, 3.0, cz, cx + 1.25, 3.5, cz + 1.25, 0xdbb24b);
     }
-    boxM(g, vs, 0, 3.6, 0, 8, 4.0, 8, 0xc4985a);
+    boxM(g, vs, 0, 3.5, 0, 8, 4.0, 8, 0xc4985a);
     return g;
   }
 
@@ -295,9 +296,10 @@ export default Object.freeze({
   groundOffsetY: 0,
   complexMeta,
   build(options = {}) {
-    const rawLod = options.lod ?? options.lodLevel ?? 0;
+    const rawLod = options?.lod ?? options?.lodLevel ?? 0;
     const lod = rawLod === 1 ? 1 : rawLod >= 2 ? 2 : 0;
     const g = buildSanctumGrid(lod);
+    options?.inspectGrid?.(g, 'root');
     const handle = buildCraftAssetHandle(`${ENTRY_ID}_lod${lod}`, g, { lodLevel: 0 });
     handle.groundOffsetY = 0;
     handle.complexMeta = complexMeta;
