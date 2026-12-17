@@ -17,7 +17,7 @@
 import { replacementSystem } from '../../core/asset_runtime/WorldAssetPolicy.js';
 import { mealThermalProfile } from '../../domain/dining/ThermalStatus.js';
 
-export const PREVIEW_CAPABILITY_SCHEMA_VERSION = 3;
+export const PREVIEW_CAPABILITY_SCHEMA_VERSION = 4;
 
 export const CAPABILITY_FLAGS = Object.freeze({
   NONE: 0,
@@ -39,11 +39,13 @@ export const CAPABILITY_FLAGS = Object.freeze({
   ROOM_KIT: 1 << 15,
   DEFERRED_MECHANISM: 1 << 16,
   LIVE_EXPRESSION: 1 << 17,
+  LIVE_WARDROBE: 1 << 18,
 });
 
 const INTERACTIVE_CAPABILITY_MASK =
   CAPABILITY_FLAGS.LIVE_WEATHER |
   CAPABILITY_FLAGS.LIVE_EXPRESSION |
+  CAPABILITY_FLAGS.LIVE_WARDROBE |
   CAPABILITY_FLAGS.THERMAL |
   CAPABILITY_FLAGS.WEARABLE |
   CAPABILITY_FLAGS.MECHANISM |
@@ -112,6 +114,200 @@ const LIVE_EXPRESSION_SPECS = Object.freeze({
   c7_face_woodland_giant: Object.freeze({ raceKey: 'woodland_giant', pupilShape: 'amber_horizontal', hasSnout: false, hasTusks: false, hasBeard: false, hasMovableEars: true }),
 });
 
+const LIVE_WARDROBE_PACK_ID = 'pack_c7_legacy_wardrobe_zone_meta';
+const LIVE_WARDROBE_SOURCE_TIER = 'core_140_catalog';
+const LIVE_WARDROBE_SOURCE_PACK_ID = 'core_wardrobe_140';
+const LIVE_WARDROBE_MAX_RECORDS = 2048;
+const LIVE_WARDROBE_MAX_ZONES = 64;
+const FORBIDDEN_OWN_KEYS = Object.freeze(['__proto__', 'constructor', 'prototype']);
+
+const LIVE_WARDROBE_SPECS = Object.freeze({
+  c7_wzone_atlas_head_face: Object.freeze({
+    coveredSlots: Object.freeze(['headwear_hat', 'face_accessory']),
+  }),
+  c7_wzone_atlas_upper_torso: Object.freeze({
+    coveredSlots: Object.freeze(['upper_outfit']),
+  }),
+  c7_wzone_atlas_lower_foot: Object.freeze({
+    coveredSlots: Object.freeze(['lower_outfit', 'footwear_shoes']),
+  }),
+  c7_wzone_atlas_cloak_waist: Object.freeze({
+    coveredSlots: Object.freeze(['cloak_backpiece', 'waist_ornament']),
+  }),
+});
+
+// Closed 140-entry garment-to-slot table mirroring `FASHION_GARMENTS_140_LIST` in
+// `src/systems/WardrobeFashionAndDyeSystem3D.js` so catalog indexing stays zero-Three.js.
+const CORE_WARDROBE_IDS_BY_SLOT = Object.freeze({
+  headwear_hat: Object.freeze([
+    'hat_academy_astrolabe_spire_hat',
+    'hat_academy_novice_cowl',
+    'hat_common_baker_flat_cap',
+    'hat_common_bamboo_rain_kasa',
+    'hat_common_patched_linen_hood',
+    'hat_dwarf_feast_horned_coronet',
+    'hat_dwarf_runebrass_guild_cap',
+    'hat_elven_canopy_stalker_hood',
+    'hat_elven_reed_mist_kasa',
+    'hat_elven_silverleaf_wreath',
+    'hat_maritime_admiral_tricorn',
+    'hat_maritime_sailor_striped_cap',
+    'hat_maritime_storm_bosun_tricorn',
+    'hat_nomad_sable_ushanka',
+    'hat_nomad_snowfox_winter_cap',
+    'hat_sunspire_auric_laurel_coronet',
+    'hat_sunspire_chamberlain_beret',
+    'hat_sunspire_velvet_cavalier',
+    'hat_troupe_harlequin_velvet_cap',
+    'hat_troupe_plumage_cavalier',
+  ]),
+  face_accessory: Object.freeze([
+    'face_academy_alchemist_fume_goggles',
+    'face_academy_astrolabe_monocle',
+    'face_academy_silver_round_glasses',
+    'face_common_copper_hoop_earring',
+    'face_common_linen_dust_kerchief',
+    'face_common_tortoiseshell_glasses',
+    'face_dwarf_appraiser_loupe_monocle',
+    'face_dwarf_furnace_brass_goggles',
+    'face_elven_dewdrop_leaf_earring',
+    'face_elven_mist_silk_veil',
+    'face_maritime_pearl_compass_earring',
+    'face_maritime_squall_salt_goggles',
+    'face_nomad_falconer_turquoise_earring',
+    'face_nomad_glacier_snow_goggles',
+    'face_nomad_sandstorm_veil',
+    'face_sunspire_noble_gold_monocle',
+    'face_sunspire_opera_gilded_mask',
+    'face_sunspire_ruby_drop_earring',
+    'face_troupe_phantom_velvet_mask',
+    'face_troupe_rose_lace_veil',
+  ]),
+  upper_outfit: Object.freeze([
+    'upper_academy_herbology_capelet_smock',
+    'upper_academy_star_uniform_tunic',
+    'upper_common_patchwork_hemp_smock',
+    'upper_common_ranger_leather_capelet',
+    'upper_common_tavern_bartender_vest',
+    'upper_common_weathered_ronin_tunic',
+    'upper_dwarf_guildhall_banquet_doublet',
+    'upper_dwarf_master_smith_apron',
+    'upper_elven_leafvein_embroidered_tunic',
+    'upper_elven_warden_capelet_coat',
+    'upper_maritime_captain_tailcoat',
+    'upper_maritime_sailor_striped_shirt',
+    'upper_maritime_squall_capelet_reefer',
+    'upper_nomad_sable_collar_deel',
+    'upper_nomad_steppe_falconer_jacket',
+    'upper_sunspire_crimson_court_vest',
+    'upper_sunspire_duelist_doublet',
+    'upper_sunspire_velvet_tailcoat',
+    'upper_troupe_acrobat_slashed_doublet',
+    'upper_troupe_troubadour_tailcoat',
+  ]),
+  lower_outfit: Object.freeze([
+    'lower_academy_pleated_uniform_skirt',
+    'lower_academy_scholar_tailored_slacks',
+    'lower_common_carpenter_kneepad_pants',
+    'lower_common_country_linen_skirt',
+    'lower_common_mudstained_wayfarer_pants',
+    'lower_common_patched_rolled_hemp_pants',
+    'lower_dwarf_forge_kneepad_trousers',
+    'lower_dwarf_thane_pleated_kilt',
+    'lower_elven_glade_pleated_skirt',
+    'lower_elven_lily_wrap_culottes',
+    'lower_elven_strider_breeches',
+    'lower_maritime_captain_breeches',
+    'lower_maritime_dockwright_kneepad_pants',
+    'lower_maritime_sailor_wide_pants',
+    'lower_nomad_festival_pleated_skirt',
+    'lower_nomad_suede_riding_chaps',
+    'lower_sunspire_court_riding_breeches',
+    'lower_sunspire_velvet_pleated_skirt',
+    'lower_troupe_dancer_layered_skirt',
+    'lower_troupe_stage_striped_breeches',
+  ]),
+  footwear_shoes: Object.freeze([
+    'shoe_academy_field_expedition_boots',
+    'shoe_academy_silver_buckle_loafers',
+    'shoe_common_deerskin_walker_boots',
+    'shoe_common_mason_hobnail_boots',
+    'shoe_common_merchant_clean_brogues',
+    'shoe_common_patched_canvas_shoes',
+    'shoe_common_straw_wayfarer_sandals',
+    'shoe_dwarf_guildmaster_brogues',
+    'shoe_dwarf_steeltoe_riveted_boots',
+    'shoe_elven_deerskin_leaf_boots',
+    'shoe_elven_vine_woven_sandals',
+    'shoe_maritime_captain_cuffed_sea_boots',
+    'shoe_maritime_deckhand_rope_sandals',
+    'shoe_maritime_harbor_riveted_waders',
+    'shoe_nomad_felt_lined_riding_boots',
+    'shoe_nomad_steppe_suede_ankle_boots',
+    'shoe_sunspire_cavalier_riding_boots',
+    'shoe_sunspire_court_buckle_brogues',
+    'shoe_troupe_fencer_cuffed_boots',
+    'shoe_troupe_velvet_ribbon_brogues',
+  ]),
+  cloak_backpiece: Object.freeze([
+    'cloak_academy_prefect_short_cape',
+    'cloak_academy_stargazer_swallowtail',
+    'cloak_common_herbalist_bamboo_creel',
+    'cloak_common_patchwork_rain_poncho',
+    'cloak_common_shepherd_fleece_greatcape',
+    'cloak_common_street_busker_lute_wrap',
+    'cloak_common_wayfarer_short_cloak',
+    'cloak_dwarf_bearfur_thane_greatcape',
+    'cloak_dwarf_prospector_ore_basket',
+    'cloak_elven_apothecary_herb_basket',
+    'cloak_elven_leaf_mantle_short_cloak',
+    'cloak_elven_moonlight_swallowtail',
+    'cloak_maritime_admiral_storm_cape',
+    'cloak_maritime_watch_short_oilcape',
+    'cloak_nomad_horseman_short_mantle',
+    'cloak_nomad_wolffur_blizzard_greatcape',
+    'cloak_sunspire_ermine_winter_greatcape',
+    'cloak_sunspire_heraldic_swallowtail',
+    'cloak_troupe_ballad_crimson_lute_cape',
+    'cloak_troupe_bard_lute_shawl',
+  ]),
+  waist_ornament: Object.freeze([
+    'waist_academy_alchemist_vial_holster',
+    'waist_academy_astrolabe_scroll_belt',
+    'waist_common_brass_buckle_leather_belt',
+    'waist_common_carpenter_plier_holster',
+    'waist_common_mugwort_mosquito_sachet',
+    'waist_common_shopkeeper_abacus_pendant',
+    'waist_common_wayfarer_tin_water_flask',
+    'waist_dwarf_darkale_pewter_flask',
+    'waist_dwarf_gold_abacus_ledger_belt',
+    'waist_dwarf_master_tool_holster',
+    'waist_elven_celadon_jade_pendant',
+    'waist_elven_fragrant_herb_sachet',
+    'waist_maritime_anchor_buckle_belt',
+    'waist_maritime_rum_hip_flask',
+    'waist_nomad_kumis_silver_flask',
+    'waist_nomad_steppe_spice_sachet',
+    'waist_sunspire_heraldic_brass_belt',
+    'waist_sunspire_royal_jade_tassel',
+    'waist_troupe_duelist_sword_tassel',
+    'waist_troupe_rose_perfume_sachet',
+  ]),
+});
+
+const CORE_WARDROBE_SLOT_BY_ID = (() => {
+  const map = new Map();
+  const slotNames = Object.keys(CORE_WARDROBE_IDS_BY_SLOT);
+  for (let i = 0; i < slotNames.length; i += 1) {
+    const slot = slotNames[i];
+    const ids = CORE_WARDROBE_IDS_BY_SLOT[slot];
+    for (let j = 0; j < ids.length; j += 1) {
+      map.set(ids[j], slot);
+    }
+  }
+  return map;
+})();
+
 export const REPLACEMENT_SYSTEM_INFO = Object.freeze({
   weather_fx: Object.freeze({
     label: '体积气象系统',
@@ -140,8 +336,8 @@ export const REPLACEMENT_SYSTEM_INFO = Object.freeze({
   }),
   wardrobe_ui: Object.freeze({
     label: '衣橱分区图谱',
-    liveAdapter: false,
-    reason: '该条目已改由衣橱分区数据与试穿系统管理，当前仅保留静态占位。',
+    liveAdapter: true,
+    reason: '已接入隔离衣橱试穿与双通道染色预览，选中后可切换槽位、成衣样本与染区；缺少完整分区与样本规格的条目仍默认隐藏。',
   }),
   story_data: Object.freeze({
     label: '剧情与事件数据',
@@ -165,6 +361,7 @@ export const CAPABILITY_FILTER_OPTIONS = Object.freeze([
   Object.freeze({ id: 'all', label: '全部预览能力', mask: 0 }),
   Object.freeze({ id: 'weather', label: '动态天气', mask: CAPABILITY_FLAGS.LIVE_WEATHER }),
   Object.freeze({ id: 'expression', label: '角色表情', mask: CAPABILITY_FLAGS.LIVE_EXPRESSION }),
+  Object.freeze({ id: 'wardrobe', label: '衣橱试穿', mask: CAPABILITY_FLAGS.LIVE_WARDROBE }),
   Object.freeze({ id: 'water', label: '动态水景', mask: CAPABILITY_FLAGS.WATER }),
   Object.freeze({ id: 'thermal', label: '冷热餐食', mask: CAPABILITY_FLAGS.THERMAL }),
   Object.freeze({ id: 'mechanism', label: '可动机构', mask: CAPABILITY_FLAGS.MECHANISM }),
@@ -185,6 +382,7 @@ const CAPABILITY_OPTION_BY_ID = new Map(CAPABILITY_FILTER_OPTIONS.map((opt) => [
 const CAPABILITY_BADGE_LABELS = Object.freeze([
   Object.freeze([CAPABILITY_FLAGS.LIVE_WEATHER, '动态天气']),
   Object.freeze([CAPABILITY_FLAGS.LIVE_EXPRESSION, '角色表情']),
+  Object.freeze([CAPABILITY_FLAGS.LIVE_WARDROBE, '衣橱试穿']),
   Object.freeze([CAPABILITY_FLAGS.WATER, '动态水景']),
   Object.freeze([CAPABILITY_FLAGS.THERMAL, '冷热餐食']),
   Object.freeze([CAPABILITY_FLAGS.WEARABLE, '人体试穿']),
@@ -324,6 +522,29 @@ function readOwnData(obj, key) {
   if (!desc) return { ok: true, exists: false, value: undefined };
   if ('get' in desc || 'set' in desc) return { ok: false, exists: true, value: undefined };
   return { ok: true, exists: true, value: desc.value };
+}
+
+function readOwnEnumerableData(obj, key) {
+  if (!obj || typeof obj !== 'object') return { ok: false, exists: false, value: undefined };
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return { ok: true, exists: false, value: undefined };
+  if (!desc.enumerable || 'get' in desc || 'set' in desc) {
+    return { ok: false, exists: true, value: undefined };
+  }
+  return { ok: true, exists: true, value: desc.value };
+}
+
+function isCleanPlainRecord(val) {
+  if (!isPlainObject(val)) return false;
+  if (Object.getOwnPropertySymbols(val).length > 0) return false;
+  for (let i = 0; i < FORBIDDEN_OWN_KEYS.length; i += 1) {
+    if (hasOwn(val, FORBIDDEN_OWN_KEYS[i])) return false;
+  }
+  return true;
+}
+
+function isCanonicalId(val) {
+  return typeof val === 'string' && val.length > 0 && val.length <= 128 && val === val.trim() && !/\s/.test(val);
 }
 
 function humanizePackId(packId) {
@@ -512,6 +733,197 @@ export function hasLiveExpressionAdapter(entry, system = null) {
   return true;
 }
 
+function isValidWardrobeZoneArray(raw, { requireNonEmpty = false, requireSoftPhysics = false } = {}) {
+  if (!Array.isArray(raw) || raw.length > LIVE_WARDROBE_MAX_ZONES) return false;
+  if (requireNonEmpty && raw.length === 0) return false;
+  for (let i = 0; i < raw.length; i += 1) {
+    const item = readOwnEnumerableData(raw, String(i));
+    if (!item.ok || !item.exists || !isCleanPlainRecord(item.value)) return false;
+    const zoneId = readOwnEnumerableData(item.value, 'zoneId');
+    const anchorBone = readOwnEnumerableData(item.value, 'anchorBone');
+    if (!zoneId.ok || !zoneId.exists || !isCanonicalId(zoneId.value)) return false;
+    if (!anchorBone.ok || !anchorBone.exists || !isCanonicalId(anchorBone.value)) return false;
+    if (requireSoftPhysics) {
+      const fields = ['stiffness', 'damping', 'windScale', 'collisionRadius'];
+      for (let f = 0; f < fields.length; f += 1) {
+        const prop = readOwnEnumerableData(item.value, fields[f]);
+        if (!prop.ok || !prop.exists || typeof prop.value !== 'number' || !Number.isFinite(prop.value)) {
+          return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * Verify whether a `wardrobe_ui` catalog entry belongs to the 4 canonical
+ * `pack_c7_legacy_wardrobe_zone_meta` slot-group atlas entries and supplies
+ * complete, accessor-free, enumerable slot, zone, dual-channel dye, and
+ * registered `core_140_catalog` garment sample evidence.
+ */
+export function hasLiveWardrobeAdapter(entry, system = null) {
+  if (!isCleanPlainRecord(entry)) return false;
+  const idProp = readOwnEnumerableData(entry, 'id');
+  const packIdProp = readOwnEnumerableData(entry, 'packId');
+  const categoryProp = readOwnEnumerableData(entry, 'category');
+  const domainProp = readOwnEnumerableData(entry, 'domain');
+  const baseClassProp = readOwnEnumerableData(entry, 'baseClass');
+  const metaProp = readOwnEnumerableData(entry, 'zoneAtlasMeta');
+  const iconProp = readOwnEnumerableData(entry, 'iconRecipe');
+  const createProp = readOwnEnumerableData(entry, 'createInstance');
+  if (
+    !idProp.ok ||
+    !packIdProp.ok ||
+    !categoryProp.ok ||
+    !domainProp.ok ||
+    !baseClassProp.ok ||
+    !metaProp.ok ||
+    !iconProp.ok ||
+    !createProp.ok
+  ) {
+    return false;
+  }
+  if (typeof createProp.value !== 'function') return false;
+  if (domainProp.value !== 'wardrobe') return false;
+
+  const entryPackId = packIdProp.exists && packIdProp.value !== undefined ? packIdProp.value : '';
+  if (entryPackId !== null && entryPackId !== '' && entryPackId !== LIVE_WARDROBE_PACK_ID) {
+    return false;
+  }
+  const id = isCanonicalId(idProp.value) ? idProp.value : '';
+  if (!id || !hasOwn(LIVE_WARDROBE_SPECS, id)) return false;
+
+  const summary = {
+    id,
+    category: categoryProp.exists ? categoryProp.value : undefined,
+    baseClass: baseClassProp.exists ? baseClassProp.value : undefined,
+  };
+  const resolved =
+    system === null ? replacementSystem(typeof entryPackId === 'string' ? entryPackId : '', summary) : system;
+  if (resolved !== 'wardrobe_ui') return false;
+
+  const iconRecipe = iconProp.value;
+  if (!isCleanPlainRecord(iconRecipe)) return false;
+  const tintProp = readOwnEnumerableData(iconRecipe, 'tintChannels');
+  if (!tintProp.ok || !tintProp.exists || !Array.isArray(tintProp.value) || tintProp.value.length < 2) {
+    return false;
+  }
+  if (tintProp.value.length > 8) return false;
+  let hasPrimaryTint = false;
+  let hasSecondaryTint = false;
+  for (let i = 0; i < tintProp.value.length; i += 1) {
+    const ch = readOwnEnumerableData(tintProp.value, String(i));
+    if (!ch.ok || !ch.exists || typeof ch.value !== 'string') return false;
+    if (ch.value === 'primary') hasPrimaryTint = true;
+    if (ch.value === 'secondary') hasSecondaryTint = true;
+  }
+  if (!hasPrimaryTint || !hasSecondaryTint) return false;
+
+  const meta = metaProp.value;
+  if (!isCleanPlainRecord(meta)) return false;
+  const atlasIdProp = readOwnEnumerableData(meta, 'atlasId');
+  const slotsProp = readOwnEnumerableData(meta, 'coveredSlots');
+  const totalProp = readOwnEnumerableData(meta, 'totalRecords');
+  const toggleProp = readOwnEnumerableData(meta, 'routeCToggleableCount');
+  const rigidProp = readOwnEnumerableData(meta, 'pureRigidCount');
+  const recordsProp = readOwnEnumerableData(meta, 'records');
+  if (
+    !atlasIdProp.ok ||
+    !slotsProp.ok ||
+    !totalProp.ok ||
+    !toggleProp.ok ||
+    !rigidProp.ok ||
+    !recordsProp.ok
+  ) {
+    return false;
+  }
+  if (atlasIdProp.value !== id) return false;
+
+  const spec = LIVE_WARDROBE_SPECS[id];
+  const coveredSlots = slotsProp.value;
+  if (!Array.isArray(coveredSlots) || coveredSlots.length !== spec.coveredSlots.length) {
+    return false;
+  }
+  const coveredSlotSet = new Set();
+  for (let i = 0; i < coveredSlots.length; i += 1) {
+    const slotItem = readOwnEnumerableData(coveredSlots, String(i));
+    if (!slotItem.ok || !slotItem.exists || slotItem.value !== spec.coveredSlots[i]) {
+      return false;
+    }
+    coveredSlotSet.add(slotItem.value);
+  }
+  if (coveredSlotSet.size !== spec.coveredSlots.length) return false;
+
+  const records = recordsProp.value;
+  if (!Array.isArray(records) || records.length === 0 || records.length > LIVE_WARDROBE_MAX_RECORDS) {
+    return false;
+  }
+  if (
+    !Number.isSafeInteger(totalProp.value) ||
+    totalProp.value !== records.length ||
+    !Number.isSafeInteger(toggleProp.value) ||
+    toggleProp.value < 0 ||
+    !Number.isSafeInteger(rigidProp.value) ||
+    rigidProp.value < 0 ||
+    toggleProp.value + rigidProp.value !== records.length
+  ) {
+    return false;
+  }
+
+  const seenGarmentIds = new Set();
+  const liveCountBySlot = new Map();
+  let routeCToggleCount = 0;
+  for (let i = 0; i < records.length; i += 1) {
+    const recItem = readOwnEnumerableData(records, String(i));
+    if (!recItem.ok || !recItem.exists || !isCleanPlainRecord(recItem.value)) return false;
+    const rec = recItem.value;
+    const gid = readOwnEnumerableData(rec, 'garmentId');
+    const slot = readOwnEnumerableData(rec, 'slot');
+    const shellLayer = readOwnEnumerableData(rec, 'shellLayer');
+    const tier = readOwnEnumerableData(rec, 'sourceTier');
+    const srcPack = readOwnEnumerableData(rec, 'sourcePackId');
+    const canToggle = readOwnEnumerableData(rec, 'canToggleRouteC');
+    const rigidZones = readOwnEnumerableData(rec, 'rigidMicroVoxelZones');
+    const softZones = readOwnEnumerableData(rec, 'routeCSoftClothZones');
+    if (
+      !gid.ok ||
+      !slot.ok ||
+      !shellLayer.ok ||
+      !tier.ok ||
+      !srcPack.ok ||
+      !canToggle.ok ||
+      !rigidZones.ok ||
+      !softZones.ok
+    ) {
+      return false;
+    }
+    if (!isCanonicalId(gid.value) || seenGarmentIds.has(gid.value)) return false;
+    seenGarmentIds.add(gid.value);
+    if (typeof slot.value !== 'string' || !coveredSlotSet.has(slot.value)) return false;
+    if (!Number.isSafeInteger(shellLayer.value) || shellLayer.value < 1 || shellLayer.value > 8) {
+      return false;
+    }
+    if (!isCanonicalId(tier.value) || !isCanonicalId(srcPack.value)) return false;
+    if (typeof canToggle.value !== 'boolean') return false;
+    if (!isValidWardrobeZoneArray(rigidZones.value, { requireNonEmpty: true })) return false;
+    if (!isValidWardrobeZoneArray(softZones.value, { requireSoftPhysics: true })) return false;
+    if (canToggle.value && softZones.value.length === 0) return false;
+    if (canToggle.value) routeCToggleCount += 1;
+
+    if (tier.value === LIVE_WARDROBE_SOURCE_TIER) {
+      if (srcPack.value !== LIVE_WARDROBE_SOURCE_PACK_ID) return false;
+      if (CORE_WARDROBE_SLOT_BY_ID.get(gid.value) !== slot.value) return false;
+      liveCountBySlot.set(slot.value, (liveCountBySlot.get(slot.value) || 0) + 1);
+    }
+  }
+  if (routeCToggleCount !== toggleProp.value) return false;
+  for (let i = 0; i < spec.coveredSlots.length; i += 1) {
+    if ((liveCountBySlot.get(spec.coveredSlots[i]) || 0) < 1) return false;
+  }
+  return true;
+}
+
 /**
  * Compute deterministic capability flags and default visibility from a raw
  * catalog entry descriptor and `WorldAssetPolicy.replacementSystem`.
@@ -530,7 +942,8 @@ export function classifyEntryCapabilities(packId, entry = {}, { hasBakedAO } = {
 
   const liveWeather = hasLiveWeatherAdapter(safeEntry, system);
   const liveExpression = hasLiveExpressionAdapter(safeEntry, system);
-  const hiddenByDefault = Boolean(system && !liveWeather && !liveExpression);
+  const liveWardrobe = packId === LIVE_WARDROBE_PACK_ID && hasLiveWardrobeAdapter(safeEntry, system);
+  const hiddenByDefault = Boolean(system && !liveWeather && !liveExpression && !liveWardrobe);
 
   const kineticParts = Array.isArray(safeEntry.kineticParts) ? safeEntry.kineticParts : [];
   let hasWind = false;
@@ -596,6 +1009,7 @@ export function classifyEntryCapabilities(packId, entry = {}, { hasBakedAO } = {
   if (hasBuildVisual) flags |= CAPABILITY_FLAGS.HAS_BUILD_VISUAL;
   if (liveWeather) flags |= CAPABILITY_FLAGS.LIVE_WEATHER;
   if (liveExpression) flags |= CAPABILITY_FLAGS.LIVE_EXPRESSION;
+  if (liveWardrobe) flags |= CAPABILITY_FLAGS.LIVE_WARDROBE;
   if (hiddenByDefault) flags |= CAPABILITY_FLAGS.HIDDEN_REPLACEMENT;
   if (hasThermal) flags |= CAPABILITY_FLAGS.THERMAL;
   if (hasWearable) flags |= CAPABILITY_FLAGS.WEARABLE;
@@ -616,6 +1030,7 @@ export function classifyEntryCapabilities(packId, entry = {}, { hasBakedAO } = {
     replacementSystem: system,
     hasLiveWeather: liveWeather,
     hasLiveExpression: liveExpression,
+    hasLiveWardrobe: liveWardrobe,
     hiddenByDefault,
   });
 }
@@ -628,10 +1043,12 @@ export function capabilitiesFromFlags(rawFlags, system = null) {
   const resolvedSystem = typeof system === 'string' && system.length > 0 ? system : null;
   const hasLiveWeather = (flags & CAPABILITY_FLAGS.LIVE_WEATHER) !== 0;
   const hasLiveExpression = (flags & CAPABILITY_FLAGS.LIVE_EXPRESSION) !== 0;
+  const hasLiveWardrobe = (flags & CAPABILITY_FLAGS.LIVE_WARDROBE) !== 0;
   const hiddenByDefault = (flags & CAPABILITY_FLAGS.HIDDEN_REPLACEMENT) !== 0;
   const list = [];
   if (hasLiveWeather) list.push('weather');
   if (hasLiveExpression) list.push('expression');
+  if (hasLiveWardrobe) list.push('wardrobe');
   if ((flags & CAPABILITY_FLAGS.WATER) !== 0) list.push('water');
   if ((flags & CAPABILITY_FLAGS.THERMAL) !== 0) list.push('thermal');
   if ((flags & CAPABILITY_FLAGS.MECHANISM) !== 0) list.push('mechanism');
@@ -646,6 +1063,7 @@ export function capabilitiesFromFlags(rawFlags, system = null) {
     replacementSystem: resolvedSystem,
     hasLiveWeather,
     hasLiveExpression,
+    hasLiveWardrobe,
     hiddenByDefault,
     list: Object.freeze(list),
   });
@@ -703,6 +1121,9 @@ export function formatPrimaryCapabilityBadge(item) {
   }
   if ((flags & CAPABILITY_FLAGS.LIVE_EXPRESSION) !== 0) {
     return { label: '角色表情', cls: 'tier-pill--v2' };
+  }
+  if ((flags & CAPABILITY_FLAGS.LIVE_WARDROBE) !== 0) {
+    return { label: '衣橱试穿', cls: 'tier-pill--v2' };
   }
   if ((flags & CAPABILITY_FLAGS.THERMAL) !== 0) return { label: '冷热餐食', cls: 'tier-pill--v2' };
   if ((flags & CAPABILITY_FLAGS.WEARABLE) !== 0) return { label: '人体试穿', cls: 'tier-pill--v2' };

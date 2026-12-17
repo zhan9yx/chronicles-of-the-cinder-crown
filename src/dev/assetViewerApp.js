@@ -23,6 +23,7 @@ import {
   formatPackDisplayName,
   formatPrimaryCapabilityBadge,
   hasLiveExpressionAdapter,
+  hasLiveWardrobeAdapter,
   hasLiveWeatherAdapter,
   isHiddenReplacement,
   matchesCapabilityFilter,
@@ -1251,6 +1252,7 @@ export class AssetMuseumViewer {
     this._hiddenBothCount = 0;
     this._liveWeatherCount = 0;
     this._liveExpressionCount = 0;
+    this._liveWardrobeCount = 0;
     this.activeHiddenNotice = null;
     this._lastStageBoxHtml = '';
     this._selectionToken = 0;
@@ -2336,9 +2338,15 @@ export class AssetMuseumViewer {
       item.replacementSystem = decoded.replacementSystem;
       item.hasLiveWeather = decoded.hasLiveWeather;
       item.hasLiveExpression = decoded.hasLiveExpression;
+      item.hasLiveWardrobe = decoded.hasLiveWardrobe;
       item.hiddenByDefault = decoded.hiddenByDefault;
-    } else if (item && item.hasLiveExpression === undefined && typeof item.capabilityFlags === 'number') {
-      item.hasLiveExpression = (item.capabilityFlags & CAPABILITY_FLAGS.LIVE_EXPRESSION) !== 0;
+    } else if (item && typeof item.capabilityFlags === 'number') {
+      if (item.hasLiveExpression === undefined) {
+        item.hasLiveExpression = (item.capabilityFlags & CAPABILITY_FLAGS.LIVE_EXPRESSION) !== 0;
+      }
+      if (item.hasLiveWardrobe === undefined) {
+        item.hasLiveWardrobe = (item.capabilityFlags & CAPABILITY_FLAGS.LIVE_WARDROBE) !== 0;
+      }
     }
     if (item && !item.packDisplayName && item.packId) {
       item.packDisplayName = formatPackDisplayName(item.packId);
@@ -2370,6 +2378,9 @@ export class AssetMuseumViewer {
     }
     if (item?.hasLiveExpression) {
       this._liveExpressionCount = (this._liveExpressionCount ?? 0) + 1;
+    }
+    if (item?.hasLiveWardrobe) {
+      this._liveWardrobeCount = (this._liveWardrobeCount ?? 0) + 1;
     }
     const isRep = isHiddenReplacement(item);
     const isNonStd = isNonStandardAsset(item);
@@ -2777,6 +2788,7 @@ export class AssetMuseumViewer {
             replacementSystem: cap.replacementSystem,
             hasLiveWeather: cap.hasLiveWeather,
             hasLiveExpression: cap.hasLiveExpression,
+            hasLiveWardrobe: cap.hasLiveWardrobe,
             hiddenByDefault: cap.hiddenByDefault,
             qualityStandard: !isFallbackNonStd,
             nonStandard: isFallbackNonStd,
@@ -2988,8 +3000,12 @@ export class AssetMuseumViewer {
     this.activeMotionPlan = null;
     this._motionPreviewHandle = null;
     this._previewGaugeButton = null;
+    const isEphemeral = Boolean(this.activeBuiltHandle?.ephemeralPreview);
+    if (isEphemeral) {
+      this.activeConverted?.stage?.reset?.();
+    }
     if (this.showcaseExperience) {
-      this.showcaseExperience.releaseActiveVisual(forceDispose);
+      this.showcaseExperience.releaseActiveVisual(forceDispose || isEphemeral);
       return;
     }
     while (this.turntableGroup?.children?.length > 0) {
@@ -3101,6 +3117,16 @@ export class AssetMuseumViewer {
             isStale: stale,
           });
           if (stale()) { preview.handle.dispose(); return false; }
+        } else if (system === 'wardrobe_ui' && item.hiddenByDefault !== true && hasLiveWardrobeAdapter(entry, system)) {
+          const { buildWardrobePreview } = await import('./showcase/WardrobePreview.js');
+          if (stale()) return false;
+          preview = await buildWardrobePreview(entry, {
+            ...ctx,
+            packId,
+            pack,
+            isStale: stale,
+          });
+          if (stale()) { preview.handle.dispose(); return false; }
         } else if (typeof entry.buildVisual === 'function' &&
             (entry.category === 'garment' || entry.garmentMeta?.slot || entry.rigSchema === 'voxel_v3_wearable')) {
           const { buildWearablePreview } = await import('../avatar/WearablePreview.js');
@@ -3165,13 +3191,15 @@ export class AssetMuseumViewer {
           root: converted.group,
           layout: handle?.interiorMeta?.layout,
         });
-        this.showcaseExperience?.storeBuiltEntry(item, {
-          builtHandle: this.activeBuiltHandle,
-          converted,
-          size,
-          minY,
-          building,
-        });
+        if (!this.activeBuiltHandle?.ephemeralPreview) {
+          this.showcaseExperience?.storeBuiltEntry(item, {
+            builtHandle: this.activeBuiltHandle,
+            converted,
+            size,
+            minY,
+            building,
+          });
+        }
       }
     }
     converted.stage?.reset();
@@ -3600,6 +3628,19 @@ export class AssetMuseumViewer {
         <div class="k">角色表情绑定</div>
         <div class="v">${escapeHtml(stateLabel)}</div>
         <div class="subv">${escapeHtml(modePart)} | 种族 ${escapeHtml(insp.raceKey || '-')}${escapeHtml(pupilPart)}</div>
+      </div>`);
+    } else if (insp?.kind === 'wardrobe') {
+      const slotInfo = insp.activeSlot ? insp.equippedSlots?.[insp.activeSlot] : null;
+      const titleText = slotInfo ? slotInfo.nameZh : '未穿戴';
+      const dyePart = insp.activeCard
+        ? ` | 主色 ${insp.activeCard.primaryDyeNameZh} / 副色 ${insp.activeCard.secondaryDyeNameZh}`
+        : '';
+      const modePart = insp.suspended ? '已暂停' : '隔离试穿';
+      const countPart = ` | 可试穿 ${insp.liveSampleCount} / 仅分区 ${insp.excludedRecordCount}`;
+      blocks.push(`<div class="stat-box">
+        <div class="k">衣橱分区试穿</div>
+        <div class="v">${escapeHtml(titleText)}</div>
+        <div class="subv">${escapeHtml(modePart)}${escapeHtml(dyePart)}${escapeHtml(countPart)}</div>
       </div>`);
     }
     const fixtureGaps = Array.isArray(converted?.fixtureGaps) ? converted.fixtureGaps : [];
