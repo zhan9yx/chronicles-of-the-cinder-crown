@@ -119,6 +119,27 @@ export function sculptCreatureFamilyGearBuffers(itemId, lodLevel = 0) {
   return null;
 }
 
+function instantiateFamilyEntry(entry) {
+  if (typeof entry?.createInstance === 'function') {
+    return entry.createInstance();
+  }
+  if (entry?.polymorphicInstance && typeof entry.polymorphicInstance === 'object') {
+    return entry.polymorphicInstance;
+  }
+  throw new TypeError(`Entry "${entry?.id ?? 'unknown'}" has neither createInstance() nor polymorphicInstance`);
+}
+
+function disposeOwnedInstances(owned) {
+  for (let i = owned.length - 1; i >= 0; i -= 1) {
+    try {
+      owned[i].dispose();
+    } catch {
+      // Continue disposing remaining instances.
+    }
+  }
+  owned.length = 0;
+}
+
 const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_fauna_creature_families_core',
@@ -134,20 +155,51 @@ const _phase2BasePack = Object.freeze({
   entries: ENTRIES,
 
   async load(scope = null) {
-    const instances = ENTRIES.map((entry) => entry.createInstance());
+    const activeEntries = Array.isArray(this?.entries) ? this.entries : ENTRIES;
+    const instances = [];
+    const ownedDisposables = [];
+    try {
+      for (const entry of activeEntries) {
+        const inst = instantiateFamilyEntry(entry);
+        if (
+          inst &&
+          typeof inst === 'object' &&
+          inst !== entry &&
+          inst !== entry.polymorphicInstance &&
+          typeof inst.dispose === 'function'
+        ) {
+          ownedDisposables.push(inst);
+        }
+        instances.push(inst);
+      }
+    } catch (err) {
+      disposeOwnedInstances(ownedDisposables);
+      throw err;
+    }
     let disposed = false;
+    let cancelScope = null;
     const dispose = () => {
       if (disposed) return;
       disposed = true;
+      const cancel = cancelScope;
+      cancelScope = null;
+      cancel?.();
+      disposeOwnedInstances(ownedDisposables);
       instances.length = 0;
     };
-    if (scope && typeof scope.onDispose === 'function') {
-      scope.onDispose(dispose);
+    if (scope && !scope.disposed && typeof scope.onDispose === 'function') {
+      cancelScope = scope.onDispose(() => {
+        cancelScope = null;
+        dispose();
+      });
     }
     return Object.freeze({
       packId: 'pack_fauna_creature_families_core',
-      entries: ENTRIES,
+      entries: activeEntries,
       instances: Object.freeze([...instances]),
+      get disposed() {
+        return disposed;
+      },
       dispose,
     });
   },
@@ -156,9 +208,10 @@ const _phase2BasePack = Object.freeze({
     if (!registry || typeof registry !== 'object') {
       throw new TypeError('Target WorldContentRegistry must be an object');
     }
+    const activeEntries = Array.isArray(this?.entries) ? this.entries : ENTRIES;
     let count = 0;
-    for (const entry of ENTRIES) {
-      const inst = entry.createInstance();
+    for (const entry of activeEntries) {
+      const inst = instantiateFamilyEntry(entry);
       if (entry.baseClass === 'NaturalFaunaSizeTierArchetypeBase') {
         if (typeof registry.registerNaturalFaunaArchetype === 'function') {
           registry.registerNaturalFaunaArchetype(inst);
