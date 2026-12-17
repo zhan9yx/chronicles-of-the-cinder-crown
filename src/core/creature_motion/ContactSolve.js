@@ -5,10 +5,12 @@ import { indexFeet, point3, rigidMatrix, surfaceNormal } from './SupportTargets.
 const zero=[0,0,0];
 const unit=new Vector3(1,1,1);
 const eps=1e-9;
+const angleTol=1e-9;
+const tmpA=new Vector3(), tmpB=new Vector3(), tmpQ=new Quaternion(), tmpPad=new Vector3();
 
 // Temporary forward kinematics. Never read the last rendered position, traverse
 // mesh children or touch a live joint. Clones retain their own parentId links.
-export function poseFrame({joints,pose,actorWorld}) {
+function createFrame({joints,pose,actorWorld}) {
   const actor={at:new Vector3(),q:new Quaternion()};
   if (actorWorld!==undefined) {
     const m=new Matrix4().fromArray(rigidMatrix(actorWorld));
@@ -35,9 +37,11 @@ export function poseFrame({joints,pose,actorWorld}) {
     r.x=x; r.y=y; r.z=z;
     commit.limits=n.limits;
     commitJoint(commit);
+    const clamped=!(Math.abs(r.x-x)<=eps && Math.abs(r.y-y)<=eps && Math.abs(r.z-z)<=eps);
     n.angles[0]=r.x; n.angles[1]=r.y; n.angles[2]=r.z;
     rotation[n.id]=n.angles;
     update(n);
+    return clamped;
   }
   function visit(id) {
     if (nodes[id]) return nodes[id];
@@ -69,9 +73,14 @@ export function poseFrame({joints,pose,actorWorld}) {
   function orient(n,q) {
     local.copy(n.parent.q).invert().multiply(q).normalize();
     euler.setFromQuaternion(local,'XYZ');
-    set(n,euler.x,euler.y,euler.z);
+    return set(n,euler.x,euler.y,euler.z);
   }
-  return {nodes,main,set,orient,move,update,refresh,result:()=>({mainDelta:delta.toArray(),rotation})};
+  return {nodes,main,set,orient,move,update,refresh,rotation,result:()=>({mainDelta:delta.toArray(),rotation})};
+}
+
+export function poseFrame(input) {
+  const {nodes,main,set,orient,move,update,refresh,result}=createFrame(input);
+  return {nodes,main,set,orient,move,update,refresh,result};
 }
 
 export function poseWorldByBone(input) {
@@ -117,14 +126,19 @@ function lowerToReach(frame,legs) {
   if (correction>eps) frame.move(down);
 }
 
-// Pick a consistent flexion plane in the proximal parent's frame. A pre-bent
-// bind pose (including an offset embedded pad) takes precedence over the pole.
-function kneePole({chain,links,id},axis) {
+// Pick the legacy flexion sign in the proximal parent's frame. A pre-bent
+// bind pose (including an offset embedded pad) takes precedence unless an
+// exact zero limit fixes one side.
+function legacyPoleSign({chain,links,id}) {
   const [a,b]=links;
   const rest=a.z*(-b.y)-b.z*(-a.y);
   let sign=Math.abs(rest)>eps ? Math.sign(rest) : id.startsWith('F') ? -1 : 1;
   if (chain[1].limits.rx[0]===0) sign=1;
   if (chain[1].limits.rx[1]===0) sign=-1;
+  return sign;
+}
+
+function poleVector(chain,axis,sign) {
   const parent=chain[0].parent.q;
   const pole=new Vector3(0,0,sign).applyQuaternion(parent);
   pole.addScaledVector(axis,-pole.dot(axis));
@@ -135,13 +149,13 @@ function kneePole({chain,links,id},axis) {
   return pole.normalize();
 }
 
-function positions(leg) {
+function positions(leg,sign) {
   const {chain,lengths,goal}=leg, start=chain[0].at;
   const axis=goal.clone().sub(start), d=axis.length();
   if (d>eps) axis.divideScalar(d);
   else axis.set(0,-1,0).applyQuaternion(chain[0].parent.q);
   if (lengths.length<=1) return [start,goal];
-  const pole=kneePole(leg,axis);
+  const pole=poleVector(chain,axis,sign);
   if (lengths.length===2) {
     const [a,b]=lengths;
     const span=Math.max(eps,Math.abs(a-b),Math.min(d,a+b));
@@ -164,33 +178,117 @@ function positions(leg) {
   return points;
 }
 
-function solveLeg(frame,leg) {
-  const {chain,links,end,separate,ankleQ,weight}=leg;
-  const before=weight<1 ? chain.map(n=>n.angles.slice()) : null;
-  const points=positions(leg);
-  const a=new Vector3(), b=new Vector3(), q=new Quaternion();
+function snapshot(frame,chain) {
+  return chain.map(n=>({
+    angles:n.angles.slice(),
+    at:n.at.clone(),
+    q:n.q.clone(),
+    owned:Object.hasOwn(frame.rotation,n.id),
+  }));
+}
+
+function restore(frame,chain,saved) {
+  for (let i=0;i<chain.length;i++) {
+    const n=chain[i], s=saved[i];
+    n.angles[0]=s.angles[0]; n.angles[1]=s.angles[1]; n.angles[2]=s.angles[2];
+    n.at.copy(s.at);
+    n.q.copy(s.q);
+    if (s.owned) frame.rotation[n.id]=n.angles;
+    else delete frame.rotation[n.id];
+  }
+}
+
+function padDistance({end,tip,target}) {
+  return tmpPad.copy(tip).applyQuaternion(end.q).add(end.at).distanceTo(target);
+}
+
+function bendDelta(base,chain,count) {
+  let sum=0;
+  for (let i=1;i<count;i++) {
+    const prev=base[i].angles, cur=chain[i].angles;
+    for (let k=0;k<3;k++) {
+      const d=Math.atan2(Math.sin(cur[k]-prev[k]),Math.cos(cur[k]-prev[k]));
+      sum+=d*d;
+    }
+  }
+  return Math.sqrt(sum);
+}
+
+function isBetter(cand,best,distTol) {
+  if (!Number.isFinite(best.distanceM)) return Number.isFinite(cand.distanceM);
+  if (!Number.isFinite(cand.distanceM)) return false;
+  if (cand.distanceM<best.distanceM-distTol) return true;
+  if (cand.distanceM>best.distanceM+distTol) return false;
+  if (cand.delta<best.delta-angleTol) return true;
+  if (cand.delta>best.delta+angleTol) return false;
+  // Fixed tie-break: retain the primary (legacy) pole candidate.
+  return false;
+}
+
+function tryPole(frame,leg,sign,base) {
+  const {chain,links,end,separate,ankleQ}=leg;
+  const points=positions(leg,sign);
+  let clamped=false;
   for (let i=0;i<links.length;i++) {
     const n=chain[i];
     if (i) frame.update(n);
-    a.copy(links[i]).applyQuaternion(n.q);
-    b.copy(points[i+1]).sub(n.at);
-    if (a.lengthSq()>eps*eps && b.lengthSq()>eps*eps) {
-      q.setFromUnitVectors(a.normalize(),b.normalize()).multiply(n.q);
-      frame.orient(n,q);
+    tmpA.copy(links[i]).applyQuaternion(n.q);
+    tmpB.copy(points[i+1]).sub(n.at);
+    if (tmpA.lengthSq()>eps*eps && tmpB.lengthSq()>eps*eps) {
+      tmpQ.setFromUnitVectors(tmpA.normalize(),tmpB.normalize()).multiply(n.q);
+      if (frame.orient(n,tmpQ)) clamped=true;
     }
   }
-  if (separate) frame.orient(end,ankleQ);
-  if (before) chain.forEach((n,i)=>{
-    const blend=k=>before[i][k]+weight*(n.angles[k]-before[i][k]);
-    frame.set(n,blend(0),blend(1),blend(2));
-  });
+  if (separate && frame.orient(end,ankleQ)) clamped=true;
+  return {
+    clamped,
+    distanceM:padDistance(leg),
+    delta:base ? bendDelta(base,chain,links.length) : 0,
+  };
+}
+
+function blendChain(frame,chain,before,weight) {
+  for (let i=0;i<chain.length;i++) {
+    const n=chain[i], prev=before[i];
+    frame.set(n,
+      prev[0]+weight*(n.angles[0]-prev[0]),
+      prev[1]+weight*(n.angles[1]-prev[1]),
+      prev[2]+weight*(n.angles[2]-prev[2]));
+  }
+}
+
+function solveLeg(frame,leg) {
+  const {chain,lengths,weight}=leg;
+  if (lengths.length<=1) {
+    const before=weight<1 ? chain.map(n=>n.angles.slice()) : null;
+    tryPole(frame,leg,1,null);
+    if (before) blendChain(frame,chain,before,weight);
+    return;
+  }
+  // Evaluate the legacy pole first; leave unconstrained reachable solutions
+  // unchanged and only compare the opposite bend when limited or unconverged.
+  const base=snapshot(frame,chain);
+  const primary=legacyPoleSign(leg);
+  const first=tryPole(frame,leg,primary,base);
+  const reach=lengths.reduce((a,b)=>a+b,0);
+  const distTol=Math.max(eps,reach*1e-9);
+  const needsAlternate=!Number.isFinite(first.distanceM) ||
+    (first.clamped && first.distanceM>distTol) ||
+    (lengths.length>2 && first.distanceM>Math.max(distTol,1e-4));
+  if (needsAlternate) {
+    const firstState=snapshot(frame,chain);
+    restore(frame,chain,base);
+    const second=tryPole(frame,leg,-primary,base);
+    if (!isBetter(second,first,distTol)) restore(frame,chain,firstState);
+  }
+  if (weight<1) blendChain(frame,chain,base.map(s=>s.angles),weight);
 }
 
 function measure({id,end,tip,up,target,normal}) {
-  const error=tip.applyQuaternion(end.q).add(end.at).sub(target);
+  const error=tip.clone().applyQuaternion(end.q).add(end.at).sub(target);
   const distanceM=error.length(), normalM=error.dot(normal);
   const tangentM=error.addScaledVector(normal,-normalM).length();
-  const angleRad=up.applyQuaternion(end.q).angleTo(normal);
+  const angleRad=up.clone().applyQuaternion(end.q).angleTo(normal);
   return {id,distanceM,normalM,tangentM,angleRad};
 }
 
@@ -198,7 +296,7 @@ function measure({id,end,tip,up,target,normal}) {
  * limited pose, including the unapplied part of a weight transfer.
  */
 export function solveGroundPose({fit,pose,joints,actorWorld,supports,allowMain=true,clearSwing=false}) {
-  const frame=poseFrame({joints,pose,actorWorld});
+  const frame=createFrame({joints,pose,actorWorld});
   const rows=indexFeet(fit,supports);
   const legs=[], missing=[];
   for (const c of fit.contacts) {
