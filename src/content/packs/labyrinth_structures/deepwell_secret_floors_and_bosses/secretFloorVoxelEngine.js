@@ -34,6 +34,66 @@ const MAT_SOLID = SHARED_C9_DEEPWELL_MATERIAL_KEYS[0];
 const MAT_GLOW = SHARED_C9_DEEPWELL_MATERIAL_KEYS[1];
 
 const _boundsMemo = new Map();
+let _visualScopeSeq = 0;
+
+function attachHandleToScope(handle, ctx, idPrefix) {
+  const scope = ctx && ctx.scope;
+  if (!handle || typeof handle.dispose !== 'function' || !scope || scope.disposed) {
+    return handle;
+  }
+  const rawDispose = handle.dispose.bind(handle);
+  let released = false;
+  let detach = null;
+  const disposeOnce = () => {
+    if (released) return;
+    released = true;
+    const stop = detach;
+    detach = null;
+    try {
+      if (stop) stop();
+    } finally {
+      rawDispose();
+    }
+  };
+  try {
+    if (typeof scope.trackDisposable === 'function') {
+      _visualScopeSeq += 1;
+      const tracked = scope.trackDisposable(
+        () => {
+          if (released) return;
+          released = true;
+          detach = null;
+          rawDispose();
+        },
+        {
+          id: `${idPrefix}_${_visualScopeSeq}`,
+          category: 'mesh',
+        }
+      );
+      if (tracked && typeof tracked.release === 'function') {
+        detach = () => tracked.release();
+      }
+    } else if (typeof scope.onDispose === 'function') {
+      const cancel = scope.onDispose(() => {
+        if (released) return;
+        released = true;
+        detach = null;
+        rawDispose();
+      });
+      if (typeof cancel === 'function') {
+        detach = cancel;
+      }
+    }
+  } catch (err) {
+    rawDispose();
+    throw err;
+  }
+  const desc = Object.getOwnPropertyDescriptor(handle, 'dispose');
+  if (Object.isExtensible(handle) && (!desc || desc.writable || desc.configurable)) {
+    handle.dispose = disposeOnce;
+  }
+  return handle;
+}
 
 function resampleDeepwellGrid(raw, ratio, targetVs, palette) {
   const nx = Math.max(8, Math.round(raw.dimX * ratio));
@@ -700,18 +760,7 @@ export function buildC9DeepwellAssetVisual(spec, ctx = {}) {
     drawCallCount: handle.stats.drawCalls,
   });
 
-  if (ctx && ctx.scope && !ctx.scope.disposed) {
-    if (typeof ctx.scope.trackDisposable === 'function') {
-      ctx.scope.trackDisposable(() => handle.dispose(), {
-        id: `visual_${spec.id}`,
-        category: 'mesh',
-      });
-    } else if (typeof ctx.scope.onDispose === 'function') {
-      ctx.scope.onDispose(() => handle.dispose());
-    }
-  }
-
-  return handle;
+  return attachHandleToScope(handle, ctx, `visual_${spec.id}`);
 }
 // === SESSION 2 WAVE 01 CARBON-01 V3 MASTERCRAFT PART 1 (17 STRUCTURES) ===
 
@@ -1936,14 +1985,9 @@ export function upgradePart1DeepwellEntry(entry) {
   const buildFn = V3_PART1_BUILDERS[entry.id];
   if (!buildFn) return entry;
 
-  let bounds = V3_PART1_PRECOMPUTED_BOUNDS[entry.id];
+  const bounds = V3_PART1_PRECOMPUTED_BOUNDS[entry.id];
   if (!bounds) {
-    const sample = buildFn(entry.id, {});
-    bounds = Object.freeze({
-      min: Object.freeze({ ...sample.bounds.min }),
-      max: Object.freeze({ ...sample.bounds.max }),
-    });
-    sample.dispose();
+    throw new Error(`Missing precomputed Part1 bounds for "${entry.id}" in secretFloorVoxelEngine`);
   }
 
   const isHouse =
@@ -1995,17 +2039,7 @@ export function upgradePart1DeepwellEntry(entry) {
         return entry.buildVisual(ctx);
       }
       const handle = buildFn(entry.id, ctx);
-      if (ctx && ctx.scope && !ctx.scope.disposed) {
-        if (typeof ctx.scope.trackDisposable === 'function') {
-          ctx.scope.trackDisposable(() => handle.dispose(), {
-            id: `visual_v3_${entry.id}`,
-            category: 'mesh',
-          });
-        } else if (typeof ctx.scope.onDispose === 'function') {
-          ctx.scope.onDispose(() => handle.dispose());
-        }
-      }
-      return handle;
+      return attachHandleToScope(handle, ctx, `visual_v3_${entry.id}`);
     },
   });
 }
@@ -2994,8 +3028,6 @@ const V3_PART2_PRECOMPUTED_BOUNDS = Object.freeze({
   c9_dws_rel_cinder_hound_flamefang: Object.freeze({ min: Object.freeze({ x: -0.2405, y: 0, z: -0.1755 }), max: Object.freeze({ x: 0.2405, y: 0.533, z: 0.1755 }) }),
 });
 
-const _part2BoundsMemo = new Map();
-
 export function upgradePart2DeepwellEntry(entry) {
   if (W04_PART2_IDS.has(entry.id)) return upgradeW04DeepwellEntry(entry);
   if (W12_PART2_IDS.has(entry.id)) return upgradeW12DeepwellEntry(entry);
@@ -3004,15 +3036,9 @@ export function upgradePart2DeepwellEntry(entry) {
   const buildFn = enclaveFn || relicFn;
   if (!buildFn) return entry;
 
-  let bounds = V3_PART2_PRECOMPUTED_BOUNDS[entry.id] || _part2BoundsMemo.get(entry.id);
+  const bounds = V3_PART2_PRECOMPUTED_BOUNDS[entry.id];
   if (!bounds) {
-    const sample = buildFn(entry.id, {});
-    bounds = Object.freeze({
-      min: Object.freeze({ ...sample.bounds.min }),
-      max: Object.freeze({ ...sample.bounds.max }),
-    });
-    sample.dispose();
-    _part2BoundsMemo.set(entry.id, bounds);
+    throw new Error(`Missing precomputed Part2 bounds for "${entry.id}" in secretFloorVoxelEngine`);
   }
 
   const colliders = Object.freeze([
@@ -3059,17 +3085,7 @@ export function upgradePart2DeepwellEntry(entry) {
           return entry.buildVisual(ctx);
         }
         const handle = buildFn(entry.id, ctx);
-        if (ctx && ctx.scope && !ctx.scope.disposed) {
-          if (typeof ctx.scope.trackDisposable === 'function') {
-            ctx.scope.trackDisposable(() => handle.dispose(), {
-              id: `visual_v3_${entry.id}`,
-              category: 'mesh',
-            });
-          } else if (typeof ctx.scope.onDispose === 'function') {
-            ctx.scope.onDispose(() => handle.dispose());
-          }
-        }
-        return handle;
+        return attachHandleToScope(handle, ctx, `visual_v3_${entry.id}`);
       },
     });
   }
@@ -3094,17 +3110,7 @@ export function upgradePart2DeepwellEntry(entry) {
         return entry.buildVisual(ctx);
       }
       const handle = buildFn(entry.id, ctx);
-      if (ctx && ctx.scope && !ctx.scope.disposed) {
-        if (typeof ctx.scope.trackDisposable === 'function') {
-          ctx.scope.trackDisposable(() => handle.dispose(), {
-            id: `visual_v3_${entry.id}`,
-            category: 'mesh',
-          });
-        } else if (typeof ctx.scope.onDispose === 'function') {
-          ctx.scope.onDispose(() => handle.dispose());
-        }
-      }
-      return handle;
+      return attachHandleToScope(handle, ctx, `visual_v3_${entry.id}`);
     },
   });
 }
@@ -5387,8 +5393,6 @@ const V3_PART3_PRECOMPUTED_BOUNDS = Object.freeze({
   c9_dws_mon_starhusk_refraction_mantis: Object.freeze({ min: Object.freeze({ x: -0.477, y: 0, z: -0.783 }), max: Object.freeze({ x: 0.477, y: 1.26, z: 0.783 }) }),
 });
 
-const _part3BoundsMemo = new Map();
-
 export function upgradePart3DeepwellEntry(entry) {
   if (W04_PART3_IDS.has(entry.id)) return upgradeW04DeepwellEntry(entry);
   if (W12_PART3_IDS.has(entry.id)) return upgradeW12DeepwellEntry(entry);
@@ -5399,15 +5403,9 @@ export function upgradePart3DeepwellEntry(entry) {
   const buildFn = relicFn || mechFn || (monsterRec ? monsterRec.build : null);
   if (!buildFn) return entry;
 
-  let bounds = V3_PART3_PRECOMPUTED_BOUNDS[entry.id] || _part3BoundsMemo.get(entry.id);
+  const bounds = V3_PART3_PRECOMPUTED_BOUNDS[entry.id];
   if (!bounds) {
-    const sample = buildFn(entry.id, {});
-    bounds = Object.freeze({
-      min: Object.freeze({ ...sample.bounds.min }),
-      max: Object.freeze({ ...sample.bounds.max }),
-    });
-    sample.dispose();
-    _part3BoundsMemo.set(entry.id, bounds);
+    throw new Error(`Missing precomputed Part3 bounds for "${entry.id}" in secretFloorVoxelEngine`);
   }
 
   const colliders = Object.freeze([
@@ -5425,17 +5423,7 @@ export function upgradePart3DeepwellEntry(entry) {
           return entry.buildVisual(ctx);
         }
         const handle = buildFn(entry.id, ctx);
-        if (ctx && ctx.scope && !ctx.scope.disposed) {
-          if (typeof ctx.scope.trackDisposable === 'function') {
-            ctx.scope.trackDisposable(() => handle.dispose(), {
-              id: `visual_v3_${entry.id}`,
-              category: 'mesh',
-            });
-          } else if (typeof ctx.scope.onDispose === 'function') {
-            ctx.scope.onDispose(() => handle.dispose());
-          }
-        }
-        return handle;
+        return attachHandleToScope(handle, ctx, `visual_v3_${entry.id}`);
       },
     });
 
@@ -7249,17 +7237,7 @@ export function upgradeW04DeepwellEntry(entry) {
     }
     const handle = buildFn(entry.id, ctx);
     if (postPatch) postPatch(handle);
-    if (ctx && ctx.scope && !ctx.scope.disposed) {
-      if (typeof ctx.scope.trackDisposable === 'function') {
-        ctx.scope.trackDisposable(() => handle.dispose(), {
-          id: `visual_v3_${entry.id}`,
-          category: 'mesh',
-        });
-      } else if (typeof ctx.scope.onDispose === 'function') {
-        ctx.scope.onDispose(() => handle.dispose());
-      }
-    }
-    return handle;
+    return attachHandleToScope(handle, ctx, `visual_v3_${entry.id}`);
   };
 
   if (spec.kind === 'enclave_house') {
@@ -8066,17 +8044,7 @@ export function upgradeW12DeepwellEntry(entry) {
     }
     const handle = buildFn(entry.id, ctx);
     if (postPatch) postPatch(handle);
-    if (ctx && ctx.scope && !ctx.scope.disposed) {
-      if (typeof ctx.scope.trackDisposable === 'function') {
-        ctx.scope.trackDisposable(() => handle.dispose(), {
-          id: `visual_v3_${entry.id}`,
-          category: 'mesh',
-        });
-      } else if (typeof ctx.scope.onDispose === 'function') {
-        ctx.scope.onDispose(() => handle.dispose());
-      }
-    }
-    return handle;
+    return attachHandleToScope(handle, ctx, `visual_v3_${entry.id}`);
   };
 
   if (spec.kind === 'enclave_house') {
@@ -8488,17 +8456,7 @@ export function upgradeW13DeepwellEntry(entry) {
           return entry.buildVisual(ctx);
         }
         const handle = buildInvertedSpireSpanV3(entry.id, ctx);
-        if (ctx && ctx.scope && !ctx.scope.disposed) {
-          if (typeof ctx.scope.trackDisposable === 'function') {
-            ctx.scope.trackDisposable(() => handle.dispose(), {
-              id: `visual_v3_${entry.id}`,
-              category: 'mesh',
-            });
-          } else if (typeof ctx.scope.onDispose === 'function') {
-            ctx.scope.onDispose(() => handle.dispose());
-          }
-        }
-        return handle;
+        return attachHandleToScope(handle, ctx, `visual_v3_${entry.id}`);
       },
     });
   }
@@ -8508,15 +8466,9 @@ export function upgradeW13DeepwellEntry(entry) {
   const availableActions = W13_AVAILABLE_ACTIONS[entry.id];
   if (!monsterRec || !motionProfile || !availableActions) return entry;
 
-  let bounds = V3_PART3_PRECOMPUTED_BOUNDS[entry.id] || _part3BoundsMemo.get(entry.id);
+  const bounds = V3_PART3_PRECOMPUTED_BOUNDS[entry.id];
   if (!bounds) {
-    const sample = monsterRec.build(entry.id, { motionProfile, availableActions });
-    bounds = Object.freeze({
-      min: Object.freeze({ ...sample.bounds.min }),
-      max: Object.freeze({ ...sample.bounds.max }),
-    });
-    sample.dispose();
-    _part3BoundsMemo.set(entry.id, bounds);
+    throw new Error(`Missing precomputed Part3 bounds for "${entry.id}" in secretFloorVoxelEngine`);
   }
 
   const colliders = Object.freeze([
@@ -8555,17 +8507,7 @@ export function upgradeW13DeepwellEntry(entry) {
       });
       handle.motionProfile = motionProfile;
       handle.availableActions = availableActions;
-      if (ctx && ctx.scope && !ctx.scope.disposed) {
-        if (typeof ctx.scope.trackDisposable === 'function') {
-          ctx.scope.trackDisposable(() => handle.dispose(), {
-            id: `visual_v3_${entry.id}`,
-            category: 'mesh',
-          });
-        } else if (typeof ctx.scope.onDispose === 'function') {
-          ctx.scope.onDispose(() => handle.dispose());
-        }
-      }
-      return handle;
+      return attachHandleToScope(handle, ctx, `visual_v3_${entry.id}`);
     },
   });
 }
