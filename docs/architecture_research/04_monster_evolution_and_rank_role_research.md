@@ -1,8 +1,14 @@
 # 04 野怪进化机制、正交级别与角色定位调研及新增族群盘点
 
 > **定位**：本文为 `docs/architecture_research/` 下的设计调研与参考资料（面向 *The Seed* 通用世界引擎，承接 [01_living_monster_ecology_and_raid_ai.md](01_living_monster_ecology_and_raid_ai.md) 与 `docs/narrative_reference/02`–`03`）。  
-> **状态**：**调研草案（待用户商议确认）**。文中列出业界与日系 RPG / 异世界轻小说参考模式及多组备选方案，**不代表最终命名、阈值或底层 Schema**；定案后再按 `AGENTS.md` §2/§3 将用户原话与客观事实交 Astra 纳入 Turn 21+ *The Seed* 架构设计。  
-> **基线**：`53e028e`（2026-12-17）。
+> **状态**：**核心 4 项已拍板（2026-12-17），其余细节待商议确认**。文中列出业界与日系 RPG / 异世界轻小说参考模式及多组备选方案，**不代表最终命名、阈值或底层 Schema**；定案后再按 `AGENTS.md` §2/§3 将用户原话与客观事实交 Astra 纳入 Turn 21 *The Seed* 架构设计（与 [05_subclass_system_research.md](05_subclass_system_research.md) 并行提交）。  
+> **基线**：`5767c71`（2026-12-17）。
+
+> **2026-12-17 用户已拍板 4 项决定**：
+> 1. 猪头人新建独立族群 **`boarfolk`**（与已有 `orc` 区分）。
+> 2. 进化**命名权**先做，但**并非所有玩家可用**（先保留权限/门槛接口钩子，供后续拓展）。
+> 3. 角色轴将 **`archer`（射手/物理远程）独立出来**，并将 **`tactician / commander`（战略/指挥）做成可叠加副标签**；当前按此角色集合实现，保留 `none` 与后续拓展。
+> 4. 进化/进阶机制与“级别 × 角色”正交体系均按**高扩展性（数据驱动/可插拔）**确立方案，并由 **Astra 单线程**负责拆解分配、本地 Neon subagents 推进。
 
 ---
 
@@ -48,7 +54,7 @@
 | **勇者斗恶龙 / 宝可梦 / 数码宝贝** | 线性进化、道具分支、条件网状（含退化/双形态） | 等级、进化石/催化物、亲密度、时段/天气/地形、特定招式、双个体合成（配合/融合） | 催化物消耗；环境门槛；部分形态为“条件可逆切换” | **严格区分“永久进化（换种/形态不可逆或极高代价）”与“临时变身/形态切换（狼人满月、狂暴、姿态，走统一 StatusEffects）”** |
 | **哥布林杀手 / D&D 5e** | 经历与头衔驱动的个体特化（非人人可进化） | 长期幸存、斩杀冒险者、夺取战利品、祭坛仪式、血统/神恩 | **大多数杂兵终生不进化**；进化是个体稀缺事件，避免战力通胀 | 与你强调的“**不是所有种族都具备进化**”完全一致；保持世界生态层次感 |
 
-### 2.2 建议商议的 5 个核心设计维度（供定案参考，非最终方案）
+### 2.2 建议商议的 5 个核心设计维度（总原则已定：高扩展性/数据驱动，具体细节供 Astra 拆解）
 
 1. **三类“变化”的边界拆分**（避免机制混淆）：
    - **升阶（Promotion / Rank-up）**：同物种内能力与地位提升（如 `ordinary -> elite -> chief`），复用并拓展现有 `promoteSurvivors`。
@@ -66,8 +72,8 @@
    - 选项 C：混合（在场可见短仪式/结茧 + 离场按日界有界补算）。
 4. **稀缺度与通胀控制**：
    - 与 `worldRarity` 账本与区域配额联动（例如 `lizardfolk -> dragonkin` 并非整个沼泽全变龙人，而是受区域魔素/上位命名者精力/唯一名额限制），防止后期满世界高阶怪。
-5. **命名者的身份范围**：
-   - 仅限高阶 NPC 魔物领主，还是**玩家在满足条件后也可命名驯服/契约/臣服的魔物**？
+5. **命名者的身份范围（已拍板）**：
+   - 先做、但**并非所有玩家都拥有命名权**；由 *The Seed* 预留可插拔的权限/门槛接口钩子（具体解锁条件与高阶 NPC 领主命名规则由后续扩展，不写死为全员开放）。
 
 ---
 
@@ -90,10 +96,9 @@
    - 现有 `EncounterRarityTier (0..4)` 是冻结契约（`src/contracts/Rewards.d.ts`），建议**不改冻结整数范围**，在语意上对齐（或由数据表映射）：
      - 方案 1（直接复用 5 档，重定义语义）：`T0` 杂兵（默认无角色）/ `T1` 普通（可带基础角色）/ `T2` 精英（高概率带角色 + 进阶动作/词条）/ `T3` 头目/首领（带角色 + 可叠加指挥/光环）/ `T4` 区域领主/霸主（全世唯一，带专属阶段与机制）。
      - 方案 2（保持 `T0` 普通、`Minion/杂兵` 单独作为低血集群修饰标签）：若希望保持旧世界 `T0=68%` 不全都变成一刀秒，则把“一刀秒杂兵”做成可选标记或仅用于特定族群/技能召唤。
-2. **角色轴（Role）的粒度（3 种候选集）**：
-   - **精简 6 角色 + 空角色**（最贴近你提到的直觉）：`none`（无角色/本能）、`warrior`（战士/近战输出）、`tank`（肉盾/盾卫）、`assassin`（刺客/伏击/机动）、`mage`（法师/远程元素/控场）、`healer`（奶妈/萨满/治疗净化）、`tactician`（战略/指挥/增益；可讨论是否作为可叠加副标签）。
-   - **经典 7 角色 + 副标签**（D&D 4e + 远程细分）：把 `archer/ranger`（物理远程射手）从 `mage` 中独立出来，共 `warrior / tank / ranger / assassin / mage / healer / controller`，外加 `leader/tactician` 可叠加副标签（这样“精英盾卫 + 指挥”和“首领法师 + 指挥”都能自然共存）。
-   - **纯数据标签池**（最 *The Seed*）：引擎不写死角色枚举，角色由数据表声明（如 `combatRole` + 可选 `secondaryRole` + 所需武器/动作/智力门槛/允许社会形态），不同内容包可自由新增角色（例如“工兵/爆破”、“死灵召唤师”、“吟游鼓手”）。
+2. **角色轴（Role）的粒度（已拍板）**：
+   - **已采用方向**：将 **`archer`（射手/物理远程）独立出来**，并将 **`tactician / commander`（战略/指挥）做成可叠加副标签**（这样“精英盾卫 + 指挥”和“首领法师 + 指挥”均可自然共存）；当前参考基础集为 `none / warrior / tank / archer / assassin / mage / healer` + 可叠加 `tactician / commander` 副标签，**具体以纯数据驱动标签池方式实现（不写死枚举，便于后续拓展新角色与副标签）**。
+   - 历史候选记录（留档对比）：精简 6 角色 + 空角色；经典 7 角色 + 副标签（D&D 4e 思路）；纯数据标签池。
 3. **级别 × 角色 × 物种的生成规则**：
    - 每个物种声明**允许的角色池与最低级别门槛**（例如：`goblin` 在 `普通` 起可出 `warrior/ranger/assassin`，`精英` 起可出 `shaman/tactician`；`antfolk` 工蚁为 `杂兵(none)`，兵蚁为 `tank/warrior`，酸液蚁为 `artillery/mage`，蚁后/指挥官为 `tactician`；`zombie`/`slime` 可全级别 `none` 或极少数特例；`mossback_bear` 为 `none`）。
    - **角色与外观复用**：同一物种继续复用基础骨骼 + 可穿戴装备（`WearableLoadoutRoll`）与少量配色/体态区分（例如盾卫拿盾+重甲、奶妈拿图腾杖、刺客拿匕首+兜帽），**绝不为每个 `物种 × 级别 × 角色` 单独雕一套静态网格**（承接 01 号文档 §2.3）。
@@ -109,7 +114,7 @@
 |---|---|---|---|---|---|---|
 | 1 | **蜥蜴人** | `lizardfolk` | **已有** | **已有** (`lizardfolk_stalker`, `HostileFamilies`, 4 阶) | **已有** (`fam_lizardfolk_base.js` + `fam_lizardfolk_elite.js`) | **无需新建基础模型**；后续补“进化 -> `dragonkin`”规则边与（如需）更高阶形态即可 |
 | 2 | **龙人** | `dragonkin` | 缺（仅有玩家种族 `dragonborn`） | 缺 | 缺（仅有玩家龙裔 `c2_rc_race_ancient_dragonborn`） | 新建野怪族群卡 + 生态 + 2 模型（`base` / `elite`，可作蜥蜴人进化终点与独立高阶族群） |
-| 3 | **猪人** | 待定（`orc` vs `boarfolk`） | 已有 `orc`（兽人） | 已有 `orc`（`HostileFamilies`, 5 阶） | 已有 `fam_orc_base.js` + `fam_orc_elite.js` | **需用户确认**：若指日系猪头人，建议新建独立 `boarfolk`（或 `pigkin`）区分于现有獠牙兽人 `orc`；若直接合并为 `orc` 则仅调整外观/变体 |
+| 3 | **猪人 / 猪头人** | `boarfolk`（已拍板独立） | 已补卡（区分于已有 `orc`） | 缺 | 缺 | **已拍板**：独立新建 `boarfolk`（`base` / `elite` 2 模块），与已有兽人 `orc` 区分 |
 | 4 | **树妖 / 树精** | `treant` | **已有**（`treant`，未绑生态） | 缺 | 缺 | 补生态定义 + 2 模型（`base` / `elite`） |
 | 5 | **蚂人 / 蚁人** | `antfolk` | 缺 | 缺 | 缺 | 新建卡 + 生态（`social: 'colony'`，需同步评估放开 `FamilyProfile.js:31`）+ 2 模型（工/兵蚁 `base` + 酸液/精英/统领 `elite`） |
 | 6 | **羊头人** | `goatman` | 缺 | 缺 | 缺（仅有普通 `goat`/`mountain_goat`） | 新建卡 + 生态 + 2 模型（`base` / `elite`） |
@@ -119,11 +124,11 @@
 
 > 顺带登记：`species.json` 中另有 **11 个已有世界观卡但尚无 3D 模型** 的经典族群，可作为后续扩展池：`troll`（巨魔）、`ghoul`（食尸鬼）、`ghost`（幽灵）、`griffin`（狮鹫）、`harpy`（鹰身女妖）、`giant_rat`（巨鼠）、`man_eating_plant`（食人花）、`fire_elemental`（火元素）、`ice_elemental`（冰元素）、`bandit`（强盗）、`snow_leopard`（雪豹）。
 
-### 4.2 前置条件与云端排期建议（避开 Session 5 瓶颈）
+### 4.2 前置条件与云端排期（已落实 Phase 4A）
 - **前置步骤（避免派发未注册 ID，遵守 `AGENTS.md` §1.1）**：
-  1. 用户确认 `猪人` 是新建 `boarfolk` 还是复用 `orc`（以及是否一并把其余 7/8 族做成 `base + elite` 双模块）。
-  2. 先在 `src/content/world_registry/20_ecology/species.json` 补齐缺失的世界观卡（7–8 张）+ 为新包 `pack_fauna_creature_families_expansion_a`（暂定名）在 `manifest.json` 注册精确 `entry.id` 占位描述符（与 `pack_fauna_creature_families_hostiles` 同构，14–16 个独立 `fam_*.js` 模块）。
+  1. **已完成**：用户已确认新建独立 `boarfolk`（共 8 族净新增，每族做 `base + elite` 双模块 = **16 个** `fam_*.js`）。
+  2. **已完成**：已在 `src/content/world_registry/20_ecology/species.json` 补齐缺失的 **7 张**世界观卡（`dragonkin`、`boarfolk`、`antfolk`、`goatman`、`vampire`、`werewolf`、`dryad`；`lizardfolk` 与 `treant` 原已有卡，并已为 `treant` 补充别名 `树妖`，总计 `70` 条）；Phase 4A 队列与备选经典 11 族（**22 个** `fam_*.js`）一并登记至 `docs/voxel_v3/queues/session5_phase4_plan.json`（目标聚合包 `pack_fauna_creature_families_expansion`，目录 `src/content/packs/fauna/creature_families_expansion/`，交付后由主控聚合写入 `index.js` 与 `manifest.json`，与 `pack_fauna_creature_families_hostiles` 完全同构）。
 - **为什么暂不等全套进化/角色代码才建模？**
-  - 按 01 号文档 §2.3，3D 模型只负责**物种基础骨架 + 基础/精英两套体型与可分离部位/挂点**，角色（战士/法师/盾卫/刺客/奶妈/战略）通过**共享可穿戴装备与配色**在运行时装配，进化则通过**切换物种模型 ID**（如 `lizardfolk -> dragonkin`）实现。因此 **8 个新族群的 3D 模型完全可以先行排期生产**，不会因为后续进化/角色机制细化而推翻重做。
-- **跨会话负载均衡建议（照顾 Session 5 较慢）**：
-  - 当前 S2 / S4 new / S5 正在跑 **Phase 3（389 件）**。待三者中 **S4 new（141 件道具/武器，通常最快）或 S2（140 栋建筑）** 率先交卷后，可将本批 **14–16 个新野怪族群模块** 拆成 **4 波 × 4 席** 优先分流给先空出来的会话（例如 S4 new 接 8 件、S2 接 8 件，或与 S5 三分各 5–6 件），不再全部压在 S5 单会话上。
+  - 按 01 号文档 §2.3，3D 模型只负责**物种基础骨架 + 基础/精英两套体型与可分离部位/挂点**，角色（战士/法师/盾卫/射手/刺客/奶妈及战略副标签）通过**共享可穿戴装备与配色**在运行时装配，进化则通过**切换物种模型 ID**（如 `lizardfolk -> dragonkin`）实现。因此 **8 个新族群 + 11 个经典族群（共 38 个 `fam_*.js`）完全可以先行排期生产**，不会因为后续进化/角色机制细化而推翻重做。
+- **Phase 4 派发落地**：
+  - 本批 **16 个新野怪模块**（`P4F01..04`）与 **22 个经典族群模块**（`P4F05..10`）已与 `80` 件 `dish_tableware`（`P4F10..30`）一并排入 **Session 5**（共 `118` 件 / `30` 波）；剩余 `90` 件 `weapon_tool` 与 `50` 栋 `levels_disconnected` 建筑排入 **Session 4 新**（共 `140` 件 / `35` 波）。

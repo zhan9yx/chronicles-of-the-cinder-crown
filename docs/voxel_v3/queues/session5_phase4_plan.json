@@ -1,0 +1,745 @@
+{
+  "session": "S5_PHASE4",
+  "waves": [
+    {
+      "id": "P4F01",
+      "entries": [
+        {
+          "id": "cfam_boarfolk_base",
+          "owner": "neon01",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_boarfolk_elite",
+          "owner": "neon02",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_dragonkin_base",
+          "owner": "neon03",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_dragonkin_elite",
+          "owner": "neon04",
+          "packId": "pack_fauna_creature_families_expansion"
+        }
+      ]
+    },
+    {
+      "id": "P4F02",
+      "entries": [
+        {
+          "id": "cfam_treant_base",
+          "owner": "neon01",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_treant_elite",
+          "owner": "neon02",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_antfolk_base",
+          "owner": "neon03",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_antfolk_elite",
+          "owner": "neon04",
+          "packId": "pack_fauna_creature_families_expansion"
+        }
+      ]
+    },
+    {
+      "id": "P4F03",
+      "entries": [
+        {
+          "id": "cfam_goatman_base",
+          "owner": "neon01",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_goatman_elite",
+          "owner": "neon02",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_vampire_base",
+          "owner": "neon03",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_vampire_elite",
+          "owner": "neon04",
+          "packId": "pack_fauna_creature_families_expansion"
+        }
+      ]
+    },
+    {
+      "id": "P4F04",
+      "entries": [
+        {
+          "id": "cfam_werewolf_base",
+          "owner": "neon01",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_werewolf_elite",
+          "owner": "neon02",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_dryad_base",
+          "owner": "neon03",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_dryad_elite",
+          "owner": "neon04",
+          "packId": "pack_fauna_creature_families_expansion"
+        }
+      ]
+    },
+    {
+      "id": "P4F05",
+      "entries": [
+        {
+          "id": "cfam_troll_base",
+          "owner": "neon01",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_troll_elite",
+          "owner": "neon02",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_ghoul_base",
+          "owner": "neon03",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_ghoul_elite",
+          "owner": "neon04",
+          "packId": "pack_fauna_creature_families_expansion"
+        }
+      ]
+    },
+    {
+      "id": "P4F06",
+      "entries": [
+        {
+          "id": "cfam_ghost_base",
+          "owner": "neon01",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_ghost_elite",
+          "owner": "neon02",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_griffin_base",
+          "owner": "neon03",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_griffin_elite",
+          "owner": "neon04",
+          "packId": "pack_fauna_creature_families_expansion"
+        }
+      ]
+    },
+    {
+      "id": "P4F07",
+      "entries": [
+        {
+          "id": "cfam_harpy_base",
+          "owner": "neon01",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_harpy_elite",
+          "owner": "neon02",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_giant_rat_base",
+          "owner": "neon03",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_giant_rat_elite",
+          "owner": "neon04",
+          "packId": "pack_fauna_creature_families_expansion"
+        }
+      ]
+    },
+    {
+      "id": "P4F08",
+      "entries": [
+        {
+          "id": "cfam_man_eating_plant_base",
+          "owner": "neon01",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_man_eating_plant_elite",
+          "owner": "neon02",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_fire_elemental_base",
+          "owner": "neon03",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_fire_elemental_elite",
+          "owner": "neon04",
+          "packId": "pack_fauna_creature_families_expansion"
+        }
+      ]
+    },
+    {
+      "id": "P4F09",
+      "entries": [
+        {
+          "id": "cfam_ice_elemental_base",
+          "owner": "neon01",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_ice_elemental_elite",
+          "owner": "neon02",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_bandit_base",
+          "owner": "neon03",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_bandit_elite",
+          "owner": "neon04",
+          "packId": "pack_fauna_creature_families_expansion"
+        }
+      ]
+    },
+    {
+      "id": "P4F10",
+      "entries": [
+        {
+          "id": "cfam_snow_leopard_base",
+          "owner": "neon01",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "cfam_snow_leopard_elite",
+          "owner": "neon02",
+          "packId": "pack_fauna_creature_families_expansion"
+        },
+        {
+          "id": "c11_snk_almond_honey_waffles",
+          "owner": "neon03",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_berry_millefeuille_tart",
+          "owner": "neon04",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        }
+      ]
+    },
+    {
+      "id": "P4F11",
+      "entries": [
+        {
+          "id": "c11_snk_birch_wildmushroom_hotpot",
+          "owner": "neon01",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_birchsap_clear_carafe",
+          "owner": "neon02",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_braised_tofu_claypot",
+          "owner": "neon03",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_candied_hawthorn_sticks",
+          "owner": "neon04",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        }
+      ]
+    },
+    {
+      "id": "P4F12",
+      "entries": [
+        {
+          "id": "c11_snk_caramel_custard_ramekin",
+          "owner": "neon01",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_charcoal_cumin_skewers",
+          "owner": "neon02",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_cheesy_baked_mashbowl",
+          "owner": "neon03",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_claret_braised_oxtail",
+          "owner": "neon04",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        }
+      ]
+    },
+    {
+      "id": "P4F13",
+      "entries": [
+        {
+          "id": "c11_snk_creamy_clam_chowder",
+          "owner": "neon01",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_crispy_onion_meatpie",
+          "owner": "neon02",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_dwarven_rye_hardtack",
+          "owner": "neon03",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_garlic_butter_prawns",
+          "owner": "neon04",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        }
+      ]
+    },
+    {
+      "id": "P4F14",
+      "entries": [
+        {
+          "id": "c11_snk_griddle_oyster_omelet",
+          "owner": "neon01",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_harbor_fish_potatowedge",
+          "owner": "neon02",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_herbroast_whole_poussin",
+          "owner": "neon03",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_honey_oat_trailcake",
+          "owner": "neon04",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        }
+      ]
+    },
+    {
+      "id": "P4F15",
+      "entries": [
+        {
+          "id": "c11_snk_hunter_spiced_sausage",
+          "owner": "neon01",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_ironpot_tundra_lambstew",
+          "owner": "neon02",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_lotusleaf_sticky_rolls",
+          "owner": "neon03",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_mint_lemon_sparkler",
+          "owner": "neon04",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        }
+      ]
+    },
+    {
+      "id": "P4F16",
+      "entries": [
+        {
+          "id": "c11_snk_mulled_claret_cinnamon",
+          "owner": "neon01",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_nut_cranberry_pemmican",
+          "owner": "neon02",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_oilherb_fish_preserve",
+          "owner": "neon03",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_osmanthus_iced_plumtea",
+          "owner": "neon04",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        }
+      ]
+    },
+    {
+      "id": "P4F17",
+      "entries": [
+        {
+          "id": "c11_snk_saffron_seafood_ricepan",
+          "owner": "neon01",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_saltcured_duckleg_pack",
+          "owner": "neon02",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_sauerkraut_sausage_skillet",
+          "owner": "neon03",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_sesame_naan_meatpocket",
+          "owner": "neon04",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        }
+      ]
+    },
+    {
+      "id": "P4F18",
+      "entries": [
+        {
+          "id": "c11_snk_steaming_bamboo_porkbuns",
+          "owner": "neon01",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_stout_roast_porkknuckle",
+          "owner": "neon02",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_toasted_mallow_cocoa",
+          "owner": "neon03",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c11_snk_waxsealed_smoked_jerky",
+          "owner": "neon04",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        }
+      ]
+    },
+    {
+      "id": "P4F19",
+      "entries": [
+        {
+          "id": "c11_snk_whole_crispy_suckling",
+          "owner": "neon01",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c2_dish_casserole_mistfen_lotus_duck_soup",
+          "owner": "neon02",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        },
+        {
+          "id": "c2_dish_copperpot_mandrake_cream_stew",
+          "owner": "neon03",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        },
+        {
+          "id": "c2_dish_flagon_emeraldbough_elderflower_mead",
+          "owner": "neon04",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        }
+      ]
+    },
+    {
+      "id": "P4F20",
+      "entries": [
+        {
+          "id": "c2_dish_goblet_chilled_slime_berry_parfait",
+          "owner": "neon01",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        },
+        {
+          "id": "c2_dish_ing_muted_mandrake_tuber_basket",
+          "owner": "neon02",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        },
+        {
+          "id": "c2_dish_ironplate_spicy_salamander_loin",
+          "owner": "neon03",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        },
+        {
+          "id": "c2_dish_shellbowl_steamed_mimic_crab_roe",
+          "owner": "neon04",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        }
+      ]
+    },
+    {
+      "id": "P4F21",
+      "entries": [
+        {
+          "id": "c2_dish_skillet_seared_myconid_steak",
+          "owner": "neon01",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        },
+        {
+          "id": "c2_dish_slate_frostserpent_sashimi_boat",
+          "owner": "neon02",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        },
+        {
+          "id": "c2_dish_tankard_copperanvil_peat_malt_ale",
+          "owner": "neon03",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        },
+        {
+          "id": "c2_dish_wok_garlic_living_armor_stirfry",
+          "owner": "neon04",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        }
+      ]
+    },
+    {
+      "id": "P4F22",
+      "entries": [
+        {
+          "id": "c5_cul_bamboo_steamer_crab_roe_soup_buns",
+          "owner": "neon01",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        },
+        {
+          "id": "c5_cul_castiron_skillet_sausage_butter_mash",
+          "owner": "neon02",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        },
+        {
+          "id": "c5_cul_copper_pot_beef_root_hot_stew",
+          "owner": "neon03",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        },
+        {
+          "id": "c5_cul_earthen_stove_spiced_mulled_wine",
+          "owner": "neon04",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        }
+      ]
+    },
+    {
+      "id": "P4F23",
+      "entries": [
+        {
+          "id": "c5_cul_oak_board_aged_cheese_cured_ham",
+          "owner": "neon01",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        },
+        {
+          "id": "c5_cul_ruby_claret_carafe_twin_goblets",
+          "owner": "neon02",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        },
+        {
+          "id": "c5_cul_two_tier_porcelain_berry_scone_stand",
+          "owner": "neon03",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        },
+        {
+          "id": "c5_cul_wicker_basket_orchard_fruit_grapes",
+          "owner": "neon04",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        }
+      ]
+    },
+    {
+      "id": "P4F24",
+      "entries": [
+        {
+          "id": "c7_tav_air_dried_sausage_board",
+          "owner": "neon01",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c7_tav_autumn_apple_golden_cider",
+          "owner": "neon02",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c7_tav_blueberry_cream_cheese_pie",
+          "owner": "neon03",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c7_tav_brined_olive_mezze_dish",
+          "owner": "neon04",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        }
+      ]
+    },
+    {
+      "id": "P4F25",
+      "entries": [
+        {
+          "id": "c7_tav_brook_honey_sweet_mead",
+          "owner": "neon01",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c7_tav_butter_flaky_croissant",
+          "owner": "neon02",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c7_tav_caramel_baked_custard",
+          "owner": "neon03",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c7_tav_chargrilled_lamb_leg_chop",
+          "owner": "neon04",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        }
+      ]
+    },
+    {
+      "id": "P4F26",
+      "entries": [
+        {
+          "id": "c7_tav_claypot_braised_wild_hare",
+          "owner": "neon01",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c7_tav_cream_braised_clams",
+          "owner": "neon02",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c7_tav_crispy_roast_suckling_pig",
+          "owner": "neon03",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c7_tav_herb_seared_fish_fillet",
+          "owner": "neon04",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        }
+      ]
+    },
+    {
+      "id": "P4F27",
+      "entries": [
+        {
+          "id": "c7_tav_honey_almond_sponge_cake",
+          "owner": "neon01",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c7_tav_iced_mint_summer_ale",
+          "owner": "neon02",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c7_tav_mushroom_stuffed_chicken_wings",
+          "owner": "neon03",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c7_tav_oak_aged_dark_stout",
+          "owner": "neon04",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        }
+      ]
+    },
+    {
+      "id": "P4F28",
+      "entries": [
+        {
+          "id": "c7_tav_orchard_brandy_decanter",
+          "owner": "neon01",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c7_tav_osmanthus_steamed_rice_cakes",
+          "owner": "neon02",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c7_tav_peppered_fried_river_shrimp",
+          "owner": "neon03",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c7_tav_red_copper_wine_warmer_set",
+          "owner": "neon04",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        }
+      ]
+    },
+    {
+      "id": "P4F29",
+      "entries": [
+        {
+          "id": "c7_tav_red_wine_braised_brisket",
+          "owner": "neon01",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c7_tav_sauerkraut_smoked_sausage_pot",
+          "owner": "neon02",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c7_tav_sesame_crisp_biscuit_basket",
+          "owner": "neon03",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c7_tav_sizzling_ironplate_venison",
+          "owner": "neon04",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        }
+      ]
+    },
+    {
+      "id": "P4F30",
+      "entries": [
+        {
+          "id": "c7_tav_smoked_cured_ham_stand",
+          "owner": "neon01",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c7_tav_tangerine_peel_yellow_wine",
+          "owner": "neon02",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        }
+      ]
+    }
+  ]
+}
