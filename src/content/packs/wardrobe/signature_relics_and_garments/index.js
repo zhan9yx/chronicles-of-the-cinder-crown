@@ -24,6 +24,18 @@ import { SIGNATURE_GARMENT_SPECS } from './sculptorsSignatureGarments.js';
 import { SIGNATURE_RELIC_SPECS } from './sculptorsSignatureRelics.js';
 import { upgradeSignaturePart1Entry } from './mastercraftPart1.js';
 import { MASTER, upgradeSignaturePart2Entry } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p45Mod0 from './p5r_amber_beetle_band.js';
+import * as _p45Mod1 from './p5r_chime_repeater_watch.js';
+import * as _p45Mod2 from './p5r_colossus_bone_medal.js';
+import * as _p45Mod3 from './p5r_copperanvil_warmjade.js';
+import * as _p45Mod4 from './p5r_freeport_trade_emblem.js';
+import * as _p45Mod5 from './p5r_frostgate_boneflute_charm.js';
+import * as _p45Mod6 from './p5r_openwork_astral_watch.js';
+import * as _p45Mod7 from './p5r_pioneer_iron_badge.js';
+import * as _p45Mod8 from './p5r_silvermirror_moonstone.js';
+import * as _p45Mod9 from './p5r_twin_conch_gold_band.js';
+import * as _p45Mod10 from './p5r_veinsilver_signet_band.js';
 
 export const SIGNATURE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -382,7 +394,7 @@ export { SIG_SHARED_MATERIAL_KEYS, parseDyeHex };
 
 const activePackDisposers = new Set();
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   craftTier: MASTER,
   packId: 'pack_c9_signature_relics_and_garments',
@@ -448,5 +460,20 @@ export const pack = Object.freeze({
     activePackDisposers.clear();
   },
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c9_sig_relic_amber_beetle_band: Object.freeze({ mod: _p45Mod0, vs: 0.005, span: Object.freeze([60, 56, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1125, y: 0.0, z: -0.1125 }), max: Object.freeze({ x: 0.1125, y: 0.255, z: 0.1125 }) }) }),
+  c9_sig_relic_chime_repeater_watch: Object.freeze({ mod: _p45Mod1, vs: 0.00625, span: Object.freeze([62, 54, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1531, y: 0.0, z: -0.1375 }), max: Object.freeze({ x: 0.1531, y: 0.275, z: 0.1375 }) }) }),
+  c9_sig_relic_colossus_bone_medal: Object.freeze({ mod: _p45Mod2, vs: 0.007812, span: Object.freeze([48, 56, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1445, y: 0.0, z: -0.1133 }), max: Object.freeze({ x: 0.1445, y: 0.4219, z: 0.1133 }) }) }),
+  c9_sig_relic_copperanvil_warmjade: Object.freeze({ mod: _p45Mod3, vs: 0.005, span: Object.freeze([64, 72, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.115, y: 0.0, z: -0.0475 }), max: Object.freeze({ x: 0.115, y: 0.36, z: 0.0475 }) }) }),
+  c9_sig_relic_freeport_trade_emblem: Object.freeze({ mod: _p45Mod4, vs: 0.005, span: Object.freeze([60, 64, 50]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1125, y: 0.0, z: -0.0775 }), max: Object.freeze({ x: 0.1125, y: 0.31, z: 0.0775 }) }) }),
+  c9_sig_relic_frostgate_boneflute_charm: Object.freeze({ mod: _p45Mod5, vs: 0.00625, span: Object.freeze([68, 38, 34]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1812, y: 0.0, z: -0.0531 }), max: Object.freeze({ x: 0.1812, y: 0.1625, z: 0.0531 }) }) }),
+  c9_sig_relic_openwork_astral_watch: Object.freeze({ mod: _p45Mod6, vs: 0.007812, span: Object.freeze([48, 54, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1523, y: 0.0, z: -0.1055 }), max: Object.freeze({ x: 0.1523, y: 0.3828, z: 0.1055 }) }) }),
+  c9_sig_relic_pioneer_iron_badge: Object.freeze({ mod: _p45Mod7, vs: 0.005, span: Object.freeze([60, 62, 50]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1125, y: 0.0, z: -0.0775 }), max: Object.freeze({ x: 0.1125, y: 0.295, z: 0.0775 }) }) }),
+  c9_sig_relic_silvermirror_moonstone: Object.freeze({ mod: _p45Mod8, vs: 0.005, span: Object.freeze([60, 72, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1025, y: 0.0, z: -0.0825 }), max: Object.freeze({ x: 0.1025, y: 0.285, z: 0.0825 }) }) }),
+  c9_sig_relic_twin_conch_gold_band: Object.freeze({ mod: _p45Mod9, vs: 0.005, span: Object.freeze([56, 50, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1025, y: 0.0, z: -0.11 }), max: Object.freeze({ x: 0.1025, y: 0.21, z: 0.11 }) }) }),
+  c9_sig_relic_veinsilver_signet_band: Object.freeze({ mod: _p45Mod10, vs: 0.005, span: Object.freeze([60, 54, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1075, y: 0.0, z: -0.1075 }), max: Object.freeze({ x: 0.1075, y: 0.245, z: 0.1075 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

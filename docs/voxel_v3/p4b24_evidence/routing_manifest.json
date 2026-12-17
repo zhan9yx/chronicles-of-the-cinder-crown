@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B24",
+  "generatedAt": "2026-12-17T08:03:28.941Z",
+  "entries": [
+    {
+      "id": "c1_lab_karst_river_stonewheel_watermill",
+      "packId": "pack_c1_labyrinth_structures_enclaves",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/labyrinth_structures/p4s2_karst_river_stonewheel_watermill.js",
+      "bytes": 40901,
+      "sha256": "040b3a5b21e1ce28b6c6d4c7004dcf0241db71b8702fd81389d60244312551f1"
+    },
+    {
+      "id": "c1_lab_monster_chef_ironpot_safehouse",
+      "packId": "pack_c1_labyrinth_structures_enclaves",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/p4s2_monster_chef_ironpot_safehouse.js",
+      "bytes": 30459,
+      "sha256": "591a42828d2c8b9f8d6a9d3276693831980ba3ebde70ebbdeffccf9cb17e0444"
+    },
+    {
+      "id": "c1_lab_obsidian_geothermal_forge_hut",
+      "packId": "pack_c1_labyrinth_structures_enclaves",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/p4s2_obsidian_geothermal_forge_hut.js",
+      "bytes": 25254,
+      "sha256": "811198d7204b3a39485734c7afb0aeb144e0d8639005c238ddf4e221ead91589"
+    },
+    {
+      "id": "c1_lab_orcish_subterranean_granary_cabin",
+      "packId": "pack_c1_labyrinth_structures_enclaves",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/p4s2_orcish_subterranean_granary_cabin.js",
+      "bytes": 26039,
+      "sha256": "e12705dcc3105616beb1290a94f103a5e92826567db759f8fbe6368bd054a40e"
+    }
+  ]
+}

@@ -68,6 +68,14 @@ import * as _p2Mod28 from './b6_p2_venomsac_bellow_toad.js';
 import * as _p2Mod29 from './b6_p2_venomthorn_crest_lizard.js';
 import * as _p2Mod30 from './b6_p2_voltfin_tiger_landshark.js';
 import * as _p2Mod31 from './b6_p2_windblade_horned_drake.js';
+import * as _p45Mod0 from './p5r_mhb_prt_boulder_armadillo_rimeshell.js';
+import * as _p45Mod1 from './p5r_mhb_prt_burrow_beetle_amethystback.js';
+import * as _p45Mod2 from './p5r_mhb_prt_firejet_lizard_flamesac.js';
+import * as _p45Mod3 from './p5r_mhb_prt_gallop_beast_thunderhorn.js';
+import * as _p45Mod4 from './p5r_mhb_prt_maul_bear_padhide.js';
+import * as _p45Mod5 from './p5r_mhb_prt_mimic_mantis_jadeblade.js';
+import * as _p45Mod6 from './p5r_mhb_prt_ramhorn_drake_redhorn.js';
+import * as _p45Mod7 from './p5r_mhb_prt_sawclaw_crab_pincerplate.js';
 
 export {
   EIGHT_ECOSYSTEM_BIOMES,
@@ -605,6 +613,14 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c11_mhb_mon_venomthorn_crest_lizard: Object.freeze({ mod: _p2Mod29, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.43, y: 0.0, z: -1.4 }), max: Object.freeze({ x: 0.43, y: 0.72, z: 1.4 }) }) }),
   c11_mhb_mon_voltfin_tiger_landshark: Object.freeze({ mod: _p2Mod30, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.592, y: 0.0, z: -1.68 }), max: Object.freeze({ x: 0.592, y: 1.504, z: 1.68 }) }) }),
   c11_mhb_mon_windblade_horned_drake: Object.freeze({ mod: _p2Mod31, creature: true, vs: 0.025, bounds: Object.freeze({ min: Object.freeze({ x: -1.5125, y: 0.0, z: -1.1875 }), max: Object.freeze({ x: 1.5125, y: 1.025, z: 1.1875 }) }) }),
+  c11_mhb_prt_boulder_armadillo_rimeshell: Object.freeze({ mod: _p45Mod0, vs: 0.012, span: Object.freeze([54, 38, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.222, y: 0.0, z: -0.168 }), max: Object.freeze({ x: 0.222, y: 0.384, z: 0.168 }) }) }),
+  c11_mhb_prt_burrow_beetle_amethystback: Object.freeze({ mod: _p45Mod1, vs: 0.015, span: Object.freeze([44, 40, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2175, y: 0.0, z: -0.24 }), max: Object.freeze({ x: 0.2175, y: 0.555, z: 0.24 }) }) }),
+  c11_mhb_prt_firejet_lizard_flamesac: Object.freeze({ mod: _p45Mod2, vs: 0.005, span: Object.freeze([56, 44, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1175, y: 0.0, z: -0.0975 }), max: Object.freeze({ x: 0.1175, y: 0.215, z: 0.0975 }) }) }),
+  c11_mhb_prt_gallop_beast_thunderhorn: Object.freeze({ mod: _p45Mod3, vs: 0.008, span: Object.freeze([64, 44, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2, y: 0.0, z: -0.108 }), max: Object.freeze({ x: 0.2, y: 0.312, z: 0.108 }) }) }),
+  c11_mhb_prt_maul_bear_padhide: Object.freeze({ mod: _p45Mod4, vs: 0.012, span: Object.freeze([54, 44, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.24, y: 0.0, z: -0.126 }), max: Object.freeze({ x: 0.24, y: 0.504, z: 0.126 }) }) }),
+  c11_mhb_prt_mimic_mantis_jadeblade: Object.freeze({ mod: _p45Mod5, vs: 0.015, span: Object.freeze([54, 34, 24]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3225, y: 0.0, z: -0.0975 }), max: Object.freeze({ x: 0.3225, y: 0.45, z: 0.0975 }) }) }),
+  c11_mhb_prt_ramhorn_drake_redhorn: Object.freeze({ mod: _p45Mod6, vs: 0.005, span: Object.freeze([64, 44, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.12, y: 0.0, z: -0.0625 }), max: Object.freeze({ x: 0.12, y: 0.19, z: 0.0625 }) }) }),
+  c11_mhb_prt_sawclaw_crab_pincerplate: Object.freeze({ mod: _p45Mod7, vs: 0.008, span: Object.freeze([66, 44, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.212, y: 0.0, z: -0.092 }), max: Object.freeze({ x: 0.212, y: 0.328, z: 0.092 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

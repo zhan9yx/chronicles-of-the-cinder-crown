@@ -1,0 +1,79 @@
+{
+  "wave": "P5F15",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c10_run_crossroad_windward_stele",
+      "part": "R",
+      "ok": true,
+      "lod0": 32252,
+      "lod1": 9740,
+      "lodRatio": 0.302,
+      "drawCalls": 4,
+      "colors": 3014,
+      "minY": 0,
+      "mats": [
+        "matte_organic",
+        "metallic_forged",
+        "translucent_crystal",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c10_run_forester_antler_shrine",
+      "part": "R",
+      "ok": true,
+      "lod0": 28940,
+      "lod1": 9064,
+      "lodRatio": 0.3132,
+      "drawCalls": 4,
+      "colors": 3167,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "emissive_rune",
+        "metallic_forged",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c10_run_pearl_diver_shell_shrine",
+      "part": "R",
+      "ok": true,
+      "lod0": 38388,
+      "lod1": 10576,
+      "lodRatio": 0.2755,
+      "drawCalls": 4,
+      "colors": 6962,
+      "minY": 0,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "metallic_forged",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c10_run_roadside_earth_shrine",
+      "part": "R",
+      "ok": true,
+      "lod0": 31608,
+      "lod1": 9992,
+      "lodRatio": 0.3161,
+      "drawCalls": 4,
+      "colors": 3168,
+      "minY": 0,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "metallic_forged",
+        "emissive_glow"
+      ],
+      "errors": []
+    }
+  ]
+}

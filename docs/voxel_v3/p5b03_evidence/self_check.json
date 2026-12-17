@@ -1,0 +1,315 @@
+{
+  "wave": "P5B03",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c10_urb_bootblack_footrest",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_bootblack_footrest.js",
+      "bytes": 22962,
+      "sha256": "a09a028938d1c75e227390b4b4614ecb087d80e65ce3a0967525ae2b17c05f15",
+      "lod0": {
+        "vertices": 19516,
+        "draws": 8,
+        "bufMinY": 0,
+        "bufMaxY": 0.6,
+        "distinctColorCount": 2254,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 204,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "bootblack_polish_drawer",
+            "pos": [
+              0,
+              0.072,
+              0.15
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.108,
+            "worldMinY": 0.072,
+            "worldMaxY": 0.18,
+            "verts": 1940
+          },
+          {
+            "name": "bootblack_wax_lid",
+            "pos": [
+              -0.234,
+              0.306,
+              -0.018
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.036,
+            "worldMinY": 0.306,
+            "worldMaxY": 0.342,
+            "verts": 492
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 8396,
+        "draws": 8,
+        "bufMinY": 0,
+        "bufMaxY": 0.6
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "storage",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_urb_brass_windproof_lamp",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_brass_windproof_lamp.js",
+      "bytes": 20289,
+      "sha256": "9794c21ade531e3c17f4e4c7a9b74e1a5db61c2debe47b3b30846d60b73c86be",
+      "lod0": {
+        "vertices": 15952,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.65,
+        "distinctColorCount": 2140,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 200,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "lamp_bail_handle",
+            "pos": [
+              -0.0125,
+              1.3,
+              -0.0125
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.35,
+            "worldMinY": 1.3,
+            "worldMaxY": 1.65,
+            "verts": 556
+          },
+          {
+            "name": "lamp_wick_knob",
+            "pos": [
+              0.2,
+              0.775,
+              -0.0125
+            ],
+            "localMinY": -0.075,
+            "localMaxY": 0.075,
+            "worldMinY": 0.7,
+            "worldMaxY": 0.85,
+            "verts": 308
+          },
+          {
+            "name": "lamp_glass_door",
+            "pos": [
+              -0.1375,
+              1.025,
+              0.15
+            ],
+            "localMinY": -0.1625,
+            "localMaxY": 0.1625,
+            "worldMinY": 0.8625,
+            "worldMaxY": 1.1875,
+            "verts": 852
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 5824,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.65
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 3,
+        "portKinds": [
+          "light",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_urb_claypot_geranium_box",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_claypot_geranium_box.js",
+      "bytes": 17123,
+      "sha256": "60aa557d8a5fe45432a2b3644389176001f9dde6505bcf4cd2c789a49dbb9d51",
+      "lod0": {
+        "vertices": 52564,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 0.792,
+        "distinctColorCount": 6708,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 168,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": []
+      },
+      "lod1": {
+        "vertices": 15084,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 0.792
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 3,
+        "portKinds": [
+          "resource",
+          "light",
+          "clue"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 0
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_urb_cobbler_repair_kitbox",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_cobbler_repair_kitbox.js",
+      "bytes": 17688,
+      "sha256": "89ee2e744a865cbb7bc440f4663a0f017f8fec4fe998208d061d8ae292347e7e",
+      "lod0": {
+        "vertices": 23124,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 0.624,
+        "distinctColorCount": 2159,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 48,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "cobbler_thread_drawer",
+            "pos": [
+              -0.126,
+              0.132,
+              0.144
+            ],
+            "localMinY": -0.048,
+            "localMaxY": 0.048,
+            "worldMinY": 0.084,
+            "worldMaxY": 0.18,
+            "verts": 1144
+          },
+          {
+            "name": "cobbler_top_flap_lid",
+            "pos": [
+              -0.228,
+              0.33,
+              -0.108
+            ],
+            "localMinY": -0.012,
+            "localMaxY": 0.024,
+            "worldMinY": 0.318,
+            "worldMaxY": 0.354,
+            "verts": 348
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 8980,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 0.624
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "seat",
+          "storage",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon04"
+    }
+  ]
+}

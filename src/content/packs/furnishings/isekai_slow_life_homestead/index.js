@@ -43,6 +43,22 @@ import * as _p3Mod0 from './p3a_brick_wood_pottery_kiln.js';
 import * as _p3Mod1 from './p3a_hearthside_bookcase.js';
 import * as _p3Mod2 from './p3a_net_drying_rack.js';
 import * as _p3Mod3 from './p3a_sugar_iron_cauldron_stove.js';
+import * as _p45Mod0 from './p5f_beeswax_candle_bench.js';
+import * as _p45Mod1 from './p5f_brewing_oak_cask.js';
+import * as _p45Mod2 from './p5f_carpenter_planing_bench.js';
+import * as _p45Mod3 from './p5f_compost_ferment_bin.js';
+import * as _p45Mod4 from './p5f_copper_alembic_still.js';
+import * as _p45Mod5 from './p5f_courtyard_wood_swing.js';
+import * as _p45Mod6 from './p5f_gabled_wood_beehive.js';
+import * as _p45Mod7 from './p5f_hide_stretching_frame.js';
+import * as _p45Mod8 from './p5f_patio_tea_table.js';
+import * as _p45Mod9 from './p5f_sloped_wood_henhouse.js';
+import * as _p45Mod10 from './p5f_stone_flour_quern.js';
+import * as _p45Mod11 from './p5f_timber_livestock_pen.js';
+import * as _p45Mod12 from './p5f_willow_fish_creel.js';
+import * as _p45Mod13 from './p5f_wood_chopping_block.js';
+import * as _p45Mod14 from './p5f_wood_milking_stand.js';
+import * as _p45Mod15 from './p5f_wool_shearing_table.js';
 
 export const HOMESTEAD_RECIPE_MAP = Object.freeze({
   ...HOMESTEAD_FARM_LIVESTOCK_RECIPES,
@@ -1666,6 +1682,22 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c6_home_hearthside_bookcase: Object.freeze({ mod: _p3Mod1, vs: 0.02, span: Object.freeze([160, 128, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -1.53, y: 0.0, z: -0.48 }), max: Object.freeze({ x: 1.53, y: 2.48, z: 0.48 }) }), furnishingMeta: {"id": "c6_home_hearthside_bookcase", "itemId": "c6_home_hearthside_bookcase", "kind": "fireplace_bookcase_wall", "nameZh": "壁炉书架", "nameEn": "Cozy Brick Fireplace and Flanking Oak Bookcase Wall", "category": "furnishing", "archetype": "PlaceableInteriorFurnishingBase", "baseClass": "PlaceableInteriorFurnishingBase", "voxelSizeMeters": 0.02, "grade": 0, "gridDims": [160, 128, 56], "flueCount": 1, "hearthCount": 1, "emissiveHearthGlow": true, "materials": ["warm_hearth_brick", "honey_oak_cabinetry", "slate_hearth_apron", "wrought_iron_and_brass", "emissive_hearth_embers_and_candles"]} }),
   c6_home_net_drying_rack: Object.freeze({ mod: _p3Mod2, vs: 0.017, span: Object.freeze([136, 122, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -1.0965, y: 0.0, z: -0.3995 }), max: Object.freeze({ x: 1.0965, y: 1.938, z: 0.3995 }) }), kineticParts: [], furnishingMeta: {"entryId": "c6_home_net_drying_rack", "surfaceTopY": 0.459, "storageProfile": {"slots": 6, "capacityKg": 30}, "interactionSockets": [{"id": "sock_net_rack_front", "actionId": "mend_fishing_net", "actorAnchor": "feet", "approachLocal": {"position": {"x": 0, "y": 0, "z": 0.88}}, "contactLocal": {"position": {"x": 0, "y": 0, "z": 0.58}}, "exitLocal": {"position": {"x": 0, "y": 0, "z": 1.02}}, "yawRad": 3.141592653589793}, {"id": "sock_mending_bench_seat", "actionId": "sit_mending_bench", "actorAnchor": "feet", "approachLocal": {"position": {"x": 0, "y": 0, "z": 0.78}}, "contactLocal": {"position": {"x": 0, "y": 0, "z": 0.44}}, "exitLocal": {"position": {"x": 0, "y": 0, "z": 0.92}}, "yawRad": 0}, {"id": "sock_lower_slat_rack", "actionId": "access_lower_net_rack", "actorAnchor": "feet", "approachLocal": {"position": {"x": -0.52, "y": 0, "z": 0.86}}, "contactLocal": {"position": {"x": -0.52, "y": 0, "z": 0.56}}, "exitLocal": {"position": {"x": -0.52, "y": 0, "z": 1}}, "yawRad": 3.141592653589793}]} }),
   c6_home_sugar_iron_cauldron_stove: Object.freeze({ mod: _p3Mod3, vs: 0.02, span: Object.freeze([116, 132, 92]), bounds: Object.freeze({ min: Object.freeze({ x: -1.08, y: 0.0, z: -0.84 }), max: Object.freeze({ x: 1.08, y: 2.56, z: 0.84 }) }), kineticParts: [] }),
+  c6_home_beeswax_candle_bench: Object.freeze({ mod: _p45Mod0, vs: 0.018, span: Object.freeze([109, 96, 61]), bounds: Object.freeze({ min: Object.freeze({ x: -0.909, y: 0.0, z: -0.477 }), max: Object.freeze({ x: 0.909, y: 1.656, z: 0.477 }) }) }),
+  c6_home_brewing_oak_cask: Object.freeze({ mod: _p45Mod1, vs: 0.016, span: Object.freeze([104, 104, 78]), bounds: Object.freeze({ min: Object.freeze({ x: -0.704, y: 0.0, z: -0.528 }), max: Object.freeze({ x: 0.704, y: 1.536, z: 0.528 }) }) }),
+  c6_home_carpenter_planing_bench: Object.freeze({ mod: _p45Mod2, vs: 0.02, span: Object.freeze([108, 88, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -1.0, y: 0.0, z: -0.44 }), max: Object.freeze({ x: 1.0, y: 1.72, z: 0.44 }) }) }),
+  c6_home_compost_ferment_bin: Object.freeze({ mod: _p45Mod3, vs: 0.02, span: Object.freeze([92, 72, 50]), bounds: Object.freeze({ min: Object.freeze({ x: -0.87, y: 0.0, z: -0.4 }), max: Object.freeze({ x: 0.87, y: 1.38, z: 0.4 }) }) }),
+  c6_home_copper_alembic_still: Object.freeze({ mod: _p45Mod4, vs: 0.018, span: Object.freeze([106, 96, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.864, y: 0.0, z: -0.36 }), max: Object.freeze({ x: 0.864, y: 1.674, z: 0.36 }) }) }),
+  c6_home_courtyard_wood_swing: Object.freeze({ mod: _p45Mod5, vs: 0.018, span: Object.freeze([136, 130, 84]), bounds: Object.freeze({ min: Object.freeze({ x: -1.116, y: 0.0, z: -0.648 }), max: Object.freeze({ x: 1.116, y: 2.34, z: 0.648 }) }) }),
+  c6_home_gabled_wood_beehive: Object.freeze({ mod: _p45Mod6, vs: 0.016, span: Object.freeze([87, 96, 69]), bounds: Object.freeze({ min: Object.freeze({ x: -0.632, y: 0.0, z: -0.488 }), max: Object.freeze({ x: 0.632, y: 1.152, z: 0.488 }) }) }),
+  c6_home_hide_stretching_frame: Object.freeze({ mod: _p45Mod7, vs: 0.02, span: Object.freeze([92, 96, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8, y: 0.0, z: -0.4 }), max: Object.freeze({ x: 0.8, y: 1.82, z: 0.4 }) }) }),
+  c6_home_patio_tea_table: Object.freeze({ mod: _p45Mod8, vs: 0.02, span: Object.freeze([100, 72, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -0.92, y: 0.0, z: -0.64 }), max: Object.freeze({ x: 0.92, y: 1.1, z: 0.64 }) }) }),
+  c6_home_sloped_wood_henhouse: Object.freeze({ mod: _p45Mod9, vs: 0.018, span: Object.freeze([112, 104, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -0.801, y: 0.0, z: -0.666 }), max: Object.freeze({ x: 0.801, y: 1.638, z: 0.666 }) }) }),
+  c6_home_stone_flour_quern: Object.freeze({ mod: _p45Mod10, vs: 0.018, span: Object.freeze([92, 94, 74]), bounds: Object.freeze({ min: Object.freeze({ x: -0.72, y: 0.0, z: -0.558 }), max: Object.freeze({ x: 0.72, y: 1.494, z: 0.558 }) }) }),
+  c6_home_timber_livestock_pen: Object.freeze({ mod: _p45Mod11, vs: 0.018, span: Object.freeze([136, 88, 94]), bounds: Object.freeze({ min: Object.freeze({ x: -1.116, y: 0.0, z: -0.738 }), max: Object.freeze({ x: 1.116, y: 1.494, z: 0.738 }) }) }),
+  c6_home_willow_fish_creel: Object.freeze({ mod: _p45Mod12, vs: 0.014, span: Object.freeze([81, 88, 65]), bounds: Object.freeze({ min: Object.freeze({ x: -0.511, y: 0.0, z: -0.399 }), max: Object.freeze({ x: 0.511, y: 1.204, z: 0.399 }) }) }),
+  c6_home_wood_chopping_block: Object.freeze({ mod: _p45Mod13, vs: 0.02, span: Object.freeze([90, 72, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.83, y: 0.0, z: -0.45 }), max: Object.freeze({ x: 0.83, y: 1.36, z: 0.45 }) }) }),
+  c6_home_wood_milking_stand: Object.freeze({ mod: _p45Mod14, vs: 0.02, span: Object.freeze([112, 88, 68]), bounds: Object.freeze({ min: Object.freeze({ x: -1.04, y: 0.0, z: -0.56 }), max: Object.freeze({ x: 1.04, y: 1.68, z: 0.56 }) }) }),
+  c6_home_wool_shearing_table: Object.freeze({ mod: _p45Mod15, vs: 0.018, span: Object.freeze([104, 80, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.837, y: 0.0, z: -0.432 }), max: Object.freeze({ x: 0.837, y: 1.368, z: 0.432 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

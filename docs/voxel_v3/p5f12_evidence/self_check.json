@@ -1,0 +1,78 @@
+{
+  "wave": "P5F12",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c9_har_goldtea_steamed_seabream",
+      "part": "D",
+      "ok": true,
+      "lod0": 28460,
+      "lod1": 6672,
+      "lodRatio": 0.2344,
+      "drawCalls": 4,
+      "colors": 3677,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "glazed_ceramic",
+        "matte_organic",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c9_har_honeyapple_roast_goose",
+      "part": "D",
+      "ok": true,
+      "lod0": 23052,
+      "lod1": 6408,
+      "lodRatio": 0.278,
+      "drawCalls": 4,
+      "colors": 3732,
+      "minY": 0,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "metallic_forged",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c9_har_honeyglazed_roast_ham",
+      "part": "D",
+      "ok": true,
+      "lod0": 14788,
+      "lod1": 4256,
+      "lodRatio": 0.2878,
+      "drawCalls": 3,
+      "colors": 2798,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "glazed_ceramic"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c9_har_moondew_ice_white_wine",
+      "part": "D",
+      "ok": true,
+      "lod0": 25116,
+      "lod1": 7128,
+      "lodRatio": 0.2838,
+      "drawCalls": 4,
+      "colors": 4791,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "translucent_crystal",
+        "glazed_ceramic",
+        "matte_voxel"
+      ],
+      "errors": []
+    }
+  ]
+}

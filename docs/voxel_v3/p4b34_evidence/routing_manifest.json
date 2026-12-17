@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B34",
+  "generatedAt": "2026-12-17T08:40:31.564Z",
+  "entries": [
+    {
+      "id": "c9_dws_str_fissure_glimmer_door",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_fissure_glimmer_door.js",
+      "bytes": 25076,
+      "sha256": "a5d265c5a381baa51d5aa2bc8c13eb475eb7bd8b11fe383a8ec245858f23b4d0"
+    },
+    {
+      "id": "c9_dws_str_inverted_spire_span",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_inverted_spire_span.js",
+      "bytes": 39904,
+      "sha256": "1db69041a702367fa6c66fa303838d1eb42caa5b633b2aea8c3b262b14a2bf30"
+    },
+    {
+      "id": "c9_dws_str_minecart_switch_turnout",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_minecart_switch_turnout.js",
+      "bytes": 31472,
+      "sha256": "2568d925abb60c458b2b1008488fafdaccd5b0ca176913354b36e8a74977cb36"
+    },
+    {
+      "id": "c9_dws_str_precursor_wayfinder_stele",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_precursor_wayfinder_stele.js",
+      "bytes": 38837,
+      "sha256": "5577b038c6304298ef74576ca190047efd6252bb90f365e3361c9fb7bfac24f6"
+    }
+  ]
+}

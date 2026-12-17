@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B25",
+  "generatedAt": "2026-12-17T08:38:00.056Z",
+  "entries": [
+    {
+      "id": "c6_lab_boss_bronze_gate",
+      "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_boss_bronze_gate.js",
+      "bytes": 35736,
+      "sha256": "b41a8fe2c45aae7af2183d0437604b29a80417653b512492c8ffaa68d9a230eb"
+    },
+    {
+      "id": "c6_lab_campfire_supply_niche",
+      "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_campfire_supply_niche.js",
+      "bytes": 40472,
+      "sha256": "d5da23377f3c551ce5fb4e99907f72b8d81e565c0e29b09b3641bd5e282d62ce"
+    },
+    {
+      "id": "c6_lab_portcullis_lift_gate",
+      "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_portcullis_lift_gate.js",
+      "bytes": 40861,
+      "sha256": "89df8a5736a5514a3710dbe5c3f67178ffb6d0b948f617250ed6ade408027950"
+    },
+    {
+      "id": "c6_lab_relief_vault_corridor",
+      "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_relief_vault_corridor.js",
+      "bytes": 31824,
+      "sha256": "e6de7c5a732774eb893fa33fc95ed46dd0158088558d5d77674467a2afb66036"
+    }
+  ]
+}

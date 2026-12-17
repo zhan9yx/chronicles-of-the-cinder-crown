@@ -24,6 +24,14 @@ import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './r18_c9_cap_dc_knights_concord_keep.js';
 import * as _p2Mod1 from './r18_c9_cap_dc_sun_crown_chancery.js';
 import * as _p2Mod2 from './r18_c9_cap_wb_rootwoven_council_spire.js';
+import * as _p45Mod0 from './p4s2_sundial_obelisk_fountain.js';
+import * as _p45Mod1 from './p4s2_beast_hunt_monument.js';
+import * as _p45Mod2 from './p4s2_brass_gear_clocktower.js';
+import * as _p45Mod3 from './p4s2_stone_vault_alehall.js';
+import * as _p45Mod4 from './p4s2_waterwheel_furnace_arch.js';
+import * as _p45Mod5 from './p4s2_canopy_lantern_bridge.js';
+import * as _p45Mod6 from './p4s2_silvermirror_moon_pavilion.js';
+import * as _p45Mod7 from './p4s2_spring_lyric_stage.js';
 
 export const PACK_ID = 'pack_c9_grand_capital_core_plazas';
 export const PACK_VERSION = '1.0.0';
@@ -94,6 +102,14 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_cap_dc_knights_concord_keep: Object.freeze({ mod: _p2Mod0, vs: 0.078125, span: Object.freeze([208, 196, 172]), bounds: Object.freeze({ min: Object.freeze({ x: -6.8359, y: 0.0, z: -5.4688 }), max: Object.freeze({ x: 6.8359, y: 15.0781, z: 5.4688 }) }), kineticParts: [{"node": "concord_keep_portcullis", "mode": "slide", "axis": "y"}, {"node": "concord_keep_war_bell", "mode": "hinge", "axis": "x"}], furnishingMeta: {"entryId": "c9_cap_dc_knights_concord_keep", "interactionSockets": [{"id": "socket_concord_keep_portal", "actionId": "enter_knights_concord_keep", "role": "door", "actorAnchor": "feet", "contactLocal": {"position": {"x": 0, "y": 0.1563, "z": 4.375}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": 0, "y": 0, "z": 5.7813}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": 0, "y": 0, "z": 5.7813}, "yawRad": 3.141592653589793}}, {"id": "socket_concord_portcullis_winch", "actionId": "operate_concord_portcullis", "role": "control", "actorAnchor": "feet", "contactLocal": {"position": {"x": -1.7187, "y": 0.1563, "z": 3.4375}, "yawRad": 0}, "approachLocal": {"position": {"x": -1.0937, "y": 0.1563, "z": 2.9688}, "yawRad": 0}, "exitLocal": {"position": {"x": -1.0937, "y": 0.1563, "z": 2.9688}, "yawRad": 0}}, {"id": "socket_concord_war_bell_rope", "actionId": "ring_concord_war_bell", "role": "control", "actorAnchor": "feet", "contactLocal": {"position": {"x": 0, "y": 6.875, "z": -0.2344}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": 0, "y": 6.875, "z": 0.7031}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": 0, "y": 6.875, "z": 0.7031}, "yawRad": 3.141592653589793}}, {"id": "socket_concord_oath_stele", "actionId": "read_knights_concord_oath", "role": "text", "actorAnchor": "feet", "contactLocal": {"position": {"x": 1.875, "y": 0.1563, "z": 4.6875}, "yawRad": 3.141592653589793}, "approachLocal": {"position": {"x": 1.875, "y": 0, "z": 5.7813}, "yawRad": 3.141592653589793}, "exitLocal": {"position": {"x": 1.875, "y": 0, "z": 5.7813}, "yawRad": 3.141592653589793}}]} }),
   c9_cap_dc_sun_crown_chancery: Object.freeze({ mod: _p2Mod1, vs: 0.08, span: Object.freeze([184, 196, 188]), bounds: Object.freeze({ min: Object.freeze({ x: -6.6, y: 0.0, z: -7.04 }), max: Object.freeze({ x: 6.6, y: 15.68, z: 7.04 }) }), kineticParts: [{"node": "sun_crown_chancery_finial", "mode": "spin", "axis": [0, 1, 0]}, {"node": "sun_crown_chancery_bell", "mode": "pendulum", "axis": [1, 0, 0]}, {"node": "sun_crown_chancery_front_door", "mode": "hinge", "axis": [0, 1, 0]}] }),
   c9_cap_wb_rootwoven_council_spire: Object.freeze({ mod: _p2Mod2, vs: 0.125, span: Object.freeze([124, 152, 124]), bounds: Object.freeze({ min: Object.freeze({ x: -5.125, y: 0.0, z: -5.4375 }), max: Object.freeze({ x: 5.125, y: 19.0, z: 5.4375 }) }), kineticParts: [{"node": "rootwoven_spire_crown_vane", "mode": "rotate", "axis": [0, 1, 0]}, {"node": "rootwoven_spire_chime_bell", "mode": "rotate", "axis": [1, 0, 0]}] }),
+  c9_cap_dc_sundial_obelisk_fountain: Object.freeze({ mod: _p45Mod0, vs: 0.1, span: Object.freeze([140, 136, 140]), bounds: Object.freeze({ min: Object.freeze({ x: -6.6, y: 0.0, z: -6.6 }), max: Object.freeze({ x: 6.6, y: 13.0, z: 6.6 }) }) }),
+  c9_cap_fg_beast_hunt_monument: Object.freeze({ mod: _p45Mod1, vs: 0.1, span: Object.freeze([128, 124, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -5.65, y: 0.0, z: -5.65 }), max: Object.freeze({ x: 5.65, y: 11.0, z: 5.65 }) }) }),
+  c9_cap_iv_brass_gear_clocktower: Object.freeze({ mod: _p45Mod2, vs: 0.08, span: Object.freeze([124, 204, 124]), bounds: Object.freeze({ min: Object.freeze({ x: -4.64, y: 0.0, z: -4.64 }), max: Object.freeze({ x: 4.64, y: 15.76, z: 4.64 }) }) }),
+  c9_cap_iv_stone_vault_alehall: Object.freeze({ mod: _p45Mod3, vs: 0.08, span: Object.freeze([160, 136, 144]), bounds: Object.freeze({ min: Object.freeze({ x: -5.48, y: 0.0, z: -4.6 }), max: Object.freeze({ x: 5.48, y: 10.64, z: 4.6 }) }) }),
+  c9_cap_iv_waterwheel_furnace_arch: Object.freeze({ mod: _p45Mod4, vs: 0.1, span: Object.freeze([160, 144, 136]), bounds: Object.freeze({ min: Object.freeze({ x: -7.6, y: 0.0, z: -6.4 }), max: Object.freeze({ x: 7.6, y: 13.5, z: 6.4 }) }) }),
+  c9_cap_wb_canopy_lantern_bridge: Object.freeze({ mod: _p45Mod5, vs: 0.1, span: Object.freeze([100, 114, 148]), bounds: Object.freeze({ min: Object.freeze({ x: -4.4, y: 0.0, z: -7.0 }), max: Object.freeze({ x: 4.4, y: 10.7, z: 7.0 }) }) }),
+  c9_cap_wb_silvermirror_moon_pavilion: Object.freeze({ mod: _p45Mod6, vs: 0.1, span: Object.freeze([128, 136, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -5.45, y: 0.0, z: -5.65 }), max: Object.freeze({ x: 5.45, y: 11.5, z: 5.65 }) }) }),
+  c9_cap_wb_spring_lyric_stage: Object.freeze({ mod: _p45Mod7, vs: 0.08, span: Object.freeze([156, 144, 152]), bounds: Object.freeze({ min: Object.freeze({ x: -5.92, y: 0.0, z: -5.76 }), max: Object.freeze({ x: 5.92, y: 10.96, z: 5.76 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

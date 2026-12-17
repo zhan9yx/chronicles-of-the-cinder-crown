@@ -1,0 +1,358 @@
+{
+  "wave": "P5B02",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c9_blp_highland_hearth_manor",
+      "isBuilding": true,
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p5b_highland_hearth_manor.js",
+      "bytes": 40822,
+      "sha256": "717789fc7666c55e2bb181297c306548e7a823077b5fe33461dc8351d9c8d26c",
+      "lod0": {
+        "vertices": 121148,
+        "draws": 11,
+        "bufMinY": 0,
+        "bufMaxY": 10.9,
+        "distinctColorCount": 5342,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 5708,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "manor_door_left",
+            "pos": [
+              -1.25,
+              0.4,
+              3.45
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.5,
+            "worldMinY": 0.4,
+            "worldMaxY": 2.9,
+            "verts": 380
+          },
+          {
+            "name": "manor_door_right",
+            "pos": [
+              1.25,
+              0.4,
+              3.45
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.5,
+            "worldMinY": 0.4,
+            "worldMaxY": 2.9,
+            "verts": 384
+          },
+          {
+            "name": "hearth_wind_vane",
+            "pos": [
+              0,
+              9.9,
+              -0.35
+            ],
+            "localMinY": 0,
+            "localMaxY": 1,
+            "worldMinY": 9.9,
+            "worldMaxY": 10.9,
+            "verts": 460
+          },
+          {
+            "name": "hearth_porch_bell",
+            "pos": [
+              2.25,
+              2,
+              4.55
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 2,
+            "worldMaxY": 2.8,
+            "verts": 464
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 53972,
+        "draws": 11,
+        "bufMinY": 0,
+        "bufMaxY": 10.9
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 8,
+        "portKinds": [
+          "door",
+          "light",
+          "fuel",
+          "seat",
+          "control",
+          "storage"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 12,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.4,
+          3.4
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_urb_alley_hitching_bollard",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_alley_hitching_bollard.js",
+      "bytes": 18037,
+      "sha256": "fd28049547365cd1f1a7977737405eefd6e313f37d5b33ac998439d6e3b2e59e",
+      "lod0": {
+        "vertices": 42888,
+        "draws": 4,
+        "bufMinY": 0,
+        "bufMaxY": 1.14,
+        "distinctColorCount": 3376,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 48,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "bollard_iron_hitching_ring",
+            "pos": [
+              -0.1725,
+              0.5925,
+              0.165
+            ],
+            "localMinY": -0.1275,
+            "localMaxY": -0.0075,
+            "worldMinY": 0.465,
+            "worldMaxY": 0.585,
+            "verts": 512
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 13144,
+        "draws": 4,
+        "bufMinY": 0,
+        "bufMaxY": 1.14
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 2,
+        "portKinds": [
+          "control",
+          "station"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_urb_beam_paper_lantern_row",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_beam_paper_lantern_row.js",
+      "bytes": 18695,
+      "sha256": "2167847b3898dbe16aac6aee0734fc8cb5b650cd508aa401e73651257b3f0831",
+      "lod0": {
+        "vertices": 51100,
+        "draws": 13,
+        "bufMinY": 0,
+        "bufMaxY": 2.425,
+        "distinctColorCount": 2065,
+        "emissive": {
+          "buffers": 5,
+          "vertices": 4984,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "lantern_west_vermilion",
+            "pos": [
+              -0.5625,
+              1.8375,
+              0
+            ],
+            "localMinY": -0.6625,
+            "localMaxY": 0.0125,
+            "worldMinY": 1.175,
+            "worldMaxY": 1.85,
+            "verts": 2104
+          },
+          {
+            "name": "lantern_center_apricot",
+            "pos": [
+              0.0125,
+              1.8375,
+              0
+            ],
+            "localMinY": -0.7125,
+            "localMaxY": 0.0125,
+            "worldMinY": 1.125,
+            "worldMaxY": 1.85,
+            "verts": 2932
+          },
+          {
+            "name": "lantern_east_vermilion",
+            "pos": [
+              0.5875,
+              1.8375,
+              0
+            ],
+            "localMinY": -0.6625,
+            "localMaxY": 0.0125,
+            "worldMinY": 1.175,
+            "worldMaxY": 1.85,
+            "verts": 2104
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 15148,
+        "draws": 13,
+        "bufMinY": 0,
+        "bufMaxY": 2.45
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 3,
+        "portKinds": [
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_urb_bluestone_low_bollard",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_bluestone_low_bollard.js",
+      "bytes": 19856,
+      "sha256": "efe69e354a49876ea597848634f1c9b82b384d1c7cf33558840360c2ba15ec31",
+      "lod0": {
+        "vertices": 12892,
+        "draws": 4,
+        "bufMinY": 0,
+        "bufMaxY": 1.2625,
+        "distinctColorCount": 1966,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 176,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "bollard_wind_shutter",
+            "pos": [
+              -0.1125,
+              0.6875,
+              0.1575
+            ],
+            "localMinY": -0.15,
+            "localMaxY": 0.15,
+            "worldMinY": 0.5375,
+            "worldMaxY": 0.8375,
+            "verts": 552
+          },
+          {
+            "name": "bollard_copper_cap",
+            "pos": [
+              -0.0125,
+              1.1125,
+              -0.075
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.15,
+            "worldMinY": 1.1125,
+            "worldMaxY": 1.2625,
+            "verts": 532
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 4820,
+        "draws": 4,
+        "bufMinY": 0,
+        "bufMaxY": 1.2625
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 3,
+        "portKinds": [
+          "light",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon04"
+    }
+  ]
+}

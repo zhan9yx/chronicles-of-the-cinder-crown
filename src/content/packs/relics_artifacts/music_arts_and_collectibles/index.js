@@ -42,6 +42,21 @@ import * as _p3Mod8 from './p3w_island_cocoshell_lute.js';
 import * as _p3Mod9 from './p3w_pearwood_bentneck_pipa.js';
 import * as _p3Mod10 from './p3w_silverbell_hand_tambour.js';
 import * as _p3Mod11 from './p3w_steppe_horsehead_fiddle.js';
+import * as _p45Mod0 from './p5r_col_amber_butterfly_frame.js';
+import * as _p45Mod1 from './p5r_col_bamboo_tally_chip_tray.js';
+import * as _p45Mod2 from './p5r_col_bluewhite_floral_meiping.js';
+import * as _p45Mod3 from './p5r_col_brass_celestial_armillary.js';
+import * as _p45Mod4 from './p5r_col_dualsand_hourglass_timer.js';
+import * as _p45Mod5 from './p5r_col_faceted_prism_kaleido.js';
+import * as _p45Mod6 from './p5r_col_gilt_parchment_oracle.js';
+import * as _p45Mod7 from './p5r_col_miniature_ship_bottle.js';
+import * as _p45Mod8 from './p5r_col_obsidian_winged_lion.js';
+import * as _p45Mod9 from './p5r_col_parchment_map_scrollcase.js';
+import * as _p45Mod10 from './p5r_col_redcoral_jade_pedestal.js';
+import * as _p45Mod11 from './p5r_col_tricolor_camel_figurine.js';
+import * as _p45Mod12 from './p5r_col_twinlug_copper_warmer.js';
+import * as _p45Mod13 from './p5r_col_veinsilver_star_planis.js';
+import * as _p45Mod14 from './p5r_col_wroughtiron_incense_stove.js';
 
 export {
   INSTRUMENT_COLLECTIBLE_SPECS,
@@ -394,6 +409,21 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c11_col_pearwood_bentneck_pipa: Object.freeze({ mod: _p3Mod9, vs: 0.006, span: Object.freeze([160, 34, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.441, y: 0.0, z: -0.147 }), max: Object.freeze({ x: 0.441, y: 0.144, z: 0.147 }) }) }),
   c11_col_silverbell_hand_tambour: Object.freeze({ mod: _p3Mod10, vs: 0.005, span: Object.freeze([76, 18, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1875, y: 0.0, z: -0.1375 }), max: Object.freeze({ x: 0.1875, y: 0.065, z: 0.1375 }) }) }),
   c11_col_steppe_horsehead_fiddle: Object.freeze({ mod: _p3Mod11, vs: 0.007, span: Object.freeze([56, 152, 28]), bounds: Object.freeze({ min: Object.freeze({ x: -0.147, y: 0.0, z: -0.063 }), max: Object.freeze({ x: 0.147, y: 1.022, z: 0.063 }) }) }),
+  c11_col_amber_butterfly_frame: Object.freeze({ mod: _p45Mod0, vs: 0.008, span: Object.freeze([46, 52, 26]), bounds: Object.freeze({ min: Object.freeze({ x: -0.14, y: 0.0, z: -0.06 }), max: Object.freeze({ x: 0.14, y: 0.408, z: 0.06 }) }) }),
+  c11_col_bamboo_tally_chip_tray: Object.freeze({ mod: _p45Mod1, vs: 0.01, span: Object.freeze([48, 16, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -0.22, y: 0.0, z: -0.15 }), max: Object.freeze({ x: 0.22, y: 0.09, z: 0.15 }) }) }),
+  c11_col_bluewhite_floral_meiping: Object.freeze({ mod: _p45Mod2, vs: 0.006, span: Object.freeze([46, 74, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.096, y: 0.0, z: -0.081 }), max: Object.freeze({ x: 0.096, y: 0.426, z: 0.081 }) }) }),
+  c11_col_brass_celestial_armillary: Object.freeze({ mod: _p45Mod3, vs: 0.008, span: Object.freeze([54, 62, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.156, y: 0.0, z: -0.132 }), max: Object.freeze({ x: 0.156, y: 0.48, z: 0.132 }) }) }),
+  c11_col_dualsand_hourglass_timer: Object.freeze({ mod: _p45Mod4, vs: 0.008, span: Object.freeze([36, 58, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.116, y: 0.0, z: -0.116 }), max: Object.freeze({ x: 0.116, y: 0.464, z: 0.116 }) }) }),
+  c11_col_faceted_prism_kaleido: Object.freeze({ mod: _p45Mod5, vs: 0.012, span: Object.freeze([54, 26, 26]), bounds: Object.freeze({ min: Object.freeze({ x: -0.258, y: 0.0, z: -0.09 }), max: Object.freeze({ x: 0.258, y: 0.264, z: 0.09 }) }) }),
+  c11_col_gilt_parchment_oracle: Object.freeze({ mod: _p45Mod6, vs: 0.004, span: Object.freeze([68, 26, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1575, y: 0.0, z: -0.1175 }), max: Object.freeze({ x: 0.1575, y: 0.105, z: 0.1175 }) }) }),
+  c11_col_miniature_ship_bottle: Object.freeze({ mod: _p45Mod7, vs: 0.006, span: Object.freeze([70, 38, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.174, y: 0.0, z: -0.069 }), max: Object.freeze({ x: 0.174, y: 0.192, z: 0.069 }) }) }),
+  c11_col_obsidian_winged_lion: Object.freeze({ mod: _p45Mod8, vs: 0.008, span: Object.freeze([36, 44, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.124, y: 0.0, z: -0.148 }), max: Object.freeze({ x: 0.124, y: 0.328, z: 0.148 }) }) }),
+  c11_col_parchment_map_scrollcase: Object.freeze({ mod: _p45Mod9, vs: 0.012, span: Object.freeze([54, 26, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.258, y: 0.0, z: -0.192 }), max: Object.freeze({ x: 0.258, y: 0.252, z: 0.192 }) }) }),
+  c11_col_redcoral_jade_pedestal: Object.freeze({ mod: _p45Mod10, vs: 0.005, span: Object.freeze([54, 66, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1075, y: 0.0, z: -0.0675 }), max: Object.freeze({ x: 0.1075, y: 0.315, z: 0.0675 }) }) }),
+  c11_col_tricolor_camel_figurine: Object.freeze({ mod: _p45Mod11, vs: 0.008, span: Object.freeze([52, 60, 30]), bounds: Object.freeze({ min: Object.freeze({ x: -0.164, y: 0.0, z: -0.084 }), max: Object.freeze({ x: 0.164, y: 0.448, z: 0.084 }) }) }),
+  c11_col_twinlug_copper_warmer: Object.freeze({ mod: _p45Mod12, vs: 0.008, span: Object.freeze([42, 54, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.14, y: 0.0, z: -0.128 }), max: Object.freeze({ x: 0.14, y: 0.416, z: 0.128 }) }) }),
+  c11_col_veinsilver_star_planis: Object.freeze({ mod: _p45Mod13, vs: 0.012, span: Object.freeze([48, 44, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.198, y: 0.0, z: -0.114 }), max: Object.freeze({ x: 0.198, y: 0.456, z: 0.114 }) }) }),
+  c11_col_wroughtiron_incense_stove: Object.freeze({ mod: _p45Mod14, vs: 0.005, span: Object.freeze([48, 54, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.0975, y: 0.0, z: -0.0725 }), max: Object.freeze({ x: 0.0975, y: 0.255, z: 0.0725 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

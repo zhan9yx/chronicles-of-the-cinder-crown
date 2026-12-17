@@ -1,0 +1,29 @@
+{
+  "wave": "P5F30",
+  "entries": [
+    {
+      "id": "c2_relic_b_otherworld_leather_rucksack",
+      "packId": "pack_c2_relics_artifacts_curios",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/relics_artifacts/p5r_b_otherworld_leather_rucksack.js"
+    },
+    {
+      "id": "c2_relic_c_greyharbor_black_pearl_astrolabe",
+      "packId": "pack_c2_relics_artifacts_curios",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/relics_artifacts/p5r_c_greyharbor_black_pearl_astrolabe.js"
+    },
+    {
+      "id": "c2_relic_c_living_armor_colony_amber_core",
+      "packId": "pack_c2_relics_artifacts_curios",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/relics_artifacts/p5r_c_living_armor_colony_amber_core.js"
+    },
+    {
+      "id": "c2_relic_d_golden_belfry_sundial_compass",
+      "packId": "pack_c2_relics_artifacts_curios",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/relics_artifacts/p5r_d_golden_belfry_sundial_compass.js"
+    }
+  ]
+}

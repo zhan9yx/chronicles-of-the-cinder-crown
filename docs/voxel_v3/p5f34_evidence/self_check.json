@@ -1,0 +1,78 @@
+{
+  "wave": "P5F34",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c3_as_relic_meteor_glass_chronicle_prism",
+      "part": "R",
+      "ok": true,
+      "lod0": 30448,
+      "lod1": 9868,
+      "lodRatio": 0.3241,
+      "drawCalls": 4,
+      "colors": 2833,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "emissive_glow",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c3_ca_relic_ancestral_anvil_charter_tablet",
+      "part": "R",
+      "ok": true,
+      "lod0": 18228,
+      "lod1": 5756,
+      "lodRatio": 0.3158,
+      "drawCalls": 3,
+      "colors": 2473,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c3_eb_relic_ancient_bough_seed_lantern",
+      "part": "R",
+      "ok": true,
+      "lod0": 23696,
+      "lod1": 6964,
+      "lodRatio": 0.2939,
+      "drawCalls": 4,
+      "colors": 3688,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "translucent_crystal",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c3_gh_relic_sunken_armada_pearl_crown",
+      "part": "R",
+      "ok": true,
+      "lod0": 35740,
+      "lod1": 10808,
+      "lodRatio": 0.3024,
+      "drawCalls": 4,
+      "colors": 5039,
+      "minY": 0,
+      "mats": [
+        "glazed_ceramic",
+        "metallic_forged",
+        "matte_voxel",
+        "emissive_glow"
+      ],
+      "errors": []
+    }
+  ]
+}

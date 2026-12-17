@@ -1,0 +1,426 @@
+{
+  "wave": "P4B34",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c9_dws_str_fissure_glimmer_door",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_fissure_glimmer_door.js",
+      "bytes": 25076,
+      "sha256": "a5d265c5a381baa51d5aa2bc8c13eb475eb7bd8b11fe383a8ec245858f23b4d0",
+      "lod0": {
+        "vertices": 43232,
+        "draws": 15,
+        "bufMinY": 0,
+        "bufMaxY": 8.5,
+        "distinctColorCount": 2123,
+        "emissive": {
+          "buffers": 6,
+          "vertices": 2472,
+          "materialKeys": [
+            "emissive_rune",
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "fissure_stone_door_left",
+            "pos": [
+              -1.2,
+              2,
+              2.1
+            ],
+            "localMinY": -1.3,
+            "localMaxY": 1.3,
+            "worldMinY": 0.7,
+            "worldMaxY": 3.3,
+            "verts": 752
+          },
+          {
+            "name": "fissure_stone_door_right",
+            "pos": [
+              1.2,
+              2,
+              2.1
+            ],
+            "localMinY": -1.3,
+            "localMaxY": 1.3,
+            "worldMinY": 0.7,
+            "worldMaxY": 3.3,
+            "verts": 820
+          },
+          {
+            "name": "glimmer_lock_ring_front",
+            "pos": [
+              0,
+              4.4,
+              2.55
+            ],
+            "localMinY": -0.7,
+            "localMaxY": 0.5,
+            "worldMinY": 3.7,
+            "worldMaxY": 4.9,
+            "verts": 1256
+          },
+          {
+            "name": "glimmer_lock_ring_rear",
+            "pos": [
+              0,
+              4.4,
+              -3.35
+            ],
+            "localMinY": -0.7,
+            "localMaxY": 0.5,
+            "worldMinY": 3.7,
+            "worldMaxY": 4.9,
+            "verts": 1256
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 22268,
+        "draws": 15,
+        "bufMinY": 0,
+        "bufMaxY": 8.6
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "control",
+          "seat",
+          "counter",
+          "water",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 6,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.6
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_dws_str_inverted_spire_span",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_inverted_spire_span.js",
+      "bytes": 39904,
+      "sha256": "1db69041a702367fa6c66fa303838d1eb42caa5b633b2aea8c3b262b14a2bf30",
+      "lod0": {
+        "vertices": 106596,
+        "draws": 10,
+        "bufMinY": 0,
+        "bufMaxY": 9.6,
+        "distinctColorCount": 4422,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 2936,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "spire_resonance_pendulum",
+            "pos": [
+              0,
+              2.5,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.2,
+            "worldMinY": 2.5,
+            "worldMaxY": 3.7,
+            "verts": 552
+          },
+          {
+            "name": "spire_astrolabe_ring",
+            "pos": [
+              0,
+              3.6,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.6,
+            "worldMinY": 3.6,
+            "worldMaxY": 4.2,
+            "verts": 1412
+          },
+          {
+            "name": "spire_grapple_winch",
+            "pos": [
+              -4.05,
+              1.4,
+              1.25
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 1.4,
+            "worldMaxY": 2.2,
+            "verts": 1332
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 46728,
+        "draws": 10,
+        "bufMinY": 0,
+        "bufMaxY": 9.6
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 8,
+        "portKinds": [
+          "door",
+          "control",
+          "station",
+          "seat",
+          "storage",
+          "water"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 6,
+        "waterPools": 2,
+        "waterFlows": 2,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.7
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_dws_str_minecart_switch_turnout",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_minecart_switch_turnout.js",
+      "bytes": 31472,
+      "sha256": "2568d925abb60c458b2b1008488fafdaccd5b0ca176913354b36e8a74977cb36",
+      "lod0": {
+        "vertices": 77120,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 6.88,
+        "distinctColorCount": 3976,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 288,
+          "materialKeys": [
+            "emissive_rune",
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "turnout_throw_lever",
+            "pos": [
+              -1.16,
+              0.96,
+              0.68
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.08,
+            "worldMinY": 0.96,
+            "worldMaxY": 3.04,
+            "verts": 1392
+          },
+          {
+            "name": "turnout_signal_arm",
+            "pos": [
+              1.24,
+              4.64,
+              2.04
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.56,
+            "worldMinY": 4.64,
+            "worldMaxY": 5.2,
+            "verts": 736
+          },
+          {
+            "name": "turnout_rail_turntable",
+            "pos": [
+              -0.04,
+              0.64,
+              -0.92
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.48,
+            "worldMinY": 0.64,
+            "worldMaxY": 1.12,
+            "verts": 3276
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 33348,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 6.88
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 7,
+        "portKinds": [
+          "control",
+          "clue",
+          "storage",
+          "text",
+          "water",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.64
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_dws_str_precursor_wayfinder_stele",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_precursor_wayfinder_stele.js",
+      "bytes": 38837,
+      "sha256": "5577b038c6304298ef74576ca190047efd6252bb90f365e3361c9fb7bfac24f6",
+      "lod0": {
+        "vertices": 149860,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 8,
+        "distinctColorCount": 5159,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 988,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "astrolabe_outer_ring",
+            "pos": [
+              -0.04,
+              5.68,
+              -0.04
+            ],
+            "localMinY": -0.16,
+            "localMaxY": 0.16,
+            "worldMinY": 5.52,
+            "worldMaxY": 5.84,
+            "verts": 2764
+          },
+          {
+            "name": "star_chart_dial_wheel",
+            "pos": [
+              -0.04,
+              2.72,
+              0.76
+            ],
+            "localMinY": -0.64,
+            "localMaxY": 0.64,
+            "worldMinY": 2.08,
+            "worldMaxY": 3.36,
+            "verts": 1912
+          },
+          {
+            "name": "wayfinder_compass_needle",
+            "pos": [
+              -0.04,
+              7.84,
+              -0.04
+            ],
+            "localMinY": -0.16,
+            "localMaxY": 0.16,
+            "worldMinY": 7.68,
+            "worldMaxY": 8,
+            "verts": 716
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 56656,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 8.08
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 7,
+        "portKinds": [
+          "control",
+          "text",
+          "station",
+          "water",
+          "storage",
+          "light",
+          "display"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 8,
+        "waterPools": 2,
+        "waterFlows": 2,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.8
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon04"
+    }
+  ]
+}

@@ -1,0 +1,408 @@
+{
+  "wave": "P4B08",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c9_fpt_four_realms_exchange",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_four_realms_exchange.js",
+      "bytes": 30374,
+      "sha256": "7de46841bcecf2c02a34407c69f3a7e5bd5c21ce641694016de04c5d35d81c33",
+      "lod0": {
+        "vertices": 105320,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 12,
+        "distinctColorCount": 4613,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 232,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "exchange_compass_finial",
+            "pos": [
+              -0.05,
+              10.6,
+              -0.85
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.4,
+            "worldMinY": 10.6,
+            "worldMaxY": 12,
+            "verts": 580
+          },
+          {
+            "name": "caravan_rate_signboard",
+            "pos": [
+              1.75,
+              2.4,
+              3.15
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 2.4,
+            "worldMaxY": 3.2,
+            "verts": 264
+          },
+          {
+            "name": "exchange_brass_vault_gate",
+            "pos": [
+              -1.35,
+              0.3,
+              2.85
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.4,
+            "worldMinY": 0.3,
+            "worldMaxY": 2.7,
+            "verts": 1036
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 45124,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 12
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 8,
+        "portKinds": [
+          "door",
+          "station",
+          "counter",
+          "water",
+          "storage",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 8,
+        "waterPools": 2,
+        "waterFlows": 2,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.2,
+          3.8
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_fpt_open_flame_kitchen_stage",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_open_flame_kitchen_stage.js",
+      "bytes": 37460,
+      "sha256": "ba59c2594b68245c8955dc4453421a3a5e285ea523c8d87d904375ac35734e6d",
+      "lod0": {
+        "vertices": 106544,
+        "draws": 10,
+        "bufMinY": 0,
+        "bufMaxY": 10.16,
+        "distinctColorCount": 4853,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 716,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "rotisserie_spit_wheel",
+            "pos": [
+              0,
+              1.44,
+              -0.16
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.48,
+            "worldMinY": 1.44,
+            "worldMaxY": 1.92,
+            "verts": 732
+          },
+          {
+            "name": "pantry_delivery_gate_leaf",
+            "pos": [
+              0.56,
+              0.48,
+              -3.76
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.24,
+            "worldMinY": 0.48,
+            "worldMaxY": 2.72,
+            "verts": 720
+          },
+          {
+            "name": "kitchen_lantern_sign",
+            "pos": [
+              4.96,
+              3.04,
+              3.04
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.96,
+            "worldMinY": 3.04,
+            "worldMaxY": 4,
+            "verts": 528
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 57032,
+        "draws": 10,
+        "bufMinY": 0,
+        "bufMaxY": 10.24
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 7,
+        "portKinds": [
+          "door",
+          "station",
+          "water",
+          "text",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 6,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 3,
+        "levels": [
+          0.4
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_fpt_realms_compass_fountain",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_realms_compass_fountain.js",
+      "bytes": 43863,
+      "sha256": "b0be3fd712e15a6b303fe4628717c39405ad5fd6f2bec8dc1f2b099dd0c27e20",
+      "lod0": {
+        "vertices": 87760,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 6.08,
+        "distinctColorCount": 5698,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 888,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "compass_rose_needle",
+            "pos": [
+              0,
+              5.52,
+              0
+            ],
+            "localMinY": -0.12,
+            "localMaxY": 0.2,
+            "worldMinY": 5.4,
+            "worldMaxY": 5.72,
+            "verts": 620
+          },
+          {
+            "name": "armillary_ring_outer",
+            "pos": [
+              0,
+              5.04,
+              0
+            ],
+            "localMinY": -0.68,
+            "localMaxY": 0.52,
+            "worldMinY": 4.36,
+            "worldMaxY": 5.56,
+            "verts": 1696
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 44768,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 6.08
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "seat",
+          "storage",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 8,
+        "waterPools": 2,
+        "waterFlows": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.48
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_fpt_waterwheel_master_smithy",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_waterwheel_master_smithy.js",
+      "bytes": 32580,
+      "sha256": "60de75b51f77d4fdf0270f8ea8a8ce2833c4594af76157d8a3707be21b2ca4c8",
+      "lod0": {
+        "vertices": 90872,
+        "draws": 14,
+        "bufMinY": 0,
+        "bufMaxY": 11.5,
+        "distinctColorCount": 5554,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 1208,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "smithy_waterwheel",
+            "pos": [
+              -5.1,
+              3.2,
+              -0.2
+            ],
+            "localMinY": -2.3,
+            "localMaxY": 2,
+            "worldMinY": 0.9,
+            "worldMaxY": 5.2,
+            "verts": 12880
+          },
+          {
+            "name": "smithy_trip_hammer",
+            "pos": [
+              -2.6,
+              1.8,
+              3.8
+            ],
+            "localMinY": -0.4,
+            "localMaxY": 0.4,
+            "worldMinY": 1.4,
+            "worldMaxY": 2.2,
+            "verts": 636
+          },
+          {
+            "name": "smithy_door_left",
+            "pos": [
+              -1.1,
+              0.7,
+              3.2
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.9,
+            "worldMinY": 0.7,
+            "worldMaxY": 3.6,
+            "verts": 816
+          },
+          {
+            "name": "smithy_guild_sign",
+            "pos": [
+              4.2,
+              4.6,
+              3.7
+            ],
+            "localMinY": -1.05,
+            "localMaxY": -0.15,
+            "worldMinY": 3.55,
+            "worldMaxY": 4.45,
+            "verts": 436
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 45016,
+        "draws": 14,
+        "bufMinY": 0,
+        "bufMaxY": 11.6
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "control",
+          "counter",
+          "storage",
+          "water",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 10,
+        "clothParts": 6,
+        "waterPools": 2,
+        "waterFlows": 2,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.7,
+          4.1
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon04"
+    }
+  ]
+}

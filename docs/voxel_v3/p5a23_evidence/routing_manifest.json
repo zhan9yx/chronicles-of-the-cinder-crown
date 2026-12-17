@@ -1,0 +1,30 @@
+{
+  "wave": "P5A23",
+  "session": "S4N_PHASE5",
+  "entries": [
+    {
+      "id": "c9_dws_rel_amethyst_magma_spine",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p5r_amethyst_magma_spine.js"
+    },
+    {
+      "id": "c9_dws_rel_cinder_hound_flamefang",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p5r_cinder_hound_flamefang.js"
+    },
+    {
+      "id": "c9_dws_rel_frostmarrow_quill_scale",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p5r_frostmarrow_quill_scale.js"
+    },
+    {
+      "id": "c9_dws_rel_giantbat_echo_earbone",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p5r_giantbat_echo_earbone.js"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B18",
+  "generatedAt": "2026-12-17T09:31:46.089Z",
+  "entries": [
+    {
+      "id": "c8_shop_furn_blade_test_dummy",
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_blade_test_dummy.js",
+      "bytes": 25406,
+      "sha256": "1ca1cdaffc7662cf3789cef47d6d9c5f88af163640dc671fac7128763e52f54d"
+    },
+    {
+      "id": "c8_shop_furn_bounty_payout_wicket",
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_bounty_payout_wicket.js",
+      "bytes": 25533,
+      "sha256": "1cc16b01ab00633da8a1b57f1deeb954744f6db42097139a1485cb2cb88aced0"
+    },
+    {
+      "id": "c8_shop_furn_bullion_grate_counter",
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_bullion_grate_counter.js",
+      "bytes": 25805,
+      "sha256": "0e510f51da3300d72bd9dadeb871ca17c669cf8ff13d1941427d83f2995340f7"
+    },
+    {
+      "id": "c8_shop_furn_dough_proof_cabinet",
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_dough_proof_cabinet.js",
+      "bytes": 26991,
+      "sha256": "191f9559705ccd28ea18496d6765484464413eb7b7a0dda63ba180e4733d2242"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "wave": "P5A15",
+  "session": "S4N_PHASE5",
+  "entries": [
+    {
+      "id": "c8_art_openwork_pocket_watch",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_openwork_pocket_watch.js"
+    },
+    {
+      "id": "c8_art_pestward_incense_casket",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_pestward_incense_casket.js"
+    },
+    {
+      "id": "c8_art_purifying_crystal_pitcher",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_purifying_crystal_pitcher.js"
+    },
+    {
+      "id": "c8_art_quill_crystal_inkstand",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_quill_crystal_inkstand.js"
+    }
+  ]
+}

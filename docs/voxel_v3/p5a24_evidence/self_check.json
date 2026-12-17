@@ -1,0 +1,63 @@
+{
+  "wave": "P5A24",
+  "session": "S4N_PHASE5",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c9_dws_rel_ironeater_lodestone_core",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p5r_ironeater_lodestone_core.js",
+      "ok": true,
+      "lod0Vertices": 26944,
+      "lod1Vertices": 6416,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_dws_rel_lure_wyrm_angler_core",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p5r_lure_wyrm_angler_core.js",
+      "ok": true,
+      "lod0Vertices": 25788,
+      "lod1Vertices": 6776,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_dws_rel_magstorm_ray_voltbone",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p5r_magstorm_ray_voltbone.js",
+      "ok": true,
+      "lod0Vertices": 37012,
+      "lod1Vertices": 10804,
+      "groundOffsetY": 0,
+      "distinctColorCount": 43,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_dws_rel_prism_refraction_shell",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p5r_prism_refraction_shell.js",
+      "ok": true,
+      "lod0Vertices": 30616,
+      "lod1Vertices": 7032,
+      "groundOffsetY": 0,
+      "distinctColorCount": 46,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "wave": "P5F18",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c11_trp_four_hue_crystal_pedestal",
+      "part": "R",
+      "ok": true,
+      "lod0": 59172,
+      "lod1": 19380,
+      "lodRatio": 0.3275,
+      "drawCalls": 4,
+      "colors": 4951,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "translucent_crystal",
+        "emissive_glow",
+        "matte_organic"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_trp_harmonic_brass_chime_array",
+      "part": "R",
+      "ok": true,
+      "lod0": 21640,
+      "lod1": 8476,
+      "lodRatio": 0.3917,
+      "drawCalls": 4,
+      "colors": 2555,
+      "minY": 0,
+      "mats": [
+        "emissive_rune",
+        "matte_voxel",
+        "metallic_forged",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_trp_interfloor_beacon_save_pillar",
+      "part": "R",
+      "ok": true,
+      "lod0": 20068,
+      "lod1": 6880,
+      "lodRatio": 0.3428,
+      "drawCalls": 4,
+      "colors": 1982,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "translucent_crystal",
+        "emissive_glow",
+        "matte_voxel"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_trp_octagonal_mirror_pillar",
+      "part": "R",
+      "ok": true,
+      "lod0": 19664,
+      "lod1": 6396,
+      "lodRatio": 0.3253,
+      "drawCalls": 4,
+      "colors": 2699,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "translucent_crystal",
+        "emissive_rune",
+        "matte_voxel"
+      ],
+      "errors": []
+    }
+  ]
+}

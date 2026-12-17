@@ -1,0 +1,295 @@
+{
+  "wave": "P5B23",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c8_fest_winter_newyear_bell_frame",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p5f_winter_newyear_bell_frame.js",
+      "bytes": 29311,
+      "sha256": "f3f311066b6b281e25fea7c31bc31d3b65bc24ef1b8dcce1498aaa858caedc51",
+      "lod0": {
+        "vertices": 82212,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 2.85,
+        "distinctColorCount": 5260,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 408,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "newyear_bell_striker_log",
+            "pos": [
+              0,
+              1.85,
+              0.5
+            ],
+            "localMinY": -0.9125,
+            "localMaxY": 0.0375,
+            "worldMinY": 0.9375,
+            "worldMaxY": 1.8875,
+            "verts": 2384
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 29456,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 2.85
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "control",
+          "storage",
+          "surface"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_exh_artisan_crest_casket",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_artisan_crest_casket.js",
+      "bytes": 35217,
+      "sha256": "3fe5eafc972852374236704f517214cc3ca7f665053c12d123a921ae372277e4",
+      "lod0": {
+        "vertices": 31308,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.425,
+        "distinctColorCount": 3778,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 328,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "lid_crest_casket",
+            "pos": [
+              0,
+              0.915,
+              -0.2325
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.51,
+            "worldMinY": 0.915,
+            "worldMaxY": 1.425,
+            "verts": 3628
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 11096,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.425
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "storage",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_exh_attire_turntable_dais",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_attire_turntable_dais.js",
+      "bytes": 32952,
+      "sha256": "cb8204a62fbc6bfa0de97c7d0f4a9c8216e4b119c6d64bd0f3feea2e851e5049",
+      "lod0": {
+        "vertices": 59836,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 2.275,
+        "distinctColorCount": 6334,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 456,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "attire_turntable_mannequin",
+            "pos": [
+              0,
+              0.35,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.75,
+            "worldMinY": 0.35,
+            "worldMaxY": 2.1,
+            "verts": 27924
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 19992,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 2.3
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 5,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_exh_auction_gavel_rostrum",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_auction_gavel_rostrum.js",
+      "bytes": 28456,
+      "sha256": "16e215f32817efb8d674836f2951b0bfe3125881adfa725b07ffd465067a9e6c",
+      "lod0": {
+        "vertices": 25904,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 1.52,
+        "distinctColorCount": 2970,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 544,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "auction_gavel_arm",
+            "pos": [
+              0.13,
+              1.18,
+              -0.01
+            ],
+            "localMinY": -0.05,
+            "localMaxY": 0.05,
+            "worldMinY": 1.13,
+            "worldMaxY": 1.23,
+            "verts": 556
+          },
+          {
+            "name": "rostrum_brass_bell",
+            "pos": [
+              0.47,
+              1.26,
+              -0.11
+            ],
+            "localMinY": -0.18,
+            "localMaxY": 0,
+            "worldMinY": 1.08,
+            "worldMaxY": 1.26,
+            "verts": 688
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 10092,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 1.52
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "station",
+          "surface",
+          "display",
+          "storage",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon04"
+    }
+  ]
+}

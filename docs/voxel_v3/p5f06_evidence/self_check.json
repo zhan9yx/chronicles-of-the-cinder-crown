@@ -1,0 +1,79 @@
+{
+  "wave": "P5F06",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c4_cw_dish_cogwheel_waffle_berry_brass_plate",
+      "part": "D",
+      "ok": true,
+      "lod0": 24904,
+      "lod1": 5932,
+      "lodRatio": 0.2382,
+      "drawCalls": 4,
+      "colors": 3492,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_organic",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c4_cw_dish_vacuum_flask_earl_grey_milk_tea",
+      "part": "D",
+      "ok": true,
+      "lod0": 15868,
+      "lod1": 4844,
+      "lodRatio": 0.3053,
+      "drawCalls": 4,
+      "colors": 3030,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c4_ca_dish_coal_baked_mushroom_meat_pasty",
+      "part": "D",
+      "ok": true,
+      "lod0": 12716,
+      "lod1": 4544,
+      "lodRatio": 0.3573,
+      "drawCalls": 4,
+      "colors": 2298,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "emissive_glow",
+        "glazed_ceramic"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c4_ca_dish_molten_cheese_stout_fondue_pot",
+      "part": "D",
+      "ok": true,
+      "lod0": 23144,
+      "lod1": 6432,
+      "lodRatio": 0.2779,
+      "drawCalls": 4,
+      "colors": 2658,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "glazed_ceramic",
+        "emissive_glow"
+      ],
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B14",
+  "generatedAt": "2026-12-17T07:37:08.937Z",
+  "entries": [
+    {
+      "id": "c8_str_locust_shade_court",
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_locust_shade_court.js",
+      "bytes": 31244,
+      "sha256": "0b41e8ab5fab8c9e60798a710be6dc3276652af608c891a56784a337a94b20c4"
+    },
+    {
+      "id": "c8_str_nightwatch_booth",
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_nightwatch_booth.js",
+      "bytes": 40519,
+      "sha256": "7791c31a220a15dcebc733566ee3a1a58765a4414eef9cf9c81f8dbb608846de"
+    },
+    {
+      "id": "c8_str_open_smithy_shed",
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_open_smithy_shed.js",
+      "bytes": 26121,
+      "sha256": "495d11171b3a26cb63670fa4185968285af02f71eaf2ca6b632a7f7112f9a278"
+    },
+    {
+      "id": "c8_str_open_timber_stage",
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_open_timber_stage.js",
+      "bytes": 26279,
+      "sha256": "6235e5ba4ba28ff6df04f54c29ad84721f57a4ddfc506f45cfb3491b598c08d6"
+    }
+  ]
+}

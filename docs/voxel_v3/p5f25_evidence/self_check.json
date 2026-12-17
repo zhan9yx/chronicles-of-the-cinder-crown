@@ -1,0 +1,78 @@
+{
+  "wave": "P5F25",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c11_mhb_prt_sawclaw_crab_pincerplate",
+      "part": "R",
+      "ok": true,
+      "lod0": 29532,
+      "lod1": 7896,
+      "lodRatio": 0.2674,
+      "drawCalls": 4,
+      "colors": 7546,
+      "minY": 0,
+      "mats": [
+        "matte_organic",
+        "glazed_ceramic",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_col_amber_butterfly_frame",
+      "part": "R",
+      "ok": true,
+      "lod0": 12512,
+      "lod1": 4048,
+      "lodRatio": 0.3235,
+      "drawCalls": 4,
+      "colors": 2413,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "translucent_crystal",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_col_bamboo_tally_chip_tray",
+      "part": "R",
+      "ok": true,
+      "lod0": 9680,
+      "lod1": 2464,
+      "lodRatio": 0.2545,
+      "drawCalls": 4,
+      "colors": 2106,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_col_bluewhite_floral_meiping",
+      "part": "R",
+      "ok": true,
+      "lod0": 23420,
+      "lod1": 6556,
+      "lodRatio": 0.2799,
+      "drawCalls": 3,
+      "colors": 4850,
+      "minY": 0,
+      "mats": [
+        "matte_organic",
+        "glazed_ceramic",
+        "metallic_forged"
+      ],
+      "errors": []
+    }
+  ]
+}

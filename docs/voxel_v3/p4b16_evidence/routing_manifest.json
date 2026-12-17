@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B16",
+  "generatedAt": "2026-12-17T07:42:53.391Z",
+  "entries": [
+    {
+      "id": "c10_rdw_highway_relay_pavilion",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_highway_relay_pavilion.js",
+      "bytes": 26363,
+      "sha256": "08e1809909b275b044797db45b79f307157d906c93ffbc17bd69367b005b0ba7"
+    },
+    {
+      "id": "c10_rdw_ironchain_slab_bridge",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_ironchain_slab_bridge.js",
+      "bytes": 33198,
+      "sha256": "e10cd85cea823ad90ab65f25fdac4ef692b569e5d54b87517f1efe3f7c4ad091"
+    },
+    {
+      "id": "c10_rdw_redbrick_twin_arch_bridge",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_redbrick_twin_arch_bridge.js",
+      "bytes": 32564,
+      "sha256": "7cebf18ba4d383549dc8a7c893f88cb2ac9e8070c6ae6061c009207858bca9f0"
+    },
+    {
+      "id": "c10_rdw_thatched_roadside_teashed",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_thatched_roadside_teashed.js",
+      "bytes": 35362,
+      "sha256": "2210822c658d0422664a05d461be9e3f4f60983adcb40ff656a961108250ab1a"
+    }
+  ]
+}

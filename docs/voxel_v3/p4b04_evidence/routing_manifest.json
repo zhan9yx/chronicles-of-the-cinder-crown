@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B04",
+  "generatedAt": "2026-12-17T06:57:49.512Z",
+  "entries": [
+    {
+      "id": "c6_guild_alchemist_retort_workshop",
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_alchemist_retort_workshop.js",
+      "bytes": 34116,
+      "sha256": "2787c1ad1d9e59753b50b3bd4ad6a021870ec18a660f358450ad2a1a837e5a6e"
+    },
+    {
+      "id": "c6_guild_blacksmith_forge_yard",
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_blacksmith_forge_yard.js",
+      "bytes": 43476,
+      "sha256": "a21519ef2107103509feb26e9a9008161655e989b92af9c8742af5727f48af3a"
+    },
+    {
+      "id": "c6_guild_frontier_camp_cabin",
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_frontier_camp_cabin.js",
+      "bytes": 43651,
+      "sha256": "3893e10c0b2e7e4cce9e16985729818de8707a618d90d704da86dd6cb8662bc4"
+    },
+    {
+      "id": "c6_guild_homestead_timber_granary",
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_homestead_timber_granary.js",
+      "bytes": 31338,
+      "sha256": "7e7c276ae8fd5f52834cd5ca8529fec9cebf3f4f1950abae51d4502050d61180"
+    }
+  ]
+}

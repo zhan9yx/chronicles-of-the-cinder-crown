@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B13",
+  "generatedAt": "2026-12-17T07:34:16.904Z",
+  "entries": [
+    {
+      "id": "c8_str_coach_relay_post",
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_coach_relay_post.js",
+      "bytes": 33451,
+      "sha256": "de60c933fc4114aafdd31e6779056ceb1c4c6dd14f9f9166381ceaaa1c20543a"
+    },
+    {
+      "id": "c8_str_fishmarket_boardwalk",
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_fishmarket_boardwalk.js",
+      "bytes": 30650,
+      "sha256": "dd3ee3e1a30e57a65a4c1cf5d9538bb82c9aab6d5d68a85e8157483c47f355b3"
+    },
+    {
+      "id": "c8_str_fountain_plaza",
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_fountain_plaza.js",
+      "bytes": 27678,
+      "sha256": "06e672aae2c309146fb8e9cb1aceb8929969d673947967b908cdfcac935458d3"
+    },
+    {
+      "id": "c8_str_gate_bulletin_kiosk",
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_gate_bulletin_kiosk.js",
+      "bytes": 24935,
+      "sha256": "d9aa225bd5354e04a95e53659f698795aea311da49bb23a2bdb6d68b8a9bc799"
+    }
+  ]
+}

@@ -53,6 +53,20 @@ import * as _p2Mod12 from './b6_p2_redsand_frilldrake.js';
 import * as _p2Mod13 from './b6_p2_riptide_seawyrm.js';
 import * as _p2Mod14 from './b6_p2_sandstorm_hornwhale.js';
 import * as _p3Mod0 from './p3f_goldplate_scorpking.js';
+import * as _p45Mod0 from './p5r_avalanche_sabertooth.js';
+import * as _p45Mod1 from './p5r_blacksteel_taildrake.js';
+import * as _p45Mod2 from './p5r_brimstone_twinsalamander.js';
+import * as _p45Mod3 from './p5r_coralback_seaturtle.js';
+import * as _p45Mod4 from './p5r_crystalcluster_blinddrake.js';
+import * as _p45Mod5 from './p5r_darkmagnet_armorrhino.js';
+import * as _p45Mod6 from './p5r_frostwing_icedrake.js';
+import * as _p45Mod7 from './p5r_gloomfungus_scythebug.js';
+import * as _p45Mod8 from './p5r_goldplate_scorpking.js';
+import * as _p45Mod9 from './p5r_icecrown_mammoth.js';
+import * as _p45Mod10 from './p5r_ironbeak_hammershark.js';
+import * as _p45Mod11 from './p5r_magmacrown_tyrant.js';
+import * as _p45Mod12 from './p5r_redsand_frilldrake.js';
+import * as _p45Mod13 from './p5r_sandstorm_hornwhale.js';
 
 export { APEX_MONSTER_SPECS, APEX_PART_SPECS, APEX_GEAR_SPECS };
 
@@ -593,6 +607,20 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c7_apex_riptide_seawyrm: Object.freeze({ mod: _p2Mod13, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.742, y: 0.0, z: -2.436 }), max: Object.freeze({ x: 0.742, y: 1.344, z: 2.436 }) }) }),
   c7_apex_sandstorm_hornwhale: Object.freeze({ mod: _p2Mod14, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.575, y: 0.0, z: -3.129 }), max: Object.freeze({ x: 1.575, y: 1.386, z: 3.129 }) }) }),
   c7_apex_goldplate_scorpking: Object.freeze({ mod: _p3Mod0, creature: true, vs: 0.03, bounds: Object.freeze({ min: Object.freeze({ x: -0.975, y: 0.0, z: -1.32 }), max: Object.freeze({ x: 0.975, y: 1.98, z: 1.32 }) }) }),
+  c7_apex_part_avalanche_sabertooth: Object.freeze({ mod: _p45Mod0, vs: 0.0125, span: Object.freeze([68, 72, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3688, y: 0.0, z: -0.225 }), max: Object.freeze({ x: 0.3688, y: 0.9, z: 0.225 }) }) }),
+  c7_apex_part_blacksteel_taildrake: Object.freeze({ mod: _p45Mod1, vs: 0.007812, span: Object.freeze([76, 44, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2578, y: 0.0, z: -0.1133 }), max: Object.freeze({ x: 0.2578, y: 0.2656, z: 0.1133 }) }) }),
+  c7_apex_part_brimstone_twinsalamander: Object.freeze({ mod: _p45Mod2, vs: 0.008, span: Object.freeze([94, 82, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.348, y: 0.0, z: -0.144 }), max: Object.freeze({ x: 0.348, y: 0.592, z: 0.144 }) }) }),
+  c7_apex_part_coralback_seaturtle: Object.freeze({ mod: _p45Mod3, vs: 0.0125, span: Object.freeze([56, 44, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3187, y: 0.0, z: -0.3563 }), max: Object.freeze({ x: 0.3188, y: 0.5, z: 0.3563 }) }) }),
+  c7_apex_part_crystalcluster_blinddrake: Object.freeze({ mod: _p45Mod4, vs: 0.0125, span: Object.freeze([72, 72, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3875, y: 0.0, z: -0.2813 }), max: Object.freeze({ x: 0.3875, y: 0.8, z: 0.2813 }) }) }),
+  c7_apex_part_darkmagnet_armorrhino: Object.freeze({ mod: _p45Mod5, vs: 0.007812, span: Object.freeze([56, 60, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1836, y: 0.0, z: -0.1719 }), max: Object.freeze({ x: 0.1836, y: 0.4375, z: 0.1719 }) }) }),
+  c7_apex_part_frostwing_icedrake: Object.freeze({ mod: _p45Mod6, vs: 0.008, span: Object.freeze([104, 92, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.404, y: 0.0, z: -0.1 }), max: Object.freeze({ x: 0.404, y: 0.704, z: 0.1 }) }) }),
+  c7_apex_part_gloomfungus_scythebug: Object.freeze({ mod: _p45Mod7, vs: 0.0125, span: Object.freeze([52, 48, 68]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1625, y: 0.0, z: -0.35 }), max: Object.freeze({ x: 0.1625, y: 0.525, z: 0.35 }) }) }),
+  c7_apex_part_goldplate_scorpking: Object.freeze({ mod: _p45Mod8, vs: 0.0125, span: Object.freeze([68, 74, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3125, y: 0.0, z: -0.1938 }), max: Object.freeze({ x: 0.3125, y: 0.9, z: 0.1938 }) }) }),
+  c7_apex_part_icecrown_mammoth: Object.freeze({ mod: _p45Mod9, vs: 0.007812, span: Object.freeze([68, 60, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2539, y: 0.0, z: -0.1445 }), max: Object.freeze({ x: 0.2539, y: 0.4375, z: 0.1445 }) }) }),
+  c7_apex_part_ironbeak_hammershark: Object.freeze({ mod: _p45Mod10, vs: 0.008, span: Object.freeze([104, 68, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -0.396, y: 0.0, z: -0.248 }), max: Object.freeze({ x: 0.396, y: 0.448, z: 0.248 }) }) }),
+  c7_apex_part_magmacrown_tyrant: Object.freeze({ mod: _p45Mod11, vs: 0.0125, span: Object.freeze([62, 54, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3875, y: 0.0, z: -0.2313 }), max: Object.freeze({ x: 0.3875, y: 0.625, z: 0.2312 }) }) }),
+  c7_apex_part_redsand_frilldrake: Object.freeze({ mod: _p45Mod12, vs: 0.0125, span: Object.freeze([84, 66, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.4813, y: 0.0, z: -0.1312 }), max: Object.freeze({ x: 0.4812, y: 0.7875, z: 0.1313 }) }) }),
+  c7_apex_part_sandstorm_hornwhale: Object.freeze({ mod: _p45Mod13, vs: 0.007812, span: Object.freeze([76, 46, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2539, y: 0.0, z: -0.0977 }), max: Object.freeze({ x: 0.2539, y: 0.3125, z: 0.0977 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

@@ -1,0 +1,79 @@
+{
+  "wave": "P5F30",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c2_relic_b_otherworld_leather_rucksack",
+      "part": "R",
+      "ok": true,
+      "lod0": 23824,
+      "lod1": 6680,
+      "lodRatio": 0.2804,
+      "drawCalls": 4,
+      "colors": 3469,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "emissive_glow",
+        "glazed_ceramic"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c2_relic_c_greyharbor_black_pearl_astrolabe",
+      "part": "R",
+      "ok": true,
+      "lod0": 14556,
+      "lod1": 4312,
+      "lodRatio": 0.2962,
+      "drawCalls": 4,
+      "colors": 3277,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "emissive_glow",
+        "glazed_ceramic",
+        "matte_voxel"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c2_relic_c_living_armor_colony_amber_core",
+      "part": "R",
+      "ok": true,
+      "lod0": 16520,
+      "lod1": 4692,
+      "lodRatio": 0.284,
+      "drawCalls": 4,
+      "colors": 1945,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "emissive_glow",
+        "translucent_crystal",
+        "matte_voxel"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c2_relic_d_golden_belfry_sundial_compass",
+      "part": "R",
+      "ok": true,
+      "lod0": 20508,
+      "lod1": 6320,
+      "lodRatio": 0.3082,
+      "drawCalls": 4,
+      "colors": 2468,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "emissive_glow",
+        "translucent_crystal",
+        "matte_voxel"
+      ],
+      "errors": []
+    }
+  ]
+}

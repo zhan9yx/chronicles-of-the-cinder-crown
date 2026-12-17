@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B16",
+  "generatedAt": "2026-12-17T09:28:40.340Z",
+  "entries": [
+    {
+      "id": "c6_home_sloped_wood_henhouse",
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_sloped_wood_henhouse.js",
+      "bytes": 26393,
+      "sha256": "d07cae5468dcb2b9176c53fafcb26a2549fe82b9be2e6956f9156e385df02e34"
+    },
+    {
+      "id": "c6_home_stone_flour_quern",
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_stone_flour_quern.js",
+      "bytes": 21705,
+      "sha256": "719be1cb86430dda8463d0d1b3f4f8d0bf2bbe7f6dd4bacf80be34f0ea7b116c"
+    },
+    {
+      "id": "c6_home_timber_livestock_pen",
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_timber_livestock_pen.js",
+      "bytes": 22895,
+      "sha256": "3da195fb7594e20a7bb6db1f8fb2f086ba28cd83a74908dbdecc5ba31fb2b721"
+    },
+    {
+      "id": "c6_home_willow_fish_creel",
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_willow_fish_creel.js",
+      "bytes": 23484,
+      "sha256": "7c7bacf2cd4da8db6767651ed06b44042b984ae089a591113bc338f22ab95ec8"
+    }
+  ]
+}

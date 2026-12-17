@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B32",
+  "generatedAt": "2026-12-17T08:26:34.969Z",
+  "entries": [
+    {
+      "id": "c9_dws_enc_thermal_steam_dryingshed",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_thermal_steam_dryingshed.js",
+      "bytes": 36777,
+      "sha256": "89d1f4694735f58ccf877edf922bdd3b5f1f81c8c796e694d594522b54ece304"
+    },
+    {
+      "id": "c9_dws_enc_warden_refuge_sanctum",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_warden_refuge_sanctum.js",
+      "bytes": 40132,
+      "sha256": "8f9931794dcc140214b6e1232b52d19988b4c39a1c8fa99d086cdc9bf73e6c61"
+    },
+    {
+      "id": "c9_dws_str_biolume_moss_stair",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_biolume_moss_stair.js",
+      "bytes": 27750,
+      "sha256": "59ee054cd88114bb56186f71e7c77ee171b9ed39abaa18d1de066e61d2a9cdb3"
+    },
+    {
+      "id": "c9_dws_str_bronze_hydro_hatch",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_bronze_hydro_hatch.js",
+      "bytes": 24484,
+      "sha256": "d44ea3429ccecf976c308390d3069344306d315921174d5a9491b40ced89c51f"
+    }
+  ]
+}

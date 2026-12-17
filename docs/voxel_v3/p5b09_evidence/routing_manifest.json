@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B09",
+  "generatedAt": "2026-12-17T09:15:01.238Z",
+  "entries": [
+    {
+      "id": "c5_furn_wrought_iron_wagonwheel_chandelier_stand",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/furnishings/p5f_wrought_iron_wagonwheel_chandelier_stand.js",
+      "bytes": 24878,
+      "sha256": "ac02a270080df5df6ba8816cbe6824cb2e9e3a0730da1a6c2cc0cce04e15aef3"
+    },
+    {
+      "id": "c3_as_furn_armillary_astrologer_lectern",
+      "packId": "pack_c3_culture_astral_monastic_order",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/neutral_astral_monastic_order/p5f_armillary_astrologer_lectern.js",
+      "bytes": 17591,
+      "sha256": "3716f715e96f1da258ec26416e8b5ee18fabe6620e20d61b3b025ba55e42718d"
+    },
+    {
+      "id": "c3_as_furn_celestial_scroll_pigeonhole_rack",
+      "packId": "pack_c3_culture_astral_monastic_order",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/neutral_astral_monastic_order/p5f_celestial_scroll_pigeonhole_rack.js",
+      "bytes": 27068,
+      "sha256": "8149cd7b6298cf5af0f86b96b22c0300d111dcd65140b65c16e8822950e73978"
+    },
+    {
+      "id": "c3_cw_furn_pulley_tilt_drafting_workbench",
+      "packId": "pack_c3_culture_clockwork_relic_expedition",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p5f_pulley_tilt_drafting_workbench.js",
+      "bytes": 18047,
+      "sha256": "79109baca92c0ac976cc7b642cc3d5ca5e50ec2e9bc011bc7b5c0432a479b7ad"
+    }
+  ]
+}

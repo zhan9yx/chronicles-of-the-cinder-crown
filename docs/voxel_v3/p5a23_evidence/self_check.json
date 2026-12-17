@@ -1,0 +1,63 @@
+{
+  "wave": "P5A23",
+  "session": "S4N_PHASE5",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c9_dws_rel_amethyst_magma_spine",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p5r_amethyst_magma_spine.js",
+      "ok": true,
+      "lod0Vertices": 32708,
+      "lod1Vertices": 8244,
+      "groundOffsetY": 0,
+      "distinctColorCount": 31,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_dws_rel_cinder_hound_flamefang",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p5r_cinder_hound_flamefang.js",
+      "ok": true,
+      "lod0Vertices": 16476,
+      "lod1Vertices": 4516,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_dws_rel_frostmarrow_quill_scale",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p5r_frostmarrow_quill_scale.js",
+      "ok": true,
+      "lod0Vertices": 31092,
+      "lod1Vertices": 7080,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_dws_rel_giantbat_echo_earbone",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p5r_giantbat_echo_earbone.js",
+      "ok": true,
+      "lod0Vertices": 44384,
+      "lod1Vertices": 11056,
+      "groundOffsetY": 0,
+      "distinctColorCount": 44,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "wave": "P5F27",
+  "entries": [
+    {
+      "id": "c11_col_miniature_ship_bottle",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p5r_col_miniature_ship_bottle.js"
+    },
+    {
+      "id": "c11_col_obsidian_winged_lion",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p5r_col_obsidian_winged_lion.js"
+    },
+    {
+      "id": "c11_col_parchment_map_scrollcase",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p5r_col_parchment_map_scrollcase.js"
+    },
+    {
+      "id": "c11_col_redcoral_jade_pedestal",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p5r_col_redcoral_jade_pedestal.js"
+    }
+  ]
+}

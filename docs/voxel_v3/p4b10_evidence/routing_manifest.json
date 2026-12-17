@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B10",
+  "generatedAt": "2026-12-17T07:40:51.667Z",
+  "entries": [
+    {
+      "id": "c1_settle_landmark_three_arch_stone_bridge",
+      "packId": "pack_c1_settlement_layouts_landmarks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_three_arch_stone_bridge.js",
+      "bytes": 30388,
+      "sha256": "a815145f2c67a9b02337aaa34f192d8fde4f6dfe6194980c2f0b3028ffcfe4b5"
+    },
+    {
+      "id": "c1_settle_landmark_twin_tower_barbican_gatehouse",
+      "packId": "pack_c1_settlement_layouts_landmarks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_twin_tower_barbican_gatehouse.js",
+      "bytes": 43756,
+      "sha256": "4b57afd04a6d560d175c05a3d7e2cc871fc4ab68542ca66f75687ecf00f53f2e"
+    },
+    {
+      "id": "c7_town_civic_well_pavilion",
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_civic_well_pavilion.js",
+      "bytes": 39072,
+      "sha256": "52bce2b808afbbeeaa3cf0f96d8f2db9af570e66b3a6a3938ee5594f2cd53fd7"
+    },
+    {
+      "id": "c7_town_defense_stonewall_t2",
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_defense_stonewall_t2.js",
+      "bytes": 31551,
+      "sha256": "1358f6fc0600683b04b40651a1c1680d0d37686c20a32affe4eb998590c95ce2"
+    }
+  ]
+}

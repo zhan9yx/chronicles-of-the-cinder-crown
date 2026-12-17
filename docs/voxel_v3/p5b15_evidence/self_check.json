@@ -1,0 +1,281 @@
+{
+  "wave": "P5B15",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c6_home_courtyard_wood_swing",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_courtyard_wood_swing.js",
+      "bytes": 25508,
+      "sha256": "091f86cdb753b557d7ebc8bf4d1270a40c761a3bcfa43aabb4752743465d574e",
+      "lod0": {
+        "vertices": 64884,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 2.34,
+        "distinctColorCount": 4865,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 532,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "courtyard_swing_bench",
+            "pos": [
+              0.009,
+              0.468,
+              0.009
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.332,
+            "worldMinY": 0.468,
+            "worldMaxY": 1.8,
+            "verts": 15252
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 26576,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 2.34
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "seat",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_home_gabled_wood_beehive",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_gabled_wood_beehive.js",
+      "bytes": 26755,
+      "sha256": "36b32ffc55e4956cc180c8ffe08e500eea44d75f1961bdce7a55ff65e8dc65b0",
+      "lod0": {
+        "vertices": 42816,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.392,
+        "distinctColorCount": 3541,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 288,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "gabled_beehive_roof_lid",
+            "pos": [
+              -0.08,
+              1.024,
+              -0.264
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.368,
+            "worldMinY": 1.024,
+            "worldMaxY": 1.392,
+            "verts": 14772
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 16316,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.408
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "storage",
+          "surface",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_home_hide_stretching_frame",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_hide_stretching_frame.js",
+      "bytes": 24017,
+      "sha256": "5ad97991728b764e423c055b118c52484e229ea6209ee2d0ca868bcdfc67f22f",
+      "lod0": {
+        "vertices": 29228,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.82,
+        "distinctColorCount": 3507,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 224,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "rope_tension_winch_crank",
+            "pos": [
+              0.6,
+              0.88,
+              -0.01
+            ],
+            "localMinY": -0.12,
+            "localMaxY": 0.12,
+            "worldMinY": 0.76,
+            "worldMaxY": 1,
+            "verts": 1292
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 13180,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.84
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "station",
+          "display",
+          "surface",
+          "storage",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_home_patio_tea_table",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_patio_tea_table.js",
+      "bytes": 27397,
+      "sha256": "58ea11430c4c582ff21662405439473cdf3eb9771ceff043ddbab354254e1a99",
+      "lod0": {
+        "vertices": 42952,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 1.16,
+        "distinctColorCount": 3856,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 168,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "patio_pastry_turntable_top",
+            "pos": [
+              0.21,
+              0.98,
+              -0.13
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.18,
+            "worldMinY": 0.98,
+            "worldMaxY": 1.16,
+            "verts": 892
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 14016,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 1.18
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "seat",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon04"
+    }
+  ]
+}

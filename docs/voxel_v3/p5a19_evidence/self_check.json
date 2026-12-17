@@ -1,0 +1,63 @@
+{
+  "wave": "P5A19",
+  "session": "S4N_PHASE5",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c8_end_part_embermane_flamelion",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p5r_embermane_flamelion.js",
+      "ok": true,
+      "lod0Vertices": 25604,
+      "lod1Vertices": 7752,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_end_part_frostbone_archmammoth",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p5r_frostbone_archmammoth.js",
+      "ok": true,
+      "lod0Vertices": 33708,
+      "lod1Vertices": 9004,
+      "groundOffsetY": 0,
+      "distinctColorCount": 17,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_end_part_galewing_dunefish",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p5r_galewing_dunefish.js",
+      "ok": true,
+      "lod0Vertices": 43628,
+      "lod1Vertices": 12080,
+      "groundOffsetY": 0,
+      "distinctColorCount": 21,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_end_part_jadeplate_pangolord",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p5r_jadeplate_pangolord.js",
+      "ok": true,
+      "lod0Vertices": 44992,
+      "lod1Vertices": 11348,
+      "groundOffsetY": 0,
+      "distinctColorCount": 36,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

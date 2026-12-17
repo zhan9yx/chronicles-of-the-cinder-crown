@@ -1,0 +1,29 @@
+{
+  "wave": "P5F04",
+  "entries": [
+    {
+      "id": "c3_it_dish_juniper_venison_iron_cauldron",
+      "packId": "pack_c3_culture_marches_ironthorn",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/marches_ironthorn/p5d_juniper_venison_iron_cauldron.js"
+    },
+    {
+      "id": "c3_it_dish_spiced_rye_firewater_horn_cup",
+      "packId": "pack_c3_culture_marches_ironthorn",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/marches_ironthorn/p5d_spiced_rye_firewater_horn_cup.js"
+    },
+    {
+      "id": "c3_mf_dish_bamboo_tube_glutinous_lotus_rice",
+      "packId": "pack_c3_culture_mistfen_apothecary_coven",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/p5d_bamboo_tube_glutinous_lotus_rice.js"
+    },
+    {
+      "id": "c3_mf_dish_ginseng_cordyceps_turtle_broth",
+      "packId": "pack_c3_culture_mistfen_apothecary_coven",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/p5d_ginseng_cordyceps_turtle_broth.js"
+    }
+  ]
+}

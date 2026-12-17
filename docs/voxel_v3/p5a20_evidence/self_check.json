@@ -1,0 +1,63 @@
+{
+  "wave": "P5A20",
+  "session": "S4N_PHASE5",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c8_end_part_obsidian_magmaape",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p5r_obsidian_magmaape.js",
+      "ok": true,
+      "lod0Vertices": 51488,
+      "lod1Vertices": 10648,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_end_part_prismhorn_monocular",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p5r_prismhorn_monocular.js",
+      "ok": true,
+      "lod0Vertices": 22848,
+      "lod1Vertices": 6116,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_end_part_quicksand_goldmantis",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p5r_quicksand_goldmantis.js",
+      "ok": true,
+      "lod0Vertices": 23784,
+      "lod1Vertices": 7456,
+      "groundOffsetY": 0,
+      "distinctColorCount": 41,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_end_part_rediron_moltencrab",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p5r_rediron_moltencrab.js",
+      "ok": true,
+      "lod0Vertices": 39776,
+      "lod1Vertices": 11524,
+      "groundOffsetY": 0,
+      "distinctColorCount": 21,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

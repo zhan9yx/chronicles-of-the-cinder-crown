@@ -1,0 +1,30 @@
+{
+  "wave": "P5A28",
+  "session": "S4N_PHASE5",
+  "entries": [
+    {
+      "id": "c9_sig_relic_copperanvil_warmjade",
+      "packId": "pack_c9_signature_relics_and_garments",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/wardrobe/signature_relics_and_garments/p5r_copperanvil_warmjade.js"
+    },
+    {
+      "id": "c9_sig_relic_freeport_trade_emblem",
+      "packId": "pack_c9_signature_relics_and_garments",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/wardrobe/signature_relics_and_garments/p5r_freeport_trade_emblem.js"
+    },
+    {
+      "id": "c9_sig_relic_frostgate_boneflute_charm",
+      "packId": "pack_c9_signature_relics_and_garments",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/wardrobe/signature_relics_and_garments/p5r_frostgate_boneflute_charm.js"
+    },
+    {
+      "id": "c9_sig_relic_openwork_astral_watch",
+      "packId": "pack_c9_signature_relics_and_garments",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/wardrobe/signature_relics_and_garments/p5r_openwork_astral_watch.js"
+    }
+  ]
+}

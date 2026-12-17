@@ -1,0 +1,420 @@
+{
+  "wave": "P4B18",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c6_homeland_dwarf_copperfurnace_smithy",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dwarf_copperfurnace_smithy.js",
+      "bytes": 34734,
+      "sha256": "8224bd50c81d3feee581d5d8011e2fa52aca9dbac6788d629dedeba56c0fafee",
+      "lod0": {
+        "vertices": 84676,
+        "draws": 9,
+        "bufMinY": 0,
+        "bufMaxY": 8.88,
+        "distinctColorCount": 5343,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 80,
+          "materialKeys": [
+            "emissive_rune",
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "smithy_forge_bellows",
+            "pos": [
+              1.64,
+              1.28,
+              -1.96
+            ],
+            "localMinY": -0.28,
+            "localMaxY": 0.28,
+            "worldMinY": 1,
+            "worldMaxY": 1.56,
+            "verts": 340
+          },
+          {
+            "name": "smithy_grindstone_wheel",
+            "pos": [
+              -3.2,
+              1.28,
+              -1.28
+            ],
+            "localMinY": -0.44,
+            "localMaxY": 0.44,
+            "worldMinY": 0.84,
+            "worldMaxY": 1.72,
+            "verts": 572
+          },
+          {
+            "name": "smithy_anvil_signboard",
+            "pos": [
+              2.2,
+              3.52,
+              3.88
+            ],
+            "localMinY": -0.76,
+            "localMaxY": 0.04,
+            "worldMinY": 2.76,
+            "worldMaxY": 3.56,
+            "verts": 544
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 43992,
+        "draws": 9,
+        "bufMinY": 0,
+        "bufMaxY": 8.96
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "seat",
+          "storage",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 2,
+        "waterPools": 1,
+        "waterFlows": 0,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.56
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_homeland_dwarf_greystone_house",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dwarf_greystone_house.js",
+      "bytes": 33364,
+      "sha256": "f5710f4232856fac00e4409c7163911adcb0a620dcec5abebd45082ef14210d0",
+      "lod0": {
+        "vertices": 66880,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 10,
+        "distinctColorCount": 4475,
+        "emissive": {
+          "buffers": 3,
+          "vertices": 184,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "dwarf_house_front_door",
+            "pos": [
+              -0.05,
+              0.5,
+              1.75
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.2,
+            "worldMinY": 0.5,
+            "worldMaxY": 2.7,
+            "verts": 436
+          },
+          {
+            "name": "dwarf_house_porch_lantern",
+            "pos": [
+              0,
+              2.4,
+              2.85
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.9,
+            "worldMinY": 2.4,
+            "worldMaxY": 3.3,
+            "verts": 380
+          },
+          {
+            "name": "dwarf_house_vent_vane",
+            "pos": [
+              0,
+              9,
+              -0.7
+            ],
+            "localMinY": 0,
+            "localMaxY": 1,
+            "worldMinY": 9,
+            "worldMaxY": 10,
+            "verts": 316
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 30288,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 10
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 8,
+        "portKinds": [
+          "door",
+          "station",
+          "water",
+          "storage",
+          "seat",
+          "rest",
+          "text",
+          "clue"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 10,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_homeland_dwarf_ore_market_stall",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dwarf_ore_market_stall.js",
+      "bytes": 34723,
+      "sha256": "9eca9f6d074efff5ce9dd94eb07aaf8930dab0059c379704a3b70df24489d5be",
+      "lod0": {
+        "vertices": 64300,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 6.88,
+        "distinctColorCount": 2757,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 988,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "ore_stall_vault_door",
+            "pos": [
+              -0.84,
+              0.48,
+              0.44
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.56,
+            "worldMinY": 0.48,
+            "worldMaxY": 3.04,
+            "verts": 136
+          },
+          {
+            "name": "ore_stall_assay_sign",
+            "pos": [
+              1.64,
+              1.92,
+              3.16
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 1.92,
+            "worldMaxY": 2.72,
+            "verts": 232
+          },
+          {
+            "name": "ore_stall_ridge_vane",
+            "pos": [
+              0.04,
+              6.08,
+              -1.24
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 6.08,
+            "worldMaxY": 6.88,
+            "verts": 224
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 29908,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 6.88
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "counter",
+          "storage",
+          "text",
+          "water"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_homeland_elf_root_teapost",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_elf_root_teapost.js",
+      "bytes": 32631,
+      "sha256": "d3807cfd58f95aacbfd1478f8b92c155b2b584114f324cdc18d2cc868110c57e",
+      "lod0": {
+        "vertices": 78000,
+        "draws": 17,
+        "bufMinY": 0,
+        "bufMaxY": 9.2,
+        "distinctColorCount": 4898,
+        "emissive": {
+          "buffers": 4,
+          "vertices": 216,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "left_flower_lantern",
+            "pos": [
+              -1.2,
+              3.4,
+              3.2
+            ],
+            "localMinY": -0.85,
+            "localMaxY": 0.05,
+            "worldMinY": 2.55,
+            "worldMaxY": 3.45,
+            "verts": 412
+          },
+          {
+            "name": "right_flower_lantern",
+            "pos": [
+              1.1,
+              3.4,
+              3.2
+            ],
+            "localMinY": -0.85,
+            "localMaxY": 0.05,
+            "worldMinY": 2.55,
+            "worldMaxY": 3.45,
+            "verts": 412
+          },
+          {
+            "name": "tea_hall_door_leaf",
+            "pos": [
+              -0.9,
+              0.6,
+              1.8
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.2,
+            "worldMinY": 0.6,
+            "worldMaxY": 2.8,
+            "verts": 244
+          },
+          {
+            "name": "wisteria_wind_chime",
+            "pos": [
+              3.6,
+              6,
+              3.2
+            ],
+            "localMinY": -0.95,
+            "localMaxY": 0.05,
+            "worldMinY": 5.05,
+            "worldMaxY": 6.05,
+            "verts": 492
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 37216,
+        "draws": 17,
+        "bufMinY": 0,
+        "bufMaxY": 9.2
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "counter",
+          "seat",
+          "water",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.5,
+          3.6
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon04"
+    }
+  ]
+}

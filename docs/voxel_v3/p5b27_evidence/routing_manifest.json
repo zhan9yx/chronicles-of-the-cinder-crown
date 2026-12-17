@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B27",
+  "generatedAt": "2026-12-17T09:53:56.522Z",
+  "entries": [
+    {
+      "id": "c9_exh_twin_pillar_lantern_arch",
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_twin_pillar_lantern_arch.js",
+      "bytes": 24917,
+      "sha256": "297ffa17d4f8b0f6d2803812dd5b6bb6e3392c4f894950bed6c3b7bdb0b79c5d"
+    },
+    {
+      "id": "c9_exh_wrought_seaview_bench",
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_wrought_seaview_bench.js",
+      "bytes": 30584,
+      "sha256": "d3a8f4e5b5900e51f00e4eb9e5b8927c95211125a326ac79cb4af02538bf6e4b"
+    },
+    {
+      "id": "c9_exh_wrought_shop_signpost",
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_wrought_shop_signpost.js",
+      "bytes": 24890,
+      "sha256": "e918fdb092621ccc4fd81cf1739ad60676db2447b5c7c896cd674006d3fb01ab"
+    },
+    {
+      "id": "c10_alp_crow_perch_weathered_crag",
+      "packId": "pack_c10_alpine_snow_and_highland_flora",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/flora/alpine_snow_and_highland_flora/p5p_crow_perch_weathered_crag.js",
+      "bytes": 26541,
+      "sha256": "859ccc7b39e5d6d0adaefe269cc17494f3d00ccc88171a1ac809d61de9d179f3"
+    }
+  ]
+}

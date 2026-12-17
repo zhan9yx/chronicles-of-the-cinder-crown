@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B10",
+  "generatedAt": "2026-12-17T09:17:15.532Z",
+  "entries": [
+    {
+      "id": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "packId": "pack_c3_culture_commonwealth_copperanvil",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/commonwealth_copperanvil/p5f_geothermal_slag_brazier_lamp.js",
+      "bytes": 22530,
+      "sha256": "2e1974cc71736ae79def0d8c61610db5fd1dfcd7fa515aa4f9168deac81657c2"
+    },
+    {
+      "id": "c3_ca_furn_riveted_strongbox_vault_counter",
+      "packId": "pack_c3_culture_commonwealth_copperanvil",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/commonwealth_copperanvil/p5f_riveted_strongbox_vault_counter.js",
+      "bytes": 28910,
+      "sha256": "26006a9f1584e9cd1eba5eb42a71e1279919aa5317aa6ae8809165bf991f0ae0"
+    },
+    {
+      "id": "c3_ms_furn_stained_heraldic_hearth",
+      "packId": "pack_c3_culture_kingdom_morningstar",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/kingdom_morningstar/p5f_stained_heraldic_hearth.js",
+      "bytes": 30359,
+      "sha256": "591e2c106fec009ccdcbf63169d580ea9cc3e6efbd959979206cf70133dd4153"
+    },
+    {
+      "id": "c3_it_furn_ironbound_pine_feast_bench_table",
+      "packId": "pack_c3_culture_marches_ironthorn",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/marches_ironthorn/p5f_ironbound_pine_feast_bench_table.js",
+      "bytes": 27644,
+      "sha256": "4c9c29124b60e53463020ce297e28a9e822ba29246cd5c7a681337fd2a3303be"
+    }
+  ]
+}

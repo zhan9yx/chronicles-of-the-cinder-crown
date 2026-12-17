@@ -1,0 +1,29 @@
+{
+  "wave": "P5F18",
+  "entries": [
+    {
+      "id": "c11_trp_four_hue_crystal_pedestal",
+      "packId": "pack_c11_deepwell_traps_puzzles_and_camps",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p5r_trp_four_hue_crystal_pedestal.js"
+    },
+    {
+      "id": "c11_trp_harmonic_brass_chime_array",
+      "packId": "pack_c11_deepwell_traps_puzzles_and_camps",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p5r_trp_harmonic_brass_chime_array.js"
+    },
+    {
+      "id": "c11_trp_interfloor_beacon_save_pillar",
+      "packId": "pack_c11_deepwell_traps_puzzles_and_camps",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p5r_trp_interfloor_beacon_save_pillar.js"
+    },
+    {
+      "id": "c11_trp_octagonal_mirror_pillar",
+      "packId": "pack_c11_deepwell_traps_puzzles_and_camps",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p5r_trp_octagonal_mirror_pillar.js"
+    }
+  ]
+}

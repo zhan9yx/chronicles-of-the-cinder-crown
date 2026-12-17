@@ -21,6 +21,12 @@ import { upgradeDeepwellPart1Entry } from './mastercraftPart1.js';
 import { upgradeDeepwellPart2Entry } from './mastercraftPart2.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p3Mod0 from './p3a_clockwork_sluice_floodgate.js';
+import * as _p45Mod0 from './p4s2_camp_adit_supply_hearth.js';
+import * as _p45Mod1 from './p4s2_camp_cliff_lee_shelter.js';
+import * as _p45Mod2 from './p4s2_camp_dark_river_boatyard.js';
+import * as _p45Mod3 from './p4s2_camp_glowmoss_apothecary.js';
+import * as _p45Mod4 from './p4s2_camp_outpost_pavilion.js';
+import * as _p45Mod5 from './p4s2_camp_winch_cage_station.js';
 
 export const PACK_ID = 'pack_c7_deepwell_biomes_and_living_npcs';
 
@@ -145,6 +151,12 @@ const _phase2BasePack = Object.freeze({
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c7_dw_clockwork_sluice_floodgate: Object.freeze({ mod: _p3Mod0, vs: 0.04, span: Object.freeze([132, 116, 100]), bounds: Object.freeze({ min: Object.freeze({ x: -2.56, y: 0.0, z: -1.92 }), max: Object.freeze({ x: 2.56, y: 4.52, z: 1.92 }) }), kineticParts: [] }),
+  c7_dw_camp_adit_supply_hearth: Object.freeze({ mod: _p45Mod0, vs: 0.1, span: Object.freeze([120, 92, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -5.6, y: 0.0, z: -4.8 }), max: Object.freeze({ x: 5.6, y: 8.9, z: 4.8 }) }) }),
+  c7_dw_camp_cliff_lee_shelter: Object.freeze({ mod: _p45Mod1, vs: 0.08, span: Object.freeze([148, 100, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -5.16, y: 0.0, z: -4.2 }), max: Object.freeze({ x: 5.16, y: 7.12, z: 4.2 }) }) }),
+  c7_dw_camp_dark_river_boatyard: Object.freeze({ mod: _p45Mod2, vs: 0.08, span: Object.freeze([144, 98, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -5.0, y: 0.0, z: -4.48 }), max: Object.freeze({ x: 5.0, y: 7.04, z: 4.48 }) }) }),
+  c7_dw_camp_glowmoss_apothecary: Object.freeze({ mod: _p45Mod3, vs: 0.08, span: Object.freeze([156, 124, 136]), bounds: Object.freeze({ min: Object.freeze({ x: -5.12, y: 0.0, z: -4.16 }), max: Object.freeze({ x: 5.12, y: 7.92, z: 4.16 }) }) }),
+  c7_dw_camp_outpost_pavilion: Object.freeze({ mod: _p45Mod4, vs: 0.08, span: Object.freeze([144, 140, 144]), bounds: Object.freeze({ min: Object.freeze({ x: -5.16, y: 0.0, z: -5.16 }), max: Object.freeze({ x: 5.16, y: 10.48, z: 5.16 }) }) }),
+  c7_dw_camp_winch_cage_station: Object.freeze({ mod: _p45Mod5, vs: 0.08, span: Object.freeze([148, 112, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -5.0, y: 0.0, z: -4.04 }), max: Object.freeze({ x: 5.0, y: 8.96, z: 4.04 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

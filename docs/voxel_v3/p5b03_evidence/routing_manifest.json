@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B03",
+  "generatedAt": "2026-12-17T09:01:19.130Z",
+  "entries": [
+    {
+      "id": "c10_urb_bootblack_footrest",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_bootblack_footrest.js",
+      "bytes": 22962,
+      "sha256": "a09a028938d1c75e227390b4b4614ecb087d80e65ce3a0967525ae2b17c05f15"
+    },
+    {
+      "id": "c10_urb_brass_windproof_lamp",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_brass_windproof_lamp.js",
+      "bytes": 20289,
+      "sha256": "9794c21ade531e3c17f4e4c7a9b74e1a5db61c2debe47b3b30846d60b73c86be"
+    },
+    {
+      "id": "c10_urb_claypot_geranium_box",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_claypot_geranium_box.js",
+      "bytes": 17123,
+      "sha256": "60aa557d8a5fe45432a2b3644389176001f9dde6505bcf4cd2c789a49dbb9d51"
+    },
+    {
+      "id": "c10_urb_cobbler_repair_kitbox",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_cobbler_repair_kitbox.js",
+      "bytes": 17688,
+      "sha256": "89ee2e744a865cbb7bc440f4663a0f017f8fec4fe998208d061d8ae292347e7e"
+    }
+  ]
+}

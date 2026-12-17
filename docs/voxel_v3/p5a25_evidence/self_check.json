@@ -1,0 +1,63 @@
+{
+  "wave": "P5A25",
+  "session": "S4N_PHASE5",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c9_dws_rel_spore_crab_lumen_claw",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p5r_spore_crab_lumen_claw.js",
+      "ok": true,
+      "lod0Vertices": 23356,
+      "lod1Vertices": 6428,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_dws_rel_stalactite_tortoise_shell",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p5r_stalactite_tortoise_shell.js",
+      "ok": true,
+      "lod0Vertices": 52596,
+      "lod1Vertices": 13692,
+      "groundOffsetY": 0,
+      "distinctColorCount": 38,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_dws_rel_starhusk_mantis_blade",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p5r_starhusk_mantis_blade.js",
+      "ok": true,
+      "lod0Vertices": 12964,
+      "lod1Vertices": 4616,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_har_beeswax_seal_stamp_kit",
+      "packId": "pack_c9_rare_crops_orchards_and_crafts",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/flora/rare_crops_orchards_and_crafts/p5r_beeswax_seal_stamp_kit.js",
+      "ok": true,
+      "lod0Vertices": 12904,
+      "lod1Vertices": 4916,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

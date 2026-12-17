@@ -1,0 +1,29 @@
+{
+  "wave": "P5F01",
+  "entries": [
+    {
+      "id": "c3_as_dish_highland_frost_tea_astrolabe_set",
+      "packId": "pack_c3_culture_astral_monastic_order",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/neutral_astral_monastic_order/p5d_highland_frost_tea_astrolabe_set.js"
+    },
+    {
+      "id": "c3_as_dish_starlight_lotus_seed_porridge",
+      "packId": "pack_c3_culture_astral_monastic_order",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/neutral_astral_monastic_order/p5d_starlight_lotus_seed_porridge.js"
+    },
+    {
+      "id": "c3_cw_dish_expedition_tin_braised_beef_pie",
+      "packId": "pack_c3_culture_clockwork_relic_expedition",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p5d_expedition_tin_braised_beef_pie.js"
+    },
+    {
+      "id": "c3_cw_dish_siphon_copper_spiced_coffee_set",
+      "packId": "pack_c3_culture_clockwork_relic_expedition",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p5d_siphon_copper_spiced_coffee_set.js"
+    }
+  ]
+}

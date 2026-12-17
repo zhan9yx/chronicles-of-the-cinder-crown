@@ -1,0 +1,77 @@
+{
+  "wave": "P5F21",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c11_sty_muddy_trapdoor_key_loop",
+      "part": "R",
+      "ok": true,
+      "lod0": 17644,
+      "lod1": 4512,
+      "lodRatio": 0.2557,
+      "drawCalls": 3,
+      "colors": 2148,
+      "minY": 0,
+      "mats": [
+        "matte_organic",
+        "glazed_ceramic",
+        "metallic_forged"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_sty_ocean_safe_voyage_plaque",
+      "part": "R",
+      "ok": true,
+      "lod0": 10184,
+      "lod1": 2548,
+      "lodRatio": 0.2502,
+      "drawCalls": 4,
+      "colors": 1876,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "emissive_glow",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_sty_pressed_flower_old_diary",
+      "part": "R",
+      "ok": true,
+      "lod0": 10380,
+      "lod1": 2108,
+      "lodRatio": 0.2031,
+      "drawCalls": 4,
+      "colors": 1515,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "translucent_crystal",
+        "glazed_ceramic"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_sty_shipwright_keel_scale",
+      "part": "R",
+      "ok": true,
+      "lod0": 8620,
+      "lod1": 3548,
+      "lodRatio": 0.4116,
+      "drawCalls": 3,
+      "colors": 1514,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "glazed_ceramic"
+      ],
+      "errors": []
+    }
+  ]
+}

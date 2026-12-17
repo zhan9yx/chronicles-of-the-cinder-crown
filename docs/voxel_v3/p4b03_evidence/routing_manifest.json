@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B03",
+  "generatedAt": "2026-12-17T06:52:15.182Z",
+  "entries": [
+    {
+      "id": "c6_guild_beast_tamer_paddock",
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_beast_tamer_paddock.js",
+      "bytes": 35830,
+      "sha256": "99e7c8273bdd07af50eea4fdf3123e5613ccd5021d225264c65f4fe2d331ac17"
+    },
+    {
+      "id": "c9_cap_iv_waterwheel_furnace_arch",
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_waterwheel_furnace_arch.js",
+      "bytes": 42867,
+      "sha256": "3d41076d6b843b344fba673a28711878811b231ca3f8dd891b4268b20b9c2928"
+    },
+    {
+      "id": "c9_blp_steppe_felt_trade_camp",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4s2_steppe_felt_trade_camp.js",
+      "bytes": 44590,
+      "sha256": "c0c0261705a3bed124e61fbdf114bb90f5c8d777a98f39c5a1d5f6a39ed0e488"
+    },
+    {
+      "id": "c9_blp_twin_wagon_caravan_camp",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4s2_twin_wagon_caravan_camp.js",
+      "bytes": 32241,
+      "sha256": "35a4ea6421d8e6f2fcf34b560f00b69f47b81d5ed0648f3db9f252bcc55589c6"
+    }
+  ]
+}

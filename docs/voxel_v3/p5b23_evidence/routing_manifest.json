@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B23",
+  "generatedAt": "2026-12-17T09:48:07.546Z",
+  "entries": [
+    {
+      "id": "c8_fest_winter_newyear_bell_frame",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p5f_winter_newyear_bell_frame.js",
+      "bytes": 29311,
+      "sha256": "f3f311066b6b281e25fea7c31bc31d3b65bc24ef1b8dcce1498aaa858caedc51"
+    },
+    {
+      "id": "c9_exh_artisan_crest_casket",
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_artisan_crest_casket.js",
+      "bytes": 35217,
+      "sha256": "3fe5eafc972852374236704f517214cc3ca7f665053c12d123a921ae372277e4"
+    },
+    {
+      "id": "c9_exh_attire_turntable_dais",
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_attire_turntable_dais.js",
+      "bytes": 32952,
+      "sha256": "cb8204a62fbc6bfa0de97c7d0f4a9c8216e4b119c6d64bd0f3feea2e851e5049"
+    },
+    {
+      "id": "c9_exh_auction_gavel_rostrum",
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_auction_gavel_rostrum.js",
+      "bytes": 28456,
+      "sha256": "16e215f32817efb8d674836f2951b0bfe3125881adfa725b07ffd465067a9e6c"
+    }
+  ]
+}

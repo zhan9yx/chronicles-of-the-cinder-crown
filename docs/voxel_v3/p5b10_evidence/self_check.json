@@ -1,0 +1,307 @@
+{
+  "wave": "P5B10",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/cultures/commonwealth_copperanvil/p5f_geothermal_slag_brazier_lamp.js",
+      "bytes": 22530,
+      "sha256": "2e1974cc71736ae79def0d8c61610db5fd1dfcd7fa515aa4f9168deac81657c2",
+      "lod0": {
+        "vertices": 68184,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.728,
+        "distinctColorCount": 4205,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 6820,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "brazier_damper_handwheel",
+            "pos": [
+              0.24,
+              0.672,
+              0
+            ],
+            "localMinY": -0.136,
+            "localMaxY": 0.104,
+            "worldMinY": 0.536,
+            "worldMaxY": 0.776,
+            "verts": 2028
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 21600,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.728
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 2,
+        "portKinds": [
+          "station",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c3_culture_commonwealth_copperanvil",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_ca_furn_riveted_strongbox_vault_counter",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/cultures/commonwealth_copperanvil/p5f_riveted_strongbox_vault_counter.js",
+      "bytes": 28910,
+      "sha256": "26006a9f1584e9cd1eba5eb42a71e1279919aa5317aa6ae8809165bf991f0ae0",
+      "lod0": {
+        "vertices": 30532,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.54,
+        "distinctColorCount": 3579,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 516,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "vault_combination_dial",
+            "pos": [
+              -0.42,
+              0.52,
+              0.36
+            ],
+            "localMinY": -0.15,
+            "localMaxY": 0.15,
+            "worldMinY": 0.37,
+            "worldMaxY": 0.67,
+            "verts": 1680
+          },
+          {
+            "name": "secret_bullion_drawer",
+            "pos": [
+              0.56,
+              0.6,
+              -0.36
+            ],
+            "localMinY": -0.08,
+            "localMaxY": 0.08,
+            "worldMinY": 0.52,
+            "worldMaxY": 0.68,
+            "verts": 424
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 12912,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.56
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "surface",
+          "storage",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c3_culture_commonwealth_copperanvil",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_ms_furn_stained_heraldic_hearth",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/cultures/kingdom_morningstar/p5f_stained_heraldic_hearth.js",
+      "bytes": 30359,
+      "sha256": "591e2c106fec009ccdcbf63169d580ea9cc3e6efbd959979206cf70133dd4153",
+      "lod0": {
+        "vertices": 50868,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 2.88,
+        "distinctColorCount": 4883,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 2392,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "hearth_fireguard_gate_left",
+            "pos": [
+              -0.45,
+              0.12,
+              0.13
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.52,
+            "worldMinY": 0.12,
+            "worldMaxY": 0.64,
+            "verts": 3104
+          },
+          {
+            "name": "hearth_fireguard_gate_right",
+            "pos": [
+              0.45,
+              0.12,
+              0.13
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.52,
+            "worldMinY": 0.12,
+            "worldMaxY": 0.64,
+            "verts": 3128
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 21564,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 2.88
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 1,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c3_culture_kingdom_morningstar",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_it_furn_ironbound_pine_feast_bench_table",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/cultures/marches_ironthorn/p5f_ironbound_pine_feast_bench_table.js",
+      "bytes": 27644,
+      "sha256": "4c9c29124b60e53463020ce297e28a9e822ba29246cd5c7a681337fd2a3303be",
+      "lod0": {
+        "vertices": 35232,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 1.328,
+        "distinctColorCount": 1974,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 336,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "feast_cutlery_drawer",
+            "pos": [
+              0,
+              0.576,
+              0.152
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.128,
+            "worldMinY": 0.576,
+            "worldMaxY": 0.704,
+            "verts": 1420
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 16444,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 1.312
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "seat",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c3_culture_marches_ironthorn",
+      "owner": "neon04"
+    }
+  ]
+}

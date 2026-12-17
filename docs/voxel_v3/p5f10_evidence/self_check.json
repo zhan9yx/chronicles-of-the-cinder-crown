@@ -1,0 +1,78 @@
+{
+  "wave": "P5F10",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c7_tav_walnut_table_condiment_caddy",
+      "part": "D",
+      "ok": true,
+      "lod0": 25320,
+      "lod1": 7744,
+      "lodRatio": 0.3058,
+      "drawCalls": 4,
+      "colors": 4123,
+      "minY": 0,
+      "mats": [
+        "matte_organic",
+        "translucent_crystal",
+        "metallic_forged",
+        "glazed_ceramic"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c7_tav_wax_sealed_aged_cheese_wheel",
+      "part": "D",
+      "ok": true,
+      "lod0": 14112,
+      "lod1": 4128,
+      "lodRatio": 0.2925,
+      "drawCalls": 3,
+      "colors": 2440,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "glazed_ceramic"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c7_tav_winter_spiced_mulled_brew",
+      "part": "D",
+      "ok": true,
+      "lod0": 14456,
+      "lod1": 3916,
+      "lodRatio": 0.2709,
+      "drawCalls": 4,
+      "colors": 2840,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "glazed_ceramic",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c9_har_amber_wildflower_mead",
+      "part": "D",
+      "ok": true,
+      "lod0": 15212,
+      "lod1": 4508,
+      "lodRatio": 0.2963,
+      "drawCalls": 4,
+      "colors": 3961,
+      "minY": 0,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "metallic_forged",
+        "translucent_crystal"
+      ],
+      "errors": []
+    }
+  ]
+}

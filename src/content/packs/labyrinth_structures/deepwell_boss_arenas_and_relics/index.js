@@ -28,6 +28,14 @@ import { upgradeDeepwellPart2Entry } from './mastercraftPart2.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p3Mod0 from './p3a_mech_magma_spillway_trough.js';
 import * as _p3Mod1 from './p3a_mech_miasma_exhaust_sluice.js';
+import * as _p45Mod0 from './p5p_arc_conductor_pylon.js';
+import * as _p45Mod1 from './p4s2_mech_cable_drawbridge_pier.js';
+import * as _p45Mod2 from './p4s2_mech_centennial_throne_dais.js';
+import * as _p45Mod3 from './p5p_echo_shock_belfry.js';
+import * as _p45Mod4 from './p5p_gravity_anchor_halo.js';
+import * as _p45Mod5 from './p4s2_mech_hydro_floodgate_arch.js';
+import * as _p45Mod6 from './p5p_polarity_flip_stele.js';
+import * as _p45Mod7 from './p5p_refraction_prism_pylon.js';
 
 export const PACK_ID = 'pack_c8_deepwell_boss_arenas_and_relics';
 export const PACK_VERSION = '1.0.0';
@@ -503,6 +511,14 @@ const _phase2BasePack = Object.freeze({
 const _PHASE2_OVERRIDES = Object.freeze({
   c8_dwb_mech_magma_spillway_trough: Object.freeze({ mod: _p3Mod0, vs: 0.04, span: Object.freeze([144, 76, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -2.72, y: 0.0, z: -1.76 }), max: Object.freeze({ x: 2.72, y: 2.88, z: 1.76 }) }), kineticParts: [] }),
   c8_dwb_mech_miasma_exhaust_sluice: Object.freeze({ mod: _p3Mod1, vs: 0.008, span: Object.freeze([114, 98, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -0.408, y: 0.0, z: -0.272 }), max: Object.freeze({ x: 0.408, y: 0.768, z: 0.272 }) }), kineticParts: [] }),
+  c8_dwb_mech_arc_conductor_pylon: Object.freeze({ mod: _p45Mod0, vs: 0.03125, span: Object.freeze([38, 76, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -0.5313, y: 0.0, z: -0.5313 }), max: Object.freeze({ x: 0.5313, y: 2.2813, z: 0.5313 }) }) }),
+  c8_dwb_mech_cable_drawbridge_pier: Object.freeze({ mod: _p45Mod1, vs: 0.1, span: Object.freeze([124, 98, 108]), bounds: Object.freeze({ min: Object.freeze({ x: -5.8, y: 0.0, z: -5.0 }), max: Object.freeze({ x: 5.8, y: 9.4, z: 5.0 }) }) }),
+  c8_dwb_mech_centennial_throne_dais: Object.freeze({ mod: _p45Mod2, vs: 0.08, span: Object.freeze([144, 116, 148]), bounds: Object.freeze({ min: Object.freeze({ x: -5.16, y: 0.0, z: -5.32 }), max: Object.freeze({ x: 5.16, y: 9.12, z: 5.32 }) }) }),
+  c8_dwb_mech_echo_shock_belfry: Object.freeze({ mod: _p45Mod3, vs: 0.02, span: Object.freeze([76, 104, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.69, y: 0.0, z: -0.39 }), max: Object.freeze({ x: 0.69, y: 2.02, z: 0.39 }) }) }),
+  c8_dwb_mech_gravity_anchor_halo: Object.freeze({ mod: _p45Mod4, vs: 0.025, span: Object.freeze([76, 96, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.95, y: 0.0, z: -0.6875 }), max: Object.freeze({ x: 0.95, y: 2.375, z: 0.6875 }) }) }),
+  c8_dwb_mech_hydro_floodgate_arch: Object.freeze({ mod: _p45Mod5, vs: 0.08, span: Object.freeze([160, 136, 140]), bounds: Object.freeze({ min: Object.freeze({ x: -5.96, y: 0.0, z: -4.84 }), max: Object.freeze({ x: 5.96, y: 10.4, z: 4.84 }) }) }),
+  c8_dwb_mech_polarity_flip_stele: Object.freeze({ mod: _p45Mod6, vs: 0.025, span: Object.freeze([60, 96, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.6875, y: 0.0, z: -0.6875 }), max: Object.freeze({ x: 0.6875, y: 2.325, z: 0.6875 }) }) }),
+  c8_dwb_mech_refraction_prism_pylon: Object.freeze({ mod: _p45Mod7, vs: 0.03125, span: Object.freeze([38, 76, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -0.5469, y: 0.0, z: -0.5156 }), max: Object.freeze({ x: 0.5469, y: 2.25, z: 0.5156 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

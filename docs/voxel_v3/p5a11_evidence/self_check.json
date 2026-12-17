@@ -1,0 +1,63 @@
+{
+  "wave": "P5A11",
+  "session": "S4N_PHASE5",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c7_apex_part_sandstorm_hornwhale",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p5r_sandstorm_hornwhale.js",
+      "ok": true,
+      "lod0Vertices": 17252,
+      "lod1Vertices": 4780,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_art_ancient_coin_collector_tray",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_ancient_coin_collector_tray.js",
+      "ok": true,
+      "lod0Vertices": 43508,
+      "lod1Vertices": 12788,
+      "groundOffsetY": 0,
+      "distinctColorCount": 23,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_art_astral_brass_compass",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_astral_brass_compass.js",
+      "ok": true,
+      "lod0Vertices": 22036,
+      "lod1Vertices": 5904,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_art_aurora_mending_elixir",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_aurora_mending_elixir.js",
+      "ok": true,
+      "lod0Vertices": 40216,
+      "lod1Vertices": 11904,
+      "groundOffsetY": 0,
+      "distinctColorCount": 21,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

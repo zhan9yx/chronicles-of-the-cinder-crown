@@ -25,6 +25,21 @@ import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './cul_p2_locked_empty_bank_casket.js';
 import * as _p2Mod1 from './cul_p2_orphanage_charity_coffer.js';
 import * as _p2Mod2 from './cul_p2_unclaimed_waystation_trunk.js';
+import * as _p45Mod0 from './p5r_sty_altered_red_land_deed.js';
+import * as _p45Mod1 from './p5r_sty_apothecary_misdosed_vial.js';
+import * as _p45Mod2 from './p5r_sty_carved_box_betrothal_band.js';
+import * as _p45Mod3 from './p5r_sty_engraved_broken_watch.js';
+import * as _p45Mod4 from './p5r_sty_half_shipwreck_logbook.js';
+import * as _p45Mod5 from './p5r_sty_luthier_tuning_wood_fork.js';
+import * as _p45Mod6 from './p5r_sty_muddy_trapdoor_key_loop.js';
+import * as _p45Mod7 from './p5r_sty_ocean_safe_voyage_plaque.js';
+import * as _p45Mod8 from './p5r_sty_pressed_flower_old_diary.js';
+import * as _p45Mod9 from './p5r_sty_shipwright_keel_scale.js';
+import * as _p45Mod10 from './p5r_sty_sisters_split_jade_pendant.js';
+import * as _p45Mod11 from './p5r_sty_twin_fish_split_map.js';
+import * as _p45Mod12 from './p5r_sty_veinsilver_quench_notes.js';
+import * as _p45Mod13 from './p5r_sty_veteran_iron_medal_case.js';
+import * as _p45Mod14 from './p5r_sty_waxdrip_cipher_parchment.js';
 
 export const PACK_ID = 'pack_c11_living_world_story_props_and_clues';
 export const PACK_VERSION = '1.0.0';
@@ -121,6 +136,21 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c11_sty_locked_empty_bank_casket: Object.freeze({ mod: _p2Mod0, vs: 0.006, span: Object.freeze([66, 36, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.174, y: 0.0, z: -0.111 }), max: Object.freeze({ x: 0.174, y: 0.21, z: 0.111 }) }) }),
   c11_sty_orphanage_charity_coffer: Object.freeze({ mod: _p2Mod1, vs: 0.008, span: Object.freeze([54, 62, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.192, y: 0.0, z: -0.144 }), max: Object.freeze({ x: 0.192, y: 0.472, z: 0.144 }) }) }),
   c11_sty_unclaimed_waystation_trunk: Object.freeze({ mod: _p2Mod2, vs: 0.012, span: Object.freeze([72, 44, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.39, y: 0.0, z: -0.222 }), max: Object.freeze({ x: 0.39, y: 0.492, z: 0.222 }) }) }),
+  c11_sty_altered_red_land_deed: Object.freeze({ mod: _p45Mod0, vs: 0.01, span: Object.freeze([54, 18, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.23, y: 0.0, z: -0.16 }), max: Object.freeze({ x: 0.23, y: 0.09, z: 0.16 }) }) }),
+  c11_sty_apothecary_misdosed_vial: Object.freeze({ mod: _p45Mod1, vs: 0.006, span: Object.freeze([58, 22, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -0.153, y: 0.0, z: -0.099 }), max: Object.freeze({ x: 0.153, y: 0.084, z: 0.099 }) }) }),
+  c11_sty_carved_box_betrothal_band: Object.freeze({ mod: _p45Mod2, vs: 0.004, span: Object.freeze([54, 44, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.0875, y: 0.0, z: -0.0975 }), max: Object.freeze({ x: 0.0875, y: 0.2, z: 0.0975 }) }) }),
+  c11_sty_engraved_broken_watch: Object.freeze({ mod: _p45Mod3, vs: 0.006, span: Object.freeze([60, 28, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.162, y: 0.0, z: -0.108 }), max: Object.freeze({ x: 0.162, y: 0.168, z: 0.108 }) }) }),
+  c11_sty_half_shipwreck_logbook: Object.freeze({ mod: _p45Mod4, vs: 0.01, span: Object.freeze([54, 20, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.245, y: 0.0, z: -0.15 }), max: Object.freeze({ x: 0.245, y: 0.12, z: 0.15 }) }) }),
+  c11_sty_luthier_tuning_wood_fork: Object.freeze({ mod: _p45Mod5, vs: 0.006, span: Object.freeze([60, 22, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.156, y: 0.0, z: -0.087 }), max: Object.freeze({ x: 0.156, y: 0.114, z: 0.087 }) }) }),
+  c11_sty_muddy_trapdoor_key_loop: Object.freeze({ mod: _p45Mod6, vs: 0.004, span: Object.freeze([66, 26, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -0.145, y: 0.0, z: -0.1175 }), max: Object.freeze({ x: 0.145, y: 0.05, z: 0.1175 }) }) }),
+  c11_sty_ocean_safe_voyage_plaque: Object.freeze({ mod: _p45Mod7, vs: 0.006, span: Object.freeze([58, 20, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.156, y: 0.0, z: -0.102 }), max: Object.freeze({ x: 0.156, y: 0.066, z: 0.102 }) }) }),
+  c11_sty_pressed_flower_old_diary: Object.freeze({ mod: _p45Mod8, vs: 0.01, span: Object.freeze([54, 18, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.24, y: 0.0, z: -0.175 }), max: Object.freeze({ x: 0.24, y: 0.09, z: 0.175 }) }) }),
+  c11_sty_shipwright_keel_scale: Object.freeze({ mod: _p45Mod9, vs: 0.006, span: Object.freeze([62, 24, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -0.165, y: 0.0, z: -0.099 }), max: Object.freeze({ x: 0.165, y: 0.12, z: 0.099 }) }) }),
+  c11_sty_sisters_split_jade_pendant: Object.freeze({ mod: _p45Mod10, vs: 0.004, span: Object.freeze([64, 22, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1225, y: 0.0, z: -0.11 }), max: Object.freeze({ x: 0.1225, y: 0.055, z: 0.11 }) }) }),
+  c11_sty_twin_fish_split_map: Object.freeze({ mod: _p45Mod11, vs: 0.006, span: Object.freeze([62, 16, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.174, y: 0.0, z: -0.108 }), max: Object.freeze({ x: 0.174, y: 0.036, z: 0.108 }) }) }),
+  c11_sty_veinsilver_quench_notes: Object.freeze({ mod: _p45Mod12, vs: 0.01, span: Object.freeze([54, 18, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.24, y: 0.0, z: -0.145 }), max: Object.freeze({ x: 0.24, y: 0.12, z: 0.145 }) }) }),
+  c11_sty_veteran_iron_medal_case: Object.freeze({ mod: _p45Mod13, vs: 0.004, span: Object.freeze([60, 44, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1075, y: 0.0, z: -0.0975 }), max: Object.freeze({ x: 0.1075, y: 0.19, z: 0.0975 }) }) }),
+  c11_sty_waxdrip_cipher_parchment: Object.freeze({ mod: _p45Mod14, vs: 0.004, span: Object.freeze([68, 30, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -0.155, y: 0.0, z: -0.1125 }), max: Object.freeze({ x: 0.155, y: 0.12, z: 0.1125 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

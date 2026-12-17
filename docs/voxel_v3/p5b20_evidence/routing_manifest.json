@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B20",
+  "generatedAt": "2026-12-17T09:35:51.845Z",
+  "entries": [
+    {
+      "id": "c8_shop_furn_pawnbroker_high_desk",
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_pawnbroker_high_desk.js",
+      "bytes": 25432,
+      "sha256": "505d47e5c797cc77e1003b7110e85686b31c1e58f87510bc97f21dffbae50830"
+    },
+    {
+      "id": "c8_shop_furn_pelt_stretcher_frame",
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_pelt_stretcher_frame.js",
+      "bytes": 27950,
+      "sha256": "ff9af027e40b81e6e669b11afd9ef4db182be077e59372c0bb5682e76966ad6e"
+    },
+    {
+      "id": "c8_shop_furn_pitch_resonance_desk",
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_pitch_resonance_desk.js",
+      "bytes": 22800,
+      "sha256": "6166d029d94806c052a5c8320f2901973321cdddf612608f3f6e51708780dbaf"
+    },
+    {
+      "id": "c8_shop_furn_specimen_glass_case",
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_specimen_glass_case.js",
+      "bytes": 22928,
+      "sha256": "06a2855ec2e581cc313b76281852b4f54f680988e6d030c56060ee338ac22b9f"
+    }
+  ]
+}

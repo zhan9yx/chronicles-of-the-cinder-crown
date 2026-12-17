@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B05",
+  "generatedAt": "2026-12-17T09:05:51.695Z",
+  "entries": [
+    {
+      "id": "c11_mch_cane_iron_roller_crusher",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5f_cane_iron_roller_crusher.js",
+      "bytes": 20120,
+      "sha256": "0d33a5eb0810acb253fb3ebf9a0496c30ff93be0f47e744527c86b7b8d9d4923"
+    },
+    {
+      "id": "c11_mch_copper_wire_drawbench",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5f_copper_wire_drawbench.js",
+      "bytes": 21185,
+      "sha256": "3e6994703d52fae1426bfd64af6a5daf7266d218a447f7168b424a15dda6f915"
+    },
+    {
+      "id": "c11_mch_leadscrew_precision_lathe",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5f_leadscrew_precision_lathe.js",
+      "bytes": 27140,
+      "sha256": "056ae7d798201a3400fc0ce2323e87bee195cb8ed930b7244bcced9410bf3628"
+    },
+    {
+      "id": "c11_mch_leather_tanning_tumbler",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5f_leather_tanning_tumbler.js",
+      "bytes": 23919,
+      "sha256": "8fb6dcdcce2be0b1ef01050fd90dfb1589237925e5119090733c7889b41067c8"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B23",
+  "generatedAt": "2026-12-17T07:58:54.737Z",
+  "entries": [
+    {
+      "id": "c7_homeb_lizardfolk_fen_dugout_landing",
+      "packId": "pack_c7_homeland_micro_villages_b",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_lizardfolk_fen_dugout_landing.js",
+      "bytes": 27170,
+      "sha256": "e29d93b0f891402cc8e69c25e66a0c9d000360c7dc900c6eef45f63aa93f8785"
+    },
+    {
+      "id": "c7_homeb_tiefling_cinder_spice_tavern",
+      "packId": "pack_c7_homeland_micro_villages_b",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_tiefling_cinder_spice_tavern.js",
+      "bytes": 32906,
+      "sha256": "c7b6f36849584cc50ba363579568f8a41caa04c74e32b4d8e4056a048be7493f"
+    },
+    {
+      "id": "c1_lab_aquifer_crystal_survey_shelter",
+      "packId": "pack_c1_labyrinth_structures_enclaves",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/p4s2_aquifer_crystal_survey_shelter.js",
+      "bytes": 26182,
+      "sha256": "44352a023abc5c3e6d2b060490a66fc833573ce6f6b9b8aea8c835743f327f7e"
+    },
+    {
+      "id": "c1_lab_dwarven_runic_ward_stone_lodge",
+      "packId": "pack_c1_labyrinth_structures_enclaves",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/p4s2_dwarven_runic_ward_stone_lodge.js",
+      "bytes": 39789,
+      "sha256": "c8543f44b664817157bc2acfcb738524e2034a3a4cad8e78d78be0f50615cb9a"
+    }
+  ]
+}

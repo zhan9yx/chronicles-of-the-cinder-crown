@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B08",
+  "generatedAt": "2026-12-17T09:15:41.776Z",
+  "entries": [
+    {
+      "id": "c1_furn_carved_guild_standing_signboard",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/furnishings/p5f_carved_guild_standing_signboard.js",
+      "bytes": 29033,
+      "sha256": "e3e33be0d20f14bb45f6eed6c85a4e48bc23943b7a648960acb71d00fed53eb8"
+    },
+    {
+      "id": "c1_furn_clockwork_alchemical_workbench",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/furnishings/p5f_clockwork_alchemical_workbench.js",
+      "bytes": 29781,
+      "sha256": "e63bc46f143aedbd0b488066178c2ea28365461a990b3a796904c0419ec63c46"
+    },
+    {
+      "id": "c1_furn_dwarven_bellows_forge_anvil",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/furnishings/p5f_dwarven_bellows_forge_anvil.js",
+      "bytes": 29554,
+      "sha256": "ad9bc4763569599cd86f359fad36ded02bd7cab854e0bdfc436bdf3827f5a560"
+    },
+    {
+      "id": "c1_furn_pine_traveler_bunk_bed",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/furnishings/p5f_pine_traveler_bunk_bed.js",
+      "bytes": 30227,
+      "sha256": "f27b9118409adfc6d9fdf8254e4e9009fbd28f2beaa2fe7ece3c6e7621f7f168"
+    }
+  ]
+}

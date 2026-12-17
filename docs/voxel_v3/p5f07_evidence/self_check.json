@@ -1,0 +1,79 @@
+{
+  "wave": "P5F07",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c4_eb_dish_elderflower_nectar_crystal_ewerset",
+      "part": "D",
+      "ok": true,
+      "lod0": 33732,
+      "lod1": 9688,
+      "lodRatio": 0.2872,
+      "drawCalls": 4,
+      "colors": 5497,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "translucent_crystal",
+        "glazed_ceramic",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c4_eb_dish_wild_fern_truffle_leaf_rolls",
+      "part": "D",
+      "ok": true,
+      "lod0": 17060,
+      "lod1": 4612,
+      "lodRatio": 0.2703,
+      "drawCalls": 4,
+      "colors": 2323,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c4_gh_dish_saffron_lobster_seafood_bisque",
+      "part": "D",
+      "ok": true,
+      "lod0": 21764,
+      "lod1": 6804,
+      "lodRatio": 0.3126,
+      "drawCalls": 4,
+      "colors": 3431,
+      "minY": 0,
+      "mats": [
+        "glazed_ceramic",
+        "metallic_forged",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c4_it_dish_pine_needle_butter_hot_broth",
+      "part": "D",
+      "ok": true,
+      "lod0": 22696,
+      "lod1": 7052,
+      "lodRatio": 0.3107,
+      "drawCalls": 4,
+      "colors": 3113,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "translucent_crystal",
+        "glazed_ceramic",
+        "metallic_forged"
+      ],
+      "errors": []
+    }
+  ]
+}

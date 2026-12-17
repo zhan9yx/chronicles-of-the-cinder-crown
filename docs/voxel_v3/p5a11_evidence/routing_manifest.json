@@ -1,0 +1,30 @@
+{
+  "wave": "P5A11",
+  "session": "S4N_PHASE5",
+  "entries": [
+    {
+      "id": "c7_apex_part_sandstorm_hornwhale",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p5r_sandstorm_hornwhale.js"
+    },
+    {
+      "id": "c8_art_ancient_coin_collector_tray",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_ancient_coin_collector_tray.js"
+    },
+    {
+      "id": "c8_art_astral_brass_compass",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_astral_brass_compass.js"
+    },
+    {
+      "id": "c8_art_aurora_mending_elixir",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_aurora_mending_elixir.js"
+    }
+  ]
+}

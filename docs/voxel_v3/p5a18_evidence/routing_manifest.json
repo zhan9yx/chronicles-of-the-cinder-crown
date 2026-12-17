@@ -1,0 +1,30 @@
+{
+  "wave": "P5A18",
+  "session": "S4N_PHASE5",
+  "entries": [
+    {
+      "id": "c8_chr_caravan_pass_casket",
+      "packId": "pack_c8_guild_commissions_and_chronicles",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/quests_factions/guild_commissions_and_chronicles/p5r_caravan_pass_casket.js"
+    },
+    {
+      "id": "c8_chr_hundred_crafts_stele",
+      "packId": "pack_c8_guild_commissions_and_chronicles",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/quests_factions/guild_commissions_and_chronicles/p5r_hundred_crafts_stele.js"
+    },
+    {
+      "id": "c8_end_part_abyssjaw_lanternwhale",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p5r_abyssjaw_lanternwhale.js"
+    },
+    {
+      "id": "c8_end_part_blackmire_polyboa",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p5r_blackmire_polyboa.js"
+    }
+  ]
+}

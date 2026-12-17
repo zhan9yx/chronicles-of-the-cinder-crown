@@ -1,0 +1,29 @@
+{
+  "wave": "P5F34",
+  "entries": [
+    {
+      "id": "c3_as_relic_meteor_glass_chronicle_prism",
+      "packId": "pack_c3_culture_astral_monastic_order",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/neutral_astral_monastic_order/p5r_meteor_glass_chronicle_prism.js"
+    },
+    {
+      "id": "c3_ca_relic_ancestral_anvil_charter_tablet",
+      "packId": "pack_c3_culture_commonwealth_copperanvil",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/commonwealth_copperanvil/p5r_ancestral_anvil_charter_tablet.js"
+    },
+    {
+      "id": "c3_eb_relic_ancient_bough_seed_lantern",
+      "packId": "pack_c3_culture_concord_emerald_bough",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/concord_emerald_bough/p5r_ancient_bough_seed_lantern.js"
+    },
+    {
+      "id": "c3_gh_relic_sunken_armada_pearl_crown",
+      "packId": "pack_c3_culture_greyharbor_south",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/kingdom_greyharbor_south/p5r_sunken_armada_pearl_crown.js"
+    }
+  ]
+}

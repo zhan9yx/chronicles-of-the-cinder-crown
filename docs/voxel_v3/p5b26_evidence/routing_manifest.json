@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B26",
+  "generatedAt": "2026-12-17T09:51:33.612Z",
+  "entries": [
+    {
+      "id": "c9_exh_miniature_estate_table",
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_miniature_estate_table.js",
+      "bytes": 35343,
+      "sha256": "93a2ce83fdfe7ce23701cb48b9d39152efa1a64d3fca5cea6fdcc9a5512f9c13"
+    },
+    {
+      "id": "c9_exh_party_recruit_board",
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_party_recruit_board.js",
+      "bytes": 27624,
+      "sha256": "6484d37d405db9b7b55d2ca24fe230c1e424bbe4b6dfab8b711fcceb783858c8"
+    },
+    {
+      "id": "c9_exh_provenance_weapon_vitrine",
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_provenance_weapon_vitrine.js",
+      "bytes": 18785,
+      "sha256": "1ce51a320f5d77bcdaa099fda90b7c5338f3dfe696e3844aa95acf242e54d928"
+    },
+    {
+      "id": "c9_exh_tavern_tankard_signrack",
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_tavern_tankard_signrack.js",
+      "bytes": 28127,
+      "sha256": "a23bce48c6480d38fad1fe6a52139968e6a17ac8f1dc2b7f78204b2734bb0c72"
+    }
+  ]
+}

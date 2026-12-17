@@ -1,0 +1,29 @@
+{
+  "wave": "P5F15",
+  "entries": [
+    {
+      "id": "c10_run_crossroad_windward_stele",
+      "packId": "pack_c10_ancient_ruins_and_shrines",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p5r_run_crossroad_windward_stele.js"
+    },
+    {
+      "id": "c10_run_forester_antler_shrine",
+      "packId": "pack_c10_ancient_ruins_and_shrines",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p5r_run_forester_antler_shrine.js"
+    },
+    {
+      "id": "c10_run_pearl_diver_shell_shrine",
+      "packId": "pack_c10_ancient_ruins_and_shrines",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p5r_run_pearl_diver_shell_shrine.js"
+    },
+    {
+      "id": "c10_run_roadside_earth_shrine",
+      "packId": "pack_c10_ancient_ruins_and_shrines",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p5r_run_roadside_earth_shrine.js"
+    }
+  ]
+}

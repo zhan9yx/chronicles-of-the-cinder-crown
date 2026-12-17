@@ -1,0 +1,320 @@
+{
+  "session": "S5_PHASE5",
+  "waves": [
+    {
+      "id": "P5F01",
+      "ids": [
+        "c3_as_dish_highland_frost_tea_astrolabe_set",
+        "c3_as_dish_starlight_lotus_seed_porridge",
+        "c3_cw_dish_expedition_tin_braised_beef_pie",
+        "c3_cw_dish_siphon_copper_spiced_coffee_set"
+      ]
+    },
+    {
+      "id": "P5F02",
+      "ids": [
+        "c3_ca_dish_charcoal_rockboar_rib_skillet",
+        "c3_ca_dish_oak_barrel_single_malt_stein",
+        "c3_eb_dish_chanterelle_blossom_clear_broth",
+        "c3_eb_dish_honeyed_pinecone_berry_tart"
+      ]
+    },
+    {
+      "id": "P5F03",
+      "ids": [
+        "c3_gh_dish_charred_octopus_lime_coral_bowl",
+        "c3_gh_dish_spiced_black_rum_pewter_flagon",
+        "c3_ms_dish_gilded_venison_wellington",
+        "c3_ms_dish_spiced_abbey_mead_carafe"
+      ]
+    },
+    {
+      "id": "P5F04",
+      "ids": [
+        "c3_it_dish_juniper_venison_iron_cauldron",
+        "c3_it_dish_spiced_rye_firewater_horn_cup",
+        "c3_mf_dish_bamboo_tube_glutinous_lotus_rice",
+        "c3_mf_dish_ginseng_cordyceps_turtle_broth"
+      ]
+    },
+    {
+      "id": "P5F05",
+      "ids": [
+        "c3_pi_dish_banana_leaf_lava_roast_grouper",
+        "c3_pi_dish_carved_coconut_pineapple_nectar",
+        "c3_sk_dish_silver_bowl_aged_mare_kumis",
+        "c4_as_dish_chamomile_star_anise_herbal_infusion"
+      ]
+    },
+    {
+      "id": "P5F06",
+      "ids": [
+        "c4_cw_dish_cogwheel_waffle_berry_brass_plate",
+        "c4_cw_dish_vacuum_flask_earl_grey_milk_tea",
+        "c4_ca_dish_coal_baked_mushroom_meat_pasty",
+        "c4_ca_dish_molten_cheese_stout_fondue_pot"
+      ]
+    },
+    {
+      "id": "P5F07",
+      "ids": [
+        "c4_eb_dish_elderflower_nectar_crystal_ewerset",
+        "c4_eb_dish_wild_fern_truffle_leaf_rolls",
+        "c4_gh_dish_saffron_lobster_seafood_bisque",
+        "c4_it_dish_pine_needle_butter_hot_broth"
+      ]
+    },
+    {
+      "id": "P5F08",
+      "ids": [
+        "c4_mf_dish_five_flower_cooling_tea_bamboo_jug",
+        "c4_mf_dish_herbal_tortoise_jelly_honey_bowl",
+        "c4_ms_dish_braided_honey_brioche_basket",
+        "c4_ms_dish_cinnamon_baked_apple_cider_mug"
+      ]
+    },
+    {
+      "id": "P5F09",
+      "ids": [
+        "c4_pi_dish_citrus_marinated_tuna_giant_shell",
+        "c4_sk_dish_salted_butter_millet_milk_tea_pot",
+        "c7_tav_vernal_elderflower_brew",
+        "c7_tav_walnut_rye_hearth_loaf"
+      ]
+    },
+    {
+      "id": "P5F10",
+      "ids": [
+        "c7_tav_walnut_table_condiment_caddy",
+        "c7_tav_wax_sealed_aged_cheese_wheel",
+        "c7_tav_winter_spiced_mulled_brew",
+        "c9_har_amber_wildflower_mead"
+      ]
+    },
+    {
+      "id": "P5F11",
+      "ids": [
+        "c9_har_bloodorange_sparkling_fizz",
+        "c9_har_cedar_herbal_liqueur",
+        "c9_har_crispy_spiced_squab",
+        "c9_har_fruitwood_smoked_venison"
+      ]
+    },
+    {
+      "id": "P5F12",
+      "ids": [
+        "c9_har_goldtea_steamed_seabream",
+        "c9_har_honeyapple_roast_goose",
+        "c9_har_honeyglazed_roast_ham",
+        "c9_har_moondew_ice_white_wine"
+      ]
+    },
+    {
+      "id": "P5F13",
+      "ids": [
+        "c9_har_nightglow_cream_pasta",
+        "c9_har_osmanthus_aged_rice_brew",
+        "c9_har_peat_oak_aged_malt",
+        "c9_har_redwine_braised_brisket"
+      ]
+    },
+    {
+      "id": "P5F14",
+      "ids": [
+        "c9_har_seasalt_broiled_lobster",
+        "c9_har_starfrost_lotus_rice",
+        "c9_har_truffle_puff_bisque",
+        "c10_run_bluestone_fruit_altar"
+      ]
+    },
+    {
+      "id": "P5F15",
+      "ids": [
+        "c10_run_crossroad_windward_stele",
+        "c10_run_forester_antler_shrine",
+        "c10_run_pearl_diver_shell_shrine",
+        "c10_run_roadside_earth_shrine"
+      ]
+    },
+    {
+      "id": "P5F16",
+      "ids": [
+        "c10_run_stone_hand_brazier",
+        "c10_run_traveler_prayer_cairn",
+        "c10_run_weathered_saint_statue",
+        "c10_rdw_carved_granite_milestone"
+      ]
+    },
+    {
+      "id": "P5F17",
+      "ids": [
+        "c10_rdw_free_herbal_tea_urn",
+        "c10_rdw_night_guide_stone_lantern",
+        "c10_rdw_roadside_blessing_shrine",
+        "c11_trp_astral_alignment_blade_altar"
+      ]
+    },
+    {
+      "id": "P5F18",
+      "ids": [
+        "c11_trp_four_hue_crystal_pedestal",
+        "c11_trp_harmonic_brass_chime_array",
+        "c11_trp_interfloor_beacon_save_pillar",
+        "c11_trp_octagonal_mirror_pillar"
+      ]
+    },
+    {
+      "id": "P5F19",
+      "ids": [
+        "c11_trp_shadow_cast_sundial_slab",
+        "c11_trp_triband_concentric_dial",
+        "c11_sty_altered_red_land_deed",
+        "c11_sty_apothecary_misdosed_vial"
+      ]
+    },
+    {
+      "id": "P5F20",
+      "ids": [
+        "c11_sty_carved_box_betrothal_band",
+        "c11_sty_engraved_broken_watch",
+        "c11_sty_half_shipwreck_logbook",
+        "c11_sty_luthier_tuning_wood_fork"
+      ]
+    },
+    {
+      "id": "P5F21",
+      "ids": [
+        "c11_sty_muddy_trapdoor_key_loop",
+        "c11_sty_ocean_safe_voyage_plaque",
+        "c11_sty_pressed_flower_old_diary",
+        "c11_sty_shipwright_keel_scale"
+      ]
+    },
+    {
+      "id": "P5F22",
+      "ids": [
+        "c11_sty_sisters_split_jade_pendant",
+        "c11_sty_twin_fish_split_map",
+        "c11_sty_veinsilver_quench_notes",
+        "c11_sty_veteran_iron_medal_case"
+      ]
+    },
+    {
+      "id": "P5F23",
+      "ids": [
+        "c11_sty_waxdrip_cipher_parchment",
+        "c11_mhb_prt_boulder_armadillo_rimeshell",
+        "c11_mhb_prt_burrow_beetle_amethystback",
+        "c11_mhb_prt_firejet_lizard_flamesac"
+      ]
+    },
+    {
+      "id": "P5F24",
+      "ids": [
+        "c11_mhb_prt_gallop_beast_thunderhorn",
+        "c11_mhb_prt_maul_bear_padhide",
+        "c11_mhb_prt_mimic_mantis_jadeblade",
+        "c11_mhb_prt_ramhorn_drake_redhorn"
+      ]
+    },
+    {
+      "id": "P5F25",
+      "ids": [
+        "c11_mhb_prt_sawclaw_crab_pincerplate",
+        "c11_col_amber_butterfly_frame",
+        "c11_col_bamboo_tally_chip_tray",
+        "c11_col_bluewhite_floral_meiping"
+      ]
+    },
+    {
+      "id": "P5F26",
+      "ids": [
+        "c11_col_brass_celestial_armillary",
+        "c11_col_dualsand_hourglass_timer",
+        "c11_col_faceted_prism_kaleido",
+        "c11_col_gilt_parchment_oracle"
+      ]
+    },
+    {
+      "id": "P5F27",
+      "ids": [
+        "c11_col_miniature_ship_bottle",
+        "c11_col_obsidian_winged_lion",
+        "c11_col_parchment_map_scrollcase",
+        "c11_col_redcoral_jade_pedestal"
+      ]
+    },
+    {
+      "id": "P5F28",
+      "ids": [
+        "c11_col_tricolor_camel_figurine",
+        "c11_col_twinlug_copper_warmer",
+        "c11_col_veinsilver_star_planis",
+        "c11_col_wroughtiron_incense_stove"
+      ]
+    },
+    {
+      "id": "P5F29",
+      "ids": [
+        "c2_relic_a_cursed_weeping_obsidian_mirror",
+        "c2_relic_a_otherworld_pocket_chronometer",
+        "c2_relic_b_copperanvil_slag_fire_heartstone",
+        "c2_relic_b_cursed_bloodthorn_chalice"
+      ]
+    },
+    {
+      "id": "P5F30",
+      "ids": [
+        "c2_relic_b_otherworld_leather_rucksack",
+        "c2_relic_c_greyharbor_black_pearl_astrolabe",
+        "c2_relic_c_living_armor_colony_amber_core",
+        "c2_relic_d_golden_belfry_sundial_compass"
+      ]
+    },
+    {
+      "id": "P5F31",
+      "ids": [
+        "c2_relic_e_wayfarer_canvas_fold_pouch",
+        "c2_relic_f_calcified_slime_magic_core",
+        "c2_relic_s_archmage_dimensional_trunk",
+        "c2_relic_s_starfall_mithril_orrery_cube"
+      ]
+    },
+    {
+      "id": "P5F32",
+      "ids": [
+        "c2_relic_ss_crimson_chimera_dragoncrystal",
+        "c2_relic_ss_golden_kingdom_sunken_scepter",
+        "c2_relic_sss_cinder_crown_orichalcum_reliquary",
+        "c5_rel_ancient_survey_brass_plumb_reliquary"
+      ]
+    },
+    {
+      "id": "P5F33",
+      "ids": [
+        "c5_rel_cracked_mithril_appraiser_loupe",
+        "c5_rel_petrified_heartwood_amber_core",
+        "c5_rel_royal_wax_cipher_scroll_case",
+        "c5_rel_smuggler_false_bottom_ledger_box"
+      ]
+    },
+    {
+      "id": "P5F34",
+      "ids": [
+        "c3_as_relic_meteor_glass_chronicle_prism",
+        "c3_ca_relic_ancestral_anvil_charter_tablet",
+        "c3_eb_relic_ancient_bough_seed_lantern",
+        "c3_gh_relic_sunken_armada_pearl_crown"
+      ]
+    },
+    {
+      "id": "P5F35",
+      "ids": [
+        "c3_ms_relic_first_king_sun_signet",
+        "c3_it_relic_unyielding_bastion_iron_seal",
+        "c3_mf_relic_hundred_venom_bezoar_gourd",
+        "c3_sk_relic_skywolf_golden_paiza_tally"
+      ]
+    }
+  ]
+}

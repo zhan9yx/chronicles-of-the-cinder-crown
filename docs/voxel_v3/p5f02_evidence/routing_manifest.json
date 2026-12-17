@@ -1,0 +1,29 @@
+{
+  "wave": "P5F02",
+  "entries": [
+    {
+      "id": "c3_ca_dish_charcoal_rockboar_rib_skillet",
+      "packId": "pack_c3_culture_commonwealth_copperanvil",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/commonwealth_copperanvil/p5d_charcoal_rockboar_rib_skillet.js"
+    },
+    {
+      "id": "c3_ca_dish_oak_barrel_single_malt_stein",
+      "packId": "pack_c3_culture_commonwealth_copperanvil",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/commonwealth_copperanvil/p5d_oak_barrel_single_malt_stein.js"
+    },
+    {
+      "id": "c3_eb_dish_chanterelle_blossom_clear_broth",
+      "packId": "pack_c3_culture_concord_emerald_bough",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/concord_emerald_bough/p5d_chanterelle_blossom_clear_broth.js"
+    },
+    {
+      "id": "c3_eb_dish_honeyed_pinecone_berry_tart",
+      "packId": "pack_c3_culture_concord_emerald_bough",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/concord_emerald_bough/p5d_honeyed_pinecone_berry_tart.js"
+    }
+  ]
+}

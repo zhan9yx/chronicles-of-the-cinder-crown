@@ -1,0 +1,76 @@
+{
+  "wave": "P5F24",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c11_mhb_prt_gallop_beast_thunderhorn",
+      "part": "R",
+      "ok": true,
+      "lod0": 18952,
+      "lod1": 4872,
+      "lodRatio": 0.2571,
+      "drawCalls": 4,
+      "colors": 3759,
+      "minY": 0,
+      "mats": [
+        "matte_organic",
+        "metallic_forged",
+        "translucent_crystal",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_mhb_prt_maul_bear_padhide",
+      "part": "R",
+      "ok": true,
+      "lod0": 11652,
+      "lod1": 3564,
+      "lodRatio": 0.3059,
+      "drawCalls": 2,
+      "colors": 2454,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_mhb_prt_mimic_mantis_jadeblade",
+      "part": "R",
+      "ok": true,
+      "lod0": 5984,
+      "lod1": 2320,
+      "lodRatio": 0.3877,
+      "drawCalls": 4,
+      "colors": 1293,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "translucent_crystal",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_mhb_prt_ramhorn_drake_redhorn",
+      "part": "R",
+      "ok": true,
+      "lod0": 19832,
+      "lod1": 4948,
+      "lodRatio": 0.2495,
+      "drawCalls": 3,
+      "colors": 3400,
+      "minY": 0,
+      "mats": [
+        "matte_organic",
+        "metallic_forged",
+        "glazed_ceramic"
+      ],
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B08",
+  "generatedAt": "2026-12-17T07:16:34.482Z",
+  "entries": [
+    {
+      "id": "c9_fpt_four_realms_exchange",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_four_realms_exchange.js",
+      "bytes": 30374,
+      "sha256": "7de46841bcecf2c02a34407c69f3a7e5bd5c21ce641694016de04c5d35d81c33"
+    },
+    {
+      "id": "c9_fpt_open_flame_kitchen_stage",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_open_flame_kitchen_stage.js",
+      "bytes": 37460,
+      "sha256": "ba59c2594b68245c8955dc4453421a3a5e285ea523c8d87d904375ac35734e6d"
+    },
+    {
+      "id": "c9_fpt_realms_compass_fountain",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_realms_compass_fountain.js",
+      "bytes": 43863,
+      "sha256": "b0be3fd712e15a6b303fe4628717c39405ad5fd6f2bec8dc1f2b099dd0c27e20"
+    },
+    {
+      "id": "c9_fpt_waterwheel_master_smithy",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_waterwheel_master_smithy.js",
+      "bytes": 32580,
+      "sha256": "60de75b51f77d4fdf0270f8ea8a8ce2833c4594af76157d8a3707be21b2ca4c8"
+    }
+  ]
+}

@@ -1,0 +1,322 @@
+{
+  "wave": "P5B12",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c4_cw_furn_punchcard_catalog_filing_chest",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p5f_punchcard_catalog_filing_chest.js",
+      "bytes": 27710,
+      "sha256": "04948040b6caae2b3dbe2d68acef36be3b5956ebd9dcde0836564bf28fc5b367",
+      "lod0": {
+        "vertices": 47824,
+        "draws": 14,
+        "bufMinY": 0,
+        "bufMaxY": 1.856,
+        "distinctColorCount": 3724,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 560,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "drawer_punchcard_mid",
+            "pos": [
+              0,
+              0.704,
+              0.2
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.24,
+            "worldMinY": 0.704,
+            "worldMaxY": 0.944,
+            "verts": 8068
+          },
+          {
+            "name": "drawer_punchcard_top_right",
+            "pos": [
+              0.376,
+              0.976,
+              0.152
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.24,
+            "worldMinY": 0.976,
+            "worldMaxY": 1.216,
+            "verts": 7764
+          },
+          {
+            "name": "reader_crank_handwheel",
+            "pos": [
+              0.104,
+              1.504,
+              -0.008
+            ],
+            "localMinY": -0.12,
+            "localMaxY": 0.12,
+            "worldMinY": 1.384,
+            "worldMaxY": 1.624,
+            "verts": 1528
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 17268,
+        "draws": 12,
+        "bufMinY": 0,
+        "bufMaxY": 1.856
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 8,
+        "portKinds": [
+          "storage",
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c4_culture_clockwork_grand_orrery_foundry",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_ca_furn_double_horn_mithril_anvil_station",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/cultures/copperanvil_deepforge_railworks/p5f_double_horn_mithril_anvil_station.js",
+      "bytes": 26469,
+      "sha256": "284630b97a61c9d7d4acd78164acb5b84edc59b24d8dc306d6aba02ed32b8478",
+      "lod0": {
+        "vertices": 50168,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.104,
+        "distinctColorCount": 3734,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 4284,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "mithril_trip_hammer_arm",
+            "pos": [
+              0.008,
+              0.88,
+              -0.2
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.224,
+            "worldMinY": 0.88,
+            "worldMaxY": 1.104,
+            "verts": 1812
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 22276,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.104
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "surface",
+          "fuel",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c4_culture_copperanvil_deepforge_railworks",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_gh_furn_auctioneer_gavel_rostrum_podium",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p5f_auctioneer_gavel_rostrum_podium.js",
+      "bytes": 26202,
+      "sha256": "45fa7a3be84910ee634ae46d791b05420ff69277df72c481342568e84da853a1",
+      "lod0": {
+        "vertices": 31072,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.458,
+        "distinctColorCount": 3290,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 364,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "auction_brass_gavel",
+            "pos": [
+              0.216,
+              1.188,
+              0
+            ],
+            "localMinY": -0.018,
+            "localMaxY": 0.09,
+            "worldMinY": 1.17,
+            "worldMaxY": 1.278,
+            "verts": 564
+          },
+          {
+            "name": "maritime_ship_bell",
+            "pos": [
+              0.63,
+              1.332,
+              0
+            ],
+            "localMinY": -0.333,
+            "localMaxY": 0.009,
+            "worldMinY": 0.999,
+            "worldMaxY": 1.341,
+            "verts": 2196
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 13700,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.476
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "surface",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c4_culture_greyharbor_shipyard_admiralty",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_gh_furn_oak_rum_cask_cradle_rack",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p5f_oak_rum_cask_cradle_rack.js",
+      "bytes": 26978,
+      "sha256": "36bb464113d99f69eb30b23ead3d39c49ae2c148b4ef5c8b47df82d8abccfd9b",
+      "lod0": {
+        "vertices": 70260,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 2.02,
+        "distinctColorCount": 4029,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 144,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "rum_cask_brass_spigot_valve",
+            "pos": [
+              0.33,
+              0.4,
+              0.37
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.18,
+            "worldMinY": 0.4,
+            "worldMaxY": 0.58,
+            "verts": 512
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 25868,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 2.04
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c4_culture_greyharbor_shipyard_admiralty",
+      "owner": "neon04"
+    }
+  ]
+}

@@ -1,0 +1,296 @@
+{
+  "wave": "P5B21",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_furn_stepped_book_wall",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_stepped_book_wall.js",
+      "bytes": 20558,
+      "sha256": "b82061dea081ea081e692de81e0870d672b825869aa97365b04c8dcfb05bbcfc",
+      "lod0": {
+        "vertices": 50192,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 2.618,
+        "distinctColorCount": 4222,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 216,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "folding_reading_lectern",
+            "pos": [
+              0,
+              0.726,
+              0.22
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.176,
+            "worldMinY": 0.726,
+            "worldMaxY": 0.902,
+            "verts": 1172
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 21800,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 2.64
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "control",
+          "display",
+          "storage",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_furn_tactical_sand_table",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_tactical_sand_table.js",
+      "bytes": 32708,
+      "sha256": "165098922db5becaabdcb1290da14c48b1672d3d8a9d20131ec70c2da8080500",
+      "lod0": {
+        "vertices": 56884,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.296,
+        "distinctColorCount": 4264,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 312,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "compass_vane_rotor",
+            "pos": [
+              -1.044,
+              1.008,
+              0.612
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.18,
+            "worldMinY": 1.008,
+            "worldMaxY": 1.188,
+            "verts": 904
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 19028,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.296
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "storage",
+          "surface",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_furn_tailor_cutting_table",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_tailor_cutting_table.js",
+      "bytes": 35997,
+      "sha256": "0e6d4c8d440abb5236ff550a15a732292259b288524da291898c1e66848567d5",
+      "lod0": {
+        "vertices": 57860,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.536,
+        "distinctColorCount": 6488,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 788,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "fabric_unwind_roller",
+            "pos": [
+              -0.952,
+              0.88,
+              -0.008
+            ],
+            "localMinY": -0.088,
+            "localMaxY": 0.088,
+            "worldMinY": 0.792,
+            "worldMaxY": 0.968,
+            "verts": 3412
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 27748,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.536
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "storage",
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_str_cobbler_tinker_rig",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p5f_cobbler_tinker_rig.js",
+      "bytes": 32858,
+      "sha256": "d50994d710ed8499405cb68aaf8d61352ee4b8a6cb40b0c30ed5c70630987251",
+      "lod0": {
+        "vertices": 25452,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.66,
+        "distinctColorCount": 3293,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 416,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "bellows_rocker_lever",
+            "pos": [
+              0.68,
+              0.62,
+              -0.09
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.32,
+            "worldMinY": 0.62,
+            "worldMaxY": 0.94,
+            "verts": 476
+          },
+          {
+            "name": "tinker_grinding_wheel",
+            "pos": [
+              0.36,
+              0.72,
+              0.06
+            ],
+            "localMinY": -0.09,
+            "localMaxY": 0.09,
+            "worldMinY": 0.63,
+            "worldMaxY": 0.81,
+            "verts": 760
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 10112,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.68
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "station",
+          "surface",
+          "storage",
+          "control",
+          "seat",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon04"
+    }
+  ]
+}

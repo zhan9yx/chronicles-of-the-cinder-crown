@@ -1,0 +1,63 @@
+{
+  "wave": "P5A10",
+  "session": "S4N_PHASE5",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c7_apex_part_icecrown_mammoth",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p5r_icecrown_mammoth.js",
+      "ok": true,
+      "lod0Vertices": 31836,
+      "lod1Vertices": 8324,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_apex_part_ironbeak_hammershark",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p5r_ironbeak_hammershark.js",
+      "ok": true,
+      "lod0Vertices": 46656,
+      "lod1Vertices": 13356,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_apex_part_magmacrown_tyrant",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p5r_magmacrown_tyrant.js",
+      "ok": true,
+      "lod0Vertices": 81364,
+      "lod1Vertices": 16704,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_apex_part_redsand_frilldrake",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p5r_redsand_frilldrake.js",
+      "ok": true,
+      "lod0Vertices": 30980,
+      "lod1Vertices": 8356,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

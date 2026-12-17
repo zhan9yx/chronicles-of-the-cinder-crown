@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B19",
+  "generatedAt": "2026-12-17T07:51:22.597Z",
+  "entries": [
+    {
+      "id": "c6_homeland_elf_vine_herb_stall",
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_elf_vine_herb_stall.js",
+      "bytes": 28443,
+      "sha256": "0d85129ee98c1381f9dd3ac97624eb9d5c49603d0449491b72b4e755cc7e890c"
+    },
+    {
+      "id": "c6_homeland_harbor_canvas_seafood_stall",
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_harbor_canvas_seafood_stall.js",
+      "bytes": 31535,
+      "sha256": "19a8d55e87a8e09fc8efeec3e2470940bae110b22f530b3bb2ae72e5f7036681"
+    },
+    {
+      "id": "c6_homeland_harbor_shipwood_cot",
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_harbor_shipwood_cot.js",
+      "bytes": 34666,
+      "sha256": "2ed12d485dd2fa562d7d1fb680cff1fe62b3e8ba1ca9fcf6599e14104bc62d48"
+    },
+    {
+      "id": "c6_homeland_human_postroad_stable",
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_human_postroad_stable.js",
+      "bytes": 27559,
+      "sha256": "51f22ad6abbd79ac1b79bd59088df85a9e57ad3fe5a2b90ead340aa19262c520"
+    }
+  ]
+}

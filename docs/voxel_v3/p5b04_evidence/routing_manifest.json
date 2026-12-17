@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B04",
+  "generatedAt": "2026-12-17T09:03:14.940Z",
+  "entries": [
+    {
+      "id": "c10_urb_gooseneck_wall_sconce",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_gooseneck_wall_sconce.js",
+      "bytes": 19696,
+      "sha256": "0f042e1c4fa64ddc5e920b888811044a34456850b66b2b310567ca6a9019c6c1"
+    },
+    {
+      "id": "c10_urb_leaning_wall_ladder",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_leaning_wall_ladder.js",
+      "bytes": 20028,
+      "sha256": "c6525515c364572f567f36d62f37543cce74e88c1d7d3bd1ec3daae3cd5ccf66"
+    },
+    {
+      "id": "c10_urb_nightwatch_brass_gong",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_nightwatch_brass_gong.js",
+      "bytes": 16031,
+      "sha256": "104536df14214ecc2070295463de701ec1e431d4db76c2fb7b00a632c55572be"
+    },
+    {
+      "id": "c10_urb_twinarm_iron_lamppost",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_twinarm_iron_lamppost.js",
+      "bytes": 18961,
+      "sha256": "dc3b0cd9e4e2c5c3d9c13f184727ad4dc1e57a178d22a0815f87a5cc12f29396"
+    }
+  ]
+}

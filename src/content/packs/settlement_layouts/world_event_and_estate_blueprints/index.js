@@ -26,6 +26,9 @@ import * as _p2Mod0 from './r18_c9_blp_baycliff_belvedere_villa.js';
 import * as _p2Mod1 from './r18_c9_blp_rebraced_timber_granary.js';
 import * as _p2Mod2 from './r18_c9_blp_reopened_hearth_smithy.js';
 import * as _p2Mod3 from './r18_c9_blp_silk_dyehouse_branch.js';
+import * as _p45Mod0 from './p5b_highland_hearth_manor.js';
+import * as _p45Mod1 from './p4s2_steppe_felt_trade_camp.js';
+import * as _p45Mod2 from './p4s2_twin_wagon_caravan_camp.js';
 
 export const PACK_ID = 'pack_c9_world_event_and_estate_blueprints';
 export const PACK_VERSION = '1.0.0';
@@ -97,6 +100,9 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_blp_rebraced_timber_granary: Object.freeze({ mod: _p2Mod1, vs: 0.08, span: Object.freeze([168, 158, 140]), bounds: Object.freeze({ min: Object.freeze({ x: -5.88, y: 0.0, z: -4.6 }), max: Object.freeze({ x: 5.88, y: 11.6, z: 4.6 }) }), kineticParts: [{"node": "timber_granary_hoist_arm", "mode": "pendulum", "axis": [0, 1, 0]}, {"node": "timber_granary_ridge_vent", "mode": "hinge", "axis": [1, 0, 0]}, {"node": "timber_granary_front_door", "mode": "hinge", "axis": [0, 1, 0]}] }),
   c9_blp_reopened_hearth_smithy: Object.freeze({ mod: _p2Mod2, vs: 0.1, span: Object.freeze([136, 112, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -6.1, y: 0.0, z: -4.15 }), max: Object.freeze({ x: 6.1, y: 11.0, z: 4.15 }) }), kineticParts: [{"node": "hearth_smithy_flue_damper", "mode": "rotate", "axis": [1, 0, 0]}, {"node": "hearth_smithy_swing_sign", "mode": "rotate", "axis": [1, 0, 0]}] }),
   c9_blp_silk_dyehouse_branch: Object.freeze({ mod: _p2Mod3, vs: 0.1, span: Object.freeze([140, 114, 122]), bounds: Object.freeze({ min: Object.freeze({ x: -6.15, y: 0.0, z: -5.1 }), max: Object.freeze({ x: 6.15, y: 10.7, z: 5.1 }) }), kineticParts: [{"node": "dyehouse_branch_drying_rack", "mode": "translate", "axis": [0, 1, 0]}, {"node": "dyehouse_branch_swing_sign", "mode": "rotate", "axis": [1, 0, 0]}] }),
+  c9_blp_highland_hearth_manor: Object.freeze({ mod: _p45Mod0, vs: 0.1, span: Object.freeze([132, 110, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -6.2, y: 0.0, z: -5.2 }), max: Object.freeze({ x: 6.2, y: 10.8, z: 5.2 }) }) }),
+  c9_blp_steppe_felt_trade_camp: Object.freeze({ mod: _p45Mod1, vs: 0.08, span: Object.freeze([180, 128, 148]), bounds: Object.freeze({ min: Object.freeze({ x: -6.76, y: 0.0, z: -5.48 }), max: Object.freeze({ x: 6.76, y: 8.56, z: 5.48 }) }) }),
+  c9_blp_twin_wagon_caravan_camp: Object.freeze({ mod: _p45Mod2, vs: 0.1, span: Object.freeze([160, 104, 148]), bounds: Object.freeze({ min: Object.freeze({ x: -7.6, y: 0.0, z: -7.0 }), max: Object.freeze({ x: 7.6, y: 9.3, z: 7.0 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

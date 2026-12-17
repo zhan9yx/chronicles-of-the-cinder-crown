@@ -1,0 +1,280 @@
+{
+  "wave": "P5B28",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c10_alp_dwarven_boundary_cairn",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/flora/alpine_snow_and_highland_flora/p5p_dwarven_boundary_cairn.js",
+      "bytes": 26205,
+      "sha256": "fff3415064cd2217528e7aed5a2d386a5ac181dfb4b8b50dc7f3ff27d5c731f9",
+      "lod0": {
+        "vertices": 52876,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.952,
+        "distinctColorCount": 4325,
+        "emissive": {
+          "buffers": 3,
+          "vertices": 1664,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "dwarven_compass_vane",
+            "pos": [
+              0,
+              1.568,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.384,
+            "worldMinY": 1.568,
+            "worldMaxY": 1.952,
+            "verts": 1708
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 17768,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.952
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 3,
+        "portKinds": [
+          "station",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_alpine_snow_and_highland_flora",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_alp_wind_eroded_shale_outcrop",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/flora/alpine_snow_and_highland_flora/p5p_wind_eroded_shale_outcrop.js",
+      "bytes": 25335,
+      "sha256": "b9fc9d445e0169681d099a70633698ded91fb16f90f42c1eafbe9fcb0f221e9b",
+      "lod0": {
+        "vertices": 95076,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 2.05,
+        "distinctColorCount": 4945,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 536,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "alpine_snow_wind_vane",
+            "pos": [
+              0.7625,
+              1.425,
+              0.3125
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.625,
+            "worldMinY": 1.425,
+            "worldMaxY": 2.05,
+            "verts": 896
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 24508,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 2.075
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 3,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_alpine_snow_and_highland_flora",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_cst_bamboo_crabpot_stack",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/p5p_bamboo_crabpot_stack.js",
+      "bytes": 23913,
+      "sha256": "cd4523b33e8d66d4ab02f61dad6f00655f2747ae86f3ff72a68fbcb5f0b52a08",
+      "lod0": {
+        "vertices": 50076,
+        "draws": 4,
+        "bufMinY": 0,
+        "bufMaxY": 1.52,
+        "distinctColorCount": 4024,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 272,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "buoy_marker_cluster",
+            "pos": [
+              0.6,
+              1.44,
+              -0.02
+            ],
+            "localMinY": -0.44,
+            "localMaxY": 0,
+            "worldMinY": 1,
+            "worldMaxY": 1.44,
+            "verts": 632
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 12792,
+        "draws": 4,
+        "bufMinY": 0,
+        "bufMaxY": 1.52
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "storage",
+          "display",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_cst_burlap_salt_barrow",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/p5p_burlap_salt_barrow.js",
+      "bytes": 29684,
+      "sha256": "cf1dba871db85787debd201672e43adb2ed93cabc714d5b2f46224e9d356989b",
+      "lod0": {
+        "vertices": 44496,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.242,
+        "distinctColorCount": 5803,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 272,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "front_barrow_wheel",
+            "pos": [
+              0,
+              0,
+              -0.711
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.522,
+            "worldMinY": 0,
+            "worldMaxY": 0.522,
+            "verts": 6812
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 14852,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.26
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "storage",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+      "owner": "neon04"
+    }
+  ]
+}

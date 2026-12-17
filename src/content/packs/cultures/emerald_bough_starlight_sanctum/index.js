@@ -29,6 +29,8 @@ import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './b6_p2_emerald_glade_fawn.js';
 import * as _p3Mod0 from './p3w_inst_moonwillow_curved_lyre_harp.js';
 import * as _p3Mod1 from './p3w_wep_yew_heart_recurve_longbow.js';
+import * as _p45Mod0 from './p5d_elderflower_nectar_crystal_ewerset.js';
+import * as _p45Mod1 from './p5d_wild_fern_truffle_leaf_rolls.js';
 
 const BASE_CLASS_CTORS = Object.freeze({
   ArchitecturalMassingAndDecayBase,
@@ -192,6 +194,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c4_eb_pet_emerald_glade_fawn: Object.freeze({ mod: _p2Mod0, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.16675, y: 0.0, z: -0.4427 }), max: Object.freeze({ x: 0.16675, y: 0.69, z: 0.4427 }) }) }),
   c4_eb_inst_moonwillow_curved_lyre_harp: Object.freeze({ mod: _p3Mod0, vs: 0.005, span: Object.freeze([76, 98, 20]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1825, y: 0.0, z: -0.0325 }), max: Object.freeze({ x: 0.1825, y: 0.475, z: 0.0325 }) }) }),
   c4_eb_wep_yew_heart_recurve_longbow: Object.freeze({ mod: _p3Mod1, vs: 0.008, span: Object.freeze([64, 204, 24]), bounds: Object.freeze({ min: Object.freeze({ x: -0.088, y: 0.0, z: -0.028 }), max: Object.freeze({ x: 0.088, y: 1.568, z: 0.028 }) }) }),
+  c4_eb_dish_elderflower_nectar_crystal_ewerset: Object.freeze({ mod: _p45Mod0, vs: 0.006, span: Object.freeze([58, 52, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.147, y: 0.0, z: -0.117 }), max: Object.freeze({ x: 0.147, y: 0.264, z: 0.117 }) }) }),
+  c4_eb_dish_wild_fern_truffle_leaf_rolls: Object.freeze({ mod: _p45Mod1, vs: 0.006, span: Object.freeze([62, 26, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.156, y: 0.0, z: -0.084 }), max: Object.freeze({ x: 0.156, y: 0.072, z: 0.084 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

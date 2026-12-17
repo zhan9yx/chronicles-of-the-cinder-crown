@@ -1,0 +1,279 @@
+{
+  "wave": "P5B25",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c9_exh_castiron_promenade_lamp",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_castiron_promenade_lamp.js",
+      "bytes": 24479,
+      "sha256": "fc2046185d21cd283175f0ff50456c20ca531f4ae08b55bd96f0ba9094a2d53e",
+      "lod0": {
+        "vertices": 28092,
+        "draws": 4,
+        "bufMinY": 0,
+        "bufMaxY": 3.146,
+        "distinctColorCount": 2595,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 152,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "promenade_brass_weathervane",
+            "pos": [
+              0,
+              2.816,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.33,
+            "worldMinY": 2.816,
+            "worldMaxY": 3.146,
+            "verts": 780
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 10116,
+        "draws": 4,
+        "bufMinY": 0,
+        "bufMaxY": 3.124
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 2,
+        "portKinds": [
+          "station",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_exh_deed_registry_desk",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_deed_registry_desk.js",
+      "bytes": 18985,
+      "sha256": "48111b669f52a424b0abcca18cff76360df611926ae99ff9b50d2e8b146e4f9a",
+      "lod0": {
+        "vertices": 41640,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.86,
+        "distinctColorCount": 2223,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 256,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "deed_seal_drawer",
+            "pos": [
+              0,
+              0.8,
+              0.34
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.12,
+            "worldMinY": 0.8,
+            "worldMaxY": 0.92,
+            "verts": 1100
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 14224,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.88
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "counter",
+          "control",
+          "storage",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_exh_four_realms_rate_board",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_four_realms_rate_board.js",
+      "bytes": 27949,
+      "sha256": "a330eb6c169e036fed4e9ca4aa3ec52b45934696093ab30bbeece9e893016ca5",
+      "lod0": {
+        "vertices": 31176,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 2.34,
+        "distinctColorCount": 3523,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 480,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "rate_flip_row_spindle",
+            "pos": [
+              0.14,
+              1.27,
+              0.07
+            ],
+            "localMinY": -0.08,
+            "localMaxY": 0.08,
+            "worldMinY": 1.19,
+            "worldMaxY": 1.35,
+            "verts": 1540
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 11068,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 2.32
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "display",
+          "surface",
+          "control",
+          "storage",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_exh_grand_guild_bounty_board",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_grand_guild_bounty_board.js",
+      "bytes": 30638,
+      "sha256": "61150d122af43b31ac3fe91bfaecce6f74e682bcf4cfdf4a1f5507e31ec4868c",
+      "lod0": {
+        "vertices": 34728,
+        "draws": 4,
+        "bufMinY": 0,
+        "bufMaxY": 2.6,
+        "distinctColorCount": 3402,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 528,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "bounty_board_hanging_lantern",
+            "pos": [
+              1.025,
+              1.375,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.375,
+            "worldMinY": 1.375,
+            "worldMaxY": 1.75,
+            "verts": 1176
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 15140,
+        "draws": 4,
+        "bufMinY": 0,
+        "bufMaxY": 2.6
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon04"
+    }
+  ]
+}

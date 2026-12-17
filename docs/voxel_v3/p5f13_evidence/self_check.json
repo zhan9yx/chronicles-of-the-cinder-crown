@@ -1,0 +1,77 @@
+{
+  "wave": "P5F13",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c9_har_nightglow_cream_pasta",
+      "part": "D",
+      "ok": true,
+      "lod0": 22228,
+      "lod1": 6576,
+      "lodRatio": 0.2958,
+      "drawCalls": 4,
+      "colors": 3380,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "glazed_ceramic",
+        "matte_organic",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c9_har_osmanthus_aged_rice_brew",
+      "part": "D",
+      "ok": true,
+      "lod0": 18268,
+      "lod1": 5148,
+      "lodRatio": 0.2818,
+      "drawCalls": 3,
+      "colors": 4679,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "glazed_ceramic"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c9_har_peat_oak_aged_malt",
+      "part": "D",
+      "ok": true,
+      "lod0": 15300,
+      "lod1": 4628,
+      "lodRatio": 0.3025,
+      "drawCalls": 4,
+      "colors": 2562,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "translucent_crystal",
+        "glazed_ceramic"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c9_har_redwine_braised_brisket",
+      "part": "D",
+      "ok": true,
+      "lod0": 21424,
+      "lod1": 5376,
+      "lodRatio": 0.2509,
+      "drawCalls": 3,
+      "colors": 3682,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "glazed_ceramic",
+        "metallic_forged"
+      ],
+      "errors": []
+    }
+  ]
+}

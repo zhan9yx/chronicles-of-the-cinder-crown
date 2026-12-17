@@ -1,0 +1,279 @@
+{
+  "wave": "P5B29",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c10_cst_hawser_wrapped_piling",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/p5p_hawser_wrapped_piling.js",
+      "bytes": 23518,
+      "sha256": "2479719bc7630ac1ca80e9f14108e0f0b3851caa90837a0178c2af6f5fb60e5d",
+      "lod0": {
+        "vertices": 63056,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.944,
+        "distinctColorCount": 4157,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 144,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "hawser_wind_rope_tail",
+            "pos": [
+              -0.324,
+              0.792,
+              0.324
+            ],
+            "localMinY": -0.423,
+            "localMaxY": 0.027,
+            "worldMinY": 0.369,
+            "worldMaxY": 0.819,
+            "verts": 552
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 16312,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.944
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 2,
+        "portKinds": [
+          "station",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_cst_matted_white_saltmound",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/p5p_matted_white_saltmound.js",
+      "bytes": 27868,
+      "sha256": "2284a259d738af84ead3880b0d9961657f231860b311cc07862c910ebf236209",
+      "lod0": {
+        "vertices": 65488,
+        "draws": 4,
+        "bufMinY": 0,
+        "bufMaxY": 1.6,
+        "distinctColorCount": 6233,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 240,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "saltworker_night_lantern",
+            "pos": [
+              0.75,
+              1.025,
+              0.575
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.375,
+            "worldMinY": 1.025,
+            "worldMaxY": 1.4,
+            "verts": 1108
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 15416,
+        "draws": 4,
+        "bufMinY": 0,
+        "bufMaxY": 1.6
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_cst_salinity_float_vat",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/p5p_salinity_float_vat.js",
+      "bytes": 22199,
+      "sha256": "67b065a0eca4760d697e1371e932c40a058af03f330b05ede1125d9aa5e65e48",
+      "lod0": {
+        "vertices": 40296,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.54,
+        "distinctColorCount": 4196,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 180,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "brine_hydrometer_float",
+            "pos": [
+              -0.14,
+              0.86,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.52,
+            "worldMinY": 0.86,
+            "worldMaxY": 1.38,
+            "verts": 644
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 13376,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.56
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "control",
+          "storage",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_cst_sunfish_bamboo_trestle",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/p5p_sunfish_bamboo_trestle.js",
+      "bytes": 24273,
+      "sha256": "139cfff413f9275abb1d2d5cc9f6a10a5ab114c1d680414a2d78549b8e38706d",
+      "lod0": {
+        "vertices": 33752,
+        "draws": 4,
+        "bufMinY": 0,
+        "bufMaxY": 1.7,
+        "distinctColorCount": 4790,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 260,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "hanging_salted_fish_string",
+            "pos": [
+              -0.08,
+              1.48,
+              -0.01
+            ],
+            "localMinY": -0.44,
+            "localMaxY": 0,
+            "worldMinY": 1.04,
+            "worldMaxY": 1.48,
+            "verts": 1024
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 11344,
+        "draws": 4,
+        "bufMinY": 0,
+        "bufMaxY": 1.72
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "surface",
+          "storage",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+      "owner": "neon04"
+    }
+  ]
+}

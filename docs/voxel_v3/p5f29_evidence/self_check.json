@@ -1,0 +1,79 @@
+{
+  "wave": "P5F29",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c2_relic_a_cursed_weeping_obsidian_mirror",
+      "part": "R",
+      "ok": true,
+      "lod0": 17064,
+      "lod1": 5608,
+      "lodRatio": 0.3286,
+      "drawCalls": 4,
+      "colors": 1972,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "glazed_ceramic",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c2_relic_a_otherworld_pocket_chronometer",
+      "part": "R",
+      "ok": true,
+      "lod0": 15100,
+      "lod1": 3488,
+      "lodRatio": 0.231,
+      "drawCalls": 4,
+      "colors": 3396,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "translucent_crystal",
+        "glazed_ceramic"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c2_relic_b_copperanvil_slag_fire_heartstone",
+      "part": "R",
+      "ok": true,
+      "lod0": 15888,
+      "lod1": 4456,
+      "lodRatio": 0.2805,
+      "drawCalls": 4,
+      "colors": 1546,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "emissive_glow",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c2_relic_b_cursed_bloodthorn_chalice",
+      "part": "R",
+      "ok": true,
+      "lod0": 39028,
+      "lod1": 9868,
+      "lodRatio": 0.2528,
+      "drawCalls": 4,
+      "colors": 4147,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "translucent_crystal",
+        "emissive_glow"
+      ],
+      "errors": []
+    }
+  ]
+}

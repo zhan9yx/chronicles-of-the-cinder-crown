@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B15",
+  "generatedAt": "2026-12-17T07:38:16.014Z",
+  "entries": [
+    {
+      "id": "c10_rdw_bluestone_single_arch_bridge",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_bluestone_single_arch_bridge.js",
+      "bytes": 25439,
+      "sha256": "a47c67820d8d195be711f11a5514b10ca17644bc2b50358dc6b456b476af3dbb"
+    },
+    {
+      "id": "c10_rdw_cliff_cantilever_trestle",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_cliff_cantilever_trestle.js",
+      "bytes": 24045,
+      "sha256": "bc2711a5e6c2eda955ead5393c668415156d1702b11dc92ffa590fef8726b263"
+    },
+    {
+      "id": "c10_rdw_fork_twinpost_wood_arch",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_fork_twinpost_wood_arch.js",
+      "bytes": 37132,
+      "sha256": "85d0b8e8b78f173c82e19d5ca04700f38a6038bc1683d6d9034cbb2bf4b591c6"
+    },
+    {
+      "id": "c10_rdw_gorge_rope_plank_bridge",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_gorge_rope_plank_bridge.js",
+      "bytes": 24236,
+      "sha256": "0ecf3e7ce2fd6bfdc0b9d0387c2590f9ef43ae88f08786f659e45d8c77886fb5"
+    }
+  ]
+}

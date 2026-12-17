@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B06",
+  "generatedAt": "2026-12-17T07:08:21.428Z",
+  "entries": [
+    {
+      "id": "c9_cap_fg_beast_hunt_monument",
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_beast_hunt_monument.js",
+      "bytes": 31779,
+      "sha256": "5c65b46ecc6309e780cd1eea4102cc57f348ca62fc986f049263300873d0a6ae"
+    },
+    {
+      "id": "c9_cap_iv_brass_gear_clocktower",
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_brass_gear_clocktower.js",
+      "bytes": 44674,
+      "sha256": "4663f90a07b677e213cda5a1e5aaa2fe8d899c7ecdfa8780f49925f498767bac"
+    },
+    {
+      "id": "c9_cap_iv_stone_vault_alehall",
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_stone_vault_alehall.js",
+      "bytes": 43419,
+      "sha256": "c30dce779537c8570c73391292917130cf888a7cd38991c995c749cd243d402a"
+    },
+    {
+      "id": "c9_cap_wb_canopy_lantern_bridge",
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_canopy_lantern_bridge.js",
+      "bytes": 27610,
+      "sha256": "26bfbb7ef2f000dee47bae218aa63bd4de50b22b7afc65d1fd17a7dc8d2e823f"
+    }
+  ]
+}

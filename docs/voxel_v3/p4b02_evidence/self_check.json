@@ -1,0 +1,397 @@
+{
+  "wave": "P4B02",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c1_settle_planner_concentric_royal_capital",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_concentric_royal_capital.js",
+      "bytes": 34853,
+      "sha256": "73b3a489afbe1610fd5c49e4d3e0218833286e6a31b0b03ba8df8d5815f7e06b",
+      "lod0": {
+        "vertices": 216204,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 15.8,
+        "distinctColorCount": 5712,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 624,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "capital_sandtable_compass",
+            "pos": [
+              -0.05,
+              1.6,
+              -0.85
+            ],
+            "localMinY": 0,
+            "localMaxY": 1,
+            "worldMinY": 1.6,
+            "worldMaxY": 2.6,
+            "verts": 536
+          },
+          {
+            "name": "sunburst_crown_finial",
+            "pos": [
+              -0.05,
+              14.4,
+              -0.85
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.4,
+            "worldMinY": 14.4,
+            "worldMaxY": 15.8,
+            "verts": 636
+          },
+          {
+            "name": "chancery_ceremonial_gate",
+            "pos": [
+              -1.45,
+              0.3,
+              3.35
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.4,
+            "worldMinY": 0.3,
+            "worldMaxY": 2.7,
+            "verts": 996
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 78536,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 15.8
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 9,
+        "portKinds": [
+          "door",
+          "station",
+          "counter",
+          "water",
+          "storage",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 10,
+        "waterPools": 2,
+        "waterFlows": 2,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.2,
+          3.8
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c1_settlement_layouts_landmarks",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_settle_planner_crossroad_market_town",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_crossroad_market_town.js",
+      "bytes": 40786,
+      "sha256": "5df9a35c0496d48ffc30f37ae1d9ee40eb820ccdc52c1cd0ac9599483e3f69d3",
+      "lod0": {
+        "vertices": 98764,
+        "draws": 9,
+        "bufMinY": 0,
+        "bufMaxY": 13.7,
+        "distinctColorCount": 4296,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 208,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "market_clock_hands",
+            "pos": [
+              0,
+              10.2,
+              1.6
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.4,
+            "worldMinY": 10.2,
+            "worldMaxY": 10.6,
+            "verts": 128
+          },
+          {
+            "name": "market_south_gate_leaf",
+            "pos": [
+              1.4,
+              0.5,
+              5.3
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.4,
+            "worldMinY": 0.5,
+            "worldMaxY": 2.9,
+            "verts": 788
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 49016,
+        "draws": 9,
+        "bufMinY": 0,
+        "bufMaxY": 13.6
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 7,
+        "portKinds": [
+          "door",
+          "clue",
+          "counter",
+          "text",
+          "water",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 20,
+        "clothParts": 8,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.4,
+          3.4
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c1_settlement_layouts_landmarks",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_settle_planner_mountain_bastion_citadel",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_mountain_bastion_citadel.js",
+      "bytes": 56377,
+      "sha256": "9dbc6eb94011b5cf31a7f7b99c92569ae24b5c09f08f07947cbcfbb8ea994319",
+      "lod0": {
+        "vertices": 155464,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 13.12,
+        "distinctColorCount": 3902,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 708,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "citadel_portcullis_winch",
+            "pos": [
+              1.04,
+              1.76,
+              1.68
+            ],
+            "localMinY": -0.44,
+            "localMaxY": 0.44,
+            "worldMinY": 1.32,
+            "worldMaxY": 2.2,
+            "verts": 1124
+          },
+          {
+            "name": "citadel_spire_weathervane",
+            "pos": [
+              0,
+              12.8,
+              -3.04
+            ],
+            "localMinY": -0.32,
+            "localMaxY": 0.32,
+            "worldMinY": 12.48,
+            "worldMaxY": 13.12,
+            "verts": 436
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 69388,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 13.2
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "storage",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 18,
+        "clothParts": 6,
+        "waterPools": 0,
+        "waterFlows": 0,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.48,
+          3.68,
+          6.08
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c1_settlement_layouts_landmarks",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_settle_planner_pastoral_hamlet",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_pastoral_hamlet.js",
+      "bytes": 32481,
+      "sha256": "82d6fa3eaf224c140af4cebf7dba235d2cda95835707046d2359945f0f2c7665",
+      "lod0": {
+        "vertices": 60984,
+        "draws": 12,
+        "bufMinY": 0,
+        "bufMaxY": 11.6,
+        "distinctColorCount": 3790,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 204,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "hamlet_barn_gate_leaf",
+            "pos": [
+              -1.4,
+              0.6,
+              0.5
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.1,
+            "worldMinY": 0.6,
+            "worldMaxY": 2.7,
+            "verts": 884
+          },
+          {
+            "name": "hamlet_loft_hoist_jib",
+            "pos": [
+              0,
+              6.8,
+              0.7
+            ],
+            "localMinY": -0.9,
+            "localMaxY": 0.2,
+            "worldMinY": 5.9,
+            "worldMaxY": 7,
+            "verts": 268
+          },
+          {
+            "name": "hamlet_well_windlass",
+            "pos": [
+              -4.7,
+              2.8,
+              4.1
+            ],
+            "localMinY": -0.4,
+            "localMaxY": 0.2,
+            "worldMinY": 2.4,
+            "worldMaxY": 3,
+            "verts": 348
+          },
+          {
+            "name": "hamlet_rooster_vane",
+            "pos": [
+              0,
+              11.1,
+              -2.6
+            ],
+            "localMinY": 0.1,
+            "localMaxY": 0.5,
+            "worldMinY": 11.2,
+            "worldMaxY": 11.6,
+            "verts": 268
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 38052,
+        "draws": 12,
+        "bufMinY": 0,
+        "bufMaxY": 11.6
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "station",
+          "storage",
+          "water",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 15,
+        "clothParts": 6,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.6,
+          4.2
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c1_settlement_layouts_landmarks",
+      "owner": "neon04"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "wave": "P5A09",
+  "session": "S4N_PHASE5",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c7_apex_part_darkmagnet_armorrhino",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p5r_darkmagnet_armorrhino.js",
+      "ok": true,
+      "lod0Vertices": 21140,
+      "lod1Vertices": 5636,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_apex_part_frostwing_icedrake",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p5r_frostwing_icedrake.js",
+      "ok": true,
+      "lod0Vertices": 52592,
+      "lod1Vertices": 14308,
+      "groundOffsetY": 0,
+      "distinctColorCount": 21,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_apex_part_gloomfungus_scythebug",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p5r_gloomfungus_scythebug.js",
+      "ok": true,
+      "lod0Vertices": 28032,
+      "lod1Vertices": 6476,
+      "groundOffsetY": 0,
+      "distinctColorCount": 21,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_apex_part_goldplate_scorpking",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p5r_goldplate_scorpking.js",
+      "ok": true,
+      "lod0Vertices": 33700,
+      "lod1Vertices": 8844,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

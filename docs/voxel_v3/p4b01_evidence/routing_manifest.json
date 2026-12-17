@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B01",
+  "generatedAt": "2026-12-17T06:40:09.728Z",
+  "entries": [
+    {
+      "id": "c1_lab_enclave_deep_forge_rail_outpost",
+      "packId": "pack_c1_labyrinth_structures_enclaves",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/labyrinth_structures/p4s2_deep_forge_rail_outpost.js",
+      "bytes": 40878,
+      "sha256": "8469277eebe03ef9993c4df5d70b38226790b588254de3902ca2b717ab4da880"
+    },
+    {
+      "id": "c1_lab_enclave_shadow_caravan_delver_camp",
+      "packId": "pack_c1_labyrinth_structures_enclaves",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/p4s2_shadow_caravan_delver_camp.js",
+      "bytes": 50883,
+      "sha256": "19f0ed5eeda953d5cb65c34ad51de3e737405fc1d5a2398cca8d8f240983dfea"
+    },
+    {
+      "id": "c1_lab_enclave_sunken_crown_cistern_ward",
+      "packId": "pack_c1_labyrinth_structures_enclaves",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/p4s2_sunken_crown_cistern_ward.js",
+      "bytes": 51306,
+      "sha256": "35d6679f4e6b06568ae5c0e96a303bc2983e8a111030424b0cfd498e9964f11a"
+    },
+    {
+      "id": "c1_settle_planner_coastal_harbor_port",
+      "packId": "pack_c1_settlement_layouts_landmarks",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_coastal_harbor_port.js",
+      "bytes": 39807,
+      "sha256": "2f1a9c2c51f1adeb0019b70ee8ab1e0775cc98a06a740c82b717a4f87b0141f7"
+    }
+  ]
+}

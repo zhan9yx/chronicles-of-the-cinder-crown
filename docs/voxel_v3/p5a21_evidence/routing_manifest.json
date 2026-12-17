@@ -1,0 +1,30 @@
+{
+  "wave": "P5A21",
+  "session": "S4N_PHASE5",
+  "entries": [
+    {
+      "id": "c8_end_part_rimefeather_nightstrigid",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p5r_rimefeather_nightstrigid.js"
+    },
+    {
+      "id": "c8_end_part_silvercrest_galehawk",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p5r_silvercrest_galehawk.js"
+    },
+    {
+      "id": "c8_end_part_starfall_prismdrake",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p5r_starfall_prismdrake.js"
+    },
+    {
+      "id": "c8_end_part_storm_azurewyvern",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p5r_storm_azurewyvern.js"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B30",
+  "generatedAt": "2026-12-17T08:19:31.648Z",
+  "entries": [
+    {
+      "id": "c9_dws_enc_blind_smith_forgehut",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_blind_smith_forgehut.js",
+      "bytes": 37182,
+      "sha256": "291d3720b7e2a0deb2b32078764bc4af9dccb97f16b4e5eaac06c230b57170fe"
+    },
+    {
+      "id": "c9_dws_enc_darkriver_skiff_wharfhouse",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_darkriver_skiff_wharfhouse.js",
+      "bytes": 26685,
+      "sha256": "2dcb180185d9d4b65499ff1335468d51b06b6085f7b2a800cf62ecd7ef96a446"
+    },
+    {
+      "id": "c9_dws_enc_expedition_memorial_camp",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_expedition_memorial_camp.js",
+      "bytes": 26970,
+      "sha256": "73da6d5fd2e489a0e8d3e4b136ebd970542426ef2c2314bad5b24eb53f2e82a0"
+    },
+    {
+      "id": "c9_dws_enc_glowspring_rest_pavilion",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_glowspring_rest_pavilion.js",
+      "bytes": 36523,
+      "sha256": "314f35f5cd200c9d50cee75c3eff3ccba569bdb3c320e1d8e99fd7134f3cc86e"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B29",
+  "generatedAt": "2026-12-17T08:39:53.789Z",
+  "entries": [
+    {
+      "id": "c8_dwb_mech_cable_drawbridge_pier",
+      "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p4s2_mech_cable_drawbridge_pier.js",
+      "bytes": 26302,
+      "sha256": "58ff8c788ca16980de729a6c7c8f9fc45d8dc2b4e522289b1db91c2c0e4cccb4"
+    },
+    {
+      "id": "c8_dwb_mech_centennial_throne_dais",
+      "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p4s2_mech_centennial_throne_dais.js",
+      "bytes": 31398,
+      "sha256": "5f55f0b8c960476d6f5b5a9ded7eba6fdbb8b125877c1c3d1b982f20ae48d5db"
+    },
+    {
+      "id": "c8_dwb_mech_hydro_floodgate_arch",
+      "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p4s2_mech_hydro_floodgate_arch.js",
+      "bytes": 35987,
+      "sha256": "2adc8c83b52cb090f687a48b9f35e47fcfafaf87e5a88a9df6a2e88212dc936b"
+    },
+    {
+      "id": "c9_dws_enc_alchemist_hermetic_cellar",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_alchemist_hermetic_cellar.js",
+      "bytes": 40431,
+      "sha256": "05c282f3f4aa597646b82dc01cb74b0d3987345227c5593fd89e86732c705b05"
+    }
+  ]
+}

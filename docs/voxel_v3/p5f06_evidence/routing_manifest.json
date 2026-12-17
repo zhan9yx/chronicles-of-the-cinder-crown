@@ -1,0 +1,29 @@
+{
+  "wave": "P5F06",
+  "entries": [
+    {
+      "id": "c4_cw_dish_cogwheel_waffle_berry_brass_plate",
+      "packId": "pack_c4_culture_clockwork_grand_orrery_foundry",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p5d_cogwheel_waffle_berry_brass_plate.js"
+    },
+    {
+      "id": "c4_cw_dish_vacuum_flask_earl_grey_milk_tea",
+      "packId": "pack_c4_culture_clockwork_grand_orrery_foundry",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p5d_vacuum_flask_earl_grey_milk_tea.js"
+    },
+    {
+      "id": "c4_ca_dish_coal_baked_mushroom_meat_pasty",
+      "packId": "pack_c4_culture_copperanvil_deepforge_railworks",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/copperanvil_deepforge_railworks/p5d_coal_baked_mushroom_meat_pasty.js"
+    },
+    {
+      "id": "c4_ca_dish_molten_cheese_stout_fondue_pot",
+      "packId": "pack_c4_culture_copperanvil_deepforge_railworks",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/copperanvil_deepforge_railworks/p5d_molten_cheese_stout_fondue_pot.js"
+    }
+  ]
+}

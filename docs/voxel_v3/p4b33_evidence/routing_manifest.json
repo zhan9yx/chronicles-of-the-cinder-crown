@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B33",
+  "generatedAt": "2026-12-17T08:27:07.893Z",
+  "entries": [
+    {
+      "id": "c9_dws_str_counterweight_secret_lift",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_counterweight_secret_lift.js",
+      "bytes": 29514,
+      "sha256": "61b7b2553debf4794b302baf3a0fb322b6fd25fa086d62c8ec7f9e277e4b5a6b"
+    },
+    {
+      "id": "c9_dws_str_darkriver_siphon_sluice",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_darkriver_siphon_sluice.js",
+      "bytes": 34474,
+      "sha256": "e93f604fbd6785b4bb6004af5b20f252f9d70771073672abaa155d7a898f5a35"
+    },
+    {
+      "id": "c9_dws_str_deep_vent_ladder_shaft",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_deep_vent_ladder_shaft.js",
+      "bytes": 26824,
+      "sha256": "533d3de50bd49a8d49480c1a637efa916f3a2656e39df5af4a9a166cd5a0efa5"
+    },
+    {
+      "id": "c9_dws_str_echo_resonance_seal_pillar",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_echo_resonance_seal_pillar.js",
+      "bytes": 31203,
+      "sha256": "3987d6ee55b9be8fefece96f297b1a69def1e92c796943ba6060b14cca9dbee5"
+    }
+  ]
+}

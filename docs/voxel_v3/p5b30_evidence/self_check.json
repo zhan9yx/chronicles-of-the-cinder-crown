@@ -1,0 +1,278 @@
+{
+  "wave": "P5B30",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c10_dsv_bleached_bone_sand_mound",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/biomes/desert_oasis_and_volcanic_landforms/p5p_bleached_bone_sand_mound.js",
+      "bytes": 25442,
+      "sha256": "1f492f378f891960b47375bf87be1f2d98a1950b2f784e4165631ae75a8419b1",
+      "lod0": {
+        "vertices": 77072,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.392,
+        "distinctColorCount": 7077,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 576,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "caravan_spear_pennant",
+            "pos": [
+              -0.568,
+              1.152,
+              -0.152
+            ],
+            "localMinY": -0.08,
+            "localMaxY": 0.064,
+            "worldMinY": 1.072,
+            "worldMaxY": 1.216,
+            "verts": 984
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 22616,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.376
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 3,
+        "portKinds": [
+          "station",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_dsv_desert_rose_gypsum_cluster",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/biomes/desert_oasis_and_volcanic_landforms/p5p_desert_rose_gypsum_cluster.js",
+      "bytes": 26846,
+      "sha256": "be13eec1f9ba7937adc60e7bf7d06e3fb6d48f1eb9ce0c5ac7bb10f80bcc26d0",
+      "lod0": {
+        "vertices": 97568,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 0.876,
+        "distinctColorCount": 7262,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 1420,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "survey_wind_pennant",
+            "pos": [
+              0.366,
+              0.648,
+              0.246
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.144,
+            "worldMinY": 0.648,
+            "worldMaxY": 0.792,
+            "verts": 1032
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 22196,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 0.864
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "storage",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_dsv_hematite_vein_outcrop",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/biomes/desert_oasis_and_volcanic_landforms/p5p_hematite_vein_outcrop.js",
+      "bytes": 23387,
+      "sha256": "eaf7596f1a445cbd1c5a8041e30adbab516cc9b9c0a00b14b8c88988dc17708e",
+      "lod0": {
+        "vertices": 59256,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.54,
+        "distinctColorCount": 5043,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 708,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "prospect_survey_vane",
+            "pos": [
+              0.32,
+              1.44,
+              -0.32
+            ],
+            "localMinY": -0.35,
+            "localMaxY": -0.01,
+            "worldMinY": 1.09,
+            "worldMaxY": 1.43,
+            "verts": 1140
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 18116,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.56
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 3,
+        "portKinds": [
+          "station",
+          "storage",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_dsv_oasis_terracotta_flume",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/biomes/desert_oasis_and_volcanic_landforms/p5p_oasis_terracotta_flume.js",
+      "bytes": 27946,
+      "sha256": "cd96d8feff3db923fb0b4f266d8029a1c48deef84e17402091566a014347ba37",
+      "lod0": {
+        "vertices": 41664,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 1.464,
+        "distinctColorCount": 4237,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 288,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "oasis_flume_sluice_gate",
+            "pos": [
+              -0.048,
+              0.84,
+              -0.036
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.48,
+            "worldMinY": 0.84,
+            "worldMaxY": 1.32,
+            "verts": 1012
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 12180,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 1.44
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+      "owner": "neon04"
+    }
+  ]
+}

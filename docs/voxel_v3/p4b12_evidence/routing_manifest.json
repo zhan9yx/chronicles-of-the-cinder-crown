@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B12",
+  "generatedAt": "2026-12-17T07:31:35.056Z",
+  "entries": [
+    {
+      "id": "c7_town_lumber_t1",
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_lumber_t1.js",
+      "bytes": 27772,
+      "sha256": "0b6901d15a0ef17d12aa16a22ee4348aa66f5a7cfc3cc56afdd026e5f6548e04"
+    },
+    {
+      "id": "c7_town_market_stalls_t1",
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_market_stalls_t1.js",
+      "bytes": 32609,
+      "sha256": "d21c70261eba6cccea36daec2df5da2dfc690f78e93880d5bfec8cc73071a405"
+    },
+    {
+      "id": "c7_town_quarry_t1",
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_quarry_t1.js",
+      "bytes": 30331,
+      "sha256": "73bf67d9e7d986d1698bd67756eefa81b8af7344a726f199ea7eb24c873964ac"
+    },
+    {
+      "id": "c7_town_quarry_t2",
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_quarry_t2.js",
+      "bytes": 30729,
+      "sha256": "6abb826dcc2f8599e7d4b26ab9a1e08c7d63af4090bf1ba1bc50033f49fb46b6"
+    }
+  ]
+}

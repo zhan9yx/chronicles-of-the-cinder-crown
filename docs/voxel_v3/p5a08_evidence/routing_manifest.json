@@ -1,0 +1,30 @@
+{
+  "wave": "P5A08",
+  "session": "S4N_PHASE5",
+  "entries": [
+    {
+      "id": "c7_apex_part_blacksteel_taildrake",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p5r_blacksteel_taildrake.js"
+    },
+    {
+      "id": "c7_apex_part_brimstone_twinsalamander",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p5r_brimstone_twinsalamander.js"
+    },
+    {
+      "id": "c7_apex_part_coralback_seaturtle",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p5r_coralback_seaturtle.js"
+    },
+    {
+      "id": "c7_apex_part_crystalcluster_blinddrake",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p5r_crystalcluster_blinddrake.js"
+    }
+  ]
+}

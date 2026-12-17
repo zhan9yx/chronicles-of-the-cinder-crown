@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B12",
+  "generatedAt": "2026-12-17T09:21:23.404Z",
+  "entries": [
+    {
+      "id": "c4_cw_furn_punchcard_catalog_filing_chest",
+      "packId": "pack_c4_culture_clockwork_grand_orrery_foundry",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p5f_punchcard_catalog_filing_chest.js",
+      "bytes": 27710,
+      "sha256": "04948040b6caae2b3dbe2d68acef36be3b5956ebd9dcde0836564bf28fc5b367"
+    },
+    {
+      "id": "c4_ca_furn_double_horn_mithril_anvil_station",
+      "packId": "pack_c4_culture_copperanvil_deepforge_railworks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/copperanvil_deepforge_railworks/p5f_double_horn_mithril_anvil_station.js",
+      "bytes": 26469,
+      "sha256": "284630b97a61c9d7d4acd78164acb5b84edc59b24d8dc306d6aba02ed32b8478"
+    },
+    {
+      "id": "c4_gh_furn_auctioneer_gavel_rostrum_podium",
+      "packId": "pack_c4_culture_greyharbor_shipyard_admiralty",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p5f_auctioneer_gavel_rostrum_podium.js",
+      "bytes": 26202,
+      "sha256": "45fa7a3be84910ee634ae46d791b05420ff69277df72c481342568e84da853a1"
+    },
+    {
+      "id": "c4_gh_furn_oak_rum_cask_cradle_rack",
+      "packId": "pack_c4_culture_greyharbor_shipyard_admiralty",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p5f_oak_rum_cask_cradle_rack.js",
+      "bytes": 26978,
+      "sha256": "36bb464113d99f69eb30b23ead3d39c49ae2c148b4ef5c8b47df82d8abccfd9b"
+    }
+  ]
+}

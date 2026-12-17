@@ -1,0 +1,29 @@
+{
+  "wave": "P5F08",
+  "entries": [
+    {
+      "id": "c4_mf_dish_five_flower_cooling_tea_bamboo_jug",
+      "packId": "pack_c4_culture_mistfen_spore_alchemists_market",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/mistfen_spore_alchemists_market/p5d_five_flower_cooling_tea_bamboo_jug.js"
+    },
+    {
+      "id": "c4_mf_dish_herbal_tortoise_jelly_honey_bowl",
+      "packId": "pack_c4_culture_mistfen_spore_alchemists_market",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/mistfen_spore_alchemists_market/p5d_herbal_tortoise_jelly_honey_bowl.js"
+    },
+    {
+      "id": "c4_ms_dish_braided_honey_brioche_basket",
+      "packId": "pack_c4_culture_morningstar_harvest_tourney",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/morningstar_harvest_tourney/p5d_braided_honey_brioche_basket.js"
+    },
+    {
+      "id": "c4_ms_dish_cinnamon_baked_apple_cider_mug",
+      "packId": "pack_c4_culture_morningstar_harvest_tourney",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/morningstar_harvest_tourney/p5d_cinnamon_baked_apple_cider_mug.js"
+    }
+  ]
+}

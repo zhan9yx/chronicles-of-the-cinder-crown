@@ -1,0 +1,406 @@
+{
+  "wave": "P4B19",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c6_homeland_elf_vine_herb_stall",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_elf_vine_herb_stall.js",
+      "bytes": 28443,
+      "sha256": "0d85129ee98c1381f9dd3ac97624eb9d5c49603d0449491b72b4e755cc7e890c",
+      "lod0": {
+        "vertices": 56368,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 6.56,
+        "distinctColorCount": 4774,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 288,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "herb_mortar_sign",
+            "pos": [
+              -4.36,
+              2.16,
+              2
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.96,
+            "worldMinY": 2.16,
+            "worldMaxY": 3.12,
+            "verts": 400
+          },
+          {
+            "name": "herb_drying_bundle_rack",
+            "pos": [
+              -2.56,
+              2.16,
+              1.12
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.88,
+            "worldMinY": 2.16,
+            "worldMaxY": 3.04,
+            "verts": 808
+          },
+          {
+            "name": "herb_canopy_wind_chime",
+            "pos": [
+              3.52,
+              2.64,
+              2.16
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.88,
+            "worldMinY": 2.64,
+            "worldMaxY": 3.52,
+            "verts": 668
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 28824,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 6.56
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 7,
+        "portKinds": [
+          "control",
+          "storage",
+          "text",
+          "water",
+          "light",
+          "clue"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.48
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_homeland_harbor_canvas_seafood_stall",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_harbor_canvas_seafood_stall.js",
+      "bytes": 31535,
+      "sha256": "19a8d55e87a8e09fc8efeec3e2470940bae110b22f530b3bb2ae72e5f7036681",
+      "lod0": {
+        "vertices": 34332,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 5.8,
+        "distinctColorCount": 3098,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 176,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "seafood_stall_storage_door",
+            "pos": [
+              -0.05,
+              0.5,
+              -0.4
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.2,
+            "worldMinY": 0.5,
+            "worldMaxY": 2.7,
+            "verts": 396
+          },
+          {
+            "name": "seafood_stall_fish_sign",
+            "pos": [
+              -2.7,
+              2.8,
+              3.2
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 2.8,
+            "worldMaxY": 3.6,
+            "verts": 420
+          },
+          {
+            "name": "seafood_stall_gale_lantern",
+            "pos": [
+              2.2,
+              2.7,
+              1.5
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.9,
+            "worldMinY": 2.7,
+            "worldMaxY": 3.6,
+            "verts": 380
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 18736,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 5.8
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 8,
+        "portKinds": [
+          "door",
+          "counter",
+          "water",
+          "storage",
+          "station",
+          "seat",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 10,
+        "clothParts": 6,
+        "waterPools": 2,
+        "waterFlows": 2,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_homeland_harbor_shipwood_cot",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_harbor_shipwood_cot.js",
+      "bytes": 34666,
+      "sha256": "2ed12d485dd2fa562d7d1fb680cff1fe62b3e8ba1ca9fcf6599e14104bc62d48",
+      "lod0": {
+        "vertices": 66512,
+        "draws": 8,
+        "bufMinY": 0,
+        "bufMaxY": 8.32,
+        "distinctColorCount": 4218,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 148,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "cot_cabin_door",
+            "pos": [
+              -0.64,
+              0.56,
+              2.12
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.4,
+            "worldMinY": 0.56,
+            "worldMaxY": 2.96,
+            "verts": 676
+          },
+          {
+            "name": "cot_bow_lantern",
+            "pos": [
+              0,
+              3.44,
+              3.52
+            ],
+            "localMinY": -0.76,
+            "localMaxY": 0.04,
+            "worldMinY": 2.68,
+            "worldMaxY": 3.48,
+            "verts": 540
+          },
+          {
+            "name": "cot_fish_weathervane",
+            "pos": [
+              4.48,
+              7.52,
+              -0.64
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.72,
+            "worldMinY": 7.52,
+            "worldMaxY": 8.24,
+            "verts": 384
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 33548,
+        "draws": 8,
+        "bufMinY": 0,
+        "bufMaxY": 8.32
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "seat",
+          "storage",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "waterPools": 2,
+        "waterFlows": 0,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.56
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_homeland_human_postroad_stable",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_human_postroad_stable.js",
+      "bytes": 27559,
+      "sha256": "51f22ad6abbd79ac1b79bd59088df85a9e57ad3fe5a2b90ead340aa19262c520",
+      "lod0": {
+        "vertices": 53996,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 7.12,
+        "distinctColorCount": 3029,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 224,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "stable_hay_hoist_hook",
+            "pos": [
+              -1.4,
+              4.24,
+              2.64
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.96,
+            "worldMinY": 4.24,
+            "worldMaxY": 5.2,
+            "verts": 340
+          },
+          {
+            "name": "stable_horseshoe_sign",
+            "pos": [
+              5.04,
+              2.24,
+              2.16
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 2.24,
+            "worldMaxY": 3.04,
+            "verts": 556
+          },
+          {
+            "name": "stable_ridge_weathercock",
+            "pos": [
+              3.36,
+              6.4,
+              -0.48
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.72,
+            "worldMinY": 6.4,
+            "worldMaxY": 7.12,
+            "verts": 316
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 28916,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 7.04
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 7,
+        "portKinds": [
+          "control",
+          "storage",
+          "text",
+          "water",
+          "light",
+          "clue"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 2,
+        "levels": [
+          0.48
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon04"
+    }
+  ]
+}

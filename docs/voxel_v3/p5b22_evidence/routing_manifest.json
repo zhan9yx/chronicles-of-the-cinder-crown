@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B22",
+  "generatedAt": "2026-12-17T09:45:55.997Z",
+  "entries": [
+    {
+      "id": "c8_str_eave_dovecote_stand",
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p5f_eave_dovecote_stand.js",
+      "bytes": 37271,
+      "sha256": "6c698b71ab8adb7bff4659a045e7925549d70075876bdab8ef4ff7524e811533"
+    },
+    {
+      "id": "c8_str_nightlamp_hitching_post",
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p5f_nightlamp_hitching_post.js",
+      "bytes": 19392,
+      "sha256": "279b72cb86d9577eb580d3f20bd1b8f23d2fff6851babe8fde5ae008c13dbf41"
+    },
+    {
+      "id": "c8_fest_autumn_strongman_bout_stage",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p5f_autumn_strongman_bout_stage.js",
+      "bytes": 31951,
+      "sha256": "3c84982fdd22622fb16120303d51842113a89f6b6483302234977e688f6a6517"
+    },
+    {
+      "id": "c8_fest_summer_juggling_stage",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p5f_summer_juggling_stage.js",
+      "bytes": 19192,
+      "sha256": "4caa5a5acd4a70ef082f68d56cb73a2079df21a7e12566c89ac3843140c0c816"
+    }
+  ]
+}

@@ -1,0 +1,407 @@
+{
+  "wave": "P4B09",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c1_settle_landmark_deepwater_timber_jetty",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_deepwater_timber_jetty.js",
+      "bytes": 36259,
+      "sha256": "ab8ca84a926b8e5e60b1096a50dc663475e30908e37b6956f1080d773d35150a",
+      "lod0": {
+        "vertices": 117912,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 9.1,
+        "distinctColorCount": 4682,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 252,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "harbor_derrick_jib",
+            "pos": [
+              -0.05,
+              6.4,
+              -5.15
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.7,
+            "worldMinY": 6.4,
+            "worldMaxY": 9.1,
+            "verts": 2580
+          },
+          {
+            "name": "harbor_wind_sock_vane",
+            "pos": [
+              4.55,
+              7.6,
+              -6.05
+            ],
+            "localMinY": 0,
+            "localMaxY": 1,
+            "worldMinY": 7.6,
+            "worldMaxY": 8.6,
+            "verts": 400
+          },
+          {
+            "name": "jetty_customs_gate",
+            "pos": [
+              -1.45,
+              2.3,
+              4.65
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.2,
+            "worldMinY": 2.3,
+            "worldMaxY": 4.5,
+            "verts": 964
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 56648,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 9.2
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 7,
+        "portKinds": [
+          "door",
+          "counter",
+          "storage",
+          "control",
+          "water",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 10,
+        "clothParts": 8,
+        "waterPools": 2,
+        "waterFlows": 2,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c1_settlement_layouts_landmarks",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_settle_landmark_octagonal_coastal_lighthouse",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_octagonal_coastal_lighthouse.js",
+      "bytes": 39296,
+      "sha256": "fa4dd750b9e970c308a7d833099473e7e4e38b3452cd766623b3a831c42a76a7",
+      "lod0": {
+        "vertices": 171496,
+        "draws": 9,
+        "bufMinY": 0,
+        "bufMaxY": 16.4,
+        "distinctColorCount": 5514,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 304,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "fresnel_beacon_lens",
+            "pos": [
+              -2.72,
+              10.72,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.44,
+            "worldMinY": 10.72,
+            "worldMaxY": 12.16,
+            "verts": 5600
+          },
+          {
+            "name": "maritime_weathervane",
+            "pos": [
+              -2.72,
+              14.96,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.44,
+            "worldMinY": 14.96,
+            "worldMaxY": 16.4,
+            "verts": 696
+          },
+          {
+            "name": "lighthouse_keeper_door_leaf",
+            "pos": [
+              -1.92,
+              0.56,
+              3.44
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.24,
+            "worldMinY": 0.56,
+            "worldMaxY": 2.8,
+            "verts": 720
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 72356,
+        "draws": 9,
+        "bufMinY": 0,
+        "bufMaxY": 16.4
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 7,
+        "portKinds": [
+          "door",
+          "station",
+          "water",
+          "text",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 3,
+        "levels": [
+          0.48,
+          3.04,
+          5.6
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c1_settlement_layouts_landmarks",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_settle_landmark_roadside_wayfarer_pavilion",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_roadside_wayfarer_pavilion.js",
+      "bytes": 36002,
+      "sha256": "139acfc4c1b9dca8139c2045474c4489bbf71275fbb6141fa4a8395f71c36855",
+      "lod0": {
+        "vertices": 108644,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 8.72,
+        "distinctColorCount": 2890,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 144,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "wayfarer_notice_shutter",
+            "pos": [
+              4.08,
+              1.2,
+              1.256
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.96,
+            "worldMinY": 1.2,
+            "worldMaxY": 2.16,
+            "verts": 328
+          },
+          {
+            "name": "wayfarer_road_lantern",
+            "pos": [
+              3.52,
+              3.36,
+              0.72
+            ],
+            "localMinY": -0.76,
+            "localMaxY": 0.04,
+            "worldMinY": 2.6,
+            "worldMaxY": 3.4,
+            "verts": 420
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 37956,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 8.64
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "seat",
+          "storage",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.16,
+          0.48
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c1_settlement_layouts_landmarks",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_settle_landmark_stepped_plaza_fountain_obelisk",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_stepped_plaza_fountain_obelisk.js",
+      "bytes": 29122,
+      "sha256": "3b70740126ff1f6ce62f2d8e0b0d60481369e8866025d1493dc00b6e82bfb29d",
+      "lod0": {
+        "vertices": 70824,
+        "draws": 9,
+        "bufMinY": 0,
+        "bufMaxY": 12,
+        "distinctColorCount": 3431,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 632,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "obelisk_sundial_hand",
+            "pos": [
+              0,
+              3.7,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.9,
+            "worldMinY": 3.7,
+            "worldMaxY": 4.6,
+            "verts": 664
+          },
+          {
+            "name": "beacon_crystal_halo",
+            "pos": [
+              0,
+              10.9,
+              0
+            ],
+            "localMinY": -0.2,
+            "localMaxY": 0.2,
+            "worldMinY": 10.7,
+            "worldMaxY": 11.1,
+            "verts": 1508
+          },
+          {
+            "name": "cistern_valve_wheel",
+            "pos": [
+              0,
+              1.1,
+              3.1
+            ],
+            "localMinY": -0.45,
+            "localMaxY": 0.45,
+            "worldMinY": 0.65,
+            "worldMaxY": 1.55,
+            "verts": 624
+          },
+          {
+            "name": "plaza_banner_finial",
+            "pos": [
+              0,
+              11.4,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.6,
+            "worldMinY": 11.4,
+            "worldMaxY": 12,
+            "verts": 244
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 28612,
+        "draws": 9,
+        "bufMinY": 0,
+        "bufMaxY": 12
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "control",
+          "water",
+          "counter",
+          "seat",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 8,
+        "waterPools": 2,
+        "waterFlows": 4,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.7
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c1_settlement_layouts_landmarks",
+      "owner": "neon04"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "wave": "P5A19",
+  "session": "S4N_PHASE5",
+  "entries": [
+    {
+      "id": "c8_end_part_embermane_flamelion",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p5r_embermane_flamelion.js"
+    },
+    {
+      "id": "c8_end_part_frostbone_archmammoth",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p5r_frostbone_archmammoth.js"
+    },
+    {
+      "id": "c8_end_part_galewing_dunefish",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p5r_galewing_dunefish.js"
+    },
+    {
+      "id": "c8_end_part_jadeplate_pangolord",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p5r_jadeplate_pangolord.js"
+    }
+  ]
+}

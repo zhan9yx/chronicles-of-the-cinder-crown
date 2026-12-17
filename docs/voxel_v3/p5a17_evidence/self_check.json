@@ -1,0 +1,63 @@
+{
+  "wave": "P5A17",
+  "session": "S4N_PHASE5",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c8_dwb_mech_echo_shock_belfry",
+      "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p5p_echo_shock_belfry.js",
+      "ok": true,
+      "lod0Vertices": 72904,
+      "lod1Vertices": 22680,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_dwb_mech_gravity_anchor_halo",
+      "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p5p_gravity_anchor_halo.js",
+      "ok": true,
+      "lod0Vertices": 54212,
+      "lod1Vertices": 16840,
+      "groundOffsetY": 0,
+      "distinctColorCount": 39,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_dwb_mech_polarity_flip_stele",
+      "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p5p_polarity_flip_stele.js",
+      "ok": true,
+      "lod0Vertices": 52444,
+      "lod1Vertices": 15572,
+      "groundOffsetY": 0,
+      "distinctColorCount": 24,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_dwb_mech_refraction_prism_pylon",
+      "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p5p_refraction_prism_pylon.js",
+      "ok": true,
+      "lod0Vertices": 28944,
+      "lod1Vertices": 8628,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

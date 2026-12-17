@@ -1,0 +1,29 @@
+{
+  "wave": "P5F17",
+  "entries": [
+    {
+      "id": "c10_rdw_free_herbal_tea_urn",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p5r_rdw_free_herbal_tea_urn.js"
+    },
+    {
+      "id": "c10_rdw_night_guide_stone_lantern",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p5r_rdw_night_guide_stone_lantern.js"
+    },
+    {
+      "id": "c10_rdw_roadside_blessing_shrine",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p5r_rdw_roadside_blessing_shrine.js"
+    },
+    {
+      "id": "c11_trp_astral_alignment_blade_altar",
+      "packId": "pack_c11_deepwell_traps_puzzles_and_camps",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p5r_trp_astral_alignment_blade_altar.js"
+    }
+  ]
+}

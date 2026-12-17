@@ -1,0 +1,29 @@
+{
+  "wave": "P5F33",
+  "entries": [
+    {
+      "id": "c5_rel_cracked_mithril_appraiser_loupe",
+      "packId": "pack_c2_relics_artifacts_curios",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/relics_artifacts/p5r_cracked_mithril_appraiser_loupe.js"
+    },
+    {
+      "id": "c5_rel_petrified_heartwood_amber_core",
+      "packId": "pack_c2_relics_artifacts_curios",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/relics_artifacts/p5r_petrified_heartwood_amber_core.js"
+    },
+    {
+      "id": "c5_rel_royal_wax_cipher_scroll_case",
+      "packId": "pack_c2_relics_artifacts_curios",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/relics_artifacts/p5r_royal_wax_cipher_scroll_case.js"
+    },
+    {
+      "id": "c5_rel_smuggler_false_bottom_ledger_box",
+      "packId": "pack_c2_relics_artifacts_curios",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/relics_artifacts/p5r_smuggler_false_bottom_ledger_box.js"
+    }
+  ]
+}

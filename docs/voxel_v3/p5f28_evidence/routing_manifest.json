@@ -1,0 +1,29 @@
+{
+  "wave": "P5F28",
+  "entries": [
+    {
+      "id": "c11_col_tricolor_camel_figurine",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p5r_col_tricolor_camel_figurine.js"
+    },
+    {
+      "id": "c11_col_twinlug_copper_warmer",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p5r_col_twinlug_copper_warmer.js"
+    },
+    {
+      "id": "c11_col_veinsilver_star_planis",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p5r_col_veinsilver_star_planis.js"
+    },
+    {
+      "id": "c11_col_wroughtiron_incense_stove",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p5r_col_wroughtiron_incense_stove.js"
+    }
+  ]
+}

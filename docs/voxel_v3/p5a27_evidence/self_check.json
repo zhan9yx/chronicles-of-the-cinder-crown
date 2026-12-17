@@ -1,0 +1,63 @@
+{
+  "wave": "P5A27",
+  "session": "S4N_PHASE5",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c9_har_zisha_charcoal_teastove",
+      "packId": "pack_c9_rare_crops_orchards_and_crafts",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/flora/rare_crops_orchards_and_crafts/p5r_zisha_charcoal_teastove.js",
+      "ok": true,
+      "lod0Vertices": 45276,
+      "lod1Vertices": 13088,
+      "groundOffsetY": 0,
+      "distinctColorCount": 45,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_sig_relic_amber_beetle_band",
+      "packId": "pack_c9_signature_relics_and_garments",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/wardrobe/signature_relics_and_garments/p5r_amber_beetle_band.js",
+      "ok": true,
+      "lod0Vertices": 27920,
+      "lod1Vertices": 7460,
+      "groundOffsetY": 0,
+      "distinctColorCount": 48,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_sig_relic_chime_repeater_watch",
+      "packId": "pack_c9_signature_relics_and_garments",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/wardrobe/signature_relics_and_garments/p5r_chime_repeater_watch.js",
+      "ok": true,
+      "lod0Vertices": 24344,
+      "lod1Vertices": 7284,
+      "groundOffsetY": 0,
+      "distinctColorCount": 21,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_sig_relic_colossus_bone_medal",
+      "packId": "pack_c9_signature_relics_and_garments",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/wardrobe/signature_relics_and_garments/p5r_colossus_bone_medal.js",
+      "ok": true,
+      "lod0Vertices": 16104,
+      "lod1Vertices": 4932,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

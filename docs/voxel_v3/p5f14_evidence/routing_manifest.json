@@ -1,0 +1,29 @@
+{
+  "wave": "P5F14",
+  "entries": [
+    {
+      "id": "c9_har_seasalt_broiled_lobster",
+      "packId": "pack_c9_rare_crops_orchards_and_crafts",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/flora/rare_crops_orchards_and_crafts/p5d_har_seasalt_broiled_lobster.js"
+    },
+    {
+      "id": "c9_har_starfrost_lotus_rice",
+      "packId": "pack_c9_rare_crops_orchards_and_crafts",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/flora/rare_crops_orchards_and_crafts/p5d_har_starfrost_lotus_rice.js"
+    },
+    {
+      "id": "c9_har_truffle_puff_bisque",
+      "packId": "pack_c9_rare_crops_orchards_and_crafts",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/flora/rare_crops_orchards_and_crafts/p5d_har_truffle_puff_bisque.js"
+    },
+    {
+      "id": "c10_run_bluestone_fruit_altar",
+      "packId": "pack_c10_ancient_ruins_and_shrines",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p5r_run_bluestone_fruit_altar.js"
+    }
+  ]
+}

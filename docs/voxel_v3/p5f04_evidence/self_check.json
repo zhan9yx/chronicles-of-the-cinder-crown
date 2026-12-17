@@ -1,0 +1,79 @@
+{
+  "wave": "P5F04",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c3_it_dish_juniper_venison_iron_cauldron",
+      "part": "D",
+      "ok": true,
+      "lod0": 33960,
+      "lod1": 8732,
+      "lodRatio": 0.2571,
+      "drawCalls": 4,
+      "colors": 2433,
+      "minY": 0,
+      "mats": [
+        "matte_organic",
+        "metallic_forged",
+        "glazed_ceramic",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c3_it_dish_spiced_rye_firewater_horn_cup",
+      "part": "D",
+      "ok": true,
+      "lod0": 13360,
+      "lod1": 3892,
+      "lodRatio": 0.2913,
+      "drawCalls": 4,
+      "colors": 1927,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "emissive_rune",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c3_mf_dish_bamboo_tube_glutinous_lotus_rice",
+      "part": "D",
+      "ok": true,
+      "lod0": 12436,
+      "lod1": 3440,
+      "lodRatio": 0.2766,
+      "drawCalls": 4,
+      "colors": 2317,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "translucent_crystal",
+        "glazed_ceramic",
+        "metallic_forged"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c3_mf_dish_ginseng_cordyceps_turtle_broth",
+      "part": "D",
+      "ok": true,
+      "lod0": 22324,
+      "lod1": 6020,
+      "lodRatio": 0.2697,
+      "drawCalls": 4,
+      "colors": 2198,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "glazed_ceramic",
+        "translucent_crystal",
+        "emissive_rune"
+      ],
+      "errors": []
+    }
+  ]
+}

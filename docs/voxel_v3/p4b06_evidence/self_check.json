@@ -1,0 +1,435 @@
+{
+  "wave": "P4B06",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c9_cap_fg_beast_hunt_monument",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_beast_hunt_monument.js",
+      "bytes": 31779,
+      "sha256": "5c65b46ecc6309e780cd1eea4102cc57f348ca62fc986f049263300873d0a6ae",
+      "lod0": {
+        "vertices": 104268,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 12,
+        "distinctColorCount": 3839,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 696,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "stele_runic_crown",
+            "pos": [
+              -0.05,
+              10.8,
+              -0.85
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.2,
+            "worldMinY": 10.8,
+            "worldMaxY": 12,
+            "verts": 576
+          },
+          {
+            "name": "trophy_spear_banner_vane",
+            "pos": [
+              -0.05,
+              7.2,
+              3.35
+            ],
+            "localMinY": 0,
+            "localMaxY": 1,
+            "worldMinY": 7.2,
+            "worldMaxY": 8.2,
+            "verts": 372
+          },
+          {
+            "name": "memorial_oath_gate",
+            "pos": [
+              -1.25,
+              0.3,
+              3.25
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.4,
+            "worldMinY": 0.3,
+            "worldMaxY": 2.7,
+            "verts": 992
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 45176,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 12
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 8,
+        "portKinds": [
+          "door",
+          "station",
+          "counter",
+          "water",
+          "storage",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 8,
+        "waterPools": 2,
+        "waterFlows": 2,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.2,
+          3.8
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_cap_iv_brass_gear_clocktower",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_brass_gear_clocktower.js",
+      "bytes": 44674,
+      "sha256": "4663f90a07b677e213cda5a1e5aaa2fe8d899c7ecdfa8780f49925f498767bac",
+      "lod0": {
+        "vertices": 178388,
+        "draws": 9,
+        "bufMinY": 0,
+        "bufMaxY": 15.76,
+        "distinctColorCount": 6445,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 3916,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "south_clock_hand",
+            "pos": [
+              0,
+              8.24,
+              3.76
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 8.24,
+            "worldMaxY": 9.04,
+            "verts": 408
+          },
+          {
+            "name": "front_primary_gear",
+            "pos": [
+              -0.72,
+              3.84,
+              3.76
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.68,
+            "worldMinY": 3.84,
+            "worldMaxY": 5.52,
+            "verts": 2308
+          },
+          {
+            "name": "front_secondary_gear",
+            "pos": [
+              0.72,
+              4.08,
+              3.76
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.2,
+            "worldMinY": 4.08,
+            "worldMaxY": 5.28,
+            "verts": 1420
+          },
+          {
+            "name": "west_drive_gear",
+            "pos": [
+              -3.84,
+              3.92,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.52,
+            "worldMinY": 3.92,
+            "worldMaxY": 5.44,
+            "verts": 2160
+          },
+          {
+            "name": "boiler_hall_gate_leaf",
+            "pos": [
+              1.04,
+              0.48,
+              3.68
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.24,
+            "worldMinY": 0.48,
+            "worldMaxY": 2.72,
+            "verts": 1016
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 84796,
+        "draws": 9,
+        "bufMinY": 0,
+        "bufMaxY": 15.84
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 7,
+        "portKinds": [
+          "door",
+          "station",
+          "water",
+          "text",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 5
+      },
+      "geometry": {
+        "doors": 3,
+        "levels": [
+          0.4,
+          3.28,
+          6.16
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_cap_iv_stone_vault_alehall",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_stone_vault_alehall.js",
+      "bytes": 43419,
+      "sha256": "c30dce779537c8570c73391292917130cf888a7cd38991c995c749cd243d402a",
+      "lod0": {
+        "vertices": 169976,
+        "draws": 8,
+        "bufMinY": 0,
+        "bufMaxY": 10.64,
+        "distinctColorCount": 5908,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 416,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "alehall_cask_hatch",
+            "pos": [
+              -4.2,
+              0.56,
+              0.52
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.6,
+            "worldMinY": 0.56,
+            "worldMaxY": 2.16,
+            "verts": 1192
+          },
+          {
+            "name": "alehall_barley_signboard",
+            "pos": [
+              1.92,
+              3.2,
+              3.92
+            ],
+            "localMinY": -1.04,
+            "localMaxY": 0.08,
+            "worldMinY": 2.16,
+            "worldMaxY": 3.28,
+            "verts": 1036
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 79136,
+        "draws": 8,
+        "bufMinY": 0,
+        "bufMaxY": 10.72
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "light",
+          "storage"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 18,
+        "clothParts": 4,
+        "waterPools": 0,
+        "waterFlows": 0,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.48,
+          3.68
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_cap_wb_canopy_lantern_bridge",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_canopy_lantern_bridge.js",
+      "bytes": 27610,
+      "sha256": "26bfbb7ef2f000dee47bae218aa63bd4de50b22b7afc65d1fd17a7dc8d2e823f",
+      "lod0": {
+        "vertices": 86640,
+        "draws": 14,
+        "bufMinY": 0,
+        "bufMaxY": 10.7,
+        "distinctColorCount": 5307,
+        "emissive": {
+          "buffers": 4,
+          "vertices": 1124,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "bridge_gate_left",
+            "pos": [
+              -1.7,
+              2.1,
+              3.2
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.8,
+            "worldMinY": 2.1,
+            "worldMaxY": 4.9,
+            "verts": 1504
+          },
+          {
+            "name": "bridge_gate_right",
+            "pos": [
+              1.7,
+              2.1,
+              3.2
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.8,
+            "worldMinY": 2.1,
+            "worldMaxY": 4.9,
+            "verts": 1468
+          },
+          {
+            "name": "lantern_chime_west",
+            "pos": [
+              -2.6,
+              5.7,
+              0
+            ],
+            "localMinY": -1.5,
+            "localMaxY": 0,
+            "worldMinY": 4.2,
+            "worldMaxY": 5.7,
+            "verts": 592
+          },
+          {
+            "name": "lantern_chime_east",
+            "pos": [
+              2.6,
+              5.7,
+              0
+            ],
+            "localMinY": -1.5,
+            "localMaxY": 0,
+            "worldMinY": 4.2,
+            "worldMaxY": 5.7,
+            "verts": 592
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 37768,
+        "draws": 14,
+        "bufMinY": 0,
+        "bufMaxY": 10.6
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "control",
+          "counter",
+          "water",
+          "seat",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 8,
+        "waterPools": 1,
+        "waterFlows": 2,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          2.1
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon04"
+    }
+  ]
+}

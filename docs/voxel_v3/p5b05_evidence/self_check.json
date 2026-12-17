@@ -1,0 +1,358 @@
+{
+  "wave": "P5B05",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c11_mch_cane_iron_roller_crusher",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5f_cane_iron_roller_crusher.js",
+      "bytes": 20120,
+      "sha256": "0d33a5eb0810acb253fb3ebf9a0496c30ff93be0f47e744527c86b7b8d9d4923",
+      "lod0": {
+        "vertices": 54880,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 1.34,
+        "distinctColorCount": 3874,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 56,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "crusher_spoked_flywheel",
+            "pos": [
+              0.38,
+              0.72,
+              -0.01
+            ],
+            "localMinY": -0.26,
+            "localMaxY": 0.22,
+            "worldMinY": 0.46,
+            "worldMaxY": 0.94,
+            "verts": 3140
+          },
+          {
+            "name": "crusher_drive_spur_gear",
+            "pos": [
+              -0.44,
+              0.72,
+              -0.01
+            ],
+            "localMinY": -0.18,
+            "localMaxY": 0.14,
+            "worldMinY": 0.54,
+            "worldMaxY": 0.86,
+            "verts": 1108
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 18804,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 1.36
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "surface",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c11_mch_copper_wire_drawbench",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5f_copper_wire_drawbench.js",
+      "bytes": 21185,
+      "sha256": "3e6994703d52fae1426bfd64af6a5daf7266d218a447f7168b424a15dda6f915",
+      "lod0": {
+        "vertices": 36764,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.368,
+        "distinctColorCount": 3093,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 124,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "drawbench_capstan_drum",
+            "pos": [
+              0.477,
+              0.99,
+              0.009
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.288,
+            "worldMinY": 0.99,
+            "worldMaxY": 1.278,
+            "verts": 3552
+          },
+          {
+            "name": "drawbench_drive_flywheel",
+            "pos": [
+              0.585,
+              0.666,
+              0.243
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.252,
+            "worldMinY": 0.666,
+            "worldMaxY": 0.918,
+            "verts": 1424
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 17372,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.368
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c11_mch_leadscrew_precision_lathe",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5f_leadscrew_precision_lathe.js",
+      "bytes": 27140,
+      "sha256": "056ae7d798201a3400fc0ce2323e87bee195cb8ed930b7244bcced9410bf3628",
+      "lod0": {
+        "vertices": 66216,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.584,
+        "distinctColorCount": 4051,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 300,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "lathe_spindle_chuck",
+            "pos": [
+              -0.296,
+              0.928,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.16,
+            "worldMinY": 0.928,
+            "worldMaxY": 1.088,
+            "verts": 1660
+          },
+          {
+            "name": "lathe_treadle_flywheel",
+            "pos": [
+              -0.504,
+              0.112,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.416,
+            "worldMinY": 0.112,
+            "worldMaxY": 0.528,
+            "verts": 3940
+          },
+          {
+            "name": "lathe_carriage_handwheel",
+            "pos": [
+              0.04,
+              0.736,
+              0.216
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.16,
+            "worldMinY": 0.736,
+            "worldMaxY": 0.896,
+            "verts": 940
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 27544,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.6
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c11_mch_leather_tanning_tumbler",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5f_leather_tanning_tumbler.js",
+      "bytes": 23919,
+      "sha256": "8fb6dcdcce2be0b1ef01050fd90dfb1589237925e5119090733c7889b41067c8",
+      "lod0": {
+        "vertices": 40312,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.675,
+        "distinctColorCount": 3373,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 320,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "tanning_oak_drum",
+            "pos": [
+              -0.0875,
+              1.075,
+              -0.0125
+            ],
+            "localMinY": -0.45,
+            "localMaxY": 0.45,
+            "worldMinY": 0.625,
+            "worldMaxY": 1.525,
+            "verts": 21300
+          },
+          {
+            "name": "pinion_drive_gear",
+            "pos": [
+              0.3875,
+              0.65,
+              0.2875
+            ],
+            "localMinY": -0.15,
+            "localMaxY": 0.15,
+            "worldMinY": 0.5,
+            "worldMaxY": 0.8,
+            "verts": 1056
+          },
+          {
+            "name": "crank_flywheel",
+            "pos": [
+              0.7375,
+              0.65,
+              0.2875
+            ],
+            "localMinY": -0.2,
+            "localMaxY": 0.2,
+            "worldMinY": 0.45,
+            "worldMaxY": 0.85,
+            "verts": 1904
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 17480,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.7
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "control",
+          "surface",
+          "storage",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon04"
+    }
+  ]
+}

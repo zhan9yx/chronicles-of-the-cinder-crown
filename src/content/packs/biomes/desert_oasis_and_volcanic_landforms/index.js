@@ -32,6 +32,14 @@ import {
   sampleLandformElevationDelta,
   stampLandformOntoPainter,
 } from './landformVoxelMesher.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p45Mod0 from './p5p_bleached_bone_sand_mound.js';
+import * as _p45Mod1 from './p5p_desert_rose_gypsum_cluster.js';
+import * as _p45Mod2 from './p5p_hematite_vein_outcrop.js';
+import * as _p45Mod3 from './p5p_oasis_terracotta_flume.js';
+import * as _p45Mod4 from './p5p_obsidian_blade_cluster.js';
+import * as _p45Mod5 from './p5p_porous_pumice_scree_heap.js';
+import * as _p45Mod6 from './p5p_wind_honeycomb_tafoni.js';
 
 export const C10_DSV_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -281,7 +289,7 @@ export const C10_DESERT_VOLCANIC_ENTRIES = Object.freeze(
   )
 );
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c10_desert_oasis_and_volcanic_landforms',
   packVersion: '1.0.0',
@@ -319,5 +327,16 @@ export const pack = Object.freeze({
 
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c10_dsv_bleached_bone_sand_mound: Object.freeze({ mod: _p45Mod0, vs: 0.016, span: Object.freeze([120, 104, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -0.816, y: 0.0, z: -0.624 }), max: Object.freeze({ x: 0.816, y: 1.392, z: 0.624 }) }) }),
+  c10_dsv_desert_rose_gypsum_cluster: Object.freeze({ mod: _p45Mod1, vs: 0.012, span: Object.freeze([104, 88, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -0.528, y: 0.0, z: -0.48 }), max: Object.freeze({ x: 0.528, y: 0.876, z: 0.48 }) }) }),
+  c10_dsv_hematite_vein_outcrop: Object.freeze({ mod: _p45Mod2, vs: 0.02, span: Object.freeze([97, 92, 89]), bounds: Object.freeze({ min: Object.freeze({ x: -0.85, y: 0.0, z: -0.77 }), max: Object.freeze({ x: 0.85, y: 1.54, z: 0.77 }) }) }),
+  c10_dsv_oasis_terracotta_flume: Object.freeze({ mod: _p45Mod3, vs: 0.024, span: Object.freeze([104, 78, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -1.104, y: 0.0, z: -0.504 }), max: Object.freeze({ x: 1.104, y: 1.464, z: 0.504 }) }) }),
+  c10_dsv_obsidian_blade_cluster: Object.freeze({ mod: _p45Mod4, vs: 0.024, span: Object.freeze([64, 68, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.636, y: 0.0, z: -0.624 }), max: Object.freeze({ x: 0.636, y: 1.464, z: 0.624 }) }) }),
+  c10_dsv_porous_pumice_scree_heap: Object.freeze({ mod: _p45Mod5, vs: 0.03125, span: Object.freeze([60, 42, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8906, y: 0.0, z: -0.7656 }), max: Object.freeze({ x: 0.8906, y: 1.1563, z: 0.7656 }) }) }),
+  c10_dsv_wind_honeycomb_tafoni: Object.freeze({ mod: _p45Mod6, vs: 0.04, span: Object.freeze([76, 66, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -1.36, y: 0.0, z: -0.74 }), max: Object.freeze({ x: 1.36, y: 2.36, z: 0.74 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

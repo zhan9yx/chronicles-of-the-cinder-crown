@@ -1,0 +1,79 @@
+{
+  "wave": "P5F02",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c3_ca_dish_charcoal_rockboar_rib_skillet",
+      "part": "D",
+      "ok": true,
+      "lod0": 26196,
+      "lod1": 4980,
+      "lodRatio": 0.1901,
+      "drawCalls": 4,
+      "colors": 3625,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_organic",
+        "glazed_ceramic",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c3_ca_dish_oak_barrel_single_malt_stein",
+      "part": "D",
+      "ok": true,
+      "lod0": 13788,
+      "lod1": 3904,
+      "lodRatio": 0.2831,
+      "drawCalls": 4,
+      "colors": 2323,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c3_eb_dish_chanterelle_blossom_clear_broth",
+      "part": "D",
+      "ok": true,
+      "lod0": 19200,
+      "lod1": 5696,
+      "lodRatio": 0.2967,
+      "drawCalls": 4,
+      "colors": 3664,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "glazed_ceramic",
+        "metallic_forged",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c3_eb_dish_honeyed_pinecone_berry_tart",
+      "part": "D",
+      "ok": true,
+      "lod0": 20012,
+      "lod1": 5468,
+      "lodRatio": 0.2732,
+      "drawCalls": 4,
+      "colors": 4364,
+      "minY": 0,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "errors": []
+    }
+  ]
+}

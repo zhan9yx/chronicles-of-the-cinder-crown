@@ -1,0 +1,439 @@
+{
+  "wave": "P4B30",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c9_dws_enc_blind_smith_forgehut",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_blind_smith_forgehut.js",
+      "bytes": 37182,
+      "sha256": "291d3720b7e2a0deb2b32078764bc4af9dccb97f16b4e5eaac06c230b57170fe",
+      "lod0": {
+        "vertices": 87208,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 8.24,
+        "distinctColorCount": 2704,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 232,
+          "materialKeys": [
+            "emissive_rune",
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "forge_leather_bellows",
+            "pos": [
+              1,
+              1.68,
+              -2.56
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.48,
+            "worldMinY": 1.68,
+            "worldMaxY": 2.16,
+            "verts": 380
+          },
+          {
+            "name": "forge_trip_hammer",
+            "pos": [
+              1.64,
+              1.92,
+              -0.88
+            ],
+            "localMinY": -0.28,
+            "localMaxY": 0.28,
+            "worldMinY": 1.64,
+            "worldMaxY": 2.2,
+            "verts": 392
+          },
+          {
+            "name": "forge_hanging_sign",
+            "pos": [
+              3.24,
+              3.36,
+              3.36
+            ],
+            "localMinY": -0.8,
+            "localMaxY": 0,
+            "worldMinY": 2.56,
+            "worldMaxY": 3.36,
+            "verts": 488
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 42772,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 8.32
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 7,
+        "portKinds": [
+          "station",
+          "control",
+          "storage",
+          "water",
+          "light",
+          "text",
+          "display"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 8,
+        "waterPools": 3,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.8
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_dws_enc_darkriver_skiff_wharfhouse",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_darkriver_skiff_wharfhouse.js",
+      "bytes": 26685,
+      "sha256": "2dcb180185d9d4b65499ff1335468d51b06b6085f7b2a800cf62ecd7ef96a446",
+      "lod0": {
+        "vertices": 38260,
+        "draws": 17,
+        "bufMinY": 0,
+        "bufMaxY": 7.7,
+        "distinctColorCount": 2488,
+        "emissive": {
+          "buffers": 5,
+          "vertices": 444,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "moored_darkriver_skiff",
+            "pos": [
+              -2.7,
+              0.8,
+              3
+            ],
+            "localMinY": -0.25,
+            "localMaxY": 0.45,
+            "worldMinY": 0.55,
+            "worldMaxY": 1.25,
+            "verts": 1252
+          },
+          {
+            "name": "wharf_cargo_boom",
+            "pos": [
+              -0.2,
+              3.1,
+              2.8
+            ],
+            "localMinY": -0.3,
+            "localMaxY": 0.8,
+            "worldMinY": 2.8,
+            "worldMaxY": 3.9,
+            "verts": 648
+          },
+          {
+            "name": "wharf_pilot_lantern_left",
+            "pos": [
+              0.6,
+              3.6,
+              2.1
+            ],
+            "localMinY": -0.85,
+            "localMaxY": 0.05,
+            "worldMinY": 2.75,
+            "worldMaxY": 3.65,
+            "verts": 420
+          },
+          {
+            "name": "wharf_pilot_lantern_right",
+            "pos": [
+              2.8,
+              3.6,
+              2.1
+            ],
+            "localMinY": -0.85,
+            "localMaxY": 0.05,
+            "worldMinY": 2.75,
+            "worldMaxY": 3.65,
+            "verts": 420
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 20880,
+        "draws": 17,
+        "bufMinY": 0,
+        "bufMaxY": 7.8
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "control",
+          "counter",
+          "seat",
+          "water",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 6,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          1.1
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_dws_enc_expedition_memorial_camp",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_expedition_memorial_camp.js",
+      "bytes": 26970,
+      "sha256": "73da6d5fd2e489a0e8d3e4b136ebd970542426ef2c2314bad5b24eb53f2e82a0",
+      "lod0": {
+        "vertices": 58692,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 7.12,
+        "distinctColorCount": 3154,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 272,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "memorial_camp_beacon_bell",
+            "pos": [
+              -0.04,
+              2.88,
+              2.52
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.96,
+            "worldMinY": 2.88,
+            "worldMaxY": 3.84,
+            "verts": 540
+          },
+          {
+            "name": "memorial_camp_survey_vane",
+            "pos": [
+              -0.04,
+              6.4,
+              -0.52
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.72,
+            "worldMinY": 6.4,
+            "worldMaxY": 7.12,
+            "verts": 352
+          },
+          {
+            "name": "memorial_camp_plaque_sign",
+            "pos": [
+              4.4,
+              1.76,
+              2.28
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.88,
+            "worldMinY": 1.76,
+            "worldMaxY": 2.64,
+            "verts": 416
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 30344,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 7.2
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 7,
+        "portKinds": [
+          "text",
+          "storage",
+          "light",
+          "water",
+          "clue",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.64
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_dws_enc_glowspring_rest_pavilion",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_glowspring_rest_pavilion.js",
+      "bytes": 36523,
+      "sha256": "314f35f5cd200c9d50cee75c3eff3ccba569bdb3c320e1d8e99fd7134f3cc86e",
+      "lod0": {
+        "vertices": 77212,
+        "draws": 13,
+        "bufMinY": 0,
+        "bufMaxY": 9.12,
+        "distinctColorCount": 3836,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 620,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "spring_sluice_gate",
+            "pos": [
+              0,
+              0.56,
+              -3.36
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.6,
+            "worldMinY": 0.56,
+            "worldMaxY": 2.16,
+            "verts": 1136
+          },
+          {
+            "name": "spring_waterwheel_rotor",
+            "pos": [
+              0,
+              0.8,
+              -1.36
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.64,
+            "worldMinY": 0.8,
+            "worldMaxY": 1.44,
+            "verts": 504
+          },
+          {
+            "name": "cupola_chime_spinner",
+            "pos": [
+              0,
+              8.32,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 8.32,
+            "worldMaxY": 9.12,
+            "verts": 400
+          },
+          {
+            "name": "healing_pavilion_sign",
+            "pos": [
+              -3.12,
+              2,
+              3.84
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.88,
+            "worldMinY": 2,
+            "worldMaxY": 2.88,
+            "verts": 384
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 35592,
+        "draws": 13,
+        "bufMinY": 0,
+        "bufMaxY": 9.12
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "control",
+          "station",
+          "water",
+          "storage",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 8,
+        "waterPools": 1,
+        "waterFlows": 2,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.48
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon04"
+    }
+  ]
+}

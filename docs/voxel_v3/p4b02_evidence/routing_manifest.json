@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B02",
+  "generatedAt": "2026-12-17T06:47:20.910Z",
+  "entries": [
+    {
+      "id": "c1_settle_planner_concentric_royal_capital",
+      "packId": "pack_c1_settlement_layouts_landmarks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_concentric_royal_capital.js",
+      "bytes": 34853,
+      "sha256": "73b3a489afbe1610fd5c49e4d3e0218833286e6a31b0b03ba8df8d5815f7e06b"
+    },
+    {
+      "id": "c1_settle_planner_crossroad_market_town",
+      "packId": "pack_c1_settlement_layouts_landmarks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_crossroad_market_town.js",
+      "bytes": 40786,
+      "sha256": "5df9a35c0496d48ffc30f37ae1d9ee40eb820ccdc52c1cd0ac9599483e3f69d3"
+    },
+    {
+      "id": "c1_settle_planner_mountain_bastion_citadel",
+      "packId": "pack_c1_settlement_layouts_landmarks",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_mountain_bastion_citadel.js",
+      "bytes": 56377,
+      "sha256": "9dbc6eb94011b5cf31a7f7b99c92569ae24b5c09f08f07947cbcfbb8ea994319"
+    },
+    {
+      "id": "c1_settle_planner_pastoral_hamlet",
+      "packId": "pack_c1_settlement_layouts_landmarks",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_pastoral_hamlet.js",
+      "bytes": 32481,
+      "sha256": "82d6fa3eaf224c140af4cebf7dba235d2cda95835707046d2359945f0f2c7665"
+    }
+  ]
+}

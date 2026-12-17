@@ -1,0 +1,29 @@
+{
+  "wave": "P5F05",
+  "entries": [
+    {
+      "id": "c3_pi_dish_banana_leaf_lava_roast_grouper",
+      "packId": "pack_c3_culture_pelagic_eight_isles",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/pelagic_eight_isles/p5d_banana_leaf_lava_roast_grouper.js"
+    },
+    {
+      "id": "c3_pi_dish_carved_coconut_pineapple_nectar",
+      "packId": "pack_c3_culture_pelagic_eight_isles",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/pelagic_eight_isles/p5d_carved_coconut_pineapple_nectar.js"
+    },
+    {
+      "id": "c3_sk_dish_silver_bowl_aged_mare_kumis",
+      "packId": "pack_c3_culture_steppe_nomad_khanate",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p5d_silver_bowl_aged_mare_kumis.js"
+    },
+    {
+      "id": "c4_as_dish_chamomile_star_anise_herbal_infusion",
+      "packId": "pack_c4_culture_astral_order_scriptorium_sanctuary",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p5d_chamomile_star_anise_herbal_infusion.js"
+    }
+  ]
+}

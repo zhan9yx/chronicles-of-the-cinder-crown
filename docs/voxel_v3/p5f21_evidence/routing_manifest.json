@@ -1,0 +1,29 @@
+{
+  "wave": "P5F21",
+  "entries": [
+    {
+      "id": "c11_sty_muddy_trapdoor_key_loop",
+      "packId": "pack_c11_living_world_story_props_and_clues",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p5r_sty_muddy_trapdoor_key_loop.js"
+    },
+    {
+      "id": "c11_sty_ocean_safe_voyage_plaque",
+      "packId": "pack_c11_living_world_story_props_and_clues",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p5r_sty_ocean_safe_voyage_plaque.js"
+    },
+    {
+      "id": "c11_sty_pressed_flower_old_diary",
+      "packId": "pack_c11_living_world_story_props_and_clues",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p5r_sty_pressed_flower_old_diary.js"
+    },
+    {
+      "id": "c11_sty_shipwright_keel_scale",
+      "packId": "pack_c11_living_world_story_props_and_clues",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p5r_sty_shipwright_keel_scale.js"
+    }
+  ]
+}

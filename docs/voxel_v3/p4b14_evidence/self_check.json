@@ -1,0 +1,430 @@
+{
+  "wave": "P4B14",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c8_str_locust_shade_court",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_locust_shade_court.js",
+      "bytes": 31244,
+      "sha256": "0b41e8ab5fab8c9e60798a710be6dc3276652af608c891a56784a337a94b20c4",
+      "lod0": {
+        "vertices": 93968,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 8.6,
+        "distinctColorCount": 1682,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 680,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "locust_court_gate_leaf",
+            "pos": [
+              -1,
+              0.3,
+              5.1
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.2,
+            "worldMinY": 0.3,
+            "worldMaxY": 2.5,
+            "verts": 416
+          },
+          {
+            "name": "tea_court_lantern_sign",
+            "pos": [
+              1.8,
+              2.8,
+              -2.6
+            ],
+            "localMinY": 0,
+            "localMaxY": 1,
+            "worldMinY": 2.8,
+            "worldMaxY": 3.8,
+            "verts": 200
+          },
+          {
+            "name": "pavilion_ridge_wind_finial",
+            "pos": [
+              0,
+              5.7,
+              -3.9
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 5.7,
+            "worldMaxY": 6.5,
+            "verts": 188
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 37484,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 8.6
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "counter",
+          "storage",
+          "seat",
+          "water"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 6,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_str_nightwatch_booth",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_nightwatch_booth.js",
+      "bytes": 40519,
+      "sha256": "7791c31a220a15dcebc733566ee3a1a58765a4414eef9cf9c81f8dbb608846de",
+      "lod0": {
+        "vertices": 69592,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 8.08,
+        "distinctColorCount": 3679,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 684,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "nightwatch_booth_door_leaf",
+            "pos": [
+              -1.48,
+              0.48,
+              2.04
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.56,
+            "worldMinY": 0.48,
+            "worldMaxY": 3.04,
+            "verts": 408
+          },
+          {
+            "name": "nightwatch_curfew_gong",
+            "pos": [
+              1.4,
+              1.76,
+              2.44
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.88,
+            "worldMinY": 1.76,
+            "worldMaxY": 2.64,
+            "verts": 264
+          },
+          {
+            "name": "nightwatch_roof_vane",
+            "pos": [
+              -0.6,
+              6.88,
+              -0.28
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 6.88,
+            "worldMaxY": 7.68,
+            "verts": 168
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 31336,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 8.16
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "light",
+          "seat",
+          "storage",
+          "text",
+          "water"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_str_open_smithy_shed",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_open_smithy_shed.js",
+      "bytes": 26121,
+      "sha256": "495d11171b3a26cb63670fa4185968285af02f71eaf2ca6b632a7f7112f9a278",
+      "lod0": {
+        "vertices": 40756,
+        "draws": 14,
+        "bufMinY": 0,
+        "bufMaxY": 8.7,
+        "distinctColorCount": 3021,
+        "emissive": {
+          "buffers": 3,
+          "vertices": 400,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "forge_bellows_arm",
+            "pos": [
+              -1,
+              1.8,
+              -1.6
+            ],
+            "localMinY": -0.2,
+            "localMaxY": 0.4,
+            "worldMinY": 1.6,
+            "worldMaxY": 2.2,
+            "verts": 332
+          },
+          {
+            "name": "anvil_signboard",
+            "pos": [
+              -4,
+              3.8,
+              3
+            ],
+            "localMinY": -0.8,
+            "localMaxY": 0,
+            "worldMinY": 3,
+            "worldMaxY": 3.8,
+            "verts": 424
+          },
+          {
+            "name": "coal_bunker_lid",
+            "pos": [
+              -4.2,
+              1.1,
+              -0.9
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.3,
+            "worldMinY": 1.1,
+            "worldMaxY": 1.4,
+            "verts": 296
+          },
+          {
+            "name": "veranda_lantern_center",
+            "pos": [
+              0,
+              4.1,
+              2.4
+            ],
+            "localMinY": -0.8,
+            "localMaxY": 0,
+            "worldMinY": 3.3,
+            "worldMaxY": 4.1,
+            "verts": 384
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 21452,
+        "draws": 14,
+        "bufMinY": 0,
+        "bufMaxY": 8.8
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "control",
+          "water",
+          "counter",
+          "seat",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 0,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.5
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_str_open_timber_stage",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_open_timber_stage.js",
+      "bytes": 26279,
+      "sha256": "6235e5ba4ba28ff6df04f54c29ad84721f57a4ddfc506f45cfb3491b598c08d6",
+      "lod0": {
+        "vertices": 48716,
+        "draws": 12,
+        "bufMinY": 0,
+        "bufMaxY": 9.2,
+        "distinctColorCount": 3420,
+        "emissive": {
+          "buffers": 3,
+          "vertices": 716,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "understage_prop_door",
+            "pos": [
+              -0.6,
+              0.2,
+              2.9
+            ],
+            "localMinY": 0,
+            "localMaxY": 1,
+            "worldMinY": 0.2,
+            "worldMaxY": 1.2,
+            "verts": 636
+          },
+          {
+            "name": "stage_gong_frame",
+            "pos": [
+              3.4,
+              3.2,
+              0.8
+            ],
+            "localMinY": -0.9,
+            "localMaxY": 0,
+            "worldMinY": 2.3,
+            "worldMaxY": 3.2,
+            "verts": 300
+          },
+          {
+            "name": "proscenium_lantern_center",
+            "pos": [
+              0,
+              5.2,
+              3
+            ],
+            "localMinY": -0.9,
+            "localMaxY": 0,
+            "worldMinY": 4.3,
+            "worldMaxY": 5.2,
+            "verts": 284
+          },
+          {
+            "name": "stage_ridge_finial_vane",
+            "pos": [
+              0,
+              8.4,
+              -0.3
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 8.4,
+            "worldMaxY": 9.2,
+            "verts": 248
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 22724,
+        "draws": 12,
+        "bufMinY": 0,
+        "bufMaxY": 9.2
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "counter",
+          "seat",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "clothParts": 6,
+        "waterPools": 0,
+        "waterFlows": 0,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          1.4
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon04"
+    }
+  ]
+}

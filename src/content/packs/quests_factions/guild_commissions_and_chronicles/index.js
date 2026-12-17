@@ -15,6 +15,8 @@ import { COMMISSION_PROP_AND_RELIC_ENTRIES } from './commissionPropsAndRelics.js
 import { COMMISSION_NARRATIVE_ENTRIES } from './commissionNarratives.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './cul_p2_realm_chronicle_rack.js';
+import * as _p45Mod0 from './p5r_caravan_pass_casket.js';
+import * as _p45Mod1 from './p5r_hundred_crafts_stele.js';
 
 export const PACK_ID = 'pack_c8_guild_commissions_and_chronicles';
 
@@ -112,6 +114,8 @@ const _phase2BasePack = Object.freeze({
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c8_chr_realm_chronicle_rack: Object.freeze({ mod: _p2Mod0, vs: 0.015, span: Object.freeze([76, 104, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -0.5475, y: 0.0, z: -0.255 }), max: Object.freeze({ x: 0.5475, y: 1.56, z: 0.255 }) }) }),
+  c8_chr_caravan_pass_casket: Object.freeze({ mod: _p45Mod0, vs: 0.01, span: Object.freeze([54, 42, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.215, y: 0.0, z: -0.14 }), max: Object.freeze({ x: 0.215, y: 0.34, z: 0.14 }) }) }),
+  c8_chr_hundred_crafts_stele: Object.freeze({ mod: _p45Mod1, vs: 0.03125, span: Object.freeze([46, 76, 28]), bounds: Object.freeze({ min: Object.freeze({ x: -0.6719, y: 0.0, z: -0.3906 }), max: Object.freeze({ x: 0.6719, y: 2.2813, z: 0.3906 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

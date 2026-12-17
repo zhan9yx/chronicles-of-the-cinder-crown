@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B06",
+  "generatedAt": "2026-12-17T09:14:00.493Z",
+  "entries": [
+    {
+      "id": "c11_mch_luthier_steam_rib_bender",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5f_luthier_steam_rib_bender.js",
+      "bytes": 19695,
+      "sha256": "af2e39fd75a258cab995aa7a8ac34918386b79bc188c40a8e0650ec01bd4bdeb"
+    },
+    {
+      "id": "c11_mch_movable_lead_type_press",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5f_movable_lead_type_press.js",
+      "bytes": 37122,
+      "sha256": "e51e3cdf9feae31b54de01da2106090606ff2aa2eb67a91d1dcb394f8ff5961c"
+    },
+    {
+      "id": "c11_mch_oak_screw_wine_press",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5f_oak_screw_wine_press.js",
+      "bytes": 26303,
+      "sha256": "6955cba5414752d80df3f5b581d4224dac7e9cabb7feca55e6e125cef5fcc260"
+    },
+    {
+      "id": "c11_mch_olive_stone_edge_press",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5f_olive_stone_edge_press.js",
+      "bytes": 21075,
+      "sha256": "a65442c2a1b9459930263935a60d79d6853e3822a3109478f7ff78d5553de4e8"
+    }
+  ]
+}

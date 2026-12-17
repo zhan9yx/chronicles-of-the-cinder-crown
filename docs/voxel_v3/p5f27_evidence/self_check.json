@@ -1,0 +1,77 @@
+{
+  "wave": "P5F27",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c11_col_miniature_ship_bottle",
+      "part": "R",
+      "ok": true,
+      "lod0": 27548,
+      "lod1": 10720,
+      "lodRatio": 0.3891,
+      "drawCalls": 4,
+      "colors": 4180,
+      "minY": 0,
+      "mats": [
+        "translucent_crystal",
+        "glazed_ceramic",
+        "metallic_forged",
+        "matte_voxel"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_col_obsidian_winged_lion",
+      "part": "R",
+      "ok": true,
+      "lod0": 17952,
+      "lod1": 4968,
+      "lodRatio": 0.2767,
+      "drawCalls": 4,
+      "colors": 1693,
+      "minY": 0,
+      "mats": [
+        "glazed_ceramic",
+        "metallic_forged",
+        "emissive_glow",
+        "matte_voxel"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_col_parchment_map_scrollcase",
+      "part": "R",
+      "ok": true,
+      "lod0": 10584,
+      "lod1": 3256,
+      "lodRatio": 0.3076,
+      "drawCalls": 3,
+      "colors": 2275,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "glazed_ceramic"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_col_redcoral_jade_pedestal",
+      "part": "R",
+      "ok": true,
+      "lod0": 23680,
+      "lod1": 8336,
+      "lodRatio": 0.352,
+      "drawCalls": 3,
+      "colors": 4353,
+      "minY": 0,
+      "mats": [
+        "glazed_ceramic",
+        "metallic_forged",
+        "translucent_crystal"
+      ],
+      "errors": []
+    }
+  ]
+}

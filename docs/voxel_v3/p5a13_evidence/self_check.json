@@ -1,0 +1,63 @@
+{
+  "wave": "P5A13",
+  "session": "S4N_PHASE5",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c8_art_enchanted_storm_lantern",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_enchanted_storm_lantern.js",
+      "ok": true,
+      "lod0Vertices": 29252,
+      "lod1Vertices": 9656,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_art_filigree_enamel_platter",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_filigree_enamel_platter.js",
+      "ok": true,
+      "lod0Vertices": 74888,
+      "lod1Vertices": 16496,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_art_firefly_wicker_lantern",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_firefly_wicker_lantern.js",
+      "ok": true,
+      "lod0Vertices": 34920,
+      "lod1Vertices": 10192,
+      "groundOffsetY": 0,
+      "distinctColorCount": 17,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_art_frostward_warming_cordial",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_frostward_warming_cordial.js",
+      "ok": true,
+      "lod0Vertices": 37292,
+      "lod1Vertices": 10680,
+      "groundOffsetY": 0,
+      "distinctColorCount": 21,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

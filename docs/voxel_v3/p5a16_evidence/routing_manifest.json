@@ -1,0 +1,30 @@
+{
+  "wave": "P5A16",
+  "session": "S4N_PHASE5",
+  "entries": [
+    {
+      "id": "c8_art_sealing_wax_stamp_kit",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_sealing_wax_stamp_kit.js"
+    },
+    {
+      "id": "c8_art_stained_glaze_goblet",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_stained_glaze_goblet.js"
+    },
+    {
+      "id": "c8_art_vein_prospector_hammer",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_vein_prospector_hammer.js"
+    },
+    {
+      "id": "c8_dwb_mech_arc_conductor_pylon",
+      "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p5p_arc_conductor_pylon.js"
+    }
+  ]
+}

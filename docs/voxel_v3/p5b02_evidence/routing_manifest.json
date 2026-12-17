@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B02",
+  "generatedAt": "2026-12-17T09:00:40.060Z",
+  "entries": [
+    {
+      "id": "c9_blp_highland_hearth_manor",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p5b_highland_hearth_manor.js",
+      "bytes": 40822,
+      "sha256": "717789fc7666c55e2bb181297c306548e7a823077b5fe33461dc8351d9c8d26c"
+    },
+    {
+      "id": "c10_urb_alley_hitching_bollard",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_alley_hitching_bollard.js",
+      "bytes": 18037,
+      "sha256": "fd28049547365cd1f1a7977737405eefd6e313f37d5b33ac998439d6e3b2e59e"
+    },
+    {
+      "id": "c10_urb_beam_paper_lantern_row",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_beam_paper_lantern_row.js",
+      "bytes": 18695,
+      "sha256": "2167847b3898dbe16aac6aee0734fc8cb5b650cd508aa401e73651257b3f0831"
+    },
+    {
+      "id": "c10_urb_bluestone_low_bollard",
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_bluestone_low_bollard.js",
+      "bytes": 19856,
+      "sha256": "efe69e354a49876ea597848634f1c9b82b384d1c7cf33558840360c2ba15ec31"
+    }
+  ]
+}

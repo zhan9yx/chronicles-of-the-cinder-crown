@@ -1,0 +1,77 @@
+{
+  "wave": "P5F22",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c11_sty_sisters_split_jade_pendant",
+      "part": "R",
+      "ok": true,
+      "lod0": 17712,
+      "lod1": 4276,
+      "lodRatio": 0.2414,
+      "drawCalls": 4,
+      "colors": 3925,
+      "minY": 0,
+      "mats": [
+        "matte_organic",
+        "glazed_ceramic",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_sty_twin_fish_split_map",
+      "part": "R",
+      "ok": true,
+      "lod0": 7480,
+      "lod1": 1860,
+      "lodRatio": 0.2487,
+      "drawCalls": 4,
+      "colors": 1171,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_sty_veinsilver_quench_notes",
+      "part": "R",
+      "ok": true,
+      "lod0": 4992,
+      "lod1": 1928,
+      "lodRatio": 0.3862,
+      "drawCalls": 4,
+      "colors": 1103,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "emissive_glow",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_sty_veteran_iron_medal_case",
+      "part": "R",
+      "ok": true,
+      "lod0": 13072,
+      "lod1": 3964,
+      "lodRatio": 0.3032,
+      "drawCalls": 2,
+      "colors": 2089,
+      "minY": 0,
+      "mats": [
+        "matte_organic",
+        "metallic_forged"
+      ],
+      "errors": []
+    }
+  ]
+}

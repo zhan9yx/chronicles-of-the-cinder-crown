@@ -1,0 +1,79 @@
+{
+  "wave": "P5F17",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c10_rdw_free_herbal_tea_urn",
+      "part": "R",
+      "ok": true,
+      "lod0": 124400,
+      "lod1": 22632,
+      "lodRatio": 0.1819,
+      "drawCalls": 4,
+      "colors": 6959,
+      "minY": 0,
+      "mats": [
+        "matte_organic",
+        "metallic_forged",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c10_rdw_night_guide_stone_lantern",
+      "part": "R",
+      "ok": true,
+      "lod0": 25304,
+      "lod1": 7692,
+      "lodRatio": 0.304,
+      "drawCalls": 4,
+      "colors": 1840,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "emissive_rune",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c10_rdw_roadside_blessing_shrine",
+      "part": "R",
+      "ok": true,
+      "lod0": 31084,
+      "lod1": 8216,
+      "lodRatio": 0.2643,
+      "drawCalls": 4,
+      "colors": 3083,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "emissive_glow",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_trp_astral_alignment_blade_altar",
+      "part": "R",
+      "ok": true,
+      "lod0": 19588,
+      "lod1": 6080,
+      "lodRatio": 0.3104,
+      "drawCalls": 4,
+      "colors": 1639,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "glazed_ceramic",
+        "metallic_forged",
+        "emissive_rune"
+      ],
+      "errors": []
+    }
+  ]
+}

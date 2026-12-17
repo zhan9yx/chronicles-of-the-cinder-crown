@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B07",
+  "generatedAt": "2026-12-17T09:09:45.643Z",
+  "entries": [
+    {
+      "id": "c11_mch_pottery_kick_throw_wheel",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5f_pottery_kick_throw_wheel.js",
+      "bytes": 15957,
+      "sha256": "fec847ce2add57585424713d72203640b3197bb69e5483d21f7d3920fe84fc06"
+    },
+    {
+      "id": "c11_mch_sheet_metal_flattener",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5f_sheet_metal_flattener.js",
+      "bytes": 22101,
+      "sha256": "58c7a4966dd180f2b748152c83915dcb51610d132cb829be252beb491adfea70"
+    },
+    {
+      "id": "c11_mch_spice_wind_winnow_sifter",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5f_spice_wind_winnow_sifter.js",
+      "bytes": 34154,
+      "sha256": "cba97de1e756a4ae9dab4c8aa776f8d94bceeb5cf8670e132e00ba17d8ebd2cc"
+    },
+    {
+      "id": "c1_furn_brass_six_arm_candelabra",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/furnishings/p5f_brass_six_arm_candelabra.js",
+      "bytes": 15331,
+      "sha256": "6328fa34bd33a377fe4d785ba5f0b821ac4285144ec5433dacd99d1c0c58333d"
+    }
+  ]
+}

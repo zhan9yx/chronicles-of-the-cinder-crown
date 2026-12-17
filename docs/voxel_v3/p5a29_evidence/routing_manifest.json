@@ -1,0 +1,30 @@
+{
+  "wave": "P5A29",
+  "session": "S4N_PHASE5",
+  "entries": [
+    {
+      "id": "c9_sig_relic_pioneer_iron_badge",
+      "packId": "pack_c9_signature_relics_and_garments",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/wardrobe/signature_relics_and_garments/p5r_pioneer_iron_badge.js"
+    },
+    {
+      "id": "c9_sig_relic_silvermirror_moonstone",
+      "packId": "pack_c9_signature_relics_and_garments",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/wardrobe/signature_relics_and_garments/p5r_silvermirror_moonstone.js"
+    },
+    {
+      "id": "c9_sig_relic_twin_conch_gold_band",
+      "packId": "pack_c9_signature_relics_and_garments",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/wardrobe/signature_relics_and_garments/p5r_twin_conch_gold_band.js"
+    },
+    {
+      "id": "c9_sig_relic_veinsilver_signet_band",
+      "packId": "pack_c9_signature_relics_and_garments",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/wardrobe/signature_relics_and_garments/p5r_veinsilver_signet_band.js"
+    }
+  ]
+}

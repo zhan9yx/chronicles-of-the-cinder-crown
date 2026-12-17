@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B27",
+  "generatedAt": "2026-12-17T08:11:13.697Z",
+  "entries": [
+    {
+      "id": "c11_trp_magma_shield_basalt_shelter",
+      "packId": "pack_c11_deepwell_traps_puzzles_and_camps",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_magma_shield_basalt_shelter.js",
+      "bytes": 28758,
+      "sha256": "d69da466a1efa1f8bda3f0962248cb82f09f40af14d8f15fc0e21da1c84dfbca"
+    },
+    {
+      "id": "c11_trp_moss_stone_refuge_hut",
+      "packId": "pack_c11_deepwell_traps_puzzles_and_camps",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_moss_stone_refuge_hut.js",
+      "bytes": 37541,
+      "sha256": "d68d9d9bacbf1dc0d54dc4c326d9aa8606125d4af42dcf5c5d4f7a4b9093d606"
+    },
+    {
+      "id": "c7_dw_camp_adit_supply_hearth",
+      "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_adit_supply_hearth.js",
+      "bytes": 27340,
+      "sha256": "4637009a660ad369b0b867e5dffbac88a780b98f781f199cff48ae43e7c6b327"
+    },
+    {
+      "id": "c7_dw_camp_cliff_lee_shelter",
+      "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_cliff_lee_shelter.js",
+      "bytes": 37030,
+      "sha256": "b304da6fcc92e872099521c9f72e3f24d58d4f10535af6727fae35a44e9b88ed"
+    }
+  ]
+}

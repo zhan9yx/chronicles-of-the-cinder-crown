@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B01",
+  "generatedAt": "2026-12-17T09:00:34.278Z",
+  "entries": [
+    {
+      "id": "c3_it_bld_smoked_larch_pelt_storehouse",
+      "packId": "pack_c3_culture_marches_ironthorn",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/marches_ironthorn/p5b_smoked_larch_pelt_storehouse.js",
+      "bytes": 38836,
+      "sha256": "64496b65fad613e94ecac388e7072a9aea2c2a66f10201f0c67e5658ae380ebe"
+    },
+    {
+      "id": "c3_pi_bld_obsidian_coral_navigator_shrine",
+      "packId": "pack_c3_culture_pelagic_eight_isles",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/pelagic_eight_isles/p5b_obsidian_coral_navigator_shrine.js",
+      "bytes": 34625,
+      "sha256": "4ce9fb6f48ea33231716928bce75059e4f863543761312b5bff4a530ba6a4420"
+    },
+    {
+      "id": "c4_ca_lab_minecart_turntable_switchhouse",
+      "packId": "pack_c4_culture_copperanvil_deepforge_railworks",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/copperanvil_deepforge_railworks/p5b_minecart_turntable_switchhouse.js",
+      "bytes": 38381,
+      "sha256": "51029f0d22448f8a9899492537789824b5e698a1bac81e587052e73d5323f0b4"
+    },
+    {
+      "id": "c8_fest_winter_solstice_pavilion",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p5b_winter_solstice_pavilion.js",
+      "bytes": 38198,
+      "sha256": "45555f299ccfc00357e1e85b8b4b89fe48470ab355a9e4344486a26fc3c67c17"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B28",
+  "generatedAt": "2026-12-17T09:54:54.385Z",
+  "entries": [
+    {
+      "id": "c10_alp_dwarven_boundary_cairn",
+      "packId": "pack_c10_alpine_snow_and_highland_flora",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/flora/alpine_snow_and_highland_flora/p5p_dwarven_boundary_cairn.js",
+      "bytes": 26205,
+      "sha256": "fff3415064cd2217528e7aed5a2d386a5ac181dfb4b8b50dc7f3ff27d5c731f9"
+    },
+    {
+      "id": "c10_alp_wind_eroded_shale_outcrop",
+      "packId": "pack_c10_alpine_snow_and_highland_flora",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/flora/alpine_snow_and_highland_flora/p5p_wind_eroded_shale_outcrop.js",
+      "bytes": 25335,
+      "sha256": "b9fc9d445e0169681d099a70633698ded91fb16f90f42c1eafbe9fcb0f221e9b"
+    },
+    {
+      "id": "c10_cst_bamboo_crabpot_stack",
+      "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/p5p_bamboo_crabpot_stack.js",
+      "bytes": 23913,
+      "sha256": "cd4523b33e8d66d4ab02f61dad6f00655f2747ae86f3ff72a68fbcb5f0b52a08"
+    },
+    {
+      "id": "c10_cst_burlap_salt_barrow",
+      "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/p5p_burlap_salt_barrow.js",
+      "bytes": 29684,
+      "sha256": "cf1dba871db85787debd201672e43adb2ed93cabc714d5b2f46224e9d356989b"
+    }
+  ]
+}

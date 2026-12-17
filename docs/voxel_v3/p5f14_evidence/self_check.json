@@ -1,0 +1,78 @@
+{
+  "wave": "P5F14",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c9_har_seasalt_broiled_lobster",
+      "part": "D",
+      "ok": true,
+      "lod0": 24540,
+      "lod1": 6460,
+      "lodRatio": 0.2632,
+      "drawCalls": 4,
+      "colors": 3745,
+      "minY": 0,
+      "mats": [
+        "glazed_ceramic",
+        "translucent_crystal",
+        "matte_organic",
+        "metallic_forged"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c9_har_starfrost_lotus_rice",
+      "part": "D",
+      "ok": true,
+      "lod0": 29372,
+      "lod1": 6372,
+      "lodRatio": 0.2169,
+      "drawCalls": 4,
+      "colors": 5013,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "glazed_ceramic",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c9_har_truffle_puff_bisque",
+      "part": "D",
+      "ok": true,
+      "lod0": 20384,
+      "lod1": 6532,
+      "lodRatio": 0.3204,
+      "drawCalls": 3,
+      "colors": 3017,
+      "minY": 0,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "metallic_forged"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c10_run_bluestone_fruit_altar",
+      "part": "R",
+      "ok": true,
+      "lod0": 22284,
+      "lod1": 6468,
+      "lodRatio": 0.2903,
+      "drawCalls": 4,
+      "colors": 3190,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "glazed_ceramic",
+        "metallic_forged",
+        "emissive_glow"
+      ],
+      "errors": []
+    }
+  ]
+}

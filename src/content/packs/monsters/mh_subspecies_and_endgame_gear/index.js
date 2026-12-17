@@ -45,6 +45,21 @@ import * as _p2Mod12 from './b6_p2_starfall_prismdrake.js';
 import * as _p2Mod13 from './b6_p2_storm_azurewyvern.js';
 import * as _p2Mod14 from './b6_p2_thunderhoof_violetstag.js';
 import * as _p2Mod15 from './b6_p2_venomfog_plumeserpent.js';
+import * as _p45Mod0 from './p5r_abyssjaw_lanternwhale.js';
+import * as _p45Mod1 from './p5r_blackmire_polyboa.js';
+import * as _p45Mod2 from './p5r_embermane_flamelion.js';
+import * as _p45Mod3 from './p5r_frostbone_archmammoth.js';
+import * as _p45Mod4 from './p5r_galewing_dunefish.js';
+import * as _p45Mod5 from './p5r_jadeplate_pangolord.js';
+import * as _p45Mod6 from './p5r_obsidian_magmaape.js';
+import * as _p45Mod7 from './p5r_prismhorn_monocular.js';
+import * as _p45Mod8 from './p5r_quicksand_goldmantis.js';
+import * as _p45Mod9 from './p5r_rediron_moltencrab.js';
+import * as _p45Mod10 from './p5r_rimefeather_nightstrigid.js';
+import * as _p45Mod11 from './p5r_silvercrest_galehawk.js';
+import * as _p45Mod12 from './p5r_starfall_prismdrake.js';
+import * as _p45Mod13 from './p5r_storm_azurewyvern.js';
+import * as _p45Mod14 from './p5r_thunderhoof_violetstag.js';
 
 export { ENDGAME_MONSTER_SPECS, ENDGAME_PART_SPECS, ENDGAME_GEAR_SPECS };
 
@@ -604,6 +619,21 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c8_end_storm_azurewyvern: Object.freeze({ mod: _p2Mod13, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -2.277, y: 0.0, z: -2.53 }), max: Object.freeze({ x: 2.277, y: 1.98, z: 2.53 }) }) }),
   c8_end_thunderhoof_violetstag: Object.freeze({ mod: _p2Mod14, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.588, y: 0.0, z: -1.152 }), max: Object.freeze({ x: 0.588, y: 2.04, z: 1.152 }) }) }),
   c8_end_venomfog_plumeserpent: Object.freeze({ mod: _p2Mod15, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -2.16, y: 0.0, z: -1.872 }), max: Object.freeze({ x: 2.16, y: 1.664, z: 1.872 }) }) }),
+  c8_end_part_abyssjaw_lanternwhale: Object.freeze({ mod: _p45Mod0, vs: 0.008, span: Object.freeze([92, 64, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.324, y: 0.0, z: -0.148 }), max: Object.freeze({ x: 0.324, y: 0.496, z: 0.148 }) }) }),
+  c8_end_part_blackmire_polyboa: Object.freeze({ mod: _p45Mod1, vs: 0.008, span: Object.freeze([68, 54, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.18, y: 0.0, z: -0.204 }), max: Object.freeze({ x: 0.18, y: 0.376, z: 0.204 }) }) }),
+  c8_end_part_embermane_flamelion: Object.freeze({ mod: _p45Mod2, vs: 0.0125, span: Object.freeze([60, 54, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3188, y: 0.0, z: -0.1813 }), max: Object.freeze({ x: 0.3188, y: 0.675, z: 0.1812 }) }) }),
+  c8_end_part_frostbone_archmammoth: Object.freeze({ mod: _p45Mod3, vs: 0.007812, span: Object.freeze([72, 60, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2617, y: 0.0, z: -0.1523 }), max: Object.freeze({ x: 0.2617, y: 0.4375, z: 0.1523 }) }) }),
+  c8_end_part_galewing_dunefish: Object.freeze({ mod: _p45Mod4, vs: 0.008, span: Object.freeze([96, 60, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.356, y: 0.0, z: -0.164 }), max: Object.freeze({ x: 0.356, y: 0.424, z: 0.164 }) }) }),
+  c8_end_part_jadeplate_pangolord: Object.freeze({ mod: _p45Mod5, vs: 0.008, span: Object.freeze([68, 52, 62]), bounds: Object.freeze({ min: Object.freeze({ x: -0.204, y: 0.0, z: -0.196 }), max: Object.freeze({ x: 0.204, y: 0.36, z: 0.196 }) }) }),
+  c8_end_part_obsidian_magmaape: Object.freeze({ mod: _p45Mod6, vs: 0.0125, span: Object.freeze([62, 48, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3188, y: 0.0, z: -0.2875 }), max: Object.freeze({ x: 0.3187, y: 0.575, z: 0.2875 }) }) }),
+  c8_end_part_prismhorn_monocular: Object.freeze({ mod: _p45Mod7, vs: 0.007812, span: Object.freeze([52, 60, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1523, y: 0.0, z: -0.1055 }), max: Object.freeze({ x: 0.1523, y: 0.4453, z: 0.1055 }) }) }),
+  c8_end_part_quicksand_goldmantis: Object.freeze({ mod: _p45Mod8, vs: 0.008, span: Object.freeze([68, 56, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.24, y: 0.0, z: -0.188 }), max: Object.freeze({ x: 0.24, y: 0.376, z: 0.188 }) }) }),
+  c8_end_part_rediron_moltencrab: Object.freeze({ mod: _p45Mod9, vs: 0.008, span: Object.freeze([92, 58, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.324, y: 0.0, z: -0.132 }), max: Object.freeze({ x: 0.324, y: 0.376, z: 0.132 }) }) }),
+  c8_end_part_rimefeather_nightstrigid: Object.freeze({ mod: _p45Mod10, vs: 0.007812, span: Object.freeze([60, 62, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1992, y: 0.0, z: -0.0859 }), max: Object.freeze({ x: 0.1992, y: 0.4219, z: 0.0859 }) }) }),
+  c8_end_part_silvercrest_galehawk: Object.freeze({ mod: _p45Mod11, vs: 0.0125, span: Object.freeze([56, 50, 66]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2938, y: 0.0, z: -0.375 }), max: Object.freeze({ x: 0.2938, y: 0.6, z: 0.375 }) }) }),
+  c8_end_part_starfall_prismdrake: Object.freeze({ mod: _p45Mod12, vs: 0.008, span: Object.freeze([68, 60, 62]), bounds: Object.freeze({ min: Object.freeze({ x: -0.212, y: 0.0, z: -0.156 }), max: Object.freeze({ x: 0.212, y: 0.432, z: 0.156 }) }) }),
+  c8_end_part_storm_azurewyvern: Object.freeze({ mod: _p45Mod13, vs: 0.008, span: Object.freeze([88, 66, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.308, y: 0.0, z: -0.124 }), max: Object.freeze({ x: 0.308, y: 0.496, z: 0.124 }) }) }),
+  c8_end_part_thunderhoof_violetstag: Object.freeze({ mod: _p45Mod14, vs: 0.008, span: Object.freeze([72, 60, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.284, y: 0.0, z: -0.116 }), max: Object.freeze({ x: 0.284, y: 0.456, z: 0.116 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

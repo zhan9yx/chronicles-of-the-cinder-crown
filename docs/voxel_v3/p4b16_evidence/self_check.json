@@ -1,0 +1,402 @@
+{
+  "wave": "P4B16",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c10_rdw_highway_relay_pavilion",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_highway_relay_pavilion.js",
+      "bytes": 26363,
+      "sha256": "08e1809909b275b044797db45b79f307157d906c93ffbc17bd69367b005b0ba7",
+      "lod0": {
+        "vertices": 54468,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 7.52,
+        "distinctColorCount": 3568,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 216,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "relay_dispatch_bell",
+            "pos": [
+              0.16,
+              2.96,
+              2.24
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.88,
+            "worldMinY": 2.96,
+            "worldMaxY": 3.84,
+            "verts": 440
+          },
+          {
+            "name": "relay_posthorn_sign",
+            "pos": [
+              -5.08,
+              2.32,
+              2.2
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 2.32,
+            "worldMaxY": 3.12,
+            "verts": 416
+          },
+          {
+            "name": "relay_ridge_weathervane",
+            "pos": [
+              3.76,
+              6.72,
+              -0.48
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 6.72,
+            "worldMaxY": 7.52,
+            "verts": 372
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 27196,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 7.52
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 7,
+        "portKinds": [
+          "control",
+          "storage",
+          "text",
+          "water",
+          "light",
+          "clue"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 2,
+        "levels": [
+          0.48
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_rdw_ironchain_slab_bridge",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_ironchain_slab_bridge.js",
+      "bytes": 33198,
+      "sha256": "e10cd85cea823ad90ab65f25fdac4ef692b569e5d54b87517f1efe3f7c4ad091",
+      "lod0": {
+        "vertices": 64088,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 8,
+        "distinctColorCount": 1692,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 592,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "ironchain_bridge_toll_gate",
+            "pos": [
+              -5.05,
+              2.8,
+              1.35
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.5,
+            "worldMinY": 2.8,
+            "worldMaxY": 3.3,
+            "verts": 244
+          },
+          {
+            "name": "ironchain_bridge_signal_bell",
+            "pos": [
+              -4.35,
+              5,
+              0.05
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.7,
+            "worldMinY": 5,
+            "worldMaxY": 5.7,
+            "verts": 200
+          },
+          {
+            "name": "ironchain_bridge_wind_vane",
+            "pos": [
+              -4.35,
+              7.1,
+              -1.85
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.9,
+            "worldMinY": 7.1,
+            "worldMaxY": 8,
+            "verts": 136
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 25392,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 8.1
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "storage",
+          "text",
+          "water"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 2,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_rdw_redbrick_twin_arch_bridge",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_redbrick_twin_arch_bridge.js",
+      "bytes": 32564,
+      "sha256": "7cebf18ba4d383549dc8a7c893f88cb2ac9e8070c6ae6061c009207858bca9f0",
+      "lod0": {
+        "vertices": 62584,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 7.8,
+        "distinctColorCount": 3420,
+        "emissive": {
+          "buffers": 3,
+          "vertices": 996,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "bridge_west_toll_gate",
+            "pos": [
+              -5.3,
+              3.7,
+              -0.3
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.4,
+            "worldMinY": 3.7,
+            "worldMaxY": 5.1,
+            "verts": 636
+          },
+          {
+            "name": "bridge_west_river_lantern",
+            "pos": [
+              -3,
+              2.3,
+              2.7
+            ],
+            "localMinY": 0,
+            "localMaxY": 1,
+            "worldMinY": 2.3,
+            "worldMaxY": 3.3,
+            "verts": 736
+          },
+          {
+            "name": "bridge_east_river_lantern",
+            "pos": [
+              3,
+              2.3,
+              2.7
+            ],
+            "localMinY": 0,
+            "localMaxY": 1,
+            "worldMinY": 2.3,
+            "worldMaxY": 3.3,
+            "verts": 736
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 24952,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 7.8
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 8,
+        "portKinds": [
+          "door",
+          "water",
+          "storage",
+          "seat",
+          "text",
+          "clue"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 10,
+        "clothParts": 4,
+        "waterPools": 2,
+        "waterFlows": 2,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_rdw_thatched_roadside_teashed",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_thatched_roadside_teashed.js",
+      "bytes": 35362,
+      "sha256": "2210822c658d0422664a05d461be9e3f4f60983adcb40ff656a961108250ab1a",
+      "lod0": {
+        "vertices": 74364,
+        "draws": 11,
+        "bufMinY": 0,
+        "bufMaxY": 7.92,
+        "distinctColorCount": 4360,
+        "emissive": {
+          "buffers": 3,
+          "vertices": 260,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "teashed_west_lantern",
+            "pos": [
+              -1.6,
+              3.68,
+              2.8
+            ],
+            "localMinY": -0.92,
+            "localMaxY": 0.04,
+            "worldMinY": 2.76,
+            "worldMaxY": 3.72,
+            "verts": 572
+          },
+          {
+            "name": "teashed_east_lantern",
+            "pos": [
+              1.6,
+              3.68,
+              2.8
+            ],
+            "localMinY": -0.92,
+            "localMaxY": 0.04,
+            "worldMinY": 2.76,
+            "worldMaxY": 3.72,
+            "verts": 572
+          },
+          {
+            "name": "teashed_teapot_sign",
+            "pos": [
+              4.8,
+              3.6,
+              2.8
+            ],
+            "localMinY": -0.76,
+            "localMaxY": 0.04,
+            "worldMinY": 2.84,
+            "worldMaxY": 3.64,
+            "verts": 304
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 32104,
+        "draws": 11,
+        "bufMinY": 0,
+        "bufMaxY": 8
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "seat",
+          "storage",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "clothParts": 3,
+        "waterPools": 2,
+        "waterFlows": 0,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.56
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon04"
+    }
+  ]
+}

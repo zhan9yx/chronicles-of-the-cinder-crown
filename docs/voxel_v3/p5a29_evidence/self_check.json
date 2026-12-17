@@ -1,0 +1,63 @@
+{
+  "wave": "P5A29",
+  "session": "S4N_PHASE5",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c9_sig_relic_pioneer_iron_badge",
+      "packId": "pack_c9_signature_relics_and_garments",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/wardrobe/signature_relics_and_garments/p5r_pioneer_iron_badge.js",
+      "ok": true,
+      "lod0Vertices": 17980,
+      "lod1Vertices": 5116,
+      "groundOffsetY": 0,
+      "distinctColorCount": 42,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_sig_relic_silvermirror_moonstone",
+      "packId": "pack_c9_signature_relics_and_garments",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/wardrobe/signature_relics_and_garments/p5r_silvermirror_moonstone.js",
+      "ok": true,
+      "lod0Vertices": 32120,
+      "lod1Vertices": 8424,
+      "groundOffsetY": 0,
+      "distinctColorCount": 31,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_sig_relic_twin_conch_gold_band",
+      "packId": "pack_c9_signature_relics_and_garments",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/wardrobe/signature_relics_and_garments/p5r_twin_conch_gold_band.js",
+      "ok": true,
+      "lod0Vertices": 28592,
+      "lod1Vertices": 7656,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_sig_relic_veinsilver_signet_band",
+      "packId": "pack_c9_signature_relics_and_garments",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/wardrobe/signature_relics_and_garments/p5r_veinsilver_signet_band.js",
+      "ok": true,
+      "lod0Vertices": 23236,
+      "lod1Vertices": 6588,
+      "groundOffsetY": 0,
+      "distinctColorCount": 27,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

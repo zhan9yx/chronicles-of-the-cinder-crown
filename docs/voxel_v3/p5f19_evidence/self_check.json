@@ -1,0 +1,78 @@
+{
+  "wave": "P5F19",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c11_trp_shadow_cast_sundial_slab",
+      "part": "R",
+      "ok": true,
+      "lod0": 32468,
+      "lod1": 9676,
+      "lodRatio": 0.298,
+      "drawCalls": 3,
+      "colors": 2540,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_organic",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_trp_triband_concentric_dial",
+      "part": "R",
+      "ok": true,
+      "lod0": 31100,
+      "lod1": 8688,
+      "lodRatio": 0.2794,
+      "drawCalls": 4,
+      "colors": 1726,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "emissive_rune",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_sty_altered_red_land_deed",
+      "part": "R",
+      "ok": true,
+      "lod0": 6732,
+      "lod1": 2252,
+      "lodRatio": 0.3345,
+      "drawCalls": 4,
+      "colors": 1558,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_sty_apothecary_misdosed_vial",
+      "part": "R",
+      "ok": true,
+      "lod0": 8716,
+      "lod1": 3520,
+      "lodRatio": 0.4039,
+      "drawCalls": 4,
+      "colors": 1407,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "translucent_crystal",
+        "matte_voxel",
+        "emissive_rune"
+      ],
+      "errors": []
+    }
+  ]
+}

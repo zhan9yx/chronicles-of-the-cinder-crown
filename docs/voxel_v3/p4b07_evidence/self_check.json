@@ -1,0 +1,422 @@
+{
+  "wave": "P4B07",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c9_cap_wb_silvermirror_moon_pavilion",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_silvermirror_moon_pavilion.js",
+      "bytes": 31703,
+      "sha256": "77cc62b4411ab6af3f03135ac0b5408948e2232af7eb1d2805f37185b45e6f03",
+      "lod0": {
+        "vertices": 114392,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 13,
+        "distinctColorCount": 5959,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 272,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "moon_armillary_finial",
+            "pos": [
+              -0.05,
+              11.4,
+              -0.25
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.6,
+            "worldMinY": 11.4,
+            "worldMaxY": 13,
+            "verts": 668
+          },
+          {
+            "name": "lakeside_wind_chime",
+            "pos": [
+              1.35,
+              2.4,
+              3.75
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 2.4,
+            "worldMaxY": 3.2,
+            "verts": 248
+          },
+          {
+            "name": "pavilion_lattice_gate",
+            "pos": [
+              -1.25,
+              0.3,
+              3.45
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.4,
+            "worldMinY": 0.3,
+            "worldMaxY": 2.7,
+            "verts": 692
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 44132,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 13
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 8,
+        "portKinds": [
+          "door",
+          "station",
+          "counter",
+          "water",
+          "storage",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 8,
+        "waterPools": 3,
+        "waterFlows": 3,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.2,
+          3.8
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_cap_wb_spring_lyric_stage",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_spring_lyric_stage.js",
+      "bytes": 38836,
+      "sha256": "d86e648a4bf0f1b1d927f0988836edd34aa0590abcf41dd39a1a3d56365195ad",
+      "lod0": {
+        "vertices": 136256,
+        "draws": 11,
+        "bufMinY": 0,
+        "bufMaxY": 10.96,
+        "distinctColorCount": 6476,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 508,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "acoustic_lyre_chime",
+            "pos": [
+              0,
+              6.24,
+              3.04
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.04,
+            "worldMinY": 6.24,
+            "worldMaxY": 7.28,
+            "verts": 480
+          },
+          {
+            "name": "stage_curtain_gate_leaf",
+            "pos": [
+              1.04,
+              0.56,
+              -0.08
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.24,
+            "worldMinY": 0.56,
+            "worldMaxY": 2.8,
+            "verts": 740
+          },
+          {
+            "name": "lyric_guild_sign",
+            "pos": [
+              -4.8,
+              3.04,
+              3.52
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.96,
+            "worldMinY": 3.04,
+            "worldMaxY": 4,
+            "verts": 440
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 60800,
+        "draws": 11,
+        "bufMinY": 0,
+        "bufMaxY": 11.04
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 7,
+        "portKinds": [
+          "door",
+          "station",
+          "water",
+          "text",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 6,
+        "waterPools": 2,
+        "waterFlows": 2,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 3,
+        "levels": [
+          0.48,
+          3.36
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_fpt_bronze_tide_clock_arch",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_bronze_tide_clock_arch.js",
+      "bytes": 48681,
+      "sha256": "3769a6dcacdd55edc73f79670820e47ecbf9be342e37f395c8f72c72e355b13a",
+      "lod0": {
+        "vertices": 172020,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 11.6,
+        "distinctColorCount": 7807,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 816,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "tide_clock_hand_south",
+            "pos": [
+              0,
+              5.88,
+              3.92
+            ],
+            "localMinY": -0.32,
+            "localMaxY": 1.12,
+            "worldMinY": 5.56,
+            "worldMaxY": 7,
+            "verts": 428
+          },
+          {
+            "name": "tide_clock_hand_north",
+            "pos": [
+              0,
+              5.88,
+              -3.92
+            ],
+            "localMinY": -0.32,
+            "localMaxY": 1.12,
+            "worldMinY": 5.56,
+            "worldMaxY": 7,
+            "verts": 428
+          },
+          {
+            "name": "harbor_tide_bell",
+            "pos": [
+              0,
+              9.96,
+              0
+            ],
+            "localMinY": -1.04,
+            "localMaxY": 0.08,
+            "worldMinY": 8.92,
+            "worldMaxY": 10.04,
+            "verts": 1056
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 82212,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 11.52
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "storage",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 4,
+        "waterPools": 0,
+        "waterFlows": 0,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.48,
+          4.16
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_fpt_estate_portal_pavilion",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_estate_portal_pavilion.js",
+      "bytes": 30109,
+      "sha256": "6a9bc08b80a0e298d4037de8d57273f21e3ab75040aaf074d2c291c19c1c25c9",
+      "lod0": {
+        "vertices": 169900,
+        "draws": 10,
+        "bufMinY": 0,
+        "bufMaxY": 12,
+        "distinctColorCount": 6660,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 748,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "portal_gate_left",
+            "pos": [
+              -1.7,
+              0.8,
+              4.4
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.8,
+            "worldMinY": 0.8,
+            "worldMaxY": 3.6,
+            "verts": 2276
+          },
+          {
+            "name": "portal_gate_right",
+            "pos": [
+              1.7,
+              0.8,
+              4.4
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.8,
+            "worldMinY": 0.8,
+            "worldMaxY": 3.6,
+            "verts": 2304
+          },
+          {
+            "name": "portal_astrolabe_ring",
+            "pos": [
+              0,
+              4.1,
+              0
+            ],
+            "localMinY": -0.35,
+            "localMaxY": 0.05,
+            "worldMinY": 3.75,
+            "worldMaxY": 4.15,
+            "verts": 1832
+          },
+          {
+            "name": "cupola_compass_vane",
+            "pos": [
+              0,
+              11.4,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.6,
+            "worldMinY": 11.4,
+            "worldMaxY": 12,
+            "verts": 252
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 55520,
+        "draws": 10,
+        "bufMinY": 0,
+        "bufMaxY": 12
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "control",
+          "counter",
+          "seat",
+          "water",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 8,
+        "waterPools": 4,
+        "waterFlows": 4,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.8
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon04"
+    }
+  ]
+}

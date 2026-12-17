@@ -1,0 +1,78 @@
+{
+  "wave": "P5F35",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c3_ms_relic_first_king_sun_signet",
+      "part": "R",
+      "ok": true,
+      "lod0": 23708,
+      "lod1": 7580,
+      "lodRatio": 0.3197,
+      "drawCalls": 4,
+      "colors": 2550,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "emissive_glow",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c3_it_relic_unyielding_bastion_iron_seal",
+      "part": "R",
+      "ok": true,
+      "lod0": 15884,
+      "lod1": 4004,
+      "lodRatio": 0.2521,
+      "drawCalls": 3,
+      "colors": 2082,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c3_mf_relic_hundred_venom_bezoar_gourd",
+      "part": "R",
+      "ok": true,
+      "lod0": 24220,
+      "lod1": 6480,
+      "lodRatio": 0.2675,
+      "drawCalls": 4,
+      "colors": 3438,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "translucent_crystal",
+        "metallic_forged",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c3_sk_relic_skywolf_golden_paiza_tally",
+      "part": "R",
+      "ok": true,
+      "lod0": 15100,
+      "lod1": 4872,
+      "lodRatio": 0.3226,
+      "drawCalls": 4,
+      "colors": 3239,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "glazed_ceramic",
+        "emissive_glow"
+      ],
+      "errors": []
+    }
+  ]
+}

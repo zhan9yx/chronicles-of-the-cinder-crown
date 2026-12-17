@@ -1,0 +1,417 @@
+{
+  "wave": "P4B22",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c7_homeb_giantkin_mossstone_sheepfold",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_giantkin_mossstone_sheepfold.js",
+      "bytes": 41018,
+      "sha256": "3a12a925ddf88780bf7226a95b03c6173556c908ff05aeb627bf4c1f38e0b6c1",
+      "lod0": {
+        "vertices": 66472,
+        "draws": 15,
+        "bufMinY": 0,
+        "bufMaxY": 8.16,
+        "distinctColorCount": 3659,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 476,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "sheepfold_paddock_gate",
+            "pos": [
+              1.92,
+              0.48,
+              3.04
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.28,
+            "worldMinY": 0.48,
+            "worldMaxY": 1.76,
+            "verts": 1588
+          },
+          {
+            "name": "wool_shearing_wheel",
+            "pos": [
+              2.24,
+              0.96,
+              -2.24
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.96,
+            "worldMinY": 0.96,
+            "worldMaxY": 1.92,
+            "verts": 1064
+          },
+          {
+            "name": "highland_weather_vane",
+            "pos": [
+              -2.72,
+              7.28,
+              -0.32
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 7.28,
+            "worldMaxY": 8.08,
+            "verts": 404
+          },
+          {
+            "name": "shepherd_guild_sign",
+            "pos": [
+              -1.6,
+              2,
+              3.52
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.88,
+            "worldMinY": 2,
+            "worldMaxY": 2.88,
+            "verts": 252
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 35324,
+        "draws": 15,
+        "bufMinY": 0,
+        "bufMaxY": 8.16
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "control",
+          "station",
+          "water",
+          "storage",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 6,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.4
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c7_homeland_micro_villages_b",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_homeb_gnome_clockdrive_test_shed",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_gnome_clockdrive_test_shed.js",
+      "bytes": 43507,
+      "sha256": "1a3c0e2b67a8ffb100d875d69d7c659b82394ce86703d9c79b3b7280d7422d2f",
+      "lod0": {
+        "vertices": 124348,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 9.36,
+        "distinctColorCount": 6319,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 252,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "clockdrive_main_gear",
+            "pos": [
+              -0.52,
+              1.92,
+              -0.84
+            ],
+            "localMinY": -1,
+            "localMaxY": 1,
+            "worldMinY": 0.92,
+            "worldMaxY": 2.92,
+            "verts": 3216
+          },
+          {
+            "name": "clockdrive_flywheel_rotor",
+            "pos": [
+              0.68,
+              1.92,
+              -0.84
+            ],
+            "localMinY": -0.76,
+            "localMaxY": 0.76,
+            "worldMinY": 1.16,
+            "worldMaxY": 2.68,
+            "verts": 2704
+          },
+          {
+            "name": "clockdrive_roof_cowl",
+            "pos": [
+              4.52,
+              8.32,
+              -2.84
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.04,
+            "worldMinY": 8.32,
+            "worldMaxY": 9.36,
+            "verts": 1316
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 45236,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 9.44
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "storage",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 0,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.56
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c7_homeland_micro_villages_b",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_homeb_halfling_thatch_jam_kitchen",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_halfling_thatch_jam_kitchen.js",
+      "bytes": 27421,
+      "sha256": "597d5c96d7e0b28f3245fba458c76223155e44fc59ca6332eebd9cfcb8b635e6",
+      "lod0": {
+        "vertices": 61404,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 7.44,
+        "distinctColorCount": 4162,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 284,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "jam_copper_kettle_sign",
+            "pos": [
+              -4.64,
+              2.16,
+              2
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.96,
+            "worldMinY": 2.16,
+            "worldMaxY": 3.12,
+            "verts": 492
+          },
+          {
+            "name": "jam_press_turn_wheel",
+            "pos": [
+              3.04,
+              1.6,
+              -0.32
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.64,
+            "worldMinY": 1.6,
+            "worldMaxY": 2.24,
+            "verts": 456
+          },
+          {
+            "name": "jam_chimney_wind_cowl",
+            "pos": [
+              -4.16,
+              6.88,
+              -0.48
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.56,
+            "worldMinY": 6.88,
+            "worldMaxY": 7.44,
+            "verts": 400
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 29912,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 7.52
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 7,
+        "portKinds": [
+          "control",
+          "storage",
+          "text",
+          "water",
+          "light",
+          "clue"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.48
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c7_homeland_micro_villages_b",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_homeb_halfling_turf_archdoor_cot",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_halfling_turf_archdoor_cot.js",
+      "bytes": 34429,
+      "sha256": "e7f574713ae602922ae926b923c94cd7cafc47eb377f4209f96f9d5059541418",
+      "lod0": {
+        "vertices": 59724,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 6.88,
+        "distinctColorCount": 3278,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 648,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "halfling_cot_round_door",
+            "pos": [
+              -0.84,
+              0.48,
+              1.72
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.4,
+            "worldMinY": 0.48,
+            "worldMaxY": 2.88,
+            "verts": 348
+          },
+          {
+            "name": "halfling_cot_garden_sign",
+            "pos": [
+              -1.72,
+              0.88,
+              3.16
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.72,
+            "worldMinY": 0.88,
+            "worldMaxY": 1.6,
+            "verts": 200
+          },
+          {
+            "name": "halfling_cot_chimney_vane",
+            "pos": [
+              0.04,
+              5.6,
+              -0.52
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 5.6,
+            "worldMaxY": 6.4,
+            "verts": 296
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 29172,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 6.88
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "seat",
+          "storage",
+          "light",
+          "water"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c7_homeland_micro_villages_b",
+      "owner": "neon04"
+    }
+  ]
+}

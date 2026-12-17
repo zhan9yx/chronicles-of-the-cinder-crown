@@ -1,0 +1,297 @@
+{
+  "wave": "P5B11",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c3_pi_furn_driftwood_pearl_barter_counter",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/cultures/pelagic_eight_isles/p5f_driftwood_pearl_barter_counter.js",
+      "bytes": 26734,
+      "sha256": "8b0d0f8ac4cf2275c85ef18f3827d5d1f15738b117d9df8f599d282ddd8a6eb6",
+      "lod0": {
+        "vertices": 43768,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.62,
+        "distinctColorCount": 5025,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 176,
+          "materialKeys": [
+            "emissive_rune",
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "barter_scale_beam",
+            "pos": [
+              0,
+              1.14,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.38,
+            "worldMinY": 1.14,
+            "worldMaxY": 1.52,
+            "verts": 1612
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 16680,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.6
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "counter",
+          "control",
+          "display",
+          "storage",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c3_culture_pelagic_eight_isles",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_sk_furn_carved_eagle_falcon_perch_chest",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p5f_carved_eagle_falcon_perch_chest.js",
+      "bytes": 26684,
+      "sha256": "425d7870bc646c4be99cf5a2e4d689b5494c9277cd87fc3c0281fe0d7ad01f0a",
+      "lod0": {
+        "vertices": 43120,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.53,
+        "distinctColorCount": 2962,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 56,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "lid_saddle_chest",
+            "pos": [
+              -0.351,
+              0.576,
+              -0.27
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.198,
+            "worldMinY": 0.576,
+            "worldMaxY": 0.774,
+            "verts": 11840
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 13852,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.548
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 3,
+        "portKinds": [
+          "storage",
+          "control",
+          "station"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c3_culture_steppe_nomad_khanate",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_as_furn_illuminated_vellum_copyist_desk",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p5f_illuminated_vellum_copyist_desk.js",
+      "bytes": 31388,
+      "sha256": "469ea02bd2d39c446b5c0680cd5a6be3c9853b712200d529c23f725bd7f0ff87",
+      "lod0": {
+        "vertices": 29076,
+        "draws": 4,
+        "bufMinY": 0,
+        "bufMaxY": 2.02,
+        "distinctColorCount": 3262,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 400,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "copyist_pigment_drawer",
+            "pos": [
+              0,
+              0.58,
+              -0.13
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.16,
+            "worldMinY": 0.58,
+            "worldMaxY": 0.74,
+            "verts": 2464
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 13100,
+        "draws": 4,
+        "bufMinY": 0,
+        "bufMaxY": 2
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c4_culture_astral_order_scriptorium_sanctuary",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_cw_furn_pedal_gear_precision_lathe",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p5f_pedal_gear_precision_lathe.js",
+      "bytes": 26206,
+      "sha256": "4537a6b05d928547f7c35665f43a3931b01bd27b75091cba4203a691a0030886",
+      "lod0": {
+        "vertices": 31296,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 1.48,
+        "distinctColorCount": 3765,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 356,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "octagonal_brass_flywheel",
+            "pos": [
+              -0.42,
+              0.36,
+              -0.01
+            ],
+            "localMinY": -0.26,
+            "localMaxY": 0.26,
+            "worldMinY": 0.1,
+            "worldMaxY": 0.62,
+            "verts": 4552
+          },
+          {
+            "name": "precision_three_jaw_chuck",
+            "pos": [
+              -0.46,
+              1.06,
+              -0.01
+            ],
+            "localMinY": -0.1,
+            "localMaxY": 0.1,
+            "worldMinY": 0.96,
+            "worldMaxY": 1.16,
+            "verts": 1032
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 15380,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 1.48
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "surface",
+          "storage",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 3,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c4_culture_clockwork_grand_orrery_foundry",
+      "owner": "neon04"
+    }
+  ]
+}

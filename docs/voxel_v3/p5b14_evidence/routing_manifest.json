@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B14",
+  "generatedAt": "2026-12-17T10:01:28.671Z",
+  "entries": [
+    {
+      "id": "c6_home_brewing_oak_cask",
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_brewing_oak_cask.js",
+      "bytes": 26429,
+      "sha256": "7387e8843e351e7f7e06b4e3b47c81fdeea88743558faad3d7e8f57c826e26a1"
+    },
+    {
+      "id": "c6_home_carpenter_planing_bench",
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_carpenter_planing_bench.js",
+      "bytes": 24194,
+      "sha256": "0cb37416f000d3775339b88bdd3815728e2f99f045f8a1d82792b2836a0b7bca"
+    },
+    {
+      "id": "c6_home_compost_ferment_bin",
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_compost_ferment_bin.js",
+      "bytes": 23684,
+      "sha256": "a495ddc5f26d00181fa00ee603f95aa5330de9e48b9a88fbef78de533427c12e"
+    },
+    {
+      "id": "c6_home_copper_alembic_still",
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_copper_alembic_still.js",
+      "bytes": 25321,
+      "sha256": "ebd9493dbc31f0c23bc0ee09f43caf467f9d6d5fef83e2574d78902818fd1daf"
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "wave": "P5F09",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c4_pi_dish_citrus_marinated_tuna_giant_shell",
+      "part": "D",
+      "ok": true,
+      "lod0": 21372,
+      "lod1": 6224,
+      "lodRatio": 0.2912,
+      "drawCalls": 4,
+      "colors": 4552,
+      "minY": 0,
+      "mats": [
+        "glazed_ceramic",
+        "matte_organic",
+        "metallic_forged",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c4_sk_dish_salted_butter_millet_milk_tea_pot",
+      "part": "D",
+      "ok": true,
+      "lod0": 21088,
+      "lod1": 6224,
+      "lodRatio": 0.2951,
+      "drawCalls": 4,
+      "colors": 4586,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c7_tav_vernal_elderflower_brew",
+      "part": "D",
+      "ok": true,
+      "lod0": 17908,
+      "lod1": 5324,
+      "lodRatio": 0.2973,
+      "drawCalls": 4,
+      "colors": 4016,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "translucent_crystal",
+        "glazed_ceramic"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c7_tav_walnut_rye_hearth_loaf",
+      "part": "D",
+      "ok": true,
+      "lod0": 12576,
+      "lod1": 3248,
+      "lodRatio": 0.2583,
+      "drawCalls": 3,
+      "colors": 1975,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "glazed_ceramic"
+      ],
+      "errors": []
+    }
+  ]
+}

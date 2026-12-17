@@ -1,0 +1,78 @@
+{
+  "wave": "P5F32",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c2_relic_ss_crimson_chimera_dragoncrystal",
+      "part": "R",
+      "ok": true,
+      "lod0": 42684,
+      "lod1": 11452,
+      "lodRatio": 0.2683,
+      "drawCalls": 4,
+      "colors": 3625,
+      "minY": 0,
+      "mats": [
+        "emissive_glow",
+        "translucent_crystal",
+        "matte_voxel",
+        "metallic_forged"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c2_relic_ss_golden_kingdom_sunken_scepter",
+      "part": "R",
+      "ok": true,
+      "lod0": 11324,
+      "lod1": 3568,
+      "lodRatio": 0.3151,
+      "drawCalls": 4,
+      "colors": 2224,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "translucent_crystal",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c2_relic_sss_cinder_crown_orichalcum_reliquary",
+      "part": "R",
+      "ok": true,
+      "lod0": 18848,
+      "lod1": 5476,
+      "lodRatio": 0.2905,
+      "drawCalls": 4,
+      "colors": 2300,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "emissive_glow",
+        "translucent_crystal",
+        "matte_voxel"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c5_rel_ancient_survey_brass_plumb_reliquary",
+      "part": "R",
+      "ok": true,
+      "lod0": 15544,
+      "lod1": 6428,
+      "lodRatio": 0.4135,
+      "drawCalls": 3,
+      "colors": 2740,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "emissive_glow"
+      ],
+      "errors": []
+    }
+  ]
+}

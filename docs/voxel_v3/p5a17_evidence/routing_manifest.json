@@ -1,0 +1,30 @@
+{
+  "wave": "P5A17",
+  "session": "S4N_PHASE5",
+  "entries": [
+    {
+      "id": "c8_dwb_mech_echo_shock_belfry",
+      "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p5p_echo_shock_belfry.js"
+    },
+    {
+      "id": "c8_dwb_mech_gravity_anchor_halo",
+      "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p5p_gravity_anchor_halo.js"
+    },
+    {
+      "id": "c8_dwb_mech_polarity_flip_stele",
+      "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p5p_polarity_flip_stele.js"
+    },
+    {
+      "id": "c8_dwb_mech_refraction_prism_pylon",
+      "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p5p_refraction_prism_pylon.js"
+    }
+  ]
+}

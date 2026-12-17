@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B30",
+  "generatedAt": "2026-12-17T09:58:03.724Z",
+  "entries": [
+    {
+      "id": "c10_dsv_bleached_bone_sand_mound",
+      "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/biomes/desert_oasis_and_volcanic_landforms/p5p_bleached_bone_sand_mound.js",
+      "bytes": 25442,
+      "sha256": "1f492f378f891960b47375bf87be1f2d98a1950b2f784e4165631ae75a8419b1"
+    },
+    {
+      "id": "c10_dsv_desert_rose_gypsum_cluster",
+      "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/biomes/desert_oasis_and_volcanic_landforms/p5p_desert_rose_gypsum_cluster.js",
+      "bytes": 26846,
+      "sha256": "be13eec1f9ba7937adc60e7bf7d06e3fb6d48f1eb9ce0c5ac7bb10f80bcc26d0"
+    },
+    {
+      "id": "c10_dsv_hematite_vein_outcrop",
+      "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/biomes/desert_oasis_and_volcanic_landforms/p5p_hematite_vein_outcrop.js",
+      "bytes": 23387,
+      "sha256": "eaf7596f1a445cbd1c5a8041e30adbab516cc9b9c0a00b14b8c88988dc17708e"
+    },
+    {
+      "id": "c10_dsv_oasis_terracotta_flume",
+      "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/biomes/desert_oasis_and_volcanic_landforms/p5p_oasis_terracotta_flume.js",
+      "bytes": 27946,
+      "sha256": "cd96d8feff3db923fb0b4f266d8029a1c48deef84e17402091566a014347ba37"
+    }
+  ]
+}

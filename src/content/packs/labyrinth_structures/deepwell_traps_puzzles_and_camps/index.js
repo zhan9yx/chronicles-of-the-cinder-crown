@@ -37,6 +37,18 @@ import { upgradeC11DeepwellPart1Entry } from './mastercraftPart1.js';
 import { upgradeC11DeepwellPart2Entry } from './mastercraftPart2.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p3Mod0 from './p3a_portable_whetstone_forge.js';
+import * as _p45Mod0 from './p5r_trp_astral_alignment_blade_altar.js';
+import * as _p45Mod1 from './p4s2_biolume_spore_safe_lodge.js';
+import * as _p45Mod2 from './p5r_trp_four_hue_crystal_pedestal.js';
+import * as _p45Mod3 from './p4s2_geode_ward_timber_cabin.js';
+import * as _p45Mod4 from './p5r_trp_harmonic_brass_chime_array.js';
+import * as _p45Mod5 from './p4s2_icecavern_stove_felt_tent.js';
+import * as _p45Mod6 from './p5r_trp_interfloor_beacon_save_pillar.js';
+import * as _p45Mod7 from './p4s2_magma_shield_basalt_shelter.js';
+import * as _p45Mod8 from './p4s2_moss_stone_refuge_hut.js';
+import * as _p45Mod9 from './p5r_trp_octagonal_mirror_pillar.js';
+import * as _p45Mod10 from './p5r_trp_shadow_cast_sundial_slab.js';
+import * as _p45Mod11 from './p5r_trp_triband_concentric_dial.js';
 
 export const PACK_ID = 'pack_c11_deepwell_traps_puzzles_and_camps';
 export const PACK_VERSION = '1.0.0';
@@ -455,6 +467,18 @@ export { verifyGroundedSixConnected };
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c11_trp_portable_whetstone_forge: Object.freeze({ mod: _p3Mod0, vs: 0.008, span: Object.freeze([128, 100, 80]), bounds: Object.freeze({ min: Object.freeze({ x: -0.452, y: 0.0, z: -0.244 }), max: Object.freeze({ x: 0.452, y: 0.776, z: 0.244 }) }), kineticParts: [] }),
+  c11_trp_astral_alignment_blade_altar: Object.freeze({ mod: _p45Mod0, vs: 0.025, span: Object.freeze([60, 54, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.6875, y: 0.0, z: -0.4125 }), max: Object.freeze({ x: 0.6875, y: 1.25, z: 0.4125 }) }) }),
+  c11_trp_biolume_spore_safe_lodge: Object.freeze({ mod: _p45Mod1, vs: 0.08, span: Object.freeze([148, 128, 132]), bounds: Object.freeze({ min: Object.freeze({ x: -4.96, y: 0.0, z: -4.16 }), max: Object.freeze({ x: 4.96, y: 8.64, z: 4.16 }) }) }),
+  c11_trp_four_hue_crystal_pedestal: Object.freeze({ mod: _p45Mod2, vs: 0.02, span: Object.freeze([72, 84, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -0.65, y: 0.0, z: -0.65 }), max: Object.freeze({ x: 0.65, y: 1.52, z: 0.65 }) }) }),
+  c11_trp_geode_ward_timber_cabin: Object.freeze({ mod: _p45Mod3, vs: 0.08, span: Object.freeze([152, 120, 144]), bounds: Object.freeze({ min: Object.freeze({ x: -5.64, y: 0.0, z: -5.16 }), max: Object.freeze({ x: 5.64, y: 8.24, z: 5.16 }) }) }),
+  c11_trp_harmonic_brass_chime_array: Object.freeze({ mod: _p45Mod4, vs: 0.025, span: Object.freeze([68, 64, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.775, y: 0.0, z: -0.3 }), max: Object.freeze({ x: 0.775, y: 1.525, z: 0.3 }) }) }),
+  c11_trp_icecavern_stove_felt_tent: Object.freeze({ mod: _p45Mod5, vs: 0.08, span: Object.freeze([140, 104, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -5.08, y: 0.0, z: -4.6 }), max: Object.freeze({ x: 5.08, y: 7.6, z: 4.6 }) }) }),
+  c11_trp_interfloor_beacon_save_pillar: Object.freeze({ mod: _p45Mod6, vs: 0.032, span: Object.freeze([44, 74, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.496, y: 0.0, z: -0.496 }), max: Object.freeze({ x: 0.496, y: 2.336, z: 0.496 }) }) }),
+  c11_trp_magma_shield_basalt_shelter: Object.freeze({ mod: _p45Mod7, vs: 0.1, span: Object.freeze([124, 78, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -5.8, y: 0.0, z: -4.8 }), max: Object.freeze({ x: 5.8, y: 7.5, z: 4.8 }) }) }),
+  c11_trp_moss_stone_refuge_hut: Object.freeze({ mod: _p45Mod8, vs: 0.08, span: Object.freeze([152, 120, 144]), bounds: Object.freeze({ min: Object.freeze({ x: -5.64, y: 0.0, z: -5.16 }), max: Object.freeze({ x: 5.64, y: 8.32, z: 5.16 }) }) }),
+  c11_trp_octagonal_mirror_pillar: Object.freeze({ mod: _p45Mod9, vs: 0.025, span: Object.freeze([42, 74, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3875, y: 0.0, z: -0.3875 }), max: Object.freeze({ x: 0.3875, y: 1.8, z: 0.3875 }) }) }),
+  c11_trp_shadow_cast_sundial_slab: Object.freeze({ mod: _p45Mod10, vs: 0.02, span: Object.freeze([74, 74, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.63, y: 0.0, z: -0.51 }), max: Object.freeze({ x: 0.63, y: 1.3, z: 0.51 }) }) }),
+  c11_trp_triband_concentric_dial: Object.freeze({ mod: _p45Mod11, vs: 0.025, span: Object.freeze([56, 44, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.6125, y: 0.0, z: -0.625 }), max: Object.freeze({ x: 0.6125, y: 1.075, z: 0.625 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

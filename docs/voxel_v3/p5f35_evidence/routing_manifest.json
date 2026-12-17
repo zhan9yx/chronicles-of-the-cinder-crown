@@ -1,0 +1,29 @@
+{
+  "wave": "P5F35",
+  "entries": [
+    {
+      "id": "c3_ms_relic_first_king_sun_signet",
+      "packId": "pack_c3_culture_kingdom_morningstar",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/kingdom_morningstar/p5r_first_king_sun_signet.js"
+    },
+    {
+      "id": "c3_it_relic_unyielding_bastion_iron_seal",
+      "packId": "pack_c3_culture_marches_ironthorn",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/marches_ironthorn/p5r_unyielding_bastion_iron_seal.js"
+    },
+    {
+      "id": "c3_mf_relic_hundred_venom_bezoar_gourd",
+      "packId": "pack_c3_culture_mistfen_apothecary_coven",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/p5r_hundred_venom_bezoar_gourd.js"
+    },
+    {
+      "id": "c3_sk_relic_skywolf_golden_paiza_tally",
+      "packId": "pack_c3_culture_steppe_nomad_khanate",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p5r_skywolf_golden_paiza_tally.js"
+    }
+  ]
+}

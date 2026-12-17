@@ -1,0 +1,281 @@
+{
+  "wave": "P5B26",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c9_exh_miniature_estate_table",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_miniature_estate_table.js",
+      "bytes": 35343,
+      "sha256": "93a2ce83fdfe7ce23701cb48b9d39152efa1a64d3fca5cea6fdcc9a5512f9c13",
+      "lod0": {
+        "vertices": 59760,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.422,
+        "distinctColorCount": 4501,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 536,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "brass_magnifier_arm",
+            "pos": [
+              0.135,
+              0.882,
+              0.585
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.216,
+            "worldMinY": 0.882,
+            "worldMaxY": 1.098,
+            "verts": 884
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 19656,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.44
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "storage",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_exh_party_recruit_board",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_party_recruit_board.js",
+      "bytes": 27624,
+      "sha256": "6484d37d405db9b7b55d2ca24fe230c1e424bbe4b6dfab8b711fcceb783858c8",
+      "lod0": {
+        "vertices": 53200,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 2.125,
+        "distinctColorCount": 3790,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 368,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "party_rally_brass_bell",
+            "pos": [
+              0.884,
+              1.241,
+              0
+            ],
+            "localMinY": -0.1955,
+            "localMaxY": 0.0255,
+            "worldMinY": 1.0455,
+            "worldMaxY": 1.2665,
+            "verts": 772
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 18964,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 2.142
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "storage",
+          "surface",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_exh_provenance_weapon_vitrine",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_provenance_weapon_vitrine.js",
+      "bytes": 18785,
+      "sha256": "1ce51a320f5d77bcdaa099fda90b7c5338f3dfe696e3844aa95acf242e54d928",
+      "lod0": {
+        "vertices": 20964,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 2.34,
+        "distinctColorCount": 2224,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 156,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "vitrine_front_door",
+            "pos": [
+              0,
+              0.78,
+              0.28
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.36,
+            "worldMinY": 0.78,
+            "worldMaxY": 2.14,
+            "verts": 3628
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 10548,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 2.36
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "control",
+          "display",
+          "storage",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 3,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_exh_tavern_tankard_signrack",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_tavern_tankard_signrack.js",
+      "bytes": 28127,
+      "sha256": "a23bce48c6480d38fad1fe6a52139968e6a17ac8f1dc2b7f78204b2734bb0c72",
+      "lod0": {
+        "vertices": 27424,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 2.662,
+        "distinctColorCount": 2809,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 124,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "tavern_tankard_signboard",
+            "pos": [
+              0.143,
+              1.254,
+              0.011
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.66,
+            "worldMinY": 1.254,
+            "worldMaxY": 1.914,
+            "verts": 3200
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 11040,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 2.684
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon04"
+    }
+  ]
+}

@@ -1,0 +1,294 @@
+{
+  "wave": "P5B17",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c6_home_wood_chopping_block",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_wood_chopping_block.js",
+      "bytes": 22794,
+      "sha256": "fde8b98704595d30959eb9763832b9efae5ebaceb160bc21d05ae2ea6b93618a",
+      "lod0": {
+        "vertices": 42724,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.36,
+        "distinctColorCount": 2907,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 472,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "splitting_axe",
+            "pos": [
+              -0.37,
+              0.64,
+              -0.01
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.48,
+            "worldMinY": 0.64,
+            "worldMaxY": 1.12,
+            "verts": 952
+          },
+          {
+            "name": "sharpening_grindstone",
+            "pos": [
+              -0.61,
+              0.44,
+              -0.31
+            ],
+            "localMinY": -0.1,
+            "localMaxY": 0.1,
+            "worldMinY": 0.34,
+            "worldMaxY": 0.54,
+            "verts": 656
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 12480,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.36
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "surface",
+          "storage",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_home_wood_milking_stand",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_wood_milking_stand.js",
+      "bytes": 23749,
+      "sha256": "8e2b78e5ba29b7f5d60060383d2903e6f9ec2b432431cb41e5b0be378aac16e6",
+      "lod0": {
+        "vertices": 30524,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 1.68,
+        "distinctColorCount": 4019,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 148,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "milking_stanchion_yoke_arm",
+            "pos": [
+              -0.67,
+              0.42,
+              -0.09
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.78,
+            "worldMinY": 0.42,
+            "worldMaxY": 1.2,
+            "verts": 688
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 14444,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 1.68
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "seat",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_home_wool_shearing_table",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_wool_shearing_table.js",
+      "bytes": 21443,
+      "sha256": "dea891db3a547a63abffd2d694d7f8a87aec877cfe107f41869bd5a3f27948b6",
+      "lod0": {
+        "vertices": 58452,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.368,
+        "distinctColorCount": 5281,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 192,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "yarn_winding_reel",
+            "pos": [
+              0.666,
+              0.864,
+              -0.144
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.306,
+            "worldMinY": 0.864,
+            "worldMaxY": 1.17,
+            "verts": 1888
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 20128,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.368
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "control",
+          "storage",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_furn_armor_fitting_stand",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_armor_fitting_stand.js",
+      "bytes": 25281,
+      "sha256": "dcbc59420e4f1427f39b30f2bc574752a25a3ac904e7679434839c9c1781d99c",
+      "lod0": {
+        "vertices": 44256,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 1.905,
+        "distinctColorCount": 5657,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 336,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "armor_fitting_torso",
+            "pos": [
+              -0.1575,
+              0.81,
+              0.0075
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.02,
+            "worldMinY": 0.81,
+            "worldMaxY": 1.83,
+            "verts": 20492
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 15280,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 1.92
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon04"
+    }
+  ]
+}

@@ -1,0 +1,437 @@
+{
+  "wave": "P4B23",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c7_homeb_lizardfolk_fen_dugout_landing",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_lizardfolk_fen_dugout_landing.js",
+      "bytes": 27170,
+      "sha256": "e29d93b0f891402cc8e69c25e66a0c9d000360c7dc900c6eef45f63aa93f8785",
+      "lod0": {
+        "vertices": 50748,
+        "draws": 15,
+        "bufMinY": 0,
+        "bufMaxY": 7.3,
+        "distinctColorCount": 3156,
+        "emissive": {
+          "buffers": 4,
+          "vertices": 300,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "moored_dugout_canoe",
+            "pos": [
+              3,
+              1,
+              0.6
+            ],
+            "localMinY": -0.2,
+            "localMaxY": 0.4,
+            "worldMinY": 0.8,
+            "worldMaxY": 1.4,
+            "verts": 1952
+          },
+          {
+            "name": "jetty_fog_lantern",
+            "pos": [
+              3,
+              4.1,
+              2.2
+            ],
+            "localMinY": -0.85,
+            "localMaxY": 0.05,
+            "worldMinY": 3.25,
+            "worldMaxY": 4.15,
+            "verts": 420
+          },
+          {
+            "name": "boathouse_door_leaf",
+            "pos": [
+              -3.2,
+              1.5,
+              1.1
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.1,
+            "worldMinY": 1.5,
+            "worldMaxY": 3.6,
+            "verts": 280
+          },
+          {
+            "name": "marsh_bone_chime",
+            "pos": [
+              -0.8,
+              4.1,
+              2.1
+            ],
+            "localMinY": -0.9,
+            "localMaxY": 0.1,
+            "worldMinY": 3.2,
+            "worldMaxY": 4.2,
+            "verts": 512
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 24172,
+        "draws": 14,
+        "bufMinY": 0,
+        "bufMaxY": 7.4
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "seat",
+          "water",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 0,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          1.4
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c7_homeland_micro_villages_b",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_homeb_tiefling_cinder_spice_tavern",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_tiefling_cinder_spice_tavern.js",
+      "bytes": 32906,
+      "sha256": "c7b6f36849584cc50ba363579568f8a41caa04c74e32b4d8e4056a048be7493f",
+      "lod0": {
+        "vertices": 61364,
+        "draws": 8,
+        "bufMinY": 0,
+        "bufMaxY": 9.7,
+        "distinctColorCount": 3194,
+        "emissive": {
+          "buffers": 4,
+          "vertices": 192,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "tavern_front_door",
+            "pos": [
+              -0.05,
+              0.5,
+              1.6
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.2,
+            "worldMinY": 0.5,
+            "worldMaxY": 2.7,
+            "verts": 428
+          },
+          {
+            "name": "tavern_chalice_sign",
+            "pos": [
+              -2.8,
+              2.3,
+              3.2
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 2.3,
+            "worldMaxY": 3.1,
+            "verts": 384
+          },
+          {
+            "name": "tavern_porch_lantern",
+            "pos": [
+              0,
+              2.4,
+              2.75
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.9,
+            "worldMinY": 2.4,
+            "worldMaxY": 3.3,
+            "verts": 352
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 29928,
+        "draws": 8,
+        "bufMinY": 0,
+        "bufMaxY": 9.8
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 8,
+        "portKinds": [
+          "door",
+          "counter",
+          "station",
+          "water",
+          "storage",
+          "seat",
+          "rest",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 6,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c7_homeland_micro_villages_b",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_lab_aquifer_crystal_survey_shelter",
+      "modulePath": "src/content/packs/labyrinth_structures/p4s2_aquifer_crystal_survey_shelter.js",
+      "bytes": 26182,
+      "sha256": "44352a023abc5c3e6d2b060490a66fc833573ce6f6b9b8aea8c835743f327f7e",
+      "lod0": {
+        "vertices": 65624,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 7.6,
+        "distinctColorCount": 3429,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 404,
+          "materialKeys": [
+            "emissive_rune",
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "aquifer_prism_survey_vane",
+            "pos": [
+              0,
+              6.88,
+              -0.48
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.72,
+            "worldMinY": 6.88,
+            "worldMaxY": 7.6,
+            "verts": 500
+          },
+          {
+            "name": "aquifer_sounding_plumb_bob",
+            "pos": [
+              -3.2,
+              1.28,
+              2.88
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 1.28,
+            "worldMaxY": 2.08,
+            "verts": 340
+          },
+          {
+            "name": "aquifer_expedition_flag_sign",
+            "pos": [
+              4.68,
+              2.24,
+              2
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 2.24,
+            "worldMaxY": 3.04,
+            "verts": 476
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 32076,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 7.52
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 7,
+        "portKinds": [
+          "control",
+          "storage",
+          "text",
+          "water",
+          "light",
+          "clue"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.48
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c1_labyrinth_structures_enclaves",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_lab_dwarven_runic_ward_stone_lodge",
+      "modulePath": "src/content/packs/labyrinth_structures/p4s2_dwarven_runic_ward_stone_lodge.js",
+      "bytes": 39789,
+      "sha256": "c8543f44b664817157bc2acfcb738524e2034a3a4cad8e78d78be0f50615cb9a",
+      "lod0": {
+        "vertices": 96776,
+        "draws": 13,
+        "bufMinY": 0,
+        "bufMaxY": 9.84,
+        "distinctColorCount": 4081,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 520,
+          "materialKeys": [
+            "emissive_rune",
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "dwarven_vault_door",
+            "pos": [
+              0.04,
+              0.48,
+              -3.6
+            ],
+            "localMinY": 0,
+            "localMaxY": 2,
+            "worldMinY": 0.48,
+            "worldMaxY": 2.48,
+            "verts": 1964
+          },
+          {
+            "name": "ward_resonator_ring",
+            "pos": [
+              0,
+              1.28,
+              -0.56
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.64,
+            "worldMinY": 1.28,
+            "worldMaxY": 1.92,
+            "verts": 904
+          },
+          {
+            "name": "mine_vent_gear",
+            "pos": [
+              4.24,
+              3.36,
+              -0.56
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.96,
+            "worldMinY": 3.36,
+            "worldMaxY": 4.32,
+            "verts": 1188
+          },
+          {
+            "name": "copperanvil_guild_sign",
+            "pos": [
+              -1.52,
+              2,
+              2.96
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.88,
+            "worldMinY": 2,
+            "worldMaxY": 2.88,
+            "verts": 420
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 49364,
+        "draws": 13,
+        "bufMinY": 0,
+        "bufMaxY": 9.92
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "control",
+          "station",
+          "water",
+          "storage",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 10,
+        "clothParts": 6,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.4
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c1_labyrinth_structures_enclaves",
+      "owner": "neon04"
+    }
+  ]
+}

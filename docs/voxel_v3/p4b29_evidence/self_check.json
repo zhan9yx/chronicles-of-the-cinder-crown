@@ -1,0 +1,421 @@
+{
+  "wave": "P4B29",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c8_dwb_mech_cable_drawbridge_pier",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p4s2_mech_cable_drawbridge_pier.js",
+      "bytes": 26302,
+      "sha256": "58ff8c788ca16980de729a6c7c8f9fc45d8dc2b4e522289b1db91c2c0e4cccb4",
+      "lod0": {
+        "vertices": 51864,
+        "draws": 11,
+        "bufMinY": 0,
+        "bufMaxY": 9.4,
+        "distinctColorCount": 2858,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 512,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "drawbridge_deck_leaf",
+            "pos": [
+              0,
+              1.4,
+              2.3
+            ],
+            "localMinY": -0.2,
+            "localMaxY": 0.2,
+            "worldMinY": 1.2,
+            "worldMaxY": 1.6,
+            "verts": 1908
+          },
+          {
+            "name": "cable_winch_drum",
+            "pos": [
+              0,
+              6.4,
+              1.3
+            ],
+            "localMinY": -0.5,
+            "localMaxY": 0.3,
+            "worldMinY": 5.9,
+            "worldMaxY": 6.7,
+            "verts": 1880
+          },
+          {
+            "name": "transmission_gear_left",
+            "pos": [
+              -4.6,
+              4.3,
+              -0.6
+            ],
+            "localMinY": -0.9,
+            "localMaxY": 0.9,
+            "worldMinY": 3.4,
+            "worldMaxY": 5.2,
+            "verts": 1784
+          },
+          {
+            "name": "transmission_gear_right",
+            "pos": [
+              4.5,
+              4.3,
+              -0.6
+            ],
+            "localMinY": -0.9,
+            "localMaxY": 0.9,
+            "worldMinY": 3.4,
+            "worldMaxY": 5.2,
+            "verts": 1784
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 24440,
+        "draws": 11,
+        "bufMinY": 0,
+        "bufMaxY": 9.4
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "control",
+          "counter",
+          "seat",
+          "water",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 6,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          1.4
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_dwb_mech_centennial_throne_dais",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p4s2_mech_centennial_throne_dais.js",
+      "bytes": 31398,
+      "sha256": "5f55f0b8c960476d6f5b5a9ded7eba6fdbb8b125877c1c3d1b982f20ae48d5db",
+      "lod0": {
+        "vertices": 115216,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 9.12,
+        "distinctColorCount": 4337,
+        "emissive": {
+          "buffers": 3,
+          "vertices": 412,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "throne_astrolabe_outer_ring",
+            "pos": [
+              -0.04,
+              2,
+              -3.24
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.08,
+            "worldMinY": 2,
+            "worldMaxY": 4.08,
+            "verts": 2600
+          },
+          {
+            "name": "throne_clockwork_gear_disc",
+            "pos": [
+              -0.04,
+              2.32,
+              -3.56
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.28,
+            "worldMinY": 2.32,
+            "worldMaxY": 3.6,
+            "verts": 1092
+          },
+          {
+            "name": "throne_sanctum_crown_pendulum",
+            "pos": [
+              -0.04,
+              5.2,
+              -1.64
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.44,
+            "worldMinY": 5.2,
+            "worldMaxY": 6.64,
+            "verts": 836
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 55764,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 9.12
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 7,
+        "portKinds": [
+          "control",
+          "light",
+          "clue",
+          "text",
+          "water",
+          "storage"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 4,
+        "waterPools": 2,
+        "waterFlows": 2,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.8
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_dwb_mech_hydro_floodgate_arch",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p4s2_mech_hydro_floodgate_arch.js",
+      "bytes": 35987,
+      "sha256": "2adc8c83b52cb090f687a48b9f35e47fcfafaf87e5a88a9df6a2e88212dc936b",
+      "lod0": {
+        "vertices": 80364,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 10.4,
+        "distinctColorCount": 4131,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 144,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "hydro_sluice_gate_leaf",
+            "pos": [
+              -0.04,
+              1.92,
+              -0.04
+            ],
+            "localMinY": -1.12,
+            "localMaxY": 1.12,
+            "worldMinY": 0.8,
+            "worldMaxY": 3.04,
+            "verts": 4192
+          },
+          {
+            "name": "hydro_west_turbine_wheel",
+            "pos": [
+              -1.32,
+              1.44,
+              1.72
+            ],
+            "localMinY": -0.84,
+            "localMaxY": 0.84,
+            "worldMinY": 0.6,
+            "worldMaxY": 2.28,
+            "verts": 3312
+          },
+          {
+            "name": "hydro_winch_drive_gear",
+            "pos": [
+              -0.04,
+              6.56,
+              3.08
+            ],
+            "localMinY": -0.84,
+            "localMaxY": 0.84,
+            "worldMinY": 5.72,
+            "worldMaxY": 7.4,
+            "verts": 2560
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 49240,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 10.4
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "waterPools": 2,
+        "waterFlows": 2,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.72
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_dws_enc_alchemist_hermetic_cellar",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_alchemist_hermetic_cellar.js",
+      "bytes": 40431,
+      "sha256": "05c282f3f4aa597646b82dc01cb74b0d3987345227c5593fd89e86732c705b05",
+      "lod0": {
+        "vertices": 87080,
+        "draws": 11,
+        "bufMinY": 0,
+        "bufMaxY": 8.6,
+        "distinctColorCount": 4706,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 880,
+          "materialKeys": [
+            "emissive_rune",
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "cellar_hermetic_hatch_wheel",
+            "pos": [
+              -1.65,
+              1.3,
+              3.35
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.2,
+            "worldMinY": 1.3,
+            "worldMaxY": 2.5,
+            "verts": 1152
+          },
+          {
+            "name": "cellar_alembic_orrery",
+            "pos": [
+              -0.2,
+              2.6,
+              0.05
+            ],
+            "localMinY": 0,
+            "localMaxY": 1,
+            "worldMinY": 2.6,
+            "worldMaxY": 3.6,
+            "verts": 1552
+          },
+          {
+            "name": "cellar_apothecary_sign",
+            "pos": [
+              1.55,
+              2.3,
+              3.55
+            ],
+            "localMinY": 0,
+            "localMaxY": 1,
+            "worldMinY": 2.3,
+            "worldMaxY": 3.3,
+            "verts": 676
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 36824,
+        "draws": 11,
+        "bufMinY": 0,
+        "bufMaxY": 8.6
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 8,
+        "portKinds": [
+          "door",
+          "control",
+          "station",
+          "seat",
+          "storage",
+          "water"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 10,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.5
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon04"
+    }
+  ]
+}

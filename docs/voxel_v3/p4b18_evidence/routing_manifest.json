@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B18",
+  "generatedAt": "2026-12-17T07:47:16.691Z",
+  "entries": [
+    {
+      "id": "c6_homeland_dwarf_copperfurnace_smithy",
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dwarf_copperfurnace_smithy.js",
+      "bytes": 34734,
+      "sha256": "8224bd50c81d3feee581d5d8011e2fa52aca9dbac6788d629dedeba56c0fafee"
+    },
+    {
+      "id": "c6_homeland_dwarf_greystone_house",
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dwarf_greystone_house.js",
+      "bytes": 33364,
+      "sha256": "f5710f4232856fac00e4409c7163911adcb0a620dcec5abebd45082ef14210d0"
+    },
+    {
+      "id": "c6_homeland_dwarf_ore_market_stall",
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dwarf_ore_market_stall.js",
+      "bytes": 34723,
+      "sha256": "9eca9f6d074efff5ce9dd94eb07aaf8930dab0059c379704a3b70df24489d5be"
+    },
+    {
+      "id": "c6_homeland_elf_root_teapost",
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_elf_root_teapost.js",
+      "bytes": 32631,
+      "sha256": "d3807cfd58f95aacbfd1478f8b92c155b2b584114f324cdc18d2cc868110c57e"
+    }
+  ]
+}

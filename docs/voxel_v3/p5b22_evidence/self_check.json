@@ -1,0 +1,279 @@
+{
+  "wave": "P5B22",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c8_str_eave_dovecote_stand",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p5f_eave_dovecote_stand.js",
+      "bytes": 37271,
+      "sha256": "6c698b71ab8adb7bff4659a045e7925549d70075876bdab8ef4ff7524e811533",
+      "lod0": {
+        "vertices": 105804,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 2.826,
+        "distinctColorCount": 7522,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 492,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "rooster_weathervane",
+            "pos": [
+              0,
+              2.448,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.378,
+            "worldMinY": 2.448,
+            "worldMaxY": 2.826,
+            "verts": 1572
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 32172,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 2.808
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_str_nightlamp_hitching_post",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p5f_nightlamp_hitching_post.js",
+      "bytes": 19392,
+      "sha256": "279b72cb86d9577eb580d3f20bd1b8f23d2fff6851babe8fde5ae008c13dbf41",
+      "lod0": {
+        "vertices": 24880,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 2.6,
+        "distinctColorCount": 2620,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 1044,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "hanging_street_lantern",
+            "pos": [
+              -0.04,
+              1.98,
+              -0.04
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.46,
+            "worldMinY": 1.98,
+            "worldMaxY": 2.44,
+            "verts": 3896
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 9528,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 2.6
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 3,
+        "portKinds": [
+          "light",
+          "control",
+          "resource"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_fest_autumn_strongman_bout_stage",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p5f_autumn_strongman_bout_stage.js",
+      "bytes": 31951,
+      "sha256": "3c84982fdd22622fb16120303d51842113a89f6b6483302234977e688f6a6517",
+      "lod0": {
+        "vertices": 36548,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 2.16,
+        "distinctColorCount": 3899,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 576,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "bout_bronze_gong",
+            "pos": [
+              1.095,
+              0.75,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.54,
+            "worldMinY": 0.75,
+            "worldMaxY": 1.29,
+            "verts": 2168
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 16404,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 2.16
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_fest_summer_juggling_stage",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p5f_summer_juggling_stage.js",
+      "bytes": 19192,
+      "sha256": "4caa5a5acd4a70ef082f68d56cb73a2079df21a7e12566c89ac3843140c0c816",
+      "lod0": {
+        "vertices": 32060,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 2.464,
+        "distinctColorCount": 2832,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 676,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "juggling_target_wheel",
+            "pos": [
+              0,
+              0.704,
+              -0.44
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.682,
+            "worldMinY": 0.704,
+            "worldMaxY": 1.386,
+            "verts": 4520
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 14132,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 2.464
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "control",
+          "storage",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "owner": "neon04"
+    }
+  ]
+}

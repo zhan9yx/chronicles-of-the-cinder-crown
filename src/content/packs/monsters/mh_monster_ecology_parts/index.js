@@ -52,6 +52,23 @@ import * as _p2Mod21 from './b6_p2_thorn_sand_scorpion.js';
 import * as _p2Mod22 from './b6_p2_thunder_mane_lion.js';
 import * as _p2Mod23 from './b6_p2_venomcrest_salamander.js';
 import * as _p2Mod24 from './b6_p2_whitefur_snow_ape.js';
+import * as _p45Mod0 from './p5r_abyss_lantern_shark.js';
+import * as _p45Mod1 from './p5r_cragback_lizard.js';
+import * as _p45Mod2 from './p5r_frosthorn_stag.js';
+import * as _p45Mod3 from './p5r_gale_crest_hawk.js';
+import * as _p45Mod4 from './p5r_gloomglow_medusa.js';
+import * as _p45Mod5 from './p5r_goldhorn_sandwyrm.js';
+import * as _p45Mod6 from './p5r_greywing_stonebeast.js';
+import * as _p45Mod7 from './p5r_ironscale_pangolin.js';
+import * as _p45Mod8 from './p5r_magmacore_tortoise.js';
+import * as _p45Mod9 from './p5r_mire_king_crab.js';
+import * as _p45Mod10 from './p5r_mist_scythe_mantis.js';
+import * as _p45Mod11 from './p5r_prism_beetle.js';
+import * as _p45Mod12 from './p5r_redhorn_aurochs.js';
+import * as _p45Mod13 from './p5r_redscale_wyvern.js';
+import * as _p45Mod14 from './p5r_thorn_sand_scorpion.js';
+import * as _p45Mod15 from './p5r_thunder_mane_lion.js';
+import * as _p45Mod16 from './p5r_venomcrest_salamander.js';
 
 export { MH_MONSTER_SPECS, MH_PART_AND_TRACK_SPECS };
 
@@ -421,6 +438,23 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c6_mhe_thunder_mane_lion: Object.freeze({ mod: _p2Mod22, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.4095, y: 0.0, z: -1.2705 }), max: Object.freeze({ x: 0.4095, y: 1.155, z: 1.2705 }) }) }),
   c6_mhe_venomcrest_salamander: Object.freeze({ mod: _p2Mod23, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.588, y: 0.0, z: -1.26 }), max: Object.freeze({ x: 0.588, y: 0.84, z: 1.26 }) }) }),
   c6_mhe_whitefur_snow_ape: Object.freeze({ mod: _p2Mod24, creature: true, vs: 0.025, bounds: Object.freeze({ min: Object.freeze({ x: -0.5875, y: 0.0, z: -0.7 }), max: Object.freeze({ x: 0.5875, y: 1.375, z: 0.7 }) }) }),
+  c6_mhe_part_abyss_lantern_shark: Object.freeze({ mod: _p45Mod0, vs: 0.008, span: Object.freeze([76, 92, 80]), bounds: Object.freeze({ min: Object.freeze({ x: -0.188, y: 0.0, z: -0.236 }), max: Object.freeze({ x: 0.188, y: 0.688, z: 0.236 }) }) }),
+  c6_mhe_part_cragback_lizard: Object.freeze({ mod: _p45Mod1, vs: 0.0125, span: Object.freeze([50, 34, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2813, y: 0.0, z: -0.35 }), max: Object.freeze({ x: 0.2813, y: 0.4125, z: 0.35 }) }) }),
+  c6_mhe_part_frosthorn_stag: Object.freeze({ mod: _p45Mod2, vs: 0.0125, span: Object.freeze([76, 70, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.4562, y: 0.0, z: -0.2313 }), max: Object.freeze({ x: 0.4562, y: 0.8125, z: 0.2312 }) }) }),
+  c6_mhe_part_gale_crest_hawk: Object.freeze({ mod: _p45Mod3, vs: 0.007812, span: Object.freeze([62, 76, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.168, y: 0.0, z: -0.1406 }), max: Object.freeze({ x: 0.168, y: 0.5469, z: 0.1406 }) }) }),
+  c6_mhe_part_gloomglow_medusa: Object.freeze({ mod: _p45Mod4, vs: 0.008, span: Object.freeze([72, 90, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -0.228, y: 0.0, z: -0.228 }), max: Object.freeze({ x: 0.228, y: 0.664, z: 0.228 }) }) }),
+  c6_mhe_part_goldhorn_sandwyrm: Object.freeze({ mod: _p45Mod5, vs: 0.0125, span: Object.freeze([44, 46, 68]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1625, y: 0.0, z: -0.3375 }), max: Object.freeze({ x: 0.1625, y: 0.5125, z: 0.3375 }) }) }),
+  c6_mhe_part_greywing_stonebeast: Object.freeze({ mod: _p45Mod6, vs: 0.0125, span: Object.freeze([80, 66, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.4625, y: 0.0, z: -0.1313 }), max: Object.freeze({ x: 0.4625, y: 0.8125, z: 0.1312 }) }) }),
+  c6_mhe_part_ironscale_pangolin: Object.freeze({ mod: _p45Mod7, vs: 0.007812, span: Object.freeze([62, 58, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1836, y: 0.0, z: -0.1328 }), max: Object.freeze({ x: 0.1836, y: 0.3984, z: 0.1328 }) }) }),
+  c6_mhe_part_magmacore_tortoise: Object.freeze({ mod: _p45Mod8, vs: 0.008, span: Object.freeze([76, 74, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -0.268, y: 0.0, z: -0.284 }), max: Object.freeze({ x: 0.268, y: 0.544, z: 0.284 }) }) }),
+  c6_mhe_part_mire_king_crab: Object.freeze({ mod: _p45Mod9, vs: 0.0125, span: Object.freeze([42, 38, 70]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1563, y: 0.0, z: -0.3938 }), max: Object.freeze({ x: 0.1563, y: 0.4125, z: 0.3938 }) }) }),
+  c6_mhe_part_mist_scythe_mantis: Object.freeze({ mod: _p45Mod10, vs: 0.0125, span: Object.freeze([76, 74, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3937, y: 0.0, z: -0.0813 }), max: Object.freeze({ x: 0.3937, y: 0.925, z: 0.0812 }) }) }),
+  c6_mhe_part_prism_beetle: Object.freeze({ mod: _p45Mod11, vs: 0.007812, span: Object.freeze([66, 48, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1836, y: 0.0, z: -0.1914 }), max: Object.freeze({ x: 0.1836, y: 0.3281, z: 0.1914 }) }) }),
+  c6_mhe_part_redhorn_aurochs: Object.freeze({ mod: _p45Mod12, vs: 0.008, span: Object.freeze([104, 74, 66]), bounds: Object.freeze({ min: Object.freeze({ x: -0.372, y: 0.0, z: -0.156 }), max: Object.freeze({ x: 0.372, y: 0.552, z: 0.156 }) }) }),
+  c6_mhe_part_redscale_wyvern: Object.freeze({ mod: _p45Mod13, vs: 0.0125, span: Object.freeze([50, 54, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2688, y: 0.0, z: -0.1187 }), max: Object.freeze({ x: 0.2687, y: 0.6375, z: 0.1187 }) }) }),
+  c6_mhe_part_thorn_sand_scorpion: Object.freeze({ mod: _p45Mod14, vs: 0.0125, span: Object.freeze([56, 74, 68]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1688, y: 0.0, z: -0.3875 }), max: Object.freeze({ x: 0.1688, y: 0.925, z: 0.3875 }) }) }),
+  c6_mhe_part_thunder_mane_lion: Object.freeze({ mod: _p45Mod15, vs: 0.007812, span: Object.freeze([68, 60, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1992, y: 0.0, z: -0.0938 }), max: Object.freeze({ x: 0.1992, y: 0.4375, z: 0.0938 }) }) }),
+  c6_mhe_part_venomcrest_salamander: Object.freeze({ mod: _p45Mod16, vs: 0.008, span: Object.freeze([86, 76, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -0.34, y: 0.0, z: -0.22 }), max: Object.freeze({ x: 0.34, y: 0.6, z: 0.22 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

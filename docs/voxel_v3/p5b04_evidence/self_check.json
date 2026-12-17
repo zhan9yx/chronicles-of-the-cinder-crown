@@ -1,0 +1,302 @@
+{
+  "wave": "P5B04",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c10_urb_gooseneck_wall_sconce",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_gooseneck_wall_sconce.js",
+      "bytes": 19696,
+      "sha256": "0f042e1c4fa64ddc5e920b888811044a34456850b66b2b310567ca6a9019c6c1",
+      "lod0": {
+        "vertices": 17896,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.944,
+        "distinctColorCount": 2338,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 308,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "sconce_oil_valve",
+            "pos": [
+              0,
+              0.9,
+              -0.108
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.108,
+            "worldMinY": 0.9,
+            "worldMaxY": 1.008,
+            "verts": 332
+          },
+          {
+            "name": "sconce_lantern_finial",
+            "pos": [
+              0,
+              1.044,
+              0.252
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.108,
+            "worldMinY": 1.044,
+            "worldMaxY": 1.152,
+            "verts": 312
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 7888,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.944
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 3,
+        "portKinds": [
+          "light",
+          "control",
+          "fuel"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_urb_leaning_wall_ladder",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_leaning_wall_ladder.js",
+      "bytes": 20028,
+      "sha256": "c6525515c364572f567f36d62f37543cce74e88c1d7d3bd1ec3daae3cd5ccf66",
+      "lod0": {
+        "vertices": 11620,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 2.4,
+        "distinctColorCount": 1645,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 320,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "mortar_pail_swing",
+            "pos": [
+              -0.3375,
+              1.6375,
+              -0.125
+            ],
+            "localMinY": -0.35,
+            "localMaxY": 0,
+            "worldMinY": 1.2875,
+            "worldMaxY": 1.6375,
+            "verts": 664
+          },
+          {
+            "name": "mason_lantern_swing",
+            "pos": [
+              0.3625,
+              1.9125,
+              -0.2
+            ],
+            "localMinY": -0.3,
+            "localMaxY": 0,
+            "worldMinY": 1.6125,
+            "worldMaxY": 1.9125,
+            "verts": 932
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 6028,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 2.4
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "storage",
+          "light",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_urb_nightwatch_brass_gong",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_nightwatch_brass_gong.js",
+      "bytes": 16031,
+      "sha256": "104536df14214ecc2070295463de701ec1e431d4db76c2fb7b00a632c55572be",
+      "lod0": {
+        "vertices": 29852,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 2.24,
+        "distinctColorCount": 2663,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 36,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "nightwatch_brass_gong",
+            "pos": [
+              0,
+              0.54,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.94,
+            "worldMinY": 0.54,
+            "worldMaxY": 1.48,
+            "verts": 10000
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 12652,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 2.24
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 2,
+        "portKinds": [
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_urb_twinarm_iron_lamppost",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_twinarm_iron_lamppost.js",
+      "bytes": 18961,
+      "sha256": "dc3b0cd9e4e2c5c3d9c13f184727ad4dc1e57a178d22a0815f87a5cc12f29396",
+      "lod0": {
+        "vertices": 19692,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 3.35,
+        "distinctColorCount": 1109,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 96,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "lamppost_crown_weathervane",
+            "pos": [
+              -0.0125,
+              3.05,
+              -0.0125
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.3,
+            "worldMinY": 3.05,
+            "worldMaxY": 3.35,
+            "verts": 800
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 7524,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 3.35
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 3,
+        "portKinds": [
+          "light",
+          "text",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "owner": "neon04"
+    }
+  ]
+}

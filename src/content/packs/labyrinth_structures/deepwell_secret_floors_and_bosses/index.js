@@ -72,6 +72,41 @@ import * as _p2Mod9 from './b6_p2_umbral_scythe_spider.js';
 import * as _p2Mod10 from './b6_p2_verdigris_ironeater_golem.js';
 import * as _p3Mod0 from './p3f_mirror_prism_beetle.js';
 import * as _p3Mod1 from './p3a_str_broken_chain_zipline_well.js';
+import * as _p45Mod0 from './p4s2_alchemist_hermetic_cellar.js';
+import * as _p45Mod1 from './p4s2_blind_smith_forgehut.js';
+import * as _p45Mod2 from './p4s2_darkriver_skiff_wharfhouse.js';
+import * as _p45Mod3 from './p4s2_expedition_memorial_camp.js';
+import * as _p45Mod4 from './p4s2_glowspring_rest_pavilion.js';
+import * as _p45Mod5 from './p4s2_lost_miner_stonehut.js';
+import * as _p45Mod6 from './p4s2_myconid_grove_bazaar.js';
+import * as _p45Mod7 from './p4s2_sanctum_bronze_vaulthouse.js';
+import * as _p45Mod8 from './p4s2_subterranean_moss_conservatory.js';
+import * as _p45Mod9 from './p4s2_thermal_steam_dryingshed.js';
+import * as _p45Mod10 from './p4s2_warden_refuge_sanctum.js';
+import * as _p45Mod11 from './p5r_amethyst_magma_spine.js';
+import * as _p45Mod12 from './p5r_cinder_hound_flamefang.js';
+import * as _p45Mod13 from './p5r_frostmarrow_quill_scale.js';
+import * as _p45Mod14 from './p5r_giantbat_echo_earbone.js';
+import * as _p45Mod15 from './p5r_ironeater_lodestone_core.js';
+import * as _p45Mod16 from './p5r_lure_wyrm_angler_core.js';
+import * as _p45Mod17 from './p5r_magstorm_ray_voltbone.js';
+import * as _p45Mod18 from './p5r_prism_refraction_shell.js';
+import * as _p45Mod19 from './p5r_spore_crab_lumen_claw.js';
+import * as _p45Mod20 from './p5r_stalactite_tortoise_shell.js';
+import * as _p45Mod21 from './p5r_starhusk_mantis_blade.js';
+import * as _p45Mod22 from './p4s2_biolume_moss_stair.js';
+import * as _p45Mod23 from './p4s2_bronze_hydro_hatch.js';
+import * as _p45Mod24 from './p4s2_counterweight_secret_lift.js';
+import * as _p45Mod25 from './p4s2_darkriver_siphon_sluice.js';
+import * as _p45Mod26 from './p4s2_deep_vent_ladder_shaft.js';
+import * as _p45Mod27 from './p4s2_echo_resonance_seal_pillar.js';
+import * as _p45Mod28 from './p4s2_fissure_glimmer_door.js';
+import * as _p45Mod29 from './p4s2_inverted_spire_span.js';
+import * as _p45Mod30 from './p4s2_minecart_switch_turnout.js';
+import * as _p45Mod31 from './p4s2_precursor_wayfinder_stele.js';
+import * as _p45Mod32 from './p4s2_runic_pivot_stonewall.js';
+import * as _p45Mod33 from './p4s2_stalactite_curtain_arch.js';
+import * as _p45Mod34 from './p4s2_star_refraction_plinth.js';
 
 export const PACK_ID = 'pack_c9_deepwell_secret_floors_and_bosses';
 export const PACK_VERSION = '1.0.0';
@@ -1315,6 +1350,41 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_dws_mon_verdigris_ironeater_golem: Object.freeze({ mod: _p2Mod10, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.91, y: 0.0, z: -0.672 }), max: Object.freeze({ x: 0.91, y: 1.932, z: 0.672 }) }) }),
   c9_dws_mon_mirror_prism_beetle: Object.freeze({ mod: _p3Mod0, creature: true, vs: 0.018, bounds: Object.freeze({ min: Object.freeze({ x: -0.603, y: 0.0, z: -0.684 }), max: Object.freeze({ x: 0.603, y: 0.666, z: 0.684 }) }) }),
   c9_dws_str_broken_chain_zipline_well: Object.freeze({ mod: _p3Mod1, vs: 0.035, span: Object.freeze([116, 112, 132]), bounds: Object.freeze({ min: Object.freeze({ x: -1.96, y: 0.0, z: -2.24 }), max: Object.freeze({ x: 1.96, y: 3.78, z: 2.24 }) }), kineticParts: [] }),
+  c9_dws_enc_alchemist_hermetic_cellar: Object.freeze({ mod: _p45Mod0, vs: 0.1, span: Object.freeze([122, 86, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -5.1, y: 0.0, z: -4.2 }), max: Object.freeze({ x: 5.1, y: 8.6, z: 4.2 }) }) }),
+  c9_dws_enc_blind_smith_forgehut: Object.freeze({ mod: _p45Mod1, vs: 0.08, span: Object.freeze([148, 112, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -5.24, y: 0.0, z: -4.24 }), max: Object.freeze({ x: 5.24, y: 8.24, z: 4.24 }) }) }),
+  c9_dws_enc_darkriver_skiff_wharfhouse: Object.freeze({ mod: _p45Mod2, vs: 0.1, span: Object.freeze([120, 82, 108]), bounds: Object.freeze({ min: Object.freeze({ x: -5.6, y: 0.0, z: -5.05 }), max: Object.freeze({ x: 5.6, y: 7.7, z: 5.05 }) }) }),
+  c9_dws_enc_expedition_memorial_camp: Object.freeze({ mod: _p45Mod3, vs: 0.08, span: Object.freeze([136, 96, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -4.84, y: 0.0, z: -3.88 }), max: Object.freeze({ x: 4.84, y: 6.8, z: 3.88 }) }) }),
+  c9_dws_enc_glowspring_rest_pavilion: Object.freeze({ mod: _p45Mod4, vs: 0.08, span: Object.freeze([144, 136, 144]), bounds: Object.freeze({ min: Object.freeze({ x: -4.64, y: 0.0, z: -4.64 }), max: Object.freeze({ x: 4.64, y: 8.4, z: 4.64 }) }) }),
+  c9_dws_enc_lost_miner_stonehut: Object.freeze({ mod: _p45Mod5, vs: 0.08, span: Object.freeze([132, 96, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -4.68, y: 0.0, z: -3.88 }), max: Object.freeze({ x: 4.68, y: 6.8, z: 3.88 }) }) }),
+  c9_dws_enc_myconid_grove_bazaar: Object.freeze({ mod: _p45Mod6, vs: 0.1, span: Object.freeze([112, 104, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -4.6, y: 0.0, z: -4.6 }), max: Object.freeze({ x: 4.6, y: 9.4, z: 4.6 }) }) }),
+  c9_dws_enc_sanctum_bronze_vaulthouse: Object.freeze({ mod: _p45Mod7, vs: 0.1, span: Object.freeze([120, 98, 108]), bounds: Object.freeze({ min: Object.freeze({ x: -5.6, y: 0.0, z: -5.0 }), max: Object.freeze({ x: 5.6, y: 9.5, z: 5.0 }) }) }),
+  c9_dws_enc_subterranean_moss_conservatory: Object.freeze({ mod: _p45Mod8, vs: 0.1, span: Object.freeze([124, 86, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -5.2, y: 0.0, z: -4.2 }), max: Object.freeze({ x: 5.2, y: 8.6, z: 4.2 }) }) }),
+  c9_dws_enc_thermal_steam_dryingshed: Object.freeze({ mod: _p45Mod9, vs: 0.08, span: Object.freeze([148, 108, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -5.16, y: 0.0, z: -4.16 }), max: Object.freeze({ x: 5.16, y: 7.76, z: 4.16 }) }) }),
+  c9_dws_enc_warden_refuge_sanctum: Object.freeze({ mod: _p45Mod10, vs: 0.08, span: Object.freeze([156, 168, 144]), bounds: Object.freeze({ min: Object.freeze({ x: -5.12, y: 0.0, z: -4.48 }), max: Object.freeze({ x: 5.12, y: 10.16, z: 4.48 }) }) }),
+  c9_dws_rel_amethyst_magma_spine: Object.freeze({ mod: _p45Mod11, vs: 0.008, span: Object.freeze([76, 56, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.236, y: 0.0, z: -0.136 }), max: Object.freeze({ x: 0.236, y: 0.408, z: 0.136 }) }) }),
+  c9_dws_rel_cinder_hound_flamefang: Object.freeze({ mod: _p45Mod12, vs: 0.007812, span: Object.freeze([60, 60, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1523, y: 0.0, z: -0.082 }), max: Object.freeze({ x: 0.1523, y: 0.4375, z: 0.082 }) }) }),
+  c9_dws_rel_frostmarrow_quill_scale: Object.freeze({ mod: _p45Mod13, vs: 0.0125, span: Object.freeze([56, 56, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2562, y: 0.0, z: -0.2438 }), max: Object.freeze({ x: 0.2563, y: 0.575, z: 0.2438 }) }) }),
+  c9_dws_rel_giantbat_echo_earbone: Object.freeze({ mod: _p45Mod14, vs: 0.008, span: Object.freeze([68, 76, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.248, y: 0.0, z: -0.116 }), max: Object.freeze({ x: 0.248, y: 0.584, z: 0.116 }) }) }),
+  c9_dws_rel_ironeater_lodestone_core: Object.freeze({ mod: _p45Mod15, vs: 0.007812, span: Object.freeze([54, 54, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.125, y: 0.0, z: -0.125 }), max: Object.freeze({ x: 0.125, y: 0.3281, z: 0.125 }) }) }),
+  c9_dws_rel_lure_wyrm_angler_core: Object.freeze({ mod: _p45Mod16, vs: 0.0125, span: Object.freeze([56, 64, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2125, y: 0.0, z: -0.2062 }), max: Object.freeze({ x: 0.2125, y: 0.675, z: 0.2062 }) }) }),
+  c9_dws_rel_magstorm_ray_voltbone: Object.freeze({ mod: _p45Mod17, vs: 0.008, span: Object.freeze([76, 52, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3, y: 0.0, z: -0.192 }), max: Object.freeze({ x: 0.3, y: 0.344, z: 0.192 }) }) }),
+  c9_dws_rel_prism_refraction_shell: Object.freeze({ mod: _p45Mod18, vs: 0.008, span: Object.freeze([68, 68, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.188, y: 0.0, z: -0.124 }), max: Object.freeze({ x: 0.188, y: 0.528, z: 0.124 }) }) }),
+  c9_dws_rel_spore_crab_lumen_claw: Object.freeze({ mod: _p45Mod19, vs: 0.007812, span: Object.freeze([62, 54, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2109, y: 0.0, z: -0.0938 }), max: Object.freeze({ x: 0.2109, y: 0.3672, z: 0.0938 }) }) }),
+  c9_dws_rel_stalactite_tortoise_shell: Object.freeze({ mod: _p45Mod20, vs: 0.008, span: Object.freeze([68, 56, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -0.22, y: 0.0, z: -0.244 }), max: Object.freeze({ x: 0.22, y: 0.416, z: 0.244 }) }) }),
+  c9_dws_rel_starhusk_mantis_blade: Object.freeze({ mod: _p45Mod21, vs: 0.007812, span: Object.freeze([64, 58, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2148, y: 0.0, z: -0.082 }), max: Object.freeze({ x: 0.2148, y: 0.3828, z: 0.082 }) }) }),
+  c9_dws_str_biolume_moss_stair: Object.freeze({ mod: _p45Mod22, vs: 0.08, span: Object.freeze([128, 108, 144]), bounds: Object.freeze({ min: Object.freeze({ x: -4.36, y: 0.0, z: -5.0 }), max: Object.freeze({ x: 4.36, y: 7.92, z: 5.0 }) }) }),
+  c9_dws_str_bronze_hydro_hatch: Object.freeze({ mod: _p45Mod23, vs: 0.1, span: Object.freeze([112, 78, 102]), bounds: Object.freeze({ min: Object.freeze({ x: -5.2, y: 0.0, z: -4.7 }), max: Object.freeze({ x: 5.2, y: 7.2, z: 4.7 }) }) }),
+  c9_dws_str_counterweight_secret_lift: Object.freeze({ mod: _p45Mod24, vs: 0.1, span: Object.freeze([112, 94, 92]), bounds: Object.freeze({ min: Object.freeze({ x: -4.8, y: 0.0, z: -3.8 }), max: Object.freeze({ x: 4.8, y: 9.4, z: 3.8 }) }) }),
+  c9_dws_str_darkriver_siphon_sluice: Object.freeze({ mod: _p45Mod25, vs: 0.08, span: Object.freeze([140, 104, 132]), bounds: Object.freeze({ min: Object.freeze({ x: -4.44, y: 0.0, z: -4.52 }), max: Object.freeze({ x: 4.44, y: 6.32, z: 4.52 }) }) }),
+  c9_dws_str_deep_vent_ladder_shaft: Object.freeze({ mod: _p45Mod26, vs: 0.08, span: Object.freeze([128, 118, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -4.52, y: 0.0, z: -4.52 }), max: Object.freeze({ x: 4.52, y: 9.2, z: 4.52 }) }) }),
+  c9_dws_str_echo_resonance_seal_pillar: Object.freeze({ mod: _p45Mod27, vs: 0.1, span: Object.freeze([104, 110, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -4.2, y: 0.0, z: -4.2 }), max: Object.freeze({ x: 4.2, y: 10.7, z: 4.2 }) }) }),
+  c9_dws_str_fissure_glimmer_door: Object.freeze({ mod: _p45Mod28, vs: 0.1, span: Object.freeze([120, 88, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -5.6, y: 0.0, z: -4.8 }), max: Object.freeze({ x: 5.6, y: 8.5, z: 4.8 }) }) }),
+  c9_dws_str_inverted_spire_span: Object.freeze({ mod: _p45Mod29, vs: 0.1, span: Object.freeze([134, 96, 92]), bounds: Object.freeze({ min: Object.freeze({ x: -5.9, y: 0.0, z: -3.8 }), max: Object.freeze({ x: 5.9, y: 9.6, z: 3.8 }) }) }),
+  c9_dws_str_minecart_switch_turnout: Object.freeze({ mod: _p45Mod30, vs: 0.08, span: Object.freeze([128, 104, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -4.84, y: 0.0, z: -4.76 }), max: Object.freeze({ x: 4.84, y: 6.88, z: 4.76 }) }) }),
+  c9_dws_str_precursor_wayfinder_stele: Object.freeze({ mod: _p45Mod31, vs: 0.08, span: Object.freeze([140, 112, 140]), bounds: Object.freeze({ min: Object.freeze({ x: -4.68, y: 0.0, z: -4.68 }), max: Object.freeze({ x: 4.68, y: 7.84, z: 4.68 }) }) }),
+  c9_dws_str_runic_pivot_stonewall: Object.freeze({ mod: _p45Mod32, vs: 0.08, span: Object.freeze([152, 124, 136]), bounds: Object.freeze({ min: Object.freeze({ x: -4.96, y: 0.0, z: -4.16 }), max: Object.freeze({ x: 4.96, y: 6.64, z: 4.16 }) }) }),
+  c9_dws_str_stalactite_curtain_arch: Object.freeze({ mod: _p45Mod33, vs: 0.1, span: Object.freeze([112, 102, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -4.6, y: 0.0, z: -3.8 }), max: Object.freeze({ x: 4.6, y: 9.2, z: 3.8 }) }) }),
+  c9_dws_str_star_refraction_plinth: Object.freeze({ mod: _p45Mod34, vs: 0.1, span: Object.freeze([112, 98, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -5.2, y: 0.0, z: -5.2 }), max: Object.freeze({ x: 5.2, y: 9.5, z: 5.2 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

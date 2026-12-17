@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B11",
+  "generatedAt": "2026-12-17T07:33:10.355Z",
+  "entries": [
+    {
+      "id": "c7_town_granary_t2",
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_granary_t2.js",
+      "bytes": 31158,
+      "sha256": "d3f96999f364d7369a9658737e591f1aadc788119f7d32eca19210db9111d39e"
+    },
+    {
+      "id": "c7_town_guild_t1",
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_guild_t1.js",
+      "bytes": 31220,
+      "sha256": "cc4a7cc8ce05605590e1dc21f90b5a39119780193b12adb0552db9b3167ec72a"
+    },
+    {
+      "id": "c7_town_housing_cottage_t1",
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_housing_cottage_t1.js",
+      "bytes": 39799,
+      "sha256": "8abd00723a7caa1e6b43d5c20f29074854e29f52c23c22b880c8a8c4e33f103b"
+    },
+    {
+      "id": "c7_town_lord_manor_t1",
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_lord_manor_t1.js",
+      "bytes": 30870,
+      "sha256": "c9b88d1b69affde66c331fcbc830aa486e01c106440d57559836c1ddffcba514"
+    }
+  ]
+}

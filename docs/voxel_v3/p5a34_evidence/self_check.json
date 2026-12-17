@@ -1,0 +1,63 @@
+{
+  "wave": "P5A34",
+  "session": "S4N_PHASE5",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c10_rdw_fourway_wood_signpost",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p5p_fourway_wood_signpost.js",
+      "ok": true,
+      "lod0Vertices": 20584,
+      "lod1Vertices": 6944,
+      "groundOffsetY": 0,
+      "distinctColorCount": 52,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c10_rdw_rutted_cobble_highway",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p5p_rutted_cobble_highway.js",
+      "ok": true,
+      "lod0Vertices": 36048,
+      "lod1Vertices": 8960,
+      "groundOffsetY": 0,
+      "distinctColorCount": 60,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c10_rdw_shaded_traveler_bench",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p5p_shaded_traveler_bench.js",
+      "ok": true,
+      "lod0Vertices": 26024,
+      "lod1Vertices": 10216,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c10_rdw_uphill_antislip_steps",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p5p_uphill_antislip_steps.js",
+      "ok": true,
+      "lod0Vertices": 18492,
+      "lod1Vertices": 5536,
+      "groundOffsetY": 0,
+      "distinctColorCount": 18,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

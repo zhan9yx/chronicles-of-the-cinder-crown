@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B17",
+  "generatedAt": "2026-12-17T07:47:42.690Z",
+  "entries": [
+    {
+      "id": "c10_rdw_twinpier_covered_bridge",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_twinpier_covered_bridge.js",
+      "bytes": 29947,
+      "sha256": "0ec63170e13787a6831b2d1c0d62ec61d17957df0f2b6eee0d1d28f4c6942fbb"
+    },
+    {
+      "id": "c6_homeland_demon_crystal_sundry_stall",
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_demon_crystal_sundry_stall.js",
+      "bytes": 34784,
+      "sha256": "7a3fbe3f14921fab3d9dd0a76902f1ca15dc8c02dfa55b22a07e351d19a719e1"
+    },
+    {
+      "id": "c6_homeland_dragon_magma_forge_shed",
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dragon_magma_forge_shed.js",
+      "bytes": 40763,
+      "sha256": "a0c38e8aaab72a36ef8bec73f9335f9d93c1bd05f2067e9f55cfad3f4bef8970"
+    },
+    {
+      "id": "c6_homeland_dragon_obsidian_ware_stall",
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dragon_obsidian_ware_stall.js",
+      "bytes": 27386,
+      "sha256": "5f6936b98a634fb9ca47f62754e53e8f6ce5bb2b748ab57ed66c40adc5b4ea75"
+    }
+  ]
+}

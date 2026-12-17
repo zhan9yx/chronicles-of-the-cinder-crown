@@ -1,0 +1,30 @@
+{
+  "wave": "P5A02",
+  "session": "S4N_PHASE5",
+  "entries": [
+    {
+      "id": "c6_lab_miasma_vent_nozzle",
+      "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p5p_miasma_vent_nozzle.js"
+    },
+    {
+      "id": "c6_lab_pendulum_blade_slot",
+      "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p5p_pendulum_blade_slot.js"
+    },
+    {
+      "id": "c6_lab_refraction_conduit_dias",
+      "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p5p_refraction_conduit_dias.js"
+    },
+    {
+      "id": "c6_lab_resonance_sub_cluster",
+      "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p5p_resonance_sub_cluster.js"
+    }
+  ]
+}

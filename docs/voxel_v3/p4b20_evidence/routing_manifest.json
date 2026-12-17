@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B20",
+  "generatedAt": "2026-12-17T07:51:27.540Z",
+  "entries": [
+    {
+      "id": "c6_homeland_human_wheat_market_pavilion",
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_human_wheat_market_pavilion.js",
+      "bytes": 33834,
+      "sha256": "e0962dac2ebad5a8a328fcdfd5259ad1a0dea25d07ed537f42dfb866e375357d"
+    },
+    {
+      "id": "c6_homeland_orc_hide_yurt_lodge",
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_orc_hide_yurt_lodge.js",
+      "bytes": 40413,
+      "sha256": "40fd39dafc99b9002857b782befa938c3a61a552f5a649c635bed675755ccfbb"
+    },
+    {
+      "id": "c6_homeland_orc_pelt_bazaar_stall",
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_orc_pelt_bazaar_stall.js",
+      "bytes": 29629,
+      "sha256": "2d29d1c153f333ccc1d72c4717e2bb1646f670ea3fcd6853b63d606f60bcfbc5"
+    },
+    {
+      "id": "c6_homeland_orc_rib_butcher_shed",
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_orc_rib_butcher_shed.js",
+      "bytes": 27897,
+      "sha256": "0f5080966b204603a7048452684b6cc344344cad331aaf642c35cf8498cacdb1"
+    }
+  ]
+}

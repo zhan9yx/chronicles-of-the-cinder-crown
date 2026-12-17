@@ -1,0 +1,29 @@
+{
+  "wave": "P5F29",
+  "entries": [
+    {
+      "id": "c2_relic_a_cursed_weeping_obsidian_mirror",
+      "packId": "pack_c2_relics_artifacts_curios",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/relics_artifacts/p5r_a_cursed_weeping_obsidian_mirror.js"
+    },
+    {
+      "id": "c2_relic_a_otherworld_pocket_chronometer",
+      "packId": "pack_c2_relics_artifacts_curios",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/relics_artifacts/p5r_a_otherworld_pocket_chronometer.js"
+    },
+    {
+      "id": "c2_relic_b_copperanvil_slag_fire_heartstone",
+      "packId": "pack_c2_relics_artifacts_curios",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/relics_artifacts/p5r_b_copperanvil_slag_fire_heartstone.js"
+    },
+    {
+      "id": "c2_relic_b_cursed_bloodthorn_chalice",
+      "packId": "pack_c2_relics_artifacts_curios",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/relics_artifacts/p5r_b_cursed_bloodthorn_chalice.js"
+    }
+  ]
+}

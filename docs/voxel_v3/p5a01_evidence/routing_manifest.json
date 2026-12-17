@@ -1,0 +1,30 @@
+{
+  "wave": "P5A01",
+  "session": "S4N_PHASE5",
+  "entries": [
+    {
+      "id": "c4_ms_relic_golden_sheaf_champion_chalice",
+      "packId": "pack_c4_culture_morningstar_harvest_tourney",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/morningstar_harvest_tourney/p5r_golden_sheaf_champion_chalice.js"
+    },
+    {
+      "id": "c6_lab_aether_master_crystal",
+      "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p5p_aether_master_crystal.js"
+    },
+    {
+      "id": "c6_lab_astrolabe_brass_altar",
+      "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p5p_astrolabe_brass_altar.js"
+    },
+    {
+      "id": "c6_lab_levitation_anchor_stele",
+      "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p5p_levitation_anchor_stele.js"
+    }
+  ]
+}

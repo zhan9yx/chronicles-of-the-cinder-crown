@@ -1,0 +1,282 @@
+{
+  "wave": "P5B19",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_furn_guild_dossier_cabinet",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_guild_dossier_cabinet.js",
+      "bytes": 36871,
+      "sha256": "d1080daedbedd2004cac556143a18ba7aa17858c828ee832cd354a127b40d77e",
+      "lod0": {
+        "vertices": 32284,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 2.42,
+        "distinctColorCount": 3645,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 156,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "writing_desk_flap",
+            "pos": [
+              0.01,
+              0.9,
+              0.25
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.08,
+            "worldMinY": 0.9,
+            "worldMaxY": 0.98,
+            "verts": 1340
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 13276,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 2.44
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_furn_lute_chord_rack",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_lute_chord_rack.js",
+      "bytes": 23475,
+      "sha256": "71927cc015a7a1ca4d84261036fae9dba78b36e5fb33deced315d1e53bb60695",
+      "lod0": {
+        "vertices": 34300,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 2.048,
+        "distinctColorCount": 4344,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 536,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "luthier_metronome_pendulum",
+            "pos": [
+              0.584,
+              0.608,
+              0.2
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.288,
+            "worldMinY": 0.608,
+            "worldMaxY": 0.896,
+            "verts": 400
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 16556,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 2.048
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_furn_mortar_dosing_desk",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_mortar_dosing_desk.js",
+      "bytes": 24374,
+      "sha256": "0e8833d16307448b3b2d3dd3196d8c05294ebffab60b33fe5740d3dc1f5895bd",
+      "lod0": {
+        "vertices": 29068,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.7,
+        "distinctColorCount": 2824,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 304,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "dosing_balance_beam",
+            "pos": [
+              -0.46,
+              1.24,
+              0.06
+            ],
+            "localMinY": -0.24,
+            "localMaxY": 0,
+            "worldMinY": 1,
+            "worldMaxY": 1.24,
+            "verts": 1008
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 12244,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.72
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "surface",
+          "storage",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_furn_movable_type_press",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_movable_type_press.js",
+      "bytes": 24954,
+      "sha256": "828dc83e73025f2b840316c02859d6cf053699f73e66878bcf0719bc1d39cf6e",
+      "lod0": {
+        "vertices": 44452,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.792,
+        "distinctColorCount": 2732,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 172,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "press_screw_lever",
+            "pos": [
+              -0.28,
+              1.344,
+              -0.056
+            ],
+            "localMinY": -0.288,
+            "localMaxY": 0.208,
+            "worldMinY": 1.056,
+            "worldMaxY": 1.552,
+            "verts": 4656
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 22048,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.792
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "storage",
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon04"
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "wave": "P5F01",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c3_as_dish_highland_frost_tea_astrolabe_set",
+      "part": "D",
+      "ok": true,
+      "lod0": 25060,
+      "lod1": 6960,
+      "lodRatio": 0.2777,
+      "drawCalls": 4,
+      "colors": 4014,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "glazed_ceramic",
+        "emissive_glow",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c3_as_dish_starlight_lotus_seed_porridge",
+      "part": "D",
+      "ok": true,
+      "lod0": 19848,
+      "lod1": 4476,
+      "lodRatio": 0.2255,
+      "drawCalls": 4,
+      "colors": 3233,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "glazed_ceramic",
+        "translucent_crystal",
+        "emissive_rune"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c3_cw_dish_expedition_tin_braised_beef_pie",
+      "part": "D",
+      "ok": true,
+      "lod0": 17208,
+      "lod1": 4456,
+      "lodRatio": 0.2589,
+      "drawCalls": 4,
+      "colors": 2777,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c3_cw_dish_siphon_copper_spiced_coffee_set",
+      "part": "D",
+      "ok": true,
+      "lod0": 18792,
+      "lod1": 5256,
+      "lodRatio": 0.2797,
+      "drawCalls": 4,
+      "colors": 3617,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "glazed_ceramic",
+        "translucent_crystal",
+        "emissive_glow"
+      ],
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B28",
+  "generatedAt": "2026-12-17T08:15:55.091Z",
+  "entries": [
+    {
+      "id": "c7_dw_camp_dark_river_boatyard",
+      "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_dark_river_boatyard.js",
+      "bytes": 30956,
+      "sha256": "ec0e943559d8f11567f1c1fd2ac840bb1f597e5d9e1736f228b8f2b00b13bd03"
+    },
+    {
+      "id": "c7_dw_camp_glowmoss_apothecary",
+      "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_glowmoss_apothecary.js",
+      "bytes": 40945,
+      "sha256": "97711b39f6c590239f29dbd18123aa77676ea0983d76b45f95493819775af4f4"
+    },
+    {
+      "id": "c7_dw_camp_outpost_pavilion",
+      "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_outpost_pavilion.js",
+      "bytes": 36491,
+      "sha256": "adc77f57a17bd5aefe13f97e6bde9b924e3b17142ca3d42215697a603e58f8c4"
+    },
+    {
+      "id": "c7_dw_camp_winch_cage_station",
+      "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_winch_cage_station.js",
+      "bytes": 39281,
+      "sha256": "f132132ef7393eb9c6bce81f2394bb6402e68c798769a989b5d9719463cfb23e"
+    }
+  ]
+}

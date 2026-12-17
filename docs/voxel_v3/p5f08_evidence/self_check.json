@@ -1,0 +1,78 @@
+{
+  "wave": "P5F08",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c4_mf_dish_five_flower_cooling_tea_bamboo_jug",
+      "part": "D",
+      "ok": true,
+      "lod0": 28996,
+      "lod1": 8156,
+      "lodRatio": 0.2813,
+      "drawCalls": 4,
+      "colors": 4240,
+      "minY": 0,
+      "mats": [
+        "matte_organic",
+        "metallic_forged",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c4_mf_dish_herbal_tortoise_jelly_honey_bowl",
+      "part": "D",
+      "ok": true,
+      "lod0": 26924,
+      "lod1": 5468,
+      "lodRatio": 0.2031,
+      "drawCalls": 3,
+      "colors": 4355,
+      "minY": 0,
+      "mats": [
+        "glazed_ceramic",
+        "translucent_crystal",
+        "matte_voxel"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c4_ms_dish_braided_honey_brioche_basket",
+      "part": "D",
+      "ok": true,
+      "lod0": 26956,
+      "lod1": 5504,
+      "lodRatio": 0.2042,
+      "drawCalls": 4,
+      "colors": 4880,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c4_ms_dish_cinnamon_baked_apple_cider_mug",
+      "part": "D",
+      "ok": true,
+      "lod0": 19292,
+      "lod1": 5592,
+      "lodRatio": 0.2899,
+      "drawCalls": 4,
+      "colors": 5251,
+      "minY": 0,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "errors": []
+    }
+  ]
+}

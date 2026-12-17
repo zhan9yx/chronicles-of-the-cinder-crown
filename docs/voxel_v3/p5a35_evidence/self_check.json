@@ -1,0 +1,63 @@
+{
+  "wave": "P5A35",
+  "session": "S4N_PHASE5",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c11_mch_alchemy_copper_still_tower",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5p_alchemy_copper_still_tower.js",
+      "ok": true,
+      "lod0Vertices": 56908,
+      "lod1Vertices": 14124,
+      "groundOffsetY": 0,
+      "distinctColorCount": 68,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c11_mch_clockwork_chime_calibrator",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5p_clockwork_chime_calibrator.js",
+      "ok": true,
+      "lod0Vertices": 16332,
+      "lod1Vertices": 7120,
+      "groundOffsetY": 0,
+      "distinctColorCount": 39,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c11_mch_honey_spin_extractor_vat",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5p_honey_spin_extractor_vat.js",
+      "ok": true,
+      "lod0Vertices": 25488,
+      "lod1Vertices": 8636,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c11_mch_icehouse_pulley_hoist",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5p_icehouse_pulley_hoist.js",
+      "ok": true,
+      "lod0Vertices": 33384,
+      "lod1Vertices": 10708,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

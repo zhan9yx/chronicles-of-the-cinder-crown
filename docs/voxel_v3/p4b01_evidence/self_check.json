@@ -1,0 +1,401 @@
+{
+  "wave": "P4B01",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c1_lab_enclave_deep_forge_rail_outpost",
+      "modulePath": "src/content/packs/labyrinth_structures/p4s2_deep_forge_rail_outpost.js",
+      "bytes": 40878,
+      "sha256": "8469277eebe03ef9993c4df5d70b38226790b588254de3902ca2b717ab4da880",
+      "lod0": {
+        "vertices": 216416,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 14,
+        "distinctColorCount": 4113,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 312,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "rail_turntable_deck",
+            "pos": [
+              -3.9,
+              0.2,
+              4.95
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.3,
+            "worldMinY": 0.2,
+            "worldMaxY": 0.5,
+            "verts": 1188
+          },
+          {
+            "name": "hopper_chute_gate",
+            "pos": [
+              -3.9,
+              3.2,
+              -0.45
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.6,
+            "worldMinY": 3.2,
+            "worldMaxY": 3.8,
+            "verts": 616
+          },
+          {
+            "name": "forge_chimney_damper_cap",
+            "pos": [
+              6.6,
+              13.4,
+              -0.45
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.6,
+            "worldMinY": 13.4,
+            "worldMaxY": 14,
+            "verts": 1064
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 93984,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 14
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 9,
+        "portKinds": [
+          "door",
+          "counter",
+          "station",
+          "rest",
+          "water",
+          "storage",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 18,
+        "clothParts": 10,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.2,
+          3.8
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c1_labyrinth_structures_enclaves",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_lab_enclave_shadow_caravan_delver_camp",
+      "modulePath": "src/content/packs/labyrinth_structures/p4s2_shadow_caravan_delver_camp.js",
+      "bytes": 50883,
+      "sha256": "19f0ed5eeda953d5cb65c34ad51de3e737405fc1d5a2398cca8d8f240983dfea",
+      "lod0": {
+        "vertices": 103812,
+        "draws": 9,
+        "bufMinY": 0,
+        "bufMaxY": 11.2,
+        "distinctColorCount": 3622,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 256,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "wharf_crane_pulley",
+            "pos": [
+              -2.95,
+              2.8,
+              4.45
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.4,
+            "worldMinY": 2.8,
+            "worldMaxY": 4.2,
+            "verts": 304
+          },
+          {
+            "name": "watchtower_signal_vane",
+            "pos": [
+              -5.05,
+              10.3,
+              -3.85
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.9,
+            "worldMinY": 10.3,
+            "worldMaxY": 11.2,
+            "verts": 320
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 53760,
+        "draws": 9,
+        "bufMinY": 0,
+        "bufMaxY": 11.1
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 8,
+        "portKinds": [
+          "door",
+          "counter",
+          "text",
+          "light",
+          "rest",
+          "water",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 23,
+        "clothParts": 8,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.4,
+          3.8
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c1_labyrinth_structures_enclaves",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_lab_enclave_sunken_crown_cistern_ward",
+      "modulePath": "src/content/packs/labyrinth_structures/p4s2_sunken_crown_cistern_ward.js",
+      "bytes": 51306,
+      "sha256": "35d6679f4e6b06568ae5c0e96a303bc2983e8a111030424b0cfd498e9964f11a",
+      "lod0": {
+        "vertices": 156348,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 11.2,
+        "distinctColorCount": 6097,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 380,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "cistern_sluice_gate_wheel",
+            "pos": [
+              0,
+              2.56,
+              -3.32
+            ],
+            "localMinY": -0.6,
+            "localMaxY": 0.6,
+            "worldMinY": 1.96,
+            "worldMaxY": 3.16,
+            "verts": 1448
+          },
+          {
+            "name": "cistern_crown_weathervane",
+            "pos": [
+              0,
+              10.88,
+              -0.2
+            ],
+            "localMinY": -0.32,
+            "localMaxY": 0.32,
+            "worldMinY": 10.56,
+            "worldMaxY": 11.2,
+            "verts": 436
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 72444,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 11.28
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 7,
+        "portKinds": [
+          "door",
+          "water",
+          "control",
+          "counter",
+          "storage",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 10,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.8,
+          4
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c1_labyrinth_structures_enclaves",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_settle_planner_coastal_harbor_port",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_coastal_harbor_port.js",
+      "bytes": 39807,
+      "sha256": "2f1a9c2c51f1adeb0019b70ee8ab1e0775cc98a06a740c82b717a4f87b0141f7",
+      "lod0": {
+        "vertices": 102936,
+        "draws": 12,
+        "bufMinY": 0,
+        "bufMaxY": 14.5,
+        "distinctColorCount": 5589,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 448,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "harbor_cargo_crane_boom",
+            "pos": [
+              -6.6,
+              3.2,
+              4.9
+            ],
+            "localMinY": -0.1,
+            "localMaxY": 1.1,
+            "worldMinY": 3.1,
+            "worldMaxY": 4.3,
+            "verts": 912
+          },
+          {
+            "name": "harbor_customs_gate_leaf",
+            "pos": [
+              -1.4,
+              0.7,
+              0.5
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.3,
+            "worldMinY": 0.7,
+            "worldMaxY": 3,
+            "verts": 900
+          },
+          {
+            "name": "harbor_lighthouse_fresnel",
+            "pos": [
+              5.9,
+              11.8,
+              -4.2
+            ],
+            "localMinY": -0.4,
+            "localMaxY": 0.4,
+            "worldMinY": 11.4,
+            "worldMaxY": 12.2,
+            "verts": 776
+          },
+          {
+            "name": "harbor_semaphore_vane",
+            "pos": [
+              5.9,
+              14.2,
+              -4.2
+            ],
+            "localMinY": -0.1,
+            "localMaxY": 0.3,
+            "worldMinY": 14.1,
+            "worldMaxY": 14.5,
+            "verts": 300
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 48908,
+        "draws": 12,
+        "bufMinY": 0,
+        "bufMaxY": 14.7
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "counter",
+          "storage",
+          "control",
+          "station",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 15,
+        "clothParts": 6,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.7,
+          4.5
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c1_settlement_layouts_landmarks",
+      "owner": "neon04"
+    }
+  ]
+}

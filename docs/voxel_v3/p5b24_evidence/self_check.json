@@ -1,0 +1,281 @@
+{
+  "wave": "P5B24",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c9_exh_bard_tip_coffer_stand",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_bard_tip_coffer_stand.js",
+      "bytes": 20893,
+      "sha256": "707acf6ae9e56521facd346ea17e5432a00bb195aaab35eb790d0e979dae2f9d",
+      "lod0": {
+        "vertices": 29252,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 1.485,
+        "distinctColorCount": 3131,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 196,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "bard_tip_coffer_lid",
+            "pos": [
+              0,
+              0.93,
+              -0.18
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.33,
+            "worldMinY": 0.93,
+            "worldMaxY": 1.26,
+            "verts": 2108
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 10572,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 1.5
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "storage",
+          "control",
+          "text",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_exh_behemoth_skull_plinth",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_behemoth_skull_plinth.js",
+      "bytes": 29779,
+      "sha256": "afac0d9a4c45cb366b2c743459001fd853a6bf35dfd1c204425d770ae47d4a28",
+      "lod0": {
+        "vertices": 40604,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 2.15,
+        "distinctColorCount": 4560,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 504,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "behemoth_skull_turntable",
+            "pos": [
+              0,
+              0.875,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.275,
+            "worldMinY": 0.875,
+            "worldMaxY": 2.15,
+            "verts": 18920
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 15836,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 2.175
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_exh_caravan_sample_wagon",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_caravan_sample_wagon.js",
+      "bytes": 36951,
+      "sha256": "5a527c0d1207822411b4e2e5aa9ccb2785f54e2e524ecd3b2e32a95f20ff0c86",
+      "lod0": {
+        "vertices": 89792,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 2.18,
+        "distinctColorCount": 6611,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 508,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "caravan_trade_bell",
+            "pos": [
+              0.79,
+              1.26,
+              -0.63
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.28,
+            "worldMinY": 1.26,
+            "worldMaxY": 1.54,
+            "verts": 1636
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 39344,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 2.2
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "storage",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_exh_carrier_dove_post_pillar",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_carrier_dove_post_pillar.js",
+      "bytes": 24858,
+      "sha256": "ed0ccb850eda4a83a068f5a333990e2753bd249ab55d892cf91517ae5be4cb82",
+      "lod0": {
+        "vertices": 29000,
+        "draws": 4,
+        "bufMinY": 0,
+        "bufMaxY": 2.26,
+        "distinctColorCount": 3840,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 252,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "mail_slot_brass_flap",
+            "pos": [
+              -0.01,
+              1.18,
+              0.2
+            ],
+            "localMinY": -0.1,
+            "localMaxY": 0,
+            "worldMinY": 1.08,
+            "worldMaxY": 1.18,
+            "verts": 292
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 9880,
+        "draws": 4,
+        "bufMinY": 0,
+        "bufMaxY": 2.24
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "storage",
+          "control",
+          "surface",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon04"
+    }
+  ]
+}

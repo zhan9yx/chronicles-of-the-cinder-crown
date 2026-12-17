@@ -1,0 +1,437 @@
+{
+  "wave": "P4B26",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c6_lab_safehouse_ward_stele",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_safehouse_ward_stele.js",
+      "bytes": 26367,
+      "sha256": "a251f1928eb4bdc469f66c6c4e0939db1cf00310883acfec2cb6bd71447936f4",
+      "lod0": {
+        "vertices": 56224,
+        "draws": 15,
+        "bufMinY": 0,
+        "bufMaxY": 9.5,
+        "distinctColorCount": 3491,
+        "emissive": {
+          "buffers": 6,
+          "vertices": 2280,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "floating_ward_ring",
+            "pos": [
+              0,
+              4.1,
+              0
+            ],
+            "localMinY": -0.2,
+            "localMaxY": 0.2,
+            "worldMinY": 3.9,
+            "worldMaxY": 4.3,
+            "verts": 1732
+          },
+          {
+            "name": "sanctuary_astrolabe_wheel",
+            "pos": [
+              0,
+              5.8,
+              0
+            ],
+            "localMinY": -0.2,
+            "localMaxY": 0.2,
+            "worldMinY": 5.6,
+            "worldMaxY": 6,
+            "verts": 2288
+          },
+          {
+            "name": "front_ward_lantern_left",
+            "pos": [
+              -1,
+              4.2,
+              3
+            ],
+            "localMinY": -0.85,
+            "localMaxY": 0.05,
+            "worldMinY": 3.35,
+            "worldMaxY": 4.25,
+            "verts": 420
+          },
+          {
+            "name": "front_ward_lantern_right",
+            "pos": [
+              0.9,
+              4.2,
+              3
+            ],
+            "localMinY": -0.85,
+            "localMaxY": 0.05,
+            "worldMinY": 3.35,
+            "worldMaxY": 4.25,
+            "verts": 420
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 28468,
+        "draws": 15,
+        "bufMinY": 0,
+        "bufMaxY": 9.4
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "control",
+          "seat",
+          "water",
+          "counter",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.7
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c11_trp_biolume_spore_safe_lodge",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_biolume_spore_safe_lodge.js",
+      "bytes": 38551,
+      "sha256": "f5def9770e3a5c070aaa8f283ec60e90b7a03c810454d7b1db4cd9595f875ed0",
+      "lod0": {
+        "vertices": 78688,
+        "draws": 15,
+        "bufMinY": 0,
+        "bufMaxY": 9.12,
+        "distinctColorCount": 3870,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 2904,
+          "materialKeys": [
+            "emissive_rune",
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "spore_lodge_rear_door",
+            "pos": [
+              0.04,
+              0.48,
+              -3.44
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.92,
+            "worldMinY": 0.48,
+            "worldMaxY": 2.4,
+            "verts": 1168
+          },
+          {
+            "name": "spore_filter_fan",
+            "pos": [
+              0,
+              3.28,
+              2.88
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.96,
+            "worldMinY": 3.28,
+            "worldMaxY": 4.24,
+            "verts": 1116
+          },
+          {
+            "name": "dew_chime_spinner",
+            "pos": [
+              0,
+              8.32,
+              -0.4
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 8.32,
+            "worldMaxY": 9.12,
+            "verts": 476
+          },
+          {
+            "name": "expedition_camp_sign",
+            "pos": [
+              -1.44,
+              2,
+              3.2
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.88,
+            "worldMinY": 2,
+            "worldMaxY": 2.88,
+            "verts": 332
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 43024,
+        "draws": 15,
+        "bufMinY": 0,
+        "bufMaxY": 9.12
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "control",
+          "station",
+          "water",
+          "storage",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 6,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.4
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c11_deepwell_traps_puzzles_and_camps",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c11_trp_geode_ward_timber_cabin",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_geode_ward_timber_cabin.js",
+      "bytes": 38486,
+      "sha256": "7bfd5f248246260b60b520d46078425b87178b3bb64b699878de327463596330",
+      "lod0": {
+        "vertices": 85792,
+        "draws": 11,
+        "bufMinY": 0,
+        "bufMaxY": 8.24,
+        "distinctColorCount": 4000,
+        "emissive": {
+          "buffers": 5,
+          "vertices": 1296,
+          "materialKeys": [
+            "emissive_rune",
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "geode_cabin_door",
+            "pos": [
+              -0.64,
+              0.56,
+              1.64
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.4,
+            "worldMinY": 0.56,
+            "worldMaxY": 2.96,
+            "verts": 1092
+          },
+          {
+            "name": "geode_ward_prism_rotor",
+            "pos": [
+              -0.04,
+              7.6,
+              2.52
+            ],
+            "localMinY": -0.44,
+            "localMaxY": 0.44,
+            "worldMinY": 7.16,
+            "worldMaxY": 8.04,
+            "verts": 548
+          },
+          {
+            "name": "geode_porch_lantern",
+            "pos": [
+              -0.04,
+              3.68,
+              3
+            ],
+            "localMinY": -0.64,
+            "localMaxY": 0,
+            "worldMinY": 3.04,
+            "worldMaxY": 3.68,
+            "verts": 600
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 40364,
+        "draws": 11,
+        "bufMinY": 0,
+        "bufMaxY": 8.32
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "seat",
+          "storage",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "waterPools": 2,
+        "waterFlows": 0,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.56
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c11_deepwell_traps_puzzles_and_camps",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c11_trp_icecavern_stove_felt_tent",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_icecavern_stove_felt_tent.js",
+      "bytes": 42814,
+      "sha256": "201fd067ec1b8ee6ab8636303209fbf90f73291848a55483060a4499ec780821",
+      "lod0": {
+        "vertices": 107060,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 8.24,
+        "distinctColorCount": 5963,
+        "emissive": {
+          "buffers": 3,
+          "vertices": 344,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "icecavern_chimney_turbine",
+            "pos": [
+              -0.08,
+              7.6,
+              -0.8
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.64,
+            "worldMinY": 7.6,
+            "worldMaxY": 8.24,
+            "verts": 1032
+          },
+          {
+            "name": "icecavern_vestibule_door",
+            "pos": [
+              0.64,
+              0.8,
+              2.32
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.24,
+            "worldMinY": 0.8,
+            "worldMaxY": 3.04,
+            "verts": 560
+          },
+          {
+            "name": "icecavern_wind_lantern",
+            "pos": [
+              -0.08,
+              3.52,
+              3.24
+            ],
+            "localMinY": -0.8,
+            "localMaxY": 0,
+            "worldMinY": 2.72,
+            "worldMaxY": 3.52,
+            "verts": 432
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 51136,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 8.24
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 7,
+        "portKinds": [
+          "door",
+          "station",
+          "rest",
+          "storage",
+          "water",
+          "light",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 8,
+        "waterPools": 2,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.8
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c11_deepwell_traps_puzzles_and_camps",
+      "owner": "neon04"
+    }
+  ]
+}

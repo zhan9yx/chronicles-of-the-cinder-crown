@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B13",
+  "generatedAt": "2026-12-17T09:23:16.922Z",
+  "entries": [
+    {
+      "id": "c4_ms_furn_heraldic_lance_armor_rack",
+      "packId": "pack_c4_culture_morningstar_harvest_tourney",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/morningstar_harvest_tourney/p5f_heraldic_lance_armor_rack.js",
+      "bytes": 27738,
+      "sha256": "d6d6bcf1c4a48e6311adf5ffaf3cbc978b8f583623e6ffab0955a65bf70950de"
+    },
+    {
+      "id": "c4_pi_furn_giant_clam_pearl_lamp_pedestal",
+      "packId": "pack_c4_culture_pelagic_coral_sanctuary_regatta",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/p5f_giant_clam_pearl_lamp_pedestal.js",
+      "bytes": 19441,
+      "sha256": "02fe32ad9cd43e30808bfa335079876aff25f2707cb85f4bbea66a40a49437e5"
+    },
+    {
+      "id": "c4_pi_furn_mother_of_pearl_inlay_bench",
+      "packId": "pack_c4_culture_pelagic_coral_sanctuary_regatta",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/p5f_mother_of_pearl_inlay_bench.js",
+      "bytes": 25205,
+      "sha256": "dfab8f0c94b2b82c2573e48a5756f42b5d369e7d271803e324530f9f4a7b229a"
+    },
+    {
+      "id": "c6_home_beeswax_candle_bench",
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_beeswax_candle_bench.js",
+      "bytes": 22292,
+      "sha256": "6bcfe27cc7f94a2d6e81378c0566525af0bb5801f741d4aafc21a3c8c9f52aaa"
+    }
+  ]
+}

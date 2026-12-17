@@ -1,0 +1,30 @@
+{
+  "wave": "P5A14",
+  "session": "S4N_PHASE5",
+  "entries": [
+    {
+      "id": "c8_art_insect_amber_display_case",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_insect_amber_display_case.js"
+    },
+    {
+      "id": "c8_art_muttonfat_porcelain_pot",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_muttonfat_porcelain_pot.js"
+    },
+    {
+      "id": "c8_art_nautical_brass_sextant",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_nautical_brass_sextant.js"
+    },
+    {
+      "id": "c8_art_nightvision_cateye_tonic",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_nightvision_cateye_tonic.js"
+    }
+  ]
+}

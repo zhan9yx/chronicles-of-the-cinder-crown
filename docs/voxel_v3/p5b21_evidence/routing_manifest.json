@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B21",
+  "generatedAt": "2026-12-17T09:43:08.570Z",
+  "entries": [
+    {
+      "id": "c8_shop_furn_stepped_book_wall",
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_stepped_book_wall.js",
+      "bytes": 20558,
+      "sha256": "b82061dea081ea081e692de81e0870d672b825869aa97365b04c8dcfb05bbcfc"
+    },
+    {
+      "id": "c8_shop_furn_tactical_sand_table",
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_tactical_sand_table.js",
+      "bytes": 32708,
+      "sha256": "165098922db5becaabdcb1290da14c48b1672d3d8a9d20131ec70c2da8080500"
+    },
+    {
+      "id": "c8_shop_furn_tailor_cutting_table",
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_tailor_cutting_table.js",
+      "bytes": 35997,
+      "sha256": "0e6d4c8d440abb5236ff550a15a732292259b288524da291898c1e66848567d5"
+    },
+    {
+      "id": "c8_str_cobbler_tinker_rig",
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p5f_cobbler_tinker_rig.js",
+      "bytes": 32858,
+      "sha256": "d50994d710ed8499405cb68aaf8d61352ee4b8a6cb40b0c30ed5c70630987251"
+    }
+  ]
+}

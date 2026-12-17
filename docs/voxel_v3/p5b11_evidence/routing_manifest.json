@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B11",
+  "generatedAt": "2026-12-17T09:19:25.524Z",
+  "entries": [
+    {
+      "id": "c3_pi_furn_driftwood_pearl_barter_counter",
+      "packId": "pack_c3_culture_pelagic_eight_isles",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/pelagic_eight_isles/p5f_driftwood_pearl_barter_counter.js",
+      "bytes": 26734,
+      "sha256": "8b0d0f8ac4cf2275c85ef18f3827d5d1f15738b117d9df8f599d282ddd8a6eb6"
+    },
+    {
+      "id": "c3_sk_furn_carved_eagle_falcon_perch_chest",
+      "packId": "pack_c3_culture_steppe_nomad_khanate",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p5f_carved_eagle_falcon_perch_chest.js",
+      "bytes": 26684,
+      "sha256": "425d7870bc646c4be99cf5a2e4d689b5494c9277cd87fc3c0281fe0d7ad01f0a"
+    },
+    {
+      "id": "c4_as_furn_illuminated_vellum_copyist_desk",
+      "packId": "pack_c4_culture_astral_order_scriptorium_sanctuary",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p5f_illuminated_vellum_copyist_desk.js",
+      "bytes": 31388,
+      "sha256": "469ea02bd2d39c446b5c0680cd5a6be3c9853b712200d529c23f725bd7f0ff87"
+    },
+    {
+      "id": "c4_cw_furn_pedal_gear_precision_lathe",
+      "packId": "pack_c4_culture_clockwork_grand_orrery_foundry",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p5f_pedal_gear_precision_lathe.js",
+      "bytes": 26206,
+      "sha256": "4537a6b05d928547f7c35665f43a3931b01bd27b75091cba4203a691a0030886"
+    }
+  ]
+}

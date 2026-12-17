@@ -26,6 +26,12 @@ import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './cul_p2_wooden_saltrake_rack.js';
 import * as _p3Mod0 from './p3a_brine_lift_windwheel.js';
 import * as _p3Mod1 from './p3a_ironpan_salt_hearth.js';
+import * as _p45Mod0 from './p5p_bamboo_crabpot_stack.js';
+import * as _p45Mod1 from './p5p_burlap_salt_barrow.js';
+import * as _p45Mod2 from './p5p_hawser_wrapped_piling.js';
+import * as _p45Mod3 from './p5p_matted_white_saltmound.js';
+import * as _p45Mod4 from './p5p_salinity_float_vat.js';
+import * as _p45Mod5 from './p5p_sunfish_bamboo_trestle.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -350,6 +356,12 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c10_cst_wooden_saltrake_rack: Object.freeze({ mod: _p2Mod0, vs: 0.012, span: Object.freeze([92, 96, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.528, y: 0.0, z: -0.24 }), max: Object.freeze({ x: 0.528, y: 1.152, z: 0.24 }) }) }),
   c10_cst_brine_lift_windwheel: Object.freeze({ mod: _p3Mod0, vs: 0.04, span: Object.freeze([116, 128, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -2.16, y: 0.0, z: -1.68 }), max: Object.freeze({ x: 2.16, y: 4.88, z: 1.68 }) }), kineticParts: [], furnishingMeta: {"itemId": "c10_cst_brine_lift_windwheel", "category": "biome_wonder", "interactionSockets": [{"id": "catwalk_maintenance_stand", "role": "operate", "position": [-0.52, 1.84, 0.6], "facing": [0, 0, -1]}, {"id": "salt_harvest_tub_access", "role": "gather", "position": [0.92, 0.12, -1.12], "facing": [0, 0, 1]}]} }),
   c10_cst_ironpan_salt_hearth: Object.freeze({ mod: _p3Mod1, vs: 0.008, span: Object.freeze([148, 128, 120]), bounds: Object.freeze({ min: Object.freeze({ x: -0.548, y: 0.0, z: -0.416 }), max: Object.freeze({ x: 0.548, y: 0.96, z: 0.416 }) }), kineticParts: [], furnishingMeta: {"interactionSockets": [{"id": "front_stoking_hearth", "actionId": "craft", "actorAnchor": "feet", "approachLocal": {"position": {"x": 0, "y": 0, "z": 0.92}, "yaw": 3.141592653589793}, "contactLocal": {"position": {"x": 0, "y": 0, "z": 0.62}, "yaw": 3.141592653589793}, "exitLocal": {"position": {"x": 0, "y": 0, "z": 0.98}, "yaw": 3.141592653589793}}]} }),
+  c10_cst_bamboo_crabpot_stack: Object.freeze({ mod: _p45Mod0, vs: 0.02, span: Object.freeze([78, 82, 62]), bounds: Object.freeze({ min: Object.freeze({ x: -0.64, y: 0.0, z: -0.42 }), max: Object.freeze({ x: 0.64, y: 1.52, z: 0.42 }) }) }),
+  c10_cst_burlap_salt_barrow: Object.freeze({ mod: _p45Mod1, vs: 0.018, span: Object.freeze([68, 74, 120]), bounds: Object.freeze({ min: Object.freeze({ x: -0.477, y: 0.0, z: -0.972 }), max: Object.freeze({ x: 0.477, y: 1.242, z: 0.972 }) }) }),
+  c10_cst_hawser_wrapped_piling: Object.freeze({ mod: _p45Mod2, vs: 0.018, span: Object.freeze([81, 112, 77]), bounds: Object.freeze({ min: Object.freeze({ x: -0.657, y: 0.0, z: -0.621 }), max: Object.freeze({ x: 0.657, y: 1.944, z: 0.621 }) }) }),
+  c10_cst_matted_white_saltmound: Object.freeze({ mod: _p45Mod3, vs: 0.025, span: Object.freeze([86, 74, 84]), bounds: Object.freeze({ min: Object.freeze({ x: -0.925, y: 0.0, z: -0.9 }), max: Object.freeze({ x: 0.925, y: 1.6, z: 0.9 }) }) }),
+  c10_cst_salinity_float_vat: Object.freeze({ mod: _p45Mod4, vs: 0.02, span: Object.freeze([76, 82, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.55, y: 0.0, z: -0.39 }), max: Object.freeze({ x: 0.55, y: 1.54, z: 0.39 }) }) }),
+  c10_cst_sunfish_bamboo_trestle: Object.freeze({ mod: _p45Mod5, vs: 0.02, span: Object.freeze([92, 92, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.78, y: 0.0, z: -0.31 }), max: Object.freeze({ x: 0.78, y: 1.7, z: 0.31 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

@@ -1,0 +1,30 @@
+{
+  "wave": "P5A30",
+  "session": "S4N_PHASE5",
+  "entries": [
+    {
+      "id": "c10_dsv_obsidian_blade_cluster",
+      "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/biomes/desert_oasis_and_volcanic_landforms/p5p_obsidian_blade_cluster.js"
+    },
+    {
+      "id": "c10_dsv_porous_pumice_scree_heap",
+      "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/biomes/desert_oasis_and_volcanic_landforms/p5p_porous_pumice_scree_heap.js"
+    },
+    {
+      "id": "c10_dsv_wind_honeycomb_tafoni",
+      "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/biomes/desert_oasis_and_volcanic_landforms/p5p_wind_honeycomb_tafoni.js"
+    },
+    {
+      "id": "c10_frm_birch_wattle_hurdle",
+      "packId": "pack_c10_farmlands_pastures_and_fences",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/p5p_birch_wattle_hurdle.js"
+    }
+  ]
+}

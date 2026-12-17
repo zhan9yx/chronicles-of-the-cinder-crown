@@ -1,0 +1,79 @@
+{
+  "wave": "P5F23",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c11_sty_waxdrip_cipher_parchment",
+      "part": "R",
+      "ok": true,
+      "lod0": 12892,
+      "lod1": 3836,
+      "lodRatio": 0.2975,
+      "drawCalls": 4,
+      "colors": 1929,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_organic",
+        "glazed_ceramic",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_mhb_prt_boulder_armadillo_rimeshell",
+      "part": "R",
+      "ok": true,
+      "lod0": 18652,
+      "lod1": 4356,
+      "lodRatio": 0.2335,
+      "drawCalls": 4,
+      "colors": 4040,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "translucent_crystal",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_mhb_prt_burrow_beetle_amethystback",
+      "part": "R",
+      "ok": true,
+      "lod0": 21960,
+      "lod1": 5668,
+      "lodRatio": 0.2581,
+      "drawCalls": 4,
+      "colors": 2666,
+      "minY": 0,
+      "mats": [
+        "translucent_crystal",
+        "emissive_glow",
+        "matte_voxel",
+        "metallic_forged"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_mhb_prt_firejet_lizard_flamesac",
+      "part": "R",
+      "ok": true,
+      "lod0": 25144,
+      "lod1": 7020,
+      "lodRatio": 0.2792,
+      "drawCalls": 4,
+      "colors": 2690,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "glazed_ceramic",
+        "emissive_glow",
+        "matte_organic"
+      ],
+      "errors": []
+    }
+  ]
+}

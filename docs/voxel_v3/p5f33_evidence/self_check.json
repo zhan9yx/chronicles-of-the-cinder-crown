@@ -1,0 +1,78 @@
+{
+  "wave": "P5F33",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c5_rel_cracked_mithril_appraiser_loupe",
+      "part": "R",
+      "ok": true,
+      "lod0": 17428,
+      "lod1": 5576,
+      "lodRatio": 0.3199,
+      "drawCalls": 4,
+      "colors": 3492,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "emissive_glow",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c5_rel_petrified_heartwood_amber_core",
+      "part": "R",
+      "ok": true,
+      "lod0": 31480,
+      "lod1": 8404,
+      "lodRatio": 0.267,
+      "drawCalls": 4,
+      "colors": 3579,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "translucent_crystal",
+        "metallic_forged",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c5_rel_royal_wax_cipher_scroll_case",
+      "part": "R",
+      "ok": true,
+      "lod0": 12708,
+      "lod1": 3868,
+      "lodRatio": 0.3044,
+      "drawCalls": 4,
+      "colors": 2285,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "glazed_ceramic",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c5_rel_smuggler_false_bottom_ledger_box",
+      "part": "R",
+      "ok": true,
+      "lod0": 12524,
+      "lod1": 4392,
+      "lodRatio": 0.3507,
+      "drawCalls": 3,
+      "colors": 1826,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "glazed_ceramic"
+      ],
+      "errors": []
+    }
+  ]
+}

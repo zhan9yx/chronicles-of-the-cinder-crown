@@ -1,0 +1,29 @@
+{
+  "wave": "P5F09",
+  "entries": [
+    {
+      "id": "c4_pi_dish_citrus_marinated_tuna_giant_shell",
+      "packId": "pack_c4_culture_pelagic_coral_sanctuary_regatta",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/p5d_citrus_marinated_tuna_giant_shell.js"
+    },
+    {
+      "id": "c4_sk_dish_salted_butter_millet_milk_tea_pot",
+      "packId": "pack_c4_culture_steppe_naadam_caravan_bazaar",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/p5d_salted_butter_millet_milk_tea_pot.js"
+    },
+    {
+      "id": "c7_tav_vernal_elderflower_brew",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p5d_vernal_elderflower_brew.js"
+    },
+    {
+      "id": "c7_tav_walnut_rye_hearth_loaf",
+      "packId": "pack_c7_tavern_feasts_brewing_crafts",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p5d_walnut_rye_hearth_loaf.js"
+    }
+  ]
+}

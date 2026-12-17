@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B09",
+  "generatedAt": "2026-12-17T07:23:00.785Z",
+  "entries": [
+    {
+      "id": "c1_settle_landmark_deepwater_timber_jetty",
+      "packId": "pack_c1_settlement_layouts_landmarks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_deepwater_timber_jetty.js",
+      "bytes": 36259,
+      "sha256": "ab8ca84a926b8e5e60b1096a50dc663475e30908e37b6956f1080d773d35150a"
+    },
+    {
+      "id": "c1_settle_landmark_octagonal_coastal_lighthouse",
+      "packId": "pack_c1_settlement_layouts_landmarks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_octagonal_coastal_lighthouse.js",
+      "bytes": 39296,
+      "sha256": "fa4dd750b9e970c308a7d833099473e7e4e38b3452cd766623b3a831c42a76a7"
+    },
+    {
+      "id": "c1_settle_landmark_roadside_wayfarer_pavilion",
+      "packId": "pack_c1_settlement_layouts_landmarks",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_roadside_wayfarer_pavilion.js",
+      "bytes": 36002,
+      "sha256": "139acfc4c1b9dca8139c2045474c4489bbf71275fbb6141fa4a8395f71c36855"
+    },
+    {
+      "id": "c1_settle_landmark_stepped_plaza_fountain_obelisk",
+      "packId": "pack_c1_settlement_layouts_landmarks",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_stepped_plaza_fountain_obelisk.js",
+      "bytes": 29122,
+      "sha256": "3b70740126ff1f6ce62f2d8e0b0d60481369e8866025d1493dc00b6e82bfb29d"
+    }
+  ]
+}

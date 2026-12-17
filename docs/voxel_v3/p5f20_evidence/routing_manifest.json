@@ -1,0 +1,29 @@
+{
+  "wave": "P5F20",
+  "entries": [
+    {
+      "id": "c11_sty_carved_box_betrothal_band",
+      "packId": "pack_c11_living_world_story_props_and_clues",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p5r_sty_carved_box_betrothal_band.js"
+    },
+    {
+      "id": "c11_sty_engraved_broken_watch",
+      "packId": "pack_c11_living_world_story_props_and_clues",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p5r_sty_engraved_broken_watch.js"
+    },
+    {
+      "id": "c11_sty_half_shipwreck_logbook",
+      "packId": "pack_c11_living_world_story_props_and_clues",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p5r_sty_half_shipwreck_logbook.js"
+    },
+    {
+      "id": "c11_sty_luthier_tuning_wood_fork",
+      "packId": "pack_c11_living_world_story_props_and_clues",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p5r_sty_luthier_tuning_wood_fork.js"
+    }
+  ]
+}

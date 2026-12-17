@@ -1,0 +1,413 @@
+{
+  "wave": "P4B13",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c8_str_coach_relay_post",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_coach_relay_post.js",
+      "bytes": 33451,
+      "sha256": "de60c933fc4114aafdd31e6779056ceb1c4c6dd14f9f9166381ceaaa1c20543a",
+      "lod0": {
+        "vertices": 65392,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 8.6,
+        "distinctColorCount": 4324,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 144,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "relay_station_door_leaf",
+            "pos": [
+              -1,
+              0.3,
+              0.7
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.4,
+            "worldMinY": 0.3,
+            "worldMaxY": 2.7,
+            "verts": 488
+          },
+          {
+            "name": "coach_route_signboard",
+            "pos": [
+              4.4,
+              2,
+              2.1
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.2,
+            "worldMinY": 2,
+            "worldMaxY": 3.2,
+            "verts": 428
+          },
+          {
+            "name": "relay_roof_weathervane",
+            "pos": [
+              0,
+              7.6,
+              -1.6
+            ],
+            "localMinY": 0,
+            "localMaxY": 1,
+            "worldMinY": 7.6,
+            "worldMaxY": 8.6,
+            "verts": 400
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 32280,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 8.6
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 7,
+        "portKinds": [
+          "door",
+          "counter",
+          "storage",
+          "seat",
+          "water",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 6,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_str_fishmarket_boardwalk",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_fishmarket_boardwalk.js",
+      "bytes": 30650,
+      "sha256": "dd3ee3e1a30e57a65a4c1cf5d9538bb82c9aab6d5d68a85e8157483c47f355b3",
+      "lod0": {
+        "vertices": 64368,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 6.9,
+        "distinctColorCount": 3798,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 88,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "fishmarket_hoist_pulley",
+            "pos": [
+              0,
+              3.4,
+              1.7
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.4,
+            "worldMinY": 3.4,
+            "worldMaxY": 4.8,
+            "verts": 520
+          },
+          {
+            "name": "fish_ice_chest_lid",
+            "pos": [
+              3.2,
+              2.4,
+              -3.35
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.3,
+            "worldMinY": 2.4,
+            "worldMaxY": 2.7,
+            "verts": 360
+          },
+          {
+            "name": "fishmarket_gale_vane",
+            "pos": [
+              0,
+              6,
+              -2.8
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.9,
+            "worldMinY": 6,
+            "worldMaxY": 6.9,
+            "verts": 336
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 31068,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 7
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 7,
+        "portKinds": [
+          "counter",
+          "storage",
+          "control",
+          "water",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "clothParts": 8,
+        "waterPools": 2,
+        "waterFlows": 2,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_str_fountain_plaza",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_fountain_plaza.js",
+      "bytes": 27678,
+      "sha256": "06e672aae2c309146fb8e9cb1aceb8929969d673947967b908cdfcac935458d3",
+      "lod0": {
+        "vertices": 46932,
+        "draws": 8,
+        "bufMinY": 0,
+        "bufMaxY": 6.6,
+        "distinctColorCount": 2640,
+        "emissive": {
+          "buffers": 4,
+          "vertices": 284,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "fountain_crown_armillary",
+            "pos": [
+              0,
+              5.4,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.2,
+            "worldMinY": 5.4,
+            "worldMaxY": 6.6,
+            "verts": 604
+          },
+          {
+            "name": "south_west_pier_lantern",
+            "pos": [
+              -4.6,
+              3,
+              5.2
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.9,
+            "worldMinY": 3,
+            "worldMaxY": 3.9,
+            "verts": 380
+          },
+          {
+            "name": "south_east_pier_lantern",
+            "pos": [
+              4.5,
+              3,
+              5.2
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.9,
+            "worldMinY": 3,
+            "worldMaxY": 3.9,
+            "verts": 380
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 20452,
+        "draws": 8,
+        "bufMinY": 0,
+        "bufMaxY": 6.6
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 8,
+        "portKinds": [
+          "water",
+          "seat",
+          "storage",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "waterPools": 3,
+        "waterFlows": 8,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_str_gate_bulletin_kiosk",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_gate_bulletin_kiosk.js",
+      "bytes": 24935,
+      "sha256": "d9aa225bd5354e04a95e53659f698795aea311da49bb23a2bdb6d68b8a9bc799",
+      "lod0": {
+        "vertices": 34448,
+        "draws": 12,
+        "bufMinY": 0,
+        "bufMaxY": 8,
+        "distinctColorCount": 2568,
+        "emissive": {
+          "buffers": 3,
+          "vertices": 612,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "notice_case_door_front",
+            "pos": [
+              -1.4,
+              1.4,
+              0.5
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.7,
+            "worldMinY": 1.4,
+            "worldMaxY": 3.1,
+            "verts": 304
+          },
+          {
+            "name": "scribe_bell_clapper",
+            "pos": [
+              0,
+              4.2,
+              2.2
+            ],
+            "localMinY": -0.6,
+            "localMaxY": 0.1,
+            "worldMinY": 3.6,
+            "worldMaxY": 4.3,
+            "verts": 316
+          },
+          {
+            "name": "eave_lantern_sway",
+            "pos": [
+              0,
+              4,
+              1.5
+            ],
+            "localMinY": -0.7,
+            "localMaxY": 0,
+            "worldMinY": 3.3,
+            "worldMaxY": 4,
+            "verts": 376
+          },
+          {
+            "name": "kiosk_ridge_vane",
+            "pos": [
+              0,
+              7.2,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 7.2,
+            "worldMaxY": 8,
+            "verts": 248
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 16664,
+        "draws": 12,
+        "bufMinY": 0,
+        "bufMaxY": 8
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "control",
+          "water",
+          "counter",
+          "seat",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.6
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon04"
+    }
+  ]
+}

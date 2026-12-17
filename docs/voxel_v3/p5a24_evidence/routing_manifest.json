@@ -1,0 +1,30 @@
+{
+  "wave": "P5A24",
+  "session": "S4N_PHASE5",
+  "entries": [
+    {
+      "id": "c9_dws_rel_ironeater_lodestone_core",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p5r_ironeater_lodestone_core.js"
+    },
+    {
+      "id": "c9_dws_rel_lure_wyrm_angler_core",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p5r_lure_wyrm_angler_core.js"
+    },
+    {
+      "id": "c9_dws_rel_magstorm_ray_voltbone",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p5r_magstorm_ray_voltbone.js"
+    },
+    {
+      "id": "c9_dws_rel_prism_refraction_shell",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p5r_prism_refraction_shell.js"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "wave": "P5F11",
+  "entries": [
+    {
+      "id": "c9_har_bloodorange_sparkling_fizz",
+      "packId": "pack_c9_rare_crops_orchards_and_crafts",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/flora/rare_crops_orchards_and_crafts/p5d_har_bloodorange_sparkling_fizz.js"
+    },
+    {
+      "id": "c9_har_cedar_herbal_liqueur",
+      "packId": "pack_c9_rare_crops_orchards_and_crafts",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/flora/rare_crops_orchards_and_crafts/p5d_har_cedar_herbal_liqueur.js"
+    },
+    {
+      "id": "c9_har_crispy_spiced_squab",
+      "packId": "pack_c9_rare_crops_orchards_and_crafts",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/flora/rare_crops_orchards_and_crafts/p5d_har_crispy_spiced_squab.js"
+    },
+    {
+      "id": "c9_har_fruitwood_smoked_venison",
+      "packId": "pack_c9_rare_crops_orchards_and_crafts",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/flora/rare_crops_orchards_and_crafts/p5d_har_fruitwood_smoked_venison.js"
+    }
+  ]
+}

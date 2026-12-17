@@ -1,0 +1,405 @@
+{
+  "wave": "P4B11",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c7_town_granary_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_granary_t2.js",
+      "bytes": 31158,
+      "sha256": "d3f96999f364d7369a9658737e591f1aadc788119f7d32eca19210db9111d39e",
+      "lod0": {
+        "vertices": 82532,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 11.2,
+        "distinctColorCount": 4735,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 308,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "granary_main_gate_leaf",
+            "pos": [
+              -1.25,
+              0.3,
+              2.45
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.4,
+            "worldMinY": 0.3,
+            "worldMaxY": 2.7,
+            "verts": 504
+          },
+          {
+            "name": "granary_hoist_pulley",
+            "pos": [
+              -2.55,
+              4.9,
+              3.25
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.8,
+            "worldMinY": 4.9,
+            "worldMaxY": 6.7,
+            "verts": 412
+          },
+          {
+            "name": "granary_cupola_vane",
+            "pos": [
+              2.45,
+              10.2,
+              -0.75
+            ],
+            "localMinY": 0,
+            "localMaxY": 1,
+            "worldMinY": 10.2,
+            "worldMaxY": 11.2,
+            "verts": 332
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 40672,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 11.2
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 8,
+        "portKinds": [
+          "door",
+          "storage",
+          "station",
+          "counter",
+          "control",
+          "water"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 10,
+        "clothParts": 6,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_town_guild_t1",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_guild_t1.js",
+      "bytes": 31220,
+      "sha256": "cc4a7cc8ce05605590e1dc21f90b5a39119780193b12adb0552db9b3167ec72a",
+      "lod0": {
+        "vertices": 62208,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 8.8,
+        "distinctColorCount": 4670,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 284,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "guild_main_door_leaf",
+            "pos": [
+              -1.05,
+              0.3,
+              1.85
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.2,
+            "worldMinY": 0.3,
+            "worldMaxY": 2.5,
+            "verts": 452
+          },
+          {
+            "name": "guild_hanging_crest_sign",
+            "pos": [
+              1.25,
+              2.4,
+              2.85
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.9,
+            "worldMinY": 2.4,
+            "worldMaxY": 3.3,
+            "verts": 208
+          },
+          {
+            "name": "guild_roof_weathervane",
+            "pos": [
+              -0.25,
+              7.8,
+              -0.85
+            ],
+            "localMinY": 0,
+            "localMaxY": 1,
+            "worldMinY": 7.8,
+            "worldMaxY": 8.8,
+            "verts": 348
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 29888,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 8.8
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 8,
+        "portKinds": [
+          "door",
+          "text",
+          "counter",
+          "storage",
+          "station",
+          "water"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_town_housing_cottage_t1",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_housing_cottage_t1.js",
+      "bytes": 39799,
+      "sha256": "8abd00723a7caa1e6b43d5c20f29074854e29f52c23c22b880c8a8c4e33f103b",
+      "lod0": {
+        "vertices": 75684,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 8.4,
+        "distinctColorCount": 4810,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 180,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "cottage_front_door",
+            "pos": [
+              -0.92,
+              0.56,
+              2.28
+            ],
+            "localMinY": 0,
+            "localMaxY": 2.4,
+            "worldMinY": 0.56,
+            "worldMaxY": 2.96,
+            "verts": 328
+          },
+          {
+            "name": "cottage_porch_lantern",
+            "pos": [
+              -0.32,
+              3.48,
+              3.44
+            ],
+            "localMinY": -0.76,
+            "localMaxY": 0.04,
+            "worldMinY": 2.72,
+            "worldMaxY": 3.52,
+            "verts": 420
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 39608,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 8.48
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "seat",
+          "storage",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "waterPools": 0,
+        "waterFlows": 0,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.56,
+          3.6
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_town_lord_manor_t1",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_lord_manor_t1.js",
+      "bytes": 30870,
+      "sha256": "c9b88d1b69affde66c331fcbc830aa486e01c106440d57559836c1ddffcba514",
+      "lod0": {
+        "vertices": 53900,
+        "draws": 13,
+        "bufMinY": 0,
+        "bufMaxY": 9.5,
+        "distinctColorCount": 4069,
+        "emissive": {
+          "buffers": 3,
+          "vertices": 372,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "manor_front_door_leaf",
+            "pos": [
+              -0.6,
+              0.7,
+              2.4
+            ],
+            "localMinY": 0,
+            "localMaxY": 2,
+            "worldMinY": 0.7,
+            "worldMaxY": 2.7,
+            "verts": 660
+          },
+          {
+            "name": "study_window_shutter",
+            "pos": [
+              -2.9,
+              4.6,
+              2.7
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.1,
+            "worldMinY": 4.6,
+            "worldMaxY": 5.7,
+            "verts": 456
+          },
+          {
+            "name": "porch_lantern_swing",
+            "pos": [
+              0,
+              3.4,
+              3.9
+            ],
+            "localMinY": -0.7,
+            "localMaxY": 0,
+            "worldMinY": 2.7,
+            "worldMaxY": 3.4,
+            "verts": 376
+          },
+          {
+            "name": "ridge_weathervane",
+            "pos": [
+              0,
+              8.6,
+              -0.6
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.8,
+            "worldMinY": 8.6,
+            "worldMaxY": 9.4,
+            "verts": 248
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 26664,
+        "draws": 13,
+        "bufMinY": 0,
+        "bufMaxY": 9.6
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "control",
+          "water",
+          "counter",
+          "seat",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.6,
+          3.8
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon04"
+    }
+  ]
+}

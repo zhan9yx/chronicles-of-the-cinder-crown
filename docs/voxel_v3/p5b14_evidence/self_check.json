@@ -1,0 +1,295 @@
+{
+  "wave": "P5B14",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c6_home_brewing_oak_cask",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_brewing_oak_cask.js",
+      "bytes": 26429,
+      "sha256": "7387e8843e351e7f7e06b4e3b47c81fdeea88743558faad3d7e8f57c826e26a1",
+      "lod0": {
+        "vertices": 85772,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 1.536,
+        "distinctColorCount": 3911,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 100,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "brass_spigot_valve",
+            "pos": [
+              -0.12,
+              0.56,
+              0.392
+            ],
+            "localMinY": -0.056,
+            "localMaxY": 0.056,
+            "worldMinY": 0.504,
+            "worldMaxY": 0.616,
+            "verts": 376
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 26832,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 1.536
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "storage",
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_home_carpenter_planing_bench",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_carpenter_planing_bench.js",
+      "bytes": 24194,
+      "sha256": "0cb37416f000d3775339b88bdd3815728e2f99f045f8a1d82792b2836a0b7bca",
+      "lod0": {
+        "vertices": 17236,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 1.72,
+        "distinctColorCount": 2612,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 324,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "bench_vise_screw_handle",
+            "pos": [
+              -0.53,
+              0.62,
+              0.43
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.3,
+            "worldMinY": 0.62,
+            "worldMaxY": 0.92,
+            "verts": 724
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 9168,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 1.72
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_home_compost_ferment_bin",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_compost_ferment_bin.js",
+      "bytes": 23684,
+      "sha256": "a495ddc5f26d00181fa00ee603f95aa5330de9e48b9a88fbef78de533427c12e",
+      "lod0": {
+        "vertices": 38472,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.38,
+        "distinctColorCount": 3885,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 416,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "right_compost_lid",
+            "pos": [
+              0.31,
+              1.02,
+              -0.32
+            ],
+            "localMinY": -0.14,
+            "localMaxY": 0,
+            "worldMinY": 0.88,
+            "worldMaxY": 1.02,
+            "verts": 1524
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 11640,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.4
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "storage",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_home_copper_alembic_still",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_copper_alembic_still.js",
+      "bytes": 25321,
+      "sha256": "ebd9493dbc31f0c23bc0ee09f43caf467f9d6d5fef83e2574d78902818fd1daf",
+      "lod0": {
+        "vertices": 93840,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 1.674,
+        "distinctColorCount": 6656,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 4256,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "alembic_pressure_needle",
+            "pos": [
+              -0.486,
+              1.062,
+              0.27
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.126,
+            "worldMinY": 1.062,
+            "worldMaxY": 1.188,
+            "verts": 128
+          },
+          {
+            "name": "alembic_valve_wheel",
+            "pos": [
+              -0.162,
+              1.422,
+              0.108
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.162,
+            "worldMinY": 1.422,
+            "worldMaxY": 1.584,
+            "verts": 964
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 26824,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 1.692
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "control",
+          "storage",
+          "fuel"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon04"
+    }
+  ]
+}

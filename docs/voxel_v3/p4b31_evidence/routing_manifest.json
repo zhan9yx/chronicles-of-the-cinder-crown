@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE4",
+  "wave": "P4B31",
+  "generatedAt": "2026-12-17T08:23:56.021Z",
+  "entries": [
+    {
+      "id": "c9_dws_enc_lost_miner_stonehut",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_lost_miner_stonehut.js",
+      "bytes": 25896,
+      "sha256": "dc882c9677ad064ca12fb2f82d8905c9de40fdd6c89aa35cb2cf86d33bcc1828"
+    },
+    {
+      "id": "c9_dws_enc_myconid_grove_bazaar",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_myconid_grove_bazaar.js",
+      "bytes": 37077,
+      "sha256": "51bfe1f32737cb59a98d7c0daabe4ad91c8f2f68cb00d69c0811eb933ce387ea"
+    },
+    {
+      "id": "c9_dws_enc_sanctum_bronze_vaulthouse",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_sanctum_bronze_vaulthouse.js",
+      "bytes": 27222,
+      "sha256": "d0a4086b53b347265e0c7791d2e638289938037a140239573ac2da1ddb074bff"
+    },
+    {
+      "id": "c9_dws_enc_subterranean_moss_conservatory",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_subterranean_moss_conservatory.js",
+      "bytes": 29830,
+      "sha256": "6d18bd5cc55d0d4a7078683547051787c1c05ffe106019b6126402c8b7fcc9f6"
+    }
+  ]
+}

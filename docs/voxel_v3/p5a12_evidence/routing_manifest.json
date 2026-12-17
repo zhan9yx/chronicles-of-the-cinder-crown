@@ -1,0 +1,30 @@
+{
+  "wave": "P5A12",
+  "session": "S4N_PHASE5",
+  "entries": [
+    {
+      "id": "c8_art_brass_chime_music_box",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_brass_chime_music_box.js"
+    },
+    {
+      "id": "c8_art_carved_wood_vanity_box",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_carved_wood_vanity_box.js"
+    },
+    {
+      "id": "c8_art_celadon_twin_lug_vase",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_celadon_twin_lug_vase.js"
+    },
+    {
+      "id": "c8_art_clarity_mana_draught",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_clarity_mana_draught.js"
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "wave": "P5F03",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c3_gh_dish_charred_octopus_lime_coral_bowl",
+      "part": "D",
+      "ok": true,
+      "lod0": 29408,
+      "lod1": 8132,
+      "lodRatio": 0.2765,
+      "drawCalls": 4,
+      "colors": 5484,
+      "minY": 0,
+      "mats": [
+        "glazed_ceramic",
+        "matte_organic",
+        "translucent_crystal",
+        "metallic_forged"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c3_gh_dish_spiced_black_rum_pewter_flagon",
+      "part": "D",
+      "ok": true,
+      "lod0": 23816,
+      "lod1": 6436,
+      "lodRatio": 0.2702,
+      "drawCalls": 4,
+      "colors": 3883,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c3_ms_dish_gilded_venison_wellington",
+      "part": "D",
+      "ok": true,
+      "lod0": 18764,
+      "lod1": 5804,
+      "lodRatio": 0.3093,
+      "drawCalls": 4,
+      "colors": 2198,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "glazed_ceramic",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c3_ms_dish_spiced_abbey_mead_carafe",
+      "part": "D",
+      "ok": true,
+      "lod0": 17796,
+      "lod1": 5740,
+      "lodRatio": 0.3225,
+      "drawCalls": 4,
+      "colors": 3332,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "translucent_crystal",
+        "glazed_ceramic"
+      ],
+      "errors": []
+    }
+  ]
+}

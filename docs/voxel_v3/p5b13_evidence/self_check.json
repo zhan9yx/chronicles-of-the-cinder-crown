@@ -1,0 +1,282 @@
+{
+  "wave": "P5B13",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c4_ms_furn_heraldic_lance_armor_rack",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/cultures/morningstar_harvest_tourney/p5f_heraldic_lance_armor_rack.js",
+      "bytes": 27738,
+      "sha256": "d6d6bcf1c4a48e6311adf5ffaf3cbc978b8f583623e6ffab0955a65bf70950de",
+      "lod0": {
+        "vertices": 34256,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 2.1,
+        "distinctColorCount": 5560,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 860,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "winged_helm_visor",
+            "pos": [
+              -0.01,
+              1.68,
+              0.1
+            ],
+            "localMinY": -0.16,
+            "localMaxY": 0,
+            "worldMinY": 1.52,
+            "worldMaxY": 1.68,
+            "verts": 672
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 15300,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 2.12
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "display",
+          "surface",
+          "storage",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c4_culture_morningstar_harvest_tourney",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_pi_furn_giant_clam_pearl_lamp_pedestal",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/p5f_giant_clam_pearl_lamp_pedestal.js",
+      "bytes": 19441,
+      "sha256": "02fe32ad9cd43e30808bfa335079876aff25f2707cb85f4bbea66a40a49437e5",
+      "lod0": {
+        "vertices": 55340,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.215,
+        "distinctColorCount": 5907,
+        "emissive": {
+          "buffers": 3,
+          "vertices": 3096,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "clam_upper_valve",
+            "pos": [
+              0,
+              0.81,
+              -0.165
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.405,
+            "worldMinY": 0.81,
+            "worldMaxY": 1.215,
+            "verts": 12416
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 16384,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.23
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 2,
+        "portKinds": [
+          "light",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c4_culture_pelagic_coral_sanctuary_regatta",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_pi_furn_mother_of_pearl_inlay_bench",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/p5f_mother_of_pearl_inlay_bench.js",
+      "bytes": 25205,
+      "sha256": "dfab8f0c94b2b82c2573e48a5756f42b5d369e7d271803e324530f9f4a7b229a",
+      "lod0": {
+        "vertices": 26572,
+        "draws": 8,
+        "bufMinY": 0,
+        "bufMaxY": 1.335,
+        "distinctColorCount": 3217,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 680,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "inlay_brass_grinding_wheel",
+            "pos": [
+              0.5475,
+              0.78,
+              0.03
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.21,
+            "worldMinY": 0.78,
+            "worldMaxY": 0.99,
+            "verts": 1068
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 12912,
+        "draws": 8,
+        "bufMinY": 0,
+        "bufMaxY": 1.35
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c4_culture_pelagic_coral_sanctuary_regatta",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_home_beeswax_candle_bench",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_beeswax_candle_bench.js",
+      "bytes": 22292,
+      "sha256": "6bcfe27cc7f94a2d6e81378c0566525af0bb5801f741d4aafc21a3c8c9f52aaa",
+      "lod0": {
+        "vertices": 39396,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.656,
+        "distinctColorCount": 3022,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 3816,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "candle_dipping_wheel",
+            "pos": [
+              0.072,
+              1.458,
+              0
+            ],
+            "localMinY": -0.369,
+            "localMaxY": 0.009,
+            "worldMinY": 1.089,
+            "worldMaxY": 1.467,
+            "verts": 3936
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 15444,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.656
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "storage",
+          "surface",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon04"
+    }
+  ]
+}

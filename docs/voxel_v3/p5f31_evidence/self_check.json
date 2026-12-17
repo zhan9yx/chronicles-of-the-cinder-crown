@@ -1,0 +1,78 @@
+{
+  "wave": "P5F31",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c2_relic_e_wayfarer_canvas_fold_pouch",
+      "part": "R",
+      "ok": true,
+      "lod0": 15596,
+      "lod1": 4140,
+      "lodRatio": 0.2655,
+      "drawCalls": 3,
+      "colors": 2926,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "glazed_ceramic"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c2_relic_f_calcified_slime_magic_core",
+      "part": "R",
+      "ok": true,
+      "lod0": 24676,
+      "lod1": 6440,
+      "lodRatio": 0.261,
+      "drawCalls": 4,
+      "colors": 3643,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "translucent_crystal",
+        "metallic_forged",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c2_relic_s_archmage_dimensional_trunk",
+      "part": "R",
+      "ok": true,
+      "lod0": 16612,
+      "lod1": 6324,
+      "lodRatio": 0.3807,
+      "drawCalls": 4,
+      "colors": 2450,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "emissive_glow",
+        "glazed_ceramic"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c2_relic_s_starfall_mithril_orrery_cube",
+      "part": "R",
+      "ok": true,
+      "lod0": 26680,
+      "lod1": 9976,
+      "lodRatio": 0.3739,
+      "drawCalls": 4,
+      "colors": 3626,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "emissive_glow",
+        "translucent_crystal"
+      ],
+      "errors": []
+    }
+  ]
+}

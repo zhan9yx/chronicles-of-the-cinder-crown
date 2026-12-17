@@ -1,0 +1,320 @@
+{
+  "session": "S2_PHASE4",
+  "waves": [
+    {
+      "id": "P4B01",
+      "ids": [
+        "c1_lab_enclave_deep_forge_rail_outpost",
+        "c1_lab_enclave_shadow_caravan_delver_camp",
+        "c1_lab_enclave_sunken_crown_cistern_ward",
+        "c1_settle_planner_coastal_harbor_port"
+      ]
+    },
+    {
+      "id": "P4B02",
+      "ids": [
+        "c1_settle_planner_concentric_royal_capital",
+        "c1_settle_planner_crossroad_market_town",
+        "c1_settle_planner_mountain_bastion_citadel",
+        "c1_settle_planner_pastoral_hamlet"
+      ]
+    },
+    {
+      "id": "P4B03",
+      "ids": [
+        "c6_guild_beast_tamer_paddock",
+        "c9_cap_iv_waterwheel_furnace_arch",
+        "c9_blp_steppe_felt_trade_camp",
+        "c9_blp_twin_wagon_caravan_camp"
+      ]
+    },
+    {
+      "id": "P4B04",
+      "ids": [
+        "c6_guild_alchemist_retort_workshop",
+        "c6_guild_blacksmith_forge_yard",
+        "c6_guild_frontier_camp_cabin",
+        "c6_guild_homestead_timber_granary"
+      ]
+    },
+    {
+      "id": "P4B05",
+      "ids": [
+        "c6_guild_stabled_waystation_inn",
+        "c6_guild_stonemason_ashlar_yard",
+        "c8_shop_redbrick_hearth_bakery",
+        "c9_cap_dc_sundial_obelisk_fountain"
+      ]
+    },
+    {
+      "id": "P4B06",
+      "ids": [
+        "c9_cap_fg_beast_hunt_monument",
+        "c9_cap_iv_brass_gear_clocktower",
+        "c9_cap_iv_stone_vault_alehall",
+        "c9_cap_wb_canopy_lantern_bridge"
+      ]
+    },
+    {
+      "id": "P4B07",
+      "ids": [
+        "c9_cap_wb_silvermirror_moon_pavilion",
+        "c9_cap_wb_spring_lyric_stage",
+        "c9_fpt_bronze_tide_clock_arch",
+        "c9_fpt_estate_portal_pavilion"
+      ]
+    },
+    {
+      "id": "P4B08",
+      "ids": [
+        "c9_fpt_four_realms_exchange",
+        "c9_fpt_open_flame_kitchen_stage",
+        "c9_fpt_realms_compass_fountain",
+        "c9_fpt_waterwheel_master_smithy"
+      ]
+    },
+    {
+      "id": "P4B09",
+      "ids": [
+        "c1_settle_landmark_deepwater_timber_jetty",
+        "c1_settle_landmark_octagonal_coastal_lighthouse",
+        "c1_settle_landmark_roadside_wayfarer_pavilion",
+        "c1_settle_landmark_stepped_plaza_fountain_obelisk"
+      ]
+    },
+    {
+      "id": "P4B10",
+      "ids": [
+        "c1_settle_landmark_three_arch_stone_bridge",
+        "c1_settle_landmark_twin_tower_barbican_gatehouse",
+        "c7_town_civic_well_pavilion",
+        "c7_town_defense_stonewall_t2"
+      ]
+    },
+    {
+      "id": "P4B11",
+      "ids": [
+        "c7_town_granary_t2",
+        "c7_town_guild_t1",
+        "c7_town_housing_cottage_t1",
+        "c7_town_lord_manor_t1"
+      ]
+    },
+    {
+      "id": "P4B12",
+      "ids": [
+        "c7_town_lumber_t1",
+        "c7_town_market_stalls_t1",
+        "c7_town_quarry_t1",
+        "c7_town_quarry_t2"
+      ]
+    },
+    {
+      "id": "P4B13",
+      "ids": [
+        "c8_str_coach_relay_post",
+        "c8_str_fishmarket_boardwalk",
+        "c8_str_fountain_plaza",
+        "c8_str_gate_bulletin_kiosk"
+      ]
+    },
+    {
+      "id": "P4B14",
+      "ids": [
+        "c8_str_locust_shade_court",
+        "c8_str_nightwatch_booth",
+        "c8_str_open_smithy_shed",
+        "c8_str_open_timber_stage"
+      ]
+    },
+    {
+      "id": "P4B15",
+      "ids": [
+        "c10_rdw_bluestone_single_arch_bridge",
+        "c10_rdw_cliff_cantilever_trestle",
+        "c10_rdw_fork_twinpost_wood_arch",
+        "c10_rdw_gorge_rope_plank_bridge"
+      ]
+    },
+    {
+      "id": "P4B16",
+      "ids": [
+        "c10_rdw_highway_relay_pavilion",
+        "c10_rdw_ironchain_slab_bridge",
+        "c10_rdw_redbrick_twin_arch_bridge",
+        "c10_rdw_thatched_roadside_teashed"
+      ]
+    },
+    {
+      "id": "P4B17",
+      "ids": [
+        "c10_rdw_twinpier_covered_bridge",
+        "c6_homeland_demon_crystal_sundry_stall",
+        "c6_homeland_dragon_magma_forge_shed",
+        "c6_homeland_dragon_obsidian_ware_stall"
+      ]
+    },
+    {
+      "id": "P4B18",
+      "ids": [
+        "c6_homeland_dwarf_copperfurnace_smithy",
+        "c6_homeland_dwarf_greystone_house",
+        "c6_homeland_dwarf_ore_market_stall",
+        "c6_homeland_elf_root_teapost"
+      ]
+    },
+    {
+      "id": "P4B19",
+      "ids": [
+        "c6_homeland_elf_vine_herb_stall",
+        "c6_homeland_harbor_canvas_seafood_stall",
+        "c6_homeland_harbor_shipwood_cot",
+        "c6_homeland_human_postroad_stable"
+      ]
+    },
+    {
+      "id": "P4B20",
+      "ids": [
+        "c6_homeland_human_wheat_market_pavilion",
+        "c6_homeland_orc_hide_yurt_lodge",
+        "c6_homeland_orc_pelt_bazaar_stall",
+        "c6_homeland_orc_rib_butcher_shed"
+      ]
+    },
+    {
+      "id": "P4B21",
+      "ids": [
+        "c7_homeb_catfolk_rattan_fish_terrace",
+        "c7_homeb_drow_glowcap_waypavilion",
+        "c7_homeb_duergar_quench_hammer_forge",
+        "c7_homeb_giantkin_cedar_longhall"
+      ]
+    },
+    {
+      "id": "P4B22",
+      "ids": [
+        "c7_homeb_giantkin_mossstone_sheepfold",
+        "c7_homeb_gnome_clockdrive_test_shed",
+        "c7_homeb_halfling_thatch_jam_kitchen",
+        "c7_homeb_halfling_turf_archdoor_cot"
+      ]
+    },
+    {
+      "id": "P4B23",
+      "ids": [
+        "c7_homeb_lizardfolk_fen_dugout_landing",
+        "c7_homeb_tiefling_cinder_spice_tavern",
+        "c1_lab_aquifer_crystal_survey_shelter",
+        "c1_lab_dwarven_runic_ward_stone_lodge"
+      ]
+    },
+    {
+      "id": "P4B24",
+      "ids": [
+        "c1_lab_karst_river_stonewheel_watermill",
+        "c1_lab_monster_chef_ironpot_safehouse",
+        "c1_lab_obsidian_geothermal_forge_hut",
+        "c1_lab_orcish_subterranean_granary_cabin"
+      ]
+    },
+    {
+      "id": "P4B25",
+      "ids": [
+        "c6_lab_boss_bronze_gate",
+        "c6_lab_campfire_supply_niche",
+        "c6_lab_portcullis_lift_gate",
+        "c6_lab_relief_vault_corridor"
+      ]
+    },
+    {
+      "id": "P4B26",
+      "ids": [
+        "c6_lab_safehouse_ward_stele",
+        "c11_trp_biolume_spore_safe_lodge",
+        "c11_trp_geode_ward_timber_cabin",
+        "c11_trp_icecavern_stove_felt_tent"
+      ]
+    },
+    {
+      "id": "P4B27",
+      "ids": [
+        "c11_trp_magma_shield_basalt_shelter",
+        "c11_trp_moss_stone_refuge_hut",
+        "c7_dw_camp_adit_supply_hearth",
+        "c7_dw_camp_cliff_lee_shelter"
+      ]
+    },
+    {
+      "id": "P4B28",
+      "ids": [
+        "c7_dw_camp_dark_river_boatyard",
+        "c7_dw_camp_glowmoss_apothecary",
+        "c7_dw_camp_outpost_pavilion",
+        "c7_dw_camp_winch_cage_station"
+      ]
+    },
+    {
+      "id": "P4B29",
+      "ids": [
+        "c8_dwb_mech_cable_drawbridge_pier",
+        "c8_dwb_mech_centennial_throne_dais",
+        "c8_dwb_mech_hydro_floodgate_arch",
+        "c9_dws_enc_alchemist_hermetic_cellar"
+      ]
+    },
+    {
+      "id": "P4B30",
+      "ids": [
+        "c9_dws_enc_blind_smith_forgehut",
+        "c9_dws_enc_darkriver_skiff_wharfhouse",
+        "c9_dws_enc_expedition_memorial_camp",
+        "c9_dws_enc_glowspring_rest_pavilion"
+      ]
+    },
+    {
+      "id": "P4B31",
+      "ids": [
+        "c9_dws_enc_lost_miner_stonehut",
+        "c9_dws_enc_myconid_grove_bazaar",
+        "c9_dws_enc_sanctum_bronze_vaulthouse",
+        "c9_dws_enc_subterranean_moss_conservatory"
+      ]
+    },
+    {
+      "id": "P4B32",
+      "ids": [
+        "c9_dws_enc_thermal_steam_dryingshed",
+        "c9_dws_enc_warden_refuge_sanctum",
+        "c9_dws_str_biolume_moss_stair",
+        "c9_dws_str_bronze_hydro_hatch"
+      ]
+    },
+    {
+      "id": "P4B33",
+      "ids": [
+        "c9_dws_str_counterweight_secret_lift",
+        "c9_dws_str_darkriver_siphon_sluice",
+        "c9_dws_str_deep_vent_ladder_shaft",
+        "c9_dws_str_echo_resonance_seal_pillar"
+      ]
+    },
+    {
+      "id": "P4B34",
+      "ids": [
+        "c9_dws_str_fissure_glimmer_door",
+        "c9_dws_str_inverted_spire_span",
+        "c9_dws_str_minecart_switch_turnout",
+        "c9_dws_str_precursor_wayfinder_stele"
+      ]
+    },
+    {
+      "id": "P4B35",
+      "ids": [
+        "c9_dws_str_runic_pivot_stonewall",
+        "c9_dws_str_stalactite_curtain_arch",
+        "c9_dws_str_star_refraction_plinth",
+        "c10_run_half_collapsed_cloister"
+      ]
+    }
+  ]
+}

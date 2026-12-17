@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B25",
+  "generatedAt": "2026-12-17T09:49:15.595Z",
+  "entries": [
+    {
+      "id": "c9_exh_castiron_promenade_lamp",
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_castiron_promenade_lamp.js",
+      "bytes": 24479,
+      "sha256": "fc2046185d21cd283175f0ff50456c20ca531f4ae08b55bd96f0ba9094a2d53e"
+    },
+    {
+      "id": "c9_exh_deed_registry_desk",
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_deed_registry_desk.js",
+      "bytes": 18985,
+      "sha256": "48111b669f52a424b0abcca18cff76360df611926ae99ff9b50d2e8b146e4f9a"
+    },
+    {
+      "id": "c9_exh_four_realms_rate_board",
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_four_realms_rate_board.js",
+      "bytes": 27949,
+      "sha256": "a330eb6c169e036fed4e9ca4aa3ec52b45934696093ab30bbeece9e893016ca5"
+    },
+    {
+      "id": "c9_exh_grand_guild_bounty_board",
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_grand_guild_bounty_board.js",
+      "bytes": 30638,
+      "sha256": "61150d122af43b31ac3fe91bfaecce6f74e682bcf4cfdf4a1f5507e31ec4868c"
+    }
+  ]
+}

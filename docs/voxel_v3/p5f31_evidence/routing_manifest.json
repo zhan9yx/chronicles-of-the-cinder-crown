@@ -1,0 +1,29 @@
+{
+  "wave": "P5F31",
+  "entries": [
+    {
+      "id": "c2_relic_e_wayfarer_canvas_fold_pouch",
+      "packId": "pack_c2_relics_artifacts_curios",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/relics_artifacts/p5r_e_wayfarer_canvas_fold_pouch.js"
+    },
+    {
+      "id": "c2_relic_f_calcified_slime_magic_core",
+      "packId": "pack_c2_relics_artifacts_curios",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/relics_artifacts/p5r_f_calcified_slime_magic_core.js"
+    },
+    {
+      "id": "c2_relic_s_archmage_dimensional_trunk",
+      "packId": "pack_c2_relics_artifacts_curios",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/relics_artifacts/p5r_s_archmage_dimensional_trunk.js"
+    },
+    {
+      "id": "c2_relic_s_starfall_mithril_orrery_cube",
+      "packId": "pack_c2_relics_artifacts_curios",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/relics_artifacts/p5r_s_starfall_mithril_orrery_cube.js"
+    }
+  ]
+}

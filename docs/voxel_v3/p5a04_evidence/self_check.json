@@ -1,0 +1,63 @@
+{
+  "wave": "P5A04",
+  "session": "S4N_PHASE5",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c6_mhe_part_gale_crest_hawk",
+      "packId": "pack_c6_mh_monster_ecology_parts",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/monsters/mh_monster_ecology_parts/p5r_gale_crest_hawk.js",
+      "ok": true,
+      "lod0Vertices": 26056,
+      "lod1Vertices": 7532,
+      "groundOffsetY": 0,
+      "distinctColorCount": 21,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_mhe_part_gloomglow_medusa",
+      "packId": "pack_c6_mh_monster_ecology_parts",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/monsters/mh_monster_ecology_parts/p5r_gloomglow_medusa.js",
+      "ok": true,
+      "lod0Vertices": 129116,
+      "lod1Vertices": 37024,
+      "groundOffsetY": 0,
+      "distinctColorCount": 22,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_mhe_part_goldhorn_sandwyrm",
+      "packId": "pack_c6_mh_monster_ecology_parts",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/monsters/mh_monster_ecology_parts/p5r_goldhorn_sandwyrm.js",
+      "ok": true,
+      "lod0Vertices": 17376,
+      "lod1Vertices": 4132,
+      "groundOffsetY": 0,
+      "distinctColorCount": 21,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_mhe_part_greywing_stonebeast",
+      "packId": "pack_c6_mh_monster_ecology_parts",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/monsters/mh_monster_ecology_parts/p5r_greywing_stonebeast.js",
+      "ok": true,
+      "lod0Vertices": 35584,
+      "lod1Vertices": 9792,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

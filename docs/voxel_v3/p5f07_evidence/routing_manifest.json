@@ -1,0 +1,29 @@
+{
+  "wave": "P5F07",
+  "entries": [
+    {
+      "id": "c4_eb_dish_elderflower_nectar_crystal_ewerset",
+      "packId": "pack_c4_culture_emerald_bough_starlight_sanctum",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/emerald_bough_starlight_sanctum/p5d_elderflower_nectar_crystal_ewerset.js"
+    },
+    {
+      "id": "c4_eb_dish_wild_fern_truffle_leaf_rolls",
+      "packId": "pack_c4_culture_emerald_bough_starlight_sanctum",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/emerald_bough_starlight_sanctum/p5d_wild_fern_truffle_leaf_rolls.js"
+    },
+    {
+      "id": "c4_gh_dish_saffron_lobster_seafood_bisque",
+      "packId": "pack_c4_culture_greyharbor_shipyard_admiralty",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p5d_saffron_lobster_seafood_bisque.js"
+    },
+    {
+      "id": "c4_it_dish_pine_needle_butter_hot_broth",
+      "packId": "pack_c4_culture_ironthorn_frostpass_garrison",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/ironthorn_frostpass_garrison/p5d_pine_needle_butter_hot_broth.js"
+    }
+  ]
+}

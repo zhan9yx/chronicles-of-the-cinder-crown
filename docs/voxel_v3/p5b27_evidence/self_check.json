@@ -1,0 +1,278 @@
+{
+  "wave": "P5B27",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c9_exh_twin_pillar_lantern_arch",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_twin_pillar_lantern_arch.js",
+      "bytes": 24917,
+      "sha256": "297ffa17d4f8b0f6d2803812dd5b6bb6e3392c4f894950bed6c3b7bdb0b79c5d",
+      "lod0": {
+        "vertices": 41264,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 3.66,
+        "distinctColorCount": 4702,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 1440,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "central_palace_lantern",
+            "pos": [
+              -0.015,
+              2.52,
+              -0.015
+            ],
+            "localMinY": -0.72,
+            "localMaxY": 0,
+            "worldMinY": 1.8,
+            "worldMaxY": 2.52,
+            "verts": 1524
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 16044,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 3.66
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "light",
+          "display",
+          "control",
+          "station"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_exh_wrought_seaview_bench",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_wrought_seaview_bench.js",
+      "bytes": 30584,
+      "sha256": "d3a8f4e5b5900e51f00e4eb9e5b8927c95211125a326ac79cb4af02538bf6e4b",
+      "lod0": {
+        "vertices": 40728,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.632,
+        "distinctColorCount": 3105,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 352,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "seaside_wind_chime",
+            "pos": [
+              0.824,
+              1.056,
+              0.008
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.256,
+            "worldMinY": 1.056,
+            "worldMaxY": 1.312,
+            "verts": 844
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 16680,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.632
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "seat",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_exh_wrought_shop_signpost",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_wrought_shop_signpost.js",
+      "bytes": 24890,
+      "sha256": "e918fdb092621ccc4fd81cf1739ad60676db2447b5c7c896cd674006d3fb01ab",
+      "lod0": {
+        "vertices": 24004,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 2.66,
+        "distinctColorCount": 2626,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 144,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "wrought_shop_hanging_sign",
+            "pos": [
+              0.12,
+              2.26,
+              0
+            ],
+            "localMinY": -0.64,
+            "localMaxY": 0.02,
+            "worldMinY": 1.62,
+            "worldMaxY": 2.28,
+            "verts": 3408
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 8580,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 2.64
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 2,
+        "portKinds": [
+          "station",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_alp_crow_perch_weathered_crag",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/flora/alpine_snow_and_highland_flora/p5p_crow_perch_weathered_crag.js",
+      "bytes": 26541,
+      "sha256": "859ccc7b39e5d6d0adaefe269cc17494f3d00ccc88171a1ac809d61de9d179f3",
+      "lod0": {
+        "vertices": 75772,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.975,
+        "distinctColorCount": 8492,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 308,
+          "materialKeys": [
+            "emissive_rune",
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "perched_watch_crow",
+            "pos": [
+              -0.675,
+              1.425,
+              -0.025
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.275,
+            "worldMinY": 1.425,
+            "worldMaxY": 1.7,
+            "verts": 1356
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 17860,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 2
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "light",
+          "resource",
+          "clue",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c10_alpine_snow_and_highland_flora",
+      "owner": "neon04"
+    }
+  ]
+}

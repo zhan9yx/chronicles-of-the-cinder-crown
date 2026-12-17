@@ -1,0 +1,291 @@
+{
+  "wave": "P5B06",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c11_mch_luthier_steam_rib_bender",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5f_luthier_steam_rib_bender.js",
+      "bytes": 19695,
+      "sha256": "af2e39fd75a258cab995aa7a8ac34918386b79bc188c40a8e0650ec01bd4bdeb",
+      "lod0": {
+        "vertices": 39352,
+        "draws": 8,
+        "bufMinY": 0,
+        "bufMaxY": 1.48,
+        "distinctColorCount": 2314,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 248,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "steam_box_hinged_lid",
+            "pos": [
+              0,
+              1.08,
+              -0.06
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.1,
+            "worldMinY": 1.08,
+            "worldMaxY": 1.18,
+            "verts": 1616
+          },
+          {
+            "name": "clamp_screw_handwheel",
+            "pos": [
+              0.62,
+              1.22,
+              0.14
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.1,
+            "worldMinY": 1.22,
+            "worldMaxY": 1.32,
+            "verts": 1092
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 16892,
+        "draws": 8,
+        "bufMinY": 0,
+        "bufMaxY": 1.48
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c11_mch_movable_lead_type_press",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5f_movable_lead_type_press.js",
+      "bytes": 37122,
+      "sha256": "e51e3cdf9feae31b54de01da2106090606ff2aa2eb67a91d1dcb394f8ff5961c",
+      "lod0": {
+        "vertices": 47920,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 2.1,
+        "distinctColorCount": 4759,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 208,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "press_bronze_screw_bar",
+            "pos": [
+              -0.39,
+              1.06,
+              0.01
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.66,
+            "worldMinY": 1.06,
+            "worldMaxY": 1.72,
+            "verts": 4044
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 21536,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 2.12
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c11_mch_oak_screw_wine_press",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5f_oak_screw_wine_press.js",
+      "bytes": 26303,
+      "sha256": "6955cba5414752d80df3f5b581d4224dac7e9cabb7feca55e6e125cef5fcc260",
+      "lod0": {
+        "vertices": 50600,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.84,
+        "distinctColorCount": 4142,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 144,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "press_cross_turning_bar",
+            "pos": [
+              -0.11,
+              1.62,
+              -0.11
+            ],
+            "localMinY": -0.05,
+            "localMaxY": 0.05,
+            "worldMinY": 1.57,
+            "worldMaxY": 1.67,
+            "verts": 1596
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 16740,
+        "draws": 5,
+        "bufMinY": 0,
+        "bufMaxY": 1.84
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 3,
+        "portKinds": [
+          "station",
+          "surface",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c11_mch_olive_stone_edge_press",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5f_olive_stone_edge_press.js",
+      "bytes": 21075,
+      "sha256": "a65442c2a1b9459930263935a60d79d6853e3822a3109478f7ff78d5553de4e8",
+      "lod0": {
+        "vertices": 74372,
+        "draws": 9,
+        "bufMinY": 0,
+        "bufMaxY": 1.54,
+        "distinctColorCount": 3976,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 104,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "olive_mill_runner_assembly",
+            "pos": [
+              -0.26,
+              0.54,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.88,
+            "worldMinY": 0.54,
+            "worldMaxY": 1.42,
+            "verts": 10368
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 26220,
+        "draws": 9,
+        "bufMinY": 0,
+        "bufMaxY": 1.56
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon04"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE5",
+  "wave": "P5B15",
+  "generatedAt": "2026-12-17T10:00:18.792Z",
+  "entries": [
+    {
+      "id": "c6_home_courtyard_wood_swing",
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_courtyard_wood_swing.js",
+      "bytes": 25508,
+      "sha256": "091f86cdb753b557d7ebc8bf4d1270a40c761a3bcfa43aabb4752743465d574e"
+    },
+    {
+      "id": "c6_home_gabled_wood_beehive",
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_gabled_wood_beehive.js",
+      "bytes": 26755,
+      "sha256": "36b32ffc55e4956cc180c8ffe08e500eea44d75f1961bdce7a55ff65e8dc65b0"
+    },
+    {
+      "id": "c6_home_hide_stretching_frame",
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_hide_stretching_frame.js",
+      "bytes": 24017,
+      "sha256": "5ad97991728b764e423c055b118c52484e229ea6209ee2d0ca868bcdfc67f22f"
+    },
+    {
+      "id": "c6_home_patio_tea_table",
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_patio_tea_table.js",
+      "bytes": 27397,
+      "sha256": "58ea11430c4c582ff21662405439473cdf3eb9771ceff043ddbab354254e1a99"
+    }
+  ]
+}

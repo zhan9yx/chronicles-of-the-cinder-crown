@@ -1,0 +1,63 @@
+{
+  "wave": "P5A22",
+  "session": "S4N_PHASE5",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c8_end_part_thunderhoof_violetstag",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p5r_thunderhoof_violetstag.js",
+      "ok": true,
+      "lod0Vertices": 24352,
+      "lod1Vertices": 6684,
+      "groundOffsetY": 0,
+      "distinctColorCount": 34,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_war_calamity_rift_stele",
+      "packId": "pack_c8_warfront_and_calamity_setpieces",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p5p_calamity_rift_stele.js",
+      "ok": true,
+      "lod0Vertices": 51860,
+      "lod1Vertices": 13976,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_war_leyline_stabilizer_anchor",
+      "packId": "pack_c8_warfront_and_calamity_setpieces",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p5p_leyline_stabilizer_anchor.js",
+      "ok": true,
+      "lod0Vertices": 36096,
+      "lod1Vertices": 10652,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_war_warding_seal_pillar",
+      "packId": "pack_c8_warfront_and_calamity_setpieces",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p5p_warding_seal_pillar.js",
+      "ok": true,
+      "lod0Vertices": 38764,
+      "lod1Vertices": 12116,
+      "groundOffsetY": 0,
+      "distinctColorCount": 35,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

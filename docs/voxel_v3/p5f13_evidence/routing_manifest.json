@@ -1,0 +1,29 @@
+{
+  "wave": "P5F13",
+  "entries": [
+    {
+      "id": "c9_har_nightglow_cream_pasta",
+      "packId": "pack_c9_rare_crops_orchards_and_crafts",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/flora/rare_crops_orchards_and_crafts/p5d_har_nightglow_cream_pasta.js"
+    },
+    {
+      "id": "c9_har_osmanthus_aged_rice_brew",
+      "packId": "pack_c9_rare_crops_orchards_and_crafts",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/flora/rare_crops_orchards_and_crafts/p5d_har_osmanthus_aged_rice_brew.js"
+    },
+    {
+      "id": "c9_har_peat_oak_aged_malt",
+      "packId": "pack_c9_rare_crops_orchards_and_crafts",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/flora/rare_crops_orchards_and_crafts/p5d_har_peat_oak_aged_malt.js"
+    },
+    {
+      "id": "c9_har_redwine_braised_brisket",
+      "packId": "pack_c9_rare_crops_orchards_and_crafts",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/flora/rare_crops_orchards_and_crafts/p5d_har_redwine_braised_brisket.js"
+    }
+  ]
+}

@@ -50,6 +50,17 @@ import * as _p2Mod11 from './at4_p2_c10_urb_stoneslab_alley_bench.js';
 import * as _p2Mod12 from './at4_p2_c10_urb_twowheel_plank_handcart.js';
 import * as _p2Mod13 from './at4_p2_c10_urb_vented_bread_hamper.js';
 import * as _p2Mod14 from './at4_p2_c10_urb_wicker_flower_basket.js';
+import * as _p45Mod0 from './p5f_alley_hitching_bollard.js';
+import * as _p45Mod1 from './p5f_beam_paper_lantern_row.js';
+import * as _p45Mod2 from './p5f_bluestone_low_bollard.js';
+import * as _p45Mod3 from './p5f_bootblack_footrest.js';
+import * as _p45Mod4 from './p5f_brass_windproof_lamp.js';
+import * as _p45Mod5 from './p5f_claypot_geranium_box.js';
+import * as _p45Mod6 from './p5f_cobbler_repair_kitbox.js';
+import * as _p45Mod7 from './p5f_gooseneck_wall_sconce.js';
+import * as _p45Mod8 from './p5f_leaning_wall_ladder.js';
+import * as _p45Mod9 from './p5f_nightwatch_brass_gong.js';
+import * as _p45Mod10 from './p5f_twinarm_iron_lamppost.js';
 
 export { NINE_POLITY_IDS, URBAN_FAMILY_IDS };
 
@@ -333,6 +344,17 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c10_urb_twowheel_plank_handcart: Object.freeze({ mod: _p2Mod12, vs: 0.018, span: Object.freeze([68, 54, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -0.576, y: 0.0, z: -0.801 }), max: Object.freeze({ x: 0.576, y: 0.882, z: 0.801 }) }) }),
   c10_urb_vented_bread_hamper: Object.freeze({ mod: _p2Mod13, vs: 0.012, span: Object.freeze([80, 68, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.414, y: 0.0, z: -0.252 }), max: Object.freeze({ x: 0.414, y: 0.792, z: 0.252 }) }) }),
   c10_urb_wicker_flower_basket: Object.freeze({ mod: _p2Mod14, vs: 0.015, span: Object.freeze([64, 68, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.4125, y: 0.0, z: -0.285 }), max: Object.freeze({ x: 0.4125, y: 0.9, z: 0.285 }) }) }),
+  c10_urb_alley_hitching_bollard: Object.freeze({ mod: _p45Mod0, vs: 0.015, span: Object.freeze([68, 78, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.45, y: 0.0, z: -0.33 }), max: Object.freeze({ x: 0.45, y: 1.14, z: 0.33 }) }) }),
+  c10_urb_beam_paper_lantern_row: Object.freeze({ mod: _p45Mod1, vs: 0.025, span: Object.freeze([104, 100, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -1.2, y: 0.0, z: -0.3 }), max: Object.freeze({ x: 1.2, y: 2.425, z: 0.3 }) }) }),
+  c10_urb_bluestone_low_bollard: Object.freeze({ mod: _p45Mod2, vs: 0.025, span: Object.freeze([36, 56, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3125, y: 0.0, z: -0.3125 }), max: Object.freeze({ x: 0.3125, y: 1.125, z: 0.3125 }) }) }),
+  c10_urb_bootblack_footrest: Object.freeze({ mod: _p45Mod3, vs: 0.012, span: Object.freeze([72, 54, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.384, y: 0.0, z: -0.252 }), max: Object.freeze({ x: 0.384, y: 0.6, z: 0.252 }) }) }),
+  c10_urb_brass_windproof_lamp: Object.freeze({ mod: _p45Mod4, vs: 0.025, span: Object.freeze([36, 68, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2625, y: 0.0, z: -0.2625 }), max: Object.freeze({ x: 0.2625, y: 1.55, z: 0.2625 }) }) }),
+  c10_urb_claypot_geranium_box: Object.freeze({ mod: _p45Mod5, vs: 0.012, span: Object.freeze([84, 66, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.456, y: 0.0, z: -0.198 }), max: Object.freeze({ x: 0.456, y: 0.792, z: 0.198 }) }) }),
+  c10_urb_cobbler_repair_kitbox: Object.freeze({ mod: _p45Mod6, vs: 0.012, span: Object.freeze([68, 56, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.36, y: 0.0, z: -0.264 }), max: Object.freeze({ x: 0.36, y: 0.624, z: 0.264 }) }) }),
+  c10_urb_gooseneck_wall_sconce: Object.freeze({ mod: _p45Mod7, vs: 0.018, span: Object.freeze([46, 114, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -0.306, y: 0.0, z: -0.441 }), max: Object.freeze({ x: 0.306, y: 1.944, z: 0.441 }) }) }),
+  c10_urb_leaning_wall_ladder: Object.freeze({ mod: _p45Mod8, vs: 0.025, span: Object.freeze([48, 104, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.475, y: 0.0, z: -0.325 }), max: Object.freeze({ x: 0.475, y: 2.4, z: 0.325 }) }) }),
+  c10_urb_nightwatch_brass_gong: Object.freeze({ mod: _p45Mod9, vs: 0.02, span: Object.freeze([76, 112, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.76, y: 0.0, z: -0.46 }), max: Object.freeze({ x: 0.76, y: 2.24, z: 0.46 }) }) }),
+  c10_urb_twinarm_iron_lamppost: Object.freeze({ mod: _p45Mod10, vs: 0.025, span: Object.freeze([72, 140, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.7125, y: 0.0, z: -0.2875 }), max: Object.freeze({ x: 0.7125, y: 3.075, z: 0.2875 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

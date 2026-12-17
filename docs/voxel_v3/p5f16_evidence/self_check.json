@@ -1,0 +1,76 @@
+{
+  "wave": "P5F16",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c10_run_stone_hand_brazier",
+      "part": "R",
+      "ok": true,
+      "lod0": 91004,
+      "lod1": 22828,
+      "lodRatio": 0.2508,
+      "drawCalls": 3,
+      "colors": 7101,
+      "minY": 0,
+      "mats": [
+        "matte_organic",
+        "metallic_forged",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c10_run_traveler_prayer_cairn",
+      "part": "R",
+      "ok": true,
+      "lod0": 27024,
+      "lod1": 6392,
+      "lodRatio": 0.2365,
+      "drawCalls": 3,
+      "colors": 3309,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "emissive_rune"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c10_run_weathered_saint_statue",
+      "part": "R",
+      "ok": true,
+      "lod0": 20164,
+      "lod1": 6320,
+      "lodRatio": 0.3134,
+      "drawCalls": 4,
+      "colors": 2923,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "emissive_glow",
+        "metallic_forged",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c10_rdw_carved_granite_milestone",
+      "part": "R",
+      "ok": true,
+      "lod0": 19072,
+      "lod1": 5340,
+      "lodRatio": 0.28,
+      "drawCalls": 3,
+      "colors": 3050,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "glazed_ceramic",
+        "metallic_forged"
+      ],
+      "errors": []
+    }
+  ]
+}

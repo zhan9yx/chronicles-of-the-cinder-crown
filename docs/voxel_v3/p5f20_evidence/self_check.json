@@ -1,0 +1,78 @@
+{
+  "wave": "P5F20",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c11_sty_carved_box_betrothal_band",
+      "part": "R",
+      "ok": true,
+      "lod0": 14588,
+      "lod1": 4428,
+      "lodRatio": 0.3035,
+      "drawCalls": 4,
+      "colors": 2349,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_organic",
+        "translucent_crystal",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_sty_engraved_broken_watch",
+      "part": "R",
+      "ok": true,
+      "lod0": 12956,
+      "lod1": 3492,
+      "lodRatio": 0.2695,
+      "drawCalls": 4,
+      "colors": 2620,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "translucent_crystal",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_sty_half_shipwreck_logbook",
+      "part": "R",
+      "ok": true,
+      "lod0": 7308,
+      "lod1": 2332,
+      "lodRatio": 0.3191,
+      "drawCalls": 4,
+      "colors": 1361,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "translucent_crystal",
+        "glazed_ceramic"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_sty_luthier_tuning_wood_fork",
+      "part": "R",
+      "ok": true,
+      "lod0": 6012,
+      "lod1": 2024,
+      "lodRatio": 0.3367,
+      "drawCalls": 3,
+      "colors": 1105,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "glazed_ceramic",
+        "metallic_forged"
+      ],
+      "errors": []
+    }
+  ]
+}

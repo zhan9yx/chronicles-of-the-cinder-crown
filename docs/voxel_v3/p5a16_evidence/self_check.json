@@ -1,0 +1,63 @@
+{
+  "wave": "P5A16",
+  "session": "S4N_PHASE5",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c8_art_sealing_wax_stamp_kit",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_sealing_wax_stamp_kit.js",
+      "ok": true,
+      "lod0Vertices": 25772,
+      "lod1Vertices": 7068,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_art_stained_glaze_goblet",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_stained_glaze_goblet.js",
+      "ok": true,
+      "lod0Vertices": 56892,
+      "lod1Vertices": 14732,
+      "groundOffsetY": 0,
+      "distinctColorCount": 23,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_art_vein_prospector_hammer",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p5r_vein_prospector_hammer.js",
+      "ok": true,
+      "lod0Vertices": 19324,
+      "lod1Vertices": 5236,
+      "groundOffsetY": 0,
+      "distinctColorCount": 22,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_dwb_mech_arc_conductor_pylon",
+      "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p5p_arc_conductor_pylon.js",
+      "ok": true,
+      "lod0Vertices": 28128,
+      "lod1Vertices": 6980,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

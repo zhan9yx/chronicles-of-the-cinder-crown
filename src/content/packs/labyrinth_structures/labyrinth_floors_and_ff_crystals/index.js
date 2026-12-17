@@ -19,6 +19,19 @@ import { upgradeLabyrinthPart1Entry } from './mastercraftPart1.js';
 import { upgradeLabyrinthPart2Entry } from './mastercraftPart2.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './cul_p2_trap_decoy_chest.js';
+import * as _p45Mod0 from './p5p_aether_master_crystal.js';
+import * as _p45Mod1 from './p5p_astrolabe_brass_altar.js';
+import * as _p45Mod2 from './p4s2_lab_boss_bronze_gate.js';
+import * as _p45Mod3 from './p4s2_lab_campfire_supply_niche.js';
+import * as _p45Mod4 from './p5p_levitation_anchor_stele.js';
+import * as _p45Mod5 from './p5p_miasma_vent_nozzle.js';
+import * as _p45Mod6 from './p5p_pendulum_blade_slot.js';
+import * as _p45Mod7 from './p4s2_lab_portcullis_lift_gate.js';
+import * as _p45Mod8 from './p5p_refraction_conduit_dias.js';
+import * as _p45Mod9 from './p4s2_lab_relief_vault_corridor.js';
+import * as _p45Mod10 from './p5p_resonance_sub_cluster.js';
+import * as _p45Mod11 from './p5p_rune_chain_pillar.js';
+import * as _p45Mod12 from './p4s2_lab_safehouse_ward_stele.js';
 
 export const PACK_ID = 'pack_c6_labyrinth_floors_and_ff_crystals';
 export const PACK_VERSION = '1.0.0';
@@ -91,6 +104,19 @@ export { countUnsupportedFloatingVoxels };
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c6_lab_trap_decoy_chest: Object.freeze({ mod: _p2Mod0, vs: 0.012, span: Object.freeze([68, 48, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.354, y: 0.0, z: -0.222 }), max: Object.freeze({ x: 0.354, y: 0.552, z: 0.222 }) }) }),
+  c6_lab_aether_master_crystal: Object.freeze({ mod: _p45Mod0, vs: 0.025, span: Object.freeze([96, 152, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -0.9375, y: 0.0, z: -0.9375 }), max: Object.freeze({ x: 0.9375, y: 3.675, z: 0.9375 }) }) }),
+  c6_lab_astrolabe_brass_altar: Object.freeze({ mod: _p45Mod1, vs: 0.02, span: Object.freeze([62, 98, 62]), bounds: Object.freeze({ min: Object.freeze({ x: -0.57, y: 0.0, z: -0.57 }), max: Object.freeze({ x: 0.57, y: 1.94, z: 0.57 }) }) }),
+  c6_lab_boss_bronze_gate: Object.freeze({ mod: _p45Mod2, vs: 0.08, span: Object.freeze([164, 152, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -5.6, y: 0.0, z: -3.52 }), max: Object.freeze({ x: 5.6, y: 10.64, z: 3.52 }) }) }),
+  c6_lab_campfire_supply_niche: Object.freeze({ mod: _p45Mod3, vs: 0.08, span: Object.freeze([144, 120, 144]), bounds: Object.freeze({ min: Object.freeze({ x: -5.16, y: 0.0, z: -5.16 }), max: Object.freeze({ x: 5.16, y: 8.88, z: 5.16 }) }) }),
+  c6_lab_levitation_anchor_stele: Object.freeze({ mod: _p45Mod4, vs: 0.015625, span: Object.freeze([62, 112, 62]), bounds: Object.freeze({ min: Object.freeze({ x: -0.4453, y: 0.0, z: -0.4453 }), max: Object.freeze({ x: 0.4453, y: 1.6875, z: 0.4453 }) }) }),
+  c6_lab_miasma_vent_nozzle: Object.freeze({ mod: _p45Mod5, vs: 0.015625, span: Object.freeze([66, 70, 66]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3984, y: 0.0, z: -0.3984 }), max: Object.freeze({ x: 0.3984, y: 1.0156, z: 0.3984 }) }) }),
+  c6_lab_pendulum_blade_slot: Object.freeze({ mod: _p45Mod6, vs: 0.025, span: Object.freeze([128, 146, 80]), bounds: Object.freeze({ min: Object.freeze({ x: -1.5375, y: 0.0, z: -0.85 }), max: Object.freeze({ x: 1.5375, y: 3.575, z: 0.85 }) }) }),
+  c6_lab_portcullis_lift_gate: Object.freeze({ mod: _p45Mod7, vs: 0.1, span: Object.freeze([122, 88, 92]), bounds: Object.freeze({ min: Object.freeze({ x: -5.3, y: 0.0, z: -4.0 }), max: Object.freeze({ x: 5.3, y: 8.8, z: 4.0 }) }) }),
+  c6_lab_refraction_conduit_dias: Object.freeze({ mod: _p45Mod8, vs: 0.02, span: Object.freeze([60, 92, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.55, y: 0.0, z: -0.55 }), max: Object.freeze({ x: 0.55, y: 1.78, z: 0.55 }) }) }),
+  c6_lab_relief_vault_corridor: Object.freeze({ mod: _p45Mod9, vs: 0.08, span: Object.freeze([128, 104, 144]), bounds: Object.freeze({ min: Object.freeze({ x: -4.84, y: 0.0, z: -5.56 }), max: Object.freeze({ x: 4.84, y: 8.24, z: 5.56 }) }) }),
+  c6_lab_resonance_sub_cluster: Object.freeze({ mod: _p45Mod10, vs: 0.015625, span: Object.freeze([64, 76, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.4063, y: 0.0, z: -0.3125 }), max: Object.freeze({ x: 0.4063, y: 1.125, z: 0.3125 }) }) }),
+  c6_lab_rune_chain_pillar: Object.freeze({ mod: _p45Mod11, vs: 0.020833, span: Object.freeze([60, 110, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.5313, y: 0.0, z: -0.5313 }), max: Object.freeze({ x: 0.5312, y: 2.1875, z: 0.5312 }) }) }),
+  c6_lab_safehouse_ward_stele: Object.freeze({ mod: _p45Mod12, vs: 0.1, span: Object.freeze([108, 98, 108]), bounds: Object.freeze({ min: Object.freeze({ x: -5.0, y: 0.0, z: -5.0 }), max: Object.freeze({ x: 5.0, y: 9.5, z: 5.0 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

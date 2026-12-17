@@ -1,0 +1,29 @@
+{
+  "wave": "P5F26",
+  "entries": [
+    {
+      "id": "c11_col_brass_celestial_armillary",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p5r_col_brass_celestial_armillary.js"
+    },
+    {
+      "id": "c11_col_dualsand_hourglass_timer",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p5r_col_dualsand_hourglass_timer.js"
+    },
+    {
+      "id": "c11_col_faceted_prism_kaleido",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p5r_col_faceted_prism_kaleido.js"
+    },
+    {
+      "id": "c11_col_gilt_parchment_oracle",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p5r_col_gilt_parchment_oracle.js"
+    }
+  ]
+}

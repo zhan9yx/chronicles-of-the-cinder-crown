@@ -31,6 +31,18 @@ import {
   PALACE_BARBICAN_GATE_MONUMENT_SPEC,
   buildPalaceBarbicanGateMonumentSlice,
 } from './landmarks.js';
+import { applyPhase2Pack } from '../phase2Wire.js';
+import * as _p45Mod0 from './p4s2_deepwater_timber_jetty.js';
+import * as _p45Mod1 from './p4s2_octagonal_coastal_lighthouse.js';
+import * as _p45Mod2 from './p4s2_roadside_wayfarer_pavilion.js';
+import * as _p45Mod3 from './p4s2_stepped_plaza_fountain_obelisk.js';
+import * as _p45Mod4 from './p4s2_three_arch_stone_bridge.js';
+import * as _p45Mod5 from './p4s2_twin_tower_barbican_gatehouse.js';
+import * as _p45Mod6 from './p4s2_coastal_harbor_port.js';
+import * as _p45Mod7 from './p4s2_concentric_royal_capital.js';
+import * as _p45Mod8 from './p4s2_crossroad_market_town.js';
+import * as _p45Mod9 from './p4s2_mountain_bastion_citadel.js';
+import * as _p45Mod10 from './p4s2_pastoral_hamlet.js';
 
 export {
   NINE_CANONICAL_POLITY_IDS,
@@ -56,7 +68,7 @@ const ALL_ENTRIES = Object.freeze([
   ...LANDMARK_ENTRIES,
 ]);
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c1_settlement_layouts_landmarks',
   packVersion: '1.0.0',
@@ -109,5 +121,22 @@ export const pack = Object.freeze({
 
   dispose() {},
 });
+
+// WorldAssetPolicy routes c1_settle_planner_* to 'layout' (nonphysical), so AssetRoutes forbids descriptor atomicSpec.
+const _layoutOnly = (m) => Object.freeze({ ...m, atomicSpec: undefined, default: m.default ? Object.freeze({ ...m.default, atomicSpec: undefined }) : undefined });
+const _PHASE2_OVERRIDES = Object.freeze({
+  c1_settle_landmark_deepwater_timber_jetty: Object.freeze({ mod: _p45Mod0, vs: 0.1, span: Object.freeze([128, 120, 156]), bounds: Object.freeze({ min: Object.freeze({ x: -5.85, y: 0.0, z: -7.25 }), max: Object.freeze({ x: 5.85, y: 7.9, z: 7.25 }) }) }),
+  c1_settle_landmark_octagonal_coastal_lighthouse: Object.freeze({ mod: _p45Mod1, vs: 0.08, span: Object.freeze([176, 216, 124]), bounds: Object.freeze({ min: Object.freeze({ x: -6.72, y: 0.0, z: -4.64 }), max: Object.freeze({ x: 6.72, y: 15.04, z: 4.64 }) }) }),
+  c1_settle_landmark_roadside_wayfarer_pavilion: Object.freeze({ mod: _p45Mod2, vs: 0.08, span: Object.freeze([152, 116, 124]), bounds: Object.freeze({ min: Object.freeze({ x: -5.32, y: 0.0, z: -3.88 }), max: Object.freeze({ x: 5.32, y: 8.72, z: 3.88 }) }) }),
+  c1_settle_landmark_stepped_plaza_fountain_obelisk: Object.freeze({ mod: _p45Mod3, vs: 0.1, span: Object.freeze([120, 122, 120]), bounds: Object.freeze({ min: Object.freeze({ x: -5.6, y: 0.0, z: -5.6 }), max: Object.freeze({ x: 5.6, y: 11.4, z: 5.6 }) }) }),
+  c1_settle_landmark_three_arch_stone_bridge: Object.freeze({ mod: _p45Mod4, vs: 0.1, span: Object.freeze([96, 96, 164]), bounds: Object.freeze({ min: Object.freeze({ x: -4.2, y: 0.0, z: -7.8 }), max: Object.freeze({ x: 4.2, y: 8.0, z: 7.8 }) }) }),
+  c1_settle_landmark_twin_tower_barbican_gatehouse: Object.freeze({ mod: _p45Mod5, vs: 0.08, span: Object.freeze([196, 176, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -7.12, y: 0.0, z: -4.0 }), max: Object.freeze({ x: 7.12, y: 13.84, z: 4.0 }) }) }),
+  c1_settle_planner_coastal_harbor_port: Object.freeze({ mod: _layoutOnly(_p45Mod6), vs: 0.1, span: Object.freeze([180, 148, 144]), bounds: Object.freeze({ min: Object.freeze({ x: -8.6, y: 0.0, z: -6.9 }), max: Object.freeze({ x: 8.6, y: 14.5, z: 6.9 }) }) }),
+  c1_settle_planner_concentric_royal_capital: Object.freeze({ mod: _layoutOnly(_p45Mod7), vs: 0.1, span: Object.freeze([160, 164, 140]), bounds: Object.freeze({ min: Object.freeze({ x: -7.25, y: 0.0, z: -6.45 }), max: Object.freeze({ x: 7.25, y: 14.5, z: 6.45 }) }) }),
+  c1_settle_planner_crossroad_market_town: Object.freeze({ mod: _layoutOnly(_p45Mod8), vs: 0.1, span: Object.freeze([152, 144, 152]), bounds: Object.freeze({ min: Object.freeze({ x: -7.2, y: 0.0, z: -7.2 }), max: Object.freeze({ x: 7.2, y: 13.7, z: 7.2 }) }) }),
+  c1_settle_planner_mountain_bastion_citadel: Object.freeze({ mod: _layoutOnly(_p45Mod9), vs: 0.08, span: Object.freeze([160, 164, 152]), bounds: Object.freeze({ min: Object.freeze({ x: -5.96, y: 0.0, z: -5.64 }), max: Object.freeze({ x: 5.96, y: 12.8, z: 5.64 }) }) }),
+  c1_settle_planner_pastoral_hamlet: Object.freeze({ mod: _layoutOnly(_p45Mod10), vs: 0.1, span: Object.freeze([160, 120, 144]), bounds: Object.freeze({ min: Object.freeze({ x: -7.6, y: 0.0, z: -6.8 }), max: Object.freeze({ x: 7.6, y: 11.2, z: 6.8 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

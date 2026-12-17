@@ -1,0 +1,79 @@
+{
+  "wave": "P5F26",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c11_col_brass_celestial_armillary",
+      "part": "R",
+      "ok": true,
+      "lod0": 23252,
+      "lod1": 7764,
+      "lodRatio": 0.3339,
+      "drawCalls": 4,
+      "colors": 3014,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "emissive_glow",
+        "glazed_ceramic",
+        "matte_voxel"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_col_dualsand_hourglass_timer",
+      "part": "R",
+      "ok": true,
+      "lod0": 42864,
+      "lod1": 10532,
+      "lodRatio": 0.2457,
+      "drawCalls": 4,
+      "colors": 5904,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "translucent_crystal",
+        "emissive_glow",
+        "matte_voxel"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_col_faceted_prism_kaleido",
+      "part": "R",
+      "ok": true,
+      "lod0": 12112,
+      "lod1": 3128,
+      "lodRatio": 0.2583,
+      "drawCalls": 4,
+      "colors": 2400,
+      "minY": 0,
+      "mats": [
+        "translucent_crystal",
+        "metallic_forged",
+        "matte_voxel",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_col_gilt_parchment_oracle",
+      "part": "R",
+      "ok": true,
+      "lod0": 15400,
+      "lod1": 4616,
+      "lodRatio": 0.2997,
+      "drawCalls": 4,
+      "colors": 1884,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "translucent_crystal",
+        "emissive_glow"
+      ],
+      "errors": []
+    }
+  ]
+}

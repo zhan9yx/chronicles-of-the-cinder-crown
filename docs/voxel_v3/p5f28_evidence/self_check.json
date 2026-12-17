@@ -1,0 +1,76 @@
+{
+  "wave": "P5F28",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c11_col_tricolor_camel_figurine",
+      "part": "R",
+      "ok": true,
+      "lod0": 20696,
+      "lod1": 5712,
+      "lodRatio": 0.276,
+      "drawCalls": 3,
+      "colors": 5926,
+      "minY": 0,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "metallic_forged"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_col_twinlug_copper_warmer",
+      "part": "R",
+      "ok": true,
+      "lod0": 33256,
+      "lod1": 8332,
+      "lodRatio": 0.2505,
+      "drawCalls": 3,
+      "colors": 4749,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "emissive_glow"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_col_veinsilver_star_planis",
+      "part": "R",
+      "ok": true,
+      "lod0": 11276,
+      "lod1": 3876,
+      "lodRatio": 0.3437,
+      "drawCalls": 4,
+      "colors": 2416,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "emissive_glow",
+        "glazed_ceramic"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c11_col_wroughtiron_incense_stove",
+      "part": "R",
+      "ok": true,
+      "lod0": 46596,
+      "lod1": 9968,
+      "lodRatio": 0.2139,
+      "drawCalls": 3,
+      "colors": 4748,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "matte_voxel",
+        "emissive_glow"
+      ],
+      "errors": []
+    }
+  ]
+}

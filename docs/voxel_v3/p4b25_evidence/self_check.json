@@ -1,0 +1,420 @@
+{
+  "wave": "P4B25",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c6_lab_boss_bronze_gate",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_boss_bronze_gate.js",
+      "bytes": 35736,
+      "sha256": "b41a8fe2c45aae7af2183d0437604b29a80417653b512492c8ffaa68d9a230eb",
+      "lod0": {
+        "vertices": 113100,
+        "draws": 8,
+        "bufMinY": 0,
+        "bufMaxY": 10.64,
+        "distinctColorCount": 3539,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 364,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "boss_bronze_gate_left",
+            "pos": [
+              -0.68,
+              0.48,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 3.04,
+            "worldMinY": 0.48,
+            "worldMaxY": 3.52,
+            "verts": 3300
+          },
+          {
+            "name": "boss_bronze_gate_right",
+            "pos": [
+              0.68,
+              0.48,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 3.04,
+            "worldMinY": 0.48,
+            "worldMaxY": 3.52,
+            "verts": 3288
+          },
+          {
+            "name": "boss_seal_wheel",
+            "pos": [
+              0,
+              5.04,
+              2.88
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.12,
+            "worldMinY": 5.04,
+            "worldMaxY": 6.16,
+            "verts": 1288
+          },
+          {
+            "name": "boss_sanctum_plaque",
+            "pos": [
+              -2.56,
+              2,
+              3.12
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.88,
+            "worldMinY": 2,
+            "worldMaxY": 2.88,
+            "verts": 492
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 55280,
+        "draws": 8,
+        "bufMinY": 0,
+        "bufMaxY": 10.72
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "control",
+          "water",
+          "storage",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 6,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.4
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_lab_campfire_supply_niche",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_campfire_supply_niche.js",
+      "bytes": 40472,
+      "sha256": "d5da23377f3c551ce5fb4e99907f72b8d81e565c0e29b09b3641bd5e282d62ce",
+      "lod0": {
+        "vertices": 64372,
+        "draws": 10,
+        "bufMinY": 0,
+        "bufMaxY": 8.88,
+        "distinctColorCount": 3365,
+        "emissive": {
+          "buffers": 4,
+          "vertices": 728,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "niche_hanging_cauldron",
+            "pos": [
+              -0.04,
+              2.24,
+              -0.36
+            ],
+            "localMinY": -0.96,
+            "localMaxY": 0,
+            "worldMinY": 1.28,
+            "worldMaxY": 2.24,
+            "verts": 832
+          },
+          {
+            "name": "niche_ward_crystal",
+            "pos": [
+              -0.04,
+              1.92,
+              -3.24
+            ],
+            "localMinY": -0.36,
+            "localMaxY": 0.36,
+            "worldMinY": 1.56,
+            "worldMaxY": 2.28,
+            "verts": 312
+          },
+          {
+            "name": "niche_portal_lantern",
+            "pos": [
+              -0.04,
+              3.36,
+              3.24
+            ],
+            "localMinY": -0.64,
+            "localMaxY": 0,
+            "worldMinY": 2.72,
+            "worldMaxY": 3.36,
+            "verts": 584
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 33916,
+        "draws": 9,
+        "bufMinY": 0,
+        "bufMaxY": 8.96
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "storage",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "waterPools": 2,
+        "waterFlows": 0,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.56
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_lab_portcullis_lift_gate",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_portcullis_lift_gate.js",
+      "bytes": 40861,
+      "sha256": "89df8a5736a5514a3710dbe5c3f67178ffb6d0b948f617250ed6ade408027950",
+      "lod0": {
+        "vertices": 47576,
+        "draws": 10,
+        "bufMinY": 0,
+        "bufMaxY": 8.8,
+        "distinctColorCount": 607,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 716,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "portcullis_iron_grate",
+            "pos": [
+              0,
+              0.4,
+              0.05
+            ],
+            "localMinY": 0,
+            "localMaxY": 3,
+            "worldMinY": 0.4,
+            "worldMaxY": 3.4,
+            "verts": 3956
+          },
+          {
+            "name": "portcullis_ratchet_wheel",
+            "pos": [
+              0,
+              5.5,
+              0.05
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.4,
+            "worldMinY": 5.5,
+            "worldMaxY": 6.9,
+            "verts": 2072
+          },
+          {
+            "name": "portcullis_alarm_bell",
+            "pos": [
+              0,
+              5.6,
+              2.55
+            ],
+            "localMinY": 0,
+            "localMaxY": 1,
+            "worldMinY": 5.6,
+            "worldMaxY": 6.6,
+            "verts": 296
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 22620,
+        "draws": 10,
+        "bufMinY": 0,
+        "bufMaxY": 8.8
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 8,
+        "portKinds": [
+          "door",
+          "control",
+          "seat",
+          "storage",
+          "water"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 10,
+        "clothParts": 4,
+        "waterPools": 1,
+        "waterFlows": 1,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.5
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_lab_relief_vault_corridor",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_relief_vault_corridor.js",
+      "bytes": 31824,
+      "sha256": "e6de7c5a732774eb893fa33fc95ed46dd0158088558d5d77674467a2afb66036",
+      "lod0": {
+        "vertices": 147988,
+        "draws": 8,
+        "bufMinY": 0,
+        "bufMaxY": 8.24,
+        "distinctColorCount": 5519,
+        "emissive": {
+          "buffers": 4,
+          "vertices": 872,
+          "materialKeys": [
+            "emissive_rune",
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "corridor_vault_censer_front",
+            "pos": [
+              -0.04,
+              4.8,
+              1.88
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.44,
+            "worldMinY": 4.8,
+            "worldMaxY": 6.24,
+            "verts": 848
+          },
+          {
+            "name": "corridor_vault_censer_rear",
+            "pos": [
+              -0.04,
+              4.8,
+              -1.96
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.44,
+            "worldMinY": 4.8,
+            "worldMaxY": 6.24,
+            "verts": 848
+          },
+          {
+            "name": "corridor_secret_seam_ring",
+            "pos": [
+              3.28,
+              0.72,
+              -0.04
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.48,
+            "worldMinY": 0.72,
+            "worldMaxY": 1.2,
+            "verts": 300
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 64708,
+        "draws": 8,
+        "bufMinY": 0,
+        "bufMaxY": 8.32
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 7,
+        "portKinds": [
+          "control",
+          "clue",
+          "text",
+          "water",
+          "light",
+          "storage"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 4,
+        "waterPools": 2,
+        "waterFlows": 2,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.64
+        ],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+      "owner": "neon04"
+    }
+  ]
+}

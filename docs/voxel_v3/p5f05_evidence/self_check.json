@@ -1,0 +1,78 @@
+{
+  "wave": "P5F05",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c3_pi_dish_banana_leaf_lava_roast_grouper",
+      "part": "D",
+      "ok": true,
+      "lod0": 15760,
+      "lod1": 4408,
+      "lodRatio": 0.2797,
+      "drawCalls": 4,
+      "colors": 2740,
+      "minY": 0,
+      "mats": [
+        "matte_organic",
+        "glazed_ceramic",
+        "emissive_glow",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c3_pi_dish_carved_coconut_pineapple_nectar",
+      "part": "D",
+      "ok": true,
+      "lod0": 16768,
+      "lod1": 4736,
+      "lodRatio": 0.2824,
+      "drawCalls": 3,
+      "colors": 2597,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c3_sk_dish_silver_bowl_aged_mare_kumis",
+      "part": "D",
+      "ok": true,
+      "lod0": 16468,
+      "lod1": 4688,
+      "lodRatio": 0.2847,
+      "drawCalls": 4,
+      "colors": 2644,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "metallic_forged",
+        "glazed_ceramic",
+        "translucent_crystal"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c4_as_dish_chamomile_star_anise_herbal_infusion",
+      "part": "D",
+      "ok": true,
+      "lod0": 17952,
+      "lod1": 4992,
+      "lodRatio": 0.2781,
+      "drawCalls": 4,
+      "colors": 3162,
+      "minY": 0,
+      "mats": [
+        "metallic_forged",
+        "glazed_ceramic",
+        "translucent_crystal",
+        "emissive_glow"
+      ],
+      "errors": []
+    }
+  ]
+}

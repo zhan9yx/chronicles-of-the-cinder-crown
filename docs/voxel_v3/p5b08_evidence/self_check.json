@@ -1,0 +1,293 @@
+{
+  "wave": "P5B08",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c1_furn_carved_guild_standing_signboard",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/p5f_carved_guild_standing_signboard.js",
+      "bytes": 29033,
+      "sha256": "e3e33be0d20f14bb45f6eed6c85a4e48bc23943b7a648960acb71d00fed53eb8",
+      "lod0": {
+        "vertices": 72024,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 1.984,
+        "distinctColorCount": 4918,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 68,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "guild_signboard_plaque",
+            "pos": [
+              0,
+              1.488,
+              0
+            ],
+            "localMinY": -0.928,
+            "localMaxY": 0,
+            "worldMinY": 0.56,
+            "worldMaxY": 1.488,
+            "verts": 17108
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 17332,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 1.984
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_furn_clockwork_alchemical_workbench",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/p5f_clockwork_alchemical_workbench.js",
+      "bytes": 29781,
+      "sha256": "e63bc46f143aedbd0b488066178c2ea28365461a990b3a796904c0419ec63c46",
+      "lod0": {
+        "vertices": 44820,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.82,
+        "distinctColorCount": 5191,
+        "emissive": {
+          "buffers": 2,
+          "vertices": 1340,
+          "materialKeys": [
+            "emissive_glow",
+            "emissive_rune"
+          ]
+        },
+        "children": [
+          {
+            "name": "clockwork_agitator_gear",
+            "pos": [
+              -0.36,
+              1.32,
+              0.08
+            ],
+            "localMinY": -0.14,
+            "localMaxY": 0.14,
+            "worldMinY": 1.18,
+            "worldMaxY": 1.46,
+            "verts": 1288
+          },
+          {
+            "name": "apothecary_balance_beam",
+            "pos": [
+              0.38,
+              1.28,
+              -0.02
+            ],
+            "localMinY": -0.24,
+            "localMaxY": 0,
+            "worldMinY": 1.04,
+            "worldMaxY": 1.28,
+            "verts": 1040
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 20828,
+        "draws": 7,
+        "bufMinY": 0,
+        "bufMaxY": 1.84
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_furn_dwarven_bellows_forge_anvil",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/p5f_dwarven_bellows_forge_anvil.js",
+      "bytes": 29554,
+      "sha256": "ad9bc4763569599cd86f359fad36ded02bd7cab854e0bdfc436bdf3827f5a560",
+      "lod0": {
+        "vertices": 74816,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 1.926,
+        "distinctColorCount": 3602,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 9808,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "forge_bellows_pump_lever",
+            "pos": [
+              -0.747,
+              0.792,
+              -0.261
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.252,
+            "worldMinY": 0.792,
+            "worldMaxY": 1.044,
+            "verts": 1348
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 27440,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 1.944
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "surface",
+          "fuel",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_furn_pine_traveler_bunk_bed",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/p5f_pine_traveler_bunk_bed.js",
+      "bytes": 30227,
+      "sha256": "f27b9118409adfc6d9fdf8254e4e9009fbd28f2beaa2fe7ece3c6e7621f7f168",
+      "lod0": {
+        "vertices": 83924,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 2.08,
+        "distinctColorCount": 4176,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 120,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "bunk_underbed_storage_drawer",
+            "pos": [
+              -0.27,
+              0.04,
+              0.05
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.32,
+            "worldMinY": 0.04,
+            "worldMaxY": 0.36,
+            "verts": 3904
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 30476,
+        "draws": 3,
+        "bufMinY": 0,
+        "bufMaxY": 2.08
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon04"
+    }
+  ]
+}

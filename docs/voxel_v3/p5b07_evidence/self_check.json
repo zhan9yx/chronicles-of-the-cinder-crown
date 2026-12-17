@@ -1,0 +1,303 @@
+{
+  "wave": "P5B07",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c11_mch_pottery_kick_throw_wheel",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5f_pottery_kick_throw_wheel.js",
+      "bytes": 15957,
+      "sha256": "fec847ce2add57585424713d72203640b3197bb69e5483d21f7d3920fe84fc06",
+      "lod0": {
+        "vertices": 32764,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 1.54,
+        "distinctColorCount": 1821,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 72,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "pottery_wheel_assembly",
+            "pos": [
+              -0.26,
+              0.16,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 1.04,
+            "worldMinY": 0.16,
+            "worldMaxY": 1.2,
+            "verts": 13100
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 14228,
+        "draws": 6,
+        "bufMinY": 0,
+        "bufMaxY": 1.56
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 3,
+        "portKinds": [
+          "station",
+          "seat",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c11_mch_sheet_metal_flattener",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5f_sheet_metal_flattener.js",
+      "bytes": 22101,
+      "sha256": "58c7a4966dd180f2b748152c83915dcb51610d132cb829be252beb491adfea70",
+      "lod0": {
+        "vertices": 31884,
+        "draws": 4,
+        "bufMinY": 0,
+        "bufMaxY": 1.675,
+        "distinctColorCount": 2734,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 348,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "upper_steel_roll",
+            "pos": [
+              -0.4625,
+              0.975,
+              -0.0125
+            ],
+            "localMinY": -0.15,
+            "localMaxY": 0.15,
+            "worldMinY": 0.825,
+            "worldMaxY": 1.125,
+            "verts": 3308
+          },
+          {
+            "name": "lower_drive_roll",
+            "pos": [
+              -0.4625,
+              0.675,
+              -0.0125
+            ],
+            "localMinY": -0.25,
+            "localMaxY": 0.25,
+            "worldMinY": 0.425,
+            "worldMaxY": 0.925,
+            "verts": 5596
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 14160,
+        "draws": 4,
+        "bufMinY": 0,
+        "bufMaxY": 1.65
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 4,
+        "portKinds": [
+          "station",
+          "control",
+          "surface",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c11_mch_spice_wind_winnow_sifter",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p5f_spice_wind_winnow_sifter.js",
+      "bytes": 34154,
+      "sha256": "cba97de1e756a4ae9dab4c8aa776f8d94bceeb5cf8670e132e00ba17d8ebd2cc",
+      "lod0": {
+        "vertices": 82240,
+        "draws": 9,
+        "bufMinY": 0,
+        "bufMaxY": 1.568,
+        "distinctColorCount": 7305,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 356,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "winnow_blower_crank",
+            "pos": [
+              -0.408,
+              0.416,
+              0.288
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.352,
+            "worldMinY": 0.416,
+            "worldMaxY": 0.768,
+            "verts": 3980
+          },
+          {
+            "name": "winnow_sifter_bed",
+            "pos": [
+              0.12,
+              0.4,
+              0
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.256,
+            "worldMinY": 0.4,
+            "worldMaxY": 0.656,
+            "verts": 11212
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 28392,
+        "draws": 9,
+        "bufMinY": 0,
+        "bufMaxY": 1.568
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "surface",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_furn_brass_six_arm_candelabra",
+      "isBuilding": false,
+      "modulePath": "src/content/packs/furnishings/p5f_brass_six_arm_candelabra.js",
+      "bytes": 15331,
+      "sha256": "6328fa34bd33a377fe4d785ba5f0b821ac4285144ec5433dacd99d1c0c58333d",
+      "lod0": {
+        "vertices": 47480,
+        "draws": 4,
+        "bufMinY": 0,
+        "bufMaxY": 1.875,
+        "distinctColorCount": 3171,
+        "emissive": {
+          "buffers": 1,
+          "vertices": 924,
+          "materialKeys": [
+            "emissive_glow"
+          ]
+        },
+        "children": [
+          {
+            "name": "brass_candle_snuffer",
+            "pos": [
+              0.1275,
+              0.795,
+              -0.0075
+            ],
+            "localMinY": 0,
+            "localMaxY": 0.21,
+            "worldMinY": 0.795,
+            "worldMaxY": 1.005,
+            "verts": 508
+          }
+        ]
+      },
+      "lod1": {
+        "vertices": 14048,
+        "draws": 4,
+        "bufMinY": 0,
+        "bufMaxY": 1.86
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "present": true,
+        "portCount": 2,
+        "portKinds": [
+          "light",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [],
+        "findings": []
+      },
+      "warnings": [],
+      "errors": [],
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "owner": "neon04"
+    }
+  ]
+}

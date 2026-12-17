@@ -1,0 +1,29 @@
+{
+  "wave": "P5F22",
+  "entries": [
+    {
+      "id": "c11_sty_sisters_split_jade_pendant",
+      "packId": "pack_c11_living_world_story_props_and_clues",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p5r_sty_sisters_split_jade_pendant.js"
+    },
+    {
+      "id": "c11_sty_twin_fish_split_map",
+      "packId": "pack_c11_living_world_story_props_and_clues",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p5r_sty_twin_fish_split_map.js"
+    },
+    {
+      "id": "c11_sty_veinsilver_quench_notes",
+      "packId": "pack_c11_living_world_story_props_and_clues",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p5r_sty_veinsilver_quench_notes.js"
+    },
+    {
+      "id": "c11_sty_veteran_iron_medal_case",
+      "packId": "pack_c11_living_world_story_props_and_clues",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p5r_sty_veteran_iron_medal_case.js"
+    }
+  ]
+}

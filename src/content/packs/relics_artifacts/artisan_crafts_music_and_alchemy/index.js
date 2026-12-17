@@ -20,6 +20,29 @@ import { CRAFTS_AND_MUSIC_SPECS } from './sculptorsCraftsAndMusic.js';
 import { ALCHEMY_AND_CURIOS_SPECS } from './sculptorsAlchemyAndCurios.js';
 import { upgradeArtisanPart1Entry } from './mastercraftPart1.js';
 import { upgradeArtisanPart2Entry } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p45Mod0 from './p5r_ancient_coin_collector_tray.js';
+import * as _p45Mod1 from './p5r_astral_brass_compass.js';
+import * as _p45Mod2 from './p5r_aurora_mending_elixir.js';
+import * as _p45Mod3 from './p5r_brass_chime_music_box.js';
+import * as _p45Mod4 from './p5r_carved_wood_vanity_box.js';
+import * as _p45Mod5 from './p5r_celadon_twin_lug_vase.js';
+import * as _p45Mod6 from './p5r_clarity_mana_draught.js';
+import * as _p45Mod7 from './p5r_enchanted_storm_lantern.js';
+import * as _p45Mod8 from './p5r_filigree_enamel_platter.js';
+import * as _p45Mod9 from './p5r_firefly_wicker_lantern.js';
+import * as _p45Mod10 from './p5r_frostward_warming_cordial.js';
+import * as _p45Mod11 from './p5r_insect_amber_display_case.js';
+import * as _p45Mod12 from './p5r_muttonfat_porcelain_pot.js';
+import * as _p45Mod13 from './p5r_nautical_brass_sextant.js';
+import * as _p45Mod14 from './p5r_nightvision_cateye_tonic.js';
+import * as _p45Mod15 from './p5r_openwork_pocket_watch.js';
+import * as _p45Mod16 from './p5r_pestward_incense_casket.js';
+import * as _p45Mod17 from './p5r_purifying_crystal_pitcher.js';
+import * as _p45Mod18 from './p5r_quill_crystal_inkstand.js';
+import * as _p45Mod19 from './p5r_sealing_wax_stamp_kit.js';
+import * as _p45Mod20 from './p5r_stained_glaze_goblet.js';
+import * as _p45Mod21 from './p5r_vein_prospector_hammer.js';
 
 export const ARTISAN_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -312,7 +335,7 @@ export { ARTISAN_SHARED_MATERIAL_KEYS };
 
 const activePackDisposers = new Set();
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c8_artisan_crafts_music_and_alchemy',
   packVersion: '1.0.0',
@@ -377,5 +400,31 @@ export const pack = Object.freeze({
     activePackDisposers.clear();
   },
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c8_art_ancient_coin_collector_tray: Object.freeze({ mod: _p45Mod0, vs: 0.005, span: Object.freeze([94, 34, 78]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2175, y: 0.0, z: -0.175 }), max: Object.freeze({ x: 0.2175, y: 0.125, z: 0.175 }) }) }),
+  c8_art_astral_brass_compass: Object.freeze({ mod: _p45Mod1, vs: 0.008333, span: Object.freeze([48, 48, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1458, y: 0.0, z: -0.2 }), max: Object.freeze({ x: 0.1458, y: 0.35, z: 0.2 }) }) }),
+  c8_art_aurora_mending_elixir: Object.freeze({ mod: _p45Mod2, vs: 0.007812, span: Object.freeze([48, 64, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1758, y: 0.0, z: -0.1367 }), max: Object.freeze({ x: 0.1758, y: 0.4766, z: 0.1367 }) }) }),
+  c8_art_brass_chime_music_box: Object.freeze({ mod: _p45Mod3, vs: 0.007812, span: Object.freeze([66, 48, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2109, y: 0.0, z: -0.1523 }), max: Object.freeze({ x: 0.2109, y: 0.3516, z: 0.1523 }) }) }),
+  c8_art_carved_wood_vanity_box: Object.freeze({ mod: _p45Mod4, vs: 0.005, span: Object.freeze([86, 82, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1775, y: 0.0, z: -0.1425 }), max: Object.freeze({ x: 0.1775, y: 0.37, z: 0.1425 }) }) }),
+  c8_art_celadon_twin_lug_vase: Object.freeze({ mod: _p45Mod5, vs: 0.01, span: Object.freeze([38, 58, 34]), bounds: Object.freeze({ min: Object.freeze({ x: -0.145, y: 0.0, z: -0.145 }), max: Object.freeze({ x: 0.145, y: 0.56, z: 0.145 }) }) }),
+  c8_art_clarity_mana_draught: Object.freeze({ mod: _p45Mod6, vs: 0.007812, span: Object.freeze([44, 68, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1133, y: 0.0, z: -0.1289 }), max: Object.freeze({ x: 0.1133, y: 0.5156, z: 0.1289 }) }) }),
+  c8_art_enchanted_storm_lantern: Object.freeze({ mod: _p45Mod7, vs: 0.007812, span: Object.freeze([40, 62, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1211, y: 0.0, z: -0.1211 }), max: Object.freeze({ x: 0.1211, y: 0.4609, z: 0.1211 }) }) }),
+  c8_art_filigree_enamel_platter: Object.freeze({ mod: _p45Mod8, vs: 0.005, span: Object.freeze([92, 92, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2025, y: 0.0, z: -0.12 }), max: Object.freeze({ x: 0.2025, y: 0.435, z: 0.12 }) }) }),
+  c8_art_firefly_wicker_lantern: Object.freeze({ mod: _p45Mod9, vs: 0.01, span: Object.freeze([36, 58, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.155, y: 0.0, z: -0.155 }), max: Object.freeze({ x: 0.155, y: 0.57, z: 0.155 }) }) }),
+  c8_art_frostward_warming_cordial: Object.freeze({ mod: _p45Mod10, vs: 0.007812, span: Object.freeze([56, 58, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1797, y: 0.0, z: -0.0898 }), max: Object.freeze({ x: 0.1797, y: 0.4375, z: 0.0898 }) }) }),
+  c8_art_insect_amber_display_case: Object.freeze({ mod: _p45Mod11, vs: 0.007812, span: Object.freeze([56, 46, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1836, y: 0.0, z: -0.1523 }), max: Object.freeze({ x: 0.1836, y: 0.3281, z: 0.1523 }) }) }),
+  c8_art_muttonfat_porcelain_pot: Object.freeze({ mod: _p45Mod12, vs: 0.005, span: Object.freeze([96, 96, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.205, y: 0.0, z: -0.1175 }), max: Object.freeze({ x: 0.205, y: 0.45, z: 0.1175 }) }) }),
+  c8_art_nautical_brass_sextant: Object.freeze({ mod: _p45Mod13, vs: 0.008333, span: Object.freeze([56, 54, 34]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1833, y: 0.0, z: -0.075 }), max: Object.freeze({ x: 0.1833, y: 0.4167, z: 0.075 }) }) }),
+  c8_art_nightvision_cateye_tonic: Object.freeze({ mod: _p45Mod14, vs: 0.007812, span: Object.freeze([50, 60, 34]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1445, y: 0.0, z: -0.0742 }), max: Object.freeze({ x: 0.1445, y: 0.4531, z: 0.0742 }) }) }),
+  c8_art_openwork_pocket_watch: Object.freeze({ mod: _p45Mod15, vs: 0.007812, span: Object.freeze([62, 54, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1602, y: 0.0, z: -0.0977 }), max: Object.freeze({ x: 0.1602, y: 0.3906, z: 0.0977 }) }) }),
+  c8_art_pestward_incense_casket: Object.freeze({ mod: _p45Mod16, vs: 0.005, span: Object.freeze([86, 64, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1725, y: 0.0, z: -0.1125 }), max: Object.freeze({ x: 0.1725, y: 0.29, z: 0.1125 }) }) }),
+  c8_art_purifying_crystal_pitcher: Object.freeze({ mod: _p45Mod17, vs: 0.01, span: Object.freeze([32, 54, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.125, y: 0.0, z: -0.215 }), max: Object.freeze({ x: 0.125, y: 0.54, z: 0.215 }) }) }),
+  c8_art_quill_crystal_inkstand: Object.freeze({ mod: _p45Mod18, vs: 0.007812, span: Object.freeze([64, 58, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.207, y: 0.0, z: -0.1172 }), max: Object.freeze({ x: 0.207, y: 0.4297, z: 0.1172 }) }) }),
+  c8_art_sealing_wax_stamp_kit: Object.freeze({ mod: _p45Mod19, vs: 0.007812, span: Object.freeze([64, 40, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2148, y: 0.0, z: -0.1445 }), max: Object.freeze({ x: 0.2148, y: 0.2813, z: 0.1445 }) }) }),
+  c8_art_stained_glaze_goblet: Object.freeze({ mod: _p45Mod20, vs: 0.005, span: Object.freeze([54, 76, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1025, y: 0.0, z: -0.1025 }), max: Object.freeze({ x: 0.1025, y: 0.365, z: 0.1025 }) }) }),
+  c8_art_vein_prospector_hammer: Object.freeze({ mod: _p45Mod21, vs: 0.005, span: Object.freeze([92, 44, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.195, y: 0.0, z: -0.1075 }), max: Object.freeze({ x: 0.195, y: 0.14, z: 0.1075 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

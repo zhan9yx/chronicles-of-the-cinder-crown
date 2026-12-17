@@ -1,0 +1,77 @@
+{
+  "wave": "P5F11",
+  "ok": true,
+  "gitDiffEmpty": true,
+  "results": [
+    {
+      "id": "c9_har_bloodorange_sparkling_fizz",
+      "part": "D",
+      "ok": true,
+      "lod0": 16992,
+      "lod1": 5696,
+      "lodRatio": 0.3352,
+      "drawCalls": 4,
+      "colors": 2975,
+      "minY": 0,
+      "mats": [
+        "matte_organic",
+        "metallic_forged",
+        "translucent_crystal",
+        "glazed_ceramic"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c9_har_cedar_herbal_liqueur",
+      "part": "D",
+      "ok": true,
+      "lod0": 15372,
+      "lod1": 5056,
+      "lodRatio": 0.3289,
+      "drawCalls": 4,
+      "colors": 2167,
+      "minY": 0,
+      "mats": [
+        "translucent_crystal",
+        "metallic_forged",
+        "matte_voxel",
+        "glazed_ceramic"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c9_har_crispy_spiced_squab",
+      "part": "D",
+      "ok": true,
+      "lod0": 17092,
+      "lod1": 5700,
+      "lodRatio": 0.3335,
+      "drawCalls": 3,
+      "colors": 2659,
+      "minY": 0,
+      "mats": [
+        "glazed_ceramic",
+        "matte_voxel",
+        "metallic_forged"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c9_har_fruitwood_smoked_venison",
+      "part": "D",
+      "ok": true,
+      "lod0": 16296,
+      "lod1": 3488,
+      "lodRatio": 0.214,
+      "drawCalls": 3,
+      "colors": 2858,
+      "minY": 0,
+      "mats": [
+        "matte_voxel",
+        "glazed_ceramic",
+        "metallic_forged"
+      ],
+      "errors": []
+    }
+  ]
+}

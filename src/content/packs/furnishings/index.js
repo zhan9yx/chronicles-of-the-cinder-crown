@@ -45,6 +45,12 @@ import * as _p3Mod0 from './p3a_masonry_copperpot_cooking_hearth.js';
 import * as _p3Mod1 from './p3a_roasting_spit_tavern_hearth.js';
 import * as _p3Mod2 from './p3a_masonry_fireplace_irons_log_basket.js';
 import * as _p3Mod3 from './p3a_smithy_leather_bellows_coal_forge.js';
+import * as _p45Mod0 from './p5f_brass_six_arm_candelabra.js';
+import * as _p45Mod1 from './p5f_carved_guild_standing_signboard.js';
+import * as _p45Mod2 from './p5f_clockwork_alchemical_workbench.js';
+import * as _p45Mod3 from './p5f_dwarven_bellows_forge_anvil.js';
+import * as _p45Mod4 from './p5f_pine_traveler_bunk_bed.js';
+import * as _p45Mod5 from './p5f_wrought_iron_wagonwheel_chandelier_stand.js';
 
 export const NINE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -2272,6 +2278,12 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c1_furn_roasting_spit_tavern_hearth: Object.freeze({ mod: _p3Mod1, vs: 0.02, span: Object.freeze([128, 152, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -1.2, y: 0.0, z: -0.68 }), max: Object.freeze({ x: 1.2, y: 2.96, z: 0.68 }) }) }),
   c5_furn_masonry_fireplace_irons_log_basket: Object.freeze({ mod: _p3Mod2, vs: 0.02, span: Object.freeze([112, 136, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -1.04, y: 0.0, z: -0.48 }), max: Object.freeze({ x: 1.04, y: 2.66, z: 0.48 }) }), kineticParts: [], furnishingMeta: {"interactionSockets": [{"id": "front_parlor_hearth", "actionId": "light", "actorAnchor": "feet", "approachLocal": {"position": {"x": 0, "y": 0, "z": 1.04}, "yaw": 3.141592653589793}, "contactLocal": {"position": {"x": 0, "y": 0, "z": 0.72}, "yaw": 3.141592653589793}, "exitLocal": {"position": {"x": 0, "y": 0, "z": 1.1}, "yaw": 3.141592653589793}}]} }),
   c5_furn_smithy_leather_bellows_coal_forge: Object.freeze({ mod: _p3Mod3, vs: 0.02, span: Object.freeze([148, 128, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -1.4, y: 0.0, z: -0.8 }), max: Object.freeze({ x: 1.4, y: 2.5, z: 0.8 }) }), kineticParts: [] }),
+  c1_furn_brass_six_arm_candelabra: Object.freeze({ mod: _p45Mod0, vs: 0.015, span: Object.freeze([57, 126, 57]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3975, y: 0.0, z: -0.3975 }), max: Object.freeze({ x: 0.3975, y: 1.875, z: 0.3975 }) }) }),
+  c1_furn_carved_guild_standing_signboard: Object.freeze({ mod: _p45Mod1, vs: 0.016, span: Object.freeze([84, 128, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.544, y: 0.0, z: -0.336 }), max: Object.freeze({ x: 0.544, y: 1.984, z: 0.336 }) }) }),
+  c1_furn_clockwork_alchemical_workbench: Object.freeze({ mod: _p45Mod2, vs: 0.02, span: Object.freeze([92, 92, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.88, y: 0.0, z: -0.4 }), max: Object.freeze({ x: 0.88, y: 1.82, z: 0.4 }) }) }),
+  c1_furn_dwarven_bellows_forge_anvil: Object.freeze({ mod: _p45Mod3, vs: 0.018, span: Object.freeze([128, 112, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -1.044, y: 0.0, z: -0.684 }), max: Object.freeze({ x: 1.044, y: 1.926, z: 0.684 }) }) }),
+  c1_furn_pine_traveler_bunk_bed: Object.freeze({ mod: _p45Mod4, vs: 0.02, span: Object.freeze([112, 108, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -1.04, y: 0.0, z: -0.52 }), max: Object.freeze({ x: 1.04, y: 2.08, z: 0.52 }) }) }),
+  c5_furn_wrought_iron_wagonwheel_chandelier_stand: Object.freeze({ mod: _p45Mod5, vs: 0.02, span: Object.freeze([77, 116, 77]), bounds: Object.freeze({ min: Object.freeze({ x: -0.69, y: 0.0, z: -0.69 }), max: Object.freeze({ x: 0.69, y: 2.3, z: 0.69 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

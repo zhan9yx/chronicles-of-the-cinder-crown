@@ -24,6 +24,9 @@ import { upgradeC10AlpineFloraPart1Entry } from './mastercraftPart1.js';
 import { upgradeC10AlpineFloraPart2Entry } from './mastercraftPart2.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p3Mod0 from './p3a_frozen_cascade_brook_rock.js';
+import * as _p45Mod0 from './p5p_crow_perch_weathered_crag.js';
+import * as _p45Mod1 from './p5p_dwarven_boundary_cairn.js';
+import * as _p45Mod2 from './p5p_wind_eroded_shale_outcrop.js';
 
 function upgradeAlpineEntry(entry) {
   return upgradeC10AlpineFloraPart2Entry(upgradeC10AlpineFloraPart1Entry(entry));
@@ -96,6 +99,9 @@ export {
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c10_alp_frozen_cascade_brook_rock: Object.freeze({ mod: _p3Mod0, vs: 0.0075, span: Object.freeze([114, 72, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -0.405, y: 0.0, z: -0.36 }), max: Object.freeze({ x: 0.405, y: 0.5175, z: 0.36 }) }), kineticParts: [] }),
+  c10_alp_crow_perch_weathered_crag: Object.freeze({ mod: _p45Mod0, vs: 0.025, span: Object.freeze([78, 86, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8125, y: 0.0, z: -0.625 }), max: Object.freeze({ x: 0.8125, y: 1.975, z: 0.625 }) }) }),
+  c10_alp_dwarven_boundary_cairn: Object.freeze({ mod: _p45Mod1, vs: 0.016, span: Object.freeze([84, 128, 84]), bounds: Object.freeze({ min: Object.freeze({ x: -0.512, y: 0.0, z: -0.512 }), max: Object.freeze({ x: 0.512, y: 1.584, z: 0.512 }) }) }),
+  c10_alp_wind_eroded_shale_outcrop: Object.freeze({ mod: _p45Mod2, vs: 0.025, span: Object.freeze([88, 88, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -0.9375, y: 0.0, z: -0.7625 }), max: Object.freeze({ x: 0.9375, y: 1.675, z: 0.7625 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
