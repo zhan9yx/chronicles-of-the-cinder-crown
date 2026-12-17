@@ -3462,6 +3462,7 @@ export function buildGameDomShell(rootEl = document.body) {
     <div class="v18-bottom-left-stack-dock" data-hook="bottomLeftStackDock" aria-label="左下坐骑高度仪与昼夜生态垂直停靠栈">
       <aside class="v11-mount-flight-hud-host is-hidden" data-hook="mountFlightHud" aria-label="骑乘与高空飞行高度仪"></aside>
       <aside class="v17-regional-ecology-strip v17-diurnal-ecology-ticker is-hidden" data-hook="regionalEcologyBriefingBar" role="status" aria-label="当前区域昼夜人文生态与天气增益简报"></aside>
+      <aside class="v17-regional-ecology-strip is-hidden" data-hook="professionHintBar" data-profession-hud="true" role="status" aria-label="当前副职业材料提示"></aside>
     </div>
     <section class="v10-fullscreen-modal is-hidden" data-hook="labyrinthPortalModal" aria-label="深井随机迷宫入口面板"></section>
     <section class="v10-fullscreen-modal is-hidden" data-hook="mountStableModal" aria-label="陆空双栖皇家马厩面板"></section>
@@ -3736,6 +3737,13 @@ export class DiegeticHudController {
     this.state.wave8ViewData = opts.wave8ViewData && typeof opts.wave8ViewData === 'object'
       ? { ...opts.wave8ViewData }
       : {};
+    this.state.professionHudState = null;
+    this.state.professionFeedback = null;
+    this._professionRoster = null;
+    this._professionRosterUnsub = null;
+    this._professionHudRefreshing = false;
+    this._wave8ProfessionActionSeq = 0;
+    this._destroyed = false;
 
     this.v10Panels = new GuildFishingCookingTradeUI({
       hud: this,
@@ -3784,6 +3792,11 @@ export class DiegeticHudController {
     this._bindAntiqueTelemetryEnhancer();
     this.renderTitleAndCreator(opts.titleConfig || {});
     this.hudModeController.setMode(this.hudModeController.currentMode);
+    if (opts.professionRoster) {
+      this.bindProfessionRoster(opts.professionRoster);
+    } else if (this.state.wave8ViewData?.professionRoster) {
+      this.bindProfessionRoster(this.state.wave8ViewData.professionRoster);
+    }
   }
 
   setCallbacks(nextCallbacks = {}) {
@@ -3792,7 +3805,9 @@ export class DiegeticHudController {
   }
 
   setHudMode(nextMode, options = {}) {
-    return this.hudModeController.setMode(nextMode, options);
+    const res = this.hudModeController.setMode(nextMode, options);
+    this._syncProfessionHintBarVisibility();
+    return res;
   }
 
   getHudMode() {
@@ -4486,6 +4501,9 @@ export class DiegeticHudController {
   }
 
   destroy() {
+    this._destroyed = true;
+    this._wave8ProfessionActionSeq = (this._wave8ProfessionActionSeq || 0) + 1;
+    this.unbindProfessionRoster();
     this._creatorTurntable.dispose();
     this.ccStudioRig3D?.dispose?.();
     if (typeof window !== 'undefined' && this._onKeyDown && this._globalKeydownAttached) {
@@ -5091,9 +5109,13 @@ export class DiegeticHudController {
 
   renderActionDeck(actor, combatState = null, callbacks = {}) {
     if (!actor) return;
+    const prevActorId = this.state.activeActor?.id ?? null;
     this.state.activeActor = actor;
     if (actor.id) this._knownUnitsById.set(actor.id, actor);
     this.state.combatState = combatState;
+    if ((this._professionRoster || this.state.professionHudState) && (actor.id ?? null) !== prevActorId) {
+      this.refreshProfessionHud();
+    }
 
     const combatFlag =
       combatState && typeof combatState.active === 'boolean' ? combatState.active : null;
@@ -7414,6 +7436,7 @@ export class DiegeticHudController {
 
   closeWave8RosterAndCodexModal() {
     this.state.wave8ModalOpen = false;
+    this.state.professionFeedback = null;
     if (this.els.wave8RosterCodexModal) {
       this.els.wave8RosterCodexModal.classList.add('is-hidden');
     }
@@ -7442,10 +7465,193 @@ export class DiegeticHudController {
       };
     }
     const vd = this.state.wave8ViewData || {};
-    const html = renderWave8RosterCodexEstateModalHtml(resolvedTab, vd);
+    const renderInput = { ...vd };
+    if (resolvedTab === 'roster') {
+      const roster = vd.professionRoster || this._professionRoster || null;
+      if (roster && typeof roster.list === 'function') {
+        try {
+          const snap = roster.list();
+          if (snap && typeof snap === 'object' && typeof snap.then !== 'function') {
+            renderInput.professionRosterView = snap;
+            renderInput.strictActivePassport = true;
+          }
+        } catch (_err) {
+          // Leave profession section absent if reader throws
+        }
+      }
+      if (this.state.professionFeedback) {
+        renderInput.professionFeedback = this.state.professionFeedback;
+      }
+    }
+    const html = renderWave8RosterCodexEstateModalHtml(resolvedTab, renderInput);
     modal.innerHTML = html;
     this._bindWave8ModalEvents();
     return html;
+  }
+
+  bindProfessionRoster(roster) {
+    this.unbindProfessionRoster();
+    if (!roster || typeof roster !== 'object' || typeof roster.list !== 'function') {
+      return () => {};
+    }
+    this._professionRoster = roster;
+    if (typeof roster.onChange === 'function') {
+      try {
+        const unsub = roster.onChange(() => {
+          if (this._destroyed || this._professionHudRefreshing) return;
+          this._professionHudRefreshing = true;
+          try {
+            this.refreshProfessionHud();
+            if (this.state.wave8ModalOpen && this.state.wave8ModalTab === 'roster') {
+              this.renderWave8RosterAndCodexModal('roster');
+            }
+          } finally {
+            this._professionHudRefreshing = false;
+          }
+        });
+        if (typeof unsub === 'function') {
+          this._professionRosterUnsub = unsub;
+        }
+      } catch (_err) {
+        this._professionRosterUnsub = null;
+      }
+    }
+    this.refreshProfessionHud();
+    return () => {
+      if (this._professionRoster === roster) {
+        this.unbindProfessionRoster();
+      }
+    };
+  }
+
+  unbindProfessionRoster() {
+    if (typeof this._professionRosterUnsub === 'function') {
+      try {
+        this._professionRosterUnsub();
+      } catch (_err) {
+        // Ignore borrowed unsubscribe errors during teardown
+      }
+    }
+    this._professionRosterUnsub = null;
+    this._professionRoster = null;
+    this._wave8ProfessionActionSeq = (this._wave8ProfessionActionSeq || 0) + 1;
+    this.state.professionFeedback = null;
+    this.clearProfessionHud();
+  }
+
+  _syncProfessionHintBarVisibility() {
+    const bar = this.els?.professionHintBar;
+    if (!bar) return;
+    const hudState = this.state.professionHudState;
+    const mode = this.hudModeController?.currentMode || this.state.hudMode || 'title';
+    const allowedMode = mode === 'exploration';
+    const shouldShow = Boolean(
+      hudState &&
+        hudState.enabled === true &&
+        hudState.activeProfessionId &&
+        hudState.readOnly !== true &&
+        allowedMode
+    );
+    bar.classList?.toggle?.('is-hidden', !shouldShow);
+    if (mode === 'title' || mode === 'creator') {
+      if (bar.innerHTML) bar.innerHTML = '';
+      bar.removeAttribute?.('data-active-profession');
+    }
+  }
+
+  clearProfessionHud() {
+    const hadState = this.state.professionHudState !== null;
+    this.state.professionHudState = null;
+    const bar = this.els?.professionHintBar;
+    if (bar) {
+      bar.innerHTML = '';
+      bar.classList?.add?.('is-hidden');
+      bar.removeAttribute?.('data-active-profession');
+      bar.removeAttribute?.('data-profession-passport');
+    }
+    if (hadState) {
+      this.renderPartyStatusStrip();
+    }
+  }
+
+  refreshProfessionHud(snapshot = null) {
+    if (this._destroyed) {
+      this.clearProfessionHud();
+      return null;
+    }
+    let snap = snapshot;
+    if (!snap) {
+      const roster = this._professionRoster || this.state.wave8ViewData?.professionRoster || null;
+      if (roster && typeof roster.list === 'function') {
+        try {
+          snap = roster.list();
+        } catch (_err) {
+          snap = null;
+        }
+      }
+    }
+    if (
+      !snap ||
+      typeof snap !== 'object' ||
+      typeof snap.then === 'function' ||
+      snap.ok !== true ||
+      snap.enabled !== true ||
+      snap.disposed === true ||
+      snap.readOnly === true ||
+      !snap.passportId ||
+      typeof snap.activeProfessionId !== 'string' ||
+      snap.activeProfessionId.length === 0
+    ) {
+      this.clearProfessionHud();
+      return null;
+    }
+
+    const hints = Array.isArray(snap.hints) ? snap.hints : [];
+    const activeLabelZh =
+      typeof snap.activeLabelZh === 'string' && snap.activeLabelZh.length > 0
+        ? snap.activeLabelZh
+        : snap.activeProfessionId;
+    const hasPending = Boolean(snap.pendingSync?.hasPending);
+
+    this.state.professionHudState = Object.freeze({
+      enabled: true,
+      readOnly: false,
+      worldId: snap.worldId || null,
+      actorId: snap.actorId || null,
+      passportId: snap.passportId,
+      activeProfessionId: snap.activeProfessionId,
+      activeLabelZh,
+      hasPending,
+      hints
+    });
+
+    const bar = this.els?.professionHintBar;
+    if (bar) {
+      const hintItemsHtml = hints
+        .slice(0, 6)
+        .filter((h) => h && typeof h === 'object' && typeof h.lineZh === 'string')
+        .map((h) => {
+          const matAttr =
+            typeof h.materialId === 'string' && h.materialId.length > 0
+              ? ` data-profession-hint-material="${escapeHtml(h.materialId)}"`
+              : '';
+          const kindAttr =
+            typeof h.kind === 'string' && h.kind.length > 0
+              ? ` data-profession-hint-kind="${escapeHtml(h.kind)}"`
+              : '';
+          return `<div class="v19-eco-toast-line"${kindAttr}${matAttr}>${escapeHtml(h.lineZh)}</div>`;
+        })
+        .join('');
+      bar.setAttribute?.('data-active-profession', snap.activeProfessionId);
+      bar.setAttribute?.('data-profession-passport', snap.passportId);
+      bar.innerHTML = `<div class="v19-eco-region-short" data-profession-hud-title="true">${escapeHtml(
+        hasPending ? `副职·${activeLabelZh}·待写回` : `副职·${activeLabelZh}`
+      )}</div>${hintItemsHtml}`;
+    }
+
+    this._syncProfessionHintBarVisibility();
+    this.renderPartyStatusStrip();
+    return this.state.professionHudState;
   }
 
   _resolveWave8ActiveProfileId() {
@@ -7472,7 +7678,10 @@ export class DiegeticHudController {
       if (pid) return store.getCharacterPassport(pid);
     }
     if (Array.isArray(vd.passports) && vd.passports.length > 0) {
-      return vd.passports.find((p) => p.passportId === vd.activePassportId) || vd.passports[0];
+      if (vd.activePassportId) {
+        return vd.passports.find((p) => p && p.passportId === vd.activePassportId) || null;
+      }
+      return vd.passports[0];
     }
     return null;
   }
@@ -7504,6 +7713,8 @@ export class DiegeticHudController {
         if (action === 'switch-passport') {
           const passportId = btn.getAttribute('data-passport-id') || '';
           if (passportId) {
+            this._wave8ProfessionActionSeq = (this._wave8ProfessionActionSeq || 0) + 1;
+            this.state.professionFeedback = null;
             if (store && profileId && typeof store.setActiveCharacterPassport === 'function') {
               await store.setActiveCharacterPassport(profileId, passportId);
               await hydrateWave8ViewDataFromStore(store, profileId, vd);
@@ -7512,13 +7723,122 @@ export class DiegeticHudController {
             vd.inspectedProvenance = null;
             vd.inspectedInstanceId = vd.selectedInstanceId = null;
             if (Array.isArray(vd.passports)) {
-              vd.passport = vd.activePassport = vd.passports.find((p) => p.passportId === passportId) || vd.activePassport;
+              vd.passport = vd.activePassport = vd.passports.find((p) => p.passportId === passportId) || null;
             }
             vd.claimBox = vd.activePassport?.claimBox || [];
             vd.ownedPlots = vd.activePassport?.ownedPlotRefs || [];
             vd.packedBlueprints = vd.activePassport?.possessions?.packedBlueprints || [];
             vd.selectedCategory = vd.activeCategory = 'all';
             this.callbacks.onSwitchCharacterPassport?.(passportId);
+            this.refreshProfessionHud();
+            this.renderWave8RosterAndCodexModal('roster');
+          }
+          return;
+        }
+
+        if (action === 'select-profession') {
+          if (btn.disabled === true || btn.getAttribute('aria-disabled') === 'true' || btn.hasAttribute?.('disabled')) {
+            return;
+          }
+          const rawProfId = btn.getAttribute('data-profession-id');
+          const professionId = rawProfId === null || rawProfId === '' ? null : rawProfId;
+          const rawRev = btn.getAttribute('data-expected-revision');
+          const expectedRevision =
+            rawRev !== null && /^\d+$/.test(rawRev) ? Number(rawRev) : undefined;
+          const payload =
+            expectedRevision !== undefined
+              ? { professionId, expectedRevision }
+              : { professionId };
+          const roster = vd.professionRoster || this._professionRoster || null;
+          const actionToken = (this._wave8ProfessionActionSeq || 0) + 1;
+          this._wave8ProfessionActionSeq = actionToken;
+
+          let res = null;
+          try {
+            if (typeof this.callbacks.onSelectProfession === 'function') {
+              res = await this.callbacks.onSelectProfession(payload);
+            } else if (roster && typeof roster.select === 'function') {
+              res = roster.select(payload);
+            } else {
+              res = { ok: false, reason: 'profession_roster_unavailable', reasonLabelZh: '副职业名册未连接' };
+            }
+          } catch (_err) {
+            res = { ok: false, reason: 'profession_select_failed', reasonLabelZh: '切换副职业失败' };
+          }
+
+          if (this._destroyed || this._wave8ProfessionActionSeq !== actionToken) {
+            return;
+          }
+
+          if (res && res.ok === true) {
+            this.state.professionFeedback = null;
+            this.refreshProfessionHud();
+          } else {
+            const reason =
+              res && typeof res.reason === 'string' && res.reason.length > 0
+                ? res.reason
+                : 'profession_select_rejected';
+            const labelZh =
+              res && typeof res.reasonLabelZh === 'string' && res.reasonLabelZh.length > 0
+                ? res.reasonLabelZh
+                : '切换未通过，已保持原状';
+            this.state.professionFeedback = Object.freeze({
+              ok: false,
+              reason,
+              labelZh,
+              professionId
+            });
+            this.refreshProfessionHud();
+          }
+          if (this.state.wave8ModalOpen && this.state.wave8ModalTab === 'roster') {
+            this.renderWave8RosterAndCodexModal('roster');
+          }
+          return;
+        }
+
+        if (action === 'sync-profession') {
+          if (btn.disabled === true || btn.getAttribute('aria-disabled') === 'true' || btn.hasAttribute?.('disabled')) {
+            return;
+          }
+          const roster = vd.professionRoster || this._professionRoster || null;
+          const actionToken = (this._wave8ProfessionActionSeq || 0) + 1;
+          this._wave8ProfessionActionSeq = actionToken;
+
+          let res = null;
+          try {
+            if (typeof this.callbacks.onSyncProfession === 'function') {
+              res = await this.callbacks.onSyncProfession();
+            } else if (roster && typeof roster.sync === 'function') {
+              res = await roster.sync();
+            } else {
+              res = { ok: false, reason: 'missing_passport_store', reasonLabelZh: '未接入护照存储' };
+            }
+          } catch (_err) {
+            res = { ok: false, reason: 'store_write_failed', reasonLabelZh: '写回护照存储失败' };
+          }
+
+          if (this._destroyed || this._wave8ProfessionActionSeq !== actionToken) {
+            return;
+          }
+          if (res && res.stale === true) {
+            return;
+          }
+
+          if (res && res.ok === true) {
+            this.state.professionFeedback = null;
+          } else {
+            const reason =
+              res && typeof res.reason === 'string' && res.reason.length > 0
+                ? res.reason
+                : 'store_write_failed';
+            const labelZh =
+              res && typeof res.reasonLabelZh === 'string' && res.reasonLabelZh.length > 0
+                ? res.reasonLabelZh
+                : '写回护照失败，待重试';
+            this.state.professionFeedback = Object.freeze({ ok: false, reason, labelZh });
+          }
+          this.refreshProfessionHud();
+          if (this.state.wave8ModalOpen && this.state.wave8ModalTab === 'roster') {
             this.renderWave8RosterAndCodexModal('roster');
           }
           return;
@@ -9694,6 +10014,12 @@ export class DiegeticHudController {
       ? cleanText(meal.buffSummaryZh || meal.summary || '全队饱腹增益生效中')
       : '';
 
+    const profHud = this.state.professionHudState;
+    const profBadgeHtml =
+      profHud && profHud.enabled === true && profHud.activeProfessionId
+        ? `<span class="v10-hud-meal-buff-pill" data-profession-badge="${escapeHtml(profHud.activeProfessionId)}" data-profession-pending="${profHud.hasPending ? 'true' : 'false'}" title="当前副职业：${escapeHtml(profHud.activeLabelZh)}" aria-label="当前副职业：${escapeHtml(profHud.activeLabelZh)}"><span>${escapeHtml(profHud.hasPending ? `${profHud.activeLabelZh}·待写回` : profHud.activeLabelZh)}</span></span>`
+        : '';
+
     strip.innerHTML = `
       <span
         class="v10-hud-guild-rank-pill v18-guild-metal-plaque rank-${escapeHtml(metalTier.tierKey)}"
@@ -9719,6 +10045,7 @@ export class DiegeticHudController {
           `
           : ''
       }
+      ${profBadgeHtml}
     `;
   }
 
@@ -9755,6 +10082,15 @@ export class DiegeticHudController {
       </div>
       ${buildV10AffixAndSetDetailHtml(item, equippedSetCounts)}
       ${item.desc || item.description || item.lore ? `<p class="tt-desc">${escapeHtml(item.desc || item.description || item.lore)}</p>` : ''}
+      ${(() => {
+        const profHud = this.state.professionHudState;
+        if (!profHud || profHud.enabled !== true || !Array.isArray(profHud.hints)) return '';
+        const itemKey = item.materialId || item.definitionId || item.id || '';
+        if (!itemKey) return '';
+        const match = profHud.hints.find((h) => h && h.materialId === itemKey && typeof h.lineZh === 'string');
+        if (!match) return '';
+        return `<p class="tt-desc" data-profession-tooltip-hint="${escapeHtml(itemKey)}">${escapeHtml(match.lineZh)}</p>`;
+      })()}
     `;
     tt.classList.remove('is-hidden');
     if (anchorRect) {
