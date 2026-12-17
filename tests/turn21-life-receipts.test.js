@@ -714,9 +714,27 @@ test('legacy-stack serving: leaveTable revocation, expiry, rollback & retry, tav
   assert.ok(inventory.getEntryByInstanceId('ada', hotId));
 });
 
-test('legacy no-inventory serveCookedDishFromInventory -> consumeServedMeal stays working', (t) => {
+test('legacy no-inventory serveCookedDishFromInventory rejects empty pouch and consumes real pouch dish', (t) => {
   const { cooking, dining } = makeDiningHarness(t, { withInventory: false });
   assert.equal(dining.seatDiner({ actorId: 'ada', tableId: 'oak', seatIndex: 0 }).ok, true);
+
+  // Empty pouch with no inventoryService must reject free recipe serving and consumption.
+  const emptySrv = dining.serveCookedDishFromInventory({
+    actorId: 'ada',
+    tableId: 'oak',
+    recipeId: SOUP_RECIPE_ID,
+    servingId: 'srv_noinv_empty',
+    commandId: 'cmd_noinv_empty',
+  });
+  assert.equal(emptySrv.ok, false);
+  assert.equal(emptySrv.code, 'DISH_NOT_FOUND');
+  assert.equal(emptySrv.reason, 'dish_not_found');
+  assert.equal(cooking.consumeMeal(SOUP_RECIPE_ID).reason, 'dish_not_found');
+  assert.equal(cooking.activeMealBuff, null);
+
+  // A real uninstanced pouch dish can be served, deducted, and consumed, and cannot be served a second time.
+  const { instanceId: _omit, ...legacySoup } = makeInstancedDish(SOUP_RECIPE, 'legacy_noinv_soup_1');
+  cooking.cookedDishes.push(legacySoup);
   const srv = dining.serveCookedDishFromInventory({
     actorId: 'ada',
     tableId: 'oak',
@@ -725,9 +743,20 @@ test('legacy no-inventory serveCookedDishFromInventory -> consumeServedMeal stay
     commandId: 'cmd_noinv_1',
   });
   assert.equal(srv.ok, true, srv.reason);
+  assert.equal(cooking.cookedDishes.length, 0);
   const eat = dining.consumeServedMeal({ actorId: 'ada', tableId: 'oak', commandId: 'cmd_noinv_eat' });
   assert.equal(eat.ok, true, eat.reason);
   assert.equal(cooking.activeMealBuff.recipeId, SOUP_RECIPE_ID);
+
+  const replayEmpty = dining.serveCookedDishFromInventory({
+    actorId: 'ada',
+    tableId: 'oak',
+    recipeId: SOUP_RECIPE_ID,
+    servingId: 'srv_noinv_2',
+    commandId: 'cmd_noinv_2',
+  });
+  assert.equal(replayEmpty.ok, false);
+  assert.equal(replayEmpty.code, 'DISH_NOT_FOUND');
 });
 
 /* ============================================================================

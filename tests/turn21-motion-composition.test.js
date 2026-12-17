@@ -91,7 +91,10 @@ function makeQuadruped(id = 'test_wolf', { withDna = true, withFit = true, muzzl
   return r.complete();
 }
 
-function makeBiped(id = 'test_guard', { withDna = true, withFit = true, withArms = true, withEars = false, withJaw = true, options = {}, ctx = {} } = {}) {
+function makeBiped(
+  id = 'test_guard',
+  { withDna = true, withFit = true, withArms = true, withEars = false, withJaw = true, withSockets = true, options = {}, ctx = {} } = {},
+) {
   const vs = 0.05;
   const r = rig(id, vs, 'biped', ctx, {
     ...(withDna ? { motionProfile: { archetype: 'biped', strideHz: 1.2, idle: 'guard' } } : {}),
@@ -135,12 +138,36 @@ function makeBiped(id = 'test_guard', { withDna = true, withFit = true, withArms
     r.bone(`foot_${side}`, `leg_${side}_lower`, [sx, 1, 0], [2, 2, 2], [0, 0, 0], unitBox);
   }
   const h = r.complete();
-  h.sockets = [
-    { socketId: 'shield_l', parentBoneId: 'arm_L_lower' },
-    { socketId: 'weapon_r', parentBoneId: 'arm_R_lower' },
-    { socketId: 'hand_l', parentBoneId: 'arm_L_lower' },
-    { socketId: 'hand_r', parentBoneId: 'arm_R_lower' },
-  ];
+  if (withSockets) {
+    const group = new Group();
+    const nodes = new Map();
+    for (const name of Object.keys(h.joints)) {
+      const obj = new Object3D();
+      obj.name = name;
+      nodes.set(name, obj);
+      h.joints[name].object3D = obj;
+    }
+    for (const [name, joint] of Object.entries(h.joints)) {
+      const parent = joint.parentId ? nodes.get(joint.parentId) : null;
+      (parent ?? group).add(nodes.get(name));
+    }
+    const sockets = new Map();
+    for (const [socketId, parentBoneId] of [
+      ['shield_l', 'arm_L_lower'],
+      ['weapon_r', 'arm_R_lower'],
+      ['hand_l', 'arm_L_lower'],
+      ['hand_r', 'arm_R_lower'],
+    ]) {
+      const parentNode = nodes.get(parentBoneId);
+      if (!parentNode) continue;
+      const sock = new Object3D();
+      sock.name = socketId;
+      parentNode.add(sock);
+      sockets.set(socketId, sock);
+    }
+    h.group = group;
+    h.sockets = sockets;
+  }
   return h;
 }
 
@@ -354,6 +381,25 @@ test('guard_shield smooth exit on removal and immediate return on interrupt, can
   h.animate(2.25, 'idle', { overlays: [shieldOverlay(450)], brokenParts: ['arm_L'] });
   assert.ok(Math.abs(h.joints.arm_L_upper.rotation.x - ref.joints.arm_L_upper.rotation.x) < 1e-9);
   assert.ok(h.motionState.composition.rejected.some((r) => r.reason === 'broken_limb'));
+
+  // Isolated legacy array fixture: handle.sockets arrays emit invalid_live_sockets and never grant shield_l.
+  const legacyArr = makeBiped('shield_arr_legacy', { withSockets: false, ctx: { instanceId: 'g_arr' } });
+  t.after(() => legacyArr.dispose());
+  legacyArr.sockets = [
+    { socketId: 'shield_l', parentBoneId: 'arm_L_lower' },
+    { socketId: 'weapon_r', parentBoneId: 'arm_R_lower' },
+  ];
+  assert.deepEqual([...legacyArr.capabilities.sockets], []);
+  assert.ok(legacyArr.capabilities.socketDiagnostics.some((g) => g.reason === 'invalid_live_sockets'));
+  assert.equal(legacyArr.capabilities.socketDiagnostics.some((g) => typeof g.target === 'string' && /^\d+$/.test(g.target)), false);
+  assert.equal(
+    legacyArr.resolveAction('guard_shield', {
+      timeline: makeTimeline(400),
+      equipment: ['shield'],
+      authorizedSkills: ['guard_parry'],
+    }).reason,
+    'missing_socket',
+  );
 });
 
 test('raw DNA handle, raw no-DNA handle, and bindMotion clones share capabilities and isolate phase and disposal', (t) => {
@@ -1051,16 +1097,22 @@ test('composite bilateral chains (legs, hind_legs, arms, ears, wings) resolve cl
 });
 
 test('read-only Map and plain-object dictionary sockets reach CreatureVocabulary and SocialPose with strict validation', (t) => {
-  const h = makeBiped('u2_map_sockets', { withFit: false, ctx: { instanceId: 'ms1' } });
+  const h = makeBiped('u2_map_sockets', { withFit: false, withSockets: false, ctx: { instanceId: 'ms1' } });
   t.after(() => h.dispose());
 
   // Without any horn socket, horn is rejected with missing_socket.
-  h.sockets = [];
   const before = h.resolveAction('horn', { equipment: ['horn'], publicEvidence: true });
   assert.equal(before.ok, false);
   assert.equal(before.reason, 'missing_socket');
 
-  // Attach a live Object3D socket under the head bone in a read-only Map alongside invalid entries.
+  // Legacy array container is rejected with invalid_live_sockets and exposes no sockets.
+  h.sockets = [{ socketId: 'horn', parentBoneId: 'head' }];
+  assert.deepEqual([...h.capabilities.sockets], []);
+  assert.ok(h.capabilities.socketDiagnostics.some((g) => g.reason === 'invalid_live_sockets'));
+  assert.equal(h.capabilities.socketDiagnostics.some((g) => typeof g.target === 'string' && /^\d+$/.test(g.target)), false);
+  assert.equal(h.resolveAction('horn', { equipment: ['horn'], publicEvidence: true }).reason, 'missing_socket');
+
+  // Build a scene rig with a live Object3D socket under the head bone.
   const sceneRig = makeGroupWithSpies(h);
   const headNode = sceneRig.nodes.get('head');
   assert.ok(headNode);
@@ -1072,6 +1124,15 @@ test('read-only Map and plain-object dictionary sockets reach CreatureVocabulary
   const cyclicObj = { isObject3D: true, name: 'head', userData: {} };
   cyclicObj.parent = cyclicObj;
 
+  // Isolated rootless handle must not claim live sockets even when given a valid Object3D Map.
+  const rootless = makeBiped('u2_rootless_sockets', { withFit: false, withSockets: false, ctx: { instanceId: 'ms_rootless' } });
+  t.after(() => rootless.dispose());
+  rootless.sockets = new Map([['horn', hornObj]]);
+  assert.deepEqual([...rootless.capabilities.sockets], []);
+  assert.equal(rootless.resolveAction('horn', { equipment: ['horn'], publicEvidence: true }).reason, 'missing_socket');
+
+  // Mount scene root on h; attach a read-only Map alongside invalid entries and the scene root itself.
+  h.group = sceneRig.group;
   const sockMap = new Map([
     ['horn', hornObj],
     ['weapon_r', detachedObj],
@@ -1080,10 +1141,14 @@ test('read-only Map and plain-object dictionary sockets reach CreatureVocabulary
     ['tool', { socketId: 'mismatch', parentBoneId: 'head' }],
     ['hand_l', { parentBoneId: 'missing_bone' }],
     ['shield_l', {}],
+    ['root_target', sceneRig.group],
   ]);
   h.sockets = sockMap;
   assert.deepEqual([...h.capabilities.sockets], ['horn']);
-  assert.equal(sockMap.size, 7);
+  assert.equal(sockMap.size, 8);
+  assert.ok(h.capabilities.socketDiagnostics.some((g) => g.target === 'weapon_r' && g.reason === 'detached_socket'));
+  assert.ok(h.capabilities.socketDiagnostics.some((g) => g.target === 'root_target' && g.reason === 'invalid_live_sockets'));
+  assert.ok(h.capabilities.socketDiagnostics.some((g) => g.target === 'tool' && g.reason === 'invalid_live_sockets'));
 
   // Vocabulary and SocialPose both see the Map-provided horn socket.
   assert.equal(h.resolveAction('horn', { equipment: ['horn'], publicEvidence: true }).ok, true);
@@ -1101,24 +1166,38 @@ test('read-only Map and plain-object dictionary sockets reach CreatureVocabulary
   assert.equal(h.resolveAction('horn', { equipment: ['horn'], publicEvidence: true }).reason, 'missing_socket');
   assert.equal(h.capabilities.compileCount, c0 + 1);
 
-  // Plain-object dictionary accepts valid descriptor and rejects accessor/dangerous keys without invoking getters.
+  // Plain-object dictionary accepts mounted Object3D and rejects descriptor/accessor/dangerous keys without invoking getters.
   let getterCalled = 0;
-  const dict = { horn: { socketId: 'horn', parentBoneId: 'head' } };
+  const dict = { horn: hornObj, desc_only: { socketId: 'desc_only', parentBoneId: 'head' } };
   Object.defineProperty(dict, 'hand_r', {
     enumerable: true,
     get() {
       getterCalled += 1;
-      return { parentBoneId: 'arm_R_lower' };
+      return hornObj;
     },
   });
   h.sockets = dict;
   assert.equal(getterCalled, 0);
   assert.deepEqual([...h.capabilities.sockets], ['horn']);
+  assert.ok(h.capabilities.socketDiagnostics.some((g) => g.target === 'desc_only' && g.reason === 'invalid_live_sockets'));
+  assert.ok(h.capabilities.socketDiagnostics.some((g) => g.target === 'hand_r' && g.reason === 'invalid_live_sockets'));
   assert.equal(h.resolveAction('horn', { equipment: ['horn'], publicEvidence: true }).ok, true);
 
-  const polluted = JSON.parse('{"__proto__":{"parentBoneId":"head"},"horn":{"parentBoneId":"head"}}');
+  // Isolated descriptor-object fixtures (both as entry value and as container) reject with invalid_live_sockets.
+  const descFixture = makeBiped('u2_desc_sockets', { withFit: false, withSockets: false, ctx: { instanceId: 'ms_desc' } });
+  t.after(() => descFixture.dispose());
+  descFixture.group = sceneRig.group;
+  descFixture.sockets = { horn: { socketId: 'horn', parentBoneId: 'head' } };
+  assert.deepEqual([...descFixture.capabilities.sockets], []);
+  assert.ok(descFixture.capabilities.socketDiagnostics.some((g) => g.target === 'horn' && g.reason === 'invalid_live_sockets'));
+  descFixture.sockets = { socketId: 'horn', parentBoneId: 'head' };
+  assert.deepEqual([...descFixture.capabilities.sockets], []);
+  assert.ok(descFixture.capabilities.socketDiagnostics.some((g) => g.reason === 'invalid_live_sockets'));
+
+  const polluted = Object.assign(JSON.parse('{"__proto__":{"parentBoneId":"head"}}'), { horn: hornObj });
   h.sockets = polluted;
   assert.deepEqual([...h.capabilities.sockets], []);
+  assert.ok(h.capabilities.socketDiagnostics.some((g) => g.target === '__proto__' && g.reason === 'invalid_live_sockets'));
 
   // Direct driver with handle.group rejects an Object3D parented to a separate unattached Group.
   const strayGroup = new Group();
@@ -1196,7 +1275,7 @@ test('non-clip cue inherits outer timeline, targetLocal, and surface without mut
   assert.ok(h.motionState.composition.rejected.some((r) => r.key === 'glance' && r.reason === 'missing_target'));
 });
 
-test('contact verification keeps strict 1 mm default tolerance while lowerToReach resolves frog hop and keeps boarfolk startle failed-closed', async (t) => {
+test('contact verification keeps strict 1 mm default tolerance while lowerToReach resolves boarfolk startle and fails closed on synthetic unplanted fixture', async (t) => {
   const { ASSET_ENTRY: boar } = await import('../src/content/packs/fauna/creature_families_expansion/fam_boarfolk_base.js');
   const { ASSET_ENTRY: pondFrog } = await import('../src/content/packs/fauna/b6_p2_pond_green_frog.js');
 
@@ -1204,13 +1283,80 @@ test('contact verification keeps strict 1 mm default tolerance while lowerToReac
   t.after(() => b0.dispose());
   b0.animate(1.0, 'idle');
   const boarRoot = { ...b0.joints.root.position };
-  const boarPelvis = { ...b0.joints.pelvis.position };
-  b0.animate(1.0, 'idle', { overlays: [{ key: 'startle', phase: 'hold', u: 0.5, weight: 1 }] });
-  const failures = b0.motionState.composition.contactCheck?.failures ?? [];
-  assert.ok(failures.length > 0 && failures.every((f) => f.reason === 'unplanted_foot' && f.maxFootDriftM === 0.001));
-  assert.equal(b0.motionState.composition.contactCheck.reverted, true);
-  assert.deepEqual(b0.joints.root.position, boarRoot);
-  assert.deepEqual(b0.joints.pelvis.position, boarPelvis);
+  for (const phase of ['enter', 'hold', 'exit']) {
+    b0.clearOverlays();
+    b0.animate(1.0, 'idle', { overlays: [{ key: 'startle', phase, u: 0.5, weight: 1 }] });
+    assert.ok(b0.motionState.composition.applied.some((a) => a.key === 'startle'), `expected startle applied in ${phase}`);
+    assert.deepEqual(b0.motionState.composition.rejected, []);
+    assert.equal(b0.motionState.composition.contactCheck.ok, true);
+    assert.equal(b0.motionState.composition.contactCheck.reverted, false);
+    assert.deepEqual(b0.motionState.composition.contactCheck.failures, []);
+    assert.deepEqual(b0.joints.root.position, boarRoot);
+    assert.deepEqual(b0.joints.root.rotation, { x: 0, y: 0, z: 0 });
+    let checked = 0;
+    for (const row of b0.motionState.supports ?? []) {
+      if (!row.stance || !(row.weight > 0) || !row.at || row.status === 'unverified') continue;
+      const contact = b0.motionFit.contacts.find((c) => c.id === row.id);
+      assert.ok(contact, `missing contact ${row.id}`);
+      const endBone = contact.chain[contact.chain.length - 1];
+      const pad = new Vector3(...contact.at).applyMatrix4({ elements: b0.motionState.worldByBone[endBone] });
+      const driftM = pad.distanceTo(new Vector3(...row.at));
+      assert.ok(Number.isFinite(driftM) && driftM <= 0.001 + 1e-9, `${phase} ${row.id} drift ${driftM} m > 0.001 m`);
+      checked += 1;
+    }
+    assert.ok(checked >= 1, `expected at least one stance foot in ${phase}`);
+  }
+
+  // Isolated synthetic fixture: unrecoverable pelvis roll beyond lowerToReach fails closed with unplanted_foot and reverts cleanly.
+  const synthRig = rig('u2_unplanted_synth', 0.05, 'biped', { instanceId: 'us1' }, {
+    motionProfile: { archetype: 'biped', strideHz: 1.2, idle: 'guard' },
+    motionFit: {
+      version: 1,
+      preset: 'humanoid',
+      contacts: [
+        { id: 'L', chain: ['leg_L_upper', 'leg_L_lower', 'foot_L'], at: [0, -0.05, 0], up: [0, 1, 0], forward: [0, 0, 1] },
+        { id: 'R', chain: ['leg_R_upper', 'leg_R_lower', 'foot_R'], at: [0, -0.05, 0], up: [0, 1, 0], forward: [0, 0, 1] },
+      ],
+    },
+  });
+  synthRig.bone('root', null, [0, 0, 0]);
+  synthRig.bone('pelvis', 'root', [0, 16, 0], [2, 2, 2], [0, 0, 0], unitBox);
+  synthRig.bone('torso', 'pelvis', [0, 22, 0], [2, 2, 2], [0, 0, 0], unitBox);
+  synthRig.bone('head', 'torso', [0, 30, 0], [2, 2, 2], [0, 0, 0], unitBox);
+  for (const [side, sx] of [['L', -6], ['R', 6]]) {
+    synthRig.bone(`leg_${side}_upper`, 'pelvis', [sx, 14, 0], [2, 2, 2], [0, 0, 0], unitBox);
+    synthRig.bone(`leg_${side}_lower`, `leg_${side}_upper`, [sx, 7, 0], [2, 2, 2], [0, 0, 0], unitBox);
+    synthRig.bone(`foot_${side}`, `leg_${side}_lower`, [sx, 1, 0], [2, 2, 2], [0, 0, 0], unitBox);
+  }
+  const synth = synthRig.complete();
+  t.after(() => synth.dispose());
+  synth.animate(1.0, 'idle');
+  const synthRoot = { ...synth.joints.root.position };
+  const synthPelvisPos = { ...synth.joints.pelvis.position };
+  const synthPelvisRot = { ...synth.joints.pelvis.rotation };
+  let revertReport = null;
+  synth.fitted.finish(1.0, 'idle', {}, synth.motionProfile, 0, 0, {
+    applyOverlays(pose) {
+      pose.rotation.pelvis[2] += 1.2;
+      pose.rotation.head[0] -= 0.2;
+      return {
+        applied: true,
+        touchedLegs: false,
+        touchedLoaded: true,
+        onRevert(_failures, report) {
+          revertReport = report;
+        },
+      };
+    },
+  });
+  assert.ok(revertReport && revertReport.ok === false && revertReport.reverted === true);
+  assert.ok(
+    revertReport.failures.length > 0 &&
+      revertReport.failures.every((f) => f.reason === 'unplanted_foot' && f.maxFootDriftM === 0.001),
+  );
+  assert.deepEqual(synth.joints.root.position, synthRoot);
+  assert.deepEqual(synth.joints.pelvis.position, synthPelvisPos);
+  assert.deepEqual(synth.joints.pelvis.rotation, synthPelvisRot);
 
   const f0 = await pondFrog.buildVisual({ lodLevel: 0, instanceId: 'f1' });
   t.after(() => f0.dispose());

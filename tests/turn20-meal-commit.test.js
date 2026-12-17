@@ -714,7 +714,34 @@ test('legacy no-inventory API compatibility remains intact', (t) => {
     'DISH_NOT_FOUND'
   );
 
-  // Direct recipeId serving without dishUid still works without inventoryService.
+  // Direct recipeId serving, banquet, and consumeMeal reject on an empty pouch without inventoryService.
+  const emptyStateBefore = captureCookingState(cooking);
+  const directServeEmpty = dining.serveCookedDishFromInventory({
+    actorId: 'ada',
+    tableId: 'camp_table',
+    recipeId: MAIN_RECIPE_ID,
+    commandId: 'cmd_noinv_direct_empty',
+  });
+  assert.equal(directServeEmpty.ok, false);
+  assert.equal(directServeEmpty.code, 'DISH_NOT_FOUND');
+  assert.equal(directServeEmpty.reason, 'dish_not_found');
+
+  const banqEmpty = cooking.assembleThreeCourseBanquet({
+    appetizerUid: SOUP_RECIPE_ID,
+    mainCourseUid: MAIN_RECIPE_ID,
+    dessertUid: DESSERT_RECIPE_ID,
+  });
+  assert.equal(banqEmpty.ok, false);
+  assert.equal(banqEmpty.reason, 'dish_not_found');
+  assert.equal(cooking.banquetsAssembledCount, 0);
+
+  const directMealEmpty = cooking.consumeMeal(MAIN_RECIPE_ID);
+  assert.equal(directMealEmpty.ok, false);
+  assert.equal(directMealEmpty.reason, 'dish_not_found');
+  assert.deepEqual(captureCookingState(cooking), emptyStateBefore);
+
+  // With matching real uninstanced dishes in the pouch, recipeId serving, banquet, and consumeMeal succeed and deduct them.
+  cooking.cookedDishes.push(makeLegacyDish(MAIN_RECIPE, 'legacy_noinv_main'));
   const directServe = dining.serveCookedDishFromInventory({
     actorId: 'ada',
     tableId: 'camp_table',
@@ -722,8 +749,15 @@ test('legacy no-inventory API compatibility remains intact', (t) => {
     commandId: 'cmd_noinv_direct',
   });
   assert.equal(directServe.ok, true, directServe.reason);
+  assert.equal(cooking.cookedDishes.length, 0);
+  const ateMain = dining.consumeServedMeal({ actorId: 'ada', commandId: 'cmd_noinv_eat_main' });
+  assert.equal(ateMain.ok, true, ateMain.reason);
 
-  // Banquet with direct recipeId strings works without inventoryService.
+  cooking.cookedDishes.push(
+    makeLegacyDish(SOUP_RECIPE, 'legacy_noinv_banq_soup'),
+    makeLegacyDish(MAIN_RECIPE, 'legacy_noinv_banq_main'),
+    makeLegacyDish(DESSERT_RECIPE, 'legacy_noinv_banq_dessert')
+  );
   const banq = cooking.assembleThreeCourseBanquet({
     appetizerUid: SOUP_RECIPE_ID,
     mainCourseUid: MAIN_RECIPE_ID,
@@ -731,11 +765,13 @@ test('legacy no-inventory API compatibility remains intact', (t) => {
   });
   assert.equal(banq.ok, true, banq.reason);
   assert.equal(cooking.banquetsAssembledCount, 1);
+  assert.equal(cooking.cookedDishes.length, 0);
 
-  // Direct recipeId string without commandId or inventoryService still grants the meal buff.
+  cooking.cookedDishes.push(makeLegacyDish(SOUP_RECIPE, 'legacy_noinv_soup_2'));
   const directMeal = cooking.consumeMeal(SOUP_RECIPE_ID);
   assert.equal(directMeal.ok, true, directMeal.reason);
-  assert.equal(directMeal.receipt, undefined);
+  assert.ok(directMeal.receipt);
+  assert.equal(cooking.cookedDishes.length, 0);
   assert.equal(cooking.activeMealBuff.recipeId, SOUP_RECIPE_ID);
 
   // Even without inventoryService, forged alreadyConsumedFromInventory is rejected.
