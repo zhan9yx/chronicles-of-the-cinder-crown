@@ -1,17 +1,22 @@
 import { createSettlementTopology } from '../world/topology/SettlementTopology.js';
 import { worldSight } from './WorldSight.js';
 import { families } from '../ai/ecology/FamilyCatalog.js';
+import { wildDefinitions } from '../ai/ecology/families/WildFamilies.js';
+import { WildPopulation } from '../ai/ecology/families/WildPopulation.js';
+import { planCampDuties } from '../ai/ecology/families/CampDuties.js';
+import { familyLook } from '../ai/ecology/FamilyProfile.js';
 import { terrain } from '../world/placement/PlacementCandidates.js';
 import { knownFoodFromSites } from '../world/placement/SiteSubjects.js';
 import { motionTerrain } from '../core/creature_motion/MotionTerrain.js';
 import { FamilyRuntime } from './FamilyRuntime.js';
+import { PopulationVisuals } from './PopulationVisuals.js';
 import { worldRegistry } from '../content/world_registry/index.js';
 import { catalogLoadout } from '../ai/ecology/MoveRepertoire.js';
 import { canPursue,planRegion } from '../world/topology/WildernessPlanner.js';
 import { CampSimulation } from '../ai/ecology/CampSimulation.js';
 import { resolveFrameGameSec } from '../ai/DecisionPolicy.js';
 import { forageRequests } from '../ai/ecology/ForageRequests.js';
-import { rollCamp } from '../ai/ecology/VariantSpawner.js';
+import { appearance,rollCamp } from '../ai/ecology/VariantSpawner.js';
 import { createCharacter } from '../rules/DnD5eCombatAndSpells.js';
 import { buildSlimeExemplar } from '../core/creature_motion/SlimeExemplar.js';
 import { projectCampPressure } from '../domain/world/DormantRegion.js';
@@ -29,6 +34,13 @@ const DEFAULT_ACTOR_LIST_RADIUS_M = 48;
 const MAX_ACTOR_LIST_RADIUS_M = 140;
 const MAX_CAMP_RECEIPTS = 64;
 const EMPTY_ACTORS = Object.freeze([]);
+const GROWTH_CONFIG_VERSION = 1;
+const GROWTH_BOOL_FLAGS = Object.freeze(['roles', 'expansion', 'evolution', 'professions', 'motion']);
+const GROWTH_CONFIG_KEYS = new Set(['version', ...GROWTH_BOOL_FLAGS]);
+const WILD_SITE_PREFIX = 'wildsite:';
+const WILD_SITE_USES = new Set(['wild', 'habitat', 'fauna']);
+const WATER_ANCHOR_KINDS = new Set(['water', 'current', 'shallows', 'deep_water']);
+const AERIAL_ANCHOR_KINDS = new Set(['branch', 'perch', 'roost', 'ceiling', 'nest', 'cliff']);
 const LOCOMOTION_CLIPS = new Set(['walk', 'run', 'prowl', 'backstep', 'swim', 'fly_flap', 'fly_glide']);
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const RETRYABLE_FORAGE_REASONS = new Set([
@@ -166,6 +178,351 @@ function resolveEffectivePort(game, ports) {
   return null;
 }
 
+function isPlainRecord(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function disposeVisualSafely(visual) {
+  if (!visual || typeof visual !== 'object') return;
+  try {
+    visual.group?.removeFromParent?.();
+  } catch {
+    // Isolate detached group removal errors.
+  }
+  try {
+    if (typeof visual.dispose === 'function') visual.dispose();
+  } catch {
+    // Isolate visual disposal errors.
+  }
+}
+
+function selectionKeyOf(selection) {
+  if (!selection || typeof selection !== 'object') return '';
+  return JSON.stringify([
+    selection.roleId ?? null,
+    Array.isArray(selection.tags) ? [...selection.tags].sort(compareCodePoint) : [],
+    selection.form ?? null,
+    selection.regional ?? null,
+    selection.lookBiomeId ?? null,
+    selection.specialty ?? null,
+  ]);
+}
+
+function buildVisualSelection(member) {
+  if (!member || typeof member !== 'object' || !isTrimmedString(member.actorId)) return null;
+  const hasRole = member.roleId !== null && member.roleId !== undefined;
+  const tags = Array.isArray(member.tags) && member.tags.length > 0
+    ? Object.freeze([...member.tags].sort(compareCodePoint))
+    : null;
+  const hasForm = member.form !== null && member.form !== undefined;
+  const hasRegional = member.regional !== null && member.regional !== undefined;
+  const hasLookBiome = member.lookBiomeId !== null && member.lookBiomeId !== undefined;
+  const hasSpecialty = member.specialty !== null && member.specialty !== undefined;
+  if (!hasRole && !tags && !hasForm && !hasRegional && !hasLookBiome && !hasSpecialty) return null;
+  return Object.freeze({
+    actorId: member.actorId,
+    ...(hasRole ? { roleId: member.roleId } : {}),
+    ...(tags ? { tags } : {}),
+    ...(hasForm ? { form: member.form } : {}),
+    ...(hasRegional ? { regional: member.regional } : {}),
+    ...(hasLookBiome ? { lookBiomeId: member.lookBiomeId } : {}),
+    ...(hasSpecialty ? { specialty: member.specialty } : {}),
+  });
+}
+
+function readShallowGrowthPorts(raw, diagnostics) {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    diagnostics.push(Object.freeze({ path: 'growthPorts', code: 'invalid_growth_ports' }));
+    return null;
+  }
+  const out = Object.create(null);
+  const keys = Reflect.ownKeys(raw);
+  if (keys.length > 64) {
+    diagnostics.push(Object.freeze({ path: 'growthPorts', code: 'invalid_growth_ports' }));
+    return null;
+  }
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    if (typeof k !== 'string' || DANGEROUS_KEYS.has(k)) {
+      diagnostics.push(Object.freeze({ path: 'growthPorts', code: 'dangerous_property' }));
+      return null;
+    }
+    const desc = Object.getOwnPropertyDescriptor(raw, k);
+    if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) {
+      diagnostics.push(Object.freeze({ path: `growthPorts.${k}`, code: 'accessor_property' }));
+      return null;
+    }
+    out[k] = desc.value;
+  }
+  return out;
+}
+
+function resolveGrowthConfig(game, ports) {
+  const diagnostics = [];
+  const offFlags = Object.freeze({
+    roles: false,
+    expansion: false,
+    evolution: false,
+    professions: false,
+    motion: false,
+  });
+
+  let rawSeed;
+  if (hasOwn(ports, 'seed')) {
+    const sd = readOwnData(ports, 'seed');
+    if (!sd.ok) {
+      diagnostics.push(Object.freeze({ path: 'seed', code: 'accessor_property' }));
+      return { config: null, flags: offFlags, ports: null, diagnostics: Object.freeze(diagnostics), legacyRestoreWithoutPolicy: false };
+    }
+    rawSeed = sd.value;
+  } else if (game?.worldPorts && typeof game.worldPorts === 'object' && hasOwn(game.worldPorts, 'seed')) {
+    const sd = readOwnData(game.worldPorts, 'seed');
+    if (!sd.ok) {
+      diagnostics.push(Object.freeze({ path: 'worldPorts.seed', code: 'accessor_property' }));
+      return { config: null, flags: offFlags, ports: null, diagnostics: Object.freeze(diagnostics), legacyRestoreWithoutPolicy: false };
+    }
+    rawSeed = sd.value;
+  }
+
+  let rawGrowthPorts;
+  if (hasOwn(ports, 'growthPorts')) {
+    const gpD = readOwnData(ports, 'growthPorts');
+    if (!gpD.ok) {
+      diagnostics.push(Object.freeze({ path: 'growthPorts', code: 'accessor_property' }));
+    } else {
+      rawGrowthPorts = gpD.value;
+    }
+  } else if (game?.worldPorts && typeof game.worldPorts === 'object' && hasOwn(game.worldPorts, 'growthPorts')) {
+    const gpD = readOwnData(game.worldPorts, 'growthPorts');
+    if (!gpD.ok) {
+      diagnostics.push(Object.freeze({ path: 'worldPorts.growthPorts', code: 'accessor_property' }));
+    } else {
+      rawGrowthPorts = gpD.value;
+    }
+  } else if (game?.seedSession && !game.seedSession.disposed && game.seedSession.growthPorts) {
+    rawGrowthPorts = game.seedSession.growthPorts;
+  }
+  const gp = readShallowGrowthPorts(rawGrowthPorts, diagnostics);
+
+  if (rawSeed === undefined || rawSeed === null || rawSeed === false) {
+    return { config: null, flags: offFlags, ports: gp, diagnostics: Object.freeze(diagnostics), legacyRestoreWithoutPolicy: false };
+  }
+  if (!isPlainRecord(rawSeed)) {
+    diagnostics.push(Object.freeze({ path: 'seed', code: 'invalid_seed_config' }));
+    return { config: null, flags: offFlags, ports: gp, diagnostics: Object.freeze(diagnostics), legacyRestoreWithoutPolicy: false };
+  }
+  const ecoD = readOwnData(rawSeed, 'ecology');
+  if (!ecoD.ok) {
+    diagnostics.push(Object.freeze({ path: 'seed.ecology', code: 'accessor_property' }));
+    return { config: null, flags: offFlags, ports: gp, diagnostics: Object.freeze(diagnostics), legacyRestoreWithoutPolicy: false };
+  }
+  const ecologyEnabled = ecoD.value === true;
+  const gD = readOwnData(rawSeed, 'growth');
+  if (!gD.ok) {
+    diagnostics.push(Object.freeze({ path: 'seed.growth', code: 'accessor_property' }));
+    return { config: null, flags: offFlags, ports: gp, diagnostics: Object.freeze(diagnostics), legacyRestoreWithoutPolicy: false };
+  }
+  const rawGrowth = gD.value;
+  if (rawGrowth === undefined || rawGrowth === false) {
+    return { config: null, flags: offFlags, ports: gp, diagnostics: Object.freeze(diagnostics), legacyRestoreWithoutPolicy: false };
+  }
+  if (!isPlainRecord(rawGrowth)) {
+    diagnostics.push(Object.freeze({ path: 'seed.growth', code: 'invalid_growth_config' }));
+    return { config: null, flags: offFlags, ports: gp, diagnostics: Object.freeze(diagnostics), legacyRestoreWithoutPolicy: false };
+  }
+  const gKeys = Reflect.ownKeys(rawGrowth);
+  if (gKeys.length > 16) {
+    diagnostics.push(Object.freeze({ path: 'seed.growth', code: 'invalid_growth_config' }));
+    return { config: null, flags: offFlags, ports: gp, diagnostics: Object.freeze(diagnostics), legacyRestoreWithoutPolicy: false };
+  }
+  const parsed = {};
+  for (let i = 0; i < gKeys.length; i += 1) {
+    const k = gKeys[i];
+    if (typeof k !== 'string' || DANGEROUS_KEYS.has(k) || !GROWTH_CONFIG_KEYS.has(k)) {
+      diagnostics.push(Object.freeze({ path: `seed.growth.${String(k)}`, code: 'unknown_field' }));
+      return { config: null, flags: offFlags, ports: gp, diagnostics: Object.freeze(diagnostics), legacyRestoreWithoutPolicy: false };
+    }
+    const desc = Object.getOwnPropertyDescriptor(rawGrowth, k);
+    if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) {
+      diagnostics.push(Object.freeze({ path: `seed.growth.${k}`, code: 'accessor_property' }));
+      return { config: null, flags: offFlags, ports: gp, diagnostics: Object.freeze(diagnostics), legacyRestoreWithoutPolicy: false };
+    }
+    parsed[k] = desc.value;
+  }
+  if (parsed.version !== GROWTH_CONFIG_VERSION) {
+    diagnostics.push(Object.freeze({ path: 'seed.growth.version', code: 'unsupported_growth_version' }));
+    return { config: null, flags: offFlags, ports: gp, diagnostics: Object.freeze(diagnostics), legacyRestoreWithoutPolicy: false };
+  }
+
+  const req = {
+    roles: false,
+    expansion: false,
+    evolution: false,
+    professions: false,
+    motion: false,
+  };
+  for (let i = 0; i < GROWTH_BOOL_FLAGS.length; i += 1) {
+    const flag = GROWTH_BOOL_FLAGS[i];
+    if (hasOwn(parsed, flag) && parsed[flag] !== undefined) {
+      if (typeof parsed[flag] !== 'boolean') {
+        diagnostics.push(Object.freeze({ path: `seed.growth.${flag}`, code: 'invalid_growth_flag' }));
+        return { config: null, flags: offFlags, ports: gp, diagnostics: Object.freeze(diagnostics), legacyRestoreWithoutPolicy: false };
+      }
+      req[flag] = parsed[flag];
+    }
+  }
+
+  const next = { ...req };
+  if (!ecologyEnabled) {
+    for (const flag of ['roles', 'expansion', 'evolution']) {
+      if (next[flag]) {
+        next[flag] = false;
+        diagnostics.push(Object.freeze({ path: `seed.growth.${flag}`, code: 'missing_ecology_dependency' }));
+      }
+    }
+  }
+
+  const session = game?.seedSession && !game.seedSession.disposed ? game.seedSession : null;
+  let legacyRestoreWithoutPolicy = false;
+  if (session) {
+    const sg = session.growth;
+    if (sg === false) {
+      for (const flag of GROWTH_BOOL_FLAGS) next[flag] = false;
+    } else if (sg && typeof sg === 'object') {
+      for (const flag of GROWTH_BOOL_FLAGS) {
+        if (sg[flag] === false && next[flag]) {
+          next[flag] = false;
+          diagnostics.push(Object.freeze({ path: `seed.growth.${flag}`, code: 'disabled_by_session' }));
+        }
+      }
+      if (sg.expansionPackApproved === false && next.expansion) {
+        next.expansion = false;
+        diagnostics.push(Object.freeze({ path: 'seed.growth.expansion', code: 'expansion_pack_unapproved' }));
+      }
+      if (sg.legacyRestoreWithoutPolicy === true) {
+        legacyRestoreWithoutPolicy = true;
+      }
+    }
+  }
+
+  const packApprovedPort = hasOwn(ports, 'expansionPackApproved') ? readOwnData(ports, 'expansionPackApproved') : { ok: true, value: undefined };
+  if (next.expansion && ((gp && gp.expansionPackApproved === false) || (packApprovedPort.ok && packApprovedPort.value === false))) {
+    next.expansion = false;
+    diagnostics.push(Object.freeze({ path: 'seed.growth.expansion', code: 'expansion_pack_unapproved' }));
+  }
+
+  const frozenFlags = Object.freeze(next);
+  const frozenConfig = Object.freeze({ version: GROWTH_CONFIG_VERSION, ...next });
+  return {
+    config: frozenConfig,
+    flags: frozenFlags,
+    ports: gp,
+    diagnostics: Object.freeze(diagnostics),
+    legacyRestoreWithoutPolicy,
+  };
+}
+
+function lowestRollableTier(spec) {
+  const table = spec?.family?.lookTable;
+  if (table && Array.isArray(table.tiers) && table.tiers.length === 5) {
+    for (let t = 0; t < 4; t += 1) {
+      const slot = table.tiers[t];
+      if (slot && slot.rollable !== false) return t;
+    }
+    return -1;
+  }
+  return 0;
+}
+
+function probeWildExpansion(wildPop) {
+  const first = families.expansion?.wildDefinitions?.[0];
+  if (!first || !wildPop) return false;
+  const spec = families.expansion.wild[first.spec.speciesId];
+  const habitatId = first.definition?.habitats?.[0];
+  const biomeId = habitatId ? first.spec.habitatBiomes?.[habitatId]?.[0] : null;
+  const tier = lowestRollableTier(spec);
+  if (!spec || !habitatId || !biomeId || tier < 0) return false;
+  const siteId = '__expansion_probe_site__';
+  const actorId = '__expansion_probe_actor__';
+  const site = {
+    id: siteId,
+    center: { x: 0, y: 0, z: 0 },
+    radiusM: 5,
+    capacity: 1,
+    habitatId,
+    biomeId,
+    anchors: [],
+  };
+  const look = appearance(actorId, spec.speciesId, biomeId, tier, '00000000', []);
+  const roster = {
+    actors: [{
+      actorId,
+      pos: { x: 0, y: 0, z: 0 },
+      alive: true,
+      hpRatio: 1,
+      parts: [...spec.parts],
+      brokenParts: [],
+      availableActions: [...spec.availableActions],
+      equippedIds: [],
+    }],
+    appearances: [look],
+  };
+  try {
+    wildPop.mount(site, roster);
+    wildPop.unmount(siteId);
+    wildPop.drainForageCandidates();
+    return true;
+  } catch {
+    try { wildPop.unmount(siteId); } catch { /* Not mounted. */ }
+    wildPop.drainForageCandidates();
+    return false;
+  }
+}
+
+function hashHex8(...values) {
+  const text = JSON.stringify(values);
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+function specAnchorKinds(row, spec) {
+  const kinds = new Set();
+  const homeList = row?.homeAnchors ?? spec?.homeAnchors;
+  if (Array.isArray(homeList)) for (const k of homeList) if (isTrimmedString(k)) kinds.add(k);
+  if (spec?.phaseSlots && typeof spec.phaseSlots === 'object') {
+    for (const slot of Object.values(spec.phaseSlots)) {
+      if (Array.isArray(slot)) {
+        if (isTrimmedString(slot[1])) kinds.add(slot[1]);
+        if (isTrimmedString(slot[2])) kinds.add(slot[2]);
+      }
+    }
+  }
+  if (Array.isArray(spec?.watch)) {
+    if (isTrimmedString(spec.watch[1])) kinds.add(spec.watch[1]);
+    if (isTrimmedString(spec.watch[2])) kinds.add(spec.watch[2]);
+  }
+  return kinds;
+}
+
+function isWaterAnchor(anchor) {
+  return Boolean(anchor && anchor.water !== false && (anchor.water === true || WATER_ANCHOR_KINDS.has(anchor.kind)));
+}
+
+function toTargetLocal(origin, yawRad, targetPos) {
+  if (!origin || !targetPos) return null;
+  const dx = targetPos.x - origin.x;
+  const dy = targetPos.y - origin.y;
+  const dz = targetPos.z - origin.z;
+  const yaw = Number.isFinite(yawRad) ? yawRad : 0;
+  const cos = Math.cos(-yaw);
+  const sin = Math.sin(-yaw);
+  return Object.freeze([dx * cos - dz * sin, dy, dx * sin + dz * cos]);
+}
+
 function rememberBounded(set, key, limit) {
   if (set.has(key)) return;
   if (set.size >= limit) set.delete(set.values().next().value);
@@ -204,13 +561,14 @@ function readForageResult(raw) {
   for (const [k, max] of [
     ['reason', 256], ['commandId', 256], ['actorId', 256], ['siteKey', 2048],
     ['worldId', 256], ['winnerId', 256], ['holderId', 256], ['ownerId', 256], ['eventId', 512],
+    ['receiptId', 512], ['sourceId', 512],
   ]) {
     if (hasOwn(raw, k) && raw[k] !== undefined) {
       if (!isTrimmedString(raw[k], max)) return null;
       out[k] = raw[k];
     }
   }
-  for (const k of ['retryable', 'replay', 'idempotentReplay']) {
+  for (const k of ['retryable', 'replay', 'idempotentReplay', 'verified', 'suppressed']) {
     if (hasOwn(raw, k) && raw[k] !== undefined) {
       if (typeof raw[k] !== 'boolean') return null;
       out[k] = raw[k];
@@ -223,7 +581,7 @@ function readForageResult(raw) {
       out[k] = list;
     }
   }
-  for (const k of ['remaining', 'amount', 'day']) {
+  for (const k of ['remaining', 'amount', 'day', 'quantity']) {
     if (hasOwn(raw, k) && raw[k] !== undefined) {
       if (!Number.isSafeInteger(raw[k]) || raw[k] < 0) return null;
       out[k] = raw[k] === 0 ? 0 : raw[k];
@@ -284,6 +642,39 @@ export class WildernessStream {
   #seenParley = new Map();
   #campForageReceipts = new Map();
   #campPopulationBaseline = new Map();
+  #growthConfig = null;
+  #growthPorts = null;
+  #legacyRestoreWithoutPolicy = false;
+  #expansionEnabled = false;
+  #rolesActive = false;
+  #rolePolicy = null;
+  #rolePolicyVersion = undefined;
+  #capabilitiesFor = null;
+  #verifyLoadout = null;
+  #groupPermit = undefined;
+  #evolutionRules = null;
+  #onDayBoundary = null;
+  #onForageConfirmed = null;
+  #onGrowthGap = null;
+  #expandedCampSpecies = null;
+  #campDutySpecies = families.camps;
+  #mixedDutiesEnabled = false;
+  #expandedWildProfiles = null;
+  #expandedWildDefinitions = null;
+  #wildStreamEnabled = false;
+  #wildStreamKey = null;
+  #mountedWildSites = new Set();
+  #dormantWild = new Map();
+  #populationVisualsEnabled = false;
+  #lastDomesticActors = null;
+  #visualSeq = 0;
+  #visualTokens = new Map();
+  #entitySelectionKey = new Map();
+  #failedCampVisual = new Map();
+  #actorCamp = new Map();
+  #commandAnchors = new Map();
+  #seenCampTickCues = new Set();
+  #lastCampCueTick = null;
 
   constructor(game,ports = {}) {
     this.game = game;
@@ -318,12 +709,109 @@ export class WildernessStream {
       ? (typeof this.spatial.check === 'function' ? this.spatial.check : failClosedSightProbe)
       : null;
     this.effective = resolveEffectivePort(game, ports);
+    const resolvedGrowth = resolveGrowthConfig(game, ports);
+    const diag = [...resolvedGrowth.diagnostics];
+    const gp = resolvedGrowth.ports;
+    this.#growthConfig = resolvedGrowth.config;
+    this.#growthPorts = gp;
+    this.#legacyRestoreWithoutPolicy = resolvedGrowth.legacyRestoreWithoutPolicy;
+    this.growth = resolvedGrowth.flags;
+    this.#onGrowthGap = typeof gp?.onGrowthGap === 'function' ? gp.onGrowthGap : null;
+    this.#onForageConfirmed = typeof gp?.onForageConfirmed === 'function'
+      ? gp.onForageConfirmed
+      : (typeof ports.onForageConfirmed === 'function' ? ports.onForageConfirmed : null);
+
+    if (this.growth.roles) {
+      const rawPolicy = gp?.rolePolicy !== undefined ? gp.rolePolicy
+        : (hasOwn(ports, 'rolePolicy') ? readOwnData(ports, 'rolePolicy').value : undefined);
+      if (rawPolicy !== undefined && rawPolicy !== null) {
+        if (typeof rawPolicy === 'object' && typeof rawPolicy.resolve === 'function') {
+          this.#rolePolicy = rawPolicy;
+          if (Number.isSafeInteger(rawPolicy.version) && rawPolicy.version >= 1) {
+            this.#rolePolicyVersion = rawPolicy.version;
+          } else if (Number.isSafeInteger(gp?.policyVersion) && gp.policyVersion >= 1) {
+            this.#rolePolicyVersion = gp.policyVersion;
+          }
+          this.#rolesActive = true;
+        } else {
+          diag.push(Object.freeze({ path: 'growthPorts.rolePolicy', code: 'invalid_role_policy' }));
+        }
+      } else {
+        diag.push(Object.freeze({ path: 'growthPorts.rolePolicy', code: 'missing_role_policy' }));
+      }
+      if (this.#rolesActive) {
+        const capFn = gp?.capabilitiesFor ?? (typeof ports.capabilitiesFor === 'function' ? ports.capabilitiesFor : null);
+        const verFn = gp?.verifyLoadout ?? (typeof ports.verifyLoadout === 'function' ? ports.verifyLoadout : null);
+        const perm = typeof gp?.groupPermit === 'boolean' ? gp.groupPermit
+          : (typeof ports.groupPermit === 'boolean' ? ports.groupPermit : undefined);
+        this.#capabilitiesFor = typeof capFn === 'function' ? capFn : null;
+        this.#verifyLoadout = typeof verFn === 'function' ? verFn : null;
+        this.#groupPermit = perm;
+      }
+    }
+
+    if (this.growth.evolution) {
+      const rawEvo = gp?.evolutionRules !== undefined ? gp.evolutionRules
+        : (hasOwn(ports, 'evolutionRules') ? readOwnData(ports, 'evolutionRules').value : undefined);
+      if (rawEvo !== undefined && rawEvo !== null) {
+        if (typeof rawEvo === 'object' && typeof rawEvo.evaluate === 'function') {
+          this.#evolutionRules = rawEvo;
+        } else {
+          diag.push(Object.freeze({ path: 'growthPorts.evolutionRules', code: 'invalid_evolution_rules' }));
+        }
+      }
+      const rawDay = gp?.onDayBoundary ?? (typeof ports.onDayBoundary === 'function' ? ports.onDayBoundary : null);
+      if (typeof rawDay === 'function') {
+        this.#onDayBoundary = ctx => {
+          if (this.disposed || this.#authority(this.lastFrame) !== 'solo') return undefined;
+          return rawDay(ctx);
+        };
+      }
+    }
+
+    this.#expansionEnabled = this.growth.expansion === true;
+    this.growthDiagnostics = Object.freeze(diag);
+
     const worldId = this.siteWorldId();
     const domainId = Number.isSafeInteger(ports.domainId) ? cleanZero(ports.domainId) : 0;
     const floorId = Number.isSafeInteger(ports.floorId) ? cleanZero(ports.floorId) : 0;
-    const species=ports.species ?? families.residents;
-    this.species=species;
-    const familyPorts = this.foodEnabled
+    if (this.#expansionEnabled) {
+      this.#expandedCampSpecies = Object.freeze({ ...families.camps, ...families.expansion.camps });
+      this.#expandedWildProfiles = Object.freeze({ ...families.wild, ...families.expansion.wild });
+      this.#expandedWildDefinitions = Object.freeze([...wildDefinitions, ...families.expansion.wildDefinitions]);
+    }
+    const species = ports.species ?? (this.#expansionEnabled
+      ? Object.freeze({ ...families.residents, ...families.expansion.camps })
+      : families.residents);
+    this.species = species;
+    this.#campDutySpecies = this.#expansionEnabled ? this.#expandedCampSpecies : families.camps;
+    this.#mixedDutiesEnabled = Boolean(!ports.species && (this.#expansionEnabled || this.#rolesActive || this.growth.evolution));
+    this.#wildStreamEnabled = Boolean(
+      this.#expansionEnabled ||
+      ports.wildStreaming === true ||
+      typeof ports.wildAnchors === 'function' ||
+      typeof ports.wildSiteProvider === 'function' ||
+      typeof gp?.wildAnchors === 'function' ||
+      typeof gp?.wildSiteProvider === 'function',
+    );
+    this.#populationVisualsEnabled = Boolean(
+      this.growth.motion ||
+      this.#expansionEnabled ||
+      ports.populationVisuals === true ||
+      gp?.populationVisuals === true,
+    );
+
+    const rawDomesticActors = typeof ports.domesticActors === 'function' ? ports.domesticActors : null;
+    const wrappedDomesticActors = rawDomesticActors && this.#populationVisualsEnabled
+      ? frame => {
+        const list = rawDomesticActors(frame);
+        this.#lastDomesticActors = Array.isArray(list) ? list : [];
+        return this.#lastDomesticActors;
+      }
+      : undefined;
+
+    const initialWildSites = Array.isArray(ports.wildSites) ? ports.wildSites : [];
+    const baseFamilyPorts = this.foodEnabled
       ? {
         ...ports,
         worldId,
@@ -339,21 +827,128 @@ export class WildernessStream {
         },
       }
       : { ...ports, worldId, domainId, floorId, effective: this.effective, sightProbe: this.sightProbe };
-    this.population=new FamilyRuntime(familyPorts,this.roll);
-    this.loadouts=ports.loadouts ?? ((id,biome,tier,actor)=>catalogLoadout(species[id],biome,tier,actor,this.roll));
-    this.camps = new CampSimulation({roll:this.roll,species,loadouts:this.loadouts,worldId,
-      duties:ports.species?undefined:this.population.duties.bind(this.population),
+    if (wrappedDomesticActors) baseFamilyPorts.domesticActors = wrappedDomesticActors;
+    if (this.#expansionEnabled) {
+      baseFamilyPorts.familyExpansion = true;
+      baseFamilyPorts.wildSites = [];
+    }
+    this.population = new FamilyRuntime(baseFamilyPorts, this.roll);
+    if (this.#expansionEnabled) {
+      if (!probeWildExpansion(this.population.wild)) {
+        this.population.wild.dispose();
+        this.population.wild = new WildPopulation({
+          profiles: this.#expandedWildProfiles,
+          definitions: this.#expandedWildDefinitions,
+          roll: this.roll,
+          worldId,
+          reachable: baseFamilyPorts.wildReachable ?? (() => false),
+          observe: baseFamilyPorts.observeWild,
+          effective: baseFamilyPorts.effective ?? null,
+          sightProbe: baseFamilyPorts.sightProbe ?? null,
+          chooseIntent: typeof baseFamilyPorts.chooseIntent === 'function' ? baseFamilyPorts.chooseIntent : null,
+          domainId,
+          floorId,
+        });
+      }
+      for (const { site, roster } of initialWildSites) {
+        this.population.wild.mount(site, roster);
+        if (isTrimmedString(site?.id, 2048)) this.#mountedWildSites.add(site.id);
+      }
+    } else {
+      for (const { site } of initialWildSites) {
+        if (isTrimmedString(site?.id, 2048)) this.#mountedWildSites.add(site.id);
+      }
+    }
+
+    const resolveSceneRoot = () => {
+      const explicit = gp?.populationScene ?? ports.populationScene;
+      if (typeof explicit === 'function') return explicit();
+      if (explicit && typeof explicit === 'object') return explicit;
+      return game.actorGroup ?? game.worldDirector?.chunkStreamer?.rootGroup ?? game.scene ?? null;
+    };
+    const heightAt = (x, z) => {
+      if (game.worldDirector?.getWalkableY) return game.worldDirector.getWalkableY(x, z);
+      const plane = this.graph?.sampleMacro?.(x, z);
+      return plane?.walkableY ?? plane?.height;
+    };
+    this.populationVisuals = new PopulationVisuals({
+      enabled: this.#populationVisualsEnabled,
+      motion: this.growth.motion === true,
+      buildVisual: (look, lod, selection) => (
+        selection !== null && selection !== undefined
+          ? this.population.visual(look, lod, selection)
+          : this.population.visual(look, lod)
+      ),
+      hasModels: () => Boolean(this.population?.hasModels),
+      isDeferred: () => this.#isVisualDeferred(),
+      requestModels: actorId => {
+        const catalog = this.game.worldDirector?.packWorldHydrator;
+        if (catalog?.loadFamilyEntries && this.#isVisualDeferred()) {
+          this.requestModels(catalog, actorId);
+        }
+      },
+      sceneRoot: resolveSceneRoot,
+      resolveEntity: typeof gp?.resolveEntity === 'function'
+        ? gp.resolveEntity
+        : (typeof ports.resolveEntity === 'function' ? ports.resolveEntity : null),
+      worldEntities: () => this.game?.worldEntities ?? null,
+      campEntities: () => this.entities,
+      heightAt,
+      lodFor: typeof gp?.populationLod === 'function'
+        ? gp.populationLod
+        : (typeof ports.populationLod === 'function' ? ports.populationLod : null),
+      onGap: (actorId, reason, detail) => {
+        this.ports.onFamilyGap?.(actorId, detail ? `${reason}: ${detail}` : reason);
+        this.#reportGrowthGap(actorId, reason, detail);
+      },
+    });
+
+    this.loadouts = ports.loadouts ?? ((id, biome, tier, actor, selection) => {
+      if (selection === undefined || selection === null) {
+        return catalogLoadout(species[id], biome, tier, actor, this.roll);
+      }
+      const roleCtx = {
+        actorId: selection.actorId ?? actor,
+        roleId: selection.roleId,
+        ...(Array.isArray(selection.tags) ? { tags: [...selection.tags] } : {}),
+        ...(Array.isArray(selection.weaponClasses) ? { weaponClasses: [...selection.weaponClasses] } : {}),
+        worldId,
+        ...(this.#rolePolicyVersion !== undefined ? { policyVersion: this.#rolePolicyVersion } : {}),
+      };
+      return catalogLoadout(species[id], biome, tier, actor, this.roll, roleCtx);
+    });
+
+    const campOpts = {
+      roll: this.roll,
+      species,
+      loadouts: this.loadouts,
+      worldId,
+      duties: ports.species
+        ? undefined
+        : (this.#mixedDutiesEnabled
+          ? (roster, frame, reachable) => this.#planDuties(roster, frame, reachable)
+          : this.population.duties.bind(this.population)),
       ...(typeof ports.campReachable === 'function' ? { reachable: ports.campReachable } : {}),
-      ready:(id,skill)=>game.unifiedWorld?.battle?.ready(id,skill) ?? true,
+      ready: (id, skill) => game.unifiedWorld?.battle?.ready(id, skill) ?? true,
       effective: this.effective,
       sightProbe: this.sightProbe,
       chooseIntent: typeof ports.chooseIntent === 'function' ? ports.chooseIntent : null,
-      observe:id=>{
-        const origin=this.entities.get(id)?.unit.position;
-        const rev=this.lastSpatialRevision;
-        const cues=this.players.filter(p=>p.alive).map(p=>{
-          const cue={
-            kind:'sight',sourceId:p.actorId,origin:p.pos,simMs:this.simMs,crouch:p.stealth,
+      ...(this.#growthConfig ? {
+        rolePolicy: this.#rolesActive ? this.#rolePolicy : null,
+        ...(this.#rolesActive && this.#capabilitiesFor ? { capabilitiesFor: this.#capabilitiesFor } : {}),
+        ...(this.#rolesActive && this.#verifyLoadout ? { verifyLoadout: this.#verifyLoadout } : {}),
+        ...(this.#rolesActive && this.#groupPermit !== undefined ? { groupPermit: this.#groupPermit } : {}),
+        evolutionRules: this.growth.evolution ? this.#evolutionRules : null,
+        ...(this.growth.evolution && this.#onDayBoundary ? { onDayBoundary: this.#onDayBoundary } : {}),
+        cues: Boolean(this.growth.motion),
+        growth: this.#growthConfig,
+      } : {}),
+      observe: id => {
+        const origin = this.entities.get(id)?.unit.position;
+        const rev = this.lastSpatialRevision;
+        const cues = this.players.filter(p => p.alive).map(p => {
+          const cue = {
+            kind: 'sight', sourceId: p.actorId, origin: p.pos, simMs: this.simMs, crouch: p.stealth,
             ...(Number.isSafeInteger(p.domainId) ? { domainId: p.domainId } : {}),
             ...(Number.isSafeInteger(p.floorId) ? { floorId: p.floorId } : {}),
             ...(Number.isSafeInteger(rev) ? { spatialRevision: rev } : {}),
@@ -361,7 +956,7 @@ export class WildernessStream {
           // When a spatial sight probe is installed, let CampPerception invoke it so
           // occluded, cross-floor, cross-domain, stale, and unverified stay distinct.
           if (!this.sightProbe) {
-            cue.occlusion=!worldSight(game,origin,p.pos,ports.visible);
+            cue.occlusion = !worldSight(game, origin, p.pos, ports.visible);
           }
           return cue;
         });
@@ -370,11 +965,12 @@ export class WildernessStream {
           if (Array.isArray(extra)) cues.push(...extra);
         }
         if (this.foodEnabled && origin) {
-          cues.push(...this.foodCuesFor(id,origin,12));
+          cues.push(...this.foodCuesFor(id, origin, 12));
         }
         return cues;
       },
-    });
+    };
+    this.camps = new CampSimulation(campOpts);
   }
 
   stream(pos, frame = this.lastFrame) {
@@ -384,9 +980,11 @@ export class WildernessStream {
     this.highTide=tide.isLowTide===false || (tide.phase ?? tide)==='high';
     const key = [x,z,tide.isLowTide ?? tide.phase ?? tide].join(',');
     const wantSites = this.ports.siteGeneration?.enabled === true;
+    const wantWild = this.#wildStreamEnabled;
     const campsStale = this.key!==key;
     const sitesStale = wantSites && this.siteKey!==key;
-    if (!campsStale && !sitesStale) return;
+    const wildStale = wantWild && this.#wildStreamKey!==key;
+    if (!campsStale && !sitesStale && !wildStale) return;
     this.key = key;
     this.topology ??= this.ports.topology ?? topologyFor(this.graph);
     const samples=new Map();
@@ -406,19 +1004,41 @@ export class WildernessStream {
     const wanted = new Set(spawns.map(s=>s.campId));
     for (const id of [...this.mounted]) if (!wanted.has(id)) {
       this.#syncCampPressure(id, 'unmount', frame);
-      this.dormant.set(id,this.camps.unmount(id));
+      const savedCamp = this.camps.unmount(id);
+      this.dormant.set(id, savedCamp);
       this.mounted.delete(id);
       this.parleyOutcomes.delete(id);
       this.#seenParley.delete(id);
       this.#campPopulationBaseline.delete(id);
+      this.#commandAnchors.delete(id);
+      for (const [aid, cid] of [...this.#actorCamp.entries()]) {
+        if (cid === id) this.#actorCamp.delete(aid);
+      }
     }
     const claimed = this.camps.serialize().data.lords.map(l=>l.family);
+    const canExpand = !this.ports.species && this.#canSpawnExpansion(frame);
+    const allowRoles = this.#rolesActive && this.#authority(frame) === 'solo';
+    const worldId = this.siteWorldId();
     for (const s of spawns) if (!this.mounted.has(s.campId)) {
       let roster = this.dormant.get(s.campId);
       const isRemount = Boolean(roster);
       if (!roster) {
-        const opts = {roll:this.roll,species:this.ports.species??families.camps,loadouts:this.loadouts,
-          tierWeights:this.ports.tierWeights,worldRarity:{claimedWorldUniques:claimed}};
+        const opts = {
+          roll: this.roll,
+          species: this.ports.species ?? (canExpand ? this.#expandedCampSpecies : families.camps),
+          loadouts: this.loadouts,
+          tierWeights: this.ports.tierWeights,
+          worldRarity: {
+            claimedWorldUniques: claimed,
+            ...(allowRoles && this.#groupPermit !== undefined ? { groupPermit: this.#groupPermit } : {}),
+          },
+          ...(allowRoles ? {
+            rolePolicy: this.#rolePolicy,
+            worldId,
+            ...(this.#capabilitiesFor ? { capabilitiesFor: this.#capabilitiesFor } : {}),
+            ...(this.#verifyLoadout ? { verifyLoadout: this.#verifyLoadout } : {}),
+          } : {}),
+        };
         if (!this.ports.species) s.biomeId=campTerrain[s.biomeId]??s.biomeId;
         roster = rollCamp(s,opts);
         if (!roster.actors.length && !roster.claims.length) continue;
@@ -427,6 +1047,12 @@ export class WildernessStream {
           roster = rollCamp(s,opts);
           claimed.push(...roster.appearances.filter(a=>a.tier===4).map(a=>a.speciesId));
         }
+        if (Array.isArray(roster.rejected) && roster.rejected.length > 0) {
+          for (const rej of roster.rejected) {
+            this.#reportGrowthGap(rej.actorId, rej.reason ?? 'role_rejected', s.campId);
+          }
+        }
+        if (!roster.actors.length) continue;
         // Use validated, dry interior points for the family's daily activity.
         // A content provider can replace these with actual scenery anchors.
         const family=roster.appearances[0]?.speciesId;
@@ -447,14 +1073,379 @@ export class WildernessStream {
       this.camps.mount(s,roster);
       this.dormant.delete(s.campId);
       this.mounted.add(s.campId);
+      const mountedAnchors = isRemount ? (roster?.data?.camps?.[0]?.spawn?.anchors ?? s.anchors) : s.anchors;
+      this.#recordCommandAnchors(s.campId, mountedAnchors);
+      const mountedActors = isRemount ? (roster?.data?.camps?.[0]?.actors ?? []) : roster.actors;
+      for (const a of mountedActors) this.#actorCamp.set(a.actorId, s.campId);
       this.#syncCampPressure(s.campId, isRemount ? 'remount' : 'mount', frame);
     }
     }
     if (sitesStale) this.streamSites(x,z,tide,sampleTerrain,key);
+    if (wildStale) this.#streamWildSites(x,z,tide,sampleTerrain,key,frame);
   }
 
   siteWorldId() {
     return this.ports.worldId ?? this.ports.siteGeneration?.worldId ?? this.game.activeWorldId ?? 'local';
+  }
+
+  #reportGrowthGap(actorId, reason, detail = '') {
+    if (!this.#onGrowthGap) return;
+    try {
+      this.#onGrowthGap({ actorId, reason, detail: typeof detail === 'string' ? detail : '' });
+    } catch {
+      // Isolate diagnostic listener errors.
+    }
+  }
+
+  #isVisualDeferred() {
+    const catalog = this.game?.worldDirector?.packWorldHydrator;
+    return Boolean(
+      catalog?.loadFamilyEntries &&
+      !this.ports.buildMonster &&
+      !this.ports.resolveFamily &&
+      !this.ports.familyEntries,
+    );
+  }
+
+  #canSpawnExpansion(frame = this.lastFrame) {
+    if (!this.#expansionEnabled) return false;
+    if (this.#growthPorts?.expansionPolicy === false) return false;
+    if (this.#legacyRestoreWithoutPolicy && this.#growthPorts?.expansionPolicy !== true) return false;
+    if (this.#authority(frame) !== 'solo') return false;
+    if (this.game?.multiplayerRuntime?.session?.roomId) return false;
+    const session = this.game?.seedSession;
+    if (session && !session.disposed && session.growth && typeof session.growth === 'object') {
+      if (session.growth.canSpawnExpansion !== true) return false;
+    }
+    return true;
+  }
+
+  #planDuties(roster, frame, reachable) {
+    const looks = Array.isArray(roster?.appearances) ? roster.appearances : [];
+    if (!looks.length) return [];
+    const firstId = looks[0]?.speciesId;
+    const isLegacyHomogeneous = Boolean(
+      firstId &&
+      hasOwn(families.camps, firstId) &&
+      looks.every(l => l?.speciesId === firstId) &&
+      (!Array.isArray(roster.selections) || roster.selections.length === 0) &&
+      (!Array.isArray(roster.identities) || roster.identities.length === 0),
+    );
+    if (isLegacyHomogeneous) {
+      return this.population.duties(roster, frame, reachable);
+    }
+    const speciesMap = this.#campDutySpecies;
+    const primarySpec = firstId && hasOwn(speciesMap, firstId) ? speciesMap[firstId] : null;
+    if (!looks.some(l => l?.speciesId && hasOwn(speciesMap, l.speciesId))) return [];
+    return planCampDuties({
+      spec: primarySpec,
+      species: speciesMap,
+      roster,
+      frame: { ...frame, reachable },
+      anchors: roster.spawn.anchors,
+      roll: this.roll,
+    });
+  }
+
+  #streamWildSites(x, z, tide, sampleTerrain, key, frame) {
+    this.#wildStreamKey = key;
+    const worldId = this.siteWorldId();
+    const domainId = Number.isSafeInteger(this.ports.domainId) ? cleanZero(this.ports.domainId) : 0;
+    const floorId = Number.isSafeInteger(this.ports.floorId) ? cleanZero(this.ports.floorId) : 0;
+    const wildAnchorsFn = typeof this.#growthPorts?.wildAnchors === 'function'
+      ? this.#growthPorts.wildAnchors
+      : (typeof this.ports.wildAnchors === 'function' ? this.ports.wildAnchors : null);
+    const providerFn = typeof this.#growthPorts?.wildSiteProvider === 'function'
+      ? this.#growthPorts.wildSiteProvider
+      : (typeof this.ports.wildSiteProvider === 'function' ? this.ports.wildSiteProvider : null);
+
+    const candidates = [];
+    const seenRaw = new Set();
+    const pushCandidate = (raw, fallbackRegionId) => {
+      if (!raw || typeof raw !== 'object') return;
+      const rawId = isTrimmedString(raw.siteId, 512) ? raw.siteId : (isTrimmedString(raw.id, 512) ? raw.id : null);
+      if (!rawId) return;
+      const regionId = isTrimmedString(raw.regionId, 256) ? raw.regionId : fallbackRegionId;
+      const sDomain = Number.isSafeInteger(raw.domainId) ? cleanZero(raw.domainId) : domainId;
+      const sFloor = Number.isSafeInteger(raw.floorId) ? cleanZero(raw.floorId) : floorId;
+      const canonicalId = WILD_SITE_PREFIX + JSON.stringify([worldId, sDomain, sFloor, regionId, rawId]);
+      if (seenRaw.has(canonicalId)) return;
+      seenRaw.add(canonicalId);
+      candidates.push({ raw, rawId, regionId, domainId: sDomain, floorId: sFloor, canonicalId });
+    };
+
+    for (const site of this.sites.values()) {
+      const explicitWild = WILD_SITE_USES.has(site.use) || isTrimmedString(site.habitatId);
+      if (!explicitWild && !wildAnchorsFn) continue;
+      const fallbackRegion = isTrimmedString(site.regionId)
+        ? site.regionId
+        : `outer/${Math.floor(site.center.x / 250)}/${Math.floor(site.center.z / 250)}`;
+      pushCandidate(site, fallbackRegion);
+    }
+
+    if (providerFn) {
+      for (let i = x - 1; i <= x + 1; i += 1) {
+        for (let j = z - 1; j <= z + 1; j += 1) {
+          const regionId = `outer/${i}/${j}`;
+          const region = {
+            regionId,
+            domainId,
+            floorId,
+            min: { x: i * 250, y: 0, z: j * 250 },
+            max: { x: (i + 1) * 250, y: 0, z: (j + 1) * 250 },
+          };
+          let provided;
+          try {
+            provided = providerFn({ region, sampleTerrain, topology: this.topology, tide, worldId, domainId, floorId });
+          } catch (error) {
+            this.#reportGrowthGap(regionId, 'wild_site_provider_failed', error?.message);
+            continue;
+          }
+          if (!Array.isArray(provided)) continue;
+          for (const item of provided) pushCandidate(item, regionId);
+        }
+      }
+    }
+
+    candidates.sort((a, b) => compareCodePoint(a.canonicalId, b.canonicalId));
+    const wanted = new Set();
+    const authority = this.#authority(frame);
+    const canExpand = this.#canSpawnExpansion(frame);
+
+    for (let i = 0; i < candidates.length; i += 1) {
+      const entry = candidates[i];
+      const { raw, rawId, regionId, domainId: sDomain, floorId: sFloor, canonicalId } = entry;
+      if (this.#mountedWildSites.has(canonicalId)) {
+        wanted.add(canonicalId);
+        continue;
+      }
+      if (this.#dormantWild.has(canonicalId)) {
+        const saved = this.#dormantWild.get(canonicalId);
+        const savedSite = saved?.data?.sites?.[0]?.site;
+        if (savedSite) {
+          try {
+            this.population.wild.mount(savedSite, saved);
+            this.#dormantWild.delete(canonicalId);
+            this.#mountedWildSites.add(canonicalId);
+            wanted.add(canonicalId);
+          } catch (error) {
+            this.#reportGrowthGap(canonicalId, 'wild_remount_failed', error?.message);
+          }
+        }
+        continue;
+      }
+      if (authority === 'guest') continue;
+
+      const baseCenter = plainPoint(raw.center);
+      if (!baseCenter) continue;
+      const ground = sampleTerrain(baseCenter);
+      if (!ground || !isTrimmedString(ground.biomeId) || ground.isLava === true) continue;
+      if (!ground.walkable && !ground.isWater) continue;
+      if (isTrimmedString(raw.biomeId) && raw.biomeId !== ground.biomeId) continue;
+      const biomeId = ground.biomeId;
+      const center = {
+        x: baseCenter.x,
+        y: Number.isFinite(ground.heightM) ? ground.heightM : baseCenter.y,
+        z: baseCenter.z,
+      };
+
+      let extra = null;
+      if (wildAnchorsFn) {
+        try {
+          extra = wildAnchorsFn(raw, ground, { worldId, domainId: sDomain, floorId: sFloor, regionId, sampleTerrain });
+        } catch (error) {
+          this.#reportGrowthGap(canonicalId, 'wild_anchors_failed', error?.message);
+          continue;
+        }
+      }
+      if (extra === null && !isTrimmedString(raw.habitatId) && !Array.isArray(raw.anchors)) continue;
+      const habitatId = isTrimmedString(extra?.habitatId)
+        ? extra.habitatId
+        : (isTrimmedString(raw.habitatId) ? raw.habitatId : null);
+      if (!habitatId) continue;
+      if (habitatId !== 'town_village' && !this.allowed(center, center)) continue;
+
+      const radiusM = Number.isFinite(extra?.radiusM) ? extra.radiusM : raw.radiusM;
+      const capacity = Number.isSafeInteger(extra?.capacity) ? extra.capacity : raw.capacity;
+      if (!Number.isFinite(radiusM) || radiusM <= 0 || !Number.isSafeInteger(capacity) || capacity <= 0) continue;
+
+      const rawAnchors = Array.isArray(extra?.anchors) ? extra.anchors : (Array.isArray(raw.anchors) ? raw.anchors : null);
+      if (!rawAnchors || !rawAnchors.length) continue;
+
+      const anchors = [];
+      const seenAnchors = new Set();
+      for (let aIdx = 0; aIdx < rawAnchors.length; aIdx += 1) {
+        const a = rawAnchors[aIdx];
+        if (!a || typeof a !== 'object' || !isTrimmedString(a.id) || !isTrimmedString(a.kind)) continue;
+        if (seenAnchors.has(a.id)) continue;
+        const slots = Number.isSafeInteger(a.slots) ? a.slots : 0;
+        if (slots <= 0 || a.active === false) continue;
+        const pt = plainPoint(a.pos);
+        if (!pt) continue;
+        const aGround = sampleTerrain(pt);
+        if (!aGround || aGround.isLava === true) continue;
+        const wet = isWaterAnchor(a);
+        const aerial = AERIAL_ANCHOR_KINDS.has(a.kind);
+        if (wet && aGround.isWater !== true && a.water !== true && !Number.isFinite(aGround.waterLevelM)) continue;
+        if (!wet && !aerial && aGround.walkable === false) continue;
+        const ay = (aerial || (wet && a.pos?.y !== undefined)) && Number.isFinite(a.pos?.y)
+          ? a.pos.y
+          : (Number.isFinite(aGround.heightM) ? aGround.heightM : center.y);
+        const apos = { x: pt.x, y: ay, z: pt.z };
+        if (Math.hypot(apos.x - center.x, apos.y - center.y, apos.z - center.z) > radiusM) continue;
+        seenAnchors.add(a.id);
+        anchors.push({
+          id: a.id,
+          kind: a.kind,
+          slots,
+          pos: apos,
+          active: true,
+          ...(typeof a.roofed === 'boolean' ? { roofed: a.roofed } : {}),
+          ...(typeof a.water === 'boolean' ? { water: a.water } : {}),
+        });
+      }
+      if (!anchors.length) continue;
+      anchors.sort((a, b) => compareCodePoint(a.id, b.id));
+
+      const siteObj = { id: canonicalId, center, radiusM, capacity, habitatId, biomeId, anchors };
+      const speciesHint = isTrimmedString(extra?.species)
+        ? extra.species
+        : (isTrimmedString(raw.species) ? raw.species : null);
+      const roster = this.#rollWildRoster({
+        site: siteObj,
+        worldId,
+        domainId: sDomain,
+        floorId: sFloor,
+        regionId,
+        rawId,
+        canExpand,
+        speciesHint,
+        sampleTerrain,
+      });
+      if (!roster) continue;
+      try {
+        this.population.wild.mount(siteObj, roster);
+        this.#mountedWildSites.add(canonicalId);
+        wanted.add(canonicalId);
+      } catch (error) {
+        this.#reportGrowthGap(canonicalId, 'wild_mount_failed', error?.message);
+      }
+    }
+
+    let unmountedAny = false;
+    for (const siteId of [...this.#mountedWildSites]) {
+      if (!siteId.startsWith(WILD_SITE_PREFIX) || wanted.has(siteId)) continue;
+      try {
+        const saved = this.population.wild.unmount(siteId);
+        this.#dormantWild.set(siteId, saved);
+        this.#mountedWildSites.delete(siteId);
+        unmountedAny = true;
+      } catch (error) {
+        this.#reportGrowthGap(siteId, 'wild_unmount_failed', error?.message);
+      }
+    }
+    if (unmountedAny && this.populationVisuals) {
+      this.populationVisuals.pruneActors((actorId, kind) => (
+        kind === 'wild' ? this.population.hasWildActor(actorId) : true
+      ));
+    }
+  }
+
+  #rollWildRoster({ site, worldId, domainId, floorId, regionId, rawId, canExpand, speciesHint, sampleTerrain }) {
+    const defs = canExpand ? this.#expandedWildDefinitions : wildDefinitions;
+    const profiles = canExpand ? this.#expandedWildProfiles : families.wild;
+    const anchorKinds = new Set(site.anchors.map(a => a.kind));
+    const waterAnchors = site.anchors.filter(isWaterAnchor);
+    const eligible = [];
+
+    for (let i = 0; i < defs.length; i += 1) {
+      const row = defs[i];
+      const speciesId = row.spec.speciesId;
+      const spec = hasOwn(profiles, speciesId) ? profiles[speciesId] : null;
+      if (!spec || !spec.family) continue;
+      if (speciesHint && speciesHint !== speciesId && speciesHint !== row.key) continue;
+      if (!spec.family.habitats.includes(site.habitatId)) continue;
+      if (!hasOwn(row.spec.habitatBiomes, site.habitatId)) continue;
+      if (!row.spec.habitatBiomes[site.habitatId].includes(site.biomeId)) continue;
+      if (row.key === 'brook_fish' && !waterAnchors.length) continue;
+      const neededKinds = specAnchorKinds(row, spec);
+      let hasMatchingAnchor = false;
+      for (const k of neededKinds) {
+        if (anchorKinds.has(k)) {
+          hasMatchingAnchor = true;
+          break;
+        }
+      }
+      if (!hasMatchingAnchor) continue;
+      if (lowestRollableTier(spec) < 0) continue;
+      if (spec.rooted === true) {
+        const hasWalkable = site.anchors.some(a => !isWaterAnchor(a) && sampleTerrain(a.pos)?.walkable !== false);
+        if (!hasWalkable) continue;
+      }
+      eligible.push({ row, spec, neededKinds });
+    }
+    if (!eligible.length) return null;
+    eligible.sort((a, b) => compareCodePoint(a.spec.speciesId, b.spec.speciesId));
+
+    const uSpecies = this.roll(JSON.stringify(['wild_site_species', worldId, domainId, floorId, regionId, rawId]));
+    if (!Number.isFinite(uSpecies) || uSpecies < 0 || uSpecies >= 1) return null;
+    const picked = eligible[Math.floor(uSpecies * eligible.length)];
+    const { row, spec, neededKinds } = picked;
+    const social = spec.family.social;
+    let memberCount = 1;
+    if (social !== 'solitary' && site.capacity > 1) {
+      const uCount = this.roll(JSON.stringify(['wild_site_count', worldId, domainId, floorId, regionId, rawId, spec.speciesId]));
+      if (!Number.isFinite(uCount) || uCount < 0 || uCount >= 1) return null;
+      memberCount = Math.min(site.capacity, 2 + Math.floor(uCount * 2));
+    }
+
+    const spawnAnchors = row.key === 'brook_fish'
+      ? waterAnchors
+      : site.anchors.filter(a => neededKinds.has(a.kind) && (spec.rooted !== true || !isWaterAnchor(a)));
+    const usableAnchors = spawnAnchors.length ? spawnAnchors : site.anchors;
+    const tier = lowestRollableTier(spec);
+    const actors = [];
+    const appearances = [];
+
+    for (let i = 0; i < memberCount; i += 1) {
+      const anchor = usableAnchors[i % usableAnchors.length];
+      const actorId = `wild/${JSON.stringify([worldId, domainId, floorId, regionId, rawId])}/${String(i).padStart(4, '0')}`;
+      const uMorph = this.roll(JSON.stringify(['wild_site_morph', actorId]));
+      if (!Number.isFinite(uMorph) || uMorph < 0 || uMorph >= 1) return null;
+      const morphHash = hashHex8(spec.speciesId, site.biomeId, tier, uMorph);
+      const look = appearance(actorId, spec.speciesId, site.biomeId, tier, morphHash, []);
+      try {
+        familyLook(spec, look);
+      } catch {
+        continue;
+      }
+      const memberPos = { x: anchor.pos.x, y: anchor.pos.y, z: anchor.pos.z };
+      if (row.key !== 'brook_fish' && memberCount > 1 && site.radiusM > 0.5) {
+        const angle = (i * 2 * Math.PI) / memberCount;
+        const offset = 0.25;
+        const candidate = {
+          x: anchor.pos.x + Math.cos(angle) * offset,
+          y: anchor.pos.y,
+          z: anchor.pos.z + Math.sin(angle) * offset,
+        };
+        if (Math.hypot(candidate.x - site.center.x, candidate.y - site.center.y, candidate.z - site.center.z) <= site.radiusM) {
+          memberPos.x = candidate.x;
+          memberPos.z = candidate.z;
+        }
+      }
+      actors.push({
+        actorId,
+        pos: memberPos,
+        alive: true,
+        hpRatio: 1,
+        parts: [...spec.parts].sort(compareCodePoint),
+        brokenParts: [],
+        availableActions: [...spec.availableActions].sort(compareCodePoint),
+        equippedIds: [],
+      });
+      appearances.push(look);
+    }
+    return actors.length ? { actors, appearances } : null;
   }
 
   streamSites(x,z,tide,sampleTerrain,key) {
@@ -1177,13 +2168,22 @@ export class WildernessStream {
         ttlSec = (parsed.readyAtMs - this.simMs) / 1000;
       }
       const winnerId = parsed.winnerId ?? parsed.holderId ?? parsed.ownerId;
+      const day = parsed.day !== undefined ? parsed.day : this.#currentDay(this.lastFrame);
+      const quantity = parsed.quantity !== undefined ? parsed.quantity : parsed.amount;
       const feedback = {
         actorId: entry.actorId,
         siteKey: entry.siteKey,
         commandId: entry.commandId,
         worldId: entry.worldId,
+        authority: this.#authority(this.lastFrame),
         ok: parsed.ok,
         gameSec,
+        ...(day !== null ? { day } : {}),
+        ...(quantity !== undefined ? { quantity } : {}),
+        ...(parsed.verified !== undefined ? { verified: parsed.verified } : {}),
+        ...(parsed.suppressed !== undefined ? { suppressed: parsed.suppressed } : {}),
+        ...(parsed.receiptId !== undefined ? { receiptId: parsed.receiptId } : {}),
+        ...(parsed.sourceId !== undefined ? { sourceId: parsed.sourceId } : {}),
         ...(parsed.reason !== undefined ? { reason: parsed.reason } : {}),
         ...(winnerId !== undefined ? { winnerId } : {}),
         ...(parsed.loserIds !== undefined ? { loserIds: parsed.loserIds } : {}),
@@ -1194,6 +2194,7 @@ export class WildernessStream {
       };
       if (entry.source === 'wild') this.population.applyForageFeedback(feedback);
       else if (entry.source === 'camp') this.camps.applyForageFeedback(feedback);
+      return feedback;
     };
     if (parsed.ok) {
       if (active?.commandId === commandId) this.activeForageDecisions.delete(entry.actorId);
@@ -1202,7 +2203,8 @@ export class WildernessStream {
         return Object.freeze({ ok: true, applied: false, replay: true });
       }
       if (entry.source === 'camp') this.#recordCampForageReceipt(entry, parsed);
-      deliver();
+      const feedback = deliver();
+      this.#emitConfirmedForage(entry, parsed, feedback);
       return Object.freeze({ ok: true, applied: true, replay: false, outcome: 'granted' });
     }
     const retryable = parsed.retryable !== undefined
@@ -1216,6 +2218,416 @@ export class WildernessStream {
     deliver();
     const outcome = parsed.reason !== undefined && DENIED_FORAGE_REASONS.has(parsed.reason) ? 'denied' : 'rejected';
     return Object.freeze({ ok: true, applied: true, replay: false, outcome });
+  }
+
+  #emitConfirmedForage(entry, parsed, feedback) {
+    if (!this.#onForageConfirmed) return;
+    if (parsed.verified === false || parsed.suppressed === true) return;
+    const qty = parsed.quantity !== undefined ? parsed.quantity : parsed.amount;
+    if (qty !== undefined && qty <= 0) return;
+    const receiptId = parsed.receiptId ?? parsed.eventId ?? entry.commandId;
+    const payload = Object.freeze({
+      worldId: entry.worldId,
+      source: entry.source,
+      ...(entry.campId ? { campId: entry.campId } : {}),
+      actorId: entry.actorId,
+      siteKey: entry.siteKey,
+      commandId: entry.commandId,
+      receiptId,
+      ...(parsed.sourceId !== undefined ? { sourceId: parsed.sourceId } : {}),
+      ...(feedback.day !== undefined ? { day: feedback.day } : {}),
+      gameSec: feedback.gameSec,
+      quantity: qty !== undefined ? qty : 1,
+      verified: true,
+    });
+    try {
+      this.#onForageConfirmed(payload);
+    } catch {
+      // Isolate growth event listener errors from forage settlement.
+    }
+  }
+
+  #recordCommandAnchors(campId, anchors) {
+    if (!isTrimmedString(campId)) return;
+    const set = new Set();
+    if (Array.isArray(anchors)) {
+      for (let i = 0; i < anchors.length; i += 1) {
+        const a = anchors[i];
+        if (a && a.kind === 'command' && a.active !== false && isTrimmedString(a.id, 512)) {
+          set.add(a.id);
+        }
+      }
+    }
+    this.#commandAnchors.set(campId, set);
+  }
+
+  #isCommandAnchor(campId, anchorId) {
+    if (!isTrimmedString(campId) || !isTrimmedString(anchorId, 512)) return false;
+    let set = this.#commandAnchors.get(campId);
+    if (!set) {
+      const saved = this.camps.serialize();
+      const camp = saved?.data?.camps?.find(c => c?.spawn?.campId === campId);
+      this.#recordCommandAnchors(campId, camp?.spawn?.anchors ?? []);
+      set = this.#commandAnchors.get(campId);
+    }
+    return Boolean(set && set.has(anchorId));
+  }
+
+  #readMemberByActorId(actorId, hintCampId = null) {
+    if (this.disposed || !isTrimmedString(actorId)) return null;
+    const tried = new Set();
+    const tryCamp = campId => {
+      if (!isTrimmedString(campId) || tried.has(campId)) return null;
+      tried.add(campId);
+      const member = this.camps.readMember({ campId, actorId });
+      if (member) {
+        this.#actorCamp.set(actorId, campId);
+        return member;
+      }
+      return null;
+    };
+    if (hintCampId) {
+      const hit = tryCamp(hintCampId);
+      if (hit) return hit;
+    }
+    const entCamp = this.entities.get(actorId)?.unit?.campId;
+    if (entCamp) {
+      const hit = tryCamp(entCamp);
+      if (hit) return hit;
+    }
+    const cached = this.#actorCamp.get(actorId);
+    if (cached) {
+      const hit = tryCamp(cached);
+      if (hit) return hit;
+      this.#actorCamp.delete(actorId);
+    }
+    for (const campId of this.mounted) {
+      const hit = tryCamp(campId);
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  #visualSelectionFor(actorId, campId = null) {
+    if (!this.#growthConfig && !this.#rolesActive && !this.growth.evolution) return null;
+    const member = this.#readMemberByActorId(actorId, campId);
+    return buildVisualSelection(member);
+  }
+
+  getRoleSelection(actorId) {
+    if (this.disposed || !isTrimmedString(actorId)) return null;
+    const member = this.#readMemberByActorId(actorId);
+    if (!member || member.roleId === null) return null;
+    return Object.freeze({
+      actorId: member.actorId,
+      roleId: member.roleId,
+      tags: Object.freeze([...member.tags]),
+    });
+  }
+
+  hasCommandSeat(actorId) {
+    if (this.disposed || this.hidden || !isTrimmedString(actorId)) return false;
+    const member = this.#readMemberByActorId(actorId);
+    if (!member || member.alive !== true || !Array.isArray(member.tags) || !member.tags.includes('commander')) {
+      return false;
+    }
+    const goal = this.goals.get(actorId);
+    if (!goal) return false;
+    if (goal.activity === 'command' || goal.duty === 'command' ||
+        goal.activity === 'dispatch' || goal.duty === 'dispatch') {
+      return true;
+    }
+    return Boolean(goal.anchorId && this.#isCommandAnchor(member.campId, goal.anchorId));
+  }
+
+  readMember(query) {
+    if (this.disposed) return null;
+    return this.camps.readMember(query);
+  }
+
+  prepareMemberChange(request) {
+    if (this.disposed) return Object.freeze({ ok: false, reason: 'disposed' });
+    if (this.#authority(this.lastFrame) !== 'solo') {
+      return Object.freeze({ ok: false, reason: 'non_solo_authority' });
+    }
+    if (!this.#growthConfig || (!this.growth.evolution && !this.growth.roles)) {
+      return Object.freeze({ ok: false, reason: 'growth_disabled' });
+    }
+    const ticket = this.camps.prepareMemberChange(request);
+    if (!ticket || ticket.ok !== true) return ticket;
+    const { campId, actorId } = ticket;
+    const syncAfterChange = () => {
+      this.goals.delete(actorId);
+      const ent = this.entities.get(actorId);
+      if (!ent) return;
+      const liveActor = this.camps.actors().find(row => row.actorId === actorId && row.campId === campId);
+      if (!liveActor || liveActor.alive === false) {
+        if (!liveActor) this.remove(actorId);
+        return;
+      }
+      const nextSel = this.#visualSelectionFor(actorId, campId);
+      const nextSelKey = selectionKeyOf(nextSel);
+      this.#rebindCampEntity(ent, liveActor, nextSel, nextSelKey);
+      this.refresh();
+    };
+    let committed = false;
+    return Object.freeze({
+      ...ticket,
+      commit: () => {
+        if (this.disposed) return Object.freeze({ ok: false, reason: 'disposed' });
+        if (this.#authority(this.lastFrame) !== 'solo') {
+          return Object.freeze({ ok: false, reason: 'non_solo_authority' });
+        }
+        const res = ticket.commit();
+        if (res && res.ok === true) {
+          committed = true;
+          this.#actorCamp.set(actorId, campId);
+          syncAfterChange();
+        }
+        return res;
+      },
+      rollback: () => {
+        const res = ticket.rollback();
+        if (committed && res && res.ok === true && res.noop !== true) {
+          committed = false;
+          syncAfterChange();
+        }
+        return res;
+      },
+    });
+  }
+
+  retryVisual(actorId) {
+    if (this.disposed || !isTrimmedString(actorId)) return false;
+    const ent = this.entities.get(actorId);
+    if (ent) {
+      this.#failedCampVisual.delete(actorId);
+      const look = ent.unit?.monsterAppearance;
+      if (!look) return false;
+      const sel = this.#visualSelectionFor(actorId, ent.unit?.campId ?? null);
+      const selKey = selectionKeyOf(sel);
+      this.#entitySelectionKey.set(actorId, selKey);
+      const token = ++this.#visualSeq;
+      this.#visualTokens.set(actorId, token);
+      this.#requestOrBuildCampVisual(ent, look, sel, token, true);
+      return true;
+    }
+    return this.populationVisuals ? this.populationVisuals.retry(actorId) : false;
+  }
+
+  #resolveTargetPos(targetId) {
+    if (!isTrimmedString(targetId)) return null;
+    const campEnt = this.entities.get(targetId);
+    if (campEnt && campEnt.removed !== true && campEnt.unit?.alive !== false) {
+      return plainPoint(campEnt.unit?.position ?? campEnt.mesh?.position);
+    }
+    if (Array.isArray(this.players)) {
+      for (let i = 0; i < this.players.length; i += 1) {
+        const p = this.players[i];
+        if (p && p.actorId === targetId && p.alive !== false) return plainPoint(p.pos);
+      }
+    }
+    const party = this.game?.party;
+    if (Array.isArray(party)) {
+      for (let i = 0; i < party.length; i += 1) {
+        const u = party[i];
+        if (u && u.id === targetId && u.alive !== false && !(u.hp <= 0)) return plainPoint(u.position);
+      }
+    }
+    const worldEnts = this.game?.worldEntities;
+    if (Array.isArray(worldEnts)) {
+      for (let i = 0; i < worldEnts.length; i += 1) {
+        const e = worldEnts[i];
+        if (e && e.id === targetId && e.removed !== true) {
+          return plainPoint(e.unit?.position ?? e.position ?? e.mesh?.position);
+        }
+      }
+    }
+    return plainPoint(this.population?.actorPosition?.(targetId));
+  }
+
+  #requestOrBuildCampVisual(ent, look, selection, token, allowAsyncImmediate = true) {
+    const g = this.game;
+    const actorId = look.actorId;
+    const species = look.speciesId;
+    const selKey = selectionKeyOf(selection);
+    const buildKey = JSON.stringify([look.appearanceHash, selKey, 1]);
+    if (this.#failedCampVisual.get(actorId) === buildKey) return;
+
+    const catalog = g.worldDirector?.packWorldHydrator;
+    const deferred = Boolean(
+      catalog?.loadFamilyEntries &&
+      !this.ports.buildMonster &&
+      !this.ports.resolveFamily &&
+      !this.ports.familyEntries &&
+      families.profiles[species],
+    );
+    if (deferred) {
+      this.awaitingVisual.add(actorId);
+      this.requestModels(catalog, actorId);
+      return;
+    }
+
+    let raw = null;
+    try {
+      if (this.ports.buildMonster) {
+        raw = selection !== null ? this.ports.buildMonster(look, selection) : this.ports.buildMonster(look);
+      } else {
+        raw = selection !== null ? this.population.visual(look, 1, selection) : this.population.visual(look, 1);
+      }
+    } catch (error) {
+      this.#failedCampVisual.set(actorId, buildKey);
+      this.ports.onFamilyGap?.(actorId, error?.message ?? 'visual_build_failed');
+      return;
+    }
+
+    if (isThenable(raw)) {
+      if (!allowAsyncImmediate) {
+        raw.then(v => disposeVisualSafely(v), () => {});
+        return;
+      }
+      this.awaitingVisual.add(actorId);
+      const expectedHash = look.appearanceHash;
+      raw.then(
+        visual => {
+          const current = this.entities.get(actorId);
+          if (
+            this.disposed ||
+            current !== ent ||
+            this.#visualTokens.get(actorId) !== token ||
+            current?.unit?.monsterAppearance?.appearanceHash !== expectedHash ||
+            this.#entitySelectionKey.get(actorId) !== selKey
+          ) {
+            disposeVisualSafely(visual);
+            return;
+          }
+          this.awaitingVisual.delete(actorId);
+          if (!visual) {
+            this.#failedCampVisual.set(actorId, buildKey);
+            return;
+          }
+          this.#failedCampVisual.delete(actorId);
+          this.attachVisual(ent, visual);
+        },
+        error => {
+          const current = this.entities.get(actorId);
+          if (this.disposed || current !== ent || this.#visualTokens.get(actorId) !== token) return;
+          this.awaitingVisual.delete(actorId);
+          this.#failedCampVisual.set(actorId, buildKey);
+          this.ports.onFamilyGap?.(actorId, error?.message ?? 'visual_load_failed');
+        },
+      );
+      return;
+    }
+
+    const visual = raw ?? (species === 'mire_slime' ? buildSlimeExemplar({
+      lodLevel: 1, channels: g.worldDirector?.packWorldHydrator?.assetRuntime?.materials,
+      phase: this.roll(actorId + '/phase') * Math.PI * 2,
+      gelColor: { frost: 0x80bdea, volcanic: 0xcb614a, swamp: 0x77ae58, coastal: 0x4daac6 }[look.biomeId],
+    }) : null);
+    if (visual) {
+      this.#failedCampVisual.delete(actorId);
+      this.awaitingVisual.delete(actorId);
+      this.attachVisual(ent, visual);
+    } else if (this.ports.buildMonster || this.population?.hasModels) {
+      this.#failedCampVisual.set(actorId, buildKey);
+    }
+  }
+
+  #rebindCampEntity(ent, a, selection, nextSelKey) {
+    const look = a.appearance;
+    const species = look.speciesId;
+    const prevSpecies = ent.unit.monsterSpeciesId;
+    const prevDefaultName = names[prevSpecies] ?? worldRegistry.get(prevSpecies)?.nameZh ?? prevSpecies;
+    const nextDefaultName = names[species] ?? worldRegistry.get(species)?.nameZh ?? species;
+    Object.assign(ent.unit, {
+      monsterSpeciesId: species,
+      role: a.role,
+      campId: a.campId,
+      parts: a.parts,
+      brokenParts: a.brokenParts,
+      availableActions: a.availableActions,
+      equippedIds: a.equippedIds,
+      monsterAppearance: look,
+    });
+    if (prevSpecies !== species) {
+      if (ent.unit.name === prevDefaultName) ent.unit.name = nextDefaultName;
+      if (ent.name === prevDefaultName) ent.name = nextDefaultName;
+      ent.archetype = skins[species] ?? species;
+    }
+    if (Number.isFinite(ent.unit.maxHp) && ent.unit.maxHp > 0 && Number.isFinite(a.hpRatio)) {
+      ent.unit.hp = a.alive === false || a.hpRatio <= 0 ? 0 : Math.max(1, Math.round(ent.unit.maxHp * a.hpRatio));
+    }
+    disposeVisualSafely(ent.campVisual);
+    ent.campVisual = null;
+    ent.motionTerrain = null;
+    ent.campHadCue = false;
+    if (Array.isArray(ent.mesh?.children)) {
+      for (const child of ent.mesh.children) if (child !== ent.ringMesh) child.visible = true;
+    }
+    this.goals.delete(a.actorId);
+    this.awaitingVisual.delete(a.actorId);
+    this.#failedCampVisual.delete(a.actorId);
+    this.#entitySelectionKey.set(a.actorId, nextSelKey);
+    const token = ++this.#visualSeq;
+    this.#visualTokens.set(a.actorId, token);
+    this.#requestOrBuildCampVisual(ent, look, selection, token, true);
+    this.dirty = true;
+  }
+
+  #buildDeferredCampVisual(id, ent) {
+    const look = ent.unit?.monsterAppearance;
+    if (!look) return false;
+    const selection = this.#visualSelectionFor(id, ent.unit?.campId ?? null);
+    const selKey = selectionKeyOf(selection);
+    this.#entitySelectionKey.set(id, selKey);
+    const token = ++this.#visualSeq;
+    this.#visualTokens.set(id, token);
+    const buildKey = JSON.stringify([look.appearanceHash, selKey, 1]);
+    let raw;
+    try {
+      raw = selection !== null ? this.population.visual(look, 1, selection) : this.population.visual(look, 1);
+    } catch (error) {
+      this.#failedCampVisual.set(id, buildKey);
+      this.ports.onFamilyGap?.(id, error?.message ?? 'visual_build_failed');
+      return true;
+    }
+    if (isThenable(raw)) {
+      const expectedHash = look.appearanceHash;
+      raw.then(
+        visual => {
+          const current = this.entities.get(id);
+          if (
+            this.disposed ||
+            current !== ent ||
+            this.#visualTokens.get(id) !== token ||
+            current?.unit?.monsterAppearance?.appearanceHash !== expectedHash ||
+            this.#entitySelectionKey.get(id) !== selKey
+          ) {
+            disposeVisualSafely(visual);
+            return;
+          }
+          if (!visual) {
+            this.#failedCampVisual.set(id, buildKey);
+            return;
+          }
+          this.#failedCampVisual.delete(id);
+          this.attachVisual(ent, visual);
+        },
+        error => {
+          const current = this.entities.get(id);
+          if (this.disposed || current !== ent || this.#visualTokens.get(id) !== token) return;
+          this.#failedCampVisual.set(id, buildKey);
+          this.ports.onFamilyGap?.(id, error?.message ?? 'visual_load_failed');
+        },
+      );
+      return true;
+    }
+    if (raw) {
+      this.#failedCampVisual.delete(id);
+      this.attachVisual(ent, raw);
+    }
+    return true;
   }
 
   campsites(family,s) {
@@ -1232,6 +2644,7 @@ export class WildernessStream {
 
   spawn(a) {
     const g=this.game, look=a.appearance, species=look.speciesId;
+    if (a.campId) this.#actorCamp.set(a.actorId, a.campId);
     const unit = this.ports.makeMonster?.(a) ?? createCharacter({id:a.actorId,name:names[species] ?? worldRegistry.get(species)?.nameZh ?? species,
       classId:({HEALER:'cleric',CC:'wizard'})[a.role] ?? 'fighter',level:1+look.tier,
       faction:'hostile',position:{...a.pos}});
@@ -1240,25 +2653,18 @@ export class WildernessStream {
     g._primeUnitV10CombatStats?.(unit);
     unit.hp = Math.max(1,Math.round(unit.maxHp*a.hpRatio));
     const ent = g._spawnUnitEntity(unit,{kind:'camp_resident',archetype:skins[species] ?? species});
-    const catalog=g.worldDirector?.packWorldHydrator;
-    const deferred=catalog?.loadFamilyEntries && !this.ports.buildMonster &&
-      !this.ports.resolveFamily && !this.ports.familyEntries && families.profiles[species];
-    if (deferred) {
-      this.awaitingVisual.add(a.actorId);
-      this.requestModels(catalog,a.actorId);
-    }
-    const visual = this.ports.buildMonster?.(look) ?? (deferred?null:this.population.visual(look,1)) ??
-      (species==='mire_slime'?buildSlimeExemplar({
-      lodLevel:1,channels:g.worldDirector?.packWorldHydrator?.assetRuntime?.materials,
-      phase:this.roll(a.actorId+'/phase')*Math.PI*2,
-      gelColor:{frost:0x80bdea,volcanic:0xcb614a,swamp:0x77ae58,coastal:0x4daac6}[look.biomeId],
-    }):null);
-    if (visual) this.attachVisual(ent,visual);
     ent.campDuty = null;
     ent.campActivity = null;
     ent.campFallbackReason = null;
+    ent.campHadCue = false;
     ent.campParleyOutcome = this.parleyOutcomes.get(a.campId) ?? null;
     this.entities.set(a.actorId,ent);
+    const selection = this.#visualSelectionFor(a.actorId, a.campId ?? null);
+    const selKey = selectionKeyOf(selection);
+    this.#entitySelectionKey.set(a.actorId, selKey);
+    const token = ++this.#visualSeq;
+    this.#visualTokens.set(a.actorId, token);
+    this.#requestOrBuildCampVisual(ent, look, selection, token, true);
     this.dirty=true;
   }
 
@@ -1274,6 +2680,7 @@ export class WildernessStream {
       }
       this.population.installVisuals(entries,this.ports.familyChannels??catalog.assetRuntime?.materials);
       this.modelsReady=true;
+      this.populationVisuals?.onModelsReady();
     }).catch(error=>{
       if (this.disposed || this.loadingModels!==pending) return;
       this.loadingModels=null;
@@ -1284,14 +2691,17 @@ export class WildernessStream {
 
   attachVisual(ent,visual) {
     const g=this.game;
-    ent.campVisual?.dispose();
-    ent.campVisual?.group.removeFromParent();
+    disposeVisualSafely(ent.campVisual);
     ent.motionTerrain=null;
-    for (const child of ent.mesh.children) if (child!==ent.ringMesh) child.visible=false;
-    ent.mesh.add(visual.group);
-    visual.group.traverse(n=>{n.userData.entity=ent;});
+    if (Array.isArray(ent.mesh?.children)) {
+      for (const child of ent.mesh.children) if (child!==ent.ringMesh) child.visible=false;
+    }
+    if (visual.group) {
+      ent.mesh?.add?.(visual.group);
+      visual.group.traverse?.(n=>{if (n.userData) n.userData.entity=ent;});
+    }
     ent.campVisual = visual;
-    if (visual.motionFit) ent.motionTerrain=motionTerrain(visual.group,(x,z)=>{
+    if (visual.motionFit && visual.group) ent.motionTerrain=motionTerrain(visual.group,(x,z)=>{
       if (g.worldDirector?.getWalkableY) return g.worldDirector.getWalkableY(x,z);
       const plane=this.graph?.sampleMacro?.(x,z);
       return plane?.walkableY??plane?.height;
@@ -1301,16 +2711,21 @@ export class WildernessStream {
   remove(id) {
     const ent=this.entities.get(id), g=this.game;
     if (!ent) return;
-    ent.campVisual?.dispose();
-    ent.mesh.removeFromParent();
-    ent.ringMesh?.geometry.dispose();
-    ent.ringMesh?.material.dispose();
+    this.#visualTokens.set(id, ++this.#visualSeq);
+    disposeVisualSafely(ent.campVisual);
+    ent.campVisual = null;
+    ent.mesh?.removeFromParent?.();
+    ent.ringMesh?.geometry?.dispose?.();
+    ent.ringMesh?.material?.dispose?.();
     const index=g.worldEntities.indexOf(ent);
     if (index>=0) g.worldEntities.splice(index,1);
     if (g.hoveredEntity===ent) g.hoveredEntity=null;
     this.entities.delete(id);
     this.awaitingVisual.delete(id);
     this.goals.delete(id);
+    this.#entitySelectionKey.delete(id);
+    this.#failedCampVisual.delete(id);
+    this.#visualTokens.delete(id);
     this.#dropActorForage(id);
     this.dirty=true;
   }
@@ -1336,7 +2751,11 @@ export class WildernessStream {
     this.hidden=true;
     this.offer=null;
     this.clearSites();
+    this.#visualSeq += 1;
     for (const id of [...this.entities.keys()]) this.remove(id);
+    this.populationVisuals?.clear();
+    this.#seenCampTickCues.clear();
+    this.#lastCampCueTick = null;
     this.#clearForageState();
     this.refresh();
   }
@@ -1358,28 +2777,76 @@ export class WildernessStream {
       ...(Number.isSafeInteger(this.ports.floorId) && frame.floorId === undefined ? { floorId: this.ports.floorId } : {}),
       ...(spatialRevision !== undefined ? { spatialRevision } : {}),
     };
-    this.population.step(stepFrame,players);
+    this.#lastDomesticActors = null;
+    const popResult = this.population.step(stepFrame,players);
+    const domesticActors = this.#lastDomesticActors;
+    this.#lastDomesticActors = null;
     const visible = new Set();
     for (const a of this.camps.actors(pos,125)) {
       visible.add(a.actorId);
+      if (a.campId) this.#actorCamp.set(a.actorId, a.campId);
       const existing=this.entities.get(a.actorId);
-      if (existing && existing.unit.monsterAppearance.appearanceHash!==a.appearance.appearanceHash)
-        this.remove(a.actorId);
-      if (!this.entities.has(a.actorId)) this.spawn(a);
+      if (existing) {
+        const nextSel = this.#visualSelectionFor(a.actorId, a.campId ?? null);
+        const nextSelKey = selectionKeyOf(nextSel);
+        if (existing.unit.monsterAppearance.appearanceHash!==a.appearance.appearanceHash ||
+            this.#entitySelectionKey.get(a.actorId)!==nextSelKey) {
+          this.#rebindCampEntity(existing, a, nextSel, nextSelKey);
+        }
+      } else {
+        this.spawn(a);
+      }
     }
     for (const id of [...this.entities.keys()]) if (!visible.has(id)) this.remove(id);
+    if (this.#populationVisualsEnabled && this.populationVisuals) {
+      this.populationVisuals.sync(stepFrame, popResult, {
+        wildPosition: id => (typeof this.ports.wildActorPos === 'function'
+          ? this.ports.wildActorPos(id)
+          : this.population.actorPosition(id)),
+        domesticActors,
+        viewerPos: pos,
+      });
+    }
     this.refresh();
     if (!this.mounted.size) { this.offer=null; this.#collectForageRequests(frame); return; }
     const {decisions}=this.camps.step(stepFrame,players);
     this.population.noteAttention(stepFrame,decisions);
+    if (Number.isSafeInteger(frame?.tick)) {
+      if (this.#lastCampCueTick === null || frame.tick > this.#lastCampCueTick) {
+        this.#lastCampCueTick = frame.tick;
+        this.#seenCampTickCues.clear();
+      }
+    }
     const signalling=new Set(decisions.filter(d=>d.kind==='signal').map(d=>this.entities.get(d.actorId)?.unit.campId));
     if (!this.entities.has(this.offer?.actorId) || this.offer.expiresAtMs<=frame.simMs) this.offer=null;
+    const isPaused = frame?.paused === true;
     for (const d of decisions) {
       const e=this.entities.get(d.actorId);
       if (!e) continue;
+      const prevGoal = this.goals.get(d.actorId);
+      let nextCue = null;
+      if (d.cue && typeof d.cue === 'object' && isTrimmedString(d.cue.sourceId, 512)) {
+        const dedupeKey = `${d.actorId}\0${d.cue.sourceId}`;
+        if (!this.#seenCampTickCues.has(dedupeKey)) {
+          this.#seenCampTickCues.add(dedupeKey);
+          const prevCue = prevGoal?.cue;
+          if (prevCue && prevCue.sourceId === d.cue.sourceId && Number.isFinite(prevCue.startSimMs)) {
+            nextCue = d.cue.startSimMs === prevCue.startSimMs
+              ? d.cue
+              : Object.freeze({ ...d.cue, startSimMs: prevCue.startSimMs });
+          } else {
+            nextCue = d.cue;
+          }
+        } else {
+          nextCue = prevGoal?.cue ?? null;
+        }
+      } else if (isPaused && prevGoal?.cue) {
+        nextCue = prevGoal.cue;
+      }
       const goal={
         ...d,
         ...(d.destination ? { destination: { ...d.destination } } : {}),
+        ...(nextCue !== null ? { cue: nextCue } : (hasOwn(d, 'cue') ? { cue: null } : {})),
         ...(spatialRevision !== undefined ? { spatialRevision } : {}),
       };
       if (goal.destination && !this.allowed(e.unit.position,goal.destination)) {
@@ -1406,17 +2873,33 @@ export class WildernessStream {
   animate(dt,time,timelines) {
     // Attach at most one visible family per frame. Never capture an actor in
     // a loader callback: the camp can unload or change its roster in flight.
-    // Keep prototype-callable on lightweight mocks (no private field access).
-    let canBuild=this.modelsReady && this.awaitingVisual.size>0 &&
-      this.modelSource===this.game.worldDirector?.packWorldHydrator;
-    const liveRev=this.spatial ? readSpatialRevisionFrom(this.spatial) : undefined;
+    // Keep prototype-callable on lightweight mocks (no unguarded private field access).
+    const isReal = #visualTokens in this;
+    const viewerPos = this.game?.party?.[0]?.position ?? null;
+    const modelsCurrent = Boolean(this.modelsReady && this.modelSource === this.game?.worldDirector?.packWorldHydrator);
+    const hasAwaitingCamp = Boolean(this.awaitingVisual && this.awaitingVisual.size > 0);
+    let canBuild = Boolean(modelsCurrent && hasAwaitingCamp);
+    let usedBuildBudget = false;
+    const liveRev = this.spatial ? readSpatialRevisionFrom(this.spatial) : undefined;
+    const motionEnabled = Boolean(isReal && this.growth?.motion === true);
+    const nowSimMs = Number.isFinite(this.simMs) ? this.simMs : (Number.isFinite(time) ? time * 1000 : 0);
+    const paused = Boolean(
+      this.lastFrame?.paused === true ||
+      this.game?.worldClock?.getActivePauseReasons?.().some(k => k !== 'combat_freeze'),
+    );
     for (const [id,e] of this.entities) {
       const d=this.goals.get(id), p=e.unit.position;
-      if (canBuild && this.awaitingVisual.has(id) && distance(p,this.game.party[0].position)<95) {
+      const dist = viewerPos ? distance(p, viewerPos) : 0;
+      if (canBuild && this.awaitingVisual.has(id) && dist < 95) {
         this.awaitingVisual.delete(id);
-        const visual=this.population.visual(e.unit.monsterAppearance,1);
-        if (visual) this.attachVisual(e,visual);
+        if (isReal) {
+          this.#buildDeferredCampVisual(id, e);
+        } else {
+          const visual=this.population.visual(e.unit.monsterAppearance,1);
+          if (visual) this.attachVisual(e,visual);
+        }
         canBuild=false;
+        usedBuildBudget=true;
       }
       let dest=!this.game.combat.inCombat && d?.destination;
       if (dest && liveRev !== undefined && Number.isSafeInteger(d?.spatialRevision) && d.spatialRevision !== liveRev) {
@@ -1466,16 +2949,46 @@ export class WildernessStream {
             actionElapsed:active.elapsedMs/1000,skillId:active.skillId,
             timeline:{startMs:active.startMs,activeAtMs:active.activeAtMs,recoverAtMs:active.recoverAtMs,
               endMs:active.endMs,elapsedMs:active.elapsedMs},
+            ...(motionEnabled ? {
+              nowSimMs,
+              ...(Array.isArray(e.unit.equippedIds) ? { equipment: e.unit.equippedIds } : {}),
+              ...(Array.isArray(e.unit.brokenParts) ? { brokenParts: e.unit.brokenParts } : {}),
+              ...(Array.isArray(e.unit.availableActions) ? { authorizedSkills: e.unit.availableActions } : {}),
+            } : {}),
           } : {
             activity:d?.activity,
             ...(d?.duty ? { duty: d.duty } : {}),
             ...(e.campFallbackReason ? { fallbackReason: e.campFallbackReason } : {}),
           };
+          if (!active && motionEnabled) {
+            const rawCue = d?.cue;
+            const expired = Boolean(
+              rawCue && !paused && rawCue.endSimMs !== null && Number.isFinite(rawCue.endSimMs) && nowSimMs >= rawCue.endSimMs,
+            );
+            if (expired && d) d.cue = null;
+            if (rawCue && !expired) {
+              params.cue = rawCue;
+              params.nowSimMs = nowSimMs;
+              if (paused) params.paused = true;
+              e.campHadCue = true;
+              if (rawCue.targetId) {
+                const targetPos = this.#resolveTargetPos(rawCue.targetId);
+                const local = toTargetLocal(p, e.mesh?.rotation?.y ?? 0, targetPos);
+                if (local) params.targetLocal = local;
+              }
+            } else if (e.campHadCue) {
+              params.clearOverlays = true;
+              params.nowSimMs = nowSimMs;
+              e.campHadCue = false;
+            }
+            if (Array.isArray(e.unit.equippedIds)) params.equipment = e.unit.equippedIds;
+            if (Array.isArray(e.unit.brokenParts)) params.brokenParts = e.unit.brokenParts;
+          }
           if (e.motionTerrain) {
             e.motionTerrain(params);
             if (moved && dt>0) params.speedMps=Math.hypot(p.x-startX,p.z-startZ)/dt;
             if (chosenClip==='graze') params.forageTarget=this.ports?.forageTarget?.(id,d);
-            params.distance=distance(p,this.game.party[0].position);
+            params.distance=dist;
           }
           h.animate(time,chosenClip,params);
         }
@@ -1483,15 +2996,72 @@ export class WildernessStream {
         e.animState=desiredClip==='death' ? 'dead' : (desiredClip ?? 'idle');
       }
     }
+    if (isReal && this.#populationVisualsEnabled && this.populationVisuals && !this.hidden) {
+      const popCanBuild = !usedBuildBudget && (this.#isVisualDeferred() ? modelsCurrent : Boolean(this.population?.hasModels));
+      this.populationVisuals.animate(dt, time, {
+        canBuild: popCanBuild,
+        nowSimMs,
+        paused,
+        viewerPos,
+        tick: this.lastFrame?.tick ?? null,
+        skipActorIds: new Set(this.entities.keys()),
+        resolveTargetPos: targetId => this.#resolveTargetPos(targetId),
+      });
+    }
   }
 
-  serialize() { return {population:this.population.serialize(),active:this.camps.serialize(),dormant:[...this.dormant]}; }
+  serialize() {
+    const population = this.population.serialize();
+    if (this.#dormantWild.size > 0 && population?.wild?.schemaVersion === 1 &&
+        Array.isArray(population.wild.data?.sites)) {
+      const merged = [...population.wild.data.sites];
+      const seen = new Set(merged.map(g => g?.site?.id));
+      for (const [siteId, saved] of this.#dormantWild) {
+        if (seen.has(siteId)) continue;
+        const row = saved?.data?.sites?.[0];
+        if (row) {
+          merged.push(structuredClone(row));
+          seen.add(siteId);
+        }
+      }
+      merged.sort((a, b) => compareCodePoint(String(a?.site?.id ?? ''), String(b?.site?.id ?? '')));
+      population.wild.data.sites = merged;
+    }
+    return {population,active:this.camps.serialize(),dormant:[...this.dormant]};
+  }
 
   restore(save) {
+    const prevPop = save.population ? this.population.serialize() : null;
     if (save.population) this.population.restore(save.population);
-    this.camps.restore(save.active);
+    try {
+      this.camps.restore(save.active);
+    } catch (error) {
+      if (prevPop) this.population.restore(prevPop);
+      throw error;
+    }
+    this.#visualSeq += 1;
+    for (const id of [...this.entities.keys()]) this.remove(id);
+    this.populationVisuals?.clear();
     this.mounted=new Set(save.active.data.camps.map(c=>c.spawn.campId));
     this.dormant=new Map(save.dormant);
+    this.#mountedWildSites.clear();
+    this.#dormantWild.clear();
+    this.#wildStreamKey = null;
+    this.#commandAnchors.clear();
+    this.#actorCamp.clear();
+    this.#seenCampTickCues.clear();
+    this.#lastCampCueTick = null;
+    const restoredWildSites = this.population.wild?.serialize?.()?.data?.sites;
+    if (Array.isArray(restoredWildSites)) {
+      for (let i = 0; i < restoredWildSites.length; i += 1) {
+        const sid = restoredWildSites[i]?.site?.id;
+        if (isTrimmedString(sid, 2048)) this.#mountedWildSites.add(sid);
+      }
+    }
+    for (const c of save.active.data.camps) {
+      this.#recordCommandAnchors(c.spawn.campId, c.spawn.anchors);
+      for (const a of c.actors ?? []) this.#actorCamp.set(a.actorId, c.spawn.campId);
+    }
     this.goals.clear();
     this.offer=null;
     this.hidden=false;
@@ -1520,11 +3090,13 @@ export class WildernessStream {
       }
     }
     this.#clearForageState(true);
+    this.refresh();
   }
 
   dispose() {
     if (this.disposed) return;
     this.disposed=true;
+    this.#visualSeq += 1;
     this.lastFrame=null;
     this.lastSpatialRevision=undefined;
     this.lastPressureError=null;
@@ -1533,7 +3105,18 @@ export class WildernessStream {
     this.#seenParley.clear();
     this.#campForageReceipts.clear();
     this.#campPopulationBaseline.clear();
+    this.#dormantWild.clear();
+    this.#mountedWildSites.clear();
+    this.#actorCamp.clear();
+    this.#commandAnchors.clear();
+    this.#visualTokens.clear();
+    this.#entitySelectionKey.clear();
+    this.#failedCampVisual.clear();
+    this.#seenCampTickCues.clear();
+    this.#lastCampCueTick = null;
+    this.#lastDomesticActors = null;
     this.hide();
+    this.populationVisuals?.dispose();
     this.#clearForageState(true);
     this.population.dispose();
     this.camps.dispose();
