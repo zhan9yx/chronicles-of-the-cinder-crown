@@ -379,7 +379,8 @@
     .ann-badge[hidden],
     .audit-idx[hidden],
     .tier-pill[hidden],
-    .hidden-entry-banner[hidden] {
+    .hidden-entry-banner[hidden],
+    .list-header[hidden] {
       display: none;
     }
 
@@ -1494,36 +1495,39 @@
       }
     }
   </style>
-  <script type="module" crossorigin src="./assets/assetViewer-BmhXHNza.js"></script>
+  <script type="module" crossorigin src="./assets/assetViewer-DXcnUWQ7.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-BdX5DvLD.js">
   <link rel="modulepreload" crossorigin href="./assets/ShowcaseNav-pv56-5GF.js">
-  <link rel="modulepreload" crossorigin href="./assets/ThermalStatus-KkmZmDWz.js">
-  <link rel="modulepreload" crossorigin href="./assets/AnnotationDock-CaMbtIRX.js">
+  <link rel="modulepreload" crossorigin href="./assets/ThermalStatus-C_-DEk5G.js">
+  <link rel="modulepreload" crossorigin href="./assets/AnnotationDock-CQCn4AiD.js">
   <link rel="modulepreload" crossorigin href="./assets/preload-helper-D18webUp.js">
-  <link rel="modulepreload" crossorigin href="./assets/vendor-three-p-5J2k-e.js">
+  <link rel="modulepreload" crossorigin href="./assets/vendor-three-DKV4GH_6.js">
   <link rel="modulepreload" crossorigin href="./assets/AssetCadence-yx5vGEMS.js">
-  <link rel="modulepreload" crossorigin href="./assets/PartTransform-B-1Fttca.js">
+  <link rel="modulepreload" crossorigin href="./assets/PartTransform-CY5_ERbk.js">
   <link rel="modulepreload" crossorigin href="./assets/WaterLayout-wNsGkYmw.js">
   <link rel="modulepreload" crossorigin href="./assets/ShaderQuality-BBMwpVUK.js">
   <link rel="modulepreload" crossorigin href="./assets/IdentityIds-CstGDiwv.js">
   <link rel="modulepreload" crossorigin href="./assets/validators-wJAT8cwR.js">
   <link rel="modulepreload" crossorigin href="./assets/ContactRules-BoHPQqRi.js">
-  <link rel="modulepreload" crossorigin href="./assets/FixtureWaterMaterial-Dt6nLXcv.js">
-  <link rel="modulepreload" crossorigin href="./assets/MaterialChannels-CtGVDUTq.js">
-  <link rel="modulepreload" crossorigin href="./assets/ThreeVisualGeometry-hyRVc498.js">
-  <link rel="modulepreload" crossorigin href="./assets/ReviewedMotionFits-3onXeBoA.js">
-  <link rel="modulepreload" crossorigin href="./assets/CreatureActions-3SZIJhkV.js">
-  <link rel="modulepreload" crossorigin href="./assets/CreatureVocabulary-CLMOyV3p.js">
+  <link rel="modulepreload" crossorigin href="./assets/FixtureWaterMaterial-ppm1r_9X.js">
+  <link rel="modulepreload" crossorigin href="./assets/MaterialChannels-BK6zHJlg.js">
+  <link rel="modulepreload" crossorigin href="./assets/ThreeVisualGeometry-B-ZyZh_f.js">
+  <link rel="modulepreload" crossorigin href="./assets/CreatureActions-Cl7MXm2N.js">
+  <link rel="modulepreload" crossorigin href="./assets/CreatureVocabulary-DMhpi1Dq.js">
+  <link rel="modulepreload" crossorigin href="./assets/SocketBindings-CfxK1yMR.js">
   <link rel="modulepreload" crossorigin href="./assets/AtomicSpec-DlfmB7tv.js">
-  <link rel="modulepreload" crossorigin href="./assets/SpecialMaterialChannels-uNWBS4sp.js">
-  <link rel="modulepreload" crossorigin href="./assets/PackRegistry-Cre2f50T.js">
-  <link rel="modulepreload" crossorigin href="./assets/PackSources-BcF2U_wx.js">
+  <link rel="modulepreload" crossorigin href="./assets/SpecialMaterialChannels-Dff-fCgv.js">
+  <link rel="modulepreload" crossorigin href="./assets/VoxelCraftKernel-fOCasxG_.js">
+  <link rel="modulepreload" crossorigin href="./assets/VoxelV3SurfaceCraft-DFIXL_f3.js">
   <link rel="modulepreload" crossorigin href="./assets/ResourceScope-DPVo-kxN.js">
+  <link rel="modulepreload" crossorigin href="./assets/PackLoader-BgWHuQ1N.js">
+  <link rel="modulepreload" crossorigin href="./assets/phase2Wire-B_39wJBq.js">
+  <link rel="modulepreload" crossorigin href="./assets/PackSources-BvbkZLo7.js">
   <link rel="stylesheet" crossorigin href="./assets/ShowcaseNav-DPCoMXlA.css">
   <link rel="stylesheet" crossorigin href="./assets/AnnotationDock-B2jlTZF5.css">
-  <meta name="cc-catalog-index" content="./assets/showcase-catalog-index-83dce3709c11.json" />
-  <meta name="cc-catalog-hash" content="83dce3709c11" />
-  <link rel="preload" href="./assets/showcase-catalog-index-83dce3709c11.json" as="fetch" crossorigin="anonymous" />
+  <meta name="cc-catalog-index" content="./assets/showcase-catalog-index-e43192159334.json" />
+  <meta name="cc-catalog-hash" content="e43192159334" />
+  <link rel="preload" href="./assets/showcase-catalog-index-e43192159334.json" as="fetch" crossorigin="anonymous" />
   <meta name="cc-diorama-hash" content="1130c64573ce" />
 </head>
 <body class="mg-theme-dark">
@@ -1577,6 +1581,10 @@
       <div class="list-header">
         <span id="list-count">0 项</span>
         <span>← / → 切换</span>
+      </div>
+      <div id="standard-filter-note" class="list-header" hidden>
+        <span>仅显示最新标准素材</span>
+        <span id="standard-filter-count"></span>
       </div>
       <div id="asset-list"></div>
 
@@ -1729,6 +1737,10 @@
               <details id="advanced-settings" class="adv-filters">
                 <summary><span>设置 / 高级</span><span aria-hidden="true">▾</span></summary>
                 <div class="adv-filters-body adv-toggle-list">
+                  <label class="adv-toggle-row">
+                    <input id="toggle-show-nonstandard" type="checkbox" />
+                    <span id="toggle-show-nonstandard-label">显示待升级/早期素材</span>
+                  </label>
                   <label class="adv-toggle-row">
                     <input id="toggle-show-replaced" type="checkbox" />
                     <span id="toggle-show-replaced-label">显示已替代静态占位</span>

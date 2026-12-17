@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>烬冠之门 | 3D 水体原型对比实验室</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23154e56'/%3E%3Cpath d='M16 6s-7 8-7 13a7 7 0 0 0 14 0c0-5-7-13-7-13z' fill='%236fd4ca'/%3E%3C/svg%3E" />
-  <script type="module" crossorigin src="./assets/waterLab-C0X41or8.js"></script>
+  <script type="module" crossorigin src="./assets/waterLab-BHKJXre_.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-BdX5DvLD.js">
-  <link rel="modulepreload" crossorigin href="./assets/vendor-three-p-5J2k-e.js">
+  <link rel="modulepreload" crossorigin href="./assets/vendor-three-DKV4GH_6.js">
   <link rel="modulepreload" crossorigin href="./assets/ShaderQuality-BBMwpVUK.js">
-  <link rel="modulepreload" crossorigin href="./assets/FixtureWaterMaterial-Dt6nLXcv.js">
-  <link rel="modulepreload" crossorigin href="./assets/WaterShaderFactory-CfrlKCqI.js">
+  <link rel="modulepreload" crossorigin href="./assets/FixtureWaterMaterial-ppm1r_9X.js">
+  <link rel="modulepreload" crossorigin href="./assets/WaterShaderFactory-DyAiWShM.js">
   <link rel="stylesheet" crossorigin href="./assets/waterLab-CCugklk2.css">
 </head>
 <body>
@@ -50,7 +50,7 @@
             <h2 id="wl-info-title" class="wl-info-title">方案 C：混合世界水体</h2>
           </div>
           <p id="wl-info-body" class="wl-info-body">
-            宏观潟湖采用真实深度吸收、折射、平面倒影、投影焦散与 2.5D 涟漪浮力；上中层泉池与水渠采用 3D 体素细胞自动机，溢出流量实时驱动瀑布与湖面波纹，并联动石面浸湿与温度相变。
+            宏观潟湖采用真实深度吸收、折射、平面倒影、投影焦散与 2.5D 涟漪浮力；上中层泉池与水渠采用 3D 体素细胞自动机并平滑光学着色，实时溢流边缘检测驱动重力抛物线瀑布、落水白沫与涟漪，支持筑坝断流、改道与结冰/沸腾相变。
           </p>
           <div id="wl-info-live" class="wl-info-live">
             <span id="wl-live-flow">溢流：1.00x</span>
@@ -143,7 +143,7 @@
             <span>水清澈度</span>
             <span id="wl-clarity-val" class="wl-ctrl-val">78%</span>
           </label>
-          <input id="wl-clarity" class="wl-range" type="range" min="0.2" max="1" step="0.02" value="0.78" aria-valuetext="水清澈度 78%" />
+          <input id="wl-clarity" class="wl-range" type="range" min="0" max="1" step="0.02" value="0.78" aria-valuetext="水清澈度 78%" />
         </div>
 
         <div class="wl-ctrl-group">
