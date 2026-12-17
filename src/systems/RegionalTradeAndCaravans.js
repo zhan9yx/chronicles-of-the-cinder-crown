@@ -13,6 +13,14 @@ import {
   validateRewardDefinition,
 } from '../core/RewardCatalog.js';
 import { createIdentityId } from '../core/IdentityIds.js';
+import { advancePressure } from '../domain/world/DormantRegion.js';
+
+function toNonNegativeSafeInt(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  if (num >= Number.MAX_SAFE_INTEGER) return Number.MAX_SAFE_INTEGER;
+  return Math.floor(num);
+}
 
 const LEX_LONGBAY_COAST = resolveTerm('region.longbay_coast');
 const LEX_FOUR_REALMS = resolveTerm('region.four_realms');
@@ -3502,6 +3510,7 @@ export class RegionalTradeAndCaravanSystem {
   constructor(options = {}) {
     this.worldSeed = String(options.worldSeed || 'sword_coast_trade_v7');
     this.dayCount = Math.max(1, Math.floor(Number(options.dayCount) || 1));
+    this.dormantPressureEnabled = options.dormantPressure === true;
     this.roller = new DiceRoller(`${this.worldSeed}_day_${this.dayCount}`);
 
     this.economyManager = options.economyManager || null;
@@ -3635,6 +3644,11 @@ export class RegionalTradeAndCaravanSystem {
 
   getSeasonProfile() {
     return SEASONAL_CLIMATE_TRADE_PROFILES[this.currentSeason] || SEASONAL_CLIMATE_TRADE_PROFILES.autumn;
+  }
+
+  setDormantPressureEnabled(enabled) {
+    this.dormantPressureEnabled = enabled === true;
+    return this.dormantPressureEnabled;
   }
 
   attachFactionSimulator(simulator) {
@@ -4306,8 +4320,38 @@ export class RegionalTradeAndCaravanSystem {
    * - Resets daily D20 haggling attempts & temporary haggle penalties
    * - Refreshes the active 《四国商情风闻》 Dynamic Market News events!
    */
-  onLongRest({ advanceDays = 1, completedQuestIds = null } = {}) {
-    this.dayCount += Math.max(1, Math.floor(Number(advanceDays) || 1));
+  onLongRest({
+    advanceDays = 1,
+    completedQuestIds = null,
+    dormantPressure = undefined,
+    fromDay = undefined,
+    toDay = undefined,
+  } = {}) {
+    const useDormantPressure =
+      typeof dormantPressure === 'boolean' ? dormantPressure : this.dormantPressureEnabled === true;
+    const prevDay = this.dayCount;
+    const stepDays = Math.max(1, Math.floor(Number(advanceDays) || 1));
+    const nextDay = prevDay + stepDays;
+    let decayFromDay = prevDay;
+    let decayToDay = nextDay;
+
+    if (useDormantPressure) {
+      const hasExplicitBounds = fromDay !== undefined || toDay !== undefined;
+      const zeroAdvance = typeof advanceDays === 'number' && advanceDays === 0;
+      decayFromDay = fromDay !== undefined ? fromDay : prevDay;
+      decayToDay = toDay !== undefined ? toDay : (zeroAdvance ? prevDay : nextDay);
+      if (hasExplicitBounds || !Number.isSafeInteger(decayFromDay) || !Number.isSafeInteger(decayToDay)) {
+        const probe = advancePressure({
+          kind: 'market',
+          fromDay: decayFromDay,
+          toDay: decayToDay,
+          value: { netBought: 0, netSold: 0 },
+        });
+        if (probe.ok === false) return probe;
+      }
+    }
+
+    this.dayCount = nextDay;
     if (Array.isArray(completedQuestIds)) {
       for (const qId of completedQuestIds) this.completedQuestIds.add(qId);
     }
@@ -4324,8 +4368,25 @@ export class RegionalTradeAndCaravanSystem {
 
       // Decay local player buy/sell pressure by 50% each day
       for (const [itemId, p] of state.pressure.entries()) {
-        const nextBought = Math.floor((p.netBought || 0) * 0.5);
-        const nextSold = Math.floor((p.netSold || 0) * 0.5);
+        let nextBought;
+        let nextSold;
+        if (useDormantPressure) {
+          const stepped = advancePressure({
+            kind: 'market',
+            fromDay: decayFromDay,
+            toDay: decayToDay,
+            value: {
+              netBought: toNonNegativeSafeInt(p?.netBought),
+              netSold: toNonNegativeSafeInt(p?.netSold),
+            },
+          });
+          if (stepped.ok === false) continue;
+          nextBought = stepped.value.netBought;
+          nextSold = stepped.value.netSold;
+        } else {
+          nextBought = Math.floor((p.netBought || 0) * 0.5);
+          nextSold = Math.floor((p.netSold || 0) * 0.5);
+        }
         if (nextBought <= 0 && nextSold <= 0) {
           state.pressure.delete(itemId);
         } else {
