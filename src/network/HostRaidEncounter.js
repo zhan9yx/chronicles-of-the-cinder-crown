@@ -15,10 +15,46 @@ import { RaidRuntime } from '../party/raid/RaidRuntime.js';
 
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const READ_SCOPE_KEYS = new Set(['encounterId', 'raidEpoch', 'worldId']);
+const SETTLE_KEYS = new Set(['commandId', 'outcome', 'defeatedIds', 'escapedIds', 'survivorIds', 'reason', 'nowMs']);
+const VALID_SETTLE_OUTCOMES = new Set(['victory', 'defeat', 'fled', 'truce', 'aborted', 'draw']);
+const MAX_SETTLE_IDS = 128;
+const MAX_SETTLE_TEXT_LEN = 256;
 const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 const fail = (reason) => Object.freeze({ ok: false, reason });
 const isNonEmptyTrimmed = (v) => typeof v === 'string' && v.length > 0 && v.trim() === v;
 const isReservedActorId = (v) => v.startsWith('port/') || v.startsWith('system/');
+
+function compareCodePoint(a, b) {
+  if (a === b) return 0;
+  let i = 0;
+  while (i < a.length && i < b.length) {
+    const ca = a.codePointAt(i);
+    const cb = b.codePointAt(i);
+    if (ca !== cb) return ca < cb ? -1 : 1;
+    i += ca > 0xffff ? 2 : 1;
+  }
+  return a.length < b.length ? -1 : 1;
+}
+
+function parseSettleIdList(raw) {
+  if (raw === undefined) return { ok: true, value: Object.freeze([]) };
+  if (!Array.isArray(raw) || Object.getPrototypeOf(raw) !== Array.prototype || raw.length > MAX_SETTLE_IDS) {
+    return fail('invalid_settlement');
+  }
+  const ownKeys = Reflect.ownKeys(raw);
+  if (ownKeys.length !== raw.length + 1) return fail('invalid_settlement');
+  const seen = new Set();
+  for (let i = 0; i < raw.length; i += 1) {
+    const desc = Object.getOwnPropertyDescriptor(raw, i);
+    if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) return fail('invalid_settlement');
+    const item = desc.value;
+    if (!isNonEmptyTrimmed(item) || item.length > MAX_SETTLE_TEXT_LEN || DANGEROUS_KEYS.has(item)) {
+      return fail('invalid_settlement');
+    }
+    seen.add(item);
+  }
+  return { ok: true, value: Object.freeze([...seen].sort(compareCodePoint)) };
+}
 
 function isPlainRecord(value) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -280,9 +316,16 @@ export class HostRaidEncounter {
     for (const {actorId,peerId} of players) this.raid.join({actorId,peerId});
     this.companions = [];
     for (const u of companions) {
-      if (u.hp <= 0 || u.faction !== 'party' || !u.position) continue;
-      if (this.raid.join({actorId:u.id,role:u.role ?? 'DPS'}).ok)
-        this.companions.push(structuredClone(u));
+      if (!u || u.hp <= 0 || u.faction !== 'party' || !u.position) continue;
+      const role = u.role ?? 'DPS';
+      const squadIndex = Number.isInteger(u.squadIndex) && u.squadIndex >= 0 && u.squadIndex < 4
+        ? u.squadIndex
+        : undefined;
+      let joined = this.raid.join({ actorId: u.id, role, ...(squadIndex !== undefined ? { squadIndex } : null) });
+      if (!joined.ok && joined.code === 'SQUAD_FULL' && squadIndex !== undefined) {
+        joined = this.raid.join({ actorId: u.id, role });
+      }
+      if (joined.ok) this.companions.push(structuredClone(u));
     }
     const catalog = createEncounterCatalog(opts.skills);
     this.battle = new HybridEncounter({combat,epoch,catalog,commandScope:'room:'+encounterId+':'+combat.getRevision(),
@@ -331,6 +374,8 @@ export class HostRaidEncounter {
     this._participants = new Map();
     this._combatantsRef = null;
     this._started = false;
+    this._settled = false;
+    this._settlement = null;
     this._disposed = false;
     this._tactics = opts.tactics === true || opts.seed?.tactics === true;
     this._handledTurnId = null;
@@ -506,6 +551,11 @@ export class HostRaidEncounter {
   get lastConditionError() { return this.projection.lastConditionError; }
   get lastFactError() { return this.projection.lastFactError; }
   get lastBotOutcomes() { return this._lastBotOutcomes.slice(); }
+  get isStarted() { return this._started && !this._disposed; }
+  get isDisposed() { return this._disposed; }
+  get isSettled() { return this._settled; }
+  get encounterId() { return this._encounterId; }
+  get settlement() { return this._settlement; }
 
   _policyFrame() {
     if (this._disposed) return fail('disposed');
@@ -550,8 +600,10 @@ export class HostRaidEncounter {
   }
 
   start(players,enemies) {
-    if (this._disposed) return false;
+    if (this._disposed || this._started || this._settled) return false;
+    if (!Array.isArray(players) || !Array.isArray(enemies)) return false;
     const units = [...players,...this.companions,...enemies];
+    if (units.some(u => !u || typeof u !== 'object' || !isNonEmptyTrimmed(u.id))) return false;
     if (new Set(units.map(u=>u.id)).size !== units.length) return false;
     this.combat.startEncounter(units);
     this.raid.begin(units);
@@ -571,6 +623,8 @@ export class HostRaidEncounter {
   }
 
   action(request) {
+    if (this._disposed) return { ok: false, code: 'DISPOSED', reason: 'disposed' };
+    if (this._settled) return { ok: false, code: 'ALREADY_SETTLED', reason: 'already_settled' };
     const result = this.battle.resolveTurn(request);
     if (result.receipt?.ok) {
       this.timelines.push(result.timeline);
@@ -588,7 +642,7 @@ export class HostRaidEncounter {
   // Bound the loop even if a party disconnects or everyone is incapacitated.
   advanceBots(options = {}) {
     const events = [];
-    if (this._disposed || !this._started) return events;
+    if (this._disposed || !this._started || this._settled) return events;
     const opts = options && typeof options === 'object' ? options : {};
     if (opts.paused === true || this.battle.mode === 'ACTIVE_PAUSE') return events;
     const { engine } = this.combat;
@@ -929,6 +983,76 @@ export class HostRaidEncounter {
     return Object.freeze(out);
   }
 
+  // Settle the encounter at most once. Exact replay with the same commandId and
+  // normalized payload returns the cached frozen settlement; conflicting or
+  // repeated settlements with a different commandId are rejected.
+  settle(request) {
+    if (this._disposed) return fail('disposed');
+    if (!this._started) return fail('encounter_not_started');
+    if (this._readAuthority() !== 'host') return fail('not_host_authority');
+    if (!isPlainRecord(request)) return fail('invalid_settlement');
+    const keys = Reflect.ownKeys(request);
+    const clean = Object.create(null);
+    for (let i = 0; i < keys.length; i += 1) {
+      const k = keys[i];
+      if (typeof k !== 'string') return fail('invalid_field_key');
+      if (DANGEROUS_KEYS.has(k)) return fail('dangerous_property');
+      if (!SETTLE_KEYS.has(k)) return fail('unknown_field');
+      const field = readOwnDataField(request, k);
+      if (!field.valid) return fail('accessor_property');
+      clean[k] = field.value;
+    }
+    if (!isNonEmptyTrimmed(clean.commandId) || clean.commandId.length > MAX_SETTLE_TEXT_LEN || DANGEROUS_KEYS.has(clean.commandId)) {
+      return fail('invalid_command_id');
+    }
+    if (typeof clean.outcome !== 'string' || !VALID_SETTLE_OUTCOMES.has(clean.outcome)) {
+      return fail('invalid_outcome');
+    }
+    const defeated = parseSettleIdList(clean.defeatedIds);
+    if (!defeated.ok) return defeated;
+    const escaped = parseSettleIdList(clean.escapedIds);
+    if (!escaped.ok) return escaped;
+    const survivors = parseSettleIdList(clean.survivorIds);
+    if (!survivors.ok) return survivors;
+    let reason = null;
+    if (hasOwn(clean, 'reason') && clean.reason !== undefined && clean.reason !== null) {
+      if (typeof clean.reason !== 'string' || clean.reason.length > MAX_SETTLE_TEXT_LEN) {
+        return fail('invalid_settlement');
+      }
+      reason = clean.reason;
+    }
+    let nowMs = null;
+    if (hasOwn(clean, 'nowMs') && clean.nowMs !== undefined && clean.nowMs !== null) {
+      if (typeof clean.nowMs !== 'number' || !Number.isFinite(clean.nowMs) || clean.nowMs < 0) {
+        return fail('invalid_settlement');
+      }
+      nowMs = clean.nowMs === 0 ? 0 : clean.nowMs;
+    }
+    const candidate = Object.freeze({
+      ok: true,
+      encounterId: this._encounterId,
+      raidEpoch: this._epoch,
+      worldId: this._worldId,
+      commandId: clean.commandId,
+      outcome: clean.outcome,
+      defeatedIds: defeated.value,
+      escapedIds: escaped.value,
+      survivorIds: survivors.value,
+      reason,
+      nowMs,
+    });
+    if (this._settled) {
+      if (this._settlement && this._settlement.commandId === candidate.commandId
+          && JSON.stringify(this._settlement) === JSON.stringify(candidate)) {
+        return Object.freeze({ ok: true, idempotent: true, settlement: this._settlement });
+      }
+      return fail('already_settled');
+    }
+    this._settled = true;
+    this._settlement = candidate;
+    return Object.freeze({ ok: true, idempotent: false, settlement: candidate });
+  }
+
   snapshot() {
     return {seats:this.raid.roster.list(),timelines:this.timelines.splice(0)};
   }
@@ -936,6 +1060,8 @@ export class HostRaidEncounter {
   dispose() {
     this._disposed = true;
     this._started = false;
+    this._settled = false;
+    this._settlement = null;
     this._participants.clear();
     this._combatantsRef = null;
     this._handledTurnId = null;
