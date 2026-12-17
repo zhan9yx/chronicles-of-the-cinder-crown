@@ -240,7 +240,7 @@ const CHANNEL_CAPABILITIES = deepFreeze({
 const aliases = new Map([
   ['metallic_forged', 'forged_metal metal blade_steel brass iron'],
   ['iridescent_scale', 'carapace_irid silk_irid'],
-  ['emissive_rune', 'emissive_eye emissive_core emissive_glow emissive_gem glow'],
+  ['emissive_rune', 'emissive_eye emissive_core emissive_glow emissive_gem emissive_lamp glow'],
   ['translucent_gel', 'slime_gel ooze_gel gel'],
   ['translucent_crystal', 'ice_crystal amber_gem stained_glass frost_web crystal'],
   ['glass_window', 'emissive_glass glass'],

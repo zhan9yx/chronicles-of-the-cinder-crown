@@ -9,6 +9,7 @@ import { featureChannels, featureSpec, KineticAndWaterDriver } from './KineticAn
 import { readSurfaceFrame, sameSurfaceFrame } from './SurfaceFrame.js';
 
 const DISPOSED_RESULT = Object.freeze({ ok: false, reason: 'disposed' });
+const INVALID_MATERIAL_RESULT = Object.freeze({ ok: false, reason: 'invalid_material_result' });
 const APPLIED_RESULT = Object.freeze({ ok: true, applied: true });
 const UNCHANGED_RESULT = Object.freeze({ ok: true, applied: false });
 const MAX_MATERIAL_GAPS = 256;
@@ -128,9 +129,15 @@ export class PackAssetRuntime {
     if (this.surfaceFrame !== null && sameSurfaceFrame(this.surfaceFrame, parsed)) {
       return UNCHANGED_RESULT;
     }
-    if (this.followQuality) this.budget.caps = desktopProfileForTier(parsed.tier);
+    const nextCaps = desktopProfileForTier(parsed.tier);
     const applied = this.materials.applySurfaceFrame(parsed);
-    if (!applied.ok) return applied;
+    if (this.disposed) return DISPOSED_RESULT;
+    if (!applied || typeof applied !== 'object' || typeof applied.then === 'function' || applied.ok !== true) {
+      return applied && typeof applied === 'object' && applied.ok === false && typeof applied.then !== 'function'
+        ? applied
+        : INVALID_MATERIAL_RESULT;
+    }
+    if (this.followQuality) this.budget.caps = nextCaps;
     this.surfaceFrame = parsed;
     return APPLIED_RESULT;
   }
@@ -271,8 +278,13 @@ export class PackAssetRuntime {
       this.frustum.setFromProjectionMatrix(this.clip);
     }
     const frame = this.budget.update(focus,effectiveSeconds,camera?.isCamera ? this.frustum : null);
+    const liveBase = !this.materials.disposed && this.materials.base && !this.materials.base.disposed
+      ? this.materials.base
+      : null;
     if (activeFrame && sameSurfaceFrame(this._lastUpdatedFrame, activeFrame)) {
-      if (focus) this.materials.base.uniforms.uFocus.value.set(focus.x,focus.y??0,focus.z);
+      if (focus && liveBase?.uniforms?.uFocus) {
+        liveBase.uniforms.uFocus.value.set(focus.x,focus.y??0,focus.z);
+      }
       return;
     }
     for (const {root,driver,point,params,terrain} of this.poses) {
@@ -289,7 +301,9 @@ export class PackAssetRuntime {
       const noonDistance = (Math.acos(THREE.MathUtils.clamp(activeFrame.sunDirection.y, -1, 1)) / Math.PI) * 12;
       const glowHour = 12 - noonDistance;
       this.driver.update(effectiveSeconds, glowHour, focus, hour ?? glowHour, activeFrame.wind);
-      this.materials.base.surfaceFrame = activeFrame;
+      if (liveBase && !this.materials.disposed && !liveBase.disposed) {
+        liveBase.surfaceFrame = activeFrame;
+      }
       this._lastUpdatedFrame = activeFrame;
     } else {
       this._lastUpdatedFrame = null;
