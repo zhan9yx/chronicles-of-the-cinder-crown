@@ -1,5 +1,6 @@
 import { renderSeedJournal, renderQuestTracker } from './hud/SeedQuestJournalView.js';
 import { CreatorTurntable } from './hud/CreatorTurntable.js';
+import { createEncounterActionView } from './hud/EncounterActionView.js';
 /* ============================================================================
  * 《烬冠之门》Chronicles of the Cinder Crown
  * DiegeticHudController.js — Wrought-Bronze, Obsidian-Slate & Parchment UI
@@ -3411,6 +3412,7 @@ export function buildGameDomShell(rootEl = document.body) {
 
     <!-- 5. BG3 Bottom-Center Sculpted Tactical Action Deck & Mode-Exclusive Bars -->
     <footer class="bg3-action-deck is-explore-compact" data-hook="actionDeck" aria-label="战术动作控制台"></footer>
+    <section class="v23-encounter-action-host is-hidden" data-hook="encounterActionHost" aria-label="实时战斗操作条" hidden></section>
     <aside class="v20-maritime-nav-hud is-hidden" data-hook="maritimeNavigationHud" aria-label="航海罗盘与吃水航速栏"></aside>
     <aside class="v20-bardic-perf-hud is-hidden" data-hook="bardicPerformanceHud" aria-label="随身乐器节拍与键位演奏栏"></aside>
 
@@ -3743,6 +3745,12 @@ export class DiegeticHudController {
     this._professionRosterUnsub = null;
     this._professionHudRefreshing = false;
     this._wave8ProfessionActionSeq = 0;
+    this._encounterControls = null;
+    this._encounterView = null;
+    this._encounterHost = null;
+    this._encounterHostOwned = false;
+    this._encounterBindToken = 0;
+    this._encounterUnbindFn = null;
     this._destroyed = false;
 
     this.v10Panels = new GuildFishingCookingTradeUI({
@@ -3805,8 +3813,12 @@ export class DiegeticHudController {
   }
 
   setHudMode(nextMode, options = {}) {
+    const prev = this.getHudMode();
     const res = this.hudModeController.setMode(nextMode, options);
     this._syncProfessionHintBarVisibility();
+    if (this._encounterView && prev !== res) {
+      this._encounterView.refresh();
+    }
     return res;
   }
 
@@ -3847,6 +3859,9 @@ export class DiegeticHudController {
         );
         return true;
       }
+      if (this._encounterView && this._encounterView.handleAction(actionOrId)) {
+        return true;
+      }
     }
     return dispatchSemanticHudAction(this, actionOrId, payload);
   }
@@ -3865,6 +3880,9 @@ export class DiegeticHudController {
           }
           if (gameAction.id === 'ui.wave8_codex' || gameAction.id === 'ui.roster_codex') {
             this.toggleWave8RosterAndCodexModal('roster');
+            return true;
+          }
+          if (this._encounterView && this._encounterView.handleAction(gameAction)) {
             return true;
           }
         }
@@ -4382,6 +4400,8 @@ export class DiegeticHudController {
           this.exitGuildHallInspectMode({ restoreCamera: true });
         } else if (this.state.codexOpen) {
           this.closeCodex();
+        } else if (this._encounterView && this._encounterView.handleKeyDown(e)) {
+          return;
         } else if (this.state.armedAbilityId) {
           this.hideTooltip();
           this.state.armedAbilityId = null;
@@ -4394,6 +4414,10 @@ export class DiegeticHudController {
           if (this.callbacks.onCancelTargeting) this.callbacks.onCancelTargeting();
           this.toggleSettingsPopover();
         }
+        return;
+      }
+
+      if (this._encounterView && this._encounterView.handleKeyDown(e)) {
         return;
       }
 
@@ -4503,6 +4527,7 @@ export class DiegeticHudController {
   destroy() {
     this._destroyed = true;
     this._wave8ProfessionActionSeq = (this._wave8ProfessionActionSeq || 0) + 1;
+    this._unbindEncounterControls();
     this.unbindProfessionRoster();
     this._creatorTurntable.dispose();
     this.ccStudioRig3D?.dispose?.();
@@ -5450,6 +5475,9 @@ export class DiegeticHudController {
     `;
 
     this._bindActionDeckEvents(callbacks);
+    if (this._encounterView) {
+      this._encounterView.refresh();
+    }
   }
 
   _normalizeSpellSlots(actor) {
@@ -7537,6 +7565,355 @@ export class DiegeticHudController {
     this._wave8ProfessionActionSeq = (this._wave8ProfessionActionSeq || 0) + 1;
     this.state.professionFeedback = null;
     this.clearProfessionHud();
+  }
+
+  /**
+   * Binds a borrowed `EncounterControls` instance (or `null` to unbind) to the
+   * zero-rebuild encounter action view without creating timers or global listeners.
+   *
+   * Consumed by: `WP-23AM` (`src/app/SessionPlayControls.js`).
+   *
+   * @param {object | null} controls
+   * @param {object} [options]
+   * @returns {() => void} Idempotent unbind function for this binding.
+   */
+  bindEncounterControls(controls, options) {
+    const allowedOptionKeys = new Set([
+      'container',
+      'documentRef',
+      'focusManager',
+      'modalManager',
+      'inputStack',
+      'inputRouter',
+      'isModalOpen',
+      'isDragging',
+      'isSuppressed',
+      'isComposing',
+      'onRefresh',
+    ]);
+    const parsedOpts = Object.create(null);
+    if (options !== undefined) {
+      if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+        throw new TypeError('bindEncounterControls options must be a plain object');
+      }
+      const proto = Object.getPrototypeOf(options);
+      if (proto !== Object.prototype && proto !== null) {
+        throw new TypeError('bindEncounterControls options must be a plain object');
+      }
+      const keys = Reflect.ownKeys(options);
+      if (keys.length > 32) {
+        throw new TypeError('bindEncounterControls options exceeded key limit');
+      }
+      for (let i = 0; i < keys.length; i += 1) {
+        const key = keys[i];
+        if (typeof key !== 'string' || !allowedOptionKeys.has(key)) {
+          throw new TypeError(`Unexpected bindEncounterControls option: ${String(key)}`);
+        }
+        const desc = Object.getOwnPropertyDescriptor(options, key);
+        if (!desc || !desc.enumerable || !Object.prototype.hasOwnProperty.call(desc, 'value')) {
+          throw new TypeError(`bindEncounterControls option "${key}" must be an own data property`);
+        }
+        parsedOpts[key] = desc.value;
+      }
+    }
+
+    if (controls === null) {
+      this._unbindEncounterControls();
+      return () => {};
+    }
+    if (this._destroyed) {
+      throw new Error('Cannot bind encounter controls on a destroyed DiegeticHudController');
+    }
+
+    // Validate controller shape before creating or mutating any DOM host.
+    if (controls === undefined || typeof controls !== 'object' || Array.isArray(controls)) {
+      throw new TypeError('Encounter controls must be a plain object or null');
+    }
+    const ctrlProto = Object.getPrototypeOf(controls);
+    if (ctrlProto !== Object.prototype && ctrlProto !== null) {
+      throw new TypeError('Encounter controls must be a plain object or null');
+    }
+    const requiredMethods = ['snapshot', 'selectSkill', 'target', 'confirm', 'cancel', 'changeMode', 'dispose'];
+    for (const k of Reflect.ownKeys(controls)) {
+      if (typeof k !== 'string' || k === '__proto__' || k === 'constructor' || k === 'prototype') {
+        throw new TypeError('Encounter controls contains forbidden key');
+      }
+      const d = Object.getOwnPropertyDescriptor(controls, k);
+      if (!d || !d.enumerable || !Object.prototype.hasOwnProperty.call(d, 'value')) {
+        throw new TypeError(`Encounter controls property "${k}" must be an own data property`);
+      }
+    }
+    for (const m of requiredMethods) {
+      const d = Object.getOwnPropertyDescriptor(controls, m);
+      if (!d || typeof d.value !== 'function') {
+        throw new TypeError(`Encounter controls missing required function "${m}"`);
+      }
+    }
+
+    const userModalFn = Object.prototype.hasOwnProperty.call(parsedOpts, 'isModalOpen')
+      ? parsedOpts.isModalOpen
+      : null;
+    const userDragFn = Object.prototype.hasOwnProperty.call(parsedOpts, 'isDragging')
+      ? parsedOpts.isDragging
+      : null;
+    const userSuppressedFn = Object.prototype.hasOwnProperty.call(parsedOpts, 'isSuppressed')
+      ? parsedOpts.isSuppressed
+      : null;
+    const userComposingFn = Object.prototype.hasOwnProperty.call(parsedOpts, 'isComposing')
+      ? parsedOpts.isComposing
+      : null;
+    const userOnRefreshFn = Object.prototype.hasOwnProperty.call(parsedOpts, 'onRefresh')
+      ? parsedOpts.onRefresh
+      : null;
+
+    if (userModalFn !== null && userModalFn !== undefined && typeof userModalFn !== 'function') {
+      throw new TypeError('bindEncounterControls option "isModalOpen" must be a function');
+    }
+    if (userDragFn !== null && userDragFn !== undefined && typeof userDragFn !== 'function') {
+      throw new TypeError('bindEncounterControls option "isDragging" must be a function');
+    }
+    if (userSuppressedFn !== null && userSuppressedFn !== undefined && typeof userSuppressedFn !== 'function') {
+      throw new TypeError('bindEncounterControls option "isSuppressed" must be a function');
+    }
+    if (userComposingFn !== null && userComposingFn !== undefined && typeof userComposingFn !== 'function') {
+      throw new TypeError('bindEncounterControls option "isComposing" must be a function');
+    }
+    if (userOnRefreshFn !== null && userOnRefreshFn !== undefined && typeof userOnRefreshFn !== 'function') {
+      throw new TypeError('bindEncounterControls option "onRefresh" must be a function');
+    }
+
+    const hasExplicitContainer =
+      Object.prototype.hasOwnProperty.call(parsedOpts, 'container') &&
+      parsedOpts.container !== undefined &&
+      parsedOpts.container !== null;
+    const explicitContainer = hasExplicitContainer ? parsedOpts.container : null;
+    const docRef =
+      parsedOpts.documentRef ||
+      explicitContainer?.ownerDocument ||
+      this.els?.encounterActionHost?.ownerDocument ||
+      this.els?.uiLayer?.ownerDocument ||
+      this.rootEl?.ownerDocument ||
+      (typeof document !== 'undefined' ? document : undefined);
+
+    const hadShellHostBefore = Boolean(
+      this.els?.encounterActionHost && this.els.encounterActionHost.nodeType === 1
+    );
+    const prevView = this._encounterView;
+    const prevHost = this._encounterHost;
+    const prevHostOwned = this._encounterHostOwned;
+
+    const targetHost = explicitContainer || this._ensureEncounterActionHost(docRef);
+    const createdShellHost = !hasExplicitContainer && !hadShellHostBefore;
+    const usesShellHost = targetHost === this.els?.encounterActionHost;
+    const rollbackCreatedHost = () => {
+      if (createdShellHost && targetHost) {
+        targetHost.remove?.();
+        if (this.els?.encounterActionHost === targetHost) {
+          delete this.els.encounterActionHost;
+        }
+        this._encounterHostOwned = prevHostOwned;
+      }
+    };
+
+    const modalManager = Object.prototype.hasOwnProperty.call(parsedOpts, 'modalManager')
+      ? parsedOpts.modalManager
+      : (this.modalManager || this.app?.modalManager || null);
+    const focusManager = Object.prototype.hasOwnProperty.call(parsedOpts, 'focusManager')
+      ? parsedOpts.focusManager
+      : (this.focusManager || this.app?.focusManager || modalManager?.focusManager || null);
+    const inputRouter = Object.prototype.hasOwnProperty.call(parsedOpts, 'inputRouter')
+      ? parsedOpts.inputRouter
+      : (this.inputRouter || this.app?.inputRouter || null);
+    const inputStack = Object.prototype.hasOwnProperty.call(parsedOpts, 'inputStack')
+      ? parsedOpts.inputStack
+      : (this.inputStack || this.app?.inputStack || inputRouter?.stack || null);
+
+    const viewOptions = {
+      focusManager,
+      modalManager,
+      inputRouter,
+      inputStack,
+      isModalOpen: () => Boolean(this._isEncounterInputBlockedByModal() || userModalFn?.()),
+      isDragging: () => Boolean(userDragFn?.()),
+      isSuppressed: () => Boolean(this._isEncounterViewSuppressed() || userSuppressedFn?.()),
+      isComposing: userComposingFn,
+      onRefresh: (summary) => {
+        if (usesShellHost && targetHost) {
+          this._syncEncounterHostVisibility(targetHost, Boolean(summary?.visible));
+        }
+        userOnRefreshFn?.(summary);
+      },
+    };
+
+    if (
+      this._encounterView &&
+      !this._encounterView.disposed &&
+      this._encounterHost === targetHost
+    ) {
+      const sameControls = this._encounterControls === controls;
+      this._encounterView.setControls(controls, viewOptions);
+      this._encounterControls = controls;
+      if (sameControls && typeof this._encounterUnbindFn === 'function') {
+        return this._encounterUnbindFn;
+      }
+      this._encounterBindToken += 1;
+      const token = this._encounterBindToken;
+      this._encounterUnbindFn = () => {
+        if (this._encounterBindToken === token && this._encounterControls === controls) {
+          this._unbindEncounterControls();
+        }
+      };
+      return this._encounterUnbindFn;
+    }
+
+    let nextView;
+    try {
+      nextView = createEncounterActionView({
+        controls,
+        container: targetHost,
+        documentRef: docRef,
+        ...viewOptions,
+      });
+    } catch (err) {
+      rollbackCreatedHost();
+      throw err;
+    }
+
+    if (prevView && !prevView.disposed) {
+      prevView.dispose();
+    }
+    if (prevHost && prevHost !== targetHost && prevHost === this.els?.encounterActionHost) {
+      this._syncEncounterHostVisibility(prevHost, false);
+      if (prevHostOwned) {
+        prevHost.remove?.();
+        delete this.els.encounterActionHost;
+      }
+    }
+
+    this._encounterView = nextView;
+    this._encounterControls = controls;
+    this._encounterHost = targetHost;
+    this._encounterHostOwned = Boolean(!hasExplicitContainer && (createdShellHost || (prevHost === targetHost && prevHostOwned)));
+    this._encounterBindToken += 1;
+    const token = this._encounterBindToken;
+    this._encounterUnbindFn = () => {
+      if (this._encounterBindToken === token && this._encounterControls === controls) {
+        this._unbindEncounterControls();
+      }
+    };
+    return this._encounterUnbindFn;
+  }
+
+  /**
+   * Refreshes the bound encounter action view from its controller snapshot.
+   *
+   * @returns {object | null}
+   */
+  refreshEncounterControls() {
+    if (this._destroyed || !this._encounterView || this._encounterView.disposed) {
+      return null;
+    }
+    return this._encounterView.refresh();
+  }
+
+  _unbindEncounterControls() {
+    this._encounterBindToken += 1;
+    this._encounterUnbindFn = null;
+    const view = this._encounterView;
+    const host = this._encounterHost;
+    const owned = this._encounterHostOwned;
+    this._encounterView = null;
+    this._encounterControls = null;
+    this._encounterHost = null;
+    this._encounterHostOwned = false;
+    if (view && !view.disposed) {
+      view.dispose();
+    }
+    if (host && host === this.els?.encounterActionHost) {
+      this._syncEncounterHostVisibility(host, false);
+      if (owned) {
+        host.remove?.();
+        delete this.els.encounterActionHost;
+      }
+    }
+  }
+
+  _ensureEncounterActionHost(docRef) {
+    if (!this.els) this.els = {};
+    if (this.els.encounterActionHost && this.els.encounterActionHost.nodeType === 1) {
+      return this.els.encounterActionHost;
+    }
+    const parent = this.els.uiLayer || this.rootEl || docRef?.body || null;
+    if (!docRef || typeof docRef.createElement !== 'function' || !parent) {
+      throw new TypeError('bindEncounterControls requires a DOM container or mounted HUD shell');
+    }
+    const host = docRef.createElement('section');
+    host.className = 'v23-encounter-action-host is-hidden';
+    host.setAttribute('data-hook', 'encounterActionHost');
+    host.setAttribute('aria-label', '实时战斗操作条');
+    host.hidden = true;
+    parent.appendChild(host);
+    this.els.encounterActionHost = host;
+    this._encounterHostOwned = true;
+    return host;
+  }
+
+  _syncEncounterHostVisibility(host, visible) {
+    if (!host) return;
+    const nextHidden = !visible;
+    if (host.hidden !== nextHidden) {
+      host.hidden = nextHidden;
+    }
+    if (host.classList && typeof host.classList.toggle === 'function') {
+      const hasHidden = host.classList.contains('is-hidden');
+      if (hasHidden !== nextHidden) {
+        host.classList.toggle('is-hidden', nextHidden);
+      }
+    }
+  }
+
+  _isEncounterViewSuppressed() {
+    const mode = this.getHudMode?.() || this.state?.hudMode || 'title';
+    return mode === 'title' || mode === 'creator' || mode === 'dialogue';
+  }
+
+  _isEncounterInputBlockedByModal() {
+    if (this._isEncounterViewSuppressed()) return true;
+    if (
+      this.state?.settingsOpen ||
+      this.state?.epilogueOpen ||
+      this.state?.codexOpen ||
+      this.state?.wave8ModalOpen ||
+      this.state?.boutiqueModalOpen ||
+      this.state?.ccWizardOpen
+    ) {
+      return true;
+    }
+    if (this.hudModeController?.isAnyModalOverlayOpen?.(this.els)) return true;
+    if (this.isWave8RosterAndCodexModalOpen?.()) return true;
+    if (this.v10Panels?.hasOpenModal?.() || this.v10Panels?.isAnyModalOpen?.()) return true;
+    if (
+      this.v11Panels?.hasOpenModal?.() ||
+      this.v11Panels?.isAnyModalOpen?.() ||
+      this.v11Panels?.isBardicInstrumentPlaybarOpen?.()
+    ) {
+      return true;
+    }
+    if (this.app?.modalManager?.isAnyOpen?.()) return true;
+    if ((this.app?.focusManager?.getStackDepth?.() || 0) > 0) return true;
+    const blockingHooks = [
+      'reactionPrompt',
+      'fishingOverlay',
+      'cinematicDialogue',
+      'seasonWeatherPopover',
+    ];
+    for (let i = 0; i < blockingHooks.length; i += 1) {
+      const el = this.els?.[blockingHooks[i]];
+      if (el?.classList && !el.classList.contains('is-hidden') && !el.hidden) {
+        return true;
+      }
+    }
+    return false;
   }
 
   _syncProfessionHintBarVisibility() {
