@@ -162,7 +162,7 @@ function makeBindingFromHandle(handle, extra = {}) {
   return { binding, jointIndex, names };
 }
 
-function fkPoint(joints, rotationByName, bone, localAt) {
+function fkPoint(joints, rotationByName, bone, localAt, mainDelta = [0, 0, 0]) {
   const p = new Vector3(...localAt);
   let cur = bone;
   while (cur) {
@@ -171,6 +171,7 @@ function fkPoint(joints, rotationByName, bone, localAt) {
     p.applyEuler(new Euler(r[0], r[1], r[2], 'XYZ'));
     const pv = j.pivotLocal;
     p.add(new Vector3(pv.x ?? pv[0], pv.y ?? pv[1], pv.z ?? pv[2]));
+    if (j.main) p.add(new Vector3(mainDelta[0], mainDelta[1], mainDelta[2]));
     cur = j.parentId;
   }
   return p;
@@ -521,6 +522,110 @@ test('muzzle-to-target CCD reach, explicit anchor alias mapping, residual and fo
   assert.equal(supRes.ok, false);
   assert.equal(supRes.reason, 'missing_support');
   assert.equal(supOut.calls.length, 0);
+});
+
+test('forage verification uses basePose mainDelta space and still rejects real foot slip', () => {
+  const { binding, joints, jointIndex, motionFit } = makeQuadruped();
+  const mainDelta = [0.05, -0.08, 0.04];
+  const basePose = { mainDelta: [...mainDelta], rotation: { neck_0: [0.06, 0, 0] } };
+  const target = fkPoint(joints, { neck_0: [0.22, 0.04, 0], head: [0.26, -0.02, 0] }, 'head', [0, -0.07, 0.36], mainDelta).toArray();
+
+  // Stationary supporting feet with non-zero mainDelta pass without false foot_slip_exceeded.
+  for (const key of ['sip', 'peck', 'root']) {
+    const out = makeOut();
+    const res = sampleHabitPose(
+      { key, binding, basePose, phase: 'hold', u: 0.5, weight: 1, mask: null, targetLocal: target, surface: { at: target, normal: UP, forward: FWD } },
+      out,
+    );
+    assert.equal(res.ok, true, `${key} failed with non-zero mainDelta: ${res.reason}`);
+    assert.equal(res.planted, true, key);
+    assert.ok(res.residualM <= 0.001, `${key} residualM=${res.residualM}`);
+    assert.equal(res.footResiduals.length, motionFit.contacts.length, key);
+    for (const fr of res.footResiduals) {
+      assert.ok(fr.distanceM <= 0.001, `${key} ${fr.id} distanceM=${fr.distanceM}`);
+    }
+    if (key === 'sip') {
+      const rot = {};
+      for (const [name, idx] of Object.entries(jointIndex)) {
+        const base = basePose.rotation[name] ?? [0, 0, 0];
+        const [rx, ry, rz] = out.delta(idx);
+        rot[name] = [base[0] + rx, base[1] + ry, base[2] + rz];
+      }
+      const actualMuzzle = fkPoint(joints, rot, 'head', [0, -0.07, 0.36], mainDelta);
+      assert.ok(actualMuzzle.distanceTo(new Vector3(...target)) <= 0.001);
+      for (const c of motionFit.contacts) {
+        const restFoot = fkPoint(joints, basePose.rotation, c.chain.at(-1), c.at, mainDelta);
+        const nowFoot = fkPoint(joints, rot, c.chain.at(-1), c.at, mainDelta);
+        assert.ok(restFoot.distanceTo(nowFoot) <= 0.001, `${c.id} drifted ${restFoot.distanceTo(nowFoot)}`);
+      }
+    }
+  }
+  assert.deepEqual(basePose.mainDelta, mainDelta);
+
+  // Explicit supports aligned to the mainDelta-shifted feet also pass.
+  const alignedSupports = motionFit.contacts.map((c) => ({
+    id: c.id,
+    stance: true,
+    weight: 1,
+    at: fkPoint(joints, basePose.rotation, c.chain.at(-1), c.at, mainDelta).toArray(),
+    normal: UP,
+  }));
+  const alignedOut = makeOut();
+  const alignedRes = sampleHabitPose(
+    { key: 'sip', binding, basePose, phase: 'hold', u: 0.5, weight: 1, mask: null, targetLocal: target, supports: alignedSupports },
+    alignedOut,
+  );
+  assert.equal(alignedRes.ok, true, alignedRes.reason);
+  assert.equal(alignedRes.planted, true);
+  assert.ok(alignedRes.footResiduals.every((fr) => fr.distanceM <= 0.001));
+
+  // Real slip just above the default 1 mm tolerance (2 mm drop across all four
+  // extended legs, unreachable without main translation) is still rejected.
+  const slipDownSupports = alignedSupports.map((s) => (
+    { ...s, at: [s.at[0], s.at[1] - 0.002, s.at[2]] }
+  ));
+  const slipDownOut = makeOut();
+  const slipDownRes = sampleHabitPose(
+    { key: 'sip', binding, basePose, phase: 'hold', u: 0.5, weight: 1, mask: null, targetLocal: target, supports: slipDownSupports },
+    slipDownOut,
+  );
+  assert.equal(slipDownRes.ok, false);
+  assert.equal(slipDownRes.reason, 'foot_slip_exceeded');
+  assert.equal(slipDownOut.calls.length, 0);
+  const flDown = slipDownRes.footResiduals.find((fr) => fr.id === 'FL');
+  assert.ok(flDown && flDown.distanceM > 0.001, `expected FL slip > 0.001, got ${flDown?.distanceM}`);
+
+  // With legs masked out (so solveForage freezes loaded chains), verifyFrame catches a 2 mm lateral slip.
+  const slipLatSupports = alignedSupports.map((s) => (
+    s.id === 'FL' ? { ...s, at: [s.at[0] + 0.002, s.at[1], s.at[2]] } : s
+  ));
+  const slipLatOut = makeOut();
+  const slipLatRes = sampleHabitPose(
+    { key: 'sip', binding, basePose, phase: 'hold', u: 0.5, weight: 1, mask: { legs: 0 }, targetLocal: target, supports: slipLatSupports },
+    slipLatOut,
+  );
+  assert.equal(slipLatRes.ok, false);
+  assert.equal(slipLatRes.reason, 'foot_slip_exceeded');
+  assert.equal(slipLatOut.calls.length, 0);
+  const flLat = slipLatRes.footResiduals.find((fr) => fr.id === 'FL');
+  assert.ok(flLat && flLat.distanceM > 0.001, `expected FL lateral slip > 0.001, got ${flLat?.distanceM}`);
+
+  // Unshifted supports (from mainDelta = [0, 0, 0]) are rejected when legs are masked, proving mainDelta is applied.
+  const unshiftedSupports = motionFit.contacts.map((c) => ({
+    id: c.id,
+    stance: true,
+    weight: 1,
+    at: fkPoint(joints, basePose.rotation, c.chain.at(-1), c.at).toArray(),
+    normal: UP,
+  }));
+  const unshiftedOut = makeOut();
+  const unshiftedRes = sampleHabitPose(
+    { key: 'sip', binding, basePose, phase: 'hold', u: 0.5, weight: 1, mask: { legs: 0 }, targetLocal: target, supports: unshiftedSupports },
+    unshiftedOut,
+  );
+  assert.equal(unshiftedRes.ok, false);
+  assert.equal(unshiftedRes.reason, 'foot_slip_exceeded');
+  assert.equal(unshiftedOut.calls.length, 0);
 });
 
 test('ruminate differs from chew and sip with lateral grinding, pause/swallow, and limit-safe fallback', () => {

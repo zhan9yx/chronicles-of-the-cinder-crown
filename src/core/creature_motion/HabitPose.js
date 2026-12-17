@@ -1265,7 +1265,7 @@ function stageForageContact({
     solvedDeltas.push([joint, TMP_COMMIT.rotation.x - baseRot[0], TMP_COMMIT.rotation.y - baseRot[1], TMP_COMMIT.rotation.z - baseRot[2], mf]);
   }
 
-  const verifyFrame = poseFrame({ joints: compiled.jointNodes, pose: { mainDelta: [0, 0, 0], rotation: verifyRot } });
+  const verifyFrame = poseFrame({ joints: compiled.jointNodes, pose: { mainDelta: poseMap.mainDelta, rotation: verifyRot } });
   const endNode = verifyFrame.nodes[anchor.bone];
   TMP_VEC.fromArray(anchor.at).applyQuaternion(endNode.q).add(endNode.at);
   TMP_TARGET.fromArray(target);
