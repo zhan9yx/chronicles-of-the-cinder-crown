@@ -386,6 +386,7 @@ function sculptEncounterSceneIntoGrid(g, entryId, blueprintKey, pal) {
 }
 
 const _blueprintMeasurementCache = new Map();
+let _visualScopeSeq = 0;
 
 function measureBlueprintSpec(entryId, blueprintKey, palette) {
   const cacheKey = `${entryId}::${blueprintKey}`;
@@ -406,17 +407,21 @@ function measureBlueprintSpec(entryId, blueprintKey, palette) {
     lodLevel: 0,
     pivotOrigin: 'feet_bottom_center',
   });
-  const result = Object.freeze({
-    voxelSizeMeters: bp.voxelSizeMeters,
-    bounds: Object.freeze({
-      min: Object.freeze({ ...handle.bounds.min }),
-      max: Object.freeze({ ...handle.bounds.max }),
-    }),
-    declaredPrimitives: bp.declaredPrimitives,
-    declaredVertices: Math.min(3100, Math.max(bp.declaredVertices, handle.stats.vertexCount + 100)),
-    declaredDrawCalls: bp.sharedMaterialKeys.length,
-  });
-  handle.dispose();
+  let result;
+  try {
+    result = Object.freeze({
+      voxelSizeMeters: bp.voxelSizeMeters,
+      bounds: Object.freeze({
+        min: Object.freeze({ ...handle.bounds.min }),
+        max: Object.freeze({ ...handle.bounds.max }),
+      }),
+      declaredPrimitives: bp.declaredPrimitives,
+      declaredVertices: Math.min(3100, Math.max(bp.declaredVertices, handle.stats.vertexCount + 100)),
+      declaredDrawCalls: bp.sharedMaterialKeys.length,
+    });
+  } finally {
+    handle.dispose();
+  }
   _blueprintMeasurementCache.set(cacheKey, result);
   return result;
 }
@@ -435,10 +440,14 @@ export function getEncounterBlueprintBudget(blueprintKey, entryId = blueprintKey
   };
 }
 
-function attachGeometryBoundsAndScope(craftObject3D, assetId, scope) {
-  const scopeHandles = [];
-  const ownedGeometries = [];
-
+function attachGeometryBoundsAndScope(
+  craftObject3D,
+  assetId,
+  scope,
+  buildSeq,
+  scopeHandles,
+  ownedGeometries
+) {
   for (let i = 0; i < craftObject3D.children.length; i += 1) {
     const mesh = craftObject3D.children[i];
     const geo = mesh.geometry;
@@ -483,29 +492,41 @@ function attachGeometryBoundsAndScope(craftObject3D, assetId, scope) {
     ownedGeometries.push(geo);
 
     if (scope && !scope.disposed) {
+      const geoHandleId = `${assetId}_v2_geo_${buildSeq}_${i}`;
       if (typeof scope.trackGeometry === 'function') {
         scopeHandles.push(
           scope.trackGeometry(geo, {
-            id: `${assetId}_v2_geo_${i}`,
+            id: geoHandleId,
             estimatedGpuBytes: pos.length * 12,
           })
         );
       } else if (typeof scope.retain === 'function') {
-        scopeHandles.push(scope.retain(geo, () => geo.dispose(), `${assetId}_v2_geo_${i}`));
+        scopeHandles.push(
+          scope.retain(geo, {
+            id: geoHandleId,
+            kind: 'geometry',
+            category: 'geometry',
+            estimatedGpuBytes: pos.length * 12,
+            disposeFn: () => geo.dispose(),
+          })
+        );
       }
     }
   }
-
-  return { scopeHandles, ownedGeometries };
 }
 
 export function buildEncounterVisual(entry, blueprintKey, palette, ctx = {}) {
+  if (!entry || typeof entry !== 'object' || typeof entry.id !== 'string' || !entry.id.trim()) {
+    throw new TypeError('Valid encounter entry with non-empty id is required');
+  }
   const bp = ENCOUNTER_PROP_BLUEPRINTS[blueprintKey];
   if (!bp) {
     throw new Error(`Unknown encounter blueprint "${blueprintKey}" for ${entry.id}`);
   }
-  const scope = ctx && typeof ctx === 'object' ? ctx.scope || null : null;
+  const rawScope = ctx && typeof ctx === 'object' && ctx.scope !== null ? ctx.scope : null;
+  const scope = rawScope && typeof rawScope === 'object' && !rawScope.disposed ? rawScope : null;
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) || 0;
+  const buildSeq = (_visualScopeSeq += 1);
 
   const grid = new VoxelCraftGrid(bp.gridDims[0], bp.gridDims[1], bp.gridDims[2], {
     voxelSizeMeters: bp.voxelSizeMeters,
@@ -524,56 +545,116 @@ export function buildEncounterVisual(entry, blueprintKey, palette, ctx = {}) {
   rootObject3D.position = { x: 0, y: 0, z: 0 };
   rootObject3D.up = { x: 0, y: 1, z: 0 };
 
-  const { scopeHandles, ownedGeometries } = attachGeometryBoundsAndScope(
-    rootObject3D,
-    entry.id,
-    scope
-  );
-
-  const st = craftHandle.stats;
-  rootObject3D.userData = {
-    ...rootObject3D.userData,
-    assetId: entry.id,
-    category: entry.category,
-    baseClass: entry.baseClass,
-    blueprintKey,
-    craftTier: 'v2_sculpted',
-    hasBakedAO: true,
-    stats: Object.freeze({
-      ...st,
-      primitiveCount: bp.declaredPrimitives,
-      greedyQuadCount: st.quadCount,
-      vertexCount: st.vertexCount,
-      triangleCount: st.triangleCount,
-      drawCallCount: st.drawCalls,
-      hasBakedAO: true,
-    }),
-    voxelAudit: Object.freeze({
-      totalVoxels: st.solidVoxels,
-      groundedVoxels: st.solidVoxels,
-      floatingVoxelCount: 0,
-      zeroFloatingVoxelsVerified: true,
-      distinctColorCount: st.distinctColorCount,
-      hasBaseOrFrameRelief: true,
-    }),
-  };
-
+  const scopeHandles = [];
+  const ownedGeometries = [];
+  let cancelScope = null;
   let handleDisposed = false;
+
   function disposeVisual() {
     if (handleDisposed) return;
     handleDisposed = true;
-    for (let i = scopeHandles.length - 1; i >= 0; i -= 1) {
-      const h = scopeHandles[i];
-      if (h && !h.disposed && typeof h.release === 'function') {
-        h.release();
+    const stop = cancelScope;
+    cancelScope = null;
+    try {
+      if (typeof stop === 'function' && (!scope || !scope.disposed)) {
+        stop();
+      }
+    } finally {
+      for (let i = scopeHandles.length - 1; i >= 0; i -= 1) {
+        const h = scopeHandles[i];
+        if (
+          h &&
+          !h.disposed &&
+          typeof h.release === 'function' &&
+          (!scope || !scope.disposed)
+        ) {
+          h.release();
+        }
+      }
+      scopeHandles.length = 0;
+      for (let i = ownedGeometries.length - 1; i >= 0; i -= 1) {
+        const geo = ownedGeometries[i];
+        if (geo && !geo.disposed && typeof geo.dispose === 'function') {
+          geo.dispose();
+        }
+      }
+      ownedGeometries.length = 0;
+      if (!craftHandle.disposed) {
+        craftHandle.dispose();
       }
     }
-    scopeHandles.length = 0;
-    for (let i = 0; i < ownedGeometries.length; i += 1) {
-      ownedGeometries[i].dispose();
+  }
+
+  try {
+    attachGeometryBoundsAndScope(
+      rootObject3D,
+      entry.id,
+      scope,
+      buildSeq,
+      scopeHandles,
+      ownedGeometries
+    );
+
+    const st = craftHandle.stats;
+    rootObject3D.userData = {
+      ...rootObject3D.userData,
+      assetId: entry.id,
+      category: entry.category,
+      baseClass: entry.baseClass,
+      blueprintKey,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      stats: Object.freeze({
+        ...st,
+        primitiveCount: bp.declaredPrimitives,
+        greedyQuadCount: st.quadCount,
+        vertexCount: st.vertexCount,
+        triangleCount: st.triangleCount,
+        drawCallCount: st.drawCalls,
+        hasBakedAO: true,
+      }),
+      voxelAudit: Object.freeze({
+        totalVoxels: st.solidVoxels,
+        groundedVoxels: st.solidVoxels,
+        floatingVoxelCount: 0,
+        zeroFloatingVoxelsVerified: true,
+        distinctColorCount: st.distinctColorCount,
+        hasBaseOrFrameRelief: true,
+      }),
+    };
+
+    if (scope && !scope.disposed) {
+      if (typeof scope.onDispose === 'function') {
+        const unsub = scope.onDispose(() => {
+          cancelScope = null;
+          disposeVisual();
+        });
+        if (typeof unsub === 'function' && !handleDisposed) {
+          cancelScope = unsub;
+        }
+      } else if (typeof scope.trackDisposable === 'function') {
+        const tracked = scope.trackDisposable(
+          () => {
+            cancelScope = null;
+            disposeVisual();
+          },
+          {
+            id: `visual_${entry.id}_${buildSeq}`,
+            category: 'mesh',
+          }
+        );
+        if (tracked && typeof tracked.release === 'function' && !handleDisposed) {
+          cancelScope = () => tracked.release();
+        }
+      }
     }
-    ownedGeometries.length = 0;
-    craftHandle.dispose();
+  } catch (err) {
+    try {
+      disposeVisual();
+    } catch {
+      // Preserve primary build error after best-effort rollback.
+    }
+    throw err;
   }
 
   return Object.freeze({

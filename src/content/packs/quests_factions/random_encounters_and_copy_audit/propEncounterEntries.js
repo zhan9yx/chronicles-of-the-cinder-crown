@@ -19,22 +19,360 @@ import {
 import { ASSET_BUDGETS } from '../../../../contracts/validators.js';
 import {
   ENCOUNTER_PROP_BLUEPRINTS,
-  ENCOUNTER_VOXEL_SIZE_METERS,
   buildEncounterVisual,
-  computeBlueprintBounds,
   freezeEncounterTemplate,
-  getEncounterBlueprintBudget,
 } from './encounterPropSculptor.js';
+import DESCRIPTOR_METRICS from './descriptorMetrics.json' with { type: 'json' };
 import { upgradeEncounterPart1Entry } from './mastercraftPart1.js';
 import { upgradeEncounterPart2Entry } from './mastercraftPart2.js';
 
+const ENCOUNTER_PACK_ID = 'pack_c6_random_encounters_and_copy_audit';
+const DESCRIPTOR_METRICS_SHA256_RE = /^[0-9a-f]{64}$/;
+const DESCRIPTOR_METRICS_EPSILON = 1e-6;
+const DESCRIPTOR_METRICS_TOP_KEYS = new Set(['version', 'packId', 'rows']);
+const DESCRIPTOR_METRICS_ROW_KEYS = new Set(['id', 'inputDigest', 'metrics']);
+const DESCRIPTOR_METRICS_BOUNDS_KEYS = new Set(['min', 'max']);
+const DESCRIPTOR_METRICS_AXES = Object.freeze(['x', 'y', 'z']);
+const DESCRIPTOR_METRICS_AXIS_KEYS = new Set(DESCRIPTOR_METRICS_AXES);
+const DESCRIPTOR_METRICS_FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function normalizeMetricsZero(value) {
+  return Object.is(value, -0) ? 0 : value;
+}
+
+function isPlainMetricsObject(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function readOwnMetricsData(obj, key, label) {
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) {
+    throw new Error(`Missing required property "${label}" in ${ENCOUNTER_PACK_ID} descriptorMetrics.json`);
+  }
+  if (typeof desc.get === 'function' || typeof desc.set === 'function') {
+    throw new TypeError(`Accessor property "${label}" is forbidden in ${ENCOUNTER_PACK_ID} descriptorMetrics.json`);
+  }
+  return desc.value;
+}
+
+function readOptionalOwnMetricsData(obj, key, label) {
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return undefined;
+  if (typeof desc.get === 'function' || typeof desc.set === 'function') {
+    throw new TypeError(`Accessor property "${label}" is forbidden in ${ENCOUNTER_PACK_ID} descriptorMetrics.json`);
+  }
+  return desc.value;
+}
+
+function assertCleanMetricsKeys(obj, allowedKeys, label) {
+  if (Object.getOwnPropertySymbols(obj).length > 0) {
+    throw new TypeError(`Symbol key is forbidden in "${label}" of ${ENCOUNTER_PACK_ID} descriptorMetrics.json`);
+  }
+  const keys = Object.getOwnPropertyNames(obj);
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (DESCRIPTOR_METRICS_FORBIDDEN_KEYS.has(key)) {
+      throw new TypeError(`Forbidden key "${label}.${key}" in ${ENCOUNTER_PACK_ID} descriptorMetrics.json`);
+    }
+    if (allowedKeys && !allowedKeys.has(key)) {
+      throw new TypeError(`Unexpected key "${label}.${key}" in ${ENCOUNTER_PACK_ID} descriptorMetrics.json`);
+    }
+    const desc = Object.getOwnPropertyDescriptor(obj, key);
+    if (!desc || typeof desc.get === 'function' || typeof desc.set === 'function') {
+      throw new TypeError(`Accessor property "${label}.${key}" is forbidden in ${ENCOUNTER_PACK_ID} descriptorMetrics.json`);
+    }
+  }
+}
+
+function freezeMeasuredVec3(raw, label) {
+  if (!isPlainMetricsObject(raw)) {
+    throw new TypeError(`Invalid vector "${label}" in ${ENCOUNTER_PACK_ID} descriptorMetrics.json`);
+  }
+  assertCleanMetricsKeys(raw, DESCRIPTOR_METRICS_AXIS_KEYS, label);
+  const out = {};
+  for (let i = 0; i < DESCRIPTOR_METRICS_AXES.length; i += 1) {
+    const axis = DESCRIPTOR_METRICS_AXES[i];
+    const val = readOwnMetricsData(raw, axis, `${label}.${axis}`);
+    if (typeof val !== 'number' || !Number.isFinite(val)) {
+      throw new TypeError(`Non-finite coordinate "${label}.${axis}" in ${ENCOUNTER_PACK_ID} descriptorMetrics.json`);
+    }
+    out[axis] = normalizeMetricsZero(val);
+  }
+  return Object.freeze(out);
+}
+
+function freezeMeasuredBounds(raw, id, label) {
+  if (!isPlainMetricsObject(raw)) {
+    throw new TypeError(`Invalid bounds "${label}" for "${id}" in ${ENCOUNTER_PACK_ID} descriptorMetrics.json`);
+  }
+  assertCleanMetricsKeys(raw, DESCRIPTOR_METRICS_BOUNDS_KEYS, label);
+  const min = freezeMeasuredVec3(readOwnMetricsData(raw, 'min', `${label}.min`), `${label}.min`);
+  const max = freezeMeasuredVec3(readOwnMetricsData(raw, 'max', `${label}.max`), `${label}.max`);
+  for (let i = 0; i < DESCRIPTOR_METRICS_AXES.length; i += 1) {
+    const axis = DESCRIPTOR_METRICS_AXES[i];
+    if (min[axis] > max[axis]) {
+      throw new RangeError(
+        `Inverted bounds for "${id}" on axis "${axis}" in ${ENCOUNTER_PACK_ID} descriptorMetrics.json`
+      );
+    }
+  }
+  return Object.freeze({ min, max });
+}
+
+function readNonNegativeMetricsInt(obj, key, label) {
+  const val = readOwnMetricsData(obj, key, label);
+  if (typeof val !== 'number' || !Number.isSafeInteger(val) || val < 0) {
+    throw new TypeError(`Invalid integer "${label}" in ${ENCOUNTER_PACK_ID} descriptorMetrics.json`);
+  }
+  return normalizeMetricsZero(val);
+}
+
+function parseOptionalNonNegativeInt(obj, key, label) {
+  const val = readOptionalOwnMetricsData(obj, key, label);
+  if (val === undefined) return null;
+  if (typeof val !== 'number' || !Number.isSafeInteger(val) || val < 0) {
+    throw new TypeError(`Invalid integer "${label}" in ${ENCOUNTER_PACK_ID} descriptorMetrics.json`);
+  }
+  return normalizeMetricsZero(val);
+}
+
+function parseMeasuredLod(metrics, key, id, rowPath) {
+  const label = `${rowPath}.metrics.${key}`;
+  const raw = readOwnMetricsData(metrics, key, label);
+  if (!isPlainMetricsObject(raw)) {
+    throw new TypeError(`Invalid LOD payload "${label}" for "${id}" in ${ENCOUNTER_PACK_ID} descriptorMetrics.json`);
+  }
+  assertCleanMetricsKeys(raw, null, label);
+  const bounds = freezeMeasuredBounds(
+    readOwnMetricsData(raw, 'bounds', `${label}.bounds`),
+    id,
+    `${label}.bounds`
+  );
+  const buildHash = readOwnMetricsData(raw, 'buildHash', `${label}.buildHash`);
+  if (typeof buildHash !== 'string' || !DESCRIPTOR_METRICS_SHA256_RE.test(buildHash)) {
+    throw new TypeError(`Invalid buildHash at "${label}.buildHash" in ${ENCOUNTER_PACK_ID} descriptorMetrics.json`);
+  }
+  const vertexCount = parseOptionalNonNegativeInt(raw, 'vertexCount', `${label}.vertexCount`);
+  const triangleCount = parseOptionalNonNegativeInt(raw, 'triangleCount', `${label}.triangleCount`);
+  const quadCount = parseOptionalNonNegativeInt(raw, 'quadCount', `${label}.quadCount`);
+  const primitiveCount = parseOptionalNonNegativeInt(raw, 'primitiveCount', `${label}.primitiveCount`);
+  const drawCalls = parseOptionalNonNegativeInt(raw, 'drawCalls', `${label}.drawCalls`);
+  const solidVoxels = parseOptionalNonNegativeInt(raw, 'solidVoxels', `${label}.solidVoxels`);
+  const distinctColorCount = parseOptionalNonNegativeInt(
+    raw,
+    'distinctColorCount',
+    `${label}.distinctColorCount`
+  );
+  const rawVs = readOptionalOwnMetricsData(raw, 'voxelSizeMeters', `${label}.voxelSizeMeters`);
+  let voxelSizeMeters = null;
+  if (rawVs !== undefined) {
+    if (typeof rawVs !== 'number' || !Number.isFinite(rawVs) || rawVs <= 0) {
+      throw new TypeError(`Invalid voxelSizeMeters at "${label}.voxelSizeMeters" in ${ENCOUNTER_PACK_ID} descriptorMetrics.json`);
+    }
+    voxelSizeMeters = rawVs;
+  }
+  return Object.freeze({
+    bounds,
+    buildHash,
+    vertexCount,
+    triangleCount,
+    quadCount,
+    primitiveCount,
+    drawCalls,
+    solidVoxels,
+    distinctColorCount,
+    voxelSizeMeters,
+  });
+}
+
+function buildDescriptorMetricsIndex(doc) {
+  if (!isPlainMetricsObject(doc)) {
+    throw new TypeError(`${ENCOUNTER_PACK_ID} descriptorMetrics.json root must be a plain object`);
+  }
+  assertCleanMetricsKeys(doc, DESCRIPTOR_METRICS_TOP_KEYS, '$');
+  const version = readOwnMetricsData(doc, 'version', '$.version');
+  if (version !== 1) {
+    throw new Error(`Unsupported ${ENCOUNTER_PACK_ID} descriptorMetrics.json version: ${JSON.stringify(version)}`);
+  }
+  const packId = readOwnMetricsData(doc, 'packId', '$.packId');
+  if (packId !== ENCOUNTER_PACK_ID) {
+    throw new Error(
+      `Mismatched descriptorMetrics.json packId: expected "${ENCOUNTER_PACK_ID}", got ${JSON.stringify(packId)}`
+    );
+  }
+  const rows = readOwnMetricsData(doc, 'rows', '$.rows');
+  if (!Array.isArray(rows)) {
+    throw new TypeError(`${ENCOUNTER_PACK_ID} descriptorMetrics.json rows must be an array`);
+  }
+  const metricsById = new Map();
+  let prevId = null;
+  for (let i = 0; i < rows.length; i += 1) {
+    const rowPath = `$.rows[${i}]`;
+    const row = readOwnMetricsData(rows, String(i), rowPath);
+    if (!isPlainMetricsObject(row)) {
+      throw new TypeError(`${ENCOUNTER_PACK_ID} descriptorMetrics.json ${rowPath} must be a plain object`);
+    }
+    assertCleanMetricsKeys(row, DESCRIPTOR_METRICS_ROW_KEYS, rowPath);
+    const id = readOwnMetricsData(row, 'id', `${rowPath}.id`);
+    if (typeof id !== 'string' || id.length === 0 || id !== id.trim() || /\s/.test(id)) {
+      throw new TypeError(`Invalid entry id at ${rowPath}.id in ${ENCOUNTER_PACK_ID} descriptorMetrics.json`);
+    }
+    if (metricsById.has(id)) {
+      throw new Error(`Duplicate descriptorMetrics.json row id "${id}" in ${ENCOUNTER_PACK_ID}`);
+    }
+    if (prevId !== null && prevId > id) {
+      throw new Error(
+        `Unsorted descriptorMetrics.json rows in ${ENCOUNTER_PACK_ID}: "${id}" after "${prevId}"`
+      );
+    }
+    prevId = id;
+    const inputDigest = readOwnMetricsData(row, 'inputDigest', `${rowPath}.inputDigest`);
+    if (typeof inputDigest !== 'string' || !DESCRIPTOR_METRICS_SHA256_RE.test(inputDigest)) {
+      throw new TypeError(`Invalid inputDigest for "${id}" in ${ENCOUNTER_PACK_ID} descriptorMetrics.json`);
+    }
+    const metrics = readOwnMetricsData(row, 'metrics', `${rowPath}.metrics`);
+    if (!isPlainMetricsObject(metrics)) {
+      throw new TypeError(`Invalid metrics payload for "${id}" in ${ENCOUNTER_PACK_ID} descriptorMetrics.json`);
+    }
+    assertCleanMetricsKeys(metrics, null, `${rowPath}.metrics`);
+    const bounds = freezeMeasuredBounds(
+      readOwnMetricsData(metrics, 'bounds', `${rowPath}.metrics.bounds`),
+      id,
+      `${rowPath}.metrics.bounds`
+    );
+    const declaredVertices = readNonNegativeMetricsInt(
+      metrics,
+      'declaredVertices',
+      `${rowPath}.metrics.declaredVertices`
+    );
+    const declaredPrimitives = readNonNegativeMetricsInt(
+      metrics,
+      'declaredPrimitives',
+      `${rowPath}.metrics.declaredPrimitives`
+    );
+    const declaredDrawCalls = readNonNegativeMetricsInt(
+      metrics,
+      'declaredDrawCalls',
+      `${rowPath}.metrics.declaredDrawCalls`
+    );
+    const voxelSizeMeters = readOwnMetricsData(
+      metrics,
+      'voxelSizeMeters',
+      `${rowPath}.metrics.voxelSizeMeters`
+    );
+    if (typeof voxelSizeMeters !== 'number' || !Number.isFinite(voxelSizeMeters) || voxelSizeMeters < 0) {
+      throw new TypeError(`Invalid voxelSizeMeters for "${id}" in ${ENCOUNTER_PACK_ID} descriptorMetrics.json`);
+    }
+    const lod0 = parseMeasuredLod(metrics, 'lod0', id, rowPath);
+    const lod1 = parseMeasuredLod(metrics, 'lod1', id, rowPath);
+    metricsById.set(
+      id,
+      Object.freeze({
+        bounds,
+        declaredVertices,
+        declaredPrimitives,
+        declaredDrawCalls,
+        voxelSizeMeters: normalizeMetricsZero(voxelSizeMeters),
+        lod0,
+        lod1,
+      })
+    );
+  }
+  return metricsById;
+}
+
+const DESCRIPTOR_METRICS_BY_ID = buildDescriptorMetricsIndex(DESCRIPTOR_METRICS);
+
+function getMeasuredPropMetrics(spec, blueprint) {
+  const measured = DESCRIPTOR_METRICS_BY_ID.get(spec.id);
+  if (!measured) {
+    throw new Error(`Missing descriptorMetrics.json row for "${spec.id}" in ${ENCOUNTER_PACK_ID}`);
+  }
+  const expectedVoxelSize = Number(blueprint.voxelSizeMeters);
+  if (
+    !Number.isFinite(expectedVoxelSize) ||
+    expectedVoxelSize <= 0 ||
+    measured.voxelSizeMeters <= 0 ||
+    Math.abs(measured.voxelSizeMeters - expectedVoxelSize) > DESCRIPTOR_METRICS_EPSILON
+  ) {
+    throw new Error(
+      `descriptorMetrics.json voxelSizeMeters mismatch for "${spec.id}": stored=${measured.voxelSizeMeters}, expected=${expectedVoxelSize}`
+    );
+  }
+  if (measured.bounds.min.y !== 0) {
+    throw new Error(
+      `Invalid grounded bounds.min.y for "${spec.id}" in ${ENCOUNTER_PACK_ID} descriptorMetrics.json: ${measured.bounds.min.y}`
+    );
+  }
+  for (let i = 0; i < DESCRIPTOR_METRICS_AXES.length; i += 1) {
+    const axis = DESCRIPTOR_METRICS_AXES[i];
+    if (
+      Math.abs(measured.bounds.min[axis] - measured.lod0.bounds.min[axis]) > DESCRIPTOR_METRICS_EPSILON ||
+      Math.abs(measured.bounds.max[axis] - measured.lod0.bounds.max[axis]) > DESCRIPTOR_METRICS_EPSILON
+    ) {
+      throw new Error(
+        `Mismatched bounds vs lod0.bounds for "${spec.id}" on axis "${axis}" in ${ENCOUNTER_PACK_ID} descriptorMetrics.json`
+      );
+    }
+  }
+  if (measured.lod0.vertexCount === null || measured.lod0.vertexCount <= 0) {
+    throw new Error(
+      `Missing required positive lod0.vertexCount for "${spec.id}" in ${ENCOUNTER_PACK_ID} descriptorMetrics.json`
+    );
+  }
+  const expectedDrawCalls = blueprint.sharedMaterialKeys.length;
+  if (measured.lod0.drawCalls === null || measured.lod0.drawCalls !== expectedDrawCalls) {
+    throw new Error(
+      `descriptorMetrics.json lod0.drawCalls mismatch for "${spec.id}": stored=${measured.lod0.drawCalls}, expected=${expectedDrawCalls}`
+    );
+  }
+  if (
+    measured.lod0.voxelSizeMeters === null ||
+    Math.abs(measured.lod0.voxelSizeMeters - expectedVoxelSize) > DESCRIPTOR_METRICS_EPSILON
+  ) {
+    throw new Error(
+      `descriptorMetrics.json lod0.voxelSizeMeters mismatch for "${spec.id}": stored=${measured.lod0.voxelSizeMeters}, expected=${expectedVoxelSize}`
+    );
+  }
+  const expectedDeclaredVertices = Math.min(
+    3100,
+    Math.max(blueprint.declaredVertices, measured.lod0.vertexCount + 100)
+  );
+  if (measured.declaredVertices !== expectedDeclaredVertices) {
+    throw new Error(
+      `descriptorMetrics.json declaredVertices mismatch for "${spec.id}": stored=${measured.declaredVertices}, expected=${expectedDeclaredVertices}`
+    );
+  }
+  if (measured.declaredPrimitives !== blueprint.declaredPrimitives) {
+    throw new Error(
+      `descriptorMetrics.json declaredPrimitives mismatch for "${spec.id}": stored=${measured.declaredPrimitives}, expected=${blueprint.declaredPrimitives}`
+    );
+  }
+  if (measured.declaredDrawCalls !== expectedDrawCalls) {
+    throw new Error(
+      `descriptorMetrics.json declaredDrawCalls mismatch for "${spec.id}": stored=${measured.declaredDrawCalls}, expected=${expectedDrawCalls}`
+    );
+  }
+  return measured;
+}
+
 function createEncounterPropOrRelicEntry(spec) {
+  if (!spec || typeof spec !== 'object' || typeof spec.id !== 'string' || !spec.id.trim()) {
+    throw new TypeError(`Valid encounter prop spec with non-empty id is required in ${ENCOUNTER_PACK_ID}`);
+  }
   const category = spec.category || 'prop';
   const budgetCap = ASSET_BUDGETS[category];
+  if (!budgetCap) {
+    throw new Error(`Unknown asset budget category "${String(category)}" for "${spec.id}" in ${ENCOUNTER_PACK_ID}`);
+  }
   const blueprint = ENCOUNTER_PROP_BLUEPRINTS[spec.blueprintKey];
-  const bounds = computeBlueprintBounds(spec.blueprintKey, spec.id, spec.palette);
-  const { voxelSizeMeters, declaredPrimitives, declaredVertices, declaredDrawCalls } =
-    getEncounterBlueprintBudget(spec.blueprintKey, spec.id, spec.palette);
+  if (!blueprint) {
+    throw new Error(`Unknown encounter blueprint "${String(spec.blueprintKey)}" for "${spec.id}" in ${ENCOUNTER_PACK_ID}`);
+  }
+  const measured = getMeasuredPropMetrics(spec, blueprint);
+  const { bounds, voxelSizeMeters, declaredPrimitives, declaredVertices, declaredDrawCalls } = measured;
   const encounterTemplate = freezeEncounterTemplate(spec.encounterTemplate);
 
   const colliders = Object.freeze([

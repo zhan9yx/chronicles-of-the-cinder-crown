@@ -12,6 +12,7 @@
  */
 
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import DESCRIPTOR_METRICS from './descriptorMetrics.json' with { type: 'json' };
 import { PROP_ENCOUNTER_ENTRIES } from './propEncounterEntries.js';
 import { NARRATIVE_ENCOUNTER_ENTRIES } from './narrativeEncounterEntries.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
@@ -37,6 +38,79 @@ export const RANDOM_ENCOUNTER_ENTRIES = Object.freeze([
   ...PROP_ENCOUNTER_ENTRIES,
   ...NARRATIVE_ENCOUNTER_ENTRIES,
 ]);
+
+let _loadScopeSeq = 0;
+
+function isZeroBounds(bounds) {
+  return (
+    bounds &&
+    bounds.min &&
+    bounds.max &&
+    bounds.min.x === 0 &&
+    bounds.min.y === 0 &&
+    bounds.min.z === 0 &&
+    bounds.max.x === 0 &&
+    bounds.max.y === 0 &&
+    bounds.max.z === 0
+  );
+}
+
+const KNOWN_ENTRY_IDS = new Set();
+const METRICS_ROW_BY_ID = new Map();
+if (!Array.isArray(DESCRIPTOR_METRICS?.rows)) {
+  throw new TypeError(`${PACK_ID} descriptorMetrics.json rows must be an array`);
+}
+for (let i = 0; i < DESCRIPTOR_METRICS.rows.length; i += 1) {
+  const row = DESCRIPTOR_METRICS.rows[i];
+  if (row && typeof row.id === 'string') {
+    METRICS_ROW_BY_ID.set(row.id, row);
+  }
+}
+for (let i = 0; i < RANDOM_ENCOUNTER_ENTRIES.length; i += 1) {
+  const entry = RANDOM_ENCOUNTER_ENTRIES[i];
+  const id = entry?.id;
+  if (typeof id !== 'string' || id.length === 0) {
+    throw new TypeError(`Invalid entry id at index ${i} in ${PACK_ID}`);
+  }
+  if (KNOWN_ENTRY_IDS.has(id)) {
+    throw new Error(`Duplicate entry id "${id}" in ${PACK_ID}`);
+  }
+  KNOWN_ENTRY_IDS.add(id);
+  const row = METRICS_ROW_BY_ID.get(id);
+  if (!row) {
+    throw new Error(`Missing descriptorMetrics.json row for "${id}" in ${PACK_ID}`);
+  }
+  if (entry.category === 'narrative') {
+    const m = row.metrics;
+    if (
+      m.voxelSizeMeters !== 0 ||
+      m.declaredVertices !== 0 ||
+      m.declaredPrimitives !== 0 ||
+      m.declaredDrawCalls !== 0 ||
+      !isZeroBounds(m.bounds) ||
+      !isZeroBounds(m.lod0?.bounds) ||
+      !isZeroBounds(m.lod1?.bounds)
+    ) {
+      throw new Error(
+        `descriptorMetrics.json narrative zero-metrics mismatch for "${id}" in ${PACK_ID}`
+      );
+    }
+  }
+}
+if (DESCRIPTOR_METRICS.rows.length !== KNOWN_ENTRY_IDS.size) {
+  const extraIds = DESCRIPTOR_METRICS.rows
+    .map((row) => (row && typeof row.id === 'string' ? row.id : '<invalid>'))
+    .filter((id) => !KNOWN_ENTRY_IDS.has(id));
+  throw new Error(
+    `Unexpected descriptorMetrics.json row count for ${PACK_ID}: expected ${KNOWN_ENTRY_IDS.size}, got ${DESCRIPTOR_METRICS.rows.length}${extraIds.length > 0 ? ` (extra: ${extraIds.join(', ')})` : ''}`
+  );
+}
+for (let i = 0; i < DESCRIPTOR_METRICS.rows.length; i += 1) {
+  const rowId = DESCRIPTOR_METRICS.rows[i]?.id;
+  if (!KNOWN_ENTRY_IDS.has(rowId)) {
+    throw new Error(`Unexpected descriptorMetrics.json row id "${String(rowId)}" in ${PACK_ID}`);
+  }
+}
 
 const BASE_CLASS_TO_REGISTRY_METHOD = Object.freeze({
   QuestChainGraphBase: 'registerQuestChain',
@@ -81,30 +155,65 @@ const _phase2BasePack = Object.freeze({
   entries: RANDOM_ENCOUNTER_ENTRIES,
 
   async load(scope = null) {
+    const rawScope = scope && typeof scope === 'object' ? scope : null;
+    const activeScope = rawScope && !rawScope.disposed ? rawScope : null;
     const instances = Object.freeze(
       RANDOM_ENCOUNTER_ENTRIES.map((entry) => entry.createInstance())
     );
     let disposed = false;
+    let cancelScope = null;
 
-    const loadedHandle = Object.freeze({
+    const dispose = () => {
+      if (disposed) return;
+      disposed = true;
+      const stop = cancelScope;
+      cancelScope = null;
+      if (typeof stop === 'function' && (!activeScope || !activeScope.disposed)) {
+        stop();
+      }
+    };
+
+    if (activeScope) {
+      try {
+        if (typeof activeScope.onDispose === 'function') {
+          const cancel = activeScope.onDispose(() => {
+            cancelScope = null;
+            dispose();
+          });
+          if (typeof cancel === 'function' && !disposed) {
+            cancelScope = cancel;
+          }
+        } else if (typeof activeScope.trackDisposable === 'function') {
+          _loadScopeSeq += 1;
+          const tracked = activeScope.trackDisposable(
+            () => {
+              cancelScope = null;
+              dispose();
+            },
+            {
+              id: `pack_${PACK_ID}_load_${_loadScopeSeq}`,
+              category: 'other',
+            }
+          );
+          if (tracked && typeof tracked.release === 'function' && !disposed) {
+            cancelScope = () => tracked.release();
+          }
+        }
+      } catch (err) {
+        disposed = true;
+        throw err;
+      }
+    }
+
+    return Object.freeze({
       packId: PACK_ID,
       entries: RANDOM_ENCOUNTER_ENTRIES,
       instances,
       get disposed() {
         return disposed;
       },
-      dispose() {
-        disposed = true;
-      },
+      dispose,
     });
-
-    if (scope && !scope.disposed && typeof scope.onDispose === 'function') {
-      scope.onDispose(() => {
-        loadedHandle.dispose();
-      });
-    }
-
-    return loadedHandle;
   },
 
   registerInto(registry) {
