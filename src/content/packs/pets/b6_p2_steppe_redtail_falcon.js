@@ -22,6 +22,7 @@
  *   L/R contacts + `muzzle` beak anchor).
  */
 
+import { Euler, Quaternion, Vector3 } from 'three';
 import {
   CANONICAL_COORDINATES,
   CANONICAL_UNITS,
@@ -35,7 +36,7 @@ import {
   sculptor,
   loftSocketPlug,
 } from '../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
+import { commitJoint } from '../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c2_pet_steppe_redtail_falcon';
 export const PACK_ID = 'pack_c2_pets_companions';
@@ -61,10 +62,6 @@ const TALON_BLACK = paint('ashlar', 0x161518);
 const EYE_AMBER = 0xf2a418;
 const EYE_PUPIL = 0x141210;
 
-const ORAL_GUM = 0xa8565e;
-const ORAL_PALATE = 0xbe6870;
-const ORAL_TONGUE = 0xd27880;
-
 /* ============================================================================
  * 2. Raptor Avian Motion Profile, Bipedal Contact Fit & Action Repertoire
  * ========================================================================== */
@@ -72,7 +69,7 @@ const ORAL_TONGUE = 0xd27880;
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'perch',
-  strideHz: 2.0,
+  strideHz: 1.52,
   sway: 0.036,
   lateral: 0.016,
   counter: 0.056,
@@ -213,54 +210,154 @@ function fillTaperedTube(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn) {
   }
 }
 
-function fillFalconWingPanel(point, sx, x0, x1, yBase, zLead, chordStart, chordEnd, isPrimaryTip) {
-  const xMin = Math.min(x0, x1);
-  const xMax = Math.max(x0, x1);
-  const span = Math.max(1, xMax - xMin);
-  for (let x = xMin; x <= xMax; x += 1) {
-    const t = sx > 0 ? (x - xMin) / span : (xMax - x) / span;
-    const chord = Math.round(chordStart + (chordEnd - chordStart) * t);
-    const camY = Math.round(yBase + Math.sin(t * Math.PI) * 1.0);
-    const leadZ = Math.round(zLead - t * (isPrimaryTip ? 5.0 : 1.8));
-
-    for (let cz = 0; cz <= chord; cz += 1) {
-      const z = leadZ - cz;
-      const zt = cz / Math.max(1, chord);
-      if (isPrimaryTip && t > 0.5 && zt > 0.55 && ((x + cz) % 3 === 0)) continue;
-      const thick = zt < 0.3 ? 2 : 1;
-      for (let dy = 0; dy < thick; dy += 1) {
-        const py = camY - dy;
-        let col;
-        if (dy === 1 && zt < 0.5) {
-          col = FEATHER_CREAM(x, py, z);
-        } else if (isPrimaryTip || zt > 0.62) {
-          col = FEATHER_DARK(x, py, z);
-        } else if (zt > 0.36) {
-          col = (x + z) % 3 === 0 ? FEATHER_TAWNY(x, py, z) : FEATHER_BROWN(x, py, z);
-        } else {
-          col = FEATHER_BROWN(x, py, z);
-        }
-        point(x, py, z, col);
-      }
-    }
-  }
-}
-
 /* ============================================================================
  * 5. Articulated Steppe Red-Tailed Falcon Rig Builder (Lazy)
  * ========================================================================== */
 
-export function build(ctx = {}) {
-  const mouth = oralSculpt(BODY_PROFILE, {
-    hinge: [0, 41.2, 17],
-    lip: MOUTH_LIP,
-    tip: 23,
-    skin: shadeFalconPlumage,
-    gum: ORAL_GUM,
-    palate: ORAL_PALATE,
-    tongue: ORAL_TONGUE,
-  });
+const _AX_Y = new Vector3(0, 1, 0);
+const _AX_Z = new Vector3(0, 0, 1);
+const _Q1 = new Quaternion();
+const _Q2 = new Quaternion();
+const _Q3 = new Quaternion();
+const _WING_EULER = new Euler(0, 0, 0, 'XYZ');
 
+function smoothstep(v) {
+  return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+}
+
+function jointsMap(joints) {
+  if (!joints) return null;
+  return Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+}
+
+function applyFalconMotion(joints, t, clip, params) {
+  const byName = jointsMap(joints);
+  if (!byName) return;
+  const elapsed = Math.max(0, params?.actionElapsed ?? params?.attackElapsed ?? t);
+  const isWalk = clip === 'walk' || clip === 'run' || clip === 'prowl';
+  const isRun = clip === 'run';
+  const isDive = clip === 'dive' || clip === 'attack_pounce';
+  const isAir =
+    clip === 'fly' ||
+    clip === 'fly_flap' ||
+    clip === 'fly_glide' ||
+    clip === 'takeoff' ||
+    clip === 'land' ||
+    clip === 'bank' ||
+    clip === 'attack_wing_gust';
+  const air =
+    clip === 'takeoff'
+      ? smoothstep(elapsed / 0.6)
+      : clip === 'land'
+        ? 1 - smoothstep(elapsed / 0.6)
+        : clip === 'attack_wing_gust'
+          ? Math.sin(Math.min(1, elapsed / 0.85) * Math.PI)
+          : isAir
+            ? 1
+            : isDive
+              ? 0.65
+              : 0;
+  const hz = isRun ? 2.35 : MOTION_PROFILE.strideHz;
+  const phase = elapsed * Math.PI * 2 * hz;
+  const strut = isWalk ? (isRun ? 1.15 : 1.0) : 0;
+  const isAttack = clip === 'attack' || clip === 'attack_bite' || clip === 'special' || clip === 'roar';
+  const strikeWave = isAttack ? Math.sin(Math.min(1, (elapsed % 0.88) / 0.72) * Math.PI) : 0;
+  const spreadAmt = Math.max(air, 0.55 * strikeWave);
+  const set = (name, rx, ry, rz) => {
+    const j = byName[name];
+    if (!j) return;
+    if (rx != null) j.rotation.x = rx;
+    if (ry != null) j.rotation.y = ry;
+    if (rz != null) j.rotation.z = rz;
+    commitJoint(j);
+  };
+  if (isWalk) {
+    const step = Math.sin(phase);
+    const liftL = Math.max(0, -step);
+    const liftR = Math.max(0, step);
+    const torso = byName.torso;
+    if (torso) {
+      torso.position.y = torso.pivotLocal.y + 0.008 * Math.abs(step) * strut;
+      torso.rotation.x = 0.08 * strut + 0.05 * Math.cos(phase * 2);
+      torso.rotation.z = 0.08 * step * strut;
+      torso.rotation.y = -0.07 * step * strut;
+      commitJoint(torso);
+    }
+    set('leg_L_upper', 0.44 * step * strut - 0.16 * liftL, 0, 0);
+    set('leg_L_lower', 0.36 * liftL * strut, 0, 0);
+    set('foot_L', -0.24 * step * strut - 0.1 * liftL, 0, 0);
+    set('leg_R_upper', -0.44 * step * strut - 0.16 * liftR, 0, 0);
+    set('leg_R_lower', 0.36 * liftR * strut, 0, 0);
+    set('foot_R', 0.24 * step * strut - 0.1 * liftR, 0, 0);
+    set('neck', 0.08 * Math.cos(phase * 2) * strut, null, -0.04 * step * strut);
+    set('head', -0.06 * Math.cos(phase * 2) * strut, 0.14 * Math.sin(elapsed * 2.1), null);
+    set('tail', -0.08 * Math.abs(step), 0.12 * step * strut, null);
+  }
+  const flap =
+    clip === 'fly_glide' || clip === 'bank'
+      ? 0.06 * Math.sin(elapsed * 2.0)
+      : isDive
+        ? -0.22
+        : air > 0.01
+          ? 0.6 * Math.sin(elapsed * 10.8)
+          : 0.03 * Math.sin(phase);
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    const sh = byName[`wing_${tag}_shoulder`];
+    if (sh) {
+      if (spreadAmt <= 0.01) {
+        sh.rotation.x = 0.02 * Math.sin(phase) * strut;
+        sh.rotation.y = 0;
+        sh.rotation.z = s * (-0.02 + 0.025 * flap);
+      } else {
+        const sweep = isDive ? 0.58 : 1.38;
+        _Q1.setFromAxisAngle(_AX_Z, s * (0.18 * air + flap * spreadAmt));
+        _Q2.setFromAxisAngle(_AX_Y, -s * sweep * spreadAmt);
+        _Q3.setFromAxisAngle(_AX_Z, s * 1.4 * Math.min(1, spreadAmt * 1.1));
+        _WING_EULER.setFromQuaternion(_Q1.multiply(_Q2).multiply(_Q3), 'XYZ');
+        sh.rotation.x = _WING_EULER.x;
+        sh.rotation.y = _WING_EULER.y;
+        sh.rotation.z = _WING_EULER.z;
+      }
+      commitJoint(sh);
+    }
+    set(`wing_${tag}_inner`, 0, 0, spreadAmt > 0.01 ? s * 0.22 * flap * air : 0);
+    set(`wing_${tag}_wrist`, 0, 0, spreadAmt > 0.01 ? s * 0.16 * flap * air : 0);
+    set(`wing_${tag}_tip`, 0, 0, spreadAmt > 0.01 ? s * 0.12 * flap * air : 0);
+  }
+  if (isAttack) {
+    set('jaw', 0.24 * strikeWave, 0, 0);
+    set('tail', -0.18 * strikeWave, null, null);
+  } else {
+    const jaw = byName.jaw;
+    if (jaw && jaw.rotation.x > 0.24) {
+      jaw.rotation.x = 0.24;
+      commitJoint(jaw);
+    }
+  }
+}
+
+function wrapFalconHandle(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateFalcon(t, clip = 'idle', params) {
+    const out = baseAnimate(t, clip, params);
+    if (out !== false) applyFalconMotion(handle.joints, t, clip, params);
+    return out;
+  };
+  handle.bindMotion = function bindFalconMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    driver.update = function updateFalcon(t, clip = 'idle', params) {
+      const out = baseUpdate(t, clip, params);
+      if (out !== false) applyFalconMotion(driver.handle?.joints, t, clip, params);
+      return out;
+    };
+    return driver;
+  };
+  return handle;
+}
+
+export function build(ctx = {}) {
   const torsoToNeckPlug = loftSocketPlug(BODY_PROFILE, 9, 1, 0.24, 2);
   const neckToTorsoPlug = loftSocketPlug(BODY_PROFILE, 9, -1, 0.24, 2);
   const neckToHeadPlug = loftSocketPlug(BODY_PROFILE, 13, 1, 0.24, 2);
@@ -271,63 +368,10 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
-    solve(n, t, clip) {
-      const isDive = clip === 'dive' || clip === 'attack_pounce';
-      const isAir =
-        clip === 'fly' ||
-        clip === 'fly_flap' ||
-        clip === 'fly_glide' ||
-        clip === 'takeoff' ||
-        clip === 'bank';
-      const isStrike = clip === 'attack_wing_gust' || clip === 'special' || clip === 'roar';
-
-      if (n.name.startsWith('wing_')) {
-        const s = n.name.includes('_R_') ? 1 : -1;
-        if (isDive) {
-          // Swept-back stoop dive falcon posture
-          if (n.name.endsWith('_shoulder')) {
-            n.rotation.y -= s * 0.72;
-            n.rotation.z += s * 0.16;
-          } else if (n.name.endsWith('_wrist')) {
-            n.rotation.y -= s * 0.42;
-          }
-        } else if (isAir || isStrike) {
-          const flap =
-            clip === 'fly_glide' || clip === 'bank'
-              ? 0.08 * Math.sin(t * 1.8)
-              : 0.52 * Math.sin(t * 8.2);
-          if (n.name.endsWith('_shoulder')) {
-            n.rotation.z += s * flap;
-          } else if (n.name.endsWith('_inner')) {
-            n.rotation.z += s * flap * 0.55;
-          } else if (n.name.endsWith('_wrist')) {
-            n.rotation.z += s * (flap * 0.4 - 0.06);
-          } else if (n.name.endsWith('_tip')) {
-            n.rotation.z += s * flap * 0.25;
-          }
-        } else {
-          // Tightly folded perched falcon wings crossed toward tail
-          if (n.name.endsWith('_shoulder')) {
-            n.rotation.y -= s * 1.24;
-            n.rotation.z -= s * 0.62;
-          } else if (n.name.endsWith('_inner')) {
-            n.rotation.y += s * 0.3;
-          } else if (n.name.endsWith('_wrist')) {
-            n.rotation.y -= s * 0.48;
-            n.rotation.z -= s * 0.16;
-          } else if (n.name.endsWith('_tip')) {
-            n.rotation.y -= s * 0.2;
-          }
-        }
-      } else if (n.name === 'head' && !isAir && !isDive) {
-        // Sharp predatory raptor head-scan
-        n.rotation.y += 0.26 * Math.sin(t * 1.8);
-      } else if (n.name === 'jaw' && (clip === 'roar' || clip === 'attack_bite' || isStrike)) {
-        n.rotation.x += 0.32 * Math.max(0, Math.sin(t * 6.5));
-      } else if (n.name === 'tail' && (isAir || isStrike)) {
-        n.rotation.x -= 0.16 + 0.08 * Math.sin(t * 5.0);
-      }
+    limits: {
+      jaw: { rx: [0, 0.24] },
+      wing_L_shoulder: { rx: [-1.8, 1.8], ry: [-1.8, 1.8], rz: [-2.8, 2.8] },
+      wing_R_shoulder: { rx: [-1.8, 1.8], ry: [-1.8, 1.8], rz: [-2.8, 2.8] },
     },
   });
 
@@ -349,10 +393,12 @@ export function build(ctx = {}) {
     );
   });
 
-  // 3. Head: Supraorbital Brow Ridge, Piercing Amber Eyes, Yellow Cere & Hooked Beak
+  // 3. Head: Supraorbital Brow Ridge, Piercing Amber Eyes, Yellow Cere & Clean Hooked Raptor Beak
   add('head', 'neck', [0, 42, 13], [-7, 36, 9], [7, 49, 26], ({ point, loft }) => {
-    loft(BODY_PROFILE, 13, 24, mouth.upper);
-    mouth.dentition({ point }, true);
+    loft(BODY_PROFILE, 13, 21, (x, y, z, v, u) => {
+      if (z >= 19 && y < Math.round(MOUTH_LIP(z))) return null;
+      return shadeFalconPlumage(x, y, z, v, u);
+    });
     headToNeckPlug.draw(loft, FEATHER_BROWN);
 
     // Fierce overhanging supraorbital brow ridges & piercing amber eyes
@@ -368,22 +414,43 @@ export function build(ctx = {}) {
       point(ex, 44, 17, EYE_AMBER);
     }
 
-    // Sharply down-hooked raptor beak tip (z = 23..25, y = 38..41)
-    for (let y = 38; y <= 41; y += 1) {
-      point(0, y, 24, BEAK_SLATE(0, y, 24));
-      if (y >= 39) {
-        point(-1, y, 23, BEAK_SLATE(-1, y, 23));
-        point(1, y, 23, BEAK_SLATE(1, y, 23));
+    // Crisp golden-yellow cere at upper beak base
+    for (let x = -2; x <= 2; x += 1) {
+      point(x, 42, 19, CERE_YELLOW(x, 42, 19));
+      point(x, 43, 19, CERE_YELLOW(x, 43, 19));
+      if (Math.abs(x) <= 1) point(x, 43, 20, CERE_YELLOW(x, 43, 20));
+    }
+
+    // Sharply down-hooked dark-slate raptor beak (z = 20..25, zero pink)
+    for (let z = 20; z <= 23; z += 1) {
+      const halfW = z <= 21 ? 1 : 0;
+      for (let x = -halfW; x <= halfW; x += 1) {
+        point(x, 42, z, BEAK_SLATE(x, 42, z));
+        point(x, 41, z, BEAK_SLATE(x, 41, z));
+        if (z <= 22 && x === 0) point(x, 40, z, BEAK_SLATE(x, 40, z));
       }
     }
+    for (let y = 38; y <= 41; y += 1) {
+      point(0, y, 24, BEAK_SLATE(0, y, 24));
+    }
     point(0, 38, 25, BEAK_SLATE(0, 38, 25));
+    point(0, 37, 25, BEAK_SLATE(0, 37, 25));
   });
 
-  // 4. Jaw: Articulated Lower Raptor Beak Mandible
-  add('jaw', 'head', [0, 41, 17], [-4, 38, 16], [4, 42, 24], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
-    loft(BODY_PROFILE, 17, 23, mouth.lower);
-    mouth.dentition({ point }, false);
+  // 4. Jaw: Compact Articulated Lower Dark-Slate Raptor Beak Mandible (zero pink or teeth)
+  add('jaw', 'head', [0, 40, 18], [-3, 37, 16], [3, 42, 23], ({ point }) => {
+    for (let z = 17; z <= 19; z += 1) {
+      for (let y = 39; y <= 40; y += 1) {
+        for (let x = -1; x <= 1; x += 1) {
+          point(x, y, z, z === 17 ? FEATHER_CREAM(x, y, z) : BEAK_SLATE(x, y, z));
+        }
+      }
+    }
+    point(0, 40, 20, BEAK_SLATE(0, 40, 20));
+    point(0, 39, 20, BEAK_SLATE(0, 39, 20));
+    point(0, 40, 21, BEAK_SLATE(0, 40, 21));
+    point(0, 39, 21, BEAK_SLATE(0, 39, 21));
+    point(0, 39, 22, BEAK_SLATE(0, 39, 22));
   });
 
   // 5. Rufous-Red Fanned Tail Feathers (`tail` with dark subterminal band)
@@ -405,58 +472,93 @@ export function build(ctx = {}) {
     }
   });
 
-  // 6. Strict 4-Segment Folding Raptor Wings (`wing_{L,R}_shoulder -> inner -> wrist -> tip`)
+  // 6. Solid 4-Segment Folded Raptor Wings (`wing_{L,R}_shoulder -> inner -> wrist -> tip`)
+  // Curved layered barred-brown coverts & dark pointed primaries hugging the sloped raptor flank.
   for (const [sideName, sx] of [
     ['L', -1],
     ['R', 1],
   ]) {
-    const shX = sx * 9;
-    const inX = sx * 15;
-    const wrX = sx * 29;
-    const tpX = sx * 42;
-    const endX = sx * 55;
-
     add(
       `wing_${sideName}_shoulder`,
       'torso',
-      [shX, 29, 4],
-      [Math.min(shX, inX) - 2, 23, -10],
-      [Math.max(shX, inX) + 2, 34, 9],
+      [sx * 8, 30, 5],
+      [sx < 0 ? -13 : 3, 21, -2],
+      [sx < 0 ? -3 : 13, 38, 10],
       ({ point }) => {
-        fillFalconWingPanel(point, sx, shX, inX, 30, 5, 11, 13, false);
+        for (let z = 0; z <= 8; z += 1) {
+          const [cy, rx] = BODY_PROFILE(z);
+          const yLo = Math.round(cy - 3.5);
+          const yHi = Math.round(cy + 5.2);
+          for (let y = yLo; y <= yHi; y += 1) {
+            const dy = Math.abs(y - (cy + 1.0)) / 5.2;
+            const xOut = sx * Math.round(rx + 1.4 - dy * dy * 2.0);
+            const col = (y + z) % 4 === 0 ? FEATHER_TAWNY(xOut, y, z) : FEATHER_BROWN(xOut, y, z);
+            point(xOut, y, z, col);
+            point(xOut - sx, y, z, FEATHER_DARK(xOut - sx, y, z));
+            point(xOut - sx * 2, y, z, FEATHER_BROWN(xOut - sx * 2, y, z));
+          }
+        }
       },
     );
 
     add(
       `wing_${sideName}_inner`,
       `wing_${sideName}_shoulder`,
-      [inX, 29, 3],
-      [Math.min(inX, wrX) - 2, 23, -13],
-      [Math.max(inX, wrX) + 2, 34, 8],
+      [sx * 9, 27, 0],
+      [sx < 0 ? -14 : 4, 16, -12],
+      [sx < 0 ? -4 : 14, 34, 3],
       ({ point }) => {
-        fillFalconWingPanel(point, sx, inX, wrX, 30, 4, 13, 13, false);
+        for (let z = -10; z <= 2; z += 1) {
+          const [cy, rx] = BODY_PROFILE(z);
+          const yLo = Math.round(cy - 4.0);
+          const yHi = Math.round(cy + 5.6);
+          for (let y = yLo; y <= yHi; y += 1) {
+            const dy = Math.abs(y - (cy + 1.0)) / 5.6;
+            const xOut = sx * Math.round(rx + 1.5 - dy * dy * 2.0);
+            let col = FEATHER_BROWN(xOut, y, z);
+            if ((y % 3) === 0) col = FEATHER_DARK(xOut, y, z);
+            else if ((z % 3) === 0) col = FEATHER_TAWNY(xOut, y, z);
+            point(xOut, y, z, col);
+            point(xOut - sx, y, z, FEATHER_DARK(xOut - sx, y, z));
+            point(xOut - sx * 2, y, z, FEATHER_BROWN(xOut - sx * 2, y, z));
+          }
+        }
       },
     );
 
     add(
       `wing_${sideName}_wrist`,
       `wing_${sideName}_inner`,
-      [wrX, 30, 3],
-      [Math.min(wrX, tpX) - 2, 24, -14],
-      [Math.max(wrX, tpX) + 2, 34, 7],
+      [sx * 8, 22, -10],
+      [sx < 0 ? -12 : 2, 13, -20],
+      [sx < 0 ? -2 : 12, 28, -7],
       ({ point }) => {
-        fillFalconWingPanel(point, sx, wrX, tpX, 30, 3, 13, 10, false);
+        for (let z = -18; z <= -8; z += 1) {
+          const t = (-8 - z) / 10;
+          const [cy, rx] = BODY_PROFILE(z);
+          const yLo = Math.round(cy - 2.6 + t * 1.4);
+          const yHi = Math.round(cy + 4.4 - t * 1.8);
+          for (let y = yLo; y <= yHi; y += 1) {
+            const dy = Math.abs(y - (yLo + yHi) * 0.5) / Math.max(1, (yHi - yLo) * 0.5);
+            const xOut = sx * Math.round(rx + 1.2 - t * 0.6 - dy * dy * 1.5);
+            const col = (y + z) % 3 === 0 ? FEATHER_BROWN(xOut, y, z) : FEATHER_DARK(xOut, y, z);
+            point(xOut, y, z, col);
+            point(xOut - sx, y, z, FEATHER_DARK(xOut - sx, y, z));
+          }
+        }
       },
     );
 
     add(
       `wing_${sideName}_tip`,
       `wing_${sideName}_wrist`,
-      [tpX, 30, 2],
-      [Math.min(tpX, endX) - 2, 24, -14],
-      [Math.max(tpX, endX) + 2, 33, 4],
+      [sx * 5, 18, -18],
+      [sx < 0 ? -9 : 1, 10, -28],
+      [sx < 0 ? -1 : 9, 22, -15],
       ({ point }) => {
-        fillFalconWingPanel(point, sx, tpX, endX, 30, 1, 9, 3, true);
+        fillTaperedTube(point, sx * 5.0, 18.0, -17.0, sx * 2.2, 13.0, -26.0, 2.0, 0.9, (x, y, z) =>
+          FEATHER_DARK(x, y, z),
+        );
       },
     );
   }
@@ -556,7 +658,7 @@ export function build(ctx = {}) {
 
   const handle = builder.complete();
   handle.groundOffsetY = 0;
-  return handle;
+  return wrapFalconHandle(handle);
 }
 
 /* ============================================================================
@@ -564,8 +666,8 @@ export function build(ctx = {}) {
  * ========================================================================== */
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.46, y: 0, z: -0.3 }),
-  max: Object.freeze({ x: 0.46, y: 0.4, z: 0.22 }),
+  min: Object.freeze({ x: -0.092, y: 0, z: -0.244 }),
+  max: Object.freeze({ x: 0.092, y: 0.384, z: 0.244 }),
 });
 
 const COLLIDERS = Object.freeze([

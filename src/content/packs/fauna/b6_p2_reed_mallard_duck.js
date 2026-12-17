@@ -18,14 +18,14 @@
  *   and bipedal `motionFit` (`preset: 'humanoid'`, L/R contacts + `muzzle` bill anchor).
  */
 
+import { Euler, Quaternion, Vector3 } from 'three';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import {
   axialProfile,
   sculptor,
   loftSocketPlug,
 } from '../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
+import { jointLimits, commitJoint } from '../../../core/creature_motion/JointConstraints.js';
 import { NaturalFaunaSizeTierArchetypeBase } from '../../../registry/PolymorphicBaseClasses.js';
 import { CONTRACT_VERSION } from '../../../contracts/validators.js';
 
@@ -82,11 +82,7 @@ const PAL = Object.freeze({
   footOrange: 0xe35a1e,
   footBright: 0xf27a35,
   footWeb: 0xc74718,
-  // Oral cavity anatomy (matching oralSculpt throat 0x351d29)
-  throat: 0x351d29,
-  palate: 0x8f434a,
-  gum: 0xb55d62,
-  tongue: 0xd97a7e,
+  billInner: 0x9b6816,
 });
 
 function shadeEmeraldHead(x, y, z) {
@@ -119,7 +115,7 @@ function shadeMallardBody(x, y, z, v = 0) {
 export const DUCK_MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'forage',
-  strideHz: 2.35,
+  strideHz: 1.55,
   sway: 0.085,
   lateral: 0.068,
   counter: 0.055,
@@ -155,21 +151,24 @@ export const DUCK_AVAILABLE_ACTIONS = Object.freeze([
 export const DUCK_JOINT_LIMITS = Object.freeze({
   neck_0: jointLimits('neck_0', false, { rx: [-0.45, 0.55], ry: [-0.65, 0.65], rz: [-0.25, 0.25] }),
   head: jointLimits('head', false, { rx: [-0.35, 0.45], ry: [-0.55, 0.55], rz: [-0.22, 0.22] }),
-  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-1.1, 0.9] }),
-  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-0.9, 1.1] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.26] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-1.8, 1.8], ry: [-1.8, 1.8], rz: [-2.8, 2.8] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-1.8, 1.8], ry: [-1.8, 1.8], rz: [-2.8, 2.8] }),
 });
 
-// Continuous streamlined mallard drake profile [z, centreY, rx, ry] from curled tail (-28) to broad bill (+34)
+// Continuous streamlined mallard drake profile [z, centreY, rx, ry] from curled tail (-28) to broad flat bill (+36)
 const DUCK_SECTIONS = axialProfile([
   [-28, 19.0, 2.8, 3.0],
   [-20, 17.5, 7.6, 6.6],
   [-8, 16.5, 11.4, 9.2],
   [6, 18.0, 11.2, 9.4],
   [14, 24.5, 6.8, 7.0],
-  [18, 32.5, 6.8, 6.8],
-  [24, 33.0, 7.4, 7.2],
-  [30, 32.6, 6.6, 5.6],
-  [34, 32.2, 4.8, 3.6],
+  [18, 32.5, 6.6, 6.6],
+  [23, 33.2, 6.8, 6.6],
+  [26, 32.2, 4.4, 2.6],
+  [30, 31.6, 4.0, 2.0],
+  [34, 31.3, 3.8, 1.7],
+  [36, 31.2, 2.8, 1.3],
 ]);
 
 // Bipedal avian motionFit (`preset: 'humanoid'`, L/R webbed foot contacts at y = 0 + bill anchor)
@@ -222,50 +221,146 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
   }
 }
 
-export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 32, 16];
-  const mouth = oralSculpt(DUCK_SECTIONS, {
-    hinge: jawHinge,
-    lip: () => 33,
-    tip: 33,
-    baleen: false,
-    skin: (x, y, z) => {
-      if (z >= 25) {
-        if (z >= 33 && Math.abs(x) <= 2) return PAL.billNail;
-        return y >= 34 ? PAL.billBright : PAL.billGold;
+const _AX_Y = new Vector3(0, 1, 0);
+const _AX_Z = new Vector3(0, 0, 1);
+const _Q1 = new Quaternion();
+const _Q2 = new Quaternion();
+const _Q3 = new Quaternion();
+const _WING_EULER = new Euler(0, 0, 0, 'XYZ');
+
+function smoothstep(v) {
+  return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+}
+
+function jointsMap(joints) {
+  if (!joints) return null;
+  return Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+}
+
+function applyMallardMotion(joints, t, clip, params) {
+  const byName = jointsMap(joints);
+  if (!byName) return;
+  const elapsed = Math.max(0, params?.actionElapsed ?? params?.attackElapsed ?? t);
+  const isWalk = clip === 'walk' || clip === 'run' || clip === 'backstep';
+  const isRun = clip === 'run';
+  const isAir =
+    clip === 'fly' ||
+    clip === 'fly_flap' ||
+    clip === 'fly_glide' ||
+    clip === 'takeoff' ||
+    clip === 'land' ||
+    clip === 'attack_wing_gust';
+  const air =
+    clip === 'takeoff'
+      ? smoothstep(elapsed / 0.65)
+      : clip === 'land'
+        ? 1 - smoothstep(elapsed / 0.65)
+        : clip === 'attack_wing_gust'
+          ? Math.sin(Math.min(1, elapsed / 0.85) * Math.PI)
+          : isAir
+            ? 1
+            : 0;
+  const hz = isRun ? 2.4 : DUCK_MOTION_PROFILE.strideHz;
+  const phase = elapsed * Math.PI * 2 * hz;
+  const waddle = isWalk ? (isRun ? 1.15 : 1.0) : 0;
+  const isAttack = clip === 'attack' || clip === 'attack_bite' || clip === 'special';
+  const flare = isAttack ? 0.32 * Math.sin(Math.min(1, (elapsed % 0.9) / 0.78) * Math.PI) : 0;
+  const spreadAmt = Math.max(air, flare);
+  const set = (name, rx, ry, rz) => {
+    const j = byName[name];
+    if (!j) return;
+    if (rx != null) j.rotation.x = rx;
+    if (ry != null) j.rotation.y = ry;
+    if (rz != null) j.rotation.z = rz;
+    commitJoint(j);
+  };
+  if (isWalk) {
+    const step = Math.sin(phase);
+    const liftL = Math.max(0, -step);
+    const liftR = Math.max(0, step);
+    const pelvis = byName.pelvis;
+    if (pelvis) {
+      pelvis.position.y = pelvis.pivotLocal.y + 0.008 * Math.abs(step) * waddle;
+      pelvis.position.x = pelvis.pivotLocal.x + 0.014 * step * waddle;
+      pelvis.rotation.z = 0.1 * step * waddle;
+      pelvis.rotation.y = -0.09 * step * waddle;
+      commitJoint(pelvis);
+    }
+    set('leg_L_upper', 0.44 * step * waddle - 0.18 * liftL, 0, 0);
+    set('leg_L_lower', 0.36 * liftL * waddle, 0, 0);
+    set('foot_L', -0.26 * step * waddle - 0.12 * liftL, 0, 0);
+    set('leg_R_upper', -0.44 * step * waddle - 0.18 * liftR, 0, 0);
+    set('leg_R_lower', 0.36 * liftR * waddle, 0, 0);
+    set('foot_R', 0.26 * step * waddle - 0.12 * liftR, 0, 0);
+    set('neck_0', 0.14 * Math.cos(phase * 2) * waddle, null, -0.06 * step * waddle);
+    set('head', -0.1 * Math.cos(phase * 2) * waddle, null, null);
+    set('tail_0', 0.06 * Math.abs(step), 0.16 * step * waddle, null);
+  }
+  const flap =
+    clip === 'fly_glide'
+      ? 0.08 * Math.sin(elapsed * 2.2)
+      : air > 0.01
+        ? 0.58 * Math.sin(elapsed * 10.2)
+        : 0.03 * Math.sin(phase);
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    const sh = byName[`wing_${tag}_shoulder`];
+    if (sh) {
+      if (spreadAmt <= 0.01) {
+        sh.rotation.x = 0.02 * Math.sin(phase) * waddle;
+        sh.rotation.y = 0;
+        sh.rotation.z = s * (-0.02 + 0.03 * flap);
+      } else {
+        _Q1.setFromAxisAngle(_AX_Z, s * (0.14 * air + flap * spreadAmt));
+        _Q2.setFromAxisAngle(_AX_Y, -s * 1.4 * spreadAmt);
+        _Q3.setFromAxisAngle(_AX_Z, s * 1.42 * air);
+        _WING_EULER.setFromQuaternion(_Q1.multiply(_Q2).multiply(_Q3), 'XYZ');
+        sh.rotation.x = _WING_EULER.x;
+        sh.rotation.y = _WING_EULER.y;
+        sh.rotation.z = _WING_EULER.z;
       }
-      return shadeEmeraldHead(x, y, z);
-    },
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
+      commitJoint(sh);
+    }
+    set(`wing_${tag}_inner`, 0, 0, spreadAmt > 0.01 ? s * 0.24 * flap * air : 0);
+    set(`wing_${tag}_wrist`, 0, 0, spreadAmt > 0.01 ? s * 0.18 * flap * air : 0);
+    set(`wing_${tag}_tip`, 0, 0, spreadAmt > 0.01 ? s * 0.12 * flap * air : 0);
+  }
+  const jaw = byName.jaw;
+  if (jaw && jaw.rotation.x > 0.26) {
+    jaw.rotation.x = 0.26;
+    commitJoint(jaw);
+  }
+}
+
+function wrapMallardHandle(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateMallard(t, clip = 'idle', params) {
+    const out = baseAnimate(t, clip, params);
+    if (out !== false) applyMallardMotion(handle.joints, t, clip, params);
+    return out;
+  };
+  handle.bindMotion = function bindMallardMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    driver.update = function updateMallard(t, clip = 'idle', params) {
+      const out = baseUpdate(t, clip, params);
+      if (out !== false) applyMallardMotion(driver.handle?.joints, t, clip, params);
+      return out;
+    };
+    return driver;
+  };
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  const jawHinge = [0, 31, 26];
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
-    oral: mouth.meta,
     limits: DUCK_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? DUCK_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? DUCK_MOTION_PROFILE,
     availableActions: ctx.availableActions ?? DUCK_AVAILABLE_ACTIONS,
-    solve(n, t, clip) {
-      // 4-segment wing flap & fold kinematics for fly/swim/waddle
-      const isFly = clip === 'fly' || clip === 'fly_flap' || clip === 'takeoff' || clip === 'attack_wing_gust';
-      const isGlide = clip === 'fly_glide';
-      if (n.name.startsWith('wing_')) {
-        const s = n.side;
-        const flap = isFly ? Math.sin(t * 8.5) : isGlide ? 0.12 * Math.sin(t * 2) : 0.04 * Math.sin(t * 2.5);
-        if (n.name.endsWith('_shoulder')) {
-          n.rotation.z = s * (isFly ? 0.55 * flap : isGlide ? 0.15 : -0.12 + 0.05 * flap);
-        } else if (n.name.endsWith('_inner')) {
-          n.rotation.z = s * (isFly ? 0.45 * Math.sin(t * 8.5 - 0.45) : 0);
-        } else if (n.name.endsWith('_wrist')) {
-          n.rotation.z = s * (isFly ? 0.4 * Math.sin(t * 8.5 - 0.9) : 0);
-        } else if (n.name.endsWith('_tip')) {
-          n.rotation.z = s * (isFly ? 0.35 * Math.sin(t * 8.5 - 1.35) : 0);
-        }
-      }
-    },
   });
 
   const part = sculptor(rigHandle);
@@ -340,170 +435,156 @@ export function buildVisual(ctx = {}) {
     );
   }
 
-  // 2. HEAD: Iridescent emerald-green drake head + broad flat ginger-yellow upper bill (`oralSculpt.upper`)
+  // 2. HEAD: Rounded iridescent emerald-green drake head + clean broad flat golden-yellow upper bill
   const headPlug = loftSocketPlug(DUCK_SECTIONS, 18, -1, 0.36, 2);
   part(
     'head',
     'neck_0',
     [0, 32, 18],
-    [evenLo(-12), evenLo(24), evenLo(Math.min(10, headPlug.from))],
-    [12, 42, 36],
+    [evenLo(-10), evenLo(24), evenLo(Math.min(12, headPlug.from))],
+    [10, 42, 38],
     ({ point, loft }) => {
       headPlug.draw(loft, PAL.emeraldDark);
-      // Solid cranial throat housing behind jaw hinge
-      fillEllipsoid(point, 0, 32, 15, 9.6, 7.2, 6.6, PAL.throat);
+      // Rounded emerald-green cranium & nape (pure metallic green, zero purple cap)
+      fillEllipsoid(point, 0, 32.8, 19.5, 6.4, 6.4, 5.4, shadeEmeraldHead);
 
-      loft(DUCK_SECTIONS, 18, 34, (x, y, z, v, u, depth) => {
-        if (z >= jawHinge[2] && z <= 33) {
-          return mouth.upper(x, y, z, v, u, depth);
-        }
-        if (z >= 25) {
-          if (z >= 33 && Math.abs(x) <= 2) return PAL.billNail;
-          return y >= 34 ? PAL.billBright : PAL.billGold;
+      loft(DUCK_SECTIONS, 18, 36, (x, y, z) => {
+        if (z >= 26) {
+          if (y < 31) return null;
+          if (z >= 35 && Math.abs(x) <= 1) return PAL.billNail;
+          return y >= 32 ? PAL.billBright : PAL.billGold;
         }
         return shadeEmeraldHead(x, y, z);
       });
 
-      mouth.dentition({ point }, true);
+      // Subtle nostrils on upper bill
+      point(-1, 33, 29, PAL.billNail);
+      point(1, 33, 29, PAL.billNail);
 
       // Glossy dark mallard eyes with crisp white glint
       for (const s of [-1, 1]) {
+        point(s * 6, 35, 22, PAL.eyeDark);
         point(s * 6, 36, 22, PAL.eyeDark);
-        point(s * 6, 37, 22, PAL.eyeDark);
-        point(s * 6, 37, 23, PAL.eyeGlint);
+        point(s * 6, 36, 23, PAL.eyeGlint);
       }
     }
   );
 
-  // 3. JAW: Independent hinged lower ginger-yellow duck bill (`oralSculpt.lower` + condyle)
+  // 3. JAW: Clean hinged lower golden-yellow duck bill (keratin only, zero pink or teeth)
   part(
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-10), evenLo(24), evenLo(12)],
-    [10, 36, 35],
-    ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
-      loft(DUCK_SECTIONS, jawHinge[2], 33, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
-      );
-      mouth.dentition({ point }, false);
+    [evenLo(-6), evenLo(28), evenLo(24)],
+    [6, 33, 37],
+    ({ loft, rod }) => {
+      rod([[-1.5, 30.2, 26.5, 1.2], [1.5, 30.2, 26.5, 1.2]], PAL.billInner);
+      loft(DUCK_SECTIONS, 26, 35, (x, y, z) => {
+        if (y >= 31) return null;
+        return z >= 34 ? PAL.billShadow : PAL.billGold;
+      });
     }
   );
 
-  // 4. STRICT 4-SEGMENT AVIAN WINGS: wing_L/R_shoulder -> inner -> wrist -> tip
-  // Features silver-grey scapulars, iridescent blue-violet speculum bordered in white & black, and dark primaries.
+  // 4. SOLID 4-SEGMENT FOLDED AVIAN WINGS: wing_L/R_shoulder -> inner -> wrist -> tip
+  // Curved layered feather plates hugging the flanks with iridescent blue-violet speculum patch.
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const x0 = s * 10;
-    const x1 = s * 18;
-    const x2 = s * 27;
-    const x3 = s * 36;
 
-    // Segment 1: wing shoulder
+    // Segment 1: wing shoulder (snug brown-slate scapulars)
     part(
       `wing_${side}_shoulder`,
       'torso',
-      [x0, 20, 4],
-      [evenLo(Math.min(x0, x1) - 3), evenLo(14), evenLo(-6)],
-      [Math.max(x0, x1) + 3, 25, 10],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x0, 20, 4, 3.0],
-            [x1, 20, 2, 2.6],
-          ],
-          PAL.backBrown
-        );
-        for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) {
-          for (let z = -3; z <= 6; z++) {
-            point(x, 19, z, PAL.bodySilver);
-            point(x, 20, z, z <= 0 ? PAL.backBrown : PAL.bodyLight);
+      [s * 10, 19, 6],
+      [evenLo(s < 0 ? -15 : 5), evenLo(12), evenLo(-2)],
+      [s < 0 ? -5 : 15, 26, 12],
+      ({ point }) => {
+        for (let z = 0; z <= 10; z++) {
+          const [cy, rx] = DUCK_SECTIONS(z);
+          const yLo = Math.round(cy - 3.5);
+          const yHi = Math.round(cy + 5.5);
+          for (let y = yLo; y <= yHi; y++) {
+            const dy = Math.abs(y - (cy + 1)) / 5.5;
+            const xOut = s * Math.round(rx + 1.4 - dy * dy * 2.2);
+            const topCol = y >= yHi - 2 ? PAL.backBrown : PAL.bodySilver;
+            point(xOut, y, z, topCol);
+            point(xOut - s, y, z, PAL.bodySlate);
+            point(xOut - s * 2, y, z, PAL.underCore);
           }
         }
       }
     );
 
-    // Segment 2: wing inner (displays the signature iridescent blue-violet speculum patch!)
+    // Segment 2: wing inner (layered coverts + iridescent blue-violet speculum bordered in white & black)
     part(
       `wing_${side}_inner`,
       `wing_${side}_shoulder`,
-      [x1, 20, 2],
-      [evenLo(Math.min(x1, x2) - 3), evenLo(14), evenLo(-10)],
-      [Math.max(x1, x2) + 3, 24, 8],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x1, 20, 2, 2.4],
-            [x2, 20, 1, 2.2],
-          ],
-          PAL.bodySlate
-        );
-        for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
-          for (let z = -7; z <= 4; z++) {
-            let col = PAL.bodySlate;
-            if (z === -7 || z === -1) col = PAL.specWhite;
-            else if (z === -6 || z === -2) col = PAL.specBlack;
-            else if (z >= -5 && z <= -3) col = (x & 1) === 0 ? PAL.specBlue : PAL.specViolet;
-            else if (z >= 1) col = PAL.backBrown;
-            point(x, 19, z, col);
-            point(x, 20, z, col);
+      [s * 11, 19, 0],
+      [evenLo(s < 0 ? -16 : 6), evenLo(11), evenLo(-14)],
+      [s < 0 ? -6 : 16, 26, 4],
+      ({ point }) => {
+        for (let z = -12; z <= 2; z++) {
+          const [cy, rx] = DUCK_SECTIONS(z);
+          const yLo = Math.round(cy - 3.5);
+          const yHi = Math.round(cy + 5.8);
+          for (let y = yLo; y <= yHi; y++) {
+            const dy = Math.abs(y - (cy + 1.2)) / 5.8;
+            const xOut = s * Math.round(rx + 1.6 - dy * dy * 2.2);
+            let col = ((z + y) & 2) === 0 ? PAL.bodyLight : PAL.bodySlate;
+            if (y >= yHi - 1) col = PAL.backBrown;
+            else if (z >= -9 && z <= -3 && y >= Math.round(cy - 2) && y <= Math.round(cy + 2)) {
+              if (z === -9 || z === -3) col = PAL.specWhite;
+              else if (z === -8 || z === -4) col = PAL.specBlack;
+              else col = (y & 1) === 0 ? PAL.specBlue : PAL.specViolet;
+            }
+            point(xOut, y, z, col);
+            point(xOut - s, y, z, PAL.bodySlate);
+            point(xOut - s * 2, y, z, PAL.underCore);
           }
         }
       }
     );
 
-    // Segment 3: wing wrist (outer speculum border & secondary flight feathers)
+    // Segment 3: wing wrist (tapering dark secondary flight feathers hugging rear flank)
     part(
       `wing_${side}_wrist`,
       `wing_${side}_inner`,
-      [x2, 20, 1],
-      [evenLo(Math.min(x2, x3) - 3), evenLo(14), evenLo(-11)],
-      [Math.max(x2, x3) + 3, 24, 6],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x2, 20, 1, 2.0],
-            [x3, 20, -1, 1.7],
-          ],
-          PAL.flightDark
-        );
-        for (let x = Math.min(x2, x3); x <= Math.max(x2, x3); x++) {
-          const t = Math.abs(x - x2) / Math.max(1, Math.abs(x3 - x2));
-          const zMin = Math.round(-8 + t * 2);
-          for (let z = zMin; z <= 3; z++) {
-            const col = z === zMin ? PAL.specWhite : z <= -3 ? PAL.flightDark : PAL.bodySlate;
-            point(x, 19, z, col);
-            point(x, 20, z, col);
+      [s * 10, 18, -12],
+      [evenLo(s < 0 ? -14 : 4), evenLo(12), evenLo(-22)],
+      [s < 0 ? -4 : 14, 25, -8],
+      ({ point }) => {
+        for (let z = -20; z <= -10; z++) {
+          const t = (-10 - z) / 10;
+          const [cy, rx] = DUCK_SECTIONS(z);
+          const yLo = Math.round(cy - 2.5 + t * 2.2);
+          const yHi = Math.round(cy + 5.0 - t * 1.4);
+          for (let y = yLo; y <= yHi; y++) {
+            const dy = Math.abs(y - (yLo + yHi) * 0.5) / Math.max(1, (yHi - yLo) * 0.5);
+            const xOut = s * Math.round(rx + 1.2 - t * 0.6 - dy * dy * 1.5);
+            const col = y === yLo ? PAL.specWhite : t > 0.45 ? PAL.flightDark : PAL.bodySlate;
+            point(xOut, y, z, col);
+            point(xOut - s, y, z, PAL.flightDark);
           }
         }
       }
     );
 
-    // Segment 4: wing tip (tapering dark primary pinions)
-    const x4 = s * 43;
+    // Segment 4: wing tip (tapering dark charcoal primary pinions resting cleanly over rump)
     part(
       `wing_${side}_tip`,
       `wing_${side}_wrist`,
-      [x3, 20, -1],
-      [evenLo(Math.min(x3, x4) - 2), evenLo(15), evenLo(-9)],
-      [Math.max(x3, x4) + 2, 23, 4],
-      ({ point, rod }) => {
+      [s * 7, 19, -20],
+      [evenLo(s < 0 ? -11 : 1), evenLo(14), evenLo(-28)],
+      [s < 0 ? -1 : 11, 24, -17],
+      ({ rod }) => {
         rod(
           [
-            [x3, 20, -1, 1.5],
-            [x4, 20, -3, 1.0],
+            [s * 7.2, 19.0, -19.0, 2.2],
+            [s * 5.2, 19.6, -22.5, 1.7],
+            [s * 3.0, 20.2, -25.8, 1.1],
           ],
           PAL.flightDark
         );
-        for (let x = Math.min(x3, x4); x <= Math.max(x3, x4); x++) {
-          const t = Math.abs(x - x3) / Math.max(1, Math.abs(x4 - x3));
-          const zMin = Math.round(-6 + t * 3);
-          for (let z = zMin; z <= 1; z++) {
-            point(x, 19, z, PAL.flightDark);
-            point(x, 20, z, z === 1 ? PAL.specBlack : PAL.flightDark);
-          }
-        }
       }
     );
   }
@@ -575,7 +656,7 @@ export function buildVisual(ctx = {}) {
     );
   }
 
-  return rigHandle.complete();
+  return wrapMallardHandle(rigHandle.complete());
 }
 
 export function build(ctx = {}) {
@@ -617,6 +698,10 @@ export const ASSET_ENTRY = Object.freeze({
   sizeTier: 'small_fauna',
   contractVersion: CONTRACT_VERSION,
   voxelSizeMeters: VOXEL_SIZE_M,
+  bounds: Object.freeze({
+    min: Object.freeze({ x: -0.135, y: 0, z: -0.325 }),
+    max: Object.freeze({ x: 0.135, y: 0.4, z: 0.325 }),
+  }),
   tags: Object.freeze(['fauna', 'wildlife', 'duck', 'mallard', 'avian', 'waterfowl']),
   motionProfile: DUCK_MOTION_PROFILE,
   availableActions: DUCK_AVAILABLE_ACTIONS,

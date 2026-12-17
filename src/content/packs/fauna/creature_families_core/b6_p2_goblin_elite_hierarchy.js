@@ -1,6 +1,7 @@
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { commitJoint } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
@@ -69,6 +70,8 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   idle: 'guard',
+  handAction: 'sword',
+  shield: true,
   strideHz: 1.38,
   sway: 0.056,
   stanceRoll: 0.032,
@@ -76,6 +79,9 @@ export const MOTION_PROFILE = Object.freeze({
   headBob: 0.048,
   jawOpen: 0.44,
   earTwitch: 0.22,
+  windup: 0.36,
+  strike: 0.18,
+  recovery: 0.46,
   availableActions: AVAILABLE_ACTIONS,
 });
 
@@ -284,11 +290,101 @@ function fillEllipsoid({ point }, cx, cy, cz, rx, ry, rz, shadeFn) {
   }
 }
 
+function smoothstep(v) {
+  return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+}
+
+function jointsMap(joints) {
+  if (!joints) return null;
+  return Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+}
+
+const GOBLIN_WEAPON_CLIPS = new Set([
+  'attack',
+  'attack_sweep',
+  'attack_cleave',
+  'attack_thrust',
+  'attack_smash',
+  'attack_cast',
+]);
+
+function applyGoblinWeaponSlash(joints, t, clip, params, hasShield, handAction) {
+  if (!GOBLIN_WEAPON_CLIPS.has(clip)) return;
+  const byName = jointsMap(joints);
+  if (!byName) return;
+  const w = 0.36;
+  const s = 0.18;
+  const r = 0.46;
+  const raw = params?.attackElapsed ?? params?.actionElapsed;
+  let elapsed = Math.max(0, raw ?? t);
+  if (raw == null) elapsed %= w + s + r;
+  const strike = smoothstep((elapsed - w) / s);
+  const load = smoothstep(elapsed / w) * (1 - strike);
+  const force = strike * (1 - smoothstep((elapsed - w - s) / r));
+  const set = (name, rx, ry, rz) => {
+    const j = byName[name];
+    if (!j) return;
+    if (rx != null) j.rotation.x = rx;
+    if (ry != null) j.rotation.y = ry;
+    if (rz != null) j.rotation.z = rz;
+    commitJoint(j);
+  };
+  set('torso', -0.08 * load + 0.16 * force, 0.22 * (load - force), null);
+  set('head', -0.06 * load + 0.06 * force, -0.14 * (load - force), null);
+  set('jaw', 0.14 * force, 0, 0);
+  if (handAction === 'staff') {
+    set('arm_R_upper', -1.25 * load - 0.72 * force, 0.28 * (load - force), 0.52 * load);
+    set('arm_R_lower', -0.45 * load - 0.18 * force, null, null);
+    set('arm_L_upper', -0.68 * load - 0.48 * force, null, -0.35 * load);
+  } else {
+    // High-back diagonal windup into sweeping cleaver slash across the front
+    set('arm_R_upper', -1.18 * load - 0.52 * force, 0.68 * load - 0.88 * force, 0.62 * load - 0.14 * force);
+    set('arm_R_lower', -0.82 * load - 0.18 * force, 0.2 * (load - force), -0.18 * force);
+    if (hasShield) {
+      // Raise notched war shield forward-inward to guard the chest during slash
+      set('arm_L_upper', -0.88 * load - 0.62 * force, 0.34 * load + 0.42 * force, -0.38 * (load + force));
+      set('arm_L_lower', -0.58 * load - 0.42 * force, null, null);
+    } else {
+      set('arm_L_upper', -0.45 * load + 0.22 * force, null, -0.25 * load);
+    }
+  }
+}
+
+function wrapGoblinHandle(handle, hasShield, handAction) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateGoblin(t, clip = 'idle', params) {
+    const out = baseAnimate(t, clip, params);
+    if (out !== false) applyGoblinWeaponSlash(handle.joints, t, clip, params, hasShield, handAction);
+    return out;
+  };
+  handle.bindMotion = function bindGoblinMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    driver.update = function updateGoblin(t, clip = 'idle', params) {
+      const out = baseUpdate(t, clip, params);
+      if (out !== false) applyGoblinWeaponSlash(driver.handle?.joints, t, clip, params, hasShield, handAction);
+      return out;
+    };
+    return driver;
+  };
+  return handle;
+}
+
 function buildGoblinEliteRig(id = ASSET_ID, ctx = {}) {
   const look = resolveLook(ctx);
   const pal = makePalette(look);
   const { spine, head, scaleW } = buildProfiles(look);
   const lodStep = ctx.lodLevel >= 1 ? 2 : 1;
+  const isCaster = look.specialty === 'mage' || look.specialty === 'shaman';
+  const isArcher = look.specialty === 'archer';
+  const handAction = isCaster ? 'staff' : isArcher ? 'spear' : 'sword';
+  const hasShield = !isCaster && !isArcher;
+  const lookMotionProfile = Object.freeze({
+    ...MOTION_PROFILE,
+    handAction,
+    shield: hasShield,
+  });
 
   const skinShade = (x, y, z, ny = 0, nx = 0) => {
     const n = hash3(x, y, z);
@@ -307,6 +403,11 @@ function buildGoblinEliteRig(id = ASSET_ID, ctx = {}) {
     tongue: pal.tongue,
   });
 
+  const isOuterLip = (x, z) => {
+    const [, rx] = head(z);
+    return Math.abs(x) >= rx - 2.0;
+  };
+
   const plugPelvisTorso = loftSocketPlug(spine, -4, -1, 0.42, 3);
   const plugTorsoNeck = loftSocketPlug(spine, 6, -1, 0.45, 3);
   const plugNeckHead = loftSocketPlug(head, 10, -1, 0.42, 3);
@@ -314,7 +415,7 @@ function buildGoblinEliteRig(id = ASSET_ID, ctx = {}) {
   const kernel = rig(id, VOXEL_SIZE, 'biped', ctx, {
     oral: mouth.meta,
     motionFit: MOTION_FIT,
-    motionProfile: MOTION_PROFILE,
+    motionProfile: lookMotionProfile,
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
   });
@@ -440,8 +541,14 @@ function buildGoblinEliteRig(id = ASSET_ID, ctx = {}) {
   part('head', 'neck', [0, 61, 10], [-13, 52, 2], [13, 80, 28], (draw) => {
     plugNeckHead.draw(draw.loft, pal.skinDark);
     draw.loft(head, 6, 25, (x, y, z, ny, nx, localY) => {
-      const c = mouth.upper(x, y, z, ny, nx, localY);
+      let c = mouth.upper(x, y, z, ny, nx, localY);
       if (c == null) return null;
+      if ((c === pal.gum || c === pal.palate) && isOuterLip(x, z)) {
+        c = skinShade(x, y, z, ny, nx);
+      }
+      if (c === mouth.meta.throat && (isOuterLip(x, z) || localY <= 1.5)) {
+        c = skinShade(x, y, z, ny, nx);
+      }
       // Shaman warpaint stripes on cheeks & brow
       if (look.specialty === 'shaman' && z >= 14 && z <= 20 && Math.abs(x) >= 4 && y >= 59 && y <= 64 && y % 2 === 0) {
         return pal.warpaint;
@@ -533,9 +640,16 @@ function buildGoblinEliteRig(id = ASSET_ID, ctx = {}) {
 
   // 5. JAW (independent articulated lower jaw carved by oralSculpt + tusks)
   part('jaw', 'head', [0, 56, 12], [-9, 50, 10], [9, 60, 26], (draw) => {
-    draw.loft(head, 11, 24, mouth.lower);
+    draw.loft(head, 11, 24, (x, y, z, ny, nx, depth) => {
+      const c = mouth.lower(x, y, z, ny, nx, depth);
+      if (c == null) return null;
+      if ((c === pal.gum || c === pal.tongue) && (isOuterLip(x, z) || depth <= 1.2)) {
+        return skinShade(x, y, z, ny, nx);
+      }
+      return c;
+    });
     mouth.dentition(draw, false);
-    mouth.condyle(draw);
+    draw.rod([[-2.6, 56.5, 12, 1.8], [2.6, 56.5, 12, 1.8]], pal.skinDark);
 
     // Protruding lower goblin tusks
     for (const side of [-1, 1]) {
@@ -776,7 +890,7 @@ function buildGoblinEliteRig(id = ASSET_ID, ctx = {}) {
   handle.look = Object.freeze({ ...look });
   handle.lodLevel = ctx.lodLevel ?? 0;
   handle.lodStep = lodStep;
-  return handle;
+  return wrapGoblinHandle(handle, hasShield, handAction);
 }
 
 export function buildVisual(ctx = {}) {

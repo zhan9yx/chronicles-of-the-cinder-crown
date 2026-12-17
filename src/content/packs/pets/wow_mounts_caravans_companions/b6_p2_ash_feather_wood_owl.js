@@ -18,9 +18,10 @@
  *   LOD (`LOD0` / `LOD1`), and full perch/flight/watch animations.
  */
 
+import { Euler, Quaternion, Vector3 } from 'three';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { commitJoint } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
@@ -36,7 +37,7 @@ export const VOXEL_SIZE_M = 0.011;
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
   idle: 'perch',
-  strideHz: 1.85,
+  strideHz: 1.5,
   wingAsymmetry: 0.05,
   glideRatio: 0.48,
   wingLag: 0.56,
@@ -112,16 +113,14 @@ const PALETTE = Object.freeze({
   eyeGold: 0xf2b724,
   eyeAmber: 0xd98a18,
   eyePupil: 0x121010,
-  beakHorn: 0x4a423a,
-  beakTip: 0x24201c,
+  beakRidge: 0x8f7646,
+  beakHorn: 0x4f463a,
+  beakTip: 0x201c18,
   legFeather: 0xc9bfb0,
   toeGray: 0x73695e,
   talonDark: 0x1d1a18,
   strapLeather: 0x6b3e22,
   brassRing: 0xd4a438,
-  gum: 0xa65c62,
-  palate: 0xb86e74,
-  tongue: 0xcc7f86,
 });
 
 function featherHash(x, y, z) {
@@ -292,25 +291,143 @@ function sculptOwlTalonFoot(draw, cx, cz) {
   draw.point(cx, 0, cz - 3, PALETTE.talonDark);
 }
 
+const _AX_Y = new Vector3(0, 1, 0);
+const _AX_Z = new Vector3(0, 0, 1);
+const _Q1 = new Quaternion();
+const _Q2 = new Quaternion();
+const _Q3 = new Quaternion();
+const _WING_EULER = new Euler(0, 0, 0, 'XYZ');
+
+function smoothstep(v) {
+  return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+}
+
+function jointsMap(joints) {
+  if (!joints) return null;
+  return Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+}
+
+function applyOwlMotion(joints, t, clip, params) {
+  const byName = jointsMap(joints);
+  if (!byName) return;
+  const elapsed = Math.max(0, params?.actionElapsed ?? params?.attackElapsed ?? t);
+  const isWalk = clip === 'walk' || clip === 'run' || clip === 'backstep';
+  const isRun = clip === 'run';
+  const isAir = clip === 'fly' || clip === 'fly_flap' || clip === 'fly_glide' || clip === 'takeoff' || clip === 'land' || clip === 'attack_wing_gust';
+  const air =
+    clip === 'takeoff'
+      ? smoothstep(elapsed / 0.7)
+      : clip === 'land'
+        ? 1 - smoothstep(elapsed / 0.7)
+        : clip === 'attack_wing_gust'
+          ? Math.sin(Math.min(1, elapsed / 0.9) * Math.PI)
+          : isAir
+            ? 1
+            : 0;
+  const hz = isRun ? 2.2 : motionProfile.strideHz;
+  const phase = elapsed * Math.PI * 2 * hz;
+  const walkAmt = isWalk ? (isRun ? 1.15 : 1.0) : 0;
+  const isAttack = clip === 'attack' || clip === 'special';
+  const flare = isAttack ? 0.36 * Math.sin(Math.min(1, (elapsed % 1.0) / 0.85) * Math.PI) : 0;
+  const spreadAmt = Math.max(air, flare);
+  const set = (name, rx, ry, rz) => {
+    const j = byName[name];
+    if (!j) return;
+    if (rx != null) j.rotation.x = rx;
+    if (ry != null) j.rotation.y = ry;
+    if (rz != null) j.rotation.z = rz;
+    commitJoint(j);
+  };
+  if (isWalk) {
+    const step = Math.sin(phase);
+    const liftL = Math.max(0, -step);
+    const liftR = Math.max(0, step);
+    const pelvis = byName.pelvis;
+    if (pelvis) {
+      pelvis.position.y = pelvis.pivotLocal.y + 0.008 * Math.abs(step) * walkAmt;
+      pelvis.rotation.z = 0.08 * step * walkAmt;
+      pelvis.rotation.y = -0.06 * step * walkAmt;
+      commitJoint(pelvis);
+    }
+    set('leg_L_upper', 0.42 * step * walkAmt - 0.16 * liftL, 0, 0);
+    set('leg_L_lower', 0.34 * liftL * walkAmt, 0, 0);
+    set('foot_L', -0.24 * step * walkAmt - 0.1 * liftL, 0, 0);
+    set('leg_R_upper', -0.42 * step * walkAmt - 0.16 * liftR, 0, 0);
+    set('leg_R_lower', 0.34 * liftR * walkAmt, 0, 0);
+    set('foot_R', 0.24 * step * walkAmt - 0.1 * liftR, 0, 0);
+    // Keep owl head steady and attentive while body sways
+    set('head', 0.06 * Math.cos(phase * 2) * walkAmt, 0.08 * step * walkAmt, -0.06 * step * walkAmt);
+    set('tail_0', -0.05 * Math.abs(step), 0.1 * step * walkAmt, null);
+  }
+  const flap =
+    clip === 'fly_glide'
+      ? 0.05 * Math.sin(elapsed * 2.0)
+      : air > 0.01
+        ? 0.54 * Math.sin(elapsed * 8.0)
+        : 0.02 * Math.sin(phase);
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    const sh = byName[`wing_${tag}_shoulder`];
+    if (sh) {
+      if (spreadAmt <= 0.01) {
+        sh.rotation.x = 0.02 * Math.sin(phase) * walkAmt;
+        sh.rotation.y = 0;
+        sh.rotation.z = s * (-0.02 + 0.02 * flap);
+      } else {
+        _Q1.setFromAxisAngle(_AX_Z, s * (0.14 * air + flap * spreadAmt));
+        _Q2.setFromAxisAngle(_AX_Y, -s * 1.42 * spreadAmt);
+        _Q3.setFromAxisAngle(_AX_Z, s * 1.42 * air);
+        _WING_EULER.setFromQuaternion(_Q1.multiply(_Q2).multiply(_Q3), 'XYZ');
+        sh.rotation.x = _WING_EULER.x;
+        sh.rotation.y = _WING_EULER.y;
+        sh.rotation.z = _WING_EULER.z;
+      }
+      commitJoint(sh);
+    }
+    set(`wing_${tag}_inner`, 0, 0, spreadAmt > 0.01 ? s * 0.22 * flap * air : 0);
+    set(`wing_${tag}_wrist`, 0, 0, spreadAmt > 0.01 ? s * 0.16 * flap * air : 0);
+    set(`wing_${tag}_tip`, 0, 0, spreadAmt > 0.01 ? s * 0.12 * flap * air : 0);
+  }
+  const jaw = byName.jaw;
+  if (jaw && jaw.rotation.x > 0.22) {
+    jaw.rotation.x = 0.22;
+    commitJoint(jaw);
+  }
+}
+
+function wrapOwlHandle(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateOwl(t, clip = 'idle', params) {
+    const out = baseAnimate(t, clip, params);
+    if (out !== false) applyOwlMotion(handle.joints, t, clip, params);
+    return out;
+  };
+  handle.bindMotion = function bindOwlMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    driver.update = function updateOwl(t, clip = 'idle', params) {
+      const out = baseUpdate(t, clip, params);
+      if (out !== false) applyOwlMotion(driver.handle?.joints, t, clip, params);
+      return out;
+    };
+    return driver;
+  };
+  return handle;
+}
+
 export function buildVisual(ctx = {}) {
-  const hinge = [0, 29, 18];
-  const mouth = oralSculpt(headProfile, {
-    hinge,
-    lip: (z) => Math.round(28.8 - Math.max(0, z - 18) * 0.25),
-    tip: 21,
-    baleen: false,
-    skin: shadeOwlHead,
-    gum: PALETTE.gum,
-    palate: PALETTE.palate,
-    tongue: PALETTE.tongue,
-  });
+  const hinge = [0, 28, 18];
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
-    oral: mouth.meta,
     lodStep: 2,
     motionProfile,
     motionFit,
     availableActions,
+    limits: {
+      jaw: { rx: [0, 0.22] },
+      wing_L_shoulder: { rx: [-1.8, 1.8], ry: [-1.8, 1.8], rz: [-2.8, 2.8] },
+      wing_R_shoulder: { rx: [-1.8, 1.8], ry: [-1.8, 1.8], rz: [-2.8, 2.8] },
+    },
   });
   const part = sculptor(model);
 
@@ -351,7 +468,7 @@ export function buildVisual(ctx = {}) {
   // 5. Broad Rounded Owl Head with Sculpted Facial Disc, Large Golden-Amber Eyes, and Hooked Upper Beak
   const headPlug = loftSocketPlug(headProfile, 8, -1, 0.40, 2);
   part('head', 'neck_0', [0, 31, 8], [-10, 24, 1], [10, 41, 24], (draw) => {
-    draw.loft(headProfile, 5, 22, mouth.upper);
+    draw.loft(headProfile, 5, 17, shadeOwlHead);
     headPlug.draw(draw.loft, PALETTE.ashDark);
     // Large forward-facing golden-amber owl eyes inside the sculpted facial disc
     for (const s of [-1, 1]) {
@@ -361,6 +478,9 @@ export function buildVisual(ctx = {}) {
           const isInner = Math.abs(dx) + Math.abs(dy) === 1;
           const col = isPupil ? PALETTE.eyePupil : isInner ? PALETTE.eyeGold : PALETTE.eyeAmber;
           draw.point(s * 3 + dx, 32 + dy, 16, col);
+          if (Math.abs(dx) + Math.abs(dy) <= 1) {
+            draw.point(s * 3 + dx, 32 + dy, 17, col);
+          }
         }
       }
       // Subtle dark facial eyebrow V-ridge framing the golden eyes
@@ -368,12 +488,36 @@ export function buildVisual(ctx = {}) {
       draw.point(s * 4, 34, 16, PALETTE.discRim);
       draw.point(s * 5, 33, 15, PALETTE.discRim);
     }
+    // Sharp compact downward-hooked dark horn/amber owl beak (zero pink)
+    for (let x = -1; x <= 1; x++) {
+      draw.point(x, 29, 18, PALETTE.beakHorn);
+      draw.point(x, 30, 18, x === 0 ? PALETTE.beakRidge : PALETTE.beakHorn);
+      draw.point(x, 29, 19, PALETTE.beakHorn);
+    }
+    draw.point(0, 31, 18, PALETTE.beakRidge);
+    draw.point(0, 30, 19, PALETTE.beakRidge);
+    draw.point(-1, 28, 19, PALETTE.beakHorn);
+    draw.point(0, 28, 19, PALETTE.beakHorn);
+    draw.point(1, 28, 19, PALETTE.beakHorn);
+    draw.point(0, 29, 20, PALETTE.beakRidge);
+    draw.point(0, 28, 20, PALETTE.beakHorn);
+    draw.point(0, 27, 20, PALETTE.beakTip);
+    draw.point(0, 28, 21, PALETTE.beakTip);
+    draw.point(0, 27, 21, PALETTE.beakTip);
+    draw.point(0, 26, 21, PALETTE.beakTip);
   });
 
-  // 6. Articulated Lower Hooked Owl Mandible (`jaw`) with Condyle Plug and Tongue
-  part('jaw', 'head', hinge, [-4, 26, 16], [4, 31, 22], (draw) => {
-    mouth.condyle({ rod: draw.rod });
-    draw.loft(headProfile, 17, 21, mouth.lower);
+  // 6. Articulated Compact Lower Hooked Owl Mandible (`jaw`) with tucked interior hinge core
+  part('jaw', 'head', hinge, [-3, 25, 16], [3, 30, 22], (draw) => {
+    for (let z = 16; z <= 18; z++) {
+      for (let y = 27; y <= 28; y++) {
+        for (let x = -1; x <= 1; x++) {
+          draw.point(x, y, z, z === 16 ? PALETTE.ashDark : PALETTE.beakTip);
+        }
+      }
+    }
+    draw.point(0, 27, 19, PALETTE.beakHorn);
+    draw.point(0, 27, 20, PALETTE.beakTip);
   });
 
   // 7 & 8. Expressive Feathered Owl Ear Tufts (`ear_L`, `ear_R`)
@@ -452,7 +596,7 @@ export function buildVisual(ctx = {}) {
       dispose();
     };
   }
-  return handle;
+  return wrapOwlHandle(handle);
 }
 
 export function build(ctx = {}) {

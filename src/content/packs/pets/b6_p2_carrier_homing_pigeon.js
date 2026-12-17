@@ -19,14 +19,14 @@
  *   paired with `JointConstraints` (`jointLimits`) and bipedal `motionFit` (`preset: 'humanoid'`).
  */
 
+import { Euler, Quaternion, Vector3 } from 'three';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import {
   axialProfile,
   sculptor,
   loftSocketPlug,
 } from '../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
+import { jointLimits, commitJoint } from '../../../core/creature_motion/JointConstraints.js';
 import { TameablePetArchetypeBase } from '../../../registry/PolymorphicBaseClasses.js';
 import { CONTRACT_VERSION } from '../../../contracts/validators.js';
 
@@ -80,11 +80,6 @@ const PAL = Object.freeze({
   footBright: 0xeb8890,
   footShadow: 0xb34f58,
   clawDark: 0x3b3133,
-  // Oral cavity anatomy (matching oralSculpt throat 0x351d29)
-  throat: 0x351d29,
-  palate: 0x8f434a,
-  gum: 0xb55d62,
-  tongue: 0xd97a7e,
 });
 
 function shadeIridescentNeck(x, y, z) {
@@ -122,7 +117,7 @@ function shadePigeonHead(x, y, z) {
 export const PIGEON_MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'perch',
-  strideHz: 2.8,
+  strideHz: 1.42,
   sway: 0.06,
   lateral: 0.048,
   counter: 0.045,
@@ -157,21 +152,23 @@ export const PIGEON_AVAILABLE_ACTIONS = Object.freeze([
 export const PIGEON_JOINT_LIMITS = Object.freeze({
   neck_0: jointLimits('neck_0', false, { rx: [-0.48, 0.58], ry: [-0.7, 0.7], rz: [-0.28, 0.28] }),
   head: jointLimits('head', false, { rx: [-0.38, 0.48], ry: [-0.62, 0.62], rz: [-0.25, 0.25] }),
-  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.42, 0.42], ry: [-0.52, 0.52], rz: [-1.15, 0.95] }),
-  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.42, 0.42], ry: [-0.52, 0.52], rz: [-0.95, 1.15] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.22] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-1.8, 1.8], ry: [-1.8, 1.8], rz: [-2.8, 2.8] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-1.8, 1.8], ry: [-1.8, 1.8], rz: [-2.8, 2.8] }),
 });
 
-// Continuous plump homing pigeon axial profile [z, centreY, rx, ry] from fan tail (-27) to beak tip (+32)
+// Continuous plump homing pigeon axial profile [z, centreY, rx, ry] from fan tail (-27) to slender beak (+30)
 const PIGEON_SECTIONS = axialProfile([
   [-27, 17.5, 4.2, 2.0],
   [-17, 16.5, 6.8, 5.8],
   [-6, 17.0, 10.2, 8.8],
   [6, 19.5, 10.6, 9.4],
-  [12, 25.5, 7.2, 7.2],
-  [17, 31.0, 7.4, 7.4],
-  [23, 31.2, 6.0, 5.8],
-  [28, 30.8, 4.4, 4.4],
-  [32, 30.4, 2.8, 2.6],
+  [12, 25.5, 6.6, 6.6],
+  [17, 31.0, 6.2, 6.2],
+  [21, 31.4, 5.0, 4.8],
+  [24, 30.8, 2.6, 2.4],
+  [27, 30.4, 1.4, 1.3],
+  [30, 30.2, 0.9, 0.9],
 ]);
 
 // Bipedal avian motionFit (`preset: 'humanoid'`, L/R 3-toed pink feet at y = 0 + beak anchor)
@@ -224,58 +221,146 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
   }
 }
 
+const _AX_Y = new Vector3(0, 1, 0);
+const _AX_Z = new Vector3(0, 0, 1);
+const _Q1 = new Quaternion();
+const _Q2 = new Quaternion();
+const _Q3 = new Quaternion();
+const _WING_EULER = new Euler(0, 0, 0, 'XYZ');
+
+function smoothstep(v) {
+  return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+}
+
+function jointsMap(joints) {
+  if (!joints) return null;
+  return Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+}
+
+function applyPigeonMotion(joints, t, clip, params) {
+  const byName = jointsMap(joints);
+  if (!byName) return;
+  const elapsed = Math.max(0, params?.actionElapsed ?? params?.attackElapsed ?? t);
+  const isWalk = clip === 'walk' || clip === 'run' || clip === 'backstep';
+  const isRun = clip === 'run';
+  const isAir =
+    clip === 'fly' ||
+    clip === 'fly_flap' ||
+    clip === 'fly_glide' ||
+    clip === 'takeoff' ||
+    clip === 'land' ||
+    clip === 'attack_wing_gust';
+  const air =
+    clip === 'takeoff'
+      ? smoothstep(elapsed / 0.6)
+      : clip === 'land'
+        ? 1 - smoothstep(elapsed / 0.6)
+        : clip === 'attack_wing_gust'
+          ? Math.sin(Math.min(1, elapsed / 0.8) * Math.PI)
+          : isAir
+            ? 1
+            : 0;
+  const hz = isRun ? 2.55 : PIGEON_MOTION_PROFILE.strideHz;
+  const phase = elapsed * Math.PI * 2 * hz;
+  const strut = isWalk ? (isRun ? 1.15 : 1.0) : 0;
+  const isAttack = clip === 'attack' || clip === 'attack_bite' || clip === 'special';
+  const flare = isAttack ? 0.34 * Math.sin(Math.min(1, (elapsed % 0.85) / 0.72) * Math.PI) : 0;
+  const spreadAmt = Math.max(air, flare);
+  const set = (name, rx, ry, rz) => {
+    const j = byName[name];
+    if (!j) return;
+    if (rx != null) j.rotation.x = rx;
+    if (ry != null) j.rotation.y = ry;
+    if (rz != null) j.rotation.z = rz;
+    commitJoint(j);
+  };
+  if (isWalk) {
+    const step = Math.sin(phase);
+    const liftL = Math.max(0, -step);
+    const liftR = Math.max(0, step);
+    const pelvis = byName.pelvis;
+    if (pelvis) {
+      pelvis.position.y = pelvis.pivotLocal.y + 0.007 * Math.abs(step) * strut;
+      pelvis.rotation.z = 0.07 * step * strut;
+      pelvis.rotation.y = -0.075 * step * strut;
+      commitJoint(pelvis);
+    }
+    set('leg_L_upper', 0.44 * step * strut - 0.16 * liftL, 0, 0);
+    set('leg_L_lower', 0.36 * liftL * strut, 0, 0);
+    set('foot_L', -0.24 * step * strut - 0.1 * liftL, 0, 0);
+    set('leg_R_upper', -0.44 * step * strut - 0.16 * liftR, 0, 0);
+    set('leg_R_lower', 0.36 * liftR * strut, 0, 0);
+    set('foot_R', 0.24 * step * strut - 0.1 * liftR, 0, 0);
+    // Signature pigeon head-bob when strutting
+    set('neck_0', 0.22 * Math.sin(phase * 2) * strut, null, null);
+    set('head', -0.18 * Math.sin(phase * 2) * strut, null, null);
+    set('tail_0', -0.05 * Math.abs(step), 0.12 * step * strut, null);
+  }
+  const flap =
+    clip === 'fly_glide'
+      ? 0.06 * Math.sin(elapsed * 2.2)
+      : air > 0.01
+        ? 0.62 * Math.sin(elapsed * 12.2)
+        : 0.025 * Math.sin(phase);
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    const sh = byName[`wing_${tag}_shoulder`];
+    if (sh) {
+      if (spreadAmt <= 0.01) {
+        sh.rotation.x = 0.02 * Math.sin(phase) * strut;
+        sh.rotation.y = 0;
+        sh.rotation.z = s * (-0.02 + 0.025 * flap);
+      } else {
+        _Q1.setFromAxisAngle(_AX_Z, s * (0.16 * air + flap * spreadAmt));
+        _Q2.setFromAxisAngle(_AX_Y, -s * 1.4 * spreadAmt);
+        _Q3.setFromAxisAngle(_AX_Z, s * 1.44 * air);
+        _WING_EULER.setFromQuaternion(_Q1.multiply(_Q2).multiply(_Q3), 'XYZ');
+        sh.rotation.x = _WING_EULER.x;
+        sh.rotation.y = _WING_EULER.y;
+        sh.rotation.z = _WING_EULER.z;
+      }
+      commitJoint(sh);
+    }
+    set(`wing_${tag}_inner`, 0, 0, spreadAmt > 0.01 ? s * 0.22 * flap * air : 0);
+    set(`wing_${tag}_wrist`, 0, 0, spreadAmt > 0.01 ? s * 0.16 * flap * air : 0);
+    set(`wing_${tag}_tip`, 0, 0, spreadAmt > 0.01 ? s * 0.12 * flap * air : 0);
+  }
+  const jaw = byName.jaw;
+  if (jaw && jaw.rotation.x > 0.22) {
+    jaw.rotation.x = 0.22;
+    commitJoint(jaw);
+  }
+}
+
+function wrapPigeonHandle(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animatePigeon(t, clip = 'idle', params) {
+    const out = baseAnimate(t, clip, params);
+    if (out !== false) applyPigeonMotion(handle.joints, t, clip, params);
+    return out;
+  };
+  handle.bindMotion = function bindPigeonMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    driver.update = function updatePigeon(t, clip = 'idle', params) {
+      const out = baseUpdate(t, clip, params);
+      if (out !== false) applyPigeonMotion(driver.handle?.joints, t, clip, params);
+      return out;
+    };
+    return driver;
+  };
+  return handle;
+}
+
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 30, 14];
-  const mouth = oralSculpt(PIGEON_SECTIONS, {
-    hinge: jawHinge,
-    lip: () => 31,
-    tip: 31,
-    baleen: false,
-    skin: shadePigeonHead,
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
+  const jawHinge = [0, 30, 24];
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
-    oral: mouth.meta,
     limits: PIGEON_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? PIGEON_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? PIGEON_MOTION_PROFILE,
     availableActions: ctx.availableActions ?? PIGEON_AVAILABLE_ACTIONS,
-    solve(n, t, clip) {
-      const isFly =
-        clip === 'fly' ||
-        clip === 'fly_flap' ||
-        clip === 'takeoff' ||
-        clip === 'attack_wing_gust';
-      const isGlide = clip === 'fly_glide';
-      const isWalk = clip === 'walk' || clip === 'run';
-
-      // Crisp 4-segment homing pigeon wing kinematics
-      if (n.name.startsWith('wing_')) {
-        const s = n.side;
-        const beat = isFly ? Math.sin(t * 11.5) : isGlide ? 0.08 * Math.sin(t * 2.2) : 0.04 * Math.sin(t * 2.6);
-        if (n.name.endsWith('_shoulder')) {
-          n.rotation.z = s * (isFly ? 0.6 * beat : isGlide ? 0.14 : -0.12 + 0.04 * beat);
-        } else if (n.name.endsWith('_inner')) {
-          n.rotation.z = s * (isFly ? 0.48 * Math.sin(t * 11.5 - 0.44) : 0);
-        } else if (n.name.endsWith('_wrist')) {
-          n.rotation.z = s * (isFly ? 0.42 * Math.sin(t * 11.5 - 0.88) : 0);
-        } else if (n.name.endsWith('_tip')) {
-          n.rotation.z = s * (isFly ? 0.36 * Math.sin(t * 11.5 - 1.32) : 0);
-        }
-      }
-
-      // Signature pigeon head-bob when walking and subtle coo pulse on special
-      if (isWalk && n.name === 'neck_0') {
-        n.rotation.x += 0.14 * Math.sin(t * 9.0);
-      }
-      if (clip === 'special' && n.name === 'jaw') {
-        n.rotation.x = 0.18 * Math.max(0, Math.sin(t * 8.0));
-      }
-    },
   });
 
   const part = sculptor(rigHandle);
@@ -311,7 +396,7 @@ export function buildVisual(ctx = {}) {
           const [cy, w, h] = PIGEON_SECTIONS(pivot);
           const hubR = Math.max(2.0, Math.min(w, h) - 0.8);
           const dir = isTail ? 1 : -1;
-          const pZ = Math.max(-27, Math.min(32, pivot + dir * 3));
+          const pZ = Math.max(-27, Math.min(30, pivot + dir * 3));
           const [pCy] = PIGEON_SECTIONS(pZ);
           rod(
             [
@@ -336,165 +421,168 @@ export function buildVisual(ctx = {}) {
     );
   }
 
-  // 2. HEAD: Slate-blue head, white waxy cere, dark upper beak (`oralSculpt.upper`), amber-orange eyes
+  // 2. HEAD: Rounded slate-blue pigeon head, crisp white waxy cere, slender dark beak, amber-orange eyes
   const headPlug = loftSocketPlug(PIGEON_SECTIONS, 15, -1, 0.36, 2);
   part(
     'head',
     'neck_0',
     [0, 31, 15],
-    [evenLo(-11), evenLo(22), evenLo(Math.min(8, headPlug.from))],
-    [11, 40, 34],
+    [evenLo(-9), evenLo(23), evenLo(Math.min(10, headPlug.from))],
+    [9, 39, 33],
     ({ point, loft }) => {
       headPlug.draw(loft, PAL.slateDeep);
-      // Solid cranial throat housing behind jaw hinge (zero throat tear)
-      fillEllipsoid(point, 0, 31, 13, 9.2, 7.8, 6.8, (x, y, z) => (z <= jawHinge[2] ? PAL.throat : null));
+      // Rounded slate-blue cranium & nape (zero purple cap)
+      fillEllipsoid(point, 0, 31.2, 18.0, 5.8, 5.8, 5.0, (x, y, z) =>
+        hash3(x, y, z) > 0.45 ? PAL.slateMid : PAL.slateDeep
+      );
 
-      loft(PIGEON_SECTIONS, 15, 32, (x, y, z, v, u, depth) => {
-        if (z >= jawHinge[2] && z <= 31) {
-          return mouth.upper(x, y, z, v, u, depth);
+      loft(PIGEON_SECTIONS, 15, 24, shadePigeonHead);
+
+      // Prominent white waxy pigeon cere atop slender beak base
+      for (let x = -1; x <= 1; x++) {
+        point(x, 32, 23, PAL.cereWhite);
+        point(x, 32, 24, PAL.cereWhite);
+      }
+      // Slender tapered dark horn-slate upper pigeon beak (z = 24..31, zero thick snout or pink)
+      for (let z = 24; z <= 31; z++) {
+        const halfW = z <= 26 ? 1 : 0;
+        const col = z >= 29 ? PAL.beakTip : PAL.beakDark;
+        for (let x = -halfW; x <= halfW; x++) {
+          point(x, 31, z, col);
+          if (z <= 26 && x === 0) point(x, 32, z, z === 24 ? PAL.cereWhite : col);
         }
-        return shadePigeonHead(x, y, z);
-      });
-
-      mouth.dentition({ point }, true);
+      }
+      point(0, 30, 31, PAL.beakTip);
 
       // Warm amber-orange homing pigeon eyes with dark pupil & crisp glint
       for (const s of [-1, 1]) {
-        point(s * 6, 33, 20, PAL.eyeOrange);
-        point(s * 6, 34, 20, PAL.eyePupil);
-        point(s * 6, 34, 21, PAL.eyeGlint);
+        point(s * 5, 32, 20, PAL.eyeOrange);
+        point(s * 5, 33, 20, PAL.eyePupil);
+        point(s * 5, 33, 21, PAL.eyeGlint);
       }
     }
   );
 
-  // 3. JAW: Independent hinged lower beak (`oralSculpt.lower` + condyle)
+  // 3. JAW: Slender independent hinged lower dark-slate beak (zero pink or teeth)
   part(
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-9), evenLo(22), evenLo(10)],
-    [9, 34, 33],
-    ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
-      loft(PIGEON_SECTIONS, jawHinge[2], 31, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
-      );
-      mouth.dentition({ point }, false);
+    [evenLo(-4), evenLo(27), evenLo(21)],
+    [4, 33, 32],
+    ({ point }) => {
+      // Tucked interior hinge core strictly inside chin so LOD1 stays populated
+      for (let z = 22; z <= 24; z++) {
+        for (let y = 29; y <= 30; y++) {
+          for (let x = -1; x <= 1; x++) {
+            point(x, y, z, z === 22 ? PAL.slateDeep : PAL.beakDark);
+          }
+        }
+      }
+      for (let z = 25; z <= 30; z++) {
+        const col = z >= 29 ? PAL.beakTip : PAL.beakDark;
+        point(0, 30, z, col);
+        if (z <= 26) {
+          point(-1, 30, z, col);
+          point(1, 30, z, col);
+        }
+      }
     }
   );
 
-  // 4. MANDATORY 4-SEGMENT ARTICULATED WINGS: wing_L/R_shoulder -> inner -> wrist -> tip
-  // Slate-grey coverts with twin crisp dark rock-dove wing bars & dark charcoal primaries.
+  // 4. SOLID 4-SEGMENT FOLDED AVIAN WINGS: wing_L/R_shoulder -> inner -> wrist -> tip
+  // Curved slate-grey layered coverts with twin crisp dark rock-dove wing bars & charcoal primaries.
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const x0 = s * 9;
-    const x1 = s * 17;
-    const x2 = s * 25;
-    const x3 = s * 33;
-    const x4 = s * 40;
 
     // Segment 1: wing shoulder
     part(
       `wing_${side}_shoulder`,
       'torso',
-      [x0, 21, 3],
-      [evenLo(Math.min(x0, x1) - 3), evenLo(16), evenLo(-6)],
-      [Math.max(x0, x1) + 3, 25, 9],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x0, 21, 3, 2.7],
-            [x1, 21, 1, 2.4],
-          ],
-          PAL.slateMid
-        );
-        for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) {
-          for (let z = -3; z <= 5; z++) {
-            point(x, 20, z, PAL.slateLight);
-            point(x, 21, z, z === -2 ? PAL.wingBarDark : PAL.slateMid);
+      [s * 9, 20, 4],
+      [evenLo(s < 0 ? -14 : 4), evenLo(12), evenLo(-3)],
+      [s < 0 ? -4 : 14, 28, 10],
+      ({ point }) => {
+        for (let z = -1; z <= 8; z++) {
+          const [cy, rx] = PIGEON_SECTIONS(z);
+          const yLo = Math.round(cy - 3.5);
+          const yHi = Math.round(cy + 5.8);
+          for (let y = yLo; y <= yHi; y++) {
+            const dy = Math.abs(y - (cy + 1.2)) / 5.8;
+            const xOut = s * Math.round(rx + 1.4 - dy * dy * 2.1);
+            point(xOut, y, z, y >= yHi - 2 ? PAL.slateMid : PAL.slateLight);
+            point(xOut - s, y, z, PAL.slateMid);
+            point(xOut - s * 2, y, z, PAL.underCore);
           }
         }
       }
     );
 
-    // Segment 2: wing inner (displays the iconic twin dark rock-dove wing bars!)
+    // Segment 2: wing inner (iconic twin dark rock-dove wing bars)
     part(
       `wing_${side}_inner`,
       `wing_${side}_shoulder`,
-      [x1, 21, 1],
-      [evenLo(Math.min(x1, x2) - 3), evenLo(16), evenLo(-10)],
-      [Math.max(x1, x2) + 3, 25, 7],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x1, 21, 1, 2.2],
-            [x2, 21, 0, 2.0],
-          ],
-          PAL.slateMid
-        );
-        for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
-          for (let z = -7; z <= 4; z++) {
-            let col = PAL.slateLight;
-            if (z === -1 || z === -4) col = PAL.wingBarDark;
-            else if (z <= -6) col = PAL.flightDark;
-            else if (z >= 1) col = PAL.slateMid;
-            point(x, 20, z, PAL.slateMid);
-            point(x, 21, z, col);
+      [s * 10, 20, -1],
+      [evenLo(s < 0 ? -15 : 5), evenLo(11), evenLo(-14)],
+      [s < 0 ? -5 : 15, 28, 3],
+      ({ point }) => {
+        for (let z = -12; z <= 1; z++) {
+          const [cy, rx] = PIGEON_SECTIONS(z);
+          const yLo = Math.round(cy - 3.5);
+          const yHi = Math.round(cy + 6.0);
+          for (let y = yLo; y <= yHi; y++) {
+            const dy = Math.abs(y - (cy + 1.2)) / 6.0;
+            const xOut = s * Math.round(rx + 1.5 - dy * dy * 2.1);
+            let col = ((z + y) & 2) === 0 ? PAL.slateLight : PAL.slateMid;
+            if (z === -4 || z === -8) col = PAL.wingBarDark;
+            else if (z <= -10) col = PAL.flightDark;
+            point(xOut, y, z, col);
+            point(xOut - s, y, z, PAL.slateDeep);
+            point(xOut - s * 2, y, z, PAL.underCore);
           }
         }
       }
     );
 
-    // Segment 3: wing wrist (outer wing bar extension & dark secondary feathers)
+    // Segment 3: wing wrist (tapering dark secondary flight feathers)
     part(
       `wing_${side}_wrist`,
       `wing_${side}_inner`,
-      [x2, 21, 0],
-      [evenLo(Math.min(x2, x3) - 3), evenLo(16), evenLo(-11)],
-      [Math.max(x2, x3) + 3, 25, 5],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x2, 21, 0, 1.9],
-            [x3, 21, -2, 1.6],
-          ],
-          PAL.flightDark
-        );
-        for (let x = Math.min(x2, x3); x <= Math.max(x2, x3); x++) {
-          const t = Math.abs(x - x2) / Math.max(1, Math.abs(x3 - x2));
-          const zMin = Math.round(-8 + t * 2);
-          for (let z = zMin; z <= 2; z++) {
-            const col = z === -2 ? PAL.wingBarDark : z <= -4 ? PAL.flightDark : PAL.slateMid;
-            point(x, 20, z, PAL.slateDeep);
-            point(x, 21, z, col);
+      [s * 9, 19, -12],
+      [evenLo(s < 0 ? -14 : 4), evenLo(12), evenLo(-22)],
+      [s < 0 ? -4 : 14, 26, -8],
+      ({ point }) => {
+        for (let z = -20; z <= -10; z++) {
+          const t = (-10 - z) / 10;
+          const [cy, rx] = PIGEON_SECTIONS(z);
+          const yLo = Math.round(cy - 2.4 + t * 2.0);
+          const yHi = Math.round(cy + 4.8 - t * 1.4);
+          for (let y = yLo; y <= yHi; y++) {
+            const dy = Math.abs(y - (yLo + yHi) * 0.5) / Math.max(1, (yHi - yLo) * 0.5);
+            const xOut = s * Math.round(rx + 1.2 - t * 0.7 - dy * dy * 1.5);
+            point(xOut, y, z, z === -13 ? PAL.wingBarDark : PAL.flightDark);
+            point(xOut - s, y, z, PAL.slateDeep);
           }
         }
       }
     );
 
-    // Segment 4: wing tip (tapering dark charcoal primary pinions)
+    // Segment 4: wing tip (tapering dark charcoal primary pinions resting over tail base)
     part(
       `wing_${side}_tip`,
       `wing_${side}_wrist`,
-      [x3, 21, -2],
-      [evenLo(Math.min(x3, x4) - 2), evenLo(17), evenLo(-9)],
-      [Math.max(x3, x4) + 2, 24, 3],
-      ({ point, rod }) => {
+      [s * 6, 18, -20],
+      [evenLo(s < 0 ? -10 : 1), evenLo(14), evenLo(-28)],
+      [s < 0 ? -1 : 10, 23, -17],
+      ({ rod }) => {
         rod(
           [
-            [x3, 21, -2, 1.4],
-            [x4, 21, -4, 0.95],
+            [s * 6.4, 18.2, -19.0, 2.0],
+            [s * 4.5, 18.4, -22.5, 1.5],
+            [s * 2.6, 18.6, -25.8, 1.0],
           ],
           PAL.flightDark
         );
-        for (let x = Math.min(x3, x4); x <= Math.max(x3, x4); x++) {
-          const t = Math.abs(x - x3) / Math.max(1, Math.abs(x4 - x3));
-          const zMin = Math.round(-6 + t * 3);
-          for (let z = zMin; z <= 0; z++) {
-            point(x, 20, z, PAL.flightDark);
-            point(x, 21, z, z === 0 ? PAL.wingBarDark : PAL.flightDark);
-          }
-        }
       }
     );
   }
@@ -597,7 +685,7 @@ export function buildVisual(ctx = {}) {
     );
   }
 
-  return rigHandle.complete();
+  return wrapPigeonHandle(rigHandle.complete());
 }
 
 export function build(ctx = {}) {
@@ -642,6 +730,10 @@ export const ASSET_ENTRY = Object.freeze({
   sizeTier: 'tiny_critter',
   contractVersion: CONTRACT_VERSION,
   voxelSizeMeters: VOXEL_SIZE_M,
+  bounds: Object.freeze({
+    min: Object.freeze({ x: -0.1, y: 0, z: -0.236 }),
+    max: Object.freeze({ x: 0.1, y: 0.304, z: 0.236 }),
+  }),
   tags: Object.freeze(['pet', 'companion', 'pigeon', 'carrier', 'avian', 'messenger']),
   motionProfile: PIGEON_MOTION_PROFILE,
   availableActions: PIGEON_AVAILABLE_ACTIONS,

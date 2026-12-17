@@ -1,7 +1,7 @@
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import { axialProfile, sculptor, loftSocketPlug } from '../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
+import { jointLimits, commitJoint } from '../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
 import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../registry/PolymorphicBaseClasses.js';
@@ -9,7 +9,7 @@ import { ArticulatedCreatureSculptBase } from '../../../registry/PolymorphicBase
 export const ASSET_ID = 'c2_fauna_coastal_humpback_whale';
 export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c2_fauna_natural_wildlife';
-export const VOXEL_SIZE = 0.06;
+export const VOXEL_SIZE = 0.088;
 
 export const AVAILABLE_ACTIONS = Object.freeze([
   'idle',
@@ -34,12 +34,16 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
-  idle: 'coil',
-  tailLag: 0.88,
-  strideHz: 0.62,
-  sway: 0.085,
-  bob: 0.032,
-  jawOpen: 0.68,
+  idle: 'prowl',
+  tailLag: 0.78,
+  strideHz: 0.72,
+  sway: 0.06,
+  breathHz: 0.25,
+  breath: 0.025,
+  curiosity: 0.03,
+  windup: 0.75,
+  strike: 0.35,
+  recovery: 0.9,
   availableActions: AVAILABLE_ACTIONS,
 });
 
@@ -57,34 +61,9 @@ const WHALE_JOINT_LIMITS = Object.freeze({
   flipper_R_tip: jointLimits('fin_R_tip', false, { rx: [-0.35, 0.35], ry: [-0.3, 0.3], rz: [-0.5, 0.5] }),
 });
 
-export const MOTION_FIT = Object.freeze({
-  version: 1,
-  preset: 'gel',
-  contacts: Object.freeze([
-    Object.freeze({
-      id: 'base',
-      chain: Object.freeze(['body']),
-      at: Object.freeze([0, -0.84, 0]),
-      up: Object.freeze([0, 1, 0]),
-      forward: Object.freeze([0, 0, 1]),
-    }),
-  ]),
-  anchors: Object.freeze([
-    Object.freeze({
-      id: 'rostrum',
-      bone: 'head',
-      at: Object.freeze([0, 0, 2.0]),
-      up: Object.freeze([0, 1, 0]),
-      forward: Object.freeze([0, 0, 1]),
-    }),
-    Object.freeze({
-      id: 'dorsal_crown',
-      bone: 'body',
-      at: Object.freeze([0, 0.78, 0]),
-      up: Object.freeze([0, 1, 0]),
-      forward: Object.freeze([0, 0, 1]),
-    }),
-  ]),
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -4.356, y: 0, z: -6.38 }),
+  max: Object.freeze({ x: 4.356, y: 3.08, z: 6.38 }),
 });
 
 const PAL = Object.freeze({
@@ -233,6 +212,77 @@ function buildFlipperSegment(draw, side, xStart, xEnd, yStart, yEnd, zLeadStart,
   }
 }
 
+function jointsMap(joints) {
+  if (!joints) return null;
+  return Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+}
+
+function applyWhaleSwimPose(joints, t, clip, params) {
+  const byName = jointsMap(joints);
+  if (!byName) return;
+  const elapsed = Math.max(0, params?.actionElapsed ?? t);
+  const active =
+    clip === 'swim' || clip === 'walk' || clip === 'run' || clip === 'dive' || clip === 'surface' || clip === 'bank';
+  const fast = clip === 'run' || clip === 'dive';
+  const hz = fast ? 1.05 : active ? MOTION_PROFILE.strideHz : 0.34;
+  const phase = elapsed * Math.PI * 2 * hz;
+  const amp = fast ? 1.2 : active ? 1.0 : 0.28;
+  const set = (name, rx, ry, rz) => {
+    const j = byName[name];
+    if (!j) return;
+    if (rx != null) j.rotation.x = rx;
+    if (ry != null) j.rotation.y = ry;
+    if (rz != null) j.rotation.z = rz;
+    commitJoint(j);
+  };
+  // Dorsoventral (vertical) cetacean fluke wave along spine -> tail -> fluke
+  const body = byName.body;
+  if (body) {
+    body.position.y = body.pivotLocal.y + (active ? 0.28 : 0.08) * Math.sin(phase);
+    if (clip !== 'attack_breach_slam') {
+      body.rotation.x = (active ? 0.1 : 0.03) * Math.cos(phase) + (clip === 'dive' ? 0.28 : clip === 'surface' ? -0.24 : 0);
+      body.rotation.y = 0.035 * amp * Math.sin(phase * 0.5);
+    }
+    commitJoint(body);
+  }
+  set('head', -0.07 * amp * Math.cos(phase + 0.35), 0.025 * amp * Math.sin(phase * 0.5), null);
+  set('spine_1', 0.16 * amp * Math.sin(phase - 0.55), 0.02 * amp * Math.sin(phase), null);
+  set('spine_2', 0.22 * amp * Math.sin(phase - 1.15), 0.025 * amp * Math.sin(phase - 0.5), null);
+  set('tail_1', 0.3 * amp * Math.sin(phase - 1.8), 0.03 * amp * Math.sin(phase - 1.0), null);
+  set('tail_2', 0.38 * amp * Math.sin(phase - 2.45), 0.03 * amp * Math.sin(phase - 1.5), null);
+  set('fluke', 0.46 * amp * Math.sin(phase - 3.1), 0, null);
+  // Graceful pectoral flipper rowing strokes
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    const stroke = Math.sin(phase - 0.4);
+    const sweep = Math.cos(phase - 0.4);
+    set(`flipper_${tag}_inner`, 0.24 * amp * sweep, s * 0.14 * amp * sweep, s * (0.08 + 0.38 * amp * stroke));
+    set(`flipper_${tag}_tip`, 0.14 * amp * Math.sin(phase - 1.0), 0, s * 0.26 * amp * Math.sin(phase - 1.05));
+  }
+}
+
+function wrapWhaleHandle(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateWhale(t, clip = 'idle', params) {
+    const resolved = clip === 'walk' ? 'swim' : clip;
+    const out = baseAnimate(t, resolved, params);
+    if (out !== false) applyWhaleSwimPose(handle.joints, t, resolved, params);
+    return out;
+  };
+  handle.bindMotion = function bindWhaleMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    driver.update = function updateWhale(t, clip = 'idle', params) {
+      const resolved = clip === 'walk' ? 'swim' : clip;
+      const out = baseUpdate(t, resolved, params);
+      if (out !== false) applyWhaleSwimPose(driver.handle?.joints, t, resolved, params);
+      return out;
+    };
+    return driver;
+  };
+  return handle;
+}
+
 function buildHumpbackWhaleRig(id = ASSET_ID, ctx = {}) {
   const profile = buildWhaleProfile();
   const lodStep = ctx.lodLevel >= 1 ? 2 : 1;
@@ -240,7 +290,7 @@ function buildHumpbackWhaleRig(id = ASSET_ID, ctx = {}) {
   // Filter-feeding baleen whale oral cavity (baleen: true)
   const mouth = oralSculpt(profile, {
     hinge: [0, 19, 34],
-    lip: (z) => 20.4 + 0.08 * (z - 34),
+    lip: (z) => Math.round(20.4 + 0.08 * (z - 34)),
     tip: 65,
     baleen: true,
     skin: (x, y, z, ny, nx) => whaleShade(x, y, z, ny, nx),
@@ -248,6 +298,11 @@ function buildHumpbackWhaleRig(id = ASSET_ID, ctx = {}) {
     palate: PAL.baleenPalate,
     tongue: PAL.baleenTongue,
   });
+
+  const isOuterLip = (x, z) => {
+    const [, rx] = profile(z);
+    return Math.abs(x) >= rx - 2.4;
+  };
 
   // Seamless inter-segment socket plugs along the continuous flexible spine
   const plugHead = loftSocketPlug(profile, 32, -1, 0.34, 3);
@@ -261,7 +316,7 @@ function buildHumpbackWhaleRig(id = ASSET_ID, ctx = {}) {
     oral: mouth.meta,
     limits: WHALE_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
-    motionFit: ctx.motionFit ?? MOTION_FIT,
+    ...(ctx.motionFit !== undefined ? { motionFit: ctx.motionFit } : {}),
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
   });
@@ -276,7 +331,17 @@ function buildHumpbackWhaleRig(id = ASSET_ID, ctx = {}) {
   // 2. HEAD (rostrum with baleen oralSculpt upper cavity, blowholes, snout tubercles & eyes)
   part('head', 'body', [0, 22, 32], [-16, 9, 22], [16, 36, 69], (draw) => {
     plugHead.draw(draw.loft, PAL.slateDeep);
-    draw.loft(profile, 32, 67, mouth.upper);
+    draw.loft(profile, 32, 67, (x, y, z, ny, nx, depth) => {
+      const c = mouth.upper(x, y, z, ny, nx, depth);
+      if (c == null) return null;
+      if ((c === PAL.baleenGum || c === PAL.baleenPalate) && isOuterLip(x, z)) {
+        return whaleShade(x, y, z, ny, nx);
+      }
+      if (c === mouth.meta.throat && (isOuterLip(x, z) || depth <= 1.5)) {
+        return whaleShade(x, y, z, ny, nx);
+      }
+      return c;
+    });
     mouth.dentition(draw, true);
 
     // Paired dorsal blowholes recessed slightly on crown
@@ -306,11 +371,20 @@ function buildHumpbackWhaleRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 3. JAW (independent articulated filter-feeding lower jaw with baleen pleats & chin barnacles)
+  // 3. JAW (independent articulated filter-feeding lower jaw with tucked interior hinge)
   part('jaw', 'head', [0, 19, 34], [-14, 7, 32], [14, 24, 67], (draw) => {
-    draw.loft(profile, 33, 65, mouth.lower);
+    draw.loft(profile, 33, 65, (x, y, z, v, u, depth) => {
+      if (z <= mouth.meta.back && (v < -0.42 || Math.abs(u) > 0.86)) return null;
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if ((c === PAL.baleenGum || c === PAL.baleenTongue) && (isOuterLip(x, z) || depth <= 1.2)) {
+        return whaleShade(x, y, z, v, u);
+      }
+      return c;
+    });
     mouth.dentition(draw, false);
-    mouth.condyle(draw);
+    // Compact interior hinge axle strictly inside the jaw contour (avoids oversized baleen condyle block)
+    draw.rod([[-6.2, 19.5, 34.5, 3.6], [6.2, 19.5, 34.5, 3.6]], PAL.slateDeep);
     // Chin barnacle cluster at lower mandible tip
     fillEllipsoid(draw, 0, 21, 64, 2.2, 1.6, 2.0, (x, y, z) =>
       hash3(x, y, z) > 0.4 ? PAL.barnacleLight : PAL.barnacleGray,
@@ -430,7 +504,7 @@ function buildHumpbackWhaleRig(id = ASSET_ID, ctx = {}) {
   handle.groundOffsetY = 0;
   handle.lodLevel = ctx.lodLevel ?? 0;
   handle.lodStep = lodStep;
-  return handle;
+  return wrapWhaleHandle(handle);
 }
 
 export function buildVisual(ctx = {}) {
@@ -507,8 +581,8 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'coastal_humpback_whale',
   }),
+  bounds: DEFAULT_BOUNDS,
   motionProfile: MOTION_PROFILE,
-  motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   polymorphicInstance: WHALE_ARCHETYPE_INSTANCE,
   buildVisual,

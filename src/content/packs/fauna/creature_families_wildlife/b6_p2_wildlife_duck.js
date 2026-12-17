@@ -16,9 +16,10 @@
  *   and full terrestrial, swimming, and avian flight animations.
  */
 
+import { Euler, Quaternion, Vector3 } from 'three';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { commitJoint } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
@@ -34,7 +35,7 @@ export const VOXEL_SIZE_M = 0.012;
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
   idle: 'preen',
-  strideHz: 1.95,
+  strideHz: 1.55,
   wingAsymmetry: 0.08,
   glideRatio: 0.22,
   breathHz: 0.42,
@@ -123,9 +124,7 @@ const PALETTE = Object.freeze({
   footShade: 0xb05214,
   eyeDark: 0x121010,
   eyeRim: 0x3f8f6b,
-  gum: 0xc97b74,
-  palate: 0xd98f86,
-  tongue: 0xe89b94,
+  billInner: 0x9e6318,
 });
 
 function featherHash(x, y, z) {
@@ -317,27 +316,147 @@ function sculptWebbedFoot(draw, cx, cz) {
   draw.point(cx, 1, cz - 2, PALETTE.footShade);
 }
 
+const _AX_Y = new Vector3(0, 1, 0);
+const _AX_Z = new Vector3(0, 0, 1);
+const _Q1 = new Quaternion();
+const _Q2 = new Quaternion();
+const _Q3 = new Quaternion();
+const _WING_EULER = new Euler(0, 0, 0, 'XYZ');
+
+function smoothstep(v) {
+  return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+}
+
+function jointsMap(joints) {
+  if (!joints) return null;
+  return Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+}
+
+function applyDuckMotion(joints, t, clip, params) {
+  const byName = jointsMap(joints);
+  if (!byName) return;
+  const elapsed = Math.max(0, params?.actionElapsed ?? params?.attackElapsed ?? t);
+  const isWalk = clip === 'walk' || clip === 'run' || clip === 'backstep' || clip === 'prowl';
+  const isRun = clip === 'run';
+  const isAir = clip === 'fly' || clip === 'fly_flap' || clip === 'fly_glide' || clip === 'takeoff' || clip === 'land' || clip === 'attack_wing_gust';
+  const air =
+    clip === 'takeoff'
+      ? smoothstep(elapsed / 0.65)
+      : clip === 'land'
+        ? 1 - smoothstep(elapsed / 0.65)
+        : clip === 'attack_wing_gust'
+          ? Math.sin(Math.min(1, elapsed / 0.9) * Math.PI)
+          : isAir
+            ? 1
+            : 0;
+  const hz = isRun ? 2.4 : motionProfile.strideHz;
+  const phase = elapsed * Math.PI * 2 * hz;
+  const waddle = isWalk ? (isRun ? 1.15 : 1.0) : 0;
+  const isAttack = clip === 'attack' || clip === 'special';
+  const flare = isAttack ? 0.28 * Math.sin(Math.min(1, (elapsed % 1.0) / 0.85) * Math.PI) : 0;
+  const spreadAmt = Math.max(air, flare);
+  const set = (name, rx, ry, rz) => {
+    const j = byName[name];
+    if (!j) return;
+    if (rx != null) j.rotation.x = rx;
+    if (ry != null) j.rotation.y = ry;
+    if (rz != null) j.rotation.z = rz;
+    commitJoint(j);
+  };
+  if (isWalk) {
+    const step = Math.sin(phase);
+    const liftL = Math.max(0, -step);
+    const liftR = Math.max(0, step);
+    const pelvis = byName.pelvis;
+    if (pelvis) {
+      pelvis.position.y = pelvis.pivotLocal.y + 0.008 * Math.abs(step) * waddle;
+      pelvis.position.x = pelvis.pivotLocal.x + 0.012 * step * waddle;
+      pelvis.rotation.z = 0.09 * step * waddle;
+      pelvis.rotation.y = -0.08 * step * waddle;
+      commitJoint(pelvis);
+    }
+    set('leg_L_upper', 0.42 * step * waddle - 0.18 * liftL, 0, 0);
+    set('leg_L_lower', 0.34 * liftL * waddle, 0, 0);
+    set('foot_L', -0.26 * step * waddle - 0.12 * liftL, 0, 0);
+    set('leg_R_upper', -0.42 * step * waddle - 0.18 * liftR, 0, 0);
+    set('leg_R_lower', 0.34 * liftR * waddle, 0, 0);
+    set('foot_R', 0.26 * step * waddle - 0.12 * liftR, 0, 0);
+    set('neck_0', 0.12 * Math.cos(phase * 2) * waddle, null, -0.05 * step * waddle);
+    set('neck_1', -0.1 * Math.cos(phase * 2) * waddle, null, null);
+    set('tail_0', 0.06 * Math.abs(step), 0.14 * step * waddle, null);
+  }
+  const flap =
+    clip === 'fly_glide'
+      ? 0.08 * Math.sin(elapsed * 2.4)
+      : air > 0.01
+        ? 0.56 * Math.sin(elapsed * 10.5)
+        : 0.03 * Math.sin(phase);
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    const sh = byName[`wing_${tag}_shoulder`];
+    if (sh) {
+      if (spreadAmt <= 0.01) {
+        sh.rotation.x = 0.02 * Math.sin(phase) * waddle;
+        sh.rotation.y = 0;
+        sh.rotation.z = s * (-0.03 + 0.03 * flap);
+      } else {
+        _Q1.setFromAxisAngle(_AX_Z, s * (0.14 * air + flap * spreadAmt));
+        _Q2.setFromAxisAngle(_AX_Y, -s * 1.38 * spreadAmt);
+        _Q3.setFromAxisAngle(_AX_Z, s * 1.42 * air);
+        _WING_EULER.setFromQuaternion(_Q1.multiply(_Q2).multiply(_Q3), 'XYZ');
+        sh.rotation.x = _WING_EULER.x;
+        sh.rotation.y = _WING_EULER.y;
+        sh.rotation.z = _WING_EULER.z;
+      }
+      commitJoint(sh);
+    }
+    set(`wing_${tag}_inner`, 0, 0, spreadAmt > 0.01 ? s * 0.24 * flap * air : 0);
+    set(`wing_${tag}_wrist`, 0, 0, spreadAmt > 0.01 ? s * 0.18 * flap * air : 0);
+    set(`wing_${tag}_tip`, 0, 0, spreadAmt > 0.01 ? s * 0.12 * flap * air : 0);
+  }
+  const jaw = byName.jaw;
+  if (jaw && jaw.rotation.x > 0.26) {
+    jaw.rotation.x = 0.26;
+    commitJoint(jaw);
+  }
+}
+
+function wrapDuckHandle(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateDuck(t, clip = 'idle', params) {
+    const out = baseAnimate(t, clip, params);
+    if (out !== false) applyDuckMotion(handle.joints, t, clip, params);
+    return out;
+  };
+  handle.bindMotion = function bindDuckMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    driver.update = function updateDuck(t, clip = 'idle', params) {
+      const out = baseUpdate(t, clip, params);
+      if (out !== false) applyDuckMotion(driver.handle?.joints, t, clip, params);
+      return out;
+    };
+    return driver;
+  };
+  return handle;
+}
+
 export function buildVisual(ctx = {}) {
   const isBroad = ctx.form === 'broad_bill';
   const headProfile = makeHeadProfile(isBroad);
   const hinge = [0, 31, 26];
-  const mouth = oralSculpt(headProfile, {
-    hinge,
-    lip: (z) => Math.round(31.4 - Math.max(0, z - 26) * 0.04),
-    tip: 38,
-    baleen: false,
-    skin: shadeDuckHead,
-    gum: PALETTE.gum,
-    palate: PALETTE.palate,
-    tongue: PALETTE.tongue,
-  });
+  const billLip = (z) => Math.round(31.2 - Math.max(0, z - 26) * 0.04);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
-    oral: mouth.meta,
     lodStep: 2,
     motionProfile,
     motionFit,
     availableActions,
+    limits: {
+      jaw: { rx: [0, 0.26] },
+      wing_L_shoulder: { rx: [-1.8, 1.8], ry: [-1.8, 1.8], rz: [-2.8, 2.8] },
+      wing_R_shoulder: { rx: [-1.8, 1.8], ry: [-1.8, 1.8], rz: [-2.8, 2.8] },
+    },
   });
   const part = sculptor(model);
 
@@ -385,10 +504,13 @@ export function buildVisual(ctx = {}) {
     neck1Plug.draw(draw.loft, PALETTE.chestBrown);
   });
 
-  // 6. Iridescent Emerald Head + Upper Broad Flat Orange Bill
+  // 6. Iridescent Emerald Head + Upper Broad Flat Orange Bill (clean keratin, zero pink cheeks)
   const headPlug = loftSocketPlug(headProfile, 19, -1, 0.40, 2);
   part('head', 'neck_1', [0, 32, 19], [-7, 27, 13], [7, 39, 41], (draw) => {
-    draw.loft(headProfile, 16, 39, mouth.upper);
+    draw.loft(headProfile, 16, 39, (x, y, z, v, u) => {
+      if (z >= 26 && y < billLip(z)) return null;
+      return shadeDuckHead(x, y, z, v, u);
+    });
     headPlug.draw(draw.loft, PALETTE.headGreenDeep);
     // Nostrils near the upper bill base
     draw.point(-1, 33, 29, PALETTE.billNail);
@@ -401,10 +523,13 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 7. Articulated Lower Flat Bill (`jaw`) with Condyle Plug and Tongue
-  part('jaw', 'head', hinge, [-6, 27, 23], [6, 33, 40], (draw) => {
-    mouth.condyle({ rod: draw.rod });
-    draw.loft(headProfile, 25, 38, mouth.lower);
+  // 7. Articulated Lower Flat Keratin Bill (`jaw`) with tucked interior hinge core
+  part('jaw', 'head', hinge, [-6, 28, 24], [6, 33, 40], (draw) => {
+    draw.rod([[-1.5, 30.2, 26.5, 1.2], [1.5, 30.2, 26.5, 1.2]], PALETTE.billInner);
+    draw.loft(headProfile, 26, 38, (x, y, z) => {
+      if (y >= billLip(z)) return null;
+      return z >= 36 ? PALETTE.billEdge : PALETTE.billOrange;
+    });
   });
 
   // 8-15. Mandatory 4-Segment Folded Wings on Left and Right Sides
@@ -461,7 +586,7 @@ export function buildVisual(ctx = {}) {
       dispose();
     };
   }
-  return handle;
+  return wrapDuckHandle(handle);
 }
 
 export function build(ctx = {}) {

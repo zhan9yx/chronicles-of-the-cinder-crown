@@ -16,9 +16,10 @@
  *   dual LOD (`LOD0` / `LOD1`), and full avian perch/flight animations.
  */
 
+import { Euler, Quaternion, Vector3 } from 'three';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
+import { commitJoint } from '../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
@@ -34,7 +35,7 @@ export const VOXEL_SIZE_M = 0.008;
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
   idle: 'preen',
-  strideHz: 2.25,
+  strideHz: 1.38,
   wingAsymmetry: 0.06,
   glideRatio: 0.36,
   wingLag: 0.52,
@@ -101,9 +102,9 @@ const PALETTE = Object.freeze({
   neckSheen: 0xf2e9ea,
   tailShaft: 0xcbd3dc,
   wingTipPearl: 0xdfe5ec,
-  cerePale: 0xe6d3cb,
-  beakHorn: 0xc99c84,
-  beakTip: 0x7a5b4e,
+  cerePale: 0xe8e2d8,
+  beakHorn: 0x7a736c,
+  beakTip: 0x383430,
   eyeDark: 0x161414,
   eyeAmber: 0xd97724,
   footCoral: 0xd16862,
@@ -112,9 +113,6 @@ const PALETTE = Object.freeze({
   bandCrimson: 0x9e1b24,
   capsuleGold: 0xdca532,
   capsuleHi: 0xf5cc62,
-  gum: 0xc97b74,
-  palate: 0xda8f88,
-  tongue: 0xe69c96,
 });
 
 function featherHash(x, y, z) {
@@ -275,25 +273,144 @@ function sculptPerchedAvianFoot(draw, cx, cz) {
   draw.point(cx, 0, cz - 3, PALETTE.clawPale);
 }
 
+const _AX_Y = new Vector3(0, 1, 0);
+const _AX_Z = new Vector3(0, 0, 1);
+const _Q1 = new Quaternion();
+const _Q2 = new Quaternion();
+const _Q3 = new Quaternion();
+const _WING_EULER = new Euler(0, 0, 0, 'XYZ');
+
+function smoothstep(v) {
+  return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+}
+
+function jointsMap(joints) {
+  if (!joints) return null;
+  return Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+}
+
+function applyDoveMotion(joints, t, clip, params) {
+  const byName = jointsMap(joints);
+  if (!byName) return;
+  const elapsed = Math.max(0, params?.actionElapsed ?? params?.attackElapsed ?? t);
+  const isWalk = clip === 'walk' || clip === 'run' || clip === 'backstep';
+  const isRun = clip === 'run';
+  const isAir = clip === 'fly' || clip === 'fly_flap' || clip === 'fly_glide' || clip === 'takeoff' || clip === 'land' || clip === 'attack_wing_gust';
+  const air =
+    clip === 'takeoff'
+      ? smoothstep(elapsed / 0.6)
+      : clip === 'land'
+        ? 1 - smoothstep(elapsed / 0.6)
+        : clip === 'attack_wing_gust'
+          ? Math.sin(Math.min(1, elapsed / 0.85) * Math.PI)
+          : isAir
+            ? 1
+            : 0;
+  const hz = isRun ? 2.5 : motionProfile.strideHz;
+  const phase = elapsed * Math.PI * 2 * hz;
+  const strut = isWalk ? (isRun ? 1.15 : 1.0) : 0;
+  const isAttack = clip === 'attack' || clip === 'special';
+  const flare = isAttack ? 0.34 * Math.sin(Math.min(1, (elapsed % 0.95) / 0.8) * Math.PI) : 0;
+  const spreadAmt = Math.max(air, flare);
+  const set = (name, rx, ry, rz) => {
+    const j = byName[name];
+    if (!j) return;
+    if (rx != null) j.rotation.x = rx;
+    if (ry != null) j.rotation.y = ry;
+    if (rz != null) j.rotation.z = rz;
+    commitJoint(j);
+  };
+  if (isWalk) {
+    const step = Math.sin(phase);
+    const liftL = Math.max(0, -step);
+    const liftR = Math.max(0, step);
+    const pelvis = byName.pelvis;
+    if (pelvis) {
+      pelvis.position.y = pelvis.pivotLocal.y + 0.006 * Math.abs(step) * strut;
+      pelvis.rotation.z = 0.06 * step * strut;
+      pelvis.rotation.y = -0.07 * step * strut;
+      commitJoint(pelvis);
+    }
+    set('leg_L_upper', 0.44 * step * strut - 0.16 * liftL, 0, 0);
+    set('leg_L_lower', 0.36 * liftL * strut, 0, 0);
+    set('foot_L', -0.24 * step * strut - 0.1 * liftL, 0, 0);
+    set('leg_R_upper', -0.44 * step * strut - 0.16 * liftR, 0, 0);
+    set('leg_R_lower', 0.36 * liftR * strut, 0, 0);
+    set('foot_R', 0.24 * step * strut - 0.1 * liftR, 0, 0);
+    // Signature columbid head-bob when walking
+    set('neck_0', 0.18 * Math.sin(phase * 2) * strut, null, null);
+    set('neck_1', -0.16 * Math.sin(phase * 2) * strut, null, null);
+    set('tail_0', -0.05 * Math.abs(step), 0.1 * step * strut, null);
+  }
+  const flap =
+    clip === 'fly_glide'
+      ? 0.06 * Math.sin(elapsed * 2.4)
+      : air > 0.01
+        ? 0.62 * Math.sin(elapsed * 12.0)
+        : 0.025 * Math.sin(phase);
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    const sh = byName[`wing_${tag}_shoulder`];
+    if (sh) {
+      if (spreadAmt <= 0.01) {
+        sh.rotation.x = 0.02 * Math.sin(phase) * strut;
+        sh.rotation.y = 0;
+        sh.rotation.z = s * (-0.02 + 0.025 * flap);
+      } else {
+        _Q1.setFromAxisAngle(_AX_Z, s * (0.16 * air + flap * spreadAmt));
+        _Q2.setFromAxisAngle(_AX_Y, -s * 1.4 * spreadAmt);
+        _Q3.setFromAxisAngle(_AX_Z, s * 1.44 * air);
+        _WING_EULER.setFromQuaternion(_Q1.multiply(_Q2).multiply(_Q3), 'XYZ');
+        sh.rotation.x = _WING_EULER.x;
+        sh.rotation.y = _WING_EULER.y;
+        sh.rotation.z = _WING_EULER.z;
+      }
+      commitJoint(sh);
+    }
+    set(`wing_${tag}_inner`, 0, 0, spreadAmt > 0.01 ? s * 0.22 * flap * air : 0);
+    set(`wing_${tag}_wrist`, 0, 0, spreadAmt > 0.01 ? s * 0.16 * flap * air : 0);
+    set(`wing_${tag}_tip`, 0, 0, spreadAmt > 0.01 ? s * 0.12 * flap * air : 0);
+  }
+  const jaw = byName.jaw;
+  if (jaw && jaw.rotation.x > 0.22) {
+    jaw.rotation.x = 0.22;
+    commitJoint(jaw);
+  }
+}
+
+function wrapDoveHandle(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateDove(t, clip = 'idle', params) {
+    const out = baseAnimate(t, clip, params);
+    if (out !== false) applyDoveMotion(handle.joints, t, clip, params);
+    return out;
+  };
+  handle.bindMotion = function bindDoveMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    driver.update = function updateDove(t, clip = 'idle', params) {
+      const out = baseUpdate(t, clip, params);
+      if (out !== false) applyDoveMotion(driver.handle?.joints, t, clip, params);
+      return out;
+    };
+    return driver;
+  };
+  return handle;
+}
+
 export function buildVisual(ctx = {}) {
-  const hinge = [0, 26, 20];
-  const mouth = oralSculpt(headProfile, {
-    hinge,
-    lip: (z) => Math.round(25.8 - Math.max(0, z - 20) * 0.06),
-    tip: 26,
-    baleen: false,
-    skin: shadeDoveHead,
-    gum: PALETTE.gum,
-    palate: PALETTE.palate,
-    tongue: PALETTE.tongue,
-  });
+  const hinge = [0, 25, 20];
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
-    oral: mouth.meta,
     lodStep: 2,
     motionProfile,
     motionFit,
     availableActions,
+    limits: {
+      jaw: { rx: [0, 0.22] },
+      wing_L_shoulder: { rx: [-1.8, 1.8], ry: [-1.8, 1.8], rz: [-2.8, 2.8] },
+      wing_R_shoulder: { rx: [-1.8, 1.8], ry: [-1.8, 1.8], rz: [-2.8, 2.8] },
+    },
   });
   const part = sculptor(model);
 
@@ -340,11 +457,26 @@ export function buildVisual(ctx = {}) {
     neck1Plug.draw(draw.loft, PALETTE.plumagePearl);
   });
 
-  // 6. Rounded Dove Head + Slender Upper Beak + Glossy Amber-Rimmed Eyes
+  // 6. Rounded Dove Head + Slender Tapered Keratin Upper Beak + Glossy Amber-Rimmed Eyes
   const headPlug = loftSocketPlug(headProfile, 14, -1, 0.40, 2);
   part('head', 'neck_1', [0, 27, 14], [-6, 22, 9], [6, 33, 29], (draw) => {
-    draw.loft(headProfile, 11, 27, mouth.upper);
+    draw.loft(headProfile, 11, 20, shadeDoveHead);
     headPlug.draw(draw.loft, PALETTE.plumagePearl);
+    // Delicate pale-ivory waxy cere atop beak base
+    for (let x = -1; x <= 1; x++) {
+      draw.point(x, 27, 19, PALETTE.cerePale);
+      draw.point(x, 27, 20, PALETTE.cerePale);
+    }
+    // Sharp tapered slate-horn upper dove beak (z = 20..27)
+    for (let z = 20; z <= 27; z++) {
+      const halfW = z <= 22 ? 1 : 0;
+      const col = z >= 25 ? PALETTE.beakTip : PALETTE.beakHorn;
+      for (let x = -halfW; x <= halfW; x++) {
+        draw.point(x, 26, z, col);
+        if (z <= 23 && x === 0) draw.point(x, 27, z, z === 20 ? PALETTE.cerePale : col);
+      }
+    }
+    draw.point(0, 25, 27, PALETTE.beakTip);
     for (const s of [-1, 1]) {
       draw.point(s * 4, 28, 16, PALETTE.eyeDark);
       draw.point(s * 4, 28, 17, PALETTE.eyeDark);
@@ -352,10 +484,25 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 7. Articulated Lower Slender Beak (`jaw`) with Condyle Plug and Tongue
-  part('jaw', 'head', hinge, [-4, 23, 18], [4, 27, 28], (draw) => {
-    mouth.condyle({ rod: draw.rod });
-    draw.loft(headProfile, 19, 26, mouth.lower);
+  // 7. Articulated Slim Lower Keratin Beak (`jaw`) with tucked interior hinge core (zero pink)
+  part('jaw', 'head', hinge, [-3, 23, 18], [3, 27, 28], (draw) => {
+    // Tucked interior hinge core (strictly inside chin so LOD1 stays populated)
+    for (let z = 19; z <= 21; z++) {
+      for (let y = 24; y <= 25; y++) {
+        for (let x = -1; x <= 1; x++) {
+          draw.point(x, y, z, z === 19 ? PALETTE.plumagePearl : PALETTE.beakHorn);
+        }
+      }
+    }
+    // Slender tapered lower mandible
+    for (let z = 22; z <= 26; z++) {
+      const col = z >= 25 ? PALETTE.beakTip : PALETTE.beakHorn;
+      draw.point(0, 25, z, col);
+      if (z <= 23) {
+        draw.point(-1, 25, z, col);
+        draw.point(1, 25, z, col);
+      }
+    }
   });
 
   // 8-15. Mandatory 4-Segment Folded Wings on Left and Right Sides
@@ -420,7 +567,7 @@ export function buildVisual(ctx = {}) {
       dispose();
     };
   }
-  return handle;
+  return wrapDoveHandle(handle);
 }
 
 export function build(ctx = {}) {

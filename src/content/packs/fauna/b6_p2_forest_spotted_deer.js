@@ -19,6 +19,7 @@
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
+import { commitJoint } from '../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
@@ -46,11 +47,13 @@ export const motionProfile = Object.freeze({
 });
 
 // Core actions validated by CreatureActions.actionNames; `alert` is appended
-// automatically via `hearing: 'deer'`, and `rest` is exposed via wrapper.
+// automatically via `hearing: 'deer'`, and `rest` aliases to `sleep` in runtime wrapper.
 const RIG_DECLARED_ACTIONS = Object.freeze([
   'idle',
   'walk',
   'run',
+  'attack',
+  'special',
   'graze',
   'sleep',
   'prowl',
@@ -68,9 +71,7 @@ export const availableActions = Object.freeze([
   'run',
   'attack',
   'special',
-  'alert',
   'graze',
-  'rest',
   'sleep',
   'prowl',
   'backstep',
@@ -159,9 +160,9 @@ const PALETTE = Object.freeze({
   antlerBase: 0x7c6146,
   antlerMid: 0xb39776,
   antlerTip: 0xe8ddc6,
-  gum: 0xb76a6c,
-  palate: 0x954f54,
-  tongue: 0xc97278,
+  gum: 0x7d4c4e,
+  palate: 0x6b3d41,
+  tongue: 0x99585e,
 });
 
 function spotHash(x, y, z) {
@@ -374,21 +375,84 @@ function sculptClovenHoof(draw, cx, cz) {
   draw.point(cx + 1, 4, cz - 1, PALETTE.hoofCrown);
 }
 
+function smoothstep(v) {
+  return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+}
+
+function jointsMap(joints) {
+  if (!joints) return null;
+  return Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+}
+
+function applyDeerAntlerGore(joints, t, clip, params) {
+  const byName = jointsMap(joints);
+  if (!byName) return;
+  if (clip === 'attack_charge' || clip === 'attack_stomp') {
+    const w = 0.4;
+    const s = 0.19;
+    const r = 0.48;
+    const raw = params?.attackElapsed ?? params?.actionElapsed;
+    let elapsed = Math.max(0, raw ?? t);
+    if (raw == null) elapsed %= w + s + r;
+    const strike = smoothstep((elapsed - w) / s);
+    const load = smoothstep(elapsed / w) * (1 - strike);
+    const force = strike * (1 - smoothstep((elapsed - w - s) / r));
+    const set = (name, rx, ry, rz) => {
+      const j = byName[name];
+      if (!j) return;
+      if (rx != null) j.rotation.x = rx;
+      if (ry != null) j.rotation.y = ry;
+      if (rz != null) j.rotation.z = rz;
+      commitJoint(j);
+    };
+    if (clip === 'attack_charge') {
+      set('pelvis', 0.12 * load + 0.16 * force, 0.08 * (load - force), null);
+      set('torso', -0.06 * load + 0.18 * force, -0.1 * (load - force), null);
+      set('neck_0', 0.48 * load + 0.68 * force, null, null);
+      set('neck_1', 0.44 * load + 0.6 * force, null, null);
+      set('head', 0.36 * load + 0.52 * force, 0.1 * (force - load), null);
+      set('leg_FL_upper', -0.34 * load + 0.46 * force, null, null);
+      set('leg_FR_upper', 0.24 * load - 0.52 * force, null, null);
+      set('leg_FL_lower', -0.42 * load, null, null);
+      set('leg_FR_lower', -0.48 * force, null, null);
+      set('leg_BL_upper', 0.3 * load + 0.42 * force, null, null);
+      set('leg_BR_upper', -0.22 * load + 0.36 * force, null, null);
+      set('hoof_FL', 0.18 * load, null, null);
+      set('hoof_FR', 0.18 * force, null, null);
+    } else {
+      set('pelvis', -0.26 * load + 0.08 * force, null, null);
+      set('torso', -0.12 * load + 0.1 * force, null, null);
+      set('leg_FL_upper', -0.82 * load + 0.38 * force, null, null);
+      set('leg_FR_upper', -0.82 * load + 0.38 * force, null, null);
+      set('leg_FL_lower', -0.58 * load, null, null);
+      set('leg_FR_lower', -0.58 * load, null, null);
+      set('leg_BL_upper', 0.22 * load, null, null);
+      set('leg_BR_upper', 0.22 * load, null, null);
+    }
+    set('jaw', 0, 0, 0);
+  }
+}
+
 function wrapDeerHandle(handle) {
   const baseAnimate = handle.animate.bind(handle);
   const baseBindMotion = handle.bindMotion.bind(handle);
 
   handle.availableActions = availableActions;
+  handle.variants = Object.freeze({ ...(handle.variants ?? {}), attack: 'attack_charge' });
   handle.animate = function animateSpottedDeer(t, clip = 'idle', params) {
-    const resolved = clip === 'rest' ? 'sleep' : clip;
-    return baseAnimate(t, resolved, params);
+    const resolved = clip === 'rest' ? 'sleep' : clip === 'attack' ? 'attack_charge' : clip;
+    const out = baseAnimate(t, resolved, params);
+    if (out !== false) applyDeerAntlerGore(handle.joints, t, resolved, params);
+    return out;
   };
   handle.bindMotion = function bindSpottedDeerMotion(group, dna, instanceId) {
     const driver = baseBindMotion(group, dna, instanceId);
     const baseUpdate = driver.update.bind(driver);
     driver.update = function updateSpottedDeer(t, clip = 'idle', params) {
-      const resolved = clip === 'rest' ? 'sleep' : clip;
-      return baseUpdate(t, resolved, params);
+      const resolved = clip === 'rest' ? 'sleep' : clip === 'attack' ? 'attack_charge' : clip;
+      const out = baseUpdate(t, resolved, params);
+      if (out !== false) applyDeerAntlerGore(driver.handle?.joints, t, resolved, params);
+      return out;
     };
     return driver;
   };
@@ -406,6 +470,30 @@ export function buildVisual(ctx = {}) {
     tongue: PALETTE.tongue,
   });
 
+  const isOuterLip = (x, z) => {
+    const [, rx] = headProfile(z);
+    return Math.abs(x) >= rx - 2.2;
+  };
+  const shadeUpperMouth = (x, y, z, v, u, depth) => {
+    const c = mouth.upper(x, y, z, v, u, depth);
+    if (c == null) return null;
+    if ((c === PALETTE.gum || c === PALETTE.palate) && (isOuterLip(x, z) || z >= 56)) {
+      return shadeHead(x, y, z, v, u);
+    }
+    if (c === mouth.meta.throat && (isOuterLip(x, z) || depth <= 1.5)) {
+      return shadeHead(x, y, z, v, u);
+    }
+    return c;
+  };
+  const shadeLowerMouth = (x, y, z, v, u, depth) => {
+    const c = mouth.lower(x, y, z, v, u, depth);
+    if (c == null) return null;
+    if ((c === PALETTE.gum || c === PALETTE.tongue) && (isOuterLip(x, z) || depth <= 1.2 || z >= 56)) {
+      return shadeHead(x, y, z, v, u);
+    }
+    return c;
+  };
+
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
     oral: mouth.meta,
     motionProfile,
@@ -415,6 +503,7 @@ export function buildVisual(ctx = {}) {
       neck_0: { rx: [-0.40, 0.74], bend: 0.78 },
       neck_1: { rx: [-0.40, 0.70], bend: 0.74 },
       head: { rx: [-0.40, 0.60], bend: 0.64 },
+      jaw: { rx: [0, 0.14] },
     },
   });
   const part = sculptor(model);
@@ -485,7 +574,7 @@ export function buildVisual(ctx = {}) {
   // 6. Head (cranium, dark eyes, tapered muzzle, upper oral cavity, branched antlers)
   const headPlug = loftSocketPlug(headProfile, 36, -1, 0.44, 2);
   part('head', 'neck_1', [0, 77, 36], [-15, 66, 27], [15, 114, 62], (draw) => {
-    draw.loft(headProfile, 33, 61, mouth.upper);
+    draw.loft(headProfile, 33, 61, shadeUpperMouth);
     headPlug.draw(draw.loft, PALETTE.coatBase);
     // Cheekbone fullness behind jaw hinge
     draw.rod([[-6.4, 74.2, 36.5, 4.0], [6.4, 74.2, 36.5, 4.0]], PALETTE.coatBase);
@@ -502,10 +591,10 @@ export function buildVisual(ctx = {}) {
     sculptBranchedAntlers(draw, 1);
   });
 
-  // 7. Articulated Lower Jaw with oral cavity, gums, tongue, and condyle plug
+  // 7. Articulated Lower Jaw with closed fur-lined lip edge and interior hinge plug
   part('jaw', 'head', [0, 74, 38], [-10, 65, 33], [10, 79, 61], (draw) => {
-    draw.loft(headProfile, 37, 60, mouth.lower);
-    mouth.condyle(draw);
+    draw.loft(headProfile, 37, 60, shadeLowerMouth);
+    draw.rod([[-2.4, 74, 38, 1.8], [2.4, 74, 38, 1.8]], PALETTE.coatDark);
   });
 
   // 8 & 9. Independent Leaf-Shaped Deer Ears (`ear_L`, `ear_R`) for hearing alert

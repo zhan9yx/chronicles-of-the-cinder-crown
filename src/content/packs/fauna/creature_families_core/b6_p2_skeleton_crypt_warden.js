@@ -26,6 +26,7 @@ import {
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { commitJoint } from '../../../../core/creature_motion/JointConstraints.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 
@@ -166,14 +167,14 @@ export const SKELETON_MOTION_FIT = Object.freeze({
   ]),
 });
 
-// Cranial & oral profile along Z (z from -10 occiput to +12 maxilla/chin)
+// Compact humanoid cranial & oral profile along Z (z from -9 occiput to +9 maxilla/chin)
 const SKULL_ORAL_PROFILE = axialProfile([
-  [-10, 100.5, 6.4, 7.2],
-  [-6, 100.5, 9.0, 10.0],
-  [-2, 100.0, 9.2, 10.6],
-  [4, 98.5, 8.6, 9.8],
-  [10, 96.8, 7.6, 8.6],
-  [16, 95.8, 5.2, 6.2],
+  [-9, 102.0, 5.2, 6.2],
+  [-6, 102.8, 8.2, 9.2],
+  [-1, 102.4, 9.0, 10.2],
+  [4, 100.6, 8.4, 9.6],
+  [7, 98.4, 6.8, 7.8],
+  [9, 96.4, 4.6, 5.2],
 ]);
 
 // Pelvic basin profile along Z (for axialProfile + loft continuity)
@@ -221,15 +222,80 @@ function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn) {
   }
 }
 
+function smoothstep(v) {
+  return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+}
+
+function jointsMap(joints) {
+  if (!joints) return null;
+  return Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+}
+
+function applySkeletonClawStrike(joints, t, clip, params) {
+  if (clip !== 'attack' && clip !== 'attack_claw_r' && clip !== 'attack_claw_l') return;
+  const byName = jointsMap(joints);
+  if (!byName) return;
+  const w = 0.34;
+  const s = 0.14;
+  const r = 0.42;
+  const raw = params?.attackElapsed ?? params?.actionElapsed;
+  let elapsed = Math.max(0, raw ?? t);
+  if (raw == null) elapsed %= w + s + r;
+  const strike = smoothstep((elapsed - w) / s);
+  const load = smoothstep(elapsed / w) * (1 - strike);
+  const force = strike * (1 - smoothstep((elapsed - w - s) / r));
+  const dir = clip === 'attack_claw_l' ? -1 : 1;
+  const mainTag = dir > 0 ? 'R' : 'L';
+  const offTag = dir > 0 ? 'L' : 'R';
+  const set = (name, rx, ry, rz) => {
+    const j = byName[name];
+    if (!j) return;
+    if (rx != null) j.rotation.x = rx;
+    if (ry != null) j.rotation.y = ry;
+    if (rz != null) j.rotation.z = rz;
+    commitJoint(j);
+  };
+  set('torso', -0.1 * load + 0.18 * force, dir * 0.22 * (load - force), null);
+  set('head', -0.06 * load + 0.08 * force, -dir * 0.14 * (load - force), null);
+  set('jaw', 0.16 * force, 0, 0);
+  // Active arm slashes across from raised outer windup; off-arm counter-claws for balance
+  set(`arm_${mainTag}_upper`, -1.32 * load - 0.48 * force, dir * (0.72 * load - 0.88 * force), dir * (0.52 * load - 0.12 * force));
+  set(`arm_${mainTag}_lower`, -0.92 * load - 0.22 * force, dir * 0.18 * (load - force), null);
+  set(`arm_${offTag}_upper`, -0.68 * load - 0.82 * force, -dir * (0.35 * load - 0.24 * force), -dir * (0.38 * load + 0.22 * force));
+  set(`arm_${offTag}_lower`, -0.78 * load - 0.45 * force, null, null);
+}
+
+function wrapSkeletonHandle(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.variants = Object.freeze({ ...(handle.variants ?? {}), attack: 'attack_claw_r' });
+  handle.animate = function animateSkeleton(t, clip = 'idle', params) {
+    const out = baseAnimate(t, clip, params);
+    if (out !== false) applySkeletonClawStrike(handle.joints, t, clip, params);
+    return out;
+  };
+  handle.bindMotion = function bindSkeletonMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    driver.update = function updateSkeleton(t, clip = 'idle', params) {
+      const out = baseUpdate(t, clip, params);
+      if (out !== false) applySkeletonClawStrike(driver.handle?.joints, t, clip, params);
+      return out;
+    };
+    return driver;
+  };
+  return handle;
+}
+
 export function buildVisual(ctx = {}) {
   const veteran = ctx.rank === 'veteran';
   const crackedRib = ctx.form === 'cracked_rib';
 
-  const jawHinge = [0, 94, -2];
+  const jawHinge = [0, 95, -1];
   const mouth = oralSculpt(SKULL_ORAL_PROFILE, {
     hinge: jawHinge,
-    lip: () => 95,
-    tip: 16,
+    lip: () => 96,
+    tip: 9,
     baleen: false,
     skin: (x, y, z) => shadeBone(x, y, z),
     gum: PAL.gum,
@@ -246,7 +312,7 @@ export function buildVisual(ctx = {}) {
   });
 
   const part = sculptor(rigHandle);
-  const skullPlug = loftSocketPlug(SKULL_ORAL_PROFILE, -2, -1, 0.32, 2);
+  const skullPlug = loftSocketPlug(SKULL_ORAL_PROFILE, -1, -1, 0.32, 2);
 
   // 1. PELVIS: Sculpted iliac basin + sacrum + corroded crypt belt & waist fauld
   part('pelvis', 'root', [0, 56, 0], [evenLo(-13), evenLo(48), evenLo(-10)], [13, 64, 10], ({ point, loft, rod }) => {
@@ -352,55 +418,73 @@ export function buildVisual(ctx = {}) {
     fillBox(point, -4, 84, -3, 4, 85, 3, (x, y, z) => shadeBronze(x, y, z, veteran));
   });
 
-  // 4. HEAD: Sculpted crypt skull with vaulted oral cavity (`oralSculpt.upper`), sunken soul-fire sockets & bronze brow circlet
-  part('head', 'neck_0', [0, 92, 0], [evenLo(-11), evenLo(88), evenLo(-12)], [11, 112, 17], ({ point, loft }) => {
+  // 4. HEAD: Compact rounded humanoid crypt skull with sunken soul-fire sockets & bronze brow circlet
+  part('head', 'neck_0', [0, 92, 0], [evenLo(-11), evenLo(88), evenLo(-11)], [11, 113, 12], ({ point, loft }) => {
     skullPlug.draw(loft, PAL.boneShadow);
 
-    // Loft cranium & upper maxilla using oralSculpt.upper
-    // Solid cranial base & temporal condyle housing so jaw hinge never exposes rear throat
-    fillEllipsoid(point, 0, 94, -3, 9.0, 6.6, 6.6, PAL.throat);
-    loft(SKULL_ORAL_PROFILE, -10, 16, (x, y, z, v, u, depth) => {
-      // Sunken dark orbital sockets (x = +-3..5, y = 100..104, z >= 6)
-      if (z >= 6 && y >= 100 && y <= 104 && Math.abs(Math.abs(x) - 3.6) <= 1.8) {
-        if (z >= 8) return null;
+    // Compact interior cranial core strictly inside skull (zero purple protrusion)
+    fillEllipsoid(point, 0, 98, -2, 5.8, 4.6, 4.8, PAL.boneShadow);
+    // Rounded humanoid cranial vault dome
+    fillEllipsoid(point, 0, 104, -1, 8.6, 7.6, 8.0, (x, y, z) => {
+      if (y < 100 && z > 2) return null;
+      if (veteran && y >= 106 && y <= 108 && z >= 1 && Math.abs(x) <= 7) {
+        return shadeBronze(x, y, z, true);
+      }
+      return shadeBone(x, y, z);
+    });
+    loft(SKULL_ORAL_PROFILE, -9, 9, (x, y, z, v, u, depth) => {
+      // Sunken dark orbital sockets (x = +-2..5, y = 100..104, z >= 5)
+      if (z >= 5 && y >= 100 && y <= 104 && Math.abs(Math.abs(x) - 3.5) <= 1.8) {
+        if (z >= 7) return null;
         return Math.abs(Math.abs(x) - 3.5) <= 0.8 && y === 102 ? PAL.soulGlow : PAL.socketVoid;
       }
-      // Inverted-V nasal cavity (x = -1..1, y = 97..100, z >= 8)
-      if (z >= 8 && Math.abs(x) <= 1 && y >= 97 && y <= 99) {
-        return z >= 10 ? null : PAL.socketVoid;
+      // Inverted-V nasal cavity (x = -1..1, y = 97..99, z >= 6)
+      if (z >= 6 && Math.abs(x) <= 1 && y >= 97 && y <= 99) {
+        return z >= 8 ? null : PAL.socketVoid;
       }
-      if (z >= jawHinge[2] && z <= 16) {
-        return mouth.upper(x, y, z, v, u, depth);
+      if (z >= jawHinge[2] && z <= 9) {
+        const c = mouth.upper(x, y, z, v, u, depth);
+        if (c === mouth.meta.throat && depth <= 1.5) return shadeBone(x, y, z);
+        return c;
       }
       // Veteran bronze crypt brow circlet
-      if (veteran && y >= 105 && y <= 107 && z >= 2 && Math.abs(x) <= 7) {
+      if (veteran && y >= 106 && y <= 108 && z >= 1 && Math.abs(x) <= 7) {
         return shadeBronze(x, y, z, true);
       }
       return shadeBone(x, y, z);
     });
 
-    // Upper skeletal teeth via oralSculpt.dentition
-    mouth.dentition({ point }, true);
+    // Crisp upper skeletal teeth row along compact maxilla arch
+    for (let tx = -4; tx <= 4; tx += 2) {
+      const tz = Math.abs(tx) <= 2 ? 8 : 7;
+      point(tx, 96, tz, PAL.boneLight);
+      point(tx, 95, tz, PAL.boneLight);
+    }
 
     // Spectral cyan soul-fire pinpoint glints inside the deep eye sockets
     for (const s of [-1, 1]) {
-      point(s * 3, 102, 7, PAL.soulCyan);
-      point(s * 4, 102, 7, PAL.soulGlow);
+      point(s * 3, 102, 6, PAL.soulCyan);
+      point(s * 4, 102, 6, PAL.soulGlow);
     }
 
-    // Zygomatic cheekbones framing the eye sockets
+    // Prominent brow ridge & zygomatic cheekbones framing the eye sockets
+    fillBox(point, -6, 104, 6, 6, 105, 8, PAL.boneLight);
     for (const s of [-1, 1]) {
-      fillBox(point, s * 5, 98, 5, s * 7, 100, 8, PAL.boneLight);
+      fillBox(point, s * 5, 98, 4, s * 7, 100, 7, PAL.boneLight);
     }
   });
 
-  // 5. JAW: Independent articulated skeletal mandible (`oralSculpt.lower` + lower teeth + condyle)
-  part('jaw', 'head', jawHinge, [evenLo(-10), evenLo(86), evenLo(-6)], [10, 98, 17], ({ point, loft, rod }) => {
-    mouth.condyle({ rod });
-    loft(SKULL_ORAL_PROFILE, jawHinge[2], 16, (x, y, z, v, u, depth) =>
+  // 5. JAW: Compact independent articulated skeletal mandible + teeth + bone hinge
+  part('jaw', 'head', jawHinge, [evenLo(-9), evenLo(88), evenLo(-4)], [9, 98, 11], ({ point, loft, rod }) => {
+    rod([[-3.4, 95, -1, 1.8], [3.4, 95, -1, 1.8]], PAL.boneShadow);
+    loft(SKULL_ORAL_PROFILE, jawHinge[2], 9, (x, y, z, v, u, depth) =>
       mouth.lower(x, y, z, v, u, depth)
     );
-    mouth.dentition({ point }, false);
+    // Compact bony chin and lower dental arch
+    fillBox(point, -4, 92, 6, 4, 93, 8, PAL.boneMid);
+    for (let tx = -3; tx <= 3; tx += 2) {
+      point(tx, 94, 8, PAL.boneLight);
+    }
   });
 
   // 6. UNARMED ARMS: arm_L/R_upper -> arm_L/R_lower (clean contralateral swing via FittedMotion)
@@ -555,7 +639,7 @@ export function buildVisual(ctx = {}) {
     );
   }
 
-  return rigHandle.complete();
+  return wrapSkeletonHandle(rigHandle.complete());
 }
 
 export function build(ctx = {}) {

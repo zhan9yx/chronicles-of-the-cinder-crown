@@ -31,6 +31,7 @@ import {
   loftSocketPlug,
 } from '../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
+import { commitJoint } from '../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c2_mon_golden_belfry_gargoyle_sentry';
 export const PACK_ID = 'pack_c2_monsters_isekai_ecology';
@@ -257,6 +258,79 @@ function fillWingMembrane(point, x0, yTop0, yBot0, z0, x1, yTop1, yBot1, z1, arc
  * 5. Articulated Winged Gargoyle Rig Builder (Lazy)
  * ========================================================================== */
 
+function smoothstep(v) {
+  return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+}
+
+function jointsMap(joints) {
+  if (!joints) return null;
+  return Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+}
+
+function applyGargoyleClawStrike(joints, t, clip, params) {
+  if (clip !== 'attack' && clip !== 'attack_claw_r' && clip !== 'attack_claw_l') return;
+  const byName = jointsMap(joints);
+  if (!byName) return;
+  const w = 0.42;
+  const s = 0.18;
+  const r = 0.46;
+  const raw = params?.attackElapsed ?? params?.actionElapsed;
+  let elapsed = Math.max(0, raw ?? t);
+  if (raw == null) elapsed %= w + s + r;
+  const strike = smoothstep((elapsed - w) / s);
+  const load = smoothstep(elapsed / w) * (1 - strike);
+  const force = strike * (1 - smoothstep((elapsed - w - s) / r));
+  const flare = Math.min(1, load * 0.9 + force * 1.15);
+  const dir = clip === 'attack_claw_l' ? -1 : 1;
+  const mainTag = dir > 0 ? 'R' : 'L';
+  const offTag = dir > 0 ? 'L' : 'R';
+  const set = (name, rx, ry, rz) => {
+    const j = byName[name];
+    if (!j) return;
+    if (rx != null) j.rotation.x = rx;
+    if (ry != null) j.rotation.y = ry;
+    if (rz != null) j.rotation.z = rz;
+    commitJoint(j);
+  };
+  set('torso', -0.14 * load + 0.18 * force, dir * 0.22 * (load - force), null);
+  set('head', -0.12 * load + 0.08 * force, -dir * 0.12 * (load - force), null);
+  set('jaw', 0.28 * (0.45 * load + force), 0, 0);
+  // Wide twin-clawed stone slash with aggressive forward lunge
+  set(`arm_${mainTag}_upper`, -1.36 * load - 0.42 * force, dir * (0.76 * load - 0.92 * force), dir * (0.58 * load + 0.1 * force));
+  set(`arm_${mainTag}_lower`, -0.92 * load + 0.24 * force, dir * 0.18 * (load - force), null);
+  set(`arm_${offTag}_upper`, -1.04 * load - 0.56 * force, -dir * (0.46 * load - 0.52 * force), -dir * (0.48 * load));
+  set(`arm_${offTag}_lower`, -0.78 * load + 0.16 * force, null, null);
+  // Flare four-fold basalt wings wide during strike
+  for (const [tag, side] of [['L', -1], ['R', 1]]) {
+    set(`wing_${tag}_shoulder`, 0.08 * flare, side * (0.48 * (1 - flare) - 0.16 * flare), side * (0.82 * (1 - flare) + (0.36 * load - 0.18 * force)));
+    set(`wing_${tag}_inner`, null, null, side * (-0.15 * (1 - flare) + 0.14 * flare));
+    set(`wing_${tag}_wrist`, null, null, side * (-2.48 * (1 - flare) - 0.22 * flare));
+    set(`wing_${tag}_tip`, null, null, side * (0.2 * (1 - flare) - 0.12 * flare));
+  }
+}
+
+function wrapGargoyleHandle(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.variants = Object.freeze({ ...(handle.variants ?? {}), attack: 'attack_claw_r' });
+  handle.animate = function animateGargoyle(t, clip = 'idle', params) {
+    const out = baseAnimate(t, clip, params);
+    if (out !== false) applyGargoyleClawStrike(handle.joints, t, clip, params);
+    return out;
+  };
+  handle.bindMotion = function bindGargoyleMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    driver.update = function updateGargoyle(t, clip = 'idle', params) {
+      const out = baseUpdate(t, clip, params);
+      if (out !== false) applyGargoyleClawStrike(driver.handle?.joints, t, clip, params);
+      return out;
+    };
+    return driver;
+  };
+  return handle;
+}
+
 export function build(ctx = {}) {
   const mouth = oralSculpt(HEAD_PROFILE, {
     hinge: [0, 83, 6],
@@ -267,6 +341,11 @@ export function build(ctx = {}) {
     palate: ORAL_PALATE,
     tongue: ORAL_TONGUE,
   });
+
+  const isOuterLip = (x, z) => {
+    const [, rx] = HEAD_PROFILE(z);
+    return Math.abs(x) >= rx - 2.0;
+  };
 
   const pelvisPlug = loftSocketPlug(PELVIS_PROFILE, 0, 1, 0.32, 2);
   const neckPlug = loftSocketPlug(NECK_PROFILE, 2, -1, 0.32, 2);
@@ -343,7 +422,17 @@ export function build(ctx = {}) {
       ],
       STONE_DARK(0, 83, 4),
     );
-    loft(HEAD_PROFILE, -6, 20, mouth.upper);
+    loft(HEAD_PROFILE, -6, 20, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if ((c === ORAL_GUM || c === ORAL_PALATE) && isOuterLip(x, z)) {
+        return shadeHeadStone(x, y, z, v);
+      }
+      if (c === mouth.meta.throat && (isOuterLip(x, z) || depth <= 1.5)) {
+        return shadeHeadStone(x, y, z, v);
+      }
+      return c;
+    });
     mouth.dentition({ point }, true);
 
     // Swept-back curved obsidian-and-gilt gargoyle horns + pointed stone ears
@@ -368,10 +457,17 @@ export function build(ctx = {}) {
     fillTaperedLimb(point, 0, 94, 8, 0, 99, 9, 1.6, 0.6, (x, y, z) => GILDED_BRIGHT(x, y, z));
   });
 
-  // 5. Jaw: Articulated Fanged Stone Lower Jaw
+  // 5. Jaw: Articulated Fanged Stone Lower Jaw with interior stone hinge
   add('jaw', 'head', [0, 83, 6], [-9, 77, 1], [9, 87, 20], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
-    loft(HEAD_PROFILE, 3, 20, mouth.lower);
+    rod([[-2.8, 83, 6, 2.0], [2.8, 83, 6, 2.0]], STONE_DARK(0, 83, 6));
+    loft(HEAD_PROFILE, 3, 20, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if ((c === ORAL_GUM || c === ORAL_TONGUE) && (isOuterLip(x, z) || depth <= 1.2)) {
+        return shadeHeadStone(x, y, z, v);
+      }
+      return c;
+    });
     mouth.dentition({ point }, false);
   });
 
@@ -586,7 +682,7 @@ export function build(ctx = {}) {
     );
   }
 
-  return builder.complete();
+  return wrapGargoyleHandle(builder.complete());
 }
 
 /* ============================================================================

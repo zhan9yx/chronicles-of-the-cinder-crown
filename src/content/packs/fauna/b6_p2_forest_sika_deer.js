@@ -18,6 +18,7 @@
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
+import { commitJoint } from '../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
@@ -45,7 +46,7 @@ export const motionProfile = Object.freeze({
 });
 
 // Core actions validated by CreatureActions.actionNames; `alert` is appended
-// automatically via `hearing: 'deer'` and `rest` is exposed cleanly via wrapper.
+// automatically via `hearing: 'deer'` and `rest` aliases to `sleep` in runtime wrapper.
 const RIG_DECLARED_ACTIONS = Object.freeze([
   'idle',
   'walk',
@@ -69,9 +70,7 @@ export const availableActions = Object.freeze([
   'run',
   'attack',
   'special',
-  'alert',
   'graze',
-  'rest',
   'sleep',
   'prowl',
   'backstep',
@@ -160,9 +159,9 @@ const PALETTE = Object.freeze({
   antlerVelvet: 0x5e4938,
   antlerMid: 0xc2ab8a,
   antlerIvory: 0xf2e9d6,
-  gum: 0xb6676a,
-  palate: 0x914c52,
-  tongue: 0xc87076,
+  gum: 0x7b4a4d,
+  palate: 0x673a3f,
+  tongue: 0x94555b,
 });
 
 function spotHash(x, y, z) {
@@ -386,22 +385,85 @@ function sculptSlenderBlackHoof(draw, cx, cz) {
   draw.point(cx + 1, 4, cz - 1, PALETTE.hoofRim);
 }
 
+function smoothstep(v) {
+  return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+}
+
+function jointsMap(joints) {
+  if (!joints) return null;
+  return Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+}
+
+function applySikaAntlerGore(joints, t, clip, params) {
+  const byName = jointsMap(joints);
+  if (!byName) return;
+  if (clip === 'attack_charge' || clip === 'attack_stomp') {
+    const w = 0.4;
+    const s = 0.19;
+    const r = 0.48;
+    const raw = params?.attackElapsed ?? params?.actionElapsed;
+    let elapsed = Math.max(0, raw ?? t);
+    if (raw == null) elapsed %= w + s + r;
+    const strike = smoothstep((elapsed - w) / s);
+    const load = smoothstep(elapsed / w) * (1 - strike);
+    const force = strike * (1 - smoothstep((elapsed - w - s) / r));
+    const set = (name, rx, ry, rz) => {
+      const j = byName[name];
+      if (!j) return;
+      if (rx != null) j.rotation.x = rx;
+      if (ry != null) j.rotation.y = ry;
+      if (rz != null) j.rotation.z = rz;
+      commitJoint(j);
+    };
+    if (clip === 'attack_charge') {
+      set('pelvis', 0.12 * load + 0.16 * force, 0.08 * (load - force), null);
+      set('torso', -0.06 * load + 0.18 * force, -0.1 * (load - force), null);
+      set('neck_0', 0.5 * load + 0.7 * force, null, null);
+      set('neck_1', 0.46 * load + 0.62 * force, null, null);
+      set('head', 0.38 * load + 0.54 * force, 0.1 * (force - load), null);
+      set('leg_FL_upper', -0.34 * load + 0.46 * force, null, null);
+      set('leg_FR_upper', 0.24 * load - 0.52 * force, null, null);
+      set('leg_FL_lower', -0.42 * load, null, null);
+      set('leg_FR_lower', -0.48 * force, null, null);
+      set('leg_BL_upper', 0.3 * load + 0.42 * force, null, null);
+      set('leg_BR_upper', -0.22 * load + 0.36 * force, null, null);
+      set('hoof_FL', 0.18 * load, null, null);
+      set('hoof_FR', 0.18 * force, null, null);
+    } else {
+      set('pelvis', -0.26 * load + 0.08 * force, null, null);
+      set('torso', -0.12 * load + 0.1 * force, null, null);
+      set('leg_FL_upper', -0.82 * load + 0.38 * force, null, null);
+      set('leg_FR_upper', -0.82 * load + 0.38 * force, null, null);
+      set('leg_FL_lower', -0.58 * load, null, null);
+      set('leg_FR_lower', -0.58 * load, null, null);
+      set('leg_BL_upper', 0.22 * load, null, null);
+      set('leg_BR_upper', 0.22 * load, null, null);
+    }
+    set('jaw', 0, 0, 0);
+  }
+}
+
 function wrapSikaHandle(handle) {
   const baseAnimate = handle.animate.bind(handle);
   const baseBindMotion = handle.bindMotion.bind(handle);
 
   handle.availableActions = availableActions;
   handle.groundOffsetY = 0;
+  handle.variants = Object.freeze({ ...(handle.variants ?? {}), attack: 'attack_charge' });
   handle.animate = function animateSikaDeer(t, clip = 'idle', params) {
-    const resolved = clip === 'rest' ? 'sleep' : clip;
-    return baseAnimate(t, resolved, params);
+    const resolved = clip === 'rest' ? 'sleep' : clip === 'attack' ? 'attack_charge' : clip;
+    const out = baseAnimate(t, resolved, params);
+    if (out !== false) applySikaAntlerGore(handle.joints, t, resolved, params);
+    return out;
   };
   handle.bindMotion = function bindSikaDeerMotion(group, dna, instanceId) {
     const driver = baseBindMotion(group, dna, instanceId);
     const baseUpdate = driver.update.bind(driver);
     driver.update = function updateSikaDeer(t, clip = 'idle', params) {
-      const resolved = clip === 'rest' ? 'sleep' : clip;
-      return baseUpdate(t, resolved, params);
+      const resolved = clip === 'rest' ? 'sleep' : clip === 'attack' ? 'attack_charge' : clip;
+      const out = baseUpdate(t, resolved, params);
+      if (out !== false) applySikaAntlerGore(driver.handle?.joints, t, resolved, params);
+      return out;
     };
     return driver;
   };
@@ -419,6 +481,30 @@ export function buildVisual(ctx = {}) {
     tongue: PALETTE.tongue,
   });
 
+  const isOuterLip = (x, z) => {
+    const [, rx] = headProfile(z);
+    return Math.abs(x) >= rx - 2.2;
+  };
+  const shadeUpperMouth = (x, y, z, v, u, depth) => {
+    const c = mouth.upper(x, y, z, v, u, depth);
+    if (c == null) return null;
+    if ((c === PALETTE.gum || c === PALETTE.palate) && (isOuterLip(x, z) || z >= 57)) {
+      return shadeHead(x, y, z, v, u);
+    }
+    if (c === mouth.meta.throat && (isOuterLip(x, z) || depth <= 1.5)) {
+      return shadeHead(x, y, z, v, u);
+    }
+    return c;
+  };
+  const shadeLowerMouth = (x, y, z, v, u, depth) => {
+    const c = mouth.lower(x, y, z, v, u, depth);
+    if (c == null) return null;
+    if ((c === PALETTE.gum || c === PALETTE.tongue) && (isOuterLip(x, z) || depth <= 1.2 || z >= 57)) {
+      return shadeHead(x, y, z, v, u);
+    }
+    return c;
+  };
+
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
     oral: mouth.meta,
     motionProfile,
@@ -428,6 +514,7 @@ export function buildVisual(ctx = {}) {
       neck_0: { rx: [-0.40, 0.76], bend: 0.80 },
       neck_1: { rx: [-0.40, 0.72], bend: 0.76 },
       head: { rx: [-0.40, 0.62], bend: 0.66 },
+      jaw: { rx: [0, 0.14] },
     },
   });
   const part = sculptor(model);
@@ -498,7 +585,7 @@ export function buildVisual(ctx = {}) {
   // 6. Stag Head (cranium, eyes, dark muzzle, upper oral cavity, multi-tine antlers)
   const headPlug = loftSocketPlug(headProfile, 37, -1, 0.44, 2);
   part('head', 'neck_1', [0, 79, 37], [-17, 68, 28], [17, 120, 64], (draw) => {
-    draw.loft(headProfile, 34, 62, mouth.upper);
+    draw.loft(headProfile, 34, 62, shadeUpperMouth);
     headPlug.draw(draw.loft, PALETTE.coatBase);
     draw.rod([[-6.2, 76.2, 37.5, 3.9], [6.2, 76.2, 37.5, 3.9]], PALETTE.coatBase);
 
@@ -514,10 +601,10 @@ export function buildVisual(ctx = {}) {
     sculptStagAntlers(draw, 1);
   });
 
-  // 7. Articulated Lower Jaw with Oral Cavity, Gums, Tongue and Condyle Plug
+  // 7. Articulated Lower Jaw with closed fur-lined lip edge and interior hinge plug
   part('jaw', 'head', [0, 76, 39], [-10, 67, 34], [10, 81, 62], (draw) => {
-    draw.loft(headProfile, 38, 61, mouth.lower);
-    mouth.condyle(draw);
+    draw.loft(headProfile, 38, 61, shadeLowerMouth);
+    draw.rod([[-2.4, 76, 39, 1.8], [2.4, 76, 39, 1.8]], PALETTE.coatDark);
   });
 
   // 8 & 9. Alert Tall Leaf-Shaped Deer Ears (`ear_L`, `ear_R`)

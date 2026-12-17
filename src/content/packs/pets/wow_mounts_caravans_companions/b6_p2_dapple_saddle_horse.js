@@ -20,6 +20,7 @@
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { commitJoint } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
@@ -146,9 +147,9 @@ const PALETTE = Object.freeze({
   blanketTrim: 0xd4a43c,
   brassMetal: 0xc99c3e,
   reinStrap: 0x3b2214,
-  gum: 0xb66b6e,
-  palate: 0x945055,
-  tongue: 0xc87278,
+  gum: 0x734a4c,
+  palate: 0x5f3c40,
+  tongue: 0x8f565c,
 });
 
 function coatHash(x, y, z) {
@@ -298,6 +299,90 @@ function sculptEquineHoof(draw, cx, cz) {
   }
 }
 
+function smoothstep(v) {
+  return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+}
+
+function jointsMap(joints) {
+  if (!joints) return null;
+  return Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+}
+
+function applyHorseStompPose(joints, t, clip, params) {
+  if (clip !== 'attack_stomp' && clip !== 'attack_charge') return;
+  const byName = jointsMap(joints);
+  if (!byName) return;
+  const w = 0.4;
+  const s = 0.19;
+  const r = 0.48;
+  const raw = params?.attackElapsed ?? params?.actionElapsed;
+  let elapsed = Math.max(0, raw ?? t);
+  if (raw == null) elapsed %= w + s + r;
+  const strike = smoothstep((elapsed - w) / s);
+  const load = smoothstep(elapsed / w) * (1 - strike);
+  const force = strike * (1 - smoothstep((elapsed - w - s) / r));
+  const set = (name, rx, ry, rz) => {
+    const j = byName[name];
+    if (!j) return;
+    if (rx != null) j.rotation.x = rx;
+    if (ry != null) j.rotation.y = ry;
+    if (rz != null) j.rotation.z = rz;
+    commitJoint(j);
+  };
+  if (clip === 'attack_stomp') {
+    const pelvis = byName.pelvis;
+    if (pelvis) {
+      pelvis.position.y = pelvis.pivotLocal.y + 0.16 * load - 0.03 * force;
+      pelvis.rotation.x = -0.38 * load + 0.1 * force;
+      commitJoint(pelvis);
+    }
+    set('torso', -0.18 * load + 0.14 * force, null, null);
+    set('neck_0', -0.18 * load + 0.16 * force, null, null);
+    set('neck_1', -0.12 * load + 0.14 * force, null, null);
+    set('head', 0.22 * load + 0.12 * force, null, null);
+    set('leg_FL_upper', -0.98 * load + 0.44 * force, null, null);
+    set('leg_FR_upper', -0.88 * load + 0.48 * force, null, null);
+    set('leg_FL_lower', -0.78 * load + 0.08 * force, null, null);
+    set('leg_FR_lower', -0.72 * load + 0.08 * force, null, null);
+    set('hoof_FL', 0.35 * load - 0.12 * force, null, null);
+    set('hoof_FR', 0.32 * load - 0.12 * force, null, null);
+    set('leg_BL_upper', 0.34 * load - 0.08 * force, null, null);
+    set('leg_BR_upper', 0.3 * load - 0.06 * force, null, null);
+  } else {
+    set('torso', 0.1 * load + 0.14 * force, null, null);
+    set('neck_0', 0.22 * load + 0.28 * force, null, null);
+    set('leg_FL_upper', -0.32 * load + 0.44 * force, null, null);
+    set('leg_FR_upper', 0.24 * load - 0.48 * force, null, null);
+    set('leg_BL_upper', 0.28 * load + 0.38 * force, null, null);
+    set('leg_BR_upper', -0.2 * load + 0.34 * force, null, null);
+  }
+  set('jaw', 0, 0, 0);
+}
+
+function wrapHorseHandle(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.variants = Object.freeze({ ...(handle.variants ?? {}), attack: 'attack_stomp' });
+  handle.animate = function animateHorse(t, clip = 'idle', params) {
+    const resolved = clip === 'attack' ? 'attack_stomp' : clip;
+    const out = baseAnimate(t, resolved, params);
+    if (out !== false) applyHorseStompPose(handle.joints, t, resolved, params);
+    return out;
+  };
+  handle.bindMotion = function bindHorseMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    driver.update = function updateHorse(t, clip = 'idle', params) {
+      const resolved = clip === 'attack' ? 'attack_stomp' : clip;
+      const out = baseUpdate(t, resolved, params);
+      if (out !== false) applyHorseStompPose(driver.handle?.joints, t, resolved, params);
+      return out;
+    };
+    return driver;
+  };
+  return handle;
+}
+
 export function buildVisual(ctx = {}) {
   const mouth = oralSculpt(headProfile, {
     hinge: [0, 74, 59],
@@ -309,12 +394,39 @@ export function buildVisual(ctx = {}) {
     tongue: PALETTE.tongue,
   });
 
-  // Uses default JointConstraints (neck: rx <= 0.36, head: rx <= 0.40) with zero overrides!
+  const isOuterLip = (x, z) => {
+    const [, rx] = headProfile(z);
+    return Math.abs(x) >= rx - 2.2;
+  };
+  const shadeUpperMouth = (x, y, z, v, u, depth) => {
+    const c = mouth.upper(x, y, z, v, u, depth);
+    if (c == null) return null;
+    if ((c === PALETTE.gum || c === PALETTE.palate) && (isOuterLip(x, z) || z >= 76)) {
+      return shadeHead(x, y, z, v, u);
+    }
+    if (c === mouth.meta.throat && (isOuterLip(x, z) || depth <= 1.5)) {
+      return shadeHead(x, y, z, v, u);
+    }
+    return c;
+  };
+  const shadeLowerMouth = (x, y, z, v, u, depth) => {
+    const c = mouth.lower(x, y, z, v, u, depth);
+    if (c == null) return null;
+    if ((c === PALETTE.gum || c === PALETTE.tongue) && (isOuterLip(x, z) || depth <= 1.2 || z >= 76)) {
+      return shadeHead(x, y, z, v, u);
+    }
+    return c;
+  };
+
+  // Preserves default neck/head JointConstraints (neck: rx <= 0.36, head: rx <= 0.40); caps jaw gape for herbivore realism.
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
     oral: mouth.meta,
     motionProfile,
     motionFit,
     availableActions,
+    limits: {
+      jaw: { rx: [0, 0.16] },
+    },
   });
   const part = sculptor(model);
 
@@ -460,7 +572,7 @@ export function buildVisual(ctx = {}) {
   // 6. Head (long equine cranium, eyes, bridle brass cheekpieces, forelock, upper oral cavity)
   const headPlug = loftSocketPlug(headProfile, 55, -1, 0.44, 2);
   part('head', 'neck_1', [0, 79, 55], [-10, 63, 47], [10, 88, 82], (draw) => {
-    draw.loft(headProfile, 51, 81, mouth.upper);
+    draw.loft(headProfile, 51, 81, shadeUpperMouth);
     headPlug.draw(draw.loft, PALETTE.coatBase);
     // Full equine cheek / jowl behind jaw hinge
     draw.rod([[-5.8, 75.5, 56.5, 3.8], [5.8, 75.5, 56.5, 3.8]], PALETTE.coatBase);
@@ -488,10 +600,10 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 7. Articulated Lower Jaw with oral cavity, gums, tongue, and condyle plug
+  // 7. Articulated Lower Jaw with closed muzzle-lined lip edge and interior hinge plug
   part('jaw', 'head', [0, 74, 59], [-9, 63, 54], [9, 78, 81], (draw) => {
-    draw.loft(headProfile, 58, 80, mouth.lower);
-    mouth.condyle(draw);
+    draw.loft(headProfile, 58, 80, shadeLowerMouth);
+    draw.rod([[-2.4, 74, 59, 1.8], [2.4, 74, 59, 1.8]], PALETTE.coatDark);
   });
 
   // 8 & 9. Independent Alert Equine Ears (`ear_L`, `ear_R`)
@@ -606,7 +718,7 @@ export function buildVisual(ctx = {}) {
       dispose();
     };
   }
-  return handle;
+  return wrapHorseHandle(handle);
 }
 
 export function build(ctx = {}) {

@@ -19,14 +19,14 @@
  *   and bipedal `motionFit` (`preset: 'humanoid'`, L/R contacts + `muzzle` bill anchor).
  */
 
+import { Euler, Quaternion, Vector3 } from 'three';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import {
   axialProfile,
   sculptor,
   loftSocketPlug,
 } from '../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
+import { jointLimits, commitJoint } from '../../../core/creature_motion/JointConstraints.js';
 import { NaturalFaunaSizeTierArchetypeBase } from '../../../registry/PolymorphicBaseClasses.js';
 import { CONTRACT_VERSION } from '../../../contracts/validators.js';
 
@@ -68,11 +68,7 @@ const PAL = Object.freeze({
   footOrange: 0xe65c1c,
   footBright: 0xf57c33,
   footWeb: 0xc94814,
-  // Oral cavity anatomy (matching oralSculpt throat 0x351d29)
-  throat: 0x351d29,
-  palate: 0x8f434a,
-  gum: 0xb55d62,
-  tongue: 0xd97a7e,
+  billInner: 0xa83b0e,
 });
 
 function shadeGooseWhite(x, y, z, v = 0) {
@@ -99,7 +95,7 @@ function shadeGooseHead(x, y, z) {
 export const GOOSE_MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'guard',
-  strideHz: 1.95,
+  strideHz: 1.48,
   sway: 0.09,
   lateral: 0.072,
   counter: 0.055,
@@ -137,11 +133,12 @@ export const GOOSE_JOINT_LIMITS = Object.freeze({
   neck_1: jointLimits('neck_1', false, { rx: [-0.42, 0.58], ry: [-0.55, 0.55], rz: [-0.24, 0.24] }),
   neck_2: jointLimits('neck_2', false, { rx: [-0.45, 0.55], ry: [-0.6, 0.6], rz: [-0.24, 0.24] }),
   head: jointLimits('head', false, { rx: [-0.38, 0.48], ry: [-0.58, 0.58], rz: [-0.22, 0.22] }),
-  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.42, 0.42], ry: [-0.5, 0.5], rz: [-1.1, 0.9] }),
-  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.42, 0.42], ry: [-0.5, 0.5], rz: [-0.9, 1.1] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.28] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-1.8, 1.8], ry: [-1.8, 1.8], rz: [-2.8, 2.8] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-1.8, 1.8], ry: [-1.8, 1.8], rz: [-2.8, 2.8] }),
 });
 
-// Continuous proud white goose axial profile [z, centreY, rx, ry] from upturned tail (-30) to orange bill (+39)
+// Continuous proud white goose axial profile [z, centreY, rx, ry] from upturned tail (-30) to broad orange bill (+39)
 const GOOSE_SECTIONS = axialProfile([
   [-30, 26.0, 3.0, 2.8],
   [-21, 21.5, 8.2, 7.2],
@@ -150,10 +147,11 @@ const GOOSE_SECTIONS = axialProfile([
   [12, 28.0, 6.4, 6.6],
   [15, 36.5, 5.0, 5.4],
   [18, 45.5, 4.8, 5.2],
-  [22, 53.5, 6.6, 6.8],
-  [28, 53.6, 6.0, 5.6],
-  [34, 53.2, 4.8, 4.4],
-  [39, 52.8, 3.2, 2.8],
+  [22, 53.5, 6.2, 6.4],
+  [26, 54.0, 5.8, 5.8],
+  [29, 53.0, 4.0, 2.7],
+  [34, 52.4, 3.6, 2.1],
+  [39, 52.0, 2.6, 1.4],
 ]);
 
 // Bipedal avian motionFit (MotionFit supports bipedal L/R leg contacts via 'humanoid' + bill anchor)
@@ -206,62 +204,153 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
   }
 }
 
+const _AX_Y = new Vector3(0, 1, 0);
+const _AX_Z = new Vector3(0, 0, 1);
+const _Q1 = new Quaternion();
+const _Q2 = new Quaternion();
+const _Q3 = new Quaternion();
+const _WING_EULER = new Euler(0, 0, 0, 'XYZ');
+
+function smoothstep(v) {
+  return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+}
+
+function jointsMap(joints) {
+  if (!joints) return null;
+  return Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+}
+
+function applyGooseMotion(joints, t, clip, params) {
+  const byName = jointsMap(joints);
+  if (!byName) return;
+  const elapsed = Math.max(0, params?.actionElapsed ?? params?.attackElapsed ?? t);
+  const isWalk = clip === 'walk' || clip === 'run' || clip === 'backstep';
+  const isRun = clip === 'run';
+  const isAir =
+    clip === 'fly' ||
+    clip === 'fly_flap' ||
+    clip === 'fly_glide' ||
+    clip === 'takeoff' ||
+    clip === 'land' ||
+    clip === 'attack_wing_gust';
+  const isHiss = clip === 'attack' || clip === 'attack_bite' || clip === 'special';
+  const air =
+    clip === 'takeoff'
+      ? smoothstep(elapsed / 0.7)
+      : clip === 'land'
+        ? 1 - smoothstep(elapsed / 0.7)
+        : clip === 'attack_wing_gust'
+          ? Math.sin(Math.min(1, elapsed / 0.9) * Math.PI)
+          : isAir
+            ? 1
+            : 0;
+  const hz = isRun ? 2.25 : GOOSE_MOTION_PROFILE.strideHz;
+  const phase = elapsed * Math.PI * 2 * hz;
+  const waddle = isWalk ? (isRun ? 1.15 : 1.0) : 0;
+  const hissWave = isHiss ? Math.sin(Math.min(1, (elapsed % 0.95) / 0.8) * Math.PI) : 0;
+  const spreadAmt = Math.max(air, 0.42 * hissWave);
+  const set = (name, rx, ry, rz) => {
+    const j = byName[name];
+    if (!j) return;
+    if (rx != null) j.rotation.x = rx;
+    if (ry != null) j.rotation.y = ry;
+    if (rz != null) j.rotation.z = rz;
+    commitJoint(j);
+  };
+  if (isWalk) {
+    const step = Math.sin(phase);
+    const liftL = Math.max(0, -step);
+    const liftR = Math.max(0, step);
+    const pelvis = byName.pelvis;
+    if (pelvis) {
+      pelvis.position.y = pelvis.pivotLocal.y + 0.01 * Math.abs(step) * waddle;
+      pelvis.position.x = pelvis.pivotLocal.x + 0.016 * step * waddle;
+      pelvis.rotation.z = 0.095 * step * waddle;
+      pelvis.rotation.y = -0.085 * step * waddle;
+      commitJoint(pelvis);
+    }
+    set('leg_L_upper', 0.44 * step * waddle - 0.18 * liftL, 0, 0);
+    set('leg_L_lower', 0.36 * liftL * waddle, 0, 0);
+    set('foot_L', -0.26 * step * waddle - 0.12 * liftL, 0, 0);
+    set('leg_R_upper', -0.44 * step * waddle - 0.18 * liftR, 0, 0);
+    set('leg_R_lower', 0.36 * liftR * waddle, 0, 0);
+    set('foot_R', 0.26 * step * waddle - 0.12 * liftR, 0, 0);
+    set('neck_0', 0.1 * Math.cos(phase * 2) * waddle, null, -0.05 * step * waddle);
+    set('neck_1', -0.08 * Math.cos(phase * 2) * waddle, null, null);
+    set('neck_2', 0.06 * Math.cos(phase * 2) * waddle, null, null);
+    set('tail_0', 0.06 * Math.abs(step), 0.14 * step * waddle, null);
+  }
+  if (isHiss) {
+    set('neck_0', 0.28 * hissWave, null, null);
+    set('neck_1', 0.24 * hissWave, null, null);
+    set('neck_2', -0.18 * hissWave, null, null);
+    set('jaw', 0.24 * hissWave, 0, 0);
+  }
+  const flap =
+    clip === 'fly_glide'
+      ? 0.07 * Math.sin(elapsed * 2.0)
+      : air > 0.01
+        ? 0.56 * Math.sin(elapsed * 8.4)
+        : 0.03 * Math.sin(phase);
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    const sh = byName[`wing_${tag}_shoulder`];
+    if (sh) {
+      if (spreadAmt <= 0.01) {
+        sh.rotation.x = 0.02 * Math.sin(phase) * waddle;
+        sh.rotation.y = 0;
+        sh.rotation.z = s * (-0.02 + 0.03 * flap);
+      } else {
+        _Q1.setFromAxisAngle(_AX_Z, s * (0.16 * air + flap * spreadAmt));
+        _Q2.setFromAxisAngle(_AX_Y, -s * 1.42 * spreadAmt);
+        _Q3.setFromAxisAngle(_AX_Z, s * 1.42 * air);
+        _WING_EULER.setFromQuaternion(_Q1.multiply(_Q2).multiply(_Q3), 'XYZ');
+        sh.rotation.x = _WING_EULER.x;
+        sh.rotation.y = _WING_EULER.y;
+        sh.rotation.z = _WING_EULER.z;
+      }
+      commitJoint(sh);
+    }
+    set(`wing_${tag}_inner`, 0, 0, spreadAmt > 0.01 ? s * 0.24 * flap * air : 0);
+    set(`wing_${tag}_wrist`, 0, 0, spreadAmt > 0.01 ? s * 0.18 * flap * air : 0);
+    set(`wing_${tag}_tip`, 0, 0, spreadAmt > 0.01 ? s * 0.12 * flap * air : 0);
+  }
+  const jaw = byName.jaw;
+  if (jaw && jaw.rotation.x > 0.28) {
+    jaw.rotation.x = 0.28;
+    commitJoint(jaw);
+  }
+}
+
+function wrapGooseHandle(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateGoose(t, clip = 'idle', params) {
+    const out = baseAnimate(t, clip, params);
+    if (out !== false) applyGooseMotion(handle.joints, t, clip, params);
+    return out;
+  };
+  handle.bindMotion = function bindGooseMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    driver.update = function updateGoose(t, clip = 'idle', params) {
+      const out = baseUpdate(t, clip, params);
+      if (out !== false) applyGooseMotion(driver.handle?.joints, t, clip, params);
+      return out;
+    };
+    return driver;
+  };
+  return handle;
+}
+
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 52, 21];
-  const mouth = oralSculpt(GOOSE_SECTIONS, {
-    hinge: jawHinge,
-    lip: () => 53,
-    tip: 38,
-    baleen: false,
-    skin: shadeGooseHead,
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
+  const jawHinge = [0, 52, 28];
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
-    oral: mouth.meta,
     limits: GOOSE_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? GOOSE_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? GOOSE_MOTION_PROFILE,
     availableActions: ctx.availableActions ?? GOOSE_AVAILABLE_ACTIONS,
-    solve(n, t, clip) {
-      const isFly =
-        clip === 'fly' ||
-        clip === 'fly_flap' ||
-        clip === 'takeoff' ||
-        clip === 'attack_wing_gust';
-      const isGlide = clip === 'fly_glide';
-      const isHiss = clip === 'attack' || clip === 'attack_bite' || clip === 'special';
-
-      // Broad 4-segment wing kinematics
-      if (n.name.startsWith('wing_')) {
-        const s = n.side;
-        const flap = isFly ? Math.sin(t * 7.2) : isGlide ? 0.1 * Math.sin(t * 2.0) : 0.04 * Math.sin(t * 2.2);
-        if (n.name.endsWith('_shoulder')) {
-          n.rotation.z = s * (isFly ? 0.56 * flap : isGlide ? 0.15 : isHiss ? 0.25 : -0.1 + 0.04 * flap);
-        } else if (n.name.endsWith('_inner')) {
-          n.rotation.z = s * (isFly ? 0.45 * Math.sin(t * 7.2 - 0.45) : 0);
-        } else if (n.name.endsWith('_wrist')) {
-          n.rotation.z = s * (isFly ? 0.38 * Math.sin(t * 7.2 - 0.9) : 0);
-        } else if (n.name.endsWith('_tip')) {
-          n.rotation.z = s * (isFly ? 0.32 * Math.sin(t * 7.2 - 1.35) : 0);
-        }
-      }
-
-      // Proud S-neck lunge & hiss during attack/special
-      if (isHiss) {
-        const lunge = Math.max(0, Math.sin(t * 6.5));
-        if (n.name === 'neck_0' || n.name === 'neck_1') {
-          n.rotation.x += 0.18 * lunge;
-        } else if (n.name === 'neck_2') {
-          n.rotation.x -= 0.14 * lunge;
-        } else if (n.name === 'jaw') {
-          n.rotation.x = 0.28 * lunge;
-        }
-      }
-    },
   });
 
   const part = sculptor(rigHandle);
@@ -339,167 +428,148 @@ export function buildVisual(ctx = {}) {
     );
   }
 
-  // 2. HEAD: Snow-white goose head, prominent orange-red forehead knob, broad upper bill (`oralSculpt.upper`)
+  // 2. HEAD: Pure snow-white goose head, orange-red forehead knob, clean uniform orange upper bill
   const headPlug = loftSocketPlug(GOOSE_SECTIONS, 21, -1, 0.36, 2);
   part(
     'head',
     'neck_2',
     [0, 53, 21],
-    [evenLo(-11), evenLo(44), evenLo(Math.min(13, headPlug.from))],
-    [11, 64, 41],
+    [evenLo(-10), evenLo(44), evenLo(Math.min(15, headPlug.from))],
+    [10, 64, 41],
     ({ point, loft }) => {
       headPlug.draw(loft, PAL.whiteWarm);
-      // Solid cranial throat housing behind jaw hinge (zero throat tear)
-      fillEllipsoid(point, 0, 53, 20, 9.2, 7.8, 6.8, (x, y, z) => (z <= jawHinge[2] ? PAL.throat : null));
+      // Rounded pure snow-white cranium & nape (zero purple cap)
+      fillEllipsoid(point, 0, 53.8, 22.8, 6.0, 6.2, 5.2, (x, y, z) =>
+        hash3(x, y, z) > 0.35 ? PAL.whiteBright : PAL.whitePure
+      );
 
-      loft(GOOSE_SECTIONS, 21, 39, (x, y, z, v, u, depth) => {
-        if (z >= jawHinge[2] && z <= 38) {
-          return mouth.upper(x, y, z, v, u, depth);
-        }
+      loft(GOOSE_SECTIONS, 21, 39, (x, y, z) => {
+        if (z >= 28 && y < 52) return null;
         return shadeGooseHead(x, y, z);
       });
 
-      mouth.dentition({ point }, true);
-
-      // Iconic orange-red basal forehead knob (额瘤) perched above bill base
-      fillEllipsoid(point, 0, 58.6, 28.4, 2.8, 2.5, 2.6, (x, y) =>
-        y >= 60 ? PAL.knobHighlight : PAL.knobOrange
+      // Iconic orange-red basal forehead knob perched above bill base
+      fillEllipsoid(point, 0, 57.6, 28.0, 2.3, 2.1, 2.2, (x, y) =>
+        y >= 59 ? PAL.knobHighlight : PAL.knobOrange
       );
 
       // Alert sky-blue eyes with dark pupil & crisp glint
       for (const s of [-1, 1]) {
-        point(s * 6, 56, 25, PAL.eyeBlue);
-        point(s * 6, 57, 25, PAL.eyePupil);
-        point(s * 6, 57, 26, PAL.eyeGlint);
+        point(s * 5, 56, 25, PAL.eyeBlue);
+        point(s * 5, 57, 25, PAL.eyePupil);
+        point(s * 5, 57, 26, PAL.eyeGlint);
       }
     }
   );
 
-  // 3. JAW: Independent hinged lower orange-red bill (`oralSculpt.lower` + condyle)
+  // 3. JAW: Clean hinged lower orange-red bill (keratin only, zero pink or teeth)
   part(
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-9), evenLo(44), evenLo(16)],
-    [9, 57, 40],
-    ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
-      loft(GOOSE_SECTIONS, jawHinge[2], 38, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
-      );
-      mouth.dentition({ point }, false);
+    [evenLo(-6), evenLo(48), evenLo(26)],
+    [6, 54, 40],
+    ({ loft, rod }) => {
+      rod([[-1.5, 51.0, 28.5, 1.2], [1.5, 51.0, 28.5, 1.2]], PAL.billInner);
+      loft(GOOSE_SECTIONS, 28, 38, (x, y, z) => {
+        if (y >= 52) return null;
+        return z >= 36 ? PAL.billShadow : PAL.billOrange;
+      });
     }
   );
 
-  // 4. STRICT 4-SEGMENT AVIAN WINGS: wing_L/R_shoulder -> inner -> wrist -> tip
-  // Layered snow-white wing coverts with soft pearl-grey underwing shading.
+  // 4. SOLID 4-SEGMENT FOLDED AVIAN WINGS: wing_L/R_shoulder -> inner -> wrist -> tip
+  // Plush curved snow-white feather plates hugging the flanks with pearl-grey shading.
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const x0 = s * 11;
-    const x1 = s * 20;
-    const x2 = s * 30;
-    const x3 = s * 40;
-    const x4 = s * 49;
 
     // Segment 1: wing shoulder
     part(
       `wing_${side}_shoulder`,
       'torso',
-      [x0, 24, 3],
-      [evenLo(Math.min(x0, x1) - 3), evenLo(18), evenLo(-7)],
-      [Math.max(x0, x1) + 3, 29, 10],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x0, 24, 3, 3.2],
-            [x1, 24, 1, 2.8],
-          ],
-          PAL.whitePure
-        );
-        for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) {
-          for (let z = -4; z <= 6; z++) {
-            point(x, 23, z, PAL.pearlGrey);
-            point(x, 24, z, z <= -2 ? PAL.whiteWarm : PAL.whiteBright);
+      [s * 11, 23, 5],
+      [evenLo(s < 0 ? -16 : 6), evenLo(14), evenLo(-3)],
+      [s < 0 ? -6 : 16, 32, 12],
+      ({ point }) => {
+        for (let z = -1; z <= 9; z++) {
+          const [cy, rx] = GOOSE_SECTIONS(z);
+          const yLo = Math.round(cy - 4.0);
+          const yHi = Math.round(cy + 6.5);
+          for (let y = yLo; y <= yHi; y++) {
+            const dy = Math.abs(y - (cy + 1.2)) / 6.5;
+            const xOut = s * Math.round(rx + 1.6 - dy * dy * 2.4);
+            point(xOut, y, z, y >= yHi - 2 ? PAL.whiteBright : PAL.whitePure);
+            point(xOut - s, y, z, PAL.whiteWarm);
+            point(xOut - s * 2, y, z, PAL.pearlGrey);
           }
         }
       }
     );
 
-    // Segment 2: wing inner (layered broad white secondary coverts)
+    // Segment 2: wing inner (plush layered broad white secondary coverts)
     part(
       `wing_${side}_inner`,
       `wing_${side}_shoulder`,
-      [x1, 24, 1],
-      [evenLo(Math.min(x1, x2) - 3), evenLo(18), evenLo(-11)],
-      [Math.max(x1, x2) + 3, 28, 8],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x1, 24, 1, 2.6],
-            [x2, 24, 0, 2.3],
-          ],
-          PAL.whitePure
-        );
-        for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
-          for (let z = -8; z <= 4; z++) {
-            const topCol = z === -8 ? PAL.pearlGrey : ((x + z) & 2) === 0 ? PAL.whiteBright : PAL.whitePure;
-            point(x, 23, z, z <= -4 ? PAL.wingShadow : PAL.pearlGrey);
-            point(x, 24, z, topCol);
+      [s * 12, 23, -1],
+      [evenLo(s < 0 ? -17 : 7), evenLo(13), evenLo(-15)],
+      [s < 0 ? -7 : 17, 32, 3],
+      ({ point }) => {
+        for (let z = -13; z <= 1; z++) {
+          const [cy, rx] = GOOSE_SECTIONS(z);
+          const yLo = Math.round(cy - 4.0);
+          const yHi = Math.round(cy + 6.8);
+          for (let y = yLo; y <= yHi; y++) {
+            const dy = Math.abs(y - (cy + 1.4)) / 6.8;
+            const xOut = s * Math.round(rx + 1.8 - dy * dy * 2.4);
+            const isBar = (y % 4 === 0 && z < -2) || y === yLo;
+            const col = isBar ? PAL.pearlGrey : ((xOut + z) & 2) === 0 ? PAL.whiteBright : PAL.whitePure;
+            point(xOut, y, z, col);
+            point(xOut - s, y, z, PAL.whiteWarm);
+            point(xOut - s * 2, y, z, PAL.wingShadow);
           }
         }
       }
     );
 
-    // Segment 3: wing wrist (graceful secondary & primary flight feathers)
+    // Segment 3: wing wrist (tapering white secondary & primary flight feathers)
     part(
       `wing_${side}_wrist`,
       `wing_${side}_inner`,
-      [x2, 24, 0],
-      [evenLo(Math.min(x2, x3) - 3), evenLo(18), evenLo(-12)],
-      [Math.max(x2, x3) + 3, 28, 6],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x2, 24, 0, 2.1],
-            [x3, 24, -2, 1.8],
-          ],
-          PAL.whitePure
-        );
-        for (let x = Math.min(x2, x3); x <= Math.max(x2, x3); x++) {
-          const t = Math.abs(x - x2) / Math.max(1, Math.abs(x3 - x2));
-          const zMin = Math.round(-9 + t * 2);
-          for (let z = zMin; z <= 3; z++) {
-            const col = z === zMin ? PAL.pearlGrey : PAL.whiteBright;
-            point(x, 23, z, PAL.wingShadow);
-            point(x, 24, z, col);
+      [s * 11, 22, -13],
+      [evenLo(s < 0 ? -16 : 5), evenLo(14), evenLo(-24)],
+      [s < 0 ? -5 : 16, 30, -9],
+      ({ point }) => {
+        for (let z = -22; z <= -11; z++) {
+          const t = (-11 - z) / 11;
+          const [cy, rx] = GOOSE_SECTIONS(z);
+          const yLo = Math.round(cy - 3.0 + t * 2.6);
+          const yHi = Math.round(cy + 5.6 - t * 1.6);
+          for (let y = yLo; y <= yHi; y++) {
+            const dy = Math.abs(y - (yLo + yHi) * 0.5) / Math.max(1, (yHi - yLo) * 0.5);
+            const xOut = s * Math.round(rx + 1.4 - t * 0.8 - dy * dy * 1.6);
+            point(xOut, y, z, y === yLo ? PAL.wingShadow : PAL.whiteBright);
+            point(xOut - s, y, z, PAL.pearlGrey);
           }
         }
       }
     );
 
-    // Segment 4: wing tip (tapering white primary pinions with pale pearl tips)
+    // Segment 4: wing tip (tapering white primary pinions resting neatly above tail)
     part(
       `wing_${side}_tip`,
       `wing_${side}_wrist`,
-      [x3, 24, -2],
-      [evenLo(Math.min(x3, x4) - 2), evenLo(19), evenLo(-10)],
-      [Math.max(x3, x4) + 2, 27, 4],
-      ({ point, rod }) => {
+      [s * 8, 24, -22],
+      [evenLo(s < 0 ? -12 : 1), evenLo(19), evenLo(-31)],
+      [s < 0 ? -1 : 12, 29, -19],
+      ({ rod }) => {
         rod(
           [
-            [x3, 24, -2, 1.6],
-            [x4, 24, -4, 1.0],
+            [s * 8.0, 23.8, -21.0, 2.4],
+            [s * 5.8, 25.0, -25.0, 1.8],
+            [s * 3.2, 26.2, -28.8, 1.2],
           ],
           PAL.whitePure
         );
-        for (let x = Math.min(x3, x4); x <= Math.max(x3, x4); x++) {
-          const t = Math.abs(x - x3) / Math.max(1, Math.abs(x4 - x3));
-          const zMin = Math.round(-7 + t * 3);
-          for (let z = zMin; z <= 1; z++) {
-            point(x, 23, z, PAL.pearlGrey);
-            point(x, 24, z, t > 0.72 ? PAL.pearlGrey : PAL.whiteBright);
-          }
-        }
       }
     );
   }
@@ -571,7 +641,7 @@ export function buildVisual(ctx = {}) {
     );
   }
 
-  return rigHandle.complete();
+  return wrapGooseHandle(rigHandle.complete());
 }
 
 export function build(ctx = {}) {
@@ -613,6 +683,10 @@ export const ASSET_ENTRY = Object.freeze({
   sizeTier: 'small_fauna',
   contractVersion: CONTRACT_VERSION,
   voxelSizeMeters: VOXEL_SIZE_M,
+  bounds: Object.freeze({
+    min: Object.freeze({ x: -0.174, y: 0, z: -0.426 }),
+    max: Object.freeze({ x: 0.174, y: 0.732, z: 0.426 }),
+  }),
   tags: Object.freeze(['fauna', 'wildlife', 'goose', 'waterfowl', 'avian', 'pond']),
   motionProfile: GOOSE_MOTION_PROFILE,
   availableActions: GOOSE_AVAILABLE_ACTIONS,
