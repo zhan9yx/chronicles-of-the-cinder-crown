@@ -20,6 +20,9 @@
  *   `SeedQuestRuntimeAdapter` / `SignalWindow` with `gameHour = gameSec / 3600`.
  * - Partial failures (such as a failed reward grant after a committed trade) remain pending and
  *   retry with the exact same `claimKey` without re-executing the trade.
+ * - Optional read-only `ports.onOutcome(outcome)` observer receives frozen, sanitized processing
+ *   summaries for `consume` and `prepare().apply()/rollback()` without mutating results or state;
+ *   observer exceptions are strictly isolated.
  */
 
 import { worldRegistry } from '../content/world_registry/index.js';
@@ -372,6 +375,15 @@ export function consequencePorts(game, options = {}) {
     throw new TypeError('consequencePorts options must be a plain object');
   }
   const opts = options ?? {};
+  const onOutcomeDesc = Object.getOwnPropertyDescriptor(opts, 'onOutcome');
+  let onOutcome = null;
+  if (onOutcomeDesc !== undefined) {
+    if (!onOutcomeDesc.enumerable || !hasOwn(onOutcomeDesc, 'value') ||
+        (onOutcomeDesc.value !== undefined && typeof onOutcomeDesc.value !== 'function')) {
+      throw new TypeError('consequencePorts onOutcome must be a function');
+    }
+    onOutcome = onOutcomeDesc.value ?? null;
+  }
 
   return Object.freeze({
     worldId: () => opts.worldId ?? game.activeWorldId ?? game.worldRarityBudgetManager?.worldId ?? null,
@@ -476,6 +488,7 @@ export function consequencePorts(game, options = {}) {
         game.hud.updateQuestTracker(runtime.getTrackedQuestHud?.());
       }
     },
+    ...(onOutcome !== null ? { onOutcome } : {}),
     ...(opts.maxRecords !== undefined ? { maxRecords: opts.maxRecords } : {}),
     ...(opts.maxPending !== undefined ? { maxPending: opts.maxPending } : {}),
   });
@@ -500,14 +513,196 @@ export function createConsequences(ports = {}) {
   const maxPending = ports.maxPending === undefined ? DEFAULT_MAX_PENDING : ports.maxPending;
   if (!isPositiveSafeInt(maxRecords)) throw new RangeError('Invalid maxRecords');
   if (!isPositiveSafeInt(maxPending) || maxPending > maxRecords) throw new RangeError('Invalid maxPending');
+  const onOutcomeDesc = Object.getOwnPropertyDescriptor(ports, 'onOutcome');
+  let onOutcome = null;
+  if (onOutcomeDesc !== undefined) {
+    if (!onOutcomeDesc.enumerable || !hasOwn(onOutcomeDesc, 'value') ||
+        (onOutcomeDesc.value !== undefined && typeof onOutcomeDesc.value !== 'function')) {
+      throw new TypeError('Invalid onOutcome');
+    }
+    onOutcome = onOutcomeDesc.value ?? null;
+  }
 
   /** @type {Map<string, { eventId: string, digest: string, status: 'settled' | 'pending', type: string, actorId: string, gameSec: number, receiptClaimKey: string | null, steps: object, summary: object | null }>} */
   let records = new Map();
   /** @type {Map<string, string>} receiptClaimKey -> eventId */
   let claimedReceipts = new Map();
+  /** @type {Set<string>} eventIds loaded via prepare().apply() (not serialized) */
+  let restoredIds = new Set();
+  let activeMeta = null;
   let revision = 0;
   let busy = false;
   let disposed = false;
+
+  function emitOutcome(info) {
+    if (!onOutcome || !info) return;
+    try {
+      onOutcome(info);
+    } catch {
+      // Observer failures must never affect consequence results or authoritative state.
+    }
+  }
+
+  function safeOwnString(obj, key) {
+    if (!obj || typeof obj !== 'object') return null;
+    const desc = Object.getOwnPropertyDescriptor(obj, key);
+    if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) return null;
+    return isNonEmptyTrimmed(desc.value) ? desc.value : null;
+  }
+
+  function extractOutcomeFrame(callFrame) {
+    if (!callFrame) return null;
+    const tick = isNonNegativeSafeInt(callFrame.tick) ? (callFrame.tick === 0 ? 0 : callFrame.tick) : null;
+    const gameSec = isNonNegativeFinite(callFrame.gameSec) ? (callFrame.gameSec === 0 ? 0 : callFrame.gameSec) : null;
+    const simMs = isNonNegativeFinite(callFrame.simMs) ? (callFrame.simMs === 0 ? 0 : callFrame.simMs) : null;
+    const round = isNonNegativeSafeInt(callFrame.round) ? (callFrame.round === 0 ? 0 : callFrame.round) : null;
+    const authority = typeof callFrame.authority === 'string' && VALID_AUTHORITIES.has(callFrame.authority)
+      ? callFrame.authority
+      : null;
+    const worldId = isNonEmptyTrimmed(callFrame.worldId) ? callFrame.worldId : null;
+    return Object.freeze({ tick, gameSec, simMs, round, authority, worldId });
+  }
+
+  function buildOutcomeReport(meta, result) {
+    const ok = result !== null && typeof result === 'object' && result.ok === true;
+    const duplicate = ok && result.duplicate === true;
+    const ignored = ok && result.ignored === true;
+    const reason = (!ok || ignored) && isNonEmptyTrimmed(result?.reason) ? result.reason : null;
+    const code = isNonEmptyTrimmed(result?.code) ? result.code : null;
+    let status;
+    if (ok) {
+      status = duplicate ? 'duplicate' : (ignored ? 'ignored' : 'settled');
+    } else if (reason === 'conflicting_event_payload' || reason === 'already_claimed') {
+      status = 'conflict';
+    } else if (meta.savedPending || result?.pending === true) {
+      status = 'pending';
+    } else {
+      status = 'rejected';
+    }
+
+    const commandId = (
+      (isNonEmptyTrimmed(result?.credit?.commandId) ? result.credit.commandId : null) ??
+      (isNonEmptyTrimmed(result?.trade?.commandId) ? result.trade.commandId : null) ??
+      (isNonEmptyTrimmed(result?.turnIn?.commandId) ? result.turnIn.commandId : null) ??
+      (isNonEmptyTrimmed(result?.commandId) ? result.commandId : null) ??
+      meta.commandId
+    );
+    const receiptId = (
+      (isNonEmptyTrimmed(result?.reward?.receiptId) ? result.reward.receiptId : null) ??
+      (isNonEmptyTrimmed(result?.trade?.transactionId) ? result.trade.transactionId : null) ??
+      (isNonEmptyTrimmed(result?.claim?.claimEntryId) ? result.claim.claimEntryId : null) ??
+      (Array.isArray(result?.turnIn?.rewardReceiptIds) && isNonEmptyTrimmed(result.turnIn.rewardReceiptIds[0])
+        ? result.turnIn.rewardReceiptIds[0]
+        : null) ??
+      null
+    );
+    const claimKey = (
+      (isNonEmptyTrimmed(result?.reward?.claimKey) ? result.reward.claimKey : null) ??
+      (isNonEmptyTrimmed(result?.credit?.claimKey) ? result.credit.claimKey : null) ??
+      (isNonEmptyTrimmed(result?.claim?.claimKey) ? result.claim.claimKey : null) ??
+      (isNonEmptyTrimmed(result?.claimKey) ? result.claimKey : null) ??
+      (Array.isArray(result?.turnIn?.claimKeys) && isNonEmptyTrimmed(result.turnIn.claimKeys[0])
+        ? result.turnIn.claimKeys[0]
+        : null) ??
+      meta.claimKey
+    );
+    const creditStatus = isNonEmptyTrimmed(result?.credit?.status) ? result.credit.status : null;
+    const tradeStatus = result?.trade ? (result.trade.ok === true ? 'committed' : 'failed') : null;
+    const rewardStatus = result?.reward ? (result.reward.ok === true ? 'granted' : 'failed') : null;
+    const deliveryTarget = (
+      (isNonEmptyTrimmed(result?.reward?.deliveryTarget) ? result.reward.deliveryTarget : null) ??
+      (isNonEmptyTrimmed(result?.credit?.deliveryTarget) ? result.credit.deliveryTarget : null) ??
+      null
+    );
+    const cardId = isNonEmptyTrimmed(result?.cardId) ? result.cardId : null;
+    const itemId = isNonEmptyTrimmed(result?.itemId)
+      ? result.itemId
+      : (isNonEmptyTrimmed(result?.credit?.itemId) ? result.credit.itemId : null);
+    const quantity = isPositiveSafeInt(result?.quantity)
+      ? result.quantity
+      : (isPositiveSafeInt(result?.credit?.quantity) ? result.credit.quantity : null);
+    const witnessObserved = Boolean(result?.witness?.observed);
+    const witnessCount = Array.isArray(result?.witness?.witnessIds) ? result.witness.witnessIds.length : 0;
+    const matchedQuestCount = Array.isArray(result?.quests?.matchedQuestIds) ? result.quests.matchedQuestIds.length : 0;
+    const signalRecorded = Boolean(result?.signals?.recorded);
+    const parentEventId = meta.priorClaimEventId ?? meta.parentEventId;
+    const parentReceiptId = meta.parentReceiptId;
+
+    // Canonical outcome digest omits attempt-only flags so a settled record and its
+    // idempotent duplicate share the same digest without copying wallets or payloads.
+    const digestBasis = {
+      cardId,
+      claimKey,
+      code,
+      commandId,
+      creditStatus,
+      deliveryTarget,
+      eventDigest: meta.digest,
+      eventId: meta.eventId,
+      itemId,
+      matchedQuestCount,
+      ok,
+      quantity,
+      reason,
+      receiptId,
+      rewardStatus,
+      signalRecorded,
+      status: duplicate ? 'settled' : status,
+      tradeStatus,
+      type: meta.type,
+      witnessCount,
+      witnessObserved,
+    };
+    const resultDigest = computeDeterministicHash128(JSON.stringify(digestBasis));
+
+    return Object.freeze({
+      kind: 'consequence',
+      status,
+      ok,
+      applied: ok && result.applied === true,
+      duplicate,
+      idempotentReplay: ok && result.idempotentReplay === true,
+      retried: Boolean(meta.retried || (ok && result.retried === true)),
+      recovered: meta.wasRestored,
+      pending: status === 'pending',
+      retryable: !ok && result?.retryable === true,
+      ignored,
+      reason,
+      code,
+      eventId: meta.eventId,
+      type: meta.type,
+      actorId: meta.actorId,
+      sourceKey: meta.sourceKey,
+      targetKey: meta.targetKey,
+      gameSec: meta.gameSec,
+      worldId: meta.worldId,
+      authority: meta.authority,
+      frame: meta.frame,
+      eventDigest: meta.digest,
+      priorDigest: meta.priorDigest,
+      parentEventId,
+      parentReceiptId,
+      commandId,
+      receiptId,
+      claimKey,
+      receiptClaimKey: meta.receiptClaimKey,
+      creditStatus,
+      tradeStatus,
+      rewardStatus,
+      deliveryTarget,
+      cardId,
+      itemId,
+      quantity,
+      witnessObserved,
+      witnessCount,
+      matchedQuestCount,
+      signalRecorded,
+      revision,
+      previousRevision: meta.previousRevision,
+      evictedCount: meta.evictedCount,
+      resultDigest,
+    });
+  }
 
   function countPending() {
     let count = 0;
@@ -523,9 +718,11 @@ export function createConsequences(ports = {}) {
       for (const [key, rec] of records.entries()) {
         if (rec.status === 'settled') {
           records.delete(key);
+          restoredIds.delete(key);
           if (rec.receiptClaimKey && claimedReceipts.get(rec.receiptClaimKey) === key) {
             claimedReceipts.delete(rec.receiptClaimKey);
           }
+          if (activeMeta) activeMeta.evictedCount += 1;
           evicted = true;
           break;
         }
@@ -553,6 +750,10 @@ export function createConsequences(ports = {}) {
       claimedReceipts.set(receiptClaimKey, clean.eventId);
     }
     evictSettledIfNeeded();
+    if (activeMeta) {
+      activeMeta.savedPending = true;
+      if (receiptClaimKey) activeMeta.receiptClaimKey = receiptClaimKey;
+    }
     revision += 1;
     return { ok: true };
   }
@@ -574,7 +775,9 @@ export function createConsequences(ports = {}) {
       summary: plainSummary,
     };
     records.set(clean.eventId, entry);
+    restoredIds.delete(clean.eventId);
     if (receiptClaimKey) claimedReceipts.set(receiptClaimKey, clean.eventId);
+    if (activeMeta && receiptClaimKey) activeMeta.receiptClaimKey = receiptClaimKey;
     evictSettledIfNeeded();
     revision += 1;
     return deepFreeze(structuredClone(plainSummary));
@@ -1072,11 +1275,19 @@ export function createConsequences(ports = {}) {
     const receiptClaimKey = receiptEventId
       ? JSON.stringify([clean.actorId, receiptEventId, siteId, itemId])
       : null;
+    if (activeMeta) {
+      activeMeta.commandId = credited ? (isNonEmptyTrimmed(raw.commandId) ? raw.commandId : null) : creditCommandId;
+      if (receiptEventId) activeMeta.parentEventId = receiptEventId;
+      if (receiptClaimKey) activeMeta.receiptClaimKey = receiptClaimKey;
+    }
 
     if (!steps.credit) {
       if (receiptClaimKey) {
         const priorEventId = claimedReceipts.get(receiptClaimKey);
-        if (priorEventId && priorEventId !== clean.eventId) return fail('already_claimed');
+        if (priorEventId && priorEventId !== clean.eventId) {
+          if (activeMeta) activeMeta.priorClaimEventId = priorEventId;
+          return fail('already_claimed');
+        }
       }
       if (credited === true) {
         steps.credit = {
@@ -1264,6 +1475,7 @@ export function createConsequences(ports = {}) {
     }
 
     const tradeCommandId = isNonEmptyTrimmed(p.commandId) ? p.commandId : 'conseq_trade_' + clean.eventId;
+    if (activeMeta) activeMeta.commandId = tradeCommandId;
 
     if (!steps.trade?.ok) {
       const ledger = readPort(ports.ledger) ?? readPort(ports.transactions)?.ledger ?? null;
@@ -1430,6 +1642,7 @@ export function createConsequences(ports = {}) {
       const baseCmdId = isNonEmptyTrimmed(p.commandId) ? p.commandId : 'conseq_turnin_' + clean.eventId;
       // QuestService caches failed commandId receipts; suffix retry attempts while preserving claimKey locks.
       const commandId = attempt === 0 ? baseCmdId : `${baseCmdId}:r${attempt}`;
+      if (activeMeta) activeMeta.commandId = commandId;
       const res = quests.turnInAndClaimReward({
         commandId,
         questId: p.questId,
@@ -1621,13 +1834,25 @@ export function createConsequences(ports = {}) {
     return commitSettled(clean, digest, steps, summary, null);
   }
 
-  function consume(fact, options) {
-    if (disposed) return fail('disposed');
-    if (busy) return fail('busy');
-    busy = true;
-    try {
+  function executeConsume(fact, options, meta) {
       const clean = worldFact(fact);
       if (clean.ok === false) return clean;
+      if (meta) {
+        meta.eventId = clean.eventId;
+        meta.type = clean.type;
+        meta.actorId = clean.actorId;
+        meta.sourceKey = clean.sourceKey;
+        meta.targetKey = clean.targetKey;
+        meta.gameSec = clean.gameSec;
+        const p = clean.payload;
+        meta.parentEventId = isNonEmptyTrimmed(p.receiptEventId)
+          ? p.receiptEventId
+          : (isNonEmptyTrimmed(p.parentEventId) ? p.parentEventId : null);
+        meta.parentReceiptId = isNonEmptyTrimmed(p.parentReceiptId)
+          ? p.parentReceiptId
+          : (isNonEmptyTrimmed(p.reportId) ? p.reportId : null);
+        if (isNonEmptyTrimmed(p.commandId)) meta.commandId = p.commandId;
+      }
       if (clean.actorId !== null && (clean.actorId.startsWith('port/') || clean.actorId.startsWith('system/'))) {
         return fail('invalid_actor_id');
       }
@@ -1643,10 +1868,12 @@ export function createConsequences(ports = {}) {
       if (callOpts.frame !== undefined) {
         callFrame = copyOwnDataRecord(callOpts.frame);
         if (!callFrame) return fail('invalid_frame');
+        if (meta) meta.frame = extractOutcomeFrame(callFrame);
       }
 
       const authority = callFrame?.authority ?? callOpts.authority ?? readPort(ports.authority) ?? 'solo';
       if (typeof authority !== 'string' || !VALID_AUTHORITIES.has(authority)) return fail('invalid_authority');
+      if (meta) meta.authority = authority;
       if (authority === 'guest') return fail('guest_authority');
 
       const parsedSource = clean.sourceKey ? parseCanonicalSubjectKey(clean.sourceKey) : null;
@@ -1662,6 +1889,7 @@ export function createConsequences(ports = {}) {
         if (effectiveWorldId === null) effectiveWorldId = candidate;
         else if (effectiveWorldId !== candidate) return fail('cross_world_identity');
       }
+      if (meta) meta.worldId = effectiveWorldId;
 
       // Unowned natural facts never advance personal quests, signals, inventory, or trades.
       if (clean.actorId === null) {
@@ -1699,7 +1927,13 @@ export function createConsequences(ports = {}) {
       const existing = records.get(clean.eventId);
       let steps = {};
       let retried = false;
+      if (meta) meta.digest = digest;
       if (existing) {
+        if (meta) {
+          meta.priorDigest = existing.digest;
+          meta.wasRestored = restoredIds.has(clean.eventId);
+          meta.receiptClaimKey = existing.receiptClaimKey;
+        }
         if (existing.digest !== digest) return fail('conflicting_event_payload');
         if (existing.status === 'settled') {
           return deepFreeze({
@@ -1711,6 +1945,7 @@ export function createConsequences(ports = {}) {
         }
         steps = structuredClone(existing.steps);
         retried = true;
+        if (meta) meta.retried = true;
       }
 
       if (clean.type === 'resource.gathered' || clean.type === 'world.yield_collected') {
@@ -1769,7 +2004,45 @@ export function createConsequences(ports = {}) {
         type: clean.type,
         actorId: clean.actorId,
       });
+  }
+
+  function consume(fact, options) {
+    if (disposed) return fail('disposed');
+    if (busy) return fail('busy');
+    busy = true;
+    const meta = onOutcome
+      ? {
+        eventId: safeOwnString(fact, 'eventId'),
+        type: safeOwnString(fact, 'type'),
+        actorId: null,
+        sourceKey: null,
+        targetKey: null,
+        gameSec: null,
+        worldId: null,
+        authority: null,
+        frame: null,
+        digest: null,
+        priorDigest: null,
+        parentEventId: null,
+        parentReceiptId: null,
+        priorClaimEventId: null,
+        commandId: null,
+        claimKey: null,
+        receiptClaimKey: null,
+        wasRestored: false,
+        retried: false,
+        savedPending: false,
+        evictedCount: 0,
+        previousRevision: revision,
+      }
+      : null;
+    activeMeta = meta;
+    try {
+      const result = executeConsume(fact, options, meta);
+      if (meta) emitOutcome(buildOutcomeReport(meta, result));
+      return result;
     } finally {
+      activeMeta = null;
       busy = false;
     }
   }
@@ -1854,31 +2127,65 @@ export function createConsequences(ports = {}) {
     }
 
     const nextRevision = fields.revision === 0 ? 0 : fields.revision;
+    const snapWorldId = fields.worldId;
+    const restoredPendingCount = pendingCount;
+    const restoredSettledCount = nextRecords.size - pendingCount;
     let applied = false;
     let prevRecords = null;
     let prevClaimed = null;
+    let prevRestored = null;
     let prevRevision = 0;
 
     function apply() {
       if (disposed || busy || applied) return;
       prevRecords = records;
       prevClaimed = claimedReceipts;
+      prevRestored = restoredIds;
       prevRevision = revision;
       records = new Map();
       for (const [k, v] of nextRecords.entries()) records.set(k, structuredClone(v));
       claimedReceipts = new Map(nextClaimed);
+      restoredIds = new Set(nextRecords.keys());
       revision = nextRevision;
       applied = true;
+      if (onOutcome) {
+        emitOutcome(Object.freeze({
+          kind: 'restore',
+          status: 'restored',
+          worldId: snapWorldId,
+          revision: nextRevision,
+          previousRevision: prevRevision,
+          recordCount: records.size,
+          pendingCount: restoredPendingCount,
+          settledCount: restoredSettledCount,
+        }));
+      }
     }
 
     function rollback() {
       if (!applied || disposed || busy) return;
+      const rolledFromRevision = revision;
       records = prevRecords;
       claimedReceipts = prevClaimed;
+      restoredIds = prevRestored;
       revision = prevRevision;
       prevRecords = null;
       prevClaimed = null;
+      prevRestored = null;
       applied = false;
+      if (onOutcome) {
+        const livePending = countPending();
+        emitOutcome(Object.freeze({
+          kind: 'restore',
+          status: 'rollback',
+          worldId: snapWorldId,
+          revision,
+          previousRevision: rolledFromRevision,
+          recordCount: records.size,
+          pendingCount: livePending,
+          settledCount: records.size - livePending,
+        }));
+      }
     }
 
     return Object.freeze({ apply, rollback });
@@ -1886,8 +2193,10 @@ export function createConsequences(ports = {}) {
 
   function dispose() {
     disposed = true;
+    onOutcome = null;
     records.clear();
     claimedReceipts.clear();
+    restoredIds.clear();
   }
 
   return Object.freeze({ consume, snapshot, prepare, dispose });
