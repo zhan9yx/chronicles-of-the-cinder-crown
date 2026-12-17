@@ -34,6 +34,8 @@ import * as la08HuntgearTannery from './la08_huntgear_tannery.js';
 import * as la08CornerHorology from './la08_corner_horology.js';
 import * as la08SilkDyehouse from './la08_silk_dyehouse.js';
 import * as la08BrickovenBakery from './la08_brickoven_bakery.js';
+import DESCRIPTOR_METRICS from './descriptorMetrics.json' with { type: 'json' };
+import { buildBlueprintDescriptorMetricsIndex } from './blueprintVoxelEngine.js';
 
 const VS = 1 / 16; // 0.0625m human-scale architectural grain
 const GRADE = 4; // 4 * 0.0625m = 0.25m grounded stone plinth below walkable y=0
@@ -4364,24 +4366,16 @@ function buildLa01FountainAtriumCourtyard(id = la01FountainAtriumCourtyard.spec.
   return handle;
 }
 
-const W01_PART1_CACHE = new Map();
-function getW01Part1CachedMeta(id, cfg) {
-  if (!W01_PART1_CACHE.has(id)) {
-    const probe = cfg.build(id, { lodLevel: 0 });
-    const meta = {
-      shellSpec: probe.shellSpec,
-      foundationMeta: probe.foundationMeta,
-      interiorMode: 'procedural',
-      ...(probe.glassPanes ? { glassPanes: probe.glassPanes } : {}),
-      ...(probe.clothParts ? { clothParts: probe.clothParts } : {}),
-      ...(probe.waterFeatures ? { waterFeatures: probe.waterFeatures } : {}),
-      ...(probe.waterLayout ? { waterLayout: probe.waterLayout } : {}),
-      ...(probe.kineticParts ? { kineticParts: probe.kineticParts } : {}),
-    };
-    probe.dispose();
-    W01_PART1_CACHE.set(id, meta);
+const PART1_DESCRIPTOR_METRICS_BY_ID = buildBlueprintDescriptorMetricsIndex(DESCRIPTOR_METRICS);
+function getW01Part1CachedMeta(id) {
+  const row = PART1_DESCRIPTOR_METRICS_BY_ID.get(id);
+  if (!row) {
+    throw new Error(`Missing descriptorMetrics.json row for "${id}" in pack_c9_world_event_and_estate_blueprints`);
   }
-  return W01_PART1_CACHE.get(id);
+  if (!row.mastercraftMeta) {
+    throw new Error(`Missing descriptorMetrics.json mastercraftMeta for "${id}" in pack_c9_world_event_and_estate_blueprints`);
+  }
+  return row.mastercraftMeta;
 }
 
 /* ============================================================================
@@ -4590,6 +4584,12 @@ export const PART1_MASTERCRAFT_SPECS = Object.freeze({
   },
 });
 
+for (const [id, cfg] of Object.entries(PART1_MASTERCRAFT_SPECS)) {
+  if (!cfg.isLa08 && (cfg.isW01 || cfg.isW11)) {
+    getW01Part1CachedMeta(id);
+  }
+}
+
 export function upgradePart1BlueprintEntry(entry) {
   const cfg = PART1_MASTERCRAFT_SPECS[entry.id];
   if (!cfg) return entry;
@@ -4733,7 +4733,7 @@ export function upgradePart1BlueprintEntry(entry) {
     floors,
   });
 
-  const w01Extra = (cfg.isW01 || cfg.isW11) ? getW01Part1CachedMeta(entry.id, cfg) : {};
+  const w01Extra = (cfg.isW01 || cfg.isW11) ? getW01Part1CachedMeta(entry.id) : {};
 
   const upgraded = upgrade(entry, cfg.build, VS, span, {
     colliders: frozenColliders,

@@ -38,6 +38,8 @@ import * as la16PeaceArborMemorialArch from './la16_peace_arbor_memorial_arch.js
 import * as la16GarlandRibbonBelltower from './la16_garland_ribbon_belltower.js';
 import * as la16WheatsheafFestiveHall from './la16_wheatsheaf_festive_hall.js';
 import * as la16PineboughLanternWaystation from './la16_pinebough_lantern_waystation.js';
+import DESCRIPTOR_METRICS from './descriptorMetrics.json' with { type: 'json' };
+import { buildBlueprintDescriptorMetricsIndex } from './blueprintVoxelEngine.js';
 
 const VS = 1 / 16; // 0.0625m exact architectural voxel grain
 const GRADE = 4; // 4 * 0.0625m = 0.25m grounded stone plinth below walkable y = 0
@@ -3254,22 +3256,16 @@ function buildWheatsheafFestiveHallW12(id, ctx) {
   });
 }
 
-const W01_PART2_CACHE = new Map();
-function getW01Part2CachedMeta(id, cfg) {
-  if (!W01_PART2_CACHE.has(id)) {
-    const probe = cfg.build(id, { lodLevel: 0 });
-    const meta = {
-      ...(probe.shellSpec ? { shellSpec: probe.shellSpec, interiorMode: 'procedural' } : {}),
-      ...(probe.foundationMeta ? { foundationMeta: probe.foundationMeta } : {}),
-      ...(probe.glassPanes ? { glassPanes: probe.glassPanes } : {}),
-      ...(probe.clothParts ? { clothParts: probe.clothParts } : {}),
-      ...(probe.waterFeatures ? { waterFeatures: probe.waterFeatures } : {}),
-      ...(probe.kineticParts ? { kineticParts: probe.kineticParts } : {}),
-    };
-    probe.dispose();
-    W01_PART2_CACHE.set(id, meta);
+const PART2_DESCRIPTOR_METRICS_BY_ID = buildBlueprintDescriptorMetricsIndex(DESCRIPTOR_METRICS);
+function getW01Part2CachedMeta(id) {
+  const row = PART2_DESCRIPTOR_METRICS_BY_ID.get(id);
+  if (!row) {
+    throw new Error(`Missing descriptorMetrics.json row for "${id}" in pack_c9_world_event_and_estate_blueprints`);
   }
-  return W01_PART2_CACHE.get(id);
+  if (!row.mastercraftMeta) {
+    throw new Error(`Missing descriptorMetrics.json mastercraftMeta for "${id}" in pack_c9_world_event_and_estate_blueprints`);
+  }
+  return row.mastercraftMeta;
 }
 
 /* ============================================================================
@@ -3389,6 +3385,12 @@ export const PART2_BLUEPRINT_SPECS = Object.freeze({
   c9_blp_pinebough_lantern_waystation: laSubmergedPart2Spec(la16PineboughLanternWaystation, [153, 170, 97]),
   c9_blp_pennant_guild_exchange: { ...la01PennantGuildExchange.spec, build: la01PennantGuildExchange.build },
 });
+
+for (const [id, cfg] of Object.entries(PART2_BLUEPRINT_SPECS)) {
+  if (!cfg.isLaSubmerged && !cfg.isLa08 && (cfg.isW01 || cfg.isW11 || cfg.isW12)) {
+    getW01Part2CachedMeta(id);
+  }
+}
 
 export function upgradePart2BlueprintEntry(entry) {
   const cfg = PART2_BLUEPRINT_SPECS[entry.id];
@@ -3648,7 +3650,7 @@ export function upgradePart2BlueprintEntry(entry) {
     zeroFloatingVoxelsVerified: true,
   });
 
-  const w01Extra = (isW01 || isW11 || isW12) ? getW01Part2CachedMeta(entry.id, cfg) : {};
+  const w01Extra = (isW01 || isW11 || isW12) ? getW01Part2CachedMeta(entry.id) : {};
 
   const upgraded = upgrade(entry, build, VS, span, {
     colliders: frozenColliders,

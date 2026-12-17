@@ -18,6 +18,260 @@ export const MAT_EMPTY = 0;
 export const MAT_ROCK = 1;
 export const MAT_GLOW_CRYSTAL = 2;
 
+const UNDERDARK_PACK_ID = 'pack_c10_underdark_fungi_and_crystals';
+const UDK_METRICS_SHA256_RE = /^[0-9a-f]{64}$/;
+const UDK_METRICS_TOP_KEYS = new Set(['version', 'packId', 'rows']);
+const UDK_METRICS_ROW_KEYS = new Set(['id', 'inputDigest', 'metrics']);
+const UDK_METRICS_BOUNDS_KEYS = new Set(['min', 'max']);
+const UDK_METRICS_SUBMERGED_KEYS = new Set(['bounds', 'span']);
+const UDK_METRICS_AXES = Object.freeze(['x', 'y', 'z']);
+const UDK_METRICS_AXIS_KEYS = new Set(UDK_METRICS_AXES);
+const UDK_METRICS_FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const UDK_LOD_INT_KEYS = Object.freeze([
+  'vertexCount',
+  'triangleCount',
+  'quadCount',
+  'primitiveCount',
+  'drawCalls',
+  'solidVoxels',
+  'distinctColorCount',
+  'distinctColors',
+  'exposedColorCount',
+]);
+
+let _underdarkVisualScopeSeq = 0;
+
+function isPlainMetricsObject(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function readOwnMetricsData(obj, key, label) {
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) {
+    throw new Error(`Missing required property "${label}" in ${UNDERDARK_PACK_ID} descriptorMetrics.json`);
+  }
+  if (typeof desc.get === 'function' || typeof desc.set === 'function') {
+    throw new TypeError(`Accessor property "${label}" is forbidden in ${UNDERDARK_PACK_ID} descriptorMetrics.json`);
+  }
+  return desc.value;
+}
+
+function assertCleanMetricsKeys(obj, allowedKeys, label) {
+  if (Object.getOwnPropertySymbols(obj).length > 0) {
+    throw new TypeError(`Symbol key is forbidden in "${label}" of ${UNDERDARK_PACK_ID} descriptorMetrics.json`);
+  }
+  const keys = Object.getOwnPropertyNames(obj);
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (UDK_METRICS_FORBIDDEN_KEYS.has(key)) {
+      throw new TypeError(`Forbidden key "${label}.${key}" in ${UNDERDARK_PACK_ID} descriptorMetrics.json`);
+    }
+    if (allowedKeys && !allowedKeys.has(key)) {
+      throw new TypeError(`Unexpected key "${label}.${key}" in ${UNDERDARK_PACK_ID} descriptorMetrics.json`);
+    }
+    const desc = Object.getOwnPropertyDescriptor(obj, key);
+    if (!desc || typeof desc.get === 'function' || typeof desc.set === 'function') {
+      throw new TypeError(`Accessor property "${label}.${key}" is forbidden in ${UNDERDARK_PACK_ID} descriptorMetrics.json`);
+    }
+  }
+}
+
+function freezeMeasuredVec3(raw, label) {
+  if (!isPlainMetricsObject(raw)) {
+    throw new TypeError(`Invalid vector "${label}" in ${UNDERDARK_PACK_ID} descriptorMetrics.json`);
+  }
+  assertCleanMetricsKeys(raw, UDK_METRICS_AXIS_KEYS, label);
+  const out = {};
+  for (let i = 0; i < UDK_METRICS_AXES.length; i += 1) {
+    const axis = UDK_METRICS_AXES[i];
+    const val = readOwnMetricsData(raw, axis, `${label}.${axis}`);
+    if (typeof val !== 'number' || !Number.isFinite(val)) {
+      throw new TypeError(`Non-finite coordinate "${label}.${axis}" in ${UNDERDARK_PACK_ID} descriptorMetrics.json`);
+    }
+    out[axis] = val === 0 ? 0 : val;
+  }
+  return Object.freeze(out);
+}
+
+function freezeMeasuredBounds(raw, label, entryId) {
+  if (!isPlainMetricsObject(raw)) {
+    throw new TypeError(`Invalid bounds "${label}" in ${UNDERDARK_PACK_ID} descriptorMetrics.json`);
+  }
+  assertCleanMetricsKeys(raw, UDK_METRICS_BOUNDS_KEYS, label);
+  const min = freezeMeasuredVec3(readOwnMetricsData(raw, 'min', `${label}.min`), `${label}.min`);
+  const max = freezeMeasuredVec3(readOwnMetricsData(raw, 'max', `${label}.max`), `${label}.max`);
+  for (let i = 0; i < UDK_METRICS_AXES.length; i += 1) {
+    const axis = UDK_METRICS_AXES[i];
+    if (min[axis] > max[axis]) {
+      throw new RangeError(
+        `Inverted bounds for "${entryId}" on axis "${axis}" at "${label}" in ${UNDERDARK_PACK_ID} descriptorMetrics.json`
+      );
+    }
+  }
+  return Object.freeze({ min, max });
+}
+
+function readNonNegativeMetricsInt(obj, key, label) {
+  const val = readOwnMetricsData(obj, key, label);
+  if (typeof val !== 'number' || !Number.isSafeInteger(val) || val < 0) {
+    throw new TypeError(`Invalid integer "${label}" in ${UNDERDARK_PACK_ID} descriptorMetrics.json`);
+  }
+  return val === 0 ? 0 : val;
+}
+
+function readPositiveMetricsNumber(obj, key, label) {
+  const val = readOwnMetricsData(obj, key, label);
+  if (typeof val !== 'number' || !Number.isFinite(val) || val <= 0) {
+    throw new TypeError(`Invalid ${key} at "${label}" in ${UNDERDARK_PACK_ID} descriptorMetrics.json`);
+  }
+  return val;
+}
+
+function freezeMeasuredLod(raw, label, entryId) {
+  if (!isPlainMetricsObject(raw)) {
+    throw new TypeError(`Invalid LOD payload "${label}" in ${UNDERDARK_PACK_ID} descriptorMetrics.json`);
+  }
+  assertCleanMetricsKeys(raw, null, label);
+  const bounds = freezeMeasuredBounds(readOwnMetricsData(raw, 'bounds', `${label}.bounds`), `${label}.bounds`, entryId);
+  const buildHash = readOwnMetricsData(raw, 'buildHash', `${label}.buildHash`);
+  if (typeof buildHash !== 'string' || !UDK_METRICS_SHA256_RE.test(buildHash)) {
+    throw new TypeError(`Invalid buildHash at "${label}.buildHash" in ${UNDERDARK_PACK_ID} descriptorMetrics.json`);
+  }
+  const out = { bounds, buildHash };
+  for (let i = 0; i < UDK_LOD_INT_KEYS.length; i += 1) {
+    const key = UDK_LOD_INT_KEYS[i];
+    if (Object.prototype.hasOwnProperty.call(raw, key)) {
+      out[key] = readNonNegativeMetricsInt(raw, key, `${label}.${key}`);
+    }
+  }
+  if (Object.prototype.hasOwnProperty.call(raw, 'voxelSizeMeters')) {
+    out.voxelSizeMeters = readPositiveMetricsNumber(raw, 'voxelSizeMeters', `${label}.voxelSizeMeters`);
+  }
+  return Object.freeze(out);
+}
+
+function freezeSubmergedMeta(raw, label, entryId) {
+  if (!isPlainMetricsObject(raw)) {
+    throw new TypeError(`Invalid submergedMeta at "${label}" in ${UNDERDARK_PACK_ID} descriptorMetrics.json`);
+  }
+  assertCleanMetricsKeys(raw, UDK_METRICS_SUBMERGED_KEYS, label);
+  const bounds = freezeMeasuredBounds(
+    readOwnMetricsData(raw, 'bounds', `${label}.bounds`),
+    `${label}.bounds`,
+    entryId
+  );
+  const rawSpan = readOwnMetricsData(raw, 'span', `${label}.span`);
+  if (!Array.isArray(rawSpan) || rawSpan.length !== 3) {
+    throw new TypeError(`Invalid submergedMeta span at "${label}.span" in ${UNDERDARK_PACK_ID} descriptorMetrics.json`);
+  }
+  const span = new Array(3);
+  for (let i = 0; i < 3; i += 1) {
+    const v = readOwnMetricsData(rawSpan, String(i), `${label}.span[${i}]`);
+    if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < 1) {
+      throw new TypeError(`Invalid submergedMeta span[${i}] at "${label}.span[${i}]" in ${UNDERDARK_PACK_ID} descriptorMetrics.json`);
+    }
+    span[i] = v;
+  }
+  return Object.freeze({ bounds, span: Object.freeze(span) });
+}
+
+export function buildUnderdarkDescriptorMetricsIndex(doc) {
+  if (!isPlainMetricsObject(doc)) {
+    throw new TypeError(`${UNDERDARK_PACK_ID} descriptorMetrics.json root must be a plain object`);
+  }
+  assertCleanMetricsKeys(doc, UDK_METRICS_TOP_KEYS, '$');
+  const version = readOwnMetricsData(doc, 'version', '$.version');
+  if (version !== 1) {
+    throw new Error(`Unsupported ${UNDERDARK_PACK_ID} descriptorMetrics.json version: ${JSON.stringify(version)}`);
+  }
+  const packId = readOwnMetricsData(doc, 'packId', '$.packId');
+  if (packId !== UNDERDARK_PACK_ID) {
+    throw new Error(
+      `Mismatched descriptorMetrics.json packId: expected "${UNDERDARK_PACK_ID}", got ${JSON.stringify(packId)}`
+    );
+  }
+  const rows = readOwnMetricsData(doc, 'rows', '$.rows');
+  if (!Array.isArray(rows)) {
+    throw new TypeError(`${UNDERDARK_PACK_ID} descriptorMetrics.json rows must be an array`);
+  }
+  const metricsById = new Map();
+  let prevId = null;
+  for (let i = 0; i < rows.length; i += 1) {
+    const rowPath = `$.rows[${i}]`;
+    const row = readOwnMetricsData(rows, String(i), rowPath);
+    if (!isPlainMetricsObject(row)) {
+      throw new TypeError(`${UNDERDARK_PACK_ID} descriptorMetrics.json ${rowPath} must be a plain object`);
+    }
+    assertCleanMetricsKeys(row, UDK_METRICS_ROW_KEYS, rowPath);
+    const id = readOwnMetricsData(row, 'id', `${rowPath}.id`);
+    if (typeof id !== 'string' || id.length === 0 || id !== id.trim() || /\s/.test(id)) {
+      throw new TypeError(`Invalid entry id at ${rowPath}.id in ${UNDERDARK_PACK_ID} descriptorMetrics.json`);
+    }
+    if (metricsById.has(id)) {
+      throw new Error(`Duplicate descriptorMetrics.json row id "${id}" in ${UNDERDARK_PACK_ID}`);
+    }
+    if (prevId !== null && prevId > id) {
+      throw new Error(`Unsorted descriptorMetrics.json rows in ${UNDERDARK_PACK_ID}: "${id}" after "${prevId}"`);
+    }
+    prevId = id;
+    const inputDigest = readOwnMetricsData(row, 'inputDigest', `${rowPath}.inputDigest`);
+    if (typeof inputDigest !== 'string' || !UDK_METRICS_SHA256_RE.test(inputDigest)) {
+      throw new TypeError(`Invalid inputDigest for "${id}" in ${UNDERDARK_PACK_ID} descriptorMetrics.json`);
+    }
+    const metrics = readOwnMetricsData(row, 'metrics', `${rowPath}.metrics`);
+    if (!isPlainMetricsObject(metrics)) {
+      throw new TypeError(`Invalid metrics payload for "${id}" in ${UNDERDARK_PACK_ID} descriptorMetrics.json`);
+    }
+    assertCleanMetricsKeys(metrics, null, `${rowPath}.metrics`);
+    const bounds = Object.prototype.hasOwnProperty.call(metrics, 'bounds')
+      ? freezeMeasuredBounds(metrics.bounds, `${rowPath}.metrics.bounds`, id)
+      : null;
+    const declaredVertices = readNonNegativeMetricsInt(
+      metrics,
+      'declaredVertices',
+      `${rowPath}.metrics.declaredVertices`
+    );
+    const declaredPrimitives = readNonNegativeMetricsInt(
+      metrics,
+      'declaredPrimitives',
+      `${rowPath}.metrics.declaredPrimitives`
+    );
+    const declaredDrawCalls = readNonNegativeMetricsInt(
+      metrics,
+      'declaredDrawCalls',
+      `${rowPath}.metrics.declaredDrawCalls`
+    );
+    const voxelSizeMeters = readPositiveMetricsNumber(
+      metrics,
+      'voxelSizeMeters',
+      `${rowPath}.metrics.voxelSizeMeters`
+    );
+    const lod0 = freezeMeasuredLod(readOwnMetricsData(metrics, 'lod0', `${rowPath}.metrics.lod0`), `${rowPath}.metrics.lod0`, id);
+    const lod1 = freezeMeasuredLod(readOwnMetricsData(metrics, 'lod1', `${rowPath}.metrics.lod1`), `${rowPath}.metrics.lod1`, id);
+    const submergedMeta = Object.prototype.hasOwnProperty.call(metrics, 'submergedMeta')
+      ? freezeSubmergedMeta(metrics.submergedMeta, `${rowPath}.metrics.submergedMeta`, id)
+      : null;
+    metricsById.set(
+      id,
+      Object.freeze({
+        id,
+        inputDigest,
+        bounds,
+        declaredVertices,
+        declaredPrimitives,
+        declaredDrawCalls,
+        voxelSizeMeters,
+        lod0,
+        lod1,
+        submergedMeta,
+      })
+    );
+  }
+  return metricsById;
+}
+
 export const UDK_SHARED_MATERIAL_KEYS = Object.freeze([
   'c10_udk_cavern_rock_mycelium_vtx',
   'c10_udk_biolume_crystal_water_vtx',
@@ -673,8 +927,12 @@ export function buildUnderdarkVisualHandle(spec, grid, ctx = {}) {
     pivotOrigin: 'feet_bottom_center',
   });
 
-  const scope =
-    ctx && ctx.scope && typeof ctx.scope.retain === 'function' ? ctx.scope : null;
+  const rawScope =
+    ctx && typeof ctx.scope === 'object' && ctx.scope !== null ? ctx.scope : null;
+  const scope = rawScope && !rawScope.disposed ? rawScope : null;
+  const hasRetain = Boolean(scope && typeof scope.retain === 'function');
+  const hasOnDispose = Boolean(scope && typeof scope.onDispose === 'function');
+  const hasTrackDisposable = Boolean(scope && typeof scope.trackDisposable === 'function');
   const shared =
     ctx && ctx.sharedMaterials && typeof ctx.sharedMaterials === 'object'
       ? ctx.sharedMaterials
@@ -683,214 +941,257 @@ export function buildUnderdarkVisualHandle(spec, grid, ctx = {}) {
   const buffers = [];
   const subMeshes = [];
   const children = [];
-  const ownedGeometries = [];
-  const ownedMaterials = [];
+  const ownedFallbackDisposables = [];
   const retainedHandles = [];
-
-  for (const rawBuf of craftHandle.object3D.buffers) {
-    const isEmissiveLayer = rawBuf.materialKey === INTERNAL_CRAFT_MAT_KEYS[1];
-    const matIdx = isEmissiveLayer ? 1 : 0;
-    const matKey = UDK_SHARED_MATERIAL_KEYS[matIdx];
-    rawBuf.materialKey = matKey;
-    buffers.push(rawBuf);
-
-    let geomDisposed = false;
-    const geometry = {
-      isBufferGeometry: true,
-      name: `${spec.id}_${matKey}_geo`,
-      attributes: {
-        position: { array: rawBuf.positions, itemSize: 3, count: rawBuf.vertexCount },
-        normal: { array: rawBuf.normals, itemSize: 3, count: rawBuf.vertexCount },
-        color: { array: rawBuf.colors, itemSize: 3, count: rawBuf.vertexCount },
-      },
-      index: { array: rawBuf.indices, itemSize: 1, count: rawBuf.indices.length },
-      vertexCount: rawBuf.vertexCount,
-      quadCount: rawBuf.quadCount,
-      get disposed() {
-        return geomDisposed;
-      },
-      dispose() {
-        geomDisposed = true;
-      },
-    };
-    ownedGeometries.push(geometry);
-
-    if (scope) {
-      retainedHandles.push(
-        scope.retain(geometry, {
-          kind: 'geometry',
-          estimatedGpuBytes:
-            rawBuf.positions.byteLength +
-            rawBuf.normals.byteLength +
-            rawBuf.colors.byteLength +
-            rawBuf.indices.byteLength,
-        })
-      );
-    }
-
-    let material = shared && shared[matKey] ? shared[matKey] : null;
-    if (!material) {
-      let matDisposed = false;
-      material = {
-        isMaterial: true,
-        key: matKey,
-        vertexColors: true,
-        roughness: matIdx === 1 ? 0.22 : 0.84,
-        metalness: matIdx === 1 ? 0.16 : 0.06,
-        emissiveIntensity: matIdx === 1 ? 0.72 : 0.0,
-        get disposed() {
-          return matDisposed;
-        },
-        dispose() {
-          matDisposed = true;
-        },
-      };
-      ownedMaterials.push(material);
-      if (scope) {
-        retainedHandles.push(
-          scope.retain(material, {
-            kind: 'material',
-            sharedKey: `${spec.id}:${matKey}`,
-          })
-        );
-      }
-    }
-
-    children.push({
-      isObject3D: true,
-      isMesh: true,
-      type: 'Mesh',
-      name: `${spec.id}_${matKey}`,
-      materialKey: matKey,
-      sharedMaterialKey: matKey,
-      layerRole: matIdx === 1 ? 'biolume_crystal_water' : 'cavern_rock_mycelium',
-      geometry,
-      material,
-      castShadow: true,
-      receiveShadow: true,
-    });
-
-    subMeshes.push({
-      materialKey: matKey,
-      layerRole: matIdx === 1 ? 'biolume_crystal_water' : 'cavern_rock_mycelium',
-      primitiveKind: 'greedy_voxel_quads',
-      quadCount: rawBuf.quadCount,
-      vertexCount: rawBuf.vertexCount,
-      positions: rawBuf.positions,
-      normals: rawBuf.normals,
-      colors: rawBuf.colors,
-      indices: rawBuf.indices,
-    });
-  }
-
-  const exposedDistinctColors = countExposedColorsAcrossBuffers(buffers);
-  const voxelStats = Object.freeze({
-    ...craftHandle.stats,
-    voxelSizeMeters: grid.voxelSize,
-    rockVoxelCount: audit.rockCount,
-    emissiveVoxelCount: audit.glowCrystalCount,
-    solidVoxels: audit.solidCount,
-    groundedVoxels: audit.groundedCount,
-    floatingVoxels: audit.floatingCount,
-    distinctColors: audit.distinctColors,
-    exposedDistinctColors,
-    vertexCount: craftHandle.stats.vertexCount,
-    quadCount: craftHandle.stats.quadCount,
-    triangleCount: craftHandle.stats.triangleCount,
-    drawCalls: buffers.length,
-    hasBakedAO: true,
-    boundsMinY: craftHandle.bounds.min.y,
-    boundsMaxY: craftHandle.bounds.max.y,
-  });
-
   let disposed = false;
   let cancelScopeHook = null;
+  let object3D = null;
 
-  const object3D = {
-    isObject3D: true,
-    isGroup: true,
-    type: 'Group',
-    name: spec.id,
-    assetId: spec.id,
-    craftTier: 'v2_sculpted',
-    pivotOrigin: 'feet_bottom_center',
-    category: 'biome_wonder',
-    domain: 'subterranean',
-    discoveryMeta: spec.discoveryMeta,
-    position: { x: 0, y: 0, z: 0 },
-    rotation: { x: 0, y: 0, z: 0 },
-    scale: { x: 1, y: 1, z: 1 },
-    bounds: craftHandle.bounds,
-    buffers,
-    children,
-    stats: voxelStats,
-    voxelStats,
-    mesh: {
-      geometryMode: 'greedy_micro_voxel',
-      usesSmoothPrimitives: false,
-      voxelSizeMeters: grid.voxelSize,
-      totalQuads: voxelStats.quadCount,
-      totalVertices: voxelStats.vertexCount,
-      drawCallCount: voxelStats.drawCalls,
-      subMeshes,
-    },
-    sharedMaterialKeys: [...UDK_SHARED_MATERIAL_KEYS],
-    userData: {
-      assetId: spec.id,
-      craftTier: 'v2_sculpted',
-      hasBakedAO: true,
-      discoveryMeta: spec.discoveryMeta,
-      stats: voxelStats,
-      voxelStats,
-      disposed: false,
-    },
-    get disposed() {
-      return disposed;
-    },
-    dispose() {
-      if (disposed) return;
-      disposed = true;
+  function disposeVisual() {
+    if (disposed) return;
+    disposed = true;
 
-      if (typeof cancelScopeHook === 'function') {
-        const fn = cancelScopeHook;
-        cancelScopeHook = null;
-        fn();
+    const stop = cancelScopeHook;
+    cancelScopeHook = null;
+    try {
+      if (typeof stop === 'function' && (!scope || !scope.disposed)) {
+        stop();
       }
-
-      for (const h of retainedHandles) {
-        if (h && typeof h.release === 'function' && !h.disposed) {
+    } finally {
+      for (let i = retainedHandles.length - 1; i >= 0; i -= 1) {
+        const h = retainedHandles[i];
+        if (h && typeof h.release === 'function' && !h.disposed && (!scope || !scope.disposed)) {
           h.release();
         }
       }
       retainedHandles.length = 0;
 
-      for (const geom of ownedGeometries) {
-        if (geom && typeof geom.dispose === 'function') {
-          geom.dispose();
+      for (let i = ownedFallbackDisposables.length - 1; i >= 0; i -= 1) {
+        const d = ownedFallbackDisposables[i];
+        if (d && typeof d.dispose === 'function') {
+          d.dispose();
         }
       }
-      ownedGeometries.length = 0;
-
-      for (const mat of ownedMaterials) {
-        if (mat && typeof mat.dispose === 'function') {
-          mat.dispose();
-        }
-      }
-      ownedMaterials.length = 0;
+      ownedFallbackDisposables.length = 0;
 
       buffers.length = 0;
       children.length = 0;
       subMeshes.length = 0;
-      object3D.userData.disposed = true;
+      if (object3D && object3D.userData) {
+        object3D.userData.disposed = true;
+      }
       craftHandle.dispose();
-    },
-  };
+    }
+  }
 
-  if (scope && typeof scope.onDispose === 'function' && !scope.disposed) {
-    cancelScopeHook = scope.onDispose(() => {
-      cancelScopeHook = null;
-      object3D.dispose();
+  let voxelStats;
+  try {
+    for (const rawBuf of craftHandle.object3D.buffers) {
+      const isEmissiveLayer = rawBuf.materialKey === INTERNAL_CRAFT_MAT_KEYS[1];
+      const matIdx = isEmissiveLayer ? 1 : 0;
+      const matKey = UDK_SHARED_MATERIAL_KEYS[matIdx];
+      rawBuf.materialKey = matKey;
+      buffers.push(rawBuf);
+
+      let geomDisposed = false;
+      const geometry = {
+        isBufferGeometry: true,
+        name: `${spec.id}_${matKey}_geo`,
+        attributes: {
+          position: { array: rawBuf.positions, itemSize: 3, count: rawBuf.vertexCount },
+          normal: { array: rawBuf.normals, itemSize: 3, count: rawBuf.vertexCount },
+          color: { array: rawBuf.colors, itemSize: 3, count: rawBuf.vertexCount },
+        },
+        index: { array: rawBuf.indices, itemSize: 1, count: rawBuf.indices.length },
+        vertexCount: rawBuf.vertexCount,
+        quadCount: rawBuf.quadCount,
+        get disposed() {
+          return geomDisposed;
+        },
+        dispose() {
+          geomDisposed = true;
+        },
+      };
+
+      if (hasRetain) {
+        try {
+          retainedHandles.push(
+            scope.retain(geometry, {
+              kind: 'geometry',
+              estimatedGpuBytes:
+                rawBuf.positions.byteLength +
+                rawBuf.normals.byteLength +
+                rawBuf.colors.byteLength +
+                rawBuf.indices.byteLength,
+            })
+          );
+        } catch (err) {
+          geometry.dispose();
+          throw err;
+        }
+      } else {
+        ownedFallbackDisposables.push(geometry);
+      }
+
+      let material = shared && shared[matKey] ? shared[matKey] : null;
+      if (!material) {
+        let matDisposed = false;
+        const createdMaterial = {
+          isMaterial: true,
+          key: matKey,
+          vertexColors: true,
+          roughness: matIdx === 1 ? 0.22 : 0.84,
+          metalness: matIdx === 1 ? 0.16 : 0.06,
+          emissiveIntensity: matIdx === 1 ? 0.72 : 0.0,
+          get disposed() {
+            return matDisposed;
+          },
+          dispose() {
+            matDisposed = true;
+          },
+        };
+        if (hasRetain) {
+          let matHandle;
+          try {
+            matHandle = scope.retain(createdMaterial, {
+              kind: 'material',
+              sharedKey: `${spec.id}:${matKey}`,
+            });
+          } catch (err) {
+            createdMaterial.dispose();
+            throw err;
+          }
+          retainedHandles.push(matHandle);
+          if (matHandle && matHandle.value && matHandle.value !== createdMaterial) {
+            createdMaterial.dispose();
+            material = matHandle.value;
+          } else {
+            material = (matHandle && matHandle.value) || createdMaterial;
+          }
+        } else {
+          ownedFallbackDisposables.push(createdMaterial);
+          material = createdMaterial;
+        }
+      }
+
+      children.push({
+        isObject3D: true,
+        isMesh: true,
+        type: 'Mesh',
+        name: `${spec.id}_${matKey}`,
+        materialKey: matKey,
+        sharedMaterialKey: matKey,
+        layerRole: matIdx === 1 ? 'biolume_crystal_water' : 'cavern_rock_mycelium',
+        geometry,
+        material,
+        castShadow: true,
+        receiveShadow: true,
+      });
+
+      subMeshes.push({
+        materialKey: matKey,
+        layerRole: matIdx === 1 ? 'biolume_crystal_water' : 'cavern_rock_mycelium',
+        primitiveKind: 'greedy_voxel_quads',
+        quadCount: rawBuf.quadCount,
+        vertexCount: rawBuf.vertexCount,
+        positions: rawBuf.positions,
+        normals: rawBuf.normals,
+        colors: rawBuf.colors,
+        indices: rawBuf.indices,
+      });
+    }
+
+    const exposedDistinctColors = countExposedColorsAcrossBuffers(buffers);
+    voxelStats = Object.freeze({
+      ...craftHandle.stats,
+      voxelSizeMeters: grid.voxelSize,
+      rockVoxelCount: audit.rockCount,
+      emissiveVoxelCount: audit.glowCrystalCount,
+      solidVoxels: audit.solidCount,
+      groundedVoxels: audit.groundedCount,
+      floatingVoxels: audit.floatingCount,
+      distinctColors: audit.distinctColors,
+      exposedDistinctColors,
+      vertexCount: craftHandle.stats.vertexCount,
+      quadCount: craftHandle.stats.quadCount,
+      triangleCount: craftHandle.stats.triangleCount,
+      drawCalls: buffers.length,
+      hasBakedAO: true,
+      boundsMinY: craftHandle.bounds.min.y,
+      boundsMaxY: craftHandle.bounds.max.y,
     });
+
+    object3D = {
+      isObject3D: true,
+      isGroup: true,
+      type: 'Group',
+      name: spec.id,
+      assetId: spec.id,
+      craftTier: 'v2_sculpted',
+      pivotOrigin: 'feet_bottom_center',
+      category: 'biome_wonder',
+      domain: 'subterranean',
+      discoveryMeta: spec.discoveryMeta,
+      position: { x: 0, y: 0, z: 0 },
+      rotation: { x: 0, y: 0, z: 0 },
+      scale: { x: 1, y: 1, z: 1 },
+      bounds: craftHandle.bounds,
+      buffers,
+      children,
+      stats: voxelStats,
+      voxelStats,
+      mesh: {
+        geometryMode: 'greedy_micro_voxel',
+        usesSmoothPrimitives: false,
+        voxelSizeMeters: grid.voxelSize,
+        totalQuads: voxelStats.quadCount,
+        totalVertices: voxelStats.vertexCount,
+        drawCallCount: voxelStats.drawCalls,
+        subMeshes,
+      },
+      sharedMaterialKeys: [...UDK_SHARED_MATERIAL_KEYS],
+      userData: {
+        assetId: spec.id,
+        craftTier: 'v2_sculpted',
+        hasBakedAO: true,
+        discoveryMeta: spec.discoveryMeta,
+        stats: voxelStats,
+        voxelStats,
+        disposed: false,
+      },
+      get disposed() {
+        return disposed;
+      },
+      dispose: disposeVisual,
+    };
+
+    if (hasOnDispose) {
+      const unsub = scope.onDispose(() => {
+        cancelScopeHook = null;
+        disposeVisual();
+      });
+      if (typeof unsub === 'function' && !disposed) {
+        cancelScopeHook = unsub;
+      }
+    } else if (hasTrackDisposable) {
+      _underdarkVisualScopeSeq += 1;
+      const tracked = scope.trackDisposable(
+        () => {
+          cancelScopeHook = null;
+          disposeVisual();
+        },
+        {
+          id: `underdark_visual_${spec.id}_${_underdarkVisualScopeSeq}`,
+          category: 'mesh',
+        }
+      );
+      if (tracked && typeof tracked.release === 'function' && !disposed) {
+        cancelScopeHook = () => tracked.release();
+      }
+    }
+  } catch (err) {
+    disposeVisual();
+    throw err;
   }
 
   return Object.freeze({
@@ -905,8 +1206,6 @@ export function buildUnderdarkVisualHandle(spec, grid, ctx = {}) {
     isDisposed() {
       return disposed;
     },
-    dispose() {
-      object3D.dispose();
-    },
+    dispose: disposeVisual,
   });
 }

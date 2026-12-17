@@ -14,6 +14,8 @@ import {
   strand,
   upgrade,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import DESCRIPTOR_METRICS from './descriptorMetrics.json' with { type: 'json' };
+import { buildUnderdarkDescriptorMetricsIndex } from './underdarkVoxelMesher.js';
 
 const MAT_GLOW = 'emissive_lamp';
 
@@ -1836,25 +1838,32 @@ const W08_PART1_SUBMERGED_IDS = new Set([
   'c10_udk_cryst_amethyst_slant_cluster',
 ]);
 
-const W08_PART1_BOUNDS_CACHE = new Map();
+const PART1_DESCRIPTOR_METRICS_BY_ID = buildUnderdarkDescriptorMetricsIndex(DESCRIPTOR_METRICS);
 
 function getSubmergedMetaPart1(id, cfg) {
-  if (W08_PART1_BOUNDS_CACHE.has(id)) return W08_PART1_BOUNDS_CACHE.get(id);
-  const sample = cfg.build(id, { lodLevel: 0 });
-  const b = sample.bounds;
-  sample.dispose?.();
-  const bounds = {
-    min: { x: +b.min.x.toFixed(5), y: +b.min.y.toFixed(5), z: +b.min.z.toFixed(5) },
-    max: { x: +b.max.x.toFixed(5), y: +b.max.y.toFixed(5), z: +b.max.z.toFixed(5) },
-  };
-  const span = [
+  const row = PART1_DESCRIPTOR_METRICS_BY_ID.get(id);
+  if (!row) {
+    throw new Error(`Missing descriptorMetrics.json row for "${id}" in pack_c10_underdark_fungi_and_crystals`);
+  }
+  if (!row.submergedMeta) {
+    throw new Error(`Missing descriptorMetrics.json submergedMeta for "${id}" in pack_c10_underdark_fungi_and_crystals`);
+  }
+  const { bounds, span } = row.submergedMeta;
+  const expectedSpan = [
     Math.max(1, Math.round((bounds.max.x - bounds.min.x) / cfg.vs)),
     Math.max(1, Math.round((bounds.max.y - bounds.min.y) / cfg.vs)),
     Math.max(1, Math.round((bounds.max.z - bounds.min.z) / cfg.vs)),
   ];
-  const meta = { bounds, span };
-  W08_PART1_BOUNDS_CACHE.set(id, meta);
-  return meta;
+  if (span[0] !== expectedSpan[0] || span[1] !== expectedSpan[1] || span[2] !== expectedSpan[2]) {
+    throw new Error(
+      `descriptorMetrics.json submergedMeta span mismatch for "${id}": stored=[${span.join(',')}], expected=[${expectedSpan.join(',')}]`
+    );
+  }
+  return row.submergedMeta;
+}
+
+for (const id of W08_PART1_SUBMERGED_IDS) {
+  getSubmergedMetaPart1(id, PART1_SUBTERRANEAN_V3_SPECS[id]);
 }
 
 export function upgradeSubterraneanPart1Entry(entry) {

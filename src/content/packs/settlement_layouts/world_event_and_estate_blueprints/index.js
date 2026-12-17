@@ -20,7 +20,11 @@
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { ESTATE_AND_BRANCH_ENTRIES } from './estateAndBranchBlueprints.js';
 import { RENEWAL_AND_FESTIVAL_ENTRIES } from './renewalAndFestivalVariants.js';
-import { countUnsupportedFloatingVoxels } from './blueprintVoxelEngine.js';
+import {
+  buildBlueprintDescriptorMetricsIndex,
+  countUnsupportedFloatingVoxels,
+} from './blueprintVoxelEngine.js';
+import DESCRIPTOR_METRICS from './descriptorMetrics.json' with { type: 'json' };
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './r18_c9_blp_baycliff_belvedere_villa.js';
 import * as _p2Mod1 from './r18_c9_blp_rebraced_timber_granary.js';
@@ -49,10 +53,75 @@ export const PACK_BASE_CLASSES_USED = Object.freeze([
   'SettlementLayoutPlannerBase',
 ]);
 
+const DESCRIPTOR_METRICS_VOXEL_EPSILON = 1e-6;
+const DESCRIPTOR_METRICS_W01_IDS = new Set([
+  'c9_blp_antiquarian_tome_branch',
+  'c9_blp_fountain_atrium_courtyard',
+  'c9_blp_glasshouse_tea_parlor',
+  'c9_blp_lantern_gala_tavern',
+  'c9_blp_pennant_guild_exchange',
+  'c9_blp_redredged_canal_watermill',
+  'c9_blp_seaview_tavern_branch',
+  'c9_blp_vineyard_estate_manor',
+  'c9_blp_waterwheel_smithy_branch',
+  'c9_blp_windmill_granary_estate',
+]);
+
+const DESCRIPTOR_METRICS_BY_ID = buildBlueprintDescriptorMetricsIndex(DESCRIPTOR_METRICS);
+
+function verifyBlueprintDescriptorMetrics(allEntries) {
+  const knownIds = new Set();
+  for (let i = 0; i < allEntries.length; i += 1) {
+    const entry = allEntries[i];
+    const baseEntry = entry.budgetVariant ?? entry;
+    const id = entry.id;
+    knownIds.add(id);
+    const measured = DESCRIPTOR_METRICS_BY_ID.get(id);
+    if (!measured) {
+      throw new Error(`Missing descriptorMetrics.json row for "${id}" in ${PACK_ID}`);
+    }
+    const budget = baseEntry.budget;
+    if (
+      !Number.isFinite(budget.voxelSizeMeters) ||
+      Math.abs(measured.voxelSizeMeters - budget.voxelSizeMeters) > DESCRIPTOR_METRICS_VOXEL_EPSILON
+    ) {
+      throw new Error(
+        `descriptorMetrics.json voxelSizeMeters mismatch for "${id}": stored=${measured.voxelSizeMeters}, expected=${budget.voxelSizeMeters}`
+      );
+    }
+    if (measured.declaredVertices !== budget.declaredVertices) {
+      throw new Error(
+        `descriptorMetrics.json declaredVertices mismatch for "${id}": stored=${measured.declaredVertices}, expected=${budget.declaredVertices}`
+      );
+    }
+    if (measured.declaredPrimitives !== budget.declaredPrimitives) {
+      throw new Error(
+        `descriptorMetrics.json declaredPrimitives mismatch for "${id}": stored=${measured.declaredPrimitives}, expected=${budget.declaredPrimitives}`
+      );
+    }
+    if (measured.declaredDrawCalls !== budget.declaredDrawCalls) {
+      throw new Error(
+        `descriptorMetrics.json declaredDrawCalls mismatch for "${id}": stored=${measured.declaredDrawCalls}, expected=${budget.declaredDrawCalls}`
+      );
+    }
+    if (DESCRIPTOR_METRICS_W01_IDS.has(id) && !measured.mastercraftMeta) {
+      throw new Error(`Missing descriptorMetrics.json mastercraftMeta for "${id}" in ${PACK_ID}`);
+    }
+  }
+  if (DESCRIPTOR_METRICS_BY_ID.size !== knownIds.size) {
+    const extraIds = Array.from(DESCRIPTOR_METRICS_BY_ID.keys()).filter((id) => !knownIds.has(id));
+    throw new Error(
+      `Unexpected descriptorMetrics.json row count for ${PACK_ID}: expected ${knownIds.size}, got ${DESCRIPTOR_METRICS_BY_ID.size}${extraIds.length > 0 ? ` (extra: ${extraIds.join(', ')})` : ''}`
+    );
+  }
+}
+
 export const WORLD_EVENT_AND_ESTATE_BLUEPRINT_ENTRIES = Object.freeze([
   ...ESTATE_AND_BRANCH_ENTRIES,
   ...RENEWAL_AND_FESTIVAL_ENTRIES,
 ]);
+
+verifyBlueprintDescriptorMetrics(WORLD_EVENT_AND_ESTATE_BLUEPRINT_ENTRIES);
 
 export const entries = WORLD_EVENT_AND_ESTATE_BLUEPRINT_ENTRIES;
 
@@ -67,22 +136,42 @@ const _phase2BasePack = Object.freeze({
   entries: WORLD_EVENT_AND_ESTATE_BLUEPRINT_ENTRIES,
 
   async load(scope = null) {
-    let disposed = false;
     const instances = Object.freeze(
       WORLD_EVENT_AND_ESTATE_BLUEPRINT_ENTRIES.map((entry) => entry.createInstance())
     );
+    let disposed = false;
+    let cancelScope = null;
     const disposeLoaded = () => {
       if (disposed) return;
       disposed = true;
+      const stop = cancelScope;
+      cancelScope = null;
+      if (typeof stop === 'function' && (!scope || !scope.disposed)) {
+        stop();
+      }
     };
-    if (scope && typeof scope.onDispose === 'function') {
-      scope.onDispose(disposeLoaded);
+    if (scope && !scope.disposed && typeof scope.onDispose === 'function') {
+      try {
+        const cancel = scope.onDispose(() => {
+          cancelScope = null;
+          disposeLoaded();
+        });
+        if (typeof cancel === 'function' && !disposed) {
+          cancelScope = cancel;
+        }
+      } catch (err) {
+        disposed = true;
+        throw err;
+      }
     }
     return Object.freeze({
       packId: PACK_ID,
       entries: WORLD_EVENT_AND_ESTATE_BLUEPRINT_ENTRIES,
       instances,
       dispose: disposeLoaded,
+      get disposed() {
+        return disposed;
+      },
     });
   },
 

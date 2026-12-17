@@ -28,13 +28,75 @@ import {
 import {
   UDK_PALETTE,
   UDK_SHARED_MATERIAL_KEYS,
+  buildUnderdarkDescriptorMetricsIndex,
   buildUnderdarkVisualHandle,
   createUnderdarkWonderStamper,
 } from './underdarkVoxelMesher.js';
+import DESCRIPTOR_METRICS from './descriptorMetrics.json' with { type: 'json' };
 import { FUNGI_AND_FLORA_SPECS } from './sculptorsFungiAndFlora.js';
 import { CRYSTALS_AND_CROSSINGS_SPECS } from './sculptorsCrystalsAndCrossings.js';
 import { upgradeSubterraneanPart1Entry } from './mastercraftPart1.js';
 import { upgradeSubterraneanPart2Entry } from './mastercraftPart2.js';
+
+const PACK_ID = 'pack_c10_underdark_fungi_and_crystals';
+const EXPECTED_DECLARED_DRAW_CALLS = 2;
+const DESCRIPTOR_METRICS_VOXEL_EPSILON = 1e-6;
+const DESCRIPTOR_METRICS_SUBMERGED_IDS = new Set([
+  'c10_udk_cryst_amber_resin_outcrop',
+  'c10_udk_cryst_amethyst_slant_cluster',
+  'c10_udk_cryst_magnetite_dark_spire',
+  'c10_udk_fungi_azure_moss_carpet',
+  'c10_udk_fungi_mycelium_root_rock',
+  'c10_udk_fungi_spiral_goldvein_shroom',
+  'c10_udk_fungi_twin_violet_cap_tree',
+  'c10_udk_ruin_cliff_plank_catwalk',
+]);
+const DESCRIPTOR_METRICS_BY_ID = buildUnderdarkDescriptorMetricsIndex(DESCRIPTOR_METRICS);
+
+function verifyUnderdarkDescriptorMetrics(specs) {
+  const knownIds = new Set();
+  for (let i = 0; i < specs.length; i += 1) {
+    const spec = specs[i];
+    knownIds.add(spec.id);
+    const measured = DESCRIPTOR_METRICS_BY_ID.get(spec.id);
+    if (!measured) {
+      throw new Error(`Missing descriptorMetrics.json row for "${spec.id}" in ${PACK_ID}`);
+    }
+    const expectedVoxelSize = Number(spec.voxelSizeMeters);
+    if (
+      !Number.isFinite(expectedVoxelSize) ||
+      Math.abs(measured.voxelSizeMeters - expectedVoxelSize) > DESCRIPTOR_METRICS_VOXEL_EPSILON
+    ) {
+      throw new Error(
+        `descriptorMetrics.json voxelSizeMeters mismatch for "${spec.id}": stored=${measured.voxelSizeMeters}, expected=${expectedVoxelSize}`
+      );
+    }
+    if (measured.declaredVertices !== spec.declaredVertices) {
+      throw new Error(
+        `descriptorMetrics.json declaredVertices mismatch for "${spec.id}": stored=${measured.declaredVertices}, expected=${spec.declaredVertices}`
+      );
+    }
+    if (measured.declaredPrimitives !== spec.declaredPrimitives) {
+      throw new Error(
+        `descriptorMetrics.json declaredPrimitives mismatch for "${spec.id}": stored=${measured.declaredPrimitives}, expected=${spec.declaredPrimitives}`
+      );
+    }
+    if (measured.declaredDrawCalls !== EXPECTED_DECLARED_DRAW_CALLS) {
+      throw new Error(
+        `descriptorMetrics.json declaredDrawCalls mismatch for "${spec.id}": stored=${measured.declaredDrawCalls}, expected=${EXPECTED_DECLARED_DRAW_CALLS}`
+      );
+    }
+    if (DESCRIPTOR_METRICS_SUBMERGED_IDS.has(spec.id) && !measured.submergedMeta) {
+      throw new Error(`Missing descriptorMetrics.json submergedMeta for "${spec.id}" in ${PACK_ID}`);
+    }
+  }
+  if (DESCRIPTOR_METRICS_BY_ID.size !== knownIds.size) {
+    const extraIds = Array.from(DESCRIPTOR_METRICS_BY_ID.keys()).filter((id) => !knownIds.has(id));
+    throw new Error(
+      `Unexpected descriptorMetrics.json row count for ${PACK_ID}: expected ${knownIds.size}, got ${DESCRIPTOR_METRICS_BY_ID.size}${extraIds.length > 0 ? ` (extra: ${extraIds.join(', ')})` : ''}`
+    );
+  }
+}
 
 export const UNDERDARK_POLITY_IDS = Object.freeze([
   'commonwealth_copperanvil',
@@ -263,6 +325,8 @@ function createUnderdarkEntry(spec) {
 
 const ALL_UNDERDARK_SPECS = [...FUNGI_AND_FLORA_SPECS, ...CRYSTALS_AND_CROSSINGS_SPECS];
 
+verifyUnderdarkDescriptorMetrics(ALL_UNDERDARK_SPECS);
+
 export const UNDERDARK_WONDER_ENTRIES = Object.freeze(
   ALL_UNDERDARK_SPECS.map((spec) =>
     upgradeSubterraneanPart2Entry(upgradeSubterraneanPart1Entry(createUnderdarkEntry(spec)))
@@ -292,24 +356,37 @@ export const pack = Object.freeze({
       if (disposed) return;
       disposed = true;
       activePackDisposers.delete(disposeLoaded);
-      if (typeof cancelHook === 'function') {
-        const fn = cancelHook;
-        cancelHook = null;
-        fn();
+      const fn = cancelHook;
+      cancelHook = null;
+      try {
+        if (typeof fn === 'function' && (!scope || !scope.disposed)) {
+          fn();
+        }
+      } finally {
+        instances.length = 0;
       }
-      instances.length = 0;
     };
 
     activePackDisposers.add(disposeLoaded);
     if (scope && typeof scope.onDispose === 'function' && !scope.disposed) {
-      cancelHook = scope.onDispose(() => {
-        cancelHook = null;
-        disposeLoaded();
-      });
+      try {
+        const cancel = scope.onDispose(() => {
+          cancelHook = null;
+          disposeLoaded();
+        });
+        if (typeof cancel === 'function' && !disposed) {
+          cancelHook = cancel;
+        }
+      } catch (err) {
+        activePackDisposers.delete(disposeLoaded);
+        disposed = true;
+        instances.length = 0;
+        throw err;
+      }
     }
 
     return Object.freeze({
-      packId: 'pack_c10_underdark_fungi_and_crystals',
+      packId: PACK_ID,
       entries: UNDERDARK_WONDER_ENTRIES,
       instances: Object.freeze([...instances]),
       get disposed() {

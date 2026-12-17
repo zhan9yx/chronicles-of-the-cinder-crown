@@ -37,6 +37,323 @@ import {
 const SURFACE_FLAG_WALKABLE = 1;
 const SURFACE_FLAG_INDOOR = 16;
 
+const BLUEPRINT_PACK_ID = 'pack_c9_world_event_and_estate_blueprints';
+const BLUEPRINT_METRICS_SHA256_RE = /^[0-9a-f]{64}$/;
+const BLUEPRINT_METRICS_TOP_KEYS = new Set(['version', 'packId', 'rows']);
+const BLUEPRINT_METRICS_ROW_KEYS = new Set(['id', 'inputDigest', 'metrics']);
+const BLUEPRINT_METRICS_BOUNDS_KEYS = new Set(['min', 'max']);
+const BLUEPRINT_METRICS_AXES = Object.freeze(['x', 'y', 'z']);
+const BLUEPRINT_METRICS_AXIS_KEYS = new Set(BLUEPRINT_METRICS_AXES);
+const BLUEPRINT_METRICS_FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const BLUEPRINT_LOD_INT_KEYS = Object.freeze([
+  'vertexCount',
+  'triangleCount',
+  'quadCount',
+  'primitiveCount',
+  'drawCalls',
+  'solidVoxels',
+  'distinctColorCount',
+  'distinctColors',
+  'exposedColorCount',
+]);
+const BLUEPRINT_MASTERCRAFT_META_KEYS = new Set([
+  'shellSpec',
+  'foundationMeta',
+  'interiorMode',
+  'glassPanes',
+  'clothParts',
+  'waterFeatures',
+  'waterLayout',
+  'kineticParts',
+]);
+const BLUEPRINT_MASTERCRAFT_ARRAY_KEYS = new Set([
+  'glassPanes',
+  'clothParts',
+  'waterFeatures',
+  'kineticParts',
+]);
+const BLUEPRINT_MASTERCRAFT_OBJECT_KEYS = new Set([
+  'shellSpec',
+  'foundationMeta',
+  'waterLayout',
+]);
+
+function isPlainMetricsObject(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function readOwnMetricsData(obj, key, label) {
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) {
+    throw new Error(`Missing required property "${label}" in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+  }
+  if (typeof desc.get === 'function' || typeof desc.set === 'function') {
+    throw new TypeError(`Accessor property "${label}" is forbidden in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+  }
+  return desc.value;
+}
+
+function assertCleanMetricsKeys(obj, allowedKeys, label) {
+  if (Object.getOwnPropertySymbols(obj).length > 0) {
+    throw new TypeError(`Symbol key is forbidden in "${label}" of ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+  }
+  const keys = Object.getOwnPropertyNames(obj);
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (BLUEPRINT_METRICS_FORBIDDEN_KEYS.has(key)) {
+      throw new TypeError(`Forbidden key "${label}.${key}" in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+    }
+    if (allowedKeys && !allowedKeys.has(key)) {
+      throw new TypeError(`Unexpected key "${label}.${key}" in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+    }
+    const desc = Object.getOwnPropertyDescriptor(obj, key);
+    if (!desc || typeof desc.get === 'function' || typeof desc.set === 'function') {
+      throw new TypeError(`Accessor property "${label}.${key}" is forbidden in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+    }
+  }
+}
+
+function cloneAndFreezePureJson(value, label, seen = new WeakSet()) {
+  if (value === null) return null;
+  const t = typeof value;
+  if (t === 'boolean' || t === 'string') return value;
+  if (t === 'number') {
+    if (!Number.isFinite(value)) {
+      throw new TypeError(`Non-finite number at "${label}" in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+    }
+    return value === 0 ? 0 : value;
+  }
+  if (t !== 'object') {
+    throw new TypeError(`Non-JSON value (${t}) at "${label}" in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+  }
+  if (seen.has(value)) {
+    throw new TypeError(`Cyclic reference at "${label}" in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+  }
+  seen.add(value);
+  if (Array.isArray(value)) {
+    const out = new Array(value.length);
+    for (let i = 0; i < value.length; i += 1) {
+      const item = readOwnMetricsData(value, String(i), `${label}[${i}]`);
+      out[i] = cloneAndFreezePureJson(item, `${label}[${i}]`, seen);
+    }
+    seen.delete(value);
+    return Object.freeze(out);
+  }
+  if (!isPlainMetricsObject(value)) {
+    throw new TypeError(`Non-plain object at "${label}" in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+  }
+  assertCleanMetricsKeys(value, null, label);
+  const out = {};
+  const keys = Object.getOwnPropertyNames(value);
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    out[key] = cloneAndFreezePureJson(value[key], `${label}.${key}`, seen);
+  }
+  seen.delete(value);
+  return Object.freeze(out);
+}
+
+function freezeMeasuredVec3(raw, label) {
+  if (!isPlainMetricsObject(raw)) {
+    throw new TypeError(`Invalid vector "${label}" in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+  }
+  assertCleanMetricsKeys(raw, BLUEPRINT_METRICS_AXIS_KEYS, label);
+  const out = {};
+  for (let i = 0; i < BLUEPRINT_METRICS_AXES.length; i += 1) {
+    const axis = BLUEPRINT_METRICS_AXES[i];
+    const val = readOwnMetricsData(raw, axis, `${label}.${axis}`);
+    if (typeof val !== 'number' || !Number.isFinite(val)) {
+      throw new TypeError(`Non-finite coordinate "${label}.${axis}" in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+    }
+    out[axis] = val === 0 ? 0 : val;
+  }
+  return Object.freeze(out);
+}
+
+function freezeMeasuredBounds(raw, label, entryId) {
+  if (!isPlainMetricsObject(raw)) {
+    throw new TypeError(`Invalid bounds "${label}" in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+  }
+  assertCleanMetricsKeys(raw, BLUEPRINT_METRICS_BOUNDS_KEYS, label);
+  const min = freezeMeasuredVec3(readOwnMetricsData(raw, 'min', `${label}.min`), `${label}.min`);
+  const max = freezeMeasuredVec3(readOwnMetricsData(raw, 'max', `${label}.max`), `${label}.max`);
+  for (let i = 0; i < BLUEPRINT_METRICS_AXES.length; i += 1) {
+    const axis = BLUEPRINT_METRICS_AXES[i];
+    if (min[axis] > max[axis]) {
+      throw new RangeError(
+        `Inverted bounds for "${entryId}" on axis "${axis}" at "${label}" in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`
+      );
+    }
+  }
+  return Object.freeze({ min, max });
+}
+
+function readNonNegativeMetricsInt(obj, key, label) {
+  const val = readOwnMetricsData(obj, key, label);
+  if (typeof val !== 'number' || !Number.isSafeInteger(val) || val < 0) {
+    throw new TypeError(`Invalid integer "${label}" in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+  }
+  return val === 0 ? 0 : val;
+}
+
+function readPositiveMetricsNumber(obj, key, label) {
+  const val = readOwnMetricsData(obj, key, label);
+  if (typeof val !== 'number' || !Number.isFinite(val) || val <= 0) {
+    throw new TypeError(`Invalid ${key} at "${label}" in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+  }
+  return val;
+}
+
+function freezeMeasuredLod(raw, label, entryId) {
+  if (!isPlainMetricsObject(raw)) {
+    throw new TypeError(`Invalid LOD payload "${label}" in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+  }
+  assertCleanMetricsKeys(raw, null, label);
+  const bounds = freezeMeasuredBounds(readOwnMetricsData(raw, 'bounds', `${label}.bounds`), `${label}.bounds`, entryId);
+  const buildHash = readOwnMetricsData(raw, 'buildHash', `${label}.buildHash`);
+  if (typeof buildHash !== 'string' || !BLUEPRINT_METRICS_SHA256_RE.test(buildHash)) {
+    throw new TypeError(`Invalid buildHash at "${label}.buildHash" in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+  }
+  const out = { bounds, buildHash };
+  for (let i = 0; i < BLUEPRINT_LOD_INT_KEYS.length; i += 1) {
+    const key = BLUEPRINT_LOD_INT_KEYS[i];
+    if (Object.prototype.hasOwnProperty.call(raw, key)) {
+      out[key] = readNonNegativeMetricsInt(raw, key, `${label}.${key}`);
+    }
+  }
+  if (Object.prototype.hasOwnProperty.call(raw, 'voxelSizeMeters')) {
+    out.voxelSizeMeters = readPositiveMetricsNumber(raw, 'voxelSizeMeters', `${label}.voxelSizeMeters`);
+  }
+  return Object.freeze(out);
+}
+
+function freezeMastercraftMeta(raw, label) {
+  if (!isPlainMetricsObject(raw)) {
+    throw new TypeError(`Invalid mastercraftMeta at "${label}" in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+  }
+  assertCleanMetricsKeys(raw, BLUEPRINT_MASTERCRAFT_META_KEYS, label);
+  const out = {};
+  const keys = Object.getOwnPropertyNames(raw);
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    const val = raw[key];
+    if (key === 'interiorMode') {
+      if (typeof val !== 'string' || val.length === 0) {
+        throw new TypeError(`Invalid interiorMode at "${label}.${key}" in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+      }
+      out[key] = val;
+    } else if (BLUEPRINT_MASTERCRAFT_ARRAY_KEYS.has(key)) {
+      if (!Array.isArray(val)) {
+        throw new TypeError(`Expected array at "${label}.${key}" in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+      }
+      out[key] = cloneAndFreezePureJson(val, `${label}.${key}`);
+    } else if (BLUEPRINT_MASTERCRAFT_OBJECT_KEYS.has(key)) {
+      if (!isPlainMetricsObject(val)) {
+        throw new TypeError(`Expected plain object at "${label}.${key}" in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+      }
+      out[key] = cloneAndFreezePureJson(val, `${label}.${key}`);
+    }
+  }
+  return Object.freeze(out);
+}
+
+export function buildBlueprintDescriptorMetricsIndex(doc) {
+  if (!isPlainMetricsObject(doc)) {
+    throw new TypeError(`${BLUEPRINT_PACK_ID} descriptorMetrics.json root must be a plain object`);
+  }
+  assertCleanMetricsKeys(doc, BLUEPRINT_METRICS_TOP_KEYS, '$');
+  const version = readOwnMetricsData(doc, 'version', '$.version');
+  if (version !== 1) {
+    throw new Error(`Unsupported ${BLUEPRINT_PACK_ID} descriptorMetrics.json version: ${JSON.stringify(version)}`);
+  }
+  const packId = readOwnMetricsData(doc, 'packId', '$.packId');
+  if (packId !== BLUEPRINT_PACK_ID) {
+    throw new Error(
+      `Mismatched descriptorMetrics.json packId: expected "${BLUEPRINT_PACK_ID}", got ${JSON.stringify(packId)}`
+    );
+  }
+  const rows = readOwnMetricsData(doc, 'rows', '$.rows');
+  if (!Array.isArray(rows)) {
+    throw new TypeError(`${BLUEPRINT_PACK_ID} descriptorMetrics.json rows must be an array`);
+  }
+  const metricsById = new Map();
+  let prevId = null;
+  for (let i = 0; i < rows.length; i += 1) {
+    const rowPath = `$.rows[${i}]`;
+    const row = readOwnMetricsData(rows, String(i), rowPath);
+    if (!isPlainMetricsObject(row)) {
+      throw new TypeError(`${BLUEPRINT_PACK_ID} descriptorMetrics.json ${rowPath} must be a plain object`);
+    }
+    assertCleanMetricsKeys(row, BLUEPRINT_METRICS_ROW_KEYS, rowPath);
+    const id = readOwnMetricsData(row, 'id', `${rowPath}.id`);
+    if (typeof id !== 'string' || id.length === 0 || id !== id.trim() || /\s/.test(id)) {
+      throw new TypeError(`Invalid entry id at ${rowPath}.id in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+    }
+    if (metricsById.has(id)) {
+      throw new Error(`Duplicate descriptorMetrics.json row id "${id}" in ${BLUEPRINT_PACK_ID}`);
+    }
+    if (prevId !== null && prevId > id) {
+      throw new Error(`Unsorted descriptorMetrics.json rows in ${BLUEPRINT_PACK_ID}: "${id}" after "${prevId}"`);
+    }
+    prevId = id;
+    const inputDigest = readOwnMetricsData(row, 'inputDigest', `${rowPath}.inputDigest`);
+    if (typeof inputDigest !== 'string' || !BLUEPRINT_METRICS_SHA256_RE.test(inputDigest)) {
+      throw new TypeError(`Invalid inputDigest for "${id}" in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+    }
+    const metrics = readOwnMetricsData(row, 'metrics', `${rowPath}.metrics`);
+    if (!isPlainMetricsObject(metrics)) {
+      throw new TypeError(`Invalid metrics payload for "${id}" in ${BLUEPRINT_PACK_ID} descriptorMetrics.json`);
+    }
+    assertCleanMetricsKeys(metrics, null, `${rowPath}.metrics`);
+    const bounds = Object.prototype.hasOwnProperty.call(metrics, 'bounds')
+      ? freezeMeasuredBounds(metrics.bounds, `${rowPath}.metrics.bounds`, id)
+      : null;
+    const declaredVertices = readNonNegativeMetricsInt(
+      metrics,
+      'declaredVertices',
+      `${rowPath}.metrics.declaredVertices`
+    );
+    const declaredPrimitives = readNonNegativeMetricsInt(
+      metrics,
+      'declaredPrimitives',
+      `${rowPath}.metrics.declaredPrimitives`
+    );
+    const declaredDrawCalls = readNonNegativeMetricsInt(
+      metrics,
+      'declaredDrawCalls',
+      `${rowPath}.metrics.declaredDrawCalls`
+    );
+    const voxelSizeMeters = readPositiveMetricsNumber(
+      metrics,
+      'voxelSizeMeters',
+      `${rowPath}.metrics.voxelSizeMeters`
+    );
+    const lod0 = freezeMeasuredLod(readOwnMetricsData(metrics, 'lod0', `${rowPath}.metrics.lod0`), `${rowPath}.metrics.lod0`, id);
+    const lod1 = freezeMeasuredLod(readOwnMetricsData(metrics, 'lod1', `${rowPath}.metrics.lod1`), `${rowPath}.metrics.lod1`, id);
+    const mastercraftMeta = Object.prototype.hasOwnProperty.call(metrics, 'mastercraftMeta')
+      ? freezeMastercraftMeta(metrics.mastercraftMeta, `${rowPath}.metrics.mastercraftMeta`)
+      : null;
+    metricsById.set(
+      id,
+      Object.freeze({
+        id,
+        inputDigest,
+        bounds,
+        declaredVertices,
+        declaredPrimitives,
+        declaredDrawCalls,
+        voxelSizeMeters,
+        lod0,
+        lod1,
+        mastercraftMeta,
+      })
+    );
+  }
+  return metricsById;
+}
+
 export const BLUEPRINT_VOXEL_SIZE = 0.115; // <= 0.120m V2 architectural micro-voxel precision
 export const BLUEPRINT_FOUNDATION_VOXELS = 21; // -2.415m smooth submerged foundation skirt (in [-2.50m, -2.25m])
 export const BLUEPRINT_MIN_Y = Math.round(-(BLUEPRINT_FOUNDATION_VOXELS * BLUEPRINT_VOXEL_SIZE) * 1000) / 1000;
@@ -1619,6 +1936,17 @@ const THREE_MATERIAL_DEFS = Object.freeze({
 });
 
 let NEXT_OWNER_NUM = 9100;
+let _blueprintVisualScopeSeq = 0;
+
+function retainInScope(scope, resource, meta) {
+  if (typeof scope.retain === 'function') {
+    return scope.retain(resource, meta);
+  }
+  if (typeof scope.track === 'function') {
+    return scope.track(resource, meta);
+  }
+  return null;
+}
 
 /**
  * Factory building a frozen AssetEntryDescriptor passing validateAssetPackDescriptor,
@@ -1843,7 +2171,16 @@ export function createEstateOrRenewalDescriptor(spec) {
     },
 
     buildVisual(ctx = {}) {
-      const { THREE, scope } = ctx;
+      const THREE = ctx && ctx.THREE ? ctx.THREE : null;
+      const rawScope = ctx && typeof ctx.scope === 'object' && ctx.scope !== null ? ctx.scope : null;
+      const scope = rawScope && !rawScope.disposed ? rawScope : null;
+      const hasRetain = Boolean(scope && (typeof scope.retain === 'function' || typeof scope.track === 'function'));
+      const hasOnDispose = Boolean(scope && typeof scope.onDispose === 'function');
+      const hasTrackDisposable = Boolean(scope && typeof scope.trackDisposable === 'function');
+      const externalMaterials =
+        ctx && typeof ctx.sharedMaterials === 'object' && ctx.sharedMaterials !== null
+          ? ctx.sharedMaterials
+          : null;
       const lodLevel = Number.isInteger(ctx.lodLevel) ? ctx.lodLevel : 0;
 
       const pal = BLUEPRINT_PALETTES[spec.paletteKey] || BLUEPRINT_PALETTES.vineyard_slate;
@@ -1888,10 +2225,83 @@ export function createEstateOrRenewalDescriptor(spec) {
         craftTier: 'v2_sculpted',
       };
 
-      if (!THREE) {
-        if (scope && typeof scope.track === 'function') {
-          scope.track(craftHandle);
+      const rawCraftDispose = craftHandle.dispose.bind(craftHandle);
+      const retainedHandles = [];
+      const ownedFallbackDisposables = [];
+      let cancelScope = null;
+      let isDisposed = false;
+      let rootGroup = null;
+
+      function releaseScopeRegistration() {
+        const stop = cancelScope;
+        cancelScope = null;
+        if (typeof stop === 'function' && (!scope || !scope.disposed)) {
+          stop();
         }
+      }
+
+      function disposeAll() {
+        if (isDisposed) return;
+        isDisposed = true;
+        try {
+          releaseScopeRegistration();
+        } finally {
+          for (let i = retainedHandles.length - 1; i >= 0; i -= 1) {
+            const h = retainedHandles[i];
+            if (h && !h.disposed && typeof h.release === 'function' && (!scope || !scope.disposed)) {
+              h.release();
+            }
+          }
+          retainedHandles.length = 0;
+
+          for (let i = ownedFallbackDisposables.length - 1; i >= 0; i -= 1) {
+            const d = ownedFallbackDisposables[i];
+            if (d && typeof d.dispose === 'function') {
+              d.dispose();
+            }
+          }
+          ownedFallbackDisposables.length = 0;
+
+          if (rootGroup && Array.isArray(rootGroup.children) && typeof rootGroup.remove === 'function') {
+            for (const child of [...rootGroup.children]) {
+              rootGroup.remove(child);
+            }
+          }
+
+          rawCraftDispose();
+        }
+      }
+
+      function registerScopeCallback(prefix) {
+        if (!scope || scope.disposed) return;
+        if (hasOnDispose) {
+          const unsub = scope.onDispose(() => {
+            cancelScope = null;
+            disposeAll();
+          });
+          if (typeof unsub === 'function' && !isDisposed) {
+            cancelScope = unsub;
+          }
+        } else if (hasTrackDisposable) {
+          _blueprintVisualScopeSeq += 1;
+          const tracked = scope.trackDisposable(
+            () => {
+              cancelScope = null;
+              disposeAll();
+            },
+            {
+              id: `${prefix}_${spec.id}_${_blueprintVisualScopeSeq}`,
+              category: 'mesh',
+            }
+          );
+          if (tracked && typeof tracked.release === 'function' && !isDisposed) {
+            cancelScope = () => tracked.release();
+          }
+        }
+      }
+
+      if (!THREE) {
+        craftHandle.dispose = disposeAll;
         craftHandle.category = category;
         craftHandle.blueprintId = plotBlueprint.blueprintId;
         craftHandle.coordinateSpace = 'plot_local';
@@ -1903,60 +2313,130 @@ export function createEstateOrRenewalDescriptor(spec) {
           coordinateSpace: 'plot_local',
           voxelStats,
         });
+        try {
+          if (hasRetain) {
+            const handle = retainInScope(scope, craftHandle, {
+              kind: 'mesh',
+              estimatedGpuBytes: 0,
+            });
+            if (handle) retainedHandles.push(handle);
+          } else {
+            registerScopeCallback('blueprint_visual');
+          }
+        } catch (err) {
+          disposeAll();
+          throw err;
+        }
         return craftHandle;
       }
 
       const root = new THREE.Group();
+      rootGroup = root;
       root.name = spec.id;
       root.craftTier = 'v2_sculpted';
       root.stats = craftHandle.stats;
 
-      for (let bIdx = 0; bIdx < craftHandle.object3D.buffers.length; bIdx += 1) {
-        const buf = craftHandle.object3D.buffers[bIdx];
-        if (!buf || buf.vertexCount === 0) continue;
+      try {
+        for (let bIdx = 0; bIdx < craftHandle.object3D.buffers.length; bIdx += 1) {
+          const buf = craftHandle.object3D.buffers[bIdx];
+          if (!buf || buf.vertexCount === 0) continue;
 
-        const geom = new THREE.BufferGeometry();
-        geom.setAttribute('position', new THREE.Float32BufferAttribute(buf.positions, 3));
-        geom.setAttribute('normal', new THREE.Float32BufferAttribute(buf.normals, 3));
-        geom.setAttribute('color', new THREE.Float32BufferAttribute(buf.colors, 3));
-        geom.setIndex(new THREE.BufferAttribute(buf.indices, 1));
-        geom.computeBoundingBox();
+          const geom = new THREE.BufferGeometry();
+          geom.setAttribute('position', new THREE.Float32BufferAttribute(buf.positions, 3));
+          geom.setAttribute('normal', new THREE.Float32BufferAttribute(buf.normals, 3));
+          geom.setAttribute('color', new THREE.Float32BufferAttribute(buf.colors, 3));
+          geom.setIndex(new THREE.BufferAttribute(buf.indices, 1));
+          geom.computeBoundingBox();
 
-        const md = THREE_MATERIAL_DEFS[buf.materialKey] || THREE_MATERIAL_DEFS.c9_blueprint_masonry_matte;
-        const mat = new THREE.MeshStandardMaterial({
-          vertexColors: true,
-          roughness: md.roughness,
-          metalness: md.metalness,
-          emissive: new THREE.Color(md.emissive),
-          emissiveIntensity: md.emissiveIntensity,
-        });
+          if (hasRetain) {
+            try {
+              const gHandle = retainInScope(scope, geom, {
+                kind: 'geometry',
+                estimatedGpuBytes:
+                  buf.positions.byteLength +
+                  buf.normals.byteLength +
+                  buf.colors.byteLength +
+                  buf.indices.byteLength,
+              });
+              if (gHandle) retainedHandles.push(gHandle);
+            } catch (err) {
+              if (typeof geom.dispose === 'function') geom.dispose();
+              throw err;
+            }
+          } else {
+            ownedFallbackDisposables.push(geom);
+          }
 
-        if (scope && typeof scope.track === 'function') {
-          scope.track(geom);
-          scope.track(mat);
+          let mat = externalMaterials && externalMaterials[buf.materialKey] ? externalMaterials[buf.materialKey] : null;
+          if (!mat) {
+            const md = THREE_MATERIAL_DEFS[buf.materialKey] || THREE_MATERIAL_DEFS.c9_blueprint_masonry_matte;
+            const createdMat = new THREE.MeshStandardMaterial({
+              vertexColors: true,
+              roughness: md.roughness,
+              metalness: md.metalness,
+              emissive: new THREE.Color(md.emissive),
+              emissiveIntensity: md.emissiveIntensity,
+            });
+            if (hasRetain) {
+              let mHandle;
+              try {
+                mHandle = retainInScope(scope, createdMat, {
+                  kind: 'material',
+                  sharedKey: buf.materialKey,
+                  estimatedGpuBytes: 256,
+                });
+              } catch (err) {
+                if (typeof createdMat.dispose === 'function') createdMat.dispose();
+                throw err;
+              }
+              if (mHandle) retainedHandles.push(mHandle);
+              if (mHandle && mHandle.value && mHandle.value !== createdMat) {
+                if (typeof createdMat.dispose === 'function') createdMat.dispose();
+                mat = mHandle.value;
+              } else {
+                mat = (mHandle && mHandle.value) || createdMat;
+              }
+            } else {
+              ownedFallbackDisposables.push(createdMat);
+              mat = createdMat;
+            }
+          }
+
+          const mesh = new THREE.Mesh(geom, mat);
+          mesh.name = `blueprint_craft_v2_${buf.materialKey}`;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          root.add(mesh);
         }
 
-        const mesh = new THREE.Mesh(geom, mat);
-        mesh.name = `blueprint_craft_v2_${buf.materialKey}`;
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        root.add(mesh);
+        const box = new THREE.Box3().setFromObject(root);
+        voxelStats.boundsMinY = Math.round(box.min.y * 1000) / 1000;
+        voxelStats.boundsMaxY = Math.round(box.max.y * 1000) / 1000;
+
+        root.userData = {
+          assetId: spec.id,
+          craftTier: 'v2_sculpted',
+          hasBakedAO: true,
+          stats: craftHandle.stats,
+          category,
+          blueprintId: plotBlueprint.blueprintId,
+          coordinateSpace: 'plot_local',
+          voxelStats,
+        };
+        root.dispose = disposeAll;
+        Object.defineProperty(root, 'disposed', {
+          get() {
+            return isDisposed;
+          },
+          enumerable: true,
+          configurable: true,
+        });
+
+        registerScopeCallback('blueprint_three');
+      } catch (err) {
+        disposeAll();
+        throw err;
       }
-
-      const box = new THREE.Box3().setFromObject(root);
-      voxelStats.boundsMinY = Math.round(box.min.y * 1000) / 1000;
-      voxelStats.boundsMaxY = Math.round(box.max.y * 1000) / 1000;
-
-      root.userData = {
-        assetId: spec.id,
-        craftTier: 'v2_sculpted',
-        hasBakedAO: true,
-        stats: craftHandle.stats,
-        category,
-        blueprintId: plotBlueprint.blueprintId,
-        coordinateSpace: 'plot_local',
-        voxelStats,
-      };
 
       return root;
     },
