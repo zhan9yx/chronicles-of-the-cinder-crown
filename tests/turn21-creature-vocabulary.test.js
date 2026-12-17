@@ -953,3 +953,384 @@ test('partitionActions, listSupported, and BodyBindings custom exclusive action 
   assert.equal(brokenTaunt.reason, 'broken_chain');
   assert.equal(brokenTaunt.fallback, 'roar');
 });
+
+test('per-frame ctx.brokenParts merges cleanly with binding.brokenParts without mutating inputs', () => {
+  const biped = makeBipedBinding({
+    handAction: 'sword',
+    equipment: ['bow', 'shield'],
+    authorizedSkills: ['bow_projectile', 'shield_guard_parry'],
+    brokenParts: [],
+  });
+  const bird = makeAvianBinding();
+  const hammer = makeBipedBinding({ handAction: 'hammer', shield: true });
+
+  // Empty/omitted binding.brokenParts with ctx.brokenParts rejects broken_limb and picks fallback.
+  const thrustBroken = creatureVocabulary.resolve({
+    key: 'attack_thrust',
+    binding: biped,
+    context: { brokenParts: ['arm_R'] },
+  });
+  assert.equal(thrustBroken.ok, false);
+  assert.equal(thrustBroken.reason, 'broken_limb');
+  assert.equal(thrustBroken.fallback, 'attack');
+
+  const bowBroken = creatureVocabulary.resolve({
+    key: 'draw_bow',
+    binding: biped,
+    context: { timeline: VALID_TIMELINE, brokenParts: ['arm_R'] },
+  });
+  assert.equal(bowBroken.ok, false);
+  assert.equal(bowBroken.reason, 'broken_limb');
+  assert.equal(bowBroken.fallback, 'idle');
+
+  const shieldBroken = creatureVocabulary.resolve({
+    key: 'guard_shield',
+    binding: biped,
+    context: { timeline: VALID_TIMELINE, brokenParts: new Set(['arm_L']) },
+  });
+  assert.equal(shieldBroken.ok, false);
+  assert.equal(shieldBroken.reason, 'broken_limb');
+  assert.equal(shieldBroken.fallback, 'brace');
+
+  const preenBroken = creatureVocabulary.resolve({
+    key: 'preen',
+    binding: bird,
+    context: { environment: 'perch', brokenParts: ['wing_L'] },
+  });
+  assert.equal(preenBroken.ok, false);
+  assert.equal(preenBroken.reason, 'broken_limb');
+  assert.equal(preenBroken.fallback, 'groom');
+
+  // Fallback selection also respects ctx.brokenParts (broken legs skip groom on perch -> idle).
+  const preenNoGroom = creatureVocabulary.resolve({
+    key: 'preen',
+    binding: bird,
+    context: { environment: 'perch', brokenParts: ['wing_L', 'leg_L_upper'] },
+  });
+  assert.equal(preenNoGroom.ok, false);
+  assert.equal(preenNoGroom.reason, 'broken_limb');
+  assert.equal(preenNoGroom.fallback, 'idle');
+
+  const fanBrokenSet = creatureVocabulary.resolve({
+    key: 'fan',
+    binding: bird,
+    context: { brokenParts: new Set(['wing_L']) },
+  });
+  assert.equal(fanBrokenSet.ok, false);
+  assert.equal(fanBrokenSet.reason, 'broken_limb');
+  assert.equal(fanBrokenSet.fallback, 'brace');
+
+  // Optional channels and free-hand selection also honor ctx.brokenParts.
+  const offerLeft = creatureVocabulary.resolve({
+    key: 'offer',
+    binding: biped,
+    context: { targetId: 'npc_1', brokenParts: ['arm_R'] },
+  });
+  assert.equal(offerLeft.ok, true);
+  assert.equal(offerLeft.channels.includes('arm_L'), true);
+  assert.equal(offerLeft.channels.includes('arm_R'), false);
+
+  const smashNoShieldArm = creatureVocabulary.resolve({
+    key: 'attack_smash',
+    binding: hammer,
+    context: { brokenParts: ['arm_L'] },
+  });
+  assert.equal(smashNoShieldArm.ok, true);
+  assert.equal(smashNoShieldArm.channels.includes('arm_L'), false);
+  assert.equal(smashNoShieldArm.omittedChannels.includes('arm_L'), true);
+
+  // Union of binding.brokenParts and ctx.brokenParts across Array and Set combinations.
+  const bindingPartsArr = ['arm_R'];
+  const ctxPartsSet = new Set(['arm_L']);
+  const rightBrokenBinding = Object.freeze({ ...biped, brokenParts: bindingPartsArr });
+  const leftBrokenCtx = Object.freeze({ targetId: 'npc_1', timeline: VALID_TIMELINE, brokenParts: ctxPartsSet });
+
+  const offerOneArm = creatureVocabulary.resolve({
+    key: 'offer',
+    binding: rightBrokenBinding,
+    context: { targetId: 'npc_1', brokenParts: [] },
+  });
+  assert.equal(offerOneArm.ok, true);
+  assert.deepEqual(offerOneArm.channels, ['head', 'arm_L', 'torso']);
+
+  const offerBothBroken = creatureVocabulary.resolve({
+    key: 'offer',
+    binding: rightBrokenBinding,
+    context: leftBrokenCtx,
+  });
+  assert.equal(offerBothBroken.ok, false);
+  assert.equal(offerBothBroken.reason, 'broken_limb');
+  assert.equal(offerBothBroken.fallback, 'nod');
+
+  const shieldUnion = creatureVocabulary.resolve({
+    key: 'guard_shield',
+    binding: rightBrokenBinding,
+    context: leftBrokenCtx,
+  });
+  assert.equal(shieldUnion.ok, false);
+  assert.equal(shieldUnion.reason, 'broken_limb');
+  assert.equal(shieldUnion.fallback, 'brace');
+
+  const setBindingUnion = creatureVocabulary.resolve({
+    key: 'offer',
+    binding: { ...biped, brokenParts: new Set(['arm_R']) },
+    context: { targetId: 'npc_1', brokenParts: ['arm_L'] },
+  });
+  assert.equal(setBindingUnion.ok, false);
+  assert.equal(setBindingUnion.reason, 'broken_limb');
+  assert.equal(setBindingUnion.fallback, 'nod');
+
+  // Empty ctx.brokenParts preserves binding.brokenParts.
+  const bindingKept = creatureVocabulary.resolve({
+    key: 'attack_thrust',
+    binding: rightBrokenBinding,
+    context: { brokenParts: [] },
+  });
+  assert.equal(bindingKept.ok, false);
+  assert.equal(bindingKept.reason, 'broken_limb');
+
+  // Caller inputs are never mutated.
+  assert.deepEqual(bindingPartsArr, ['arm_R']);
+  assert.deepEqual([...ctxPartsSet], ['arm_L']);
+
+  // Null-prototype binding and context records work cleanly.
+  const nullProtoBinding = Object.assign(Object.create(null), biped, { brokenParts: ['arm_R'] });
+  const nullProtoCtx = Object.assign(Object.create(null), { targetId: 'npc_1', brokenParts: ['arm_L'] });
+  const nullProtoRes = creatureVocabulary.resolve({ key: 'offer', binding: nullProtoBinding, context: nullProtoCtx });
+  assert.equal(nullProtoRes.ok, false);
+  assert.equal(nullProtoRes.reason, 'broken_limb');
+
+  // Bound custom mapping with a variant also respects ctx.brokenParts.
+  const customBinding = {
+    ...biped,
+    actions: {
+      mappings: {
+        lunge_feint: {
+          id: 'lunge_feint',
+          baseClip: 'attack',
+          variant: 'attack_thrust',
+        },
+      },
+    },
+  };
+  assert.equal(creatureVocabulary.resolve({ key: 'lunge_feint', binding: customBinding }).ok, true);
+  const customBroken = creatureVocabulary.resolve({
+    key: 'lunge_feint',
+    binding: customBinding,
+    context: { brokenParts: ['arm_R'] },
+  });
+  assert.equal(customBroken.ok, false);
+  assert.equal(customBroken.reason, 'broken_limb');
+  assert.equal(customBroken.fallback, 'attack');
+
+  // Recovery on the next frame once ctx.brokenParts is withdrawn (resolve and listSupported).
+  const frame1 = creatureVocabulary.resolve({ key: 'draw_bow', binding: biped, context: { timeline: VALID_TIMELINE } });
+  const frame2 = creatureVocabulary.resolve({ key: 'draw_bow', binding: biped, context: { timeline: VALID_TIMELINE, brokenParts: ['arm_R'] } });
+  const frame3 = creatureVocabulary.resolve({ key: 'draw_bow', binding: biped, context: { timeline: VALID_TIMELINE } });
+  const frame4 = creatureVocabulary.resolve({ key: 'draw_bow', binding: biped, context: { timeline: VALID_TIMELINE, brokenParts: null } });
+  assert.equal(frame1.ok, true);
+  assert.equal(frame2.ok, false);
+  assert.equal(frame2.reason, 'broken_limb');
+  assert.equal(frame3.ok, true);
+  assert.equal(frame4.ok, true);
+
+  const listBroken = creatureVocabulary.listSupported(biped, { timeline: VALID_TIMELINE, brokenParts: ['arm_R'] });
+  assert.equal(listBroken.ok, true);
+  assert.equal(listBroken.rejected.some((r) => r.key === 'draw_bow' && r.reason === 'broken_limb'), true);
+  assert.equal(listBroken.supported.some((r) => r.key === 'draw_bow'), false);
+
+  const listRecovered = creatureVocabulary.listSupported(biped, { timeline: VALID_TIMELINE });
+  assert.equal(listRecovered.ok, true);
+  assert.equal(listRecovered.supported.some((r) => r.key === 'draw_bow'), true);
+});
+
+test('invalid, getter-backed, and malformed brokenParts inputs fail closed without invoking getters', () => {
+  const biped = makeBipedBinding({
+    entryId: 'c2_fauna_mountain_brown_bear',
+    equipment: ['bow'],
+    authorizedSkills: ['bow_projectile'],
+  });
+  let getterHits = 0;
+
+  // Enumerable and non-enumerable getters on ctx.brokenParts.
+  for (const enumerable of [true, false]) {
+    const ctxGetter = { timeline: VALID_TIMELINE };
+    Object.defineProperty(ctxGetter, 'brokenParts', {
+      enumerable,
+      get() {
+        getterHits += 1;
+        return ['arm_R'];
+      },
+    });
+    const res = creatureVocabulary.resolve({ key: 'draw_bow', binding: biped, context: ctxGetter });
+    assert.equal(res.ok, false);
+    assert.equal(res.reason, 'invalid_context');
+    assert.equal(res.fallback, null);
+
+    const listed = creatureVocabulary.listSupported(biped, ctxGetter);
+    assert.equal(listed.ok, false);
+    assert.equal(listed.reason, 'invalid_context');
+
+    const phased = creatureVocabulary.samplePhase('nod', ctxGetter);
+    assert.equal(phased.ok, false);
+    assert.equal(phased.reason, 'invalid_context');
+  }
+
+  // Non-enumerable data property on ctx.brokenParts is rejected.
+  const hiddenCtx = { timeline: VALID_TIMELINE };
+  Object.defineProperty(hiddenCtx, 'brokenParts', { enumerable: false, value: ['arm_R'] });
+  assert.equal(
+    creatureVocabulary.resolve({ key: 'draw_bow', binding: biped, context: hiddenCtx }).reason,
+    'invalid_context'
+  );
+
+  // Getter on binding.brokenParts fails closed without invocation.
+  const bindingGetter = { ...biped };
+  Object.defineProperty(bindingGetter, 'brokenParts', {
+    enumerable: true,
+    get() {
+      getterHits += 1;
+      return ['arm_R'];
+    },
+  });
+  assert.equal(
+    creatureVocabulary.resolve({ key: 'draw_bow', binding: bindingGetter, context: { timeline: VALID_TIMELINE } }).reason,
+    'invalid_binding'
+  );
+  assert.equal(creatureVocabulary.listSupported(bindingGetter).reason, 'invalid_binding');
+  assert.equal(creatureVocabulary.verifyLegacyWrapper('stand', bindingGetter).reason, 'invalid_binding');
+
+  // Getters on request.context, request.binding, and ctx.then fail closed without invocation.
+  const reqCtxGetter = { key: 'draw_bow', binding: biped };
+  Object.defineProperty(reqCtxGetter, 'context', {
+    enumerable: true,
+    get() {
+      getterHits += 1;
+      return { brokenParts: ['arm_R'] };
+    },
+  });
+  assert.equal(creatureVocabulary.resolve(reqCtxGetter).reason, 'invalid_request');
+
+  const reqBindingGetter = { key: 'draw_bow' };
+  Object.defineProperty(reqBindingGetter, 'binding', {
+    enumerable: true,
+    get() {
+      getterHits += 1;
+      return biped;
+    },
+  });
+  assert.equal(creatureVocabulary.resolve(reqBindingGetter).reason, 'invalid_request');
+
+  const thenGetterCtx = {};
+  Object.defineProperty(thenGetterCtx, 'then', {
+    enumerable: true,
+    get() {
+      getterHits += 1;
+      return undefined;
+    },
+  });
+  assert.equal(
+    creatureVocabulary.resolve({ key: 'idle', binding: biped, context: thenGetterCtx }).reason,
+    'invalid_context'
+  );
+
+  // Array element getter, extra property getter, sparse array, and subclass.
+  const elemGetterArr = [];
+  Object.defineProperty(elemGetterArr, 0, {
+    enumerable: true,
+    get() {
+      getterHits += 1;
+      return 'arm_R';
+    },
+  });
+  const extraGetterArr = ['arm_R'];
+  Object.defineProperty(extraGetterArr, 'extra', {
+    enumerable: true,
+    get() {
+      getterHits += 1;
+      return 1;
+    },
+  });
+  const nonEnumElemArr = [];
+  Object.defineProperty(nonEnumElemArr, 0, { enumerable: false, value: 'arm_R' });
+  const sparseArr = new Array(1);
+  // eslint-disable-next-line no-sparse-arrays
+  const holeArr = ['arm_R', ,];
+  class SubArray extends Array {}
+  const subArr = new SubArray('arm_R');
+
+  // Set with own Symbol.iterator/values getter, forged prototype, and subclass.
+  const iterGetterSet = new Set(['arm_R']);
+  Object.defineProperty(iterGetterSet, Symbol.iterator, {
+    enumerable: false,
+    get() {
+      getterHits += 1;
+      return () => ({ next: () => ({ done: true }) });
+    },
+  });
+  const valuesGetterSet = new Set(['arm_R']);
+  Object.defineProperty(valuesGetterSet, 'values', {
+    enumerable: true,
+    get() {
+      getterHits += 1;
+      return () => ({ next: () => ({ done: true }) });
+    },
+  });
+  const forgedSet = Object.create(Set.prototype);
+  class SubSet extends Set {}
+  const subSet = new SubSet(['arm_R']);
+
+  const invalidValues = [
+    'arm_R',
+    '',
+    123,
+    true,
+    { arm_R: true },
+    { then() {} },
+    new Map([['arm_R', true]]),
+    ['__proto__'],
+    ['constructor'],
+    ['prototype'],
+    [''],
+    ['   '],
+    [' arm_R '],
+    [123],
+    [null],
+    [undefined],
+    new Set(['__proto__']),
+    new Set([' arm_R ']),
+    new Set([42]),
+    elemGetterArr,
+    extraGetterArr,
+    nonEnumElemArr,
+    sparseArr,
+    holeArr,
+    subArr,
+    iterGetterSet,
+    valuesGetterSet,
+    forgedSet,
+    subSet,
+  ];
+
+  for (const bad of invalidValues) {
+    const ctxRes = creatureVocabulary.resolve({
+      key: 'draw_bow',
+      binding: biped,
+      context: { timeline: VALID_TIMELINE, brokenParts: bad },
+    });
+    assert.equal(ctxRes.ok, false);
+    assert.equal(ctxRes.reason, 'invalid_context');
+    assert.equal(ctxRes.fallback, null);
+
+    const bindRes = creatureVocabulary.resolve({
+      key: 'draw_bow',
+      binding: { ...biped, brokenParts: bad },
+      context: { timeline: VALID_TIMELINE },
+    });
+    assert.equal(bindRes.ok, false);
+    assert.equal(bindRes.reason, 'invalid_binding');
+    assert.equal(bindRes.fallback, null);
+  }
+
+  assert.equal(getterHits, 0, 'no getter may ever be invoked while validating brokenParts');
+});

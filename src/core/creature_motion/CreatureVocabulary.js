@@ -13,6 +13,8 @@ const freeze = Object.freeze;
 const hasOwn = (obj, key) => obj != null && Object.prototype.hasOwnProperty.call(obj, key);
 const EMPTY_ARRAY = freeze([]);
 const EMPTY_OBJECT = freeze({});
+const EMPTY_SET = new Set();
+const SET_PROTOTYPE_VALUES = Set.prototype.values;
 const MAX_ALIAS_DEPTH = 8;
 const ACTION_ID_RE = /^[a-z][a-z0-9_]*$/;
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -516,9 +518,11 @@ const ALL_ENTRIES = freeze({
 
 function isPlainRecord(value) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
-  if (typeof value.then === 'function') return false;
   const proto = Object.getPrototypeOf(value);
-  return proto === Object.prototype || proto === null;
+  if (proto !== Object.prototype && proto !== null) return false;
+  const thenDesc = Object.getOwnPropertyDescriptor(value, 'then');
+  if (thenDesc && (!hasOwn(thenDesc, 'value') || typeof thenDesc.value === 'function')) return false;
+  return true;
 }
 
 function hasDangerousOwnKey(obj) {
@@ -590,6 +594,64 @@ function normalizeBrokenPart(raw) {
   if (lower === 'shell' || lower === 'carapace') return 'shell';
   if (lower === 'legs' || /^leg_([lr]|[fb][lr])/.test(lower) || lower === 'hind_legs') return 'legs';
   return null;
+}
+
+function readOwnDataProperty(obj, key) {
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return { ok: true, value: undefined };
+  if (!desc.enumerable || !hasOwn(desc, 'value')) return { ok: false, value: undefined };
+  return { ok: true, value: desc.value };
+}
+
+function readBrokenParts(raw, outSet) {
+  if (raw === undefined || raw === null) return true;
+  if (Array.isArray(raw)) {
+    if (Object.getPrototypeOf(raw) !== Array.prototype) return false;
+    if (Reflect.ownKeys(raw).length !== raw.length + 1) return false;
+    for (let i = 0; i < raw.length; i += 1) {
+      const desc = Object.getOwnPropertyDescriptor(raw, i);
+      if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) return false;
+      const item = desc.value;
+      if (!isSafeKey(item)) return false;
+      const normalized = normalizeBrokenPart(item);
+      if (normalized) outSet.add(normalized);
+    }
+    return true;
+  }
+  if (raw instanceof Set) {
+    if (Object.getPrototypeOf(raw) !== Set.prototype) return false;
+    if (Reflect.ownKeys(raw).length !== 0) return false;
+    let iter;
+    try {
+      iter = SET_PROTOTYPE_VALUES.call(raw);
+    } catch {
+      return false;
+    }
+    for (const item of iter) {
+      if (!isSafeKey(item)) return false;
+      const normalized = normalizeBrokenPart(item);
+      if (normalized) outSet.add(normalized);
+    }
+    return true;
+  }
+  return false;
+}
+
+function readOwnBrokenParts(owner) {
+  const prop = readOwnDataProperty(owner, 'brokenParts');
+  if (!prop.ok) return { ok: false, value: EMPTY_SET };
+  if (prop.value === undefined || prop.value === null) return { ok: true, value: EMPTY_SET };
+  const out = new Set();
+  if (!readBrokenParts(prop.value, out)) return { ok: false, value: EMPTY_SET };
+  return { ok: true, value: out.size > 0 ? out : EMPTY_SET };
+}
+
+function mergeBrokenParts(bindingBroken, contextBroken) {
+  if (!contextBroken || contextBroken.size === 0) return bindingBroken;
+  if (!bindingBroken || bindingBroken.size === 0) return contextBroken;
+  const merged = new Set(bindingBroken);
+  for (const part of contextBroken) merged.add(part);
+  return merged;
 }
 
 function sortChannels(setOrList) {
@@ -731,13 +793,9 @@ function readBinding(binding) {
     }
   }
 
-  const brokenParts = new Set();
-  if (Array.isArray(binding.brokenParts) || binding.brokenParts instanceof Set) {
-    for (const part of binding.brokenParts) {
-      const normalized = normalizeBrokenPart(part);
-      if (normalized) brokenParts.add(normalized);
-    }
-  }
+  const brokenParsed = readOwnBrokenParts(binding);
+  if (!brokenParsed.ok) return null;
+  const brokenParts = brokenParsed.value;
 
   const rawChains = isPlainRecord(binding.chains) ? binding.chains : null;
   const hasAnatomy = hasJoints || rawChains !== null || motionFit !== null;
@@ -975,9 +1033,11 @@ function readBinding(binding) {
 }
 
 function readContext(raw) {
-  if (raw === undefined || raw === null) return { ok: true, value: EMPTY_OBJECT };
+  if (raw === undefined || raw === null) return { ok: true, value: EMPTY_OBJECT, brokenParts: EMPTY_SET };
   if (!isPlainRecord(raw) || hasDangerousOwnKey(raw)) return { ok: false, reason: 'invalid_context' };
-  return { ok: true, value: raw };
+  const brokenParsed = readOwnBrokenParts(raw);
+  if (!brokenParsed.ok) return { ok: false, reason: 'invalid_context' };
+  return { ok: true, value: raw, brokenParts: brokenParsed.value };
 }
 
 function validateTimeline(timeline) {
@@ -1220,14 +1280,20 @@ function handIsBlocked(hand, occupied, allowedItem) {
   return !(allowedItem && occupant === allowedItem);
 }
 
+function isChainBroken(name, brokenParts) {
+  if (name === 'oriented_torso') return brokenParts.has('torso');
+  if (name === 'hind_legs') return brokenParts.has('legs');
+  return brokenParts.has(name);
+}
+
 function isIntactChain(name, b) {
   if (name === 'oriented_torso') {
-    return b.chains.has('oriented_torso') && !b.brokenParts.has('torso');
+    return b.chains.has('oriented_torso') && !isChainBroken(name, b.brokenParts);
   }
   if (name === 'hind_legs') {
-    return (b.chains.has('hind_legs') || b.chains.has('legs')) && !b.brokenParts.has('legs');
+    return (b.chains.has('hind_legs') || b.chains.has('legs')) && !isChainBroken(name, b.brokenParts);
   }
-  return b.chains.has(name) && !b.brokenParts.has(name);
+  return b.chains.has(name) && !isChainBroken(name, b.brokenParts);
 }
 
 function getFreeHands(b, occupied, allowedItem) {
@@ -1329,7 +1395,7 @@ function evaluateEntry(entry, b, ctx) {
   const checkHandRequirement = (hand) => {
     if (b.duplicateBilateral.has(hand)) return 'duplicate_bilateral_bone';
     if (b.brokenChains.has(hand)) return 'broken_chain';
-    if (b.brokenParts.has(hand)) return 'broken_limb';
+    if (isChainBroken(hand, b.brokenParts)) return 'broken_limb';
     if (!b.chains.has(hand)) return 'missing_chain';
     return null;
   };
@@ -1375,7 +1441,7 @@ function evaluateEntry(entry, b, ctx) {
     if (b.brokenChains.has(chain)) {
       return { ok: false, reason: 'broken_chain', missing: [chain] };
     }
-    if (b.brokenParts.has(chain)) {
+    if (isChainBroken(chain, b.brokenParts)) {
       return { ok: false, reason: 'broken_limb', missing: [chain] };
     }
     if (!isIntactChain(chain, b)) {
@@ -1407,7 +1473,7 @@ function evaluateEntry(entry, b, ctx) {
         matched = chain;
         break;
       }
-      if (b.brokenParts.has(chain)) sawBroken = true;
+      if (isChainBroken(chain, b.brokenParts)) sawBroken = true;
     }
     if (!matched) {
       const reason = sawOccupied ? 'hand_occupied' : sawBroken ? 'broken_limb' : 'missing_chain';
@@ -1784,20 +1850,34 @@ function resolveCustomMapping(key, mapping, b, ctx, requestedBaseClip, aliasChai
 
 function resolve(request) {
   if (!isPlainRecord(request) || hasDangerousOwnKey(request)) return reject('invalid_request', null);
-  const { key, baseClip, binding, context } = request;
+  const keyProp = readOwnDataProperty(request, 'key');
+  const baseClipProp = readOwnDataProperty(request, 'baseClip');
+  const bindingProp = readOwnDataProperty(request, 'binding');
+  const contextProp = readOwnDataProperty(request, 'context');
+  if (!keyProp.ok || !baseClipProp.ok || !bindingProp.ok || !contextProp.ok) {
+    return reject('invalid_request', null);
+  }
+  const key = keyProp.value;
+  const baseClip = baseClipProp.value;
+  const binding = bindingProp.value;
+  const context = contextProp.value;
 
   if (typeof key === 'string' && DANGEROUS_KEYS.has(key)) {
     return reject('dangerous_key', null);
   }
   if (!isSafeKey(key)) return reject('invalid_request', null);
 
-  const b = readBinding(binding);
-  if (!b) return reject('invalid_binding', null, { key });
-  if (b.hasDangerousAliasKey) return reject('dangerous_key', null, { key });
+  const parsedBinding = readBinding(binding);
+  if (!parsedBinding) return reject('invalid_binding', null, { key });
+  if (parsedBinding.hasDangerousAliasKey) return reject('dangerous_key', null, { key });
 
   const ctxParsed = readContext(context);
   if (!ctxParsed.ok) return reject(ctxParsed.reason, null, { key });
   const ctx = ctxParsed.value;
+  const mergedBrokenParts = mergeBrokenParts(parsedBinding.brokenParts, ctxParsed.brokenParts);
+  const b = mergedBrokenParts === parsedBinding.brokenParts
+    ? parsedBinding
+    : { ...parsedBinding, brokenParts: mergedBrokenParts };
 
   // Reject custom mapping shadowing a reserved canonical key.
   if (b.customMappings && hasOwn(b.customMappings, key) && isReservedShadowKey(key)) {
