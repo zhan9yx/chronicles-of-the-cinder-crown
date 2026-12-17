@@ -1,4 +1,5 @@
 import { canonicalStringify } from '../network/WireProtocol.js';
+import { validateSaveSchemaVersion } from '../save/LegacySaveAdapter.js';
 import { SessionSnapshots } from '../save/slices/SessionSnapshots.js';
 import {
   assertSafeWorldSlices,
@@ -17,6 +18,10 @@ import {
   attachGrowthRuntime as attachGrowthRuntimeSlice,
   createGrowthSlice,
 } from '../save/slices/GrowthSlice.js';
+import {
+  assertSafeWarfrontState,
+  createWarfrontSlice,
+} from '../save/slices/WarfrontSlice.js';
 import { queueWorldRestore } from './UnifiedWorldRuntime.js';
 import { queueSeedRestore } from './SeedQuestRuntimeAdapter.js';
 import { AtomicWorld } from './AtomicWorld.js';
@@ -62,7 +67,7 @@ plan.push(slice('wonders',({game})=>game.worldDirector?.serializeWonders?.()??ga
       throw Error('Different live terrain');
     return {apply(){},rollback(){}};
   }));
-plan.push(createWorldSystemsSlice(),createWorldConsequencesSlice(),createSeedStateSlice(),createGrowthSlice());
+plan.push(createWorldSystemsSlice(),createWorldConsequencesSlice(),createSeedStateSlice(),createGrowthSlice(),createWarfrontSlice());
 plan.push(slice('atomicWorld',({game})=>game.atomicWorld?.serialize()??game.pendingAtomic??null,(value,ctx)=>{
   const {game}=ctx;
   if (value && (!ctx.inventory || ctx.inventory.revision!==value.authority?.revision ||
@@ -96,10 +101,24 @@ function isSafeRemovableGrowthPrior(value) {
   }
 }
 
+function isSafeRemovableWarfrontPrior(value) {
+  if (value===null || value===undefined) return true;
+  if (typeof value!=='object' || Array.isArray(value)) return false;
+  const proto=Object.getPrototypeOf(value);
+  if (proto!==Object.prototype && proto!==null) return false;
+  try {
+    assertSafeWarfrontState({warfront:value});
+  } catch {
+    return false;
+  }
+  return validateSaveSchemaVersion(value,{maxVersion:1}).ok===true;
+}
+
 export function captureServices(game,quest) {
   const prior=game.priorServices;
   let base=prior??{};
   let strippedGrowth=false;
+  let strippedWarfront=false;
   if (prior && typeof prior==='object' && !Array.isArray(prior)) {
     const seedDesc=Object.getOwnPropertyDescriptor(prior,'seedState');
     const stripSeed=Boolean(seedDesc && seedDesc.enumerable &&
@@ -108,19 +127,27 @@ export function captureServices(game,quest) {
     strippedGrowth=Boolean(growthDesc && growthDesc.enumerable &&
       Object.prototype.hasOwnProperty.call(growthDesc,'value') &&
       isSafeRemovableGrowthPrior(growthDesc.value));
-    if (stripSeed || strippedGrowth) {
+    const warfrontDesc=Object.getOwnPropertyDescriptor(prior,'warfront');
+    strippedWarfront=Boolean(warfrontDesc && warfrontDesc.enumerable &&
+      Object.prototype.hasOwnProperty.call(warfrontDesc,'value') &&
+      isSafeRemovableWarfrontPrior(warfrontDesc.value));
+    if (stripSeed || strippedGrowth || strippedWarfront) {
       const descs=Object.getOwnPropertyDescriptors(prior);
       if (stripSeed) delete descs.seedState;
       if (strippedGrowth) delete descs.growth;
+      if (strippedWarfront) delete descs.warfront;
       base=Object.defineProperties({},descs);
     }
   }
   const result=snapshots(game).capture({game,quest},{tier0Services:base});
   if (!result.legacy) throw Error(result.reason);
-  if (strippedGrowth && game.priorServices===prior) {
+  if ((strippedGrowth || strippedWarfront) && game.priorServices===prior) {
     const nextPrior={...base};
-    if (Object.prototype.hasOwnProperty.call(result.legacy.tier0Services,'growth')) {
+    if (strippedGrowth && Object.prototype.hasOwnProperty.call(result.legacy.tier0Services,'growth')) {
       nextPrior.growth=result.legacy.tier0Services.growth;
+    }
+    if (strippedWarfront && Object.prototype.hasOwnProperty.call(result.legacy.tier0Services,'warfront')) {
+      nextPrior.warfront=result.legacy.tier0Services.warfront;
     }
     game.priorServices=nextPrior;
   }
@@ -135,20 +162,23 @@ export function restoreServices(game,data) {
   assertSafeWorldSlices(data);
   assertSafeSeedState(data);
   assertSafeGrowthState(data);
+  assertSafeWarfrontState(data);
   const bag=plain(data);
   const ctx={game,inventory:bag.inventoryService,unifiedWorld:bag.unifiedWorld};
-  const result=snapshots(game).restore({tier0Services:{worldSystems:null,worldConsequences:null,seedState:null,growth:null,...bag}},ctx);
+  const result=snapshots(game).restore({tier0Services:{worldSystems:null,worldConsequences:null,seedState:null,growth:null,warfront:null,...bag}},ctx);
   if (!result.ok) throw Error('Session restore rejected '+result.reason);
   ctx.disposeWorldSystems?.dispose?.();
   ctx.disposeWorldConsequences?.dispose?.();
   ctx.disposeSeedSession?.dispose?.();
   ctx.disposeGrowthRuntime?.dispose?.();
+  ctx.disposeWarfrontDirector?.dispose?.();
   ctx.onSeedStateCommitted?.();
   ctx.onGrowthStateCommitted?.();
   game.atomicWorld?.dispose();
   game.atomicWorld=ctx.atomic??null;
   game.pendingAtomic=ctx.atomic?null:ctx.pending??null;
   if (Object.prototype.hasOwnProperty.call(bag,'growth') && bag.growth===null) delete bag.growth;
+  if (Object.prototype.hasOwnProperty.call(bag,'warfront') && bag.warfront===null) delete bag.warfront;
   game.priorServices=bag;
   queueSeedRestore(game,ctx.seedQuests,{restoring:true});
   queueWorldRestore(game,ctx.unifiedWorld);
