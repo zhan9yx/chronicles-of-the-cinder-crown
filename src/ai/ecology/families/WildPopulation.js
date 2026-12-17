@@ -19,7 +19,9 @@ import {
 } from '../../DecisionPolicy.js';
 import { isForageVerb, parseSiteSubjectKey } from '../ForageRequests.js';
 
-const definitions = new Map(wildDefinitions.map(row => [row.spec.speciesId, row]));
+const WILD_SOCIALS = new Set(['pack', 'herd', 'solitary', 'colony']);
+const RELATIONS = new Set(['hostile', 'neutral', 'friendly']);
+const LEGACY_PACK_SHARE = new Set(['wolf', 'deer', 'wild_boar', 'sparrow', 'brook_fish']);
 const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const byActor = (a, b) => compare(a.actorId, b.actorId);
 const id = x => typeof x === 'string' && !!x.trim();
@@ -174,6 +176,81 @@ function check(ok, field) {
   if (!ok) throw RangeError('Invalid wild ' + field);
 }
 
+function isPlainRecord(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return false;
+  for (const k of Reflect.ownKeys(value)) {
+    if (typeof k !== 'string' || DANGEROUS_KEYS.has(k)) return false;
+  }
+  return true;
+}
+
+function buildDefinitions(rawList) {
+  check(Array.isArray(rawList), 'definition');
+  const map = new Map();
+  const keys = new Set();
+  for (const entry of rawList) {
+    check(isPlainRecord(entry), 'definition');
+    const keyField = readOwnData(entry, 'key');
+    const specField = readOwnData(entry, 'spec');
+    const defField = readOwnData(entry, 'definition');
+    const rowHomeField = readOwnData(entry, 'homeAnchors');
+    check(keyField.ok && specField.ok && defField.ok && rowHomeField.ok, 'definition');
+    const key = keyField.value;
+    const spec = specField.value;
+    const def = defField.value;
+    check(id(key) && !keys.has(key) && isPlainRecord(spec) && isPlainRecord(def), 'definition');
+    const spIdField = readOwnData(spec, 'speciesId');
+    const biomesField = readOwnData(spec, 'biomes');
+    const hbField = readOwnData(spec, 'habitatBiomes');
+    const specHomeField = readOwnData(spec, 'homeAnchors');
+    const defIdField = readOwnData(def, 'id');
+    const socialField = readOwnData(def, 'social');
+    const relField = readOwnData(def, 'relation');
+    const habField = readOwnData(def, 'habitats');
+    check(spIdField.ok && biomesField.ok && hbField.ok && specHomeField.ok &&
+      defIdField.ok && socialField.ok && relField.ok && habField.ok, 'definition');
+    const speciesId = spIdField.value;
+    const biomes = biomesField.value;
+    const hb = hbField.value;
+    const habitats = habField.value;
+    check(id(speciesId) && !map.has(speciesId) && defIdField.value === key &&
+      WILD_SOCIALS.has(socialField.value) && RELATIONS.has(relField.value) &&
+      ids(habitats) && habitats.length > 0 && ids(biomes) && biomes.length > 0 &&
+      isPlainRecord(hb), 'definition');
+    const biomeSet = new Set(biomes);
+    const copiedHb = Object.create(null);
+    for (const h of habitats) {
+      const pairField = readOwnData(hb, h);
+      check(pairField.ok && ids(pairField.value) && pairField.value.length > 0 &&
+        pairField.value.every(b => biomeSet.has(b)), 'definition');
+      copiedHb[h] = Object.freeze([...pairField.value]);
+    }
+    const rawHome = rowHomeField.value !== undefined ? rowHomeField.value : specHomeField.value;
+    if (rawHome !== undefined) check(ids(rawHome) && rawHome.length > 0, 'definition');
+    keys.add(key);
+    map.set(speciesId, Object.freeze({
+      key,
+      spec: Object.freeze({
+        speciesId,
+        biomes: Object.freeze([...biomes]),
+        habitatBiomes: Object.freeze(copiedHb),
+      }),
+      definition: Object.freeze({
+        id: key,
+        social: socialField.value,
+        relation: relField.value,
+        habitats: Object.freeze([...habitats]),
+      }),
+      ...(rawHome !== undefined ? { homeAnchors: Object.freeze([...rawHome]) } : {}),
+    }));
+  }
+  return map;
+}
+
+const DEFAULT_DEFINITIONS = buildDefinitions(wildDefinitions);
+
 function sample(roll, ...key) {
   const value = roll(JSON.stringify(key));
   check(Number.isFinite(value) && value >= 0 && value < 1, 'roll');
@@ -193,14 +270,16 @@ function readSite({ id: siteId, center, radiusM, capacity, habitatId, biomeId, a
   return site;
 }
 
-function readMember(site, actor, look, profiles, saved) {
+function readMember(site, actor, look, profiles, definitions, saved) {
   const { actorId, pos, alive, hpRatio, brokenParts, parts, availableActions } = actor;
   check(id(actorId) && actorId === look?.actorId && inside(site, pos), 'actor');
   const { speciesId, biomeId, tier, morphHash, equippedIds } = look;
-  const row = definitions.get(speciesId), spec = profiles[speciesId];
+  const row = definitions.get(speciesId);
+  const spec = hasOwn(profiles, speciesId) ? profiles[speciesId] : undefined;
   check(row && spec?.family?.id === row.key && spec.family.social === row.definition.social &&
     spec.family.relation === row.definition.relation && spec.family.habitats.includes(site.habitatId) &&
-    biomeId === site.biomeId && row.spec.habitatBiomes[site.habitatId]?.includes(biomeId), 'habitat');
+    biomeId === site.biomeId && hasOwn(row.spec.habitatBiomes, site.habitatId) &&
+    row.spec.habitatBiomes[site.habitatId].includes(biomeId), 'habitat');
   familyLook(spec, look);
   check(ids(equippedIds) && (saved || (ids(actor.equippedIds) && actor.equippedIds.length === equippedIds.length &&
     actor.equippedIds.every((key, i) => equippedIds[i] === key))), 'equipment');
@@ -244,7 +323,7 @@ function readMember(site, actor, look, profiles, saved) {
   return member;
 }
 
-function readGroup(raw, profiles, roster) {
+function readGroup(raw, profiles, definitions, roster) {
   const site = readSite(raw.site);
   const { lastTick, simMs, seen } = raw;
   check((lastTick === -1 || count(lastTick)) && count(simMs) && ids(seen), 'clock or receipts');
@@ -254,10 +333,10 @@ function readGroup(raw, profiles, roster) {
     check(Array.isArray(actors) && Array.isArray(appearances) && actors.length === appearances.length &&
       ids(appearances.map(a => a.actorId)), 'roster');
     const looks = new Map(appearances.map(a => [a.actorId, a]));
-    members = actors.map(a => readMember(site, a, looks.get(a.actorId), profiles, false));
+    members = actors.map(a => readMember(site, a, looks.get(a.actorId), profiles, definitions, false));
   } else {
     check(Array.isArray(raw.members), 'members');
-    members = raw.members.map(m => readMember(site, m, m.look, profiles, true));
+    members = raw.members.map(m => readMember(site, m, m.look, profiles, definitions, true));
   }
   check(members.length <= site.capacity && ids(members.map(m => m.actorId)) &&
     members.every(m => m.lastSight <= lastTick), 'capacity or identity');
@@ -284,9 +363,9 @@ function snapshot(groups) {
   } });
 }
 
-function readSave(save, profiles) {
+function readSave(save, profiles, definitions) {
   check(save?.schemaVersion === 1 && Array.isArray(save.data?.sites), 'save');
-  return validateGroups(save.data.sites.map(g => readGroup(g, profiles)));
+  return validateGroups(save.data.sites.map(g => readGroup(g, profiles, definitions)));
 }
 
 const weather = frame => frame.weather?.kind ?? frame.weather;
@@ -298,8 +377,7 @@ function canMolt(site, frame, m) {
     !['rain', 'storm', 'blizzard'].includes(weather(frame));
 }
 
-function opportunity(site, m, eventId, event, output) {
-  const from = definitions.get(m.look.speciesId).key;
+function opportunity(site, m, from, eventId, event, output) {
   const payload = { via: 'drop', from: [from], where: site.habitatId, event,
     conditions: event === 'molt' ? ['low_tide', 'dry_spell'] : [] };
   if (sourcesFor(payload).length) output.events.push({
@@ -356,7 +434,7 @@ function project(event, frame, batch, ports, output) {
   if (!target || !target.m.alive || target.group.lastTick >= frame.tick) return;
   const { group, m } = target, { site } = group;
   if (payload.siteId !== undefined && payload.siteId !== site.id) return;
-  const key = definitions.get(m.look.speciesId).key;
+  const key = ports.definitions.get(m.look.speciesId).key;
   switch (type) {
     case 'actor.moved':
       if (inside(site, payload.pos) && (key !== 'brook_fish' || inWater(site, payload.pos))) m.pos = point(payload.pos);
@@ -373,7 +451,7 @@ function project(event, frame, batch, ports, output) {
     case 'combat.death':
       m.alive = false;
       m.hpRatio = 0;
-      if (!m.rootId || m.rootId === m.actorId) opportunity(site, m, eventId, 'harvest', output);
+      if (!m.rootId || m.rootId === m.actorId) opportunity(site, m, key, eventId, 'harvest', output);
       break;
     case 'slime.split':
       if (key === 'slime') split(group, m, eventId, index, ports.roll);
@@ -383,7 +461,7 @@ function project(event, frame, batch, ports, output) {
       if (key === 'sand_crab' && canMolt(site, frame, m) && anchor?.active && anchor.slots &&
           anchor.kind === 'salt_pool' && at(m.pos, anchor) && ports.reachable(m.actorId, point(anchor.pos)) === true) {
         m.lastMoltDay = frame.date.day;
-        opportunity(site, m, eventId, 'molt', output);
+        opportunity(site, m, key, eventId, 'molt', output);
       }
       break;
     }
@@ -436,14 +514,27 @@ function observeMember(m, observations, hit, gameSec, worldId, domainId, floorId
     light: find('light', 'fire'), vibration: find('vibration'), hit };
 }
 
-function packSigns(m, peers, signs) {
+function packSigns(m, peers, signs, definitions) {
   const own = signs.get(m.actorId);
-  const key = definitions.get(m.look.speciesId).key;
-  const field = key === 'wolf' ? 'prey' : 'danger';
-  if (own[field] || !['wolf', 'deer', 'wild_boar', 'sparrow', 'brook_fish'].includes(key)) return own;
-  // A short-range herd alarm or pack trail cannot cross a site or species boundary.
-  const peer = peers.find(p => distance(m.pos, p.pos) <= 12 && signs.get(p.actorId)[field]);
-  return peer ? { ...own, [field]: signs.get(peer.actorId)[field] } : own;
+  const row = definitions.get(m.look.speciesId);
+  const key = row.key;
+  // A short-range herd alarm, colony alert or pack signal never crosses a site or species boundary.
+  if (hasOwn(homes, key)) {
+    const field = key === 'wolf' ? 'prey' : 'danger';
+    if (own[field] || !LEGACY_PACK_SHARE.has(key)) return own;
+    const peer = peers.find(p => distance(m.pos, p.pos) <= 12 && signs.get(p.actorId)[field]);
+    return peer ? { ...own, [field]: signs.get(peer.actorId)[field] } : own;
+  }
+  const social = row.definition.social;
+  if (social === 'solitary') return own;
+  let next = own;
+  const fields = social === 'pack' ? ['prey', 'danger'] : ['danger'];
+  for (const field of fields) {
+    if (next[field]) continue;
+    const peer = peers.find(p => distance(m.pos, p.pos) <= 12 && signs.get(p.actorId)[field]);
+    if (peer) next = { ...next, [field]: signs.get(peer.actorId)[field] };
+  }
+  return next;
 }
 
 const homes = {
@@ -452,11 +543,23 @@ const homes = {
   brook_fish: ['deep_water', 'water', 'current'], sand_crab: ['burrow', 'sand'],
   slime: ['vent', 'ore'], cave_spider: ['nest', 'alcove'], giant_bat: ['roost', 'ceiling'],
 };
+
+function homeAnchorsFor(key, row, spec) {
+  if (hasOwn(homes, key)) return homes[key];
+  if (Array.isArray(row?.homeAnchors) && row.homeAnchors.length) return row.homeAnchors;
+  if (Array.isArray(spec?.homeAnchors) && spec.homeAnchors.length) return spec.homeAnchors;
+  const derived = [spec.phaseSlots?.midnight?.[1], spec.phaseSlots?.noon?.[1], 'den', 'shelter', 'route']
+    .filter(k => id(k));
+  return [...new Set(derived)];
+}
 const flight = ['takeoff', 'fly_flap', 'fly_glide', 'land'];
 
 function decide(m, peers, signs, site, frame, seats, ports, forage, suppressed, retreatPending, consumedRetreats, gameSec) {
   const { actorId, pos, look } = m, spec = ports.profiles[look.speciesId];
+  const row = ports.definitions.get(look.speciesId);
   const key = spec.family.id, index = peers.indexOf(m);
+  const homeList = homeAnchorsFor(key, row, spec);
+  const rooted = spec.rooted === true;
   const { danger, prey, cub, fire, light, vibration, hit } = signs;
   const rawFoods = signs.foods ?? (signs.food ? [signs.food] : []);
   const food = rawFoods.find(f => f.accessible !== false && f.authorized !== false &&
@@ -479,6 +582,9 @@ function decide(m, peers, signs, site, frame, seats, ports, forage, suppressed, 
     if (dest && !anchor && (key === 'brook_fish' || !reachable(dest))) {
       return { ...idle, fallbackReason: 'unreachable' };
     }
+    if (rooted && dest && distance(pos, dest) > 0.35) {
+      return { ...idle, activity, clip, kind: 'interact', anchorId: null, destination: null };
+    }
     if (anchor) seats.set(anchor.id, (seats.get(anchor.id) ?? 0) + 1);
     return { ...idle, activity, clip, kind: dest && distance(pos, dest) > 0.35 ? 'move' : 'interact',
       anchorId: anchor?.id ?? null, destination: dest ? point(dest) : null };
@@ -489,7 +595,11 @@ function decide(m, peers, signs, site, frame, seats, ports, forage, suppressed, 
   };
   function home() {
     m.trail = null;
-    const anchor = choose(...homes[key]);
+    if (rooted) {
+      m.returning = false;
+      return act('return', spec.animationMap.return);
+    }
+    const anchor = choose(...homeList);
     if (!anchor) return idle;
     const arrived = at(pos, anchor);
     m.returning = !arrived;
@@ -497,6 +607,7 @@ function decide(m, peers, signs, site, frame, seats, ports, forage, suppressed, 
     return act('return', spec.animationMap.return, anchor);
   }
   function escape(activity, threat, clip = 'run') {
+    if (rooted) return act('brace', pickClip('idle'));
     const bearing = Math.atan2(pos.z - threat.origin.z, pos.x - threat.origin.x);
     const jitter = sample(ports.roll, actorId, threat.eventId ?? threat.sourceId, 'escape') - 0.5;
     const spread = (index + 0.5 + jitter * 0.5) / peers.length - 0.5;
@@ -612,7 +723,7 @@ function decide(m, peers, signs, site, frame, seats, ports, forage, suppressed, 
         ? act('share_food', pickClip('graze', 'walk', 'idle'), null, food.origin)
         : act('share_food', pickClip('graze', 'idle'));
     } else if (orig.id === 'yield_food') {
-      const retreatAnchor = choose(...homes[key]);
+      const retreatAnchor = choose(...homeList);
       step = retreatAnchor
         ? act('yield_food', pickClip('walk', 'run', 'idle'), retreatAnchor)
         : escape('yield_food', food, pickClip('run', 'walk', 'idle'));
@@ -652,7 +763,7 @@ function decide(m, peers, signs, site, frame, seats, ports, forage, suppressed, 
     return step;
   };
 
-  if (danger) m.returning = true;
+  if (danger && !rooted) m.returning = true;
   if (!food && retreatPending.has(actorId)) {
     m.returning = true;
     consumedRetreats.add(actorId);
@@ -666,7 +777,7 @@ function decide(m, peers, signs, site, frame, seats, ports, forage, suppressed, 
     if (resolvedSelf.ok === false) return { ...idle, intent: null, fallbackReason: resolvedSelf.reason };
   }
   const hasPolicy = Boolean(hasEffective || m.values || m.known?.length);
-  if (food && spec.eats !== false && key !== 'slime' && !hit && !fire &&
+  if (food && spec.eats !== false && !rooted && key !== 'slime' && !hit && !fire &&
       !(key === 'giant_bat' && light) && !(danger && cub)) {
     const isOwned = Boolean(food.owned || id(food.ownerId) || food.contested);
     if (isOwned || hasPolicy) {
@@ -677,7 +788,7 @@ function decide(m, peers, signs, site, frame, seats, ports, forage, suppressed, 
       }
     }
   }
-  if (danger && !hit && !fire && !cub && hasPolicy && key !== 'slime') {
+  if (danger && !hit && !fire && !cub && !rooted && hasPolicy && key !== 'slime') {
     const threatKey = toEntityKey(worldId, 'actor', danger.sourceId) ?? danger.sourceId;
     const flankAnchor = allyCount > 0 ? choose('flank') : null;
     const candidates = [
@@ -699,7 +810,7 @@ function decide(m, peers, signs, site, frame, seats, ports, forage, suppressed, 
       if (orig) {
         let step;
         if (orig.id === 'retreat') {
-          const homeAnchor = choose(...homes[key]);
+          const homeAnchor = choose(...homeList);
           step = homeAnchor ? act('retreat', pickClip('run', 'walk', 'idle'), homeAnchor) : escape('retreat', danger, pickClip('run', 'walk', 'idle'));
         } else if (orig.id === 'warn') step = act('warn', pickClip('roar', 'idle'));
         else if (orig.id === 'cooperate_flank') step = act('flank', pickClip('run', 'prowl', 'walk', 'idle'), flankAnchor);
@@ -795,9 +906,76 @@ function decide(m, peers, signs, site, frame, seats, ports, forage, suppressed, 
         return seek('avoid_light', 'fly_flap', 'roost', 'ceiling');
       }
       break;
+    default: {
+      if (rooted) {
+        if (vibration || danger) return act('brace', pickClip('idle'));
+        break;
+      }
+      const map = spec.animationMap;
+      if (fire && hasOwn(map, 'avoid_heat')) {
+        m.returning = true;
+        const refuge = seek('avoid_heat', pickClip(map.avoid_heat, 'idle'), ...homeList);
+        return refuge.anchorId ? refuge : act('avoid_heat', pickClip(map.avoid_heat, 'idle'));
+      }
+      if (fire && hasOwn(map, 'startle')) {
+        m.returning = true;
+        return act('startle', pickClip(map.startle, 'backstep', 'idle'));
+      }
+      if (light && hasOwn(map, 'avoid_light')) {
+        m.returning = true;
+        const shade = seek('avoid_light', pickClip(map.avoid_light, 'idle'), ...homeList);
+        return shade.anchorId ? shade : act('avoid_light', pickClip(map.avoid_light, 'idle'));
+      }
+      if (light && spec.diurnalType === 'nocturnal' && !spec.fearless && hasOwn(map, 'startle')) {
+        m.returning = true;
+        return act('startle', pickClip(map.startle, 'backstep', 'idle'));
+      }
+      const social = spec.family.social;
+      if (social === 'pack') {
+        if (prey && !hit && !fire) {
+          const flank = index > 0 && hasOwn(map, 'flank') ? choose('flank') : null;
+          if (flank) return act('flank', pickClip(map.flank, 'run', 'walk', 'idle'), flank);
+          if (hasOwn(map, 'track')) {
+            const track = act('track', pickClip(map.track, 'prowl', 'walk', 'idle'), null, prey.origin);
+            if (track.destination) return track;
+          }
+        }
+        if (danger && !hit && spec.canSignal && allyCount > 0 && hasOwn(map, 'alert')) {
+          return act('alert', pickClip(map.alert, 'idle'));
+        }
+      }
+      if (social === 'colony') {
+        if (danger && hasOwn(map, 'brace')) {
+          const gate = choose('exit', 'burrow', ...homeList);
+          return gate ? act('brace', pickClip(map.brace, 'idle'), gate) : act('brace', pickClip('idle'));
+        }
+        if (danger && hasOwn(map, 'startle')) {
+          m.returning = true;
+          return escape('retreat', danger, pickClip('run', 'walk', 'idle'));
+        }
+      }
+      if (danger?.kind === 'sound' && hasOwn(map, 'listen')) {
+        return act('listen', pickClip(map.listen, 'idle'));
+      }
+      if (danger && hasOwn(map, 'threat_display')) {
+        return act('threat_display', pickClip(map.threat_display, 'idle'));
+      }
+      if (danger && (danger.kind === 'hazard' || spec.fearless) && hasOwn(map, 'brace')) {
+        return act('brace', pickClip(map.brace, 'idle'));
+      }
+      if (danger && spec.fearless && hasOwn(map, 'warn')) {
+        return act('warn', pickClip(map.warn, 'idle'));
+      }
+      if (danger && hasOwn(map, 'retreat')) {
+        m.returning = true;
+        return escape('retreat', danger, pickClip(map.retreat, 'run', 'walk', 'idle'));
+      }
+      break;
+    }
   }
   if (m.returning) return home();
-  const watch = key === 'deer' && peers.length > 1 &&
+  const rotatesWatch = key === 'deer' || (!hasOwn(homes, key) && spec.family.social === 'colony' && spec.canSignal);
+  const watch = rotatesWatch && peers.length > 1 &&
     index === (frame.date.day * CANONICAL_DAY_PHASES.length + CANONICAL_DAY_PHASES.indexOf(frame.date.phase)) % peers.length;
   const exposure = resolvedSelf
     ? Math.max(resolvedSelf.values.coldExposure ?? 0, resolvedSelf.values.heatExposure ?? 0)
@@ -860,7 +1038,7 @@ function plan(groups, frame, hits, ports, output, suppressed, retreatPending) {
       }));
       for (const m of peers) {
         const decision = decide(
-          m, peers, packSigns(m, peers, signs), site, frame, seats, ports,
+          m, peers, packSigns(m, peers, signs, ports.definitions), site, frame, seats, ports,
           forage, suppressed, retreatPending, consumedRetreats, gameSec
         );
         output.decisions.push(decision);
@@ -893,11 +1071,12 @@ export class WildPopulation {
   #forageSuppressed = new Map();
   #retreatPending = new Set();
 
-  constructor({ profiles, roll, reachable, observe = () => [], worldId = 'local',
+  constructor({ profiles, definitions: rawDefinitions, roll, reachable, observe = () => [], worldId = 'local',
     effective = null, sightProbe = null, domainId = 0, floorId = 0, chooseIntent: chooseIntentPort = null }) {
-    check(profiles && [roll, reachable, observe].every(fn => typeof fn === 'function'), 'ports');
+    check(profiles && typeof profiles === 'object' && [roll, reachable, observe].every(fn => typeof fn === 'function'), 'ports');
+    const definitions = rawDefinitions === undefined ? DEFAULT_DEFINITIONS : buildDefinitions(rawDefinitions);
     this.#ports = {
-      profiles, roll, reachable, observe,
+      profiles, definitions, roll, reachable, observe,
       worldId: id(worldId) ? worldId : 'local',
       effective: typeof effective === 'function' ? effective : null,
       sightProbe: typeof sightProbe === 'function' ? sightProbe : null,
@@ -909,14 +1088,14 @@ export class WildPopulation {
 
   mount(site, roster) {
     check(!this.#busy, 'reentry');
-    const { profiles } = this.#ports;
+    const { profiles, definitions } = this.#ports;
     let group;
     if (roster?.schemaVersion !== undefined) {
-      const saved = readSave(roster, profiles);
+      const saved = readSave(roster, profiles, definitions);
       check(saved.length === 1 && JSON.stringify(saved[0].site) === JSON.stringify(readSite(site)), 'site mismatch');
       group = saved[0];
     } else {
-      group = readGroup({ site, lastTick: -1, simMs: 0, seen: [] }, profiles, roster);
+      group = readGroup({ site, lastTick: -1, simMs: 0, seen: [] }, profiles, definitions, roster);
     }
     this.#groups = validateGroups([...this.#groups, group]);
   }
@@ -1113,7 +1292,7 @@ export class WildPopulation {
 
   restore(save) {
     check(!this.#busy, 'reentry');
-    this.#groups = readSave(save, this.#ports.profiles);
+    this.#groups = readSave(save, this.#ports.profiles, this.#ports.definitions);
     this.#forageBatch = { candidates: [], cleared: [] };
     this.#forageSuppressed.clear();
     this.#retreatPending.clear();
