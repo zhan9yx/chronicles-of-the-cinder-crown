@@ -308,6 +308,8 @@ function mergeCraftBuffersToLodRecord(craftHandle, primitiveCount, voxelSizeMete
   };
 }
 
+let _visualScopeSeq = 0;
+
 export function computeSteppedBounds(boxesOrRecipe, voxelSizeMeters) {
   if (boxesOrRecipe && typeof boxesOrRecipe.sculptFn === 'function') {
     const vol = materializeCopperanvilVolume(boxesOrRecipe, voxelSizeMeters);
@@ -315,10 +317,12 @@ export function computeSteppedBounds(boxesOrRecipe, voxelSizeMeters) {
       lodLevel: 0,
       pivotOrigin: 'feet_bottom_center',
     });
-    shiftCraftHandleOrigin(h, vol.originY);
-    const b = h.bounds;
-    h.dispose();
-    return b;
+    try {
+      shiftCraftHandleOrigin(h, vol.originY);
+      return h.bounds;
+    } finally {
+      h.dispose();
+    }
   }
   return {
     min: { x: 0, y: 0, z: 0 },
@@ -353,17 +357,21 @@ export function buildGreedyMicroVoxelMesh(boxesOrRecipe, voxelSizeMeters, option
     heightGroundShade: 0.10,
     pivotOrigin: 'feet_bottom_center',
   });
-  shiftCraftHandleOrigin(h, vol.originY);
-  const rec = mergeCraftBuffersToLodRecord(
-    h,
-    Math.max(1, Math.min(64, vol.structuralPrimitiveCount)),
-    vol.voxelSizeMeters
-  );
-  h.dispose();
-  return rec;
+  try {
+    shiftCraftHandleOrigin(h, vol.originY);
+    return mergeCraftBuffersToLodRecord(
+      h,
+      Math.max(1, Math.min(64, vol.structuralPrimitiveCount)),
+      vol.voxelSizeMeters
+    );
+  } finally {
+    h.dispose();
+  }
 }
 
 export function buildLazyCopperanvilVisualHandle(entry, spec, ctx = {}) {
+  const rawScope = ctx && typeof ctx.scope === 'object' && ctx.scope !== null ? ctx.scope : null;
+  const scope = rawScope && !rawScope.disposed ? rawScope : null;
   const variantSeed = Number(ctx?.variantSeed ?? 0);
   const polityId =
     typeof ctx?.polityId === 'string' ? ctx.polityId : 'commonwealth_copperanvil';
@@ -377,119 +385,159 @@ export function buildLazyCopperanvilVisualHandle(entry, spec, ctx = {}) {
   );
   const bfsCheck = vol.auditGrounded6Bfs(false);
 
-  const h0 = buildCraftAssetHandle(entry.id, vol.grid, {
-    lodLevel: 0,
-    aoStrength: 1.0,
-    heightGroundShade: 0.10,
-    pivotOrigin: 'feet_bottom_center',
-  });
-  shiftCraftHandleOrigin(h0, vol.originY);
-
-  let h1 = buildCraftAssetHandle(entry.id, vol.grid, {
-    lodLevel: 1,
-    aoStrength: 0.85,
-    heightGroundShade: 0.08,
-    pivotOrigin: 'feet_bottom_center',
-  });
-  shiftCraftHandleOrigin(h1, vol.originY);
-  if (h1.stats.vertexCount >= h0.stats.vertexCount) {
-    h1 = buildCraftAssetHandle(entry.id, vol.grid, {
-      lodLevel: 2,
-      aoStrength: 0.7,
-      pivotOrigin: 'feet_bottom_center',
-    });
-    shiftCraftHandleOrigin(h1, vol.originY);
-  }
-
-  const primCount = entry.budget.declaredPrimitives;
-  const lod0 = mergeCraftBuffersToLodRecord(h0, primCount, entry.budget.voxelSizeMeters);
-  const lod1 = mergeCraftBuffersToLodRecord(
-    h1,
-    Math.max(1, primCount >> 1),
-    entry.budget.voxelSizeMeters * 2
-  );
-
-  const object3D = h0.object3D;
-  object3D.kind = 'CopperanvilCultureMicroVoxelAsset';
-  object3D.isMicroVoxelAsset = true;
-  object3D.category = entry.category;
-  object3D.domain = entry.domain;
-  object3D.polityId = polityId;
-  object3D.units = 'meter';
-  object3D.upAxis = '+Y';
-  object3D.forwardAxis = '+Z';
-  object3D.pivotOrigin = 'feet_bottom_center';
-  object3D.pivot = { x: 0, y: 0, z: 0 };
-  object3D.castShadow = entry.category !== 'dish_tableware';
-  object3D.receiveShadow = true;
-  object3D.drawCalls = h0.stats.drawCalls;
-  object3D.materialKeys = [...entry.budget.sharedMaterialKeys];
-  object3D.bounds = lod0.bounds;
-  object3D.primitiveCount = lod0.primitiveCount;
-  object3D.quadCount = lod0.quadCount;
-  object3D.vertexCount = lod0.vertexCount;
-  object3D.indexCount = lod0.indexCount;
-  object3D.floatingVoxelAudit = bfsCheck;
-  object3D.lod0 = {
-    level: 0,
-    switchDistanceM: 0,
-    ...lod0,
-  };
-  object3D.lod1 = {
-    level: 1,
-    switchDistanceM: entry.category === 'building' ? 55 : 22,
-    ...lod1,
-  };
-  object3D.userData = {
-    ...object3D.userData,
-    assetId: entry.id,
-    craftTier: 'v2_sculpted',
-    hasBakedAO: true,
-    category: entry.category,
-    domain: entry.domain,
-    baseClass: entry.baseClass,
-    polityId,
-    prosperityState,
-    variantSeed,
-  };
-
+  let h0 = null;
+  let h1 = null;
+  let object3D = null;
+  let origDispose = null;
+  let origObjectDispose = null;
   let isDisposed = false;
   let cancelScopeHook = null;
-  const origDispose = h0.dispose.bind(h0);
 
   function releaseBuffers() {
     if (isDisposed) return;
     isDisposed = true;
-    if (cancelScopeHook) {
-      const unsub = cancelScopeHook;
-      cancelScopeHook = null;
-      unsub();
-    }
-    origDispose();
-    h1.dispose();
-    if (object3D.lod0) {
-      object3D.lod0.attributes = null;
-      object3D.lod0.indices = null;
-    }
-    if (object3D.lod1) {
-      object3D.lod1.attributes = null;
-      object3D.lod1.indices = null;
+    const unsub = cancelScopeHook;
+    cancelScopeHook = null;
+    try {
+      if (typeof unsub === 'function' && (!scope || !scope.disposed)) {
+        unsub();
+      }
+    } finally {
+      try {
+        if (origDispose) origDispose();
+      } finally {
+        try {
+          if (origObjectDispose) origObjectDispose();
+        } finally {
+          try {
+            if (h1 && typeof h1.dispose === 'function') h1.dispose();
+          } finally {
+            if (object3D && object3D.lod0) {
+              object3D.lod0.attributes = null;
+              object3D.lod0.indices = null;
+            }
+            if (object3D && object3D.lod1) {
+              object3D.lod1.attributes = null;
+              object3D.lod1.indices = null;
+            }
+          }
+        }
+      }
     }
   }
-  object3D.dispose = releaseBuffers;
 
-  if (ctx?.scope && !ctx.scope.disposed) {
-    if (typeof ctx.scope.onDispose === 'function') {
-      cancelScopeHook = ctx.scope.onDispose(() => {
+  let lod0;
+  let lod1;
+  try {
+    h0 = buildCraftAssetHandle(entry.id, vol.grid, {
+      lodLevel: 0,
+      aoStrength: 1.0,
+      heightGroundShade: 0.10,
+      pivotOrigin: 'feet_bottom_center',
+    });
+    origDispose = h0.dispose.bind(h0);
+    shiftCraftHandleOrigin(h0, vol.originY);
+
+    h1 = buildCraftAssetHandle(entry.id, vol.grid, {
+      lodLevel: 1,
+      aoStrength: 0.85,
+      heightGroundShade: 0.08,
+      pivotOrigin: 'feet_bottom_center',
+    });
+    shiftCraftHandleOrigin(h1, vol.originY);
+    if (h1.stats.vertexCount >= h0.stats.vertexCount) {
+      const prevH1 = h1;
+      h1 = null;
+      prevH1.dispose();
+      h1 = buildCraftAssetHandle(entry.id, vol.grid, {
+        lodLevel: 2,
+        aoStrength: 0.7,
+        pivotOrigin: 'feet_bottom_center',
+      });
+      shiftCraftHandleOrigin(h1, vol.originY);
+    }
+
+    const primCount = entry.budget.declaredPrimitives;
+    lod0 = mergeCraftBuffersToLodRecord(h0, primCount, entry.budget.voxelSizeMeters);
+    lod1 = mergeCraftBuffersToLodRecord(
+      h1,
+      Math.max(1, primCount >> 1),
+      entry.budget.voxelSizeMeters * 2
+    );
+
+    object3D = h0.object3D;
+    origObjectDispose = typeof object3D.dispose === 'function' ? object3D.dispose.bind(object3D) : null;
+    object3D.kind = 'CopperanvilCultureMicroVoxelAsset';
+    object3D.isMicroVoxelAsset = true;
+    object3D.category = entry.category;
+    object3D.domain = entry.domain;
+    object3D.polityId = polityId;
+    object3D.units = 'meter';
+    object3D.upAxis = '+Y';
+    object3D.forwardAxis = '+Z';
+    object3D.pivotOrigin = 'feet_bottom_center';
+    object3D.pivot = { x: 0, y: 0, z: 0 };
+    object3D.castShadow = entry.category !== 'dish_tableware';
+    object3D.receiveShadow = true;
+    object3D.drawCalls = h0.stats.drawCalls;
+    object3D.materialKeys = [...entry.budget.sharedMaterialKeys];
+    object3D.bounds = lod0.bounds;
+    object3D.primitiveCount = lod0.primitiveCount;
+    object3D.quadCount = lod0.quadCount;
+    object3D.vertexCount = lod0.vertexCount;
+    object3D.indexCount = lod0.indexCount;
+    object3D.floatingVoxelAudit = bfsCheck;
+    object3D.lod0 = {
+      level: 0,
+      switchDistanceM: 0,
+      ...lod0,
+    };
+    object3D.lod1 = {
+      level: 1,
+      switchDistanceM: entry.category === 'building' ? 55 : 22,
+      ...lod1,
+    };
+    object3D.userData = {
+      ...object3D.userData,
+      assetId: entry.id,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      category: entry.category,
+      domain: entry.domain,
+      baseClass: entry.baseClass,
+      polityId,
+      prosperityState,
+      variantSeed,
+    };
+    object3D.dispose = releaseBuffers;
+
+    if (scope && typeof scope.onDispose === 'function') {
+      const unsub = scope.onDispose(() => {
         cancelScopeHook = null;
         releaseBuffers();
       });
-    } else if (typeof ctx.scope.trackDisposable === 'function') {
-      ctx.scope.trackDisposable(releaseBuffers, {
-        id: `copperanvil_visual_${entry.id}_${variantSeed}`,
-        category: 'geometry',
-      });
+      if (typeof unsub === 'function' && !isDisposed) {
+        cancelScopeHook = unsub;
+      }
+    } else if (scope && typeof scope.trackDisposable === 'function') {
+      _visualScopeSeq += 1;
+      const tracked = scope.trackDisposable(
+        () => {
+          cancelScopeHook = null;
+          releaseBuffers();
+        },
+        {
+          id: `copperanvil_visual_${entry.id}_${variantSeed}_${_visualScopeSeq}`,
+          category: 'geometry',
+        }
+      );
+      if (tracked && typeof tracked.release === 'function' && !isDisposed) {
+        cancelScopeHook = () => tracked.release();
+      }
     }
+  } catch (err) {
+    releaseBuffers();
+    throw err;
   }
 
   return {

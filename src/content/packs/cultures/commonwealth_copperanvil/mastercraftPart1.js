@@ -1730,52 +1730,28 @@ const BREWHOUSE_LAYOUT = {
   floor2Y: 3.0,
 };
 
-const CA_OBJ_CACHE = new Map();
-
-function getMeasuredObjectMeta(id, buildFn) {
-  if (CA_OBJ_CACHE.has(id)) return CA_OBJ_CACHE.get(id);
-  let captured = null;
-  const h = buildFn(id, {
-    lodLevel: 0,
-    inspectGrid: (g, name = 'root') => {
-      if (name === 'root') captured = g;
-    },
-  });
-  const g = captured;
-  const vs = g.voxelSizeMeters;
-  let ax = g.dimX;
-  let bx = -1;
-  let az = g.dimZ;
-  let bz = -1;
-  let ay = g.dimY;
-  let by = -1;
-  const S = g.dimX * g.dimZ;
-  for (let i = 0; i < g.cells.length; i += 1) {
-    if (!g.cells[i]) continue;
-    const x = i % g.dimX;
-    const z = Math.floor(i / g.dimX) % g.dimZ;
-    const y = Math.floor(i / S);
-    if (x < ax) ax = x;
-    if (x > bx) bx = x;
-    if (z < az) az = z;
-    if (z > bz) bz = z;
-    if (y < ay) ay = y;
-    if (y > by) by = y;
-  }
-  h.dispose?.();
-  const res = {
-    vs,
-    span: [bx - ax + 1, by - ay + 1, bz - az + 1],
-    ax,
-    bx,
-    ay,
-    by,
-    az,
-    bz,
-  };
-  CA_OBJ_CACHE.set(id, res);
-  return res;
-}
+const PREMEASURED_OBJECT_META = Object.freeze({
+  c3_ca_furn_riveted_strongbox_vault_counter: Object.freeze({
+    vs: 0.016,
+    span: Object.freeze([130, 88, 52]),
+    ax: 2,
+    bx: 131,
+    ay: 0,
+    by: 87,
+    az: 3,
+    bz: 54,
+  }),
+  c3_ca_garment_runesmith_leather_apron_coat: Object.freeze({
+    vs: 0.01,
+    span: Object.freeze([63, 142, 31]),
+    ax: 4,
+    bx: 66,
+    ay: 0,
+    by: 141,
+    az: 8,
+    bz: 38,
+  }),
+});
 
 function makeAvatarGripSocket(socketId, parentBoneId, pos, quat = { x: 0, y: 0, z: 0, w: 1 }) {
   const n = Math.hypot(quat.x, quat.y, quat.z, quat.w) || 1;
@@ -2423,7 +2399,7 @@ export function upgradeCopperanvilEntry(entry) {
     return upgradeCopperanvilBuilding(entry, buildGeothermalBrewhouse, BREWHOUSE_LAYOUT, BREWHOUSE_SHELL_SPEC);
   }
   if (entry.id === 'c3_ca_furn_riveted_strongbox_vault_counter') {
-    const m = getMeasuredObjectMeta(entry.id, buildVaultCounter);
+    const m = PREMEASURED_OBJECT_META.c3_ca_furn_riveted_strongbox_vault_counter;
     const u = upgrade(entry, buildVaultCounter, m.vs, m.span);
     const cx = (m.ax + m.bx + 1) * 0.5;
     const cz = (m.az + m.bz + 1) * 0.5;
@@ -2465,7 +2441,7 @@ export function upgradeCopperanvilEntry(entry) {
     return Object.freeze({ ...u, interactionSockets: u.furnishingMeta.interactionSockets });
   }
   if (entry.id === 'c3_ca_garment_runesmith_leather_apron_coat') {
-    const m = getMeasuredObjectMeta(entry.id, buildRunesmithApronCoat);
+    const m = PREMEASURED_OBJECT_META.c3_ca_garment_runesmith_leather_apron_coat;
     return upgrade(entry, buildRunesmithApronCoat, m.vs, m.span);
   }
   if (entry.id === 'c3_ca_garment_miner_lantern_brass_helm') {

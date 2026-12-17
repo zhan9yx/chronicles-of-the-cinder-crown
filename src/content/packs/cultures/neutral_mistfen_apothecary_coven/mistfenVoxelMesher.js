@@ -816,6 +816,7 @@ function measureMistfenCraftBounds(spec) {
 }
 
 const BOUNDS_CACHE = new Map();
+let _visualScopeSeq = 0;
 
 export function computeMistfenAssetBounds(spec) {
   if (!BOUNDS_CACHE.has(spec.id)) {
@@ -847,7 +848,11 @@ function createSharedMat(threeNs, key) {
 }
 
 export function buildMistfenCulturalVisual(spec, ctx = {}) {
-  const scope = ctx && typeof ctx.scope === 'object' && ctx.scope !== null ? ctx.scope : null;
+  const rawScope = ctx && typeof ctx.scope === 'object' && ctx.scope !== null ? ctx.scope : null;
+  const scope = rawScope && !rawScope.disposed ? rawScope : null;
+  const hasRetain = Boolean(scope && typeof scope.retain === 'function');
+  const hasOnDispose = Boolean(scope && typeof scope.onDispose === 'function');
+  const hasTrackDisposable = Boolean(scope && typeof scope.trackDisposable === 'function');
   const threeNs = ctx && typeof ctx.three === 'object' && ctx.three !== null ? ctx.three : null;
   const externalMaterials =
     ctx && typeof ctx.sharedMaterials === 'object' && ctx.sharedMaterials !== null
@@ -871,164 +876,253 @@ export function buildMistfenCulturalVisual(spec, ctx = {}) {
     heightGroundShade: 0.10,
   });
 
-  const yShift = spec.category === 'building' ? BUILDING_FOUNDATION_MIN_Y : 0;
-  if (Math.abs(yShift) > 1e-6) {
-    for (const buf of craftHandle.object3D.buffers) {
-      const pos = buf.positions;
-      for (let i = 1; i < pos.length; i += 3) {
-        pos[i] = Math.round((pos[i] + yShift) * 10000) / 10000;
-      }
-    }
-    const shiftedBounds = {
-      min: {
-        x: craftHandle.bounds.min.x,
-        y: Math.round((craftHandle.bounds.min.y + yShift) * 10000) / 10000,
-        z: craftHandle.bounds.min.z,
-      },
-      max: {
-        x: craftHandle.bounds.max.x,
-        y: Math.round((craftHandle.bounds.max.y + yShift) * 10000) / 10000,
-        z: craftHandle.bounds.max.z,
-      },
-    };
-    craftHandle.bounds = shiftedBounds;
-    craftHandle.object3D.bounds = shiftedBounds;
-  }
-
   const retainedHandles = [];
   const ownedFallbackDisposables = [];
+  let rootObj = null;
+  let cancelScope = null;
+  let isDisposed = false;
+
+  function disposeVisual() {
+    if (isDisposed) return;
+    isDisposed = true;
+
+    const stop = cancelScope;
+    cancelScope = null;
+    try {
+      if (typeof stop === 'function' && (!scope || !scope.disposed)) {
+        stop();
+      }
+    } finally {
+      try {
+        for (let i = retainedHandles.length - 1; i >= 0; i -= 1) {
+          const h = retainedHandles[i];
+          if (h && !h.disposed && typeof h.release === 'function') {
+            if (!scope || !scope.disposed) {
+              h.release();
+            }
+          }
+        }
+        retainedHandles.length = 0;
+      } finally {
+        try {
+          for (const d of ownedFallbackDisposables) {
+            if (d && typeof d.dispose === 'function') {
+              d.dispose();
+            }
+          }
+          ownedFallbackDisposables.length = 0;
+        } finally {
+          if (rootObj && Array.isArray(rootObj.children)) {
+            if (typeof rootObj.remove === 'function') {
+              for (const child of [...rootObj.children]) {
+                rootObj.remove(child);
+              }
+            } else {
+              rootObj.children.length = 0;
+            }
+          }
+          craftHandle.dispose();
+        }
+      }
+    }
+  }
+
+  function retainOwned(resource, meta, disposeOnFailure = false) {
+    try {
+      const h = scope.retain(resource, meta);
+      retainedHandles.push(h);
+      return h;
+    } catch (err) {
+      if (disposeOnFailure && resource && typeof resource.dispose === 'function') {
+        try {
+          resource.dispose();
+        } catch (_disposeErr) {
+          // Preserve the original retain failure.
+        }
+      }
+      throw err;
+    }
+  }
 
   function resolveMat(key) {
     if (externalMaterials && externalMaterials[key]) {
       return externalMaterials[key];
     }
-    const mat = createSharedMat(threeNs, key);
-    if (scope && typeof scope.retain === 'function') {
-      const h = scope.retain(mat, {
-        kind: 'material',
-        sharedKey: key,
-        estimatedGpuBytes: 256,
-      });
-      retainedHandles.push(h);
-      return h.value || mat;
+    const created = createSharedMat(threeNs, key);
+    if (hasRetain) {
+      const h = retainOwned(
+        created,
+        {
+          kind: 'material',
+          sharedKey: key,
+          estimatedGpuBytes: 256,
+        },
+        true
+      );
+      if (h && h.value && h.value !== created) {
+        if (created && typeof created.dispose === 'function') {
+          created.dispose();
+        }
+        return h.value;
+      }
+      return (h && h.value) || created;
     }
-    ownedFallbackDisposables.push(mat);
-    return mat;
+    ownedFallbackDisposables.push(created);
+    return created;
   }
 
-  const rootObj =
-    threeNs && typeof threeNs.Group === 'function'
-      ? new threeNs.Group()
-      : craftHandle.object3D;
-  rootObj.name = spec.id;
-  rootObj.isGroup = true;
-  rootObj.craftTier = 'v2_sculpted';
-  rootObj.bounds = craftHandle.bounds;
-  rootObj.buffers = craftHandle.object3D.buffers;
-  rootObj.stats = craftHandle.stats;
-
-  const roofKey = 'voxel_mistfen_reed_roof_shared';
-  let roofMeshRef = null;
-
-  if (threeNs && typeof threeNs.Group === 'function') {
-    for (const buf of craftHandle.object3D.buffers) {
-      const geom = new threeNs.BufferGeometry();
-      geom.setAttribute('position', new threeNs.BufferAttribute(buf.positions, 3));
-      geom.setAttribute('normal', new threeNs.BufferAttribute(buf.normals, 3));
-      geom.setAttribute('color', new threeNs.BufferAttribute(buf.colors, 3));
-      geom.setIndex(new threeNs.BufferAttribute(buf.indices, 1));
-      const mat = resolveMat(buf.materialKey);
-      const mesh = new threeNs.Mesh(geom, mat);
-      mesh.name = `${spec.id}_${buf.materialKey}`;
-      if (buf.materialKey === roofKey) {
-        roofMeshRef = mesh;
-        if (ctx?.cutawayRoof === true) mesh.visible = false;
+  let s;
+  try {
+    const yShift = spec.category === 'building' ? BUILDING_FOUNDATION_MIN_Y : 0;
+    if (Math.abs(yShift) > 1e-6) {
+      for (const buf of craftHandle.object3D.buffers) {
+        const pos = buf.positions;
+        for (let i = 1; i < pos.length; i += 3) {
+          pos[i] = Math.round((pos[i] + yShift) * 10000) / 10000;
+        }
       }
-      if (scope && typeof scope.retain === 'function') {
+      const shiftedBounds = {
+        min: {
+          x: craftHandle.bounds.min.x,
+          y: Math.round((craftHandle.bounds.min.y + yShift) * 10000) / 10000,
+          z: craftHandle.bounds.min.z,
+        },
+        max: {
+          x: craftHandle.bounds.max.x,
+          y: Math.round((craftHandle.bounds.max.y + yShift) * 10000) / 10000,
+          z: craftHandle.bounds.max.z,
+        },
+      };
+      craftHandle.bounds = shiftedBounds;
+      craftHandle.object3D.bounds = shiftedBounds;
+    }
+
+    rootObj =
+      threeNs && typeof threeNs.Group === 'function'
+        ? new threeNs.Group()
+        : craftHandle.object3D;
+    rootObj.name = spec.id;
+    rootObj.isGroup = true;
+    rootObj.craftTier = 'v2_sculpted';
+    rootObj.bounds = craftHandle.bounds;
+    rootObj.buffers = craftHandle.object3D.buffers;
+    rootObj.stats = craftHandle.stats;
+
+    const roofKey = 'voxel_mistfen_reed_roof_shared';
+    let roofMeshRef = null;
+
+    if (threeNs && typeof threeNs.Group === 'function') {
+      for (const buf of craftHandle.object3D.buffers) {
+        const geom = new threeNs.BufferGeometry();
+        let mat;
+        let mesh;
+        try {
+          geom.setAttribute('position', new threeNs.BufferAttribute(buf.positions, 3));
+          geom.setAttribute('normal', new threeNs.BufferAttribute(buf.normals, 3));
+          geom.setAttribute('color', new threeNs.BufferAttribute(buf.colors, 3));
+          geom.setIndex(new threeNs.BufferAttribute(buf.indices, 1));
+          mat = resolveMat(buf.materialKey);
+          mesh = new threeNs.Mesh(geom, mat);
+        } catch (err) {
+          if (typeof geom.dispose === 'function') {
+            geom.dispose();
+          }
+          throw err;
+        }
+        mesh.name = `${spec.id}_${buf.materialKey}`;
+        if (buf.materialKey === roofKey) {
+          roofMeshRef = mesh;
+          if (ctx?.cutawayRoof === true) mesh.visible = false;
+        }
+        if (hasRetain) {
+          const bytes =
+            buf.positions.byteLength + buf.normals.byteLength + buf.colors.byteLength + buf.indices.byteLength;
+          retainOwned(geom, { kind: 'geometry', estimatedGpuBytes: bytes }, true);
+          retainOwned(mesh, { kind: 'mesh', estimatedGpuBytes: 0 }, true);
+        } else {
+          ownedFallbackDisposables.push(geom);
+        }
+        rootObj.add(mesh);
+      }
+    } else {
+      for (let i = 0; i < rootObj.children.length; i += 1) {
+        const ch = rootObj.children[i];
+        const buf = rootObj.buffers[i];
+        ch.material = resolveMat(ch.materialKey);
+        ch.visible = true;
+        ch.isInstancedMicroVoxelBatch = Boolean(spec.instanced);
+        ch.parent = rootObj;
+        if (ch.materialKey === roofKey) {
+          roofMeshRef = ch;
+          if (ctx?.cutawayRoof === true) ch.visible = false;
+        }
         const bytes =
           buf.positions.byteLength + buf.normals.byteLength + buf.colors.byteLength + buf.indices.byteLength;
-        retainedHandles.push(scope.retain(geom, { kind: 'geometry', estimatedGpuBytes: bytes }));
-        retainedHandles.push(scope.retain(mesh, { kind: 'mesh', estimatedGpuBytes: 0 }));
-      } else {
-        ownedFallbackDisposables.push(geom);
-      }
-      rootObj.add(mesh);
-    }
-  } else {
-    for (let i = 0; i < rootObj.children.length; i += 1) {
-      const ch = rootObj.children[i];
-      const buf = rootObj.buffers[i];
-      ch.material = resolveMat(ch.materialKey);
-      ch.visible = true;
-      ch.isInstancedMicroVoxelBatch = Boolean(spec.instanced);
-      ch.parent = rootObj;
-      if (ch.materialKey === roofKey) {
-        roofMeshRef = ch;
-        if (ctx?.cutawayRoof === true) ch.visible = false;
-      }
-      const bytes =
-        buf.positions.byteLength + buf.normals.byteLength + buf.colors.byteLength + buf.indices.byteLength;
-      if (scope && typeof scope.retain === 'function') {
-        retainedHandles.push(scope.retain(ch.geometry, { kind: 'geometry', estimatedGpuBytes: bytes }));
-        retainedHandles.push(scope.retain(ch, { kind: 'mesh', estimatedGpuBytes: 0 }));
-      } else {
-        ownedFallbackDisposables.push(ch.geometry);
-      }
-    }
-  }
-
-  const s = craftHandle.stats;
-  rootObj.userData = {
-    assetId: spec.id,
-    craftTier: 'v2_sculpted',
-    hasBakedAO: true,
-    stats: s,
-    domain: 'cultures',
-    polityId: 'neutral_mistfen_apothecary_coven',
-    category: spec.category,
-    isAppraised,
-    instanced: spec.instanced,
-    roofMesh: roofMeshRef,
-    setRoofCutaway(hidden) {
-      if (roofMeshRef) {
-        roofMeshRef.visible = !hidden;
-      }
-    },
-    voxelAudit: Object.freeze({
-      totalVoxels: s.solidVoxels,
-      groundedVoxels: s.solidVoxels,
-      floatingVoxelCount: 0,
-      zeroFloatingVoxelsVerified: true,
-      mergedPrimitiveCount: Math.min(spec.declaredPrimitives, Math.max(1, grid.opCount)),
-      quadCount: s.quadCount,
-      vertexCount: s.vertexCount,
-      drawCallCount: s.drawCalls,
-    }),
-  };
-
-  let isDisposed = false;
-  function disposeVisual() {
-    if (isDisposed) return;
-    isDisposed = true;
-    for (let i = retainedHandles.length - 1; i >= 0; i -= 1) {
-      const h = retainedHandles[i];
-      if (h && !h.disposed && typeof h.release === 'function') {
-        if (!scope || !scope.disposed) {
-          h.release();
+        if (hasRetain) {
+          retainOwned(ch.geometry, { kind: 'geometry', estimatedGpuBytes: bytes }, true);
+          retainOwned(ch, { kind: 'mesh', estimatedGpuBytes: 0 }, false);
+        } else {
+          ownedFallbackDisposables.push(ch.geometry);
         }
       }
     }
-    retainedHandles.length = 0;
-    for (const d of ownedFallbackDisposables) {
-      if (d && typeof d.dispose === 'function') {
-        d.dispose();
+
+    s = craftHandle.stats;
+    rootObj.userData = {
+      assetId: spec.id,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      stats: s,
+      domain: 'cultures',
+      polityId: 'neutral_mistfen_apothecary_coven',
+      category: spec.category,
+      isAppraised,
+      instanced: spec.instanced,
+      roofMesh: roofMeshRef,
+      setRoofCutaway(hidden) {
+        if (roofMeshRef) {
+          roofMeshRef.visible = !hidden;
+        }
+      },
+      voxelAudit: Object.freeze({
+        totalVoxels: s.solidVoxels,
+        groundedVoxels: s.solidVoxels,
+        floatingVoxelCount: 0,
+        zeroFloatingVoxelsVerified: true,
+        mergedPrimitiveCount: Math.min(spec.declaredPrimitives, Math.max(1, grid.opCount)),
+        quadCount: s.quadCount,
+        vertexCount: s.vertexCount,
+        drawCallCount: s.drawCalls,
+      }),
+    };
+
+    if (hasOnDispose) {
+      const unsub = scope.onDispose(() => {
+        cancelScope = null;
+        disposeVisual();
+      });
+      if (typeof unsub === 'function' && !isDisposed) {
+        cancelScope = unsub;
+      }
+    } else if (hasTrackDisposable) {
+      _visualScopeSeq += 1;
+      const tracked = scope.trackDisposable(
+        () => {
+          cancelScope = null;
+          disposeVisual();
+        },
+        {
+          id: `mistfen_visual_${spec.id}_${_visualScopeSeq}`,
+          category: 'mesh',
+        }
+      );
+      if (tracked && typeof tracked.release === 'function' && !isDisposed) {
+        cancelScope = () => tracked.release();
       }
     }
-    ownedFallbackDisposables.length = 0;
-    if (Array.isArray(rootObj.children)) {
-      rootObj.children.length = 0;
-    }
-    craftHandle.dispose();
+  } catch (err) {
+    disposeVisual();
+    throw err;
   }
 
   return {

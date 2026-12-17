@@ -3326,42 +3326,58 @@ export function upgradeMistfenCultureEntry(entry) {
         return entry.buildVisual(ctx);
       }
       const handle = cfg.build(entry.id, ctx);
-      const scope = ctx?.scope;
+      const rawScope = ctx && typeof ctx.scope === 'object' && ctx.scope !== null ? ctx.scope : null;
+      const scope = rawScope && !rawScope.disposed ? rawScope : null;
       const retained = [];
-      if (scope && typeof scope.retain === 'function' && !scope.disposed) {
-        for (const ch of handle.object3D.children || []) {
-          const posBytes = ch.geometry?.attributes?.position?.array?.byteLength ?? 256;
-          retained.push(scope.retain(ch.geometry, { kind: 'geometry', estimatedGpuBytes: posBytes }));
-        }
-      }
       let isDisposed = false;
       let cancelHook = null;
       const baseDispose = handle.dispose.bind(handle);
       const safeDispose = () => {
         if (isDisposed) return;
         isDisposed = true;
-        if (typeof cancelHook === 'function') {
-          const fn = cancelHook;
-          cancelHook = null;
-          fn();
-        }
-        for (let i = retained.length - 1; i >= 0; i -= 1) {
-          const rh = retained[i];
-          if (rh && !rh.disposed && typeof rh.release === 'function' && (!scope || !scope.disposed)) {
-            rh.release();
+        const fn = cancelHook;
+        cancelHook = null;
+        try {
+          if (typeof fn === 'function' && (!scope || !scope.disposed)) {
+            fn();
+          }
+        } finally {
+          try {
+            for (let i = retained.length - 1; i >= 0; i -= 1) {
+              const rh = retained[i];
+              if (rh && !rh.disposed && typeof rh.release === 'function' && (!scope || !scope.disposed)) {
+                rh.release();
+              }
+            }
+            retained.length = 0;
+          } finally {
+            if (Array.isArray(handle.object3D?.children)) {
+              handle.object3D.children.length = 0;
+            }
+            baseDispose();
           }
         }
-        retained.length = 0;
-        if (Array.isArray(handle.object3D.children)) {
-          handle.object3D.children.length = 0;
-        }
-        baseDispose();
       };
-      if (scope && typeof scope.onDispose === 'function' && !scope.disposed) {
-        cancelHook = scope.onDispose(() => {
-          cancelHook = null;
-          safeDispose();
-        });
+      try {
+        if (scope && typeof scope.retain === 'function') {
+          for (const ch of handle.object3D?.children || []) {
+            if (!ch?.geometry) continue;
+            const posBytes = ch.geometry?.attributes?.position?.array?.byteLength ?? 256;
+            retained.push(scope.retain(ch.geometry, { kind: 'geometry', estimatedGpuBytes: posBytes }));
+          }
+        }
+        if (scope && typeof scope.onDispose === 'function') {
+          const cancel = scope.onDispose(() => {
+            cancelHook = null;
+            safeDispose();
+          });
+          if (typeof cancel === 'function' && !isDisposed) {
+            cancelHook = cancel;
+          }
+        }
+      } catch (err) {
+        safeDispose();
+        throw err;
       }
       handle.dispose = safeDispose;
       Object.defineProperty(handle, 'disposed', {
