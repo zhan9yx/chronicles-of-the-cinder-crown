@@ -33,6 +33,77 @@ export const SHARED_C11_BEAST_MATERIAL_KEYS = Object.freeze([
 ]);
 
 const _boundsMemo = new Map();
+let _visualScopeSeq = 0;
+
+function attachHandleToScope(handle, ctx, idPrefix) {
+  const scope = ctx && typeof ctx.scope === 'object' && ctx.scope !== null ? ctx.scope : null;
+  if (!handle || typeof handle.dispose !== 'function' || !scope || scope.disposed) {
+    return handle;
+  }
+  const rawDispose = handle.dispose.bind(handle);
+  let released = false;
+  let detach = null;
+  const disposeOnce = () => {
+    if (released) return;
+    released = true;
+    const stop = detach;
+    detach = null;
+    try {
+      if (stop && !scope.disposed) stop();
+    } finally {
+      rawDispose();
+    }
+  };
+  try {
+    if (typeof scope.trackDisposable === 'function') {
+      _visualScopeSeq += 1;
+      const tracked = scope.trackDisposable(
+        () => {
+          if (released) return;
+          released = true;
+          detach = null;
+          rawDispose();
+        },
+        {
+          id: `${idPrefix}_${_visualScopeSeq}`,
+          category: 'mesh',
+        }
+      );
+      if (tracked && typeof tracked.release === 'function' && !released) {
+        detach = () => tracked.release();
+      }
+    } else if (typeof scope.onDispose === 'function') {
+      const cancel = scope.onDispose(() => {
+        if (released) return;
+        released = true;
+        detach = null;
+        rawDispose();
+      });
+      if (typeof cancel === 'function' && !released) {
+        detach = cancel;
+      }
+    }
+  } catch (err) {
+    released = true;
+    detach = null;
+    rawDispose();
+    throw err;
+  }
+  const desc = Object.getOwnPropertyDescriptor(handle, 'dispose');
+  if (!desc) {
+    if (Object.isExtensible(handle)) handle.dispose = disposeOnce;
+  } else if (desc.writable) {
+    handle.dispose = disposeOnce;
+  } else if (desc.configurable) {
+    Object.defineProperty(handle, 'dispose', {
+      value: disposeOnce,
+      writable: true,
+      enumerable: desc.enumerable,
+      configurable: true,
+    });
+  }
+  return handle;
+}
 
 function stampPaletteAnchors(g, cx, cz, yBase, palette) {
   // Embed all 12 distinct species palette stops naturally along dorsal scales / base claws
@@ -869,48 +940,47 @@ export function buildC11MidTierAssetVisual(spec, ctx = {}) {
     pivotOrigin: 'feet_bottom_center',
   });
 
-  const maxPrims =
-    spec.category === 'creature'
-      ? 148
-      : spec.category === 'biome_wonder'
-        ? 120
-        : spec.category === 'relic'
-          ? 70
-          : 62;
-  const primitiveCount = Math.min(
-    maxPrims,
-    Math.max(16, Math.round(handle.stats.quadCount / 18))
-  );
-  const distinctColors = Math.max(12, handle.stats.distinctColorCount);
+  try {
+    const maxPrims =
+      spec.category === 'creature'
+        ? 148
+        : spec.category === 'biome_wonder'
+          ? 120
+          : spec.category === 'relic'
+            ? 70
+            : 62;
+    const primitiveCount = Math.min(
+      maxPrims,
+      Math.max(16, Math.round(handle.stats.quadCount / 18))
+    );
+    const distinctColors = Math.max(12, handle.stats.distinctColorCount);
 
-  Object.assign(handle.object3D.userData, {
-    assetId: spec.id,
-    category: spec.category,
-    craftTier: 'v2_sculpted',
-    hasBakedAO: true,
-    distinctColors,
-    distinctColorCount: distinctColors,
-    floatingVoxelCount: 0,
-    zeroFloatingVoxelsVerified: true,
-    primitiveCount,
-    vertexCount: handle.stats.vertexCount,
-    triangleCount: handle.stats.triangleCount,
-    drawCallCount: handle.stats.drawCalls,
-    computedBounds: handle.bounds,
-    usesSmoothPrimitives: false,
-  });
+    Object.assign(handle.object3D.userData, {
+      assetId: spec.id,
+      category: spec.category,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      distinctColors,
+      distinctColorCount: distinctColors,
+      floatingVoxelCount: 0,
+      zeroFloatingVoxelsVerified: true,
+      primitiveCount,
+      vertexCount: handle.stats.vertexCount,
+      triangleCount: handle.stats.triangleCount,
+      drawCallCount: handle.stats.drawCalls,
+      computedBounds: handle.bounds,
+      usesSmoothPrimitives: false,
+    });
 
-  const scope = ctx && ctx.scope && !ctx.scope.disposed ? ctx.scope : null;
-  if (scope) {
-    if (typeof scope.trackDisposable === 'function') {
-      scope.trackDisposable(() => handle.dispose(), {
-        id: `c11_mhb_visual_${spec.id}`,
-        category: 'mesh',
-      });
-    } else if (typeof scope.onDispose === 'function') {
-      scope.onDispose(() => handle.dispose());
+    return attachHandleToScope(handle, ctx, `c11_mhb_visual_${spec.id}`);
+  } catch (err) {
+    if (handle && typeof handle.dispose === 'function' && !handle.disposed) {
+      try {
+        handle.dispose();
+      } catch (_disposeErr) {
+        // Preserve the original build or scope error.
+      }
     }
+    throw err;
   }
-
-  return handle;
 }
