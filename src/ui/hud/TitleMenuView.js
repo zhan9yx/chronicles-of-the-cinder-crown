@@ -87,6 +87,16 @@ const MULTIPLAYER_TITLE_MENU_ITEM = Object.freeze({
   requiresValidSave: false,
 });
 
+const WORLD_OPTIONS_TITLE_MENU_ITEM = Object.freeze({
+  id: 'world_options',
+  legacyCmd: 'open_world_options',
+  i18nKey: 'title.world_options',
+  fallbackI18nKey: 'title.worldOptions',
+  labelZh: '世界选项',
+  iconKey: 'icon_sliders',
+  requiresValidSave: false,
+});
+
 function escapeHtml(raw) {
   return String(raw ?? '')
     .replace(/&/g, '&amp;')
@@ -97,6 +107,17 @@ function escapeHtml(raw) {
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function hasExplicitTrueFlag(value, key) {
+  if (!isPlainObject(value)) return false;
+  const desc = Object.getOwnPropertyDescriptor(value, key);
+  return Boolean(
+    desc &&
+      desc.enumerable &&
+      Object.prototype.hasOwnProperty.call(desc, 'value') &&
+      desc.value === true
+  );
 }
 
 function nonNegativeIntOrZero(value) {
@@ -270,6 +291,7 @@ export function resolveTitleMenuState(config = {}) {
 
   const defaultFocusAction = hasValidSave ? 'continue_game' : 'new_game';
   const showExitItem = config.hideExitButton !== true;
+  const showWorldOptionsItem = hasExplicitTrueFlag(config, 'enableWorldOptions');
 
   let continueSubtitleZh = '';
   if (isScanningSaves) {
@@ -296,6 +318,7 @@ export function resolveTitleMenuState(config = {}) {
     continueEnabled: hasValidSave && !isScanningSaves,
     defaultFocusAction,
     showExitItem,
+    showWorldOptionsItem,
     continueSubtitleZh,
     recentSaveSummary: recentSummary,
     rosterSummary,
@@ -345,6 +368,8 @@ function renderTitleCrestSvg(iconKey) {
       '<path d="M6 20V7.5C6 4.8 8.3 3.5 11.2 3.5h1.6C15.7 3.5 18 4.8 18 7.5V20" /><path d="M4.2 20h15.6" /><path d="M11.8 12h7M16.4 9.6 18.8 12l-2.4 2.4" />',
     icon_roster:
       '<path d="M6.5 4.5h11v15h-11Z" /><circle cx="12" cy="9.4" r="2.1" /><path d="M9 15.5a3.2 3.2 0 0 1 6 0" />',
+    icon_sliders:
+      '<path d="M4.5 7h15M4.5 12h15M4.5 17h15" /><circle cx="9" cy="7" r="1.9" fill="currentColor" stroke="none" /><circle cx="15" cy="12" r="1.9" fill="currentColor" stroke="none" /><circle cx="10.5" cy="17" r="1.9" fill="currentColor" stroke="none" />',
   };
   const body = paths[iconKey] || paths.icon_crown;
   return `<svg class="v20-title-glyph" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -443,16 +468,20 @@ export function renderStandardTitleMenuHtml(config = {}, options = {}) {
     sanitizeVersionBadge(config.versionLabel) ||
     t('game.version_badge', {}, t('app.versionLabel', { version: '1.0' }, 'v1.0'));
 
-  const baseItems = config.enableMultiplayer === true
-    ? [
-        STANDARD_TITLE_MENU_ITEMS[0],
-        STANDARD_TITLE_MENU_ITEMS[1],
-        STANDARD_TITLE_MENU_ITEMS[2],
-        MULTIPLAYER_TITLE_MENU_ITEM,
-        STANDARD_TITLE_MENU_ITEMS[3],
-        STANDARD_TITLE_MENU_ITEMS[4],
-      ]
-    : STANDARD_TITLE_MENU_ITEMS;
+  const showMultiplayer = hasExplicitTrueFlag(config, 'enableMultiplayer');
+  const showWorldOptions = menuState.showWorldOptionsItem === true;
+  const baseItems =
+    showMultiplayer || showWorldOptions
+      ? [
+          STANDARD_TITLE_MENU_ITEMS[0],
+          STANDARD_TITLE_MENU_ITEMS[1],
+          STANDARD_TITLE_MENU_ITEMS[2],
+          ...(showMultiplayer ? [MULTIPLAYER_TITLE_MENU_ITEM] : []),
+          ...(showWorldOptions ? [WORLD_OPTIONS_TITLE_MENU_ITEM] : []),
+          STANDARD_TITLE_MENU_ITEMS[3],
+          STANDARD_TITLE_MENU_ITEMS[4],
+        ]
+      : STANDARD_TITLE_MENU_ITEMS;
 
   const visibleItems = baseItems.filter(
     (item) => item.id !== 'exit_game' || menuState.showExitItem
