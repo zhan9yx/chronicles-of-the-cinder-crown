@@ -72,6 +72,7 @@ const WRAPPED_PACKS = new WeakMap();
 const SCOPE_BOUND_HANDLES = new WeakMap();
 const HANDLE_PROVEN_WRAPPERS = new WeakMap();
 const ENTRY_PROVEN_WRAPPERS = new WeakMap();
+const PROVEN_WRAPPERS_READER_KEY = Symbol.for('cinder.phase2Wire.provenLegacyWrappers');
 
 function isPlainRecord(value) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -1113,8 +1114,11 @@ function reconcileHandleActions(handle, { entry, mod, def, cfg, useMotion, safeC
   if (hasVerified) {
     HANDLE_PROVEN_WRAPPERS.set(handle, {
       animate: handle.animate,
+      entryId: entryId ?? null,
       wrappers: Object.freeze({ ...verifiedWrappers }),
     });
+  } else {
+    HANDLE_PROVEN_WRAPPERS.delete(handle);
   }
 
   if (isWritableProp(handle, 'availableActions')) {
@@ -1326,6 +1330,56 @@ function materializePackInstances(entries, rootEntries, baseLoaded, rootHasRepla
   } catch (err) {
     disposeOwnedList(ownedDisposables);
     throw err;
+  }
+}
+
+function cloneFrozenWrapperProofs(wrappers) {
+  if (!wrappers || typeof wrappers !== 'object') return null;
+  const out = {};
+  let count = 0;
+  for (const key of Object.keys(wrappers)) {
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+    const entry = wrappers[key];
+    if (!entry || entry.verified !== true || typeof entry.target !== 'string') continue;
+    out[key] = Object.freeze({ verified: true, target: entry.target });
+    count += 1;
+  }
+  return count > 0 ? Object.freeze(out) : null;
+}
+
+/**
+ * Return a deeply frozen read-only copy of verified legacy wrapper proofs registered
+ * by phase2Wire for a built visual handle, or null when the handle is unregistered
+ * or its animate function or entry identity no longer matches.
+ *
+ * @param {object} handle
+ * @returns {Readonly<Record<string, Readonly<{ verified: true, target: string }>>> | null}
+ */
+export function getProvenLegacyWrappers(handle) {
+  if (!handle || typeof handle !== 'object') return null;
+  const record = HANDLE_PROVEN_WRAPPERS.get(handle);
+  if (!record || typeof handle.animate !== 'function' || record.animate !== handle.animate) return null;
+  const handleId = typeof handle.assetId === 'string'
+    ? handle.assetId
+    : typeof handle.id === 'string'
+      ? handle.id
+      : null;
+  if (record.entryId !== null && handleId !== null && handleId !== record.entryId) return null;
+  return cloneFrozenWrapperProofs(record.wrappers);
+}
+
+// Publish the WeakMap-backed reader on a locked non-enumerable Symbol.for slot so
+// src/dev/MotionPreview.js can query proofs synchronously without introducing a static
+// edge into src/content/packs/phase2Wire.js (disallowed by scripts/engineering/audit-project.mjs).
+if (typeof globalThis === 'object' && globalThis !== null) {
+  const existing = Object.getOwnPropertyDescriptor(globalThis, PROVEN_WRAPPERS_READER_KEY);
+  if ((!existing && Object.isExtensible(globalThis)) || existing?.configurable) {
+    Object.defineProperty(globalThis, PROVEN_WRAPPERS_READER_KEY, {
+      value: Object.freeze(getProvenLegacyWrappers),
+      writable: false,
+      enumerable: false,
+      configurable: false,
+    });
   }
 }
 

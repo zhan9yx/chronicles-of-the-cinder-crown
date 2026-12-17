@@ -18,7 +18,7 @@ import {
   registerIntoWorldContentRegistry,
 } from '../src/content/packs/PackLoader.js';
 import { auditPackJsSource } from '../scripts/engineering/validate-asset-packs.mjs';
-import { previewClips } from '../src/dev/MotionPreview.js';
+import { previewClips, previewTiming } from '../src/dev/MotionPreview.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -101,7 +101,7 @@ VoxelCraftGrid.prototype.meshWithBakedAO = function trackedMesh(...args) {
   return origMesh.apply(this, args);
 };
 
-const { applyPhase2Pack } = await import('../src/content/packs/phase2Wire.js');
+const { applyPhase2Pack, getProvenLegacyWrappers } = await import('../src/content/packs/phase2Wire.js');
 const phase2WireImportMeshes = importMeshCalls;
 
 const coreMod = await import('../src/content/packs/fauna/creature_families_core/index.js');
@@ -1112,4 +1112,181 @@ test('frozen handles, this binding, legacy five slots, order, and idempotent sco
   outLocked.dispose();
   assert.equal(disposeCount, 2);
   assert.equal(sLocked.getStats().activeCallbacks, 0);
+});
+
+test('shared read-only legacy wrapper proofs stay frozen, unforgeable, and align preview and audit', async () => {
+  const { pack: faunaPack } = await import('../src/content/packs/fauna/index.js');
+  const { pack: ambientPack } = await import('../src/content/packs/fauna/ambient_wildlife_and_critters/index.js');
+  const { pack: fishPack } = await import('../src/content/packs/flora/seasonal_crops_orchards_fish/index.js');
+  const { pack: monsterPack } = await import('../src/content/packs/monsters/mh_monster_ecology_parts/index.js');
+  const { auditCreatureActions } = await import('../scripts/engineering/lib/creature-actions.mjs');
+
+  const cases = [
+    [monsterPack, 'c6_mhe_abyss_lantern_shark', 'dash', 'run'],
+    [fishPack, 'c7_life_blueback_mackerel', 'dash', 'run'],
+    [fishPack, 'c7_life_goldwhisker_river_carp', 'dash', 'run'],
+    [fishPack, 'c7_life_redspot_brook_trout', 'dash', 'run'],
+    [ambientPack, 'c10_amb_stream_red_koi', 'dash', 'run'],
+    [faunaPack, 'c2_fauna_thicket_hedgehog', 'curl', 'sleep'],
+    [faunaPack, 'c5_fau_thicket_hedgehog', 'curl', 'sleep'],
+    [corePack, 'cfam_slime_mire_gel', 'pulse', 'special'],
+    [monsterPack, 'c6_mhe_gloomglow_medusa', 'pulse', 'idle'],
+    [faunaPack, 'c5_fau_cliff_mountain_goat', 'headbutt', 'attack_charge'],
+    [faunaPack, 'c2_fauna_mountain_brown_bear', 'stand', 'roar'],
+    [faunaPack, 'c2_fauna_plow_water_ox', 'charge', 'attack_charge'],
+  ];
+
+  for (const [pack, id, key, target] of cases) {
+    const entry = pack.entries.find((e) => e.id === id);
+    const handle = entry.buildVisual({ lodLevel: 1, availableActions: entry.availableActions });
+    try {
+      const proofs = getProvenLegacyWrappers(handle);
+      assert.ok(proofs && proofs[key], `${id} missing shared proof for ${key}`);
+      assert.deepEqual(proofs[key], { verified: true, target });
+      assert.equal(Object.isFrozen(proofs), true);
+      assert.equal(Object.isFrozen(proofs[key]), true);
+      const plan = previewClips(handle);
+      assert.equal(
+        plan.diagnostics.some((d) => d.key === key && d.reason === 'unproven_wrapper'),
+        false,
+        `${id} previewClips still flagged ${key} as unproven_wrapper`
+      );
+      const visible = [...plan.primary, ...plan.extra].some((c) => c.key === key);
+      assert.equal(visible, true, `${id} previewClips omitted proven wrapper ${key}`);
+      const timing = previewTiming(handle, key, 0.1);
+      assert.notEqual(timing.ok, false, `${id} previewTiming rejected ${key}: ${timing.reason}`);
+    } finally {
+      handle.dispose();
+    }
+  }
+
+  // Deep-freeze copy isolation, explicit override precedence, and handle-identity enforcement.
+  const bearEntry = faunaPack.entries.find((e) => e.id === 'c2_fauna_mountain_brown_bear');
+  const bear = bearEntry.buildVisual({ lodLevel: 1, availableActions: bearEntry.availableActions });
+  try {
+    const copyA = getProvenLegacyWrappers(bear);
+    const copyB = getProvenLegacyWrappers(bear);
+    assert.deepEqual(copyA, { stand: { verified: true, target: 'roar' } });
+    assert.notEqual(copyA, copyB);
+    assert.notEqual(copyA.stand, copyB.stand);
+    assert.throws(() => { copyA.stand.target = 'idle'; }, TypeError);
+    assert.throws(() => { copyA.stand = null; }, TypeError);
+    assert.throws(() => { copyA.dash = { verified: true, target: 'run' }; }, TypeError);
+    assert.deepEqual(getProvenLegacyWrappers(bear), { stand: { verified: true, target: 'roar' } });
+
+    // Locked global reader slot cannot be overwritten or deleted.
+    const readerKey = Symbol.for('cinder.phase2Wire.provenLegacyWrappers');
+    assert.throws(() => { globalThis[readerKey] = () => ({ stand: { verified: true, target: 'roar' } }); }, TypeError);
+    assert.throws(() => { delete globalThis[readerKey]; }, TypeError);
+
+    // Explicit caller override with wrong target or verified: false still rejects.
+    const wrongOpt = previewClips(bear, { legacyWrappers: { stand: { verified: true, target: 'idle' } } });
+    assert.ok(wrongOpt.diagnostics.some((d) => d.key === 'stand' && d.reason === 'unproven_wrapper'));
+    const revokedOpt = previewClips(bear, { legacyWrappers: { stand: { verified: false, target: 'roar' } } });
+    assert.ok(revokedOpt.diagnostics.some((d) => d.key === 'stand' && d.reason === 'unproven_wrapper'));
+    assert.equal(previewTiming(bear, 'stand', 0.1, null, { legacyWrappers: { stand: { verified: false, target: 'roar' } } }).reason, 'unproven_wrapper');
+
+    // Unknown wrapper on a real handle stays rejected.
+    const unknownPlan = previewClips(bear, { candidates: ['invented_wrapper'] });
+    assert.ok(unknownPlan.diagnostics.some((d) => d.key === 'invented_wrapper' && d.reason === 'unknown_action'));
+
+    // Forged plain objects, spread clones, and prototype-derived handles are never trusted.
+    const forged = {
+      entryId: 'c2_fauna_mountain_brown_bear',
+      assetId: 'c2_fauna_mountain_brown_bear',
+      clips: [...CORE_FIVE],
+      availableActions: [...CORE_FIVE, 'roar', 'stand'],
+      animate() {},
+      dispose() {},
+    };
+    const spreadClone = { ...bear };
+    const protoClone = Object.create(bear);
+    for (const fake of [forged, spreadClone, protoClone, null, undefined, 'c2_fauna_mountain_brown_bear', bearEntry]) {
+      assert.equal(getProvenLegacyWrappers(fake), null);
+    }
+    for (const fake of [forged, spreadClone, protoClone]) {
+      const fp = previewClips(fake);
+      assert.equal(fp.extra.some((c) => c.key === 'stand'), false);
+      assert.ok(fp.diagnostics.some((d) => d.key === 'stand' && d.reason === 'unproven_wrapper'));
+      assert.equal(previewTiming(fake, 'stand', 0.1).reason, 'unproven_wrapper');
+    }
+
+    // Mutating assetId or replacing animate invalidates the WeakMap proof immediately.
+    const origAssetId = bear.assetId;
+    bear.assetId = 'c2_fauna_other_bear';
+    assert.equal(getProvenLegacyWrappers(bear), null);
+    bear.assetId = origAssetId;
+    assert.deepEqual(getProvenLegacyWrappers(bear), { stand: { verified: true, target: 'roar' } });
+
+    const origAnimate = bear.animate;
+    bear.animate = () => {};
+    assert.equal(getProvenLegacyWrappers(bear), null);
+    assert.ok(previewClips(bear).diagnostics.some((d) => d.key === 'stand' && d.reason === 'unproven_wrapper'));
+    assert.equal(previewTiming(bear, 'stand', 0.1).reason, 'unproven_wrapper');
+    bear.animate = origAnimate;
+  } finally {
+    bear.dispose();
+  }
+
+  // Non-extensible frozen handle records proof in WeakMap; re-wrapping with verified: false clears it.
+  const sharedAnim = () => {};
+  const frozenBear = Object.freeze({
+    assetId: 'c2_fauna_mountain_brown_bear',
+    clips: Object.freeze([...CORE_FIVE]),
+    availableActions: Object.freeze([...CORE_FIVE, 'roar', 'stand']),
+    animate: sharedAnim,
+    dispose() {},
+  });
+  const frozenPack1 = applyPhase2Pack(
+    { packId: 'pack_frozen_w', entries: [makeBaseEntry('c2_fauna_mountain_brown_bear')] },
+    {
+      c2_fauna_mountain_brown_bear: {
+        creature: true,
+        mod: {
+          ITEM_ID: 'c2_fauna_mountain_brown_bear',
+          PACK_ID: 'pack_c2_fauna_natural_wildlife',
+          availableActions: [...CORE_FIVE, 'roar', 'stand'],
+          buildVisual: () => frozenBear,
+        },
+      },
+    }
+  );
+  const outFrozen = frozenPack1.entries[0].buildVisual();
+  assert.equal(outFrozen, frozenBear);
+  assert.deepEqual(getProvenLegacyWrappers(outFrozen), { stand: { verified: true, target: 'roar' } });
+  const frozenPack2 = applyPhase2Pack(
+    { packId: 'pack_frozen_w2', entries: [makeBaseEntry('c2_fauna_mountain_brown_bear')] },
+    {
+      c2_fauna_mountain_brown_bear: {
+        creature: true,
+        legacyWrappers: { stand: { verified: false, target: 'roar' } },
+        mod: {
+          availableActions: [...CORE_FIVE, 'roar', 'stand'],
+          buildVisual: () => frozenBear,
+        },
+      },
+    }
+  );
+  frozenPack2.entries[0].buildVisual();
+  assert.equal(getProvenLegacyWrappers(frozenBear), null);
+
+  // creature-actions probe aligns with shared proof while preserving real hedgehog defects.
+  const probe = await auditCreatureActions({
+    mode: 'entry',
+    entryIds: ['c2_fauna_mountain_brown_bear', 'c5_fau_thicket_hedgehog'],
+    packId: 'pack_c2_fauna_natural_wildlife',
+    probe: true,
+    lods: [1],
+  });
+  const bearReport = probe.entries.find((e) => e.entryId === 'c2_fauna_mountain_brown_bear');
+  assert.equal(bearReport.status, 'passed');
+  assert.equal(bearReport.findings.some((f) => f.code === 'unproven_legacy_wrapper'), false);
+  assert.equal(bearReport.unverified.some((u) => u.code === 'unproven_legacy_wrapper'), false);
+  assert.ok(bearReport.evidence.probe.lods[0].actionsDiff.previewPlayable.includes('stand'));
+
+  const hedgehogReport = probe.entries.find((e) => e.entryId === 'c5_fau_thicket_hedgehog');
+  assert.equal(hedgehogReport.status, 'failed');
+  assert.equal(hedgehogReport.findings.some((f) => f.code === 'unproven_legacy_wrapper'), false);
+  assert.ok(hedgehogReport.findings.some((f) => f.code === 'bind_motion_uses_source_joints' && f.line === 308));
+  assert.ok(hedgehogReport.findings.some((f) => f.code === 'clone_mutated_source_joints' && f.lod === 1));
 });

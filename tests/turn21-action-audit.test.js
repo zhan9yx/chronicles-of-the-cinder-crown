@@ -759,7 +759,7 @@ test('Real catalog static and targeted probe diagnostics (oral, jointLimits, bin
   assert.equal(hedgehog.status, 'failed');
   assert.ok(hedgehog.findings.some((f) => f.code === 'bind_motion_uses_source_joints' && f.line === 308));
   assert.ok(hedgehog.findings.some((f) => f.code === 'clone_mutated_source_joints' && f.lod === 1));
-  assert.ok(hedgehog.findings.some((f) => f.code === 'unproven_legacy_wrapper' && f.target === 'curl'));
+  assert.equal(hedgehog.findings.some((f) => f.code === 'unproven_legacy_wrapper' && f.target === 'curl'), false);
 
   const goat = await auditCreatureActions({
     mode: 'entry',

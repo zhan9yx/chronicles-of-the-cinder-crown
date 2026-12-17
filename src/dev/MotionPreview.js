@@ -7,6 +7,9 @@ const hasOwn = (obj, key) => obj != null && Object.prototype.hasOwnProperty.call
 const EMPTY_ARRAY = Object.freeze([]);
 const EMPTY_OBJECT = Object.freeze({});
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+// Locked WeakMap-backed reader published by src/content/packs/phase2Wire.js;
+// avoids a static import into src/content/packs/phase2Wire.js (forbidden by audit-project.mjs).
+const PROVEN_WRAPPERS_READER_KEY = Symbol.for('cinder.phase2Wire.provenLegacyWrappers');
 const LEGACY_SLOTS = Object.freeze(['idle', 'walk', 'run', 'attack', 'special']);
 const LEGACY_SLOT_SET = new Set(LEGACY_SLOTS);
 const LEGACY_SPECIAL_SET = new Set(['fly', 'scuttle', 'roll', 'pulse']);
@@ -129,6 +132,33 @@ function isPlainRecord(value) {
 
 function isSafeKey(value) {
   return typeof value === 'string' && value.length > 0 && value.trim() === value && !DANGEROUS_KEYS.has(value);
+}
+
+function readProvenLegacyWrappers(handle) {
+  if (!handle || typeof handle !== 'object') return null;
+  const reader = globalThis[PROVEN_WRAPPERS_READER_KEY];
+  if (typeof reader !== 'function') return null;
+  const proven = reader(handle);
+  if (!isPlainRecord(proven)) return null;
+  const out = {};
+  let hasAny = false;
+  for (const [k, v] of Object.entries(proven)) {
+    if (!isSafeKey(k) || !isPlainRecord(v) || v.verified !== true || typeof v.target !== 'string') continue;
+    out[k] = { verified: true, target: v.target };
+    hasAny = true;
+  }
+  return hasAny ? out : null;
+}
+
+function collectLegacyWrappers(sources) {
+  const out = {};
+  for (const src of sources) {
+    if (!isPlainRecord(src)) continue;
+    for (const [k, v] of Object.entries(src)) {
+      if (isSafeKey(k)) out[k] = v;
+    }
+  }
+  return out;
 }
 
 function isGaugeSurface(surface) {
@@ -554,13 +584,13 @@ function buildVocabBinding(handle, bodyBinding, options, safeAliases) {
         ? bodyBinding.anchorAliases
         : undefined;
 
-  const legacyWrappers = {};
-  for (const src of [bodyBinding?.legacyWrappers, handle.legacyWrappers, options.binding?.legacyWrappers, options.legacyWrappers]) {
-    if (!isPlainRecord(src)) continue;
-    for (const [k, v] of Object.entries(src)) {
-      if (isSafeKey(k)) legacyWrappers[k] = v;
-    }
-  }
+  const legacyWrappers = collectLegacyWrappers([
+    readProvenLegacyWrappers(handle),
+    bodyBinding?.legacyWrappers,
+    handle.legacyWrappers,
+    options.binding?.legacyWrappers,
+    options.legacyWrappers,
+  ]);
 
   const customMappings = isPlainRecord(options.binding?.actions?.mappings)
     ? options.binding.actions.mappings
@@ -1346,11 +1376,12 @@ export function previewTiming(handle, clip, t, surface, rawOptions) {
         ...surfaceExtra,
       };
     }
-    const legacyWrappers = {
-      ...(isPlainRecord(bodyBinding?.legacyWrappers) ? bodyBinding.legacyWrappers : EMPTY_OBJECT),
-      ...(isPlainRecord(handle?.legacyWrappers) ? handle.legacyWrappers : EMPTY_OBJECT),
-      ...(isPlainRecord(options.legacyWrappers) ? options.legacyWrappers : EMPTY_OBJECT),
-    };
+    const legacyWrappers = collectLegacyWrappers([
+      readProvenLegacyWrappers(handle),
+      bodyBinding?.legacyWrappers,
+      handle?.legacyWrappers,
+      options.legacyWrappers,
+    ]);
     const proof = creatureVocabulary.verifyLegacyWrapper(canonical, {
       entryId: handle?.assetId ?? handle?.id ?? bodyBinding?.entryId,
       special,

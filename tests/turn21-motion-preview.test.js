@@ -525,12 +525,16 @@ test('Aliases, deduplication, variants, legacy wrappers, unknown keys, and dange
     assert.equal(brokenKnight.extra.some((c) => c.key === 'attack_thrust' || c.key === 'attack_cleave'), false);
     assert.ok(brokenKnight.diagnostics.some((d) => d.key === 'attack_sweep' && d.reason === 'broken_limb'));
 
-    // Brown bear keeps primary 5th slot `graze`, rejects `stand` without explicit proof,
-    // and accepts `stand` when explicit verified proof is provided.
-    const bearNoProof = previewClips(bear);
-    assert.equal(bearNoProof.primary[4].key, 'graze');
-    assert.equal(bearNoProof.extra.some((c) => c.key === 'stand'), false);
-    assert.ok(bearNoProof.diagnostics.some((d) => d.key === 'stand' && d.reason === 'unproven_wrapper'));
+    // Brown bear built via phase2Wire keeps primary 5th slot `graze` and exposes `stand` via
+    // shared WeakMap proof (WP-21O2), while an unregistered shallow copy is still rejected.
+    const bearShared = previewClips(bear);
+    assert.equal(bearShared.primary[4].key, 'graze');
+    assert.ok(bearShared.extra.some((c) => c.key === 'stand' && c.label === '直立'));
+    assert.equal(bearShared.diagnostics.some((d) => d.key === 'stand' && d.reason === 'unproven_wrapper'), false);
+
+    const bearUnregistered = previewClips({ ...bear });
+    assert.equal(bearUnregistered.extra.some((c) => c.key === 'stand'), false);
+    assert.ok(bearUnregistered.diagnostics.some((d) => d.key === 'stand' && d.reason === 'unproven_wrapper'));
 
     const bearWrongProof = previewClips(bear, { legacyWrappers: { stand: { verified: true, target: 'idle' } } });
     assert.equal(bearWrongProof.extra.some((c) => c.key === 'stand'), false);

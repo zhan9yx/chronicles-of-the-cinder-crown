@@ -25,6 +25,7 @@ import { families as defaultFamilies } from '../../../src/ai/ecology/FamilyCatal
 import { checkFamilyModel } from '../../../src/ai/ecology/FamilyProfile.js';
 import { activityMatrix as defaultActivityMatrix } from '../../../src/ai/ecology/families/ActivityMatrix.js';
 import { PackRegistry } from '../../../src/content/packs/PackRegistry.js';
+import { getProvenLegacyWrappers } from '../../../src/content/packs/phase2Wire.js';
 import { compileAssetRoutes } from '../../../src/core/asset_runtime/AssetRoutes.js';
 import { readDescriptor as defaultReadDescriptor } from '../../../src/core/asset_runtime/PackSources.js';
 import { compileBodyBindings } from '../../../src/core/creature_motion/BodyBindings.js';
@@ -1255,6 +1256,21 @@ function maxPoseDiff(a, b) {
   return { maxRot, maxPos };
 }
 
+function mergeLegacyWrappers(sources) {
+  const out = {};
+  let hasAny = false;
+  for (let i = 0; i < sources.length; i += 1) {
+    const src = sources[i];
+    if (!isPlainObject(src)) continue;
+    for (const [k, v] of Object.entries(src)) {
+      if (DANGEROUS_KEYS.has(k) || !isNonEmptyString(k)) continue;
+      out[k] = v;
+      hasAny = true;
+    }
+  }
+  return hasAny ? out : null;
+}
+
 function normalizeBindingForVocabulary(bodyBinding, entry, handle) {
   const isCompiled = Boolean(bodyBinding && isPlainObject(bodyBinding.skeleton));
   const rawAliases = bodyBinding?.actions?.aliases;
@@ -1295,6 +1311,10 @@ function normalizeBindingForVocabulary(bodyBinding, entry, handle) {
     impls.add('posture_cycle');
   }
   if (handle?.motionProfile || entry?.motionProfile) impls.add('driver_idle');
+  const legacyWrappers = mergeLegacyWrappers([
+    getProvenLegacyWrappers(handle),
+    handle?.legacyWrappers,
+  ]);
   return {
     entryId: entry.id,
     archetype: handle?.archetype ?? entry.motionProfile?.archetype,
@@ -1312,7 +1332,7 @@ function normalizeBindingForVocabulary(bodyBinding, entry, handle) {
     ...(bodyBinding?.sockets ? { sockets: bodyBinding.sockets } : {}),
     independentEars: dupEars ? false : (bodyBinding?.independentEars ?? handle?.capabilities?.independentEars),
     ...(Object.keys(safeAliases).length ? { aliases: safeAliases } : {}),
-    ...(isPlainObject(handle?.legacyWrappers) ? { legacyWrappers: handle.legacyWrappers } : {}),
+    ...(legacyWrappers ? { legacyWrappers } : {}),
   };
 }
 
@@ -1712,10 +1732,15 @@ function probeSingleLod({ entry, spec, matrixRow, compiledBindings, lodLevel, sa
       }));
     }
 
+    const provenWrappers = getProvenLegacyWrappers(handle);
+    const probeLegacyWrappers = provenWrappers
+      ? mergeLegacyWrappers([provenWrappers, bodyBinding?.legacyWrappers, handle.legacyWrappers])
+      : null;
     let previewResult = null;
     try {
       previewResult = previewClips(handle, {
         ...(bodyBinding ? { bodyBinding } : {}),
+        ...(probeLegacyWrappers ? { legacyWrappers: probeLegacyWrappers } : {}),
         gaugeMode: false,
       });
     } catch (err) {
@@ -1755,7 +1780,7 @@ function probeSingleLod({ entry, spec, matrixRow, compiledBindings, lodLevel, sa
           bucket: 'identity_or_unverified',
           lod: lodLevel,
           target: pd.key,
-          detail: `Legacy wrapper "${pd.key}" has no explicit handle-level proof; refusing to forge wrapper proof`,
+          detail: `Legacy wrapper "${pd.key}" has no verified or explicit handle-level proof; refusing to forge wrapper proof`,
         }));
       }
     }
@@ -1828,7 +1853,10 @@ function probeSingleLod({ entry, spec, matrixRow, compiledBindings, lodLevel, sa
           const t = sampleTimes[ti];
           let timingParams = {};
           try {
-            const pt = previewTiming(handle, clip, t, null, { allowPreviewGauge: false });
+            const pt = previewTiming(handle, clip, t, null, {
+              allowPreviewGauge: false,
+              ...(probeLegacyWrappers ? { legacyWrappers: probeLegacyWrappers } : {}),
+            });
             if (pt && typeof pt === 'object' && pt.ok !== false) timingParams = pt;
           } catch {
             timingParams = {};
