@@ -34,7 +34,6 @@ const SKILL_FILES = Object.freeze([
   'docs/voxel_v3_skills/17_CREATURE_FAMILIES_AND_VARIANTS.md',
 ]);
 
-const COMPOSITE_CHAINS = new Set(['legs', 'hind_legs', 'arms', 'ears', 'wings']);
 const SPACED_MIDDLE_DOT = /\s\u00b7|\u00b7\s/;
 const EMOJI_PATTERN = /(?:\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}]|\uFE0F|\u20E3)/u;
 
@@ -809,36 +808,24 @@ test('Extracted frog exemplar parses cleanly, verifies override/family refs, and
   assert.ok(changedJoints(hopEnter, hopHold).some((n) => n.startsWith('leg_B')));
   assert.ok(changedJoints(hopHold, hopExit).some((n) => n.startsWith('leg_B')));
 
-  // After setBodyBinding, verify documented compound-chain forwarding & stripped-chain resolve.
+  // After setBodyBinding, WP-21U2 separates verified composite bilateral chains from
+  // per-side linear chains: verify hop resolves ok and drives real hind-leg joint output.
   const wrappedEntry = { ...entry, creatureFamily: { version: 1, id: 'frog', ranks: ['adult'], forms: ['base'] } };
   const resolved = compiledBindings.resolve({ entry: wrappedEntry, variant: {}, nodes: Object.values(f0.joints) });
   assert.ok(resolved.gaps.some((g) => g.scope === 'socket' && g.target === 'back.high' && g.reason === 'missing_bone'));
   f0.setBodyBinding(resolved);
 
-  const strippedChains = Object.fromEntries(
-    Object.entries(f0.capabilities.chains).filter(([key]) => !COMPOSITE_CHAINS.has(key)),
-  );
-  const strippedHop = creatureVocabulary.resolve({
-    key: 'hop',
-    binding: {
-      entryId: ex.entryId,
-      archetype: 'quadruped',
-      joints: Object.values(f0.joints),
-      chains: strippedChains,
-      implementations: f0.capabilities.implementations,
-      anchors: f0.capabilities.anchors,
-      availableActions: f0.availableActions,
-      orientedTorso: true,
-    },
-    context: { landing: [0, 0, 0.4], grounded: true },
-  });
-  assert.equal(strippedHop.ok, true);
-
-  // Known 6d6c8db boundary: CreatureMotionDriver.js:1424 forwards composite chains verbatim to CreatureVocabulary.
   const postBindHop = f0.resolveAction('hop', { landing: [0, 0, 0.4], grounded: true });
-  assert.equal(postBindHop.ok, false);
-  assert.equal(postBindHop.reason, 'broken_chain');
-  assert.equal(postBindHop.fallback, 'settle');
+  assert.equal(postBindHop.ok, true);
+  assert.deepEqual(postBindHop.channels, ['head', 'torso', 'legs']);
+  assert.ok(f0.capabilities.chains.legs.length >= 6);
+
+  const boundEnter = sampleHop('enter', 0.5);
+  const boundHold = sampleHop('hold', 0.45);
+  const boundExit = sampleHop('exit', 0.5);
+  assert.ok(changedJoints(idlePose, boundEnter).includes('leg_BL_upper'));
+  assert.ok(changedJoints(boundEnter, boundHold).some((n) => n.startsWith('leg_B')));
+  assert.ok(changedJoints(boundHold, boundExit).some((n) => n.startsWith('leg_B')));
 
   // Clone survives raw handle disposal.
   const clone = f0.bindMotion(null, undefined, 'frog_clone_a');
