@@ -47,6 +47,56 @@ function clampInt(v, lo, hi) {
   return n < lo ? lo : n > hi ? hi : n;
 }
 
+const SAMPLED_HEX_COLOR_RE = /^(?:#|0x)?([0-9a-f]{6})$/i;
+
+function packRgbTriplet(rRaw, gRaw, bRaw) {
+  const scale = rRaw <= 1 && gRaw <= 1 && bRaw <= 1 ? 255 : 1;
+  const r = clampInt(Math.round(rRaw * scale), 0, 255);
+  const g = clampInt(Math.round(gRaw * scale), 0, 255);
+  const b = clampInt(Math.round(bRaw * scale), 0, 255);
+  return ((r << 16) | (g << 8) | b) >>> 0;
+}
+
+function packSampledColor(value) {
+  if (typeof value === 'number') {
+    if (Number.isFinite(value)) return (value >>> 0) & 0x00ffffff;
+    throw new TypeError('VoxelCraftGrid.set color callback must return a finite number');
+  }
+  if (typeof value === 'string') {
+    const match = SAMPLED_HEX_COLOR_RE.exec(value.trim());
+    if (match) return parseInt(match[1], 16);
+    throw new TypeError('VoxelCraftGrid.set color callback must return a valid 6-digit hex color string');
+  }
+  if (typeof value === 'function') {
+    throw new TypeError('VoxelCraftGrid.set color callback must return a color value, not a function');
+  }
+  if (value !== null && typeof value === 'object') {
+    if (typeof value.then === 'function') {
+      if (value instanceof Promise) {
+        try {
+          Promise.prototype.then.call(value, undefined, () => {});
+        } catch {
+          // Ignore incompatible Promise.prototype receivers; synchronous rejection follows.
+        }
+      }
+      throw new TypeError('VoxelCraftGrid.set color callback must return synchronously, not a Promise or thenable');
+    }
+    if (Array.isArray(value) && value.length === 3) {
+      const r = value[0];
+      const g = value[1];
+      const b = value[2];
+      if (
+        typeof r === 'number' && Number.isFinite(r) &&
+        typeof g === 'number' && Number.isFinite(g) &&
+        typeof b === 'number' && Number.isFinite(b)
+      ) {
+        return packRgbTriplet(r, g, b);
+      }
+    }
+  }
+  throw new TypeError('VoxelCraftGrid.set color callback must return a finite number, 6-digit hex string, or 3-element finite RGB array');
+}
+
 export function packColorHex(hexOrRgb) {
   if (typeof hexOrRgb === 'number' && Number.isFinite(hexOrRgb)) {
     return (hexOrRgb >>> 0) & 0x00ffffff;
@@ -57,11 +107,7 @@ export function packColorHex(hexOrRgb) {
     if (Number.isFinite(parsed)) return (parsed >>> 0) & 0x00ffffff;
   }
   if (Array.isArray(hexOrRgb) && hexOrRgb.length >= 3) {
-    const scale = hexOrRgb[0] <= 1 && hexOrRgb[1] <= 1 && hexOrRgb[2] <= 1 ? 255 : 1;
-    const r = clampInt(Math.round(hexOrRgb[0] * scale), 0, 255);
-    const g = clampInt(Math.round(hexOrRgb[1] * scale), 0, 255);
-    const b = clampInt(Math.round(hexOrRgb[2] * scale), 0, 255);
-    return ((r << 16) | (g << 8) | b) >>> 0;
+    return packRgbTriplet(hexOrRgb[0], hexOrRgb[1], hexOrRgb[2]);
   }
   return 0xb8afa0;
 }
@@ -181,7 +227,9 @@ export class VoxelCraftGrid {
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (!this.inBounds(ix, iy, iz)) return;
-    const rgb = packColorHex(colorHex);
+    const rgb = typeof colorHex === 'function'
+      ? packSampledColor(colorHex(ix === 0 ? 0 : ix, iy === 0 ? 0 : iy, iz === 0 ? 0 : iz))
+      : packColorHex(colorHex);
     const matId = this._resolveMatId(matKey);
     this.cells[this._idx(ix, iy, iz)] = (((matId & 0xff) << 24) | rgb) >>> 0;
   }
@@ -251,7 +299,7 @@ export class VoxelCraftGrid {
         for (let x = x0; x <= x1; x += 1) {
           const dx = (x - cx) / arx;
           if (dx * dx + dy * dy + dz * dz <= 1.0) {
-            this.set(x, y, z, isFn ? colorHex(x, y, z, dx, dy, dz) : colorHex, matKey);
+            this.set(x, y, z, isFn ? packColorHex(colorHex(x, y, z, dx, dy, dz)) : colorHex, matKey);
           }
         }
       }
@@ -320,7 +368,7 @@ export class VoxelCraftGrid {
         const z = pA.z * w + pB.z * u + pC.z * v;
         const isEdge = u < 0.09 || v < 0.09 || w < 0.09;
         const col = typeof options.colorFn === 'function'
-          ? options.colorFn(u, v, w, isEdge)
+          ? packColorHex(options.colorFn(u, v, w, isEdge))
           : (isEdge ? edgeColor : lerpColorHex(color, edgeColor, u * 0.35));
         this.set(x, y, z, col, matKey);
         if (thickness === 2) {
