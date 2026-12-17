@@ -24,6 +24,98 @@ const missing=()=>null;
 const fail=reason=>({ok:false,reason});
 const moveVerbs=new Set(['place','take','deposit','withdraw']);
 const roleKinds=new Set(['seat','rest','passenger','helm','counter','station']);
+const yieldFactTypes=new Set(['world.yield_collected','resource.gathered']);
+const dangerousKeys=new Set(['__proto__','constructor','prototype']);
+const isNonEmptyTrimmed=v=>typeof v==='string' && v.length>0 && v.trim()===v;
+const isValidActorId=v=>isNonEmptyTrimmed(v) && !v.startsWith('port/') && !v.startsWith('system/');
+const isPlainRecord=v=>v!==null && typeof v==='object' && !Array.isArray(v) &&
+  (Object.getPrototypeOf(v)===Object.prototype || Object.getPrototypeOf(v)===null);
+
+function readOwnData(obj,key) {
+  const desc=Object.getOwnPropertyDescriptor(obj,key);
+  if (!desc) return {ok:true,present:false,value:undefined};
+  if (!desc.enumerable || !Object.hasOwn(desc,'value')) return fail('accessor_property');
+  return {ok:true,present:true,value:desc.value};
+}
+
+function copyOwnDataRecord(raw) {
+  if (!isPlainRecord(raw)) return null;
+  const out={};
+  for (const key of Reflect.ownKeys(raw)) {
+    if (typeof key!=='string' || dangerousKeys.has(key)) return null;
+    const desc=Object.getOwnPropertyDescriptor(raw,key);
+    if (!desc || !desc.enumerable || !Object.hasOwn(desc,'value')) return null;
+    out[key]=desc.value;
+  }
+  return out;
+}
+
+function parseSubjectKey(raw) {
+  if (typeof raw!=='string' || raw.length<7 || raw[0]!=='[' || raw[raw.length-1]!==']') return null;
+  let parts;
+  try { parts=JSON.parse(raw); }
+  catch { return null; }
+  if (!Array.isArray(parts) || parts.length!==3 || JSON.stringify(parts)!==raw) return null;
+  const [worldId,kind,id]=parts;
+  if (!isNonEmptyTrimmed(worldId) || !isNonEmptyTrimmed(kind) || !isNonEmptyTrimmed(id)) return null;
+  return {worldId,kind,id};
+}
+
+function checkSubjectOverride(raw,expected,worldId,keyReason,mismatchReason) {
+  if (raw===undefined) return {ok:true};
+  if (raw===null) return expected===null ? {ok:true} : fail(mismatchReason);
+  const parsed=parseSubjectKey(raw);
+  if (!parsed) return fail(keyReason);
+  if (parsed.worldId!==worldId) return fail('cross_world_identity');
+  return raw===expected ? {ok:true} : fail(mismatchReason);
+}
+
+// Single producer-side direction rule: operations flow actor -> port (or optional
+// environmental source -> port when unowned); world.yield_collected flows port -> actor.
+function normalizeFactEndpoints({worldId,type,actorId,hostId,portId,overrideSource,evSource,evTarget}) {
+  if (!isNonEmptyTrimmed(hostId) || !isNonEmptyTrimmed(portId)) return fail('invalid_target');
+  const portKey=subjectKey({worldId,kind:'port',id:JSON.stringify([hostId,portId])});
+  if (typeof portKey!=='string') return portKey;
+  let actorKey=null;
+  if (actorId!==null) {
+    if (!isValidActorId(actorId)) return fail('invalid_actor_id');
+    actorKey=subjectKey({worldId,kind:'actor',id:actorId});
+    if (typeof actorKey!=='string') return actorKey;
+  }
+  let sourceKey;
+  let targetKey;
+  if (type==='world.yield_collected') {
+    sourceKey=portKey;
+    targetKey=actorKey;
+    if (overrideSource!==undefined && overrideSource!==null) {
+      const check=checkSubjectOverride(overrideSource,portKey,worldId,'invalid_source_key','invalid_direction');
+      if (!check.ok) return check;
+    }
+  } else {
+    targetKey=portKey;
+    if (actorId===null) {
+      if (overrideSource!==undefined && overrideSource!==null) {
+        const parsed=parseSubjectKey(overrideSource);
+        if (!parsed) return fail('invalid_source_key');
+        if (parsed.worldId!==worldId) return fail('cross_world_identity');
+        sourceKey=overrideSource;
+      } else {
+        sourceKey=null;
+      }
+    } else {
+      sourceKey=actorKey;
+      if (overrideSource!==undefined && overrideSource!==null) {
+        const check=checkSubjectOverride(overrideSource,actorKey,worldId,'invalid_source_key','invalid_direction');
+        if (!check.ok) return check;
+      }
+    }
+  }
+  const srcCheck=checkSubjectOverride(evSource,sourceKey,worldId,'invalid_source_key','invalid_direction');
+  if (!srcCheck.ok) return srcCheck;
+  const tgtCheck=checkSubjectOverride(evTarget,targetKey,worldId,'invalid_target_key','invalid_direction');
+  if (!tgtCheck.ok) return tgtCheck;
+  return {ok:true,sourceKey,targetKey};
+}
 
 function goods(options) {
   const {packs=[],items=[],hasItem=denied,registry=worldRegistry}=options;
@@ -277,7 +369,23 @@ export class AtomicWorld {
 
   resolveWorldId(frame) {
     const raw=this.options.worldId??this.game.activeWorldId??frame?.worldId;
-    return typeof raw==='string' && raw.length>0 && raw.trim()===raw ? raw : 'local';
+    return isNonEmptyTrimmed(raw) ? raw : 'local';
+  }
+
+  #resolveCheckedWorldId(frame) {
+    const rawOwn=this.options.worldId??this.game.activeWorldId;
+    const own=isNonEmptyTrimmed(rawOwn) ? rawOwn : null;
+    if (frame!==undefined && frame!==null) {
+      if (typeof frame!=='object') return fail('invalid_frame');
+      const fw=readOwnData(frame,'worldId');
+      if (!fw.ok) return fail('invalid_world_id');
+      if (fw.present && fw.value!==undefined && fw.value!==null) {
+        if (!isNonEmptyTrimmed(fw.value)) return fail('invalid_world_id');
+        if (own!==null && fw.value!==own) return fail('cross_world_identity');
+        return {ok:true,worldId:fw.value};
+      }
+    }
+    return {ok:true,worldId:own??'local'};
   }
 
   resolveGameSec(frame,simMs) {
@@ -332,23 +440,59 @@ export class AtomicWorld {
   #emitSystemFacts(events,frame,meta={}) {
     if (typeof this.options.onFact!=='function' || !Array.isArray(events) || !events.length) return;
     const simMs=this.game.unifiedWorld?.simMs??this.game.pendingUnifiedWorld?.simMs??0;
-    const worldId=this.resolveWorldId(frame);
+    const worldCheck=this.#resolveCheckedWorldId(frame);
+    if (!worldCheck.ok) {
+      this.lastProjectionError=worldCheck.reason;
+      return;
+    }
+    const worldId=worldCheck.worldId;
     const gameSec=this.resolveGameSec(frame,simMs);
     for (const ev of events) {
-      const hostId=ev?.payload?.hostId;
-      const portId=ev?.payload?.portId;
-      if (typeof hostId!=='string' || typeof portId!=='string') continue;
-      const targetKey=subjectKey({worldId,kind:'port',id:JSON.stringify([hostId,portId])});
-      if (typeof targetKey!=='string') continue;
-      const actorId=typeof ev.actorId==='string' ? ev.actorId : null;
-      const sourceKey=meta.sourceKey!==undefined ? meta.sourceKey :
-        (actorId!==null ? subjectKey({worldId,kind:'actor',id:actorId}) : null);
-      if (sourceKey!==null && typeof sourceKey!=='string') continue;
+      if (!isPlainRecord(ev)) { this.lastProjectionError='invalid_fact_input'; continue; }
+      const typeField=readOwnData(ev,'type');
+      const idField=readOwnData(ev,'eventId');
+      const actorField=readOwnData(ev,'actorId');
+      const payloadField=readOwnData(ev,'payload');
+      const srcField=readOwnData(ev,'sourceKey');
+      const tgtField=readOwnData(ev,'targetKey');
+      if (!typeField.ok || !idField.ok || !actorField.ok || !payloadField.ok || !srcField.ok || !tgtField.ok) {
+        this.lastProjectionError='accessor_property';
+        continue;
+      }
+      const type=typeField.value;
+      const rawPayload=copyOwnDataRecord(payloadField.value);
+      if (!rawPayload) { this.lastProjectionError='invalid_payload'; continue; }
+      const hostId=rawPayload.hostId;
+      const portId=rawPayload.portId;
+      if (!isNonEmptyTrimmed(hostId) || !isNonEmptyTrimmed(portId)) {
+        this.lastProjectionError='invalid_target';
+        continue;
+      }
+      // PlantWorld owns all resource.gathered / harvest facts for its hosts.
+      if (yieldFactTypes.has(type) && this.plants.owns(hostId)) continue;
+      if (type==='resource.gathered') { this.lastProjectionError='unsupported_fact_type'; continue; }
+      const rawActor=actorField.value;
+      if (rawActor!==undefined && rawActor!==null && typeof rawActor!=='string') {
+        this.lastProjectionError='invalid_actor_id';
+        continue;
+      }
+      const actorId=typeof rawActor==='string' ? rawActor : null;
+      const endpoints=normalizeFactEndpoints({
+        worldId,type,actorId,hostId,portId,
+        overrideSource:meta.sourceKey,
+        evSource:srcField.present ? srcField.value : undefined,
+        evTarget:tgtField.present ? tgtField.value : undefined,
+      });
+      if (!endpoints.ok) { this.lastProjectionError=endpoints.reason; continue; }
       const cause=meta.cause ??
-        (ev.type==='facility.changed' && actorId===null && typeof ev.eventId==='string' &&
-          ev.eventId.startsWith('burnout/') ? 'burnout' : undefined);
-      const payload=cause!==undefined ? {...ev.payload,cause} : {...ev.payload};
-      this.#dispatchFact({eventId:ev.eventId,type:ev.type,actorId,sourceKey,targetKey,gameSec,payload});
+        (type==='facility.changed' && actorId===null && typeof idField.value==='string' &&
+          idField.value.startsWith('burnout/') ? 'burnout' : undefined);
+      const payload=cause!==undefined ? {...rawPayload,cause} : rawPayload;
+      this.#dispatchFact({
+        eventId:idField.value,type,actorId,
+        sourceKey:endpoints.sourceKey,targetKey:endpoints.targetKey,
+        gameSec,payload,
+      });
     }
   }
 
@@ -359,27 +503,69 @@ export class AtomicWorld {
     const simMs=this.game.unifiedWorld?.simMs??this.game.pendingUnifiedWorld?.simMs??0;
     const worldId=this.resolveWorldId();
     const gameSec=this.resolveGameSec(null,simMs);
-    const targetKey=subjectKey({worldId,kind:'port',id:JSON.stringify([cmd.hostId,cmd.portId])});
-    const sourceKey=subjectKey({worldId,kind:'actor',id:cmd.actorId});
-    if (typeof targetKey!=='string' || typeof sourceKey!=='string') return;
     if (Array.isArray(result.events) && result.events.length>0) {
       for (const ev of result.events) {
-        const payload=ev.payload && typeof ev.payload==='object' ? {...ev.payload} : {};
+        if (!isPlainRecord(ev)) { this.lastProjectionError='invalid_fact_input'; continue; }
+        const typeField=readOwnData(ev,'type');
+        const idField=readOwnData(ev,'eventId');
+        const actorField=readOwnData(ev,'actorId');
+        const payloadField=readOwnData(ev,'payload');
+        const srcField=readOwnData(ev,'sourceKey');
+        const tgtField=readOwnData(ev,'targetKey');
+        if (!typeField.ok || !idField.ok || !actorField.ok || !payloadField.ok || !srcField.ok || !tgtField.ok) {
+          this.lastProjectionError='accessor_property';
+          continue;
+        }
+        const type=typeField.value;
+        if (yieldFactTypes.has(type) && (before.plantOwned || this.plants.owns(cmd.hostId))) continue;
+        if (type==='resource.gathered') { this.lastProjectionError='unsupported_fact_type'; continue; }
+        const payload=payloadField.value===undefined ? {} : copyOwnDataRecord(payloadField.value);
+        if (!payload) { this.lastProjectionError='invalid_payload'; continue; }
+        if (Object.hasOwn(payload,'hostId') && payload.hostId!==undefined) {
+          if (payload.hostId!==cmd.hostId) { this.lastProjectionError='host_mismatch'; continue; }
+        } else {
+          payload.hostId=cmd.hostId;
+        }
+        if (Object.hasOwn(payload,'portId') && payload.portId!==undefined) {
+          if (payload.portId!==cmd.portId) { this.lastProjectionError='port_mismatch'; continue; }
+        } else {
+          payload.portId=cmd.portId;
+        }
         if (!Object.hasOwn(payload,'verb')) payload.verb=cmd.verb;
-        if (!Object.hasOwn(payload,'portId')) payload.portId=cmd.portId;
-        if (!Object.hasOwn(payload,'hostId')) payload.hostId=cmd.hostId;
+        const rawActor=actorField.value;
+        let actorId;
+        if (rawActor===null) {
+          actorId=null;
+        } else if (rawActor===undefined) {
+          actorId=cmd.actorId;
+        } else if (typeof rawActor!=='string') {
+          this.lastProjectionError='invalid_actor_id';
+          continue;
+        } else if (rawActor!==cmd.actorId) {
+          this.lastProjectionError='actor_mismatch';
+          continue;
+        } else {
+          actorId=rawActor;
+        }
+        const endpoints=normalizeFactEndpoints({
+          worldId,type,actorId,hostId:cmd.hostId,portId:cmd.portId,
+          evSource:srcField.present ? srcField.value : undefined,
+          evTarget:tgtField.present ? tgtField.value : undefined,
+        });
+        if (!endpoints.ok) { this.lastProjectionError=endpoints.reason; continue; }
         this.#dispatchFact({
-          eventId:ev.eventId,
-          type:ev.type,
-          actorId:ev.actorId===null ? null : (ev.actorId??cmd.actorId),
-          sourceKey:ev.actorId===null ? null : sourceKey,
-          targetKey,
-          gameSec,
-          payload,
+          eventId:idField.value,type,actorId,
+          sourceKey:endpoints.sourceKey,targetKey:endpoints.targetKey,
+          gameSec,payload,
         });
       }
       return;
     }
+    const endpoints=normalizeFactEndpoints({
+      worldId,type:'facility.changed',actorId:cmd.actorId,hostId:cmd.hostId,portId:cmd.portId,
+    });
+    if (!endpoints.ok) { this.lastProjectionError=endpoints.reason; return; }
+    const {sourceKey,targetKey}=endpoints;
     const eventId='facility/'+JSON.stringify([cmd.actorId,result.sequence,result.commandId]);
     if (moveVerbs.has(cmd.verb) && cmd.args) {
       const payload={
@@ -405,12 +591,19 @@ export class AtomicWorld {
 
   extinguishByContact({hostId,portId,commandId,cause='environment',sourceKey=null,frame}={}) {
     if (this.client || this.busy || this.disposed) return fail('unavailable');
-    if (typeof hostId!=='string' || typeof portId!=='string' || typeof commandId!=='string')
+    if (!isNonEmptyTrimmed(hostId) || !isNonEmptyTrimmed(portId) || !isNonEmptyTrimmed(commandId))
       return fail('invalid_command');
     const bound=this.hosts.get(hostId);
     if (!bound) return fail('unbound');
     const port=readAtomicSpec(bound.host.entry)?.ports?.find(p=>p.id===portId);
     if (!port || port.kind!=='light') return fail('unsupported');
+    const worldCheck=this.#resolveCheckedWorldId(frame);
+    if (!worldCheck.ok) return worldCheck;
+    if (sourceKey!==null) {
+      const parsed=parseSubjectKey(sourceKey);
+      if (!parsed) return fail('invalid_source_key');
+      if (parsed.worldId!==worldCheck.worldId) return fail('cross_world_identity');
+    }
     this.busy=true;
     try {
       this.updateFacilities(frame);

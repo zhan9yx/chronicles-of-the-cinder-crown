@@ -238,7 +238,56 @@ function decodeSiteTupleId(encoded) {
     return null;
   }
   if (!Array.isArray(parts) || parts.length !== 5 || JSON.stringify(parts) !== encoded) return null;
-  return isNonEmptyTrimmed(parts[4]) ? parts[4] : null;
+  const [generatorVersion, domainId, floorId, regionId, siteId] = parts;
+  if (
+    !isPositiveSafeInt(generatorVersion) ||
+    !Number.isSafeInteger(domainId) ||
+    !Number.isSafeInteger(floorId) ||
+    !isNonEmptyTrimmed(regionId) ||
+    !isNonEmptyTrimmed(siteId)
+  ) {
+    return null;
+  }
+  return siteId;
+}
+
+function parsePortIdPair(encoded) {
+  if (typeof encoded !== 'string' || encoded.length < 5 || encoded[0] !== '[' || encoded[encoded.length - 1] !== ']') {
+    return null;
+  }
+  let parts;
+  try {
+    parts = JSON.parse(encoded);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parts) || parts.length !== 2 || JSON.stringify(parts) !== encoded) return null;
+  const [hostId, portId] = parts;
+  if (!isNonEmptyTrimmed(hostId) || !isNonEmptyTrimmed(portId)) return null;
+  return { hostId, portId };
+}
+
+function validatePortMatch(parsedPort, hostId, portId, keyReason) {
+  const pair = parsePortIdPair(parsedPort.id);
+  if (!pair) return fail(keyReason);
+  if (pair.hostId !== hostId) return fail('host_mismatch');
+  if (pair.portId !== portId) return fail('port_mismatch');
+  return { ok: true };
+}
+
+function validateSiteMatch(parsedSite, siteId) {
+  const tupleSiteId = decodeSiteTupleId(parsedSite.id);
+  if (siteId !== parsedSite.id && (!tupleSiteId || siteId !== tupleSiteId)) {
+    return fail('site_mismatch');
+  }
+  return { ok: true };
+}
+
+function validatePortOperation(parsedSource, parsedTarget, actorId, hostId, portId) {
+  if (!parsedSource || parsedSource.kind !== 'actor') return fail('invalid_direction');
+  if (parsedSource.id !== actorId) return fail('actor_mismatch');
+  if (!parsedTarget || parsedTarget.kind !== 'port') return fail('invalid_direction');
+  return validatePortMatch(parsedTarget, hostId, portId, 'invalid_target_key');
 }
 
 function isActorMatch(ownerId, actorId, resolvedPassportId) {
@@ -1216,6 +1265,7 @@ export function createConsequences(ports = {}) {
         return fail('invalid_payload');
       }
       if (!isNonEmptyTrimmed(raw.hostId)) return fail('invalid_payload');
+      if (raw.portId !== undefined && !isNonEmptyTrimmed(raw.portId)) return fail('invalid_port_id');
       if (raw.credited !== undefined && typeof raw.credited !== 'boolean') return fail('invalid_credited');
       itemId = row.itemId;
       quantity = row.quantity;
@@ -1226,20 +1276,40 @@ export function createConsequences(ports = {}) {
       if (!isNonEmptyTrimmed(raw.itemId)) return fail('invalid_item_id');
       if (!isPositiveSafeInt(raw.quantity)) return fail('invalid_quantity');
       if (typeof raw.credited !== 'boolean') return fail('invalid_credited');
+      if (raw.hostId !== undefined && !isNonEmptyTrimmed(raw.hostId)) return fail('invalid_host_id');
+      if (raw.portId !== undefined && !isNonEmptyTrimmed(raw.portId)) return fail('invalid_port_id');
       itemId = raw.itemId;
       quantity = raw.quantity;
       siteId = raw.siteId;
       credited = raw.credited;
     }
 
-    if (parsedTarget && (parsedTarget.kind !== 'actor' || parsedTarget.id !== clean.actorId)) {
+    if (!parsedTarget || parsedTarget.kind !== 'actor') {
+      return fail('invalid_direction');
+    }
+    if (parsedTarget.id !== clean.actorId) {
       return fail('actor_mismatch');
     }
-    if (parsedSource && parsedSource.kind === 'site') {
-      const tupleSiteId = decodeSiteTupleId(parsedSource.id);
-      if (siteId !== parsedSource.id && (!tupleSiteId || siteId !== tupleSiteId)) {
-        return fail('site_mismatch');
+    if (isYieldEvent) {
+      if (!parsedSource) return fail('invalid_direction');
+      if (parsedSource.kind === 'port') {
+        if (raw.portId === undefined) return fail('invalid_port_id');
+        const portCheck = validatePortMatch(parsedSource, raw.hostId, raw.portId, 'invalid_source_key');
+        if (!portCheck.ok) return portCheck;
+      } else if (parsedSource.kind === 'site' && raw.portId === undefined) {
+        // Keep existing site-scoped world.yield_collected identity verification when portId is omitted.
+        const siteCheck = validateSiteMatch(parsedSource, siteId);
+        if (!siteCheck.ok) return siteCheck;
+      } else {
+        return fail('invalid_direction');
       }
+    } else if (parsedSource === null) {
+      if (raw.via !== 'drop') return fail('invalid_direction');
+    } else if (parsedSource.kind === 'site') {
+      const siteCheck = validateSiteMatch(parsedSource, siteId);
+      if (!siteCheck.ok) return siteCheck;
+    } else {
+      return fail('invalid_direction');
     }
 
     let verifiedCardId = isNonEmptyTrimmed(raw.cardId) ? raw.cardId : undefined;
@@ -1776,7 +1846,7 @@ export function createConsequences(ports = {}) {
     return commitSettled(clean, digest, steps, summary, null);
   }
 
-  function handleSignalForward(clean, digest, parsedTarget, resolvedPassportId, callOpts, steps, retried) {
+  function handleSignalForward(clean, digest, parsedSource, parsedTarget, resolvedPassportId, callOpts, steps, retried) {
     if (clean.type === 'meal.consumed') {
       const temp = clean.payload.temperature;
       if (temp !== 'warm' && temp !== 'chilled' && temp !== null) return fail('invalid_payload');
@@ -1784,9 +1854,18 @@ export function createConsequences(ports = {}) {
         return fail('actor_mismatch');
       }
     } else if (clean.type === 'facility.changed') {
-      if (!isNonEmptyTrimmed(clean.payload.portId) || !isNonEmptyTrimmed(clean.payload.verb)) {
+      if (!isNonEmptyTrimmed(clean.payload.hostId) || !isNonEmptyTrimmed(clean.payload.portId) ||
+          !isNonEmptyTrimmed(clean.payload.verb)) {
         return fail('invalid_payload');
       }
+      const dirCheck = validatePortOperation(
+        parsedSource,
+        parsedTarget,
+        clean.actorId,
+        clean.payload.hostId,
+        clean.payload.portId
+      );
+      if (!dirCheck.ok) return dirCheck;
     }
 
     const questRes = runQuests(clean, resolvedPassportId, null, steps);
@@ -1992,7 +2071,20 @@ export function createConsequences(ports = {}) {
         });
       }
       if (SIGNAL_FORWARD_TYPES.has(clean.type)) {
-        return handleSignalForward(clean, digest, parsedTarget, resolvedPassportId, callOpts, steps, retried);
+        return handleSignalForward(clean, digest, parsedSource, parsedTarget, resolvedPassportId, callOpts, steps, retried);
+      }
+      if (clean.type === 'facility.fuel_consumed') {
+        if (!isNonEmptyTrimmed(clean.payload.hostId) || !isNonEmptyTrimmed(clean.payload.portId)) {
+          return fail('invalid_payload');
+        }
+        const dirCheck = validatePortOperation(
+          parsedSource,
+          parsedTarget,
+          clean.actorId,
+          clean.payload.hostId,
+          clean.payload.portId
+        );
+        if (!dirCheck.ok) return dirCheck;
       }
 
       return Object.freeze({
