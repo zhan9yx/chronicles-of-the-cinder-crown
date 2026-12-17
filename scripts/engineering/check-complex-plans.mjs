@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readComplexPlan, complexCell } from '../../src/world/architecture/ComplexPlan.js';
+import { PrototypeLibrary, reviewComplexCompatibility } from '../../src/world/complex/PrototypeLibrary.js';
 
 export function inspectPlans(rows) {
   if (!Array.isArray(rows) || !rows.length) throw TypeError('Expected a nonempty plan list');
@@ -27,8 +28,75 @@ export function inspectPlans(rows) {
   });
 }
 
+async function inspectPlanPrototypes(rows) {
+  const structural=inspectPlans(rows);
+  const plans=rows.map(readComplexPlan);
+  const library=new PrototypeLibrary();
+  try {
+    await library.load();
+    const inventory=library.inspectPlans(plans);
+    const items=inventory.plans.map((report,i)=>{
+      const plan=plans[i];
+      const compatibility=reviewComplexCompatibility({
+        mode:'create',
+        plan,
+        world:{generatorVersion:1},
+        prototypeLibrary:library,
+      });
+      return {
+        ...structural[i],
+        planDigest:report.planDigest,
+        requiredModules:report.requiredModules,
+        matchedModules:report.matchedModules,
+        missingModules:report.missingModules,
+        mismatchedModules:report.mismatchedModules,
+        duplicateModules:report.duplicateModules,
+        builtModules:report.builtModules,
+        metadataStatus:report.metadataStatus,
+        status:report.status,
+        geometry:report.geometry,
+        grid:report.grid,
+        entries:report.modules,
+        findings:report.findings,
+        compatibility:{
+          ok:compatibility.ok,
+          reason:compatibility.reason ?? null,
+          enabled:compatibility.enabled,
+          disabled:compatibility.disabled,
+          gaps:compatibility.gaps,
+        },
+      };
+    });
+    return {
+      mode:'read_only_inventory',
+      totalEntries:inventory.totalEntries,
+      builtCount:library.builtCount,
+      invalidEntries:inventory.invalidEntries,
+      duplicates:inventory.duplicates,
+      orphanEntries:inventory.orphanEntries,
+      plans:items,
+    };
+  } finally {
+    library.dispose();
+  }
+}
+
 if(resolve(process.argv[1]??'')===fileURLToPath(import.meta.url)) {
-  const {values}=parseArgs({options:{file:{type:'string'}}});
+  const {values}=parseArgs({options:{
+    file:{type:'string'},
+    prototypes:{type:'boolean',default:false},
+    strict:{type:'boolean',default:false},
+  }});
   const path=values.file??new URL('../../docs/voxel_v3/complex_studies.json',import.meta.url);
-  console.log(JSON.stringify(inspectPlans(JSON.parse(readFileSync(path,'utf8'))),null,2));
+  const rows=JSON.parse(readFileSync(path,'utf8'));
+  if (values.prototypes) {
+    const out=await inspectPlanPrototypes(rows);
+    console.log(JSON.stringify(out,null,2));
+    if (values.strict && (out.invalidEntries.length || out.duplicates.length || out.orphanEntries.length ||
+        out.plans.some(p=>p.status!=='passed' || !p.compatibility.ok))) {
+      process.exitCode=1;
+    }
+  } else {
+    console.log(JSON.stringify(inspectPlans(rows),null,2));
+  }
 }
