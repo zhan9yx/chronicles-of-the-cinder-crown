@@ -32,7 +32,7 @@ import {
   sculptor,
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c10_amb_tundra_snowy_owl';
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
@@ -67,7 +67,7 @@ const ORAL_TONGUE = 0xe48892;
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'perch',
-  strideHz: 1.44,
+  strideHz: 1.54,
   sway: 0.08,
   lateral: 0.025,
   counter: 0.08,
@@ -589,6 +589,93 @@ export function build(ctx = {}) {
 
   const handle = builder.complete();
   handle.groundOffsetY = 0;
+  return wrapSnowyOwlWalkGait(handle);
+}
+
+function toJointMap(src) {
+  if (!src) return null;
+  if (!Array.isArray(src)) return src;
+  const map = Object.create(null);
+  for (const j of src) map[j.name] = j;
+  return map;
+}
+
+function applySnowyOwlWalkGait(joints, t, clip) {
+  const byName = toJointMap(joints);
+  if (!byName) return;
+  const key = typeof clip === 'string' ? clip : 'idle';
+  if (key !== 'walk' && key !== 'run' && key !== 'prowl' && key !== 'backstep') return;
+  const speed = key === 'run' ? 1.5 : key === 'prowl' ? 0.68 : key === 'backstep' ? -0.75 : 1.0;
+  const amp = key === 'prowl' ? 0.65 : key === 'run' ? 1.15 : 1.0;
+  const phi = t * Math.PI * 2 * MOTION_PROFILE.strideHz * speed + 4.65;
+  const s = Math.sin(phi);
+  const bob = Math.abs(s);
+  const nod = Math.sin(phi * 2 + 0.35);
+  const touched = [];
+  const touch = (name) => {
+    const j = byName[name];
+    if (j) touched.push(j);
+    return j;
+  };
+  const torso = touch('torso');
+  if (torso) {
+    torso.rotation.x = (0.05 + 0.05 * bob) * amp;
+    torso.rotation.z = -0.09 * s * amp;
+    torso.rotation.y = -0.07 * s * amp;
+    torso.position.y = torso.pivotLocal.y - 0.007 * bob * amp;
+  }
+  const neck = touch('neck');
+  if (neck) neck.rotation.x = (0.08 + 0.16 * nod) * amp;
+  const head = touch('head');
+  if (head) {
+    head.rotation.x = (-0.06 - 0.14 * nod) * amp;
+    head.rotation.z = 0.06 * s * amp;
+  }
+  const tail = touch('tail');
+  if (tail) {
+    tail.rotation.x = -0.14 * nod * amp;
+    tail.rotation.y = 0.12 * s * amp;
+  }
+  const jaw = touch('jaw');
+  if (jaw) jaw.rotation.x = 0;
+  const torsoRx = torso ? torso.rotation.x : 0;
+  for (const [side, dir] of [['L', 1], ['R', -1]]) {
+    const swing = s * dir;
+    const lift = Math.max(0, swing);
+    const back = Math.max(0, -swing);
+    const up = touch(`leg_${side}_upper`);
+    const lo = touch(`leg_${side}_lower`);
+    const ft = touch(`foot_${side}`);
+    if (up) up.rotation.x = (-0.54 * lift + 0.38 * back) * amp;
+    if (lo) lo.rotation.x = 0.7 * lift * amp;
+    if (ft) ft.rotation.x = -(torsoRx + (up ? up.rotation.x : 0) + (lo ? lo.rotation.x : 0) * 0.85) - 0.08 * lift * amp;
+    const ws = touch(`wing_${side}_shoulder`);
+    if (ws) ws.rotation.z += (side === 'L' ? -1 : 1) * 0.08 * bob * amp;
+  }
+  for (const j of touched) commitJoint(j);
+}
+
+function wrapSnowyOwlWalkGait(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateSnowyOwl(t, clip = 'idle', params) {
+    const res = baseAnimate(t, clip, params);
+    if (res === false) return false;
+    applySnowyOwlWalkGait(handle.joints, t, clip);
+    return res;
+  };
+  handle.bindMotion = function bindSnowyOwlMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    const jmap = toJointMap(driver.handle?.joints);
+    driver.update = function updateSnowyOwl(t, clip = 'idle', params) {
+      const res = baseUpdate(t, clip, params);
+      if (res === false) return false;
+      applySnowyOwlWalkGait(jmap || driver.handle?.joints, t, clip);
+      return res;
+    };
+    return driver;
+  };
   return handle;
 }
 

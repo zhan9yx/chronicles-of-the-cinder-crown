@@ -36,6 +36,8 @@ export const ASSET_ID = ITEM_ID;
 export const PACK_ID = 'pack_c3_culture_concord_emerald_bough';
 export const VOXEL_SIZE_M = 0.014;
 
+const evenLo = (v) => Math.floor(v / 2) * 2;
+
 function wrapPart(rawPart) {
   return (name, parent, pivot, lo, hi, draw) =>
     rawPart(name, parent, pivot, lo, hi, ({ point, loft, rod }) => {
@@ -72,8 +74,8 @@ export const availableActions = Object.freeze([
 
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
-  idle: 'preen',
-  strideHz: 2.95,
+  idle: 'perch',
+  strideHz: 1.62,
   wingAsymmetry: 0.05,
   glideRatio: 0.34,
   wingLag: 0.46,
@@ -121,17 +123,17 @@ const WARBLER_JOINT_LIMITS = Object.freeze({
   spine_0: jointLimits('spine_0', false, { rx: [-0.24, 0.26], ry: [-0.28, 0.28], rz: [-0.16, 0.16], bend: 0.28 }),
   spine_1: jointLimits('spine_1', false, { rx: [-0.24, 0.26], ry: [-0.28, 0.28], rz: [-0.16, 0.16], bend: 0.28 }),
   spine_2: jointLimits('spine_2', false, { rx: [-0.24, 0.26], ry: [-0.28, 0.28], rz: [-0.16, 0.16], bend: 0.28 }),
-  neck: jointLimits('neck', false, { rx: [-0.42, 0.42], ry: [-0.54, 0.54], rz: [-0.26, 0.26], bend: 0.56 }),
-  head: jointLimits('head', false, { rx: [-0.44, 0.40], ry: [-0.58, 0.58], rz: [-0.28, 0.28], bend: 0.60 }),
+  neck: jointLimits('neck', false, { rx: [-0.4, 0.4], ry: [-0.36, 0.36], rz: [-0.14, 0.14], bend: 0.44 }),
+  head: jointLimits('head', false, { rx: [-0.42, 0.4], ry: [-0.42, 0.42], rz: [-0.14, 0.14], bend: 0.48 }),
   jaw: jointLimits('jaw', false, { rx: [-0.04, 0.62], ry: [-0.04, 0.04], rz: [-0.04, 0.04], bend: 0.62 }),
-  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.65, 0.65], ry: [-0.55, 0.55], rz: [-1.25, 1.15], bend: 1.25 }),
-  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.40, 0.40], ry: [-0.45, 0.45], rz: [-0.85, 0.85], bend: 0.85 }),
-  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.35, 0.35], ry: [-0.50, 0.50], rz: [-1.45, 1.45], bend: 1.1 }),
-  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.30, 0.30], ry: [-0.40, 0.40], rz: [-0.75, 0.75], bend: 0.75 }),
-  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.65, 0.65], ry: [-0.55, 0.55], rz: [-1.15, 1.25], bend: 1.25 }),
-  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.40, 0.40], ry: [-0.45, 0.45], rz: [-0.85, 0.85], bend: 0.85 }),
-  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.35, 0.35], ry: [-0.50, 0.50], rz: [-1.45, 1.45], bend: 1.1 }),
-  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.30, 0.30], ry: [-0.40, 0.40], rz: [-0.75, 0.75], bend: 0.75 }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.2, 0.2], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.22 }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.16, 0.16], ry: [-0.12, 0.12], rz: [-0.14, 0.14], bend: 0.18 }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.16, 0.16], ry: [-0.12, 0.12], rz: [-0.14, 0.14], bend: 0.18 }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.14, 0.14], ry: [-0.12, 0.12], rz: [-0.14, 0.14], bend: 0.16 }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.2, 0.2], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.22 }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.16, 0.16], ry: [-0.12, 0.12], rz: [-0.14, 0.14], bend: 0.18 }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.16, 0.16], ry: [-0.12, 0.12], rz: [-0.14, 0.14], bend: 0.18 }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.14, 0.14], ry: [-0.12, 0.12], rz: [-0.14, 0.14], bend: 0.16 }),
   leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.74, 0.70], ry: [-0.26, 0.26], rz: [-0.22, 0.28], bend: 0.76 }),
   leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.82, 0.44], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.84 }),
   talon_L: jointLimits('talon_L', false, { rx: [-0.52, 0.52], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.54 }),
@@ -208,48 +210,15 @@ function shadeWoodlandWarbler(x, y, z) {
   return Math.floor(z) % 2 === 0 ? PAL.MOSS_OLIVE : PAL.MOSS_DEEP;
 }
 
-function drawWarblerWing(draw, xStart, xEnd, yStart, yEnd, zLeadStart, zLeadEnd, chordStart, chordEnd, bandStyle) {
-  // Mossy-emerald coverts, delicate silver-white wing bars, and woodland-olive primaries
-  draw.rod(
-    [
-      [xStart, yStart, zLeadStart, 1.2],
-      [(xStart + xEnd) * 0.5, (yStart + yEnd) * 0.5 + 0.3, (zLeadStart + zLeadEnd) * 0.5, 1.05],
-      [xEnd, yEnd, zLeadEnd, 0.85],
-    ],
-    bandStyle === 'shoulder' ? PAL.MOSS_SOFT : PAL.MOSS_MID
-  );
-
-  const steps = Math.max(7, Math.ceil(Math.abs(xEnd - xStart) * 1.5));
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const x = xStart + (xEnd - xStart) * t;
-    const yLead = yStart + (yEnd - yStart) * t;
-    const zLead = zLeadStart + (zLeadEnd - zLeadStart) * t;
-    const chord = chordStart + (chordEnd - chordStart) * t;
-    const featherNotch = 1.0 - 0.14 * Math.abs(Math.sin(t * Math.PI * 3));
-    const localChord = Math.max(2.2, chord * featherNotch);
-
-    for (let c = 1; c <= localChord; c += 0.85) {
-      const cf = c / localChord;
-      const z = zLead - c;
-      const y = yLead - cf * 1.15;
-      let col = PAL.MOSS_DEEP;
-      if (cf < 0.25) {
-        col = PAL.MOSS_SOFT;
-      } else if (cf >= 0.32 && cf <= 0.44 && bandStyle !== 'tip') {
-        col = PAL.CREST_SILVER;
-      } else if (cf > 0.86) {
-        col = PAL.CREST_WHITE;
-      } else if (cf < 0.65) {
-        col = PAL.MOSS_MID;
-      } else {
-        col = PAL.MOSS_OLIVE;
-      }
-      const ry = Math.round(y);
-      draw.point(Math.round(x), ry, Math.round(z), col);
-      draw.point(Math.round(x), ry - 1, Math.round(z), cf < 0.45 ? PAL.MOSS_DEEP : PAL.MOSS_OLIVE);
-    }
-  }
+function shadeWarblerWingSlab(z, depth, bandStyle) {
+  if (depth >= 2) return PAL.MOSS_DEEP;
+  if (depth === 1) return bandStyle === 'tip' ? PAL.MOSS_DEEP : PAL.MOSS_OLIVE;
+  if (bandStyle === 'inner' && (z === -2 || z === -3)) return PAL.CREST_SILVER;
+  if (bandStyle === 'wrist' && z === -9) return PAL.CREST_WHITE;
+  if (bandStyle === 'tip' && z <= -18) return PAL.CREST_WHITE;
+  if (bandStyle === 'shoulder') return (z & 1) === 0 ? PAL.MOSS_SOFT : PAL.MOSS_MID;
+  if (bandStyle === 'inner') return (z & 1) === 0 ? PAL.MOSS_MID : PAL.MOSS_SOFT;
+  return PAL.MOSS_OLIVE;
 }
 
 function drawWarblerLegUpper(draw, hip, knee) {
@@ -418,59 +387,105 @@ export function buildVisual(ctx = {}) {
     );
   });
 
-  // --- 4-SEGMENT ARTICULATED FOLDING AVIAN WINGS (L = -X, R = +X) ---
+  // --- 4-SEGMENT SOLID FOLDED -Z AVIAN WINGS (3-voxel-thick flank-hugging feather slabs) ---
   for (const w of [
     { suffix: 'L', side: -1 },
     { suffix: 'R', side: 1 },
   ]) {
     const s = w.side;
-    const x0 = s * 5.6;
-    const x1 = s * 11.0;
-    const x2 = s * 17.0;
-    const x3 = s * 22.4;
-    const x4 = s * 27.2;
+    const xBounds = (loA, hiA) => (s < 0 ? [evenLo(-hiA), -loA] : [evenLo(loA), hiA]);
 
+    const [sx0, sx1] = xBounds(3, 10);
     part(
       `wing_${w.suffix}_shoulder`,
       'spine_2',
-      [x0, 17.6, 8.0],
-      [Math.min(x0, x1) - 2, 10, -4],
-      [Math.max(x0, x1) + 2, 23, 12],
+      [s * 6, 17, 6],
+      [sx0, evenLo(12), evenLo(-2)],
+      [sx1, 22, 10],
       (draw) => {
-        drawWarblerWing(draw, x0, x1, 17.6, 18.8, 8.0, 9.2, 7.2, 9.2, 'shoulder');
+        for (let z = 0; z <= 8; z++) {
+          const t = (8 - z) / 8;
+          const [cy, rx] = WARBLER_PROFILE(z);
+          const yBot = Math.round(cy - 2.4 - t * 0.6);
+          const yTop = Math.round(cy + 3.8 - t * 0.4);
+          for (let y = yBot; y <= yTop; y++) {
+            const bulge = Math.max(0, 1.3 - Math.abs(y - (yBot + yTop) * 0.5) * 0.28);
+            const xOut = Math.round(rx + 0.5 + bulge);
+            for (let d = 0; d <= 2; d++) {
+              draw.point(s * Math.max(1, xOut - d), y, z, shadeWarblerWingSlab(z, d, 'shoulder'));
+            }
+          }
+        }
       }
     );
 
+    const [ix0, ix1] = xBounds(3, 10);
     part(
       `wing_${w.suffix}_inner`,
       `wing_${w.suffix}_shoulder`,
-      [x1, 18.8, 9.2],
-      [Math.min(x1, x2) - 2, 11, -5],
-      [Math.max(x1, x2) + 2, 24, 13],
+      [s * 6, 16, 0],
+      [ix0, evenLo(10), evenLo(-9)],
+      [ix1, 21, 3],
       (draw) => {
-        drawWarblerWing(draw, x1, x2, 18.8, 20.2, 9.2, 10.0, 9.2, 10.2, 'inner');
+        for (let z = -7; z <= 1; z++) {
+          const t = (1 - z) / 8;
+          const [cy, rx] = WARBLER_PROFILE(z);
+          const yBot = Math.round(cy - 2.6 + t * 0.3);
+          const yTop = Math.round(cy + 3.6 - t * 0.8);
+          for (let y = yBot; y <= yTop; y++) {
+            const bulge = Math.max(0, 1.3 - Math.abs(y - (yBot + yTop) * 0.5) * 0.28);
+            const xOut = Math.round(rx + 0.6 + bulge);
+            for (let d = 0; d <= 2; d++) {
+              draw.point(s * Math.max(1, xOut - d), y, z, shadeWarblerWingSlab(z, d, 'inner'));
+            }
+          }
+        }
       }
     );
 
+    const [wx0, wx1] = xBounds(2, 9);
     part(
       `wing_${w.suffix}_wrist`,
       `wing_${w.suffix}_inner`,
-      [x2, 20.2, 10.0],
-      [Math.min(x2, x3) - 2, 12, -4],
-      [Math.max(x2, x3) + 2, 25, 13],
+      [s * 5, 14, -6],
+      [wx0, evenLo(10), evenLo(-16)],
+      [wx1, 19, -4],
       (draw) => {
-        drawWarblerWing(draw, x2, x3, 20.2, 20.8, 10.0, 8.4, 10.2, 7.8, 'wrist');
+        for (let z = -14; z <= -6; z++) {
+          const t = (-6 - z) / 8;
+          const [cy, rx] = WARBLER_PROFILE(z);
+          const yBot = Math.round(cy - 1.8 + t * 0.8);
+          const yTop = Math.round(cy + 2.8 - t * 1.1);
+          const xOut = Math.round(rx + 0.8 - t * 0.4);
+          for (let y = yBot; y <= Math.max(yBot + 1, yTop); y++) {
+            for (let d = 0; d <= 2; d++) {
+              draw.point(s * Math.max(1, xOut - d), y, z, shadeWarblerWingSlab(z, d, 'wrist'));
+            }
+          }
+        }
       }
     );
 
+    const [tx0, tx1] = xBounds(1, 7);
     part(
       `wing_${w.suffix}_tip`,
       `wing_${w.suffix}_wrist`,
-      [x3, 20.8, 8.4],
-      [Math.min(x3, x4) - 2, 12, -2],
-      [Math.max(x3, x4) + 2, 25, 11],
+      [s * 3, 13, -13],
+      [tx0, evenLo(10), evenLo(-22)],
+      [tx1, 17, -11],
       (draw) => {
-        drawWarblerWing(draw, x3, x4, 20.8, 20.0, 8.4, 4.8, 7.8, 3.0, 'tip');
+        for (let z = -20; z <= -12; z++) {
+          const t = (-12 - z) / 8;
+          const [cy, rx] = WARBLER_PROFILE(z);
+          const yBot = Math.round(cy - 0.8 + t * 0.5);
+          const yTop = Math.round(cy + 1.8 - t * 0.9);
+          const xOut = Math.round(rx + 0.8 - t * 0.8);
+          for (let y = yBot; y <= Math.max(yBot + 1, yTop); y++) {
+            for (let d = 0; d <= 2; d++) {
+              draw.point(s * Math.max(1, xOut - d), y, z, shadeWarblerWingSlab(z, d, 'tip'));
+            }
+          }
+        }
       }
     );
   }

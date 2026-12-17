@@ -311,17 +311,33 @@ function carveLancetWindow(g, face, plane, uCenter, yBase, halfW, height, mat, g
     }
   }
 
-  stamp(uCenter - halfW - 1, yBase - 1, -1, uCenter + halfW + 1, yBase - 1, 2, mat.trim);
-  if (isHighDetail) {
-    stamp(uCenter, yBase, -1, uCenter, yBase + rectH + Math.floor(halfW * 0.5), 0, mat.trim);
+  // Warm 2-voxel-thick emissive_lamp glow backing inside the lancet recess (survives LOD1, clear at night)
+  const glowFn = (_x, y, _z) => {
+    const t = (y - yBase) / Math.max(1, height);
+    if (t < 0.35) return mat.lampGlow;
+    if (t < 0.72) return mat.winGlowWarm;
+    return mat.winGlowAmber;
+  };
+  stamp(uCenter - halfW, yBase, -2, uCenter + halfW, yBase + rectH, -1, glowFn, 'emissive_lamp');
+  for (let dy = 0; dy <= halfW + 1; dy += 1) {
+    const span = Math.max(0, halfW - Math.floor(dy * 0.85));
+    if (span > 0) {
+      stamp(uCenter - span, yBase + rectH + dy, -2, uCenter + span, yBase + rectH + dy, -1, glowFn, 'emissive_lamp');
+    }
   }
 
-  const gp = pt(uCenter, yBase + height * 0.48, -1);
+  stamp(uCenter - halfW - 1, yBase - 1, -1, uCenter + halfW + 1, yBase - 1, 2, mat.trim);
+  if (isHighDetail) {
+    stamp(uCenter, yBase, 0, uCenter, yBase + rectH + Math.floor(halfW * 0.5), 0, mat.trim);
+  }
+
+  const gp = pt(uCenter, yBase + height * 0.48, 0);
   glassList.push({
     position: localFn(gp[0], gp[1], gp[2]),
     size: [+((halfW * 2 + 1) * VS).toFixed(4), +((height + 1) * VS).toFixed(4)],
     rotation: [0, side ? +(Math.PI * 0.5).toFixed(4) : 0, 0],
     tint,
+    opacity: 0.22,
   });
 }
 
@@ -330,15 +346,24 @@ function carveRoseWindow(g, cx, cy, zPlane, radius, mat, glassList, localFn, isH
     const span = Math.floor(Math.sqrt(Math.max(0, radius * radius - dy * dy)));
     g.clearBox(cx - span, cy + dy, zPlane - 4, cx + span, cy + dy, zPlane + 2);
   }
+  // Warm 2-voxel-thick golden-amber stained-glass emissive_lamp backing inside the rose window
+  for (let dy = -radius; dy <= radius; dy += 1) {
+    for (let dx = -radius; dx <= radius; dx += 1) {
+      const r = Math.hypot(dx, dy);
+      if (r >= radius - 0.3) continue;
+      const col = r < radius * 0.38 ? mat.lampGlow : r < radius * 0.72 ? mat.winGlowWarm : mat.winGlowAmber;
+      g.box(cx + dx, cy + dy, zPlane - 2, cx + dx, cy + dy, zPlane - 1, col, 'emissive_lamp');
+    }
+  }
   for (let dy = -(radius + 2); dy <= radius + 2; dy += 1) {
     for (let dx = -(radius + 2); dx <= radius + 2; dx += 1) {
       const r = Math.hypot(dx, dy);
       if (r >= radius - 0.5 && r <= radius + 2.0) {
         g.box(cx + dx, cy + dy, zPlane - 1, cx + dx, cy + dy, zPlane + 2, mat.trim);
-      } else if (isHighDetail && r >= radius * 0.44 && r <= radius * 0.56) {
-        g.box(cx + dx, cy + dy, zPlane - 1, cx + dx, cy + dy, zPlane, mat.trim);
+      } else if (isHighDetail && r >= radius * 0.44 && r <= radius * 0.54) {
+        g.box(cx + dx, cy + dy, zPlane, cx + dx, cy + dy, zPlane, mat.trim);
       } else if (r <= 1.8) {
-        g.box(cx + dx, cy + dy, zPlane - 1, cx + dx, cy + dy, zPlane + 1, mat.gold, 'forged_metal');
+        g.box(cx + dx, cy + dy, zPlane, cx + dx, cy + dy, zPlane + 1, mat.gold, 'forged_metal');
       }
     }
   }
@@ -348,22 +373,23 @@ function carveRoseWindow(g, cx, cy, zPlane, radius, mat, glassList, localFn, isH
       for (let s = 2; s <= radius - 1; s += 1) {
         const rx = cx + Math.round(Math.cos(ang) * s);
         const ry = cy + Math.round(Math.sin(ang) * s);
-        g.box(rx, ry, zPlane - 1, rx, ry, zPlane, mat.trim);
+        g.box(rx, ry, zPlane, rx, ry, zPlane, mat.trim);
       }
     }
   }
   glassList.push({
-    position: localFn(cx, cy, zPlane - 1),
+    position: localFn(cx, cy, zPlane),
     size: [+(radius * 2 * VS).toFixed(4), +(radius * 2 * VS).toFixed(4)],
     rotation: [0, 0, 0],
-    tint: 0xd9a86c,
+    tint: 0xffc864,
+    opacity: 0.22,
   });
 }
 
 function addLantern(g, face, plane, u, y, mat) {
   const stamp = wallFrame(g, face, plane);
-  stamp(u, y + 2, 1, u, y + 2, 3, mat.iron, 'forged_metal');
-  stamp(u - 1, y, 2, u + 1, y + 1, 3, mat.lampGlow, 'emissive_lamp');
+  stamp(u, y + 3, 1, u, y + 3, 3, mat.iron, 'forged_metal');
+  stamp(u - 1, y, 1, u + 1, y + 2, 3, mat.lampGlow, 'emissive_lamp');
 }
 
 function buildInteriorStair(g, x0, x1, zStart, zEnd, yFrom, yTo, mat) {
@@ -424,8 +450,15 @@ function buildBelfryTower(g, cx, cz, mat, isHighDetail) {
       g.box(x1 - 1, ly, cz - 4, x1 - 1, ly, cz + 4, mat.timberDark);
     }
   }
-  // Overhead timber bell yoke crossbeam
+  // Overhead timber bell yoke crossbeam + warm corner belfry chamber lanterns
   g.box(x0 + 2, BELL_YOKE_Y, cz - 1, x1 - 2, BELL_YOKE_Y + 1, cz + 1, mat.timberDark);
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const lx = sx < 0 ? x0 + 3 : x1 - 4;
+      const lz = sz < 0 ? z0 + 3 : z1 - 4;
+      g.box(lx, 117, lz, lx + 1, 120, lz + 1, mat.lampGlow, 'emissive_lamp');
+    }
+  }
 
   // Belfry cornice & gilded corner pinnacles
   g.box(x0 - 1, 133, z0 - 1, x1 + 1, 135, z1 + 1, mat.trim);
@@ -617,7 +650,9 @@ export function build(id = entryId, ctx = {}) {
     iron: shadeColorHex(0x35393e, 1.0),
     bronze: shadeColorHex(0x9e7438, 1.0),
     gold: shadeColorHex(0xd6a93e, 1.0),
-    lampGlow: shadeColorHex(0xffd282, 1.0),
+    lampGlow: shadeColorHex(0xffe694, 1.0),
+    winGlowWarm: shadeColorHex(0xffc85c, 1.0),
+    winGlowAmber: shadeColorHex(0xf29f38, 1.0),
   };
 
   // 1. SOLID STEPPED FOUNDATION PLINTH FLUSH ON Y = 0
@@ -721,9 +756,15 @@ export function build(id = entryId, ctx = {}) {
     for (const bx of [28, 40, 108, 120]) {
       g.box(bx - 2, 76, 109, bx + 2, 77, 111, mat.iron, 'forged_metal');
     }
-    addLantern(g, 'front', PLAN_D + 7, PLAN_MID - 14, FLOOR_1 + 17, mat);
-    addLantern(g, 'front', PLAN_D + 7, PLAN_MID + 14, FLOOR_1 + 17, mat);
   }
+  // Warm flanking portal lanterns & upper vestibule lantern (strictly inside portal pier XZ bounds, clear of doorway)
+  addLantern(g, 'front', PLAN_D + 7, PLAN_MID - 14, FLOOR_1 + 17, mat);
+  addLantern(g, 'front', PLAN_D + 7, PLAN_MID + 14, FLOOR_1 + 17, mat);
+  g.box(PLAN_MID - 2, FLOOR_1 + 26, PLAN_D - 8, PLAN_MID + 2, FLOOR_1 + 29, PLAN_D - 5, mat.lampGlow, 'emissive_lamp');
+  g.box(PLAN_MID - 1, FLOOR_1 + 30, PLAN_D - 7, PLAN_MID + 1, FLOOR_2 - 2, PLAN_D - 6, mat.iron, 'forged_metal');
+  // Warm interior doorway jamb wall sconces for inviting night LOD0 threshold glow
+  g.box(PLAN_MID - 10, FLOOR_1 + 12, PLAN_D - 5, PLAN_MID - 9, FLOOR_1 + 16, PLAN_D - 4, mat.winGlowWarm, 'emissive_lamp');
+  g.box(PLAN_MID + 9, FLOOR_1 + 12, PLAN_D - 5, PLAN_MID + 10, FLOOR_1 + 16, PLAN_D - 4, mat.winGlowWarm, 'emissive_lamp');
 
   // 6. REAR FACADE: POLYGONAL APSE, RADIAL BUTTRESSES & SACRISTY DOOR
   for (let z = 10; z <= PLAN_C; z += 1) {
@@ -750,9 +791,10 @@ export function build(id = entryId, ctx = {}) {
       g.box(PLAN_MID - halfW, PLATE - 4 + dy, zBack, PLAN_MID + halfW, PLATE - 3 + dy, PLAN_C + 2, mat.roofPlain);
     }
   }
-  // Rear sacristy service doorway (x = 34..42, y = FLOOR_1+1..FLOOR_1+17)
+  // Rear sacristy service doorway (x = 34..42, y = FLOOR_1+1..FLOOR_1+17) + warm recessed transom lantern
   g.clearBox(34, FLOOR_1 + 1, PLAN_C - 4, 42, FLOOR_1 + 17, PLAN_C + 4);
   archRing(rearW, { center: 38, spring: FLOOR_1 + 12, radius: 5, thickness: 2, depth: 3, stone: mat.stonePlain, joint: mat.stoneDark, key: mat.trim });
+  g.box(36, FLOOR_1 + 19, PLAN_C + 4, 40, FLOOR_1 + 21, PLAN_C + 6, mat.lampGlow, 'emissive_lamp');
 
   // 7. LEFT & RIGHT FACADES: FLYING BUTTRESSES & SIDE-AISLE LEAN-TO ROOFS
   const buttressZs = [34, 52, 70, 88];
@@ -783,10 +825,13 @@ export function build(id = entryId, ctx = {}) {
     wall: mat.stonePlain,
     over: 4,
   });
-  g.box(PLAN_MID - 1, PLATE + 34, PLAN_C - 2, PLAN_MID + 1, PLATE + 37, PLAN_D + 2, mat.roofRidge, 'forged_metal');
+  // lockRoof puts the gable ridge along the X axis at z = (PLAN_C + PLAN_D) / 2, crest height PLATE + rise + 2
+  const ridgeZ = Math.round((PLAN_C + PLAN_D) / 2);
+  const ridgeY = PLATE + 34 + 2;
+  g.box(PLAN_A - 2, ridgeY - 1, ridgeZ - 1, PLAN_B + 2, ridgeY + 2, ridgeZ + 1, mat.roofRidge, 'forged_metal');
   if (isHighDetail) {
-    for (let rz = PLAN_C + 4; rz <= PLAN_D - 4; rz += 14) {
-      g.box(PLAN_MID, PLATE + 37, rz, PLAN_MID, PLATE + 43, rz + 1, mat.gold, 'forged_metal');
+    for (let rx = PLAN_A + 6; rx <= PLAN_B - 6; rx += 14) {
+      g.box(rx, ridgeY + 2, ridgeZ, rx + 1, ridgeY + 7, ridgeZ, mat.gold, 'forged_metal');
     }
   }
 

@@ -10,9 +10,8 @@
  *   plump cream-breasted torso (`pelvis -> torso`), owl neck (`neck_0`), and rounded tufted
  *   owl head (`head`).
  * - Heart-shaped cream facial disc rimmed in midnight indigo, swept upright golden-cobalt
- *   plumicorn ear tufts, luminous sapphire-gold eyes, and hooked owl beak via `oralSculpt`
- *   (`oral: mouth.meta`, `mouth.upper`, `mouth.lower`, `mouth.condyle`, `mouth.dentition`)
- *   with sealed cranial throat housing.
+ *   plumicorn ear tufts, luminous sapphire-gold eyes, and compact hooked owl beak
+ *   with tucked lower mandible and sealed cranial throat housing.
  * - Mandatory 4-segment folded avian wings on both sides
  *   (`wing_{L,R}_shoulder -> wing_{L,R}_inner -> wing_{L,R}_wrist -> wing_{L,R}_tip`) with
  *   golden plumage, cobalt-blue barring, and starlight-emissive feather tips.
@@ -102,7 +101,7 @@ const PAL = Object.freeze({
 export const OWL_MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'perch',
-  strideHz: 1.36,
+  strideHz: 1.48,
   sway: 0.045,
   lateral: 0.028,
   counter: 0.048,
@@ -140,14 +139,14 @@ export const OWL_JOINT_LIMITS = Object.freeze({
   head: jointLimits('head', false, { rx: [-0.34, 0.38], ry: [-0.85, 0.85], rz: [-0.3, 0.3] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.26, 0.3], ry: [-0.26, 0.26], rz: [-0.14, 0.14] }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.24, 0.28], ry: [-0.24, 0.24], rz: [-0.14, 0.14] }),
-  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.4, 0.4], ry: [-0.48, 0.48], rz: [-1.1, 0.92] }),
-  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.4, 0.4], ry: [-0.48, 0.48], rz: [-0.92, 1.1] }),
-  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.34, 0.34], ry: [-0.42, 0.42], rz: [-0.88, 0.88] }),
-  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.34, 0.34], ry: [-0.42, 0.42], rz: [-0.88, 0.88] }),
-  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.3, 0.3], ry: [-0.38, 0.38], rz: [-1.05, 1.05] }),
-  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.3, 0.3], ry: [-0.38, 0.38], rz: [-1.05, 1.05] }),
-  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.26, 0.26], ry: [-0.32, 0.32], rz: [-0.7, 0.7] }),
-  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.26, 0.26], ry: [-0.32, 0.32], rz: [-0.7, 0.7] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.2, 0.2], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.2, 0.2], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.16, 0.16], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.16, 0.16], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.16, 0.16], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.16, 0.16], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.14, 0.14], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.14, 0.14], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
 });
 
 // Upright plump golden wood-owl axial profile [z, centreY, rx, ry] from barred tail (-28) to beak (+28)
@@ -290,37 +289,25 @@ export function buildVisual(ctx = {}) {
         n.rotation.x += 0.12 * Math.sin(t * 8.4 - idx * 0.5);
       }
 
-      // 4-segment folded owl wings
+      // 4-segment folded -Z owl wings stay tucked snugly against flanks (zero splay/inversion)
       if (n.name.startsWith('wing_')) {
         const isL = n.name.startsWith('wing_L_');
-        const side = isL ? 1 : -1;
+        const side = isL ? -1 : 1;
         if (n.name.endsWith('_shoulder')) {
           n.rotation.z = isFly
-            ? side * (0.12 + 0.54 * Math.sin(t * 7.6))
+            ? side * (0.08 + 0.06 * Math.sin(t * 7.6))
             : isGlide
               ? side * 0.08
               : isAlert
-                ? side * (0.28 + 0.22 * Math.sin(t * 5.2))
-                : side * (-0.44 + 0.04 * Math.sin(t * 1.8));
-          n.rotation.y = isFly ? side * -0.1 : isGlide ? 0 : side * 0.28;
+                ? side * (0.1 + 0.04 * Math.sin(t * 5.2))
+                : side * (-0.02 + 0.025 * Math.sin(t * 1.8));
+          n.rotation.y = isFly ? side * 0.06 : isGlide ? side * 0.05 : 0;
         } else if (n.name.endsWith('_inner')) {
-          n.rotation.z = isFly
-            ? side * (0.34 * Math.sin(t * 7.6 - 0.45))
-            : isGlide
-              ? side * -0.05
-              : side * (0.3 + 0.04 * Math.sin(t * 1.8));
+          n.rotation.z = isFly ? side * 0.06 * Math.sin(t * 7.6 - 0.4) : 0;
         } else if (n.name.endsWith('_wrist')) {
-          n.rotation.z = isFly
-            ? side * (0.28 * Math.sin(t * 7.6 - 0.85))
-            : isGlide
-              ? side * -0.06
-              : side * -0.36;
+          n.rotation.z = isFly ? side * 0.05 * Math.sin(t * 7.6 - 0.8) : 0;
         } else if (n.name.endsWith('_tip')) {
-          n.rotation.z = isFly
-            ? side * (0.24 * Math.sin(t * 7.6 - 1.2))
-            : isGlide
-              ? side * 0.1
-              : side * -0.2;
+          n.rotation.z = isFly ? side * 0.04 * Math.sin(t * 7.6 - 1.2) : 0;
         }
       }
     },
@@ -488,125 +475,97 @@ export function buildVisual(ctx = {}) {
   );
 
   // --------------------------------------------------------------------------
-  // 4. MANDATORY 4-SEGMENT FOLDED STARLIGHT OWL WINGS:
+  // 4. MANDATORY 4-SEGMENT SOLID FOLDED -Z STARLIGHT OWL WINGS:
   //    wing_{L,R}_shoulder -> wing_{L,R}_inner -> wing_{L,R}_wrist -> wing_{L,R}_tip
-  //    Broad, cambered, FULL 3-voxel-thick barred owl plumage (solid on LOD0 & LOD1).
+  //    Completely solid 3-voxel-thick flank-hugging feather slabs (zero hollow gaps on LOD0/LOD1).
   // --------------------------------------------------------------------------
-  const drawOwlWing = (point, xStart, xEnd, yStart, yEnd, zLeadStart, zLeadEnd, zTrailStart, zTrailEnd, notchEdge) => {
-    const xLo = Math.min(xStart, xEnd);
-    const xHi = Math.max(xStart, xEnd);
-    const spanX = Math.max(1, xHi - xLo);
-    for (let x = xLo; x <= xHi; x++) {
-      const t = Math.abs(x - xStart) / spanX;
-      const yLead = yStart + (yEnd - yStart) * t;
-      const zLead = Math.round(zLeadStart + (zLeadEnd - zLeadStart) * t);
-      const isShaft = Math.abs(x) % 3 === 0;
-      const notch = notchEdge && isShaft ? -1 : 0;
-      const zTrail = Math.round(zTrailStart + (zTrailEnd - zTrailStart) * t) + notch;
-      const chord = Math.max(2, zLead - zTrail);
-      for (let z = zTrail; z <= zLead; z++) {
-        const cf = (zLead - z) / chord;
-        const arch = Math.sin(cf * Math.PI) * 1.6 - cf * 2.0;
-        const covertStep = cf < 0.36 ? 1 : 0;
-        const yTop = Math.round(yLead + arch) + covertStep + (isShaft && cf > 0.2 ? 1 : 0);
-        let col = PAL.goldBase;
-        if (cf < 0.22) col = PAL.goldDeep;
-        else if (cf > 0.86) col = isShaft ? PAL.starCyan : PAL.starGlow;
-        else if (cf > 0.64) col = isShaft ? PAL.starGlow : PAL.cobaltSpot;
-        else if (((z + 40) % 3) === 0) col = PAL.indigoDeep;
-        else if (isShaft) col = PAL.goldLight;
-        const under = cf > 0.78 ? PAL.starGlow : PAL.goldLight;
-        // Full 3-voxel thickness everywhere ensures LOD1 downsample(2) never drops to an L-frame
-        point(x, yTop, z, col);
-        point(x, yTop - 1, z, cf > 0.45 && ((z + 40) % 4) === 0 ? PAL.cobaltDark : PAL.goldBase);
-        point(x, yTop - 2, z, under);
-      }
-    }
+  const shadeOwlWingSlab = (px, py, pz, depth, isTip) => {
+    if (depth >= 2) return PAL.underCore;
+    if (isTip && pz <= -21) return ((px + py) & 1) === 0 ? PAL.starGlow : PAL.starCyan;
+    if (depth === 1) return ((py + pz) & 3) === 0 ? PAL.cobaltDark : PAL.goldDeep;
+    if (((pz + 40) % 4) === 0) return PAL.indigoDeep;
+    if (((pz + 40) % 4) === 1 && hash3(px, py, pz) > 0.65) return PAL.starCyan;
+    if (isTip && pz <= -18) return PAL.cobaltSpot;
+    return hash3(px, py, pz) > 0.55 ? PAL.goldLight : PAL.goldBase;
   };
 
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const x0 = s * 9;
-    const x1 = s * 21;
-    const x2 = s * 34;
-    const x3 = s * 46;
-    const x4 = s * 56;
+    const xBounds = (loA, hiA) => (s < 0 ? [evenLo(-hiA), -loA] : [evenLo(loA), hiA]);
 
-    // Segment 1: wing shoulder (golden-indigo barred scapular coverts)
-    part(
-      `wing_${side}_shoulder`,
-      'torso',
-      [x0, 35, 3],
-      [evenLo(Math.min(x0, x1) - 4), evenLo(28), evenLo(-14)],
-      [Math.max(x0, x1) + 4, 42, 10],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x0 - s * 2, 35, 3, 3.4],
-            [x1 + s * 1, 36, 2, 2.9],
-          ],
-          (x, y) => (y >= 36 ? PAL.goldBase : PAL.indigoDeep)
-        );
-        drawOwlWing(point, x0 - s * 2, x1 + s * 1, 35, 36, 6, 5, -9, -12, false);
+    // Segment 1: wing shoulder (folded -Z scapular coverts)
+    const [sx0, sx1] = xBounds(7, 16);
+    part(`wing_${side}_shoulder`, 'torso', [s * 10, 35, 3], [sx0, evenLo(24), evenLo(-4)], [sx1, 44, 10], ({ point }) => {
+      for (let z = -2; z <= 7; z++) {
+        const t = (7 - z) / 9;
+        const [cy, rx] = OWL_SECTIONS(z);
+        const yBot = Math.round(cy - 3.6 - t * 1.4);
+        const yTop = Math.round(cy + 6.8 - t * 0.6);
+        for (let y = yBot; y <= yTop; y++) {
+          const bulge = Math.max(0, 1.9 - Math.abs(y - (yBot + yTop) * 0.5) * 0.24);
+          const xOut = Math.round(rx + 0.6 + bulge);
+          for (let d = 0; d <= 2; d++) {
+            const wx = s * (xOut - d);
+            point(wx, y, z, shadeOwlWingSlab(wx, y, z, d, false));
+          }
+        }
       }
-    );
+    });
 
-    // Segment 2: wing inner (golden secondary feathers with cobalt-blue barring)
-    part(
-      `wing_${side}_inner`,
-      `wing_${side}_shoulder`,
-      [x1, 36, 2],
-      [evenLo(Math.min(x1, x2) - 4), evenLo(29), evenLo(-22)],
-      [Math.max(x1, x2) + 4, 43, 9],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x1 - s * 2, 36, 2, 2.8],
-            [x2 + s * 1, 37, 1, 2.4],
-          ],
-          PAL.goldBase
-        );
-        drawOwlWing(point, x1 - s * 2, x2 + s * 1, 36, 37, 5, 4, -12, -18, true);
+    // Segment 2: wing inner (solid barred golden-cobalt secondary coverts)
+    const [ix0, ix1] = xBounds(6, 16);
+    part(`wing_${side}_inner`, `wing_${side}_shoulder`, [s * 11, 30, -2], [ix0, evenLo(19), evenLo(-12)], [ix1, 40, 2], ({ point }) => {
+      for (let z = -10; z <= -1; z++) {
+        const t = (-1 - z) / 9;
+        const [cy, rx] = OWL_SECTIONS(z);
+        const yBot = Math.round(cy - 4.4 + t * 0.4);
+        const yTop = Math.round(cy + 6.4 - t * 1.2);
+        for (let y = yBot; y <= yTop; y++) {
+          const bulge = Math.max(0, 1.9 - Math.abs(y - (yBot + yTop) * 0.5) * 0.24);
+          const xOut = Math.round(rx + 0.8 + bulge);
+          for (let d = 0; d <= 2; d++) {
+            const wx = s * (xOut - d);
+            point(wx, y, z, shadeOwlWingSlab(wx, y, z, d, false));
+          }
+        }
       }
-    );
+    });
 
-    // Segment 3: wing wrist (barred golden-cobalt primary remiges with starlight fringe)
-    part(
-      `wing_${side}_wrist`,
-      `wing_${side}_inner`,
-      [x2, 37, 1],
-      [evenLo(Math.min(x2, x3) - 4), evenLo(30), evenLo(-22)],
-      [Math.max(x2, x3) + 4, 43, 7],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x2 - s * 2, 37, 1, 2.3],
-            [x3 + s * 1, 37, -1, 1.9],
-          ],
-          PAL.goldDeep
-        );
-        drawOwlWing(point, x2 - s * 2, x3 + s * 1, 37, 37, 4, 2, -18, -16, true);
+    // Segment 3: wing wrist (solid tapering barred primary remiges)
+    const [wx0, wx1] = xBounds(4, 15);
+    part(`wing_${side}_wrist`, `wing_${side}_inner`, [s * 10, 25, -9], [wx0, evenLo(16), evenLo(-19)], [wx1, 34, -6], ({ point }) => {
+      for (let z = -17; z <= -8; z++) {
+        const t = (-8 - z) / 9;
+        const [cy, rx] = OWL_SECTIONS(z);
+        const yBot = Math.round(cy - 3.6 + t * 1.0);
+        const yTop = Math.round(cy + 5.0 - t * 1.6);
+        const xOut = Math.round(rx + 1.1 - t * 0.3);
+        for (let y = yBot; y <= yTop; y++) {
+          for (let d = 0; d <= 2; d++) {
+            const wx = s * (xOut - d);
+            point(wx, y, z, shadeOwlWingSlab(wx, y, z, d, false));
+          }
+        }
       }
-    );
+    });
 
-    // Segment 4: wing tip (starlight-emissive golden-cyan owl primary pinions)
-    part(
-      `wing_${side}_tip`,
-      `wing_${side}_wrist`,
-      [x3, 37, -1],
-      [evenLo(Math.min(x3, x4) - 4), evenLo(30), evenLo(-18)],
-      [Math.max(x3, x4) + 4, 43, 4],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x3 - s * 2, 37, -1, 1.9],
-            [x4, 38, -4, 1.2],
-          ],
-          PAL.starGlow
-        );
-        drawOwlWing(point, x3 - s * 2, x4, 37, 38, 2, -2, -16, -8, true);
+    // Segment 4: wing tip (solid 3-voxel-thick starlight-tipped primary pinions over tail base)
+    const [tx0, tx1] = xBounds(1, 11);
+    part(`wing_${side}_tip`, `wing_${side}_wrist`, [s * 7, 21, -16], [tx0, evenLo(14), evenLo(-26)], [tx1, 28, -13], ({ point }) => {
+      for (let z = -24; z <= -15; z++) {
+        const t = (-15 - z) / 9;
+        const [cy, rx] = OWL_SECTIONS(z);
+        const yBot = Math.round(cy - 1.8 + t * 1.2);
+        const yTop = Math.round(cy + 2.8 - t * 1.4);
+        const xOut = Math.round(rx + 1.0 - t * 1.2);
+        for (let y = yBot; y <= Math.max(yBot + 1, yTop); y++) {
+          for (let d = 0; d <= 2; d++) {
+            const wx = s * Math.max(1, xOut - d);
+            point(wx, y, z, shadeOwlWingSlab(wx, y, z, d, true));
+          }
+        }
       }
-    );
+    });
   }
 
   // --------------------------------------------------------------------------
@@ -727,7 +686,9 @@ export function buildVisual(ctx = {}) {
     );
   }
 
-  return rigHandle.complete();
+  const handle = rigHandle.complete();
+  handle.groundOffsetY = 0;
+  return handle;
 }
 
 /* ============================================================================

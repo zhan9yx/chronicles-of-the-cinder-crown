@@ -325,8 +325,9 @@ function applyPigeonMotion(joints, t, clip, params) {
     set(`wing_${tag}_tip`, 0, 0, spreadAmt > 0.01 ? s * 0.12 * flap * air : 0);
   }
   const jaw = byName.jaw;
-  if (jaw && jaw.rotation.x > 0.22) {
-    jaw.rotation.x = 0.22;
+  if (jaw) {
+    const keepClosed = !isAttack && clip !== 'graze' && clip !== 'roar';
+    jaw.rotation.x = keepClosed ? 0 : Math.min(0.22, Math.max(0, jaw.rotation.x));
     commitJoint(jaw);
   }
 }
@@ -438,21 +439,40 @@ export function buildVisual(ctx = {}) {
 
       loft(PIGEON_SECTIONS, 15, 24, shadePigeonHead);
 
-      // Prominent white waxy pigeon cere atop slender beak base
+      // Prominent white waxy pigeon cere atop solid tapered beak base
       for (let x = -1; x <= 1; x++) {
         point(x, 32, 23, PAL.cereWhite);
         point(x, 32, 24, PAL.cereWhite);
       }
-      // Slender tapered dark horn-slate upper pigeon beak (z = 24..31, zero thick snout or pink)
-      for (let z = 24; z <= 31; z++) {
-        const halfW = z <= 26 ? 1 : 0;
-        const col = z >= 29 ? PAL.beakTip : PAL.beakDark;
-        for (let x = -halfW; x <= halfW; x++) {
-          point(x, 31, z, col);
-          if (z <= 26 && x === 0) point(x, 32, z, z === 24 ? PAL.cereWhite : col);
+      // Solid, thick, continuously tapered dark horn-slate pigeon beak (3x3 -> 3x2 -> 2x2 -> 1x1, zero split gap)
+      for (let z = 23; z <= 30; z++) {
+        const col = z >= 28 ? PAL.beakTip : PAL.beakDark;
+        if (z <= 25) {
+          for (let y = 29; y <= 31; y++) {
+            for (let x = -1; x <= 1; x++) {
+              point(x, y, z, col);
+            }
+          }
+          if (z === 25) point(0, 32, z, PAL.cereWhite);
+        } else if (z <= 27) {
+          for (let y = 30; y <= 31; y++) {
+            for (let x = -1; x <= 1; x++) {
+              point(x, y, z, col);
+            }
+          }
+          if (z === 26) point(0, 32, z, col);
+        } else if (z === 28) {
+          point(-1, 30, z, col);
+          point(0, 30, z, col);
+          point(1, 30, z, col);
+          point(0, 31, z, col);
+        } else if (z === 29) {
+          point(0, 30, z, col);
+          point(0, 31, z, col);
+        } else {
+          point(0, 30, z, PAL.beakTip);
         }
       }
-      point(0, 30, 31, PAL.beakTip);
 
       // Warm amber-orange homing pigeon eyes with dark pupil & crisp glint
       for (const s of [-1, 1]) {
@@ -463,28 +483,24 @@ export function buildVisual(ctx = {}) {
     }
   );
 
-  // 3. JAW: Slender independent hinged lower dark-slate beak (zero pink or teeth)
+  // 3. JAW: Tucked hinged lower dark-slate mandible overlapping the solid closed beak base (zero air gap)
   part(
     'jaw',
     'head',
     jawHinge,
     [evenLo(-4), evenLo(27), evenLo(21)],
-    [4, 33, 32],
+    [4, 33, 30],
     ({ point }) => {
-      // Tucked interior hinge core strictly inside chin so LOD1 stays populated
-      for (let z = 22; z <= 24; z++) {
-        for (let y = 29; y <= 30; y++) {
-          for (let x = -1; x <= 1; x++) {
-            point(x, y, z, z === 22 ? PAL.slateDeep : PAL.beakDark);
+      for (let z = 22; z <= 27; z++) {
+        const col = z === 22 ? PAL.slateDeep : z >= 26 ? PAL.beakTip : PAL.beakDark;
+        if (z <= 25) {
+          for (let y = 29; y <= 30; y++) {
+            for (let x = -1; x <= 1; x++) {
+              point(x, y, z, col);
+            }
           }
-        }
-      }
-      for (let z = 25; z <= 30; z++) {
-        const col = z >= 29 ? PAL.beakTip : PAL.beakDark;
-        point(0, 30, z, col);
-        if (z <= 26) {
-          point(-1, 30, z, col);
-          point(1, 30, z, col);
+        } else {
+          point(0, 30, z, col);
         }
       }
     }
@@ -685,7 +701,9 @@ export function buildVisual(ctx = {}) {
     );
   }
 
-  return wrapPigeonHandle(rigHandle.complete());
+  const handle = rigHandle.complete();
+  handle.groundOffsetY = 0;
+  return wrapPigeonHandle(handle);
 }
 
 export function build(ctx = {}) {

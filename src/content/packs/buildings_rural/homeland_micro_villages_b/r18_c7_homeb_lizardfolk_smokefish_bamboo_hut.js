@@ -261,13 +261,13 @@ function makeBambooWall(loHex, hiHex) {
 }
 
 function makeWarmWindowGlow(y0, h) {
-  const hi = 0xffd274;
-  const mid = 0xf7b24d;
-  const lo = 0xe88930;
+  const hi = 0xffe89e;
+  const mid = 0xffc057;
+  const lo = 0xf2902e;
   return (_x, y, _z) => {
     const t = (y - y0) / Math.max(1, h - 1);
-    if (t < 0.35) return hi;
-    if (t < 0.72) return mid;
+    if (t < 0.38) return hi;
+    if (t < 0.74) return mid;
     return lo;
   };
 }
@@ -275,8 +275,8 @@ function makeWarmWindowGlow(y0, h) {
 function addBambooLantern(g, cx, cy, cz, capCol, glowCol) {
   g.box(cx - 1, cy + 2, cz - 1, cx + 1, cy + 3, cz + 1, capCol);
   g.box(cx, cy + 4, cz, cx, cy + 6, cz, capCol);
-  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 1, cz + 1, glowCol, 'emissive_lamp');
-  g.box(cx - 1, cy - 2, cz - 1, cx + 1, cy - 2, cz + 1, capCol);
+  g.box(cx - 1, cy - 2, cz - 1, cx + 1, cy + 1, cz + 1, glowCol, 'emissive_lamp');
+  g.box(cx - 1, cy - 3, cz - 1, cx + 1, cy - 3, cz + 1, capCol);
 }
 
 function carveBambooWindowZ(g, cx, y0, zWall, wHalf, h, frameCol, lashingCol, wallDir, glowCol) {
@@ -284,18 +284,20 @@ function carveBambooWindowZ(g, cx, y0, zWall, wHalf, h, frameCol, lashingCol, wa
   const zOut = Math.max(zWall, zWall - wallDir * 3);
   g.clearBox(cx - wHalf, y0, zIn - 1, cx + wHalf + 1, y0 + h, zOut + 2);
   if (glowCol) {
-    const zGlow = zWall - wallDir * 2;
-    g.box(cx - wHalf, y0, zGlow, cx + wHalf, y0 + h - 1, zGlow, glowCol, 'emissive_lamp');
+    // 2-voxel-thick warm orange-amber emissive_lamp backing right behind the lattice (survives LOD1 & oblique angles)
+    const zG0 = Math.min(zWall - wallDir * 1, zWall - wallDir * 2);
+    const zG1 = Math.max(zWall - wallDir * 1, zWall - wallDir * 2);
+    g.box(cx - wHalf, y0, zG0, cx + wHalf, y0 + h - 1, zG1, glowCol, 'emissive_lamp');
   }
-  g.box(cx - wHalf - 2, y0 - 2, zWall, cx + wHalf + 3, y0, zWall + wallDir * 2, frameCol);
-  g.box(cx - wHalf - 2, y0 + h, zWall, cx + wHalf + 3, y0 + h + 2, zWall + wallDir * 2, frameCol);
-  g.box(cx - wHalf - 2, y0, zWall, cx - wHalf, y0 + h, zWall + wallDir * 2, frameCol);
-  g.box(cx + wHalf + 1, y0, zWall, cx + wHalf + 3, y0 + h, zWall + wallDir * 2, frameCol);
-  // Bamboo vertical & horizontal lattice bars
-  for (let dx = -wHalf + 3; dx <= wHalf - 3; dx += 4) {
-    g.box(cx + dx, y0, zWall, cx + dx + 1, y0 + h, zWall + 1, lashingCol);
+  g.box(cx - wHalf - 2, y0 - 2, zWall, cx + wHalf + 3, y0, zWall + wallDir * 1, frameCol);
+  g.box(cx - wHalf - 2, y0 + h, zWall, cx + wHalf + 3, y0 + h + 2, zWall + wallDir * 1, frameCol);
+  g.box(cx - wHalf - 2, y0, zWall, cx - wHalf, y0 + h, zWall + wallDir * 1, frameCol);
+  g.box(cx + wHalf + 1, y0, zWall, cx + wHalf + 3, y0 + h, zWall + wallDir * 1, frameCol);
+  // Slim 1-voxel bamboo vertical & horizontal lattice bars so warm stove glow shines cleanly through
+  for (let dx = -wHalf + 4; dx <= wHalf - 4; dx += 5) {
+    g.box(cx + dx, y0, zWall, cx + dx, y0 + h, zWall, lashingCol);
   }
-  g.box(cx - wHalf, y0 + Math.floor(h / 2), zWall, cx + wHalf + 1, y0 + Math.floor(h / 2) + 1, zWall + 1, lashingCol);
+  g.box(cx - wHalf, y0 + Math.floor(h / 2), zWall, cx + wHalf + 1, y0 + Math.floor(h / 2), zWall, lashingCol);
 }
 
 function carveBambooWindowX(g, xWall, y0, cz, wHalf, h, frameCol, lashingCol, wallDir, glowCol) {
@@ -303,17 +305,19 @@ function carveBambooWindowX(g, xWall, y0, cz, wHalf, h, frameCol, lashingCol, wa
   const xOut = Math.max(xWall, xWall - wallDir * 3);
   g.clearBox(xIn - 1, y0, cz - wHalf, xOut + 2, y0 + h, cz + wHalf + 1);
   if (glowCol) {
-    const xGlow = xWall - wallDir * 2;
-    g.box(xGlow, y0, cz - wHalf, xGlow, y0 + h - 1, cz + wHalf, glowCol, 'emissive_lamp');
+    // 2-voxel-thick warm orange-amber emissive_lamp backing right behind the lattice (survives LOD1 & oblique angles)
+    const xG0 = Math.min(xWall - wallDir * 1, xWall - wallDir * 2);
+    const xG1 = Math.max(xWall - wallDir * 1, xWall - wallDir * 2);
+    g.box(xG0, y0, cz - wHalf, xG1, y0 + h - 1, cz + wHalf, glowCol, 'emissive_lamp');
   }
-  g.box(xWall, y0 - 2, cz - wHalf - 2, xWall + wallDir * 2, y0, cz + wHalf + 3, frameCol);
-  g.box(xWall, y0 + h, cz - wHalf - 2, xWall + wallDir * 2, y0 + h + 2, cz + wHalf + 3, frameCol);
-  g.box(xWall, y0, cz - wHalf - 2, xWall + wallDir * 2, y0 + h, cz - wHalf, frameCol);
-  g.box(xWall, y0, cz + wHalf + 1, xWall + wallDir * 2, y0 + h, cz + wHalf + 3, frameCol);
-  for (let dz = -wHalf + 3; dz <= wHalf - 3; dz += 4) {
-    g.box(xWall, y0, cz + dz, xWall + 1, y0 + h, cz + dz + 1, lashingCol);
+  g.box(xWall, y0 - 2, cz - wHalf - 2, xWall + wallDir * 1, y0, cz + wHalf + 3, frameCol);
+  g.box(xWall, y0 + h, cz - wHalf - 2, xWall + wallDir * 1, y0 + h + 2, cz + wHalf + 3, frameCol);
+  g.box(xWall, y0, cz - wHalf - 2, xWall + wallDir * 1, y0 + h, cz - wHalf, frameCol);
+  g.box(xWall, y0, cz + wHalf + 1, xWall + wallDir * 1, y0 + h, cz + wHalf + 3, frameCol);
+  for (let dz = -wHalf + 4; dz <= wHalf - 4; dz += 5) {
+    g.box(xWall, y0, cz + dz, xWall, y0 + h, cz + dz, lashingCol);
   }
-  g.box(xWall, y0 + Math.floor(h / 2), cz - wHalf, xWall + 1, y0 + Math.floor(h / 2) + 1, cz + wHalf + 1, lashingCol);
+  g.box(xWall, y0 + Math.floor(h / 2), cz - wHalf, xWall, y0 + Math.floor(h / 2), cz + wHalf + 1, lashingCol);
 }
 
 export function build(id = entryId, ctx = {}) {
@@ -328,9 +332,9 @@ export function build(id = entryId, ctx = {}) {
   const thatchDark = 0x6b5528;
   const palmGreen = 0x4b6a3b;
   const clayTerracotta = paint('ashlar', 0x9a563b);
-  const lampGlow = 0xffd670;
-  const emberCore = 0xffb84d;
-  const emberEdge = 0xd96b27;
+  const lampGlow = 0xffe68a;
+  const emberCore = 0xffbd4f;
+  const emberEdge = 0xe87a24;
   const winGlow = makeWarmWindowGlow(DECK_Y + 14, 16);
 
   // =========================================================================
@@ -434,40 +438,40 @@ export function build(id = entryId, ctx = {}) {
   for (const wx of [A + 16, B - 16]) {
     carveBambooWindowZ(g, wx, DECK_Y + 14, D, 7, 16, bambooGold, rattanDark, 1, winGlow);
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(wx), toLocalY(DECK_Y + 22), toLocalZ(D - 1)]),
+      position: Object.freeze([toLocalX(wx), toLocalY(DECK_Y + 22), toLocalZ(D)]),
       size: Object.freeze([+(14 * VS).toFixed(4), +(14 * VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
-      tint: 0xd8c694,
-      opacity: 0.28,
+      tint: 0xffe099,
+      opacity: 0.16,
     }));
   }
   // North rear bamboo-lattice windows (2 bays)
   for (const wx of [A + 28, B - 28]) {
     carveBambooWindowZ(g, wx, DECK_Y + 14, C, 8, 16, bambooGold, rattanDark, -1, winGlow);
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(wx), toLocalY(DECK_Y + 22), toLocalZ(C + 1)]),
+      position: Object.freeze([toLocalX(wx), toLocalY(DECK_Y + 22), toLocalZ(C)]),
       size: Object.freeze([+(16 * VS).toFixed(4), +(14 * VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
-      tint: 0xd8c694,
-      opacity: 0.28,
+      tint: 0xffe099,
+      opacity: 0.16,
     }));
   }
   // West (-X = A) & East (+X = B) side bamboo-lattice windows
   carveBambooWindowX(g, A, DECK_Y + 14, MID_Z, 8, 16, bambooGold, rattanDark, -1, winGlow);
   glassPanes.push(Object.freeze({
-    position: Object.freeze([toLocalX(A + 1), toLocalY(DECK_Y + 22), toLocalZ(MID_Z)]),
+    position: Object.freeze([toLocalX(A), toLocalY(DECK_Y + 22), toLocalZ(MID_Z)]),
     size: Object.freeze([+(16 * VS).toFixed(4), +(14 * VS).toFixed(4)]),
     rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
-    tint: 0xd8c694,
-    opacity: 0.28,
+    tint: 0xffe099,
+    opacity: 0.16,
   }));
   carveBambooWindowX(g, B, DECK_Y + 14, MID_Z, 8, 16, bambooGold, rattanDark, 1, winGlow);
   glassPanes.push(Object.freeze({
-    position: Object.freeze([toLocalX(B - 1), toLocalY(DECK_Y + 22), toLocalZ(MID_Z)]),
+    position: Object.freeze([toLocalX(B), toLocalY(DECK_Y + 22), toLocalZ(MID_Z)]),
     size: Object.freeze([+(16 * VS).toFixed(4), +(14 * VS).toFixed(4)]),
     rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
-    tint: 0xd8c694,
-    opacity: 0.28,
+    tint: 0xffe099,
+    opacity: 0.16,
   }));
 
   // Warm hanging woven-bamboo porch lanterns flanking the entrance stair (clear of doorway & drying arm)
@@ -479,11 +483,20 @@ export function build(id = entryId, ctx = {}) {
     g.box(postX, PLATE - 7, D + 13, postX + 2, PLATE - 5, D + 16, stiltTimber);
     addBambooLantern(g, lanX, PLATE - 12, D + 15, rattanDark, lampGlow);
   }
-  // Interior doorway-facing warm hanging lantern & flush sunken clay smokehouse ember grate
+  // Flanking doorway wall lanterns & side eave lanterns (strictly inside roof overhang XZ bounds)
+  g.box(MID - 13, PLATE - 9, D + 1, MID - 11, PLATE - 8, D + 4, rattanDark);
+  addBambooLantern(g, MID - 12, PLATE - 14, D + 4, rattanDark, lampGlow);
+  g.box(MID + 11, PLATE - 9, D + 1, MID + 13, PLATE - 8, D + 4, rattanDark);
+  addBambooLantern(g, MID + 12, PLATE - 14, D + 4, rattanDark, lampGlow);
+  g.box(A - 4, PLATE - 4, MID_Z - 1, A, PLATE - 3, MID_Z + 1, rattanDark);
+  addBambooLantern(g, A - 3, PLATE - 10, MID_Z, rattanDark, lampGlow);
+  g.box(B, PLATE - 4, MID_Z - 1, B + 4, PLATE - 3, MID_Z + 1, rattanDark);
+  addBambooLantern(g, B + 3, PLATE - 10, MID_Z, rattanDark, lampGlow);
+  // Interior doorway-facing warm hanging lantern & flush 2-voxel-thick sunken clay smokehouse ember grate
   addBambooLantern(g, MID, PLATE - 10, D - 10, rattanDark, lampGlow);
-  g.box(MID - 5, DECK_Y, MID_Z - 5, MID + 5, DECK_Y, MID_Z + 5, clayTerracotta);
-  g.box(MID - 3, DECK_Y, MID_Z - 3, MID + 3, DECK_Y, MID_Z + 3, (x, _y, z) => (
-    Math.abs(x - MID) <= 1 && Math.abs(z - MID_Z) <= 1 ? lampGlow
+  g.box(MID - 6, DECK_Y - 1, MID_Z - 6, MID + 6, DECK_Y, MID_Z + 6, clayTerracotta);
+  g.box(MID - 4, DECK_Y - 1, MID_Z - 4, MID + 4, DECK_Y, MID_Z + 4, (x, _y, z) => (
+    Math.abs(x - MID) <= 2 && Math.abs(z - MID_Z) <= 2 ? lampGlow
       : ((x + z) % 2 === 0 ? emberCore : emberEdge)
   ), 'emissive_lamp');
   // Subtle rear eave lantern for balanced nighttime illumination
@@ -535,24 +548,24 @@ export function build(id = entryId, ctx = {}) {
   g.box(MID - 13, vY + 5, MID_Z - 5, MID + 14, vY + 7, MID_Z + 6, palmGreen, VENT_KEY);
   g.box(MID - 12, vY + 7, MID_Z - 2, MID + 13, vY + 8, MID_Z + 3, bambooGold, VENT_KEY);
 
-  // Wetland Dyed Reed Sun-Blinds (compliant `clothParts`: `pin: 'top'`, `rotation: [0,0,0]`, numeric `tint`)
+  // Propped-up Wetland Dyed Reed Sun-Blinds (angled outward so front glowing windows stay clearly visible)
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toLocalX(A + 16), toLocalY(PLATE - 8), toLocalZ(D + 16)]),
-      size: Object.freeze([1.4, 1.1]),
-      rotation: Object.freeze([0, 0, 0]),
+      position: Object.freeze([toLocalX(A + 16), toLocalY(PLATE - 5), toLocalZ(D + 16)]),
+      size: Object.freeze([1.4, 0.72]),
+      rotation: Object.freeze([-1.05, 0, 0]),
       tint: 0x3b6e58,
       pin: 'top',
-      amplitude: 0.08,
+      amplitude: 0.04,
       phase: 0.4,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(B - 16), toLocalY(PLATE - 8), toLocalZ(D + 16)]),
-      size: Object.freeze([1.4, 1.1]),
-      rotation: Object.freeze([0, 0, 0]),
+      position: Object.freeze([toLocalX(B - 16), toLocalY(PLATE - 5), toLocalZ(D + 16)]),
+      size: Object.freeze([1.4, 0.72]),
+      rotation: Object.freeze([-1.05, 0, 0]),
       tint: 0x3b6e58,
       pin: 'top',
-      amplitude: 0.08,
+      amplitude: 0.04,
       phase: 1.9,
     }),
   ]);

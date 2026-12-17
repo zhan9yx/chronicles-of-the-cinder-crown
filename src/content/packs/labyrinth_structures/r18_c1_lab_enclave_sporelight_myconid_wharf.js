@@ -276,34 +276,65 @@ function makeMyceliumWall(loHex, hiHex) {
   return (_x, y, _z) => (y % 6 === 0 ? seam : hiHex);
 }
 
-function carveFungalWindowZ(g, cx, y0, zWall, wHalf, h, ribCol, glowCol, wallDir) {
+function makeWarmGlowGradient(y0, h) {
+  return (_x, y, _z) => {
+    const t = (y - y0) / Math.max(1, h - 1);
+    if (t < 0.35) return 0xffe89e;
+    if (t < 0.72) return 0xffc057;
+    return 0xf29330;
+  };
+}
+
+function addWharfLantern(g, cx, cy, cz, capCol, glowCol) {
+  g.box(cx - 1, cy + 2, cz - 1, cx + 1, cy + 3, cz + 1, capCol);
+  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 1, cz + 1, glowCol, 'emissive_lamp');
+  g.box(cx - 1, cy - 2, cz - 1, cx + 1, cy - 2, cz + 1, capCol);
+}
+
+function carveFungalWindowZ(g, cx, y0, zWall, wHalf, h, ribCol, sillCol, wallDir, winGlow) {
   const zIn = Math.min(zWall, zWall - wallDir * 3);
   const zOut = Math.max(zWall, zWall - wallDir * 3);
   g.clearBox(cx - wHalf, y0, zIn - 1, cx + wHalf + 1, y0 + h - 3, zOut + 2);
+  const zG0 = Math.min(zWall - wallDir * 1, zWall - wallDir * 2);
+  const zG1 = Math.max(zWall - wallDir * 1, zWall - wallDir * 2);
+  if (winGlow) {
+    g.box(cx - wHalf, y0, zG0, cx + wHalf, y0 + h - 4, zG1, winGlow, 'emissive_lamp');
+  }
   for (let dx = -wHalf; dx <= wHalf; dx += 1) {
     const topY = y0 + h - Math.round((dx * dx) / Math.max(2, wHalf));
     g.clearBox(cx + dx, y0 + h - 4, zIn - 1, cx + dx + 1, topY, zOut + 2);
+    if (winGlow && topY > y0 + h - 4) {
+      g.box(cx + dx, y0 + h - 4, zG0, cx + dx, topY - 1, zG1, winGlow, 'emissive_lamp');
+    }
     g.box(cx + dx, topY, zWall, cx + dx + 1, topY + 2, zWall + wallDir * 2, ribCol);
   }
-  g.box(cx - wHalf - 2, y0 - 2, zWall, cx + wHalf + 3, y0, zWall + wallDir * 2, glowCol);
+  g.box(cx - wHalf - 2, y0 - 2, zWall, cx + wHalf + 3, y0, zWall + wallDir * 2, sillCol);
   g.box(cx - wHalf - 2, y0, zWall, cx - wHalf, y0 + h - 2, zWall + wallDir * 2, ribCol);
   g.box(cx + wHalf + 1, y0, zWall, cx + wHalf + 3, y0 + h - 2, zWall + wallDir * 2, ribCol);
-  g.box(cx, y0, zWall, cx + 1, y0 + h - 2, zWall + 1, ribCol);
+  g.box(cx, y0, zWall, cx, y0 + h - 2, zWall + wallDir * 1, ribCol);
 }
 
-function carveFungalWindowX(g, xWall, y0, cz, wHalf, h, ribCol, glowCol, wallDir) {
+function carveFungalWindowX(g, xWall, y0, cz, wHalf, h, ribCol, sillCol, wallDir, winGlow) {
   const xIn = Math.min(xWall, xWall - wallDir * 3);
   const xOut = Math.max(xWall, xWall - wallDir * 3);
   g.clearBox(xIn - 1, y0, cz - wHalf, xOut + 2, y0 + h - 3, cz + wHalf + 1);
+  const xG0 = Math.min(xWall - wallDir * 1, xWall - wallDir * 2);
+  const xG1 = Math.max(xWall - wallDir * 1, xWall - wallDir * 2);
+  if (winGlow) {
+    g.box(xG0, y0, cz - wHalf, xG1, y0 + h - 4, cz + wHalf, winGlow, 'emissive_lamp');
+  }
   for (let dz = -wHalf; dz <= wHalf; dz += 1) {
     const topY = y0 + h - Math.round((dz * dz) / Math.max(2, wHalf));
     g.clearBox(xIn - 1, y0 + h - 4, cz + dz, xOut + 2, topY, cz + dz + 1);
+    if (winGlow && topY > y0 + h - 4) {
+      g.box(xG0, y0 + h - 4, cz + dz, xG1, topY - 1, cz + dz, winGlow, 'emissive_lamp');
+    }
     g.box(xWall, topY, cz + dz, xWall + wallDir * 2, topY + 2, cz + dz + 1, ribCol);
   }
-  g.box(xWall, y0 - 2, cz - wHalf - 2, xWall + wallDir * 2, y0, cz + wHalf + 3, glowCol);
+  g.box(xWall, y0 - 2, cz - wHalf - 2, xWall + wallDir * 2, y0, cz + wHalf + 3, sillCol);
   g.box(xWall, y0, cz - wHalf - 2, xWall + wallDir * 2, y0 + h - 2, cz - wHalf, ribCol);
   g.box(xWall, y0, cz + wHalf + 1, xWall + wallDir * 2, y0 + h - 2, cz + wHalf + 3, ribCol);
-  g.box(xWall, y0, cz, xWall + 1, y0 + h - 2, cz + 1, ribCol);
+  g.box(xWall, y0, cz, xWall + wallDir * 1, y0 + h - 2, cz, ribCol);
 }
 
 export function build(id = entryId, ctx = {}) {
@@ -318,6 +349,10 @@ export function build(id = entryId, ctx = {}) {
   const capPlum = 0x4f3f72;
   const sporeCyan = 0x4fd2c8;
   const sporeGlow = 0x7df2e6;
+  const warmLamp = 0xffe48f;
+  const warmAmber = 0xffbd52;
+  const hallFloorShade = 0x3b3840;
+  const winGlow = makeWarmGlowGradient(QUAY_Y + 14, 18);
   const bronzeDeep = 0x856430;
   const bronzeGold = paint('metal', 0xc99c4a);
 
@@ -347,6 +382,8 @@ export function build(id = entryId, ctx = {}) {
   g.box(A, QUAY_Y, C, B + 1, PLATE + 1, D + 1, fungalWall);
   // Carve genuinely hollow empty enclave hall (zero baked crates, mushroom baskets, or clutter!)
   g.clearBox(A + 3, QUAY_Y + 1, C + 3, B - 2, PLATE - 1, D - 2);
+  // Subtle recessed darker interior floor paving so open doorway clearly shows deep hall interior
+  g.box(A + 3, QUAY_Y, C + 3, B - 2, QUAY_Y, D - 2, hallFloorShade);
 
   // Four-sided fluted mycelium rib pilasters & stepped mossy-basalt piers
   for (const bx of [A, A + 26, MID - 16, MID + 13, B - 29, B - 3]) {
@@ -361,27 +398,39 @@ export function build(id = entryId, ctx = {}) {
     g.box(B, QUAY_Y, bz, B + 4, QUAY_Y + 12, bz + 4, mossyBasalt);
     g.box(B, QUAY_Y + 12, bz, B + 4, PLATE + 1, bz + 4, myceliumRib);
   }
-  // Wrapping bioluminescent spore-trim ring below eaves
-  g.box(A - 2, PLATE - 3, C - 2, B + 3, PLATE - 1, D + 3, sporeCyan);
+  // Wrapping bioluminescent warm-amber spore-trim ring below eaves
+  g.box(A - 2, PLATE - 3, C - 2, B + 3, PLATE - 1, D + 3, warmAmber, 'emissive_lamp');
   g.clearBox(A + 3, PLATE - 3, C + 3, B - 2, PLATE - 1, D - 2);
 
   // =========================================================================
   // 3. WIDE UNOBSTRUCTED FUNGAL-ARCH PORTAL (1.76m wide x 2.56m tall)
   // =========================================================================
   const doorHalfW = Math.floor(DOOR_W_CELLS / 2); // 11
-  g.clearBox(MID - doorHalfW, QUAY_Y + 1, D - 4, MID + doorHalfW, QUAY_Y + DOOR_H_CELLS + 1, D + 6);
-  // Carved fungal-rib arch jambs & bioluminescent wharf emblem plaque above doorway
-  g.box(MID - doorHalfW - 3, QUAY_Y + 1, D, MID - doorHalfW, QUAY_Y + DOOR_H_CELLS + 2, D + 4, myceliumRib);
-  g.box(MID + doorHalfW, QUAY_Y + 1, D, MID + doorHalfW + 3, QUAY_Y + DOOR_H_CELLS + 2, D + 4, myceliumRib);
-  g.box(MID - doorHalfW - 3, QUAY_Y + DOOR_H_CELLS + 1, D, MID + doorHalfW + 3, QUAY_Y + DOOR_H_CELLS + 4, D + 4, myceliumRib);
-  // Sporelight Wharf Bronze & Spore-Glass Plaque (`text_sporelight_wharf_plaque`)
+  g.clearBox(MID - doorHalfW, QUAY_Y + 1, D - 5, MID + doorHalfW, QUAY_Y + DOOR_H_CELLS + 1, D + 6);
+  // Deep recessed shadow threshold reveal flush at floor level
+  g.box(MID - doorHalfW, QUAY_Y, D - 3, MID + doorHalfW, QUAY_Y, D + 2, hallFloorShade);
+  // Carved fungal-rib arch jambs & stepped inner reveal extending inward to read as an open recessed doorway
+  g.box(MID - doorHalfW - 3, QUAY_Y + 1, D - 2, MID - doorHalfW, QUAY_Y + DOOR_H_CELLS + 2, D + 4, myceliumRib);
+  g.box(MID + doorHalfW, QUAY_Y + 1, D - 2, MID + doorHalfW + 3, QUAY_Y + DOOR_H_CELLS + 2, D + 4, myceliumRib);
+  g.box(MID - doorHalfW - 3, QUAY_Y + DOOR_H_CELLS + 1, D - 2, MID + doorHalfW + 3, QUAY_Y + DOOR_H_CELLS + 4, D + 4, myceliumRib);
+  // Warm glowing doorway flanking spore-lanterns & plaque (`text_sporelight_wharf_plaque`)
+  addWharfLantern(g, MID - doorHalfW - 2, QUAY_Y + 25, D + 5, bronzeDeep, warmLamp);
+  addWharfLantern(g, MID + doorHalfW + 2, QUAY_Y + 25, D + 5, bronzeDeep, warmLamp);
   g.box(MID - 8, QUAY_Y + DOOR_H_CELLS + 4, D + 1, MID + 8, QUAY_Y + DOOR_H_CELLS + 8, D + 4, bronzeDeep);
-  g.box(MID - 5, QUAY_Y + DOOR_H_CELLS + 5, D + 2, MID + 5, QUAY_Y + DOOR_H_CELLS + 7, D + 4, sporeGlow);
+  g.box(MID - 5, QUAY_Y + DOOR_H_CELLS + 5, D + 2, MID + 5, QUAY_Y + DOOR_H_CELLS + 7, D + 4, warmLamp, 'emissive_lamp');
+  // Interior rear arch pilasters & high overhead hanging warm lantern (clear of walking floor)
+  g.box(MID - 12, QUAY_Y + 1, C + 2, MID - 10, PLATE - 2, C + 4, myceliumRib);
+  g.box(MID + 10, QUAY_Y + 1, C + 2, MID + 12, PLATE - 2, C + 4, myceliumRib);
+  g.box(MID, PLATE - 8, MID_Z, MID, PLATE - 1, MID_Z, bronzeDeep);
+  addWharfLantern(g, MID, PLATE - 11, MID_Z, bronzeDeep, warmLamp);
+  g.box(MID, PLATE - 8, D - 10, MID, PLATE - 1, D - 10, bronzeDeep);
+  addWharfLantern(g, MID, PLATE - 11, D - 10, bronzeDeep, warmLamp);
 
   // =========================================================================
   // 4. REAL NAMED MOVABLE SUBMESH #1: `myconid_wharf_spore_crane`
   // =========================================================================
   const CRANE_KEY = 'myconid_wharf_spore_crane';
+  const CRANE_GLOW_KEY = 'myconid_wharf_spore_crane_glow';
   const cX = 14;
   const cZ = 112;
   // Static mossy-basalt crane plinth on West slip edge (gy = QUAY_Y+1..QUAY_Y+8)
@@ -392,9 +441,9 @@ export function build(id = entryId, ctx = {}) {
   // Cantilevered jib boom extending East over the dry boat slip (gx = cX..cX+22)
   g.box(cX, 41, cZ, cX + 22, 44, cZ + 3, myceliumRib, CRANE_KEY);
   g.box(cX + 2, 34, cZ + 1, cX + 12, 37, cZ + 2, bronzeDeep, CRANE_KEY);
-  // Suspended bioluminescent spore-orb wharf lantern hanging from crane tip
+  // Suspended glowing warm-amber spore-orb wharf lantern hanging from crane tip
   g.box(cX + 19, 34, cZ + 1, cX + 21, 41, cZ + 2, bronzeGold, CRANE_KEY);
-  g.box(cX + 17, 28, cZ - 1, cX + 23, 34, cZ + 4, sporeGlow, CRANE_KEY);
+  g.box(cX + 17, 28, cZ - 1, cX + 23, 34, cZ + 4, warmLamp, CRANE_GLOW_KEY);
   g.box(cX + 18, 27, cZ, cX + 22, 28, cZ + 3, bronzeDeep, CRANE_KEY);
 
   // =========================================================================
@@ -413,6 +462,13 @@ export function build(id = entryId, ctx = {}) {
   g.box(wX - 8, QUAY_Y + 12, wZ, wX + 9, QUAY_Y + 14, wZ + 1, bronzeGold, WINCH_KEY);
   g.box(wX, QUAY_Y + 12, wZ - 8, wX + 1, QUAY_Y + 14, wZ + 9, bronzeGold, WINCH_KEY);
 
+  // South-East quay stone pedestal spore-lantern post beside the mooring winch (inside existing quay apron)
+  g.box(126, QUAY_Y + 1, 124, 132, QUAY_Y + 5, 130, mossyBasalt);
+  g.box(128, QUAY_Y + 5, 126, 130, QUAY_Y + 18, 128, myceliumRib);
+  addWharfLantern(g, 129, QUAY_Y + 21, 127, bronzeDeep, warmLamp);
+  // Warm mooring bollard cap lantern on East slip rim
+  g.box(59, QUAY_Y + 6, 113, 61, QUAY_Y + 9, 115, warmAmber, 'emissive_lamp');
+
   // =========================================================================
   // 6. FOUR-SIDED ARCHED FUNGAL-WOOD WINDOWS & COMPLIANT `glassPanes`
   // =========================================================================
@@ -420,43 +476,43 @@ export function build(id = entryId, ctx = {}) {
 
   // South front flanking arched windows (well clear of central doorway!)
   for (const wx of [A + 15, B - 15]) {
-    carveFungalWindowZ(g, wx, QUAY_Y + 14, D, 6, 18, myceliumRib, sporeCyan, 1);
+    carveFungalWindowZ(g, wx, QUAY_Y + 14, D, 6, 18, myceliumRib, sporeCyan, 1, winGlow);
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(wx), toLocalY(QUAY_Y + 23), toLocalZ(D - 1)]),
+      position: Object.freeze([toLocalX(wx), toLocalY(QUAY_Y + 23), toLocalZ(D)]),
       size: Object.freeze([+(12 * VS).toFixed(4), +(16 * VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
-      tint: 0x4fd2c8,
-      opacity: 0.36,
+      tint: 0xffd27a,
+      opacity: 0.2,
     }));
   }
-  // North rear arched windows (2 bays)
-  for (const wx of [A + 28, B - 28]) {
-    carveFungalWindowZ(g, wx, QUAY_Y + 14, C, 7, 18, myceliumRib, sporeCyan, -1);
+  // North rear arched windows (2 flank bays + 1 centered bay visible through open front doorway!)
+  for (const [wx, hw] of [[A + 28, 7], [MID, 8], [B - 28, 7]]) {
+    carveFungalWindowZ(g, wx, QUAY_Y + 14, C, hw, 18, myceliumRib, sporeCyan, -1, winGlow);
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(wx), toLocalY(QUAY_Y + 23), toLocalZ(C + 1)]),
-      size: Object.freeze([+(14 * VS).toFixed(4), +(16 * VS).toFixed(4)]),
+      position: Object.freeze([toLocalX(wx), toLocalY(QUAY_Y + 23), toLocalZ(C)]),
+      size: Object.freeze([+(hw * 2 * VS).toFixed(4), +(16 * VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
-      tint: 0x4fd2c8,
-      opacity: 0.36,
+      tint: 0xffd27a,
+      opacity: 0.2,
     }));
   }
   // West (-X = A) & East (+X = B) side arched windows (2 bays each)
   for (const wz of [C + 24, D - 24]) {
-    carveFungalWindowX(g, A, QUAY_Y + 14, wz, 6, 18, myceliumRib, sporeCyan, -1);
+    carveFungalWindowX(g, A, QUAY_Y + 14, wz, 6, 18, myceliumRib, sporeCyan, -1, winGlow);
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(A + 1), toLocalY(QUAY_Y + 23), toLocalZ(wz)]),
+      position: Object.freeze([toLocalX(A), toLocalY(QUAY_Y + 23), toLocalZ(wz)]),
       size: Object.freeze([+(12 * VS).toFixed(4), +(16 * VS).toFixed(4)]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
-      tint: 0x4fd2c8,
-      opacity: 0.36,
+      tint: 0xffd27a,
+      opacity: 0.2,
     }));
-    carveFungalWindowX(g, B, QUAY_Y + 14, wz, 6, 18, myceliumRib, sporeCyan, 1);
+    carveFungalWindowX(g, B, QUAY_Y + 14, wz, 6, 18, myceliumRib, sporeCyan, 1, winGlow);
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(B - 1), toLocalY(QUAY_Y + 23), toLocalZ(wz)]),
+      position: Object.freeze([toLocalX(B), toLocalY(QUAY_Y + 23), toLocalZ(wz)]),
       size: Object.freeze([+(12 * VS).toFixed(4), +(16 * VS).toFixed(4)]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
-      tint: 0x4fd2c8,
-      opacity: 0.36,
+      tint: 0xffd27a,
+      opacity: 0.2,
     }));
   }
 
@@ -483,21 +539,21 @@ export function build(id = entryId, ctx = {}) {
     if (xL + 4 < xR - 4 && zF + 4 < zB - 4) {
       g.clearBox(xL + 4, PLATE + 3 + dy, zF + 4, xR - 4, PLATE + 5 + dy, zB - 4);
     }
-    // Glowing cyan spore-spot accents rimming the stepped fungal cap tiers
+    // Glowing warm-amber spore-spot accents rimming the stepped fungal cap tiers
     if (dy > 2 && dy < capH - 4 && dy % 8 === 4) {
-      g.box(xL, PLATE + 4 + dy, MID_Z - 3, xL + 2, PLATE + 6 + dy, MID_Z + 4, sporeGlow);
-      g.box(xR - 2, PLATE + 4 + dy, MID_Z - 3, xR, PLATE + 6 + dy, MID_Z + 4, sporeGlow);
-      g.box(MID - 4, PLATE + 4 + dy, zB - 2, MID + 5, PLATE + 6 + dy, zB, sporeGlow);
-      g.box(MID - 4, PLATE + 4 + dy, zF, MID + 5, PLATE + 6 + dy, zF + 2, sporeGlow);
+      g.box(xL, PLATE + 4 + dy, MID_Z - 3, xL + 2, PLATE + 6 + dy, MID_Z + 4, warmLamp, 'emissive_lamp');
+      g.box(xR - 2, PLATE + 4 + dy, MID_Z - 3, xR, PLATE + 6 + dy, MID_Z + 4, warmLamp, 'emissive_lamp');
+      g.box(MID - 4, PLATE + 4 + dy, zB - 2, MID + 5, PLATE + 6 + dy, zB, warmLamp, 'emissive_lamp');
+      g.box(MID - 4, PLATE + 4 + dy, zF, MID + 5, PLATE + 6 + dy, zF + 2, warmLamp, 'emissive_lamp');
     }
   }
   // Secondary small bioluminescent upper cap cupola atop crown (gy = 92..108)
-  g.box(MID - 7, 92, MID_Z - 7, MID + 8, 98, MID_Z + 8, gillCream);
+  g.box(MID - 7, 92, MID_Z - 7, MID + 8, 98, MID_Z + 8, warmAmber, 'emissive_lamp');
   for (let cy = 0; cy <= 8; cy += 2) {
     const r = 12 - cy;
     g.box(MID - r, 98 + cy, MID_Z - r, MID + r + 1, 100 + cy, MID_Z + r + 1, cy % 4 === 0 ? capIndigo : capPlum);
   }
-  g.box(MID - 2, 107, MID_Z - 2, MID + 3, 110, MID_Z + 3, sporeGlow);
+  g.box(MID - 2, 107, MID_Z - 2, MID + 3, 110, MID_Z + 3, warmLamp, 'emissive_lamp');
 
   // Mycelium-woven Wharf Signal Banners & Awnings (compliant `clothParts`: `pin: 'top'`, numeric `tint`)
   const clothParts = Object.freeze([
@@ -574,28 +630,41 @@ export function build(id = entryId, ctx = {}) {
 
   // Extract named movable submeshes into positioned child group nodes so viewer/runtime getObjectByName finds them without double-rendering
   if (Array.isArray(handle.object3D?.buffers)) {
-    const movableKeys = new Set([CRANE_KEY, WINCH_KEY]);
+    const movableByName = new Map();
     const staticBuffers = [];
     const extractedPositions = new Set();
-    const movableChildren = [];
-    for (const buf of handle.object3D.buffers) {
-      if (buf && movableKeys.has(buf.materialKey)) {
-        const partName = buf.materialKey;
-        extractedPositions.add(buf.positions);
-        buf.name = `${partName}_mesh`;
-        movableChildren.push({
+    const attachMovable = (partName, buf, displayMatKey) => {
+      extractedPositions.add(buf.positions);
+      if (displayMatKey) {
+        buf.materialKey = displayMatKey;
+        buf.sharedMaterialKey = displayMatKey;
+      }
+      buf.name = `${partName}_${displayMatKey || 'mesh'}`;
+      let group = movableByName.get(partName);
+      if (!group) {
+        group = {
           name: partName,
           position: Object.freeze([0, 0, 0]),
-          buffers: [buf],
+          buffers: [],
           children: [],
           getObjectByName(query) {
             return query === partName ? this : undefined;
           },
-        });
+        };
+        movableByName.set(partName, group);
+      }
+      group.buffers.push(buf);
+    };
+    for (const buf of handle.object3D.buffers) {
+      if (buf && (buf.materialKey === CRANE_KEY || buf.materialKey === WINCH_KEY)) {
+        attachMovable(buf.materialKey, buf, null);
+      } else if (buf && buf.materialKey === CRANE_GLOW_KEY) {
+        attachMovable(CRANE_KEY, buf, 'emissive_lamp');
       } else {
         staticBuffers.push(buf);
       }
     }
+    const movableChildren = [...movableByName.values()];
     handle.object3D.buffers = staticBuffers;
     const baseChildren = Array.isArray(handle.object3D.children)
       ? handle.object3D.children.filter((ch) => !extractedPositions.has(ch?.geometry?.attributes?.position?.array))

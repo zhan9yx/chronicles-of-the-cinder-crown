@@ -9,7 +9,7 @@
  *   prop tail (`tail_0`) through upright pied body, shock-absorbing neck (`neck_0`), and
  *   crisp black-and-white striped head (`head`).
  * - Vivid crimson crown crest (`crest_0`) and strong straight chisel-like drumming beak
- *   articulated via `oralSculpt` (`oral: mouth.meta`, `mouth.upper`, `mouth.lower`, `mouth.condyle`).
+ *   with a solid continuously tapered silhouette and tucked hinged lower mandible (`jaw`).
  * - Mandatory 4-segment folded wings (`wing_{L,R}_{shoulder,inner,wrist,tip}`) with crisp
  *   pied black-and-white barred flight feathers.
  * - Gripping zygodactyl toes (2 forward, 2 backward on `foot_L`, `foot_R`) strictly flush at
@@ -30,7 +30,7 @@ import {
   sculptor,
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c10_amb_hollow_woodpecker';
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
@@ -432,17 +432,38 @@ export function buildVisual(ctx = {}) {
         shadeWoodpeckerHead(x, y, Math.min(z, 21))
       );
 
-      // Sleek, narrow, straight dark-slate chisel upper beak (z = 22..34, smooth keratin)
-      for (let z = 22; z <= 34; z++) {
-        const t = (z - 22) / 12;
-        const halfW = t < 0.25 ? 2 : t < 0.65 ? 1 : 0;
-        const yTop = Math.round(37.0 - t * 2.0);
-        for (let x = -halfW; x <= halfW; x++) {
-          if (halfW === 2 && Math.abs(x) === 2 && yTop > 35) continue;
-          for (let y = 35; y <= Math.max(35, yTop); y++) {
-            const col = z >= 31 ? PAL.beakTip : y === yTop ? PAL.beakMid : PAL.beakDark;
-            point(x, y, z, col);
+      // Solid, thick, continuously tapered dark-slate chisel beak (3x3 -> 3x2 -> 2x2 -> 1x1, zero split gap)
+      for (let z = 21; z <= 34; z++) {
+        const colTip = z >= 31 ? PAL.beakTip : PAL.beakDark;
+        if (z <= 24) {
+          for (let y = 34; y <= 36; y++) {
+            for (let x = -1; x <= 1; x++) {
+              point(x, y, z, y === 36 ? PAL.beakMid : PAL.beakDark);
+            }
           }
+        } else if (z <= 27) {
+          for (let y = 34; y <= 35; y++) {
+            for (let x = -1; x <= 1; x++) {
+              point(x, y, z, y === 35 ? PAL.beakMid : PAL.beakDark);
+            }
+          }
+          point(0, 36, z, PAL.beakMid);
+        } else if (z <= 29) {
+          for (let y = 34; y <= 35; y++) {
+            for (let x = -1; x <= 1; x++) {
+              point(x, y, z, y === 35 ? PAL.beakMid : colTip);
+            }
+          }
+        } else if (z <= 31) {
+          point(-1, 35, z, colTip);
+          point(0, 35, z, PAL.beakMid);
+          point(1, 35, z, colTip);
+          point(0, 34, z, colTip);
+        } else if (z === 32) {
+          point(0, 34, z, PAL.beakTip);
+          point(0, 35, z, PAL.beakTip);
+        } else {
+          point(0, 35, z, PAL.beakTip);
         }
       }
 
@@ -457,24 +478,29 @@ export function buildVisual(ctx = {}) {
   );
 
   // --------------------------------------------------------------------------
-  // 3. JAW: Sleek hinged straight lower chisel mandible (clean dark slate keratin)
+  // 3. JAW: Tucked hinged lower chisel mandible overlapping closed beak base (zero air gap)
   // --------------------------------------------------------------------------
   part(
     'jaw',
     'head',
     jawHinge,
     [evenLo(-3), evenLo(32), evenLo(20)],
-    [3, 35, 33],
+    [3, 35, 31],
     ({ point }) => {
-      for (let z = 20; z <= 32; z++) {
-        const t = (z - 20) / 12;
-        const halfW = t < 0.55 ? 1 : 0;
-        const yBot = z <= 25 ? 33 : 34;
-        for (let x = -halfW; x <= halfW; x++) {
-          for (let y = yBot; y <= 34; y++) {
-            const col = z === 20 ? PAL.whiteSnow : z >= 30 ? PAL.beakTip : PAL.beakDark;
-            point(x, y, z, col);
+      for (let z = 20; z <= 29; z++) {
+        const col = z === 20 ? PAL.whiteSnow : z >= 28 ? PAL.beakTip : PAL.beakDark;
+        if (z <= 24) {
+          for (let y = 33; y <= 34; y++) {
+            for (let x = -1; x <= 1; x++) {
+              point(x, y, z, col);
+            }
           }
+        } else if (z <= 26) {
+          point(-1, 34, z, col);
+          point(0, 34, z, col);
+          point(1, 34, z, col);
+        } else {
+          point(0, 34, z, col);
         }
       }
     }
@@ -664,6 +690,7 @@ export function buildVisual(ctx = {}) {
   }
 
   const handle = rigHandle.complete();
+  handle.groundOffsetY = 0;
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
     const cancel = ctx.scope.onDispose(dispose);
@@ -672,6 +699,48 @@ export function buildVisual(ctx = {}) {
       dispose();
     };
   }
+  return wrapWoodpeckerPose(handle);
+}
+
+function toJointMap(src) {
+  if (!src) return null;
+  if (!Array.isArray(src)) return src;
+  const map = Object.create(null);
+  for (const j of src) map[j.name] = j;
+  return map;
+}
+
+function stabilizeWoodpeckerJaw(joints, clip) {
+  const byName = toJointMap(joints);
+  const jaw = byName?.jaw;
+  if (!jaw) return;
+  const key = typeof clip === 'string' ? clip : 'idle';
+  const allowOpen = key === 'attack' || key === 'attack_bite' || key === 'special' || key === 'graze' || key === 'roar';
+  if (!allowOpen) {
+    jaw.rotation.x = 0;
+    commitJoint(jaw);
+  }
+}
+
+function wrapWoodpeckerPose(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateWoodpecker(t, clip = 'idle', params) {
+    const out = baseAnimate(t, clip, params);
+    if (out !== false) stabilizeWoodpeckerJaw(handle.joints, clip);
+    return out;
+  };
+  handle.bindMotion = function bindWoodpeckerMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    const jmap = toJointMap(driver.handle?.joints);
+    driver.update = function updateWoodpecker(t, clip = 'idle', params) {
+      const out = baseUpdate(t, clip, params);
+      if (out !== false) stabilizeWoodpeckerJaw(jmap || driver.handle?.joints, clip);
+      return out;
+    };
+    return driver;
+  };
   return handle;
 }
 

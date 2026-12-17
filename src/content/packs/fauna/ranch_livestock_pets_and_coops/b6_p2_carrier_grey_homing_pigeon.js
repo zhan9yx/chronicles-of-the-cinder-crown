@@ -20,7 +20,7 @@
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
@@ -35,7 +35,7 @@ export const VOXEL_SIZE_M = 0.008;
 
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
-  idle: 'preen',
+  idle: 'perch',
   strideHz: 1.58,
   wingAsymmetry: 0.06,
   glideRatio: 0.34,
@@ -296,10 +296,10 @@ function sculptPerchedPigeonFoot(draw, cx, cz) {
 }
 
 const PIGEON_JOINT_LIMITS = Object.freeze({
-  neck_0: jointLimits('neck_0', false, { rx: [-0.45, 0.52], ry: [-0.5, 0.5], rz: [-0.22, 0.22], bend: 0.52 }),
-  neck_1: jointLimits('neck_1', false, { rx: [-0.48, 0.55], ry: [-0.55, 0.55], rz: [-0.24, 0.24], bend: 0.55 }),
-  head: jointLimits('head', false, { rx: [-0.5, 0.55], ry: [-0.6, 0.6], rz: [-0.26, 0.26], bend: 0.6 }),
-  jaw: jointLimits('jaw', false, { rx: [0, 0.36], ry: [0, 0], rz: [0, 0] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.42, 0.48], ry: [-0.34, 0.34], rz: [-0.1, 0.1], bend: 0.48 }),
+  neck_1: jointLimits('neck_1', false, { rx: [-0.44, 0.5], ry: [-0.34, 0.34], rz: [-0.1, 0.1], bend: 0.5 }),
+  head: jointLimits('head', false, { rx: [-0.46, 0.52], ry: [-0.38, 0.38], rz: [-0.12, 0.12], bend: 0.52 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.24], ry: [0, 0], rz: [0, 0] }),
   wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.32, 0.32], ry: [-0.14, 0.14], rz: [-0.18, 0.55] }),
   wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.32, 0.32], ry: [-0.14, 0.14], rz: [-0.55, 0.18] }),
   wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.24, 0.24], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
@@ -311,8 +311,7 @@ const PIGEON_JOINT_LIMITS = Object.freeze({
 });
 
 export function buildVisual(ctx = {}) {
-  const hinge = [0, 26, 20];
-  const beakLipY = (z) => 25.8 - Math.max(0, z - 20) * 0.08;
+  const hinge = [0, 25, 20];
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
@@ -391,23 +390,33 @@ export function buildVisual(ctx = {}) {
   part('head', 'neck_1', [0, 27, 14], [-6, 22, 9], [6, 33, 29], (draw) => {
     draw.loft(headProfile, 11, 20, shadePigeonHead);
     headPlug.draw(draw.loft, PALETTE.slateHead);
-    // Clean tapered upper pigeon beak in natural dark slate keratin (no pink snout)
-    for (let z = 20; z <= 27; z++) {
-      const t = (z - 20) / 7;
-      const halfW = t < 0.35 ? 1 : 0;
-      const yBot = Math.ceil(beakLipY(z));
-      const yTop = Math.round(27.2 - t * 1.4);
-      for (let x = -halfW; x <= halfW; x++) {
-        for (let y = yBot; y <= Math.max(yBot, yTop); y++) {
-          const isCere = z <= 22 && y >= 27;
-          draw.point(x, y, z, isCere ? PALETTE.cereWhite : z >= 25 ? PALETTE.beakTip : PALETTE.beakDark);
+    // Solid, thick, continuously tapered pigeon beak in dark slate keratin (3x3 -> 3x2 -> 2x2 -> 1x1, zero split gap)
+    for (let z = 19; z <= 26; z++) {
+      const col = z >= 25 ? PALETTE.beakTip : PALETTE.beakDark;
+      if (z <= 21) {
+        for (let y = 25; y <= 27; y++) {
+          for (let x = -1; x <= 1; x++) {
+            const isCere = z >= 20 && y === 27;
+            draw.point(x, y, z, isCere ? PALETTE.cereWhite : col);
+          }
         }
+      } else if (z <= 23) {
+        for (let y = 25; y <= 26; y++) {
+          for (let x = -1; x <= 1; x++) {
+            draw.point(x, y, z, col);
+          }
+        }
+      } else if (z === 24) {
+        draw.point(-1, 25, z, col);
+        draw.point(0, 25, z, col);
+        draw.point(1, 25, z, col);
+        draw.point(0, 26, z, col);
+      } else if (z === 25) {
+        draw.point(0, 25, z, PALETTE.beakTip);
+        draw.point(0, 26, z, PALETTE.beakDark);
+      } else {
+        draw.point(0, 25, z, PALETTE.beakTip);
       }
-    }
-    // Crisp white waxy cere saddle resting at upper beak base
-    for (const x of [-1, 0, 1]) {
-      draw.point(x, 27, 20, PALETTE.cereWhite);
-      draw.point(x, 27, 21, PALETTE.cereWhite);
     }
     for (const s of [-1, 1]) {
       draw.point(s * 4, 28, 16, PALETTE.eyeDark);
@@ -416,18 +425,22 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 7. Articulated Slender Lower Beak (`jaw`) in Natural Dark Slate Keratin
-  part('jaw', 'head', hinge, [-2, 24, 18], [2, 27, 27], (draw) => {
-    for (let z = 19; z <= 26; z++) {
-      const t = (z - 19) / 7;
-      const halfW = t < 0.45 ? 1 : 0;
-      const yTop = Math.floor(beakLipY(z));
-      const yBot = z <= 21 ? yTop - 1 : yTop;
-      for (let x = -halfW; x <= halfW; x++) {
-        for (let y = yBot; y <= yTop; y++) {
-          const col = z === 19 ? PALETTE.slateHead : z >= 24 ? PALETTE.beakTip : PALETTE.beakDark;
-          draw.point(x, y, z, col);
+  // 7. Articulated Tucked Lower Beak (`jaw`) overlapping the solid closed beak base (zero air gap)
+  part('jaw', 'head', hinge, [-2, 24, 18], [2, 27, 26], (draw) => {
+    for (let z = 19; z <= 24; z++) {
+      const col = z === 19 ? PALETTE.slateHead : z >= 24 ? PALETTE.beakTip : PALETTE.beakDark;
+      if (z <= 21) {
+        for (let y = 24; y <= 25; y++) {
+          for (let x = -1; x <= 1; x++) {
+            draw.point(x, y, z, col);
+          }
         }
+      } else if (z === 22) {
+        draw.point(-1, 25, z, col);
+        draw.point(0, 25, z, col);
+        draw.point(1, 25, z, col);
+      } else {
+        draw.point(0, 25, z, col);
       }
     }
   });
@@ -494,6 +507,57 @@ export function buildVisual(ctx = {}) {
       dispose();
     };
   }
+  return wrapGreyPigeonPose(handle);
+}
+
+function toJointMap(src) {
+  if (!src) return null;
+  if (!Array.isArray(src)) return src;
+  const map = Object.create(null);
+  for (const j of src) map[j.name] = j;
+  return map;
+}
+
+function stabilizeGreyPigeonPose(joints, clip) {
+  const byName = toJointMap(joints);
+  if (!byName) return;
+  const key = typeof clip === 'string' ? clip : 'idle';
+  const allowOpen = key === 'attack' || key === 'attack_bite' || key === 'special' || key === 'graze' || key === 'roar';
+  const jaw = byName.jaw;
+  if (jaw && !allowOpen) {
+    jaw.rotation.x = 0;
+    commitJoint(jaw);
+  }
+  if (key === 'idle') {
+    for (const [name, maxRz, maxRy] of [['neck_0', 0.04, 0.14], ['neck_1', 0.04, 0.14], ['head', 0.06, 0.2]]) {
+      const j = byName[name];
+      if (!j) continue;
+      j.rotation.z = Math.max(-maxRz, Math.min(maxRz, j.rotation.z));
+      j.rotation.y = Math.max(-maxRy, Math.min(maxRy, j.rotation.y));
+      commitJoint(j);
+    }
+  }
+}
+
+function wrapGreyPigeonPose(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateGreyPigeon(t, clip = 'idle', params) {
+    const out = baseAnimate(t, clip, params);
+    if (out !== false) stabilizeGreyPigeonPose(handle.joints, clip);
+    return out;
+  };
+  handle.bindMotion = function bindGreyPigeonMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    const jmap = toJointMap(driver.handle?.joints);
+    driver.update = function updateGreyPigeon(t, clip = 'idle', params) {
+      const out = baseUpdate(t, clip, params);
+      if (out !== false) stabilizeGreyPigeonPose(jmap || driver.handle?.joints, clip);
+      return out;
+    };
+    return driver;
+  };
   return handle;
 }
 
