@@ -24,27 +24,33 @@ const SX = 64;
 const SY = 58;
 const SZ = 64;
 const CX = SX / 2;
-const CZ = SZ / 2;
+const CZ = 30;
+const PIVOT_Z = 33.5;
 
 const round4 = (v) => Math.round(v * 10000) / 10000;
 const wx = (vx) => round4((vx - CX) * VS);
 const wy = (vy) => round4(vy * VS);
-const wz = (vz) => round4((vz - CZ) * VS);
+const wz = (vz) => round4((vz - PIVOT_Z) * VS);
 
 const P = Object.freeze({
-  bluestone: paint('ashlar', 0x626a73),
-  bluestoneDark: paint('ashlar', 0x484f57),
-  bluestoneLight: paint('ashlar', 0x7b848e),
-  copperRed: paint('metal', 0xb85e36),
-  copperWarm: paint('metal', 0xcf7244),
-  copperDark: paint('metal', 0x7d3b20),
-  copperPatina: paint('metal', 0x4c8778),
-  bronzeDeep: paint('metal', 0x755329),
-  brass: paint('metal', 0xdba83e),
-  brassDark: paint('metal', 0x946b20),
-  forgedIron: paint('metal', 0x2f2a27),
-  plaqueGlyph: paint('metal', 0xe8c774),
+  bluestone: paint('ashlar', 0x6f7b87),
+  bluestoneDark: paint('ashlar', 0x525c66),
+  bluestoneLight: paint('ashlar', 0x8b97a3),
+  copperRed: paint('metal', 0xc26234),
+  copperWarm: paint('metal', 0xdc7f4a),
+  copperDark: paint('metal', 0x8f4322),
+  copperPatina: paint('metal', 0x4f9482),
+  bronzeDeep: paint('metal', 0x825b2c),
+  bronzeMid: paint('metal', 0x9e7138),
+  brass: paint('metal', 0xe2b144),
+  brassDark: paint('metal', 0xa87a24),
+  forgedIron: paint('metal', 0x444952),
+  plaqueGlyph: paint('metal', 0xf0d27d),
 });
+
+function put(g, x, y, z, colorFn, matKey = 1) {
+  g.set(x, y, z, colorFn(x, y, z), matKey);
+}
 
 function makePose(x, y, z, yawRad = 0) {
   return Object.freeze({
@@ -89,10 +95,10 @@ export const spec = Object.freeze({
   footprintW: 1,
   footprintD: 1,
   bounds: Object.freeze({
-    min: Object.freeze({ x: wx(4), y: 0, z: wz(7) }),
-    max: Object.freeze({ x: wx(60), y: wy(52), z: wz(62) }),
+    min: Object.freeze({ x: wx(4), y: 0, z: wz(4) }),
+    max: Object.freeze({ x: wx(60), y: wy(55), z: wz(62) }),
   }),
-  lore: '市井檐下安放的三条石垫墩厚壁红铜铆接集雨大缸，双道青铜箍圈与锻铁提耳环坚固耐用，前设黄铜放水龙头与太平储水铭牌，缸口配半月铜滤网拦叶，平日积蓄雨水兼作街坊防火储水。',
+  lore: '市井檐下安放的四足青石铜托厚壁红铜铆接集雨大缸，双道青铜箍圈与锻铁提耳环坚固耐用，前设黄铜放水龙头、接水青石垫台与太平储水铭牌，缸口配半月铜滤网拦叶，平日积蓄雨水兼作街坊防火储水。',
   tags: Object.freeze([
     'furnishing',
     'urban',
@@ -132,9 +138,9 @@ const INTERACTION_SOCKETS = Object.freeze([
     id: 'socket_rim_rest',
     actionId: 'place_water_utensil',
     role: 'surface',
-    contact: [0, 0, round4(wz(7) - 0.24)],
-    approach: [0, 0, round4(wz(7) - 0.58)],
-    exit: [0, 0, round4(wz(7) - 0.58)],
+    contact: [0, 0, round4(wz(4) - 0.24)],
+    approach: [0, 0, round4(wz(4) - 0.58)],
+    exit: [0, 0, round4(wz(4) - 0.58)],
     yawRad: 0,
   }),
   makeSocket({
@@ -155,13 +161,13 @@ export const furnishingMeta = Object.freeze({
   category: 'furnishing',
   functionalSlotType: 'storage_chest',
   supportsClutter: true,
-  surfaceTopY: wy(52),
+  surfaceTopY: wy(55),
   groundOffsetY: 0,
   supportRects: Object.freeze([
     Object.freeze({
       id: 'strainer_rim_rect',
       x: 0,
-      y: wy(52),
+      y: wy(55),
       z: wz(CZ - 9),
       hx: round4(10 * VS),
       hz: round4(6 * VS),
@@ -169,10 +175,10 @@ export const furnishingMeta = Object.freeze({
     Object.freeze({
       id: 'spigot_floor_pad_rect',
       x: 0,
-      y: 0,
-      z: wz(CZ + 28),
+      y: wy(2),
+      z: wz(56),
       hx: round4(8 * VS),
-      hz: round4(8 * VS),
+      hz: round4(7 * VS),
     }),
   ]),
   storageProfile: Object.freeze({
@@ -194,7 +200,7 @@ export const furnishingMeta = Object.freeze({
       label: '下沿黄铜放水阀柄',
       kind: 'pivot_reference',
       axis: Object.freeze([0, 1, 0]),
-      pivot: Object.freeze([0, wy(16), wz(CZ + 27)]),
+      pivot: Object.freeze([0, wy(19), wz(CZ + 26)]),
       note: '静态单网格宿主，龙头阀柄旋转参数供后续多部件拆分参考。',
     }),
     Object.freeze({
@@ -202,7 +208,7 @@ export const furnishingMeta = Object.freeze({
       label: '半月形可滤叶铜滤网盖',
       kind: 'hinge_reference',
       axis: Object.freeze([1, 0, 0]),
-      pivot: Object.freeze([0, wy(51), wz(CZ - 21)]),
+      pivot: Object.freeze([0, wy(53), wz(CZ - 21)]),
       note: '静态单网格宿主，顶部铜滤网翻启参数供后续多部件拆分参考。',
     }),
   ]),
@@ -248,7 +254,7 @@ export const atomicSpec = Object.freeze({
       id: 'strainer_rim_surface',
       kind: 'surface',
       socket: 'socket_rim_rest',
-      at: Object.freeze([0, wy(52), wz(CZ - 9)]),
+      at: Object.freeze([0, wy(55), wz(CZ - 9)]),
       rotation: Object.freeze([0, 0, 0, 1]),
       accepts: Object.freeze([
         'water_dipper',
@@ -263,7 +269,7 @@ export const atomicSpec = Object.freeze({
       id: 'spigot_bucket_surface',
       kind: 'surface',
       socket: 'socket_spigot_front',
-      at: Object.freeze([0, 0, wz(CZ + 28)]),
+      at: Object.freeze([0, wy(2), wz(56)]),
       rotation: Object.freeze([0, 0, 0, 1]),
       accepts: Object.freeze([
         'wooden_bucket',
@@ -277,7 +283,7 @@ export const atomicSpec = Object.freeze({
       id: 'fire_ward_plaque_text',
       kind: 'text',
       socket: 'socket_plaque_read',
-      at: Object.freeze([0, wy(28), wz(CZ + 25)]),
+      at: Object.freeze([0, wy(30), wz(CZ + 25)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
   ]),
@@ -288,14 +294,14 @@ export const atomicSpec = Object.freeze({
  */
 function vatOuterRadius(y) {
   const profile = [
-    [7, 15.5],
-    [13, 20.0],
-    [20, 23.5],
-    [30, 24.6],
-    [39, 23.8],
-    [47, 21.4],
-    [49, 23.0],
-    [51, 22.4],
+    [9, 15.5],
+    [15, 20.0],
+    [22, 23.5],
+    [32, 24.6],
+    [41, 23.8],
+    [49, 21.4],
+    [51, 23.2],
+    [53, 22.6],
   ];
   for (let i = 1; i < profile.length; i++) {
     const [y0, r0] = profile[i - 1];
@@ -308,30 +314,32 @@ function vatOuterRadius(y) {
 }
 
 /**
- * Stamps a horizontal bronze reinforcing hoop with evenly spaced raised copper rivets.
+ * Stamps a horizontal bronze reinforcing hoop with evenly spaced raised brass rivets.
  */
-function stampBronzeHoop(g, y0, y1, rExtra) {
+function stampBronzeHoop(g, y0, y1, rExtra, isLod1) {
   for (let y = y0; y <= y1; y++) {
     const rOuter = vatOuterRadius(y) + rExtra;
-    const rInner = vatOuterRadius(y) - 0.5;
+    const rInner = vatOuterRadius(y) - 0.8;
     const rc = Math.ceil(rOuter);
+    const mat = y === y0 || y === y1 ? P.bronzeDeep : P.bronzeMid;
     for (let dz = -rc; dz <= rc; dz++) {
       for (let dx = -rc; dx <= rc; dx++) {
         const d = Math.hypot(dx, dz);
         if (d <= rOuter && d >= rInner) {
-          g.set(CX + dx, y, CZ + dz, P.bronzeDeep, 'forged_metal');
+          put(g, CX + dx, y, CZ + dz, mat, 'gilded_trim');
         }
       }
     }
   }
-  // 12 evenly spaced raised copper rivets around the band midline
+  // 12 evenly spaced raised brass rivets around the band midline
   const yMid = Math.round((y0 + y1) / 2);
-  const rRivet = vatOuterRadius(yMid) + rExtra + 0.5;
-  for (let k = 0; k < 12; k++) {
-    const ang = (k * Math.PI * 2) / 12;
+  const rRivet = vatOuterRadius(yMid) + rExtra + 0.4;
+  const rivetCount = isLod1 ? 8 : 12;
+  for (let k = 0; k < rivetCount; k++) {
+    const ang = (k * Math.PI * 2) / rivetCount;
     const rx = CX + Math.round(Math.cos(ang) * rRivet);
     const rz = CZ + Math.round(Math.sin(ang) * rRivet);
-    g.box(rx, yMid, rz, rx + 1, yMid + 1, rz + 1, P.brass, 'forged_metal');
+    g.box(rx, yMid - 1, rz, rx + 1, yMid, rz + 1, P.brass, 'gilded_trim');
   }
 }
 
@@ -384,71 +392,100 @@ function alignFloorToZero(handle) {
 }
 
 export function build(id = entryId, ctx = {}) {
-  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const isLod1 = lodLevel >= 1;
+  const effectiveCtx = { ...ctx, lodLevel };
   const g = grid(SX, SY, SZ, VS);
 
-  // 1. Three cut bluestone cradle blocks grounded flush on Y = 0 (y=0..8)
-  for (const angDeg of [30, 150, 270]) {
-    const rad = (angDeg * Math.PI) / 180;
-    const cosA = Math.cos(rad);
-    const sinA = Math.sin(rad);
-    const perpX = -sinA;
-    const perpZ = cosA;
-
-    for (let along = 6; along <= 23; along++) {
-      for (let across = -5; across <= 5; across++) {
-        const vx = Math.round(CX + cosA * along + perpX * across);
-        const vz = Math.round(CZ + sinA * along + perpZ * across);
-        const isEdge = Math.abs(across) >= 4 || along <= 7 || along >= 22;
-        const maxH = along > 19 ? 7 : along < 10 ? 7 : 8;
-        for (let y = 0; y < maxH; y++) {
-          if (y >= maxH - 2 && isEdge) continue;
-          const mat =
-            y === 0
-              ? P.bluestoneDark
-              : y >= maxH - 2
-                ? P.bluestoneLight
-                : P.bluestone;
-          g.set(vx, y, vz, mat);
+  // 1. Four symmetric bluestone-and-bronze cradle claw feet at 45/135/225/315 deg (y=0..11)
+  // Inverse-transformed using abs(dx), abs(dz) so all four feet are watertight and identical.
+  for (let dz = -24; dz <= 24; dz++) {
+    for (let dx = -24; dx <= 24; dx++) {
+      const adx = Math.abs(dx);
+      const adz = Math.abs(dz);
+      const along = (adx + adz) * Math.SQRT1_2;
+      const across = Math.abs(adx - adz) * Math.SQRT1_2;
+      if (along < 11.0 || along > 24.5 || across > 4.6) continue;
+      const vx = CX + dx;
+      const vz = CZ + dz;
+      for (let y = 0; y <= 11; y++) {
+        if (y <= 1) {
+          put(g, vx, y, vz, P.bluestoneDark);
+        } else if (y <= 3) {
+          if (across <= 4.1 && along >= 11.5 && along <= 23.4) {
+            put(g, vx, y, vz, P.bluestone);
+          }
+        } else if (y <= 5) {
+          if (across <= 3.5 && along >= 12.0 && along <= 22.0) {
+            put(g, vx, y, vz, P.bluestoneLight);
+          }
+        } else {
+          // Cast-bronze stepped claw saddle gripping the lower vat belly
+          const clawSpan = 3.2 - (y - 6) * 0.22;
+          const clawOut = 20.6 - (y - 6) * 0.5;
+          if (across <= clawSpan && along >= 11.5 && along <= clawOut) {
+            const isToeTip = y <= 8 && along >= clawOut - 1.8;
+            put(g, vx, y, vz, isToeTip ? P.bronzeMid : P.bronzeDeep, 'gilded_trim');
+          }
         }
       }
     }
   }
 
-  // 2. Thick-walled hammered red-copper wide-belly vat (y=7..51)
-  for (let y = 7; y <= 51; y++) {
+  // 1b. Independent dressed bluestone bucket drip pad centered under the front spigot (y=0..2)
+  g.box(CX - 8, 0, 50, CX + 8, 0, 62, P.bluestoneDark);
+  g.box(CX - 8, 1, 50, CX + 8, 1, 62, P.bluestone);
+  g.box(CX - 7, 2, 51, CX + 7, 2, 61, P.bluestoneLight);
+  g.clearBox(CX - 5, 2, 53, CX + 5, 2, 59);
+  if (!isLod1) {
+    // Subtle dark recessed drain-ring groove inside the drip pad
+    for (let x = CX - 4; x <= CX + 4; x++) {
+      put(g, x, 1, 56, P.bluestoneDark);
+    }
+    for (let z = 54; z <= 58; z++) {
+      put(g, CX, 1, z, P.bluestoneDark);
+    }
+  }
+
+  // 2. Thick-walled hammered warm red-copper wide-belly vat (y=9..53)
+  // Rendered via opaque_voxel / gilded_trim (not high-metalness forged_metal) so the warm
+  // hammered copper and verdigris patina stay consistent across all angles and LOD0/LOD1.
+  for (let y = 9; y <= 53; y++) {
     const rOut = vatOuterRadius(y);
-    const rIn = y <= 10 ? 0 : Math.max(0, rOut - 2.9);
+    const rIn = y <= 12 ? 0 : Math.max(0, rOut - 3.3);
     const rc = Math.ceil(rOut);
     for (let dz = -rc; dz <= rc; dz++) {
       for (let dx = -rc; dx <= rc; dx++) {
         const d = Math.hypot(dx, dz);
-        if (d > rOut + 0.2) continue;
+        if (d > rOut + 0.15) continue;
         if (rIn > 0 && d < rIn) continue;
 
-        const isInterior = rIn > 0 && d < rIn + 0.9;
+        const isInterior = rIn > 0 && d < rIn + 1.0;
+        const isRimLip = y >= 50 && d >= rOut - 1.6;
         const isPatinaBand =
-          y >= 47 ||
-          y <= 11 ||
-          (y >= 39 && y <= 41) ||
-          (y >= 22 && y <= 24);
+          isRimLip ||
+          (y >= 46 && y <= 49) ||
+          (y >= 34 && y <= 36) ||
+          (y >= 9 && y <= 11);
 
         let mat = P.copperRed;
         if (isInterior) {
-          mat = y >= 42 ? P.copperPatina : P.copperDark;
+          mat = y >= 45 ? P.copperPatina : P.copperDark;
         } else if (isPatinaBand) {
-          mat = P.copperPatina;
-        } else if (y >= 28 && y <= 32) {
+          mat = y >= 51 ? P.copperWarm : P.copperPatina;
+        } else if (y >= 26 && y <= 33) {
           mat = P.copperWarm;
+        } else if (y >= 12 && y <= 15) {
+          mat = P.copperDark;
         }
-        g.set(CX + dx, y, CZ + dz, mat, 'forged_metal');
+        put(g, CX + dx, y, CZ + dz, mat);
       }
     }
   }
 
   // Explicitly clear interior cavity with g.clear(...) to guarantee a 100% hollow empty vat
-  for (let y = 11; y <= 51; y++) {
-    const rHollow = vatOuterRadius(y) - 3.2;
+  for (let y = 13; y <= 53; y++) {
+    const rHollow = vatOuterRadius(y) - 3.5;
     const rc = Math.floor(rHollow);
     for (let dz = -rc; dz <= rc; dz++) {
       for (let dx = -rc; dx <= rc; dx++) {
@@ -459,106 +496,93 @@ export function build(id = entryId, ctx = {}) {
     }
   }
 
-  // Rear vertical brazed copper seam strip with rivets (-Z)
-  for (let y = 12; y <= 46; y++) {
+  // Rear vertical brazed copper seam strip with brass rivets (-Z)
+  for (let y = 14; y <= 48; y++) {
     const rSeam = Math.round(vatOuterRadius(y));
-    g.box(CX - 1, y, CZ - rSeam - 1, CX + 1, y + 1, CZ - rSeam + 1, P.bronzeDeep, 'forged_metal');
-    if (y % 5 === 0) {
-      g.set(CX, y, CZ - rSeam - 1, P.brass, 'forged_metal');
+    g.box(CX - 1, y, CZ - rSeam - 1, CX + 1, y + 1, CZ - rSeam, P.bronzeDeep, 'gilded_trim');
+    if (y % 4 === 0) {
+      g.box(CX, y, CZ - rSeam - 1, CX, y, CZ - rSeam - 1, P.brass, 'gilded_trim');
     }
   }
 
-  // 3. Twin riveted bronze reinforcing hoops
-  stampBronzeHoop(g, 18, 20, 1.0);
-  stampBronzeHoop(g, 36, 38, 1.0);
+  // 3. Twin riveted cast-bronze reinforcing hoops (4 voxels tall for clean LOD1 parity)
+  stampBronzeHoop(g, 19, 22, 1.1, isLod1);
+  stampBronzeHoop(g, 37, 40, 1.1, isLod1);
 
-  // 4. Twin forged-iron side carrying lug rings (-X and +X)
+  // 4. Twin symmetric bronze-mounted dark-iron side carrying lug rings (-X and +X)
   for (const side of [-1, 1]) {
-    const lugX = CX + side * 25;
-    g.box(
-      side > 0 ? lugX - 1 : lugX - 2,
-      30,
-      CZ - 3,
-      side > 0 ? lugX + 2 : lugX + 1,
-      37,
-      CZ + 3,
-      P.bronzeDeep,
-      'forged_metal'
-    );
-    g.box(
-      side > 0 ? lugX + 1 : lugX - 3,
-      32,
-      CZ - 2,
-      side > 0 ? lugX + 3 : lugX - 1,
-      35,
-      CZ + 2,
-      P.brass,
-      'forged_metal'
-    );
-    // Hanging forged-iron carrying ring loop (hollow center)
-    const ringX = CX + side * 27;
+    const lugX0 = side > 0 ? CX + 24 : CX - 26;
+    const lugX1 = side > 0 ? CX + 26 : CX - 24;
+    g.box(lugX0, 31, CZ - 3, lugX1, 38, CZ + 3, P.bronzeDeep, 'gilded_trim');
+    const pinX0 = side > 0 ? CX + 26 : CX - 28;
+    const pinX1 = side > 0 ? CX + 28 : CX - 26;
+    g.box(pinX0, 33, CZ - 2, pinX1, 36, CZ + 2, P.brass, 'gilded_trim');
+    // Hanging carrying ring loop (2 voxels thick for crisp LOD1 silhouette, hollow center)
+    const ringX0 = side > 0 ? CX + 27 : CX - 28;
     for (let dy = -4; dy <= 4; dy++) {
       for (let dz = -4; dz <= 4; dz++) {
         const d = Math.hypot(dy, dz);
-        if (d <= 4.3 && d >= 2.3) {
-          g.box(ringX, 28 + dy, CZ + dz, ringX + 1, 29 + dy, CZ + dz + 1, P.forgedIron, 'forged_metal');
+        if (d <= 4.3 && d >= 2.2) {
+          g.box(ringX0, 29 + dy, CZ + dz, ringX0 + 1, 30 + dy, CZ + dz + 1, P.forgedIron);
         }
       }
     }
   }
 
-  // 5. Lower front brass drain spigot with cross-bar T-handle valve (+Z, y=12..18)
-  g.box(CX - 2, 12, CZ + 19, CX + 3, 17, CZ + 22, P.bronzeDeep, 'forged_metal');
-  g.box(CX - 1, 13, CZ + 21, CX + 2, 16, CZ + 29, P.brass, 'forged_metal');
-  g.box(CX - 1, 11, CZ + 27, CX + 2, 14, CZ + 30, P.brassDark, 'forged_metal');
-  g.clear(CX, 11, CZ + 28);
-  g.box(CX, 16, CZ + 26, CX + 1, 19, CZ + 27, P.brassDark, 'forged_metal');
-  g.box(CX - 2, 18, CZ + 26, CX + 3, 19, CZ + 27, P.brass, 'forged_metal');
+  // 5. Elevated front brass drain spigot with cross-bar T-handle valve (+Z, y=14..22)
+  g.box(CX - 2, 16, CZ + 20, CX + 2, 21, CZ + 23, P.bronzeDeep, 'gilded_trim');
+  g.box(CX - 1, 17, CZ + 22, CX + 1, 20, CZ + 28, P.brass, 'gilded_trim');
+  g.box(CX - 1, 14, CZ + 26, CX + 1, 18, CZ + 28, P.brassDark, 'gilded_trim');
+  g.clear(CX, 14, CZ + 27);
+  g.box(CX, 20, CZ + 25, CX, 22, CZ + 26, P.brassDark, 'gilded_trim');
+  g.box(CX - 3, 22, CZ + 25, CX + 3, 22, CZ + 26, P.brass, 'gilded_trim');
 
-  // 6. Upper side brass overflow spout (+X/+Z shoulder at y=44..47)
+  // 6. Upper side brass overflow spout (+X/+Z shoulder at y=45..48)
   for (let step = 0; step <= 6; step++) {
     const ox = CX + Math.round((17 + step) * 0.707);
     const oz = CZ + Math.round((17 + step) * 0.707);
-    g.box(ox - 1, 44, oz - 1, ox + 2, 47, oz + 2, P.brassDark, 'forged_metal');
+    g.box(ox - 1, 45, oz - 1, ox + 1, 48, oz + 1, P.brassDark, 'gilded_trim');
     if (step <= 4) {
-      g.clear(ox, 45, oz);
+      g.clear(ox, 46, oz);
     }
   }
-  g.box(CX + 16, 42, CZ + 16, CX + 19, 45, CZ + 19, P.brass, 'forged_metal');
+  g.box(CX + 16, 43, CZ + 16, CX + 18, 46, CZ + 18, P.brass, 'gilded_trim');
 
-  // 7. Front cast-bronze municipal fire-ward plaque (+Z belly between hoops, y=24..32)
+  // 7. Front cast-bronze municipal fire-ward plaque (+Z belly between hoops, y=26..34)
   for (let dx = -6; dx <= 6; dx++) {
-    for (let y = 24; y <= 32; y++) {
+    for (let y = 26; y <= 34; y++) {
       const rBelly = vatOuterRadius(y);
       const zSurf = CZ + Math.round(Math.sqrt(Math.max(1, rBelly * rBelly - dx * dx)));
-      const isBorder = Math.abs(dx) === 6 || y === 24 || y === 32;
+      const isBorder = Math.abs(dx) === 6 || y === 26 || y === 34;
       const isGlyph =
         !isBorder &&
-        ((y === 29 && Math.abs(dx) <= 4 && Math.abs(dx) % 2 === 1) ||
-          (y === 27 && Math.abs(dx) <= 4 && dx % 2 === 0));
+        !isLod1 &&
+        ((y === 31 && Math.abs(dx) <= 4 && Math.abs(dx) % 2 === 1) ||
+          (y === 29 && Math.abs(dx) <= 4 && dx % 2 === 0));
       const mat = isBorder ? P.brass : isGlyph ? P.plaqueGlyph : P.bronzeDeep;
-      g.set(CX + dx, y, zSurf + 1, mat, 'forged_metal');
+      put(g, CX + dx, y, zSurf, mat, 'gilded_trim');
+      put(g, CX + dx, y, zSurf + 1, mat, 'gilded_trim');
     }
   }
 
-  // 8. Top rear half-moon copper leaf-strainer mesh frame (y=50..52, dz <= 0)
+  // 8. Top rear half-moon copper leaf-strainer mesh frame (y=52..54, dz <= 0)
   for (let dz = -22; dz <= 1; dz++) {
     for (let dx = -22; dx <= 22; dx++) {
       const d = Math.hypot(dx, dz);
-      if (d > 22.4) continue;
+      if (d > 22.6) continue;
       const isRim = d >= 19.6;
-      const isCrossbar = dz >= -2 && dz <= 1 && d <= 22.2;
+      const isCrossbar = dz >= -2 && dz <= 1 && d <= 22.4;
       const isMeshWire =
-        dz < -2 && d < 19.6 && (Math.abs(dx) % 4 === 0 || Math.abs(dz) % 4 === 0);
+        !isLod1 && dz < -2 && d < 19.6 && (Math.abs(dx) % 4 === 0 || Math.abs(dz) % 4 === 0);
 
       if (isRim || isCrossbar) {
-        g.set(CX + dx, 50, CZ + dz, P.bronzeDeep, 'forged_metal');
-        g.set(CX + dx, 51, CZ + dz, P.brassDark, 'forged_metal');
+        put(g, CX + dx, 52, CZ + dz, P.bronzeDeep, 'gilded_trim');
+        put(g, CX + dx, 53, CZ + dz, P.brassDark, 'gilded_trim');
         if (isCrossbar && Math.abs(dx) <= 17) {
-          g.set(CX + dx, 52, CZ + dz, P.brass, 'forged_metal');
+          put(g, CX + dx, 54, CZ + dz, P.brass, 'gilded_trim');
         }
       } else if (isMeshWire) {
-        g.set(CX + dx, 51, CZ + dz, P.copperWarm, 'forged_metal');
+        put(g, CX + dx, 53, CZ + dz, P.copperWarm);
       }
     }
   }

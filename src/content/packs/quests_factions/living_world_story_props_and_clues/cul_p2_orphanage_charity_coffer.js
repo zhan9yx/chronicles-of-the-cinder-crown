@@ -169,15 +169,16 @@ function stampFrontClaspAndPadlock(g, pal, isLod1) {
 }
 
 function stampFrontSignPanel(g, pal, isLod1) {
-  // Painted ivory-and-sky-blue front wooden sign panel (x = 12..41, y = 13..38, z = 35)
+  // Painted ivory-and-sky-blue front wooden sign panel (x = 12..41, y = 13..38, z = 34..35).
+  // Backing z = 34 matches z = 35 so LOD1 2x2x2 downsampling (which picks even z) keeps the plaque intact.
   // Carved wooden frame border
-  g.box(12, 13, 35, 41, 38, 35, pal.oakDark);
+  g.box(12, 13, 34, 41, 38, 35, pal.oakDark);
   // Ivory painted inner field
-  g.box(14, 15, 35, 39, 36, 35, pal.signIvory);
+  g.box(14, 15, 34, 39, 36, 35, pal.signIvory);
 
   // Sky-blue painted header & lower accent trim bands
-  g.box(14, 33, 35, 39, 36, 35, pal.signBlue);
-  g.box(14, 15, 35, 39, 17, 35, pal.signBlueLight);
+  g.box(14, 33, 34, 39, 36, 35, pal.signBlue);
+  g.box(14, 15, 34, 39, 17, 35, pal.signBlueLight);
 
   // Subtle decorative ivory header dots in LOD0
   if (!isLod1) {
@@ -196,7 +197,9 @@ function stampFrontSignPanel(g, pal, isLod1) {
       const d = Math.hypot(dx, dy);
       if (d <= 4.3) {
         const col = d <= 2.4 ? pal.emblemBright : pal.emblemGold;
-        g.set(x, y, 35, col(x, y, 35));
+        const hex = col(x, y, 35);
+        g.set(x, y, 34, hex);
+        g.set(x, y, 35, hex);
       } else if (!isLod1 && d > 4.8 && d <= 6.6) {
         // Radiant golden sunbeams (8 rays) in LOD0
         const a = Math.atan2(dy, dx);

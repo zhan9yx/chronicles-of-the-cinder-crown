@@ -253,10 +253,59 @@ function makePlankWall(loHex, hiHex) {
   return (x, _y, z) => ((x + z) % 5 === 0 ? seam : hiHex);
 }
 
-function carveShelterWindowZ(g, cx, y0, zWall, wHalf, h, frameCol, wallDir) {
+function makeShelterWindowGlow(y0, h) {
+  const hi = 0xffcf70;
+  const mid = 0xf2b050;
+  const lo = 0xdc9238;
+  return (_x, y, _z) => {
+    const t = (y - y0) / Math.max(1, h - 1);
+    if (t < 0.38) return hi;
+    if (t < 0.72) return mid;
+    return lo;
+  };
+}
+
+function addShelterLantern(g, cx, cy, cz, ironCol, glowCol) {
+  g.box(cx - 1, cy + 2, cz - 1, cx + 1, cy + 3, cz + 1, ironCol);
+  g.box(cx, cy + 4, cz, cx, cy + 5, cz, ironCol);
+  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 1, cz + 1, glowCol, 'emissive_lamp');
+  g.box(cx - 1, cy - 2, cz - 1, cx + 1, cy - 2, cz + 1, ironCol);
+}
+
+function getOccupiedCenterXZ(g) {
+  let minX = g.dimX;
+  let maxX = -1;
+  let minZ = g.dimZ;
+  let maxZ = -1;
+  const { dimX, dimY, dimZ, cells, _strideY, _strideZ } = g;
+  for (let y = 0; y < dimY; y += 1) {
+    const yOff = y * _strideY;
+    for (let z = 0; z < dimZ; z += 1) {
+      const zOff = yOff + z * _strideZ;
+      for (let x = 0; x < dimX; x += 1) {
+        if (cells[zOff + x] !== 0) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return {
+    midX: maxX >= minX ? (minX + maxX + 1) * 0.5 : dimX * 0.5,
+    midZ: maxZ >= minZ ? (minZ + maxZ + 1) * 0.5 : dimZ * 0.5,
+  };
+}
+
+function carveShelterWindowZ(g, cx, y0, zWall, wHalf, h, frameCol, wallDir, glowCol) {
   const zIn = Math.min(zWall, zWall - wallDir * 3);
   const zOut = Math.max(zWall, zWall - wallDir * 3);
   g.clearBox(cx - wHalf, y0, zIn - 1, cx + wHalf + 1, y0 + h, zOut + 2);
+  if (glowCol) {
+    const zGlow = zWall - wallDir * 2;
+    g.box(cx - wHalf, y0, zGlow, cx + wHalf, y0 + h - 1, zGlow, glowCol, 'emissive_lamp');
+  }
   g.box(cx - wHalf - 2, y0 - 2, zWall, cx + wHalf + 3, y0, zWall + wallDir * 2, frameCol);
   g.box(cx - wHalf - 2, y0 + h, zWall, cx + wHalf + 3, y0 + h + 2, zWall + wallDir * 2, frameCol);
   g.box(cx - wHalf - 2, y0, zWall, cx - wHalf, y0 + h, zWall + wallDir * 2, frameCol);
@@ -264,10 +313,14 @@ function carveShelterWindowZ(g, cx, y0, zWall, wHalf, h, frameCol, wallDir) {
   g.box(cx, y0, zWall, cx + 1, y0 + h, zWall + 1, frameCol);
 }
 
-function carveShelterWindowX(g, xWall, y0, cz, wHalf, h, frameCol, wallDir) {
+function carveShelterWindowX(g, xWall, y0, cz, wHalf, h, frameCol, wallDir, glowCol) {
   const xIn = Math.min(xWall, xWall - wallDir * 3);
   const xOut = Math.max(xWall, xWall - wallDir * 3);
   g.clearBox(xIn - 1, y0, cz - wHalf, xOut + 2, y0 + h, cz + wHalf + 1);
+  if (glowCol) {
+    const xGlow = xWall - wallDir * 2;
+    g.box(xGlow, y0, cz - wHalf, xGlow, y0 + h - 1, cz + wHalf, glowCol, 'emissive_lamp');
+  }
   g.box(xWall, y0 - 2, cz - wHalf - 2, xWall + wallDir * 2, y0, cz + wHalf + 3, frameCol);
   g.box(xWall, y0 + h, cz - wHalf - 2, xWall + wallDir * 2, y0 + h + 2, cz + wHalf + 3, frameCol);
   g.box(xWall, y0, cz - wHalf - 2, xWall + wallDir * 2, y0 + h, cz - wHalf, frameCol);
@@ -288,6 +341,9 @@ export function build(id = entryId, ctx = {}) {
   const reliefIvory = 0xe6dfd0;
   const ironDark = 0x262b32;
   const brassGold = paint('metal', 0xd6a543);
+  const lampGlow = 0xffd875;
+  const lanternCoreWarm = 0xffe594;
+  const winGlow = makeShelterWindowGlow(27, 13);
 
   // =========================================================================
   // 1. MOISTURE-PROOF STONE-BRICK PLINTH & PURE EMPTY 1-STORY SHELL (Y = 0)
@@ -344,10 +400,11 @@ export function build(id = entryId, ctx = {}) {
   // Warfront Relief Notice Board mounted cleanly on East entrance flank (`text_relief_notice_board`)
   g.box(MID + 16, 16, D + 1, MID + 25, 28, D + 3, timberDark);
   g.box(MID + 17, 17, D + 2, MID + 24, 27, D + 4, reliefIvory);
-  // Sanctuary Lantern Relief Emblem centered above canopy
+  // Sanctuary Lantern Relief Emblem centered above canopy (warm illuminated beacon core with brass bezel)
   g.box(MID - 7, 41, D + 10, MID + 8, 49, D + 13, reliefCrimson);
   g.box(MID - 4, 43, D + 11, MID + 5, 47, D + 13, reliefIvory);
-  g.box(MID - 1, 44, D + 12, MID + 2, 46, D + 14, brassGold);
+  g.box(MID - 3, 43, D + 12, MID + 4, 47, D + 13, brassGold);
+  g.box(MID - 2, 44, D + 12, MID + 3, 46, D + 14, lampGlow, 'emissive_lamp');
 
   // =========================================================================
   // 4. REAL NAMED MOVABLE SUBMESH #1: `relief_shelter_lantern_arm`
@@ -356,14 +413,22 @@ export function build(id = entryId, ctx = {}) {
   const lX = MID - 20;
   const lY = 34;
   const lZ = D + 11;
-  // Pivoting forged-iron & timber signal-lantern swing arm with suspended brass relief beacon
+  // Pivoting forged-iron & timber signal-lantern swing arm with suspended lit relief beacon
   g.box(lX, lY - 2, lZ, lX + 2, lY + 3, lZ + 2, ironDark, LANTERN_KEY);
   g.box(lX, lY + 1, lZ + 1, lX + 2, lY + 3, lZ + 9, timberLight, LANTERN_KEY);
   g.box(lX, lY - 1, lZ + 2, lX + 2, lY + 1, lZ + 6, ironDark, LANTERN_KEY);
-  // Suspended brass relief signal lantern hanging from arm tip
+  // Suspended warm relief signal lantern hanging from arm tip
   g.box(lX, lY - 4, lZ + 7, lX + 2, lY + 1, lZ + 9, ironDark, LANTERN_KEY);
-  g.box(lX - 1, lY - 9, lZ + 6, lX + 3, lY - 4, lZ + 10, brassGold, LANTERN_KEY);
+  g.box(lX - 1, lY - 9, lZ + 6, lX + 3, lY - 4, lZ + 10, lanternCoreWarm, LANTERN_KEY);
   g.box(lX, lY - 10, lZ + 7, lX + 2, lY - 9, lZ + 9, ironDark, LANTERN_KEY);
+
+  // Matching fixed `emissive_lamp` entrance lanterns (right porch post + canopy soffit flanks + interior)
+  g.box(MID + 18, 35, D + 11, MID + 20, 36, D + 15, ironDark);
+  addShelterLantern(g, MID + 19, 29, D + 14, ironDark, lampGlow);
+  addShelterLantern(g, MID - 16, 31, D + 6, ironDark, lampGlow);
+  addShelterLantern(g, MID + 16, 31, D + 6, ironDark, lampGlow);
+  addShelterLantern(g, MID - 12, PLATE - 10, MID_Z, ironDark, lampGlow);
+  addShelterLantern(g, MID + 12, PLATE - 10, MID_Z, ironDark, lampGlow);
 
   // =========================================================================
   // 5. FOUR-SIDED VENTILATION WINDOWS, `glassPanes` & SUBMESH #2: `relief_shelter_vent_shutter`
@@ -371,7 +436,7 @@ export function build(id = entryId, ctx = {}) {
   const glassPanes = [];
 
   // South front West bay window + East bay with hinged movable ventilation shutter
-  carveShelterWindowZ(g, A + 14, 27, D, 7, 13, timberDark, 1);
+  carveShelterWindowZ(g, A + 14, 27, D, 7, 13, timberDark, 1, winGlow);
   glassPanes.push(Object.freeze({
     position: Object.freeze([toLocalX(A + 14), toLocalY(33), toLocalZ(D - 1)]),
     size: Object.freeze([+(14 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
@@ -382,7 +447,7 @@ export function build(id = entryId, ctx = {}) {
 
   // Carve East-South ventilation opening & mount REAL NAMED SUBMESH #2: `relief_shelter_vent_shutter`
   const shutCx = B - 24;
-  carveShelterWindowZ(g, shutCx, 27, D, 8, 13, timberDark, 1);
+  carveShelterWindowZ(g, shutCx, 27, D, 8, 13, timberDark, 1, winGlow);
   const SHUTTER_KEY = 'relief_shelter_vent_shutter';
   // Hinged slatted-timber ventilation shutter angled slightly open along top hinge (gy = 39)
   g.box(shutCx - 8, 38, D + 1, shutCx + 9, 40, D + 3, ironDark, SHUTTER_KEY);
@@ -393,9 +458,9 @@ export function build(id = entryId, ctx = {}) {
   g.box(shutCx - 8, 28, D + 2, shutCx - 6, 39, D + 4, timberDark, SHUTTER_KEY);
   g.box(shutCx + 7, 28, D + 2, shutCx + 9, 39, D + 4, timberDark, SHUTTER_KEY);
 
-  // North rear windows (3 bays)
+  // North rear windows (3 bays) + subtle rear eave lantern
   for (const wx of [A + 20, MID, B - 20]) {
-    carveShelterWindowZ(g, wx, 27, C, 7, 13, timberDark, -1);
+    carveShelterWindowZ(g, wx, 27, C, 7, 13, timberDark, -1, winGlow);
     glassPanes.push(Object.freeze({
       position: Object.freeze([toLocalX(wx), toLocalY(33), toLocalZ(C + 1)]),
       size: Object.freeze([+(14 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
@@ -404,8 +469,10 @@ export function build(id = entryId, ctx = {}) {
       opacity: 0.30,
     }));
   }
+  g.box(MID - 1, 45, C - 4, MID + 1, 46, C, ironDark);
+  addShelterLantern(g, MID, 43, C - 3, ironDark, lampGlow);
   // West (-X = A) & East (+X = B) side windows
-  carveShelterWindowX(g, A, 27, MID_Z, 8, 13, timberDark, -1);
+  carveShelterWindowX(g, A, 27, MID_Z, 8, 13, timberDark, -1, winGlow);
   glassPanes.push(Object.freeze({
     position: Object.freeze([toLocalX(A + 1), toLocalY(33), toLocalZ(MID_Z)]),
     size: Object.freeze([+(16 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
@@ -413,7 +480,7 @@ export function build(id = entryId, ctx = {}) {
     tint: 0xdccaa4,
     opacity: 0.30,
   }));
-  carveShelterWindowX(g, B, 27, MID_Z, 8, 13, timberDark, 1);
+  carveShelterWindowX(g, B, 27, MID_Z, 8, 13, timberDark, 1, winGlow);
   glassPanes.push(Object.freeze({
     position: Object.freeze([toLocalX(B - 1), toLocalY(33), toLocalZ(MID_Z)]),
     size: Object.freeze([+(16 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
@@ -450,42 +517,65 @@ export function build(id = entryId, ctx = {}) {
   g.box(A + 22, roofPeakY + 6, MID_Z - 6, B - 21, roofPeakY + 8, MID_Z + 7, canvasShade);
   g.box(A + 24, roofPeakY + 8, MID_Z - 3, B - 23, roofPeakY + 9, MID_Z + 4, reliefCrimson);
 
-  // Canvas tent curtains & crimson-ivory relief banners (compliant `clothParts`: `pin: 'top'`, numeric `tint`)
+  // Timber awning ledger bars & slanted support struts above front-left & rear-right windows
+  const frontAwnCx = A + 14;
+  g.box(frontAwnCx - 9, 45, D + 1, frontAwnCx + 9, 46, D + 2, timberDark);
+  for (const sx of [frontAwnCx - 8, frontAwnCx + 8]) {
+    g.box(sx, 44, D + 2, sx, 45, D + 5, timberLight);
+    g.box(sx, 43, D + 5, sx, 43, D + 8, timberLight);
+    g.box(sx, 41, D + 2, sx, 42, D + 4, timberDark);
+  }
+  const rearAwnCx = B - 20;
+  g.box(rearAwnCx - 9, 45, C - 2, rearAwnCx + 9, 46, C - 1, timberDark);
+  for (const sx of [rearAwnCx - 8, rearAwnCx + 8]) {
+    g.box(sx, 44, C - 4, sx, 45, C - 2, timberLight);
+    g.box(sx, 41, C - 4, sx, 42, C - 2, timberDark);
+  }
+  // Short canopy-flank horizontal crossbars holding the two crimson relief banners cleanly outside the lantern arm
+  g.box(MID - 31, 38, D + 11, MID - 22, 38, D + 13, timberDark);
+  g.box(MID + 22, 38, D + 11, MID + 31, 38, D + 13, timberDark);
+
+  // Align `clothParts` directly to the occupied voxel bounding center so sheets never clip walls/eaves
+  const { midX: occMidX, midZ: occMidZ } = getOccupiedCenterXZ(g);
+  const mx = (vx) => +((vx - occMidX) * VS).toFixed(4);
+  const mz = (vz) => +((vz - occMidZ) * VS).toFixed(4);
+
+  // Pitched braced canvas window awnings & crimson relief banners (`pin: 'top'`, numeric `tint`)
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toLocalX(MID - 24), toLocalY(36), toLocalZ(D + 12)]),
-      size: Object.freeze([0.85, 2.2]),
+      position: Object.freeze([mx(MID - 26.5), toLocalY(29.0), mz(D + 14.5)]),
+      size: Object.freeze([0.72, 1.5]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x8e2c26,
       pin: 'top',
-      amplitude: 0.12,
+      amplitude: 0.08,
       phase: 0.2,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(MID + 24), toLocalY(36), toLocalZ(D + 12)]),
-      size: Object.freeze([0.85, 2.2]),
+      position: Object.freeze([mx(MID + 26.5), toLocalY(29.0), mz(D + 14.5)]),
+      size: Object.freeze([0.72, 1.5]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x8e2c26,
       pin: 'top',
-      amplitude: 0.12,
+      amplitude: 0.08,
       phase: 1.7,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(A + 14), toLocalY(PLATE - 2), toLocalZ(D + 4)]),
-      size: Object.freeze([1.5, 1.3]),
-      rotation: Object.freeze([0, 0, 0]),
+      position: Object.freeze([mx(frontAwnCx + 0.5), toLocalY(45.2), mz(D + 8.6)]),
+      size: Object.freeze([1.48, 0.72]),
+      rotation: Object.freeze([-1.1, 0, 0]),
       tint: 0xc9be9f,
       pin: 'top',
-      amplitude: 0.10,
+      amplitude: 0.03,
       phase: 0.9,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(B - 14), toLocalY(PLATE - 2), toLocalZ(C - 4)]),
-      size: Object.freeze([1.5, 1.3]),
-      rotation: Object.freeze([0, 0, 0]),
+      position: Object.freeze([mx(rearAwnCx + 0.5), toLocalY(45.2), mz(C - 7.6)]),
+      size: Object.freeze([1.48, 0.72]),
+      rotation: Object.freeze([1.1, 0, 0]),
       tint: 0xc9be9f,
       pin: 'top',
-      amplitude: 0.10,
+      amplitude: 0.03,
       phase: 2.3,
     }),
   ]);

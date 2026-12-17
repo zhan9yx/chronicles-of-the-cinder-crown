@@ -479,6 +479,57 @@ function addDownspout(g, x, z, y0, y1, outSign, mat) {
   }
 }
 
+function getOccupiedCenterXZ(gridObj) {
+  let minX = gridObj.dimX;
+  let maxX = -1;
+  let minZ = gridObj.dimZ;
+  let maxZ = -1;
+  const { dimX, dimY, dimZ, cells, _strideY, _strideZ } = gridObj;
+  for (let y = 0; y < dimY; y += 1) {
+    const yOff = y * _strideY;
+    for (let z = 0; z < dimZ; z += 1) {
+      const zOff = yOff + z * _strideZ;
+      for (let x = 0; x < dimX; x += 1) {
+        if (cells[zOff + x] !== 0) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return {
+    midX: maxX >= minX ? (minX + maxX + 1) * 0.5 : dimX * 0.5,
+    midZ: maxZ >= minZ ? (minZ + maxZ + 1) * 0.5 : dimZ * 0.5,
+  };
+}
+
+function carveGalleryBalconyDoor(g, wallCoord, centerX, floorY, halfW, height, mat) {
+  const yTop = floorY + height;
+  // Flush wood threshold joining interior slab seamlessly to exterior gallery deck
+  g.box(centerX - halfW, floorY, wallCoord - 4, centerX + halfW, floorY, wallCoord, mat.floorWood);
+  // Timber jambs, lintel hood & keystone strictly outside clear doorway
+  g.box(centerX - halfW - 2, floorY + 1, wallCoord - 1, centerX - halfW - 1, yTop + 1, wallCoord + 2, mat.timberDark);
+  g.box(centerX + halfW + 1, floorY + 1, wallCoord - 1, centerX + halfW + 2, yTop + 1, wallCoord + 2, mat.timberDark);
+  g.box(centerX - halfW - 3, yTop + 1, wallCoord - 1, centerX + halfW + 3, yTop + 2, wallCoord + 3, mat.timberDark);
+  g.box(centerX - 1, yTop + 2, wallCoord + 2, centerX + 1, yTop + 3, wallCoord + 3, mat.trim);
+  // Wide-open folded-back double balcony door leaves flanking the jambs
+  for (const [lx0, lx1, hx] of [
+    [centerX - halfW - 7, centerX - halfW - 3, centerX - halfW - 3],
+    [centerX + halfW + 3, centerX + halfW + 7, centerX + halfW + 3],
+  ]) {
+    g.box(lx0, floorY + 2, wallCoord + 1, lx1, yTop, wallCoord + 1, mat.timberDark);
+    g.box(lx0 + 1, floorY + 3, wallCoord + 1, lx1 - 1, floorY + 11, wallCoord + 2, mat.timberLight);
+    g.box(lx0 + 1, floorY + 13, wallCoord + 1, lx1 - 1, yTop - 2, wallCoord + 1, mat.plaster);
+    g.box(lx0 + 2, floorY + 13, wallCoord + 1, lx0 + 2, yTop - 2, wallCoord + 2, mat.timber);
+    g.box(lx0 + 1, floorY + 19, wallCoord + 1, lx1 - 1, floorY + 19, wallCoord + 2, mat.timber);
+    g.set(hx, floorY + 12, wallCoord + 2, mat.brass, 'forged_metal');
+  }
+  // Full-thickness unobstructed walkable opening
+  g.clearBox(centerX - halfW, floorY + 1, wallCoord - 6, centerX + halfW, yTop, wallCoord + 5);
+}
+
 function carveGrandArchedPortal(g, face, wallCoord, centerX, floorY, halfW, rectH, archR, mat) {
   const out = face === 'front' ? 1 : -1;
   const zMin = Math.min(wallCoord - out * 6, wallCoord + out * 6);
@@ -744,16 +795,49 @@ export function build(id = entryId, ctx = {}) {
   // =========================================================================
   // 4. FRONT TWIN-ARCH PORTALS, STONE COLONNADE & 2F/3F SEA-VIEW GALLERIES
   // =========================================================================
-  // Central stone pier between the twin front portals grounded to Y = 0
-  addSteppedButtress(g, 'front', D_WALL, MID, 0, FLOOR2 - 2, 4, 4, mat);
+  // Triple-arch open seafront entrance arcade: twin flanking portals (1.80m x 2.50m)
+  // plus central open grand arched portal (1.02m x 2.34m) with wide-open oak double door leaves
+  carveGrandArchedPortal(g, 'front', D_WALL, FRONT_PORTAL_LEFT_X, FLOOR1_TOP + 1, 11, 31, 11, mat);
+  carveGrandArchedPortal(g, 'front', D_WALL, FRONT_PORTAL_RIGHT_X, FLOOR1_TOP + 1, 11, 31, 11, mat);
+  carveGrandArchedPortal(g, 'front', D_WALL, MID, FLOOR1_TOP + 1, 6, 30, 6, mat);
 
-  // Brass-framed seafront tavern menu & harbor tide plaque mounted on central pier
-  g.box(MID - 4, FLOOR1_TOP + 12, D_WALL + 3, MID + 4, FLOOR1_TOP + 22, D_WALL + 4, mat.timberDark);
-  g.box(MID - 3, FLOOR1_TOP + 13, D_WALL + 4, MID + 3, FLOOR1_TOP + 21, D_WALL + 5, mat.brass, 'forged_metal');
+  // Dressed limestone dividing piers between the three open seafront archways
+  for (const [px0, px1] of [
+    [MID - 10, MID - 7],
+    [MID + 7, MID + 10],
+  ]) {
+    g.box(px0, FLOOR1_TOP + 1, D_WALL - 3, px1, FLOOR2 - 2, D_WALL + 2, mat.trim);
+    g.box(px0, FLOOR1_TOP + 1, D_WALL - 3, px1, FLOOR1_TOP + 6, D_WALL + 2, mat.reefPlinth);
+    g.box(px0, FLOOR1_TOP + 30, D_WALL - 3, px1, FLOOR1_TOP + 31, D_WALL + 3, mat.trimDark);
+  }
+  // Overhead brass-framed tavern signboard cleanly above the central arch (zero doorway obstruction)
+  g.box(MID - 9, FLOOR1_TOP + 36, D_WALL + 2, MID + 9, FLOOR1_TOP + 40, D_WALL + 3, mat.timberDark);
+  g.box(MID - 8, FLOOR1_TOP + 37, D_WALL + 3, MID + 8, FLOOR1_TOP + 39, D_WALL + 4, mat.brass, 'forged_metal');
 
-  // Twin grand arched seafront portals (each 1.7969m wide x 2.50m tall, 100% unobstructed)
-  carveGrandArchedPortal(g, 'front', D_WALL, FRONT_PORTAL_LEFT_X, FLOOR1_TOP, 11, 31, 11, mat);
-  carveGrandArchedPortal(g, 'front', D_WALL, FRONT_PORTAL_RIGHT_X, FLOOR1_TOP, 11, 31, 11, mat);
+  // Flush stone thresholds & wide-open inward-folded oak double door leaves on the central portal
+  for (const [dx0, dx1] of [
+    [FRONT_PORTAL_LEFT_X - 11, FRONT_PORTAL_LEFT_X + 11],
+    [MID - 6, MID + 6],
+    [FRONT_PORTAL_RIGHT_X - 11, FRONT_PORTAL_RIGHT_X + 11],
+  ]) {
+    g.box(dx0, FLOOR1_TOP, D_WALL - 4, dx1, FLOOR1_TOP, D_WALL + 1, mat.floorStone);
+  }
+  for (const lx of [MID - 8, MID + 7]) {
+    g.box(lx, FLOOR1_TOP + 1, D_WALL - 9, lx + 1, FLOOR1_TOP + 29, D_WALL - 4, mat.timberDark);
+    g.box(lx, FLOOR1_TOP + 3, D_WALL - 8, lx + 1, FLOOR1_TOP + 13, D_WALL - 5, mat.timberLight);
+    g.box(lx, FLOOR1_TOP + 16, D_WALL - 8, lx + 1, FLOOR1_TOP + 26, D_WALL - 5, mat.timberLight);
+    g.set(lx === MID - 8 ? lx + 1 : lx, FLOOR1_TOP + 14, D_WALL - 8, mat.brass, 'forged_metal');
+  }
+  // Re-assert clear unobstructed central portal & flanking arches after pier dressing
+  g.clearBox(MID - 6, FLOOR1_TOP + 1, D_WALL - 6, MID + 6, FLOOR1_TOP + 31, D_WALL + 6);
+  for (let dx = -6; dx <= 6; dx += 1) {
+    const dyMax = Math.floor(Math.sqrt(Math.max(0, 36 - dx * dx)));
+    if (dyMax > 0) {
+      g.clearBox(MID + dx, FLOOR1_TOP + 29, D_WALL - 6, MID + dx, FLOOR1_TOP + 29 + dyMax, D_WALL + 6);
+    }
+  }
+  g.clearBox(FRONT_PORTAL_LEFT_X - 11, FLOOR1_TOP + 1, D_WALL - 6, FRONT_PORTAL_LEFT_X + 11, FLOOR1_TOP + 31, D_WALL + 6);
+  g.clearBox(FRONT_PORTAL_RIGHT_X - 11, FLOOR1_TOP + 1, D_WALL - 6, FRONT_PORTAL_RIGHT_X + 11, FLOOR1_TOP + 31, D_WALL + 6);
 
   // Cantilevered 2F & 3F sea-view timber galleries supported by 1F stone colonnade piers
   const galX0 = A + 8;
@@ -807,12 +891,14 @@ export function build(id = entryId, ctx = {}) {
   }
   g.box(galX0 - 2, PLATE - 4, galZ1 + 1, galX1 + 2, PLATE - 2, galZ1 + 2, mat.timberDark);
 
-  // Warm harbor lanterns along 1F colonnade and 2F/3F sea-view galleries
+  // Warm harbor lanterns along 1F colonnade, 2F/3F sea-view galleries & interior lobby axis
   for (const lx of [MID - 40, MID, MID + 40]) {
     addHarborLantern(g, lx, FLOOR2 - 7, galZ1 - 1, mat);
     addHarborLantern(g, lx, FLOOR3 - 7, galZ1 - 1, mat);
     addHarborLantern(g, lx, PLATE - 8, galZ1 - 1, mat);
   }
+  addHarborLantern(g, MID, FLOOR2 - 11, 96, mat);
+  addHarborLantern(g, MID, FLOOR2 - 11, 68, mat);
 
   // Fixed Wrought-Iron Sign Bracket on front-right 2F gallery corner (holds movable `grand_tavern_swing_sign`)
   g.box(SIGN_BRACKET_X - 1, SIGN_PIVOT_Y - 8, D_WALL + 1, SIGN_BRACKET_X + 1, SIGN_PIVOT_Y + 4, D_WALL + 3, mat.iron, 'forged_metal');
@@ -895,13 +981,15 @@ export function build(id = entryId, ctx = {}) {
   // =========================================================================
   const glassSpecs = [];
 
-  // Front windows across 1F (flanking twin portals), 2F, and 3F (10 panes)
+  // Front windows on outer bays (1F, 2F, 3F) & real walkable balcony doors on central 2F/3F bays
   for (const winX of [A + 22, B - 22]) {
     carveRecessedArchedWindow(g, 'front', D_WALL, winX, FLOOR1_TOP + 10, 6, 18, mat, glassSpecs);
-  }
-  for (const winX of [A + 22, MID - 22, MID + 22, B - 22]) {
     carveRecessedArchedWindow(g, 'front', D_WALL, winX, FLOOR2 + 8, 6, 18, mat, glassSpecs);
     carveRecessedArchedWindow(g, 'front', D_WALL, winX, FLOOR3 + 8, 6, 18, mat, glassSpecs);
+  }
+  for (const doorX of [MID - 22, MID + 22]) {
+    carveGalleryBalconyDoor(g, D_WALL, doorX, FLOOR2, 7, 27, mat);
+    carveGalleryBalconyDoor(g, D_WALL, doorX, FLOOR3, 7, 27, mat);
   }
 
   // Rear windows across 1F, 2F, and 3F (8 panes)
@@ -936,63 +1024,81 @@ export function build(id = entryId, ctx = {}) {
   // =========================================================================
   // 8. HARBOR SUNSHADE AWNINGS & SEA-BREEZE TAVERN BANNERS (`clothParts`)
   // =========================================================================
+  // Sloped wrought-iron awning brackets strictly beneath the 1F harbor shade awnings
+  for (const ax of [A + 10, A + 42, B - 42, B - 10]) {
+    g.box(ax - 1, FLOOR2 - 4, galZ1 + 1, ax + 1, FLOOR2 - 3, galZ1 + 3, mat.iron, 'forged_metal');
+    g.box(ax - 1, FLOOR2 - 6, galZ1 + 4, ax + 1, FLOOR2 - 5, galZ1 + 6, mat.iron, 'forged_metal');
+    g.box(ax - 1, FLOOR2 - 9, galZ1 + 7, ax + 1, FLOOR2 - 8, galZ1 + 9, mat.iron, 'forged_metal');
+  }
+  // Short brass-tipped banner outrigger rods on outer 3F gallery posts (clear of central balcony doors)
+  for (const bx of [galX0 + 2, MID - 40, MID + 40, galX1 - 2]) {
+    g.box(bx - 1, FLOOR3 + 28, galZ1, bx + 1, FLOOR3 + 29, galZ1 + 2, mat.iron, 'forged_metal');
+    g.box(bx - 3, FLOOR3 + 28, galZ1 + 2, bx + 3, FLOOR3 + 28, galZ1 + 2, mat.brass, 'forged_metal');
+  }
+
+  // Align `clothParts` strictly to the occupied voxel bounding center so sheets never clip beams/brackets
+  const { midX: occMidX, midZ: occMidZ } = getOccupiedCenterXZ(g);
+  const mx = (vx) => round4((vx - occMidX) * VS);
+  const mz = (vz) => round4((vz - occMidZ) * VS);
+
   const clothSpecs = [
-    // Two sloped seafront harbor shade awnings above 1F flanking terrace bays
+    // Two sloped seafront harbor shade awnings cleanly in front of 2F gallery beam & above brackets
     {
       id: 'tavern_harbor_awning_west',
-      position: [wx(A + 28), wy(FLOOR2 - 4), wz(galZ1 + 5)],
-      rotation: [-0.42, 0, 0],
-      size: [3.2, 1.45],
+      position: [mx(A + 26.5), wy(FLOOR2 - 5.2), mz(galZ1 + 9.8)],
+      rotation: [-0.88, 0, 0],
+      size: [2.8, 1.25],
       tint: 0x265c6e,
       pin: 'top',
+      amplitude: 0.04,
     },
     {
       id: 'tavern_harbor_awning_east',
-      position: [wx(B - 28), wy(FLOOR2 - 4), wz(galZ1 + 5)],
-      rotation: [-0.42, 0, 0],
-      size: [3.2, 1.45],
+      position: [mx(B - 26.5), wy(FLOOR2 - 5.2), mz(galZ1 + 9.8)],
+      rotation: [-0.88, 0, 0],
+      size: [2.8, 1.25],
       tint: 0xa83628,
       pin: 'top',
+      amplitude: 0.04,
     },
-    // Four hanging harbor tavern banners on 3F sea-view gallery posts
+    // Four evenly spaced harbor tavern banners on exterior of outer 3F gallery posts
     {
       id: 'tavern_gallery_banner_1',
-      position: [wx(MID - 40), wy(FLOOR3 + 18), wz(galZ1 + 2)],
+      position: [mx(galX0 + 2.5), wy(FLOOR3 + 18.0), mz(galZ1 + 3.8)],
       rotation: [0, 0, 0],
-      size: [0.68, 1.95],
+      size: [0.52, 1.55],
       tint: 0xa83628,
       pin: 'top',
+      amplitude: 0.06,
     },
     {
       id: 'tavern_gallery_banner_2',
-      position: [wx(MID - 14), wy(FLOOR3 + 18), wz(galZ1 + 2)],
+      position: [mx(MID - 40.0 + 0.5), wy(FLOOR3 + 18.0), mz(galZ1 + 3.8)],
       rotation: [0, 0, 0],
-      size: [0.68, 1.95],
+      size: [0.52, 1.55],
       tint: 0xd4a438,
       pin: 'top',
+      amplitude: 0.06,
     },
     {
       id: 'tavern_gallery_banner_3',
-      position: [wx(MID + 14), wy(FLOOR3 + 18), wz(galZ1 + 2)],
+      position: [mx(MID + 40.0 + 0.5), wy(FLOOR3 + 18.0), mz(galZ1 + 3.8)],
       rotation: [0, 0, 0],
-      size: [0.68, 1.95],
+      size: [0.52, 1.55],
       tint: 0xd4a438,
       pin: 'top',
+      amplitude: 0.06,
     },
     {
       id: 'tavern_gallery_banner_4',
-      position: [wx(MID + 40), wy(FLOOR3 + 18), wz(galZ1 + 2)],
+      position: [mx(galX1 - 1.5), wy(FLOOR3 + 18.0), mz(galZ1 + 3.8)],
       rotation: [0, 0, 0],
-      size: [0.68, 1.95],
+      size: [0.52, 1.55],
       tint: 0x265c6e,
       pin: 'top',
+      amplitude: 0.06,
     },
   ];
-
-  // Iron awning brackets along front gallery beam
-  for (const ax of [A + 10, A + 46, B - 46, B - 10]) {
-    g.box(ax - 1, FLOOR2 - 3, galZ1, ax + 1, FLOOR2 - 2, galZ1 + 6, mat.iron, 'forged_metal');
-  }
 
   ctx.inspectGrid?.(g, 'root');
 
@@ -1016,6 +1122,7 @@ export function build(id = entryId, ctx = {}) {
         size: Object.freeze(c.size),
         tint: c.tint,
         pin: c.pin,
+        ...(c.amplitude !== undefined ? { amplitude: c.amplitude } : {}),
       })
     )
   );

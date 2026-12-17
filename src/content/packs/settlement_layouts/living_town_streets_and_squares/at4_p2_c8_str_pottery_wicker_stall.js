@@ -215,11 +215,13 @@ export const atomicSpec = Object.freeze({
 const CLOTH_PARTS = Object.freeze([
   Object.freeze({
     name: 'market_sun_valance',
-    position: Object.freeze([0, 1.72, 0.06]),
-    size: Object.freeze([1.74, 0.96]),
-    rotation: Object.freeze([0.24, 0, 0]),
+    position: Object.freeze([0, 1.508, 0.432]),
+    size: Object.freeze([1.72, 0.21]),
+    rotation: Object.freeze([-0.06, 0, 0]),
     tint: 0xb86b3a,
     pin: 'top',
+    amplitude: 0.044,
+    phase: 0.45,
   }),
 ]);
 
@@ -289,7 +291,7 @@ export function build(id = entryId, ctx = {}) {
       // Forged-iron base shoe strap & counter-level joint collar
       g.box(ps.x - 1, 5, ps.z - 1, ps.x + 6, 6, ps.z + 6, P.ironDark);
       g.box(ps.x - 1, 39, ps.z - 1, ps.x + 6, 41, ps.z + 6, P.ironDark);
-      g.set(ps.x + 2, 40, ps.z + 6, P.brassStud);
+      g.set(ps.x + 2, 40, ps.z + 6, P.brassStud(ps.x + 2, 40, ps.z + 6));
     }
   }
 
@@ -379,17 +381,17 @@ export function build(id = entryId, ctx = {}) {
   g.box(18, 26, 55, 48, 37, 56, P.ironDark);
   g.box(20, 27, 56, 46, 36, 58, P.plaqueFace);
   if (isHighDetail) {
-    g.set(19, 27, 56, P.brassStud);
-    g.set(47, 27, 56, P.brassStud);
-    g.set(19, 36, 56, P.brassStud);
-    g.set(47, 36, 56, P.brassStud);
+    g.set(19, 27, 56, P.brassStud(19, 27, 56));
+    g.set(47, 27, 56, P.brassStud(47, 27, 56));
+    g.set(19, 36, 56, P.brassStud(19, 36, 56));
+    g.set(47, 36, 56, P.brassStud(47, 36, 56));
     g.box(21, 28, 58, 45, 28, 58, P.cedarLight);
     g.box(21, 35, 58, 45, 35, 58, P.cedarLight);
   }
 
   ctx.inspectGrid?.(g, 'root');
 
-  const handle = finish(id, g, ctx, {
+  const handle = finish(id, g, { ...ctx, lodLevel: lod }, {
     furnishingMeta,
     atomicSpec,
     groundOffsetY: 0,

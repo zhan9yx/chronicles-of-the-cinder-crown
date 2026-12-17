@@ -260,10 +260,33 @@ function makeBambooWall(loHex, hiHex) {
   };
 }
 
-function carveBambooWindowZ(g, cx, y0, zWall, wHalf, h, frameCol, lashingCol, wallDir) {
+function makeWarmWindowGlow(y0, h) {
+  const hi = 0xffd274;
+  const mid = 0xf7b24d;
+  const lo = 0xe88930;
+  return (_x, y, _z) => {
+    const t = (y - y0) / Math.max(1, h - 1);
+    if (t < 0.35) return hi;
+    if (t < 0.72) return mid;
+    return lo;
+  };
+}
+
+function addBambooLantern(g, cx, cy, cz, capCol, glowCol) {
+  g.box(cx - 1, cy + 2, cz - 1, cx + 1, cy + 3, cz + 1, capCol);
+  g.box(cx, cy + 4, cz, cx, cy + 6, cz, capCol);
+  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 1, cz + 1, glowCol, 'emissive_lamp');
+  g.box(cx - 1, cy - 2, cz - 1, cx + 1, cy - 2, cz + 1, capCol);
+}
+
+function carveBambooWindowZ(g, cx, y0, zWall, wHalf, h, frameCol, lashingCol, wallDir, glowCol) {
   const zIn = Math.min(zWall, zWall - wallDir * 3);
   const zOut = Math.max(zWall, zWall - wallDir * 3);
   g.clearBox(cx - wHalf, y0, zIn - 1, cx + wHalf + 1, y0 + h, zOut + 2);
+  if (glowCol) {
+    const zGlow = zWall - wallDir * 2;
+    g.box(cx - wHalf, y0, zGlow, cx + wHalf, y0 + h - 1, zGlow, glowCol, 'emissive_lamp');
+  }
   g.box(cx - wHalf - 2, y0 - 2, zWall, cx + wHalf + 3, y0, zWall + wallDir * 2, frameCol);
   g.box(cx - wHalf - 2, y0 + h, zWall, cx + wHalf + 3, y0 + h + 2, zWall + wallDir * 2, frameCol);
   g.box(cx - wHalf - 2, y0, zWall, cx - wHalf, y0 + h, zWall + wallDir * 2, frameCol);
@@ -275,10 +298,14 @@ function carveBambooWindowZ(g, cx, y0, zWall, wHalf, h, frameCol, lashingCol, wa
   g.box(cx - wHalf, y0 + Math.floor(h / 2), zWall, cx + wHalf + 1, y0 + Math.floor(h / 2) + 1, zWall + 1, lashingCol);
 }
 
-function carveBambooWindowX(g, xWall, y0, cz, wHalf, h, frameCol, lashingCol, wallDir) {
+function carveBambooWindowX(g, xWall, y0, cz, wHalf, h, frameCol, lashingCol, wallDir, glowCol) {
   const xIn = Math.min(xWall, xWall - wallDir * 3);
   const xOut = Math.max(xWall, xWall - wallDir * 3);
   g.clearBox(xIn - 1, y0, cz - wHalf, xOut + 2, y0 + h, cz + wHalf + 1);
+  if (glowCol) {
+    const xGlow = xWall - wallDir * 2;
+    g.box(xGlow, y0, cz - wHalf, xGlow, y0 + h - 1, cz + wHalf, glowCol, 'emissive_lamp');
+  }
   g.box(xWall, y0 - 2, cz - wHalf - 2, xWall + wallDir * 2, y0, cz + wHalf + 3, frameCol);
   g.box(xWall, y0 + h, cz - wHalf - 2, xWall + wallDir * 2, y0 + h + 2, cz + wHalf + 3, frameCol);
   g.box(xWall, y0, cz - wHalf - 2, xWall + wallDir * 2, y0 + h, cz - wHalf, frameCol);
@@ -301,6 +328,10 @@ export function build(id = entryId, ctx = {}) {
   const thatchDark = 0x6b5528;
   const palmGreen = 0x4b6a3b;
   const clayTerracotta = paint('ashlar', 0x9a563b);
+  const lampGlow = 0xffd670;
+  const emberCore = 0xffb84d;
+  const emberEdge = 0xd96b27;
+  const winGlow = makeWarmWindowGlow(DECK_Y + 14, 16);
 
   // =========================================================================
   // 1. STILTED HARDWOOD PILINGS, DECK PLATFORM & SLOPED BAMBOO ACCESS STAIR
@@ -401,7 +432,7 @@ export function build(id = entryId, ctx = {}) {
 
   // South front flanking bamboo-lattice windows (well clear of central doorway!)
   for (const wx of [A + 16, B - 16]) {
-    carveBambooWindowZ(g, wx, DECK_Y + 14, D, 7, 16, bambooGold, rattanDark, 1);
+    carveBambooWindowZ(g, wx, DECK_Y + 14, D, 7, 16, bambooGold, rattanDark, 1, winGlow);
     glassPanes.push(Object.freeze({
       position: Object.freeze([toLocalX(wx), toLocalY(DECK_Y + 22), toLocalZ(D - 1)]),
       size: Object.freeze([+(14 * VS).toFixed(4), +(14 * VS).toFixed(4)]),
@@ -412,7 +443,7 @@ export function build(id = entryId, ctx = {}) {
   }
   // North rear bamboo-lattice windows (2 bays)
   for (const wx of [A + 28, B - 28]) {
-    carveBambooWindowZ(g, wx, DECK_Y + 14, C, 8, 16, bambooGold, rattanDark, -1);
+    carveBambooWindowZ(g, wx, DECK_Y + 14, C, 8, 16, bambooGold, rattanDark, -1, winGlow);
     glassPanes.push(Object.freeze({
       position: Object.freeze([toLocalX(wx), toLocalY(DECK_Y + 22), toLocalZ(C + 1)]),
       size: Object.freeze([+(16 * VS).toFixed(4), +(14 * VS).toFixed(4)]),
@@ -422,7 +453,7 @@ export function build(id = entryId, ctx = {}) {
     }));
   }
   // West (-X = A) & East (+X = B) side bamboo-lattice windows
-  carveBambooWindowX(g, A, DECK_Y + 14, MID_Z, 8, 16, bambooGold, rattanDark, -1);
+  carveBambooWindowX(g, A, DECK_Y + 14, MID_Z, 8, 16, bambooGold, rattanDark, -1, winGlow);
   glassPanes.push(Object.freeze({
     position: Object.freeze([toLocalX(A + 1), toLocalY(DECK_Y + 22), toLocalZ(MID_Z)]),
     size: Object.freeze([+(16 * VS).toFixed(4), +(14 * VS).toFixed(4)]),
@@ -430,7 +461,7 @@ export function build(id = entryId, ctx = {}) {
     tint: 0xd8c694,
     opacity: 0.28,
   }));
-  carveBambooWindowX(g, B, DECK_Y + 14, MID_Z, 8, 16, bambooGold, rattanDark, 1);
+  carveBambooWindowX(g, B, DECK_Y + 14, MID_Z, 8, 16, bambooGold, rattanDark, 1, winGlow);
   glassPanes.push(Object.freeze({
     position: Object.freeze([toLocalX(B - 1), toLocalY(DECK_Y + 22), toLocalZ(MID_Z)]),
     size: Object.freeze([+(16 * VS).toFixed(4), +(14 * VS).toFixed(4)]),
@@ -438,6 +469,26 @@ export function build(id = entryId, ctx = {}) {
     tint: 0xd8c694,
     opacity: 0.28,
   }));
+
+  // Warm hanging woven-bamboo porch lanterns flanking the entrance stair (clear of doorway & drying arm)
+  for (const [postX, armX0, armX1, lanX] of [
+    [MID - 13, MID - 17, MID - 12, MID - 16],
+    [MID + 12, MID + 13, MID + 17, MID + 16],
+  ]) {
+    g.box(armX0, PLATE - 6, D + 14, armX1, PLATE - 5, D + 15, rattanDark);
+    g.box(postX, PLATE - 7, D + 13, postX + 2, PLATE - 5, D + 16, stiltTimber);
+    addBambooLantern(g, lanX, PLATE - 12, D + 15, rattanDark, lampGlow);
+  }
+  // Interior doorway-facing warm hanging lantern & flush sunken clay smokehouse ember grate
+  addBambooLantern(g, MID, PLATE - 10, D - 10, rattanDark, lampGlow);
+  g.box(MID - 5, DECK_Y, MID_Z - 5, MID + 5, DECK_Y, MID_Z + 5, clayTerracotta);
+  g.box(MID - 3, DECK_Y, MID_Z - 3, MID + 3, DECK_Y, MID_Z + 3, (x, _y, z) => (
+    Math.abs(x - MID) <= 1 && Math.abs(z - MID_Z) <= 1 ? lampGlow
+      : ((x + z) % 2 === 0 ? emberCore : emberEdge)
+  ), 'emissive_lamp');
+  // Subtle rear eave lantern for balanced nighttime illumination
+  g.box(MID - 1, PLATE - 6, C - 4, MID + 1, PLATE - 5, C, rattanDark);
+  addBambooLantern(g, MID, PLATE - 12, C - 4, rattanDark, lampGlow);
 
   // =========================================================================
   // 6. OVERHANGING PALM-THATCH HIP-AND-GABLE ROOF & `bamboo_hut_smoke_vent`
@@ -487,21 +538,21 @@ export function build(id = entryId, ctx = {}) {
   // Wetland Dyed Reed Sun-Blinds (compliant `clothParts`: `pin: 'top'`, `rotation: [0,0,0]`, numeric `tint`)
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toLocalX(A + 16), toLocalY(PLATE - 6), toLocalZ(D + 16)]),
-      size: Object.freeze([1.4, 1.5]),
+      position: Object.freeze([toLocalX(A + 16), toLocalY(PLATE - 8), toLocalZ(D + 16)]),
+      size: Object.freeze([1.4, 1.1]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x3b6e58,
       pin: 'top',
-      amplitude: 0.14,
+      amplitude: 0.08,
       phase: 0.4,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(B - 16), toLocalY(PLATE - 6), toLocalZ(D + 16)]),
-      size: Object.freeze([1.4, 1.5]),
+      position: Object.freeze([toLocalX(B - 16), toLocalY(PLATE - 8), toLocalZ(D + 16)]),
+      size: Object.freeze([1.4, 1.1]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x3b6e58,
       pin: 'top',
-      amplitude: 0.14,
+      amplitude: 0.08,
       phase: 1.9,
     }),
   ]);

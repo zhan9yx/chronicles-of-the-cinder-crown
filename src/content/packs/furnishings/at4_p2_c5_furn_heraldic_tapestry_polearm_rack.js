@@ -178,12 +178,24 @@ export const atomicSpec = Object.freeze({
 
 const CLOTH_PARTS = Object.freeze([
   Object.freeze({
-    name: 'heraldic_tapestry_drape',
-    position: Object.freeze([0, 1.06, -0.072]),
-    size: Object.freeze([0.78, 1.24]),
-    rotation: Object.freeze([0, 0, 0]),
-    tint: 0x872630,
+    name: 'heraldic_tapestry_drape_left',
+    position: Object.freeze([-0.252, 1.10, -0.032]),
+    size: Object.freeze([0.20, 1.24]),
+    rotation: Object.freeze([-0.014, 0, 0]),
+    tint: 0x942430,
     pin: 'top',
+    amplitude: 0.032,
+    phase: 0.15,
+  }),
+  Object.freeze({
+    name: 'heraldic_tapestry_drape_right',
+    position: Object.freeze([0.252, 1.10, -0.032]),
+    size: Object.freeze([0.20, 1.24]),
+    rotation: Object.freeze([-0.014, 0, 0]),
+    tint: 0x942430,
+    pin: 'top',
+    amplitude: 0.032,
+    phase: 1.25,
   }),
 ]);
 
@@ -255,10 +267,10 @@ export function build(id = entryId, ctx = {}) {
   g.box(30, 8, 34, 60, 12, 35, P.ironDark);
   g.box(32, 9, 35, 58, 11, 36, P.brassGold);
   if (isHighDetail) {
-    g.set(31, 9, 35, P.brassDeep);
-    g.set(59, 9, 35, P.brassDeep);
-    g.set(31, 11, 35, P.brassDeep);
-    g.set(59, 11, 35, P.brassDeep);
+    g.set(31, 9, 35, P.brassDeep(31, 9, 35));
+    g.set(59, 9, 35, P.brassDeep(59, 9, 35));
+    g.set(31, 11, 35, P.brassDeep(31, 11, 35));
+    g.set(59, 11, 35, P.brassDeep(59, 11, 35));
   }
 
   // 2. Twin carved fluted oak side pillars (x = 8..15 & x = 75..82, y = 12..114, z = 12..20)
@@ -274,7 +286,7 @@ export function build(id = entryId, ctx = {}) {
       // Forged iron reinforcing bands with brass rivets
       for (const cy of [36, 65, 92]) {
         g.box(px - 1, cy, 11, px + 8, cy + 2, 21, P.ironDark);
-        g.set(px + 3, cy + 1, 21, P.brassGold);
+        g.set(px + 3, cy + 1, 21, P.brassGold(px + 3, cy + 1, 21));
       }
     }
     // Tall forged-iron gothic finial spire crowning each pillar (y = 116..126)
@@ -299,20 +311,20 @@ export function build(id = entryId, ctx = {}) {
   g.box(20, 26, 15, 22, 105, 15, P.brassGold);
   g.box(68, 26, 15, 70, 105, 15, P.brassGold);
   g.box(20, 26, 15, 70, 28, 15, P.brassGold);
+  // Static woven cobalt & gold heraldic crest motif in center of tapestry backing (kept across LODs)
+  g.box(37, 74, 15, 53, 92, 16, P.brassGold);
+  g.box(39, 76, 16, 51, 90, 16, P.cobaltCrest);
+  g.box(43, 80, 16, 47, 86, 16, P.brassGold);
   if (isHighDetail) {
     // Scalloped gold bottom tassel fringe along tapestry hem
     for (let tx = 21; tx <= 69; tx += 3) {
       g.box(tx, 23, 15, tx + 1, 25, 15, P.brassGold);
     }
-    // Static woven cobalt & gold heraldic crest motif in center of tapestry backing
-    g.box(37, 74, 15, 53, 92, 16, P.brassGold);
-    g.box(39, 76, 16, 51, 90, 16, P.cobaltCrest);
-    g.box(43, 80, 16, 47, 86, 16, P.brassGold);
   }
-  // Top gilded brass tapestry hanging rod & finial end-caps (y = 108..110, z = 15..17)
-  g.box(13, 108, 15, 77, 110, 17, P.brassGold);
-  g.box(11, 107, 14, 13, 111, 18, P.brassDeep);
-  g.box(77, 107, 14, 79, 111, 18, P.brassDeep);
+  // Top gilded brass tapestry hanging rod & finial end-caps (y = 108..110, z = 16..18)
+  g.box(13, 108, 16, 77, 110, 18, P.brassGold);
+  g.box(11, 107, 15, 13, 111, 19, P.brassDeep);
+  g.box(77, 107, 15, 79, 111, 19, P.brassDeep);
 
   // 4. Mid-upper notched empty polearm shaft locking crossbeam (y = 64..69, z = 24..31)
   // Forged-iron side projecting arms & decorative scroll brackets connecting pillars to crossbeam
@@ -336,14 +348,14 @@ export function build(id = entryId, ctx = {}) {
     g.clearBox(sx - 1, 64, 26, sx + 1, 69, 27);
     if (isHighDetail) {
       // Brass retaining clasp studs flanking each empty shaft notch
-      g.set(sx - 3, 67, 31, P.brassGold);
-      g.set(sx + 3, 67, 31, P.brassGold);
+      g.set(sx - 3, 67, 31, P.brassGold(sx - 3, 67, 31));
+      g.set(sx + 3, 67, 31, P.brassGold(sx + 3, 67, 31));
     }
   }
 
   ctx.inspectGrid?.(g, 'root');
 
-  const handle = finish(id, g, ctx, {
+  const handle = finish(id, g, { ...ctx, lodLevel: lod }, {
     furnishingMeta,
     atomicSpec,
     groundOffsetY: 0,

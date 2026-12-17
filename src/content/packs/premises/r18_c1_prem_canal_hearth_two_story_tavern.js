@@ -297,6 +297,32 @@ function alignBuffersToY(buffers, targetMinY = 0) {
   return dy;
 }
 
+function getOccupiedCenterXZ(gridObj) {
+  let minX = gridObj.dimX;
+  let maxX = -1;
+  let minZ = gridObj.dimZ;
+  let maxZ = -1;
+  const { dimX, dimY, dimZ, cells, _strideY, _strideZ } = gridObj;
+  for (let y = 0; y < dimY; y += 1) {
+    const yOff = y * _strideY;
+    for (let z = 0; z < dimZ; z += 1) {
+      const zOff = yOff + z * _strideZ;
+      for (let x = 0; x < dimX; x += 1) {
+        if (cells[zOff + x] !== 0) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return {
+    midX: maxX >= minX ? (minX + maxX + 1) * 0.5 : dimX * 0.5,
+    midZ: maxZ >= minZ ? (minZ + maxZ + 1) * 0.5 : dimZ * 0.5,
+  };
+}
+
 function addCanalLantern(g, x, y, z, mat) {
   g.box(x - 2, y + 2, z - 2, x + 2, y + 3, z + 2, mat.iron, 'forged_metal');
   g.box(x - 1, y + 4, z - 1, x + 1, y + 4, z + 1, mat.iron, 'forged_metal');
@@ -701,11 +727,29 @@ export function build(id = entryId, ctx = {}) {
   }
   g.box(balX0 - 2, PLATE - 9, balZ1 + 1, balX1 + 2, PLATE - 7, balZ1 + 2, mat.timberDark);
 
-  // Open 2F archway onto the river-view balcony (2.0625m wide x 2.25m tall, unobstructed)
-  g.clearBox(MID - 16, FLOOR2 + 1, D_WALL - 6, MID + 16, FLOOR2 + 36, D2 + 4);
-  g.box(MID - 18, FLOOR2 + 1, D2, MID - 17, FLOOR2 + 38, D2 + 2, mat.timberDark);
-  g.box(MID + 17, FLOOR2 + 1, D2, MID + 18, FLOOR2 + 38, D2 + 2, mat.timberDark);
-  g.box(MID - 18, FLOOR2 + 37, D2, MID + 18, FLOOR2 + 39, D2 + 2, mat.timberDark);
+  // Open 2F double balcony doorway onto the river-view balcony (1.94m wide x 2.31m tall, unobstructed)
+  // Flush wood threshold replaces dark belt-course bar so interior flows seamlessly to balcony deck
+  g.box(MID - 15, FLOOR2 - 1, D2 - 5, MID + 15, FLOOR2, D2 + 1, mat.floorWood);
+  g.box(MID - 18, FLOOR2 + 1, D2 - 1, MID - 16, FLOOR2 + 38, D2 + 2, mat.timberDark);
+  g.box(MID + 16, FLOOR2 + 1, D2 - 1, MID + 18, FLOOR2 + 38, D2 + 2, mat.timberDark);
+  g.box(MID - 19, FLOOR2 + 38, D2 - 1, MID + 19, FLOOR2 + 40, D2 + 3, mat.timberDark);
+  g.box(MID - 2, FLOOR2 + 39, D2 + 2, MID + 2, FLOOR2 + 41, D2 + 3, mat.quoin);
+  // Wide-open folded-back double paneled wooden balcony door leaves with brass handles
+  for (const [lx0, lx1, hx] of [
+    [MID - 28, MID - 19, MID - 19],
+    [MID + 19, MID + 28, MID + 19],
+  ]) {
+    g.box(lx0, FLOOR2 + 2, D2 + 1, lx1, FLOOR2 + 36, D2 + 2, mat.timberDark);
+    g.box(lx0 + 2, FLOOR2 + 4, D2 + 1, lx1 - 2, FLOOR2 + 15, D2 + 2, mat.timberLight);
+    g.box(lx0 + 2, FLOOR2 + 18, D2 + 1, lx1 - 2, FLOOR2 + 33, D2 + 1, mat.plasterWarm);
+    const midLeaf = Math.floor((lx0 + lx1) * 0.5);
+    g.box(midLeaf, FLOOR2 + 18, D2 + 2, midLeaf, FLOOR2 + 33, D2 + 2, mat.timber);
+    g.box(lx0 + 2, FLOOR2 + 25, D2 + 2, lx1 - 2, FLOOR2 + 25, D2 + 2, mat.timber);
+    g.box(hx, FLOOR2 + 16, D2 + 2, hx, FLOOR2 + 18, D2 + 3, mat.brass, 'forged_metal');
+  }
+  g.clearBox(MID - 15, FLOOR2 + 1, D_WALL - 6, MID + 15, FLOOR2 + 37, D2 + 6);
+  // Warm interior pendant lantern just inside the 2F balcony doorway
+  addCanalLantern(g, MID, FLOOR2 + 31, D_WALL - 10, mat);
 
   // Warm wrought-iron harbor lanterns along 1F portal & 2F river balcony
   addCanalLantern(g, MID - 20, FLOOR1_TOP + 28, D_WALL + 4, mat);
@@ -788,9 +832,9 @@ export function build(id = entryId, ctx = {}) {
     carveMullionedCanalWindow(g, 'front', D2, winX, FLOOR2 + 12, 8, 22, mat, glassSpecs);
   }
 
-  // Rear windows on 1F (west of service door) & 2F (2 bays clear of chimney)
+  // Rear windows on 1F (west of service door) & 2F (2 bays balanced clear of chimney)
   carveMullionedCanalWindow(g, 'rear', C, MID - 4, FLOOR1_TOP + 14, 8, 22, mat, glassSpecs);
-  for (const winX of [MID + 2, B - 28]) {
+  for (const winX of [MID + 12, B - 28]) {
     carveMullionedCanalWindow(g, 'rear', C2, winX, FLOOR2 + 12, 8, 22, mat, glassSpecs);
   }
 
@@ -817,38 +861,68 @@ export function build(id = entryId, ctx = {}) {
   // =========================================================================
   // 7. STRIPED CANAL TAVERN AWNINGS & BALCONY PENNANTS (`clothParts`)
   // =========================================================================
+  // Sloped wrought-iron awning ledger bars & side brackets strictly beneath the 1F red/blue awnings
+  for (const [ax0, ax1] of [
+    [38, 56],
+    [144, 162],
+  ]) {
+    g.box(ax0 - 1, 43, D_WALL + 1, ax1 + 1, 44, D_WALL + 4, mat.iron, 'forged_metal');
+    for (const bx of [ax0, ax1]) {
+      g.box(bx, 42, D_WALL + 4, bx, 43, D_WALL + 7, mat.iron, 'forged_metal');
+      g.box(bx, 40, D_WALL + 7, bx, 41, D_WALL + 10, mat.iron, 'forged_metal');
+      g.box(bx, 39, D_WALL + 10, bx, 40, D_WALL + 13, mat.iron, 'forged_metal');
+    }
+  }
+  // Short iron outrigger rods holding 2F balcony pennants strictly outside the balustrade posts
+  for (const px of [balX0 + 4, balX1 - 4]) {
+    g.box(px - 1, FLOOR2 + 40, balZ1, px + 1, FLOOR2 + 41, balZ1 + 2, mat.iron, 'forged_metal');
+    g.box(px - 4, FLOOR2 + 40, balZ1 + 2, px + 4, FLOOR2 + 40, balZ1 + 2, mat.brass, 'forged_metal');
+  }
+
+  // Final pass ensuring the 2F balcony doorway stays 100% clear after all trim/window edits
+  g.clearBox(MID - 15, FLOOR2 + 1, D_WALL - 6, MID + 15, FLOOR2 + 37, D2 + 6);
+
+  // Align `clothParts` strictly to the occupied voxel bounding center so sheets never clip stone walls
+  const { midX: occMidX, midZ: occMidZ } = getOccupiedCenterXZ(g);
+  const mx = (vx) => round4((vx - occMidX) * VS);
+  const mz = (vz) => round4((vz - occMidZ) * VS);
+
   const clothSpecs = [
     {
       id: 'canal_tavern_awning_west',
-      position: [wx(A + 28), wy(FLOOR1_TOP + 39), wz(D_WALL + 7)],
-      rotation: [-0.45, 0, 0],
-      size: [2.1, 1.15],
+      position: [mx(47.5), wy(43.4), mz(D_WALL + 11.4)],
+      rotation: [-1.08, 0, 0],
+      size: [1.32, 0.72],
       tint: 0x9e3b2e,
       pin: 'top',
+      amplitude: 0.03,
     },
     {
       id: 'canal_tavern_awning_east',
-      position: [wx(B - 28), wy(FLOOR1_TOP + 39), wz(D_WALL + 7)],
-      rotation: [-0.45, 0, 0],
-      size: [2.1, 1.15],
+      position: [mx(153.5), wy(43.4), mz(D_WALL + 11.4)],
+      rotation: [-1.08, 0, 0],
+      size: [1.32, 0.72],
       tint: 0x2d5e6b,
       pin: 'top',
+      amplitude: 0.03,
     },
     {
       id: 'canal_tavern_balcony_pennant_west',
-      position: [wx(balX0 + 4), wy(FLOOR2 + 28), wz(balZ1 + 2)],
+      position: [mx(balX0 + 4.5), wy(FLOOR2 + 28.0), mz(balZ1 + 3.8)],
       rotation: [0, 0, 0],
-      size: [0.55, 1.55],
+      size: [0.52, 1.48],
       tint: 0xd4a438,
       pin: 'top',
+      amplitude: 0.06,
     },
     {
       id: 'canal_tavern_balcony_pennant_east',
-      position: [wx(balX1 - 4), wy(FLOOR2 + 28), wz(balZ1 + 2)],
+      position: [mx(balX1 - 3.5), wy(FLOOR2 + 28.0), mz(balZ1 + 3.8)],
       rotation: [0, 0, 0],
-      size: [0.55, 1.55],
+      size: [0.52, 1.48],
       tint: 0x9e3b2e,
       pin: 'top',
+      amplitude: 0.06,
     },
   ];
 
@@ -874,6 +948,7 @@ export function build(id = entryId, ctx = {}) {
         size: Object.freeze(c.size),
         tint: c.tint,
         pin: c.pin,
+        ...(c.amplitude !== undefined ? { amplitude: c.amplitude } : {}),
       })
     )
   );

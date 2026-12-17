@@ -355,11 +355,13 @@ export const atomicSpec = Object.freeze({
 const CLOTH_PARTS = Object.freeze([
   Object.freeze({
     id: 'midsummer_front_valance_cloth',
-    position: Object.freeze([0, wy(94), wz(67)]),
-    rotation: Object.freeze([0, 0, 0]),
-    size: Object.freeze([round4(108 * VS), 0.15]),
+    position: Object.freeze([0, 1.474, 0.428]),
+    rotation: Object.freeze([-0.14, 0, 0]),
+    size: Object.freeze([1.80, 0.15]),
     tint: 0x2c6ca8,
     pin: 'top',
+    amplitude: 0.032,
+    phase: 0.35,
   }),
 ]);
 
@@ -546,7 +548,7 @@ export function build(idOrThree = entryId, ctx = {}) {
     for (let x = 40; x < 88; x++) {
       g.clear(x, y, 59);
       const isBorderLine = y === 85 || y === 91 || x === 40 || x === 87;
-      g.set(x, y, 58, isBorderLine ? P.canopyWhite : P.coastalBlueDeep);
+      g.set(x, y, 58, (isBorderLine ? P.canopyWhite : P.coastalBlueDeep)(x, y, 58));
     }
   }
   // Copper corner studs on signboard frame
@@ -556,7 +558,7 @@ export function build(idOrThree = entryId, ctx = {}) {
     [39, 92],
     [88, 92],
   ]) {
-    g.set(sx, sy, 59, P.copperRim, 'forged_metal');
+    g.set(sx, sy, 59, P.copperRim(sx, sy, 59), 'forged_metal');
   }
 
   // 7. Coastal blue-and-white striped midsummer canopy roof & scalloped valance (y=90..119)
@@ -609,6 +611,7 @@ export function build(idOrThree = entryId, ctx = {}) {
     spec,
     furnishingMeta,
     atomicSpec,
+    groundOffsetY: 0,
     glassPanes: [],
     clothParts: CLOTH_PARTS,
     kineticParts: [],
@@ -618,6 +621,7 @@ export function build(idOrThree = entryId, ctx = {}) {
   handle.spec = spec;
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
+  handle.groundOffsetY = 0;
   handle.glassPanes = [];
   handle.clothParts = CLOTH_PARTS;
   handle.kineticParts = [];

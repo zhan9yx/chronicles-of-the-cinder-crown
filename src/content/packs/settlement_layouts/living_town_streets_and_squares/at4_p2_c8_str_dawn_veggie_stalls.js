@@ -381,11 +381,13 @@ export const atomicSpec = Object.freeze({
 const CLOTH_PARTS = Object.freeze([
   Object.freeze({
     id: 'awning_front_valance_cloth',
-    position: Object.freeze([0, wy(90), wz(65)]),
-    rotation: Object.freeze([0, 0, 0]),
-    size: Object.freeze([round4(104 * VS), 0.16]),
+    position: Object.freeze([-0.027, 1.498, 0.436]),
+    rotation: Object.freeze([-0.04, 0, 0]),
+    size: Object.freeze([1.88, 0.16]),
     tint: 0x56774f,
     pin: 'top',
+    amplitude: 0.04,
+    phase: 0.3,
   }),
 ]);
 
@@ -557,7 +559,7 @@ export function build(idOrThree = entryId, ctx = {}) {
     for (let x = 92; x < 106; x++) {
       g.clear(x, y, 55);
       const isRule = y === 69 || y === 64;
-      g.set(x, y, 54, isRule ? P.slateRule : P.slateBoard);
+      g.set(x, y, 54, (isRule ? P.slateRule : P.slateBoard)(x, y, 54));
     }
   }
   // Bottom empty chalk ledge
@@ -566,8 +568,8 @@ export function build(idOrThree = entryId, ctx = {}) {
   // 7. Side-mounted empty forged-iron cantilevered weighing hook arm (x=111..118, y=67..84, z=53..57)
   // Wall mounting plate bolted to right front post
   g.box(111, 67, 53, 113, 84, 57, P.forgedIron, 'forged_metal');
-  g.set(112, 69, 55, P.brassBolt, 'forged_metal');
-  g.set(112, 82, 55, P.brassBolt, 'forged_metal');
+  g.set(112, 69, 55, P.brassBolt(112, 69, 55), 'forged_metal');
+  g.set(112, 82, 55, P.brassBolt(112, 82, 55), 'forged_metal');
   // Horizontal cantilevered arm
   g.box(112, 80, 54, 118, 82, 56, P.forgedIron, 'forged_metal');
   // Diagonal forged-iron brace strut
@@ -635,6 +637,7 @@ export function build(idOrThree = entryId, ctx = {}) {
     spec,
     furnishingMeta,
     atomicSpec,
+    groundOffsetY: 0,
     glassPanes: [],
     clothParts: CLOTH_PARTS,
     kineticParts: [],
@@ -644,6 +647,7 @@ export function build(idOrThree = entryId, ctx = {}) {
   handle.spec = spec;
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
+  handle.groundOffsetY = 0;
   handle.glassPanes = [];
   handle.clothParts = CLOTH_PARTS;
   handle.kineticParts = [];

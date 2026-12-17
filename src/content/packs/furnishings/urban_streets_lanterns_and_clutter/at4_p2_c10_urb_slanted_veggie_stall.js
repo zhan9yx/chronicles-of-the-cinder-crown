@@ -214,11 +214,23 @@ export const atomicSpec = Object.freeze({
 const CLOTH_PARTS = Object.freeze([
   Object.freeze({
     name: 'awning_canopy',
-    position: Object.freeze([0, 1.66, 0.02]),
-    size: Object.freeze([1.5, 0.92]),
-    rotation: Object.freeze([0.28, 0, 0]),
+    position: Object.freeze([-0.102, 1.766, 0.009]),
+    size: Object.freeze([1.35, 0.923]),
+    rotation: Object.freeze([-1.3211, 0, 0]),
     tint: 0x3b6e4c,
     pin: 'top',
+    amplitude: 0.028,
+    phase: 0.2,
+  }),
+  Object.freeze({
+    name: 'awning_front_valance',
+    position: Object.freeze([-0.102, 1.392, 0.372]),
+    size: Object.freeze([1.32, 0.16]),
+    rotation: Object.freeze([-0.12, 0, 0]),
+    tint: 0x315e40,
+    pin: 'top',
+    amplitude: 0.044,
+    phase: 0.65,
   }),
 ]);
 
@@ -290,8 +302,8 @@ export function build(id = entryId, ctx = {}) {
       // Wrought-iron post shoe straps & upper knee-joint collars
       g.box(ps.x - 1, 5, ps.z - 1, ps.x + 6, 6, ps.z + 6, P.ironDark);
       g.box(ps.x - 1, 36, ps.z - 1, ps.x + 6, 38, ps.z + 6, P.ironDark);
-      g.set(ps.x + 2, 37, ps.z - 1, P.ironRivet);
-      g.set(ps.x + 2, 37, ps.z + 6, P.ironRivet);
+      g.set(ps.x + 2, 37, ps.z - 1, P.ironRivet(ps.x + 2, 37, ps.z - 1));
+      g.set(ps.x + 2, 37, ps.z + 6, P.ironRivet(ps.x + 2, 37, ps.z + 6));
       // Chamfered corner flutes along upper post shafts
       g.clearBox(ps.x, 54, ps.z, ps.x, ps.topY - 8, ps.z);
       g.clearBox(ps.x + 5, 54, ps.z, ps.x + 5, ps.topY - 8, ps.z);
@@ -343,8 +355,8 @@ export function build(id = entryId, ctx = {}) {
     g.box(12, 43, 45, 78, 43, 47, P.ironMid);
     g.box(11, 37, 45, 13, 42, 48, P.ironDark);
     g.box(77, 37, 45, 79, 42, 48, P.ironDark);
-    g.set(12, 40, 48, P.brassHook);
-    g.set(78, 40, 48, P.brassHook);
+    g.set(12, 40, 48, P.brassHook(12, 40, 48));
+    g.set(78, 40, 48, P.brassHook(78, 40, 48));
   }
 
   // Diagonal knee braces from front/rear posts supporting the produce trough
@@ -399,17 +411,17 @@ export function build(id = entryId, ctx = {}) {
   // Pale endgrain cedar signboard face for text port
   g.box(17, 75, 48, 36, 83, 49, P.signFace);
   if (isHighDetail) {
-    g.set(16, 75, 48, P.brassHook);
-    g.set(37, 75, 48, P.brassHook);
-    g.set(16, 83, 48, P.brassHook);
-    g.set(37, 83, 48, P.brassHook);
+    g.set(16, 75, 48, P.brassHook(16, 75, 48));
+    g.set(37, 75, 48, P.brassHook(37, 75, 48));
+    g.set(16, 83, 48, P.brassHook(16, 83, 48));
+    g.set(37, 83, 48, P.brassHook(37, 83, 48));
     g.box(18, 76, 49, 35, 76, 49, P.cedarLight);
     g.box(18, 82, 49, 35, 82, 49, P.cedarLight);
   }
 
   ctx.inspectGrid?.(g, 'root');
 
-  const handle = finish(id, g, ctx, {
+  const handle = finish(id, g, { ...ctx, lodLevel: lod }, {
     furnishingMeta,
     atomicSpec,
     groundOffsetY: 0,

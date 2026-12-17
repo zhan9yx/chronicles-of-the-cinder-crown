@@ -307,6 +307,32 @@ function alignBuffersToY(buffers, targetMinY = 0) {
   return dy;
 }
 
+function getOccupiedCenterXZ(gridObj) {
+  let minX = gridObj.dimX;
+  let maxX = -1;
+  let minZ = gridObj.dimZ;
+  let maxZ = -1;
+  const { dimX, dimY, dimZ, cells, _strideY, _strideZ } = gridObj;
+  for (let y = 0; y < dimY; y += 1) {
+    const yOff = y * _strideY;
+    for (let z = 0; z < dimZ; z += 1) {
+      const zOff = yOff + z * _strideZ;
+      for (let x = 0; x < dimX; x += 1) {
+        if (cells[zOff + x] !== 0) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return {
+    midX: maxX >= minX ? (minX + maxX + 1) * 0.5 : dimX * 0.5,
+    midZ: maxZ >= minZ ? (minZ + maxZ + 1) * 0.5 : dimZ * 0.5,
+  };
+}
+
 function addCoastalLantern(g, x, y, z, mat) {
   g.box(x - 2, y + 2, z - 2, x + 2, y + 3, z + 2, mat.iron, 'forged_metal');
   g.box(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1, mat.lampGlow, 'emissive_lamp');
@@ -657,8 +683,29 @@ export function build(id = entryId, ctx = {}) {
   // =========================================================================
   // Main South Arched Loggia Portal (2.0625m wide x 2.5625m tall, 100% unobstructed)
   carveLimestoneArchway(g, 'front', D_WALL, MID, FLOOR1_TOP, 16, 40, 16, mat);
-  // 2F Sea-Viewing Terrace Archway (2.3125m wide x 2.3125m tall, 100% unobstructed)
-  carveLimestoneArchway(g, 'front', D_WALL, MID, FLOOR2 + 1, 18, 36, 16, mat);
+  // 2F Sea-Viewing Terrace French Balcony Doorway (2.0625m wide x 2.25m tall, 100% unobstructed)
+  carveLimestoneArchway(g, 'front', D_WALL, MID, FLOOR2 + 1, 16, 36, 14, mat);
+  // Flush limestone threshold replaces terracotta stringcourse so 2F floor flows seamlessly onto terrace
+  g.box(MID - 16, FLOOR2 - 1, D_WALL - 4, MID + 16, FLOOR2, D_WALL + 2, mat.floorStone);
+  // Contrasting dark timber inner door casing around the 2F French balcony doorway
+  g.box(MID - 17, FLOOR2 + 1, D_WALL - 1, MID - 17, FLOOR2 + 37, D_WALL + 2, mat.timberDark);
+  g.box(MID + 17, FLOOR2 + 1, D_WALL - 1, MID + 17, FLOOR2 + 37, D_WALL + 2, mat.timberDark);
+  // Wide-open double French glass-and-timber balcony door leaves swung outward onto the terrace
+  for (const [lx0, lx1, hx] of [
+    [MID - 18, MID - 17, MID - 17],
+    [MID + 17, MID + 18, MID + 17],
+  ]) {
+    g.box(lx0, FLOOR2 + 2, D_WALL + 3, lx1, FLOOR2 + 35, D_WALL + 14, mat.shutterBlue);
+    g.box(lx0, FLOOR2 + 13, D_WALL + 5, lx1, FLOOR2 + 33, D_WALL + 12, mat.timberDark);
+    g.clearBox(lx0, FLOOR2 + 14, D_WALL + 6, lx1, FLOOR2 + 22, D_WALL + 11);
+    g.clearBox(lx0, FLOOR2 + 24, D_WALL + 6, lx1, FLOOR2 + 32, D_WALL + 11);
+    g.box(lx0, FLOOR2 + 14, D_WALL + 8, lx1, FLOOR2 + 32, D_WALL + 9, mat.timberDark);
+    g.box(hx, FLOOR2 + 15, D_WALL + 12, hx, FLOOR2 + 17, D_WALL + 13, mat.brass, 'forged_metal');
+  }
+  // Warm interior pendant lantern & flanking sconces emphasizing the open 2F French balcony door
+  addCoastalLantern(g, MID, FLOOR2 + 33, D_WALL - 14, mat);
+  addCoastalLantern(g, MID - 21, FLOOR2 + 38, D_WALL + 3, mat);
+  addCoastalLantern(g, MID + 21, FLOOR2 + 38, D_WALL + 3, mat);
   // Rear North Garden Arched Portal (1.5625m wide x 2.375m tall, 100% unobstructed)
   carveLimestoneArchway(g, 'rear', C, 146, FLOOR1_TOP, 12, 37, 12, mat);
 
@@ -759,38 +806,56 @@ export function build(id = entryId, ctx = {}) {
   // =========================================================================
   // 7. COASTAL STRIPED TERRACE AWNINGS & ESTATE BANNERS (`clothParts`)
   // =========================================================================
+  // Final pass guaranteeing the 2F balcony doorway is 100% unobstructed after all window/trim passes
+  g.clearBox(MID - 16, FLOOR2 + 1, D_WALL - 6, MID + 16, FLOOR2 + 36, D_WALL + 6);
+  for (let dx = -16; dx <= 16; dx += 1) {
+    const dyMax = Math.floor(Math.sqrt(Math.max(0, 14 * 14 - dx * dx)));
+    if (dyMax > 0) {
+      g.clearBox(MID + dx, FLOOR2 + 35, D_WALL - 6, MID + dx, FLOOR2 + 35 + dyMax, D_WALL + 6);
+    }
+  }
+
+  // Align `clothParts` strictly to the occupied voxel bounding center so awnings/banners clear eaves
+  const { midX: occMidX, midZ: occMidZ } = getOccupiedCenterXZ(g);
+  const mx = (vx) => round4((vx - occMidX) * VS);
+  const mz = (vz) => round4((vz - occMidZ) * VS);
+
   const clothSpecs = [
     {
       id: 'villa_terrace_awning_west',
-      position: [wx(A + 38), wy(FLOOR2 + 39), wz(D_WALL + 8)],
-      rotation: [-0.38, 0, 0],
-      size: [3.4, 1.45],
+      position: [mx(A + 39.5), wy(FLOOR2 + 38.0), mz(D_WALL + 11.2)],
+      rotation: [-0.82, 0, 0],
+      size: [3.3, 1.15],
       tint: 0x256485,
       pin: 'top',
+      amplitude: 0.04,
     },
     {
       id: 'villa_terrace_awning_east',
-      position: [wx(B - 38), wy(FLOOR2 + 39), wz(D_WALL + 8)],
-      rotation: [-0.38, 0, 0],
-      size: [3.4, 1.45],
+      position: [mx(B - 38.5), wy(FLOOR2 + 38.0), mz(D_WALL + 11.2)],
+      rotation: [-0.82, 0, 0],
+      size: [3.3, 1.15],
       tint: 0xd6ab52,
       pin: 'top',
+      amplitude: 0.04,
     },
     {
       id: 'villa_belvedere_banner_west',
-      position: [wx(bX0 - 2), wy(BELV_PLATE - 8), wz(VANE_Z)],
+      position: [mx(bX0 - 4.2), wy(BELV_PLATE - 14.0), mz(VANE_Z + 0.5)],
       rotation: [0, -Math.PI * 0.5, 0],
-      size: [0.6, 1.5],
+      size: [0.56, 1.4],
       tint: 0x256485,
       pin: 'top',
+      amplitude: 0.05,
     },
     {
       id: 'villa_belvedere_banner_east',
-      position: [wx(bX1 + 2), wy(BELV_PLATE - 8), wz(VANE_Z)],
+      position: [mx(bX1 + 5.2), wy(BELV_PLATE - 14.0), mz(VANE_Z + 0.5)],
       rotation: [0, Math.PI * 0.5, 0],
-      size: [0.6, 1.5],
+      size: [0.56, 1.4],
       tint: 0xd6ab52,
       pin: 'top',
+      amplitude: 0.05,
     },
   ];
 
@@ -816,6 +881,7 @@ export function build(id = entryId, ctx = {}) {
         size: Object.freeze(c.size),
         tint: c.tint,
         pin: c.pin,
+        ...(c.amplitude !== undefined ? { amplitude: c.amplitude } : {}),
       })
     )
   );

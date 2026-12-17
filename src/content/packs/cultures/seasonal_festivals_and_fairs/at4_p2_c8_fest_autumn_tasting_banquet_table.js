@@ -323,20 +323,34 @@ export const atomicSpec = Object.freeze({
 
 const CLOTH_PARTS = Object.freeze([
   Object.freeze({
-    id: 'west_end_runner_drape',
-    position: Object.freeze([wx(8), wy(43), 0]),
+    id: 'west_end_runner_drape_north',
+    position: Object.freeze([-1.192, 0.65, -0.256]),
     rotation: Object.freeze([0, round4(-Math.PI / 2), 0]),
-    size: Object.freeze([round4(14 * VS), 0.24]),
+    size: Object.freeze([0.11, 0.28]),
     tint: 0x9c3d24,
     pin: 'top',
+    amplitude: 0.042,
+    phase: 0.2,
+  }),
+  Object.freeze({
+    id: 'west_end_runner_drape_south',
+    position: Object.freeze([-1.192, 0.65, 0.256]),
+    rotation: Object.freeze([0, round4(-Math.PI / 2), 0]),
+    size: Object.freeze([0.11, 0.28]),
+    tint: 0x9c3d24,
+    pin: 'top',
+    amplitude: 0.042,
+    phase: 1.05,
   }),
   Object.freeze({
     id: 'east_end_runner_drape',
-    position: Object.freeze([wx(140), wy(43), 0]),
+    position: Object.freeze([1.228, 0.65, 0]),
     rotation: Object.freeze([0, round4(Math.PI / 2), 0]),
-    size: Object.freeze([round4(14 * VS), 0.24]),
+    size: Object.freeze([0.252, 0.28]),
     tint: 0x9c3d24,
     pin: 'top',
+    amplitude: 0.044,
+    phase: 0.65,
   }),
 ]);
 
@@ -489,7 +503,7 @@ export function build(idOrThree = entryId, ctx = {}) {
     [136, 56],
   ]) {
     g.box(cx, 41, cz, cx + 4, 45, cz + 4, P.bronzeDark, 'forged_metal');
-    g.set(cx + 1, 44, cz + 1, P.brassStud, 'forged_metal');
+    g.set(cx + 1, 44, cz + 1, P.brassStud(cx + 1, 44, cz + 1), 'forged_metal');
   }
 
   // 4. West-end carved autumn-harvest festival heraldic plaque (x=5..9, y=26..40, z=28..48)
@@ -503,7 +517,7 @@ export function build(idOrThree = entryId, ctx = {}) {
         (y === 33 && z >= 34 && z <= 41) ||
         (z === 38 && y >= 30 && y <= 35) ||
         (Math.abs(y - 33) === 2 && Math.abs(z - 38) === 2);
-      g.set(7, y, z, isGlyph ? P.plaqueGlyph : P.plaqueSlate, isGlyph ? 'forged_metal' : undefined);
+      g.set(7, y, z, (isGlyph ? P.plaqueGlyph : P.plaqueSlate)(7, y, z), isGlyph ? 'forged_metal' : undefined);
     }
   }
   // Corner brass rivets on the festival plaque
@@ -513,7 +527,7 @@ export function build(idOrThree = entryId, ctx = {}) {
     [38, 29],
     [38, 46],
   ]) {
-    g.set(5, py, pz, P.brassStud, 'forged_metal');
+    g.set(5, py, pz, P.brassStud(5, py, pz), 'forged_metal');
   }
 
   // 5. Twin low empty side tasting benches grounded flush on Y = 0 (z=4..13 and z=63..72)
@@ -526,6 +540,7 @@ export function build(idOrThree = entryId, ctx = {}) {
     spec,
     furnishingMeta,
     atomicSpec,
+    groundOffsetY: 0,
     glassPanes: [],
     clothParts: CLOTH_PARTS,
     kineticParts: [],
@@ -535,6 +550,7 @@ export function build(idOrThree = entryId, ctx = {}) {
   handle.spec = spec;
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
+  handle.groundOffsetY = 0;
   handle.glassPanes = [];
   handle.clothParts = CLOTH_PARTS;
   handle.kineticParts = [];
