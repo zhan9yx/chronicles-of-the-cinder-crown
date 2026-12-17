@@ -43,6 +43,13 @@ function clampInt(v, lo, hi) {
 }
 
 function cleanBounds(b) {
+  if (!b || typeof b !== 'object' || !b.min || !b.max) {
+    throw new TypeError('Mesh bounds must provide min and max coordinates');
+  }
+  const coords = [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z];
+  if (!coords.every((n) => typeof n === 'number' && Number.isFinite(n))) {
+    throw new RangeError('Mesh bounds coordinates must be finite numbers');
+  }
   return Object.freeze({
     min: Object.freeze({
       x: cleanZero(b.min.x),
@@ -846,14 +853,32 @@ function countExposedBaseColors(grid) {
 
 const _c11Cache = new Map();
 
+export function clearCompiledMidTierGearCache() {
+  _c11Cache.clear();
+}
+
 export function getCompiledMidTierGearRecord(spec) {
-  const vs = Number(spec.voxelSizeMeters || 0.018);
+  if (!spec || typeof spec !== 'object' || typeof spec.id !== 'string' || !spec.id.trim()) {
+    throw new TypeError('getCompiledMidTierGearRecord requires a gear spec with a non-empty id');
+  }
+  if (!spec.palette || typeof spec.palette !== 'object') {
+    throw new TypeError(`Missing palette for "${spec.id}"`);
+  }
+  const vs =
+    spec.voxelSizeMeters === undefined || spec.voxelSizeMeters === null
+      ? 0.018
+      : Number(spec.voxelSizeMeters);
+  if (!Number.isFinite(vs) || vs <= 0) {
+    throw new RangeError(`Invalid voxelSizeMeters for "${spec.id}": ${spec.voxelSizeMeters}`);
+  }
   const key = `${spec.id}:${spec.sculptKey}:${vs}`;
   if (_c11Cache.has(key)) {
     return _c11Cache.get(key);
   }
 
-  const sculptFn = MH_GEAR_SCULPTORS[spec.sculptKey];
+  const sculptFn = Object.prototype.hasOwnProperty.call(MH_GEAR_SCULPTORS, spec.sculptKey)
+    ? MH_GEAR_SCULPTORS[spec.sculptKey]
+    : null;
   if (typeof sculptFn !== 'function') {
     throw new Error(`Missing monster gear sculptor "${spec.sculptKey}" for "${spec.id}"`);
   }
@@ -873,6 +898,21 @@ export function getCompiledMidTierGearRecord(spec) {
     heightGroundShade: 0.10,
     pivotOrigin: 'feet_bottom_center',
   });
+
+  if (
+    !meshed0 ||
+    !Array.isArray(meshed0.buffers) ||
+    meshed0.buffers.length === 0 ||
+    !Array.isArray(meshed0.children) ||
+    !meshed0.bounds ||
+    !meshed0.stats ||
+    !meshed1 ||
+    !Array.isArray(meshed1.buffers) ||
+    !meshed1.bounds ||
+    !meshed1.stats
+  ) {
+    throw new Error(`Incomplete mesh output while compiling "${spec.id}"`);
+  }
 
   const exposedColorCount = countExposedBaseColors(sc.grid);
   const primitiveCount = clampInt(Math.max(18, sc.partCount), 18, 56);
@@ -1048,25 +1088,41 @@ export function buildMidTierMonsterGearVisualHandle(entry, spec, compiledRec, ct
     },
   };
 
-  if (ctx?.scope && !ctx.scope.disposed) {
-    _mhVisualSeq += 1;
-    const handleId = `c11_mhg_${entry.id}_${variantSeed}_${_mhVisualSeq}`;
-    if (typeof ctx.scope.trackDisposable === 'function') {
-      scopedResourceHandle = ctx.scope.trackDisposable(object3D, {
-        id: handleId,
-        kind: 'mesh',
-        category: 'mesh',
-      });
-    } else if (typeof ctx.scope.onDispose === 'function') {
-      const unsub = ctx.scope.onDispose(() => object3D.dispose());
-      scopedResourceHandle = {
-        disposed: false,
-        dispose() {
-          this.disposed = true;
-          if (typeof unsub === 'function') unsub();
-        },
-      };
+  try {
+    if (ctx?.scope && !ctx.scope.disposed) {
+      _mhVisualSeq += 1;
+      const handleId = `c11_mhg_${entry.id}_${variantSeed}_${_mhVisualSeq}`;
+      if (typeof ctx.scope.trackDisposable === 'function') {
+        scopedResourceHandle = ctx.scope.trackDisposable(object3D, {
+          id: handleId,
+          kind: 'mesh',
+          category: 'mesh',
+        });
+      } else if (typeof ctx.scope.onDispose === 'function') {
+        let cancel = null;
+        scopedResourceHandle = {
+          disposed: false,
+          dispose() {
+            if (this.disposed) return;
+            this.disposed = true;
+            const unsub = cancel;
+            cancel = null;
+            if (typeof unsub === 'function') unsub();
+          },
+        };
+        const unsub = ctx.scope.onDispose(() => {
+          cancel = null;
+          if (scopedResourceHandle) scopedResourceHandle.disposed = true;
+          object3D.dispose();
+        });
+        if (typeof unsub === 'function' && !isDisposed) {
+          cancel = unsub;
+        }
+      }
     }
+  } catch (err) {
+    object3D.dispose();
+    throw err;
   }
 
   return {
