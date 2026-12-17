@@ -14,6 +14,7 @@ import { attachMechanismPreview, buildRoomKitPreview } from './showcase/Mechanis
 import { mealThermalProfile } from '../domain/dining/ThermalStatus.js';
 import {
   CAPABILITY_FILTER_OPTIONS,
+  CAPABILITY_FLAGS,
   capabilitiesFromFlags,
   classifyEntryCapabilities,
   describeHiddenReplacement,
@@ -21,6 +22,7 @@ import {
   formatCraftTierLabel,
   formatPackDisplayName,
   formatPrimaryCapabilityBadge,
+  hasLiveExpressionAdapter,
   hasLiveWeatherAdapter,
   isHiddenReplacement,
   matchesCapabilityFilter,
@@ -1234,6 +1236,7 @@ export class AssetMuseumViewer {
     this._v3Count = 0;
     this._hiddenReplacementCount = 0;
     this._liveWeatherCount = 0;
+    this._liveExpressionCount = 0;
     this.activeHiddenNotice = null;
     this._lastStageBoxHtml = '';
     this._selectionToken = 0;
@@ -2260,7 +2263,10 @@ export class AssetMuseumViewer {
       item.capabilities = decoded.list;
       item.replacementSystem = decoded.replacementSystem;
       item.hasLiveWeather = decoded.hasLiveWeather;
+      item.hasLiveExpression = decoded.hasLiveExpression;
       item.hiddenByDefault = decoded.hiddenByDefault;
+    } else if (item && item.hasLiveExpression === undefined && typeof item.capabilityFlags === 'number') {
+      item.hasLiveExpression = (item.capabilityFlags & CAPABILITY_FLAGS.LIVE_EXPRESSION) !== 0;
     }
     if (item && !item.packDisplayName && item.packId) {
       item.packDisplayName = formatPackDisplayName(item.packId);
@@ -2289,6 +2295,9 @@ export class AssetMuseumViewer {
     }
     if (item?.hasLiveWeather) {
       this._liveWeatherCount = (this._liveWeatherCount ?? 0) + 1;
+    }
+    if (item?.hasLiveExpression) {
+      this._liveExpressionCount = (this._liveExpressionCount ?? 0) + 1;
     }
     if (isHiddenReplacement(item)) {
       this._hiddenReplacementCount = (this._hiddenReplacementCount ?? 0) + 1;
@@ -2685,6 +2694,7 @@ export class AssetMuseumViewer {
             capabilities: cap.list,
             replacementSystem: cap.replacementSystem,
             hasLiveWeather: cap.hasLiveWeather,
+            hasLiveExpression: cap.hasLiveExpression,
             hiddenByDefault: cap.hiddenByDefault,
             searchText: `${entry.name || ''} ${entry.nameEn || ''} ${entry.id || ''} ${rec.packId} ${packDisplayName} ${entry.category || ''} ${(entry.tags || []).join(' ')}`.toLowerCase(),
             _hydrated: true,
@@ -2981,6 +2991,16 @@ export class AssetMuseumViewer {
           if (stale()) return false;
           preview = await buildWeatherPreview(entry, ctx);
           if (stale()) { preview.handle.dispose(); return false; }
+        } else if (system === 'avatar_expression' && hasLiveExpressionAdapter(entry, system)) {
+          const { buildExpressionPreview } = await import('./showcase/ExpressionPreview.js');
+          if (stale()) return false;
+          preview = await buildExpressionPreview(entry, {
+            ...ctx,
+            packId,
+            pack,
+            isStale: stale,
+          });
+          if (stale()) { preview.handle.dispose(); return false; }
         } else if (typeof entry.buildVisual === 'function' &&
             (entry.category === 'garment' || entry.garmentMeta?.slot || entry.rigSchema === 'voxel_v3_wearable')) {
           const { buildWearablePreview } = await import('../avatar/WearablePreview.js');
@@ -3057,6 +3077,7 @@ export class AssetMuseumViewer {
     converted.stage?.reset();
     if (converted.stage && converted.binding) converted.updateSurfaces?.(0,STUDIO_LIGHT_PRESETS[this.lightPresetIdx].hour ?? 12);
     this._configurePreview(handle, building, size, minY);
+    if (this._isHidden) converted.stage?.setSuspended?.(true);
 
     // Automatically expand outer baked diorama clearing for huge buildings (> 13m radius)
     this.backdropDiorama?.applyExhibitClearance(size);
@@ -3094,7 +3115,13 @@ export class AssetMuseumViewer {
       this.pitch = -0.08;
       this.distance = 10.5 * Math.max(1, 0.7 / aspect);
     }
-    if (handle?.avatar && !handle.setMode) {
+    if (converted.stage?.focusHeightRatio != null) {
+      const headSpan = Math.max(0.32, converted.stage.focusSpanM ?? size.y * 0.24);
+      this.yaw = 0.18;
+      this.pitch = 0.04;
+      this.target.set(0, size.y * converted.stage.focusHeightRatio, 0);
+      this.distance = Math.max(0.55, headSpan * 2.15 * Math.max(1, 0.72 / Math.max(aspect, 0.45)));
+    } else if (handle?.avatar && !handle.setMode) {
       this.yaw = 0.35;
       this.pitch = 0.08;
       this.target.y = size.y * 0.5;
@@ -3457,6 +3484,15 @@ export class AssetMuseumViewer {
         <div class="v">可动 ${movableCount} / 运动件 ${insp.kinetics.length} / 端口 ${insp.ports.length}</div>
         <div class="subv">展台独立驱动${escapeHtml(windPart)}${escapeHtml(gapPart)}</div>
       </div>`);
+    } else if (insp?.kind === 'expression') {
+      const stateLabel = insp.label || insp.expression || 'neutral';
+      const pupilPart = insp.pupilShape ? ` | 瞳形 ${insp.pupilShape}` : '';
+      const modePart = insp.suspended ? '已暂停' : '实时状态机';
+      blocks.push(`<div class="stat-box">
+        <div class="k">角色表情绑定</div>
+        <div class="v">${escapeHtml(stateLabel)}</div>
+        <div class="subv">${escapeHtml(modePart)} | 种族 ${escapeHtml(insp.raceKey || '-')}${escapeHtml(pupilPart)}</div>
+      </div>`);
     }
     const fixtureGaps = Array.isArray(converted?.fixtureGaps) ? converted.fixtureGaps : [];
     if (fixtureGaps.length > 0) {
@@ -3525,8 +3561,8 @@ export class AssetMuseumViewer {
   }
 
   _configurePreview(handle, building, size, minY) {
-    const bar = document.getElementById('preview-controls');
-    bar.replaceChildren();
+    const bar = typeof document !== 'undefined' ? document.getElementById('preview-controls') : null;
+    if (bar) bar.replaceChildren();
     this._stageStatus?.remove?.();
     this._stageStatus = null;
     this._disposePostureGauge();
@@ -3544,6 +3580,10 @@ export class AssetMuseumViewer {
     this.clipTime = 0;
     this.lastTick = performance.now();
     this._previewPauseButton = null;
+    if (!bar) {
+      this.stageActionBar?.clear?.();
+      return;
+    }
 
     const selectableButtons = [];
     const stageItems = [];

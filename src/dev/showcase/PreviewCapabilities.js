@@ -17,7 +17,7 @@
 import { replacementSystem } from '../../core/asset_runtime/WorldAssetPolicy.js';
 import { mealThermalProfile } from '../../domain/dining/ThermalStatus.js';
 
-export const PREVIEW_CAPABILITY_SCHEMA_VERSION = 2;
+export const PREVIEW_CAPABILITY_SCHEMA_VERSION = 3;
 
 export const CAPABILITY_FLAGS = Object.freeze({
   NONE: 0,
@@ -38,10 +38,12 @@ export const CAPABILITY_FLAGS = Object.freeze({
   ACTUATOR: 1 << 14,
   ROOM_KIT: 1 << 15,
   DEFERRED_MECHANISM: 1 << 16,
+  LIVE_EXPRESSION: 1 << 17,
 });
 
 const INTERACTIVE_CAPABILITY_MASK =
   CAPABILITY_FLAGS.LIVE_WEATHER |
+  CAPABILITY_FLAGS.LIVE_EXPRESSION |
   CAPABILITY_FLAGS.THERMAL |
   CAPABILITY_FLAGS.WEARABLE |
   CAPABILITY_FLAGS.MECHANISM |
@@ -76,6 +78,40 @@ export const LIVE_WEATHER_SYSTEMS = Object.freeze(['weather_fx', 'water_weather_
 
 const LIVE_WEATHER_SYSTEM_SET = new Set(LIVE_WEATHER_SYSTEMS);
 
+const LIVE_EXPRESSION_PACK_ID = 'pack_c7_race_facial_expressions';
+const REQUIRED_EXPRESSION_EMOTION_KEYS = Object.freeze([
+  'calm',
+  'joy',
+  'anger',
+  'surprise',
+  'focus',
+  'fatigue',
+  'talk',
+  'hurt',
+]);
+
+// Closed paired table mirroring the 17 canonical C7 facial entries in
+// `src/avatar/ExpressionBinding.js` so catalog indexing stays zero-Three.js.
+const LIVE_EXPRESSION_SPECS = Object.freeze({
+  c7_face_human: Object.freeze({ raceKey: 'human', pupilShape: 'round_voxel', hasSnout: false, hasTusks: false, hasBeard: false, hasMovableEars: false }),
+  c7_face_elf: Object.freeze({ raceKey: 'elf', pupilShape: 'round_voxel', hasSnout: false, hasTusks: false, hasBeard: false, hasMovableEars: true }),
+  c7_face_drow: Object.freeze({ raceKey: 'drow', pupilShape: 'vertical_slit', hasSnout: false, hasTusks: false, hasBeard: false, hasMovableEars: true }),
+  c7_face_dwarf: Object.freeze({ raceKey: 'dwarf', pupilShape: 'round_voxel', hasSnout: false, hasTusks: false, hasBeard: true, hasMovableEars: false }),
+  c7_face_duergar: Object.freeze({ raceKey: 'duergar', pupilShape: 'round_voxel', hasSnout: false, hasTusks: false, hasBeard: true, hasMovableEars: false }),
+  c7_face_halfling: Object.freeze({ raceKey: 'halfling', pupilShape: 'round_voxel', hasSnout: false, hasTusks: false, hasBeard: false, hasMovableEars: false }),
+  c7_face_half_orc: Object.freeze({ raceKey: 'half_orc', pupilShape: 'round_voxel', hasSnout: false, hasTusks: true, hasBeard: false, hasMovableEars: false }),
+  c7_face_half_elf: Object.freeze({ raceKey: 'half_elf', pupilShape: 'round_voxel', hasSnout: false, hasTusks: false, hasBeard: false, hasMovableEars: true }),
+  c7_face_gnome: Object.freeze({ raceKey: 'gnome', pupilShape: 'round_voxel', hasSnout: false, hasTusks: false, hasBeard: false, hasMovableEars: true }),
+  c7_face_saltcave_gnome: Object.freeze({ raceKey: 'saltcave_gnome', pupilShape: 'round_voxel', hasSnout: false, hasTusks: false, hasBeard: false, hasMovableEars: true }),
+  c7_face_tiefling: Object.freeze({ raceKey: 'tiefling', pupilShape: 'luminous_solid', hasSnout: false, hasTusks: true, hasBeard: false, hasMovableEars: true }),
+  c7_face_dragonborn: Object.freeze({ raceKey: 'dragonborn', pupilShape: 'vertical_slit', hasSnout: true, hasTusks: true, hasBeard: false, hasMovableEars: false }),
+  c7_face_clifferry_folk: Object.freeze({ raceKey: 'clifferry_folk', pupilShape: 'vertical_slit', hasSnout: false, hasTusks: false, hasBeard: false, hasMovableEars: true }),
+  c7_face_lampborn: Object.freeze({ raceKey: 'lampborn', pupilShape: 'luminous_solid', hasSnout: false, hasTusks: false, hasBeard: false, hasMovableEars: false }),
+  c7_face_ridgeborn: Object.freeze({ raceKey: 'ridgeborn', pupilShape: 'round_voxel', hasSnout: false, hasTusks: false, hasBeard: false, hasMovableEars: false }),
+  c7_face_catfolk: Object.freeze({ raceKey: 'catfolk', pupilShape: 'vertical_slit', hasSnout: true, hasTusks: true, hasBeard: false, hasMovableEars: true }),
+  c7_face_woodland_giant: Object.freeze({ raceKey: 'woodland_giant', pupilShape: 'amber_horizontal', hasSnout: false, hasTusks: false, hasBeard: false, hasMovableEars: true }),
+});
+
 export const REPLACEMENT_SYSTEM_INFO = Object.freeze({
   weather_fx: Object.freeze({
     label: '体积气象系统',
@@ -89,8 +125,8 @@ export const REPLACEMENT_SYSTEM_INFO = Object.freeze({
   }),
   avatar_expression: Object.freeze({
     label: '角色表情系统',
-    liveAdapter: false,
-    reason: '该条目已改由角色表情层统一驱动，当前仅保留静态替代占位。',
+    liveAdapter: true,
+    reason: '已接入角色表情状态机动态预览，选中后可切换神态与眨眼；缺少完整表情元数据的条目仍默认隐藏。',
   }),
   layout: Object.freeze({
     label: '聚落布局规划器',
@@ -128,6 +164,7 @@ const FALLBACK_REPLACEMENT_INFO = Object.freeze({
 export const CAPABILITY_FILTER_OPTIONS = Object.freeze([
   Object.freeze({ id: 'all', label: '全部预览能力', mask: 0 }),
   Object.freeze({ id: 'weather', label: '动态天气', mask: CAPABILITY_FLAGS.LIVE_WEATHER }),
+  Object.freeze({ id: 'expression', label: '角色表情', mask: CAPABILITY_FLAGS.LIVE_EXPRESSION }),
   Object.freeze({ id: 'water', label: '动态水景', mask: CAPABILITY_FLAGS.WATER }),
   Object.freeze({ id: 'thermal', label: '冷热餐食', mask: CAPABILITY_FLAGS.THERMAL }),
   Object.freeze({ id: 'mechanism', label: '可动机构', mask: CAPABILITY_FLAGS.MECHANISM }),
@@ -147,6 +184,7 @@ const CAPABILITY_OPTION_BY_ID = new Map(CAPABILITY_FILTER_OPTIONS.map((opt) => [
 
 const CAPABILITY_BADGE_LABELS = Object.freeze([
   Object.freeze([CAPABILITY_FLAGS.LIVE_WEATHER, '动态天气']),
+  Object.freeze([CAPABILITY_FLAGS.LIVE_EXPRESSION, '角色表情']),
   Object.freeze([CAPABILITY_FLAGS.WATER, '动态水景']),
   Object.freeze([CAPABILITY_FLAGS.THERMAL, '冷热餐食']),
   Object.freeze([CAPABILITY_FLAGS.WEARABLE, '人体试穿']),
@@ -213,7 +251,7 @@ const PACK_DISPLAY_NAMES = Object.freeze({
   pack_c6_wow_mounts_caravans_companions: '坐骑商队与随从',
   pack_c6_labyrinth_floors_and_ff_crystals: '深井层域与晶簇',
   pack_c6_random_encounters_and_copy_audit: '随机遭遇与事件',
-  pack_c7_race_facial_expressions: '种族表情占位集',
+  pack_c7_race_facial_expressions: '种族面部表情',
   pack_c7_route_c_soft_cloth_parts: '柔布垂坠饰件',
   pack_c7_legacy_wardrobe_zone_meta: '衣橱分区图谱集',
   pack_c7_water_cascade_weather_recipes: '水体瀑布与气象配方',
@@ -272,6 +310,20 @@ const PACK_DISPLAY_NAMES = Object.freeze({
 
 function hasOwn(obj, key) {
   return Boolean(obj && typeof obj === 'object' && Object.prototype.hasOwnProperty.call(obj, key));
+}
+
+function isPlainObject(val) {
+  if (!val || typeof val !== 'object' || Array.isArray(val)) return false;
+  const proto = Object.getPrototypeOf(val);
+  return proto === Object.prototype || proto === null;
+}
+
+function readOwnData(obj, key) {
+  if (!obj || typeof obj !== 'object') return { ok: false, exists: false, value: undefined };
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return { ok: true, exists: false, value: undefined };
+  if ('get' in desc || 'set' in desc) return { ok: false, exists: true, value: undefined };
+  return { ok: true, exists: true, value: desc.value };
 }
 
 function humanizePackId(packId) {
@@ -349,6 +401,118 @@ export function hasLiveWeatherAdapter(entry, system = null) {
 }
 
 /**
+ * Verify whether an `avatar_expression` catalog entry belongs to the 17 paired
+ * C7 racial facial entries and supplies complete, accessor-free metadata that
+ * matches its expected morphology (never inferring from asset names alone).
+ */
+export function hasLiveExpressionAdapter(entry, system = null) {
+  if (!isPlainObject(entry)) return false;
+  const idProp = readOwnData(entry, 'id');
+  const packIdProp = readOwnData(entry, 'packId');
+  const categoryProp = readOwnData(entry, 'category');
+  const baseClassProp = readOwnData(entry, 'baseClass');
+  const metaProp = readOwnData(entry, 'facialExpressionMeta');
+  if (!idProp.ok || !packIdProp.ok || !categoryProp.ok || !baseClassProp.ok || !metaProp.ok) {
+    return false;
+  }
+  const entryPackId = packIdProp.exists && packIdProp.value !== undefined ? packIdProp.value : '';
+  if (entryPackId !== null && entryPackId !== '' && entryPackId !== LIVE_EXPRESSION_PACK_ID) {
+    return false;
+  }
+  const id = typeof idProp.value === 'string' ? idProp.value : '';
+  if (!id) return false;
+
+  const summary = {
+    id,
+    category: categoryProp.exists ? categoryProp.value : undefined,
+    baseClass: baseClassProp.exists ? baseClassProp.value : undefined,
+  };
+  const resolved =
+    system === null ? replacementSystem(typeof entryPackId === 'string' ? entryPackId : '', summary) : system;
+  if (resolved !== 'avatar_expression') return false;
+  if (!hasOwn(LIVE_EXPRESSION_SPECS, id)) return false;
+
+  const spec = LIVE_EXPRESSION_SPECS[id];
+  const meta = metaProp.value;
+  if (!isPlainObject(meta)) return false;
+
+  const metaEntryId = readOwnData(meta, 'entryId');
+  const metaRaceKey = readOwnData(meta, 'raceKey');
+  const anatomyProp = readOwnData(meta, 'anatomyProfile');
+  const emotionsProp = readOwnData(meta, 'emotions');
+  if (!metaEntryId.ok || !metaRaceKey.ok || !anatomyProp.ok || !emotionsProp.ok) return false;
+  if (metaEntryId.value !== id || metaRaceKey.value !== spec.raceKey) return false;
+
+  const anatomy = anatomyProp.value;
+  if (!isPlainObject(anatomy)) return false;
+  const pupilProp = readOwnData(anatomy, 'pupilShape');
+  const irisProp = readOwnData(anatomy, 'irisPresetsHex');
+  const scleraProp = readOwnData(anatomy, 'scleraHex');
+  const browProp = readOwnData(anatomy, 'browArchetype');
+  const muzzleProp = readOwnData(anatomy, 'muzzleAndJawOffset');
+  const earProp = readOwnData(anatomy, 'earAndHornOffsets');
+  const blinkProp = readOwnData(anatomy, 'blinkCadence');
+  if (!pupilProp.ok || !irisProp.ok || !scleraProp.ok || !browProp.ok || !muzzleProp.ok || !earProp.ok || !blinkProp.ok) {
+    return false;
+  }
+  if (pupilProp.value !== spec.pupilShape) return false;
+  if (!Array.isArray(irisProp.value) || irisProp.value.length === 0) return false;
+  for (let i = 0; i < irisProp.value.length; i += 1) {
+    const item = readOwnData(irisProp.value, i);
+    if (!item.ok || !item.exists || typeof item.value !== 'number' || !Number.isFinite(item.value)) {
+      return false;
+    }
+  }
+  if (typeof scleraProp.value !== 'number' || !Number.isFinite(scleraProp.value)) return false;
+
+  const brow = browProp.value;
+  const muzzle = muzzleProp.value;
+  const ear = earProp.value;
+  const blink = blinkProp.value;
+  if (!isPlainObject(brow) || !isPlainObject(muzzle) || !isPlainObject(ear) || !isPlainObject(blink)) {
+    return false;
+  }
+  const finiteFields = [
+    [brow, 'browWidthM', true],
+    [brow, 'browThicknessM', true],
+    [brow, 'ridgeForwardOffsetM', false],
+    [brow, 'defaultArchSlope', false],
+    [muzzle, 'muzzleForwardM', false],
+    [muzzle, 'jawWidthScale', true],
+    [muzzle, 'tuskProtrusionM', false],
+    [muzzle, 'beardMaskCoverage', false],
+    [blink, 'meanIntervalSec', true],
+    [blink, 'jitterSec', false],
+    [blink, 'closeDurationMs', true],
+    [blink, 'openDurationMs', true],
+    [blink, 'doubleBlinkProbability', false],
+  ];
+  for (let i = 0; i < finiteFields.length; i += 1) {
+    const [holder, field, mustBePositive] = finiteFields[i];
+    const prop = readOwnData(holder, field);
+    if (!prop.ok || !prop.exists || typeof prop.value !== 'number' || !Number.isFinite(prop.value)) {
+      return false;
+    }
+    if (mustBePositive && prop.value <= 0) return false;
+  }
+  if (blink.jitterSec < 0) return false;
+  const earMovable = readOwnData(ear, 'hasMovableEars');
+  if (!earMovable.ok || !earMovable.exists || typeof earMovable.value !== 'boolean') return false;
+  if (earMovable.value !== spec.hasMovableEars) return false;
+  if ((muzzle.muzzleForwardM >= 0.03) !== spec.hasSnout) return false;
+  if ((muzzle.tuskProtrusionM > 0.005) !== spec.hasTusks) return false;
+  if ((muzzle.beardMaskCoverage >= 0.35) !== spec.hasBeard) return false;
+
+  const emotions = emotionsProp.value;
+  if (!isPlainObject(emotions)) return false;
+  for (let i = 0; i < REQUIRED_EXPRESSION_EMOTION_KEYS.length; i += 1) {
+    const em = readOwnData(emotions, REQUIRED_EXPRESSION_EMOTION_KEYS[i]);
+    if (!em.ok || !em.exists || !isPlainObject(em.value)) return false;
+  }
+  return true;
+}
+
+/**
  * Compute deterministic capability flags and default visibility from a raw
  * catalog entry descriptor and `WorldAssetPolicy.replacementSystem`.
  */
@@ -365,7 +529,8 @@ export function classifyEntryCapabilities(packId, entry = {}, { hasBakedAO } = {
       : Boolean(safeEntry.hasBakedAO || safeEntry.craftMeta?.hasBakedAO);
 
   const liveWeather = hasLiveWeatherAdapter(safeEntry, system);
-  const hiddenByDefault = Boolean(system && !liveWeather);
+  const liveExpression = hasLiveExpressionAdapter(safeEntry, system);
+  const hiddenByDefault = Boolean(system && !liveWeather && !liveExpression);
 
   const kineticParts = Array.isArray(safeEntry.kineticParts) ? safeEntry.kineticParts : [];
   let hasWind = false;
@@ -430,6 +595,7 @@ export function classifyEntryCapabilities(packId, entry = {}, { hasBakedAO } = {
   if (bakedAO) flags |= CAPABILITY_FLAGS.HAS_BAKED_AO;
   if (hasBuildVisual) flags |= CAPABILITY_FLAGS.HAS_BUILD_VISUAL;
   if (liveWeather) flags |= CAPABILITY_FLAGS.LIVE_WEATHER;
+  if (liveExpression) flags |= CAPABILITY_FLAGS.LIVE_EXPRESSION;
   if (hiddenByDefault) flags |= CAPABILITY_FLAGS.HIDDEN_REPLACEMENT;
   if (hasThermal) flags |= CAPABILITY_FLAGS.THERMAL;
   if (hasWearable) flags |= CAPABILITY_FLAGS.WEARABLE;
@@ -449,6 +615,7 @@ export function classifyEntryCapabilities(packId, entry = {}, { hasBakedAO } = {
     flags,
     replacementSystem: system,
     hasLiveWeather: liveWeather,
+    hasLiveExpression: liveExpression,
     hiddenByDefault,
   });
 }
@@ -460,9 +627,11 @@ export function capabilitiesFromFlags(rawFlags, system = null) {
   const flags = Number.isFinite(rawFlags) ? rawFlags | 0 : 0;
   const resolvedSystem = typeof system === 'string' && system.length > 0 ? system : null;
   const hasLiveWeather = (flags & CAPABILITY_FLAGS.LIVE_WEATHER) !== 0;
+  const hasLiveExpression = (flags & CAPABILITY_FLAGS.LIVE_EXPRESSION) !== 0;
   const hiddenByDefault = (flags & CAPABILITY_FLAGS.HIDDEN_REPLACEMENT) !== 0;
   const list = [];
   if (hasLiveWeather) list.push('weather');
+  if (hasLiveExpression) list.push('expression');
   if ((flags & CAPABILITY_FLAGS.WATER) !== 0) list.push('water');
   if ((flags & CAPABILITY_FLAGS.THERMAL) !== 0) list.push('thermal');
   if ((flags & CAPABILITY_FLAGS.MECHANISM) !== 0) list.push('mechanism');
@@ -476,6 +645,7 @@ export function capabilitiesFromFlags(rawFlags, system = null) {
     flags,
     replacementSystem: resolvedSystem,
     hasLiveWeather,
+    hasLiveExpression,
     hiddenByDefault,
     list: Object.freeze(list),
   });
@@ -530,6 +700,9 @@ export function formatPrimaryCapabilityBadge(item) {
       label: (flags & CAPABILITY_FLAGS.WATER) !== 0 ? '动态水景' : '动态天气',
       cls: 'tier-pill--v2',
     };
+  }
+  if ((flags & CAPABILITY_FLAGS.LIVE_EXPRESSION) !== 0) {
+    return { label: '角色表情', cls: 'tier-pill--v2' };
   }
   if ((flags & CAPABILITY_FLAGS.THERMAL) !== 0) return { label: '冷热餐食', cls: 'tier-pill--v2' };
   if ((flags & CAPABILITY_FLAGS.WEARABLE) !== 0) return { label: '人体试穿', cls: 'tier-pill--v2' };

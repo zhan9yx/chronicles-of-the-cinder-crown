@@ -264,11 +264,12 @@ test('import boundaries keep world/ out of viewer and backdrop loader, and keep 
   );
 
   assert.equal(/(?:from\s+|import\s*\(\s*)['"]three['"]/.test(capSrc), false);
-  assert.equal(/(?:from\s+|import\s*\(\s*)['"][^'"]*(?:\/world\/|\/app\/|\/engine\/|content\/packs)/.test(capSrc), false);
+  assert.equal(/(?:from\s+|import\s*\(\s*)['"][^'"]*(?:\/world\/|\/app\/|\/engine\/|\/avatar\/|content\/packs)/.test(capSrc), false);
 
   for (const rel of [
     'src/dev/showcase/ThermalPreview.js',
     'src/dev/showcase/WeatherPreview.js',
+    'src/dev/showcase/ExpressionPreview.js',
     'src/dev/showcase/MechanismPreview.js',
   ]) {
     const src = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
@@ -512,16 +513,35 @@ test('capability classification matches real adapter inputs, hides static stubs,
     assert.equal(supportsWeatherPreview(realPack.entries[0], packId), true);
     assert.equal(hasLiveWeatherAdapter({ id: 'c1_weather_empty' }, 'weather_fx'), false);
 
-    // Real single-pack hidden replacement parity (avatar_expression pack)
+    // Real single-pack live expression parity (avatar_expression pack: 17 paired entries)
     const exprPackId = 'pack_c7_race_facial_expressions';
     const [exprRec] = selectSources(packSources(), exprPackId);
     const exprBuilt = await buildCatalogIndex({ root: REPO_ROOT, cacheDir: tmpCache, onlyPack: exprPackId, workerCount: 1 });
     assert.equal(exprBuilt.stats.liveWeatherCount, 0);
-    assert.equal(exprBuilt.stats.hiddenReplacementCount, exprBuilt.stats.entryCount);
-    assert.ok(exprBuilt.stats.entryCount > 0);
+    assert.equal(exprBuilt.stats.entryCount, 17);
+    assert.equal(exprBuilt.stats.hiddenReplacementCount, 0);
+    assert.equal(exprBuilt.stats.visibleEntryCount, 17);
     const exprDec = decodeCatalogIndex(exprBuilt.payload, [exprRec]);
-    assert.equal(filterCatalogItems(exprDec.items).length, 0);
-    assert.equal(filterCatalogItems(exprDec.items, { showHiddenReplacements: true }).length, exprBuilt.stats.entryCount);
+    assert.equal(filterCatalogItems(exprDec.items).length, 17);
+    assert.equal(filterCatalogItems(exprDec.items, { capabilityFilter: 'expression' }).length, 17);
+    assert.equal(filterCatalogItems(exprDec.items, { capabilityFilter: 'weather' }).length, 0);
+    assert.equal(filterCatalogItems(exprDec.items, { showHiddenReplacements: true }).length, 17);
+    for (const item of exprDec.items) {
+      assert.equal((item.capabilityFlags & CAPABILITY_FLAGS.LIVE_EXPRESSION) !== 0, true, item.entry.id);
+      assert.equal(item.hasLiveWeather, false, item.entry.id);
+      assert.equal(item.hiddenByDefault, false, item.entry.id);
+    }
+    // Missing-metadata facial fixture stays rejected and hidden by default
+    const missingMetaFace = classifyEntryCapabilities(exprPackId, {
+      id: 'c7_face_human',
+      name: '缺元数据表情',
+      category: 'creature',
+    });
+    assert.equal(missingMetaFace.replacementSystem, 'avatar_expression');
+    assert.equal(missingMetaFace.hasLiveExpression, false);
+    assert.equal(missingMetaFace.hasLiveWeather, false);
+    assert.equal(missingMetaFace.hiddenByDefault, true);
+    assert.equal((missingMetaFace.flags & CAPABILITY_FLAGS.HIDDEN_REPLACEMENT) !== 0, true);
   } finally {
     fs.rmSync(tmpCache, { recursive: true, force: true });
   }
@@ -535,6 +555,10 @@ test('stale v1 catalog index payloads are recognized, rejected, and invalidated 
   assert.equal(info.ok, false);
   assert.equal(info.reason, 'stale_schema');
   assert.equal(info.version, 1);
+
+  const staleV2 = { v: 2, probed: true, domains: [], categories: [], tags: [], systems: [], packs: [], entries: [] };
+  assert.equal(isCatalogIndexCurrent(staleV2), false);
+  assert.equal(inspectCatalogIndexPayload(staleV2).reason, 'stale_schema');
 
   assert.equal(inspectCatalogIndexPayload(null).reason, 'invalid_payload');
   assert.equal(inspectCatalogIndexPayload({ v: CATALOG_INDEX_SCHEMA_VERSION }).reason, 'invalid_payload');
@@ -629,6 +653,9 @@ test('hidden replacement deep-link shows explanation banner and advanced setting
       replacementSystem: 'avatar_expression',
       hiddenByDefault: true,
     };
+    const hiddenCheck = classifyEntryCapabilities(hiddenItem.packId, hiddenItem.entry);
+    assert.equal(hiddenCheck.hasLiveExpression, false);
+    assert.equal(hiddenCheck.hiddenByDefault, true);
     const normalItem = {
       packId: 'pack_c1_flora_instanced_botany',
       domain: 'flora',

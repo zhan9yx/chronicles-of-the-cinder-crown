@@ -612,8 +612,12 @@ test('Static boundaries: production consumers are wired, lazy imports preserved,
   assert.match(weatherSrc, /export function supportsWeatherPreview\s*\(/);
   assert.match(weatherSrc, /export async function buildWeatherPreview[\s\S]*?supportsWeatherPreview\s*\(/);
 
+  const exprSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/dev/showcase/ExpressionPreview.js'), 'utf8');
+  assert.match(exprSrc, /export async function buildExpressionPreview[\s\S]*?hasLiveExpressionAdapter\s*\(/);
+
   const viewerSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/dev/assetViewerApp.js'), 'utf8');
   assert.equal(/import\s+[^;]*WeatherPreview\.js/.test(viewerSrc), false, 'WeatherPreview stays lazy');
+  assert.equal(/import\s+[^;]*ExpressionPreview\.js/.test(viewerSrc), false, 'ExpressionPreview stays lazy');
 
   const viewsSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/dev/uiPreviewViews.js'), 'utf8');
   assert.equal(scanModuleImports(viewsSrc).hasTopLevelAwait, false);
@@ -643,11 +647,13 @@ test('Static boundaries: production consumers are wired, lazy imports preserved,
   assert.deepEqual(Object.keys(VIEW_SELECTORS).sort(), [...PREVIEW_VIEWS].sort());
 });
 
-test('WeatherPreview: buildWeatherPreview enforces supportsWeatherPreview across 42 live and 108 hidden entries', async () => {
+test('WeatherPreview: buildWeatherPreview enforces supportsWeatherPreview across 42 live weather, 17 live expression, and 91 hidden entries', async () => {
   const allSources = packSources();
   let liveWeatherCount = 0;
+  let liveExpressionCount = 0;
   let hiddenReplacementCount = 0;
   const sampleLive = new Map();
+  let sampleExpression = null;
   let sampleHidden = null;
 
   for (const rec of allSources) {
@@ -656,10 +662,19 @@ test('WeatherPreview: buildWeatherPreview enforces supportsWeatherPreview across
       const cap = classifyEntryCapabilities(rec.packId, entry, { hasBakedAO: true });
       if (cap.hasLiveWeather) {
         liveWeatherCount += 1;
+        assert.equal(cap.hasLiveExpression, false, `${rec.packId}:${entry.id} must not overlap expression`);
         assert.equal(supportsWeatherPreview(entry, rec.packId), true, `${rec.packId}:${entry.id} with packId`);
         assert.equal(supportsWeatherPreview(entry), true, `${rec.packId}:${entry.id} without packId`);
         const bucket = entry.recipeFamily || (rec.packId.startsWith('pack_c1_') ? 'c1_curtain' : 'other_curtain');
         if (!sampleLive.has(bucket)) sampleLive.set(bucket, { packId: rec.packId, entry });
+      }
+      if (cap.hasLiveExpression) {
+        liveExpressionCount += 1;
+        assert.equal(cap.replacementSystem, 'avatar_expression', `${rec.packId}:${entry.id}`);
+        assert.equal(cap.hasLiveWeather, false, `${rec.packId}:${entry.id}`);
+        assert.equal(cap.hiddenByDefault, false, `${rec.packId}:${entry.id}`);
+        assert.equal(supportsWeatherPreview(entry, rec.packId), false, `expression ${rec.packId}:${entry.id} is not weather`);
+        if (!sampleExpression) sampleExpression = { packId: rec.packId, entry };
       }
       if (cap.hiddenByDefault) {
         hiddenReplacementCount += 1;
@@ -670,11 +685,14 @@ test('WeatherPreview: buildWeatherPreview enforces supportsWeatherPreview across
   }
 
   assert.equal(liveWeatherCount, 42, `expected 42 real live weather entries, got ${liveWeatherCount}`);
-  assert.equal(hiddenReplacementCount, 108, `expected 108 real hidden replacement entries, got ${hiddenReplacementCount}`);
+  assert.equal(liveExpressionCount, 17, `expected 17 real live expression entries, got ${liveExpressionCount}`);
+  assert.equal(hiddenReplacementCount, 91, `expected 91 real hidden replacement entries, got ${hiddenReplacementCount}`);
+  assert.equal(liveWeatherCount + liveExpressionCount, 59);
   assert.ok(sampleLive.has('c1_curtain'));
   assert.ok(sampleLive.has('water_flow'));
   assert.ok(sampleLive.has('cascade_mist'));
   assert.ok(sampleLive.has('atmosphere_particle'));
+  assert.ok(sampleExpression);
   assert.ok(sampleHidden);
 
   // Build representative real weather entries and dispose cleanly.
@@ -683,6 +701,19 @@ test('WeatherPreview: buildWeatherPreview enforces supportsWeatherPreview across
     assert.ok(built.handle.nativePreview);
     built.handle.dispose();
   }
+
+  // Real avatar_expression entry is rejected by WeatherPreview, and missing-metadata fixture stays hidden.
+  await assert.rejects(
+    buildWeatherPreview(sampleExpression.entry, { packId: sampleExpression.packId }),
+    (err) => err?.reason === 'unsupported_weather_preview' && /气象/.test(err.message)
+  );
+  const brokenExpression = classifyEntryCapabilities(sampleExpression.packId, {
+    ...sampleExpression.entry,
+    facialExpressionMeta: undefined,
+  });
+  assert.equal(brokenExpression.hasLiveExpression, false);
+  assert.equal(brokenExpression.hasLiveWeather, false);
+  assert.equal(brokenExpression.hiddenByDefault, true);
 
   // Real hidden replacement stub is rejected before building preview.
   await assert.rejects(
