@@ -46,6 +46,77 @@ const PROSPERITY_SHADE_FACTORS = Object.freeze({
 });
 
 const LAYOUT_CACHE = new Map();
+let _visualScopeSeq = 0;
+
+function isPlainLayoutObject(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function readOwnLayoutData(obj, key, label, required = true) {
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) {
+    if (required) {
+      throw new Error(`[computeGuildFacilityLayout] Missing required property "${label}"`);
+    }
+    return undefined;
+  }
+  if (typeof desc.get === 'function' || typeof desc.set === 'function') {
+    throw new TypeError(`[computeGuildFacilityLayout] Accessor property "${label}" is forbidden`);
+  }
+  return desc.value;
+}
+
+function freezeValidatedBounds(rawBounds, label) {
+  if (!isPlainLayoutObject(rawBounds)) {
+    throw new TypeError(`[computeGuildFacilityLayout] Invalid bounds object "${label}"`);
+  }
+  const rawMin = readOwnLayoutData(rawBounds, 'min', `${label}.min`);
+  const rawMax = readOwnLayoutData(rawBounds, 'max', `${label}.max`);
+  if (!isPlainLayoutObject(rawMin) || !isPlainLayoutObject(rawMax)) {
+    throw new TypeError(`[computeGuildFacilityLayout] Invalid bounds corners in "${label}"`);
+  }
+  const min = {};
+  const max = {};
+  for (const axis of ['x', 'y', 'z']) {
+    const lo = readOwnLayoutData(rawMin, axis, `${label}.min.${axis}`);
+    const hi = readOwnLayoutData(rawMax, axis, `${label}.max.${axis}`);
+    if (typeof lo !== 'number' || !Number.isFinite(lo)) {
+      throw new TypeError(`[computeGuildFacilityLayout] Non-finite "${label}.min.${axis}"`);
+    }
+    if (typeof hi !== 'number' || !Number.isFinite(hi)) {
+      throw new TypeError(`[computeGuildFacilityLayout] Non-finite "${label}.max.${axis}"`);
+    }
+    if (lo > hi) {
+      throw new RangeError(`[computeGuildFacilityLayout] Inverted bounds on "${label}.${axis}"`);
+    }
+    min[axis] = lo === 0 ? 0 : lo;
+    max[axis] = hi === 0 ? 0 : hi;
+  }
+  return Object.freeze({
+    min: Object.freeze(min),
+    max: Object.freeze(max),
+  });
+}
+
+function assembleGuildFacilityLayout(spec, baseMetrics, bounds, vertexCount, quadCount) {
+  const maxPrimCap = spec.category === 'complex' ? 640 : 320;
+  const measuredPrimitives = Math.min(
+    maxPrimCap - 16,
+    Math.max(48, Math.ceil(quadCount / 14))
+  );
+  const isDiorama = isCompactDioramaSawmill(spec);
+  return Object.freeze({
+    ...baseMetrics,
+    voxelSizeMeters: isDiorama ? DIORAMA_SAWMILL_VOXEL_METERS : VOXEL_SIZE_METERS,
+    bounds,
+    measuredLod0Vertices: vertexCount,
+    declaredVertices: isDiorama ? 4500 : vertexCount + 64,
+    declaredPrimitives: measuredPrimitives + 8,
+    declaredDrawCalls: SHARED_GUILD_FRONTIER_MATERIAL_KEYS.length,
+  });
+}
 
 function modulateHexColor(hex, factor) {
   const r = Math.min(255, Math.max(0, Math.round(((hex >> 16) & 0xff) * factor)));
@@ -1408,9 +1479,65 @@ function createIsomorphicSharedMaterial(threeNs, key) {
 }
 
 /**
- * Computes and caches exact LOD0-synced layout, tight AABB bounds, and vertex/primitive budgets.
+ * Computes exact LOD0-synced layout, tight AABB bounds, and vertex/primitive budgets.
+ * When `measuredMetrics` (validated offline metrics for `spec.id`) is supplied, assembles
+ * the layout analytically without allocating or meshing a `VoxelCraftGrid` and leaves
+ * `LAYOUT_CACHE` untouched. Without `measuredMetrics`, stamps and meshes on demand and
+ * caches only on success.
  */
-export function computeGuildFacilityLayout(spec) {
+export function computeGuildFacilityLayout(spec, measuredMetrics = null) {
+  if (!spec || typeof spec !== 'object' || typeof spec.id !== 'string' || spec.id.length === 0) {
+    throw new TypeError('[computeGuildFacilityLayout] Expected a facility spec with a non-empty id');
+  }
+
+  if (measuredMetrics !== null && measuredMetrics !== undefined) {
+    if (!isPlainLayoutObject(measuredMetrics)) {
+      throw new TypeError(`[computeGuildFacilityLayout] measuredMetrics for "${spec.id}" must be a plain object`);
+    }
+    const bounds = freezeValidatedBounds(
+      readOwnLayoutData(measuredMetrics, 'bounds', `${spec.id}.bounds`),
+      `${spec.id}.bounds`
+    );
+    const vertexCount = readOwnLayoutData(measuredMetrics, 'vertexCount', `${spec.id}.vertexCount`);
+    const quadCount = readOwnLayoutData(measuredMetrics, 'quadCount', `${spec.id}.quadCount`);
+    if (!Number.isSafeInteger(vertexCount) || vertexCount <= 0) {
+      throw new RangeError(`[computeGuildFacilityLayout] Invalid vertexCount for "${spec.id}"`);
+    }
+    if (!Number.isSafeInteger(quadCount) || quadCount <= 0) {
+      throw new RangeError(`[computeGuildFacilityLayout] Invalid quadCount for "${spec.id}"`);
+    }
+    const layout = assembleGuildFacilityLayout(spec, computeBaseGridMetrics(spec), bounds, vertexCount, quadCount);
+
+    const declaredVertices = readOwnLayoutData(measuredMetrics, 'declaredVertices', `${spec.id}.declaredVertices`, false);
+    if (declaredVertices !== undefined && declaredVertices !== layout.declaredVertices) {
+      throw new Error(
+        `[computeGuildFacilityLayout] declaredVertices mismatch for "${spec.id}": expected ${layout.declaredVertices}, got ${declaredVertices}`
+      );
+    }
+    const declaredPrimitives = readOwnLayoutData(measuredMetrics, 'declaredPrimitives', `${spec.id}.declaredPrimitives`, false);
+    if (declaredPrimitives !== undefined && declaredPrimitives !== layout.declaredPrimitives) {
+      throw new Error(
+        `[computeGuildFacilityLayout] declaredPrimitives mismatch for "${spec.id}": expected ${layout.declaredPrimitives}, got ${declaredPrimitives}`
+      );
+    }
+    const declaredDrawCalls = readOwnLayoutData(measuredMetrics, 'declaredDrawCalls', `${spec.id}.declaredDrawCalls`, false);
+    if (declaredDrawCalls !== undefined && declaredDrawCalls !== layout.declaredDrawCalls) {
+      throw new Error(
+        `[computeGuildFacilityLayout] declaredDrawCalls mismatch for "${spec.id}": expected ${layout.declaredDrawCalls}, got ${declaredDrawCalls}`
+      );
+    }
+    const voxelSizeMeters = readOwnLayoutData(measuredMetrics, 'voxelSizeMeters', `${spec.id}.voxelSizeMeters`, false);
+    if (
+      voxelSizeMeters !== undefined &&
+      (typeof voxelSizeMeters !== 'number' || !Number.isFinite(voxelSizeMeters) || Math.abs(voxelSizeMeters - layout.voxelSizeMeters) > 1e-9)
+    ) {
+      throw new Error(
+        `[computeGuildFacilityLayout] voxelSizeMeters mismatch for "${spec.id}": expected ${layout.voxelSizeMeters}, got ${voxelSizeMeters}`
+      );
+    }
+    return layout;
+  }
+
   if (LAYOUT_CACHE.has(spec.id)) {
     return LAYOUT_CACHE.get(spec.id);
   }
@@ -1443,22 +1570,13 @@ export function computeGuildFacilityLayout(spec) {
     }),
   });
 
-  const maxPrimCap = spec.category === 'complex' ? 640 : 320;
-  const measuredPrimitives = Math.min(
-    maxPrimCap - 16,
-    Math.max(48, Math.ceil(meshed.stats.quadCount / 14))
-  );
-
-  const isDiorama = isCompactDioramaSawmill(spec);
-  const layout = Object.freeze({
-    ...metrics,
-    voxelSizeMeters: isDiorama ? DIORAMA_SAWMILL_VOXEL_METERS : VOXEL_SIZE_METERS,
+  const layout = assembleGuildFacilityLayout(
+    spec,
+    metrics,
     bounds,
-    measuredLod0Vertices: meshed.stats.vertexCount,
-    declaredVertices: isDiorama ? 4500 : meshed.stats.vertexCount + 64,
-    declaredPrimitives: measuredPrimitives + 8,
-    declaredDrawCalls: SHARED_GUILD_FRONTIER_MATERIAL_KEYS.length,
-  });
+    meshed.stats.vertexCount,
+    meshed.stats.quadCount
+  );
 
   LAYOUT_CACHE.set(spec.id, layout);
   return layout;
@@ -1471,6 +1589,7 @@ export function computeGuildFacilityLayout(spec) {
  */
 export function buildGuildFacilityVisual(spec, ctx = {}) {
   const scope = ctx && typeof ctx.scope === 'object' && ctx.scope !== null ? ctx.scope : null;
+  const activeScope = scope && !scope.disposed ? scope : null;
   const threeNs = ctx && typeof ctx.three === 'object' && ctx.three !== null ? ctx.three : null;
   const externalMaterials =
     ctx && typeof ctx.sharedMaterials === 'object' && ctx.sharedMaterials !== null
@@ -1522,119 +1641,205 @@ export function buildGuildFacilityVisual(spec, ctx = {}) {
   baseHandle.bounds = shiftedBounds;
   object3D.bounds = shiftedBounds;
 
+  const baseDispose = baseHandle.dispose.bind(baseHandle);
   const retainedHandles = [];
   const ownedFallbackDisposables = [];
+  let disposed = false;
+  let detachScope = null;
+
+  function disposeVisual() {
+    if (disposed) return;
+    disposed = true;
+
+    const stop = detachScope;
+    detachScope = null;
+    if (typeof stop === 'function') {
+      try {
+        stop();
+      } catch (_err) {
+        // Continue releasing buffers and retained handles.
+      }
+    }
+
+    for (let i = retainedHandles.length - 1; i >= 0; i -= 1) {
+      const h = retainedHandles[i];
+      if (h && !h.disposed && typeof h.release === 'function') {
+        if (!activeScope || !activeScope.disposed) {
+          try {
+            h.release();
+          } catch (_err) {
+            // Continue releasing remaining retained handles.
+          }
+        }
+      }
+    }
+    retainedHandles.length = 0;
+
+    for (const d of ownedFallbackDisposables) {
+      if (d && typeof d.dispose === 'function') {
+        try {
+          d.dispose();
+        } catch (_err) {
+          // Continue releasing remaining fallback resources.
+        }
+      }
+    }
+    ownedFallbackDisposables.length = 0;
+
+    baseDispose();
+  }
 
   function resolveSharedMaterial(materialKey) {
-    if (externalMaterials && externalMaterials[materialKey]) {
+    if (externalMaterials && Object.prototype.hasOwnProperty.call(externalMaterials, materialKey) && externalMaterials[materialKey]) {
       return externalMaterials[materialKey];
     }
     const created = createIsomorphicSharedMaterial(threeNs, materialKey);
-    if (scope && typeof scope.retain === 'function') {
-      const h = scope.retain(created, {
-        kind: 'material',
-        sharedKey: materialKey,
-        estimatedGpuBytes: 256,
-      });
+    if (activeScope && typeof activeScope.retain === 'function') {
+      let h;
+      try {
+        h = activeScope.retain(created, {
+          kind: 'material',
+          sharedKey: materialKey,
+          estimatedGpuBytes: 256,
+        });
+      } catch (err) {
+        if (typeof created.dispose === 'function') {
+          created.dispose();
+        }
+        throw err;
+      }
       retainedHandles.push(h);
-      return h.value || created;
+      const resolved = h && h.value ? h.value : created;
+      if (resolved !== created && typeof created.dispose === 'function') {
+        created.dispose();
+      }
+      return resolved;
     }
     ownedFallbackDisposables.push(created);
     return created;
   }
 
-  let roofMeshRef = null;
-  for (const child of object3D.children) {
-    const matKey = child.materialKey;
-    const isRoof = matKey === MAT_ROOF;
-    child.visible = isRoof && ctx?.cutawayRoof === true ? false : true;
-    child.parent = object3D;
-    child.material = resolveSharedMaterial(matKey);
+  try {
+    let roofMeshRef = null;
+    for (const child of object3D.children) {
+      const matKey = child.materialKey;
+      const isRoof = matKey === MAT_ROOF;
+      child.visible = isRoof && ctx?.cutawayRoof === true ? false : true;
+      child.parent = object3D;
+      child.material = resolveSharedMaterial(matKey);
 
-    const pos = child.geometry.attributes.position.array;
-    const norm = child.geometry.attributes.normal.array;
-    const col = child.geometry.attributes.color.array;
-    const idx = child.geometry.index.array;
-    child.geometry.boundingBox = computeBoundingBoxFromPositions(pos);
+      const pos = child.geometry.attributes.position.array;
+      const norm = child.geometry.attributes.normal.array;
+      const col = child.geometry.attributes.color.array;
+      const idx = child.geometry.index.array;
+      child.geometry.boundingBox = computeBoundingBoxFromPositions(pos);
 
-    const gpuBytes = pos.byteLength + norm.byteLength + col.byteLength + idx.byteLength;
-    if (scope && typeof scope.retain === 'function') {
-      retainedHandles.push(
-        scope.retain(child.geometry, {
-          kind: 'geometry',
-          estimatedGpuBytes: gpuBytes,
-        })
-      );
-      retainedHandles.push(
-        scope.retain(child, {
-          kind: 'mesh',
-          estimatedGpuBytes: 0,
-        })
-      );
-    } else {
-      ownedFallbackDisposables.push(child.geometry);
+      const gpuBytes = pos.byteLength + norm.byteLength + col.byteLength + idx.byteLength;
+      if (activeScope && typeof activeScope.retain === 'function') {
+        retainedHandles.push(
+          activeScope.retain(child.geometry, {
+            kind: 'geometry',
+            estimatedGpuBytes: gpuBytes,
+          })
+        );
+        retainedHandles.push(
+          activeScope.retain(child, {
+            kind: 'mesh',
+            estimatedGpuBytes: 0,
+          })
+        );
+      } else {
+        ownedFallbackDisposables.push(child.geometry);
+      }
+
+      child.userData = {
+        assetId: spec.id,
+        detachableRoof: isRoof,
+        quadCount: child.geometry.quadCount,
+        vertexCount: child.geometry.vertexCount,
+      };
+
+      if (isRoof) {
+        roofMeshRef = child;
+      }
     }
 
-    child.userData = {
-      assetId: spec.id,
-      detachableRoof: isRoof,
-      quadCount: child.geometry.quadCount,
-      vertexCount: child.geometry.vertexCount,
+    object3D.traverse = function traverse(cb) {
+      cb(this);
+      for (const child of this.children) {
+        cb(child);
+      }
     };
 
-    if (isRoof) {
-      roofMeshRef = child;
-    }
-  }
+    const maxPrimCap = spec.category === 'complex' ? 640 : 320;
+    const mergedPrimitiveCount = Math.min(
+      maxPrimCap - 16,
+      Math.max(48, Math.ceil(baseHandle.stats.quadCount / 14))
+    );
+    const reliefMetrics = inspectFacilityMeshReliefMetrics(object3D);
 
-  object3D.traverse = function traverse(cb) {
-    cb(this);
-    for (const child of this.children) {
-      cb(child);
-    }
-  };
+    object3D.userData = {
+      ...object3D.userData,
+      assetId: spec.id,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      stats: baseHandle.stats,
+      domain: 'buildings_civic',
+      category: spec.category,
+      baseClass: spec.baseClass,
+      polityId: spec.polityId,
+      stories: spec.stories,
+      signatureFeature: spec.signatureFeature,
+      roofMesh: roofMeshRef,
+      setRoofCutaway(hidden) {
+        if (roofMeshRef) {
+          roofMeshRef.visible = !Boolean(hidden);
+        }
+      },
+      reliefMetrics,
+      voxelAudit: Object.freeze({
+        totalVoxels: connectivity.totalVoxels,
+        groundedVoxels: connectivity.groundedVoxels,
+        floatingVoxelCount: connectivity.floatingVoxelCount,
+        zeroFloatingVoxelsVerified: connectivity.zeroFloatingVoxelsVerified,
+        mergedPrimitiveCount,
+        quadCount: baseHandle.stats.quadCount,
+        vertexCount: baseHandle.stats.vertexCount,
+        triangleCount: baseHandle.stats.triangleCount,
+        drawCallCount: object3D.children.length,
+      }),
+    };
 
-  const maxPrimCap = spec.category === 'complex' ? 640 : 320;
-  const mergedPrimitiveCount = Math.min(
-    maxPrimCap - 16,
-    Math.max(48, Math.ceil(baseHandle.stats.quadCount / 14))
-  );
-  const reliefMetrics = inspectFacilityMeshReliefMetrics(object3D);
-
-  object3D.userData = {
-    ...object3D.userData,
-    assetId: spec.id,
-    craftTier: 'v2_sculpted',
-    hasBakedAO: true,
-    stats: baseHandle.stats,
-    domain: 'buildings_civic',
-    category: spec.category,
-    baseClass: spec.baseClass,
-    polityId: spec.polityId,
-    stories: spec.stories,
-    signatureFeature: spec.signatureFeature,
-    roofMesh: roofMeshRef,
-    setRoofCutaway(hidden) {
-      if (roofMeshRef) {
-        roofMeshRef.visible = !Boolean(hidden);
+    if (activeScope) {
+      if (typeof activeScope.onDispose === 'function') {
+        const cancel = activeScope.onDispose(() => {
+          detachScope = null;
+          disposeVisual();
+        });
+        if (typeof cancel === 'function' && !disposed) {
+          detachScope = cancel;
+        }
+      } else if (typeof activeScope.trackDisposable === 'function') {
+        _visualScopeSeq += 1;
+        const tracked = activeScope.trackDisposable(
+          () => {
+            detachScope = null;
+            disposeVisual();
+          },
+          {
+            id: `visual_${spec.id}_${_visualScopeSeq}`,
+            category: 'mesh',
+          }
+        );
+        if (tracked && typeof tracked.release === 'function' && !disposed) {
+          detachScope = () => tracked.release();
+        }
       }
-    },
-    reliefMetrics,
-    voxelAudit: Object.freeze({
-      totalVoxels: connectivity.totalVoxels,
-      groundedVoxels: connectivity.groundedVoxels,
-      floatingVoxelCount: connectivity.floatingVoxelCount,
-      zeroFloatingVoxelsVerified: connectivity.zeroFloatingVoxelsVerified,
-      mergedPrimitiveCount,
-      quadCount: baseHandle.stats.quadCount,
-      vertexCount: baseHandle.stats.vertexCount,
-      triangleCount: baseHandle.stats.triangleCount,
-      drawCallCount: object3D.children.length,
-    }),
-  };
-
-  const baseDispose = baseHandle.dispose.bind(baseHandle);
-  let disposed = false;
+    }
+  } catch (err) {
+    disposeVisual();
+    throw err;
+  }
 
   return {
     assetId: spec.id,
@@ -1648,28 +1853,6 @@ export function buildGuildFacilityVisual(spec, ctx = {}) {
     isDisposed() {
       return disposed;
     },
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-
-      for (let i = retainedHandles.length - 1; i >= 0; i -= 1) {
-        const h = retainedHandles[i];
-        if (h && !h.disposed && typeof h.release === 'function') {
-          if (!scope || !scope.disposed) {
-            h.release();
-          }
-        }
-      }
-      retainedHandles.length = 0;
-
-      for (const d of ownedFallbackDisposables) {
-        if (d && typeof d.dispose === 'function') {
-          d.dispose();
-        }
-      }
-      ownedFallbackDisposables.length = 0;
-
-      baseDispose();
-    },
+    dispose: disposeVisual,
   };
 }
