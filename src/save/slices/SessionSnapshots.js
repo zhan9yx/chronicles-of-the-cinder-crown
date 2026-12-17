@@ -4,6 +4,7 @@ import { compileSlicePlan } from './SlicePlan.js';
 
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const synchronous = fn => typeof fn === 'function' && fn.constructor === Function;
+const CLEANUP_HOOKS = ['abort', 'cancel', 'dispose'];
 
 // JSON.stringify would silently replace non-finite numbers, omit properties and
 // run accessors. Copy data fields only, including repeated, non-cyclic subtrees.
@@ -136,6 +137,19 @@ function checkResult(result) {
   }
 }
 
+function discard(steps, failures = []) {
+  for (let index = steps.length - 1; index >= 0; index -= 1) {
+    const step = steps[index];
+    try {
+      const hook = CLEANUP_HOOKS.find(name => step[name] !== undefined);
+      if (hook) checkResult(step[hook]());
+    } catch (failure) {
+      failures.push(failure?.message || String(failure));
+    }
+  }
+  return failures;
+}
+
 function commit(steps) {
   const started = [];
   try {
@@ -152,6 +166,7 @@ function commit(steps) {
         failures.push(failure?.message || String(failure));
       }
     }
+    discard(steps.slice(started.length), failures);
     if (failures.length) throw Error('ROLLBACK_FAILED ' + [error?.message ?? error, ...failures].join(', '));
     throw error;
   }
@@ -163,6 +178,8 @@ function commit(steps) {
  * supplies both writers. Undefined retains the prior slice, null clears it.
  * Pass the prior projection explicitly. No save data survives a session switch.
  * prepare(value, ctx) must stage a reversible change without touching live state.
+ * Provide an optional synchronous abort, cancel, or dispose hook to release staged
+ * state if restore fails before apply() starts; rollback() runs only after apply().
  */
 export class SessionSnapshots {
   #plan;
@@ -214,15 +231,24 @@ export class SessionSnapshots {
       if (result?.ok !== true) throw Error('INVALID_MIGRATION');
       const envelope = snapshot(result.envelope);
       const steps = [];
-      for (const def of this.#plan) {
-        const value = resolve(envelope, def);
-        if (value === undefined) continue;
-        const step = def.prepare(value, ctx);
-        checkResult(step);
-        if (!synchronous(step?.apply) || !synchronous(step?.rollback)) {
-          throw Error('Invalid transaction ' + def.key);
+      try {
+        for (const def of this.#plan) {
+          const value = resolve(envelope, def);
+          if (value === undefined) continue;
+          const step = def.prepare(value, ctx);
+          checkResult(step);
+          if (!synchronous(step?.apply) || !synchronous(step?.rollback) ||
+              CLEANUP_HOOKS.some(name => step[name] !== undefined && !synchronous(step[name]))) {
+            throw Error('Invalid transaction ' + def.key);
+          }
+          steps.push(step);
         }
-        steps.push(step);
+      } catch (error) {
+        const failures = discard(steps);
+        if (failures.length) {
+          throw Error('PREPARE_CLEANUP_FAILED ' + [error?.message || String(error), ...failures].join(', '));
+        }
+        throw error;
       }
       return commit(steps);
     });

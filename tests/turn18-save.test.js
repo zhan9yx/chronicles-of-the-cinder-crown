@@ -1004,3 +1004,185 @@ test('RegionSubjectKey maps persistence, subscription, encoded, and subjectKey f
     'non_finite_number'
   );
 });
+
+test('SessionSnapshots cleans up prepared unapplied steps in LIFO order without masking errors or mutating live state', (t) => {
+  const identity = (envelope) => ({ ok: true, envelope });
+  const makeDef = (key, prepare, aliases = []) => ({
+    key,
+    aliases,
+    version: 1,
+    read: () => null,
+    prepare,
+  });
+
+  // 1. LIFO cleanup across abort/cancel/dispose; skips rollback on unapplied slices; preserves `this` and live state;
+  //    when multiple hooks exist on one step, invokes only the highest-priority hook (abort).
+  const events = [];
+  const live = { state: 'original', nested: { count: 1 } };
+  const liveBefore = cloneJson(live);
+  let tailBehavior = () => { throw new Error('later_prepare_boom'); };
+  let stepOneSelf = null;
+
+  const api = new SessionSnapshots({
+    plan: [
+      makeDef('plainOnly', () => ({
+        apply() { events.push('apply:plainOnly'); live.state = 'mutated_plain'; },
+        rollback() { events.push('rollback:plainOnly'); live.state = 'rolled_plain'; },
+      })),
+      makeDef('first', () => {
+        const tx = {
+          tag: 'first_tx',
+          apply() { events.push('apply:first'); live.state = 'mutated_first'; },
+          rollback() { events.push('rollback:first'); },
+          abort() { stepOneSelf = this.tag; events.push('abort:first'); },
+          dispose() { events.push('dispose:first_should_not_run'); },
+        };
+        return Object.freeze(tx);
+      }),
+      makeDef('second', () => ({
+        apply() { events.push('apply:second'); live.state = 'mutated_second'; },
+        rollback() { events.push('rollback:second'); },
+        cancel() { events.push('cancel:second'); return { ok: true }; },
+      })),
+      makeDef('third', () => ({
+        apply() { events.push('apply:third'); live.state = 'mutated_third'; },
+        rollback() { events.push('rollback:third'); },
+        dispose() { events.push('dispose:third'); },
+      })),
+      makeDef('tail', () => tailBehavior(), ['legacyTail']),
+    ],
+    migrate: identity,
+  });
+
+  const payload = { plainOnly: 1, first: 2, second: 3, third: 4, tail: 5 };
+  const thrown = api.restore(payload, live);
+  assert.deepEqual(thrown, { ok: false, reason: 'later_prepare_boom' });
+  assert.deepEqual(events, ['dispose:third', 'cancel:second', 'abort:first']);
+  assert.equal(stepOneSelf, 'first_tx');
+  assert.deepEqual(live, liveBefore);
+
+  // 2. Non-throwing prepare rejections, invalid transaction shapes, and resolve conflicts also trigger LIFO cleanup.
+  const badPreparers = [
+    [() => ({ ok: false, reason: 'slice_denied' }), /slice_denied/],
+    [() => false, /SLICE_REJECTED/],
+    [() => ({ readOnlyProtected: true, code: 'LOCKED' }), /LOCKED/],
+    [() => null, /Invalid transaction tail/],
+    [() => ({ apply() {} }), /Invalid transaction tail/],
+    [() => ({ apply() {}, rollback() {}, abort: async () => {} }), /Invalid transaction tail/],
+    [() => Promise.resolve({ apply() {}, rollback() {} }), /ASYNC_SLICE/],
+  ];
+  for (const [fn, pattern] of badPreparers) {
+    events.length = 0;
+    tailBehavior = fn;
+    const res = api.restore(payload, live);
+    assert.equal(res.ok, false);
+    assert.match(res.reason, pattern);
+    assert.deepEqual(events, ['dispose:third', 'cancel:second', 'abort:first']);
+    assert.deepEqual(live, liveBefore);
+  }
+
+  events.length = 0;
+  tailBehavior = () => ({ apply() {}, rollback() {} });
+  const conflict = api.restore({ ...payload, legacyTail: 99 }, live);
+  assert.equal(conflict.ok, false);
+  assert.match(conflict.reason, /Conflicting slice tail/);
+  assert.deepEqual(events, ['dispose:third', 'cancel:second', 'abort:first']);
+  assert.deepEqual(live, liveBefore);
+
+  // 3. Successful restore invokes apply() only and never invokes pre-apply cleanup hooks.
+  events.length = 0;
+  const okRes = api.restore(payload, live);
+  assert.deepEqual(okRes, { ok: true });
+  assert.deepEqual(events, ['apply:plainOnly', 'apply:first', 'apply:second', 'apply:third']);
+
+  // 4. Cleanup throws/rejections are isolated so earlier steps still clean up and the original error is preserved.
+  const faultLog = [];
+  const faultyLive = { intact: true };
+  let failFaultyTail = true;
+  const faultyApi = new SessionSnapshots({
+    plan: [
+      makeDef('a', () => ({
+        apply() { faultLog.push('apply:a'); faultyLive.intact = false; },
+        rollback() { faultLog.push('rollback:a'); },
+        abort() { faultLog.push('abort:a'); },
+      })),
+      makeDef('b', () => ({
+        apply() { faultLog.push('apply:b'); },
+        rollback() { faultLog.push('rollback:b'); },
+        cancel() { faultLog.push('cancel:b'); return { ok: false, reason: 'cancel_b_refused' }; },
+      })),
+      makeDef('c', () => ({
+        apply() { faultLog.push('apply:c'); },
+        rollback() { faultLog.push('rollback:c'); },
+        dispose() { faultLog.push('dispose:c'); throw new Error('dispose_c_boom'); },
+      })),
+      makeDef('d', () => {
+        if (failFaultyTail) throw new Error('root_prepare_error');
+        return { apply() { faultLog.push('apply:d'); }, rollback() {} };
+      }),
+    ],
+    migrate: identity,
+  });
+
+  const faultRes = faultyApi.restore({ a: 1, b: 2, c: 3, d: 4 }, faultyLive);
+  assert.equal(faultRes.ok, false);
+  assert.equal(faultRes.reason, 'PREPARE_CLEANUP_FAILED root_prepare_error, dispose_c_boom, cancel_b_refused');
+  assert.deepEqual(faultLog, ['dispose:c', 'cancel:b', 'abort:a']);
+  assert.deepEqual(faultyLive, { intact: true });
+
+  // Busy guard is released even after cleanup throws, allowing a clean retry.
+  faultLog.length = 0;
+  failFaultyTail = false;
+  assert.deepEqual(faultyApi.restore({ a: 1, b: 2, c: 3, d: 4 }, faultyLive), { ok: true });
+  assert.deepEqual(faultLog, ['apply:a', 'apply:b', 'apply:c', 'apply:d']);
+
+  // 5. Mid-commit apply failure rolls back started steps and discards trailing prepared-but-unapplied steps in LIFO order.
+  const commitLog = [];
+  const commitApi = new SessionSnapshots({
+    plan: [
+      makeDef('s1', () => ({
+        apply() { commitLog.push('+s1'); },
+        rollback() { commitLog.push('-s1'); },
+        abort() { commitLog.push('abort:s1'); },
+      })),
+      makeDef('s2', () => ({
+        apply() { commitLog.push('+s2'); throw new Error('apply_s2_boom'); },
+        rollback() { commitLog.push('-s2'); },
+        abort() { commitLog.push('abort:s2'); },
+      })),
+      makeDef('s3', () => ({
+        apply() { commitLog.push('+s3'); },
+        rollback() { commitLog.push('-s3'); },
+        cancel() { commitLog.push('cancel:s3'); },
+      })),
+      makeDef('s4', () => ({
+        apply() { commitLog.push('+s4'); },
+        rollback() { commitLog.push('-s4'); },
+        dispose() { commitLog.push('dispose:s4'); },
+      })),
+    ],
+    migrate: identity,
+  });
+  const commitFail = commitApi.restore({ s1: 1, s2: 2, s3: 3, s4: 4 }, {});
+  assert.deepEqual(commitFail, { ok: false, reason: 'apply_s2_boom' });
+  assert.deepEqual(commitLog, ['+s1', '+s2', '-s2', '-s1', 'dispose:s4', 'cancel:s3']);
+
+  // 6. Real restoreServices: failing atomicWorld.prepare never invokes unapplied inventoryService.restore().
+  const game = makeSession(t, { worldId: WORLD_A, items: [{ id: 'sweet_forest_berry', quantity: 4 }] });
+  const baselineInv = game.inventoryService.serialize();
+  let invRestoreCalls = 0;
+  const origRestore = game.inventoryService.restore.bind(game.inventoryService);
+  game.inventoryService.restore = (snap) => {
+    invRestoreCalls += 1;
+    return origRestore(snap);
+  };
+  assert.throws(
+    () => restoreServices(game, {
+      inventoryService: baselineInv,
+      atomicWorld: { authority: { revision: baselineInv.revision + 1 }, resources: { sessionId: 'mismatch' } },
+    }),
+    /Unpaired port stock/
+  );
+  assert.equal(invRestoreCalls, 0);
+  assert.deepEqual(game.inventoryService.serialize(), baselineInv);
+});
