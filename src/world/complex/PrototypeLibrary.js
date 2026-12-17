@@ -41,6 +41,7 @@ const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const ID_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
 const HEX64_PATTERN = /^[0-9a-f]{64}$/;
 const LOD_LEVELS = Object.freeze([0, 1, 2]);
+const EXPECTED_LOD_VOXEL_SIZE_M = Object.freeze([0.1, 0.2, 0.25]);
 const MAX_ENTRIES = 1024;
 const MAX_PORTALS = 64;
 const MAX_MESH_DEPTH = 16;
@@ -83,6 +84,40 @@ const SUPPORTED_FORWARD_KEYS = Object.freeze([
 ]);
 
 const VALID_REVIEW_STATUSES = new Set(['verified', 'passed', 'failed', 'untested']);
+const NON_GEOMETRY_FINDING_CODES = new Set([
+  'missing_grid',
+  'invalid_grid',
+  'unknown_grid_cell',
+  'lod_walkability_mismatch',
+  'voxel_step_exceeds_capsule_max',
+  'invalid_digest',
+  'unexpected_grid_tag',
+  'duplicate_grid_inspection',
+  'grid_mutated_after_inspect',
+  'portal_blocked',
+  'portal_no_stance',
+]);
+const GRID_FINDING_CODES = new Set([
+  'missing_grid',
+  'invalid_grid',
+  'empty_grid',
+  'unknown_grid_cell',
+  'grid_size_mismatch',
+  'grid_size_not_divisible',
+  'lod_voxel_size_mismatch',
+  'voxel_size_exceeds_kernel_clamp',
+  'voxel_step_exceeds_capsule_max',
+  'unexpected_grid_tag',
+  'duplicate_grid_inspection',
+  'grid_mutated_after_inspect',
+  'mesh_grid_voxel_size_mismatch',
+  'mesh_grid_solid_mismatch',
+  'lod_walkability_mismatch',
+  'portal_off_face',
+  'portal_blocked',
+  'portal_no_stance',
+  'missing_lod',
+]);
 
 function hasOwn(obj, key) {
   return Object.prototype.hasOwnProperty.call(obj, key);
@@ -168,6 +203,86 @@ function sameSizeMm(a, b) {
     Math.round(a[0] * 1000) === Math.round(b[0] * 1000) &&
     Math.round(a[1] * 1000) === Math.round(b[1] * 1000) &&
     Math.round(a[2] * 1000) === Math.round(b[2] * 1000);
+}
+
+function computeExpectedGridDims(sizeM, voxelSizeMeters) {
+  if (
+    !Array.isArray(sizeM) || sizeM.length !== 3 ||
+    typeof voxelSizeMeters !== 'number' || !Number.isFinite(voxelSizeMeters) || voxelSizeMeters <= 0
+  ) {
+    return null;
+  }
+  const vsMm = Math.round(voxelSizeMeters * 1000);
+  if (vsMm <= 0 || Math.abs(voxelSizeMeters * 1000 - vsMm) > 1e-6) return null;
+  const dims = new Array(3);
+  for (let i = 0; i < 3; i += 1) {
+    const sizeMm = Math.round(sizeM[i] * 1000);
+    if (sizeMm <= 0 || sizeMm % vsMm !== 0) return null;
+    dims[i] = sizeMm / vsMm;
+  }
+  return Object.freeze(dims);
+}
+
+function gridMatchesSnapshot(grid, snap) {
+  if (!grid || !snap || typeof grid.isSolid !== 'function') {
+    return { ok: false, error: 'invalid_grid_reference' };
+  }
+  if (
+    grid.dimX !== snap.dimX ||
+    grid.dimY !== snap.dimY ||
+    grid.dimZ !== snap.dimZ ||
+    typeof grid.voxelSizeMeters !== 'number' ||
+    !Number.isFinite(grid.voxelSizeMeters) ||
+    Math.abs(grid.voxelSizeMeters - snap.voxelSizeMeters) > EPS
+  ) {
+    return { ok: false, mutated: true };
+  }
+  try {
+    for (let y = 0; y < snap.dimY; y += 1) {
+      for (let z = 0; z < snap.dimZ; z += 1) {
+        for (let x = 0; x < snap.dimX; x += 1) {
+          const cur = grid.isSolid(x, y, z) ? 1 : 0;
+          if (cur !== snap.isSolid(x, y, z)) {
+            return { ok: false, mutated: true };
+          }
+        }
+      }
+    }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+  return { ok: true, mutated: false };
+}
+
+function measureArrayBuffersBytes(arrays) {
+  const seen = new Set();
+  let bytes = 0;
+  for (let i = 0; i < arrays.length; i += 1) {
+    const arr = arrays[i];
+    if (!arr) continue;
+    const buf = arr.buffer;
+    if (!buf) {
+      if (Array.isArray(arr)) bytes += arr.length * 4;
+      continue;
+    }
+    if (!seen.has(buf)) {
+      seen.add(buf);
+      bytes += buf.byteLength;
+    }
+  }
+  return bytes;
+}
+
+function measureGeometryBytes(geo) {
+  if (!geo || typeof geo !== 'object') return 0;
+  const arrays = [];
+  if (geo.attributes && typeof geo.attributes === 'object') {
+    for (const attr of Object.values(geo.attributes)) {
+      if (attr?.array) arrays.push(attr.array);
+    }
+  }
+  if (geo.index?.array) arrays.push(geo.index.array);
+  return measureArrayBuffersBytes(arrays);
 }
 
 function moduleKey(planId, revision, moduleId) {
@@ -557,8 +672,10 @@ function computeMeshBounds(buckets) {
   let totalTriangles = 0;
   let nonFinite = false;
 
+  const arrays = [];
   for (let i = 0; i < buckets.length; i += 1) {
     const b = buckets[i];
+    arrays.push(b.positions, b.normals, b.colors, b.indices);
     const pos = b.positions;
     const len = b.vertexCount * 3;
     totalVertices += b.vertexCount;
@@ -582,6 +699,7 @@ function computeMeshBounds(buckets) {
   return {
     totalVertices,
     totalTriangles,
+    bufferBytes: measureArrayBuffersBytes(arrays),
     nonFinite,
     min: totalVertices > 0 && !nonFinite ? Object.freeze([minX, minY, minZ]) : null,
     max: totalVertices > 0 && !nonFinite ? Object.freeze([maxX, maxY, maxZ]) : null,
@@ -708,6 +826,7 @@ function measurePortalOnGrid(portal, snap, surface, comp, sizeM, profile) {
       vertical: true,
       offFace,
       extendsOutsideCellY: true,
+      extendsAboveCellY: spec.sign > 0,
       requiresNeighborCell: true,
       openWidthM: openCells > 0 ? roundMm(Math.sqrt(openCells) * vs) : 0,
       openAreaM2,
@@ -731,8 +850,9 @@ function measurePortalOnGrid(portal, snap, surface, comp, sizeM, profile) {
   const uMax = Math.min(tanDim - 1, Math.ceil((portal.centerM[tanAxis] + portal.widthM * 0.5 - tanOrigin) / vs - EPS) - 1);
   const winBottomM = portal.centerM[1] - portal.heightM * 0.5;
   const winTopM = portal.centerM[1] + portal.heightM * 0.5;
-  const extendsOutsideCellY = winBottomM < -SIZE_TOL_M || winTopM > sizeM[1] + SIZE_TOL_M ||
+  const extendsAboveCellY = winTopM > sizeM[1] + SIZE_TOL_M ||
     portal.centerM[1] >= sizeM[1] - SIZE_TOL_M;
+  const extendsOutsideCellY = winBottomM < -SIZE_TOL_M || extendsAboveCellY;
 
   let curRun = 0;
   let maxRun = 0;
@@ -812,6 +932,7 @@ function measurePortalOnGrid(portal, snap, surface, comp, sizeM, profile) {
     vertical: false,
     offFace,
     extendsOutsideCellY,
+    extendsAboveCellY,
     requiresNeighborCell: extendsOutsideCellY,
     openWidthM,
     totalOpenWidthM: roundMm(totalOpenCols * vs),
@@ -824,7 +945,7 @@ function measurePortalOnGrid(portal, snap, surface, comp, sizeM, profile) {
   };
 }
 
-function summarizeWalkability(portalResults, surface) {
+function summarizeWalkability(portalResults, surface, componentCount = 0) {
   const portals = [];
   const connectedSet = new Set();
   for (let i = 0; i < portalResults.length; i += 1) {
@@ -859,6 +980,7 @@ function summarizeWalkability(portalResults, surface) {
   return Object.freeze({
     walkable: Boolean(surface && surface.size > 0),
     surfaceNodes: surface ? surface.size : 0,
+    componentCount: surface ? componentCount : 0,
     semantic: Object.freeze({
       walkable: Boolean(surface && surface.size > 0),
       portals: Object.freeze(portals),
@@ -913,17 +1035,58 @@ function compareSemantics(base, other, lod, subjectId, findings) {
   }
 }
 
+function makeEmptyLodReport(lod, expectedVs, expectedGridDims, captured, findings) {
+  return Object.freeze({
+    lod,
+    status: 'failed',
+    built: false,
+    hasGrid: false,
+    inspectGridCalls: captured.length,
+    inspectGridTags: Object.freeze(captured.map((c) => c.tag)),
+    expectedVoxelSizeMeters: expectedVs,
+    expectedGridDims,
+    vertexCount: 0,
+    triangleCount: 0,
+    meshCount: 0,
+    bufferBytes: 0,
+    ownedGeometryBytes: 0,
+    ownedGeometryCreated: false,
+    solidVoxels: 0,
+    channel: null,
+    channels: Object.freeze([]),
+    materialKeys: Object.freeze([]),
+    bounds: null,
+    voxelSizeMeters: null,
+    gridDims: null,
+    gridSpanM: null,
+    walkability: null,
+    portals: Object.freeze([]),
+    handleDisposed: false,
+    findings: sortFindings(findings),
+  });
+}
+
 function buildSingleLod(record, planModule, lod, profile, keepGeometries, keepGrids) {
   const subjectId = `${planModule.id}`;
   const findings = [];
   const captured = [];
+  const expectedVs = EXPECTED_LOD_VOXEL_SIZE_M[lod] ?? null;
+  const expectedGridDims = computeExpectedGridDims(planModule.sizeM, expectedVs);
   let handle;
   try {
     handle = record.build({
       lod,
       lodLevel: lod,
       inspectGrid(grid, tag) {
-        captured.push({ grid, tag: typeof tag === 'string' ? tag : 'unknown' });
+        const tagLabel = typeof tag === 'string' ? tag : 'unknown';
+        let snap = null;
+        let snapError = null;
+        try {
+          snap = snapshotGrid(grid);
+        } catch (error) {
+          snapError = error instanceof Error ? error.message : String(error);
+        }
+        captured.push({ grid, tag: tagLabel, snap, snapError });
       },
     });
   } catch (error) {
@@ -932,24 +1095,7 @@ function buildSingleLod(record, planModule, lod, profile, keepGeometries, keepGr
       detail: error instanceof Error ? error.message : String(error),
     }));
     return {
-      report: Object.freeze({
-        lod,
-        status: 'failed',
-        built: false,
-        hasGrid: false,
-        vertexCount: 0,
-        triangleCount: 0,
-        channel: null,
-        channels: Object.freeze([]),
-        materialKeys: Object.freeze([]),
-        bounds: null,
-        voxelSizeMeters: null,
-        gridDims: null,
-        walkability: null,
-        portals: Object.freeze([]),
-        handleDisposed: false,
-        findings: sortFindings(findings),
-      }),
+      report: makeEmptyLodReport(lod, expectedVs, expectedGridDims, captured, findings),
       geometry: null,
       gridSnapshot: null,
       dynamic: undefined,
@@ -960,24 +1106,7 @@ function buildSingleLod(record, planModule, lod, profile, keepGeometries, keepGr
   if (!handle || typeof handle !== 'object') {
     findings.push(makeFinding('invalid_handle', subjectId, 'failed', { lod }));
     return {
-      report: Object.freeze({
-        lod,
-        status: 'failed',
-        built: false,
-        hasGrid: false,
-        vertexCount: 0,
-        triangleCount: 0,
-        channel: null,
-        channels: Object.freeze([]),
-        materialKeys: Object.freeze([]),
-        bounds: null,
-        voxelSizeMeters: null,
-        gridDims: null,
-        walkability: null,
-        portals: Object.freeze([]),
-        handleDisposed: false,
-        findings: sortFindings(findings),
-      }),
+      report: makeEmptyLodReport(lod, expectedVs, expectedGridDims, captured, findings),
       geometry: null,
       gridSnapshot: null,
       dynamic: undefined,
@@ -985,196 +1114,322 @@ function buildSingleLod(record, planModule, lod, profile, keepGeometries, keepGr
     };
   }
 
+  const tags = Object.freeze(captured.map((c) => c.tag));
   let snap = null;
   let walkability = null;
   let portalReports = [];
   let voxelSizeMeters = null;
   let gridDims = null;
+  let gridSpanM = null;
+  let meshStats = { totalVertices: 0, totalTriangles: 0, bufferBytes: 0, nonFinite: false, min: null, max: null };
+  let meshCount = 0;
+  let materialKeys = Object.freeze([]);
+  let channels = Object.freeze([]);
+  let singleChannel = null;
+  let bounds = null;
+  let geometry = null;
+  let ownedGeometryBytes = 0;
+  let dynamic;
+  let handleDisposed = false;
 
-  if (captured.length === 0) {
-    findings.push(makeFinding('missing_grid', subjectId, 'unverified', {
-      lod,
-      detail: 'build did not call options.inspectGrid',
-    }));
-  } else {
-    const primary = captured.find((c) => c.tag === 'root' || c.tag === `lod${lod}`) ?? captured[0];
-    snap = snapshotGrid(primary.grid);
-    if (!snap) {
-      findings.push(makeFinding('invalid_grid', subjectId, 'failed', { lod }));
+  try {
+    if (captured.length === 0) {
+      findings.push(makeFinding('missing_grid', subjectId, 'unverified', {
+        lod,
+        detail: 'build did not call options.inspectGrid',
+      }));
     } else {
-      voxelSizeMeters = snap.voxelSizeMeters;
-      gridDims = Object.freeze([snap.dimX, snap.dimY, snap.dimZ]);
-      const probeGrid = new VoxelCraftGrid(2, 2, 2, { voxelSizeMeters: snap.voxelSizeMeters });
-      const clampedVs = probeGrid.voxelSizeMeters;
-      const gridSpanM = Object.freeze([
-        roundMm(snap.dimX * snap.voxelSizeMeters),
-        roundMm(snap.dimY * snap.voxelSizeMeters),
-        roundMm(snap.dimZ * snap.voxelSizeMeters),
-      ]);
-      if (Math.abs(clampedVs - snap.voxelSizeMeters) > EPS) {
-        const clampedSpanM = Object.freeze([
-          roundMm(snap.dimX * clampedVs),
-          roundMm(snap.dimY * clampedVs),
-          roundMm(snap.dimZ * clampedVs),
-        ]);
-        findings.push(makeFinding('voxel_size_exceeds_kernel_clamp', subjectId, 'failed', {
+      const rootCalls = captured.filter((c) => c.tag === 'root');
+      if (rootCalls.length === 0) {
+        findings.push(makeFinding('unexpected_grid_tag', subjectId, 'failed', {
           lod,
-          detail: `voxelSizeMeters ${snap.voxelSizeMeters} clamped to ${clampedVs} by VoxelCraftGrid constructor`,
-          measured: {
-            voxelSizeMeters: snap.voxelSizeMeters,
-            kernelClampedM: clampedVs,
-            gridDims,
-            gridSpanM,
-            clampedSpanM,
-          },
+          detail: 'expected inspectGrid tag root',
+          measured: { tags },
         }));
       }
-      if (!sameSizeMm(gridSpanM, planModule.sizeM)) {
-        findings.push(makeFinding('grid_size_mismatch', subjectId, 'failed', {
+      if (captured.length > 1) {
+        findings.push(makeFinding('duplicate_grid_inspection', subjectId, 'failed', {
           lod,
-          measured: { expectedM: planModule.sizeM, actualM: gridSpanM },
+          detail: 'expected exactly one inspectGrid(g, root) call',
+          measured: { count: captured.length, rootCount: rootCalls.length, tags },
         }));
       }
-      if (snap.voxelSizeMeters > profile.maxStepM + EPS) {
-        findings.push(makeFinding('voxel_step_exceeds_capsule_max', subjectId, 'unverified', {
+      const primary = captured.find((c) => c.tag === 'root' || c.tag === `lod${lod}`) ?? captured[0];
+      snap = primary.snap;
+      if (!snap) {
+        findings.push(makeFinding('invalid_grid', subjectId, 'failed', {
           lod,
-          measured: { voxelSizeMeters: snap.voxelSizeMeters, maxStepM: profile.maxStepM },
+          ...(primary.snapError ? { detail: primary.snapError } : {}),
         }));
-      }
-      if (snap.solidVoxels === 0) {
-        findings.push(makeFinding('empty_grid', subjectId, 'failed', { lod }));
       } else {
-        const localGrid = {
-          origin: [...snap.origin],
-          dimX: snap.dimX,
-          dimY: snap.dimY,
-          dimZ: snap.dimZ,
-          cellM: snap.voxelSizeMeters,
-          solid: snap.isSolid,
-        };
-        const surface = walkSurface(localGrid, profile);
-        if (surface.status === 'unverified') {
-          findings.push(makeFinding('unknown_grid_cell', subjectId, 'unverified', { lod }));
-        } else {
-          const { comp } = computeComponents(surface);
-          const rawPortals = record.meta.portals.map((p) =>
-            measurePortalOnGrid(p, snap, surface, comp, planModule.sizeM, profile)
-          );
-          for (let i = 0; i < rawPortals.length; i += 1) {
-            const pr = rawPortals[i];
-            if (pr.offFace) {
-              findings.push(makeFinding('portal_off_face', subjectId, 'failed', {
-                lod,
-                detail: pr.key,
-              }));
-            }
+        const unchanged = gridMatchesSnapshot(primary.grid, snap);
+        if (!unchanged.ok) {
+          if (unchanged.mutated) {
+            findings.push(makeFinding('grid_mutated_after_inspect', subjectId, 'failed', {
+              lod,
+              detail: 'grid changed after inspectGrid callback',
+            }));
+          } else {
+            findings.push(makeFinding('invalid_grid', subjectId, 'failed', {
+              lod,
+              detail: unchanged.error,
+            }));
           }
-          walkability = summarizeWalkability(rawPortals, surface);
-          portalReports = rawPortals.map((pr) => Object.freeze({
-            key: pr.key,
-            face: pr.face,
-            role: pr.role,
-            vertical: pr.vertical,
-            offFace: pr.offFace,
-            extendsOutsideCellY: pr.extendsOutsideCellY,
-            requiresNeighborCell: pr.requiresNeighborCell,
-            openWidthM: pr.openWidthM,
-            open: pr.open,
-            hasStance: pr.hasStance,
-            floorYs: pr.floorYs,
-            anchorAt: pr.anchorAt,
-            ...(pr.clearHeightM !== undefined ? { clearHeightM: pr.clearHeightM } : {}),
-            ...(pr.openAreaM2 !== undefined ? { openAreaM2: pr.openAreaM2 } : {}),
+        }
+        voxelSizeMeters = snap.voxelSizeMeters;
+        gridDims = Object.freeze([snap.dimX, snap.dimY, snap.dimZ]);
+        const probeGrid = new VoxelCraftGrid(2, 2, 2, { voxelSizeMeters: snap.voxelSizeMeters });
+        const clampedVs = probeGrid.voxelSizeMeters;
+        gridSpanM = Object.freeze([
+          roundMm(snap.dimX * snap.voxelSizeMeters),
+          roundMm(snap.dimY * snap.voxelSizeMeters),
+          roundMm(snap.dimZ * snap.voxelSizeMeters),
+        ]);
+        if (Math.abs(clampedVs - snap.voxelSizeMeters) > EPS) {
+          const clampedSpanM = Object.freeze([
+            roundMm(snap.dimX * clampedVs),
+            roundMm(snap.dimY * clampedVs),
+            roundMm(snap.dimZ * clampedVs),
+          ]);
+          findings.push(makeFinding('voxel_size_exceeds_kernel_clamp', subjectId, 'failed', {
+            lod,
+            detail: `voxelSizeMeters ${snap.voxelSizeMeters} clamped to ${clampedVs} by VoxelCraftGrid constructor`,
+            measured: {
+              voxelSizeMeters: snap.voxelSizeMeters,
+              kernelClampedM: clampedVs,
+              gridDims,
+              gridSpanM,
+              clampedSpanM,
+            },
+          }));
+        }
+        if (expectedVs !== null && Math.abs(snap.voxelSizeMeters - expectedVs) > EPS) {
+          findings.push(makeFinding('lod_voxel_size_mismatch', subjectId, 'failed', {
+            lod,
+            detail: `LOD ${lod} expects ${expectedVs} m voxel size`,
+            measured: { lod, expectedM: expectedVs, actualM: snap.voxelSizeMeters },
+          }));
+        }
+        if (expectedVs !== null && expectedGridDims === null) {
+          findings.push(makeFinding('grid_size_not_divisible', subjectId, 'failed', {
+            lod,
+            detail: `sizeM is not evenly divisible by ${expectedVs} m`,
+            measured: { sizeM: planModule.sizeM, voxelSizeMeters: expectedVs },
+          }));
+        }
+        if (!sameSizeMm(gridSpanM, planModule.sizeM)) {
+          findings.push(makeFinding('grid_size_mismatch', subjectId, 'failed', {
+            lod,
+            measured: { expectedM: planModule.sizeM, actualM: gridSpanM },
+          }));
+        }
+        if (snap.voxelSizeMeters > profile.maxStepM + EPS) {
+          findings.push(makeFinding('voxel_step_exceeds_capsule_max', subjectId, 'unverified', {
+            lod,
+            measured: { voxelSizeMeters: snap.voxelSizeMeters, maxStepM: profile.maxStepM },
+          }));
+        }
+        if (snap.solidVoxels === 0) {
+          findings.push(makeFinding('empty_grid', subjectId, 'failed', { lod }));
+        } else {
+          const localGrid = {
+            origin: [...snap.origin],
+            dimX: snap.dimX,
+            dimY: snap.dimY,
+            dimZ: snap.dimZ,
+            cellM: snap.voxelSizeMeters,
+            solid: snap.isSolid,
+          };
+          const surface = walkSurface(localGrid, profile);
+          if (surface.status === 'unverified') {
+            findings.push(makeFinding('unknown_grid_cell', subjectId, 'unverified', { lod }));
+          } else {
+            const { comp, count: componentCount } = computeComponents(surface);
+            const rawPortals = record.meta.portals.map((p) =>
+              measurePortalOnGrid(p, snap, surface, comp, planModule.sizeM, profile)
+            );
+            for (let i = 0; i < rawPortals.length; i += 1) {
+              const pr = rawPortals[i];
+              if (pr.offFace) {
+                findings.push(makeFinding('portal_off_face', subjectId, 'failed', {
+                  lod,
+                  detail: pr.key,
+                }));
+              }
+              if (!pr.vertical && !pr.extendsAboveCellY) {
+                if (!pr.open) {
+                  findings.push(makeFinding('portal_blocked', subjectId, 'failed', {
+                    lod,
+                    detail: pr.key,
+                    measured: {
+                      openWidthM: pr.openWidthM,
+                      requiredWidthM: roundMm(2 * profile.radiusM),
+                      clearHeightM: pr.clearHeightM,
+                      requiredHeightM: roundMm(profile.heightM),
+                    },
+                  }));
+                } else if (!pr.hasStance) {
+                  findings.push(makeFinding('portal_no_stance', subjectId, 'failed', {
+                    lod,
+                    detail: pr.key,
+                    measured: {
+                      floorYs: pr.floorYs,
+                      maxStepM: roundMm(profile.maxStepM),
+                    },
+                  }));
+                }
+              }
+            }
+            walkability = summarizeWalkability(rawPortals, surface, componentCount);
+            portalReports = rawPortals.map((pr) => Object.freeze({
+              key: pr.key,
+              face: pr.face,
+              role: pr.role,
+              vertical: pr.vertical,
+              offFace: pr.offFace,
+              extendsOutsideCellY: pr.extendsOutsideCellY,
+              extendsAboveCellY: pr.extendsAboveCellY,
+              requiresNeighborCell: pr.requiresNeighborCell,
+              openWidthM: pr.openWidthM,
+              open: pr.open,
+              hasStance: pr.hasStance,
+              floorYs: pr.floorYs,
+              anchorAt: pr.anchorAt,
+              ...(pr.clearHeightM !== undefined ? { clearHeightM: pr.clearHeightM } : {}),
+              ...(pr.openAreaM2 !== undefined ? { openAreaM2: pr.openAreaM2 } : {}),
+            }));
+          }
+        }
+        const hStats = handle.stats;
+        if (hStats && typeof hStats === 'object') {
+          if (
+            typeof hStats.voxelSizeMeters === 'number' &&
+            Number.isFinite(hStats.voxelSizeMeters) &&
+            Math.abs(hStats.voxelSizeMeters - snap.voxelSizeMeters) > EPS
+          ) {
+            findings.push(makeFinding('mesh_grid_voxel_size_mismatch', subjectId, 'failed', {
+              lod,
+              measured: { gridM: snap.voxelSizeMeters, meshM: hStats.voxelSizeMeters },
+            }));
+          }
+          if (
+            typeof hStats.solidVoxels === 'number' &&
+            Number.isSafeInteger(hStats.solidVoxels) &&
+            hStats.solidVoxels !== snap.solidVoxels
+          ) {
+            findings.push(makeFinding('mesh_grid_solid_mismatch', subjectId, 'failed', {
+              lod,
+              measured: { gridSolid: snap.solidVoxels, meshSolid: hStats.solidVoxels },
+            }));
+          }
+        }
+      }
+    }
+
+    const buckets = [];
+    collectMeshBuckets(handle.object3D, buckets, 0, new Set());
+    meshCount = buckets.length;
+    meshStats = computeMeshBounds(buckets);
+    materialKeys = Object.freeze([...new Set(buckets.map((b) => b.materialKey))].sort(compareCodePoint));
+    channels = Object.freeze([...new Set(buckets.map((b) => b.channel))].sort(compareCodePoint));
+    singleChannel = channels.length === 1 ? channels[0] : null;
+
+    if (meshStats.nonFinite) {
+      findings.push(makeFinding('non_finite_geometry', subjectId, 'failed', { lod }));
+    } else if (meshStats.totalVertices === 0 || meshStats.totalTriangles === 0) {
+      findings.push(makeFinding('empty_geometry', subjectId, 'failed', { lod }));
+    } else {
+      const min = meshStats.min;
+      const max = meshStats.max;
+      const extent = Object.freeze([roundMm(max[0] - min[0]), roundMm(max[1] - min[1]), roundMm(max[2] - min[2])]);
+      bounds = Object.freeze({
+        min: Object.freeze(min.map(roundMm)),
+        max: Object.freeze(max.map(roundMm)),
+        extent,
+      });
+      if (!sameSizeMm(extent, planModule.sizeM)) {
+        const code = extent.some((v, i) => v > planModule.sizeM[i] + SIZE_TOL_M)
+          ? 'geometry_exceeds_size'
+          : 'geometry_size_mismatch';
+        findings.push(makeFinding(code, subjectId, 'failed', {
+          lod,
+          measured: { expectedM: planModule.sizeM, actualM: extent },
+        }));
+      }
+      const centerX = (min[0] + max[0]) * 0.5;
+      const centerZ = (min[2] + max[2]) * 0.5;
+      if (Math.abs(min[1]) > SIZE_TOL_M || Math.abs(centerX) > SIZE_TOL_M || Math.abs(centerZ) > SIZE_TOL_M) {
+        findings.push(makeFinding('pivot_offset_mismatch', subjectId, 'failed', {
+          lod,
+          measured: { min: bounds.min, centerXZ: [roundMm(centerX), roundMm(centerZ)] },
+        }));
+      }
+      const hb = handle.bounds;
+      if (hb?.min && hb?.max) {
+        const hMin = [hb.min.x, hb.min.y, hb.min.z];
+        const hMax = [hb.max.x, hb.max.y, hb.max.z];
+        if (
+          hMin.some((v, i) => !Number.isFinite(v) || Math.abs(v - min[i]) > SIZE_TOL_M) ||
+          hMax.some((v, i) => !Number.isFinite(v) || Math.abs(v - max[i]) > SIZE_TOL_M)
+        ) {
+          findings.push(makeFinding('bounds_mismatch_with_geometry', subjectId, 'failed', {
+            lod,
+            measured: { reported: { min: hMin, max: hMax }, actual: { min: bounds.min, max: bounds.max } },
           }));
         }
       }
     }
-  }
 
-  const buckets = [];
-  collectMeshBuckets(handle.object3D, buckets, 0, new Set());
-  const meshStats = computeMeshBounds(buckets);
-  const materialKeys = Object.freeze([...new Set(buckets.map((b) => b.materialKey))].sort(compareCodePoint));
-  const channels = Object.freeze([...new Set(buckets.map((b) => b.channel))].sort(compareCodePoint));
-  const singleChannel = channels.length === 1 ? channels[0] : null;
-  let bounds = null;
-
-  if (meshStats.nonFinite) {
-    findings.push(makeFinding('non_finite_geometry', subjectId, 'failed', { lod }));
-  } else if (meshStats.totalVertices === 0 || meshStats.totalTriangles === 0) {
-    findings.push(makeFinding('empty_geometry', subjectId, 'failed', { lod }));
-  } else {
-    const min = meshStats.min;
-    const max = meshStats.max;
-    const extent = Object.freeze([roundMm(max[0] - min[0]), roundMm(max[1] - min[1]), roundMm(max[2] - min[2])]);
-    bounds = Object.freeze({
-      min: Object.freeze(min.map(roundMm)),
-      max: Object.freeze(max.map(roundMm)),
-      extent,
-    });
-    if (!sameSizeMm(extent, planModule.sizeM)) {
-      const code = extent.some((v, i) => v > planModule.sizeM[i] + SIZE_TOL_M)
-        ? 'geometry_exceeds_size'
-        : 'geometry_size_mismatch';
-      findings.push(makeFinding(code, subjectId, 'failed', {
+    if (channels.length > 1) {
+      findings.push(makeFinding('multi_channel_lod', subjectId, 'unverified', {
         lod,
-        measured: { expectedM: planModule.sizeM, actualM: extent },
+        detail: 'BatchPlan requires one material channel per LOD level',
+        measured: { channels, materialKeys },
       }));
     }
-    const centerX = (min[0] + max[0]) * 0.5;
-    const centerZ = (min[2] + max[2]) * 0.5;
-    if (Math.abs(min[1]) > SIZE_TOL_M || Math.abs(centerX) > SIZE_TOL_M || Math.abs(centerZ) > SIZE_TOL_M) {
-      findings.push(makeFinding('pivot_offset_mismatch', subjectId, 'failed', {
-        lod,
-        measured: { min: bounds.min, centerXZ: [roundMm(centerX), roundMm(centerZ)] },
-      }));
+
+    if (keepGeometries && singleChannel && meshStats.totalVertices > 0 && !meshStats.nonFinite) {
+      geometry = buildOwnedGeometry(buckets);
+      ownedGeometryBytes = measureGeometryBytes(geometry);
     }
-    const hb = handle.bounds;
-    if (hb?.min && hb?.max) {
-      const hMin = [hb.min.x, hb.min.y, hb.min.z];
-      const hMax = [hb.max.x, hb.max.y, hb.max.z];
-      if (
-        hMin.some((v, i) => !Number.isFinite(v) || Math.abs(v - min[i]) > SIZE_TOL_M) ||
-        hMax.some((v, i) => !Number.isFinite(v) || Math.abs(v - max[i]) > SIZE_TOL_M)
-      ) {
-        findings.push(makeFinding('bounds_mismatch_with_geometry', subjectId, 'failed', {
+
+    if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+      const names = [];
+      for (let i = 0; i < handle.kineticParts.length; i += 1) {
+        const part = handle.kineticParts[i];
+        if (typeof part === 'string' && part.trim()) names.push(part.trim());
+        else if (part && typeof part.name === 'string' && part.name.trim()) names.push(part.name.trim());
+      }
+      if (names.length > 0) dynamic = Object.freeze(names.sort(compareCodePoint));
+    }
+  } catch (error) {
+    if (geometry) {
+      geometry.dispose();
+      geometry = null;
+      ownedGeometryBytes = 0;
+    }
+    findings.push(makeFinding('inspect_threw', subjectId, 'failed', {
+      lod,
+      detail: error instanceof Error ? error.message : String(error),
+    }));
+  } finally {
+    if (typeof handle.dispose === 'function') {
+      try {
+        handle.dispose();
+        handleDisposed = Boolean(handle.isDisposed?.() ?? handle.disposed ?? true);
+        if (!handleDisposed) {
+          findings.push(makeFinding('dispose_incomplete', subjectId, 'failed', { lod }));
+        }
+      } catch (error) {
+        handleDisposed = false;
+        findings.push(makeFinding('dispose_threw', subjectId, 'failed', {
           lod,
-          measured: { reported: { min: hMin, max: hMax }, actual: { min: bounds.min, max: bounds.max } },
+          detail: error instanceof Error ? error.message : String(error),
         }));
       }
+    } else {
+      findings.push(makeFinding('missing_dispose', subjectId, 'unverified', { lod }));
     }
-  }
-
-  if (channels.length > 1) {
-    findings.push(makeFinding('multi_channel_lod', subjectId, 'unverified', {
-      lod,
-      detail: 'BatchPlan requires one material channel per LOD level',
-      measured: { channels, materialKeys },
-    }));
-  }
-
-  let geometry = null;
-  if (keepGeometries && singleChannel && meshStats.totalVertices > 0 && !meshStats.nonFinite) {
-    geometry = buildOwnedGeometry(buckets);
-  }
-
-  let dynamic;
-  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
-    const names = [];
-    for (let i = 0; i < handle.kineticParts.length; i += 1) {
-      const part = handle.kineticParts[i];
-      if (typeof part === 'string' && part.trim()) names.push(part.trim());
-      else if (part && typeof part.name === 'string' && part.name.trim()) names.push(part.name.trim());
-    }
-    if (names.length > 0) dynamic = Object.freeze(names.sort(compareCodePoint));
-  }
-
-  let handleDisposed = false;
-  if (typeof handle.dispose === 'function') {
-    handle.dispose();
-    handleDisposed = Boolean(handle.isDisposed?.() ?? handle.disposed ?? true);
-  } else {
-    findings.push(makeFinding('missing_dispose', subjectId, 'unverified', { lod }));
   }
 
   const sortedFindings = sortFindings(findings);
@@ -1184,14 +1439,24 @@ function buildSingleLod(record, planModule, lod, profile, keepGeometries, keepGr
       status: statusFromFindings(sortedFindings),
       built: true,
       hasGrid: snap !== null,
+      inspectGridCalls: captured.length,
+      inspectGridTags: tags,
+      expectedVoxelSizeMeters: expectedVs,
+      expectedGridDims,
       vertexCount: meshStats.totalVertices,
       triangleCount: meshStats.totalTriangles,
+      meshCount,
+      bufferBytes: meshStats.bufferBytes,
+      ownedGeometryBytes,
+      ownedGeometryCreated: geometry !== null,
+      solidVoxels: snap ? snap.solidVoxels : 0,
       channel: singleChannel,
       channels,
       materialKeys,
       bounds,
       voxelSizeMeters,
       gridDims,
+      gridSpanM,
       walkability,
       portals: Object.freeze(portalReports),
       handleDisposed,
@@ -1384,6 +1649,7 @@ export class PrototypeLibrary {
   #profile;
   #maxCachedModules;
   #cache = new Map();
+  #liveGeometries = new Set();
 
   constructor(options = {}) {
     if (!isPlainRecord(options) || hasDangerousOwnKey(options)) {
@@ -1419,7 +1685,28 @@ export class PrototypeLibrary {
   get disposed() { return this.#disposed; }
   get entryCount() { return this.#entries.length; }
   get builtCount() { return this.#cache.size; }
+  get activeGeometryCount() { return this.#liveGeometries.size; }
+  get activeGridCount() {
+    let count = 0;
+    for (const cached of this.#cache.values()) {
+      if (cached.disposed) continue;
+      for (let i = 0; i < cached.grids.length; i += 1) {
+        if (cached.grids[i]) count += 1;
+      }
+    }
+    return count;
+  }
   get profile() { return Object.freeze({ ...this.#profile }); }
+
+  #trackGeometry(geo) {
+    if (!geo) return;
+    const onDispose = () => {
+      geo.removeEventListener('dispose', onDispose);
+      this.#liveGeometries.delete(geo);
+    };
+    this.#liveGeometries.add(geo);
+    geo.addEventListener('dispose', onDispose);
+  }
 
   #indexEntries(rawEntries) {
     const list = readDenseArray(rawEntries, MAX_ENTRIES);
@@ -1830,24 +2117,45 @@ export class PrototypeLibrary {
       });
     }
 
-    const rawLods = options.lods === undefined ? LOD_LEVELS : readDenseArray(options.lods, 3);
+    const optLods = readOwnData(options, 'lods');
+    const optKeepGeometries = readOwnData(options, 'keepGeometries');
+    const optKeepGrids = readOwnData(options, 'keepGrids');
+    const optForceRebuild = readOwnData(options, 'forceRebuild');
+    const optProfile = readOwnData(options, 'profile');
+    const optDigest = readOwnData(options, 'digest');
+    const optCacheFailed = readOwnData(options, 'cacheFailed');
+    if (
+      optLods === ACCESSOR || optKeepGeometries === ACCESSOR || optKeepGrids === ACCESSOR ||
+      optForceRebuild === ACCESSOR || optProfile === ACCESSOR || optDigest === ACCESSOR ||
+      optCacheFailed === ACCESSOR
+    ) {
+      throw new TypeError('Invalid buildModule accessor option');
+    }
+    if (optCacheFailed !== undefined && typeof optCacheFailed !== 'boolean') {
+      throw new TypeError('Expected boolean cacheFailed option');
+    }
+    const rawLods = optLods === undefined ? LOD_LEVELS : readDenseArray(optLods, 3);
     if (!rawLods || rawLods.length === 0 || !rawLods.every((l) => l === 0 || l === 1 || l === 2) ||
         new Set(rawLods).size !== rawLods.length) {
       throw new TypeError('Invalid lods list');
     }
     const requestedLods = [...rawLods].sort((a, b) => a - b);
-    const keepGeometries = options.keepGeometries !== false;
-    const keepGrids = options.keepGrids !== false;
-    const forceRebuild = options.forceRebuild === true;
-    const profile = options.profile ? walkProfile(options.profile) : this.#profile;
+    const keepGeometries = optKeepGeometries !== false;
+    const keepGrids = optKeepGrids !== false;
+    const forceRebuild = optForceRebuild === true;
+    const cacheFailed = optCacheFailed !== false;
+    const profile = optProfile ? walkProfile(optProfile) : this.#profile;
+    const profileKey = JSON.stringify([profile.radiusM, profile.heightM, profile.maxStepM]);
 
-    const suppliedDigest = options.digest !== undefined ? options.digest : hit.digest;
+    const suppliedDigest = optDigest !== undefined ? optDigest : hit.digest;
     const digestValid = suppliedDigest !== null && suppliedDigest !== undefined && isHex64(suppliedDigest);
     const digest = digestValid ? suppliedDigest : null;
 
     const key = moduleKey(plan.id, plan.revision, moduleId);
     const existing = this.#cache.get(key);
     if (existing && !existing.disposed && !forceRebuild &&
+        existing.profileKey === profileKey &&
+        (cacheFailed || existing.report.status === 'passed') &&
         JSON.stringify(existing.requestedLods) === JSON.stringify(requestedLods) &&
         existing.report.digest === digest &&
         (!keepGeometries || existing.keptGeometries) &&
@@ -1866,60 +2174,63 @@ export class PrototypeLibrary {
     const grids = [null, null, null];
     const dynamics = [undefined, undefined, undefined];
 
-    for (let i = 0; i < requestedLods.length; i += 1) {
-      const lod = requestedLods[i];
-      const built = buildSingleLod(rec, planModule, lod, profile, keepGeometries, keepGrids);
-      lodReports[lod] = built.report;
-      geometries[lod] = built.geometry;
-      grids[lod] = built.gridSnapshot;
-      dynamics[lod] = built.dynamic;
-      findings.push(...built.findings);
-    }
-
-    for (const lod of LOD_LEVELS) {
-      if (!lodReports[lod]) {
-        findings.push(makeFinding('missing_lod', moduleId, 'unverified', { lod }));
+    try {
+      for (let i = 0; i < requestedLods.length; i += 1) {
+        const lod = requestedLods[i];
+        const built = buildSingleLod(rec, planModule, lod, profile, keepGeometries, keepGrids);
+        if (built.geometry) this.#trackGeometry(built.geometry);
+        lodReports[lod] = built.report;
+        geometries[lod] = built.geometry;
+        grids[lod] = built.gridSnapshot;
+        dynamics[lod] = built.dynamic;
+        findings.push(...built.findings);
       }
-    }
 
-    const base = lodReports[0];
-    if (base && base.built) {
-      for (const lod of [1, 2]) {
-        const cur = lodReports[lod];
-        if (!cur || !cur.built) continue;
-        if (base.channel && cur.channel && base.channel !== cur.channel) {
-          findings.push(makeFinding('lod_channel_mismatch', moduleId, 'failed', {
-            lod,
-            measured: { lod, comparedTo: 0, expected: base.channel, actual: cur.channel },
-          }));
-        }
-        if (base.walkability && cur.walkability) {
-          compareSemantics(base.walkability.semantic, cur.walkability.semantic, lod, moduleId, findings);
+      for (const lod of LOD_LEVELS) {
+        if (!lodReports[lod]) {
+          findings.push(makeFinding('missing_lod', moduleId, 'unverified', { lod }));
         }
       }
-    }
 
-    if (options.digest !== undefined && !digestValid) {
-      findings.push(makeFinding('invalid_digest', moduleId, 'failed'));
+      const base = lodReports[0];
+      if (base && base.built) {
+        for (const lod of [1, 2]) {
+          const cur = lodReports[lod];
+          if (!cur || !cur.built) continue;
+          if (base.channel && cur.channel && base.channel !== cur.channel) {
+            findings.push(makeFinding('lod_channel_mismatch', moduleId, 'failed', {
+              lod,
+              measured: { lod, comparedTo: 0, expected: base.channel, actual: cur.channel },
+            }));
+          }
+          if (base.walkability && cur.walkability) {
+            compareSemantics(base.walkability.semantic, cur.walkability.semantic, lod, moduleId, findings);
+          }
+        }
+      }
+
+      if (optDigest !== undefined && !digestValid) {
+        findings.push(makeFinding('invalid_digest', moduleId, 'failed'));
+      }
+    } catch (error) {
+      for (let i = 0; i < geometries.length; i += 1) {
+        if (geometries[i]) geometries[i].dispose();
+        geometries[i] = null;
+      }
+      grids.length = 0;
+      throw error;
     }
 
     const sortedFindings = sortFindings(findings);
-    const geomFindings = sortedFindings.filter((f) =>
-      f.code !== 'missing_grid' && f.code !== 'invalid_grid' && f.code !== 'unknown_grid_cell' &&
-      f.code !== 'lod_walkability_mismatch' && f.code !== 'voxel_step_exceeds_capsule_max' &&
-      f.code !== 'invalid_digest'
-    );
-    const gridFindings = sortedFindings.filter((f) =>
-      f.code === 'missing_grid' || f.code === 'invalid_grid' || f.code === 'empty_grid' ||
-      f.code === 'unknown_grid_cell' || f.code === 'grid_size_mismatch' ||
-      f.code === 'voxel_size_exceeds_kernel_clamp' || f.code === 'voxel_step_exceeds_capsule_max' ||
-      f.code === 'lod_walkability_mismatch' || f.code === 'portal_off_face' || f.code === 'missing_lod'
-    );
+    const geomFindings = sortedFindings.filter((f) => !NON_GEOMETRY_FINDING_CODES.has(f.code));
+    const gridFindings = sortedFindings.filter((f) => GRID_FINDING_CODES.has(f.code));
     const status = statusFromFindings(sortedFindings);
+    const willCache = cacheFailed || status === 'passed';
     const report = Object.freeze({
       ok: status === 'passed',
       status,
       reason: sortedFindings.length > 0 ? sortedFindings[0].code : null,
+      cached: willCache,
       planId: plan.id,
       revision: plan.revision,
       moduleId,
@@ -1927,12 +2238,21 @@ export class PrototypeLibrary {
       sizeM: planModule.sizeM,
       entryId: hit.id,
       digest,
-      channel: base?.channel ?? null,
+      channel: lodReports[0]?.channel ?? null,
       geometryStatus: statusFromFindings(geomFindings),
       gridStatus: statusFromFindings(gridFindings),
       lods: Object.freeze(lodReports),
       findings: sortedFindings,
     });
+
+    if (!willCache) {
+      for (let i = 0; i < geometries.length; i += 1) {
+        if (geometries[i]) geometries[i].dispose();
+        geometries[i] = null;
+      }
+      grids.length = 0;
+      return report;
+    }
 
     while (this.#cache.size >= this.#maxCachedModules) {
       const oldestKey = this.#cache.keys().next().value;
@@ -1943,6 +2263,7 @@ export class PrototypeLibrary {
     this.#cache.set(key, {
       key,
       report,
+      profileKey,
       requestedLods,
       keptGeometries: keepGeometries,
       keptGrids: keepGrids,
@@ -2108,11 +2429,12 @@ export class PrototypeLibrary {
       }
     }
 
+    const keepGeometries = options.keepGeometries !== false;
     const moduleReports = new Map();
     for (let i = 0; i < cells.length; i += 1) {
       const modId = cells[i].module;
       if (!moduleReports.has(modId)) {
-        const rep = this.buildModule(site.plan, modId, { lods, profile, keepGeometries: true, keepGrids: true });
+        const rep = this.buildModule(site.plan, modId, { lods, profile, keepGeometries, keepGrids: true });
         moduleReports.set(modId, rep);
         for (const f of rep.findings) {
           findings.push(makeFinding(f.code, `${cells[i].id}:${modId}`, f.severity, {
@@ -2404,24 +2726,26 @@ export class PrototypeLibrary {
           ports.push({ port: np.port, at: [...usedSeamAnchors.get(epKey)] });
           continue;
         }
-        if (np.port === 'street' && sample) {
-          const wFace = rotateFace(np.portal.face, info.turn);
-          const spec = FACE_SPECS[wFace];
-          const wCenter = sitePoint({ at: info.wCell.position, turn: info.turn }, np.portal.centerM);
-          const offset = profile.radiusM + 0.35;
-          const ground = sample(wCenter[0] + spec.normal[0] * offset, wCenter[2] + spec.normal[2] * offset);
-          if (ground && Number.isFinite(ground.heightM)) {
-            const snappedY = Math.round(ground.heightM / vs) * vs;
-            const at = [
-              wCenter[0] + spec.normal[0] * offset,
-              snappedY,
-              wCenter[2] + spec.normal[2] * offset,
-            ];
-            const node = ws.locate(ws.toCell(at));
-            if (node >= 0) {
-              ports.push({ port: 'street', at: [...ws.at(node)] });
-            } else {
-              findings.push(makeFinding('invalid_street_stance', info.cell.id, 'failed', { detail: np.portal.key }));
+        if (np.port === 'street') {
+          if (sample) {
+            const wFace = rotateFace(np.portal.face, info.turn);
+            const spec = FACE_SPECS[wFace];
+            const wCenter = sitePoint({ at: info.wCell.position, turn: info.turn }, np.portal.centerM);
+            const offset = profile.radiusM + 0.35;
+            const ground = sample(wCenter[0] + spec.normal[0] * offset, wCenter[2] + spec.normal[2] * offset);
+            if (ground && Number.isFinite(ground.heightM)) {
+              const snappedY = Math.round(ground.heightM / vs) * vs;
+              const at = [
+                wCenter[0] + spec.normal[0] * offset,
+                snappedY,
+                wCenter[2] + spec.normal[2] * offset,
+              ];
+              const node = ws.locate(ws.toCell(at));
+              if (node >= 0) {
+                ports.push({ port: 'street', at: [...ws.at(node)] });
+              } else {
+                findings.push(makeFinding('invalid_street_stance', info.cell.id, 'failed', { detail: np.portal.key }));
+              }
             }
           }
           continue;
@@ -2646,7 +2970,30 @@ export function reviewComplexCompatibility(input) {
   }
 
   const rawReview = input.review;
-  const reviewRecord = isPlainRecord(rawReview) && !hasDangerousOwnKey(rawReview) ? rawReview : null;
+  let reviewRecord = isPlainRecord(rawReview) && !hasDangerousOwnKey(rawReview) ? rawReview : null;
+  if (rawReview !== undefined && rawReview !== null && !reviewRecord) {
+    extraGaps.push(Object.freeze({
+      module: planCap,
+      path: Object.freeze([planCap]),
+      reason: 'invalid_review',
+      blocking: true,
+    }));
+  } else if (reviewRecord) {
+    const reviewKeys = [
+      'planId', 'revision', 'planDigest', 'siteId', 'digests',
+      'findings', 'status', 'reviewDigest', 'reviewer', 'author', 'selfReported',
+    ];
+    if (reviewKeys.some((k) => readOwnData(reviewRecord, k) === ACCESSOR)) {
+      reviewRecord = null;
+      extraGaps.push(Object.freeze({
+        module: planCap,
+        path: Object.freeze([planCap]),
+        reason: 'invalid_review',
+        blocking: true,
+        detail: 'accessor_property',
+      }));
+    }
+  }
   const reviewPlanMatches = Boolean(
     reviewRecord &&
     readOwnData(reviewRecord, 'planId') === plan.id &&
@@ -2696,6 +3043,7 @@ export function reviewComplexCompatibility(input) {
   const reviewDigest = reviewRecord ? readOwnData(reviewRecord, 'reviewDigest') : null;
   const reviewer = reviewRecord ? readOwnData(reviewRecord, 'reviewer') : null;
   const author = reviewRecord ? readOwnData(reviewRecord, 'author') : null;
+  const reviewSelfReported = reviewRecord ? readOwnData(reviewRecord, 'selfReported') : undefined;
 
   let anyLocalBlock = false;
   for (let i = 0; i < sortedModules.length; i += 1) {
@@ -2719,14 +3067,41 @@ export function reviewComplexCompatibility(input) {
       ...(expectedDigest ? { digest: expectedDigest } : {}),
     });
 
-    const meas = measurements?.get(m.id) ?? (protoLib ? protoLib.getCachedBuild(plan.id, plan.revision, m.id) : null);
+    const rawMeas = measurements?.get(m.id) ?? (protoLib ? protoLib.getCachedBuild(plan.id, plan.revision, m.id) : null);
+    const row = protoLib ? inspectedByMod?.get(m.id) : null;
+    let meas = rawMeas;
+    let staleMeasurement = false;
+    if (rawMeas && typeof rawMeas === 'object') {
+      const mPlanId = readOwnData(rawMeas, 'planId');
+      const mRevision = readOwnData(rawMeas, 'revision');
+      const mModuleId = readOwnData(rawMeas, 'moduleId');
+      const mDigest = readOwnData(rawMeas, 'digest');
+      const mStatus = readOwnData(rawMeas, 'status');
+      if (
+        mPlanId === ACCESSOR || mRevision === ACCESSOR || mModuleId === ACCESSOR ||
+        mDigest === ACCESSOR || mStatus === ACCESSOR ||
+        (mPlanId !== undefined && mPlanId !== plan.id) ||
+        (mRevision !== undefined && mRevision !== plan.revision) ||
+        (mModuleId !== undefined && mModuleId !== m.id) ||
+        (row?.digest && mDigest !== undefined && mDigest !== null && mDigest !== row.digest)
+      ) {
+        staleMeasurement = true;
+        meas = null;
+        anyLocalBlock = true;
+        extraGaps.push(Object.freeze({
+          module: modCap,
+          path: Object.freeze([modCap]),
+          reason: 'stale_measurement',
+          blocking: true,
+        }));
+      }
+    }
     const localFailed = Boolean(meas && meas.status === 'failed');
     const localPassed = Boolean(meas && meas.status === 'passed');
 
     let present = false;
     let availDigest;
     if (protoLib) {
-      const row = inspectedByMod?.get(m.id);
       if (row && row.matched) {
         present = true;
         const candidate = meas?.digest ?? row.digest;
@@ -2758,8 +3133,8 @@ export function reviewComplexCompatibility(input) {
       ...(localFailed ? { status: 'failed' } : !localPassed && protoLib ? { status: 'untested' } : {}),
     });
 
-    if (localFailed) {
-      // Never allow an external review to mask a failing local build/measurement.
+    if (staleMeasurement || localFailed) {
+      // Never allow an external review to mask a stale or failing local build/measurement.
       continue;
     }
     if (protoLib && !localPassed) {
@@ -2774,6 +3149,7 @@ export function reviewComplexCompatibility(input) {
         digest: expectedDigest,
         ...(typeof reviewer === 'string' ? { reviewer } : {}),
         ...(typeof author === 'string' ? { author } : {}),
+        ...(reviewSelfReported === true ? { selfReported: true } : {}),
         version: plan.revision,
         ...(Array.isArray(reviewFindings) ? { findings: [...reviewFindings] } : {}),
       };
@@ -2809,6 +3185,7 @@ export function reviewComplexCompatibility(input) {
         ...(typeof reviewDigest === 'string' ? { digest: reviewDigest } : {}),
         ...(typeof reviewer === 'string' ? { reviewer } : {}),
         ...(typeof author === 'string' ? { author } : {}),
+        ...(reviewSelfReported === true ? { selfReported: true } : {}),
         version: plan.revision,
         ...(Array.isArray(reviewFindings) ? { findings: [...reviewFindings] } : {}),
       };

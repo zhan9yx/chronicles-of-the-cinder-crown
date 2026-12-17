@@ -29,6 +29,8 @@
 ~~~sh
 npm run eng:complex
 npm run eng:complex -- --file path/to/plans.json
+npm run eng:complex -- --prototypes
+npm run eng:complex -- --prototypes --build --plan courtyard_hotel --module lobby
 node --test tests/turn15-contracts.test.js
 ~~~
 
@@ -74,6 +76,25 @@ node --test tests/turn15-contracts.test.js
 - 复用 [距离策略](../../src/core/asset_runtime/AssetCadence.js) 的 35 / 95 / 240 m 和内室 8 m 进入、13 m 退出滞回，以上为起调值。超远地标如需持续可见，另审地平线代理。门内可见区域和已占用区优先。近档保留人眼尺度细节，中档合并楼板、窗列和屋瓦，远档按翼烘焙遮蔽和轮廓，剔除内部陈设。画廊 LOD1 不等于世界远景。
 - 以 [现有预算](../../src/core/asset_runtime/DesktopRenderBudgetManager.js) 为整帧上限。balanced 为 90 万顶点、45 万三角、88 颜色批、36 阴影批、32 骨架、160 MiB 缓冲。每次先扣除街道、植被、角色与特效。例，2,884 格各绘 1,000 顶点已达 288.4 万，实例化也超额。按可见实例累乘顶点与三角，分组和透明双遍另计，底层数组按引用去重；不可见常驻档、实例矩阵、纹理与阴影贴图另报驻留。实测 low 和 balanced，记录硬件、分辨率、峰值、CPU/GPU 帧时 p50/p95、进门尖峰和反复卸载后的驻留差。目标 60 fps 档按 16.7 ms 检查整帧 p95，未测硬件不许承诺。
 - `eng:complex` 验结构、尺寸、重复、重叠、入口索引、地址首尾和占地。输出 geometry、routes、frameCost 为 unverified。正式放行另走以下流程。
+
+## 三档体素规范与三层状态分离（Turn 22 A8）
+
+所有 CX 原型必须严格区分**元数据清单匹配**、**模块三档实建**与**现场准入**三层状态，禁止用前一层通过冒充后一层放行：
+
+| 层次与命令 | 实际行为 | 退出码与准入边界 |
+|---|---|---|
+| 结构检查 `eng:complex` | 仅校验 `ComplexPlan` JSON 结构、尺寸、重复、重叠与街口索引，零导入原型、零构建 | 合法 JSON 返回 0；`geometry`/`routes`/`frameCost` 均为 `unverified` |
+| 元数据清单 `eng:complex -- --prototypes` | 惰性加载描述符，核对 `(planId, revision, moduleId)`、`interfaceId`、`sizeM`、门户声明与重名/孤立项，**零 `build()` 调用**（`builtCount: 0`）。支持精确 `--plan ID` 与 `--plan ID --module ID` 过滤 | 元数据匹配不等于实建或准入；非法/错选/空选过滤返回非零；追加 `--strict` 时因未实建与未审查返回非零 |
+| 模块实建探针 `eng:complex -- --prototypes --build` | 显式调用 `PrototypeLibrary.buildModule` 逐档（LOD0/1/2）实建并输出尺寸、单模块观测预算、材质通道、连通与门户、实际失败项与释放结果；计划/全量范围另调用 `PrototypeLibrary.measureAddress` 复核代表性对向门户接缝。单模块过滤 `--plan ID --module ID` 仅判选中模块三档，未跑的 `wholeSite` 与 `independentReview` 另列 `unverified` | 过滤须精确（`--module` 必须搭配 `--plan`，禁止重复参数、空值、通配符或文件名）。选定范围内任何实测项为 `failed` 或 `unverified`、或资源释放不全均返回非零；追加 `--strict` 时额外要求 `admission.ok === true`。运行结束必须释放全部缓存、临时句柄与自有 `BufferGeometry`（`builtCountAfter: 0`） |
+| 现场准入 `eng:complex-review -- --strict` 与 `ComplexWorld` | 核验同版实测地形、全址往返、低档与均衡档整帧成本、视图截图及独立复审者签名的 `review` 记录 | `worldPorts.complexes` 默认保持为空；缺少整址证据、空间扫掠或独立审查时不得挂载或签入正式生成池 |
+
+### 三档体素与 `inspectGrid` 硬性约束
+
+1. **保留内核与胶囊上限**：`VoxelCraftGrid` 的 `0.25 m` 构造上限与 `KinematicCapsule` 的 `maxStepUp = 0.30 m`（半径 `0.30 m`、净高 `1.75 m`）保持不变。禁止事后覆写 `g.voxelSizeMeters`，禁止只改常数、远档复用近档网格，或将 `0.4 m` 当作可走碰撞。
+2. **统一三档分辨率与整除**：LOD0 `0.10 m`、LOD1 `0.20 m`、LOD2 `0.25 m`，必须按模块 `sizeM` 精确整除。`8 × 4 × 8 m` 模块三档为 `80×40×80`、`40×20×40`、`32×16×32`；`8 × 4 × 4 m` 模块（如 `cx_palace_precinct_wall`）三档为 `80×40×40`、`40×20×20`、`32×16×16`。
+3. **单一 `root` 网格回调**：每档在最终雕刻完成、构网之前，精确调用一次 `options.inspectGrid(g, 'root')`。省略回调、重复回调、使用非 `'root'` 标签（如 `lod0`）、回调后再修改 `g`，或构网统计与回调网格体素尺寸/实体体素数不一致，均视为实建拒收。
+4. **通道、门洞与跨档语义**：每档必须保持单一 `BatchPlan` 材质通道且三档一致；未跨出单元顶面的水平门洞必须实际敞开并具备符合 `maxStepUp` 的站立点（垂直封顶如尖顶/屋冠及跨出顶面的上层门洞另行按邻接格验证）；三档之间的 `walkable`、门洞开闭、站立点与门户连通对语义须一致。
+5. **串行全量归宿主**：单模块改造席位仅使用 `--plan ID --module ID` 抽验自身模块及小样接缝；全部 22 件（66 档）与两套总图的真实邻接实建由宿主串行执行。
 
 ## 交付、复核和接入
 
