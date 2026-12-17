@@ -152,10 +152,10 @@
       text-underline-offset: 4px;
     }
 
-    /* 3 Main Exhibition Wings — clean architectural columns with hairline rules */
+    /* Core Exhibition Wings — clean architectural columns with hairline rules */
     .wings-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 0;
       border-top: 1px solid var(--mg-border);
       border-bottom: 1px solid var(--mg-border);
@@ -463,6 +463,20 @@
       color: var(--mg-seal);
     }
 
+    @media (max-width: 1080px) {
+      .wings-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .wing-item:nth-child(2n) {
+        border-right: none;
+      }
+
+      .wing-item:nth-child(-n+2) {
+        border-bottom: 1px solid var(--mg-border);
+      }
+    }
+
     @media (max-width: 960px) {
       .wings-grid {
         grid-template-columns: 1fr;
@@ -522,6 +536,7 @@
         <a class="mg-nav-link" href="./preview-portal.html" aria-current="page">展馆首页</a>
         <a class="mg-nav-link" href="./asset-viewer.html">3D 素材画廊</a>
         <a class="mg-nav-link" href="./world-chronicle.html">故事与世界典藏</a>
+        <a class="mg-nav-link" href="./material-lab.html">材质气象室</a>
       </nav>
 
       <div class="mg-header-actions">
@@ -595,6 +610,15 @@
             <p class="wing-desc">实时同步五层通用设定库与四城一港地区志，展开查看来源链、前置依赖及绑定的 3D 展品。</p>
           </div>
           <span class="wing-action">查阅世界典藏 →</span>
+        </a>
+
+        <a class="wing-item" href="./material-lab.html">
+          <div class="wing-body">
+            <h3 class="wing-title">特殊材质与气象定版</h3>
+            <p class="wing-meta">5 湾同场定版对照</p>
+            <p class="wing-desc">以真实引擎管线并排检视 3D 水体、风动布料、玻璃、自发光与史莱姆、混合植被压草及昼夜天气联动。</p>
+          </div>
+          <span class="wing-action">进入材质气象室 →</span>
         </a>
       </div>
     </section>

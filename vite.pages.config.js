@@ -62,6 +62,7 @@ export default defineConfig({
         assetViewer: path.resolve(__dirname, 'asset-viewer.html'),
         worldChronicle: path.resolve(__dirname, 'world-chronicle.html'),
         lightingPreview: path.resolve(__dirname, 'lighting-preview.html'),
+        materialLab: path.resolve(__dirname, 'material-lab.html'),
         uiPreview: path.resolve(__dirname, 'ui-preview.html'),
       },
       output: {
