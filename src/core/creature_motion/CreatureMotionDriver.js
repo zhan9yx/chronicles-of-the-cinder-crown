@@ -15,6 +15,8 @@ import { creatureVocabulary } from './CreatureVocabulary.js';
 import { sampleSocialPose } from './SocialPose.js';
 import { sampleHabitPose } from './HabitPose.js';
 import { poseWorldByBone } from './ContactSolve.js';
+import { readSocketBindings } from './SocketBindings.js';
+import { resolveAppendages } from './AppendageChains.js';
 
 const tau = 2 * Math.PI;
 const { sin, cos } = Math;
@@ -22,6 +24,35 @@ const empty = Object.freeze({});
 const emptyArray = Object.freeze([]);
 const hasOwn = (obj, key) => obj != null && Object.prototype.hasOwnProperty.call(obj, key);
 const dangerousKeys = new Set(['__proto__', 'constructor', 'prototype']);
+const numericKeyRe = /^\d+$/;
+const invalidPropSentinel = Symbol('invalidProp');
+const mapSizeGetter = Object.getOwnPropertyDescriptor(Map.prototype, 'size').get;
+const appendageBrokenReasons = new Set([
+  'broken_chain',
+  'parent_cycle',
+  'missing_parent',
+  'coverage_mismatch',
+  'side_mismatch',
+  'duplicate_bone',
+  'empty_bone',
+  'invalid_chain',
+]);
+const bowLiveSocketIds = new Set([
+  'bow', 'hand.L', 'grip.L', 'weapon_l', 'hand_l', 'hand.R', 'grip.R', 'weapon_r', 'hand_r',
+]);
+const shieldLiveSocketIds = new Set([
+  'shield', 'shield.L', 'shield_l', 'offhand', 'hand.L', 'grip.L', 'hand_l',
+]);
+const hornLiveSocketIds = new Set([
+  'horn', 'hand.R', 'grip.R', 'hand.L', 'grip.L', 'weapon_r', 'hand_r', 'hand_l', 'tool',
+]);
+const bowParentBones = new Set(['arm_L_lower', 'arm_R_lower', 'hand_L', 'hand_R']);
+const shieldParentBones = new Set(['arm_L_lower', 'hand_L']);
+const slotVocabAliases = Object.freeze({
+  bow: Object.freeze(['bow', 'hand_l', 'hand_r', 'weapon_r']),
+  shield: Object.freeze(['shield', 'shield_l', 'offhand', 'hand_l']),
+  horn: Object.freeze(['horn', 'hand_r', 'tool']),
+});
 const forbiddenAliasPairs = new Set([
   'saddle->seat',
   'mount->seat',
@@ -192,6 +223,172 @@ function readOwnData(obj, key) {
     return { ok: false, value: undefined };
   }
   return { ok: true, value: desc.value };
+}
+
+function readOwnEnumerableData(obj, key) {
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return { ok: true, present: false, value: undefined };
+  if (!desc.enumerable || !hasOwn(desc, 'value')) return { ok: false, present: true, value: undefined };
+  return { ok: true, present: true, value: desc.value };
+}
+
+function isSafeSocketId(value) {
+  return isSafeKey(value) && value !== 'root' && value !== '__display_stand' && !numericKeyRe.test(value);
+}
+
+function isObject3DLike(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  if (hasOwnAccessor(value, 'isObject3D')) return false;
+  return value.isObject3D === true;
+}
+
+function readSafeParent(node) {
+  if (!node || typeof node !== 'object' || hasOwnAccessor(node, 'parent')) return null;
+  return node.parent ?? null;
+}
+
+function snapshotSocketContainer(sockets) {
+  if (sockets === null || sockets === undefined || typeof sockets !== 'object' || Array.isArray(sockets)) {
+    return null;
+  }
+  const proto = Object.getPrototypeOf(sockets);
+  if (proto === Map.prototype) {
+    const ownKeyCount = Reflect.ownKeys(sockets).length;
+    if (ownKeyCount !== 0) return { kind: 'map_extra', ownKeyCount };
+    const entries = [];
+    try {
+      for (const [k, v] of Map.prototype.entries.call(sockets)) {
+        entries.push([k, v, isObject3DLike(v) ? readSafeParent(v) : undefined]);
+      }
+    } catch {
+      return { kind: 'invalid' };
+    }
+    return { kind: 'map', entries };
+  }
+  if (proto === Object.prototype || proto === null) {
+    const keys = Reflect.ownKeys(sockets);
+    const entries = [];
+    for (let i = 0; i < keys.length; i += 1) {
+      const key = keys[i];
+      const desc = Object.getOwnPropertyDescriptor(sockets, key);
+      if (!desc) continue;
+      const hasData = hasOwn(desc, 'value');
+      const val = hasData ? desc.value : desc.get;
+      const parent = hasData && isObject3DLike(val) ? readSafeParent(val) : undefined;
+      entries.push([key, hasData, desc.enumerable === true, val, parent]);
+    }
+    return { kind: 'dict', entries };
+  }
+  return null;
+}
+
+function socketContainerMatchesSnapshot(sockets, prev) {
+  if (sockets === null || sockets === undefined || typeof sockets !== 'object' || Array.isArray(sockets)) {
+    return prev === null;
+  }
+  const proto = Object.getPrototypeOf(sockets);
+  if (proto === Map.prototype) {
+    const ownKeyCount = Reflect.ownKeys(sockets).length;
+    if (ownKeyCount !== 0) return prev?.kind === 'map_extra' && prev.ownKeyCount === ownKeyCount;
+    if (prev?.kind !== 'map') return false;
+    try {
+      if (mapSizeGetter.call(sockets) !== prev.entries.length) return false;
+      for (let i = 0; i < prev.entries.length; i += 1) {
+        const entry = prev.entries[i];
+        if (!Map.prototype.has.call(sockets, entry[0])) return false;
+        const val = Map.prototype.get.call(sockets, entry[0]);
+        if (!Object.is(val, entry[1])) return false;
+        if (isObject3DLike(val) && readSafeParent(val) !== entry[2]) return false;
+      }
+    } catch {
+      return false;
+    }
+    return true;
+  }
+  if (proto === Object.prototype || proto === null) {
+    if (prev?.kind !== 'dict') return false;
+    const keys = Reflect.ownKeys(sockets);
+    if (keys.length !== prev.entries.length) return false;
+    for (let i = 0; i < prev.entries.length; i += 1) {
+      const entry = prev.entries[i];
+      const desc = Object.getOwnPropertyDescriptor(sockets, entry[0]);
+      if (!desc) return false;
+      const hasData = hasOwn(desc, 'value');
+      if (hasData !== entry[1] || (desc.enumerable === true) !== entry[2]) return false;
+      const val = hasData ? desc.value : desc.get;
+      if (!Object.is(val, entry[3])) return false;
+      if (hasData && isObject3DLike(val) && readSafeParent(val) !== entry[4]) return false;
+    }
+    return true;
+  }
+  return prev === null;
+}
+
+function findCommonObject3DAncestor(joints) {
+  const objs = [];
+  const seen = new Set();
+  for (let i = 0; i < joints.length; i += 1) {
+    const j = joints[i].joint;
+    const obj = isObject3DLike(j.object3D) ? j.object3D : (isObject3DLike(j) ? j : null);
+    if (obj && !seen.has(obj)) {
+      seen.add(obj);
+      objs.push(obj);
+    }
+  }
+  if (objs.length === 0) return null;
+  const ancestorChain = (node) => {
+    const chain = [];
+    const visited = new Set();
+    let cur = node;
+    let depth = 0;
+    while (cur && isObject3DLike(cur) && !visited.has(cur) && depth <= 128) {
+      visited.add(cur);
+      chain.push(cur);
+      if (hasOwnAccessor(cur, 'parent')) break;
+      const parent = cur.parent;
+      if (!parent || typeof parent !== 'object') break;
+      if (hasOwnAccessor(parent, 'children')) break;
+      if (Array.isArray(parent.children) && !parent.children.includes(cur)) break;
+      cur = parent;
+      depth += 1;
+    }
+    chain.reverse();
+    return chain;
+  };
+  const common = ancestorChain(objs[0]);
+  for (let i = 1; i < objs.length && common.length > 0; i += 1) {
+    const chain = ancestorChain(objs[i]);
+    let k = 0;
+    const lim = Math.min(common.length, chain.length);
+    while (k < lim && common[k] === chain[k]) k += 1;
+    common.length = k;
+  }
+  if (common.length === 0) return null;
+  let lca = common[common.length - 1];
+  if (objs.length === 1 && !hasOwnAccessor(lca, 'name') && lca.name !== 'root' && common.length >= 2) {
+    const parent = common[common.length - 2];
+    if (!hasOwnAccessor(parent, 'isScene') && parent.isScene !== true) lca = parent;
+  }
+  if (!hasOwnAccessor(lca, 'isScene') && lca.isScene === true) return null;
+  return lca;
+}
+
+function mergeBrokenList(staticSrc, dynSrc) {
+  const staticEmpty =
+    staticSrc === undefined ||
+    staticSrc === null ||
+    (Array.isArray(staticSrc) && staticSrc.length === 0) ||
+    (staticSrc instanceof Set && staticSrc.size === 0);
+  const dynEmpty = dynSrc === undefined || dynSrc === null;
+  if (dynEmpty) return staticSrc;
+  if (staticEmpty) return dynSrc;
+  if ((Array.isArray(staticSrc) || staticSrc instanceof Set) && (Array.isArray(dynSrc) || dynSrc instanceof Set)) {
+    const merged = new Set();
+    for (const item of staticSrc) merged.add(item);
+    for (const item of dynSrc) merged.add(item);
+    return [...merged];
+  }
+  return dynSrc;
 }
 
 function isContiguousChain(bones, jointByName) {
@@ -753,7 +950,22 @@ export class CreatureMotionDriver {
     this._cachedLegacyWrappers = null;
     this._cachedHandleBodyBinding = undefined;
     this._cachedSockets = undefined;
-    this._cachedSocketMapSnapshot = null;
+    this._cachedSocketSnapshot = null;
+    this._cachedGroup = undefined;
+    this._cachedObject3D = undefined;
+    this._cachedDisposed = undefined;
+    this._cachedChains = undefined;
+    this._cachedAppendageChains = undefined;
+    this._cachedFixedRoot = undefined;
+    this._cachedParentIds = new Array(this.joints.length);
+    this._cachedJointObjects = new Array(this.joints.length);
+    this._cachedJointEmpty = new Array(this.joints.length);
+    this._sceneRoot = null;
+    this._verifiedAppendageChains = emptyArray;
+    this._verifiedAppendageBones = emptyArray;
+    this._appendageJointsSnapshot = emptyArray;
+    this._staticAppendageProof = null;
+    this._fixedRoot = false;
     this._cachedAnchors = undefined;
     this._cachedOrientedTorso = undefined;
     this._cachedIndependentEars = undefined;
@@ -937,7 +1149,11 @@ export class CreatureMotionDriver {
     return this._capabilities;
   }
 
-  setBodyBinding(binding) {
+  setBodyBinding(binding, options) {
+    if (options !== undefined && isPlainRecord(options) && !hasDangerousOwnKey(options) && hasOwn(options, 'sceneRoot')) {
+      const sr = readOwnData(options, 'sceneRoot');
+      if (sr.ok) this._sceneRoot = sr.value ?? null;
+    }
     this.actionBindings.clear();
     this.actionAliases.clear();
     if (binding !== null && binding !== undefined && (!isPlainRecord(binding) || hasDangerousOwnKey(binding))) {
@@ -986,6 +1202,18 @@ export class CreatureMotionDriver {
     this._rebuildCapabilities();
   }
 
+  _resolveSceneRoot() {
+    if (this._sceneRoot !== undefined && this._sceneRoot !== null) return this._sceneRoot;
+    const rawGroup = this.handle.group;
+    if (rawGroup !== undefined && rawGroup !== null) return rawGroup;
+    const rawObj = this.handle.object3D;
+    if (isObject3DLike(rawObj)) return rawObj;
+    if (rawObj !== undefined && rawObj !== null && (hasOwnAccessor(rawObj, 'isBone') || rawObj.isBone !== true)) {
+      return rawObj;
+    }
+    return findCommonObject3DAncestor(this.joints);
+  }
+
   _syncHandleReferences() {
     if (this.handle.bodyBinding !== this._cachedHandleBodyBinding) {
       if (this.handle.bodyBinding && this.handle.bodyBinding !== this.bodyBinding) {
@@ -995,44 +1223,70 @@ export class CreatureMotionDriver {
       this._cachedHandleBodyBinding = this.handle.bodyBinding;
     }
     const sockets = this.handle.sockets;
-    let socketsChanged = sockets !== this._cachedSockets;
-    if (!socketsChanged && sockets instanceof Map) {
-      const prev = this._cachedSocketMapSnapshot;
-      if (!prev || sockets.size !== prev.length) {
-        socketsChanged = true;
-      } else {
-        for (let i = 0; i < prev.length; i += 1) {
-          const pair = prev[i];
-          if (!Map.prototype.has.call(sockets, pair[0]) || Map.prototype.get.call(sockets, pair[0]) !== pair[1]) {
-            socketsChanged = true;
-            break;
-          }
-        }
+    const disposed = this.disposed === true || this.handle.disposed === true;
+    let socketsChanged = sockets !== this._cachedSockets || disposed !== this._cachedDisposed;
+    if (!socketsChanged) {
+      socketsChanged = !socketContainerMatchesSnapshot(sockets, this._cachedSocketSnapshot);
+    }
+    const appChainsCheck = readOwnEnumerableData(this.handle, 'appendageChains');
+    const appChainsVal = appChainsCheck.ok ? appChainsCheck.value : invalidPropSentinel;
+    let jointsChanged = false;
+    for (let i = 0; i < this.joints.length; i += 1) {
+      const j = this.joints[i].joint;
+      const pid = hasOwnAccessor(j, 'parentId') ? invalidPropSentinel : j.parentId;
+      const obj = hasOwnAccessor(j, 'object3D') ? invalidPropSentinel : j.object3D;
+      const emp = hasOwnAccessor(j, 'empty') ? invalidPropSentinel : j.empty;
+      if (pid !== this._cachedParentIds[i] || obj !== this._cachedJointObjects[i] || emp !== this._cachedJointEmpty[i]) {
+        jointsChanged = true;
+        break;
       }
     }
     if (
       this.handle.availableActions !== this._cachedAvailableActions ||
       this.handle.legacyWrappers !== this._cachedLegacyWrappers ||
       socketsChanged ||
+      this.handle.group !== this._cachedGroup ||
+      this.handle.object3D !== this._cachedObject3D ||
+      this.handle.chains !== this._cachedChains ||
+      appChainsVal !== this._cachedAppendageChains ||
+      this.handle.fixedRoot !== this._cachedFixedRoot ||
+      jointsChanged ||
       this.handle.anchors !== this._cachedAnchors ||
       this.handle.orientedTorso !== this._cachedOrientedTorso ||
       this.handle.independentEars !== this._cachedIndependentEars
     ) {
-      this._rebuildCapabilities();
+      this._rebuildCapabilities(sockets, disposed);
     }
   }
 
-  _rebuildCapabilities() {
+  _rebuildCapabilities(prefetchedSockets, prefetchedDisposed) {
     this._compileCount += 1;
+    if (this._compileCount > 1) this._overlaysChanged = true;
     const handle = this.handle;
     const binding = this.bodyBinding;
     const variants = handle.variants;
     const motionFit = handle.motionFit ?? binding?.motionFit ?? null;
+    const hasPrefetchedSockets = arguments.length >= 1;
+    const rawSocketsProp = hasPrefetchedSockets ? prefetchedSockets : handle.sockets;
+    const isDisposed = arguments.length >= 2 ? prefetchedDisposed : (this.disposed === true || handle.disposed === true);
+    const handleAppChainsCheck = readOwnEnumerableData(handle, 'appendageChains');
     this._cachedAvailableActions = handle.availableActions;
     this._cachedLegacyWrappers = handle.legacyWrappers;
     this._cachedHandleBodyBinding = handle.bodyBinding;
-    this._cachedSockets = handle.sockets;
-    this._cachedSocketMapSnapshot = handle.sockets instanceof Map ? [...Map.prototype.entries.call(handle.sockets)] : null;
+    this._cachedSockets = rawSocketsProp;
+    this._cachedDisposed = isDisposed;
+    this._cachedSocketSnapshot = snapshotSocketContainer(rawSocketsProp);
+    this._cachedGroup = handle.group;
+    this._cachedObject3D = handle.object3D;
+    this._cachedChains = handle.chains;
+    this._cachedAppendageChains = handleAppChainsCheck.ok ? handleAppChainsCheck.value : invalidPropSentinel;
+    this._cachedFixedRoot = handle.fixedRoot;
+    for (let i = 0; i < this.joints.length; i += 1) {
+      const j = this.joints[i].joint;
+      this._cachedParentIds[i] = hasOwnAccessor(j, 'parentId') ? invalidPropSentinel : j.parentId;
+      this._cachedJointObjects[i] = hasOwnAccessor(j, 'object3D') ? invalidPropSentinel : j.object3D;
+      this._cachedJointEmpty[i] = hasOwnAccessor(j, 'empty') ? invalidPropSentinel : j.empty;
+    }
     this._cachedAnchors = handle.anchors;
     this._cachedOrientedTorso = handle.orientedTorso;
     this._cachedIndependentEars = handle.independentEars;
@@ -1202,13 +1456,18 @@ export class CreatureMotionDriver {
     }
 
     // Verify explicit chains (from bodyBinding or handle) against actual skeleton joints.
-    const rawChains = isPlainRecord(binding?.chains)
-      ? binding.chains
-      : isPlainRecord(handle.chains)
-        ? handle.chains
-        : null;
+    const bindingChainsProp = binding ? readOwnEnumerableData(binding, 'chains') : { ok: true, present: false, value: undefined };
+    const handleChainsVal = handle.chains;
+    const rawChains =
+      bindingChainsProp.ok && isPlainRecord(bindingChainsProp.value)
+        ? bindingChainsProp.value
+        : isPlainRecord(handleChainsVal)
+          ? handleChainsVal
+          : null;
+    const chainsOwnerIsBinding = Boolean(binding && bindingChainsProp.ok && rawChains === bindingChainsProp.value && rawChains !== null);
+    const chainsOwnerIsHandle = Boolean(!chainsOwnerIsBinding && rawChains === handleChainsVal && rawChains !== null);
     const isCompiledBodyBinding = Boolean(
-      binding && rawChains === binding.chains && isPlainRecord(binding.skeleton) && Array.isArray(binding.skeleton.joints),
+      chainsOwnerIsBinding && isPlainRecord(binding.skeleton) && Array.isArray(binding.skeleton.joints),
     );
     let chainsObj = null;
     const setChainNull = (ck) => {
@@ -1216,6 +1475,10 @@ export class CreatureMotionDriver {
       chainsObj[ck] = null;
     };
     const compositeDeferred = [];
+    const chainDiagnostics = [];
+    let hasRawAppendages = false;
+    let rawAppendagesVal = undefined;
+    let appendagesAccessorBad = !bindingChainsProp.ok;
     if (rawChains && !hasDangerousOwnKey(rawChains)) {
       chainsObj = {};
       const keys = Object.keys(rawChains);
@@ -1223,6 +1486,14 @@ export class CreatureMotionDriver {
         const ck = keys[ki];
         if (!isSafeKey(ck)) continue;
         const prop = readOwnData(rawChains, ck);
+        if (ck === 'appendages') {
+          if (!prop.ok) appendagesAccessorBad = true;
+          else {
+            hasRawAppendages = true;
+            rawAppendagesVal = prop.value;
+          }
+          continue;
+        }
         if (!prop.ok) continue;
         const val = prop.value;
         if (compositeChains.has(ck)) {
@@ -1241,7 +1512,6 @@ export class CreatureMotionDriver {
           chainsObj[ck] = null;
           continue;
         }
-        const checkParent = ck !== 'appendages';
         let ok = true;
         let broken = false;
         const seenNames = new Set();
@@ -1259,7 +1529,7 @@ export class CreatureMotionDriver {
             broken = true;
             break;
           }
-          if (i > 0 && checkParent && bone.joint.parentId !== val[i - 1]) {
+          if (i > 0 && bone.joint.parentId !== val[i - 1]) {
             ok = false;
             broken = true;
             break;
@@ -1402,6 +1672,122 @@ export class CreatureMotionDriver {
         }
       }
     }
+    // Validate appendages via shared resolveAppendages against live skeleton joints.
+    if (rawChains && !hasDangerousOwnKey(rawChains)) {
+      const appDesc = Object.getOwnPropertyDescriptor(rawChains, 'appendages');
+      if (appDesc && (!appDesc.enumerable || !hasOwn(appDesc, 'value'))) appendagesAccessorBad = true;
+    }
+    const appChainsProp = chainsOwnerIsBinding
+      ? readOwnEnumerableData(binding, 'appendageChains')
+      : chainsOwnerIsHandle
+        ? handleAppChainsCheck
+        : (binding && hasOwn(binding, 'appendageChains'))
+          ? readOwnEnumerableData(binding, 'appendageChains')
+          : handleAppChainsCheck;
+    if (!appChainsProp.ok) appendagesAccessorBad = true;
+
+    const liveAppendageJoints = [];
+    const pushAppendageJoint = (name, j) => {
+      if (!isSafeKey(name) || !j || typeof j !== 'object') return;
+      if (
+        hasOwnAccessor(j, 'parentId') ||
+        hasOwnAccessor(j, 'parent') ||
+        hasOwnAccessor(j, 'empty') ||
+        hasOwnAccessor(j, 'vertexCount') ||
+        hasOwnAccessor(j, 'solidVoxels') ||
+        hasOwnAccessor(j, 'side') ||
+        hasOwnAccessor(j, 'sideSign') ||
+        hasOwnAccessor(j, 'isBone') ||
+        hasOwnAccessor(j, 'object3D')
+      ) {
+        appendagesAccessorBad = true;
+        return;
+      }
+      const isEmpty =
+        name !== 'root' &&
+        (emptySet.has(name) ||
+          (isSafeKey(j.name) && emptySet.has(j.name)) ||
+          j.empty === true ||
+          j.vertexCount === 0 ||
+          j.solidVoxels === 0 ||
+          (j.isBone === true &&
+            Array.isArray(j.buffers) &&
+            j.buffers.length === 0 &&
+            Array.isArray(j.children) &&
+            j.children.length === 0 &&
+            !hasOwn(j, 'object3D')));
+      const rec = { name, empty: isEmpty, joint: j };
+      if (j.parentId !== undefined) rec.parentId = j.parentId;
+      else if (j.parent !== undefined) rec.parent = j.parent;
+      if (j.isBone === true) rec.isBone = true;
+      if (j.side === -1 || j.side === 1) rec.side = j.side;
+      if (j.sideSign === 'L' || j.sideSign === 'R') rec.sideSign = j.sideSign;
+      if (hasOwn(j, 'object3D') && j.object3D && typeof j.object3D === 'object') rec.object3D = j.object3D;
+      liveAppendageJoints.push(Object.freeze(rec));
+    };
+    if (rawIsMap) {
+      const rKeys = Object.keys(rawJoints);
+      for (let i = 0; i < rKeys.length; i += 1) {
+        const rk = rKeys[i];
+        const jProp = readOwnData(rawJoints, rk);
+        if (!jProp.ok) {
+          appendagesAccessorBad = true;
+          continue;
+        }
+        pushAppendageJoint(rk, jProp.value);
+      }
+    } else if (Array.isArray(rawJoints)) {
+      for (let i = 0; i < rawJoints.length; i += 1) {
+        const j = rawJoints[i];
+        if (j && typeof j === 'object' && isSafeKey(j.name)) pushAppendageJoint(j.name, j);
+      }
+    }
+    const frozenAppendageJoints = Object.freeze(liveAppendageJoints);
+    this._appendageJointsSnapshot = frozenAppendageJoints;
+
+    let verifiedAppendageChains = emptyArray;
+    let verifiedAppendageBones = emptyArray;
+    if (appendagesAccessorBad) {
+      chainDiagnostics.push(
+        Object.freeze({
+          scope: 'chain',
+          target: 'appendages',
+          reason: 'invalid_binding',
+          detail: 'appendage chain fields and joints must be enumerable data properties',
+        }),
+      );
+      brokenSet.add('appendages');
+      if (hasRawAppendages) setChainNull('appendages');
+    } else {
+      const bindingSkelBroken = Array.isArray(binding?.skeleton?.brokenChains) ? binding.skeleton.brokenChains : null;
+      const appInput = {
+        joints: frozenAppendageJoints,
+        skeleton: {
+          ...(isCompiledBodyBinding ? { joints: binding.skeleton.joints } : {}),
+          emptyBones: [...emptySet],
+          ...(bindingSkelBroken ? { brokenChains: bindingSkelBroken } : {}),
+        },
+      };
+      if (hasRawAppendages) appInput.chains = { appendages: rawAppendagesVal };
+      else if (rawChains !== null && !hasDangerousOwnKey(rawChains)) appInput.chains = {};
+      if (appChainsProp.present && appChainsProp.value !== undefined) appInput.appendageChains = appChainsProp.value;
+      const appProof = resolveAppendages(appInput);
+      for (let gi = 0; gi < appProof.gaps.length; gi += 1) chainDiagnostics.push(appProof.gaps[gi]);
+      if (appProof.chains.length > 0) {
+        verifiedAppendageChains = appProof.chains;
+        verifiedAppendageBones = appProof.bones;
+        chainsObj ??= {};
+        chainsObj.appendages = appProof.bones;
+      } else {
+        if (hasRawAppendages) setChainNull('appendages');
+        if (appendageBrokenReasons.has(appProof.reason) || appProof.reason === 'invalid_binding') {
+          brokenSet.add('appendages');
+        }
+      }
+    }
+    this._verifiedAppendageChains = verifiedAppendageChains;
+    this._verifiedAppendageBones = verifiedAppendageBones;
+
     // Propagate member broken/duplicate flags to their enclosing composite keys.
     for (let pi = 0; pi < bilateralPairs.length; pi += 1) {
       const [leftKey, rightKey, pairKey, isHind] = bilateralPairs[pi];
@@ -1464,6 +1850,7 @@ export class CreatureMotionDriver {
           parentIndex: pIdx,
           parentId: j.parentId ?? null,
           side: j.side === -1 || j.side === 1 ? j.side : 0,
+          ...(j.isBone === true ? { isBone: true } : {}),
           neckShare: typeof j.neckShare === 'number' && Number.isFinite(j.neckShare) && j.neckShare > 0 ? j.neckShare : undefined,
           share: b.share,
           segment: b.segment,
@@ -1505,6 +1892,11 @@ export class CreatureMotionDriver {
       const out = {};
       let hasAny = false;
       for (const [ck, val] of Object.entries(chainsObj)) {
+        if (ck === 'appendages' && brokenSet.has('appendages')) {
+          out.appendages = false;
+          hasAny = true;
+          continue;
+        }
         if (compositeChains.has(ck)) {
           if (dupSet.has(ck) || brokenSet.has(ck)) {
             out[ck] = false;
@@ -1577,135 +1969,344 @@ export class CreatureMotionDriver {
     if (Array.isArray(handle.anchors)) for (const a of handle.anchors) pushAnchor(a);
     const frozenAnchors = Object.freeze(rawAnchors);
 
-    // Collect sockets (Array, Set, read-only Map, or plain-object dictionary with strict descriptor checks).
+    // Collect verified live sockets via readSocketBindings plus compiled authored declarations.
+    const socketDiagnostics = [];
     const rawSockets = [];
     const socketIds = new Set();
-    const rawGroup =
-      handle.group !== undefined ? handle.group : handle.object3D !== undefined ? handle.object3D : null;
-    const groupObj =
-      rawGroup && typeof rawGroup === 'object' && !hasOwnAccessor(rawGroup, 'isObject3D') && rawGroup.isObject3D === true
-        ? rawGroup
-        : null;
-    const pushSocketItem = (s) => {
-      if (isSafeKey(s)) {
-        if (!socketIds.has(s)) {
-          socketIds.add(s);
-          rawSockets.push(s);
+    const closedSocketIds = new Set();
+    if (Array.isArray(binding?.gaps)) {
+      for (let i = 0; i < binding.gaps.length; i += 1) {
+        const g = binding.gaps[i];
+        if (g && g.scope === 'socket' && g.reason === 'duplicate_socket' && isSafeKey(g.target)) {
+          closedSocketIds.add(g.target);
         }
+      }
+    }
+    const objToBone = new Map();
+    const ambiguousObjs = new Set();
+    let rootJointObj = null;
+    const registerBoneObj = (obj, boneName) => {
+      if (!isObject3DLike(obj)) return;
+      if (boneName === 'root') rootJointObj = obj;
+      if (ambiguousObjs.has(obj)) return;
+      const prev = objToBone.get(obj);
+      if (prev === undefined) objToBone.set(obj, boneName);
+      else if (prev !== boneName) {
+        objToBone.delete(obj);
+        ambiguousObjs.add(obj);
+      }
+    };
+    for (let i = 0; i < this.joints.length; i += 1) {
+      const j = this.joints[i].joint;
+      if (isSafeKey(j.name)) {
+        registerBoneObj(j.object3D, j.name);
+        registerBoneObj(j, j.name);
+      }
+    }
+    const sceneRoot = this._resolveSceneRoot();
+    const validSceneRoot = isObject3DLike(sceneRoot) ? sceneRoot : null;
+    const socketReadInput =
+      rawSocketsProp === undefined ? { disposed: isDisposed } : { sockets: rawSocketsProp, disposed: isDisposed };
+    const socketRes = readSocketBindings(socketReadInput, sceneRoot);
+    for (let i = 0; i < socketRes.gaps.length; i += 1) {
+      const g = socketRes.gaps[i];
+      socketDiagnostics.push(g);
+      if (g.reason === 'duplicate_socket' && isSafeKey(g.target)) closedSocketIds.add(g.target);
+    }
+    const liveSocketMap = new Map();
+    const liveEntries = Object.entries(socketRes.live);
+    for (let i = 0; i < liveEntries.length; i += 1) {
+      const [sid, row] = liveEntries[i];
+      if (closedSocketIds.has(sid)) continue;
+      const node = row.node;
+      if (node === rootJointObj || (!hasOwnAccessor(node, 'name') && node.name === 'root')) {
+        socketDiagnostics.push(
+          Object.freeze({
+            scope: 'socket',
+            target: sid,
+            reason: 'invalid_live_sockets',
+            detail: `live socket ${sid} cannot target rig root bone`,
+          }),
+        );
+        continue;
+      }
+      let matchedBone = null;
+      let hitAmbiguous = false;
+      let hitRoot = false;
+      if (validSceneRoot) {
+        const visited = new Set();
+        for (let cur = node; cur && cur !== validSceneRoot && !visited.has(cur); cur = cur.parent) {
+          visited.add(cur);
+          if (ambiguousObjs.has(cur)) {
+            hitAmbiguous = true;
+            break;
+          }
+          const byId = objToBone.get(cur);
+          if (byId !== undefined) {
+            if (byId === 'root') {
+              hitRoot = true;
+              break;
+            }
+            if (this.jointByName.has(byId)) {
+              matchedBone = byId;
+              break;
+            }
+          }
+          const ud = cur.userData && typeof cur.userData === 'object' ? cur.userData : null;
+          const canon =
+            ud && !hasOwnAccessor(ud, 'canonicalBoneId') && isSafeKey(ud.canonicalBoneId)
+              ? ud.canonicalBoneId
+              : null;
+          const label = canon ?? (!hasOwnAccessor(cur, 'name') && isSafeKey(cur.name) ? cur.name : null);
+          if (!label) continue;
+          if (label === 'root') {
+            hitRoot = true;
+            break;
+          }
+          if (this.jointByName.has(label)) {
+            matchedBone = label;
+            break;
+          }
+        }
+      }
+      if (hitAmbiguous) {
+        socketDiagnostics.push(
+          Object.freeze({
+            scope: 'socket',
+            target: sid,
+            reason: 'ambiguous_parent_bone',
+            detail: `live socket ${sid} parent object maps to multiple bones`,
+          }),
+        );
+        continue;
+      }
+      if (matchedBone === null && !hitRoot && row.parentBoneId && this.jointByName.has(row.parentBoneId)) {
+        matchedBone = row.parentBoneId;
+      }
+      if (matchedBone === null) {
+        socketDiagnostics.push(
+          Object.freeze({
+            scope: 'socket',
+            target: sid,
+            reason: hitRoot ? 'pseudo_socket_parent' : 'missing_bone',
+            detail: hitRoot
+              ? `live socket ${sid} cannot attach directly to root bone`
+              : `live socket ${sid} has no matching parent bone in rig`,
+          }),
+        );
+        continue;
+      }
+      if (emptySet.has(matchedBone)) {
+        socketDiagnostics.push(
+          Object.freeze({
+            scope: 'socket',
+            target: sid,
+            reason: 'empty_bone',
+            detail: `live socket ${sid} parent bone ${matchedBone} is empty`,
+          }),
+        );
+        continue;
+      }
+      liveSocketMap.set(sid, matchedBone);
+      socketIds.add(sid);
+      rawSockets.push(Object.freeze({ socketId: sid, parentBoneId: matchedBone, source: 'live' }));
+    }
+
+    // Reconcile compiled wearable/equipmentSlots when live sockets are added, moved, or removed.
+    const compiledLiveSockets = new Map();
+    const compiledAuthoredSocketIds = new Set();
+    if (binding?.wearable && Array.isArray(binding.wearable.sockets)) {
+      for (let i = 0; i < binding.wearable.sockets.length; i += 1) {
+        const row = binding.wearable.sockets[i];
+        if (!row || typeof row !== 'object' || !isSafeSocketId(row.socketId)) continue;
+        if (row.source === 'live') compiledLiveSockets.set(row.socketId, row.parentBoneId ?? null);
+        else compiledAuthoredSocketIds.add(row.socketId);
+      }
+    }
+    const droppedLiveSocketIds = new Set();
+    for (const [sid, prevBone] of compiledLiveSockets.entries()) {
+      if (closedSocketIds.has(sid) || !liveSocketMap.has(sid) || (prevBone !== null && liveSocketMap.get(sid) !== prevBone)) {
+        droppedLiveSocketIds.add(sid);
+      }
+    }
+    let effectiveWearable = binding?.wearable ?? null;
+    if (effectiveWearable && Array.isArray(effectiveWearable.sockets)) {
+      let wearableChanged = false;
+      const keptRows = [];
+      for (let i = 0; i < effectiveWearable.sockets.length; i += 1) {
+        const row = effectiveWearable.sockets[i];
+        if (!row || typeof row !== 'object') continue;
+        if (closedSocketIds.has(row.socketId) || (row.source === 'live' && droppedLiveSocketIds.has(row.socketId))) {
+          wearableChanged = true;
+          continue;
+        }
+        keptRows.push(row);
+      }
+      if (wearableChanged) {
+        effectiveWearable = Object.freeze({
+          ...effectiveWearable,
+          sockets: Object.freeze(keptRows),
+          socketIds: Object.freeze(keptRows.map((r) => r.socketId).filter(isSafeSocketId)),
+        });
+      }
+    }
+
+    let effectiveEquipmentSlots = binding?.equipmentSlots ?? null;
+    const revokedSlots = new Set();
+    const promotedAliases = new Set();
+    if (effectiveEquipmentSlots && isPlainRecord(effectiveEquipmentSlots.slots)) {
+      const allowedWeaponClasses = Array.isArray(effectiveEquipmentSlots.weaponClasses)
+        ? effectiveEquipmentSlots.weaponClasses
+        : null;
+      const nextSlots = { ...effectiveEquipmentSlots.slots };
+      let slotsChanged = false;
+      for (const slotKey of Object.keys(nextSlots)) {
+        const row = nextSlots[slotKey];
+        if (!isPlainRecord(row)) continue;
+        if (row.bound === true && (droppedLiveSocketIds.has(row.socketId) || closedSocketIds.has(row.socketId))) {
+          nextSlots[slotKey] = Object.freeze({
+            ...row,
+            bound: false,
+            reason: 'missing_socket',
+            socketId: null,
+            parentBoneId: null,
+            parentJointIndex: -1,
+          });
+          revokedSlots.add(slotKey);
+          slotsChanged = true;
+        }
+      }
+      const armLIntact =
+        !dupSet.has('arms') && !dupSet.has('arm_L') && !brokenSet.has('arm_L') &&
+        Array.isArray(chainsObj?.arm_L) && chainsObj.arm_L.length > 0;
+      const armRIntact =
+        !dupSet.has('arms') && !dupSet.has('arm_R') && !brokenSet.has('arm_R') &&
+        Array.isArray(chainsObj?.arm_R) && chainsObj.arm_R.length > 0;
+      for (const slotKey of ['bow', 'shield', 'horn']) {
+        const row = nextSlots[slotKey];
+        if (!isPlainRecord(row) || row.bound === true || row.reason !== 'missing_socket') continue;
+        if (allowedWeaponClasses !== null && !allowedWeaponClasses.includes(slotKey)) continue;
+        const allowedSids =
+          slotKey === 'bow' ? bowLiveSocketIds : slotKey === 'shield' ? shieldLiveSocketIds : hornLiveSocketIds;
+        const allowedBones = slotKey === 'shield' ? shieldParentBones : bowParentBones;
+        const otherHand = slotKey === 'shield' ? nextSlots.main_hand : null;
+        for (const [sid, pBone] of liveSocketMap.entries()) {
+          if (!allowedSids.has(sid) || !allowedBones.has(pBone) || emptySet.has(pBone)) continue;
+          const inArmL = armLIntact && chainsObj.arm_L.includes(pBone);
+          const inArmR = armRIntact && chainsObj.arm_R.includes(pBone);
+          if (slotKey === 'shield' ? !inArmL : !(inArmL || inArmR)) continue;
+          if (otherHand?.bound === true && (otherHand.socketId === sid || otherHand.parentBoneId === pBone)) continue;
+          nextSlots[slotKey] = Object.freeze({
+            ...row,
+            bound: true,
+            reason: null,
+            socketId: sid,
+            parentBoneId: pBone,
+            parentJointIndex: hasOwn(byName, pBone) ? byName[pBone] : -1,
+          });
+          for (const alias of slotVocabAliases[slotKey]) promotedAliases.add(alias);
+          slotsChanged = true;
+          break;
+        }
+      }
+      if (slotsChanged) {
+        const boundSlotIds = Object.keys(nextSlots).filter((k) => nextSlots[k]?.bound === true).sort();
+        effectiveEquipmentSlots = Object.freeze({
+          ...effectiveEquipmentSlots,
+          slots: Object.freeze(nextSlots),
+          boundSlotIds: Object.freeze(boundSlotIds),
+        });
+      }
+    }
+
+    const retainedAliases = new Set();
+    if (effectiveEquipmentSlots && isPlainRecord(effectiveEquipmentSlots.slots)) {
+      for (const [slotKey, aliases] of Object.entries(slotVocabAliases)) {
+        if (effectiveEquipmentSlots.slots[slotKey]?.bound === true) {
+          for (const alias of aliases) retainedAliases.add(alias);
+        }
+      }
+    }
+    const droppedSlotAliases = new Set();
+    for (const slotKey of revokedSlots) {
+      const aliases = slotVocabAliases[slotKey];
+      if (!aliases) continue;
+      for (const alias of aliases) {
+        if (!liveSocketMap.has(alias) && !compiledAuthoredSocketIds.has(alias) && !retainedAliases.has(alias)) {
+          droppedSlotAliases.add(alias);
+        }
+      }
+    }
+
+    const seenBindingSockets = new Set();
+    const removeSocketId = (sid) => {
+      if (!socketIds.delete(sid)) return;
+      for (let i = rawSockets.length - 1; i >= 0; i -= 1) {
+        const item = rawSockets[i];
+        if ((typeof item === 'string' && item === sid) || (item && typeof item === 'object' && item.socketId === sid)) {
+          rawSockets.splice(i, 1);
+        }
+      }
+    };
+    const pushCompiledSocketItem = (s) => {
+      if (isSafeSocketId(s)) {
+        if (seenBindingSockets.has(s)) {
+          closedSocketIds.add(s);
+          removeSocketId(s);
+          return;
+        }
+        seenBindingSockets.add(s);
+        if (closedSocketIds.has(s) || compiledLiveSockets.has(s) || droppedSlotAliases.has(s) || socketIds.has(s)) return;
+        socketIds.add(s);
+        rawSockets.push(s);
         return;
       }
       if (!isPlainRecord(s) || hasDangerousOwnKey(s)) return;
-      const idProp = readOwnData(s, 'socketId');
-      if (!idProp.ok || !isSafeKey(idProp.value) || socketIds.has(idProp.value)) return;
+      const idProp = readOwnEnumerableData(s, 'socketId');
+      if (!idProp.ok || !idProp.present || !isSafeSocketId(idProp.value)) return;
+      const sid = idProp.value;
+      if (seenBindingSockets.has(sid)) {
+        closedSocketIds.add(sid);
+        removeSocketId(sid);
+        socketDiagnostics.push(
+          Object.freeze({ scope: 'socket', target: sid, reason: 'duplicate_socket', detail: `duplicate declared socket ${sid}` }),
+        );
+        return;
+      }
+      seenBindingSockets.add(sid);
+      if (closedSocketIds.has(sid) || socketIds.has(sid)) return;
       let parentBoneId;
       if (hasOwn(s, 'parentBoneId')) {
-        const pb = readOwnData(s, 'parentBoneId');
-        if (!pb.ok || !isSafeKey(pb.value)) return;
+        const pb = readOwnEnumerableData(s, 'parentBoneId');
+        if (!pb.ok || !isSafeKey(pb.value) || pb.value === 'root' || pb.value === '__display_stand') return;
+        if (!this.jointByName.has(pb.value) || emptySet.has(pb.value)) return;
         parentBoneId = pb.value;
       }
       let parentIndex;
       if (hasOwn(s, 'parentIndex')) {
-        const pi = readOwnData(s, 'parentIndex');
+        const pi = readOwnEnumerableData(s, 'parentIndex');
         if (!pi.ok || !Number.isInteger(pi.value) || pi.value < 0) return;
         parentIndex = pi.value;
       }
-      socketIds.add(idProp.value);
-      const clean = { socketId: idProp.value };
+      socketIds.add(sid);
+      const clean = { socketId: sid };
       if (parentBoneId !== undefined) clean.parentBoneId = parentBoneId;
       if (parentIndex !== undefined) clean.parentIndex = parentIndex;
       rawSockets.push(Object.freeze(clean));
     };
-    const resolveLiveSocketBone = (node) => {
-      if (node === groupObj) return null;
-      const visited = new Set();
-      let cur = node;
-      let depth = 0;
-      let attachedToGroup = false;
-      let parentBoneId = null;
-      while (cur && typeof cur === 'object') {
-        if (visited.has(cur) || depth > 64) return null;
-        if (hasOwnAccessor(cur, 'parent') || hasOwnAccessor(cur, 'userData') || hasOwnAccessor(cur, 'name')) return null;
-        visited.add(cur);
-        depth += 1;
-        if (groupObj && cur === groupObj) {
-          attachedToGroup = true;
-          break;
-        }
-        if (parentBoneId === null) {
-          const ud = cur.userData;
-          const canon =
-            ud && typeof ud === 'object' && !hasOwnAccessor(ud, 'canonicalBoneId') && isSafeKey(ud.canonicalBoneId)
-              ? ud.canonicalBoneId
-              : null;
-          if (canon && this.jointByName.has(canon) && !emptySet.has(canon) && (cur !== node || cur.parent != null)) {
-            parentBoneId = canon;
-          } else if (cur !== node && isSafeKey(cur.name) && this.jointByName.has(cur.name) && !emptySet.has(cur.name)) {
-            parentBoneId = cur.name;
-          } else if (cur === node && cur.parent != null && isSafeKey(cur.name) && this.jointByName.has(cur.name) && !emptySet.has(cur.name)) {
-            parentBoneId = cur.name;
-          }
-        }
-        cur = cur.parent;
+    if (binding?.sockets !== null && binding?.sockets !== undefined) {
+      if (Array.isArray(binding.sockets)) {
+        for (let i = 0; i < binding.sockets.length; i += 1) pushCompiledSocketItem(binding.sockets[i]);
+      } else if (binding.sockets instanceof Set) {
+        for (const s of Set.prototype.values.call(binding.sockets)) pushCompiledSocketItem(s);
       }
-      if (groupObj && !attachedToGroup) return null;
-      return parentBoneId;
-    };
-    const pushSocketEntry = (key, val) => {
-      if (!isSafeKey(key) || socketIds.has(key) || val === null || val === undefined || typeof val !== 'object') return;
-      if (!hasOwnAccessor(val, 'isObject3D') && val.isObject3D === true) {
-        const parentBoneId = resolveLiveSocketBone(val);
-        if (!parentBoneId) return;
-        socketIds.add(key);
-        rawSockets.push(Object.freeze({ socketId: key, parentBoneId }));
-        return;
+    }
+    for (const alias of promotedAliases) {
+      if (!closedSocketIds.has(alias) && !socketIds.has(alias)) {
+        socketIds.add(alias);
+        rawSockets.push(alias);
       }
-      if (!isPlainRecord(val) || hasDangerousOwnKey(val)) return;
-      const hasId = hasOwn(val, 'socketId');
-      const hasPb = hasOwn(val, 'parentBoneId');
-      if (!hasId && !hasPb) return;
-      if (hasId) {
-        const idProp = readOwnData(val, 'socketId');
-        if (!idProp.ok || !isSafeKey(idProp.value) || idProp.value !== key) return;
-      }
-      let parentBoneId;
-      if (hasPb) {
-        const pb = readOwnData(val, 'parentBoneId');
-        if (!pb.ok || !isSafeKey(pb.value) || !this.jointByName.has(pb.value) || emptySet.has(pb.value)) return;
-        parentBoneId = pb.value;
-      }
-      let parentIndex;
-      if (hasOwn(val, 'parentIndex')) {
-        const pi = readOwnData(val, 'parentIndex');
-        if (!pi.ok || !Number.isInteger(pi.value) || pi.value < 0) return;
-        parentIndex = pi.value;
-      }
-      socketIds.add(key);
-      const clean = { socketId: key };
-      if (parentBoneId !== undefined) clean.parentBoneId = parentBoneId;
-      if (parentIndex !== undefined) clean.parentIndex = parentIndex;
-      rawSockets.push(Object.freeze(clean));
-    };
-    const collectSockets = (src) => {
-      if (src === null || src === undefined) return;
-      if (Array.isArray(src)) {
-        for (let i = 0; i < src.length; i += 1) pushSocketItem(src[i]);
-      } else if (src instanceof Set) {
-        for (const s of Set.prototype.values.call(src)) pushSocketItem(s);
-      } else if (src instanceof Map) {
-        for (const [k, v] of Map.prototype.entries.call(src)) pushSocketEntry(k, v);
-      } else if (isPlainRecord(src) && !hasDangerousOwnKey(src)) {
-        const keys = Object.keys(src);
-        for (let i = 0; i < keys.length; i += 1) {
-          const k = keys[i];
-          if (!isSafeKey(k)) continue;
-          const prop = readOwnData(src, k);
-          if (!prop.ok) continue;
-          pushSocketEntry(k, prop.value);
-        }
-      }
-    };
-    collectSockets(binding?.sockets);
-    collectSockets(handle.sockets);
+    }
     const frozenSockets = Object.freeze(rawSockets);
 
     // Build implementation list (respect explicit bodyBinding/handle list, intersected with real driver solvers).
@@ -1785,12 +2386,22 @@ export class CreatureMotionDriver {
         : handle.orientedTorso !== undefined
           ? handle.orientedTorso
           : false;
-    const fixedRoot = binding?.fixedRoot === true || handle.fixedRoot === true;
+    const fixedRoot = binding?.fixedRoot === true || handle.fixedRoot === true || this.dna.rooted === true;
+    this._fixedRoot = fixedRoot;
 
     this._staticEquipment = binding?.equipment !== undefined ? binding.equipment : handle.equipment;
     this._staticAuthSkills = binding?.authorizedSkills !== undefined ? binding.authorizedSkills : handle.authorizedSkills;
     this._staticBrokenParts = binding?.brokenParts !== undefined ? binding.brokenParts : handle.brokenParts;
     this._staticOccupiedHands = binding?.occupiedHands !== undefined ? binding.occupiedHands : handle.occupiedHands;
+    this._staticAppendageProof =
+      verifiedAppendageChains.length > 0 && this._staticBrokenParts !== undefined && this._staticBrokenParts !== null
+        ? resolveAppendages({
+            joints: frozenAppendageJoints,
+            chains: { appendages: verifiedAppendageBones },
+            appendageChains: verifiedAppendageChains,
+            brokenParts: this._staticBrokenParts,
+          })
+        : null;
 
     const baseBindingFields = {
       entryId: isSafeKey(handle.assetId) ? handle.assetId : binding?.entryId,
@@ -1807,14 +2418,15 @@ export class CreatureMotionDriver {
       fixedRoot,
       revision: this._compileCount,
     };
+    if (verifiedAppendageChains.length > 0) baseBindingFields.appendageChains = verifiedAppendageChains;
     if (variants) baseBindingFields.variants = variants;
     if (motionFit) baseBindingFields.motionFit = motionFit;
     if (availList) baseBindingFields.availableActions = availList;
     if (frozenAnchors.length > 0) baseBindingFields.anchors = frozenAnchors;
     if (this._anchorAliases) baseBindingFields.anchorAliases = this._anchorAliases;
     if (frozenSockets.length > 0) baseBindingFields.sockets = frozenSockets;
-    if (binding?.wearable) baseBindingFields.wearable = binding.wearable;
-    if (binding?.equipmentSlots) baseBindingFields.equipmentSlots = binding.equipmentSlots;
+    if (effectiveWearable) baseBindingFields.wearable = effectiveWearable;
+    if (effectiveEquipmentSlots) baseBindingFields.equipmentSlots = effectiveEquipmentSlots;
     if (binding?.capabilities) baseBindingFields.capabilities = binding.capabilities;
     if (binding?.actions) baseBindingFields.actions = binding.actions;
     if (legacyWrappers) baseBindingFields.legacyWrappers = legacyWrappers;
@@ -1853,10 +2465,13 @@ export class CreatureMotionDriver {
         clips: variants?.clips ?? emptyArray,
       }),
       chains: frozenChains,
+      appendageChains: verifiedAppendageChains,
       brokenChains: brokenArr,
       duplicateBilateral: dupArr,
       emptyBones: emptyArr,
       sockets: Object.freeze([...socketIds].sort()),
+      socketDiagnostics: Object.freeze(socketDiagnostics),
+      chainDiagnostics: Object.freeze(chainDiagnostics),
       anchors: Object.freeze([...anchorIds].sort()),
       anchorAliases: this._anchorAliases ?? empty,
       anchorAliasDiagnostics: this._anchorAliasDiagnostics,
@@ -1997,6 +2612,11 @@ export class CreatureMotionDriver {
     this._activeOverlays.clear();
     this.actionBindings.clear();
     this.actionAliases.clear();
+    this._sceneRoot = null;
+    this._cachedSocketSnapshot = null;
+    this._cachedSockets = undefined;
+    this._cachedGroup = undefined;
+    this._cachedObject3D = undefined;
   }
 
   _resetStage() {
@@ -2603,12 +3223,16 @@ export class CreatureMotionDriver {
             : exiting
               ? spec.authorizedSkills
               : undefined;
+      const rawCtxBroken =
+        !exiting && isPlainRecord(raw.context) && hasOwn(raw.context, 'brokenParts') && !hasOwnAccessor(raw.context, 'brokenParts')
+          ? raw.context.brokenParts
+          : undefined;
       const effBroken =
         !exiting && raw.brokenParts !== undefined
           ? raw.brokenParts
           : params.brokenParts !== undefined
             ? params.brokenParts
-            : undefined;
+            : rawCtxBroken;
       const effOccupied =
         !exiting && raw.occupiedHands !== undefined
           ? raw.occupiedHands
@@ -2630,11 +3254,30 @@ export class CreatureMotionDriver {
         ? (effAuthSkills !== undefined ? effAuthSkills : this._staticAuthSkills)
         : undefined;
       const finalBroken = hasDynOverride
-        ? (effBroken !== undefined ? effBroken : this._staticBrokenParts)
+        ? mergeBrokenList(this._staticBrokenParts, effBroken)
         : undefined;
       const finalOccupied = hasDynOverride
         ? mergeOccupied(effOccupied !== undefined ? effOccupied : this._staticOccupiedHands, this._claimedHands, this._mergedOccupied)
         : undefined;
+
+      let activeAppProof = this._staticAppendageProof;
+      if (this._verifiedAppendageChains.length > 0 && effBroken !== undefined) {
+        activeAppProof =
+          finalBroken === undefined || finalBroken === null
+            ? null
+            : resolveAppendages({
+                joints: this._appendageJointsSnapshot,
+                chains: { appendages: this._verifiedAppendageBones },
+                appendageChains: this._verifiedAppendageChains,
+                brokenParts: finalBroken,
+              });
+      }
+      if (activeAppProof && activeAppProof.brokenBones.length > 0) {
+        for (let bi = 0; bi < activeAppProof.brokenBones.length; bi += 1) {
+          const boneRec = this.jointByName.get(activeAppProof.brokenBones[bi]);
+          if (boneRec) this._maskArray[boneRec.index] = 0;
+        }
+      }
 
       const rawTarget = exiting ? spec.targetLocal : (raw.targetLocal !== undefined ? raw.targetLocal : (inheritOuter ? params.targetLocal : undefined));
       const targetLocal = normalizeTargetVec3(rawTarget, this._targetBuf);
@@ -2663,8 +3306,35 @@ export class CreatureMotionDriver {
           if (finalBroken !== undefined) this._socialCtx.brokenParts = finalBroken;
           if (finalOccupied !== undefined) this._socialCtx.occupiedHands = finalOccupied;
         }
+        let socialBinding = solverBinding;
+        if (activeAppProof && this._verifiedAppendageChains.length > 0) {
+          const srcBroken =
+            this._socialCtx.brokenParts !== undefined
+              ? this._socialCtx.brokenParts
+              : (hasDynOverride ? finalBroken : this._staticBrokenParts);
+          if (activeAppProof.intactChains.length === 0 && activeAppProof.reason === 'broken_limb') {
+            const list = Array.isArray(srcBroken) ? [...srcBroken] : (srcBroken instanceof Set ? [...srcBroken] : []);
+            if (!list.includes('appendages')) list.push('appendages');
+            this._socialCtx.brokenParts = list;
+          } else if (activeAppProof.intactChains.length > 0 && activeAppProof.brokenChains.length > 0) {
+            const srcList = Array.isArray(srcBroken) ? srcBroken : (srcBroken instanceof Set ? [...srcBroken] : null);
+            if (
+              srcList &&
+              srcList.some((p) => {
+                const low = typeof p === 'string' ? p.trim().toLowerCase() : '';
+                return low === 'pincer' || low === 'antenna';
+              })
+            ) {
+              this._socialCtx.brokenParts = srcList.filter((p) => {
+                const low = typeof p === 'string' ? p.trim().toLowerCase() : '';
+                return low !== 'pincer' && low !== 'antenna';
+              });
+              socialBinding = this._solverBindingNoDynamic;
+            }
+          }
+        }
         this._socialInput.key = key;
-        this._socialInput.binding = solverBinding;
+        this._socialInput.binding = socialBinding;
         this._socialInput.basePose = this._basePose;
         this._socialInput.baseClip = itemBaseClip;
         this._socialInput.phase = phase;
@@ -2784,7 +3454,19 @@ export class CreatureMotionDriver {
       if (!res || res.ok !== true || this._stageInvalid) {
         this._resetStage();
         const rawReason = this._stageInvalid ? this._stageInvalidReason : (res?.reason ?? 'rejected');
-        const reason = this._stageInvalid ? rawReason : this._refineChainRejection(rawReason, res?.missing);
+        let reason = this._stageInvalid ? rawReason : this._refineChainRejection(rawReason, res?.missing);
+        if (
+          !this._stageInvalid &&
+          reason === 'missing_chain' &&
+          Array.isArray(res?.missing) &&
+          res.missing.includes('appendages') &&
+          activeAppProof &&
+          activeAppProof.chains.length > 0 &&
+          activeAppProof.intactChains.length === 0 &&
+          activeAppProof.reason === 'broken_limb'
+        ) {
+          reason = 'broken_limb';
+        }
         const row = {
           id,
           key,
@@ -3183,7 +3865,13 @@ export class CreatureMotionDriver {
     const baseClip = this.action.sample(heavy ? 'idle' : clip, attackTime, beat, d);
     const windup = clip === 'attack' && elapsed < d.windup;
     const baseTime = travelling ? beat / ((clip === 'run' ? 1.85 : 1) * this.pace) : t + this.phase;
-    this.base(baseTime, heavy || windup ? 'idle' : clip === 'attack' ? 'attack' : baseClip, effectiveParams, true);
+    const isFixedRoot =
+      this._fixedRoot || d.rooted === true || effectiveParams.fixedRoot === true || effectiveParams.rooted === true;
+    const baseParams =
+      isFixedRoot && !this.handle.fixedRoot && effectiveParams.fixedRoot !== true && effectiveParams.rooted !== true
+        ? { ...effectiveParams, fixedRoot: true }
+        : effectiveParams;
+    this.base(baseTime, heavy || windup ? 'idle' : clip === 'attack' ? 'attack' : baseClip, baseParams, true);
 
     const motion = travelling ? 1 : 0.18;
     const wave = sin(beat) * motion;
@@ -3203,10 +3891,12 @@ export class CreatureMotionDriver {
         continue;
       }
       if (bone.main) {
-        p.y += d.breath * breath;
-        p.x += d.lateral * wave;
-        if (type === 'floating_ethereal') p.y += 0.09 * sin(beat);
-        if (type === 'colossal_boss') p.y += 0.065 * motion * (1 - Math.abs(cos(beat)));
+        if (!isFixedRoot) {
+          p.y += d.breath * breath;
+          p.x += d.lateral * wave;
+          if (type === 'floating_ethereal') p.y += 0.09 * sin(beat);
+          if (type === 'colossal_boss') p.y += 0.065 * motion * (1 - Math.abs(cos(beat)));
+        }
         if (type === 'aquatic') r.x += 0.08 * cos(beat);
         if (type === 'biped') r.x += 0.045 * motion;
         if (type === 'quadruped') r.x += 0.034 * motion * cos(2 * beat);
@@ -3240,6 +3930,11 @@ export class CreatureMotionDriver {
         r.x = r.y = r.z = 0;
       }
       if (variants?.coffer) applyCoffer(bone, this.action);
+      if (isFixedRoot && bone.main && joint.pivotLocal) {
+        p.x = joint.pivotLocal.x;
+        p.y = joint.pivotLocal.y;
+        p.z = joint.pivotLocal.z;
+      }
     }
 
     const needsOverlays =
