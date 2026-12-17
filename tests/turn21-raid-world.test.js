@@ -766,7 +766,7 @@ test('WP-21G: HostRaidEncounter validates active worldId reader, authority, expl
       return { id: 'forged_id', reasons: ['spoof'] };
     },
   });
-  assert.equal(legObsHits, 1);
+  assert.equal(legObsHits, 2); // target selection + action selection after WP-21R
   assert.equal(legRaid.lastBotOutcomes.at(-1)?.status, 'action');
 
   let baseOptHits = 0;
