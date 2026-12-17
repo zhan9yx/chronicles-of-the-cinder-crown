@@ -63,6 +63,148 @@ function isNonNegativeInteger(value) {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
+function isStrictPlainObject(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function isSyncFunction(fn) {
+  if (typeof fn !== 'function') return false;
+  const tag = Object.prototype.toString.call(fn);
+  return (
+    tag !== '[object AsyncFunction]' &&
+    tag !== '[object GeneratorFunction]' &&
+    tag !== '[object AsyncGeneratorFunction]'
+  );
+}
+
+function isExactLookupString(value) {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= 512 &&
+    value.trim() === value &&
+    !DANGEROUS_KEYS.has(value)
+  );
+}
+
+function isThenable(value) {
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) {
+    return false;
+  }
+  let cursor = value;
+  while (cursor !== null) {
+    const desc = Object.getOwnPropertyDescriptor(cursor, 'then');
+    if (desc) {
+      if (!Object.prototype.hasOwnProperty.call(desc, 'value')) return true;
+      return typeof desc.value === 'function';
+    }
+    cursor = Object.getPrototypeOf(cursor);
+  }
+  return false;
+}
+
+function sumProducedQuantity(list) {
+  if (!Array.isArray(list)) return 0;
+  let total = 0;
+  for (let i = 0; i < list.length; i += 1) {
+    const item = list[i];
+    if (item && isPositiveInteger(item.quantity)) {
+      total += item.quantity;
+    }
+  }
+  return total;
+}
+
+function buildAuthoritativeReceiptRecord({
+  commandId = null,
+  eventId = null,
+  sessionId = 'default',
+  actorId = null,
+  stationId,
+  domain = null,
+  recipeId = null,
+  stationRevision = 0,
+  ok = false,
+  code = null,
+  consumedOnFailure = false,
+  consumed = [],
+  produced = [],
+  toolDurabilityDelta = 0,
+  elapsedGameSeconds = 0,
+  sequence = null,
+  staged = false,
+}) {
+  const cleanProduced = Array.isArray(produced) ? produced.map((item) => deepClonePlain(item)) : [];
+  const cleanConsumed = Array.isArray(consumed) ? consumed.map((item) => deepClonePlain(item)) : [];
+  return deepFreeze({
+    version: 1,
+    commandId: isNonEmptyString(commandId) ? commandId.trim() : null,
+    sourceId: isNonEmptyString(eventId)
+      ? eventId.trim()
+      : isNonEmptyString(commandId)
+        ? commandId.trim()
+        : null,
+    eventId: isNonEmptyString(eventId) ? eventId.trim() : null,
+    sessionId: isNonEmptyString(sessionId) ? sessionId : 'default',
+    actorId: isNonEmptyString(actorId) ? actorId : null,
+    stationId: isNonEmptyString(stationId) ? stationId.trim() : 'unknown_station',
+    domain: isNonEmptyString(domain) ? domain.trim() : null,
+    recipeId: isNonEmptyString(recipeId) ? recipeId.trim() : null,
+    stationRevision: isNonNegativeInteger(stationRevision) ? stationRevision : 0,
+    ok: ok === true,
+    code: isNonEmptyString(code) ? code.trim() : null,
+    consumedOnFailure: consumedOnFailure === true,
+    consumed: cleanConsumed,
+    produced: cleanProduced,
+    totalProducedQuantity: sumProducedQuantity(cleanProduced),
+    toolDurabilityDelta: typeof toolDurabilityDelta === 'number' && Number.isFinite(toolDurabilityDelta)
+      ? toolDurabilityDelta
+      : 0,
+    elapsedGameSeconds: typeof elapsedGameSeconds === 'number' && Number.isFinite(elapsedGameSeconds)
+      ? elapsedGameSeconds
+      : 0,
+    sequence: isNonNegativeInteger(sequence) ? sequence : null,
+    committed: staged !== true,
+    staged: staged === true,
+  });
+}
+
+function rebuildReceiptMetaFromResult(commandId, result, stations) {
+  const firstEvent = Array.isArray(result.events) && isPlainObject(result.events[0]) ? result.events[0] : null;
+  const payload = firstEvent && isPlainObject(firstEvent.payload) ? firstEvent.payload : null;
+  const stationId = isNonEmptyString(result.stationId) ? result.stationId.trim() : 'unknown_station';
+  const station = stations.get(stationId) ?? null;
+  const ok = result.ok === true;
+  return buildAuthoritativeReceiptRecord({
+    commandId,
+    eventId: firstEvent && isNonEmptyString(firstEvent.eventId) ? firstEvent.eventId.trim() : null,
+    sessionId: firstEvent && isNonEmptyString(firstEvent.sessionId) ? firstEvent.sessionId : 'default',
+    actorId: firstEvent && isNonEmptyString(firstEvent.actorId) ? firstEvent.actorId : null,
+    stationId,
+    domain:
+      payload && isNonEmptyString(payload.domain)
+        ? payload.domain.trim()
+        : station
+          ? station.domain
+          : null,
+    recipeId: isNonEmptyString(result.recipeId) ? result.recipeId.trim() : null,
+    stationRevision: isNonNegativeInteger(result.stationRevision) ? result.stationRevision : 0,
+    ok,
+    code: isNonEmptyString(result.code) ? result.code.trim() : null,
+    consumedOnFailure: !ok,
+    consumed: Array.isArray(result.consumed) ? result.consumed : [],
+    produced: ok && Array.isArray(result.produced) ? result.produced : [],
+    toolDurabilityDelta: result.toolDurabilityDelta,
+    elapsedGameSeconds: result.elapsedGameSeconds,
+    sequence: firstEvent && isNonNegativeInteger(firstEvent.sequence) ? firstEvent.sequence : null,
+    staged: false,
+  });
+}
+
 function readOwnDataProperty(obj, key) {
   if (!Object.prototype.hasOwnProperty.call(obj, key)) {
     return { present: false, invalid: false, value: undefined };
@@ -314,15 +456,28 @@ function verifyRemovedInstances(consumedList, remRes) {
   return { ok: true };
 }
 
-function matchesCachedReceipt(cached, request) {
+function matchesCachedReceipt(cached, request, meta = null) {
   if (
     request.stationId !== undefined &&
     (!isNonEmptyString(request.stationId) || request.stationId.trim() !== cached.stationId)
   ) {
     return false;
   }
-  const cachedActorId = Array.isArray(cached.events) && cached.events[0] ? cached.events[0].actorId : null;
+  const cachedActorId =
+    meta && isNonEmptyString(meta.actorId)
+      ? meta.actorId
+      : Array.isArray(cached.events) && cached.events[0]
+        ? cached.events[0].actorId
+        : null;
   if (cachedActorId && request.actorId !== undefined && request.actorId !== cachedActorId) {
+    return false;
+  }
+  if (
+    meta &&
+    isNonEmptyString(meta.domain) &&
+    request.domain !== undefined &&
+    (!isNonEmptyString(request.domain) || request.domain.trim() !== meta.domain)
+  ) {
     return false;
   }
   if (request.recipeId !== undefined) {
@@ -416,6 +571,13 @@ export class ProductionService {
 
     /** @type {Map<string, Readonly<object>>} */
     this._receipts = new Map();
+    /** @type {Map<string, Readonly<object>>} */
+    this._receiptMeta = new Map();
+    /** @type {Map<string, Readonly<object>>} */
+    this._receiptMetaByEventId = new Map();
+    this._deferredPublishStack = [];
+    /** @type {Array<object>} */
+    this._activeSavepoints = [];
     this._nextEventSeq = 0;
     this._disposed = false;
   }
@@ -530,6 +692,85 @@ export class ProductionService {
   getReceipt(commandId) {
     if (!isNonEmptyString(commandId)) return null;
     return this._receipts.get(commandId.trim()) ?? null;
+  }
+
+  /**
+   * Read-only authoritative receipt lookup for downstream consumers (e.g. ProfessionProgress).
+   * Returns `null` while staged inside an uncommitted deferred savepoint unless
+   * `lookup.includeStaged === true`. Never returns mutable state.
+   */
+  getAuthoritativeReceipt(lookup) {
+    let record = null;
+    let includeStaged = false;
+
+    if (typeof lookup === 'string') {
+      if (!isExactLookupString(lookup)) return null;
+      record = this._receiptMeta.get(lookup) ?? this._receiptMetaByEventId.get(lookup) ?? null;
+    } else if (isStrictPlainObject(lookup)) {
+      const allowed = new Set(['commandId', 'sourceId', 'eventId', 'includeStaged']);
+      const keys = Reflect.ownKeys(lookup);
+      for (let i = 0; i < keys.length; i += 1) {
+        const key = keys[i];
+        if (typeof key !== 'string' || DANGEROUS_KEYS.has(key) || !allowed.has(key)) {
+          return null;
+        }
+        const desc = Object.getOwnPropertyDescriptor(lookup, key);
+        if (!desc || !desc.enumerable || !Object.prototype.hasOwnProperty.call(desc, 'value')) {
+          return null;
+        }
+      }
+      if (lookup.includeStaged !== undefined) {
+        if (typeof lookup.includeStaged !== 'boolean') return null;
+        includeStaged = lookup.includeStaged;
+      }
+      const hasCmd = lookup.commandId !== undefined && lookup.commandId !== null;
+      const hasSrc = lookup.sourceId !== undefined && lookup.sourceId !== null;
+      const hasEvt = lookup.eventId !== undefined && lookup.eventId !== null;
+      if (!hasCmd && !hasSrc && !hasEvt) return null;
+      if (hasCmd && !isExactLookupString(lookup.commandId)) return null;
+      if (hasSrc && !isExactLookupString(lookup.sourceId)) return null;
+      if (hasEvt && !isExactLookupString(lookup.eventId)) return null;
+
+      if (hasCmd) {
+        const byCmd = this._receiptMeta.get(lookup.commandId) ?? null;
+        if (!byCmd) return null;
+        if (
+          hasSrc &&
+          byCmd.eventId !== lookup.sourceId &&
+          byCmd.commandId !== lookup.sourceId &&
+          byCmd.sourceId !== lookup.sourceId
+        ) {
+          return null;
+        }
+        if (hasEvt && byCmd.eventId !== lookup.eventId) {
+          return null;
+        }
+        record = byCmd;
+      } else if (hasEvt) {
+        const byEvt = this._receiptMetaByEventId.get(lookup.eventId) ?? null;
+        if (!byEvt) return null;
+        if (
+          hasSrc &&
+          byEvt.eventId !== lookup.sourceId &&
+          byEvt.commandId !== lookup.sourceId &&
+          byEvt.sourceId !== lookup.sourceId
+        ) {
+          return null;
+        }
+        record = byEvt;
+      } else if (hasSrc) {
+        record =
+          this._receiptMetaByEventId.get(lookup.sourceId) ??
+          this._receiptMeta.get(lookup.sourceId) ??
+          null;
+      }
+    } else {
+      return null;
+    }
+
+    if (!record) return null;
+    if (record.staged === true && !includeStaged) return null;
+    return record;
   }
 
   _nextSequence() {
@@ -659,11 +900,36 @@ export class ProductionService {
         reason: 'Production request must be an object',
       });
     }
+    const opts = options === undefined || options === null ? {} : options;
+    if (!isPlainObject(opts)) {
+      return this._makeFailure({
+        code: PRODUCTION_ERROR_CODES.CANCELLED,
+        stationId: request.stationId,
+        reason: 'Production options must be a plain object',
+      });
+    }
+    const onCommittedProp = readOwnDataProperty(opts, 'onCommitted');
+    const onErrorProp = readOwnDataProperty(opts, 'onError');
+    if (
+      onCommittedProp.invalid ||
+      onErrorProp.invalid ||
+      (onCommittedProp.value !== undefined && !isSyncFunction(onCommittedProp.value)) ||
+      (onErrorProp.value !== undefined && !isSyncFunction(onErrorProp.value))
+    ) {
+      return this._makeFailure({
+        code: PRODUCTION_ERROR_CODES.CANCELLED,
+        stationId: request.stationId,
+        reason: 'Production callbacks must be synchronous functions',
+      });
+    }
+    const onCommitted = onCommittedProp.value ?? null;
+    const onError = onErrorProp.value ?? null;
 
     const commandId = isNonEmptyString(request.commandId) ? request.commandId.trim() : null;
     if (commandId && this._receipts.has(commandId)) {
       const cached = this._receipts.get(commandId);
-      if (!matchesCachedReceipt(cached, request)) {
+      const cachedMeta = this._receiptMeta.get(commandId) ?? null;
+      if (!matchesCachedReceipt(cached, request, cachedMeta)) {
         return this._makeFailure({
           code: PRODUCTION_ERROR_CODES.CRAFT_FAILED,
           stationId: cached.stationId,
@@ -1019,7 +1285,35 @@ export class ProductionService {
           reason: request.reason ?? 'Crafting batch failed; zero output produced',
         });
         if (commandId) {
+          const isDeferredFail = this._deferredPublishStack.length > 0;
+          const failSessionId = isNonEmptyString(request.sessionId) ? request.sessionId : this._sessionId;
+          const failedMeta = buildAuthoritativeReceiptRecord({
+            commandId,
+            eventId: null,
+            sessionId: failSessionId,
+            actorId,
+            stationId: station.stationId,
+            domain: station.domain,
+            recipeId,
+            stationRevision: station.revision,
+            ok: false,
+            code: PRODUCTION_ERROR_CODES.CRAFT_FAILED,
+            consumedOnFailure: true,
+            consumed: consumedList,
+            produced: [],
+            toolDurabilityDelta,
+            elapsedGameSeconds,
+            sequence: null,
+            staged: isDeferredFail,
+          });
           this._receipts.set(commandId, failedCommitted);
+          this._receiptMeta.set(commandId, failedMeta);
+          if (isDeferredFail) {
+            this._deferredPublishStack[this._deferredPublishStack.length - 1].stagedReceipts.push({
+              commandKey: commandId,
+              eventId: null,
+            });
+          }
         }
         return failedCommitted;
       }
@@ -1116,15 +1410,344 @@ export class ProductionService {
       rollbackAll();
       throw err;
     }
+    const isDeferred = this._deferredPublishStack.length > 0;
+    const authMeta = buildAuthoritativeReceiptRecord({
+      commandId,
+      eventId: domainEvent.eventId,
+      sessionId: domainEvent.sessionId,
+      actorId,
+      stationId: station.stationId,
+      domain: station.domain,
+      recipeId,
+      stationRevision: station.revision,
+      ok: true,
+      code: null,
+      consumedOnFailure: false,
+      consumed: consumedList,
+      produced: frozenResult.produced,
+      toolDurabilityDelta: frozenResult.toolDurabilityDelta,
+      elapsedGameSeconds,
+      sequence: domainEvent.sequence,
+      staged: isDeferred,
+    });
     if (commandId) {
       this._receipts.set(commandId, frozenResult);
+      this._receiptMeta.set(commandId, authMeta);
+    }
+    this._receiptMetaByEventId.set(domainEvent.eventId, authMeta);
+    if (isDeferred) {
+      this._deferredPublishStack[this._deferredPublishStack.length - 1].stagedReceipts.push({
+        commandKey: commandId,
+        eventId: domainEvent.eventId,
+      });
     }
 
-    if (options.suppressBusPublish !== true && this._eventBus && !this._eventBus.disposed) {
-      this._eventBus.publish(domainEvent);
+    if (opts.suppressBusPublish !== true) {
+      this._enqueueOrPublish(() => {
+        if (!this._disposed && this._eventBus && !this._eventBus.disposed) {
+          this._eventBus.publish(domainEvent);
+        }
+      });
+    }
+
+    if (onCommitted) {
+      let callbackFired = false;
+      const targetCmdId = commandId;
+      const targetEventId = domainEvent.eventId;
+      const reportCallbackError = (err) => {
+        if (onError) {
+          try {
+            onError(err);
+          } catch {
+            // Isolate callback error handler failures after commit
+          }
+          return;
+        }
+        if (isDeferred) {
+          throw err;
+        }
+      };
+      this._enqueueOrPublish(() => {
+        if (callbackFired || this._disposed) return;
+        callbackFired = true;
+        const finalized =
+          (targetCmdId ? this._receiptMeta.get(targetCmdId) : null) ??
+          this._receiptMetaByEventId.get(targetEventId) ??
+          null;
+        if (!finalized || finalized.staged === true || finalized.ok !== true) return;
+        try {
+          const out = onCommitted(finalized);
+          if (isThenable(out)) {
+            reportCallbackError(new Error('ProductionService onCommitted returned a Promise/thenable'));
+          }
+        } catch (err) {
+          reportCallbackError(err);
+        }
+      });
     }
 
     return frozenResult;
+  }
+
+  _enqueueOrPublish(run) {
+    if (this._deferredPublishStack.length > 0) {
+      const frame = this._deferredPublishStack[this._deferredPublishStack.length - 1];
+      frame.entries.push({
+        order: frame.nextOrder ? frame.nextOrder() : frame.entries.length,
+        run,
+      });
+      return;
+    }
+    run();
+  }
+
+  _discardDeferredFrame(frame) {
+    if (!frame || frame.released) return;
+    const idx = this._deferredPublishStack.indexOf(frame);
+    if (idx >= 0) {
+      const removed = this._deferredPublishStack.splice(idx);
+      for (let i = 0; i < removed.length; i += 1) {
+        removed[i].released = true;
+      }
+    } else {
+      frame.released = true;
+    }
+  }
+
+  _promoteStagedReceipts(stagedReceipts) {
+    for (let i = 0; i < stagedReceipts.length; i += 1) {
+      const ref = stagedReceipts[i];
+      const existing =
+        (ref.commandKey ? this._receiptMeta.get(ref.commandKey) : null) ??
+        (ref.eventId ? this._receiptMetaByEventId.get(ref.eventId) : null) ??
+        null;
+      if (!existing || existing.staged !== true) continue;
+      const promoted = deepFreeze({
+        ...existing,
+        committed: true,
+        staged: false,
+      });
+      if (ref.commandKey) {
+        this._receiptMeta.set(ref.commandKey, promoted);
+      }
+      if (ref.eventId) {
+        this._receiptMetaByEventId.set(ref.eventId, promoted);
+      }
+    }
+  }
+
+  _commitDeferredFrame(frame) {
+    if (!frame || frame.released) return;
+    frame.released = true;
+    const idx = this._deferredPublishStack.indexOf(frame);
+    if (idx < 0) return;
+    this._deferredPublishStack.splice(idx, 1);
+    if (this._deferredPublishStack.length > 0) {
+      const target = idx > 0 ? this._deferredPublishStack[idx - 1] : this._deferredPublishStack[0];
+      if (idx > 0) {
+        for (let i = 0; i < frame.entries.length; i += 1) {
+          target.entries.push(frame.entries[i]);
+        }
+      } else if (frame.entries.length > 0) {
+        target.entries.unshift(...frame.entries);
+      }
+      for (let i = 0; i < frame.stagedReceipts.length; i += 1) {
+        target.stagedReceipts.push(frame.stagedReceipts[i]);
+      }
+      return;
+    }
+    this._promoteStagedReceipts(frame.stagedReceipts);
+    if (Array.isArray(frame.sink)) {
+      for (let i = 0; i < frame.entries.length; i += 1) {
+        frame.sink.push(frame.entries[i]);
+      }
+      return;
+    }
+    for (let i = 0; i < frame.entries.length; i += 1) {
+      try {
+        frame.entries[i].run();
+      } catch (err) {
+        if (typeof frame.onError === 'function') {
+          try {
+            frame.onError(err);
+          } catch {
+            // Isolate listener error handler failures after commit
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Captures a lossless in-memory savepoint for two-phase rollback and optional
+   * deferred publication (compatible with RegionActions and outer coordinators).
+   *
+   * @param {{ deferPublish?: boolean, includeDependencies?: boolean, sink?: Array<object>, nextOrder?: () => number, onError?: (err: unknown) => void }} [options]
+   */
+  createSavepoint(options = {}) {
+    const opts = isPlainObject(options) ? options : {};
+    const includeDependencies = opts.includeDependencies !== false;
+    const deferPublish = opts.deferPublish === true;
+    const outer = this._deferredPublishStack.length > 0 ? this._deferredPublishStack[0] : null;
+    const onError = outer && outer.onError
+      ? outer.onError
+      : (typeof opts.onError === 'function' ? opts.onError : null);
+
+    let ownedSink = null;
+    let sink = outer ? outer.sink : (Array.isArray(opts.sink) ? opts.sink : null);
+    let nextOrder = outer && outer.nextOrder
+      ? outer.nextOrder
+      : (typeof opts.nextOrder === 'function' ? opts.nextOrder : null);
+    if (deferPublish && includeDependencies && !outer && !sink) {
+      ownedSink = [];
+      sink = ownedSink;
+      if (!nextOrder) {
+        let seq = 0;
+        nextOrder = () => {
+          seq += 1;
+          return seq;
+        };
+      }
+    }
+
+    let deferFrame = null;
+    if (deferPublish) {
+      deferFrame = {
+        entries: [],
+        stagedReceipts: [],
+        sink,
+        nextOrder,
+        onError,
+        released: false,
+      };
+      this._deferredPublishStack.push(deferFrame);
+    }
+
+    const childOpts = deferPublish
+      ? {
+          deferPublish: true,
+          ...(sink ? { sink } : {}),
+          ...(nextOrder ? { nextOrder } : {}),
+          ...(onError ? { onError } : {}),
+        }
+      : {};
+
+    const stations = new Map();
+    for (const [k, v] of this._stations.entries()) {
+      stations.set(k, deepClonePlain(v));
+    }
+    const recipes = new Map();
+    for (const [k, v] of this._recipes.entries()) {
+      recipes.set(k, deepClonePlain(v));
+    }
+
+    const inventorySp =
+      includeDependencies && this._inventory && typeof this._inventory.createSavepoint === 'function'
+        ? this._inventory.createSavepoint(childOpts)
+        : null;
+    const equipmentSp =
+      includeDependencies && this._equipment && typeof this._equipment.createSavepoint === 'function'
+        ? this._equipment.createSavepoint(childOpts)
+        : null;
+
+    const savepoint = {
+      owner: this,
+      nextEventSeq: this._nextEventSeq,
+      stations,
+      recipes,
+      receipts: new Map(this._receipts),
+      receiptMeta: new Map(this._receiptMeta),
+      receiptMetaByEventId: new Map(this._receiptMetaByEventId),
+      inventory: inventorySp,
+      equipment: equipmentSp,
+      released: false,
+      committed: false,
+      ...(deferFrame ? { deferFrame } : {}),
+      ...(ownedSink ? { ownedSink, onError, ownedSinkFlushed: false } : {}),
+    };
+    this._activeSavepoints.push(savepoint);
+    return savepoint;
+  }
+
+  rollbackToSavepoint(savepoint) {
+    if (!savepoint || typeof savepoint !== 'object' || savepoint.owner !== this || savepoint.committed) {
+      return;
+    }
+    if (!savepoint.released) {
+      const idx = this._activeSavepoints.indexOf(savepoint);
+      if (idx >= 0) {
+        const removed = this._activeSavepoints.splice(idx);
+        for (let i = 0; i < removed.length; i += 1) {
+          removed[i].released = true;
+        }
+      } else {
+        savepoint.released = true;
+      }
+    }
+    if (savepoint.deferFrame) {
+      this._discardDeferredFrame(savepoint.deferFrame);
+    }
+    if (savepoint.ownedSink) {
+      savepoint.ownedSink.length = 0;
+      savepoint.ownedSinkFlushed = true;
+    }
+    if (savepoint.equipment && this._equipment && typeof this._equipment.rollbackToSavepoint === 'function') {
+      this._equipment.rollbackToSavepoint(savepoint.equipment);
+    }
+    if (savepoint.inventory && this._inventory && typeof this._inventory.rollbackToSavepoint === 'function') {
+      this._inventory.rollbackToSavepoint(savepoint.inventory);
+    }
+    this._nextEventSeq = savepoint.nextEventSeq;
+    this._stations = new Map();
+    for (const [k, v] of savepoint.stations.entries()) {
+      this._stations.set(k, deepClonePlain(v));
+    }
+    this._recipes = new Map();
+    for (const [k, v] of savepoint.recipes.entries()) {
+      this._recipes.set(k, deepClonePlain(v));
+    }
+    this._receipts = new Map(savepoint.receipts);
+    this._receiptMeta = new Map(savepoint.receiptMeta);
+    this._receiptMetaByEventId = new Map(savepoint.receiptMetaByEventId);
+  }
+
+  commitSavepoint(savepoint) {
+    if (!savepoint || typeof savepoint !== 'object' || savepoint.owner !== this || savepoint.released) {
+      return;
+    }
+    savepoint.released = true;
+    savepoint.committed = true;
+    const idx = this._activeSavepoints.indexOf(savepoint);
+    if (idx >= 0) {
+      this._activeSavepoints.splice(idx, 1);
+    }
+    if (savepoint.inventory && this._inventory && typeof this._inventory.commitSavepoint === 'function') {
+      this._inventory.commitSavepoint(savepoint.inventory);
+    }
+    if (savepoint.equipment && this._equipment && typeof this._equipment.commitSavepoint === 'function') {
+      this._equipment.commitSavepoint(savepoint.equipment);
+    }
+    if (savepoint.deferFrame) {
+      this._commitDeferredFrame(savepoint.deferFrame);
+    }
+    if (savepoint.ownedSink && !savepoint.ownedSinkFlushed) {
+      savepoint.ownedSinkFlushed = true;
+      const queued = savepoint.ownedSink.slice().sort((a, b) => a.order - b.order);
+      savepoint.ownedSink.length = 0;
+      for (let i = 0; i < queued.length; i += 1) {
+        try {
+          queued[i].run();
+        } catch (err) {
+          if (typeof savepoint.onError === 'function') {
+            try {
+              savepoint.onError(err);
+            } catch {
+              // Isolate listener error handler failures after commit
+            }
+          }
+        }
+      }
+    }
   }
 
   serialize() {
@@ -1186,19 +1809,39 @@ export class ProductionService {
     }
 
     const nextReceipts = new Map();
+    const nextReceiptMeta = new Map();
+    const nextReceiptMetaByEventId = new Map();
     if (Array.isArray(snapshot.receipts)) {
       for (const rec of snapshot.receipts) {
         if (isPlainObject(rec) && isNonEmptyString(rec.commandId) && isPlainObject(rec.result)) {
-          nextReceipts.set(rec.commandId.trim(), deepFreeze(deepClonePlain(rec.result)));
+          const cmdKey = rec.commandId.trim();
+          const frozen = deepFreeze(deepClonePlain(rec.result));
+          nextReceipts.set(cmdKey, frozen);
+          const meta = rebuildReceiptMetaFromResult(cmdKey, frozen, nextStations);
+          nextReceiptMeta.set(cmdKey, meta);
+          if (meta.eventId) {
+            nextReceiptMetaByEventId.set(meta.eventId, meta);
+          }
         }
       }
     }
+
+    for (let i = 0; i < this._deferredPublishStack.length; i += 1) {
+      this._deferredPublishStack[i].released = true;
+    }
+    this._deferredPublishStack = [];
+    for (let i = 0; i < this._activeSavepoints.length; i += 1) {
+      this._activeSavepoints[i].released = true;
+    }
+    this._activeSavepoints = [];
 
     if (isNonEmptyString(snapshot.sessionId)) {
       this._sessionId = snapshot.sessionId;
     }
     this._stations = nextStations;
     this._receipts = nextReceipts;
+    this._receiptMeta = nextReceiptMeta;
+    this._receiptMetaByEventId = nextReceiptMetaByEventId;
   }
 
   _assertNotDisposed() {
@@ -1208,6 +1851,14 @@ export class ProductionService {
   }
 
   dispose() {
+    for (let i = 0; i < this._deferredPublishStack.length; i += 1) {
+      this._deferredPublishStack[i].released = true;
+    }
+    this._deferredPublishStack = [];
+    for (let i = 0; i < this._activeSavepoints.length; i += 1) {
+      this._activeSavepoints[i].released = true;
+    }
+    this._activeSavepoints = [];
     this._disposed = true;
     this._eventBus = null;
   }

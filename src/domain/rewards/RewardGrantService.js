@@ -71,6 +71,7 @@ import {
   portableItemToInventoryEntrySpec,
 } from './ClaimBoxService.js';
 import { MechanicAffixRegistry } from './MechanicAffixRegistry.js';
+import { professionCatalog } from '../professions/ProfessionCatalog.js';
 
 const QUALITY_TO_CONTRACT_MAP = Object.freeze({
   worn: 'worn',
@@ -109,12 +110,205 @@ const CROSS_WORLD_EXEMPT_CHANNELS = new Set([
   'guest_settlement',
 ]);
 
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const AUTH_RECEIPT_LOOKUP_KEYS = new Set(['receiptId', 'claimKey', 'transactionId', 'includeStaged']);
+
 function isPlainObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
 
+function isStrictPlainObject(v) {
+  if (!isPlainObject(v)) return false;
+  const proto = Object.getPrototypeOf(v);
+  return proto === Object.prototype || proto === null;
+}
+
 function isNonEmptyString(v) {
   return typeof v === 'string' && v.trim().length > 0;
+}
+
+function isExactLookupString(v) {
+  return typeof v === 'string' && v.length > 0 && v.length <= 512 && v.trim() === v && !DANGEROUS_KEYS.has(v);
+}
+
+function appendUniqueString(list, value) {
+  if (!isNonEmptyString(value)) return;
+  const trimmed = value.trim();
+  if (!trimmed || DANGEROUS_KEYS.has(trimmed)) return;
+  if (!list.includes(trimmed)) {
+    list.push(trimmed);
+  }
+}
+
+function resolveSkillArtProfession(catalog, rawProfessionId) {
+  const trimmed = isNonEmptyString(rawProfessionId) ? rawProfessionId.trim() : '';
+  if (!trimmed || DANGEROUS_KEYS.has(trimmed)) {
+    return { ok: false, reason: 'INVALID_PROFESSION_ID' };
+  }
+  let res = null;
+  if (catalog && typeof catalog.resolve === 'function') {
+    try {
+      res = catalog.resolve({ source: 'reward_catalog', id: trimmed });
+    } catch {
+      res = null;
+    }
+  }
+  if (res && res.ok === true && res.kind === 'exact' && isNonEmptyString(res.professionId)) {
+    const canonical = res.professionId.trim();
+    return {
+      ok: true,
+      rawProfessionId: trimmed,
+      professionKey: canonical,
+      canonicalProfessionId: canonical,
+      kind: 'exact',
+      unlocksQualification: res.qualification?.unlocksQualification === true,
+      roleRef: res.roleRef ?? null,
+      ambiguous: Boolean(res.ambiguous),
+    };
+  }
+  if (res && res.ok === true && res.kind === 'legacy_only') {
+    const preserved = isNonEmptyString(res.qualification?.preservedKey)
+      ? res.qualification.preservedKey.trim()
+      : trimmed;
+    return {
+      ok: true,
+      rawProfessionId: trimmed,
+      professionKey: preserved,
+      canonicalProfessionId: null,
+      kind: 'legacy_only',
+      unlocksQualification: false,
+      roleRef: res.roleRef ?? null,
+      ambiguous: Boolean(res.ambiguous),
+    };
+  }
+  return {
+    ok: true,
+    rawProfessionId: trimmed,
+    professionKey: trimmed,
+    canonicalProfessionId: null,
+    kind: res && res.ok === true && isNonEmptyString(res.kind) ? res.kind : 'unmapped',
+    unlocksQualification: false,
+    roleRef: null,
+    ambiguous: Boolean(res?.ambiguous),
+  };
+}
+
+function collectSkillArtRecipeAdditions(definition, skillId) {
+  const out = [];
+  if (
+    definition.line === 'life' &&
+    (definition.subtype?.includes('culinary') || definition.subtype?.includes('tailoring'))
+  ) {
+    appendUniqueString(out, skillId);
+  }
+  if (Array.isArray(definition.skillSpec?.recipeIds)) {
+    for (let i = 0; i < definition.skillSpec.recipeIds.length; i += 1) {
+      appendUniqueString(out, definition.skillSpec.recipeIds[i]);
+    }
+  }
+  return out;
+}
+
+function collectSkillArtMasteryAdditions(definition, skillId) {
+  const out = [];
+  appendUniqueString(out, skillId);
+  if (Array.isArray(definition.skillSpec?.masteryFlags)) {
+    for (let i = 0; i < definition.skillSpec.masteryFlags.length; i += 1) {
+      appendUniqueString(out, definition.skillSpec.masteryFlags[i]);
+    }
+  }
+  return out;
+}
+
+function mergeSkillArtProfessionProgress(list, resolved, masteryAdditions) {
+  const matchKeys = new Set([resolved.professionKey]);
+  if (resolved.kind === 'exact' && resolved.rawProfessionId !== resolved.professionKey) {
+    matchKeys.add(resolved.rawProfessionId);
+  }
+
+  let firstMatchIdx = -1;
+  let mergedRank = 1;
+  let hasRank = false;
+  let mergedExperience = 0;
+  const mergedFlags = [];
+  const nextList = [];
+
+  for (let i = 0; i < list.length; i += 1) {
+    const entry = list[i];
+    if (entry && isPlainObject(entry) && typeof entry.professionId === 'string' && matchKeys.has(entry.professionId)) {
+      if (typeof entry.rank === 'number' && Number.isInteger(entry.rank) && entry.rank >= 0) {
+        mergedRank = hasRank ? Math.max(mergedRank, entry.rank) : entry.rank;
+        hasRank = true;
+      }
+      if (typeof entry.experience === 'number' && Number.isFinite(entry.experience) && entry.experience >= 0) {
+        mergedExperience = Math.max(mergedExperience, entry.experience);
+      }
+      if (Array.isArray(entry.masteryFlags)) {
+        for (let j = 0; j < entry.masteryFlags.length; j += 1) {
+          appendUniqueString(mergedFlags, entry.masteryFlags[j]);
+        }
+      }
+      if (firstMatchIdx < 0) {
+        firstMatchIdx = nextList.length;
+        nextList.push(null);
+      }
+      continue;
+    }
+    nextList.push(entry);
+  }
+
+  for (let i = 0; i < masteryAdditions.length; i += 1) {
+    appendUniqueString(mergedFlags, masteryAdditions[i]);
+  }
+
+  const mergedEntry = {
+    professionId: resolved.professionKey,
+    rank: hasRank ? mergedRank : 1,
+    experience: mergedExperience,
+    masteryFlags: mergedFlags,
+  };
+
+  if (firstMatchIdx >= 0) {
+    nextList[firstMatchIdx] = mergedEntry;
+  } else {
+    nextList.push(mergedEntry);
+  }
+
+  list.length = 0;
+  for (let i = 0; i < nextList.length; i += 1) {
+    list.push(nextList[i]);
+  }
+  return mergedEntry;
+}
+
+function extractSkillArtMetadata(definition, catalog) {
+  if (!isPlainObject(definition) || normalizeRewardCategory(definition.category) !== 'skill_art') {
+    return null;
+  }
+  const skillId = isNonEmptyString(definition.skillSpec?.skillId)
+    ? definition.skillSpec.skillId.trim()
+    : isNonEmptyString(definition.rewardId)
+      ? definition.rewardId.trim()
+      : null;
+  if (!skillId) return null;
+  const hasProfession = isNonEmptyString(definition.skillSpec?.professionId);
+  const resolved = hasProfession
+    ? resolveSkillArtProfession(catalog, definition.skillSpec.professionId)
+    : null;
+  if (resolved && !resolved.ok) return null;
+  return deepFreeze({
+    skillId,
+    actionCost: definition.skillSpec?.actionCost || 'action',
+    rawProfessionId: resolved ? resolved.rawProfessionId : null,
+    professionKey: resolved ? resolved.professionKey : null,
+    canonicalProfessionId: resolved ? resolved.canonicalProfessionId : null,
+    resolutionKind: resolved ? resolved.kind : null,
+    unlocksQualification: resolved ? resolved.unlocksQualification : false,
+    masteryOnly: true,
+    autoActivate: false,
+    masteryFlags: collectSkillArtMasteryAdditions(definition, skillId),
+    recipeIds: collectSkillArtRecipeAdditions(definition, skillId),
+  });
 }
 
 function sanitizeDisplayString(raw, fallback = '') {
@@ -462,6 +656,10 @@ export class RewardGrantService {
     this._catalog =
       options.rewardCatalog ||
       createDefaultRewardCatalog(options.extraRewardDefinitions || []);
+    this._professionCatalog =
+      options.professionCatalog && typeof options.professionCatalog.resolve === 'function'
+        ? options.professionCatalog
+        : professionCatalog;
     this._claimBox = options.claimBoxService || new ClaimBoxService(options);
     this._affixRegistry =
       options.mechanicAffixRegistry ||
@@ -524,6 +722,10 @@ export class RewardGrantService {
     this._receiptsByClaimKey = new Map();
     /** @type {Map<string, Readonly<object>>} transactionId -> RewardGrantReceipt */
     this._receiptsByTransactionId = new Map();
+    /** @type {Map<string, Readonly<object>>} receiptId -> RewardGrantReceipt */
+    this._receiptsByReceiptId = new Map();
+    /** @type {Set<string>} claimKeys currently staged inside an uncommitted deferred savepoint */
+    this._stagedClaimKeys = new Set();
     /** @type {Map<string, Set<string>>} worldId -> Set<rewardDefinitionId | claimKey> */
     this._claimedWorldUniquesByWorld = new Map();
     /** @type {Map<string, object>} `${passportId}::${lifeKey}` -> unlocked life masterwork record */
@@ -628,6 +830,77 @@ export class RewardGrantService {
 
   getReceiptByTransactionId(transactionId) {
     return this._receiptsByTransactionId.get(transactionId) || null;
+  }
+
+  /**
+   * Read-only authoritative reward receipt lookup for downstream projections
+   * (e.g. ProfessionProgress). Returns `null` while staged inside an uncommitted
+   * deferred savepoint unless `lookup.includeStaged === true`.
+   */
+  getAuthoritativeReceipt(lookup) {
+    let receipt = null;
+    let includeStaged = false;
+
+    if (typeof lookup === 'string') {
+      if (!isExactLookupString(lookup)) return null;
+      receipt =
+        this._receiptsByReceiptId.get(lookup) ||
+        this._receiptsByClaimKey.get(lookup) ||
+        this._receiptsByTransactionId.get(lookup) ||
+        null;
+    } else if (isStrictPlainObject(lookup)) {
+      const keys = Reflect.ownKeys(lookup);
+      for (let i = 0; i < keys.length; i += 1) {
+        const key = keys[i];
+        if (typeof key !== 'string' || DANGEROUS_KEYS.has(key) || !AUTH_RECEIPT_LOOKUP_KEYS.has(key)) {
+          return null;
+        }
+        const desc = Object.getOwnPropertyDescriptor(lookup, key);
+        if (!desc || !desc.enumerable || !Object.prototype.hasOwnProperty.call(desc, 'value')) {
+          return null;
+        }
+      }
+      if (lookup.includeStaged !== undefined) {
+        if (typeof lookup.includeStaged !== 'boolean') return null;
+        includeStaged = lookup.includeStaged;
+      }
+      const hasReceiptId = lookup.receiptId !== undefined && lookup.receiptId !== null;
+      const hasClaimKey = lookup.claimKey !== undefined && lookup.claimKey !== null;
+      const hasTxId = lookup.transactionId !== undefined && lookup.transactionId !== null;
+      if (!hasReceiptId && !hasClaimKey && !hasTxId) return null;
+      if (hasReceiptId && !isExactLookupString(lookup.receiptId)) return null;
+      if (hasClaimKey && !isExactLookupString(lookup.claimKey)) return null;
+      if (hasTxId && !isExactLookupString(lookup.transactionId)) return null;
+
+      if (hasReceiptId) {
+        receipt = this._receiptsByReceiptId.get(lookup.receiptId) || null;
+        if (!receipt) return null;
+      }
+      if (hasClaimKey) {
+        const byClaim = this._receiptsByClaimKey.get(lookup.claimKey) || null;
+        if (!byClaim || (receipt && byClaim.receiptId !== receipt.receiptId)) return null;
+        receipt = byClaim;
+      }
+      if (hasTxId) {
+        const byTx = this._receiptsByTransactionId.get(lookup.transactionId) || null;
+        if (!byTx || (receipt && byTx.receiptId !== receipt.receiptId)) return null;
+        receipt = byTx;
+      }
+    } else {
+      return null;
+    }
+
+    if (!receipt) return null;
+    const isStaged = this._stagedClaimKeys.has(receipt.claimKey);
+    if (isStaged && !includeStaged) return null;
+    const definition = this._catalog.get(receipt.rewardDefinitionId) || null;
+    const skillArt = definition ? extractSkillArtMetadata(definition, this._professionCatalog) : null;
+    return deepFreeze({
+      ...deepCloneJson(receipt),
+      committed: !isStaged,
+      staged: isStaged,
+      ...(skillArt ? { skillArt } : {}),
+    });
   }
 
   getDiscoveryCodex(passportId) {
@@ -1209,6 +1482,11 @@ export class RewardGrantService {
 
     this._receiptsByClaimKey.set(claimKey, receipt);
     this._receiptsByTransactionId.set(txId, receipt);
+    this._receiptsByReceiptId.set(receipt.receiptId, receipt);
+    if (this._deferredPublishStack.length > 0) {
+      this._stagedClaimKeys.add(claimKey);
+      this._deferredPublishStack[this._deferredPublishStack.length - 1].stagedClaimKeys.push(claimKey);
+    }
 
     this._emitGrantEvent(receipt, deliveryOutcome);
     internalCommitted = true;
@@ -1798,32 +2076,37 @@ export class RewardGrantService {
 
     // 3. SKILL_ART -> direct character progression unlock (learnedSkillIds / recipeIds / professionProgress)
     if (category === 'skill_art') {
-      const skillId = definition.skillSpec?.skillId || definition.rewardId;
-      if (!passport.progression.learnedSkillIds.includes(skillId)) {
-        passport.progression.learnedSkillIds.push(skillId);
+      const skillId = isNonEmptyString(definition.skillSpec?.skillId)
+        ? definition.skillSpec.skillId.trim()
+        : definition.rewardId;
+      appendUniqueString(passport.progression.learnedSkillIds, skillId);
+
+      const recipeAdditions = collectSkillArtRecipeAdditions(definition, skillId);
+      for (let i = 0; i < recipeAdditions.length; i += 1) {
+        appendUniqueString(passport.progression.recipeIds, recipeAdditions[i]);
       }
-      if (
-        definition.line === 'life' &&
-        (definition.subtype?.includes('culinary') || definition.subtype?.includes('tailoring'))
-      ) {
-        if (!passport.progression.recipeIds.includes(skillId)) {
-          passport.progression.recipeIds.push(skillId);
-        }
-      }
+
+      let resolvedProfession = null;
       if (isNonEmptyString(definition.skillSpec?.professionId)) {
-        const profId = definition.skillSpec.professionId.trim();
-        let profEntry = passport.progression.professionProgress.find(
-          (p) => p && p.professionId === profId
+        resolvedProfession = resolveSkillArtProfession(
+          this._professionCatalog,
+          definition.skillSpec.professionId
         );
-        if (!profEntry) {
-          profEntry = { professionId: profId, rank: 1, experience: 0, masteryFlags: [] };
-          passport.progression.professionProgress.push(profEntry);
+        if (!resolvedProfession.ok) {
+          return {
+            ok: false,
+            code: resolvedProfession.reason,
+            message: 'Reward skillSpec.professionId is invalid',
+          };
         }
-        if (!Array.isArray(profEntry.masteryFlags)) profEntry.masteryFlags = [];
-        if (!profEntry.masteryFlags.includes(skillId)) {
-          profEntry.masteryFlags.push(skillId);
-        }
+        const masteryAdditions = collectSkillArtMasteryAdditions(definition, skillId);
+        mergeSkillArtProfessionProgress(
+          passport.progression.professionProgress,
+          resolvedProfession,
+          masteryAdditions
+        );
       }
+
       return {
         ok: true,
         deliveryTarget: 'skill_unlock',
@@ -1832,6 +2115,12 @@ export class RewardGrantService {
           skillId,
           actionCost: definition.skillSpec?.actionCost || 'action',
           professionId: definition.skillSpec?.professionId || null,
+          professionKey: resolvedProfession ? resolvedProfession.professionKey : null,
+          canonicalProfessionId: resolvedProfession ? resolvedProfession.canonicalProfessionId : null,
+          professionResolutionKind: resolvedProfession ? resolvedProfession.kind : null,
+          unlocksQualification: resolvedProfession ? resolvedProfession.unlocksQualification : false,
+          masteryOnly: true,
+          autoActivated: false,
           tradeEligibility,
           originWorldDigest,
         }),
@@ -2241,6 +2530,11 @@ export class RewardGrantService {
     });
 
     this._receiptsByClaimKey.set(witnessClaimKey, witnessReceipt);
+    this._receiptsByReceiptId.set(witnessReceipt.receiptId, witnessReceipt);
+    if (this._deferredPublishStack.length > 0) {
+      this._stagedClaimKeys.add(witnessClaimKey);
+      this._deferredPublishStack[this._deferredPublishStack.length - 1].stagedClaimKeys.push(witnessClaimKey);
+    }
 
     return deepFreeze({
       ok: true,
@@ -2461,7 +2755,17 @@ export class RewardGrantService {
       } else if (frame.entries.length > 0) {
         target.entries.unshift(...frame.entries);
       }
+      if (Array.isArray(frame.stagedClaimKeys)) {
+        for (let i = 0; i < frame.stagedClaimKeys.length; i += 1) {
+          target.stagedClaimKeys.push(frame.stagedClaimKeys[i]);
+        }
+      }
       return;
+    }
+    if (Array.isArray(frame.stagedClaimKeys)) {
+      for (let i = 0; i < frame.stagedClaimKeys.length; i += 1) {
+        this._stagedClaimKeys.delete(frame.stagedClaimKeys[i]);
+      }
     }
     if (Array.isArray(frame.sink)) {
       for (let i = 0; i < frame.entries.length; i += 1) {
@@ -2514,6 +2818,7 @@ export class RewardGrantService {
     if (deferPublish) {
       deferFrame = {
         entries: [],
+        stagedClaimKeys: [],
         sink,
         nextOrder,
         onError,
@@ -2563,6 +2868,8 @@ export class RewardGrantService {
       registeredPassports: new Map(this._registeredPassports),
       receiptsByClaimKey: new Map(this._receiptsByClaimKey),
       receiptsByTransactionId: new Map(this._receiptsByTransactionId),
+      receiptsByReceiptId: new Map(this._receiptsByReceiptId),
+      stagedClaimKeys: new Set(this._stagedClaimKeys),
       claimedWorldUniquesByWorld,
       lifeKnowledgeLedger,
       discoveryCodexByPassport,
@@ -2624,6 +2931,8 @@ export class RewardGrantService {
     this._registeredPassports = new Map(savepoint.registeredPassports);
     this._receiptsByClaimKey = new Map(savepoint.receiptsByClaimKey);
     this._receiptsByTransactionId = new Map(savepoint.receiptsByTransactionId);
+    this._receiptsByReceiptId = new Map(savepoint.receiptsByReceiptId);
+    this._stagedClaimKeys = new Set(savepoint.stagedClaimKeys);
     this._claimedWorldUniquesByWorld = new Map();
     for (const [wId, set] of savepoint.claimedWorldUniquesByWorld.entries()) {
       this._claimedWorldUniquesByWorld.set(wId, new Set(set));
@@ -2780,6 +3089,8 @@ export class RewardGrantService {
     }
     this._receiptsByClaimKey.clear();
     this._receiptsByTransactionId.clear();
+    this._receiptsByReceiptId.clear();
+    this._stagedClaimKeys.clear();
     this._claimedWorldUniquesByWorld.clear();
     this._lifeKnowledgeLedger.clear();
     this._discoveryCodexByPassport.clear();
@@ -2801,6 +3112,9 @@ export class RewardGrantService {
         this._receiptsByClaimKey.set(frozen.claimKey, frozen);
         if (isNonEmptyString(frozen.transactionId)) {
           this._receiptsByTransactionId.set(frozen.transactionId, frozen);
+        }
+        if (isNonEmptyString(frozen.receiptId)) {
+          this._receiptsByReceiptId.set(frozen.receiptId, frozen);
         }
       }
     }
