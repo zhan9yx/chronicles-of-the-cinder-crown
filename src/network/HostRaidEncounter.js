@@ -3,8 +3,12 @@ import { createEncounterCatalog } from '../combat/hybrid/EncounterSkills.js';
 import {
   combatRows,
   createConditionProjection,
-  selectCombatTarget,
 } from '../combat/effects/EncounterConditions.js';
+import {
+  chooseCombatAction,
+  resolveSkillReach,
+  revalidateCombatAction,
+} from '../ai/CombatChoices.js';
 import { RaidRuntime } from '../party/raid/RaidRuntime.js';
 
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -62,6 +66,7 @@ export class HostRaidEncounter {
     const catalog = createEncounterCatalog(opts.skills);
     this.battle = new HybridEncounter({combat,epoch,catalog,commandScope:'room:'+encounterId+':'+combat.getRevision(),
       control:id=>this.raid.slots.get(id),
+      contact:(intent,frame)=>this._checkContact(intent,frame,catalog),
       impact:(_,resolve)=>this.raid.resolve(combat,resolve),
     });
     this.projection = createConditionProjection({
@@ -87,6 +92,116 @@ export class HostRaidEncounter {
     this._combatantsRef = null;
     this._started = false;
     this._disposed = false;
+    this._tactics = opts.tactics === true || opts.seed?.tactics === true;
+    this._handledTurnId = null;
+    this._lastBotOutcomes = [];
+    this.lastDecision = null;
+  }
+
+  _checkContact(intent, frame, catalog) {
+    if (typeof this._options.contact === 'function') {
+      try {
+        if (this._options.contact(intent, frame) === false) return false;
+      } catch {
+        return false;
+      }
+    }
+    const reach = resolveSkillReach(catalog, intent.skillId);
+    if (!reach) return false;
+    const toId = Array.isArray(intent.targetIds) && intent.targetIds.length > 0 ? intent.targetIds[0] : null;
+    if (!toId || toId === intent.actorId) return true;
+    const from = this.combat.getCombatant(intent.actorId);
+    const to = this.combat.getCombatant(toId);
+    if (!from || !to) return false;
+    const isEnemy = Boolean(from.faction && to.faction && from.faction !== to.faction);
+    if (isEnemy && (to.hidden === true || to.isStealth === true || to.occluded === true || to.visible === false)) {
+      return false;
+    }
+    if (!reach.requiresLOS) return true;
+    return this._canSee(from.id, to.id, { isEnemy, requiresLOS: true });
+  }
+
+  _canSee(fromId, toId, meta = {}) {
+    if (fromId === toId) return true;
+    const from = this.combat.getCombatant(fromId);
+    const to = this.combat.getCombatant(toId);
+    if (!from?.position || !to?.position) return false;
+    if (to.visible === false || to.occluded === true) return false;
+    if (meta?.isEnemy && (to.hidden === true || to.isStealth === true)) return false;
+    if (from.domainId != null && to.domainId != null && from.domainId !== to.domainId) return false;
+    if (meta?.requiresLOS === false) return true;
+    if (to.inLos === false || to.lineOfSight === false) return false;
+    if (from.floorId != null && to.floorId != null && from.floorId !== to.floorId) return false;
+    if (typeof this._options.canSee === 'function') {
+      try {
+        const res = this._options.canSee(fromId, toId, meta);
+        if (res === false || res === null || res === undefined) return false;
+        if (typeof res === 'object' && (res.ok === false || res.visible === false)) return false;
+      } catch {
+        return false;
+      }
+    }
+    if (typeof this._options.spatial?.check === 'function') {
+      try {
+        const rev = typeof this._options.spatial.getRevision === 'function'
+          ? this._options.spatial.getRevision() : this._options.spatial.revision;
+        const probe = this._options.spatial.check({
+          from: from.position,
+          to: to.position,
+          domainId: from.domainId ?? 0,
+          floorId: from.floorId ?? 0,
+          revision: rev,
+        });
+        if (probe === false || probe === null || probe === undefined) return false;
+        if (typeof probe === 'object' && (probe.ok === false || probe.visible === false)) return false;
+      } catch {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  _isWalkable(pos, actorId) {
+    if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.z)) return false;
+    if (typeof this._options.isWalkable !== 'function') return true;
+    try {
+      return this._options.isWalkable(pos, actorId) === true;
+    } catch {
+      return false;
+    }
+  }
+
+  _effectiveFor(actorId) {
+    if (typeof this._options.getEffective === 'function') return this._options.getEffective(actorId) ?? null;
+    if (typeof this._options.inspectActor === 'function') return this._options.inspectActor(actorId) ?? null;
+    return null;
+  }
+
+  _knownFor(actorId) {
+    if (typeof this._options.getKnown === 'function') return this._options.getKnown(actorId) ?? [];
+    return Array.isArray(this._options.known) ? this._options.known : [];
+  }
+
+  _speciesFor(unit) {
+    if (typeof this._options.getSpecies === 'function') return this._options.getSpecies(unit) ?? null;
+    const key = unit?.monsterAppearance?.speciesId ?? unit?.monsterSpeciesId;
+    if (!key || !this._options.species) return null;
+    return this._options.species[key] ?? null;
+  }
+
+  _advanceTurnOnceSafe(actorId, turnId, reason) {
+    if (typeof this.combat.advanceTurnOnce === 'function') {
+      return this.combat.advanceTurnOnce({
+        expectedActorId: actorId,
+        expectedTurnId: turnId,
+        reason,
+      });
+    }
+    if (this.combat.engine.getActiveCombatant?.()?.id === actorId) {
+      this.combat.endTurn();
+      return { ok: true, advanced: true };
+    }
+    return { ok: false, advanced: false };
   }
 
   _readConfiguredWorldId() {
@@ -103,6 +218,7 @@ export class HostRaidEncounter {
   get conditionState() { return this.projection.state; }
   get lastConditionError() { return this.projection.lastConditionError; }
   get lastFactError() { return this.projection.lastFactError; }
+  get lastBotOutcomes() { return this._lastBotOutcomes.slice(); }
 
   _policyFrame() {
     const simMs = this.battle.clock.simMs;
@@ -137,6 +253,9 @@ export class HostRaidEncounter {
     }
     this._combatantsRef = this.combat.engine?.combatants ?? null;
     this._started = true;
+    this._handledTurnId = null;
+    this._lastBotOutcomes = [];
+    this.lastDecision = null;
     return true;
   }
 
@@ -156,42 +275,224 @@ export class HostRaidEncounter {
   }
 
   // Bound the loop even if a party disconnects or everyone is incapacitated.
-  advanceBots() {
+  advanceBots(options = {}) {
     const events = [];
-    const {engine} = this.combat;
-    for (let i=0; engine.inCombat && i<engine.turnOrder.length; i++) {
+    if (this._disposed || !this._started) return events;
+    const opts = options && typeof options === 'object' ? options : {};
+    if (opts.paused === true || this.battle.mode === 'ACTIVE_PAUSE') return events;
+    const { engine } = this.combat;
+    this._lastBotOutcomes = [];
+    const canSee = (a, b, m) => this._canSee(a, b, m);
+    const isWalkable = (p, id) => this._isWalkable(p, id);
+
+    for (let i = 0; engine.inCombat && i < engine.turnOrder.length; i += 1) {
+      this.raid.refresh();
       const u = engine.getActiveCombatant();
-      if (!u || this.raid.slots.get(u.id)?.controller==='human') break;
-      const frame = {simMs:this.battle.clock.simMs,dtMs:100,telegraphs:[],revision:this.battle.epoch};
-      const {enemies,proposals} = this.raid.step(frame,this.battle);
-      const proposal = proposals.find(d=>d.actorId===u.id);
-      const preferred = enemies.find(e=>e.actorId===u.id)?.targetActorId;
-      const foes = [...engine.combatants.values()].filter(v=>v.hp>0 && v.faction!==u.faction);
-      const known = typeof this._options.getKnown === 'function'
-        ? this._options.getKnown(u.id)
-        : (Array.isArray(this._options.known) ? this._options.known : []);
-      const picked = selectCombatTarget({
-        actor: u,
-        targets: foes,
-        conditionState: this.conditionState,
-        frame: this._policyFrame(),
-        known,
+      if (!u) break;
+      const slot = this.raid.slots.get(u.id) ?? null;
+      if (slot?.controller === 'human') break;
+      const turnId = this.combat.getCurrentTurnId?.() ?? `${engine.round}:${engine.turnIndex}:${u.id}`;
+      if (this._handledTurnId === turnId) break;
+      this._handledTurnId = turnId;
+
+      const simMs = this.battle.clock.simMs;
+      const tactics = opts.tactics ?? this._tactics;
+      const baseTelegraphs = Array.isArray(opts.telegraphs) ? opts.telegraphs : [];
+      const stepFrame = {
+        simMs,
+        dtMs: 100,
+        telegraphs: baseTelegraphs,
+        revision: this.battle.epoch,
+        turnBased: true,
+        activeActorId: u.id,
+        turnId,
+        includeIdle: true,
+        tactics,
+      };
+      const { enemies, telegraphs, callouts, proposals } = this.raid.step(stepFrame, this.battle, {
+        turnBased: true,
+        activeActorId: u.id,
+        turnId,
+        includeIdle: true,
+        tactics,
+        canSee,
+        isWalkable,
+      });
+      const proposal = proposals.find(d => d.actorId === u.id) ?? null;
+      const preferred = enemies.find(e => e.actorId === u.id)?.targetActorId ?? null;
+      const actorSnap = this.battle.actor(u.id);
+      const order = slot ? (this.raid.orders.get(slot.squadIndex) ?? null) : null;
+      const allies = [];
+      const foes = [];
+      for (const v of engine.combatants.values()) {
+        if (!v) continue;
+        const snap = this.battle.actor(v.id);
+        if (v.faction === u.faction) allies.push({ actor: snap, unit: v });
+        else foes.push({ actor: snap, unit: v });
+      }
+      const policyFrame = this._policyFrame();
+      const species = this._speciesFor(u);
+      const decision = chooseCombatAction({
+        actor: actorSnap,
+        unit: u,
+        catalog: this.battle.catalog,
+        allies,
+        enemies: foes,
+        proposal,
+        order,
+        telegraphs,
+        callouts,
         preferredTargetId: preferred,
+        conditionState: this.conditionState,
+        effective: this._effectiveFor(u.id),
+        known: this._knownFor(u.id),
+        frame: { ...policyFrame, simMs, revision: this.battle.epoch },
+        budget: this.combat.getBudgetSnapshot(u.id),
+        ready: (id, sid) => this.battle.ready(id, sid),
+        effectiveCost: (id, skill) => this.battle.effectiveCost(id, skill),
+        canSee,
+        isWalkable,
+        species,
+        role: slot?.role ?? u.role,
+        safePoints: opts.safePoints ?? null,
+        escape: opts.escape ?? null,
+        home: opts.home ?? null,
+        regroup: opts.regroup ?? null,
+        interruptWindow: opts.interruptWindow ?? null,
+        tactics,
+        turnBased: true,
+        turnId,
+        isActiveTurn: true,
+        mode: this.battle.mode,
+        paused: false,
         smartCasterFocus: Boolean(engine.difficultyConfig?.aiFocusSquishyCasters),
         roll: this._options.roll,
+        boundary: 't:' + turnId,
       });
-      const target = picked && picked.ok !== false ? picked.target : null;
-      if (!target) { engine.checkEncounterEnd(); break; }
-      const action = proposal?.action ?? {actorId:u.id,skillId:'basic_melee',targetIds:[target.id]};
-      const aim = this.combat.getCombatant(action.targetIds[0]);
-      if (proposal?.destination) this.battle.move(u.id,proposal.destination);
-      else if (aim && aim.faction!==u.faction && ['basic_melee','attack','burst'].includes(action.skillId)) {
-        const a=u.position,b=aim.position,d=Math.hypot(a.x-b.x,a.z-b.z);
-        if (d>1.7) this.battle.move(u.id,{x:b.x+(a.x-b.x)/d,y:b.y,z:b.z+(a.z-b.z)/d});
+      this.lastDecision = decision;
+
+      let outcome = { actorId: u.id, turnId, status: decision.status, kind: decision.kind, reason: decision.reason };
+      let endReason = `host_bot_${decision.status}`;
+
+      if (decision.status === 'no_target') {
+        engine.checkEncounterEnd();
+        this._lastBotOutcomes.push(outcome);
+        if (!engine.inCombat) break;
+      } else if (decision.status === 'move' && decision.destination) {
+        if (isWalkable(decision.destination, u.id)) {
+          const moved = this.battle.move(u.id, decision.destination);
+          outcome = { ...outcome, ok: Boolean(moved.ok), moved };
+        } else {
+          outcome = { ...outcome, ok: false, status: 'rejected', kind: 'idle', reason: 'move_blocked' };
+        }
+        this._lastBotOutcomes.push(outcome);
+      } else if (decision.status === 'action' && decision.action) {
+        const preCheck = revalidateCombatAction({
+          actor: this.battle.actor(u.id),
+          unit: u,
+          action: decision.action,
+          catalog: this.battle.catalog,
+          order,
+          conditionState: this.conditionState,
+          frame: policyFrame,
+          getActor: tid => this.battle.actor(tid),
+          getUnit: tid => this.combat.getCombatant(tid),
+          ready: (id, sid) => this.battle.ready(id, sid),
+          budget: this.combat.getBudgetSnapshot(u.id),
+          effectiveCost: (id, skill) => this.battle.effectiveCost(id, skill),
+          canSee,
+          expectedController: slot?.controller ?? 'npc_ai',
+          expectedControlRevision: actorSnap?.controlRevision,
+          requireInRange: !decision.destination,
+          requireActiveTurn: true,
+          activeActorId: u.id,
+          species,
+        });
+        if (!preCheck.ok) {
+          outcome = { actorId: u.id, turnId, ok: false, status: 'rejected', kind: 'idle', reason: preCheck.reason };
+          endReason = 'host_bot_rejected';
+        } else {
+          let canExecute = true;
+          let moved = null;
+          if (decision.destination) {
+            moved = isWalkable(decision.destination, u.id)
+              ? this.battle.move(u.id, decision.destination)
+              : { ok: false, code: 'MOVE_BLOCKED' };
+            if (!moved.ok) {
+              canExecute = false;
+              outcome = { actorId: u.id, turnId, ok: false, status: 'rejected', kind: 'idle', reason: moved.code ?? 'move_failed', moved };
+              endReason = 'host_bot_rejected';
+            } else {
+              const postCheck = revalidateCombatAction({
+                actor: this.battle.actor(u.id),
+                unit: this.combat.getCombatant(u.id),
+                action: decision.action,
+                catalog: this.battle.catalog,
+                order,
+                conditionState: this.conditionState,
+                frame: policyFrame,
+                getActor: tid => this.battle.actor(tid),
+                getUnit: tid => this.combat.getCombatant(tid),
+                ready: (id, sid) => this.battle.ready(id, sid),
+                budget: this.combat.getBudgetSnapshot(u.id),
+                effectiveCost: (id, skill) => this.battle.effectiveCost(id, skill),
+                canSee,
+                expectedController: slot?.controller ?? 'npc_ai',
+                expectedControlRevision: actorSnap?.controlRevision,
+                requireInRange: true,
+                requireActiveTurn: true,
+                activeActorId: u.id,
+                species,
+              });
+              if (!postCheck.ok) {
+                canExecute = false;
+                const movedOnly = postCheck.reason === 'out_of_range' || postCheck.reason === 'too_close';
+                outcome = {
+                  actorId: u.id,
+                  turnId,
+                  ok: movedOnly,
+                  status: movedOnly ? 'move' : 'rejected',
+                  kind: movedOnly ? 'move' : 'idle',
+                  reason: movedOnly ? 'moved_toward_target' : postCheck.reason,
+                  moved,
+                };
+              }
+            }
+          }
+          if (canExecute) {
+            const req = {
+              commandId: this.battle.nextId(),
+              actorId: u.id,
+              skillId: decision.action.skillId,
+              targetIds: [...(decision.action.targetIds ?? [])],
+              targetPoint: decision.action.targetPoint ?? null,
+              priority: decision.action.priority ?? 0,
+              ...(decision.action.partId ? { partId: decision.action.partId } : {}),
+            };
+            const result = this.action(req);
+            if (result.ok && Array.isArray(result.events)) events.push(...result.events);
+            outcome = {
+              actorId: u.id,
+              turnId,
+              ok: Boolean(result.ok),
+              status: result.ok ? 'action' : 'rejected',
+              kind: result.ok ? 'combat' : 'idle',
+              reason: result.ok ? decision.reason : (result.code ?? 'action_rejected'),
+              skillId: req.skillId,
+              targetIds: req.targetIds,
+              moved,
+            };
+          }
+        }
+        this._lastBotOutcomes.push(outcome);
+      } else {
+        this._lastBotOutcomes.push(outcome);
       }
-      const result = this.action({...action,commandId:this.battle.nextId()});
-      if (result.ok) events.push(...result.events);
-      if (engine.inCombat) this.combat.endTurn();
+
+      if (engine.inCombat) {
+        const adv = this._advanceTurnOnceSafe(u.id, turnId, endReason);
+        if (!adv?.advanced) break;
+      }
       this.projection.project({
         entries: [],
         mode: this.battle.mode,
@@ -319,6 +620,9 @@ export class HostRaidEncounter {
     this._started = false;
     this._participants.clear();
     this._combatantsRef = null;
+    this._handledTurnId = null;
+    this._lastBotOutcomes = [];
+    this.lastDecision = null;
     this.timelines.length = 0;
     this.projection.dispose();
     this.battle.dispose();

@@ -51,30 +51,84 @@ const preferences = {
   reinforce: 'guard_parry', cornered: 'thrust',
 };
 
+function compareCodePoint(a, b) {
+  if (a === b) return 0;
+  let i = 0;
+  while (i < a.length && i < b.length) {
+    const ca = a.codePointAt(i);
+    const cb = b.codePointAt(i);
+    if (ca !== cb) return ca < cb ? -1 : 1;
+    i += ca > 0xffff ? 2 : 1;
+  }
+  return a.length < b.length ? -1 : 1;
+}
+
+const isFinitePos = p => Boolean(p && Number.isFinite(p.x) && Number.isFinite(p.y ?? 0) && Number.isFinite(p.z));
+
+// Returns all currently legal ecology moves for an actor, sorted by tactical role
+// score descending and skillId ascending by Unicode code point.
 // ready is authoritative for registration, cooldowns and the actor's current service budget.
-export function selectMove({ actor, target, moves = MOVE_MATRIX, ready, role }) {
-  if (!actor.alive || !target || target.alive === false || !ready) return null;
-  const d = Math.hypot(actor.pos.x - target.pos.x, actor.pos.y - target.pos.y, actor.pos.z - target.pos.z);
-  const intact = id => !id || (actor.parts.includes(id) && !actor.brokenParts.includes(id));
-  const candidates = Array.isArray(moves) ? moves : Object.values(moves).flat();
-  let best = null;
-  let top = -Infinity;
+export function listLegalMoves({
+  actor,
+  target = null,
+  moves = MOVE_MATRIX,
+  ready,
+  role = null,
+  ignoreRange = false,
+  maxDistance = null,
+}) {
+  if (!actor || actor.alive !== true || (Number.isFinite(actor.hpRatio) && actor.hpRatio <= 0)) {
+    return Object.freeze([]);
+  }
+  if (actor.incapacitated === true || actor.controlled === false || actor.interrupted === true || !ready) {
+    return Object.freeze([]);
+  }
+  if (!ignoreRange && (!target || target.alive === false || !isFinitePos(actor.pos) || !isFinitePos(target.pos))) {
+    return Object.freeze([]);
+  }
+  if (ignoreRange && target && target.alive === false) {
+    return Object.freeze([]);
+  }
+  const d = !ignoreRange && target && isFinitePos(actor.pos) && isFinitePos(target.pos)
+    ? Math.hypot(actor.pos.x - target.pos.x, (actor.pos.y ?? 0) - (target.pos.y ?? 0), actor.pos.z - target.pos.z)
+    : null;
+  const maxAllowed = Number.isFinite(maxDistance) && maxDistance >= 0 ? maxDistance : null;
+  const parts = Array.isArray(actor.parts) ? actor.parts : [];
+  const brokenParts = Array.isArray(actor.brokenParts) ? actor.brokenParts : [];
+  const equippedIds = Array.isArray(actor.equippedIds) ? actor.equippedIds : [];
+  const availableActions = Array.isArray(actor.availableActions) ? actor.availableActions : [];
+  const weaponClasses = Array.isArray(actor.weaponClasses) ? actor.weaponClasses : null;
+  const intact = id => !id || (parts.includes(id) && !brokenParts.includes(id));
+  const candidates = Array.isArray(moves) ? moves : (moves && typeof moves === 'object' ? Object.values(moves).flat() : []);
+  const scored = [];
   for (const move of candidates) {
+    if (!move || typeof move !== 'object') continue;
     const { weaponClass, archetype, skillId, requiredPart, clip } = move;
+    if (typeof skillId !== 'string' || !skillId) continue;
     if (!Object.hasOwn(combinations, weaponClass) || !combinations[weaponClass].includes(archetype)) continue;
-    if (actor.weaponClasses && !actor.weaponClasses.includes(weaponClass)) continue;
-    if (!Object.hasOwn(natural, weaponClass) && !actor.equippedIds.some(id =>
+    if (weaponClasses && !weaponClasses.includes(weaponClass)) continue;
+    if (!Object.hasOwn(natural, weaponClass) && !equippedIds.some(id =>
       move.itemId ? id === move.itemId : (equipment.get(id) ?? id) === weaponClass)) continue;
     if (!intact(requiredPart) || !intact(natural[weaponClass]) ||
-        (archetype === 'leap' && actor.parts.includes('wing') && !intact('wing')) ||
+        (archetype === 'leap' && parts.includes('wing') && !intact('wing')) ||
         (weaponClass === 'bow' && !intact('arm_l'))) continue;
-    if (!(move.minM <= d && d <= move.maxM) || !Object.hasOwn(actionNames, clip) ||
-        !actor.availableActions.includes(clip) || !ready(actor.actorId, skillId)) continue;
-    const score = (move.score ?? 0) + Number(preferences[role] === archetype);
-    if (score > top || (score === top && skillId < best.skillId)) {
-      best = move;
-      top = score;
+    if (!ignoreRange) {
+      if (!(Number.isFinite(move.minM) && Number.isFinite(move.maxM) && move.minM <= d && d <= move.maxM)) continue;
+      if (maxAllowed !== null && d > maxAllowed) continue;
+    } else if (maxAllowed !== null && Number.isFinite(move.minM) && move.minM > maxAllowed) {
+      continue;
     }
+    if (!Object.hasOwn(actionNames, clip) ||
+        !availableActions.includes(clip) || !ready(actor.actorId, skillId)) continue;
+    const baseScore = Number.isFinite(move.score) ? move.score : 0;
+    const score = baseScore + Number(preferences[role] === archetype);
+    scored.push({ move, score });
   }
-  return best;
+  scored.sort((a, b) => (b.score - a.score) || compareCodePoint(a.move.skillId, b.move.skillId));
+  return Object.freeze(scored.map(entry => entry.move));
+}
+
+// ready is authoritative for registration, cooldowns and the actor's current service budget.
+export function selectMove({ actor, target, moves = MOVE_MATRIX, ready, role }) {
+  return listLegalMoves({ actor, target, moves, ready, role })[0] ?? null;
 }

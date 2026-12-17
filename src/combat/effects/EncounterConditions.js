@@ -17,6 +17,7 @@ import { subject, subjectKey, worldFact } from '../../domain/world/WorldContext.
 import { compileStatuses } from '../../domain/world/StatusEffects.js';
 import { CONTACT_PRIORITY } from '../../domain/world/ContactRules.js';
 import { chooseIntent, toDecisionFrame } from '../../ai/DecisionPolicy.js';
+import { decisionSelf } from '../../ai/ActorDisposition.js';
 import { compileEffectPlan } from './EffectPlan.js';
 import { advanceEffects } from './EffectTiming.js';
 
@@ -26,6 +27,18 @@ const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const VALID_AUTHORITIES = new Set(['solo', 'host', 'guest']);
 const CASTER_CLASSES = new Set(['wizard', 'sorcerer', 'warlock', 'bard']);
 const HEALER_ROLES = new Set(['HEALER', 'SUPPORT']);
+const INCAPACITATING_IDS = new Set([
+  'incapacitated',
+  'unconscious',
+  'paralyzed',
+  'petrified',
+  'stunned',
+  'stagger_break',
+  'hypnotized_incapacitated',
+  'asleep',
+  'frozen',
+  'dead',
+]);
 const CONDITION_RULE_FIELDS = [
   'skillId',
   'effectId',
@@ -1274,12 +1287,48 @@ function queryCombatSubject(unit, baseValues, conditionState, worldFrame) {
   return queried;
 }
 
+function hasIncapacitatingCondition(unit, tags) {
+  if (unit?.incapacitated === true || unit?.controlled === false || unit?.alive === false) return true;
+  if (Array.isArray(tags) && tags.includes('incapacitated')) return true;
+  const raw = readOwnValue(unit, 'conditions');
+  if (!Array.isArray(raw)) return false;
+  for (let i = 0; i < raw.length; i += 1) {
+    const entry = raw[i];
+    if (typeof entry === 'string') {
+      if (INCAPACITATING_IDS.has(entry)) return true;
+      continue;
+    }
+    if (!entry || typeof entry !== 'object') continue;
+    const id = readOwnValue(entry, 'id');
+    const turns = readOwnValue(entry, 'turns');
+    if (typeof turns === 'number' && (Number.isNaN(turns) || turns <= 0)) continue;
+    if (typeof id === 'string' && INCAPACITATING_IDS.has(id)) return true;
+  }
+  return false;
+}
+
+function probeCanSee(canSee, actorId, targetId) {
+  if (typeof canSee !== 'function') return true;
+  try {
+    const res = canSee(actorId, targetId, { isEnemy: true, requiresLOS: true });
+    if (res === false || res === null || res === undefined) return false;
+    if (typeof res === 'object') {
+      if (res.ok === false || res.visible === false) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Shared combat target selection backed by `DecisionPolicy.chooseIntent` and
  * read-only `combatRows` projection. Used across `_computeHostileTurnPlan`,
- * `LiveEncounter`, and `HostRaidEncounter`.
+ * `LiveEncounter`, `HostRaidEncounter`, and `CombatChoices`.
  *
- * Never selects dead, hidden, occluded, self, or same-faction targets.
+ * Never selects dead, hidden, stealthed, occluded, cross-domain/floor, protected,
+ * self, or same-faction targets. When `self` or `effective` is supplied, status
+ * modifiers are used verbatim without re-applying `combatRows`.
  * Returns frozen `{ target, targetId, reasons, candidateCount }` or `null`.
  */
 export function selectCombatTarget(input) {
@@ -1295,75 +1344,150 @@ export function selectCombatTarget(input) {
     roll = undefined,
     getEffectiveAC = null,
     hasLedgeShove = null,
+    canSee = null,
+    self = null,
+    effective = null,
   } = input;
 
   const actorId = readOwnValue(actor, 'id');
   if (!isNonEmptyTrimmed(actorId) || !Array.isArray(targets) || targets.length === 0) return null;
-  if ((Number(actor.hp) || 0) <= 0) return null;
+  if ((Number(actor.hp) || 0) <= 0 || hasIncapacitatingCondition(actor, null)) return null;
 
   const worldId = isValidWorldId(frame?.worldId) ? frame.worldId : 'local';
   const gameSec = isNonNegativeFinite(frame?.gameSec) ? cleanZero(frame.gameSec) : 0;
+  const simMs = isNonNegativeFinite(frame?.simMs) ? cleanZero(frame.simMs) : 0;
   const tick = Number.isSafeInteger(frame?.tick) && frame.tick >= 0 ? frame.tick : 0;
   const worldFrame = { worldId, gameSec, tick };
   const decisionFrame = toDecisionFrame(frame && typeof frame === 'object' ? { ...frame, gameSec, tick } : worldFrame);
+  const safeKnown = Array.isArray(known) ? known : [];
 
+  const actorDomain = readOwnValue(actor, 'domainId');
+  const actorFloor = readOwnValue(actor, 'floorId');
   const byId = new Map();
   for (let i = 0; i < targets.length; i += 1) {
     const u = targets[i];
     if (!u || typeof u !== 'object') continue;
     const uid = readOwnValue(u, 'id');
     if (!isNonEmptyTrimmed(uid) || uid === actorId || byId.has(uid)) continue;
-    if ((Number(u.hp) || 0) <= 0) continue;
+    if ((Number(u.hp) || 0) <= 0 || u.alive === false) continue;
     if (actor.faction && u.faction && u.faction === actor.faction) continue;
-    if (u.hidden === true || u.visible === false || u.occluded === true) continue;
+    if (u.protectedFriendlyEntity === true) continue;
+    if (
+      u.hidden === true ||
+      u.isStealth === true ||
+      u.visible === false ||
+      u.occluded === true ||
+      u.inLos === false ||
+      u.lineOfSight === false ||
+      u.sightEvidence === false ||
+      u.sightStatus === 'unverified' ||
+      u.sightStatus === 'probe_failed'
+    ) {
+      continue;
+    }
+    const uDomain = readOwnValue(u, 'domainId');
+    const uFloor = readOwnValue(u, 'floorId');
+    if (actorDomain != null && uDomain != null && actorDomain !== uDomain) continue;
+    if (actorFloor != null && uFloor != null && actorFloor !== uFloor) continue;
+    if (!probeCanSee(canSee, actorId, uid)) continue;
     byId.set(uid, u);
   }
   if (byId.size === 0) return null;
 
-  const rawInt = isFiniteNumber(actor.abilities?.INT)
-    ? actor.abilities.INT
-    : isFiniteNumber(actor.int)
-      ? actor.int
-      : 10;
-  const rawMorale = isFiniteNumber(actor.morale)
-    ? (actor.morale > 1 ? actor.morale / 100 : actor.morale)
-    : 0.5;
-  const rawBoldness = isFiniteNumber(actor.boldness)
-    ? actor.boldness
-    : actor.fearless
-      ? 0.9
-      : 0.55;
-  const rawSociability = isFiniteNumber(actor.sociability) ? actor.sociability : 0.5;
-  const rawHunger = isFiniteNumber(actor.hunger) ? actor.hunger : 0.5;
+  const expectedSelfKey = subjectKey({ worldId, kind: 'actor', id: actorId });
+  if (typeof expectedSelfKey !== 'string') return null;
 
-  const selfQueried = queryCombatSubject(
-    actor,
-    {
-      intelligence: clamp(rawInt, 0, 30),
-      morale: clamp(rawMorale, 0, 1),
-      boldness: clamp(rawBoldness, 0, 1),
-      sociability: clamp(rawSociability, 0, 1),
-      hunger: clamp(rawHunger, 0, 1),
-    },
-    conditionState,
-    worldFrame
-  );
-  if (selfQueried.ok === false) return null;
+  let selfSubj = null;
+  if (self && typeof self === 'object') {
+    const sk = readOwnValue(self, 'key');
+    const sKind = readOwnValue(self, 'kind');
+    const sTags = readOwnValue(self, 'tags');
+    const sValues = readOwnValue(self, 'values');
+    if (sk === expectedSelfKey && sKind === 'actor' && Array.isArray(sTags) && isPlainRecord(sValues)) {
+      selfSubj = self;
+    } else {
+      return fail('subject_mismatch');
+    }
+  } else {
+    const rawInt = isFiniteNumber(actor.abilities?.INT)
+      ? actor.abilities.INT
+      : isFiniteNumber(actor.int)
+        ? actor.int
+        : 10;
+    const rawMorale = isFiniteNumber(actor.morale)
+      ? (actor.morale > 1 ? actor.morale / 100 : actor.morale)
+      : 0.5;
+    const rawBoldness = isFiniteNumber(actor.boldness)
+      ? actor.boldness
+      : actor.fearless
+        ? 0.9
+        : 0.55;
+    const rawSociability = isFiniteNumber(actor.sociability) ? actor.sociability : 0.5;
+    const rawHunger = isFiniteNumber(actor.hunger) ? actor.hunger : 0.5;
 
-  const selfSubj = subject({
-    worldId,
-    kind: 'actor',
-    id: actorId,
-    tags: [...selfQueried.tags],
-    values: {
-      intelligence: clamp(selfQueried.values.intelligence ?? rawInt, 0, 30),
-      morale: clamp(selfQueried.values.morale ?? rawMorale, 0, 1),
-      boldness: clamp(selfQueried.values.boldness ?? rawBoldness, 0, 1),
-      sociability: clamp(selfQueried.values.sociability ?? rawSociability, 0, 1),
-      hunger: clamp(selfQueried.values.hunger ?? rawHunger, 0, 1),
-    },
-  });
-  if (selfSubj.ok === false) return null;
+    if (effective !== null && effective !== undefined) {
+      const dsInput = {
+        base: {
+          worldId,
+          kind: 'actor',
+          id: actorId,
+          tags: actor.fearless ? ['fearless'] : [],
+          values: {
+            intelligence: clamp(rawInt, 0, 30),
+            morale: clamp(rawMorale, 0, 1),
+            boldness: clamp(rawBoldness, 0, 1),
+            sociability: clamp(rawSociability, 0, 1),
+            hunger: clamp(rawHunger, 0, 1),
+          },
+        },
+        effective,
+        frame: decisionFrame,
+      };
+      if (safeKnown.length > 0) dsInput.known = safeKnown;
+      selfSubj = decisionSelf(dsInput);
+      if (selfSubj.ok === false) return selfSubj;
+    } else {
+      const selfQueried = queryCombatSubject(
+        actor,
+        {
+          intelligence: clamp(rawInt, 0, 30),
+          morale: clamp(rawMorale, 0, 1),
+          boldness: clamp(rawBoldness, 0, 1),
+          sociability: clamp(rawSociability, 0, 1),
+          hunger: clamp(rawHunger, 0, 1),
+        },
+        conditionState,
+        worldFrame
+      );
+      if (selfQueried.ok === false) return null;
+
+      selfSubj = subject({
+        worldId,
+        kind: 'actor',
+        id: actorId,
+        tags: [...selfQueried.tags],
+        values: {
+          intelligence: clamp(selfQueried.values.intelligence ?? rawInt, 0, 30),
+          morale: clamp(selfQueried.values.morale ?? rawMorale, 0, 1),
+          boldness: clamp(selfQueried.values.boldness ?? rawBoldness, 0, 1),
+          sociability: clamp(selfQueried.values.sociability ?? rawSociability, 0, 1),
+          hunger: clamp(selfQueried.values.hunger ?? rawHunger, 0, 1),
+        },
+      });
+      if (selfSubj.ok === false) return null;
+    }
+  }
+
+  if (hasIncapacitatingCondition(actor, selfSubj.tags)) return null;
+  if (conditionState && conditionState.active?.length) {
+    const actorRows = combatRows(actor, conditionState, worldFrame);
+    if (Array.isArray(actorRows)) {
+      for (let i = 0; i < actorRows.length; i += 1) {
+        const def = CONDITION_EFFECT_MAP.get(actorRows[i].effectId);
+        if (def && def.tags.includes('incapacitated')) return null;
+      }
+    }
+  }
 
   const sortedIds = [...byId.keys()].sort(compareCodePoint);
   const candidates = [];
@@ -1393,6 +1517,12 @@ export function selectCombatTarget(input) {
     const isCaster = CASTER_CLASSES.has(u.classId);
     const isHealer = u.classId === 'cleric' || HEALER_ROLES.has(u.role);
     const isConcentrating = Boolean(u.concentratingOn);
+    const isCastingInterruptible = Boolean(
+      u.cast &&
+      typeof u.cast === 'object' &&
+      u.cast.interruptible === true &&
+      (!isFiniteNumber(u.cast.resolvesAtMs) || u.cast.resolvesAtMs > simMs)
+    );
     const ledgeShove = typeof hasLedgeShove === 'function' && Boolean(hasLedgeShove(u));
     const counterRisk =
       (u.role === 'TANK' ? 0.6 : 0) +
@@ -1417,7 +1547,7 @@ export function selectCombatTarget(input) {
         weakness: cleanZero(Number(Math.max(0, (16 - ac) * 0.08).toFixed(4))),
         caster: isCaster ? 1 : 0,
         healer: isHealer ? 1 : 0,
-        priorityTarget: isConcentrating ? 1.5 : 0,
+        priorityTarget: (isConcentrating ? 1.5 : 0) + (isCastingInterruptible ? 1.2 : 0),
         counterRisk: cleanZero(Number(counterRisk.toFixed(4))),
       },
     });
@@ -1427,7 +1557,7 @@ export function selectCombatTarget(input) {
 
   const chosen = chooseIntent({
     self: selfSubj,
-    known: Array.isArray(known) ? known : [],
+    known: safeKnown,
     candidates,
     frame: decisionFrame,
     roll,
