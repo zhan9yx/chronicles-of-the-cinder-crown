@@ -1,0 +1,885 @@
+{
+  "version": 1,
+  "queueId": "S5_PHASE5",
+  "description": "Session 5 Phase 5: 55 dish_tableware + 85 rigid non-water/non-cloth relic = 140 items (35 waves)",
+  "baselineSha": "PENDING",
+  "totalItems": 140,
+  "totalWaves": 35,
+  "waves": [
+    {
+      "id": "P5F01",
+      "entries": [
+        {
+          "id": "c3_as_dish_highland_frost_tea_astrolabe_set",
+          "owner": "neon01",
+          "packId": "pack_c3_culture_astral_monastic_order"
+        },
+        {
+          "id": "c3_as_dish_starlight_lotus_seed_porridge",
+          "owner": "neon02",
+          "packId": "pack_c3_culture_astral_monastic_order"
+        },
+        {
+          "id": "c3_cw_dish_expedition_tin_braised_beef_pie",
+          "owner": "neon03",
+          "packId": "pack_c3_culture_clockwork_relic_expedition"
+        },
+        {
+          "id": "c3_cw_dish_siphon_copper_spiced_coffee_set",
+          "owner": "neon04",
+          "packId": "pack_c3_culture_clockwork_relic_expedition"
+        }
+      ]
+    },
+    {
+      "id": "P5F02",
+      "entries": [
+        {
+          "id": "c3_ca_dish_charcoal_rockboar_rib_skillet",
+          "owner": "neon01",
+          "packId": "pack_c3_culture_commonwealth_copperanvil"
+        },
+        {
+          "id": "c3_ca_dish_oak_barrel_single_malt_stein",
+          "owner": "neon02",
+          "packId": "pack_c3_culture_commonwealth_copperanvil"
+        },
+        {
+          "id": "c3_eb_dish_chanterelle_blossom_clear_broth",
+          "owner": "neon03",
+          "packId": "pack_c3_culture_concord_emerald_bough"
+        },
+        {
+          "id": "c3_eb_dish_honeyed_pinecone_berry_tart",
+          "owner": "neon04",
+          "packId": "pack_c3_culture_concord_emerald_bough"
+        }
+      ]
+    },
+    {
+      "id": "P5F03",
+      "entries": [
+        {
+          "id": "c3_gh_dish_charred_octopus_lime_coral_bowl",
+          "owner": "neon01",
+          "packId": "pack_c3_culture_greyharbor_south"
+        },
+        {
+          "id": "c3_gh_dish_spiced_black_rum_pewter_flagon",
+          "owner": "neon02",
+          "packId": "pack_c3_culture_greyharbor_south"
+        },
+        {
+          "id": "c3_ms_dish_gilded_venison_wellington",
+          "owner": "neon03",
+          "packId": "pack_c3_culture_kingdom_morningstar"
+        },
+        {
+          "id": "c3_ms_dish_spiced_abbey_mead_carafe",
+          "owner": "neon04",
+          "packId": "pack_c3_culture_kingdom_morningstar"
+        }
+      ]
+    },
+    {
+      "id": "P5F04",
+      "entries": [
+        {
+          "id": "c3_it_dish_juniper_venison_iron_cauldron",
+          "owner": "neon01",
+          "packId": "pack_c3_culture_marches_ironthorn"
+        },
+        {
+          "id": "c3_it_dish_spiced_rye_firewater_horn_cup",
+          "owner": "neon02",
+          "packId": "pack_c3_culture_marches_ironthorn"
+        },
+        {
+          "id": "c3_mf_dish_bamboo_tube_glutinous_lotus_rice",
+          "owner": "neon03",
+          "packId": "pack_c3_culture_mistfen_apothecary_coven"
+        },
+        {
+          "id": "c3_mf_dish_ginseng_cordyceps_turtle_broth",
+          "owner": "neon04",
+          "packId": "pack_c3_culture_mistfen_apothecary_coven"
+        }
+      ]
+    },
+    {
+      "id": "P5F05",
+      "entries": [
+        {
+          "id": "c3_pi_dish_banana_leaf_lava_roast_grouper",
+          "owner": "neon01",
+          "packId": "pack_c3_culture_pelagic_eight_isles"
+        },
+        {
+          "id": "c3_pi_dish_carved_coconut_pineapple_nectar",
+          "owner": "neon02",
+          "packId": "pack_c3_culture_pelagic_eight_isles"
+        },
+        {
+          "id": "c3_sk_dish_silver_bowl_aged_mare_kumis",
+          "owner": "neon03",
+          "packId": "pack_c3_culture_steppe_nomad_khanate"
+        },
+        {
+          "id": "c4_as_dish_chamomile_star_anise_herbal_infusion",
+          "owner": "neon04",
+          "packId": "pack_c4_culture_astral_order_scriptorium_sanctuary"
+        }
+      ]
+    },
+    {
+      "id": "P5F06",
+      "entries": [
+        {
+          "id": "c4_cw_dish_cogwheel_waffle_berry_brass_plate",
+          "owner": "neon01",
+          "packId": "pack_c4_culture_clockwork_grand_orrery_foundry"
+        },
+        {
+          "id": "c4_cw_dish_vacuum_flask_earl_grey_milk_tea",
+          "owner": "neon02",
+          "packId": "pack_c4_culture_clockwork_grand_orrery_foundry"
+        },
+        {
+          "id": "c4_ca_dish_coal_baked_mushroom_meat_pasty",
+          "owner": "neon03",
+          "packId": "pack_c4_culture_copperanvil_deepforge_railworks"
+        },
+        {
+          "id": "c4_ca_dish_molten_cheese_stout_fondue_pot",
+          "owner": "neon04",
+          "packId": "pack_c4_culture_copperanvil_deepforge_railworks"
+        }
+      ]
+    },
+    {
+      "id": "P5F07",
+      "entries": [
+        {
+          "id": "c4_eb_dish_elderflower_nectar_crystal_ewerset",
+          "owner": "neon01",
+          "packId": "pack_c4_culture_emerald_bough_starlight_sanctum"
+        },
+        {
+          "id": "c4_eb_dish_wild_fern_truffle_leaf_rolls",
+          "owner": "neon02",
+          "packId": "pack_c4_culture_emerald_bough_starlight_sanctum"
+        },
+        {
+          "id": "c4_gh_dish_saffron_lobster_seafood_bisque",
+          "owner": "neon03",
+          "packId": "pack_c4_culture_greyharbor_shipyard_admiralty"
+        },
+        {
+          "id": "c4_it_dish_pine_needle_butter_hot_broth",
+          "owner": "neon04",
+          "packId": "pack_c4_culture_ironthorn_frostpass_garrison"
+        }
+      ]
+    },
+    {
+      "id": "P5F08",
+      "entries": [
+        {
+          "id": "c4_mf_dish_five_flower_cooling_tea_bamboo_jug",
+          "owner": "neon01",
+          "packId": "pack_c4_culture_mistfen_spore_alchemists_market"
+        },
+        {
+          "id": "c4_mf_dish_herbal_tortoise_jelly_honey_bowl",
+          "owner": "neon02",
+          "packId": "pack_c4_culture_mistfen_spore_alchemists_market"
+        },
+        {
+          "id": "c4_ms_dish_braided_honey_brioche_basket",
+          "owner": "neon03",
+          "packId": "pack_c4_culture_morningstar_harvest_tourney"
+        },
+        {
+          "id": "c4_ms_dish_cinnamon_baked_apple_cider_mug",
+          "owner": "neon04",
+          "packId": "pack_c4_culture_morningstar_harvest_tourney"
+        }
+      ]
+    },
+    {
+      "id": "P5F09",
+      "entries": [
+        {
+          "id": "c4_pi_dish_citrus_marinated_tuna_giant_shell",
+          "owner": "neon01",
+          "packId": "pack_c4_culture_pelagic_coral_sanctuary_regatta"
+        },
+        {
+          "id": "c4_sk_dish_salted_butter_millet_milk_tea_pot",
+          "owner": "neon02",
+          "packId": "pack_c4_culture_steppe_naadam_caravan_bazaar"
+        },
+        {
+          "id": "c7_tav_vernal_elderflower_brew",
+          "owner": "neon03",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c7_tav_walnut_rye_hearth_loaf",
+          "owner": "neon04",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        }
+      ]
+    },
+    {
+      "id": "P5F10",
+      "entries": [
+        {
+          "id": "c7_tav_walnut_table_condiment_caddy",
+          "owner": "neon01",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c7_tav_wax_sealed_aged_cheese_wheel",
+          "owner": "neon02",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c7_tav_winter_spiced_mulled_brew",
+          "owner": "neon03",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        },
+        {
+          "id": "c9_har_amber_wildflower_mead",
+          "owner": "neon04",
+          "packId": "pack_c9_rare_crops_orchards_and_crafts"
+        }
+      ]
+    },
+    {
+      "id": "P5F11",
+      "entries": [
+        {
+          "id": "c9_har_bloodorange_sparkling_fizz",
+          "owner": "neon01",
+          "packId": "pack_c9_rare_crops_orchards_and_crafts"
+        },
+        {
+          "id": "c9_har_cedar_herbal_liqueur",
+          "owner": "neon02",
+          "packId": "pack_c9_rare_crops_orchards_and_crafts"
+        },
+        {
+          "id": "c9_har_crispy_spiced_squab",
+          "owner": "neon03",
+          "packId": "pack_c9_rare_crops_orchards_and_crafts"
+        },
+        {
+          "id": "c9_har_fruitwood_smoked_venison",
+          "owner": "neon04",
+          "packId": "pack_c9_rare_crops_orchards_and_crafts"
+        }
+      ]
+    },
+    {
+      "id": "P5F12",
+      "entries": [
+        {
+          "id": "c9_har_goldtea_steamed_seabream",
+          "owner": "neon01",
+          "packId": "pack_c9_rare_crops_orchards_and_crafts"
+        },
+        {
+          "id": "c9_har_honeyapple_roast_goose",
+          "owner": "neon02",
+          "packId": "pack_c9_rare_crops_orchards_and_crafts"
+        },
+        {
+          "id": "c9_har_honeyglazed_roast_ham",
+          "owner": "neon03",
+          "packId": "pack_c9_rare_crops_orchards_and_crafts"
+        },
+        {
+          "id": "c9_har_moondew_ice_white_wine",
+          "owner": "neon04",
+          "packId": "pack_c9_rare_crops_orchards_and_crafts"
+        }
+      ]
+    },
+    {
+      "id": "P5F13",
+      "entries": [
+        {
+          "id": "c9_har_nightglow_cream_pasta",
+          "owner": "neon01",
+          "packId": "pack_c9_rare_crops_orchards_and_crafts"
+        },
+        {
+          "id": "c9_har_osmanthus_aged_rice_brew",
+          "owner": "neon02",
+          "packId": "pack_c9_rare_crops_orchards_and_crafts"
+        },
+        {
+          "id": "c9_har_peat_oak_aged_malt",
+          "owner": "neon03",
+          "packId": "pack_c9_rare_crops_orchards_and_crafts"
+        },
+        {
+          "id": "c9_har_redwine_braised_brisket",
+          "owner": "neon04",
+          "packId": "pack_c9_rare_crops_orchards_and_crafts"
+        }
+      ]
+    },
+    {
+      "id": "P5F14",
+      "entries": [
+        {
+          "id": "c9_har_seasalt_broiled_lobster",
+          "owner": "neon01",
+          "packId": "pack_c9_rare_crops_orchards_and_crafts"
+        },
+        {
+          "id": "c9_har_starfrost_lotus_rice",
+          "owner": "neon02",
+          "packId": "pack_c9_rare_crops_orchards_and_crafts"
+        },
+        {
+          "id": "c9_har_truffle_puff_bisque",
+          "owner": "neon03",
+          "packId": "pack_c9_rare_crops_orchards_and_crafts"
+        },
+        {
+          "id": "c10_run_bluestone_fruit_altar",
+          "owner": "neon04",
+          "packId": "pack_c10_ancient_ruins_and_shrines"
+        }
+      ]
+    },
+    {
+      "id": "P5F15",
+      "entries": [
+        {
+          "id": "c10_run_crossroad_windward_stele",
+          "owner": "neon01",
+          "packId": "pack_c10_ancient_ruins_and_shrines"
+        },
+        {
+          "id": "c10_run_forester_antler_shrine",
+          "owner": "neon02",
+          "packId": "pack_c10_ancient_ruins_and_shrines"
+        },
+        {
+          "id": "c10_run_pearl_diver_shell_shrine",
+          "owner": "neon03",
+          "packId": "pack_c10_ancient_ruins_and_shrines"
+        },
+        {
+          "id": "c10_run_roadside_earth_shrine",
+          "owner": "neon04",
+          "packId": "pack_c10_ancient_ruins_and_shrines"
+        }
+      ]
+    },
+    {
+      "id": "P5F16",
+      "entries": [
+        {
+          "id": "c10_run_stone_hand_brazier",
+          "owner": "neon01",
+          "packId": "pack_c10_ancient_ruins_and_shrines"
+        },
+        {
+          "id": "c10_run_traveler_prayer_cairn",
+          "owner": "neon02",
+          "packId": "pack_c10_ancient_ruins_and_shrines"
+        },
+        {
+          "id": "c10_run_weathered_saint_statue",
+          "owner": "neon03",
+          "packId": "pack_c10_ancient_ruins_and_shrines"
+        },
+        {
+          "id": "c10_rdw_carved_granite_milestone",
+          "owner": "neon04",
+          "packId": "pack_c10_roads_bridges_and_waystations"
+        }
+      ]
+    },
+    {
+      "id": "P5F17",
+      "entries": [
+        {
+          "id": "c10_rdw_free_herbal_tea_urn",
+          "owner": "neon01",
+          "packId": "pack_c10_roads_bridges_and_waystations"
+        },
+        {
+          "id": "c10_rdw_night_guide_stone_lantern",
+          "owner": "neon02",
+          "packId": "pack_c10_roads_bridges_and_waystations"
+        },
+        {
+          "id": "c10_rdw_roadside_blessing_shrine",
+          "owner": "neon03",
+          "packId": "pack_c10_roads_bridges_and_waystations"
+        },
+        {
+          "id": "c11_trp_astral_alignment_blade_altar",
+          "owner": "neon04",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        }
+      ]
+    },
+    {
+      "id": "P5F18",
+      "entries": [
+        {
+          "id": "c11_trp_four_hue_crystal_pedestal",
+          "owner": "neon01",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        },
+        {
+          "id": "c11_trp_harmonic_brass_chime_array",
+          "owner": "neon02",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        },
+        {
+          "id": "c11_trp_interfloor_beacon_save_pillar",
+          "owner": "neon03",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        },
+        {
+          "id": "c11_trp_octagonal_mirror_pillar",
+          "owner": "neon04",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        }
+      ]
+    },
+    {
+      "id": "P5F19",
+      "entries": [
+        {
+          "id": "c11_trp_shadow_cast_sundial_slab",
+          "owner": "neon01",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        },
+        {
+          "id": "c11_trp_triband_concentric_dial",
+          "owner": "neon02",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps"
+        },
+        {
+          "id": "c11_sty_altered_red_land_deed",
+          "owner": "neon03",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_apothecary_misdosed_vial",
+          "owner": "neon04",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        }
+      ]
+    },
+    {
+      "id": "P5F20",
+      "entries": [
+        {
+          "id": "c11_sty_carved_box_betrothal_band",
+          "owner": "neon01",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_engraved_broken_watch",
+          "owner": "neon02",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_half_shipwreck_logbook",
+          "owner": "neon03",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_luthier_tuning_wood_fork",
+          "owner": "neon04",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        }
+      ]
+    },
+    {
+      "id": "P5F21",
+      "entries": [
+        {
+          "id": "c11_sty_muddy_trapdoor_key_loop",
+          "owner": "neon01",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_ocean_safe_voyage_plaque",
+          "owner": "neon02",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_pressed_flower_old_diary",
+          "owner": "neon03",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_shipwright_keel_scale",
+          "owner": "neon04",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        }
+      ]
+    },
+    {
+      "id": "P5F22",
+      "entries": [
+        {
+          "id": "c11_sty_sisters_split_jade_pendant",
+          "owner": "neon01",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_twin_fish_split_map",
+          "owner": "neon02",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_veinsilver_quench_notes",
+          "owner": "neon03",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_veteran_iron_medal_case",
+          "owner": "neon04",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        }
+      ]
+    },
+    {
+      "id": "P5F23",
+      "entries": [
+        {
+          "id": "c11_sty_waxdrip_cipher_parchment",
+          "owner": "neon01",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_mhb_prt_boulder_armadillo_rimeshell",
+          "owner": "neon02",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_prt_burrow_beetle_amethystback",
+          "owner": "neon03",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_prt_firejet_lizard_flamesac",
+          "owner": "neon04",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        }
+      ]
+    },
+    {
+      "id": "P5F24",
+      "entries": [
+        {
+          "id": "c11_mhb_prt_gallop_beast_thunderhorn",
+          "owner": "neon01",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_prt_maul_bear_padhide",
+          "owner": "neon02",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_prt_mimic_mantis_jadeblade",
+          "owner": "neon03",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_prt_ramhorn_drake_redhorn",
+          "owner": "neon04",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        }
+      ]
+    },
+    {
+      "id": "P5F25",
+      "entries": [
+        {
+          "id": "c11_mhb_prt_sawclaw_crab_pincerplate",
+          "owner": "neon01",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_col_amber_butterfly_frame",
+          "owner": "neon02",
+          "packId": "pack_c11_music_arts_and_collectibles"
+        },
+        {
+          "id": "c11_col_bamboo_tally_chip_tray",
+          "owner": "neon03",
+          "packId": "pack_c11_music_arts_and_collectibles"
+        },
+        {
+          "id": "c11_col_bluewhite_floral_meiping",
+          "owner": "neon04",
+          "packId": "pack_c11_music_arts_and_collectibles"
+        }
+      ]
+    },
+    {
+      "id": "P5F26",
+      "entries": [
+        {
+          "id": "c11_col_brass_celestial_armillary",
+          "owner": "neon01",
+          "packId": "pack_c11_music_arts_and_collectibles"
+        },
+        {
+          "id": "c11_col_dualsand_hourglass_timer",
+          "owner": "neon02",
+          "packId": "pack_c11_music_arts_and_collectibles"
+        },
+        {
+          "id": "c11_col_faceted_prism_kaleido",
+          "owner": "neon03",
+          "packId": "pack_c11_music_arts_and_collectibles"
+        },
+        {
+          "id": "c11_col_gilt_parchment_oracle",
+          "owner": "neon04",
+          "packId": "pack_c11_music_arts_and_collectibles"
+        }
+      ]
+    },
+    {
+      "id": "P5F27",
+      "entries": [
+        {
+          "id": "c11_col_miniature_ship_bottle",
+          "owner": "neon01",
+          "packId": "pack_c11_music_arts_and_collectibles"
+        },
+        {
+          "id": "c11_col_obsidian_winged_lion",
+          "owner": "neon02",
+          "packId": "pack_c11_music_arts_and_collectibles"
+        },
+        {
+          "id": "c11_col_parchment_map_scrollcase",
+          "owner": "neon03",
+          "packId": "pack_c11_music_arts_and_collectibles"
+        },
+        {
+          "id": "c11_col_redcoral_jade_pedestal",
+          "owner": "neon04",
+          "packId": "pack_c11_music_arts_and_collectibles"
+        }
+      ]
+    },
+    {
+      "id": "P5F28",
+      "entries": [
+        {
+          "id": "c11_col_tricolor_camel_figurine",
+          "owner": "neon01",
+          "packId": "pack_c11_music_arts_and_collectibles"
+        },
+        {
+          "id": "c11_col_twinlug_copper_warmer",
+          "owner": "neon02",
+          "packId": "pack_c11_music_arts_and_collectibles"
+        },
+        {
+          "id": "c11_col_veinsilver_star_planis",
+          "owner": "neon03",
+          "packId": "pack_c11_music_arts_and_collectibles"
+        },
+        {
+          "id": "c11_col_wroughtiron_incense_stove",
+          "owner": "neon04",
+          "packId": "pack_c11_music_arts_and_collectibles"
+        }
+      ]
+    },
+    {
+      "id": "P5F29",
+      "entries": [
+        {
+          "id": "c2_relic_a_cursed_weeping_obsidian_mirror",
+          "owner": "neon01",
+          "packId": "pack_c2_relics_artifacts_curios"
+        },
+        {
+          "id": "c2_relic_a_otherworld_pocket_chronometer",
+          "owner": "neon02",
+          "packId": "pack_c2_relics_artifacts_curios"
+        },
+        {
+          "id": "c2_relic_b_copperanvil_slag_fire_heartstone",
+          "owner": "neon03",
+          "packId": "pack_c2_relics_artifacts_curios"
+        },
+        {
+          "id": "c2_relic_b_cursed_bloodthorn_chalice",
+          "owner": "neon04",
+          "packId": "pack_c2_relics_artifacts_curios"
+        }
+      ]
+    },
+    {
+      "id": "P5F30",
+      "entries": [
+        {
+          "id": "c2_relic_b_otherworld_leather_rucksack",
+          "owner": "neon01",
+          "packId": "pack_c2_relics_artifacts_curios"
+        },
+        {
+          "id": "c2_relic_c_greyharbor_black_pearl_astrolabe",
+          "owner": "neon02",
+          "packId": "pack_c2_relics_artifacts_curios"
+        },
+        {
+          "id": "c2_relic_c_living_armor_colony_amber_core",
+          "owner": "neon03",
+          "packId": "pack_c2_relics_artifacts_curios"
+        },
+        {
+          "id": "c2_relic_d_golden_belfry_sundial_compass",
+          "owner": "neon04",
+          "packId": "pack_c2_relics_artifacts_curios"
+        }
+      ]
+    },
+    {
+      "id": "P5F31",
+      "entries": [
+        {
+          "id": "c2_relic_e_wayfarer_canvas_fold_pouch",
+          "owner": "neon01",
+          "packId": "pack_c2_relics_artifacts_curios"
+        },
+        {
+          "id": "c2_relic_f_calcified_slime_magic_core",
+          "owner": "neon02",
+          "packId": "pack_c2_relics_artifacts_curios"
+        },
+        {
+          "id": "c2_relic_s_archmage_dimensional_trunk",
+          "owner": "neon03",
+          "packId": "pack_c2_relics_artifacts_curios"
+        },
+        {
+          "id": "c2_relic_s_starfall_mithril_orrery_cube",
+          "owner": "neon04",
+          "packId": "pack_c2_relics_artifacts_curios"
+        }
+      ]
+    },
+    {
+      "id": "P5F32",
+      "entries": [
+        {
+          "id": "c2_relic_ss_crimson_chimera_dragoncrystal",
+          "owner": "neon01",
+          "packId": "pack_c2_relics_artifacts_curios"
+        },
+        {
+          "id": "c2_relic_ss_golden_kingdom_sunken_scepter",
+          "owner": "neon02",
+          "packId": "pack_c2_relics_artifacts_curios"
+        },
+        {
+          "id": "c2_relic_sss_cinder_crown_orichalcum_reliquary",
+          "owner": "neon03",
+          "packId": "pack_c2_relics_artifacts_curios"
+        },
+        {
+          "id": "c5_rel_ancient_survey_brass_plumb_reliquary",
+          "owner": "neon04",
+          "packId": "pack_c2_relics_artifacts_curios"
+        }
+      ]
+    },
+    {
+      "id": "P5F33",
+      "entries": [
+        {
+          "id": "c5_rel_cracked_mithril_appraiser_loupe",
+          "owner": "neon01",
+          "packId": "pack_c2_relics_artifacts_curios"
+        },
+        {
+          "id": "c5_rel_petrified_heartwood_amber_core",
+          "owner": "neon02",
+          "packId": "pack_c2_relics_artifacts_curios"
+        },
+        {
+          "id": "c5_rel_royal_wax_cipher_scroll_case",
+          "owner": "neon03",
+          "packId": "pack_c2_relics_artifacts_curios"
+        },
+        {
+          "id": "c5_rel_smuggler_false_bottom_ledger_box",
+          "owner": "neon04",
+          "packId": "pack_c2_relics_artifacts_curios"
+        }
+      ]
+    },
+    {
+      "id": "P5F34",
+      "entries": [
+        {
+          "id": "c3_as_relic_meteor_glass_chronicle_prism",
+          "owner": "neon01",
+          "packId": "pack_c3_culture_astral_monastic_order"
+        },
+        {
+          "id": "c3_ca_relic_ancestral_anvil_charter_tablet",
+          "owner": "neon02",
+          "packId": "pack_c3_culture_commonwealth_copperanvil"
+        },
+        {
+          "id": "c3_eb_relic_ancient_bough_seed_lantern",
+          "owner": "neon03",
+          "packId": "pack_c3_culture_concord_emerald_bough"
+        },
+        {
+          "id": "c3_gh_relic_sunken_armada_pearl_crown",
+          "owner": "neon04",
+          "packId": "pack_c3_culture_greyharbor_south"
+        }
+      ]
+    },
+    {
+      "id": "P5F35",
+      "entries": [
+        {
+          "id": "c3_ms_relic_first_king_sun_signet",
+          "owner": "neon01",
+          "packId": "pack_c3_culture_kingdom_morningstar"
+        },
+        {
+          "id": "c3_it_relic_unyielding_bastion_iron_seal",
+          "owner": "neon02",
+          "packId": "pack_c3_culture_marches_ironthorn"
+        },
+        {
+          "id": "c3_mf_relic_hundred_venom_bezoar_gourd",
+          "owner": "neon03",
+          "packId": "pack_c3_culture_mistfen_apothecary_coven"
+        },
+        {
+          "id": "c3_sk_relic_skywolf_golden_paiza_tally",
+          "owner": "neon04",
+          "packId": "pack_c3_culture_steppe_nomad_khanate"
+        }
+      ]
+    }
+  ]
+}
