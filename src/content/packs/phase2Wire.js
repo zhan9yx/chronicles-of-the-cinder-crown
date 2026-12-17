@@ -69,6 +69,81 @@ function rescaleColliders(entry, bounds) {
   );
 }
 
+const KINETIC_MODE_ALIASES = Object.freeze({
+  pendulum: Object.freeze({ mode: 'oscillate' }),
+  swing: Object.freeze({ mode: 'oscillate' }),
+  spin: Object.freeze({ mode: 'rotate' }),
+  hinge: Object.freeze({ mode: 'actuator', travel: 'rotate' }),
+  slide: Object.freeze({ mode: 'actuator', travel: 'slide' }),
+  translate: Object.freeze({ mode: 'actuator', travel: 'slide' }),
+});
+const VALID_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator', 'wind']);
+
+const AXIS_MAP = Object.freeze({
+  x: Object.freeze([1, 0, 0]),
+  y: Object.freeze([0, 1, 0]),
+  z: Object.freeze([0, 0, 1]),
+  '-x': Object.freeze([-1, 0, 0]),
+  '-y': Object.freeze([0, -1, 0]),
+  '-z': Object.freeze([0, 0, -1]),
+});
+
+function toVec3(v) {
+  if (typeof v === 'string') return AXIS_MAP[v.trim().toLowerCase()] ?? null;
+  if (Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) return Object.freeze([v[0], v[1], v[2]]);
+  if (v && typeof v === 'object' && [v.x, v.y, v.z].every(Number.isFinite)) return Object.freeze([v.x, v.y, v.z]);
+  return null;
+}
+
+function normalizeKineticParts(parts) {
+  if (!Array.isArray(parts) || parts.length === 0) return parts;
+  const seen = new Set();
+  const out = [];
+  for (const p of parts) {
+    if (!p || typeof p !== 'object' || typeof p.node !== 'string' || !p.node || seen.has(p.node)) continue;
+    seen.add(p.node);
+    const alias = KINETIC_MODE_ALIASES[p.mode];
+    const mode = alias ? alias.mode : VALID_KINETIC_MODES.has(p.mode) ? p.mode : 'actuator';
+    const next = { ...p, mode };
+    const axis = toVec3(p.axis);
+    next.axis = axis && axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2] >= 1e-10 ? axis : AXIS_MAP.y;
+    if (p.pivot !== undefined) {
+      const piv = toVec3(p.pivot);
+      if (piv) next.pivot = piv;
+      else delete next.pivot;
+    }
+    if (next.speed === undefined && Number.isFinite(p.speedRadPerSec ?? p.speedMetersPerSec)) {
+      next.speed = p.speedRadPerSec ?? p.speedMetersPerSec;
+    }
+    if (next.amplitude === undefined) {
+      const span =
+        Number.isFinite(p.maxAngleRad) && Number.isFinite(p.minAngleRad)
+          ? Math.max(Math.abs(p.maxAngleRad), Math.abs(p.minAngleRad))
+          : Number.isFinite(p.maxOffset) && Number.isFinite(p.minOffset)
+            ? p.maxOffset - p.minOffset
+            : undefined;
+      if (Number.isFinite(span) && span !== 0) next.amplitude = span;
+    }
+    if (!Number.isFinite(next.phase ?? 0)) delete next.phase;
+    if (!Number.isFinite(next.amplitude ?? 1)) delete next.amplitude;
+    if (!Number.isFinite(next.speed ?? 1)) delete next.speed;
+    if (alias?.travel && next.travel === undefined) next.travel = alias.travel;
+    if (mode !== 'actuator') {
+      delete next.travel;
+      delete next.cycleSeconds;
+    } else {
+      if (next.travel !== undefined && next.travel !== 'slide' && next.travel !== 'rotate') delete next.travel;
+      if (next.cycleSeconds !== undefined && !(Number.isFinite(next.cycleSeconds) && next.cycleSeconds > 0)) {
+        delete next.cycleSeconds;
+      }
+    }
+    if (next.wind !== undefined && mode !== 'wind' && mode !== 'rotate') delete next.wind;
+    if (mode === 'wind' && next.wind !== true) next.wind = true;
+    out.push(Object.freeze(next));
+  }
+  return Object.freeze(out);
+}
+
 function wireCraftEntry(entry, cfg) {
   const { mod, vs, span, bounds: cfgBounds, kineticParts: cfgKp, furnishingMeta: cfgFm, interactionSockets: cfgSock, articulations: cfgArt } = cfg;
   const def = mod.default;
@@ -100,6 +175,9 @@ function wireCraftEntry(entry, cfg) {
       if (modAtomic && !handle.atomicSpec) handle.atomicSpec = modAtomic;
       if (modWaterLayout && !handle.waterLayout) handle.waterLayout = modWaterLayout;
       if (handle.waterLayout && handle.waterFeatures) delete handle.waterFeatures;
+      if (Array.isArray(handle.kineticParts) && handle.kineticParts.length) {
+        handle.kineticParts = normalizeKineticParts(handle.kineticParts);
+      }
     }
     return handle;
   };
@@ -131,7 +209,9 @@ function wireCraftEntry(entry, cfg) {
     ...(modInterior ? { interiorMeta: modInterior } : {}),
     ...(modFacilities ? { facilities: modFacilities } : {}),
     ...(modKinetic ? { kineticMetadata: modKinetic } : {}),
-    ...(Array.isArray(modKineticParts) && modKineticParts.length ? { kineticParts: modKineticParts } : {}),
+    ...(Array.isArray(modKineticParts) && modKineticParts.length
+      ? { kineticParts: normalizeKineticParts(modKineticParts) }
+      : {}),
     ...(modAtomic && modAtomic.version === 1 ? { atomicSpec: modAtomic } : {}),
     ...(mergedFurn ? { furnishingMeta: mergedFurn } : {}),
     ...(mergedFurn?.interactionSockets ? { interactionSockets: mergedFurn.interactionSockets } : {}),

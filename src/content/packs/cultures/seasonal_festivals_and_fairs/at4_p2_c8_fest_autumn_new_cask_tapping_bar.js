@@ -46,12 +46,11 @@ const CLOTH_PARTS = Object.freeze([
   Object.freeze({
     name: 'autumn_harvest_eave_valance',
     position: Object.freeze([0, 1.84, 0.56]),
-    size: Object.freeze([1.74, 0.2, 0.02]),
+    size: Object.freeze([1.74, 0.2]),
     rotation: Object.freeze([0.18, 0, 0]),
     pin: 'top',
     tint: 0xa63428,
     amplitude: 0.015,
-    freq: 1.7,
   }),
 ]);
 
