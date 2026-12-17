@@ -21,6 +21,7 @@ import { parseIdentityId } from '../core/IdentityIds.js';
 import { activeMealTemperature, startMealTemperature } from '../domain/dining/ThermalStatus.js';
 import { isMealId } from '../domain/dining/MealBinding.js';
 import { servingFact, validServingReceipt } from '../domain/dining/MealEffects.js';
+import { projectMealEffects } from '../domain/dining/MealProjection.js';
 import { commitServing, recordServing, servingKey, validServingCommand } from '../domain/dining/ServingTransfer.js';
 import { professionCatalog } from '../domain/professions/ProfessionCatalog.js';
 import {
@@ -17135,6 +17136,200 @@ const DINING_BRIDGES_BY_COOKING = new WeakMap();
 const REDEEMED_SERVINGS_BY_COOKING = new WeakMap();
 const LEGACY_SERVINGS_BY_COOKING = new WeakMap();
 
+const INVALID_MEAL_RECEIPT_SENTINEL = Object.freeze({});
+const BANQUET_COURSE_SUFFIX = '::course_';
+const DANGEROUS_MEAL_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const PROJECTION_OPTION_KEYS = new Set([
+  'gameSec',
+  'authority',
+  'status',
+  'actorId',
+  'worldId',
+  'ambientC',
+  'preview',
+]);
+const MAX_SAVED_MEAL_RECEIPTS = 16;
+
+function readSingleSavedMealReceipt(raw) {
+  if (!validServingReceipt(raw) || raw.dishUid === raw.recipeId) return null;
+  return Object.freeze({
+    actorId: raw.actorId,
+    commandId: raw.commandId,
+    dishUid: raw.dishUid,
+    recipeId: raw.recipeId,
+    tableId: raw.tableId,
+    remaining: raw.remaining,
+    revision: raw.revision,
+    returnItemId: raw.returnItemId,
+  });
+}
+
+function normalizeSavedMealReceipt(raw) {
+  if (Array.isArray(raw)) {
+    if (
+      Object.getPrototypeOf(raw) !== Array.prototype ||
+      Reflect.ownKeys(raw).length !== raw.length + 1 ||
+      raw.length === 0 ||
+      raw.length > MAX_SAVED_MEAL_RECEIPTS
+    ) {
+      return null;
+    }
+    const out = new Array(raw.length);
+    const seenCmds = new Set();
+    const seenDishes = new Set();
+    let actorId = null;
+    for (let i = 0; i < raw.length; i += 1) {
+      const desc = Object.getOwnPropertyDescriptor(raw, i);
+      if (!desc || !desc.enumerable || !Object.prototype.hasOwnProperty.call(desc, 'value')) {
+        return null;
+      }
+      const item = readSingleSavedMealReceipt(desc.value);
+      if (!item) return null;
+      if (actorId === null) {
+        actorId = item.actorId;
+      } else if (item.actorId !== actorId) {
+        return null;
+      }
+      const cmdKey = servingKey(item);
+      if (seenCmds.has(cmdKey) || seenDishes.has(item.dishUid)) return null;
+      seenCmds.add(cmdKey);
+      seenDishes.add(item.dishUid);
+      out[i] = item;
+    }
+    return Object.freeze(out);
+  }
+  return readSingleSavedMealReceipt(raw);
+}
+
+function captureActiveMealMeta(cookingSystem) {
+  return {
+    receipt: cookingSystem._activeMealReceipt,
+    corrupt: cookingSystem._activeMealReceiptCorrupt,
+    legacy: cookingSystem._activeMealLegacy,
+    actorId: cookingSystem._activeMealActorId,
+  };
+}
+
+function clearActiveMealMeta(cookingSystem) {
+  cookingSystem._activeMealReceipt = null;
+  cookingSystem._activeMealReceiptCorrupt = false;
+  cookingSystem._activeMealLegacy = null;
+  cookingSystem._activeMealActorId = null;
+}
+
+function restoreActiveMealMeta(cookingSystem, meta) {
+  if (!meta) {
+    clearActiveMealMeta(cookingSystem);
+    return;
+  }
+  cookingSystem._activeMealReceipt = meta.receipt ?? null;
+  cookingSystem._activeMealReceiptCorrupt = Boolean(meta.corrupt);
+  cookingSystem._activeMealLegacy = meta.legacy ?? null;
+  cookingSystem._activeMealActorId = meta.actorId ?? null;
+}
+
+function setActiveMealCommittedMeta(cookingSystem, receipt, actorId) {
+  cookingSystem._activeMealReceipt = receipt ?? null;
+  cookingSystem._activeMealReceiptCorrupt = false;
+  cookingSystem._activeMealLegacy = null;
+  cookingSystem._activeMealActorId = isMealId(actorId) ? actorId : null;
+}
+
+function readProjectionOptions(raw) {
+  if (raw === undefined || raw === null) return { ok: true, opts: {} };
+  if (typeof raw !== 'object' || Array.isArray(raw)) return { ok: false };
+  const proto = Object.getPrototypeOf(raw);
+  if (proto !== Object.prototype && proto !== null) return { ok: false };
+  const keys = Reflect.ownKeys(raw);
+  const opts = {};
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (typeof key !== 'string' || DANGEROUS_MEAL_KEYS.has(key) || !PROJECTION_OPTION_KEYS.has(key)) {
+      return { ok: false };
+    }
+    const desc = Object.getOwnPropertyDescriptor(raw, key);
+    if (!desc || !desc.enumerable || !Object.prototype.hasOwnProperty.call(desc, 'value')) {
+      return { ok: false };
+    }
+    opts[key] = desc.value;
+  }
+  return { ok: true, opts };
+}
+
+function matchesBanquetReplayCourse(rawCourse, storedRow) {
+  if (typeof rawCourse === 'string') {
+    if (!isMealId(rawCourse)) return 'invalid';
+    const { dishUid } = storedRow.command;
+    const { recipeId } = storedRow.receipt;
+    if (rawCourse === dishUid || rawCourse === recipeId || rawCourse === `dish_${recipeId}`) {
+      return 'match';
+    }
+    return 'mismatch';
+  }
+  if (!rawCourse || typeof rawCourse !== 'object' || Array.isArray(rawCourse)) {
+    return 'invalid';
+  }
+  const uidProp = readOwnMealProperty(rawCourse, 'uid');
+  const instProp = readOwnMealProperty(rawCourse, 'instanceId');
+  const recProp = readOwnMealProperty(rawCourse, 'recipeId');
+  const itemProp = readOwnMealProperty(rawCourse, 'itemId');
+  if (uidProp.invalid || instProp.invalid || recProp.invalid || itemProp.invalid) {
+    return 'invalid';
+  }
+  const reqInst = instProp.present && instProp.value !== undefined ? instProp.value : null;
+  const reqUid = uidProp.present && uidProp.value !== undefined ? uidProp.value : null;
+  const reqRec = recProp.present && recProp.value !== undefined ? recProp.value : null;
+  const reqItem = itemProp.present && itemProp.value !== undefined ? itemProp.value : null;
+  if (
+    (reqInst !== null && !isMealId(reqInst)) ||
+    (reqUid !== null && !isMealId(reqUid)) ||
+    (reqRec !== null && !isMealId(reqRec)) ||
+    (reqItem !== null && !isMealId(reqItem))
+  ) {
+    return 'invalid';
+  }
+  if (reqInst === null && reqUid === null && reqRec === null && reqItem === null) {
+    return 'mismatch';
+  }
+  const { dishUid } = storedRow.command;
+  const { recipeId } = storedRow.receipt;
+  if (reqInst !== null) {
+    if (reqInst !== dishUid) return 'mismatch';
+  } else if (reqUid !== null && reqUid !== dishUid) {
+    return 'mismatch';
+  }
+  if (reqRec !== null && reqRec !== recipeId) return 'mismatch';
+  if (reqItem !== null && reqItem !== `dish_${recipeId}` && reqItem !== recipeId) return 'mismatch';
+  return 'match';
+}
+
+function matchLegacyReceiptForBuff(loadedReceipts, buff) {
+  if (!buff || typeof buff !== 'object' || Array.isArray(buff)) return null;
+  const banqProp = readOwnMealProperty(buff, 'isThreeCourseBanquet');
+  const recProp = readOwnMealProperty(buff, 'recipeId');
+  const uidProp = readOwnMealProperty(buff, 'dishUid');
+  const instProp = readOwnMealProperty(buff, 'instanceId');
+  const actorProp = readOwnMealProperty(buff, 'actorId');
+  if (banqProp.invalid || recProp.invalid || uidProp.invalid || instProp.invalid || actorProp.invalid) {
+    return null;
+  }
+  if (banqProp.value === true || !isMealId(recProp.value)) return null;
+  const expectedUid = isMealId(instProp.value)
+    ? instProp.value
+    : isMealId(uidProp.value)
+      ? uidProp.value
+      : null;
+  const expectedActor = isMealId(actorProp.value) ? actorProp.value : null;
+  for (let i = loadedReceipts.length - 1; i >= 0; i -= 1) {
+    const receipt = loadedReceipts[i];
+    if (receipt.recipeId !== recProp.value || receipt.dishUid === receipt.recipeId) continue;
+    if (expectedUid !== null && receipt.dishUid !== expectedUid) continue;
+    if (expectedActor !== null && receipt.actorId !== expectedActor) continue;
+    return receipt;
+  }
+  return null;
+}
+
 function readOwnMealProperty(obj, key) {
   if (obj == null || typeof obj !== 'object') {
     return { present: false, invalid: false, value: undefined };
@@ -17438,6 +17633,10 @@ export class CookingSystemV10 {
     this._onFact = typeof options.onFact === 'function' ? options.onFact : null;
     this._factContext = typeof options.factContext === 'function' ? options.factContext : null;
     this._consumptionReceipts = new Map();
+    this._activeMealReceipt = null;
+    this._activeMealReceiptCorrupt = false;
+    this._activeMealLegacy = null;
+    this._activeMealActorId = null;
 
     if (options.inventoryService || options.productionService || options.economyLedger) {
       this.bindDomainServices({
@@ -17595,6 +17794,16 @@ export class CookingSystemV10 {
       );
       if (this.activeMealBuff.remainingGameSeconds <= 0) {
         this.activeMealBuff = null;
+        clearActiveMealMeta(this);
+      } else if (
+        this._activeMealLegacy &&
+        typeof this._activeMealLegacy.savedAtGameSec === 'number'
+      ) {
+        const nextSavedAt = Math.min(toSec, this._activeMealLegacy.savedAtGameSec + elapsedSec);
+        this._activeMealLegacy = Object.freeze({
+          ...this._activeMealLegacy,
+          savedAtGameSec: nextSavedAt === 0 ? 0 : nextSavedAt,
+        });
       }
     }
     return this.activeMealBuff;
@@ -18007,6 +18216,7 @@ export class CookingSystemV10 {
     this._worldId = null;
     resetLifeCompletionTracker(this._completionTracker);
     this._consumptionReceipts.clear();
+    clearActiveMealMeta(this);
     REDEEMED_SERVINGS_BY_COOKING.delete(this);
     LEGACY_SERVINGS_BY_COOKING.delete(this);
     DINING_BRIDGES_BY_COOKING.delete(this);
@@ -19447,6 +19657,33 @@ export class CookingSystemV10 {
     return this._eventBus || this._inventoryService?._eventBus || null;
   }
 
+  _publishServingFacts(entries) {
+    if (!Array.isArray(entries) || entries.length === 0 || !this._onFact || !this._factContext) {
+      return false;
+    }
+    let failed = false;
+    for (let i = 0; i < entries.length; i += 1) {
+      const entry = entries[i];
+      if (!entry || entry.committed?.idempotentReplay === true) continue;
+      try {
+        const ctx = this._factContext(entry.receipt, {
+          dish: entry.dish ?? null,
+          status: entry.status ?? null,
+          plan: entry.plan ?? null,
+        });
+        if (ctx != null) {
+          const fact = servingFact(entry.committed, ctx);
+          if (fact && fact.ok !== false) {
+            this._onFact(fact);
+          }
+        }
+      } catch {
+        failed = true;
+      }
+    }
+    return failed;
+  }
+
   _checkDiningDishOwnership(dish) {
     if (!dish || typeof dish !== 'object') return null;
     const ids = [];
@@ -19612,10 +19849,6 @@ export class CookingSystemV10 {
           usedIndices.add(idx);
           return { ok: true, dish: pouchDish, pouchIndex: idx, fromPouch: true };
         }
-        if (this._inventoryService) return { ok: false, reason: 'dish_not_found' };
-        if (reqRec) {
-          return { ok: true, dish: uidOrDishOrRecipeId, pouchIndex: -1, fromPouch: false };
-        }
         return { ok: false, reason: 'dish_not_found' };
       }
       if (reqInst !== null) {
@@ -19641,10 +19874,6 @@ export class CookingSystemV10 {
         if (idx >= 0) {
           usedIndices.add(idx);
           return { ok: true, dish: this.cookedDishes[idx], pouchIndex: idx, fromPouch: true };
-        }
-        if (this._inventoryService) return { ok: false, reason: 'dish_not_found' };
-        if (reqRec) {
-          return { ok: true, dish: uidOrDishOrRecipeId, pouchIndex: -1, fromPouch: false };
         }
       }
       return { ok: false, reason: 'dish_not_found' };
@@ -19678,7 +19907,7 @@ export class CookingSystemV10 {
       usedIndices.add(uninstancedIdx);
       return { ok: true, dish: this.cookedDishes[uninstancedIdx], pouchIndex: uninstancedIdx, fromPouch: true };
     }
-    if (RECIPES_BY_ID[key]) {
+    if (this._inventoryService && RECIPES_BY_ID[key]) {
       const rec = RECIPES_BY_ID[key];
       const syntheticUid = `banquet_direct_${seqState.nextSeq}`;
       seqState.nextSeq += 1;
@@ -19753,6 +19982,60 @@ export class CookingSystemV10 {
         reason: 'missing_course_dish',
         messageZh: '摆设三道式全席盛宴需集齐【前菜/汤品】【主菜】【烘焙甜点】三道料理！',
       };
+    }
+
+    const actorId = meta.actorId;
+    const explicitCommandId = meta.commandId;
+    if (explicitCommandId) {
+      if (this._consumptionReceipts.has(servingKey({ actorId, commandId: explicitCommandId }))) {
+        return { ok: false, reason: 'command_conflict', messageZh: '该宴席命令编号已被其他餐食记录占用。' };
+      }
+      const rawInputs = [appetizerUid, mainCourseUid, dessertUid];
+      const courseCmdIds = [0, 1, 2].map((i) => `${explicitCommandId}${BANQUET_COURSE_SUFFIX}${i}`);
+      const storedRows = courseCmdIds.map((cid) => this._consumptionReceipts.get(servingKey({ actorId, commandId: cid })));
+      if (storedRows.some((row) => row !== undefined)) {
+        if (storedRows.some((row) => row === undefined)) {
+          return { ok: false, reason: 'command_conflict', messageZh: '宴席重放命令记录不完整或冲突。' };
+        }
+        const replayReceipts = [];
+        for (let i = 0; i < 3; i += 1) {
+          const matchStatus = matchesBanquetReplayCourse(rawInputs[i], storedRows[i]);
+          if (matchStatus === 'invalid') {
+            return { ok: false, reason: 'invalid_command', messageZh: '无效的宴席料理标识。' };
+          }
+          if (matchStatus !== 'match') {
+            return { ok: false, reason: 'command_conflict', messageZh: '相同宴席命令编号不能指向不同料理。' };
+          }
+          const replayCheck = commitServing({
+            command: {
+              actorId,
+              commandId: courseCmdIds[i],
+              dishUid: storedRows[i].command.dishUid,
+              expectedRevision: 0,
+            },
+            state: { receipts: this._consumptionReceipts },
+          });
+          if (!replayCheck.ok || !replayCheck.receipt) {
+            return {
+              ok: false,
+              reason: replayCheck.reason || 'command_conflict',
+              messageZh: '宴席重放命令校验失败。',
+            };
+          }
+          replayReceipts.push(replayCheck.receipt);
+        }
+        const frozenReplayReceipts = Object.freeze(replayReceipts);
+        return {
+          ok: true,
+          idempotentReplay: true,
+          isThreeCourseBanquet: true,
+          receipts: frozenReplayReceipts,
+          receipt: frozenReplayReceipts[0],
+          courses: frozenReplayReceipts.map((r) => ({ uid: r.dishUid, recipeId: r.recipeId })),
+          xpGained: 0,
+          activeMealBuff: this.activeMealBuff,
+        };
+      }
     }
 
     const usedIndices = new Set();
@@ -19866,7 +20149,21 @@ export class CookingSystemV10 {
       }
     }
 
-    const actorId = meta.actorId;
+    const courseUids = courses.map((c) => {
+      if (isMealId(c.instanceId)) return c.instanceId;
+      if (isMealId(c.uid) && c.uid !== c.recipeId) return c.uid;
+      const generated = `banquet_course_${seqState.nextSeq}`;
+      seqState.nextSeq += 1;
+      return generated;
+    });
+    if (new Set(courseUids).size !== courses.length) {
+      return {
+        ok: false,
+        reason: 'duplicate_dish_instance',
+        messageZh: '同一份料理不能重复摆入多个宴席席位！',
+      };
+    }
+
     const removeBatch = [];
     if (this._inventoryService) {
       const reservedUninstanced = new Map();
@@ -19895,6 +20192,9 @@ export class CookingSystemV10 {
       activeMealBuff: this.activeMealBuff,
       lastBanquetResult: this.lastBanquetResult,
       dishSeq: this._dishSeq,
+      domainCmdSeq: this._domainCmdSeq,
+      receiptKeys: new Set(this._consumptionReceipts.keys()),
+      activeMealMeta: captureActiveMealMeta(this),
     };
     const restoreBanquetState = () => {
       if (invSavepoint && this._inventoryService) {
@@ -19910,9 +20210,17 @@ export class CookingSystemV10 {
       this.activeMealBuff = beforeState.activeMealBuff;
       this.lastBanquetResult = beforeState.lastBanquetResult;
       this._dishSeq = beforeState.dishSeq;
+      this._domainCmdSeq = beforeState.domainCmdSeq;
+      for (const k of Array.from(this._consumptionReceipts.keys())) {
+        if (!beforeState.receiptKeys.has(k)) {
+          this._consumptionReceipts.delete(k);
+        }
+      }
+      restoreActiveMealMeta(this, beforeState.activeMealMeta);
     };
 
     let deferredEvents = [];
+    const commitFactEntries = [];
     let result;
     try {
       if (this._inventoryService) {
@@ -20184,8 +20492,10 @@ export class CookingSystemV10 {
         remainingGameSeconds: banquetDurationSec,
         appliedAtGameSec: banquetNowSec,
         expiresAtGameSec: banquetNowSec + banquetDurationSec,
-        courses: courses.map((c) => ({
-          uid: c.uid,
+        courses: courses.map((c, idx) => ({
+          uid: isMealId(c.instanceId)
+            ? (c.uid ?? c.instanceId)
+            : (isMealId(c.uid) && c.uid !== c.recipeId ? c.uid : courseUids[idx]),
           ...(c.instanceId !== undefined ? { instanceId: c.instanceId } : {}),
           ...(c.itemId !== undefined ? { itemId: c.itemId } : {}),
           recipeId: c.recipeId,
@@ -20201,6 +20511,68 @@ export class CookingSystemV10 {
         activeCompanionReactions: companionReactions,
       };
 
+      const baseCommandId = explicitCommandId ?? `cmd_banquet_${this._domainCmdSeq++}`;
+      const courseReceipts = [];
+      for (let i = 0; i < courses.length; i += 1) {
+        const courseDish = courses[i];
+        const courseUid = courseUids[i];
+        const courseCmdId = `${baseCommandId}${BANQUET_COURSE_SUFFIX}${i}`;
+        if (!isMealId(courseDish.recipeId) || !isMealId(courseUid)) {
+          restoreBanquetState();
+          return {
+            ok: false,
+            reason: 'invalid_dish_source',
+            messageZh: '宴席料理标识无效，已回滚所有料理与状态。',
+          };
+        }
+        const foodItemId = isMealId(courseDish.itemId) ? courseDish.itemId : `dish_${courseDish.recipeId}`;
+        const binding = Object.freeze({ version: 1, foodItemId, recipeId: courseDish.recipeId, portions: 1 });
+        const command = { actorId, commandId: courseCmdId, dishUid: courseUid, expectedRevision: 0 };
+        const state = {
+          dishUid: courseUid,
+          ownerId: actorId,
+          tableId: null,
+          dish: courseDish,
+          binding,
+          remaining: 1,
+          revision: 0,
+          commands: [],
+        };
+        let capturedPlan = null;
+        const committed = commitServing({
+          binding,
+          command,
+          state: { ...state, receipts: this._consumptionReceipts },
+          transact: (plan) => {
+            capturedPlan = plan;
+            return {
+              ok: true,
+              receipt: recordServing(state, plan.command, this._consumptionReceipts),
+            };
+          },
+        });
+        if (!committed.ok || !committed.receipt) {
+          restoreBanquetState();
+          return {
+            ok: false,
+            reason: committed.reason || 'transaction_failed',
+            messageZh: '宴席提交失败，已回滚所有料理与状态。',
+          };
+        }
+        courseReceipts.push(committed.receipt);
+        if (committed.idempotentReplay !== true) {
+          commitFactEntries.push({
+            committed,
+            receipt: committed.receipt,
+            plan: capturedPlan,
+            dish: courseDish,
+            status: courseDish.thermalStatus ?? null,
+          });
+        }
+      }
+      const frozenBanquetReceipts = Object.freeze(courseReceipts);
+      setActiveMealCommittedMeta(this, frozenBanquetReceipts, actorId);
+
       const partyModifiers = this.getPartyMealModifiers();
       result = {
         ok: true,
@@ -20208,6 +20580,8 @@ export class CookingSystemV10 {
         resonanceNameZh: '圆桌美食交响共鸣',
         banquetName: banquetDisplayName,
         courses: this.activeMealBuff.courses,
+        receipt: frozenBanquetReceipts[0],
+        receipts: frozenBanquetReceipts,
         satietyInstantHealHp: satietyHealHp,
         allSaveBonus: fused.allSaveBonus,
         poiseBreakPct: fused.poiseBreakPct,
@@ -20231,7 +20605,10 @@ export class CookingSystemV10 {
       };
     }
 
-    const projectionFailed = publishDeferredInventoryEvents(this._getPublishEventBus(), deferredEvents);
+    let projectionFailed = publishDeferredInventoryEvents(this._getPublishEventBus(), deferredEvents);
+    if (this._publishServingFacts(commitFactEntries)) {
+      projectionFailed = true;
+    }
     return projectionFailed ? { ...result, projectionFailed: true } : result;
   }
 
@@ -20245,7 +20622,6 @@ export class CookingSystemV10 {
     }
     const actorId = meta.actorId;
     const explicitCommandId = meta.commandId;
-    const suppressReceipt = meta.suppressReceipt;
     const grant = DINING_DEDUCTION_GRANTS.get(meta.ctx) ?? null;
     let trustedAlreadyConsumed = false;
     if (meta.alreadyConsumed) {
@@ -20285,8 +20661,12 @@ export class CookingSystemV10 {
       }
       trustedAlreadyConsumed = true;
     }
+    const suppressReceipt = trustedAlreadyConsumed && meta.suppressReceipt;
 
     if (explicitCommandId && !suppressReceipt) {
+      if (this._consumptionReceipts.has(servingKey({ actorId, commandId: `${explicitCommandId}${BANQUET_COURSE_SUFFIX}0` }))) {
+        return { ok: false, reason: 'command_conflict' };
+      }
       const rKey = servingKey({ actorId, commandId: explicitCommandId });
       const prev = this._consumptionReceipts.get(rKey);
       if (prev) {
@@ -20351,7 +20731,7 @@ export class CookingSystemV10 {
         pouchIndex = idx;
         fromPouch = true;
       } else if (
-        (!explicitCommandId && RECIPES_BY_ID[normalizedDishRecipe]) ||
+        (this._inventoryService && !explicitCommandId && RECIPES_BY_ID[normalizedDishRecipe]) ||
         (trustedAlreadyConsumed && RECIPES_BY_ID[normalizedDishRecipe])
       ) {
         dishOrUid = normalizedDishRecipe;
@@ -20365,11 +20745,7 @@ export class CookingSystemV10 {
           uid: legacyBound ? grant.servingId : `direct_${this._dishSeq}`,
           recipeId: rec.id,
           ...(legacyBound && isMealId(grant.itemId) ? { itemId: grant.itemId } : {}),
-          thermalStatus: served
-            ? meta.hasServedTemperature
-              ? meta.servedTemperature
-              : null
-            : startMealTemperature(rec, this._getCurrentGameSeconds()),
+          thermalStatus: served && meta.hasServedTemperature ? meta.servedTemperature : null,
           name: rec.name,
           displayName: rec.name,
           category: rec.category,
@@ -20445,10 +20821,8 @@ export class CookingSystemV10 {
           : pouchDish;
       } else if (trustedAlreadyConsumed) {
         dish = dishOrUid;
-      } else if (explicitCommandId || this._inventoryService) {
-        return { ok: false, reason: 'dish_not_found' };
       } else {
-        dish = dishOrUid;
+        return { ok: false, reason: 'dish_not_found' };
       }
     }
 
@@ -20493,6 +20867,7 @@ export class CookingSystemV10 {
         ? new Map(Array.from(LEGACY_SERVINGS_BY_COOKING.get(this) || [], ([k, v]) => [k, { ...v }]))
         : null,
       receiptKeys: new Set(this._consumptionReceipts.keys()),
+      activeMealMeta: captureActiveMealMeta(this),
     };
     const restoreMealState = () => {
       if (invSavepoint && this._inventoryService) {
@@ -20514,11 +20889,12 @@ export class CookingSystemV10 {
           this._consumptionReceipts.delete(k);
         }
       }
+      restoreActiveMealMeta(this, beforeState.activeMealMeta);
       if (grant) grant.consumed = true;
     };
 
     let deferredEvents = [];
-    let commitFactArgs = null;
+    const commitFactEntries = [];
     let payload = null;
     try {
       if (removeSpec && this._inventoryService) {
@@ -20697,14 +21073,27 @@ export class CookingSystemV10 {
           this.activeMealBuff.thermalStatus?.kind === 'chilled' ? '趁凉' : '';
         const dishIdentity = isMealId(dish.instanceId) ? dish.instanceId : dish.uid;
         const hasUniqueInstance = !this._inventoryService || isMealId(dish.instanceId);
+        const canEmitPublicReceipt =
+          !suppressReceipt && fromPouch && hasUniqueInstance && isMealId(dishIdentity) && isMealId(dish.recipeId);
+        const canRecordStackReceipt =
+          !suppressReceipt && !canEmitPublicReceipt && Boolean(removeSpec) && isMealId(dish.recipeId);
+        setActiveMealCommittedMeta(this, null, actorId);
         let committedReceipt = null;
-        if (!suppressReceipt && fromPouch && hasUniqueInstance && isMealId(dishIdentity) && isMealId(dish.recipeId)) {
-          const commandId = explicitCommandId ?? `cmd_consume_dish_${this._domainCmdSeq++}`;
-          const foodItemId = isMealId(dish.itemId) ? dish.itemId : `dish_${dish.recipeId}`;
+        if (canEmitPublicReceipt || canRecordStackReceipt) {
+          const commandId = explicitCommandId ??
+            (canEmitPublicReceipt
+              ? `cmd_consume_dish_${this._domainCmdSeq++}`
+              : `cmd_consume_stack_${this._domainCmdSeq++}`);
+          const targetDishUid = canEmitPublicReceipt
+            ? dishIdentity
+            : (isMealId(dishIdentity) && dishIdentity !== dish.recipeId ? dishIdentity : `stack_${commandId}`);
+          const foodItemId = isMealId(dish.itemId)
+            ? dish.itemId
+            : (canRecordStackReceipt && isMealId(removeSpec?.itemId) ? removeSpec.itemId : `dish_${dish.recipeId}`);
           const binding = Object.freeze({ version: 1, foodItemId, recipeId: dish.recipeId, portions: 1 });
-          const command = { actorId, commandId, dishUid: dishIdentity, expectedRevision: 0 };
+          const command = { actorId, commandId, dishUid: targetDishUid, expectedRevision: 0 };
           const state = {
-            dishUid: dishIdentity,
+            dishUid: targetDishUid,
             ownerId: actorId,
             tableId: null,
             dish,
@@ -20730,9 +21119,18 @@ export class CookingSystemV10 {
             restoreMealState();
             return { ok: false, reason: committed.reason || 'transaction_failed' };
           }
-          committedReceipt = committed.receipt;
-          if (committed.idempotentReplay !== true && this._onFact && this._factContext) {
-            commitFactArgs = { committed, receipt: committed.receipt, plan: capturedPlan };
+          setActiveMealCommittedMeta(this, committed.receipt, actorId);
+          if (canEmitPublicReceipt) {
+            committedReceipt = committed.receipt;
+            if (committed.idempotentReplay !== true) {
+              commitFactEntries.push({
+                committed,
+                receipt: committed.receipt,
+                plan: capturedPlan,
+                dish,
+                status: dish.thermalStatus ?? null,
+              });
+            }
           }
         }
 
@@ -20763,24 +21161,51 @@ export class CookingSystemV10 {
     }
 
     let projectionFailed = publishDeferredInventoryEvents(this._getPublishEventBus(), deferredEvents);
-    if (commitFactArgs) {
-      try {
-        const ctx = this._factContext(commitFactArgs.receipt, {
-          dish,
-          status: dish.thermalStatus ?? null,
-          plan: commitFactArgs.plan,
-        });
-        if (ctx != null) {
-          const fact = servingFact(commitFactArgs.committed, ctx);
-          if (fact && fact.ok !== false) {
-            this._onFact(fact);
-          }
-        }
-      } catch {
-        projectionFailed = true;
-      }
+    if (this._publishServingFacts(commitFactEntries)) {
+      projectionFailed = true;
     }
     return projectionFailed ? { ...payload, projectionFailed: true } : payload;
+  }
+
+  getMealProjection(options = {}) {
+    const parsed = readProjectionOptions(options);
+    if (!parsed.ok) return projectMealEffects(null);
+    const { opts } = parsed;
+    const gameSec = opts.gameSec !== undefined ? opts.gameSec : this._getCurrentGameSeconds();
+    const authority = opts.authority !== undefined ? opts.authority : 'solo';
+    const buff = this.activeMealBuff;
+    let status;
+    if (Object.prototype.hasOwnProperty.call(opts, 'status') && opts.status !== undefined) {
+      status = opts.status;
+    } else if (buff && typeof buff === 'object' && !Array.isArray(buff)) {
+      const thermalProp = readOwnMealProperty(buff, 'thermalStatus');
+      status = thermalProp.invalid ? INVALID_MEAL_RECEIPT_SENTINEL : (thermalProp.value ?? null);
+    } else {
+      status = null;
+    }
+    const receipt = this._activeMealReceiptCorrupt
+      ? INVALID_MEAL_RECEIPT_SENTINEL
+      : this._activeMealReceipt;
+    const legacy = this._activeMealReceiptCorrupt || receipt !== null
+      ? null
+      : this._activeMealLegacy;
+    const input = {
+      receipt,
+      activeMealBuff: buff ?? null,
+      status,
+      gameSec,
+      authority,
+      legacy,
+    };
+    if (opts.actorId !== undefined) input.actorId = opts.actorId;
+    if (opts.worldId !== undefined) {
+      input.worldId = opts.worldId;
+    } else if (this._worldId !== null) {
+      input.worldId = this._worldId;
+    }
+    if (opts.ambientC !== undefined) input.ambientC = opts.ambientC;
+    if (opts.preview !== undefined) input.preview = opts.preview;
+    return projectMealEffects(input);
   }
 
   onCombatCompleted() {
@@ -20788,6 +21213,7 @@ export class CookingSystemV10 {
     this.activeMealBuff.remainingBattles -= 1;
     if (!this.activeMealBuff.untilLongRest && this.activeMealBuff.remainingBattles <= 0) {
       this.activeMealBuff = null;
+      clearActiveMealMeta(this);
     }
     return this.activeMealBuff;
   }
@@ -20797,6 +21223,7 @@ export class CookingSystemV10 {
     this.activeMealBuff.remainingLongRests -= 1;
     if (this.activeMealBuff.remainingLongRests <= 0) {
       this.activeMealBuff = null;
+      clearActiveMealMeta(this);
     }
     return this.activeMealBuff;
   }
@@ -20942,6 +21369,9 @@ export class CookingSystemV10 {
             ),
           }
         : {}),
+      ...(this._activeMealReceipt !== null && this.activeMealBuff !== null
+        ? { activeMealReceipt: JSON.parse(JSON.stringify(this._activeMealReceipt)) }
+        : {}),
     };
   }
 
@@ -21005,16 +21435,63 @@ export class CookingSystemV10 {
       this.cookedDishes = JSON.parse(JSON.stringify(data.cookedDishes));
     }
     this._consumptionReceipts.clear();
+    clearActiveMealMeta(this);
     REDEEMED_SERVINGS_BY_COOKING.set(this, new Set());
     LEGACY_SERVINGS_BY_COOKING.set(this, new Map());
-    if (Array.isArray(data.consumptionReceipts)) {
-      for (const entry of data.consumptionReceipts) {
-        if (entry && typeof entry === 'object' && validServingCommand(entry.command) &&
-            validServingReceipt(entry.receipt)) {
-          this._consumptionReceipts.set(servingKey(entry.command), {
-            command: Object.freeze({ ...entry.command }),
-            receipt: Object.freeze({ ...entry.receipt }),
+    let consumptionReceiptsCorrupt = false;
+    const loadedReceipts = [];
+    const crProp = readOwnMealProperty(data, 'consumptionReceipts');
+    if (crProp.invalid) {
+      consumptionReceiptsCorrupt = true;
+    } else if (crProp.present && crProp.value !== undefined && crProp.value !== null) {
+      if (!Array.isArray(crProp.value)) {
+        consumptionReceiptsCorrupt = true;
+      } else {
+        for (let i = 0; i < crProp.value.length; i += 1) {
+          const entryDesc = Object.getOwnPropertyDescriptor(crProp.value, i);
+          if (!entryDesc || !entryDesc.enumerable || !Object.prototype.hasOwnProperty.call(entryDesc, 'value')) {
+            consumptionReceiptsCorrupt = true;
+            continue;
+          }
+          const entry = entryDesc.value;
+          if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+            consumptionReceiptsCorrupt = true;
+            continue;
+          }
+          const cmdProp = readOwnMealProperty(entry, 'command');
+          const recProp = readOwnMealProperty(entry, 'receipt');
+          if (cmdProp.invalid || recProp.invalid || !validServingCommand(cmdProp.value)) {
+            consumptionReceiptsCorrupt = true;
+            continue;
+          }
+          const cleanReceipt = readSingleSavedMealReceipt(recProp.value);
+          if (!cleanReceipt) {
+            consumptionReceiptsCorrupt = true;
+            continue;
+          }
+          if (
+            cmdProp.value.actorId !== cleanReceipt.actorId ||
+            cmdProp.value.commandId !== cleanReceipt.commandId ||
+            cmdProp.value.dishUid !== cleanReceipt.dishUid
+          ) {
+            consumptionReceiptsCorrupt = true;
+            continue;
+          }
+          const rKey = servingKey(cmdProp.value);
+          if (this._consumptionReceipts.has(rKey)) {
+            consumptionReceiptsCorrupt = true;
+            continue;
+          }
+          this._consumptionReceipts.set(rKey, {
+            command: Object.freeze({
+              actorId: cmdProp.value.actorId,
+              commandId: cmdProp.value.commandId,
+              dishUid: cmdProp.value.dishUid,
+              expectedRevision: cmdProp.value.expectedRevision,
+            }),
+            receipt: cleanReceipt,
           });
+          loadedReceipts.push(cleanReceipt);
         }
       }
     }
@@ -21046,12 +21523,74 @@ export class CookingSystemV10 {
         this.preprocessedIngredients[nk] = Math.max(0, Number(qty) || 0);
       }
     }
-    this.activeMealBuff = data.activeMealBuff
-      ? JSON.parse(JSON.stringify(data.activeMealBuff))
-      : null;
+    let activeReceiptCorrupt = false;
+    const arProp = readOwnMealProperty(data, 'activeMealReceipt');
+    const hasActiveReceiptField = arProp.present && arProp.value !== undefined;
+    let parsedActiveReceipt = null;
+    if (arProp.invalid) {
+      activeReceiptCorrupt = true;
+    } else if (hasActiveReceiptField && arProp.value !== null) {
+      parsedActiveReceipt = normalizeSavedMealReceipt(arProp.value);
+      if (!parsedActiveReceipt) {
+        activeReceiptCorrupt = true;
+      }
+    }
+    const buffProp = readOwnMealProperty(data, 'activeMealBuff');
+    if (buffProp.invalid) {
+      activeReceiptCorrupt = true;
+      this.activeMealBuff = null;
+    } else {
+      this.activeMealBuff = buffProp.value
+        ? JSON.parse(JSON.stringify(buffProp.value))
+        : null;
+    }
     if (this.activeMealBuff?.thermalStatus) {
       this.activeMealBuff.thermalStatus = activeMealTemperature(this.activeMealBuff.thermalStatus,
         this._getCurrentGameSeconds(), RECIPES_BY_ID[this.activeMealBuff.recipeId]);
+    }
+    const elapsedProp = readOwnMealProperty(data, 'elapsedGameSeconds');
+    const rawSavedAt =
+      !elapsedProp.invalid &&
+      typeof elapsedProp.value === 'number' &&
+      Number.isFinite(elapsedProp.value) &&
+      elapsedProp.value >= 0
+        ? elapsedProp.value
+        : this._getCurrentGameSeconds();
+    const savedAtGameSec = rawSavedAt === 0 ? 0 : rawSavedAt;
+    const verProp = readOwnMealProperty(data, 'version');
+    const saveVersion =
+      !verProp.invalid && Number.isSafeInteger(verProp.value) && verProp.value >= 0
+        ? verProp.value
+        : null;
+    if (activeReceiptCorrupt || consumptionReceiptsCorrupt) {
+      this._activeMealReceiptCorrupt = true;
+    } else if (this.activeMealBuff && typeof this.activeMealBuff === 'object') {
+      if (parsedActiveReceipt !== null) {
+        const ownerActor = Array.isArray(parsedActiveReceipt)
+          ? parsedActiveReceipt[0].actorId
+          : parsedActiveReceipt.actorId;
+        setActiveMealCommittedMeta(this, parsedActiveReceipt, ownerActor);
+      } else if (!hasActiveReceiptField && loadedReceipts.length > 0) {
+        const matched = matchLegacyReceiptForBuff(loadedReceipts, this.activeMealBuff);
+        if (matched) {
+          setActiveMealCommittedMeta(this, matched, matched.actorId);
+        }
+      } else if (!hasActiveReceiptField) {
+        const buffActorProp = readOwnMealProperty(this.activeMealBuff, 'actorId');
+        const legacyActorId =
+          !buffActorProp.invalid && isMealId(buffActorProp.value)
+            ? buffActorProp.value
+            : (isMealId(this._actorId) ? this._actorId : null);
+        this._activeMealActorId = legacyActorId;
+        this._activeMealLegacy = Object.freeze({
+          eligible: true,
+          noReceipt: true,
+          actorId: legacyActorId,
+          savedAtGameSec,
+          source: 'save_load',
+          saveVersion,
+        });
+      }
     }
     if (data.companionTableAffinity) {
       for (const [cid, state] of Object.entries(data.companionTableAffinity)) {
@@ -21350,6 +21889,13 @@ export function createDiningServingBridge(cookingSystem, hooks = {}) {
     clearRedeemed() {
       REDEEMED_SERVINGS_BY_COOKING.set(cookingSystem, new Set());
     },
+    recordActiveMealReceipt(receipt) {
+      if (released) return false;
+      const normalized = readSingleSavedMealReceipt(receipt);
+      if (!normalized) return false;
+      setActiveMealCommittedMeta(cookingSystem, normalized, normalized.actorId);
+      return true;
+    },
     captureSnapshot() {
       const legacyMap = LEGACY_SERVINGS_BY_COOKING.get(cookingSystem);
       const legacy = new Map();
@@ -21363,6 +21909,7 @@ export function createDiningServingBridge(cookingSystem, hooks = {}) {
       return {
         redeemed: new Set(REDEEMED_SERVINGS_BY_COOKING.get(cookingSystem) || []),
         legacy,
+        activeMealMeta: captureActiveMealMeta(cookingSystem),
       };
     },
     restoreSnapshot(snapshot) {
@@ -21383,6 +21930,9 @@ export function createDiningServingBridge(cookingSystem, hooks = {}) {
             legacyMap.set(sid, { ...voucher });
           }
         }
+      }
+      if (snapshot && Object.prototype.hasOwnProperty.call(snapshot, 'activeMealMeta')) {
+        restoreActiveMealMeta(cookingSystem, snapshot.activeMealMeta);
       }
     },
     release() {
@@ -21553,6 +22103,10 @@ export class FishingAndCookingManager {
 
   assembleThreeCourseBanquet(banquetSelection, partyContext = {}) {
     return this.cooking.assembleThreeCourseBanquet(banquetSelection, partyContext);
+  }
+
+  getMealProjection(options = {}) {
+    return this.cooking.getMealProjection(options);
   }
 
   _updateCommissionsOnCatch(catchResult) {

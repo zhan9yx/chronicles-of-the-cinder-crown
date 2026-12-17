@@ -11,6 +11,7 @@ import { TabletopDiningPlatingDirector3D } from '../../systems/TablewareAndDinin
 import { createDiningServingBridge } from '../../systems/FishingAndCookingSystem.js';
 import { isMealId, readMealBinding } from '../../domain/dining/MealBinding.js';
 import { validServingReceipt } from '../../domain/dining/MealEffects.js';
+import { projectMealEffects } from '../../domain/dining/MealProjection.js';
 import {
   commitServing, recordServing, restoreServings, servingKey, validServingCommand,
 } from '../../domain/dining/ServingTransfer.js';
@@ -36,6 +37,37 @@ function readOwnDataProp(obj, key) {
 }
 
 const DANGEROUS_DINING_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const DINING_PROJECTION_KEYS = new Set([
+  'gameSec',
+  'authority',
+  'status',
+  'actorId',
+  'worldId',
+  'ambientC',
+  'preview',
+]);
+const NONE_MEAL_PROJECTION = projectMealEffects({ gameSec: 0, authority: 'solo' });
+
+function readDiningProjectionOptions(raw) {
+  if (raw === undefined || raw === null) return { ok: true, opts: {} };
+  if (typeof raw !== 'object' || Array.isArray(raw)) return { ok: false };
+  const proto = Object.getPrototypeOf(raw);
+  if (proto !== Object.prototype && proto !== null) return { ok: false };
+  const keys = Reflect.ownKeys(raw);
+  const opts = {};
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (typeof key !== 'string' || DANGEROUS_DINING_KEYS.has(key) || !DINING_PROJECTION_KEYS.has(key)) {
+      return { ok: false };
+    }
+    const desc = Object.getOwnPropertyDescriptor(raw, key);
+    if (!desc || !desc.enumerable || !Object.prototype.hasOwnProperty.call(desc, 'value')) {
+      return { ok: false };
+    }
+    opts[key] = desc.value;
+  }
+  return { ok: true, opts };
+}
 const DEDUCTED_SLOT_KEYS = new Set([
   'itemId',
   'uninstancedOnly',
@@ -1043,11 +1075,11 @@ export class DiningSessionCoordinator {
           };
         }
       }
-    } else if (!cookedDish && !reqRecipeId) {
+    } else if (!cookedDish) {
       return {
         ok: false,
         code: 'DISH_NOT_FOUND',
-        reason: 'No cooked dish found in cooking pouch or inventory',
+        reason: 'dish_not_found',
       };
     }
 
@@ -1172,7 +1204,7 @@ export class DiningSessionCoordinator {
 
       let legacySlot = null;
       const deductedItemId = removeSpec?.itemId ?? (!cookedDish ? (dishItemId || recipeId) : null);
-      if (!cookedDish && removeSpec?.instanceId === undefined) {
+      if (this._inventoryService && !cookedDish && removeSpec?.instanceId === undefined) {
         if (this._inventoryService) {
           legacySlot = {
             itemId: deductedItemId,
@@ -1373,6 +1405,9 @@ export class DiningSessionCoordinator {
       const effect = cooking.consumeMeal(structuredClone(state.dish), mealCtx);
       if (effect?.ok !== true) throw effect;
       receipt = recordServing(state,plan.command,this._portions.receipts);
+      if (!effect.isDubious && cooking.activeMealBuff) {
+        this._cookingBridge?.recordActiveMealReceipt?.(receipt);
+      }
       this._portions.dishes.set(state.dishUid,state);
       this._cookingBridge?.markRedeemed(redemptionKey);
     } catch (error) {
@@ -1409,6 +1444,9 @@ export class DiningSessionCoordinator {
     if (Object.hasOwn(options,'dishUid')) return this.consumePortion(options);
     if (this._disposed) {
       return { ok: false, code: 'SESSION_TEARDOWN', reason: 'DiningSessionCoordinator is disposed' };
+    }
+    if (this._servingBusy) {
+      return { ok: false, reason: 'unavailable' };
     }
     const actorId = isNonEmptyString(options.actorId) ? options.actorId.trim() : 'player';
     const hasCommandId = Object.hasOwn(options, 'commandId') && options.commandId !== undefined;
@@ -1469,9 +1507,15 @@ export class DiningSessionCoordinator {
         : recipeId;
     const redemptionKey = `single:${serving.servingId}`;
     const cooking = this._cookingSystem;
+    if (serving.source !== 'tavern_purchase' && serving.source !== 'cooked_inventory') {
+      return { ok: false, code: 'UNVERIFIED_DEDUCTION', reason: 'unverified_deduction' };
+    }
     const isLegacyUninstanced = serving.source === 'cooked_inventory' && !serving.dishInstance;
     let legacyRecord = null;
     if (isLegacyUninstanced) {
+      if (!this._inventoryService) {
+        return { ok: false, code: 'UNVERIFIED_DEDUCTION', reason: 'unverified_deduction' };
+      }
       const rec = this._legacyServingRecords.get(serving.servingId);
       if (
         !rec ||
@@ -1566,107 +1610,117 @@ export class DiningSessionCoordinator {
     };
 
     let buffResult = null;
-    const committed = commitServing({
-      binding,
-      command,
-      state: { ...state, receipts: this._portions.receipts },
-      transact: (plan) => {
-        const rKey = servingKey(plan.command);
-        const hadReceipt = this._portions.receipts.has(rKey);
-        const hadSingle = this._singleServingReceipts.has(rKey);
-        let grantHandle = null;
-        try {
-          if (cooking && typeof cooking.consumeMeal === 'function') {
-            const dishPayload = serving.dishInstance
-              ? { ...serving.dishInstance, thermalStatus: servedTemperature }
-              : serving.recipeId;
-            const mealCtx = {
-              ...sanitizedParty.value,
-              actorId,
-              alreadyConsumedFromInventory: true,
-              servedTemperature,
-              suppressServingReceipt: true,
-            };
-            grantHandle = this._cookingBridge?.issueDeductionGrant(mealCtx, {
-              actorId,
-              dishUid: serving.dishInstance?.uid ?? dishUid,
-              instanceId: serving.dishInstance?.instanceId ?? null,
-              itemId: serving.dishInstance?.itemId ?? foodItemId,
-              recipeId: serving.recipeId,
-              servingId: serving.servingId,
-              redemptionKey,
-              source: serving.source === 'tavern_purchase' ? 'tavern_purchase' : 'cooked_inventory',
-              isPortion: false,
-              ...(isLegacyUninstanced && legacyRecord
-                ? {
-                    legacyStack: true,
-                    slotIndex: legacyRecord.slotIndex,
-                    inventoryRevision: legacyRecord.inventoryRevision,
-                    inventoryCommandId: legacyRecord.inventoryCommandId,
-                    inventoryRef: legacyRecord.inventoryRef,
-                    expiresAtGameSec: legacyRecord.expiresAtGameSec,
-                  }
-                : {}),
-            });
-            buffResult = cooking.consumeMeal(dishPayload, mealCtx);
-            if (buffResult?.ok === false && (serving.dishInstance || buffResult.reason !== 'dish_not_found')) {
-              restoreCooking();
-              return { ok: false, reason: buffResult.reason || 'consume_failed' };
-            }
-          }
-          const receipt = recordServing(state, plan.command, this._portions.receipts);
-          this._singleServingReceipts.set(rKey, {
-            command: plan.command,
-            receipt,
-          });
-          this._redeemedServingIds.add(serving.servingId);
-          if (serving.dishInstance) {
-            this._redeemedDishUids.add(dishUid);
-            if (isMealId(serving.dishInstance.uid)) this._redeemedDishUids.add(serving.dishInstance.uid);
-          }
-          this._cookingBridge?.markRedeemed(redemptionKey);
-          if (isLegacyUninstanced) {
-            this._legacyServingRecords.delete(serving.servingId);
-          }
-          return { ok: true, receipt };
-        } catch (error) {
-          restoreCooking();
-          if (isLegacyUninstanced && legacyRecord) {
-            this._legacyServingRecords.set(serving.servingId, legacyRecord);
-          }
-          if (!hadReceipt) this._portions.receipts.delete(rKey);
-          if (!hadSingle) this._singleServingReceipts.delete(rKey);
-          this._redeemedServingIds.delete(serving.servingId);
-          this._redeemedDishUids.delete(dishUid);
-          if (serving.dishInstance?.uid) this._redeemedDishUids.delete(serving.dishInstance.uid);
-          return { ok: false, reason: error?.code ?? error?.reason ?? 'transaction_failed' };
-        } finally {
-          grantHandle?.revoke();
-        }
-      },
-      onFact: this._getOnFact(),
-      factContext: this._makeFactContext(serving.dishInstance, servedTemperature),
-    });
-    if (!committed.ok || committed.idempotentReplay === true) {
-      return committed;
-    }
-
-    let projectionFailed = Boolean(committed.projectionFailed);
+    let committed;
+    let projectionFailed = false;
     let clearedTableware = [];
+    this._servingBusy = true;
     try {
-      this._platingDirector.advanceSeatConsumption3D(serving.servingId, 1.0);
-      if (options.clearTableware !== false) {
-        clearedTableware = this._platingDirector.clearFinishedTableware3D({
-          servingId: serving.servingId,
-          forceClearUnfinished: true,
-        });
+      committed = commitServing({
+        binding,
+        command,
+        state: { ...state, receipts: this._portions.receipts },
+        transact: (plan) => {
+          const rKey = servingKey(plan.command);
+          const hadReceipt = this._portions.receipts.has(rKey);
+          const hadSingle = this._singleServingReceipts.has(rKey);
+          let grantHandle = null;
+          try {
+            if (cooking && typeof cooking.consumeMeal === 'function') {
+              const dishPayload = serving.dishInstance
+                ? { ...serving.dishInstance, thermalStatus: servedTemperature }
+                : serving.recipeId;
+              const mealCtx = {
+                ...sanitizedParty.value,
+                actorId,
+                alreadyConsumedFromInventory: true,
+                servedTemperature,
+                suppressServingReceipt: true,
+              };
+              grantHandle = this._cookingBridge?.issueDeductionGrant(mealCtx, {
+                actorId,
+                dishUid: serving.dishInstance?.uid ?? dishUid,
+                instanceId: serving.dishInstance?.instanceId ?? null,
+                itemId: serving.dishInstance?.itemId ?? foodItemId,
+                recipeId: serving.recipeId,
+                servingId: serving.servingId,
+                redemptionKey,
+                source: serving.source === 'tavern_purchase' ? 'tavern_purchase' : 'cooked_inventory',
+                isPortion: false,
+                ...(isLegacyUninstanced && legacyRecord
+                  ? {
+                      legacyStack: true,
+                      slotIndex: legacyRecord.slotIndex,
+                      inventoryRevision: legacyRecord.inventoryRevision,
+                      inventoryCommandId: legacyRecord.inventoryCommandId,
+                      inventoryRef: legacyRecord.inventoryRef,
+                      expiresAtGameSec: legacyRecord.expiresAtGameSec,
+                    }
+                  : {}),
+              });
+              buffResult = cooking.consumeMeal(dishPayload, mealCtx);
+              if (buffResult?.ok === false && (serving.dishInstance || buffResult.reason !== 'dish_not_found')) {
+                restoreCooking();
+                return { ok: false, reason: buffResult.reason || 'consume_failed' };
+              }
+            }
+            const receipt = recordServing(state, plan.command, this._portions.receipts);
+            if (buffResult?.ok === true && !buffResult.isDubious && cooking?.activeMealBuff) {
+              this._cookingBridge?.recordActiveMealReceipt?.(receipt);
+            }
+            this._singleServingReceipts.set(rKey, {
+              command: plan.command,
+              receipt,
+            });
+            this._redeemedServingIds.add(serving.servingId);
+            if (serving.dishInstance) {
+              this._redeemedDishUids.add(dishUid);
+              if (isMealId(serving.dishInstance.uid)) this._redeemedDishUids.add(serving.dishInstance.uid);
+            }
+            this._cookingBridge?.markRedeemed(redemptionKey);
+            if (isLegacyUninstanced) {
+              this._legacyServingRecords.delete(serving.servingId);
+            }
+            return { ok: true, receipt };
+          } catch (error) {
+            restoreCooking();
+            if (isLegacyUninstanced && legacyRecord) {
+              this._legacyServingRecords.set(serving.servingId, legacyRecord);
+            }
+            if (!hadReceipt) this._portions.receipts.delete(rKey);
+            if (!hadSingle) this._singleServingReceipts.delete(rKey);
+            this._redeemedServingIds.delete(serving.servingId);
+            this._redeemedDishUids.delete(dishUid);
+            if (serving.dishInstance?.uid) this._redeemedDishUids.delete(serving.dishInstance.uid);
+            return { ok: false, reason: error?.code ?? error?.reason ?? 'transaction_failed' };
+          } finally {
+            grantHandle?.revoke();
+          }
+        },
+        onFact: this._getOnFact(),
+        factContext: this._makeFactContext(serving.dishInstance, servedTemperature),
+      });
+      if (!committed.ok || committed.idempotentReplay === true) {
+        return committed;
       }
-    } catch {
-      projectionFailed = true;
-    }
 
-    session.currentServing = null;
-    session.state = 'finished_meal';
+      projectionFailed = Boolean(committed.projectionFailed);
+      try {
+        this._platingDirector.advanceSeatConsumption3D(serving.servingId, 1.0);
+        if (options.clearTableware !== false) {
+          clearedTableware = this._platingDirector.clearFinishedTableware3D({
+            servingId: serving.servingId,
+            forceClearUnfinished: true,
+          });
+        }
+      } catch {
+        projectionFailed = true;
+      }
+
+      session.currentServing = null;
+      session.state = 'finished_meal';
+    } finally {
+      this._servingBusy = false;
+    }
 
     let seatReleased = false;
     if (options.leaveAfterMeal === true) {
@@ -1807,7 +1861,10 @@ export class DiningSessionCoordinator {
       }
       for (const entry of snapshot.consumedReceipts) {
         if (!entry || typeof entry !== 'object' || !validServingCommand(entry.command) ||
-            !validServingReceipt(entry.receipt)) {
+            !validServingReceipt(entry.receipt) ||
+            entry.command.actorId !== entry.receipt.actorId ||
+            entry.command.commandId !== entry.receipt.commandId ||
+            entry.command.dishUid !== entry.receipt.dishUid) {
           throw TypeError('Invalid saved serving receipt');
         }
         const rKey = servingKey(entry.command);
@@ -1911,7 +1968,7 @@ export class DiningSessionCoordinator {
                   (parsedSlot.inventoryRevision !== null &&
                     parsedSlot.inventoryRevision >= 1 &&
                     parsedSlot.inventoryRevision <= this._inventoryService.getRevision()))
-              : parsedSlot === null;
+              : false;
             if (invMatches && validExp !== undefined) {
               const itemId = parsedSlot
                 ? parsedSlot.itemId
@@ -1945,6 +2002,32 @@ export class DiningSessionCoordinator {
     }
 
     return this;
+  }
+
+  getMealProjection(options = {}) {
+    if (this._disposed) return NONE_MEAL_PROJECTION;
+    const parsed = readDiningProjectionOptions(options);
+    if (!parsed.ok) return projectMealEffects(null);
+    const { opts } = parsed;
+    const gameSec = opts.gameSec !== undefined ? opts.gameSec : this._getCurrentGameSeconds();
+    if (this._cookingSystem && typeof this._cookingSystem.getMealProjection === 'function') {
+      return this._cookingSystem.getMealProjection({ ...opts, gameSec });
+    }
+    const input = {
+      receipt: null,
+      activeMealBuff: null,
+      status: Object.prototype.hasOwnProperty.call(opts, 'status') && opts.status !== undefined
+        ? opts.status
+        : null,
+      gameSec,
+      authority: opts.authority !== undefined ? opts.authority : 'solo',
+      legacy: null,
+    };
+    if (opts.actorId !== undefined) input.actorId = opts.actorId;
+    if (opts.worldId !== undefined) input.worldId = opts.worldId;
+    if (opts.ambientC !== undefined) input.ambientC = opts.ambientC;
+    if (opts.preview !== undefined) input.preview = opts.preview;
+    return projectMealEffects(input);
   }
 
   dispose() {
