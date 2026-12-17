@@ -44,6 +44,18 @@ import {
 import { createInteractionSocket } from '../physics/InteractionSocket.js';
 import { validatePlotLocalDocument } from '../contracts/validators.js';
 import { createPlotId, createWorldId, isValidIdentityId } from '../core/IdentityIds.js';
+import { createResidentProfessions } from '../domain/professions/ResidentProfessions.js';
+
+const _STAFF_DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+function isExactStaffIdentityId(value) {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= 256 &&
+    value.trim() === value &&
+    !_STAFF_DANGEROUS_KEYS.has(value)
+  );
+}
 
 /* ============================================================================
  * 0. Constants, Palettes & Deterministic Math Helpers
@@ -4382,7 +4394,7 @@ export class PremisesInteriorBuilder3D {
  * ========================================================================== */
 
 export class PremisesStaffAndCustomerDirector {
-  constructor(premisesId, interiorBuilder) {
+  constructor(premisesId, interiorBuilder, options = {}) {
     this.premises = LEASABLE_PREMISES_CATALOG[premisesId];
     this.interior = interiorBuilder;
     if (this.interior) {
@@ -4397,6 +4409,145 @@ export class PremisesStaffAndCustomerDirector {
     this._elapsedSec = 0;
     this.archetypeMode = this._inferDefaultArchetypeMode();
     this.activeServedTablewareCount = 0;
+    this.worldId = isExactStaffIdentityId(options?.worldId) ? options.worldId : null;
+    this._residentProfessions = options?.residentProfessions || null;
+    this._professionsEnabled = options?.professionsEnabled === true;
+  }
+
+  _getResidentProfessions() {
+    if (
+      this._residentProfessions &&
+      typeof this._residentProfessions.matchStaffRole === 'function'
+    ) {
+      return this._residentProfessions;
+    }
+    this._residentProfessions = createResidentProfessions(
+      this.worldId ? { worldId: this.worldId } : {}
+    );
+    return this._residentProfessions;
+  }
+
+  /**
+   * Finds an active staff record strictly by explicit `residentId` binding.
+   * Never matches by `nameZh` or `staffId`.
+   */
+  findStaffByResidentId(residentId, worldId = null) {
+    if (!isExactStaffIdentityId(residentId)) return null;
+    const expectedWorld = isExactStaffIdentityId(worldId) ? worldId : null;
+    const staffIds = Array.from(this.staffRoster.keys()).sort();
+    for (let i = 0; i < staffIds.length; i += 1) {
+      const s = this.staffRoster.get(staffIds[i]);
+      if (!s || s.residentId !== residentId) continue;
+      if (expectedWorld && s.worldId && s.worldId !== expectedWorld) continue;
+      return Object.freeze({
+        staffId: s.staffId,
+        residentId: s.residentId,
+        ...(s.worldId ? { worldId: s.worldId } : null),
+        premisesId: this.premises?.id ?? null,
+        roleId: s.roleId,
+        assignedPlacementId: s.assignedPlacementId ?? null,
+        onDuty: s.onDuty === true,
+        recruitmentMode: s.recruitmentMode ?? null,
+      });
+    }
+    return null;
+  }
+
+  /**
+   * Read-only candidate-to-staff-post evaluation backed by `ResidentProfessions`.
+   * Never hires, signs contracts, spawns rigs, grants assets, or grants craft skills.
+   */
+  evaluateStaffCandidate(roleId, candidate, options = {}) {
+    const premisesId = this.premises?.id ?? null;
+    const slotAvailable = this.premises ? this.staffRoster.size < this.premises.maxStaffSlots : false;
+    const enabled =
+      options?.enabled !== undefined ? options.enabled === true : this._professionsEnabled;
+    const safeRoleId = isExactStaffIdentityId(roleId) ? roleId : null;
+    if (!enabled) {
+      return Object.freeze({
+        ok: false,
+        eligible: false,
+        reason: 'professions_disabled',
+        reasons: Object.freeze(['professions_disabled']),
+        roleId: safeRoleId,
+        premisesId,
+        slotAvailable,
+        autoHired: false,
+        contractSigned: false,
+        grantsCraftSkill: false,
+        readOnly: true,
+      });
+    }
+
+    const authority = options?.authority ?? 'solo';
+    const inRoom = options?.inRoom === true;
+    const reqWorldId =
+      options?.worldId !== undefined ? options.worldId : this.worldId;
+    let candResidentId = null;
+    if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) {
+      const desc = Object.getOwnPropertyDescriptor(candidate, 'residentId');
+      if (desc && Object.prototype.hasOwnProperty.call(desc, 'value') && isExactStaffIdentityId(desc.value)) {
+        candResidentId = desc.value;
+      }
+    }
+    if (authority !== 'guest' && !inRoom && candResidentId) {
+      const existing = this.findStaffByResidentId(candResidentId, reqWorldId);
+      if (existing && options?.ignoreStaffId !== existing.staffId) {
+        return Object.freeze({
+          ok: true,
+          eligible: false,
+          reason: 'resident_already_employed_here',
+          reasons: Object.freeze(['resident_already_employed_here']),
+          roleId: safeRoleId,
+          premisesId,
+          residentId: candResidentId,
+          slotAvailable,
+          autoHired: false,
+          contractSigned: false,
+          grantsCraftSkill: false,
+          readOnly: true,
+        });
+      }
+    }
+
+    const rp = this._getResidentProfessions();
+    const res = rp.matchStaffRole({
+      enabled: true,
+      authority: options?.authority ?? 'solo',
+      inRoom: options?.inRoom === true,
+      ...(reqWorldId !== undefined && reqWorldId !== null ? { worldId: reqWorldId } : null),
+      roleId,
+      ...(premisesId ? { premisesId } : null),
+      candidate,
+      requireOnDuty: options?.requireOnDuty !== false,
+      requireWorkplaceSlot: options?.requireWorkplaceSlot === true,
+      ...(options?.observer !== undefined ? { observer: options.observer } : null),
+    });
+
+    if (options?.checkCapacity === true && !slotAvailable && res.ok && res.eligible) {
+      return Object.freeze({
+        ...res,
+        eligible: false,
+        reason: 'premises_staff_slots_full',
+        reasons: Object.freeze([...res.reasons, 'premises_staff_slots_full']),
+        premisesId,
+        slotAvailable: false,
+        autoHired: false,
+        contractSigned: false,
+        grantsCraftSkill: false,
+        readOnly: true,
+      });
+    }
+
+    return Object.freeze({
+      ...res,
+      premisesId,
+      slotAvailable,
+      autoHired: false,
+      contractSigned: false,
+      grantsCraftSkill: false,
+      readOnly: true,
+    });
   }
 
   _inferDefaultArchetypeMode() {
@@ -4465,13 +4616,75 @@ export class PremisesStaffAndCustomerDirector {
       };
     }
 
-    const cand =
-      GUILD_BROKER_STAFF_POOL.find(
-        (c) => c.candidateId === candidateIdOrRole || c.roleId === candidateIdOrRole
-      ) || GUILD_BROKER_STAFF_POOL[0];
+    const strictVerify =
+      options.verifyProfession === true ||
+      Boolean(options.residentCandidate);
+    const exactCand = GUILD_BROKER_STAFF_POOL.find(
+      (c) => c.candidateId === candidateIdOrRole || c.roleId === candidateIdOrRole
+    );
+    if (strictVerify && !exactCand) {
+      return { ok: false, reason: 'UNKNOWN_STAFF_CANDIDATE', candidateIdOrRole };
+    }
+    const cand = exactCand || GUILD_BROKER_STAFF_POOL[0];
 
     if (this.staffRoster.has(cand.candidateId)) {
       return { ok: false, reason: 'STAFF_ALREADY_HIRED', staffId: cand.candidateId };
+    }
+
+    const rawOptResId = options.residentId;
+    const rawCandResId =
+      options.residentCandidate && typeof options.residentCandidate === 'object'
+        ? options.residentCandidate.residentId
+        : undefined;
+    if (
+      rawOptResId !== undefined &&
+      rawOptResId !== null &&
+      rawCandResId !== undefined &&
+      rawCandResId !== null &&
+      rawOptResId !== rawCandResId
+    ) {
+      return { ok: false, reason: 'RESIDENT_ID_MISMATCH', roleId: cand.roleId };
+    }
+    const boundResidentId = isExactStaffIdentityId(rawOptResId)
+      ? rawOptResId
+      : isExactStaffIdentityId(rawCandResId)
+        ? rawCandResId
+        : null;
+    const recordWorldId = isExactStaffIdentityId(options.worldId)
+      ? options.worldId
+      : this.worldId;
+    if (boundResidentId && this.findStaffByResidentId(boundResidentId, recordWorldId)) {
+      return { ok: false, reason: 'RESIDENT_ALREADY_HIRED', residentId: boundResidentId };
+    }
+
+    if (strictVerify) {
+      if (options.authority === 'guest') {
+        return { ok: false, reason: 'GUEST_AUTHORITY', roleId: cand.roleId };
+      }
+      if (options.inRoom === true) {
+        return { ok: false, reason: 'IN_MULTIPLAYER_ROOM', roleId: cand.roleId };
+      }
+      const candidate =
+        options.residentCandidate ?? (boundResidentId ? { residentId: boundResidentId } : null);
+      const match = this.evaluateStaffCandidate(cand.roleId, candidate, {
+        enabled: options.professionsEnabled !== undefined ? options.professionsEnabled === true : true,
+        authority: options.authority,
+        inRoom: options.inRoom,
+        worldId: recordWorldId,
+        requireOnDuty: options.requireOnDuty,
+        requireWorkplaceSlot: options.requireWorkplaceSlot,
+        observer: options.observer,
+      });
+      if (!match.ok || !match.eligible) {
+        return {
+          ok: false,
+          reason: 'STAFF_PROFESSION_REJECTED',
+          matchReason: match.reason,
+          match,
+          roleId: cand.roleId,
+          premisesId: this.premises.id,
+        };
+      }
     }
 
     const role = resolveStaffRoleArchetype(cand.roleId);
@@ -4496,6 +4709,8 @@ export class PremisesStaffAndCustomerDirector {
       workPoseId: role.workPoseId,
       onDuty: true,
       unlockedSpecialtyId: null,
+      ...(boundResidentId ? { residentId: boundResidentId } : null),
+      ...(boundResidentId && recordWorldId ? { worldId: recordWorldId } : null),
     };
     this.staffRoster.set(record.staffId, record);
     this._ensureStaffRig3D(record);
@@ -4508,6 +4723,7 @@ export class PremisesStaffAndCustomerDirector {
       roleNameZh: record.roleNameZh,
       dailyWageGp: record.dailyWageGp,
       recruitmentMode: record.recruitmentMode,
+      ...(boundResidentId ? { residentId: boundResidentId } : null),
     };
   }
 
@@ -4526,6 +4742,71 @@ export class PremisesStaffAndCustomerDirector {
     }
     if (this.staffRoster.has(npc.npcId)) {
       return { ok: false, accepted: false, reason: 'NPC_ALREADY_IN_PREMISES_ROSTER', npcId };
+    }
+
+    const strictVerify =
+      relationshipContext.verifyProfession === true ||
+      Boolean(relationshipContext.residentCandidate);
+    const rawOptResId = relationshipContext.residentId;
+    const rawCandResId =
+      relationshipContext.residentCandidate && typeof relationshipContext.residentCandidate === 'object'
+        ? relationshipContext.residentCandidate.residentId
+        : undefined;
+    if (
+      rawOptResId !== undefined &&
+      rawOptResId !== null &&
+      rawCandResId !== undefined &&
+      rawCandResId !== null &&
+      rawOptResId !== rawCandResId
+    ) {
+      return { ok: false, accepted: false, reason: 'RESIDENT_ID_MISMATCH', npcId, roleId: npc.roleId };
+    }
+    const boundResidentId = isExactStaffIdentityId(rawOptResId)
+      ? rawOptResId
+      : isExactStaffIdentityId(rawCandResId)
+        ? rawCandResId
+        : null;
+    const recordWorldId = isExactStaffIdentityId(relationshipContext.worldId)
+      ? relationshipContext.worldId
+      : this.worldId;
+    if (boundResidentId && this.findStaffByResidentId(boundResidentId, recordWorldId)) {
+      return { ok: false, accepted: false, reason: 'RESIDENT_ALREADY_HIRED', residentId: boundResidentId, npcId };
+    }
+
+    if (strictVerify) {
+      if (relationshipContext.authority === 'guest') {
+        return { ok: false, accepted: false, reason: 'GUEST_AUTHORITY', npcId, roleId: npc.roleId };
+      }
+      if (relationshipContext.inRoom === true) {
+        return { ok: false, accepted: false, reason: 'IN_MULTIPLAYER_ROOM', npcId, roleId: npc.roleId };
+      }
+      const candidate =
+        relationshipContext.residentCandidate ??
+        (boundResidentId ? { residentId: boundResidentId } : null);
+      const match = this.evaluateStaffCandidate(npc.roleId, candidate, {
+        enabled:
+          relationshipContext.professionsEnabled !== undefined
+            ? relationshipContext.professionsEnabled === true
+            : true,
+        authority: relationshipContext.authority,
+        inRoom: relationshipContext.inRoom,
+        worldId: recordWorldId,
+        requireOnDuty: relationshipContext.requireOnDuty,
+        requireWorkplaceSlot: relationshipContext.requireWorkplaceSlot,
+        observer: relationshipContext.observer,
+      });
+      if (!match.ok || !match.eligible) {
+        return {
+          ok: false,
+          accepted: false,
+          reason: 'STAFF_PROFESSION_REJECTED',
+          matchReason: match.reason,
+          match,
+          npcId,
+          roleId: npc.roleId,
+          premisesId: this.premises.id,
+        };
+      }
     }
 
     // Evaluate hidden affinity + shared adventure/culinary/saga bond flags without exposing raw numeric meters to UI dialogue
@@ -4577,6 +4858,8 @@ export class PremisesStaffAndCustomerDirector {
       workPoseId: role.workPoseId,
       onDuty: true,
       unlockedSpecialtyId: unlockedSpecialty?.itemId || null,
+      ...(boundResidentId ? { residentId: boundResidentId } : null),
+      ...(boundResidentId && recordWorldId ? { worldId: recordWorldId } : null),
     };
     this.staffRoster.set(record.staffId, record);
     this._ensureStaffRig3D(record);
@@ -4594,6 +4877,7 @@ export class PremisesStaffAndCustomerDirector {
       unlockedSpecialty,
       responseTone: isConfidant ? 'confidant_enthusiastic_join' : 'warm_friend_join',
       dialogueZh: npc.acceptFriendZh,
+      ...(boundResidentId ? { residentId: boundResidentId } : null),
     };
   }
 
@@ -5110,6 +5394,9 @@ export class LeasablePremisesAndShopkeepingManager3D {
     this.inventoryService = options.inventoryService || null;
     this.transactionCoordinator = options.transactionCoordinator || null;
     this.defaultOwnerActorId = String(options.defaultOwnerActorId || 'player');
+    this.worldId = isExactStaffIdentityId(options.worldId) ? options.worldId : null;
+    this._residentProfessions = options.residentProfessions || null;
+    this._professionsEnabled = options.professionsEnabled === true;
     this._opSeq = 1;
 
     this.exteriorHubsGroup = new THREE.Group();
@@ -5137,6 +5424,18 @@ export class LeasablePremisesAndShopkeepingManager3D {
     if (services.economyLedger) this.economyLedger = services.economyLedger;
     if (services.inventoryService) this.inventoryService = services.inventoryService;
     if (services.transactionCoordinator) this.transactionCoordinator = services.transactionCoordinator;
+    if (isExactStaffIdentityId(services.worldId)) this.worldId = services.worldId;
+    if (services.residentProfessions) this._residentProfessions = services.residentProfessions;
+    if (typeof services.professionsEnabled === 'boolean') {
+      this._professionsEnabled = services.professionsEnabled;
+    }
+    for (const director of this.staffDirectors.values()) {
+      if (this.worldId) director.worldId = this.worldId;
+      if (this._residentProfessions) director._residentProfessions = this._residentProfessions;
+      if (typeof services.professionsEnabled === 'boolean') {
+        director._professionsEnabled = this._professionsEnabled;
+      }
+    }
     this._syncAllPremisesPortalsInPhysics();
     for (const [premisesId, builder] of this.interiorBuilders.entries()) {
       const leased = Boolean(this.leaseContracts.get(premisesId)?.active);
@@ -5242,7 +5541,11 @@ export class LeasablePremisesAndShopkeepingManager3D {
     }
     let director = this.staffDirectors.get(premisesId);
     if (!director) {
-      director = new PremisesStaffAndCustomerDirector(premisesId, builder);
+      director = new PremisesStaffAndCustomerDirector(premisesId, builder, {
+        worldId: this.worldId,
+        residentProfessions: this._residentProfessions,
+        professionsEnabled: this._professionsEnabled,
+      });
       this.staffDirectors.set(premisesId, director);
     }
     return { builder, director };
@@ -5831,9 +6134,141 @@ export class LeasablePremisesAndShopkeepingManager3D {
     return stocked;
   }
 
+  findStaffByResidentId(residentId, worldId = null) {
+    if (!isExactStaffIdentityId(residentId)) return null;
+    const expectedWorld = isExactStaffIdentityId(worldId) ? worldId : this.worldId;
+    const premisesIds = Array.from(this.staffDirectors.keys()).sort();
+    for (let i = 0; i < premisesIds.length; i += 1) {
+      const director = this.staffDirectors.get(premisesIds[i]);
+      const found = director?.findStaffByResidentId?.(residentId, expectedWorld) ?? null;
+      if (found) return found;
+    }
+    return null;
+  }
+
+  /**
+   * Read-only staff post match without creating 3D interiors, rigs, or lease mutations.
+   */
+  evaluateStaffCandidateForPremises(premisesId, roleId, candidate, options = {}) {
+    const prem = LEASABLE_PREMISES_CATALOG[premisesId];
+    if (!prem) {
+      return Object.freeze({
+        ok: false,
+        eligible: false,
+        reason: 'UNKNOWN_PREMISES_ID',
+        reasons: Object.freeze(['UNKNOWN_PREMISES_ID']),
+        premisesId,
+        autoHired: false,
+        contractSigned: false,
+        grantsCraftSkill: false,
+        readOnly: true,
+      });
+    }
+    const enabled =
+      options?.enabled !== undefined ? options.enabled === true : this._professionsEnabled;
+    const safeRoleId = isExactStaffIdentityId(roleId) ? roleId : null;
+    if (!enabled) {
+      return Object.freeze({
+        ok: false,
+        eligible: false,
+        reason: 'professions_disabled',
+        reasons: Object.freeze(['professions_disabled']),
+        roleId: safeRoleId,
+        premisesId,
+        slotAvailable: prem.maxStaffSlots > 0,
+        autoHired: false,
+        contractSigned: false,
+        grantsCraftSkill: false,
+        readOnly: true,
+      });
+    }
+    const authority = options?.authority ?? 'solo';
+    const inRoom = options?.inRoom === true;
+    const reqWorldId = options?.worldId !== undefined ? options.worldId : this.worldId;
+    let candResidentId = null;
+    if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) {
+      const desc = Object.getOwnPropertyDescriptor(candidate, 'residentId');
+      if (desc && Object.prototype.hasOwnProperty.call(desc, 'value') && isExactStaffIdentityId(desc.value)) {
+        candResidentId = desc.value;
+      }
+    }
+    if (authority !== 'guest' && !inRoom && candResidentId) {
+      const existing = this.findStaffByResidentId(candResidentId, reqWorldId);
+      if (existing && existing.premisesId !== premisesId) {
+        return Object.freeze({
+          ok: true,
+          eligible: false,
+          reason: 'already_employed_elsewhere',
+          reasons: Object.freeze(['already_employed_elsewhere']),
+          roleId: safeRoleId,
+          premisesId,
+          residentId: candResidentId,
+          occupiedPremisesId: existing.premisesId,
+          autoHired: false,
+          contractSigned: false,
+          grantsCraftSkill: false,
+          readOnly: true,
+        });
+      }
+    }
+    const director = this.staffDirectors.get(premisesId);
+    if (director) {
+      return director.evaluateStaffCandidate(roleId, candidate, {
+        ...options,
+        enabled: true,
+        ...(reqWorldId !== undefined ? { worldId: reqWorldId } : null),
+      });
+    }
+    const rp =
+      this._residentProfessions && typeof this._residentProfessions.matchStaffRole === 'function'
+        ? this._residentProfessions
+        : (this._residentProfessions = createResidentProfessions(
+            this.worldId ? { worldId: this.worldId } : {}
+          ));
+    const res = rp.matchStaffRole({
+      enabled: true,
+      authority: options?.authority ?? 'solo',
+      inRoom: options?.inRoom === true,
+      ...(reqWorldId !== undefined && reqWorldId !== null ? { worldId: reqWorldId } : null),
+      roleId,
+      premisesId,
+      candidate,
+      requireOnDuty: options?.requireOnDuty !== false,
+      requireWorkplaceSlot: options?.requireWorkplaceSlot === true,
+      ...(options?.observer !== undefined ? { observer: options.observer } : null),
+    });
+    return Object.freeze({
+      ...res,
+      premisesId,
+      slotAvailable: prem.maxStaffSlots > 0,
+      autoHired: false,
+      contractSigned: false,
+      grantsCraftSkill: false,
+      readOnly: true,
+    });
+  }
+
   hireGuildStaffForPremises(premisesId, candidateIdOrRole, options = {}) {
     const contract = this.leaseContracts.get(premisesId);
     if (!contract?.active) return { ok: false, reason: 'PREMISES_NOT_LEASED', premisesId };
+    if (options.verifyProfession === true || options.residentCandidate) {
+      const resId = isExactStaffIdentityId(options.residentId)
+        ? options.residentId
+        : isExactStaffIdentityId(options.residentCandidate?.residentId)
+          ? options.residentCandidate.residentId
+          : null;
+      if (resId) {
+        const existing = this.findStaffByResidentId(resId, options.worldId ?? this.worldId);
+        if (existing && existing.premisesId !== premisesId) {
+          return {
+            ok: false,
+            reason: 'RESIDENT_ALREADY_EMPLOYED_ELSEWHERE',
+            residentId: resId,
+            occupiedPremisesId: existing.premisesId,
+          };
+        }
+      }
+    }
     const { director } = this._ensureInteriorAndStaffDirector(premisesId);
     return director.hireGuildStaff(candidateIdOrRole, options);
   }
@@ -5841,6 +6276,29 @@ export class LeasablePremisesAndShopkeepingManager3D {
   inviteAcquaintanceNpcToPremises(premisesId, npcId, relationshipContext = {}) {
     const contract = this.leaseContracts.get(premisesId);
     if (!contract?.active) return { ok: false, accepted: false, reason: 'PREMISES_NOT_LEASED', premisesId };
+    if (relationshipContext.verifyProfession === true || relationshipContext.residentCandidate) {
+      const resId = isExactStaffIdentityId(relationshipContext.residentId)
+        ? relationshipContext.residentId
+        : isExactStaffIdentityId(relationshipContext.residentCandidate?.residentId)
+          ? relationshipContext.residentCandidate.residentId
+          : null;
+      if (resId) {
+        const existing = this.findStaffByResidentId(
+          resId,
+          relationshipContext.worldId ?? this.worldId
+        );
+        if (existing && existing.premisesId !== premisesId) {
+          return {
+            ok: false,
+            accepted: false,
+            reason: 'RESIDENT_ALREADY_EMPLOYED_ELSEWHERE',
+            residentId: resId,
+            occupiedPremisesId: existing.premisesId,
+            npcId,
+          };
+        }
+      }
+    }
     const { director } = this._ensureInteriorAndStaffDirector(premisesId);
     return director.inviteAcquaintanceNpc(npcId, relationshipContext);
   }

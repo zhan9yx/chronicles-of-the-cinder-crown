@@ -27,7 +27,27 @@
  *      banquet/auction/tavern/hearth gatherings, and night curfew bed rest (`sleeping_in_bed`).
  */
 
+import { createResidentProfessions } from '../domain/professions/ResidentProfessions.js';
+
 const _ENGINE_PRIVATE_VAULT = new WeakMap();
+const _DANGEROUS_ID_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const _PROFESSION_READ_ONLY_SIDE_EFFECTS = Object.freeze({
+  ordersCreated: false,
+  assetsGranted: false,
+  quotesIssued: false,
+  hostilityChanged: false,
+  passportWritten: false
+});
+
+function _isExactId(value) {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= 256 &&
+    value.trim() === value &&
+    !_DANGEROUS_ID_KEYS.has(value)
+  );
+}
 
 const _OPAQUE_SNAPSHOT_MAGIC = 'CCB19';
 const _OPAQUE_XOR_MASK = Uint8Array.from([
@@ -2328,6 +2348,8 @@ export class NpcLifePersona {
     );
     this.occupationId = occId;
     this.occupationLabelZh = occMeta.labelZh;
+    this.residentId = _isExactId(spec.residentId) ? spec.residentId : null;
+    this.worldId = _isExactId(spec.worldId) ? spec.worldId : null;
     this.settlementId = String(spec.settlementId || 'sunbend_market_town');
     this.settlementZoneType = String(spec.settlementZoneType || occMeta.defaultZone);
     this.streetBlockId = String(spec.streetBlockId || `${this.settlementId}_street_0`);
@@ -2606,6 +2628,10 @@ export class NpcDailyLifeRoutineDirector {
     this._pairChatCooldowns = new Map();
     this._elapsedSimSeconds = 0;
     this._tickCounter = 0;
+    this.worldId = _isExactId(options.worldId) ? options.worldId : null;
+    this._residentBindings = new Map();
+    this._npcToResident = new Map();
+    this._residentProfessions = options.residentProfessions || null;
 
     if (Array.isArray(options.personas)) {
       for (const p of options.personas) {
@@ -2619,6 +2645,12 @@ export class NpcDailyLifeRoutineDirector {
       personaInput instanceof NpcLifePersona ? personaInput : new NpcLifePersona(personaInput);
     this._personas.set(persona.npcId, persona);
     this.affinityEngine.registerNpcPersonaReference(persona);
+    if (persona.residentId) {
+      const bound = this.bindResident(persona.npcId, persona.residentId, {
+        ...(persona.worldId ? { worldId: persona.worldId } : null)
+      });
+      if (!bound.ok) persona.residentId = null;
+    }
 
     if (!this._runtimeStates.has(persona.npcId)) {
       const startAtWork = persona.occupationId === 'night_watchman';
@@ -2661,6 +2693,186 @@ export class NpcDailyLifeRoutineDirector {
 
   getAllPersonas() {
     return Array.from(this._personas.values());
+  }
+
+  _getResidentProfessions() {
+    if (
+      this._residentProfessions &&
+      typeof this._residentProfessions.resolveNpcLifeOccupation === 'function'
+    ) {
+      return this._residentProfessions;
+    }
+    this._residentProfessions = createResidentProfessions(
+      this.worldId ? { worldId: this.worldId } : {}
+    );
+    return this._residentProfessions;
+  }
+
+  /**
+   * Explicitly binds a legacy `npcId` persona to a canonical `residentId`.
+   * Never matches by `nameZh` and never overwrites an existing binding.
+   */
+  bindResident(npcId, residentId, options = {}) {
+    if (!_isExactId(npcId) || !_isExactId(residentId)) {
+      return Object.freeze({ ok: false, reason: 'invalid_id' });
+    }
+    if (!this._personas.has(npcId)) {
+      return Object.freeze({ ok: false, reason: 'unknown_npc' });
+    }
+    const rawWorld = options?.worldId;
+    if (rawWorld !== undefined && rawWorld !== null && !_isExactId(rawWorld)) {
+      return Object.freeze({ ok: false, reason: 'invalid_world_id' });
+    }
+    const effectiveWorldId = rawWorld ?? this.worldId ?? null;
+    if (this.worldId && effectiveWorldId && this.worldId !== effectiveWorldId) {
+      return Object.freeze({ ok: false, reason: 'cross_world_binding' });
+    }
+    const existingNpc = this._residentBindings.get(residentId);
+    if (existingNpc && existingNpc !== npcId) {
+      return Object.freeze({ ok: false, reason: 'duplicate_resident_binding' });
+    }
+    const existingRes = this._npcToResident.get(npcId);
+    if (existingRes && existingRes.residentId !== residentId) {
+      return Object.freeze({ ok: false, reason: 'duplicate_npc_binding' });
+    }
+    this._residentBindings.set(residentId, npcId);
+    this._npcToResident.set(npcId, Object.freeze({ residentId, worldId: effectiveWorldId }));
+    const persona = this._personas.get(npcId);
+    if (persona) {
+      persona.residentId = residentId;
+      if (effectiveWorldId) persona.worldId = effectiveWorldId;
+    }
+    return Object.freeze({ ok: true, npcId, residentId, worldId: effectiveWorldId });
+  }
+
+  unbindResident(npcId) {
+    if (!_isExactId(npcId)) return Object.freeze({ ok: false, released: false });
+    const entry = this._npcToResident.get(npcId);
+    if (!entry) return Object.freeze({ ok: true, released: false });
+    this._npcToResident.delete(npcId);
+    if (this._residentBindings.get(entry.residentId) === npcId) {
+      this._residentBindings.delete(entry.residentId);
+    }
+    const persona = this._personas.get(npcId);
+    if (persona) persona.residentId = null;
+    return Object.freeze({ ok: true, released: true });
+  }
+
+  getBoundResidentId(npcId) {
+    if (!_isExactId(npcId)) return null;
+    return this._npcToResident.get(npcId)?.residentId ?? null;
+  }
+
+  /**
+   * Read-only public occupation snapshot for an explicitly bound `residentId`.
+   * Excludes private bond vectors, numeric scores, and under-counter items.
+   */
+  getBoundResidentOccupation(residentId, worldId = null) {
+    if (!_isExactId(residentId)) return null;
+    const npcId = this._residentBindings.get(residentId);
+    if (!npcId) return null;
+    const binding = this._npcToResident.get(npcId);
+    if (!binding || binding.residentId !== residentId) return null;
+    const expectedWorld = _isExactId(worldId) ? worldId : null;
+    if (expectedWorld && binding.worldId && binding.worldId !== expectedWorld) {
+      return null;
+    }
+    const persona = this._personas.get(npcId);
+    if (!persona) return null;
+    const state = this._runtimeStates.get(npcId) || null;
+    const workAnchor = _isExactId(persona.workPos?.anchorType) ? persona.workPos.anchorType : null;
+    return Object.freeze({
+      npcId: persona.npcId,
+      residentId,
+      ...(binding.worldId ? { worldId: binding.worldId } : null),
+      occupationId: persona.occupationId,
+      occupationLabelZh: persona.occupationLabelZh,
+      routineStateId: state ? state.routineStateId : 'sleeping_in_bed',
+      isAsleepInBed: state ? Boolean(state.isAsleepInBed) : false,
+      isShelteringFromWeather: state ? Boolean(state.isShelteringFromWeather) : false,
+      ...(workAnchor ? { workPosAnchorId: workAnchor } : null)
+    });
+  }
+
+  /**
+   * Resolves a persona's legacy `occupationId` via the shared profession catalog.
+   * Guaranteed 0 numeric fields anywhere in the returned tree and 0 side effects.
+   */
+  queryResidentProfession(npcIdOrResidentId, options = {}) {
+    const rejectResult = (reason, bound, occId, occLabelZh) =>
+      Object.freeze({
+        ok: false,
+        bound,
+        reason,
+        occupationId: occId,
+        occupationLabelZh: occLabelZh,
+        professionId: null,
+        professionLabelZh: null,
+        kind: null,
+        ambiguous: false,
+        displayMode: occLabelZh ? 'legacy_only' : 'none',
+        displayLabelZh: occLabelZh,
+        grantsCraftSkill: false,
+        canOccupyWorkplace: false,
+        canProvidePostCapability: false,
+        canAdviseCraft: false,
+        onDuty: false,
+        readOnly: true,
+        sideEffects: _PROFESSION_READ_ONLY_SIDE_EFFECTS
+      });
+
+    if (!_isExactId(npcIdOrResidentId)) {
+      return rejectResult('invalid_id', false, null, null);
+    }
+    const byResident = options?.byResidentId === true;
+    const npcId = byResident
+      ? this._residentBindings.get(npcIdOrResidentId) || null
+      : (this._personas.has(npcIdOrResidentId) ? npcIdOrResidentId : null);
+    if (!npcId) {
+      return rejectResult(byResident ? 'missing_resident_binding' : 'unknown_npc', false, null, null);
+    }
+    const persona = this._personas.get(npcId);
+    const binding = this._npcToResident.get(npcId) || null;
+    if (options?.enabled !== true) {
+      return rejectResult(
+        'professions_disabled',
+        Boolean(binding),
+        persona.occupationId,
+        persona.occupationLabelZh
+      );
+    }
+    const state = this._runtimeStates.get(npcId) || null;
+    const workAnchor = _isExactId(persona.workPos?.anchorType) ? persona.workPos.anchorType : null;
+    const reqWorldId = _isExactId(options?.worldId)
+      ? options.worldId
+      : (binding?.worldId ?? this.worldId ?? undefined);
+    if (binding?.worldId && reqWorldId && binding.worldId !== reqWorldId) {
+      return rejectResult(
+        'cross_world_binding',
+        false,
+        persona.occupationId,
+        persona.occupationLabelZh
+      );
+    }
+    const rp = this._getResidentProfessions();
+    return rp.resolveNpcLifeOccupation({
+      occupationId: persona.occupationId,
+      occupationLabelZh: persona.occupationLabelZh,
+      npcId: persona.npcId,
+      residentId: binding ? binding.residentId : null,
+      explicitBinding: Boolean(binding),
+      ...(reqWorldId !== undefined ? { worldId: reqWorldId } : null),
+      enabled: true,
+      ...(options?.authority !== undefined ? { authority: options.authority } : null),
+      ...(options?.inRoom !== undefined ? { inRoom: options.inRoom } : null),
+      routineStateId: state ? state.routineStateId : 'sleeping_in_bed',
+      isAsleepInBed: state ? Boolean(state.isAsleepInBed) : false,
+      isShelteringFromWeather: state ? Boolean(state.isShelteringFromWeather) : false,
+      ...(workAnchor ? { workPosAnchorId: workAnchor } : null),
+      ...(options?.domainId !== undefined ? { domainId: options.domainId } : null),
+      ...(options?.floorId !== undefined ? { floorId: options.floorId } : null),
+      ...(options?.observer !== undefined ? { observer: options.observer } : null)
+    });
   }
 
   _areNpcsAcquainted(pA, pB) {
@@ -3457,6 +3669,17 @@ export class NpcDailyLifeRoutineDirector {
       persona
     });
 
+    const includeProfession = context?.includeProfession === true;
+    const profession = includeProfession
+      ? this.queryResidentProfession(String(npcId), {
+          enabled: context?.professionsEnabled === true,
+          authority: context?.authority,
+          inRoom: context?.inRoom,
+          worldId: context?.worldId,
+          observer: context?.observer
+        })
+      : undefined;
+
     return Object.freeze({
       npcId: String(npcId),
       nameZh: persona ? persona.nameZh : demeanor.npcNameZh,
@@ -3469,7 +3692,8 @@ export class NpcDailyLifeRoutineDirector {
       routineStateId: state ? state.routineStateId : 'working_at_station',
       activeSpecializedBuildingId: state ? state.activeSpecializedBuildingId : null,
       ambientBubbleZh: state ? state.ambientBubbleZh : null,
-      demeanor
+      demeanor,
+      ...(includeProfession ? { profession } : null)
     });
   }
 

@@ -1,6 +1,7 @@
 import { LivingNpcEngine } from '../ai/npc/LivingNpcEngine.js';
 import { WitnessAndDisposition } from '../ai/npc/WitnessAndDisposition.js';
 import { gpToCp } from '../domain/economy/EconomyLedger.js';
+import { createResidentProfessions } from '../domain/professions/ResidentProfessions.js';
 import { SpatialDomainId } from '../physics/SurfaceTypes.js';
 import { createCharacter } from '../rules/DnD5eCombatAndSpells.js';
 import { ResidentScene } from './ResidentScene.js';
@@ -53,11 +54,72 @@ function readOwnValue(obj, key) {
   return { found: true, value: desc.value };
 }
 
+const DISABLED_PROFESSION_SIDE_EFFECTS = Object.freeze({
+  ordersCreated: false,
+  assetsGranted: false,
+  quotesIssued: false,
+  hostilityChanged: false,
+  passportWritten: false,
+});
+const DISABLED_PROFESSION_QUERY = Object.freeze({
+  ok: false,
+  reason: 'professions_disabled',
+  enabled: false,
+  bound: false,
+  canAdviseCraft: false,
+  canProvidePostCapability: false,
+  canOccupyWorkplace: false,
+  canOccupyCraftWorkshop: false,
+  adviceMode: 'none',
+  hints: Object.freeze([]),
+  readOnly: true,
+  sideEffects: DISABLED_PROFESSION_SIDE_EFFECTS,
+});
+const DISABLED_PROFESSION_HINTS = Object.freeze({
+  ok: false,
+  reason: 'professions_disabled',
+  adviceMode: 'none',
+  canAdviseCraft: false,
+  canProvidePostCapability: false,
+  canOccupyWorkplace: false,
+  legacyDisplayLabelZh: null,
+  summaryZh: null,
+  hints: Object.freeze([]),
+  facts: Object.freeze([]),
+  options: Object.freeze([]),
+  readOnly: true,
+  sideEffects: DISABLED_PROFESSION_SIDE_EFFECTS,
+});
+
 function readSeedResidents(container) {
   const seed = readOwnValue(container, 'seed');
   if (!seed.found || !seed.value || typeof seed.value !== 'object') return undefined;
   const flag = readOwnValue(seed.value, 'residents');
   return flag.found && typeof flag.value === 'boolean' ? flag.value : undefined;
+}
+
+function readSeedGrowthProfessions(container) {
+  const seed = readOwnValue(container, 'seed');
+  if (!seed.found || !seed.value || typeof seed.value !== 'object' || Array.isArray(seed.value)) {
+    return undefined;
+  }
+  const growth = readOwnValue(seed.value, 'growth');
+  if (!growth.found) return undefined;
+  if (growth.value === false || growth.value === null) return false;
+  if (typeof growth.value !== 'object' || Array.isArray(growth.value)) return false;
+  const flag = readOwnValue(growth.value, 'professions');
+  return flag.found && flag.value === true;
+}
+
+function readGrowthPort(container, key) {
+  if (!container || typeof container !== 'object') return undefined;
+  const gp = readOwnValue(container, 'growthPorts');
+  if (gp.found && gp.value && typeof gp.value === 'object' && !Array.isArray(gp.value)) {
+    const inner = readOwnValue(gp.value, key);
+    if (inner.found && inner.value !== undefined) return inner.value;
+  }
+  const direct = readOwnValue(container, key);
+  return direct.found ? direct.value : undefined;
 }
 
 function compareCodePoint(a, b) {
@@ -159,6 +221,8 @@ export class ResidentInteractions {
     this._blockedTargets = new Map();
     this._lastActions = new Map();
     this._execStats = { moves: 0, arrivals: 0, signals: 0, blocked: 0, deferred: 0, rejected: 0, stale: 0 };
+    this._residentProfessions = null;
+    this._pendingTalkKnownMaterials = undefined;
 
     this.scene = new ResidentScene(game, this.ports);
     this.worldId = this.scene.getWorldId();
@@ -260,6 +324,272 @@ export class ResidentInteractions {
     if (fromPorts !== undefined) return fromPorts;
     const fromWorld = readSeedResidents(this.game?.worldPorts);
     return fromWorld === true;
+  }
+
+  #isProfessionsEnabled() {
+    const fromPorts = readSeedGrowthProfessions(this.ports);
+    if (fromPorts !== undefined) return fromPorts;
+    const fromWorld = readSeedGrowthProfessions(this.game?.worldPorts);
+    return fromWorld === true;
+  }
+
+  #currentProfessionAuthority() {
+    const session = this.game?.multiplayerRuntime?.session;
+    const inRoom = Boolean(session?.roomId);
+    if (inRoom) {
+      const role = session.role ?? session.authority;
+      if (role === 'guest' || role === 'host') return { authority: role, inRoom: true };
+      return { authority: session.isHost === false ? 'guest' : 'host', inRoom: true };
+    }
+    const seedAuth = this.game?.seedSession?.authority;
+    if (seedAuth === 'guest' || seedAuth === 'host' || seedAuth === 'solo') {
+      return { authority: seedAuth, inRoom: false };
+    }
+    const portAuth = readOwnValue(this.ports, 'authority');
+    if (portAuth.found && (portAuth.value === 'guest' || portAuth.value === 'host' || portAuth.value === 'solo')) {
+      return { authority: portAuth.value, inRoom: false };
+    }
+    return { authority: 'solo', inRoom: false };
+  }
+
+  #lookupGrowthPort(key) {
+    const fromPorts = readGrowthPort(this.ports, key);
+    if (fromPorts !== undefined) return fromPorts;
+    return readGrowthPort(this.game?.worldPorts, key);
+  }
+
+  #getResidentProfessions() {
+    const injected = this.#lookupGrowthPort('residentProfessions');
+    if (injected && typeof injected.queryResident === 'function' && typeof injected.buildDialogueHints === 'function') {
+      return injected;
+    }
+    if (!this._residentProfessions) {
+      const progress = this.#lookupGrowthPort('professionProgress');
+      const hasProgress = progress && (typeof progress === 'function' || typeof progress.read === 'function');
+      this._residentProfessions = createResidentProfessions({
+        worldId: this.worldId,
+        ...(hasProgress ? { progress } : null),
+      });
+    }
+    return this._residentProfessions;
+  }
+
+  #buildProfessionQuery(npcId, options = {}) {
+    const { authority, inRoom } = this.#currentProfessionAuthority();
+    const base = {
+      enabled: true,
+      authority,
+      inRoom,
+      worldId: this.worldId,
+    };
+    if (authority === 'guest' || inRoom) return base;
+    if (typeof npcId !== 'string' || npcId.length === 0 || npcId.trim() !== npcId) {
+      return { ...base, residentId: null };
+    }
+    const binding = this.scene.get(npcId);
+    if (!binding) {
+      const conflict = this.scene.getConflicts().find(
+        c => c.actorId === npcId && c.reason === 'duplicate_resident_binding',
+      );
+      if (conflict && typeof conflict.residentId === 'string') {
+        return {
+          ...base,
+          actorId: npcId,
+          residentId: conflict.residentId,
+          binding: { actorId: npcId, residentId: conflict.residentId, worldId: this.worldId, duplicate: true },
+        };
+      }
+      const rawEntity = this.visible.get(npcId) ?? this.game.worldEntities?.find(e => e?.id === npcId);
+      const rawResId = typeof rawEntity?.residentId === 'string' && rawEntity.residentId.trim() === rawEntity.residentId
+        && rawEntity.residentId.length > 0 ? rawEntity.residentId : null;
+      if (rawResId) {
+        return {
+          ...base,
+          actorId: npcId,
+          residentId: rawResId,
+          binding: { actorId: npcId, residentId: rawResId, worldId: this.worldId, populationBound: false },
+        };
+      }
+      return { ...base, actorId: npcId, residentId: null };
+    }
+
+    const explicitResidentId = binding.residentId;
+    if (!explicitResidentId) {
+      return {
+        ...base,
+        actorId: npcId,
+        residentId: null,
+        binding: { actorId: npcId, residentId: null, worldId: binding.worldId, populationBound: false },
+      };
+    }
+
+    const entity = binding.entity ?? this.visible.get(npcId) ?? null;
+    const def = this.defs.get(npcId) ?? null;
+    const live = binding.populationBound ? this.scene.readLivingResident(explicitResidentId) : null;
+
+    let rawSchedule = null;
+    if (this.ports.schedules) {
+      rawSchedule = this.ports.schedules.getResidentSchedule?.(explicitResidentId)
+        ?? this.ports.schedules.scheduleAt?.(live?.scheduleId ?? def?.scheduleId ?? explicitResidentId, this._lastFrame)
+        ?? null;
+    }
+    if (!rawSchedule) rawSchedule = live?.currentSchedule ?? def?.currentSchedule ?? null;
+    const adjustedSchedule = this.#applyDutyToSlot(npcId, rawSchedule);
+
+    const rawDuty = this._dutyState.get(npcId);
+    let duty = null;
+    if (rawDuty && typeof rawDuty.onDuty === 'boolean') {
+      duty = {
+        onDuty: rawDuty.onDuty,
+        ...(typeof rawDuty.postSlotId === 'string' && rawDuty.postSlotId.trim() === rawDuty.postSlotId
+          && rawDuty.postSlotId.length > 0 ? { postSlotId: rawDuty.postSlotId } : null),
+      };
+    } else if (typeof entity?.onDuty === 'boolean') {
+      duty = {
+        onDuty: entity.onDuty,
+        ...(typeof entity.postSlotId === 'string' && entity.postSlotId.trim() === entity.postSlotId
+          && entity.postSlotId.length > 0 ? { postSlotId: entity.postSlotId } : null),
+      };
+    }
+
+    let npcLife = options.npcLife !== undefined ? options.npcLife : null;
+    if (options.npcLife === undefined) {
+      try {
+        const readNpcLife = this.#lookupGrowthPort('readNpcLife');
+        if (typeof readNpcLife === 'function') {
+          npcLife = readNpcLife(explicitResidentId, npcId) ?? null;
+        } else if (typeof this.game?.npcLifeDirector?.getBoundResidentOccupation === 'function') {
+          npcLife = this.game.npcLifeDirector.getBoundResidentOccupation(explicitResidentId, this.worldId) ?? null;
+        }
+      } catch {
+        npcLife = null;
+      }
+    }
+
+    let employment = options.employment !== undefined ? options.employment : null;
+    if (options.employment === undefined) {
+      try {
+        const readEmployment = this.#lookupGrowthPort('readEmployment');
+        if (typeof readEmployment === 'function') {
+          employment = readEmployment(explicitResidentId, npcId) ?? null;
+        } else if (typeof this.game?.premisesManager?.findStaffByResidentId === 'function') {
+          employment = this.game.premisesManager.findStaffByResidentId(explicitResidentId, this.worldId) ?? null;
+        }
+      } catch {
+        employment = null;
+      }
+    }
+
+    const domainId = binding.domainId;
+    const floorId = binding.floorId;
+    const location = { domainId, floorId };
+    const workplaceSlotId = options.targetWorkplaceSlotId
+      ?? duty?.postSlotId
+      ?? live?.workplaceSlotId
+      ?? employment?.assignedPlacementId
+      ?? null;
+    if (entity && typeof workplaceSlotId === 'string' && workplaceSlotId.length > 0) {
+      const anchorMap = this.scene.collectAnchors(npcId, this._lastFrame, {
+        entity,
+        live,
+        schedule: adjustedSchedule,
+        dutyState: rawDuty ?? null,
+      });
+      if (anchorMap.has(workplaceSlotId)) {
+        const anchor = anchorMap.get(workplaceSlotId);
+        location.workplaceSlotId = workplaceSlotId;
+        location.workplaceDomainId = anchor.domainId;
+        location.workplaceFloorId = anchor.floorId;
+        location.currentAnchorId = this.scene.findCurrentAnchorId(
+          binding.position, domainId, floorId, anchorMap, workplaceSlotId,
+        );
+      } else if (adjustedSchedule?.locationSlotId !== undefined) {
+        location.currentAnchorId = adjustedSchedule.locationSlotId;
+      }
+    } else if (adjustedSchedule?.locationSlotId !== undefined) {
+      location.currentAnchorId = adjustedSchedule.locationSlotId;
+    }
+
+    const hero = this.game?.party?.[0] ?? null;
+    const observer = options.observer !== undefined
+      ? options.observer
+      : (hero ? { domainId: readDomainId(hero), floorId: readFloorId(hero) } : undefined);
+
+    let knownMaterials = options.knownMaterials;
+    if (knownMaterials === undefined) {
+      const readKnownMaterials = this.#lookupGrowthPort('readKnownMaterials');
+      if (typeof readKnownMaterials === 'function') {
+        knownMaterials = readKnownMaterials(npcId, hero?.id ?? null);
+      }
+    }
+
+    const isAlive = Boolean(
+      entity && !entity.removed && entity.alive !== false
+      && entity.animState !== 'dead' && !this._protectedDown.has(npcId),
+    );
+    const stance = this.#effectiveStance(npcId);
+    const controller = this.brain.get(npcId)?.controller ?? this.scene.getController(npcId) ?? 'npc_ai';
+    const dispId = live?.professionId ?? def?.professionId ?? entity?.professionId ?? null;
+
+    return {
+      ...base,
+      actorId: npcId,
+      residentId: explicitResidentId,
+      binding: {
+        worldId: binding.worldId,
+        actorId: binding.actorId,
+        residentId: explicitResidentId,
+        populationBound: binding.populationBound === true,
+        domainId,
+        floorId,
+        epoch: binding.epoch,
+      },
+      ...(live ? { resident: live } : null),
+      ...(npcLife ? { npcLife } : null),
+      ...(employment ? { employment } : null),
+      ...(adjustedSchedule ? { schedule: adjustedSchedule } : null),
+      ...(duty ? { duty } : null),
+      location,
+      ...(observer !== undefined ? { observer } : null),
+      ...(typeof dispId === 'string' && dispId.length > 0 ? { dispositionProfessionId: dispId } : null),
+      ...(knownMaterials !== undefined ? { knownMaterials } : null),
+      ...(options.knownFacts !== undefined ? { knownFacts: options.knownFacts } : null),
+      ...(options.includeProgress === true ? { includeProgress: true } : null),
+      ...(options.targetWorkplaceKind !== undefined ? { targetWorkplaceKind: options.targetWorkplaceKind } : null),
+      ...(options.targetWorkplaceSlotId !== undefined ? { targetWorkplaceSlotId: options.targetWorkplaceSlotId } : null),
+      isAlive,
+      stance,
+      controller,
+    };
+  }
+
+  /**
+   * Read-only resident profession query gated by `seed.growth.professions === true`.
+   * Resolves solely via explicit `residentId` bindings; never alters state, orders,
+   * assets, quotes, hostility, or legacy `professionId` disposition baselines.
+   */
+  queryProfession(npcId, options = {}) {
+    if (!this.#isProfessionsEnabled()) return DISABLED_PROFESSION_QUERY;
+    const rp = this.#getResidentProfessions();
+    return rp.queryResident(this.#buildProfessionQuery(npcId, options));
+  }
+
+  /**
+   * Read-only dialogue hint query gated by `seed.growth.professions === true`.
+   * Returns empty hints when disabled, in guest/room sessions, cross-floor,
+   * unbound/impostor, or off-duty.
+   */
+  getProfessionHints(npcId, options = {}) {
+    if (!this.#isProfessionsEnabled()) return DISABLED_PROFESSION_HINTS;
+    const rp = this.#getResidentProfessions();
+    const query = this.#buildProfessionQuery(npcId, options);
+    const def = this.defs.get(npcId);
+    const ceiling = options.ceiling ?? def?.ceiling ?? 'L1';
+    return rp.buildDialogueHints({
+      ...query,
+      ceiling,
+      speakerActorId: typeof npcId === 'string' && npcId.trim() === npcId && npcId.length > 0 ? npcId : null,
+    });
   }
 
   #resolveChooseIntent() {
@@ -393,12 +723,34 @@ export class ResidentInteractions {
     const base = this.ports.dialogue?.contextFor?.(actorId, frame, playerId, originalNpcId) ?? {};
     const binding = this.scene.get(actorId);
     const overlay = binding?.questOverlay;
-    if (!overlay || (overlay.facts.length === 0 && overlay.options.length === 0)) return base;
-    // Preserve author knownBy lists and layer limits verbatim; never widen secrets.
+    let facts = base.facts;
+    let options = base.options;
+    let changed = false;
+    if (overlay && (overlay.facts.length > 0 || overlay.options.length > 0)) {
+      // Preserve author knownBy lists and layer limits verbatim; never widen secrets.
+      facts = mergeById(facts, overlay.facts);
+      options = mergeById(options, overlay.options);
+      changed = true;
+    }
+    if (this.#isProfessionsEnabled()) {
+      const knownMaterials = this._pendingTalkKnownMaterials !== undefined
+        ? this._pendingTalkKnownMaterials
+        : base.knownMaterials;
+      const hintRes = this.getProfessionHints(actorId, {
+        ...(knownMaterials !== undefined ? { knownMaterials } : null),
+        ...(facts !== undefined ? { knownFacts: facts } : null),
+      });
+      if (hintRes.ok && hintRes.facts.length > 0) {
+        facts = mergeById(facts, hintRes.facts);
+        options = mergeById(options, hintRes.options);
+        changed = true;
+      }
+    }
+    if (!changed) return base;
     return {
       ...base,
-      facts: mergeById(base.facts, overlay.facts),
-      options: mergeById(base.options, overlay.options),
+      facts,
+      options,
     };
   }
 
@@ -1566,28 +1918,51 @@ export class ResidentInteractions {
     }
 
     if (verb === 'talk') {
-      const r = this.brain.interact({
-        commandId,
-        actorId: hero.id,
-        npcId,
-        verb,
-        expectedRevision: this.revision,
-        ...(readTrimmed(options.optionId) ? { optionId: readTrimmed(options.optionId) } : null),
-      });
+      const professionsEnabled = this.#isProfessionsEnabled();
+      const prevKnownMaterials = this._pendingTalkKnownMaterials;
+      if (professionsEnabled && options.knownMaterials !== undefined) {
+        this._pendingTalkKnownMaterials = options.knownMaterials;
+      }
+      let r;
+      try {
+        r = this.brain.interact({
+          commandId,
+          actorId: hero.id,
+          npcId,
+          verb,
+          expectedRevision: this.revision,
+          ...(readTrimmed(options.optionId) ? { optionId: readTrimmed(options.optionId) } : null),
+        });
+      } finally {
+        this._pendingTalkKnownMaterials = prevKnownMaterials;
+      }
       if (!r.ok) return r;
-      if (e.authored || binding.questOverlay) g.hud?.showRegionBanner?.(e.name, r.value.dialogue.lineZh);
-      else g._interactWithEntityNow?.(e);
+      const isProfHintOption = professionsEnabled
+        && typeof options.optionId === 'string'
+        && options.optionId.startsWith('prof_hint:');
+      if (e.authored || binding.questOverlay || isProfHintOption) {
+        g.hud?.showRegionBanner?.(e.name, r.value.dialogue.lineZh);
+      } else {
+        g._interactWithEntityNow?.(e);
+      }
+      const extra = {};
       if (binding.questBinding) {
-        return {
-          ...r,
-          questBinding: {
-            questId: binding.questBinding.questId,
-            titleZh: binding.questBinding.titleZh,
-            authorized: binding.questBinding.authorizedActorId === npcId,
-          },
+        extra.questBinding = {
+          questId: binding.questBinding.questId,
+          titleZh: binding.questBinding.titleZh,
+          authorized: binding.questBinding.authorizedActorId === npcId,
         };
       }
-      return r;
+      if (professionsEnabled) {
+        const speakerId = readTrimmed(r.value?.dialogue?.actorId) ?? npcId;
+        const hintRes = this.getProfessionHints(speakerId, {
+          ...(options.knownMaterials !== undefined ? { knownMaterials: options.knownMaterials } : null),
+        });
+        if (hintRes.ok && hintRes.hints.length > 0) {
+          extra.professionHints = hintRes.hints;
+        }
+      }
+      return Object.keys(extra).length > 0 ? { ...r, ...extra } : r;
     }
 
     const r = this.brain.interact({ commandId, actorId: hero.id, npcId, verb, expectedRevision: this.revision });
@@ -2015,6 +2390,16 @@ export class ResidentInteractions {
       choices.push({ label: `谈起委托：${binding.questBinding.titleZh}`, onSelect: () => runChoice('talk', { quest: true }) });
     }
     choices.push({ label: '交谈', onSelect: () => runChoice('talk') });
+    if (this.#isProfessionsEnabled()) {
+      const hintRes = this.getProfessionHints(e.id);
+      if (hintRes.ok && hintRes.options.length > 0) {
+        const firstOption = hintRes.options[0];
+        choices.push({
+          label: firstOption.labelZh || '请教手艺',
+          onSelect: () => runChoice('talk', { optionId: firstOption.id }),
+        });
+      }
+    }
     const tradeCaps = this.describeTrade(e.id);
     if (tradeCaps.hasPersonal) {
       choices.push({ label: '个人交易', onSelect: () => runChoice('trade', { mode: 'personal' }) });
