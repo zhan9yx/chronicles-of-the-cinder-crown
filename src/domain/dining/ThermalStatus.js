@@ -164,6 +164,9 @@ export function sampleMealTemperature(status, gameSec, ambientC) {
   return projectMealTemperature(queried.projection, ambientC);
 }
 
+// Single raw-thermal travel mapping shared by MealProjection.projectMealEffects and
+// kept exported for existing callers until src/main.js and legacy thermal tests migrate.
+// Do not call this as a second fallback decision path when authoritative status is absent.
 export function mealTravelEffect(status, gameSec, ambientC) {
   const active = activeMealTemperature(status, gameSec);
   if (active?.kind === 'warm') return 'warmth';
