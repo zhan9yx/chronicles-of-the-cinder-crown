@@ -1,4 +1,4 @@
-# 总控执行单 · 唯一入口路由与生产规范
+# 总控执行单 / 唯一入口路由与生产规范
 
 ## 0. Subagent 唯一入口路由与拓展反馈规范
 
@@ -6,26 +6,27 @@
 
 | 任务类型 | 目标 Workflow / 必读规范 | 允许写入范围 | 必跑验收 / 交接 |
 |---|---|---|---|
+| **Turn 22 底层世界模型与核心引擎** | [21 二审与专项放行](#turn-21-review)、[22 入口](#turn-22)、[方案与 AC2 裁决](TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md) | [37 席写锁](engineering/astra_turn22_fleet.json)，宿主隔离 share 分波，末波 AK 单线程 Astra | 定向双严检和拒绝回放，逐包复核合入，重型门禁由宿主串行。素材放行按二审，扩展包仍关闭 |
 | **Turn 21 个体成长、副职业与涌现动作** | [20 二审](#turn-20-review)、[21 入口](#turn-21)、[接口与 49 族矩阵](TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md)、[21AG 终审与退回](#turn-21ag) | [逐席授权表](engineering/astra_turn21_fleet.json)，宿主隔离 share 分波，AG 单线程 Astra | 前波复核合入后再开下一波。逐席定向回归与双严检，宿主串行全库。生物核查及派发先过本轮放行条件 |
 | **Turn 20 通用世界与 NPC AI** | [19 二审](#turn-19-review)、[20 入口](#turn-20)、[20U 终审](#turn-20u)、[方案及接口](TURN20_SEED_AND_NPC_AI_PLAN.md) | 只按 [A–U 逐文件授权](engineering/astra_turn20_fleet.json)。宿主隔离 Neon，前波合入再开下一波，U 为单线程 Astra | 先关两项 P0。每席定向回归和双严检，U 查非测试消费者与跨系统回执，宿主统一串行终验 |
 | **通用世界接线与下一轮引擎扩展** | [Turn 18 框架](UNIVERSAL_WORLD_FRAMEWORK_PLAN.md) §4–5、[18B 复审](#turn-18b)、[Turn 19](TURN19_SEED_PLAN.md)、[19O 复审](#turn-19o) | 按 [18 席位表](engineering/astra_turn18_fleet.json) 或 [19 席位表](engineering/astra_turn19_fleet.json) 的单席精确授权。低额度模式由宿主按 AGENTS.md §2 临时锁定 Neon，Astra 单线程收口 | 每席定向测试和双严检，逐包人工审查实际调用和拒绝路径。宿主串行跑 §5，旧资产另按 Skill 20 签收 |
 | **所有新作、返工与批注二审** | [Skill 20](voxel_v3_skills/20_LOCAL_ASSET_REVIEW.md)、[第三批诊断](TURN17_WORLD_REVIEW.md)、[逐件检查](review_annotations/batch_20261216_03_review.json)、[实建清单](review_annotations/batch_20261216_03_inventory.json) | 作者只写指定新模块、旁单与证据，主控锁计划、集成与签收，独立复验人负责本地 Hydrogen 记录 | 精确 ID、双档实建、用途实测、同场截图、本地 Hydrogen、独立签收全部完成才交用户 |
-| **核心引擎 / 架构重构 / 协议拓展** | [架构审计](PROJECT_ARCHITECTURE_AUDIT.md) · [Astra 会话登记](ASTRA_SESSION_REGISTRY.md) | **仅限 Astra（`01a277a9` 及其直派席位）** 维护核心 `src/**`（除 `src/dev/**`、`src/content/**`） | `eng:health`、`eng:contracts`、`tests/*.test.js`、`build` |
-| **Turn 14 世界底座、剧情与审批工具** | [复审决策](TURN13_WORLD_REVIEW.md) · [18 席工单](ASTRA_TURN13_WORKPACKAGES.md) | [清单](engineering/astra_turn13_fleet.json)已收件，主控维护既有入口和跨席测试 | `eng:fleet -- --wave all`、`eng:review`、`tests/turn14-*.test.js`、双严检 |
+| **核心引擎 / 架构重构 / 协议拓展** | [架构审计](PROJECT_ARCHITECTURE_AUDIT.md)、[Astra 会话登记](ASTRA_SESSION_REGISTRY.md) | **仅限 Astra（`01a277a9` 及其直派席位）** 维护核心 `src/**`（除 `src/dev/**`、`src/content/**`） | `eng:health`、`eng:contracts`、`tests/*.test.js`、`build` |
+| **Turn 14 世界底座、剧情与审批工具** | [复审决策](TURN13_WORLD_REVIEW.md)、[18 席工单](ASTRA_TURN13_WORKPACKAGES.md) | [清单](engineering/astra_turn13_fleet.json)已收件，主控维护既有入口和跨席测试 | `eng:fleet -- --wave all`、`eng:review`、`tests/turn14-*.test.js`、双严检 |
 | **Turn 16 动作、交互和巨构接入** | [逐条复审](TURN15_WORLD_REVIEW.md) 和 [A–P 接口](ASTRA_TURN15_WORKPACKAGES.md) | Astra 会话内直接分波，按[路径表](engineering/astra_turn15_fleet.json)复核归属。主线程持共享入口 | `eng:fleet -- --wave all`、`tests/turn16-*.test.js`、双严检、合流后串行全量验收 |
 | **超高、多翼或超大占地建筑群** | [Skill 19](voxel_v3_skills/19_COMPLEX_BUILDINGS_AND_PRECINCTS.md) 与 01、08、15 | 主控持总图、地址与场址。每席一个新模块，CX 与 LA 分锁 | `eng:complex` 验布局，首件、两层转角、整址试走、成本与独立签收分开 |
 | **展馆第二批动作与交互** | [原话定位](review_annotations/batch_20261216_02_indexed.md) 和 [逐件清单](review_annotations/batch_20261216_02_review.json)，按用途读 00、02、04、11、12、13、16、17 | 工厂交新增模块与证据。主控持驱动、绑定和展馆接线 | `eng:pose-sample`、`eng:atoms`、`eng:review`、实机过程与独立复验 |
-| **展馆第一批世界用途二审** | [原话定位](review_annotations/batch_20261216_01_indexed.md) · [复验清单](review_annotations/batch_20261216_01_review.json) · Skills 00、01、05、08、09、15、16 | 主控持收件记录，持锁工厂改指定件，前端单独维护展馆标记 | 同 ID 已提交保留回看，改文重核。每件实建测量、同场实拍、独立审核分别签收 |
-| **大建筑一步到位精雕（LA01 等）** | [LA01 派工单](voxel_v3/SESSION2_LARGE_BUILDING_DISPATCH.md) · [Skill 15](voxel_v3_skills/15_LARGE_BUILDING_DETAIL_AND_REVIEW.md) · [Skill 18](voxel_v3_skills/18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md) | 独占单栋独立 `.js` 模块（每席严限 **1 栋**） | `eng:architecture -- --strict` + 实拍 `review.json` |
-| **常规体素精细化（W04–W13 等）** | [收官派工单](voxel_v3/SESSION2_FINAL_POLISH_DISPATCH.md) · [Skill 00](voxel_v3_skills/00_CORE_VOXEL_V3_AND_ADMISSION_STANDARD.md) · [Skill 18](voxel_v3_skills/18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md) | 获锁的 `src/content/packs/**` 指定 ID（严守 `每席上限`） | `eng:v3-admission --strict-v3`、`eng:v3-scan`、`eng:debt` |
-| **独立生物专场（30 族基础与变体）** | [Skill 17](voxel_v3_skills/17_CREATURE_FAMILIES_AND_VARIANTS.md) · Skills `11–14` · `FamilyCatalog` | 原素材席移交后的指定生物包（每席 **1 只/1 变体**） | `eng:atoms --require family`、`FamilyCoverage` 同机位证据 |
-| **原子构件与交互拆件专波** | [Skill 16](voxel_v3_skills/16_ATOMIC_ASSETS_AND_INTERACTION_PORTS.md) · [Skill 18](voxel_v3_skills/18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md) | 指定家具/架具包（空架与物品解耦，仅交纯数据 `atomicSpec`） | `eng:atoms --require host/item`、`eng:fused`、争用/读档实测 |
+| **展馆第一批世界用途二审** | [原话定位](review_annotations/batch_20261216_01_indexed.md)、[复验清单](review_annotations/batch_20261216_01_review.json)、Skills 00、01、05、08、09、15、16 | 主控持收件记录，持锁工厂改指定件，前端单独维护展馆标记 | 同 ID 已提交保留回看，改文重核。每件实建测量、同场实拍、独立审核分别签收 |
+| **大建筑一步到位精雕（LA01 等）** | [LA01 派工单](voxel_v3/SESSION2_LARGE_BUILDING_DISPATCH.md)、[Skill 15](voxel_v3_skills/15_LARGE_BUILDING_DETAIL_AND_REVIEW.md)、[Skill 18](voxel_v3_skills/18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md) | 独占单栋独立 `.js` 模块（每席严限 **1 栋**） | `eng:architecture -- --strict` + 实拍 `review.json` |
+| **常规体素精细化（W04–W13 等）** | [收官派工单](voxel_v3/SESSION2_FINAL_POLISH_DISPATCH.md)、[Skill 00](voxel_v3_skills/00_CORE_VOXEL_V3_AND_ADMISSION_STANDARD.md)、[Skill 18](voxel_v3_skills/18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md) | 获锁的 `src/content/packs/**` 指定 ID（严守 `每席上限`） | `eng:v3-admission --strict-v3`、`eng:v3-scan`、`eng:debt` |
+| **独立生物专场（30 族基础与变体）** | [Skill 17](voxel_v3_skills/17_CREATURE_FAMILIES_AND_VARIANTS.md)、Skills `11–14`、`FamilyCatalog` | 原素材席移交后的指定生物包（每席 **1 只/1 变体**） | `eng:atoms --require family`、`FamilyCoverage` 同机位证据 |
+| **原子构件与交互拆件专波** | [Skill 16](voxel_v3_skills/16_ATOMIC_ASSETS_AND_INTERACTION_PORTS.md)、[Skill 18](voxel_v3_skills/18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md) | 指定家具/架具包（空架与物品解耦，仅交纯数据 `atomicSpec`） | `eng:atoms --require host/item`、`eng:fused`、争用/读档实测 |
 | **阶段 A 纯短篇小说** | [短篇创作](SHORT_STORY_CRAFT_SKILL.md)和本篇需要的地方背景 | 写手只交 `docs/quest_stories/<主题>/<篇名>.md`，设定编辑另交 `.world.json` | `eng:world -- --stories` 核对词条和正文，初稿可暂不定级 |
-| **独立选稿** | [选稿页](SHORT_STORY_SELECTION.md) · [录用记录](world_bible/REGISTRY_AND_SESSION3.md) | 独立编辑盲读小说后，在入选稿的旁单填写 `selection` | 摘原句说明为什么值得推荐，核对正文版本。预估体量不代表录用 |
-| **阶段 B 任务改编与入包** | [任务改编 v4.1](SEED_QUEST_AUTHORING_SKILL.md) · [按行动定级](world_bible/REGISTRY_AND_SESSION3.md) | 入选稿旁单、`docs/quest_scripts/**`、`src/content/quest_packs/seed_*.js` | `eng:world`、`eng:quest-scripts`、`eng:quests`、`eng:quest-assets` |
+| **独立选稿** | [选稿页](SHORT_STORY_SELECTION.md)、[录用记录](world_bible/REGISTRY_AND_SESSION3.md) | 独立编辑盲读小说后，在入选稿的旁单填写 `selection` | 摘原句说明为什么值得推荐，核对正文版本。预估体量不代表录用 |
+| **阶段 B 任务改编与入包** | [任务改编 v4.1](SEED_QUEST_AUTHORING_SKILL.md)、[按行动定级](world_bible/REGISTRY_AND_SESSION3.md) | 入选稿旁单、`docs/quest_scripts/**`、`src/content/quest_packs/seed_*.js` | `eng:world`、`eng:quest-scripts`、`eng:quests`、`eng:quest-assets` |
 | **整线编排与试玩** | [剧情、幕、系列与任务](world_bible/REGISTRY_AND_SESSION3.md#storyline) | Session 3 整线编辑按获批稿另交编排旁单，Astra 维护主线接入 | 校验因果和视角，同世界玩到收束，再走早退和跨幕读档。用 `eng:quests` 校验正式编排和现场旁单 |
-| **通用世界观与词条注册库维护** | [设定与试读](world_bible/REGISTRY_AND_SESSION3.md) · [语言审校记录](world_bible/HYDROGEN_LORE_PROSE_AUDIT.md) | `src/content/world_registry/{00..40}`、`docs/world_bible/**` | `eng:world`、`tests/world-registry.test.js`（禁 AI 腔/生僻词） |
-| **展馆前端 / 移动端画廊与批注系统** | Google 官方前端设计规范 · `src/dev/showcase/**` | `src/dev/showcase/**`、`src/dev/{assetViewerApp,worldChronicleApp}.js`、`*.html` | `tests/wp/L10-04/*.test.js`、`build:pages`、手机+桌面实拍 |
+| **通用世界观与词条注册库维护** | [设定与试读](world_bible/REGISTRY_AND_SESSION3.md)、[语言审校记录](world_bible/HYDROGEN_LORE_PROSE_AUDIT.md) | `src/content/world_registry/{00..40}`、`docs/world_bible/**` | `eng:world`、`tests/world-registry.test.js`（禁 AI 腔/生僻词） |
+| **展馆前端 / 移动端画廊与批注系统** | Google 官方前端设计规范、`src/dev/showcase/**` | `src/dev/showcase/**`、`src/dev/{assetViewerApp,worldChronicleApp}.js`、`*.html` | `tests/wp/L10-04/*.test.js`、`build:pages`、手机+桌面实拍 |
 
 **三条强约束（强制执行）：**
 1. **缺口/新分支必须反馈**：遇无匹配 workflow 或需新增/拓展分支，**立即停止并向主控反馈**，严禁硬塞或私自发明平行流程。
@@ -521,3 +522,41 @@ node --test tests/wp/W8-B6-05/*.test.js tests/wp/W8-B7-03/*.test.js \
 - 宿主独立串行复跑原 `tests/unified-world-integration.test.js`、完整 Turn 21/20/19/18、关联旧套件和全库 `tests/*.test.js`、contracts、health、world、quests、quest-scripts、packs、routes、atoms、回放自检、`check-creature-actions.mjs --inventory --json`、双构建与产物导入解析。前波门禁仅作历史记录。
 - 未验完整实机过夜、公开交涉所有手势、49 族逐一实模骨链及远近档切换、抢名和 T4 死亡占位的完整跨区链、物理断网重连、硬件 GPU 帧时及 60 FPS。未发布。
 - 52 件 creature/fauna/pet 和存量 337 件云端动作核查继续冻结。flora 134、weather_curtain 42、biome_wonder 219、garment 287、vessel 41 及大水景、大布料件等用户评审 material-lab.html 与 water-lab.html 后放行。按 AGENTS §1.1、§1.4 由云端交付前识图复验，本地只做确定性门禁。
+
+<a id="turn-21-review"></a>
+
+## Turn 21 二审签收
+
+**在 `4d77ddb6` 正式签收成长引擎、词典、矩阵、制作规范与主入口接线。扩展包和全量素材不签收，整轮发行仍有阻断。** 本节更新 [AG 初审](#turn-21ag) 的工程与派发闸门，保留当时失败证据。成长仍默认关闭，未批准目录不能参与生产出生池或跨族冠名。
+
+### 回修核验
+
+逐份查看 `eb7cfd17..4d77ddb6` 的八个提交和现行调用，核对宿主 `t21_runs/final_gate/summary.txt`、基线与两份动作报告。下表对应实际变化。
+
+| 提交 | 二审结果 |
+|---|---|
+| `a7552bf1` W2 | `GrowthSlice.js:1786–1940,2064–2068` 按生产 `wild.population.wild.data.sites` 建索引，活跃与休眠合并后查重复、死亡和身份。旧错误扁平夹具、双形、危险键和访问器拒绝。与 FamilyRuntime、WildernessStream 序列化对齐，解除漏检阻断 |
+| `753825c0` W2S | `SessionSnapshots.js:139–170,233–252` 在准备失败或应用中断时逆序释放未应用步骤，已启动的另走 rollback。`GrowthSlice.js:3114` 显式提供 abort。清理异常保留原错 |
+| `2119dc17` U2 | `CreatureMotionDriver.js:1349–1516,1580,2479,2639` 分离已证双侧组合和线性链，保留断链拒绝，支持 Map/字典，单 cue 借外层参数。`FittedMotion.js:415–457` 仅在支撑失败、允许重落地且躯干未锁时重试移动主骨，保留 1 mm 阈值。两蛙绑定后 hop 阻断解除 |
+| `4d77ddb6` AD2 | `tests/turn21-motion-skill.test.js:812–842` 直接验绑定后的进入、保持、退出和实际后腿关节输出，Skill 11 §5 与之同步 |
+| `3f483657` M2、`7a8058ec` C2 | `HabitPose.js:1268` 以同一 mainDelta 验接触。`CreatureVocabulary.js:598–657,1876–1881` 安全合并静态与当帧伤肢，非法形状拒绝，不改共享绑定 |
+| `b1da9620` X2 | `src/ui/panels/index.js:200–220` 精确激活 ID，未命中清空护照和领取箱，严格模式传向名册。首本回退解除 |
+| `b888a4ca` O2 | 新增 `phase2Wire.js:1358` 的 `getProvenLegacyWrappers`，由 `scripts/engineering/lib/creature-actions.mjs` 直接使用，`MotionPreview.js:137,588,1380` 经符号桥用于候选与时序。累计按模块 29 个新增具名出口，沿用 AG 的 28 个，未发现悬空 |
+
+**O2 认可本次行为，桥只作过渡。** 原句柄 WeakMap、animate 一致性和深冻结副本可用，宿主静态盘点未报未证包装。全局符号可被先占或留住旧模块，缺失已登记 ID 时当前比较也不充分。`audit-project.mjs:18–32` 已允许公开入口。WP-22O 改由 `src/content/packs/index.js` 转发同一读口，去掉全局副作用，不把资产登记权下放到通用核心。
+
+### 宿主终验与放行
+
+- 宿主在该 HEAD 串行 8 分 40 秒，19 项中 17 绿。原 unified-world 19、Turn 21/20/19/18 分别 310、192、99、159，合计 779/779，无失败或跳过。契约 26/26，健康无错误、静态环或未解析引用。world、quests、quest-scripts、packs、routes、因果自检、CX 元数据和动作自检均通过。双构建通过。宿主报告 Pages 269 个 JS 无缺失，主产物 Worker 仍带三条未打包相对依赖，转 A15。22/22 CX 匹配只证明描述符。
+- 两项退出 1。动作盘点 337 件中 319 静态通过、18 失败，31 错误为 26 处口腔反向、3 件克隆误用源骨和 2 个缺动作。89 警告为 81 个待实建核实的 motionFit 和 8 个旧 jointLimits。atoms 首错 `cfam_skeleton_crypt_warden` 缺 attack_charge，`cfam_slime_mire_gel` 另缺 graze，不能登记全绿。宿主数据不作本席重跑。未验完整根测试、全部实模、实机过夜、物理断网、硬件帧时和发行。
+- **解除生物专项派发前置锁。** 允许按冻结 337 快照与 Skill 11 开展核查，优先 18 件返工和另 8 件限位迁移。待派生物按最新 35 件独立核准。只放行宿主核对过的精确 ID 清单，按 [方案 §1.1](TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md) 和 AGENTS §1 执行。未发单、未代验收。其他五类 Delay 及含大水景或大布料件仍等用户评审双 lab。
+- **AC2 继续拒绝启包。** 宿主记录 460/460 组合、920/920 建造释放，原始 38 行中仅 9 行无测量缺陷，29 件有阻断。新设陆地节链与浮核，水生映射不变，实时挂点只收在树对象，描述数组退回，附肢按独立链验证，猪头人足部求解和蛙不可达目标分开处理。素材遵循 [方案 §2](TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md) 返修，全部复验后另审。`src/content/packs/manifest.json` 保持 `enabled:false`，`expansionPackApproved:false`。
+
+<a id="turn-22"></a>
+
+## Turn 22 底层世界模型与核心引擎收口
+
+[架构裁决、证据与拒收条件](TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md) 和 [逐席授权表](engineering/astra_turn22_fleet.json) 是实施入口。四波 13、13、10、1 席，宿主隔离 share 承接前 36 席，末波 WP-22AK 为单线程 Astra。写锁全局互斥，逐包人工检查代码和拒绝路径，前波合入才开后波。重型测试、全库门禁、双构建和产物解析由宿主统一串行执行。
+
+- 优先 AC2、点绘色、农场 load、A3、A8、A9 首八包、A12、A13、A14 面部、A15 与 A17。以采收、救济达标、餐效到期、换区与重载的同一组世界事实做交叉验收。
+- 禁止放宽冻结契约、越锁修素材、预设独立审批或将预览当作生产准入。A10、A11、A16、A18、双 lab 和宏大主城维持原边界。Turn 23 接续项见方案 §3.3、§5–6。

@@ -1,0 +1,1521 @@
+[
+  {
+    "id": "WP-22A",
+    "dimension": "motion",
+    "title": "AC2 注册陆地节链和浮核骨架，保留原五槽",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/core/VoxelV3RigKernel.js",
+      "src/core/creature_motion/CreatureMotionDNA.js",
+      "src/core/creature_motion/CreatureActions.js",
+      "tests/turn22-rig-profiles.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/core/creature_motion/CreatureVocabulary.js",
+      "src/core/creature_motion/CreatureMotionDriver.js",
+      "src/core/creature_motion/FamilyVisuals.js",
+      "src/ai/ecology/families/ExpansionLooks.js",
+      "src/ai/ecology/families/ExpansionFamilies.js",
+      "scripts/engineering/lib/v3-measure.mjs",
+      "scripts/engineering/check-voxel-v3-admission.mjs",
+      "src/content/packs/fauna/creature_families_expansion/fam_man_eating_plant_base.js",
+      "src/content/packs/fauna/creature_families_expansion/fam_ice_elemental_elite.js"
+    ],
+    "referenceExemplar": "根植的节链收展，浮核和外片反相，旧鱼照常摆尾游动。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-rig-profiles.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/core/VoxelV3RigKernel.js src/core/creature_motion/CreatureMotionDNA.js src/core/creature_motion/CreatureActions.js tests/turn22-rig-profiles.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/core/VoxelV3RigKernel.js src/core/creature_motion/CreatureMotionDNA.js src/core/creature_motion/CreatureActions.js tests/turn22-rig-profiles.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。依 §2.1 在 profiles 和共同采样路径加入两种独立类型及可达的 special。保留旧别名与计数。验五槽多时刻、原句柄和两个克隆、实骨差异、关节限位、无根漂移和缺骨拒绝。现有错配模型仍须拒绝，交 N、AG。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22B",
+    "dimension": "motion",
+    "title": "AC2 绑定层区分挂点声明、实时节点和附肢集合",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/core/creature_motion/BodyBindings.js",
+      "src/core/creature_motion/CreatureVocabulary.js",
+      "src/core/creature_motion/AppendageChains.js",
+      "src/core/creature_motion/SocketBindings.js",
+      "tests/turn22-binding-evidence.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/core/creature_motion/CreatureMotionDriver.js",
+      "src/core/creature_motion/FamilyBindings.js",
+      "src/core/creature_motion/FamilyVisuals.js",
+      "src/dev/MotionPreview.js",
+      "scripts/engineering/lib/creature-actions.mjs",
+      "tests/turn21-family-bindings.test.js",
+      "tests/turn21-creature-vocabulary.test.js"
+    ],
+    "referenceExemplar": "左右两螯和两条触须分属四条链，断一条不能从别的肢体借骨。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-binding-evidence.test.js tests/turn21-family-bindings.test.js tests/turn21-creature-vocabulary.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/core/creature_motion/BodyBindings.js src/core/creature_motion/CreatureVocabulary.js src/core/creature_motion/AppendageChains.js src/core/creature_motion/SocketBindings.js tests/turn22-binding-evidence.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/core/creature_motion/BodyBindings.js src/core/creature_motion/CreatureVocabulary.js src/core/creature_motion/AppendageChains.js src/core/creature_motion/SocketBindings.js tests/turn22-binding-evidence.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。依 §2.2 产出 readSocketBindings 和 resolveAppendages，编译 appendageChains 并在词典保留所需能力。验证成组覆盖、左右独立、显式自报与推断的区别、缺父、重骨、环、动态伤肢、描述数组、访问器、同名和游离节点。N、O 复用同一证明，避免引入依赖环。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22C",
+    "dimension": "physics",
+    "title": "AC2 支撑求解按可达域选择膝弯向",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/core/creature_motion/ContactSolve.js",
+      "tests/turn22-knee-pole.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/core/creature_motion/MotionFit.js",
+      "src/core/creature_motion/JointConstraints.js",
+      "src/core/creature_motion/FittedMotion.js",
+      "src/core/creature_motion/HabitPose.js",
+      "src/content/packs/fauna/creature_families_expansion/fam_boarfolk_base.js",
+      "tests/contact-support.test.js"
+    ],
+    "referenceExemplar": "左腿有轻微反向预弯，屈膝时仍在限位内落脚，镜像腿与原前肢朝向保持稳定。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-knee-pole.test.js tests/contact-support.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/core/creature_motion/ContactSolve.js tests/turn22-knee-pole.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/core/creature_motion/ContactSolve.js tests/turn22-knee-pole.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。依 §2.3 先验旧 pole 解，受限才比较相反弯向。按足垫残差、弯向连续性和固定次序决胜，禁止试算污染原 pose。验完全伸直、非零跨零限位、单向、极短链、不可达及左右镜像。交 P。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22D",
+    "dimension": "voxel",
+    "title": "让点绘与批绘按同一格采色",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/core/VoxelCraftKernel.js",
+      "tests/turn22-voxel-paint.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/core/VoxelV3SurfaceCraft.js",
+      "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_twinarm_iron_lamppost.js",
+      "src/content/packs/labyrinth_structures/p4s2_karst_river_stonewheel_watermill.js"
+    ],
+    "referenceExemplar": "同一金属笔刷涂同一格，点、盒和椭球采样色一致，越界不触发笔刷。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-voxel-paint.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/core/VoxelCraftKernel.js tests/turn22-voxel-paint.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/core/VoxelCraftKernel.js tests/turn22-voxel-paint.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。依 §3.1 实现 set 同步回调，坐标取整后只调用一次，失败不分配材质或改格。核数字、RGB、色串、嵌套函数、异常、异步、LOD 和 AO。保留 0.25 米上限及常量热路径，不改素材。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22E",
+    "dimension": "kinetics",
+    "title": "A3 统一旧旋转幅度、周期和连续轮轴",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/core/asset_runtime/KineticAndWaterDriver.js",
+      "src/core/asset_runtime/SurfaceSpec.js",
+      "docs/voxel_v3_skills/09_KINETICS_CLOTH_GLASS_AND_WATER.md",
+      "tests/turn22-rotation.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/core/asset_runtime/PackAssetRuntime.js",
+      "src/core/asset_runtime/PartTransform.js",
+      "src/systems/InteriorFurnishingAndFurnitureInteraction.js",
+      "src/dev/assetViewerApp.js",
+      "src/dev/lightingPreviewApp.js",
+      "src/dev/materialLabApp.js",
+      "src/domain/world/ContactRules.js",
+      "tests/turn17-surfaces.test.js"
+    ],
+    "referenceExemplar": "同一机构中小幅招牌往复，轮轴转满多圈，从动轮反转，主控闸门只随授权进度移动。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-rotation.test.js tests/turn17-surfaces.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/core/asset_runtime/KineticAndWaterDriver.js src/core/asset_runtime/SurfaceSpec.js tests/turn22-rotation.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/core/asset_runtime/KineticAndWaterDriver.js src/core/asset_runtime/SurfaceSpec.js tests/turn22-rotation.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。依 §3.1 在共同 train 入口区分未写幅度、显式零、π 临界和 periodSec。给出真实源码分桶、旧键及冲突诊断，更新 Skill 09 机构段。测整周、风停、逆速、分帧、销毁和多实例隔离。不改变任何水、布或材质行为。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22F",
+    "dimension": "streaming",
+    "title": "A15 保留兼容初筛，严格检查派发与上传",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/workers/StreamingPolicy.js",
+      "src/world/MicroVoxelDioramaBuilder.js",
+      "tests/turn22-dispatch-parity.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/workers/FrameUploadQueue.js",
+      "src/workers/ChunkBuildProtocol.js",
+      "src/app/WorldSystemBinding.js",
+      "tests/turn19-chunk-parity.test.js"
+    ],
+    "referenceExemplar": "同一区块静态初筛通过，省略微植被证据时走同步，确认空地后才可交给 Worker。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-dispatch-parity.test.js",
+      "node --test --test-concurrency=1 --test-name-pattern='Turn 19A.1' tests/turn19-chunk-parity.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/workers/StreamingPolicy.js src/world/MicroVoxelDioramaBuilder.js tests/turn22-dispatch-parity.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/workers/StreamingPolicy.js src/world/MicroVoxelDioramaBuilder.js tests/turn22-dispatch-parity.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §5 新增 classifyChunkForDispatch 并接入最终任务派发和回包复验。区分关闭、空地证明、未给和矛盾，保留旧 API 初筛。验锚点新增、排除区、过期租约、重复回包和同步负载一致。禁止默认开。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22G",
+    "dimension": "streaming",
+    "title": "A15 让浏览器 Worker 入口进入构建依赖图",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/app/WebChunkWorker.js",
+      "src/workers/ChunkWorkerPool.js",
+      "src/workers/VoxelChunkWorker.js",
+      "vite.config.js",
+      "tests/turn22-worker-entry.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/workers/ChunkBuildProtocol.js",
+      "src/workers/index.js",
+      "src/world/MicroVoxelDioramaBuilder.js",
+      "src/app/WorldSystemBinding.js",
+      "tests/turn18-streaming.test.js"
+    ],
+    "referenceExemplar": "浏览器按需启动模块 Worker，构造失败回退，Node、自定义端点和微任务各自保持原行为。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-worker-entry.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/WebChunkWorker.js src/workers/ChunkWorkerPool.js src/workers/VoxelChunkWorker.js vite.config.js tests/turn22-worker-entry.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/app/WebChunkWorker.js src/workers/ChunkWorkerPool.js src/workers/VoxelChunkWorker.js vite.config.js tests/turn22-worker-entry.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §5 在 Worker 图外提供 createWebChunkWorker 给 AK，消除独立 URL 原样发射与递归打包。保留显式 URL、取消、transfer、失败清理和直接调用。以小请求和假端点验工厂、图方向和释放。不得做构建，交 AJ 查产物。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22H",
+    "dimension": "regions",
+    "title": "A12 战线借用共享区域的双阶段提交",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/world/regions/WarfrontRegionPort.js",
+      "tests/turn22-warfront-region.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/world/regions/RegionDeltaStore.js",
+      "src/world/regions/RegionSubjectKey.js",
+      "src/contracts/RegionDelta.d.ts",
+      "src/domain/worldevents/WarfrontAndCalamityDirector.js",
+      "src/network/RegionSubscriptionManager.js",
+      "tests/turn20-region-prepare.test.js"
+    ],
+    "referenceExemplar": "同名区域的地上与地下各有版本，战线和商贩只在同一实际分区接续。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-warfront-region.test.js tests/turn20-region-prepare.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/world/regions/WarfrontRegionPort.js tests/turn22-warfront-region.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/world/regions/WarfrontRegionPort.js tests/turn22-warfront-region.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §4.1 提供 createWarfrontRegionPort 的 read 与 prepare，完整 RegionKey、显式 epoch、版本及哈希进行只读预检，借用 prepareOperations。验证布尔旗标、身份、脱敏、空分区、过期提交、重入、取消、检查点失败和旁区不动。禁止改 store 协议，交 Q、AI。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22I",
+    "dimension": "dining",
+    "title": "A13 定义单一餐效投影与旧档资格",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/domain/dining/MealProjection.js",
+      "src/domain/dining/ThermalStatus.js",
+      "tests/turn22-meal-projection.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/domain/dining/MealEffects.js",
+      "src/domain/dining/ServingTransfer.js",
+      "src/domain/dining/MealBinding.js",
+      "src/rules/CombatMathAndAffixLootV10.js",
+      "src/extensions/life/DiningSessionCoordinator.js",
+      "src/app/WorldSystemPorts.js",
+      "tests/turn18-meals.test.js"
+    ],
+    "referenceExemplar": "热汤在到期秒失去保暖，旧本地餐食仍按保存的剩余时间显示，角色切换不继承别人的餐效。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-meal-projection.test.js tests/turn18-meals.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/domain/dining/MealProjection.js src/domain/dining/ThermalStatus.js tests/turn22-meal-projection.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/domain/dining/MealProjection.js src/domain/dining/ThermalStatus.js tests/turn22-meal-projection.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §4.2 提供 projectMealEffects，保留 ThermalStatus 所有现用查询与预览，明确已提交、到期及旧本地状态。输出只读，不扣账、不写回、不伪造消费。验临界秒、缺证、拒绝重放刷新、长休、战斗次数、主客和坏档。交 R、AK。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22J",
+    "dimension": "loading",
+    "title": "A9 建立单包冷导入计数和离线测量核对",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "tests/turn22-pack-imports.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "scripts/engineering/lib/intake-catalog.mjs",
+      "scripts/engineering/lib/world-cost.mjs",
+      "src/core/asset_runtime/PackSources.js",
+      "src/content/packs/PackRegistry.js",
+      "src/content/packs/PackLoader.js",
+      "src/content/packs/phase2Wire.js",
+      "src/core/VoxelCraftKernel.js",
+      "tests/turn18-loading.test.js"
+    ],
+    "referenceExemplar": "间接 map 偷建两次网格，load 又触发一次，报告分列并指出原始调用栈。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-pack-imports.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --self-check",
+      "node scripts/engineering/check-astra-standards.mjs --strict scripts/engineering/check-pack-imports.mjs scripts/engineering/lib/pack-imports.mjs tests/turn22-pack-imports.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict scripts/engineering/check-pack-imports.mjs scripts/engineering/lib/pack-imports.mjs tests/turn22-pack-imports.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §3.3 做只读 CLI 及 --self-check，--pack 精确选择，--measure 显式开双档。输出可复核的源摘要、每 ID 的 metrics、覆写差异与计数。保持冷加载隔离，finally 恢复探针，空选、失配和超限非零。库由 CLI 调用，Y、Z 先用。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22K",
+    "dimension": "complex",
+    "title": "A8 区分 CX 元数据、模块实建与现场准入",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "scripts/engineering/check-complex-plans.mjs",
+      "src/world/complex/PrototypeLibrary.js",
+      "docs/voxel_v3_skills/19_COMPLEX_BUILDINGS_AND_PRECINCTS.md",
+      "tests/turn22-complex-probe.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/world/complex/PortalProof.js",
+      "src/world/complex/BoundaryPairs.js",
+      "src/world/architecture/ComplexPlan.js",
+      "src/physics/KinematicCapsule.js",
+      "src/content/packs/complex_prototypes/index.js",
+      "src/app/ComplexWorld.js",
+      "tests/turn20-complex-library.test.js"
+    ],
+    "referenceExemplar": "清单能匹配的房间若无网格或门被堵，元数据照常可查，实建拒收并释放所有缓存。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-complex-probe.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict scripts/engineering/check-complex-plans.mjs src/world/complex/PrototypeLibrary.js tests/turn22-complex-probe.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict scripts/engineering/check-complex-plans.mjs src/world/complex/PrototypeLibrary.js tests/turn22-complex-probe.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §3.2 加 --prototypes --build 及精确单模块过滤，列每档、整址、释放和独立审查状态。禁止放宽现有拒绝，更新 Skill 19。用小夹具覆盖缺格、跨档差异、超步、双通道、过期及失败释放。仅宿主跑全部。交 T–W、AH。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22L",
+    "dimension": "world",
+    "title": "A17 在原生生产者确定操作与收成方向",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/app/AtomicWorld.js",
+      "src/app/WorldConsequences.js",
+      "tests/turn22-fact-direction.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/domain/world/WorldContext.js",
+      "src/world/interaction/ResourceActions.js",
+      "src/app/PlantWorld.js",
+      "src/app/WorldSystemBinding.js",
+      "src/world/placement/SiteSubjects.js",
+      "tests/turn18-consequences.test.js",
+      "tests/turn18-facilities.test.js"
+    ],
+    "referenceExemplar": "人物点火指向炉口，收获由资源口流向本人。两行物品重试后背包与目标只增一次。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-fact-direction.test.js tests/turn18-consequences.test.js tests/turn18-facilities.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/AtomicWorld.js src/app/WorldConsequences.js tests/turn22-fact-direction.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/app/AtomicWorld.js src/app/WorldConsequences.js tests/turn22-fact-direction.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §4.3 同时核系统和命令事实。核对 actor、host 与 port、既有 site 身份，保持无主事件、旧已结摘要和多行处理，错误方向、跨世界拒绝。确认 AK 可撤翻向。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22M",
+    "dimension": "avatar",
+    "title": "A14 共享面部状态机与严格条目绑定",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/avatar/ExpressionBinding.js",
+      "src/engine/hybrid/RouteCPackAdapter.js",
+      "src/engine/hybrid/FacialExpressionLayer3D.js",
+      "tests/turn22-expression-binding.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/avatar/PlayableAvatarRig.js",
+      "src/app/PlayerPerspective.js",
+      "src/dev/showcase/WeatherPreview.js",
+      "src/core/asset_runtime/WorldAssetPolicy.js"
+    ],
+    "referenceExemplar": "同一人物从静息进入交谈再恢复，异族装载晚到不能覆盖当前脸部。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-expression-binding.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/avatar/ExpressionBinding.js src/engine/hybrid/RouteCPackAdapter.js src/engine/hybrid/FacialExpressionLayer3D.js tests/turn22-expression-binding.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/avatar/ExpressionBinding.js src/engine/hybrid/RouteCPackAdapter.js src/engine/hybrid/FacialExpressionLayer3D.js tests/turn22-expression-binding.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §5 用 createExpressionBinding 封装现有 C7 适配器与 rig。严格 ID、显式种族映射、无 human 兜底，借用包并核实所有权。验两种姿态的真实节点、头部缩放、无挂点、遮挡、异步换代和反复释放。只处理面部，交 S。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22N",
+    "dimension": "motion",
+    "title": "AC2 在克隆驱动与真实挂装统一证据",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-22A",
+      "WP-22B"
+    ],
+    "writePaths": [
+      "src/core/creature_motion/CreatureMotionDriver.js",
+      "src/core/creature_motion/FamilyVisuals.js",
+      "tests/turn22-live-bindings.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/core/creature_motion/AppendageChains.js",
+      "src/core/creature_motion/SocketBindings.js",
+      "src/core/creature_motion/CreatureVocabulary.js",
+      "src/core/creature_motion/BodyBindings.js",
+      "src/core/VoxelV3RigKernel.js",
+      "src/app/FamilyRuntime.js",
+      "src/content/packs/fauna/creature_families_expansion/fam_ice_elemental_elite.js",
+      "tests/turn21-family-motion.test.js",
+      "tests/turn21-motion-composition.test.js"
+    ],
+    "referenceExemplar": "两只同源个体持不同物件，实时替换 Map 后只有对应个体动作改变。旧描述数组不产生数字挂点。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-live-bindings.test.js tests/turn21-family-motion.test.js tests/turn21-motion-composition.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/core/creature_motion/CreatureMotionDriver.js src/core/creature_motion/FamilyVisuals.js tests/turn22-live-bindings.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/core/creature_motion/CreatureMotionDriver.js src/core/creature_motion/FamilyVisuals.js tests/turn22-live-bindings.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §2.1–2.2 消费 B 的已验集合、挂点和故障，支持原骨、克隆和挂装树的身份映射。核双螯、三附肢、单链、断链、错父及动态折损。描述数组不授能力，真游离仍报错。保持家庭类型拒绝、原五组复合链、节流与零稳态重编。交 AG。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22O",
+    "dimension": "motion",
+    "title": "移除全局证明槽，统一预览和命令行的附肢判定",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-22A",
+      "WP-22B"
+    ],
+    "writePaths": [
+      "src/content/packs/phase2Wire.js",
+      "src/content/packs/index.js",
+      "src/dev/MotionPreview.js",
+      "scripts/engineering/lib/creature-actions.mjs",
+      "tests/turn21-phase2-actions.test.js",
+      "tests/turn21-motion-preview.test.js",
+      "tests/turn21-action-audit.test.js",
+      "tests/turn22-wrapper-proofs.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/core/creature_motion/AppendageChains.js",
+      "src/core/creature_motion/BodyBindings.js",
+      "src/core/creature_motion/CreatureVocabulary.js",
+      "scripts/engineering/audit-project.mjs",
+      "scripts/engineering/check-creature-actions.mjs",
+      "tests/turn21-phase2-actions.test.js",
+      "tests/turn21-motion-preview.test.js",
+      "tests/turn21-action-audit.test.js"
+    ],
+    "referenceExemplar": "熊的真实句柄可站立，浅拷贝与替换 animate 后均不再出证。预占全局符号不产生影响。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-wrapper-proofs.test.js tests/turn21-phase2-actions.test.js tests/turn21-motion-preview.test.js tests/turn21-action-audit.test.js",
+      "node scripts/engineering/check-creature-actions.mjs --self-check",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/phase2Wire.js src/content/packs/index.js src/dev/MotionPreview.js scripts/engineering/lib/creature-actions.mjs tests/turn21-phase2-actions.test.js tests/turn21-motion-preview.test.js tests/turn21-action-audit.test.js tests/turn22-wrapper-proofs.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/phase2Wire.js src/content/packs/index.js src/dev/MotionPreview.js scripts/engineering/lib/creature-actions.mjs tests/turn21-phase2-actions.test.js tests/turn21-motion-preview.test.js tests/turn21-action-audit.test.js tests/turn22-wrapper-proofs.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §2.2 由公共 packs/index.js 具名转发原只读查询，预览与 CLI 共同消费，撤全局桥及其属性测试，保留显式否决优先与原证明强度。复用 B 的附肢校验，核实特殊第五槽。不得绕过分层、预载资产或误拒旧包装。交 AG。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22P",
+    "dimension": "physics",
+    "title": "AC2 惊跳支撑限幅与可达目标回放",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-22A",
+      "WP-22C"
+    ],
+    "writePaths": [
+      "src/core/creature_motion/HabitPose.js",
+      "src/core/creature_motion/FittedMotion.js",
+      "tests/turn22-startle-contact.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/core/creature_motion/ContactSolve.js",
+      "src/core/creature_motion/JointConstraints.js",
+      "src/content/packs/fauna/creature_families_expansion/fam_boarfolk_base.js",
+      "tests/turn21-motion-skill.test.js",
+      "tests/turn21-habit-pose.test.js",
+      "tests/turn21-motion-composition.test.js"
+    ],
+    "referenceExemplar": "猪头人负重受惊，足垫留在支撑点且胸颈明显避让。蛙跳落地后拒绝够不到的食点。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-startle-contact.test.js tests/turn21-habit-pose.test.js tests/turn21-motion-composition.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/core/creature_motion/HabitPose.js src/core/creature_motion/FittedMotion.js tests/turn22-startle-contact.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/core/creature_motion/HabitPose.js src/core/creature_motion/FittedMotion.js tests/turn22-startle-contact.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §2.3 复现双足毫米失败，约束受载骨盆并保留躯干和耳动。真实双档测三相及左右姿态。不可达保留理由与原基底，禁止放宽一毫米或写物种分支。复验跳跃五相、采食 mainDelta 和锁躯干。交 AG。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22Q",
+    "dimension": "regions",
+    "title": "A12 开局、救济和升阶原子提交",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-22H"
+    ],
+    "writePaths": [
+      "src/domain/worldevents/WarfrontAndCalamityDirector.js",
+      "src/domain/worldevents/WarfrontTransaction.js",
+      "tests/turn22-warfront-commit.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/world/regions/WarfrontRegionPort.js",
+      "src/world/regions/RegionDeltaStore.js",
+      "src/world/regions/RegionSubjectKey.js",
+      "src/contracts/RegionDelta.d.ts",
+      "src/domain/worldevents/index.js",
+      "tests/wp/W8-B7-09/warfront-calamity-and-epic-encounters.test.js"
+    ],
+    "referenceExemplar": "最后一份救济触发重建，商人先一步写入令旧准备过期，重试后共享版本仅推进一次批次。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-warfront-commit.test.js tests/wp/W8-B7-09/warfront-calamity-and-epic-encounters.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/domain/worldevents/WarfrontAndCalamityDirector.js src/domain/worldevents/WarfrontTransaction.js tests/turn22-warfront-commit.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/domain/worldevents/WarfrontAndCalamityDirector.js src/domain/worldevents/WarfrontTransaction.js tests/turn22-warfront-commit.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §4.1 为 director 注入 regionPort，先准备纯草稿再一次提交，分离私有日志、奖励请求和公开布尔旗标。封装 capture 与 prepareRestore 供 AI。验命令重放、同键异载、重入、拒绝、隐私、禁区、跨域与老独立接口。不得自产共享版本、把贡献直接发奖或放宽共享校验。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22R",
+    "dimension": "dining",
+    "title": "A13 扣账后一次发布并提供餐效只读视图",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-22I"
+    ],
+    "writePaths": [
+      "src/extensions/life/DiningSessionCoordinator.js",
+      "src/systems/FishingAndCookingSystem.js",
+      "src/domain/dining/ServingTransfer.js",
+      "tests/turn22-meal-commit.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/domain/dining/MealProjection.js",
+      "src/domain/dining/MealEffects.js",
+      "src/domain/dining/MealBinding.js",
+      "src/domain/dining/ThermalStatus.js",
+      "src/app/WorldSystems.js",
+      "tests/turn20-meal-commit.test.js",
+      "tests/turn21-life-receipts.test.js"
+    ],
+    "referenceExemplar": "无实例汤堆只有一份，分食后重放、失败宴席、读档再操作均能对账。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-meal-commit.test.js tests/turn20-meal-commit.test.js tests/turn21-life-receipts.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/extensions/life/DiningSessionCoordinator.js src/systems/FishingAndCookingSystem.js src/domain/dining/ServingTransfer.js tests/turn22-meal-commit.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/extensions/life/DiningSessionCoordinator.js src/systems/FishingAndCookingSystem.js src/domain/dining/ServingTransfer.js tests/turn22-meal-commit.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。依 §4.2 复用 I，以 getMealProjection 给 AK 读取。清除生产无扣账路径，原独立旧容器必须持有真实一份。验证分食、UID、宴席中途拒绝回滚、到期、回执和 XP 不重复。保留字面量导入，禁止推倒无关生活系统。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22S",
+    "dimension": "avatar",
+    "title": "A14 连接展馆和第三人称的面部表现",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-22M"
+    ],
+    "writePaths": [
+      "src/dev/showcase/ExpressionPreview.js",
+      "src/dev/showcase/PreviewCapabilities.js",
+      "src/dev/assetViewerApp.js",
+      "src/app/PlayerPerspective.js",
+      "tests/turn18-showcase.test.js",
+      "tests/turn19-preview-routing.test.js",
+      "tests/turn22-face-routing.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/avatar/ExpressionBinding.js",
+      "src/avatar/PlayableAvatarRig.js",
+      "src/engine/hybrid/FacialExpressionLayer3D.js",
+      "src/engine/hybrid/RouteCPackAdapter.js",
+      "src/core/asset_runtime/WorldAssetPolicy.js",
+      "src/dev/showcase/WeatherPreview.js"
+    ],
+    "referenceExemplar": "展馆选中面部条目后可交谈和眨眼，快速切换不会串脸。玩家切到第一人称时不穿模。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-face-routing.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/dev/showcase/ExpressionPreview.js src/dev/showcase/PreviewCapabilities.js src/dev/assetViewerApp.js src/app/PlayerPerspective.js tests/turn18-showcase.test.js tests/turn19-preview-routing.test.js tests/turn22-face-routing.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/dev/showcase/ExpressionPreview.js src/dev/showcase/PreviewCapabilities.js src/dev/assetViewerApp.js src/app/PlayerPerspective.js tests/turn18-showcase.test.js tests/turn19-preview-routing.test.js tests/turn22-face-routing.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §5 仅为已配对的 17 个面部条目开惰性预览，第三人称按显式开关消费相同绑定。更新旧隐藏断言并用缺元数据夹具保留拒绝。保留天气 42 独立断言和纯目录导入边界，角色换代、无头和隐藏态无泄漏。旧两套全目录测试由宿主串行复跑。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22T",
+    "dimension": "complex",
+    "title": "A8 庭院旅店交通区三档结构与门户",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-22D",
+      "WP-22K"
+    ],
+    "writePaths": [
+      "src/content/packs/complex_prototypes/cx_courtyard_hotel_lobby.js",
+      "src/content/packs/complex_prototypes/cx_courtyard_hotel_stair.js",
+      "src/content/packs/complex_prototypes/cx_courtyard_hotel_turn.js",
+      "src/content/packs/complex_prototypes/cx_courtyard_hotel_landing.js",
+      "src/content/packs/complex_prototypes/cx_courtyard_hotel_gallery.js",
+      "tests/turn22-cx-t.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/core/VoxelCraftKernel.js",
+      "src/core/VoxelV3SurfaceCraft.js",
+      "src/world/complex/PrototypeLibrary.js",
+      "src/world/complex/PortalProof.js",
+      "scripts/engineering/check-complex-plans.mjs",
+      "src/content/packs/complex_prototypes/index.js",
+      "docs/voxel_v3/complex_studies.json",
+      "docs/voxel_v3_skills/19_COMPLEX_BUILDINGS_AND_PRECINCTS.md"
+    ],
+    "referenceExemplar": "从大堂经过平台转上楼梯，远近档入口与转角均可走。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-cx-t.test.js",
+      "node scripts/engineering/check-complex-plans.mjs --prototypes --build --plan courtyard_hotel --module lobby",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/complex_prototypes/cx_courtyard_hotel_lobby.js src/content/packs/complex_prototypes/cx_courtyard_hotel_stair.js src/content/packs/complex_prototypes/cx_courtyard_hotel_turn.js src/content/packs/complex_prototypes/cx_courtyard_hotel_landing.js src/content/packs/complex_prototypes/cx_courtyard_hotel_gallery.js tests/turn22-cx-t.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/complex_prototypes/cx_courtyard_hotel_lobby.js src/content/packs/complex_prototypes/cx_courtyard_hotel_stair.js src/content/packs/complex_prototypes/cx_courtyard_hotel_turn.js src/content/packs/complex_prototypes/cx_courtyard_hotel_landing.js src/content/packs/complex_prototypes/cx_courtyard_hotel_gallery.js tests/turn22-cx-t.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §3.2 仅修 lobby、stair、turn、landing、gallery。逐格核大堂与平台高差、转角净空和门缝。 统一 0.10、0.20、0.25 米，删除覆写，按最终 root 回调一次。保持实物、尺寸、地址、碰撞、通道和预算，逐件断言三档实建与释放，不改 manifest 或总图。交 AH。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22U",
+    "dimension": "complex",
+    "title": "A8 庭院旅店客房区三档结构与门户",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-22D",
+      "WP-22K"
+    ],
+    "writePaths": [
+      "src/content/packs/complex_prototypes/cx_courtyard_hotel_accessible.js",
+      "src/content/packs/complex_prototypes/cx_courtyard_hotel_suite.js",
+      "src/content/packs/complex_prototypes/cx_courtyard_hotel_twin.js",
+      "src/content/packs/complex_prototypes/cx_courtyard_hotel_service.js",
+      "src/content/packs/complex_prototypes/cx_courtyard_hotel_shop.js",
+      "src/content/packs/complex_prototypes/cx_courtyard_hotel_crown.js",
+      "tests/turn22-cx-u.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/core/VoxelCraftKernel.js",
+      "src/core/VoxelV3SurfaceCraft.js",
+      "src/world/complex/PrototypeLibrary.js",
+      "src/world/complex/PortalProof.js",
+      "scripts/engineering/check-complex-plans.mjs",
+      "src/content/packs/complex_prototypes/index.js",
+      "docs/voxel_v3/complex_studies.json",
+      "docs/voxel_v3_skills/19_COMPLEX_BUILDINGS_AND_PRECINCTS.md"
+    ],
+    "referenceExemplar": "无障碍客房到服务走廊不跨高坎，换档时房门不消失。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-cx-u.test.js",
+      "node scripts/engineering/check-complex-plans.mjs --prototypes --build --plan courtyard_hotel --module accessible",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/complex_prototypes/cx_courtyard_hotel_accessible.js src/content/packs/complex_prototypes/cx_courtyard_hotel_suite.js src/content/packs/complex_prototypes/cx_courtyard_hotel_twin.js src/content/packs/complex_prototypes/cx_courtyard_hotel_service.js src/content/packs/complex_prototypes/cx_courtyard_hotel_shop.js src/content/packs/complex_prototypes/cx_courtyard_hotel_crown.js tests/turn22-cx-u.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/complex_prototypes/cx_courtyard_hotel_accessible.js src/content/packs/complex_prototypes/cx_courtyard_hotel_suite.js src/content/packs/complex_prototypes/cx_courtyard_hotel_twin.js src/content/packs/complex_prototypes/cx_courtyard_hotel_service.js src/content/packs/complex_prototypes/cx_courtyard_hotel_shop.js src/content/packs/complex_prototypes/cx_courtyard_hotel_crown.js tests/turn22-cx-u.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §3.2 仅修 accessible、suite、twin、service、shop、crown。消除 accessible 的多通道批处理阻断，保留原用途和材质轮廓。 统一 0.10、0.20、0.25 米，删除覆写，按最终 root 回调一次。保持实物、尺寸、地址、碰撞、通道和预算，逐件断言三档实建与释放，不改 manifest 或总图。交 AH。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22V",
+    "dimension": "complex",
+    "title": "A8 既有宫苑通行区三档结构与门户",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-22D",
+      "WP-22K"
+    ],
+    "writePaths": [
+      "src/content/packs/complex_prototypes/cx_palace_precinct_stair.js",
+      "src/content/packs/complex_prototypes/cx_palace_precinct_gate.js",
+      "src/content/packs/complex_prototypes/cx_palace_precinct_court.js",
+      "src/content/packs/complex_prototypes/cx_palace_precinct_gatehouse.js",
+      "src/content/packs/complex_prototypes/cx_palace_precinct_arcade.js",
+      "tests/turn22-cx-v.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/core/VoxelCraftKernel.js",
+      "src/core/VoxelV3SurfaceCraft.js",
+      "src/world/complex/PrototypeLibrary.js",
+      "src/world/complex/PortalProof.js",
+      "scripts/engineering/check-complex-plans.mjs",
+      "src/content/packs/complex_prototypes/index.js",
+      "docs/voxel_v3/complex_studies.json",
+      "docs/voxel_v3_skills/19_COMPLEX_BUILDINGS_AND_PRECINCTS.md"
+    ],
+    "referenceExemplar": "从院门穿过回廊至台阶，远档不再有超过胶囊能力的踏步。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-cx-v.test.js",
+      "node scripts/engineering/check-complex-plans.mjs --prototypes --build --plan palace_precinct --module stair",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/complex_prototypes/cx_palace_precinct_stair.js src/content/packs/complex_prototypes/cx_palace_precinct_gate.js src/content/packs/complex_prototypes/cx_palace_precinct_court.js src/content/packs/complex_prototypes/cx_palace_precinct_gatehouse.js src/content/packs/complex_prototypes/cx_palace_precinct_arcade.js tests/turn22-cx-v.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/complex_prototypes/cx_palace_precinct_stair.js src/content/packs/complex_prototypes/cx_palace_precinct_gate.js src/content/packs/complex_prototypes/cx_palace_precinct_court.js src/content/packs/complex_prototypes/cx_palace_precinct_gatehouse.js src/content/packs/complex_prototypes/cx_palace_precinct_arcade.js tests/turn22-cx-v.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §3.2 仅修 stair、gate、court、gatehouse、arcade。重点修 stair 连通、gate 与 court 接缝及缺少的网格回调。 统一 0.10、0.20、0.25 米，删除覆写，按最终 root 回调一次。保持实物、尺寸、地址、碰撞、通道和预算，逐件断言三档实建与释放，不改 manifest 或总图。交 AH。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22W",
+    "dimension": "complex",
+    "title": "A8 既有宫苑围护区三档结构与门户",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-22D",
+      "WP-22K"
+    ],
+    "writePaths": [
+      "src/content/packs/complex_prototypes/cx_palace_precinct_wall.js",
+      "src/content/packs/complex_prototypes/cx_palace_precinct_corner.js",
+      "src/content/packs/complex_prototypes/cx_palace_precinct_hall.js",
+      "src/content/packs/complex_prototypes/cx_palace_precinct_roof.js",
+      "src/content/packs/complex_prototypes/cx_palace_precinct_sanctum.js",
+      "src/content/packs/complex_prototypes/cx_palace_precinct_spire.js",
+      "tests/turn22-cx-w.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/core/VoxelCraftKernel.js",
+      "src/core/VoxelV3SurfaceCraft.js",
+      "src/world/complex/PrototypeLibrary.js",
+      "src/world/complex/PortalProof.js",
+      "scripts/engineering/check-complex-plans.mjs",
+      "src/content/packs/complex_prototypes/index.js",
+      "docs/voxel_v3/complex_studies.json",
+      "docs/voxel_v3_skills/19_COMPLEX_BUILDINGS_AND_PRECINCTS.md"
+    ],
+    "referenceExemplar": "短进深城墙和转角相接，远档墙顶行走面与近档同址。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-cx-w.test.js",
+      "node scripts/engineering/check-complex-plans.mjs --prototypes --build --plan palace_precinct --module wall",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/complex_prototypes/cx_palace_precinct_wall.js src/content/packs/complex_prototypes/cx_palace_precinct_corner.js src/content/packs/complex_prototypes/cx_palace_precinct_hall.js src/content/packs/complex_prototypes/cx_palace_precinct_roof.js src/content/packs/complex_prototypes/cx_palace_precinct_sanctum.js src/content/packs/complex_prototypes/cx_palace_precinct_spire.js tests/turn22-cx-w.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/complex_prototypes/cx_palace_precinct_wall.js src/content/packs/complex_prototypes/cx_palace_precinct_corner.js src/content/packs/complex_prototypes/cx_palace_precinct_hall.js src/content/packs/complex_prototypes/cx_palace_precinct_roof.js src/content/packs/complex_prototypes/cx_palace_precinct_sanctum.js src/content/packs/complex_prototypes/cx_palace_precinct_spire.js tests/turn22-cx-w.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §3.2 仅修 wall、corner、hall、roof、sanctum、spire。wall 进深仅四米，校验 32×16×16 远档。保留屋顶及高处入口的真实可达性。 统一 0.10、0.20、0.25 米，删除覆写，按最终 root 回调一次。保持实物、尺寸、地址、碰撞、通道和预算，逐件断言三档实建与释放，不改 manifest 或总图。交 AH。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22X",
+    "dimension": "loading",
+    "title": "A9 农场加载与统计分离",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-22D",
+      "WP-22J"
+    ],
+    "writePaths": [
+      "src/content/packs/buildings_rural/farmlands_pastures_and_fences/index.js",
+      "src/content/packs/buildings_rural/farmlands_pastures_and_fences/descriptorMetrics.json",
+      "tests/turn22-rural-loader.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/content/packs/phase2Wire.js",
+      "src/content/packs/PackLoader.js",
+      "scripts/engineering/check-pack-imports.mjs",
+      "src/content/packs/buildings_rural/farmlands_pastures_and_fences/mastercraftPart1.js",
+      "src/content/packs/buildings_rural/farmlands_pastures_and_fences/mastercraftPart2.js"
+    ],
+    "referenceExemplar": "打开农场包可注册所有最终实例，零构网。只在查看一件围栏时创建该件。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-rural-loader.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c10_farmlands_pastures_and_fences",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/buildings_rural/farmlands_pastures_and_fences/index.js tests/turn22-rural-loader.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/buildings_rural/farmlands_pastures_and_fences/index.js tests/turn22-rural-loader.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §3.1、3.3 去掉旧 load 的 64 次构网和 userData.voxelStats 空读。保留真实统计、覆写、作用域与释放。检查同一加载去重、部分抛错、半注册清理和原厂及最终结果。禁止靠默认零通过。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22Y",
+    "dimension": "loading",
+    "title": "A9 中阶锻装移出 64 次导入构网",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-22D",
+      "WP-22J"
+    ],
+    "writePaths": [
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/mhMidTierVoxelEngine.js",
+      "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/descriptorMetrics.json",
+      "tests/turn22-lazy-y.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/phase2Wire.js",
+      "src/content/packs/PackRegistry.js",
+      "src/core/asset_runtime/PackSources.js",
+      "src/core/VoxelCraftKernel.js"
+    ],
+    "referenceExemplar": "展示一把武器时只构建这一把，首次读配方时没有体素编译。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-lazy-y.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c11_mh_mid_tier_forged_arsenal",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/mhMidTierVoxelEngine.js tests/turn22-lazy-y.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/mhMidTierVoxelEngine.js tests/turn22-lazy-y.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §3.3 定向迁移 pack_c11_mh_mid_tier_forged_arsenal。核查 index.js:134–136 的编译、LOD0 顶点与阶梯包围盒。旧工厂如实提取离线 metrics 与输入摘要，验证前后 ID、覆写、所有公开字段和双档实物。目标导入 64 → 0，注册与 load 也不构网，不得把整表计算推给首个 getter。只编辑工厂与计量，不改造型。验单件延迟、缺项、过期和释放。 交后波复用回归方案。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22Z",
+    "dimension": "loading",
+    "title": "A9 秘层与首领移出 52 次导入构网",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-22D",
+      "WP-22J"
+    ],
+    "writePaths": [
+      "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/index.js",
+      "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/secretFloorVoxelEngine.js",
+      "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/descriptorMetrics.json",
+      "tests/turn22-lazy-z.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/phase2Wire.js",
+      "src/content/packs/PackRegistry.js",
+      "src/core/asset_runtime/PackSources.js",
+      "src/core/VoxelCraftKernel.js"
+    ],
+    "referenceExemplar": "只取密室入口的场址和碰撞信息，不预建整层机关或首领。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-lazy-z.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c9_deepwell_secret_floors_and_bosses",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/index.js src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/secretFloorVoxelEngine.js tests/turn22-lazy-z.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/index.js src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/secretFloorVoxelEngine.js tests/turn22-lazy-z.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §3.3 定向迁移 pack_c9_deepwell_secret_floors_and_bosses。核查 index.js:247 起的精确边界、交互体与各分类工厂。旧工厂如实提取离线 metrics 与输入摘要，验证前后 ID、覆写、所有公开字段和双档实物。目标导入 52 → 0，注册与 load 也不构网，不得把整表计算推给首个 getter。只编辑工厂与计量，不改造型。验单件延迟、缺项、过期和释放。 交后波复用回归方案。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22AA",
+    "dimension": "loading",
+    "title": "A9 剧情线索移出 36 次导入构网",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-22D",
+      "WP-22J",
+      "WP-22Y",
+      "WP-22Z"
+    ],
+    "writePaths": [
+      "src/content/packs/quests_factions/living_world_story_props_and_clues/index.js",
+      "src/content/packs/quests_factions/living_world_story_props_and_clues/storyPropVoxelEngine.js",
+      "src/content/packs/quests_factions/living_world_story_props_and_clues/descriptorMetrics.json",
+      "tests/turn22-lazy-aa.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/phase2Wire.js",
+      "src/content/packs/PackRegistry.js",
+      "src/core/asset_runtime/PackSources.js",
+      "src/core/VoxelCraftKernel.js",
+      "tests/turn22-lazy-y.test.js",
+      "tests/turn22-lazy-z.test.js",
+      "src/content/packs/quests_factions/living_world_story_props_and_clues/journeyAndUrbanClues.js",
+      "src/content/packs/quests_factions/living_world_story_props_and_clues/guildAndHeartfeltClues.js"
+    ],
+    "referenceExemplar": "两组线索随任务文本装入，只查看其中一件时才生成模型。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-lazy-aa.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c11_living_world_story_props_and_clues",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/quests_factions/living_world_story_props_and_clues/index.js src/content/packs/quests_factions/living_world_story_props_and_clues/storyPropVoxelEngine.js tests/turn22-lazy-aa.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/quests_factions/living_world_story_props_and_clues/index.js src/content/packs/quests_factions/living_world_story_props_and_clues/storyPropVoxelEngine.js tests/turn22-lazy-aa.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §3.3 定向迁移 pack_c11_living_world_story_props_and_clues。核查 storyPropVoxelEngine.js:617 两组工厂的预雕刻、裁空、碰撞及预算余量。旧工厂如实提取离线 metrics 与输入摘要，验证前后 ID、覆写、所有公开字段和双档实物。目标导入 36 → 0，注册与 load 也不构网，不得把整表计算推给首个 getter。只编辑工厂与计量，不改造型。验单件延迟、缺项、过期和释放。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22AB",
+    "dimension": "loading",
+    "title": "A9 乐器与藏品移出 36 次导入构网",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-22D",
+      "WP-22J",
+      "WP-22Y",
+      "WP-22Z"
+    ],
+    "writePaths": [
+      "src/content/packs/relics_artifacts/music_arts_and_collectibles/index.js",
+      "src/content/packs/relics_artifacts/music_arts_and_collectibles/collectibleVoxelMesher.js",
+      "src/content/packs/relics_artifacts/music_arts_and_collectibles/descriptorMetrics.json",
+      "tests/turn22-lazy-ab.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/phase2Wire.js",
+      "src/content/packs/PackRegistry.js",
+      "src/core/asset_runtime/PackSources.js",
+      "src/core/VoxelCraftKernel.js",
+      "tests/turn22-lazy-y.test.js",
+      "tests/turn22-lazy-z.test.js"
+    ],
+    "referenceExemplar": "选中藏品后首帧才构网，乐器手持点与旧版一致。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-lazy-ab.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c11_music_arts_and_collectibles",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/relics_artifacts/music_arts_and_collectibles/index.js src/content/packs/relics_artifacts/music_arts_and_collectibles/collectibleVoxelMesher.js tests/turn22-lazy-ab.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/relics_artifacts/music_arts_and_collectibles/index.js src/content/packs/relics_artifacts/music_arts_and_collectibles/collectibleVoxelMesher.js tests/turn22-lazy-ab.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §3.3 定向迁移 pack_c11_music_arts_and_collectibles。核查 index.js:174 的 compiled 缓存、边界、演奏及检查挂点。旧工厂如实提取离线 metrics 与输入摘要，验证前后 ID、覆写、所有公开字段和双档实物。目标导入 36 → 0，注册与 load 也不构网，不得把整表计算推给首个 getter。只编辑工厂与计量，不改造型。验单件延迟、缺项、过期和释放。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22AC",
+    "dimension": "loading",
+    "title": "A9 猎材锻装移出 32 次导入构网",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-22D",
+      "WP-22J",
+      "WP-22Y",
+      "WP-22Z"
+    ],
+    "writePaths": [
+      "src/content/packs/weapons_tools/mh_monster_forged_gear/index.js",
+      "src/content/packs/weapons_tools/mh_monster_forged_gear/monsterVoxelMesher.js",
+      "src/content/packs/weapons_tools/mh_monster_forged_gear/descriptorMetrics.json",
+      "tests/turn22-lazy-ac.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/phase2Wire.js",
+      "src/content/packs/PackRegistry.js",
+      "src/core/asset_runtime/PackSources.js",
+      "src/core/VoxelCraftKernel.js",
+      "tests/turn22-lazy-y.test.js",
+      "tests/turn22-lazy-z.test.js"
+    ],
+    "referenceExemplar": "读取整套装备图鉴不构网，换装时只创建选定件并释放前件。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-lazy-ac.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c6_mh_monster_forged_gear",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/weapons_tools/mh_monster_forged_gear/index.js src/content/packs/weapons_tools/mh_monster_forged_gear/monsterVoxelMesher.js tests/turn22-lazy-ac.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/weapons_tools/mh_monster_forged_gear/index.js src/content/packs/weapons_tools/mh_monster_forged_gear/monsterVoxelMesher.js tests/turn22-lazy-ac.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §3.3 定向迁移 pack_c6_mh_monster_forged_gear。核查 index.js:62 及 monsterVoxelMesher.js:1260,1331 的测量与实例。旧工厂如实提取离线 metrics 与输入摘要，验证前后 ID、覆写、所有公开字段和双档实物。目标导入 32 → 0，注册与 load 也不构网，不得把整表计算推给首个 getter。只编辑工厂与计量，不改造型。验单件延迟、缺项、过期和释放。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22AD",
+    "dimension": "loading",
+    "title": "A9 公共展陈移出 32 次导入构网",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-22D",
+      "WP-22J",
+      "WP-22Y",
+      "WP-22Z"
+    ],
+    "writePaths": [
+      "src/content/packs/furnishings/hub_social_exhibits_and_life/index.js",
+      "src/content/packs/furnishings/hub_social_exhibits_and_life/hubExhibitsVoxelBuilder.js",
+      "src/content/packs/furnishings/hub_social_exhibits_and_life/descriptorMetrics.json",
+      "tests/turn22-lazy-ad.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/phase2Wire.js",
+      "src/content/packs/PackRegistry.js",
+      "src/core/asset_runtime/PackSources.js",
+      "src/core/VoxelCraftKernel.js",
+      "tests/turn22-lazy-y.test.js",
+      "tests/turn22-lazy-z.test.js"
+    ],
+    "referenceExemplar": "借用展台的物品位置查询不引起 32 次模型生成。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-lazy-ad.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c9_hub_social_exhibits_and_life",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/furnishings/hub_social_exhibits_and_life/index.js src/content/packs/furnishings/hub_social_exhibits_and_life/hubExhibitsVoxelBuilder.js tests/turn22-lazy-ad.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/furnishings/hub_social_exhibits_and_life/index.js src/content/packs/furnishings/hub_social_exhibits_and_life/hubExhibitsVoxelBuilder.js tests/turn22-lazy-ad.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §3.3 定向迁移 pack_c9_hub_social_exhibits_and_life。核查 index.js:189 结构范围、互动点和浮雕计量。旧工厂如实提取离线 metrics 与输入摘要，验证前后 ID、覆写、所有公开字段和双档实物。目标导入 32 → 0，注册与 load 也不构网，不得把整表计算推给首个 getter。只编辑工厂与计量，不改造型。验单件延迟、缺项、过期和释放。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22AE",
+    "dimension": "loading",
+    "title": "A9 工艺与炼制移出 32 次导入构网",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-22D",
+      "WP-22J",
+      "WP-22Y",
+      "WP-22Z"
+    ],
+    "writePaths": [
+      "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/index.js",
+      "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/artisanVoxelMesher.js",
+      "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/descriptorMetrics.json",
+      "tests/turn22-lazy-ae.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/phase2Wire.js",
+      "src/content/packs/PackRegistry.js",
+      "src/core/asset_runtime/PackSources.js",
+      "src/core/VoxelCraftKernel.js",
+      "tests/turn22-lazy-y.test.js",
+      "tests/turn22-lazy-z.test.js"
+    ],
+    "referenceExemplar": "工匠查看工序时不构建器物，真正摆放后双档贴地。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-lazy-ae.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c8_artisan_crafts_music_and_alchemy",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/index.js src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/artisanVoxelMesher.js tests/turn22-lazy-ae.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/index.js src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/artisanVoxelMesher.js tests/turn22-lazy-ae.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §3.3 定向迁移 pack_c8_artisan_crafts_music_and_alchemy。核查 index.js:187 的量测、配方与原物品身份。旧工厂如实提取离线 metrics 与输入摘要，验证前后 ID、覆写、所有公开字段和双档实物。目标导入 32 → 0，注册与 load 也不构网，不得把整表计算推给首个 getter。只编辑工厂与计量，不改造型。验单件延迟、缺项、过期和释放。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22AF",
+    "dimension": "loading",
+    "title": "A9 行会与边厅移出 24 次导入构网",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-22D",
+      "WP-22J",
+      "WP-22Y",
+      "WP-22Z"
+    ],
+    "writePaths": [
+      "src/content/packs/buildings_civic/guild_and_frontier_halls/index.js",
+      "src/content/packs/buildings_civic/guild_and_frontier_halls/guildFrontierVoxelBuilder.js",
+      "src/content/packs/buildings_civic/guild_and_frontier_halls/descriptorMetrics.json",
+      "tests/turn22-lazy-af.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/content/packs/phase2Wire.js",
+      "src/content/packs/PackRegistry.js",
+      "src/core/asset_runtime/PackSources.js",
+      "src/core/VoxelCraftKernel.js",
+      "tests/turn22-lazy-y.test.js",
+      "tests/turn22-lazy-z.test.js"
+    ],
+    "referenceExemplar": "行会入口与步行锚点可先查，进入后才建立大厅网格。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-lazy-af.test.js",
+      "node scripts/engineering/check-pack-imports.mjs --pack pack_c6_guild_and_frontier_halls",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/buildings_civic/guild_and_frontier_halls/index.js src/content/packs/buildings_civic/guild_and_frontier_halls/guildFrontierVoxelBuilder.js tests/turn22-lazy-af.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/buildings_civic/guild_and_frontier_halls/index.js src/content/packs/buildings_civic/guild_and_frontier_halls/guildFrontierVoxelBuilder.js tests/turn22-lazy-af.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §3.3 定向迁移 pack_c6_guild_and_frontier_halls。核查 index.js:473 的布局推导、门窗定位、碰撞和朝向。旧工厂如实提取离线 metrics 与输入摘要，验证前后 ID、覆写、所有公开字段和双档实物。目标导入 24 → 0，注册与 load 也不构网，不得把整表计算推给首个 getter。只编辑工厂与计量，不改造型。验单件延迟、缺项、过期和释放。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22AG",
+    "dimension": "motion",
+    "title": "AC2 跨席验真，更新骨链标准与禁用包拒收",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-22A",
+      "WP-22B",
+      "WP-22C",
+      "WP-22N",
+      "WP-22O",
+      "WP-22P"
+    ],
+    "writePaths": [
+      "tests/turn21-expansion-admission.test.js",
+      "tests/turn21-motion-skill.test.js",
+      "docs/voxel_v3_skills/11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md",
+      "docs/voxel_v3_skills/17_CREATURE_FAMILIES_AND_VARIANTS.md",
+      "docs/voxel_v3_skills/04_SKILL_CREATURES_RIGGING_AND_ANIMATION.md",
+      "docs/voxel_v3_skills/04_CREATURES_FAUNA_AND_SKELETAL_RIGGING.md",
+      "docs/voxel_v3_skills/12_WEARABLE_EQUIPMENT_AND_AVATAR_RIG.md",
+      "tests/turn22-ac2-review.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/core/VoxelV3RigKernel.js",
+      "src/core/creature_motion/CreatureMotionDriver.js",
+      "src/core/creature_motion/FamilyVisuals.js",
+      "src/core/creature_motion/HabitPose.js",
+      "src/core/creature_motion/ContactSolve.js",
+      "src/dev/MotionPreview.js",
+      "src/content/packs/manifest.json",
+      "src/content/packs/fauna/creature_families_expansion/index.js",
+      "scripts/engineering/lib/v3-measure.mjs",
+      "tests/turn22-live-bindings.test.js",
+      "tests/turn22-startle-contact.test.js",
+      "tests/turn21-motion-skill.test.js"
+    ],
+    "referenceExemplar": "同一植株与浮核分别走真实驱动和预览，旧挂点数组明确拒绝且不会生成名为 0 的挂点。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-ac2-review.test.js tests/turn21-motion-skill.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict tests/turn21-expansion-admission.test.js tests/turn21-motion-skill.test.js tests/turn22-ac2-review.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict tests/turn21-expansion-admission.test.js tests/turn21-motion-skill.test.js tests/turn22-ac2-review.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。依 §1–2 同步标准、五槽、附肢、支撑、旧包装、云端交接。将真实冰 elite 未定义槽、数字挂点和旧失败数断言迁至独立故障夹具，保留逐件身份、测量及阻塞断言，任何新失败都退回。以两件实模和两蛙小样验证。保留 manifest 关闭，宿主串行跑 38 件和 920 次重审，不在席内运行。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22AH",
+    "dimension": "complex",
+    "title": "A8 复核三档站址与审批，分离历史坏夹具",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-22K",
+      "WP-22T",
+      "WP-22U",
+      "WP-22V",
+      "WP-22W"
+    ],
+    "writePaths": [
+      "src/app/ComplexWorld.js",
+      "tests/turn20-complex-library.test.js",
+      "tests/turn22-site-review.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/world/complex/PrototypeLibrary.js",
+      "src/world/complex/PortalProof.js",
+      "src/world/generation/WorldCompatibility.js",
+      "src/app/SpatialEvidence.js",
+      "src/app/UnifiedWorldRuntime.js",
+      "src/content/packs/complex_prototypes/index.js",
+      "docs/voxel_v3/complex_studies.json",
+      "scripts/engineering/check-complex-plans.mjs",
+      "tests/turn20-complex-library.test.js"
+    ],
+    "referenceExemplar": "旅店楼梯接平台，宫苑院门接庭院。撤销场地证据后拒绝换挂，旧站点仍可释放。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-site-review.test.js tests/turn20-complex-library.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/ComplexWorld.js tests/turn20-complex-library.test.js tests/turn22-site-review.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/app/ComplexWorld.js tests/turn20-complex-library.test.js tests/turn22-site-review.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §3.2 在 ComplexWorld 复核显式试点配置、异步代际、空间修订号及 reviewSeed。不得自签，禁止默认挂载。先以独立坏格复制旧测试各拒绝，再测真实新地址和楼梯。保持版本及尺寸校验，整址未验证仍阻断。AK 接线，宿主跑全部模块。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22AI",
+    "dimension": "save",
+    "title": "A12 战线稀疏切片与共享版本校验",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-22H",
+      "WP-22Q"
+    ],
+    "writePaths": [
+      "src/app/SessionServices.js",
+      "src/save/slices/WarfrontSlice.js",
+      "tests/turn22-warfront-save.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/save/slices/SessionSnapshots.js",
+      "src/save/slices/GrowthSlice.js",
+      "src/world/regions/WarfrontRegionPort.js",
+      "src/world/regions/RegionDeltaStore.js",
+      "src/domain/worldevents/WarfrontAndCalamityDirector.js",
+      "src/domain/worldevents/WarfrontTransaction.js",
+      "tests/turn22-warfront-commit.test.js",
+      "tests/turn18-save.test.js"
+    ],
+    "referenceExemplar": "战役读档时先到日志、后到区域记录。缺证时只读，恢复相同版本后重放不发第二笔奖励。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-warfront-save.test.js tests/turn18-save.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/SessionServices.js src/save/slices/WarfrontSlice.js tests/turn22-warfront-save.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/app/SessionServices.js src/save/slices/WarfrontSlice.js tests/turn22-warfront-save.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。依 §4.1 把可选 warfront 切片接入双格式服务计划，空态和旧档不落字段。校验身份、去重水位、压缩后证据、冷热恢复与同世重绑。故障注入验证 prepare 未应用释放、apply 逆序回滚、错误分区和未来档拒绝，区域借用不可被切片倒写。交 AK。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22AJ",
+    "dimension": "performance",
+    "title": "A15 分拆成本工具，核查 Worker 依赖及预算归属",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-22F",
+      "WP-22G",
+      "WP-22J",
+      "WP-22Y",
+      "WP-22Z"
+    ],
+    "writePaths": [
+      "scripts/engineering/lib/world-cost.mjs",
+      "scripts/engineering/lib/world-cost-imports.mjs",
+      "scripts/engineering/lib/world-cost-meshing.mjs",
+      "scripts/engineering/inspect-world-cost.mjs",
+      "tests/turn22-cost-audit.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/workers/ChunkWorkerPool.js",
+      "src/app/WebChunkWorker.js",
+      "src/workers/VoxelChunkWorker.js",
+      "scripts/engineering/lib/intake-catalog.mjs",
+      "scripts/engineering/lib/pack-imports.mjs",
+      "src/core/asset_runtime/DesktopRenderBudgetManager.js",
+      "src/core/asset_runtime/AssetCadence.js",
+      "src/core/asset_runtime/PackAssetRuntime.js",
+      "src/engine/RenderBudget.js",
+      "src/engine/ShaderQuality.js",
+      "src/engine/PerformanceAndCullingOptimizer3D.js",
+      "src/core/VoxelCraftKernel.js",
+      "src/engine/VoxelMesherAndShaders.js",
+      "src/world/MicroVoxelDioramaBuilder.js",
+      "tests/turn18-loading.test.js",
+      "tests/turn19-seed-cost.test.js"
+    ],
+    "referenceExemplar": "主页面没有坏引用，但独立 Worker 留了三条断边。检查器须指出三条并区分没有采样的构网器。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-cost-audit.test.js tests/turn19-seed-cost.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict scripts/engineering/lib/world-cost.mjs scripts/engineering/lib/world-cost-imports.mjs scripts/engineering/lib/world-cost-meshing.mjs scripts/engineering/inspect-world-cost.mjs tests/turn22-cost-audit.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict scripts/engineering/lib/world-cost.mjs scripts/engineering/lib/world-cost-imports.mjs scripts/engineering/lib/world-cost-meshing.mjs scripts/engineering/inspect-world-cost.mjs tests/turn22-cost-audit.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止改主入口和其他席位。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §5 提取产物图和构网成本模块，由原库及 CLI 调用，兼容原格式。显式 Worker 依赖检查覆盖孤儿、静态和动态字面量、URL、相对基址及合法外链。三路径四预算分账，未知不记零。新增 --check-worker-imports DIR 只读模式，缺项非零。只运行合成夹具，双构建由宿主查。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  },
+  {
+    "id": "WP-22AK",
+    "dimension": "integration",
+    "title": "Astra 单线程入口接线、导出复核与实证拒收",
+    "worker": "astra",
+    "wave": 4,
+    "dependsOn": [
+      "WP-22A",
+      "WP-22B",
+      "WP-22C",
+      "WP-22D",
+      "WP-22E",
+      "WP-22F",
+      "WP-22G",
+      "WP-22H",
+      "WP-22I",
+      "WP-22J",
+      "WP-22K",
+      "WP-22L",
+      "WP-22M",
+      "WP-22N",
+      "WP-22O",
+      "WP-22P",
+      "WP-22Q",
+      "WP-22R",
+      "WP-22S",
+      "WP-22T",
+      "WP-22U",
+      "WP-22V",
+      "WP-22W",
+      "WP-22X",
+      "WP-22Y",
+      "WP-22Z",
+      "WP-22AA",
+      "WP-22AB",
+      "WP-22AC",
+      "WP-22AD",
+      "WP-22AE",
+      "WP-22AF",
+      "WP-22AG",
+      "WP-22AH",
+      "WP-22AI",
+      "WP-22AJ"
+    ],
+    "writePaths": [
+      "src/main.js",
+      "src/app/UnifiedWorldRuntime.js",
+      "src/app/WorldSystemBinding.js",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "tests/turn22-core-integration.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "docs/engineering/astra_turn22_fleet.json",
+      "src/app/SessionServices.js",
+      "src/app/AtomicWorld.js",
+      "src/app/WorldConsequences.js",
+      "src/app/PlayerPerspective.js",
+      "src/app/ComplexWorld.js",
+      "src/app/WebChunkWorker.js",
+      "src/world/regions/WarfrontRegionPort.js",
+      "src/world/regions/RegionDeltaStore.js",
+      "src/save/slices/WarfrontSlice.js",
+      "src/domain/worldevents/WarfrontAndCalamityDirector.js",
+      "src/domain/dining/MealProjection.js",
+      "src/extensions/life/DiningSessionCoordinator.js",
+      "src/systems/FishingAndCookingSystem.js",
+      "src/workers/StreamingPolicy.js",
+      "src/core/creature_motion/CreatureMotionDriver.js",
+      "src/core/creature_motion/FamilyVisuals.js",
+      "src/core/VoxelV3RigKernel.js",
+      "scripts/engineering/check-pack-imports.mjs",
+      "scripts/engineering/check-complex-plans.mjs",
+      "scripts/engineering/inspect-world-cost.mjs",
+      "tests/turn22-ac2-review.test.js",
+      "tests/turn22-site-review.test.js",
+      "tests/turn22-warfront-save.test.js",
+      "tests/turn22-cost-audit.test.js",
+      "tests/turn21-growth-integration.test.js",
+      "tests/turn20-seed-npc-integration.test.js",
+      "tests/turn19-seed-integration.test.js",
+      "tests/turn18-world-integration.test.js"
+    ],
+    "referenceExemplar": "同一旧档和新档，采两行物品后救济达标、热餐过期、切区再读档，区域并发、回包与重放均可对账。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn22-core-integration.test.js tests/turn21-growth-integration.test.js tests/turn20-seed-npc-integration.test.js tests/turn19-seed-integration.test.js tests/turn18-world-integration.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/main.js src/app/UnifiedWorldRuntime.js src/app/WorldSystemBinding.js tests/turn22-core-integration.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/main.js src/app/UnifiedWorldRuntime.js src/app/WorldSystemBinding.js tests/turn22-core-integration.test.js"
+    ],
+    "authorization": "Astra 单线程终审，仅接主入口、跨席回归与总控结论。仅限本席 writePaths，冻结 src/contracts/**、dispatchedAnnotations.json、素材派发和其余路径。禁止扩权、派生、提交、推送、部署、全库扫描和构建。",
+    "brief": "先读总控 §0、Turn 21 二审与 Turn 22 方案。按 §4–6 只接前波适配器。显式域层注入共享 store，接订阅、战役摘要、旧档清理、餐效投影，撤收益翻转，传浏览器工厂、试点与表情开关。覆盖成功、拒绝、撤订、回滚与旧 RNG，禁止启扩展包或默认 Worker。复核 36 席生产出口和反例，追加 #turn-22ak，分列真实失败、退锁和未验。重型复跑归宿主。 交付实际 diff、拒绝证据及新增导出逐名生产去向。"
+  }
+]
