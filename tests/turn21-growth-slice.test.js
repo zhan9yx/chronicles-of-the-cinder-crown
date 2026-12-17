@@ -29,6 +29,9 @@ import * as SessionServicesMod from '../src/app/SessionServices.js';
 import * as GrowthSliceMod from '../src/save/slices/GrowthSlice.js';
 
 import { createSeedSession } from '../src/app/SeedSession.js';
+import { FamilyRuntime } from '../src/app/FamilyRuntime.js';
+import { WildernessStream } from '../src/app/WildernessStream.js';
+import { createSettlementTopology } from '../src/world/topology/SettlementTopology.js';
 import {
   attachGrowthRuntime,
   attachSeedSession,
@@ -288,16 +291,26 @@ function makeUnifiedWorldFixture() {
         ],
       ],
       population: {
-        schemaVersion: 1,
-        data: {
-          sites: [
-            {
-              site: { id: 'site_pond', habitatId: 'pond' },
-              members: [
-                { actorId: ACTOR_WILD, alive: true, look: { speciesId: 'frog', tier: 0 } },
-              ],
-            },
-          ],
+        version: 1,
+        wild: {
+          schemaVersion: 1,
+          data: {
+            sites: [
+              {
+                site: { id: 'site_pond', habitatId: 'pond' },
+                members: [
+                  { actorId: ACTOR_WILD, alive: true, look: { speciesId: 'frog', tier: 0 } },
+                ],
+              },
+            ],
+          },
+        },
+        domestic: {
+          schemaVersion: 1,
+          day: 0,
+          simMs: 0,
+          seen: [],
+          records: [],
         },
       },
     },
@@ -1373,4 +1386,554 @@ test('room isolation (solo-only writes) and raidOptions.chooseIntent handoff to 
   gSwitch.multiplayerRuntime = { session: r2Obj };
   r1Choose(makeDecisionInput(WORLD_A, () => 0.2));
   assert.equal(r1ObsCalls, 1);
+});
+
+function makeWildStreamRoll(seed) {
+  return (key) => {
+    let h = 2166136261;
+    const text = `${seed}/${key}`;
+    for (let i = 0; i < text.length; i += 1) {
+      h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+    }
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+    return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+  };
+}
+
+function makeWildStreamForSliceTest(t) {
+  const pos = (x, z, y = 1.5) => ({ x, y, z });
+  const graph = {
+    sampleMacro(x) {
+      return {
+        biome: 'swamp',
+        height: 1.5,
+        heightM: 1.5,
+        walkableY: 1.5,
+        slope: 0,
+        isWater: x > 40,
+        isLava: false,
+        cliffiness: 0,
+        waterY: 1.5,
+      };
+    },
+  };
+  const makeGroup = () => ({
+    visible: true,
+    parent: null,
+    children: [],
+    userData: {},
+    rotation: { x: 0, y: 0, z: 0 },
+    position: { x: 0, y: 0, z: 0, set() {}, copy() {} },
+    add(c) { if (c) { c.parent = this; this.children.push(c); } },
+    remove(c) {
+      const i = this.children.indexOf(c);
+      if (i >= 0) this.children.splice(i, 1);
+      if (c && c.parent === this) c.parent = null;
+    },
+    removeFromParent() {},
+    traverse(fn) { fn(this); },
+  });
+  const game = {
+    seed: 'wp21w2_wild',
+    activeWorldId: WORLD_A,
+    macroGraph: graph,
+    actorGroup: makeGroup(),
+    worldEntities: [],
+    combat: { inCombat: false, combatants: new Map() },
+    party: [{ id: HERO_ID, position: pos(0, 0), hp: 30, alive: true }],
+    worldClock: {
+      getHourOfDayFloat: () => 12,
+      getCalendarDate: () => ({ day: 1, phase: 'noon', season: 'spring' }),
+      getTotalGameSeconds: () => 12 * 3600,
+      getActivePauseReasons: () => [],
+    },
+    hud: { banners: [], showRegionBanner() {} },
+    _beginCombatEncounterWithNearby() {},
+    _spawnUnitEntity() { return null; },
+    _rebuildInteractableCache() {},
+  };
+  const makePondSite = (id, cx, cz) => ({
+    id,
+    center: pos(cx, cz),
+    radiusM: 12,
+    capacity: 1,
+    habitatId: 'marsh',
+    species: 'frog',
+    anchors: [
+      { id: `${id}_reeds`, kind: 'reeds', slots: 1, pos: pos(cx, cz) },
+      { id: `${id}_bank`, kind: 'bank', slots: 1, pos: pos(cx + 1, cz) },
+      { id: `${id}_water`, kind: 'water', slots: 1, pos: pos(cx + 2, cz), water: true },
+    ],
+  });
+  let facts = [];
+  const ws = new WildernessStream(game, {
+    worldId: WORLD_A,
+    topology: createSettlementTopology({ fixed: [], secondary: [], frontier: [], roads: [] }),
+    densityByRing: { R1: 0, R2: 0, R3: 0 },
+    wildReachable: () => true,
+    wildFacts: () => { const out = facts; facts = []; return out; },
+    wildStreaming: true,
+    seed: { ecology: true, growth: { version: 1, expansion: false, motion: true } },
+    wildSiteProvider: ({ region }) => (
+      region.regionId === 'outer/0/0'
+        ? [makePondSite('pond_a', 2, 2), makePondSite('pond_b', 30, 2)]
+        : []
+    ),
+  });
+  t.after(() => ws.dispose());
+  const stepAt = (tick, px, pz) => ws.step({
+    tick,
+    dtMs: 100,
+    simMs: tick * 100,
+    gameSec: 12 * 3600 + tick,
+    gameSeconds: 12 * 3600 + tick,
+    worldId: WORLD_A,
+    domainId: 0,
+    floorId: 0,
+    revision: tick,
+    date: { day: 1, hour: 12, phase: 'noon', season: 'spring' },
+    weather: 'clear',
+  }, [{ actorId: HERO_ID, pos: pos(px, pz), alive: true }]);
+  return { ws, stepAt, pushFact: (f) => facts.push(f) };
+}
+
+test('validateGrowthSnapshot: real FamilyRuntime/WildernessStream population.wild.data.sites cross-checks', (t) => {
+  // Real FamilyRuntime.serialize() baseline shape passes validation.
+  const fr = new FamilyRuntime({
+    worldId: WORLD_A,
+    wildReachable: () => true,
+    observeWild: () => [],
+    animalReachable: () => false,
+    canCare: () => false,
+  }, makeWildStreamRoll('wp21w2_fr'));
+  t.after(() => fr.dispose());
+  const frSnap = clone(fr.serialize());
+  assert.equal(frSnap.version, 1);
+  assert.equal(frSnap.wild.schemaVersion, 1);
+  assert.deepEqual(frSnap.wild.data.sites, []);
+  const frCheck = validateGrowthSnapshot(makeBaseSnapshot({ policy: null }), {
+    worldId: WORLD_A,
+    unifiedWorld: {
+      version: 1,
+      wild: { population: frSnap, active: { schemaVersion: 1, data: { camps: [], lords: [] } }, dormant: [] },
+    },
+  });
+  assert.equal(frCheck.ok, true, `${frCheck.reason} @ ${frCheck.path}`);
+
+  // Real WildernessStream with two marsh frog sites (active + dormant-merged + death).
+  const { ws, stepAt, pushFact } = makeWildStreamForSliceTest(t);
+  stepAt(1, 2, 2);
+  const liveSites = ws.population.wild.serialize().data.sites;
+  assert.equal(liveSites.length, 2);
+  const activeWild = clone(ws.serialize());
+  assert.equal(activeWild.population.version, 1);
+  assert.equal(activeWild.population.wild.schemaVersion, 1);
+  assert.equal(activeWild.population.wild.data.sites.length, 2);
+
+  const [siteA, siteB] = activeWild.population.wild.data.sites;
+  const frogA = siteA.members[0];
+  const frogB = siteB.members[0];
+  assert.ok(frogA && frogB && frogA.actorId !== frogB.actorId);
+  assert.equal(frogA.alive, true);
+  assert.equal(frogB.alive, true);
+
+  const wrapWorld = (wild) => ({ version: 1, wild });
+  const snapWithFrogs = (members) => makeBaseSnapshot({
+    policy: { version: 1, policyVersion: 1, poolVersion: 1, expansion: false },
+    members: sortMembers(members),
+  });
+  const baseFrogMembers = [
+    { actorId: frogA.actorId, siteId: siteA.site.id, revision: 0, alive: true, speciesId: frogA.look.speciesId, tier: frogA.look.tier },
+    { actorId: frogB.actorId, siteId: siteB.site.id, revision: 0, alive: true, speciesId: frogB.look.speciesId, tier: frogB.look.tier },
+  ];
+  const activeOk = validateGrowthSnapshot(snapWithFrogs(baseFrogMembers), {
+    worldId: WORLD_A,
+    unifiedWorld: wrapWorld(activeWild),
+  });
+  assert.equal(activeOk.ok, true, `${activeOk.reason} @ ${activeOk.path}`);
+
+  // Cross-site duplicate actor in production nested path is rejected even with empty growth.members.
+  const dupAcrossSites = clone(activeWild);
+  dupAcrossSites.population.wild.data.sites[1].members.push(clone(frogA));
+  assert.equal(
+    validateGrowthSnapshot(makeBaseSnapshot({ members: [] }), { unifiedWorld: wrapWorld(dupAcrossSites) }).reason,
+    'duplicate_wild_actor'
+  );
+  // Same-site duplicate actor is rejected.
+  const dupSameSite = clone(activeWild);
+  dupSameSite.population.wild.data.sites[0].members.push(clone(frogA));
+  assert.equal(
+    validateGrowthSnapshot(makeBaseSnapshot({ members: [] }), { unifiedWorld: wrapWorld(dupSameSite) }).reason,
+    'duplicate_wild_actor'
+  );
+  // Minimal nested shape without optional header keys also detects cross-site duplicates.
+  assert.equal(
+    validateGrowthSnapshot(makeBaseSnapshot({ members: [] }), {
+      unifiedWorld: {
+        version: 1,
+        wild: {
+          population: {
+            wild: {
+              data: {
+                sites: [
+                  { site: { id: 'site_a' }, members: [{ actorId: frogA.actorId }] },
+                  { site: { id: 'site_b' }, members: [{ actorId: frogA.actorId }] },
+                ],
+              },
+            },
+          },
+        },
+      },
+    }).reason,
+    'duplicate_wild_actor'
+  );
+
+  // restoreServices rejects cross-site duplicate before mutating live growthRuntime.
+  const gRestore = makeGame(t, { withInventory: true });
+  const initialSnap = makeBaseSnapshot();
+  const rt = makeRuntimeAdapter({ initialState: initialSnap });
+  assert.equal(attachGrowthRuntime(gRestore, rt).ok, true);
+  assert.throws(() => restoreServices(gRestore, {
+    growth: makeBaseSnapshot({ policy: { version: 1, policyVersion: 1, poolVersion: 2, expansion: true } }),
+    unifiedWorld: wrapWorld(dupAcrossSites),
+  }), /duplicate_wild_actor/);
+  assert.deepEqual(rt.getState(), initialSnap);
+
+  // Cross-camp and cross-site collisions against active/dormant camps.
+  const fixtureCamps = makeUnifiedWorldFixture();
+  const dupWithActiveCamp = clone(activeWild);
+  dupWithActiveCamp.active = clone(fixtureCamps.wild.active);
+  dupWithActiveCamp.active.data.camps[0].actors.push({ actorId: frogA.actorId, alive: true });
+  assert.equal(
+    validateGrowthSnapshot(makeBaseSnapshot({ members: [] }), { unifiedWorld: wrapWorld(dupWithActiveCamp) }).reason,
+    'duplicate_wild_actor'
+  );
+  const dupWithDormantCamp = clone(activeWild);
+  dupWithDormantCamp.dormant = clone(fixtureCamps.wild.dormant);
+  dupWithDormantCamp.dormant[0][1].data.camps[0].actors.push({ actorId: frogA.actorId, alive: true });
+  assert.equal(
+    validateGrowthSnapshot(makeBaseSnapshot({ members: [] }), { unifiedWorld: wrapWorld(dupWithDormantCamp) }).reason,
+    'duplicate_wild_actor'
+  );
+
+  const combinedWild = clone(activeWild);
+  combinedWild.active = clone(fixtureCamps.wild.active);
+  combinedWild.dormant = clone(fixtureCamps.wild.dormant);
+  assert.equal(
+    validateGrowthSnapshot(snapWithFrogs([
+      { actorId: frogA.actorId, siteId: siteB.site.id, revision: 0 },
+    ]), { unifiedWorld: wrapWorld(combinedWild) }).reason,
+    'cross_site_member'
+  );
+  assert.equal(
+    validateGrowthSnapshot(snapWithFrogs([
+      { actorId: frogA.actorId, campId: 'camp_north', revision: 0 },
+    ]), { unifiedWorld: wrapWorld(combinedWild) }).reason,
+    'cross_camp_member'
+  );
+  assert.equal(
+    validateGrowthSnapshot(snapWithFrogs([
+      { actorId: ACTOR_1, siteId: siteA.site.id, revision: 0 },
+    ]), { unifiedWorld: wrapWorld(combinedWild) }).reason,
+    'cross_site_member'
+  );
+  assert.equal(
+    validateGrowthSnapshot(snapWithFrogs([
+      { actorId: frogA.actorId, siteId: siteA.site.id, revision: 0, tier: 3 },
+    ]), { unifiedWorld: wrapWorld(combinedWild) }).reason,
+    'forged_upgrade'
+  );
+  assert.equal(
+    validateGrowthSnapshot(snapWithFrogs([
+      { actorId: frogA.actorId, siteId: siteA.site.id, revision: 0, speciesId: 'wolf' },
+    ]), { unifiedWorld: wrapWorld(combinedWild) }).reason,
+    'species_mismatch'
+  );
+
+  // Move far away so WildernessStream unmounts both sites to dormantWild and merges them on serialize().
+  stepAt(2, 2000, 2);
+  assert.equal(ws.population.wild.serialize().data.sites.length, 0);
+  const dormantWild = clone(ws.serialize());
+  assert.equal(dormantWild.population.wild.data.sites.length, 2);
+  assert.equal(
+    validateGrowthSnapshot(snapWithFrogs(baseFrogMembers), { unifiedWorld: wrapWorld(dormantWild) }).ok,
+    true
+  );
+  const dupDormantSites = clone(dormantWild);
+  dupDormantSites.population.wild.data.sites[1].members.push(clone(frogA));
+  assert.equal(
+    validateGrowthSnapshot(makeBaseSnapshot({ members: [] }), { unifiedWorld: wrapWorld(dupDormantSites) }).reason,
+    'duplicate_wild_actor'
+  );
+  assert.equal(
+    validateGrowthSnapshot(snapWithFrogs([
+      { actorId: frogA.actorId, siteId: siteA.site.id, revision: 1, alive: false },
+    ]), { unifiedWorld: wrapWorld(dormantWild) }).reason,
+    'alive_member_mismatch'
+  );
+  assert.equal(
+    validateGrowthSnapshot(snapWithFrogs([
+      { actorId: frogA.actorId, siteId: siteA.site.id, revision: 1, tombstone: { dead: true } },
+    ]), { unifiedWorld: wrapWorld(dormantWild) }).reason,
+    'tombstone_conflict'
+  );
+
+  // Return, kill frogA, verify bidirectional death checks for both active and dormant-merged snapshots.
+  stepAt(3, 2, 2);
+  pushFact({ eventId: 'wp21w2_kill_frog_a', type: 'combat.death', payload: { targetId: frogA.actorId } });
+  stepAt(4, 2, 2);
+  assert.equal(ws.population.hasWildActor(frogA.actorId), false);
+  const activeDeadWild = clone(ws.serialize());
+  stepAt(5, 2000, 2);
+  assert.equal(ws.population.wild.serialize().data.sites.length, 0);
+  const dormantDeadWild = clone(ws.serialize());
+
+  for (const [label, snapWild] of [['activeDead', activeDeadWild], ['dormantDead', dormantDeadWild]]) {
+    const rowA = snapWild.population.wild.data.sites.find((g) => g.site.id === siteA.site.id);
+    assert.equal(rowA.members[0].alive, false, label);
+    assert.equal(
+      validateGrowthSnapshot(snapWithFrogs([
+        { actorId: frogA.actorId, siteId: siteA.site.id, revision: 2, alive: true },
+      ]), { unifiedWorld: wrapWorld(snapWild) }).reason,
+      'dead_member_mismatch',
+      label
+    );
+    assert.equal(
+      validateGrowthSnapshot(snapWithFrogs([
+        { actorId: frogA.actorId, siteId: siteA.site.id, revision: 2, alive: false },
+      ]), { unifiedWorld: wrapWorld(snapWild) }).ok,
+      true,
+      label
+    );
+    assert.equal(
+      validateGrowthSnapshot(snapWithFrogs([
+        { actorId: frogA.actorId, siteId: siteA.site.id, revision: 2, alive: false, tombstone: { dead: true, day: 1 } },
+      ]), { unifiedWorld: wrapWorld(snapWild) }).ok,
+      true,
+      label
+    );
+    assert.equal(
+      validateGrowthSnapshot(snapWithFrogs([
+        { actorId: frogB.actorId, siteId: siteB.site.id, revision: 2, alive: false },
+      ]), { unifiedWorld: wrapWorld(snapWild) }).reason,
+      'alive_member_mismatch',
+      label
+    );
+    assert.equal(
+      validateGrowthSnapshot(snapWithFrogs([
+        { actorId: frogB.actorId, siteId: siteB.site.id, revision: 2, tombstone: { dead: true, day: 1 } },
+      ]), { unifiedWorld: wrapWorld(snapWild) }).reason,
+      'tombstone_conflict',
+      label
+    );
+  }
+
+  // Orphan member (unknown actor or depleted site without tombstone) rejected; tombstoned passes.
+  assert.equal(
+    validateGrowthSnapshot(snapWithFrogs([
+      { actorId: ACTOR_3, siteId: siteA.site.id, revision: 0, alive: true },
+    ]), { unifiedWorld: wrapWorld(activeWild) }).reason,
+    'orphaned_member'
+  );
+  const depletedWild = clone(dormantWild);
+  depletedWild.population.wild.data.sites[0].members = [];
+  assert.equal(
+    validateGrowthSnapshot(snapWithFrogs([
+      { actorId: frogA.actorId, siteId: siteA.site.id, revision: 1, alive: true },
+    ]), { unifiedWorld: wrapWorld(depletedWild) }).reason,
+    'orphaned_member'
+  );
+  assert.equal(
+    validateGrowthSnapshot(snapWithFrogs([
+      { actorId: frogA.actorId, siteId: siteA.site.id, revision: 1, alive: false, tombstone: { dead: true, day: 2 } },
+    ]), { unifiedWorld: wrapWorld(depletedWild) }).ok,
+    true
+  );
+});
+
+test('validateGrowthSnapshot: rejects flat population.data, malformed shapes, dangerous keys, and getters without invocation', () => {
+  const emptySnap = makeBaseSnapshot({ policy: null, members: [] });
+  const checkPop = (population) => validateGrowthSnapshot(emptySnap, {
+    unifiedWorld: { version: 1, wild: { population } },
+  });
+  const makeGoodPop = () => ({
+    version: 1,
+    wild: {
+      schemaVersion: 1,
+      data: {
+        sites: [
+          {
+            site: { id: 'site_ok' },
+            members: [{ actorId: ACTOR_WILD, alive: true, look: { actorId: ACTOR_WILD, speciesId: 'frog', tier: 0 } }],
+          },
+        ],
+      },
+    },
+    domestic: { schemaVersion: 1, day: 0, simMs: 0, seen: [], records: [] },
+  });
+
+  // Omitted or null population remains accepted.
+  assert.equal(validateGrowthSnapshot(emptySnap, { unifiedWorld: { version: 1, wild: {} } }).ok, true);
+  assert.equal(checkPop(null).ok, true);
+
+  // Null-prototype plain records are accepted.
+  const nullProtoSite = Object.assign(Object.create(null), { id: 'site_np' });
+  const nullProtoEntry = Object.assign(Object.create(null), { site: nullProtoSite, members: [] });
+  const nullProtoData = Object.assign(Object.create(null), { sites: [nullProtoEntry] });
+  const nullProtoWild = Object.assign(Object.create(null), { schemaVersion: 1, data: nullProtoData });
+  const nullProtoPop = Object.assign(Object.create(null), { version: 1, wild: nullProtoWild });
+  assert.equal(checkPop(nullProtoPop).ok, true);
+
+  class CustomObj {}
+  class CustomArray extends Array {}
+  const sparseSites = [];
+  sparseSites.length = 1;
+  const extraKeySites = [];
+  extraKeySites.extra = 1;
+  const sparseMembers = [];
+  sparseMembers.length = 1;
+
+  const flatDupSites = [
+    { site: { id: 'site_a' }, members: [{ actorId: ACTOR_WILD, alive: true }] },
+    { site: { id: 'site_b' }, members: [{ actorId: ACTOR_WILD, alive: true }] },
+  ];
+
+  const badPopulations = [
+    ['legacy_flat_shape', { schemaVersion: 1, data: { sites: [{ site: { id: 'site_a' }, members: [{ actorId: ACTOR_WILD }] }] } }],
+    ['legacy_flat_dup', { schemaVersion: 1, data: { sites: flatDupSites } }],
+    ['dual_wild_and_data', { ...makeGoodPop(), data: { sites: [] } }],
+    ['top_schemaVersion', { ...makeGoodPop(), schemaVersion: 1 }],
+    ['empty_object', {}],
+    ['missing_wild', { version: 1 }],
+    ['wild_null', { version: 1, wild: null }],
+    ['wild_string', { version: 1, wild: 'bad' }],
+    ['wild_custom_proto', { version: 1, wild: new CustomObj() }],
+    ['bad_version_2', { ...makeGoodPop(), version: 2 }],
+    ['bad_version_0', { ...makeGoodPop(), version: 0 }],
+    ['bad_version_str', { ...makeGoodPop(), version: '1' }],
+    ['bad_schemaVersion', { version: 1, wild: { schemaVersion: 2, data: { sites: [] } } }],
+    ['wild_missing_data', { version: 1, wild: { schemaVersion: 1 } }],
+    ['wild_direct_sites', { version: 1, wild: { schemaVersion: 1, sites: [] } }],
+    ['wild_data_null', { version: 1, wild: { schemaVersion: 1, data: null } }],
+    ['wild_data_missing_sites', { version: 1, wild: { schemaVersion: 1, data: {} } }],
+    ['sites_not_array', { version: 1, wild: { schemaVersion: 1, data: { sites: {} } } }],
+    ['sites_custom_array', { version: 1, wild: { schemaVersion: 1, data: { sites: new CustomArray() } } }],
+    ['sites_sparse', { version: 1, wild: { schemaVersion: 1, data: { sites: sparseSites } } }],
+    ['sites_extra_key', { version: 1, wild: { schemaVersion: 1, data: { sites: extraKeySites } } }],
+    ['pop_string', 'bad'],
+    ['pop_array', []],
+    ['pop_date', new Date()],
+    ['pop_inherited_wild', Object.create({ wild: { schemaVersion: 1, data: { sites: [] } } })],
+    ['domestic_string', { ...makeGoodPop(), domestic: 'bad' }],
+    ['domestic_null', { ...makeGoodPop(), domestic: null }],
+    ['site_row_null', { version: 1, wild: { schemaVersion: 1, data: { sites: [null] } } }],
+    ['site_missing', { version: 1, wild: { schemaVersion: 1, data: { sites: [{ members: [] }] } } }],
+    ['site_id_empty', { version: 1, wild: { schemaVersion: 1, data: { sites: [{ site: { id: '' }, members: [] }] } } }],
+    ['site_id_ws', { version: 1, wild: { schemaVersion: 1, data: { sites: [{ site: { id: ' site_a ' }, members: [] }] } } }],
+    ['duplicate_site_id', { version: 1, wild: { schemaVersion: 1, data: { sites: [{ site: { id: 'dup' }, members: [] }, { site: { id: 'dup' }, members: [] }] } } }],
+    ['members_missing', { version: 1, wild: { schemaVersion: 1, data: { sites: [{ site: { id: 's' } }] } } }],
+    ['members_null', { version: 1, wild: { schemaVersion: 1, data: { sites: [{ site: { id: 's' }, members: null }] } } }],
+    ['members_sparse', { version: 1, wild: { schemaVersion: 1, data: { sites: [{ site: { id: 's' }, members: sparseMembers }] } } }],
+    ['member_null', { version: 1, wild: { schemaVersion: 1, data: { sites: [{ site: { id: 's' }, members: [null] }] } } }],
+    ['member_missing_id', { version: 1, wild: { schemaVersion: 1, data: { sites: [{ site: { id: 's' }, members: [{ alive: true }] }] } } }],
+    ['member_alive_str', { version: 1, wild: { schemaVersion: 1, data: { sites: [{ site: { id: 's' }, members: [{ actorId: ACTOR_WILD, alive: 'false' }] }] } } }],
+    ['member_look_null', { version: 1, wild: { schemaVersion: 1, data: { sites: [{ site: { id: 's' }, members: [{ actorId: ACTOR_WILD, look: null }] }] } } }],
+    ['member_look_actor_mismatch', { version: 1, wild: { schemaVersion: 1, data: { sites: [{ site: { id: 's' }, members: [{ actorId: ACTOR_WILD, look: { actorId: ACTOR_1, speciesId: 'frog', tier: 0 } }] }] } } }],
+    ['member_look_bad_species', { version: 1, wild: { schemaVersion: 1, data: { sites: [{ site: { id: 's' }, members: [{ actorId: ACTOR_WILD, look: { speciesId: '', tier: 0 } }] }] } } }],
+    ['member_look_bad_tier', { version: 1, wild: { schemaVersion: 1, data: { sites: [{ site: { id: 's' }, members: [{ actorId: ACTOR_WILD, look: { speciesId: 'frog', tier: 1.5 } }] }] } } }],
+  ];
+  for (const [label, pop] of badPopulations) {
+    const res = checkPop(pop);
+    assert.equal(res.ok, false, `expected reject for ${label}`);
+    assert.equal(res.reason, 'invalid_unified_world', `${label}: got ${res.reason}`);
+  }
+
+  // Dangerous own keys, symbol keys, and non-enumerable properties.
+  for (const key of ['__proto__', 'constructor', 'prototype']) {
+    const p = makeGoodPop();
+    Object.defineProperty(p, key, { value: {}, enumerable: true });
+    assert.equal(checkPop(p).reason, 'dangerous_property', `pop.${key}`);
+  }
+  const uwProto = Object.defineProperty({ version: 1, wild: {} }, '__proto__', { value: {}, enumerable: true });
+  assert.equal(validateGrowthSnapshot(emptySnap, { unifiedWorld: uwProto }).reason, 'dangerous_property');
+  const wildProto = Object.defineProperty({}, '__proto__', { value: {}, enumerable: true });
+  assert.equal(validateGrowthSnapshot(emptySnap, { unifiedWorld: { version: 1, wild: wildProto } }).reason, 'dangerous_property');
+  const nestedProto = makeGoodPop();
+  Object.defineProperty(nestedProto.wild.data.sites[0].members[0], 'constructor', { value: {}, enumerable: true });
+  assert.equal(checkPop(nestedProto).reason, 'dangerous_property');
+
+  const symPop = makeGoodPop();
+  symPop[Symbol('k')] = 1;
+  assert.equal(checkPop(symPop).reason, 'invalid_field_key');
+
+  const nonEnumPop = makeGoodPop();
+  Object.defineProperty(nonEnumPop.wild, 'hidden', { value: 1, enumerable: false });
+  assert.equal(checkPop(nonEnumPop).reason, 'non_enumerable_property');
+
+  // Accessor properties at every level are rejected without executing any getter.
+  let getterCalls = 0;
+  const defineTrap = (obj, key) => {
+    Object.defineProperty(obj, key, {
+      enumerable: true,
+      configurable: true,
+      get() { getterCalls += 1; return {}; },
+    });
+  };
+  const getterWild = {};
+  defineTrap(getterWild, 'population');
+  assert.equal(validateGrowthSnapshot(emptySnap, { unifiedWorld: { version: 1, wild: getterWild } }).reason, 'accessor_property');
+
+  const getterTargets = [
+    ['pop.wild', (p) => defineTrap(p, 'wild')],
+    ['pop.data', (p) => defineTrap(p, 'data')],
+    ['pop.domestic', (p) => defineTrap(p, 'domestic')],
+    ['wild.data', (p) => defineTrap(p.wild, 'data')],
+    ['data.sites', (p) => defineTrap(p.wild.data, 'sites')],
+    ['sites[0]', (p) => defineTrap(p.wild.data.sites, 0)],
+    ['sites[0].site', (p) => defineTrap(p.wild.data.sites[0], 'site')],
+    ['site.id', (p) => defineTrap(p.wild.data.sites[0].site, 'id')],
+    ['sites[0].members', (p) => defineTrap(p.wild.data.sites[0], 'members')],
+    ['members[0]', (p) => defineTrap(p.wild.data.sites[0].members, 0)],
+    ['member.actorId', (p) => defineTrap(p.wild.data.sites[0].members[0], 'actorId')],
+    ['member.alive', (p) => defineTrap(p.wild.data.sites[0].members[0], 'alive')],
+    ['member.look', (p) => defineTrap(p.wild.data.sites[0].members[0], 'look')],
+    ['look.speciesId', (p) => defineTrap(p.wild.data.sites[0].members[0].look, 'speciesId')],
+  ];
+  for (const [label, mut] of getterTargets) {
+    const p = makeGoodPop();
+    mut(p);
+    assert.equal(checkPop(p).reason, 'accessor_property', label);
+  }
+
+  // Wrapper ctx.unifiedWorld getter is rejected in createGrowthSlice().prepare without firing.
+  const slice = createGrowthSlice();
+  const trapCtx = { game: { activeWorldId: WORLD_A } };
+  defineTrap(trapCtx, 'unifiedWorld');
+  assert.equal(slice.prepare(makeBaseSnapshot(), trapCtx).reason, 'accessor_property');
+  assert.equal(getterCalls, 0);
+});
+
+test('createGrowthSlice live transaction exposes frozen idempotent pre-apply abort hook', (t) => {
+  const initialSnap = makeBaseSnapshot();
+  const nextSnap = makeBaseSnapshot({ policy: { version: 1, policyVersion: 1, poolVersion: 2, expansion: true } });
+  const sentinelPending = makeBaseSnapshot({ policy: { version: 1, policyVersion: 1, poolVersion: 3, expansion: true } });
+  const rt = makeRuntimeAdapter({ initialState: initialSnap, withCatalog: true });
+  const game = makeGame(t, { growthRuntime: rt, pendingGrowthState: sentinelPending });
+  const ctx = { game };
+  const slice = createGrowthSlice();
+  const tx = slice.prepare(nextSnap, ctx);
+  assert.equal(Object.isFrozen(tx), true);
+  assert.equal(typeof tx.abort, 'function');
+  assert.equal(tx.abort, tx.rollback);
+
+  // Calling abort twice before apply rolls back staged prepare + catalog once without touching live state.
+  assert.deepEqual(tx.abort(), { ok: true });
+  assert.deepEqual(tx.abort(), { ok: true });
+  assert.equal(rt.catalogRollbackCount, 1);
+  assert.equal(rt.rollbackCount, 1);
+  assert.deepEqual(rt.getState(), initialSnap);
+  assert.equal(game.pendingGrowthState, sentinelPending);
+  assert.equal(ctx.onGrowthStateCommitted, undefined);
+  assert.equal(tx.apply().reason, 'invalid_prepare_state');
+  assert.deepEqual(rt.getState(), initialSnap);
 });

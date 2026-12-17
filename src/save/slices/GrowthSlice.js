@@ -54,6 +54,7 @@ const RULES_DIGEST_VERSION = 1;
 const MAX_JSON_DEPTH = 32;
 const MAX_ID_LENGTH = 256;
 const MAX_SOURCE_ID_LENGTH = 512;
+const MAX_WILD_ID_LENGTH = 2048;
 const DEFAULT_MAX_MEMBERS = 4096;
 const HARD_MAX_MEMBERS = 16384;
 const DEFAULT_MAX_RECEIPTS = 4096;
@@ -1735,14 +1736,218 @@ function buildWorldIndexFromExplicit(raw) {
   return { ok: true, index: { byActor, knownDead, lordsByFamily } };
 }
 
+function checkNoDangerousOwnKeys(value, path) {
+  for (const key of DANGEROUS_KEYS) {
+    if (hasOwn(value, key)) return fail('dangerous_property', { path: joinPath(path, key) });
+  }
+  return { ok: true };
+}
+
+function checkSafeWorldRecord(value, path) {
+  if (!isPlainRecord(value)) return fail('invalid_unified_world', { path });
+  const keys = Reflect.ownKeys(value);
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    if (typeof k !== 'string') return fail('invalid_field_key', { path });
+    const kp = joinPath(path, k);
+    if (DANGEROUS_KEYS.has(k)) return fail('dangerous_property', { path: kp });
+    const desc = Object.getOwnPropertyDescriptor(value, k);
+    if (!desc || !desc.enumerable) return fail('non_enumerable_property', { path: kp });
+    if (!hasOwn(desc, 'value')) return fail('accessor_property', { path: kp });
+  }
+  return { ok: true };
+}
+
+function checkSafeWorldArray(value, path) {
+  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) {
+    return fail('invalid_unified_world', { path });
+  }
+  const keys = Reflect.ownKeys(value);
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    if (k === 'length') continue;
+    if (typeof k !== 'string') return fail('invalid_field_key', { path });
+    const kp = joinPath(path, k);
+    if (DANGEROUS_KEYS.has(k)) return fail('dangerous_property', { path: kp });
+    const desc = Object.getOwnPropertyDescriptor(value, k);
+    const idx = Number(k);
+    const isIndex = Number.isSafeInteger(idx) && idx >= 0 && idx < value.length && String(idx) === k;
+    const itemPath = isIndex ? `${path}[${k}]` : kp;
+    if (!desc || !desc.enumerable) return fail('non_enumerable_property', { path: itemPath });
+    if (!hasOwn(desc, 'value')) return fail('accessor_property', { path: itemPath });
+    if (!isIndex) return fail('invalid_unified_world', { path: kp });
+  }
+  if (keys.length !== value.length + 1) {
+    return fail('invalid_unified_world', { path });
+  }
+  return { ok: true };
+}
+
+function ingestWildPopulation(pop, byActor, knownDead) {
+  const popPath = 'unifiedWorld.wild.population';
+  const popOk = checkSafeWorldRecord(pop, popPath);
+  if (!popOk.ok) return popOk;
+
+  // Production `FamilyRuntime.serialize()` always wraps `WildPopulation.serialize()`
+  // under `population.wild` (with `WildernessStream.serialize()` merging dormant wild
+  // sites into `population.wild.data.sites`). Reject erroneous flat `population.data`
+  // or dual `wild` + `data` envelopes instead of silently ignoring malformed state.
+  if (hasOwn(pop, 'data')) return fail('invalid_unified_world', { path: `${popPath}.data` });
+  if (hasOwn(pop, 'schemaVersion')) return fail('invalid_unified_world', { path: `${popPath}.schemaVersion` });
+  if (hasOwn(pop, 'version')) {
+    const verD = readOwnData(pop, 'version');
+    if (!verD.ok) return fail(verD.reason, { path: `${popPath}.version` });
+    if (verD.value !== 1) return fail('invalid_unified_world', { path: `${popPath}.version` });
+  }
+  if (hasOwn(pop, 'domestic')) {
+    const domD = readOwnData(pop, 'domestic');
+    if (!domD.ok) return fail(domD.reason, { path: `${popPath}.domestic` });
+    const domOk = checkSafeWorldRecord(domD.value, `${popPath}.domestic`);
+    if (!domOk.ok) return domOk;
+  }
+
+  const wildPath = `${popPath}.wild`;
+  const popWildD = readOwnData(pop, 'wild');
+  if (!popWildD.ok) return fail(popWildD.reason, { path: wildPath });
+  if (!popWildD.found) return fail('invalid_unified_world', { path: wildPath });
+  const popWild = popWildD.value;
+  const popWildOk = checkSafeWorldRecord(popWild, wildPath);
+  if (!popWildOk.ok) return popWildOk;
+
+  if (hasOwn(popWild, 'schemaVersion')) {
+    const svD = readOwnData(popWild, 'schemaVersion');
+    if (!svD.ok) return fail(svD.reason, { path: `${wildPath}.schemaVersion` });
+    if (svD.value !== 1) return fail('invalid_unified_world', { path: `${wildPath}.schemaVersion` });
+  }
+  if (hasOwn(popWild, 'sites')) return fail('invalid_unified_world', { path: `${wildPath}.sites` });
+
+  const dataPath = `${wildPath}.data`;
+  const dataD = readOwnData(popWild, 'data');
+  if (!dataD.ok) return fail(dataD.reason, { path: dataPath });
+  if (!dataD.found) return fail('invalid_unified_world', { path: dataPath });
+  const popData = dataD.value;
+  const popDataOk = checkSafeWorldRecord(popData, dataPath);
+  if (!popDataOk.ok) return popDataOk;
+
+  const sitesPath = `${dataPath}.sites`;
+  const sitesD = readOwnData(popData, 'sites');
+  if (!sitesD.ok) return fail(sitesD.reason, { path: sitesPath });
+  if (!sitesD.found) return fail('invalid_unified_world', { path: sitesPath });
+  const sites = sitesD.value;
+  const sitesOk = checkSafeWorldArray(sites, sitesPath);
+  if (!sitesOk.ok) return sitesOk;
+
+  const seenSiteIds = new Set();
+  for (let i = 0; i < sites.length; i += 1) {
+    const gPath = `${sitesPath}[${i}]`;
+    const g = sites[i];
+    const gOk = checkSafeWorldRecord(g, gPath);
+    if (!gOk.ok) return gOk;
+
+    const sitePath = `${gPath}.site`;
+    const siteD = readOwnData(g, 'site');
+    if (!siteD.ok) return fail(siteD.reason, { path: sitePath });
+    if (!siteD.found) return fail('invalid_unified_world', { path: sitePath });
+    const siteOk = checkSafeWorldRecord(siteD.value, sitePath);
+    if (!siteOk.ok) return siteOk;
+
+    const sidD = readOwnData(siteD.value, 'id');
+    if (!sidD.ok) return fail(sidD.reason, { path: `${sitePath}.id` });
+    if (!sidD.found || !isNonEmptyTrimmed(sidD.value, MAX_WILD_ID_LENGTH)) {
+      return fail('invalid_unified_world', { path: `${sitePath}.id` });
+    }
+    const siteId = sidD.value;
+
+    const membersPath = `${gPath}.members`;
+    const membersD = readOwnData(g, 'members');
+    if (!membersD.ok) return fail(membersD.reason, { path: membersPath });
+    if (!membersD.found) return fail('invalid_unified_world', { path: membersPath });
+    const membersOk = checkSafeWorldArray(membersD.value, membersPath);
+    if (!membersOk.ok) return membersOk;
+
+    for (let j = 0; j < membersD.value.length; j += 1) {
+      const mPath = `${membersPath}[${j}]`;
+      const m = membersD.value[j];
+      const mOk = checkSafeWorldRecord(m, mPath);
+      if (!mOk.ok) return mOk;
+
+      const idD = readOwnData(m, 'actorId');
+      if (!idD.ok) return fail(idD.reason, { path: `${mPath}.actorId` });
+      if (!idD.found || !isNonEmptyTrimmed(idD.value, MAX_WILD_ID_LENGTH)) {
+        return fail('invalid_unified_world', { path: `${mPath}.actorId` });
+      }
+      const actorId = idD.value;
+      if (byActor.has(actorId)) {
+        return fail('duplicate_wild_actor', { path: `${mPath}.actorId` });
+      }
+
+      const aliveD = readOwnData(m, 'alive');
+      if (!aliveD.ok) return fail(aliveD.reason, { path: `${mPath}.alive` });
+      if (aliveD.found && typeof aliveD.value !== 'boolean') {
+        return fail('invalid_unified_world', { path: `${mPath}.alive` });
+      }
+      const alive = aliveD.found ? aliveD.value : true;
+      if (!alive) knownDead.add(actorId);
+
+      const lookD = readOwnData(m, 'look');
+      if (!lookD.ok) return fail(lookD.reason, { path: `${mPath}.look` });
+      let lk = null;
+      if (lookD.found) {
+        const lkOk = checkSafeWorldRecord(lookD.value, `${mPath}.look`);
+        if (!lkOk.ok) return lkOk;
+        lk = lookD.value;
+        const lkIdD = readOwnData(lk, 'actorId');
+        if (!lkIdD.ok) return fail(lkIdD.reason, { path: `${mPath}.look.actorId` });
+        if (lkIdD.found && lkIdD.value !== actorId) {
+          return fail('invalid_unified_world', { path: `${mPath}.look.actorId` });
+        }
+      }
+
+      const spPath = lk ? `${mPath}.look.speciesId` : `${mPath}.speciesId`;
+      const spD = readOwnData(lk ?? m, 'speciesId');
+      if (!spD.ok) return fail(spD.reason, { path: spPath });
+      if (spD.found && !isNonEmptyTrimmed(spD.value)) {
+        return fail('invalid_unified_world', { path: spPath });
+      }
+
+      const tierPath = lk ? `${mPath}.look.tier` : `${mPath}.tier`;
+      const tierD = readOwnData(lk ?? m, 'tier');
+      if (!tierD.ok) return fail(tierD.reason, { path: tierPath });
+      if (tierD.found && !isSafeInt(tierD.value)) {
+        return fail('invalid_unified_world', { path: tierPath });
+      }
+
+      byActor.set(actorId, {
+        state: 'active',
+        kind: 'site',
+        campId: null,
+        siteId,
+        alive,
+        speciesId: spD.found ? spD.value : undefined,
+        tier: tierD.found ? tierD.value : undefined,
+      });
+    }
+
+    if (seenSiteIds.has(siteId)) {
+      return fail('invalid_unified_world', { path: `${sitePath}.id` });
+    }
+    seenSiteIds.add(siteId);
+  }
+  return { ok: true };
+}
+
 function buildWorldIndexFromUnifiedWorld(unifiedWorld) {
   if (unifiedWorld === null || unifiedWorld === undefined) return { ok: true, index: null };
   if (!isPlainRecord(unifiedWorld)) return fail('invalid_unified_world');
+  const uwDanger = checkNoDangerousOwnKeys(unifiedWorld, 'unifiedWorld');
+  if (!uwDanger.ok) return uwDanger;
   const wildD = readOwnData(unifiedWorld, 'wild');
   if (!wildD.ok) return fail(wildD.reason);
   if (!wildD.found || wildD.value === null || wildD.value === undefined) return { ok: true, index: null };
   const wild = wildD.value;
   if (!isPlainRecord(wild)) return fail('invalid_unified_world');
+  const wildDanger = checkNoDangerousOwnKeys(wild, 'unifiedWorld.wild');
+  if (!wildDanger.ok) return wildDanger;
 
   const byActor = new Map();
   const knownDead = new Set();
@@ -1857,50 +2062,10 @@ function buildWorldIndexFromUnifiedWorld(unifiedWorld) {
   }
 
   const popD = readOwnData(wild, 'population');
-  if (!popD.ok) return fail(popD.reason);
-  if (isPlainRecord(popD.value)) {
-    const dataD = readOwnData(popD.value, 'data');
-    if (!dataD.ok) return fail(dataD.reason);
-    if (isPlainRecord(dataD.value)) {
-      const sitesD = readOwnData(dataD.value, 'sites');
-      if (!sitesD.ok) return fail(sitesD.reason);
-      if (Array.isArray(sitesD.value)) {
-        for (let i = 0; i < sitesD.value.length; i += 1) {
-          const g = sitesD.value[i];
-          if (!isPlainRecord(g)) continue;
-          const siteD = readOwnData(g, 'site');
-          const sidD = siteD.ok && isPlainRecord(siteD.value) ? readOwnData(siteD.value, 'id') : { ok: true, found: false };
-          const siteId = sidD.ok && isNonEmptyTrimmed(sidD.value) ? sidD.value : null;
-          const membersD = readOwnData(g, 'members');
-          if (!siteId || !membersD.ok || !Array.isArray(membersD.value)) continue;
-          for (let j = 0; j < membersD.value.length; j += 1) {
-            const m = membersD.value[j];
-            if (!isPlainRecord(m)) continue;
-            const idD = readOwnData(m, 'actorId');
-            if (!idD.ok || !isNonEmptyTrimmed(idD.value)) continue;
-            if (byActor.has(idD.value)) {
-              return fail('duplicate_wild_actor', { path: `unifiedWorld.wild.population.${idD.value}` });
-            }
-            const aliveD = readOwnData(m, 'alive');
-            const alive = aliveD.ok && typeof aliveD.value === 'boolean' ? aliveD.value : true;
-            if (!alive) knownDead.add(idD.value);
-            const lookD = readOwnData(m, 'look');
-            const lk = lookD.ok && isPlainRecord(lookD.value) ? lookD.value : null;
-            const spD = lk ? readOwnData(lk, 'speciesId') : readOwnData(m, 'speciesId');
-            const tierD = lk ? readOwnData(lk, 'tier') : readOwnData(m, 'tier');
-            byActor.set(idD.value, {
-              state: 'active',
-              kind: 'site',
-              campId: null,
-              siteId,
-              alive,
-              speciesId: spD.ok && isNonEmptyTrimmed(spD.value) ? spD.value : undefined,
-              tier: tierD.ok && isSafeInt(tierD.value) ? tierD.value : undefined,
-            });
-          }
-        }
-      }
-    }
+  if (!popD.ok) return fail(popD.reason, { path: 'unifiedWorld.wild.population' });
+  if (popD.found && popD.value !== null && popD.value !== undefined) {
+    const popRes = ingestWildPopulation(popD.value, byActor, knownDead);
+    if (!popRes.ok) return popRes;
   }
 
   for (const deadField of ['deaths', 'tombstones', 'dead']) {
@@ -2946,7 +3111,7 @@ function wrapLiveTransaction(game, staged, ctx) {
     return staged.rollback();
   }
 
-  return Object.freeze({ apply, rollback });
+  return Object.freeze({ apply, rollback, abort: rollback });
 }
 
 function safeDisposeRuntime(runtime) {
@@ -3076,10 +3241,16 @@ export function createGrowthSlice(options = {}) {
     let unifiedWorld;
     let worldActors;
     if (isWrapperCtx(ctx, game)) {
-      if (hasOwn(ctx, 'worldActors') && ctx.worldActors !== undefined) {
-        worldActors = ctx.worldActors;
-      } else if (hasOwn(ctx, 'unifiedWorld') && ctx.unifiedWorld !== undefined) {
-        unifiedWorld = ctx.unifiedWorld;
+      const waD = readOwnData(ctx, 'worldActors');
+      if (!waD.ok) return fail(waD.reason);
+      if (waD.found && waD.value !== undefined) {
+        worldActors = waD.value;
+      } else {
+        const uwD = readOwnData(ctx, 'unifiedWorld');
+        if (!uwD.ok) return fail(uwD.reason);
+        if (uwD.found && uwD.value !== undefined) {
+          unifiedWorld = uwD.value;
+        }
       }
     }
 
