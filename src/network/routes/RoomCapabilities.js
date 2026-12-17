@@ -25,14 +25,22 @@
  * - Never masks collision mismatch by stripping `development` from a scene payload.
  *
  * Consumers:
- * - `createRoomAdmission`: `WP-20I` (`src/network/HostAuthoritativeSession.js`).
+ * - `createRoomAdmission`: `WP-20I` / `WP-23AV` (`src/network/HostAuthoritativeSession.js`).
  * - `reviewHandshakeCompatibility`: `src/network/WorldJoinHandshake.js`.
  * - `matchPlantDevScene`: `src/network/routes/RoomPorts.js`.
+ * - Delegates opt-in resident capability negotiation (`residentAgreement`,
+ *   `setResidentPort`, `invalidateResident`, `onResidentInvalidation`) to
+ *   `src/network/routes/ResidentAdmission.js`.
  */
 
 import { reviewSeed } from '../../world/generation/WorldCompatibility.js';
 import { REALM_SCOPES, canPeerEnterOuterWorld } from '../../core/RealmVisibilityPolicy.js';
 import { DEFAULT_PROTOCOL_CAPABILITIES, createChallengeNonce } from '../WireProtocol.js';
+import {
+  checkForgedResidentFields,
+  createResidentAdmission,
+  inspectResidentCapabilityList,
+} from './ResidentAdmission.js';
 
 const PLANT_DEV_ID = 'plant_dev';
 const PLANT_DEV_PREFIX = 'plant_dev_';
@@ -368,16 +376,27 @@ function parseCapabilityList(rawList) {
       plantDev = parsed.value;
     }
   }
-  return { ok: true, plantDev, items };
+  const residentRes = inspectResidentCapabilityList(items);
+  if (!residentRes.ok) return residentRes;
+  return { ok: true, plantDev, resident: residentRes, items };
 }
 
 function inspectProtocolCapabilities(rawCaps) {
   if (rawCaps === undefined) {
-    return { ok: true, present: false, wireVersion: undefined, hasFeatureList: false, plantDev: null };
+    return {
+      ok: true,
+      present: false,
+      wireVersion: undefined,
+      hasFeatureList: false,
+      plantDev: null,
+      resident: null,
+    };
   }
   const scanned = scanShallowRecord(rawCaps, 'invalid_protocol_capabilities');
   if (!scanned.ok) return scanned;
   const own = scanned.value;
+  const forged = checkForgedResidentFields(own);
+  if (!forged.ok) return forged;
   let wireVersion;
   if (hasOwn(own, 'wireVersion') && own.wireVersion !== undefined) {
     if (typeof own.wireVersion === 'number' && !Number.isFinite(own.wireVersion)) {
@@ -386,7 +405,14 @@ function inspectProtocolCapabilities(rawCaps) {
     wireVersion = own.wireVersion;
   }
   if (!hasOwn(own, 'supportedFeatureIds') || own.supportedFeatureIds === undefined) {
-    return { ok: true, present: true, wireVersion, hasFeatureList: false, plantDev: null };
+    return {
+      ok: true,
+      present: true,
+      wireVersion,
+      hasFeatureList: false,
+      plantDev: null,
+      resident: null,
+    };
   }
   const listRes = parseCapabilityList(own.supportedFeatureIds);
   if (!listRes.ok) return listRes;
@@ -396,6 +422,7 @@ function inspectProtocolCapabilities(rawCaps) {
     wireVersion,
     hasFeatureList: true,
     plantDev: listRes.plantDev,
+    resident: listRes.resident,
     items: listRes.items,
   };
 }
@@ -767,6 +794,8 @@ export function reviewHandshakeCompatibility(input) {
   const rootScan = scanShallowRecord(input, 'invalid_input');
   if (!rootScan.ok) return fail(rootScan.reason, { decisionCode: 'POLICY_VIOLATION' });
   const root = rootScan.value;
+  const rootForged = checkForgedResidentFields(root);
+  if (!rootForged.ok) return fail(rootForged.reason, { decisionCode: 'POLICY_VIOLATION' });
 
   const mode = hasOwn(root, 'mode') && root.mode !== undefined ? root.mode : 'join';
   if (typeof mode !== 'string' || !VALID_MODES.has(mode)) {
@@ -777,6 +806,8 @@ export function reviewHandshakeCompatibility(input) {
   if (hasOwn(root, 'handshake') && root.handshake !== undefined) {
     const hsScan = scanShallowRecord(root.handshake, 'invalid_handshake');
     if (!hsScan.ok) return fail(hsScan.reason, { decisionCode: 'POLICY_VIOLATION' });
+    const hsForged = checkForgedResidentFields(hsScan.value);
+    if (!hsForged.ok) return fail(hsForged.reason, { decisionCode: 'POLICY_VIOLATION' });
     handshakeOwn = hsScan.value;
   }
 
@@ -902,12 +933,17 @@ export function reviewHandshakeCompatibility(input) {
     }
   }
 
-  const rawProtocolVersion =
-    hasOwn(root, 'protocolVersion') && root.protocolVersion !== undefined
-      ? root.protocolVersion
-      : hasOwn(handshakeOwn, 'protocolVersion') && handshakeOwn.protocolVersion !== undefined
-        ? handshakeOwn.protocolVersion
-        : undefined;
+  const hasRootProtoVersion = hasOwn(root, 'protocolVersion') && root.protocolVersion !== undefined;
+  const hasHsProtoVersion =
+    hasOwn(handshakeOwn, 'protocolVersion') && handshakeOwn.protocolVersion !== undefined;
+  if (hasRootProtoVersion && hasHsProtoVersion && root.protocolVersion !== handshakeOwn.protocolVersion) {
+    return fail('protocol_version_conflict', { decisionCode: 'POLICY_VIOLATION' });
+  }
+  const rawProtocolVersion = hasRootProtoVersion
+    ? root.protocolVersion
+    : hasHsProtoVersion
+      ? handshakeOwn.protocolVersion
+      : undefined;
   if (rawProtocolVersion !== undefined) {
     reviewWorld.protocolVersion = rawProtocolVersion;
   }
@@ -1186,6 +1222,9 @@ export function createRoomAdmission(options = {}) {
   let defaultPlantDev = null;
   let defaultExplicitlyDisabled = false;
   let defaultExplicitCapabilities = false;
+  let defaultProtoCapsInfo = null;
+  let rawDefaultResidents = undefined;
+  let rawDefaultProtocolVersion = undefined;
 
   if (options !== undefined) {
     const optScan = scanShallowRecord(options, 'invalid_options');
@@ -1281,6 +1320,18 @@ export function createRoomAdmission(options = {}) {
           defaultExplicitCapabilities = resolved.explicit;
         }
       }
+
+      if (!configError && hasOwn(opt, 'protocolCapabilities') && opt.protocolCapabilities !== undefined) {
+        const inspectedProto = inspectProtocolCapabilities(opt.protocolCapabilities);
+        if (!inspectedProto.ok) configError = inspectedProto.reason;
+        else defaultProtoCapsInfo = inspectedProto;
+      }
+      if (!configError && hasOwn(opt, 'residents')) {
+        rawDefaultResidents = opt.residents;
+      }
+      if (!configError && hasOwn(opt, 'protocolVersion')) {
+        rawDefaultProtocolVersion = opt.protocolVersion;
+      }
     }
   }
 
@@ -1308,6 +1359,21 @@ export function createRoomAdmission(options = {}) {
   let locked = false;
   let agreement = null; // Frozen { worldId, roomId, epoch, version, digest } | null
   let lastError = configError;
+
+  const resident = createResidentAdmission({
+    residents: configError ? undefined : rawDefaultResidents,
+    protocolCapabilitiesInfo: configError ? null : defaultProtoCapsInfo,
+    protocolVersion: configError ? undefined : rawDefaultProtocolVersion,
+    supported: configError ? undefined : defaultSupported,
+    explicitCapabilities: defaultExplicitCapabilities,
+    onError: (reason) => {
+      lastError = reason;
+    },
+  });
+  if (!configError && resident.configError) {
+    configError = resident.configError;
+    lastError = configError;
+  }
 
   // Host authorization context
   let dualRealmEnforced = false;
@@ -1398,7 +1464,16 @@ export function createRoomAdmission(options = {}) {
     }
   }
 
-  function resetInternal(releaseHostLeases) {
+  function resetInternal(releaseHostLeases, reason = 'room_reset') {
+    if (role !== 'offline') {
+      resident.invalidateAll({
+        reason,
+        worldId,
+        roomId,
+        epoch,
+        requireRenegotiation: false,
+      });
+    }
     let releasedCount = 0;
     if (releaseHostLeases && role === 'host') {
       for (const peer of peers.values()) {
@@ -1414,6 +1489,7 @@ export function createRoomAdmission(options = {}) {
     peers.clear();
     revokedPeerIds.clear();
     revokedPassportIds.clear();
+    resident.reset();
     role = 'offline';
     phase = 'offline';
     worldId = null;
@@ -1663,7 +1739,9 @@ export function createRoomAdmission(options = {}) {
           ? rec.plantDevelopment
           : defaultExplicitlyDisabled
             ? false
-            : defaultPlantDev,
+            : defaultPlantDev
+              ? { version: defaultPlantDev.version, digest: defaultPlantDev.digest }
+              : null,
         protocolCapabilities: hasOwn(rec, 'protocolCapabilities')
           ? rec.protocolCapabilities
           : undefined,
@@ -1677,9 +1755,11 @@ export function createRoomAdmission(options = {}) {
     }
 
     let nextHostProtoCaps = undefined;
+    let nextHostProtoInfo = null;
     if (hasOwn(rec, 'protocolCapabilities') && rec.protocolCapabilities !== undefined) {
       const inspected = inspectProtocolCapabilities(rec.protocolCapabilities);
       if (!inspected.ok) return inspected;
+      nextHostProtoInfo = inspected;
       const cleanProto = sanitizePlainValue(rec.protocolCapabilities, 0, new Set());
       if (!cleanProto.ok) return cleanProto;
       nextHostProtoCaps = cleanProto.value;
@@ -1715,10 +1795,19 @@ export function createRoomAdmission(options = {}) {
     const authPreview = resolveAuthSnapshot(rec);
     if (!authPreview.ok) return authPreview;
 
+    const residentOpen = resident.prepareHostOpen({
+      rawResidents: hasOwn(rec, 'residents') ? rec.residents : undefined,
+      rawProtocolVersion: hasOwn(rec, 'protocolVersion') ? rec.protocolVersion : undefined,
+      protoCapsInfo: nextHostProtoInfo,
+      explicitCaps: nextExplicitCaps,
+      supported: nextSupported,
+    });
+    if (!residentOpen.ok) return residentOpen;
+
     const alloc = allocateEpoch('adm_ep', explicitEp.value);
     if (!alloc.ok) return alloc;
 
-    resetInternal(true);
+    resetInternal(true, 'room_switch');
     role = 'host';
     phase = 'open';
     worldId = wId.value;
@@ -1759,6 +1848,15 @@ export function createRoomAdmission(options = {}) {
       worldDescriptor: hostWorldDescriptor,
       disconnectedAtMs: null,
       reconnectExpiresAtMs: null,
+    });
+
+    resident.commitHostOpen(residentOpen.plan, {
+      worldId,
+      roomId,
+      epoch,
+      hostPeerId,
+      hostActorId: actorId,
+      hostPassportId: localPassportId,
     });
 
     if (rec.locked === true) {
@@ -1877,7 +1975,9 @@ export function createRoomAdmission(options = {}) {
           ? rec.plantDevelopment
           : defaultExplicitlyDisabled
             ? false
-            : defaultPlantDev,
+            : defaultPlantDev
+              ? { version: defaultPlantDev.version, digest: defaultPlantDev.digest }
+              : null,
         protocolCapabilities: hasOwn(rec, 'protocolCapabilities')
           ? rec.protocolCapabilities
           : undefined,
@@ -1890,7 +1990,32 @@ export function createRoomAdmission(options = {}) {
       nextExplicitCaps = resolved.explicit;
     }
 
-    resetInternal(true);
+    let nextClientProtoInfo = null;
+    if (hasOwn(rec, 'protocolCapabilities') && rec.protocolCapabilities !== undefined) {
+      const inspected = inspectProtocolCapabilities(rec.protocolCapabilities);
+      if (!inspected.ok) return inspected;
+      nextClientProtoInfo = inspected;
+    }
+
+    let nextClientSupported = defaultSupported;
+    if (hasOwn(rec, 'supported') && rec.supported !== undefined) {
+      const cleanSup = sanitizePlainValue(rec.supported, 0, new Set());
+      if (!cleanSup.ok || !isPlainRecord(cleanSup.value)) {
+        return fail(cleanSup.ok ? 'invalid_supported' : cleanSup.reason);
+      }
+      nextClientSupported = Object.freeze(cleanSup.value);
+    }
+
+    const residentClientOpen = resident.prepareClientOpen({
+      rawResidents: hasOwn(rec, 'residents') ? rec.residents : undefined,
+      rawProtocolVersion: hasOwn(rec, 'protocolVersion') ? rec.protocolVersion : undefined,
+      protoCapsInfo: nextClientProtoInfo,
+      explicitCaps: nextExplicitCaps,
+      supported: nextClientSupported,
+    });
+    if (!residentClientOpen.ok) return residentClientOpen;
+
+    resetInternal(true, 'room_switch');
     role = 'client';
     phase = 'joining';
     roomId = rId.value;
@@ -1899,11 +2024,13 @@ export function createRoomAdmission(options = {}) {
     localPeerId = pId.value;
     localActorId = actorId;
     localPassportId = passId.value ?? null;
+    roomSupported = nextClientSupported;
     localPlantDev = nextPlantDev;
     explicitlyDisabled = nextDisabled;
     explicitCapabilities = nextExplicitCaps;
     clientRequireMatchingWorldId = rec.requireMatchingWorldId === true && worldId !== null;
     clientLockedAgreement = null;
+    resident.commitClientOpen(residentClientOpen.plan);
     lastError = null;
 
     return Object.freeze({
@@ -1924,6 +2051,17 @@ export function createRoomAdmission(options = {}) {
     const scan = scanShallowRecord(raw, 'invalid_input');
     if (!scan.ok) return scan;
     const rec = scan.value;
+    const recForged = checkForgedResidentFields(rec);
+    if (!recForged.ok) return recForged;
+
+    let handshakeOwn = null;
+    if (hasOwn(rec, 'handshake') && rec.handshake !== undefined) {
+      const hsScan = scanShallowRecord(rec.handshake, 'invalid_handshake');
+      if (!hsScan.ok) return hsScan;
+      const hsForged = checkForgedResidentFields(hsScan.value);
+      if (!hsForged.ok) return hsForged;
+      handshakeOwn = hsScan.value;
+    }
 
     const pId = readRequiredId(rec, 'peerId', 'invalid_peer_id');
     if (!pId.ok) return pId;
@@ -2017,6 +2155,26 @@ export function createRoomAdmission(options = {}) {
 
     const isPlantDevLocked = locked && agreement !== null;
     const requiredPlantDev = isPlantDevLocked ? agreement : locked ? null : localPlantDev;
+
+    const joinProtoInfo = inspectProtocolCapabilities(
+      hasOwn(rec, 'protocolCapabilities') ? rec.protocolCapabilities : undefined
+    );
+    if (!joinProtoInfo.ok) {
+      return fail(joinProtoInfo.reason, { decisionCode: 'POLICY_VIOLATION' });
+    }
+    const residentJoin = resident.evaluateHostJoin({
+      protoCapsInfo: joinProtoInfo,
+      primaryProtocolVersion: hasOwn(rec, 'protocolVersion') ? rec.protocolVersion : undefined,
+      secondaryProtocolVersion:
+        handshakeOwn && hasOwn(handshakeOwn, 'protocolVersion')
+          ? handshakeOwn.protocolVersion
+          : undefined,
+      hasHandshakeEnvelope: handshakeOwn !== null,
+      supportedOverride: hasOwn(rec, 'supported') ? rec.supported : roomSupported,
+    });
+    if (!residentJoin.ok) {
+      return fail(residentJoin.reason, { decisionCode: 'POLICY_VIOLATION' });
+    }
 
     const compat = reviewHandshakeCompatibility({
       mode: 'join',
@@ -2126,7 +2284,24 @@ export function createRoomAdmission(options = {}) {
         disconnectedAtMs: null,
         reconnectExpiresAtMs: null,
       };
+      if (curExisting) {
+        resident.invalidatePeer(pId.value, {
+          reason: 'renegotiating',
+          worldId: capturedWorldId,
+          roomId: capturedRoomId,
+          epoch: capturedEpoch,
+          requireRenegotiation: false,
+        });
+      }
       peers.set(pId.value, record);
+      resident.commitHostJoin(residentJoin.plan, {
+        peerId: pId.value,
+        actorId: aId.value,
+        passportId: passId.value ?? null,
+        worldId: capturedWorldId,
+        roomId: capturedRoomId,
+        epoch: capturedEpoch,
+      });
       state = 'committed';
       cachedCommit = Object.freeze({
         ok: true,
@@ -2194,6 +2369,13 @@ export function createRoomAdmission(options = {}) {
     if (peer.connected) {
       peer.connected = false;
       peer.disconnectedAtMs = nowRes.value;
+      resident.invalidatePeer(peerId, {
+        reason: 'peer_disconnected',
+        worldId,
+        roomId,
+        epoch,
+        requireRenegotiation: false,
+      });
       releasedLease = safeReleaseLease(peer.actorId, 'disconnect');
     }
     if (expiresAtMs !== null) {
@@ -2223,11 +2405,20 @@ export function createRoomAdmission(options = {}) {
     if (!peer) return fail('unknown_peer');
 
     let releasedLease = false;
-    if (peer.connected) {
-      peer.connected = false;
+    const wasConnected = peer.connected;
+    peer.connected = false;
+    resident.invalidatePeer(peerId, {
+      reason: 'peer_removed',
+      worldId,
+      roomId,
+      epoch,
+      requireRenegotiation: false,
+    });
+    if (wasConnected) {
       releasedLease = safeReleaseLease(peer.actorId, reason);
     }
     peers.delete(peerId);
+    resident.deletePeer(peerId);
     return Object.freeze({
       ok: true,
       peerId,
@@ -2267,8 +2458,16 @@ export function createRoomAdmission(options = {}) {
       const matchesPassport = passId.value && peer.passportId === passId.value;
       if (matchesPeer || matchesPassport) {
         peer.revoked = true;
-        if (peer.connected) {
-          peer.connected = false;
+        const wasConnected = peer.connected;
+        peer.connected = false;
+        resident.invalidatePeer(peer.peerId, {
+          reason: 'access_revoked',
+          worldId,
+          roomId,
+          epoch,
+          requireRenegotiation: true,
+        });
+        if (wasConnected) {
           if (safeReleaseLease(peer.actorId, 'disconnect')) {
             releasedLease = true;
           }
@@ -2325,11 +2524,15 @@ export function createRoomAdmission(options = {}) {
     const scan = scanShallowRecord(raw, 'invalid_input');
     if (!scan.ok) return scan;
     const rec = scan.value;
+    const recForged = checkForgedResidentFields(rec);
+    if (!recForged.ok) return recForged;
 
     let pktOwn = Object.create(null);
     if (hasOwn(rec, 'packet') && rec.packet !== undefined) {
       const ps = scanShallowRecord(rec.packet, 'invalid_packet');
       if (!ps.ok) return ps;
+      const pktForged = checkForgedResidentFields(ps.value);
+      if (!pktForged.ok) return pktForged;
       pktOwn = ps.value;
     }
 
@@ -2507,6 +2710,21 @@ export function createRoomAdmission(options = {}) {
     const requiredPlantDev = isPlantDevLocked ? agreement : locked ? null : localPlantDev;
     const worldForReview = explicitWorldDesc ?? (peer.worldDescriptor ? { ...peer.worldDescriptor } : undefined);
 
+    const reconnProtoVer = resident.resolveProtocolVersionPair(
+      hasOwn(rec, 'protocolVersion') ? rec.protocolVersion : undefined,
+      hasOwn(pktOwn, 'protocolVersion') ? pktOwn.protocolVersion : undefined
+    );
+    if (!reconnProtoVer.ok) {
+      resident.invalidatePeer(peerId, {
+        reason: reconnProtoVer.reason,
+        worldId,
+        roomId,
+        epoch,
+        requireRenegotiation: true,
+      });
+      return fail(reconnProtoVer.reason, { decisionCode: 'POLICY_VIOLATION' });
+    }
+
     const compat = reviewHandshakeCompatibility({
       mode: 'reconnect',
       clientWorldDescriptor: worldForReview,
@@ -2514,7 +2732,7 @@ export function createRoomAdmission(options = {}) {
       clientCapabilities: pick('clientCapabilities'),
       clientProtocolCapabilities: pick('protocolCapabilities'),
       hostProtocolCapabilities,
-      protocolVersion: pick('protocolVersion'),
+      protocolVersion: reconnProtoVer.value,
       plantDevelopment: requiredPlantDev
         ? {
             version: requiredPlantDev.version,
@@ -2529,6 +2747,13 @@ export function createRoomAdmission(options = {}) {
         : roomSupportedGeneratorVersions,
     });
     if (!compat.ok) {
+      resident.invalidatePeer(peerId, {
+        reason: compat.reason,
+        worldId,
+        roomId,
+        epoch,
+        requireRenegotiation: true,
+      });
       return fail(compat.reason, {
         decisionCode: compat.decisionCode,
         compatibility: compat.compatibility,
@@ -2549,6 +2774,24 @@ export function createRoomAdmission(options = {}) {
       return fail('peer_disconnected');
     }
     const resolvedKind = explicitKind === 'rejoin' ? 'rejoin' : isBarrierHint && peer.connected ? 'catchup' : 'rejoin';
+
+    const reconnProtoInfo = inspectProtocolCapabilities(pick('protocolCapabilities'));
+    if (!reconnProtoInfo.ok) {
+      return fail(reconnProtoInfo.reason, { decisionCode: 'POLICY_VIOLATION' });
+    }
+    const residentReconn = resident.evaluateHostReconnect({
+      peerId,
+      kind: resolvedKind,
+      protoCapsInfo: reconnProtoInfo,
+      protocolVersion: reconnProtoVer.value,
+      worldId,
+      roomId,
+      epoch,
+      supportedOverride: hasOwn(rec, 'supported') ? rec.supported : roomSupported,
+    });
+    if (!residentReconn.ok) {
+      return fail(residentReconn.reason, { decisionCode: 'POLICY_VIOLATION' });
+    }
 
     const capturedEpoch = epoch;
     const capturedRoomId = roomId;
@@ -2586,6 +2829,18 @@ export function createRoomAdmission(options = {}) {
       if (resolvedKind === 'catchup' && !livePeer.connected) {
         state = 'cancelled';
         return fail('peer_disconnected');
+      }
+      const resCommit = resident.commitHostReconnect(residentReconn.plan, {
+        peerId,
+        actorId: livePeer.actorId,
+        passportId: livePeer.passportId,
+        worldId: capturedWorldId,
+        roomId: capturedRoomId,
+        epoch: capturedEpoch,
+      });
+      if (!resCommit.ok) {
+        state = 'cancelled';
+        return resCommit;
       }
 
       let releasedLease = false;
@@ -2659,11 +2914,15 @@ export function createRoomAdmission(options = {}) {
     const scan = scanShallowRecord(raw, 'invalid_input');
     if (!scan.ok) return scan;
     const rec = scan.value;
+    const recForged = checkForgedResidentFields(rec);
+    if (!recForged.ok) return recForged;
 
     let pktOwn = Object.create(null);
     if (hasOwn(rec, 'packet') && rec.packet !== undefined) {
       const ps = scanShallowRecord(rec.packet, 'invalid_packet');
       if (!ps.ok) return ps;
+      const pktForged = checkForgedResidentFields(ps.value);
+      if (!pktForged.ok) return pktForged;
       pktOwn = ps.value;
     }
 
@@ -2727,6 +2986,12 @@ export function createRoomAdmission(options = {}) {
     if (!hostProto.ok) return hostProto;
     const hostPlantDev = hostProto.plantDev;
 
+    const bundleProtoVer = resident.resolveProtocolVersionPair(
+      hasOwn(rec, 'protocolVersion') ? rec.protocolVersion : undefined,
+      hasOwn(pktOwn, 'protocolVersion') ? pktOwn.protocolVersion : undefined
+    );
+    if (!bundleProtoVer.ok) return bundleProtoVer;
+
     if (mode === 'reconnect' && clientLockedAgreement !== null) {
       if (!samePlantDev(hostPlantDev, clientLockedAgreement)) {
         return fail('plant_dev_agreement_drift');
@@ -2766,6 +3031,16 @@ export function createRoomAdmission(options = {}) {
       }
     }
 
+    const residentBundle = resident.evaluateClientBundle({
+      mode,
+      hostProto,
+      protocolVersion: bundleProtoVer.value,
+      worldId: incomingWorldId,
+      roomId,
+      epoch: rawEpoch ?? epoch,
+    });
+    if (!residentBundle.ok) return residentBundle;
+
     const capturedRoomId = roomId;
     const capturedPeerId = localPeerId;
     let state = 'pending';
@@ -2799,9 +3074,24 @@ export function createRoomAdmission(options = {}) {
         nextEpoch = alloc.value;
       }
 
+      const nextHostPeerId = rawHostPeerId !== undefined ? rawHostPeerId : hostPeerId;
+      const resBundleCommit = resident.commitClientBundle(residentBundle.plan, {
+        worldId: incomingWorldId,
+        roomId,
+        epoch: nextEpoch,
+        hostPeerId: nextHostPeerId,
+        localPeerId,
+        localActorId,
+        localPassportId,
+      });
+      if (!resBundleCommit.ok) {
+        state = 'cancelled';
+        return resBundleCommit;
+      }
+
       worldId = incomingWorldId;
       epoch = nextEpoch;
-      if (rawHostPeerId !== undefined) hostPeerId = rawHostPeerId;
+      hostPeerId = nextHostPeerId;
       phase = 'connected';
 
       if (hostPlantDev !== null) {
@@ -2872,6 +3162,13 @@ export function createRoomAdmission(options = {}) {
     if (role !== 'client' || !roomId) return fail('not_client_room');
     phase = 'reconnecting';
     agreement = null;
+    resident.invalidateAll({
+      reason: 'client_disconnected',
+      worldId,
+      roomId,
+      epoch,
+      requireRenegotiation: false,
+    });
     return Object.freeze({ ok: true, phase });
   }
 
@@ -2884,6 +3181,8 @@ export function createRoomAdmission(options = {}) {
     const scan = scanShallowRecord(raw, 'invalid_input');
     if (!scan.ok) return scan;
     const rec = scan.value;
+    const recForged = checkForgedResidentFields(rec);
+    if (!recForged.ok) return recForged;
 
     if (hasOwn(rec, 'roomId') && rec.roomId !== undefined && rec.roomId !== roomId) {
       return fail('room_mismatch');
@@ -2907,6 +3206,14 @@ export function createRoomAdmission(options = {}) {
       if (!samePlantDev(hostPlantDev, agreement)) {
         return fail('plant_dev_agreement_drift');
       }
+      const residentObsLocked = resident.observeHostCapabilities({
+        hostProto,
+        protocolVersion: hasOwn(rec, 'protocolVersion') ? rec.protocolVersion : undefined,
+        worldId,
+        roomId,
+        epoch,
+      });
+      if (!residentObsLocked.ok) return residentObsLocked;
       return Object.freeze({ ok: true, agreement });
     }
     if (hostPlantDev !== null) {
@@ -2919,6 +3226,16 @@ export function createRoomAdmission(options = {}) {
       if (localPlantDev.digest !== hostPlantDev.digest) {
         return fail('digest_mismatch');
       }
+    }
+    const residentObs = resident.observeHostCapabilities({
+      hostProto,
+      protocolVersion: hasOwn(rec, 'protocolVersion') ? rec.protocolVersion : undefined,
+      worldId,
+      roomId,
+      epoch,
+    });
+    if (!residentObs.ok) return residentObs;
+    if (hostPlantDev !== null) {
       agreement = Object.freeze({
         worldId,
         roomId,
@@ -3023,17 +3340,70 @@ export function createRoomAdmission(options = {}) {
   }
 
   function effectiveProtocolCapabilities(baseCaps, opts = {}) {
-    return buildProtocolCapabilitiesProjection(baseCaps, currentOutboundToken(), readExplicitOpt(opts));
+    const explicit = readExplicitOpt(opts);
+    const projected = buildProtocolCapabilitiesProjection(baseCaps, currentOutboundToken(), explicit);
+    return resident.projectProtocolCapabilities(projected, explicit);
   }
 
   function effectiveClientCapabilities(baseList, opts = {}) {
-    return buildCapabilityProjectionList(baseList, currentOutboundToken(), readExplicitOpt(opts));
+    const explicit = readExplicitOpt(opts);
+    const projected = buildCapabilityProjectionList(baseList, currentOutboundToken(), explicit);
+    return resident.projectCapabilityList(projected, explicit);
   }
 
   function formatPlantDevToken(spec) {
     const parsed = parsePlantDevSpec(spec);
     if (!parsed.ok || parsed.disabled || parsed.value === null) return null;
     return parsed.value.token;
+  }
+
+  function currentResidentContext() {
+    return {
+      role,
+      phase,
+      worldId,
+      roomId,
+      epoch,
+      hostPeerId,
+      localPeerId,
+      localActorId,
+      localPassportId,
+    };
+  }
+
+  function residentAgreement(peerId, scope = undefined) {
+    return resident.queryAgreement(
+      peerId,
+      scope,
+      currentResidentContext(),
+      (pid, rk) => canDeliverToPeer(pid, rk !== undefined ? { regionKey: rk } : undefined),
+      (_pid, rk) => normalizeRegionToken(rk, worldId)
+    );
+  }
+
+  function setResidentPort(portOrNull) {
+    return resident.setHostPort(portOrNull, {
+      worldId,
+      roomId,
+      epoch,
+      hostPeerId,
+      hostActorId: localActorId,
+      hostPassportId: localPassportId,
+    });
+  }
+
+  function invalidateResident(opts = undefined) {
+    return resident.explicitInvalidate(opts, {
+      role,
+      worldId,
+      roomId,
+      epoch,
+      localPeerId,
+    });
+  }
+
+  function onResidentInvalidation(handlers) {
+    return resident.onInvalidation(handlers);
   }
 
   function plantDevelopmentAgreement() {
@@ -3072,14 +3442,15 @@ export function createRoomAdmission(options = {}) {
   }
 
   function leave() {
-    const releasedCount = resetInternal(true);
+    const releasedCount = resetInternal(true, 'leave');
     return Object.freeze({ ok: true, releasedCount });
   }
 
   function dispose() {
     if (disposed) return Object.freeze({ ok: true, disposed: true });
-    resetInternal(true);
+    resetInternal(true, 'disposed');
     disposed = true;
+    resident.dispose();
     releaseLeaseFn = null;
     checkOuterWorldAccessFn = canPeerEnterOuterWorld;
     checkRegionAccessFn = null;
@@ -3129,6 +3500,10 @@ export function createRoomAdmission(options = {}) {
     formatPlantDevToken,
     plantDevelopmentAgreement,
     canEnablePlantDevelopment,
+    residentAgreement,
+    setResidentPort,
+    invalidateResident,
+    onResidentInvalidation,
     status,
     leave,
     reset: leave,
