@@ -32,6 +32,7 @@ const MAT_SKIN = MONSTER_SHARED_MATERIAL_KEYS[0];
 const MAT_EMISSIVE = MONSTER_SHARED_MATERIAL_KEYS[1];
 
 const _craftBoundsCache = new Map();
+let _visualScopeSeq = 0;
 
 function cleanZero(n) {
   const rounded = Math.round(n * 1e6) / 1e6;
@@ -1082,18 +1083,18 @@ export function computeMonsterSteppedBounds(boxesOrSpec, voxelSizeMeters) {
     }
     const grid = buildMonsterCraftGrid(boxesOrSpec, { voxelSizeMeters: vs });
     const meshed = grid.meshWithBakedAO({ lodStep: 1, pivotOrigin: 'feet_bottom_center' });
-    const b = {
-      min: {
+    const b = Object.freeze({
+      min: Object.freeze({
         x: cleanZero(meshed.bounds.min.x),
         y: cleanZero(meshed.bounds.min.y),
         z: cleanZero(meshed.bounds.min.z),
-      },
-      max: {
+      }),
+      max: Object.freeze({
         x: cleanZero(meshed.bounds.max.x),
         y: cleanZero(meshed.bounds.max.y),
         z: cleanZero(meshed.bounds.max.z),
-      },
-    };
+      }),
+    });
     _craftBoundsCache.set(cacheKey, b);
     return b;
   }
@@ -1798,6 +1799,8 @@ export function buildLazyMonsterVisualHandle(entry, spec, ctx = {}) {
   const prosperityState =
     typeof ctx?.prosperityState === 'string' ? ctx.prosperityState : 'flourishing';
   const lodLevel = Number(ctx?.lodLevel ?? 0);
+  const rawScope = ctx && typeof ctx.scope === 'object' && ctx.scope !== null ? ctx.scope : null;
+  const scope = rawScope && !rawScope.disposed ? rawScope : null;
 
   const rigGroup = buildArticulatedMonsterRig(spec, {
     voxelSizeMeters: entry.budget.voxelSizeMeters,
@@ -1828,43 +1831,64 @@ export function buildLazyMonsterVisualHandle(entry, spec, ctx = {}) {
   function releaseRigBuffers() {
     if (isDisposed) return;
     isDisposed = true;
-    if (cancelScopeHook) {
-      const unsub = cancelScopeHook;
-      cancelScopeHook = null;
-      unsub();
-    }
-    if (Array.isArray(rigGroup.buffers)) {
-      rigGroup.buffers.length = 0;
-    }
-    if (rigGroup.lod0) {
-      rigGroup.lod0.attributes = null;
-      rigGroup.lod0.indices = null;
-    }
-    if (rigGroup.lod1) {
-      rigGroup.lod1.attributes = null;
-      rigGroup.lod1.indices = null;
-    }
-    if (rigGroup.joints) {
-      for (const jointNode of Object.values(rigGroup.joints)) {
-        if (jointNode.mesh) {
-          jointNode.mesh.attributes = null;
-          jointNode.mesh.indices = null;
+    const stop = cancelScopeHook;
+    cancelScopeHook = null;
+    try {
+      if (typeof stop === 'function' && (!scope || !scope.disposed)) {
+        stop();
+      }
+    } finally {
+      if (Array.isArray(rigGroup.buffers)) {
+        rigGroup.buffers.length = 0;
+      }
+      if (rigGroup.lod0) {
+        rigGroup.lod0.attributes = null;
+        rigGroup.lod0.indices = null;
+      }
+      if (rigGroup.lod1) {
+        rigGroup.lod1.attributes = null;
+        rigGroup.lod1.indices = null;
+      }
+      if (rigGroup.joints) {
+        for (const jointNode of Object.values(rigGroup.joints)) {
+          if (jointNode && jointNode.mesh) {
+            jointNode.mesh.attributes = null;
+            jointNode.mesh.indices = null;
+          }
         }
       }
     }
   }
 
-  if (ctx?.scope && !ctx.scope.disposed) {
-    if (typeof ctx.scope.onDispose === 'function') {
-      cancelScopeHook = ctx.scope.onDispose(() => {
-        cancelScopeHook = null;
-        releaseRigBuffers();
-      });
-    } else if (typeof ctx.scope.trackDisposable === 'function') {
-      ctx.scope.trackDisposable(releaseRigBuffers, {
-        id: `monster_visual_${entry.id}_${variantSeed}`,
-        category: 'geometry',
-      });
+  if (scope) {
+    try {
+      if (typeof scope.onDispose === 'function') {
+        const unsub = scope.onDispose(() => {
+          cancelScopeHook = null;
+          releaseRigBuffers();
+        });
+        if (typeof unsub === 'function' && !isDisposed) {
+          cancelScopeHook = unsub;
+        }
+      } else if (typeof scope.trackDisposable === 'function') {
+        _visualScopeSeq += 1;
+        const tracked = scope.trackDisposable(
+          () => {
+            cancelScopeHook = null;
+            releaseRigBuffers();
+          },
+          {
+            id: `monster_visual_${entry.id}_${variantSeed}_${_visualScopeSeq}`,
+            category: 'geometry',
+          }
+        );
+        if (tracked && typeof tracked.release === 'function' && !isDisposed) {
+          cancelScopeHook = () => tracked.release();
+        }
+      }
+    } catch (err) {
+      releaseRigBuffers();
+      throw err;
     }
   }
 
