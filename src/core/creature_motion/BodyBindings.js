@@ -50,7 +50,6 @@ const LOCOMOTOR_TO_RIG = Object.freeze({
   avian_winged: 'avian',
   aquatic: 'serpentine_aquatic',
   crustacean_arachnid: 'arachnid',
-  floating_ethereal: 'slime_elemental',
   colossal_boss: 'biped',
   wagon: 'wagon',
 });
@@ -421,13 +420,14 @@ function toRigArchetype(type) {
     type === 'winged_drake' ||
     type === 'avian' ||
     type === 'serpentine_aquatic' ||
+    type === 'serpentine' ||
     type === 'arachnid' ||
     type === 'slime_elemental' ||
+    type === 'floating_ethereal' ||
     type === 'wagon'
   ) {
     return type;
   }
-  if (type === 'serpentine') return 'serpentine_aquatic';
   if (hasOwn(LOCOMOTOR_TO_RIG, type)) return LOCOMOTOR_TO_RIG[type];
   return null;
 }

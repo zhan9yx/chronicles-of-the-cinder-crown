@@ -1199,6 +1199,36 @@ test('read-only Map and plain-object dictionary sockets reach CreatureVocabulary
   assert.deepEqual([...h.capabilities.sockets], []);
   assert.ok(h.capabilities.socketDiagnostics.some((g) => g.target === '__proto__' && g.reason === 'invalid_live_sockets'));
 
+  // Fake Map containers and forged parent pointers not in parent.children must be rejected.
+  class FakeSocketMap extends Map {}
+  h.sockets = new FakeSocketMap([['horn', hornObj]]);
+  assert.deepEqual([...h.capabilities.sockets], []);
+  assert.ok(h.capabilities.socketDiagnostics.some((g) => g.reason === 'invalid_live_sockets'));
+  assert.equal(h.resolveAction('horn', { equipment: ['horn'], publicEvidence: true }).reason, 'missing_socket');
+
+  h.sockets = Object.create(Map.prototype);
+  assert.deepEqual([...h.capabilities.sockets], []);
+  assert.ok(h.capabilities.socketDiagnostics.some((g) => g.reason === 'invalid_live_sockets'));
+
+  const tamperedMap = new Map([['horn', hornObj]]);
+  tamperedMap.entries = () => [['horn', hornObj]];
+  h.sockets = tamperedMap;
+  assert.deepEqual([...h.capabilities.sockets], []);
+  assert.ok(h.capabilities.socketDiagnostics.some((g) => g.reason === 'invalid_live_sockets'));
+
+  const forgedNode = { isObject3D: true, name: 'horn_tip', parent: headNode, userData: {} };
+  h.sockets = new Map([['horn', forgedNode]]);
+  assert.deepEqual([...h.capabilities.sockets], []);
+  assert.ok(h.capabilities.socketDiagnostics.some((g) => g.target === 'horn' && g.reason === 'detached_socket'));
+
+  // Detaching the scene root drops live sockets and rejects horn immediately.
+  h.sockets = new Map([['horn', hornObj]]);
+  assert.deepEqual([...h.capabilities.sockets], ['horn']);
+  h.group = null;
+  assert.deepEqual([...h.capabilities.sockets], []);
+  assert.equal(h.resolveAction('horn', { equipment: ['horn'], publicEvidence: true }).reason, 'missing_socket');
+  h.group = sceneRig.group;
+
   // Direct driver with handle.group rejects an Object3D parented to a separate unattached Group.
   const strayGroup = new Group();
   const strayHead = new Object3D();
@@ -1283,6 +1313,14 @@ test('contact verification keeps strict 1 mm default tolerance while lowerToReac
   t.after(() => b0.dispose());
   b0.animate(1.0, 'idle');
   const boarRoot = { ...b0.joints.root.position };
+  const idlePelvisPos = { ...b0.joints.pelvis.position };
+  const idlePelvisRot = { ...b0.joints.pelvis.rotation };
+  const idleTorsoX = b0.joints.torso.rotation.x;
+  const legNames = ['leg_L_upper', 'leg_L_lower', 'leg_R_upper', 'leg_R_lower'];
+  const idleLegYaw = {
+    L: b0.joints.leg_L_upper.rotation.y,
+    R: b0.joints.leg_R_upper.rotation.y,
+  };
   for (const phase of ['enter', 'hold', 'exit']) {
     b0.clearOverlays();
     b0.animate(1.0, 'idle', { overlays: [{ key: 'startle', phase, u: 0.5, weight: 1 }] });
@@ -1293,6 +1331,34 @@ test('contact verification keeps strict 1 mm default tolerance while lowerToReac
     assert.deepEqual(b0.motionState.composition.contactCheck.failures, []);
     assert.deepEqual(b0.joints.root.position, boarRoot);
     assert.deepEqual(b0.joints.root.rotation, { x: 0, y: 0, z: 0 });
+    assert.deepEqual(b0.joints.pelvis.position, idlePelvisPos);
+    assert.deepEqual(b0.joints.pelvis.rotation, idlePelvisRot);
+    assert.ok(b0.joints.torso.rotation.x < idleTorsoX - 0.1, `${phase} expected startle torso recoil`);
+    for (const name of legNames) {
+      const joint = b0.joints[name];
+      assert.ok(joint, `missing leg joint ${name}`);
+      for (const axis of ['x', 'y', 'z']) {
+        assert.ok(Number.isFinite(joint.rotation[axis]), `${phase} ${name}.rotation.${axis} non-finite`);
+        assert.ok(
+          Math.abs(joint.position[axis] - joint.pivotLocal[axis]) <= 1e-12,
+          `${phase} ${name}.position.${axis} dislocated`,
+        );
+      }
+      if (joint.limits) {
+        assert.ok(joint.rotation.x >= joint.limits.rx[0] - 1e-9 && joint.rotation.x <= joint.limits.rx[1] + 1e-9);
+        assert.ok(joint.rotation.y >= joint.limits.ry[0] - 1e-9 && joint.rotation.y <= joint.limits.ry[1] + 1e-9);
+        assert.ok(joint.rotation.z >= joint.limits.rz[0] - 1e-9 && joint.rotation.z <= joint.limits.rz[1] + 1e-9);
+        if (joint.limits.bend != null) {
+          assert.ok(Math.hypot(joint.rotation.x, joint.rotation.y) <= joint.limits.bend + 1e-9);
+        }
+      }
+    }
+    const dLegLY = b0.joints.leg_L_upper.rotation.y - idleLegYaw.L;
+    const dLegRY = b0.joints.leg_R_upper.rotation.y - idleLegYaw.R;
+    assert.ok(
+      dLegLY * dLegRY < 0 && Math.abs(dLegLY) > 0.002 && Math.abs(dLegRY) > 0.002,
+      `${phase} expected symmetric leg brace yaw, got L=${dLegLY}, R=${dLegRY}`,
+    );
     let checked = 0;
     for (const row of b0.motionState.supports ?? []) {
       if (!row.stance || !(row.weight > 0) || !row.at || row.status === 'unverified') continue;
@@ -1304,7 +1370,7 @@ test('contact verification keeps strict 1 mm default tolerance while lowerToReac
       assert.ok(Number.isFinite(driftM) && driftM <= 0.001 + 1e-9, `${phase} ${row.id} drift ${driftM} m > 0.001 m`);
       checked += 1;
     }
-    assert.ok(checked >= 1, `expected at least one stance foot in ${phase}`);
+    assert.ok(checked >= 2, `expected both stance feet measured in ${phase}, got ${checked}`);
   }
 
   // Isolated synthetic fixture: unrecoverable pelvis roll beyond lowerToReach fails closed with unplanted_foot and reverts cleanly.
@@ -1334,6 +1400,8 @@ test('contact verification keeps strict 1 mm default tolerance while lowerToReac
   const synthRoot = { ...synth.joints.root.position };
   const synthPelvisPos = { ...synth.joints.pelvis.position };
   const synthPelvisRot = { ...synth.joints.pelvis.rotation };
+  const synthLegL = { ...synth.joints.leg_L_upper.rotation };
+  const synthLegR = { ...synth.joints.leg_R_upper.rotation };
   let revertReport = null;
   synth.fitted.finish(1.0, 'idle', {}, synth.motionProfile, 0, 0, {
     applyOverlays(pose) {
@@ -1357,6 +1425,10 @@ test('contact verification keeps strict 1 mm default tolerance while lowerToReac
   assert.deepEqual(synth.joints.root.position, synthRoot);
   assert.deepEqual(synth.joints.pelvis.position, synthPelvisPos);
   assert.deepEqual(synth.joints.pelvis.rotation, synthPelvisRot);
+  for (const axis of ['x', 'y', 'z']) {
+    assert.ok(Math.abs(synth.joints.leg_L_upper.rotation[axis] - synthLegL[axis]) <= 1e-12);
+    assert.ok(Math.abs(synth.joints.leg_R_upper.rotation[axis] - synthLegR[axis]) <= 1e-12);
+  }
 
   const f0 = await pondFrog.buildVisual({ lodLevel: 0, instanceId: 'f1' });
   t.after(() => f0.dispose());
