@@ -6,6 +6,7 @@
 
 | 任务类型 | 目标 Workflow / 必读规范 | 允许写入范围 | 必跑验收 / 交接 |
 |---|---|---|---|
+| **Turn 21 个体成长、副职业与涌现动作** | [20 二审](#turn-20-review)、[21 入口](#turn-21)、[接口与 49 族矩阵](TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md) | [逐席授权表](engineering/astra_turn21_fleet.json)，宿主隔离 share 分波，AG 单线程 Astra | 前波复核合入后再开下一波。逐席定向回归与双严检，宿主串行全库。生物核查及派发先过本轮放行条件 |
 | **Turn 20 通用世界与 NPC AI** | [19 二审](#turn-19-review)、[20 入口](#turn-20)、[20U 终审](#turn-20u)、[方案及接口](TURN20_SEED_AND_NPC_AI_PLAN.md) | 只按 [A–U 逐文件授权](engineering/astra_turn20_fleet.json)。宿主隔离 Neon，前波合入再开下一波，U 为单线程 Astra | 先关两项 P0。每席定向回归和双严检，U 查非测试消费者与跨系统回执，宿主统一串行终验 |
 | **通用世界接线与下一轮引擎扩展** | [Turn 18 框架](UNIVERSAL_WORLD_FRAMEWORK_PLAN.md) §4–5、[18B 复审](#turn-18b)、[Turn 19](TURN19_SEED_PLAN.md)、[19O 复审](#turn-19o) | 按 [18 席位表](engineering/astra_turn18_fleet.json) 或 [19 席位表](engineering/astra_turn19_fleet.json) 的单席精确授权。低额度模式由宿主按 AGENTS.md §2 临时锁定 Neon，Astra 单线程收口 | 每席定向测试和双严检，逐包人工审查实际调用和拒绝路径。宿主串行跑 §5，旧资产另按 Skill 20 签收 |
 | **所有新作、返工与批注二审** | [Skill 20](voxel_v3_skills/20_LOCAL_ASSET_REVIEW.md)、[第三批诊断](TURN17_WORLD_REVIEW.md)、[逐件检查](review_annotations/batch_20261216_03_review.json)、[实建清单](review_annotations/batch_20261216_03_inventory.json) | 作者只写指定新模块、旁单与证据，主控锁计划、集成与签收，独立复验人负责本地 Hydrogen 记录 | 精确 ID、双档实建、用途实测、同场截图、本地 Hydrogen、独立签收全部完成才交用户 |
@@ -414,3 +415,33 @@ node --test tests/wp/W8-B6-05/*.test.js tests/wp/W8-B7-03/*.test.js \
   tests/wp/W8-B7-09/four-client-dual-realm-hunting-deepwell-e2e.test.js \
   tests/wp/WP-05-08/*.test.js
 ~~~
+
+<a id="turn-20-review"></a>
+
+## Turn 20 二审签收
+
+**正式签收 Turn 20 在 `bf0a818` 的代码及指定门禁范围，未发现残余 P0。** [20U 原审](#turn-20u) 的暂缓记录保留。本次回看 `d2bb05a` 的接线与六个回修的实际差异，包含区间左端 `001b7f8`。原 19 餐食与区域提交两项故障回放仍按 U 的证据，另发现的空库存单菜 P0 已关闭。这六个补丁未新增具名生产导出，保留 U 的 41/41 消费者登记。
+
+| 复核内容 | 代码依据与结论 |
+|---|---|
+| A2 单菜 | `858cf63` 在 `src/systems/FishingAndCookingSystem.js:19488–19494` 对已绑定库存且无可信扣除凭据的请求，只要取不到合法扣槽就立即拒绝。普通配方字符串省略命令号也不能在空背包获得效果。已核上桌凭据仍单独核身份。`tests/turn20-meal-commit.test.js` 有拒绝回归，`ada9cd5` 为两处旧生活夹具补真实菜品 |
+| I2 主机 | `38fc2ef` 的 `src/network/routes/RoomEffects.js` 验证并送出 tactics、canSee、spatial、isWalkable、getEffective，reset 恢复基准。`src/network/HostAuthoritativeSession.js:4192–4197` 已展开 raidHooks。`src/main.js:12959` 正常活动战役会发起名册登记，缺护照或不支持旧生成版时仍拒绝，不能将异步登记等同于所有入房都已获准 |
+| J2 居民 | `bf0a818` 的 `SeedQuestRuntimeAdapter` 转交显式角色绑定与变化通知，`ResidentInteractions`、`LivingNpcEngine` 与 `NpcUtilityPlanner` 依 seed.residents 分流调度和执行。默认规划器识别最多八层包装，保留原记忆与中断上下文，观察异常有回退 |
+| O2 决策 | `001b7f8`、`ada9cd5` 和 `bf0a818` 使 `CausalTrace.wrapDecide` 保留只读原函数引用，生态、居民和战斗选择器有可选观察入口。WildernessStream、FamilyRuntime、LiveEncounter 与 HostRaidEncounter 向下传递。主机观察器来源及另一处选目标仍列入下轮 |
+| N2 与旧夹具 | `59c257b` 的 `RegionalTradeAndCaravans.onLongRest` 在显式零日且没有正向跨度时不推进。`tests/turn19-living-stand.test.js` 三处改走真实能力协商和锁房，不再用本地 negotiated 冒充房间同意 |
+
+**宿主串行结果**（2026-12-17 16:26 +08:00，`bf0a818`）为 13/13，`FAILS=0`。Turn 20、19、18 分别 192/192、99/99、158/158，无跳过。合同 26/26，健康度 2757 个 JS、0 错误、0 静态环、0 未解析。世界 308 卡含 70 族、31 故事，任务 12 包、49 编写、12 组合、33 奖励。包门禁 105 包 2735 项，启用路由 104 包 2697 项。原子检查 391 宿主、224 物件、337 生物、34 家族模型、0 缺外观，392 个未匹配端口单列。回放自检、原型清单与 `npm run build` 通过。22 个 CX 仅匹配描述，未实建放行。以上采用宿主报告，本次只复核差异、调用与轻量元数据。
+
+**后续 P1 与资产负债**。`src/extensions/life/DiningSessionCoordinator.js:1379` 的旧堆上桌凭据可能与服务生成的 direct 标识不符，结果是已扣餐份被拒，交 21Q。`src/network/HostAuthoritativeSession.js:4194` 传世界 ID 读取函数，`src/network/HostRaidEncounter.js:230–232` 在缺显式帧时可能记录 local。`src/app/SeedSession.js` 到 `src/network/routes/RoomEffects.js` 尚缺选择器上游转交，`src/combat/effects/EncounterConditions.js:1558` 仍直接选目标，交 21G/R/W/AG。宿主所报熊近战退化交 21R。拍卖行标高、层数及钟闸绑定退素材端，详见[方案 §8](TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md)。不削弱既有测试。
+
+**未验**。根目录全库测试、`build:pages`、两种构建的所有动态依赖、发行旧档逐份对照、连续实机游玩、真实双端满编与物理断网重连、硬件 GPU 和稳定 60 FPS。本结论不包含上述项目、资产视觉签收或部署。
+
+<a id="turn-21"></a>
+
+## Turn 21 个体成长、副职业与涌现动作
+
+本回合只交二审、[方案与矩阵](TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md)及[精确写锁](engineering/astra_turn21_fleet.json)。实施由宿主按 AGENTS §2 混合模式安排。前四波 10、9、7、6 个本地隔离写席，逐波验差集、验实际调用、合入后再开下一波。第五波仅 AG 单线程 Astra 负责 `src/main.js`、`src/app/UnifiedWorldRuntime.js`、`src/app/WorldSystemBinding.js` 和逐名导出终审。旧轮“四席”限制不适用于本轮，重型门禁仍由宿主串行。
+
+1. 授权命名默认拒绝，进阶、永久进化、临时状态分开验证。射手独立，战略与指挥允许叠加。生活副职业按已确认工序记账，保留战斗子职和旧档。生产消费、回滚、跨区、读档、房间拒绝与角色身份见方案 §2–4、§7、§9。
+2. 旧 30 族与扩展 19 族共用方案 §5–6 词典与矩阵。T 先登记行为，AC 验 38 件双档实建与可达外观后才可启包。旧世界抽取池不变。AD 待前波合流后更新 Skill 11、04 两份入口、12 与 17，AE 提供只读诊断。当前未启包、未执行派工。
+3. **生物制作闸门**。按 AGENTS §1.1、§1.4 执行，优先于历史本地看图说明。AG 核实词典、矩阵、Skill 与样例前，暂缓 52 件派发及存量 337 件云端核查。放行后按真实 ID、必要骨链、装备挂点、日常与刺激反应、退路逐件交接。素材 Session 离线出图、识图和修复后交单包，本地只作确定性检查。其余暂缓类沿用原闸门。

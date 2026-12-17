@@ -1,0 +1,1342 @@
+[
+  {
+    "id": "WP-21A",
+    "dimension": "ecology",
+    "title": "拆开威胁级别、战术职能与指挥标签",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/ai/ecology/RolePolicy.js",
+      "tests/turn21-role-policy.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/04_monster_evolution_and_rank_role_research.md",
+      "src/ai/ecology/VariantSpawner.js",
+      "src/ai/ecology/FamilyProfile.js",
+      "src/ai/ecology/families/CampDuties.js",
+      "src/contracts/Rewards.d.ts",
+      "tests/creature-families.test.js"
+    ],
+    "referenceExemplar": "同一族 T1 能出射手与战士，T3 射手同时具备战略和指挥，熊保持本能。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-role-policy.test.js tests/creature-families.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/ai/ecology/RolePolicy.js tests/turn21-role-policy.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/ai/ecology/RolePolicy.js tests/turn21-role-policy.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §2 编译纯数据角色池，提供 createRolePolicy 和 resolve，不导入目录。校验权重、重复、空集、最低阶、装备和标签前置。保留旧职业映射及无职能，独立种子键，乱序和分批出同解。交 K、R、V。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21B",
+    "dimension": "evolution",
+    "title": "校验进化图并只读裁定候选",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/ai/ecology/EvolutionRules.js",
+      "tests/turn21-evolution-rules.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/04_monster_evolution_and_rank_role_research.md",
+      "src/ai/ecology/SpeciesEcology.js",
+      "src/ai/ecology/VariantSpawner.js",
+      "src/domain/world/StatusEffects.js",
+      "src/content/world_registry/20_ecology/species.json",
+      "tests/turn18-statuses.test.js"
+    ],
+    "referenceExemplar": "蜥蜴人已达历练，缺命名许可只能看到缺口。狼人暂态到期不入永久图。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-evolution-rules.test.js tests/turn18-statuses.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/ai/ecology/EvolutionRules.js tests/turn21-evolution-rules.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/ai/ecology/EvolutionRules.js tests/turn21-evolution-rules.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §3 提供 compileEvolution，注入来源与目标目录、条件表，编译时拒绝环、失联边、重复和未知条件。用有界 all/any 与稳定优先级裁决，不执行回调、不扣费。示范命名与无需命名的历练两条路径，缺规则不推断，交 Z。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21C",
+    "dimension": "motion",
+    "title": "冻结兼容动作与能力协商词典",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/core/creature_motion/CreatureVocabulary.js",
+      "tests/turn21-creature-vocabulary.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/06_emergent_creature_actions_research.md",
+      "src/core/creature_motion/CreatureActions.js",
+      "src/core/creature_motion/MotionVariants.js",
+      "src/core/creature_motion/FittedMotion.js",
+      "src/dev/MotionPreview.js",
+      "tests/turn18-body.test.js"
+    ],
+    "referenceExemplar": "只有头而无独立耳骨的四足能转头听，不能声称双耳已动。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-creature-vocabulary.test.js tests/turn18-body.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/core/creature_motion/CreatureVocabulary.js tests/turn21-creature-vocabulary.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/core/creature_motion/CreatureVocabulary.js tests/turn21-creature-vocabulary.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §5 提供纯 creatureVocabulary，定义基础、原语、条件键、别名、退路、相位、通道和能力判断。保留 31 键，分别测试 6 种条件动作、6 变体、旧包装别名、循环和未知。只接受已注册实现，预留绑定描述输入，禁反向导入驱动。交 L/M/N/O/U/Y。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21D",
+    "dimension": "professions",
+    "title": "统一六个来源的副职业标识",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/domain/professions/ProfessionCatalog.js",
+      "tests/turn21-profession-catalog.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/05_subclass_system_research.md",
+      "src/domain/population/HouseholdGraphGenerator.js",
+      "src/ai/ActorDisposition.js",
+      "src/systems/HiddenAffinityAndNpcLifeAI.js",
+      "src/systems/LeasablePremisesAndShopkeeping3D.js",
+      "src/domain/economy/ProductionService.js",
+      "src/core/RewardCatalog.js",
+      "src/content/world_registry/index.js",
+      "src/contracts/Passport.d.ts",
+      "tests/world-registry.test.js"
+    ],
+    "referenceExemplar": "退休裁缝和学徒都懂裁制，资历与岗位保留。一个店员岗位不自动授予制造技能。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-profession-catalog.test.js tests/world-registry.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/domain/professions/ProfessionCatalog.js tests/turn21-profession-catalog.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/domain/professions/ProfessionCatalog.js tests/turn21-profession-catalog.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §4 建 professionCatalog，按来源加 ID 精确对照六表，显式区分岗位、资历、工艺、奖励与仅保留旧值。验证 registry 角色引用、歧义和缺失，测试对照真实目录并报告每个未映射 ID。不得反向导入高层系统或新增世界层。交 P/Q/S/X。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21E",
+    "dimension": "anatomy",
+    "title": "按口腔截面限制下颌连接件",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/core/creature_motion/OralSculpt.js",
+      "tests/turn21-oral-envelope.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/06_emergent_creature_actions_research.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/core/creature_motion/AnatomyLoft.js",
+      "src/core/creature_motion/HumpbackExemplar.js",
+      "src/core/creature_motion/WyvernExemplar.js",
+      "tests/turn16-motion.test.js"
+    ],
+    "referenceExemplar": "窄口样本两侧都留在颊内，大型滤食样本仍能张颌。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-oral-envelope.test.js tests/turn16-motion.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/core/creature_motion/OralSculpt.js tests/turn21-oral-envelope.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/core/creature_motion/OralSculpt.js tests/turn21-oral-envelope.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。处理 A4 内核。按实测铰点附近截面、偏心、格距和边界限制连接件，无法证明容纳则省略并可诊断。用小头、非对称与大型样本验收。反向调用由 AE 静态拦截，旧包尚有调用时禁止全局抛错或猜造轮廓。保留合法回调兼容。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21F",
+    "dimension": "materials",
+    "title": "补灯芯别名并保证拒绝帧不改预算",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/core/asset_runtime/SpecialMaterialChannels.js",
+      "src/core/asset_runtime/PackAssetRuntime.js",
+      "tests/turn21-material-rejection.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/core/VoxelV3Architecture.js",
+      "src/avatar/WearablePreview.js",
+      "src/dev/assetViewerApp.js",
+      "tests/turn19-surface-frame.test.js",
+      "tests/turn17-surfaces.test.js"
+    ],
+    "referenceExemplar": "夜间灯芯命中既有发光通道，借用注册表拒绝降档后上一帧仍有效。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-material-rejection.test.js tests/turn19-surface-frame.test.js tests/turn17-surfaces.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/core/asset_runtime/SpecialMaterialChannels.js src/core/asset_runtime/PackAssetRuntime.js tests/turn21-material-rejection.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/core/asset_runtime/SpecialMaterialChannels.js src/core/asset_runtime/PackAssetRuntime.js tests/turn21-material-rejection.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。只修 A2/A6。按已有别名路径覆盖 emissive_lamp，保留无属性时的显式降级。预算与帧在注册表成功后再一起更新，覆盖拒绝、异常、重复、重试、借用释放。无新光源、无调色、无材质实验放行。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21G",
+    "dimension": "raid",
+    "title": "校正主机战术世界与选择器观察",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/network/HostRaidEncounter.js",
+      "src/network/routes/RoomEffects.js",
+      "src/combat/effects/EncounterConditions.js",
+      "tests/turn21-raid-world.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/network/HostAuthoritativeSession.js",
+      "src/app/SeedSession.js",
+      "src/app/WorldSystemBinding.js",
+      "src/app/CausalTrace.js",
+      "tests/turn20-host-commit.test.js",
+      "tests/turn19-raid-status.test.js"
+    ],
+    "referenceExemplar": "满编房主通过函数提供真实世界，换房后前一世界的观察器不再收到战斗选择。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-raid-world.test.js tests/turn20-host-commit.test.js tests/turn19-raid-status.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/network/HostRaidEncounter.js src/network/routes/RoomEffects.js src/combat/effects/EncounterConditions.js tests/turn21-raid-world.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/network/HostRaidEncounter.js src/network/routes/RoomEffects.js src/combat/effects/EncounterConditions.js tests/turn21-raid-world.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §1 复现 worldId 函数误落 local，用现有读取器校验活跃世界与显式帧。raidHooks 同步校验并隔离 chooseIntent，reset 清房间覆盖。让 selectCombatTarget 经可选观察口且保持无观察等价，校验真实路由、失效世界、单次掷点、人控与匿名旧路径。把上游需求交 W/AG。 交付真实调用点、失败证据及新增导出逐名去向。 R 负责其余两个生产调用点的参数传递。"
+  },
+  {
+    "id": "WP-21H",
+    "dimension": "anatomy",
+    "title": "修正扩展七个基础模型的放样回调方向",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/content/packs/fauna/creature_families_expansion/fam_boarfolk_base.js",
+      "src/content/packs/fauna/creature_families_expansion/fam_ghost_base.js",
+      "src/content/packs/fauna/creature_families_expansion/fam_goatman_base.js",
+      "src/content/packs/fauna/creature_families_expansion/fam_harpy_base.js",
+      "src/content/packs/fauna/creature_families_expansion/fam_treant_base.js",
+      "src/content/packs/fauna/creature_families_expansion/fam_troll_base.js",
+      "src/content/packs/fauna/creature_families_expansion/fam_werewolf_base.js",
+      "tests/turn21-expansion-mouth.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/06_emergent_creature_actions_research.md",
+      "src/core/creature_motion/OralSculpt.js",
+      "src/core/creature_motion/AnatomyLoft.js",
+      "docs/voxel_v3_skills/04_CREATURES_FAUNA_AND_SKELETAL_RIGGING.md"
+    ],
+    "referenceExemplar": "猪头人上颌已有外层放样，接入逐点回调后须实测口腔留空和下颌实体。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-expansion-mouth.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/fauna/creature_families_expansion/fam_boarfolk_base.js src/content/packs/fauna/creature_families_expansion/fam_ghost_base.js src/content/packs/fauna/creature_families_expansion/fam_goatman_base.js src/content/packs/fauna/creature_families_expansion/fam_harpy_base.js src/content/packs/fauna/creature_families_expansion/fam_treant_base.js src/content/packs/fauna/creature_families_expansion/fam_troll_base.js src/content/packs/fauna/creature_families_expansion/fam_werewolf_base.js tests/turn21-expansion-mouth.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/fauna/creature_families_expansion/fam_boarfolk_base.js src/content/packs/fauna/creature_families_expansion/fam_ghost_base.js src/content/packs/fauna/creature_families_expansion/fam_goatman_base.js src/content/packs/fauna/creature_families_expansion/fam_harpy_base.js src/content/packs/fauna/creature_families_expansion/fam_treant_base.js src/content/packs/fauna/creature_families_expansion/fam_troll_base.js src/content/packs/fauna/creature_families_expansion/fam_werewolf_base.js tests/turn21-expansion-mouth.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。包内只准所列接入或调用修正，须与素材线交接写锁。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §6 只修 7 文件 14 处调用协议，使用各自真实轮廓与裁切区间，避免叠实心皮层。双档验口腔、铰点、上下颌分离和释放。禁止批量字符串替换、改造外观或伪造元数据。缺实际轮廓要逐件退素材端，AC 不得强开。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21I",
+    "dimension": "looks",
+    "title": "明确扩展模型可达外观组合",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/ai/ecology/families/ExpansionLooks.js",
+      "tests/turn21-expansion-looks.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/04_monster_evolution_and_rank_role_research.md",
+      "docs/architecture_research/06_emergent_creature_actions_research.md",
+      "src/content/packs/fauna/creature_families_expansion/index.js",
+      "src/core/creature_motion/FamilyCoverage.js",
+      "src/ai/ecology/FamilyProfile.js",
+      "tests/family-visuals.test.js"
+    ],
+    "referenceExemplar": "强盗普通外观是 hooded_dagger 或 masked_axe，不能用不存在的默认外观覆盖。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-expansion-looks.test.js tests/family-visuals.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/ai/ecology/families/ExpansionLooks.js tests/turn21-expansion-looks.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/ai/ecology/families/ExpansionLooks.js tests/turn21-expansion-looks.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。只读 38 个真实描述符和模型匹配函数，交 expansionLooks 纯数据配置给 K/T。按族及阶列出可达完整五元组、基础与精英交界、显式衣色和旧 specialty，不导入包到生产 AI。覆盖雪豹四档、异形态、同名地域、无效跨款拼接，字段缺失要报缺口。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21J",
+    "dimension": "behavior",
+    "title": "把 49 族活动矩阵写成可枚举的生产数据",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/ai/ecology/families/ActivityMatrix.js",
+      "tests/turn21-activity-matrix.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/06_emergent_creature_actions_research.md",
+      "src/ai/ecology/families/HostileFamilies.js",
+      "src/ai/ecology/families/WildFamilies.js",
+      "src/ai/ecology/families/DomesticFamilies.js",
+      "src/ai/ecology/SpeciesEcology.js",
+      "src/ai/ecology/FamilyCatalog.js",
+      "src/content/world_registry/20_ecology/species.json"
+    ],
+    "referenceExemplar": "同一个听声刺激让鹿侧耳、狼循迹、守卫回望，找不到对象时各有退路。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-activity-matrix.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/ai/ecology/families/ActivityMatrix.js tests/turn21-activity-matrix.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/ai/ecology/families/ActivityMatrix.js tests/turn21-activity-matrix.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §5–6 交 activityMatrix，纯数据按卡 ID 枚举 49 行，精确映射原 86 个活动和额外刺激，给出触发、锚点、原语、必需能力、替代和失效退出。核对已有日程与社交阶段，不生成新权威事件、不引入目录循环。交 T/V/AB/AD/AE。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21K",
+    "dimension": "generation",
+    "title": "从同一角色选择生成个体、造型与升阶",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-21A",
+      "WP-21C",
+      "WP-21I"
+    ],
+    "writePaths": [
+      "src/ai/ecology/VariantSpawner.js",
+      "src/ai/ecology/FamilyProfile.js",
+      "src/core/creature_motion/FamilyCoverage.js",
+      "tests/turn21-orthogonal-spawn.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/04_monster_evolution_and_rank_role_research.md",
+      "src/ai/ecology/RolePolicy.js",
+      "src/ai/ecology/families/ExpansionLooks.js",
+      "src/core/creature_motion/CreatureVocabulary.js",
+      "src/ai/ecology/SpeciesEcology.js",
+      "src/core/creature_motion/FamilyVisuals.js",
+      "tests/creature-families.test.js",
+      "tests/family-visuals.test.js"
+    ],
+    "referenceExemplar": "T1 射手晋阶不被强制改职，T3 盾卫不再被强制改成辅助。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-orthogonal-spawn.test.js tests/creature-families.test.js tests/family-visuals.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/ai/ecology/VariantSpawner.js src/ai/ecology/FamilyProfile.js src/core/creature_motion/FamilyCoverage.js tests/turn21-orthogonal-spawn.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/ai/ecology/VariantSpawner.js src/ai/ecology/FamilyProfile.js src/core/creature_motion/FamilyCoverage.js tests/turn21-orthogonal-spawn.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §2/5/6 同时处理新旧分支。新计划用独立键解析职能与标签，放开非营地合法能力而不改变营地资格。声明式匹配完整造型，旧笛卡尔表和无配置随机序列保持。按 C 词典分开检查基础动作和条件变体。验证配额、T4 批准、乱序、死者、槽位耗尽、无权限社交与跨款拒绝。传清可选 loadouts 末参和记录给 T/V/AA。交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21L",
+    "dimension": "motion",
+    "title": "实现感知、营地对话和物件手势",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-21C",
+      "WP-21J"
+    ],
+    "writePaths": [
+      "src/core/creature_motion/SocialPose.js",
+      "tests/turn21-social-pose.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/06_emergent_creature_actions_research.md",
+      "src/core/creature_motion/CreatureVocabulary.js",
+      "src/ai/ecology/families/ActivityMatrix.js",
+      "src/core/creature_motion/JointConstraints.js",
+      "src/ai/ecology/MonsterParley.js",
+      "tests/turn18-body.test.js"
+    ],
+    "referenceExemplar": "主讲者动颌比划，旁听者点头，交涉者只朝已经公开的岔路回望。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-social-pose.test.js tests/turn18-body.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/core/creature_motion/SocialPose.js tests/turn21-social-pose.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/core/creature_motion/SocialPose.js tests/turn21-social-pose.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §5 提供 sampleSocialPose，承担感知、对话、交涉、争让、工具与指挥各原语。输出相对绑定姿态的有限增量，不写世界。验证三相时序、双手占用、无颌替代、缺铃不敲、无目标不指向、同帧幂等和移动下肢隔离。交 U。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21M",
+    "dimension": "motion",
+    "title": "实现进食、栖姿、劳作与特殊体态",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-21C",
+      "WP-21J"
+    ],
+    "writePaths": [
+      "src/core/creature_motion/HabitPose.js",
+      "src/core/creature_motion/ForagePose.js",
+      "src/core/creature_motion/PostureCycle.js",
+      "tests/turn21-habit-pose.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/06_emergent_creature_actions_research.md",
+      "src/core/creature_motion/CreatureVocabulary.js",
+      "src/ai/ecology/families/ActivityMatrix.js",
+      "src/core/creature_motion/MotionFit.js",
+      "src/core/creature_motion/FittedMotion.js",
+      "tests/turn17-motion.test.js"
+    ],
+    "referenceExemplar": "陆地蛙压腿蹬伸再收腿，落入水中后才游。鱼转向和蜘蛛探网用各自的骨链。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-habit-pose.test.js tests/turn17-motion.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/core/creature_motion/HabitPose.js src/core/creature_motion/ForagePose.js src/core/creature_motion/PostureCycle.js tests/turn21-habit-pose.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/core/creature_motion/HabitPose.js src/core/creature_motion/ForagePose.js src/core/creature_motion/PostureCycle.js tests/turn21-habit-pose.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §5 提供 sampleHabitPose，负责生理、姿态、动物互动与特殊体态。用已有 CCD 和支撑面处理接触，补锚点映射和残差拒绝。验证嘴到目标、反刍和啜饮差异、翅链、悬浮核心、足底、缺地与变身退出，无根位移。交 U。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21N",
+    "dimension": "bindings",
+    "title": "交付装备动作与实际骨链绑定",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-21C",
+      "WP-21J"
+    ],
+    "writePaths": [
+      "src/core/creature_motion/BodyBindings.js",
+      "src/core/creature_motion/FamilyBindings.js",
+      "src/core/creature_motion/MotionVariants.js",
+      "tests/turn21-family-bindings.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/06_emergent_creature_actions_research.md",
+      "src/core/creature_motion/CreatureVocabulary.js",
+      "src/core/creature_motion/JointConstraints.js",
+      "src/ai/ecology/families/ActivityMatrix.js",
+      "src/ai/ecology/MoveRepertoire.js",
+      "tests/turn18-body.test.js"
+    ],
+    "referenceExemplar": "射手双臂拉弓，丢弓后不再搭箭，持盾者左臂格挡，有角的四足不会获得手持变体。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-family-bindings.test.js tests/turn18-body.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/core/creature_motion/BodyBindings.js src/core/creature_motion/FamilyBindings.js src/core/creature_motion/MotionVariants.js tests/turn21-family-bindings.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/core/creature_motion/BodyBindings.js src/core/creature_motion/FamilyBindings.js src/core/creature_motion/MotionVariants.js tests/turn21-family-bindings.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §5 实现 familyBindings 生产定义和 sampleEquipmentPose。编译声明式语义、兼容 6 变体、接入骨链与挂点，拒绝伪映射、同侧重复、断链、未知覆盖。弓盾用已确认装备与 timeline，禁新增伤害窗。交 U/AB。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21O",
+    "dimension": "loader",
+    "title": "保留实有动作并只实例化最终覆写条目",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-21C"
+    ],
+    "writePaths": [
+      "src/content/packs/phase2Wire.js",
+      "src/content/packs/fauna/creature_families_core/index.js",
+      "tests/turn21-phase2-actions.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/06_emergent_creature_actions_research.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/core/creature_motion/CreatureVocabulary.js",
+      "src/core/VoxelV3RigKernel.js",
+      "src/content/packs/fauna/creature_families_core/fam_goblin_elite.js",
+      "tests/turn17-intake.test.js"
+    ],
+    "referenceExemplar": "精英加载不再碰被覆盖的旧工厂，有听觉的鹿经过两层包装仍能警觉。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-phase2-actions.test.js tests/turn17-intake.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/phase2Wire.js src/content/packs/fauna/creature_families_core/index.js tests/turn21-phase2-actions.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/phase2Wire.js src/content/packs/fauna/creature_families_core/index.js tests/turn21-phase2-actions.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。包内只准所列接入或调用修正，须与素材线交接写锁。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。处理 A7 和两处裁切。按 §5 使 load/registerInto 与最终 entries 一致，保留非生物加载器额外工作、作用域和释放。保留实有 variantNames 与已证明包装，声明与可播能力分开，不能把并集塞回伪造支持。测冻结句柄、重复加载、失败回收、旧五槽和无顶层构网。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21P",
+    "dimension": "professions",
+    "title": "把成功的工序与奖励投影为可重放熟练度",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-21D"
+    ],
+    "writePaths": [
+      "src/domain/professions/ProfessionProgress.js",
+      "src/domain/economy/ProductionService.js",
+      "src/domain/rewards/RewardGrantService.js",
+      "tests/turn21-profession-progress.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/05_subclass_system_research.md",
+      "src/domain/professions/ProfessionCatalog.js",
+      "src/extensions/crafting/CraftingStationTransactionService.js",
+      "src/contracts/Passport.d.ts",
+      "src/contracts/validators.js",
+      "tests/port-production.test.js",
+      "tests/turn20-region-actions.test.js"
+    ],
+    "referenceExemplar": "撤销一次已暂存的生产后没有经验，重复技能奖励保留旧配方且不激活副职业。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-profession-progress.test.js tests/port-production.test.js tests/turn20-region-actions.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/domain/professions/ProfessionProgress.js src/domain/economy/ProductionService.js src/domain/rewards/RewardGrantService.js tests/turn21-profession-progress.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/domain/professions/ProfessionProgress.js src/domain/economy/ProductionService.js src/domain/rewards/RewardGrantService.js tests/turn21-profession-progress.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §4 提供 createProfessionProgress。生产仅提供只读权威回执与可延迟发布边界，不在内层成功时直接加点。保存点、命令重放、失败但收费、跨角色与跨站拒绝。奖励用目录规范键合并，保留未知条目和 masteryFlags。交 W/X/AF。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21Q",
+    "dimension": "life",
+    "title": "打通三类生活经验并修复旧堆上桌",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-21D"
+    ],
+    "writePaths": [
+      "src/extensions/life/DiningSessionCoordinator.js",
+      "src/systems/FishingAndCookingSystem.js",
+      "src/systems/FarmingAndHusbandry3D.js",
+      "tests/turn21-life-receipts.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/05_subclass_system_research.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/domain/professions/ProfessionCatalog.js",
+      "src/domain/dining/ServingTransfer.js",
+      "src/domain/economy/ProductionService.js",
+      "src/systems/TablewareAndDiningPlating3D.js",
+      "tests/turn20-meal-commit.test.js",
+      "tests/turn19-dish-identity.test.js",
+      "tests/wp/WP-05-03/life-gameplay-loop.test.js",
+      "src/domain/inventory/InventoryService.js"
+    ],
+    "referenceExemplar": "无菜袋的旧汤堆扣一份上桌，再吃不重扣。钓鱼站虽注册 farming，只给垂钓经验。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-life-receipts.test.js tests/turn20-meal-commit.test.js tests/turn19-dish-identity.test.js tests/wp/WP-05-03/life-gameplay-loop.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/extensions/life/DiningSessionCoordinator.js src/systems/FishingAndCookingSystem.js src/systems/FarmingAndHusbandry3D.js tests/turn21-life-receipts.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/extensions/life/DiningSessionCoordinator.js src/systems/FishingAndCookingSystem.js src/systems/FarmingAndHusbandry3D.js tests/turn21-life-receipts.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §1/4 绑定可信 servingId 到已扣旧堆，回放热菜混排、伪授权、买菜、过期与回滚。A1 改餐具为字面量懒导入。钓鱼、烹饪、农获与畜产在外层成功后才传完成凭证给借入端口，检查 commit 返回与旧 XP 时序，失败不长经验。保留无端口旧玩法。交 AF。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21R",
+    "dimension": "combat",
+    "title": "让角色偏好和天然招式在实战生效",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-21A",
+      "WP-21G"
+    ],
+    "writePaths": [
+      "src/ai/ecology/MoveRepertoire.js",
+      "src/ai/CombatChoices.js",
+      "src/app/LiveEncounter.js",
+      "src/combat/hybrid/EncounterSkills.js",
+      "tests/turn21-role-combat.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/04_monster_evolution_and_rank_role_research.md",
+      "docs/architecture_research/06_emergent_creature_actions_research.md",
+      "src/ai/ecology/RolePolicy.js",
+      "src/combat/effects/EncounterConditions.js",
+      "src/network/HostRaidEncounter.js",
+      "src/party/raid/RaidCompanionBrain.js",
+      "tests/unified-world-integration.test.js",
+      "tests/turn20-combat-ai.test.js",
+      "tests/turn20-raid-coordination.test.js"
+    ],
+    "referenceExemplar": "熊在一米内使用咬击或爪击，射手近身换位，坏臂后禁止发箭。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-role-combat.test.js tests/turn20-combat-ai.test.js tests/turn20-raid-coordination.test.js",
+      "node --test --test-concurrency=1 --test-name-pattern=\"tactical camp turn plays a species attack\" tests/unified-world-integration.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/ai/ecology/MoveRepertoire.js src/ai/CombatChoices.js src/app/LiveEncounter.js src/combat/hybrid/EncounterSkills.js tests/turn21-role-combat.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/ai/ecology/MoveRepertoire.js src/ai/CombatChoices.js src/app/LiveEncounter.js src/combat/hybrid/EncounterSkills.js tests/turn21-role-combat.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §2 让既有 catalogLoadout 接角色末参，装备、授权、距离、完好部位先于偏好。追查熊回退 attack 的真实候选与时间线，恢复原断言，不硬写物种名。传 G 的 chooseIntent 到两处选目标。覆盖双模式、重验、控制权和 24 席。交 AA。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21S",
+    "dimension": "residents",
+    "title": "让居民、旧工种与雇员共用副职业查询",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-21D"
+    ],
+    "writePaths": [
+      "src/domain/professions/ResidentProfessions.js",
+      "src/app/ResidentInteractions.js",
+      "src/systems/HiddenAffinityAndNpcLifeAI.js",
+      "src/systems/LeasablePremisesAndShopkeeping3D.js",
+      "tests/turn21-resident-professions.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/05_subclass_system_research.md",
+      "src/domain/professions/ProfessionCatalog.js",
+      "src/domain/population/HouseholdGraphGenerator.js",
+      "src/ai/ActorDisposition.js",
+      "src/app/ResidentScene.js",
+      "tests/turn20-resident-actions.test.js",
+      "tests/turn20-actor-disposition.test.js"
+    ],
+    "referenceExemplar": "在岗裁缝可告知材料用途，退休裁缝可以谈面料但不占工坊，假冒同名者无效。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-resident-professions.test.js tests/turn20-resident-actions.test.js tests/turn20-actor-disposition.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/domain/professions/ResidentProfessions.js src/app/ResidentInteractions.js src/systems/HiddenAffinityAndNpcLifeAI.js src/systems/LeasablePremisesAndShopkeeping3D.js tests/turn21-resident-professions.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/domain/professions/ResidentProfessions.js src/app/ResidentInteractions.js src/systems/HiddenAffinityAndNpcLifeAI.js src/systems/LeasablePremisesAndShopkeeping3D.js tests/turn21-resident-professions.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §4 经真实 residentId、工位与班次解析 NPC 能力，实际消费在交谈提示及雇员岗位匹配。绑定六表中旧 occupationId 和店员来源，保留原枚举、脑内基准和拒绝路径。展示不自动签单、授予资产或泄露私有事实。显式关闭、访客、越层、下班等价。交 AF。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21T",
+    "dimension": "families",
+    "title": "补齐十九族卡片、生态与野外挂载",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-21A",
+      "WP-21I",
+      "WP-21J",
+      "WP-21K"
+    ],
+    "writePaths": [
+      "src/content/world_registry/20_ecology/species.json",
+      "src/ai/ecology/FamilyCatalog.js",
+      "src/ai/ecology/families/ExpansionFamilies.js",
+      "src/ai/ecology/families/WildPopulation.js",
+      "tests/turn21-expansion-ecology.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/04_monster_evolution_and_rank_role_research.md",
+      "docs/architecture_research/06_emergent_creature_actions_research.md",
+      "src/ai/ecology/families/ExpansionLooks.js",
+      "src/ai/ecology/families/ActivityMatrix.js",
+      "src/ai/ecology/FamilyProfile.js",
+      "src/ai/ecology/families/WildFamilies.js",
+      "src/ai/ecology/SpeciesEcology.js",
+      "scripts/engineering/lib/world-catalog.mjs",
+      "src/content/packs/fauna/creature_families_expansion/index.js",
+      "tests/world-registry.test.js",
+      "tests/wild-population.test.js",
+      "src/core/creature_motion/FamilyCoverage.js"
+    ],
+    "referenceExemplar": "蚁群按巢分工，狼人随群活动，猪头人有自己的营地。相同旧种子不多抽一个种族。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-expansion-ecology.test.js tests/world-registry.test.js tests/wild-population.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/ai/ecology/FamilyCatalog.js src/ai/ecology/families/ExpansionFamilies.js src/ai/ecology/families/WildPopulation.js tests/turn21-expansion-ecology.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/ai/ecology/FamilyCatalog.js src/ai/ecology/families/ExpansionFamilies.js src/ai/ecology/families/WildPopulation.js tests/turn21-expansion-ecology.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §2/6 为 19 张已有卡补 species，分营地和野外绑定 8 时段、天气、栖地和对应地形，增量目录独立于旧抽取池。解除 WildPopulation 静态 13 族限制，使用注入定义而不放宽旧档校验。测试所有新族挂载及日程，含无效地形、越权营地、狼人与野狼分离。不得开启包。交 AA/AC。 交付真实调用点、失败证据及新增导出逐名去向。 同一提交登记卡和行为，旧池不变。AB 将采用分组职责。"
+  },
+  {
+    "id": "WP-21U",
+    "dimension": "driver",
+    "title": "统一原句柄和场景克隆的程序姿态合成",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-21C",
+      "WP-21E",
+      "WP-21L",
+      "WP-21M",
+      "WP-21N",
+      "WP-21O"
+    ],
+    "writePaths": [
+      "src/core/creature_motion/CreatureMotionDriver.js",
+      "src/core/creature_motion/FittedMotion.js",
+      "src/core/VoxelV3RigKernel.js",
+      "tests/turn21-motion-composition.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/06_emergent_creature_actions_research.md",
+      "src/core/creature_motion/CreatureVocabulary.js",
+      "src/core/creature_motion/SocialPose.js",
+      "src/core/creature_motion/HabitPose.js",
+      "src/core/creature_motion/FamilyBindings.js",
+      "src/core/creature_motion/MotionVariants.js",
+      "src/core/creature_motion/JointConstraints.js",
+      "tests/turn16-motion.test.js",
+      "tests/turn17-motion.test.js",
+      "src/core/creature_motion/CreatureActions.js"
+    ],
+    "referenceExemplar": "边走边嗅仍有对角步态，举盾中断后手臂归位，原柄与克隆不串相位。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-motion-composition.test.js tests/turn16-motion.test.js tests/turn17-motion.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/core/creature_motion/CreatureMotionDriver.js src/core/creature_motion/FittedMotion.js src/core/VoxelV3RigKernel.js tests/turn21-motion-composition.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/core/creature_motion/CreatureMotionDriver.js src/core/creature_motion/FittedMotion.js src/core/VoxelV3RigKernel.js tests/turn21-motion-composition.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §5 编排三类求解器和已验证变体，绑定时缓存能力，支持无 DNA 原柄与 bindMotion 克隆、独立相位、遮罩、时序、打断和接触末校验。对 limits 与误写 jointLimits 作兼容诊断。保持远距节流，拒绝每帧编译、创建骨表、改根位置或多次提交关节。交 AB/AC。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21V",
+    "dimension": "camp",
+    "title": "统一晋阶、混编营地、交涉和决策证据",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-21A",
+      "WP-21B",
+      "WP-21J",
+      "WP-21K",
+      "WP-21R"
+    ],
+    "writePaths": [
+      "src/ai/ecology/CampSimulation.js",
+      "src/ai/ecology/families/CampDuties.js",
+      "src/ai/ecology/MonsterTactics.js",
+      "src/ai/ecology/MonsterParley.js",
+      "tests/turn21-camp-identity.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/04_monster_evolution_and_rank_role_research.md",
+      "docs/architecture_research/06_emergent_creature_actions_research.md",
+      "src/ai/ecology/VariantSpawner.js",
+      "src/ai/ecology/RolePolicy.js",
+      "src/ai/ecology/families/ActivityMatrix.js",
+      "src/ai/ecology/EvolutionRules.js",
+      "tests/hostile-families.test.js",
+      "tests/turn20-camp-behavior.test.js",
+      "src/ai/ecology/MoveRepertoire.js"
+    ],
+    "referenceExemplar": "蜥蜴人队长与进化后的龙人同营换班，聊天不再吼叫，只有真实公开征兆触发回望。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-camp-identity.test.js tests/hostile-families.test.js tests/turn20-camp-behavior.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/ai/ecology/CampSimulation.js src/ai/ecology/families/CampDuties.js src/ai/ecology/MonsterTactics.js src/ai/ecology/MonsterParley.js tests/turn21-camp-identity.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/ai/ecology/CampSimulation.js src/ai/ecology/families/CampDuties.js src/ai/ecology/MonsterTactics.js src/ai/ecology/MonsterParley.js tests/turn21-camp-identity.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §2–3/5 支持按 actor 取 spec 和岗位，保留全营座位、警报、唯一领袖与资源仲裁。实现 readMember/prepareMemberChange 及可撤销票据，日界升阶不得抢先耗用进化证据。用决定和可见凭证产生说听、号令、交涉与让食提示，禁解析中文。测卸载、过期、重复、混编与无开关。交 AA/AF。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21W",
+    "dimension": "persistence",
+    "title": "接功能开关、存档准备与房间隔离",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-21G",
+      "WP-21P",
+      "WP-21Q",
+      "WP-21S"
+    ],
+    "writePaths": [
+      "src/app/SeedSession.js",
+      "src/app/SessionServices.js",
+      "src/save/slices/GrowthSlice.js",
+      "tests/turn21-growth-slice.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "src/save/slices/SeedStateSlice.js",
+      "src/save/slices/SessionSnapshots.js",
+      "src/domain/professions/ProfessionProgress.js",
+      "src/network/routes/RoomEffects.js",
+      "src/app/WorldSystemBinding.js",
+      "src/app/UnifiedWorldRuntime.js",
+      "tests/session-snapshots.test.js",
+      "tests/turn20-seed-session.test.js",
+      "tests/turn18-save.test.js"
+    ],
+    "referenceExemplar": "旧档没有成长片，坏档有另一世界的回执。二者分别走原路径和换档前拒绝。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-growth-slice.test.js tests/session-snapshots.test.js tests/turn20-seed-session.test.js tests/turn18-save.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/SeedSession.js src/app/SessionServices.js src/save/slices/GrowthSlice.js tests/turn21-growth-slice.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/app/SeedSession.js src/app/SessionServices.js src/save/slices/GrowthSlice.js tests/turn21-growth-slice.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §7 给 Seed 配置加可选 growth，保留旧 profileDigest 与 seedState 白名单。交独立 growth 切片、预检与 pending/park，冷读先校对当前及休眠记录，回滚旧引用，禁存端口与临时姿态。raidOptions 转交当前世界观察器给 G 的 raidHooks。用注入适配器验故障和重绑，给 AF/AG 明确生命周期。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21X",
+    "dimension": "roster",
+    "title": "给副职业切换和护照合并接真实名册",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-21D",
+      "WP-21P"
+    ],
+    "writePaths": [
+      "src/app/ProfessionRoster.js",
+      "src/ui/panels/RosterAndWorldModePanel.js",
+      "src/ui/DiegeticHudController.js",
+      "tests/turn21-profession-roster.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/05_subclass_system_research.md",
+      "src/domain/professions/ProfessionProgress.js",
+      "src/domain/professions/ProfessionCatalog.js",
+      "src/save/ProfileRosterStore.js",
+      "src/ui/panels/index.js",
+      "src/contracts/Passport.d.ts",
+      "src/main.js"
+    ],
+    "referenceExemplar": "战士在安全地点激活庖厨，再切垂钓，战斗子职和已有配方保持，旧护照写回迟到不污染下一角色。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-profession-roster.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/ProfessionRoster.js src/ui/panels/RosterAndWorldModePanel.js src/ui/DiegeticHudController.js tests/turn21-profession-roster.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/app/ProfessionRoster.js src/ui/panels/RosterAndWorldModePanel.js src/ui/DiegeticHudController.js tests/turn21-profession-roster.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §4 实现 createProfessionRoster，读取真实活动护照与本世界选择。复用 expectedRevision 合并绝对进度，冲突重读重算，离场忽略迟到回调。现有名册呈现激活、来源、限制与切换回调，验证转义、无护照、人控、只读访客及拒绝不先改画面。交 AF/AG。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21Y",
+    "dimension": "preview",
+    "title": "让展馆只提供可实际播放的动作",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-21C",
+      "WP-21J",
+      "WP-21N",
+      "WP-21O"
+    ],
+    "writePaths": [
+      "src/dev/MotionPreview.js",
+      "src/dev/assetViewerApp.js",
+      "tests/turn21-motion-preview.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/06_emergent_creature_actions_research.md",
+      "src/core/creature_motion/CreatureVocabulary.js",
+      "src/core/creature_motion/FamilyBindings.js",
+      "src/content/packs/phase2Wire.js",
+      "src/dev/showcase/StageActionBar.js",
+      "tests/turn17-viewer.test.js",
+      "tests/turn19-preview-routing.test.js",
+      "src/core/creature_motion/MotionVariants.js"
+    ],
+    "referenceExemplar": "有足迹的有蹄类可见快步和疾驰，无椅面时坐姿只在量具模式出现，旧头像按钮不变。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-motion-preview.test.js tests/turn17-viewer.test.js tests/turn19-preview-routing.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/dev/MotionPreview.js src/dev/assetViewerApp.js tests/turn21-motion-preview.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/dev/MotionPreview.js src/dev/assetViewerApp.js tests/turn21-motion-preview.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §5 复用能力结果及别名去重，保留前五槽和头像分支。按时序展示三段、单次、循环和装备动作。未知项明确诊断，临时量具仅预览，切模型、暂停、销毁不泄漏。用无头夹具验证，不打开浏览器，不改批注。交 AD/AE。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21Z",
+    "dimension": "evolution",
+    "title": "提交有权限、代价和撤销边界的永久变化",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-21A",
+      "WP-21B",
+      "WP-21I",
+      "WP-21K",
+      "WP-21P"
+    ],
+    "writePaths": [
+      "src/domain/world/EvolutionTransaction.js",
+      "src/domain/world/TemporaryForm.js",
+      "tests/turn21-evolution-commit.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/04_monster_evolution_and_rank_role_research.md",
+      "src/ai/ecology/EvolutionRules.js",
+      "src/ai/ecology/RolePolicy.js",
+      "src/domain/world/StatusEffects.js",
+      "src/domain/inventory/InventoryService.js",
+      "src/network/routes/RegionActions.js",
+      "src/ai/ecology/VariantSpawner.js",
+      "tests/turn18-statuses.test.js",
+      "tests/turn20-region-actions.test.js"
+    ],
+    "referenceExemplar": "两人争同一冠名名额，只有首个可信命令扣料。换体校验失败时旧角色和库存原样保留。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-evolution-commit.test.js tests/turn18-statuses.test.js tests/turn20-region-actions.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/domain/world/EvolutionTransaction.js src/domain/world/TemporaryForm.js tests/turn21-evolution-commit.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/domain/world/EvolutionTransaction.js src/domain/world/TemporaryForm.js tests/turn21-evolution-commit.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §3 提供 createEvolutionTransaction 和临时投影，依赖注入角色票据、世界账本和库存保存点，不调用未发布的同波实现。测试同步/异步拒绝、缺授权、旧版本、名额、重入、费后回滚、命令冲突、永久与到期可逆变化。不得用展示成功作为领域提交条件。交 AF。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21AA",
+    "dimension": "stream",
+    "title": "将营地与野外个体接到真实流送和模型替换",
+    "worker": "neon-xhigh",
+    "wave": 4,
+    "dependsOn": [
+      "WP-21K",
+      "WP-21R",
+      "WP-21T",
+      "WP-21U",
+      "WP-21V",
+      "WP-21W"
+    ],
+    "writePaths": [
+      "src/app/WildernessStream.js",
+      "src/app/PopulationVisuals.js",
+      "tests/turn21-growth-stream.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "src/ai/ecology/FamilyCatalog.js",
+      "src/ai/ecology/CampSimulation.js",
+      "src/ai/ecology/families/WildPopulation.js",
+      "src/app/FamilyRuntime.js",
+      "src/world/PackWorldHydrator.js",
+      "src/world/topology/WildernessPlanner.js",
+      "src/app/UnifiedWorldRuntime.js",
+      "src/app/SeedSession.js",
+      "tests/turn20-wild-community.test.js",
+      "tests/turn19-forage-requests.test.js",
+      "src/ai/ecology/MoveRepertoire.js"
+    ],
+    "referenceExemplar": "同一营地首位成员进化，旁人仍保有原职能。旧造型晚到不覆盖新造型，野外蛙在实有站点起跳。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-growth-stream.test.js tests/turn20-wild-community.test.js tests/turn19-forage-requests.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/WildernessStream.js src/app/PopulationVisuals.js tests/turn21-growth-stream.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/app/WildernessStream.js src/app/PopulationVisuals.js tests/turn21-growth-stream.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §2/5–7 在启用时接显式扩展抽取池、角色装备、混编职责、变化票据与模型重绑。用现有地形采样和站点按真实栖地挂载非营地成员，恢复时禁止重生。消费 population.step 结果，给有身份和位置的野外与家养个体实际可见句柄，复用已有实体，不重复造战斗单位或写位置。通过既有 population.visual/step 端口交 cue，覆盖同帧、休眠、迟到、跨区和释放。交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21AB",
+    "dimension": "visuals",
+    "title": "让造型、装备和习性提示到达实建句柄",
+    "worker": "neon-xhigh",
+    "wave": 4,
+    "dependsOn": [
+      "WP-21C",
+      "WP-21I",
+      "WP-21J",
+      "WP-21K",
+      "WP-21N",
+      "WP-21O",
+      "WP-21T",
+      "WP-21U",
+      "WP-21V"
+    ],
+    "writePaths": [
+      "src/core/creature_motion/FamilyVisuals.js",
+      "src/app/FamilyRuntime.js",
+      "src/ai/ecology/families/AnimalBonds.js",
+      "tests/turn21-family-motion.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/06_emergent_creature_actions_research.md",
+      "src/core/creature_motion/FamilyBindings.js",
+      "src/core/creature_motion/CreatureVocabulary.js",
+      "src/core/creature_motion/FamilyCoverage.js",
+      "src/ai/ecology/families/ActivityMatrix.js",
+      "src/ai/ecology/FamilyCatalog.js",
+      "src/core/creature_motion/CreatureMotionDriver.js",
+      "tests/family-visuals.test.js",
+      "tests/turn18-body.test.js",
+      "src/ai/ecology/CampSimulation.js"
+    ],
+    "referenceExemplar": "同一动作在已绑装备和空手时走不同手势，受惊驴停步，安抚后放松。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-family-motion.test.js tests/family-visuals.test.js tests/turn18-body.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/core/creature_motion/FamilyVisuals.js src/app/FamilyRuntime.js src/ai/ecology/families/AnimalBonds.js tests/turn21-family-motion.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/core/creature_motion/FamilyVisuals.js src/app/FamilyRuntime.js src/ai/ecology/families/AnimalBonds.js tests/turn21-family-motion.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §5 让编译后的 familyBindings 成为真实默认输入，保留注入优先。扩展 noteAttention 为按帧活动提示并给同 tick 多来源去重，跨帧清理。按个体 spec 处理混编营地。只发布驱动已证实能力，保留请求与实际外观差异和失败原因，双档、克隆、未拆件与回收均测试。兼容 AA 既有调用。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21AC",
+    "dimension": "activation",
+    "title": "用双档实建证据启用扩展包",
+    "worker": "neon-xhigh",
+    "wave": 4,
+    "dependsOn": [
+      "WP-21E",
+      "WP-21H",
+      "WP-21I",
+      "WP-21K",
+      "WP-21O",
+      "WP-21T",
+      "WP-21U"
+    ],
+    "writePaths": [
+      "src/content/packs/fauna/creature_families_expansion/index.js",
+      "src/content/packs/manifest.json",
+      "tests/turn21-expansion-admission.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/06_emergent_creature_actions_research.md",
+      "src/ai/ecology/FamilyCatalog.js",
+      "src/ai/ecology/FamilyProfile.js",
+      "src/core/creature_motion/FamilyCoverage.js",
+      "src/world/PackWorldHydrator.js",
+      "scripts/engineering/check-atomic-assets.mjs",
+      "scripts/engineering/lib/atomic-audit.mjs",
+      "src/core/VoxelV3RigKernel.js"
+    ],
+    "referenceExemplar": "按清单加载 19 对基础与精英，重复释放安全。删去任一真实声明或实建失败都会阻断启用。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-expansion-admission.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/content/packs/fauna/creature_families_expansion/index.js tests/turn21-expansion-admission.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs/fauna/creature_families_expansion/index.js tests/turn21-expansion-admission.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。包内只准所列接入或调用修正，须与素材线交接写锁。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §6 先对禁用包定向核对 38 个 ID、规范工厂、模型身份、动作、所有可达造型和 LOD0/1 真句柄并释放。只修聚合适配，不改原模型或伪造通过。全过才单独翻该包 enabled 为 true 并复验懒载。失败保持关闭退原锁，合流后宿主复核全库。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21AD",
+    "dimension": "standards",
+    "title": "把骨链、词典与族群矩阵写入制作标准",
+    "worker": "neon-xhigh",
+    "wave": 4,
+    "dependsOn": [
+      "WP-21C",
+      "WP-21E",
+      "WP-21H",
+      "WP-21I",
+      "WP-21J",
+      "WP-21K",
+      "WP-21N",
+      "WP-21O",
+      "WP-21T",
+      "WP-21U",
+      "WP-21Y"
+    ],
+    "writePaths": [
+      "docs/voxel_v3_skills/04_CREATURES_FAUNA_AND_SKELETAL_RIGGING.md",
+      "docs/voxel_v3_skills/04_SKILL_CREATURES_RIGGING_AND_ANIMATION.md",
+      "docs/voxel_v3_skills/11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md",
+      "docs/voxel_v3_skills/12_WEARABLE_EQUIPMENT_AND_AVATAR_RIG.md",
+      "docs/voxel_v3_skills/17_CREATURE_FAMILIES_AND_VARIANTS.md",
+      "tests/turn21-motion-skill.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/06_emergent_creature_actions_research.md",
+      "src/ai/ecology/families/ActivityMatrix.js",
+      "src/core/creature_motion/CreatureVocabulary.js",
+      "src/core/creature_motion/FamilyBindings.js",
+      "src/core/VoxelV3RigKernel.js",
+      "src/ai/ecology/FamilyCatalog.js",
+      "src/core/creature_motion/OralSculpt.js"
+    ],
+    "referenceExemplar": "制作方按猪头人与蛙两份样例填骨链、挂点、能力和招牌动作，文档示例可直接解析执行。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-motion-skill.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict tests/turn21-motion-skill.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict tests/turn21-motion-skill.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §6/8 让 Skill 11 列出 49 行矩阵、受支持词汇、失败与验收，04 两入口、12、17 统一口径。测试从文档提取样例并与生产词典和矩阵逐 ID 比对，旧 30 族保留来源。取消本地看图要求，写清素材锁、交付前云端识图与真实 ID 验收。不得实际派发。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21AE",
+    "dimension": "diagnostics",
+    "title": "按真实入口诊断存量和待交生物的动作缺口",
+    "worker": "neon-xhigh",
+    "wave": 4,
+    "dependsOn": [
+      "WP-21C",
+      "WP-21E",
+      "WP-21H",
+      "WP-21I",
+      "WP-21J",
+      "WP-21K",
+      "WP-21N",
+      "WP-21O",
+      "WP-21T",
+      "WP-21U",
+      "WP-21Y"
+    ],
+    "writePaths": [
+      "scripts/engineering/check-creature-actions.mjs",
+      "scripts/engineering/lib/creature-actions.mjs",
+      "tests/turn21-action-audit.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/06_emergent_creature_actions_research.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "scripts/engineering/lib/asset-catalog.mjs",
+      "scripts/engineering/lib/atomic-audit.mjs",
+      "src/core/creature_motion/CreatureVocabulary.js",
+      "src/ai/ecology/families/ActivityMatrix.js",
+      "src/core/creature_motion/FamilyCoverage.js",
+      "src/dev/MotionPreview.js",
+      "src/core/creature_motion/CreatureMotionDriver.js",
+      "src/ai/ecology/FamilyCatalog.js"
+    ],
+    "referenceExemplar": "同一 ID 存在旧文件与覆写，报告只算一次，未加载与缺独立耳骨分别标记。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-action-audit.test.js",
+      "node scripts/engineering/check-creature-actions.mjs --self-check",
+      "node scripts/engineering/check-astra-standards.mjs --strict scripts/engineering/check-creature-actions.mjs scripts/engineering/lib/creature-actions.mjs tests/turn21-action-audit.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict scripts/engineering/check-creature-actions.mjs scripts/engineering/lib/creature-actions.mjs tests/turn21-action-audit.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §6 交只读 CLI，默认不扫全库，提供 --self-check、--entry、--assigned、--inventory 与显式 --probe。输出可排序的范围、证据、缺口、建议去向和退出码。拒绝重复、漂移、文件名当 ID。验证已知反向口腔、变体剥离、空姿态与无法证明项，禁止写回或自行跑全库。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21AF",
+    "dimension": "runtime",
+    "title": "整合成长服务、权限、持久化与世界事件",
+    "worker": "neon-xhigh",
+    "wave": 4,
+    "dependsOn": [
+      "WP-21B",
+      "WP-21D",
+      "WP-21P",
+      "WP-21Q",
+      "WP-21S",
+      "WP-21T",
+      "WP-21V",
+      "WP-21W",
+      "WP-21X",
+      "WP-21Z"
+    ],
+    "writePaths": [
+      "src/app/GrowthRuntime.js",
+      "src/app/GrowthEvents.js",
+      "tests/turn21-growth-runtime.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "src/app/SeedSession.js",
+      "src/app/SessionServices.js",
+      "src/save/slices/GrowthSlice.js",
+      "src/app/ProfessionRoster.js",
+      "src/domain/professions/ProfessionProgress.js",
+      "src/domain/professions/ResidentProfessions.js",
+      "src/domain/world/EvolutionTransaction.js",
+      "src/domain/world/TemporaryForm.js",
+      "src/ai/ecology/CampSimulation.js",
+      "src/ai/ecology/FamilyCatalog.js",
+      "src/app/WorldSystems.js",
+      "src/app/WorldSystemBinding.js",
+      "tests/turn20-seed-session.test.js",
+      "tests/turn20-region-actions.test.js"
+    ],
+    "referenceExemplar": "一次保卫回执及授权引发一名蜥蜴人变化，玩家完成一道工序，重绑与读档后两笔均不再结算。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-growth-runtime.test.js tests/turn20-seed-session.test.js tests/turn20-region-actions.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/GrowthRuntime.js src/app/GrowthEvents.js tests/turn21-growth-runtime.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/app/GrowthRuntime.js src/app/GrowthEvents.js tests/turn21-growth-runtime.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，Astra 授权宿主隔离 share 席按 neon-xhigh 职责执行。禁止写主入口。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §3–4/7 提供 createGrowthRuntime，连接实际进化、职业、名册、营地与已有状态投影。接收外层确认事件，核世界、真实命令、角色身份、日界、场址、增量与幂等。提供 AG 可借用控制面和故障隔离，覆盖停用、访客、离房、存档损坏、错误权限与重复回调。 交付真实调用点、失败证据及新增导出逐名去向。"
+  },
+  {
+    "id": "WP-21AG",
+    "dimension": "integration",
+    "title": "Astra 单线程主入口接线、导出复核与逐项拒收",
+    "worker": "astra",
+    "wave": 5,
+    "dependsOn": [
+      "WP-21A",
+      "WP-21B",
+      "WP-21C",
+      "WP-21D",
+      "WP-21E",
+      "WP-21F",
+      "WP-21G",
+      "WP-21H",
+      "WP-21I",
+      "WP-21J",
+      "WP-21K",
+      "WP-21L",
+      "WP-21M",
+      "WP-21N",
+      "WP-21O",
+      "WP-21P",
+      "WP-21Q",
+      "WP-21R",
+      "WP-21S",
+      "WP-21T",
+      "WP-21U",
+      "WP-21V",
+      "WP-21W",
+      "WP-21X",
+      "WP-21Y",
+      "WP-21Z",
+      "WP-21AA",
+      "WP-21AB",
+      "WP-21AC",
+      "WP-21AD",
+      "WP-21AE",
+      "WP-21AF"
+    ],
+    "writePaths": [
+      "src/main.js",
+      "src/app/UnifiedWorldRuntime.js",
+      "src/app/WorldSystemBinding.js",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "tests/turn21-growth-integration.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md",
+      "docs/architecture_research/04_monster_evolution_and_rank_role_research.md",
+      "docs/architecture_research/05_subclass_system_research.md",
+      "docs/architecture_research/06_emergent_creature_actions_research.md",
+      "docs/architecture_research/07_checklist_section1_remaining_gaps.md",
+      "src/app/GrowthRuntime.js",
+      "src/app/SeedSession.js",
+      "src/app/SessionServices.js",
+      "src/app/WildernessStream.js",
+      "src/app/FamilyRuntime.js",
+      "src/app/ProfessionRoster.js",
+      "src/network/routes/RoomEffects.js",
+      "src/network/HostRaidEncounter.js",
+      "src/ai/ecology/FamilyCatalog.js",
+      "src/core/creature_motion/FamilyVisuals.js",
+      "docs/voxel_v3_skills/11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md",
+      "scripts/engineering/check-creature-actions.mjs",
+      "tests/turn20-seed-npc-integration.test.js",
+      "tests/turn19-seed-integration.test.js",
+      "tests/turn18-world-integration.test.js",
+      "tests/unified-world-integration.test.js"
+    ],
+    "referenceExemplar": "同一旧世界与新世界分别跑一夜。围火分食被警报打断，射手断臂撤回，获准者冠名进化，玩家换副职并重载。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn21-growth-integration.test.js tests/turn20-seed-npc-integration.test.js tests/turn19-seed-integration.test.js tests/turn18-world-integration.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/main.js src/app/UnifiedWorldRuntime.js src/app/WorldSystemBinding.js tests/turn21-growth-integration.test.js",
+      "node scripts/engineering/check-copy-and-ip.mjs --strict src/main.js src/app/UnifiedWorldRuntime.js src/app/WorldSystemBinding.js tests/turn21-growth-integration.test.js"
+    ],
+    "authorization": "Astra 单线程终审，只接主入口和跨席验收。仅限本席 writePaths。冻结 src/contracts/**、dispatchedAnnotations.json、草稿和其余路径。不得扩权、派生、提交、部署或运行全库与构建。",
+    "brief": "先读总控 §0 与方案。按 §7–9 接真实开关、激活护照、主机观察器、世界票据、交互、场景、旧档预检和释放。复测 Q/G/R 相邻拒绝、混编、非营地可见动作、重放和旧 RNG。逐名追到生产结果，记录每席边界与未验项，越锁退回。宿主独立串行跑重型门禁，禁止代签或发布。 交付真实调用点、失败证据及新增导出逐名去向。 宿主复跑 tests/unified-world-integration.test.js 原文件，不能只验筛选用例。"
+  }
+]
