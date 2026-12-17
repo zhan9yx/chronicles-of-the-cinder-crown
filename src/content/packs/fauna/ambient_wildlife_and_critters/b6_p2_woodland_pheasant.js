@@ -30,7 +30,6 @@ import {
   sculptor,
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c10_amb_woodland_pheasant';
@@ -38,6 +37,12 @@ export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
 const VOXEL_SIZE_M = 0.0105; // 10.5mm per voxel (~0.44m tall, ~0.92m long with barred tail)
 
 const evenLo = (v) => Math.floor(v / 2) * 2;
+
+function resolveColor(c, x, y, z) {
+  let out = c;
+  while (typeof out === 'function') out = out(x, y, z);
+  return out;
+}
 
 /* ============================================================================
  * 1. Ring-Necked Pheasant Palette (Emerald Head, Scarlet Wattle, Copper Gold)
@@ -81,10 +86,10 @@ const PAL = Object.freeze({
 export const PHEASANT_MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'forage',
-  strideHz: 2.62,
-  sway: 0.052,
-  lateral: 0.013,
-  counter: 0.048,
+  strideHz: 1.56,
+  sway: 0.08,
+  lateral: 0.022,
+  counter: 0.085,
   wingLag: 0.46,
   wingAsymmetry: 0.07,
   glideRatio: 0.28,
@@ -93,9 +98,9 @@ export const PHEASANT_MOTION_PROFILE = Object.freeze({
   curiosity: 0.34,
   breathHz: 0.78,
   breath: 0.008,
-  windup: 0.24,
-  strike: 0.13,
-  recovery: 0.3,
+  windup: 0.2,
+  strike: 0.18,
+  recovery: 0.34,
 });
 
 export const PHEASANT_AVAILABLE_ACTIONS = Object.freeze([
@@ -115,11 +120,18 @@ export const PHEASANT_AVAILABLE_ACTIONS = Object.freeze([
 export const PHEASANT_JOINT_LIMITS = Object.freeze({
   neck_0: jointLimits('neck_0', false, { rx: [-0.48, 0.58], ry: [-0.7, 0.7], rz: [-0.28, 0.28] }),
   head: jointLimits('head', false, { rx: [-0.45, 0.55], ry: [-0.68, 0.68], rz: [-0.28, 0.28] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.36], ry: [0, 0], rz: [0, 0] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.32, 0.35], ry: [-0.28, 0.28], rz: [-0.15, 0.15] }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.32, 0.35], ry: [-0.28, 0.28], rz: [-0.15, 0.15] }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.32, 0.35], ry: [-0.28, 0.28], rz: [-0.15, 0.15] }),
-  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.42, 0.42], ry: [-0.52, 0.52], rz: [-1.15, 0.95] }),
-  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.42, 0.42], ry: [-0.52, 0.52], rz: [-0.95, 1.15] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.18, 0.52] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.52, 0.18] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
 });
 
 // Graceful long-tailed pheasant axial profile [z, centreY, rx, ry] from long barred tail (-50) to horn beak (+33)
@@ -248,8 +260,8 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
  * ========================================================================== */
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.34, y: 0.0, z: -0.54 }),
-  max: Object.freeze({ x: 0.34, y: 0.46, z: 0.38 }),
+  min: Object.freeze({ x: -0.14, y: 0.0, z: -0.54 }),
+  max: Object.freeze({ x: 0.14, y: 0.46, z: 0.35 }),
 });
 
 const COLLIDERS = Object.freeze([
@@ -294,67 +306,63 @@ const CREATURE_META = Object.freeze({
  * ========================================================================== */
 
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 34, 15];
-  const mouth = oralSculpt(PHEASANT_SECTIONS, {
-    hinge: jawHinge,
-    lip: () => 35,
-    tip: 32,
-    baleen: false,
-    skin: shadePheasantHead,
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
+  const jawHinge = [0, 34, 22];
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
-    oral: mouth.meta,
     limits: PHEASANT_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? PHEASANT_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? PHEASANT_MOTION_PROFILE,
     availableActions: ctx.availableActions ?? PHEASANT_AVAILABLE_ACTIONS,
     solve(n, t, clip) {
-      const isFly =
-        clip === 'fly' ||
-        clip === 'fly_flap' ||
-        clip === 'takeoff' ||
-        clip === 'attack_wing_gust';
-      const isGlide = clip === 'fly_glide';
       const isStrut = clip === 'special' || clip === 'walk' || clip === 'run';
+      const isWalk = clip === 'walk' || clip === 'run';
+      const isPeck = clip === 'attack' || clip === 'attack_bite';
 
-      // Rapid bursting galliform wingbeats on takeoff/fly
-      if (n.name.startsWith('wing_')) {
-        const s = n.side;
-        const beat = isFly
-          ? Math.sin(t * 11.0)
-          : isGlide
-            ? 0.06 * Math.sin(t * 1.8)
-            : 0.03 * Math.sin(t * 2.2);
-        if (n.name.endsWith('_shoulder')) {
-          n.rotation.z = s * (isFly ? 0.62 * beat : isGlide ? 0.14 : -0.14 + 0.04 * beat);
-        } else if (n.name.endsWith('_inner')) {
-          n.rotation.z = s * (isFly ? 0.48 * Math.sin(t * 11.0 - 0.46) : 0);
-        } else if (n.name.endsWith('_wrist')) {
-          n.rotation.z = s * (isFly ? 0.42 * Math.sin(t * 11.0 - 0.92) : 0);
-        } else if (n.name.endsWith('_tip')) {
-          n.rotation.z = s * (isFly ? 0.34 * Math.sin(t * 11.0 - 1.38) : 0);
-        }
+      if (isWalk) {
+        const bob = Math.sin(t * 14.0);
+        if (n.name === 'neck_0') n.rotation.x += 0.2 * bob;
+        if (n.name === 'head') n.rotation.x -= 0.14 * bob;
+      } else if (isPeck) {
+        if (n.name === 'neck_0') n.rotation.x += 0.34;
+        if (n.name === 'head') n.rotation.x += 0.2 * Math.sin(t * 12.0);
       }
 
       // Proud flowing 3-segment barred pheasant tail wave
       if (n.name === 'tail_0') {
-        n.rotation.x = isStrut ? 0.12 + 0.05 * Math.sin(t * 4.5) : 0.04 * Math.sin(t * 2.2);
+        n.rotation.x = isStrut ? 0.14 + 0.08 * Math.sin(t * 14.0) : 0.04 * Math.sin(t * 2.2);
       } else if (n.name === 'tail_1') {
-        n.rotation.x = 0.06 * Math.sin(t * 4.5 - 0.6);
-        n.rotation.y = 0.05 * Math.cos(t * 3.0);
+        n.rotation.x = 0.08 * Math.sin(t * 7.0 - 0.6);
+        n.rotation.y = 0.08 * Math.cos(t * 7.0);
       } else if (n.name === 'tail_2') {
-        n.rotation.x = 0.08 * Math.sin(t * 4.5 - 1.2);
-        n.rotation.y = 0.07 * Math.cos(t * 3.0 - 0.6);
+        n.rotation.x = 0.1 * Math.sin(t * 7.0 - 1.2);
+        n.rotation.y = 0.12 * Math.cos(t * 7.0 - 0.6);
       }
     },
   });
 
-  const part = sculptor(rigHandle);
+  const rawPart = sculptor(rigHandle);
+  const part = (name, parent, pivot, lo, hi, drawFn) =>
+    rawPart(name, parent, pivot, lo, hi, ({ point, rod, loft }) => {
+      const [ox, oy, oz] = lo;
+      const safePoint = (x, y, z, color) => {
+        const hex = resolveColor(color, x, y, z);
+        if (hex != null) point(x, y, z, hex);
+      };
+      const safeRod = (nodes, color) =>
+        rod(
+          nodes,
+          typeof color === 'function'
+            ? (lx, ly, lz) => resolveColor(color, lx + ox, ly + oy, lz + oz)
+            : color
+        );
+      const safeLoft = (profile, start, end, shade) =>
+        loft(profile, start, end, (x, y, z, v, u, depth) => {
+          const out = typeof shade === 'function' ? shade(x, y, z, v, u, depth) : shade;
+          return resolveColor(out, x, y, z);
+        });
+      drawFn({ point: safePoint, rod: safeRod, loft: safeLoft });
+    });
 
   // --------------------------------------------------------------------------
   // 1. AXIAL BODY CHAIN: tail_2 <- tail_1 <- tail_0 <- pelvis -> torso -> neck_0
@@ -405,33 +413,36 @@ export function buildVisual(ctx = {}) {
   }
 
   // --------------------------------------------------------------------------
-  // 2. HEAD: Iridescent emerald-blue head, scarlet wattles, ear-tufts & beak
+  // 2. HEAD: Iridescent emerald-blue head, scarlet wattles, ear-tufts & compact horn beak
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(PHEASANT_SECTIONS, 15, -1, 0.36, 2);
   part(
     'head',
     'neck_0',
     [0, 34, 15],
-    [evenLo(-10), evenLo(26), evenLo(Math.min(9, headPlug.from))],
-    [10, 44, 36],
+    [evenLo(-8), evenLo(28), evenLo(Math.min(10, headPlug.from))],
+    [8, 43, 32],
     ({ point, loft }) => {
       headPlug.draw(loft, PAL.headEmerald);
-      // Solid cranial throat housing behind jaw hinge (zero throat leaks)
-      fillEllipsoid(point, 0, 35, 14, 8.6, 7.6, 6.4, (x, y, z) =>
-        z <= jawHinge[2] ? PAL.throat : null
+      // Clean rounded iridescent emerald-green pheasant head (no purple vulture throat sphere)
+      fillEllipsoid(point, 0, 35.8, 17.8, 4.9, 4.7, 5.2, (x, y, z) =>
+        shadePheasantHead(x, y, Math.min(z, 22))
       );
 
-      loft(PHEASANT_SECTIONS, 15, 33, (x, y, z, v, u, depth) => {
-        if (z >= jawHinge[2] && z <= 32) {
-          return mouth.upper(x, y, z, v, u, depth);
+      // Compact slightly curved pale ivory-horn galliform upper beak (z = 22..30)
+      for (let z = 22; z <= 30; z++) {
+        const t = (z - 22) / 8;
+        const halfW = t < 0.32 ? 2 : t < 0.72 ? 1 : 0;
+        const yBot = z === 30 ? 34 : 35;
+        const yTop = Math.round(37.0 - t * 2.2);
+        for (let x = -halfW; x <= halfW; x++) {
+          if (halfW === 2 && Math.abs(x) === 2 && yTop > 35) continue;
+          for (let y = yBot; y <= Math.max(yBot, yTop); y++) {
+            point(x, y, z, z >= 28 ? PAL.beakTip : PAL.beakHorn);
+          }
         }
-        return shadePheasantHead(x, y, z);
-      });
-
-      // Slight downward-curved ivory-horn galliform beak tip
-      point(0, 35, 33, PAL.beakHorn);
-      point(0, 34, 33, PAL.beakTip);
-      point(0, 34, 34, PAL.beakTip);
+      }
+      point(0, 33, 30, PAL.beakTip);
 
       // Twin subtle emerald-indigo crown ear-tufts swept back from nape
       for (const s of [-1, 1]) {
@@ -439,8 +450,6 @@ export function buildVisual(ctx = {}) {
         point(s * 3, 41, 14, PAL.headTeal);
         point(s * 3, 41, 13, PAL.headIndigo);
       }
-
-      mouth.dentition({ point }, true);
 
       // Amber-ringed alert pheasant eyes set inside scarlet facial wattle
       for (const s of [-1, 1]) {
@@ -453,97 +462,104 @@ export function buildVisual(ctx = {}) {
   );
 
   // --------------------------------------------------------------------------
-  // 3. JAW: Hinged lower horn beak (`oralSculpt.lower` + condyle)
+  // 3. JAW: Compact hinged lower ivory-horn pheasant mandible
   // --------------------------------------------------------------------------
   part(
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-8), evenLo(26), evenLo(10)],
-    [8, 38, 34],
-    ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
-      loft(PHEASANT_SECTIONS, jawHinge[2], 32, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
-      );
-      mouth.dentition({ point }, false);
+    [evenLo(-3), evenLo(32), evenLo(21)],
+    [3, 35, 30],
+    ({ point }) => {
+      for (let z = 21; z <= 28; z++) {
+        const t = (z - 21) / 7;
+        const halfW = t < 0.55 ? 1 : 0;
+        const yBot = z <= 24 ? 33 : 34;
+        for (let x = -halfW; x <= halfW; x++) {
+          for (let y = yBot; y <= 34; y++) {
+            const col = z === 21 ? PAL.headEmerald : z >= 27 ? PAL.beakTip : PAL.beakHorn;
+            point(x, y, z, col);
+          }
+        }
+      }
     }
   );
 
   // --------------------------------------------------------------------------
-  // 4. MANDATORY 4-SEGMENT FOLDED WINGS (`wing_{L,R}_{shoulder,inner,wrist,tip}`)
-  //    Mottled copper-gold, buff-cream, and dark-barred woodland covert wings
+  // 4. MANDATORY 4-SEGMENT SOLID FOLDED WINGS (`wing_{L,R}_{shoulder,inner,wrist,tip}`)
+  //    Mottled copper-gold, buff-cream, and dark-barred woodland covert wings hugging the flanks.
   // --------------------------------------------------------------------------
-  const shadePheasantWing = (x, y, z, segIdx) => {
-    const ax = Math.abs(x);
-    const bar = (Math.floor(ax / 2) + Math.floor((z + 12) / 3)) % 2 === 0;
-    if (segIdx === 0) {
-      return bar ? PAL.goldOchre : PAL.breastCopper;
-    }
-    if (segIdx === 3) {
-      return bar ? PAL.wingBuff : PAL.wingUmber;
-    }
-    if (z <= -6) return PAL.wingUmber;
-    return bar ? PAL.wingBuff : (Math.abs(x + z) % 3 === 0 ? PAL.scaleDark : PAL.goldOchre);
-  };
-
-  const WING_SEGS = [
-    { name: 'shoulder', x0: 7, x1: 13, y0: 22.5, y1: 23.0, z0: 3.0, z1: 2.0, chord: 10.0, thick: 2.3 },
-    { name: 'inner', x0: 13, x1: 19, y0: 23.0, y1: 22.8, z0: 2.0, z1: 1.0, chord: 9.2, thick: 2.0 },
-    { name: 'wrist', x0: 19, x1: 25, y0: 22.8, y1: 22.0, z0: 1.0, z1: -0.5, chord: 7.8, thick: 1.65 },
-    { name: 'tip', x0: 25, x1: 31, y0: 22.0, y1: 20.8, z0: -0.5, z1: -2.0, chord: 5.8, thick: 1.25 },
-  ];
-
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    let parentName = 'torso';
+    const xPad = (a, b) => (s < 0 ? [evenLo(-b), -a] : [evenLo(a), b]);
 
-    for (let idx = 0; idx < WING_SEGS.length; idx++) {
-      const seg = WING_SEGS[idx];
-      const partName = `wing_${side}_${seg.name}`;
-      const px = s * seg.x0;
-      const py = Math.round(seg.y0);
-      const pz = Math.round(seg.z0);
-
-      const minX = evenLo(Math.min(s * seg.x0, s * seg.x1) - 3);
-      const maxX = Math.max(s * seg.x0, s * seg.x1) + 3;
-      const minY = evenLo(Math.min(seg.y0, seg.y1) - 4);
-      const maxY = Math.ceil(Math.max(seg.y0, seg.y1) + 4);
-      const minZ = evenLo(Math.min(seg.z0, seg.z1) - seg.chord - 2);
-      const maxZ = Math.ceil(Math.max(seg.z0, seg.z1) + 4);
-
-      part(partName, parentName, [px, py, pz], [minX, minY, minZ], [maxX, maxY, maxZ], ({ rod }) => {
-        rod(
-          [
-            [s * (seg.x0 - 1.4), seg.y0, seg.z0 + 1.0, seg.thick],
-            [s * ((seg.x0 + seg.x1) * 0.5), (seg.y0 + seg.y1) * 0.5, (seg.z0 + seg.z1) * 0.5 + 0.8, seg.thick * 0.92],
-            [s * (seg.x1 + (idx < 3 ? 1.2 : 0.0)), seg.y1, seg.z1 + 0.4, seg.thick * 0.78],
-          ],
-          (x, y, z) => shadePheasantWing(x, y, z, idx)
-        );
-
-        const steps = 6;
-        for (let k = 0; k <= steps; k++) {
-          const u = k / steps;
-          const fx = s * (seg.x0 + (seg.x1 - seg.x0) * u);
-          const fy = seg.y0 + (seg.y1 - seg.y0) * u;
-          const fz = seg.z0 + (seg.z1 - seg.z0) * u;
-          const localChord = seg.chord * (1.0 - (idx === 3 ? u * 0.58 : u * 0.14));
-          const vaneThick = Math.max(0.85, seg.thick * 0.62);
-
-          rod(
-            [
-              [fx, fy, fz + 0.5, vaneThick],
-              [fx, fy - 0.3, fz - localChord * 0.5, vaneThick * 0.85],
-              [fx, fy - 0.6, fz - localChord, Math.max(0.7, vaneThick * 0.65)],
-            ],
-            (x, y, z) => shadePheasantWing(x, y, z, idx)
-          );
+    const [sx0, sx1] = xPad(5, 12);
+    part(`wing_${side}_shoulder`, 'torso', [s * 8, 22, 4], [sx0, 17, -3], [sx1, 28, 9], ({ point }) => {
+      for (let z = -2; z <= 7; z++) {
+        const t = (7 - z) / 9;
+        const [cy, rx] = PHEASANT_SECTIONS(z);
+        const yBot = Math.round(cy - 2.4 - t * 0.8);
+        const yTop = Math.round(cy + 4.4 - t * 0.4);
+        for (let y = yBot; y <= yTop; y++) {
+          const bulge = Math.max(0, 1.4 - Math.abs(y - (yBot + yTop) * 0.5) * 0.26);
+          const xOut = Math.round(rx + 0.5 + bulge);
+          const bar = (Math.abs(z) + Math.abs(y)) % 3 === 0;
+          for (let d = 0; d <= 2; d++) {
+            const col = bar ? PAL.goldBright : y <= yBot + 1 ? PAL.breastCopper : PAL.goldOchre;
+            point(s * (xOut - d), y, z, d === 2 ? PAL.breastRusset : col);
+          }
         }
-      });
+      }
+    });
 
-      parentName = partName;
-    }
+    const [ix0, ix1] = xPad(5, 12);
+    part(`wing_${side}_inner`, `wing_${side}_shoulder`, [s * 8, 21, -1], [ix0, 16, -10], [ix1, 27, 1], ({ point }) => {
+      for (let z = -9; z <= 0; z++) {
+        const t = (0 - z) / 9;
+        const [cy, rx] = PHEASANT_SECTIONS(z);
+        const yBot = Math.round(cy - 2.4 + t * 0.4);
+        const yTop = Math.round(cy + 4.2 - t * 0.8);
+        for (let y = yBot; y <= yTop; y++) {
+          const bulge = Math.max(0, 1.4 - Math.abs(y - (yBot + yTop) * 0.5) * 0.26);
+          const xOut = Math.round(rx + 0.6 + bulge);
+          const isDark = (Math.abs(z * 2 + y * 3) % 5) === 0;
+          const isBuff = (Math.abs(z + y) % 3) === 0;
+          for (let d = 0; d <= 2; d++) {
+            const col = isDark ? PAL.scaleDark : isBuff ? PAL.wingBuff : PAL.goldOchre;
+            point(s * (xOut - d), y, z, d === 2 ? PAL.wingUmber : col);
+          }
+        }
+      }
+    });
+
+    const [wx0, wx1] = xPad(3, 11);
+    part(`wing_${side}_wrist`, `wing_${side}_inner`, [s * 7, 20, -8], [wx0, 15, -17], [wx1, 25, -6], ({ point }) => {
+      for (let z = -16; z <= -7; z++) {
+        const t = (-7 - z) / 9;
+        const [cy, rx] = PHEASANT_SECTIONS(z);
+        const yBot = Math.round(cy - 1.8 + t * 0.8);
+        const yTop = Math.round(cy + 3.4 - t * 1.4);
+        const xOut = Math.round(rx + 0.8 - t * 0.4);
+        for (let y = yBot; y <= yTop; y++) {
+          const col = y === yBot ? PAL.wingBuff : (Math.abs(z) % 3 === 0) ? PAL.scaleDark : PAL.wingUmber;
+          for (let d = 0; d <= 2; d++) {
+            point(s * (xOut - d), y, z, d === 0 ? col : PAL.wingUmber);
+          }
+        }
+      }
+    });
+
+    const [tx0, tx1] = xPad(1, 8);
+    part(`wing_${side}_tip`, `wing_${side}_wrist`, [s * 5, 19, -15], [tx0, 16, -24], [tx1, 22, -13], ({ rod }) => {
+      rod(
+        [
+          [s * 4.8, 19.2, -14.4, 1.8],
+          [s * 3.6, 18.8, -18.8, 1.3],
+          [s * 2.2, 18.4, -22.6, 0.85],
+        ],
+        (x, y, z) => (Math.abs(Math.round(z)) % 3 === 0 ? PAL.wingBuff : PAL.wingUmber)
+      );
+    });
   }
 
   // --------------------------------------------------------------------------

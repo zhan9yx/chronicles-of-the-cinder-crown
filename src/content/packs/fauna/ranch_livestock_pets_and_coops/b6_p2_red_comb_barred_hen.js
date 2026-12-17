@@ -18,7 +18,7 @@
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
@@ -34,20 +34,20 @@ export const VOXEL_SIZE_M = 0.010;
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
   idle: 'graze',
-  strideHz: 2.35,
+  strideHz: 1.62,
   wingAsymmetry: 0.08,
   glideRatio: 0.14,
   wingLag: 0.48,
   breathHz: 0.46,
-  breath: 0.005,
-  sway: 0.052,
-  counter: 0.072,
+  breath: 0.006,
+  sway: 0.08,
+  counter: 0.09,
   curiosity: 0.26,
   tailLag: 0.34,
   crestLag: 0.22,
-  windup: 0.38,
+  windup: 0.22,
   strike: 0.18,
-  recovery: 0.40,
+  recovery: 0.34,
 });
 
 export const availableActions = Object.freeze([
@@ -60,6 +60,8 @@ export const availableActions = Object.freeze([
   'fly_glide',
   'land',
   'attack',
+  'attack_bite',
+  'attack_wing_gust',
   'special',
   'backstep',
   'hit_flinch',
@@ -173,58 +175,61 @@ function sculptFourFoldHenWing(part, s) {
   const tip = `wing_${tag}_tip`;
 
   // 1. Wing Shoulder (parented to torso, plump barred shoulder)
-  const shXLo = s < 0 ? -13 : 6;
-  const shXHi = s < 0 ? -6 : 13;
-  part(shoulder, 'torso', [s * 9, 20, 4], [shXLo, 14, -1], [shXHi, 25, 9], (draw) => {
-    for (let z = 0; z <= 8; z++) {
+  const shXLo = s < 0 ? -13 : 5;
+  const shXHi = s < 0 ? -5 : 13;
+  part(shoulder, 'torso', [s * 9, 20, 4], [shXLo, 14, -2], [shXHi, 25, 9], (draw) => {
+    for (let z = -1; z <= 8; z++) {
       for (let y = 16; y <= 23; y++) {
         const arch = Math.max(0, 1.4 - Math.abs(y - 19.5) * 0.28);
         const xOut = s * Math.round(9.4 + arch);
         draw.point(xOut, y, z, barPattern(xOut, y, z));
-        draw.point(xOut - s, y, z, PALETTE.barSlate);
+        draw.point(xOut - s, y, z, barPattern(xOut - s, y, z));
+        draw.point(xOut - s * 2, y, z, PALETTE.barSlate);
       }
     }
   });
 
   // 2. Wing Inner (rounded barred covert plumage)
-  const inXLo = s < 0 ? -14 : 7;
-  const inXHi = s < 0 ? -7 : 14;
-  part(inner, shoulder, [s * 10, 19, 0], [inXLo, 13, -9], [inXHi, 25, 2], (draw) => {
-    for (let z = -8; z <= 1; z++) {
+  const inXLo = s < 0 ? -14 : 6;
+  const inXHi = s < 0 ? -6 : 14;
+  part(inner, shoulder, [s * 10, 19, 0], [inXLo, 13, -10], [inXHi, 25, 2], (draw) => {
+    for (let z = -9; z <= 1; z++) {
       for (let y = 15; y <= 23; y++) {
         const arch = Math.max(0, 1.4 - Math.abs(y - 19) * 0.26);
         const xOut = s * Math.round(9.8 + arch);
         draw.point(xOut, y, z, barPattern(xOut, y, z));
-        draw.point(xOut - s, y, z, PALETTE.barCharcoal);
+        draw.point(xOut - s, y, z, barPattern(xOut - s, y, z));
+        draw.point(xOut - s * 2, y, z, PALETTE.barCharcoal);
       }
     }
   });
 
   // 3. Wing Wrist (tapering barred secondary feathers curving toward rump)
-  const wrXLo = s < 0 ? -12 : 5;
-  const wrXHi = s < 0 ? -5 : 12;
-  part(wrist, inner, [s * 9, 18, -8], [wrXLo, 13, -15], [wrXHi, 22, -6], (draw) => {
-    for (let z = -14; z <= -7; z++) {
-      const t = (-7 - z) / 7;
-      const yMin = Math.round(14 + t * 2);
-      const yMax = Math.round(21 - t * 1.5);
+  const wrXLo = s < 0 ? -12 : 4;
+  const wrXHi = s < 0 ? -4 : 12;
+  part(wrist, inner, [s * 9, 18, -8], [wrXLo, 13, -16], [wrXHi, 23, -6], (draw) => {
+    for (let z = -15; z <= -7; z++) {
+      const t = (-7 - z) / 8;
+      const yMin = Math.round(14.5 + t * 2.0);
+      const yMax = Math.round(21.5 - t * 1.5);
       const xOut = s * Math.round(9.2 - t * 2.0);
       for (let y = yMin; y <= yMax; y++) {
         draw.point(xOut, y, z, barPattern(xOut, y, z));
-        draw.point(xOut - s, y, z, PALETTE.barCharcoal);
+        draw.point(xOut - s, y, z, barPattern(xOut - s, y, z));
+        draw.point(xOut - s * 2, y, z, PALETTE.barCharcoal);
       }
     }
   });
 
   // 4. Wing Tip (short rounded barred primary tips tucked cleanly by the tail base)
-  const tpXLo = s < 0 ? -9 : 3;
-  const tpXHi = s < 0 ? -3 : 9;
+  const tpXLo = s < 0 ? -9 : 2;
+  const tpXHi = s < 0 ? -2 : 9;
   part(tip, wrist, [s * 7, 18, -14], [tpXLo, 15, -19], [tpXHi, 21, -12], (draw) => {
     draw.rod(
       [
-        [s * 7.2, 18.2, -13.5, 1.8],
-        [s * 5.8, 18.6, -16.2, 1.4],
-        [s * 4.4, 19.0, -18.2, 1.0],
+        [s * 7.2, 18.2, -13.2, 1.9],
+        [s * 5.8, 18.6, -16.0, 1.5],
+        [s * 4.2, 19.0, -18.2, 1.0],
       ],
       PALETTE.barCharcoal,
     );
@@ -255,25 +260,46 @@ function sculptScratchingFoot(draw, cx, cz) {
   draw.point(cx, 0, cz - 3, PALETTE.clawHorn);
 }
 
+const HEN_JOINT_LIMITS = Object.freeze({
+  neck_0: jointLimits('neck_0', false, { rx: [-0.45, 0.55], ry: [-0.52, 0.52], rz: [-0.22, 0.22], bend: 0.55 }),
+  neck_1: jointLimits('neck_1', false, { rx: [-0.48, 0.58], ry: [-0.55, 0.55], rz: [-0.24, 0.24], bend: 0.58 }),
+  head: jointLimits('head', false, { rx: [-0.5, 0.58], ry: [-0.6, 0.6], rz: [-0.26, 0.26], bend: 0.6 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.36], ry: [0, 0], rz: [0, 0] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.18, 0.52] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.52, 0.18] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+});
+
 export function buildVisual(ctx = {}) {
   const hinge = [0, 32, 20];
-  const mouth = oralSculpt(headProfile, {
-    hinge,
-    lip: (z) => Math.round(31.8 - Math.max(0, z - 20) * 0.08),
-    tip: 25,
-    baleen: false,
-    skin: shadeHenHead,
-    gum: PALETTE.gum,
-    palate: PALETTE.palate,
-    tongue: PALETTE.tongue,
-  });
+  const beakLipY = (z) => 31.8 - Math.max(0, z - 20) * 0.14;
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
-    oral: mouth.meta,
     lodStep: 2,
+    limits: HEN_JOINT_LIMITS,
     motionProfile,
     motionFit,
     availableActions,
+    solve(n, t, clip) {
+      const isWalk = clip === 'walk' || clip === 'run';
+      const isPeck = clip === 'attack' || clip === 'attack_bite';
+      const bob = Math.sin(t * 14.0);
+      if (isWalk) {
+        if (n.name === 'neck_0') n.rotation.x += 0.18 * bob;
+        if (n.name === 'neck_1') n.rotation.x += 0.12 * Math.sin(t * 14.0 - 0.5);
+        if (n.name === 'head') n.rotation.x -= 0.15 * bob;
+        if (n.name === 'tail_0') n.rotation.x += 0.08 * bob;
+      } else if (isPeck) {
+        if (n.name === 'neck_0') n.rotation.x += 0.3;
+        if (n.name === 'neck_1') n.rotation.x += 0.22;
+        if (n.name === 'head') n.rotation.x += 0.18 * Math.sin(t * 13.0);
+      }
+    },
   });
   const part = sculptor(model);
 
@@ -318,11 +344,25 @@ export function buildVisual(ctx = {}) {
     neck1Plug.draw(draw.loft, PALETTE.barCharcoal);
   });
 
-  // 6. Barred Hen Head + Bright Crimson Serrated Comb + Golden Upper Beak + Amber Eyes
+  // 6. Barred Hen Head + Bright Crimson Serrated Comb + Sharp Golden Upper Beak + Amber Eyes
   const headPlug = loftSocketPlug(headProfile, 14, -1, 0.40, 2);
   part('head', 'neck_1', [0, 33, 14], [-6, 28, 9], [6, 44, 28], (draw) => {
-    draw.loft(headProfile, 11, 26, mouth.upper);
+    draw.loft(headProfile, 11, 20, shadeHenHead);
     headPlug.draw(draw.loft, PALETTE.barSlate);
+    // Clean, compact, sharply tapered golden upper pecking beak
+    for (let z = 19; z <= 26; z++) {
+      const t = (z - 19) / 7;
+      const halfW = t < 0.35 ? 2 : t < 0.72 ? 1 : 0;
+      const yBot = Math.ceil(beakLipY(z));
+      const yTop = Math.round(34.0 - t * 2.2);
+      for (let x = -halfW; x <= halfW; x++) {
+        if (halfW === 2 && Math.abs(x) === 2 && (z > 20 || yTop <= yBot)) continue;
+        for (let y = yBot; y <= Math.max(yBot, yTop); y++) {
+          draw.point(x, y, z, z >= 25 ? PALETTE.beakTip : PALETTE.beakGold);
+        }
+      }
+    }
+    draw.point(0, 31, 26, PALETTE.beakTip);
     // Iconic bright crimson 5-point serrated comb crowning the head
     const combPoints = [
       [11, 39], [13, 41], [15, 42], [17, 41], [19, 39],
@@ -346,16 +386,28 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 7. Articulated Lower Pecking Beak (`jaw`) + Twin Hanging Crimson Wattles
-  part('jaw', 'head', hinge, [-4, 26, 17], [4, 33, 27], (draw) => {
-    mouth.condyle({ rod: draw.rod });
-    draw.loft(headProfile, 19, 25, mouth.lower);
-    // Twin pendulous crimson wattles hanging neatly beneath the throat/chin
+  // 7. Articulated Lower Pecking Beak (`jaw`) + Twin Hanging Crimson Wattles (no pink snout block)
+  part('jaw', 'head', hinge, [-3, 27, 17], [3, 33, 26], (draw) => {
+    for (let z = 19; z <= 25; z++) {
+      const t = (z - 19) / 6;
+      const halfW = t < 0.5 ? 1 : 0;
+      const yTop = Math.floor(beakLipY(z));
+      const yBot = z <= 21 ? yTop - 1 : yTop;
+      for (let x = -halfW; x <= halfW; x++) {
+        for (let y = yBot; y <= yTop; y++) {
+          const col = z === 19 ? PALETTE.barCharcoal : z >= 24 ? PALETTE.beakTip : PALETTE.beakGold;
+          draw.point(x, y, z, col);
+        }
+      }
+    }
+    // Twin pendulous crimson wattles hanging distinctly beneath the throat/chin
     for (const s of [-1, 1]) {
       draw.point(s * 2, 30, 19, PALETTE.combRed);
+      draw.point(s * 1, 30, 19, PALETTE.combDeep);
       draw.point(s * 2, 29, 19, PALETTE.combRed);
       draw.point(s * 2, 28, 19, PALETTE.combDeep);
       draw.point(s * 2, 29, 20, PALETTE.combHi);
+      draw.point(s * 2, 28, 20, PALETTE.combRed);
     }
   });
 

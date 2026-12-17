@@ -17,7 +17,7 @@
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
@@ -33,20 +33,20 @@ export const VOXEL_SIZE_M = 0.006;
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
   idle: 'perch',
-  strideHz: 2.75,
+  strideHz: 1.72,
   wingAsymmetry: 0.07,
   glideRatio: 0.46,
   wingLag: 0.50,
   breathHz: 0.54,
-  breath: 0.004,
-  sway: 0.046,
-  counter: 0.068,
+  breath: 0.005,
+  sway: 0.08,
+  counter: 0.09,
   curiosity: 0.28,
   tailLag: 0.36,
   crestLag: 0.18,
-  windup: 0.36,
-  strike: 0.16,
-  recovery: 0.38,
+  windup: 0.20,
+  strike: 0.20,
+  recovery: 0.34,
 });
 
 export const availableActions = Object.freeze([
@@ -59,6 +59,8 @@ export const availableActions = Object.freeze([
   'land',
   'bank',
   'attack',
+  'attack_bite',
+  'attack_wing_gust',
   'special',
   'backstep',
   'hit_flinch',
@@ -187,38 +189,40 @@ function sculptFourFoldSwallowWing(part, s) {
   const wrist = `wing_${tag}_wrist`;
   const tip = `wing_${tag}_tip`;
 
-  // 1. Wing Shoulder (parented to torso, sleek aerodynamic indigo arch)
+  // 1. Wing Shoulder (parented to torso, sleek solid aerodynamic indigo arch)
   const shXLo = s < 0 ? -9 : 3;
   const shXHi = s < 0 ? -3 : 9;
-  part(shoulder, 'torso', [s * 6, 15, 4], [shXLo, 12, -1], [shXHi, 19, 8], (draw) => {
-    for (let z = 0; z <= 7; z++) {
+  part(shoulder, 'torso', [s * 6, 15, 4], [shXLo, 12, -2], [shXHi, 19, 8], (draw) => {
+    for (let z = -1; z <= 7; z++) {
       for (let y = 13; y <= 17; y++) {
         const xOut = s * Math.round(6.2 + (y === 15 ? 0.8 : 0));
         draw.point(xOut, y, z, y >= 16 ? PALETTE.indigoSheen : PALETTE.indigoGloss);
-        draw.point(xOut - s, y, z, PALETTE.indigoDeep);
+        draw.point(xOut - s, y, z, PALETTE.indigoGloss);
+        draw.point(xOut - s * 2, y, z, PALETTE.indigoDeep);
       }
     }
   });
 
   // 2. Wing Inner (glossy swept-back coverts hugging the streamlined flank)
-  const inXLo = s < 0 ? -10 : 4;
-  const inXHi = s < 0 ? -4 : 10;
-  part(inner, shoulder, [s * 6, 15, 0], [inXLo, 12, -9], [inXHi, 19, 2], (draw) => {
-    for (let z = -8; z <= 1; z++) {
+  const inXLo = s < 0 ? -10 : 3;
+  const inXHi = s < 0 ? -3 : 10;
+  part(inner, shoulder, [s * 6, 15, 0], [inXLo, 12, -10], [inXHi, 19, 2], (draw) => {
+    for (let z = -9; z <= 1; z++) {
       for (let y = 13; y <= 17; y++) {
         const xOut = s * Math.round(6.4 + (y === 15 ? 0.8 : 0));
         draw.point(xOut, y, z, y >= 16 ? PALETTE.indigoSheen : PALETTE.indigoGloss);
-        draw.point(xOut - s, y, z, PALETTE.indigoDeep);
+        draw.point(xOut - s, y, z, PALETTE.indigoGloss);
+        draw.point(xOut - s * 2, y, z, PALETTE.indigoDeep);
       }
     }
   });
 
   // 3. Wing Wrist (long swept secondaries tapering neatly past the rump)
-  const wrXLo = s < 0 ? -9 : 3;
-  const wrXHi = s < 0 ? -3 : 9;
-  part(wrist, inner, [s * 6, 15, -8], [wrXLo, 12, -16], [wrXHi, 18, -6], (draw) => {
-    for (let z = -15; z <= -7; z++) {
-      const t = (-7 - z) / 8;
+  const wrXLo = s < 0 ? -9 : 2;
+  const wrXHi = s < 0 ? -2 : 9;
+  part(wrist, inner, [s * 6, 15, -8], [wrXLo, 12, -17], [wrXHi, 18, -6], (draw) => {
+    for (let z = -16; z <= -7; z++) {
+      const t = (-7 - z) / 9;
       const yMin = Math.round(13 + t * 1.4);
       const yMax = Math.round(17 - t * 1.0);
       const xOut = s * Math.round(6.2 - t * 1.8);
@@ -235,9 +239,9 @@ function sculptFourFoldSwallowWing(part, s) {
   part(tip, wrist, [s * 4, 15, -15], [tpXLo, 13, -24], [tpXHi, 17, -13], (draw) => {
     draw.rod(
       [
-        [s * 4.4, 15.0, -14.5, 1.3],
-        [s * 3.2, 14.8, -18.5, 1.0],
-        [s * 2.0, 14.6, -22.5, 0.7],
+        [s * 4.4, 15.0, -14.2, 1.4],
+        [s * 3.2, 14.8, -18.4, 1.1],
+        [s * 1.8, 14.6, -22.5, 0.75],
       ],
       PALETTE.primaryBlack,
     );
@@ -263,25 +267,47 @@ function sculptTinyPerchedFoot(draw, cx, cz) {
   draw.point(cx, 0, cz - 2, PALETTE.clawDark);
 }
 
+const SWALLOW_JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', false, { rx: [-0.36, 0.42], ry: [-0.28, 0.28], rz: [-0.2, 0.2], bend: 0.42 }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.52, 0.62], ry: [-0.58, 0.58], rz: [-0.25, 0.25], bend: 0.62 }),
+  head: jointLimits('head', false, { rx: [-0.52, 0.62], ry: [-0.62, 0.62], rz: [-0.25, 0.25], bend: 0.62 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.42], ry: [0, 0], rz: [0, 0] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.48, 0.48], ry: [-0.35, 0.35], rz: [-0.22, 0.22], bend: 0.48 }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.32, 0.32], ry: [-0.14, 0.14], rz: [-0.18, 0.58] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.32, 0.32], ry: [-0.14, 0.14], rz: [-0.58, 0.18] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.24, 0.24], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.24, 0.24], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+});
+
 export function buildVisual(ctx = {}) {
-  const hinge = [0, 19, 15];
-  const mouth = oralSculpt(headProfile, {
-    hinge,
-    lip: (z) => Math.round(18.8 - Math.max(0, z - 15) * 0.06),
-    tip: 19,
-    baleen: false,
-    skin: shadeSwallowHead,
-    gum: PALETTE.gum,
-    palate: PALETTE.palate,
-    tongue: PALETTE.tongue,
-  });
+  const hinge = [0, 18, 15];
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
-    oral: mouth.meta,
     lodStep: 2,
+    limits: SWALLOW_JOINT_LIMITS,
     motionProfile,
     motionFit,
     availableActions,
+    solve(n, t, clip) {
+      const isWalk = clip === 'walk' || clip === 'run';
+      const isStrike = clip === 'attack' || clip === 'attack_bite';
+      if (isWalk) {
+        const bob = Math.sin(t * 14.0);
+        if (n.name === 'neck_0') n.rotation.x += 0.24 * bob;
+        if (n.name === 'head') n.rotation.x -= 0.16 * bob;
+        if (n.name === 'tail_0') n.rotation.x += 0.2 * bob;
+      } else if (isStrike) {
+        // Bold forward swoop-peck lunge with counterbalancing forked scissor tail
+        if (n.name === 'torso') n.rotation.x += 0.3;
+        if (n.name === 'neck_0') n.rotation.x += 0.44;
+        if (n.name === 'head') n.rotation.x += 0.26;
+        if (n.name === 'tail_0') n.rotation.x -= 0.38;
+      }
+    },
   });
   const part = sculptor(model);
 
@@ -332,11 +358,21 @@ export function buildVisual(ctx = {}) {
     neck0Plug.draw(draw.loft, PALETTE.indigoDeep);
   });
 
-  // 5. Glossy Indigo Swallow Head + Chestnut Forehead/Throat + Nimble Upper Beak
+  // 5. Glossy Indigo Swallow Head + Chestnut Forehead/Throat + Crisp Short Pointed Black Beak
   const headPlug = loftSocketPlug(headProfile, 10, -1, 0.40, 2);
   part('head', 'neck_0', [0, 19, 10], [-5, 15, 4], [5, 25, 22], (draw) => {
-    draw.loft(headProfile, 8, 20, mouth.upper);
+    draw.loft(headProfile, 8, 15, shadeSwallowHead);
     headPlug.draw(draw.loft, PALETTE.indigoDeep);
+    // Clean short pointed jet-black insect-catching upper swallow beak (no pink snout)
+    for (let z = 15; z <= 20; z++) {
+      const halfW = z <= 17 ? 1 : 0;
+      const yTop = z <= 17 ? 20 : 19;
+      for (let x = -halfW; x <= halfW; x++) {
+        for (let y = 19; y <= yTop; y++) {
+          draw.point(x, y, z, z <= 16 && y === 20 ? PALETTE.chestnutRed : PALETTE.beakBlack);
+        }
+      }
+    }
     for (const s of [-1, 1]) {
       draw.point(s * 4, 20, 12, PALETTE.eyeDark);
       draw.point(s * 4, 20, 13, PALETTE.eyeDark);
@@ -344,10 +380,16 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 6. Articulated Nimble Lower Beak (`jaw`) with Condyle Plug and Tongue
-  part('jaw', 'head', hinge, [-3, 16, 13], [3, 20, 21], (draw) => {
-    mouth.condyle({ rod: draw.rod });
-    draw.loft(headProfile, 14, 19, mouth.lower);
+  // 6. Articulated Nimble Short Black Lower Beak (`jaw`)
+  part('jaw', 'head', hinge, [-2, 16, 14], [2, 19, 20], (draw) => {
+    for (let z = 14; z <= 19; z++) {
+      const halfW = z <= 17 ? 1 : 0;
+      for (let x = -halfW; x <= halfW; x++) {
+        const col = z === 14 ? PALETTE.chestnutDeep : z === 19 ? PALETTE.beakBlack : PALETTE.beakEdge;
+        draw.point(x, 18, z, col);
+        if (z <= 16) draw.point(x, 17, z, z === 14 ? PALETTE.chestnutDeep : PALETTE.beakBlack);
+      }
+    }
   });
 
   // 7-14. Mandatory 4-Segment Folded Swept Wings on Left and Right Sides

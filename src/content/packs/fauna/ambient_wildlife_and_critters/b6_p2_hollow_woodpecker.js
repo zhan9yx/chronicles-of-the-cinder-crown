@@ -30,7 +30,6 @@ import {
   sculptor,
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c10_amb_hollow_woodpecker';
@@ -38,6 +37,12 @@ export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
 const VOXEL_SIZE_M = 0.0068; // 6.8mm per voxel (~0.30m tall woodland woodpecker)
 
 const evenLo = (v) => Math.floor(v / 2) * 2;
+
+function resolveColor(c, x, y, z) {
+  let out = c;
+  while (typeof out === 'function') out = out(x, y, z);
+  return out;
+}
 
 /* ============================================================================
  * 1. Pied Woodpecker Palette (Jet Black, Snow White, Crimson Crest, Slate Bill)
@@ -76,10 +81,10 @@ const PAL = Object.freeze({
 export const WOODPECKER_MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'perch',
-  strideHz: 3.45,
-  sway: 0.036,
-  lateral: 0.008,
-  counter: 0.035,
+  strideHz: 1.68,
+  sway: 0.075,
+  lateral: 0.018,
+  counter: 0.08,
   wingLag: 0.44,
   wingAsymmetry: 0.06,
   glideRatio: 0.24,
@@ -88,9 +93,9 @@ export const WOODPECKER_MOTION_PROFILE = Object.freeze({
   breathHz: 1.05,
   breath: 0.015,
   curiosity: 0.24,
-  windup: 0.34,
-  strike: 0.14,
-  recovery: 0.38,
+  windup: 0.2,
+  strike: 0.18,
+  recovery: 0.34,
 });
 
 export const WOODPECKER_AVAILABLE_ACTIONS = Object.freeze([
@@ -110,9 +115,16 @@ export const WOODPECKER_AVAILABLE_ACTIONS = Object.freeze([
 export const WOODPECKER_JOINT_LIMITS = Object.freeze({
   neck_0: jointLimits('neck_0', false, { rx: [-0.48, 0.58], ry: [-0.68, 0.68], rz: [-0.28, 0.28] }),
   head: jointLimits('head', false, { rx: [-0.52, 0.62], ry: [-0.65, 0.65], rz: [-0.28, 0.28] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.26], ry: [0, 0], rz: [0, 0] }),
   crest_0: jointLimits('crest_0', false, { rx: [-0.42, 0.38], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.42, 0.42], ry: [-0.52, 0.52], rz: [-1.15, 0.95] }),
-  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.42, 0.42], ry: [-0.52, 0.52], rz: [-0.95, 1.15] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.18, 0.52] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.52, 0.18] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
 });
 
 // Continuous upright woodpecker axial profile [z, centreY, rx, ry] from stiff pointed prop tail (-26) to straight chisel beak (+32)
@@ -239,8 +251,8 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
  * ========================================================================== */
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.22, y: 0.0, z: -0.19 }),
-  max: Object.freeze({ x: 0.22, y: 0.34, z: 0.25 }),
+  min: Object.freeze({ x: -0.09, y: 0.0, z: -0.19 }),
+  max: Object.freeze({ x: 0.09, y: 0.34, z: 0.24 }),
 });
 
 const COLLIDERS = Object.freeze([
@@ -285,21 +297,10 @@ const CREATURE_META = Object.freeze({
  * ========================================================================== */
 
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 34, 14];
-  const mouth = oralSculpt(WOODPECKER_SECTIONS, {
-    hinge: jawHinge,
-    lip: () => 35,
-    tip: 31,
-    baleen: false,
-    skin: shadeWoodpeckerHead,
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
+  const jawHinge = [0, 34, 21];
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
-    oral: mouth.meta,
     limits: WOODPECKER_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? WOODPECKER_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? WOODPECKER_MOTION_PROFILE,
@@ -312,46 +313,55 @@ export function buildVisual(ctx = {}) {
         clip === 'attack_wing_gust';
       const isGlide = clip === 'fly_glide';
       const isDrum = clip === 'attack' || clip === 'attack_bite' || clip === 'special';
-
-      // 4-segment wing kinematics
-      if (n.name.startsWith('wing_')) {
-        const s = n.side;
-        const beat = isFly
-          ? Math.sin(t * 11.5)
-          : isGlide
-            ? 0.08 * Math.sin(t * 2.0)
-            : 0.03 * Math.sin(t * 2.5);
-        if (n.name.endsWith('_shoulder')) {
-          n.rotation.z = s * (isFly ? 0.62 * beat : isGlide ? 0.14 : -0.14 + 0.04 * beat);
-        } else if (n.name.endsWith('_inner')) {
-          n.rotation.z = s * (isFly ? 0.5 * Math.sin(t * 11.5 - 0.44) : 0);
-        } else if (n.name.endsWith('_wrist')) {
-          n.rotation.z = s * (isFly ? 0.44 * Math.sin(t * 11.5 - 0.88) : 0);
-        } else if (n.name.endsWith('_tip')) {
-          n.rotation.z = s * (isFly ? 0.36 * Math.sin(t * 11.5 - 1.32) : 0);
-        }
-      }
+      const isWalk = clip === 'walk' || clip === 'run';
 
       // Vivid crimson crest bristle & rapid woodpecker drumming cadence
       if (n.name === 'crest_0') {
         n.rotation.x = isDrum
-          ? -0.26 + 0.12 * Math.sin(t * 14.0)
-          : -0.05 + 0.06 * Math.sin(t * 2.4);
+          ? -0.28 + 0.14 * Math.sin(t * 16.0)
+          : isWalk
+            ? -0.06 + 0.1 * Math.sin(t * 14.0)
+            : -0.05 + 0.06 * Math.sin(t * 2.4);
+      }
+      if (isWalk) {
+        const bob = Math.sin(t * 14.0);
+        if (n.name === 'neck_0') n.rotation.x += 0.2 * bob;
+        if (n.name === 'head') n.rotation.x -= 0.14 * bob;
       }
       if (n.name === 'head' && isDrum) {
-        n.rotation.x += 0.22 * Math.sin(t * 18.0);
+        n.rotation.x += 0.34 + 0.22 * Math.sin(t * 18.0);
       }
       if (n.name === 'neck_0' && isDrum) {
-        n.rotation.x += 0.16 * Math.sin(t * 18.0 - 0.3);
+        n.rotation.x += 0.28 + 0.14 * Math.sin(t * 18.0 - 0.3);
       }
       if (n.name === 'tail_0') {
-        // Stiff tail prop braces downward during perch/drumming and levels out in flight
-        n.rotation.x = isFly || isGlide ? 0.18 : -0.08 + 0.03 * Math.sin(t * 2.2);
+        n.rotation.x = isFly || isGlide ? 0.18 : isWalk ? -0.08 - 0.1 * Math.sin(t * 14.0) : -0.08 + 0.03 * Math.sin(t * 2.2);
       }
     },
   });
 
-  const part = sculptor(rigHandle);
+  const rawPart = sculptor(rigHandle);
+  const part = (name, parent, pivot, lo, hi, drawFn) =>
+    rawPart(name, parent, pivot, lo, hi, ({ point, rod, loft }) => {
+      const [ox, oy, oz] = lo;
+      const safePoint = (x, y, z, color) => {
+        const hex = resolveColor(color, x, y, z);
+        if (hex != null) point(x, y, z, hex);
+      };
+      const safeRod = (nodes, color) =>
+        rod(
+          nodes,
+          typeof color === 'function'
+            ? (lx, ly, lz) => resolveColor(color, lx + ox, ly + oy, lz + oz)
+            : color
+        );
+      const safeLoft = (profile, start, end, shade) =>
+        loft(profile, start, end, (x, y, z, v, u, depth) => {
+          const out = typeof shade === 'function' ? shade(x, y, z, v, u, depth) : shade;
+          return resolveColor(out, x, y, z);
+        });
+      drawFn({ point: safePoint, rod: safeRod, loft: safeLoft });
+    });
 
   // --------------------------------------------------------------------------
   // 1. AXIAL BODY CHAIN: tail_0 <- pelvis -> torso -> neck_0
@@ -406,62 +416,67 @@ export function buildVisual(ctx = {}) {
   }
 
   // --------------------------------------------------------------------------
-  // 2. HEAD & STRAIGHT CHISEL DRUMMING BEAK (`oralSculpt.upper`)
+  // 2. HEAD & SLEEK STRAIGHT CHISEL DRUMMING BEAK (no protruding maroon throat or teeth)
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(WOODPECKER_SECTIONS, 15, -1, 0.36, 2);
   part(
     'head',
     'neck_0',
     [0, 35, 15],
-    [evenLo(-10), evenLo(26), evenLo(Math.min(8, headPlug.from))],
-    [10, 44, 36],
+    [evenLo(-8), evenLo(28), evenLo(Math.min(10, headPlug.from))],
+    [8, 42, 35],
     ({ point, loft }) => {
-      headPlug.draw(loft, PAL.whiteWarm);
-      // Solid cranial throat housing behind jaw hinge (zero throat leaks)
-      fillEllipsoid(point, 0, 35, 13, 8.6, 7.6, 6.4, (x, y, z) =>
-        z <= jawHinge[2] ? PAL.throat : null
+      headPlug.draw(loft, PAL.blackJet);
+      // Clean rounded pied woodpecker head (z = 13..22)
+      fillEllipsoid(point, 0, 35.8, 17.5, 5.1, 4.9, 5.2, (x, y, z) =>
+        shadeWoodpeckerHead(x, y, Math.min(z, 21))
       );
 
-      loft(WOODPECKER_SECTIONS, 15, 32, (x, y, z, v, u, depth) => {
-        if (z >= jawHinge[2] && z <= 31) {
-          return mouth.upper(x, y, z, v, u, depth);
+      // Sleek, narrow, straight dark-slate chisel upper beak (z = 22..34, smooth keratin)
+      for (let z = 22; z <= 34; z++) {
+        const t = (z - 22) / 12;
+        const halfW = t < 0.25 ? 2 : t < 0.65 ? 1 : 0;
+        const yTop = Math.round(37.0 - t * 2.0);
+        for (let x = -halfW; x <= halfW; x++) {
+          if (halfW === 2 && Math.abs(x) === 2 && yTop > 35) continue;
+          for (let y = 35; y <= Math.max(35, yTop); y++) {
+            const col = z >= 31 ? PAL.beakTip : y === yTop ? PAL.beakMid : PAL.beakDark;
+            point(x, y, z, col);
+          }
         }
-        return shadeWoodpeckerHead(x, y, z);
-      });
-
-      // Straight sharp chisel drumming beak tip (z = 32..34, y = 35)
-      point(0, 35, 32, PAL.beakDark);
-      point(0, 36, 32, PAL.beakMid);
-      point(0, 35, 33, PAL.beakTip);
-      point(0, 35, 34, PAL.beakTip);
-
-      mouth.dentition({ point }, true);
+      }
 
       // Alert dark eyes with subtle pale eye-ring & bright specular glint
       for (const s of [-1, 1]) {
+        point(s * 5, 36, 19, PAL.eyeRing);
         point(s * 5, 37, 19, PAL.eyeDark);
         point(s * 5, 38, 19, PAL.eyeGlint);
         point(s * 5, 37, 20, PAL.eyeDark);
-        point(s * 5, 36, 19, PAL.eyeRing);
       }
     }
   );
 
   // --------------------------------------------------------------------------
-  // 3. JAW: Independent hinged straight lower chisel mandible (`oralSculpt.lower`)
+  // 3. JAW: Sleek hinged straight lower chisel mandible (clean dark slate keratin)
   // --------------------------------------------------------------------------
   part(
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-8), evenLo(26), evenLo(10)],
-    [8, 38, 34],
-    ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
-      loft(WOODPECKER_SECTIONS, jawHinge[2], 31, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
-      );
-      mouth.dentition({ point }, false);
+    [evenLo(-3), evenLo(32), evenLo(20)],
+    [3, 35, 33],
+    ({ point }) => {
+      for (let z = 20; z <= 32; z++) {
+        const t = (z - 20) / 12;
+        const halfW = t < 0.55 ? 1 : 0;
+        const yBot = z <= 25 ? 33 : 34;
+        for (let x = -halfW; x <= halfW; x++) {
+          for (let y = yBot; y <= 34; y++) {
+            const col = z === 20 ? PAL.whiteSnow : z >= 30 ? PAL.beakTip : PAL.beakDark;
+            point(x, y, z, col);
+          }
+        }
+      }
     }
   );
 
@@ -476,20 +491,20 @@ export function buildVisual(ctx = {}) {
     [6, 48, 22],
     ({ rod }) => {
       const plumes = [
-        { ox: 0, lift: 5.0, back: 10.0, r0: 1.5, r1: 0.7 },
-        { ox: -1.6, lift: 3.8, back: 8.5, r0: 1.2, r1: 0.6 },
-        { ox: 1.6, lift: 3.8, back: 8.5, r0: 1.2, r1: 0.6 },
+        { ox: 0, lift: 3.4, back: 5.5, r0: 1.8, r1: 1.0 },
+        { ox: -1.5, lift: 2.6, back: 4.5, r0: 1.4, r1: 0.9 },
+        { ox: 1.5, lift: 2.6, back: 4.5, r0: 1.4, r1: 0.9 },
       ];
       for (const pl of plumes) {
         rod(
           [
-            [pl.ox, 40.0, 16.5, pl.r0],
-            [pl.ox * 0.85, 40.0 + pl.lift * 0.65, 16.5 - pl.back * 0.5, pl.r0 * 0.85],
-            [pl.ox * 0.55, 40.0 + pl.lift, 16.5 - pl.back, pl.r1],
+            [pl.ox, 39.6, 17.0, pl.r0],
+            [pl.ox * 0.85, 39.6 + pl.lift * 0.65, 17.0 - pl.back * 0.5, pl.r0 * 0.88],
+            [pl.ox * 0.55, 39.6 + pl.lift, 17.0 - pl.back, pl.r1],
           ],
           (x, y, z) => {
-            if (z <= 9) return PAL.crimsonTip;
-            if (y >= 42) return PAL.crimsonBright;
+            if (z <= 12) return PAL.crimsonTip;
+            if (y >= 41) return PAL.crimsonBright;
             return PAL.crimsonDeep;
           }
         );
@@ -498,82 +513,77 @@ export function buildVisual(ctx = {}) {
   );
 
   // --------------------------------------------------------------------------
-  // 5. MANDATORY 4-SEGMENT FOLDED WINGS (`wing_{L,R}_{shoulder,inner,wrist,tip}`)
-  //    Crisp pied black-and-white barred woodland woodpecker wings
+  // 5. MANDATORY 4-SEGMENT SOLID FOLDED WINGS (`wing_{L,R}_{shoulder,inner,wrist,tip}`)
+  //    Crisp pied black-and-white barred woodland woodpecker wings hugging the flanks.
   // --------------------------------------------------------------------------
-  const shadeWingBar = (x, y, z, segIdx) => {
-    const ax = Math.abs(x);
-    const barBand = (Math.floor(ax / 2) + Math.floor((z + 12) / 3)) % 2 === 0;
-    if (segIdx === 0) {
-      // Bold white scapular/covert bar near shoulder
-      return z >= -1 && z <= 3 && ax >= 7 && ax <= 11 ? PAL.whiteSnow : PAL.blackJet;
-    }
-    if (segIdx === 3) {
-      // Crisp black primary tips with white outer spotting
-      return barBand && z <= 1 && ax <= 27 ? PAL.whiteSnow : PAL.blackJet;
-    }
-    return barBand && z <= 2 ? PAL.whiteSnow : y >= 22 ? PAL.blackJet : PAL.blackSlate;
-  };
-
-  const WING_SEGS = [
-    { name: 'shoulder', x0: 6, x1: 12, y0: 22.5, y1: 23.0, z0: 2.0, z1: 1.5, chord: 8.5, thick: 2.2 },
-    { name: 'inner', x0: 12, x1: 18, y0: 23.0, y1: 22.5, z0: 1.5, z1: 0.5, chord: 8.0, thick: 1.9 },
-    { name: 'wrist', x0: 18, x1: 24, y0: 22.5, y1: 21.8, z0: 0.5, z1: -0.5, chord: 7.0, thick: 1.6 },
-    { name: 'tip', x0: 24, x1: 30, y0: 21.8, y1: 20.8, z0: -0.5, z1: -2.0, chord: 5.5, thick: 1.25 },
-  ];
-
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    let parentName = 'torso';
+    const xPad = (a, b) => (s < 0 ? [evenLo(-b), -a] : [evenLo(a), b]);
 
-    for (let idx = 0; idx < WING_SEGS.length; idx++) {
-      const seg = WING_SEGS[idx];
-      const partName = `wing_${side}_${seg.name}`;
-      const px = s * seg.x0;
-      const py = Math.round(seg.y0);
-      const pz = Math.round(seg.z0);
-
-      const minX = evenLo(Math.min(s * seg.x0, s * seg.x1) - 3);
-      const maxX = Math.max(s * seg.x0, s * seg.x1) + 3;
-      const minY = evenLo(Math.min(seg.y0, seg.y1) - 4);
-      const maxY = Math.ceil(Math.max(seg.y0, seg.y1) + 4);
-      const minZ = evenLo(Math.min(seg.z0, seg.z1) - seg.chord - 2);
-      const maxZ = Math.ceil(Math.max(seg.z0, seg.z1) + 4);
-
-      part(partName, parentName, [px, py, pz], [minX, minY, minZ], [maxX, maxY, maxZ], ({ rod }) => {
-        // Leading-edge wing spar & joint socket overlap
-        rod(
-          [
-            [s * (seg.x0 - 1.2), seg.y0, seg.z0 + 1.0, seg.thick],
-            [s * ((seg.x0 + seg.x1) * 0.5), (seg.y0 + seg.y1) * 0.5, (seg.z0 + seg.z1) * 0.5 + 0.8, seg.thick * 0.92],
-            [s * (seg.x1 + (idx < 3 ? 1.0 : 0.0)), seg.y1, seg.z1 + 0.4, seg.thick * 0.78],
-          ],
-          (x, y, z) => shadeWingBar(x, y, z, idx)
-        );
-
-        // Layered pied barred secondary/primary flight feather vane sweeping rearward
-        const steps = 6;
-        for (let k = 0; k <= steps; k++) {
-          const u = k / steps;
-          const fx = s * (seg.x0 + (seg.x1 - seg.x0) * u);
-          const fy = seg.y0 + (seg.y1 - seg.y0) * u;
-          const fz = seg.z0 + (seg.z1 - seg.z0) * u;
-          const localChord = seg.chord * (1.0 - (idx === 3 ? u * 0.55 : u * 0.12));
-          const vaneThick = Math.max(0.85, seg.thick * 0.65);
-
-          rod(
-            [
-              [fx, fy, fz + 0.5, vaneThick],
-              [fx, fy - 0.3, fz - localChord * 0.5, vaneThick * 0.85],
-              [fx, fy - 0.7, fz - localChord, Math.max(0.7, vaneThick * 0.65)],
-            ],
-            (x, y, z) => shadeWingBar(x, y, z, idx)
-          );
+    const [sx0, sx1] = xPad(4, 11);
+    part(`wing_${side}_shoulder`, 'torso', [s * 7, 23, 3], [sx0, 18, -3], [sx1, 29, 8], ({ point }) => {
+      for (let z = -2; z <= 6; z++) {
+        const t = (6 - z) / 8;
+        const [cy, rx] = WOODPECKER_SECTIONS(z);
+        const yBot = Math.round(cy - 2.6 - t * 0.8);
+        const yTop = Math.round(cy + 4.4 - t * 0.4);
+        for (let y = yBot; y <= yTop; y++) {
+          const bulge = Math.max(0, 1.3 - Math.abs(y - (yBot + yTop) * 0.5) * 0.28);
+          const xOut = Math.round(rx + 0.5 + bulge);
+          const isPatch = z >= -1 && z <= 3 && y >= yBot + 2 && y <= yTop - 1;
+          for (let d = 0; d <= 2; d++) {
+            point(s * (xOut - d), y, z, isPatch && d === 0 ? PAL.whiteSnow : PAL.blackJet);
+          }
         }
-      });
+      }
+    });
 
-      parentName = partName;
-    }
+    const [ix0, ix1] = xPad(4, 11);
+    part(`wing_${side}_inner`, `wing_${side}_shoulder`, [s * 7, 21, -1], [ix0, 15, -9], [ix1, 27, 1], ({ point }) => {
+      for (let z = -8; z <= 0; z++) {
+        const t = (0 - z) / 8;
+        const [cy, rx] = WOODPECKER_SECTIONS(z);
+        const yBot = Math.round(cy - 2.6 + t * 0.4);
+        const yTop = Math.round(cy + 4.0 - t * 0.8);
+        for (let y = yBot; y <= yTop; y++) {
+          const bulge = Math.max(0, 1.3 - Math.abs(y - (yBot + yTop) * 0.5) * 0.28);
+          const xOut = Math.round(rx + 0.6 + bulge);
+          const isBar = (Math.abs(z) % 3 === 1) && y >= yBot + 1 && y <= yTop - 1;
+          for (let d = 0; d <= 2; d++) {
+            point(s * (xOut - d), y, z, isBar && d === 0 ? PAL.whiteSnow : PAL.blackJet);
+          }
+        }
+      }
+    });
+
+    const [wx0, wx1] = xPad(3, 10);
+    part(`wing_${side}_wrist`, `wing_${side}_inner`, [s * 6, 17, -7], [wx0, 11, -15], [wx1, 22, -5], ({ point }) => {
+      for (let z = -14; z <= -6; z++) {
+        const t = (-6 - z) / 8;
+        const [cy, rx] = WOODPECKER_SECTIONS(z);
+        const yBot = Math.round(cy - 1.8 + t * 0.6);
+        const yTop = Math.round(cy + 3.2 - t * 1.2);
+        const xOut = Math.round(rx + 0.8 - t * 0.4);
+        for (let y = yBot; y <= yTop; y++) {
+          const isBar = (Math.abs(z) % 3 === 0) && y === Math.round((yBot + yTop) * 0.5);
+          for (let d = 0; d <= 2; d++) {
+            point(s * (xOut - d), y, z, isBar && d === 0 ? PAL.whiteSnow : PAL.blackSlate);
+          }
+        }
+      }
+    });
+
+    const [tx0, tx1] = xPad(1, 8);
+    part(`wing_${side}_tip`, `wing_${side}_wrist`, [s * 4, 14, -13], [tx0, 9, -20], [tx1, 18, -11], ({ rod }) => {
+      rod(
+        [
+          [s * 4.4, 14.0, -12.4, 1.7],
+          [s * 3.2, 12.6, -16.0, 1.3],
+          [s * 2.0, 11.4, -19.2, 0.85],
+        ],
+        PAL.blackJet
+      );
+    });
   }
 
   // --------------------------------------------------------------------------

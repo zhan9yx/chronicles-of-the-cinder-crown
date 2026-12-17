@@ -25,7 +25,6 @@ import {
   sculptor,
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { TameablePetArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
@@ -100,18 +99,18 @@ function shadeCockatooHead(x, y, z) {
 export const COCKATOO_MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'perch',
-  strideHz: 2.55,
-  sway: 0.068,
-  lateral: 0.052,
-  counter: 0.05,
+  strideHz: 1.54,
+  sway: 0.095,
+  lateral: 0.06,
+  counter: 0.07,
   tailLag: 0.38,
   crestLag: 0.32,
   breathHz: 0.68,
   breath: 0.012,
   curiosity: 0.56,
-  windup: 0.24,
-  strike: 0.11,
-  recovery: 0.28,
+  windup: 0.22,
+  strike: 0.16,
+  recovery: 0.3,
 });
 
 export const COCKATOO_AVAILABLE_ACTIONS = Object.freeze([
@@ -134,10 +133,17 @@ export const COCKATOO_AVAILABLE_ACTIONS = Object.freeze([
 
 export const COCKATOO_JOINT_LIMITS = Object.freeze({
   neck_0: jointLimits('neck_0', false, { rx: [-0.48, 0.58], ry: [-0.72, 0.72], rz: [-0.3, 0.3] }),
-  head: jointLimits('head', false, { rx: [-0.4, 0.5], ry: [-0.65, 0.65], rz: [-0.28, 0.28] }),
+  head: jointLimits('head', false, { rx: [-0.45, 0.55], ry: [-0.65, 0.65], rz: [-0.28, 0.28] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.38], ry: [0, 0], rz: [0, 0] }),
   crest_0: jointLimits('crest_0', false, { rx: [-0.55, 0.45], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.42, 0.42], ry: [-0.52, 0.52], rz: [-1.15, 0.95] }),
-  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.42, 0.42], ry: [-0.52, 0.52], rz: [-0.95, 1.15] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.18, 0.52] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.52, 0.18] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
 });
 
 // Continuous upright cockatoo axial profile [z, centreY, rx, ry] from square tail (-27) to hooked beak (+32)
@@ -204,54 +210,40 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
 }
 
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 34, 14];
-  const mouth = oralSculpt(COCKATOO_SECTIONS, {
-    hinge: jawHinge,
-    lip: () => 35,
-    tip: 31,
-    baleen: false,
-    skin: shadeCockatooHead,
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
+  const jawHinge = [0, 33, 24];
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
-    oral: mouth.meta,
     limits: COCKATOO_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? COCKATOO_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? COCKATOO_MOTION_PROFILE,
     availableActions: ctx.availableActions ?? COCKATOO_AVAILABLE_ACTIONS,
     solve(n, t, clip) {
-      const isFly =
-        clip === 'fly' ||
-        clip === 'fly_flap' ||
-        clip === 'takeoff' ||
-        clip === 'attack_wing_gust';
-      const isGlide = clip === 'fly_glide';
       const isExcited = clip === 'special' || clip === 'attack' || clip === 'attack_bite';
+      const isWalk = clip === 'walk' || clip === 'run';
 
-      // 4-segment wing kinematics
-      if (n.name.startsWith('wing_')) {
-        const s = n.side;
-        const beat = isFly ? Math.sin(t * 10.5) : isGlide ? 0.08 * Math.sin(t * 2.0) : 0.04 * Math.sin(t * 2.5);
-        if (n.name.endsWith('_shoulder')) {
-          n.rotation.z = s * (isFly ? 0.6 * beat : isGlide ? 0.14 : -0.12 + 0.04 * beat);
-        } else if (n.name.endsWith('_inner')) {
-          n.rotation.z = s * (isFly ? 0.48 * Math.sin(t * 10.5 - 0.44) : 0);
-        } else if (n.name.endsWith('_wrist')) {
-          n.rotation.z = s * (isFly ? 0.42 * Math.sin(t * 10.5 - 0.88) : 0);
-        } else if (n.name.endsWith('_tip')) {
-          n.rotation.z = s * (isFly ? 0.36 * Math.sin(t * 10.5 - 1.32) : 0);
-        }
-      }
-
-      // Dramatic sulphur-yellow crest flare & rhythmic parrot head-bob dance on special
+      // Dramatic sulphur-yellow crest flare & rhythmic parrot head-bob dance
       if (n.name === 'crest_0') {
         n.rotation.x = isExcited
-          ? -0.32 + 0.14 * Math.sin(t * 8.0)
-          : -0.06 + 0.08 * Math.sin(t * 2.2);
+          ? -0.36 + 0.16 * Math.sin(t * 8.0)
+          : isWalk
+            ? -0.08 + 0.1 * Math.sin(t * 14.0)
+            : -0.06 + 0.08 * Math.sin(t * 2.2);
+      }
+      if (isWalk) {
+        const bob = Math.sin(t * 14.0);
+        if (n.name === 'neck_0') n.rotation.x += 0.16 * bob;
+        if (n.name === 'head') {
+          n.rotation.x -= 0.12 * bob;
+          n.rotation.z += 0.08 * Math.sin(t * 7.0);
+        }
+        if (n.name === 'tail_0') n.rotation.x -= 0.1 * bob;
+      }
+      if ((clip === 'attack' || clip === 'attack_bite') && n.name === 'neck_0') {
+        n.rotation.x += 0.28;
+      }
+      if ((clip === 'attack' || clip === 'attack_bite') && n.name === 'head') {
+        n.rotation.x += 0.18 * Math.sin(t * 12.0);
       }
       if (clip === 'special' && n.name === 'head') {
         n.rotation.x += 0.22 * Math.sin(t * 7.5);
@@ -317,61 +309,72 @@ export function buildVisual(ctx = {}) {
     );
   }
 
-  // 2. HEAD: Snowy white cockatoo head, sunlit cheek blush, heavy hooked dark upper parrot beak (`oralSculpt.upper`)
+  // 2. HEAD: Plump snowy-white cockatoo head, sunlit cheek blush & compact hooked charcoal parrot beak
   const headPlug = loftSocketPlug(COCKATOO_SECTIONS, 15, -1, 0.36, 2);
   part(
     'head',
     'neck_0',
     [0, 35, 15],
-    [evenLo(-11), evenLo(26), evenLo(Math.min(8, headPlug.from))],
-    [11, 45, 35],
+    [evenLo(-10), evenLo(26), evenLo(Math.min(10, headPlug.from))],
+    [10, 45, 34],
     ({ point, loft }) => {
       headPlug.draw(loft, PAL.whiteCream);
-      // Solid cranial throat housing behind jaw hinge (zero throat tear)
-      fillEllipsoid(point, 0, 35, 13, 9.2, 8.0, 6.8, (x, y, z) => (z <= jawHinge[2] ? PAL.throat : null));
+      // Lush rounded snowy-white cranium & nape (no protruding purple throat sphere)
+      fillEllipsoid(point, 0, 36.2, 18.5, 7.6, 7.4, 7.2, (x, y, z) => shadeCockatooHead(x, y, Math.min(z, 24)));
 
-      loft(COCKATOO_SECTIONS, 15, 32, (x, y, z, v, u, depth) => {
-        if (z >= jawHinge[2] && z <= 31) {
-          return mouth.upper(x, y, z, v, u, depth);
+      // Compact, rounded, smoothly downward-hooked dark charcoal upper parrot beak (z = 24..31)
+      for (let z = 24; z <= 31; z++) {
+        const t = (z - 24) / 7;
+        const halfW = t < 0.4 ? 3 : t < 0.72 ? 2 : 1;
+        const yBot = Math.round(33.5 - t * t * 3.8);
+        const yTop = Math.round(37.6 - t * 2.0 - t * t * 2.6);
+        for (let x = -halfW; x <= halfW; x++) {
+          if (Math.abs(x) === halfW && halfW >= 2 && z >= 28) continue;
+          for (let y = yBot; y <= Math.max(yBot, yTop); y++) {
+            const col = z >= 30 || y <= 31 ? PAL.beakTip : y >= yTop - 1 ? PAL.beakSlate : PAL.beakDark;
+            point(x, y, z, col);
+          }
         }
-        return shadeCockatooHead(x, y, z);
-      });
-
-      // Heavy curved downward parrot beak hook at tip (z = 32..33, y = 32..35)
-      for (let x = -1; x <= 1; x++) {
-        point(x, 34, 32, PAL.beakDark);
-        point(x, 33, 32, PAL.beakDark);
-        point(x, 32, 33, PAL.beakTip);
-        point(x, 33, 33, PAL.beakTip);
       }
-
-      mouth.dentition({ point }, true);
+      // Crisp curved dark hook tip
+      point(0, 30, 31, PAL.beakTip);
+      point(0, 29, 31, PAL.beakTip);
+      point(0, 30, 32, PAL.beakTip);
 
       // Glossy dark cockatoo eyes framed by pale powder-blue bare eye ring
       for (const s of [-1, 1]) {
-        point(s * 6, 37, 20, PAL.eyeRing);
-        point(s * 6, 38, 19, PAL.eyeRing);
-        point(s * 6, 38, 21, PAL.eyeRing);
-        point(s * 6, 38, 20, PAL.eyeDark);
-        point(s * 6, 39, 20, PAL.eyeDark);
-        point(s * 6, 39, 21, PAL.eyeGlint);
+        point(s * 6, 37, 21, PAL.eyeRing);
+        point(s * 6, 38, 20, PAL.eyeRing);
+        point(s * 6, 38, 22, PAL.eyeRing);
+        point(s * 6, 38, 21, PAL.eyeDark);
+        point(s * 6, 39, 21, PAL.eyeDark);
+        point(s * 6, 39, 22, PAL.eyeGlint);
+        point(s * 7, 37, 21, PAL.eyeRing);
+        point(s * 7, 38, 21, PAL.eyeDark);
       }
     }
   );
 
-  // 3. JAW: Independent hinged heavy dark lower parrot beak (`oralSculpt.lower` + condyle)
+  // 3. JAW: Compact hinged lower charcoal parrot mandible tucked cleanly under upper hook
   part(
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-9), evenLo(26), evenLo(10)],
-    [9, 38, 33],
-    ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
-      loft(COCKATOO_SECTIONS, jawHinge[2], 31, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
-      );
-      mouth.dentition({ point }, false);
+    [evenLo(-4), evenLo(29), evenLo(22)],
+    [4, 34, 30],
+    ({ point }) => {
+      for (let z = 23; z <= 28; z++) {
+        const t = (z - 23) / 5;
+        const halfW = t < 0.6 ? 2 : 1;
+        const yBot = z <= 25 ? 30 : 31;
+        const yTop = z <= 26 ? 32 : 33;
+        for (let x = -halfW; x <= halfW; x++) {
+          for (let y = yBot; y <= yTop; y++) {
+            const col = z === 23 ? PAL.whitePure : z >= 27 ? PAL.beakTip : PAL.beakDark;
+            point(x, y, z, col);
+          }
+        }
+      }
     }
   );
 
@@ -416,111 +419,77 @@ export function buildVisual(ctx = {}) {
     }
   );
 
-  // 5. MANDATORY 4-SEGMENT ARTICULATED WINGS: wing_L/R_shoulder -> inner -> wrist -> tip
-  // Snowy pure-white upper coverts with warm sunlit sulphur-yellow underwing lining.
+  // 5. MANDATORY 4-SEGMENT SOLID FOLDED WINGS: wing_L/R_shoulder -> inner -> wrist -> tip
+  // Plush snowy-white layered folded wings hugging the upright torso along -Z with warm yellow trim.
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const x0 = s * 9;
-    const x1 = s * 17;
-    const x2 = s * 26;
-    const x3 = s * 35;
-    const x4 = s * 42;
+    const xPad = (a, b) => (s < 0 ? [evenLo(-b), -a] : [evenLo(a), b]);
 
-    part(
-      `wing_${side}_shoulder`,
-      'torso',
-      [x0, 24, 3],
-      [evenLo(Math.min(x0, x1) - 3), evenLo(19), evenLo(-6)],
-      [Math.max(x0, x1) + 3, 28, 9],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x0, 24, 3, 2.7],
-            [x1, 24, 1, 2.4],
-          ],
-          PAL.whitePure
-        );
-        for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) {
-          for (let z = -3; z <= 5; z++) {
-            point(x, 23, z, PAL.sunYellow);
-            point(x, 24, z, PAL.whiteBright);
+    const [sx0, sx1] = xPad(7, 14);
+    part(`wing_${side}_shoulder`, 'torso', [s * 9, 24, 4], [sx0, 17, -4], [sx1, 31, 10], ({ point }) => {
+      for (let z = -3; z <= 8; z++) {
+        const t = (8 - z) / 11;
+        const [cy, rx] = COCKATOO_SECTIONS(z);
+        const yBot = Math.round(cy - 3.0 - t * 1.4);
+        const yTop = Math.round(cy + 5.6 + Math.sin(t * Math.PI) * 1.2);
+        for (let y = yBot; y <= yTop; y++) {
+          const bulge = Math.max(0, 1.5 - Math.abs(y - (yBot + yTop) * 0.5) * 0.24);
+          const xOut = Math.round(rx + 0.5 + bulge);
+          for (let d = 0; d <= 2; d++) {
+            const col = y === yBot ? PAL.cheekYellow : d === 0 ? PAL.whiteBright : PAL.whitePure;
+            point(s * (xOut - d), y, z, col);
           }
         }
       }
-    );
+    });
 
-    part(
-      `wing_${side}_inner`,
-      `wing_${side}_shoulder`,
-      [x1, 24, 1],
-      [evenLo(Math.min(x1, x2) - 3), evenLo(19), evenLo(-10)],
-      [Math.max(x1, x2) + 3, 28, 7],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x1, 24, 1, 2.3],
-            [x2, 24, 0, 2.0],
-          ],
-          PAL.whitePure
-        );
-        for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
-          for (let z = -7; z <= 4; z++) {
-            point(x, 23, z, z <= -2 ? PAL.sunYellow : PAL.cheekYellow);
-            point(x, 24, z, ((x + z) & 2) === 0 ? PAL.whiteBright : PAL.whitePure);
+    const [ix0, ix1] = xPad(6, 14);
+    part(`wing_${side}_inner`, `wing_${side}_shoulder`, [s * 10, 22, -2], [ix0, 14, -11], [ix1, 30, 1], ({ point }) => {
+      for (let z = -10; z <= 0; z++) {
+        const t = (0 - z) / 10;
+        const [cy, rx] = COCKATOO_SECTIONS(z);
+        const yBot = Math.round(cy - 3.6 + t * 0.4);
+        const yTop = Math.round(cy + 5.2 - t * 1.0);
+        for (let y = yBot; y <= yTop; y++) {
+          const bulge = Math.max(0, 1.5 - Math.abs(y - (yBot + yTop) * 0.5) * 0.24);
+          const xOut = Math.round(rx + 0.7 + bulge);
+          for (let d = 0; d <= 2; d++) {
+            const isRim = y === yBot;
+            const col = isRim ? PAL.sunYellow : ((z + y) & 2) === 0 ? PAL.whiteBright : PAL.whitePure;
+            point(s * (xOut - d), y, z, d === 2 ? PAL.whiteCream : col);
           }
         }
       }
-    );
+    });
 
-    part(
-      `wing_${side}_wrist`,
-      `wing_${side}_inner`,
-      [x2, 24, 0],
-      [evenLo(Math.min(x2, x3) - 3), evenLo(19), evenLo(-11)],
-      [Math.max(x2, x3) + 3, 28, 5],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x2, 24, 0, 1.9],
-            [x3, 24, -2, 1.6],
-          ],
-          PAL.whitePure
-        );
-        for (let x = Math.min(x2, x3); x <= Math.max(x2, x3); x++) {
-          const t = Math.abs(x - x2) / Math.max(1, Math.abs(x3 - x2));
-          const zMin = Math.round(-8 + t * 2);
-          for (let z = zMin; z <= 2; z++) {
-            point(x, 23, z, z <= -3 ? PAL.sunLemon : PAL.sunYellow);
-            point(x, 24, z, PAL.whiteBright);
+    const [wx0, wx1] = xPad(4, 13);
+    part(`wing_${side}_wrist`, `wing_${side}_inner`, [s * 9, 19, -9], [wx0, 12, -18], [wx1, 26, -6], ({ point }) => {
+      for (let z = -17; z <= -8; z++) {
+        const t = (-8 - z) / 9;
+        const [cy, rx] = COCKATOO_SECTIONS(z);
+        const yBot = Math.round(cy - 2.6 + t * 0.8);
+        const yTop = Math.round(cy + 4.2 - t * 1.6);
+        const xOut = Math.round(rx + 0.9 - t * 0.4);
+        for (let y = yBot; y <= yTop; y++) {
+          for (let d = 0; d <= 2; d++) {
+            const col = y === yBot ? PAL.sunLemon : d === 0 ? PAL.whiteBright : PAL.whiteCream;
+            point(s * (xOut - d), y, z, col);
           }
         }
       }
-    );
+    });
 
-    part(
-      `wing_${side}_tip`,
-      `wing_${side}_wrist`,
-      [x3, 24, -2],
-      [evenLo(Math.min(x3, x4) - 2), evenLo(20), evenLo(-9)],
-      [Math.max(x3, x4) + 2, 27, 3],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x3, 24, -2, 1.4],
-            [x4, 24, -4, 0.95],
-          ],
-          PAL.whitePure
-        );
-        for (let x = Math.min(x3, x4); x <= Math.max(x3, x4); x++) {
-          const t = Math.abs(x - x3) / Math.max(1, Math.abs(x4 - x3));
-          const zMin = Math.round(-6 + t * 3);
-          for (let z = zMin; z <= 0; z++) {
-            point(x, 23, z, PAL.cheekYellow);
-            point(x, 24, z, PAL.whiteBright);
-          }
-        }
-      }
-    );
+    const [tx0, tx1] = xPad(2, 10);
+    part(`wing_${side}_tip`, `wing_${side}_wrist`, [s * 7, 17, -16], [tx0, 11, -24], [tx1, 22, -13], ({ rod }) => {
+      rod(
+        [
+          [s * 7.0, 17.2, -15.2, 2.0],
+          [s * 5.6, 15.8, -19.2, 1.5],
+          [s * 4.2, 14.6, -22.8, 1.0],
+        ],
+        PAL.whitePure
+      );
+    });
   }
 
   // 6. BIPEDAL GRIPPING ZYGODACTYL FEET (2 toes forward + 2 toes backward, grounded flush at y = 0)
@@ -540,7 +509,7 @@ export function buildVisual(ctx = {}) {
             [lx, 14, -2, 2.5],
             [lx, 8, -3, 1.7],
           ],
-          (x, y) => (y >= 10 ? PAL.whitePure : PAL.footGrey)
+          (x, y) => (y >= 4 ? PAL.whitePure : PAL.footGrey)
         );
       }
     );

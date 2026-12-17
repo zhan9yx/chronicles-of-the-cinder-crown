@@ -31,14 +31,19 @@ import {
   sculptor,
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c7_life_coldspring_taimen';
 export const PACK_ID = 'pack_c7_seasonal_crops_orchards_fish';
 const VOXEL_SIZE_M = 0.0092; // 9.2mm per voxel (~0.77m long alpine predatory giant taimen)
 
 const evenLo = (v) => Math.floor(v / 2) * 2;
+
+function resolveColor(c, x, y, z) {
+  let out = c;
+  while (typeof out === 'function') out = out(x, y, z);
+  return out;
+}
 
 /* ============================================================================
  * 1. Cold-Spring Taimen Palette (Bronze-Olive Back, Silver Flank, Copper-Red Tail)
@@ -77,21 +82,21 @@ const PAL = Object.freeze({
 export const TAIMEN_MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
   idle: 'guard',
-  strideHz: 2.08,
-  sway: 0.056,
-  lateral: 0.018,
-  counter: 0.045,
+  strideHz: 1.42,
+  sway: 0.22,
+  lateral: 0.025,
+  counter: 0.06,
   wingAsymmetry: 0.05,
   glideRatio: 0.48,
   wingLag: 0.45,
-  tailLag: 0.68,
+  tailLag: 0.65,
   crestLag: 0.2,
   curiosity: 0.29,
   breathHz: 0.7,
   breath: 0.008,
-  windup: 0.24,
-  strike: 0.13,
-  recovery: 0.31,
+  windup: 0.2,
+  strike: 0.18,
+  recovery: 0.32,
 });
 
 export const TAIMEN_AVAILABLE_ACTIONS = Object.freeze([
@@ -276,21 +281,10 @@ const CREATURE_META = Object.freeze({
  * ========================================================================== */
 
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 13, 20];
-  const mouth = oralSculpt(TAIMEN_SECTIONS, {
-    hinge: jawHinge,
-    lip: () => 14,
-    tip: 37,
-    baleen: false,
-    skin: shadeTaimenHead,
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
+  const jawHinge = [0, 13, 24];
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'serpentine_aquatic', ctx, {
     lodStep: 2,
-    oral: mouth.meta,
     limits: TAIMEN_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? TAIMEN_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? TAIMEN_MOTION_PROFILE,
@@ -299,24 +293,7 @@ export function buildVisual(ctx = {}) {
       const isBurst = clip === 'run' || clip === 'attack' || clip === 'attack_bite' || clip === 'attack_tail_sweep';
       const isDive = clip === 'dive';
       const isSurface = clip === 'surface';
-      const freq = isBurst ? 8.5 : clip === 'swim' ? 5.2 : 2.6;
-      const amp = isBurst ? 1.45 : clip === 'swim' ? 1.0 : 0.45;
-
-      // Travelling S-wave along flexible salmonid spine & copper caudal tail
-      const waveMap = {
-        spine_1: { phase: 0.4, gain: 0.1 },
-        spine_2: { phase: 0.9, gain: 0.14 },
-        spine_3: { phase: 1.45, gain: 0.18 },
-        tail_0: { phase: 2.0, gain: 0.24 },
-        tail_1: { phase: 2.55, gain: 0.3 },
-        tail_2: { phase: 3.1, gain: 0.36 },
-      };
-      const seg = waveMap[n.name];
-      if (seg) {
-        n.rotation.y = Math.sin(t * freq - seg.phase) * seg.gain * amp;
-        if (isDive) n.rotation.x = 0.08;
-        else if (isSurface) n.rotation.x = -0.08;
-      }
+      const freq = isBurst ? 8.5 : clip === 'swim' || clip === 'walk' ? 6.0 : 2.6;
 
       if (n.name === 'spine_0') {
         n.rotation.x = isDive ? 0.24 : isSurface ? -0.24 : 0.03 * Math.sin(t * 2.0);
@@ -325,21 +302,41 @@ export function buildVisual(ctx = {}) {
       // Paired pectoral & pelvic fin sculling
       if (n.name === 'fin_pectoral_L' || n.name === 'fin_pectoral_R') {
         const s = n.name.endsWith('_L') ? -1 : 1;
-        n.rotation.y = s * (0.14 + 0.18 * Math.sin(t * freq * 0.8 + s * 0.4));
-        n.rotation.z = s * (-0.12 + 0.1 * Math.cos(t * freq * 0.8));
+        n.rotation.y = s * (0.14 + 0.22 * Math.sin(t * freq + s * 0.4));
+        n.rotation.z = s * (-0.12 + 0.12 * Math.cos(t * freq));
       }
       if (n.name === 'fin_pelvic_L' || n.name === 'fin_pelvic_R') {
         const s = n.name.endsWith('_L') ? -1 : 1;
-        n.rotation.z = s * (0.08 * Math.sin(t * freq * 0.7));
+        n.rotation.z = s * (0.1 * Math.sin(t * freq * 0.8));
       }
-      // Wide predatory snap on attack
       if ((clip === 'attack' || clip === 'attack_bite') && n.name === 'jaw') {
-        n.rotation.x = 0.42 * Math.max(0, Math.sin(t * 7.5));
+        n.rotation.x = 0.44 * Math.max(0, Math.sin(t * 7.5));
       }
     },
   });
 
-  const part = sculptor(rigHandle);
+  const rawPart = sculptor(rigHandle);
+  const part = (name, parent, pivot, lo, hi, drawFn) =>
+    rawPart(name, parent, pivot, lo, hi, ({ point, rod, loft }) => {
+      const [ox, oy, oz] = lo;
+      const safePoint = (x, y, z, color) => {
+        const hex = resolveColor(color, x, y, z);
+        if (hex != null) point(x, y, z, hex);
+      };
+      const safeRod = (nodes, color) =>
+        rod(
+          nodes,
+          typeof color === 'function'
+            ? (lx, ly, lz) => resolveColor(color, lx + ox, ly + oy, lz + oz)
+            : color
+        );
+      const safeLoft = (profile, start, end, shade) =>
+        loft(profile, start, end, (x, y, z, v, u, depth) => {
+          const out = typeof shade === 'function' ? shade(x, y, z, v, u, depth) : shade;
+          return resolveColor(out, x, y, z);
+        });
+      drawFn({ point: safePoint, rod: safeRod, loft: safeLoft });
+    });
 
   // --------------------------------------------------------------------------
   // 1. MULTI-SEGMENT CONTINUOUS FLEXIBLE SPINE (`spine_0..3 -> tail_0..1`)
@@ -428,32 +425,33 @@ export function buildVisual(ctx = {}) {
   );
 
   // --------------------------------------------------------------------------
-  // 3. PREDATORY HEAD & WIDE UPPER JAW (`oralSculpt.upper`)
+  // 3. PREDATORY HEAD & SLEEK STREAMLINED UPPER JAW (no protruding purple gill collar!)
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(TAIMEN_SECTIONS, 18, -1, 0.36, 2);
   part(
     'head',
     'spine_0',
     [0, 14, 18],
-    [evenLo(-10), evenLo(4), evenLo(Math.min(13, headPlug.from))],
-    [10, 26, 40],
+    [evenLo(-9), evenLo(5), evenLo(Math.min(13, headPlug.from))],
+    [9, 24, 40],
     ({ point, loft }) => {
       headPlug.draw(loft, PAL.flankSilver);
-      // Solid cranial throat housing behind jaw hinge (zero throat leaks)
-      fillEllipsoid(point, 0, 14, 19.0, 8.6, 9.6, 6.8, (x, y, z) =>
-        z <= jawHinge[2] ? PAL.throat : null
-      );
 
-      loft(TAIMEN_SECTIONS, 18, 38, (x, y, z, v, u, depth) => {
-        if (z >= jawHinge[2] && z <= 37) {
-          return mouth.upper(x, y, z, v, u, depth);
-        }
+      loft(TAIMEN_SECTIONS, 18, 38, (x, y, z) => {
+        if (z >= 25 && y < 14) return null;
         return shadeTaimenHead(x, y, z);
       });
 
-      mouth.dentition({ point }, true);
+      // Subtle dark internal palate strictly inside upper jaw when open (hidden when closed)
+      for (let z = 25; z <= 34; z++) {
+        const [, rx] = TAIMEN_SECTIONS(z);
+        const innerW = Math.max(0, Math.floor(rx - 1.8));
+        for (let x = -innerW; x <= innerW; x++) {
+          point(x, 14, z, z <= 27 ? PAL.throat : PAL.jawDark);
+        }
+      }
 
-      // Sharp ivory salmonid teeth along upper jaw rim
+      // Clean subtle ivory salmonid teeth tucked strictly along upper jaw inner rim
       for (const s of [-1, 1]) {
         for (const tz of [29, 32, 35]) {
           const tx = tz >= 35 ? s * 1 : s * 2;
@@ -472,20 +470,29 @@ export function buildVisual(ctx = {}) {
   );
 
   // --------------------------------------------------------------------------
-  // 4. WIDE ARTICULATED PREDATORY LOWER JAW (`jaw`)
+  // 4. SLEEK ARTICULATED PREDATORY LOWER JAW (`jaw`, natural silver/olive outer rim)
   // --------------------------------------------------------------------------
   part(
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-8), evenLo(5), evenLo(16)],
-    [8, 18, 39],
-    ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
-      loft(TAIMEN_SECTIONS, jawHinge[2], 37, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
-      );
-      mouth.dentition({ point }, false);
+    [evenLo(-6), evenLo(7), evenLo(22)],
+    [6, 15, 39],
+    ({ point, loft }) => {
+      loft(TAIMEN_SECTIONS, 23, 37, (x, y, z) => {
+        if (y >= 14) return null;
+        if (z === 23) return PAL.flankSilver;
+        const [, rx] = TAIMEN_SECTIONS(z);
+        if (y === 13 && Math.abs(x) < rx - 1.4 && z <= 34) return PAL.throat;
+        if (y === 13) return PAL.jawDark;
+        return y <= 10 ? PAL.bellySnow : PAL.flankSilver;
+      });
+      for (const s of [-1, 1]) {
+        for (const tz of [30, 33, 36]) {
+          const tx = tz >= 36 ? 0 : s * 1;
+          point(tx, 13, tz, PAL.toothIvory);
+        }
+      }
     }
   );
 
@@ -631,6 +638,43 @@ export function buildVisual(ctx = {}) {
   }
 
   const handle = rigHandle.complete();
+  // Apply genuine lateral salmonid tail S-wave after aquatic driver pass
+  const baseAnimate = handle.animate.bind(handle);
+  const lateralWave = [
+    ['head', -0.25, -0.09],
+    ['spine_1', 0.45, 0.14],
+    ['spine_2', 0.95, 0.2],
+    ['spine_3', 1.5, 0.26],
+    ['tail_0', 2.05, 0.34],
+    ['tail_1', 2.6, 0.42],
+    ['tail_2', 3.15, 0.5],
+  ];
+  handle.animate = (t, clip = 'idle', params) => {
+    const res = baseAnimate(t, clip, params);
+    if (handle.disposed || res === false) return res;
+    const k = typeof clip === 'string' ? clip : 'idle';
+    const isSwim = k === 'walk' || k === 'run' || k === 'swim' || k === 'prowl' || k === 'dive' || k === 'surface';
+    const isBurst = k === 'run' || k === 'attack' || k === 'attack_bite' || k === 'attack_tail_sweep';
+    if (isSwim || isBurst || k === 'idle') {
+      const hz = isBurst ? 2.1 : isSwim ? TAIMEN_MOTION_PROFILE.strideHz : 0.72;
+      const amp = isBurst ? 1.25 : isSwim ? 1.0 : 0.32;
+      const w = (Number.isFinite(t) ? t : 0) * Math.PI * 2 * hz;
+      for (const [name, phase, gain] of lateralWave) {
+        const j = handle.joints[name];
+        if (!j) continue;
+        j.rotation.y = Math.sin(w - phase) * gain * amp;
+        j.rotation.x *= isSwim ? 0.35 : 0.6;
+        commitJoint(j);
+      }
+      if (isBurst && handle.joints.jaw) {
+        const elapsed = params?.actionElapsed ?? params?.attackElapsed ?? (Number.isFinite(t) ? t : 0);
+        const snap = Math.sin(Math.min(1, elapsed / 0.4) * Math.PI);
+        handle.joints.jaw.rotation.x = Math.max(handle.joints.jaw.rotation.x, 0.48 * snap);
+        commitJoint(handle.joints.jaw);
+      }
+    }
+    return res;
+  };
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
     const cancel = ctx.scope.onDispose(dispose);

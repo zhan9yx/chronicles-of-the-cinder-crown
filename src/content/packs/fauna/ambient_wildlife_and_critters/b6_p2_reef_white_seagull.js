@@ -31,7 +31,6 @@ import {
   sculptor,
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c10_amb_reef_white_seagull';
@@ -39,6 +38,12 @@ export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
 const VOXEL_SIZE_M = 0.0095; // 9.5mm per voxel (~0.40m tall coastal gull, ~0.72m wingspan)
 
 const evenLo = (v) => Math.floor(v / 2) * 2;
+
+function resolveColor(c, x, y, z) {
+  let out = c;
+  while (typeof out === 'function') out = out(x, y, z);
+  return out;
+}
 
 /* ============================================================================
  * 1. Coastal Gull Palette (Snow White, Silver-Grey Mantle, Black Tips, Gold Bill)
@@ -77,10 +82,10 @@ const PAL = Object.freeze({
 export const SEAGULL_MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'guard',
-  strideHz: 2.15,
-  sway: 0.056,
-  lateral: 0.015,
-  counter: 0.048,
+  strideHz: 1.48,
+  sway: 0.085,
+  lateral: 0.025,
+  counter: 0.08,
   wingLag: 0.58,
   wingAsymmetry: 0.08,
   glideRatio: 0.68,
@@ -89,9 +94,9 @@ export const SEAGULL_MOTION_PROFILE = Object.freeze({
   curiosity: 0.27,
   breathHz: 0.62,
   breath: 0.008,
-  windup: 0.3,
-  strike: 0.15,
-  recovery: 0.36,
+  windup: 0.2,
+  strike: 0.2,
+  recovery: 0.34,
 });
 
 export const SEAGULL_AVAILABLE_ACTIONS = Object.freeze([
@@ -109,10 +114,18 @@ export const SEAGULL_AVAILABLE_ACTIONS = Object.freeze([
 ]);
 
 export const SEAGULL_JOINT_LIMITS = Object.freeze({
-  neck_0: jointLimits('neck_0', false, { rx: [-0.46, 0.58], ry: [-0.72, 0.72], rz: [-0.3, 0.3] }),
-  head: jointLimits('head', false, { rx: [-0.45, 0.55], ry: [-0.68, 0.68], rz: [-0.28, 0.28] }),
-  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.42, 0.42], ry: [-0.52, 0.52], rz: [-1.15, 0.95] }),
-  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.42, 0.42], ry: [-0.52, 0.52], rz: [-0.95, 1.15] }),
+  torso: jointLimits('torso', false, { rx: [-0.34, 0.38], ry: [-0.28, 0.28], rz: [-0.2, 0.2], bend: 0.38 }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.46, 0.64], ry: [-0.72, 0.72], rz: [-0.3, 0.3], bend: 0.64 }),
+  head: jointLimits('head', false, { rx: [-0.45, 0.58], ry: [-0.68, 0.68], rz: [-0.28, 0.28], bend: 0.58 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.42], ry: [0, 0], rz: [0, 0] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.18, 0.56] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.56, 0.18] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
 });
 
 // Streamlined coastal seagull axial profile [z, centreY, rx, ry] from square white tail (-26) to hooked bill (+33)
@@ -217,8 +230,8 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
  * ========================================================================== */
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.37, y: 0.0, z: -0.27 }),
-  max: Object.freeze({ x: 0.37, y: 0.42, z: 0.34 }),
+  min: Object.freeze({ x: -0.14, y: 0.0, z: -0.27 }),
+  max: Object.freeze({ x: 0.14, y: 0.42, z: 0.34 }),
 });
 
 const COLLIDERS = Object.freeze([
@@ -263,70 +276,61 @@ const CREATURE_META = Object.freeze({
  * ========================================================================== */
 
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 34, 15];
-  const mouth = oralSculpt(SEAGULL_SECTIONS, {
-    hinge: jawHinge,
-    lip: () => 35,
-    tip: 32,
-    baleen: false,
-    skin: shadeSeagullHead,
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
+  const jawHinge = [0, 34, 22];
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
-    oral: mouth.meta,
     limits: SEAGULL_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? SEAGULL_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? SEAGULL_MOTION_PROFILE,
     availableActions: ctx.availableActions ?? SEAGULL_AVAILABLE_ACTIONS,
     solve(n, t, clip) {
-      const isFly =
-        clip === 'fly' ||
-        clip === 'fly_flap' ||
-        clip === 'takeoff' ||
-        clip === 'attack_wing_gust';
       const isGlide = clip === 'fly_glide';
-      const isCall = clip === 'special' || clip === 'attack_bite' || clip === 'attack';
+      const isStrike = clip === 'attack_bite' || clip === 'attack';
+      const isWalk = clip === 'walk' || clip === 'run';
 
-      // Long-span 4-segment coastal gull wingbeat & soaring dihedral
-      if (n.name.startsWith('wing_')) {
-        const s = n.side;
-        const beat = isFly
-          ? Math.sin(t * 7.8)
-          : isGlide
-            ? 0.05 * Math.sin(t * 1.6)
-            : 0.03 * Math.sin(t * 2.0);
-        if (n.name.endsWith('_shoulder')) {
-          n.rotation.z = s * (isFly ? 0.56 * beat : isGlide ? 0.16 : -0.14 + 0.03 * beat);
-        } else if (n.name.endsWith('_inner')) {
-          n.rotation.z = s * (isFly ? 0.44 * Math.sin(t * 7.8 - 0.52) : isGlide ? -0.06 : 0);
-        } else if (n.name.endsWith('_wrist')) {
-          n.rotation.z = s * (isFly ? 0.38 * Math.sin(t * 7.8 - 1.04) : isGlide ? -0.12 : 0);
-        } else if (n.name.endsWith('_tip')) {
-          n.rotation.z = s * (isFly ? 0.32 * Math.sin(t * 7.8 - 1.56) : isGlide ? -0.08 : 0);
-        }
-      }
-
-      // Coastal seagull head-toss squawk on special / bite
-      if (isCall && n.name === 'neck_0') {
-        n.rotation.x = -0.22 + 0.1 * Math.sin(t * 6.0);
-      }
-      if (isCall && n.name === 'head') {
-        n.rotation.x = -0.18 + 0.12 * Math.sin(t * 6.0);
-      }
-      if (isCall && n.name === 'jaw') {
-        n.rotation.x = 0.28 * Math.max(0, Math.sin(t * 6.0));
+      if (isWalk) {
+        const bob = Math.sin(t * 14.0);
+        if (n.name === 'neck_0') n.rotation.x += 0.2 * bob;
+        if (n.name === 'head') n.rotation.x -= 0.14 * bob;
+      } else if (isStrike) {
+        // Bold coastal gull forward snatching lunge & wide bill snap
+        if (n.name === 'torso') n.rotation.x += 0.24;
+        if (n.name === 'neck_0') n.rotation.x += 0.46;
+        if (n.name === 'head') n.rotation.x += 0.26;
+      } else if (clip === 'special') {
+        if (n.name === 'neck_0') n.rotation.x = -0.26 + 0.1 * Math.sin(t * 6.0);
+        if (n.name === 'head') n.rotation.x = -0.22 + 0.12 * Math.sin(t * 6.0);
+        if (n.name === 'jaw') n.rotation.x = 0.32 * Math.max(0, Math.sin(t * 6.0));
       }
       if (n.name === 'tail_0') {
-        n.rotation.x = isGlide ? 0.06 : 0.04 * Math.sin(t * 2.2);
+        n.rotation.x = isGlide ? 0.06 : isWalk ? -0.1 * Math.sin(t * 14.0) : isStrike ? -0.28 : 0.04 * Math.sin(t * 2.2);
       }
     },
   });
 
-  const part = sculptor(rigHandle);
+  const rawPart = sculptor(rigHandle);
+  const part = (name, parent, pivot, lo, hi, drawFn) =>
+    rawPart(name, parent, pivot, lo, hi, ({ point, rod, loft }) => {
+      const [ox, oy, oz] = lo;
+      const safePoint = (x, y, z, color) => {
+        const hex = resolveColor(color, x, y, z);
+        if (hex != null) point(x, y, z, hex);
+      };
+      const safeRod = (nodes, color) =>
+        rod(
+          nodes,
+          typeof color === 'function'
+            ? (lx, ly, lz) => resolveColor(color, lx + ox, ly + oy, lz + oz)
+            : color
+        );
+      const safeLoft = (profile, start, end, shade) =>
+        loft(profile, start, end, (x, y, z, v, u, depth) => {
+          const out = typeof shade === 'function' ? shade(x, y, z, v, u, depth) : shade;
+          return resolveColor(out, x, y, z);
+        });
+      drawFn({ point: safePoint, rod: safeRod, loft: safeLoft });
+    });
 
   // --------------------------------------------------------------------------
   // 1. AXIAL BODY CHAIN: tail_0 <- pelvis -> torso -> neck_0
@@ -379,38 +383,39 @@ export function buildVisual(ctx = {}) {
   }
 
   // --------------------------------------------------------------------------
-  // 2. HEAD & HOOKED YELLOW BILL (`oralSculpt.upper`)
+  // 2. HEAD & CLEAN HOOKED GOLDEN-YELLOW GULL BILL (pure snow-white head, no vulture throat)
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(SEAGULL_SECTIONS, 15, -1, 0.36, 2);
   part(
     'head',
     'neck_0',
     [0, 34, 15],
-    [evenLo(-10), evenLo(26), evenLo(Math.min(9, headPlug.from))],
-    [10, 44, 36],
+    [evenLo(-8), evenLo(28), evenLo(Math.min(10, headPlug.from))],
+    [8, 42, 35],
     ({ point, loft }) => {
       headPlug.draw(loft, PAL.whitePearl);
-      // Solid cranial throat housing behind jaw hinge (zero throat leaks)
-      fillEllipsoid(point, 0, 35, 14, 8.8, 7.6, 6.4, (x, y, z) =>
-        z <= jawHinge[2] ? PAL.throat : null
+      // Clean rounded snow-white coastal seagull head (z = 13..23)
+      fillEllipsoid(point, 0, 35.6, 18.0, 5.2, 5.0, 5.4, (x, y, z) =>
+        shadeSeagullHead(x, y, Math.min(z, 22))
       );
 
-      loft(SEAGULL_SECTIONS, 15, 33, (x, y, z, v, u, depth) => {
-        if (z >= jawHinge[2] && z <= 32) {
-          return mouth.upper(x, y, z, v, u, depth);
+      // Sleek golden-yellow upper gull bill with slight downward-hooked tip (z = 23..34)
+      for (let z = 23; z <= 34; z++) {
+        const t = (z - 23) / 11;
+        const halfW = t < 0.3 ? 2 : t < 0.72 ? 1 : 0;
+        const yBot = z === 34 ? 34 : 35;
+        const yTop = Math.round(37.2 - t * 1.4 - t * t * 1.2);
+        for (let x = -halfW; x <= halfW; x++) {
+          if (halfW === 2 && Math.abs(x) === 2 && yTop > 35) continue;
+          for (let y = yBot; y <= Math.max(yBot, yTop); y++) {
+            const col = z >= 32 ? PAL.billGold : y === yTop ? PAL.billYellow : PAL.billGold;
+            point(x, y, z, col);
+          }
         }
-        return shadeSeagullHead(x, y, z);
-      });
-
-      // Downward-hooked golden gull bill tip (z = 33..34, y = 33..35)
-      point(0, 35, 33, PAL.billYellow);
-      point(0, 34, 33, PAL.billGold);
-      point(0, 34, 34, PAL.billGold);
+      }
       point(0, 33, 34, PAL.billGold);
 
-      mouth.dentition({ point }, true);
-
-      // Sharp yellow gull iris, dark pupil, and coastal crimson orbital ring
+      // Sharp yellow gull iris, dark pupil, and crisp coastal crimson orbital ring
       for (const s of [-1, 1]) {
         point(s * 5, 37, 20, PAL.eyePupil);
         point(s * 5, 38, 20, PAL.eyeIris);
@@ -421,106 +426,107 @@ export function buildVisual(ctx = {}) {
   );
 
   // --------------------------------------------------------------------------
-  // 3. JAW: Hinged lower yellow bill with crimson gonys spot (`oralSculpt.lower`)
+  // 3. JAW: Hinged lower yellow gull bill with iconic small crimson gonys spot
   // --------------------------------------------------------------------------
   part(
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-8), evenLo(26), evenLo(10)],
-    [8, 38, 34],
-    ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
-      loft(SEAGULL_SECTIONS, jawHinge[2], 32, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
-      );
-      mouth.dentition({ point }, false);
+    [evenLo(-3), evenLo(32), evenLo(21)],
+    [3, 35, 34],
+    ({ point }) => {
+      for (let z = 21; z <= 32; z++) {
+        const t = (z - 21) / 11;
+        const halfW = t < 0.6 ? 1 : 0;
+        const yBot = z <= 29 ? 33 : 34;
+        for (let x = -halfW; x <= halfW; x++) {
+          for (let y = yBot; y <= 34; y++) {
+            const isGonysSpot = z >= 29 && z <= 31 && y === 33;
+            const col = z === 21 ? PAL.whiteSnow : isGonysSpot ? PAL.billSpotRed : PAL.billGold;
+            point(x, y, z, col);
+          }
+        }
+      }
     }
   );
 
   // --------------------------------------------------------------------------
-  // 4. MANDATORY 4-SEGMENT LONG-SPAN GULL WINGS (`wing_{L,R}_{shoulder,inner,wrist,tip}`)
-  //    Silver-grey mantle coverts, crisp white trailing edge, black primary tips with white mirrors
+  // 4. MANDATORY 4-SEGMENT SOLID FOLDED GULL WINGS (`wing_{L,R}_{shoulder,inner,wrist,tip}`)
+  //    Silver-grey mantle coverts, crisp white trailing edge, black wingtips with white mirrors.
   // --------------------------------------------------------------------------
-  const shadeGullWing = (x, y, z, segIdx, u) => {
-    const ax = Math.abs(x);
-    if (segIdx <= 1) {
-      // Inner wing: smooth silver-grey coverts above, crisp white trailing edge & underwing
-      if (z <= -7) return PAL.whiteSnow;
-      if (y < 21.5) return PAL.whitePearl;
-      return (Math.abs(x + z) % 5 === 0) ? PAL.mantleLight : PAL.mantleSilver;
-    }
-    if (segIdx === 2) {
-      // Wrist transition from silver-grey to jet-black outer primaries with white trailing trim
-      if (z <= -7) return PAL.whiteSnow;
-      if (u >= 0.55) return PAL.wingtipBlack;
-      return y < 21.5 ? PAL.whitePearl : PAL.mantleSilver;
-    }
-    // Outer primary wingtips: jet black with bright white primary mirrors near tip!
-    if (ax >= 30 && ax <= 33 && z >= -5 && z <= -1) return PAL.whiteSnow;
-    if (ax >= 35 && z >= -4 && z <= -1) return PAL.whiteSnow;
-    return (Math.abs(x + z) % 4 === 0) ? PAL.wingtipSlate : PAL.wingtipBlack;
-  };
-
-  const WING_SEGS = [
-    { name: 'shoulder', x0: 7, x1: 14, y0: 22.0, y1: 23.2, z0: 3.0, z1: 2.0, chord: 11.0, thick: 2.3 },
-    { name: 'inner', x0: 14, x1: 21, y0: 23.2, y1: 23.8, z0: 2.0, z1: 0.5, chord: 10.2, thick: 2.0 },
-    { name: 'wrist', x0: 21, x1: 29, y0: 23.8, y1: 23.0, z0: 0.5, z1: -1.5, chord: 8.6, thick: 1.65 },
-    { name: 'tip', x0: 29, x1: 37, y0: 23.0, y1: 21.6, z0: -1.5, z1: -3.5, chord: 6.2, thick: 1.25 },
-  ];
-
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    let parentName = 'torso';
+    const xPad = (a, b) => (s < 0 ? [evenLo(-b), -a] : [evenLo(a), b]);
 
-    for (let idx = 0; idx < WING_SEGS.length; idx++) {
-      const seg = WING_SEGS[idx];
-      const partName = `wing_${side}_${seg.name}`;
-      const px = s * seg.x0;
-      const py = Math.round(seg.y0);
-      const pz = Math.round(seg.z0);
-
-      const minX = evenLo(Math.min(s * seg.x0, s * seg.x1) - 3);
-      const maxX = Math.max(s * seg.x0, s * seg.x1) + 3;
-      const minY = evenLo(Math.min(seg.y0, seg.y1) - 4);
-      const maxY = Math.ceil(Math.max(seg.y0, seg.y1) + 4);
-      const minZ = evenLo(Math.min(seg.z0, seg.z1) - seg.chord - 2);
-      const maxZ = Math.ceil(Math.max(seg.z0, seg.z1) + 4);
-
-      part(partName, parentName, [px, py, pz], [minX, minY, minZ], [maxX, maxY, maxZ], ({ rod }) => {
-        // Leading-edge wing spar & joint socket overlap
-        rod(
-          [
-            [s * (seg.x0 - 1.4), seg.y0, seg.z0 + 1.0, seg.thick],
-            [s * ((seg.x0 + seg.x1) * 0.5), (seg.y0 + seg.y1) * 0.5, (seg.z0 + seg.z1) * 0.5 + 0.8, seg.thick * 0.92],
-            [s * (seg.x1 + (idx < 3 ? 1.2 : 0.0)), seg.y1, seg.z1 + 0.4, seg.thick * 0.78],
-          ],
-          (x, y, z) => shadeGullWing(x, y, z, idx, 0.5)
-        );
-
-        // Sweeping gull flight-feather vane
-        const steps = 7;
-        for (let k = 0; k <= steps; k++) {
-          const u = k / steps;
-          const fx = s * (seg.x0 + (seg.x1 - seg.x0) * u);
-          const fy = seg.y0 + (seg.y1 - seg.y0) * u;
-          const fz = seg.z0 + (seg.z1 - seg.z0) * u;
-          const localChord = seg.chord * (1.0 - (idx === 3 ? u * 0.62 : u * 0.14));
-          const vaneThick = Math.max(0.85, seg.thick * 0.62);
-
-          rod(
-            [
-              [fx, fy, fz + 0.5, vaneThick],
-              [fx, fy - 0.3, fz - localChord * 0.5, vaneThick * 0.85],
-              [fx, fy - 0.6, fz - localChord, Math.max(0.7, vaneThick * 0.65)],
-            ],
-            (x, y, z) => shadeGullWing(x, y, z, idx, u)
-          );
+    const [sx0, sx1] = xPad(5, 12);
+    part(`wing_${side}_shoulder`, 'torso', [s * 8, 22, 4], [sx0, 17, -3], [sx1, 28, 9], ({ point }) => {
+      for (let z = -2; z <= 7; z++) {
+        const t = (7 - z) / 9;
+        const [cy, rx] = SEAGULL_SECTIONS(z);
+        const yBot = Math.round(cy - 2.2 - t * 1.0);
+        const yTop = Math.round(cy + 4.4 - t * 0.4);
+        for (let y = yBot; y <= yTop; y++) {
+          const bulge = Math.max(0, 1.3 - Math.abs(y - (yBot + yTop) * 0.5) * 0.28);
+          const xOut = Math.round(rx + 0.5 + bulge);
+          for (let d = 0; d <= 2; d++) {
+            const col = y === yBot ? PAL.whiteSnow : d === 0 ? PAL.mantleSilver : PAL.mantleShade;
+            point(s * (xOut - d), y, z, col);
+          }
         }
-      });
+      }
+    });
 
-      parentName = partName;
-    }
+    const [ix0, ix1] = xPad(5, 12);
+    part(`wing_${side}_inner`, `wing_${side}_shoulder`, [s * 8, 21, -1], [ix0, 15, -10], [ix1, 26, 1], ({ point }) => {
+      for (let z = -9; z <= 0; z++) {
+        const t = (0 - z) / 9;
+        const [cy, rx] = SEAGULL_SECTIONS(z);
+        const yBot = Math.round(cy - 2.4 + t * 0.4);
+        const yTop = Math.round(cy + 4.0 - t * 0.8);
+        for (let y = yBot; y <= yTop; y++) {
+          const bulge = Math.max(0, 1.3 - Math.abs(y - (yBot + yTop) * 0.5) * 0.28);
+          const xOut = Math.round(rx + 0.6 + bulge);
+          for (let d = 0; d <= 2; d++) {
+            const col = y === yBot ? PAL.whiteSnow : y >= yTop - 1 ? PAL.mantleLight : PAL.mantleSilver;
+            point(s * (xOut - d), y, z, d === 2 ? PAL.mantleShade : col);
+          }
+        }
+      }
+    });
+
+    const [wx0, wx1] = xPad(3, 11);
+    part(`wing_${side}_wrist`, `wing_${side}_inner`, [s * 7, 19, -8], [wx0, 14, -18], [wx1, 24, -6], ({ point }) => {
+      for (let z = -17; z <= -7; z++) {
+        const t = (-7 - z) / 10;
+        const [cy, rx] = SEAGULL_SECTIONS(z);
+        const yBot = Math.round(cy - 1.8 + t * 0.8);
+        const yTop = Math.round(cy + 3.4 - t * 1.2);
+        const xOut = Math.round(rx + 0.9 - t * 0.4);
+        for (let y = yBot; y <= yTop; y++) {
+          const isTertialCrescent = z === -13 || z === -14;
+          const col = y === yBot || isTertialCrescent
+            ? PAL.whiteSnow
+            : z <= -15
+              ? PAL.wingtipBlack
+              : PAL.mantleSilver;
+          for (let d = 0; d <= 2; d++) {
+            point(s * (xOut - d), y, z, d === 0 ? col : PAL.wingtipSlate);
+          }
+        }
+      }
+    });
+
+    const [tx0, tx1] = xPad(1, 9);
+    part(`wing_${side}_tip`, `wing_${side}_wrist`, [s * 5, 18, -16], [tx0, 15, -28], [tx1, 22, -14], ({ rod }) => {
+      rod(
+        [
+          [s * 5.2, 18.2, -15.4, 1.9],
+          [s * 3.8, 17.9, -21.2, 1.4],
+          [s * 2.2, 17.6, -26.8, 0.9],
+        ],
+        (x, y, z) => (z <= -22 && z >= -24 ? PAL.whiteSnow : PAL.wingtipBlack)
+      );
+    });
   }
 
   // --------------------------------------------------------------------------

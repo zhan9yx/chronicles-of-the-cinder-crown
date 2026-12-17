@@ -24,7 +24,6 @@ import {
   sculptor,
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
@@ -119,18 +118,18 @@ function shadeDuckBody(x, y, z, v = 0) {
 export const DUCK_MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'forage',
-  strideHz: 2.4,
-  sway: 0.09,
-  lateral: 0.072,
-  counter: 0.055,
+  strideHz: 1.48,
+  sway: 0.11,
+  lateral: 0.08,
+  counter: 0.075,
   tailLag: 0.42,
   crestLag: 0.24,
   breathHz: 0.62,
   breath: 0.012,
   curiosity: 0.38,
-  windup: 0.26,
-  strike: 0.12,
-  recovery: 0.32,
+  windup: 0.22,
+  strike: 0.18,
+  recovery: 0.34,
 });
 
 export const DUCK_AVAILABLE_ACTIONS = Object.freeze([
@@ -153,13 +152,20 @@ export const DUCK_AVAILABLE_ACTIONS = Object.freeze([
 ]);
 
 export const DUCK_JOINT_LIMITS = Object.freeze({
-  neck_0: jointLimits('neck_0', false, { rx: [-0.45, 0.55], ry: [-0.65, 0.65], rz: [-0.25, 0.25] }),
-  head: jointLimits('head', false, { rx: [-0.35, 0.45], ry: [-0.55, 0.55], rz: [-0.22, 0.22] }),
-  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-1.1, 0.9] }),
-  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-0.9, 1.1] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.45, 0.58], ry: [-0.65, 0.65], rz: [-0.25, 0.25] }),
+  head: jointLimits('head', false, { rx: [-0.4, 0.5], ry: [-0.55, 0.55], rz: [-0.24, 0.24] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.38], ry: [0, 0], rz: [0, 0] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.18, 0.52] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.52, 0.18] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
 });
 
-// Continuous plump ranch mallard drake profile [z, centreY, rx, ry] from curled tail (-28) to broad bill (+34)
+// Continuous plump ranch mallard drake profile [z, centreY, rx, ry] from curled tail (-28) to broad rounded head (+25)
 const DUCK_SECTIONS = axialProfile([
   [-28, 19.2, 2.8, 3.0],
   [-20, 17.5, 7.8, 6.8],
@@ -167,9 +173,10 @@ const DUCK_SECTIONS = axialProfile([
   [6, 18.2, 11.6, 9.6],
   [14, 24.8, 6.8, 7.0],
   [18, 32.5, 6.8, 6.8],
-  [24, 33.0, 7.4, 7.2],
-  [30, 32.6, 6.6, 5.6],
-  [34, 32.2, 4.8, 3.6],
+  [24, 32.8, 6.8, 6.4],
+  [27, 32.2, 5.2, 4.4],
+  [30, 31.2, 3.8, 2.2],
+  [34, 30.8, 3.0, 1.5],
 ]);
 
 // Bipedal avian motionFit (`preset: 'humanoid'`, L/R webbed foot contacts at y = 0 + bill anchor)
@@ -223,52 +230,25 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
 }
 
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 32, 16];
-  const mouth = oralSculpt(DUCK_SECTIONS, {
-    hinge: jawHinge,
-    lip: () => 33,
-    tip: 33,
-    baleen: false,
-    skin: (x, y, z) => {
-      if (z >= 25) {
-        if (z >= 33 && Math.abs(x) <= 2) return PAL.billNail;
-        return y >= 34 ? PAL.billBright : PAL.billYellow;
-      }
-      return shadeEmeraldHead(x, y, z);
-    },
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
+  const jawHinge = [0, 31, 24];
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
-    oral: mouth.meta,
     limits: DUCK_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? DUCK_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? DUCK_MOTION_PROFILE,
     availableActions: ctx.availableActions ?? DUCK_AVAILABLE_ACTIONS,
     solve(n, t, clip) {
-      const isFly =
-        clip === 'fly' ||
-        clip === 'fly_flap' ||
-        clip === 'takeoff' ||
-        clip === 'attack_wing_gust';
-      const isGlide = clip === 'fly_glide';
-
-      // 4-segment wing flap & fold kinematics
-      if (n.name.startsWith('wing_')) {
-        const s = n.side;
-        const flap = isFly ? Math.sin(t * 8.8) : isGlide ? 0.1 * Math.sin(t * 2.0) : 0.04 * Math.sin(t * 2.5);
-        if (n.name.endsWith('_shoulder')) {
-          n.rotation.z = s * (isFly ? 0.56 * flap : isGlide ? 0.14 : -0.12 + 0.05 * flap);
-        } else if (n.name.endsWith('_inner')) {
-          n.rotation.z = s * (isFly ? 0.45 * Math.sin(t * 8.8 - 0.45) : 0);
-        } else if (n.name.endsWith('_wrist')) {
-          n.rotation.z = s * (isFly ? 0.4 * Math.sin(t * 8.8 - 0.9) : 0);
-        } else if (n.name.endsWith('_tip')) {
-          n.rotation.z = s * (isFly ? 0.35 * Math.sin(t * 8.8 - 1.35) : 0);
-        }
+      const isWalk = clip === 'walk' || clip === 'run';
+      const isPeck = clip === 'attack' || clip === 'attack_bite';
+      if (isWalk) {
+        const bob = Math.sin(t * 14.0);
+        if (n.name === 'neck_0') n.rotation.x += 0.16 * bob;
+        if (n.name === 'head') n.rotation.x -= 0.12 * bob;
+        if (n.name === 'tail_0') n.rotation.x += 0.1 * bob;
+      } else if (isPeck) {
+        if (n.name === 'neck_0') n.rotation.x += 0.28;
+        if (n.name === 'head') n.rotation.x += 0.16 * Math.sin(t * 12.0);
       }
 
       // Cheerful ranch duck quack on special
@@ -350,168 +330,146 @@ export function buildVisual(ctx = {}) {
     );
   }
 
-  // 2. HEAD: Glossy emerald-green head + broad butter-yellow upper bill (`oralSculpt.upper`)
+  // 2. HEAD: Glossy rounded emerald-green head + broad flat butter-yellow spatulate upper bill
   const headPlug = loftSocketPlug(DUCK_SECTIONS, 18, -1, 0.36, 2);
   part(
     'head',
     'neck_0',
     [0, 32, 18],
-    [evenLo(-12), evenLo(24), evenLo(Math.min(10, headPlug.from))],
-    [12, 42, 36],
+    [evenLo(-10), evenLo(24), evenLo(Math.min(11, headPlug.from))],
+    [10, 41, 36],
     ({ point, loft }) => {
       headPlug.draw(loft, PAL.emeraldDark);
-      // Solid cranial throat housing behind jaw hinge (zero throat tear)
-      fillEllipsoid(point, 0, 32, 15, 9.6, 7.4, 6.6, (x, y, z) => (z <= jawHinge[2] ? PAL.throat : null));
-
-      loft(DUCK_SECTIONS, 18, 34, (x, y, z, v, u, depth) => {
-        if (z >= jawHinge[2] && z <= 33) {
-          return mouth.upper(x, y, z, v, u, depth);
+      // Full rounded emerald-green cranium (no oversized protruding purple throat dome)
+      fillEllipsoid(point, 0, 33, 20, 6.8, 6.5, 6.4, shadeEmeraldHead);
+      // Clean flat broad spatulate butter-yellow upper duck bill (z = 25..35, y = 31..33)
+      for (let z = 25; z <= 35; z++) {
+        const t = (z - 25) / 10;
+        const halfW = t < 0.72 ? 4 : t < 0.9 ? 3 : 2;
+        const yTop = z <= 27 ? 33 : 32;
+        for (let x = -halfW; x <= halfW; x++) {
+          if (z === 35 && Math.abs(x) === 2) continue;
+          for (let y = 31; y <= yTop; y++) {
+            const isNail = z === 35 && Math.abs(x) <= 1 && y === 31;
+            const col = isNail ? PAL.billNail : y === yTop ? PAL.billBright : PAL.billYellow;
+            point(x, y, z, col);
+          }
         }
-        if (z >= 25) {
-          if (z >= 33 && Math.abs(x) <= 2) return PAL.billNail;
-          return y >= 34 ? PAL.billBright : PAL.billYellow;
-        }
-        return shadeEmeraldHead(x, y, z);
-      });
-
-      mouth.dentition({ point }, true);
+      }
 
       // Glossy dark duck eyes with crisp white glint
       for (const s of [-1, 1]) {
+        point(s * 6, 35, 22, PAL.eyeDark);
         point(s * 6, 36, 22, PAL.eyeDark);
-        point(s * 6, 37, 22, PAL.eyeDark);
-        point(s * 6, 37, 23, PAL.eyeGlint);
+        point(s * 6, 36, 23, PAL.eyeGlint);
       }
     }
   );
 
-  // 3. JAW: Independent hinged lower butter-yellow bill (`oralSculpt.lower` + condyle)
+  // 3. JAW: Independent hinged flat butter-yellow lower duck bill (no pink snout block)
   part(
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-10), evenLo(24), evenLo(12)],
-    [10, 36, 35],
-    ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
-      loft(DUCK_SECTIONS, jawHinge[2], 33, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
-      );
-      mouth.dentition({ point }, false);
+    [evenLo(-5), evenLo(28), evenLo(22)],
+    [5, 32, 35],
+    ({ point }) => {
+      for (let z = 23; z <= 34; z++) {
+        const t = (z - 23) / 11;
+        const halfW = t < 0.7 ? 3 : 2;
+        const yBot = z <= 25 ? 29 : 30;
+        for (let x = -halfW; x <= halfW; x++) {
+          for (let y = yBot; y <= 30; y++) {
+            const col = z === 23 ? PAL.emeraldDark : y === yBot ? PAL.billShadow : PAL.billYellow;
+            point(x, y, z, col);
+          }
+        }
+      }
     }
   );
 
-  // 4. MANDATORY 4-SEGMENT ARTICULATED WINGS: wing_L/R_shoulder -> inner -> wrist -> tip
-  // Silver-grey coverts, iridescent blue-violet speculum bordered in white & black, dark primaries.
+  // 4. MANDATORY 4-SEGMENT SOLID FOLDED WINGS: wing_L/R_shoulder -> inner -> wrist -> tip
+  // Hugs the plump flanks cleanly along -Z with brown coverts and iridescent blue-violet speculum.
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const x0 = s * 10;
-    const x1 = s * 18;
-    const x2 = s * 27;
-    const x3 = s * 36;
-    const x4 = s * 43;
+    const xPad = (a, b) => (s < 0 ? [evenLo(-b), -a] : [evenLo(a), b]);
 
-    part(
-      `wing_${side}_shoulder`,
-      'torso',
-      [x0, 20, 4],
-      [evenLo(Math.min(x0, x1) - 3), evenLo(14), evenLo(-6)],
-      [Math.max(x0, x1) + 3, 25, 10],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x0, 20, 4, 3.0],
-            [x1, 20, 2, 2.6],
-          ],
-          PAL.backBrown
-        );
-        for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) {
-          for (let z = -3; z <= 6; z++) {
-            point(x, 19, z, PAL.bodySilver);
-            point(x, 20, z, z <= 0 ? PAL.backBrown : PAL.bodyLight);
+    const [sx0, sx1] = xPad(8, 15);
+    part(`wing_${side}_shoulder`, 'torso', [s * 11, 20, 4], [sx0, 14, -4], [sx1, 27, 11], ({ point }) => {
+      for (let z = -3; z <= 9; z++) {
+        const t = (9 - z) / 12;
+        const [, rx] = DUCK_SECTIONS(z);
+        const yBot = Math.round(16.0 - t * 1.2);
+        const yTop = Math.round(23.5 + Math.sin(t * Math.PI) * 1.6);
+        for (let y = yBot; y <= yTop; y++) {
+          const bulge = Math.max(0, 1.4 - Math.abs(y - 20) * 0.25);
+          const xOut = Math.round(rx + 0.6 + bulge);
+          for (let d = 0; d <= 2; d++) {
+            const px = s * (xOut - d);
+            const col = y >= yTop - 1 ? PAL.backBrown : d === 0 ? PAL.bodySilver : PAL.bodySlate;
+            point(px, y, z, col);
           }
         }
       }
-    );
+    });
 
-    part(
-      `wing_${side}_inner`,
-      `wing_${side}_shoulder`,
-      [x1, 20, 2],
-      [evenLo(Math.min(x1, x2) - 3), evenLo(14), evenLo(-10)],
-      [Math.max(x1, x2) + 3, 24, 8],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x1, 20, 2, 2.4],
-            [x2, 20, 1, 2.2],
-          ],
-          PAL.bodySlate
-        );
-        for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
-          for (let z = -7; z <= 4; z++) {
-            let col = PAL.bodySlate;
-            if (z === -7 || z === -1) col = PAL.specWhite;
-            else if (z === -6 || z === -2) col = PAL.specBlack;
-            else if (z >= -5 && z <= -3) col = (x & 1) === 0 ? PAL.specBlue : PAL.specViolet;
-            else if (z >= 1) col = PAL.backBrown;
-            point(x, 19, z, col);
-            point(x, 20, z, col);
+    const [ix0, ix1] = xPad(8, 15);
+    part(`wing_${side}_inner`, `wing_${side}_shoulder`, [s * 12, 20, -2], [ix0, 13, -12], [ix1, 27, 2], ({ point }) => {
+      for (let z = -11; z <= 0; z++) {
+        const t = (0 - z) / 11;
+        const [, rx] = DUCK_SECTIONS(z);
+        const yBot = Math.round(15.2 + t * 0.4);
+        const yTop = Math.round(24.4 - t * 1.0);
+        for (let y = yBot; y <= yTop; y++) {
+          const bulge = Math.max(0, 1.5 - Math.abs(y - 19.5) * 0.24);
+          const xOut = Math.round(rx + 0.8 + bulge);
+          // Signature iridescent blue-violet mallard speculum bordered in white and black
+          const isSpecZ = z >= -9 && z <= -3;
+          let col = PAL.bodySlate;
+          if (isSpecZ && y >= 17 && y <= 21) {
+            if (y === 17 || y === 21) col = PAL.specWhite;
+            else if (y === 18) col = PAL.specBlack;
+            else col = ((z + y) & 1) === 0 ? PAL.specBlue : PAL.specViolet;
+          } else if (y >= yTop - 1) {
+            col = PAL.backBrown;
+          } else if (y <= yBot + 1) {
+            col = PAL.bodyLight;
+          }
+          for (let d = 0; d <= 2; d++) {
+            point(s * (xOut - d), y, z, d === 2 ? PAL.bodySlate : col);
           }
         }
       }
-    );
+    });
 
-    part(
-      `wing_${side}_wrist`,
-      `wing_${side}_inner`,
-      [x2, 20, 1],
-      [evenLo(Math.min(x2, x3) - 3), evenLo(14), evenLo(-11)],
-      [Math.max(x2, x3) + 3, 24, 6],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x2, 20, 1, 2.0],
-            [x3, 20, -1, 1.7],
-          ],
-          PAL.flightDark
-        );
-        for (let x = Math.min(x2, x3); x <= Math.max(x2, x3); x++) {
-          const t = Math.abs(x - x2) / Math.max(1, Math.abs(x3 - x2));
-          const zMin = Math.round(-8 + t * 2);
-          for (let z = zMin; z <= 3; z++) {
-            const col = z === zMin ? PAL.specWhite : z <= -3 ? PAL.flightDark : PAL.bodySlate;
-            point(x, 19, z, col);
-            point(x, 20, z, col);
+    const [wx0, wx1] = xPad(6, 14);
+    part(`wing_${side}_wrist`, `wing_${side}_inner`, [s * 11, 19, -10], [wx0, 13, -19], [wx1, 26, -7], ({ point }) => {
+      for (let z = -18; z <= -9; z++) {
+        const t = (-9 - z) / 9;
+        const [, rx] = DUCK_SECTIONS(z);
+        const yBot = Math.round(15.8 + t * 1.6);
+        const yTop = Math.round(23.2 - t * 1.8);
+        const xOut = Math.round(rx + 1.0 - t * 0.4);
+        for (let y = yBot; y <= yTop; y++) {
+          const col = y === yBot ? PAL.specWhite : z <= -14 ? PAL.flightDark : PAL.bodySlate;
+          for (let d = 0; d <= 2; d++) {
+            point(s * (xOut - d), y, z, d === 0 ? col : PAL.flightDark);
           }
         }
       }
-    );
+    });
 
-    part(
-      `wing_${side}_tip`,
-      `wing_${side}_wrist`,
-      [x3, 20, -1],
-      [evenLo(Math.min(x3, x4) - 2), evenLo(15), evenLo(-9)],
-      [Math.max(x3, x4) + 2, 23, 4],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x3, 20, -1, 1.5],
-            [x4, 20, -3, 1.0],
-          ],
-          PAL.flightDark
-        );
-        for (let x = Math.min(x3, x4); x <= Math.max(x3, x4); x++) {
-          const t = Math.abs(x - x3) / Math.max(1, Math.abs(x4 - x3));
-          const zMin = Math.round(-6 + t * 3);
-          for (let z = zMin; z <= 1; z++) {
-            point(x, 19, z, PAL.flightDark);
-            point(x, 20, z, z === 1 ? PAL.specBlack : PAL.flightDark);
-          }
-        }
-      }
-    );
+    const [tx0, tx1] = xPad(3, 12);
+    part(`wing_${side}_tip`, `wing_${side}_wrist`, [s * 9, 19, -17], [tx0, 14, -25], [tx1, 24, -14], ({ rod }) => {
+      rod(
+        [
+          [s * 8.6, 19.4, -16.2, 2.2],
+          [s * 6.8, 19.6, -20.2, 1.7],
+          [s * 4.8, 19.8, -23.8, 1.1],
+        ],
+        PAL.flightDark
+      );
+    });
   }
 
   // 5. BIPEDAL ORANGE WEBBED FEET: leg_L/R_upper -> leg_L/R_lower -> foot_L/R (grounded at y = 0)
@@ -531,7 +489,7 @@ export function buildVisual(ctx = {}) {
             [lx, 13, -3, 2.6],
             [lx, 8, -4, 1.8],
           ],
-          (x, y) => (y >= 11 ? PAL.bodySilver : PAL.footOrange)
+          (x, y) => (y >= 5 ? PAL.bodySilver : PAL.footOrange)
         );
       }
     );

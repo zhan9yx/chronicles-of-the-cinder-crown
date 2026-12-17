@@ -20,7 +20,7 @@
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
@@ -36,20 +36,20 @@ export const VOXEL_SIZE_M = 0.008;
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
   idle: 'preen',
-  strideHz: 2.30,
+  strideHz: 1.58,
   wingAsymmetry: 0.06,
   glideRatio: 0.34,
   wingLag: 0.52,
   breathHz: 0.48,
-  breath: 0.004,
-  sway: 0.045,
-  counter: 0.065,
+  breath: 0.005,
+  sway: 0.068,
+  counter: 0.085,
   curiosity: 0.24,
   tailLag: 0.34,
   crestLag: 0.16,
-  windup: 0.40,
+  windup: 0.22,
   strike: 0.18,
-  recovery: 0.42,
+  recovery: 0.36,
 });
 
 export const availableActions = Object.freeze([
@@ -62,6 +62,8 @@ export const availableActions = Object.freeze([
   'land',
   'graze',
   'attack',
+  'attack_bite',
+  'attack_wing_gust',
   'special',
   'backstep',
   'hit_flinch',
@@ -202,63 +204,69 @@ function sculptFourFoldPigeonWing(part, s) {
   const wrist = `wing_${tag}_wrist`;
   const tip = `wing_${tag}_tip`;
 
-  // 1. Wing Shoulder (parented to torso, smooth slate-grey covert curve)
+  // 1. Wing Shoulder (parented to torso, smooth solid slate-grey covert curve)
   const shXLo = s < 0 ? -11 : 4;
   const shXHi = s < 0 ? -4 : 11;
-  part(shoulder, 'torso', [s * 7, 18, 4], [shXLo, 13, -1], [shXHi, 23, 9], (draw) => {
-    for (let z = 0; z <= 8; z++) {
-      for (let y = 15; y <= 21; y++) {
+  part(shoulder, 'torso', [s * 7, 18, 4], [shXLo, 13, -2], [shXHi, 23, 9], (draw) => {
+    for (let z = -1; z <= 8; z++) {
+      const t = (8 - z) / 9;
+      const yMin = Math.round(15.5 - t * 0.8);
+      const yMax = Math.round(20.5 + t * 0.8);
+      for (let y = yMin; y <= yMax; y++) {
         const arch = Math.max(0, 1.2 - Math.abs(y - 18) * 0.30);
         const xOut = s * Math.round(7.6 + arch);
-        draw.point(xOut, y, z, y >= 20 ? PALETTE.slateLight : PALETTE.slateMid);
-        draw.point(xOut - s, y, z, PALETTE.slateDeep);
+        draw.point(xOut, y, z, y >= yMax - 1 ? PALETTE.slateLight : PALETTE.slateMid);
+        draw.point(xOut - s, y, z, PALETTE.slateMid);
+        draw.point(xOut - s * 2, y, z, PALETTE.slateDeep);
       }
     }
   });
 
   // 2. Wing Inner (slate-grey coverts with signature double dark charcoal wing bars)
-  const inXLo = s < 0 ? -12 : 5;
-  const inXHi = s < 0 ? -5 : 12;
-  part(inner, shoulder, [s * 8, 18, 0], [inXLo, 13, -9], [inXHi, 23, 2], (draw) => {
-    for (let z = -8; z <= 1; z++) {
+  const inXLo = s < 0 ? -12 : 4;
+  const inXHi = s < 0 ? -4 : 12;
+  part(inner, shoulder, [s * 8, 18, 0], [inXLo, 13, -10], [inXHi, 23, 2], (draw) => {
+    for (let z = -9; z <= 1; z++) {
       for (let y = 15; y <= 21; y++) {
         const arch = Math.max(0, 1.3 - Math.abs(y - 18) * 0.28);
         const xOut = s * Math.round(7.8 + arch);
         let col = PALETTE.slateLight;
-        // Double bold dark wing bars running vertically across the folded wing coverts
+        // Double bold dark wing bars running cleanly across the folded wing coverts
         if (z === -6 || z === -5 || z === -2) col = PALETTE.wingBarDark;
         else if (y <= 16) col = PALETTE.slateMid;
         draw.point(xOut, y, z, col);
-        draw.point(xOut - s, y, z, PALETTE.slateDeep);
+        draw.point(xOut - s, y, z, z === -6 || z === -5 || z === -2 ? PALETTE.wingBarDark : PALETTE.slateMid);
+        draw.point(xOut - s * 2, y, z, PALETTE.slateDeep);
       }
     }
   });
 
   // 3. Wing Wrist (sleek tapering outer secondaries hugging the flank)
-  const wrXLo = s < 0 ? -10 : 4;
-  const wrXHi = s < 0 ? -4 : 10;
-  part(wrist, inner, [s * 7, 17, -8], [wrXLo, 13, -15], [wrXHi, 21, -6], (draw) => {
-    for (let z = -14; z <= -7; z++) {
-      const t = (-7 - z) / 7;
-      const yMin = Math.round(14 + t * 2);
-      const yMax = Math.round(20 - t * 1.4);
-      const xOut = s * Math.round(7.5 - t * 1.8);
+  const wrXLo = s < 0 ? -11 : 3;
+  const wrXHi = s < 0 ? -3 : 11;
+  part(wrist, inner, [s * 7, 17, -8], [wrXLo, 13, -16], [wrXHi, 22, -6], (draw) => {
+    for (let z = -15; z <= -7; z++) {
+      const t = (-7 - z) / 8;
+      const yMin = Math.round(14.5 + t * 1.6);
+      const yMax = Math.round(20.5 - t * 1.6);
+      const xOut = s * Math.round(7.8 - t * 2.0);
       for (let y = yMin; y <= yMax; y++) {
         draw.point(xOut, y, z, y === yMin ? PALETTE.wingBarDark : PALETTE.slateDeep);
         draw.point(xOut - s, y, z, PALETTE.primaryDark);
+        draw.point(xOut - s * 2, y, z, PALETTE.primaryDark);
       }
     }
   });
 
-  // 4. Wing Tip (dark slate primary flight feathers crossing above the tail base)
-  const tpXLo = s < 0 ? -8 : 2;
-  const tpXHi = s < 0 ? -2 : 8;
+  // 4. Wing Tip (dark slate primary flight feathers tapering neatly above the tail base)
+  const tpXLo = s < 0 ? -8 : 1;
+  const tpXHi = s < 0 ? -1 : 8;
   part(tip, wrist, [s * 5, 17, -14], [tpXLo, 14, -22], [tpXHi, 20, -12], (draw) => {
     draw.rod(
       [
-        [s * 5.6, 17.2, -13.5, 1.6],
-        [s * 4.2, 16.8, -17.2, 1.3],
-        [s * 2.6, 16.4, -20.8, 0.9],
+        [s * 5.6, 17.2, -13.2, 1.8],
+        [s * 4.2, 16.8, -17.0, 1.4],
+        [s * 2.4, 16.4, -20.8, 0.9],
       ],
       PALETTE.primaryDark,
     );
@@ -287,25 +295,47 @@ function sculptPerchedPigeonFoot(draw, cx, cz) {
   draw.point(cx, 0, cz - 3, PALETTE.clawDark);
 }
 
+const PIGEON_JOINT_LIMITS = Object.freeze({
+  neck_0: jointLimits('neck_0', false, { rx: [-0.45, 0.52], ry: [-0.5, 0.5], rz: [-0.22, 0.22], bend: 0.52 }),
+  neck_1: jointLimits('neck_1', false, { rx: [-0.48, 0.55], ry: [-0.55, 0.55], rz: [-0.24, 0.24], bend: 0.55 }),
+  head: jointLimits('head', false, { rx: [-0.5, 0.55], ry: [-0.6, 0.6], rz: [-0.26, 0.26], bend: 0.6 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.36], ry: [0, 0], rz: [0, 0] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.32, 0.32], ry: [-0.14, 0.14], rz: [-0.18, 0.55] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.32, 0.32], ry: [-0.14, 0.14], rz: [-0.55, 0.18] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.24, 0.24], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.24, 0.24], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+});
+
 export function buildVisual(ctx = {}) {
   const hinge = [0, 26, 20];
-  const mouth = oralSculpt(headProfile, {
-    hinge,
-    lip: (z) => Math.round(25.8 - Math.max(0, z - 20) * 0.06),
-    tip: 26,
-    baleen: false,
-    skin: shadePigeonHead,
-    gum: PALETTE.gum,
-    palate: PALETTE.palate,
-    tongue: PALETTE.tongue,
-  });
+  const beakLipY = (z) => 25.8 - Math.max(0, z - 20) * 0.08;
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
-    oral: mouth.meta,
     lodStep: 2,
+    limits: PIGEON_JOINT_LIMITS,
     motionProfile,
     motionFit,
     availableActions,
+    solve(n, t, clip) {
+      const isWalk = clip === 'walk' || clip === 'run';
+      const isPeck = clip === 'attack' || clip === 'attack_bite';
+      const bob = Math.sin(t * 14.0);
+      if (isWalk) {
+        if (n.name === 'neck_0') n.rotation.x += 0.16 * bob;
+        if (n.name === 'neck_1') n.rotation.x += 0.12 * Math.sin(t * 14.0 - 0.5);
+        if (n.name === 'head') n.rotation.x -= 0.14 * bob;
+        if (n.name === 'tail_0') n.rotation.x -= 0.1 * bob;
+      } else if (isPeck) {
+        const thrust = Math.sin(t * 12.0);
+        if (n.name === 'neck_0') n.rotation.x += 0.26;
+        if (n.name === 'neck_1') n.rotation.x += 0.22;
+        if (n.name === 'head') n.rotation.x += 0.16 * thrust;
+      }
+    },
   });
   const part = sculptor(model);
 
@@ -356,11 +386,29 @@ export function buildVisual(ctx = {}) {
     neck1Plug.draw(draw.loft, PALETTE.collarTeal);
   });
 
-  // 6. Slate-Grey Pigeon Head + White Waxy Cere + Slender Upper Beak + Orange-Amber Eyes
+  // 6. Slate-Grey Pigeon Head + White Waxy Cere + Slender Dark Upper Beak + Orange-Amber Eyes
   const headPlug = loftSocketPlug(headProfile, 14, -1, 0.40, 2);
   part('head', 'neck_1', [0, 27, 14], [-6, 22, 9], [6, 33, 29], (draw) => {
-    draw.loft(headProfile, 11, 27, mouth.upper);
+    draw.loft(headProfile, 11, 20, shadePigeonHead);
     headPlug.draw(draw.loft, PALETTE.slateHead);
+    // Clean tapered upper pigeon beak in natural dark slate keratin (no pink snout)
+    for (let z = 20; z <= 27; z++) {
+      const t = (z - 20) / 7;
+      const halfW = t < 0.35 ? 1 : 0;
+      const yBot = Math.ceil(beakLipY(z));
+      const yTop = Math.round(27.2 - t * 1.4);
+      for (let x = -halfW; x <= halfW; x++) {
+        for (let y = yBot; y <= Math.max(yBot, yTop); y++) {
+          const isCere = z <= 22 && y >= 27;
+          draw.point(x, y, z, isCere ? PALETTE.cereWhite : z >= 25 ? PALETTE.beakTip : PALETTE.beakDark);
+        }
+      }
+    }
+    // Crisp white waxy cere saddle resting at upper beak base
+    for (const x of [-1, 0, 1]) {
+      draw.point(x, 27, 20, PALETTE.cereWhite);
+      draw.point(x, 27, 21, PALETTE.cereWhite);
+    }
     for (const s of [-1, 1]) {
       draw.point(s * 4, 28, 16, PALETTE.eyeDark);
       draw.point(s * 4, 28, 17, PALETTE.eyeDark);
@@ -368,10 +416,20 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 7. Articulated Slender Lower Beak (`jaw`) with Condyle Plug and Tongue
-  part('jaw', 'head', hinge, [-4, 23, 18], [4, 27, 28], (draw) => {
-    mouth.condyle({ rod: draw.rod });
-    draw.loft(headProfile, 19, 26, mouth.lower);
+  // 7. Articulated Slender Lower Beak (`jaw`) in Natural Dark Slate Keratin
+  part('jaw', 'head', hinge, [-2, 24, 18], [2, 27, 27], (draw) => {
+    for (let z = 19; z <= 26; z++) {
+      const t = (z - 19) / 7;
+      const halfW = t < 0.45 ? 1 : 0;
+      const yTop = Math.floor(beakLipY(z));
+      const yBot = z <= 21 ? yTop - 1 : yTop;
+      for (let x = -halfW; x <= halfW; x++) {
+        for (let y = yBot; y <= yTop; y++) {
+          const col = z === 19 ? PALETTE.slateHead : z >= 24 ? PALETTE.beakTip : PALETTE.beakDark;
+          draw.point(x, y, z, col);
+        }
+      }
+    }
   });
 
   // 8-15. Mandatory 4-Segment Folded Wings on Left and Right Sides

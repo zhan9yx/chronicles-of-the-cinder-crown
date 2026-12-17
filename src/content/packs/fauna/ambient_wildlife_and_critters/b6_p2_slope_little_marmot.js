@@ -29,7 +29,6 @@ import {
   sculptor,
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c10_amb_slope_little_marmot';
@@ -37,6 +36,12 @@ export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
 const VOXEL_SIZE_M = 0.009; // 9mm per voxel (~0.30m tall, ~0.58m long stout alpine marmot)
 
 const evenLo = (v) => Math.floor(v / 2) * 2;
+
+function resolveColor(c, x, y, z) {
+  let out = c;
+  while (typeof out === 'function') out = out(x, y, z);
+  return out;
+}
 
 /* ============================================================================
  * 1. Alpine Marmot Palette (Tawny-Ochre Fur, Dark Cap, Cream Cheeks, Dark Paws)
@@ -73,18 +78,18 @@ const PAL = Object.freeze({
 export const MARMOT_MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'guard',
-  strideHz: 2.58,
-  sway: 0.05,
-  lateral: 0.014,
-  counter: 0.058,
+  strideHz: 1.72,
+  sway: 0.06,
+  lateral: 0.018,
+  counter: 0.06,
   tailLag: 0.62,
   crestLag: 0.21,
   curiosity: 0.43,
   breathHz: 0.88,
   breath: 0.012,
-  windup: 0.25,
-  strike: 0.14,
-  recovery: 0.32,
+  windup: 0.22,
+  strike: 0.16,
+  recovery: 0.3,
 });
 
 export const MARMOT_AVAILABLE_ACTIONS = Object.freeze([
@@ -110,23 +115,22 @@ export const MARMOT_JOINT_LIMITS = Object.freeze({
   tail_0: jointLimits('tail_0', false, { rx: [-0.42, 0.45], ry: [-0.36, 0.36], rz: [-0.2, 0.2] }),
 });
 
-// Stout chubby alpine marmot axial profile [z, centreY, rx, ry] from bushy tail (-31) to blunt whistling snout (+33)
+// Stout chubby alpine marmot axial profile [z, centreY, rx, ry] from short stubby bushy tail (-26) to blunt rounded rodent muzzle (+29)
 const MARMOT_SECTIONS = axialProfile([
-  [-31, 12.0, 2.2, 1.9],
-  [-26, 12.6, 3.6, 3.2],
-  [-21, 13.0, 3.8, 3.4],
-  [-17, 13.6, 6.2, 5.6],
-  [-11, 14.8, 9.6, 8.6],
-  [-4, 15.6, 10.4, 9.2],
-  [3, 16.6, 9.8, 8.8],
-  [9, 18.2, 8.4, 7.6],
-  [14, 21.0, 6.8, 6.4],
-  [17, 23.6, 6.6, 6.2],
-  [21, 24.4, 6.8, 6.0],
-  [25, 23.6, 5.4, 4.8],
-  [29, 22.8, 4.0, 3.6],
-  [32, 22.4, 2.8, 2.6],
-  [33, 22.2, 2.2, 2.1],
+  [-26, 12.2, 2.8, 2.4],
+  [-23, 12.8, 4.0, 3.5],
+  [-19, 13.4, 4.6, 4.0],
+  [-16, 14.0, 7.2, 6.4],
+  [-10, 15.2, 10.6, 9.4],
+  [-3, 16.0, 11.4, 10.0],
+  [4, 17.0, 10.6, 9.4],
+  [10, 18.8, 8.8, 8.0],
+  [14, 21.4, 7.4, 6.8],
+  [18, 23.6, 7.2, 6.4],
+  [22, 23.8, 6.8, 5.8],
+  [25, 23.0, 5.2, 4.4],
+  [28, 22.4, 3.6, 3.2],
+  [29, 22.2, 2.6, 2.4],
 ]);
 
 const FIT_FRAME = Object.freeze({
@@ -167,7 +171,7 @@ export const MARMOT_MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'muzzle',
       bone: 'head',
-      at: Object.freeze([0, -0.01, 0.14]),
+      at: Object.freeze([0, -0.01, 0.11]),
       ...FIT_FRAME,
     }),
   ]),
@@ -196,20 +200,20 @@ function shadeMarmotBody(x, y, z, v) {
 
 function shadeMarmotHead(x, y, z) {
   const ax = Math.abs(x);
-  // Dark button nose at tip of muzzle
-  if (z >= 32 && y >= 22 && y <= 24 && ax <= 1) return PAL.noseDark;
-  // Pale buff bridge & whisker pads around muzzle
-  if (z >= 26 && y <= 25) return PAL.muzzlePale;
+  // Small dark button nose at tip of blunt rodent muzzle
+  if (z >= 28 && y >= 22 && y <= 23 && ax <= 1) return PAL.noseDark;
+  // Pale buff bridge & whisker pads around blunt muzzle
+  if (z >= 25 && y <= 24) return PAL.muzzlePale;
   // Expressive puffy cream-buff cheeks below eyes
-  if (ax >= 4 && y >= 20 && y <= 25 && z >= 18 && z <= 27) {
+  if (ax >= 4 && y >= 19 && y <= 24 && z >= 18 && z <= 25) {
     return PAL.cheekBuff;
   }
   // Darker espresso-brown cap on top of marmot head & forehead
-  if (y >= 27 && z >= 15 && z <= 27 && ax <= 5) {
-    return (z >= 21 && ax <= 3) ? PAL.capEspresso : PAL.capDark;
+  if (y >= 26 && z >= 14 && z <= 25 && ax <= 5) {
+    return (z >= 20 && ax <= 3) ? PAL.capEspresso : PAL.capDark;
   }
   // Warm cream chin & throat
-  if (y <= 20) return PAL.bellyCream;
+  if (y <= 19) return PAL.bellyCream;
   return (Math.abs(x + z) % 4 === 0) ? PAL.coatTawny : PAL.coatOchre;
 }
 
@@ -235,8 +239,8 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
  * ========================================================================== */
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.14, y: 0.0, z: -0.3 }),
-  max: Object.freeze({ x: 0.14, y: 0.31, z: 0.32 }),
+  min: Object.freeze({ x: -0.14, y: 0.0, z: -0.25 }),
+  max: Object.freeze({ x: 0.14, y: 0.29, z: 0.28 }),
 });
 
 const COLLIDERS = Object.freeze([
@@ -281,21 +285,10 @@ const CREATURE_META = Object.freeze({
  * ========================================================================== */
 
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 21, 16];
-  const mouth = oralSculpt(MARMOT_SECTIONS, {
-    hinge: jawHinge,
-    lip: () => 22,
-    tip: 33,
-    baleen: false,
-    skin: shadeMarmotHead,
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
+  const jawHinge = [0, 21, 22];
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
     lodStep: 2,
-    oral: mouth.meta,
     limits: MARMOT_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? MARMOT_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? MARMOT_MOTION_PROFILE,
@@ -321,7 +314,7 @@ export function buildVisual(ctx = {}) {
       // Expressive small rounded marmot ear twitches
       if (n.name === 'ear_L' || n.name === 'ear_R') {
         const s = n.name === 'ear_L' ? -1 : 1;
-        n.rotation.z = s * (isWhistle ? 0.18 : 0.05 * Math.sin(t * 3.2 + s));
+        n.rotation.z = s * (isWhistle ? 0.16 : 0.05 * Math.sin(t * 3.2 + s));
       }
       // Short bushy tail flick
       if (n.name === 'tail_0') {
@@ -330,14 +323,35 @@ export function buildVisual(ctx = {}) {
     },
   });
 
-  const part = sculptor(rigHandle);
+  const rawPart = sculptor(rigHandle);
+  const part = (name, parent, pivot, lo, hi, drawFn) =>
+    rawPart(name, parent, pivot, lo, hi, ({ point, rod, loft }) => {
+      const [ox, oy, oz] = lo;
+      const safePoint = (x, y, z, color) => {
+        const hex = resolveColor(color, x, y, z);
+        if (hex != null) point(x, y, z, hex);
+      };
+      const safeRod = (nodes, color) =>
+        rod(
+          nodes,
+          typeof color === 'function'
+            ? (lx, ly, lz) => resolveColor(color, lx + ox, ly + oy, lz + oz)
+            : color
+        );
+      const safeLoft = (profile, start, end, shade) =>
+        loft(profile, start, end, (x, y, z, v, u, depth) => {
+          const out = typeof shade === 'function' ? shade(x, y, z, v, u, depth) : shade;
+          return resolveColor(out, x, y, z);
+        });
+      drawFn({ point: safePoint, rod: safeRod, loft: safeLoft });
+    });
 
   // --------------------------------------------------------------------------
   // 1. AXIAL BODY CHAIN: tail_0 <- pelvis -> torso -> neck_0
   // --------------------------------------------------------------------------
   const axialSpecs = [
-    { name: 'pelvis', parent: 'root', pivot: -10, from: -17, to: -3, plugDir: 0 },
-    { name: 'tail_0', parent: 'pelvis', pivot: -17, from: -31, to: -17, plugDir: 1, isTail: true },
+    { name: 'pelvis', parent: 'root', pivot: -10, from: -16, to: -3, plugDir: 0 },
+    { name: 'tail_0', parent: 'pelvis', pivot: -16, from: -26, to: -16, plugDir: 1, isTail: true },
     { name: 'torso', parent: 'pelvis', pivot: -3, from: -3, to: 10, plugDir: -1 },
     { name: 'neck_0', parent: 'torso', pivot: 10, from: 10, to: 16, plugDir: -1 },
   ];
@@ -360,7 +374,7 @@ export function buildVisual(ctx = {}) {
           const [cy, w, h] = MARMOT_SECTIONS(pivot);
           const hubR = Math.max(2.0, Math.min(w, h) - 0.8);
           const dir = isTail ? 1 : -1;
-          const pZ = Math.max(-31, Math.min(33, pivot + dir * 3));
+          const pZ = Math.max(-26, Math.min(29, pivot + dir * 3));
           const [pCy] = MARMOT_SECTIONS(pZ);
           rod(
             [
@@ -373,9 +387,9 @@ export function buildVisual(ctx = {}) {
 
         loft(MARMOT_SECTIONS, from, to, (x, y, z, v) => {
           if (isTail) {
-            // Short bushy dark-tipped marmot tail
-            if (z <= -25) return PAL.capEspresso;
-            if (z <= -22) return PAL.capDark;
+            // Short stubby bushy dark-tipped marmot tail
+            if (z <= -22) return PAL.capEspresso;
+            if (z <= -19) return PAL.capDark;
             return v < -0.15 ? PAL.coatTawny : PAL.coatOchre;
           }
           return shadeMarmotBody(x, y, z, v);
@@ -385,83 +399,82 @@ export function buildVisual(ctx = {}) {
   }
 
   // --------------------------------------------------------------------------
-  // 2. HEAD: Dark cap, puffy cheeks, dark nose & upper muzzle (`oralSculpt.upper`)
+  // 2. HEAD: Dark cap, puffy cheeks, blunt dark nose & upper rodent incisors (no pink collar!)
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(MARMOT_SECTIONS, 16, -1, 0.34, 2);
   part(
     'head',
     'neck_0',
     [0, 23, 16],
-    [evenLo(-11), evenLo(14), evenLo(Math.min(10, headPlug.from))],
-    [11, 34, 36],
+    [evenLo(-10), evenLo(16), evenLo(Math.min(10, headPlug.from))],
+    [10, 32, 31],
     ({ point, loft }) => {
       headPlug.draw(loft, PAL.coatTawny);
-      // Solid cranial throat housing behind jaw hinge (zero throat leaks)
-      fillEllipsoid(point, 0, 21.5, 15, 8.6, 7.6, 6.8, (x, y, z) =>
-        z <= jawHinge[2] ? PAL.throat : null
-      );
 
-      loft(MARMOT_SECTIONS, 16, 33, (x, y, z, v, u, depth) => {
-        if (z >= jawHinge[2] && z <= 33) {
-          return mouth.upper(x, y, z, v, u, depth);
-        }
+      loft(MARMOT_SECTIONS, 16, 29, (x, y, z) => {
+        if (z >= 24 && y < 21 && Math.abs(x) <= 2) return null;
         return shadeMarmotHead(x, y, z);
       });
 
-      // Expressive puffy marmot cheek puffs on both sides
+      // Expressive plump puffy marmot cheek puffs on both sides
       for (const s of [-1, 1]) {
-        fillEllipsoid(point, s * 5.6, 22.8, 22.5, 2.4, 2.2, 3.0, PAL.cheekBuff);
+        fillEllipsoid(point, s * 5.8, 22.4, 21.8, 2.7, 2.5, 3.0, PAL.cheekBuff);
       }
 
-      // Twin upper rodent incisors tucked under upper lip
-      point(-1, 22, 32, PAL.incisorIvory);
-      point(1, 22, 32, PAL.incisorIvory);
-
-      mouth.dentition({ point }, true);
+      // Twin cute ivory upper rodent incisors tucked cleanly under blunt upper lip
+      point(-1, 21, 28, PAL.incisorIvory);
+      point(1, 21, 28, PAL.incisorIvory);
 
       // Glossy dark alpine marmot eyes with bright specular glint
       for (const s of [-1, 1]) {
-        point(s * 6, 26, 23, PAL.eyeDark);
-        point(s * 6, 27, 23, PAL.eyeGlint);
-        point(s * 6, 26, 24, PAL.eyeDark);
-        point(s * 5, 26, 24, PAL.eyeDark);
+        point(s * 6, 25, 22, PAL.eyeDark);
+        point(s * 6, 26, 22, PAL.eyeGlint);
+        point(s * 6, 25, 23, PAL.eyeDark);
+        point(s * 5, 25, 23, PAL.eyeDark);
       }
     }
   );
 
   // --------------------------------------------------------------------------
-  // 3. JAW: Hinged whistling & nibbling lower jaw (`oralSculpt.lower` + condyle)
+  // 3. JAW: Compact hinged furry lower chin/jaw (zero wide pink dog-smile slit or fangs)
   // --------------------------------------------------------------------------
   part(
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-8), evenLo(15), evenLo(12)],
-    [8, 26, 35],
-    ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
-      loft(MARMOT_SECTIONS, jawHinge[2], 33, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
-      );
-      mouth.dentition({ point }, false);
+    [evenLo(-4), evenLo(18), evenLo(21)],
+    [4, 22, 29],
+    ({ point }) => {
+      for (let z = 21; z <= 28; z++) {
+        const t = (z - 21) / 7;
+        const halfW = t < 0.55 ? 2 : 1;
+        const yBot = z <= 25 ? 19 : 20;
+        for (let x = -halfW; x <= halfW; x++) {
+          for (let y = yBot; y <= 20; y++) {
+            const isInner = z >= 23 && z <= 26 && y === 20 && Math.abs(x) === 0;
+            const col = isInner ? PAL.tongue : z >= 26 ? PAL.muzzlePale : PAL.bellyCream;
+            point(x, y, z, col);
+          }
+        }
+      }
     }
   );
 
   // --------------------------------------------------------------------------
-  // 4. SMALL ROUNDED EARS (`ear_L`, `ear_R`)
+  // 4. SMALL LOW-SET ROUNDED MARMOT EARS (`ear_L`, `ear_R`)
   // --------------------------------------------------------------------------
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const ex = s * 5;
+    const ex = s * 6;
     part(
       `ear_${side}`,
       'head',
-      [ex, 29, 19],
-      [evenLo(ex - 4), evenLo(27), evenLo(16)],
-      [ex + 4, 34, 23],
+      [ex, 26, 18],
+      [evenLo(ex - 3), evenLo(24), evenLo(16)],
+      [ex + 3, 29, 21],
       ({ point }) => {
-        fillEllipsoid(point, ex + s * 0.8, 30.2, 19.2, 2.0, 2.1, 1.5, (x, y, z) =>
-          z >= 20 && Math.abs(x - (ex + s * 0.8)) <= 1.0 ? PAL.earInner : PAL.capDark
+        fillEllipsoid(point, ex + s * 0.4, 26.8, 18.6, 1.5, 1.4, 1.1, (x, y, z) =>
+          z >= 19 && Math.abs(x - (ex + s * 0.4)) <= 0.8 ? PAL.earInner : PAL.capDark
         );
       }
     );

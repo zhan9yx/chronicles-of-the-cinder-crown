@@ -33,7 +33,7 @@ import {
   sculptor,
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c8_rnch_white_plume_grey_goose';
 export const PACK_ID = 'pack_c8_ranch_livestock_pets_and_coops';
@@ -48,7 +48,8 @@ const FEATHER_GREY = paint('fur', 0x8a919b);
 const FEATHER_CHARCOAL = paint('fur', 0x3b4048);
 const FEATHER_WHITE = paint('fur', 0xf2f3f5);
 const FEATHER_CREAM = paint('fur', 0xe5e6e8);
-const BILL_ORANGE_PINK = paint('ashlar', 0xe8864a);
+const BILL_ORANGE_PINK = paint('ashlar', 0xe67c2e);
+const BILL_SHADOW = paint('ashlar', 0xc4601c);
 const BILL_NAIL = paint('ashlar', 0xf0d6be);
 const LEG_ORANGE = paint('ashlar', 0xe07c2e);
 const WEB_ORANGE = paint('ashlar', 0xd66e26);
@@ -67,17 +68,17 @@ const ORAL_TONGUE = 0xe88c92;
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'preen',
-  strideHz: 1.68,
-  sway: 0.058,
-  lateral: 0.032,
-  counter: 0.052,
+  strideHz: 1.38,
+  sway: 0.1,
+  lateral: 0.055,
+  counter: 0.075,
   tailLag: 0.36,
   crestLag: 0.24,
   breathHz: 0.56,
   breath: 0.014,
   curiosity: 0.32,
-  windup: 0.28,
-  strike: 0.14,
+  windup: 0.22,
+  strike: 0.18,
   recovery: 0.34,
 });
 
@@ -291,17 +292,22 @@ function fillWebbedGooseFoot(point, heelX, heelZ) {
  * 5. Articulated White-Plumed Farm Goose Rig Builder (Lazy)
  * ========================================================================== */
 
-export function build(ctx = {}) {
-  const mouth = oralSculpt(BODY_PROFILE, {
-    hinge: [0, 57.2, 29],
-    lip: MOUTH_LIP,
-    tip: 36,
-    skin: shadeGoosePlumage,
-    gum: ORAL_GUM,
-    palate: ORAL_PALATE,
-    tongue: ORAL_TONGUE,
-  });
+const GOOSE_JOINT_LIMITS = Object.freeze({
+  neck_1: jointLimits('neck_1', false, { rx: [-0.45, 0.72], ry: [-0.55, 0.55], rz: [-0.24, 0.24], bend: 0.72 }),
+  neck_2: jointLimits('neck_2', false, { rx: [-0.48, 0.58], ry: [-0.58, 0.58], rz: [-0.24, 0.24], bend: 0.58 }),
+  head: jointLimits('head', false, { rx: [-0.45, 0.52], ry: [-0.62, 0.62], rz: [-0.24, 0.24], bend: 0.62 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.38], ry: [0, 0], rz: [0, 0] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.18, 0.52] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.52, 0.18] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+});
 
+export function build(ctx = {}) {
   const torsoToNeck1Plug = loftSocketPlug(BODY_PROFILE, 16, 1, 0.24, 2);
   const neck1ToTorsoPlug = loftSocketPlug(BODY_PROFILE, 16, -1, 0.24, 2);
   const neck1ToNeck2Plug = loftSocketPlug(BODY_PROFILE, 20, 1, 0.24, 2);
@@ -314,7 +320,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    limits: GOOSE_JOINT_LIMITS,
     solve(n, t, clip) {
       const isAir =
         clip === 'fly' ||
@@ -326,55 +332,32 @@ export function build(ctx = {}) {
         clip === 'special' ||
         clip === 'attack_wing_gust' ||
         clip === 'attack_charge';
-      const isGraze = clip === 'graze' || clip === 'attack_bite';
+      const isGraze = clip === 'graze' || clip === 'attack_bite' || clip === 'attack';
+      const isWalk = clip === 'walk' || clip === 'run';
 
-      if (n.name.startsWith('wing_')) {
-        const s = n.name.includes('_R_') ? 1 : -1;
-        if (isAir || isHonk) {
-          const flap =
-            clip === 'fly_glide'
-              ? 0.08 * Math.sin(t * 1.5)
-              : 0.46 * Math.sin(t * (isAir ? 6.2 : 7.5));
-          if (n.name.endsWith('_shoulder')) {
-            n.rotation.z += s * (isHonk ? 0.24 + flap * 0.5 : flap);
-          } else if (n.name.endsWith('_inner')) {
-            n.rotation.z += s * flap * 0.5;
-          } else if (n.name.endsWith('_wrist')) {
-            n.rotation.z += s * (flap * 0.4 - 0.08);
-          } else if (n.name.endsWith('_tip')) {
-            n.rotation.z += s * flap * 0.28;
-          }
-        } else {
-          // Neatly folded goose wings tucked along plump sides
-          if (n.name.endsWith('_shoulder')) {
-            n.rotation.y -= s * 1.2;
-            n.rotation.z -= s * 0.58;
-          } else if (n.name.endsWith('_inner')) {
-            n.rotation.y += s * 0.3;
-          } else if (n.name.endsWith('_wrist')) {
-            n.rotation.y -= s * 0.48;
-            n.rotation.z -= s * 0.14;
-          } else if (n.name.endsWith('_tip')) {
-            n.rotation.y -= s * 0.2;
-          }
-        }
-      } else if (n.name === 'neck_1') {
+      if (n.name === 'neck_1') {
         if (isGraze) {
-          n.rotation.x += 0.62 + 0.08 * Math.sin(t * 3.8);
+          n.rotation.x += 0.56 + 0.1 * Math.sin(t * 4.5);
         } else if (clip === 'attack_charge') {
-          // Classic low horizontal angry goose hiss-charge
-          n.rotation.x += 0.72;
+          n.rotation.x += 0.68;
         } else if (isAir) {
           n.rotation.x += 0.58;
         } else if (isHonk) {
           n.rotation.x -= 0.14;
+        } else if (isWalk) {
+          n.rotation.x += 0.16 * Math.sin(t * 14.0);
+          n.rotation.z += 0.08 * Math.sin(t * 7.0);
         }
       } else if (n.name === 'neck_2') {
         if (isGraze) {
-          n.rotation.x += 0.44 + 0.1 * Math.sin(t * 4.5);
+          n.rotation.x += 0.36 + 0.12 * Math.sin(t * 5.0);
         } else if (clip === 'attack_charge') {
           n.rotation.x -= 0.18;
+        } else if (isWalk) {
+          n.rotation.x += 0.1 * Math.sin(t * 14.0 - 0.6);
         }
+      } else if (n.name === 'head' && isWalk) {
+        n.rotation.x -= 0.14 * Math.sin(t * 14.0);
       } else if (n.name === 'jaw' && (isHonk || isGraze)) {
         n.rotation.x += 0.34 * (0.5 + 0.5 * Math.sin(t * 6.5));
       }
@@ -409,15 +392,29 @@ export function build(ctx = {}) {
     );
   });
 
-  // 4. Head: Rounded Slate-Grey Crown, White Cheeks, Ringed Eyes & Upper Goose Bill
-  add('head', 'neck_2', [0, 59, 25], [-6, 54, 20], [6, 65, 38], ({ point, loft }) => {
-    loft(BODY_PROFILE, 25, 37, mouth.upper);
-    mouth.dentition({ point }, true);
+  // 4. Head: Rounded Slate-Grey Crown, White Cheeks, Ringed Eyes & Clean Orange Upper Goose Bill
+  add('head', 'neck_2', [0, 59, 25], [-6, 54, 20], [6, 65, 39], ({ point, loft }) => {
+    loft(BODY_PROFILE, 25, 30, shadeGoosePlumage);
     headToNeck2Plug.draw(loft, FEATHER_SLATE);
 
-    // Subtle basal bill knob characteristic of farm geese
+    // Clean broad flat-tapered orange farm goose upper bill (no pink snout block)
+    for (let z = 30; z <= 38; z += 1) {
+      const t = (z - 30) / 8;
+      const halfW = t < 0.65 ? 3 : 2;
+      const yTop = z <= 32 ? 60 : z <= 35 ? 59 : 58;
+      for (let x = -halfW; x <= halfW; x += 1) {
+        if (z === 38 && Math.abs(x) === 2) continue;
+        for (let y = 58; y <= yTop; y += 1) {
+          const isNail = z === 38 && Math.abs(x) <= 1;
+          point(x, y, z, isNail ? BILL_NAIL(x, y, z) : BILL_ORANGE_PINK(x, y, z));
+        }
+      }
+    }
+
+    // Characteristic warm orange basal bill knob of farm geese
     for (let dx = -1; dx <= 1; dx += 1) {
       point(dx, 61, 30, BILL_ORANGE_PINK(dx, 61, 30));
+      point(dx, 60, 29, BILL_ORANGE_PINK(dx, 60, 29));
     }
 
     // Expressive dark goose eyes with warm orange eye-ring
@@ -430,11 +427,23 @@ export function build(ctx = {}) {
     }
   });
 
-  // 5. Jaw: Articulated Lower Honking & Grazing Goose Bill
-  add('jaw', 'head', [0, 57, 29], [-4, 55, 28], [4, 59, 37], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
-    loft(BODY_PROFILE, 29, 36, mouth.lower);
-    mouth.dentition({ point }, false);
+  // 5. Jaw: Articulated Lower Honking & Grazing Orange Goose Bill (no pink condyle)
+  add('jaw', 'head', [0, 57, 29], [-3, 55, 28], [3, 58, 38], ({ point }) => {
+    for (let z = 28; z <= 37; z += 1) {
+      const t = (z - 28) / 9;
+      const halfW = t < 0.65 ? 2 : 1;
+      const yBot = z <= 31 ? 56 : 57;
+      for (let x = -halfW; x <= halfW; x += 1) {
+        for (let y = yBot; y <= 57; y += 1) {
+          const col = z === 28
+            ? FEATHER_WHITE(x, y, z)
+            : y === yBot
+              ? BILL_SHADOW(x, y, z)
+              : BILL_ORANGE_PINK(x, y, z);
+          point(x, y, z, col);
+        }
+      }
+    }
   });
 
   // 6. Snow-White Fanned Plume Tail (`tail`)
@@ -454,60 +463,92 @@ export function build(ctx = {}) {
     }
   });
 
-  // 7. Strict 4-Segment Folding Wings (`wing_{L,R}_shoulder -> inner -> wrist -> tip`)
+  // 7. Strict 4-Segment Solid Folded Wings (`wing_{L,R}_shoulder -> inner -> wrist -> tip`)
+  // Layered slate-grey coverts with crisp white-edged feather bars hugging the boat-shaped torso.
   for (const [sideName, sx] of [
     ['L', -1],
     ['R', 1],
   ]) {
-    const shX = sx * 11;
-    const inX = sx * 17;
-    const wrX = sx * 29;
-    const tpX = sx * 42;
-    const endX = sx * 53;
+    const xPad = (a, b) => (sx < 0 ? [-b, -a] : [a, b]);
 
-    add(
-      `wing_${sideName}_shoulder`,
-      'torso',
-      [shX, 26, 6],
-      [Math.min(shX, inX) - 2, 20, -10],
-      [Math.max(shX, inX) + 2, 31, 10],
-      ({ point }) => {
-        fillGooseWingPanel(point, sx, shX, inX, 27, 7, 13, 15, false);
-      },
-    );
+    const [sx0, sx1] = xPad(8, 16);
+    add(`wing_${sideName}_shoulder`, 'torso', [sx * 11, 25, 7], [sx0, 18, -2], [sx1, 33, 13], ({ point }) => {
+      for (let z = -1; z <= 11; z += 1) {
+        const t = (11 - z) / 12;
+        const [, rx] = BODY_PROFILE(z);
+        const yBot = Math.round(21.0 - t * 1.4);
+        const yTop = Math.round(29.0 + Math.sin(t * Math.PI) * 1.8);
+        for (let y = yBot; y <= yTop; y += 1) {
+          const bulge = Math.max(0, 1.6 - Math.abs(y - 25) * 0.24);
+          const xOut = Math.round(rx + 0.5 + bulge);
+          const isBar = (z + 2) % 4 === 0 && y > yBot + 1 && y < yTop;
+          for (let d = 0; d <= 2; d += 1) {
+            const px = sx * (xOut - d);
+            const col = isBar
+              ? FEATHER_WHITE(px, y, z)
+              : y <= yBot + 1
+                ? FEATHER_CREAM(px, y, z)
+                : FEATHER_GREY(px, y, z);
+            point(px, y, z, col);
+          }
+        }
+      }
+    });
 
-    add(
-      `wing_${sideName}_inner`,
-      `wing_${sideName}_shoulder`,
-      [inX, 26, 5],
-      [Math.min(inX, wrX) - 2, 20, -13],
-      [Math.max(inX, wrX) + 2, 31, 9],
-      ({ point }) => {
-        fillGooseWingPanel(point, sx, inX, wrX, 27, 6, 15, 15, false);
-      },
-    );
+    const [ix0, ix1] = xPad(8, 16);
+    add(`wing_${sideName}_inner`, `wing_${sideName}_shoulder`, [sx * 12, 25, 0], [ix0, 18, -10], [ix1, 33, 3], ({ point }) => {
+      for (let z = -9; z <= 1; z += 1) {
+        const t = (1 - z) / 10;
+        const [, rx] = BODY_PROFILE(z);
+        const yBot = Math.round(20.0 + t * 0.8);
+        const yTop = Math.round(30.4 - t * 1.2);
+        for (let y = yBot; y <= yTop; y += 1) {
+          const bulge = Math.max(0, 1.6 - Math.abs(y - 25) * 0.22);
+          const xOut = Math.round(rx + 0.7 + bulge);
+          const isBar = (z === -2 || z === -6) && y > yBot + 1;
+          for (let d = 0; d <= 2; d += 1) {
+            const px = sx * (xOut - d);
+            const col = isBar
+              ? FEATHER_WHITE(px, y, z)
+              : y <= yBot + 1
+                ? FEATHER_CREAM(px, y, z)
+                : y >= yTop - 1
+                  ? FEATHER_SLATE(px, y, z)
+                  : FEATHER_GREY(px, y, z);
+            point(px, y, z, col);
+          }
+        }
+      }
+    });
 
-    add(
-      `wing_${sideName}_wrist`,
-      `wing_${sideName}_inner`,
-      [wrX, 26, 5],
-      [Math.min(wrX, tpX) - 2, 20, -14],
-      [Math.max(wrX, tpX) + 2, 31, 8],
-      ({ point }) => {
-        fillGooseWingPanel(point, sx, wrX, tpX, 27, 5, 15, 12, false);
-      },
-    );
+    const [wx0, wx1] = xPad(6, 15);
+    add(`wing_${sideName}_wrist`, `wing_${sideName}_inner`, [sx * 11, 25, -8], [wx0, 18, -18], [wx1, 32, -5], ({ point }) => {
+      for (let z = -17; z <= -7; z += 1) {
+        const t = (-7 - z) / 10;
+        const [, rx] = BODY_PROFILE(z);
+        const yBot = Math.round(21.0 + t * 1.8);
+        const yTop = Math.round(29.2 - t * 2.0);
+        const xOut = Math.round(rx + 0.9 - t * 0.4);
+        for (let y = yBot; y <= yTop; y += 1) {
+          for (let d = 0; d <= 2; d += 1) {
+            const px = sx * (xOut - d);
+            const col = y === yBot
+              ? FEATHER_WHITE(px, y, z)
+              : z <= -13
+                ? FEATHER_CHARCOAL(px, y, z)
+                : FEATHER_SLATE(px, y, z);
+            point(px, y, z, col);
+          }
+        }
+      }
+    });
 
-    add(
-      `wing_${sideName}_tip`,
-      `wing_${sideName}_wrist`,
-      [tpX, 26, 4],
-      [Math.min(tpX, endX) - 2, 21, -13],
-      [Math.max(tpX, endX) + 2, 30, 6],
-      ({ point }) => {
-        fillGooseWingPanel(point, sx, tpX, endX, 27, 3, 11, 4, true);
-      },
-    );
+    const [tx0, tx1] = xPad(3, 12);
+    add(`wing_${sideName}_tip`, `wing_${sideName}_wrist`, [sx * 8, 25, -16], [tx0, 20, -25], [tx1, 30, -13], ({ point }) => {
+      fillTaperedTube(point, sx * 8.2, 25.0, -15.2, sx * 4.4, 25.6, -23.5, 2.3, 1.1, (x, y, z) =>
+        FEATHER_CHARCOAL(x, y, z),
+      );
+    });
   }
 
   // 8. Sturdy Waterfowl Legs & Orange Webbed Feet (`leg_{L,R}_upper -> lower -> foot_{L,R}`)
@@ -564,8 +605,8 @@ export function build(ctx = {}) {
  * ========================================================================== */
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.6, y: 0, z: -0.4 }),
-  max: Object.freeze({ x: 0.6, y: 0.72, z: 0.42 }),
+  min: Object.freeze({ x: -0.2, y: 0, z: -0.4 }),
+  max: Object.freeze({ x: 0.2, y: 0.72, z: 0.43 }),
 });
 
 const COLLIDERS = Object.freeze([

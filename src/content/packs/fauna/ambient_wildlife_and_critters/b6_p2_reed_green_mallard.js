@@ -33,7 +33,7 @@ import {
   sculptor,
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c10_amb_reed_green_mallard';
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
@@ -53,6 +53,7 @@ const BACK_BROWN = paint('fur', 0x5c4c3e);
 const SPECULUM_VIOLET = 0x3b48b8;
 const RUMP_BLACK = paint('fur', 0x1e2024);
 const BILL_YELLOW = paint('ashlar', 0xebc034);
+const BILL_SHADOW = paint('ashlar', 0xc9961e);
 const BILL_NAIL = paint('ashlar', 0x2a2620);
 const LEG_ORANGE = paint('ashlar', 0xe67c22);
 const WEB_ORANGE = paint('ashlar', 0xd86e1c);
@@ -70,18 +71,18 @@ const ORAL_TONGUE = 0xe89298;
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'preen',
-  strideHz: 1.95,
-  sway: 0.062,
-  lateral: 0.03,
-  counter: 0.048,
+  strideHz: 1.52,
+  sway: 0.105,
+  lateral: 0.06,
+  counter: 0.075,
   tailLag: 0.34,
   crestLag: 0.22,
   breathHz: 0.65,
   breath: 0.013,
   curiosity: 0.32,
-  windup: 0.24,
-  strike: 0.14,
-  recovery: 0.3,
+  windup: 0.22,
+  strike: 0.18,
+  recovery: 0.34,
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -303,17 +304,21 @@ function fillWebbedMallardFoot(point, heelX, heelZ) {
  * 5. Articulated Reedbed Green-Headed Mallard Rig Builder (Lazy)
  * ========================================================================== */
 
-export function build(ctx = {}) {
-  const mouth = oralSculpt(BODY_PROFILE, {
-    hinge: [0, 33.4, 24],
-    lip: MOUTH_LIP,
-    tip: 31,
-    skin: shadeMallardPlumage,
-    gum: ORAL_GUM,
-    palate: ORAL_PALATE,
-    tongue: ORAL_TONGUE,
-  });
+const MALLARD_JOINT_LIMITS = Object.freeze({
+  neck: jointLimits('neck', false, { rx: [-0.45, 0.65], ry: [-0.6, 0.6], rz: [-0.24, 0.24], bend: 0.65 }),
+  head: jointLimits('head', false, { rx: [-0.42, 0.52], ry: [-0.58, 0.58], rz: [-0.24, 0.24], bend: 0.58 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.36], ry: [0, 0], rz: [0, 0] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.18, 0.52] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.52, 0.18] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+});
 
+export function build(ctx = {}) {
   const torsoToNeckPlug = loftSocketPlug(BODY_PROFILE, 14, 1, 0.24, 2);
   const neckToTorsoPlug = loftSocketPlug(BODY_PROFILE, 14, -1, 0.24, 2);
   const neckToHeadPlug = loftSocketPlug(BODY_PROFILE, 18, 1, 0.24, 2);
@@ -324,7 +329,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    limits: MALLARD_JOINT_LIMITS,
     solve(n, t, clip) {
       const isAir =
         clip === 'fly' ||
@@ -332,48 +337,23 @@ export function build(ctx = {}) {
         clip === 'fly_glide' ||
         clip === 'takeoff';
       const isQuack = clip === 'roar' || clip === 'special' || clip === 'attack_wing_gust';
-      const isDabble = clip === 'graze' || clip === 'dive' || clip === 'attack_bite';
+      const isDabble = clip === 'graze' || clip === 'dive' || clip === 'attack_bite' || clip === 'attack';
+      const isWalk = clip === 'walk' || clip === 'run';
 
-      if (n.name.startsWith('wing_')) {
-        const s = n.name.includes('_R_') ? 1 : -1;
-        if (isAir || clip === 'attack_wing_gust') {
-          const flap =
-            clip === 'fly_glide'
-              ? 0.08 * Math.sin(t * 1.6)
-              : 0.52 * Math.sin(t * 8.5);
-          if (n.name.endsWith('_shoulder')) {
-            n.rotation.z += s * flap;
-          } else if (n.name.endsWith('_inner')) {
-            n.rotation.z += s * flap * 0.52;
-          } else if (n.name.endsWith('_wrist')) {
-            n.rotation.z += s * (flap * 0.4 - 0.08);
-          } else if (n.name.endsWith('_tip')) {
-            n.rotation.z += s * flap * 0.26;
-          }
-        } else {
-          // Neatly folded duck wings revealing the violet speculum along the flanks
-          if (n.name.endsWith('_shoulder')) {
-            n.rotation.y -= s * 1.22;
-            n.rotation.z -= s * 0.56;
-          } else if (n.name.endsWith('_inner')) {
-            n.rotation.y += s * 0.3;
-          } else if (n.name.endsWith('_wrist')) {
-            n.rotation.y -= s * 0.48;
-            n.rotation.z -= s * 0.14;
-          } else if (n.name.endsWith('_tip')) {
-            n.rotation.y -= s * 0.2;
-          }
-        }
-      } else if (n.name === 'neck') {
+      if (n.name === 'neck') {
         if (isDabble) {
-          n.rotation.x += 0.65 + 0.12 * Math.sin(t * 4.5);
+          n.rotation.x += 0.56 + 0.12 * Math.sin(t * 5.0);
         } else if (isAir) {
           n.rotation.x += 0.52;
+        } else if (isWalk) {
+          n.rotation.x += 0.18 * Math.sin(t * 14.0);
         }
+      } else if (n.name === 'head' && isWalk) {
+        n.rotation.x -= 0.14 * Math.sin(t * 14.0);
       } else if (n.name === 'jaw' && (isQuack || isDabble)) {
         n.rotation.x += 0.28 * (0.5 + 0.5 * Math.sin(t * 8.0));
-      } else if (n.name === 'tail' && (clip === 'swim' || clip === 'idle')) {
-        n.rotation.y += 0.14 * Math.sin(t * 3.8);
+      } else if (n.name === 'tail' && (clip === 'swim' || clip === 'idle' || isWalk)) {
+        n.rotation.y += (isWalk ? 0.18 : 0.14) * Math.sin(t * 7.0);
       }
     },
   });
@@ -396,11 +376,24 @@ export function build(ctx = {}) {
     );
   });
 
-  // 3. Head: Glossy Iridescent Emerald Head, Dark Eyes & Broad Golden-Yellow Upper Bill
-  add('head', 'neck', [0, 35, 18], [-7, 30, 13], [7, 41, 33], ({ point, loft }) => {
-    loft(BODY_PROFILE, 18, 32, mouth.upper);
-    mouth.dentition({ point }, true);
+  // 3. Head: Glossy Iridescent Emerald Head, Dark Eyes & Clean Flat Golden-Yellow Upper Bill
+  add('head', 'neck', [0, 35, 18], [-7, 30, 13], [7, 41, 34], ({ point, loft }) => {
+    loft(BODY_PROFILE, 18, 25, shadeMallardPlumage);
     headToNeckPlug.draw(loft, HEAD_EMERALD);
+
+    // Clean broad flat spatulate golden-yellow upper duck bill (no pink condyle or dentition strips)
+    for (let z = 25; z <= 33; z += 1) {
+      const t = (z - 25) / 8;
+      const halfW = t < 0.7 ? 3 : 2;
+      const yTop = z <= 27 ? 36 : 35;
+      for (let x = -halfW; x <= halfW; x += 1) {
+        if (z === 33 && Math.abs(x) === 2) continue;
+        for (let y = 34; y <= yTop; y += 1) {
+          const isNail = z === 33 && Math.abs(x) <= 1 && y === 34;
+          point(x, y, z, isNail ? BILL_NAIL(x, y, z) : BILL_YELLOW(x, y, z));
+        }
+      }
+    }
 
     // Glossy dark mallard eyes
     for (const sx of [-1, 1]) {
@@ -411,11 +404,23 @@ export function build(ctx = {}) {
     }
   });
 
-  // 4. Jaw: Articulated Lower Flat Duck Bill
-  add('jaw', 'head', [0, 33, 24], [-4, 31, 23], [4, 35, 32], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
-    loft(BODY_PROFILE, 24, 31, mouth.lower);
-    mouth.dentition({ point }, false);
+  // 4. Jaw: Articulated Clean Flat Lower Duck Bill
+  add('jaw', 'head', [0, 33, 24], [-3, 31, 23], [3, 34, 33], ({ point }) => {
+    for (let z = 23; z <= 32; z += 1) {
+      const t = (z - 23) / 9;
+      const halfW = t < 0.68 ? 2 : 1;
+      const yBot = z <= 26 ? 32 : 33;
+      for (let x = -halfW; x <= halfW; x += 1) {
+        for (let y = yBot; y <= 33; y += 1) {
+          const col = z === 23
+            ? HEAD_EMERALD(x, y, z)
+            : y === yBot
+              ? BILL_SHADOW(x, y, z)
+              : BILL_YELLOW(x, y, z);
+          point(x, y, z, col);
+        }
+      }
+    }
   });
 
   // 5. Upturned Drake Tail Curl (`tail`)
@@ -436,60 +441,90 @@ export function build(ctx = {}) {
     );
   });
 
-  // 6. Strict 4-Segment Folding Wings with Violet-Blue Speculum (`wing_{L,R}_*`)
+  // 6. Strict 4-Segment Solid Folded Wings with Violet-Blue Speculum (`wing_{L,R}_*`)
+  // Hugs the speckled flanks cleanly along -Z without hollow protruding back frames.
   for (const [sideName, sx] of [
     ['L', -1],
     ['R', 1],
   ]) {
-    const shX = sx * 10;
-    const inX = sx * 15;
-    const wrX = sx * 27;
-    const tpX = sx * 38;
-    const endX = sx * 48;
+    const xPad = (a, b) => (sx < 0 ? [-b, -a] : [a, b]);
 
-    add(
-      `wing_${sideName}_shoulder`,
-      'torso',
-      [shX, 19, 4],
-      [Math.min(shX, inX) - 2, 14, -10],
-      [Math.max(shX, inX) + 2, 23, 8],
-      ({ point }) => {
-        fillMallardWingPanel(point, sx, shX, inX, 20, 5, 11, 13, 'shoulder');
-      },
-    );
+    const [sx0, sx1] = xPad(7, 14);
+    add(`wing_${sideName}_shoulder`, 'torso', [sx * 10, 19, 4], [sx0, 13, -3], [sx1, 26, 10], ({ point }) => {
+      for (let z = -2; z <= 8; z += 1) {
+        const t = (8 - z) / 10;
+        const [, rx] = BODY_PROFILE(z);
+        const yBot = Math.round(15.2 - t * 0.8);
+        const yTop = Math.round(22.6 + Math.sin(t * Math.PI) * 1.4);
+        for (let y = yBot; y <= yTop; y += 1) {
+          const bulge = Math.max(0, 1.4 - Math.abs(y - 19) * 0.25);
+          const xOut = Math.round(rx + 0.5 + bulge);
+          for (let d = 0; d <= 2; d += 1) {
+            const px = sx * (xOut - d);
+            const col = y >= yTop - 1 ? BACK_BROWN(px, y, z) : FLANK_SPECKLE(px, y, z);
+            point(px, y, z, col);
+          }
+        }
+      }
+    });
 
-    add(
-      `wing_${sideName}_inner`,
-      `wing_${sideName}_shoulder`,
-      [inX, 19, 3],
-      [Math.min(inX, wrX) - 2, 14, -13],
-      [Math.max(inX, wrX) + 2, 23, 7],
-      ({ point }) => {
-        fillMallardWingPanel(point, sx, inX, wrX, 20, 4, 13, 13, 'inner');
-      },
-    );
+    const [ix0, ix1] = xPad(7, 14);
+    add(`wing_${sideName}_inner`, `wing_${sideName}_shoulder`, [sx * 11, 19, -1], [ix0, 13, -10], [ix1, 26, 2], ({ point }) => {
+      for (let z = -9; z <= 0; z += 1) {
+        const t = (0 - z) / 9;
+        const [, rx] = BODY_PROFILE(z);
+        const yBot = Math.round(14.8 + t * 0.6);
+        const yTop = Math.round(23.4 - t * 1.0);
+        for (let y = yBot; y <= yTop; y += 1) {
+          const bulge = Math.max(0, 1.4 - Math.abs(y - 19) * 0.24);
+          const xOut = Math.round(rx + 0.7 + bulge);
+          const isSpecZ = z >= -7 && z <= -2;
+          for (let d = 0; d <= 2; d += 1) {
+            const px = sx * (xOut - d);
+            let col = FLANK_SPECKLE(px, y, z);
+            if (isSpecZ && y >= 17 && y <= 21) {
+              if (y === 17 || y === 21) col = RING_WHITE(px, y, z);
+              else if (y === 18) col = RUMP_BLACK(px, y, z);
+              else col = SPECULUM_VIOLET;
+            } else if (y >= yTop - 1) {
+              col = BACK_BROWN(px, y, z);
+            } else if (y <= yBot + 1) {
+              col = FLANK_GREY(px, y, z);
+            }
+            point(px, y, z, col);
+          }
+        }
+      }
+    });
 
-    add(
-      `wing_${sideName}_wrist`,
-      `wing_${sideName}_inner`,
-      [wrX, 19, 3],
-      [Math.min(wrX, tpX) - 2, 14, -13],
-      [Math.max(wrX, tpX) + 2, 23, 6],
-      ({ point }) => {
-        fillMallardWingPanel(point, sx, wrX, tpX, 20, 3, 13, 10, 'wrist');
-      },
-    );
+    const [wx0, wx1] = xPad(5, 13);
+    add(`wing_${sideName}_wrist`, `wing_${sideName}_inner`, [sx * 10, 19, -8], [wx0, 13, -17], [wx1, 25, -6], ({ point }) => {
+      for (let z = -16; z <= -7; z += 1) {
+        const t = (-7 - z) / 9;
+        const [, rx] = BODY_PROFILE(z);
+        const yBot = Math.round(15.6 + t * 1.6);
+        const yTop = Math.round(22.4 - t * 1.8);
+        const xOut = Math.round(rx + 0.9 - t * 0.4);
+        for (let y = yBot; y <= yTop; y += 1) {
+          for (let d = 0; d <= 2; d += 1) {
+            const px = sx * (xOut - d);
+            const col = y === yBot
+              ? RING_WHITE(px, y, z)
+              : z <= -12
+                ? RUMP_BLACK(px, y, z)
+                : BACK_BROWN(px, y, z);
+            point(px, y, z, col);
+          }
+        }
+      }
+    });
 
-    add(
-      `wing_${sideName}_tip`,
-      `wing_${sideName}_wrist`,
-      [tpX, 19, 2],
-      [Math.min(tpX, endX) - 2, 15, -12],
-      [Math.max(tpX, endX) + 2, 22, 4],
-      ({ point }) => {
-        fillMallardWingPanel(point, sx, tpX, endX, 20, 2, 9, 4, 'tip');
-      },
-    );
+    const [tx0, tx1] = xPad(2, 10);
+    add(`wing_${sideName}_tip`, `wing_${sideName}_wrist`, [sx * 7, 19, -15], [tx0, 15, -23], [tx1, 23, -12], ({ point }) => {
+      fillTaperedTube(point, sx * 7.2, 19.2, -14.2, sx * 3.8, 19.6, -21.8, 2.0, 1.0, (x, y, z) =>
+        RUMP_BLACK(x, y, z),
+      );
+    });
   }
 
   // 7. Sturdy Waterfowl Legs & Webbed Orange Feet (`leg_{L,R}_upper -> lower -> foot_{L,R}`)
@@ -546,8 +581,8 @@ export function build(ctx = {}) {
  * ========================================================================== */
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.4, y: 0, z: -0.26 }),
-  max: Object.freeze({ x: 0.4, y: 0.34, z: 0.27 }),
+  min: Object.freeze({ x: -0.14, y: 0, z: -0.26 }),
+  max: Object.freeze({ x: 0.14, y: 0.34, z: 0.28 }),
 });
 
 const COLLIDERS = Object.freeze([

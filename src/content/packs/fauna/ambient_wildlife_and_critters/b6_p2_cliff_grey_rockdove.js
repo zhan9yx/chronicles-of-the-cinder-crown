@@ -9,7 +9,6 @@
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
@@ -45,12 +44,16 @@ export const MOTION_PROFILE = Object.freeze({
   idle: 'graze',
   wingLag: 0.34,
   glideRatio: 0.42,
-  strideHz: 2.6,
-  sway: 0.04,
+  strideHz: 1.62,
+  sway: 0.075,
+  counter: 0.085,
   bob: 0.016,
   headBob: 0.068,
   jawOpen: 0.3,
   tailLag: 0.32,
+  windup: 0.22,
+  strike: 0.18,
+  recovery: 0.34,
   availableActions: AVAILABLE_ACTIONS,
 });
 
@@ -59,14 +62,14 @@ const ROCKDOVE_JOINT_LIMITS = Object.freeze({
   head: jointLimits('head', false, { rx: [-0.46, 0.5], ry: [-0.6, 0.6], rz: [-0.26, 0.26], bend: 0.52 }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.38], ry: [0, 0], rz: [0, 0] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.36, 0.36], ry: [-0.28, 0.28], rz: [-0.18, 0.18], bend: 0.36 }),
-  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.48, 0.48], ry: [-0.52, 0.52], rz: [-1.1, 1.1] }),
-  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.48, 0.48], ry: [-0.52, 0.52], rz: [-1.1, 1.1] }),
-  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.38, 0.38], ry: [-0.48, 0.48], rz: [-0.9, 0.9] }),
-  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.38, 0.38], ry: [-0.48, 0.48], rz: [-0.9, 0.9] }),
-  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.34, 0.34], ry: [-0.55, 0.55], rz: [-0.85, 0.85] }),
-  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.34, 0.34], ry: [-0.55, 0.55], rz: [-0.85, 0.85] }),
-  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.3, 0.3], ry: [-0.48, 0.48], rz: [-0.7, 0.7] }),
-  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.3, 0.3], ry: [-0.48, 0.48], rz: [-0.7, 0.7] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.18, 0.52] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.52, 0.18] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
 });
 
 export const MOTION_FIT = Object.freeze({
@@ -223,36 +226,39 @@ function buildRockdoveRig(id = ASSET_ID, ctx = {}) {
   const { body, head, tail } = buildProfiles();
   const lodStep = ctx.lodLevel >= 1 ? 2 : 1;
 
-  // Slender articulated rockdove beak via oralSculpt
-  const hinge = [0, 29, 20];
-  const mouth = oralSculpt(head, {
-    hinge,
-    lip: (z) => 29.2 - 0.03 * (z - 20),
-    tip: 30,
-    baleen: false,
-    skin: (x, y, z, ny, nx) => {
-      // Pale waxy white cere over upper beak base
-      if (z >= 22 && z <= 24 && ny > 0.28 && Math.abs(nx) < 0.72) return PAL.cereWhite;
-      if (z >= 29) return PAL.beakTip;
-      if (z >= 23) return PAL.beakDark;
-      return hash3(x, y, z) > 0.65 ? PAL.slateLight : PAL.slateMain;
-    },
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
+  // Clean articulated rockdove beak without external pink gum tint
+  const hinge = [0, 29, 22];
+  const beakLipY = (z) => 29.2 - 0.06 * Math.max(0, z - 22);
+  const shadeHeadFeather = (x, y, z, ny, nx) => {
+    if (z >= 22 && z <= 24 && ny > 0.28 && Math.abs(nx) < 0.72) return PAL.cereWhite;
+    if (z >= 29) return PAL.beakTip;
+    if (z >= 23) return PAL.beakDark;
+    return hash3(x, y, z) > 0.65 ? PAL.slateLight : PAL.slateMain;
+  };
 
   const plugNeckTorso = loftSocketPlug(body, 9, -1, 0.34, 2);
   const plugHeadNeck = loftSocketPlug(head, 13, -1, 0.36, 2);
   const plugTailTorso = loftSocketPlug(tail, -17, 1, 0.32, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'avian', ctx, {
-    oral: mouth.meta,
     limits: ROCKDOVE_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
+    solve(n, t, clip) {
+      const isWalk = clip === 'walk' || clip === 'run';
+      const isPeck = clip === 'attack' || clip === 'attack_bite';
+      if (isWalk) {
+        const bob = Math.sin(t * 14.0);
+        if (n.name === 'neck_0') n.rotation.x += 0.22 * bob;
+        if (n.name === 'head') n.rotation.x -= 0.16 * bob;
+        if (n.name === 'tail_0') n.rotation.x -= 0.12 * bob;
+      } else if (isPeck) {
+        if (n.name === 'neck_0') n.rotation.x += 0.32;
+        if (n.name === 'head') n.rotation.x += 0.18 * Math.sin(t * 12.0);
+      }
+    },
   });
 
   const part = sculptor(kernel);
@@ -274,24 +280,12 @@ function buildRockdoveRig(id = ASSET_ID, ctx = {}) {
   // 3. HEAD (slate-grey dove head, white waxy cere, slender dark upper beak, amber-orange eyes)
   part('head', 'neck_0', [0, 29, 13], [-7, 24, plugHeadNeck.from], [7, 37, 33], (draw) => {
     plugHeadNeck.draw(draw.loft, (x, y, z) => (y <= 29 ? shadeIridescentNeck(x, y, z) : PAL.slateMain));
-    draw.loft(head, 12, 30, (x, y, z, ny, nx, depth) => {
+    draw.loft(head, 12, 31, (x, y, z, ny, nx) => {
       // Recessed orbital eye sockets
       if (Math.abs(x) >= 3 && (z - 18) ** 2 + (y - 31) ** 2 <= 2) return null;
-      return mouth.upper(x, y, z, ny, nx, depth);
+      if (z >= 23 && y < beakLipY(z)) return null;
+      return shadeHeadFeather(x, y, z, ny, nx);
     });
-
-    // Solid throat seal enclosing the jaw hinge
-    for (let z = hinge[2] - 3; z <= mouth.meta.back; z++) {
-      for (let x = -3; x <= 3; x++) {
-        for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
-          if (Math.abs(x) <= 1 && z >= hinge[2]) {
-            draw.point(x, y, z, PAL.throat);
-          } else if (z <= hinge[2]) {
-            draw.point(x, y, z, PAL.slateDeep);
-          }
-        }
-      }
-    }
 
     // Prominent white waxy cere saddle on upper beak base
     draw.point(0, 32, 23, PAL.cereWhite);
@@ -307,15 +301,19 @@ function buildRockdoveRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 4. JAW (slender articulated lower beak & tongue)
-  part('jaw', 'head', hinge, [-5, 25, hinge[2] - 2], [5, 31, 30], (draw) => {
-    draw.rod([[-1.4, hinge[1], hinge[2], 1.3], [1.4, hinge[1], hinge[2], 1.3]], PAL.gum);
-    draw.loft(head, hinge[2] + 1, 29, (x, y, z, ny, nx, depth) => {
-      if (z <= mouth.meta.back && (ny < -0.42 || Math.abs(nx) > 0.85)) return null;
-      return mouth.lower(x, y, z, ny, nx, depth);
-    });
-    for (let z = mouth.meta.back + 1; z <= 26; z++) {
-      draw.point(0, 28, z, PAL.tongue);
+  // 4. JAW (slender articulated lower beak in natural dark slate keratin)
+  part('jaw', 'head', hinge, [-3, 27, hinge[2] - 2], [3, 30, 30], (draw) => {
+    for (let z = hinge[2] - 1; z <= 29; z++) {
+      const t = (z - (hinge[2] - 1)) / 8;
+      const halfW = t < 0.55 ? 1 : 0;
+      const yTop = Math.floor(beakLipY(z));
+      const yBot = z <= hinge[2] + 2 ? yTop - 1 : yTop;
+      for (let x = -halfW; x <= halfW; x++) {
+        for (let y = yBot; y <= yTop; y++) {
+          const col = z === hinge[2] - 1 ? PAL.slateDeep : z >= 28 ? PAL.beakTip : PAL.beakDark;
+          draw.point(x, y, z, col);
+        }
+      }
     }
   });
 
@@ -426,7 +424,7 @@ function buildRockdoveRig(id = ASSET_ID, ctx = {}) {
             [xLeg, 13.0, zLeg, 1.9],
             [xLeg, 8.5, zLeg - 0.8, 1.4],
           ],
-          (x, y) => (y >= 10.5 ? PAL.slateMain : PAL.footCoral),
+          (x, y) => (y >= 3.5 ? PAL.slateMain : PAL.footCoral),
         );
       },
     );

@@ -32,7 +32,7 @@ import {
   sculptor,
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c10_amb_tundra_snowy_owl';
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
@@ -67,18 +67,18 @@ const ORAL_TONGUE = 0xe48892;
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'perch',
-  strideHz: 2.05,
-  sway: 0.048,
-  lateral: 0.015,
-  counter: 0.052,
+  strideHz: 1.44,
+  sway: 0.08,
+  lateral: 0.025,
+  counter: 0.08,
   tailLag: 0.45,
   crestLag: 0.22,
   breathHz: 0.54,
   breath: 0.01,
   curiosity: 0.44,
   windup: 0.22,
-  strike: 0.13,
-  recovery: 0.28,
+  strike: 0.18,
+  recovery: 0.32,
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -305,17 +305,21 @@ function fillFeatheredOwlFoot(point, heelX, heelZ) {
  * 5. Articulated Tundra White Snowy Owl Rig Builder (Lazy)
  * ========================================================================== */
 
-export function build(ctx = {}) {
-  const mouth = oralSculpt(BODY_PROFILE, {
-    hinge: [0, 40.6, 18],
-    lip: MOUTH_LIP,
-    tip: 22,
-    skin: shadeSnowyOwlPlumage,
-    gum: ORAL_GUM,
-    palate: ORAL_PALATE,
-    tongue: ORAL_TONGUE,
-  });
+const OWL_JOINT_LIMITS = Object.freeze({
+  neck: jointLimits('neck', false, { rx: [-0.4, 0.48], ry: [-0.72, 0.72], rz: [-0.24, 0.24], bend: 0.72 }),
+  head: jointLimits('head', false, { rx: [-0.42, 0.5], ry: [-0.85, 0.85], rz: [-0.26, 0.26], bend: 0.85 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.34], ry: [0, 0], rz: [0, 0] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.28, 0.28], ry: [-0.14, 0.14], rz: [-0.18, 0.5] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.28, 0.28], ry: [-0.14, 0.14], rz: [-0.5, 0.18] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.2, 0.2], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.2, 0.2], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.18, 0.18], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.18, 0.18], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.16, 0.16], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.16, 0.16], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+});
 
+export function build(ctx = {}) {
   const torsoToNeckPlug = loftSocketPlug(BODY_PROFILE, 7, 1, 0.2, 2);
   const neckToTorsoPlug = loftSocketPlug(BODY_PROFILE, 7, -1, 0.2, 2);
   const neckToHeadPlug = loftSocketPlug(BODY_PROFILE, 11, 1, 0.2, 2);
@@ -326,7 +330,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    limits: OWL_JOINT_LIMITS,
     solve(n, t, clip) {
       const isAir =
         clip === 'fly' ||
@@ -336,55 +340,33 @@ export function build(ctx = {}) {
         clip === 'land';
       const isStrike = clip === 'attack' || clip === 'attack_bite' || clip === 'special';
       const isRoar = clip === 'roar' || clip === 'attack_wing_gust';
+      const isWalk = clip === 'walk' || clip === 'run';
 
-      if (n.name.startsWith('wing_')) {
-        const s = n.name.includes('_R_') ? 1 : -1;
-        if (isAir || clip === 'attack_wing_gust') {
-          const flap =
-            clip === 'fly_glide'
-              ? 0.06 * Math.sin(t * 1.4)
-              : 0.58 * Math.sin(t * 5.4);
-          if (n.name.endsWith('_shoulder')) {
-            n.rotation.z += s * flap;
-          } else if (n.name.endsWith('_inner')) {
-            n.rotation.z += s * flap * 0.46;
-          } else if (n.name.endsWith('_wrist')) {
-            n.rotation.z += s * (flap * 0.38 - 0.06);
-          } else if (n.name.endsWith('_tip')) {
-            n.rotation.z += s * flap * 0.26;
-          }
-        } else {
-          // Broad snowy owl wings folded snugly like a thick white cloak
-          if (n.name.endsWith('_shoulder')) {
-            n.rotation.y -= s * 1.24;
-            n.rotation.z -= s * 0.62;
-          } else if (n.name.endsWith('_inner')) {
-            n.rotation.y += s * 0.26;
-          } else if (n.name.endsWith('_wrist')) {
-            n.rotation.y -= s * 0.44;
-            n.rotation.z -= s * 0.14;
-          } else if (n.name.endsWith('_tip')) {
-            n.rotation.y -= s * 0.18;
-          }
-        }
-      } else if (n.name === 'head') {
+      if (n.name === 'head') {
         if (clip === 'idle' || clip === 'graze') {
-          // Signature wide owl head swivel scanning the tundra
           n.rotation.y += 0.58 * Math.sin(t * 0.9);
           n.rotation.z += 0.1 * Math.sin(t * 1.3);
+        } else if (isWalk) {
+          n.rotation.x -= 0.12 * Math.sin(t * 14.0);
+          n.rotation.z += 0.1 * Math.sin(t * 7.0);
         } else if (isStrike) {
-          n.rotation.x += 0.32 * Math.sin(t * 6.0);
+          n.rotation.x += 0.34;
         }
       } else if (n.name === 'neck') {
         if (isAir) {
           n.rotation.x += 0.36;
         } else if (clip === 'graze') {
           n.rotation.x += 0.42;
+        } else if (isWalk) {
+          n.rotation.x += 0.14 * Math.sin(t * 14.0);
+        } else if (isStrike) {
+          n.rotation.x += 0.28;
         }
       } else if (n.name === 'jaw' && (isStrike || isRoar)) {
         n.rotation.x += 0.32 * (0.5 + 0.5 * Math.sin(t * 7.5));
-      } else if (n.name === 'tail' && isAir) {
-        n.rotation.x += 0.16;
+      } else if (n.name === 'tail') {
+        if (isAir) n.rotation.x += 0.16;
+        else if (isWalk) n.rotation.x -= 0.1 * Math.sin(t * 14.0);
       }
     },
   });
@@ -404,10 +386,9 @@ export function build(ctx = {}) {
     neckToHeadPlug.draw(loft, PLUME_SNOW);
   });
 
-  // 3. Head: Broad Rounded Facial Disc, Golden Eyes, Brow Feathers & Hooked Black Beak
+  // 3. Head: Broad Rounded Facial Disc, Golden Eyes, Brow Feathers & Clean Hooked Black Beak
   add('head', 'neck', [0, 43, 11], [-10, 36, 4], [10, 54, 24], ({ point, loft }) => {
-    loft(BODY_PROFILE, 11, 22, mouth.upper);
-    mouth.dentition({ point }, true);
+    loft(BODY_PROFILE, 11, 18, shadeSnowyOwlPlumage);
     headToNeckPlug.draw(loft, PLUME_SNOW);
 
     // Sculpt broad rounded facial disc rim and fluffy white cheek ruffs
@@ -424,6 +405,11 @@ export function build(ctx = {}) {
         point(sx * bx, 48, 18, PLUME_SNOW(sx * bx, 48, 18));
         point(sx * bx, 47, 18, PLUME_DOWN(sx * bx, 47, 18));
       }
+      // Fluffy white rictal bristle feathers framing the small hooked owl beak
+      for (let ry = 40; ry <= 43; ry += 1) {
+        point(sx * 2, ry, 18, PLUME_SNOW(sx * 2, ry, 18));
+        point(sx * 2, ry, 19, PLUME_SNOW(sx * 2, ry, 19));
+      }
       // Large piercing golden-yellow owl eyes with dark pupils
       for (let ey = 44; ey <= 46; ey += 1) {
         for (let ex = 3; ex <= 5; ex += 1) {
@@ -437,16 +423,32 @@ export function build(ctx = {}) {
       point(sx * 5, 51, 10, BAR_CHARCOAL(sx * 5, 51, 10));
     }
 
-    // Hooked obsidian beak tip curving cleanly downward
-    point(0, 39, 22, BEAK_OBSIDIAN(0, 39, 22));
+    // Compact, sharp, downward-hooked obsidian-black upper owl beak (no pink condyle block)
+    for (let z = 18; z <= 22; z += 1) {
+      const t = (z - 18) / 4;
+      const halfW = z <= 19 ? 1 : 0;
+      const yTop = Math.round(43.2 - t * 2.6);
+      const yBot = Math.round(41.0 - t * 2.8);
+      for (let x = -halfW; x <= halfW; x += 1) {
+        for (let y = yBot; y <= yTop; y += 1) {
+          const col = y === yTop && z <= 20 ? BEAK_HIGHLIGHT(x, y, z) : BEAK_OBSIDIAN(x, y, z);
+          point(x, y, z, col);
+        }
+      }
+    }
     point(0, 38, 22, BEAK_OBSIDIAN(0, 38, 22));
   });
 
-  // 4. Jaw: Articulated Lower Beak Mandible
-  add('jaw', 'head', [0, 40.5, 18], [-3, 37, 17], [3, 42, 22], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
-    loft(BODY_PROFILE, 18, 21, mouth.lower);
-    mouth.dentition({ point }, false);
+  // 4. Jaw: Compact Tucked Obsidian-Black Lower Beak Mandible
+  add('jaw', 'head', [0, 40, 18], [-2, 38, 17], [2, 41, 22], ({ point }) => {
+    for (let z = 17; z <= 20; z += 1) {
+      const halfW = z <= 18 ? 1 : 0;
+      for (let x = -halfW; x <= halfW; x += 1) {
+        const col = z === 17 ? PLUME_SNOW(x, 39, z) : BEAK_OBSIDIAN(x, 39, z);
+        point(x, 39, z, col);
+        if (z <= 19) point(x, 40, z, z === 17 ? PLUME_SNOW(x, 40, z) : BEAK_OBSIDIAN(x, 40, z));
+      }
+    }
   });
 
   // 5. Tail: Broad Layered White Owl Tail with Crisp Dark Brown Barring
@@ -466,60 +468,75 @@ export function build(ctx = {}) {
     }
   });
 
-  // 6. Strict 4-Segment Broad Folding Wings (`wing_{L,R}_shoulder -> inner -> wrist -> tip`)
+  // 6. Strict 4-Segment Solid Cloak-Like Folded Wings (`wing_{L,R}_shoulder -> inner -> wrist -> tip`)
+  // Hugs the plump upright owl torso snugly along -Z with crisp dark brown-charcoal barring.
   for (const [sideName, sx] of [
     ['L', -1],
     ['R', 1],
   ]) {
-    const shX = sx * 9;
-    const inX = sx * 16;
-    const wrX = sx * 27;
-    const tpX = sx * 38;
-    const endX = sx * 48;
+    const xPad = (a, b) => (sx < 0 ? [-b, -a] : [a, b]);
+    const shadeOwlWing = (px, py, pz, outer) => {
+      const isBar = outer && ((Math.floor((py - pz * 0.4) / 3) % 2 === 0) && ((Math.abs(pz) % 3) === 0));
+      if (isBar) return ((px + py) & 1) === 0 ? BAR_UMBER(px, py, pz) : BAR_CHARCOAL(px, py, pz);
+      return outer ? PLUME_SNOW(px, py, pz) : PLUME_DOWN(px, py, pz);
+    };
 
-    add(
-      `wing_${sideName}_shoulder`,
-      'torso',
-      [shX, 30, 1],
-      [Math.min(shX, inX) - 1, 25, -13],
-      [Math.max(shX, inX) + 1, 34, 6],
-      ({ point }) => {
-        fillBroadOwlWingSegment(point, shX, inX, 31, 4, 3, 14, 15, 3, false);
-      },
-    );
+    const [sx0, sx1] = xPad(7, 14);
+    add(`wing_${sideName}_shoulder`, 'torso', [sx * 10, 30, 3], [sx0, 21, -4], [sx1, 38, 8], ({ point }) => {
+      for (let z = -3; z <= 6; z += 1) {
+        const t = (6 - z) / 9;
+        const [cy, rx] = BODY_PROFILE(z);
+        const yBot = Math.round(cy - 3.6 - t * 1.4);
+        const yTop = Math.round(cy + 6.4 - t * 0.4);
+        for (let y = yBot; y <= yTop; y += 1) {
+          const bulge = Math.max(0, 1.8 - Math.abs(y - (yBot + yTop) * 0.5) * 0.24);
+          const xOut = Math.round(rx + 0.4 + bulge);
+          for (let d = 0; d <= 2; d += 1) {
+            point(sx * (xOut - d), y, z, shadeOwlWing(sx * (xOut - d), y, z, d === 0));
+          }
+        }
+      }
+    });
 
-    add(
-      `wing_${sideName}_inner`,
-      `wing_${sideName}_shoulder`,
-      [inX, 30, 0],
-      [Math.min(inX, wrX) - 1, 25, -15],
-      [Math.max(inX, wrX) + 1, 34, 5],
-      ({ point }) => {
-        fillBroadOwlWingSegment(point, inX, wrX, 31, 3, 2, 15, 14, 3, false);
-      },
-    );
+    const [ix0, ix1] = xPad(6, 14);
+    add(`wing_${sideName}_inner`, `wing_${sideName}_shoulder`, [sx * 10, 27, -2], [ix0, 17, -10], [ix1, 35, 0], ({ point }) => {
+      for (let z = -9; z <= -1; z += 1) {
+        const t = (-1 - z) / 8;
+        const [cy, rx] = BODY_PROFILE(z);
+        const yBot = Math.round(cy - 4.2 + t * 0.6);
+        const yTop = Math.round(cy + 5.8 - t * 1.2);
+        for (let y = yBot; y <= yTop; y += 1) {
+          const bulge = Math.max(0, 1.8 - Math.abs(y - (yBot + yTop) * 0.5) * 0.24);
+          const xOut = Math.round(rx + 0.6 + bulge);
+          for (let d = 0; d <= 2; d += 1) {
+            point(sx * (xOut - d), y, z, shadeOwlWing(sx * (xOut - d), y, z, d === 0));
+          }
+        }
+      }
+    });
 
-    add(
-      `wing_${sideName}_wrist`,
-      `wing_${sideName}_inner`,
-      [wrX, 30, -1],
-      [Math.min(wrX, tpX) - 1, 26, -16],
-      [Math.max(wrX, tpX) + 1, 34, 3],
-      ({ point }) => {
-        fillBroadOwlWingSegment(point, wrX, tpX, 31, 2, 0, 14, 11, 2, false);
-      },
-    );
+    const [wx0, wx1] = xPad(4, 13);
+    add(`wing_${sideName}_wrist`, `wing_${sideName}_inner`, [sx * 9, 22, -8], [wx0, 14, -16], [wx1, 29, -6], ({ point }) => {
+      for (let z = -15; z <= -7; z += 1) {
+        const t = (-7 - z) / 8;
+        const [cy, rx] = BODY_PROFILE(Math.max(-15, z));
+        const yBot = Math.round(cy - 3.2 + t * 1.0);
+        const yTop = Math.round(cy + 4.4 - t * 1.6);
+        const xOut = Math.round(rx + 0.9 - t * 0.3);
+        for (let y = yBot; y <= yTop; y += 1) {
+          for (let d = 0; d <= 2; d += 1) {
+            point(sx * (xOut - d), y, z, shadeOwlWing(sx * (xOut - d), y, z, d === 0));
+          }
+        }
+      }
+    });
 
-    add(
-      `wing_${sideName}_tip`,
-      `wing_${sideName}_wrist`,
-      [tpX, 30, -2],
-      [Math.min(tpX, endX) - 1, 27, -16],
-      [Math.max(tpX, endX) + 1, 33, 1],
-      ({ point }) => {
-        fillBroadOwlWingSegment(point, tpX, endX, 31, 0, -3, 11, 5, 2, true);
-      },
-    );
+    const [tx0, tx1] = xPad(2, 10);
+    add(`wing_${sideName}_tip`, `wing_${sideName}_wrist`, [sx * 6, 18, -14], [tx0, 11, -22], [tx1, 24, -12], ({ point }) => {
+      fillTaperedTube(point, sx * 6.0, 18.6, -13.4, sx * 3.8, 15.2, -20.8, 2.3, 1.2, (x, y, z) =>
+        shadeOwlWing(x, y, z, true),
+      );
+    });
   }
 
   // 7. Heavily Feathered Raptor Legs & Strong Curved Black Talons (Grounded at y = 0)
@@ -580,7 +597,7 @@ export function build(ctx = {}) {
  * ========================================================================== */
 
 export const DEFAULT_BOUNDS = Object.freeze({
-  width: 1.05,
+  width: 0.34,
   height: 0.6,
   depth: 0.56,
 });
