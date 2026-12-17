@@ -14,12 +14,22 @@ import { forageRequests } from '../ai/ecology/ForageRequests.js';
 import { rollCamp } from '../ai/ecology/VariantSpawner.js';
 import { createCharacter } from '../rules/DnD5eCombatAndSpells.js';
 import { buildSlimeExemplar } from '../core/creature_motion/SlimeExemplar.js';
+import { projectCampPressure } from '../domain/world/DormantRegion.js';
+import { regionSubjectKey } from '../world/regions/RegionSubjectKey.js';
 
 const distance = (a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const plainPoint = p => p && Number.isFinite(p.x) && Number.isFinite(p.z)
   ? { x: p.x, y: Number.isFinite(p.y) ? p.y : 0, z: p.z } : null;
+const cleanZero = v => (v === 0 ? 0 : v);
 const DEFAULT_FORAGE_SPEED_MPS = 1.55;
 const MAX_FORAGE_HISTORY = 1024;
+const DEFAULT_ACTOR_LIST_LIMIT = 16;
+const MAX_ACTOR_LIST_LIMIT = 64;
+const DEFAULT_ACTOR_LIST_RADIUS_M = 48;
+const MAX_ACTOR_LIST_RADIUS_M = 140;
+const MAX_CAMP_RECEIPTS = 64;
+const EMPTY_ACTORS = Object.freeze([]);
+const LOCOMOTION_CLIPS = new Set(['walk', 'run', 'prowl', 'backstep', 'swim', 'fly_flap', 'fly_glide']);
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const RETRYABLE_FORAGE_REASONS = new Set([
   'out_of_range', 'not_arrived', 'too_far', 'stale', 'busy', 'occupied', 'lost_reservation', 'source_conflict',
@@ -40,6 +50,121 @@ const compareCodePoint = (a, b) => {
   }
   return a.length < b.length ? -1 : 1;
 };
+
+function readOwnData(obj, key) {
+  if (!obj || typeof obj !== 'object' || DANGEROUS_KEYS.has(key)) return { ok: true, value: undefined };
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return { ok: true, value: undefined };
+  if (!desc.enumerable || !hasOwn(desc, 'value')) return { ok: false, value: undefined };
+  return { ok: true, value: desc.value };
+}
+
+function isThenable(value) {
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return false;
+  if (hasOwn(value, 'then')) {
+    const desc = Object.getOwnPropertyDescriptor(value, 'then');
+    return Boolean(desc && hasOwn(desc, 'value') && typeof desc.value === 'function');
+  }
+  try {
+    return typeof value.then === 'function';
+  } catch {
+    return false;
+  }
+}
+
+function readActorListQuery(raw, defaultDomainId, defaultFloorId) {
+  const input = raw === undefined ? {} : raw;
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) return null;
+  const proto = Object.getPrototypeOf(input);
+  if (proto !== Object.prototype && proto !== null) return null;
+  for (const k of Reflect.ownKeys(input)) {
+    if (typeof k !== 'string' || DANGEROUS_KEYS.has(k)) return null;
+  }
+  const cField = readOwnData(input, 'center');
+  if (!cField.ok || !cField.value || typeof cField.value !== 'object' || Array.isArray(cField.value)) return null;
+  const cx = readOwnData(cField.value, 'x');
+  const cy = readOwnData(cField.value, 'y');
+  const cz = readOwnData(cField.value, 'z');
+  if (!cx.ok || !cy.ok || !cz.ok || typeof cx.value !== 'number' || !Number.isFinite(cx.value) ||
+      typeof cz.value !== 'number' || !Number.isFinite(cz.value)) return null;
+  const yVal = cy.value === undefined ? 0 : cy.value;
+  if (typeof yVal !== 'number' || !Number.isFinite(yVal)) return null;
+
+  const dField = readOwnData(input, 'domainId');
+  const fField = readOwnData(input, 'floorId');
+  const lField = readOwnData(input, 'limit');
+  const mField = readOwnData(input, 'maxDistanceM');
+  const rField = readOwnData(input, 'radiusM');
+  if (!dField.ok || !fField.ok || !lField.ok || !mField.ok || !rField.ok) return null;
+
+  const domainId = dField.value === undefined ? defaultDomainId : dField.value;
+  const floorId = fField.value === undefined ? defaultFloorId : fField.value;
+  if (!Number.isSafeInteger(domainId) || !Number.isSafeInteger(floorId)) return null;
+
+  const rawLimit = lField.value === undefined ? DEFAULT_ACTOR_LIST_LIMIT : lField.value;
+  if (!Number.isSafeInteger(rawLimit) || rawLimit < 0) return null;
+  const limit = Math.min(rawLimit, MAX_ACTOR_LIST_LIMIT);
+
+  const rawRadius = mField.value !== undefined ? mField.value : rField.value;
+  const radiusVal = rawRadius === undefined ? DEFAULT_ACTOR_LIST_RADIUS_M : rawRadius;
+  if (typeof radiusVal !== 'number' || !Number.isFinite(radiusVal) || radiusVal < 0) return null;
+  const radius = Math.min(radiusVal, MAX_ACTOR_LIST_RADIUS_M);
+
+  return {
+    cx: cleanZero(cx.value),
+    cy: cleanZero(yVal),
+    cz: cleanZero(cz.value),
+    domainId: cleanZero(domainId),
+    floorId: cleanZero(floorId),
+    limit,
+    radius,
+  };
+}
+
+function readSpatialRevisionFrom(spatial) {
+  if (!spatial || typeof spatial !== 'object') return undefined;
+  try {
+    if (typeof spatial.getRevision === 'function') {
+      const rev = spatial.getRevision();
+      return Number.isSafeInteger(rev) ? rev : undefined;
+    }
+    const rev = spatial.revision;
+    return Number.isSafeInteger(rev) ? rev : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function failClosedSightProbe() {
+  return Object.freeze({ ok: false, visible: false, reason: 'unverified' });
+}
+
+function resolveSpatialPort(game, ports) {
+  if (hasOwn(ports, 'spatial')) return ports.spatial ?? null;
+  return game?.worldPorts?.spatial ?? null;
+}
+
+function resolveEffectivePort(game, ports) {
+  const ecologyFlag = typeof ports.seed?.ecology === 'boolean'
+    ? ports.seed.ecology
+    : (typeof game?.worldPorts?.seed?.ecology === 'boolean' ? game.worldPorts.seed.ecology : undefined);
+  if (ecologyFlag === false) return null;
+  if (hasOwn(ports, 'effective')) {
+    return typeof ports.effective === 'function' ? ports.effective : null;
+  }
+  if (typeof ports.getEffective === 'function') return ports.getEffective;
+  if (ecologyFlag === true) {
+    if (typeof game?.worldPorts?.effective === 'function') return game.worldPorts.effective;
+    if (typeof game?.worldPorts?.getEffective === 'function') return game.worldPorts.getEffective;
+    if (typeof game?.worldBinding?.inspectActor === 'function') {
+      return id => {
+        const proj = game.worldBinding?.inspectActor?.(id);
+        return proj && proj.ok !== false ? proj : null;
+      };
+    }
+  }
+  return null;
+}
 
 function rememberBounded(set, key, limit) {
   if (set.has(key)) return;
@@ -98,9 +223,11 @@ function readForageResult(raw) {
       out[k] = list;
     }
   }
-  if (hasOwn(raw, 'remaining') && raw.remaining !== undefined) {
-    if (!Number.isSafeInteger(raw.remaining) || raw.remaining < 0) return null;
-    out.remaining = raw.remaining === 0 ? 0 : raw.remaining;
+  for (const k of ['remaining', 'amount', 'day']) {
+    if (hasOwn(raw, k) && raw[k] !== undefined) {
+      if (!Number.isSafeInteger(raw[k]) || raw[k] < 0) return null;
+      out[k] = raw[k] === 0 ? 0 : raw[k];
+    }
   }
   for (const k of ['gameSec', 'readyAtMs']) {
     if (hasOwn(raw, k) && raw[k] !== undefined) {
@@ -154,6 +281,10 @@ function topologyFor(graph) {
 }
 
 export class WildernessStream {
+  #seenParley = new Map();
+  #campForageReceipts = new Map();
+  #campPopulationBaseline = new Map();
+
   constructor(game,ports = {}) {
     this.game = game;
     this.graph = game.worldDirector?.macroGraph ?? game.macroGraph;
@@ -164,10 +295,15 @@ export class WildernessStream {
     this.entities = new Map();
     this.awaitingVisual = new Set();
     this.goals = new Map();
+    this.parleyOutcomes = new Map();
     this.sites = new Map();
     this.siteRegions = new Map();
     this.siteKey = null;
     this.lastFrame = null;
+    this.lastSpatialRevision = undefined;
+    this.lastPressureError = null;
+    this.pressureErrors = new Map();
+    this.hidden = false;
     this.forageEnabled = ports.forageRequests !== false;
     this.forageQueue = [];
     this.forageInFlight = new Map();
@@ -177,13 +313,24 @@ export class WildernessStream {
     this.lastForageTick = null;
     this.foodEnabled = ports.observeFood !== false && (ports.siteGeneration?.enabled === true ||
       ports.sharePlantFood === true || typeof ports.siteFoodSource === 'function');
+    this.spatial = resolveSpatialPort(game, ports);
+    this.sightProbe = this.spatial
+      ? (typeof this.spatial.check === 'function' ? this.spatial.check : failClosedSightProbe)
+      : null;
+    this.effective = resolveEffectivePort(game, ports);
     const worldId = this.siteWorldId();
+    const domainId = Number.isSafeInteger(ports.domainId) ? cleanZero(ports.domainId) : 0;
+    const floorId = Number.isSafeInteger(ports.floorId) ? cleanZero(ports.floorId) : 0;
     const species=ports.species ?? families.residents;
     this.species=species;
     const familyPorts = this.foodEnabled
       ? {
         ...ports,
         worldId,
+        domainId,
+        floorId,
+        effective: this.effective,
+        sightProbe: this.sightProbe,
         observeWild: id => {
           const origin = typeof ports.wildActorPos === 'function'
             ? ports.wildActorPos(id)
@@ -191,25 +338,45 @@ export class WildernessStream {
           return [...(ports.observeWild?.(id) ?? []), ...this.foodCuesFor(id, origin, 24)];
         },
       }
-      : { ...ports, worldId };
+      : { ...ports, worldId, domainId, floorId, effective: this.effective, sightProbe: this.sightProbe };
     this.population=new FamilyRuntime(familyPorts,this.roll);
     this.loadouts=ports.loadouts ?? ((id,biome,tier,actor)=>catalogLoadout(species[id],biome,tier,actor,this.roll));
     this.camps = new CampSimulation({roll:this.roll,species,loadouts:this.loadouts,worldId,
       duties:ports.species?undefined:this.population.duties.bind(this.population),
+      ...(typeof ports.campReachable === 'function' ? { reachable: ports.campReachable } : {}),
       ready:(id,skill)=>game.unifiedWorld?.battle?.ready(id,skill) ?? true,
+      effective: this.effective,
+      sightProbe: this.sightProbe,
       observe:id=>{
-        const cues=this.players.filter(p=>p.alive).map(p=>({kind:'sight',sourceId:p.actorId,origin:p.pos,simMs:this.simMs,
-          crouch:p.stealth,occlusion:!worldSight(game,this.entities.get(id)?.unit.position,p.pos,ports.visible)}));
-        if (this.foodEnabled) {
-          const pos=this.entities.get(id)?.unit.position;
-          if (pos) cues.push(...this.foodCuesFor(id,pos,12));
+        const origin=this.entities.get(id)?.unit.position;
+        const rev=this.lastSpatialRevision;
+        const cues=this.players.filter(p=>p.alive).map(p=>{
+          const cue={
+            kind:'sight',sourceId:p.actorId,origin:p.pos,simMs:this.simMs,crouch:p.stealth,
+            ...(Number.isSafeInteger(p.domainId) ? { domainId: p.domainId } : {}),
+            ...(Number.isSafeInteger(p.floorId) ? { floorId: p.floorId } : {}),
+            ...(Number.isSafeInteger(rev) ? { spatialRevision: rev } : {}),
+          };
+          // When a spatial sight probe is installed, let CampPerception invoke it so
+          // occluded, cross-floor, cross-domain, stale, and unverified stay distinct.
+          if (!this.sightProbe) {
+            cue.occlusion=!worldSight(game,origin,p.pos,ports.visible);
+          }
+          return cue;
+        });
+        if (typeof ports.observeCamp === 'function') {
+          const extra = ports.observeCamp(id);
+          if (Array.isArray(extra)) cues.push(...extra);
+        }
+        if (this.foodEnabled && origin) {
+          cues.push(...this.foodCuesFor(id,origin,12));
         }
         return cues;
       },
     });
   }
 
-  stream(pos) {
+  stream(pos, frame = this.lastFrame) {
     if (!this.graph?.sampleMacro) return;
     const tile = v=>Math.floor(v/250), x=tile(pos.x), z=tile(pos.z);
     const tide=this.ports.tide?.() ?? {isLowTide:gameLowTide(this.game)};
@@ -236,13 +403,18 @@ export class WildernessStream {
         densityByRing:this.ports.densityByRing ?? {R1:0.15,R2:3,R3:7}}));
     }
     const wanted = new Set(spawns.map(s=>s.campId));
-    for (const id of this.mounted) if (!wanted.has(id)) {
+    for (const id of [...this.mounted]) if (!wanted.has(id)) {
+      this.#syncCampPressure(id, 'unmount', frame);
       this.dormant.set(id,this.camps.unmount(id));
       this.mounted.delete(id);
+      this.parleyOutcomes.delete(id);
+      this.#seenParley.delete(id);
+      this.#campPopulationBaseline.delete(id);
     }
     const claimed = this.camps.serialize().data.lords.map(l=>l.family);
     for (const s of spawns) if (!this.mounted.has(s.campId)) {
       let roster = this.dormant.get(s.campId);
+      const isRemount = Boolean(roster);
       if (!roster) {
         const opts = {roll:this.roll,species:this.ports.species??families.camps,loadouts:this.loadouts,
           tierWeights:this.ports.tierWeights,worldRarity:{claimedWorldUniques:claimed}};
@@ -274,6 +446,7 @@ export class WildernessStream {
       this.camps.mount(s,roster);
       this.dormant.delete(s.campId);
       this.mounted.add(s.campId);
+      this.#syncCampPressure(s.campId, isRemount ? 'remount' : 'mount', frame);
     }
     }
     if (sitesStale) this.streamSites(x,z,tide,sampleTerrain,key);
@@ -382,14 +555,379 @@ export class WildernessStream {
   foodCuesFor(actorId,origin,maxDistanceM) {
     const pt = !this.disposed ? plainPoint(origin) : null;
     if (!pt) return [];
-    const canSee = p => worldSight(this.game, pt, p, this.ports.visible);
+    const domainId = Number.isSafeInteger(this.lastFrame?.domainId) ? this.lastFrame.domainId
+      : (Number.isSafeInteger(this.ports.domainId) ? this.ports.domainId : undefined);
+    const floorId = Number.isSafeInteger(this.lastFrame?.floorId) ? this.lastFrame.floorId
+      : (Number.isSafeInteger(this.ports.floorId) ? this.ports.floorId : undefined);
+    const canSee = this.spatial
+      ? p => worldSight(this.game, pt, p, this.ports.visible, {
+        spatial: this.spatial,
+        strict: true,
+        ...(domainId !== undefined ? { domainId } : {}),
+        ...(floorId !== undefined ? { floorId } : {}),
+        ...(Number.isSafeInteger(this.lastSpatialRevision) ? { revision: this.lastSpatialRevision } : {}),
+      })
+      : p => worldSight(this.game, pt, p, this.ports.visible);
     const observedAt = this.lastFrame ? resolveFrameGameSec(this.lastFrame) : 0;
-    const res = this.nearbyFood(pt, { maxDistanceM, frame: this.lastFrame, simMs: this.simMs, observedAt, canSee });
+    const res = this.nearbyFood(pt, {
+      maxDistanceM, frame: this.lastFrame, simMs: this.simMs, observedAt, canSee, domainId, floorId,
+    });
     return res.entries.map(e => ({
       ...e.cue,
       observedAt: e.known.observedAt,
       expiresAt: e.known.expiresAt,
+      ...(Number.isSafeInteger(this.lastSpatialRevision) ? { spatialRevision: this.lastSpatialRevision } : {}),
     }));
+  }
+
+  #readSpatialRevision(frame) {
+    if (Number.isSafeInteger(frame?.spatialRevision)) return frame.spatialRevision;
+    return readSpatialRevisionFrom(this.spatial);
+  }
+
+  #pressurePort() {
+    const dormantFlag = typeof this.ports.seed?.dormant === 'boolean'
+      ? this.ports.seed.dormant
+      : (typeof this.game?.worldPorts?.seed?.dormant === 'boolean' ? this.game.worldPorts.seed.dormant : undefined);
+    if (dormantFlag === false) return null;
+    const port = hasOwn(this.ports, 'pressure')
+      ? this.ports.pressure
+      : (dormantFlag === true ? this.game?.worldPorts?.pressure : null);
+    if (port && typeof port === 'object' && typeof port.read === 'function' && typeof port.commit === 'function') {
+      return port;
+    }
+    return null;
+  }
+
+  #currentDay(frame, summary = null) {
+    if (Number.isSafeInteger(frame?.date?.day) && frame.date.day >= 0) return cleanZero(frame.date.day);
+    try {
+      const calDay = this.game?.worldClock?.getCalendarDate?.()?.day;
+      if (Number.isSafeInteger(calDay) && calDay >= 0) return cleanZero(calDay);
+    } catch {
+      // Ignore clock errors and fall back to summary.
+    }
+    if (Number.isSafeInteger(summary?.lastDay) && summary.lastDay >= 0) return cleanZero(summary.lastDay);
+    return null;
+  }
+
+  #recordCampForageReceipt(entry, parsed) {
+    if (!entry.campId || !this.#pressurePort()) return;
+    const day = parsed.day !== undefined ? parsed.day : this.#currentDay(this.lastFrame);
+    if (day === null) return;
+    const receiptId = parsed.eventId ?? entry.commandId;
+    let list = this.#campForageReceipts.get(entry.campId);
+    if (!list) {
+      list = [];
+      this.#campForageReceipts.set(entry.campId, list);
+    }
+    if (list.some(r => r.receiptId === receiptId)) return;
+    if (list.length >= MAX_CAMP_RECEIPTS) {
+      this.#setPressureError(entry.campId, 'too_many_receipts');
+      return;
+    }
+    list.push({
+      receiptId,
+      commandId: entry.commandId,
+      ...(parsed.eventId !== undefined ? { eventId: parsed.eventId } : {}),
+      day,
+      amount: parsed.amount !== undefined ? parsed.amount : 1,
+      ok: true,
+      committed: true,
+      outcome: 'granted',
+      authority: this.#authority(this.lastFrame),
+      replay: false,
+      kind: 'forage_receipt',
+      worldId: entry.worldId,
+      campId: entry.campId,
+      actorId: entry.actorId,
+      siteKey: entry.siteKey,
+    });
+  }
+
+  #collectCampReceipts(regionKey, campId) {
+    const out = [];
+    const seen = new Set();
+    const local = this.#campForageReceipts.get(campId);
+    if (local) {
+      for (const r of local) {
+        if (!seen.has(r.receiptId)) {
+          seen.add(r.receiptId);
+          out.push(r);
+        }
+      }
+    }
+    if (typeof this.ports.campReceipts === 'function') {
+      try {
+        const extra = this.ports.campReceipts(regionKey, campId);
+        if (Array.isArray(extra)) {
+          for (const r of extra) {
+            if (!r || typeof r !== 'object') continue;
+            const rid = r.receiptId ?? r.eventId ?? r.commandId;
+            if (typeof rid === 'string' && seen.has(rid)) continue;
+            if (typeof rid === 'string') seen.add(rid);
+            out.push(r);
+          }
+        }
+      } catch {
+        this.#setPressureError(campId, 'camp_receipts_failed');
+      }
+    }
+    return out;
+  }
+
+  #pruneCampReceipts(campId, committedDay, dayReceiptIds) {
+    const local = this.#campForageReceipts.get(campId);
+    if (!local || !local.length) return;
+    const keptIds = new Set(Array.isArray(dayReceiptIds) ? dayReceiptIds : []);
+    const remaining = local.filter(r => r.day > committedDay || (r.day === committedDay && !keptIds.has(r.receiptId)));
+    if (remaining.length) this.#campForageReceipts.set(campId, remaining);
+    else this.#campForageReceipts.delete(campId);
+  }
+
+  #setPressureError(campId, reason) {
+    this.lastPressureError = reason;
+    if (isTrimmedString(campId)) setBounded(this.pressureErrors, campId, reason, MAX_FORAGE_HISTORY);
+  }
+
+  #clearPressureError(campId) {
+    if (isTrimmedString(campId)) this.pressureErrors.delete(campId);
+    if (!this.pressureErrors.size) {
+      this.lastPressureError = null;
+    } else {
+      let latest = null;
+      for (const value of this.pressureErrors.values()) latest = value;
+      this.lastPressureError = latest;
+    }
+  }
+
+  #syncCampPressure(campId, mode, frame) {
+    const pressure = this.#pressurePort();
+    if (!pressure) return null;
+    if (this.#authority(frame) === 'guest' || frame?.paused === true) return null;
+    const summary = this.camps.campSummary(campId);
+    if (!summary) return null;
+    const day = this.#currentDay(frame, summary);
+    if (day === null) {
+      this.#setPressureError(campId, 'invalid_day');
+      return null;
+    }
+    const worldId = isTrimmedString(frame?.worldId) ? frame.worldId : this.siteWorldId();
+    const domainId = Number.isSafeInteger(frame?.domainId) ? cleanZero(frame.domainId)
+      : (Number.isSafeInteger(this.ports.domainId) ? cleanZero(this.ports.domainId) : 0);
+    const floorId = Number.isSafeInteger(frame?.floorId) ? cleanZero(frame.floorId)
+      : (Number.isSafeInteger(this.ports.floorId) ? cleanZero(this.ports.floorId) : 0);
+    const rk = regionSubjectKey({ worldId, domainId, floorId, regionId: summary.regionId }, worldId);
+    if (!rk || rk.ok === false) {
+      this.#setPressureError(campId, rk?.reason ?? 'invalid_region_key');
+      return null;
+    }
+    const regionKey = rk.encoded;
+    let previous;
+    try {
+      previous = pressure.read(regionKey, campId);
+    } catch {
+      this.#setPressureError(campId, 'pressure_read_failed');
+      return null;
+    }
+    if (isThenable(previous)) {
+      if (typeof previous.catch === 'function') previous.catch(() => {});
+      this.#setPressureError(campId, 'async_pressure_port');
+      return null;
+    }
+    if (previous === undefined) previous = null;
+    if (previous !== null && typeof previous === 'object') {
+      const okField = readOwnData(previous, 'ok');
+      if (okField.ok && okField.value === false) {
+        const reasonField = readOwnData(previous, 'reason');
+        this.#setPressureError(
+          campId,
+          reasonField.ok && typeof reasonField.value === 'string' ? reasonField.value : 'pressure_read_failed',
+        );
+        return null;
+      }
+    }
+    // On first fresh mount with no stored baseline, skip eager sparse writes and
+    // record the live count so a later confirmed same-day loss is distinguishable.
+    if (mode === 'mount' && previous === null) {
+      this.#campPopulationBaseline.set(campId, {
+        day,
+        livingCount: summary.livingCount,
+        eaterCount: summary.eaterCount,
+      });
+      return null;
+    }
+    const receipts = this.#collectCampReceipts(regionKey, campId);
+    const proj = projectCampPressure(summary, {
+      day,
+      previous,
+      worldId,
+      regionKey,
+      ...(receipts.length ? { receipts } : {}),
+    });
+    if (!proj || proj.ok === false) {
+      this.#setPressureError(campId, proj?.reason ?? 'invalid_pressure_projection');
+      return null;
+    }
+    const baseline = this.#campPopulationBaseline.get(campId);
+    const popChangedSameDay = Boolean(
+      mode === 'unmount' &&
+      previous !== null &&
+      proj.day === previous.day &&
+      (summary.eaterCount !== previous.value.eaterCount || summary.livingCount !== previous.value.livingCount) &&
+      baseline &&
+      baseline.day <= proj.day &&
+      baseline.livingCount === previous.value.livingCount &&
+      baseline.eaterCount === previous.value.eaterCount,
+    );
+    if (proj.needsWrite) {
+      let res;
+      try {
+        res = popChangedSameDay
+          ? pressure.commit(regionKey, campId, proj.expectedDay, proj.next, { allowPopulationChange: true })
+          : pressure.commit(regionKey, campId, proj.expectedDay, proj.next);
+      } catch {
+        this.#setPressureError(campId, 'pressure_commit_failed');
+        return null;
+      }
+      if (isThenable(res)) {
+        if (typeof res.catch === 'function') res.catch(() => {});
+        this.#setPressureError(campId, 'async_pressure_port');
+        return null;
+      }
+      if (!res || res.ok !== true) {
+        this.#setPressureError(campId, typeof res?.reason === 'string' ? res.reason : 'pressure_commit_failed');
+        return null;
+      }
+      this.#pruneCampReceipts(campId, proj.day, proj.value.dayReceiptIds);
+    }
+    this.#clearPressureError(campId);
+    if (mode !== 'unmount') {
+      if (proj.eaterCount > 0) this.camps.applyCampHunger(campId, proj.hunger);
+      this.#campPopulationBaseline.set(campId, {
+        day: proj.day,
+        livingCount: summary.livingCount,
+        eaterCount: summary.eaterCount,
+      });
+    }
+    return proj;
+  }
+
+  #syncParleyOutcomes() {
+    for (const campId of this.mounted) {
+      const raw = this.camps.parleyOutcome(campId);
+      if (!raw) {
+        this.parleyOutcomes.delete(campId);
+        this.#seenParley.delete(campId);
+        continue;
+      }
+      const sig = JSON.stringify([
+        raw.actorId, raw.outcome, raw.simMs, raw.paidGp, raw.choice ?? null, raw.consequence ?? null,
+      ]);
+      if (this.#seenParley.get(campId) === sig) continue;
+      this.#seenParley.set(campId, sig);
+      const entry = Object.freeze({ campId, ...raw });
+      this.parleyOutcomes.set(campId, entry);
+      if (this.offer) {
+        const offerCamp = this.entities.get(this.offer.actorId)?.unit?.campId;
+        if ((offerCamp === campId || this.offer.actorId === raw.actorId) && !this.camps.campSummary(campId)?.hasOffer) {
+          this.offer = null;
+        }
+      }
+      const peaceful = raw.outcome === 'truce' || raw.outcome === 'surrender';
+      for (const e of this.entities.values()) {
+        if (e.unit?.campId !== campId) continue;
+        e.campParleyOutcome = entry;
+        if (peaceful && !this.game?.combat?.inCombat && e.kind === 'enemy') {
+          e.kind = 'camp_resident';
+        }
+      }
+      if (typeof this.ports.onParleyOutcome === 'function') {
+        try {
+          this.ports.onParleyOutcome(entry);
+        } catch {
+          // Isolate listener errors from camp simulation state.
+        }
+      }
+    }
+  }
+
+  parleyOutcome(campId) {
+    if (this.disposed || !isTrimmedString(campId) || !this.mounted.has(campId)) return null;
+    const raw = this.camps.parleyOutcome(campId);
+    if (!raw) return null;
+    const cached = this.parleyOutcomes.get(campId);
+    if (cached && cached.actorId === raw.actorId && cached.outcome === raw.outcome &&
+        cached.simMs === raw.simMs && cached.paidGp === raw.paidGp &&
+        cached.choice === raw.choice && cached.consequence === raw.consequence) {
+      return cached;
+    }
+    return Object.freeze({ campId, ...raw });
+  }
+
+  listActors(query) {
+    if (this.disposed || this.hidden) return EMPTY_ACTORS;
+    const streamDomain = Number.isSafeInteger(this.lastFrame?.domainId) ? cleanZero(this.lastFrame.domainId)
+      : (Number.isSafeInteger(this.ports.domainId) ? cleanZero(this.ports.domainId) : 0);
+    const streamFloor = Number.isSafeInteger(this.lastFrame?.floorId) ? cleanZero(this.lastFrame.floorId)
+      : (Number.isSafeInteger(this.ports.floorId) ? cleanZero(this.ports.floorId) : 0);
+    const q = readActorListQuery(query, streamDomain, streamFloor);
+    if (!q || q.limit === 0) return EMPTY_ACTORS;
+    const radiusSq = q.radius * q.radius;
+    const rows = [];
+    const seen = new Set();
+    for (const [actorId, ent] of this.entities) {
+      if (!ent || ent.removed === true || ent.visible === false || ent.mesh?.visible === false) continue;
+      const unit = ent.unit;
+      if (!unit || unit.alive === false || unit.hp <= 0) continue;
+      const entDomain = Number.isSafeInteger(unit.domainId) ? cleanZero(unit.domainId)
+        : (Number.isSafeInteger(ent.domainId) ? cleanZero(ent.domainId) : streamDomain);
+      const entFloor = Number.isSafeInteger(unit.floorId) ? cleanZero(unit.floorId)
+        : (Number.isSafeInteger(ent.floorId) ? cleanZero(ent.floorId) : streamFloor);
+      if (entDomain !== q.domainId || entFloor !== q.floorId) continue;
+      const pt = plainPoint(unit.position ?? ent.mesh?.position);
+      if (!pt) continue;
+      const dx = pt.x - q.cx;
+      const dz = pt.z - q.cz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 > radiusSq) continue;
+      seen.add(actorId);
+      rows.push({
+        d2,
+        key: actorId,
+        entry: Object.freeze({
+          key: actorId,
+          position: Object.freeze({ x: cleanZero(pt.x), y: cleanZero(pt.y), z: cleanZero(pt.z) }),
+          domainId: entDomain,
+          floorId: entFloor,
+        }),
+      });
+    }
+    const wildDomain = Number.isSafeInteger(this.ports.domainId) ? cleanZero(this.ports.domainId) : 0;
+    const wildFloor = Number.isSafeInteger(this.ports.floorId) ? cleanZero(this.ports.floorId) : 0;
+    if (q.domainId === wildDomain && q.floorId === wildFloor && typeof this.population?.listActors === 'function') {
+      const wildRows = this.population.listActors({
+        center: { x: q.cx, y: q.cy, z: q.cz },
+        domainId: wildDomain,
+        floorId: wildFloor,
+        limit: q.limit,
+        maxDistanceM: q.radius,
+      });
+      for (let i = 0; i < wildRows.length; i += 1) {
+        const entry = wildRows[i];
+        if (seen.has(entry.key)) continue;
+        seen.add(entry.key);
+        const dx = entry.position.x - q.cx;
+        const dz = entry.position.z - q.cz;
+        rows.push({ d2: dx * dx + dz * dz, key: entry.key, entry });
+      }
+    }
+    if (!rows.length) return EMPTY_ACTORS;
+    rows.sort((a, b) => (a.d2 - b.d2) || compareCodePoint(a.key, b.key));
+    const countOut = Math.min(rows.length, q.limit);
+    const out = new Array(countOut);
+    for (let i = 0; i < countOut; i += 1) out[i] = rows[i].entry;
+    return Object.freeze(out);
   }
 
   #authority(frame) {
@@ -586,6 +1124,7 @@ export class WildernessStream {
         actorId: request.actorId,
         siteKey: request.siteKey,
         source: meta.source,
+        campId: meta.source === 'camp' ? (this.entities.get(request.actorId)?.unit?.campId ?? null) : null,
         decisionId: meta.decisionId,
         commandId: request.commandId,
         worldId: meta.worldId,
@@ -661,6 +1200,7 @@ export class WildernessStream {
       if (parsed.replay === true || parsed.idempotentReplay === true) {
         return Object.freeze({ ok: true, applied: false, replay: true });
       }
+      if (entry.source === 'camp') this.#recordCampForageReceipt(entry, parsed);
       deliver();
       return Object.freeze({ ok: true, applied: true, replay: false, outcome: 'granted' });
     }
@@ -713,6 +1253,10 @@ export class WildernessStream {
       gelColor:{frost:0x80bdea,volcanic:0xcb614a,swamp:0x77ae58,coastal:0x4daac6}[look.biomeId],
     }):null);
     if (visual) this.attachVisual(ent,visual);
+    ent.campDuty = null;
+    ent.campActivity = null;
+    ent.campFallbackReason = null;
+    ent.campParleyOutcome = this.parleyOutcomes.get(a.campId) ?? null;
     this.entities.set(a.actorId,ent);
     this.dirty=true;
   }
@@ -755,6 +1299,7 @@ export class WildernessStream {
 
   remove(id) {
     const ent=this.entities.get(id), g=this.game;
+    if (!ent) return;
     ent.campVisual?.dispose();
     ent.mesh.removeFromParent();
     ent.ringMesh?.geometry.dispose();
@@ -787,9 +1332,10 @@ export class WildernessStream {
   }
 
   hide() {
+    this.hidden=true;
     this.offer=null;
     this.clearSites();
-    for (const id of this.entities.keys()) this.remove(id);
+    for (const id of [...this.entities.keys()]) this.remove(id);
     this.#clearForageState();
     this.refresh();
   }
@@ -800,12 +1346,16 @@ export class WildernessStream {
     this.players=players;
     const g=this.game, pos=players[0].pos;
     if (underground) return this.hide();
-    this.stream(pos);
+    this.hidden=false;
+    this.stream(pos,frame);
+    const spatialRevision=this.#readSpatialRevision(frame);
+    this.lastSpatialRevision=spatialRevision;
     const stepFrame = {
       ...frame,
       highTide: this.highTide,
       ...(Number.isSafeInteger(this.ports.domainId) && frame.domainId === undefined ? { domainId: this.ports.domainId } : {}),
       ...(Number.isSafeInteger(this.ports.floorId) && frame.floorId === undefined ? { floorId: this.ports.floorId } : {}),
+      ...(spatialRevision !== undefined ? { spatialRevision } : {}),
     };
     this.population.step(stepFrame,players);
     const visible = new Set();
@@ -816,21 +1366,35 @@ export class WildernessStream {
         this.remove(a.actorId);
       if (!this.entities.has(a.actorId)) this.spawn(a);
     }
-    for (const id of this.entities.keys()) if (!visible.has(id)) this.remove(id);
+    for (const id of [...this.entities.keys()]) if (!visible.has(id)) this.remove(id);
     this.refresh();
     if (!this.mounted.size) { this.offer=null; this.#collectForageRequests(frame); return; }
     const {decisions}=this.camps.step(stepFrame,players);
+    this.population.noteAttention(stepFrame,decisions);
     const signalling=new Set(decisions.filter(d=>d.kind==='signal').map(d=>this.entities.get(d.actorId)?.unit.campId));
     if (!this.entities.has(this.offer?.actorId) || this.offer.expiresAtMs<=frame.simMs) this.offer=null;
     for (const d of decisions) {
       const e=this.entities.get(d.actorId);
       if (!e) continue;
-      if (d.destination && !this.allowed(e.unit.position,d.destination)) d.destination=null;
-      this.goals.set(e.id,d);
-      if (d.dialogue) this.offer=d.dialogue;
-      if (d.engaged && !signalling.has(e.unit.campId) && distance(e.unit.position,pos)<22 &&
+      const goal={
+        ...d,
+        ...(d.destination ? { destination: { ...d.destination } } : {}),
+        ...(spatialRevision !== undefined ? { spatialRevision } : {}),
+      };
+      if (goal.destination && !this.allowed(e.unit.position,goal.destination)) {
+        goal.destination=null;
+        if (goal.kind==='move') goal.kind='idle';
+        if (!goal.fallbackReason) goal.fallbackReason='blocked_boundary';
+      }
+      this.goals.set(d.actorId,goal);
+      e.campDuty=goal.duty ?? null;
+      e.campActivity=goal.activity ?? null;
+      e.campFallbackReason=goal.fallbackReason ?? null;
+      if (goal.dialogue) this.offer=goal.dialogue;
+      if (goal.engaged && !signalling.has(e.unit.campId) && distance(e.unit.position,pos)<22 &&
           !g.combat.inCombat && this.engage(e.unit,pos)) break;
     }
+    this.#syncParleyOutcomes();
     if (this.offer && this.lastOffer!==this.offer.expiresAtMs) {
       this.lastOffer=this.offer.expiresAtMs;
       g.hud?.showRegionBanner(this.offer.lineZh,(this.offer.tellZh ?? '')+' [Shift+U] 交涉');
@@ -841,8 +1405,10 @@ export class WildernessStream {
   animate(dt,time,timelines) {
     // Attach at most one visible family per frame. Never capture an actor in
     // a loader callback: the camp can unload or change its roster in flight.
+    // Keep prototype-callable on lightweight mocks (no private field access).
     let canBuild=this.modelsReady && this.awaitingVisual.size>0 &&
       this.modelSource===this.game.worldDirector?.packWorldHydrator;
+    const liveRev=this.spatial ? readSpatialRevisionFrom(this.spatial) : undefined;
     for (const [id,e] of this.entities) {
       const d=this.goals.get(id), p=e.unit.position;
       if (canBuild && this.awaitingVisual.has(id) && distance(p,this.game.party[0].position)<95) {
@@ -851,35 +1417,69 @@ export class WildernessStream {
         if (visual) this.attachVisual(e,visual);
         canBuild=false;
       }
-      const dest=!this.game.combat.inCombat && d?.destination;
+      let dest=!this.game.combat.inCombat && d?.destination;
+      if (dest && liveRev !== undefined && Number.isSafeInteger(d?.spatialRevision) && d.spatialRevision !== liveRev) {
+        dest=null;
+        d.destination=null;
+        if (d.kind==='move') d.kind='idle';
+        d.fallbackReason='stale_revision';
+        e.campFallbackReason='stale_revision';
+      }
       const active=timelines?.find(t=>t.actorId===id);
-      const moving=dest && distance(p,dest)>0.35;
+      const moving=Boolean(dest && distance(p,dest)>0.35);
       const startX=p.x,startZ=p.z;
+      let moved=false;
       if (moving) {
         const k=Math.min(1,dt*1.55/distance(p,dest));
         e.mesh.rotation.y=Math.atan2(dest.x-p.x,dest.z-p.z);
-        const q={x:p.x+(dest.x-p.x)*k,z:p.z+(dest.z-p.z)*k};
-        const site=terrainAt(this.graph,q);
-        if (site.walkable && site.slope<0.4) {
-          Object.assign(p,q,{y:site.heightM});
-          e.mesh.position.copy(p);
+        if (this.graph?.sampleMacro) {
+          const q={x:p.x+(dest.x-p.x)*k,z:p.z+(dest.z-p.z)*k};
+          const site=terrainAt(this.graph,q);
+          if (site.walkable && site.slope<0.4) {
+            Object.assign(p,q,{y:site.heightM});
+            e.mesh.position.copy(p);
+            moved=true;
+          }
         }
       }
-      if (moving) this.camps.updatePose(id,p,e.mesh.rotation.y);
-      const clip=e.unit.hp<=0?'death':active?.clip ?? (moving?'walk':d?.clip ?? 'idle');
-      e.animState=clip==='death'?'dead':clip;
+      if (moved) this.camps.updatePose(id,p,e.mesh.rotation.y);
+      const moveClip=d?.clip && LOCOMOTION_CLIPS.has(d.clip) ? d.clip : 'walk';
+      const hasExplicitClip=Boolean(d && hasOwn(d,'clip'));
+      const desiredClip=e.unit.hp<=0 ? 'death'
+        : active?.clip ?? (moving ? moveClip : (hasExplicitClip ? d.clip : 'idle'));
       const h=e.campVisual;
       if (h) {
-        const params=active?{actionElapsed:active.elapsedMs/1000,skillId:active.skillId,
-          timeline:{startMs:active.startMs,activeAtMs:active.activeAtMs,recoverAtMs:active.recoverAtMs,
-            endMs:active.endMs,elapsedMs:active.elapsedMs}}:{activity:d?.activity};
-        if (e.motionTerrain) {
-          e.motionTerrain(params);
-          if (moving && dt>0) params.speedMps=Math.hypot(p.x-startX,p.z-startZ)/dt;
-          if (clip==='graze') params.forageTarget=this.ports.forageTarget?.(id,d);
-          params.distance=distance(p,this.game.party[0].position);
+        const avail=Array.isArray(h.availableActions) ? h.availableActions : [];
+        const chosenClip=desiredClip && avail.includes(desiredClip) ? desiredClip
+          : (moving && avail.includes('walk') ? 'walk' : (avail.includes('idle') ? 'idle' : null));
+        e.animState=desiredClip==='death' ? 'dead' : (chosenClip ?? 'idle');
+        if (chosenClip===null) {
+          e.campFallbackReason=d?.fallbackReason ?? 'no_registered_clip';
+        } else if (desiredClip && chosenClip!==desiredClip) {
+          e.campFallbackReason=d?.fallbackReason ?? 'missing_visual_clip';
+        } else {
+          e.campFallbackReason=d?.fallbackReason ?? null;
         }
-        h.animate(time,h.availableActions.includes(clip)?clip:'idle',params);
+        if (chosenClip!==null) {
+          const params=active ? {
+            actionElapsed:active.elapsedMs/1000,skillId:active.skillId,
+            timeline:{startMs:active.startMs,activeAtMs:active.activeAtMs,recoverAtMs:active.recoverAtMs,
+              endMs:active.endMs,elapsedMs:active.elapsedMs},
+          } : {
+            activity:d?.activity,
+            ...(d?.duty ? { duty: d.duty } : {}),
+            ...(e.campFallbackReason ? { fallbackReason: e.campFallbackReason } : {}),
+          };
+          if (e.motionTerrain) {
+            e.motionTerrain(params);
+            if (moved && dt>0) params.speedMps=Math.hypot(p.x-startX,p.z-startZ)/dt;
+            if (chosenClip==='graze') params.forageTarget=this.ports?.forageTarget?.(id,d);
+            params.distance=distance(p,this.game.party[0].position);
+          }
+          h.animate(time,chosenClip,params);
+        }
+      } else {
+        e.animState=desiredClip==='death' ? 'dead' : (desiredClip ?? 'idle');
       }
     }
   }
@@ -891,12 +1491,47 @@ export class WildernessStream {
     this.camps.restore(save.active);
     this.mounted=new Set(save.active.data.camps.map(c=>c.spawn.campId));
     this.dormant=new Map(save.dormant);
+    this.goals.clear();
+    this.offer=null;
+    this.hidden=false;
+    this.lastPressureError=null;
+    this.pressureErrors.clear();
+    this.parleyOutcomes.clear();
+    this.#seenParley.clear();
+    this.#campForageReceipts.clear();
+    this.#campPopulationBaseline.clear();
+    const fallbackDay = this.#currentDay(this.lastFrame) ?? 0;
+    for (const campId of this.mounted) {
+      const summary = this.camps.campSummary(campId);
+      if (summary) {
+        this.#campPopulationBaseline.set(campId, {
+          day: Number.isSafeInteger(summary.lastDay) ? summary.lastDay : fallbackDay,
+          livingCount: summary.livingCount,
+          eaterCount: summary.eaterCount,
+        });
+      }
+      const raw = this.camps.parleyOutcome(campId);
+      if (raw) {
+        this.#seenParley.set(campId, JSON.stringify([
+          raw.actorId, raw.outcome, raw.simMs, raw.paidGp, raw.choice ?? null, raw.consequence ?? null,
+        ]));
+        this.parleyOutcomes.set(campId, Object.freeze({ campId, ...raw }));
+      }
+    }
     this.#clearForageState(true);
   }
 
   dispose() {
+    if (this.disposed) return;
     this.disposed=true;
     this.lastFrame=null;
+    this.lastSpatialRevision=undefined;
+    this.lastPressureError=null;
+    this.pressureErrors.clear();
+    this.parleyOutcomes.clear();
+    this.#seenParley.clear();
+    this.#campForageReceipts.clear();
+    this.#campPopulationBaseline.clear();
     this.hide();
     this.#clearForageState(true);
     this.population.dispose();

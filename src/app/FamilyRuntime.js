@@ -15,7 +15,9 @@ export class FamilyRuntime {
     this.attention=new Map();
     this.attentionTick=-1;
     this.wild=new WildPopulation({profiles:families.wild,roll,worldId:ports.worldId,
-      reachable:ports.wildReachable??(()=>false),observe:ports.observeWild});
+      reachable:ports.wildReachable??(()=>false),observe:ports.observeWild,
+      effective:ports.effective??null,sightProbe:ports.sightProbe??null,
+      domainId:ports.domainId,floorId:ports.floorId});
     // Initial authoring data only. A restored population owns its resident IDs
     // and must not be repopulated on each tick or when a depleted site reloads.
     for (const {site,roster} of ports.wildSites??[]) this.wild.mount(site,roster);
@@ -87,17 +89,28 @@ export class FamilyRuntime {
     }
   }
 
+  noteAttention(frame,decisions) {
+    if (!Array.isArray(decisions) || !(frame?.dtMs>0)) return;
+    if (frame.tick>this.attentionTick) {
+      this.attentionTick=frame.tick;
+      this.attention.clear();
+    } else if (frame.tick<this.attentionTick) {
+      return;
+    }
+    for (const {actorId,activity,clip} of decisions)
+      if (clip==='idle' && (activity==='guard'||activity==='listen')) this.attention.set(actorId,activity);
+  }
+
   step(frame,players) {
+    if (frame?.paused===true || frame?.authority==='guest') {
+      return {wild:{decisions:[],appearances:[],events:[]},domestic:{decisions:[],events:[]}};
+    }
     const wild=this.wild.step({...frame,players},this.ports.wildFacts?.(frame)??[]);
     const domestic=this.bonds.step(frame,[...players,...(this.ports.domesticActors?.(frame)??[])]);
     // Guard and listen share a legacy idle slot. Keep their visual intent
     // for this tick only. It grants no senses, actions or persistent state.
-    if (frame.dtMs>0 && frame.tick>this.attentionTick) {
-      this.attentionTick=frame.tick;
-      this.attention.clear();
-      for (const batch of [wild,domestic]) for (const {actorId,activity,clip} of batch.decisions)
-        if (clip==='idle' && (activity==='guard'||activity==='listen')) this.attention.set(actorId,activity);
-    }
+    this.noteAttention(frame,wild.decisions);
+    this.noteAttention(frame,domestic.decisions);
     this.ports.onPopulation?.({wild,domestic});
     return {wild,domestic};
   }
@@ -105,6 +118,8 @@ export class FamilyRuntime {
   actorPosition(actorId) { return this.wild.actorPosition(actorId); }
 
   hasWildActor(actorId) { return this.wild.hasActor(actorId); }
+
+  listActors(query) { return this.wild.listActors(query); }
 
   drainForageCandidates() { return this.wild.drainForageCandidates(); }
 

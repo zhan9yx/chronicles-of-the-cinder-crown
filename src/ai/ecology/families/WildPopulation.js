@@ -5,10 +5,9 @@ import { familyLook } from '../FamilyProfile.js';
 import { scheduleAt } from '../SpeciesEcology.js';
 import { appearance } from '../VariantSpawner.js';
 import { wildDefinitions } from './WildFamilies.js';
+import { decisionSelf } from '../../ActorDisposition.js';
 import {
-  buildActorSubject,
   chooseIntent,
-  deriveActorValues,
   deriveFactMemoryUpdates,
   normalizeKnownList,
   pruneKnownFacts,
@@ -41,6 +40,110 @@ const FORAGE_MEMORY_REASONS = new Set([
   'depleted', 'already_claimed', 'already_committed', 'not_ready', 'missing_source',
   'no_matching_source', 'unavailable',
 ]);
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const DEFAULT_LIST_LIMIT = 16;
+const MAX_LIST_LIMIT = 64;
+const DEFAULT_LIST_RADIUS_M = 48;
+const MAX_LIST_RADIUS_M = 140;
+const EMPTY_LIST = Object.freeze([]);
+const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+const cleanZero = v => (v === 0 ? 0 : v);
+
+function compareCodePoint(a, b) {
+  if (a === b) return 0;
+  let i = 0;
+  while (i < a.length && i < b.length) {
+    const ca = a.codePointAt(i);
+    const cb = b.codePointAt(i);
+    if (ca !== cb) return ca < cb ? -1 : 1;
+    i += ca > 0xffff ? 2 : 1;
+  }
+  return a.length < b.length ? -1 : 1;
+}
+
+function readOwnData(obj, key) {
+  if (!obj || typeof obj !== 'object' || DANGEROUS_KEYS.has(key)) return { ok: true, value: undefined };
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return { ok: true, value: undefined };
+  if (!desc.enumerable || !hasOwn(desc, 'value')) return { ok: false, value: undefined };
+  return { ok: true, value: desc.value };
+}
+
+function readListQuery(raw, defaultDomainId, defaultFloorId) {
+  const input = raw === undefined ? {} : raw;
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) return null;
+  const proto = Object.getPrototypeOf(input);
+  if (proto !== Object.prototype && proto !== null) return null;
+  for (const k of Reflect.ownKeys(input)) {
+    if (typeof k !== 'string' || DANGEROUS_KEYS.has(k)) return null;
+  }
+  const cField = readOwnData(input, 'center');
+  if (!cField.ok || !cField.value || typeof cField.value !== 'object' || Array.isArray(cField.value)) return null;
+  const cx = readOwnData(cField.value, 'x');
+  const cy = readOwnData(cField.value, 'y');
+  const cz = readOwnData(cField.value, 'z');
+  if (!cx.ok || !cy.ok || !cz.ok || typeof cx.value !== 'number' || !Number.isFinite(cx.value) ||
+      typeof cz.value !== 'number' || !Number.isFinite(cz.value)) return null;
+  const yVal = cy.value === undefined ? 0 : cy.value;
+  if (typeof yVal !== 'number' || !Number.isFinite(yVal)) return null;
+
+  const dField = readOwnData(input, 'domainId');
+  const fField = readOwnData(input, 'floorId');
+  const lField = readOwnData(input, 'limit');
+  const mField = readOwnData(input, 'maxDistanceM');
+  const rField = readOwnData(input, 'radiusM');
+  if (!dField.ok || !fField.ok || !lField.ok || !mField.ok || !rField.ok) return null;
+
+  const domainId = dField.value === undefined ? defaultDomainId : dField.value;
+  const floorId = fField.value === undefined ? defaultFloorId : fField.value;
+  if (!Number.isSafeInteger(domainId) || !Number.isSafeInteger(floorId)) return null;
+
+  const rawLimit = lField.value === undefined ? DEFAULT_LIST_LIMIT : lField.value;
+  if (!Number.isSafeInteger(rawLimit) || rawLimit < 0) return null;
+  const limit = Math.min(rawLimit, MAX_LIST_LIMIT);
+
+  const rawRadius = mField.value !== undefined ? mField.value : rField.value;
+  const radiusVal = rawRadius === undefined ? DEFAULT_LIST_RADIUS_M : rawRadius;
+  if (typeof radiusVal !== 'number' || !Number.isFinite(radiusVal) || radiusVal < 0) return null;
+  const radius = Math.min(radiusVal, MAX_LIST_RADIUS_M);
+
+  return {
+    cx: cleanZero(cx.value),
+    cy: cleanZero(yVal),
+    cz: cleanZero(cz.value),
+    domainId: cleanZero(domainId),
+    floorId: cleanZero(floorId),
+    limit,
+    radius,
+  };
+}
+
+function checkVisualProbe(m, s, domainId, floorId, spatialRevision, sightProbe) {
+  if (Number.isSafeInteger(domainId) && Number.isSafeInteger(s.domainId) && s.domainId !== domainId) return false;
+  if (Number.isSafeInteger(floorId) && Number.isSafeInteger(s.floorId) && s.floorId !== floorId) return false;
+  if (Number.isSafeInteger(spatialRevision) && Number.isSafeInteger(s.spatialRevision) &&
+      s.spatialRevision !== spatialRevision) return false;
+  if (s.authorized === false || s.sightEvidence === false ||
+      s.sightStatus === 'unverified' || s.sightStatus === 'probe_failed') return false;
+  if (typeof sightProbe !== 'function') return true;
+  let probe;
+  try {
+    probe = sightProbe({
+      from: point(m.pos),
+      to: point(s.origin),
+      sourceId: s.sourceId,
+      ...(Number.isSafeInteger(domainId) ? { domainId } : {}),
+      ...(Number.isSafeInteger(floorId) ? { floorId } : {}),
+      ...(Number.isSafeInteger(spatialRevision) ? { revision: spatialRevision } : {}),
+    });
+  } catch {
+    return false;
+  }
+  if (probe === true) return true;
+  if (probe === false || !probe || typeof probe !== 'object') return false;
+  if (probe.ok === false || probe.visible === false || probe.occluded === true) return false;
+  return probe.visible === true;
+}
 
 function isSiteSuppressed(suppressed, actorId, siteKey, gameSec) {
   const row = suppressed.get(actorId)?.get(siteKey);
@@ -291,13 +394,22 @@ function project(event, frame, batch, ports, output) {
 
 // observe supplies evidence for this listener only. Players determine simulation
 // detail, never a target position. Sound carries a disturbance, not an identity.
-function observeMember(m, observations, hit, gameSec, worldId, domainId, floorId) {
+function observeMember(m, observations, hit, gameSec, worldId, domainId, floorId, spatialRevision, sightProbe) {
   const cues = observations.filter(s => {
     if (!id(s?.sourceId) || s.sourceId === m.actorId || !validPoint(s.origin) || s.alive === false) return false;
     const d = distance(m.pos, s.origin);
-    if (s.kind === 'sound') return d <= (s.strength ?? 14) * 0.5 ** Number(s.occlusion ?? 0);
+    if (s.kind === 'sound') {
+      if (Number.isSafeInteger(domainId) && Number.isSafeInteger(s.domainId) && s.domainId !== domainId) return false;
+      if (Number.isSafeInteger(floorId) && Number.isSafeInteger(s.floorId) && s.floorId !== floorId) return false;
+      return d <= (s.strength ?? 14) * 0.5 ** Number(s.occlusion ?? 0);
+    }
     if (d > 24 || s.occlusion || s.occluded === true || s.hidden === true || s.visible === false ||
         s.strength === 0 || (s.kind === 'sight' && s.light === 0)) return false;
+    if (s.kind === 'vibration') {
+      if (Number.isSafeInteger(domainId) && Number.isSafeInteger(s.domainId) && s.domainId !== domainId) return false;
+      if (Number.isSafeInteger(floorId) && Number.isSafeInteger(s.floorId) && s.floorId !== floorId) return false;
+      return true;
+    }
     if (s.kind === 'food') {
       if (s.available === false || s.bound === false) return false;
       const parsedSite = parseSiteSubjectKey(s.sourceId);
@@ -312,7 +424,9 @@ function observeMember(m, observations, hit, gameSec, worldId, domainId, floorId
       if (s.expiresAt !== undefined && s.expiresAt !== null && (!Number.isFinite(s.expiresAt) || gameSec >= s.expiresAt)) {
         return false;
       }
+      return checkVisualProbe(m, s, domainId, floorId, spatialRevision, sightProbe);
     }
+    if (s.kind !== 'damage' && !checkVisualProbe(m, s, domainId, floorId, spatialRevision, sightProbe)) return false;
     return true;
   }).sort((a, b) => distance(m.pos, a.origin) - distance(m.pos, b.origin) || compare(a.sourceId, b.sourceId));
   const find = (...kinds) => cues.find(s => kinds.includes(s.kind));
@@ -356,10 +470,15 @@ function decide(m, peers, signs, site, frame, seats, ports, forage, suppressed, 
     clip: 'idle', action: null, dialogue: null };
   const intact = part => m.parts.includes(part) && !m.brokenParts.includes(part);
   function act(activity, clip, anchor, dest = anchor?.pos) {
-    if (!spec.availableActions.includes(clip) || !m.availableActions.includes(clip) ||
-        (flight.includes(clip) && !intact('wing')) || (clip === 'attack_charge' && !intact('leg')) ||
-        (clip === 'roar' && m.brokenParts.includes('throat'))) return idle;
-    if (dest && !anchor && (key === 'brook_fish' || !reachable(dest))) return idle;
+    if (flight.includes(clip) && !intact('wing')) return { ...idle, fallbackReason: 'broken_part' };
+    if (clip === 'attack_charge' && !intact('leg')) return { ...idle, fallbackReason: 'broken_part' };
+    if (clip === 'roar' && m.brokenParts.includes('throat')) return { ...idle, fallbackReason: 'cannot_signal' };
+    if (!spec.availableActions.includes(clip) || !m.availableActions.includes(clip)) {
+      return { ...idle, fallbackReason: 'missing_clip' };
+    }
+    if (dest && !anchor && (key === 'brook_fish' || !reachable(dest))) {
+      return { ...idle, fallbackReason: 'unreachable' };
+    }
     if (anchor) seats.set(anchor.id, (seats.get(anchor.id) ?? 0) + 1);
     return { ...idle, activity, clip, kind: dest && distance(pos, dest) > 0.35 ? 'move' : 'interact',
       anchorId: anchor?.id ?? null, destination: dest ? point(dest) : null };
@@ -388,7 +507,7 @@ function decide(m, peers, signs, site, frame, seats, ports, forage, suppressed, 
       const step = act(activity, clip, null, dest);
       if (step.destination) return step;
     }
-    return idle;
+    return { ...idle, fallbackReason: 'unreachable' };
   }
 
   const pickClip = (...clips) => clips.find(c =>
@@ -398,15 +517,52 @@ function decide(m, peers, signs, site, frame, seats, ports, forage, suppressed, 
   const worldId = id(frame.worldId) ? frame.worldId : (ports.worldId ?? 'local');
   const allyCount = peers.filter(p => p !== m && distance(pos, p.pos) <= 12).length;
   const policyRoll = (purpose, ordinal) => sample(ports.roll, actorId, purpose, ordinal);
+  const dFrame = toDecisionFrame(frame);
+  let effRead = null;
+  let cachedSelf = null;
+  const readEffective = () => {
+    if (effRead) return effRead;
+    if (typeof ports.effective !== 'function') {
+      effRead = { ok: true, value: undefined };
+      return effRead;
+    }
+    try {
+      effRead = { ok: true, value: ports.effective(actorId, frame) };
+    } catch {
+      effRead = { ok: false, reason: 'invalid_effective' };
+    }
+    return effRead;
+  };
   const makeSelf = () => {
-    const socialBase = spec.family.social === 'pack' ? 0.6
-      : spec.family.social === 'herd' ? 0.55
-      : spec.family.social === 'solitary' ? 0.4 : 0.5;
-    return buildActorSubject({
-      worldId, actorId, kind: 'actor',
+    if (cachedSelf) return cachedSelf;
+    const eff = readEffective();
+    if (!eff.ok) {
+      cachedSelf = Object.freeze({ ok: false, reason: eff.reason });
+      return cachedSelf;
+    }
+    const family = {
+      social: spec.family.social,
+      ...(typeof spec.diurnalType === 'string' && spec.diurnalType ? { diurnalType: spec.diurnalType } : {}),
+      int: spec.int,
+      ...(typeof spec.fearless === 'boolean' ? { fearless: spec.fearless } : {}),
+      ...(typeof spec.eats === 'boolean' ? { eats: spec.eats } : {}),
+      ...(typeof spec.canSignal === 'boolean' ? { canSignal: spec.canSignal } : {}),
+      ...(typeof spec.canParley === 'boolean' ? { canParley: spec.canParley } : {}),
+    };
+    const base = {
+      worldId,
+      kind: 'actor',
+      id: actorId,
       tags: [spec.diurnalType, spec.family.social].filter(Boolean),
-      values: deriveActorValues({ intelligence: spec.int, sociability: socialBase }, m.values ?? null),
-    });
+      family,
+      ...(m.values !== undefined ? { overrides: m.values } : {}),
+    };
+    const known = m.known ?? [];
+    const dsInput = { base, frame: dFrame };
+    if (eff.value !== undefined && eff.value !== null) dsInput.effective = eff.value;
+    if (known.length > 0) dsInput.known = known;
+    cachedSelf = decisionSelf(dsInput);
+    return cachedSelf;
   };
   const decideFood = (isOwned, attachIntent) => {
     const foodKey = toEntityKey(worldId, 'item', food.sourceId) ?? food.sourceId;
@@ -439,9 +595,8 @@ function decide(m, peers, signs, site, frame, seats, ports, forage, suppressed, 
       });
     }
     const self = makeSelf();
-    const chosen = self.ok !== false
-      ? chooseIntent({ self, known: m.known ?? [], candidates, frame: toDecisionFrame(frame), roll: policyRoll })
-      : null;
+    if (self.ok === false) return { ...idle, intent: null, fallbackReason: self.reason };
+    const chosen = chooseIntent({ self, known: m.known ?? [], candidates, frame: dFrame, roll: policyRoll });
     if (!chosen || chosen.ok === false) return null;
     const orig = candidates.find(c => c.id === chosen.id);
     if (!orig) return null;
@@ -472,8 +627,10 @@ function decide(m, peers, signs, site, frame, seats, ports, forage, suppressed, 
           observedAt: Number.isFinite(food.observedAt) && food.observedAt >= 0 ? food.observedAt : gameSec,
           ...(food.expiresAt !== undefined ? { expiresAt: food.expiresAt } : {}),
           distanceM: distance(pos, food.origin),
-          ...(Number.isFinite(m.values?.moveSpeedMeters) && m.values.moveSpeedMeters > 0
-            ? { moveSpeedMeters: m.values.moveSpeedMeters } : {}),
+          ...(Number.isFinite(self.values?.moveSpeedMeters) && self.values.moveSpeedMeters > 0
+            ? { moveSpeedMeters: self.values.moveSpeedMeters }
+            : (Number.isFinite(m.values?.moveSpeedMeters) && m.values.moveSpeedMeters > 0
+              ? { moveSpeedMeters: m.values.moveSpeedMeters } : {})),
           verb: orig.verb,
           reachable: reachable(food.origin),
           ...(typeof food.accessible === 'boolean' ? { accessible: food.accessible } : {}),
@@ -499,7 +656,15 @@ function decide(m, peers, signs, site, frame, seats, ports, forage, suppressed, 
     m.returning = true;
     consumedRetreats.add(actorId);
   }
-  const hasPolicy = Boolean(m.values || m.known?.length);
+  const eff = readEffective();
+  if (!eff.ok) return { ...idle, intent: null, fallbackReason: eff.reason };
+  const hasEffective = eff.value !== undefined && eff.value !== null;
+  let resolvedSelf = null;
+  if (hasEffective) {
+    resolvedSelf = makeSelf();
+    if (resolvedSelf.ok === false) return { ...idle, intent: null, fallbackReason: resolvedSelf.reason };
+  }
+  const hasPolicy = Boolean(hasEffective || m.values || m.known?.length);
   if (food && spec.eats !== false && key !== 'slime' && !hit && !fire &&
       !(key === 'giant_bat' && light) && !(danger && cub)) {
     const isOwned = Boolean(food.owned || id(food.ownerId) || food.contested);
@@ -526,9 +691,8 @@ function decide(m, peers, signs, site, frame, seats, ports, forage, suppressed, 
       });
     }
     const self = makeSelf();
-    const chosen = self.ok !== false
-      ? chooseIntent({ self, known: m.known ?? [], candidates, frame: toDecisionFrame(frame), roll: policyRoll })
-      : null;
+    if (self.ok === false) return { ...idle, intent: null, fallbackReason: self.reason };
+    const chosen = chooseIntent({ self, known: m.known ?? [], candidates, frame: dFrame, roll: policyRoll });
     if (chosen && chosen.ok !== false) {
       const orig = candidates.find(c => c.id === chosen.id);
       if (orig) {
@@ -634,7 +798,16 @@ function decide(m, peers, signs, site, frame, seats, ports, forage, suppressed, 
   if (m.returning) return home();
   const watch = key === 'deer' && peers.length > 1 &&
     index === (frame.date.day * CANONICAL_DAY_PHASES.length + CANONICAL_DAY_PHASES.indexOf(frame.date.phase)) % peers.length;
-  const task = scheduleAt(spec, frame, watch ? 'sentry' : null, anchors);
+  const exposure = resolvedSelf
+    ? Math.max(resolvedSelf.values.coldExposure ?? 0, resolvedSelf.values.heatExposure ?? 0)
+    : 0;
+  const scheduleFrame = exposure >= 0.7
+    ? {
+      ...frame,
+      weather: (resolvedSelf.values.heatExposure ?? 0) > (resolvedSelf.values.coldExposure ?? 0) ? 'heat' : 'rain',
+    }
+    : frame;
+  const task = scheduleAt(spec, scheduleFrame, watch ? 'sentry' : null, anchors);
   const anchor = anchors.find(a => a.id === task.anchorId);
   if (anchor) return act(task.activity, task.clip, anchor);
   if (watch) return act('guard', 'idle');
@@ -679,7 +852,10 @@ function plan(groups, frame, hits, ports, output, suppressed, retreatPending) {
       const worldId = id(frame.worldId) ? frame.worldId : (ports.worldId ?? 'local');
       const signs = new Map(peers.map(m => {
         const cues = m.lastSight === frame.tick ? ports.observe(m.actorId) : [];
-        return [m.actorId, observeMember(m, cues, hits.get(m.actorId), gameSec, worldId, frame.domainId, frame.floorId)];
+        return [m.actorId, observeMember(
+          m, cues, hits.get(m.actorId), gameSec, worldId, frame.domainId, frame.floorId,
+          frame.spatialRevision, ports.sightProbe,
+        )];
       }));
       for (const m of peers) {
         const decision = decide(
@@ -716,9 +892,17 @@ export class WildPopulation {
   #forageSuppressed = new Map();
   #retreatPending = new Set();
 
-  constructor({ profiles, roll, reachable, observe = () => [], worldId = 'local' }) {
+  constructor({ profiles, roll, reachable, observe = () => [], worldId = 'local',
+    effective = null, sightProbe = null, domainId = 0, floorId = 0 }) {
     check(profiles && [roll, reachable, observe].every(fn => typeof fn === 'function'), 'ports');
-    this.#ports = { profiles, roll, reachable, observe, worldId: id(worldId) ? worldId : 'local' };
+    this.#ports = {
+      profiles, roll, reachable, observe,
+      worldId: id(worldId) ? worldId : 'local',
+      effective: typeof effective === 'function' ? effective : null,
+      sightProbe: typeof sightProbe === 'function' ? sightProbe : null,
+      domainId: Number.isSafeInteger(domainId) ? cleanZero(domainId) : 0,
+      floorId: Number.isSafeInteger(floorId) ? cleanZero(floorId) : 0,
+    };
   }
 
   mount(site, roster) {
@@ -741,7 +925,7 @@ export class WildPopulation {
     check(count(frame.tick) && count(frame.simMs) && count(frame.date?.day) &&
       CANONICAL_DAY_PHASES.includes(frame.date.phase) && Array.isArray(events) &&
       ids(frame.conditions ?? []), 'frame');
-    if (frame.dtMs <= 0) return output;
+    if (frame.dtMs <= 0 || frame.paused === true || frame.authority === 'guest') return output;
     this.#busy = true;
     try {
       // Stage changed records. Callbacks see only points and identities. A failed
@@ -797,6 +981,46 @@ export class WildPopulation {
       if (m) return point(m.pos);
     }
     return null;
+  }
+
+  listActors(query) {
+    const q = readListQuery(query, this.#ports.domainId, this.#ports.floorId);
+    if (!q || q.limit === 0 || q.domainId !== this.#ports.domainId || q.floorId !== this.#ports.floorId) {
+      return EMPTY_LIST;
+    }
+    const radiusSq = q.radius * q.radius;
+    const rows = [];
+    for (const g of this.#groups) {
+      const sgx = g.site.center.x - q.cx;
+      const sgz = g.site.center.z - q.cz;
+      const reach = q.radius + g.site.radiusM;
+      if (sgx * sgx + sgz * sgz > reach * reach) continue;
+      for (const m of g.members) {
+        if (!m.alive || !validPoint(m.pos)) continue;
+        const dx = m.pos.x - q.cx;
+        const dz = m.pos.z - q.cz;
+        const d2 = dx * dx + dz * dz;
+        if (d2 > radiusSq) continue;
+        rows.push({
+          d2,
+          key: m.actorId,
+          position: Object.freeze({ x: cleanZero(m.pos.x), y: cleanZero(m.pos.y), z: cleanZero(m.pos.z) }),
+        });
+      }
+    }
+    if (!rows.length) return EMPTY_LIST;
+    rows.sort((a, b) => (a.d2 - b.d2) || compareCodePoint(a.key, b.key));
+    const countOut = Math.min(rows.length, q.limit);
+    const out = new Array(countOut);
+    for (let i = 0; i < countOut; i += 1) {
+      out[i] = Object.freeze({
+        key: rows[i].key,
+        position: rows[i].position,
+        domainId: q.domainId,
+        floorId: q.floorId,
+      });
+    }
+    return Object.freeze(out);
   }
 
   drainForageCandidates() {
