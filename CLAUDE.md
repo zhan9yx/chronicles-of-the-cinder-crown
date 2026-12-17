@@ -28,7 +28,7 @@
      - **Stage B 入选后任务拆解与入包**：[`docs/SEED_QUEST_AUTHORING_SKILL.md`](docs/SEED_QUEST_AUTHORING_SKILL.md) + [`docs/world_bible/REGISTRY_AND_SESSION3.md`](docs/world_bible/REGISTRY_AND_SESSION3.md) + `npm run eng:world` / `eng:quests`。
    - **通用世界设定与词条维护（氢模型 / 设定编辑）** → `docs/world_bible/REGISTRY_AND_SESSION3.md` → `src/content/world_registry/{00..40}` + `docs/world_bible/**`（先查重再立卡，保持自然中文，零 AI 电报体/生僻词堆砌）。
    - **展馆前端 / 移动端画廊与批注工具（`src/dev/**`、`*.html`）** → Google 官方前端设计规范 + `src/dev/showcase/**` + `tests/wp/L10-04/*` + `npm run build:pages`。
-   - **核心代码库架构、接口拓展与引擎重构** → **仅限 Astra 主架构师线程（`01a277a9`）及其直派 Astra 子代理**（参考 `docs/PROJECT_ARCHITECTURE_AUDIT.md`）。
+   - **核心代码库架构、接口拓展与引擎重构** → **仅限 Astra 主架构师线程（`01a277a9`）及其直派 Astra 子代理**（参考 `docs/PROJECT_ARCHITECTURE_AUDIT.md`）；**2026-12-17 23:53 起锁定 `方案 C+`（Godot 4.7 + Rust `gdext` + 现有 JS 离线资产工厂与轻量展馆）**，Astra 的详细方案由 **Gemini Web 专属 `Session 0`** 并行实现后打单 ZIP 交付，本机复验合入（详见 `AGENTS.md` §1–§2 与 `docs/architecture_research/10_*.md`、`11_*.md`）。
 
 ### 2.2 缺口与拓展分支必须主动反馈（严禁静默硬塞）
 - 若当前任务**找不到对应的 workflow**，或**现有 workflow 缺少必要分支/工序**，subagent **不得私自凑合、跳步或另起野路子**：

@@ -19,6 +19,7 @@
 
 ### 1.2 目标模型与防降级
 - **目标模型固定为 `Gemini · Neon`**（不再使用 Carbon，**严禁在 `Gemini · Hydrogen` 上发送任何工作指令**）。
+- **独立云端实现席 `Session 0`（2026-12-17 23:53 用户强制规范）**：*The Seed* 核心引擎与 Godot 4.7 迁移的 Neon 实现任务暂时从本地 `share` subagent 转移至 **Gemini Web 专属 `Session 0`**（需开启带终端与仓库的 `Gemini · Neon` 编程沙盒，严禁纯文本会话或 `Hydrogen`）。由 Astra（单线程）出具详细实现方案，主控整理为一次性全队列 prompt 派给 `Session 0`，由 `Session 0` 内部并行开多个 subagent 分波次实现、独立复查、直接修复后打包成 **1 个整合 ZIP** 交付；因云端 Linux 沙盒通常缺少本机 `godot 4.7.2` 与 Apple Metal，涉及 Godot 无头实测、M5 Pro 渲染与 Rust `gdext` 本机编译验收的环节由主控收回 ZIP 后在本机执行并合入。
 - 每次提交 prompt 前必须显式核对/切换模式选择器为 **`Gemini · Neon`**。
 - 若触发配额冷却被迫降级至 `Hydrogen`，**严禁继续在 `Hydrogen` 下发单**；改为取消高频巡检、定一次性闹钟于**重置时间 +2 分钟**恢复，切回 `Gemini · Neon` 后先对在途/刚产出组件做防降级质量抽检再继续推进。
 
@@ -54,6 +55,16 @@
   - 必须纳入 *The Seed* 核心目标：**真 3D 体积流体与涟漪/飞溅、提桶接水/倒水/取水、水魔法、水动力（如水车叶片受流转矩）、浮力与整体粒子/体积特效（雾、涟漪、水汽、飞沫等）**。
   - **建筑与道具严禁提前预设静态水体**：喷泉、水池、水槽、水井、水桶、浴池、沟渠、水车槽等一律只造**空置、底壁闭合的容器壳 + 流体容器端口/容积元数据**，由运行时物理引擎动态填充与排空（详见 [`docs/voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md`](docs/voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md) §5.2）。
   - **展馆默认隐藏内部工程测试桩**：未经美术雕塑与识图审查的早期工程挂点/接口测试桩（如 `WearableAvatarExemplar` / `港灯巡守`）一律放入「设置 / 高级」并如实标注，不得暴露在默认「精雕样板直达」。
+- **目标平台与锁定技术栈（2026-12-17 23:46–23:53 用户拍板：`方案 C+`）**：
+  - **目标平台**：**纯桌面端优先（Steam：Windows / macOS / Linux）**；Web 仅保留轻量展馆（`asset-viewer.html` 等），不再要求完整游戏在浏览器/Tauri WebView 运行（Tauri Linux/Steam Deck WebKitGTK 无 WebGPU，且 Rust 与 WebView 不共享 GPU 上下文）。
+  - **锁定引擎栈（`方案 C+`）**：
+    - **运行时外壳**：**Godot 4.7**（Forward+ Metal/Vulkan/D3D12、默认 Jolt Physics 3D、内置 `VolumetricFog` / `GPUParticles3D`、动画/IK、UI、音频、GodotSteam、可视化宏大主城编辑）——目录 `godot/`。
+    - **仿真内核**：**Rust（`godot-rust` / `gdext`）**（`rust/seed_core` 纯 Rust 零 Godot 依赖 + `rust/seed_gdext` 绑定层；零 GC、多线程、世界材质体素场、MLS-MPM/PBF 计算着色器流体调度、流固耦合/水车转矩、破坏、旷野之息式化学规则、确定性联机与黄金轨迹重放）——目录 `rust/`。
+    - **离线资产工厂与轻量展馆（保留）**：现有 JS 仓库 `src/content/packs/**`（`203` 万行，99.4% 与 Three.js 无关）、`world_registry/**`、`quest_packs/**`、`narrative/**` 降级为**离线中立资产工厂**（通过 `scripts/export/` 导出 `.cvox` 原始体素 + `.glb` 预网格/骨骼 + 侧车 `.meta.json`），同时继续支撑 GitHub Pages 轻量 Three.js 展馆（同源消费 `.glb` + `.meta.json`）。
+  - **纯逻辑迁移策略**：现有约 28–30 万行纯 JS 逻辑层**不一次性暴力翻译、也不在 Godot 内嵌 JS 引擎**；以现有 JS 为参考实现与测试神谕，录制 JSON 黄金轨迹（`scripts/export/record-golden-traces.mjs`），由 Rust 按玩法需要渐进重建并逐条重放通过。
+  - **先做完迁移再推进新功能**：Turn 23 未启动的最后 7 项 JS/Three.js 专属接线席位（`WP-23AI/AM/AV/AW/AY/AZ/BA`）保持暂停；优先在 `Session 0` 完成 Godot 4.7 迁移与 Phase 0 最小验证（导出器 + `rust/seed_core` + `godot/` 真物理流体/水车/提桶/空槽原型），验收通过后再全面推进 *The Seed* 新功能。
+  - **云端资产包 4 条新增跨引擎铁律**：新/改资产模块① **严禁新增 `three` 导入**（位姿用纯 `{x,y,z}`）；② 调色板/材质写入**语义材质 ID**（不仅写裸颜色）；③ 只造**空置闭合水容器壳**（见 `21_UNIFIED_ASSET_STANDARD.md` §5.2，参考 `10_opus55_physics_fluid_vfx_review.md` §4 `fluidContainer`/`fluidSource`/`hydroRotor` 提案）；④ `socket`、`atomicSpec`、`kineticParts` 一律为纯数据侧车。
+- **核心架构参考**：[`docs/architecture_research/10_opus55_physics_fluid_vfx_review.md`](docs/architecture_research/10_opus55_physics_fluid_vfx_review.md)（物理/流体/粒子/服饰根因审计）与 [`docs/architecture_research/11_opus55_tech_stack_evaluation.md`](docs/architecture_research/11_opus55_tech_stack_evaluation.md)（6 大技术栈无约束评估与迁移方案）。
 
 ---
 

@@ -27,7 +27,7 @@
 
 ## 3. 真实共享内核 API 与 `paint()` 12 预设
 
-所有 Track C 素材包必须从相对路径引入以下纯 JS 内核，严禁引入 `src/world/**`、`src/app/**` 或创建光滑 Three.js 基础几何：
+所有 Track C 素材包必须从相对路径引入以下纯 JS 内核，严禁引入 `src/world/**`、`src/app/**` 或创建光滑 Three.js 基础几何；**自 2026-12-17 23:53 锁定 `Godot 4.7 + Rust (gdext)` 路线（`方案 C+`）起，所有新建/返工资产模块严禁新增 `three` 导入**（位姿统一用纯 `{ x, y, z }` / `{ x, y, z, w }`），材质需尽量绑定**语义材质 ID**（支撑跨引擎物理/化学属性，而非仅写裸颜色），`socket`/`atomicSpec`/`kineticParts` 一律为纯数据侧车以便 `scripts/export/` 导出 `.cvox` + `.glb` + `.meta.json`。
 
 ### 3.1 `src/core/ArchitecturalRelief.js`
 - `wallFrame(grid, face, plane)`：`face` 为 `'front' | 'rear' | 'left' | 'right'`，`plane` 为整数格坐标；返回局部 `(u0, v0, d0, u1, v1, d1, color, key)` 盖印函数（`+d` 朝室外，越界抛出 `RangeError`）。
