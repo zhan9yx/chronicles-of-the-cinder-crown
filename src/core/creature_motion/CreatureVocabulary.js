@@ -15,9 +15,37 @@ const EMPTY_ARRAY = freeze([]);
 const EMPTY_OBJECT = freeze({});
 const EMPTY_SET = new Set();
 const SET_PROTOTYPE_VALUES = Set.prototype.values;
+const MAP_PROTOTYPE_ENTRIES = Map.prototype.entries;
 const MAX_ALIAS_DEPTH = 8;
+const MAX_PARENT_DEPTH = 128;
 const ACTION_ID_RE = /^[a-z][a-z0-9_]*$/;
+const APPENDAGE_BONE_RE = /^(antenna|pincer|chela|scythe|barbel|tentacle|fin|flipper|claw)(_|$)/;
+const LEFT_TAG_RE = /_(?:L|FL|BL)(?:_|$)/i;
+const RIGHT_TAG_RE = /_(?:R|FR|BR)(?:_|$)/i;
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const compareStr = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const EMPTY_APPENDAGE_RESULT = freeze({
+  ok: false,
+  reason: 'missing_chain',
+  source: 'none',
+  chains: EMPTY_ARRAY,
+  intactChains: EMPTY_ARRAY,
+  brokenChains: EMPTY_ARRAY,
+  bones: EMPTY_ARRAY,
+  intactBones: EMPTY_ARRAY,
+  brokenBones: EMPTY_ARRAY,
+  gaps: EMPTY_ARRAY,
+});
+const APPENDAGE_BROKEN_CHAIN_REASONS = new Set([
+  'broken_chain',
+  'parent_cycle',
+  'missing_parent',
+  'coverage_mismatch',
+  'side_mismatch',
+  'duplicate_bone',
+  'empty_bone',
+  'invalid_chain',
+]);
 
 const LEGACY_SLOTS = freeze(['idle', 'walk', 'run', 'attack', 'special']);
 const PHASES = freeze(['enter', 'hold', 'exit']);
@@ -592,18 +620,36 @@ function normalizeBrokenPart(raw) {
   if (lower === 'neck') return 'neck';
   if (lower === 'tail') return 'tail';
   if (lower === 'shell' || lower === 'carapace') return 'shell';
+  if (lower === 'torso' || lower === 'chest') return 'torso';
+  if (lower === 'appendages' || lower === 'appendage') return 'appendages';
   if (lower === 'legs' || /^leg_([lr]|[fb][lr])/.test(lower) || lower === 'hind_legs') return 'legs';
   return null;
 }
 
-function readOwnDataProperty(obj, key) {
+function hasOwnAccessor(obj, key) {
+  if (obj === null || typeof obj !== 'object') return false;
   const desc = Object.getOwnPropertyDescriptor(obj, key);
-  if (!desc) return { ok: true, value: undefined };
-  if (!desc.enumerable || !hasOwn(desc, 'value')) return { ok: false, value: undefined };
-  return { ok: true, value: desc.value };
+  return Boolean(desc && !hasOwn(desc, 'value'));
 }
 
-function readBrokenParts(raw, outSet) {
+function isDensePlainArray(value) {
+  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) return false;
+  if (Reflect.ownKeys(value).length !== value.length + 1) return false;
+  for (let i = 0; i < value.length; i += 1) {
+    const desc = Object.getOwnPropertyDescriptor(value, i);
+    if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) return false;
+  }
+  return true;
+}
+
+function readOwnDataProperty(obj, key) {
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return { ok: true, present: false, value: undefined };
+  if (!desc.enumerable || !hasOwn(desc, 'value')) return { ok: false, present: true, value: undefined };
+  return { ok: true, present: true, value: desc.value };
+}
+
+function readBrokenParts(raw, outSet, rawSet) {
   if (raw === undefined || raw === null) return true;
   if (Array.isArray(raw)) {
     if (Object.getPrototypeOf(raw) !== Array.prototype) return false;
@@ -613,6 +659,7 @@ function readBrokenParts(raw, outSet) {
       if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) return false;
       const item = desc.value;
       if (!isSafeKey(item)) return false;
+      if (rawSet) rawSet.add(item.toLowerCase());
       const normalized = normalizeBrokenPart(item);
       if (normalized) outSet.add(normalized);
     }
@@ -629,6 +676,7 @@ function readBrokenParts(raw, outSet) {
     }
     for (const item of iter) {
       if (!isSafeKey(item)) return false;
+      if (rawSet) rawSet.add(item.toLowerCase());
       const normalized = normalizeBrokenPart(item);
       if (normalized) outSet.add(normalized);
     }
@@ -639,11 +687,16 @@ function readBrokenParts(raw, outSet) {
 
 function readOwnBrokenParts(owner) {
   const prop = readOwnDataProperty(owner, 'brokenParts');
-  if (!prop.ok) return { ok: false, value: EMPTY_SET };
-  if (prop.value === undefined || prop.value === null) return { ok: true, value: EMPTY_SET };
+  if (!prop.ok) return { ok: false, value: EMPTY_SET, rawValue: EMPTY_SET };
+  if (prop.value === undefined || prop.value === null) return { ok: true, value: EMPTY_SET, rawValue: EMPTY_SET };
   const out = new Set();
-  if (!readBrokenParts(prop.value, out)) return { ok: false, value: EMPTY_SET };
-  return { ok: true, value: out.size > 0 ? out : EMPTY_SET };
+  const rawOut = new Set();
+  if (!readBrokenParts(prop.value, out, rawOut)) return { ok: false, value: EMPTY_SET, rawValue: EMPTY_SET };
+  return {
+    ok: true,
+    value: out.size > 0 ? out : EMPTY_SET,
+    rawValue: rawOut.size > 0 ? rawOut : EMPTY_SET,
+  };
 }
 
 function mergeBrokenParts(bindingBroken, contextBroken) {
@@ -717,6 +770,876 @@ function hasOverlap(a, b) {
   return false;
 }
 
+function sortAppendageGaps(list) {
+  if (!list || list.length === 0) return EMPTY_ARRAY;
+  const seen = new Set();
+  const out = [];
+  for (let i = 0; i < list.length; i += 1) {
+    const raw = list[i];
+    const scope = raw.scope;
+    const target = typeof raw.target === 'string' && raw.target.trim() ? raw.target.trim() : null;
+    const reason = raw.reason;
+    const detail = typeof raw.detail === 'string' ? raw.detail : '';
+    const key = JSON.stringify([scope, target, reason, detail]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(freeze({ scope, target, reason, detail }));
+  }
+  out.sort(
+    (a, b) =>
+      compareStr(a.scope, b.scope) ||
+      compareStr(a.target ?? '', b.target ?? '') ||
+      compareStr(a.reason, b.reason) ||
+      compareStr(a.detail, b.detail)
+  );
+  return freeze(out);
+}
+
+function inferAppendageSide(name, node) {
+  if (node && typeof node === 'object') {
+    if (!hasOwnAccessor(node, 'sideSign')) {
+      if (node.sideSign === 'L') return -1;
+      if (node.sideSign === 'R') return 1;
+    }
+    if (!hasOwnAccessor(node, 'side')) {
+      if (node.side === -1) return -1;
+      if (!hasOwnAccessor(node, 'isBone') && node.isBone !== true && node.side === 1) return 1;
+    }
+  }
+  if (LEFT_TAG_RE.test(name)) return -1;
+  if (RIGHT_TAG_RE.test(name)) return 1;
+  return 0;
+}
+
+function readAppendageJointGraph(binding) {
+  const jointsProp = readOwnDataProperty(binding, 'joints');
+  const skelProp = readOwnDataProperty(binding, 'skeleton');
+  if (!jointsProp.ok || !skelProp.ok) return { ok: false };
+
+  const rawSkeleton = skelProp.value;
+  let isCompiled = false;
+  let skelJoints = null;
+  let skeletonBrokenAppendages = false;
+  const emptyBones = new Set();
+
+  if (rawSkeleton !== undefined && rawSkeleton !== null) {
+    if (!isPlainRecord(rawSkeleton) || hasDangerousOwnKey(rawSkeleton)) return { ok: false };
+    const sjProp = readOwnDataProperty(rawSkeleton, 'joints');
+    const seProp = readOwnDataProperty(rawSkeleton, 'emptyBones');
+    const sbProp = readOwnDataProperty(rawSkeleton, 'brokenChains');
+    if (!sjProp.ok || !seProp.ok || !sbProp.ok) return { ok: false };
+    if (sjProp.value !== undefined && sjProp.value !== null) {
+      if (!isDensePlainArray(sjProp.value)) return { ok: false };
+      isCompiled = true;
+      skelJoints = sjProp.value;
+    }
+    if (seProp.value !== undefined && seProp.value !== null) {
+      if (!isDensePlainArray(seProp.value)) return { ok: false };
+      for (let i = 0; i < seProp.value.length; i += 1) {
+        if (isSafeKey(seProp.value[i]) && seProp.value[i] !== 'root') emptyBones.add(seProp.value[i]);
+      }
+    }
+    if (sbProp.value !== undefined && sbProp.value !== null) {
+      if (!isDensePlainArray(sbProp.value)) return { ok: false };
+      if (sbProp.value.includes('appendages')) skeletonBrokenAppendages = true;
+    }
+  }
+
+  const rawJoints = jointsProp.value !== undefined && jointsProp.value !== null ? jointsProp.value : skelJoints;
+  const jointNames = new Set();
+  const ambiguous = new Set();
+  const parentOf = new Map();
+  const sideOf = new Map();
+  const nodeRefs = new Map();
+  const refOwners = new Map();
+  const sharedRefBones = new Set();
+  let hasJoints = false;
+  let hasParentInfo = false;
+
+  if (rawJoints === undefined || rawJoints === null) {
+    return {
+      ok: true,
+      isCompiled,
+      hasJoints: false,
+      hasParentInfo: false,
+      skeletonBrokenAppendages,
+      jointNames,
+      ambiguous,
+      parentOf,
+      emptyBones,
+      sideOf,
+      sharedRefBones,
+    };
+  }
+
+  const inspectedNodeFields = ['name', 'parentId', 'parentIndex', 'parent', 'empty', 'vertexCount', 'solidVoxels', 'side', 'sideSign', 'isBone', 'buffers', 'children', 'joint', 'object3D', 'sourceNode'];
+  const checkNodeAccessors = (node) => {
+    for (let i = 0; i < inspectedNodeFields.length; i += 1) {
+      if (hasOwnAccessor(node, inspectedNodeFields[i])) return false;
+    }
+    return true;
+  };
+  const registerRef = (name, ref) => {
+    if (!ref || typeof ref !== 'object') return;
+    let set = nodeRefs.get(name);
+    if (!set) {
+      set = new Set();
+      nodeRefs.set(name, set);
+    }
+    set.add(ref);
+    const owner = refOwners.get(ref);
+    if (owner === undefined) {
+      refOwners.set(ref, name);
+    } else if (owner !== name) {
+      sharedRefBones.add(owner);
+      sharedRefBones.add(name);
+    }
+  };
+  const isNodeEmpty = (name, node) => {
+    if (name === 'root') return false;
+    if (!node || typeof node !== 'object') return false;
+    if (node.empty === true || node.vertexCount === 0 || node.solidVoxels === 0) return true;
+    if (
+      node.isBone === true &&
+      Array.isArray(node.buffers) &&
+      node.buffers.length === 0 &&
+      Array.isArray(node.children) &&
+      node.children.length === 0 &&
+      !hasOwn(node, 'object3D')
+    ) {
+      return true;
+    }
+    return false;
+  };
+
+  const pendingParentIndex = [];
+  const indexedNames = [];
+  const register = (name, node, trackSelfRef, idx) => {
+    if (!isSafeKey(name)) return true;
+    if (name === '__display_stand') return true;
+    if (idx !== null) indexedNames[idx] = name;
+    if (ambiguous.has(name)) return true;
+    if (jointNames.has(name)) {
+      jointNames.delete(name);
+      parentOf.delete(name);
+      emptyBones.delete(name);
+      ambiguous.add(name);
+      return true;
+    }
+    jointNames.add(name);
+    if (node && typeof node === 'object') {
+      if (!checkNodeAccessors(node)) return false;
+      const innerJoint = node.joint && typeof node.joint === 'object' ? node.joint : null;
+      if (innerJoint && !checkNodeAccessors(innerJoint)) return false;
+      const source = innerJoint ?? node;
+      if (isNodeEmpty(name, node) || (innerJoint && isNodeEmpty(name, innerJoint))) {
+        emptyBones.add(name);
+      }
+      sideOf.set(name, inferAppendageSide(name, source));
+      if (trackSelfRef) registerRef(name, node);
+      if (node.joint && typeof node.joint === 'object') registerRef(name, node.joint);
+      if (node.object3D && typeof node.object3D === 'object') registerRef(name, node.object3D);
+      if (node.sourceNode && typeof node.sourceNode === 'object') registerRef(name, node.sourceNode);
+      if (innerJoint && innerJoint.object3D && typeof innerJoint.object3D === 'object') {
+        registerRef(name, innerJoint.object3D);
+      }
+      if (source.parentId !== undefined) {
+        hasParentInfo = true;
+        parentOf.set(name, source.parentId === null ? null : isSafeKey(source.parentId) ? source.parentId : '');
+      } else if (node.parentId !== undefined) {
+        hasParentInfo = true;
+        parentOf.set(name, node.parentId === null ? null : isSafeKey(node.parentId) ? node.parentId : '');
+      } else if (Number.isInteger(source.parentIndex) || Number.isInteger(node.parentIndex)) {
+        const pi = Number.isInteger(source.parentIndex) ? source.parentIndex : node.parentIndex;
+        hasParentInfo = true;
+        if (pi === -1) parentOf.set(name, null);
+        else pendingParentIndex.push([name, pi]);
+      } else if (source.parent !== undefined) {
+        hasParentInfo = true;
+        if (source.parent === null) {
+          parentOf.set(name, null);
+        } else if (typeof source.parent === 'object' && !hasOwnAccessor(source.parent, 'name') && !hasOwnAccessor(source.parent, 'userData')) {
+          const ud = source.parent.userData;
+          const canon =
+            ud && typeof ud === 'object' && !hasOwnAccessor(ud, 'canonicalBoneId') && isSafeKey(ud.canonicalBoneId)
+              ? ud.canonicalBoneId
+              : null;
+          parentOf.set(name, canon ?? (isSafeKey(source.parent.name) ? source.parent.name : ''));
+        } else {
+          parentOf.set(name, '');
+        }
+      }
+    } else {
+      sideOf.set(name, inferAppendageSide(name, null));
+    }
+    return true;
+  };
+
+  if (Array.isArray(rawJoints)) {
+    if (!isDensePlainArray(rawJoints)) return { ok: false };
+    hasJoints = true;
+    for (let i = 0; i < rawJoints.length; i += 1) {
+      const item = rawJoints[i];
+      if (isSafeKey(item)) {
+        register(item, null, false, i);
+      } else if (item && typeof item === 'object' && !Array.isArray(item)) {
+        if (!checkNodeAccessors(item)) return { ok: false };
+        if (isSafeKey(item.name)) {
+          if (!register(item.name, item, true, i)) return { ok: false };
+        }
+      }
+    }
+  } else if (rawJoints instanceof Set) {
+    if (Object.getPrototypeOf(rawJoints) !== Set.prototype || Reflect.ownKeys(rawJoints).length !== 0) {
+      return { ok: false };
+    }
+    hasJoints = true;
+    let iter;
+    try {
+      iter = SET_PROTOTYPE_VALUES.call(rawJoints);
+      for (const item of iter) {
+        if (isSafeKey(item)) {
+          register(item, null, false, null);
+        } else if (item && typeof item === 'object' && !Array.isArray(item)) {
+          if (!checkNodeAccessors(item)) return { ok: false };
+          if (isSafeKey(item.name)) {
+            if (!register(item.name, item, true, null)) return { ok: false };
+          }
+        }
+      }
+    } catch {
+      return { ok: false };
+    }
+  } else if (rawJoints instanceof Map) {
+    if (Object.getPrototypeOf(rawJoints) !== Map.prototype || Reflect.ownKeys(rawJoints).length !== 0) {
+      return { ok: false };
+    }
+    hasJoints = true;
+    try {
+      for (const [key, node] of MAP_PROTOTYPE_ENTRIES.call(rawJoints)) {
+        if (!isSafeKey(key)) continue;
+        if (!register(key, node, true, null)) return { ok: false };
+      }
+    } catch {
+      return { ok: false };
+    }
+  } else if (isPlainRecord(rawJoints) && !hasDangerousOwnKey(rawJoints)) {
+    hasJoints = true;
+    const keys = Reflect.ownKeys(rawJoints);
+    for (let i = 0; i < keys.length; i += 1) {
+      const key = keys[i];
+      if (typeof key !== 'string') return { ok: false };
+      const prop = readOwnDataProperty(rawJoints, key);
+      if (!prop.ok) return { ok: false };
+      if (!isSafeKey(key)) continue;
+      if (!register(key, prop.value, true, null)) return { ok: false };
+    }
+  } else {
+    return { ok: false };
+  }
+
+  for (let i = 0; i < pendingParentIndex.length; i += 1) {
+    const [name, pi] = pendingParentIndex[i];
+    if (pi >= 0 && pi < indexedNames.length && isSafeKey(indexedNames[pi])) {
+      parentOf.set(name, indexedNames[pi]);
+    } else if (skelJoints && pi >= 0 && pi < skelJoints.length && isSafeKey(skelJoints[pi]?.name)) {
+      parentOf.set(name, skelJoints[pi].name);
+    } else {
+      parentOf.set(name, '');
+    }
+  }
+
+  return {
+    ok: true,
+    isCompiled,
+    hasJoints,
+    hasParentInfo,
+    skeletonBrokenAppendages,
+    jointNames,
+    ambiguous,
+    parentOf,
+    emptyBones,
+    sideOf,
+    sharedRefBones,
+  };
+}
+
+function inspectAppendageAncestry(bone, graph) {
+  if (graph.ambiguous.has(bone)) {
+    return { ok: false, reason: 'duplicate_bone', detail: `bone ${bone} is duplicated` };
+  }
+  if (!graph.jointNames.has(bone)) {
+    return { ok: false, reason: 'missing_joint', detail: `missing bone ${bone}` };
+  }
+  if (graph.emptyBones.has(bone)) {
+    return { ok: false, reason: 'empty_bone', detail: `bone ${bone} is empty` };
+  }
+  if (graph.sharedRefBones.has(bone)) {
+    return { ok: false, reason: 'duplicate_bone', detail: `bone ${bone} shares node reference with another bone` };
+  }
+  if (!graph.hasParentInfo || !graph.parentOf.has(bone)) {
+    return { ok: false, reason: 'missing_parent', detail: `bone ${bone} lacks parent information` };
+  }
+  const immediate = graph.parentOf.get(bone);
+  if (immediate === null) {
+    return { ok: false, reason: 'missing_parent', detail: `appendage bone ${bone} cannot be rootless` };
+  }
+
+  const hasNamedRoot = graph.jointNames.has('root');
+  const ancestors = [];
+  const visited = new Set([bone]);
+  let cur = immediate;
+  let depth = 0;
+  while (cur !== null) {
+    depth += 1;
+    if (depth > MAX_PARENT_DEPTH || visited.has(cur)) {
+      return { ok: false, reason: 'parent_cycle', detail: `cyclic parent link detected on ${bone}` };
+    }
+    visited.add(cur);
+    if (graph.ambiguous.has(cur)) {
+      return { ok: false, reason: 'duplicate_bone', detail: `ancestor bone ${cur} of ${bone} is duplicated` };
+    }
+    if (!cur || !graph.jointNames.has(cur)) {
+      return { ok: false, reason: 'missing_parent', detail: `ancestor bone ${String(cur)} of ${bone} is missing` };
+    }
+    if (graph.emptyBones.has(cur)) {
+      return { ok: false, reason: 'empty_bone', detail: `ancestor bone ${cur} of ${bone} is empty` };
+    }
+    ancestors.push(cur);
+    if (cur === 'root') break;
+    if (!graph.parentOf.has(cur)) {
+      return { ok: false, reason: 'missing_parent', detail: `ancestor bone ${cur} of ${bone} lacks parent` };
+    }
+    const next = graph.parentOf.get(cur);
+    if (next === null) {
+      if (hasNamedRoot) {
+        return { ok: false, reason: 'missing_parent', detail: `appendage bone ${bone} is disconnected from root` };
+      }
+      break;
+    }
+    cur = next;
+  }
+  const boneSide = graph.sideOf.get(bone) ?? 0;
+  const parentSide = graph.sideOf.get(immediate) ?? 0;
+  if (boneSide !== 0 && parentSide !== 0 && boneSide !== parentSide) {
+    return { ok: false, reason: 'side_mismatch', detail: `bone ${bone} parent ${immediate} is on opposite side` };
+  }
+  return { ok: true, immediate, ancestors };
+}
+
+function decomposeAppendageSet(boneSet, parentOf) {
+  const childrenByParent = new Map();
+  const roots = [];
+  const sorted = [...boneSet].sort(compareStr);
+  for (let i = 0; i < sorted.length; i += 1) {
+    const bone = sorted[i];
+    const parent = parentOf.get(bone);
+    if (parent !== null && parent !== undefined && boneSet.has(parent)) {
+      let kids = childrenByParent.get(parent);
+      if (!kids) {
+        kids = [];
+        childrenByParent.set(parent, kids);
+      }
+      kids.push(bone);
+    } else {
+      roots.push(bone);
+    }
+  }
+  const paths = [];
+  const walk = (start) => {
+    const path = [];
+    let cur = start;
+    while (cur !== null) {
+      path.push(cur);
+      const kids = childrenByParent.get(cur);
+      if (!kids || kids.length === 0) break;
+      cur = kids[0];
+      for (let i = 1; i < kids.length; i += 1) walk(kids[i]);
+    }
+    paths.push(freeze(path));
+  };
+  for (let i = 0; i < roots.length; i += 1) walk(roots[i]);
+  paths.sort((a, b) => compareStr(a[0], b[0]));
+  return freeze(paths);
+}
+
+function isTokenMatchingBone(token, boneLower) {
+  return boneLower === token || boneLower.startsWith(`${token}_`);
+}
+
+function partitionAppendageChains(meta, brokenParts, rawBrokenParts) {
+  const { chains, boneSet, parentOf, sideOf } = meta;
+  if (chains.length === 0) {
+    return {
+      intactChains: EMPTY_ARRAY,
+      brokenChains: EMPTY_ARRAY,
+      bones: EMPTY_ARRAY,
+      intactBones: EMPTY_ARRAY,
+      brokenBones: EMPTY_ARRAY,
+    };
+  }
+  const hasAnyBroken =
+    (brokenParts && brokenParts.size > 0) || (rawBrokenParts && rawBrokenParts.size > 0);
+  const allBonesSorted = freeze([...boneSet].sort(compareStr));
+  if (!hasAnyBroken) {
+    return {
+      intactChains: chains,
+      brokenChains: EMPTY_ARRAY,
+      bones: allBonesSorted,
+      intactBones: allBonesSorted,
+      brokenBones: EMPTY_ARRAY,
+    };
+  }
+  const allBroken =
+    brokenParts.has('appendages') ||
+    rawBrokenParts.has('appendages') ||
+    rawBrokenParts.has('appendage');
+  const leftBroken =
+    rawBrokenParts.has('appendage_l') ||
+    rawBrokenParts.has('appendages_l') ||
+    rawBrokenParts.has('left_appendage') ||
+    rawBrokenParts.has('left_appendages');
+  const rightBroken =
+    rawBrokenParts.has('appendage_r') ||
+    rawBrokenParts.has('appendages_r') ||
+    rawBrokenParts.has('right_appendage') ||
+    rawBrokenParts.has('right_appendages');
+  const tokens = [...rawBrokenParts];
+
+  const intactChains = [];
+  const brokenChains = [];
+  const intactBones = [];
+  const brokenBones = [];
+
+  for (let i = 0; i < chains.length; i += 1) {
+    const ch = chains[i];
+    let chainSide = 0;
+    for (let j = 0; j < ch.length; j += 1) {
+      const s = sideOf.get(ch[j]) ?? 0;
+      if (s !== 0) {
+        chainSide = s;
+        break;
+      }
+    }
+    let isBroken =
+      allBroken || (chainSide === -1 && leftBroken) || (chainSide === 1 && rightBroken);
+    if (!isBroken && tokens.length > 0) {
+      const checkList = [...ch];
+      let cur = parentOf.get(ch[0]);
+      let guard = 0;
+      while (cur && boneSet.has(cur) && guard < MAX_PARENT_DEPTH) {
+        checkList.push(cur);
+        cur = parentOf.get(cur);
+        guard += 1;
+      }
+      for (let bi = 0; bi < checkList.length && !isBroken; bi += 1) {
+        const bl = checkList[bi].toLowerCase();
+        for (let ti = 0; ti < tokens.length; ti += 1) {
+          if (isTokenMatchingBone(tokens[ti], bl)) {
+            isBroken = true;
+            break;
+          }
+        }
+      }
+    }
+    if (isBroken) {
+      brokenChains.push(ch);
+      for (let j = 0; j < ch.length; j += 1) brokenBones.push(ch[j]);
+    } else {
+      intactChains.push(ch);
+      for (let j = 0; j < ch.length; j += 1) intactBones.push(ch[j]);
+    }
+  }
+
+  intactBones.sort(compareStr);
+  brokenBones.sort(compareStr);
+  return {
+    intactChains: intactChains.length === chains.length ? chains : freeze(intactChains),
+    brokenChains: brokenChains.length === 0 ? EMPTY_ARRAY : freeze(brokenChains),
+    bones: allBonesSorted,
+    intactBones: intactBones.length === 0 ? EMPTY_ARRAY : freeze(intactBones),
+    brokenBones: brokenBones.length === 0 ? EMPTY_ARRAY : freeze(brokenBones),
+  };
+}
+
+function makeAppendageFailure(reason, gaps) {
+  if (reason === 'missing_chain' && (!gaps || gaps.length === 0)) {
+    return { result: EMPTY_APPENDAGE_RESULT, meta: null };
+  }
+  return {
+    result: freeze({
+      ok: false,
+      reason,
+      source: 'none',
+      chains: EMPTY_ARRAY,
+      intactChains: EMPTY_ARRAY,
+      brokenChains: EMPTY_ARRAY,
+      bones: EMPTY_ARRAY,
+      intactBones: EMPTY_ARRAY,
+      brokenBones: EMPTY_ARRAY,
+      gaps: sortAppendageGaps(gaps),
+    }),
+    meta: null,
+  };
+}
+
+function resolveAppendagesInternal(binding, brokenParts, rawBrokenParts) {
+  if (!isPlainRecord(binding) || hasDangerousOwnKey(binding)) {
+    return makeAppendageFailure('invalid_binding', [
+      { scope: 'chain', target: 'appendages', reason: 'invalid_binding', detail: 'binding must be a plain object' },
+    ]);
+  }
+  const chainsProp = readOwnDataProperty(binding, 'chains');
+  const appChainsProp = readOwnDataProperty(binding, 'appendageChains');
+  if (!chainsProp.ok || !appChainsProp.ok) {
+    return makeAppendageFailure('invalid_binding', [
+      { scope: 'chain', target: 'appendages', reason: 'invalid_binding', detail: 'binding.chains and binding.appendageChains must be enumerable data properties' },
+    ]);
+  }
+  const rawChains = chainsProp.value;
+  if (rawChains !== undefined && rawChains !== null) {
+    if (!isPlainRecord(rawChains) || hasDangerousOwnKey(rawChains)) {
+      return makeAppendageFailure('invalid_binding', [
+        { scope: 'chain', target: 'appendages', reason: 'invalid_binding', detail: 'binding.chains must be a plain object' },
+      ]);
+    }
+  }
+  const flatProp = rawChains ? readOwnDataProperty(rawChains, 'appendages') : { ok: true, present: false, value: undefined };
+  if (!flatProp.ok) {
+    return makeAppendageFailure('invalid_binding', [
+      { scope: 'chain', target: 'appendages', reason: 'invalid_binding', detail: 'binding.chains.appendages must be an enumerable data property' },
+    ]);
+  }
+
+  const graph = readAppendageJointGraph(binding);
+  if (!graph.ok) {
+    return makeAppendageFailure('invalid_binding', [
+      { scope: 'chain', target: 'appendages', reason: 'invalid_binding', detail: 'binding joints or skeleton are malformed or contain accessors' },
+    ]);
+  }
+
+  const gaps = [];
+  const rawAppChains = appChainsProp.value;
+  const hasAppChains = rawAppChains !== undefined && rawAppChains !== null;
+  const hasChainsObj = rawChains !== undefined && rawChains !== null;
+  const hasFlat = flatProp.present && flatProp.value !== undefined;
+  const flatVal = flatProp.value;
+
+  const finalize = (chains, boneSet, source) => {
+    const meta = { chains, boneSet, parentOf: graph.parentOf, sideOf: graph.sideOf };
+    const part = partitionAppendageChains(meta, brokenParts, rawBrokenParts);
+    const ok = part.intactChains.length > 0;
+    return {
+      result: freeze({
+        ok,
+        reason: ok ? null : 'broken_limb',
+        source,
+        chains,
+        intactChains: part.intactChains,
+        brokenChains: part.brokenChains,
+        bones: part.bones,
+        intactBones: part.intactBones,
+        brokenBones: part.brokenBones,
+        gaps: sortAppendageGaps(gaps),
+      }),
+      meta,
+    };
+  };
+
+  // Mode 1: explicit / compiled appendageChains array of ordered disjoint paths.
+  if (hasAppChains) {
+    if (!isDensePlainArray(rawAppChains)) {
+      return makeAppendageFailure('invalid_chain', [
+        { scope: 'chain', target: 'appendages', reason: 'invalid_chain', detail: 'appendageChains must be a dense plain array' },
+      ]);
+    }
+    let flatSet = null;
+    if (hasFlat) {
+      if (flatVal === null || flatVal === false) {
+        if (rawAppChains.length > 0) {
+          return makeAppendageFailure('coverage_mismatch', [
+            { scope: 'chain', target: 'appendages', reason: 'coverage_mismatch', detail: 'appendageChains is non-empty while chains.appendages is disabled' },
+          ]);
+        }
+        return makeAppendageFailure(graph.skeletonBrokenAppendages ? 'broken_chain' : 'missing_chain', []);
+      }
+      if (flatVal === true) {
+        return makeAppendageFailure('invalid_chain', [
+          { scope: 'chain', target: 'appendages', reason: 'invalid_chain', detail: 'chains.appendages cannot be boolean true' },
+        ]);
+      }
+      if (!isDensePlainArray(flatVal) || flatVal.length === 0) {
+        return makeAppendageFailure('invalid_chain', [
+          { scope: 'chain', target: 'appendages', reason: 'invalid_chain', detail: 'chains.appendages must be a non-empty dense plain array' },
+        ]);
+      }
+      flatSet = new Set();
+      for (let i = 0; i < flatVal.length; i += 1) {
+        const b = flatVal[i];
+        if (!isSafeKey(b) || b === 'root') {
+          return makeAppendageFailure('invalid_chain', [
+            { scope: 'chain', target: 'appendages', reason: 'invalid_chain', detail: `invalid bone identifier at chains.appendages[${i}]` },
+          ]);
+        }
+        if (flatSet.has(b)) {
+          return makeAppendageFailure('duplicate_bone', [
+            { scope: 'chain', target: b, reason: 'duplicate_bone', detail: `duplicate bone ${b} in chains.appendages` },
+          ]);
+        }
+        flatSet.add(b);
+      }
+    } else if (hasChainsObj) {
+      if (rawAppChains.length > 0) {
+        return makeAppendageFailure('coverage_mismatch', [
+          { scope: 'chain', target: 'appendages', reason: 'coverage_mismatch', detail: 'chains.appendages omitted while appendageChains is non-empty' },
+        ]);
+      }
+      return makeAppendageFailure(graph.skeletonBrokenAppendages ? 'broken_chain' : 'missing_chain', []);
+    }
+
+    if (rawAppChains.length === 0) {
+      if (flatSet && flatSet.size > 0) {
+        return makeAppendageFailure('coverage_mismatch', [
+          { scope: 'chain', target: 'appendages', reason: 'coverage_mismatch', detail: 'appendageChains is empty while chains.appendages is non-empty' },
+        ]);
+      }
+      return makeAppendageFailure(graph.skeletonBrokenAppendages ? 'broken_chain' : 'missing_chain', []);
+    }
+    if (!graph.hasJoints) {
+      return makeAppendageFailure('missing_joints', [
+        { scope: 'chain', target: 'appendages', reason: 'missing_joints', detail: 'joints are required to verify appendageChains' },
+      ]);
+    }
+    if (!graph.hasParentInfo) {
+      return makeAppendageFailure('missing_parent', [
+        { scope: 'chain', target: 'appendages', reason: 'missing_parent', detail: 'parent information is required to verify appendageChains' },
+      ]);
+    }
+
+    const seenBones = new Set();
+    const ancestorsByBone = new Map();
+    const normalizedChains = [];
+    for (let ci = 0; ci < rawAppChains.length; ci += 1) {
+      const ch = rawAppChains[ci];
+      if (!isDensePlainArray(ch) || ch.length === 0) {
+        return makeAppendageFailure('invalid_chain', [
+          { scope: 'chain', target: `appendages[${ci}]`, reason: 'invalid_chain', detail: 'each appendage chain must be a non-empty dense plain array' },
+        ]);
+      }
+      let chainSide = 0;
+      const copy = [];
+      for (let bi = 0; bi < ch.length; bi += 1) {
+        const bone = ch[bi];
+        if (!isSafeKey(bone) || bone === 'root') {
+          return makeAppendageFailure('invalid_chain', [
+            { scope: 'chain', target: `appendages[${ci}]`, reason: 'invalid_chain', detail: `invalid bone identifier in appendageChains[${ci}][${bi}]` },
+          ]);
+        }
+        if (seenBones.has(bone)) {
+          return makeAppendageFailure('duplicate_bone', [
+            { scope: 'chain', target: bone, reason: 'duplicate_bone', detail: `bone ${bone} appears more than once in appendageChains` },
+          ]);
+        }
+        const anc = inspectAppendageAncestry(bone, graph);
+        if (!anc.ok) {
+          return makeAppendageFailure(anc.reason, [
+            { scope: 'chain', target: bone, reason: anc.reason, detail: anc.detail },
+          ]);
+        }
+        if (bi > 0 && anc.immediate !== ch[bi - 1]) {
+          return makeAppendageFailure('broken_chain', [
+            { scope: 'chain', target: bone, reason: 'broken_chain', detail: `${bone} parent is ${String(anc.immediate)}, expected ${ch[bi - 1]}` },
+          ]);
+        }
+        const side = graph.sideOf.get(bone) ?? 0;
+        if (side !== 0 && chainSide !== 0 && side !== chainSide) {
+          return makeAppendageFailure('side_mismatch', [
+            { scope: 'chain', target: bone, reason: 'side_mismatch', detail: `appendageChains[${ci}] mixes left and right bones` },
+          ]);
+        }
+        if (side !== 0) chainSide = side;
+        seenBones.add(bone);
+        ancestorsByBone.set(bone, anc.ancestors);
+        copy.push(bone);
+      }
+      normalizedChains.push(freeze(copy));
+    }
+
+    for (let ci = 0; ci < normalizedChains.length; ci += 1) {
+      const headBone = normalizedChains[ci][0];
+      const ancs = ancestorsByBone.get(headBone);
+      if (ancs && ancs.length > 1 && !seenBones.has(ancs[0])) {
+        for (let ai = 1; ai < ancs.length; ai += 1) {
+          if (seenBones.has(ancs[ai])) {
+            return makeAppendageFailure('broken_chain', [
+              { scope: 'chain', target: headBone, reason: 'broken_chain', detail: `skipped intermediate parent ${ancs[0]} between ${ancs[ai]} and ${headBone}` },
+            ]);
+          }
+        }
+      }
+    }
+
+    if (flatSet !== null) {
+      if (seenBones.size !== flatSet.size) {
+        return makeAppendageFailure('coverage_mismatch', [
+          { scope: 'chain', target: 'appendages', reason: 'coverage_mismatch', detail: 'appendageChains does not cover the exact same bone set as chains.appendages' },
+        ]);
+      }
+      for (const bone of flatSet) {
+        if (!seenBones.has(bone)) {
+          return makeAppendageFailure('coverage_mismatch', [
+            { scope: 'chain', target: bone, reason: 'coverage_mismatch', detail: `bone ${bone} in chains.appendages is missing from appendageChains` },
+          ]);
+        }
+      }
+    }
+
+    normalizedChains.sort((a, b) => compareStr(a[0], b[0]));
+    return finalize(freeze(normalizedChains), seenBones, graph.isCompiled ? 'compiled' : 'explicit');
+  }
+
+  // Mode 2: non-compiled self-reported flat chains.appendages array -> strict linear check.
+  if (hasFlat) {
+    if (flatVal === null || flatVal === false) {
+      return makeAppendageFailure(graph.skeletonBrokenAppendages ? 'broken_chain' : 'missing_chain', []);
+    }
+    if (flatVal === true) {
+      return makeAppendageFailure('invalid_chain', [
+        { scope: 'chain', target: 'appendages', reason: 'invalid_chain', detail: 'chains.appendages cannot be boolean true' },
+      ]);
+    }
+    if (!isDensePlainArray(flatVal) || flatVal.length === 0) {
+      return makeAppendageFailure('invalid_chain', [
+        { scope: 'chain', target: 'appendages', reason: 'invalid_chain', detail: 'chains.appendages must be a non-empty dense plain array' },
+      ]);
+    }
+    if (!graph.hasJoints) {
+      return makeAppendageFailure('missing_joints', [
+        { scope: 'chain', target: 'appendages', reason: 'missing_joints', detail: 'joints are required to verify chains.appendages' },
+      ]);
+    }
+    if (!graph.hasParentInfo) {
+      return makeAppendageFailure('missing_parent', [
+        { scope: 'chain', target: 'appendages', reason: 'missing_parent', detail: 'parent information is required to verify chains.appendages' },
+      ]);
+    }
+    const seenBones = new Set();
+    let chainSide = 0;
+    const copy = [];
+    for (let i = 0; i < flatVal.length; i += 1) {
+      const bone = flatVal[i];
+      if (!isSafeKey(bone) || bone === 'root') {
+        return makeAppendageFailure('invalid_chain', [
+          { scope: 'chain', target: 'appendages', reason: 'invalid_chain', detail: `invalid bone identifier at chains.appendages[${i}]` },
+        ]);
+      }
+      if (seenBones.has(bone)) {
+        return makeAppendageFailure('duplicate_bone', [
+          { scope: 'chain', target: bone, reason: 'duplicate_bone', detail: `duplicate bone ${bone} in chains.appendages` },
+        ]);
+      }
+      const anc = inspectAppendageAncestry(bone, graph);
+      if (!anc.ok) {
+        return makeAppendageFailure(anc.reason, [
+          { scope: 'chain', target: bone, reason: anc.reason, detail: anc.detail },
+        ]);
+      }
+      if (i > 0 && anc.immediate !== flatVal[i - 1]) {
+        return makeAppendageFailure('broken_chain', [
+          { scope: 'chain', target: bone, reason: 'broken_chain', detail: `${bone} parent is ${String(anc.immediate)}, expected ${flatVal[i - 1]}` },
+        ]);
+      }
+      const side = graph.sideOf.get(bone) ?? 0;
+      if (side !== 0 && chainSide !== 0 && side !== chainSide) {
+        return makeAppendageFailure('side_mismatch', [
+          { scope: 'chain', target: bone, reason: 'side_mismatch', detail: `chains.appendages mixes left and right bones` },
+        ]);
+      }
+      if (side !== 0) chainSide = side;
+      seenBones.add(bone);
+      copy.push(bone);
+    }
+    return finalize(freeze([freeze(copy)]), seenBones, 'explicit');
+  }
+
+  // Mode 3: inferred from joints matching APPENDAGE_BONE_RE (isolates broken limbs).
+  if (graph.skeletonBrokenAppendages) {
+    return makeAppendageFailure('broken_chain', [
+      { scope: 'chain', target: 'appendages', reason: 'broken_chain', detail: 'skeleton marks appendages as broken' },
+    ]);
+  }
+  if (!graph.hasJoints) return { result: EMPTY_APPENDAGE_RESULT, meta: null };
+  const candidates = [...new Set([...graph.jointNames, ...graph.ambiguous])]
+    .filter((n) => APPENDAGE_BONE_RE.test(n))
+    .sort(compareStr);
+  if (candidates.length === 0) return { result: EMPTY_APPENDAGE_RESULT, meta: null };
+  if (!graph.hasParentInfo) {
+    return makeAppendageFailure('missing_parent', [
+      { scope: 'chain', target: 'appendages', reason: 'missing_parent', detail: 'appendage inference requires joint parent information' },
+    ]);
+  }
+
+  const validList = [];
+  const ancestorsByBone = new Map();
+  let firstReason = null;
+  for (let i = 0; i < candidates.length; i += 1) {
+    const bone = candidates[i];
+    const anc = inspectAppendageAncestry(bone, graph);
+    if (!anc.ok) {
+      if (firstReason === null) firstReason = anc.reason;
+      gaps.push({ scope: 'chain', target: bone, reason: anc.reason, detail: anc.detail });
+      continue;
+    }
+    validList.push(bone);
+    ancestorsByBone.set(bone, anc.ancestors);
+  }
+
+  validList.sort((a, b) => ancestorsByBone.get(a).length - ancestorsByBone.get(b).length || compareStr(a, b));
+  const keptSet = new Set();
+  for (let i = 0; i < validList.length; i += 1) {
+    const bone = validList[i];
+    const ancs = ancestorsByBone.get(bone);
+    let skipped = false;
+    if (ancs.length > 1 && !keptSet.has(ancs[0])) {
+      for (let ai = 1; ai < ancs.length; ai += 1) {
+        if (keptSet.has(ancs[ai])) {
+          skipped = true;
+          if (firstReason === null) firstReason = 'broken_chain';
+          gaps.push({
+            scope: 'chain',
+            target: bone,
+            reason: 'broken_chain',
+            detail: `skipped intermediate parent ${ancs[0]} between ${ancs[ai]} and ${bone}`,
+          });
+          break;
+        }
+      }
+    }
+    if (!skipped) keptSet.add(bone);
+  }
+
+  if (keptSet.size === 0) {
+    return makeAppendageFailure(firstReason ?? 'broken_chain', gaps);
+  }
+  const decomposed = decomposeAppendageSet(keptSet, graph.parentOf);
+  return finalize(decomposed, keptSet, 'inferred');
+}
+
+function resolveAppendages(binding) {
+  if (!isPlainRecord(binding) || hasDangerousOwnKey(binding)) {
+    return makeAppendageFailure('invalid_binding', [
+      { scope: 'chain', target: 'appendages', reason: 'invalid_binding', detail: 'binding must be a plain object' },
+    ]).result;
+  }
+  const brokenParsed = readOwnBrokenParts(binding);
+  if (!brokenParsed.ok) {
+    return makeAppendageFailure('invalid_binding', [
+      { scope: 'chain', target: 'appendages', reason: 'invalid_binding', detail: 'binding.brokenParts is invalid' },
+    ]).result;
+  }
+  return resolveAppendagesInternal(binding, brokenParsed.value, brokenParsed.rawValue).result;
+}
+
 function readBinding(binding) {
   if (!isPlainRecord(binding) || hasDangerousOwnKey(binding)) return null;
 
@@ -772,23 +1695,49 @@ function readBinding(binding) {
   let hasJoints = false;
   const jointNames = new Set();
   const parentOf = new Map();
-  if (binding.joints !== undefined && binding.joints !== null) {
-    if (Array.isArray(binding.joints) || binding.joints instanceof Set) {
+  const jointsProp = readOwnDataProperty(binding, 'joints');
+  if (!jointsProp.ok) return null;
+  const rawJointsVal = jointsProp.value;
+  if (rawJointsVal !== undefined && rawJointsVal !== null) {
+    if (Array.isArray(rawJointsVal)) {
+      if (!isDensePlainArray(rawJointsVal)) return null;
       hasJoints = true;
-      for (const item of binding.joints) {
+      for (let i = 0; i < rawJointsVal.length; i += 1) {
+        const item = rawJointsVal[i];
         if (isSafeKey(item)) {
           jointNames.add(item);
-        } else if (isPlainRecord(item) && isSafeKey(item.name)) {
+        } else if (isPlainRecord(item) && !hasOwnAccessor(item, 'name') && isSafeKey(item.name)) {
+          if (hasOwnAccessor(item, 'parentId')) return null;
           jointNames.add(item.name);
           if (item.parentId !== undefined) parentOf.set(item.name, item.parentId);
         }
       }
-    } else if (isPlainRecord(binding.joints)) {
+    } else if (rawJointsVal instanceof Set) {
       hasJoints = true;
-      for (const [name, node] of Object.entries(binding.joints)) {
+      for (const item of rawJointsVal) {
+        if (isSafeKey(item)) {
+          jointNames.add(item);
+        } else if (isPlainRecord(item) && !hasOwnAccessor(item, 'name') && isSafeKey(item.name)) {
+          if (hasOwnAccessor(item, 'parentId')) return null;
+          jointNames.add(item.name);
+          if (item.parentId !== undefined) parentOf.set(item.name, item.parentId);
+        }
+      }
+    } else if (isPlainRecord(rawJointsVal)) {
+      if (hasDangerousOwnKey(rawJointsVal)) return null;
+      hasJoints = true;
+      const jKeys = Reflect.ownKeys(rawJointsVal);
+      for (let i = 0; i < jKeys.length; i += 1) {
+        const name = jKeys[i];
+        if (typeof name !== 'string') return null;
+        const jProp = readOwnDataProperty(rawJointsVal, name);
+        if (!jProp.ok) return null;
         if (!isSafeKey(name)) continue;
         jointNames.add(name);
-        if (isPlainRecord(node) && node.parentId !== undefined) parentOf.set(name, node.parentId);
+        const node = jProp.value;
+        if (isPlainRecord(node) && !hasOwnAccessor(node, 'parentId') && node.parentId !== undefined) {
+          parentOf.set(name, node.parentId);
+        }
       }
     }
   }
@@ -796,8 +1745,16 @@ function readBinding(binding) {
   const brokenParsed = readOwnBrokenParts(binding);
   if (!brokenParsed.ok) return null;
   const brokenParts = brokenParsed.value;
+  const rawBrokenParts = brokenParsed.rawValue;
 
-  const rawChains = isPlainRecord(binding.chains) ? binding.chains : null;
+  const rawChainsProp = readOwnDataProperty(binding, 'chains');
+  if (!rawChainsProp.ok) return null;
+  const rawChains = isPlainRecord(rawChainsProp.value) ? rawChainsProp.value : null;
+  if (rawChains && hasDangerousOwnKey(rawChains)) return null;
+  const appChainsProp = readOwnDataProperty(binding, 'appendageChains');
+  if (!appChainsProp.ok) return null;
+  const hasExplicitAppendages = Boolean(rawChains && hasOwn(rawChains, 'appendages'));
+  if (hasExplicitAppendages && !readOwnDataProperty(rawChains, 'appendages').ok) return null;
   const hasAnatomy = hasJoints || rawChains !== null || motionFit !== null;
   const chains = new Set();
   const duplicateBilateral = new Set();
@@ -805,8 +1762,9 @@ function readBinding(binding) {
   const explicitBones = new Map();
 
   if (rawChains) {
-    for (const [name, val] of Object.entries(rawChains)) {
-      if (!isSafeKey(name)) continue;
+    for (const name of Object.keys(rawChains)) {
+      if (!isSafeKey(name) || name === 'appendages') continue;
+      const val = rawChains[name];
       if (val === true) {
         chains.add(name);
         continue;
@@ -820,6 +1778,18 @@ function readBinding(binding) {
         brokenChains.add(name);
       }
     }
+  }
+
+  let appendageMeta = null;
+  let appendagesAllBroken = false;
+  const appResolved = resolveAppendagesInternal(binding, brokenParts, rawBrokenParts);
+  if (appResolved.result.reason === 'invalid_binding') return null;
+  if (appResolved.result.chains.length > 0) {
+    chains.add('appendages');
+    appendageMeta = appResolved.meta;
+    appendagesAllBroken = appResolved.result.intactChains.length === 0;
+  } else if (APPENDAGE_BROKEN_CHAIN_REASONS.has(appResolved.result.reason)) {
+    brokenChains.add('appendages');
   }
 
   const hasExplicit = (name) => rawChains !== null && hasOwn(rawChains, name);
@@ -868,9 +1838,6 @@ function readBinding(binding) {
     if (!hasExplicit('tail') && hasMatch(/^(tail|segment)(_|$)/)) chains.add('tail');
     if (!hasExplicit('core') && hasMatch(/^core(_|$)/)) chains.add('core');
     if (!hasExplicit('shell') && hasMatch(/^(shell|carapace|mantle)(_|$)/)) chains.add('shell');
-    if (!hasExplicit('appendages') && hasMatch(/^(antenna|pincer|chela|scythe|barbel|tentacle|fin|flipper|claw)(_|$)/)) {
-      chains.add('appendages');
-    }
 
     const legCount = names.filter((n) => /^leg_/.test(n)).length;
     if (!hasExplicit('legs') && legCount >= 2) chains.add('legs');
@@ -1020,6 +1987,9 @@ function readBinding(binding) {
     duplicateBilateral,
     brokenChains,
     brokenParts,
+    rawBrokenParts,
+    appendageMeta,
+    appendagesAllBroken,
     anchors,
     sockets,
     equipment,
@@ -1033,11 +2003,13 @@ function readBinding(binding) {
 }
 
 function readContext(raw) {
-  if (raw === undefined || raw === null) return { ok: true, value: EMPTY_OBJECT, brokenParts: EMPTY_SET };
+  if (raw === undefined || raw === null) {
+    return { ok: true, value: EMPTY_OBJECT, brokenParts: EMPTY_SET, rawBrokenParts: EMPTY_SET };
+  }
   if (!isPlainRecord(raw) || hasDangerousOwnKey(raw)) return { ok: false, reason: 'invalid_context' };
   const brokenParsed = readOwnBrokenParts(raw);
   if (!brokenParsed.ok) return { ok: false, reason: 'invalid_context' };
-  return { ok: true, value: raw, brokenParts: brokenParsed.value };
+  return { ok: true, value: raw, brokenParts: brokenParsed.value, rawBrokenParts: brokenParsed.rawValue };
 }
 
 function validateTimeline(timeline) {
@@ -1280,20 +2252,24 @@ function handIsBlocked(hand, occupied, allowedItem) {
   return !(allowedItem && occupant === allowedItem);
 }
 
-function isChainBroken(name, brokenParts) {
+function isChainBroken(name, brokenParts, b = null) {
   if (name === 'oriented_torso') return brokenParts.has('torso');
   if (name === 'hind_legs') return brokenParts.has('legs');
+  if (name === 'appendages') {
+    if (b && !b.chains.has('appendages')) return false;
+    return Boolean((b && b.appendagesAllBroken) || brokenParts.has('appendages'));
+  }
   return brokenParts.has(name);
 }
 
 function isIntactChain(name, b) {
   if (name === 'oriented_torso') {
-    return b.chains.has('oriented_torso') && !isChainBroken(name, b.brokenParts);
+    return b.chains.has('oriented_torso') && !isChainBroken(name, b.brokenParts, b);
   }
   if (name === 'hind_legs') {
-    return (b.chains.has('hind_legs') || b.chains.has('legs')) && !isChainBroken(name, b.brokenParts);
+    return (b.chains.has('hind_legs') || b.chains.has('legs')) && !isChainBroken(name, b.brokenParts, b);
   }
-  return b.chains.has(name) && !isChainBroken(name, b.brokenParts);
+  return b.chains.has(name) && !isChainBroken(name, b.brokenParts, b);
 }
 
 function getFreeHands(b, occupied, allowedItem) {
@@ -1441,7 +2417,7 @@ function evaluateEntry(entry, b, ctx) {
     if (b.brokenChains.has(chain)) {
       return { ok: false, reason: 'broken_chain', missing: [chain] };
     }
-    if (isChainBroken(chain, b.brokenParts)) {
+    if (isChainBroken(chain, b.brokenParts, b)) {
       return { ok: false, reason: 'broken_limb', missing: [chain] };
     }
     if (!isIntactChain(chain, b)) {
@@ -1458,6 +2434,7 @@ function evaluateEntry(entry, b, ctx) {
     let matched = null;
     let sawOccupied = false;
     let sawBroken = false;
+    let sawBrokenChain = false;
     for (const chain of entry.anyChains) {
       if (chain === 'free_hand') {
         const free = getFreeHands(b, occupied, entry.allowedHandItem);
@@ -1473,10 +2450,17 @@ function evaluateEntry(entry, b, ctx) {
         matched = chain;
         break;
       }
-      if (isChainBroken(chain, b.brokenParts)) sawBroken = true;
+      if (isChainBroken(chain, b.brokenParts, b)) sawBroken = true;
+      if (b.brokenChains.has(chain)) sawBrokenChain = true;
     }
     if (!matched) {
-      const reason = sawOccupied ? 'hand_occupied' : sawBroken ? 'broken_limb' : 'missing_chain';
+      const reason = sawOccupied
+        ? 'hand_occupied'
+        : sawBroken
+          ? 'broken_limb'
+          : sawBrokenChain
+            ? 'broken_chain'
+            : 'missing_chain';
       return { ok: false, reason, missing: [...entry.anyChains] };
     }
     usedChains.push(matched);
@@ -1875,9 +2859,19 @@ function resolve(request) {
   if (!ctxParsed.ok) return reject(ctxParsed.reason, null, { key });
   const ctx = ctxParsed.value;
   const mergedBrokenParts = mergeBrokenParts(parsedBinding.brokenParts, ctxParsed.brokenParts);
-  const b = mergedBrokenParts === parsedBinding.brokenParts
-    ? parsedBinding
-    : { ...parsedBinding, brokenParts: mergedBrokenParts };
+  const mergedRawBrokenParts = mergeBrokenParts(parsedBinding.rawBrokenParts, ctxParsed.rawBrokenParts);
+  const appendagesAllBroken =
+    mergedBrokenParts === parsedBinding.brokenParts && mergedRawBrokenParts === parsedBinding.rawBrokenParts
+      ? parsedBinding.appendagesAllBroken
+      : parsedBinding.appendageMeta
+        ? partitionAppendageChains(parsedBinding.appendageMeta, mergedBrokenParts, mergedRawBrokenParts).intactChains.length === 0
+        : mergedBrokenParts.has('appendages');
+  const b =
+    mergedBrokenParts === parsedBinding.brokenParts &&
+    mergedRawBrokenParts === parsedBinding.rawBrokenParts &&
+    appendagesAllBroken === parsedBinding.appendagesAllBroken
+      ? parsedBinding
+      : { ...parsedBinding, brokenParts: mergedBrokenParts, rawBrokenParts: mergedRawBrokenParts, appendagesAllBroken };
 
   // Reject custom mapping shadowing a reserved canonical key.
   if (b.customMappings && hasOwn(b.customMappings, key) && isReservedShadowKey(key)) {
@@ -2134,6 +3128,7 @@ export const creatureVocabulary = freeze({
   hearingHabits: HEARING_HABITS,
   handActionClips: HAND_ACTION_CLIPS,
   resolve,
+  resolveAppendages,
   get,
   categoryOf,
   isBase,

@@ -14,9 +14,11 @@ import { reviewedMotionFit, reviewedMotionTraits } from '../../registry/Reviewed
 import { actionAliases, actionDefaults, actionKey, actionNames } from './CreatureActions.js';
 import { locomotors } from './CreatureMotionDNA.js';
 import { creatureVocabulary } from './CreatureVocabulary.js';
+import { resolveAppendages } from './AppendageChains.js';
 import { jointLimits as resolveJointLimits } from './JointConstraints.js';
 import { readMotionFit } from './MotionFit.js';
 import { motionVariants, variantNames } from './MotionVariants.js';
+import { readSocketBindings } from './SocketBindings.js';
 
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const HEARING_HABITS = new Set(['deer', 'hound', 'cat', 'hare']);
@@ -185,6 +187,16 @@ const LEFT_CHAINS = new Set(['ear_L', 'arm_L', 'wing_L', 'leg_L', 'leg_FL', 'leg
 const RIGHT_CHAINS = new Set(['ear_R', 'arm_R', 'wing_R', 'leg_R', 'leg_FR', 'leg_BR']);
 const LEFT_TAG_RE = /_(?:L|FL|BL)(?:_|$)/i;
 const RIGHT_TAG_RE = /_(?:R|FR|BR)(?:_|$)/i;
+const APPENDAGE_BROKEN_REASONS = new Set([
+  'broken_chain',
+  'missing_parent',
+  'parent_cycle',
+  'side_mismatch',
+  'duplicate_bone',
+  'empty_bone',
+  'invalid_chain',
+  'coverage_mismatch',
+]);
 const EQUIPMENT_SLOT_KEYS = new Set([
   'main_hand',
   'off_hand',
@@ -270,6 +282,11 @@ const EMPTY_ARRAY = Object.freeze([]);
 const EMPTY_OBJECT = Object.freeze({});
 
 const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+const hasOwnAccessor = (obj, key) => {
+  if (obj === null || typeof obj !== 'object') return false;
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  return Boolean(desc && !hasOwn(desc, 'value'));
+};
 const compareStr = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const isNonEmptyTrimmed = (v) => typeof v === 'string' && v.length > 0 && v.trim() === v;
 const reject = (reason) => Object.freeze({ ok: false, reason });
@@ -1586,31 +1603,90 @@ function indexNodes(nodes, gaps) {
       const parentId = node.parentId ?? (node.parent && node.parent !== node ? node.parent.name : null);
       register(name, parentId, node);
     }
-  } else if (nodes.root?.isObject3D && nodes.bones && nodes.sockets) {
-    const root = nodes.root;
-    const boneEntries = nodes.bones instanceof Map ? nodes.bones.entries() : Object.entries(nodes.bones);
+  } else if (hasOwn(nodes, 'root') && hasOwn(nodes, 'bones') && hasOwn(nodes, 'sockets')) {
+    const rootDesc = Object.getOwnPropertyDescriptor(nodes, 'root');
+    const bonesDesc = Object.getOwnPropertyDescriptor(nodes, 'bones');
+    if (
+      !rootDesc ||
+      !rootDesc.enumerable ||
+      !hasOwn(rootDesc, 'value') ||
+      !bonesDesc ||
+      !bonesDesc.enumerable ||
+      !hasOwn(bonesDesc, 'value')
+    ) {
+      return reject('invalid_nodes');
+    }
+    const rawRoot = rootDesc.value;
+    const rawBones = bonesDesc.value;
+    if (
+      rawBones === null ||
+      rawBones === undefined ||
+      typeof rawBones !== 'object' ||
+      (!(rawBones instanceof Map) && !isPlainRecord(rawBones))
+    ) {
+      return reject('invalid_nodes');
+    }
+    const root =
+      rawRoot && typeof rawRoot === 'object' && !hasOwnAccessor(rawRoot, 'isObject3D') && rawRoot.isObject3D === true
+        ? rawRoot
+        : null;
+    const boneEntries = rawBones instanceof Map ? rawBones.entries() : Object.entries(rawBones);
     for (const [key, node] of boneEntries) {
       if (!node || typeof node !== 'object') continue;
       const parentId =
-        node === root ? null : node.parent?.userData?.canonicalBoneId ?? node.parent?.name ?? null;
+        root && node === root
+          ? null
+          : node.parentId ?? node.parent?.userData?.canonicalBoneId ?? node.parent?.name ?? null;
       register(key, parentId, node);
     }
-    const isAttached = (node) => {
-      for (let cur = node; cur; cur = cur.parent) {
-        if (cur === root) return true;
+    const socketRes = readSocketBindings(nodes, rawRoot);
+    for (let i = 0; i < socketRes.gaps.length; i += 1) gaps.push(socketRes.gaps[i]);
+    const liveEntries = Object.entries(socketRes.live);
+    for (let i = 0; i < liveEntries.length; i += 1) {
+      const [id, row] = liveEntries[i];
+      let matchedBone = null;
+      let hitAmbiguous = null;
+      if (root) {
+        const visited = new Set();
+        for (let cur = row.node; cur && cur !== root && !visited.has(cur); cur = cur.parent) {
+          visited.add(cur);
+          const ud = cur.userData && typeof cur.userData === 'object' ? cur.userData : null;
+          const canon =
+            ud && !hasOwnAccessor(ud, 'canonicalBoneId') && isNonEmptyTrimmed(ud.canonicalBoneId)
+              ? ud.canonicalBoneId
+              : null;
+          const candidate = canon ?? (isNonEmptyTrimmed(cur.name) ? cur.name : null);
+          if (!candidate) continue;
+          if (ambiguous.has(candidate)) {
+            hitAmbiguous = candidate;
+            break;
+          }
+          if (byName.has(candidate)) {
+            matchedBone = candidate;
+            break;
+          }
+        }
       }
-      return false;
-    };
-    const socketEntries = nodes.sockets instanceof Map ? nodes.sockets.entries() : Object.entries(nodes.sockets);
-    for (const [id, node] of socketEntries) {
-      if (!isNonEmptyTrimmed(id) || !node?.isObject3D) continue;
-      if (!isAttached(node)) {
-        gaps.push({ scope: 'socket', target: id, reason: 'detached_socket', detail: `socket ${id} not attached` });
+      if (hitAmbiguous !== null) {
+        gaps.push({
+          scope: 'socket',
+          target: id,
+          reason: 'ambiguous_parent_bone',
+          detail: `parent bone ${hitAmbiguous} is duplicated`,
+        });
         continue;
       }
-      const parentBoneId =
-        node.userData?.canonicalBoneId ?? node.parent?.userData?.canonicalBoneId ?? node.parent?.name ?? id;
-      liveSockets.set(id, { socketId: id, parentBoneId, rigid: true, source: 'live' });
+      const parentBoneId = matchedBone ?? row.parentBoneId ?? id;
+      if (ambiguous.has(parentBoneId)) {
+        gaps.push({
+          scope: 'socket',
+          target: id,
+          reason: 'ambiguous_parent_bone',
+          detail: `parent bone ${parentBoneId} is duplicated`,
+        });
+        continue;
+      }
+      liveSockets.set(id, { socketId: id, parentBoneId, rigid: row.rigid, source: 'live' });
     }
   } else if (nodes.isObject3D === true || nodes.isBone === true) {
     const visited = new Set();
@@ -1749,6 +1825,70 @@ function buildContiguousFromNames(candidates, byName) {
     chain.push(next);
   }
   return chain;
+}
+
+function buildAppendageJointInput(byName, ambiguous) {
+  const out = [];
+  for (const [name, info] of byName.entries()) {
+    const row = {
+      name,
+      parentId: info.parentId,
+      empty: info.empty,
+      side: info.side,
+    };
+    if (info.sourceNode && typeof info.sourceNode === 'object') {
+      row.sourceNode = info.sourceNode;
+    }
+    out.push(row);
+  }
+  for (const dupName of ambiguous) {
+    out.push({ name: dupName, parentId: null });
+    out.push({ name: dupName, parentId: null });
+  }
+  return out;
+}
+
+function decomposeDeclaredAppendages(bones, byName) {
+  const set = new Set(bones);
+  const childrenByParent = new Map();
+  const roots = [];
+  const sorted = [...set].sort(compareStr);
+  for (let i = 0; i < sorted.length; i += 1) {
+    const name = sorted[i];
+    const parentId = byName.get(name)?.parentId ?? null;
+    if (parentId !== null && set.has(parentId)) {
+      let kids = childrenByParent.get(parentId);
+      if (!kids) {
+        kids = [];
+        childrenByParent.set(parentId, kids);
+      }
+      kids.push(name);
+    } else {
+      roots.push(name);
+    }
+  }
+  const visited = new Set();
+  const paths = [];
+  const walk = (start) => {
+    if (visited.has(start)) return;
+    const path = [];
+    let cur = start;
+    while (cur !== null && !visited.has(cur)) {
+      visited.add(cur);
+      path.push(cur);
+      const kids = childrenByParent.get(cur);
+      if (!kids || kids.length === 0) break;
+      cur = kids[0];
+      for (let i = 1; i < kids.length; i += 1) walk(kids[i]);
+    }
+    if (path.length > 0) paths.push(Object.freeze(path));
+  };
+  for (let i = 0; i < roots.length; i += 1) walk(roots[i]);
+  for (let i = 0; i < sorted.length; i += 1) {
+    if (!visited.has(sorted[i])) walk(sorted[i]);
+  }
+  paths.sort((a, b) => compareStr(a[0], b[0]));
+  return Object.freeze(paths);
 }
 
 function chainsOverlap(a, b, byName) {
@@ -2306,6 +2446,7 @@ export function compileBodyBindings(definitions = []) {
     const rejectedChains = new Map();
     const brokenChains = new Set();
     const duplicateBilateral = new Set();
+    let appendageChains = EMPTY_ARRAY;
     let skeleton = null;
     let boundJointsMap = null;
     if (hasNodes) {
@@ -2478,8 +2619,46 @@ export function compileBodyBindings(definitions = []) {
       }
 
       // Validate explicit declarative chains first.
+      const appJointInput = buildAppendageJointInput(byName, ambiguous);
       for (const [chainName, spec] of mergedChains.entries()) {
         const bones = spec.bones;
+        if (chainName === 'appendages') {
+          const candidateChains = decomposeDeclaredAppendages(bones, byName);
+          const proof = resolveAppendages({
+            joints: appJointInput,
+            chains: { appendages: [...bones] },
+            appendageChains: candidateChains,
+          });
+          if (proof.ok) {
+            appendageChains = proof.chains;
+            verifiedChains.appendages = Object.freeze([...bones]);
+          } else {
+            const failReason = proof.reason === 'missing_joint' ? 'missing_chain' : proof.reason;
+            rejectedChains.set('appendages', failReason);
+            if (APPENDAGE_BROKEN_REASONS.has(proof.reason) && proof.reason !== 'empty_bone') {
+              brokenChains.add('appendages');
+            }
+            if (proof.gaps.length > 0) {
+              for (let gi = 0; gi < proof.gaps.length; gi += 1) {
+                const g = proof.gaps[gi];
+                gaps.push({
+                  scope: 'chain',
+                  target: 'appendages',
+                  reason: g.reason === 'missing_joint' ? 'missing_chain' : g.reason,
+                  detail: g.detail,
+                });
+              }
+            } else {
+              gaps.push({
+                scope: 'chain',
+                target: 'appendages',
+                reason: failReason,
+                detail: `appendages failed validation (${failReason})`,
+              });
+            }
+          }
+          continue;
+        }
         let failReason = null;
         let failDetail = '';
         for (let i = 0; i < bones.length; i += 1) {
@@ -2551,11 +2730,16 @@ export function compileBodyBindings(definitions = []) {
       setInferred('core', buildContiguousFromNames(coreNames, byName));
       const shellNames = names.filter((n) => /^(shell|carapace|mantle)(_|$)/.test(n));
       setInferred('shell', buildContiguousFromNames(shellNames, byName));
-      const appNames = names.filter((n) =>
-        /^(antenna|pincer|chela|scythe|barbel|tentacle|fin|flipper|claw)(_|$)/.test(n) && isUsable(n)
-      );
-      if (appNames.length > 0 && !mergedChains.has('appendages')) {
-        verifiedChains.appendages = Object.freeze(appNames.sort(compareStr));
+      if (!mergedChains.has('appendages') && !rejectedChains.has('appendages')) {
+        const inferredApp = resolveAppendages({ joints: appJointInput });
+        for (let gi = 0; gi < inferredApp.gaps.length; gi += 1) gaps.push(inferredApp.gaps[gi]);
+        if (inferredApp.chains.length > 0) {
+          appendageChains = inferredApp.chains;
+          verifiedChains.appendages = inferredApp.bones;
+        } else if (APPENDAGE_BROKEN_REASONS.has(inferredApp.reason)) {
+          rejectedChains.set('appendages', inferredApp.reason);
+          if (inferredApp.reason !== 'empty_bone') brokenChains.add('appendages');
+        }
       }
 
       for (const side of ['L', 'R']) {
@@ -3115,7 +3299,7 @@ export function compileBodyBindings(definitions = []) {
         if (sourceLabel === 'entry') {
           if (seenAuthored.has(socketId)) {
             duplicatedAuthored.add(socketId);
-            if (!liveSockets.has(socketId)) resolvedSockets.delete(socketId);
+            resolvedSockets.delete(socketId);
             gaps.push({
               scope: 'socket',
               target: socketId,
@@ -3583,7 +3767,7 @@ export function compileBodyBindings(definitions = []) {
       chainsOut[ck] = verifiedChains[ck];
     }
     for (const [ck, reason] of rejectedChains.entries()) {
-      if (reason !== 'broken_chain' && !hasOwn(chainsOut, ck)) {
+      if ((reason !== 'broken_chain' || ck === 'appendages') && !hasOwn(chainsOut, ck)) {
         chainsOut[ck] = null;
       }
     }
@@ -3759,6 +3943,7 @@ export function compileBodyBindings(definitions = []) {
       special: isNonEmptyTrimmed(entry.special) ? entry.special : null,
       joints: boundJointsMap,
       chains: hasNodes ? Object.freeze(chainsOut) : null,
+      appendageChains: hasNodes ? appendageChains : null,
       skeleton,
       sockets: socketsList,
       anchors: anchorsList,
