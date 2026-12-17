@@ -49,6 +49,9 @@ export class AtomicWorld {
     this.hosts=new Map();
     this.visible=new Map();
     this.guest=null;
+    this.roomKey=null;
+    this.hostSession=null;
+    this.hostRoomKey=null;
     this.migrations=new Map();
     this.exterior=new ExteriorPorts(this);
     this.bindings=goods(plantGoods(options));
@@ -123,16 +126,38 @@ export class AtomicWorld {
   // Rebuild attachments from public item IDs and our own declarations only.
   syncRoom() {
     const client=this.client;
-    if (this.guest===client && this.roomId===client?.roomId) return;
-    this.roomId=client?.roomId;
-    this.terrainMismatch=false;
-    this.exterior.dispose();
-    for (const id of this.hosts.keys()) this.unbind(id);
-    this.guest=client;
-    this.remote=null;
-    this.plants.resetRoom();
-    this.facility.resetRoom(!!client);
-    this.controller.atomicWorld=null;
+    const clientKey=client?this.plants.roomSessionKey(client):null;
+    if (this.guest!==client || this.roomId!==client?.roomId || this.roomKey!==clientKey) {
+      const session=this.game.multiplayerRuntime?.session;
+      const host=!client && session?.roomId && session.role==='host'?session:null;
+      this.roomId=client?.roomId;
+      this.roomKey=clientKey;
+      this.hostSession=host;
+      this.hostRoomKey=host?this.plants.roomSessionKey(host):null;
+      this.terrainMismatch=false;
+      this.exterior.dispose();
+      for (const id of this.hosts.keys()) this.unbind(id);
+      this.guest=client;
+      this.remote=null;
+      this.plants.resetRoom();
+      this.facility.resetRoom(!!client);
+      this.controller.atomicWorld=null;
+      return;
+    }
+    if (!client) {
+      const session=this.game.multiplayerRuntime?.session;
+      const host=session?.roomId && session.role==='host'?session:null;
+      const hostKey=host?this.plants.roomSessionKey(host):null;
+      if (this.hostSession!==host || this.hostRoomKey!==hostKey) {
+        const hadHost=this.hostSession!==null;
+        const devKey=this.plants.devModeKey;
+        this.hostSession=host;
+        this.hostRoomKey=hostKey;
+        if (hadHost || (hostKey!==null && devKey!==null && devKey.startsWith('auth:'))) {
+          this.plants.resetRoom();
+        }
+      }
+    }
   }
 
   publicScene(actorId) {
@@ -157,7 +182,10 @@ export class AtomicWorld {
     if (this.terrainMismatch) scene={slots:[],active:null};
     this.remote=scene;
     this.facility.receive(scene.facilities??[]);
-    this.plants.receiveScene(scene.plants);
+    const plantsDesc=Object.hasOwn(scene,'plants')?Object.getOwnPropertyDescriptor(scene,'plants'):null;
+    const plantsScene=plantsDesc && plantsDesc.enumerable && Object.hasOwn(plantsDesc,'value')
+      ?plantsDesc.value:(plantsDesc?null:undefined);
+    this.plants.receiveScene(plantsScene);
     for (const id of this.hosts.keys()) this.project(id);
   }
 
@@ -477,6 +505,9 @@ export class AtomicWorld {
     this.disposed=true;
     this.exterior.dispose();
     this.plants.dispose();
+    this.roomKey=null;
+    this.hostSession=null;
+    this.hostRoomKey=null;
     for (const id of this.hosts.keys()) this.unbind(id);
     for (const service of [this.authority,this.lease,this.mounts,this.resources,this.facility,this.occupant])
       service.dispose();

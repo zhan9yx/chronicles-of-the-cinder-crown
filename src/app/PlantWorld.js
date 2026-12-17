@@ -54,6 +54,7 @@ const DEV_OPTION_KEYS=new Set([
 ]);
 const DEV_SAVE_KEYS=new Set(['version','originSec','digest']);
 const DEV_REMOTE_KEYS=new Set(['version','digest','stages']);
+const NEARBY_ACTOR_KEYS=new Set(['key','position','domainId','floorId']);
 const FORAGE_OPTION_KEYS=new Set([
   'enabled','stream','source','drain','report','actorFor','authorize','canSee','maxDistanceM','maxPerStep','brushes',
 ]);
@@ -63,6 +64,7 @@ const MAX_DEV_STAGES=64;
 const MAX_FORAGE_PER_STEP=256;
 const MAX_FORAGE_COMMITTED=256;
 const MAX_RECENT_FORAGE_ACTORS=64;
+const MAX_NEARBY_ACTORS=64;
 const MAX_BRUSH_INPUTS=1024;
 const MAX_BRUSH_RANGE_M=48;
 const DEFAULT_BRUSH_RADIUS_M=0.65;
@@ -107,6 +109,101 @@ function readPlainRecord(raw,allowedKeys,invalidReason,unknownReason='unknown_fi
     out[key]=desc.value;
   }
   return {ok:true,value:out};
+}
+
+function isThenable(value) {
+  if (value===null || (typeof value!=='object' && typeof value!=='function')) return false;
+  if (value instanceof Promise || Object.prototype.toString.call(value)==='[object Promise]') return true;
+  let cursor=value;
+  while (cursor!==null) {
+    const desc=Object.getOwnPropertyDescriptor(cursor,'then');
+    if (desc) return !Object.hasOwn(desc,'value') || typeof desc.value==='function';
+    cursor=Object.getPrototypeOf(cursor);
+  }
+  return false;
+}
+
+function readPositionVec3(raw) {
+  if (!raw || typeof raw!=='object' || Array.isArray(raw)) return null;
+  const x=readOwnData(raw,'x');
+  const y=readOwnData(raw,'y');
+  const z=readOwnData(raw,'z');
+  if (!x.valid || !y.valid || !z.valid || !x.present || !y.present || !z.present) return null;
+  if (typeof x.value!=='number' || !Number.isFinite(x.value) ||
+      typeof y.value!=='number' || !Number.isFinite(y.value) ||
+      typeof z.value!=='number' || !Number.isFinite(z.value)) return null;
+  return {x:cleanZero(x.value),y:cleanZero(y.value),z:cleanZero(z.value)};
+}
+
+function readRoomWorldId(room) {
+  let wd;
+  try { wd=room?.worldDescriptor; }
+  catch { return {valid:false,value:null}; }
+  if (wd===undefined || wd===null) return {valid:true,value:null};
+  if (typeof wd!=='object' || Array.isArray(wd)) return {valid:false,value:null};
+  const field=readOwnData(wd,'worldId');
+  if (!field.valid) return {valid:false,value:null};
+  return {valid:true,value:field.present && typeof field.value==='string'?field.value:null};
+}
+
+function readRoomEffectsEpoch(room) {
+  try {
+    const ep=room?.worldEffectsStatus?.epoch;
+    return isTrimmedString(ep)?ep:null;
+  } catch {
+    return null;
+  }
+}
+
+function parseAgreement(raw,room) {
+  if (!isPlainRecord(raw)) return null;
+  if (Reflect.ownKeys(raw).length!==5) return null;
+  const w=readOwnData(raw,'worldId');
+  const r=readOwnData(raw,'roomId');
+  const e=readOwnData(raw,'epoch');
+  const v=readOwnData(raw,'version');
+  const d=readOwnData(raw,'digest');
+  if (!w.valid || !r.valid || !e.valid || !v.valid || !d.valid ||
+      !w.present || !r.present || !e.present || !v.present || !d.present) {
+    return null;
+  }
+  if (!isTrimmedString(w.value) || !isTrimmedString(r.value) || !isTrimmedString(e.value)) return null;
+  if (typeof v.value!=='number' || !Number.isSafeInteger(v.value) || v.value<1) return null;
+  if (typeof d.value!=='string' || !HEX32_RE.test(d.value)) return null;
+  if (room?.roomId && r.value!==room.roomId) return null;
+  const roomWorld=readRoomWorldId(room);
+  if (!roomWorld.valid) return null;
+  if (roomWorld.value && w.value!==roomWorld.value) return null;
+  return Object.freeze({worldId:w.value,roomId:r.value,epoch:e.value,version:v.value,digest:d.value});
+}
+
+function formatAgreementKey(agreement) {
+  return JSON.stringify([agreement.worldId,agreement.roomId,agreement.epoch,agreement.version,agreement.digest]);
+}
+
+function readRoomAgreementRaw(room) {
+  if (!room?.roomId || room.disposed===true || room._disposed===true) {
+    return {ok:true,agreement:null,reason:'unnegotiated_room'};
+  }
+  if (room.role!=='host' && room.role!=='client') {
+    return {ok:true,agreement:null,reason:'unnegotiated_room'};
+  }
+  if (typeof room.plantDevelopmentAgreement!=='function') {
+    return {ok:true,agreement:null,reason:'unnegotiated_room'};
+  }
+  let raw;
+  try { raw=room.plantDevelopmentAgreement(); }
+  catch { return {ok:false,agreement:null,reason:'invalid_development_agreement'}; }
+  if (raw===null || raw===undefined) {
+    return {ok:true,agreement:null,reason:'unnegotiated_room'};
+  }
+  if (isThenable(raw)) {
+    if (raw instanceof Promise) raw.catch(()=>{});
+    return {ok:false,agreement:null,reason:'invalid_development_agreement'};
+  }
+  const parsed=parseAgreement(raw,room);
+  if (!parsed) return {ok:false,agreement:null,reason:'invalid_development_agreement'};
+  return {ok:true,agreement:parsed,reason:'negotiated'};
 }
 
 function rememberBounded(map,key,value,limit) {
@@ -507,6 +604,8 @@ export class PlantWorld {
     this.developmentPersisted=null;
     this.savedDevelopment=null;
     this.legacySave=false;
+    this.lastAcceptedRoomId=null;
+    this.lastAcceptedEpoch=null;
     const opts=options && typeof options==='object'?options:null;
     const devField=readOwnData(opts,'development');
     const devParsed=devField.valid?parseDevelopmentConfig(devField.value)
@@ -530,6 +629,14 @@ export class PlantWorld {
     const brushField=readOwnData(opts,'brushes');
     if (brushField.valid && typeof brushField.value==='function') this.brushesProvider=brushField.value;
     else this.brushesProvider=this.forageConfig.brushes??null;
+    const nearbyField=readOwnData(opts,'nearbyActors');
+    if (nearbyField.valid && typeof nearbyField.value==='function') this.nearbyActorsProvider=nearbyField.value;
+    else {
+      this.nearbyActorsProvider=null;
+      if (!nearbyField.valid || (nearbyField.present && nearbyField.value!=null)) {
+        this.lastFinding=fail('invalid_nearby_actors');
+      }
+    }
     if (options?.placements) {
       this.placements=new Map();
       const ids=new Set();
@@ -976,6 +1083,13 @@ export class PlantWorld {
         states.set(pair[0],pair[1]);
       }
       if (states.size===scene.rows.length) {
+        const room=this.clientRoom();
+        const rawAgr=readRoomAgreementRaw(room);
+        const devAgr=this.devConfig?this.readRoomDevelopmentAgreement(room):null;
+        const activeAgreement=devAgr?.agreement??null;
+        const activeAgreementKey=activeAgreement?formatAgreementKey(activeAgreement):null;
+        const activeEpoch=rawAgr.agreement?.epoch??readRoomEffectsEpoch(room);
+        const activeRoomId=room?.roomId??null;
         let development=null;
         let developmentReason=null;
         if (this.devConfig) {
@@ -984,10 +1098,10 @@ export class PlantWorld {
             developmentReason='invalid_remote_development';
             this.lastFinding=fail(developmentReason);
           } else if (devField.present && devField.value!==undefined && devField.value!==null) {
-            const room=this.clientRoom();
             const gate=this.remoteDevelopmentCheck(null,room);
             if (!gate.allowed) {
               developmentReason=gate.reason;
+              if (!gate.ok) this.lastFinding=fail(gate.reason);
             } else {
               const parsed=parseRemoteDevelopment(devField.value,states);
               if (!parsed.value) {
@@ -995,8 +1109,11 @@ export class PlantWorld {
                 this.lastFinding=fail(parsed.reason);
               } else {
                 const check=this.remoteDevelopmentCheck(parsed.value,room);
-                if (check.mirrored) development=parsed.value;
-                else {
+                if (check.mirrored) {
+                  development={...parsed.value,agreementKey:activeAgreementKey};
+                  this.lastAcceptedRoomId=activeRoomId;
+                  this.lastAcceptedEpoch=check.agreement.epoch;
+                } else {
                   developmentReason=check.reason;
                   if (!check.ok) this.lastFinding=fail(check.reason);
                 }
@@ -1004,10 +1121,21 @@ export class PlantWorld {
             }
           }
         }
-        this.remote={worldId:scene.worldId,seedKey:scene.seedKey,states,development,developmentReason};
+        this.remote={
+          worldId:scene.worldId,
+          seedKey:scene.seedKey,
+          states,
+          development,
+          developmentReason,
+          roomId:activeRoomId,
+          epoch:activeEpoch,
+          agreementKey:activeAgreementKey,
+        };
       }
     }
     if (previous?.worldId!==this.remote?.worldId || previous?.seedKey!==this.remote?.seedKey ||
+        previous?.roomId!==this.remote?.roomId || previous?.epoch!==this.remote?.epoch ||
+        previous?.agreementKey!==this.remote?.agreementKey ||
         previous?.development?.version!==this.remote?.development?.version ||
         previous?.development?.digest!==this.remote?.development?.digest) this.clear();
   }
@@ -1085,15 +1213,38 @@ export class PlantWorld {
     }
   }
 
-  unmount(row) {
+  unmount(row,deferInvalidate=false) {
     this.remember(row);
     row.off?.();
     if (row.host) void this.world.controller.socketRegistry.unregisterEntity(row.host.id);
+    const hadColliders=row.colliders.length>0;
     for (const id of row.colliders) this.spatial.unregisterCollider(id);
+    row.colliders.length=0;
     row.source?.dispose();
     row.plant.wind.dispose();
     this.rows.delete(row.plant.id);
     this.dirty=true;
+    if (hadColliders && !deferInvalidate) this.invalidateSpatial('plant_unmounted');
+    return hadColliders;
+  }
+
+  invalidateSpatial(reason='plant_stage_changed') {
+    const director=this.game.worldDirector;
+    const dirEv=director?.spatialEvidence;
+    const portEv=this.game.worldPorts?.spatial;
+    if (typeof director?.invalidateSpatialEvidence==='function') {
+      try { director.invalidateSpatialEvidence(reason); } catch { /* isolate observer faults */ }
+      if (portEv && portEv!==dirEv && typeof portEv.invalidate==='function') {
+        try { portEv.invalidate(reason); } catch { /* isolate observer faults */ }
+      }
+      return;
+    }
+    if (typeof dirEv?.invalidate==='function') {
+      try { dirEv.invalidate(reason); } catch { /* isolate observer faults */ }
+    }
+    if (portEv && portEv!==dirEv && typeof portEv.invalidate==='function') {
+      try { portEv.invalidate(reason); } catch { /* isolate observer faults */ }
+    }
   }
 
   readGameSec() {
@@ -1124,54 +1275,84 @@ export class PlantWorld {
     return null;
   }
 
-  isRoomDevelopmentNegotiated(room) {
-    if (!this.devConfig || !room?.roomId) return false;
-    const sessionVer=room.plantDevelopmentVersion;
-    const descVer=room.worldDescriptor?.plantDevelopmentVersion;
-    if (sessionVer!=null && sessionVer!==this.devConfig.version) return false;
-    if (descVer!=null && descVer!==this.devConfig.version) return false;
-    const neg=this.devConfig.negotiated;
-    if (neg===true) return true;
-    if (neg===false) return false;
-    if (typeof neg==='function') {
-      try { return neg(room)===true; }
-      catch { return false; }
+  roomSessionKey(room) {
+    if (!room?.roomId || room.disposed===true || room._disposed===true) return null;
+    if (room.role!=='host' && room.role!=='client') return null;
+    const agr=readRoomAgreementRaw(room);
+    const agrKey=!agr.ok?'invalid':(agr.agreement?formatAgreementKey(agr.agreement):null);
+    const epoch=agr.agreement?agr.agreement.epoch:readRoomEffectsEpoch(room);
+    const world=readRoomWorldId(room);
+    return JSON.stringify([room.roomId,room.role,world.valid?world.value:'invalid',epoch,agrKey]);
+  }
+
+  readRoomDevelopmentAgreement(room) {
+    if (!this.devConfig) {
+      return {ok:Boolean(this.developmentStatus?.ok),agreement:null,reason:this.developmentStatus?.reason??'disabled'};
     }
-    return sessionVer===this.devConfig.version || descVer===this.devConfig.version;
+    const neg=this.devConfig.negotiated;
+    if (neg===false) return {ok:true,agreement:null,reason:'unnegotiated_room'};
+    if (typeof neg==='function') {
+      let allowed=false;
+      try { allowed=neg(room)===true; }
+      catch { allowed=false; }
+      if (!allowed) return {ok:true,agreement:null,reason:'unnegotiated_room'};
+    }
+    // Production sessions must agree through session.plantDevelopmentAgreement().
+    // A local `negotiated: true` boolean or stray version field never grants admission.
+    const raw=readRoomAgreementRaw(room);
+    if (!raw.agreement) return raw;
+    if (raw.agreement.version!==this.devConfig.version) {
+      return {ok:false,agreement:null,reason:'agreement_version_mismatch'};
+    }
+    if (raw.agreement.digest!==this.devConfig.digest) {
+      return {ok:false,agreement:null,reason:'agreement_digest_mismatch'};
+    }
+    return raw;
+  }
+
+  isRoomDevelopmentNegotiated(room) {
+    return Boolean(this.readRoomDevelopmentAgreement(room).agreement);
   }
 
   remoteDevelopmentCheck(candidate,room=this.clientRoom()) {
     if (!this.world.client || this.disposed) {
-      return {ok:true,mirrored:false,allowed:false,reason:this.disposed?'disposed':'guest_read_only'};
+      return {ok:true,mirrored:false,allowed:false,reason:this.disposed?'disposed':'guest_read_only',agreement:null};
     }
     if (!this.devConfig) {
       return {ok:Boolean(this.developmentStatus?.ok),mirrored:false,allowed:false,
-        reason:this.developmentStatus?.reason??'disabled'};
+        reason:this.developmentStatus?.reason??'disabled',agreement:null};
     }
     const blocked=this.localDevelopmentBlockReason();
-    if (blocked) return {ok:blocked==='legacy_save',mirrored:false,allowed:false,reason:blocked};
-    if (!room || !this.isRoomDevelopmentNegotiated(room)) {
-      return {ok:true,mirrored:false,allowed:false,reason:'unnegotiated_room'};
+    if (blocked) return {ok:blocked==='legacy_save',mirrored:false,allowed:false,reason:blocked,agreement:null};
+    const agr=this.readRoomDevelopmentAgreement(room);
+    if (!agr.agreement) {
+      return {ok:agr.ok,mirrored:false,allowed:false,reason:agr.reason,agreement:null};
     }
+    const expectedKey=formatAgreementKey(agr.agreement);
     if (!candidate) {
       const reject=this.remote?.developmentReason;
-      if (reject) return {ok:reject==='unnegotiated_room',mirrored:false,allowed:false,reason:reject};
-      return {ok:true,mirrored:false,allowed:true,reason:'guest_read_only'};
+      if (reject) {
+        return {ok:reject==='unnegotiated_room',mirrored:false,allowed:false,reason:reject,agreement:agr.agreement};
+      }
+      return {ok:true,mirrored:false,allowed:true,reason:'guest_read_only',agreement:agr.agreement};
     }
-    if (candidate.version!==this.devConfig.version) {
-      return {ok:false,mirrored:false,allowed:false,reason:'remote_development_version_mismatch'};
+    if (candidate.version!==this.devConfig.version || candidate.version!==agr.agreement.version) {
+      return {ok:false,mirrored:false,allowed:false,reason:'remote_development_version_mismatch',agreement:agr.agreement};
     }
-    if (candidate.digest!==this.devConfig.digest) {
-      return {ok:false,mirrored:false,allowed:false,reason:'remote_development_digest_mismatch'};
+    if (candidate.digest!==this.devConfig.digest || candidate.digest!==agr.agreement.digest) {
+      return {ok:false,mirrored:false,allowed:false,reason:'remote_development_digest_mismatch',agreement:agr.agreement};
     }
-    return {ok:true,mirrored:true,allowed:true,reason:'remote_mirrored'};
+    if (candidate.agreementKey!==undefined && candidate.agreementKey!==expectedKey) {
+      return {ok:true,mirrored:false,allowed:false,reason:'agreement_epoch_mismatch',agreement:agr.agreement};
+    }
+    return {ok:true,mirrored:true,allowed:true,reason:'remote_mirrored',agreement:agr.agreement};
   }
 
   isDevelopmentActive() {
     if (!this.devConfig || this.disposed || this.localDevelopmentBlockReason()) return false;
     if (this.world.client) return false;
     const room=this.game.multiplayerRuntime?.session;
-    if (room?.roomId) return room.role==='host' && this.isRoomDevelopmentNegotiated(room);
+    if (room?.roomId) return room.role==='host' && Boolean(this.readRoomDevelopmentAgreement(room).agreement);
     return true;
   }
 
@@ -1194,11 +1375,23 @@ export class PlantWorld {
     if (this.world.client) {
       const remote=this.remoteDevelopmentCheck(this.remote?.development);
       return Object.freeze({ok:remote.ok,enabled:true,active:false,mirrored:remote.mirrored,
-        reason:remote.reason,...base});
+        reason:remote.reason,...base,...(remote.agreement?{agreement:remote.agreement}:{})});
     }
     const room=this.game.multiplayerRuntime?.session;
-    if (room?.roomId && (room.role!=='host' || !this.isRoomDevelopmentNegotiated(room))) {
-      return Object.freeze({ok:true,enabled:true,active:false,reason:'unnegotiated_room',...base});
+    if (room?.roomId) {
+      if (room.role!=='host') {
+        return Object.freeze({ok:true,enabled:true,active:false,reason:'unnegotiated_room',...base});
+      }
+      const agr=this.readRoomDevelopmentAgreement(room);
+      if (!agr.agreement) {
+        return Object.freeze({ok:agr.ok,enabled:true,active:false,reason:agr.reason,...base});
+      }
+      if (this.developmentMissingClock) {
+        return Object.freeze({ok:false,enabled:true,active:false,reason:'missing_world_clock',...base,
+          agreement:agr.agreement});
+      }
+      return Object.freeze({ok:true,enabled:true,active:!this.disposed,reason:this.disposed?'disposed':'active',
+        ...base,agreement:agr.agreement});
     }
     if (this.developmentMissingClock) {
       return Object.freeze({ok:false,enabled:true,active:false,reason:'missing_world_clock',...base});
@@ -1378,6 +1571,7 @@ export class PlantWorld {
     if (sameRootOffsets(candidate.habit.rootOffsets,prev.habit.rootOffsets)) {
       candidate.fit=prev.fit;
     }
+    let collisionChanged=false;
     if (this.spatial && row.visible) {
       const prevColliders=prev.shape.colliders;
       const prevIds=[...row.colliders];
@@ -1400,6 +1594,7 @@ export class PlantWorld {
         return fail(error?.message??'stage_collider_failed');
       }
       row.colliders=registered;
+      collisionChanged=prevIds.length>0 || registered.length>0;
     }
     prev.wind.dispose();
     row.plant=candidate;
@@ -1408,6 +1603,7 @@ export class PlantWorld {
     row.devEvaluatedAtSec=gameSec;
     row.devTransitionCount=(row.devTransitionCount??0)+1;
     this.dirty=true;
+    if (collisionChanged) this.invalidateSpatial('plant_stage_changed');
     return {ok:true};
   }
 
@@ -1494,15 +1690,24 @@ export class PlantWorld {
     const lod=this.hybridOption?(dist<18?0:dist<34?1:dist<54?2:3):(dist<18?0:1);
     if (!devChanged && row.stage===stage && row.lod===lod) return false;
     const visible=stage!=='hidden' && (stage!=='spent' || !!plant.kind.perennial);
+    let collisionChanged=false;
     if (this.spatial && visible!==row.visible) {
-      if (visible) for (const collider of plant.shape.colliders) {
-        this.spatial.registerCollider(collider);
-        row.colliders.push(collider.id);
+      if (visible) {
+        for (const collider of plant.shape.colliders) {
+          this.spatial.registerCollider(collider);
+          row.colliders.push(collider.id);
+          collisionChanged=true;
+        }
+      } else {
+        for (const id of row.colliders.splice(0)) {
+          this.spatial.unregisterCollider(id);
+          collisionChanged=true;
+        }
       }
-      else for (const id of row.colliders.splice(0)) this.spatial.unregisterCollider(id);
     }
     Object.assign(row,{stage,lod,visible});
     this.dirty=true;
+    if (collisionChanged) this.invalidateSpatial('plant_stage_changed');
     return devChanged;
   }
 
@@ -1970,6 +2175,48 @@ export class PlantWorld {
         }
       }
     }
+    if (this.nearbyActorsProvider && out.length<MAX_BRUSH_INPUTS) {
+      const limit=Math.min(MAX_NEARBY_ACTORS,MAX_BRUSH_INPUTS-out.length);
+      let rows=null;
+      try {
+        rows=this.nearbyActorsProvider({
+          center:{x:cleanZero(pos.x),y:cleanZero(pos.y),z:cleanZero(pos.z)},
+          domainId:this.domainId,
+          floorId:this.floorId,
+          limit,
+        });
+      } catch (error) {
+        this.lastFinding=fail(error?.message??'invalid_nearby_actors');
+      }
+      if (isThenable(rows)) {
+        if (rows instanceof Promise) rows.catch(()=>{});
+        this.lastFinding=fail('invalid_nearby_actors');
+      } else if (Array.isArray(rows)) {
+        const cap=Math.min(rows.length,limit);
+        for (let i=0;i<cap;i+=1) {
+          const desc=Object.getOwnPropertyDescriptor(rows,i);
+          if (!desc || !desc.enumerable || !Object.hasOwn(desc,'value')) {
+            this.lastFinding=fail('invalid_nearby_actor');
+            continue;
+          }
+          const rec=readPlainRecord(desc.value,NEARBY_ACTOR_KEYS,'invalid_nearby_actor');
+          if (!rec.ok) { this.lastFinding=fail(rec.reason); continue; }
+          const v=rec.value;
+          if (!isTrimmedString(v.key) ||
+              typeof v.domainId!=='number' || !Number.isSafeInteger(v.domainId) ||
+              typeof v.floorId!=='number' || !Number.isSafeInteger(v.floorId)) {
+            this.lastFinding=fail('invalid_nearby_actor');
+            continue;
+          }
+          if (v.domainId!==this.domainId || v.floorId!==this.floorId) continue;
+          const pt=readPositionVec3(v.position);
+          if (!pt) { this.lastFinding=fail('invalid_nearby_actor'); continue; }
+          push(v.key,pt,DEFAULT_BRUSH_RADIUS_M,1,v.domainId);
+        }
+      } else if (rows!=null) {
+        this.lastFinding=fail('invalid_nearby_actors');
+      }
+    }
     return out;
   }
 
@@ -2005,6 +2252,26 @@ export class PlantWorld {
       this.seed=seed;
       this.localKey=seedId(seed);
     }
+    const clientRoom=client?this.clientRoom():null;
+    const clientAgr=client && this.devConfig?this.readRoomDevelopmentAgreement(clientRoom):null;
+    if (client && this.remote) {
+      if (this.remote.roomId!==(clientRoom?.roomId??null) ||
+          (clientAgr?.agreement && this.remote.epoch!==null && this.remote.epoch!==clientAgr.agreement.epoch)) {
+        this.clear();
+        this.remote=null;
+      } else if (this.devConfig && !this.localDevelopmentBlockReason() && clientAgr?.agreement &&
+          this.remote.development===null && this.remote.developmentReason==='unnegotiated_room' &&
+          this.remote.roomId===clientAgr.agreement.roomId &&
+          (this.remote.epoch===clientAgr.agreement.epoch ||
+            (this.remote.epoch===null && this.lastAcceptedRoomId===clientAgr.agreement.roomId &&
+              this.lastAcceptedEpoch===clientAgr.agreement.epoch))) {
+        const portScene=clientRoom?.portScene;
+        if (portScene && typeof portScene==='object') {
+          const portPlants=readOwnData(portScene,'plants');
+          if (portPlants.valid && portPlants.present && portPlants.value) this.receiveScene(portPlants.value);
+        }
+      }
+    }
     if (!this.enabled || underground || !outdoor(hero) || !seed || !stream?.loadedChunks ||
         !director.samplePlantTerrain || (client && this.remote?.seedKey!==this.localKey)) {
       if (this.regions.size) this.clear();
@@ -2028,20 +2295,29 @@ export class PlantWorld {
     this.zones=zones;
     this.zoneCount=zones?.length;
     const forbidden=p=>stream.microFoliage?.isInsideExclusionZone?.(p.at[0],p.at[2],.5);
+    const hostRoom=!client?this.game.multiplayerRuntime?.session:null;
+    const hostAgr=hostRoom?.roomId && hostRoom.role==='host' && this.devConfig
+      ?this.readRoomDevelopmentAgreement(hostRoom):null;
+    if (hostAgr && !hostAgr.ok) this.lastFinding=fail(hostAgr.reason);
     const devWanted=this.isDevelopmentActive();
     const gameSec=devWanted?this.readGameSec():null;
     this.developmentMissingClock=devWanted && gameSec===null;
     if (this.developmentMissingClock) this.lastFinding=fail('missing_world_clock');
     const devActive=devWanted && !this.developmentMissingClock;
-    const remoteCheck=client?this.remoteDevelopmentCheck(this.remote?.development):null;
+    const remoteCheck=client?this.remoteDevelopmentCheck(this.remote?.development,clientRoom):null;
     const remoteDevActive=Boolean(remoteCheck?.mirrored);
+    if (client && remoteCheck && !remoteCheck.ok) this.lastFinding=fail(remoteCheck.reason);
     if (client && !remoteDevActive && this.remote?.development) {
-      this.remote={...this.remote,development:null,developmentReason:remoteCheck.reason};
+      this.remote={...this.remote,development:null,developmentReason:remoteCheck.reason,agreementKey:null};
     }
-    const devModeKey=devActive?'auth:'+this.devConfig.version+':'+this.devConfig.digest
-      :(remoteDevActive?'remote:'+this.devConfig.version+':'+this.devConfig.digest:'legacy');
+    const devModeKey=devActive
+      ?(hostAgr?.agreement
+        ?'auth:'+formatAgreementKey(hostAgr.agreement)
+        :'solo:'+this.devConfig.version+':'+this.devConfig.digest)
+      :(remoteDevActive?'remote:'+formatAgreementKey(remoteCheck.agreement):'legacy');
+    let anySceneChanged=false;
     if (this.devModeKey!==devModeKey) {
-      if (this.regions.size) this.clear();
+      if (this.regions.size) { this.clear(); anySceneChanged=true; }
       this.devModeKey=devModeKey;
     }
     const sample=(x,z)=>director.samplePlantTerrain(x,z);
@@ -2052,14 +2328,15 @@ export class PlantWorld {
     for (const chunk of stream.loadedChunks.values()) {
       if (Math.abs(chunk.cx-cx)<=2 && Math.abs(chunk.cz-cz)<=2) nearby.set(chunk.cx+','+chunk.cz,chunk);
     }
-    let anySceneChanged=false;
+    let unloadedColliders=false;
     for (const [key,r] of this.regions) {
       if (nearby.get(key)===r.chunk && (!exclusionsChanged ||
           (r.rows.length && !r.rows.some(row=>forbidden(row.plant.fit)) && !r.excluded))) continue;
-      for (const row of r.rows) this.unmount(row);
+      for (const row of r.rows) if (this.unmount(row,true)) unloadedColliders=true;
       this.regions.delete(key);
       anySceneChanged=true;
     }
+    if (unloadedColliders) this.invalidateSpatial('plant_unmounted');
     for (const [regionId,chunk] of nearby) {
       if (this.regions.has(regionId)) continue;
       const rows=[];
@@ -2107,17 +2384,21 @@ export class PlantWorld {
   }
 
   clear() {
-    for (const row of this.rows.values()) this.unmount(row);
+    let hadColliders=false;
+    for (const row of this.rows.values()) if (this.unmount(row,true)) hadColliders=true;
     this.regions.clear();
     this.siteRolls.clear();
     this.batch?.dispose();
     this.batch=null;
     this.hybridActive=false;
+    if (hadColliders) this.invalidateSpatial('plant_unmounted');
   }
 
   resetRoom() {
     this.clear();
     this.remote=null;
+    this.lastAcceptedRoomId=null;
+    this.lastAcceptedEpoch=null;
     this.forageCommitted.clear();
     this.recentForageActorIds.clear();
     this.lastForageReport=EMPTY_ARRAY;
@@ -2136,6 +2417,7 @@ export class PlantWorld {
     this.hybridOption=false;
     this.surfaceFrameAt=null;
     this.brushesProvider=null;
+    this.nearbyActorsProvider=null;
     this.disposed=true;
   }
 }
