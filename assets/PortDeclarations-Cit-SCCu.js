@@ -1,0 +1,1 @@
+var a=Object.defineProperty;var t=(n,r)=>a(n,"name",{value:r,configurable:!0});function u(...n){return{version:1,ports:n}}t(u,"hostSpec");function c(n,r,o,s,e,i="display"){return{id:n,kind:i,socket:r,at:o,clearanceM:s,accepts:e}}t(c,"displayPort");export{c as d,u as h};

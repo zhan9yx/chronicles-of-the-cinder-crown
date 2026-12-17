@@ -1,1 +1,0 @@
-var m=Object.defineProperty;var e=(r,o)=>m(r,"name",{value:o,configurable:!0});import{P as t}from"./PackLoader-n_6SeCRJ.js";import{a}from"./ResourceScope-DBDzRwMX.js";import"./validators-C2unMI9j.js";import"./preload-helper-D18webUp.js";function n(r={}){return new t({...r,moduleImporter:r.moduleImporter??a})}e(n,"createRuntimePackLoader");export{n as createRuntimePackLoader};
