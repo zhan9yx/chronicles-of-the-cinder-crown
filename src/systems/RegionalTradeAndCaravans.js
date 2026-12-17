@@ -4330,16 +4330,16 @@ export class RegionalTradeAndCaravanSystem {
     const useDormantPressure =
       typeof dormantPressure === 'boolean' ? dormantPressure : this.dormantPressureEnabled === true;
     const prevDay = this.dayCount;
-    const stepDays = Math.max(1, Math.floor(Number(advanceDays) || 1));
+    const zeroAdvance = typeof advanceDays === 'number' && advanceDays === 0;
+    const stepDays = zeroAdvance ? 0 : Math.max(1, Math.floor(Number(advanceDays) || 1));
     const nextDay = prevDay + stepDays;
     let decayFromDay = prevDay;
     let decayToDay = nextDay;
 
     if (useDormantPressure) {
       const hasExplicitBounds = fromDay !== undefined || toDay !== undefined;
-      const zeroAdvance = typeof advanceDays === 'number' && advanceDays === 0;
       decayFromDay = fromDay !== undefined ? fromDay : prevDay;
-      decayToDay = toDay !== undefined ? toDay : (zeroAdvance ? prevDay : nextDay);
+      decayToDay = toDay !== undefined ? toDay : nextDay;
       if (hasExplicitBounds || !Number.isSafeInteger(decayFromDay) || !Number.isSafeInteger(decayToDay)) {
         const probe = advancePressure({
           kind: 'market',
@@ -4349,6 +4349,16 @@ export class RegionalTradeAndCaravanSystem {
         });
         if (probe.ok === false) return probe;
       }
+    }
+
+    if (zeroAdvance && (!useDormantPressure || decayToDay === decayFromDay)) {
+      return {
+        ok: true,
+        dayCount: this.dayCount,
+        activeMarketNews: this.getActiveMarketNews(),
+        restockedMarkets: [],
+        summaryZh: `第 ${this.dayCount} 日尚未跨日：${LEX_LONGBAY_COAST}与${LEX_FOUR_REALMS}十二大贸易集市保持当日状态。`
+      };
     }
 
     this.dayCount = nextDay;

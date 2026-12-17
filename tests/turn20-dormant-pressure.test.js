@@ -301,24 +301,81 @@ test('market pressure: sell side, opt-in flags, serialization parity, subclass, 
   assert.equal(sys.sellItem(MARKET_ID, dumpItem, 24).ok, true);
   assert.equal(truthyStr.sellItem(MARKET_ID, dumpItem, 24).ok, true);
 
-  // Same-day rest (advanceDays: 0) does not decay pressure when dormantPressure is enabled.
+  // Same-day rest (advanceDays: 0) is strictly idempotent in both dormant and legacy modes:
+  // neither dayCount, pressure, goldReserve, stock, haggle state, news, nor caravan stops advance.
   const sellBefore = sys.quoteItemPrice(MARKET_ID, dumpItem, { isBuying: false, quantity: 1 });
+  const sysZeroSnap = snapshotMarketNonPressure(sys);
+  const legacyZeroSnap = snapshotMarketNonPressure(truthyStr);
+  const sysSavedBefore = JSON.stringify(sys.serialize());
+  const legacySavedBefore = JSON.stringify(truthyStr.serialize());
+  sys.marketsState.get(MARKET_ID).haggleState.attemptedToday = true;
+  truthyStr.marketsState.get(MARKET_ID).haggleState.attemptedToday = true;
+  let zeroNewsCalls = 0;
+  let zeroFeaturedCalls = 0;
+  const origZeroNews = sys.refreshMarketNews.bind(sys);
+  const origZeroFeatured = sys._pickFeaturedShelfItems.bind(sys);
+  sys.refreshMarketNews = (...args) => {
+    zeroNewsCalls += 1;
+    return origZeroNews(...args);
+  };
+  sys._pickFeaturedShelfItems = (...args) => {
+    zeroFeaturedCalls += 1;
+    return origZeroFeatured(...args);
+  };
   const zeroRes = sys.onLongRest({ advanceDays: 0 });
   assert.equal(zeroRes.ok, true);
+  assert.equal(zeroRes.dayCount, 1);
+  assert.deepEqual(zeroRes.restockedMarkets, []);
+  assert.equal(sys.dayCount, 1);
+  assert.equal(sys.marketsState.get(MARKET_ID).haggleState.attemptedToday, true);
   assert.deepEqual(sys.marketsState.get(MARKET_ID).pressure.get(dumpItem), {
     netBought: 0,
     netSold: 24,
   });
-  const zeroRes2 = sys.onLongRest({ advanceDays: 0 });
+  const zeroRes2 = sys.onLongRest({ advanceDays: -0, fromDay: 1, toDay: 1 });
   assert.equal(zeroRes2.ok, true);
+  assert.equal(zeroRes2.dayCount, 1);
+  assert.deepEqual(zeroRes2.restockedMarkets, []);
+  assert.equal(zeroNewsCalls, 0);
+  assert.equal(zeroFeaturedCalls, 0);
   assert.deepEqual(sys.marketsState.get(MARKET_ID).pressure.get(dumpItem), {
     netBought: 0,
     netSold: 24,
   });
+  // Reversed explicit bounds with advanceDays: 0 still reject without mutating state.
+  assertRejected(sys.onLongRest({ advanceDays: 0, fromDay: 5, toDay: 2 }), 'non_monotonic_day');
+  assertRejected(sys.onLongRest({ advanceDays: 0, fromDay: 1.5, toDay: 1.5 }), 'invalid_day');
+  sys.marketsState.get(MARKET_ID).haggleState.attemptedToday = false;
+  assert.deepEqual(snapshotMarketNonPressure(sys), sysZeroSnap);
+  assert.equal(JSON.stringify(sys.serialize()), sysSavedBefore);
   assert.equal(
     sys.quoteItemPrice(MARKET_ID, dumpItem, { isBuying: false, quantity: 1 }).breakdown.supplyDemandPressureMult,
     sellBefore.breakdown.supplyDemandPressureMult
   );
+  sys.refreshMarketNews = origZeroNews;
+  sys._pickFeaturedShelfItems = origZeroFeatured;
+
+  // Legacy mode parity for explicit advanceDays: 0, while omitted advanceDays still defaults to 1.
+  const legacyZeroRes = truthyStr.onLongRest({ advanceDays: 0, completedQuestIds: ['q_same_day'] });
+  assert.equal(legacyZeroRes.ok, true);
+  assert.equal(legacyZeroRes.dayCount, 1);
+  assert.deepEqual(legacyZeroRes.restockedMarkets, []);
+  assert.equal(truthyStr.dayCount, 1);
+  assert.equal(truthyStr.marketsState.get(MARKET_ID).haggleState.attemptedToday, true);
+  assert.deepEqual(truthyStr.marketsState.get(MARKET_ID).pressure.get(dumpItem), {
+    netBought: 0,
+    netSold: 24,
+  });
+  truthyStr.marketsState.get(MARKET_ID).haggleState.attemptedToday = false;
+  assert.deepEqual(snapshotMarketNonPressure(truthyStr), legacyZeroSnap);
+  assert.equal(JSON.stringify(truthyStr.serialize()), legacySavedBefore);
+  const defaultRes = truthyStr.onLongRest();
+  assert.equal(defaultRes.ok, true);
+  assert.equal(truthyStr.dayCount, 2);
+  assert.deepEqual(truthyStr.marketsState.get(MARKET_ID).pressure.get(dumpItem), {
+    netBought: 0,
+    netSold: 12,
+  });
 
   // Explicit absolute day bounds via WorldClock (day 10 -> day 13 = 3 days).
   const clockStart = new WorldClock({ totalGameSeconds: 10 * SECONDS_PER_DAY + 3600 });
