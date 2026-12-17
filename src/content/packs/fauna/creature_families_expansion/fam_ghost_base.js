@@ -471,8 +471,7 @@ function buildGhostRig(id, ctx = {}) {
   // 6. HEAD ([0, 67, 2]) - Pointed Burial Cowl, Translucent Spectral Skull & Glowing Soul-Fire Eyes
   part('head', 'neck', [0, 67, 2], [-11, 63, -10], [11, 86, 13], ({ point, rod, loft }) => {
     // Gaunt spectral skull lofted via AnatomyLoft + OralSculpt (`translucent_crystal`)
-    loft(headProfile, -5, 10, ectoShader, 'translucent_crystal');
-    mouth.upper(loft);
+    loft(headProfile, -5, 10, mouth.upper, 'translucent_crystal');
 
     // Shadowed inner cowl face void framing the glowing eyes (`opaque_voxel`)
     box(point, -5, 68, 6, 5, 75, 10, (x, y, z) => {
@@ -508,12 +507,12 @@ function buildGhostRig(id, ctx = {}) {
 
   // 7. ARTICULATED WAILING SPECTRAL LOWER JAW (jaw)
   part('jaw', 'head', jawHinge, [-5, 61, 4], [5, 68, 12], ({ point, loft }) => {
-    mouth.lower(loft);
     // Solid translucent spectral jaw & glowing wailing soul-fire inner core (guarantees robust LOD1)
     box(point, -3, 63, 6, 3, 66, 10, (x, y, z) => {
       if (Math.abs(x) <= 1 && y === 65 && z >= 8) return [pal.soulCore(x, y, z), 'emissive_rune'];
       return [primaryEcto(x, y, z), 'translucent_crystal'];
     }, 'translucent_crystal');
+    loft(headProfile, 6, 10, mouth.lower, 'translucent_crystal');
   });
 
   // 8. TATTERED SHROUD SLEEVES & TRANSLUCENT CLAWED PHANTOM HANDS (L = -X, R = +X)

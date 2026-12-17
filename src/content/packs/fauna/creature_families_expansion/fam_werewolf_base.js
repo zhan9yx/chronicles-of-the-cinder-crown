@@ -389,8 +389,7 @@ function buildWerewolfRig(id, ctx = {}) {
 
   // 5. HEAD ([0, 77, 7]) - Snarling Wolf Skull, Long Muzzle, Piercing Amber Eyes & Upper Fangs
   part('head', 'neck', [0, 77, 7], [-11, 72, -3], [11, 88, 24], ({ point, rod, loft }) => {
-    loft(headProfile, -2, 22, headSkin);
-    mouth.upper(loft);
+    loft(headProfile, -2, 22, mouth.upper);
 
     // Wet black canine nose tip at end of elongated wolf muzzle
     box(point, -2, 76, 21, 2, 79, 23, pal.noseBlack);
@@ -425,10 +424,10 @@ function buildWerewolfRig(id, ctx = {}) {
 
   // 7. ARTICULATED SNAPPING LUPINE LOWER JAW & FANGS (jaw)
   part('jaw', 'head', jawHinge, [-5, 70, 9], [5, 78, 22], ({ point, loft }) => {
-    mouth.lower(loft);
     // Solid dark-furred wolf lower mandible (guarantees robust LOD1)
     box(point, -3, 72, 11, 3, 75, 20, pal.peltDark);
     box(point, -2, 72, 16, 2, 73, 20, pal.peltBelly);
+    loft(headProfile, 10, 22, mouth.lower);
     // Lower canine fangs
     for (const s of [-1, 1]) {
       box(point, s * 2, 75, 17, s * 2, 77, 18, pal.fangIvory);

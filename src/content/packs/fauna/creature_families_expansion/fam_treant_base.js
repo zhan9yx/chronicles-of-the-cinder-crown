@@ -394,8 +394,7 @@ function buildTreantRig(id, ctx = {}) {
 
   // 5. HEAD ([0, 71, 2]) - Carved Bark Visage, Glowing Sap Eyes & Branching Tree-Crown Antlers
   part('head', 'neck', [0, 71, 2], [-14, 67, -8], [14, 92, 15], ({ point, rod, loft }) => {
-    loft(headProfile, -6, 12, barkShader);
-    mouth.upper(loft);
+    loft(headProfile, -6, 12, mouth.upper);
 
     // Knotted overhanging mossy bark brow & carved wooden nose ridge
     box(point, -6, 76, 7, 6, 79, 12, pal.barkDeep);
@@ -430,9 +429,9 @@ function buildTreantRig(id, ctx = {}) {
 
   // 6. ARTICULATED SPLINTERED BARK LOWER JAW & MOSS BEARD (jaw)
   part('jaw', 'head', jawHinge, [-6, 63, 4], [6, 71, 13], ({ point, loft }) => {
-    mouth.lower(loft);
     // Solid gnarled bark jaw & hanging moss beard (guarantees robust LOD1)
     box(point, -4, 67, 6, 4, 70, 11, pal.barkDeep);
+    loft(headProfile, 6, 12, mouth.lower);
     box(point, -3, 64, 8, 3, 67, 11, (x, y, z) => (y === 64 ? pal.mossBright(x, y, z) : pal.mossDeep(x, y, z)));
   });
 

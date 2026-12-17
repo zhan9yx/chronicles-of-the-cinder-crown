@@ -382,8 +382,7 @@ function buildGoatmanRig(id, ctx = {}) {
 
   // 5. HEAD ([0, 78, 5]) - Elongated Caprine Muzzle, Golden Goat Eyes & Sweeping Spiral Horns
   part('head', 'neck', [0, 78, 5], [-19, 73, -14], [19, 99, 22], ({ point, rod, loft }) => {
-    loft(headProfile, -4, 20, headSkin);
-    mouth.upper(loft);
+    loft(headProfile, -4, 20, mouth.upper);
 
     // Split dark caprine nose tip at front of elongated muzzle
     box(point, -2, 76, 19, 2, 79, 21, (x, y, z) => (z === 21 && y <= 78 ? pal.pupilDark(x, y, z) : pal.coatDark(x, y, z)));
@@ -428,9 +427,9 @@ function buildGoatmanRig(id, ctx = {}) {
 
   // 7. ARTICULATED GOAT JAW & SHAGGY CHIN BEARD (jaw)
   part('jaw', 'head', jawHinge, [-5, 65, 6], [5, 78, 21], ({ point, rod, loft }) => {
-    mouth.lower(loft);
     // Solid narrow caprine lower mandible (guarantees robust LOD1)
     box(point, -3, 73, 10, 3, 76, 19, pal.coatDark);
+    loft(headProfile, 8, 20, mouth.lower);
     // Iconic shaggy cream-white goat chin goatee beard hanging below jaw
     rod([[0, 74, 15, 2.4], [0, 70, 16, 2.0], [0, 66.5, 15.5, 1.3]], pal.coatCream);
   });

@@ -379,8 +379,7 @@ function buildHarpyRig(id, ctx = {}) {
 
   // 5. HEAD ([0, 75, 2]) - Fierce Feminine Face, Golden Raptor Eyes & Wild Swept Feather-Hair
   part('head', 'neck', [0, 75, 2], [-10, 71, -13], [10, 91, 13], ({ point, rod, loft }) => {
-    loft(headProfile, -4, 10, skinShader);
-    mouth.upper(loft);
+    loft(headProfile, -4, 10, mouth.upper);
 
     // Sharp golden raptor eyes under dark feathered brows (L = -X, R = +X)
     for (const s of [-1, 1]) {
@@ -426,9 +425,9 @@ function buildHarpyRig(id, ctx = {}) {
 
   // 7. ARTICULATED SCREECHING HARPY LOWER JAW (jaw)
   part('jaw', 'head', jawHinge, [-5, 70, 4], [5, 76, 11], ({ point, loft }) => {
-    mouth.lower(loft);
     // Solid feminine chin backing (guarantees robust LOD1)
     box(point, -3, 72, 5, 3, 74, 9, pal.skinBronze);
+    loft(headProfile, 5, 10, mouth.lower);
   });
 
   // 8. SOLID 2-3 VOXEL THICK -Z FOLDED RAPTOR WINGS (L = -X, R = +X, rz <= 0.18)

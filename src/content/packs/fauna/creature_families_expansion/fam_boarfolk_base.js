@@ -405,8 +405,7 @@ function buildBoarfolkRig(id, ctx = {}) {
 
   // 5. HEAD ([0, 73, 7]) - Forward-leaning boar skull, moist flat pink snout disc, keen eyes & mane
   part('head', 'neck', [0, 73, 7], [-12, 68, -6], [12, 87, 23], ({ point, rod, loft }) => {
-    loft(headProfile, -4, 20, headSkin);
-    mouth.upper(loft);
+    loft(headProfile, -4, 20, mouth.upper);
 
     // Prominent moist flat porcine snout disc at nose tip (z = 19..22)
     box(point, -4, 71, 19, 4, 76, 22, (x, y, z) => {
@@ -450,10 +449,10 @@ function buildBoarfolkRig(id, ctx = {}) {
 
   // 7. ARTICULATED JAW & UPTURNED CURVED LOWER IVORY TUSKS (jaw)
   part('jaw', 'head', jawHinge, [-11, 66, 8], [11, 82, 22], ({ point, rod, loft }) => {
-    mouth.lower(loft);
     // Solid lower boar mandible chin backing (guarantees robust LOD1)
     box(point, -4, 68, 11, 4, 71, 18, pal.boarHideDark);
     box(point, -3, 69, 17, 3, 71, 20, pal.boarHideRusset);
+    loft(headProfile, 10, 20, mouth.lower);
 
     // Pair of upturned curved ivory lower boar tusks flaring from both sides (L = -X, R = +X)
     const tipY = isLongTusks ? 80.5 : 78.2;

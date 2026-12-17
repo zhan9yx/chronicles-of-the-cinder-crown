@@ -360,8 +360,7 @@ function buildTrollRig(id, ctx = {}) {
 
   // 4. HEAD ([0, 71, 11]) - Low-Browed Troll Skull, Drooping Hooked Nose & Sunken Amber Eyes
   part('head', 'neck', [0, 71, 11], [-12, 66, 2], [12, 83, 27], ({ point, rod, loft }) => {
-    loft(headProfile, 3, 21, headSkin);
-    mouth.upper(loft);
+    loft(headProfile, 3, 21, mouth.upper);
 
     // Prominent drooping hooked troll nose overhanging upper lip (z = 19..25)
     rod(
@@ -401,10 +400,10 @@ function buildTrollRig(id, ctx = {}) {
 
   // 6. HEAVY UNDERBITE LOWER JAW & UPTURNED YELLOWED TUSKS (jaw)
   part('jaw', 'head', jawHinge, [-10, 62, 11], [10, 76, 25], ({ point, rod, loft }) => {
-    mouth.lower(loft);
     // Solid jutting warty lower mandible (guarantees robust LOD1)
     box(point, -5, 64, 13, 5, 68, 22, pal.hideDark);
     box(point, -4, 65, 21, 4, 68, 24, pal.hideWart);
+    loft(headProfile, 13, 21, mouth.lower);
 
     // Pair of thick yellowed upturned lower troll tusks flaring upward (L = -X, R = +X)
     const tipY = isBrute ? 74.8 : 73.2;
