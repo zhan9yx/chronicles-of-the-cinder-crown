@@ -1,6 +1,6 @@
 # 17 从生物基类到可观察的族群
 
-[总控](../PRODUCTION_WORKFLOW.md) · [族群接口](../../src/ai/ecology/FamilyProfile.js) · [五个适配样例](../../src/ai/ecology/FamilyExamples.js) · [首批 30 个目标与旧模索引](../../scripts/engineering/lib/family-backlog.mjs)
+[总控](../PRODUCTION_WORKFLOW.md) | [族群接口](../../src/ai/ecology/FamilyProfile.js) | [五个适配样例](../../src/ai/ecology/FamilyExamples.js) | [首批 30 个目标与旧模索引](../../scripts/engineering/lib/family-backlog.mjs) | [49 族动作矩阵](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md)
 
 先做一个站得住的普通个体。把稀有外观、装备和职阶关掉，仍然能看出它属于哪一族、在做什么、为何留在这里。用同一基类解释群体、成长和地域差异。不要让火山、金冠、远古之类前缀各自长成一棵技能树。
 
@@ -37,7 +37,7 @@
 ## 复用与变体
 
 1. **作息与生境**　沿用 [14](14_LIVING_MONSTER_ECOLOGY_AND_AI.md) 的八时段、可达锚点、天气和退路。登记世界卡的 habitats 与实际地形采样的 biomes，逐项验证能相遇。两套键分开，例如 marsh 是栖地，swamp 是地形采样值。林地标签不能凭空生成水潭。没有合法点则留空。昼夜交替、离区重进、远近切换不能重复抽个体。
-2. **社会关系**　social 选 camp、pack、herd、solitary、colony 或 domestic。已绑定的 hostile + camp 才进旧营地生成器，其他组合由野生和家养服务接管。营地可配置普通、老练、专精、统领、领主。原地区上限、族群阶梯和唯一性取交集。T2 的明确专精由 `specialtyFor` 同时决定职责与外观，普通兽类只用适合的体龄、群位或体量，不给鹿群生成法师和国王。成长或指挥身份要有可观察原因，不能把换色当晋升。
+2. **社会关系与正交身份**　`social` 选 `camp`、`pack`、`herd`、`solitary`、`colony` 或 `domestic`。`FamilyCatalog` 保持旧 30 族 `camps`（7）/ `wild`（13）/ `domestic`（10）原池不变，并将新 19 族分离登记在 `families.expansion`（5 营地 + 14 野外），`byCard` / `profiles` 合计 49 族。Turn 21 将 `tier`（T0–T4 威胁预算与晋阶槽）、`roleId`（`none`/`warrior`/`tank`/`archer`/`assassin`/`mage`/`healer`，独立物理远程 `archer`）、`tags`（`tactician`/`commander` 等可叠加副标签）与体貌外观解耦；启用 `rolePolicy` 时，`selections` 按 `actorId` 私有传递，不塞入冻结 `Actor` 或 `Appearance`。普通兽类不生成法师或国王，新扩展族能交流也不自动进入营地池。成长或指挥身份要有可观察原因，不能把换色当晋升。
 3. **动作与智力**　每种至少交两段不同的非战斗活动、一次环境反应和一种失败退路。能作战的个体要有可辨认的起手、执行与收势。按现有动作目录、真实部位、已获授权装备和当前状态的交集选动作。低智看退路，中智按可见同伴协调，高智需显式语言能力才可谈判。威吓、赎买、假降由引擎裁定，对话只露可观察征兆。主机确认装备归属前不能使用该能力。
 4. **形态与装束**　每族先交 base 与至少一个可读的形态差异，如体宽、耳缘、角型或鳍缘。新建模必须连同计划内的专精、地域和成长变体提交覆盖表。可复用同一骨架，差异用局部替换件或参数，服装装备走 [12](12_WEARABLE_EQUIPMENT_AND_AVATAR_RIG.md) 与 [16](16_ATOMIC_ASSETS_AND_INTERACTION_PORTS.md)。按确实会出生的组合测试，缺外观先回同族同能力基础形，无法表达必需动作则阻止上线。禁止把每个毛色与每个装备组合烘成独立模型。
 5. **持久化**　形态取保存的 morphHash，职阶取 tier，地域取 biomeId。已发布 forms 顺序和数量是存档兼容数据，扩容要提供旧个体迁移映射。死亡、掉落、蜕壳、产奶、晋升与驯养均由唯一事件推进。靠近或重播动画不发奖。
@@ -77,7 +77,7 @@ const creatureFamily = {
 
 - 以鹿群换哨为例，两个活体跨时段轮换，近景拍当班个体侧耳、抬首和转向，核实另一只仍在取食或休息。兔竖耳后停住，狗歪头追听，猫压低头并轻摆尾尖。为不同耳型和体龄分别复验，只有耳形贴图的旧模应列为缺骨。
 - 营地把已确认的技能 ID 和时序交给 [动作驱动](../../src/core/creature_motion/CreatureMotionDriver.js)。切换装备和打断动作时，对照右臂、持物端、左臂与躯干，逐帧核对时间和触地。缺模型、缺动作、未获装备授权各报一项。相同模板的不同名字或播放速度不能算作新动作。
-- 运行 [第三批实模测试](../../tests/turn17-motion.test.js)，再按 [11 的验收流程](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md) 补齐完整过程与独立审片。族群样板通过后仍要复测批注指向的旧包 ID。
+- 运行 [第三批实模测试](../../tests/turn17-motion.test.js) 与 `node --test --test-concurrency=1 tests/turn21-motion-skill.test.js`，按 [11 的验收流程](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md) 执行确定性门禁与 `check-creature-actions.mjs`。族群样板通过后仍要复测批注指向的旧包 ID。
 
 ## 统一身体绑定与跨端穿戴复用
 
@@ -87,4 +87,16 @@ const creatureFamily = {
 2. **专属动作与真实驱动**：扩展专属动作不得 shadowing 标准 31 动作或旧别名，且必须映射到兼容的 `baseClip`（以及可选 `alert` 或 `attack_thrust`/`attack_sweep`/`attack_cleave`/`attack_smash`/`attack_cast` 驱动变体），并在 [CreatureMotionDriver](../../src/core/creature_motion/CreatureMotionDriver.js) 中复核 `requiredJoints`、`requiredChains` 与 `hearing`/手臂前提。缺骨或重名节点时拒绝开放该动作并输出 `{ scope, target, reason, detail }` 缺口（如 `missing_action_joint`、`duplicate_node`、`missing_nodes`），不能只改菜单。
 3. **穿戴复用与缺口记录**：[WearableMounts](../../src/avatar/WearableMounts.js)、[WearablePreview](../../src/avatar/WearablePreview.js) 与 [FamilyVisuals](../../src/core/creature_motion/FamilyVisuals.js) 共用 `inspectWearableDescriptor` 与 `validateWearableBuffer`。独立 `voxel_v3_wearable` 描述符在展馆切换种族或体型、以及在同族不同体型生物挂载时均复制独立缓冲并随目标挂点运动，卸载互不干扰且只释放一次。静态旧服饰保留展品并明确回报 `static_legacy_garment`；缺骨、缺挂点、重复挂点与非法缓冲均上报具体目标名。
 4. **入口完整性与 `createInstance`**：[FamilyRuntime](../../src/app/FamilyRuntime.js) 在 `installVisuals` 中对重复 ID（`duplicate_entry`）、缺 `buildVisual`（`missing_build_visual`）、未知族群与缺 `createInstance`（`missing_create_instance`，例如 `cfam_goblin_elite_hierarchy`）记录冻结 `runtime.gaps`。缺 `createInstance` 的条目仍可经 `buildVisual` 按需挂载，但不得走批量 `pack.load`。
-5. **定向回归**：运行 `node --test --test-concurrency=1 tests/turn18-body.test.js`，再按本席双严检核验。
+5. **定向回归**：运行 `node --test --test-concurrency=1 tests/turn18-body.test.js tests/turn21-family-bindings.test.js tests/turn21-motion-skill.test.js`，再按本席双严检核验。
+
+## Turn 21 49 族扩展、可达外观与放行闸门
+
+1. **旧 30 族来源保留与 49 族矩阵**：
+   - 旧 30 族保留原定义来源（`HostileFamilies.js` 7 营地、`WildFamilies.js` 13 野外、`DomesticFamilies.js` 10 家养）及 34 个 `creatureFamily` 模型条目（`goblin`、`lizardfolk`、`orc`、`kobold` 为双模块）。`lizardfolk` 行为键继续保留 `lizardfolk_stalker`；`goblin` → `goblin_scavenger`、`skeleton` → `skeleton_warden`、`bear` → `mossback_bear`、`slime` → `mire_slime`。
+   - 完整 49 行最低动作矩阵（含旧 30 族来源与 `species.json` 参考资产）见 [11 §3](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md)，对应生产数据 [ActivityMatrix](../../src/ai/ecology/families/ActivityMatrix.js)（v1，49 族、970 条、127 种活动，按世界卡 ID 索引）。默认身体绑定表由 [FamilyBindings](../../src/core/creature_motion/FamilyBindings.js) 提供（8 原型 + 49 族）。
+2. **新 19 族可达外观（`ExpansionLooks`）**：
+   - [ExpansionLooks](../../src/ai/ecology/families/ExpansionLooks.js) 枚举 `pack_fauna_creature_families_expansion` 的 19 族（38 个 `cfam_*_base` / `cfam_*_elite`）精确 5 元组 `{ familyId, rank, specialty, form, regional }`（`null` 有意义），当前共 **460** 条可达 look（其中 378 条显式、`9` 条记录排除 18 个隐式 `null` 专精元组、共 **54** 条结构化 `gaps`）。严禁按 base × elite 求笛卡尔积或从装备名猜外观。
+   - 关键族群边界：`bandit` T0/base 无 `base` 形（仅 `hooded_dagger`/`masked_axe`，使用 `tiers[tier].defaultForm`）；`boarfolk` veteran 须同时命中 `long_tusks` 与 `mud_bristle`；`snow_leopard` 对应 `common`/`stalker`/`chief`/`lord`（T0/T1/T3/T4，**T2 为 `null` 不可抽**，T4 仍需唯一批准）；`dragonkin` 禁凭角推定翼链；`fire_elemental` 与 `ice_elemental` 无 `sleep`；`griffin` 按 `quadruped`、`harpy` 按 `avian_winged`、`man_eating_plant` 按 `serpentine`、`ghost` 与两元素按 `floating_ethereal`；`fam_harpy_base` 无 `fly_flap`/`fly_glide` 时经 `alternatives` 退回 `idle`。
+3. **启包前后计数与素材锁（AGENTS §1.1 / §1.4）**：
+   - `pack_fauna_creature_families_expansion` 在 AC 实测 38 件双档实建、可达外观、真实动作与 `OralSculpt` 边界通过前保持 `enabled: false`。启包后同基线复核目标：104 → 105 个启用包、2697 → 2735 项、34 → 72 个家族模型、337 → 375 个生物、`missingLooks = 0`（须分开冻结基线 337 与新增 38 真实 ID 集合，不得借 `family-backlog.mjs` 固定列表代计数）。
+   - 在 AG 核实词典、矩阵、Skill 与样例前，52 件待派生物与 337 件存量云端核查保持锁定；**本规范不执行任何实际派发**。放行后由宿主下发精确 `packId` + `entry.id` 清单（严禁自选 ID），云端会话在打包最终单一整合 ZIP 前完成离线多角度出图 + 云端识图 + 原地修复复验并写入本地 memory；**本地已取消 Hydrogen / Playwright 视觉看图**，仅执行确定性门禁与入库校验。

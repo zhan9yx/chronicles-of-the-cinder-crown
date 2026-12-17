@@ -1,6 +1,6 @@
 # 生物与骨骼制作与验收
 
-`creatures_fauna_and_pets` 以 1.80 m 人像为尺。新版另读 [04 连续解剖](04_CREATURES_FAUNA_AND_SKELETAL_RIGGING.md) 与 [11 动作](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md)。格距上限 0.025，colossal_megafauna 0.036 m。实际 X×Y×Z 至少 16×22×20 格。可见基色 ≥12 种，LOD0 ≤360,000 顶点、≤36 次绘制。高 ≥0.08 m，最长边 ≤25 m。四足鹿含角高 1.792 m，巨龙翼展 8.672 m。
+`creatures_fauna_and_pets` 以 1.80 m 人像为尺。新版另读 [04 连续解剖](04_CREATURES_FAUNA_AND_SKELETAL_RIGGING.md)、[11 动作与 49 族矩阵](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md)、[12 可穿戴装备](12_WEARABLE_EQUIPMENT_AND_AVATAR_RIG.md) 与 [17 族群与变体](17_CREATURE_FAMILIES_AND_VARIANTS.md)。格距上限 0.025，colossal_megafauna 0.036 m。实际 X×Y×Z 至少 16×22×20 格。可见基色 ≥12 种，LOD0 ≤360,000 顶点、≤36 次绘制。高 ≥0.08 m，最长边 ≤25 m。四足鹿含角高 1.792 m，巨龙翼展 8.672 m。
 
 参照 `src/core/VoxelV3Anatomy.js` 与 `VoxelV3RigKernel.js`。先以 +Z 为正面排布绑定姿态。bone(name,parent,origin,dims,anchor,sculpt) 的 origin 是全身统一格坐标，anchor 是局部画布格坐标。内核计算 pivotLocal 米制父级偏移。每个非根节点有独立连通表面，面接触父节点。不可对 LOD0 二次降采样。
 
@@ -14,7 +14,7 @@
 | arachnid |18|scuttle|
 | slime_elemental |3|pulse|
 
-用 pelvis、torso、neck_0、head、jaw、ear_L/R、leg_FL_upper/lower、tail_0/1/2 等标准名。旧准入保留 inner 与 outer，新作禁止双折板翼，按四段链和兼容挂点交付。传入可选 solve(node,t,clip,params) 定制关节。实测 idle、walk、run、attack、特技在 0.13 和 0.74 秒的有限增量，并和同一时间待机比对。headLook 使用 yaw、pitch 弧度。检查头转时角跟随，跑动时四足交错，飞行时翼端滞后。
+用 `pelvis`、`torso`、`neck_0`、`head`、`jaw`、`ear_L`/`ear_R`、`leg_FL_upper`/`lower`、`tail_0`/`1`/`2` 等标准名。旧准入保留 `inner` 与 `outer`，新作禁止双折板翼，按四段链和兼容挂点交付。关节限位一律使用 `limits`（旧 `jointLimits` 仅作带诊断兼容，冲突取更紧交集）；`OralSculpt` 的 `upper`/`lower` 必须作为回调传给 `draw.loft`，禁止反向调用。传入可选 `solve(node, t, clip, params)` 定制关节（首参为单骨节点，禁改 `root` 位移或替换标准 31 动作）。实测 `idle`、`walk`、`run`、`attack`、特技在 0.13 和 0.74 秒的有限增量，并和同一时间待机比对。`headLook` 使用 `yaw`、`pitch` 弧度。检查头转时角跟随，跑动时四足交错，飞行时翼端滞后。
 
 fur 顺躯干排斑点，scale 强调脊线，feather 沿翼肋分区。图 4 的小网格和图 6 的悬空条同样会破坏肢端与翼膜。
 
@@ -44,4 +44,6 @@ npm run eng:packs
 
 陆栖绑定姿态以足底或腹底 y=0 为准，整体最低点误差 ≤0.001 m，各下肢足底距最低点 ≤0.025 m。有独立蹄、足、爪时量末端，缺少独立足部时才量下肢末节。游泳型按水线和轨迹单验。父子体素须在统一绑定坐标重合或六邻接，枢轴与所有采样分量有限。逐骨检查转轴穿过关节接面。缺骨、脱节、静止或复制待机的动作记 P0。对 idle、walk、run、attack、special 在两时刻采样，再慢放完整周期，核对支撑脚不滑、换步不穿地、翼膜不断裂。
 
-以上两时刻只做旧五态冒烟测试。生产件继续走 [04 解剖](04_CREATURES_FAUNA_AND_SKELETAL_RIGGING.md) 的多层承接和目光复验，以及 [11](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md) 的逐足承重、真实第五槽和完整周期复验。
+以上两时刻只做旧五态冒烟测试。生产件继续走 [04 解剖](04_CREATURES_FAUNA_AND_SKELETAL_RIGGING.md) 的多层承接、受约束 `condyle` 与口腔回调检查，以及 [11](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md) 的 Turn 21 词典（`CreatureVocabulary`）、49 族矩阵（`ActivityMatrix`）、`BodyBindings` 绑定检查（拒绝空骨、断链、伪挂点与单骨双用）、真实第五槽与完整周期复验。
+
+- **交付与审片口径（AGENTS §1.1 / §1.4）**：所有新模块保持零冲突独立文件且禁止顶层同步调用 `build()`。生物制作与存量核查在 AG 核实前保持锁定（见 [11 §6](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md)），本文件不触发派发。视觉复核（多角度、口内逆光、动作慢放）由云端素材会话在打包最终单一整合 ZIP 前通过离线出图 + 识图完成并直接修复；本地不跑 Playwright / Hydrogen 视觉看图，仅按真实 `packId` / `entry.id` 执行确定性门禁（`check-voxel-v3-admission.mjs`、`check-creature-actions.mjs`、`eng:packs`）。

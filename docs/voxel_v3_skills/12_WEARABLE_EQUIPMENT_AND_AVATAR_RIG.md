@@ -52,3 +52,21 @@ const jacket = {
 绯绒披风的领扣用硬件，背幅与下摆用面片。按 `hybridRenderHints.softClothZones` 的实际边界交逐区映射，每个软区有唯一 zoneId、对应 clothPanels、标准 socketId 和 top 钉边。旧 clavicle_bridge 或 spine_upper 由适配表映射至实际锚，如 cape.root，重算本地坐标。拍穿戴模式而非展架。逐区关掉面片，应只剩硬件和内衬。软区提示本身不生成面片。I 席校验缺区与映射，复用既有步进器，避免双层。另交急转、逆风、低头、蹲伏、跨 12/95 m、暂停恢复和双人换色的证据。裙摆、袖口、旗带按各自固定边和碰撞体复用。
 
 在穿戴描述符上提供 `boneMap`。有软区声明时，[WearableMounts](../../src/avatar/WearableMounts.js) 逐一核对软区名、实片、钉边和映射。出现 DRAPE_GAP 时保留旧装并按 [DrapeZones](../../src/avatar/DrapeZones.js) 的 gaps 补件。近距模拟、中距风动、远距或暂停冻结，回程分别进到 93 m 与 11.5 m 以内恢复。切档首帧清除旧速度。用 `tests/drape-zones.test.js` 与 `tests/turn16-interactions.test.js` 复验。
+
+## Turn 21 生物可分离装备槽与动作门控
+
+与 [11 动作词典与 49 族矩阵](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md)、[17 族群与变体](17_CREATURE_FAMILIES_AND_VARIANTS.md)、[FamilyBindings](../../src/core/creature_motion/FamilyBindings.js) 及 [BodyBindings](../../src/core/creature_motion/BodyBindings.js) 保持同一口径：
+
+1. **标准装备槽与禁止伪挂点**：
+   - 人形/亚人（`biped`）基线槽：`main_hand`（`arm_R` 链，挂点 `hand.R`/`grip.R`/`weapon_r`/`hand_r`）、`off_hand`（`arm_L` 链，挂点 `hand.L`/`grip.L`/`weapon_l`/`hand_l`）、`back`（`back.high`/`back.pack`/`back`/`back.low`）、`head`（`head`/`head.crown`）、`belt`（`torso.belt`/`belt.L`/`belt.R`）；营地/可武装族群按需开放 `bow`（双臂 `arm_L` + `arm_R`）、`shield`（`arm_L`）、`horn`（双臂任一可用手）。
+   - 四足（`quadruped`）基线槽：`head`、`collar`（`neck.collar`）、`back`；马/驴/牛/狮鹫按需开放 `mount`（`saddle.mount`/`mount.saddle`/`rider.seat`/`yoke`）与 `bridle`（`bridle.head`/`head`）。**`saddle` 不得静默别名到 `seat` 锚点。**
+   - 悬浮核心（`floating_ethereal`）：仅 `core`（`core`/`core.inclusion`）。
+   - **禁止硬焊需切换的武器、盾牌或号角**；严禁把持物挂点绑到翼骨、藤茎或足骨等非对应父骨上（如 `harpy`、`man_eating_plant`，`BodyBindings` 会上报 `pseudo_socket_parent` 缺口）。
+2. **装备动作门控（`sampleEquipmentPose`）**：
+   - `draw_bow` 需 `arm_L` + `arm_R` 双链、真实 `bow` 装备、已授权技能（`bow_projectile`）及有效只读 `timeline`（`startMs <= activeAtMs <= recoverAtMs <= endMs`、`endMs > startMs`、`elapsedMs >= 0`）；`guard_shield` 需 `arm_L` 链、真实 `shield` 装备、已授权技能（`guard_parry` / `shield_guard_parry`）及有效只读 `timeline`。
+   - 丢失装备（`missing_equipment`）、缺授权（`unauthorized_skill`）、手部占用（`hand_occupied`）、断臂（`broken_limb`）或 `timeline` 非法/取消时立即撤回姿态并按词典退路回落（`draw_bow` → `idle`，`guard_shield` → `brace` → `idle`），不得凭空授予技能或补一次普攻。
+   - 手持变体 `handAction` 仍覆盖 `sword`（`attack_sweep`/`attack_thrust`/`attack_cleave`）、`spear`（`attack_thrust`）、`hammer`（`attack_smash`）、`staff`（`attack_cast`/`attack_sweep`）。
+3. **外观表与材质锁（AGENTS §1.1 / §1.4）**：
+   - [ExpansionLooks](../../src/ai/ecology/families/ExpansionLooks.js) 当前 `roleOutfits` 为空，**不得从武器名、职能名或形态名猜测外观**。
+   - 在用户评审 `material-lab.html`（及水体原型）前，`garment`（287）及含大布料的建筑/装备道具保持延迟派发锁定；52 件待派生物与 337 件存量核查在 AG 核实 Turn 21 标准前同样锁定。本规范不执行实际派发。
+   - 视觉贴合与动作穿插复核由云端素材会话在打包最终单一整合 ZIP 前通过离线多角度出图 + 识图完成并直接修复；**本地不跑 Playwright / Hydrogen 视觉看图**，仅执行确定性挂接、换装与释放验收。

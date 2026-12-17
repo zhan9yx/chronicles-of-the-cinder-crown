@@ -1,8 +1,8 @@
 # 04 生物体型、连续解剖与关节验收 V3.2
 
-新族群先按 [17](17_CREATURE_FAMILIES_AND_VARIANTS.md) 查卡、旧模和必需动作，按可达变体逐个验收。
+新族群先按 [17](17_CREATURE_FAMILIES_AND_VARIANTS.md) 查卡、旧模与 49 族可达外观，按可达变体逐个验收。
 
-先过 [五态和网格准入](04_SKILL_CREATURES_RIGGING_AND_ANIMATION.md)，再按本页交解剖，按 [11](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md) 交动作。登记每只成体、幼体或幻想变体的量尺、栖地和运动方式。远近档共享同一绑定骨架。进入世界前同步 bounds、碰撞、骑乘、脚底和水线。
+先过 [五态和网格准入](04_SKILL_CREATURES_RIGGING_AND_ANIMATION.md)，再按本页交解剖，按 [11](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md) 交词典与动作（含 49 族矩阵与两份首件样例）。登记每只成体、幼体或幻想变体的量尺、栖地和运动方式。远近档共享同一绑定骨架。进入世界前同步 bounds、碰撞、骑乘、脚底和水线。
 
 ## 成体量尺表
 
@@ -28,7 +28,9 @@
 
 ## 验收
 
-提交绑定、侧视、腹视、收翼、展翼、振翅上下止点和攻击三阶段。慢放检查后缘漏光、上臂穿胸、颈部裂口、尾尖反折和脚掌滑动。每只声明 motionProfile 和 availableActions，动作选自 [11 的完整清单](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md)。执行 `node --test tests/asset-nextgen-runtime.test.js tests/voxel-v3.test.js`，再用自己的 ID 跑准入与双档扫描。大体型单体需要独立的同屏预算，不能把样板铺成群。
+- 提交绑定、侧视、腹视、收翼、展翼、振翅上下止点和攻击三阶段。每只声明 `motionProfile` 和 `availableActions`（建议将 `motionFit` 一并挂在描述符顶层），动作选自 [11 的受支持词汇表](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md)。大体型单体需要独立的同屏预算，不能把样板铺成群。
+- **Turn 21 限位与骨链铁律**：关节限位一律写入 `rig(..., { limits })`；旧 `jointLimits` 仅作带诊断兼容（`legacy_joint_limits_alias`），与 `limits` 冲突时取更紧交集（`conflicting_joint_limits`），绝不静默放宽。仅独立 `ear_L` / `ear_R` 才具备耳动与 `alert` 能力；严禁单骨重复充当两侧（`duplicate_bilateral_bone`）；需切换的武器、盾、弓、号必须使用可分离挂点，禁止硬焊或挂到伪父骨（`pseudo_socket_parent`，见 [12](12_WEARABLE_EQUIPMENT_AND_AVATAR_RIG.md)）。
+- **审片与门禁口径（AGENTS §1.1 / §1.4）**：后缘漏光、上臂穿胸、颈部裂口、尾尖反折、口内逆光与脚掌滑动等视觉复核，由云端素材会话在打包最终单一整合 ZIP 前通过**离线多角度出图 + 云端识图**完成并直接原地修复复验；**本地不跑 Playwright / Hydrogen 视觉看图**，仅按精确 `entry.id` 执行确定性门禁（`node --test tests/asset-nextgen-runtime.test.js tests/voxel-v3.test.js`、`eng:v3-scan` 与 `check-creature-actions.mjs`）。
 
 ## 动态接缝与口腔硬门槛
 
@@ -37,9 +39,10 @@
 - 令 R 为切面两半径的较大值，θ 为 [11](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md) 最终合成的俯仰偏航上限，s 为最大动画降采样步长。深度至少 `ceil(R × tan(θ)) + s` 格。R=38、θ=0.26、s=3 时取 14 格。距根归一化为 t，内缩比例 `(1−1.5/max(5,R)) × sqrt(1−0.72t²)`。随父段中心线走，半径不超过父子较小截面。隐藏芯可按 s 分环，同侧腹色过渡。
 - 小关节加围绕真枢轴的圆髁，不能以大球覆盖整段。大幅折叠的翼膜沿整条铰线连续，不能把超过直角的翼腕代进躯干公式。肢端以共心骨帽检查屈伸，禁止用单根细线连接两个空壳。
 - 下颌沿局部 +X 开口，鼻端 +Z。[鲸](../../src/core/creature_motion/HumpbackExemplar.js) 以后髁 [0,35,128]、13 格髁鼓支撑，颈根腹褶留在头躯。上颚凹 7 格，沿双缘每两格垂一列鲸须，深 6 格，深根浅梢。[飞龙](../../src/core/creature_motion/WyvernExemplar.js) 用 [0,99,85]、4 格髁鼓与 4 格拱顶，上下齿交错、舌尖分叉，颌底留实体厚度。
-- 参照 [OralSculpt](../../src/core/creature_motion/OralSculpt.js)，上颚和咽壁归 head，后髁前 1–5 格封实，深色内壁覆盖整个喉口。下颌为有厚度的 U 形槽，牙龈隆起，舌有中沟，禁止舌色透出腹面。把 mouth.meta 传给 rig 的 oral，标明 back、tip、lipY、throat、palate、tongue、gum、teeth 与 baleen。不能靠涂黑平切面过关。
+- 参照 [OralSculpt](../../src/core/creature_motion/OralSculpt.js)，上颚和咽壁归 `head`，后髁前 1–5 格封实，深色内壁覆盖整个喉口。下颌为有厚度的 U 形槽，牙龈隆起，舌有中沟，禁止舌色透出腹面。**`mouth.upper` / `mouth.lower` 必须作为逐体素回调传给 `draw.loft(profile, z0, z1, cb)`**，严禁反向写为 `mouth.upper(loft)` / `mouth.lower(loft)`（反向调用会静默失效并记入 `meta.reversedCalls`）。把 `mouth.meta` 传给 `rig` 的 `oral`，标明 `back`、`tip`、`lipY`、`throat`、`palate`、`tongue`、`gum`、`teeth` 与 `baleen`。不能靠涂黑平切面过关。
+- `mouth.condyle(draw, options)` 已按铰点局部截面、`voxelSize`、偏心 `centerX`、`lodStep`、`margin` 与 `bounds` 缩放裁剪；证据不足时自动省略并返回 `{ ok: false, placed: false, reason, detail }` 写入 `meta.condyle`（如 `section_too_narrow`、`hinge_outside_section`、`hinge_outside_bounds`、`hinge_past_tip`、`insufficient_clearance`、`profile_unavailable`、`radius_below_minimum`），禁止无视截面硬塞超大髁鼓。
 
-**交付证据** 用 `npm run eng:v3-scan -- --entry <资产ID> --json` 查 rig.posed、rig.distant 和 rig.oral。原 Tier A 准入器保持独立。实际 LOD0、LOD1 的枢轴邻域和纵向关节公共半径 72% 处的 16 向条带须接触，容差为原格距的 max(1.5,0.75s) 倍。上下颌内表面各自高度标准差 ≥0.85 格，有至少两色，须找到指定腭色、舌色。最大张口检查 5×5 咽壁射线，漏光数 0，后髁穿出 2 格以上的采样数 0。带 motionProfile 的新作六类异常均阻断，旧非标准轴向的诊断先人工对照。用正侧、腹面、口内逆光和收翼慢放复核，离散采样不能证明任意视角永不穿插。
+**交付证据** 用 `npm run eng:v3-scan -- --entry <资产ID> --json` 查 `rig.posed`、`rig.distant` 和 `rig.oral`，并用 `node scripts/engineering/check-creature-actions.mjs --entry <资产ID> --probe` 核实双档实建、锚点与口腔回调。原 Tier A 准入器保持独立。实际 LOD0、LOD1 的枢轴邻域和纵向关节公共半径 72% 处的 16 向条带须接触，容差为原格距的 `max(1.5, 0.75s)` 倍。上下颌内表面各自高度标准差 ≥0.85 格，有至少两色，须找到指定腭色、舌色。最大张口检查 5×5 咽壁射线，漏光数 0，后髁穿出 2 格以上的采样数 0。带 `motionProfile` 的新作六类异常均阻断，旧非标准轴向的诊断先人工对照。正侧、腹面、口内逆光与收翼复核在云端打包前离线出图 + 识图完成并直接修复，离散采样不能证明任意视角永不穿插。
 
 ## 轮廓、目光和承重
 
