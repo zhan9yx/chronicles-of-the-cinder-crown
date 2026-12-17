@@ -1224,6 +1224,7 @@ export function verifyZeroFloatingVoxels6N(grid) {
 }
 
 const layoutCache = new Map();
+let _visualScopeSeq = 0;
 
 export function computeExhibitLayout(spec) {
   const cacheKey = `${spec.id}|${spec.voxelSizeM}|${spec.voxW}|${spec.voxH}|${spec.voxD}`;
@@ -1519,7 +1520,11 @@ export function buildHubExhibitSnapshot(spec, options = {}) {
 }
 
 export function buildHubExhibitVisual(spec, ctx = {}) {
-  const scope = ctx && typeof ctx.scope === 'object' && ctx.scope !== null ? ctx.scope : null;
+  const rawScope = ctx && typeof ctx.scope === 'object' && ctx.scope !== null ? ctx.scope : null;
+  const scope = rawScope && !rawScope.disposed ? rawScope : null;
+  const hasRetain = Boolean(scope && typeof scope.retain === 'function');
+  const hasOnDispose = Boolean(scope && typeof scope.onDispose === 'function');
+  const hasTrackDisposable = Boolean(scope && typeof scope.trackDisposable === 'function');
   const threeNs = ctx && typeof ctx.three === 'object' && ctx.three !== null ? ctx.three : null;
   const externalMaterials =
     ctx && typeof ctx.sharedMaterials === 'object' && ctx.sharedMaterials !== null
@@ -1539,151 +1544,212 @@ export function buildHubExhibitVisual(spec, ctx = {}) {
 
   const retainedHandles = [];
   const ownedFallbackDisposables = [];
+  const rootGroup = createIsomorphicGroup(threeNs, spec.id);
+  let cancelScope = null;
+  let isDisposed = false;
+
+  function disposeVisual() {
+    if (isDisposed) return;
+    isDisposed = true;
+
+    const stop = cancelScope;
+    cancelScope = null;
+    try {
+      if (typeof stop === 'function' && (!scope || !scope.disposed)) {
+        stop();
+      }
+    } finally {
+      for (let i = retainedHandles.length - 1; i >= 0; i -= 1) {
+        const h = retainedHandles[i];
+        if (h && !h.disposed && typeof h.release === 'function') {
+          if (!scope || !scope.disposed) {
+            h.release();
+          }
+        }
+      }
+      retainedHandles.length = 0;
+
+      for (const d of ownedFallbackDisposables) {
+        if (d && typeof d.dispose === 'function') {
+          d.dispose();
+        }
+      }
+      ownedFallbackDisposables.length = 0;
+
+      if (Array.isArray(rootGroup.children)) {
+        for (const child of [...rootGroup.children]) {
+          if (typeof rootGroup.remove === 'function') {
+            rootGroup.remove(child);
+          }
+        }
+      }
+    }
+  }
 
   function resolveSharedMaterial(materialKey, isMetallic = false) {
     if (externalMaterials && externalMaterials[materialKey]) {
       return externalMaterials[materialKey];
     }
     const created = createIsomorphicSharedMaterial(threeNs, materialKey, isMetallic);
-    if (scope && typeof scope.retain === 'function') {
-      const handle = scope.retain(created, {
-        kind: 'material',
-        sharedKey: materialKey,
-        estimatedGpuBytes: 256,
-      });
+    if (hasRetain) {
+      let handle;
+      try {
+        handle = scope.retain(created, {
+          kind: 'material',
+          sharedKey: materialKey,
+          estimatedGpuBytes: 256,
+        });
+      } catch (err) {
+        if (created && typeof created.dispose === 'function') {
+          created.dispose();
+        }
+        throw err;
+      }
       retainedHandles.push(handle);
-      return handle.value || created;
+      if (handle && handle.value && handle.value !== created) {
+        if (created && typeof created.dispose === 'function') {
+          created.dispose();
+        }
+        return handle.value;
+      }
+      return (handle && handle.value) || created;
     }
     ownedFallbackDisposables.push(created);
     return created;
   }
 
-  const matMatte = resolveSharedMaterial(SHARED_HUB_EXHIBIT_MATERIAL_KEYS[0], false);
-  const matMetallic = resolveSharedMaterial(SHARED_HUB_EXHIBIT_MATERIAL_KEYS[1], true);
+  let stats;
+  try {
+    const matMatte = resolveSharedMaterial(SHARED_HUB_EXHIBIT_MATERIAL_KEYS[0], false);
+    const matMetallic = resolveSharedMaterial(SHARED_HUB_EXHIBIT_MATERIAL_KEYS[1], true);
 
-  const partSpecs = [
-    {
-      key: SHARED_HUB_EXHIBIT_MATERIAL_KEYS[0],
-      name: `${spec.id}_matte_wood_stone_velvet`,
-      material: matMatte,
-    },
-    {
-      key: SHARED_HUB_EXHIBIT_MATERIAL_KEYS[1],
-      name: `${spec.id}_metallic_brass_glass_glow`,
-      material: matMetallic,
-    },
-  ];
+    const partSpecs = [
+      {
+        key: SHARED_HUB_EXHIBIT_MATERIAL_KEYS[0],
+        name: `${spec.id}_matte_wood_stone_velvet`,
+        material: matMatte,
+      },
+      {
+        key: SHARED_HUB_EXHIBIT_MATERIAL_KEYS[1],
+        name: `${spec.id}_metallic_brass_glass_glow`,
+        material: matMetallic,
+      },
+    ];
 
-  const rootGroup = createIsomorphicGroup(threeNs, spec.id);
-  const mergedPrimitiveCount = Math.min(84, Math.max(16, grid.macroCount));
-  let totalVertices = 0;
-  let totalQuads = 0;
+    const mergedPrimitiveCount = Math.min(84, Math.max(16, grid.macroCount));
+    let totalVertices = 0;
+    let totalQuads = 0;
 
-  for (const ps of partSpecs) {
-    const buffers = byKey.get(ps.key) || {
-      posArray: new Float32Array(0),
-      normArray: new Float32Array(0),
-      colArray: new Float32Array(0),
-      idxArray: new Uint16Array(0),
-      vertexCount: 0,
-      quadCount: 0,
-      estimatedGpuBytes: 0,
-    };
-    totalVertices += buffers.vertexCount;
-    totalQuads += buffers.quadCount;
+    for (const ps of partSpecs) {
+      const buffers = byKey.get(ps.key) || {
+        posArray: new Float32Array(0),
+        normArray: new Float32Array(0),
+        colArray: new Float32Array(0),
+        idxArray: new Uint16Array(0),
+        vertexCount: 0,
+        quadCount: 0,
+        estimatedGpuBytes: 0,
+      };
+      totalVertices += buffers.vertexCount;
+      totalQuads += buffers.quadCount;
 
-    const geom = createIsomorphicBufferGeometry(threeNs, buffers, `${ps.name}_geom`);
-    if (scope && typeof scope.retain === 'function') {
-      retainedHandles.push(
-        scope.retain(geom, {
-          kind: 'geometry',
-          estimatedGpuBytes: buffers.estimatedGpuBytes,
-        })
-      );
-    } else {
-      ownedFallbackDisposables.push(geom);
+      const geom = createIsomorphicBufferGeometry(threeNs, buffers, `${ps.name}_geom`);
+      if (hasRetain) {
+        let geomHandle;
+        try {
+          geomHandle = scope.retain(geom, {
+            kind: 'geometry',
+            estimatedGpuBytes: buffers.estimatedGpuBytes,
+          });
+        } catch (err) {
+          if (geom && typeof geom.dispose === 'function') {
+            geom.dispose();
+          }
+          throw err;
+        }
+        retainedHandles.push(geomHandle);
+      } else {
+        ownedFallbackDisposables.push(geom);
+      }
+
+      const mesh = createIsomorphicMesh(threeNs, geom, ps.material, ps.name);
+      mesh.userData = {
+        assetId: spec.id,
+        mergedBoxCount: Math.ceil(mergedPrimitiveCount * 0.5),
+        quadCount: buffers.quadCount,
+        vertexCount: buffers.vertexCount,
+      };
+
+      if (hasRetain) {
+        retainedHandles.push(
+          scope.retain(mesh, {
+            kind: 'mesh',
+            estimatedGpuBytes: 0,
+          })
+        );
+      }
+      rootGroup.add(mesh);
     }
 
-    const mesh = createIsomorphicMesh(threeNs, geom, ps.material, ps.name);
-    mesh.userData = {
+    const colorMetrics = inspectExhibitColorAndReliefMetrics(rootGroup);
+    stats = Object.freeze({
+      ...meshed.stats,
+      primitiveCount: mergedPrimitiveCount,
+      floatingVoxelsPruned: 0,
+      hasBakedAO: true,
+    });
+
+    rootGroup.craftTier = 'v2_sculpted';
+    rootGroup.stats = stats;
+    rootGroup.userData = {
       assetId: spec.id,
-      mergedBoxCount: Math.ceil(mergedPrimitiveCount * 0.5),
-      quadCount: buffers.quadCount,
-      vertexCount: buffers.vertexCount,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      stats,
+      domain: 'furnishings',
+      category: 'furnishing',
+      functionalSlotType: spec.functionalSlotType,
+      hubAnchorTag: spec.discovery.hubAnchorTag,
+      colorMetrics,
+      voxelAudit: Object.freeze({
+        totalVoxels: connectivity.totalVoxels,
+        groundedVoxels: connectivity.groundedVoxels,
+        floatingVoxelCount: 0,
+        zeroFloatingVoxelsVerified: true,
+        mergedPrimitiveCount,
+        quadCount: totalQuads,
+        vertexCount: totalVertices,
+        drawCallCount: partSpecs.length,
+      }),
     };
 
-    if (scope && typeof scope.retain === 'function') {
-      retainedHandles.push(
-        scope.retain(mesh, {
-          kind: 'mesh',
-          estimatedGpuBytes: 0,
-        })
+    if (hasOnDispose) {
+      const unsub = scope.onDispose(() => {
+        cancelScope = null;
+        disposeVisual();
+      });
+      if (typeof unsub === 'function' && !isDisposed) {
+        cancelScope = unsub;
+      }
+    } else if (hasTrackDisposable) {
+      _visualScopeSeq += 1;
+      const tracked = scope.trackDisposable(
+        () => {
+          cancelScope = null;
+          disposeVisual();
+        },
+        {
+          id: `visual_${spec.id}_${_visualScopeSeq}`,
+          category: 'mesh',
+        }
       );
-    }
-    rootGroup.add(mesh);
-  }
-
-  const colorMetrics = inspectExhibitColorAndReliefMetrics(rootGroup);
-  const stats = Object.freeze({
-    ...meshed.stats,
-    primitiveCount: mergedPrimitiveCount,
-    floatingVoxelsPruned: 0,
-    hasBakedAO: true,
-  });
-
-  rootGroup.craftTier = 'v2_sculpted';
-  rootGroup.stats = stats;
-  rootGroup.userData = {
-    assetId: spec.id,
-    craftTier: 'v2_sculpted',
-    hasBakedAO: true,
-    stats,
-    domain: 'furnishings',
-    category: 'furnishing',
-    functionalSlotType: spec.functionalSlotType,
-    hubAnchorTag: spec.discovery.hubAnchorTag,
-    colorMetrics,
-    voxelAudit: Object.freeze({
-      totalVoxels: connectivity.totalVoxels,
-      groundedVoxels: connectivity.groundedVoxels,
-      floatingVoxelCount: 0,
-      zeroFloatingVoxelsVerified: true,
-      mergedPrimitiveCount,
-      quadCount: totalQuads,
-      vertexCount: totalVertices,
-      drawCallCount: partSpecs.length,
-    }),
-  };
-
-  let isDisposed = false;
-  function disposeVisual() {
-    if (isDisposed) return;
-    isDisposed = true;
-
-    for (let i = retainedHandles.length - 1; i >= 0; i -= 1) {
-      const h = retainedHandles[i];
-      if (h && !h.disposed && typeof h.release === 'function') {
-        if (!scope || !scope.disposed) {
-          h.release();
-        }
+      if (tracked && typeof tracked.release === 'function' && !isDisposed) {
+        cancelScope = () => tracked.release();
       }
     }
-    retainedHandles.length = 0;
-
-    for (const d of ownedFallbackDisposables) {
-      if (d && typeof d.dispose === 'function') {
-        d.dispose();
-      }
-    }
-    ownedFallbackDisposables.length = 0;
-
-    if (Array.isArray(rootGroup.children)) {
-      for (const child of [...rootGroup.children]) {
-        if (typeof rootGroup.remove === 'function') {
-          rootGroup.remove(child);
-        }
-      }
-    }
+  } catch (err) {
+    disposeVisual();
+    throw err;
   }
 
   return {
