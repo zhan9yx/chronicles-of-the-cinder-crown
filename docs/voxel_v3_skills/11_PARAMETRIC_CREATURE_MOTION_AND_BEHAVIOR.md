@@ -134,7 +134,7 @@ const motionFit = {
 
 ## Turn 21 涌现动作词典、49 族矩阵与交付标准
 
-本节同步 [Turn 21 方案](../TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md) §5–§6 与 §8.2，与 [04 连续解剖](04_CREATURES_FAUNA_AND_SKELETAL_RIGGING.md)、[04 骨架入口](04_SKILL_CREATURES_RIGGING_AND_ANIMATION.md)、[12 可穿戴装备](12_WEARABLE_EQUIPMENT_AND_AVATAR_RIG.md)、[17 族群与变体](17_CREATURE_FAMILIES_AND_VARIANTS.md) 共用同一口径。开工前先读 [总控 §0](../PRODUCTION_WORKFLOW.md) 与 `#turn-21`。
+本节同步 [Turn 21 方案](../TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md) §5–§6 与 [Turn 22 方案](../TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md) §1–§2，与 [04 连续解剖](04_CREATURES_FAUNA_AND_SKELETAL_RIGGING.md)、[04 骨架入口](04_SKILL_CREATURES_RIGGING_AND_ANIMATION.md)、[12 可穿戴装备](12_WEARABLE_EQUIPMENT_AND_AVATAR_RIG.md)、[17 族群与变体](17_CREATURE_FAMILIES_AND_VARIANTS.md) 共用同一口径。开工前先读 [总控 §0](../PRODUCTION_WORKFLOW.md)、`#turn-21-review` 与 `#turn-22`。
 
 ### 1. 受支持词汇表（`CreatureVocabulary` v1）
 
@@ -227,7 +227,7 @@ const motionFit = {
 
 #### 受限旧包装（`legacyWrappers`，7 类 / 14 条）
 
-`phase2Wire.js` 仅对经验证（`verified: true`）且命中下列精确条目 ID 的旧包装保留能力，其余返回 `unproven_wrapper`；新作禁止继续添加自定义包装键：
+`phase2Wire.js` 仅对经 WeakMap 登记验证（`verified: true`）且命中下列精确条目 ID 与一致 `animate` / 身份（`assetId` / `id`）的旧包装保留能力，其余返回 `unproven_wrapper`；新作禁止继续添加自定义包装键。Turn 22 已移除 `Symbol.for` / `globalThis` 全局槽安装与读取，由 [packs/index.js](../../src/content/packs/index.js) 唯一具名只读转发 `getProvenLegacyWrappers`，供 `MotionPreview` 与 `scripts/engineering/lib/creature-actions.mjs` 共读（每次返回新鲜深冻结副本，不向核心层下放登记写权）。替换 `animate`、丢失或变更已登记身份、浅拷贝/深拷贝、原型借用、未登记句柄、伪造同名全局符号与显式撤销均不得出证。`pulse` 仅限 `slime_elemental` 与下列已验条目，**禁止扩成 `floating_ethereal` 的任意许可**。
 
 | 键 | 证明类型 | 允许的精确条目与目标基底 |
 |---|---|---|
@@ -256,6 +256,8 @@ const motionFit = {
 
 - **合成与限位**：`sampleSocialPose`、`sampleHabitPose`、`sampleEquipmentPose` 经 `out.add(jointIndex, rx, ry, rz, weight)` 写入相对绑定姿态的弧度增量。每骨每帧只最终提交一次 `commitJoint`，`root` 锁定不写世界位移；中距约 50 m 起 12 Hz 节流，95 m 起停算。
 - **`limits` 与 `jointLimits`**：关节限位一律使用 `rig(..., { limits })`。[VoxelV3RigKernel](../../src/core/VoxelV3RigKernel.js) 对旧 `jointLimits` 保留带诊断兼容（`legacy_joint_limits_alias`），与 `limits` 冲突时取更紧交集（`conflicting_joint_limits`），绝不静默放宽。
+- **Turn 22 独立骨架与五槽（§2.1）**：[VoxelV3RigKernel](../../src/core/VoxelV3RigKernel.js) `profiles` 现有 **10** 项（保留全部 8 项旧原型，新增 `serpentine` 与 `floating_ethereal`）。`serpentine_aquatic → aquatic`（≥7 骨、第五槽 `swim`）与 `slime_elemental → floating_ethereal`（≥3 骨、第五槽 `pulse`）原样保留，严禁重定向。新 `serpentine → serpentine`（≥7 有效树节点含 `root`、连续轴链 ≥3 节且 ≥2 节可转、实动末端、节拍 3、第五槽字面键 `special`）支持 `rooted: true` / `fixedRoot`（永久禁止位移、`lateral = 0`、`walk`/`run` 为原位警戒节奏、`bindMotion` 不得剥离，`coil` 仍为习性叠层）；新 `floating_ethereal → floating_ethereal`（≥3 节点含 `root`/浮核/独立从属活动节点、节拍 4、第五槽字面键 `special`）做核与附体反相蓄放。两者在 `CreatureActions.defaults` 均为空数组 `[]`，不授 `swim` 或额外技能，也不向 86 键增发同义键。`special` 在五槽路径直接解析与预览；原句柄与 `bindMotion` 克隆共用采样，不耗世界 RNG。`FamilyVisuals` 严格比对运动类型，识别新 profile 不自动启包。
+- **Turn 22 实时挂点与附肢链集（§2.2）**：[SocketBindings](../../src/core/creature_motion/SocketBindings.js) 提供只读 `readSocketBindings(handle, root)` 返回深度冻结 `{ live, gaps }`，仅接受 `Map` 或普通字典到同树非根非底座 `Object3D` 的稳定非数字映射（数组/描述对象报 `invalid_live_sockets`，不生成数字 ID；真游离报 `detached_socket`；同名冲突报 `duplicate_socket` 并关闭；重名父骨报 `ambiguous_parent_bone`）。`BodyBindings.resolve()` 同时输出扁平 `chains.appendages` 与有序互不重叠的 `appendageChains`（独立触角允许单节点）；[AppendageChains](../../src/core/creature_motion/AppendageChains.js) 的 `resolveAppendages(binding)` 在 `BodyBindings`、`CreatureMotionDriver`、`MotionPreview` 与 `creature-actions.mjs` 共用校验（实体骨、覆盖相等、无环、无重骨、无缺父、单链左右独立；非编译自报一维数组走严格线性校验；拒绝布尔 `true`），保留 `signal`/`dig`/`weave` 与 `broken_limb` 拒绝。
 
 ### 3. 49 族逐族动作矩阵与旧 30 族来源（`ActivityMatrix` v1）
 
@@ -556,10 +558,11 @@ const motionFit = {
 #### 常见拒绝码与缺口
 
 - **词典解析（`CreatureVocabulary`）**：`unknown_action`、`not_available`、`alias_cycle`、`alias_shadows_standard`、`override_shadows_standard`、`unproven_wrapper`、`unregistered_implementation`、`missing_chain`、`missing_joint`、`broken_chain`、`duplicate_bilateral_bone`、`broken_limb`、`missing_hand`、`hand_occupied`、`missing_anchor`、`missing_socket`、`missing_equipment`、`unauthorized_skill`、`missing_timeline`、`invalid_timeline`、`missing_landing`、`missing_surface`、`preview_only_surface`、`missing_support`、`missing_target`、`target_not_visible`、`target_not_public`、`target_unreachable`、`incompatible_archetype`、`incompatible_environment`。
-- **身体绑定（`BodyBindings`）**：`empty_bone`、`duplicate_bilateral_bone`、`duplicate_bilateral_socket`、`pseudo_socket_parent`、`detached_socket`、`missing_bone`、`missing_socket`、`parent_cycle`、`untested_cross_archetype_override`、`legacy_joint_limits_alias`、`conflicting_joint_limits`、`missing_lod_capability`。
-- **贴地与接触（`FittedMotion`）**：`residual_exceeded`（默认 `maxResidualM = 0.001` m）、`unplanted_foot`（默认 `maxFootDriftM = 0.001` m）；超限时回退到安全基底并报告，不得静默放宽或移动 `root`。
+- **身体绑定与实时挂点（`BodyBindings` / `SocketBindings`）**：`empty_bone`、`duplicate_bilateral_bone`、`duplicate_bilateral_socket`、`pseudo_socket_parent`、`invalid_live_sockets`、`detached_socket`、`duplicate_socket`、`ambiguous_parent_bone`、`missing_bone`、`missing_socket`、`parent_cycle`、`untested_cross_archetype_override`、`legacy_joint_limits_alias`、`conflicting_joint_limits`、`missing_lod_capability`。
+- **附肢链集（`resolveAppendages`）**：`invalid_chain`、`coverage_mismatch`、`duplicate_bone`、`side_mismatch`、`missing_parent`、`parent_cycle`、`empty_bone`、`broken_chain`、`broken_limb`、`invalid_binding`。
+- **贴地与接触（`FittedMotion` / `ContactSolve` / `HabitPose`）**：`residual_exceeded`（默认 `maxResidualM = 0.001` m）、`unplanted_foot`（默认 `maxFootDriftM = 0.001` m）；容差须有限且非负。`ContactSolve` 在原局部轴与限位内先验旧弯向，受限时才比较相反弯向（按残差、弯向连续性与固定次序决胜，不按物种写例外）；`HabitPose` 将 `startle` 对受载骨盆的过量侧倾移至未受载上躯或二分限幅（保留可见惊跳，每足垫 ≤1 mm）。超限时回退到安全基底并报告，不得静默放宽（如将 `peck` 放宽到 `0.03 m`）或移动 `root`。
 
-> **已知实现边界（以当前代码基线 `2119dc17` 为准，验收时须核对）**：（1）`WP-21U2` 已在 `CreatureMotionDriver.js` 分离双侧拼接复合键（`legs`/`hind_legs`/`arms`/`ears`/`wings`）与左右独立线性链：`capabilities.chains` 保留完整复合数组，`_solverBinding.chains` 省略已通过校验的复合数组以交由 `CreatureVocabulary` 按左右独立链校验，真实断链、散装非连续数组与重复双侧骨引用仍严格拒绝为 `broken_chain` / `duplicate_bilateral_bone`（两种蛙 `setBodyBinding` 后 `hop` 已通过并输出真实后肢三相位移）。`BodyBindings.js:2558` 的 `appendages` 拼接数组暂未并入复合键列表。（2）`cfam_boarfolk_base` 的 `motionFit` 仅在 `rig()` 内构造，未挂在描述符顶层；`BodyBindings` 按描述符 `motionFit` 判定 `posture_cycle`；另其 `startle` 在默认 `1 mm` 下保持严格回退（根因为 `HabitPose.js:1602` `pelvis.rz = +0.14` 抬高右髋与 `ContactSolve.js:124-126` 膝关节限位/静息符号）。（3）`c2_fauna_pond_green_frog` 的 `back.high` 挂点引用了不存在的 `spine` 骨（上报 `missing_bone` 缺口），且无 `swim` 动作。
+> **已知实现边界（以 Turn 22 基线 `b6b23f0c` 为准，验收时须核对）**：（1）`WP-22B/N/O` 已取消 `CreatureMotionDriver` 的 `ck !== 'appendages'` 跳过，由 `resolveAppendages` 在驱动、绑定、预览与 CLI 统一校验 `appendageChains`；双侧拼接复合键（`legs`/`hind_legs`/`arms`/`ears`/`wings`）仍与左右独立线性链分离校验。（2）`WP-22C/P` 后，真实 `cfam_boarfolk_base` 的 `startle` 在 `enter`/`hold`/`exit` 均以真实足垫 ≤1 mm（且 `root` 锁定）通过；`c2_fauna_pond_green_frog` 与 `c4_wildlife_frog` 的 `peck` 目标 `[0, 0.09, 0.145]` 超刚性 `head → muzzle` 半径约 `4.58 mm`，按默认 `1 mm` 严格拒绝（`residual_exceeded` → `look`），另配刚性球面可达对照验证；另 `c2_fauna_pond_green_frog` 的 `back.high` 挂点仍引用不存在的 `spine` 骨（`missing_bone`）且无 `swim` 动作。（3）`cfam_boarfolk_base` 的 `motionFit` 仅在 `rig()` 内构造，未挂在描述符顶层；`BodyBindings` 按描述符 `motionFit` 判定 `posture_cycle`。（4）`cfam_ice_elemental_elite` 在 `WP-22A` 注册 `floating_ethereal` 后已具备完整 5 槽（第五槽 `special` 正常运动），但 `v3-measure` 继续执行后暴露 `gap:torso`、`gap:shard_L`、`gap:shard_R`（此前被早期 `schema` 遮蔽），且 10 件 elite 仍含 `handle.sockets = CREATURE_SOCKETS` 数组赋值（报 `invalid_live_sockets`）。（5）**待核心后续收口**：`BodyBindings.js:49-56, 416-433` 的 `toRigArchetype` 仍将 `serpentine` 映射为 `serpentine_aquatic`、`floating_ethereal` 映射为 `slime_elemental`，省略 `availableActions` 的条目会经 `BodyBindings.js:2906` 继承旧默认动作（`swim`/`dive`/`attack_charge`）。
 
 #### 证据口径（不可混用）
 
@@ -582,9 +585,15 @@ const motionFit = {
 | 反向放样、空颌、假关节、融合装备、剪穿 | 原素材 Session 获明确清单后逐件返工与云端离线识图 |
 | 缺真实模型、无可用入口、未实建、未知族 | 保持缺口，先确认身份与归属；无 `family` 的普通生物按原型与实际能力检查，禁硬塞进 49 族 |
 
-### 6. 素材锁、交付前云端识图与真实 ID 验收
+### 6. 云端交接、素材锁、交付前识图与真实 ID 验收
 
-- **素材锁与禁止派发**：本规范**不执行任何实际派发**。在 AG 核实词典、矩阵、Skill 与代表样例前，**52 件待派生物与 337 件存量云端核查保持锁定**；`flora`（134）、`weather_curtain`（42）、`biome_wonder`（219）、`garment`（287）、`vessel`（41）及含大水景/大布料的建筑道具在用户评审 `material-lab.html`（及水体原型）前同样保持延迟锁定（`AGENTS.md` §1.1）。
-- **放行后精确 ID 与反漂移**：放行后由宿主一次性提供精确 `packId` 与 `entry.id` 清单，云端会话严禁自行读取审计/待办文件挑 ID；整批与每波必须断言 `set(manifest_ids) == set(assigned_wave_ids)`，差 1 件即中止。仅写入全新独立模块（`fam_<id>.js` / 路由清单 / 证据目录），保持既有 tracked 文件 0 改动，禁顶层同步 `build()`。
+- **Turn 21 二审放行与禁止自动派发（Turn 22 §1.1–§1.2）**：Turn 21 引擎、86 键词典、49 族矩阵与制作接口已于 `4d77ddb6` 签收（见 [总控 `#turn-21-review`](../PRODUCTION_WORKFLOW.md#turn-21-review)），**已解除生物专项核查、制作与返工前置锁**，但**本规范不执行任何实际派发**。成长保持默认关闭、`expansionPackApproved: false`、`pack_fauna_creature_families_expansion` 在 `src/content/packs/manifest.json` 中保持 `enabled: false`（全 38 件 / 920 次双档重审通过前不得翻开）。`flora`（134）、`weather_curtain`（42）、`biome_wonder`（219）、`garment`（287）、`vessel`（41）及含大水景/大布料的建筑道具在用户评审 `material-lab.html`（及水体原型）前继续延迟锁定（`AGENTS.md` §1.1）。
+- **冻结 337 基线与交接队列**：冻结依据为宿主 `scratch/t21_runs/baseline_337_snapshot.json`（SHA-256 `8a6f5ff349ef9ac21b4b8d3dd8967e473a73d1d21d3c676f0367ee154ad743c1`）与 `creature_actions_inventory_337.json`（337 个唯一 ID，0 集外项；静态 319 通过、18 失败、31 错误、89 警告）。**337 件中 0 件经本次动态探针，不得把 319 个静态通过项写成姿态合格。** 优先核查与返工队列（按 `packId + entryId` 追到最终覆写，共 26 个不同 `entryId`；另 81 个 `missing_motion_fit` 须逐件查运行期，不得相加当返工量）：
+  - **必备槽 2 件**（`pack_fauna_creature_families_core`）：`cfam_skeleton_crypt_warden` 补实际 `attack_charge`，`cfam_slime_mire_gel` 补实际 `graze`（不得向词典补假并集或跳过校验）。
+  - **克隆 3 件**（`pack_c2_fauna_natural_wildlife`）：`c2_fauna_thicket_hedgehog`、`c5_fau_thicket_hedgehog`、`c5_fau_cliff_mountain_goat`（各自绑定克隆关节、异相、源姿态不变、保留 `curl`/`headbutt` 证据）。
+  - **反向口腔 13 件**（26 处 `reversed_oral_call`，跨 6 包，完整清单见 [Turn 22 方案 §1.2](../TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md)）：先校正上下放样回调与剖面，再测铰链、腔体与双档张口，不得只消告警。
+  - **旧限位迁移 8 件**（`deprecated_joint_limits`，与上述 18 件无交集）：迁至 `limits`，保留原轴、弯向与可达域。
+  - **新件 35 件**：采用本次最新数量 **35** 件独立宿主清单（**不从 337 取差、不沿用历史 52、不推断少掉的 17 件**）；缺真实 ID 或身份不清的单件留闸。新件与存量可分别派工。
+- **精确 ID、反漂移与坏夹具优先**：放行后由宿主一次性提供精确 `packId` 与 `entry.id` 清单（含版本、体态、日常两段、刺激反应、链与局部轴、接触、可分离装备、退路、双档与至多两处招牌覆盖），云端会话严禁自行读取审计/待办文件挑 ID；整批与每波必须断言 `set(manifest_ids) == set(assigned_wave_ids)`，差 1 件即中止。仅写入全新独立模块（`fam_<id>.js` / 路由清单 / 证据目录），保持既有 tracked 文件 0 改动，禁顶层同步 `build()`。素材更新后须**先用独立坏夹具保留拒绝路径**，再在单独入库锁更新真实缺件快照（特别是 `tests/turn21-expansion-admission.test.js:823`）。宿主锁定基线期间不得边改目录边对比。
 - **交付前云端识图自检（替代本地看图）**：每轮全队列完成后、打最终单一整合 ZIP 前，云端会话必须离线渲染多角度预览 PNG，并单独执行云端识图逐张检查（叠加结构/语法/门禁/导出契约/反漂移）；发现问题**直接原地修复、重出图并再次识图复验通过**，不中断提问；最后合并为 **1 个整合大 ZIP**（仅展示 1 张下载卡片，附清单、文件数、字节数与 SHA-256），并将此规则永久写入该会话本地 memory。
-- **本地确定性验收**：收回云端 ZIP 后，本地仅运行确定性检查（`testzip`、SHA-256、路径/大小写碰撞、`--match`、`node --check`、双档实建探针、合同/包/路由/原子/健康/文案双严检与 `node --test --test-concurrency=1 tests/turn21-motion-skill.test.js`），不跑本地 Playwright/Hydrogen 视觉复审。
+- **本地确定性验收**：收回云端 ZIP 后，本地仅运行确定性检查（`testzip`、SHA-256、路径/大小写碰撞、`--match`、`node --check`、`--assigned FILE --probe` 双档实建探针、合同/包/路由/原子/健康/文案双严检与 `node --test --test-concurrency=1 tests/turn21-motion-skill.test.js tests/turn22-ac2-review.test.js`），不跑本地 Playwright/Hydrogen 视觉复审。

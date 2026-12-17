@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as THREE from 'three';
 
 import { VoxelCraftGrid } from '../src/core/VoxelCraftKernel.js';
+import { rig } from '../src/core/VoxelV3RigKernel.js';
 import { ResourceScope } from '../src/core/ResourceScope.js';
 import { SpecialMaterialChannels } from '../src/core/asset_runtime/SpecialMaterialChannels.js';
 import { packSources, readDescriptor } from '../src/core/asset_runtime/PackSources.js';
@@ -22,6 +23,7 @@ import { checkFamilyModel } from '../src/ai/ecology/FamilyProfile.js';
 import { appearance } from '../src/ai/ecology/VariantSpawner.js';
 import { declaredLooks, familyCoverage } from '../src/core/creature_motion/FamilyCoverage.js';
 import { FamilyVisuals } from '../src/core/creature_motion/FamilyVisuals.js';
+import { readSocketBindings } from '../src/core/creature_motion/SocketBindings.js';
 import { creatureVocabulary } from '../src/core/creature_motion/CreatureVocabulary.js';
 import { compileBodyBindings } from '../src/core/creature_motion/BodyBindings.js';
 import { familyBindings } from '../src/core/creature_motion/FamilyBindings.js';
@@ -215,6 +217,9 @@ function evaluateExpansionAdmission(report) {
   }
   if (report.invalidClipSlots.length > 0) {
     blockers.push(`invalid_clip_slots:${report.invalidClipSlots.length}`);
+  }
+  if ((report.invalidLiveSocketIds?.length ?? 0) > 0) {
+    blockers.push(`invalid_live_sockets:${report.invalidLiveSocketIds.length}`);
   }
   if (report.deadSpecialClips.length > 0) {
     blockers.push(`dead_special_clips:${report.deadSpecialClips.length}`);
@@ -710,10 +715,12 @@ test('honest admission gate records all out-of-lock blockers and blocks enabling
   });
 
   const mountFailures = [];
+  const mountedInvalidLiveSocketIds = new Set();
   const pseudoSocketIds = [];
   const invalidClipSlots = [];
   const arraySocketIds = [];
   const deadSpecialClips = [];
+  let iceEliteClips = null;
 
   try {
     for (const entry of ENTRIES) {
@@ -726,6 +733,14 @@ test('honest admission gate records all out-of-lock blockers and blocks enabling
         try {
           const mounted = visuals.mount(spec, app, lod);
           assert.equal(mounted.animate(0.3, 'idle'), true);
+          assert.equal(
+            mounted.gaps.some((g) => typeof g.target === 'string' && /^\d+$/.test(g.target)),
+            false,
+            `${entry.id} LOD${lod} must not synthesize numeric socket targets`
+          );
+          if (mounted.gaps.some((g) => g.reason === 'invalid_live_sockets')) {
+            mountedInvalidLiveSocketIds.add(entry.id);
+          }
           mounted.dispose();
         } catch (err) {
           mountFailures.push({ id: entry.id, lod, message: err.message });
@@ -734,11 +749,31 @@ test('honest admission gate records all out-of-lock blockers and blocks enabling
 
       const h = entry.buildVisual({ lodLevel: 0 });
       try {
+        if (entry.id === 'cfam_ice_elemental_elite') {
+          iceEliteClips = Array.isArray(h.clips) ? [...h.clips] : h.clips;
+        }
         if (!Array.isArray(h.clips) || h.clips.length !== 5 || h.clips.some((c) => typeof c !== 'string' || !c)) {
           invalidClipSlots.push({ id: entry.id, clips: h.clips });
         }
         if (Array.isArray(h.sockets)) {
           arraySocketIds.push(entry.id);
+          const probeRoot = new THREE.Group();
+          const liveCheck = readSocketBindings({ sockets: h.sockets, disposed: false }, probeRoot);
+          assert.deepEqual(Object.keys(liveCheck.live), [], `${entry.id} array sockets must not yield live sockets`);
+          assert.ok(
+            liveCheck.gaps.some((g) => g.reason === 'invalid_live_sockets'),
+            `${entry.id} array sockets must emit invalid_live_sockets`
+          );
+          assert.equal(
+            liveCheck.gaps.some((g) => g.reason === 'detached_socket'),
+            false,
+            `${entry.id} array sockets must not emit detached_socket`
+          );
+          assert.equal(
+            liveCheck.gaps.some((g) => typeof g.target === 'string' && /^\d+$/.test(g.target)),
+            false,
+            `${entry.id} array sockets must not synthesize numeric socket targets`
+          );
         }
         const resolved = compiledBindings.resolve({ entry, nodes: h.joints, lodStep: h.lodStep ?? 1 });
         if ((resolved.gaps ?? []).some((g) => g.reason === 'pseudo_socket_parent')) {
@@ -761,13 +796,24 @@ test('honest admission gate records all out-of-lock blockers and blocks enabling
       }
     }
 
-    // Confirm handle.sockets array on elite causes detached_socket gaps when equippedIds is non-empty
+    // AC2 (WP-22B/N): handle.sockets array on elite is rejected as invalid_live_sockets
+    // without synthesizing numeric socket IDs ('0'..'3') or misreporting detached_socket.
     const boarSpec = families.byCard.boarfolk;
     const equippedApp = appearance('adm_boar_eq', 'boarfolk', boarSpec.biomes[0], 3, '00000001', ['iron_sword']);
     const mountedEq = visuals.mount(boarSpec, equippedApp, 0);
     try {
-      const detached = mountedEq.gaps.filter((g) => g.reason === 'detached_socket').map((g) => g.target);
-      assert.deepEqual(detached, ['0', '1', '2', '3']);
+      const invalidLive = mountedEq.gaps.filter((g) => g.reason === 'invalid_live_sockets');
+      assert.ok(invalidLive.length >= 1, 'elite handle.sockets array must emit invalid_live_sockets');
+      assert.equal(
+        mountedEq.gaps.some((g) => g.reason === 'detached_socket'),
+        false,
+        'elite handle.sockets array must not emit detached_socket'
+      );
+      assert.equal(
+        mountedEq.gaps.some((g) => typeof g.target === 'string' && /^\d+$/.test(g.target)),
+        false,
+        'elite handle.sockets array must not synthesize numeric socket targets'
+      );
     } finally {
       mountedEq.dispose();
     }
@@ -781,11 +827,16 @@ test('honest admission gate records all out-of-lock blockers and blocks enabling
   );
   assert.equal(mountFailures.length, 12, 'all 6 locomotor mismatches fail at both LOD0 and LOD1');
   assert.deepEqual(
-    invalidClipSlots.map((c) => c.id),
-    ['cfam_ice_elemental_elite']
+    invalidClipSlots,
+    [],
+    'all 38 expansion entries now expose 5 defined string clip slots; any new failure is a regression'
   );
-  assert.equal(invalidClipSlots[0].clips[4], undefined);
+  assert.deepEqual(iceEliteClips, ['idle', 'walk', 'run', 'attack', 'special']);
   assert.deepEqual(arraySocketIds.sort(), [...ARRAY_SOCKET_ELITES].sort());
+  assert.deepEqual(
+    [...mountedInvalidLiveSocketIds].sort(),
+    ARRAY_SOCKET_ELITES.filter((id) => !LOCOMOTOR_MISMATCH_BLOCKERS.includes(id)).sort()
+  );
   assert.deepEqual(pseudoSocketIds.sort(), [...PSEUDO_SOCKET_MODELS].sort());
   assert.deepEqual(deadSpecialClips, ['cfam_man_eating_plant_base']);
 
@@ -812,10 +863,19 @@ test('honest admission gate records all out-of-lock blockers and blocks enabling
 
   assert.deepEqual(cleanEntries.sort(), [...CLEAN_MEASURE_IDS].sort());
   assert.equal(measureP0Entries.length, 29);
+  assert.deepEqual(
+    measureP0Entries.sort(),
+    EXPECTED_IDS.filter((id) => !CLEAN_MEASURE_IDS.includes(id)).sort(),
+    'any new P0 entry or unexpected failure drift must fail admission'
+  );
   assert.equal(oralIssueIds.length, 20);
   assert.deepEqual(exposedCondyle, EXPOSED_CONDYLE_COUNTS);
   assert.deepEqual(drawCallBloatP0.sort(), [...DRAW_CALL_BLOAT_P0_IDS].sort());
-  assert.deepEqual(rigErrorMap.cfam_ice_elemental_elite, ['schema']);
+  // Turn 22 (WP-22A) registered floating_ethereal, so cfam_ice_elemental_elite no longer
+  // early-returns ['schema'] (migrated to the isolated failure fixture test below).
+  // Full measure now surfaces its non-adjacent floating bone gaps.
+  assert.equal(rigErrorMap.cfam_ice_elemental_elite?.includes('schema') ?? false, false);
+  assert.deepEqual(rigErrorMap.cfam_ice_elemental_elite, ['gap:torso', 'gap:shard_L', 'gap:shard_R']);
   assert.deepEqual(rigErrorMap.cfam_fire_elemental_base, ['count']);
   assert.deepEqual(rigErrorMap.cfam_ice_elemental_base, ['count']);
   assert.deepEqual(rigErrorMap.cfam_man_eating_plant_base, ['swim']);
@@ -847,12 +907,18 @@ test('honest admission gate records all out-of-lock blockers and blocks enabling
     reversedOralCalls: [],
     mountFailures,
     invalidClipSlots,
+    invalidLiveSocketIds: arraySocketIds,
     deadSpecialClips,
     measureP0Entries,
     catalogCollisions: [],
   });
   assert.equal(realVerdict.admitted, false);
-  assert.ok(realVerdict.blockers.length >= 4);
+  assert.deepEqual(realVerdict.blockers, [
+    'family_visuals_mount:12',
+    'invalid_live_sockets:10',
+    'dead_special_clips:1',
+    'measure_p0_entries:29',
+  ]);
 
   const syntheticClean = evaluateExpansionAdmission({
     descriptorErrors: 0,
@@ -864,10 +930,103 @@ test('honest admission gate records all out-of-lock blockers and blocks enabling
     reversedOralCalls: [],
     mountFailures: [],
     invalidClipSlots: [],
+    invalidLiveSocketIds: [],
     deadSpecialClips: [],
     measureP0Entries: [],
     catalogCollisions: [],
   });
   assert.equal(syntheticClean.admitted, true);
   assert.deepEqual(syntheticClean.blockers, []);
+});
+
+test('isolated failure fixtures preserve legacy schema, undefined 5th slot, array socket, detached socket, and admission-gate rejections', () => {
+  // 1. Legacy unknown rig archetype reproduces undefined 5th slot and ['schema'] P0 rejection.
+  const unknownEntry = {
+    id: 'fixture_unknown_rig_elite',
+    name: 'Unknown Rig Fixture',
+    category: 'creature',
+    motionProfile: { archetype: 'floating_ethereal', strideHz: 0.4, idle: 'perch' },
+    buildVisual: (ctx) => {
+      const r = rig('fixture_unknown_rig_elite', 0.05, 'unknown_legacy_rig', ctx, {
+        motionProfile: ctx.motionProfile,
+      });
+      r.bone('root', null, [0, 0, 0]);
+      r.bone('pelvis', 'root', [0, 2, 0], [2, 2, 2], [0, 0, 0], (g) => g.set(0, 0, 0, 0x808080));
+      r.bone('head', 'pelvis', [0, 4, 0], [2, 2, 2], [0, 0, 0], (g) => g.set(0, 0, 0, 0x808080));
+      return r.complete();
+    },
+  };
+  const badHandle = unknownEntry.buildVisual({ lodLevel: 0, motionProfile: unknownEntry.motionProfile });
+  try {
+    assert.equal(badHandle.clips[4], undefined);
+    assert.deepEqual(badHandle.clips.slice(0, 4), ['idle', 'walk', 'run', 'attack']);
+  } finally {
+    badHandle.dispose();
+  }
+  const badRow = measure(unknownEntry, 'pack_fixture_only', true);
+  assert.equal(badRow.error, undefined);
+  assert.deepEqual(badRow.rig.errors, ['schema']);
+  assert.ok(badRow.defects.some((d) => d.code === 'rig_or_clip_defect' && d.severity === 'P0_BLOCKER'));
+
+  // 2. Legacy handle.sockets descriptor array emits invalid_live_sockets and never creates numeric IDs '0'..'3'.
+  const sceneRoot = new THREE.Group();
+  const handBone = new THREE.Group();
+  handBone.name = 'arm_R_lower';
+  sceneRoot.add(handBone);
+  const legacyArray = [
+    { socketId: 'hand.R', parentBoneId: 'arm_R_lower' },
+    { socketId: 'hand.L', parentBoneId: 'arm_L_lower' },
+    { socketId: 'back.high', parentBoneId: 'torso' },
+    { socketId: 'head', parentBoneId: 'head' },
+  ];
+  const arrRes = readSocketBindings({ sockets: legacyArray, disposed: false }, sceneRoot);
+  assert.deepEqual(Object.keys(arrRes.live), []);
+  assert.ok(arrRes.gaps.some((g) => g.reason === 'invalid_live_sockets'));
+  assert.equal(arrRes.gaps.some((g) => g.reason === 'detached_socket'), false);
+  assert.equal(arrRes.gaps.some((g) => typeof g.target === 'string' && /^\d+$/.test(g.target)), false);
+
+  // 3. Explicit numeric key in a plain dict is also rejected as invalid_live_sockets.
+  const numericRes = readSocketBindings({ sockets: { '0': handBone }, disposed: false }, sceneRoot);
+  assert.deepEqual(Object.keys(numericRes.live), []);
+  assert.ok(numericRes.gaps.some((g) => g.reason === 'invalid_live_sockets' && g.target === '0'));
+
+  // 4. Only a genuinely detached Object3D node emits detached_socket under its named socketId.
+  const orphanNode = new THREE.Group();
+  orphanNode.name = 'socket_hand_r';
+  const detachedRes = readSocketBindings({ sockets: new Map([['hand.R', orphanNode]]), disposed: false }, sceneRoot);
+  assert.deepEqual(Object.keys(detachedRes.live), []);
+  assert.deepEqual(
+    detachedRes.gaps.map((g) => [g.target, g.reason]),
+    [['hand.R', 'detached_socket']]
+  );
+
+  // 5. Legacy failure counts (including 1 invalid clip slot and 10 invalid live socket arrays) block admission.
+  const cleanReport = {
+    descriptorErrors: 0,
+    staticErrors: 0,
+    missingLooks: 0,
+    coverageGaps: 0,
+    checkFamilyModelFailures: [],
+    lookBuildFailures: [],
+    reversedOralCalls: [],
+    mountFailures: [],
+    invalidClipSlots: [],
+    invalidLiveSocketIds: [],
+    deadSpecialClips: [],
+    measureP0Entries: [],
+    catalogCollisions: [],
+  };
+  const legacySlotVerdict = evaluateExpansionAdmission({
+    ...cleanReport,
+    invalidClipSlots: [{ id: 'fixture_unknown_rig_elite', clips: ['idle', 'walk', 'run', 'attack', undefined] }],
+  });
+  assert.equal(legacySlotVerdict.admitted, false);
+  assert.deepEqual(legacySlotVerdict.blockers, ['invalid_clip_slots:1']);
+
+  const legacySocketVerdict = evaluateExpansionAdmission({
+    ...cleanReport,
+    invalidLiveSocketIds: [...ARRAY_SOCKET_ELITES],
+  });
+  assert.equal(legacySocketVerdict.admitted, false);
+  assert.deepEqual(legacySocketVerdict.blockers, ['invalid_live_sockets:10']);
 });

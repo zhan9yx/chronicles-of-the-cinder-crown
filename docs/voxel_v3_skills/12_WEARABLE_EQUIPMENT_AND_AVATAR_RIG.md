@@ -62,11 +62,12 @@ const jacket = {
    - 四足（`quadruped`）基线槽：`head`、`collar`（`neck.collar`）、`back`；马/驴/牛/狮鹫按需开放 `mount`（`saddle.mount`/`mount.saddle`/`rider.seat`/`yoke`）与 `bridle`（`bridle.head`/`head`）。**`saddle` 不得静默别名到 `seat` 锚点。**
    - 悬浮核心（`floating_ethereal`）：仅 `core`（`core`/`core.inclusion`）。
    - **禁止硬焊需切换的武器、盾牌或号角**；严禁把持物挂点绑到翼骨、藤茎或足骨等非对应父骨上（如 `harpy`、`man_eating_plant`，`BodyBindings` 会上报 `pseudo_socket_parent` 缺口）。
+   - **实时挂点与声明分离（Turn 22 §2.2 / `readSocketBindings`）**：[SocketBindings](../../src/core/creature_motion/SocketBindings.js) 的 `readSocketBindings(handle, root)` 返回深度冻结的 `{ live, gaps }`（仅读取自有可枚举数据属性、零 getter 调用、不逐帧扫树；仅在绑定或身份变化及原 `Map`/字典原地变更时重编译）。实时挂点**仅接受 `Map` 或普通字典**的稳定、非数字 `socketId` 到本次挂载场景树内非根、非展示底座（`__display_stand`）`Object3D` 的映射，且局部与祖先变换有效。数组（含扩展包 10 件 elite 的旧 `handle.sockets = CREATURE_SOCKETS` 赋值）、描述对象、坏容器、数字/根/底座/符号/危险键、已销毁句柄均报 `invalid_live_sockets`，不算实时证据且**绝不生成 `'0'` 等数字挂点 ID**；仅真正游离于场景树外的 `Object3D` 才报 `detached_socket`。同名冲突报 `duplicate_socket` 并无条件关闭该挂点名（删除冲突实时项）；重复父骨报 `ambiguous_parent_bone`。无场景根时仅保留声明，不得声称装备已连接。独立的合法 `entry.creatureMeta.sockets` 或已编译绑定仍可按唯一父骨与有效局部变换生成挂点。10 件 elite 必须移除数组赋值，兼容诊断不能豁免入库。未满足装备不得发放能力。
 2. **装备动作门控（`sampleEquipmentPose`）**：
    - `draw_bow` 需 `arm_L` + `arm_R` 双链、真实 `bow` 装备、已授权技能（`bow_projectile`）及有效只读 `timeline`（`startMs <= activeAtMs <= recoverAtMs <= endMs`、`endMs > startMs`、`elapsedMs >= 0`）；`guard_shield` 需 `arm_L` 链、真实 `shield` 装备、已授权技能（`guard_parry` / `shield_guard_parry`）及有效只读 `timeline`。
    - 丢失装备（`missing_equipment`）、缺授权（`unauthorized_skill`）、手部占用（`hand_occupied`）、断臂（`broken_limb`）或 `timeline` 非法/取消时立即撤回姿态并按词典退路回落（`draw_bow` → `idle`，`guard_shield` → `brace` → `idle`），不得凭空授予技能或补一次普攻。
    - 手持变体 `handAction` 仍覆盖 `sword`（`attack_sweep`/`attack_thrust`/`attack_cleave`）、`spear`（`attack_thrust`）、`hammer`（`attack_smash`）、`staff`（`attack_cast`/`attack_sweep`）。
 3. **外观表与材质锁（AGENTS §1.1 / §1.4）**：
    - [ExpansionLooks](../../src/ai/ecology/families/ExpansionLooks.js) 当前 `roleOutfits` 为空，**不得从武器名、职能名或形态名猜测外观**。
-   - 在用户评审 `material-lab.html`（及水体原型）前，`garment`（287）及含大布料的建筑/装备道具保持延迟派发锁定；52 件待派生物与 337 件存量核查在 AG 核实 Turn 21 标准前同样锁定。本规范不执行实际派发。
+   - 在用户评审 `material-lab.html`（及水体原型）前，`garment`（287）及含大布料的建筑/装备道具保持延迟派发锁定。Turn 21 二审已解除生物专项核查、制作与返工前置锁（337 存量冻结基线 + 最新 **35** 件独立宿主新件清单，不沿用历史 52），但扩展包 `pack_fauna_creature_families_expansion` 保持 `enabled: false` 与 `expansionPackApproved: false`。本规范不执行任何实际派发。
    - 视觉贴合与动作穿插复核由云端素材会话在打包最终单一整合 ZIP 前通过离线多角度出图 + 识图完成并直接修复；**本地不跑 Playwright / Hydrogen 视觉看图**，仅执行确定性挂接、换装与释放验收。

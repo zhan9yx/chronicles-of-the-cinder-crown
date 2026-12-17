@@ -29,7 +29,8 @@
 ## 验收
 
 - 提交绑定、侧视、腹视、收翼、展翼、振翅上下止点和攻击三阶段。每只声明 `motionProfile` 和 `availableActions`（建议将 `motionFit` 一并挂在描述符顶层），动作选自 [11 的受支持词汇表](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md)。大体型单体需要独立的同屏预算，不能把样板铺成群。
-- **Turn 21 限位与骨链铁律**：关节限位一律写入 `rig(..., { limits })`；旧 `jointLimits` 仅作带诊断兼容（`legacy_joint_limits_alias`），与 `limits` 冲突时取更紧交集（`conflicting_joint_limits`），绝不静默放宽。仅独立 `ear_L` / `ear_R` 才具备耳动与 `alert` 能力；严禁单骨重复充当两侧（`duplicate_bilateral_bone`）；需切换的武器、盾、弓、号必须使用可分离挂点，禁止硬焊或挂到伪父骨（`pseudo_socket_parent`，见 [12](12_WEARABLE_EQUIPMENT_AND_AVATAR_RIG.md)）。
+- **Turn 21–22 限位、骨链与附肢铁律**：关节限位一律写入 `rig(..., { limits })`；旧 `jointLimits` 仅作带诊断兼容（`legacy_joint_limits_alias`），与 `limits` 冲突时取更紧交集（`conflicting_joint_limits`），绝不静默放宽。仅独立 `ear_L` / `ear_R` 才具备耳动与 `alert` 能力；严禁单骨重复充当两侧（`duplicate_bilateral_bone`）；附肢集合（`appendages`）由 `BodyBindings` 按真实父子关系拆分为有序、互不重叠的 `appendageChains`（独立触角允许单节点，不假设恰好左右两条），并与 `chains.appendages` 一起经共用 `resolveAppendages` 校验（实体骨、覆盖相等、无环、无重骨、无缺父、单链左右独立；非编译自报一维数组走严格线性父链校验，禁止布尔 `true` 绕过）。需切换的武器、盾、弓、号必须使用可分离挂点，实时挂点只接受 `Map` 或普通字典到本次挂载树内非根 `Object3D` 的映射，严禁数组赋值（报 `invalid_live_sockets`，不生成数字 ID）、硬焊或挂到伪父骨（`pseudo_socket_parent`，见 [12](12_WEARABLE_EQUIPMENT_AND_AVATAR_RIG.md)）。
+- **新增独立骨架与支撑精度（Turn 22 §2.1 / §2.3）**：陆地节链使用 `serpentine`（≥7 骨、第五槽 `special`、`rooted` 锁位移），浮核生物使用 `floating_ethereal`（≥3 骨含 `root`/浮核/独立从属活动节点、第五槽 `special`），旧 `serpentine_aquatic`（→`aquatic`）与 `slime_elemental`（→`pulse`）保留不改。受载膝关节由 `ContactSolve` 在原局部轴与限位内先验旧弯向、受限时才按残差与连续性比较相反弯向；惊跳（`startle`）由 `HabitPose` 将受载骨盆过量侧倾移至未受载上躯或限幅，保持每足垫 ≤1 mm 且 `root` 锁定。不可达目标（如超出刚性半径的 `peck`）须按默认 `1 mm` 严格拒收，不得放宽容差或移动 `root`。
 - **审片与门禁口径（AGENTS §1.1 / §1.4）**：后缘漏光、上臂穿胸、颈部裂口、尾尖反折、口内逆光与脚掌滑动等视觉复核，由云端素材会话在打包最终单一整合 ZIP 前通过**离线多角度出图 + 云端识图**完成并直接原地修复复验；**本地不跑 Playwright / Hydrogen 视觉看图**，仅按精确 `entry.id` 执行确定性门禁（`node --test tests/asset-nextgen-runtime.test.js tests/voxel-v3.test.js`、`eng:v3-scan` 与 `check-creature-actions.mjs`）。
 
 ## 动态接缝与口腔硬门槛

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Euler, Matrix4, Vector3 } from 'three';
 
 import { creatureVocabulary } from '../src/core/creature_motion/CreatureVocabulary.js';
 import { actionNames, actionAliases } from '../src/core/creature_motion/CreatureActions.js';
@@ -164,6 +165,46 @@ function assertRootUnchanged(handle, expected) {
     [0, 0, 0],
     'root.rotation must stay zero',
   );
+}
+
+function assertFootPadsPlanted(handle, maxDriftM = 0.001, label = '') {
+  const supports = handle.motionState?.supports ?? [];
+  const main = Object.values(handle.joints).find((j) => j.main);
+  const mainDelta = main
+    ? [
+        main.position.x - main.pivotLocal.x,
+        main.position.y - main.pivotLocal.y,
+        main.position.z - main.pivotLocal.z,
+      ]
+    : [0, 0, 0];
+  const world = Object.create(null);
+  const rootMat = new Matrix4();
+  const visit = (id) => {
+    if (world[id]) return world[id];
+    const j = handle.joints[id];
+    const local = new Matrix4().makeRotationFromEuler(new Euler(j.rotation.x, j.rotation.y, j.rotation.z, 'XYZ'));
+    const v = new Vector3(j.pivotLocal.x, j.pivotLocal.y, j.pivotLocal.z);
+    if (j.main) v.add(new Vector3(mainDelta[0], mainDelta[1], mainDelta[2]));
+    const parentMat = j.parentId && handle.joints[j.parentId] ? visit(j.parentId) : rootMat;
+    world[id] = local.setPosition(v).premultiply(parentMat);
+    return world[id];
+  };
+  for (const id of Object.keys(handle.joints)) visit(id);
+  let checked = 0;
+  for (const row of supports) {
+    if (!row.stance || !(row.weight > 0) || !row.at || row.status === 'unverified') continue;
+    const contact = handle.motionFit.contacts.find((c) => c.id === row.id);
+    assert.ok(contact, `${label} missing contact ${row.id}`);
+    const endBone = contact.chain[contact.chain.length - 1];
+    const pad = new Vector3(...contact.at).applyMatrix4(world[endBone]);
+    const drift = pad.distanceTo(new Vector3(...row.at));
+    assert.ok(
+      Number.isFinite(drift) && drift <= maxDriftM + 1e-9,
+      `${label} ${row.id} foot pad drift ${(drift * 1000).toFixed(4)} mm > ${(maxDriftM * 1000).toFixed(4)} mm`,
+    );
+    checked += 1;
+  }
+  assert.ok(checked >= 1, `${label} expected at least one planted stance support`);
 }
 
 async function loadPackDescriptor(registry, packId) {
@@ -653,11 +694,27 @@ test('Extracted boarfolk exemplar parses cleanly and executes against real cfam_
   assert.equal(unauthShield.reason, 'unauthorized_skill');
   assert.equal(unauthShield.fallback, ex.fallbacks.missing_equipment_shield);
 
-  // Startle fails closed under default 1 mm FittedMotion foot-drift tolerance without moving root.
-  h0.clearOverlays();
-  h0.animate(1.0, 'idle', { overlays: [{ key: 'startle', phase: 'hold', u: 0.5, weight: 1 }] });
-  assert.ok(h0.motionState.composition.rejected.some((r) => r.reason === 'unplanted_foot'));
-  assertRootUnchanged(h0, rootPos);
+  // Startle passes across enter/hold/exit under strict default 1 mm foot-pad drift tolerance
+  // without moving root (legacy unplanted_foot rejection is verified on an isolated fixture in
+  // tests/turn22-ac2-review.test.js).
+  let startleHoldChanged = [];
+  for (const [phase, u] of [['enter', 0.5], ['hold', 0.5], ['exit', 0.5]]) {
+    h0.clearOverlays();
+    h0.animate(1.0, 'idle', { overlays: [{ key: 'startle', phase, u, weight: 1 }] });
+    assert.ok(
+      h0.motionState.composition.applied.some((a) => a.key === 'startle'),
+      `boarfolk startle must apply in phase ${phase}`,
+    );
+    assert.deepEqual(
+      h0.motionState.composition.rejected,
+      [],
+      `boarfolk startle must not reject in phase ${phase}`,
+    );
+    assertRootUnchanged(h0, rootPos);
+    assertFootPadsPlanted(h0, 0.001, `boarfolk_startle_${phase}`);
+    if (phase === 'hold') startleHoldChanged = changedJoints(idlePose, snapJoints(h0));
+  }
+  assert.ok(startleHoldChanged.length > 0, 'boarfolk startle hold must produce visible joint output');
 
   // Jaw remains inside tusk-clearance limit across oral clips.
   for (const clip of ['idle', 'roar', 'attack_bite']) {
@@ -773,10 +830,37 @@ test('Extracted frog exemplar parses cleanly, verifies override/family refs, and
   assert.ok(settleChanged.includes('torso') && settleChanged.includes('leg_BL_upper'));
   assertRootUnchanged(f0, rootPos);
 
+  // Legacy target [0, 0.09, 0.145] exceeds the rigid head->muzzle sphere by ~4.58 mm and must
+  // be rejected under the strict default 1 mm tolerance (never relaxed to 3 cm).
+  f0.clearOverlays();
+  f0.animate(1.0, 'idle');
+  const muzzle = f0.motionFit.anchors.find((a) => a.id === 'muzzle');
+  const headPos = new Vector3().setFromMatrixPosition({ elements: f0.motionState.worldByBone.head });
+  const radius = new Vector3(...muzzle.at).length();
+  const excessM = headPos.distanceTo(new Vector3(0, 0.09, 0.145)) - radius;
+  assert.ok(excessM > 0.004 && excessM < 0.0055, `expected ~4.58 mm rigid sphere excess, got ${(excessM * 1000).toFixed(3)} mm`);
+
+  f0.animate(1.0, 'idle', {
+    overlays: [{ key: 'peck', phase: 'hold', u: 0.5, weight: 1, targetLocal: [0, 0.09, 0.145], reachable: true }],
+  });
+  const peckNearMiss = f0.motionState.composition.rejected.find((r) => r.key === 'peck');
+  assert.ok(peckNearMiss, '[0, 0.09, 0.145] must be rejected under strict 1 mm default');
+  assert.equal(peckNearMiss.reason, 'residual_exceeded');
+  assert.equal(peckNearMiss.fallback, 'look');
+  assert.equal(peckNearMiss.maxResidualM, 0.001);
+
+  // Reachable rotated control on the rigid head->muzzle sphere passes under strict 1 mm default.
+  const muzzleWorld = new Vector3(...muzzle.at).applyMatrix4({ elements: f0.motionState.worldByBone.head });
+  const aimDir = muzzleWorld.clone().sub(headPos).normalize();
+  const sphereDir = new Vector3(aimDir.x + 0.1, aimDir.y - 0.12, aimDir.z).normalize();
+  const reachableTarget = headPos.clone().addScaledVector(sphereDir, radius).toArray();
   f0.clearOverlays();
   f0.animate(1.0, 'idle', {
-    overlays: [{ key: 'peck', phase: 'hold', u: 0.5, weight: 1, targetLocal: [0, 0.09, 0.145], reachable: true, maxResidualM: 0.03 }],
+    overlays: [{ key: 'peck', phase: 'hold', u: 0.5, weight: 1, targetLocal: reachableTarget, reachable: true }],
   });
+  const peckOk = f0.motionState.composition.applied.find((a) => a.key === 'peck');
+  assert.ok(peckOk, 'reachable rigid-sphere peck control must succeed under strict 1 mm default');
+  assert.ok(peckOk.residualM <= 0.001, `peck residual ${peckOk.residualM} > 0.001`);
   const peckPose = snapJoints(f0);
   assert.ok(changedJoints(idlePose, peckPose).includes('head'));
   assert.ok(changedJoints(settlePose, peckPose).includes('head'));
@@ -881,20 +965,30 @@ test('All 5 skill docs cancel local visual review, state asset lock and cloud vi
 
   const skill04a = readRepoFile('docs/voxel_v3_skills/04_CREATURES_FAUNA_AND_SKELETAL_RIGGING.md');
   assert.ok(skill04a.includes('reversedCalls') && skill04a.includes('condyle') && skill04a.includes('conflicting_joint_limits'));
+  assert.ok(skill04a.includes('appendageChains') && skill04a.includes('resolveAppendages') && skill04a.includes('invalid_live_sockets'));
 
   const skill04b = readRepoFile('docs/voxel_v3_skills/04_SKILL_CREATURES_RIGGING_AND_ANIMATION.md');
   assert.ok(skill04b.includes('<a id="v31"></a>'), '04B must preserve #v31 anchor');
+  assert.ok(skill04b.includes('`serpentine`') && skill04b.includes('`floating_ethereal`') && skill04b.includes('`serpentine_aquatic`'));
+  assert.ok(skill04b.includes('35') && skill04b.includes('不执行任何实际派发'));
 
   const skill12 = readRepoFile('docs/voxel_v3_skills/12_WEARABLE_EQUIPMENT_AND_AVATAR_RIG.md');
   assert.ok(skill12.includes('draw_bow') && skill12.includes('guard_shield') && skill12.includes('pseudo_socket_parent'));
+  assert.ok(skill12.includes('readSocketBindings') && skill12.includes('invalid_live_sockets'));
   assert.ok(skill12.includes('material-lab.html'));
+  assert.ok(skill12.includes('35') && !skill12.includes('52 件待派生物'));
 
   const skill17 = readRepoFile('docs/voxel_v3_skills/17_CREATURE_FAMILIES_AND_VARIANTS.md');
   assert.ok(skill17.includes('ExpansionLooks') && skill17.includes('460') && skill17.includes('snow_leopard'));
-  assert.ok(skill17.includes('52') && skill17.includes('337'));
+  assert.ok(skill17.includes('35') && skill17.includes('337') && !skill17.includes('52 件待派生物'));
+  assert.ok(skill17.includes('readSocketBindings') && skill17.includes('resolveAppendages'));
+  assert.ok(skill17.includes('8a6f5ff349ef9ac21b4b8d3dd8967e473a73d1d21d3c676f0367ee154ad743c1'));
   assert.ok(skill17.includes('不执行任何实际派发'));
 
   assert.ok(skill11.includes('set(manifest_ids) == set(assigned_wave_ids)'));
-  assert.ok(skill11.includes('52') && skill11.includes('337'));
+  assert.ok(skill11.includes('35') && skill11.includes('337') && !skill11.includes('52 件待派生物'));
+  assert.ok(skill11.includes('readSocketBindings') && skill11.includes('resolveAppendages') && skill11.includes('getProvenLegacyWrappers'));
+  assert.ok(skill11.includes('invalid_live_sockets') && skill11.includes('appendageChains'));
+  assert.ok(skill11.includes('8a6f5ff349ef9ac21b4b8d3dd8967e473a73d1d21d3c676f0367ee154ad743c1'));
   assert.ok(skill11.includes('不执行任何实际派发'));
 });
