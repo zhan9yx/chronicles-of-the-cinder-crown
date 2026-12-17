@@ -18,6 +18,7 @@
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { commitJoint } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
@@ -27,19 +28,20 @@ import {
 import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
 
 export const ITEM_ID = 'c10_amb_plaza_white_doves';
+export const ASSET_ID = ITEM_ID;
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
 export const VOXEL_SIZE_M = 0.008;
 
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
   idle: 'preen',
-  strideHz: 2.30,
+  strideHz: 1.52,
   wingAsymmetry: 0.06,
   glideRatio: 0.38,
   wingLag: 0.50,
   breathHz: 0.48,
   breath: 0.004,
-  sway: 0.044,
+  sway: 0.075,
   counter: 0.064,
   curiosity: 0.26,
   tailLag: 0.34,
@@ -102,9 +104,10 @@ const PALETTE = Object.freeze({
   neckGlow: 0xf5efe9,
   tailShaft: 0xc9cfd8,
   wingTipPearl: 0xdce0e7,
-  cerePale: 0xebd9d1,
-  beakPale: 0xd6b09a,
-  beakTip: 0x8f6f60,
+  cerePale: 0xf4f1ea,
+  beakPale: 0xd9bc86,
+  beakShade: 0xb89964,
+  beakTip: 0x5c5550,
   eyeDark: 0x161414,
   eyeRim: 0xc27b38,
   footCoral: 0xd96e68,
@@ -141,16 +144,16 @@ const neckProfile = axialProfile([
   [16, 26.8, 3.7, 3.7],
 ]);
 
-// Rounded dove head tapering into a slender pale beak (+Z), with rear margin for loftSocketPlug.
+// Rounded dove head tapering into a slender tapered pale-ivory beak (+Z), with rear margin for loftSocketPlug.
 const headProfile = axialProfile([
   [4, 25.4, 3.8, 3.8],
   [9, 26.4, 4.2, 4.0],
-  [13, 27.2, 4.5, 4.2],
-  [16, 27.4, 4.4, 4.1],
-  [19, 26.6, 3.3, 3.1],
-  [22, 25.9, 2.0, 1.8],
-  [25, 25.5, 1.4, 1.3],
-  [27, 25.2, 0.9, 0.9],
+  [13, 27.2, 4.4, 4.1],
+  [16, 27.4, 4.3, 4.0],
+  [19, 26.6, 2.7, 2.5],
+  [21, 26.0, 1.5, 1.4],
+  [24, 25.5, 0.95, 0.95],
+  [27, 25.1, 0.5, 0.55],
 ]);
 
 function shadeDoveBody(x, y, z, v, u) {
@@ -173,11 +176,11 @@ function shadeDoveNeck(x, y, z, v) {
 }
 
 function shadeDoveHead(x, y, z, v, u) {
-  // Slender pale horn-pink beak with darker tip
+  // Slender pale ivory-ochre beak with darker slate-brown tip
   if (z >= 25) return PALETTE.beakTip;
-  if (z >= 21) return v < -0.22 ? PALETTE.beakTip : PALETTE.beakPale;
-  // Soft waxy white-pink cere at upper beak base
-  if (z >= 19 && z <= 21 && v > 0.05 && Math.abs(u) < 0.65) return PALETTE.cerePale;
+  if (z >= 21) return v < -0.15 ? PALETTE.beakShade : PALETTE.beakPale;
+  // Crisp pale waxy white cere at upper beak base
+  if (z >= 19 && z <= 20 && v > 0.05 && Math.abs(u) < 0.65) return PALETTE.cerePale;
   if (v > 0.35) return PALETTE.ivoryBright;
   return v < -0.28 ? PALETTE.pearlLight : PALETTE.ivoryWarm;
 }
@@ -362,11 +365,20 @@ export function buildVisual(ctx = {}) {
     neck0Plug.draw(draw.loft, PALETTE.pearlLight);
   });
 
-  // 5. Rounded Dove Head (`head`) with Glossy Eyes, Pale Cere & Upper Beak
+  // 5. Rounded Dove Head (`head`) with Glossy Eyes, Pale Cere & Slender Tapered Upper Beak
   const headPlug = loftSocketPlug(headProfile, 12, -1, 0.34, 2);
-  part('head', 'neck_0', [0, 26, 13], [-6, 21, 7], [6, 33, 28], (draw) => {
-    draw.loft(headProfile, 11, 27, mouth.upper);
+  const lipAt = (z) => 25.6 - Math.max(0, z - 20) * 0.08;
+  part('head', 'neck_0', [0, 26, 13], [-6, 21, 7], [6, 33, 29], (draw) => {
+    draw.loft(headProfile, 11, 27, (x, y, z, v, u) => {
+      if (z >= 21 && y < lipAt(z)) return null;
+      return shadeDoveHead(x, y, z, v, u);
+    });
     headPlug.draw(draw.loft, PALETTE.pearlLight);
+    // Clean slender tapered beak tip
+    draw.point(0, 26, 24, PALETTE.beakPale);
+    draw.point(0, 26, 25, PALETTE.beakPale);
+    draw.point(0, 25, 26, PALETTE.beakTip);
+    draw.point(0, 25, 27, PALETTE.beakTip);
     // Dark glossy dove eyes with subtle golden-amber iris rim
     for (const s of [-1, 1]) {
       draw.point(s * 4, 27, 16, PALETTE.eyeDark);
@@ -376,10 +388,17 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 6. Articulated Slender Lower Beak (`jaw`) with Condyle Plug & Tongue
-  part('jaw', 'head', hinge, [-3, 22, 18], [3, 27, 28], (draw) => {
-    mouth.condyle({ rod: draw.rod });
-    draw.loft(headProfile, 20, 27, mouth.lower);
+  // 6. Articulated Slender Lower Beak (`jaw`) with tiny tucked hinge (no oversized pink condyle)
+  part('jaw', 'head', hinge, [-2, 23, 20], [2, 27, 27], (draw) => {
+    draw.rod([[-0.6, hinge[1], hinge[2], 0.55], [0.6, hinge[1], hinge[2], 0.55]], PALETTE.beakShade);
+    for (let z = 21; z <= 25; z++) {
+      const col = z >= 24 ? PALETTE.beakTip : PALETTE.beakShade;
+      draw.point(0, 25, z, col);
+      if (z <= 22) {
+        draw.point(-1, 25, z, PALETTE.beakPale);
+        draw.point(1, 25, z, PALETTE.beakPale);
+      }
+    }
   });
 
   // 7-14. Mandatory 4-Segment Folded Wings on Left and Right Sides
@@ -437,6 +456,85 @@ export function buildVisual(ctx = {}) {
       dispose();
     };
   }
+  return wrapDoveWalkGait(handle);
+}
+
+function toJointMap(src) {
+  if (!Array.isArray(src)) return src;
+  const map = Object.create(null);
+  for (const j of src) map[j.name] = j;
+  return map;
+}
+
+function applyDoveWalkGait(joints, t, clip) {
+  const key = typeof clip === 'string' ? clip : 'idle';
+  if (key !== 'walk' && key !== 'run' && key !== 'prowl' && key !== 'backstep') return;
+  const speed = key === 'run' ? 1.55 : key === 'prowl' ? 0.68 : key === 'backstep' ? -0.75 : 1.0;
+  const amp = key === 'prowl' ? 0.65 : key === 'run' ? 1.2 : 1.0;
+  const phi = t * Math.PI * 2 * motionProfile.strideHz * speed + 4.65;
+  const s = Math.sin(phi);
+  const bob = Math.abs(Math.sin(phi));
+  const nod = Math.sin(phi * 2 + 0.35);
+  const touched = [];
+  const touch = (name) => {
+    const j = joints[name];
+    if (j) touched.push(j);
+    return j;
+  };
+  const pelvis = touch('pelvis');
+  if (pelvis) {
+    pelvis.rotation.x = (0.04 + 0.06 * bob) * amp;
+    pelvis.rotation.z = -0.12 * s * amp;
+    pelvis.rotation.y = -0.08 * s * amp;
+    pelvis.position.y = pelvis.pivotLocal.y + (0.012 + 0.022 * bob) * amp;
+  }
+  const neck = touch('neck_0');
+  if (neck) neck.rotation.x = (0.14 + 0.36 * nod) * amp;
+  const head = touch('head');
+  if (head) head.rotation.x = (-0.10 - 0.26 * nod) * amp;
+  const tail = touch('tail_0');
+  if (tail) {
+    tail.rotation.x = -0.20 * nod * amp;
+    tail.rotation.y = 0.16 * s * amp;
+  }
+  const mainRx = pelvis ? pelvis.rotation.x : 0;
+  for (const [side, dir] of [['L', 1], ['R', -1]]) {
+    const swing = s * dir;
+    const lift = Math.max(0, swing);
+    const back = Math.max(0, -swing);
+    const up = touch(`leg_${side}_upper`);
+    const lo = touch(`leg_${side}_lower`);
+    const ft = touch(`foot_${side}`);
+    if (up) up.rotation.x = (-0.70 * lift + 0.36 * back) * amp;
+    if (lo) lo.rotation.x = 0.90 * lift * amp;
+    if (ft) ft.rotation.x = -(mainRx + (up ? up.rotation.x : 0) + (lo ? lo.rotation.x : 0) * 0.8) - 0.12 * lift * amp;
+    const ws = touch(`wing_${side}_shoulder`);
+    if (ws) ws.rotation.z += (side === 'L' ? -1 : 1) * 0.16 * bob * amp;
+  }
+  for (const j of touched) commitJoint(j);
+}
+
+function wrapDoveWalkGait(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateDove(t, clip = 'idle', params) {
+    const res = baseAnimate(t, clip, params);
+    if (res === false) return false;
+    applyDoveWalkGait(handle.joints, t, clip);
+    return res;
+  };
+  handle.bindMotion = function bindDoveMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    const jmap = toJointMap(driver.handle.joints);
+    driver.update = function updateDove(t, clip = 'idle', params) {
+      const res = baseUpdate(t, clip, params);
+      if (res === false) return false;
+      applyDoveWalkGait(jmap, t, clip);
+      return res;
+    };
+    return driver;
+  };
   return handle;
 }
 

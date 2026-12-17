@@ -129,19 +129,31 @@ export const interiorMeta = Object.freeze({
   ]),
 });
 
-const WATER_LAYOUT_V2 = Object.freeze({
-  version: 2,
-  basins: Object.freeze([
-    Object.freeze({
-      id: 'greyharbor_drydock_basin',
-      kind: 'drydock_slipway',
-      minLocal: Object.freeze([toLocalX(16), toLocalY(2), toLocalZ(16)]),
-      maxLocal: Object.freeze([toLocalX(62), toLocalY(10), toLocalZ(90)]),
-      surfaceY: toLocalY(8),
-      drainable: true,
-    }),
-  ]),
-});
+function buildWaterLayoutV2(cx, cz) {
+  const lx = (gx) => +((gx - cx) * VS).toFixed(4);
+  const lz = (gz) => +((gz - cz) * VS).toFixed(4);
+  return Object.freeze({
+    version: 2,
+    pools: Object.freeze([
+      Object.freeze({
+        id: 'greyharbor_drydock_basin',
+        outlineXZ: Object.freeze([
+          Object.freeze([lx(20), lz(16)]),
+          Object.freeze([lx(58), lz(16)]),
+          Object.freeze([lx(58), lz(91)]),
+          Object.freeze([lx(20), lz(91)]),
+        ]),
+        bottomY: toLocalY(2),
+        levelY: toLocalY(8),
+        rimY: toLocalY(10),
+        waveM: 0.02,
+      }),
+    ]),
+    flows: Object.freeze([]),
+  });
+}
+
+const WATER_LAYOUT_V2 = buildWaterLayoutV2(72.5, 54);
 
 export const spec = Object.freeze({
   id: entryId,
@@ -481,26 +493,56 @@ export function build(id = entryId, ctx = {}) {
   g.clearBox(A + 3, FLOOR2 + 1, C + 3, B - 2, FLOOR3 - 1, D - 2);
   g.clearBox(A + 3, FLOOR3 + 1, C + 3, B - 2, PLATE - 1, D - 2);
 
-  // Structural hardwood floor decks at FLOOR2 (28) and FLOOR3 (56) with open stairwell shaft
-  g.box(A + 3, FLOOR2 - 1, C + 3, B - 2, FLOOR2 + 1, D - 2, oakMain);
-  g.box(A + 3, FLOOR3 - 1, C + 3, B - 2, FLOOR3 + 1, D - 2, oakMain);
-  // Open stairwell shaft in North-West corner of hall
-  g.clearBox(A + 6, FLOOR2 - 1, C + 6, A + 16, FLOOR2 + 1, C + 22);
-  g.clearBox(A + 6, FLOOR3 - 1, C + 6, A + 16, FLOOR3 + 1, C + 22);
-
-  // Interior structural timber columns (pure architecture, no clutter)
-  for (const colX of [A + 22, B - 22]) {
-    for (const colZ of [C + 24, D - 24]) {
-      g.box(colX, 2, colZ, colX + 3, PLATE - 1, colZ + 3, oakDark);
-    }
-  }
-
   // HIGH-RELIEF FOUR-SIDED FACADES: Stepped Stone Buttresses, Stringcourses & Quoin Arches
   // Horizontal projecting limestone stringcourse ledges wrapping all 4 faces at FLOOR2, FLOOR3 & PLATE
   for (const ly of [FLOOR2 - 1, FLOOR3 - 1, PLATE - 1]) {
     g.box(A - 2, ly, C - 2, B + 3, ly + 2, D + 3, limestone);
     g.clearBox(A + 3, ly, C + 3, B - 2, ly + 2, D - 2);
   }
+
+  // Structural hardwood floor decks at FLOOR2 (26..27, top 28=3.36m) and FLOOR3 (54..55, top 56=6.72m)
+  // Stamped after stringcourses so interior clearBox never erases the floor decks or severs columns
+  g.box(A + 3, FLOOR2 - 2, C + 3, B - 2, FLOOR2 - 1, D - 2, oakMain);
+  g.box(A + 3, FLOOR3 - 2, C + 3, B - 2, FLOOR3 - 1, D - 2, oakMain);
+
+  // Reconnect interior structural timber columns continuously through the restored slabs
+  for (const colX of [A + 22, B - 22]) {
+    for (const colZ of [C + 24, D - 24]) {
+      g.box(colX, 2, colZ, colX + 3, PLATE - 1, colZ + 3, oakDark);
+    }
+  }
+
+  // Continuous LOD0/LOD1-walkable interior oak staircases (rise=2, run=2, even-aligned, 8-voxel clear width)
+  const stampStair = (dir, u0, u1, vStart, yFrom, yTo, ceilY) => {
+    const steps = Math.ceil((yTo - yFrom) / 2);
+    const dv = dir.endsWith('+') ? 1 : -1;
+    const isX = dir.startsWith('x');
+    const vEnd = vStart + dv * (steps * 2 - 1);
+    const vLo = Math.min(vStart, vEnd);
+    const vHi = Math.max(vStart, vEnd);
+    if (isX) {
+      g.clearBox(vLo, yFrom, u0, vHi, ceilY, u1);
+    } else {
+      g.clearBox(u0, yFrom, vLo, u1, ceilY, vHi);
+    }
+    for (let s = 0; s < steps; s += 1) {
+      const yTop = Math.min(yTo, yFrom + (s + 1) * 2);
+      const yBot = Math.max(yFrom - 2, yTop - 4);
+      const va = vStart + dv * (s * 2);
+      const vb = vStart + dv * (s * 2 + 1);
+      if (isX) {
+        g.box(Math.min(va, vb), yBot, u0, Math.max(va, vb), yTop - 1, u1, oakDark);
+      } else {
+        g.box(u0, yBot, Math.min(va, vb), u1, yTop - 1, Math.max(va, vb), oakDark);
+      }
+    }
+  };
+  // Flight 1->2 (2 -> 28): West interior wall (x=76..83), South->North z=49..24, clear bottom/top landings
+  g.clearBox(76, FLOOR2 - 2, 24, 83, FLOOR3 - 3, 53);
+  stampStair('z-', 76, 83, 49, 2, FLOOR2, FLOOR3 - 3);
+  // Flight 2->3 (28 -> 56): North interior wall (z=14..21), West->East x=88..115, shares NW 2F landing
+  g.clearBox(84, FLOOR3 - 2, 14, 115, PLATE - 2, 21);
+  stampStair('x+', 14, 21, 88, FLOOR2, FLOOR3, PLATE - 2);
 
   // Front (+Z = D) & Rear (-Z = C) deep protruding stepped stone buttress piers (4 voxels deep!)
   for (const bx of [A, A + 16, MID - 11, MID + 9, B - 18, B - 3]) {
@@ -643,7 +685,8 @@ export function build(id = entryId, ctx = {}) {
   const kineticParts = Object.freeze([
     Object.freeze({
       node: TROLLEY_KEY,
-      mode: 'slide',
+      mode: 'actuator',
+      travel: 'slide',
       axis: Object.freeze([0, 0, 1]),
       pivot: Object.freeze([toLocalX(39), toLocalY(101), toLocalZ(53)]),
       amplitude: 2.4,
@@ -651,13 +694,33 @@ export function build(id = entryId, ctx = {}) {
     }),
     Object.freeze({
       node: SLUICE_KEY,
-      mode: 'slide',
+      mode: 'actuator',
+      travel: 'slide',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([toLocalX(39), toLocalY(9), toLocalZ(93)]),
       amplitude: 1.6,
       speed: 0.35,
     }),
   ]);
+
+  let minOX = GRID_W;
+  let maxOX = -1;
+  let minOZ = GRID_D;
+  let maxOZ = -1;
+  for (let y = 0; y < GRID_H; y += 1) {
+    const yOff = y * GRID_W * GRID_D;
+    for (let z = 0; z < GRID_D; z += 1) {
+      const zOff = yOff + z * GRID_W;
+      for (let x = 0; x < GRID_W; x += 1) {
+        if (!g.cells[zOff + x]) continue;
+        if (x < minOX) minOX = x;
+        if (x > maxOX) maxOX = x;
+        if (z < minOZ) minOZ = z;
+        if (z > maxOZ) maxOZ = z;
+      }
+    }
+  }
+  const resolvedWaterLayout = buildWaterLayoutV2((minOX + maxOX + 1) * 0.5, (minOZ + maxOZ + 1) * 0.5);
 
   ctx.inspectGrid?.(g, 'root');
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
@@ -667,23 +730,41 @@ export function build(id = entryId, ctx = {}) {
     groundOffsetY: 0,
     facadePlan,
     interiorMeta,
-    waterLayout: WATER_LAYOUT_V2,
+    waterLayout: resolvedWaterLayout,
     glassPanes: Object.freeze(glassPanes),
     clothParts,
     kineticParts,
   });
 
-  // Bind named movable submesh buffers & children so getObjectByName(node) hits 100%
+  // Extract named movable submeshes into positioned child group nodes without double-rendering
   if (Array.isArray(handle.object3D?.buffers)) {
-    for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
-      const buf = handle.object3D.buffers[i];
-      if (buf && (buf.materialKey === TROLLEY_KEY || buf.materialKey === SLUICE_KEY)) {
-        buf.name = buf.materialKey;
-        if (handle.object3D.children?.[i]) {
-          handle.object3D.children[i].name = buf.materialKey;
-        }
+    const movableKeys = new Set([TROLLEY_KEY, SLUICE_KEY]);
+    const staticBuffers = [];
+    const extractedPositions = new Set();
+    const movableChildren = [];
+    for (const buf of handle.object3D.buffers) {
+      if (buf && movableKeys.has(buf.materialKey)) {
+        const partName = buf.materialKey;
+        extractedPositions.add(buf.positions);
+        buf.name = `${partName}_mesh`;
+        movableChildren.push({
+          name: partName,
+          position: Object.freeze([0, 0, 0]),
+          buffers: [buf],
+          children: [],
+          getObjectByName(query) {
+            return query === partName ? this : undefined;
+          },
+        });
+      } else {
+        staticBuffers.push(buf);
       }
     }
+    handle.object3D.buffers = staticBuffers;
+    const baseChildren = Array.isArray(handle.object3D.children)
+      ? handle.object3D.children.filter((ch) => !extractedPositions.has(ch?.geometry?.attributes?.position?.array))
+      : [];
+    handle.object3D.children = [...baseChildren, ...movableChildren];
   }
 
   handle.object3D.getObjectByName = (name) =>

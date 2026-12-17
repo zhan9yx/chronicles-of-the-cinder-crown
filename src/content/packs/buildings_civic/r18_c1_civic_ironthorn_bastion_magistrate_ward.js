@@ -326,9 +326,7 @@ export function build(id = entryId, ctx = {}) {
   g.clearBox(A + 4, 2, C + 4, B - 3, FLOOR2 - 2, D - 3);
   g.clearBox(A + 4, FLOOR2 + 1, C + 4, B - 3, PLATE - 2, D - 3);
 
-  // Story 2 structural dark-oak floor deck at FLOOR2 (32..35) with open stairwell shaft
-  g.box(A + 4, FLOOR2 - 2, C + 4, B - 3, FLOOR2 + 1, D - 3, oakDark);
-  g.clearBox(A + 7, FLOOR2 - 2, C + 7, A + 18, FLOOR2 + 1, C + 22);
+  // Story 2 deck & staircase are stamped below after the wrapping exterior belt courses
 
   // =========================================================================
   // 2. TWIN FLANKING SQUARE BASTION TOWERS & CRENELATED IRONTHORN PARAPETS
@@ -367,6 +365,18 @@ export function build(id = entryId, ctx = {}) {
   for (const ly of [FLOOR2 - 1, PLATE - 2]) {
     g.box(A - 2, ly, C - 2, B + 3, ly + 2, D + 3, stoneTrim);
     g.clearBox(A + 4, ly, C + 4, B - 3, ly + 2, D - 3);
+  }
+  // Story 2 structural dark-oak floor deck (32..33, stance Y=34=3.40m at LOD0 & LOD1)
+  g.box(A + 4, FLOOR2 - 2, C + 4, B - 3, FLOOR2 - 1, D - 3, oakDark);
+  // Continuous LOD0/LOD1-walkable straight oak staircase along North rear wall (rise=2, run=4, 16 steps: 2 -> 34)
+  g.clearBox(34, FLOOR2 - 2, 22, 97, PLATE - 3, 33);
+  for (let s = 0; s < 16; s += 1) {
+    const x0 = 34 + s * 4;
+    const x1 = x0 + 3;
+    const yTop = 4 + s * 2;
+    const yBot = Math.max(0, yTop - 4);
+    g.clearBox(x0, yTop, 22, x1, PLATE - 3, 33);
+    g.box(x0, yBot, 22, x1, yTop - 1, 31, oakDark);
   }
   for (const bx of [A + 22, MID - 16, MID + 13, B - 25]) {
     g.box(bx, 0, C - 4, bx + 4, FLOOR2, C + 1, basaltBase);
@@ -540,7 +550,8 @@ export function build(id = entryId, ctx = {}) {
   const kineticParts = Object.freeze([
     Object.freeze({
       node: GATE_KEY,
-      mode: 'slide',
+      mode: 'actuator',
+      travel: 'slide',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([toLocalX(MID), toLocalY(28), toLocalZ(D - 1)]),
       amplitude: 1.8,
@@ -569,17 +580,35 @@ export function build(id = entryId, ctx = {}) {
     kineticParts,
   });
 
-  // Bind named movable submesh buffers & children so getObjectByName(node) hits 100%
+  // Extract named movable submeshes into positioned child group nodes without double-rendering
   if (Array.isArray(handle.object3D?.buffers)) {
-    for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
-      const buf = handle.object3D.buffers[i];
-      if (buf && (buf.materialKey === GATE_KEY || buf.materialKey === BELL_KEY)) {
-        buf.name = buf.materialKey;
-        if (handle.object3D.children?.[i]) {
-          handle.object3D.children[i].name = buf.materialKey;
-        }
+    const movableKeys = new Set([GATE_KEY, BELL_KEY]);
+    const staticBuffers = [];
+    const extractedPositions = new Set();
+    const movableChildren = [];
+    for (const buf of handle.object3D.buffers) {
+      if (buf && movableKeys.has(buf.materialKey)) {
+        const partName = buf.materialKey;
+        extractedPositions.add(buf.positions);
+        buf.name = `${partName}_mesh`;
+        movableChildren.push({
+          name: partName,
+          position: Object.freeze([0, 0, 0]),
+          buffers: [buf],
+          children: [],
+          getObjectByName(query) {
+            return query === partName ? this : undefined;
+          },
+        });
+      } else {
+        staticBuffers.push(buf);
       }
     }
+    handle.object3D.buffers = staticBuffers;
+    const baseChildren = Array.isArray(handle.object3D.children)
+      ? handle.object3D.children.filter((ch) => !extractedPositions.has(ch?.geometry?.attributes?.position?.array))
+      : [];
+    handle.object3D.children = [...baseChildren, ...movableChildren];
   }
 
   if (handle.object3D && typeof handle.object3D.getObjectByName !== 'function') {

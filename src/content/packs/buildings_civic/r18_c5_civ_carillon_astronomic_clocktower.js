@@ -512,23 +512,24 @@ function buildNamedBoxSubmesh(name, boxes) {
   const normArr = new Float32Array(normals);
   const colArr = new Float32Array(colors);
   const idxArr = new Uint32Array(indices);
-  return {
-    name,
-    type: 'Mesh',
+  const meshName = `${name}_mesh`;
+  const rawBuf = {
+    name: meshName,
     materialKey: 'forged_metal',
     positions: posArr,
     normals: normArr,
     colors: colArr,
     indices: idxArr,
-    geometry: {
-      attributes: {
-        position: { array: posArr, count: posArr.length / 3 },
-        normal: { array: normArr, count: normArr.length / 3 },
-        color: { array: colArr, count: colArr.length / 3 },
-      },
-      index: { array: idxArr, count: idxArr.length },
-    },
+  };
+  return {
+    name,
+    type: 'Group',
+    position: Object.freeze([0, 0, 0]),
+    buffers: [rawBuf],
     children: [],
+    getObjectByName(query) {
+      return query === name ? this : query === meshName ? rawBuf : null;
+    },
   };
 }
 
@@ -623,18 +624,47 @@ export function build(id = entryId, ctx = {}) {
   // 5. Clean empty walkable 3-story interior floor slabs & minimal stairwell cutouts (zero clutter)
   stampOctagonalShell(g, MID, MID, FLOOR_2 - 2, FLOOR_2 - 1, 27, 0, mat.oakTimber);
   stampOctagonalShell(g, MID, MID, FLOOR_3 - 2, FLOOR_3 - 1, 24, 0, mat.oakTimber);
-  g.clearBox(MID - 22, FLOOR_2 - 2, MID - 13, MID - 14, FLOOR_2 + 1, MID + 13);
-  g.clearBox(MID + 14, FLOOR_3 - 2, MID - 13, MID + 22, FLOOR_3 + 1, MID + 13);
-  if (isHighDetail) {
-    for (let i = 0; i < 16; i += 1) {
-      const sy1 = FLOOR_1 + 1 + i * 2;
-      const sz1 = MID + 12 - Math.round(i * 1.45);
-      g.box(MID - 21, sy1, sz1 - 1, MID - 15, sy1 + 1, sz1 + 1, mat.oakTimber);
-      const sy2 = FLOOR_2 + 1 + i * 2;
-      const sz2 = MID - 12 + Math.round(i * 1.45);
-      g.box(MID + 15, sy2, sz2 - 1, MID + 21, sy2 + 1, sz2 + 1, mat.oakTimber);
+  // Continuous LOD0/LOD1-walkable 3-story L-staircases (rise=2, run=2, even-aligned, zero detached treads)
+  const stampFlight = (dir, u0, u1, vStart, yFrom, yTo, ceilY) => {
+    const steps = Math.ceil((yTo - yFrom) / 2);
+    const dv = dir.endsWith('+') ? 1 : -1;
+    const isX = dir.startsWith('x');
+    const vEnd = vStart + dv * (steps * 2 - 1);
+    const vLo = Math.min(vStart, vEnd);
+    const vHi = Math.max(vStart, vEnd);
+    if (isX) {
+      g.clearBox(vLo, yFrom, u0, vHi, ceilY, u1);
+    } else {
+      g.clearBox(u0, yFrom, vLo, u1, ceilY, vHi);
     }
-  }
+    for (let s = 0; s < steps; s += 1) {
+      const yTop = Math.min(yTo, yFrom + (s + 1) * 2);
+      const yBot = Math.max(yFrom - 2, yTop - 4);
+      const va = vStart + dv * (s * 2);
+      const vb = vStart + dv * (s * 2 + 1);
+      if (isX) {
+        g.box(Math.min(va, vb), yBot, u0, Math.max(va, vb), yTop - 1, u1, mat.oakTimber);
+      } else {
+        g.box(u0, yBot, Math.min(va, vb), u1, yTop - 1, Math.max(va, vb), mat.oakTimber);
+      }
+    }
+  };
+  // Story 1 -> Story 2 (6 -> 38): West + North L-stair (10 steps z=61..42, NW landing, 6 steps x=40..51)
+  g.clearBox(32, FLOOR_2 - 2, 34, 39, FLOOR_3 - 3, 63);
+  g.clearBox(32, FLOOR_2 - 2, 34, 51, FLOOR_3 - 3, 41);
+  stampFlight('z-', 32, 37, 61, 6, 26, FLOOR_3 - 3);
+  g.clearBox(32, 26, 34, 39, FLOOR_3 - 3, 41);
+  g.box(32, 24, 34, 39, 25, 41, mat.oakTimber);
+  g.box(32, 6, 34, 33, 24, 35, mat.oakTimber);
+  stampFlight('x+', 34, 39, 40, 26, FLOOR_2, FLOOR_3 - 3);
+  // Story 2 -> Story 3 (38 -> 72): East + South L-stair (9 steps z=36..53, SE landing, 8 steps x=53..38)
+  g.clearBox(54, FLOOR_3 - 2, 34, 61, PLATE - 6, 61);
+  g.clearBox(38, FLOOR_3 - 2, 54, 61, PLATE - 6, 61);
+  stampFlight('z+', 56, 61, 36, FLOOR_2, 56, PLATE - 6);
+  g.clearBox(54, 56, 54, 61, PLATE - 6, 61);
+  g.box(54, 54, 54, 61, 55, 61, mat.oakTimber);
+  g.box(60, FLOOR_2, 60, 61, 54, 61, mat.oakTimber);
+  stampFlight('x-', 56, 61, 53, 56, FLOOR_3, PLATE - 6);
 
   // 6. Four-sided ArchitecturalRelief stepped buttresses grounded to y = 0 + main arched portal
   const frontWall = wallFrame(g, 'front', PLAN_D);
@@ -912,11 +942,13 @@ export function build(id = entryId, ctx = {}) {
     }),
     Object.freeze({
       node: 'carillon_bell_main',
-      mode: 'pendulum',
+      mode: 'actuator',
+      travel: 'rotate',
       axis: Object.freeze([1, 0, 0]),
       pivot: bellPivot,
       amplitude: 0.24,
-      periodSeconds: 3.0,
+      speed: 2.0,
+      cycleSeconds: 3.0,
     }),
   ]);
 

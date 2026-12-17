@@ -31,6 +31,7 @@ import {
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { commitJoint } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c4_wildlife_frog';
 export const PACK_ID = 'pack_fauna_creature_families_wildlife';
@@ -62,8 +63,8 @@ const ORAL_TONGUE = 0xe27888;
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'forage',
-  strideHz: 1.95,
-  sway: 0.032,
+  strideHz: 1.56,
+  sway: 0.048,
   lateral: 0.016,
   counter: 0.05,
   tailLag: 0.2,
@@ -455,6 +456,101 @@ export function build(ctx = {}) {
 
   const handle = builder.complete();
   handle.groundOffsetY = 0;
+  return wrapFrogHopGait(handle);
+}
+
+function toJointMap(src) {
+  if (!Array.isArray(src)) return src;
+  const map = Object.create(null);
+  for (const j of src) map[j.name] = j;
+  return map;
+}
+
+function applyFrogHopGait(joints, t, clip) {
+  const key = typeof clip === 'string' ? clip : 'idle';
+  if (key !== 'walk' && key !== 'run' && key !== 'prowl' && key !== 'backstep') return;
+  const speed = key === 'run' ? 1.5 : key === 'prowl' ? 0.68 : key === 'backstep' ? -0.75 : 1.0;
+  const amp = key === 'prowl' ? 0.6 : key === 'run' ? 1.18 : 1.0;
+  const phi = t * Math.PI * 2 * MOTION_PROFILE.strideHz * speed + 4.65;
+  const u = 0.5 + 0.5 * Math.sin(phi);
+  const arc = Math.sin(u * Math.PI);
+  const touched = [];
+  const touch = (name) => {
+    const j = joints[name];
+    if (j) touched.push(j);
+    return j;
+  };
+  const torso = touch('torso');
+  if (torso) {
+    torso.position.y = torso.pivotLocal.y + (0.002 + 0.052 * Math.pow(u, 1.05)) * amp;
+    torso.rotation.x = (-0.34 * arc + 0.14 * u * u) * amp;
+    torso.rotation.y = 0;
+    torso.rotation.z = 0;
+  }
+  const head = touch('head');
+  if (head) head.rotation.x = (0.14 * arc - 0.08 * u * u) * amp;
+  for (const [side, sx] of [['L', -1], ['R', 1]]) {
+    const fu = touch(`leg_F${side}_upper`);
+    const fl = touch(`leg_F${side}_lower`);
+    const ff = touch(`foot_F${side}`);
+    if (fu) {
+      fu.rotation.x = (0.48 * arc - 0.58 * u * u) * amp;
+      fu.rotation.y = 0;
+      fu.rotation.z = sx * 0.22 * u * amp;
+    }
+    if (fl) {
+      fl.rotation.x = (-0.42 * arc - 0.22 * u * u) * amp;
+      fl.rotation.y = 0;
+      fl.rotation.z = 0;
+    }
+    if (ff) {
+      ff.rotation.x = (0.28 * arc + 0.30 * u * u) * amp;
+      ff.rotation.y = 0;
+      ff.rotation.z = 0;
+    }
+    const bu = touch(`leg_B${side}_upper`);
+    const bl = touch(`leg_B${side}_lower`);
+    const bf = touch(`foot_B${side}`);
+    if (bu) {
+      bu.rotation.x = -0.18 * u * amp;
+      bu.rotation.y = sx * 0.96 * u * amp;
+      bu.rotation.z = -sx * 0.16 * u * amp;
+    }
+    if (bl) {
+      bl.rotation.x = 0.24 * u * amp;
+      bl.rotation.y = -sx * 1.05 * u * amp;
+      bl.rotation.z = 0;
+    }
+    if (bf) {
+      bf.rotation.x = 0.32 * u * amp;
+      bf.rotation.y = sx * 0.82 * u * amp;
+      bf.rotation.z = 0;
+    }
+  }
+  for (const j of touched) commitJoint(j);
+}
+
+function wrapFrogHopGait(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateFrog(t, clip = 'idle', params) {
+    const res = baseAnimate(t, clip, params);
+    if (res === false) return false;
+    applyFrogHopGait(handle.joints, t, clip);
+    return res;
+  };
+  handle.bindMotion = function bindFrogMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    const jmap = toJointMap(driver.handle.joints);
+    driver.update = function updateFrog(t, clip = 'idle', params) {
+      const res = baseUpdate(t, clip, params);
+      if (res === false) return false;
+      applyFrogHopGait(jmap, t, clip);
+      return res;
+    };
+    return driver;
+  };
   return handle;
 }
 

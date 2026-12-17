@@ -10,7 +10,7 @@
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
@@ -45,8 +45,8 @@ export const MOTION_PROFILE = Object.freeze({
   idle: 'graze',
   wingLag: 0.38,
   glideRatio: 0.24,
-  strideHz: 2.35,
-  sway: 0.048,
+  strideHz: 1.53,
+  sway: 0.085,
   bob: 0.018,
   headBob: 0.062,
   jawOpen: 0.34,
@@ -257,19 +257,27 @@ function buildPtarmiganRig(id = ASSET_ID, ctx = {}) {
   // 3. HEAD (pure white head, crimson supraorbital eyebrow combs, black lore stripe, stout black beak)
   part('head', 'neck_0', [0, 27, 13], [-7, 22, plugHeadNeck.from], [7, 36, 29], (draw) => {
     plugHeadNeck.draw(draw.loft, PAL.snowMain);
-    draw.loft(head, 12, 26, (x, y, z, ny, nx, depth) => {
+    const lipAt = (z) => 26.5 - 0.04 * (z - 19);
+    draw.loft(head, 12, 26, (x, y, z, ny, nx) => {
       // Recessed orbital eye sockets
       if (Math.abs(x) >= 3 && (z - 17) ** 2 + (y - 29) ** 2 <= 2) return null;
-      return mouth.upper(x, y, z, ny, nx, depth);
+      if (z >= 21) {
+        if (y < lipAt(z)) return null;
+        return z >= 25 ? PAL.beakTip : PAL.beakBlack;
+      }
+      if (z >= 16 && z <= 21 && y >= 27 && y <= 29 && Math.abs(nx) > 0.45) return PAL.loreBlack;
+      return shadePtarmiganBody(x, y, z, ny);
     });
+    draw.point(0, 27, 26, PAL.beakTip);
+    draw.point(0, 26, 27, PAL.beakTip);
 
-    // Solid throat seal enclosing the jaw hinge
-    for (let z = hinge[2] - 3; z <= mouth.meta.back; z++) {
-      for (let x = -3; x <= 3; x++) {
-        for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
-          if (Math.abs(x) <= 1 && z >= hinge[2]) {
+    // Compact internal throat seal strictly behind the jaw hinge (zero bleed into beak)
+    for (let z = hinge[2] - 3; z <= hinge[2]; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = hinge[1] - 1; y <= hinge[1] + 1; y++) {
+          if (Math.abs(x) <= 1 && z === hinge[2]) {
             draw.point(x, y, z, PAL.throat);
-          } else if (z <= hinge[2]) {
+          } else if (z < hinge[2]) {
             draw.point(x, y, z, PAL.snowMain);
           }
         }
@@ -295,16 +303,14 @@ function buildPtarmiganRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 4. JAW (stout articulated lower beak & pink tongue)
-  part('jaw', 'head', hinge, [-5, 23, hinge[2] - 2], [5, 29, 26], (draw) => {
-    draw.rod([[-1.4, hinge[1], hinge[2], 1.3], [1.4, hinge[1], hinge[2], 1.3]], PAL.gum);
-    draw.loft(head, hinge[2] + 1, 25, (x, y, z, ny, nx, depth) => {
-      if (z <= mouth.meta.back && (ny < -0.42 || Math.abs(nx) > 0.85)) return null;
-      return mouth.lower(x, y, z, ny, nx, depth);
+  // 4. JAW (stout articulated black lower beak, compact hinge)
+  part('jaw', 'head', hinge, [-4, 24, hinge[2]], [4, 28, 26], (draw) => {
+    const lipAt = (z) => 26.5 - 0.04 * (z - 19);
+    draw.rod([[-0.9, hinge[1], hinge[2], 0.7], [0.9, hinge[1], hinge[2], 0.7]], PAL.beakBlack);
+    draw.loft(head, hinge[2] + 1, 25, (x, y, z) => {
+      if (y >= lipAt(z)) return null;
+      return z >= 24 ? PAL.beakTip : PAL.beakBlack;
     });
-    for (let z = mouth.meta.back + 1; z <= 23; z++) {
-      draw.point(0, 26, z, PAL.tongue);
-    }
   });
 
   // 5-12. MANDATORY 4-SEGMENT FOLDED WINGS (pure winter white with subtle molt flecks & dark shafts)
@@ -490,6 +496,83 @@ function buildPtarmiganRig(id = ASSET_ID, ctx = {}) {
   const handle = kernel.complete();
   handle.lodLevel = ctx.lodLevel ?? 0;
   handle.lodStep = lodStep;
+  return wrapPtarmiganWalkGait(handle);
+}
+
+function toJointMap(src) {
+  if (!Array.isArray(src)) return src;
+  const map = Object.create(null);
+  for (const j of src) map[j.name] = j;
+  return map;
+}
+
+function applyPtarmiganWalkGait(joints, t, clip) {
+  const key = typeof clip === 'string' ? clip : 'idle';
+  if (key !== 'walk' && key !== 'run' && key !== 'prowl' && key !== 'backstep') return;
+  const speed = key === 'run' ? 1.55 : key === 'prowl' ? 0.68 : key === 'backstep' ? -0.75 : 1.0;
+  const amp = key === 'prowl' ? 0.65 : key === 'run' ? 1.2 : 1.0;
+  const phi = t * Math.PI * 2 * MOTION_PROFILE.strideHz * speed + 4.65;
+  const s = Math.sin(phi);
+  const bob = Math.abs(Math.sin(phi));
+  const nod = Math.sin(phi * 2 + 0.35);
+  const touched = [];
+  const touch = (name) => {
+    const j = joints[name];
+    if (j) touched.push(j);
+    return j;
+  };
+  const torso = touch('torso');
+  if (torso) {
+    torso.position.y = torso.pivotLocal.y + (0.010 + 0.022 * bob) * amp;
+    torso.rotation.x = (0.06 + 0.08 * bob) * amp;
+    torso.rotation.z = -0.16 * s * amp;
+    torso.rotation.y = -0.10 * s * amp;
+  }
+  const neck = touch('neck_0');
+  if (neck) neck.rotation.x = (0.12 + 0.28 * nod) * amp;
+  const head = touch('head');
+  if (head) head.rotation.x = (-0.08 - 0.18 * nod) * amp;
+  const tail = touch('tail_0');
+  if (tail) {
+    tail.rotation.x = -0.18 * nod * amp;
+    tail.rotation.y = 0.18 * s * amp;
+  }
+  for (const [side, dir] of [['L', 1], ['R', -1]]) {
+    const swing = s * dir;
+    const lift = Math.max(0, swing);
+    const up = touch(`leg_${side}_upper`);
+    const lo = touch(`leg_${side}_lower`);
+    const ft = touch(`foot_${side}`);
+    if (up) up.rotation.x = (-0.64 * lift + 0.36 * Math.max(0, -swing)) * amp;
+    if (lo) lo.rotation.x = 0.80 * lift * amp;
+    if (ft) ft.rotation.x = -0.18 * lift * amp - (up ? up.rotation.x * 0.5 : 0);
+    const ws = touch(`wing_${side}_shoulder`);
+    if (ws) ws.rotation.z += (side === 'L' ? -1 : 1) * 0.14 * bob * amp;
+  }
+  for (const j of touched) commitJoint(j);
+}
+
+function wrapPtarmiganWalkGait(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animatePtarmigan(t, clip = 'idle', params) {
+    const res = baseAnimate(t, clip, params);
+    if (res === false) return false;
+    applyPtarmiganWalkGait(handle.joints, t, clip);
+    return res;
+  };
+  handle.bindMotion = function bindPtarmiganMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    const jmap = toJointMap(driver.handle.joints);
+    driver.update = function updatePtarmigan(t, clip = 'idle', params) {
+      const res = baseUpdate(t, clip, params);
+      if (res === false) return false;
+      applyPtarmiganWalkGait(jmap, t, clip);
+      return res;
+    };
+    return driver;
+  };
   return handle;
 }
 

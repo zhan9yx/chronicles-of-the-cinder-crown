@@ -412,23 +412,24 @@ function buildNamedBoxSubmesh(name, boxes) {
   const normArr = new Float32Array(normals);
   const colArr = new Float32Array(colors);
   const idxArr = new Uint32Array(indices);
-  return {
-    name,
-    type: 'Mesh',
+  const meshName = `${name}_mesh`;
+  const rawBuf = {
+    name: meshName,
     materialKey: 'forged_metal',
     positions: posArr,
     normals: normArr,
     colors: colArr,
     indices: idxArr,
-    geometry: {
-      attributes: {
-        position: { array: posArr, count: posArr.length / 3 },
-        normal: { array: normArr, count: normArr.length / 3 },
-        color: { array: colArr, count: colArr.length / 3 },
-      },
-      index: { array: idxArr, count: idxArr.length },
-    },
+  };
+  return {
+    name,
+    type: 'Group',
+    position: Object.freeze([0, 0, 0]),
+    buffers: [rawBuf],
     children: [],
+    getObjectByName(query) {
+      return query === name ? this : query === meshName ? rawBuf : null;
+    },
   };
 }
 
@@ -530,14 +531,15 @@ export function build(id = entryId, ctx = {}) {
   g.box(MID - 25, FLOOR_2 + 1, MID_Z - 17, MID - 24, FLOOR_2 + 7, MID_Z + 19, mat.timberDark);
   g.box(MID + 24, FLOOR_2 + 1, MID_Z - 17, MID + 25, FLOOR_2 + 7, MID_Z + 19, mat.timberDark);
 
-  // Compact interior grand staircase tucked along east gallery wall (x = 96..106)
-  g.clearBox(96, FLOOR_2 - 1, 30, 106, FLOOR_2 + 2, 68);
-  if (isHighDetail) {
-    for (let s = 0; s < 17; s += 1) {
-      const sy = FLOOR_1 + 1 + s * 2;
-      const sz = 66 - s * 2;
-      g.box(97, sy, sz - 1, 105, sy + 1, sz, mat.floorWood);
-    }
+  // Continuous LOD0/LOD1-walkable grand staircase along east gallery wall (x = 98..105, z = 65..32, rise=2, run=2)
+  g.clearBox(96, FLOOR_2 - 1, 32, 107, PLATE - 3, 69);
+  for (let s = 0; s < 17; s += 1) {
+    const yTop = 8 + s * 2;
+    const yBot = Math.max(FLOOR_1 - 1, yTop - 4);
+    const zHi = 65 - s * 2;
+    const zLo = zHi - 1;
+    g.clearBox(96, yTop, zLo, 107, PLATE - 3, zHi);
+    g.box(98, yBot, zLo, 105, yTop - 1, zHi, mat.floorWood);
   }
 
   // Ground-floor rear Collection Vault Arch Alcove (frames real kinetic `morningstar_vault_grille`)
@@ -560,8 +562,8 @@ export function build(id = entryId, ctx = {}) {
     joint: mat.plinthDark,
     key: mat.gold,
   });
-  // Royal Charter Bronze Plaque beside grand portal
-  g.box(MID - 16, FLOOR_1 + 7, PLAN_D + 2, MID - 13, FLOOR_1 + 12, PLAN_D + 3, mat.bronze, 'forged_metal');
+  // Royal Charter Bronze Plaque mounted flush beside grand portal
+  g.box(MID - 16, FLOOR_1 + 7, PLAN_D + 1, MID - 13, FLOOR_1 + 12, PLAN_D + 3, mat.bronze, 'forged_metal');
 
   // Six classical dressed-stone portico columns grounded flush to y = 0
   const colXs = [PLAN_A + 6, PLAN_A + 20, MID - 14, MID + 14, PLAN_B - 20, PLAN_B - 6];
@@ -708,10 +710,19 @@ export function build(id = entryId, ctx = {}) {
     { rx: 16, rz: 14, y0: PLATE + 28, y1: PLATE + 34, fill: mat.roofSlateHi },
     { rx: 10, rz: 10, y0: PLATE + 35, y1: PLATE + 40, fill: mat.gold },
   ];
-  for (const t of tiers) {
+  for (let ti = 0; ti < tiers.length; ti += 1) {
+    const t = tiers[ti];
+    const next = tiers[ti + 1] || null;
     g.box(MID - t.rx, t.y0, MID_Z - t.rz, MID + t.rx, t.y1, MID_Z + t.rz, t.fill);
     if (t.rx > 12) {
-      g.clearBox(MID - t.rx + 3, t.y0, MID_Z - t.rz + 3, MID + t.rx - 3, t.y1, MID_Z + t.rz - 3);
+      g.clearBox(MID - t.rx + 3, t.y0, MID_Z - t.rz + 3, MID + t.rx - 3, t.y1 - 2, MID_Z + t.rz - 3);
+      if (next) {
+        const holeRx = Math.max(4, next.rx - 2);
+        const holeRz = Math.max(4, next.rz - 2);
+        g.clearBox(MID - holeRx, t.y1 - 1, MID_Z - holeRz, MID + holeRx, t.y1, MID_Z + holeRz);
+      } else {
+        g.clearBox(MID - t.rx + 3, t.y1 - 1, MID_Z - t.rz + 3, MID + t.rx - 3, t.y1, MID_Z + t.rz - 3);
+      }
     }
     // Gilded corner ribs accentuating stepped silhouette
     if (isHighDetail) {
@@ -780,19 +791,21 @@ export function build(id = entryId, ctx = {}) {
   const kineticParts = Object.freeze([
     Object.freeze({
       node: 'morningstar_auction_bell',
-      mode: 'pendulum',
+      mode: 'oscillate',
       axis: Object.freeze([1, 0, 0]),
       pivot: bellPivot,
       amplitude: 0.25,
-      periodSeconds: 2.8,
+      speed: +((Math.PI * 2) / 2.8).toFixed(4),
     }),
     Object.freeze({
       node: 'morningstar_vault_grille',
-      mode: 'slide',
+      mode: 'actuator',
+      travel: 'slide',
       axis: Object.freeze([0, 1, 0]),
       pivot: grillePivot,
       amplitude: 1.4,
-      periodSeconds: 5.0,
+      speed: 1.2,
+      cycleSeconds: 5.0,
     }),
   ]);
 

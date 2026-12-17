@@ -10,7 +10,7 @@
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
@@ -45,8 +45,8 @@ export const MOTION_PROFILE = Object.freeze({
   idle: 'graze',
   wingLag: 0.3,
   glideRatio: 0.28,
-  strideHz: 3.4,
-  sway: 0.042,
+  strideHz: 1.56,
+  sway: 0.072,
   bob: 0.018,
   headBob: 0.072,
   jawOpen: 0.32,
@@ -121,9 +121,9 @@ const PAL = Object.freeze({
   flightDark: 0x3c2e25,
   tailBrown: 0x523e30,
   // Short conical seed beak & glossy bead eyes
-  beakBase: 0x6b5c52,
-  beakDark: 0x2f2a28,
-  beakTip: 0x1a1717,
+  beakBase: 0x7a6548,
+  beakDark: 0x332d28,
+  beakTip: 0x191716,
   eyePupil: 0x131115,
   eyeGlint: 0xf8fbff,
   // Oral cavity
@@ -218,15 +218,16 @@ function buildProfiles() {
     [12, 24.8, 5.0, 5.0],
   ]);
 
-  // Rounded sparrow head tapering into short conical seed beak (z = 6..24)
+  // Rounded sparrow head tapering into short conical seed beak (z = 6..25)
   const head = axialProfile([
     [6, 24.4, 4.8, 4.8],
     [11, 26.6, 5.8, 5.6],
     [15, 26.8, 5.4, 5.2],
-    [18, 26.0, 3.6, 3.6],
-    [21, 25.4, 2.0, 2.2],
-    [23, 25.0, 1.2, 1.4],
-    [24, 24.8, 0.8, 0.9],
+    [18, 26.0, 3.3, 3.3],
+    [20, 25.5, 2.0, 2.0],
+    [22, 25.1, 1.15, 1.25],
+    [24, 24.8, 0.55, 0.65],
+    [25, 24.6, 0.35, 0.4],
   ]);
 
   // Slender sparrow tail extending behind rump (z = -27..-10)
@@ -246,10 +247,11 @@ function buildSparrowRig(id = ASSET_ID, ctx = {}) {
 
   // Short conical seed-eating beak articulated via oralSculpt
   const hinge = [0, 25, 17];
+  const lipAt = (z) => 25.2 - 0.08 * Math.max(0, z - 17);
   const mouth = oralSculpt(head, {
     hinge,
-    lip: (z) => 25.2 - 0.04 * (z - 17),
-    tip: 23,
+    lip: lipAt,
+    tip: 25,
     baleen: false,
     skin: (x, y, z, ny, nx) => {
       if (z >= 22) return PAL.beakTip;
@@ -288,21 +290,30 @@ function buildSparrowRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. HEAD (rich chestnut crown, white cheek + bold black ear spot, black bib, short conical upper beak)
-  part('head', 'neck_0', [0, 26, 11], [-7, 20, plugHeadNeck.from], [7, 34, 26], (draw) => {
+  part('head', 'neck_0', [0, 26, 11], [-7, 20, plugHeadNeck.from], [7, 34, 27], (draw) => {
     plugHeadNeck.draw(draw.loft, PAL.chestnutDeep);
-    draw.loft(head, 10, 23, (x, y, z, ny, nx, depth) => {
+    draw.loft(head, 10, 25, (x, y, z, ny, nx) => {
       // Recessed bead eye sockets
       if (Math.abs(x) >= 3 && (z - 15) ** 2 + (y - 27) ** 2 <= 1.8) return null;
-      return mouth.upper(x, y, z, ny, nx, depth);
+      if (z >= 19) {
+        if (y < lipAt(z)) return null;
+        return z >= 23 ? PAL.beakTip : z >= 21 ? PAL.beakDark : ny > 0.1 ? PAL.beakDark : PAL.beakBase;
+      }
+      return shadeSparrowHead(x, y, z, ny, nx);
     });
 
-    // Solid throat seal enclosing the jaw hinge
-    for (let z = hinge[2] - 3; z <= mouth.meta.back; z++) {
-      for (let x = -3; x <= 3; x++) {
-        for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
-          if (Math.abs(x) <= 1 && z >= hinge[2]) {
+    // Sharp conical beak tip voxel (zero overhanging throat box)
+    draw.point(0, 25, 24, PAL.beakTip);
+    draw.point(0, 25, 25, PAL.beakTip);
+    draw.point(0, 26, 22, PAL.beakDark);
+
+    // Compact internal throat seal strictly inside the skull behind the beak hinge
+    for (let z = hinge[2] - 3; z <= hinge[2]; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = hinge[1] - 1; y <= hinge[1] + 1; y++) {
+          if (Math.abs(x) <= 1 && z === hinge[2]) {
             draw.point(x, y, z, PAL.throat);
-          } else if (z <= hinge[2]) {
+          } else if (z < hinge[2]) {
             draw.point(x, y, z, PAL.jetBlack);
           }
         }
@@ -316,15 +327,16 @@ function buildSparrowRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 4. JAW (short conical lower seed beak & pink tongue)
-  part('jaw', 'head', hinge, [-4, 21, hinge[2] - 2], [4, 27, 24], (draw) => {
-    draw.rod([[-1.3, hinge[1], hinge[2], 1.2], [1.3, hinge[1], hinge[2], 1.2]], PAL.gum);
-    draw.loft(head, hinge[2] + 1, 22, (x, y, z, ny, nx, depth) => {
-      if (z <= mouth.meta.back && (ny < -0.42 || Math.abs(nx) > 0.85)) return null;
-      return mouth.lower(x, y, z, ny, nx, depth);
-    });
-    for (let z = mouth.meta.back + 1; z <= 21; z++) {
-      draw.point(0, 24, z, PAL.tongue);
+  // 4. JAW (compact tapered conical lower seed beak, zero exposed pink gums)
+  part('jaw', 'head', hinge, [-3, 22, hinge[2]], [3, 27, 25], (draw) => {
+    draw.rod([[-0.7, hinge[1], hinge[2], 0.6], [0.7, hinge[1], hinge[2], 0.6]], PAL.beakBase);
+    for (let z = hinge[2] + 1; z <= 23; z++) {
+      const col = z >= 22 ? PAL.beakTip : z >= 20 ? PAL.beakDark : PAL.beakBase;
+      draw.point(0, 24, z, col);
+      if (z <= 20) {
+        draw.point(-1, 24, z, PAL.beakBase);
+        draw.point(1, 24, z, PAL.beakBase);
+      }
     }
   });
 
@@ -501,6 +513,79 @@ function buildSparrowRig(id = ASSET_ID, ctx = {}) {
   const handle = kernel.complete();
   handle.lodLevel = ctx.lodLevel ?? 0;
   handle.lodStep = lodStep;
+  return wrapRidgeSparrowHopGait(handle);
+}
+
+function toJointMap(src) {
+  if (!Array.isArray(src)) return src;
+  const map = Object.create(null);
+  for (const j of src) map[j.name] = j;
+  return map;
+}
+
+function applyRidgeSparrowHopGait(joints, t, clip) {
+  const key = typeof clip === 'string' ? clip : 'idle';
+  if (key !== 'walk' && key !== 'run' && key !== 'prowl' && key !== 'backstep') return;
+  const speed = key === 'run' ? 1.55 : key === 'prowl' ? 0.68 : key === 'backstep' ? -0.75 : 1.0;
+  const amp = key === 'prowl' ? 0.65 : key === 'run' ? 1.2 : 1.0;
+  const phi = t * Math.PI * 2 * MOTION_PROFILE.strideHz * speed + 4.65;
+  const u = 0.5 + 0.5 * Math.sin(phi);
+  const arc = Math.sin(u * Math.PI);
+  const touched = [];
+  const touch = (name) => {
+    const j = joints[name];
+    if (j) touched.push(j);
+    return j;
+  };
+  const torso = touch('torso');
+  if (torso) {
+    torso.position.y = torso.pivotLocal.y + (0.003 + 0.046 * Math.pow(u, 1.05)) * amp;
+    torso.rotation.x = (-0.30 * arc + 0.10 * u * u) * amp;
+    torso.rotation.z = 0.08 * Math.cos(phi) * amp * u;
+  }
+  const neck = touch('neck_0');
+  if (neck) neck.rotation.x = (-0.10 * (1 - u) + 0.16 * u) * amp;
+  const head = touch('head');
+  if (head) {
+    head.rotation.x = (0.10 * (1 - u) - 0.14 * arc) * amp;
+    head.rotation.z = 0.10 * Math.cos(phi) * amp;
+  }
+  const tail = touch('tail_0');
+  if (tail) tail.rotation.x = (-0.30 * (1 - u) + 0.36 * u) * amp;
+  for (const [side, s] of [['L', -1], ['R', 1]]) {
+    const up = touch(`leg_${side}_upper`);
+    const lo = touch(`leg_${side}_lower`);
+    const ft = touch(`foot_${side}`);
+    if (up) up.rotation.x = -0.72 * u * amp;
+    if (lo) lo.rotation.x = 0.86 * u * amp;
+    if (ft) ft.rotation.x = -0.34 * u * amp;
+    const ws = touch(`wing_${side}_shoulder`);
+    if (ws) ws.rotation.z += s * 0.28 * arc * amp;
+  }
+  for (const j of touched) commitJoint(j);
+}
+
+function wrapRidgeSparrowHopGait(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateRidgeSparrow(t, clip = 'idle', params) {
+    const res = baseAnimate(t, clip, params);
+    if (res === false) return false;
+    applyRidgeSparrowHopGait(handle.joints, t, clip);
+    return res;
+  };
+  handle.bindMotion = function bindRidgeSparrowMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    const jmap = toJointMap(driver.handle.joints);
+    driver.update = function updateRidgeSparrow(t, clip = 'idle', params) {
+      const res = baseUpdate(t, clip, params);
+      if (res === false) return false;
+      applyRidgeSparrowHopGait(jmap, t, clip);
+      return res;
+    };
+    return driver;
+  };
   return handle;
 }
 

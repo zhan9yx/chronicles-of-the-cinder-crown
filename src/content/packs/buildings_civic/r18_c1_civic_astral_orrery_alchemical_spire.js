@@ -440,23 +440,24 @@ function buildNamedBoxSubmesh(name, boxes) {
   const normArr = new Float32Array(normals);
   const colArr = new Float32Array(colors);
   const idxArr = new Uint32Array(indices);
-  return {
-    name,
-    type: 'Mesh',
+  const meshName = `${name}_mesh`;
+  const rawBuf = {
+    name: meshName,
     materialKey: 'forged_metal',
     positions: posArr,
     normals: normArr,
     colors: colArr,
     indices: idxArr,
-    geometry: {
-      attributes: {
-        position: { array: posArr, count: posArr.length / 3 },
-        normal: { array: normArr, count: normArr.length / 3 },
-        color: { array: colArr, count: colArr.length / 3 },
-      },
-      index: { array: idxArr, count: idxArr.length },
-    },
+  };
+  return {
+    name,
+    type: 'Group',
+    position: Object.freeze([0, 0, 0]),
+    buffers: [rawBuf],
     children: [],
+    getObjectByName(query) {
+      return query === name ? this : query === meshName ? rawBuf : null;
+    },
   };
 }
 
@@ -551,20 +552,55 @@ export function build(id = entryId, ctx = {}) {
   stampOctagonalShell(g, MID, MID, FLOOR_2 - 2, FLOOR_2 - 1, 26, 0, mat.timberDeck);
   stampOctagonalShell(g, MID, MID, FLOOR_3 - 2, FLOOR_3 - 1, 24, 0, mat.timberDeck);
   stampOctagonalShell(g, MID, MID, FLOOR_4 - 2, FLOOR_4 - 1, 22, 0, mat.timberDeck);
-  // Compact interior stairwell openings tucked cleanly along alternating side walls
-  g.clearBox(MID - 20, FLOOR_2 - 2, MID - 10, MID - 13, FLOOR_2 + 1, MID + 10);
-  g.clearBox(MID + 13, FLOOR_3 - 2, MID - 10, MID + 20, FLOOR_3 + 1, MID + 10);
-  g.clearBox(MID - 18, FLOOR_4 - 2, MID - 9, MID - 12, FLOOR_4 + 1, MID + 9);
-  if (isHighDetail) {
-    for (let s = 0; s < 13; s += 1) {
-      const sz1 = MID + 9 - Math.round(s * 1.4);
-      g.box(MID - 19, FLOOR_1 + 1 + s * 2, sz1 - 1, MID - 14, FLOOR_1 + 2 + s * 2, sz1, mat.timberDark);
-      const sz2 = MID - 9 + Math.round(s * 1.4);
-      g.box(MID + 14, FLOOR_2 + 1 + s * 2, sz2 - 1, MID + 19, FLOOR_2 + 2 + s * 2, sz2, mat.timberDark);
-      const sz3 = MID + 8 - Math.round(s * 1.3);
-      g.box(MID - 17, FLOOR_3 + 1 + s * 2, sz3 - 1, MID - 13, FLOOR_3 + 2 + s * 2, sz3, mat.timberDark);
+  // Compact interior stairwell openings & continuous LOD0/LOD1-walkable L-stairs (rise=2, run=2, even-aligned)
+  const stampFlight = (dir, u0, u1, vStart, yFrom, yTo, ceilY, fill) => {
+    const steps = Math.ceil((yTo - yFrom) / 2);
+    const dv = dir.endsWith('+') ? 1 : -1;
+    const isX = dir.startsWith('x');
+    const vEnd = vStart + dv * (steps * 2 - 1);
+    const vLo = Math.min(vStart, vEnd);
+    const vHi = Math.max(vStart, vEnd);
+    if (isX) {
+      g.clearBox(vLo, yFrom, u0, vHi, ceilY, u1);
+    } else {
+      g.clearBox(u0, yFrom, vLo, u1, ceilY, vHi);
     }
-  }
+    for (let s = 0; s < steps; s += 1) {
+      const yTop = Math.min(yTo, yFrom + (s + 1) * 2);
+      const yBot = Math.max(yFrom - 2, yTop - 4);
+      const va = vStart + dv * (s * 2);
+      const vb = vStart + dv * (s * 2 + 1);
+      if (isX) {
+        g.box(Math.min(va, vb), yBot, u0, Math.max(va, vb), yTop - 1, u1, fill);
+      } else {
+        g.box(u0, yBot, Math.min(va, vb), u1, yTop - 1, Math.max(va, vb), fill);
+      }
+    }
+  };
+  // Story 1 -> Story 2 (6 -> 32, joins slab top 33 at LOD0 and 34 at LOD1): West + North L-stair
+  g.clearBox(32, FLOOR_2 - 2, 32, 39, FLOOR_3 - 3, 61);
+  g.clearBox(32, FLOOR_2 - 2, 32, 51, FLOOR_3 - 3, 41);
+  stampFlight('z-', 32, 39, 59, 6, 22, FLOOR_3 - 3, mat.timberDark);
+  g.clearBox(32, 22, 32, 41, FLOOR_3 - 3, 43);
+  g.box(32, 20, 32, 41, 21, 43, mat.timberDeck);
+  g.box(32, 6, 32, 33, 20, 33, mat.timberDark);
+  stampFlight('x+', 34, 41, 42, 22, 32, FLOOR_3 - 3, mat.timberDark);
+  // Story 2 -> Story 3 (32 -> 60, joins slab top 33/61 at LOD0 and 34/62 at LOD1): East + South L-stair
+  g.clearBox(56, FLOOR_3 - 2, 34, 63, FLOOR_4 - 3, 61);
+  g.clearBox(44, FLOOR_3 - 2, 54, 63, FLOOR_4 - 3, 61);
+  stampFlight('z+', 56, 63, 36, 32, 50, FLOOR_4 - 3, mat.timberDark);
+  g.clearBox(54, 50, 54, 63, FLOOR_4 - 3, 61);
+  g.box(54, 48, 54, 63, 49, 61, mat.timberDeck);
+  g.box(62, 33, 60, 63, 48, 61, mat.timberDark);
+  stampFlight('x-', 54, 61, 53, 50, 60, FLOOR_4 - 3, mat.timberDark);
+  // Story 3 -> Story 4 (60 -> 88, joins slab top 61/89 at LOD0 and 62/90 at LOD1): West + North L-stair
+  g.clearBox(36, FLOOR_4 - 2, 34, 43, PLATE - 3, 59);
+  g.clearBox(36, FLOOR_4 - 2, 34, 53, PLATE - 3, 41);
+  stampFlight('z-', 36, 41, 59, 60, 78, PLATE - 3, mat.timberDark);
+  g.clearBox(36, 78, 34, 43, PLATE - 3, 41);
+  g.box(36, 76, 34, 43, 77, 41, mat.timberDeck);
+  g.box(36, 61, 34, 37, 76, 35, mat.timberDark);
+  stampFlight('x+', 34, 39, 44, 78, 88, PLATE - 3, mat.timberDark);
 
   // 4. Four-Facade Flying Buttresses, Stepped Piers, Hollow Alchemical Chimney & Main Pointed Portal
   const frontWall = wallFrame(g, 'front', PLAN_D);
@@ -729,7 +765,7 @@ export function build(id = entryId, ctx = {}) {
     const y0 = PLATE + 4 + dy;
     const y1 = Math.min(PLATE + 4 + domeH, y0 + domeStep - 1);
     const isBand = dy === 0 || dy === 12 || dy >= domeH - 1;
-    stampOctagonalShell(g, MID, MID, y0, y1, r, 3, isBand ? mat.brass : isHighDetail && dy % 4 === 0 ? mat.copperHi : mat.copper);
+    stampOctagonalShell(g, MID, MID, y0, y1, r, isHighDetail ? 3 : 4, isBand ? mat.brass : isHighDetail && dy % 4 === 0 ? mat.copperHi : mat.copper);
   }
   // Open front stargazing telescope slit carved into upper copper dome (paired with real kinetic `orrery_spire_dome_shutter`)
   g.clearBox(MID - 5, PLATE + 6, MID + 10, MID + 5, PLATE + 23, MID + 26);
@@ -744,6 +780,10 @@ export function build(id = entryId, ctx = {}) {
     stampLantern(g, MID + 11, FLOOR_1 + 19, PLAN_D + 3, mat);
     stampLantern(g, MID - 14, FLOOR_4 + 8, MID + 29, mat);
     stampLantern(g, MID + 14, FLOOR_4 + 8, MID + 29, mat);
+    g.box(MID - 14, FLOOR_4 + 5, MID + 28, MID - 14, FLOOR_4 + 6, MID + 28, mat.iron, 'forged_metal');
+    g.box(MID - 14, FLOOR_4 + 5, MID + 27, MID - 12, FLOOR_4 + 5, MID + 28, mat.iron, 'forged_metal');
+    g.box(MID + 14, FLOOR_4 + 5, MID + 28, MID + 14, FLOOR_4 + 6, MID + 28, mat.iron, 'forged_metal');
+    g.box(MID + 12, FLOOR_4 + 5, MID + 27, MID + 14, FLOOR_4 + 5, MID + 28, mat.iron, 'forged_metal');
   }
 
   const bannerSpecs = [
@@ -798,18 +838,20 @@ export function build(id = entryId, ctx = {}) {
   const kineticParts = Object.freeze([
     Object.freeze({
       node: 'orrery_spire_brass_ring',
-      mode: 'spin',
+      mode: 'rotate',
       axis: Object.freeze([0, 1, 0]),
       pivot: orreryPivot,
       speed: 0.45,
     }),
     Object.freeze({
       node: 'orrery_spire_dome_shutter',
-      mode: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
       axis: Object.freeze([1, 0, 0]),
       pivot: shutterPivot,
       amplitude: 0.48,
-      periodSeconds: 5.5,
+      speed: 1.4,
+      cycleSeconds: 5.5,
     }),
   ]);
 

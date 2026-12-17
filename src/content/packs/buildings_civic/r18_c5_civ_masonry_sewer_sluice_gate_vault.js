@@ -126,19 +126,31 @@ export const interiorMeta = Object.freeze({
   ]),
 });
 
-const WATER_LAYOUT_V2 = Object.freeze({
-  version: 2,
-  basins: Object.freeze([
-    Object.freeze({
-      id: 'sewer_culvert_drainage_channel',
-      kind: 'sluice_culvert',
-      minLocal: Object.freeze([toLocalX(MID - CHAN_HALF_W), toLocalY(2), toLocalZ(C - 4)]),
-      maxLocal: Object.freeze([toLocalX(MID + CHAN_HALF_W), toLocalY(8), toLocalZ(D + 4)]),
-      surfaceY: toLocalY(6),
-      drainable: true,
-    }),
-  ]),
-});
+function buildWaterLayoutV2(cx, cz) {
+  const lx = (gx) => +((gx - cx) * VS).toFixed(4);
+  const lz = (gz) => +((gz - cz) * VS).toFixed(4);
+  return Object.freeze({
+    version: 2,
+    pools: Object.freeze([
+      Object.freeze({
+        id: 'sewer_culvert_drainage_channel',
+        outlineXZ: Object.freeze([
+          Object.freeze([lx(MID - CHAN_HALF_W), lz(C - 4)]),
+          Object.freeze([lx(MID + CHAN_HALF_W + 1), lz(C - 4)]),
+          Object.freeze([lx(MID + CHAN_HALF_W + 1), lz(D + 4)]),
+          Object.freeze([lx(MID - CHAN_HALF_W), lz(D + 4)]),
+        ]),
+        bottomY: toLocalY(2),
+        levelY: toLocalY(6),
+        rimY: toLocalY(8),
+        waveM: 0.015,
+      }),
+    ]),
+    flows: Object.freeze([]),
+  });
+}
+
+const WATER_LAYOUT_V2 = buildWaterLayoutV2(65, 59);
 
 export const spec = Object.freeze({
   id: entryId,
@@ -365,12 +377,7 @@ export function build(id = entryId, ctx = {}) {
   g.box(MID - CHAN_HALF_W - 1, 2, C + 4, MID - CHAN_HALF_W, 7, D - 3, mossStone);
   g.box(MID + CHAN_HALF_W + 1, 2, C + 4, MID + CHAN_HALF_W + 2, 7, D - 3, mossStone);
 
-  // Story 2 structural floor deck at FLOOR2 (gy = 32..35) with open central sluice-chain slot
-  g.box(A + 4, FLOOR2 - 2, C + 4, B - 3, FLOOR2 + 1, D - 3, oakMain);
-  // Open rectangular winch-chain slot above South sluice gate
-  g.clearBox(MID - 12, FLOOR2 - 2, D - 8, MID + 13, FLOOR2 + 1, D - 2);
-  // Open stairwell access shaft in North-West corner of chamber
-  g.clearBox(A + 7, FLOOR2 - 2, C + 7, A + 18, FLOOR2 + 1, C + 22);
+  // Story 2 deck, winch-chain slot, and East staircase are stamped below after the belt courses
 
   // Interior stone inspection catwalk iron safety stanchions along culvert rim (architectural only)
   for (let pz = C + 12; pz <= D - 12; pz += 14) {
@@ -387,6 +394,20 @@ export function build(id = entryId, ctx = {}) {
   for (const ly of [FLOOR2 - 1, PLATE - 2]) {
     g.box(A - 3, ly, C - 3, B + 4, ly + 2, D + 4, limestone);
     g.clearBox(A + 4, ly, C + 4, B - 3, ly + 2, D - 3);
+  }
+  // Story 2 structural floor deck (32..33, stance Y=34=3.40m at LOD0 & LOD1)
+  g.box(A + 4, FLOOR2 - 2, C + 4, B - 3, FLOOR2 - 1, D - 3, oakMain);
+  // Open rectangular winch-chain slot above South sluice gate
+  g.clearBox(MID - 12, FLOOR2 - 2, D - 8, MID + 13, FLOOR2, D - 2);
+  // Continuous LOD0/LOD1-walkable straight oak staircase along East wall (rise=2, run=4, 13 steps: 8 -> 34)
+  g.clearBox(96, FLOOR2 - 2, 28, 109, PLATE - 3, 83);
+  for (let s = 0; s < 13; s += 1) {
+    const zHi = 79 - s * 4;
+    const zLo = zHi - 3;
+    const yTop = 10 + s * 2;
+    const yBot = Math.max(6, yTop - 4);
+    g.clearBox(96, yTop, zLo, 109, PLATE - 3, zHi);
+    g.box(98, yBot, zLo, 107, yTop - 1, zHi, oakDark);
   }
 
   // Deep stepped masonry buttress piers on Front (+Z = D) & Rear (-Z = C)
@@ -414,11 +435,14 @@ export function build(id = entryId, ctx = {}) {
   // 3. MAIN INSPECTION ENTRANCE PORTAL (True Hollowed, 1.60m x 2.40m, Unobstructed)
   // =========================================================================
   const doorHalfW = Math.floor(DOOR_W_CELLS / 2); // 8
-  g.clearBox(DOOR_CX - doorHalfW, 0, D - 5, DOOR_CX + doorHalfW, DOOR_H_CELLS, D + 7);
-  // Grounded stone access threshold steps leading seamlessly to East catwalk (gy = 0..8 inside)
-  g.box(DOOR_CX - doorHalfW, 0, D - 6, DOOR_CX + doorHalfW, 2, D - 4, stonePlinth);
-  g.box(DOOR_CX - doorHalfW, 0, D - 9, DOOR_CX + doorHalfW, 5, D - 6, stonePlinth);
-  g.box(DOOR_CX - doorHalfW, 0, D - 12, DOOR_CX + doorHalfW, 8, D - 9, stonePlinth);
+  g.clearBox(DOOR_CX - doorHalfW, 0, D - 12, DOOR_CX + doorHalfW, DOOR_H_CELLS, D + 7);
+  // Grounded even-aligned stone access steps (rise=2, run=4) from threshold (y=2) to East catwalk (y=8)
+  g.box(DOOR_CX - doorHalfW, 0, 96, DOOR_CX + doorHalfW, 1, 101, stonePlinth);
+  g.box(DOOR_CX - doorHalfW, 0, 92, DOOR_CX + doorHalfW, 3, 95, stonePlinth);
+  g.box(DOOR_CX - doorHalfW, 0, 88, DOOR_CX + doorHalfW, 5, 91, stonePlinth);
+  g.clearBox(DOOR_CX - doorHalfW, 2, 96, DOOR_CX + doorHalfW, DOOR_H_CELLS, 107);
+  g.clearBox(DOOR_CX - doorHalfW, 4, 92, DOOR_CX + doorHalfW, DOOR_H_CELLS + 4, 95);
+  g.clearBox(DOOR_CX - doorHalfW, 6, 88, DOOR_CX + doorHalfW, FLOOR2 - 3, 91);
   // Dressed limestone portal jambs & lintel hood
   g.box(DOOR_CX - doorHalfW - 2, 0, D, DOOR_CX - doorHalfW, DOOR_H_CELLS + 2, D + 4, limestone);
   g.box(DOOR_CX + doorHalfW, 0, D, DOOR_CX + doorHalfW + 2, DOOR_H_CELLS + 2, D + 4, limestone);
@@ -455,8 +479,8 @@ export function build(id = entryId, ctx = {}) {
   // 5. REAL NAMED MOVABLE SUBMESH #2: `sluice_winch_wheel`
   // =========================================================================
   const WINCH_KEY = 'sluice_winch_wheel';
-  // Static iron-and-stone winch pedestal seated on Story 2 floor deck behind sluice slot
-  g.box(MID - 10, FLOOR2 + 1, D - 14, MID + 11, FLOOR2 + 10, D - 9, stonePlinth);
+  // Static iron-and-stone winch pedestal seated flush on Story 2 floor deck behind sluice slot
+  g.box(MID - 10, FLOOR2, D - 14, MID + 11, FLOOR2 + 10, D - 9, stonePlinth);
   g.box(MID - 11, FLOOR2 + 9, D - 15, MID + 12, FLOOR2 + 11, D - 8, ironDark);
   // Spoked cast-iron and brass sluice handwheel mounted on pedestal axle (gz = D - 16..D - 14)
   const wCy = FLOOR2 + 13;
@@ -585,7 +609,8 @@ export function build(id = entryId, ctx = {}) {
   const kineticParts = Object.freeze([
     Object.freeze({
       node: GRATE_KEY,
-      mode: 'slide',
+      mode: 'actuator',
+      travel: 'slide',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([toLocalX(MID), toLocalY(14), toLocalZ(D - 2)]),
       amplitude: 1.5,
@@ -601,6 +626,25 @@ export function build(id = entryId, ctx = {}) {
     }),
   ]);
 
+  let minOX = GRID_W;
+  let maxOX = -1;
+  let minOZ = GRID_D;
+  let maxOZ = -1;
+  for (let y = 0; y < GRID_H; y += 1) {
+    const yOff = y * GRID_W * GRID_D;
+    for (let z = 0; z < GRID_D; z += 1) {
+      const zOff = yOff + z * GRID_W;
+      for (let x = 0; x < GRID_W; x += 1) {
+        if (!g.cells[zOff + x]) continue;
+        if (x < minOX) minOX = x;
+        if (x > maxOX) maxOX = x;
+        if (z < minOZ) minOZ = z;
+        if (z > maxOZ) maxOZ = z;
+      }
+    }
+  }
+  const resolvedWaterLayout = buildWaterLayoutV2((minOX + maxOX + 1) * 0.5, (minOZ + maxOZ + 1) * 0.5);
+
   ctx.inspectGrid?.(g, 'root');
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
   const handle = finish(id, g, effectiveCtx, {
@@ -609,23 +653,41 @@ export function build(id = entryId, ctx = {}) {
     groundOffsetY: 0,
     facadePlan,
     interiorMeta,
-    waterLayout: WATER_LAYOUT_V2,
+    waterLayout: resolvedWaterLayout,
     glassPanes: Object.freeze(glassPanes),
     clothParts,
     kineticParts,
   });
 
-  // Bind named movable submesh buffers & children so getObjectByName(node) hits 100%
+  // Extract named movable submeshes into positioned child group nodes without double-rendering
   if (Array.isArray(handle.object3D?.buffers)) {
-    for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
-      const buf = handle.object3D.buffers[i];
-      if (buf && (buf.materialKey === GRATE_KEY || buf.materialKey === WINCH_KEY)) {
-        buf.name = buf.materialKey;
-        if (handle.object3D.children?.[i]) {
-          handle.object3D.children[i].name = buf.materialKey;
-        }
+    const movableKeys = new Set([GRATE_KEY, WINCH_KEY]);
+    const staticBuffers = [];
+    const extractedPositions = new Set();
+    const movableChildren = [];
+    for (const buf of handle.object3D.buffers) {
+      if (buf && movableKeys.has(buf.materialKey)) {
+        const partName = buf.materialKey;
+        extractedPositions.add(buf.positions);
+        buf.name = `${partName}_mesh`;
+        movableChildren.push({
+          name: partName,
+          position: Object.freeze([0, 0, 0]),
+          buffers: [buf],
+          children: [],
+          getObjectByName(query) {
+            return query === partName ? this : undefined;
+          },
+        });
+      } else {
+        staticBuffers.push(buf);
       }
     }
+    handle.object3D.buffers = staticBuffers;
+    const baseChildren = Array.isArray(handle.object3D.children)
+      ? handle.object3D.children.filter((ch) => !extractedPositions.has(ch?.geometry?.attributes?.position?.array))
+      : [];
+    handle.object3D.children = [...baseChildren, ...movableChildren];
   }
 
   handle.object3D.getObjectByName = (name) =>

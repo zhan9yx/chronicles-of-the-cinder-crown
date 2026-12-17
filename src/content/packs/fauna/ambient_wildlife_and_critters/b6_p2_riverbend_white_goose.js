@@ -19,6 +19,7 @@
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { commitJoint } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
@@ -28,19 +29,20 @@ import {
 import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
 
 export const ITEM_ID = 'c10_amb_riverbend_white_goose';
+export const ASSET_ID = ITEM_ID;
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
 export const VOXEL_SIZE_M = 0.015;
 
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
   idle: 'preen',
-  strideHz: 1.85,
+  strideHz: 1.48,
   wingAsymmetry: 0.05,
   glideRatio: 0.42,
   wingLag: 0.54,
   breathHz: 0.42,
   breath: 0.005,
-  sway: 0.055,
+  sway: 0.095,
   counter: 0.072,
   curiosity: 0.28,
   tailLag: 0.30,
@@ -376,8 +378,12 @@ export function buildVisual(ctx = {}) {
 
   // 6. Goose Head (`head`) with Prominent Orange Frontal Knob, Glossy Eyes & Upper Bill
   const headPlug = loftSocketPlug(headProfile, 14, -1, 0.34, 2);
+  const lipAt = (z) => 36.7 - Math.max(0, z - 21) * 0.08;
   part('head', 'neck_1', [0, 37, 16], [-6, 32, 8], [6, 44, 32], (draw) => {
-    draw.loft(headProfile, 13, 30, mouth.upper);
+    draw.loft(headProfile, 13, 30, (x, y, z, v, u) => {
+      if (z >= 22 && y < lipAt(z)) return null;
+      return shadeGooseHead(x, y, z, v, u);
+    });
     headPlug.draw(draw.loft, PALETTE.wingCream);
 
     // Signature prominent orange-amber frontal knob (肉瘤) on forehead/bill base
@@ -401,10 +407,13 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 7. Articulated Orange Lower Bill (`jaw`) with Condyle Plug & Serrations
-  part('jaw', 'head', hinge, [-4, 33, 19], [4, 38, 31], (draw) => {
-    mouth.condyle({ rod: draw.rod });
-    draw.loft(headProfile, 21, 30, mouth.lower);
+  // 7. Articulated Orange Lower Bill (`jaw`) with tiny tucked hinge (no oversized pink cheek condyle)
+  part('jaw', 'head', hinge, [-3, 34, 21], [3, 38, 31], (draw) => {
+    draw.rod([[-0.9, hinge[1], hinge[2], 0.7], [0.9, hinge[1], hinge[2], 0.7]], PALETTE.billOrange);
+    draw.loft(headProfile, 22, 29, (x, y, z, v, u) => {
+      if (y >= lipAt(z)) return null;
+      return z >= 28 ? PALETTE.billNail : PALETTE.billOrange;
+    });
   });
 
   // 8-15. Mandatory 4-Segment Folded Wings on Left and Right Sides
@@ -462,6 +471,95 @@ export function buildVisual(ctx = {}) {
       dispose();
     };
   }
+  return wrapGooseWalkGait(handle);
+}
+
+function toJointMap(src) {
+  if (!Array.isArray(src)) return src;
+  const map = Object.create(null);
+  for (const j of src) map[j.name] = j;
+  return map;
+}
+
+function applyGooseWalkGait(joints, t, clip) {
+  const key = typeof clip === 'string' ? clip : 'idle';
+  if (key !== 'walk' && key !== 'run' && key !== 'prowl' && key !== 'backstep') return;
+  const speed = key === 'run' ? 1.55 : key === 'prowl' ? 0.68 : key === 'backstep' ? -0.75 : 1.0;
+  const amp = key === 'prowl' ? 0.65 : key === 'run' ? 1.2 : 1.0;
+  const phi = t * Math.PI * 2 * motionProfile.strideHz * speed + 4.65;
+  const s = Math.sin(phi);
+  const bob = Math.abs(Math.sin(phi));
+  const nod = Math.sin(phi * 2 + 0.35);
+  const touched = [];
+  const touch = (name) => {
+    const j = joints[name];
+    if (j) touched.push(j);
+    return j;
+  };
+  const pelvis = touch('pelvis');
+  if (pelvis) {
+    pelvis.rotation.x = (0.04 + 0.05 * bob) * amp;
+    pelvis.rotation.z = -0.18 * s * amp;
+    pelvis.rotation.y = -0.12 * s * amp;
+    pelvis.position.y = pelvis.pivotLocal.y + (0.022 + 0.036 * bob) * amp;
+  }
+  const torso = touch('torso');
+  if (torso) torso.rotation.z = -0.12 * s * amp;
+  const neck0 = touch('neck_0');
+  if (neck0) {
+    neck0.rotation.x = (0.08 + 0.22 * nod) * amp;
+    neck0.rotation.z = 0.14 * s * amp;
+  }
+  const neck1 = touch('neck_1');
+  if (neck1) {
+    neck1.rotation.x = (-0.06 - 0.20 * nod) * amp;
+    neck1.rotation.z = 0.10 * s * amp;
+  }
+  const head = touch('head');
+  if (head) head.rotation.x = 0.14 * nod * amp;
+  const tail = touch('tail_0');
+  if (tail) {
+    tail.rotation.x = -0.18 * nod * amp;
+    tail.rotation.y = 0.30 * s * amp;
+  }
+  const mainRx = pelvis ? pelvis.rotation.x : 0;
+  for (const [side, dir] of [['L', 1], ['R', -1]]) {
+    const swing = s * dir;
+    const lift = Math.max(0, swing);
+    const back = Math.max(0, -swing);
+    const up = touch(`leg_${side}_upper`);
+    const lo = touch(`leg_${side}_lower`);
+    const ft = touch(`foot_${side}`);
+    if (up) up.rotation.x = (-0.68 * lift + 0.34 * back) * amp;
+    if (lo) lo.rotation.x = 0.86 * lift * amp;
+    if (ft) ft.rotation.x = -(mainRx + (up ? up.rotation.x : 0) + (lo ? lo.rotation.x : 0) * 0.85);
+    const ws = touch(`wing_${side}_shoulder`);
+    if (ws) ws.rotation.z += (side === 'L' ? -1 : 1) * 0.16 * bob * amp;
+  }
+  for (const j of touched) commitJoint(j);
+}
+
+function wrapGooseWalkGait(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateGoose(t, clip = 'idle', params) {
+    const res = baseAnimate(t, clip, params);
+    if (res === false) return false;
+    applyGooseWalkGait(handle.joints, t, clip);
+    return res;
+  };
+  handle.bindMotion = function bindGooseMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    const jmap = toJointMap(driver.handle.joints);
+    driver.update = function updateGoose(t, clip = 'idle', params) {
+      const res = baseUpdate(t, clip, params);
+      if (res === false) return false;
+      applyGooseWalkGait(jmap, t, clip);
+      return res;
+    };
+    return driver;
+  };
   return handle;
 }
 

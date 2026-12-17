@@ -1,7 +1,7 @@
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import { axialProfile, sculptor, loftSocketPlug } from '../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
 import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../registry/PolymorphicBaseClasses.js';
@@ -37,10 +37,10 @@ export const MOTION_PROFILE = Object.freeze({
   idle: 'graze',
   wingLag: 0.42,
   glideRatio: 0.22,
-  strideHz: 2.3,
-  sway: 0.048,
-  bob: 0.018,
-  headBob: 0.068,
+  strideHz: 1.56,
+  sway: 0.085,
+  bob: 0.022,
+  headBob: 0.14,
   jawOpen: 0.34,
   availableActions: AVAILABLE_ACTIONS,
 });
@@ -243,10 +243,19 @@ function buildSpeckledFarmHenRig(id = ASSET_ID, ctx = {}) {
   // 3. HEAD (oralSculpt sharp yellow beak + bright scarlet comb + amber eyes)
   part('head', 'neck_0', [0, 29, 16], [-7, 23, 11], [7, 40, 29], (draw) => {
     plugNeckHead.draw(draw.loft, PAL.umberDeep);
-    draw.loft(head, 13, 27, mouth.upper);
+    draw.loft(head, 13, 27, (x, y, z, ny, nx, depth) => {
+      if (z >= 21) {
+        const lipY = 27.2 - 0.04 * (z - 19);
+        if (y < lipY) return null;
+        return z >= 26 ? PAL.beakTip : ny > 0.1 ? PAL.beakGold : PAL.beakShade;
+      }
+      return mouth.upper(x, y, z, ny, nx, depth);
+    });
 
     // Sharp pointed keratin upper beak tip
+    draw.point(0, 27, 27, PAL.beakGold);
     draw.point(0, 27, 28, PAL.beakTip);
+    draw.point(0, 28, 26, PAL.beakGold);
 
     // Bright scarlet scalloped hen comb on crown (y = 33..39, z = 13..22)
     for (let z = 13; z <= 22; z++) {
@@ -267,13 +276,19 @@ function buildSpeckledFarmHenRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 4. JAW (independent clucking lower beak + hanging scarlet twin wattles)
-  part('jaw', 'head', [0, 27, 19], [-5, 21, 17], [5, 29, 27], (draw) => {
-    draw.loft(head, 18, 26, mouth.lower);
-    mouth.condyle(draw);
-    // Twin hanging scarlet wattles beneath lower beak
+  // 4. JAW (independent clucking lower beak + compact hanging scarlet twin wattles)
+  part('jaw', 'head', [0, 27, 19], [-4, 21, 18], [4, 29, 27], (draw) => {
+    draw.rod([[-1.0, 27, 19, 0.85], [1.0, 27, 19, 0.85]], PAL.gum);
+    draw.loft(head, 19, 26, (x, y, z, ny, nx, depth) => {
+      const lipY = 27.2 - 0.04 * (z - 19);
+      if (y >= lipY) return null;
+      if (z >= 21) return z >= 25 ? PAL.beakTip : PAL.beakShade;
+      return mouth.lower(x, y, z, ny, nx, depth);
+    });
+    draw.point(0, 26, 26, PAL.beakTip);
+    // Compact twin hanging scarlet wattles tucked beneath lower beak
     for (const side of [-1, 1]) {
-      fillBox(draw, side * 2, 22, 18, side * 2, 25, 20, (x, y) => (y === 22 ? PAL.combLight : PAL.combRed));
+      fillBox(draw, side, 23, 19, side, 25, 20, (x, y) => (y === 23 ? PAL.combLight : PAL.combRed));
     }
   });
 
@@ -399,6 +414,85 @@ function buildSpeckledFarmHenRig(id = ASSET_ID, ctx = {}) {
   const handle = kernel.complete();
   handle.lodLevel = ctx.lodLevel ?? 0;
   handle.lodStep = lodStep;
+  return wrapHenWalkGait(handle);
+}
+
+function toJointMap(src) {
+  if (!Array.isArray(src)) return src;
+  const map = Object.create(null);
+  for (const j of src) map[j.name] = j;
+  return map;
+}
+
+function applyHenWalkGait(joints, t, clip) {
+  const key = typeof clip === 'string' ? clip : 'idle';
+  if (key !== 'walk' && key !== 'run' && key !== 'prowl' && key !== 'backstep') return;
+  const speed = key === 'run' ? 1.55 : key === 'prowl' ? 0.68 : key === 'backstep' ? -0.75 : 1.0;
+  const amp = key === 'prowl' ? 0.65 : key === 'run' ? 1.2 : 1.0;
+  const phi = t * Math.PI * 2 * MOTION_PROFILE.strideHz * speed + 4.65;
+  const s = Math.sin(phi);
+  const bob = Math.abs(Math.sin(phi));
+  const nod = Math.sin(phi * 2 + 0.4);
+  const touched = [];
+  const touch = (name) => {
+    const j = joints[name];
+    if (j) touched.push(j);
+    return j;
+  };
+  const torso = touch('torso');
+  if (torso) {
+    torso.rotation.x = (0.06 + 0.08 * bob) * amp;
+    torso.rotation.z = -0.14 * s * amp;
+    torso.rotation.y = -0.09 * s * amp;
+    torso.position.y = torso.pivotLocal.y + (0.010 + 0.018 * bob) * amp;
+  }
+  const neck = touch('neck_0');
+  if (neck) neck.rotation.x = (0.14 + 0.36 * nod) * amp;
+  const head = touch('head');
+  if (head) head.rotation.x = (-0.08 - 0.24 * nod) * amp;
+  const tail = touch('tail_0');
+  if (tail) {
+    tail.rotation.x = -0.22 * nod * amp;
+    tail.rotation.y = 0.18 * s * amp;
+  }
+  const mainRx = torso ? torso.rotation.x : 0;
+  for (const [side, dir] of [['L', 1], ['R', -1]]) {
+    const swing = s * dir;
+    const lift = Math.max(0, swing);
+    const back = Math.max(0, -swing);
+    const up = touch(`leg_${side}_upper`);
+    const lo = touch(`leg_${side}_lower`);
+    const ft = touch(`foot_${side}`);
+    if (up) up.rotation.x = (-0.72 * lift + 0.42 * back) * amp;
+    if (lo) lo.rotation.x = 0.90 * lift * amp;
+    if (ft) ft.rotation.x = -(mainRx + (up ? up.rotation.x : 0) + (lo ? lo.rotation.x : 0) * 0.75) - 0.14 * lift * amp;
+    const ws = touch(`wing_${side}_shoulder`);
+    if (ws) ws.rotation.z += (side === 'L' ? -1 : 1) * 0.16 * bob * amp;
+  }
+  for (const j of touched) commitJoint(j);
+}
+
+function wrapHenWalkGait(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateHen(t, clip = 'idle', params) {
+    const res = baseAnimate(t, clip, params);
+    if (res === false) return false;
+    applyHenWalkGait(handle.joints, t, clip);
+    return res;
+  };
+  handle.bindMotion = function bindHenMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    const jmap = toJointMap(driver.handle.joints);
+    driver.update = function updateHen(t, clip = 'idle', params) {
+      const res = baseUpdate(t, clip, params);
+      if (res === false) return false;
+      applyHenWalkGait(jmap, t, clip);
+      return res;
+    };
+    return driver;
+  };
   return handle;
 }
 

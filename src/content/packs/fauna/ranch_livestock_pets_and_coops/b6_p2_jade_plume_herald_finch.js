@@ -35,6 +35,7 @@ import {
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c8_rnch_jade_plume_herald_finch';
 export const PACK_ID = 'pack_c8_ranch_livestock_pets_and_coops';
@@ -69,8 +70,8 @@ const ORAL_TONGUE = 0xe69098;
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'perch',
-  strideHz: 2.55,
-  sway: 0.036,
+  strideHz: 1.56,
+  sway: 0.068,
   lateral: 0.015,
   counter: 0.052,
   tailLag: 0.34,
@@ -139,6 +140,21 @@ export const MOTION_FIT = Object.freeze({
  * 3. Continuous Plump Songbird Axial Profile (Tail Base -> Crown -> Beak)
  * ========================================================================== */
 
+const FINCH_JOINT_LIMITS = Object.freeze({
+  neck: jointLimits('neck', false, { rx: [-0.48, 0.54], ry: [-0.52, 0.52], rz: [-0.24, 0.24], bend: 0.54 }),
+  head: jointLimits('head', false, { rx: [-0.46, 0.52], ry: [-0.6, 0.6], rz: [-0.28, 0.28], bend: 0.56 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.4], ry: [0, 0], rz: [0, 0] }),
+  tail: jointLimits('tail', false, { rx: [-0.45, 0.45], ry: [-0.34, 0.34], rz: [-0.22, 0.22] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.5, 0.5], ry: [-0.55, 0.55], rz: [-1.1, 1.1] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.5, 0.5], ry: [-0.55, 0.55], rz: [-1.1, 1.1] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-0.9, 0.9] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-0.9, 0.9] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.36, 0.36], ry: [-0.55, 0.55], rz: [-0.85, 0.85] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.36, 0.36], ry: [-0.55, 0.55], rz: [-0.85, 0.85] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.3, 0.3], ry: [-0.5, 0.5], rz: [-0.7, 0.7] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.3, 0.3], ry: [-0.5, 0.5], rz: [-0.7, 0.7] }),
+});
+
 const BODY_PROFILE = axialProfile([
   [-16, 12.0, 3.0, 2.8],
   [-10, 15.0, 6.2, 5.8],
@@ -146,8 +162,9 @@ const BODY_PROFILE = axialProfile([
   [6, 21.5, 7.2, 7.0],
   [10, 26.5, 5.2, 5.0],
   [13, 30.2, 5.4, 5.2],
-  [17, 29.8, 3.2, 3.0],
-  [22, 29.2, 0.9, 1.0],
+  [17, 29.8, 2.8, 2.7],
+  [20, 29.4, 1.5, 1.6],
+  [23, 29.1, 0.55, 0.65],
 ]);
 
 const MOUTH_LIP = (z) => 29.0 - Math.max(0, (z - 16) * 0.04);
@@ -202,40 +219,6 @@ function fillTaperedTube(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn) {
   }
 }
 
-function fillFinchWingPanel(point, sx, x0, x1, yBase, zLead, chordStart, chordEnd, isPrimaryTip) {
-  const xMin = Math.min(x0, x1);
-  const xMax = Math.max(x0, x1);
-  const span = Math.max(1, xMax - xMin);
-  for (let x = xMin; x <= xMax; x += 1) {
-    const t = sx > 0 ? (x - xMin) / span : (xMax - x) / span;
-    const chord = Math.round(chordStart + (chordEnd - chordStart) * t);
-    const camY = Math.round(yBase + Math.sin(t * Math.PI) * 0.8);
-    const leadZ = Math.round(zLead - t * (isPrimaryTip ? 3.0 : 1.2));
-
-    for (let cz = 0; cz <= chord; cz += 1) {
-      const z = leadZ - cz;
-      const zt = cz / Math.max(1, chord);
-      if (isPrimaryTip && t > 0.55 && zt > 0.58 && ((x + cz) % 3 === 0)) continue;
-      const thick = zt < 0.28 ? 2 : 1;
-      for (let dy = 0; dy < thick; dy += 1) {
-        const py = camY - dy;
-        let col;
-        if (isPrimaryTip || zt > 0.62) {
-          col = FEATHER_SLATE_TIP(x, py, z);
-        } else if (zt > 0.36 && zt < 0.5) {
-          // Pale gold songbird wingbar accent
-          col = FEATHER_CREAM_GOLD(x, py, z);
-        } else if (zt > 0.25) {
-          col = FEATHER_FOREST(x, py, z);
-        } else {
-          col = FEATHER_JADE(x, py, z);
-        }
-        point(x, py, z, col);
-      }
-    }
-  }
-}
-
 /* ============================================================================
  * 5. Articulated Jade-Plume Dawn Finch Rig Builder (Lazy)
  * ========================================================================== */
@@ -244,7 +227,7 @@ export function build(ctx = {}) {
   const mouth = oralSculpt(BODY_PROFILE, {
     hinge: [0, 28.8, 16],
     lip: MOUTH_LIP,
-    tip: 22,
+    tip: 23,
     skin: shadeFinchPlumage,
     gum: ORAL_GUM,
     palate: ORAL_PALATE,
@@ -261,6 +244,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
+    limits: FINCH_JOINT_LIMITS,
     oral: mouth.meta,
     solve(n, t, clip) {
       const isAir =
@@ -272,51 +256,18 @@ export function build(ctx = {}) {
       const isSing = clip === 'roar' || clip === 'special';
       const isPeck = clip === 'graze' || clip === 'attack_bite';
 
-      if (n.name.startsWith('wing_')) {
-        const s = n.name.includes('_R_') ? 1 : -1;
-        if (isAir || clip === 'attack_wing_gust') {
-          const flap =
-            clip === 'fly_glide' || clip === 'bank'
-              ? 0.08 * Math.sin(t * 2.0)
-              : 0.62 * Math.sin(t * 13.0);
-          if (n.name.endsWith('_shoulder')) {
-            n.rotation.z += s * flap;
-          } else if (n.name.endsWith('_inner')) {
-            n.rotation.z += s * flap * 0.55;
-          } else if (n.name.endsWith('_wrist')) {
-            n.rotation.z += s * (flap * 0.4 - 0.08);
-          } else if (n.name.endsWith('_tip')) {
-            n.rotation.z += s * flap * 0.25;
-          }
-        } else {
-          // Neatly folded plump songbird wings tucked along flanks
-          if (n.name.endsWith('_shoulder')) {
-            n.rotation.y -= s * 1.22;
-            n.rotation.z -= s * 0.62;
-          } else if (n.name.endsWith('_inner')) {
-            n.rotation.y += s * 0.28;
-          } else if (n.name.endsWith('_wrist')) {
-            n.rotation.y -= s * 0.46;
-            n.rotation.z -= s * 0.14;
-          } else if (n.name.endsWith('_tip')) {
-            n.rotation.y -= s * 0.18;
-          }
-        }
-      } else if (n.name === 'head') {
+      if (n.name === 'head') {
         if (isSing) {
-          // Joyful dawn-herald tilted singing head
           n.rotation.x -= 0.28 + 0.08 * Math.sin(t * 9.0);
         } else if (isPeck) {
           n.rotation.x += 0.48 * Math.pow(0.5 + 0.5 * Math.sin(t * 8.0), 2);
         } else if (!isAir) {
-          // Quick curious finch head-tilts
           n.rotation.y += 0.24 * Math.sin(t * 2.4);
           n.rotation.z += 0.1 * Math.cos(t * 1.9);
         }
       } else if (n.name === 'jaw' && (isSing || isPeck)) {
         n.rotation.x += (isSing ? 0.34 : 0.2) * (0.5 + 0.5 * Math.sin(t * (isSing ? 11.0 : 8.0)));
       } else if (n.name === 'tail' && (isSing || clip === 'idle')) {
-        // Classic songbird tail-bobbing while perched or trilling
         n.rotation.x += 0.1 * Math.sin(t * (isSing ? 7.5 : 2.8));
       }
     },
@@ -337,11 +288,17 @@ export function build(ctx = {}) {
     neckToHeadPlug.draw(loft, FEATHER_JADE);
   });
 
-  // 3. Head: Vivid Jade Crown Crest, Glossy Ringed Eyes & Conical Upper Beak
-  add('head', 'neck', [0, 30, 12], [-7, 25, 8], [7, 38, 23], ({ point, loft }) => {
-    loft(BODY_PROFILE, 12, 22, mouth.upper);
-    mouth.dentition({ point }, true);
+  // 3. Head: Vivid Jade Crown Crest, Glossy Ringed Eyes & Crisp Conical Ivory Upper Beak
+  add('head', 'neck', [0, 30, 12], [-7, 25, 8], [7, 38, 25], ({ point, loft }) => {
+    loft(BODY_PROFILE, 12, 23, (x, y, z, v, u) => {
+      if (z >= 17 && y < MOUTH_LIP(z)) return null;
+      return shadeFinchPlumage(x, y, z, v, u);
+    });
     headToNeckPlug.draw(loft, FEATHER_JADE);
+    // Sharp pointed ivory-gold conical beak tip
+    point(0, 29, 23, BEAK_TIP(0, 29, 23));
+    point(0, 29, 24, BEAK_TIP(0, 29, 24));
+    point(0, 30, 22, BEAK_IVORY(0, 30, 22));
 
     // Jaunty emerald crown crest plume on top of head
     fillTaperedTube(point, 0, 35, 13, 0, 37, 10, 1.4, 0.7, (x, y, z) =>
@@ -363,11 +320,14 @@ export function build(ctx = {}) {
     }
   });
 
-  // 4. Jaw: Articulated Lower Seed-Cracking Beak Mandible
-  add('jaw', 'head', [0, 29, 16], [-3, 27, 15], [3, 30, 22], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
-    loft(BODY_PROFILE, 16, 22, mouth.lower);
-    mouth.dentition({ point }, false);
+  // 4. Jaw: Compact Tapered Lower Seed-Cracking Beak Mandible (no oversized condyle or teeth)
+  add('jaw', 'head', [0, 29, 16], [-3, 27, 16], [3, 30, 23], ({ point, rod, loft }) => {
+    rod([[-0.7, 28.8, 16, 0.6], [0.7, 28.8, 16, 0.6]], BEAK_TIP(0, 29, 16));
+    loft(BODY_PROFILE, 17, 22, (x, y, z) => {
+      if (y >= MOUTH_LIP(z)) return null;
+      return z >= 20 ? BEAK_TIP(x, y, z) : BEAK_IVORY(x, y, z);
+    });
+    point(0, 29, 22, BEAK_TIP(0, 29, 22));
   });
 
   // 5. Notched / Forked Finch Tail Feathers (`tail`)
@@ -389,58 +349,107 @@ export function build(ctx = {}) {
     }
   });
 
-  // 6. Strict 4-Segment Folding Songbird Wings (`wing_{L,R}_shoulder -> inner -> wrist -> tip`)
+  // 6. Solid 4-Segment Folded Songbird Wings hugging the torso flanks along -Z
   for (const [sideName, sx] of [
     ['L', -1],
     ['R', 1],
   ]) {
-    const shX = sx * 8;
-    const inX = sx * 12;
-    const wrX = sx * 20;
-    const tpX = sx * 27;
-    const endX = sx * 34;
-
+    const xPad = (a, b) => (sx < 0 ? [-b, -a] : [a, b]);
+    const [sx0, sx1] = xPad(5, 11);
     add(
       `wing_${sideName}_shoulder`,
       'torso',
-      [shX, 20, 3],
-      [Math.min(shX, inX) - 2, 15, -8],
-      [Math.max(shX, inX) + 2, 24, 7],
+      [sx * 7, 21, 3],
+      [sx0, 15, -3],
+      [sx1, 26, 8],
       ({ point }) => {
-        fillFinchWingPanel(point, sx, shX, inX, 21, 4, 8, 9, false);
+        fillTaperedTube(point, sx * 7.2, 21.8, 4.5, sx * 8.4, 20.6, -1.0, 2.5, 2.3, (x, y, z) =>
+          y >= 22 ? FEATHER_EMERALD(x, y, z) : FEATHER_JADE(x, y, z),
+        );
       },
     );
 
+    const [ix0, ix1] = xPad(5, 12);
     add(
       `wing_${sideName}_inner`,
       `wing_${sideName}_shoulder`,
-      [inX, 20, 2],
-      [Math.min(inX, wrX) - 2, 15, -10],
-      [Math.max(inX, wrX) + 2, 24, 6],
+      [sx * 8, 19, -2],
+      [ix0, 12, -11],
+      [ix1, 24, 3],
       ({ point }) => {
-        fillFinchWingPanel(point, sx, inX, wrX, 21, 3, 9, 9, false);
+        fillTaperedTube(point, sx * 8.2, 20.2, 0.0, sx * 8.6, 18.8, -8.5, 2.0, 1.8, (x, y, z) =>
+          FEATHER_JADE(x, y, z),
+        );
+        for (let z = -10; z <= 1; z += 1) {
+          const t = (1 - z) / 11;
+          const yTop = Math.round(22.0 - t * 3.0);
+          const yBot = Math.round(14.5 - t * 2.2);
+          const xCenter = Math.round(sx * (8.6 + Math.sin(t * Math.PI) * 0.7));
+          const isGoldBar = z === -3 || z === -4;
+          for (let y = yBot; y <= yTop; y += 1) {
+            for (let dx = -1; dx <= 1; dx += 1) {
+              const col = isGoldBar
+                ? FEATHER_CREAM_GOLD(xCenter + dx, y, z)
+                : y === yBot
+                  ? FEATHER_FOREST(xCenter + dx, y, z)
+                  : y >= yTop - 1
+                    ? FEATHER_EMERALD(xCenter + dx, y, z)
+                    : FEATHER_JADE(xCenter + dx, y, z);
+              point(xCenter + dx, y, z, col);
+            }
+          }
+        }
       },
     );
 
+    const [wx0, wx1] = xPad(4, 11);
     add(
       `wing_${sideName}_wrist`,
       `wing_${sideName}_inner`,
-      [wrX, 20, 2],
-      [Math.min(wrX, tpX) - 2, 15, -10],
-      [Math.max(wrX, tpX) + 2, 24, 5],
+      [sx * 8, 17, -9],
+      [wx0, 10, -18],
+      [wx1, 21, -6],
       ({ point }) => {
-        fillFinchWingPanel(point, sx, wrX, tpX, 21, 2, 9, 7, false);
+        for (let z = -17; z <= -8; z += 1) {
+          const t = (-8 - z) / 9;
+          const yTop = Math.round(19.2 - t * 2.8);
+          const yBot = Math.round(12.8 - t * 1.8);
+          const xCenter = Math.round(sx * (8.2 - t * 2.2));
+          for (let y = yBot; y <= yTop; y += 1) {
+            for (let dx = -1; dx <= 1; dx += 1) {
+              const col =
+                y === yTop && t < 0.5
+                  ? FEATHER_CREAM_GOLD(xCenter + dx, y, z)
+                  : (y + z) % 2 === 0
+                    ? FEATHER_SLATE_TIP(xCenter + dx, y, z)
+                    : FEATHER_FOREST(xCenter + dx, y, z);
+              point(xCenter + dx, y, z, col);
+            }
+          }
+        }
       },
     );
 
+    const [tx0, tx1] = xPad(2, 9);
     add(
       `wing_${sideName}_tip`,
       `wing_${sideName}_wrist`,
-      [tpX, 20, 1],
-      [Math.min(tpX, endX) - 2, 16, -9],
-      [Math.max(tpX, endX) + 2, 23, 3],
+      [sx * 6, 15, -16],
+      [tx0, 9, -24],
+      [tx1, 18, -13],
       ({ point }) => {
-        fillFinchWingPanel(point, sx, tpX, endX, 21, 1, 6, 3, true);
+        for (let z = -23; z <= -15; z += 1) {
+          const t = (-15 - z) / 8;
+          const yTop = Math.round(16.6 - t * 2.4);
+          const yBot = Math.round(11.6 - t * 1.4);
+          const xCenter = Math.round(sx * (6.2 - t * 3.2));
+          const halfThick = t > 0.65 ? 0 : 1;
+          for (let y = yBot; y <= yTop; y += 1) {
+            for (let dx = -halfThick; dx <= halfThick; dx += 1) {
+              point(xCenter + dx, y, z, FEATHER_SLATE_TIP(xCenter + dx, y, z));
+            }
+          }
+        }
       },
     );
   }
@@ -511,6 +520,79 @@ export function build(ctx = {}) {
 
   const handle = builder.complete();
   handle.groundOffsetY = 0;
+  return wrapFinchHopGait(handle);
+}
+
+function toJointMap(src) {
+  if (!Array.isArray(src)) return src;
+  const map = Object.create(null);
+  for (const j of src) map[j.name] = j;
+  return map;
+}
+
+function applyFinchHopGait(joints, t, clip) {
+  const key = typeof clip === 'string' ? clip : 'idle';
+  if (key !== 'walk' && key !== 'run' && key !== 'prowl' && key !== 'backstep') return;
+  const speed = key === 'run' ? 1.55 : key === 'prowl' ? 0.68 : key === 'backstep' ? -0.75 : 1.0;
+  const amp = key === 'prowl' ? 0.65 : key === 'run' ? 1.2 : 1.0;
+  const phi = t * Math.PI * 2 * MOTION_PROFILE.strideHz * speed + 4.65;
+  const u = 0.5 + 0.5 * Math.sin(phi);
+  const arc = Math.sin(u * Math.PI);
+  const touched = [];
+  const touch = (name) => {
+    const j = joints[name];
+    if (j) touched.push(j);
+    return j;
+  };
+  const torso = touch('torso');
+  if (torso) {
+    torso.position.y = torso.pivotLocal.y + (0.003 + 0.046 * Math.pow(u, 1.05)) * amp;
+    torso.rotation.x = (-0.30 * arc + 0.10 * u * u) * amp;
+    torso.rotation.z = 0.08 * Math.cos(phi) * amp * u;
+  }
+  const neck = touch('neck');
+  if (neck) neck.rotation.x = (-0.10 * (1 - u) + 0.16 * u) * amp;
+  const head = touch('head');
+  if (head) {
+    head.rotation.x = (0.10 * (1 - u) - 0.14 * arc) * amp;
+    head.rotation.z = 0.12 * Math.cos(phi) * amp;
+  }
+  const tail = touch('tail');
+  if (tail) tail.rotation.x = (-0.30 * (1 - u) + 0.38 * u) * amp;
+  for (const [side, s] of [['L', -1], ['R', 1]]) {
+    const up = touch(`leg_${side}_upper`);
+    const lo = touch(`leg_${side}_lower`);
+    const ft = touch(`foot_${side}`);
+    if (up) up.rotation.x = -0.72 * u * amp;
+    if (lo) lo.rotation.x = 0.86 * u * amp;
+    if (ft) ft.rotation.x = -0.34 * u * amp;
+    const ws = touch(`wing_${side}_shoulder`);
+    if (ws) ws.rotation.z += s * 0.28 * arc * amp;
+  }
+  for (const j of touched) commitJoint(j);
+}
+
+function wrapFinchHopGait(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateFinch(t, clip = 'idle', params) {
+    const res = baseAnimate(t, clip, params);
+    if (res === false) return false;
+    applyFinchHopGait(handle.joints, t, clip);
+    return res;
+  };
+  handle.bindMotion = function bindFinchMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    const jmap = toJointMap(driver.handle.joints);
+    driver.update = function updateFinch(t, clip = 'idle', params) {
+      const res = baseUpdate(t, clip, params);
+      if (res === false) return false;
+      applyFinchHopGait(jmap, t, clip);
+      return res;
+    };
+    return driver;
+  };
   return handle;
 }
 

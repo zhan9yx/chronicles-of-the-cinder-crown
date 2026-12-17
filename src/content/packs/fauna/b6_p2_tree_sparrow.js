@@ -25,7 +25,7 @@ import {
   loftSocketPlug,
 } from '../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../core/creature_motion/JointConstraints.js';
 import { NaturalFaunaSizeTierArchetypeBase } from '../../../registry/PolymorphicBaseClasses.js';
 import { CONTRACT_VERSION } from '../../../contracts/validators.js';
 
@@ -96,36 +96,36 @@ function shadeSparrowHead(x, y, z) {
   const ax = Math.abs(x);
   const n = hash3(x, y, z);
 
-  // Conical dark horn-slate seed-eating bill (z >= 23)
-  if (z >= 23) {
-    if (z >= 27) return PAL.beakDark;
-    if (y >= 27) return PAL.beakDark;
-    return z <= 24 ? PAL.beakBase : PAL.beakMid;
+  // Conical dark horn-slate seed-eating bill (z >= 22)
+  if (z >= 22) {
+    if (z >= 26) return PAL.beakDark;
+    if (y >= 26) return PAL.beakDark;
+    return z <= 22 ? PAL.beakBase : PAL.beakMid;
   }
 
-  // Deep chestnut-brown crown & nape (upper cap y >= 30, or rear crown y >= 28 && z <= 14)
-  if (y >= 30 || (y >= 28 && z <= 14)) {
+  // Deep chestnut-brown crown & nape (upper cap y >= 29, or rear crown y >= 27 && z <= 14)
+  if (y >= 29 || (y >= 27 && z <= 14)) {
     if (n > 0.65) return PAL.crownWarm;
     return n > 0.3 ? PAL.crownMid : PAL.crownDark;
   }
 
-  // Signature black throat bib on front-under chin (z >= 14, y <= 24, |x| <= 4)
-  if (z >= 14 && y <= 24 && ax <= 4) {
+  // Signature black throat bib on front-under chin (z >= 14, y <= 24, |x| <= 3)
+  if (z >= 14 && y <= 24 && ax <= 3) {
     return n > 0.72 ? PAL.bibCharcoal : PAL.spotBlack;
   }
 
   // Black lore line between eye and beak base
-  if (z >= 20 && z <= 22 && y >= 27 && y <= 29 && ax >= 3) {
+  if (z >= 19 && z <= 21 && y >= 26 && y <= 28 && ax >= 2) {
     return PAL.spotBlack;
   }
 
   // Signature jet-black ear spot centered on snow-white cheek
-  if (ax >= 5 && y >= 25 && y <= 28 && z >= 15 && z <= 18) {
+  if (ax >= 4 && y >= 24 && y <= 27 && z >= 14 && z <= 17) {
     return PAL.spotBlack;
   }
 
   // Snow-white cheeks & neck sides
-  if (y >= 23 && y <= 29) {
+  if (y >= 22 && y <= 28) {
     return n > 0.25 ? PAL.cheekWhite : PAL.cheekCream;
   }
 
@@ -167,8 +167,8 @@ function shadeSparrowBody(x, y, z, v = 0) {
 export const SPARROW_MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'perch',
-  strideHz: 3.1,
-  sway: 0.06,
+  strideHz: 1.56,
+  sway: 0.075,
   lateral: 0.045,
   counter: 0.04,
   tailLag: 0.36,
@@ -201,22 +201,32 @@ export const SPARROW_AVAILABLE_ACTIONS = Object.freeze([
 
 export const SPARROW_JOINT_LIMITS = Object.freeze({
   neck_0: jointLimits('neck_0', false, { rx: [-0.5, 0.6], ry: [-0.75, 0.75], rz: [-0.3, 0.3] }),
-  head: jointLimits('head', false, { rx: [-0.4, 0.5], ry: [-0.65, 0.65], rz: [-0.28, 0.28] }),
-  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.45, 0.45], ry: [-0.55, 0.55], rz: [-1.15, 0.95] }),
-  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.45, 0.45], ry: [-0.55, 0.55], rz: [-0.95, 1.15] }),
+  head: jointLimits('head', false, { rx: [-0.45, 0.55], ry: [-0.65, 0.65], rz: [-0.28, 0.28] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.42], ry: [0, 0], rz: [0, 0] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.45, 0.45], ry: [-0.35, 0.35], rz: [-0.22, 0.22] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.5, 0.5], ry: [-0.55, 0.55], rz: [-1.15, 1.15] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.5, 0.5], ry: [-0.55, 0.55], rz: [-1.15, 1.15] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-0.9, 0.9] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-0.9, 0.9] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.36, 0.36], ry: [-0.56, 0.56], rz: [-0.85, 0.85] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.36, 0.36], ry: [-0.56, 0.56], rz: [-0.85, 0.85] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.3, 0.3], ry: [-0.5, 0.5], rz: [-0.7, 0.7] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.3, 0.3], ry: [-0.5, 0.5], rz: [-0.7, 0.7] }),
 });
 
-// Continuous plump songbird axial profile [z, centreY, rx, ry] from notched tail (-24) to conical bill (+29)
+// Continuous plump songbird axial profile [z, centreY, rx, ry] from notched tail (-24) to compact conical bill (+27)
 const SPARROW_SECTIONS = axialProfile([
   [-24, 18.0, 3.2, 2.0],
   [-15, 15.5, 6.2, 5.4],
   [-6, 15.0, 9.4, 8.4],
   [4, 17.0, 9.8, 9.0],
-  [11, 23.0, 7.4, 7.2],
-  [16, 27.5, 7.6, 7.4],
-  [22, 27.2, 6.2, 6.2],
-  [27, 26.8, 4.8, 4.8],
-  [31, 26.4, 3.0, 2.8],
+  [11, 23.0, 6.8, 6.6],
+  [15, 27.2, 6.6, 6.4],
+  [19, 27.0, 5.4, 5.2],
+  [21, 26.2, 3.4, 3.2],
+  [23, 25.8, 1.9, 1.9],
+  [25, 25.4, 1.1, 1.1],
+  [27, 25.2, 0.55, 0.6],
 ]);
 
 // Bipedal avian motionFit (MotionFit supports bipedal L/R leg contacts via 'humanoid' + beak anchor)
@@ -246,7 +256,7 @@ export const SPARROW_MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'muzzle',
       bone: 'head',
-      at: Object.freeze([0, 0.0, 0.11]),
+      at: Object.freeze([0, -0.008, 0.096]),
       ...FIT_FRAME,
     }),
   ]),
@@ -270,11 +280,12 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
 }
 
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 26, 13];
+  const jawHinge = [0, 25, 20];
+  const mouthLip = (z) => 25.5 - 0.06 * Math.max(0, z - 20);
   const mouth = oralSculpt(SPARROW_SECTIONS, {
     hinge: jawHinge,
-    lip: () => 27,
-    tip: 30,
+    lip: mouthLip,
+    tip: 27,
     baleen: false,
     skin: shadeSparrowHead,
     gum: PAL.gum,
@@ -290,45 +301,7 @@ export function buildVisual(ctx = {}) {
     motionProfile: ctx.motionProfile ?? SPARROW_MOTION_PROFILE,
     availableActions: ctx.availableActions ?? SPARROW_AVAILABLE_ACTIONS,
     solve(n, t, clip) {
-      const isFly =
-        clip === 'fly' ||
-        clip === 'fly_flap' ||
-        clip === 'takeoff' ||
-        clip === 'attack_wing_gust';
-      const isGlide = clip === 'fly_glide';
-      const isHop = clip === 'hop' || clip === 'walk' || clip === 'run';
       const isChirp = clip === 'chirp' || clip === 'special';
-
-      // Agile 4-segment wing kinematics
-      if (n.name.startsWith('wing_')) {
-        const s = n.side;
-        const beat = isFly ? Math.sin(t * 14.0) : isGlide ? 0.08 * Math.sin(t * 2.5) : 0.04 * Math.sin(t * 3.5);
-        if (n.name.endsWith('_shoulder')) {
-          n.rotation.z = s * (isFly ? 0.62 * beat : isGlide ? 0.14 : -0.14 + 0.05 * beat);
-        } else if (n.name.endsWith('_inner')) {
-          n.rotation.z = s * (isFly ? 0.5 * Math.sin(t * 14.0 - 0.42) : 0);
-        } else if (n.name.endsWith('_wrist')) {
-          n.rotation.z = s * (isFly ? 0.44 * Math.sin(t * 14.0 - 0.84) : 0);
-        } else if (n.name.endsWith('_tip')) {
-          n.rotation.z = s * (isFly ? 0.38 * Math.sin(t * 14.0 - 1.26) : 0);
-        }
-      }
-
-      // Light sparrow hop bounce & tail flick
-      if (isHop && n.name === 'pelvis') {
-        const bounce = Math.abs(Math.sin(t * 7.5));
-        n.position.y += bounce * 0.025;
-        n.rotation.x += 0.08 * Math.sin(t * 7.5);
-      }
-      if (n.name === 'tail_0') {
-        n.rotation.x = isChirp
-          ? 0.16 * Math.sin(t * 10.0)
-          : isHop
-            ? 0.12 * Math.sin(t * 7.5)
-            : 0.05 * Math.sin(t * 2.4);
-      }
-
-      // Expressive songbird chirp beak & head tilt
       if (isChirp && n.name === 'jaw') {
         n.rotation.x = 0.26 * Math.max(0, Math.sin(t * 14.0));
       }
@@ -372,7 +345,7 @@ export function buildVisual(ctx = {}) {
           const [cy, w, h] = SPARROW_SECTIONS(pivot);
           const hubR = Math.max(2.0, Math.min(w, h) - 0.8);
           const dir = isTail ? 1 : -1;
-          const pZ = Math.max(-24, Math.min(31, pivot + dir * 3));
+          const pZ = Math.max(-24, Math.min(27, pivot + dir * 3));
           const [pCy] = SPARROW_SECTIONS(pZ);
           rod(
             [
@@ -420,164 +393,166 @@ export function buildVisual(ctx = {}) {
     );
   }
 
-  // 2. HEAD: Chestnut crown, white cheeks, jet-black ear spot, black bib + conical upper beak (`oralSculpt.upper`)
+  // 2. HEAD: Chestnut crown, white cheeks, jet-black ear spot, black bib + compact conical upper beak
   const headPlug = loftSocketPlug(SPARROW_SECTIONS, 14, -1, 0.36, 2);
   part(
     'head',
     'neck_0',
     [0, 26, 14],
-    [evenLo(-11), evenLo(19), evenLo(Math.min(9, headPlug.from))],
-    [11, 36, 33],
+    [evenLo(-9), evenLo(19), evenLo(Math.min(9, headPlug.from))],
+    [9, 36, 29],
     ({ point, loft }) => {
       headPlug.draw(loft, PAL.crownDark);
-      // Solid cranial throat housing behind jaw hinge (zero throat tear)
-      fillEllipsoid(point, 0, 27, 12, 9.4, 8.0, 6.8, (x, y, z) => (z <= jawHinge[2] ? PAL.throat : null));
-
-      loft(SPARROW_SECTIONS, 14, 31, (x, y, z, v, u, depth) => {
-        if (z >= jawHinge[2] && z <= 30) {
-          return mouth.upper(x, y, z, v, u, depth);
+      // Compact internal throat core tucked strictly behind the beak base
+      for (let z = 18; z <= jawHinge[2]; z++) {
+        for (let x = -1; x <= 1; x++) {
+          for (let y = 24; y <= 26; y++) {
+            point(x, y, z, PAL.throat);
+          }
         }
+      }
+
+      loft(SPARROW_SECTIONS, 14, 27, (x, y, z) => {
+        if (z >= 21 && y < mouthLip(z)) return null;
         return shadeSparrowHead(x, y, z);
       });
 
-      mouth.dentition({ point }, true);
+      // Crisp short conical upper beak tip
+      point(0, 25, 27, PAL.beakDark);
+      point(0, 26, 26, PAL.beakDark);
 
       // Bright glossy black songbird eyes with crisp catchlight
       for (const s of [-1, 1]) {
-        point(s * 6, 29, 19, PAL.eyeDark);
-        point(s * 6, 30, 19, PAL.eyeDark);
-        point(s * 6, 30, 20, PAL.eyeGlint);
+        point(s * 5, 28, 18, PAL.eyeDark);
+        point(s * 5, 29, 18, PAL.eyeDark);
+        point(s * 5, 29, 19, PAL.eyeGlint);
       }
     }
   );
 
-  // 3. JAW: Independent hinged lower conical seed-eating bill (`oralSculpt.lower` + condyle)
+  // 3. JAW: Compact hinged lower conical seed-eating bill (no oversized condyle or teeth)
   part(
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-9), evenLo(19), evenLo(11)],
-    [9, 30, 32],
+    [evenLo(-4), evenLo(22), evenLo(19)],
+    [4, 27, 27],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
-      loft(SPARROW_SECTIONS, jawHinge[2], 30, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
+      rod(
+        [
+          [-0.9, jawHinge[1], jawHinge[2], 0.7],
+          [0.9, jawHinge[1], jawHinge[2], 0.7],
+        ],
+        PAL.beakBase
       );
-      mouth.dentition({ point }, false);
+      loft(SPARROW_SECTIONS, 21, 26, (x, y, z) => {
+        if (y >= mouthLip(z)) return null;
+        return z >= 25 ? PAL.beakDark : z >= 23 ? PAL.beakMid : PAL.beakBase;
+      });
+      point(0, 25, 26, PAL.beakDark);
     }
   );
 
-  // 4. STRICT 4-SEGMENT AVIAN WINGS: wing_L/R_shoulder -> inner -> wrist -> tip
-  // Warm chestnut coverts, crisp white/cream double wing-bars, dark sepia primaries.
+  // 4. SOLID 4-SEGMENT FOLDED AVIAN WINGS: wing_L/R_shoulder -> inner -> wrist -> tip
+  // Sculpted folded snugly along the -Z flanks with chestnut coverts, pale double wing-bars & sepia primaries.
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const x0 = s * 8;
-    const x1 = s * 15;
-    const x2 = s * 23;
-    const x3 = s * 30;
-    const x4 = s * 36;
+    const xPad = (a, b) => (s < 0 ? [-b, -a] : [a, b]);
 
-    // Segment 1: wing shoulder (warm chestnut lesser coverts)
+    // Segment 1: wing shoulder (plump warm chestnut lesser coverts)
+    const [sx0, sx1] = xPad(6, 13);
     part(
       `wing_${side}_shoulder`,
       'torso',
-      [x0, 19, 3],
-      [evenLo(Math.min(x0, x1) - 3), evenLo(14), evenLo(-5)],
-      [Math.max(x0, x1) + 3, 23, 8],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x0, 19, 3, 2.5],
-            [x1, 19, 1, 2.2],
-          ],
-          PAL.wingCovert
+      [s * 8, 19, 3],
+      [evenLo(sx0), evenLo(13), evenLo(-4)],
+      [sx1, 24, 9],
+      ({ point }) => {
+        fillEllipsoid(point, s * 9.0, 19.2, 2.2, 2.8, 3.8, 4.6, (x, y) =>
+          y >= 20 ? PAL.wingCovert : PAL.backWarm
         );
-        for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) {
-          for (let z = -2; z <= 5; z++) {
-            const col = z === -2 ? PAL.wingBar : z <= 0 ? PAL.wingCovert : PAL.backWarm;
-            point(x, 18, z, PAL.flightEdge);
-            point(x, 19, z, col);
-          }
-        }
       }
     );
 
-    // Segment 2: wing inner (displays crisp pale double wing-bars & warm streaked median coverts)
+    // Segment 2: wing inner (solid layered coverts with crisp pale double wing-bars)
+    const [ix0, ix1] = xPad(7, 14);
     part(
       `wing_${side}_inner`,
       `wing_${side}_shoulder`,
-      [x1, 19, 1],
-      [evenLo(Math.min(x1, x2) - 3), evenLo(14), evenLo(-9)],
-      [Math.max(x1, x2) + 3, 23, 6],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x1, 19, 1, 2.0],
-            [x2, 19, 0, 1.8],
-          ],
-          PAL.wingCovert
-        );
-        for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
-          for (let z = -6; z <= 3; z++) {
-            let col = PAL.flightDark;
-            if (z === 1 || z === -2) col = PAL.wingBar;
-            else if (z >= 2) col = PAL.wingCovert;
-            else if (z >= -1) col = (x & 1) === 0 ? PAL.backStreak : PAL.flightEdge;
-            point(x, 18, z, col);
-            point(x, 19, z, col);
+      [s * 10, 18, -2],
+      [evenLo(ix0), evenLo(11), evenLo(-11)],
+      [ix1, 23, 3],
+      ({ point }) => {
+        fillEllipsoid(point, s * 10.0, 18.2, -1.6, 2.2, 3.0, 2.8, PAL.wingCovert);
+        for (let z = -10; z <= 1; z++) {
+          const t = (1 - z) / 11;
+          const yTop = Math.round(21.2 - t * 2.8);
+          const yBot = Math.round(14.2 - t * 2.2);
+          const xCenter = Math.round(s * (10.4 + Math.sin(t * Math.PI) * 0.8));
+          const isBar = z === -2 || z === -6;
+          for (let y = yBot; y <= yTop; y++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              const col = isBar
+                ? PAL.wingBar
+                : y === yBot
+                  ? PAL.backStreak
+                  : y >= yTop - 1
+                    ? PAL.wingCovert
+                    : (z & 1) === 0
+                      ? PAL.flightEdge
+                      : PAL.backWarm;
+              point(xCenter + dx, y, z, col);
+            }
           }
         }
       }
     );
 
-    // Segment 3: wing wrist (outer pale wing-bar tip & secondary flight feathers)
+    // Segment 3: wing wrist (solid streaked secondary flight feathers tapering toward rump)
+    const [wx0, wx1] = xPad(6, 13);
     part(
       `wing_${side}_wrist`,
       `wing_${side}_inner`,
-      [x2, 19, 0],
-      [evenLo(Math.min(x2, x3) - 3), evenLo(14), evenLo(-10)],
-      [Math.max(x2, x3) + 3, 23, 5],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x2, 19, 0, 1.7],
-            [x3, 19, -2, 1.4],
-          ],
-          PAL.flightDark
-        );
-        for (let x = Math.min(x2, x3); x <= Math.max(x2, x3); x++) {
-          const t = Math.abs(x - x2) / Math.max(1, Math.abs(x3 - x2));
-          const zMin = Math.round(-7 + t * 2);
-          for (let z = zMin; z <= 2; z++) {
-            const col = z === 1 ? PAL.wingBar : z <= -3 ? PAL.flightDark : PAL.flightEdge;
-            point(x, 18, z, col);
-            point(x, 19, z, col);
+      [s * 10, 16, -9],
+      [evenLo(wx0), evenLo(10), evenLo(-18)],
+      [wx1, 21, -6],
+      ({ point }) => {
+        fillEllipsoid(point, s * 9.8, 16.4, -8.8, 2.0, 2.5, 2.4, PAL.flightEdge);
+        for (let z = -17; z <= -8; z++) {
+          const t = (-8 - z) / 9;
+          const yTop = Math.round(18.8 - t * 2.2);
+          const yBot = Math.round(13.2 - t * 1.4);
+          const xCenter = Math.round(s * (9.6 - t * 2.2));
+          for (let y = yBot; y <= yTop; y++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              const col = y === yTop ? PAL.wingBar : (y + z) % 2 === 0 ? PAL.flightDark : PAL.flightEdge;
+              point(xCenter + dx, y, z, col);
+            }
           }
         }
       }
     );
 
-    // Segment 4: wing tip (tapering dark sepia primary pinions)
+    // Segment 4: wing tip (tapered dark sepia primary pinions resting over tail base)
+    const [tx0, tx1] = xPad(2, 11);
     part(
       `wing_${side}_tip`,
       `wing_${side}_wrist`,
-      [x3, 19, -2],
-      [evenLo(Math.min(x3, x4) - 2), evenLo(15), evenLo(-8)],
-      [Math.max(x3, x4) + 2, 22, 3],
-      ({ point, rod }) => {
-        rod(
-          [
-            [x3, 19, -2, 1.3],
-            [x4, 19, -4, 0.9],
-          ],
-          PAL.flightDark
-        );
-        for (let x = Math.min(x3, x4); x <= Math.max(x3, x4); x++) {
-          const t = Math.abs(x - x3) / Math.max(1, Math.abs(x4 - x3));
-          const zMin = Math.round(-5 + t * 2);
-          for (let z = zMin; z <= 0; z++) {
-            point(x, 18, z, PAL.flightDark);
-            point(x, 19, z, z === 0 ? PAL.flightEdge : PAL.flightDark);
+      [s * 7, 15, -16],
+      [evenLo(tx0), evenLo(11), evenLo(-24)],
+      [tx1, 19, -13],
+      ({ point }) => {
+        fillEllipsoid(point, s * 7.4, 15.2, -15.6, 1.7, 2.0, 2.0, PAL.flightDark);
+        for (let z = -23; z <= -15; z++) {
+          const t = (-15 - z) / 8;
+          const yTop = Math.round(17.0 - t * 1.6);
+          const yBot = Math.round(13.2 - t * 0.8);
+          const xCenter = Math.round(s * (7.4 - t * 3.6));
+          const halfThick = t > 0.65 ? 0 : 1;
+          for (let y = yBot; y <= yTop; y++) {
+            for (let dx = -halfThick; dx <= halfThick; dx++) {
+              point(xCenter + dx, y, z, y === yTop && t < 0.6 ? PAL.flightEdge : PAL.flightDark);
+            }
           }
         }
       }
@@ -658,7 +633,82 @@ export function buildVisual(ctx = {}) {
     );
   }
 
-  return rigHandle.complete();
+  return wrapSparrowHopGait(rigHandle.complete());
+}
+
+function toJointMap(src) {
+  if (!Array.isArray(src)) return src;
+  const map = Object.create(null);
+  for (const j of src) map[j.name] = j;
+  return map;
+}
+
+function applySparrowHopGait(joints, t, clip) {
+  const key = typeof clip === 'string' ? clip : 'idle';
+  if (key !== 'walk' && key !== 'run' && key !== 'prowl' && key !== 'backstep') return;
+  const speed = key === 'run' ? 1.55 : key === 'prowl' ? 0.68 : key === 'backstep' ? -0.75 : 1.0;
+  const amp = key === 'prowl' ? 0.65 : key === 'run' ? 1.2 : 1.0;
+  const phi = t * Math.PI * 2 * SPARROW_MOTION_PROFILE.strideHz * speed + 4.65;
+  const u = 0.5 + 0.5 * Math.sin(phi);
+  const arc = Math.sin(u * Math.PI);
+  const touched = [];
+  const touch = (name) => {
+    const j = joints[name];
+    if (j) touched.push(j);
+    return j;
+  };
+  const pelvis = touch('pelvis');
+  if (pelvis) {
+    pelvis.rotation.x = (-0.30 * arc + 0.10 * u * u) * amp;
+    pelvis.rotation.z = 0.08 * Math.cos(phi) * amp * u;
+    pelvis.position.y = pelvis.pivotLocal.y + (0.002 + 0.052 * Math.pow(u, 1.05)) * amp;
+  }
+  const torso = touch('torso');
+  if (torso) torso.rotation.x = (-0.12 * arc + 0.08 * u) * amp;
+  const neck = touch('neck_0');
+  if (neck) neck.rotation.x = (-0.10 * (1 - u) + 0.16 * u) * amp;
+  const head = touch('head');
+  if (head) {
+    head.rotation.x = (0.10 * (1 - u) - 0.12 * arc) * amp;
+    head.rotation.z = 0.10 * Math.cos(phi) * amp;
+  }
+  const tail = touch('tail_0');
+  if (tail) tail.rotation.x = (-0.28 * (1 - u) + 0.36 * u) * amp;
+  for (const [side, s] of [['L', -1], ['R', 1]]) {
+    const up = touch(`leg_${side}_upper`);
+    const lo = touch(`leg_${side}_lower`);
+    const ft = touch(`foot_${side}`);
+    if (up) up.rotation.x = (-0.72 * u) * amp;
+    if (lo) lo.rotation.x = (0.86 * u) * amp;
+    if (ft) ft.rotation.x = (-0.34 * u) * amp;
+    const ws = touch(`wing_${side}_shoulder`);
+    if (ws) ws.rotation.z += s * 0.28 * arc * amp;
+  }
+  for (const j of touched) commitJoint(j);
+}
+
+function wrapSparrowHopGait(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateSparrow(t, clip = 'idle', params) {
+    const res = baseAnimate(t, clip, params);
+    if (res === false) return false;
+    applySparrowHopGait(handle.joints, t, clip);
+    return res;
+  };
+  handle.bindMotion = function bindSparrowMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    const jmap = toJointMap(driver.handle.joints);
+    driver.update = function updateSparrow(t, clip = 'idle', params) {
+      const res = baseUpdate(t, clip, params);
+      if (res === false) return false;
+      applySparrowHopGait(jmap, t, clip);
+      return res;
+    };
+    return driver;
+  };
+  return handle;
 }
 
 export function build(ctx = {}) {

@@ -34,6 +34,7 @@ import {
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c4_wildlife_chicken';
 export const PACK_ID = 'pack_fauna_creature_families_wildlife';
@@ -69,8 +70,8 @@ const ORAL_TONGUE = 0xdc8288;
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'preen',
-  strideHz: 2.1,
-  sway: 0.048,
+  strideHz: 1.52,
+  sway: 0.085,
   lateral: 0.02,
   counter: 0.06,
   tailLag: 0.4,
@@ -139,6 +140,21 @@ export const MOTION_FIT = Object.freeze({
  * 3. Continuous Plump Chicken Axial Profile (Rump -> Breast -> Neck -> Beak)
  * ========================================================================== */
 
+const CHICKEN_JOINT_LIMITS = Object.freeze({
+  neck: jointLimits('neck', false, { rx: [-0.55, 0.72], ry: [-0.45, 0.45], rz: [-0.24, 0.24], bend: 0.72 }),
+  head: jointLimits('head', false, { rx: [-0.48, 0.52], ry: [-0.52, 0.52], rz: [-0.26, 0.26], bend: 0.54 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.42], ry: [0, 0], rz: [0, 0] }),
+  tail: jointLimits('tail', false, { rx: [-0.38, 0.38], ry: [-0.32, 0.32], rz: [-0.22, 0.22] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.5, 0.5], ry: [-0.55, 0.55], rz: [-1.1, 1.1] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.5, 0.5], ry: [-0.55, 0.55], rz: [-1.1, 1.1] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-0.9, 0.9] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-0.9, 0.9] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.36, 0.36], ry: [-0.55, 0.55], rz: [-0.85, 0.85] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.36, 0.36], ry: [-0.55, 0.55], rz: [-0.85, 0.85] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.3, 0.3], ry: [-0.5, 0.5], rz: [-0.7, 0.7] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.3, 0.3], ry: [-0.5, 0.5], rz: [-0.7, 0.7] }),
+});
+
 const BODY_PROFILE = axialProfile([
   [-16, 20.5, 4.0, 4.2],
   [-10, 21.5, 8.2, 8.0],
@@ -147,8 +163,9 @@ const BODY_PROFILE = axialProfile([
   [11, 25.0, 5.2, 5.4],
   [14, 31.5, 4.0, 4.2],
   [17, 36.5, 4.2, 4.2],
-  [20, 35.8, 2.4, 2.4],
-  [24, 34.8, 0.9, 1.0],
+  [20, 35.8, 2.5, 2.5],
+  [23, 35.1, 1.4, 1.5],
+  [26, 34.4, 0.6, 0.7],
 ]);
 
 const MOUTH_LIP = (z) => 35.0 - Math.max(0, (z - 19) * 0.12);
@@ -200,37 +217,6 @@ function fillTaperedTube(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn) {
   }
 }
 
-function fillChickenWingPanel(point, sx, x0, x1, yBase, zLead, chordStart, chordEnd, isPrimaryTip) {
-  const xMin = Math.min(x0, x1);
-  const xMax = Math.max(x0, x1);
-  const span = Math.max(1, xMax - xMin);
-  for (let x = xMin; x <= xMax; x += 1) {
-    const t = sx > 0 ? (x - xMin) / span : (xMax - x) / span;
-    const chord = Math.round(chordStart + (chordEnd - chordStart) * t);
-    const camY = Math.round(yBase + Math.sin(t * Math.PI) * 0.9);
-    const leadZ = Math.round(zLead - t * (isPrimaryTip ? 2.4 : 1.0));
-
-    for (let cz = 0; cz <= chord; cz += 1) {
-      const z = leadZ - cz;
-      const zt = cz / Math.max(1, chord);
-      if (isPrimaryTip && t > 0.5 && zt > 0.6 && ((x + cz) % 3 === 0)) continue;
-      const thick = zt < 0.3 ? 2 : 1;
-      for (let dy = 0; dy < thick; dy += 1) {
-        const py = camY - dy;
-        let col;
-        if (isPrimaryTip || zt > 0.65) {
-          col = FEATHER_DARK_PLUME(x, py, z);
-        } else if (zt > 0.35) {
-          col = FEATHER_MAHOGANY(x, py, z);
-        } else {
-          col = (x + z) % 2 === 0 ? FEATHER_AMBER(x, py, z) : FEATHER_RUSSET(x, py, z);
-        }
-        point(x, py, z, col);
-      }
-    }
-  }
-}
-
 /* ============================================================================
  * 5. Articulated Domestic Chicken Rig Builder (Lazy)
  * ========================================================================== */
@@ -239,7 +225,7 @@ export function build(ctx = {}) {
   const mouth = oralSculpt(BODY_PROFILE, {
     hinge: [0, 34.8, 19],
     lip: MOUTH_LIP,
-    tip: 24,
+    tip: 26,
     skin: shadeChickenPlumage,
     gum: ORAL_GUM,
     palate: ORAL_PALATE,
@@ -256,50 +242,18 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
+    limits: CHICKEN_JOINT_LIMITS,
     oral: mouth.meta,
     solve(n, t, clip) {
-      const isFlap =
-        clip === 'fly_flap' ||
-        clip === 'takeoff' ||
-        clip === 'attack_wing_gust' ||
-        clip === 'special';
       const isPeck = clip === 'graze' || clip === 'attack_bite';
       const isCrow = clip === 'roar';
 
-      if (n.name.startsWith('wing_')) {
-        const s = n.name.includes('_R_') ? 1 : -1;
-        if (isFlap) {
-          const flap = 0.56 * Math.sin(t * 11.0);
-          if (n.name.endsWith('_shoulder')) {
-            n.rotation.z += s * (0.2 + flap);
-          } else if (n.name.endsWith('_inner')) {
-            n.rotation.z += s * flap * 0.5;
-          } else if (n.name.endsWith('_wrist')) {
-            n.rotation.z += s * (flap * 0.35 - 0.1);
-          }
-        } else {
-          // Neatly folded plump chicken wings tucked against sides
-          if (n.name.endsWith('_shoulder')) {
-            n.rotation.y -= s * 1.18;
-            n.rotation.z -= s * 0.62;
-          } else if (n.name.endsWith('_inner')) {
-            n.rotation.y += s * 0.28;
-          } else if (n.name.endsWith('_wrist')) {
-            n.rotation.y -= s * 0.45;
-            n.rotation.z -= s * 0.14;
-          } else if (n.name.endsWith('_tip')) {
-            n.rotation.y -= s * 0.2;
-          }
-        }
-      } else if (n.name === 'neck') {
+      if (n.name === 'neck') {
         if (isPeck) {
           const peck = Math.pow(0.5 + 0.5 * Math.sin(t * 7.2), 2);
           n.rotation.x += 0.35 + 0.58 * peck;
         } else if (isCrow) {
           n.rotation.x -= 0.28;
-        } else if (clip === 'walk') {
-          // Classic chicken head-bobbing gait
-          n.rotation.x += 0.14 * Math.sin(t * 8.4);
         }
       } else if (n.name === 'jaw' && (isPeck || isCrow)) {
         n.rotation.x += (isCrow ? 0.34 : 0.2) * (0.5 + 0.5 * Math.sin(t * (isCrow ? 4.5 : 7.2)));
@@ -325,11 +279,17 @@ export function build(ctx = {}) {
     );
   });
 
-  // 3. Head: Scalloped Red Comb, Twin Red Wattles, Amber Eyes & Upper Pecking Beak
-  add('head', 'neck', [0, 36, 15], [-6, 29, 11], [6, 47, 25], ({ point, loft }) => {
-    loft(BODY_PROFILE, 15, 24, mouth.upper);
-    mouth.dentition({ point }, true);
+  // 3. Head: Scalloped Red Comb, Compact Red Wattles, Amber Eyes & Protruding Golden Conical Upper Beak
+  add('head', 'neck', [0, 36, 15], [-6, 29, 11], [6, 47, 28], ({ point, loft }) => {
+    loft(BODY_PROFILE, 15, 26, (x, y, z, v, u) => {
+      if (z >= 20 && y < MOUTH_LIP(z)) return null;
+      return shadeChickenPlumage(x, y, z, v, u);
+    });
     headToNeckPlug.draw(loft, FEATHER_AMBER);
+    // Crisp pointed golden keratin upper beak tip
+    point(0, 35, 25, BEAK_GOLD(0, 35, 25));
+    point(0, 34, 26, BEAK_TIP(0, 34, 26));
+    point(0, 34, 27, BEAK_TIP(0, 34, 27));
 
     // Prominent scalloped crimson comb along the crown (z = 14..21, y = 40..46)
     for (let z = 14; z <= 21; z += 1) {
@@ -350,12 +310,11 @@ export function build(ctx = {}) {
       }
     }
 
-    // Twin hanging crimson wattles beneath the chin/cheeks
+    // Compact twin hanging crimson wattles tucked neatly beneath the chin
     for (const sx of [-1, 1]) {
-      for (let y = 30; y <= 34; y += 1) {
-        for (let z = 17; z <= 19; z += 1) {
-          if (y === 30 && z === 17) continue;
-          point(sx * 2, y, z, WATTLE_RED);
+      for (let y = 31; y <= 33; y += 1) {
+        for (let z = 19; z <= 20; z += 1) {
+          point(sx, y, z, WATTLE_RED);
         }
       }
       // Bright amber eyes with dark pupils
@@ -366,11 +325,14 @@ export function build(ctx = {}) {
     }
   });
 
-  // 4. Jaw: Articulated Lower Beak Mandible
-  add('jaw', 'head', [0, 35, 19], [-3, 32, 18], [3, 36, 24], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
-    loft(BODY_PROFILE, 19, 24, mouth.lower);
-    mouth.dentition({ point }, false);
+  // 4. Jaw: Compact Articulated Lower Beak Mandible (no oversized condyle or teeth)
+  add('jaw', 'head', [0, 35, 19], [-3, 32, 19], [3, 36, 26], ({ point, rod, loft }) => {
+    rod([[-0.8, 34.8, 19, 0.65], [0.8, 34.8, 19, 0.65]], ORAL_GUM);
+    loft(BODY_PROFILE, 20, 25, (x, y, z, v, u) => {
+      if (y >= MOUTH_LIP(z)) return null;
+      return z >= 23 ? BEAK_TIP(x, y, z) : BEAK_GOLD(x, y, z);
+    });
+    point(0, 34, 25, BEAK_TIP(0, 34, 25));
   });
 
   // 5. Layered Upright Arched Tail Feathers (`tail`)
@@ -392,58 +354,107 @@ export function build(ctx = {}) {
     }
   });
 
-  // 6. Strict 4-Segment Folded Wings (`wing_{L,R}_shoulder -> inner -> wrist -> tip`)
+  // 6. Solid 4-Segment Folded Wings hugging the torso flanks along -Z
   for (const [sideName, sx] of [
     ['L', -1],
     ['R', 1],
   ]) {
-    const shX = sx * 9;
-    const inX = sx * 13;
-    const wrX = sx * 21;
-    const tpX = sx * 29;
-    const endX = sx * 36;
-
+    const xPad = (a, b) => (sx < 0 ? [-b, -a] : [a, b]);
+    const [sx0, sx1] = xPad(6, 13);
     add(
       `wing_${sideName}_shoulder`,
       'torso',
-      [shX, 22, 4],
-      [Math.min(shX, inX) - 2, 16, -9],
-      [Math.max(shX, inX) + 2, 26, 8],
+      [sx * 8, 22, 4],
+      [sx0, 16, -3],
+      [sx1, 28, 9],
       ({ point }) => {
-        fillChickenWingPanel(point, sx, shX, inX, 23, 5, 10, 11, false);
+        fillTaperedTube(point, sx * 8.2, 22.8, 5.5, sx * 9.8, 21.8, -0.5, 3.0, 2.8, (x, y, z) =>
+          (x + y) % 2 === 0 ? FEATHER_AMBER(x, y, z) : FEATHER_RUSSET(x, y, z),
+        );
       },
     );
 
+    const [ix0, ix1] = xPad(7, 14);
     add(
       `wing_${sideName}_inner`,
       `wing_${sideName}_shoulder`,
-      [inX, 22, 3],
-      [Math.min(inX, wrX) - 2, 16, -11],
-      [Math.max(inX, wrX) + 2, 26, 7],
+      [sx * 10, 21, -1],
+      [ix0, 14, -11],
+      [ix1, 26, 3],
       ({ point }) => {
-        fillChickenWingPanel(point, sx, inX, wrX, 23, 4, 11, 11, false);
+        fillTaperedTube(point, sx * 9.8, 21.8, 0.5, sx * 10.2, 20.8, -8.5, 2.4, 2.0, (x, y, z) =>
+          FEATHER_RUSSET(x, y, z),
+        );
+        for (let z = -10; z <= 2; z += 1) {
+          const t = (2 - z) / 12;
+          const yTop = Math.round(24.0 - t * 2.2);
+          const yBot = Math.round(16.0 - t * 0.8);
+          const xCenter = Math.round(sx * (10.4 + Math.sin(t * Math.PI) * 0.8));
+          for (let y = yBot; y <= yTop; y += 1) {
+            const yt = (yTop - y) / Math.max(1, yTop - yBot);
+            for (let dx = -1; dx <= 1; dx += 1) {
+              const col =
+                yt > 0.72
+                  ? FEATHER_MAHOGANY(xCenter + dx, y, z)
+                  : yt > 0.35
+                    ? (z % 2 === 0 ? FEATHER_AMBER(xCenter + dx, y, z) : FEATHER_RUSSET(xCenter + dx, y, z))
+                    : FEATHER_RUSSET(xCenter + dx, y, z);
+              point(xCenter + dx, y, z, col);
+            }
+          }
+        }
       },
     );
 
+    const [wx0, wx1] = xPad(6, 13);
     add(
       `wing_${sideName}_wrist`,
       `wing_${sideName}_inner`,
-      [wrX, 22, 3],
-      [Math.min(wrX, tpX) - 2, 16, -11],
-      [Math.max(wrX, tpX) + 2, 26, 6],
+      [sx * 10, 20, -9],
+      [wx0, 14, -18],
+      [wx1, 24, -6],
       ({ point }) => {
-        fillChickenWingPanel(point, sx, wrX, tpX, 23, 3, 11, 9, false);
+        for (let z = -17; z <= -8; z += 1) {
+          const t = (-8 - z) / 9;
+          const yTop = Math.round(22.2 - t * 1.4);
+          const yBot = Math.round(16.0 + t * 0.8);
+          const xCenter = Math.round(sx * (9.8 - t * 2.4));
+          for (let y = yBot; y <= yTop; y += 1) {
+            for (let dx = -1; dx <= 1; dx += 1) {
+              const col =
+                y <= yBot + 1 || t > 0.55
+                  ? FEATHER_DARK_PLUME(xCenter + dx, y, z)
+                  : y >= yTop - 1
+                    ? FEATHER_AMBER(xCenter + dx, y, z)
+                    : FEATHER_MAHOGANY(xCenter + dx, y, z);
+              point(xCenter + dx, y, z, col);
+            }
+          }
+        }
       },
     );
 
+    const [tx0, tx1] = xPad(2, 10);
     add(
       `wing_${sideName}_tip`,
       `wing_${sideName}_wrist`,
-      [tpX, 22, 2],
-      [Math.min(tpX, endX) - 2, 17, -10],
-      [Math.max(tpX, endX) + 2, 25, 4],
+      [sx * 7, 19, -15],
+      [tx0, 15, -23],
+      [tx1, 23, -13],
       ({ point }) => {
-        fillChickenWingPanel(point, sx, tpX, endX, 23, 2, 8, 4, true);
+        for (let z = -22; z <= -14; z += 1) {
+          const t = (-14 - z) / 8;
+          const yTop = Math.round(21.2 - t * 1.0);
+          const yBot = Math.round(17.2 + t * 1.0);
+          const xCenter = Math.round(sx * (7.4 - t * 3.8));
+          const halfThick = t > 0.65 ? 0 : 1;
+          for (let y = yBot; y <= yTop; y += 1) {
+            for (let dx = -halfThick; dx <= halfThick; dx += 1) {
+              const col = t > 0.45 ? FEATHER_DARK_PLUME(xCenter + dx, y, z) : FEATHER_BRONZE(xCenter + dx, y, z);
+              point(xCenter + dx, y, z, col);
+            }
+          }
+        }
       },
     );
   }
@@ -525,6 +536,85 @@ export function build(ctx = {}) {
 
   const handle = builder.complete();
   handle.groundOffsetY = 0;
+  return wrapChickenWalkGait(handle);
+}
+
+function toJointMap(src) {
+  if (!Array.isArray(src)) return src;
+  const map = Object.create(null);
+  for (const j of src) map[j.name] = j;
+  return map;
+}
+
+function applyChickenWalkGait(joints, t, clip) {
+  const key = typeof clip === 'string' ? clip : 'idle';
+  if (key !== 'walk' && key !== 'run' && key !== 'prowl' && key !== 'backstep') return;
+  const speed = key === 'run' ? 1.55 : key === 'prowl' ? 0.68 : key === 'backstep' ? -0.75 : 1.0;
+  const amp = key === 'prowl' ? 0.65 : key === 'run' ? 1.2 : 1.0;
+  const phi = t * Math.PI * 2 * MOTION_PROFILE.strideHz * speed + 4.65;
+  const s = Math.sin(phi);
+  const bob = Math.abs(Math.sin(phi));
+  const nod = Math.sin(phi * 2 + 0.4);
+  const touched = [];
+  const touch = (name) => {
+    const j = joints[name];
+    if (j) touched.push(j);
+    return j;
+  };
+  const torso = touch('torso');
+  if (torso) {
+    torso.rotation.x = (0.06 + 0.08 * bob) * amp;
+    torso.rotation.z = -0.14 * s * amp;
+    torso.rotation.y = -0.09 * s * amp;
+    torso.position.y = torso.pivotLocal.y + (0.012 + 0.020 * bob) * amp;
+  }
+  const neck = touch('neck');
+  if (neck) neck.rotation.x = (0.14 + 0.34 * nod) * amp;
+  const head = touch('head');
+  if (head) head.rotation.x = (-0.08 - 0.22 * nod) * amp;
+  const tail = touch('tail');
+  if (tail) {
+    tail.rotation.x = -0.20 * nod * amp;
+    tail.rotation.y = 0.18 * s * amp;
+  }
+  const mainRx = torso ? torso.rotation.x : 0;
+  for (const [side, dir] of [['L', 1], ['R', -1]]) {
+    const swing = s * dir;
+    const lift = Math.max(0, swing);
+    const back = Math.max(0, -swing);
+    const up = touch(`leg_${side}_upper`);
+    const lo = touch(`leg_${side}_lower`);
+    const ft = touch(`foot_${side}`);
+    if (up) up.rotation.x = (-0.72 * lift + 0.40 * back) * amp;
+    if (lo) lo.rotation.x = 0.90 * lift * amp;
+    if (ft) ft.rotation.x = -(mainRx + (up ? up.rotation.x : 0) + (lo ? lo.rotation.x : 0) * 0.75) - 0.14 * lift * amp;
+    const ws = touch(`wing_${side}_shoulder`);
+    if (ws) ws.rotation.z += (side === 'L' ? -1 : 1) * 0.18 * bob * amp;
+  }
+  for (const j of touched) commitJoint(j);
+}
+
+function wrapChickenWalkGait(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateChicken(t, clip = 'idle', params) {
+    const res = baseAnimate(t, clip, params);
+    if (res === false) return false;
+    applyChickenWalkGait(handle.joints, t, clip);
+    return res;
+  };
+  handle.bindMotion = function bindChickenMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    const jmap = toJointMap(driver.handle.joints);
+    driver.update = function updateChicken(t, clip = 'idle', params) {
+      const res = baseUpdate(t, clip, params);
+      if (res === false) return false;
+      applyChickenWalkGait(jmap, t, clip);
+      return res;
+    };
+    return driver;
+  };
   return handle;
 }
 
@@ -534,7 +624,7 @@ export function build(ctx = {}) {
 
 const DEFAULT_BOUNDS = Object.freeze({
   min: Object.freeze({ x: -0.3, y: 0, z: -0.24 }),
-  max: Object.freeze({ x: 0.3, y: 0.38, z: 0.21 }),
+  max: Object.freeze({ x: 0.3, y: 0.38, z: 0.23 }),
 });
 
 const COLLIDERS = Object.freeze([

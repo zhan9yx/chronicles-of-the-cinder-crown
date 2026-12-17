@@ -9,7 +9,7 @@
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import { axialProfile, sculptor, loftSocketPlug } from '../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
 import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../registry/PolymorphicBaseClasses.js';
@@ -44,8 +44,8 @@ export const MOTION_PROFILE = Object.freeze({
   idle: 'graze',
   wingLag: 0.36,
   glideRatio: 0.34,
-  strideHz: 2.8,
-  sway: 0.044,
+  strideHz: 1.56,
+  sway: 0.08,
   bob: 0.016,
   headBob: 0.062,
   jawOpen: 0.32,
@@ -576,6 +576,91 @@ function buildParakeetRig(id = ASSET_ID, ctx = {}) {
   const handle = kernel.complete();
   handle.lodLevel = ctx.lodLevel ?? 0;
   handle.lodStep = lodStep;
+  return wrapParakeetWalkGait(handle);
+}
+
+function toJointMap(src) {
+  if (!Array.isArray(src)) return src;
+  const map = Object.create(null);
+  for (const j of src) map[j.name] = j;
+  return map;
+}
+
+function applyParakeetWalkGait(joints, t, clip) {
+  const key = typeof clip === 'string' ? clip : 'idle';
+  if (key !== 'walk' && key !== 'run' && key !== 'prowl' && key !== 'backstep') return;
+  const speed = key === 'run' ? 1.55 : key === 'prowl' ? 0.68 : key === 'backstep' ? -0.75 : 1.0;
+  const amp = key === 'prowl' ? 0.65 : key === 'run' ? 1.2 : 1.0;
+  const phi = t * Math.PI * 2 * MOTION_PROFILE.strideHz * speed + 4.65;
+  const s = Math.sin(phi);
+  const bob = Math.abs(Math.sin(phi));
+  const nod = Math.sin(phi * 2 + 0.35);
+  const touched = [];
+  const touch = (name) => {
+    const j = joints[name];
+    if (j) touched.push(j);
+    return j;
+  };
+  const torso = touch('torso');
+  if (torso) {
+    torso.position.y = torso.pivotLocal.y + (0.008 + 0.022 * bob) * amp;
+    torso.rotation.x = (0.06 + 0.08 * bob) * amp;
+    torso.rotation.z = -0.14 * s * amp;
+    torso.rotation.y = -0.10 * s * amp;
+  }
+  const neck = touch('neck_0');
+  if (neck) neck.rotation.x = (0.10 + 0.24 * nod) * amp;
+  const head = touch('head');
+  if (head) {
+    head.rotation.x = (-0.06 - 0.16 * nod) * amp;
+    head.rotation.z = -0.12 * s * amp;
+  }
+  const tail0 = touch('tail_0');
+  if (tail0) {
+    tail0.rotation.x = -0.20 * nod * amp;
+    tail0.rotation.y = 0.22 * s * amp;
+  }
+  const tail1 = touch('tail_1');
+  if (tail1) {
+    tail1.rotation.x = -0.24 * Math.sin(phi * 2 - 0.2) * amp;
+    tail1.rotation.y = 0.28 * Math.sin(phi - 0.45) * amp;
+  }
+  for (const [side, dir] of [['L', 1], ['R', -1]]) {
+    const swing = s * dir;
+    const lift = Math.max(0, swing);
+    const up = touch(`leg_${side}_upper`);
+    const lo = touch(`leg_${side}_lower`);
+    const ft = touch(`foot_${side}`);
+    if (up) up.rotation.x = (-0.64 * lift + 0.38 * Math.max(0, -swing)) * amp;
+    if (lo) lo.rotation.x = 0.80 * lift * amp;
+    if (ft) ft.rotation.x = -0.20 * lift * amp - (up ? up.rotation.x * 0.5 : 0);
+    const ws = touch(`wing_${side}_shoulder`);
+    if (ws) ws.rotation.z += (side === 'L' ? -1 : 1) * 0.16 * bob * amp;
+  }
+  for (const j of touched) commitJoint(j);
+}
+
+function wrapParakeetWalkGait(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateParakeet(t, clip = 'idle', params) {
+    const res = baseAnimate(t, clip, params);
+    if (res === false) return false;
+    applyParakeetWalkGait(handle.joints, t, clip);
+    return res;
+  };
+  handle.bindMotion = function bindParakeetMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    const jmap = toJointMap(driver.handle.joints);
+    driver.update = function updateParakeet(t, clip = 'idle', params) {
+      const res = baseUpdate(t, clip, params);
+      if (res === false) return false;
+      applyParakeetWalkGait(jmap, t, clip);
+      return res;
+    };
+    return driver;
+  };
   return handle;
 }
 

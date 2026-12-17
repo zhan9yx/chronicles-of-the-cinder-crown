@@ -10,7 +10,7 @@
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
@@ -46,8 +46,8 @@ export const MOTION_PROFILE = Object.freeze({
   hearing: 'hound',
   wingLag: 0.28,
   glideRatio: 0.36,
-  strideHz: 2.8,
-  sway: 0.038,
+  strideHz: 1.56,
+  sway: 0.06,
   bob: 0.016,
   headBob: 0.05,
   earTwitch: 0.42,
@@ -63,8 +63,8 @@ const BAT_JOINT_LIMITS = Object.freeze({
   ear_L: jointLimits('ear_L', false, { rx: [-0.42, 0.42], ry: [-0.44, 0.44], rz: [-0.48, 0.48] }),
   ear_R: jointLimits('ear_R', false, { rx: [-0.42, 0.42], ry: [-0.44, 0.44], rz: [-0.48, 0.48] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.34, 0.34], ry: [-0.26, 0.26], rz: [-0.18, 0.18], bend: 0.34 }),
-  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.55, 0.55], ry: [-0.58, 0.58], rz: [-1.2, 1.2] }),
-  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.55, 0.55], ry: [-0.58, 0.58], rz: [-1.2, 1.2] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.6, 0.6], ry: [-1.15, 1.15], rz: [-1.35, 1.35] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.6, 0.6], ry: [-1.15, 1.15], rz: [-1.35, 1.35] }),
   wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.44, 0.44], ry: [-0.52, 0.52], rz: [-0.95, 0.95] }),
   wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.44, 0.44], ry: [-0.52, 0.52], rz: [-0.95, 0.95] }),
   wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.38, 0.38], ry: [-0.62, 0.62], rz: [-0.9, 0.9] }),
@@ -520,6 +520,92 @@ function buildBatRig(id = ASSET_ID, ctx = {}) {
   const handle = kernel.complete();
   handle.lodLevel = ctx.lodLevel ?? 0;
   handle.lodStep = lodStep;
+  return wrapBatWalkGait(handle);
+}
+
+function toJointMap(src) {
+  if (!Array.isArray(src)) return src;
+  const map = Object.create(null);
+  for (const j of src) map[j.name] = j;
+  return map;
+}
+
+function applyBatWalkGait(joints, t, clip) {
+  const key = typeof clip === 'string' ? clip : 'idle';
+  if (key !== 'walk' && key !== 'run' && key !== 'prowl' && key !== 'backstep') return;
+  const speed = key === 'run' ? 1.55 : key === 'prowl' ? 0.68 : key === 'backstep' ? -0.75 : 1.0;
+  const amp = key === 'prowl' ? 0.65 : key === 'run' ? 1.2 : 1.0;
+  const phi = t * Math.PI * 2 * MOTION_PROFILE.strideHz * speed + 4.65;
+  const flap = Math.sin(phi);
+  const u = 0.5 + 0.5 * flap;
+  const touched = [];
+  const touch = (name) => {
+    const j = joints[name];
+    if (j) touched.push(j);
+    return j;
+  };
+  const torso = touch('torso');
+  if (torso) {
+    torso.position.y = torso.pivotLocal.y + (0.012 + 0.064 * u) * amp;
+    torso.rotation.x = (0.20 * (1 - u) - 0.16 * u) * amp;
+    torso.rotation.z = 0.10 * Math.cos(phi) * amp;
+  }
+  const head = touch('head');
+  if (head) head.rotation.x = (-0.10 * (1 - u) + 0.12 * u) * amp;
+  const tail = touch('tail_0');
+  if (tail) tail.rotation.x = 0.28 * flap * amp;
+  for (const [side, s] of [['L', -1], ['R', 1]]) {
+    const ws = touch(`wing_${side}_shoulder`);
+    const wi = touch(`wing_${side}_inner`);
+    const ww = touch(`wing_${side}_wrist`);
+    const wt = touch(`wing_${side}_tip`);
+    if (ws) {
+      ws.rotation.x = 0.24 * flap * amp;
+      ws.rotation.y = -s * (0.36 + 0.62 * (1 - u)) * amp;
+      ws.rotation.z = s * (-0.32 + 1.08 * u) * amp;
+    }
+    if (wi) wi.rotation.z = s * (0.12 + 0.52 * flap) * amp;
+    if (ww) {
+      ww.rotation.y = -s * 0.34 * u * amp;
+      ww.rotation.z = s * (-0.28 + 0.44 * flap) * amp;
+    }
+    if (wt) wt.rotation.z = s * (0.22 * flap) * amp;
+    const ear = touch(`ear_${side}`);
+    if (ear) {
+      ear.rotation.x = -0.18 * u * amp;
+      ear.rotation.z = s * (0.18 + 0.20 * flap) * amp;
+    }
+    const up = touch(`leg_${side}_upper`);
+    const lo = touch(`leg_${side}_lower`);
+    const ft = touch(`foot_${side}`);
+    if (up) up.rotation.x = (-0.42 * u + s * 0.24 * flap) * amp;
+    if (lo) lo.rotation.x = 0.52 * u * amp;
+    if (ft) ft.rotation.x = -0.22 * u * amp;
+  }
+  for (const j of touched) commitJoint(j);
+}
+
+function wrapBatWalkGait(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateBat(t, clip = 'idle', params) {
+    const res = baseAnimate(t, clip, params);
+    if (res === false) return false;
+    applyBatWalkGait(handle.joints, t, clip);
+    return res;
+  };
+  handle.bindMotion = function bindBatMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    const jmap = toJointMap(driver.handle.joints);
+    driver.update = function updateBat(t, clip = 'idle', params) {
+      const res = baseUpdate(t, clip, params);
+      if (res === false) return false;
+      applyBatWalkGait(jmap, t, clip);
+      return res;
+    };
+    return driver;
+  };
   return handle;
 }
 

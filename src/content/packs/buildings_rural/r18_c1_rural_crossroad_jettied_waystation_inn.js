@@ -250,6 +250,14 @@ export const atomicSpec = Object.freeze({
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
+      id: 'inn_main_front_door_control',
+      kind: 'control',
+      node: 'waystation_inn_front_door',
+      socket: 'inn_main_portal_socket',
+      at: Object.freeze([r4((CX - MAIN_DOOR_HW - 1 - CX) * VS), r4((GRADE + 15) * VS), r4((G_D - 10 - CZ) * VS)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
       id: 'inn_crossroad_milestone_plaque',
       kind: 'text',
       socket: 'inn_milestone_plaque_socket',
@@ -450,12 +458,9 @@ function buildJettiedSecondStoryHalfTimber(g) {
     box(g, G_B, FLOOR2 - 10, bz - 1, G_B + 2, FLOOR2 - 7, bz + 1, C.timberDark);
   }
 
-  // Story 2 interior oak floor deck with open east stairwell opening (pure empty upper floor)
+  // Story 2 interior oak floor deck (stairwell opening & stairs are carved after windows)
+  clear(g, J_A + 4, FLOOR2, J_C + 4, J_B - 4, FLOOR2, J_D - 4);
   box(g, J_A + 4, FLOOR2 - 2, J_C + 4, J_B - 4, FLOOR2 - 1, J_D - 4, C.timberPlank);
-  clear(g, G_B - 24, FLOOR2 - 3, CZ - 10, G_B - 6, FLOOR2, CZ + 14);
-  // Stairwell timber safety curb (no clutter)
-  box(g, G_B - 25, FLOOR2, CZ - 11, G_B - 6, FLOOR2 + 1, CZ - 10, C.timberDark);
-  box(g, G_B - 25, FLOOR2, CZ - 11, G_B - 24, FLOOR2 + 1, CZ + 15, C.timberDark);
 
   // Story 2 cream lime-plaster exterior walls (thickness 4 voxels)
   box(g, J_A, FLOOR2, J_C, J_B, PLATE, J_C + 3, C.plasterMain);
@@ -812,21 +817,37 @@ function bindNamedKineticNodes(handle, kineticParts) {
   const obj = handle?.object3D;
   if (!obj) return;
   const targetNames = new Set(kineticParts.map((k) => k.node));
-  const bufs = obj.buffers || [];
+  const bufs = Array.isArray(obj.buffers) ? obj.buffers : [];
+  const staticBuffers = [];
+  const extractedPositions = new Set();
+  const movableChildren = [];
   const namedMap = new Map();
 
-  for (let i = 0; i < bufs.length; i += 1) {
-    const buf = bufs[i];
+  for (const buf of bufs) {
     if (buf && targetNames.has(buf.materialKey)) {
-      buf.name = buf.materialKey;
-      if (obj.children?.[i]) {
-        obj.children[i].name = buf.materialKey;
-        namedMap.set(buf.materialKey, obj.children[i]);
-      } else {
-        namedMap.set(buf.materialKey, buf);
-      }
+      const partName = buf.materialKey;
+      extractedPositions.add(buf.positions);
+      buf.name = `${partName}_mesh`;
+      const groupNode = {
+        name: partName,
+        position: Object.freeze([0, 0, 0]),
+        buffers: [buf],
+        children: [],
+        getObjectByName(query) {
+          return query === partName ? this : undefined;
+        },
+      };
+      movableChildren.push(groupNode);
+      namedMap.set(partName, groupNode);
+    } else {
+      staticBuffers.push(buf);
     }
   }
+  obj.buffers = staticBuffers;
+  const baseChildren = Array.isArray(obj.children)
+    ? obj.children.filter((c) => !extractedPositions.has(c?.geometry?.attributes?.position?.array))
+    : [];
+  obj.children = [...baseChildren, ...movableChildren];
 
   const origGet = typeof obj.getObjectByName === 'function' ? obj.getObjectByName.bind(obj) : null;
   obj.getObjectByName = (name) => {
@@ -836,9 +857,6 @@ function bindNamedKineticNodes(handle, kineticParts) {
       for (const c of obj.children) {
         if (c?.name === name) return c;
       }
-    }
-    for (const b of bufs) {
-      if (b?.name === name) return b;
     }
     return origGet ? origGet(name) : null;
   };
@@ -853,6 +871,31 @@ export function build(id = entryId, ctx = {}) {
   buildGroundStoryStoneBase(g, clothSpecs);
   buildJettiedSecondStoryHalfTimber(g);
   buildFourFacadeWindowsAndChimney(g, glassSpecs, clothSpecs);
+  // Continuous LOD0/LOD1-walkable L-staircase in NE quadrant (rise=2, run=4, 12-voxel clear width)
+  // Flight A: East wall (x=122..133), South->North z=97..46 (13 steps, y=6 -> 32)
+  clear(g, 120, FLOOR2 - 3, 32, 134, PLATE - 4, 101);
+  for (let s = 0; s < 13; s += 1) {
+    const zHi = 97 - s * 4;
+    const zLo = zHi - 3;
+    const yTop = GRADE + 2 + s * 2;
+    const yBot = Math.max(GRADE - 2, yTop - 4);
+    clear(g, 120, yTop, zLo, 134, PLATE - 4, zHi);
+    box(g, 122, yBot, zLo, 133, yTop - 1, zHi, C.timberMid);
+  }
+  // NE corner mid-landing (x=120..133, z=32..45, top y=32)
+  clear(g, 120, 32, 32, 134, PLATE - 4, 45);
+  box(g, 120, 29, 32, 133, 31, 45, C.timberPlank);
+  box(g, 132, GRADE, 32, 133, 29, 33, C.timberDark);
+  // Flight B: North wall (z=32..43), East->West x=119..92 (7 steps, y=32 -> 46, clears rear door x=73..91)
+  clear(g, 92, FLOOR2 - 3, 32, 119, PLATE - 4, 45);
+  for (let s = 0; s < 7; s += 1) {
+    const xHi = 119 - s * 4;
+    const xLo = xHi - 3;
+    const yTop = 34 + s * 2;
+    const yBot = yTop - 4;
+    clear(g, xLo, yTop, 32, xHi, PLATE - 4, 45);
+    box(g, xLo, yBot, 32, xHi, yTop - 1, 43, C.timberMid);
+  }
   buildSteepRedTileGableRoofAndDormer(g, glassSpecs);
   buildKineticMechanisms(g);
 
@@ -889,7 +932,7 @@ export function build(id = entryId, ctx = {}) {
   const kineticParts = Object.freeze([
     Object.freeze({
       node: 'waystation_inn_swing_sign',
-      mode: 'pendulum',
+      mode: 'oscillate',
       axis: Object.freeze([0, 0, 1]),
       pivot: Object.freeze([mX(J_B - 8), mY(FLOOR2 + 23), mZ(J_D + 9)]),
       amplitude: 0.24,
@@ -897,7 +940,7 @@ export function build(id = entryId, ctx = {}) {
     }),
     Object.freeze({
       node: 'waystation_inn_weathervane',
-      mode: 'spin',
+      mode: 'rotate',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([mX(CX), mY(PLATE + 52), mZ(CZ)]),
       amplitude: 6.2832,
@@ -905,7 +948,8 @@ export function build(id = entryId, ctx = {}) {
     }),
     Object.freeze({
       node: 'waystation_inn_front_door',
-      mode: 'hinge',
+      mode: 'actuator',
+      travel: 'rotate',
       axis: Object.freeze([0, 1, 0]),
       pivot: Object.freeze([mX(CX - MAIN_DOOR_HW - 1), mY(GRADE + 1), mZ(G_D - 3)]),
       amplitude: 0.45,
