@@ -2,9 +2,18 @@ import { sourcesFor } from '../../../domain/world/WorldSources.js';
 import { CANONICAL_DAY_PHASES, DEFAULT_DAYS_PER_SEASON } from '../../../time/CalendarRules.js';
 import { familyLook } from '../FamilyProfile.js';
 import { scheduleAt } from '../SpeciesEcology.js';
+import { activityMatrix } from './ActivityMatrix.js';
 
 const familiar = 2, maxTrust = 5;
 const minSearchMs = 8000, maxSearchMs = 14000;
+const CUE_ENTER_MS = 200;
+const CUE_EXIT_MS = 250;
+const REACTION_DURATION_MS = Object.freeze({
+  soothe: 1900,
+  care: 1900,
+});
+const MOBILE_WORK_ACTIVITIES = new Set(['carry', 'unload', 'haul']);
+const hasOwn = (obj, key) => obj != null && Object.prototype.hasOwnProperty.call(obj, key);
 const jobs = { hound: ['track', 'guard'], horse: ['haul'], donkey: ['carry', 'unload'], cattle: ['plow'] };
 const cycles = {
   milking: { days: 1, phases: ['dawn', 'morning', 'dusk'] },
@@ -20,6 +29,102 @@ const success = (...events) => ({ ok: true, events });
 
 function check(condition) {
   if (!condition) throw RangeError('Invalid domestic animal state');
+}
+
+function computeCuePhase(simMs, startSimMs, endSimMs) {
+  const elapsed = Math.max(0, simMs - startSimMs);
+  if (endSimMs !== null && Number.isFinite(endSimMs)) {
+    const duration = Math.max(1, endSimMs - startSimMs);
+    const edge = Math.min(CUE_ENTER_MS, duration * 0.2);
+    const exitEdge = Math.min(CUE_EXIT_MS, duration * 0.2);
+    if (elapsed < edge) return 'enter';
+    if (simMs >= endSimMs - exitEdge) return 'exit';
+    return 'hold';
+  }
+  return elapsed < CUE_ENTER_MS ? 'enter' : 'hold';
+}
+
+function lookupMatrixEntry(familyId, activity) {
+  if (!id(familyId) || !id(activity) || !hasOwn(activityMatrix, familyId)) return null;
+  const row = activityMatrix[familyId];
+  for (const list of [row.reactions, row.routines]) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      if (item?.activity === activity) return item;
+    }
+  }
+  return null;
+}
+
+function attachDomesticCue(decision, r, spec, actor, frame, verifyTarget, reaction, nextReactions, nextCueStarts, activeCueKeys) {
+  if (!decision || decision.clip === null) return;
+  const { actorId } = r;
+  let activeReaction = reaction ?? null;
+  if (activeReaction && activeReaction.endSimMs !== null && frame.simMs >= activeReaction.endSimMs) {
+    nextReactions.delete(actorId);
+    activeReaction = null;
+  }
+  const familyId = spec.family?.id ?? r.speciesId;
+  const anchorId = decision.anchorId ?? null;
+  let sourceId = null;
+  let startSimMs = frame.simMs;
+  let endSimMs = null;
+  let targetId = null;
+  let primitive = null;
+
+  if (r.frightened || actor.danger) {
+    const entry = lookupMatrixEntry(familyId, decision.activity);
+    if (activeReaction && (activeReaction.type === 'startle' || activeReaction.type === 'hurt')) {
+      sourceId = `bond:${activeReaction.type}:${activeReaction.eventId}`;
+      startSimMs = activeReaction.startSimMs;
+    } else {
+      sourceId = `bond:${decision.activity}:${actorId}:${anchorId ?? 'none'}`;
+    }
+    const needsAnchor = entry?.anchor?.contact === true && !anchorId;
+    primitive = needsAnchor
+      ? (entry.fallback?.primitive ?? null)
+      : (entry?.primitive ?? (decision.activity === 'refuse' ? 'refuse' : 'startle'));
+  } else if (activeReaction && (activeReaction.type === 'soothe' || activeReaction.type === 'care')) {
+    const entry = lookupMatrixEntry(familyId, activeReaction.type);
+    targetId = verifyTarget(activeReaction.ownerId);
+    const needsCaretaker = entry?.requires?.includes('caretaker_reachable') === true && !targetId;
+    primitive = needsCaretaker
+      ? (entry.fallback?.primitive ?? 'look')
+      : (entry?.primitive ?? 'relax');
+    sourceId = `bond:${activeReaction.type}:${activeReaction.eventId}`;
+    startSimMs = activeReaction.startSimMs;
+    endSimMs = activeReaction.endSimMs;
+  } else {
+    const entry = lookupMatrixEntry(familyId, decision.activity);
+    if (!entry || entry.primitive === null) return;
+    targetId = verifyTarget(decision.targetId);
+    const ownerReachable = Boolean(r.ownerId && verifyTarget(r.ownerId));
+    const needsAnchor = entry.anchor?.contact === true && !anchorId && !MOBILE_WORK_ACTIVITIES.has(decision.activity);
+    const needsOwner = entry.requires?.includes('owner_bound') === true && !ownerReachable;
+    const needsCaretaker = entry.requires?.includes('caretaker_reachable') === true && !ownerReachable;
+    primitive = (needsAnchor || needsOwner || needsCaretaker)
+      ? (entry.fallback?.primitive ?? null)
+      : entry.primitive;
+    sourceId = `bond:${decision.activity}:${actorId}:${anchorId ?? targetId ?? 'none'}`;
+  }
+
+  if (!id(primitive) || !id(sourceId)) return;
+  const startKey = JSON.stringify([actorId, sourceId]);
+  if (nextCueStarts.has(startKey)) {
+    startSimMs = nextCueStarts.get(startKey);
+  } else {
+    nextCueStarts.set(startKey, startSimMs);
+  }
+  activeCueKeys.add(startKey);
+  decision.cue = Object.freeze({
+    sourceId,
+    startSimMs,
+    endSimMs,
+    anchorId,
+    targetId,
+    phase: computeCuePhase(frame.simMs, startSimMs, endSimMs),
+    primitive,
+  });
 }
 
 function record(actorId, speciesId) {
@@ -146,7 +251,7 @@ function decide(r, spec, actor, frame, connected, anchors, occupied) {
   }
   const open = anchors.filter(a => (occupied.get(a.id) ?? 0) < a.slots);
   const find = kind => open.find(a => a.kind === kind);
-  if (actor.danger && speciesId === 'donkey') return choose('refuse');
+  if ((r.frightened || actor.danger) && speciesId === 'donkey') return choose('refuse');
   if (r.frightened || actor.danger) {
     if (speciesId === 'sheep' && find('herd')) return choose('huddle', find('herd').id);
     const refuge = find('shelter') ?? find('bed');
@@ -224,15 +329,18 @@ export class AnimalBonds {
   #roll;
   #canReach;
   #canCare;
+  #cuesEnabled;
   #records = new Map();
   #seen = new Set();
   #live = new Map();
+  #reactions = new Map();
+  #cueStarts = new Map();
   #date = null;
   #day = 0;
   #simMs = 0;
   #busy = false;
 
-  constructor({ profiles, roll, canReach, canCare }) {
+  constructor({ profiles, roll, canReach, canCare, cues = false, motion = false, growth = null }) {
     this.#profiles = new Map(Object.entries(profiles));
     for (const [key, spec] of this.#profiles) {
       check(spec.speciesId === key && spec.family?.id === key && spec.family.social === 'domestic' &&
@@ -242,6 +350,7 @@ export class AnimalBonds {
     this.#roll = roll;
     this.#canReach = canReach;
     this.#canCare = canCare;
+    this.#cuesEnabled = Boolean(cues === true || motion === true || growth?.motion === true);
   }
 
   #reachable(actorId, target, targetId) {
@@ -268,7 +377,29 @@ export class AnimalBonds {
       if (!remote && (!actor || actor.alive === false ||
           (!fact && !this.#reachable(actorId, this.#live.get(ownerId), ownerId)))) return fail('unreachable');
       const result = interact(r, actor, this.#date, { eventId, type, payload: { ownerId, duty, requestId, accepted, slotId } });
-      if (result.ok) this.#seen.add(eventId);
+      if (result.ok) {
+        this.#seen.add(eventId);
+        if (this.#cuesEnabled) {
+          if (type === 'startle' || type === 'hurt') {
+            this.#reactions.set(actorId, {
+              type, eventId, ownerId: null, startSimMs: this.#simMs,
+              endSimMs: null,
+            });
+          } else if (type === 'soothe') {
+            this.#reactions.set(actorId, {
+              type, eventId, ownerId, startSimMs: this.#simMs,
+              endSimMs: this.#simMs + REACTION_DURATION_MS.soothe,
+            });
+          } else if (type === 'care' && !r.frightened) {
+            this.#reactions.set(actorId, {
+              type, eventId, ownerId, startSimMs: this.#simMs,
+              endSimMs: this.#simMs + REACTION_DURATION_MS.care,
+            });
+          } else if (type === 'leave' || type === 'release') {
+            this.#reactions.delete(actorId);
+          }
+        }
+      }
       return result;
     } finally {
       this.#busy = false;
@@ -293,6 +424,10 @@ export class AnimalBonds {
     check(this.#profiles && !this.#busy && count(frame.simMs) && frame.simMs >= this.#simMs &&
       count(frame.date.day) && frame.date.day >= this.#day && CANONICAL_DAY_PHASES.includes(frame.date.phase));
     const live = new Map(), animals = new Map(), next = new Map(this.#records), occupied = new Map();
+    const emitCues = this.#cuesEnabled && frame.paused !== true;
+    const nextReactions = emitCues ? new Map(this.#reactions) : null;
+    const nextCueStarts = emitCues ? new Map(this.#cueStarts) : null;
+    const activeCueKeys = emitCues ? new Set() : null;
     const decisions = [], events = [];
     this.#busy = true;
     try {
@@ -319,21 +454,45 @@ export class AnimalBonds {
         next.set(actorId, r);
         if (actor?.alive === false) {
           events.push(...interrupt(r, frame.simMs, true));
+          nextReactions?.delete(actorId);
           continue;
         }
         const connected = actor && r.ownerId && this.#reachable(actorId, live.get(r.ownerId), r.ownerId);
         this.#separation(r, connected, frame.simMs, events);
-        if (!actor) continue;
+        if (!actor) {
+          nextReactions?.delete(actorId);
+          continue;
+        }
         const anchors = (actor.anchors ?? frame.anchors ?? []).filter(a =>
           id(a.id) && a.active !== false && count(a.slots) && a.slots > 0 && this.#reachable(actorId, a, a.id))
           .sort((a, b) => compare(a.id, b.id));
-        decisions.push(decide(r, this.#profiles.get(r.speciesId), actor, frame, connected, anchors, occupied));
+        const spec = this.#profiles.get(r.speciesId);
+        const decision = decide(r, spec, actor, frame, connected, anchors, occupied);
+        if (emitCues) {
+          const verifyTarget = tid => (id(tid) && this.#reachable(actorId, live.get(tid), tid) ? tid : null);
+          attachDomesticCue(
+            decision, r, spec, actor, frame, verifyTarget,
+            nextReactions.get(actorId), nextReactions, nextCueStarts, activeCueKeys,
+          );
+          if (!r.frightened && !actor.danger) {
+            const cur = nextReactions.get(actorId);
+            if (cur && (cur.type === 'startle' || cur.type === 'hurt')) nextReactions.delete(actorId);
+          }
+        }
+        decisions.push(decision);
       }
       this.#date = { day: frame.date.day, phase: frame.date.phase, season: frame.date.season };
       this.#day = frame.date.day;
       this.#simMs = frame.simMs;
       this.#live = live;
       this.#records = next;
+      if (emitCues) {
+        this.#reactions = nextReactions;
+        for (const key of nextCueStarts.keys()) {
+          if (!activeCueKeys.has(key)) nextCueStarts.delete(key);
+        }
+        this.#cueStarts = nextCueStarts;
+      }
       return { decisions, events };
     } finally {
       this.#busy = false;
@@ -386,6 +545,8 @@ export class AnimalBonds {
     this.#simMs = save.simMs;
     this.#date = null;
     this.#live.clear();
+    this.#reactions.clear();
+    this.#cueStarts.clear();
   }
 
   dispose() {
@@ -394,5 +555,7 @@ export class AnimalBonds {
     this.#records.clear();
     this.#live.clear();
     this.#seen.clear();
+    this.#reactions.clear();
+    this.#cueStarts.clear();
   }
 }

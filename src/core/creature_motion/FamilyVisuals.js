@@ -12,8 +12,384 @@ import { declaredLooks } from './FamilyCoverage.js';
 import {
   compileBodyBindings, inspectWearableDescriptor, sortBodyGaps, validateWearableBuffer,
 } from './BodyBindings.js';
+import { familyBindings } from './FamilyBindings.js';
+import { creatureVocabulary } from './CreatureVocabulary.js';
+import { activityMatrix } from '../../ai/ecology/families/ActivityMatrix.js';
 
-const defaultBodyBindings = compileBodyBindings([]);
+const TUPLE_FIELDS = Object.freeze(['familyId', 'rank', 'specialty', 'form', 'regional']);
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const EMPTY_ARRAY = Object.freeze([]);
+const EMPTY_OBJECT = Object.freeze({});
+const EMPTY_CUE_REPORT = Object.freeze({ resolved: EMPTY_ARRAY, fallbacks: EMPTY_ARRAY, nowSimMs: null });
+const MAX_FALLBACK_STEPS = 8;
+const CUE_ALLOWED_KEYS = Object.freeze([
+  'sourceId', 'startSimMs', 'endSimMs', 'anchorId', 'targetId', 'phase', 'u', 'weight',
+  'primitive', 'key', 'socialRole', 'isPublic', 'publicEvidence', 'tellKind',
+  'targetLocal', 'surface', 'timeline', 'equipment', 'authorizedSkills',
+  'brokenParts', 'occupiedHands', 'skillId', 'handAction', 'allowPreviewGauge',
+  'supports', 'baseClip', 'context', 'restart', 'interrupt', 'cancelled',
+  'environment', 'hasLoad', 'load',
+]);
+const hasOwn = (obj, key) => obj != null && Object.prototype.hasOwnProperty.call(obj, key);
+const isSafeKey = value => typeof value === 'string' && value.length > 0 && value.trim() === value && !DANGEROUS_KEYS.has(value);
+
+let cachedDefaultBodyBindings = null;
+function getDefaultBodyBindings() {
+  cachedDefaultBodyBindings ??= compileBodyBindings(familyBindings);
+  return cachedDefaultBodyBindings;
+}
+
+function isPlainRecord(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return false;
+  for (const key of DANGEROUS_KEYS) if (hasOwn(value, key)) return false;
+  return true;
+}
+
+function hasOwnAccessor(obj, key) {
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  return Boolean(desc && !hasOwn(desc, 'value'));
+}
+
+function normalizeBrokenPart(raw) {
+  if (typeof raw !== 'string') return null;
+  const low = raw.trim().toLowerCase();
+  if (low === 'arm_l' || low === 'left_arm' || low === 'hand_l') return 'arm_L';
+  if (low === 'arm_r' || low === 'right_arm' || low === 'hand_r') return 'arm_R';
+  if (low === 'head') return 'head';
+  if (low === 'jaw') return 'jaw';
+  if (low === 'torso' || low === 'chest') return 'torso';
+  if (low === 'leg' || low === 'legs' || low.startsWith('leg_')) return 'legs';
+  if (low === 'wing_l' || low === 'left_wing') return 'wing_L';
+  if (low === 'wing_r' || low === 'right_wing') return 'wing_R';
+  if (low === 'wing' || low === 'wings') return 'wings';
+  return null;
+}
+
+function lookupMatrixEntry(familyId, activity, socialRole = null) {
+  if (!isSafeKey(familyId) || !isSafeKey(activity) || !hasOwn(activityMatrix, familyId)) return null;
+  const row = activityMatrix[familyId];
+  let fallback = null;
+  for (const list of [row.reactions, row.routines]) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      if (!item || item.activity !== activity) continue;
+      if (socialRole && item.trigger?.role === socialRole) return item;
+      if (!fallback) fallback = item;
+    }
+  }
+  return fallback;
+}
+
+function sanitizeCue(rawCue, activity) {
+  if (!isPlainRecord(rawCue)) return { ok: false, reason: 'invalid_cue' };
+  const clean = {};
+  for (const key of CUE_ALLOWED_KEYS) {
+    if (!hasOwn(rawCue, key)) continue;
+    if (hasOwnAccessor(rawCue, key)) return { ok: false, reason: 'invalid_cue' };
+    const val = rawCue[key];
+    if (val !== undefined) clean[key] = val;
+  }
+  const isPublic = clean.isPublic === true || clean.publicEvidence === true;
+  if (!isPublic && hasOwn(clean, 'tellKind')) delete clean.tellKind;
+  if ((activity === 'parley_tell' || hasOwn(rawCue, 'tellKind')) && !isPublic) {
+    clean.isPublic = false;
+    clean.publicEvidence = false;
+  }
+  if (clean.sourceId !== undefined && !isSafeKey(clean.sourceId)) return { ok: false, reason: 'invalid_cue' };
+  return { ok: true, cue: clean };
+}
+
+function hasIntactChain(driverCaps, chainName, brokenSet) {
+  if (brokenSet.has(chainName)) return false;
+  if ((chainName === 'wing_L' || chainName === 'wing_R') && brokenSet.has('wings')) return false;
+  const chains = driverCaps?.chains;
+  if (!chains || typeof chains !== 'object') return true;
+  if (!hasOwn(chains, chainName)) return false;
+  const val = chains[chainName];
+  return val === true || (Array.isArray(val) && val.length > 0);
+}
+
+function checkDynamicBroken(key, brokenSet, driverCaps) {
+  if (!brokenSet.size) return null;
+  const entry = creatureVocabulary.get(key);
+  if (!entry) return null;
+  if (entry.requiresBothHandsFree && (brokenSet.has('arm_L') || brokenSet.has('arm_R'))) return 'broken_limb';
+  if (entry.requiresLeftHandFree && brokenSet.has('arm_L')) return 'broken_limb';
+  for (const ch of entry.allChains ?? EMPTY_ARRAY) {
+    if (ch === 'free_hand') {
+      if (!hasIntactChain(driverCaps, 'arm_L', brokenSet) && !hasIntactChain(driverCaps, 'arm_R', brokenSet)) {
+        return 'broken_limb';
+      }
+    } else if (!hasIntactChain(driverCaps, ch, brokenSet)) {
+      if (brokenSet.has(ch) || (ch === 'hind_legs' && brokenSet.has('legs'))) return 'broken_limb';
+    }
+  }
+  if (Array.isArray(entry.anyChains) && entry.anyChains.length > 0) {
+    let anyIntact = false;
+    let sawBroken = false;
+    for (const ch of entry.anyChains) {
+      if (ch === 'free_hand') {
+        if (hasIntactChain(driverCaps, 'arm_L', brokenSet) || hasIntactChain(driverCaps, 'arm_R', brokenSet)) {
+          anyIntact = true;
+          break;
+        }
+        if (brokenSet.has('arm_L') || brokenSet.has('arm_R')) sawBroken = true;
+      } else if (hasIntactChain(driverCaps, ch, brokenSet)) {
+        anyIntact = true;
+        break;
+      } else if (brokenSet.has(ch)) {
+        sawBroken = true;
+      }
+    }
+    if (!anyIntact && sawBroken) return 'broken_limb';
+  }
+  return null;
+}
+
+function resolveCueForDriver(rawCue, activity, familyId, driver, driverCaps, clip, params, effectiveEquipment) {
+  const checked = sanitizeCue(rawCue, activity);
+  if (!checked.ok) {
+    return {
+      cue: null,
+      fallback: Object.freeze({ sourceId: null, requested: null, actual: null, fallbackClip: null, reason: checked.reason }),
+    };
+  }
+  const clean = checked.cue;
+  const sourceId = isSafeKey(clean.sourceId) ? clean.sourceId : null;
+  const matrixEntry = lookupMatrixEntry(familyId, activity, isSafeKey(clean.socialRole) ? clean.socialRole : null);
+  let requested = isSafeKey(clean.key) ? clean.key : (isSafeKey(clean.primitive) ? clean.primitive : null);
+  if (!requested && matrixEntry) {
+    requested = (matrixEntry.anchor?.contact === true && !clean.anchorId)
+      ? (matrixEntry.fallback?.primitive ?? null)
+      : (matrixEntry.primitive ?? null);
+  }
+  if (!requested) return { cue: null, fallback: null };
+  if (clean.interrupt === true || clean.cancelled === true || clean.timeline?.cancelled === true) {
+    return { cue: Object.freeze({ ...clean }), fallback: null };
+  }
+  if (typeof driver?.resolveAction !== 'function') {
+    return {
+      cue: null,
+      fallback: Object.freeze({
+        sourceId, requested, actual: null, fallbackClip: null, reason: 'unverified_driver_capability',
+      }),
+    };
+  }
+  const brokenSet = new Set();
+  const brokenSrc = clean.brokenParts !== undefined ? clean.brokenParts : params.brokenParts;
+  if (Array.isArray(brokenSrc) || brokenSrc instanceof Set) {
+    for (const part of brokenSrc) {
+      const norm = normalizeBrokenPart(part);
+      if (norm) brokenSet.add(norm);
+    }
+  }
+  const ctx = {};
+  if (activity) ctx.activity = activity;
+  const equip = clean.equipment !== undefined ? clean.equipment : effectiveEquipment;
+  if (equip !== undefined) ctx.equipment = equip;
+  const auth = clean.authorizedSkills !== undefined ? clean.authorizedSkills : params.authorizedSkills;
+  if (auth !== undefined) ctx.authorizedSkills = auth;
+  const occ = clean.occupiedHands !== undefined ? clean.occupiedHands : params.occupiedHands;
+  if (occ !== undefined) ctx.occupiedHands = occ;
+  const skillId = clean.skillId !== undefined ? clean.skillId : params.skillId;
+  if (skillId !== undefined) ctx.skillId = skillId;
+  const tl = clean.timeline !== undefined ? clean.timeline : params.timeline;
+  if (tl !== undefined) ctx.timeline = tl;
+  const targetLocal = clean.targetLocal !== undefined ? clean.targetLocal : params.targetLocal;
+  if (targetLocal !== undefined) ctx.targetLocal = targetLocal;
+  const surface = clean.surface !== undefined ? clean.surface : params.surface;
+  if (surface !== undefined) ctx.surface = surface;
+  const env = clean.environment !== undefined ? clean.environment : params.environment;
+  if (env !== undefined) ctx.environment = env;
+  if (clean.anchorId != null) ctx.anchorId = clean.anchorId;
+  if (clean.targetId != null) ctx.targetId = clean.targetId;
+  if (clean.isPublic !== undefined) ctx.isPublic = clean.isPublic;
+  if (clean.publicEvidence !== undefined) ctx.publicEvidence = clean.publicEvidence;
+  if (clean.allowPreviewGauge !== undefined) ctx.allowPreviewGauge = clean.allowPreviewGauge;
+  else if (params.allowPreviewGauge !== undefined) ctx.allowPreviewGauge = params.allowPreviewGauge;
+  if (clean.hasLoad !== undefined) ctx.hasLoad = clean.hasLoad;
+  else if (params.hasLoad !== undefined) ctx.hasLoad = params.hasLoad;
+  if (clean.load !== undefined) ctx.load = clean.load;
+  else if (params.load !== undefined) ctx.load = params.load;
+
+  const queue = [requested];
+  const visited = new Set();
+  let firstReason = null;
+  let steps = 0;
+  while (queue.length > 0 && steps < MAX_FALLBACK_STEPS) {
+    const candidate = queue.shift();
+    if (!isSafeKey(candidate) || visited.has(candidate)) continue;
+    visited.add(candidate);
+    steps += 1;
+    const cat = creatureVocabulary.categoryOf(candidate);
+    if (cat === 'base') {
+      return {
+        cue: null,
+        fallback: Object.freeze({
+          sourceId, requested, actual: null, fallbackClip: candidate, reason: firstReason ?? 'base_clip_fallback',
+        }),
+      };
+    }
+    let reason = null;
+    let resFallback = null;
+    if (cat === 'primitive') {
+      if (candidate === 'glance' && activity === 'parley_tell' && clean.isPublic !== true && clean.publicEvidence !== true) {
+        reason = 'missing_public_evidence';
+      } else {
+        reason = checkDynamicBroken(candidate, brokenSet, driverCaps);
+      }
+      if (reason === null) {
+        const res = driver.resolveAction(candidate, ctx, clip);
+        if (res?.ok === true) {
+          const out = { ...clean, primitive: candidate };
+          delete out.key;
+          if (out.timeline === undefined && tl !== undefined) out.timeline = tl;
+          if (out.targetLocal === undefined && targetLocal !== undefined) out.targetLocal = targetLocal;
+          if (out.surface === undefined && surface !== undefined) out.surface = surface;
+          return {
+            cue: Object.freeze(out),
+            fallback: candidate === requested
+              ? null
+              : Object.freeze({ sourceId, requested, actual: candidate, fallbackClip: null, reason: firstReason }),
+          };
+        }
+        reason = res?.reason ?? 'rejected';
+        resFallback = res?.fallback ?? null;
+      }
+    } else {
+      reason = cat ? 'unsupported_overlay_category' : 'unknown_action';
+    }
+    if (firstReason === null) firstReason = reason;
+    if (candidate === requested && matrixEntry?.fallback) {
+      for (const alt of matrixEntry.fallback.alternatives ?? EMPTY_ARRAY) {
+        if (alt && (alt.when === reason || alt.reason === reason)) {
+          queue.push(alt.primitive ?? alt.baseClip);
+        }
+      }
+      queue.push(matrixEntry.fallback.primitive ?? matrixEntry.fallback.baseClip);
+    }
+    if (resFallback) queue.push(resFallback);
+    for (const fb of creatureVocabulary.get(candidate)?.fallbacks ?? EMPTY_ARRAY) queue.push(fb);
+  }
+  return {
+    cue: null,
+    fallback: Object.freeze({
+      sourceId, requested, actual: null, fallbackClip: null, reason: firstReason ?? 'rejected',
+    }),
+  };
+}
+
+function buildEquipmentSlotSummary(bodyBinding) {
+  const raw = bodyBinding?.equipmentSlots?.slots;
+  if (!isPlainRecord(raw)) return EMPTY_OBJECT;
+  const out = {};
+  for (const slotId of Object.keys(raw).sort()) {
+    const row = raw[slotId];
+    if (!isPlainRecord(row)) continue;
+    out[slotId] = Object.freeze({
+      bound: row.bound === true,
+      socketId: typeof row.socketId === 'string' ? row.socketId : null,
+      parentBoneId: typeof row.parentBoneId === 'string' ? row.parentBoneId : null,
+      reason: row.bound === true ? null : (typeof row.reason === 'string' ? row.reason : 'unbound'),
+    });
+  }
+  return Object.freeze(out);
+}
+
+function buildCapabilities({
+  spec, lod, handle, driver, driverCaps, bodyBinding, availableActions, drivenExclusive,
+  mountedEquipment, mountedWeaponClasses, liveSocketIds,
+}) {
+  const hasDriver = Boolean(driver);
+  const equipmentSlots = buildEquipmentSlotSummary(bodyBinding);
+  const mountedIds = Object.freeze(mountedEquipment.map(item => item.itemId));
+  if (!hasDriver) {
+    return Object.freeze({
+      hasDriver: false,
+      archetype: bodyBinding?.archetype ?? spec.family.archetype,
+      lod,
+      lodStep: handle.lodStep ?? (lod + 1),
+      fitted: false,
+      preset: null,
+      availableActions,
+      exclusive: EMPTY_ARRAY,
+      base: availableActions,
+      conditional: EMPTY_ARRAY,
+      variants: EMPTY_ARRAY,
+      primitives: EMPTY_ARRAY,
+      legacyWrappers: EMPTY_ARRAY,
+      rejected: EMPTY_ARRAY,
+      implementations: EMPTY_ARRAY,
+      chains: EMPTY_OBJECT,
+      brokenChains: EMPTY_ARRAY,
+      duplicateBilateral: EMPTY_ARRAY,
+      emptyBones: EMPTY_ARRAY,
+      independentEars: false,
+      orientedTorso: false,
+      fixedRoot: false,
+      sockets: liveSocketIds,
+      anchors: EMPTY_ARRAY,
+      anchorAliases: EMPTY_OBJECT,
+      equipmentSlots,
+      mountedEquipment: mountedIds,
+      hasBodyBinding: false,
+    });
+  }
+  const base = [], conditional = [], variants = [], primitives = [], legacyWrappers = [], rejected = [];
+  const capCtx = mountedWeaponClasses.length > 0 ? { equipment: mountedWeaponClasses } : EMPTY_OBJECT;
+  const listed = typeof driver.listCapabilities === 'function' ? driver.listCapabilities(capCtx) : null;
+  if (listed?.ok === true) {
+    for (const row of listed.supported ?? EMPTY_ARRAY) {
+      if (!isSafeKey(row?.key)) continue;
+      if (row.category === 'base') base.push(row.key);
+      else if (row.category === 'conditional') conditional.push(row.key);
+      else if (row.category === 'variant') variants.push(row.key);
+      else if (row.category === 'primitive') primitives.push(row.key);
+      else if (row.category === 'legacy_wrapper') legacyWrappers.push(row.key);
+    }
+    for (const row of listed.rejected ?? EMPTY_ARRAY) {
+      if (!isSafeKey(row?.key)) continue;
+      rejected.push(Object.freeze({
+        key: row.key,
+        reason: typeof row.reason === 'string' ? row.reason : 'rejected',
+        fallback: typeof row.fallback === 'string' ? row.fallback : null,
+      }));
+    }
+  }
+  const sortFrozen = list => Object.freeze([...new Set(list)].sort());
+  return Object.freeze({
+    hasDriver: true,
+    archetype: driverCaps?.archetype ?? bodyBinding?.archetype ?? spec.family.archetype,
+    lod,
+    lodStep: handle.lodStep ?? (lod + 1),
+    fitted: Boolean(driverCaps?.fitted),
+    preset: driverCaps?.preset ?? null,
+    availableActions,
+    exclusive: sortFrozen(drivenExclusive),
+    base: base.length ? sortFrozen(base) : availableActions,
+    conditional: sortFrozen(conditional),
+    variants: sortFrozen(variants),
+    primitives: sortFrozen(primitives),
+    legacyWrappers: sortFrozen(legacyWrappers),
+    rejected: Object.freeze(rejected),
+    implementations: driverCaps?.implementations ?? EMPTY_ARRAY,
+    chains: driverCaps?.chains ?? EMPTY_OBJECT,
+    brokenChains: driverCaps?.brokenChains ?? EMPTY_ARRAY,
+    duplicateBilateral: driverCaps?.duplicateBilateral ?? EMPTY_ARRAY,
+    emptyBones: driverCaps?.emptyBones ?? EMPTY_ARRAY,
+    independentEars: Boolean(driverCaps?.independentEars),
+    orientedTorso: Boolean(driverCaps?.orientedTorso),
+    fixedRoot: Boolean(driverCaps?.fixedRoot),
+    sockets: driverCaps?.sockets ?? liveSocketIds,
+    anchors: driverCaps?.anchors ?? EMPTY_ARRAY,
+    anchorAliases: driverCaps?.anchorAliases ?? EMPTY_OBJECT,
+    equipmentSlots,
+    mountedEquipment: mountedIds,
+    hasBodyBinding: Boolean(driverCaps?.hasBodyBinding),
+  });
+}
 
 // Give visual adapters only the eight public fields, never a mutable roster or inventory.
 function snapshot(input) {
@@ -30,15 +406,35 @@ function snapshot(input) {
   return Object.freeze(copy);
 }
 
-function selectModel(spec, requested, resolveEntry) {
+function selectModel(spec, requested, resolveEntry, tier) {
   const candidates = [requested];
-  // A missing shape may use its own base. Never shed a role, rank or regional marking.
-  if (requested.form !== 'base') candidates.push(Object.freeze({ ...requested, form:'base' }));
-  for (const look of candidates) {
-    const entry = resolveEntry(look);
-    if (entry && declaredLooks(spec, entry)(look)) return { entry, look };
+  const table = spec?.family?.lookTable;
+  const slot = table && Array.isArray(table.tiers) && Number.isInteger(tier) ? table.tiers[tier] : null;
+  const defaultForm = typeof slot?.defaultForm === 'string' ? slot.defaultForm : 'base';
+  // A missing shape may use its tier default (or base for legacy). Never shed role, rank or regional marking.
+  if (requested.form !== defaultForm) {
+    const fallback = Object.freeze({ ...requested, form: defaultForm });
+    const reachable = !Array.isArray(slot?.looks) ||
+      slot.looks.some(row => TUPLE_FIELDS.every(field => row[field] === fallback[field]));
+    if (reachable) candidates.push(fallback);
   }
-  throw RangeError('No matching family model for ' + JSON.stringify(requested));
+  let lastReason = 'missing_model';
+  for (let i = 0; i < candidates.length; i += 1) {
+    const look = candidates[i];
+    const entry = resolveEntry(look);
+    if (!entry) {
+      lastReason = 'missing_model';
+      continue;
+    }
+    if (declaredLooks(spec, entry)(look)) {
+      return { entry, look, lookFallbackReason: i === 0 ? null : 'missing_form_fallback' };
+    }
+    lastReason = 'undeclared_look_tuple';
+  }
+  throw Object.assign(
+    RangeError('No matching family model for ' + JSON.stringify(requested)),
+    { reason: lastReason, requested, actual: null },
+  );
 }
 
 // Some greedy buffers mix triangle windings. Fix the private copy before single-sided rendering.
@@ -223,13 +619,46 @@ function mountDescriptor(piece, itemId, sockets, bones, ctx, part, rigid, gaps) 
     }
     sockets.delete(socketId);
   }
+  return reserved.map(row => row.socketId);
+}
+
+function readExplicitWeaponClass(piece) {
+  const raw = piece?.weaponClass ?? piece?.equipmentClass ?? piece?.garmentMeta?.weaponClass;
+  return isSafeKey(raw) ? raw : null;
 }
 
 function dress(group, handle, entry, ctx, wear, scope, binding, gaps) {
-  const rigid = [], missing = [];
-  if (!ctx.appearance.equippedIds.length) return rigid;
-  const bones = countBones(group);
+  const rigid = [], missing = [], mounted = [], mountedClassSet = new Set();
   const sockets = socketMap(group, handle, entry, binding?.wearable?.declaredSockets, gaps);
+  const liveSocketIds = Object.freeze([...sockets.keys()].sort());
+  if (!ctx.appearance.equippedIds.length) {
+    return { rigid, mounted: EMPTY_ARRAY, missing: EMPTY_ARRAY, mountedWeaponClasses: EMPTY_ARRAY, liveSocketIds };
+  }
+  const bones = countBones(group);
+  const allowedWeaponClasses = Array.isArray(binding?.equipmentSlots?.weaponClasses)
+    ? binding.equipmentSlots.weaponClasses
+    : (Array.isArray(binding?.capabilities?.weaponClasses) ? binding.capabilities.weaponClasses : null);
+  const recordMounted = (itemId, socketIds, kind, piece) => {
+    const weaponClass = readExplicitWeaponClass(piece);
+    if (weaponClass) {
+      if (!allowedWeaponClasses || allowedWeaponClasses.includes(weaponClass)) {
+        mountedClassSet.add(weaponClass);
+      } else {
+        gaps.push({
+          scope: 'equipment',
+          target: itemId,
+          reason: 'disallowed_weapon_class',
+          detail: `weapon class ${weaponClass} disallowed for ${ctx.look.familyId}`,
+        });
+      }
+    }
+    mounted.push(Object.freeze({
+      itemId,
+      socketIds: Object.freeze([...socketIds].sort()),
+      kind,
+      ...(weaponClass ? { weaponClass } : {}),
+    }));
+  };
   for (const itemId of [...ctx.appearance.equippedIds].sort()) {
     const part = scope.createChildScope(itemId);
     try {
@@ -242,15 +671,19 @@ function dress(group, handle, entry, ctx, wear, scope, binding, gaps) {
         look:ctx.look, appearance:ctx.appearance, lodLevel:ctx.lodLevel, channels:ctx.channels,
       });
       if (piece?.rigSchema === 'voxel_v3_wearable') {
+        let usedSockets = [];
         try {
-          mountDescriptor(piece, itemId, sockets, bones, ctx, part, rigid, gaps);
+          usedSockets = mountDescriptor(piece, itemId, sockets, bones, ctx, part, rigid, gaps);
         } finally {
           piece.dispose?.();
         }
+        recordMounted(itemId, usedSockets, 'descriptor', piece);
         continue;
       }
-      if (piece && typeof piece === 'object' && typeof piece.dispose !== 'function' &&
+      if (piece && typeof piece === 'object' && piece.rigSchema !== 'voxel_v3_wearable' &&
+          typeof piece.socketId !== 'string' &&
           (piece.category === 'garment' || piece.garmentMeta != null || piece.slot != null)) {
+        if (typeof piece.dispose === 'function') part.trackDisposable(piece);
         gaps.push({ scope:'wearable', target:itemId, reason:'static_legacy_garment',
           detail:'missing voxel_v3_wearable descriptor and independent wearable parts' });
         throw Object.assign(new Error('Static legacy garment lacks independent wearable parts'),
@@ -282,14 +715,15 @@ function dress(group, handle, entry, ctx, wear, scope, binding, gaps) {
         rigid.push(frame);
       }
       sockets.delete(piece.socketId);
+      recordMounted(itemId, [piece.socketId], 'fitted', piece);
     } catch (error) {
       part.dispose();
-      missing.push({
+      missing.push(Object.freeze({
         itemId,
         reason:error?.message ?? 'Wearable projection failed',
         code:error?.reason ?? 'wearable_projection_failed',
         target:error?.target ?? itemId,
-      });
+      }));
       gaps.push({
         scope:'wearable',
         target:error?.target ?? itemId,
@@ -298,8 +732,15 @@ function dress(group, handle, entry, ctx, wear, scope, binding, gaps) {
       });
     }
   }
-  if (missing.length) group.userData.missingEquipment = missing;
-  return rigid;
+  const frozenMissing = Object.freeze(missing);
+  if (frozenMissing.length) group.userData.missingEquipment = frozenMissing;
+  return {
+    rigid,
+    mounted: Object.freeze(mounted),
+    missing: frozenMissing,
+    mountedWeaponClasses: Object.freeze([...mountedClassSet].sort()),
+    liveSocketIds,
+  };
 }
 
 /**
@@ -308,24 +749,28 @@ function dress(group, handle, entry, ctx, wear, scope, binding, gaps) {
  * or null. The host owns the catalog and shared channels. Each mount owns its handles.
  */
 export class FamilyVisuals {
-  constructor({ resolveEntry, build = (entry, ctx) => entry.buildVisual(ctx), wear, channels, activityFor, bodyBindings }) {
+  constructor({
+    resolveEntry, build = (entry, ctx) => entry.buildVisual(ctx), wear, channels,
+    activityFor, cueFor, bodyBindings,
+  } = {}) {
     this.resolveEntry = resolveEntry;
     this.build = build;
     this.wear = wear;
     this.channels = channels;
     this.activityFor = activityFor;
+    this.cueFor = cueFor;
     this.bodyBindings = bodyBindings && typeof bodyBindings.resolve === 'function'
       ? bodyBindings
       : Array.isArray(bodyBindings)
         ? compileBodyBindings(bodyBindings)
-        : defaultBodyBindings;
+        : getDefaultBodyBindings();
   }
 
-  mount(spec, appearance, lod = 0) {
+  mount(spec, appearance, lod = 0, selection) {
     if (lod !== 0 && lod !== 1) throw RangeError('Invalid creature LOD');
-    const requested = Object.freeze(familyLook(spec, appearance));
+    const requested = Object.freeze(familyLook(spec, appearance, selection));
     const saved = snapshot(appearance);
-    const { entry, look } = selectModel(spec, requested, this.resolveEntry);
+    const { entry, look, lookFallbackReason } = selectModel(spec, requested, this.resolveEntry, appearance.tier);
     const scope = new ResourceScope(saved.actorId);
     try {
       const ownsChannels = this.channels == null;
@@ -345,48 +790,210 @@ export class FamilyVisuals {
           (handle.motionProfile?.archetype && handle.motionProfile.archetype !== type)) {
         throw TypeError('Creature rig locomotor mismatch');
       }
-      const { group, sample, motion=handle, driver } = bindModel(handle, ctx, scope);
+      const { group, sample, motion = handle, driver } = bindModel(handle, ctx, scope);
       group.userData.familyLook = look;
-      if (look !== requested) group.userData.requestedLook = requested;
+      if (look !== requested) {
+        group.userData.requestedLook = requested;
+        group.userData.lookFallbackReason = lookFallbackReason;
+      }
       const resolved = this.bodyBindings.resolve({
-        entry, variant:look, nodes:handle.joints ?? group, lodStep:handle.lodStep ?? (lod + 1),
+        entry, variant: look, nodes: handle.joints ?? driver?.handle?.joints ?? group, lodStep: handle.lodStep ?? (lod + 1),
       });
       const bodyBinding = resolved?.ok === false ? null : resolved;
-      if (bodyBinding && driver && typeof driver.setBodyBinding === 'function') {
+      if (driver && typeof driver.setBodyBinding === 'function') {
         driver.setBodyBinding(bodyBinding);
       }
-      const drivenExclusive = bodyBinding && driver && typeof driver.setBodyBinding === 'function'
-        ? bodyBinding.actions.exclusive.filter(id => driver.actionBindings?.has(id))
-        : [];
-      const availableActions = drivenExclusive.length
-        ? Object.freeze([...spec.availableActions, ...drivenExclusive])
-        : Object.freeze([...spec.availableActions]);
+      const driverCaps = driver?.capabilities && typeof driver.capabilities === 'object' ? driver.capabilities : null;
       const mountGaps = bodyBinding ? [...bodyBinding.gaps]
         : [{ scope:'entry', target:entry.id ?? null, reason:resolved?.reason ?? 'invalid_binding', detail:'' }];
-      const rigid = dress(group, handle, entry, ctx, this.wear, scope, bodyBinding, mountGaps);
+      if (look !== requested) {
+        mountGaps.push({
+          scope: 'look',
+          target: requested.form,
+          reason: lookFallbackReason,
+          detail: `requested form ${requested.form}, using ${look.form}`,
+        });
+      }
+      for (const diag of driverCaps?.limitsDiagnostics ?? EMPTY_ARRAY) mountGaps.push(diag);
+      for (const diag of driverCaps?.anchorAliasDiagnostics ?? EMPTY_ARRAY) mountGaps.push(diag);
+      const confirmedClips = Array.isArray(driverCaps?.availableActions)
+        ? new Set(driverCaps.availableActions)
+        : Array.isArray(motion?.availableActions)
+          ? new Set(motion.availableActions)
+          : Array.isArray(handle.availableActions)
+            ? new Set(handle.availableActions)
+            : null;
+      const baseActions = confirmedClips
+        ? spec.availableActions.filter(id => confirmedClips.has(id))
+        : [...spec.availableActions];
+      const drivenExclusive = [];
+      if (bodyBinding && driver && typeof driver.setBodyBinding === 'function' && driver.actionBindings) {
+        for (const id of bodyBinding.actions.exclusive) {
+          if (driver.actionBindings.has(id)) {
+            drivenExclusive.push(id);
+          } else {
+            mountGaps.push({
+              scope: 'action',
+              target: id,
+              reason: 'driver_rejected_action',
+              detail: `driver did not confirm exclusive action ${id}`,
+            });
+          }
+        }
+      }
+      const availableActions = Object.freeze(drivenExclusive.length ? [...baseActions, ...drivenExclusive] : baseActions);
+      const { rigid, mounted, missing, mountedWeaponClasses, liveSocketIds } =
+        dress(group, handle, entry, ctx, this.wear, scope, bodyBinding, mountGaps);
+      const capabilities = buildCapabilities({
+        spec, lod, handle, driver, driverCaps, bodyBinding, availableActions, drivenExclusive,
+        mountedEquipment: mounted, mountedWeaponClasses, liveSocketIds,
+      });
       const gaps = sortBodyGaps(mountGaps);
-      const animate = (seconds, clip = 'idle', params = {}) => {
+      let lastCueReport = EMPTY_CUE_REPORT;
+      let hadActiveCue = false;
+      const animate = (seconds, clip = 'idle', params = EMPTY_OBJECT) => {
         if (scope.disposed) return false;
         if (!availableActions.includes(clip)) throw RangeError('Unsupported creature action ' + clip);
-        if (ownsChannels) channels.update(seconds, params.hour, params.focus);
-        if (clip==='idle' && motion.variants?.hearing && params.activity==null) {
-          const activity=this.activityFor?.(saved.actorId);
-          if (activity) params={...params,activity};
+        const safeParams = params && typeof params === 'object' ? params : EMPTY_OBJECT;
+        if (ownsChannels) channels.update(seconds, safeParams.hour, safeParams.focus);
+        let nextParams = safeParams;
+        const cloneParams = () => {
+          if (nextParams === safeParams) nextParams = { ...safeParams };
+          return nextParams;
+        };
+        const hint = this.cueFor?.(saved.actorId) ?? null;
+        if (safeParams.activity == null) {
+          let activity = null;
+          if (hint?.activity && (!hint.clip || hint.clip === clip ||
+              (clip === 'idle' && (hint.activity === 'guard' || hint.activity === 'listen')))) {
+            activity = hint.activity;
+          } else if (clip === 'idle' && motion.variants?.hearing) {
+            activity = this.activityFor?.(saved.actorId) ?? null;
+          }
+          if (activity) cloneParams().activity = activity;
         }
-        const sampled = sample(seconds, clip, params);
+        const effectiveEquipment = safeParams.equipment !== undefined
+          ? safeParams.equipment
+          : (mountedWeaponClasses.length > 0 ? mountedWeaponClasses : undefined);
+        if (driver && safeParams.equipment === undefined && mountedWeaponClasses.length > 0) {
+          cloneParams().equipment = mountedWeaponClasses;
+        }
+        const hasCallerCue = safeParams.cue !== undefined || safeParams.cues !== undefined;
+        const hasRawOverlay = safeParams.overlay !== undefined || safeParams.overlays !== undefined ||
+          safeParams.clearOverlays === true || safeParams.interrupt !== undefined;
+        const rawCues = [];
+        if (hasCallerCue) {
+          if (safeParams.cue !== undefined && safeParams.cue !== null) rawCues.push(safeParams.cue);
+          if (Array.isArray(safeParams.cues)) {
+            for (const item of safeParams.cues) if (item !== undefined && item !== null) rawCues.push(item);
+          }
+        } else if (!hasRawOverlay && clip !== 'death' && hint?.cues?.length > 0) {
+          for (const item of hint.cues) rawCues.push(item);
+        }
+        if (driver && safeParams.nowSimMs === undefined && hint &&
+            typeof hint.nowSimMs === 'number' && Number.isFinite(hint.nowSimMs) &&
+            (rawCues.length > 0 || hadActiveCue)) {
+          cloneParams().nowSimMs = hint.nowSimMs;
+        }
+        if (rawCues.length > 0) {
+          const resolvedCues = [];
+          const fallbacks = [];
+          const cueActivity = nextParams.activity ?? hint?.activity ?? null;
+          if (driver) {
+            for (const rawCue of rawCues) {
+              const step = resolveCueForDriver(
+                rawCue, cueActivity, spec.family.id, driver, driverCaps, clip, nextParams, effectiveEquipment,
+              );
+              if (step.cue) resolvedCues.push(step.cue);
+              if (step.fallback) fallbacks.push(step.fallback);
+            }
+          } else {
+            for (const rawCue of rawCues) {
+              const sourceId = isSafeKey(rawCue?.sourceId) ? rawCue.sourceId : null;
+              const requestedKey = isSafeKey(rawCue?.key) ? rawCue.key : (isSafeKey(rawCue?.primitive) ? rawCue.primitive : null);
+              fallbacks.push(Object.freeze({
+                sourceId, requested: requestedKey, actual: null, fallbackClip: null, reason: 'no_motion_driver',
+              }));
+            }
+          }
+          if (driver && (hasCallerCue || resolvedCues.length > 0)) {
+            const p = cloneParams();
+            delete p.cue;
+            delete p.cues;
+            if (resolvedCues.length === 1) p.cue = resolvedCues[0];
+            else if (resolvedCues.length > 1) p.cues = resolvedCues;
+          }
+          hadActiveCue = resolvedCues.length > 0;
+          lastCueReport = Object.freeze({
+            resolved: Object.freeze(resolvedCues),
+            fallbacks: Object.freeze(fallbacks),
+            nowSimMs: nextParams.nowSimMs ?? null,
+          });
+          if (fallbacks.length) group.userData.cueFallbacks = lastCueReport.fallbacks;
+          else delete group.userData.cueFallbacks;
+        } else if (hadActiveCue) {
+          hadActiveCue = false;
+          lastCueReport = EMPTY_CUE_REPORT;
+          delete group.userData.cueFallbacks;
+        }
+        const sampled = sample(seconds, clip, nextParams);
         if (sampled === false) return false;
-        group.userData.clip = Object.hasOwn(bodyBinding?.actions?.mappings ?? {}, clip)
+        const compRejected = (motion.motionState ?? driver?.motionState)?.composition?.rejected;
+        if (driver && rawCues.length > 0 && Array.isArray(compRejected) && compRejected.length > 0) {
+          const merged = [...lastCueReport.fallbacks];
+          for (const row of compRejected) {
+            if (!row || typeof row !== 'object') continue;
+            merged.push(Object.freeze({
+              sourceId: isSafeKey(row.id) ? row.id : null,
+              requested: isSafeKey(row.key) ? row.key : null,
+              actual: null,
+              fallbackClip: isSafeKey(row.fallback) ? row.fallback : null,
+              reason: isSafeKey(row.reason) ? row.reason : 'rejected',
+            }));
+          }
+          lastCueReport = Object.freeze({
+            resolved: lastCueReport.resolved,
+            fallbacks: Object.freeze(merged),
+            nowSimMs: lastCueReport.nowSimMs,
+          });
+          group.userData.cueFallbacks = lastCueReport.fallbacks;
+        }
+        group.userData.clip = Object.hasOwn(bodyBinding?.actions?.mappings ?? EMPTY_OBJECT, clip) &&
+          (!driver?.actionBindings || driver.actionBindings.has(clip))
           ? clip
-          : resolveMotionClip(clip,motion.variants,params);
+          : resolveMotionClip(clip, motion.variants, nextParams);
         for (const frame of rigid) compensateMountedNodeRigidWorldMatrix(frame);
         return true;
       };
-      return { group, availableActions, animate, motionFit:handle.motionFit ?? bodyBinding?.motionFit ?? undefined,
-        bodyBinding, gaps,
-        get motionState(){return motion.motionState;}, dispose:() => scope.dispose() };
+      return {
+        group,
+        availableActions,
+        animate,
+        motionFit: handle.motionFit ?? bodyBinding?.motionFit ?? undefined,
+        bodyBinding,
+        gaps,
+        requestedLook: requested,
+        look,
+        lookFallbackReason,
+        mountedEquipment: mounted,
+        missingEquipment: missing,
+        capabilities,
+        get lastCueReport() { return lastCueReport; },
+        get disposed() { return scope.disposed; },
+        get motionState() { return motion.motionState ?? driver?.motionState; },
+        dispose: () => {
+          lastCueReport = EMPTY_CUE_REPORT;
+          hadActiveCue = false;
+          scope.dispose();
+        },
+      };
     } catch (error) {
       scope.dispose();
-      throw new Error('Family visual ' + look.familyId + ' LOD' + lod + ' ' + error.message, { cause:error });
+      const wrapped = new Error('Family visual ' + look.familyId + ' LOD' + lod + ' ' + error.message, { cause:error });
+      if (error?.reason !== undefined) wrapped.reason = error.reason;
+      if (error?.requested !== undefined) wrapped.requested = error.requested;
+      if (error?.actual !== undefined) wrapped.actual = error.actual;
+      throw wrapped;
     }
   }
 }
