@@ -9,6 +9,8 @@ import {
   resolveSkillReach,
   revalidateCombatAction,
 } from '../ai/CombatChoices.js';
+import { chooseIntent } from '../ai/DecisionPolicy.js';
+import { subjectKey } from '../domain/world/WorldContext.js';
 import { RaidRuntime } from '../party/raid/RaidRuntime.js';
 
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -22,6 +24,225 @@ function isPlainRecord(value) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
   const proto = Object.getPrototypeOf(value);
   return proto === Object.prototype || proto === null;
+}
+
+function isSyncFunction(fn) {
+  if (typeof fn !== 'function') return false;
+  const tag = Object.prototype.toString.call(fn);
+  return (
+    tag !== '[object AsyncFunction]' &&
+    tag !== '[object GeneratorFunction]' &&
+    tag !== '[object AsyncGeneratorFunction]'
+  );
+}
+
+function isValidWorldId(value) {
+  if (!isNonEmptyTrimmed(value)) return false;
+  return typeof subjectKey({ worldId: value, kind: 'world_probe', id: 'probe' }) === 'string';
+}
+
+function parseCanonicalWorldId(rawKey) {
+  if (typeof rawKey !== 'string' || rawKey.length < 7 || rawKey[0] !== '[' || rawKey[rawKey.length - 1] !== ']') {
+    return null;
+  }
+  let parts;
+  try {
+    parts = JSON.parse(rawKey);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parts) || parts.length !== 3 || JSON.stringify(parts) !== rawKey) return null;
+  const [worldId, kind, id] = parts;
+  if (!isValidWorldId(worldId) || !isNonEmptyTrimmed(kind) || !isNonEmptyTrimmed(id)) return null;
+  return subjectKey({ worldId, kind, id }) === rawKey ? worldId : null;
+}
+
+function swallowThenable(value) {
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return;
+  try {
+    let cursor = value;
+    while (cursor !== null) {
+      const desc = Object.getOwnPropertyDescriptor(cursor, 'then');
+      if (desc) {
+        if (hasOwn(desc, 'value') && typeof desc.value === 'function') {
+          desc.value.call(value, () => {}, () => {});
+        }
+        return;
+      }
+      cursor = Object.getPrototypeOf(cursor);
+    }
+  } catch {
+    // Isolate malformed thenables.
+  }
+}
+
+function deepFreeze(value, seen = new WeakSet()) {
+  if (value === null || typeof value !== 'object' || seen.has(value)) return value;
+  seen.add(value);
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i += 1) deepFreeze(value[i], seen);
+    return Object.freeze(value);
+  }
+  const keys = Object.keys(value);
+  for (let i = 0; i < keys.length; i += 1) deepFreeze(value[keys[i]], seen);
+  return Object.freeze(value);
+}
+
+function rollCacheKey(purpose, ordinal) {
+  if (typeof purpose !== 'string' || typeof ordinal !== 'number' || !Number.isFinite(ordinal)) return null;
+  return JSON.stringify([purpose, ordinal === 0 ? 0 : ordinal]);
+}
+
+function freezeCachedRollValue(value) {
+  if (value === null || typeof value !== 'object') return value;
+  try {
+    return deepFreeze(structuredClone(value));
+  } catch {
+    return hasOwn(value, 'ok') && value.ok === false && typeof value.reason === 'string'
+      ? Object.freeze({ ok: false, reason: value.reason })
+      : undefined;
+  }
+}
+
+function buildRecordedIntentInput(input, cachedDraws) {
+  if (!isPlainRecord(input)) return { recordedInput: input, hasRollFn: false, cloneSource: null };
+  const keys = Reflect.ownKeys(input);
+  const recorded = {};
+  const cloneSource = {};
+  let hasRollFn = false;
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    if (typeof k !== 'string' || DANGEROUS_KEYS.has(k)) {
+      return { recordedInput: input, hasRollFn: false, cloneSource: null };
+    }
+    const desc = Object.getOwnPropertyDescriptor(input, k);
+    if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) {
+      return { recordedInput: input, hasRollFn: false, cloneSource: null };
+    }
+    if (k === 'roll' && typeof desc.value === 'function') {
+      hasRollFn = true;
+      const rawRoll = desc.value;
+      recorded.roll = function recordedDecisionRoll(purpose, ordinal) {
+        const key = rollCacheKey(purpose, ordinal);
+        if (key !== null && cachedDraws.has(key)) {
+          const hit = cachedDraws.get(key);
+          if (hit.threw) throw new Error('roll_failed');
+          return hit.value;
+        }
+        try {
+          const value = rawRoll(purpose, ordinal);
+          if (key !== null) cachedDraws.set(key, { threw: false, value: freezeCachedRollValue(value) });
+          return value;
+        } catch (err) {
+          if (key !== null) cachedDraws.set(key, { threw: true, value: undefined });
+          throw err;
+        }
+      };
+    } else {
+      recorded[k] = desc.value;
+      cloneSource[k] = desc.value;
+    }
+  }
+  return { recordedInput: recorded, hasRollFn, cloneSource };
+}
+
+function createIsolatedChooseIntent(observer, isActive, expectedWorldId) {
+  if (!isSyncFunction(observer) || observer === chooseIntent) return null;
+  let observing = false;
+  return function isolatedChooseIntent(input) {
+    const cachedDraws = new Map();
+    const { recordedInput, hasRollFn, cloneSource } = buildRecordedIntentInput(input, cachedDraws);
+    const authoritative = chooseIntent(recordedInput);
+    if (observing || !cloneSource) return authoritative;
+    let activeNow = false;
+    try {
+      activeNow = isActive() === true;
+    } catch {
+      return authoritative;
+    }
+    if (!activeNow) return authoritative;
+    if (expectedWorldId !== null) {
+      const selfField = readOwnDataField(cloneSource, 'self');
+      const keyField =
+        selfField.present && selfField.valid && selfField.value && typeof selfField.value === 'object'
+          ? readOwnDataField(selfField.value, 'key')
+          : { present: false, valid: true, value: undefined };
+      const subjectWorldId =
+        keyField.present && keyField.valid ? parseCanonicalWorldId(keyField.value) : null;
+      if (subjectWorldId !== expectedWorldId) return authoritative;
+    }
+    let cloned;
+    try {
+      cloned = deepFreeze(structuredClone(cloneSource));
+    } catch {
+      return authoritative;
+    }
+    let active = true;
+    const replayRoll = hasRollFn
+      ? function replayDecisionRoll(purpose, ordinal) {
+          if (!active) return fail('observer_inactive');
+          const key = rollCacheKey(purpose, ordinal);
+          if (key === null || !cachedDraws.has(key)) return fail('roll_unavailable');
+          const hit = cachedDraws.get(key);
+          if (hit.threw) throw new Error('roll_failed');
+          return hit.value;
+        }
+      : undefined;
+    const observedInput = hasRollFn ? Object.freeze({ ...cloned, roll: replayRoll }) : cloned;
+    observing = true;
+    try {
+      swallowThenable(observer(observedInput));
+    } catch {
+      // Isolate observer failures so authoritative decisions never change.
+    } finally {
+      active = false;
+      observing = false;
+    }
+    return authoritative;
+  };
+}
+
+function parseExplicitPolicyFrame(provided, activeWorldId) {
+  if (!isPlainRecord(provided)) return fail('invalid_frame');
+  const keys = Reflect.ownKeys(provided);
+  const clean = {};
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    if (typeof k !== 'string' || DANGEROUS_KEYS.has(k)) return fail('invalid_frame');
+    const desc = Object.getOwnPropertyDescriptor(provided, k);
+    if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) return fail('invalid_frame');
+    clean[k] = desc.value;
+  }
+  if (hasOwn(clean, 'then') && typeof clean.then === 'function') return fail('invalid_frame');
+  if (hasOwn(clean, 'ok') && clean.ok === false) return fail('invalid_frame');
+  if (!hasOwn(clean, 'worldId') || !isValidWorldId(clean.worldId)) return fail('invalid_frame');
+  if (clean.worldId !== activeWorldId) return fail('cross_world_identity');
+  if (hasOwn(clean, 'authority')) {
+    if (clean.authority === 'guest' || clean.authority === 'solo') return fail('not_host_authority');
+    if (clean.authority !== 'host') return fail('invalid_frame');
+  }
+  if (
+    hasOwn(clean, 'gameSec') &&
+    (typeof clean.gameSec !== 'number' || !Number.isFinite(clean.gameSec) || clean.gameSec < 0)
+  ) {
+    return fail('invalid_frame');
+  }
+  if (
+    hasOwn(clean, 'simMs') &&
+    (typeof clean.simMs !== 'number' || !Number.isFinite(clean.simMs) || clean.simMs < 0)
+  ) {
+    return fail('invalid_frame');
+  }
+  if (hasOwn(clean, 'tick') && (!Number.isSafeInteger(clean.tick) || clean.tick < 0)) {
+    return fail('invalid_frame');
+  }
+  if (hasOwn(clean, 'round') && (!Number.isSafeInteger(clean.round) || clean.round < 0)) {
+    return fail('invalid_frame');
+  }
+  if (hasOwn(clean, 'paused') && typeof clean.paused !== 'boolean') {
+    return fail('invalid_frame');
+  }
+  return clean;
 }
 
 function readOwnDataField(obj, key) {
@@ -69,6 +290,25 @@ export class HostRaidEncounter {
       contact:(intent,frame)=>this._checkContact(intent,frame,catalog),
       impact:(_,resolve)=>this.raid.resolve(combat,resolve),
     });
+    const worldIdField = readOwnDataField(opts, 'worldId');
+    const authorityField = readOwnDataField(opts, 'authority');
+    const getFrameField = readOwnDataField(opts, 'getFrame');
+    const safeWorldId =
+      worldIdField.valid &&
+      (worldIdField.value === undefined ||
+        isValidWorldId(worldIdField.value) ||
+        isSyncFunction(worldIdField.value))
+        ? worldIdField.value
+        : undefined;
+    const safeAuthority =
+      authorityField.valid &&
+      (authorityField.value === undefined ||
+        typeof authorityField.value === 'string' ||
+        isSyncFunction(authorityField.value))
+        ? (authorityField.value ?? 'host')
+        : 'guest';
+    const safeGetFrame =
+      getFrameField.valid && isSyncFunction(getFrameField.value) ? getFrameField.value : undefined;
     this.projection = createConditionProjection({
       catalog,
       rules: opts.rules,
@@ -76,10 +316,10 @@ export class HostRaidEncounter {
       getCombatant: id => combat.getCombatant(id),
       onConditions: typeof opts.onConditions === 'function' ? opts.onConditions : null,
       onFact: typeof opts.onFact === 'function' ? opts.onFact : null,
-      worldId: opts.worldId,
-      authority: opts.authority ?? 'host',
+      worldId: safeWorldId,
+      authority: safeAuthority,
       clock: opts.clock,
-      getFrame: opts.getFrame,
+      getFrame: safeGetFrame,
       resolveContactTarget: opts.resolveContactTarget,
     });
     this.combat = combat;
@@ -204,15 +444,62 @@ export class HostRaidEncounter {
     return { ok: false, advanced: false };
   }
 
-  _readConfiguredWorldId() {
-    let raw;
-    try {
-      raw = typeof this._options.worldId === 'function' ? this._options.worldId() : this._options.worldId;
-    } catch {
-      return null;
+  _readAuthority() {
+    const field = readOwnDataField(this._options, 'authority');
+    if (!field.present) return 'host';
+    if (!field.valid) return null;
+    const source = field.value;
+    if (source === undefined) return 'host';
+    if (typeof source === 'function') {
+      if (!isSyncFunction(source)) return null;
+      let raw;
+      try {
+        raw = source();
+      } catch {
+        return null;
+      }
+      swallowThenable(raw);
+      return raw;
     }
-    if (raw === undefined) return 'local';
-    return isNonEmptyTrimmed(raw) ? raw : null;
+    swallowThenable(source);
+    return source;
+  }
+
+  _readConfiguredWorldId() {
+    const field = readOwnDataField(this._options, 'worldId');
+    if (!field.present) return 'local';
+    if (!field.valid) return null;
+    const source = field.value;
+    if (source === undefined) return 'local';
+    let raw = source;
+    if (typeof source === 'function') {
+      if (!isSyncFunction(source)) return null;
+      try {
+        raw = source();
+      } catch {
+        return null;
+      }
+    }
+    swallowThenable(raw);
+    return isValidWorldId(raw) ? raw : null;
+  }
+
+  _resolveChooseIntent(callOpts, activeWorldId) {
+    const optField = readOwnDataField(callOpts, 'chooseIntent');
+    const selected = optField.present
+      ? optField
+      : readOwnDataField(this._options, 'chooseIntent');
+    if (!selected.present || !selected.valid || !isSyncFunction(selected.value)) return null;
+    return createIsolatedChooseIntent(
+      selected.value,
+      () =>
+        !this._disposed &&
+        this._started &&
+        this._readAuthority() === 'host' &&
+        this._worldId !== null &&
+        this._readConfiguredWorldId() === activeWorldId,
+      activeWorldId
+    );
   }
 
   get conditionState() { return this.projection.state; }
@@ -221,15 +508,39 @@ export class HostRaidEncounter {
   get lastBotOutcomes() { return this._lastBotOutcomes.slice(); }
 
   _policyFrame() {
+    if (this._disposed) return fail('disposed');
+    const currentWorldId = this._readConfiguredWorldId();
+    if (!this._worldId || !currentWorldId) return fail('invalid_world_id');
+    if (this._worldId !== currentWorldId) return fail('cross_world_identity');
+    const frameField = readOwnDataField(this._options, 'getFrame');
+    if (frameField.present) {
+      if (!frameField.valid) return fail('invalid_frame');
+      const reader = frameField.value;
+      if (reader !== undefined && reader !== null) {
+        if (!isSyncFunction(reader)) return fail('invalid_frame');
+        let provided;
+        try {
+          provided = reader();
+        } catch {
+          return fail('invalid_frame');
+        }
+        swallowThenable(provided);
+        if (provided !== undefined && provided !== null) {
+          return parseExplicitPolicyFrame(provided, currentWorldId);
+        }
+      }
+    }
     const simMs = this.battle.clock.simMs;
-    const provided = typeof this._options.getFrame === 'function' ? this._options.getFrame() : null;
-    if (provided && typeof provided === 'object') return provided;
-    const rawSec = typeof this._options.clock?.getTotalGameSeconds === 'function'
-      ? this._options.clock.getTotalGameSeconds()
-      : Math.floor(simMs / 1000);
+    let rawSec = Math.floor(simMs / 1000);
+    if (typeof this._options.clock?.getTotalGameSeconds === 'function') {
+      try {
+        rawSec = this._options.clock.getTotalGameSeconds();
+      } catch {
+        rawSec = Math.floor(simMs / 1000);
+      }
+    }
     return {
-      worldId: typeof this._options.worldId === 'string' && this._options.worldId.trim()
-        ? this._options.worldId : 'local',
+      worldId: currentWorldId,
       gameSec: Number.isFinite(rawSec) && rawSec >= 0 ? rawSec : 0,
       simMs,
       round: this.combat.engine.round,
@@ -293,6 +604,20 @@ export class HostRaidEncounter {
       if (slot?.controller === 'human') break;
       const turnId = this.combat.getCurrentTurnId?.() ?? `${engine.round}:${engine.turnIndex}:${u.id}`;
       if (this._handledTurnId === turnId) break;
+      if (this._readAuthority() !== 'host') {
+        const reason = 'not_host_authority';
+        this.lastDecision = Object.freeze({ ok: false, status: 'rejected', kind: 'idle', actorId: u.id, reason });
+        this._lastBotOutcomes.push({ actorId: u.id, turnId, ok: false, status: 'rejected', kind: 'idle', reason });
+        return events;
+      }
+      const policyFrame = this._policyFrame();
+      if (!policyFrame || policyFrame.ok === false) {
+        const reason = policyFrame?.reason ?? 'invalid_frame';
+        this.lastDecision = Object.freeze({ ok: false, status: 'rejected', kind: 'idle', actorId: u.id, reason });
+        this._lastBotOutcomes.push({ actorId: u.id, turnId, ok: false, status: 'rejected', kind: 'idle', reason });
+        return events;
+      }
+      if (policyFrame.paused === true) return events;
       this._handledTurnId = turnId;
 
       const simMs = this.battle.clock.simMs;
@@ -330,8 +655,8 @@ export class HostRaidEncounter {
         if (v.faction === u.faction) allies.push({ actor: snap, unit: v });
         else foes.push({ actor: snap, unit: v });
       }
-      const policyFrame = this._policyFrame();
       const species = this._speciesFor(u);
+      const isolatedChooseIntent = this._resolveChooseIntent(opts, policyFrame.worldId);
       const decision = chooseCombatAction({
         actor: actorSnap,
         unit: u,
@@ -368,7 +693,7 @@ export class HostRaidEncounter {
         smartCasterFocus: Boolean(engine.difficultyConfig?.aiFocusSquishyCasters),
         roll: this._options.roll,
         boundary: 't:' + turnId,
-        chooseIntent: typeof opts.chooseIntent === 'function' ? opts.chooseIntent : (typeof this._options.chooseIntent === 'function' ? this._options.chooseIntent : null),
+        chooseIntent: isolatedChooseIntent,
       });
       this.lastDecision = decision;
 
@@ -518,15 +843,7 @@ export class HostRaidEncounter {
     if (this._disposed) return fail('disposed');
     if (!this._started) return fail('encounter_not_started');
     if (!this.combat?.engine?.inCombat) return fail('encounter_inactive');
-    let rawAuthority;
-    try {
-      rawAuthority = typeof this._options.authority === 'function'
-        ? this._options.authority()
-        : (this._options.authority ?? 'host');
-    } catch {
-      return fail('not_host_authority');
-    }
-    if (rawAuthority !== 'host') return fail('not_host_authority');
+    if (this._readAuthority() !== 'host') return fail('not_host_authority');
     const parsedScope = parseReadScope(scope);
     if (!parsedScope.ok) return parsedScope;
     const s = parsedScope.value;
@@ -627,5 +944,7 @@ export class HostRaidEncounter {
     this.timelines.length = 0;
     this.projection.dispose();
     this.battle.dispose();
+    this._worldId = null;
+    this._options = {};
   }
 }

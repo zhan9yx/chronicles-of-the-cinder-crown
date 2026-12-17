@@ -25,6 +25,7 @@ import {
   createChallengeNonce,
 } from '../WireProtocol.js';
 import { subjectKey, worldFact } from '../../domain/world/WorldContext.js';
+import { chooseIntent } from '../../ai/DecisionPolicy.js';
 
 export const WORLD_EFFECTS_CAPABILITY = 'world_effects_v1';
 
@@ -107,6 +108,152 @@ function isSpatialProbe(value) {
     return Boolean(desc && hasOwn(desc, 'value') && isSyncFunction(desc.value));
   }
   return isSyncFunction(value.check);
+}
+
+function swallowThenable(value) {
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return;
+  try {
+    let cursor = value;
+    while (cursor !== null) {
+      const desc = Object.getOwnPropertyDescriptor(cursor, 'then');
+      if (desc) {
+        if (hasOwn(desc, 'value') && typeof desc.value === 'function') {
+          desc.value.call(value, () => {}, () => {});
+        }
+        return;
+      }
+      cursor = Object.getPrototypeOf(cursor);
+    }
+  } catch {
+    // Isolate malformed thenables.
+  }
+}
+
+function deepFreeze(value, seen = new WeakSet()) {
+  if (value === null || typeof value !== 'object' || seen.has(value)) return value;
+  seen.add(value);
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i += 1) deepFreeze(value[i], seen);
+    return Object.freeze(value);
+  }
+  const keys = Object.keys(value);
+  for (let i = 0; i < keys.length; i += 1) deepFreeze(value[keys[i]], seen);
+  return Object.freeze(value);
+}
+
+function rollCacheKey(purpose, ordinal) {
+  if (typeof purpose !== 'string' || typeof ordinal !== 'number' || !Number.isFinite(ordinal)) return null;
+  return JSON.stringify([purpose, cleanZero(ordinal)]);
+}
+
+function freezeCachedRollValue(value) {
+  if (value === null || typeof value !== 'object') return value;
+  try {
+    return deepFreeze(structuredClone(value));
+  } catch {
+    return hasOwn(value, 'ok') && value.ok === false && typeof value.reason === 'string'
+      ? Object.freeze({ ok: false, reason: value.reason })
+      : undefined;
+  }
+}
+
+function buildRecordedIntentInput(input, cachedDraws) {
+  if (!isPlainRecord(input)) return { recordedInput: input, hasRollFn: false, cloneSource: null };
+  const keys = Reflect.ownKeys(input);
+  const recorded = {};
+  const cloneSource = {};
+  let hasRollFn = false;
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    if (typeof k !== 'string' || DANGEROUS_KEYS.has(k)) {
+      return { recordedInput: input, hasRollFn: false, cloneSource: null };
+    }
+    const desc = Object.getOwnPropertyDescriptor(input, k);
+    if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) {
+      return { recordedInput: input, hasRollFn: false, cloneSource: null };
+    }
+    if (k === 'roll' && typeof desc.value === 'function') {
+      hasRollFn = true;
+      const rawRoll = desc.value;
+      recorded.roll = function recordedDecisionRoll(purpose, ordinal) {
+        const key = rollCacheKey(purpose, ordinal);
+        if (key !== null && cachedDraws.has(key)) {
+          const hit = cachedDraws.get(key);
+          if (hit.threw) throw new Error('roll_failed');
+          return hit.value;
+        }
+        try {
+          const value = rawRoll(purpose, ordinal);
+          if (key !== null) cachedDraws.set(key, { threw: false, value: freezeCachedRollValue(value) });
+          return value;
+        } catch (err) {
+          if (key !== null) cachedDraws.set(key, { threw: true, value: undefined });
+          throw err;
+        }
+      };
+    } else {
+      recorded[k] = desc.value;
+      cloneSource[k] = desc.value;
+    }
+  }
+  return { recordedInput: recorded, hasRollFn, cloneSource };
+}
+
+function createIsolatedChooseIntent(observer, isActive, expectedWorldId) {
+  if (!isSyncFunction(observer)) return null;
+  if (observer === chooseIntent) return chooseIntent;
+  let observing = false;
+  return function isolatedChooseIntent(input) {
+    const cachedDraws = new Map();
+    const { recordedInput, hasRollFn, cloneSource } = buildRecordedIntentInput(input, cachedDraws);
+    const authoritative = chooseIntent(recordedInput);
+    if (observing || !cloneSource) return authoritative;
+    let activeNow = false;
+    try {
+      activeNow = isActive() === true;
+    } catch {
+      return authoritative;
+    }
+    if (!activeNow) return authoritative;
+    if (expectedWorldId !== null) {
+      const selfField = readOwnDataField(cloneSource, 'self');
+      const keyField =
+        selfField.present && selfField.valid && selfField.value && typeof selfField.value === 'object'
+          ? readOwnDataField(selfField.value, 'key')
+          : { present: false, valid: true, value: undefined };
+      const subjectWorldId =
+        keyField.present && keyField.valid ? parseCanonicalSubjectKey(keyField.value)?.worldId ?? null : null;
+      if (subjectWorldId !== expectedWorldId) return authoritative;
+    }
+    let cloned;
+    try {
+      cloned = deepFreeze(structuredClone(cloneSource));
+    } catch {
+      return authoritative;
+    }
+    let active = true;
+    const replayRoll = hasRollFn
+      ? function replayDecisionRoll(purpose, ordinal) {
+          if (!active) return fail('observer_inactive');
+          const key = rollCacheKey(purpose, ordinal);
+          if (key === null || !cachedDraws.has(key)) return fail('roll_unavailable');
+          const hit = cachedDraws.get(key);
+          if (hit.threw) throw new Error('roll_failed');
+          return hit.value;
+        }
+      : undefined;
+    const observedInput = hasRollFn ? Object.freeze({ ...cloned, roll: replayRoll }) : cloned;
+    observing = true;
+    try {
+      swallowThenable(observer(observedInput));
+    } catch {
+      // Isolate observer failures so authoritative decisions never change.
+    } finally {
+      active = false;
+      observing = false;
+    }
+    return authoritative;
+  };
 }
 
 function isPlainRecord(value) {
@@ -423,13 +570,18 @@ export class RoomEffects {
     this._spatial = null;
     this._isWalkable = null;
     this._getEffective = null;
+    this._chooseIntent = null;
+    this._wrappedChooseIntent = null;
+    this._resetSeq = 0;
     this._applyOptions(options);
+    this._baseChooseIntentWorldId = this._chooseIntent ? this._readDescriptorWorldId() : null;
     this._baseRaidTactics = Object.freeze({
       tactics: this._tactics,
       canSee: this._canSee,
       spatial: this._spatial,
       isWalkable: this._isWalkable,
       getEffective: this._getEffective,
+      chooseIntent: this._chooseIntent,
     });
 
     this._epochSeq = 0;
@@ -491,6 +643,12 @@ export class RoomEffects {
     if (getEffective.present) {
       this._getEffective = getEffective.valid && isSyncFunction(getEffective.value) ? getEffective.value : null;
     }
+    const chooseIntentField = readOwnDataField(options, 'chooseIntent');
+    if (chooseIntentField.present) {
+      this._chooseIntent =
+        chooseIntentField.valid && isSyncFunction(chooseIntentField.value) ? chooseIntentField.value : null;
+      this._wrappedChooseIntent = null;
+    }
   }
 
   get view() {
@@ -505,7 +663,73 @@ export class RoomEffects {
     return this._onFact;
   }
 
+  _readDescriptorWorldId() {
+    const descWorld = this.room?.worldDescriptor?.worldId;
+    return isNonEmptyTrimmed(descWorld) ? descWorld : null;
+  }
+
+  _readBoundWorldId() {
+    const descWorld = this._readDescriptorWorldId();
+    if (typeof this._getWorldSystems === 'function' && this.room?.role === 'host') {
+      const sysWorld = this.worldId();
+      if (!sysWorld) return null;
+      if (descWorld && sysWorld !== descWorld) return null;
+      return sysWorld;
+    }
+    return descWorld;
+  }
+
+  _resolveChooseIntentHook() {
+    const raw = this._chooseIntent;
+    if (!raw) return null;
+    if (raw === chooseIntent) return chooseIntent;
+    const isBaseline = raw === this._baseRaidTactics.chooseIntent;
+    const currentWorldId = this._readBoundWorldId();
+    if (isBaseline && this._baseChooseIntentWorldId !== null && currentWorldId !== this._baseChooseIntentWorldId) {
+      return null;
+    }
+    const hadSystems = typeof this._getWorldSystems === 'function' && this.room?.role === 'host';
+    if (hadSystems && currentWorldId === null) return null;
+    const cached = this._wrappedChooseIntent;
+    if (
+      cached &&
+      cached.raw === raw &&
+      cached.resetSeq === this._resetSeq &&
+      cached.epoch === this._epoch &&
+      cached.roomId === this._roomId &&
+      cached.worldId === currentWorldId
+    ) {
+      return cached.fn;
+    }
+    const boundResetSeq = this._resetSeq;
+    const boundEpoch = this._epoch;
+    const boundRoomId = this._roomId;
+    const boundWorldId = currentWorldId;
+    const isActive = () => {
+      if (!this.room || this.room._disposed || this.room.role !== 'host') return false;
+      if (this._resetSeq !== boundResetSeq || this._epoch !== boundEpoch) return false;
+      if (this._roomId !== boundRoomId) return false;
+      if (boundRoomId !== null && this.room.roomId !== boundRoomId) return false;
+      if (this._chooseIntent !== raw) return false;
+      if (hadSystems && this.worldId() === null) return false;
+      if (boundWorldId !== null && this._readBoundWorldId() !== boundWorldId) return false;
+      return true;
+    };
+    const fn = createIsolatedChooseIntent(raw, isActive, boundWorldId);
+    if (!fn) return null;
+    this._wrappedChooseIntent = {
+      raw,
+      resetSeq: boundResetSeq,
+      epoch: boundEpoch,
+      roomId: boundRoomId,
+      worldId: boundWorldId,
+      fn,
+    };
+    return fn;
+  }
+
   raidHooks() {
+    const chooseIntentHook = this._resolveChooseIntentHook();
     return {
       ...(this._resolveContactTarget ? { resolveContactTarget: this._resolveContactTarget } : {}),
       ...(this._conditionRules !== undefined ? { conditionRules: this._conditionRules } : {}),
@@ -514,6 +738,7 @@ export class RoomEffects {
       ...(this._spatial ? { spatial: this._spatial } : {}),
       ...(this._isWalkable ? { isWalkable: this._isWalkable } : {}),
       ...(this._getEffective ? { getEffective: this._getEffective } : {}),
+      ...(chooseIntentHook ? { chooseIntent: chooseIntentHook } : {}),
     };
   }
 
@@ -574,6 +799,7 @@ export class RoomEffects {
     this._epochSeq += 1;
     this._roomId = this.room?.roomId ?? null;
     this._epoch = `${createChallengeNonce('eff_ep')}_${this._epochSeq}`;
+    this._wrappedChooseIntent = null;
     if (!this.hostEnabled()) {
       this._reason =
         typeof this._getWorldSystems === 'function'
@@ -1076,11 +1302,14 @@ export class RoomEffects {
     this._gapCount = 0;
     this._reason = isNonEmptyTrimmed(reason) ? reason : 'offline';
     this._lastError = null;
+    this._resetSeq += 1;
     this._tactics = this._baseRaidTactics.tactics;
     this._canSee = this._baseRaidTactics.canSee;
     this._spatial = this._baseRaidTactics.spatial;
     this._isWalkable = this._baseRaidTactics.isWalkable;
     this._getEffective = this._baseRaidTactics.getEffective;
+    this._chooseIntent = this._baseRaidTactics.chooseIntent;
+    this._wrappedChooseIntent = null;
   }
 
   status() {

@@ -2066,7 +2066,7 @@ test('WP-20I2: host raid forwards tactics, canSee, spatial, isWalkable, and getE
       effectiveCalls.push(actorId);
       if (actorId !== 'ally_scout') return null;
       return {
-        key: subjectKey({ worldId: 'local', kind: 'actor', id: 'ally_scout' }),
+        key: subjectKey({ worldId: ids.worldId, kind: 'actor', id: 'ally_scout' }),
         kind: 'actor',
         tags: ['frightened'],
         values: { intelligence: 12, morale: 0.05, fear: 0.9, boldness: 0.1, sociability: 0.5, hunger: 0.5 },

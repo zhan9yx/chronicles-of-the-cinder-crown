@@ -1321,6 +1321,132 @@ function probeCanSee(canSee, actorId, targetId) {
   }
 }
 
+function isSyncFunction(fn) {
+  if (typeof fn !== 'function') return false;
+  const tag = Object.prototype.toString.call(fn);
+  return (
+    tag !== '[object AsyncFunction]' &&
+    tag !== '[object GeneratorFunction]' &&
+    tag !== '[object AsyncGeneratorFunction]'
+  );
+}
+
+function readOwnEnumerableSyncFn(obj, key) {
+  if (!obj || typeof obj !== 'object') return null;
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) return null;
+  return isSyncFunction(desc.value) ? desc.value : null;
+}
+
+function swallowThenable(value) {
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return;
+  try {
+    let cursor = value;
+    while (cursor !== null) {
+      const desc = Object.getOwnPropertyDescriptor(cursor, 'then');
+      if (desc) {
+        if (hasOwn(desc, 'value') && typeof desc.value === 'function') {
+          desc.value.call(value, () => {}, () => {});
+        }
+        return;
+      }
+      cursor = Object.getPrototypeOf(cursor);
+    }
+  } catch {
+    // Isolate malformed thenables.
+  }
+}
+
+function deepFreeze(value, seen = new WeakSet()) {
+  if (value === null || typeof value !== 'object' || seen.has(value)) return value;
+  seen.add(value);
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i += 1) deepFreeze(value[i], seen);
+    return Object.freeze(value);
+  }
+  const keys = Object.keys(value);
+  for (let i = 0; i < keys.length; i += 1) deepFreeze(value[keys[i]], seen);
+  return Object.freeze(value);
+}
+
+function rollCacheKey(purpose, ordinal) {
+  if (typeof purpose !== 'string' || typeof ordinal !== 'number' || !Number.isFinite(ordinal)) return null;
+  return JSON.stringify([purpose, cleanZero(ordinal)]);
+}
+
+function freezeCachedRollValue(value) {
+  if (value === null || typeof value !== 'object') return value;
+  try {
+    return deepFreeze(structuredClone(value));
+  } catch {
+    return hasOwn(value, 'ok') && value.ok === false && typeof value.reason === 'string'
+      ? Object.freeze({ ok: false, reason: value.reason })
+      : undefined;
+  }
+}
+
+function invokeObservedChooseIntent(observer, intentInput) {
+  if (!observer || observer === chooseIntent) return chooseIntent(intentInput);
+  const rawRoll = intentInput.roll;
+  const hasRollFn = typeof rawRoll === 'function';
+  const cachedDraws = new Map();
+  const recordedInput = hasRollFn
+    ? {
+        ...intentInput,
+        roll: function recordedDecisionRoll(purpose, ordinal) {
+          const key = rollCacheKey(purpose, ordinal);
+          if (key !== null && cachedDraws.has(key)) {
+            const hit = cachedDraws.get(key);
+            if (hit.threw) throw new Error('roll_failed');
+            return hit.value;
+          }
+          try {
+            const value = rawRoll(purpose, ordinal);
+            if (key !== null) cachedDraws.set(key, { threw: false, value: freezeCachedRollValue(value) });
+            return value;
+          } catch (err) {
+            if (key !== null) cachedDraws.set(key, { threw: true, value: undefined });
+            throw err;
+          }
+        },
+      }
+    : intentInput;
+  const authoritative = chooseIntent(recordedInput);
+  const cloneSource = {
+    self: intentInput.self,
+    known: intentInput.known,
+    candidates: intentInput.candidates,
+    frame: intentInput.frame,
+    ...(hasRollFn ? {} : { roll: rawRoll }),
+  };
+  let cloned;
+  try {
+    cloned = deepFreeze(structuredClone(cloneSource));
+  } catch {
+    return authoritative;
+  }
+  let active = true;
+  const replayRoll = hasRollFn
+    ? function replayDecisionRoll(purpose, ordinal) {
+        if (!active) return fail('observer_inactive');
+        const key = rollCacheKey(purpose, ordinal);
+        if (key === null || !cachedDraws.has(key)) return fail('roll_unavailable');
+        const hit = cachedDraws.get(key);
+        if (hit.threw) throw new Error('roll_failed');
+        return hit.value;
+      }
+    : undefined;
+  const observedInput = hasRollFn ? Object.freeze({ ...cloned, roll: replayRoll }) : cloned;
+  try {
+    swallowThenable(observer(observedInput));
+  } catch {
+    // Isolate observer failures so authoritative target selection never changes.
+  } finally {
+    active = false;
+  }
+  return authoritative;
+}
+
 /**
  * Shared combat target selection backed by `DecisionPolicy.chooseIntent` and
  * read-only `combatRows` projection. Used across `_computeHostileTurnPlan`,
@@ -1329,10 +1455,13 @@ function probeCanSee(canSee, actorId, targetId) {
  * Never selects dead, hidden, stealthed, occluded, cross-domain/floor, protected,
  * self, or same-faction targets. When `self` or `effective` is supplied, status
  * modifiers are used verbatim without re-applying `combatRows`.
+ * Accepts an optional synchronous `chooseIntent` observer port (read-only,
+ * fault-isolated, single-roll) without changing the canonical decision.
  * Returns frozen `{ target, targetId, reasons, candidateCount }` or `null`.
  */
 export function selectCombatTarget(input) {
   if (!input || typeof input !== 'object') return null;
+  const chooseIntentObserver = readOwnEnumerableSyncFn(input, 'chooseIntent');
   const {
     actor,
     targets,
@@ -1555,13 +1684,16 @@ export function selectCombatTarget(input) {
 
   if (candidates.length === 0) return null;
 
-  const chosen = chooseIntent({
+  const intentInput = {
     self: selfSubj,
     known: safeKnown,
     candidates,
     frame: decisionFrame,
     roll,
-  });
+  };
+  const chosen = chooseIntentObserver
+    ? invokeObservedChooseIntent(chooseIntentObserver, intentInput)
+    : chooseIntent(intentInput);
   if (!chosen) return null;
   if (chosen.ok === false) return chosen;
   const target = byId.get(chosen.id);
