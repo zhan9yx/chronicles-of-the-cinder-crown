@@ -51,6 +51,7 @@ const VALID_RESTRICTED_KINDS = new Set([
 ]);
 
 const PORT_REQUIRED_FIELDS = new Set(['worldId', 'domainId', 'floorId', 'read', 'prepare']);
+const PORT_EXPECTED_FIELDS = new Set(['worldId', 'domainId', 'floorId', 'worldMismatchReason']);
 const RAW_STORE_FORBIDDEN_METHODS = Object.freeze([
   'ensureRegion',
   'appendOperation',
@@ -807,7 +808,7 @@ function isPureLogicalRecord(obj) {
  * and cross-world or cross-partition mismatches.
  *
  * @param {unknown} port
- * @param {{ worldId: string, domainId?: number | null, floorId?: number | null, worldMismatchReason?: string }} expected
+ * @param {{ worldId?: string, domainId?: number | null, floorId?: number | null, worldMismatchReason?: string }} [expected]
  * @returns {Readonly<{ ok: true, worldId: string, domainId: number, floorId: number, read: Function, prepare: Function }> | Readonly<{ ok: false, code: string, reason: string }>}
  */
 export function validateWarfrontRegionPort(port, expected) {
@@ -817,7 +818,55 @@ export function validateWarfrontRegionPort(port, expected) {
   if (typeof port !== 'object' || Array.isArray(port)) {
     return fail('invalid_region_port', 'regionPort must be an object');
   }
-  const worldMismatchReason = expected?.worldMismatchReason || 'cross_world_identity';
+
+  let hasExpectedWorld = false;
+  let expectedWorldId;
+  let hasExpectedDomain = false;
+  let expectedDomainId = null;
+  let hasExpectedFloor = false;
+  let expectedFloorId = null;
+  let worldMismatchReason = 'cross_world_identity';
+
+  if (expected !== undefined) {
+    let expChecked;
+    try {
+      expChecked = readAllowedRecord(expected, PORT_EXPECTED_FIELDS, 'invalid_options');
+    } catch {
+      return fail('invalid_options', 'Failed inspecting expected port constraints');
+    }
+    if (!expChecked.ok) {
+      return expChecked;
+    }
+    const exp = expChecked.value;
+
+    if (hasOwn(exp, 'worldMismatchReason')) {
+      if (!isValidText(exp.worldMismatchReason, MAX_ID_LENGTH)) {
+        return fail('invalid_options', 'expected.worldMismatchReason must be a non-empty string');
+      }
+      worldMismatchReason = exp.worldMismatchReason;
+    }
+    if (hasOwn(exp, 'worldId')) {
+      if (!isValidIdentityId(exp.worldId, 'world')) {
+        return fail('invalid_world_id', 'expected.worldId must be a valid canonical worldId');
+      }
+      hasExpectedWorld = true;
+      expectedWorldId = exp.worldId;
+    }
+    if (hasOwn(exp, 'domainId') && exp.domainId !== null) {
+      if (!isSafeInt(exp.domainId)) {
+        return fail('invalid_domain_id', 'expected.domainId must be a safe integer or null');
+      }
+      hasExpectedDomain = true;
+      expectedDomainId = cleanZero(exp.domainId);
+    }
+    if (hasOwn(exp, 'floorId') && exp.floorId !== null) {
+      if (!isSafeInt(exp.floorId)) {
+        return fail('invalid_floor_id', 'expected.floorId must be a safe integer or null');
+      }
+      hasExpectedFloor = true;
+      expectedFloorId = cleanZero(exp.floorId);
+    }
+  }
   try {
     if (hasThenableShape(port)) {
       return fail('store_async_unsupported', 'regionPort must be synchronous');
@@ -863,7 +912,7 @@ export function validateWarfrontRegionPort(port, expected) {
     if (!worldProp.ok || !isValidIdentityId(worldProp.value, 'world')) {
       return fail('invalid_region_port', 'regionPort.worldId must be a valid canonical worldId');
     }
-    if (expected && worldProp.value !== expected.worldId) {
+    if (hasExpectedWorld && worldProp.value !== expectedWorldId) {
       return fail(worldMismatchReason, 'regionPort.worldId does not match director worldId');
     }
 
@@ -872,7 +921,7 @@ export function validateWarfrontRegionPort(port, expected) {
       return fail('invalid_region_port', 'regionPort.domainId must be a safe integer');
     }
     const domainId = cleanZero(domainProp.value);
-    if (expected && expected.domainId !== undefined && expected.domainId !== null && domainId !== expected.domainId) {
+    if (hasExpectedDomain && domainId !== expectedDomainId) {
       return fail('region_partition_mismatch', 'regionPort.domainId does not match director domainId');
     }
 
@@ -881,7 +930,7 @@ export function validateWarfrontRegionPort(port, expected) {
       return fail('invalid_region_port', 'regionPort.floorId must be a safe integer');
     }
     const floorId = cleanZero(floorProp.value);
-    if (expected && expected.floorId !== undefined && expected.floorId !== null && floorId !== expected.floorId) {
+    if (hasExpectedFloor && floorId !== expectedFloorId) {
       return fail('region_partition_mismatch', 'regionPort.floorId does not match director floorId');
     }
 
@@ -2536,9 +2585,13 @@ export function prepareWarfrontMutation(host, action, rawParams) {
   let journalEntry = null;
   let commandOutcome = null;
 
+  // Omit optional `passportId` from region operations so public snapshots and
+  // sync frames stay free of permanent contributor identity while preserving
+  // `RegionCheckpointManager` state-hash chains. Private attribution remains in
+  // `contributionRecord`, `rewardRequests`, `journalByPassport`, and restricted
+  // operations' `participantPassportIds`.
   const opIdentity = {
     ...(actorId !== null ? { actorId } : {}),
-    ...(passportId !== null ? { passportId } : {}),
   };
 
   if (action === 'start') {
@@ -2708,11 +2761,17 @@ export function prepareWarfrontMutation(host, action, rawParams) {
       gameDay,
     });
 
+    const primaryPassportIds =
+      outerPassportIds !== null
+        ? outerPassportIds.slice()
+        : !hasOuterParticipants && passportId !== null
+          ? [passportId]
+          : null;
     const primaryRestriction = restrictPrimaryOp
       ? {
           redactedForNonParticipants: true,
           ...(outerPeerIds !== null ? { participantPeerIds: outerPeerIds.slice() } : {}),
-          ...(outerPassportIds !== null ? { participantPassportIds: outerPassportIds.slice() } : {}),
+          ...(primaryPassportIds !== null ? { participantPassportIds: primaryPassportIds } : {}),
         }
       : {};
 
@@ -2949,6 +3008,9 @@ export function prepareWarfrontMutation(host, action, rawParams) {
       return fail('disguised_world_flag', undefined, { storage: 'world_systems_slice' });
     }
     const isOpRestricted = op.redactedForNonParticipants === true;
+    if (op.passportId !== undefined) {
+      return fail('privacy_blocked', 'Region operations must not carry top-level passportId attribution');
+    }
     const issue = scanPrivacyAndWorld(op.payload, isOpRestricted, config.worldId);
     if (issue) return fail(issue);
   }

@@ -27,7 +27,8 @@
  *   of caller inputs or borrowed `RegionDeltaStore` / `WarfrontRegionPort`.
  * - Never calls `ensureRegion`, `prepareOperations`, `appendOperations`,
  *   `createRegionCheckpoint`, `pruneExpiredLogs`, `buildReconnectCatchupEnvelope`,
- *   or `regionPort.prepare`.
+ *   `getRegionSnapshot`, `checkpointManager`, private store fields, or
+ *   `regionPort.prepare`; reads continuity solely through `store.readContinuity`.
  * - Own enumerable data descriptors only; never invokes getters; rejects
  *   dangerous keys, symbol keys, non-enumerable properties, non-plain objects,
  *   sparse or extra-key arrays, non-finite numbers, cycles, depth overflow,
@@ -43,7 +44,6 @@
 import { isValidIdentityId } from '../../core/IdentityIds.js';
 import { WarfrontAndCalamityDirector } from '../../domain/worldevents/WarfrontAndCalamityDirector.js';
 import { validateWarfrontRegionPort } from '../../domain/worldevents/WarfrontTransaction.js';
-import { formatRegionKeyToken } from '../../world/regions/RegionCheckpointManager.js';
 
 const WARFRONT_SLICE_KEY = 'extensions.tier0Services.warfront';
 const WARFRONT_SLICE_ALIAS = 'tier0Services.warfront';
@@ -693,49 +693,102 @@ function inspectReadableStore(store, expectedWorldId, strictWorld) {
     if (expectedWorldId !== null && worldProp.value !== expectedWorldId) {
       return strictWorld ? fail('cross_world_identity') : { ok: true, store: null };
     }
-    const readProp = readProtoProp(store, 'getRegionSnapshot');
-    if (!readProp.found || readProp.isAccessor || typeof readProp.value !== 'function') {
+    const contProp = readProtoProp(store, 'readContinuity');
+    if (!contProp.found || contProp.isAccessor || typeof contProp.value !== 'function') {
       return fail('invalid_store');
     }
-    if (!isSyncFunction(readProp.value)) return fail('store_async_unsupported');
-    return { ok: true, store, getRegionSnapshot: readProp.value };
+    if (!isSyncFunction(contProp.value)) return fail('store_async_unsupported');
+    return { ok: true, store, readContinuity: contProp.value };
   } catch {
     return fail('invalid_store');
   }
 }
 
 /**
- * Builds a strictly read-only synchronous continuity verifier backed by a
- * borrowed `RegionDeltaStore`. Never mutates the store, never calls
- * `ensureRegion`, `createRegionCheckpoint`, or `buildReconnectCatchupEnvelope`,
- * and fails closed with `compacted_log_gap` whenever compaction evicted history
- * between `anchor.revision` and the retained patch log floor.
+ * Builds a strictly read-only synchronous continuity verifier backed solely by
+ * a borrowed store's `readContinuity(regionKey, anchor)` method. Never mutates
+ * the store, never calls `ensureRegion`, `getRegionSnapshot`,
+ * `checkpointManager`, `createRegionCheckpoint`, or
+ * `buildReconnectCatchupEnvelope`, and never touches private store fields.
  */
 function buildStoreContinuityVerifier(storeInfo, expectedWorldId) {
-  const { store, getRegionSnapshot } = storeInfo;
+  const { store } = storeInfo;
 
-  return function verifyStoreContinuity({ anchor, snapshot, regionKey }) {
+  return function verifyStoreContinuity(request) {
     const check = inspectReadableStore(store, expectedWorldId, true);
     if (!check.ok || !check.store) {
       return Object.freeze({ ok: false, continuous: false, reason: check.reason || 'invalid_store' });
     }
+    if (!isPlainRecord(request)) {
+      return Object.freeze({ ok: false, continuous: false, reason: 'invalid_region_key' });
+    }
+    const anchorReqD = readOwnData(request, 'anchor');
+    const snapReqD = readOwnData(request, 'snapshot');
+    const keyReqD = readOwnData(request, 'regionKey');
     if (
-      !isPlainRecord(anchor) ||
-      !isPlainRecord(snapshot) ||
-      !isPlainRecord(regionKey) ||
-      regionKey.worldId !== expectedWorldId
+      !anchorReqD.ok || !anchorReqD.found || !isPlainRecord(anchorReqD.value) ||
+      !snapReqD.ok || !snapReqD.found || !isPlainRecord(snapReqD.value) ||
+      !keyReqD.ok || !keyReqD.found || !isPlainRecord(keyReqD.value)
+    ) {
+      return Object.freeze({ ok: false, continuous: false, reason: 'invalid_region_key' });
+    }
+    const anchor = anchorReqD.value;
+    const snapshot = snapReqD.value;
+    const regionKey = keyReqD.value;
+
+    const keyWorldD = readOwnData(regionKey, 'worldId');
+    const keyDomainD = readOwnData(regionKey, 'domainId');
+    const keyFloorD = readOwnData(regionKey, 'floorId');
+    const keyRegionD = readOwnData(regionKey, 'regionId');
+    if (
+      !keyWorldD.ok || !keyWorldD.found || keyWorldD.value !== expectedWorldId ||
+      !keyDomainD.ok || !keyDomainD.found || !isSafeInt(keyDomainD.value) ||
+      !keyFloorD.ok || !keyFloorD.found || !isSafeInt(keyFloorD.value) ||
+      !keyRegionD.ok || !keyRegionD.found || !isNonEmptyTrimmed(keyRegionD.value)
     ) {
       return Object.freeze({ ok: false, continuous: false, reason: 'invalid_region_key' });
     }
 
-    let liveSnap;
+    const ancEpochD = readOwnData(anchor, 'epoch');
+    const ancRevD = readOwnData(anchor, 'revision');
+    const ancHashD = readOwnData(anchor, 'stateHash');
+    if (
+      !ancEpochD.ok || !ancEpochD.found || !isNonNegSafeInt(ancEpochD.value) ||
+      !ancRevD.ok || !ancRevD.found || !isNonNegSafeInt(ancRevD.value) ||
+      !ancHashD.ok || !ancHashD.found || !isNonEmptyTrimmed(ancHashD.value)
+    ) {
+      return Object.freeze({ ok: false, continuous: false, reason: 'invalid_anchor' });
+    }
+
+    const snapEpochD = readOwnData(snapshot, 'epoch');
+    const snapRevD = readOwnData(snapshot, 'revision');
+    const snapHashD = readOwnData(snapshot, 'stateHash');
+    if (
+      !snapEpochD.ok || !snapEpochD.found || !isNonNegSafeInt(snapEpochD.value) ||
+      !snapRevD.ok || !snapRevD.found || !isNonNegSafeInt(snapRevD.value) ||
+      !snapHashD.ok || !snapHashD.found || !isNonEmptyTrimmed(snapHashD.value)
+    ) {
+      return Object.freeze({ ok: false, continuous: false, reason: 'store_snapshot_mismatch' });
+    }
+
+    const cleanKey = {
+      worldId: expectedWorldId,
+      domainId: cleanZero(keyDomainD.value),
+      floorId: cleanZero(keyFloorD.value),
+      regionId: keyRegionD.value,
+    };
+    const cleanAnchor = {
+      epoch: cleanZero(ancEpochD.value),
+      revision: cleanZero(ancRevD.value),
+      stateHash: ancHashD.value,
+    };
+    const snapEpoch = cleanZero(snapEpochD.value);
+    const snapRev = cleanZero(snapRevD.value);
+    const snapHash = snapHashD.value;
+
+    let result;
     try {
-      liveSnap = getRegionSnapshot.call(store, {
-        worldId: regionKey.worldId,
-        domainId: regionKey.domainId,
-        floorId: regionKey.floorId,
-        regionId: regionKey.regionId,
-      });
+      result = check.readContinuity.call(store, cleanKey, cleanAnchor);
     } catch (error) {
       return Object.freeze({
         ok: false,
@@ -743,157 +796,58 @@ function buildStoreContinuityVerifier(storeInfo, expectedWorldId) {
         reason: extractErrorReason(error, 'store_read_error'),
       });
     }
-    if (isThenable(liveSnap)) {
-      suppressPromiseRejection(liveSnap);
+    if (isThenable(result)) {
+      suppressPromiseRejection(result);
       return Object.freeze({ ok: false, continuous: false, reason: 'store_async_unsupported' });
     }
-    if (!liveSnap || typeof liveSnap !== 'object') {
-      return Object.freeze({ ok: false, continuous: false, reason: 'missing_region_evidence' });
-    }
-    if (
-      liveSnap.epoch !== snapshot.epoch ||
-      liveSnap.revision !== snapshot.revision ||
-      liveSnap.stateHash !== snapshot.stateHash
-    ) {
-      return Object.freeze({ ok: false, continuous: false, reason: 'store_snapshot_mismatch' });
-    }
-    if (liveSnap.epoch !== anchor.epoch) {
-      return Object.freeze({ ok: false, continuous: false, reason: 'stale_epoch' });
-    }
-    if (liveSnap.revision < anchor.revision) {
-      return Object.freeze({ ok: false, continuous: false, reason: 'store_behind_anchor' });
-    }
-    if (liveSnap.revision === anchor.revision) {
-      return liveSnap.stateHash === anchor.stateHash
-        ? Object.freeze({ ok: true, continuous: true })
-        : Object.freeze({ ok: false, continuous: false, reason: 'anchor_hash_mismatch' });
+    if (!isPlainRecord(result)) {
+      return Object.freeze({ ok: false, continuous: false, reason: 'invalid_store' });
     }
 
-    // Read-only checkpoint sanity check: reject any conflicting hash at anchor.revision.
-    const chkMgrProp = readProtoProp(store, 'checkpointManager');
-    if (chkMgrProp.found && !chkMgrProp.isAccessor && chkMgrProp.value && typeof chkMgrProp.value === 'object') {
-      const listProp = readProtoProp(chkMgrProp.value, 'listCheckpoints');
-      if (listProp.found && !listProp.isAccessor && isSyncFunction(listProp.value)) {
-        let checkpoints;
-        try {
-          checkpoints = listProp.value.call(chkMgrProp.value, {
-            worldId: regionKey.worldId,
-            domainId: regionKey.domainId,
-            floorId: regionKey.floorId,
-            regionId: regionKey.regionId,
-          });
-        } catch {
-          return Object.freeze({ ok: false, continuous: false, reason: 'store_read_error' });
-        }
-        if (isThenable(checkpoints)) {
-          suppressPromiseRejection(checkpoints);
-          return Object.freeze({ ok: false, continuous: false, reason: 'store_async_unsupported' });
-        }
-        if (Array.isArray(checkpoints)) {
-          for (let i = 0; i < checkpoints.length; i += 1) {
-            const chk = checkpoints[i];
-            if (
-              chk &&
-              typeof chk === 'object' &&
-              chk.epoch === anchor.epoch &&
-              chk.revision === anchor.revision &&
-              chk.stateHash !== anchor.stateHash
-            ) {
-              return Object.freeze({ ok: false, continuous: false, reason: 'anchor_hash_mismatch' });
-            }
-          }
-        }
-      }
+    const okD = readOwnData(result, 'ok');
+    const contD = readOwnData(result, 'continuous');
+    const reasonD = readOwnData(result, 'reason');
+    const epochD = readOwnData(result, 'epoch');
+    const revD = readOwnData(result, 'revision');
+    const hashD = readOwnData(result, 'stateHash');
+    if (!okD.ok || !contD.ok || !reasonD.ok || !epochD.ok || !revD.ok || !hashD.ok) {
+      return Object.freeze({ ok: false, continuous: false, reason: 'invalid_store' });
     }
 
-    const regionsProp = readProtoProp(store, '_regions');
-    if (!regionsProp.found || regionsProp.isAccessor || !(regionsProp.value instanceof Map)) {
-      return Object.freeze({ ok: false, continuous: false, reason: 'unverified_region_successor' });
+    const epochPresent = epochD.found && epochD.value !== null && epochD.value !== undefined;
+    const revPresent = revD.found && revD.value !== null && revD.value !== undefined;
+    const hashPresent = hashD.found && hashD.value !== null && hashD.value !== undefined;
+    const hasAnyHead = epochPresent || revPresent || hashPresent;
+    const hasLiveHead = epochPresent && revPresent && hashPresent;
+    if (hasAnyHead && !hasLiveHead) {
+      return Object.freeze({ ok: false, continuous: false, reason: 'invalid_store' });
     }
-    const token = formatRegionKeyToken({
-      worldId: regionKey.worldId,
-      domainId: regionKey.domainId,
-      floorId: regionKey.floorId,
-      regionId: regionKey.regionId,
-    });
-    const reg = regionsProp.value.get(token);
-    if (
-      !reg ||
-      typeof reg !== 'object' ||
-      reg.epoch !== anchor.epoch ||
-      reg.revision !== liveSnap.revision ||
-      reg.stateHash !== liveSnap.stateHash ||
-      !(reg.revisionHashHistory instanceof Map) ||
-      !Array.isArray(reg.patches)
-    ) {
-      return Object.freeze({ ok: false, continuous: false, reason: 'store_snapshot_mismatch' });
-    }
-
-    const histHash = reg.revisionHashHistory.get(anchor.revision);
-    if (typeof histHash === 'string' && histHash !== anchor.stateHash) {
-      return Object.freeze({ ok: false, continuous: false, reason: 'anchor_hash_mismatch' });
-    }
-
-    const earliest =
-      reg.patches.length > 0 && reg.patches[0]?.patch && isNonNegSafeInt(reg.patches[0].patch.fromRevision)
-        ? reg.patches[0].patch.fromRevision
-        : reg.revision;
-    if (anchor.revision < earliest) {
-      return Object.freeze({ ok: false, continuous: false, reason: 'compacted_log_gap' });
-    }
-
-    let cursor = earliest;
-    let prevHash = null;
-    let matchedAnchor = false;
-    for (let i = 0; i < reg.patches.length; i += 1) {
-      const patch = reg.patches[i]?.patch;
+    if (hasLiveHead) {
       if (
-        !patch ||
-        typeof patch !== 'object' ||
-        patch.worldId !== regionKey.worldId ||
-        patch.domainId !== regionKey.domainId ||
-        patch.floorId !== regionKey.floorId ||
-        patch.regionId !== regionKey.regionId ||
-        patch.epoch !== anchor.epoch ||
-        !isNonNegSafeInt(patch.fromRevision) ||
-        !isNonNegSafeInt(patch.toRevision) ||
-        patch.fromRevision !== cursor ||
-        patch.toRevision <= patch.fromRevision ||
-        !isNonEmptyTrimmed(patch.baseHash, MAX_ID_LENGTH) ||
-        !isNonEmptyTrimmed(patch.resultHash, MAX_ID_LENGTH)
+        !isNonNegSafeInt(epochD.value) ||
+        !isNonNegSafeInt(revD.value) ||
+        !isNonEmptyTrimmed(hashD.value)
       ) {
-        return Object.freeze({ ok: false, continuous: false, reason: 'compacted_log_gap' });
+        return Object.freeze({ ok: false, continuous: false, reason: 'invalid_store' });
       }
-      if (prevHash !== null && patch.baseHash !== prevHash) {
-        return Object.freeze({ ok: false, continuous: false, reason: 'anchor_hash_mismatch' });
+      if (
+        cleanZero(epochD.value) !== snapEpoch ||
+        cleanZero(revD.value) !== snapRev ||
+        hashD.value !== snapHash
+      ) {
+        return Object.freeze({ ok: false, continuous: false, reason: 'store_snapshot_mismatch' });
       }
-      if (anchor.revision >= patch.fromRevision && anchor.revision <= patch.toRevision) {
-        if (anchor.revision === patch.fromRevision) {
-          if (patch.baseHash !== anchor.stateHash) {
-            return Object.freeze({ ok: false, continuous: false, reason: 'anchor_hash_mismatch' });
-          }
-          matchedAnchor = true;
-        } else if (anchor.revision === patch.toRevision) {
-          if (patch.resultHash !== anchor.stateHash) {
-            return Object.freeze({ ok: false, continuous: false, reason: 'anchor_hash_mismatch' });
-          }
-          matchedAnchor = true;
-        } else {
-          if (typeof histHash !== 'string') {
-            return Object.freeze({ ok: false, continuous: false, reason: 'compacted_log_gap' });
-          }
-          if (histHash !== anchor.stateHash) {
-            return Object.freeze({ ok: false, continuous: false, reason: 'anchor_hash_mismatch' });
-          }
-          matchedAnchor = true;
-        }
-      }
-      cursor = patch.toRevision;
-      prevHash = patch.resultHash;
     }
 
-    if (!matchedAnchor || cursor !== liveSnap.revision || prevHash !== liveSnap.stateHash) {
-      return Object.freeze({ ok: false, continuous: false, reason: 'compacted_log_gap' });
+    if (!okD.found || okD.value !== true || !contD.found || contD.value !== true) {
+      const reason =
+        reasonD.found && isNonEmptyTrimmed(reasonD.value)
+          ? reasonD.value
+          : 'unverified_region_successor';
+      return Object.freeze({ ok: false, continuous: false, reason });
+    }
+    if (!hasLiveHead) {
+      return Object.freeze({ ok: false, continuous: false, reason: 'store_snapshot_mismatch' });
     }
     return Object.freeze({ ok: true, continuous: true });
   };
