@@ -1,0 +1,2118 @@
+{
+  "version": 1,
+  "packId": "pack_c9_signature_relics_and_garments",
+  "rows": [
+    {
+      "id": "c9_sig_cape_captain_scarlet_broadcloth",
+      "inputDigest": "9676560c2710184edf4ef88816192b6d2b784e51e463d53f2998c53ec58f45d7",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.2125,
+            "y": 0,
+            "z": -0.1
+          },
+          "max": {
+            "x": 0.2125,
+            "y": 0.575,
+            "z": 0.1
+          }
+        },
+        "declaredVertices": 1976,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.025,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.2125,
+              "y": 0,
+              "z": -0.1
+            },
+            "max": {
+              "x": 0.2125,
+              "y": 0.575,
+              "z": 0.1
+            }
+          },
+          "buildHash": "11c95ac3cddb0d9ae4bf42c7dbaa9e38b4508cac08520e230fdd50ec1c232f0f",
+          "vertexCount": 1976,
+          "triangleCount": 988,
+          "quadCount": 494,
+          "drawCalls": 2,
+          "solidVoxels": 483,
+          "distinctColorCount": 12,
+          "voxelSizeMeters": 0.025
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.225,
+              "y": 0,
+              "z": -0.1
+            },
+            "max": {
+              "x": 0.225,
+              "y": 0.6,
+              "z": 0.1
+            }
+          },
+          "buildHash": "18d28fc96ddf43de81f7f220291633a6a37b1eeeb6e4880f6221c283451f981b",
+          "vertexCount": 764,
+          "triangleCount": 382,
+          "quadCount": 191,
+          "drawCalls": 2,
+          "solidVoxels": 120,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.05
+        }
+      }
+    },
+    {
+      "id": "c9_sig_cape_frostwolf_boneplume",
+      "inputDigest": "3318f08e0ff518b864ae5ae3c9ce5e7c076ad3070eae1c446c74d1f8dc14d80e",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.2125,
+            "y": 0,
+            "z": -0.1
+          },
+          "max": {
+            "x": 0.2125,
+            "y": 0.575,
+            "z": 0.1
+          }
+        },
+        "declaredVertices": 1820,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.025,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.2125,
+              "y": 0,
+              "z": -0.1
+            },
+            "max": {
+              "x": 0.2125,
+              "y": 0.575,
+              "z": 0.1
+            }
+          },
+          "buildHash": "fcb6b29a5da4dd46baa916d5412863b6ae4af3ae90571882c5e64cc7b45ef4bf",
+          "vertexCount": 1820,
+          "triangleCount": 910,
+          "quadCount": 455,
+          "drawCalls": 2,
+          "solidVoxels": 481,
+          "distinctColorCount": 12,
+          "voxelSizeMeters": 0.025
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.225,
+              "y": 0,
+              "z": -0.125
+            },
+            "max": {
+              "x": 0.225,
+              "y": 0.6,
+              "z": 0.125
+            }
+          },
+          "buildHash": "462c3831af9952448cc68ed56b8c108e3f94bf4ec4d17af0eed1140f1f986bf4",
+          "vertexCount": 772,
+          "triangleCount": 386,
+          "quadCount": 193,
+          "drawCalls": 2,
+          "solidVoxels": 117,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.05
+        }
+      }
+    },
+    {
+      "id": "c9_sig_cape_goldthread_star",
+      "inputDigest": "9533afaacaa4f23e54317f49628e73761c527a50a83b45ac6e686810adff0b39",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.2125,
+            "y": 0,
+            "z": -0.1
+          },
+          "max": {
+            "x": 0.2125,
+            "y": 0.575,
+            "z": 0.1
+          }
+        },
+        "declaredVertices": 1932,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.025,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.2125,
+              "y": 0,
+              "z": -0.1
+            },
+            "max": {
+              "x": 0.2125,
+              "y": 0.575,
+              "z": 0.1
+            }
+          },
+          "buildHash": "a2260f70fd4f818b2f1c4106006efd67ed1d78ab119c2408ed0a0040b93e8c9a",
+          "vertexCount": 1932,
+          "triangleCount": 966,
+          "quadCount": 483,
+          "drawCalls": 2,
+          "solidVoxels": 466,
+          "distinctColorCount": 12,
+          "voxelSizeMeters": 0.025
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.225,
+              "y": 0,
+              "z": -0.125
+            },
+            "max": {
+              "x": 0.225,
+              "y": 0.6,
+              "z": 0.125
+            }
+          },
+          "buildHash": "c6b1e22b2fbe578a4fe61d2f178390cade4ac779a95144109690dfc9ced5a36e",
+          "vertexCount": 796,
+          "triangleCount": 398,
+          "quadCount": 199,
+          "drawCalls": 2,
+          "solidVoxels": 118,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.05
+        }
+      }
+    },
+    {
+      "id": "c9_sig_cloak_copperanvil_scales",
+      "inputDigest": "0e02f65eb9d9af2009ea4b6208f89a5acb275652cc13f62f69c11dec34e2aae9",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.204,
+            "y": 0,
+            "z": -0.096
+          },
+          "max": {
+            "x": 0.204,
+            "y": 0.528,
+            "z": 0.096
+          }
+        },
+        "declaredVertices": 2000,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.024,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.204,
+              "y": 0,
+              "z": -0.096
+            },
+            "max": {
+              "x": 0.204,
+              "y": 0.528,
+              "z": 0.096
+            }
+          },
+          "buildHash": "129022e142adc0e822e9480ca929f0f8cc7df86360688c96f1fefab2225c75cb",
+          "vertexCount": 2000,
+          "triangleCount": 1000,
+          "quadCount": 500,
+          "drawCalls": 2,
+          "solidVoxels": 439,
+          "distinctColorCount": 14,
+          "voxelSizeMeters": 0.024
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.216,
+              "y": 0,
+              "z": -0.12
+            },
+            "max": {
+              "x": 0.216,
+              "y": 0.528,
+              "z": 0.12
+            }
+          },
+          "buildHash": "5138a256614b093ba2f15b6031c9d89b91d6882fbb52080d582d8392631d4490",
+          "vertexCount": 800,
+          "triangleCount": 400,
+          "quadCount": 200,
+          "drawCalls": 2,
+          "solidVoxels": 107,
+          "distinctColorCount": 10,
+          "voxelSizeMeters": 0.048
+        }
+      }
+    },
+    {
+      "id": "c9_sig_cloak_deepcrystal_explorer",
+      "inputDigest": "4e60178f328328486366ef32eff61d96fc3fccdcaac1fd226e7bb140628571af",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.204,
+            "y": 0,
+            "z": -0.096
+          },
+          "max": {
+            "x": 0.204,
+            "y": 0.552,
+            "z": 0.096
+          }
+        },
+        "declaredVertices": 1864,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.024,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.204,
+              "y": 0,
+              "z": -0.096
+            },
+            "max": {
+              "x": 0.204,
+              "y": 0.552,
+              "z": 0.096
+            }
+          },
+          "buildHash": "d746248f9e9cf09e4afa8d3013585353bf4b768e974107410d73a12c0c6b4942",
+          "vertexCount": 1864,
+          "triangleCount": 932,
+          "quadCount": 466,
+          "drawCalls": 2,
+          "solidVoxels": 523,
+          "distinctColorCount": 13,
+          "voxelSizeMeters": 0.024
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.216,
+              "y": 0,
+              "z": -0.12
+            },
+            "max": {
+              "x": 0.216,
+              "y": 0.576,
+              "z": 0.12
+            }
+          },
+          "buildHash": "67574dea83426f9335733f363667e0f5f72a5decd207888272113d3cdd9b22d4",
+          "vertexCount": 780,
+          "triangleCount": 390,
+          "quadCount": 195,
+          "drawCalls": 1,
+          "solidVoxels": 129,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.048
+        }
+      }
+    },
+    {
+      "id": "c9_sig_cloak_silvermoon_feather",
+      "inputDigest": "9bf49157da511932c1d9a4887c6569bea427ad4faa5efa7576195f3f02bc4c0b",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.204,
+            "y": 0,
+            "z": -0.096
+          },
+          "max": {
+            "x": 0.204,
+            "y": 0.552,
+            "z": 0.096
+          }
+        },
+        "declaredVertices": 1984,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.024,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.204,
+              "y": 0,
+              "z": -0.096
+            },
+            "max": {
+              "x": 0.204,
+              "y": 0.552,
+              "z": 0.096
+            }
+          },
+          "buildHash": "d07a05820acf06e0690938c0ba0960186e39996926f7f47703891e12dab3f13f",
+          "vertexCount": 1984,
+          "triangleCount": 992,
+          "quadCount": 496,
+          "drawCalls": 2,
+          "solidVoxels": 436,
+          "distinctColorCount": 13,
+          "voxelSizeMeters": 0.024
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.216,
+              "y": 0,
+              "z": -0.12
+            },
+            "max": {
+              "x": 0.216,
+              "y": 0.576,
+              "z": 0.12
+            }
+          },
+          "buildHash": "6547e363748e309dd7341818b0f15038737ae3b5545cd3445c96567bb6a09673",
+          "vertexCount": 800,
+          "triangleCount": 400,
+          "quadCount": 200,
+          "drawCalls": 2,
+          "solidVoxels": 114,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.048
+        }
+      }
+    },
+    {
+      "id": "c9_sig_crown_whitebirch_silverleaf",
+      "inputDigest": "62726bfd9e8c57259ba5e144d3b6233a93a8459370cfc5654a8edf556bdc0273",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.099,
+            "y": 0,
+            "z": -0.099
+          },
+          "max": {
+            "x": 0.099,
+            "y": 0.306,
+            "z": 0.099
+          }
+        },
+        "declaredVertices": 1444,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.018,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.099,
+              "y": 0,
+              "z": -0.099
+            },
+            "max": {
+              "x": 0.099,
+              "y": 0.306,
+              "z": 0.099
+            }
+          },
+          "buildHash": "e46ed8649a2503984244e058587a066b167b3a500e31a44e6156a517ca3c6359",
+          "vertexCount": 1444,
+          "triangleCount": 722,
+          "quadCount": 361,
+          "drawCalls": 2,
+          "solidVoxels": 241,
+          "distinctColorCount": 12,
+          "voxelSizeMeters": 0.018
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.108,
+              "y": 0,
+              "z": -0.108
+            },
+            "max": {
+              "x": 0.108,
+              "y": 0.324,
+              "z": 0.108
+            }
+          },
+          "buildHash": "c81fa90180c687e759965ed30cbfeecbf4ad26c7bec6e62fbc7457830999819d",
+          "vertexCount": 676,
+          "triangleCount": 338,
+          "quadCount": 169,
+          "drawCalls": 2,
+          "solidVoxels": 72,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.036
+        }
+      }
+    },
+    {
+      "id": "c9_sig_face_copperanvil_visor_crest",
+      "inputDigest": "1a8b40801c42ffb581dc0b48b1d280062d5403b2a4996254d43e20f9d39584e2",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.099,
+            "y": 0,
+            "z": -0.108
+          },
+          "max": {
+            "x": 0.099,
+            "y": 0.198,
+            "z": 0.108
+          }
+        },
+        "declaredVertices": 1232,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.018,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.099,
+              "y": 0,
+              "z": -0.108
+            },
+            "max": {
+              "x": 0.099,
+              "y": 0.198,
+              "z": 0.108
+            }
+          },
+          "buildHash": "683ed6571cdc6d5d97b4c7728c1581b22b851989744896f511c0ae6b8d3c539d",
+          "vertexCount": 1232,
+          "triangleCount": 616,
+          "quadCount": 308,
+          "drawCalls": 2,
+          "solidVoxels": 223,
+          "distinctColorCount": 13,
+          "voxelSizeMeters": 0.018
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.108,
+              "y": 0,
+              "z": -0.126
+            },
+            "max": {
+              "x": 0.108,
+              "y": 0.216,
+              "z": 0.126
+            }
+          },
+          "buildHash": "41363088dff5953728cbfb45aaa90c2bfcd1b55cf02ae1af3d13ab6142d0a3cf",
+          "vertexCount": 648,
+          "triangleCount": 324,
+          "quadCount": 162,
+          "drawCalls": 2,
+          "solidVoxels": 71,
+          "distinctColorCount": 10,
+          "voxelSizeMeters": 0.036
+        }
+      }
+    },
+    {
+      "id": "c9_sig_hat_dawncrest_gilded_shako",
+      "inputDigest": "81a566b36c45dbfe6d09c7e69e3742c41b54047b31c101259a8835e452f3bcc6",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.13,
+            "y": 0,
+            "z": -0.12
+          },
+          "max": {
+            "x": 0.13,
+            "y": 0.38,
+            "z": 0.12
+          }
+        },
+        "declaredVertices": 1976,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.02,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.13,
+              "y": 0,
+              "z": -0.12
+            },
+            "max": {
+              "x": 0.13,
+              "y": 0.38,
+              "z": 0.12
+            }
+          },
+          "buildHash": "34b8b0a3c65b6f62f69fd8c17cd0eb9fd0a83eb44d2be0972f2a937e8dc2848e",
+          "vertexCount": 1976,
+          "triangleCount": 988,
+          "quadCount": 494,
+          "drawCalls": 2,
+          "solidVoxels": 523,
+          "distinctColorCount": 12,
+          "voxelSizeMeters": 0.02
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.14,
+              "y": 0,
+              "z": -0.14
+            },
+            "max": {
+              "x": 0.14,
+              "y": 0.4,
+              "z": 0.14
+            }
+          },
+          "buildHash": "f2372d05528bf07c57fa882769a69e68675ec3c81604d6a3434c0726fea5d2ae",
+          "vertexCount": 916,
+          "triangleCount": 458,
+          "quadCount": 229,
+          "drawCalls": 2,
+          "solidVoxels": 142,
+          "distinctColorCount": 10,
+          "voxelSizeMeters": 0.04
+        }
+      }
+    },
+    {
+      "id": "c9_sig_hat_frostgate_antler_cap",
+      "inputDigest": "58ae697eff2dcd111bbe3ac0cfbf078c6de22cbd117db317b0e9c542684e51bb",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.17,
+            "y": 0,
+            "z": -0.11
+          },
+          "max": {
+            "x": 0.17,
+            "y": 0.32,
+            "z": 0.11
+          }
+        },
+        "declaredVertices": 2296,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.02,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.17,
+              "y": 0,
+              "z": -0.11
+            },
+            "max": {
+              "x": 0.17,
+              "y": 0.32,
+              "z": 0.11
+            }
+          },
+          "buildHash": "de35c18fb01b90640f13ec24daac4b9ca3d75e0c9a0c7224ee110170bacc8754",
+          "vertexCount": 2296,
+          "triangleCount": 1148,
+          "quadCount": 574,
+          "drawCalls": 2,
+          "solidVoxels": 588,
+          "distinctColorCount": 13,
+          "voxelSizeMeters": 0.02
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.18,
+              "y": 0,
+              "z": -0.12
+            },
+            "max": {
+              "x": 0.18,
+              "y": 0.32,
+              "z": 0.12
+            }
+          },
+          "buildHash": "b511e527b035940819328b6446e3c6e533879ed5d3ae74fa5dac18a4ebc00fd4",
+          "vertexCount": 912,
+          "triangleCount": 456,
+          "quadCount": 228,
+          "drawCalls": 2,
+          "solidVoxels": 136,
+          "distinctColorCount": 11,
+          "voxelSizeMeters": 0.04
+        }
+      }
+    },
+    {
+      "id": "c9_sig_lower_forestweave_shimmer_skirt",
+      "inputDigest": "393e9aed8b6c9aaf04b4a2319140f80b6430e2ad3d281d58f82b8e2aaab5d075",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.18,
+            "y": 0,
+            "z": -0.144
+          },
+          "max": {
+            "x": 0.18,
+            "y": 0.408,
+            "z": 0.144
+          }
+        },
+        "declaredVertices": 2252,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.024,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.18,
+              "y": 0,
+              "z": -0.144
+            },
+            "max": {
+              "x": 0.18,
+              "y": 0.408,
+              "z": 0.144
+            }
+          },
+          "buildHash": "a458810fb45ca30f5c19aae8ea997333829ac6f0c7d052614c0e27f1ba6831b7",
+          "vertexCount": 2252,
+          "triangleCount": 1126,
+          "quadCount": 563,
+          "drawCalls": 2,
+          "solidVoxels": 536,
+          "distinctColorCount": 10,
+          "voxelSizeMeters": 0.024
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.192,
+              "y": 0,
+              "z": -0.144
+            },
+            "max": {
+              "x": 0.192,
+              "y": 0.432,
+              "z": 0.144
+            }
+          },
+          "buildHash": "6e96d1d3b540b7267051e5529083238190c9d9b7a74be78fae249d1dc74723db",
+          "vertexCount": 944,
+          "triangleCount": 472,
+          "quadCount": 236,
+          "drawCalls": 1,
+          "solidVoxels": 138,
+          "distinctColorCount": 7,
+          "voxelSizeMeters": 0.048
+        }
+      }
+    },
+    {
+      "id": "c9_sig_lower_wavecrest_pleated_skirt",
+      "inputDigest": "5962af569f2de87b8d8217fb097d508c71310fee0be69ee29be495685c4a0ab3",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.18,
+            "y": 0,
+            "z": -0.144
+          },
+          "max": {
+            "x": 0.18,
+            "y": 0.408,
+            "z": 0.144
+          }
+        },
+        "declaredVertices": 2024,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.024,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.18,
+              "y": 0,
+              "z": -0.144
+            },
+            "max": {
+              "x": 0.18,
+              "y": 0.408,
+              "z": 0.144
+            }
+          },
+          "buildHash": "816e9ca49b10d33012ee3347880c052472f673f50f651f01e82d1ae339c5407b",
+          "vertexCount": 2024,
+          "triangleCount": 1012,
+          "quadCount": 506,
+          "drawCalls": 2,
+          "solidVoxels": 555,
+          "distinctColorCount": 12,
+          "voxelSizeMeters": 0.024
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.192,
+              "y": 0,
+              "z": -0.144
+            },
+            "max": {
+              "x": 0.192,
+              "y": 0.432,
+              "z": 0.144
+            }
+          },
+          "buildHash": "e75d7db51edb75890f3ea392a276c77e77eaa9700453e16b3d82088a50f2a92e",
+          "vertexCount": 832,
+          "triangleCount": 416,
+          "quadCount": 208,
+          "drawCalls": 1,
+          "solidVoxels": 139,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.048
+        }
+      }
+    },
+    {
+      "id": "c9_sig_relic_amber_beetle_band",
+      "inputDigest": "1f77049d3ab52014515b4366e144af72eddd19115f0bdc7e7e55606451c68fb9",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.096,
+            "y": 0,
+            "z": -0.084
+          },
+          "max": {
+            "x": 0.096,
+            "y": 0.204,
+            "z": 0.084
+          }
+        },
+        "declaredVertices": 1332,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.012,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.096,
+              "y": 0,
+              "z": -0.084
+            },
+            "max": {
+              "x": 0.096,
+              "y": 0.204,
+              "z": 0.084
+            }
+          },
+          "buildHash": "1695d0d364cd311b16cdea1d27797b2c2ac2932f03224ea5385021a5a6673518",
+          "vertexCount": 1332,
+          "triangleCount": 666,
+          "quadCount": 333,
+          "drawCalls": 2,
+          "solidVoxels": 1012,
+          "distinctColorCount": 13,
+          "voxelSizeMeters": 0.012
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.096,
+              "y": 0,
+              "z": -0.084
+            },
+            "max": {
+              "x": 0.096,
+              "y": 0.216,
+              "z": 0.084
+            }
+          },
+          "buildHash": "309420057f5817fa6a5e4fea3cc4d6278b26dfa54e7ccf6c771046971420b654",
+          "vertexCount": 624,
+          "triangleCount": 312,
+          "quadCount": 156,
+          "drawCalls": 2,
+          "solidVoxels": 187,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.024
+        }
+      }
+    },
+    {
+      "id": "c9_sig_relic_chime_repeater_watch",
+      "inputDigest": "e87cdee2d6b1eff30c13257509e579b11693053a53c69c2edcc20411f264b1e4",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.104,
+            "y": 0,
+            "z": -0.0845
+          },
+          "max": {
+            "x": 0.104,
+            "y": 0.26,
+            "z": 0.0845
+          }
+        },
+        "declaredVertices": 1408,
+        "declaredPrimitives": 46,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.013,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.104,
+              "y": 0,
+              "z": -0.0845
+            },
+            "max": {
+              "x": 0.104,
+              "y": 0.26,
+              "z": 0.0845
+            }
+          },
+          "buildHash": "7c7e9175b1e6ed69929c4ff784e1df47ce0d21c26a2d2c94fef62316e9c952d3",
+          "vertexCount": 1408,
+          "triangleCount": 704,
+          "quadCount": 352,
+          "drawCalls": 2,
+          "solidVoxels": 1271,
+          "distinctColorCount": 14,
+          "voxelSizeMeters": 0.013
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.104,
+              "y": 0,
+              "z": -0.091
+            },
+            "max": {
+              "x": 0.104,
+              "y": 0.26,
+              "z": 0.091
+            }
+          },
+          "buildHash": "3feca9d671457dfa08871f80abb93fcfc98777bed035e68868bc83c9355bbd9e",
+          "vertexCount": 572,
+          "triangleCount": 286,
+          "quadCount": 143,
+          "drawCalls": 2,
+          "solidVoxels": 219,
+          "distinctColorCount": 10,
+          "voxelSizeMeters": 0.026
+        }
+      }
+    },
+    {
+      "id": "c9_sig_relic_colossus_bone_medal",
+      "inputDigest": "0c375b73c04039176726bba1f7217c5cfbcb7733ac0808fc27f4f7a6e36f8003",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.104,
+            "y": 0,
+            "z": -0.0845
+          },
+          "max": {
+            "x": 0.104,
+            "y": 0.234,
+            "z": 0.0845
+          }
+        },
+        "declaredVertices": 1044,
+        "declaredPrimitives": 31,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.013,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.104,
+              "y": 0,
+              "z": -0.0845
+            },
+            "max": {
+              "x": 0.104,
+              "y": 0.234,
+              "z": 0.0845
+            }
+          },
+          "buildHash": "4fec2a0b948d0fdfbc17909d31d516f3a7ad614051ee7de79856d6d05da4f1c7",
+          "vertexCount": 1044,
+          "triangleCount": 522,
+          "quadCount": 261,
+          "drawCalls": 2,
+          "solidVoxels": 992,
+          "distinctColorCount": 15,
+          "voxelSizeMeters": 0.013
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.104,
+              "y": 0,
+              "z": -0.091
+            },
+            "max": {
+              "x": 0.104,
+              "y": 0.234,
+              "z": 0.091
+            }
+          },
+          "buildHash": "90def94e7f68a213356d4d53445d7059183cc6438f9071584873df66b86b90ba",
+          "vertexCount": 432,
+          "triangleCount": 216,
+          "quadCount": 108,
+          "drawCalls": 2,
+          "solidVoxels": 161,
+          "distinctColorCount": 10,
+          "voxelSizeMeters": 0.026
+        }
+      }
+    },
+    {
+      "id": "c9_sig_relic_copperanvil_warmjade",
+      "inputDigest": "d5333bb7a5f5dfd5041c73a6b0d6ed1238b9e0357e3af086b92069b8896e1ba1",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.104,
+            "y": 0,
+            "z": -0.0845
+          },
+          "max": {
+            "x": 0.104,
+            "y": 0.234,
+            "z": 0.0845
+          }
+        },
+        "declaredVertices": 1360,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.013,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.104,
+              "y": 0,
+              "z": -0.0845
+            },
+            "max": {
+              "x": 0.104,
+              "y": 0.234,
+              "z": 0.0845
+            }
+          },
+          "buildHash": "71e054d3ff89d719dcd7fd087fc0d3376b38fc037c7eaf757f57f0a2dda4ca91",
+          "vertexCount": 1360,
+          "triangleCount": 680,
+          "quadCount": 340,
+          "drawCalls": 2,
+          "solidVoxels": 1086,
+          "distinctColorCount": 14,
+          "voxelSizeMeters": 0.013
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.104,
+              "y": 0,
+              "z": -0.091
+            },
+            "max": {
+              "x": 0.104,
+              "y": 0.234,
+              "z": 0.091
+            }
+          },
+          "buildHash": "f685d3447ea539cdfb0a7110dbf86f52cccc15f5e2e705da939958d15fa3043d",
+          "vertexCount": 492,
+          "triangleCount": 246,
+          "quadCount": 123,
+          "drawCalls": 2,
+          "solidVoxels": 186,
+          "distinctColorCount": 10,
+          "voxelSizeMeters": 0.026
+        }
+      }
+    },
+    {
+      "id": "c9_sig_relic_freeport_trade_emblem",
+      "inputDigest": "c744e4fd165983d06b27a4ea6051229e2072ee5f3d64c43b820c7d09da34c0d0",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.104,
+            "y": 0,
+            "z": -0.0845
+          },
+          "max": {
+            "x": 0.104,
+            "y": 0.234,
+            "z": 0.0845
+          }
+        },
+        "declaredVertices": 1320,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.013,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.104,
+              "y": 0,
+              "z": -0.0845
+            },
+            "max": {
+              "x": 0.104,
+              "y": 0.234,
+              "z": 0.0845
+            }
+          },
+          "buildHash": "0f02dd494fa89de2794d36b4d3f510c594a5fec5e5f36506e99bf2661bf01d2a",
+          "vertexCount": 1320,
+          "triangleCount": 660,
+          "quadCount": 330,
+          "drawCalls": 2,
+          "solidVoxels": 1215,
+          "distinctColorCount": 13,
+          "voxelSizeMeters": 0.013
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.104,
+              "y": 0,
+              "z": -0.091
+            },
+            "max": {
+              "x": 0.104,
+              "y": 0.234,
+              "z": 0.091
+            }
+          },
+          "buildHash": "33f8d2bce6fc3c0d9b7cae2161c33bb4fd5d5da5e8d2f16711a891bbafe1185c",
+          "vertexCount": 612,
+          "triangleCount": 306,
+          "quadCount": 153,
+          "drawCalls": 2,
+          "solidVoxels": 205,
+          "distinctColorCount": 10,
+          "voxelSizeMeters": 0.026
+        }
+      }
+    },
+    {
+      "id": "c9_sig_relic_frostgate_boneflute_charm",
+      "inputDigest": "6ce0f6306ed735ae3a7bce805d86ee0e07acbf090fd9a4a2788ad865be4d33f0",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.117,
+            "y": 0,
+            "z": -0.078
+          },
+          "max": {
+            "x": 0.117,
+            "y": 0.195,
+            "z": 0.078
+          }
+        },
+        "declaredVertices": 988,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.013,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.117,
+              "y": 0,
+              "z": -0.078
+            },
+            "max": {
+              "x": 0.117,
+              "y": 0.195,
+              "z": 0.078
+            }
+          },
+          "buildHash": "5f9f938845b3d59c01689e24c5b6358d44625c60b50923189ece2cf684214a1d",
+          "vertexCount": 988,
+          "triangleCount": 494,
+          "quadCount": 247,
+          "drawCalls": 2,
+          "solidVoxels": 960,
+          "distinctColorCount": 15,
+          "voxelSizeMeters": 0.013
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.117,
+              "y": 0,
+              "z": -0.078
+            },
+            "max": {
+              "x": 0.117,
+              "y": 0.208,
+              "z": 0.078
+            }
+          },
+          "buildHash": "23e2a4eead948e185d8b8eda6dee476361e00ab7b48abc51693c922f0097a9a7",
+          "vertexCount": 492,
+          "triangleCount": 246,
+          "quadCount": 123,
+          "drawCalls": 2,
+          "solidVoxels": 153,
+          "distinctColorCount": 11,
+          "voxelSizeMeters": 0.026
+        }
+      }
+    },
+    {
+      "id": "c9_sig_relic_openwork_astral_watch",
+      "inputDigest": "c4d6c3b30903c24d359b34a665f33a39171c12d4c83f9412c3cfd38c71baf800",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.104,
+            "y": 0,
+            "z": -0.0845
+          },
+          "max": {
+            "x": 0.104,
+            "y": 0.26,
+            "z": 0.0845
+          }
+        },
+        "declaredVertices": 1316,
+        "declaredPrimitives": 45,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.013,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.104,
+              "y": 0,
+              "z": -0.0845
+            },
+            "max": {
+              "x": 0.104,
+              "y": 0.26,
+              "z": 0.0845
+            }
+          },
+          "buildHash": "d321903e3626eeb052e8c11abc8250cd55689d7b70e5b8b62ed6a675411a326c",
+          "vertexCount": 1316,
+          "triangleCount": 658,
+          "quadCount": 329,
+          "drawCalls": 2,
+          "solidVoxels": 1251,
+          "distinctColorCount": 13,
+          "voxelSizeMeters": 0.013
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.104,
+              "y": 0,
+              "z": -0.091
+            },
+            "max": {
+              "x": 0.104,
+              "y": 0.26,
+              "z": 0.091
+            }
+          },
+          "buildHash": "d89720cab9aa26247fc2863c60af2fb9a9e98845ced1a339be1de8ca5420c755",
+          "vertexCount": 548,
+          "triangleCount": 274,
+          "quadCount": 137,
+          "drawCalls": 2,
+          "solidVoxels": 217,
+          "distinctColorCount": 10,
+          "voxelSizeMeters": 0.026
+        }
+      }
+    },
+    {
+      "id": "c9_sig_relic_pioneer_iron_badge",
+      "inputDigest": "ad5b8ff35a571756d27b06fd8c730b8d82dd833e61b0883b782dbb0de54c8d7c",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.104,
+            "y": 0,
+            "z": -0.0845
+          },
+          "max": {
+            "x": 0.104,
+            "y": 0.208,
+            "z": 0.0845
+          }
+        },
+        "declaredVertices": 1084,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.013,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.104,
+              "y": 0,
+              "z": -0.0845
+            },
+            "max": {
+              "x": 0.104,
+              "y": 0.208,
+              "z": 0.0845
+            }
+          },
+          "buildHash": "7e89e4d5caf99cdf4b1b63795668808502334e3d3dfc9e92cbd8f505fe2d96d9",
+          "vertexCount": 1084,
+          "triangleCount": 542,
+          "quadCount": 271,
+          "drawCalls": 2,
+          "solidVoxels": 1077,
+          "distinctColorCount": 15,
+          "voxelSizeMeters": 0.013
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.104,
+              "y": 0,
+              "z": -0.091
+            },
+            "max": {
+              "x": 0.104,
+              "y": 0.208,
+              "z": 0.091
+            }
+          },
+          "buildHash": "e0d22c7ca5600473c062b10693197b30df7c863a344914e4e139061b44a41a19",
+          "vertexCount": 452,
+          "triangleCount": 226,
+          "quadCount": 113,
+          "drawCalls": 2,
+          "solidVoxels": 179,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.026
+        }
+      }
+    },
+    {
+      "id": "c9_sig_relic_silvermirror_moonstone",
+      "inputDigest": "26a1ac419d9e8357428fd75b2c50a065a73f0cf9c0e8b1c480e417fe6acf5d5e",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.104,
+            "y": 0,
+            "z": -0.0845
+          },
+          "max": {
+            "x": 0.104,
+            "y": 0.247,
+            "z": 0.0845
+          }
+        },
+        "declaredVertices": 988,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.013,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.104,
+              "y": 0,
+              "z": -0.0845
+            },
+            "max": {
+              "x": 0.104,
+              "y": 0.247,
+              "z": 0.0845
+            }
+          },
+          "buildHash": "e3079f0b7463d0ae2a2b85175366f00e8c06f4a7b461645b0a41c7b5864b6dba",
+          "vertexCount": 988,
+          "triangleCount": 494,
+          "quadCount": 247,
+          "drawCalls": 2,
+          "solidVoxels": 1223,
+          "distinctColorCount": 16,
+          "voxelSizeMeters": 0.013
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.104,
+              "y": 0,
+              "z": -0.091
+            },
+            "max": {
+              "x": 0.104,
+              "y": 0.26,
+              "z": 0.091
+            }
+          },
+          "buildHash": "739c79dac614aacfe7625d44e29bad2589b7a6494b8e126d9fb8d02c313e5dab",
+          "vertexCount": 504,
+          "triangleCount": 252,
+          "quadCount": 126,
+          "drawCalls": 2,
+          "solidVoxels": 204,
+          "distinctColorCount": 11,
+          "voxelSizeMeters": 0.026
+        }
+      }
+    },
+    {
+      "id": "c9_sig_relic_tidal_silver_watch",
+      "inputDigest": "07c12f830b044c877915e681378d56b0c89f82b361e41ba069c1c4a788d0760c",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.104,
+            "y": 0,
+            "z": -0.0845
+          },
+          "max": {
+            "x": 0.104,
+            "y": 0.26,
+            "z": 0.0845
+          }
+        },
+        "declaredVertices": 1308,
+        "declaredPrimitives": 44,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.013,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.104,
+              "y": 0,
+              "z": -0.0845
+            },
+            "max": {
+              "x": 0.104,
+              "y": 0.26,
+              "z": 0.0845
+            }
+          },
+          "buildHash": "bc8d118d4c81e0d81c09cf6036990cf3bb2607abd3a9ec6bff6f569f157e931d",
+          "vertexCount": 1308,
+          "triangleCount": 654,
+          "quadCount": 327,
+          "drawCalls": 2,
+          "solidVoxels": 1251,
+          "distinctColorCount": 14,
+          "voxelSizeMeters": 0.013
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.104,
+              "y": 0,
+              "z": -0.091
+            },
+            "max": {
+              "x": 0.104,
+              "y": 0.26,
+              "z": 0.091
+            }
+          },
+          "buildHash": "6769a677f63f990ec0e2847be3ed0c1b762e2ffcced77496e3669926900d3fd6",
+          "vertexCount": 532,
+          "triangleCount": 266,
+          "quadCount": 133,
+          "drawCalls": 2,
+          "solidVoxels": 217,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.026
+        }
+      }
+    },
+    {
+      "id": "c9_sig_relic_twin_conch_gold_band",
+      "inputDigest": "a9d034492277f7899cb60381d1e332aa6c848b6756a6cda9d33fa2b89abbce2c",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.096,
+            "y": 0,
+            "z": -0.084
+          },
+          "max": {
+            "x": 0.096,
+            "y": 0.204,
+            "z": 0.084
+          }
+        },
+        "declaredVertices": 1228,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.012,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.096,
+              "y": 0,
+              "z": -0.084
+            },
+            "max": {
+              "x": 0.096,
+              "y": 0.204,
+              "z": 0.084
+            }
+          },
+          "buildHash": "42c87d468a9ac9e02cb38dbb2ebdd9c5d2057ed539166c6340d3fd78de4caf01",
+          "vertexCount": 1228,
+          "triangleCount": 614,
+          "quadCount": 307,
+          "drawCalls": 2,
+          "solidVoxels": 964,
+          "distinctColorCount": 13,
+          "voxelSizeMeters": 0.012
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.096,
+              "y": 0,
+              "z": -0.084
+            },
+            "max": {
+              "x": 0.096,
+              "y": 0.216,
+              "z": 0.084
+            }
+          },
+          "buildHash": "5a68e0895d8c387e3d039829b89dec811bf4b904d2a37c75a66c16fb36cfe655",
+          "vertexCount": 612,
+          "triangleCount": 306,
+          "quadCount": 153,
+          "drawCalls": 2,
+          "solidVoxels": 184,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.024
+        }
+      }
+    },
+    {
+      "id": "c9_sig_relic_veinsilver_signet_band",
+      "inputDigest": "895dc53103f4aae178db34201d90585524a69c79b61d2c9cc288773e004d3bcf",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.096,
+            "y": 0,
+            "z": -0.084
+          },
+          "max": {
+            "x": 0.096,
+            "y": 0.204,
+            "z": 0.084
+          }
+        },
+        "declaredVertices": 1220,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.012,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.096,
+              "y": 0,
+              "z": -0.084
+            },
+            "max": {
+              "x": 0.096,
+              "y": 0.204,
+              "z": 0.084
+            }
+          },
+          "buildHash": "5b1c12f2a52e7ff8cf47fe188aeb1acbd63aa9010aedcd7f44ec0bfe22c51ec3",
+          "vertexCount": 1220,
+          "triangleCount": 610,
+          "quadCount": 305,
+          "drawCalls": 2,
+          "solidVoxels": 971,
+          "distinctColorCount": 12,
+          "voxelSizeMeters": 0.012
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.096,
+              "y": 0,
+              "z": -0.084
+            },
+            "max": {
+              "x": 0.096,
+              "y": 0.216,
+              "z": 0.084
+            }
+          },
+          "buildHash": "a989f0562907c5660607888ab5b02f6822e5ade67669caa28b1fddc87f7031a1",
+          "vertexCount": 628,
+          "triangleCount": 314,
+          "quadCount": 157,
+          "drawCalls": 2,
+          "solidVoxels": 180,
+          "distinctColorCount": 7,
+          "voxelSizeMeters": 0.024
+        }
+      }
+    },
+    {
+      "id": "c9_sig_scarf_starlight_longwrap",
+      "inputDigest": "f8ca4ac18f4ec2fc5ecf00ad8f8266ad05f32f8fce78581c7dcf29c08b635f9a",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.11,
+            "y": 0,
+            "z": -0.13
+          },
+          "max": {
+            "x": 0.11,
+            "y": 0.44,
+            "z": 0.13
+          }
+        },
+        "declaredVertices": 1800,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.02,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.11,
+              "y": 0,
+              "z": -0.13
+            },
+            "max": {
+              "x": 0.11,
+              "y": 0.44,
+              "z": 0.13
+            }
+          },
+          "buildHash": "e0561399a23198328dd6c22cb9c893dc17b7a54c767b188eb78f4a583d8991e8",
+          "vertexCount": 1800,
+          "triangleCount": 900,
+          "quadCount": 450,
+          "drawCalls": 2,
+          "solidVoxels": 359,
+          "distinctColorCount": 12,
+          "voxelSizeMeters": 0.02
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.12,
+              "y": 0,
+              "z": -0.14
+            },
+            "max": {
+              "x": 0.12,
+              "y": 0.44,
+              "z": 0.14
+            }
+          },
+          "buildHash": "0e2b5faaf8637fe046f9c810632b0dd79069e29b4bb9cd086515f7ed64730a47",
+          "vertexCount": 720,
+          "triangleCount": 360,
+          "quadCount": 180,
+          "drawCalls": 1,
+          "solidVoxels": 93,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.04
+        }
+      }
+    },
+    {
+      "id": "c9_sig_shawl_moondew_velvet",
+      "inputDigest": "d42316ea9688ec77ee4f5134adba65bf9554baf8022ab99ba1a069f901c83ddd",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.209,
+            "y": 0,
+            "z": -0.132
+          },
+          "max": {
+            "x": 0.209,
+            "y": 0.352,
+            "z": 0.132
+          }
+        },
+        "declaredVertices": 1876,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.022,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.209,
+              "y": 0,
+              "z": -0.132
+            },
+            "max": {
+              "x": 0.209,
+              "y": 0.352,
+              "z": 0.132
+            }
+          },
+          "buildHash": "bc9d3ced21e37428674feb269a0011d7e666fc79a7658e327754c49e33713e4a",
+          "vertexCount": 1876,
+          "triangleCount": 938,
+          "quadCount": 469,
+          "drawCalls": 2,
+          "solidVoxels": 547,
+          "distinctColorCount": 12,
+          "voxelSizeMeters": 0.022
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.22,
+              "y": 0,
+              "z": -0.132
+            },
+            "max": {
+              "x": 0.22,
+              "y": 0.352,
+              "z": 0.132
+            }
+          },
+          "buildHash": "b4f1c1a85683b7012d52a200e5e50cd3be49a14d8708978e034703442b8826e8",
+          "vertexCount": 800,
+          "triangleCount": 400,
+          "quadCount": 200,
+          "drawCalls": 1,
+          "solidVoxels": 127,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.044
+        }
+      }
+    },
+    {
+      "id": "c9_sig_upper_dawncrest_regalia",
+      "inputDigest": "ffeafe0531a65ddec62b28e47148421d2ee948dd0b76c390fe24e5088720fd50",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.1625,
+            "y": 0,
+            "z": -0.1375
+          },
+          "max": {
+            "x": 0.1625,
+            "y": 0.525,
+            "z": 0.1375
+          }
+        },
+        "declaredVertices": 2140,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.025,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.1625,
+              "y": 0,
+              "z": -0.1375
+            },
+            "max": {
+              "x": 0.1625,
+              "y": 0.525,
+              "z": 0.1375
+            }
+          },
+          "buildHash": "a313b58f5d448d47f656dfcb7027340fa6466a9f1fd87233064d161c9b3f9026",
+          "vertexCount": 2140,
+          "triangleCount": 1070,
+          "quadCount": 535,
+          "drawCalls": 2,
+          "solidVoxels": 858,
+          "distinctColorCount": 12,
+          "voxelSizeMeters": 0.025
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.175,
+              "y": 0,
+              "z": -0.125
+            },
+            "max": {
+              "x": 0.175,
+              "y": 0.55,
+              "z": 0.125
+            }
+          },
+          "buildHash": "7b0aba734e57d014a50302e82861441b58a774d6a03c46a8ff4af053442c8466",
+          "vertexCount": 752,
+          "triangleCount": 376,
+          "quadCount": 188,
+          "drawCalls": 1,
+          "solidVoxels": 156,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.05
+        }
+      }
+    },
+    {
+      "id": "c9_sig_upper_frontier_fur_huntcoat",
+      "inputDigest": "b1ee0c90879db7282bac9f0fb5f71a832766dc23fc8879a2a9777c3845bb9fa1",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.1625,
+            "y": 0,
+            "z": -0.125
+          },
+          "max": {
+            "x": 0.1625,
+            "y": 0.525,
+            "z": 0.125
+          }
+        },
+        "declaredVertices": 2036,
+        "declaredPrimitives": 19,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.025,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.1625,
+              "y": 0,
+              "z": -0.125
+            },
+            "max": {
+              "x": 0.1625,
+              "y": 0.525,
+              "z": 0.125
+            }
+          },
+          "buildHash": "0107852e0cad98549bb32e50d4c6b23a8e7314100d42832e7d303c4e0131905e",
+          "vertexCount": 2036,
+          "triangleCount": 1018,
+          "quadCount": 509,
+          "drawCalls": 2,
+          "solidVoxels": 906,
+          "distinctColorCount": 12,
+          "voxelSizeMeters": 0.025
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.175,
+              "y": 0,
+              "z": -0.125
+            },
+            "max": {
+              "x": 0.175,
+              "y": 0.55,
+              "z": 0.125
+            }
+          },
+          "buildHash": "3836e0b1da1d5fc0fa475d5535f94b29116fefb3e64f9522e14664cd60f14022",
+          "vertexCount": 800,
+          "triangleCount": 400,
+          "quadCount": 200,
+          "drawCalls": 1,
+          "solidVoxels": 169,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.05
+        }
+      }
+    },
+    {
+      "id": "c9_sig_upper_goldbuckle_forgemaster_robe",
+      "inputDigest": "a60763298dd99e12f7e4dea3487f3ded88c5dbbd6065fef384787b59796638ee",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.1625,
+            "y": 0,
+            "z": -0.1375
+          },
+          "max": {
+            "x": 0.1625,
+            "y": 0.525,
+            "z": 0.1375
+          }
+        },
+        "declaredVertices": 2080,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.025,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.1625,
+              "y": 0,
+              "z": -0.1375
+            },
+            "max": {
+              "x": 0.1625,
+              "y": 0.525,
+              "z": 0.1375
+            }
+          },
+          "buildHash": "07170de576a26e9fa1dc0ecb2787377bbba07096228dec295fa9d5de6390bcf9",
+          "vertexCount": 2080,
+          "triangleCount": 1040,
+          "quadCount": 520,
+          "drawCalls": 2,
+          "solidVoxels": 861,
+          "distinctColorCount": 12,
+          "voxelSizeMeters": 0.025
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.175,
+              "y": 0,
+              "z": -0.15
+            },
+            "max": {
+              "x": 0.175,
+              "y": 0.55,
+              "z": 0.15
+            }
+          },
+          "buildHash": "45d289e776960939f60033ae2806ced77740351b21d447831aa87cd49e030dbd",
+          "vertexCount": 824,
+          "triangleCount": 412,
+          "quadCount": 206,
+          "drawCalls": 2,
+          "solidVoxels": 159,
+          "distinctColorCount": 10,
+          "voxelSizeMeters": 0.05
+        }
+      }
+    },
+    {
+      "id": "c9_sig_upper_syndicate_tailcoat",
+      "inputDigest": "1621edbc1e8aaf88a266a10901891f517d57f09a2667c46544fc8991c605f78d",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.1625,
+            "y": 0,
+            "z": -0.1375
+          },
+          "max": {
+            "x": 0.1625,
+            "y": 0.525,
+            "z": 0.1375
+          }
+        },
+        "declaredVertices": 2140,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.025,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.1625,
+              "y": 0,
+              "z": -0.1375
+            },
+            "max": {
+              "x": 0.1625,
+              "y": 0.525,
+              "z": 0.1375
+            }
+          },
+          "buildHash": "5d660ef8ba1750fe51ab108f350757e2f3a2083bc5c429b60ed0dd5eb96b034b",
+          "vertexCount": 2140,
+          "triangleCount": 1070,
+          "quadCount": 535,
+          "drawCalls": 2,
+          "solidVoxels": 854,
+          "distinctColorCount": 13,
+          "voxelSizeMeters": 0.025
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.175,
+              "y": 0,
+              "z": -0.125
+            },
+            "max": {
+              "x": 0.175,
+              "y": 0.55,
+              "z": 0.125
+            }
+          },
+          "buildHash": "fb952d8caa374c2f44311d2d75073aefc7ab39c927e7c3191dbd075c1ba6c444",
+          "vertexCount": 752,
+          "triangleCount": 376,
+          "quadCount": 188,
+          "drawCalls": 1,
+          "solidVoxels": 156,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.05
+        }
+      }
+    },
+    {
+      "id": "c9_sig_waist_compass_utility_sash",
+      "inputDigest": "1a3056d041f26c63f618d7f41e53a7541e63eb9300ce77aecd3af98e5b0cead3",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.14,
+            "y": 0,
+            "z": -0.11
+          },
+          "max": {
+            "x": 0.14,
+            "y": 0.4,
+            "z": 0.11
+          }
+        },
+        "declaredVertices": 1548,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.02,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.14,
+              "y": 0,
+              "z": -0.11
+            },
+            "max": {
+              "x": 0.14,
+              "y": 0.4,
+              "z": 0.11
+            }
+          },
+          "buildHash": "eb4a4cf2f7ff369a33a4e8205e6c295948aadf355125b0b8fab9437b7dd5cee7",
+          "vertexCount": 1548,
+          "triangleCount": 774,
+          "quadCount": 387,
+          "drawCalls": 2,
+          "solidVoxels": 330,
+          "distinctColorCount": 12,
+          "voxelSizeMeters": 0.02
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.14,
+              "y": 0,
+              "z": -0.12
+            },
+            "max": {
+              "x": 0.14,
+              "y": 0.4,
+              "z": 0.12
+            }
+          },
+          "buildHash": "2727fba63b5872947cbf3f88519da6e7e926a5672aefe51056fcdeace407975d",
+          "vertexCount": 656,
+          "triangleCount": 328,
+          "quadCount": 164,
+          "drawCalls": 2,
+          "solidVoxels": 82,
+          "distinctColorCount": 9,
+          "voxelSizeMeters": 0.04
+        }
+      }
+    },
+    {
+      "id": "c9_sig_waist_medal_honor_sash",
+      "inputDigest": "ee49d510d1a87e2a3c7844f0c6745d1e3c8624a3d78cd90d5e07f9ab7a800e81",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.13,
+            "y": 0,
+            "z": -0.11
+          },
+          "max": {
+            "x": 0.13,
+            "y": 0.42,
+            "z": 0.11
+          }
+        },
+        "declaredVertices": 1464,
+        "declaredPrimitives": 18,
+        "declaredDrawCalls": 2,
+        "voxelSizeMeters": 0.02,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.13,
+              "y": 0,
+              "z": -0.11
+            },
+            "max": {
+              "x": 0.13,
+              "y": 0.42,
+              "z": 0.11
+            }
+          },
+          "buildHash": "9e45e8f410929a20c652324379a3d0aaccbf379d0acb0cdfd4255ff606b44ad5",
+          "vertexCount": 1464,
+          "triangleCount": 732,
+          "quadCount": 366,
+          "drawCalls": 2,
+          "solidVoxels": 384,
+          "distinctColorCount": 13,
+          "voxelSizeMeters": 0.02
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.14,
+              "y": 0,
+              "z": -0.12
+            },
+            "max": {
+              "x": 0.14,
+              "y": 0.44,
+              "z": 0.12
+            }
+          },
+          "buildHash": "68245425a76dfa19f2868ebc9f9d6c846bee510de03e95e85b7bfed272ed2f3e",
+          "vertexCount": 764,
+          "triangleCount": 382,
+          "quadCount": 191,
+          "drawCalls": 1,
+          "solidVoxels": 101,
+          "distinctColorCount": 8,
+          "voxelSizeMeters": 0.04
+        }
+      }
+    }
+  ]
+}
