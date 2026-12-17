@@ -366,84 +366,176 @@ export function makeCollectibleEnvelopeBounds(gridDims, voxelSizeMeters) {
   });
 }
 
+const _collectibleGridCache = new Map();
 const _collectibleCache = new Map();
 
-export function getCompiledCollectibleRecord(spec) {
-  if (_collectibleCache.has(spec.id)) {
-    return _collectibleCache.get(spec.id);
+function validateCollectibleSpec(spec) {
+  if (!spec || typeof spec !== 'object') {
+    throw new TypeError('Collectible spec object is required');
   }
+  if (typeof spec.id !== 'string' || spec.id.trim().length === 0) {
+    throw new TypeError('Collectible spec requires a non-empty string id');
+  }
+  if (
+    !Array.isArray(spec.gridDims) ||
+    spec.gridDims.length !== 3 ||
+    !spec.gridDims.every((d) => typeof d === 'number' && Number.isFinite(d) && d > 0)
+  ) {
+    throw new RangeError(`Collectible spec "${spec.id}" requires 3 positive finite gridDims`);
+  }
+  const vs = Number(spec.voxelSizeMeters);
+  if (!Number.isFinite(vs) || vs <= 0) {
+    throw new RangeError(`Collectible spec "${spec.id}" requires a positive finite voxelSizeMeters`);
+  }
+  if (typeof spec.sculpt !== 'function') {
+    throw new TypeError(`Collectible spec "${spec.id}" requires a sculpt function`);
+  }
+  return vs;
+}
+
+function makeCollectibleCacheKey(spec, voxelSizeMeters) {
+  const category = typeof spec.category === 'string' ? spec.category : '';
+  return `${spec.id}|${category}|${spec.gridDims[0]}x${spec.gridDims[1]}x${spec.gridDims[2]}|${voxelSizeMeters}`;
+}
+
+function normalizeCleanBounds(rawBounds, id, freeze) {
+  if (!rawBounds || typeof rawBounds !== 'object' || !rawBounds.min || !rawBounds.max) {
+    throw new TypeError(`Mesh bounds for "${id}" must provide min and max coordinates`);
+  }
+  const coords = [
+    rawBounds.min.x,
+    rawBounds.min.y,
+    rawBounds.min.z,
+    rawBounds.max.x,
+    rawBounds.max.y,
+    rawBounds.max.z,
+  ];
+  if (!coords.every((n) => typeof n === 'number' && Number.isFinite(n))) {
+    throw new RangeError(`Mesh bounds for "${id}" must contain finite coordinates`);
+  }
+  const min = {
+    x: round4(rawBounds.min.x),
+    y: round4(rawBounds.min.y),
+    z: round4(rawBounds.min.z),
+  };
+  const max = {
+    x: round4(rawBounds.max.x),
+    y: round4(rawBounds.max.y),
+    z: round4(rawBounds.max.z),
+  };
+  if (min.x > max.x || min.y > max.y || min.z > max.z) {
+    throw new RangeError(`Mesh bounds min exceeds max for "${id}"`);
+  }
+  if (freeze) {
+    return Object.freeze({ min: Object.freeze(min), max: Object.freeze(max) });
+  }
+  return { min, max };
+}
+
+function compileCollectibleGrid(spec, voxelSizeMeters, cacheKey) {
+  const cached = _collectibleGridCache.get(cacheKey);
+  if (cached) return cached;
+
   const baseGrid = new CollectibleVoxelGrid(
     spec.gridDims[0],
     spec.gridDims[1],
     spec.gridDims[2],
-    spec.voxelSizeMeters
+    voxelSizeMeters
   );
   spec.sculpt(baseGrid, COLLECTIBLE_PALETTE);
   const pruneReport = baseGrid.vcGrid.pruneFloatingVoxels({ policy: 'ground' });
   const colorReport = countExposedCollectibleColors(baseGrid.vcGrid);
-  const meshed0 = baseGrid.vcGrid.meshWithBakedAO({
-    lodStep: 1,
-    aoStrength: 1.0,
-    heightGroundShade: 0.10,
-    pivotOrigin: 'feet_bottom_center',
-  });
 
   const primCap = spec.category === 'relic' ? 68 : 60;
   const steppedPrimitives = baseGrid.getSteppedPrimitives(primCap);
-  const bounds = Object.freeze({
-    min: Object.freeze({
-      x: round4(meshed0.bounds.min.x),
-      y: round4(meshed0.bounds.min.y),
-      z: round4(meshed0.bounds.min.z),
-    }),
-    max: Object.freeze({
-      x: round4(meshed0.bounds.max.x),
-      y: round4(meshed0.bounds.max.y),
-      z: round4(meshed0.bounds.max.z),
-    }),
-  });
-
-  const rec = Object.freeze({
+  const gridRec = Object.freeze({
     baseGrid,
     prunedFloatingVoxels: pruneReport.pruned,
     solidVoxelCount: colorReport.solidVoxels,
     exposedColorCount: colorReport.exposedColorCount,
     steppedPrimitives,
     declaredPrimitives: Math.max(steppedPrimitives, Math.min(primCap, steppedPrimitives + 4)),
-    declaredVertices: meshed0.stats.vertexCount,
     voxelSizeMeters: baseGrid.voxelSizeMeters,
+  });
+  _collectibleGridCache.set(cacheKey, gridRec);
+  return gridRec;
+}
+
+export function clearCompiledCollectibleCache() {
+  _collectibleGridCache.clear();
+  _collectibleCache.clear();
+}
+
+export function getCompiledCollectibleRecord(spec) {
+  const voxelSizeMeters = validateCollectibleSpec(spec);
+  const cacheKey = makeCollectibleCacheKey(spec, voxelSizeMeters);
+  if (_collectibleCache.has(cacheKey)) {
+    return _collectibleCache.get(cacheKey);
+  }
+  const hadGrid = _collectibleGridCache.has(cacheKey);
+  const gridRec = compileCollectibleGrid(spec, voxelSizeMeters, cacheKey);
+  let meshed0;
+  let bounds;
+  try {
+    meshed0 = gridRec.baseGrid.vcGrid.meshWithBakedAO({
+      lodStep: 1,
+      aoStrength: 1.0,
+      heightGroundShade: 0.10,
+      pivotOrigin: 'feet_bottom_center',
+    });
+    if (
+      !meshed0 ||
+      !Array.isArray(meshed0.children) ||
+      !meshed0.stats ||
+      typeof meshed0.stats.vertexCount !== 'number' ||
+      !Number.isFinite(meshed0.stats.vertexCount) ||
+      meshed0.stats.vertexCount < 0
+    ) {
+      throw new Error(`Incomplete mesh output while compiling "${spec.id}"`);
+    }
+    bounds = normalizeCleanBounds(meshed0.bounds, spec.id, true);
+  } catch (err) {
+    if (!hadGrid) {
+      _collectibleGridCache.delete(cacheKey);
+    }
+    throw err;
+  }
+
+  const rec = Object.freeze({
+    baseGrid: gridRec.baseGrid,
+    prunedFloatingVoxels: gridRec.prunedFloatingVoxels,
+    solidVoxelCount: gridRec.solidVoxelCount,
+    exposedColorCount: gridRec.exposedColorCount,
+    steppedPrimitives: gridRec.steppedPrimitives,
+    declaredPrimitives: gridRec.declaredPrimitives,
+    declaredVertices: meshed0.stats.vertexCount,
+    voxelSizeMeters: gridRec.voxelSizeMeters,
     bounds,
   });
-  _collectibleCache.set(spec.id, rec);
+  _collectibleCache.set(cacheKey, rec);
   return rec;
 }
 
 export function buildCollectibleVisualHandle(spec, ctx = {}) {
+  const voxelSizeMeters = validateCollectibleSpec(spec);
+  const cacheKey = makeCollectibleCacheKey(spec, voxelSizeMeters);
+  const hadGrid = _collectibleGridCache.has(cacheKey);
   const scope = ctx && typeof ctx === 'object' ? ctx.scope || null : null;
+  const isScopeActive = () => Boolean(scope && !scope.disposed);
   const uid = _collectibleUid++;
-  const compiled = getCompiledCollectibleRecord(spec);
+  const compiled = compileCollectibleGrid(spec, voxelSizeMeters, cacheKey);
   const vcGrid = compiled.baseGrid.vcGrid;
 
   let disposed = false;
+  let cancelScopeDispose = null;
+  let lodRevision = 0;
   let currentLod = normalizeLodIndex(ctx?.lod ?? ctx?.lodLevel ?? 0);
   const ownedScopeHandles = [];
   const ownedStandalone = [];
-
-  const resolvedMaterials = COLLECTIBLE_SHARED_MATERIAL_KEYS.map((key, idx) => {
-    const provided = ctx?.sharedMaterials?.[key] || null;
-    if (provided) return provided;
-    const created = createSharedCollectibleMaterial(key, idx + 1);
-    if (scope && typeof scope.retain === 'function') {
-      const h = scope.retain(created, { kind: 'material', sharedKey: key });
-      ownedScopeHandles.push(h);
-      return h.value || created;
-    }
-    ownedStandalone.push(created);
-    return created;
-  });
-
   let activeLodGeoHandles = [];
   let activeLodGeos = [];
+  let resolvedMaterials = [];
+  let currentStats = null;
 
   const rootGroup = {
     isObject3D: true,
@@ -475,30 +567,56 @@ export function buildCollectibleVisualHandle(spec, ctx = {}) {
     },
     disposed: false,
     dispose() {
+      if (this.disposed) return;
       this.disposed = true;
       this.children.length = 0;
+      if (!disposed) {
+        dispose();
+      }
     },
   };
 
-  if (scope && typeof scope.retain === 'function') {
-    ownedScopeHandles.push(scope.retain(rootGroup, { id: `${spec.id}_root_${uid}`, kind: 'mesh' }));
-  } else {
-    ownedStandalone.push(rootGroup);
+  function releaseActiveGeos() {
+    const geoHandles = activeLodGeoHandles;
+    activeLodGeoHandles = [];
+    for (const h of geoHandles) {
+      if (h && typeof h.release === 'function') h.release();
+      else if (h && typeof h.dispose === 'function') h.dispose();
+    }
+    const geos = activeLodGeos;
+    activeLodGeos = [];
+    for (const g of geos) {
+      if (g && typeof g.dispose === 'function') g.dispose();
+    }
+    rootGroup.children.length = 0;
   }
 
-  let currentStats = null;
-
-  function releaseActiveGeos() {
-    for (const h of activeLodGeoHandles) h.release();
-    activeLodGeoHandles = [];
-    for (const g of activeLodGeos) g.dispose();
-    activeLodGeos = [];
-    rootGroup.children.length = 0;
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    const cancel = cancelScopeDispose;
+    cancelScopeDispose = null;
+    if (typeof cancel === 'function') {
+      cancel();
+    }
+    releaseActiveGeos();
+    const scopeHandles = ownedScopeHandles.splice(0, ownedScopeHandles.length);
+    for (const h of scopeHandles) {
+      if (h && typeof h.release === 'function') h.release();
+      else if (h && typeof h.dispose === 'function') h.dispose();
+    }
+    const standalone = ownedStandalone.splice(0, ownedStandalone.length);
+    for (const item of standalone) {
+      if (item && typeof item.dispose === 'function') item.dispose();
+    }
+    if (!rootGroup.disposed) {
+      rootGroup.disposed = true;
+      rootGroup.children.length = 0;
+    }
   }
 
   function rebuildLod(lodIdx) {
     if (disposed) throw new Error(`Cannot rebuild LOD on disposed handle "${spec.id}"`);
-    releaseActiveGeos();
 
     const lodStep = lodIdx <= 0 ? 1 : lodIdx === 1 ? 2 : 4;
     const meshed = vcGrid.meshWithBakedAO({
@@ -507,75 +625,93 @@ export function buildCollectibleVisualHandle(spec, ctx = {}) {
       heightGroundShade: 0.10,
       pivotOrigin: 'feet_bottom_center',
     });
-
-    const combinedBounds = {
-      min: {
-        x: round4(meshed.bounds.min.x),
-        y: round4(meshed.bounds.min.y),
-        z: round4(meshed.bounds.min.z),
-      },
-      max: {
-        x: round4(meshed.bounds.max.x),
-        y: round4(meshed.bounds.max.y),
-        z: round4(meshed.bounds.max.z),
-      },
-    };
-
-    for (let i = 0; i < meshed.children.length; i += 1) {
-      const rawChild = meshed.children[i];
-      const rawGeo = rawChild.geometry;
-      const matIdx =
-        rawChild.sharedMaterialKey === COLLECTIBLE_SHARED_MATERIAL_KEYS[1] ? 1 : 0;
-      let geoDisposed = false;
-      const wrappedGeo = {
-        isBufferGeometry: true,
-        type: 'BufferGeometry',
-        name: `${spec.id}_ch${matIdx + 1}_lod${lodIdx}_${uid}`,
-        geometryMode: 'greedy_micro_voxel',
-        usesSmoothPrimitives: false,
-        vertexCount: rawGeo.vertexCount,
-        quadCount: rawGeo.quadCount,
-        triangleCount: rawGeo.quadCount * 2,
-        boundingBox: combinedBounds,
-        attributes: rawGeo.attributes,
-        index: rawGeo.index,
-        computeBoundingBox() {
-          return this.boundingBox;
-        },
-        get disposed() {
-          return geoDisposed;
-        },
-        dispose() {
-          if (geoDisposed) return;
-          geoDisposed = true;
-        },
-      };
-
-      if (scope && typeof scope.trackGeometry === 'function') {
-        activeLodGeoHandles.push(
-          scope.trackGeometry(wrappedGeo, {
-            id: `${spec.id}_ch${matIdx + 1}_lod${lodIdx}_${uid}`,
-            estimatedGpuBytes: wrappedGeo.vertexCount * 36 + wrappedGeo.index.count * 4,
-          })
-        );
-      } else {
-        activeLodGeos.push(wrappedGeo);
-      }
-
-      rootGroup.children.push({
-        isObject3D: true,
-        isMesh: true,
-        type: 'Mesh',
-        name: `${spec.id}_mesh_ch${matIdx + 1}`,
-        materialKey: rawChild.sharedMaterialKey,
-        sharedMaterialKey: rawChild.sharedMaterialKey,
-        geometry: wrappedGeo,
-        material: resolvedMaterials[matIdx],
-        castShadow: true,
-        receiveShadow: true,
-      });
+    if (!meshed || !Array.isArray(meshed.children) || !meshed.stats) {
+      throw new Error(`Incomplete mesh output while rebuilding "${spec.id}" LOD ${lodIdx}`);
     }
 
+    const combinedBounds = normalizeCleanBounds(meshed.bounds, spec.id, false);
+    const rev = ++lodRevision;
+    const nextGeoHandles = [];
+    const nextStandaloneGeos = [];
+    const nextChildren = [];
+
+    try {
+      for (let i = 0; i < meshed.children.length; i += 1) {
+        const rawChild = meshed.children[i];
+        const rawGeo = rawChild.geometry;
+        const matIdx =
+          rawChild.sharedMaterialKey === COLLECTIBLE_SHARED_MATERIAL_KEYS[1] ? 1 : 0;
+        let geoDisposed = false;
+        const wrappedGeo = {
+          isBufferGeometry: true,
+          type: 'BufferGeometry',
+          name: `${spec.id}_ch${matIdx + 1}_lod${lodIdx}_${uid}`,
+          geometryMode: 'greedy_micro_voxel',
+          usesSmoothPrimitives: false,
+          vertexCount: rawGeo.vertexCount,
+          quadCount: rawGeo.quadCount,
+          triangleCount: rawGeo.quadCount * 2,
+          boundingBox: combinedBounds,
+          attributes: rawGeo.attributes,
+          index: rawGeo.index,
+          computeBoundingBox() {
+            return this.boundingBox;
+          },
+          get disposed() {
+            return geoDisposed;
+          },
+          dispose() {
+            if (geoDisposed) return;
+            geoDisposed = true;
+          },
+        };
+
+        if (isScopeActive() && typeof scope.trackGeometry === 'function') {
+          let tracked;
+          try {
+            tracked = scope.trackGeometry(wrappedGeo, {
+              id: `${spec.id}_ch${matIdx + 1}_lod${lodIdx}_${uid}_r${rev}`,
+              estimatedGpuBytes: wrappedGeo.vertexCount * 36 + wrappedGeo.index.count * 4,
+            });
+          } catch (err) {
+            wrappedGeo.dispose();
+            throw err;
+          }
+          nextGeoHandles.push(tracked);
+        } else {
+          nextStandaloneGeos.push(wrappedGeo);
+        }
+
+        nextChildren.push({
+          isObject3D: true,
+          isMesh: true,
+          type: 'Mesh',
+          name: `${spec.id}_mesh_ch${matIdx + 1}`,
+          materialKey: rawChild.sharedMaterialKey,
+          sharedMaterialKey: rawChild.sharedMaterialKey,
+          geometry: wrappedGeo,
+          material: resolvedMaterials[matIdx],
+          castShadow: true,
+          receiveShadow: true,
+        });
+      }
+    } catch (err) {
+      for (const h of nextGeoHandles) {
+        if (h && typeof h.release === 'function') h.release();
+        else if (h && typeof h.dispose === 'function') h.dispose();
+      }
+      for (const g of nextStandaloneGeos) {
+        g.dispose();
+      }
+      throw err;
+    }
+
+    releaseActiveGeos();
+    activeLodGeoHandles = nextGeoHandles;
+    activeLodGeos = nextStandaloneGeos;
+    for (let i = 0; i < nextChildren.length; i += 1) {
+      rootGroup.children.push(nextChildren[i]);
+    }
     rootGroup.bounds = combinedBounds;
 
     currentStats = Object.freeze({
@@ -602,18 +738,60 @@ export function buildCollectibleVisualHandle(spec, ctx = {}) {
     return currentStats;
   }
 
-  rebuildLod(currentLod);
+  try {
+    resolvedMaterials = COLLECTIBLE_SHARED_MATERIAL_KEYS.map((key, idx) => {
+      const provided = ctx?.sharedMaterials?.[key] || null;
+      if (provided) return provided;
+      const created = createSharedCollectibleMaterial(key, idx + 1);
+      if (isScopeActive() && typeof scope.retain === 'function') {
+        let h;
+        try {
+          h = scope.retain(created, { kind: 'material', sharedKey: key });
+        } catch (err) {
+          created.dispose();
+          throw err;
+        }
+        ownedScopeHandles.push(h);
+        return h.value || created;
+      }
+      ownedStandalone.push(created);
+      return created;
+    });
 
-  function dispose() {
-    if (disposed) return;
-    disposed = true;
-    releaseActiveGeos();
-    for (const h of ownedScopeHandles) h.release();
-    ownedScopeHandles.length = 0;
-    for (const item of ownedStandalone) {
-      if (typeof item.dispose === 'function') item.dispose();
+    if (isScopeActive() && typeof scope.retain === 'function') {
+      ownedScopeHandles.push(scope.retain(rootGroup, { id: `${spec.id}_root_${uid}`, kind: 'mesh' }));
+    } else {
+      ownedStandalone.push(rootGroup);
     }
-    ownedStandalone.length = 0;
+
+    rebuildLod(currentLod);
+
+    if (isScopeActive() && typeof scope.onDispose === 'function') {
+      const unsub = scope.onDispose(() => {
+        cancelScopeDispose = null;
+        dispose();
+      });
+      if (typeof unsub === 'function' && !disposed) {
+        cancelScopeDispose = unsub;
+      }
+    } else if (
+      isScopeActive() &&
+      typeof scope.retain !== 'function' &&
+      typeof scope.trackDisposable === 'function'
+    ) {
+      ownedScopeHandles.push(
+        scope.trackDisposable(
+          { dispose },
+          { id: `${spec.id}_handle_${uid}`, kind: 'mesh', category: 'mesh' }
+        )
+      );
+    }
+  } catch (err) {
+    dispose();
+    if (!hadGrid) {
+      _collectibleGridCache.delete(cacheKey);
+    }
+    throw err;
   }
 
   return {
@@ -631,9 +809,14 @@ export function buildCollectibleVisualHandle(spec, ctx = {}) {
     get lod() {
       return currentLod;
     },
+    get disposed() {
+      return disposed;
+    },
     setLod(nextLod) {
-      currentLod = normalizeLodIndex(nextLod);
-      return rebuildLod(currentLod);
+      const targetLod = normalizeLodIndex(nextLod);
+      const nextStats = rebuildLod(targetLod);
+      currentLod = targetLod;
+      return nextStats;
     },
     isDisposed() {
       return disposed;
