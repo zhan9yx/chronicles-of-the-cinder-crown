@@ -182,7 +182,7 @@ import {
   WarfrontAndCalamityDirector,
   evaluatePlayerWarfrontProtection
 } from './domain/worldevents/index.js';
-import { captureServices, restoreServices, connectAtomicWorld } from './app/SessionServices.js';
+import { attachGrowthRuntime, captureServices, restoreServices, connectAtomicWorld } from './app/SessionServices.js';
 import { nearbyIntent } from './app/InteriorIntents.js';
 import { createSessionFrame } from './app/frame/SessionFrame.js';
 import { queueWorldRestore, validateWorldSeed } from './app/UnifiedWorldRuntime.js';
@@ -4239,6 +4239,10 @@ class CinderCrownSteamApp {
   }
 
   _createOrResetMultiplayerRuntime(options = {}) {
+    const admission = this.seedSession?.reviewRoomAdmission?.({
+      action: options.joining ? 'join' : 'host', worldId: options.worldDescriptor?.worldId ?? this.activeWorldId
+    });
+    if (admission?.ok === false) return admission;
     if (this._unsubMultiplayerState) {
       try {
         this._unsubMultiplayerState();
@@ -4330,8 +4334,10 @@ class CinderCrownSteamApp {
 
     if (this.seedSession?.plantDevelopment && !this.atomicWorld)
       connectAtomicWorld(this, this.interiorFurnitureController);
+    const roomPorts = roomWorldOptions(this, liveWorldDescriptor, () => runtime.session, options.joining);
+    if (roomPorts.ok === false) return roomPorts;
     const runtime = createMultiplayerRuntime({
-      ...roomWorldOptions(this, liveWorldDescriptor, () => runtime.session),
+      ...roomPorts,
       protocolCapabilities: options.protocolCapabilities,
       getAtomicWorld: () => this.atomicWorld,
       getCombatActor: id => this.worldEntities.find(e=>e.id===id && !e.removed)?.unit,
@@ -4643,11 +4649,20 @@ class CinderCrownSteamApp {
     const liveEventBus =
       this.eventBus && !this.eventBus.disposed ? this.eventBus : null;
     if (needsWorldScopedRebuild || !this.rewardGrantService) {
+      // Tier 0 replaces its bus after the world reward service is created.
+      const rewardBus = () => this.activeWorldId === resolvedWorldId ? this.eventBus : null;
+      const config = Object.getOwnPropertyDescriptor(this.worldPorts ?? {}, 'seed')?.value;
+      const growth = Object.getOwnPropertyDescriptor(config ?? {}, 'growth')?.value;
       this.rewardGrantService = new RewardGrantService({
         rewardCatalog: seedRewardCatalog,
         claimBoxService: this.claimBoxService,
         inventoryService: liveInvSvc,
-        eventBus: liveEventBus,
+        eventBus: Object.getOwnPropertyDescriptor(growth ?? {}, 'professions')?.value === true ? {
+          get disposed() { return !rewardBus() || rewardBus().disposed; },
+          get sessionId() { return rewardBus()?.sessionId; },
+          getLastSequence: () => rewardBus()?.getLastSequence(),
+          publish: event => rewardBus()?.publish(event)
+        } : liveEventBus,
         defaultWorldId: resolvedWorldId,
         defaultWorldName: resolvedWorldName,
         defaultWorldSeed: resolvedSeed,
@@ -4883,14 +4898,11 @@ class CinderCrownSteamApp {
       if (!this.activePassportId && profile.activePassportId && isValidIdentityId(profile.activePassportId, 'passport')) {
         this.activePassportId = profile.activePassportId;
       }
-      const activePass =
-        passports.find((p) => p && p.passportId === this.activePassportId) || passports[0] || null;
-      if (activePass) {
-        this._activePassportRecord = activePass;
-        if (!this.activePassportId && isValidIdentityId(activePass.passportId, 'passport')) {
-          this.activePassportId = activePass.passportId;
-        }
-      }
+      const previousPassport = this._activePassportRecord;
+      this._activePassportRecord =
+        passports.find((p) => p && p.passportId === this.activePassportId) || null;
+      if (previousPassport?.passportId !== this._activePassportRecord?.passportId)
+        this.growthRuntime?.roster?.invalidate('passport_refresh');
 
       this._wave8RosterSummaryCache = {
         profileId: this.activeProfileId,
@@ -4941,13 +4953,14 @@ class CinderCrownSteamApp {
   }
 
   _getActivePassportRecord() {
-    if (this._activePassportRecord && typeof this._activePassportRecord === 'object') {
+    if (!this.activePassportId) return null;
+    if (this._activePassportRecord?.passportId === this.activePassportId) {
       return this._activePassportRecord;
     }
     if (Array.isArray(this._wave8PassportsCache) && this._wave8PassportsCache.length > 0) {
       return (
         this._wave8PassportsCache.find((p) => p && p.passportId === this.activePassportId) ||
-        this._wave8PassportsCache[0]
+        null
       );
     }
     return null;
@@ -5120,6 +5133,8 @@ class CinderCrownSteamApp {
           }
         }
 
+        if (this.activeWorldId !== worldId || this.activePassportId !== passportId ||
+            (passport && passport.passportId !== passportId)) return { ok: false, reason: 'stale_passport' };
         if (passport) {
           await this.profileRosterStore.setActiveCharacterPassport(profileId, passport.passportId);
           if (worldInstance) {
@@ -5131,6 +5146,8 @@ class CinderCrownSteamApp {
             if (bindRes?.ok && bindRes.passport) passport = bindRes.passport;
             if (bindRes?.ok && bindRes.worldInstance) worldInstance = bindRes.worldInstance;
           }
+          if (this.activeWorldId !== worldId || this.activePassportId !== passportId ||
+              passport.passportId !== passportId) return { ok: false, reason: 'stale_passport' };
           this._activePassportRecord = passport;
           this.activePassportRef = this._buildSaveSliceRef(
             'passport',
@@ -5733,8 +5750,10 @@ class CinderCrownSteamApp {
         const res = await this.profileRosterStore.setActiveCharacterPassport(profileId, passportId);
         if (res?.ok) {
           this.activePassportId = passportId;
+          this.growthRuntime?.roster?.invalidate('passport_change');
           const pRead = await this.profileRosterStore.getCharacterPassport(passportId);
-          if (pRead?.ok && pRead.passport) {
+          if (this.activePassportId !== passportId) return res;
+          if (pRead?.ok && pRead.passport?.passportId === passportId) {
             this._activePassportRecord = pRead.passport;
             this.activePassportRef = this._buildSaveSliceRef(
               'passport',
@@ -6499,6 +6518,8 @@ class CinderCrownSteamApp {
 
   _disposeTier0SessionServices() {
     this.worldBinding?.dispose();
+    if (this.growthRuntime) attachGrowthRuntime(this, null);
+    this.pendingGrowthState = null;
     this.pendingSeedState = null;
     this.pendingWorldSystems = this.pendingWorldConsequences = null;
     this.atomicWorld?.dispose();
@@ -7371,6 +7392,9 @@ class CinderCrownSteamApp {
     const generatorVersion = pendingData.generatorVersion ?? session.generatorVersion ?? 2;
     const seedMode = loading ? 'restore' : 'create';
     const hasSeedState = Boolean(pendingData.extensions?.tier0Services?.seedState);
+    if (loading) validateSeedEntry(this, { seed, generatorVersion }, pendingData.extensions);
+    if (refs?.profileId && isValidIdentityId(refs.profileId, 'profile')) this.activeProfileId = refs.profileId;
+    if (refs?.passportId && isValidIdentityId(refs.passportId, 'passport')) this.activePassportId = refs.passportId;
     if (refs?.worldId && isValidIdentityId(refs.worldId, 'world')) this.activeWorldId = refs.worldId;
     if (refs?.worldMode) this.activeWorldMode = refs.worldMode;
     if (refs?.presetId !== undefined) this.activeWorldPresetId = refs.presetId;
@@ -13547,6 +13571,10 @@ class CinderCrownSteamApp {
         tradeCargoInventory: this._tradeCargoBridgeProxy
       });
     }
+    if (!data.tier0Services?.growth && data.hero?.id === this.party?.[0]?.id &&
+        restoredWave8Refs?.passportId === this.activePassportId) {
+      this.worldBinding?.migrateLife?.(data.hero.id);
+    }
     if (data.logHorizonEncounterState && this.encounterDirector) {
       this.encounterDirector.deserialize(data.logHorizonEncounterState);
       this._syncEncounterBeaconEntities();
@@ -19163,6 +19191,7 @@ class CinderCrownSteamApp {
       fishingAndCookingManager: this.fishingCookingManager,
       tradeCargoInventory: this._tradeCargoBridgeProxy
     });
+    this.worldBinding?.bindLife?.();
     this.farmingSystem.linkCookingAndTradeSystems({
       fishingAndCookingManager: this.fishingCookingManager,
       cookingSystem: this.fishingCookingManager.cooking,
@@ -30482,11 +30511,16 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
   _recreateV19CoopSession(roomCode, transportMode = 'broadcast_local', asHost = true, relayEndpointUrl = null) {
     this._coopRoomCode = String(roomCode || 'CIND01').trim();
     const runtime = this._createOrResetMultiplayerRuntime({
+      joining: !asHost,
       localPeerId: this._localCoopPeerId,
       sceneRoot: this.remotePeerReplicator?.sceneRoot || null,
       roomId: this._coopRoomCode,
       experimental: this.featureFlags?.isEnabled?.('multiplayer') ?? MULTIPLAYER_EXPERIMENTAL_DEFAULT_ENABLED
     });
+    if (runtime.ok === false) {
+      this.hud?.showRegionBanner?.('联机受阻', '当前世界包含房间无法同步的成长记录，请继续单人游玩。');
+      return runtime;
+    }
     // Honest state machine: remain DISCONNECTED unless an explicit ws:///wss:// endpoint handshake runs.
     if (!relayEndpointUrl || typeof relayEndpointUrl !== 'string') {
       this.applyAuthoritativeCoopNetworkState({
@@ -30504,8 +30538,10 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       .connect(relayEndpointUrl)
       .then(() => {
         if (this.multiplayerRuntime !== runtime) return;
+        const join = this.worldBinding?.joinRoomOptions(runtime.session.worldDescriptor, asHost);
+        if (join?.ok === false) throw Error(join.reason);
         return runtime.session.joinRoom(this._coopRoomCode, {
-          ...this.worldBinding?.joinRoomOptions(runtime.session.worldDescriptor),
+          ...join,
           role: asHost ? 'host' : 'client',
           displayName: hero?.name || 'Adventurer'
         });

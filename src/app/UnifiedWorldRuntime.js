@@ -7,6 +7,7 @@ import { PlayerPerspective } from './PlayerPerspective.js';
 import { OnlineCombatView } from './OnlineCombatView.js';
 import { LiveEncounter } from './LiveEncounter.js';
 import { weatherAt } from './SeedQuestTelemetry.js';
+import { ITEM_CATALOG } from '../rules/ProgressionLootAndMerchants.js';
 
 const keyOf=g=>JSON.stringify([g.activeWorldId ?? null,g.seed,g.party[0].id]);
 
@@ -126,6 +127,7 @@ export class UnifiedWorldRuntime {
 
   parley(offer) {
     const g=this.game,hero=g.party[0],actorId=hero.id;
+    const naming=this.namingChoice(offer,hero);
     g.hud.openCinematicDialogue({speakerName:this.wild.entities.get(offer.actorId)?.name,
       speakerTitle:'交涉',text:[offer.lineZh,offer.tellZh].filter(Boolean).join(' '),
       choices:offer.optionIds.map(id=>({label:choices[id],onSelect:()=>{
@@ -142,7 +144,51 @@ export class UnifiedWorldRuntime {
         if (g.tradeSystem) g.tradeSystem.gold=balance;
         if (g.authoritativeCharacterRecord) g.authoritativeCharacterRecord.goldGp=balance;
         g.hud.showRegionBanner('交涉',answer?.lineZh ?? '未能达成交易。');
-      }}))});
+      }})).concat(naming ? [naming] : [])});
+  }
+
+  namingChoice(offer,hero) {
+    const g=this.game,growth=g.growthRuntime;
+    if (!growth?.flags.evolution || growth.parked || this.online) return null;
+    const {actorId}=offer,campId=this.wild.entities.get(actorId)?.unit?.campId;
+    const member=campId && this.wild.readMember({campId,actorId});
+    const rules=growth.campHooks.evolutionRules;
+    const node=member && rules?.matchNode(member);
+    const edge=node && rules.edgesFrom(node.id).find(e=>e.trigger==='naming');
+    if (!edge) return null;
+    const request={worldId:growth.worldId,campId,actorId,expectedRevision:member.revision,
+      edgeId:edge.id,titleId:'title_ashscale',commandId:['name',actorId,member.revision,offer.expiresAtMs].join('/')};
+    const current=()=>!this.disposed && !this.online && !g.combat.inCombat && g.party[0]===hero &&
+      hero.hp>0 && g.activeWorldId===request.worldId && g.growthRuntime===growth &&
+      this.wild.offer===offer && this.simMs<offer.expiresAtMs;
+    const explain=result=>g.hud.showRegionBanner('冠名未完成',{
+      expansion_pack_unapproved:'目标族群尚未获准进入这个世界。',
+      missing_naming_authorizer:'尚未获得冠名授权。',
+      out_of_range:'请靠近交涉对象。',
+    }[result.reason] ?? '当前资格、材料或交涉条件不满足要求。');
+    return {label:'查看冠名资格',onSelect:()=>{
+      if (!current()) return;
+      const preview=growth.preview(request);
+      if (!preview.ok) return explain(preview);
+      const costs=preview.cost.items.map(item=>{
+        const material=g.worldPorts?.dining?.lookupItem?.(item.itemId) ?? ITEM_CATALOG[item.itemId];
+        return (material?.nameZh ?? material?.name ?? item.itemId)+' × '+item.count;
+      });
+      let open=true;
+      g.hud.openCinematicDialogue({speakerName:this.wild.entities.get(actorId)?.name,speakerTitle:'冠名',
+        text:'授予名号「烬鳞」，消耗一次许可'+(costs.length?'和'+costs.join('、'):'')+'。此变化将永久保留。',
+        choices:[{label:'确认冠名',onSelect:()=>{
+          if (!open || !current()) return;
+          open=false;
+          const result=growth.commit(request);
+          if (!result.ok) { this.parley(offer); return explain(result); }
+          this.wild.offer=null;
+          g._exitDialogue();
+          g.hud.showRegionBanner('冠名完成','烬鳞将留在原来的营地。');
+        }},{label:'返回交涉',onSelect:()=>{
+          if (open && current()) { open=false; this.parley(offer); }
+        }}]});
+    }};
   }
 
   paused() {
@@ -169,7 +215,20 @@ export class UnifiedWorldRuntime {
     const winner=outcome?.winner;
     this.residents.resolveCombatOutcome({outcome:winner==='party'?'victory':winner==='hostile'?'defeat':'retreat'});
     if (winner!=='hostile') return;
-    const camps=new Set([...this.game.combat.combatants.values()].map(u=>u.campId).filter(Boolean));
+    const units=[...this.game.combat.combatants.values()];
+    const camps=new Set(units.map(u=>u.campId).filter(Boolean));
+    const growth=this.game.growthRuntime;
+    if (growth?.flags.evolution) {
+      for (const campId of camps) {
+        const participants=units.filter(u=>u.campId===campId && u.faction==='hostile');
+        if (!participants.length) continue;
+        const result=growth.onCampDefended({worldId:this.game.activeWorldId,epoch:this.epoch,campId,winner,
+          day:this.game.worldClock.getCalendarDate().day,participantIds:participants.map(u=>u.id),
+          survivorIds:participants.filter(u=>u.hp>0).map(u=>u.id)});
+        if (!result.ok) this.growthGap=result.reason;
+      }
+      return;
+    }
     for (const campId of camps) this.wild.camps.consume({eventId:'defended/'+this.epoch+'/'+campId,
       type:'camp.defended',payload:{campId}});
   }
@@ -177,7 +236,15 @@ export class UnifiedWorldRuntime {
   defeated(e) {
     if (this.disposed || this.online) return;
     const eventId='defeat/'+this.epoch+'/'+e.id;
-    if (e.unit.campId) this.wild.camps.consume({eventId,type:'combat.death',payload:{targetId:e.id}});
+    if (e.unit.campId) {
+      this.wild.camps.consume({eventId,type:'combat.death',payload:{targetId:e.id}});
+      const growth=this.game.growthRuntime;
+      if (growth?.flags.evolution || growth?.flags.roles) {
+        const result=growth.recordMemberDeath({worldId:this.game.activeWorldId,campId:e.unit.campId,
+          actorId:e.id,day:this.game.worldClock.getCalendarDate().day});
+        if (!result.ok) this.growthGap=result.reason;
+      }
+    }
     if (this.residents.defs.has(e.id))
       this.residents.resolveDefeat(e.id,{eventId});
   }
@@ -190,6 +257,7 @@ export class UnifiedWorldRuntime {
     const roomId=session?.roomId, roomEpoch=session?.worldEffectsStatus?.epoch;
     if ((this.room?.session ?? null)!==session || this.roomId!==roomId ||
         this.roomEpoch!==roomEpoch || this.roomRole!==session?.role) {
+      if (g.growthRuntime) g.worldBinding?.ensure();
       const reused=this.room && this.room.session===session && this.roomId===roomId;
       this.room?.dispose();
       this.battle?.dispose();

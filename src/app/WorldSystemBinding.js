@@ -7,7 +7,12 @@ import { lookupSurface } from '../rules/expansions/SurfaceRules.js';
 import { createWorldSystems } from './WorldSystems.js';
 import { createWorldSystemPorts, readEphemeralRows } from './WorldSystemPorts.js';
 import { consequencePorts, createConsequences } from './WorldConsequences.js';
-import { attachSeedSession, attachWorldConsequences, attachWorldSystems } from './SessionServices.js';
+import { attachGrowthRuntime, attachSeedSession, attachWorldConsequences, attachWorldSystems } from './SessionServices.js';
+import { createGrowthRuntime } from './GrowthRuntime.js';
+import { assertSafeGrowthState } from '../save/slices/GrowthSlice.js';
+import { createRolePolicy } from '../ai/ecology/RolePolicy.js';
+import { queueWorldRestore } from './UnifiedWorldRuntime.js';
+import { families } from '../ai/ecology/FamilyCatalog.js';
 import { createSeedSession } from './SeedSession.js';
 import { assertSafeSeedState } from '../save/slices/SeedStateSlice.js';
 import { facilityInputs } from './FacilityInputs.js';
@@ -97,13 +102,160 @@ export function applyWeatherSurfaces(g) {
   return true;
 }
 
+// Only compile a policy for worlds that opt in. VariantSpawner owns the draw,
+// equipment checks and retention. No roll here (including on cold restore).
+function campPolicy() {
+  const roles = [
+    { id: 'none', legacyRole: 'DPS' },
+    { id: 'warrior', legacyRole: 'DPS', minTier: 1 },
+    { id: 'tank', legacyRole: 'TANK', minTier: 1, requires: { weaponClasses: ['shield'] } },
+    { id: 'archer', legacyRole: 'DPS', minTier: 1, requires: { parts: ['arm_l','arm_r'], weaponClasses: ['bow'] } },
+    { id: 'assassin', legacyRole: 'DPS', minTier: 1, requires: { weaponClasses: ['dagger'] } },
+    { id: 'mage', legacyRole: 'CC', minTier: 1, requires: { weaponClasses: ['staff'] } },
+    { id: 'healer', legacyRole: 'HEALER', minTier: 1, requires: { weaponClasses: ['staff'] } },
+  ];
+  return createRolePolicy({ version: 1, roles, tags: [
+    { id: 'tactician', minTier: 2, requires: { canSignal: true } },
+    { id: 'commander', minTier: 3, requires: { canSignal: true, groupPermit: true } },
+  ], pools: Object.values(families.camps).map(spec => ({
+    speciesId: spec.speciesId,
+    allowedCapabilities: { parts: [...spec.parts], weaponClasses: [...spec.weaponClasses],
+      canSignal: spec.canSignal === true, groupPermit: true },
+    entries: roles.slice(1).filter(r => !r.requires || r.requires.weaponClasses.every(w => spec.weaponClasses.includes(w)))
+      .map(r => ({ roleId: r.id, weight: 1, minTier: 1 })),
+    tags: spec.canSignal ? [{ tagId: 'tactician', chance: 0.5, minTier: 2 },
+      { tagId: 'commander', chance: 0.5, minTier: 3 }] : [],
+    fallback: 'none',
+  })) });
+}
+
+// Scene callbacks are borrowed by WildernessStream, never passed to the
+// stricter GrowthRuntime constructor. Preserve descriptors until validated.
+const sceneKeys = ['wildSiteProvider','wildAnchors','domesticActors','resolveEntity','populationScene',
+  'populationVisuals','populationLod','onForageConfirmed','onGrowthGap','groupPermit','verifyLoadout','expansionPolicy'];
+function growthOptions(source, initialGrowthState, initialUnifiedWorld, probe = false) {
+  const field = Object.getOwnPropertyDescriptor(source, 'growthPorts');
+  if (field && !Object.hasOwn(field, 'value')) throw Error('invalid_growth_ports');
+  const ports = field?.value;
+  if (ports != null && (typeof ports !== 'object' || Array.isArray(ports))) throw Error('invalid_growth_ports');
+  const descriptors = Object.getOwnPropertyDescriptors(ports ?? {});
+  for (const key of sceneKeys) {
+    if (Object.hasOwn(descriptors, key) && !Object.hasOwn(descriptors[key], 'value')) throw Error('accessor_property');
+    delete descriptors[key];
+  }
+  // A preflight must never restore into a borrowed live ledger or catalog.
+  if (probe) {
+    for (const key of ['professionProgress','residentProfessions','prepareCatalog','onProjected',
+      'onPresentation','onPublish','onGap','onError','onRosterChange']) delete descriptors[key];
+  }
+  return { initialGrowthState, initialUnifiedWorld, expansionPackApproved: false,
+    growthRules: Object.getOwnPropertyDescriptor(source, 'growthRules')?.value,
+    growthPorts: ports ? Object.defineProperties({}, descriptors) : undefined };
+}
+
+function lifeSystems(g) {
+  return [g.fishingCookingManager?.fishing, g.fishingCookingManager?.cooking, g.farmingSystem].filter(Boolean);
+}
+
+function completionEvidence(g, receipt) {
+  for (const system of lifeSystems(g)) {
+    const e = system.getCompletionEvidence?.(receipt.sourceId);
+    if (e?.outcome === 'committed' && e.worldId === receipt.worldId && e.actorId === receipt.actorId &&
+        e.commandId === receipt.commandId && e.operation === receipt.operation &&
+        e.stationRevision === (receipt.stationRevision ?? receipt.sourceRevision) && e.stationId === receipt.stationId)
+      return e;
+  }
+  return null;
+}
+
+function activeProfession(g, source) {
+  const hero = g.party?.[0];
+  const passport = g._getActivePassportRecord?.();
+  const exact = passport && passport.passportId === g.activePassportId ? passport : null;
+  const floor = g.labyrinthController?.activeFloorData;
+  const safe = typeof source.isProfessionSafe === 'function' ? source.isProfessionSafe(hero) === true :
+    g.labyrinthController?.isInsideLabyrinth?.() === true && floor?.rooms?.some(
+      room => room.id === floor.currentPartyRoomId && room.blocksHostiles === true) === true;
+  const systems = lifeSystems(g);
+  const pending = source.hasPendingProduction?.(hero?.id);
+  const canCheck = systems.some(s => typeof s.getPendingCompletions === 'function');
+  const cooking = g.fishingCookingManager?.cooking;
+  const knownRecipes = (cooking?.getComprehendedRecipes?.() ?? []).map(r => ({
+    recipeId: r.id, labelZh: r.name, professionId: 'cooking',
+    ingredientIds: r.ingredients.map(id => cooking.normalizeIngredientId(id) || id),
+  }));
+  return {
+    worldId: g.activeWorldId, actorId: hero?.id, passportId: exact?.passportId ?? null, passport: exact,
+    profileId: g.activeProfileId, controller: hero?.isPlayer && !hero.isAi ? 'human' : null,
+    isAlive: hero?.hp > 0, inWorld: !g.inTitleFlythrough && !!hero?.position, safeLocation: safe,
+    inCombat: g.combat?.inCombat, combatClassId: hero?.classId, subclassId: hero?.subclassId,
+    hasPendingProduction: g._fishingOverlayOpen === true || pending === true ||
+      (canCheck ? systems.some(s => s.getPendingCompletions?.().length > 0) : pending),
+    knownRecipes, knownRecipeIds: knownRecipes.map(r => r.recipeId),
+    knownMaterials: [...new Set((g.inventoryService?.getInventory?.(hero?.id) ?? []).map(row => row.itemId ?? row.id))],
+  };
+}
+
+function prepareGrowth(g, seed, source) {
+  if (!seed?.growth?.enabled) {
+    if (seed?.initialGrowthState) throw Error('missing_growth_dependency');
+    return null;
+  }
+  const local = seed.growthPorts ?? {};
+  const ports = { expansionPackApproved: false };
+  if (seed.growth.roles) ports.rolePolicy = local.rolePolicy ?? source.rolePolicy ?? campPolicy();
+  if (seed.growth.evolution) {
+    ports.roll = local.roll ?? (key => g.unifiedWorld.wild.roll(key));
+    ports.readContext = local.readContext ?? (query => {
+      const hero = g.party?.[0], wild = g.unifiedWorld?.wild;
+      const member = wild?.readMember({ campId: query.campId, actorId: query.actorId });
+      if (!member || !hero?.position || hero.hp <= 0 || g.combat?.inCombat !== false) return null;
+      const { x, y, z } = hero.position;
+      const offer = wild.offer;
+      return { issuerId: hero.id, issuerDomainId: hero.domainId,
+        inRange: offer?.actorId === query.actorId && offer.expiresAtMs > g.unifiedWorld.simMs &&
+          hero.domainId === member.domainId && hero.floorId === member.floorId &&
+          Math.hypot(member.pos.x - x, member.pos.y - y, member.pos.z - z) <= 4 };
+    });
+  }
+  if (seed.growth.professions) {
+    ports.readActive = () => activeProfession(g, source);
+    if (g.productionService) ports.productionService = g.productionService;
+    if (g.rewardGrantService) ports.rewardGrantService = g.rewardGrantService;
+    if (g.profileRosterStore) ports.store = g.profileRosterStore;
+    // Q supplies the committed delta. Never treat a cumulative legacy counter
+    // as an additional award or grant XP from an unconfirmed station event.
+    ports.readSourceReceipt = local.readSourceReceipt ?? (receipt => {
+      const evidence = completionEvidence(g, receipt);
+      return evidence && { ...evidence, ok: true, committed: true, sourceRevision: evidence.stationRevision };
+    });
+    ports.readLegacyXp = local.readLegacyXp ?? (receipt => {
+      const evidence = completionEvidence(g, receipt);
+      return evidence && { ownerId: evidence.actorId, xpDelta: evidence.xpDelta };
+    });
+  }
+  const runtime = createGrowthRuntime({ session: seed, ports,
+    members: () => {
+      const wild = g.unifiedWorld?.wild;
+      return wild && { readMember: q => wild.readMember(q), prepareMemberChange: q => wild.prepareMemberChange(q),
+        consume: event => wild.camps.consume(event) };
+    },
+    inventory: () => g.inventoryService, worldSystems: () => g.worldSystems,
+    clock: { getCalendarDate: () => g.worldClock?.getCalendarDate(),
+      getGameSec: () => g.worldClock?.getTotalGameSeconds() },
+  });
+  if (!runtime.ok) throw Object.assign(Error(runtime.reason), { path: runtime.path });
+  return runtime;
+}
+
 // Review the incoming world before the old session is torn down. A save must
 // never supply its own expected profile, authority or capability list.
 export function validateSeedEntry(g, world, extensions = {}, mode = 'restore') {
   const source = g.worldBinding?.source ?? g.worldPorts ?? {};
   const bag = extensions?.tier0Services;
-  if (bag) assertSafeSeedState(bag);
-  if (!Object.hasOwn(source, 'seed') && !bag?.seedState) return;
+  if (bag) { assertSafeSeedState(bag); assertSafeGrowthState(bag); }
+  if (bag?.growth && disabled(source)) throw Error('missing_growth_dependency');
+  if (!Object.hasOwn(source, 'seed') && !bag?.seedState && !bag?.growth) return;
   const refs = extensions?.wave8Refs;
   const probe = createSeedSession({
     activeWorldId: refs?.worldId ?? world?.worldId ?? g.activeWorldId,
@@ -112,10 +264,13 @@ export function validateSeedEntry(g, world, extensions = {}, mode = 'restore') {
     seed: world?.seed, worldDescriptor: world, worldPorts: source,
   }, {
     mode, generatorVersion: world?.generatorVersion ?? 2, initialSeedState: bag?.seedState,
+    ...growthOptions(source, bag?.growth, bag?.unifiedWorld, true),
     dialogue: false, plantDevelopment: undefined,
   });
   if (!probe.ok) throw Object.assign(Error(probe.reason), { gaps: probe.gaps });
-  probe.dispose();
+  try {
+    if (bag?.growth || probe.growth?.enabled) prepareGrowth({}, probe, source)?.dispose();
+  } finally { probe.dispose(); }
 }
 
 function plantOptions(g, joining = false) {
@@ -131,8 +286,19 @@ function plantOptions(g, joining = false) {
 
 // WireProtocol owns peer/region checks. Offer only the peer's own subject by
 // default. Additional subjects require an explicit trusted visibility query.
-export function roomWorldOptions(g, descriptor, owner) {
+function reviewRoom(g, descriptor, joining) {
+  const session = g.seedSession;
+  if (!session || !session.growth) return {};
+  const worldId = descriptor?.worldId ?? g.activeWorldId;
+  const admission = session.reviewRoomAdmission({ action: joining ? 'join' : 'host', worldId });
+  if (!admission.ok) return admission;
+  return {};
+}
+
+export function roomWorldOptions(g, descriptor, owner, joining = false) {
   const ports = g.worldPorts ?? {};
+  const admission = reviewRoom(g, descriptor, joining);
+  if (admission.ok === false) return admission;
   if (disabled(ports)) return { worldEffects: false };
   const host = () => {
     const room = roomOf(g);
@@ -140,9 +306,14 @@ export function roomWorldOptions(g, descriptor, owner) {
         g.activeWorldId !== descriptor.worldId) return null;
     return room;
   };
+  const local = descriptor.worldId === g.activeWorldId;
+  const plant = local ? plantOptions(g, joining) : {};
+  if (plant.ok === false) return plant;
+  const flags = g.seedSession?.seed;
+  const raid = local && (flags?.tactics || flags?.trace) ? g.seedSession.raidOptions() : {};
+  if (raid.ok === false) return raid;
   return {
-    ...(descriptor.worldId === g.activeWorldId ? plantOptions(g) : {}),
-    ...(descriptor.worldId === g.activeWorldId && g.seedSession?.seed.tactics ? g.seedSession.raidOptions() : {}),
+    ...plant, ...raid,
     getWorldSystems: () => host() ? g.worldBinding?.ensure() ?? null : null,
     visibleSubjectKeys(peerId) {
       const room = host();
@@ -356,7 +527,8 @@ export function installWorldBinding(g, options = {}) {
   const seedField = Object.getOwnPropertyDescriptor(source, 'seed');
   if (seedField && !Object.hasOwn(seedField, 'value')) throw Error('invalid_seed_config');
   const seedOptions = {
-    mode: options.mode ?? (g.pendingSeedState ? 'restore' : 'create'),
+    mode: options.mode ?? (g.pendingSeedState || g.pendingGrowthState || g.pendingUnifiedWorld ? 'restore' : 'create'),
+    ...growthOptions(source, g.pendingGrowthState, g.pendingUnifiedWorld),
     generatorVersion: options.generatorVersion ?? g.generatorVersion ?? g.worldDescriptor?.generatorVersion ?? 2,
     seed: seedField?.value,
     // PlantWorld owns eligibility and storage support. Advertise only the
@@ -364,26 +536,53 @@ export function installWorldBinding(g, options = {}) {
     plantDevelopment: configField('profiles') && configField('enabled') !== false && configField('storageSupported') !== false
       ? { version: configField('version'), profiles: configField('profiles') } : undefined,
   };
-  let seed = null;
-  if (g.activeWorldId && (seedOptions.seed || dev || g.pendingSeedState || options.hasSeedState)) {
+  let seed = null, growth = null, rebindWorld = null;
+  if (g.activeWorldId && (seedOptions.seed || dev || g.pendingSeedState || options.hasSeedState || g.pendingGrowthState)) {
     const prior = g.seedSession;
+    if (g.growthRuntime && roomOf(g)) throw Error('growth_rebind_in_room');
     if (!g.pendingSeedState && !options.hasSeedState && prior?.worldId === g.activeWorldId && !prior.disposed) {
       const snapshot = prior.snapshot();
       if (snapshot?.ok === false) throw Error(snapshot.reason);
       seedOptions.initialSeedState = snapshot;
+      if (!g.pendingGrowthState && g.growthRuntime?.worldId === g.activeWorldId) {
+        // Camp and resident adapters capture their borrowed ports at construction.
+        // Rebuild them on the next world ticket with the same dormant and live rows.
+        rebindWorld = g.unifiedWorld?.serialize?.() ?? null;
+        if (rebindWorld) seedOptions.initialUnifiedWorld = rebindWorld;
+        const state = g.growthRuntime.capture();
+        if (state?.ok === false) throw Error(state.reason);
+        seedOptions.initialGrowthState = state;
+      }
     }
     seed = createSeedSession(g, seedOptions);
     // Invalid optional profiles keep PlantWorld's own legacy fallback and diagnostic.
     if (!seed.ok && seedOptions.plantDevelopment && seed.review?.ok)
       seed = createSeedSession(g, { ...seedOptions, plantDevelopment: false });
     if (!seed.ok) throw Object.assign(Error(seed.reason), { gaps: seed.gaps });
-    const attached = attachSeedSession(g, seed);
-    if (!attached.ok) {
+    // Stage both adapters before either old owner can be disposed. The seed
+    // constructor and AF have already validated/applied initialGrowthState.
+    const stage = { activeWorldId: g.activeWorldId, pendingSeedState: g.pendingSeedState };
+    try {
+      growth = prepareGrowth(g, seed, source);
+      const attached = attachSeedSession(stage, seed);
+      if (!attached.ok) throw Error(attached.reason);
+      if (growth) {
+        const bound = attachGrowthRuntime(stage, growth);
+        if (!bound.ok) throw Error(bound.reason);
+      }
+    } catch (error) {
+      growth?.dispose();
       seed.dispose();
-      throw Error(attached.reason);
+      throw error;
     }
   }
+  if (rebindWorld) queueWorldRestore(g, rebindWorld);
   g.worldBinding?.dispose();
+  if (seed) {
+    g.pendingSeedState = g.pendingGrowthState = null;
+    attachSeedSession(g, seed);
+    if (growth) attachGrowthRuntime(g, growth);
+  }
   const base = seed?.composePorts(source) ?? source;
   const presentation = seed?.capabilities.dialogue ? seed.presentation : null;
   let firstLine = null;
@@ -424,9 +623,36 @@ export function installWorldBinding(g, options = {}) {
   const surfaces = base.surfaceFrame?.enabled === true
     ? bindSurfaces(g, base, frame, windAt, reason => { lastError = reason; }) : null;
 
+  function bindLife() {
+    if (!growth?.flags.professions || disposed) return;
+    const services = { worldId: growth.worldId, actorId: g.party?.[0]?.id,
+      inventoryService: g.inventoryService, productionService: g.productionService,
+      completionPort: growth.parked ? null : growth.completionPort };
+    g.fishingCookingManager?.bindDomainServices?.(services);
+    g.farmingSystem?.bindDomainServices?.(services);
+  }
+
+  function syncGrowth(authority) {
+    if (!growth || growth.disposed || growth.parked === (authority !== 'solo')) return;
+    // Detach-and-park disposes the adapter, which would strand the camp hooks.
+    // Preserve its snapshot for the save slice while visiting another world.
+    if (authority !== 'solo') {
+      const snapshot = growth.capture();
+      if (snapshot?.ok === false) throw Error(snapshot.reason);
+      g.pendingGrowthState = snapshot;
+      growth.park();
+    } else {
+      const resumed = growth.resume();
+      if (!resumed.ok) { lastError = resumed.reason; return; }
+      g.pendingGrowthState = null;
+    }
+    bindLife();
+  }
+
   function ensure() {
     if (disposed) return null;
     const room = roomOf(g), authority = roleOf(room);
+    syncGrowth(authority);
     const worldId = g.activeWorldId;
     if (authority === 'guest' || !worldId || (room && room.worldDescriptor?.worldId !== worldId)) {
       if (g.worldSystems) detach(g, true);
@@ -547,7 +773,17 @@ export function installWorldBinding(g, options = {}) {
     const at = frame();
     if (at.ok === false) return null;
     const result = systems.inspect(actorKey(at.worldId, id), at);
-    return !result || result.ok === false ? null : result;
+    if (!result || result.ok === false) return null;
+    if (growth?.flags.motion && !growth.parked && !room) {
+      const unit = g.unifiedWorld?.wild?.entities.get(id)?.unit;
+      if (unit?.monsterSpeciesId) {
+        const projected = growth.projectTemporaryForm({ frame: { worldId: at.worldId, gameSec: at.gameSec },
+          targetKey: result.key, statusResult: result, member: { actorId: id, speciesId: unit.monsterSpeciesId,
+            form: unit.monsterAppearance?.form ?? 'base', alive: unit.hp > 0 } });
+        if (projected.ok && projected.active) return { ...result, temporaryForm: projected.form };
+      }
+    }
+    return result;
   }
 
   function travelEffect() {
@@ -629,8 +865,29 @@ export function installWorldBinding(g, options = {}) {
   for (const key of ['resolve', 'authorize', 'positionOf', 'onServing', 'hasItem', 'hasRecipe', 'gameSeconds', 'lookupItem'])
     if (typeof base.dining?.[key] === 'function') dining[key] = base.dining[key].bind(base.dining);
   const spatial = base.spatial ?? g.worldDirector?.getSpatialEvidence?.();
+  const growthPorts = growth && {
+    ...source.growthPorts, ...growth.growthPorts, expansionPackApproved: false, expansionPolicy: false,
+    onForageConfirmed(receipt) {
+      if (disposed || growth.parked || roomOf(g)) return;
+      const { source: kind, ...confirmed } = receipt;
+      if (growth.flags.evolution && kind === 'camp' && receipt.verified === true) {
+        const result = growth.onForageFeedback({ ...confirmed, ok: true, deliveredToCamp: true });
+        if (!result.ok) lastError = result.reason;
+      }
+      (source.growthPorts?.onForageConfirmed ?? source.onForageConfirmed)?.(receipt);
+    },
+  };
   const merged = {
     ...base, planner, windAt, dining, onFact,
+    ...(growth ? { growthPorts, expansionPackApproved: false, familyExpansion: false, cues: growth.flags.motion,
+      wildStreaming: base.wildStreaming ?? (growth.flags.motion && seed.seed.ecology),
+      domesticActors: growthPorts.domesticActors ?? base.domesticActors,
+      populationScene: growthPorts.populationScene ?? base.populationScene,
+    } : {}),
+    ...(growth?.flags.roles ? {
+      getRoleSelection: id => !disposed && !roomOf(g) ? g.unifiedWorld?.wild?.getRoleSelection(id) ?? null : null,
+      hasCommandSeat: id => !disposed && !roomOf(g) && g.unifiedWorld?.wild?.hasCommandSeat(id) === true,
+    } : {}),
     ...(dialogue ? { dialogue } : {}),
     ...(spatial ? { spatial } : {}),
     ...(seed?.seed.tactics ? { getEffective: base.getEffective ?? inspectActor,
@@ -644,6 +901,7 @@ export function installWorldBinding(g, options = {}) {
       onFact: base.plants?.onFact === null ? null :
       sink(base.plants?.onFact ?? base.atomic?.onFact ?? base.onFact) },
   };
+  let unbindRoster, unsubscribeRewards;
   function dispose() {
     if (disposed) return;
     disposed = true;
@@ -652,6 +910,15 @@ export function installWorldBinding(g, options = {}) {
     boundRoom = unsubscribe = lastRainSample = null;
     for (const b of lastWindScan?.bindings ?? []) if (b.wind === windAt) b.setWind(null);
     detach(g, false);
+    unbindRoster?.();
+    unsubscribeRewards?.();
+    if (growth && g.growthRuntime === growth) {
+      if (growth.flags.professions) {
+        g.fishingCookingManager?.bindDomainServices?.({ completionPort: null, worldId: null });
+        g.farmingSystem?.bindDomainServices?.({ completionPort: null, worldId: null });
+      }
+      attachGrowthRuntime(g, null);
+    }
     if (seed && g.seedSession === seed) attachSeedSession(g, null);
     if (g.worldPorts === merged) g.worldPorts = source;
     cooking?.bindDomainServices?.({ onFact: null, factContext: null });
@@ -659,8 +926,22 @@ export function installWorldBinding(g, options = {}) {
   }
   g.worldPorts = merged;
   g.worldBinding = Object.freeze({ source, ensure, frame, surfaces, step, accept, inspectActor, travelEffect, dispose,
-    joinRoomOptions: (descriptor) => disposed || (descriptor && descriptor.worldId !== g.activeWorldId)
-      ? {} : plantOptions(g, true),
+    bindLife,
+    migrateLife(actorId) {
+      if (disposed || !growth?.flags.professions || actorId !== g.party?.[0]?.id || !g.activePassportId) return;
+      for (const system of lifeSystems(g)) {
+        const baseline = system.getLegacyProfessionBaseline?.();
+        if (baseline?.actorId !== actorId || !(baseline.xp > 0)) continue;
+        const result = growth.registerLegacyBaseline({ ...baseline, ownerId: actorId, passportId: g.activePassportId });
+        if (!result.ok) lastError = result.reason;
+      }
+    },
+    joinRoomOptions(descriptor, asHost = false) {
+      if (disposed) return fail('disposed');
+      const review = reviewRoom(g, descriptor, !asHost);
+      if (review.ok === false) return review;
+      return descriptor && descriptor.worldId !== g.activeWorldId ? {} : plantOptions(g, true);
+    },
     takeGreeting(id) {
       const line = firstLine;
       firstLine = null;
@@ -668,5 +949,17 @@ export function installWorldBinding(g, options = {}) {
     },
     get lastResult() { return lastResult; }, get lastError() { return lastError; } });
   cooking?.bindDomainServices?.({ actorId: g.party?.[0]?.id, onFact, factContext });
+  if (growth?.roster) unbindRoster = g.hud?.bindProfessionRoster?.(growth.roster);
+  if (growth?.flags.professions) {
+    unsubscribeRewards = g.eventBus?.subscribe?.('reward/granted', event => {
+      if (disposed || roomOf(g) || event.actorId !== g.activePassportId || !event.payload?.receiptId ||
+          event.payload.category !== 'skill_art') return;
+      const result = growth.recordReward({ worldId: growth.worldId, actorId: g.party?.[0]?.id,
+        passportId: event.actorId, receiptId: event.payload.receiptId });
+      if (!result.ok) lastError = result.reason;
+    }, 'growth');
+  }
+  if (growth && roomOf(g)) syncGrowth(roleOf(roomOf(g)));
+  else bindLife();
   return g.worldBinding;
 }

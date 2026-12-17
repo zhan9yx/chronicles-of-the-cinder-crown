@@ -6,7 +6,7 @@
 
 | 任务类型 | 目标 Workflow / 必读规范 | 允许写入范围 | 必跑验收 / 交接 |
 |---|---|---|---|
-| **Turn 21 个体成长、副职业与涌现动作** | [20 二审](#turn-20-review)、[21 入口](#turn-21)、[接口与 49 族矩阵](TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md) | [逐席授权表](engineering/astra_turn21_fleet.json)，宿主隔离 share 分波，AG 单线程 Astra | 前波复核合入后再开下一波。逐席定向回归与双严检，宿主串行全库。生物核查及派发先过本轮放行条件 |
+| **Turn 21 个体成长、副职业与涌现动作** | [20 二审](#turn-20-review)、[21 入口](#turn-21)、[接口与 49 族矩阵](TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md)、[21AG 终审与退回](#turn-21ag) | [逐席授权表](engineering/astra_turn21_fleet.json)，宿主隔离 share 分波，AG 单线程 Astra | 前波复核合入后再开下一波。逐席定向回归与双严检，宿主串行全库。生物核查及派发先过本轮放行条件 |
 | **Turn 20 通用世界与 NPC AI** | [19 二审](#turn-19-review)、[20 入口](#turn-20)、[20U 终审](#turn-20u)、[方案及接口](TURN20_SEED_AND_NPC_AI_PLAN.md) | 只按 [A–U 逐文件授权](engineering/astra_turn20_fleet.json)。宿主隔离 Neon，前波合入再开下一波，U 为单线程 Astra | 先关两项 P0。每席定向回归和双严检，U 查非测试消费者与跨系统回执，宿主统一串行终验 |
 | **通用世界接线与下一轮引擎扩展** | [Turn 18 框架](UNIVERSAL_WORLD_FRAMEWORK_PLAN.md) §4–5、[18B 复审](#turn-18b)、[Turn 19](TURN19_SEED_PLAN.md)、[19O 复审](#turn-19o) | 按 [18 席位表](engineering/astra_turn18_fleet.json) 或 [19 席位表](engineering/astra_turn19_fleet.json) 的单席精确授权。低额度模式由宿主按 AGENTS.md §2 临时锁定 Neon，Astra 单线程收口 | 每席定向测试和双严检，逐包人工审查实际调用和拒绝路径。宿主串行跑 §5，旧资产另按 Skill 20 签收 |
 | **所有新作、返工与批注二审** | [Skill 20](voxel_v3_skills/20_LOCAL_ASSET_REVIEW.md)、[第三批诊断](TURN17_WORLD_REVIEW.md)、[逐件检查](review_annotations/batch_20261216_03_review.json)、[实建清单](review_annotations/batch_20261216_03_inventory.json) | 作者只写指定新模块、旁单与证据，主控锁计划、集成与签收，独立复验人负责本地 Hydrogen 记录 | 精确 ID、双档实建、用途实测、同场截图、本地 Hydrogen、独立签收全部完成才交用户 |
@@ -445,3 +445,79 @@ node --test tests/wp/W8-B6-05/*.test.js tests/wp/W8-B7-03/*.test.js \
 1. 授权命名默认拒绝，进阶、永久进化、临时状态分开验证。射手独立，战略与指挥允许叠加。生活副职业按已确认工序记账，保留战斗子职和旧档。生产消费、回滚、跨区、读档、房间拒绝与角色身份见方案 §2–4、§7、§9。
 2. 旧 30 族与扩展 19 族共用方案 §5–6 词典与矩阵。T 先登记行为，AC 验 38 件双档实建与可达外观后才可启包。旧世界抽取池不变。AD 待前波合流后更新 Skill 11、04 两份入口、12 与 17，AE 提供只读诊断。当前未启包、未执行派工。
 3. **生物制作闸门**。按 AGENTS §1.1、§1.4 执行，优先于历史本地看图说明。AG 核实词典、矩阵、Skill 与样例前，暂缓 52 件派发及存量 337 件云端核查。放行后按真实 ID、必要骨链、装备挂点、日常与刺激反应、退路逐件交接。素材 Session 离线出图、识图和修复后交单包，本地只作确定性检查。其余暂缓类沿用原闸门。
+
+<a id="turn-21ag"></a>
+
+## Turn 21AG 主入口终审与退回
+
+**暂缓 Turn 21 整轮签收。** 基线 `8edcbec`。前四波 32 席已合入，AG 只接入口、补定向回放并复核消费。存档对野外站点漏检，部分实模在绑定后连基础动作都无法解析，AC 的 38 件中仍有 29 件存在阻断。主入口保持成长默认关，生产拒绝扩展池和跨族冠名。下述通过项只覆盖列明的路径。
+
+### 主入口和回放证据
+
+- `src/app/WorldSystemBinding.js:107–274,519–585` 从本地 `worldPorts.seed.growth` 读开关，借用 `growthPorts`，独立预检成长片及同档世界。先试挂 SeedSession、GrowthRuntime，再替换原绑定。同世界重绑沿用原世界快照，交还下一次世界帧。没有成长增量的旧档省略该片。默认角色表按旧营地可用部位和装备筛选，合法职能等权，T2 起可有战略标签，T3 起指挥另需群体许可，标签各取 0.5，可信本地策略可覆盖。不开角色时不编译、不抽取。
+- `src/main.js:4242,4337,6521,13438,13576,19194` 负责建房前拒绝、释放、读档预检、同角色同护照旧经验迁移和后装农耕绑定。名册只读明确匹配的激活护照。默认安全位置取当前地宫房间的 `blocksHostiles`，可由本地安全位置查询提供证明。缺战斗或生产状态不准切换。`WorldSystemBinding.js:626–654,930–963` 绑定生活工序、技能奖励和 HUD。工序回查原提交，只记该次增量。技能奖励只记掌握标志。离场撤订阅、清完成端口并释放自有服务。
+- `src/app/UnifiedWorldRuntime.js:127–191,213–262` 在现有交涉内预览「烬鳞」冠名，实名号、用料与许可交给事务核验，二次确认再提交。默认上下文限同域同层、4 米内、交涉在期且脱战。保卫证据只给同营实际参战、敌方获胜且存活者，死亡通知墓碑。沿用原帧和日界。`WorldSystemBinding.js:780,869–890` 接状态投影、已入营的采食反馈、职能和指挥席，保留营地、野外及家养视觉端口。
+- 房间按 `reviewRoomAdmission` 先拒绝不兼容本地世界。异世界访问期间保留本地快照并用 AF 的 `park/resume` 停写，房中拒绝重绑。直接用 `src/save/slices/GrowthSlice.js:3190–3206` 的卸载式 park 会销毁仍被营地借用的服务。`WorldSystemBinding.js:289–315` 允许只开 trace 的主机获得观察器。`src/network/HostAuthoritativeSession.js:4194` 的函数由 `src/network/HostRaidEncounter.js:293,469,510` 同步解析并复核世界，不退回。`src/app/LiveEncounter.js:269–280` 的指挥席由绑定提供。
+- 本席 [19 条无界面回放](../tests/turn21-growth-integration.test.js) 覆盖同种子反向装载两个区域、关与省略的出生键序及分合帧、跨区休眠与重挂、营火主听与警报、采食胜负及重绑去重、双标签与断臂封弓、熊原近战断言、24 席主机目标和动作各观察一次、重置后旧观察器失效。Q 复现旧汤堆单扣、热菜 UID 保留和空库存拒绝。钓鱼、烹饪、农收、换岗、奖励重放、护照同步、在岗和退休裁缝、访客停写、坏摘要和访问器、冷热读档及重复释放均有断言。
+- **隔离边界**。生产入口即便收到借入的批准标志也拒绝未准入族群，旧交涉选项仍在。只在测试的获准目录里验证缺许可、扣料后故障逆序回滚、重试与重放、蜥蜴人跨族后同营第二人不变、猪头人日界暂缓后仅消耗两次保卫和一次采食。临时投影到期不写永久形态。野蛙 `hop` 与家养用例验证消息到达借用的动画句柄和释放边界，实模关节与接触仍须另验。
+
+### 逐席消费核对
+
+以首波父提交 `b110dd5` 对工作树的 JS/MJS 具名导出做语法树差集，再核对调用和结果。按模块及名称计 **28 个新增，运行时 26 个、诊断 2 个，27 种拼写，0 悬空**。W 两层同名入口分别计数。AG 无新增导出。下表的文件简称对应 `src/app/` 下的绑定 `WorldSystemBinding.js`、成长 `GrowthRuntime.js`、服务 `SessionServices.js`、会话 `SeedSession.js` 和 `src/core/creature_motion/CreatureMotionDriver.js` 驱动。无新增的席位列实际改动边界。受开关或准入限制的路径不据此签收素材。
+
+| WP-21 | 新增具名导出及生产落点，或原接口的职责 |
+|---|---|
+| A | `createRolePolicy` → 绑定 117、206 编译，WildernessStream 1036 交 K 选职能和标签 |
+| B | `compileEvolution` → 成长 638、1172 编译默认及注入规则，供交涉与日界选边 |
+| C | `creatureVocabulary` → `src/content/packs/phase2Wire.js:733,838,1060` 筛别名与包装，FamilyProfile、驱动、展馆共同判可播性 |
+| D | `professionCatalog` → 成长 1487、1574、1618 给进度、名册与居民共用六源工种 |
+| E | A4 以实测截面约束口腔关节，标出倒置回调。旧模型腔体仍须逐件验 |
+| F | A2 增灯光别名，A6 拒绝帧不花预算、不前移帧号 |
+| G | 主机世界来源和 RoomEffects 观察器按房间隔离，目标选择也经观察口 |
+| H | 七件扩展 base 修正 14 处上下颌回调次序，腔体准入见 AC |
+| I | `expansionLooks` → `src/ai/ecology/FamilyProfile.js:105,334` 与 `families/ExpansionFamilies.js:121` 解析外观。460 可达、378 显式、54 条缺口记录，其中 9 条隐式空专精排除 18 个组合 |
+| J | `activityMatrix` → `src/ai/ecology/CampSimulation.js:342`、`families/AnimalBonds.js:49`、FamilyVisuals 72 选活动与退路 |
+| K | VariantSpawner 按能力、实装复核抽取与晋阶保留，FamilyProfile/Coverage 共用可达表 |
+| L | `sampleSocialPose` → 驱动 2252 合成社交、感知和警报增量 |
+| M | `sampleHabitPose` → 驱动 2314 合成习性与接触增量 |
+| N | `familyBindings` → `src/app/FamilyRuntime.js:23` 编译默认骨链。MotionVariants 的 `sampleEquipmentPose` → 驱动 2355 合成装备姿态 |
+| O | A7 修正覆盖包加载，保留实有动作及变体，缺动作不补假并集 |
+| P | `createProfessionProgress` → 成长 1486、1509 接生产与奖励凭据、迁移和恢复 |
+| Q | A1 固定餐具导入路径，修复旧堆授权，钓获、烹饪和农获提交后送七字段回执 |
+| R | 战术按职能、装备、部位及指挥席过滤，转发目标观察，保留熊自然攻击 |
+| S | `createResidentProfessions` → 成长 1617、`src/app/ResidentInteractions.js:369` 查询岗位资格和可见提示 |
+| T | `expansionDefinitions` → `src/ai/ecology/FamilyCatalog.js:10,30–32` 分组。 `buildExpansionFamilies` → 同文件 19 构建独立的 19 族目录，旧池不扩 |
+| U | 原句柄与克隆合成相对姿态，透传预览量具参数。复合链与接触见退回 |
+| V | 按 actor 关联混编驻留、岗位、晋阶及交涉，日界和保卫证据交 AF，公开提示交 AB |
+| W | `src/save/slices/GrowthSlice.js` 的 `computeGrowthRulesDigest` → 会话 1030、成长 1212 对规则摘要，`validateGrowthSnapshot` → 会话 1997、成长 3592 验片，`assertSafeGrowthState` → 服务 137、绑定 256 拦危险输入，`createGrowthSlice` → 服务 65 登记，`attachGrowthRuntime` → 服务 170 以别名调用。服务自身的 `attachGrowthRuntime` → 绑定 570、584、920 和 `src/main.js:6521` 试挂、接入及释放 |
+| X | `createProfessionRoster` → 成长 1571、1593，绑定 952 交 `src/ui/DiegeticHudController.js:7492,7812` 选择和同步 |
+| Y | 展馆按可播放能力过滤，姿态量具需主动开启 |
+| Z | `createEvolutionTransaction` → 成长 2471 预览、提交与回滚。 `projectTemporaryForm` → 成长 2941 起以 `projectTemporaryFormCore` 投影，绑定 780 返回有效临时形态 |
+| AA | `PopulationVisuals` → `src/app/WildernessStream.js:874` 创建并随站点流送、外观变化和离场管理句柄 |
+| AB | FamilyRuntime、FamilyVisuals、AnimalBonds 将混编职责编入场景，按外观和实时能力转发动作 |
+| AC | 扩展聚合层归一化建模参数、回收作用域、部分失败逆序释放。双档准入被拒 |
+| AD | 两份 04 与 11、12、17 统一词典、49 族矩阵和云端交付证据。当前断链示例待回修 |
+| AE | `auditCreatureActions` → `scripts/engineering/check-creature-actions.mjs:778` 执行真实审计。 `formatCreatureActionReport` → 同文件 62 输出只读报告 |
+| AF | `createGrowthEvents` → 成长 2746 消费保卫、采食和工序凭证。 `createGrowthRuntime` → 绑定 237 装配，交会话、交涉、日界、名册与存档 |
+
+### 退回原写锁
+
+1. **W2，读档阻断**。`src/save/slices/GrowthSlice.js:1859–1883` 读 `wild.population.data.sites`。`src/app/FamilyRuntime.js:475` 实际多包一层 `wild`，`src/app/WildernessStream.js:3013–3030` 还会合并休眠站点。本席只读探针把同一 actor 放在 A、B 两站，`validateGrowthSnapshot` 对扁平夹具返回 `duplicate_wild_actor`，对生产形状 `wild.population.wild.data.sites` 却返回 `ok:true`。必须用真实序列化形状补跨站、跨营、死亡与休眠双向验证，旧夹具见 `tests/turn21-growth-slice.test.js:290–304`。另由快照原锁处理 `src/save/slices/SessionSnapshots.js:217–227`，后片 prepare 抛错会跳过前面已准备步骤的清理。apply 失败已有回滚。准备阶段不能提前改存量对象。
+2. **U2/N2，实模阻断**。以下动作文件均在 `src/core/creature_motion/`。`CreatureMotionDriver.js:1424` 将 legs、hind_legs、arms、ears、wings 的双侧拼接数组整条交给 `CreatureVocabulary.js:643` 检查相邻骨。两种蛙绑定后 hop 报 `broken_chain`。分离左右链与集合语义，参考 `src/dev/MotionPreview.js:13,340`，保留对真实断链的拒绝。AD2 同步修订 `tests/turn21-motion-skill.test.js:812–840` 和 `docs/voxel_v3_skills/11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md` §5，改验关节输出。U2 再核 `CreatureMotionDriver.js:1331` 的 Map 挂点及 2053、2213–2215 非 clip cue 的外层 timeline、targetLocal、surface 回退。AB 的局部补传不能覆盖原句柄。
+3. **C2/M2/U2，动作上下文与接触**。`CreatureVocabulary.js:735` 只看绑定伤肢，需合并逐帧 `ctx.brokenParts`。`HabitPose.js:1206,1268` 基准足点与复核使用不同 mainDelta，需用同一空间复验。`FittedMotion.js:408` 默认 1 mm，宿主记录猪头人 startle 偏 9–42 mm、蛙 hop 约 1.6 mm，peck 另有残差。复测标定、接触与限位，不能统一放宽。猪头人 base 的 motionFit 还须供描述符绑定读取。
+4. **O2/Y2/AE2 及 X2**。`src/content/packs/phase2Wire.js:1113–1127` 的 12 个非别名包装证明留在私有 WeakMap，预览与审计缺共享的只读证明，继续拒绝无凭据包装。`src/ui/panels/index.js:176–179` 按首本护照兜底，需改为精确匹配和空态保护。AG 已移除主入口的同类兜底。
+
+### 扩展包准入、原型裁决与素材返工
+
+- **AC 拒收有效**。`src/content/packs/manifest.json:2156–2174` 保留 `enabled: false`，绑定把 `expansionPackApproved` 固定为 false。宿主 AC 记录（`c758a9c`，原始报告位置 `scratch/t21_runs/wp21ac_probe_summary.json`）为 39/39 源文件审计通过，460/460 可达外观、920/920 双档建模释放成功，只有 9/38 测量干净。以下为宿主实建结果，缺陷类别重叠，本席未复跑全量。
+- **AC2 先裁决核心原型**。`src/core/VoxelV3RigKernel.js:12–16` 的原型、`src/core/creature_motion/FamilyVisuals.js:526,788–791` 的挂点和运动类型要与实际骨链一致。明确 serpentine 与 serpentine_aquatic、floating_ethereal 的专用能力及实时挂点对象契约。不得把陆生固定根当游泳者。扩展目录 `src/content/packs/fauna/creature_families_expansion/` 下 `fam_{fire_elemental,ghost,ice_elemental,harpy}_base.js` 和 `fam_man_eating_plant_{base,elite}.js` 共六件挂载类型冲突。另有冰元素 elite 第五槽缺失、火冰 base 少骨、食人花 base 专招无位移。10 件 elite 以描述数组充当挂点，4 件伪父节点，10 件无颌却声明咬击。
+- **素材 Session 按清单返工**。20 件口腔失败，含 ghost、troll、man_eating_plant 的 base 喉部撕裂，暴露数依次 7、28、66。9 件绑定缝隙、6 件摆姿或远档开裂/越限、3 件僵硬折翼，ghost 和 harpy 的 elite 绘制调用分别 39、37。回修后重验 38 件双档、挂装和全部可达组合。清点旧 337 个真实 ID 后，才可另审启包及 `tests/turn21-expansion-ecology.test.js:131`、`tests/turn21-expansion-admission.test.js` 的准入期望。
+- **存量与根测试**。在 `src/content/packs/fauna/creature_families_core/`，`b6_p2_slime_mire_gel.js:58–78` 缺 graze，`b6_p2_skeleton_crypt_warden.js:116–122` 缺 attack_charge，O 停止补并集后暴露。另在 `src/content/packs/fauna/`，`b6_p2_c5_thicket_hedgehog.js:308` 与 `b6_p2_cliff_mountain_goat.js:343` 克隆仍用源 joints，前者已有源旋转污染记录。`src/registry/ReviewedMotionFits.js:68` 鹿原点不合。宿主另列 13 件倒置口腔、8 件旧 jointLimits，待 AE 盘点按 ID 交还。保留 `tests/turn16-motion.test.js:58,73,168,231`（168 需先开启量具）、`tests/turn17-motion.test.js:69,201`、`tests/family-visuals.test.js:140,175,282,435` 的差异，熊近战通过不消除 graze 与 foot_FL/paw_FL 差异。`tests/turn14-architecture.test.js:199` 对应 `src/content/packs/buildings_civic/r18_c1_civic_morningstar_stepped_vault_auction_hall.js:217,427` 的楼层标高与子网格位置格式、`civicLandmarks.js:840–841` 三层继承和实建两层冲突。未改旧测试。
+
+### 本席验收与未验项
+
+- AG 按派工表串行执行四份集成测试（本席 19 条及 Turn 20/19/18 三份回归），44/44 通过，失败、取消、跳过、待办均为 0。`check-astra-standards --strict` 与 `check-copy-and-ip --strict` 各扫描 4 文件，错误、警告均为 0。
+- 另从 habit-pose、social-pose、motion-composition、family-bindings、family-motion、growth-runtime、evolution-commit 七份 Turn 21 套件定向选跑 18 条，18/18 通过。涵盖 49 族目录对照、手臂、牛驴、蛙、蝙蝠翼、鱼、蜘蛛、浮核、固定根、双档能力、公开手势、授权撤销、死亡与 T4 墓碑。蛙在独立采样器通过，完整绑定后仍有 U2 阻断。该组与 44 条分开统计。
+- 宿主独立串行复跑原 `tests/unified-world-integration.test.js`、完整 Turn 21/20/19/18、关联旧套件和全库 `tests/*.test.js`、contracts、health、world、quests、quest-scripts、packs、routes、atoms、回放自检、`check-creature-actions.mjs --inventory --json`、双构建与产物导入解析。前波门禁仅作历史记录。
+- 未验完整实机过夜、公开交涉所有手势、49 族逐一实模骨链及远近档切换、抢名和 T4 死亡占位的完整跨区链、物理断网重连、硬件 GPU 帧时及 60 FPS。未发布。
+- 52 件 creature/fauna/pet 和存量 337 件云端动作核查继续冻结。flora 134、weather_curtain 42、biome_wonder 219、garment 287、vessel 41 及大水景、大布料件等用户评审 material-lab.html 与 water-lab.html 后放行。按 AGENTS §1.1、§1.4 由云端交付前识图复验，本地只做确定性门禁。
