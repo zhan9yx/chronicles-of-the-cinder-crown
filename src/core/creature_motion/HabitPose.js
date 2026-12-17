@@ -680,6 +680,23 @@ function compileBinding(binding) {
 
   const fitContacts = Array.isArray(rawFit?.contacts) ? rawFit.contacts : EMPTY_ARRAY;
   const footContacts = fitContacts.filter((c) => !isBaseOnlyContact(c, mainJoint?.name));
+  const loadedBones = new Set();
+  if (rawFit?.preset !== 'gel') {
+    for (const c of footContacts) {
+      if (!isPlainRecord(c) || !Array.isArray(c.chain) || c.chain.length === 0) continue;
+      const first = byName.get(c.chain[0]);
+      const visited = new Set();
+      for (
+        let cur = first?.parentId ? byName.get(first.parentId) : null;
+        cur && !cur.isRoot;
+        cur = cur.parentId ? byName.get(cur.parentId) : null
+      ) {
+        if (visited.has(cur.name)) break;
+        visited.add(cur.name);
+        loadedBones.add(cur.name);
+      }
+    }
+  }
   const mergedFit =
     rawFit || anchorObjects.length > 0
       ? {
@@ -689,6 +706,17 @@ function compileBinding(binding) {
           anchors: anchorObjects,
         }
       : null;
+  const footFit =
+    footContacts.length === 0
+      ? null
+      : mergedFit && footContacts.length === fitContacts.length
+        ? mergedFit
+        : {
+            version: rawFit?.version ?? 1,
+            preset: rawFit?.preset ?? 'custom',
+            contacts: footContacts,
+            anchors: anchorObjects,
+          };
 
   // Prepare binding view for creatureVocabulary.resolve: respect explicit
   // implementations/solvers strictly whenever provided (even empty or null).
@@ -736,7 +764,9 @@ function compileBinding(binding) {
     anchorAliases: binding.anchorAliases,
     rawFit,
     mergedFit,
+    footFit,
     footContacts,
+    loadedBones,
     tolerances: isPlainRecord(binding.tolerances) ? binding.tolerances : null,
     vocabBindingHabit,
     vocabBindingPosture,
@@ -1444,9 +1474,261 @@ function stageChainPitchYaw(list, mask, weight, rx, ry, rz, distribute = false) 
   return touched;
 }
 
+function collectActiveStanceLoadedBones(compiled, supports) {
+  if (compiled.loadedBones.size === 0 || compiled.rawFit?.preset === 'gel') return compiled.loadedBones;
+  if (!Array.isArray(supports)) return compiled.loadedBones;
+  const active = new Set();
+  for (const c of compiled.footContacts) {
+    if (!isPlainRecord(c) || !Array.isArray(c.chain) || c.chain.length === 0) continue;
+    const row = supports.find((s) => s.id === c.id);
+    if (row && (!row.stance || !(row.weight > 0))) continue;
+    const first = compiled.byName.get(c.chain[0]);
+    const visited = new Set();
+    for (
+      let cur = first?.parentId ? compiled.byName.get(first.parentId) : null;
+      cur && !cur.isRoot;
+      cur = cur.parentId ? compiled.byName.get(cur.parentId) : null
+    ) {
+      if (visited.has(cur.name)) break;
+      visited.add(cur.name);
+      active.add(cur.name);
+    }
+  }
+  return active;
+}
+
+function clampLoadedAxialToSupport({
+  compiled,
+  basePose,
+  mask,
+  supports,
+  maxFootDriftM,
+  activeLoaded,
+  totalRx,
+  totalRy,
+  totalRz,
+}) {
+  if (Math.abs(totalRx) + Math.abs(totalRy) + Math.abs(totalRz) <= EPS) return [0, 0, 0];
+  if (!compiled.hasPivots || !compiled.footFit || compiled.footContacts.length === 0) {
+    return [totalRx, totalRy, 0];
+  }
+  const poseMap = basePose.toMap();
+  let baseFrame;
+  try {
+    baseFrame = poseFrame({ joints: compiled.jointNodes, pose: poseMap });
+  } catch {
+    return [0, 0, 0];
+  }
+
+  const evalContacts = [];
+  const evalSupports = [];
+  for (const c of compiled.footContacts) {
+    if (!isPlainRecord(c) || !Array.isArray(c.chain) || c.chain.length === 0 || !isFiniteVec3(c.at)) {
+      return [0, 0, 0];
+    }
+    let prev = null;
+    for (const boneName of c.chain) {
+      const node = baseFrame.nodes[boneName];
+      if (!node || (prev && node.parent !== prev)) return [0, 0, 0];
+      prev = node;
+    }
+    const row = Array.isArray(supports) ? supports.find((s) => s.id === c.id) : null;
+    if (row && (!row.stance || !(row.weight > 0))) continue;
+    if (row && row.status === 'unverified') return [0, 0, 0];
+    evalContacts.push(c);
+    if (row?.at) {
+      evalSupports.push({ id: c.id, stance: true, weight: 1, at: row.at, normal: row.normal ?? UP_VEC3 });
+    } else {
+      TMP_VEC.fromArray(c.at).applyQuaternion(prev.q).add(prev.at);
+      evalSupports.push({
+        id: c.id,
+        stance: true,
+        weight: 1,
+        at: [TMP_VEC.x, TMP_VEC.y, TMP_VEC.z],
+        normal: UP_VEC3,
+      });
+    }
+  }
+  if (evalSupports.length === 0) return [totalRx, totalRy, totalRz];
+
+  const evalFit =
+    evalContacts.length === compiled.footFit.contacts.length
+      ? compiled.footFit
+      : { ...compiled.footFit, contacts: evalContacts };
+
+  let baseSolve;
+  try {
+    baseSolve = solveGroundPose({
+      fit: evalFit,
+      pose: poseMap,
+      joints: compiled.jointNodes,
+      supports: evalSupports,
+      allowMain: false,
+    });
+  } catch {
+    return [0, 0, 0];
+  }
+  if (baseSolve.residuals.length !== evalContacts.length) return [0, 0, 0];
+
+  // Leave headroom below the strict caller foot-drift limit without widening it.
+  const marginTol = maxFootDriftM * 0.5;
+  const limitById = new Map();
+  for (const r of baseSolve.residuals) {
+    if (!r || r.status === 'unverified' || !Number.isFinite(r.distanceM) || r.distanceM > maxFootDriftM) {
+      return [0, 0, 0];
+    }
+    limitById.set(r.id, Math.min(maxFootDriftM, Math.max(marginTol, r.distanceM + 1e-6)));
+  }
+
+  const share = 1 / activeLoaded.length;
+  const trialBaseRot = { ...poseMap.rotation };
+  // Include already-staged leg deltas (if any) so separate-ankle IK matches
+  // the incoming pose seen by post-clamp ground solving.
+  for (let i = 0; i < stageCount; i += 1) {
+    const j = compiled.joints[stageLocalIdx[i]];
+    if (!j || j.isRoot || activeLoaded.includes(j)) continue;
+    const b = poseMap.rotation[j.name] ?? ZERO_VEC3;
+    const w = stageW[i];
+    TMP_COMMIT.rotation.x = b[0] + stageRx[i];
+    TMP_COMMIT.rotation.y = b[1] + stageRy[i];
+    TMP_COMMIT.rotation.z = b[2] + stageRz[i];
+    TMP_COMMIT.limits = j.limits;
+    commitJoint(TMP_COMMIT);
+    trialBaseRot[j.name] = [
+      b[0] + (TMP_COMMIT.rotation.x - b[0]) * w,
+      b[1] + (TMP_COMMIT.rotation.y - b[1]) * w,
+      b[2] + (TMP_COMMIT.rotation.z - b[2]) * w,
+    ];
+  }
+  const trialRot = { ...trialBaseRot };
+  const trialPose = { mainDelta: poseMap.mainDelta, rotation: trialRot };
+  const fits = (dx, dy, dz) => {
+    for (let i = 0; i < activeLoaded.length; i += 1) {
+      const j = activeLoaded[i];
+      const b = poseMap.rotation[j.name] ?? ZERO_VEC3;
+      const mf = mask.factor(j);
+      TMP_COMMIT.rotation.x = b[0] + dx * share;
+      TMP_COMMIT.rotation.y = b[1] + dy * share;
+      TMP_COMMIT.rotation.z = b[2] + dz * share;
+      TMP_COMMIT.limits = j.limits;
+      commitJoint(TMP_COMMIT);
+      trialRot[j.name] = [
+        b[0] + (TMP_COMMIT.rotation.x - b[0]) * mf,
+        b[1] + (TMP_COMMIT.rotation.y - b[1]) * mf,
+        b[2] + (TMP_COMMIT.rotation.z - b[2]) * mf,
+      ];
+    }
+    let solved;
+    try {
+      solved = solveGroundPose({
+        fit: evalFit,
+        pose: trialPose,
+        joints: compiled.jointNodes,
+        supports: evalSupports,
+        allowMain: false,
+      });
+    } catch {
+      return false;
+    }
+    if (solved.residuals.length !== evalContacts.length) return false;
+    for (const r of solved.residuals) {
+      const cap = limitById.get(r.id);
+      if (!r || r.status === 'unverified' || !Number.isFinite(r.distanceM) || cap === undefined || r.distanceM > cap) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  if (fits(totalRx, totalRy, totalRz)) return [totalRx, totalRy, totalRz];
+
+  const bisectAxis = (curX, curY, curZ, targetX, targetY, targetZ) => {
+    if (Math.abs(targetX - curX) + Math.abs(targetY - curY) + Math.abs(targetZ - curZ) <= EPS) return 0;
+    if (fits(targetX, targetY, targetZ)) return 1;
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 12; i += 1) {
+      const mid = (lo + hi) * 0.5;
+      if (fits(lerp(curX, targetX, mid), lerp(curY, targetY, mid), lerp(curZ, targetZ, mid))) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    return lo;
+  };
+
+  // Preserve recoil pitch first, then symmetric yaw, then lateral roll within reach.
+  const rx = totalRx * bisectAxis(0, 0, 0, totalRx, 0, 0);
+  const ry = totalRy * bisectAxis(rx, 0, 0, rx, totalRy, 0);
+  const rz = totalRz * bisectAxis(rx, ry, 0, rx, ry, totalRz);
+  return [rx, ry, rz];
+}
+
+function stageStartleAxial({
+  compiled,
+  axial,
+  hasTorso,
+  hasSpine,
+  mask,
+  basePose,
+  supports,
+  maxFootDriftM,
+  weight,
+  totalRx,
+  totalRy,
+  totalRz,
+  mark,
+}) {
+  if (axial.length === 0) return;
+  const axialChainName = hasTorso ? 'torso' : hasSpine ? 'spine' : 'core';
+  const loadedSet = collectActiveStanceLoadedBones(compiled, supports);
+  if (loadedSet.size === 0 || !axial.some((j) => loadedSet.has(j.name))) {
+    mark(axialChainName, stageChainPitchYaw(axial, mask, weight, totalRx, totalRy, totalRz, true));
+    return;
+  }
+
+  // Shift startle trunk tilt off stance-bearing bones onto unloaded upper axial
+  // bones when available so hips stay planted without relaxing foot tolerances.
+  const upperAxial = axial.filter((j) => !loadedSet.has(j.name) && mask.factor(j) > 0);
+  if (upperAxial.length > 0) {
+    mark(axialChainName, stageChainPitchYaw(upperAxial, mask, weight, totalRx, totalRy, totalRz, true));
+    return;
+  }
+  if (hasTorso && hasSpine) {
+    const upperSpine = compiled.spine.filter(
+      (j) => !loadedSet.has(j.name) && !axial.includes(j) && mask.factor(j) > 0,
+    );
+    if (upperSpine.length > 0) {
+      mark('spine', stageChainPitchYaw(upperSpine, mask, weight, totalRx, totalRy, totalRz, true));
+      return;
+    }
+  }
+
+  // When every available axial bone carries stance feet, clamp its delta to the
+  // support envelope with allowMain: false.
+  const activeLoaded = axial.filter((j) => loadedSet.has(j.name) && mask.factor(j) > 0);
+  if (activeLoaded.length === 0) return;
+  const [safeRx, safeRy, safeRz] = clampLoadedAxialToSupport({
+    compiled,
+    basePose,
+    mask,
+    supports,
+    maxFootDriftM,
+    activeLoaded,
+    totalRx,
+    totalRy,
+    totalRz,
+  });
+  if (Math.abs(safeRx) + Math.abs(safeRy) + Math.abs(safeRz) > EPS) {
+    mark(axialChainName, stageChainPitchYaw(activeLoaded, mask, weight, safeRx, safeRy, safeRz, true));
+  }
+}
+
 function stageProcedural({
   key,
   compiled,
+  basePose,
   mask,
   phase,
   u,
@@ -1454,9 +1736,11 @@ function stageProcedural({
   weight,
   targetLocal,
   surfaceCheck,
+  supports,
   occupiedHands,
   landing,
   maxResidualM,
+  maxFootDriftM,
   explicitMaxResidual,
 }) {
   const env = envelope(phase, u);
@@ -1599,9 +1883,23 @@ function stageProcedural({
     const spike = phase === 'enter' ? 1 - Math.pow(1 - u, 3) : phase === 'hold' ? 1 : 1 - smooth(u);
     const quiver = phase === 'hold' ? 0.03 * Math.sin(TAU * 8 * u + phaseRad) : 0;
     const yaw = targetYaw(targetLocal);
-    mark(hasTorso ? 'torso' : hasSpine ? 'spine' : 'core', stageChainPitchYaw(axial, mask, weight, (-0.26 + quiver) * spike, yaw * 0.25 * spike, 0.14 * spike, true));
-    if (headNeck.length > 0) mark('head', stageChainPitchYaw(headNeck, mask, weight, -0.32 * spike, yaw * 0.65 * spike, 0, true));
     if (hasLegs) mark('legs', stageLegsFlex(compiled.legs, mask, weight, spike, -0.38, 0.62, -0.24, 0.1));
+    stageStartleAxial({
+      compiled,
+      axial,
+      hasTorso,
+      hasSpine,
+      mask,
+      basePose,
+      supports,
+      maxFootDriftM,
+      weight,
+      totalRx: (-0.26 + quiver) * spike,
+      totalRy: yaw * 0.25 * spike,
+      totalRz: 0.14 * spike,
+      mark,
+    });
+    if (headNeck.length > 0) mark('head', stageChainPitchYaw(headNeck, mask, weight, -0.32 * spike, yaw * 0.65 * spike, 0, true));
     if (hasEars) {
       for (const ear of compiled.ears) {
         const mf = mask.factor(ear);
@@ -2252,6 +2550,7 @@ export function sampleHabitPose(input, out) {
     outcome = stageProcedural({
       key: rawKey,
       compiled,
+      basePose: baseCheck,
       mask: maskCheck,
       phase,
       u,
@@ -2259,9 +2558,11 @@ export function sampleHabitPose(input, out) {
       weight,
       targetLocal: targetLocal ?? null,
       surfaceCheck,
+      supports: supportCheck.list,
       occupiedHands,
       landing,
       maxResidualM,
+      maxFootDriftM,
       explicitMaxResidual,
     });
   }

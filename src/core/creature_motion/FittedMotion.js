@@ -390,7 +390,9 @@ export function createFittedMotion({fit,nodes,bounds,variants,anchorAliases:init
               const tip=point(targetAnchor.at,checkedWorld[targetAnchor.bone]);
               const goal=point(cc.targetLocal,actorWorld);
               const residualM=tip.distanceTo(goal);
-              const ok=Number.isFinite(residualM) && residualM<=cc.maxResidualM;
+              const validResTol=typeof cc.maxResidualM==='number' &&
+                Number.isFinite(cc.maxResidualM) && cc.maxResidualM>=0;
+              const ok=Number.isFinite(residualM) && validResTol && residualM<=cc.maxResidualM;
               measured.push(Object.freeze({
                 id:cc.id??null,
                 key:cc.key,
@@ -413,6 +415,8 @@ export function createFittedMotion({fit,nodes,bounds,variants,anchorAliases:init
             }
             if (checkFeet) {
               const maxFootDriftM=overlayRes.maxFootDriftM??.001;
+              const validFootTol=typeof maxFootDriftM==='number' &&
+                Number.isFinite(maxFootDriftM) && maxFootDriftM>=0;
               const measureFootFailures=world=>{
                 const out=[];
                 for (const row of info.supports) {
@@ -424,7 +428,8 @@ export function createFittedMotion({fit,nodes,bounds,variants,anchorAliases:init
                   const pad=point(contact.at,world[endBone]);
                   const driftM=pad.distanceTo(new Vector3(row.at[0],row.at[1],row.at[2]));
                   const baseDist=baseFootResiduals.get(contact.id)??0;
-                  if (!Number.isFinite(driftM) || (driftM>maxFootDriftM && driftM>baseDist+1e-5)) {
+                  if (!Number.isFinite(driftM) || !validFootTol ||
+                    (driftM>maxFootDriftM && driftM>baseDist+1e-5)) {
                     out.push(Object.freeze({
                       id:null,
                       key:null,
@@ -442,7 +447,7 @@ export function createFittedMotion({fit,nodes,bounds,variants,anchorAliases:init
               // When an overlay rotates a loaded trunk bone and lifts a hip past limb reach,
               // retry once with lowerToReach (main bone only, root untouched) and adopt it
               // only if every stance foot lands within the strict tolerance.
-              if (footFailures.length>0 && preRegroundPose) {
+              if (footFailures.length>0 && validFootTol && preRegroundPose) {
                 const lowered=solveGroundPose({...input,pose:preRegroundPose,supports:constraints,
                   allowMain:true,clearSwing:moving.has(clip)});
                 const loweredWorld=poseWorldByBone({...input,pose:lowered.pose});
