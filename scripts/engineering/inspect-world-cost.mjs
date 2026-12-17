@@ -15,44 +15,51 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import {
-  PROBE_SENTINEL,
   WORLD_COST_SCHEMA_VERSION,
-  collectGpuBudgetSnapshot,
   comparePairedRenderSamples,
   compareWorldCostReports,
-  describeMeshingPaths,
   formatWorldCostText,
+} from './lib/world-cost.mjs';
+import {
+  checkWorkerImports,
   inspectDist,
-  inspectPackInSubprocess,
   inspectSourceModules,
+} from './lib/world-cost-imports.mjs';
+import {
+  PROBE_SENTINEL,
+  collectGpuBudgetSnapshot,
+  describeMeshingPaths,
+  inspectPackInSubprocess,
   probePackDescriptor,
   summarizeTelemetryAvailability,
-} from './lib/world-cost.mjs';
+} from './lib/world-cost-meshing.mjs';
 
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const PAIRED_ENVELOPE_KEYS = new Set(['baseline', 'candidate']);
 
 const USAGE = [
   'Usage: node scripts/engineering/inspect-world-cost.mjs [options]',
-  '  --dist <dir>               Read-only analysis of built HTML entry graphs (report.dist)',
-  '  --source-root <dir>        Unbundled source root (separate from --dist; report.sourceGraph)',
-  '  --source-module <spec>     Unbundled ES module entry via inspectSourceModules',
-  '                             Accepts <path> or <label>=<path> (repeatable; report.sourceModules)',
-  '  --entry <file>             Filter to specific HTML entry (repeatable)',
-  '  --pack <id>                Probe pack descriptor import in an isolated child process (repeatable)',
-  '  --manifest <file>          Optional custom pack manifest.json for --pack',
-  '  --paired-samples <file>    Paired { baseline, candidate } world render sample JSON',
-  '  --sample-baseline <file>   Baseline world render sample JSON (requires --sample-candidate)',
-  '  --sample-candidate <file>  Candidate world render sample JSON (requires --sample-baseline)',
-  '  --baseline <file>          Compare current report against a prior JSON report',
-  '  --compare <file>           Compare --baseline against another JSON report directly',
-  '  --budgets                  Emit GPU budget ceilings and telemetry availability without --dist/--pack',
-  '  --tier <tier>              Quality tier: low | standard | high (default: sample tier or standard)',
-  '  --viewport <WxH>           CSS viewport for framebuffer estimate (default: 1440x900)',
-  '  --dpr <number>             Device pixel ratio for framebuffer estimate (default: 2)',
-  '  --no-gzip                  Skip zlib gzip byte estimation',
-  '  --json                     Emit JSON instead of text summary',
-  '  --help                     Show this help text',
+  '  --dist <dir>                 Read-only analysis of built HTML entry graphs (report.dist)',
+  '  --check-worker-imports <dir> Read-only audit of all built JS, worker entries, URLs, and orphans',
+  '  --base <path>                Public base prefix for --check-worker-imports (default: ./)',
+  '  --source-root <dir>          Unbundled source root (separate from --dist; report.sourceGraph)',
+  '  --source-module <spec>       Unbundled ES module entry via inspectSourceModules',
+  '                               Accepts <path> or <label>=<path> (repeatable; report.sourceModules)',
+  '  --entry <file>               Filter to specific HTML entry (repeatable)',
+  '  --pack <id>                  Probe pack descriptor import in an isolated child process (repeatable)',
+  '  --manifest <file>            Optional custom pack manifest.json for --pack',
+  '  --paired-samples <file>      Paired { baseline, candidate } world render sample JSON',
+  '  --sample-baseline <file>     Baseline world render sample JSON (requires --sample-candidate)',
+  '  --sample-candidate <file>    Candidate world render sample JSON (requires --sample-baseline)',
+  '  --baseline <file>            Compare current report against a prior JSON report',
+  '  --compare <file>             Compare --baseline against another JSON report directly',
+  '  --budgets                    Emit GPU budget ceilings and telemetry availability without --dist/--pack',
+  '  --tier <tier>                Quality tier: low | standard | high (default: sample tier or standard)',
+  '  --viewport <WxH>             CSS viewport for framebuffer estimate (default: 1440x900)',
+  '  --dpr <number>               Device pixel ratio for framebuffer estimate (default: 2)',
+  '  --no-gzip                    Skip zlib gzip byte estimation',
+  '  --json                       Emit JSON instead of text summary',
+  '  --help                       Show this help text',
 ].join('\n');
 
 function emit(payload, asJson) {
@@ -186,6 +193,8 @@ async function main() {
     ({ values } = parseArgs({
       options: {
         dist: { type: 'string' },
+        'check-worker-imports': { type: 'string' },
+        base: { type: 'string' },
         'source-root': { type: 'string' },
         'source-module': { type: 'string', multiple: true },
         entry: { type: 'string', multiple: true },
@@ -226,6 +235,7 @@ async function main() {
 
   const asJson = Boolean(values.json);
   const hasDist = typeof values.dist === 'string';
+  const hasWorkerCheck = typeof values['check-worker-imports'] === 'string';
   const hasSourceRoot = typeof values['source-root'] === 'string';
   const sourceModuleArgs = Array.isArray(values['source-module']) ? values['source-module'] : [];
   const hasEntries = Array.isArray(values.entry) && values.entry.length > 0;
@@ -236,6 +246,7 @@ async function main() {
   const hasSampleBase = typeof values['sample-baseline'] === 'string';
   const hasSampleCand = typeof values['sample-candidate'] === 'string';
   const hasSamples = hasPairedFile || hasSampleBase || hasSampleCand;
+  const hasOtherTargets = hasDist || hasSourceRoot || sourceModuleArgs.length > 0 || packIds.length > 0 || hasBudgets || hasSamples;
 
   if (hasPairedFile && (hasSampleBase || hasSampleCand)) {
     emit({ ok: false, schemaVersion: WORLD_COST_SCHEMA_VERSION, reason: 'mutually_exclusive_sample_inputs' }, asJson);
@@ -273,7 +284,24 @@ async function main() {
     return;
   }
 
-  if (!hasDist && !hasSourceRoot && sourceModuleArgs.length === 0 && packIds.length === 0 && !hasBudgets && !hasSamples) {
+  if (hasWorkerCheck && !hasOtherTargets) {
+    const workerOpts = values.base !== undefined ? { base: values.base } : {};
+    const workerResult = checkWorkerImports(values['check-worker-imports'], workerOpts);
+    const payload = workerResult.ok
+      ? { ok: true, schemaVersion: WORLD_COST_SCHEMA_VERSION, workerImports: workerResult }
+      : {
+          ok: false,
+          schemaVersion: WORLD_COST_SCHEMA_VERSION,
+          reason: workerResult.reason,
+          ...(Array.isArray(workerResult.failureReasons) ? { failureReasons: workerResult.failureReasons } : {}),
+          workerImports: workerResult,
+        };
+    emit(payload, asJson);
+    if (!workerResult.ok) process.exitCode = 1;
+    return;
+  }
+
+  if (!hasOtherTargets && !hasWorkerCheck) {
     process.stderr.write(`${USAGE}\n`);
     emit({ ok: false, schemaVersion: WORLD_COST_SCHEMA_VERSION, reason: 'missing_target' }, asJson);
     process.exitCode = 1;
@@ -407,8 +435,14 @@ async function main() {
     packs.push(inspectPackInSubprocess(packIds[i], { manifestPath: values.manifest }));
   }
 
+  let workerImportsResult = null;
+  if (hasWorkerCheck) {
+    const workerOpts = values.base !== undefined ? { base: values.base } : {};
+    workerImportsResult = checkWorkerImports(values['check-worker-imports'], workerOpts);
+  }
+
   const report = {
-    ok: packs.every((p) => p.ok),
+    ok: packs.every((p) => p.ok) && (!workerImportsResult || workerImportsResult.ok),
     schemaVersion: WORLD_COST_SCHEMA_VERSION,
     dist: distResult,
     packs,
@@ -419,6 +453,12 @@ async function main() {
   if (sourceGraphResult) report.sourceGraph = sourceGraphResult;
   if (sourceModulesResult) report.sourceModules = sourceModulesResult;
   if (pairedResult) report.pairedSamples = pairedResult;
+  if (workerImportsResult) {
+    report.workerImports = workerImportsResult;
+    if (!workerImportsResult.ok && !report.reason) {
+      report.reason = workerImportsResult.reason;
+    }
+  }
 
   if (typeof values.baseline === 'string') {
     const base = readJsonFile(values.baseline, 'baseline');
