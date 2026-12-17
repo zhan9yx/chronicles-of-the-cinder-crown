@@ -57,7 +57,7 @@ function makeMacroStampBoxes(bounds, trunkHex, canopyHex, accentHex, count = 24)
     const bw = +(w * (i < 6 ? 0.22 : 0.42 - t * 0.16)).toFixed(3);
     const bh = +(h / count * 1.15).toFixed(3);
     const bd = +(d * (i < 6 ? 0.22 : 0.42 - t * 0.16)).toFixed(3);
-    boxes.push([
+    boxes.push(Object.freeze([
       +(-bw * 0.5).toFixed(3),
       +(t * h * 0.88).toFixed(3),
       +(-bd * 0.5).toFixed(3),
@@ -65,9 +65,25 @@ function makeMacroStampBoxes(bounds, trunkHex, canopyHex, accentHex, count = 24)
       bh,
       bd,
       col,
-    ]);
+    ]));
   }
   return Object.freeze(boxes);
+}
+
+const _baselineCache = new Map();
+
+export function buildFloraStampBoxes(spec, bounds) {
+  return makeMacroStampBoxes(
+    bounds,
+    spec.palette[1] || 0x4b3324,
+    spec.palette[Math.floor(spec.palette.length * 0.6)] || 0x3b8238,
+    spec.palette[spec.palette.length - 1] || 0xfacc15,
+    spec.declaredPrimitives
+  );
+}
+
+export function clearFloraBaselineCache() {
+  _baselineCache.clear();
 }
 
 function finalizeTreeGrid(grid, palette, options = {}) {
@@ -2300,42 +2316,36 @@ const RAW_FLORA_SPECS = [
 
 export const FLORA_SCULPT_SPECS = Object.freeze(
   RAW_FLORA_SPECS.map((raw) => {
-    let cachedBaseline = null;
     function getBaseline() {
-      if (!cachedBaseline) {
-        const grid = raw.sculpt({ prosperityState: 'flourishing', variantSeed: 0 });
-        const meshed = grid.meshWithBakedAO({
-          lodStep: 1,
-          aoStrength: 1.0,
-          heightGroundShade: 0.12,
-          pivotOrigin: 'feet_bottom_center',
-        });
-        const bounds = {
-          min: {
-            x: meshed.bounds.min.x === 0 ? 0 : meshed.bounds.min.x,
-            y: meshed.bounds.min.y === 0 ? 0 : meshed.bounds.min.y,
-            z: meshed.bounds.min.z === 0 ? 0 : meshed.bounds.min.z,
-          },
-          max: {
-            x: meshed.bounds.max.x === 0 ? 0 : meshed.bounds.max.x,
-            y: meshed.bounds.max.y === 0 ? 0 : meshed.bounds.max.y,
-            z: meshed.bounds.max.z === 0 ? 0 : meshed.bounds.max.z,
-          },
-        };
-        const stampBoxes = makeMacroStampBoxes(
-          bounds,
-          raw.palette[1] || 0x4b3324,
-          raw.palette[Math.floor(raw.palette.length * 0.6)] || 0x3b8238,
-          raw.palette[raw.palette.length - 1] || 0xfacc15,
-          raw.declaredPrimitives
-        );
-        cachedBaseline = {
-          bounds,
-          measuredVertices: meshed.stats.vertexCount,
-          stampBoxes,
-        };
-      }
-      return cachedBaseline;
+      const cached = _baselineCache.get(raw.id);
+      if (cached) return cached;
+      const grid = raw.sculpt({ prosperityState: 'flourishing', variantSeed: 0 });
+      const meshed = grid.meshWithBakedAO({
+        lodStep: 1,
+        aoStrength: 1.0,
+        heightGroundShade: 0.12,
+        pivotOrigin: 'feet_bottom_center',
+      });
+      const bounds = Object.freeze({
+        min: Object.freeze({
+          x: meshed.bounds.min.x === 0 ? 0 : meshed.bounds.min.x,
+          y: meshed.bounds.min.y === 0 ? 0 : meshed.bounds.min.y,
+          z: meshed.bounds.min.z === 0 ? 0 : meshed.bounds.min.z,
+        }),
+        max: Object.freeze({
+          x: meshed.bounds.max.x === 0 ? 0 : meshed.bounds.max.x,
+          y: meshed.bounds.max.y === 0 ? 0 : meshed.bounds.max.y,
+          z: meshed.bounds.max.z === 0 ? 0 : meshed.bounds.max.z,
+        }),
+      });
+      const stampBoxes = buildFloraStampBoxes(raw, bounds);
+      const baseline = Object.freeze({
+        bounds,
+        measuredVertices: meshed.stats.vertexCount,
+        stampBoxes,
+      });
+      _baselineCache.set(raw.id, baseline);
+      return baseline;
     }
 
     return Object.freeze({

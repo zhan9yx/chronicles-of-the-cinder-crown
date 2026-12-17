@@ -308,158 +308,201 @@ export function buildInstancedMatrixTemplate(scatterSpec, variantSeed = 0) {
   };
 }
 
+let _visualScopeSeq = 0;
+
 /**
  * Lazily builds a V2 sculpted BuiltAssetHandle via VoxelCraftGrid + buildCraftAssetHandle
  * with 26-neighbor Baked Vertex AO, LOD0/1/2 downsampling support, single-draw-call
  * instancing template, 6-BFS zero-floating verification, and zero-leak ResourceScope disposal.
  */
 export function buildLazyFloraVisualHandle(entry, sculptSpec, ctx = {}) {
-  const variantSeed = Number(ctx?.variantSeed ?? 0);
-  const polityId = typeof ctx?.polityId === 'string' ? ctx.polityId : 'kingdom_morningstar';
+  const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
+  const variantSeed = Number(safeCtx.variantSeed ?? 0);
+  const polityId = typeof safeCtx.polityId === 'string' ? safeCtx.polityId : 'kingdom_morningstar';
   const prosperityState =
-    typeof ctx?.prosperityState === 'string' ? ctx.prosperityState : 'flourishing';
-  const lodLevel = Math.max(0, Math.min(2, Math.floor(Number(ctx?.lodLevel) || 0)));
+    typeof safeCtx.prosperityState === 'string' ? safeCtx.prosperityState : 'flourishing';
+  const lodLevel = Math.max(0, Math.min(2, Math.floor(Number(safeCtx.lodLevel) || 0)));
+  const rawScope = safeCtx.scope && typeof safeCtx.scope === 'object' ? safeCtx.scope : null;
+  const scope = rawScope && !rawScope.disposed ? rawScope : null;
 
-  const grid = sculptSpec.buildGrid({ prosperityState, variantSeed });
-  const floatingVoxelAudit = verifyGroundedCraftGrid6Bfs(grid);
-
-  const craftHandle = buildCraftAssetHandle(entry.id, grid, {
-    lodLevel,
-    aoStrength: 1.0,
-    heightGroundShade: 0.12,
-    pivotOrigin: 'feet_bottom_center',
-  });
-
-  const meshedLod0 = lodLevel === 0
-    ? { buffers: craftHandle.object3D.buffers, bounds: craftHandle.bounds, stats: craftHandle.stats }
-    : grid.meshWithBakedAO({ lodStep: 1, aoStrength: 1.0, heightGroundShade: 0.12, pivotOrigin: 'feet_bottom_center' });
-  const meshedLod1 = grid.meshWithBakedAO({
-    lodStep: 2,
-    aoStrength: 1.0,
-    heightGroundShade: 0.12,
-    pivotOrigin: 'feet_bottom_center',
-  });
-
-  const lod0PrimCount = entry.budget.declaredPrimitives;
-  const lod1PrimCount = Math.max(4, Math.floor(lod0PrimCount * 0.62));
-  const lod0 = buildLodViewFromMeshed(meshedLod0, lod0PrimCount, entry.budget.voxelSizeMeters);
-  const lod1 = buildLodViewFromMeshed(meshedLod1, lod1PrimCount, entry.budget.voxelSizeMeters * 2);
-  const instanceTemplate = buildInstancedMatrixTemplate(sculptSpec.scatter, variantSeed);
-
-  const sharedMaterial =
-    (ctx?.sharedMaterials && ctx.sharedMaterials[FLORA_SHARED_MATERIAL_KEY]) ||
-    Object.freeze({
-      key: FLORA_SHARED_MATERIAL_KEY,
-      vertexColors: true,
-      flatShading: true,
-      instanced: true,
-      roughness: sculptSpec.surfaceRoughness ?? 0.86,
-      metalness: sculptSpec.surfaceMetalness ?? 0.04,
-      emissiveIntensity: sculptSpec.emissiveIntensity ?? 0,
-    });
-
-  const castShadow = sculptSpec.floraGroup === 'seasonal_tree';
-  const obj = craftHandle.object3D;
-  obj.name = entry.id;
-  obj.kind = 'InstancedMicroVoxelFloraMesh';
-  obj.isInstancedMicroVoxel = true;
-  obj.units = 'meter';
-  obj.upAxis = '+Y';
-  obj.forwardAxis = '+Z';
-  obj.pivot = { x: 0, y: 0, z: 0 };
-  obj.castShadow = castShadow;
-  obj.receiveShadow = true;
-  obj.drawCalls = 1;
-  obj.materialKey = FLORA_SHARED_MATERIAL_KEY;
-  obj.material = sharedMaterial;
-  obj.bounds = cleanBounds(craftHandle.bounds);
-  obj.primitiveCount = lod0.primitiveCount;
-  obj.quadCount = craftHandle.stats.quadCount;
-  obj.vertexCount = craftHandle.stats.vertexCount;
-  obj.indexCount = craftHandle.stats.triangleCount * 3;
-  obj.distinctColorCount = lod0.distinctColorCount;
-  obj.floatingVoxelAudit = floatingVoxelAudit;
-  obj.lod0 = {
-    level: 0,
-    switchDistanceM: 0,
-    ...lod0,
-  };
-  obj.lod1 = {
-    level: 1,
-    switchDistanceM: sculptSpec.lod1SwitchDistanceM ?? 28,
-    ...lod1,
-  };
-  obj.instanceTemplate = instanceTemplate;
-  for (const ch of obj.children) {
-    ch.castShadow = castShadow;
-    ch.receiveShadow = true;
-  }
-  obj.userData = {
-    ...obj.userData,
-    assetId: entry.id,
-    craftTier: 'v2_sculpted',
-    hasBakedAO: true,
-    category: entry.category,
-    domain: entry.domain,
-    floraGroup: sculptSpec.floraGroup,
-    polityId,
-    prosperityState,
-    variantSeed,
-  };
-
+  let craftHandle = null;
+  let obj = null;
   let isDisposed = false;
   let cancelScopeHook = null;
 
   function releaseBuffers() {
     if (isDisposed) return;
     isDisposed = true;
-    if (cancelScopeHook) {
-      const unsub = cancelScopeHook;
-      cancelScopeHook = null;
-      unsub();
-    }
-    craftHandle.dispose();
-    if (obj.lod0) {
-      obj.lod0.attributes = null;
-      obj.lod0.indices = null;
-    }
-    if (obj.lod1) {
-      obj.lod1.attributes = null;
-      obj.lod1.indices = null;
-    }
-    if (obj.instanceTemplate) {
-      obj.instanceTemplate.instanceMatrices = null;
-      obj.instanceTemplate.instanceSeeds = null;
-    }
-  }
-
-  if (ctx?.scope && !ctx.scope.disposed) {
-    if (typeof ctx.scope.onDispose === 'function') {
-      cancelScopeHook = ctx.scope.onDispose(() => {
-        cancelScopeHook = null;
-        releaseBuffers();
-      });
-    } else if (typeof ctx.scope.trackDisposable === 'function') {
-      ctx.scope.trackDisposable(releaseBuffers, {
-        id: `flora_visual_${entry.id}_${variantSeed}`,
-        category: 'geometry',
-      });
+    const stop = cancelScopeHook;
+    cancelScopeHook = null;
+    try {
+      if (typeof stop === 'function' && (!scope || !scope.disposed)) {
+        stop();
+      }
+    } finally {
+      try {
+        if (craftHandle && !craftHandle.disposed && typeof craftHandle.dispose === 'function') {
+          craftHandle.dispose();
+        }
+      } finally {
+        if (obj) {
+          if (obj.lod0) {
+            obj.lod0.attributes = null;
+            obj.lod0.indices = null;
+          }
+          if (obj.lod1) {
+            obj.lod1.attributes = null;
+            obj.lod1.indices = null;
+          }
+          if (obj.instanceTemplate) {
+            obj.instanceTemplate.instanceMatrices = null;
+            obj.instanceTemplate.instanceSeeds = null;
+          }
+        }
+      }
     }
   }
 
-  const combinedStats = Object.freeze({
-    ...craftHandle.stats,
-    primitiveCount: lod0.primitiveCount,
-    quadCount: craftHandle.stats.quadCount,
-    vertexCount: craftHandle.stats.vertexCount,
-    distinctColorCount: lod0.distinctColorCount,
-    floatingVoxelCount: floatingVoxelAudit.floatingVoxelCount,
-    lod1PrimitiveCount: lod1.primitiveCount,
-    lod1VertexCount: lod1.vertexCount,
-    drawCalls: 1,
-    castShadow,
-    hasBakedAO: true,
-  });
+  let combinedStats;
+  try {
+    const grid = sculptSpec.buildGrid({ prosperityState, variantSeed });
+    const floatingVoxelAudit = verifyGroundedCraftGrid6Bfs(grid);
+
+    craftHandle = buildCraftAssetHandle(entry.id, grid, {
+      lodLevel,
+      aoStrength: 1.0,
+      heightGroundShade: 0.12,
+      pivotOrigin: 'feet_bottom_center',
+    });
+    obj = craftHandle.object3D;
+
+    const meshedLod0 = lodLevel === 0
+      ? { buffers: craftHandle.object3D.buffers, bounds: craftHandle.bounds, stats: craftHandle.stats }
+      : grid.meshWithBakedAO({ lodStep: 1, aoStrength: 1.0, heightGroundShade: 0.12, pivotOrigin: 'feet_bottom_center' });
+    const meshedLod1 = grid.meshWithBakedAO({
+      lodStep: 2,
+      aoStrength: 1.0,
+      heightGroundShade: 0.12,
+      pivotOrigin: 'feet_bottom_center',
+    });
+
+    const lod0PrimCount = entry.budget.declaredPrimitives;
+    const lod1PrimCount = Math.max(4, Math.floor(lod0PrimCount * 0.62));
+    const lod0 = buildLodViewFromMeshed(meshedLod0, lod0PrimCount, entry.budget.voxelSizeMeters);
+    const lod1 = buildLodViewFromMeshed(meshedLod1, lod1PrimCount, entry.budget.voxelSizeMeters * 2);
+    const instanceTemplate = buildInstancedMatrixTemplate(sculptSpec.scatter, variantSeed);
+
+    const sharedMaterial =
+      (safeCtx.sharedMaterials && safeCtx.sharedMaterials[FLORA_SHARED_MATERIAL_KEY]) ||
+      Object.freeze({
+        key: FLORA_SHARED_MATERIAL_KEY,
+        vertexColors: true,
+        flatShading: true,
+        instanced: true,
+        roughness: sculptSpec.surfaceRoughness ?? 0.86,
+        metalness: sculptSpec.surfaceMetalness ?? 0.04,
+        emissiveIntensity: sculptSpec.emissiveIntensity ?? 0,
+      });
+
+    const castShadow = sculptSpec.floraGroup === 'seasonal_tree';
+    obj.name = entry.id;
+    obj.kind = 'InstancedMicroVoxelFloraMesh';
+    obj.isInstancedMicroVoxel = true;
+    obj.units = 'meter';
+    obj.upAxis = '+Y';
+    obj.forwardAxis = '+Z';
+    obj.pivot = { x: 0, y: 0, z: 0 };
+    obj.castShadow = castShadow;
+    obj.receiveShadow = true;
+    obj.drawCalls = 1;
+    obj.materialKey = FLORA_SHARED_MATERIAL_KEY;
+    obj.material = sharedMaterial;
+    obj.bounds = cleanBounds(craftHandle.bounds);
+    obj.primitiveCount = lod0.primitiveCount;
+    obj.quadCount = craftHandle.stats.quadCount;
+    obj.vertexCount = craftHandle.stats.vertexCount;
+    obj.indexCount = craftHandle.stats.triangleCount * 3;
+    obj.distinctColorCount = lod0.distinctColorCount;
+    obj.floatingVoxelAudit = floatingVoxelAudit;
+    obj.lod0 = {
+      level: 0,
+      switchDistanceM: 0,
+      ...lod0,
+    };
+    obj.lod1 = {
+      level: 1,
+      switchDistanceM: sculptSpec.lod1SwitchDistanceM ?? 28,
+      ...lod1,
+    };
+    obj.instanceTemplate = instanceTemplate;
+    for (const ch of obj.children) {
+      ch.castShadow = castShadow;
+      ch.receiveShadow = true;
+    }
+    obj.userData = {
+      ...obj.userData,
+      assetId: entry.id,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      category: entry.category,
+      domain: entry.domain,
+      floraGroup: sculptSpec.floraGroup,
+      polityId,
+      prosperityState,
+      variantSeed,
+    };
+
+    if (scope && !scope.disposed) {
+      if (typeof scope.onDispose === 'function') {
+        const unsub = scope.onDispose(() => {
+          cancelScopeHook = null;
+          releaseBuffers();
+        });
+        if (typeof unsub === 'function' && !isDisposed) {
+          cancelScopeHook = unsub;
+        }
+      } else if (typeof scope.trackDisposable === 'function') {
+        _visualScopeSeq += 1;
+        const tracked = scope.trackDisposable(
+          () => {
+            cancelScopeHook = null;
+            releaseBuffers();
+          },
+          {
+            id: `flora_visual_${entry.id}_${variantSeed}_${_visualScopeSeq}`,
+            kind: 'geometry',
+            category: 'geometry',
+          }
+        );
+        if (!isDisposed) {
+          if (typeof tracked === 'function') {
+            cancelScopeHook = tracked;
+          } else if (tracked && typeof tracked.release === 'function') {
+            cancelScopeHook = () => tracked.release();
+          } else if (tracked && typeof tracked.dispose === 'function') {
+            cancelScopeHook = () => tracked.dispose();
+          }
+        }
+      }
+    }
+
+    combinedStats = Object.freeze({
+      ...craftHandle.stats,
+      primitiveCount: lod0.primitiveCount,
+      quadCount: craftHandle.stats.quadCount,
+      vertexCount: craftHandle.stats.vertexCount,
+      distinctColorCount: lod0.distinctColorCount,
+      floatingVoxelCount: floatingVoxelAudit.floatingVoxelCount,
+      lod1PrimitiveCount: lod1.primitiveCount,
+      lod1VertexCount: lod1.vertexCount,
+      drawCalls: 1,
+      castShadow,
+      hasBakedAO: true,
+    });
+  } catch (err) {
+    releaseBuffers();
+    throw err;
+  }
 
   return {
     assetId: entry.id,
