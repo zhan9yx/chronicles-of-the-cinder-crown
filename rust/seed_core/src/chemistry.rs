@@ -1,7 +1,15 @@
-//! Rule-driven Breath-of-the-Wild style elemental chemistry prototype driven by
-//! `SemanticMaterial` physical attributes.
+//! Rule-driven elemental chemistry engine:
+//! - Preserves 100% of the M0/M1 `ChemistryWorld` graph API (`ElementState`, `StatusKind`,
+//!   `StatusEffect`, `ChemistryEvent`, `ChemistryNode`, `ChemistryWorld`).
+//! - Adds the M2 deterministic cell reaction kernel (`react`, `ReactionDelta`, `ReactionKind`)
+//!   with priority-ordered rules, real fuel/oxygen/latent-heat accounting, commutative
+//!   neighbor aggregation, and idempotent causal-ID guarding.
 
-use crate::material::SemanticMaterialTable;
+use crate::material::{MaterialRegistry, SemanticMaterialTable};
+use crate::surface_state::{
+    CELL_WATER_CAPACITY_MG, MAX_CHARGE_V, MAX_ICE_THICKNESS_M, SurfaceCellState,
+    WATER_LATENT_VAPORIZATION_J_PER_MG, WeatherInput,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet, VecDeque};
 
@@ -370,5 +378,411 @@ impl ChemistryWorld {
         let mat = materials.get_by_id(node.material_id)?;
         let wet_cond = if node.state.wet01 >= 0.25 { 0.85 } else { 0.0 };
         Some(mat.conductivity01.max(wet_cond))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// M2 Wave 212A: Real Chemistry Reaction Kernel
+// ---------------------------------------------------------------------------
+
+const OIL_IGNITION_TEMP_C: f32 = 180.0;
+const OIL_BURN_RATE_MG_S: f64 = 180.0;
+const OIL_FUEL_ENERGY_MJ_KG: f64 = 42.0;
+const SURFACE_FLAME_THERMAL_MASS_J_PER_K: f64 = 25.0;
+
+/// Priority-ordered M2 chemistry rule categories triggered during a reaction step.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum ReactionKind {
+    PhaseFreeze,
+    PhaseMelt,
+    PhaseBoil,
+    QuenchWetting,
+    Combustion,
+    OilFloatingBurn,
+    ElectricConduction,
+    Corrosion,
+}
+
+/// Deterministic output of a single `chemistry::react` step.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReactionDelta {
+    pub cell_id: u64,
+    pub causal_id: u64,
+    pub idempotent_noop: bool,
+    pub next_state: SurfaceCellState,
+    pub d_temp_c: f32,
+    pub d_moisture_01: f32,
+    pub d_char_01: f32,
+    pub d_ice_thickness_m: f32,
+    pub d_corrosion_01: f32,
+    pub d_oxygen_01: f32,
+    pub d_charge_v: f32,
+    pub fuel_consumed_mg: f64,
+    pub oil_consumed_mg: f64,
+    pub water_evaporated_mg: f64,
+    pub heat_released_j: f64,
+    pub heat_absorbed_j: f64,
+    pub ignited: bool,
+    pub oil_burning: bool,
+    pub quenched: bool,
+    pub triggered_rules: Vec<ReactionKind>,
+}
+
+impl ReactionDelta {
+    fn noop(state: SurfaceCellState, causal_id: u64) -> Self {
+        Self {
+            cell_id: state.cell_id,
+            causal_id,
+            idempotent_noop: true,
+            next_state: state,
+            d_temp_c: 0.0,
+            d_moisture_01: 0.0,
+            d_char_01: 0.0,
+            d_ice_thickness_m: 0.0,
+            d_corrosion_01: 0.0,
+            d_oxygen_01: 0.0,
+            d_charge_v: 0.0,
+            fuel_consumed_mg: 0.0,
+            oil_consumed_mg: 0.0,
+            water_evaporated_mg: 0.0,
+            heat_released_j: 0.0,
+            heat_absorbed_j: 0.0,
+            ignited: false,
+            oil_burning: false,
+            quenched: false,
+            triggered_rules: Vec::new(),
+        }
+    }
+}
+
+/// Priority-ordered, commutative, idempotent real chemistry reaction kernel (Blueprint §3.3 `212A`).
+///
+/// Rule priority order:
+/// 1. Phase change (freeze / melt / boil)
+/// 2. Quench / wetting (rain & water contact, except floating oil)
+/// 3. Ignition / combustion / charring with real fuel & oxygen consumption
+/// 4. Oil-on-water floating burn (density < water, unquenched by water until fuel depletes)
+/// 5. Electrical conduction across metals and wet/water surfaces
+/// 6. Corrosion of low-resistance metals under moisture/humidity
+///
+/// Guarantees:
+/// - Repeating the same `causal_id` (or `dt_s <= 0.0`) returns an idempotent no-op with 0 energy.
+/// - Reversing or permuting `neighbors` produces a bit-identical `ReactionDelta`.
+pub fn react(
+    cell: &SurfaceCellState,
+    neighbors: &[SurfaceCellState],
+    weather: &WeatherInput,
+    materials: &MaterialRegistry,
+    dt_s: f64,
+    causal_id: u64,
+) -> ReactionDelta {
+    let base = cell.clamped();
+    if !dt_s.is_finite()
+        || dt_s <= 0.0
+        || (causal_id != 0 && causal_id <= base.last_causal_seq)
+    {
+        return ReactionDelta::noop(base, causal_id);
+    }
+
+    let Some(spec) = materials.get(base.material_id) else {
+        return ReactionDelta::noop(base, causal_id);
+    };
+
+    let wx = weather.sanitized();
+    let wind_speed = wx.wind_speed_m_s();
+    let dt_f32 = dt_s.min(60.0) as f32;
+
+    // Canonical ascending sort by cell_id guarantees strictly commutative,
+    // bit-identical floating-point reduction regardless of input neighbor order.
+    let mut sorted_neighbors: Vec<SurfaceCellState> =
+        neighbors.iter().map(|n| n.clamped()).collect();
+    sorted_neighbors.sort_by_key(|n| n.cell_id);
+
+    let mut next = base;
+    let mut triggered_rules: Vec<ReactionKind> = Vec::new();
+    let mut fuel_consumed_mg: f64 = 0.0;
+    let mut oil_consumed_mg: f64 = 0.0;
+    let mut water_evaporated_mg: f64 = 0.0;
+    let mut heat_released_j: f64 = 0.0;
+    let mut heat_absorbed_j: f64 = 0.0;
+    let mut ignited = false;
+    let mut oil_burning = false;
+    let mut quenched = false;
+
+    // Aggregate commutative neighbor thermal, moisture, and electrical influences.
+    let mut neighbor_temp_sum: f64 = 0.0;
+    let mut max_neighbor_temp_c: f32 = base.temp_c;
+    let mut hot_neighbor_drive: f64 = 0.0;
+    let mut wet_neighbor_count: u32 = 0;
+    let mut max_conducted_v: f32 = 0.0;
+
+    let self_cond = base.effective_electrical_conductivity(spec);
+
+    for n in &sorted_neighbors {
+        neighbor_temp_sum += f64::from(n.temp_c);
+        if n.temp_c > max_neighbor_temp_c {
+            max_neighbor_temp_c = n.temp_c;
+        }
+        if n.temp_c > base.temp_c && n.temp_c >= 160.0 {
+            let gap = f64::from(n.temp_c - base.temp_c);
+            hot_neighbor_drive += gap;
+        }
+        let n_spec = materials.get(n.material_id);
+        let n_is_water = n_spec.map(|s| s.key.eq_ignore_ascii_case("water")).unwrap_or(false);
+        if n_is_water || n.moisture_01 >= 0.65 {
+            wet_neighbor_count = wet_neighbor_count.saturating_add(1);
+        }
+        if let Some(ns) = n_spec {
+            let n_cond = n.effective_electrical_conductivity(ns);
+            if self_cond >= 0.35 && n_cond >= 0.35 && n.charge_v > 1.0 {
+                let path_eff = (self_cond.min(n_cond) * 0.92).clamp(0.1, 0.95);
+                let propagated = n.charge_v * path_eff;
+                if propagated > max_conducted_v {
+                    max_conducted_v = propagated;
+                }
+            }
+        }
+    }
+
+    // Thermal exchange with neighbors and ambient air.
+    let cond_factor = (0.08 + 0.015 * spec.thermal_conductivity.min(40.0)).min(0.65);
+    if !sorted_neighbors.is_empty() {
+        let avg_n_temp = (neighbor_temp_sum / sorted_neighbors.len() as f64) as f32;
+        let conduct_step = (cond_factor * dt_f32).min(0.75);
+        next.temp_c += (avg_n_temp - next.temp_c) * conduct_step;
+    }
+    if hot_neighbor_drive > 0.0 {
+        let wind_heat_boost = 1.0 + f64::from((wind_speed * 0.12).min(1.5));
+        let convective_dt = (hot_neighbor_drive * 0.28 * wind_heat_boost * dt_s).min(450.0) as f32;
+        next.temp_c += convective_dt;
+    }
+
+    // Ambient thermal relaxation (stronger with wind).
+    let ambient_relax = ((0.06 + 0.01 * wind_speed) * dt_f32).min(0.5);
+    next.temp_c += (wx.ambient_temp_c - next.temp_c) * ambient_relax;
+
+    let bulk_thermal_mass_j_per_k = (f64::from(spec.specific_heat_j_kg_k) * 0.25).max(150.0);
+
+    // -----------------------------------------------------------------------
+    // Rule 1: Phase change (freeze / melt / boil)
+    // -----------------------------------------------------------------------
+    if next.temp_c <= spec.freezing_point_c
+        && (next.moisture_01 > 0.05 || spec.is_water_like())
+    {
+        let freeze_drive = (spec.freezing_point_c - next.temp_c).max(0.1);
+        let d_ice = (freeze_drive * 0.004 * dt_f32).min(MAX_ICE_THICKNESS_M - next.ice_thickness_m);
+        if d_ice > 0.0 {
+            next.ice_thickness_m += d_ice;
+            next.moisture_01 = (next.moisture_01 - d_ice * 2.0).max(0.0);
+            triggered_rules.push(ReactionKind::PhaseFreeze);
+        }
+    } else if next.ice_thickness_m > 0.0 && next.temp_c > spec.freezing_point_c {
+        let melt_drive = next.temp_c - spec.freezing_point_c;
+        let d_ice = (melt_drive * 0.005 * dt_f32).min(next.ice_thickness_m);
+        if d_ice > 0.0 {
+            next.ice_thickness_m = (next.ice_thickness_m - d_ice).max(0.0);
+            next.moisture_01 = (next.moisture_01 + d_ice * 2.5).min(1.0);
+            // Latent heat of fusion absorbs thermal energy while ice melts.
+            let melt_mg = f64::from(d_ice) * 100_000.0;
+            let fusion_j = melt_mg * 0.334;
+            heat_absorbed_j += fusion_j;
+            next.temp_c = (next.temp_c - (melt_drive * 0.35).min(15.0)).max(spec.freezing_point_c);
+            triggered_rules.push(ReactionKind::PhaseMelt);
+        }
+    }
+
+    // Boiling / evaporative flame-retardation: surface moisture absorbs latent heat
+    // around 100 deg C before solid fuel can climb to ignition temperature.
+    // A floating oil slick shields underlying water from direct surface boiling.
+    if next.moisture_01 > 0.0
+        && next.temp_c >= 100.0
+        && !spec.is_hydrocarbon_oil
+        && next.oil_film_mg <= 0.0
+    {
+        let available_water_mg = f64::from(next.moisture_01) * f64::from(CELL_WATER_CAPACITY_MG);
+        let boil_drive = f64::from((next.temp_c - 95.0).max(1.0));
+        let evap_mg = (boil_drive * 65.0 * dt_s).min(available_water_mg);
+        if evap_mg > 0.0 {
+            water_evaporated_mg += evap_mg;
+            let latent_j = evap_mg * WATER_LATENT_VAPORIZATION_J_PER_MG;
+            heat_absorbed_j += latent_j;
+            let remaining_water_mg = (available_water_mg - evap_mg).max(0.0);
+            next.moisture_01 =
+                (remaining_water_mg / f64::from(CELL_WATER_CAPACITY_MG)) as f32;
+            let cool_c = (latent_j / bulk_thermal_mass_j_per_k) as f32;
+            next.temp_c = (next.temp_c - cool_c).max(100.0);
+            if next.moisture_01 > 0.05 {
+                // Remaining liquid surface water pins solid surface near boiling point until boiled dry.
+                next.temp_c = next.temp_c.min(105.0);
+            }
+            triggered_rules.push(ReactionKind::PhaseBoil);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Rule 2: Quench / wetting
+    // -----------------------------------------------------------------------
+    let mut wetted = false;
+    if wx.rain_rate_m_s > 0.0 && next.ice_thickness_m <= 0.0 {
+        let gain = wx.rain_rate_m_s * (25.0 + 40.0 * spec.moisture_absorption_01) * dt_f32;
+        if gain > 0.0 {
+            next.moisture_01 = (next.moisture_01 + gain).min(1.0);
+            wetted = true;
+        }
+    }
+    if wet_neighbor_count > 0 && spec.moisture_absorption_01 > 0.05 && next.temp_c < 100.0 {
+        let cap_gain =
+            spec.moisture_absorption_01 * 0.04 * (wet_neighbor_count.min(4) as f32) * dt_f32;
+        if cap_gain > 0.0 {
+            next.moisture_01 = (next.moisture_01 + cap_gain).min(1.0);
+            wetted = true;
+        }
+    }
+    let has_oil_fuel = next.oil_film_mg > 0.0 || (spec.is_hydrocarbon_oil && next.fuel_mg > 0.0);
+    if next.moisture_01 >= 0.35 && !has_oil_fuel && next.temp_c >= spec.ignition_temp_c {
+        quenched = true;
+        next.temp_c = next.temp_c.min(100.0);
+        triggered_rules.push(ReactionKind::QuenchWetting);
+    } else if wetted && next.moisture_01 >= 0.35 && !has_oil_fuel {
+        triggered_rules.push(ReactionKind::QuenchWetting);
+    }
+
+    // -----------------------------------------------------------------------
+    // Rule 3: Ignition / combustion / charring with real fuel & oxygen consumption
+    // -----------------------------------------------------------------------
+    if !spec.is_hydrocarbon_oil
+        && spec.flammability_01 > 0.05
+        && spec.burn_rate_mg_s > 0.0
+        && next.fuel_mg > 0.0
+        && next.oxygen_01 > 0.08
+        && next.moisture_01 < 0.35
+        && next.ice_thickness_m <= 0.0
+        && next.temp_c >= spec.ignition_temp_c
+    {
+        let wind_boost = 1.0 + f64::from((wind_speed * 0.12).min(1.5));
+        let dry_factor = f64::from((1.0 - next.moisture_01 / 0.35).clamp(0.15, 1.0));
+        let burn_mg = (f64::from(spec.burn_rate_mg_s)
+            * wind_boost
+            * dry_factor
+            * f64::from(next.oxygen_01)
+            * dt_s)
+            .min(f64::from(next.fuel_mg));
+        if burn_mg > 0.0 {
+            next.fuel_mg = (f64::from(next.fuel_mg) - burn_mg).max(0.0) as f32;
+            fuel_consumed_mg += burn_mg;
+            // 1 mg * 1 MJ/kg == 1.0 J exact SI equivalence.
+            let combustion_j = burn_mg * f64::from(spec.fuel_energy_mj_kg);
+            heat_released_j += combustion_j;
+            let denom = base.fuel_mg.max(100.0);
+            next.char_01 = (next.char_01 + (burn_mg as f32 / denom) * 0.85).min(1.0);
+            next.oxygen_01 = (next.oxygen_01 - (burn_mg as f32 * 0.00025)).max(0.05);
+            let d_t = (combustion_j / SURFACE_FLAME_THERMAL_MASS_J_PER_K).min(350.0) as f32;
+            next.temp_c = (next.temp_c + d_t).min(950.0);
+            ignited = true;
+            triggered_rules.push(ReactionKind::Combustion);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Rule 4: Oil-on-water floating burn (density 880 < 1000 => unquenched by water)
+    // -----------------------------------------------------------------------
+    let oil_trigger_temp = next.temp_c.max(max_neighbor_temp_c);
+    if has_oil_fuel && next.oxygen_01 > 0.08 && oil_trigger_temp >= OIL_IGNITION_TEMP_C {
+        let wind_boost = 1.0 + f64::from((wind_speed * 0.10).min(1.2));
+        if next.oil_film_mg > 0.0 {
+            let burn_mg = (OIL_BURN_RATE_MG_S * wind_boost * f64::from(next.oxygen_01) * dt_s)
+                .min(f64::from(next.oil_film_mg));
+            if burn_mg > 0.0 {
+                next.oil_film_mg = (f64::from(next.oil_film_mg) - burn_mg).max(0.0) as f32;
+                oil_consumed_mg += burn_mg;
+                fuel_consumed_mg += burn_mg;
+                let oil_j = burn_mg * OIL_FUEL_ENERGY_MJ_KG;
+                heat_released_j += oil_j;
+                next.oxygen_01 = (next.oxygen_01 - (burn_mg as f32 * 0.0003)).max(0.05);
+                let d_t = (oil_j / SURFACE_FLAME_THERMAL_MASS_J_PER_K).min(260.0) as f32;
+                next.temp_c = (next.temp_c.max(220.0) + d_t).min(900.0);
+                oil_burning = true;
+                triggered_rules.push(ReactionKind::OilFloatingBurn);
+            }
+        } else if spec.is_hydrocarbon_oil && next.fuel_mg > 0.0 {
+            let burn_mg = (f64::from(spec.burn_rate_mg_s)
+                * wind_boost
+                * f64::from(next.oxygen_01)
+                * dt_s)
+                .min(f64::from(next.fuel_mg));
+            if burn_mg > 0.0 {
+                next.fuel_mg = (f64::from(next.fuel_mg) - burn_mg).max(0.0) as f32;
+                oil_consumed_mg += burn_mg;
+                fuel_consumed_mg += burn_mg;
+                let oil_j = burn_mg * f64::from(spec.fuel_energy_mj_kg);
+                heat_released_j += oil_j;
+                next.oxygen_01 = (next.oxygen_01 - (burn_mg as f32 * 0.0003)).max(0.05);
+                let d_t = (oil_j / SURFACE_FLAME_THERMAL_MASS_J_PER_K).min(260.0) as f32;
+                next.temp_c = (next.temp_c.max(220.0) + d_t).min(900.0);
+                oil_burning = true;
+                triggered_rules.push(ReactionKind::OilFloatingBurn);
+            }
+        }
+    }
+
+    // Replenish oxygen from ambient air when not actively burning.
+    if !ignited && !oil_burning && next.oxygen_01 < 1.0 {
+        let o2_replenish = (0.15 + 0.05 * wind_speed) * dt_f32;
+        next.oxygen_01 = (next.oxygen_01 + o2_replenish).min(1.0);
+    }
+
+    // -----------------------------------------------------------------------
+    // Rule 5: Electrical conduction
+    // -----------------------------------------------------------------------
+    let post_cond = next.effective_electrical_conductivity(spec);
+    if post_cond >= 0.35 && max_conducted_v > next.charge_v {
+        next.charge_v = max_conducted_v.min(MAX_CHARGE_V);
+        triggered_rules.push(ReactionKind::ElectricConduction);
+    } else if max_conducted_v <= 0.0 && next.charge_v > 0.0 {
+        let decay = (0.35 * dt_f32).min(0.95);
+        next.charge_v = (next.charge_v * (1.0 - decay)).max(0.0);
+    }
+
+    // -----------------------------------------------------------------------
+    // Rule 6: Corrosion
+    // -----------------------------------------------------------------------
+    if spec.corrosion_resistance_01 < 0.9
+        && (next.moisture_01 > 0.2 || wx.humidity_01 > 0.65 || wx.rain_rate_m_s > 0.0)
+    {
+        let wet_drive = next.moisture_01.max(wx.humidity_01 * 0.6);
+        let d_corr = (1.0 - spec.corrosion_resistance_01) * wet_drive * 0.005 * dt_f32;
+        if d_corr > 0.0 {
+            next.corrosion_01 = (next.corrosion_01 + d_corr).min(1.0);
+            triggered_rules.push(ReactionKind::Corrosion);
+        }
+    }
+
+    if causal_id != 0 {
+        next.last_causal_seq = causal_id;
+    }
+    next.clamp_in_place();
+
+    ReactionDelta {
+        cell_id: next.cell_id,
+        causal_id,
+        idempotent_noop: false,
+        d_temp_c: next.temp_c - base.temp_c,
+        d_moisture_01: next.moisture_01 - base.moisture_01,
+        d_char_01: next.char_01 - base.char_01,
+        d_ice_thickness_m: next.ice_thickness_m - base.ice_thickness_m,
+        d_corrosion_01: next.corrosion_01 - base.corrosion_01,
+        d_oxygen_01: next.oxygen_01 - base.oxygen_01,
+        d_charge_v: next.charge_v - base.charge_v,
+        next_state: next,
+        fuel_consumed_mg,
+        oil_consumed_mg,
+        water_evaporated_mg,
+        heat_released_j,
+        heat_absorbed_j,
+        ignited,
+        oil_burning,
+        quenched,
+        triggered_rules,
     }
 }

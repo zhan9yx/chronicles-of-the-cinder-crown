@@ -106,6 +106,16 @@ const SOLE_Z_M = Number((2 * VOXEL_SIZE).toFixed(5));
 const UP_AXIS = Object.freeze([0, 1, 0]);
 const FWD_AXIS = Object.freeze([0, 0, 1]);
 
+
+export const eyeProfile = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.08,
+  moodTint: Object.freeze([0.86, 0.56, 0.14]),
+});
+export const intelligenceTier = 'Low';
+export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'humanoid',
@@ -221,6 +231,29 @@ function fillTaperedTube(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn) {
  * 5. Articulated Domestic Chicken Rig Builder (Lazy)
  * ========================================================================== */
 
+function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey) => g.set(x - a, y - b, z - c, color, matKey);
+    const rod = (nodes, color) =>
+      g.sculptTaperedSpine(nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })), { color, stepsPerSeg: 44 });
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z += 1) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x += 1) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    drawFn({ point, rod, loft });
+  });
+}
+
 export function build(ctx = {}) {
   const mouth = oralSculpt(BODY_PROFILE, {
     hinge: [0, 34.8, 19],
@@ -280,7 +313,7 @@ export function build(ctx = {}) {
   });
 
   // 3. Head: Scalloped Red Comb, Compact Red Wattles, Amber Eyes & Protruding Golden Conical Upper Beak
-  add('head', 'neck', [0, 36, 15], [-6, 29, 11], [6, 47, 28], ({ point, loft }) => {
+  sculptBoneWithMat(builder, 'head', 'neck', [0, 36, 15], [-6, 29, 11], [6, 47, 28], ({ point, loft }) => {
     loft(BODY_PROFILE, 15, 26, (x, y, z, v, u) => {
       if (z >= 20 && y < MOUTH_LIP(z)) return null;
       return shadeChickenPlumage(x, y, z, v, u);
@@ -319,9 +352,11 @@ export function build(ctx = {}) {
       }
       // Bright amber eyes with dark pupils
       const ex = sx * 4;
-      point(ex, 37, 18, EYE_AMBER);
-      point(ex, 36, 18, EYE_AMBER);
-      point(ex, 37, 19, EYE_PUPIL);
+      point(ex, 37, 18, EYE_AMBER, 'eye_cornea');
+      point(ex, 36, 18, EYE_AMBER, 'eye_cornea');
+      point(ex, 37, 19, EYE_PUPIL, 'eye_cornea');
+      point(ex, 38, 18, FEATHER_AMBER(ex, 38, 18), 'eyelid_skin');
+      point(ex, 38, 19, FEATHER_AMBER(ex, 38, 19), 'eyelid_skin');
     }
   });
 
@@ -666,6 +701,9 @@ const CREATURE_META = Object.freeze({
   sockets: CREATURE_SOCKETS,
   colliders: COLLIDERS,
   animateStates: AVAILABLE_ACTIONS,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
 });
 
 export function buildVisual(ctx = {}) {
@@ -751,6 +789,9 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   createInstance,
   buildVisual,
 });

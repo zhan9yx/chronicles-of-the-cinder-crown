@@ -1,0 +1,133 @@
+{
+  "baselineSha": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "module": "chemistry_212a",
+  "status": "recorded",
+  "version": 1,
+  "cases": [
+    {
+      "caseId": "material_registry_32_including_eye_and_skin",
+      "input": {
+        "table": "docs/architecture_research/semantic_material_table.json"
+      },
+      "expected": {
+        "materialCount": 32,
+        "id30Key": "eye_cornea",
+        "id31Key": "eyelid_skin",
+        "id32Key": "skin_living",
+        "oilDensityKgM3": 880,
+        "oilFloatsOnWater": true,
+        "grassCanonicalKey": "foliage"
+      }
+    },
+    {
+      "caseId": "wet_wood_flame_retardant_vs_dry_wood",
+      "input": {
+        "woodId": 5,
+        "emberTempC": 620,
+        "initialWetMoisture01": 0.85,
+        "steps": 3
+      },
+      "expected": {
+        "wetIgnited": false,
+        "dryIgnited": true,
+        "wetEvaporatedMg": 32633.6504,
+        "wetFinalTempC": 105,
+        "dryFinalTempC": 485.667778
+      }
+    },
+    {
+      "caseId": "dry_grass_fast_burn",
+      "input": {
+        "grassId": 22,
+        "initialTempC": 340,
+        "fuelMg": 1000,
+        "windMS": 4
+      },
+      "expected": {
+        "ignited": true,
+        "fuelConsumedMg": 288.6,
+        "heatReleasedJ": 4329,
+        "finalTempC": 481.96
+      }
+    },
+    {
+      "caseId": "oil_on_water_floating_burn_depletion",
+      "input": {
+        "waterId": 19,
+        "initialOilFilmMg": 450,
+        "initialTempC": 220
+      },
+      "expected": {
+        "oilBurnSteps": 3,
+        "totalOilBurnedMg": 450,
+        "remainingOilFilmMg": 0,
+        "totalHeatReleasedJ": 18900,
+        "postDepletionHeatJ": 0
+      }
+    },
+    {
+      "caseId": "water_electrical_conduction_and_insulator",
+      "input": {
+        "sourceV": 240,
+        "waterId": 19,
+        "stoneId": 2
+      },
+      "expected": {
+        "conductedWaterV": 176.64,
+        "insulatorStoneV": 0
+      }
+    },
+    {
+      "caseId": "ice_bridge_freeze_and_melt",
+      "input": {
+        "waterId": 19,
+        "freezeAmbientC": -20,
+        "meltAmbientC": 30
+      },
+      "expected": {
+        "peakIceThicknessM": 0.11772,
+        "meltedIceThicknessM": 0.015473,
+        "meltedMoisture01": 1
+      }
+    },
+    {
+      "caseId": "idempotent_repeated_causal_id_zero_energy",
+      "input": {
+        "causalId": 42
+      },
+      "expected": {
+        "firstHeatJ": 2925,
+        "repeatNoop": true,
+        "repeatHeatJ": 0,
+        "repeatFuelMg": 0,
+        "zeroDtNoop": true,
+        "zeroDtHeatJ": 0
+      }
+    },
+    {
+      "caseId": "reversed_neighbor_order_bit_identical",
+      "input": {
+        "neighborIdsForward": [
+          101,
+          102,
+          103,
+          104
+        ],
+        "neighborIdsReversed": [
+          104,
+          103,
+          102,
+          101
+        ]
+      },
+      "expected": {
+        "bitIdentical": true,
+        "nextTempC": 105,
+        "fuelConsumedMg": 0,
+        "heatReleasedJ": 0,
+        "waterEvaporatedMg": 5430.897935
+      }
+    }
+  ],
+  "sha256": "0081709d3be6b3d2f402be8f3afc446acdafbd40a38e9f9d4ef518b114beb001"
+}

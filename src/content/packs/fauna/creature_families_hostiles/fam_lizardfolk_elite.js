@@ -94,6 +94,78 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'attack_claw_r',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.44,
+  moodTint: Object.freeze([0.92, 0.76, 0.16]),
+});
+
+export const INTELLIGENCE_TIER = 'High';
+
+export const EMERGENT_ACTIONS = Object.freeze([
+  'doze',
+  'sleep',
+  'dance',
+  'tantrum',
+  'flee_panic',
+]);
+
+const UP_AXIS = Object.freeze([0, 1, 0]);
+const FWD_AXIS = Object.freeze([0, 0, 1]);
+const BACK_AXIS = Object.freeze([0, 0, -1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, Number((-6 * VOXEL_SIZE_METERS).toFixed(5)), Number((3 * VOXEL_SIZE_METERS).toFixed(5))]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, Number((-6 * VOXEL_SIZE_METERS).toFixed(5)), Number((3 * VOXEL_SIZE_METERS).toFixed(5))]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'hand_r',
+      bone: 'arm_R_lower',
+      at: Object.freeze([Number((1 * VOXEL_SIZE_METERS).toFixed(5)), Number((-16 * VOXEL_SIZE_METERS).toFixed(5)), Number((4.5 * VOXEL_SIZE_METERS).toFixed(5))]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'hand_l',
+      bone: 'arm_L_lower',
+      at: Object.freeze([Number((-1 * VOXEL_SIZE_METERS).toFixed(5)), Number((-16 * VOXEL_SIZE_METERS).toFixed(5)), Number((4.5 * VOXEL_SIZE_METERS).toFixed(5))]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'back_high',
+      bone: 'torso',
+      at: Object.freeze([0, 0.315, -0.175]),
+      up: UP_AXIS,
+      forward: BACK_AXIS,
+    }),
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, Number((6 * VOXEL_SIZE_METERS).toFixed(5)), Number((21 * VOXEL_SIZE_METERS).toFixed(5))]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+});
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   idle: 'guard',
@@ -336,6 +408,7 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
     lodStep: 2,
     oral: ORAL_META,
     motionProfile: MOTION_PROFILE,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
     availableActions: AVAILABLE_ACTIONS,
     solve: solveLizardfolkElitePose,
   });
@@ -632,8 +705,10 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
         ],
         scaleRidgeMoss
       );
-      box(s * 5, 93, 10, s * 7, 95, 12, EYE_IRIS_HEX, 'emissive_eye');
-      box(s * 6, 93, 11, s * 6, 95, 11, EYE_SLIT_HEX);
+      box(s * 5, 93, 10, s * 7, 95, 12, EYE_IRIS_HEX, 'eye_cornea');
+      box(s * 6, 93, 11, s * 6, 95, 11, EYE_SLIT_HEX, 'eye_cornea');
+      box(s * 5, 96, 10, s * 7, 96, 12, scaleRidgeMoss, 'eyelid_skin');
+      box(s * 7, 93, 9, s * 7, 95, 9, scaleRidgeMoss, 'eyelid_skin');
     }
 
     clear(-12, 79, 12, 12, 88, 29);
@@ -1144,7 +1219,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'emissive_eye']),
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'emissive_eye', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,
@@ -1172,7 +1247,11 @@ export const ASSET_ENTRY = Object.freeze({
     looks: Object.freeze(EXPLICIT_LOOKS),
   }),
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentActions: EMERGENT_ACTIONS,
   creatureMeta: Object.freeze({
     rigCategory: 'biped',
     sizeTier: 'medium',
@@ -1194,6 +1273,10 @@ export const ASSET_ENTRY = Object.freeze({
     sockets: SOCKETS,
     colliders: COLLIDERS,
     animateStates: Object.freeze(['idle', 'walk', 'run', 'swim', 'attack', 'attack_tail_sweep', 'roar']),
+    motionFit: MOTION_FIT,
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentActions: EMERGENT_ACTIONS,
   }),
   combatStats: Object.freeze({
     level: 5,

@@ -1,0 +1,38 @@
+{
+  "seat": "211A",
+  "title": "Structural Support Graph, Fracture Conservation & Voxel Edits",
+  "baselineCommit": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "status": "cloud_verified_pending_host_rust_godot",
+  "fileCount": 4,
+  "files": [
+    {
+      "path": "rust/seed_core/src/fracture.rs",
+      "bytes": 18140,
+      "sha256": "b10ed76af87add7b869d0c42685a01a535a7a72aed26a355953bed70a01ddda6"
+    },
+    {
+      "path": "rust/seed_core/src/structure.rs",
+      "bytes": 33248,
+      "sha256": "f3ee1cc7de7653236d32316616fc2f82063539137e6e11795753c02c676e1f3d"
+    },
+    {
+      "path": "rust/seed_core/src/voxel_edits.rs",
+      "bytes": 28058,
+      "sha256": "f72bfc7e0c2c44454190c0d9a8b24e6aa251d6af1f71a437cbc3257a391caaca"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_211a.rs",
+      "bytes": 18081,
+      "sha256": "46de861cf3bc15438b8cc0ec6e67fd270dc944a7702f74498cb9912a845fd16f"
+    }
+  ],
+  "cloudVerifiedChecks": [
+    "static_rust_audit",
+    "write_lock",
+    "cross_review_pass"
+  ],
+  "hostVerificationCommands": [
+    "cargo test --manifest-path rust/Cargo.toml -p seed_core --test wp_211a"
+  ],
+  "crossReviewResult": "PASS (0 defects)"
+}

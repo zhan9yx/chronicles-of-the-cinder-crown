@@ -1,0 +1,53 @@
+{
+  "wave": "S5-W2",
+  "baselineHead": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "assignedCount": 9,
+  "antiDriftOk": true,
+  "items": [
+    {
+      "id": "c4_wildlife_brook_fish",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_brook_fish.js"
+    },
+    {
+      "id": "c4_wildlife_cattle",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_cattle.js"
+    },
+    {
+      "id": "c4_wildlife_chicken",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_chicken.js"
+    },
+    {
+      "id": "c4_wildlife_deer",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_deer.js"
+    },
+    {
+      "id": "c4_wildlife_donkey",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_donkey.js"
+    },
+    {
+      "id": "c4_wildlife_duck",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_duck.js"
+    },
+    {
+      "id": "c4_wildlife_frog",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_frog.js"
+    },
+    {
+      "id": "c4_wildlife_goat",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_goat.js"
+    },
+    {
+      "id": "c4_wildlife_hare",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_hare.js"
+    }
+  ]
+}

@@ -116,6 +116,15 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.25,
+  nightGlow: 0.3,
+  moodTint: 'moss_amber',
+});
+export const INTELLIGENCE_TIER = 'Medium';
+export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   idle: 'guard',
@@ -245,6 +254,7 @@ function createMaterialPart(rigHandle) {
         const hex = evalCol(color, x, y, z);
         if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, mat);
       };
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
       const rod = (nodes, color, mat = 1) => {
         const fn = typeof color === 'function'
           ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
@@ -273,7 +283,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, clear, rod, loft });
     });
   };
 }
@@ -355,14 +365,24 @@ function buildTreantEliteRig(id = ASSET_ID, ctx = {}) {
   };
 
   const mouth = oralSculpt(HEAD_PROFILE, {
-    hinge: [0, 70.6, 5],
-    lip: () => 71.6,
-    tip: 13,
+    hinge: [0, 71, 5],
+    lip: () => 72,
+    tip: 14,
     baleen: false,
     skin: (x, y, z) => shadeBark(x, y, z, 0),
+    throat: PAL.throat,
     gum: PAL.gum,
     palate: PAL.palate,
     tongue: PAL.tongue,
+  });
+  const oralMeta = Object.freeze({
+    ...mouth.meta,
+    back: 7,
+    tip: 14,
+    throat: PAL.throat,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+    gum: PAL.gum,
   });
 
   const rigHandle = rig(id, VOXEL_SIZE, 'biped', normalizedCtx, {
@@ -370,7 +390,7 @@ function buildTreantEliteRig(id = ASSET_ID, ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: oralMeta,
     lodStep: 2,
   });
 
@@ -473,30 +493,47 @@ function buildTreantEliteRig(id = ASSET_ID, ctx = {}) {
     );
   });
 
-  // 4. HEAD: Gnarled elder treant face, glowing amber eyes & towering stag-antler ancient branch canopy crown
-  partMat('head', 'neck_0', [0, 74, 2], [-24, 67, -14], [24, 104, 18], ({ point, loft }) => {
+  // 4. HEAD: Gnarled elder treant face, vaulted oral palate, Turn 24 eyes & stag-antler canopy crown
+  partMat('head', 'neck_0', [0, 74, 2], [-24, 67, -14], [24, 104, 18], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeBark(x, y, z, 0));
-    loft(HEAD_PROFILE, -7, 14, (x, y, z, v, u, depth) => {
-      if (z >= 5) {
-        const oral = mouth.upper(x, y, z, v, u, depth);
-        if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
-      }
+    loft(HEAD_PROFILE, -7, 14, (x, y, z, v) => {
       if (v > 0.62) return paintMossLush(x, y, z);
       return shadeBark(x, y, z, v);
     });
+
+    // Sealed dark bark throat backing wall behind oral cavity (z = 5..7, y = 68..74)
+    for (let z = 5; z <= 7; z += 1) {
+      for (let y = 68; y <= 74; y += 1) {
+        for (let x = -4; x <= 4; x += 1) {
+          point(x, y, z, PAL.throat, 1);
+        }
+      }
+    }
+    // Vaulted carved bark palate ceiling (z = 8..14) with open maw cavity below
+    for (let z = 8; z <= 14; z += 1) {
+      for (let x = -4; x <= 4; x += 1) {
+        const ax = Math.abs(x);
+        const roofY = 75 - (ax >= 4 ? 5 : ax === 3 ? 4 : ax === 2 ? 3 : ax === 1 ? 1 : 0) - (z >= 13 ? 1 : 0);
+        for (let y = 67; y < roofY; y += 1) clear(x, y, z);
+        point(x, roofY, z, ax <= 2 ? PAL.palate : PAL.gum, 1);
+      }
+    }
 
     // Ancient forest rune etched vertically on forehead
     fillBox(point, 0, 77, 11, 0, 81, 13, [PAL.runeEmerald, 'emissive_rune']);
     point(-1, 79, 12, PAL.runeTeal, 'emissive_rune');
     point(1, 79, 12, PAL.runeTeal, 'emissive_rune');
 
-    // Glowing amber-gold hollow elder treant eyes (`emissive_rune`)
+    // Turn 24 ocular semantic separation: bark orbital rim ('eyelid_skin') & glowing amber eyes ('eye_cornea')
     for (const s of [-1, 1]) {
-      fillBox(point, s * 5 - 1, 75, 9, s * 5 + 1, 77, 11, (x, y, z) => {
-        if (z === 11 && x === s * 5 && y === 76) return [PAL.eyeWhite, 'emissive_rune'];
-        return [PAL.eyeAmber, 'emissive_rune'];
-      });
+      const ex = s * 5;
+      fillBox(point, ex - 1, 74, 9, ex + 1, 74, 11, (x, y, z) => paintBarkDeep(x, y, z), 'eyelid_skin');
+      fillBox(point, ex - 1, 78, 9, ex + 1, 78, 11, (x, y, z) => paintBarkDeep(x, y, z), 'eyelid_skin');
+      point(ex + s * 2, 76, 10, paintBarkDeep(ex + s * 2, 76, 10), 'eyelid_skin');
+      fillBox(point, ex - 1, 75, 9, ex + 1, 77, 11, (x, y, z) => [
+        z === 11 && x === ex && y === 76 ? PAL.eyeWhite : PAL.eyeAmber,
+        'eye_cornea',
+      ], 'eye_cornea');
     }
 
     // STAG-ANTLER ANCIENT BRANCH CANOPY CROWN (sweeping twin boughs + lush emerald/autumn foliage)
@@ -531,15 +568,31 @@ function buildTreantEliteRig(id = ASSET_ID, ctx = {}) {
     fillSphere(point, 0, 88, -1, 6.2, shadeLeaf);
   });
 
-  // 5. JAW: Articulated gnarled bark lower jaw with hanging moss-vine elder beard via oralSculpt
-  partMat('jaw', 'head', [0, 70.6, 5], [-6, 58, 4], [6, 73, 15], ({ point, rod, loft }) => {
-    loft(HEAD_PROFILE, 5, 13, mouth.lower);
+  // 5. JAW: Articulated gnarled bark lower jaw, contoured tongue trough & hanging moss-vine elder beard
+  partMat('jaw', 'head', [0, 71, 5], [-6, 58, 5], [6, 72, 15], ({ point }) => {
+    for (let z = 5; z <= 14; z += 1) {
+      for (let x = -5; x <= 5; x += 1) {
+        const ax = Math.abs(x);
+        if (ax === 5 && z >= 12) continue;
+        if (ax >= 4 || z >= 13) {
+          for (let y = 67; y <= 70; y += 1) {
+            point(x, y, z, y === 70 ? PAL.gum : shadeBark(x, y, z, -0.2), 1);
+          }
+        } else {
+          // Contoured mossy tongue ridge (y=70 center) flanked by recessed lateral trough (y=67)
+          const topY = (ax <= 1 && z >= 6 && z <= 11) ? 70 : (ax === 2 && z >= 7 && z <= 10) ? 68 : 67;
+          for (let y = 67; y <= topY; y += 1) {
+            point(x, y, z, y === topY ? PAL.tongue : shadeBark(x, y, z, -0.3), 1);
+          }
+        }
+      }
+    }
     // Hanging mossy lichen & vine elder beard cascading down from chin
-    fillBox(point, -4, 60, 10, 4, 69, 13, (x, y, z) => {
+    fillBox(point, -4, 60, 10, 4, 67, 13, (x, y, z) => {
       if (Math.abs(x) === 4 && y <= 63) return null;
       if (Math.abs(x) === 3 && y <= 61) return null;
       return y <= 64 ? paintMossVine(x, y, z) : paintMossLush(x, y, z);
-    });
+    }, 1);
   });
 
   // 6..9. MASSIVE ROOT-KNOTTED BOUGH ARMS WITH RUNE CHANNELS & MOSS TENDRILS (strictly L = -X, R = +X)
@@ -755,6 +808,9 @@ export const ASSET_ENTRY = Object.freeze({
   bounds: DEFAULT_BOUNDS,
   colliders: COLLIDERS,
   tags: Object.freeze(['creature', 'fauna', 'treant', 'elite', 'biped', 'deep_forest', 'grove']),
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({
     rigCategory: 'biped',
     sizeTier: 'large',
@@ -764,6 +820,9 @@ export const ASSET_ENTRY = Object.freeze({
     sockets: CREATURE_SOCKETS,
     colliders: COLLIDERS,
     animateStates: Object.freeze(['idle', 'walk', 'run', 'attack', 'attack_stomp', 'roar']),
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentPrimitives: EMERGENT_PRIMITIVES,
   }),
   creatureFamily: CREATURE_FAMILY,
   variantMatrix: VARIANT_MATRIX,

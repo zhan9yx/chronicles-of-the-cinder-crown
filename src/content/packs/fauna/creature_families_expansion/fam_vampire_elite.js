@@ -126,6 +126,15 @@ export const MOTION_PROFILE = Object.freeze({
   recovery: 0.46,
 });
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.85,
+  nightGlow: 0.55,
+  moodTint: 'blood_crimson',
+});
+export const INTELLIGENCE_TIER = 'High';
+export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']);
+
 const UP_VEC = Object.freeze([0, 1, 0]);
 const FWD_VEC = Object.freeze([0, 0, 1]);
 
@@ -406,8 +415,47 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
     draw.loft(NECK_PROFILE, 0, 6, shadeSkin);
   });
 
-  // 4. HEAD (pale moonlit aristocratic vampire face, glowing crimson pupils, fangs, noble hair & ivory-bone crown)
-  part('head', 'neck_0', [0, 91, 3], [-10, 88, -8], [10, 117, 15], (draw) => {
+  // 4. HEAD (pale moonlit aristocratic vampire face, glowing crimson pupils ['eye_cornea'/'eyelid_skin'], fangs & crown)
+  const headMat = (name, parent, pivot, lo, hi, fn) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    const [a, b, c] = lo;
+    model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const point = (x, y, z, col, mat = 1) => {
+        const ix = Math.round(x) - a;
+        const iy = Math.round(y) - b;
+        const iz = Math.round(z) - c;
+        const color = typeof col === 'function' ? col(Math.round(x), Math.round(y), Math.round(z)) : col;
+        if (color) g.set(ix, iy, iz, color, mat);
+      };
+      const rod = (pts, colFn, mat = 1) => {
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [x0, y0, z0, r0] = pts[i];
+          const [x1, y1, z1, r1] = pts[i + 1];
+          const steps = Math.max(4, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 2));
+          for (let k = 0; k <= steps; k++) {
+            const t = k / steps;
+            const cx = x0 + (x1 - x0) * t;
+            const cy = y0 + (y1 - y0) * t;
+            const cz = z0 + (z1 - z0) * t;
+            const r = r0 + (r1 - r0) * t;
+            const ri = Math.ceil(r);
+            for (let dx = -ri; dx <= ri; dx++) {
+              for (let dy = -ri; dy <= ri; dy++) {
+                for (let dz = -ri; dz <= ri; dz++) {
+                  if (dx * dx + dy * dy + dz * dz <= r * r + 0.25) {
+                    point(cx + dx, cy + dy, cz + dz, colFn, mat);
+                  }
+                }
+              }
+            }
+          }
+        }
+      };
+      fn({ point, rod });
+    });
+  };
+
+  headMat('head', 'neck_0', [0, 91, 3], [-10, 88, -8], [10, 117, 15], (draw) => {
     // Sculpted aristocratic head & sharp jawline (y = 89..106, z = -4..12)
     for (let y = 89; y <= 106; y++) {
       const ty = (y - 89) / 17;
@@ -447,13 +495,21 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
     draw.point(-2, 92, 11, PAL.fangWhite);
     draw.point(2, 92, 11, PAL.fangWhite);
 
-    // Glowing crimson vampire pupils beneath sharp dark brows (y = 98..100, z = 10..11)
+    // Glowing crimson vampire eyes ('eye_cornea') framed by orbital eyelid rims ('eyelid_skin') (y = 98..100, z = 10..11)
     for (const s of [-1, 1]) {
-      draw.point(s * 3, 99, 10, PAL.bloodGlow);
-      draw.point(s * 3, 99, 11, PAL.bloodCore);
-      draw.point(s * 2, 99, 10, PAL.bloodGem);
-      draw.point(s * 3, 100, 11, PAL.bootBlack);
-      draw.point(s * 2, 100, 11, PAL.bootBlack);
+      // Orbital eyelid rim & brow ('eyelid_skin')
+      draw.point(s * 3, 100, 11, PAL.bootBlack, 'eyelid_skin');
+      draw.point(s * 2, 100, 11, PAL.bootBlack, 'eyelid_skin');
+      draw.point(s * 4, 100, 10, PAL.bootBlack, 'eyelid_skin');
+      draw.point(s * 4, 99, 10, paleShadePaint(s * 4, 99, 10), 'eyelid_skin');
+      draw.point(s * 3, 98, 10, paleShadePaint(s * 3, 98, 10), 'eyelid_skin');
+      draw.point(s * 2, 98, 10, paleShadePaint(s * 2, 98, 10), 'eyelid_skin');
+      draw.point(s * 3, 98, 11, paleShadePaint(s * 3, 98, 11), 'eyelid_skin');
+      // Glowing crimson cornea ('eye_cornea')
+      draw.point(s * 3, 99, 10, PAL.bloodGlow, 'eye_cornea');
+      draw.point(s * 3, 99, 11, PAL.bloodCore, 'eye_cornea');
+      draw.point(s * 2, 99, 10, PAL.bloodGem, 'eye_cornea');
+      draw.point(s * 2, 99, 11, PAL.bloodGlow, 'eye_cornea');
     }
 
     // Spired Gothic ivory-bone & gold crown headdress atop the brow (y = 105..116)
@@ -784,12 +840,18 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   }),
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({
     rigCategory: 'biped',
     sizeTier: 'medium',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'vampire',
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentPrimitives: EMERGENT_PRIMITIVES,
     sockets: CREATURE_SOCKETS,
     colliders: COLLIDERS,
     animateStates: Object.freeze(['idle', 'walk', 'run', 'attack', 'roar']),

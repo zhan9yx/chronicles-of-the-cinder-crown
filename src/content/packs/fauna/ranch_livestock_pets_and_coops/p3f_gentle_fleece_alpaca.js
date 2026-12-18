@@ -70,6 +70,17 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 
 // Padded two-toed foot pivot sits at y = 6 voxels (0.096m); sole rests flush at y = 0.
 // Head pivot sits at [0, 74, 30]; snout tip sits at [0, 65, 55] -> local [0, -9, 25] vox.
+export const eyeProfile = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: 0.12,
+  moodTint: Object.freeze([0.28, 0.20, 0.14]),
+});
+
+export const intelligenceTier = 'Low';
+
+export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
 export const motionFit = Object.freeze({
   version: 1,
   preset: 'ungulate',
@@ -276,6 +287,33 @@ function shadeTail(x, y, z, v) {
   return h > 0.55 ? PALETTE.fleeceApricot : PALETTE.fleeceCream;
 }
 
+function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey) => (
+      matKey === undefined ? g.set(x - a, y - b, z - c, color) : g.set(x - a, y - b, z - c, color, matKey)
+    );
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, rod, loft, grid: g });
+  });
+}
+
 function sculptCamelidFoot(draw, cx, cz) {
   // Pastern collar connecting cleanly down from lower cannon
   draw.rod(
@@ -330,7 +368,7 @@ export function buildVisual(ctx = {}) {
 
   const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
     oral: mouth.meta,
-    jointLimits: ALPACA_JOINT_LIMITS,
+    limits: ALPACA_JOINT_LIMITS,
     motionProfile,
     motionFit,
     availableActions,
@@ -446,7 +484,7 @@ export function buildVisual(ctx = {}) {
 
   // 6. Head: cheek housing before loft (OralSculpt zero-leak rule), cloud topknot, gentle eyes
   const headPlug = loftSocketPlug(headProfile, 30, -1, 0.44, 2);
-  part('head', 'neck_1', [0, 74, 30], [-10, 62, 23], [10, 86, 57], (draw) => {
+  sculptMatBone(model, 'head', 'neck_1', [0, 74, 30], [-10, 62, 23], [10, 86, 57], (draw) => {
     // Cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
     draw.rod([[-5.6, 72.5, 32.0, 4.2], [5.6, 72.5, 32.0, 4.2]], PALETTE.fleeceOatmeal);
     headPlug.draw(draw.loft, PALETTE.fleeceCream);
@@ -469,14 +507,25 @@ export function buildVisual(ctx = {}) {
       PALETTE.fleeceCream,
     );
 
-    // Gentle glossy dark eyes with warm brow rim and bright specular corner
+    // Gentle glossy dark eyes tucked flush onto skull contour (x = +/-5, backed at x = +/-4, y = 73..75, z = 39..41)
     for (const s of [-1, 1]) {
-      draw.point(s * 6, 75, 38, PALETTE.eyeDark);
-      draw.point(s * 6, 75, 39, PALETTE.eyeDark);
-      draw.point(s * 6, 76, 38, PALETTE.eyeDark);
-      draw.point(s * 6, 76, 39, PALETTE.sclera);
-      draw.point(s * 6, 77, 38, PALETTE.eyeRim);
-      draw.point(s * 6, 77, 39, PALETTE.eyeRim);
+      // Dark orbital backing socket inside skull wall
+      for (let z = 39; z <= 41; z += 1) {
+        for (let y = 73; y <= 75; y += 1) {
+          draw.point(s * 4, y, z, PALETTE.eyeRim, 'eyelid_skin');
+        }
+      }
+      // Glossy dark eye cornea + front-upper specular catchlight flush on orbital curve
+      draw.point(s * 5, 73, 39, PALETTE.eyeDark, 'eye_cornea');
+      draw.point(s * 5, 73, 40, PALETTE.eyeDark, 'eye_cornea');
+      draw.point(s * 5, 73, 41, PALETTE.eyeDark, 'eye_cornea');
+      draw.point(s * 5, 74, 39, PALETTE.eyeDark, 'eye_cornea');
+      draw.point(s * 5, 74, 40, PALETTE.eyeDark, 'eye_cornea');
+      draw.point(s * 5, 74, 41, PALETTE.sclera, 'eye_cornea');
+      // Soft upper eyelid rim seated on orbital arch
+      draw.point(s * 5, 75, 39, PALETTE.eyeRim, 'eyelid_skin');
+      draw.point(s * 5, 75, 40, PALETTE.eyeRim, 'eyelid_skin');
+      draw.point(s * 5, 75, 41, PALETTE.eyeRim, 'eyelid_skin');
     }
   });
 
@@ -670,7 +719,13 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile,
   motionFit,
   availableActions,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   creatureMeta: Object.freeze({
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
     rigCategory: 'quadruped',
     sizeTier: 'medium_herd_predator',
     bodySizeM: 1.42,

@@ -384,6 +384,30 @@ function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(model);
+  const partWithMat = (name, parent, pivot, lo, hi, drawFn) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+      const rod = (nodes, color) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      drawFn({ point, rod, loft });
+    });
+  };
 
   // 1. PELVIS (heavy scaled waist, molten-gold battle belt & tasset plates, y = 37..55)
   part('pelvis', 'root', [0, 46, 0], [-16, 35, -13], [16, 57, 13], (draw) => {
@@ -458,18 +482,27 @@ function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD (fierce dragonkin skull, towering forked crown dragon horns, glowing volcanic eyes, oralSculpt upper jaw)
-  part('head', 'neck_0', [0, 96, 8], [-18, 82, -16], [18, 122, 36], (draw) => {
+  partWithMat('head', 'neck_0', [0, 96, 8], [-18, 82, -16], [18, 122, 36], (draw) => {
     // Transverse cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
     draw.rod([[-6.6, 94.5, 10.0, 4.4], [6.6, 94.5, 10.0, 4.4]], () => scaleCrimsonDeepPaint(0, 94, 10));
     headPlug.draw(draw.loft, () => scaleCrimsonDeepPaint(0, 96, 8));
     draw.loft(HEAD_PROFILE, 4, 34, mouth.upper);
 
-    // Fierce glowing volcanic slit-pupil eyes & armored brow ridges
+    // Fierce glowing volcanic slit-pupil eyes ('eye_cornea') framed by 'eyelid_skin' orbital rim
     for (const s of [-1, 1]) {
-      draw.point(s * 7, 98, 14, PAL.eyeEmber);
-      draw.point(s * 7, 98, 15, PAL.eyeCore);
-      draw.point(s * 7, 99, 14, PAL.eyeSlit);
-      draw.point(s * 7, 99, 15, PAL.eyeEmber);
+      const ex = s * 7;
+      for (const ez of [13, 14, 15, 16]) {
+        draw.point(ex, 100, ez, scaleObsidianPaint(ex, 100, ez), 'eyelid_skin');
+        draw.point(ex, 97, ez, scaleCrimsonDeepPaint(ex, 97, ez), 'eyelid_skin');
+      }
+      for (const ey of [98, 99]) {
+        draw.point(ex, ey, 13, scaleObsidianPaint(ex, ey, 13), 'eyelid_skin');
+        draw.point(ex, ey, 16, scaleObsidianPaint(ex, ey, 16), 'eyelid_skin');
+      }
+      draw.point(ex, 98, 14, PAL.eyeEmber, 'eye_cornea');
+      draw.point(ex, 98, 15, PAL.eyeCore, 'eye_cornea');
+      draw.point(ex, 99, 14, PAL.eyeSlit, 'eye_cornea');
+      draw.point(ex, 99, 15, PAL.eyeEmber, 'eye_cornea');
       // Heavy sweeping obsidian brow horn-ridge
       draw.rod(
         [
@@ -934,12 +967,18 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   }),
+  eyeProfile: Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.8, nightGlow: 0.45, moodTint: 'molten_gold' }),
+  intelligenceTier: 'High',
+  emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']),
   creatureMeta: Object.freeze({
     rigCategory: 'biped',
     sizeTier: 'large',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'dragonkin',
+    eyeProfile: Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.8, nightGlow: 0.45, moodTint: 'molten_gold' }),
+    intelligenceTier: 'High',
+    emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']),
     sockets: CREATURE_SOCKETS,
     colliders: COLLIDERS,
     animateStates: Object.freeze(['idle', 'walk', 'run', 'attack', 'roar']),

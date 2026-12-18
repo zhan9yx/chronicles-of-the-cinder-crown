@@ -93,6 +93,71 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.34,
+  moodTint: Object.freeze([0.92, 0.36, 0.14]),
+});
+
+export const intelligenceTier = 'Medium';
+
+export const emergentActions = Object.freeze([
+  'doze',
+  'sleep',
+  'dance',
+  'tantrum',
+  'flee_panic',
+]);
+
+const UP_AXIS = Object.freeze([0, 1, 0]);
+const FWD_AXIS = Object.freeze([0, 0, 1]);
+
+// Foot pivots sit at [+/-9, 6, 0] vox; flat war-boot soles rest at y = 0 (-6 vox), mid-sole at z = +3 vox.
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -6 * VOXEL_SIZE_METERS, 3 * VOXEL_SIZE_METERS]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -6 * VOXEL_SIZE_METERS, 3 * VOXEL_SIZE_METERS]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, 6 * VOXEL_SIZE_METERS, 15 * VOXEL_SIZE_METERS]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'back',
+      bone: 'torso',
+      at: Object.freeze([0, 0.361, -0.228]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'seat',
+      bone: 'pelvis',
+      at: Object.freeze([0, -4 * VOXEL_SIZE_METERS, -2 * VOXEL_SIZE_METERS]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+});
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   idle: 'forage',
@@ -361,6 +426,7 @@ function buildOrcCampRaiderRig(id, ctx = {}) {
     lodStep: 2,
     oral: ORAL_META,
     motionProfile: MOTION_PROFILE,
+    motionFit: MOTION_FIT,
     availableActions: AVAILABLE_ACTIONS,
     solve(n, t, clip) {
       if (clip === 'roar') {
@@ -624,8 +690,11 @@ function buildOrcCampRaiderRig(id, ctx = {}) {
         ],
         orcCallusTone
       );
-      box(s * 4, 92, 12, s * 6, 93, 13, EYE_GLOW_HEX);
-      box(s * 5, 92, 13, s * 5, 93, 13, EYE_PUPIL_HEX);
+      clear(s * 3, 91, 14, s * 7, 94, 17);
+      box(s * 3, 91, 13, s * 7, 91, 14, orcCallusTone, 'eyelid_skin');
+      box(s * 3, 94, 13, s * 7, 94, 14, orcCallusTone, 'eyelid_skin');
+      box(s * 4, 92, 13, s * 6, 93, 14, EYE_GLOW_HEX, 'eye_cornea');
+      box(s * 5, 92, 14, s * 5, 93, 14, EYE_PUPIL_HEX, 'eye_cornea');
     }
 
     // Coarse braided orc warrior scalp lock / bristle crest
@@ -1181,9 +1250,16 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   creatureFamily: CREATURE_FAMILY,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   creatureMeta: Object.freeze({
     rigCategory: 'biped',
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
     sizeTier: 'medium',
     voxelSizeMeters: VOXEL_SIZE_METERS,
     plainNamingVerified: true,

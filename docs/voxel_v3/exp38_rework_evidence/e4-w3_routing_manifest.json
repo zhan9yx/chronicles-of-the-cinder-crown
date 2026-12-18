@@ -1,0 +1,76 @@
+{
+  "wave": "E4-W3",
+  "baselineSha": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "packId": "pack_fauna_creature_families_expansion",
+  "assignedIds": [
+    "cfam_giant_rat_base",
+    "cfam_giant_rat_elite",
+    "cfam_goatman_base",
+    "cfam_goatman_elite",
+    "cfam_griffin_base",
+    "cfam_griffin_elite",
+    "cfam_harpy_base",
+    "cfam_harpy_elite"
+  ],
+  "manifestIds": [
+    "cfam_giant_rat_base",
+    "cfam_giant_rat_elite",
+    "cfam_goatman_base",
+    "cfam_goatman_elite",
+    "cfam_griffin_base",
+    "cfam_griffin_elite",
+    "cfam_harpy_base",
+    "cfam_harpy_elite"
+  ],
+  "antiDriftPass": true,
+  "entries": [
+    {
+      "id": "cfam_giant_rat_base",
+      "familyId": "giant_rat",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_giant_rat_base.js"
+    },
+    {
+      "id": "cfam_giant_rat_elite",
+      "familyId": "giant_rat",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_giant_rat_elite.js"
+    },
+    {
+      "id": "cfam_goatman_base",
+      "familyId": "goatman",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_goatman_base.js"
+    },
+    {
+      "id": "cfam_goatman_elite",
+      "familyId": "goatman",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_goatman_elite.js"
+    },
+    {
+      "id": "cfam_griffin_base",
+      "familyId": "griffin",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_griffin_base.js"
+    },
+    {
+      "id": "cfam_griffin_elite",
+      "familyId": "griffin",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_griffin_elite.js"
+    },
+    {
+      "id": "cfam_harpy_base",
+      "familyId": "harpy",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_harpy_base.js"
+    },
+    {
+      "id": "cfam_harpy_elite",
+      "familyId": "harpy",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_harpy_elite.js"
+    }
+  ]
+}

@@ -69,6 +69,22 @@ export const availableActions = Object.freeze([
   'death',
 ]);
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.45,
+  moodTint: Object.freeze([0.95, 0.72, 0.22]),
+});
+
+export const intelligenceTier = 'Low';
+
+export const emergentActions = Object.freeze([
+  'doze',
+  'sleep',
+  'tantrum',
+  'flee_panic',
+]);
+
 const UP_VEC = Object.freeze([0, 1, 0]);
 const FWD_VEC = Object.freeze([0, 0, 1]);
 
@@ -277,6 +293,33 @@ function sculptFelineMitten(draw, cx, cz) {
   }
 }
 
+function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey) => (
+      matKey === undefined ? g.set(x - a, y - b, z - c, color) : g.set(x - a, y - b, z - c, color, matKey)
+    );
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, rod, loft, grid: g });
+  });
+}
+
 export function buildVisual(ctx = {}) {
   const mouth = oralSculpt(headProfile, {
     hinge: [0, 39, 24],
@@ -303,7 +346,7 @@ export function buildVisual(ctx = {}) {
 
   const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
     oral: mouth.meta,
-    jointLimits: TABBY_JOINT_LIMITS,
+    limits: TABBY_JOINT_LIMITS,
     motionProfile,
     motionFit,
     availableActions,
@@ -393,20 +436,26 @@ export function buildVisual(ctx = {}) {
 
   // 5. Head: rounded compact feline skull, M-mark, golden-amber eyes, tucked oral cavity
   const headPlug = loftSocketPlug(headProfile, 22, -1, 0.42, 2);
-  part('head', 'neck_0', [0, 41, 22], [-10, 34, 14], [10, 52, 36], (draw) => {
+  sculptMatBone(model, 'head', 'neck_0', [0, 41, 22], [-10, 34, 14], [10, 52, 36], (draw) => {
     // Cheek/jowl housing rod BEFORE headPlug & draw.loft
     draw.rod([[-5.2, 40.2, 23.5, 4.0], [5.2, 40.2, 23.5, 4.0]], PALETTE.tabbyOrange);
     headPlug.draw(draw.loft, PALETTE.tabbyOrange);
     draw.loft(headProfile, 16, 34, shadeUpperHead);
 
-    // Bright golden-amber feline eyes with crisp vertical slit pupil facing forward-outward
+    // Bright golden-amber feline eyes (eye_cornea) with sculpted orbital rims (eyelid_skin)
     for (const s of [-1, 1]) {
-      draw.point(s * 6, 43, 28, PALETTE.eyeAmber);
-      draw.point(s * 6, 44, 28, PALETTE.eyeGold);
-      draw.point(s * 5, 43, 29, PALETTE.eyeDark);
-      draw.point(s * 5, 44, 29, PALETTE.eyeDark);
-      draw.point(s * 4, 43, 30, PALETTE.eyeAmber);
-      draw.point(s * 4, 44, 30, PALETTE.eyeGold);
+      draw.point(s * 6, 45, 28, PALETTE.tabbyStripe, 'eyelid_skin');
+      draw.point(s * 5, 45, 29, PALETTE.tabbyStripe, 'eyelid_skin');
+      draw.point(s * 4, 45, 30, PALETTE.tabbyStripe, 'eyelid_skin');
+      draw.point(s * 6, 42, 28, PALETTE.tabbyOrange, 'eyelid_skin');
+      draw.point(s * 5, 42, 29, PALETTE.tabbyOrange, 'eyelid_skin');
+      draw.point(s * 4, 42, 30, PALETTE.tabbyOrange, 'eyelid_skin');
+      draw.point(s * 6, 43, 28, PALETTE.eyeAmber, 'eye_cornea');
+      draw.point(s * 6, 44, 28, PALETTE.eyeGold, 'eye_cornea');
+      draw.point(s * 5, 43, 29, PALETTE.eyeDark, 'eye_cornea');
+      draw.point(s * 5, 44, 29, PALETTE.eyeDark, 'eye_cornea');
+      draw.point(s * 4, 43, 30, PALETTE.eyeAmber, 'eye_cornea');
+      draw.point(s * 4, 44, 30, PALETTE.eyeGold, 'eye_cornea');
     }
     // Crisp pink button nose tip
     draw.point(0, 40, 34, PALETTE.nosePink);
@@ -616,6 +665,9 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile,
   motionFit,
   availableActions,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   creatureMeta: Object.freeze({
     rigCategory: 'quadruped',
     sizeTier: 'small_fauna',
@@ -627,6 +679,9 @@ export const ASSET_ENTRY = Object.freeze({
     dietType: 'predator',
     plainNamingVerified: true,
     animateStates: availableActions,
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
   }),
   createInstance,
   createArchetypeMeta,

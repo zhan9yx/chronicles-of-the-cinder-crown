@@ -160,6 +160,23 @@ export const motionFit = Object.freeze({
   ]),
 });
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.25,
+  moodTint: 'emerald_dew',
+});
+
+export const INTELLIGENCE_TIER = 'High';
+
+export const EMERGENT_PRIMITIVES = Object.freeze([
+  'doze',
+  'sleep',
+  'dance',
+  'tantrum',
+  'flee_panic',
+]);
+
 // Paint shaders (ALWAYS invoked immediately with (x, y, z) to produce integer hex colors)
 const heartwoodDarkPaint = paint('timber', 0x4a3121);
 const heartwoodWarmPaint = paint('timber', 0x6b472f);
@@ -327,6 +344,19 @@ function buildDryadEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(model);
+  const partMat = (name, parent, pivot, lo, hi, draw) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+      const rod = (nodes, color) =>
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+          { color, stepsPerSeg: 44 },
+        );
+      draw({ point, rod });
+    });
+  };
 
   // 1. PELVIS (woven heartwood vine sash & layered blooming petal-and-leaf long gown, y = 26..54)
   part('pelvis', 'root', [0, 46, 0], [-15, 25, -12], [15, 56, 12], (draw) => {
@@ -428,7 +458,7 @@ function buildDryadEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD (serene woodland dryad visage, luminous emerald eyes, leafy hair & towering blooming branch-antler crown)
-  part('head', 'neck_0', [0, 91, 3], [-22, 88, -12], [22, 125, 18], (draw) => {
+  partMat('head', 'neck_0', [0, 91, 3], [-22, 88, -12], [22, 125, 18], (draw) => {
     // Graceful dryad head sculpted in birch-pale skin & lush living leaf tresses (y = 89..106, z = -4..11)
     for (let y = 89; y <= 106; y++) {
       const ty = (y - 89) / 17;
@@ -460,9 +490,16 @@ function buildDryadEliteRig(id = ASSET_ID, ctx = {}) {
       draw.point(x, 93, 10, PAL.lipRose);
     }
     for (const s of [-1, 1]) {
-      draw.point(s * 3, 98, 10, PAL.eyeGlow);
-      draw.point(s * 3, 98, 11, PAL.eyeCore);
-      draw.point(s * 2, 98, 10, PAL.coreEmerald);
+      // Eyelid / orbital rim voxels ('eyelid_skin') framing luminous emerald cornea ('eye_cornea')
+      draw.point(s * 2, 99, 10, leafDeepPaint(s * 2, 99, 10), 'eyelid_skin');
+      draw.point(s * 3, 99, 10, leafDeepPaint(s * 3, 99, 10), 'eyelid_skin');
+      draw.point(s * 4, 99, 10, leafDeepPaint(s * 4, 99, 10), 'eyelid_skin');
+      draw.point(s * 4, 98, 10, birchShadePaint(s * 4, 98, 10), 'eyelid_skin');
+      draw.point(s * 2, 97, 10, birchShadePaint(s * 2, 97, 10), 'eyelid_skin');
+      draw.point(s * 3, 97, 10, birchShadePaint(s * 3, 97, 10), 'eyelid_skin');
+      draw.point(s * 3, 98, 10, PAL.eyeGlow, 'eye_cornea');
+      draw.point(s * 3, 98, 11, PAL.eyeCore, 'eye_cornea');
+      draw.point(s * 2, 98, 10, PAL.coreEmerald, 'eye_cornea');
     }
 
     // Lush blooming branch-antler crown soaring above the dryad's brow (y = 104..123, x = -20..+20)
@@ -812,12 +849,18 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   }),
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({
     rigCategory: 'biped',
     sizeTier: 'medium',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'dryad',
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentPrimitives: EMERGENT_PRIMITIVES,
     sockets: CREATURE_SOCKETS,
     colliders: COLLIDERS,
     animateStates: Object.freeze(['idle', 'walk', 'run', 'attack', 'special']),

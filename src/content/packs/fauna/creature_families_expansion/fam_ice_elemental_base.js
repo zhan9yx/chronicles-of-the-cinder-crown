@@ -1,22 +1,18 @@
 /**
  * @file src/content/packs/fauna/creature_families_expansion/fam_ice_elemental_base.js
- * Session 5 Phase 4 - Wave P4F09 (Ice Elemental Base / Frost Crystal Spirit).
+ * Session 5 Phase 4 - Wave P4F09 / E4-W4 (Ice Elemental Base / Frost Crystal Spirit).
  *
  * Implements the V3.2 Mastercraft articulated floating-ethereal model for the
  * ice elemental family (`ice_elemental` / `cfam_ice_elemental_base`):
  * - Glacial crystal spirit (`icefield` / `snow_pass` / `dungeon`) rising from a
  *   spiraling frost-mist crystal vortex pillar grounded flush at y = 0 across
  *   both LOD0 and LOD1 (`tail_0`, `tail_1`).
- * - Direct Skill 13 multi-material mesh buffer bindings:
- *   - `translucent_crystal`: faceted glacial ice body, angular crystal chestplate,
- *     orbiting frost-shard ring, icicle shoulder spires, and crystalline claws.
- *   - `emissive_rune`: luminous suspended frost-heart crystal core, glowing chest
- *     rune fissures, piercing ice-blue eyes, crown tips, and vortex rune bands.
- *   - `matte_voxel`: packed rime-snow crust, permafrost collar, and frosted cuff
- *     plates for crisp opaque contrast.
- * - Strictly mirrored `L = -X, R = +X`, wired with `JointConstraints`
- *   (`jointLimits`) and `MOTION_FIT` (`preset: 'gel'`), with pure voxel-sculpted
- *   visage and zero condyle helpers.
+ * - True `floating_ethereal` rig with independent orbiting crystal shards
+ *   (`shard_L`, `shard_R`) tethered by translucent frost arcs and anti-phase
+ *   `special` charge/release motion.
+ * - Direct Skill 13 multi-material mesh buffer bindings (`translucent_crystal`,
+ *   `emissive_rune`, `matte_voxel`) plus Turn 24 semantic ocular separation
+ *   (`eye_cornea`, `eyelid_skin`) on `head`.
  */
 
 import {
@@ -64,6 +60,15 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'roar',
   'death',
 ]);
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: 0.0,
+  nightGlow: 0.92,
+  moodTint: 'glacial_cyan',
+});
+export const INTELLIGENCE_TIER = 'Instinct';
+export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'flee_panic']);
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'floating_ethereal',
@@ -158,7 +163,7 @@ export const VARIANT_MATRIX = Object.freeze({
     Object.freeze({
       key: 'common_base_plain',
       look: Object.freeze({ familyId: 'ice_elemental', rank: 'common', specialty: null, form: 'base', regional: null }),
-      structuralSummary: 'Glacial ice elemental with translucent faceted ice chestplate, suspended cyan frost-heart core, orbiting crystal shard ring, frost-claw arms, and grounded rime-vortex pillar.',
+      structuralSummary: 'Glacial ice elemental with translucent faceted ice chestplate, suspended cyan frost-heart core, tethered orbiting crystal shards, frost-claw arms, and grounded rime-vortex pillar.',
     }),
     Object.freeze({
       key: 'common_crystal_crown_plain',
@@ -201,6 +206,8 @@ const ICE_ELEMENTAL_JOINT_LIMITS = Object.freeze({
   arm_R_upper: jointLimits('shoulder', false, { rx: [-1.24, 0.90], ry: [-0.48, 0.48], rz: [-0.32, 0.66] }),
   arm_L_lower: jointLimits('elbow', false, { rx: [-1.28, 0.22], ry: [-0.26, 0.26], rz: [-0.20, 0.20] }),
   arm_R_lower: jointLimits('elbow', false, { rx: [-1.28, 0.22], ry: [-0.26, 0.26], rz: [-0.20, 0.20] }),
+  shard_L: jointLimits('shard_L', false, { rx: [-0.40, 0.40], ry: [-0.52, 0.52], rz: [-0.40, 0.40] }),
+  shard_R: jointLimits('shard_R', false, { rx: [-0.40, 0.40], ry: [-0.52, 0.52], rz: [-0.40, 0.40] }),
 });
 
 // Paint shaders (ALWAYS evaluated immediately via fn(x, y, z) to return pure hex integers)
@@ -220,6 +227,7 @@ const PAL = Object.freeze({
   coreGlare: 0xf0ffff,
   auroraGlare: 0xede6ff,
   abyssIce: 0x16324f,
+  browIce: 0x29527a,
 });
 
 function resolveLook(ctx = {}) {
@@ -256,7 +264,7 @@ function makeMaterialSculptor(boneFn) {
           : null;
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-          { color: typeof color === 'number' ? color : 0x6ecdf2, colorFn, matKey, stepsPerSeg: 44 },
+          { color: typeof color === 'number' ? color : 0x6ecdf2, colorFn, matKey, stepsPerSeg: 36 },
         );
       };
       const box = (x0, y0, z0, x1, y1, z1, colFn, matKey = 'matte_voxel') => {
@@ -287,11 +295,15 @@ function applyIceElementalMotion(n, t, clip) {
   const hover = a === 'death' ? 0 : 1.0;
 
   if (n.name === 'tail_0') {
-    n.rotation.y += 0.22 * Math.sin(t * 2.1) * hover;
+    n.rotation.y += 0.18 * Math.sin(t * 2.1) * hover;
     n.rotation.z += 0.08 * Math.cos(t * 1.9) * hover;
   } else if (n.name === 'tail_1') {
-    n.rotation.y += 0.30 * Math.sin(t * 2.1 - 0.7) * hover;
-    n.rotation.z += 0.12 * Math.cos(t * 1.9 - 0.5) * hover;
+    n.rotation.y += 0.24 * Math.sin(t * 2.1 - 0.7) * hover;
+    n.rotation.z += 0.11 * Math.cos(t * 1.9 - 0.5) * hover;
+  } else if (n.name === 'shard_L' || n.name === 'shard_R') {
+    const sign = n.name === 'shard_L' ? -1 : 1;
+    n.rotation.y += sign * 0.16 * Math.sin(t * 2.4) * hover;
+    n.rotation.z += sign * 0.10 * Math.cos(t * 2.0) * hover;
   }
 
   if (a === 'attack_claw_l') {
@@ -304,17 +316,22 @@ function applyIceElementalMotion(n, t, clip) {
     if (n.name === 'arm_R_upper') n.rotation.x -= 0.72 * s;
     if (n.name === 'arm_R_lower') n.rotation.x -= 0.50 * s;
     if (n.name === 'torso') n.rotation.y -= 0.22 * s;
-  } else if (a === 'attack_breath' || a === 'special' || a === 'roar') {
-    const pulse = Math.max(0, Math.sin(t * Math.PI * 1.8));
-    if (n.name === 'torso') n.rotation.x -= 0.14 * pulse;
-    if (n.name === 'head') n.rotation.x -= 0.18 * pulse;
+  } else if (a === 'special' || a === 'attack_breath' || a === 'roar') {
+    // Anti-phase charge/release burst for floating_ethereal frost spirit
+    const charge = Math.sin(t * Math.PI * 2.0);
+    const pulse = 0.5 + 0.5 * charge;
+    if (n.name === 'torso') n.rotation.x -= 0.16 * pulse;
+    if (n.name === 'head') n.rotation.x -= 0.20 * pulse;
     if (n.name === 'arm_L_upper') {
-      n.rotation.z -= 0.42 * pulse;
-      n.rotation.x -= 0.30 * pulse;
-    }
-    if (n.name === 'arm_R_upper') {
-      n.rotation.z += 0.42 * pulse;
-      n.rotation.x -= 0.30 * pulse;
+      n.rotation.z -= 0.44 * pulse;
+      n.rotation.x -= 0.48 * pulse;
+    } else if (n.name === 'arm_R_upper') {
+      n.rotation.z += 0.44 * pulse;
+      n.rotation.x -= 0.48 * pulse;
+    } else if (n.name === 'shard_L' || n.name === 'shard_R') {
+      const sign = n.name === 'shard_L' ? -1 : 1;
+      n.rotation.y += sign * 0.46 * Math.sin(t * 5.0);
+      n.rotation.z += sign * 0.30 * Math.cos(t * 5.0);
     }
   } else if (a === 'attack_stomp' || a === 'attack_charge') {
     const slam = Math.max(0, Math.sin(t * Math.PI * 2.2));
@@ -342,7 +359,7 @@ export function buildIceElementalBaseRig(id = ASSET_ID, ctx = {}) {
 
   const rigCtx = { ...ctx, lodLevel };
 
-  const kernel = rig(id, vs, 'biped', rigCtx, {
+  const kernel = rig(id, vs, 'floating_ethereal', rigCtx, {
     oral: ORAL_META,
     limits: ICE_ELEMENTAL_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
@@ -354,100 +371,70 @@ export function buildIceElementalBaseRig(id = ASSET_ID, ctx = {}) {
 
   const bone = makeMaterialSculptor(kernel.bone);
 
-  // 1. Pelvis: faceted crystal waist prism + suspended orbiting frost-shard ring
-  bone('pelvis', 'root', [0, 32, 0], [-16, 23, -16], [16, 40, 16], ({ box, rod }) => {
-    // Inner luminous frost conduit (`emissive_rune`)
+  // 1. Pelvis: faceted crystal waist prism + inner frost conduit (overlaps tail_0 & torso)
+  bone('pelvis', 'root', [0, 32, 0], [-10, 24, -10], [10, 42, 10], ({ box, rod }) => {
     rod(
       [
-        [0, 24, 0, 3.0],
-        [0, 32, 0, 4.2],
-        [0, 39, 0, 4.8],
+        [0, 25, 0, 4.4],
+        [0, 33, 0, 5.2],
+        [0, 41, 0, 6.2],
       ],
       (x, y, z) => (Math.abs(x) + Math.abs(z) <= 2 ? runeWhite(x, y, z) : runeGlow(x, y, z)),
       'emissive_rune',
     );
 
     // Outer hexagonal translucent crystal waist shell (`translucent_crystal`)
-    box(-8, 25, -8, 8, 39, 8, (x, y, z) => {
-      const t = (y - 25) / 14;
-      const rad = 4.6 + t * 2.8;
+    box(-8, 25, -8, 8, 40, 8, (x, y, z) => {
+      const t = (y - 25) / 15;
+      const rad = 5.0 + t * 2.8;
       const hex = Math.max(Math.abs(x), Math.abs(x) * 0.5 + Math.abs(z) * 0.866);
-      if (hex < rad - 2.1 || hex > rad) return null;
+      if (hex < rad - 2.0 || hex > rad) return null;
       return [hex > rad - 0.9 ? iceEdge(x, y, z) : iceBody(x, y, z), 'translucent_crystal'];
     }, 'translucent_crystal');
-
-    // Orbiting detached frost-crystal shard ring around waist (`translucent_crystal` + `emissive_rune` cores)
-    const ringRadius = isCrowned ? 12.6 : 11.4;
-    const shardCount = 6;
-    for (let i = 0; i < shardCount; i += 1) {
-      const ang = (i / shardCount) * Math.PI * 2 + 0.25;
-      const cx = Math.round(Math.cos(ang) * ringRadius);
-      const cz = Math.round(Math.sin(ang) * ringRadius);
-      const cy = 32 + (i % 2 === 0 ? 2 : -2);
-      box(cx - 2, cy - 3, cz - 2, cx + 2, cy + 3, cz + 2, (x, y, z) => {
-        const dy = Math.abs(y - cy);
-        const hr = Math.max(0.6, 2.1 - dy * 0.55);
-        if (Math.abs(x - cx) + Math.abs(z - cz) > hr) return null;
-        if (dy === 0 && x === cx && z === cz) return [runeGlow(x, y, z), 'emissive_rune'];
-        return [dy >= 2 ? iceEdge(x, y, z) : iceBody(x, y, z), 'translucent_crystal'];
-      }, 'translucent_crystal');
-    }
   });
 
-  // 2. Tail_0: upper tapering crystalline frost column with spiral rune ribbon
-  bone('tail_0', 'pelvis', [0, 26, 0], [-10, 12, -10], [10, 27, 10], ({ box, rod }) => {
+  // 2. Tail_0: upper tapering crystalline frost column (overlaps pelvis & tail_1)
+  bone('tail_0', 'pelvis', [0, 26, 0], [-8, 11, -8], [8, 29, 8], ({ rod }) => {
     rod(
       [
-        [0, 26, 0, 5.2],
-        [0, 19, -0.5, 4.1],
-        [0, 12, 0.5, 3.2],
+        [0, 28, 0, 5.4],
+        [0, 20, -0.4, 4.4],
+        [0, 12, 0.4, 3.8],
       ],
-      (x, y, z) => (((x + y + z) & 3) === 0 ? iceDeep(x, y, z) : iceBody(x, y, z)),
+      (x, y, z) => (y >= 22 ? iceBody(x, y, z) : iceDeep(x, y, z)),
       'translucent_crystal',
     );
-
-    box(-7, 13, -7, 7, 26, 7, (x, y, z) => {
-      const ang = Math.atan2(z, x);
-      const spiral = Math.sin(ang * 2 + y * 0.42);
-      const r = Math.hypot(x, z);
-      const targetR = 3.2 + ((y - 12) / 14) * 2.4;
-      if (spiral < 0.72 || Math.abs(r - targetR) > 1.1) return null;
-      return [runeGlow(x, y, z), 'emissive_rune'];
-    }, 'emissive_rune');
   });
 
   // 3. Tail_1: lower frost-mist ice vortex pillar grounded STRICTLY flush at y = 0 (both LOD0 & LOD1)
-  bone('tail_1', 'tail_0', [0, 13, 0], [-12, 0, -12], [12, 14, 12], ({ box, rod }) => {
+  bone('tail_1', 'tail_0', [0, 13, 0], [-11, 0, -11], [11, 15, 11], ({ box, rod }) => {
     rod(
       [
-        [0, 13, 0, 3.4],
-        [0, 7, 0, 4.4],
-        [0, 2, 0, 6.2],
-        [0, 0, 0, 7.6],
+        [0, 14, 0, 4.0],
+        [0, 7, 0, 4.8],
+        [0, 2, 0, 6.6],
+        [0, 0, 0, 8.0],
       ],
       (x, y, z) => (y <= 2 ? rimeSnow(x, y, z) : iceBody(x, y, z)),
       'translucent_crystal',
     );
 
-    // Solid grounded rime-ice swirl base disk at y = 0..3 (`matte_voxel` + `translucent_crystal` + `emissive_rune`)
+    // Solid grounded rime-ice swirl base disk at y = 0..3 (`matte_voxel` + `emissive_rune`)
     box(-10, 0, -10, 10, 3, 10, (x, y, z) => {
       const r = Math.hypot(x, z);
       const maxR = 9.4 - y * 1.4;
       if (r > maxR) return null;
-      if (y === 0 && r <= 7.2) {
-        return [r < 3.6 ? runeGlow(x, y, z) : rimeSnow(x, y, z), r < 3.6 ? 'emissive_rune' : 'matte_voxel'];
+      if (y === 0 && r <= 7.4) {
+        return [r < 3.4 ? runeGlow(x, y, z) : rimeSnow(x, y, z), r < 3.4 ? 'emissive_rune' : 'matte_voxel'];
       }
-      const swirl = Math.sin(Math.atan2(z, x) * 3 + r * 0.55 - y * 0.6);
-      if (r > maxR - 2.6 && swirl < -0.15) return null;
-      if (swirl > 0.65 && y >= 1) return [runeGlow(x, y, z), 'emissive_rune'];
-      return [r > maxR - 2.0 ? iceEdge(x, y, z) : rimeShade(x, y, z), r > maxR - 2.0 ? 'translucent_crystal' : 'matte_voxel'];
+      return [r > maxR - 2.0 ? rimeSnow(x, y, z) : rimeShade(x, y, z), 'matte_voxel'];
     }, 'matte_voxel');
 
     // Six jagged ice crystal fins sprouting upward from the vortex rim (`translucent_crystal`)
     for (let i = 0; i < 6; i += 1) {
       const ang = (i / 6) * Math.PI * 2;
-      const sx = Math.round(Math.cos(ang) * 7.2);
-      const sz = Math.round(Math.sin(ang) * 7.2);
+      const sx = Math.round(Math.cos(ang) * 7.0);
+      const sz = Math.round(Math.sin(ang) * 7.0);
       box(sx - 1, 1, sz - 1, sx + 1, 6, sz + 1, (x, y, z) => {
         if (y >= 5 && (x !== sx || z !== sz)) return null;
         return [y >= 4 ? iceEdge(x, y, z) : iceDeep(x, y, z), 'translucent_crystal'];
@@ -455,43 +442,37 @@ export function buildIceElementalBaseRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 4. Torso: angular faceted ice-shell chestplate, suspended glowing crystal heart, rime pauldrons, back icicles
-  bone('torso', 'pelvis', [0, 38, 0], [-18, 36, -12], [18, 66, 12], ({ box }) => {
+  // 4. Torso: angular faceted ice-shell chestplate, suspended glowing crystal heart, rime pauldrons
+  bone('torso', 'pelvis', [0, 38, 0], [-18, 36, -11], [18, 66, 11], ({ box }) => {
     // Suspended glowing faceted frost-heart diamond core inside chest (`emissive_rune`)
     box(-6, 44, -5, 6, 58, 6, (x, y, z) => {
       const manhattan = Math.abs(x) * 1.15 + Math.abs(y - 51) * 0.85 + Math.abs(z - 0.5) * 1.15;
       if (manhattan > 6.6) return null;
-      if (manhattan < 2.6) return [coreGlareHex, 'emissive_rune'];
-      if (manhattan < 4.6) return [runeWhite(x, y, z), 'emissive_rune'];
+      if (manhattan < 2.8) return [coreGlareHex, 'emissive_rune'];
+      if (manhattan < 4.8) return [runeWhite(x, y, z), 'emissive_rune'];
       return [runeGlow(x, y, z), 'emissive_rune'];
     }, 'emissive_rune');
 
     // Broad angular translucent ice-crystal ribcage & chest carapace (`translucent_crystal`)
-    box(-13, 38, -9, 13, 62, 9, (x, y, z) => {
-      const t = (y - 38) / 24;
-      const rx = 6.2 + t * 5.8 - Math.max(0, t - 0.82) * 8.0;
-      const rz = 5.4 + Math.sin(t * Math.PI) * 3.0;
+    box(-13, 37, -9, 13, 63, 9, (x, y, z) => {
+      const t = (y - 37) / 26;
+      const rx = 6.6 + t * 5.8 - Math.max(0, t - 0.82) * 7.5;
+      const rz = 5.6 + Math.sin(t * Math.PI) * 3.0;
       const nx = Math.abs(x) / Math.max(1, rx);
       const nz = Math.abs(z) / Math.max(1, rz);
       const facet = Math.max(nx, nz, (nx + nz) * 0.72);
-      if (facet > 1.0 || facet < 0.62) return null;
-      // Open diamond window on front chest to reveal the suspended glowing frost-heart core
-      if (z > 2 && Math.abs(x) * 1.1 + Math.abs(y - 51) * 0.9 < 5.6) return null;
-      // Glowing rune fissure lines along the lower ribcage
-      if (Math.abs((y - 44) - Math.abs(x) * 0.65) < 0.75 && z > 0) {
-        return [runeGlow(x, y, z), 'emissive_rune'];
-      }
-      if (facet > 0.90) return [iceEdge(x, y, z), 'translucent_crystal'];
+      if (facet > 1.0) return null;
+      if (z > 2 && Math.abs(x) * 1.1 + Math.abs(y - 51) * 0.9 < 5.2) return null;
+      if (facet > 0.88) return [iceEdge(x, y, z), 'translucent_crystal'];
       return [z < -3 ? iceDeep(x, y, z) : iceBody(x, y, z), 'translucent_crystal'];
     }, 'translucent_crystal');
 
     // Rime-snow & permafrost collar / upper chest armor plates (`matte_voxel`)
     box(-14, 56, -8, 14, 64, 8, (x, y, z) => {
       const dist = Math.hypot(x / 13.5, z / 7.5);
-      if (dist > 1.0 || dist < 0.56) return null;
+      if (dist > 1.0 || dist < 0.58) return null;
       if (y < 58 && Math.abs(x) < 6 && z > 2) return null;
-      const topSnow = y >= 61;
-      return [topSnow ? rimeSnow(x, y, z) : permaSlate(x, y, z), 'matte_voxel'];
+      return [y >= 61 ? rimeSnow(x, y, z) : permaSlate(x, y, z), 'matte_voxel'];
     }, 'matte_voxel');
 
     // Mirrored jagged glacial shoulder crystal spires (L = -X, R = +X)
@@ -500,39 +481,53 @@ export function buildIceElementalBaseRig(id = ASSET_ID, ctx = {}) {
       const sx = side * 13;
       box(sx - 4, 54, -6, sx + 4, spireHeight, 6, (x, y, z) => {
         const dy = Math.max(0, y - 54);
-        const slopeX = sx + side * (dy * 0.28);
-        const taper = Math.max(0.8, 3.6 - dy * 0.26);
+        const slopeX = sx + side * (dy * 0.25);
+        const taper = Math.max(0.9, 3.6 - dy * 0.24);
         if (Math.abs(x - slopeX) + Math.abs(z) * 0.9 > taper) return null;
         if (y >= spireHeight - 2) return [runeGlow(x, y, z), 'emissive_rune'];
-        if (y <= 57 && Math.abs(z) <= 3) return [rimeSnow(x, y, z), 'matte_voxel'];
         return [iceBody(x, y, z), 'translucent_crystal'];
       }, 'translucent_crystal');
     }
+  });
 
-    // Back vertical icicle ridge crest (`translucent_crystal` + `emissive_rune` tips)
-    for (const dx of [-4, 0, 4]) {
-      const tipY = dx === 0 ? 65 : 62;
-      box(dx - 1, 46, -11, dx + 1, tipY, -7, (x, y, z) => {
-        const dy = y - 46;
-        const backZ = -8.0 - dy * 0.14;
-        if (Math.abs(z - backZ) > 1.4 || (y > tipY - 3 && x !== dx)) return null;
-        return [y >= tipY - 1 ? runeGlow(x, y, z) : iceDeep(x, y, z), y >= tipY - 1 ? 'emissive_rune' : 'translucent_crystal'];
+  // 4b. Independent orbiting frost-crystal shards (`shard_L`, `shard_R`) tethered to torso
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'L' : 'R';
+    const xLo = side < 0 ? -21 : 8;
+    const xHi = side < 0 ? -8 : 21;
+    bone(`shard_${tag}`, 'torso', [side * 11, 56, -5], [xLo, 48, -14], [xHi, 66, 1], ({ rod, box }) => {
+      rod(
+        [
+          [side * 9.5, 56.0, -4.0, 1.8],
+          [side * 14.0, 57.0, -7.5, 1.4],
+          [side * 17.0, 58.0, -10.0, 1.2],
+        ],
+        iceEdge,
+        'translucent_crystal',
+      );
+      const cx = side * 17;
+      box(cx - 2, 53, -12, cx + 2, 63, -8, (x, y, z) => {
+        if (Math.abs(x - cx) + Math.abs(z + 10) + Math.abs(y - 58) * 0.55 > 3.6) return null;
+        return [Math.abs(y - 58) <= 1 ? runeWhite(x, y, z) : iceBody(x, y, z), 'translucent_crystal'];
       }, 'translucent_crystal');
-    }
+    });
+  }
+
+  // 5. Neck_0: chiseled crystalline prism neck (overlaps torso & head)
+  bone('neck_0', 'torso', [0, 62, 0], [-6, 60, -6], [6, 71, 6], ({ rod }) => {
+    rod(
+      [
+        [0, 61, 0, 4.0],
+        [0, 66, 0, 3.6],
+        [0, 70, 0, 3.8],
+      ],
+      iceBody,
+      'translucent_crystal',
+    );
   });
 
-  // 5. Neck_0: chiseled crystalline prism neck with glowing core vein
-  bone('neck_0', 'torso', [0, 62, 0], [-6, 60, -6], [6, 70, 6], ({ box }) => {
-    box(-4, 61, -4, 4, 69, 4, (x, y, z) => {
-      const hex = Math.max(Math.abs(x), Math.abs(z));
-      if (hex > 3.2) return null;
-      if (Math.abs(x) <= 1 && Math.abs(z) <= 1) return [runeGlow(x, y, z), 'emissive_rune'];
-      return [iceBody(x, y, z), 'translucent_crystal'];
-    }, 'translucent_crystal');
-  });
-
-  // 6. Head: angular faceted frost-crystal visage, luminous eyes, swept-back icicle crown
-  bone('head', 'neck_0', [0, 68, 0], [-10, 66, -11], [10, 88, 10], ({ box }) => {
+  // 6. Head: angular faceted frost-crystal visage, Turn 24 semantic eyes (`eye_cornea` + `eyelid_skin`), icicle crown
+  bone('head', 'neck_0', [0, 68, 0], [-10, 66, -11], [10, 88, 10], ({ box, point }) => {
     box(-7, 68, -7, 7, 81, 8, (x, y, z) => {
       const ny = (y - 74.5) / 6.8;
       const rx = 6.2 - Math.abs(ny) * 2.2;
@@ -542,23 +537,24 @@ export function buildIceElementalBaseRig(id = ASSET_ID, ctx = {}) {
       const facet = Math.max(nx, nz, (nx + nz) * 0.74);
       if (facet > 1.0) return null;
       if (z >= 4 && y >= 74 && y <= 76 && Math.abs(x) >= 2 && Math.abs(x) <= 4) {
-        return [PAL.abyssIce, 'matte_voxel'];
+        return [PAL.abyssIce, 'eyelid_skin'];
       }
       if (z >= 5 && y === 70 && Math.abs(x) <= 2) {
         return [runeGlow(x, y, z), 'emissive_rune'];
       }
-      if (y >= 78 && z >= 2 && facet > 0.76) {
-        return [rimeSnow(x, y, z), 'matte_voxel'];
-      }
       return [facet > 0.88 ? iceEdge(x, y, z) : iceBody(x, y, z), 'translucent_crystal'];
     }, 'translucent_crystal');
 
-    // Piercing luminous ice-crystal eyes (`emissive_rune`)
+    // Turn 24 ocular semantic separation: brow/orbital rim (`eyelid_skin`) & luminous frost eyes (`eye_cornea`)
     for (const side of [-1, 1]) {
+      const ex = side * 3;
+      box(ex - 1, 73, 5, ex + 1, 73, 7, PAL.browIce, 'eyelid_skin');
+      box(ex - 1, 77, 5, ex + 1, 77, 7, PAL.browIce, 'eyelid_skin');
+      point(ex + side, 75, 6, PAL.abyssIce, 'eyelid_skin');
       box(side * 2, 74, 5, side * 4, 76, 7, (x, y, z) => {
-        if (y === 75 && Math.abs(x) === 3) return [coreGlareHex, 'emissive_rune'];
-        return [runeWhite(x, y, z), 'emissive_rune'];
-      }, 'emissive_rune');
+        if (y === 75 && Math.abs(x) === 3) return [coreGlareHex, 'eye_cornea'];
+        return [runeWhite(x, y, z), 'eye_cornea'];
+      }, 'eye_cornea');
     }
 
     // Swept-back glacial crystal crown spires (`translucent_crystal` + glowing `emissive_rune` tips)
@@ -581,50 +577,34 @@ export function buildIceElementalBaseRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 7-10. Mirrored glacial arms (L = -X, R = +X)
+  // 7-10. Mirrored glacial arms (L = -X, R = +X) with deep shoulder/elbow joint overlap
   for (const side of [-1, 1]) {
     const tag = side < 0 ? 'L' : 'R';
-    const sx = side * 14;
-    const elbowX = side * 17;
+    const sxIn = side * 9.5;
+    const sx = side * 13.0;
+    const elbowX = side * 16.0;
 
     bone(
       `arm_${tag}_upper`,
       'torso',
       [sx, 57, 0],
-      [Math.min(sx - 5, elbowX - 5), 40, -6],
-      [Math.max(sx + 5, elbowX + 5), 62, 6],
+      [Math.floor(Math.min(sxIn, elbowX)) - 5, 40, -6],
+      [Math.ceil(Math.max(sxIn, elbowX)) + 5, 62, 6],
       ({ box, rod }) => {
         rod(
           [
-            [sx, 57, 0, 2.2],
-            [side * 15.5, 49, 0.5, 2.0],
-            [elbowX, 42, 1.5, 1.8],
+            [sxIn, 57.5, 0, 3.8],
+            [sx, 57.0, 0, 3.6],
+            [side * 15.0, 49.0, 0.8, 3.2],
+            [elbowX, 42.0, 1.5, 3.0],
           ],
-          (x, y, z) => runeGlow(x, y, z),
-          'emissive_rune',
-        );
-
-        box(
-          Math.min(sx, elbowX) - 4,
-          42,
-          -4,
-          Math.max(sx, elbowX) + 4,
-          59,
-          5,
-          (x, y, z) => {
-            const t = (57 - y) / 15;
-            const cx = sx + (elbowX - sx) * Math.max(0, Math.min(1, t));
-            const cz = t * 1.5;
-            const d = Math.abs(x - cx) + Math.abs(z - cz);
-            if (d < 2.2 || d > 4.2) return null;
-            return [d > 3.4 ? iceEdge(x, y, z) : iceBody(x, y, z), 'translucent_crystal'];
-          },
+          iceBody,
           'translucent_crystal',
         );
 
         box(sx - 4, 55, -4, sx + 4, 61, 4, (x, y, z) => {
           const d = Math.hypot((x - sx) / 3.8, (y - 58) / 3.0, z / 3.8);
-          if (d > 1.0 || d < 0.58) return null;
+          if (d > 1.0 || d < 0.62) return null;
           return [y >= 59 ? rimeSnow(x, y, z) : rimeShade(x, y, z), 'matte_voxel'];
         }, 'matte_voxel');
       },
@@ -635,35 +615,19 @@ export function buildIceElementalBaseRig(id = ASSET_ID, ctx = {}) {
       `arm_${tag}_upper`,
       [elbowX, 43, 1.5],
       [elbowX - 6, 22, -4],
-      [elbowX + 6, 45, 10],
+      [elbowX + 6, 46, 10],
       ({ box, rod }) => {
         rod(
           [
-            [elbowX, 43, 1.5, 2.8],
-            [elbowX, 36, 3.0, 3.4],
-            [elbowX, 29, 5.0, 3.8],
+            [elbowX, 44.5, 1.5, 3.0],
+            [elbowX, 36.0, 3.0, 3.4],
+            [elbowX, 29.0, 5.0, 3.8],
           ],
           (x, y, z) => (y <= 32 ? iceEdge(x, y, z) : iceBody(x, y, z)),
           'translucent_crystal',
         );
 
-        rod(
-          [
-            [elbowX, 41, 2.0, 1.4],
-            [elbowX, 34, 3.6, 1.6],
-            [elbowX, 29, 5.2, 1.8],
-          ],
-          (x, y, z) => (y <= 31 ? runeWhite(x, y, z) : runeGlow(x, y, z)),
-          'emissive_rune',
-        );
-
         const hx = Math.round(elbowX);
-        box(hx - 4, 38, -1, hx + 4, 41, 6, (x, y, z) => {
-          const d = Math.hypot(x - hx, z - 2.2);
-          if (d < 2.6 || d > 4.1) return null;
-          return [y >= 40 ? rimeSnow(x, y, z) : permaSlate(x, y, z), 'matte_voxel'];
-        }, 'matte_voxel');
-
         for (const dx of [-2, 0, 2]) {
           const clawLen = dx === 0 ? 23 : 25;
           box(hx + dx, clawLen, 5, hx + dx, 29, 8, (x, y, z) => {
@@ -685,10 +649,13 @@ export function buildIceElementalBaseRig(id = ASSET_ID, ctx = {}) {
 }
 
 export function build(id = ASSET_ID, ctx = {}) {
-  const handle = buildIceElementalBaseRig(id, ctx);
-  if (ctx.scope && typeof ctx.scope.onDispose === 'function' && !ctx.scope.disposed) {
+  const isCtx = id && typeof id === 'object';
+  const resolvedId = isCtx ? ASSET_ID : (id || ASSET_ID);
+  const resolvedCtx = isCtx ? id : ctx;
+  const handle = buildIceElementalBaseRig(resolvedId, resolvedCtx);
+  if (resolvedCtx.scope && typeof resolvedCtx.scope.onDispose === 'function' && !resolvedCtx.scope.disposed) {
     const rawDispose = handle.dispose.bind(handle);
-    const cancel = ctx.scope.onDispose(rawDispose);
+    const cancel = resolvedCtx.scope.onDispose(rawDispose);
     handle.dispose = () => {
       cancel?.();
       rawDispose();
@@ -806,12 +773,12 @@ export const ASSET_ENTRY = Object.freeze({
     category: 'creature',
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: 180,
-    declaredPrimitives: 11,
+    declaredPrimitives: 13,
     maxVertices: 80000,
-    declaredVertices: 46000,
-    maxDrawCalls: 4,
-    declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'translucent_crystal', 'emissive_rune']),
+    declaredVertices: 44000,
+    maxDrawCalls: 24,
+    declaredDrawCalls: 21,
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'translucent_crystal', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,
@@ -836,6 +803,9 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({
     rigCategory: 'floating_ethereal',
     sizeTier: 'medium',
@@ -845,6 +815,9 @@ export const ASSET_ENTRY = Object.freeze({
     sockets: SOCKETS,
     colliders: COLLIDERS,
     animateStates: AVAILABLE_ACTIONS,
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentPrimitives: EMERGENT_PRIMITIVES,
   }),
   combatStats: Object.freeze({
     level: 6,

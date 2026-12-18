@@ -1,0 +1,106 @@
+{
+  "batch": "Session 5 Turn 24 Dispatch",
+  "branch": "s5-turn24",
+  "baseCommit": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "totalItems": 46,
+  "upgradedCreatures": 42,
+  "newHeroExemplars": 4,
+  "waves": {
+    "S5-W1": {
+      "count": 8,
+      "goal": "Migrate last 8 deprecated_joint_limits + Turn 24 live-eye & intelligenceTier",
+      "status": "PASSED"
+    },
+    "S5-W2": {
+      "count": 9,
+      "goal": "Wildlife Turn 24 live-eye, intelligenceTier & real measured motionFit",
+      "status": "PASSED"
+    },
+    "S5-W3": {
+      "count": 9,
+      "goal": "Wildlife & core Turn 24 live-eye, intelligenceTier & real measured motionFit (sparrow in index.js only)",
+      "status": "PASSED"
+    },
+    "S5-W4": {
+      "count": 8,
+      "goal": "Core & hostile Turn 24 live-eye, intelligenceTier & real measured motionFit",
+      "status": "PASSED"
+    },
+    "S5-W5": {
+      "count": 8,
+      "goal": "Hostile & core Turn 24 live-eye, intelligenceTier & real measured motionFit",
+      "status": "PASSED"
+    },
+    "S5-W6": {
+      "count": 4,
+      "goal": "4 sculpted 0.018m hero avatar exemplars (head + Petite/Standard/Stout bodies) & hero_routing_manifest.json",
+      "status": "PASSED"
+    }
+  },
+  "engineeringGates": {
+    "t24_verify_wave_all": "46/46 PASSED (antiDrift=true)",
+    "check_no_new_pack_three": "scanned=2921, allowlisted=130/130, stale=0, violations=0",
+    "creature_inventory_total": 337,
+    "global_deprecated_joint_limits": 0,
+    "global_creature_errors": 0,
+    "t24_42_deprecated_joint_limits": 0,
+    "t24_42_missing_motion_fit": 0,
+    "t24_42_errors": 0
+  },
+  "visualQAGate": {
+    "totalContactSheetsRendered": 46,
+    "independentVisualReviewPass": "46/46 PASS",
+    "defectsFoundAndFixed": [
+      {
+        "id": "c4_wildlife_sheep",
+        "issue": "sculptBoneWithMat inverted origin sign causing detached floating head",
+        "status": "FIXED_AND_REVERIFIED_PASS"
+      },
+      {
+        "id": "cfam_horse_saddle_domestic",
+        "issue": "sculptBoneWithMat inverted origin sign causing detached floating head",
+        "status": "FIXED_AND_REVERIFIED_PASS"
+      },
+      {
+        "id": "cfam_hound_domestic_companion",
+        "issue": "sculptBoneWithMat inverted origin sign causing detached floating head",
+        "status": "FIXED_AND_REVERIFIED_PASS"
+      },
+      {
+        "id": "cfam_skeleton_crypt_warden",
+        "issue": "sculptBoneWithMat inverted origin sign causing detached floating skull",
+        "status": "FIXED_AND_REVERIFIED_PASS"
+      },
+      {
+        "id": "c4_wildlife_sand_crab",
+        "issue": "sculptBoneWithMat inverted origin sign caught by global grep",
+        "status": "FIXED_AND_REVERIFIED_PASS"
+      },
+      {
+        "id": "c8_rnch_gentle_fleece_alpaca",
+        "issue": "eyes floating outside skull arc at x=+-6",
+        "status": "FIXED_AND_REVERIFIED_PASS"
+      },
+      {
+        "id": "c4_wildlife_deer",
+        "issue": "oversized throat ellipsoid protruding from occiput and pink gum peek when closed",
+        "status": "FIXED_AND_REVERIFIED_PASS"
+      },
+      {
+        "id": "c4_wildlife_goat",
+        "issue": "oversized throat ellipsoid protruding from occiput, pink gum peek, and weak front iris contrast",
+        "status": "FIXED_AND_REVERIFIED_PASS"
+      },
+      {
+        "id": "c4_wildlife_sparrow",
+        "issue": "LOD1 floating eye speck caused by using LOD1 voxelSize in attachSparrowLiveEyes (fixed strictly in index.js)",
+        "status": "FIXED_AND_REVERIFIED_PASS"
+      },
+      {
+        "id": "hero_body_standard_100",
+        "issue": "knee gap during RUN flex and upright DEATH pose due to narrow pelvis limits",
+        "status": "FIXED_AND_REVERIFIED_PASS"
+      }
+    ]
+  }
+}

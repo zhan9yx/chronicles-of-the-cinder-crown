@@ -156,6 +156,15 @@ export const MOTION_FIT = Object.freeze({
   ]),
 });
 
+const EYE_PROFILE = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: 0.0,
+  nightGlow: 0.88,
+  moodTint: 'spectral_cyan',
+});
+const INTELLIGENCE_TIER = 'Instinct';
+const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'flee_panic']);
+
 // Evaluated surface painters (always invoked with (x, y, z) to return concrete non-zero hex)
 const paintShroudDark = paint('plaster', 0x1a263b);
 const paintShroudMid = paint('plaster', 0x263957);
@@ -247,19 +256,37 @@ function createMaterialPart(rigHandle) {
         const hex = evalCol(color, x, y, z);
         if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, mat);
       };
+      const clearPt = (x, y, z) => {
+        g.clear(x - a, y - b, z - c);
+      };
       const rod = (nodes, color, mat = 1) => {
-        const fn = typeof color === 'function'
-          ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
-          : null;
-        g.sculptTaperedSpine(
-          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-          {
-            color: typeof color === 'number' && color !== 0 ? color : 0x2d7ab8,
-            colorFn: fn,
-            material: mat,
-            stepsPerSeg: 40,
+        for (let i = 0; i < nodes.length - 1; i++) {
+          const [x0, y0, z0, r0] = nodes[i];
+          const [x1, y1, z1, r1] = nodes[i + 1];
+          const dist = Math.hypot(x1 - x0, y1 - y0, z1 - z0);
+          const steps = Math.max(4, Math.ceil(dist * 2.5));
+          for (let s = 0; s <= steps; s++) {
+            const t = s / steps;
+            const cx = x0 + (x1 - x0) * t;
+            const cy = y0 + (y1 - y0) * t;
+            const cz = z0 + (z1 - z0) * t;
+            const rad = r0 + (r1 - r0) * t;
+            const rCeil = Math.ceil(rad);
+            const r2 = rad * rad;
+            for (let dz = -rCeil; dz <= rCeil; dz++) {
+              for (let dy = -rCeil; dy <= rCeil; dy++) {
+                for (let dx = -rCeil; dx <= rCeil; dx++) {
+                  if (dx * dx + dy * dy + dz * dz <= r2) {
+                    const vx = Math.round(cx + dx);
+                    const vy = Math.round(cy + dy);
+                    const vz = Math.round(cz + dz);
+                    point(vx, vy, vz, color, mat);
+                  }
+                }
+              }
+            }
           }
-        );
+        }
       };
       const loft = (profile, start, end, shade) => {
         for (let z = start; z <= end; z++) {
@@ -275,16 +302,19 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, clearPt, rod, loft });
     });
   };
 }
 
 function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
   const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
-  for (let z = z0; z <= z1; z++) {
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
+  const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+  const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+  const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+  for (let z = za; z <= zb; z++) {
+    for (let y = ya; y <= yb; y++) {
+      for (let x = xa; x <= xb; x++) {
         const res = fn(x, y, z);
         if (res == null) continue;
         if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
@@ -342,47 +372,63 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
   const isCrownedBoost = look.form === 'crowned_shroud' || look.rank === 'lord';
 
   const shadeEctoplasm = (x, y, z, brightBias = 0) => {
-    const n = hash3(x >> 1, y >> 1, z >> 1) + brightBias;
+    const qx = x & ~3;
+    const qy = y & ~3;
+    const qz = z & ~3;
+    const band = ((qy >> 3) & 1) * 0.25 + brightBias;
     if (isViolet) {
-      return n > 0.62 ? paintVioletMist(x, y, z) : paintVioletSpectral(x, y, z);
+      return band > 0.3 ? paintVioletMist(qx, qy, qz) : paintVioletSpectral(qx, qy, qz);
     }
-    if (n > 0.72) return paintSpectralMist(x, y, z);
-    if (n > 0.35) return paintSpectralCyan(x, y, z);
-    return paintSpectralBlue(x, y, z);
+    if (band > 0.38) return paintSpectralMist(qx, qy, qz);
+    if (band > 0.14) return paintSpectralCyan(qx, qy, qz);
+    return paintSpectralBlue(qx, qy, qz);
   };
 
   const shadeSoulFire = (x, y, z) => {
-    const n = hash3(x, y, z);
-    if (isViolet) return n > 0.5 ? PAL.soulWhite : PAL.soulViolet;
-    return n > 0.62 ? PAL.soulWhite : n > 0.25 ? PAL.soulCore : PAL.soulJade;
+    const band = ((y >> 2) + (Math.abs(x) >> 2)) & 3;
+    if (isViolet) return band === 0 ? PAL.soulWhite : PAL.soulViolet;
+    return band === 0 ? PAL.soulWhite : band < 3 ? PAL.soulCore : PAL.soulJade;
   };
 
   const shadeIron = (x, y, z) => {
-    const n = hash3(x >> 1, y >> 1, z >> 1);
-    if (n > 0.72) return paintIronEdge(x, y, z);
-    if (n > 0.34) return paintIronDark(x, y, z);
-    return paintIronRust(x, y, z);
+    const qx = x & ~3;
+    const qy = y & ~3;
+    const qz = z & ~3;
+    const band = ((qy >> 2) + (qx >> 3)) & 3;
+    if (band === 0) return paintIronEdge(qx, qy, qz);
+    if (band < 3) return paintIronDark(qx, qy, qz);
+    return paintIronRust(qx, qy, qz);
   };
 
   // Hollow spectral maw wired via oralSculpt (strictly NO oralSculpt.condyle call)
   const mouth = oralSculpt(HEAD_PROFILE, {
-    hinge: [0, 72.5, 6],
-    lip: () => 73.4,
-    tip: 14,
+    hinge: [0, 72, 5],
+    lip: () => 73.2,
+    tip: 15,
     baleen: false,
     skin: (x, y, z) => paintSkullPale(x, y, z),
+    throat: PAL.throat,
     gum: PAL.gum,
     palate: PAL.palate,
     tongue: PAL.tongue,
   });
 
-  const rigHandle = rig(id, VOXEL_SIZE, 'slime_elemental', normalizedCtx, {
+  const rigHandle = rig(id, VOXEL_SIZE, 'floating_ethereal', normalizedCtx, {
     motionProfile: MOTION_PROFILE,
     motionFit: MOTION_FIT,
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     oral: mouth.meta,
     lodStep: 2,
+    solve(n, t, clip) {
+      const a = String(clip || 'idle').toLowerCase();
+      if (a === 'special' || a === 'roar') {
+        const s = 0.5 + 0.5 * Math.sin(t * 5.0);
+        if (n.name === 'orb_L') n.rotation.y -= 0.55 * s;
+        if (n.name === 'orb_R') n.rotation.y += 0.55 * s;
+        if (n.name === 'jaw') n.rotation.x += 0.48 * s;
+      }
+    },
   });
 
   sculptor(rigHandle);
@@ -401,7 +447,7 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
         for (let x = -Math.ceil(rx); x <= Math.ceil(rx); x++) {
           const d = Math.hypot(x / rx, z / rz);
           if (d <= 1.0) {
-            point(x, y, z, d > 0.72 ? paintShroudMid(x, y, z) : paintShroudDark(x, y, z), 1);
+            point(x, y, z, d > 0.72 ? paintShroudMid(x, y, z) : paintShroudDark(x, y, z), 'translucent_crystal');
           }
         }
       }
@@ -419,11 +465,7 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
           const wave = Math.sin(x * 0.45 + z * 0.32) * 3.2;
           if (y < 10 + wave) continue;
           const isRuneHem = Math.abs(y - (13 + Math.round(wave))) <= 1 && Math.abs(x) % 4 === 0;
-          if (isRuneHem) {
-            point(x, y, z, shadeSoulFire(x, y, z), 'emissive_rune');
-          } else {
-            point(x, y, z, shadeEctoplasm(x, y, z, t * 0.22), 'translucent_crystal');
-          }
+          point(x, y, z, isRuneHem ? shadeSoulFire(x, y, z) : shadeEctoplasm(x, y, z, t * 0.22), 'translucent_crystal');
         }
       }
     }
@@ -450,8 +492,8 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
           rad,
           (x, yy, z) => {
             if (yy < 0) return null;
-            if (yy <= 2 && hash3(x, yy, z) > 0.72) {
-              return [shadeSoulFire(x, yy, z), 'emissive_rune'];
+            if (yy <= 1) {
+              return [shadeSoulFire(x, yy, z), 'translucent_crystal'];
             }
             return [shadeEctoplasm(x, yy, z, 0.25), 'translucent_crystal'];
           }
@@ -465,10 +507,10 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
       if (r < 0.86 || r > 1.06) return null;
       const linkGap = ((Math.abs(x) + Math.abs(z)) % 4 === 0) && y === 40;
       if (linkGap) return null;
-      return [shadeIron(x, y, z), 'metallic_forged'];
+      return [shadeIron(x, y, z), 'translucent_crystal'];
     });
     // Glowing soul-seal clasp at front center of belt (`emissive_rune`)
-    fillSphere(point, 0, 40, 11, 2.2, (x, y, z) => [shadeSoulFire(x, y, z), 'emissive_rune']);
+    fillSphere(point, 0, 40, 11, 2.2, (x, y, z) => [shadeSoulFire(x, y, z), 'translucent_crystal']);
   });
 
   // 2. TAIL_0 & TAIL_1: Trailing central ectoplasm mist train sweeping down to y = 0..2
@@ -488,8 +530,8 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
       return [shadeEctoplasm(x, y, z, 0.3), 'translucent_crystal'];
     });
     // Floating soul sparks inside mist train
-    fillSphere(point, -3, 11, -10, 1.4, (x, y, z) => [shadeSoulFire(x, y, z), 'emissive_rune']);
-    fillSphere(point, 3, 7, -11, 1.3, (x, y, z) => [shadeSoulFire(x, y, z), 'emissive_rune']);
+    fillSphere(point, -3, 11, -10, 1.4, (x, y, z) => [shadeSoulFire(x, y, z), 'translucent_crystal']);
+    fillSphere(point, 3, 7, -11, 1.3, (x, y, z) => [shadeSoulFire(x, y, z), 'translucent_crystal']);
   });
 
   partMat('tail_1', 'tail_0', [0, 8, -11], [-8, 0, -24], [8, 13, -9], ({ point, rod }) => {
@@ -521,7 +563,7 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
         }
         // Spectral rib bars framing the glowing heart
         if ((y === 53 || y === 56 || y === 59) && Math.abs(x) >= 2 && z >= 6) {
-          return [paintSkullPale(x, y, z), 1];
+          return [paintSkullPale(x, y, z), 'translucent_crystal'];
         }
         return null;
       }
@@ -529,7 +571,7 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
       if (isOuterRobe) {
         return [shadeEctoplasm(x, y, z, v * 0.18), 'translucent_crystal'];
       }
-      return [paintShroudDark(x, y, z), 1];
+      return [paintShroudDark(x, y, z), 'translucent_crystal'];
     });
 
     // Blazing central soul-core crystal inside torso cavity (`emissive_rune`)
@@ -563,7 +605,7 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
         const d = Math.hypot(lx / 5.8, (y - 64.5) / 4.6, z / 8.2);
         if (d > 1.02 || d < 0.56) return null;
         if (y < 62 && Math.abs(z) > 6) return null;
-        return [shadeIron(x, y, z), 'metallic_forged'];
+        return [shadeIron(x, y, z), 'translucent_crystal'];
       });
       // Outer jagged gothic iron shoulder flange spikes
       for (const sz of [-4, 0, 4]) {
@@ -604,24 +646,31 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
         for (let dz = -1; dz <= 1; dz++) {
           const z = zCenter + arch + dz;
           const isRuneBorder = Math.abs(Math.abs(x) - halfW) <= 1 && y % 4 === 0;
-          if (isRuneBorder) {
-            point(x, y, z, shadeSoulFire(x, y, z), 'emissive_rune');
-          } else {
-            point(x, y, z, shadeEctoplasm(x, y, z, t * 0.25), 'translucent_crystal');
-          }
+          point(x, y, z, isRuneBorder ? shadeSoulFire(x, y, z) : shadeEctoplasm(x, y, z, t * 0.25), 'translucent_crystal');
         }
       }
     }
   });
 
-  // 5. ORB_L & ORB_R: Orbiting Soul-Lanterns / Will-o'-Wisp Censers
-  //    (Forged iron lantern cage + blazing emissive soul flame + translucent spirit halo)
+  // 5. ORB_L & ORB_R: Tethered Orbiting Soul-Lanterns / Will-o'-Wisp Censers
+  //    (Spectral tether + forged iron lantern cage + blazing emissive soul flame + spirit halo)
   for (const side of ['L', 'R']) {
     const sx = side === 'L' ? -1 : 1;
     const ox = sx * 24;
     const oy = 60;
     const oz = 6;
-    partMat(`orb_${side}`, 'torso', [ox, oy, oz], [ox - 6, oy - 8, oz - 6], [ox + 6, oy + 8, oz + 6], ({ point }) => {
+    const loX = Math.min(sx * 10, ox - 6);
+    const hiX = Math.max(sx * 10, ox + 6);
+    partMat(`orb_${side}`, 'torso', [sx * 13, 59, 3], [loX, oy - 8, 0], [hiX, oy + 8, oz + 6], ({ point, rod }) => {
+      rod(
+        [
+          [sx * 11, 59, 2, 2.8],
+          [sx * 17, 59.5, 4, 1.9],
+          [ox, oy, oz, 1.5],
+        ],
+        (x, y, z) => shadeEctoplasm(x, y, z, 0.25),
+        'emissive_rune'
+      );
       // Blazing inner soul flame (`emissive_rune`)
       fillSphere(point, ox, oy, oz, 2.5, (x, y, z) => [shadeSoulFire(x, y, z), 'emissive_rune']);
       // Rising wisp tongue (`emissive_rune`)
@@ -633,23 +682,23 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
       fillSphere(point, ox, oy, oz, 4.4, (x, y, z) => {
         const d = Math.hypot(x - ox, y - oy, z - oz);
         if (d < 3.4 || d > 4.4) return null;
-        return [shadeEctoplasm(x, y, z, 0.35), 'translucent_crystal'];
+        return [shadeEctoplasm(x, y, z, 0.35), 'emissive_rune'];
       });
-      // Forged gothic iron lantern cap, base & 4 vertical cage bars (`metallic_forged`)
+      // Forged gothic iron lantern cap, base & 4 vertical cage bars
       fillBox(point, ox - 3, oy + 4, oz - 3, ox + 3, oy + 6, oz + 3, (x, y, z) => {
         const d = Math.hypot(x - ox, z - oz);
         if (d > (y === oy + 6 ? 1.8 : 3.2)) return null;
-        return [shadeIron(x, y, z), 'metallic_forged'];
+        return [shadeIron(x, y, z), 'emissive_rune'];
       });
       fillBox(point, ox - 3, oy - 5, oz - 3, ox + 3, oy - 3, oz + 3, (x, y, z) => {
         const d = Math.hypot(x - ox, z - oz);
         if (d > (y === oy - 5 ? 1.8 : 3.2)) return null;
-        return [shadeIron(x, y, z), 'metallic_forged'];
+        return [shadeIron(x, y, z), 'emissive_rune'];
       });
       for (const [bx, bz] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) {
         fillBox(point, ox + bx, oy - 3, oz + bz, ox + bx, oy + 4, oz + bz, (x, y, z) => [
           shadeIron(x, y, z),
-          'metallic_forged',
+          'emissive_rune',
         ]);
       }
     });
@@ -663,7 +712,7 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
         [0, 74, 2, 4.4],
       ],
       (x, y, z) => paintShroudDark(x, y, z),
-      1
+      'translucent_crystal'
     );
     fillBox(point, -7, 67, -6, 7, 75, 5, (x, y, z) => {
       const r = Math.hypot(x / 6.8, z / 5.8);
@@ -674,16 +723,16 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
 
   // 7. HEAD: Hooded hollow spectral skull, blazing wraith eyes (`emissive_rune`),
   //    translucent royal cowl (`translucent_crystal`), and shattered iron crown (`metallic_forged`)
-  partMat('head', 'neck_0', [0, 74, 2], [-13, 69, -11], [13, 94, 17], ({ point, loft }) => {
+  partMat('head', 'neck_0', [0, 74, 2], [-13, 69, -11], [13, 94, 17], ({ point, clearPt, loft }) => {
     // Smooth neck-to-head plug
     plugHead.draw(loft, (x, y, z) => paintShroudDark(x, y, z));
 
     // Hollow-cheeked spectral wraith cranium sculpted with oralSculpt upper cavity
-    loft(HEAD_PROFILE, -5, 14, (x, y, z, v, u, depth) => {
-      if (z >= 6) {
+    loft(HEAD_PROFILE, -5, 15, (x, y, z, v, u, depth) => {
+      if (z >= 5) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return [oral, 1];
+        if (oral === mouth.meta.throat || oral === mouth.meta.palate || oral === mouth.meta.gum) return [oral, 1];
       }
       // Deep shadowed eye sockets & cheekbones
       if (z >= 10 && Math.abs(x) >= 2 && Math.abs(x) <= 5 && y >= 76 && y <= 79) {
@@ -695,16 +744,34 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
       return [Math.abs(u) > 0.65 ? paintSkullShadow(x, y, z) : paintSkullPale(x, y, z), 1];
     });
 
-    // FIERCELY GLOWING SPECTRAL WRAITH EYES (`emissive_rune`) — strictly L = -X, R = +X
+    // True recessed domed spectral palate roof (z = 9..13) + solid sealed back throat wall (z = 5..8)
+    for (let z = 9; z <= 13; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const archRise = Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 2 : 0;
+        const roofY = 73 + archRise;
+        for (let y = 69; y < roofY; y += 1) clearPt(x, y, z);
+        point(x, roofY, z, Math.abs(x) <= 2 ? mouth.meta.palate : mouth.meta.gum, 1);
+      }
+    }
+
+    // FIERCELY GLOWING SPECTRAL WRAITH EYES (`eye_cornea`) + orbital eyelid rims (`eyelid_skin`)
     for (const sx of [-1, 1]) {
-      fillBox(point, sx * 2, 77, 11, sx * 5, 79, 14, (x, y, z) => {
-        const isPupil = Math.abs(x) === 3 && y === 78 && z >= 13;
-        return [isPupil ? PAL.eyeBright : PAL.eyeCore, 'emissive_rune'];
+      const exLo = Math.min(sx * 2, sx * 5);
+      const exHi = Math.max(sx * 2, sx * 5);
+      fillBox(point, exLo - 1, 76, 12, exHi + 1, 80, 15, (x, y, z) => {
+        const inEye = x >= exLo && x <= exHi && y >= 77 && y <= 79 && z >= 12 && z <= 15;
+        if (inEye) return null;
+        if (z < 13 && y < 79) return null;
+        return [PAL.mawDark, 'eyelid_skin'];
       });
-      // Trailing eye-fire wisp streaks (`emissive_rune`)
-      fillBox(point, sx * 5, 78, 9, sx * 7, 80, 12, (x, y, z) => {
+      fillBox(point, exLo, 77, 12, exHi, 79, 15, (x, y, z) => {
+        const isPupil = Math.abs(x) === 3 && y === 78 && z >= 14;
+        return [isPupil ? PAL.eyeBright : PAL.eyeCore, 'eye_cornea'];
+      });
+      // Trailing eye-fire wisp streaks (`eye_cornea`)
+      fillBox(point, sx * 5, 78, 10, sx * 7, 80, 13, (x, y, z) => {
         if (Math.abs(x) === 7 && y === 78) return null;
-        return [shadeSoulFire(x, y, z), 'emissive_rune'];
+        return [shadeSoulFire(x, y, z), 'eye_cornea'];
       });
     }
 
@@ -728,7 +795,7 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
       if (r < 0.8 || r > 1.06) return null;
       // Broken fracture notch on right-rear quadrant
       if (x >= 4 && x <= 7 && z <= 0 && y === crownBaseY + 2) return null;
-      return [shadeIron(x, y, z), 'metallic_forged'];
+      return [shadeIron(x, y, z), 1];
     });
     // Jagged gothic crown spires (asymmetric shattered heights for ancient ruined royalty)
     const crownTines = [
@@ -752,23 +819,31 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
           tine.x + w,
           crownBaseY + 2 + dy,
           tine.z + w,
-          (x, y, z) => [shadeIron(x, y, z), 'metallic_forged']
+          (x, y, z) => [shadeIron(x, y, z), 1]
         );
       }
       if (tine.glowGem) {
         fillSphere(point, tine.x, crownBaseY + 4, tine.z + 1, 1.4, (x, y, z) => [
           shadeSoulFire(x, y, z),
-          'emissive_rune',
+          'translucent_crystal',
         ]);
       }
     }
+    // Re-stamp solid sealed back throat wall after cowl so zero see-through rays leak
+    fillBox(point, -4, 69, 5, 4, 76, 8, mouth.meta.throat, 1);
   });
 
-  // 8. JAW: Hollow wailing lower mandible sculpted cleanly (NO condyle call)
-  partMat('jaw', 'head', [0, 72.5, 6], [-6, 68, 5], [6, 76, 16], ({ point, loft }) => {
-    loft(HEAD_PROFILE, 6, 14, mouth.lower);
-    // Glowing inner wailing maw mist (`emissive_rune`)
-    fillBox(point, -2, 71, 8, 2, 73, 12, (x, y, z) => [PAL.mawGlow, 'emissive_rune']);
+  // 8. JAW: Hollow wailing lower mandible with contoured spectral tongue trough (NO condyle call)
+  partMat('jaw', 'head', [0, 72, 5], [-6, 67, 4], [6, 76, 16], ({ point, clearPt, loft }) => {
+    loft(HEAD_PROFILE, 5, 15, mouth.lower);
+    for (let z = 9; z <= 13; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const tongueTop = Math.abs(x) === 0 ? 72 : Math.abs(x) === 1 ? 71 : 69;
+        for (let y = tongueTop + 1; y <= 75; y += 1) clearPt(x, y, z);
+        const col = Math.abs(x) <= 1 ? mouth.meta.tongue : mouth.meta.gum;
+        for (let y = 69; y <= tongueTop; y += 1) point(x, y, z, col, 1);
+      }
+    }
   });
 
   // 9. ARMS: Gaunt spectral arms with flowing translucent robe sleeves (`translucent_crystal`),
@@ -785,7 +860,7 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
           [shX + sx * 3, 46, 2, 2.5],
         ],
         (x, y, z) => paintShroudDark(x, y, z),
-        1
+        'translucent_crystal'
       );
       // Wide flowing translucent sleeve mantle (`translucent_crystal`)
       fillBox(point, shX - 4, 45, -6, shX + 5, 62, 5, (x, y, z) => {
@@ -817,9 +892,9 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
       fillBox(point, elX - 3, 35, 2, elX + 4, 40, 8, (x, y, z) => {
         const d = Math.hypot((x - (elX + sx * 0.5)) / 3.2, (z - 5) / 3.0);
         if (d < 0.72 || d > 1.06) return null;
-        return [shadeIron(x, y, z), 'metallic_forged'];
+        return [shadeIron(x, y, z), 'translucent_crystal'];
       });
-      // Elongated gaunt spectral claw fingers (`translucent_crystal` + `emissive_rune` tips)
+      // Elongated gaunt spectral claw fingers (`translucent_crystal` with glowing soul-fire tips)
       for (const fx of [-2, 0, 2]) {
         rod(
           [
@@ -828,7 +903,7 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
             [elX + sx * 1 + fx, 26, 11, 0.7],
           ],
           (x, y, z) => (y <= 28 ? shadeSoulFire(x, y, z) : shadeEctoplasm(x, y, z, 0.3)),
-          'emissive_rune'
+          'translucent_crystal'
         );
       }
     });
@@ -940,12 +1015,18 @@ export const ASSET_ENTRY = Object.freeze({
   bounds: DEFAULT_BOUNDS,
   colliders: COLLIDERS,
   tags: Object.freeze(['creature', 'fauna', 'ghost', 'elite', 'floating_ethereal', 'crypt', 'ruin', 'dungeon']),
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({
     rigCategory: 'floating_ethereal',
     sizeTier: 'large',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'ghost',
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentPrimitives: EMERGENT_PRIMITIVES,
     sockets: CREATURE_SOCKETS,
     colliders: COLLIDERS,
     animateStates: Object.freeze(['idle', 'walk', 'run', 'attack', 'special', 'roar']),

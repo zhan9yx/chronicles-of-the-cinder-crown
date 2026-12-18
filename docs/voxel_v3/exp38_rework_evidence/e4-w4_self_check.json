@@ -1,0 +1,320 @@
+{
+  "wave": "E4-W4",
+  "baselineSha": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "packId": "pack_fauna_creature_families_expansion",
+  "total": 8,
+  "passed": 8,
+  "failed": 0,
+  "antiDriftPass": true,
+  "results": [
+    {
+      "id": "cfam_ice_elemental_base",
+      "familyId": "ice_elemental",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_ice_elemental_base.js",
+      "ok": true,
+      "boneCount": 13,
+      "drawCalls": 24,
+      "solidVoxels": 18207,
+      "materialKeys": [
+        "emissive_rune",
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "eyeProfile": {
+        "pupilShape": "GlowingCore",
+        "nocturnalDilate": 0,
+        "nightGlow": 0.92,
+        "moodTint": "glacial_cyan"
+      },
+      "intelligenceTier": "Instinct",
+      "emergentPrimitives": [
+        "doze",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 24,
+        "solidVoxels": 18207
+      },
+      "errors": [],
+      "warnings": [
+        "mount:LOD0:conflicting_joint_limits:head",
+        "mount:LOD0:conflicting_joint_limits:neck_0",
+        "mount:LOD0:conflicting_joint_limits:tail_0",
+        "mount:LOD0:conflicting_joint_limits:tail_1",
+        "mount:LOD0:conflicting_joint_limits:torso",
+        "mount:LOD1:conflicting_joint_limits:head",
+        "mount:LOD1:conflicting_joint_limits:neck_0",
+        "mount:LOD1:conflicting_joint_limits:tail_0",
+        "mount:LOD1:conflicting_joint_limits:tail_1",
+        "mount:LOD1:conflicting_joint_limits:torso"
+      ]
+    },
+    {
+      "id": "cfam_ice_elemental_elite",
+      "familyId": "ice_elemental",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_ice_elemental_elite.js",
+      "ok": true,
+      "boneCount": 13,
+      "drawCalls": 23,
+      "solidVoxels": 44146,
+      "materialKeys": [
+        "emissive_rune",
+        "eye_cornea",
+        "eyelid_skin",
+        "metallic_forged",
+        "translucent_crystal"
+      ],
+      "eyeProfile": {
+        "pupilShape": "GlowingCore",
+        "nocturnalDilate": 0,
+        "nightGlow": 0.92,
+        "moodTint": "glacial_cyan"
+      },
+      "intelligenceTier": "Instinct",
+      "emergentPrimitives": [
+        "doze",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 23,
+        "solidVoxels": 44146
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cfam_man_eating_plant_base",
+      "familyId": "man_eating_plant",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_man_eating_plant_base.js",
+      "ok": true,
+      "boneCount": 10,
+      "drawCalls": 9,
+      "solidVoxels": 24098,
+      "materialKeys": [
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "Round",
+        "eyeless": true,
+        "nocturnalDilate": 0,
+        "nightGlow": 0,
+        "moodTint": "none"
+      },
+      "intelligenceTier": "Instinct",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 9,
+        "solidVoxels": 24098
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cfam_man_eating_plant_elite",
+      "familyId": "man_eating_plant",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_man_eating_plant_elite.js",
+      "ok": true,
+      "boneCount": 13,
+      "drawCalls": 22,
+      "solidVoxels": 35343,
+      "materialKeys": [
+        "emissive_rune",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "eyeProfile": {
+        "pupilShape": "Round",
+        "eyeless": true,
+        "nocturnalDilate": 0,
+        "nightGlow": 0,
+        "moodTint": "none"
+      },
+      "intelligenceTier": "Instinct",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 22,
+        "solidVoxels": 35343
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cfam_snow_leopard_base",
+      "familyId": "snow_leopard",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_snow_leopard_base.js",
+      "ok": true,
+      "boneCount": 21,
+      "drawCalls": 22,
+      "solidVoxels": 21473,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "VerticalSlit",
+        "nocturnalDilate": 0.88,
+        "nightGlow": 0.48,
+        "moodTint": "glacial_green"
+      },
+      "intelligenceTier": "Low",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 22,
+        "solidVoxels": 21473
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cfam_snow_leopard_elite",
+      "familyId": "snow_leopard",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_snow_leopard_elite.js",
+      "ok": true,
+      "boneCount": 21,
+      "drawCalls": 22,
+      "solidVoxels": 31034,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "VerticalSlit",
+        "nocturnalDilate": 0.88,
+        "nightGlow": 0.48,
+        "moodTint": "glacial_green"
+      },
+      "intelligenceTier": "Low",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 22,
+        "solidVoxels": 31034
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cfam_treant_base",
+      "familyId": "treant",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_treant_base.js",
+      "ok": true,
+      "boneCount": 16,
+      "drawCalls": 17,
+      "solidVoxels": 38509,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "Round",
+        "nocturnalDilate": 0.25,
+        "nightGlow": 0.3,
+        "moodTint": "moss_amber"
+      },
+      "intelligenceTier": "Medium",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "dance",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 17,
+        "solidVoxels": 38509
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cfam_treant_elite",
+      "familyId": "treant",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_treant_elite.js",
+      "ok": true,
+      "boneCount": 16,
+      "drawCalls": 23,
+      "solidVoxels": 51848,
+      "materialKeys": [
+        "emissive_rune",
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "eyeProfile": {
+        "pupilShape": "Round",
+        "nocturnalDilate": 0.25,
+        "nightGlow": 0.3,
+        "moodTint": "moss_amber"
+      },
+      "intelligenceTier": "Medium",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "dance",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 23,
+        "solidVoxels": 51848
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

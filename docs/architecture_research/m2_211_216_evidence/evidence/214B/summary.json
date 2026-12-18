@@ -1,0 +1,49 @@
+{
+  "seat": "214B",
+  "title": "Spatial Acoustics Portal Propagation & Mute-Invariant AI Hearing",
+  "baselineCommit": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "status": "cloud_verified_pending_host_rust_godot",
+  "fileCount": 6,
+  "files": [
+    {
+      "path": "godot/scripts/acoustic_portals.gd",
+      "bytes": 15923,
+      "sha256": "fba687a210e934dcf6ebf42a3d012d3f44ea7a754c5ccafd6dae5e623d847cc5"
+    },
+    {
+      "path": "godot/scripts/spatial_audio.gd",
+      "bytes": 9320,
+      "sha256": "04cb0a9d397ea3d5da1df7264771715f913ee732c09d6c057a98cd7258f86917"
+    },
+    {
+      "path": "godot/tests/live_214b.gd",
+      "bytes": 9109,
+      "sha256": "93ef6007eae3cfce865ca7a57093ca723d00deb761f143f7c16cef704921d426"
+    },
+    {
+      "path": "godot/tests/wp_214b.gd",
+      "bytes": 12266,
+      "sha256": "6f18d722a25127a5a9b50c43ab4826800f0334b37b433e584969d89195daf638"
+    },
+    {
+      "path": "rust/seed_core/src/acoustics.rs",
+      "bytes": 22992,
+      "sha256": "d8a125e3a6a6c88ef9c6bd4ad0d70adf187b8c6a65348aa5aa4b557d5239775c"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_214b.rs",
+      "bytes": 10623,
+      "sha256": "69a0280a247514ad70062d5f79151c995bdf11575be3c327331aaf895822747c"
+    }
+  ],
+  "cloudVerifiedChecks": [
+    "static_rust_gdscript_audit",
+    "cross_review_pass"
+  ],
+  "hostVerificationCommands": [
+    "cargo test --manifest-path rust/Cargo.toml -p seed_core --test wp_214b",
+    "godot --headless --path godot --script res://tests/wp_214b.gd",
+    "godot --path godot --script res://tests/live_214b.gd -- --case 214b"
+  ],
+  "crossReviewResult": "PASS (0 defects)"
+}

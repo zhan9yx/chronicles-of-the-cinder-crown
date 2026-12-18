@@ -180,6 +180,16 @@ const FIT_FRAME = Object.freeze({
   forward: Object.freeze([0, 0, 1]),
 });
 
+
+export const eyeProfile = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: true,
+  nightGlow: 0.22,
+  moodTint: Object.freeze([0.34, 0.22, 0.14]),
+});
+export const intelligenceTier = 'Low';
+export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
 export const DEER_MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'ungulate',
@@ -234,6 +244,29 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
       }
     }
   }
+}
+
+function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey) => g.set(x - a, y - b, z - c, color, matKey);
+    const rod = (nodes, color) =>
+      g.sculptTaperedSpine(nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })), { color, stepsPerSeg: 44 });
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z += 1) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x += 1) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    drawFn({ point, rod, loft });
+  });
 }
 
 export function buildVisual(ctx = {}) {
@@ -341,7 +374,8 @@ export function buildVisual(ctx = {}) {
 
   // 2. HEAD: Slender woodland deer skull, dark eyes, articulated grazing upper muzzle (`oralSculpt.upper`)
   const headPlug = loftSocketPlug(DEER_SECTIONS, 26, -1, 0.36, 2);
-  part(
+  sculptBoneWithMat(
+    rigHandle,
     'head',
     'neck_1',
     [0, 63, 26],
@@ -349,12 +383,24 @@ export function buildVisual(ctx = {}) {
     [11, 74, 46],
     ({ point, loft }) => {
       headPlug.draw(loft, PAL.coatDeep);
-      // Solid cranial throat housing behind jaw hinge (zero throat tear)
-      fillEllipsoid(point, 0, 63, 25, 8.8, 7.6, 6.6, (x, y, z) => (z <= jawHinge[2] ? PAL.throat : null));
+      // Compact cranial throat housing strictly clipped inside skull/neck envelope (zero protrusion)
+      fillEllipsoid(point, 0, 62.5, 25, 5.2, 5.0, 5.0, (x, y, z) => {
+        if (z > jawHinge[2]) return null;
+        const [scy, srx, sry] = DEER_SECTIONS(z);
+        const nx = x / Math.max(1, srx - 0.5);
+        const ny = (y - scy) / Math.max(1, sry - 0.5);
+        if (nx * nx + ny * ny > 1) return null;
+        return Math.abs(x) <= 3 && z >= 23 && y >= 59 && y <= 65 ? PAL.throat : PAL.coatDeep;
+      });
 
       loft(DEER_SECTIONS, 26, 44, (x, y, z, v, u, depth) => {
         if (z >= jawHinge[2] && z <= 43) {
-          return mouth.upper(x, y, z, v, u, depth);
+          const c = mouth.upper(x, y, z, v, u, depth);
+          if (c === PAL.gum) {
+            const [, srx] = DEER_SECTIONS(z);
+            if (Math.abs(x) >= srx - 1.2) return shadeDeerHead(x, y, z);
+          }
+          return c;
         }
         return shadeDeerHead(x, y, z);
       });
@@ -363,9 +409,11 @@ export function buildVisual(ctx = {}) {
 
       // Large dark gentle woodland deer eyes with crisp glint
       for (const s of [-1, 1]) {
-        point(s * 6, 66, 32, PAL.eyeDark);
-        point(s * 6, 67, 32, PAL.eyeDark);
-        point(s * 6, 67, 33, PAL.eyeGlint);
+        point(s * 6, 66, 32, PAL.eyeDark, 'eye_cornea');
+        point(s * 6, 67, 32, PAL.eyeDark, 'eye_cornea');
+        point(s * 6, 67, 33, PAL.eyeGlint, 'eye_cornea');
+        point(s * 6, 68, 32, PAL.coatDeep, 'eyelid_skin');
+        point(s * 6, 68, 33, PAL.coatDeep, 'eyelid_skin');
       }
     }
   );
@@ -379,9 +427,14 @@ export function buildVisual(ctx = {}) {
     [9, 67, 45],
     ({ point, loft, rod }) => {
       mouth.condyle({ rod });
-      loft(DEER_SECTIONS, jawHinge[2], 43, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
-      );
+      loft(DEER_SECTIONS, jawHinge[2], 43, (x, y, z, v, u, depth) => {
+        const c = mouth.lower(x, y, z, v, u, depth);
+        if (c === PAL.gum) {
+          const [, srx] = DEER_SECTIONS(z);
+          if (Math.abs(x) >= srx - 1.2) return shadeDeerHead(x, y, z);
+        }
+        return c;
+      });
       mouth.dentition({ point }, false);
     }
   );
@@ -563,6 +616,7 @@ export function createInstance() {
       return buildVisual({
         lodLevel: 0,
         motionProfile: DEER_MOTION_PROFILE,
+        motionFit: DEER_MOTION_FIT,
         availableActions: DEER_AVAILABLE_ACTIONS,
       });
     },
@@ -589,7 +643,21 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   tags: Object.freeze(['fauna', 'wildlife', 'deer', 'sika', 'ungulate', 'woodland']),
   motionProfile: DEER_MOTION_PROFILE,
+  motionFit: DEER_MOTION_FIT,
   availableActions: DEER_AVAILABLE_ACTIONS,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
+  creatureMeta: Object.freeze({
+    rigCategory: 'quadruped',
+    sizeTier: 'medium_fauna',
+    bodySizeM: 1.44,
+    voxelSizeMeters: VOXEL_SIZE_M,
+    animateStates: DEER_AVAILABLE_ACTIONS,
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
+  }),
   createInstance,
   buildVisual(ctx = {}) {
     const handle = buildVisual(ctx);

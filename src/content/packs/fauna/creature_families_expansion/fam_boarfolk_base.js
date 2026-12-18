@@ -167,7 +167,7 @@ function makeHeadProfile() {
   ]);
 }
 
-function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
+function box(point, x0, y0, z0, x1, y1, z1, colorFn, matKey = 1) {
   const sx = Math.floor(Math.min(x0, x1));
   const ex = Math.ceil(Math.max(x0, x1));
   const sy = Math.floor(Math.min(y0, y1));
@@ -178,7 +178,7 @@ function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
     for (let y = sy; y <= ey; y += 1) {
       for (let z = sz; z <= ez; z += 1) {
         const col = typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn;
-        if (col != null && col !== 0) point(x, y, z, col);
+        if (col != null && col !== 0) point(x, y, z, col, matKey);
       }
     }
   }
@@ -224,6 +224,15 @@ function makeMotionFit() {
 }
 
 export const MOTION_FIT = Object.freeze(makeMotionFit());
+
+const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: 0.35,
+  nightGlow: 0.1,
+  moodTint: 'blood_amber',
+});
+const INTELLIGENCE_TIER = 'Medium';
+const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']);
 
 function applyBoarfolkMotion(n, t, clip) {
   const a = String(clip || 'idle').toLowerCase();
@@ -405,32 +414,94 @@ function buildBoarfolkRig(id, ctx = {}) {
     box(point, -2, 67, -2, 2, 75, 2, pal.bristleMane);
   });
 
-  // 5. HEAD ([0, 73, 7]) - Forward-leaning boar skull, moist flat pink snout disc, keen eyes & mane
-  part('head', 'neck', [0, 73, 7], [-12, 68, -6], [12, 87, 23], ({ point, rod, loft }) => {
-    loft(headProfile, -4, 20, mouth.upper);
+  // 5. HEAD ([0, 73, 7]) - Forward-leaning boar skull, vaulted oral palate, sealed throat, keen semantic eyes & mane
+  {
+    const headLo = [-12, 68, -6];
+    const headHi = [12, 87, 23];
+    const headPivot = [0, 73, 7];
+    const headDims = headLo.map((n, i) => headHi[i] - n + 1);
+    const headLocalPivot = headPivot.map((v, i) => v - headLo[i]);
+    r.bone('head', 'neck', headPivot, headDims, headLocalPivot, (g) => {
+      const [a, b, c] = headLo;
+      const point = (x, y, z, color, matKey = 1) => {
+        const hex = typeof color === 'function' ? color(x, y, z) : color;
+        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, matKey);
+      };
+      const clearPt = (x, y, z) => {
+        g.clear(x - a, y - b, z - c);
+      };
+      const rod = (nodes, color, matKey = 1) => {
+        const fn = typeof color === 'function'
+          ? (lx, ly, lz) => color(lx + a, ly + b, lz + c)
+          : null;
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, rad]) => ({ x: x - a, y: y - b, z: z - c, r: rad })),
+          {
+            color: typeof color === 'number' && color !== 0 ? color : 0x6e4a34,
+            colorFn: fn,
+            material: matKey,
+            stepsPerSeg: 42,
+          },
+        );
+      };
+      const loft = (profile, start, end, shade) => {
+        for (let z = start; z <= end; z += 1) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const col = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (col != null) point(x, y, z, col);
+            }
+          }
+        }
+      };
 
-    // Prominent moist flat porcine snout disc at nose tip (z = 19..22)
-    box(point, -4, 71, 19, 4, 76, 22, (x, y, z) => {
-      if (Math.abs(x) === 4 && (y === 71 || y === 76)) return null;
-      // Twin dark oval boar nostrils on the front face of the flat snout disc
-      if (z === 22 && (x === -2 || x === 2) && (y === 73 || y === 74)) return pal.snoutNostril(x, y, z);
-      return pal.snoutPink(x, y, z);
+      loft(headProfile, -4, 20, mouth.upper);
+
+      // True recessed domed oral palate roof (z = 14..18) + sealed back throat wall (z = 10..13)
+      for (let z = 14; z <= 18; z += 1) {
+        for (let x = -3; x <= 3; x += 1) {
+          const archRise = Math.abs(x) === 0 ? 4 : Math.abs(x) === 1 ? 3 : Math.abs(x) === 2 ? 1 : 0;
+          const roofY = 72 + archRise;
+          for (let y = 68; y < roofY; y += 1) clearPt(x, y, z);
+          point(x, roofY, z, Math.abs(x) <= 2 ? mouth.meta.palate : mouth.meta.gum);
+        }
+      }
+      // Solid sealed throat wall behind oral cavity (guarantees zero see-through rays)
+      box(point, -3, 68, 10, 3, 75, 13, mouth.meta.throat);
+
+      // Prominent moist flat porcine snout disc at nose tip (z = 19..22, strictly above oral opening)
+      box(point, -4, 72, 19, 4, 76, 22, (x, y, z) => {
+        if (Math.abs(x) === 4 && (y === 72 || y === 76)) return null;
+        // Twin dark oval boar nostrils on the front face of the flat snout disc
+        if (z === 22 && (x === -2 || x === 2) && (y === 73 || y === 74)) return pal.snoutNostril(x, y, z);
+        return pal.snoutPink(x, y, z);
+      });
+
+      // Heavy bristly supraorbital brow, eyelid orbital rim ('eyelid_skin') & keen amber boar eyes ('eye_cornea')
+      box(point, -7, 78, 10, 7, 80, 14, pal.boarHideDark);
+      for (const s of [-1, 1]) {
+        // Eyelid / orbital rim around eye socket
+        box(point, s * 5 - 1, 75, 11, s * 6 + 1, 78, 14, (x, y, z) => {
+          const inEye = (x === s * 5 || x === s * 6) && (y === 76 || y === 77) && z >= 12 && z <= 14;
+          if (inEye) return null;
+          if (z < 12 && y < 77) return null;
+          return pal.boarHideDark(x, y, z);
+        }, 'eyelid_skin');
+        // Eye cornea voxels (iris + dark horizontal pupil)
+        box(point, s * 5, 76, 12, s * 6, 77, 14, pal.eyeAmber, 'eye_cornea');
+        point(s * 5, 76, 14, pal.snoutNostril(s * 5, 76, 14), 'eye_cornea');
+      }
+
+      // Thick stiff dark-brown bristle mane mohawk crest over crown
+      rod([[0, 81, -2, 2.6], [0, 83, 4, 2.8], [0, 82, 10, 2.2]], pal.bristleMane);
+      if (isVeteran) {
+        // Iron nose ring pierced through lower snout septum
+        box(point, -1, 70, 21, 1, 72, 22, pal.ironRing);
+      }
     });
-
-    // Heavy bristly supraorbital brow & small keen amber boar eyes (L = -X, R = +X)
-    box(point, -7, 77, 10, 7, 80, 14, pal.boarHideDark);
-    for (const s of [-1, 1]) {
-      box(point, s * 5, 76, 12, s * 6, 77, 14, pal.eyeAmber);
-      point(s * 5, 76, 14, pal.snoutNostril(s * 5, 76, 14));
-    }
-
-    // Thick stiff dark-brown bristle mane mohawk crest over crown
-    rod([[0, 81, -2, 2.6], [0, 83, 4, 2.8], [0, 82, 10, 2.2]], pal.bristleMane);
-    if (isVeteran) {
-      // Iron nose ring pierced through lower snout septum
-      box(point, -1, 69, 20, 1, 71, 22, pal.ironRing);
-    }
-  });
+  }
 
   // 6. DROOPING NOTCHED BOAR EARS (ear_L at -X, ear_R at +X)
   for (const side of ['L', 'R']) {
@@ -451,10 +522,24 @@ function buildBoarfolkRig(id, ctx = {}) {
 
   // 7. ARTICULATED JAW & UPTURNED CURVED LOWER IVORY TUSKS (jaw)
   part('jaw', 'head', jawHinge, [-11, 66, 8], [11, 82, 22], ({ point, rod, loft }) => {
-    // Solid lower boar mandible chin backing (guarantees robust LOD1)
-    box(point, -4, 68, 11, 4, 71, 18, pal.boarHideDark);
-    box(point, -3, 69, 17, 3, 71, 20, pal.boarHideRusset);
-    loft(headProfile, 10, 20, mouth.lower);
+    // Solid lower mandible chin shell strictly below oral floor (preserves recessed tongue trough)
+    box(point, -4, 67, 11, 4, 68, 18, pal.boarHideDark);
+    box(point, -3, 68, 18, 3, 69, 20, pal.boarHideRusset);
+    loft(headProfile, 10, 20, (x, y, z, v, u, depth) => {
+      if (z >= 14 && z <= 18 && Math.abs(x) <= 2) {
+        const tongueTop = Math.abs(x) === 0 ? 71 : Math.abs(x) === 1 ? 70 : 68;
+        if (y > tongueTop) return null;
+      }
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    // Sculpted central raised tongue muscle & deeper lateral troughs for true oral relief
+    for (let z = 14; z <= 18; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const tongueTop = Math.abs(x) === 0 ? 71 : Math.abs(x) === 1 ? 70 : 68;
+        const col = Math.abs(x) <= 1 ? mouth.meta.tongue : mouth.meta.gum;
+        for (let y = 68; y <= tongueTop; y += 1) point(x, y, z, col);
+      }
+    }
 
     // Pair of upturned curved ivory lower boar tusks flaring from both sides (L = -X, R = +X)
     const tipY = isLongTusks ? 80.5 : 78.2;
@@ -700,12 +785,18 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({
     rigCategory: 'biped',
     sizeTier: 'medium',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'boarfolk',
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentPrimitives: EMERGENT_PRIMITIVES,
     bodyProfile: Object.freeze({
       raceId: ASSET_ID,
       stature: 1.653,

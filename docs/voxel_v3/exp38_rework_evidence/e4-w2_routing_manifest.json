@@ -1,0 +1,76 @@
+{
+  "wave": "E4-W2",
+  "baselineSha": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "packId": "pack_fauna_creature_families_expansion",
+  "assignedIds": [
+    "cfam_dryad_base",
+    "cfam_dryad_elite",
+    "cfam_fire_elemental_base",
+    "cfam_fire_elemental_elite",
+    "cfam_ghost_base",
+    "cfam_ghost_elite",
+    "cfam_ghoul_base",
+    "cfam_ghoul_elite"
+  ],
+  "manifestIds": [
+    "cfam_dryad_base",
+    "cfam_dryad_elite",
+    "cfam_fire_elemental_base",
+    "cfam_fire_elemental_elite",
+    "cfam_ghost_base",
+    "cfam_ghost_elite",
+    "cfam_ghoul_base",
+    "cfam_ghoul_elite"
+  ],
+  "antiDriftPass": true,
+  "entries": [
+    {
+      "id": "cfam_dryad_base",
+      "familyId": "dryad",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_dryad_base.js"
+    },
+    {
+      "id": "cfam_dryad_elite",
+      "familyId": "dryad",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_dryad_elite.js"
+    },
+    {
+      "id": "cfam_fire_elemental_base",
+      "familyId": "fire_elemental",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_fire_elemental_base.js"
+    },
+    {
+      "id": "cfam_fire_elemental_elite",
+      "familyId": "fire_elemental",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_fire_elemental_elite.js"
+    },
+    {
+      "id": "cfam_ghost_base",
+      "familyId": "ghost",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_ghost_base.js"
+    },
+    {
+      "id": "cfam_ghost_elite",
+      "familyId": "ghost",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_ghost_elite.js"
+    },
+    {
+      "id": "cfam_ghoul_base",
+      "familyId": "ghoul",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_ghoul_base.js"
+    },
+    {
+      "id": "cfam_ghoul_elite",
+      "familyId": "ghoul",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_ghoul_elite.js"
+    }
+  ]
+}

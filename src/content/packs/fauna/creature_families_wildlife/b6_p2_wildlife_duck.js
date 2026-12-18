@@ -32,6 +32,17 @@ export const ITEM_ID = 'c4_wildlife_duck';
 export const PACK_ID = 'pack_fauna_creature_families_wildlife';
 export const VOXEL_SIZE_M = 0.012;
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.08,
+  moodTint: Object.freeze([0.30, 0.22, 0.14]),
+});
+
+export const intelligenceTier = 'Low';
+
+export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
   idle: 'preen',
@@ -506,7 +517,7 @@ export function buildVisual(ctx = {}) {
 
   // 6. Iridescent Emerald Head + Upper Broad Flat Orange Bill (clean keratin, zero pink cheeks)
   const headPlug = loftSocketPlug(headProfile, 19, -1, 0.40, 2);
-  part('head', 'neck_1', [0, 32, 19], [-7, 27, 13], [7, 39, 41], (draw) => {
+  sculptBoneWithMat(model, 'head', 'neck_1', [0, 32, 19], [-7, 27, 13], [7, 39, 41], (draw) => {
     draw.loft(headProfile, 16, 39, (x, y, z, v, u) => {
       if (z >= 26 && y < billLip(z)) return null;
       return shadeDuckHead(x, y, z, v, u);
@@ -517,9 +528,9 @@ export function buildVisual(ctx = {}) {
     draw.point(1, 33, 29, PALETTE.billNail);
     // Glossy dark duck eyes with subtle emerald eye-rim
     for (const s of [-1, 1]) {
-      draw.point(s * 5, 34, 22, PALETTE.eyeDark);
-      draw.point(s * 5, 34, 23, PALETTE.eyeDark);
-      draw.point(s * 5, 35, 22, PALETTE.eyeRim);
+      draw.point(s * 5, 34, 22, PALETTE.eyeDark, 'eye_cornea');
+      draw.point(s * 5, 34, 23, PALETTE.eyeDark, 'eye_cornea');
+      draw.point(s * 5, 35, 22, PALETTE.eyeRim, 'eyelid_skin');
     }
   });
 
@@ -623,6 +634,31 @@ export function createInstance() {
   });
 }
 
+function sculptBoneWithMat(model, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+    const rod = (nodes, color, matKey = 1) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44, matKey },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, rod, loft });
+  });
+}
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
@@ -661,7 +697,13 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile,
   motionFit,
   availableActions,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   creatureMeta: Object.freeze({
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
     rigCategory: 'avian_winged',
     sizeTier: 'small_fauna',
     bodySizeM: 0.58,

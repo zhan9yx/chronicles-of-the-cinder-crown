@@ -1,0 +1,116 @@
+{
+  "wave": "S5-W5",
+  "passed": 8,
+  "total": 8,
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "cfam_ogre_crag_brute",
+      "packId": "pack_fauna_creature_families_hostiles",
+      "relPath": "src/content/packs/fauna/creature_families_hostiles/fam_ogre_brute.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "cfam_orc_camp_raider",
+      "packId": "pack_fauna_creature_families_hostiles",
+      "relPath": "src/content/packs/fauna/creature_families_hostiles/fam_orc_base.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "cfam_orc_warband_hierarchy",
+      "packId": "pack_fauna_creature_families_hostiles",
+      "relPath": "src/content/packs/fauna/creature_families_hostiles/fam_orc_elite.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "cfam_skeleton_crypt_warden",
+      "packId": "pack_fauna_creature_families_core",
+      "relPath": "src/content/packs/fauna/creature_families_core/b6_p2_skeleton_crypt_warden.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [
+        "info:missing_independent_ears",
+        "info:missing_independent_ears"
+      ],
+      "errors": []
+    },
+    {
+      "id": "cfam_slime_mire_gel",
+      "packId": "pack_fauna_creature_families_core",
+      "relPath": "src/content/packs/fauna/creature_families_core/b6_p2_slime_mire_gel.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [
+        "info:missing_independent_ears",
+        "info:missing_independent_ears"
+      ],
+      "errors": []
+    },
+    {
+      "id": "cfam_spider_cave_weaver",
+      "packId": "pack_fauna_creature_families_hostiles",
+      "relPath": "src/content/packs/fauna/creature_families_hostiles/fam_spider_cave.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [
+        "info:missing_independent_ears",
+        "info:missing_independent_ears"
+      ],
+      "errors": []
+    },
+    {
+      "id": "cfam_wolf_grey_pack",
+      "packId": "pack_fauna_creature_families_core",
+      "relPath": "src/content/packs/fauna/creature_families_core/fam_wolf_pack.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "cfam_zombie_crypt_shambler",
+      "packId": "pack_fauna_creature_families_hostiles",
+      "relPath": "src/content/packs/fauna/creature_families_hostiles/fam_zombie_risen.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [
+        "info:missing_independent_ears",
+        "info:missing_independent_ears"
+      ],
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,188 @@
+{
+  "wave": "MC-W1",
+  "assignedIds": [
+    "MC-01",
+    "MC-02",
+    "MC-03",
+    "MC-04"
+  ],
+  "checkedIds": [
+    "MC-01",
+    "MC-02",
+    "MC-03",
+    "MC-04"
+  ],
+  "antiDriftParity": true,
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "results": [
+    {
+      "kitId": "MC-01",
+      "entryId": "mc01_twin_arch_sea_gate",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc01_module.js",
+      "pass": true,
+      "errors": [],
+      "warnings": [],
+      "metrics": {
+        "buildMs": 6535,
+        "voxelSizeMeters": 0.0625,
+        "partsCount": 6,
+        "totalVerts": 851976,
+        "totalTris": 425988,
+        "uniqueColors": 3050,
+        "materialKeys": [
+          "stone",
+          "ashlar",
+          "iron",
+          "timber",
+          "tile",
+          "emissive_rune",
+          "brass"
+        ],
+        "nominalSizeM": [
+          32,
+          16,
+          24
+        ],
+        "actualSizeM": [
+          32,
+          16,
+          24
+        ],
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "fluidContainersCount": 0,
+        "kineticPartsCount": 2
+      }
+    },
+    {
+      "kitId": "MC-02",
+      "entryId": "mc02_outer_harbor_seawall_segment",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc02_module.js",
+      "pass": true,
+      "errors": [],
+      "warnings": [],
+      "metrics": {
+        "buildMs": 1378,
+        "voxelSizeMeters": 0.0625,
+        "partsCount": 6,
+        "totalVerts": 169316,
+        "totalTris": 84658,
+        "uniqueColors": 3229,
+        "materialKeys": [
+          "iron",
+          "brass",
+          "ashlar",
+          "stone",
+          "emissive_rune",
+          "timber"
+        ],
+        "nominalSizeM": [
+          16,
+          6,
+          12
+        ],
+        "actualSizeM": [
+          16,
+          6,
+          12
+        ],
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "fluidContainersCount": 0,
+        "kineticPartsCount": 0
+      }
+    },
+    {
+      "kitId": "MC-03",
+      "entryId": "mc03_single_stage_ship_lock",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc03_module.js",
+      "pass": true,
+      "errors": [],
+      "warnings": [],
+      "metrics": {
+        "buildMs": 2434,
+        "voxelSizeMeters": 0.0625,
+        "partsCount": 6,
+        "totalVerts": 429288,
+        "totalTris": 214644,
+        "uniqueColors": 4862,
+        "materialKeys": [
+          "ashlar",
+          "stone",
+          "iron",
+          "brass",
+          "emissive_rune",
+          "timber",
+          "tile"
+        ],
+        "nominalSizeM": [
+          24,
+          12,
+          10
+        ],
+        "actualSizeM": [
+          24,
+          12,
+          10
+        ],
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "fluidContainersCount": 1,
+        "kineticPartsCount": 4
+      }
+    },
+    {
+      "kitId": "MC-04",
+      "entryId": "mc04_harbor_crane_and_drydock_berth",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc04_module.js",
+      "pass": true,
+      "errors": [],
+      "warnings": [],
+      "metrics": {
+        "buildMs": 1158,
+        "voxelSizeMeters": 0.0625,
+        "partsCount": 2,
+        "totalVerts": 209408,
+        "totalTris": 104704,
+        "uniqueColors": 4341,
+        "materialKeys": [
+          "stone",
+          "iron",
+          "brass",
+          "timber",
+          "ashlar",
+          "emissive_rune",
+          "tile"
+        ],
+        "nominalSizeM": [
+          16,
+          12,
+          14
+        ],
+        "actualSizeM": [
+          16,
+          12,
+          14
+        ],
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "fluidContainersCount": 1,
+        "kineticPartsCount": 1
+      }
+    }
+  ]
+}

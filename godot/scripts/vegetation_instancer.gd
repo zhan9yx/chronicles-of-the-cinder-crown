@@ -2,6 +2,7 @@ class_name VegetationInstancer
 extends Node3D
 
 const VEGETATION_SHADER_PATH: String = "res://shaders/vegetation_wind.gdshader"
+const TRAMPLE_FIELD_RESOLUTION: int = 64
 
 @export var chunk_world_size: float = 8.0
 @export var shrub_ratio: float = 0.22
@@ -10,11 +11,28 @@ const VEGETATION_SHADER_PATH: String = "res://shaders/vegetation_wind.gdshader"
 @export var default_wind_strength: float = 0.16
 @export var default_gust_frequency: float = 1.85
 
+# Wave 212B: Data-texture world-space trample/bend field (>16 simultaneous actor sources, zero slot popping)
+@export var trample_field_world_size: float = 32.0
+@export var trample_bend_strength: float = 0.72
+@export var trample_recovery_rate: float = 1.6
+@export var trample_default_radius: float = 1.25
+
 var _chunk_records: Dictionary = {}
 var _grass_mesh: ArrayMesh = null
 var _shrub_mesh: ArrayMesh = null
 var _grass_material: Material = null
 var _shrub_material: Material = null
+
+var _trample_image: Image = null
+var _trample_texture: ImageTexture = null
+var _trample_field_origin: Vector2 = Vector2(-16.0, -16.0)
+var _active_source_count: int = 0
+var _max_simultaneous_sources: int = 0
+var _evicted_source_count: int = 0
+var _snow_cover_01: float = 0.0
+
+# Visual bend/trample is strictly decoupled from authoritative harvest leases.
+var _harvest_plots: Dictionary = {}
 
 
 func _ready() -> void:
@@ -22,11 +40,19 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	shutdown()
+
+
+func shutdown() -> void:
 	clear_all()
+	_harvest_plots.clear()
 	_grass_mesh = null
 	_shrub_mesh = null
 	_grass_material = null
 	_shrub_material = null
+	_trample_texture = null
+	_trample_image = null
+	_active_source_count = 0
 
 
 func populate_chunk(cx: int, cz: int, origin: Vector3, count: int, seed_val: int) -> void:
@@ -139,6 +165,275 @@ func set_wind_parameters(direction: Vector2, strength: float, gust_frequency: fl
 			sm.set_shader_parameter("gust_frequency", clampf(gust_frequency, 0.1, 10.0))
 
 
+func apply_weather_frame(wind_vec: Vector3, snow_cover_01: float = 0.0, gust_frequency: float = -1.0) -> void:
+	_ensure_shared_resources()
+	var horiz: Vector2 = Vector2(wind_vec.x, wind_vec.z)
+	var mag: float = horiz.length()
+	var dir: Vector2 = horiz / mag if mag > 0.0001 else default_wind_direction
+	var strength: float = clampf(mag * 0.04, 0.0, 2.0)
+	var gust: float = gust_frequency if gust_frequency > 0.0 else clampf(default_gust_frequency + mag * 0.12, 0.1, 10.0)
+	set_wind_parameters(dir, strength, gust)
+
+	_snow_cover_01 = clampf(snow_cover_01, 0.0, 1.0)
+	var mats: Array[Material] = [_grass_material, _shrub_material]
+	for mat in mats:
+		if mat is ShaderMaterial:
+			(mat as ShaderMaterial).set_shader_parameter("snow_cover_01", _snow_cover_01)
+
+
+## Rasterize any number of simultaneous actor interaction sources (e.g., 24, 32, 64+)
+## into the 64x64 RGBAF world-space trample/bend field with zero slot limit and zero eviction.
+## Visual-only: never mutates authoritative harvest leases.
+func update_interaction_sources(sources: Array, dt: float = 0.016, field_center: Vector3 = Vector3.ZERO) -> Dictionary:
+	_ensure_shared_resources()
+	var span: float = maxf(trample_field_world_size, 1.0)
+	var half_span: float = span * 0.5
+	_trample_field_origin = Vector2(field_center.x - half_span, field_center.z - half_span)
+
+	var decay: float = exp(-maxf(trample_recovery_rate, 0.0) * maxf(dt, 0.0))
+	var res: int = TRAMPLE_FIELD_RESOLUTION
+	var cell_size: float = span / float(res)
+
+	# 1. Smoothly relax existing trample field toward upright rest pose.
+	for py: int in range(res):
+		for px: int in range(res):
+			var prev: Color = _trample_image.get_pixel(px, py)
+			if prev.b > 0.0001 or prev.a > 0.0001:
+				var next_b: float = prev.b * decay
+				var next_a: float = prev.a * decay
+				if next_b < 0.001 and next_a < 0.001:
+					_trample_image.set_pixel(px, py, Color(0.0, 0.0, 0.0, 0.0))
+				else:
+					_trample_image.set_pixel(px, py, Color(prev.r, prev.g, next_b, next_a))
+
+	# 2. Stamp EVERY interaction source into the spatial data texture (no 16-slot cap).
+	var stamped_count: int = 0
+	for raw_src in sources:
+		var pos: Vector3 = Vector3.ZERO
+		var radius: float = trample_default_radius
+		var strength: float = 1.0
+		var velocity: Vector3 = Vector3.ZERO
+
+		if raw_src is Vector3:
+			pos = raw_src as Vector3
+		elif raw_src is Dictionary:
+			var d: Dictionary = raw_src as Dictionary
+			var p_val: Variant = d.get("position", Vector3.ZERO)
+			if p_val is Vector3:
+				pos = p_val as Vector3
+			radius = maxf(float(d.get("radius", trample_default_radius)), 0.1)
+			strength = clampf(float(d.get("strength", 1.0)), 0.0, 1.5)
+			var v_val: Variant = d.get("velocity", Vector3.ZERO)
+			if v_val is Vector3:
+				velocity = v_val as Vector3
+		else:
+			continue
+
+		stamped_count += 1
+		var rel_x: float = pos.x - _trample_field_origin.x
+		var rel_z: float = pos.z - _trample_field_origin.y
+		var min_px: int = clampi(int(floor((rel_x - radius) / cell_size)), 0, res - 1)
+		var max_px: int = clampi(int(ceil((rel_x + radius) / cell_size)), 0, res - 1)
+		var min_py: int = clampi(int(floor((rel_z - radius) / cell_size)), 0, res - 1)
+		var max_py: int = clampi(int(ceil((rel_z + radius) / cell_size)), 0, res - 1)
+
+		var vel_2d: Vector2 = Vector2(velocity.x, velocity.z)
+		var vel_dir: Vector2 = vel_2d.normalized() if vel_2d.length_squared() > 0.0001 else Vector2.ZERO
+
+		for py: int in range(min_py, max_py + 1):
+			var world_z: float = _trample_field_origin.y + (float(py) + 0.5) * cell_size
+			var dz: float = world_z - pos.z
+			for px: int in range(min_px, max_px + 1):
+				var world_x: float = _trample_field_origin.x + (float(px) + 0.5) * cell_size
+				var dx: float = world_x - pos.x
+				var dist: float = sqrt(dx * dx + dz * dz)
+				if dist >= radius:
+					continue
+
+				var norm_t: float = 1.0 - (dist / radius)
+				var falloff: float = norm_t * norm_t
+				var impulse: float = clampf(falloff * strength, 0.0, 1.0)
+
+				var push_dir: Vector2 = Vector2(dx, dz)
+				if push_dir.length_squared() > 0.0001:
+					push_dir = push_dir.normalized()
+				elif vel_dir.length_squared() > 0.0001:
+					push_dir = vel_dir
+				else:
+					push_dir = Vector2(1.0, 0.0)
+
+				if vel_dir.length_squared() > 0.0001:
+					push_dir = (push_dir * 0.7 + vel_dir * 0.3).normalized()
+
+				var existing: Color = _trample_image.get_pixel(px, py)
+				var blended_vec: Vector2 = Vector2(existing.r, existing.g) * existing.b + push_dir * impulse
+				var blended_dir: Vector2 = blended_vec.normalized() if blended_vec.length_squared() > 0.00001 else push_dir
+				var next_intensity: float = clampf(maxf(existing.b, impulse), 0.0, 1.0)
+				var next_flatten: float = clampf(maxf(existing.a, impulse * 0.85), 0.0, 0.85)
+				_trample_image.set_pixel(px, py, Color(blended_dir.x, blended_dir.y, next_intensity, next_flatten))
+
+	_trample_texture.update(_trample_image)
+	_sync_trample_uniforms()
+
+	_active_source_count = stamped_count
+	if stamped_count > _max_simultaneous_sources:
+		_max_simultaneous_sources = stamped_count
+
+	return {
+		"active_source_count": _active_source_count,
+		"max_simultaneous_sources": _max_simultaneous_sources,
+		"evicted_source_count": _evicted_source_count,
+		"field_resolution": TRAMPLE_FIELD_RESOLUTION,
+		"field_origin": _trample_field_origin,
+		"field_world_size": span,
+	}
+
+
+func sample_trample_field(world_pos: Vector3) -> Color:
+	_ensure_shared_resources()
+	var span: float = maxf(trample_field_world_size, 1.0)
+	var u: float = (world_pos.x - _trample_field_origin.x) / span
+	var v: float = (world_pos.z - _trample_field_origin.y) / span
+	if u < 0.0 or u > 1.0 or v < 0.0 or v > 1.0:
+		return Color(0.0, 0.0, 0.0, 0.0)
+	var px: int = clampi(int(floor(u * float(TRAMPLE_FIELD_RESOLUTION))), 0, TRAMPLE_FIELD_RESOLUTION - 1)
+	var py: int = clampi(int(floor(v * float(TRAMPLE_FIELD_RESOLUTION))), 0, TRAMPLE_FIELD_RESOLUTION - 1)
+	return _trample_image.get_pixel(px, py)
+
+
+func get_trample_texture() -> ImageTexture:
+	_ensure_shared_resources()
+	return _trample_texture
+
+
+func get_trample_field_resolution() -> int:
+	return TRAMPLE_FIELD_RESOLUTION
+
+
+func get_active_source_count() -> int:
+	return _active_source_count
+
+
+func get_evicted_source_count() -> int:
+	return _evicted_source_count
+
+
+func get_grass_material() -> Material:
+	_ensure_shared_resources()
+	return _grass_material
+
+
+func get_shrub_material() -> Material:
+	_ensure_shared_resources()
+	return _shrub_material
+
+
+## Register a harvestable plant plot for atomic single-claim lease guarding.
+func register_harvestable_plot(plot_id: String, yield_units: int = 1, cycle: int = 1) -> void:
+	var clean_id: String = plot_id.strip_edges()
+	if clean_id.is_empty():
+		return
+	_harvest_plots[clean_id] = {
+		"plot_id": clean_id,
+		"stage": "harvestable",
+		"harvest_cycle": maxi(cycle, 1),
+		"yield_units": maxi(yield_units, 1),
+		"claimed": false,
+		"lease_id": "",
+		"holder_actor_id": "",
+	}
+
+
+## Single-claim atomic harvest lease guard.
+## Duplicate or competing actors on the same harvest cycle are strictly rejected with payload_conflict and 0 yield.
+func request_harvest_lease(plot_id: String, actor_id: String, lease_id: String = "") -> Dictionary:
+	var clean_plot: String = plot_id.strip_edges()
+	var clean_actor: String = actor_id.strip_edges()
+	if clean_plot.is_empty() or clean_actor.is_empty():
+		return {
+			"ok": false,
+			"code": "invalid_schema",
+			"plot_id": clean_plot,
+			"actor_id": clean_actor,
+			"yield_units": 0,
+		}
+
+	if not _harvest_plots.has(clean_plot):
+		return {
+			"ok": false,
+			"code": "unavailable",
+			"plot_id": clean_plot,
+			"actor_id": clean_actor,
+			"yield_units": 0,
+		}
+
+	var rec: Dictionary = _harvest_plots[clean_plot] as Dictionary
+	if bool(rec.get("claimed", false)):
+		return {
+			"ok": false,
+			"code": "payload_conflict",
+			"plot_id": clean_plot,
+			"actor_id": clean_actor,
+			"holder_actor_id": String(rec.get("holder_actor_id", "")),
+			"harvest_cycle": int(rec.get("harvest_cycle", 1)),
+			"yield_units": 0,
+		}
+
+	if String(rec.get("stage", "")) != "harvestable":
+		return {
+			"ok": false,
+			"code": "unavailable",
+			"plot_id": clean_plot,
+			"actor_id": clean_actor,
+			"yield_units": 0,
+		}
+
+	var cycle: int = int(rec.get("harvest_cycle", 1))
+	var resolved_lease: String = lease_id.strip_edges()
+	if resolved_lease.is_empty():
+		resolved_lease = "lease_%s_c%d_%s" % [clean_plot, cycle, clean_actor]
+
+	var granted_yield: int = int(rec.get("yield_units", 1))
+	rec["claimed"] = true
+	rec["stage"] = "dormant"
+	rec["lease_id"] = resolved_lease
+	rec["holder_actor_id"] = clean_actor
+	_harvest_plots[clean_plot] = rec
+
+	return {
+		"ok": true,
+		"code": "ok",
+		"plot_id": clean_plot,
+		"actor_id": clean_actor,
+		"lease_id": resolved_lease,
+		"harvest_cycle": cycle,
+		"yield_units": granted_yield,
+		"next_stage": "dormant",
+	}
+
+
+func reset_harvest_plot_cycle(plot_id: String, next_yield_units: int = 1) -> bool:
+	var clean_plot: String = plot_id.strip_edges()
+	if not _harvest_plots.has(clean_plot):
+		return false
+	var rec: Dictionary = _harvest_plots[clean_plot] as Dictionary
+	rec["harvest_cycle"] = int(rec.get("harvest_cycle", 1)) + 1
+	rec["stage"] = "harvestable"
+	rec["claimed"] = false
+	rec["lease_id"] = ""
+	rec["holder_actor_id"] = ""
+	rec["yield_units"] = maxi(next_yield_units, 1)
+	_harvest_plots[clean_plot] = rec
+	return true
+
+
+func get_harvest_plot_state(plot_id: String) -> Dictionary:
+	var clean_plot: String = plot_id.strip_edges()
+	if not _harvest_plots.has(clean_plot):
+		return {}
+	return (_harvest_plots[clean_plot] as Dictionary).duplicate(true)
+
+
 func has_chunk(cx: int, cz: int) -> bool:
 	return _chunk_records.has(Vector2i(cx, cz))
 
@@ -158,6 +453,11 @@ func get_total_instance_count() -> int:
 
 
 func _ensure_shared_resources() -> void:
+	if _trample_image == null:
+		_trample_image = Image.create(TRAMPLE_FIELD_RESOLUTION, TRAMPLE_FIELD_RESOLUTION, false, Image.FORMAT_RGBAF)
+		_trample_image.fill(Color(0.0, 0.0, 0.0, 0.0))
+	if _trample_texture == null:
+		_trample_texture = ImageTexture.create_from_image(_trample_image)
 	if _grass_mesh == null:
 		_grass_mesh = _create_voxel_grass_tuft_mesh()
 	if _shrub_mesh == null:
@@ -176,6 +476,19 @@ func _ensure_shared_resources() -> void:
 			0.85,
 			default_wind_strength * 0.55
 		)
+	_sync_trample_uniforms()
+
+
+func _sync_trample_uniforms() -> void:
+	var mats: Array[Material] = [_grass_material, _shrub_material]
+	for mat in mats:
+		if mat is ShaderMaterial:
+			var sm: ShaderMaterial = mat as ShaderMaterial
+			sm.set_shader_parameter("trample_field_tex", _trample_texture)
+			sm.set_shader_parameter("trample_field_origin", _trample_field_origin)
+			sm.set_shader_parameter("trample_field_world_size", maxf(trample_field_world_size, 1.0))
+			sm.set_shader_parameter("trample_bend_strength", clampf(trample_bend_strength, 0.0, 2.0))
+			sm.set_shader_parameter("snow_cover_01", _snow_cover_01)
 
 
 func _build_multimesh_layer(
@@ -244,6 +557,11 @@ func _create_wind_material(base_col: Color, tip_col: Color, blade_h: float, wind
 			sm.set_shader_parameter("wind_direction", default_wind_direction)
 			sm.set_shader_parameter("wind_strength", wind_str)
 			sm.set_shader_parameter("gust_frequency", default_gust_frequency)
+			sm.set_shader_parameter("trample_field_tex", _trample_texture)
+			sm.set_shader_parameter("trample_field_origin", _trample_field_origin)
+			sm.set_shader_parameter("trample_field_world_size", maxf(trample_field_world_size, 1.0))
+			sm.set_shader_parameter("trample_bend_strength", clampf(trample_bend_strength, 0.0, 2.0))
+			sm.set_shader_parameter("snow_cover_01", _snow_cover_01)
 			return sm
 
 	var fallback: StandardMaterial3D = StandardMaterial3D.new()

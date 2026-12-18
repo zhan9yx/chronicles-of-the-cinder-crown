@@ -64,6 +64,22 @@ export const availableActions = Object.freeze([
   'death',
 ]);
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: 0.12,
+  moodTint: Object.freeze([0.26, 0.18, 0.14]),
+});
+
+export const intelligenceTier = 'Low';
+
+export const emergentActions = Object.freeze([
+  'doze',
+  'sleep',
+  'tantrum',
+  'flee_panic',
+]);
+
 const UP_VEC = Object.freeze([0, 1, 0]);
 const FWD_VEC = Object.freeze([0, 0, 1]);
 
@@ -274,6 +290,33 @@ function sculptCattleHorn(draw, s) {
   }
 }
 
+function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey) => (
+      matKey === undefined ? g.set(x - a, y - b, z - c, color) : g.set(x - a, y - b, z - c, color, matKey)
+    );
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, rod, loft, grid: g });
+  });
+}
+
 export function buildVisual(ctx = {}) {
   const broadMuzzle = ctx.form === 'broad_muzzle';
   const headProfile = makeHeadProfile(broadMuzzle);
@@ -403,20 +446,24 @@ export function buildVisual(ctx = {}) {
 
   // 7. Pasture Cattle Head with Forehead Blaze, Moist Muzzle, and Calm Dark Eyes
   const headPlug = loftSocketPlug(headProfile, 48, -1, 0.42, 2);
-  part('head', 'neck_1', [0, 49, 48], [-14, 35, 39], [14, 62, 76], (draw) => {
+  sculptMatBone(model, 'head', 'neck_1', [0, 49, 48], [-14, 35, 39], [14, 62, 76], (draw) => {
     draw.loft(headProfile, 45, 74, mouth.upper);
     headPlug.draw(draw.loft, PALETTE.coatRusset);
     mouth.dentition({ point: draw.point }, true);
     // Broad horn poll crest across top of brow
     draw.rod([[-7.5, 55.2, 50.0, 2.8], [7.5, 55.2, 50.0, 2.8]], PALETTE.coatCream);
-    // Nostrils and calm bovine eyes
+    // Nostrils and calm bovine eyes (eye_cornea) with orbital rims (eyelid_skin)
     for (const s of [-1, 1]) {
       draw.point(s * 3, 44, 73, PALETTE.nostrilDark);
       draw.point(s * 3, 45, 73, PALETTE.nostrilDark);
-      draw.point(s * 8, 52, 57, PALETTE.eyeDark);
-      draw.point(s * 8, 52, 58, PALETTE.eyeDark);
-      draw.point(s * 8, 53, 57, PALETTE.eyeWarm);
-      draw.point(s * 8, 53, 58, PALETTE.coatDeep);
+      draw.point(s * 8, 54, 57, PALETTE.coatDeep, 'eyelid_skin');
+      draw.point(s * 8, 54, 58, PALETTE.coatDeep, 'eyelid_skin');
+      draw.point(s * 8, 53, 58, PALETTE.coatDeep, 'eyelid_skin');
+      draw.point(s * 8, 51, 57, PALETTE.coatRusset, 'eyelid_skin');
+      draw.point(s * 8, 51, 58, PALETTE.coatRusset, 'eyelid_skin');
+      draw.point(s * 8, 52, 57, PALETTE.eyeDark, 'eye_cornea');
+      draw.point(s * 8, 52, 58, PALETTE.eyeDark, 'eye_cornea');
+      draw.point(s * 8, 53, 57, PALETTE.eyeWarm, 'eye_cornea');
     }
   });
 
@@ -622,6 +669,9 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile,
   motionFit,
   availableActions,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   creatureMeta: Object.freeze({
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
@@ -631,6 +681,9 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VOXEL_SIZE_M,
     plainNamingVerified: true,
     animateStates: availableActions,
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
   }),
   createInstance,
   buildVisual,

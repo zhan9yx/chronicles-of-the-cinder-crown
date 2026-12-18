@@ -1,0 +1,110 @@
+{
+  "wave": "S5-W4",
+  "passed": 8,
+  "total": 8,
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "cfam_goblin_camp_scavenger",
+      "packId": "pack_fauna_creature_families_core",
+      "relPath": "src/content/packs/fauna/creature_families_core/fam_goblin_base.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "cfam_goblin_elite_hierarchy",
+      "packId": "pack_fauna_creature_families_core",
+      "relPath": "src/content/packs/fauna/creature_families_core/b6_p2_goblin_elite_hierarchy.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "cfam_horse_saddle_domestic",
+      "packId": "pack_fauna_creature_families_core",
+      "relPath": "src/content/packs/fauna/creature_families_core/fam_horse_domestic.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "cfam_hound_domestic_companion",
+      "packId": "pack_fauna_creature_families_core",
+      "relPath": "src/content/packs/fauna/creature_families_core/fam_dog_domestic.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "cfam_kobold_tunnel_scout",
+      "packId": "pack_fauna_creature_families_hostiles",
+      "relPath": "src/content/packs/fauna/creature_families_hostiles/fam_kobold_base.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "cfam_kobold_warren_hierarchy",
+      "packId": "pack_fauna_creature_families_hostiles",
+      "relPath": "src/content/packs/fauna/creature_families_hostiles/fam_kobold_elite.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "cfam_lizardfolk_marsh_hierarchy",
+      "packId": "pack_fauna_creature_families_hostiles",
+      "relPath": "src/content/packs/fauna/creature_families_hostiles/fam_lizardfolk_elite.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [
+        "info:missing_independent_ears",
+        "info:missing_independent_ears"
+      ],
+      "errors": []
+    },
+    {
+      "id": "cfam_lizardfolk_marsh_stalker",
+      "packId": "pack_fauna_creature_families_hostiles",
+      "relPath": "src/content/packs/fauna/creature_families_hostiles/fam_lizardfolk_base.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [
+        "info:missing_independent_ears",
+        "info:missing_independent_ears"
+      ],
+      "errors": []
+    }
+  ]
+}

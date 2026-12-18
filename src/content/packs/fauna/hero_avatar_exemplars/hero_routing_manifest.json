@@ -1,0 +1,85 @@
+{
+  "schemaVersion": "voxel_v3_turn24_hero_routing_v1",
+  "packId": "pack_fauna_hero_avatar_exemplars",
+  "baselineHead": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "maxHeroHeadVoxelMeters": 0.020,
+  "canonicalHumanoidBones": [
+    "pelvis",
+    "spine",
+    "chest",
+    "neck",
+    "head",
+    "eyelid_L",
+    "eyelid_R",
+    "brow_L",
+    "brow_R",
+    "jaw",
+    "shoulder_L",
+    "shoulder_R",
+    "upper_arm_L",
+    "upper_arm_R",
+    "forearm_L",
+    "forearm_R",
+    "hand_L",
+    "hand_R",
+    "thigh_L",
+    "thigh_R",
+    "shin_L",
+    "shin_R",
+    "foot_L",
+    "foot_R"
+  ],
+  "semanticMaterials": {
+    "eye_cornea": 30,
+    "eyelid_skin": 31,
+    "skin_living": 32
+  },
+  "protectedPreserveRegions": [
+    "HEAD",
+    "NECK",
+    "HAND_L",
+    "HAND_R"
+  ],
+  "exemplars": [
+    {
+      "id": "hero_head_standard",
+      "file": "src/content/packs/fauna/hero_avatar_exemplars/hero_head_standard.js",
+      "kind": "hero_head",
+      "bodyArchetype": "Standard",
+      "voxelSizeMeters": 0.018,
+      "facialExpressions": ["neutral", "smile", "angry", "surprised", "sleep"]
+    },
+    {
+      "id": "hero_body_petite_088",
+      "file": "src/content/packs/fauna/hero_avatar_exemplars/hero_body_petite_088.js",
+      "kind": "hero_body",
+      "bodyArchetype": "Petite",
+      "heightScale": 0.88,
+      "girthScale": 0.90,
+      "voxelSizeMeters": 0.018,
+      "garmentValidation": false
+    },
+    {
+      "id": "hero_body_standard_100",
+      "file": "src/content/packs/fauna/hero_avatar_exemplars/hero_body_standard_100.js",
+      "kind": "hero_body_with_garment",
+      "bodyArchetype": "Standard",
+      "heightScale": 1.00,
+      "girthScale": 1.00,
+      "voxelSizeMeters": 0.018,
+      "garmentValidation": true,
+      "garmentClearanceVoxels": [1, 2]
+    },
+    {
+      "id": "hero_body_stout_114",
+      "file": "src/content/packs/fauna/hero_avatar_exemplars/hero_body_stout_114.js",
+      "kind": "hero_body_with_garment",
+      "bodyArchetype": "Stout",
+      "heightScale": 1.14,
+      "girthScale": 1.16,
+      "voxelSizeMeters": 0.018,
+      "garmentValidation": true,
+      "garmentClearanceVoxels": [2, 2]
+    }
+  ]
+}

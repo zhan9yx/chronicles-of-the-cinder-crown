@@ -92,6 +92,71 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'backstep',
 ]);
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.24,
+  moodTint: Object.freeze([0.84, 0.48, 0.16]),
+});
+
+export const intelligenceTier = 'Medium';
+
+export const emergentActions = Object.freeze([
+  'doze',
+  'sleep',
+  'dance',
+  'tantrum',
+  'flee_panic',
+]);
+
+const UP_AXIS = Object.freeze([0, 1, 0]);
+const FWD_AXIS = Object.freeze([0, 0, 1]);
+
+// Foot pivots sit at [+/-10, 7, -1] vox; flat bare soles rest at y = 0 (-7 vox), mid-sole at z = +3 vox.
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -7 * VOXEL_SIZE_METERS, 3 * VOXEL_SIZE_METERS]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -7 * VOXEL_SIZE_METERS, 3 * VOXEL_SIZE_METERS]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, 4 * VOXEL_SIZE_METERS, 17 * VOXEL_SIZE_METERS]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'back',
+      bone: 'torso',
+      at: Object.freeze([0, 0.475, -0.3]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'seat',
+      bone: 'pelvis',
+      at: Object.freeze([0, -4 * VOXEL_SIZE_METERS, -2 * VOXEL_SIZE_METERS]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+});
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   idle: 'guard',
@@ -193,11 +258,11 @@ function makeBoneSculptor(boneFn) {
     const anchor = [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]];
     boneFn(name, parent, pivot, dims, anchor, (g) => {
       const [ox, oy, oz] = lo;
-      const set = (x, y, z, col) => {
+      const set = (x, y, z, col, matKey = 1) => {
         const c = typeof col === 'function' ? col(x, y, z) : col;
-        if (c != null) g.set(x - ox, y - oy, z - oz, c);
+        if (c != null) g.set(x - ox, y - oy, z - oz, c, matKey);
       };
-      const box = (x0, y0, z0, x1, y1, z1, col) => {
+      const box = (x0, y0, z0, x1, y1, z1, col, matKey = 1) => {
         const ax0 = Math.min(x0, x1);
         const ax1 = Math.max(x0, x1);
         const ay0 = Math.min(y0, y1);
@@ -209,12 +274,12 @@ function makeBoneSculptor(boneFn) {
             for (let z = az0; z <= az1; z += 1) {
               for (let x = ax0; x <= ax1; x += 1) {
                 const c = col(x, y, z);
-                if (c != null) g.set(x - ox, y - oy, z - oz, c);
+                if (c != null) g.set(x - ox, y - oy, z - oz, c, matKey);
               }
             }
           }
         } else {
-          g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, col);
+          g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, col, matKey);
         }
       };
       const clear = (x0, y0, z0, x1, y1, z1) => {
@@ -297,6 +362,7 @@ function buildOgreBruteRig(id, ctx = {}) {
     lodStep: 2,
     oral: ORAL_META,
     motionProfile: MOTION_PROFILE,
+    motionFit: MOTION_FIT,
     availableActions: AVAILABLE_ACTIONS,
     solve(n, t, clip) {
       if (clip === 'roar') {
@@ -542,8 +608,11 @@ function buildOgreBruteRig(id, ctx = {}) {
         ],
         ogreCallusSkin
       );
-      box(s * 3, 92, 12, s * 6, 93, 13, EYE_SCLERA_HEX);
-      box(s * 4, 92, 13, s * 5, 93, 13, EYE_PUPIL_HEX);
+      clear(s * 3, 91, 14, s * 6, 94, 16);
+      box(s * 3, 91, 13, s * 6, 91, 14, ogreCallusSkin, 'eyelid_skin');
+      box(s * 3, 94, 13, s * 6, 94, 14, ogreCallusSkin, 'eyelid_skin');
+      box(s * 3, 92, 13, s * 6, 93, 14, EYE_SCLERA_HEX, 'eye_cornea');
+      box(s * 4, 92, 14, s * 5, 93, 14, EYE_PUPIL_HEX, 'eye_cornea');
     }
 
     // Carve lower aperture under upper jaw so open mouth rays clear cleanly
@@ -1042,9 +1111,16 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   creatureFamily: CREATURE_FAMILY,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   creatureMeta: Object.freeze({
     rigCategory: 'biped',
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
     sizeTier: 'large',
     voxelSizeMeters: VOXEL_SIZE_METERS,
     plainNamingVerified: true,

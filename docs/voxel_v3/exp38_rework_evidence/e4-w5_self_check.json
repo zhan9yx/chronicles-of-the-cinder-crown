@@ -1,0 +1,249 @@
+{
+  "wave": "E4-W5",
+  "baselineSha": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "packId": "pack_fauna_creature_families_expansion",
+  "total": 6,
+  "passed": 6,
+  "failed": 0,
+  "antiDriftPass": true,
+  "results": [
+    {
+      "id": "cfam_troll_base",
+      "familyId": "troll",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_troll_base.js",
+      "ok": true,
+      "boneCount": 16,
+      "drawCalls": 17,
+      "solidVoxels": 53334,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "Round",
+        "nocturnalDilate": 0.35,
+        "nightGlow": 0.12,
+        "moodTint": "sallow_amber"
+      },
+      "intelligenceTier": "Medium",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "dance",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 17,
+        "solidVoxels": 53334
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cfam_troll_elite",
+      "familyId": "troll",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_troll_elite.js",
+      "ok": true,
+      "boneCount": 18,
+      "drawCalls": 23,
+      "solidVoxels": 59620,
+      "materialKeys": [
+        "emissive_rune",
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel",
+        "metallic_forged"
+      ],
+      "eyeProfile": {
+        "pupilShape": "Round",
+        "nocturnalDilate": 0.35,
+        "nightGlow": 0.12,
+        "moodTint": "sallow_amber"
+      },
+      "intelligenceTier": "Medium",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "dance",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 23,
+        "solidVoxels": 59620
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cfam_vampire_base",
+      "familyId": "vampire",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_vampire_base.js",
+      "ok": true,
+      "boneCount": 19,
+      "drawCalls": 20,
+      "solidVoxels": 23532,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "VerticalSlit",
+        "nocturnalDilate": 0.85,
+        "nightGlow": 0.55,
+        "moodTint": "blood_crimson"
+      },
+      "intelligenceTier": "High",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "dance",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 20,
+        "solidVoxels": 23532
+      },
+      "errors": [],
+      "warnings": [
+        "mount:LOD0:conflicting_joint_limits:head",
+        "mount:LOD0:conflicting_joint_limits:neck_0",
+        "mount:LOD0:conflicting_joint_limits:torso",
+        "mount:LOD1:conflicting_joint_limits:head",
+        "mount:LOD1:conflicting_joint_limits:neck_0",
+        "mount:LOD1:conflicting_joint_limits:torso"
+      ]
+    },
+    {
+      "id": "cfam_vampire_elite",
+      "familyId": "vampire",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_vampire_elite.js",
+      "ok": true,
+      "boneCount": 20,
+      "drawCalls": 21,
+      "solidVoxels": 39729,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "VerticalSlit",
+        "nocturnalDilate": 0.85,
+        "nightGlow": 0.55,
+        "moodTint": "blood_crimson"
+      },
+      "intelligenceTier": "High",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "dance",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 21,
+        "solidVoxels": 39729
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cfam_werewolf_base",
+      "familyId": "werewolf",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_werewolf_base.js",
+      "ok": true,
+      "boneCount": 18,
+      "drawCalls": 19,
+      "solidVoxels": 37210,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "VerticalSlit",
+        "nocturnalDilate": 0.9,
+        "nightGlow": 0.52,
+        "moodTint": "lunar_gold"
+      },
+      "intelligenceTier": "Medium",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "dance",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 19,
+        "solidVoxels": 37210
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cfam_werewolf_elite",
+      "familyId": "werewolf",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_werewolf_elite.js",
+      "ok": true,
+      "boneCount": 21,
+      "drawCalls": 24,
+      "solidVoxels": 47220,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel",
+        "metallic_forged"
+      ],
+      "eyeProfile": {
+        "pupilShape": "VerticalSlit",
+        "nocturnalDilate": 0.9,
+        "nightGlow": 0.52,
+        "moodTint": "lunar_gold"
+      },
+      "intelligenceTier": "Medium",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "dance",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 24,
+        "solidVoxels": 47220
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

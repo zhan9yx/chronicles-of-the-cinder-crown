@@ -209,23 +209,23 @@ const ORAL_META = Object.freeze({
 
 const GHOUL_JOINT_LIMITS = Object.freeze({
   pelvis: jointLimits('pelvis', true, { rx: [-0.24, 0.28], ry: [-0.28, 0.28], rz: [-0.18, 0.18] }),
-  torso: jointLimits('torso', true, { rx: [-0.26, 0.34], ry: [-0.32, 0.32], rz: [-0.20, 0.20] }),
-  shroud_0: jointLimits('tail', true, { rx: [-0.18, 0.44], ry: [-0.26, 0.26], rz: [-0.20, 0.20] }),
-  shroud_1: jointLimits('tail', true, { rx: [-0.22, 0.50], ry: [-0.30, 0.30], rz: [-0.22, 0.22] }),
-  neck_0: jointLimits('neck', true, { rx: [-0.40, 0.42], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
-  head: jointLimits('head', true, { rx: [-0.38, 0.40], ry: [-0.50, 0.50], rz: [-0.26, 0.26] }),
-  ear_L: jointLimits('ear', true, { rx: [-0.12, 0.12], ry: [-0.14, 0.14], rz: [-0.14, 0.12] }),
-  ear_R: jointLimits('ear', true, { rx: [-0.12, 0.12], ry: [-0.14, 0.14], rz: [-0.12, 0.14] }),
-  arm_L_upper: jointLimits('shoulder', true, { rx: [-1.25, 0.92], ry: [-0.48, 0.48], rz: [-0.68, 0.30] }),
-  arm_R_upper: jointLimits('shoulder', true, { rx: [-1.25, 0.92], ry: [-0.48, 0.48], rz: [-0.30, 0.68] }),
-  arm_L_lower: jointLimits('elbow', true, { rx: [-1.30, 0.18], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
-  arm_R_lower: jointLimits('elbow', true, { rx: [-1.30, 0.18], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
-  leg_L_upper: jointLimits('hip', true, { rx: [-0.88, 0.82], ry: [-0.22, 0.22], rz: [-0.22, 0.16] }),
-  leg_R_upper: jointLimits('hip', true, { rx: [-0.88, 0.82], ry: [-0.22, 0.22], rz: [-0.16, 0.22] }),
-  leg_L_lower: jointLimits('knee', true, { rx: [-0.22, 1.12], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_R_lower: jointLimits('knee', true, { rx: [-0.22, 1.12], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_L_foot: jointLimits('ankle', true, { rx: [-0.46, 0.46], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  leg_R_foot: jointLimits('ankle', true, { rx: [-0.46, 0.46], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  torso: jointLimits('torso', false, { rx: [-0.26, 0.34], ry: [-0.32, 0.32], rz: [-0.20, 0.20] }),
+  shroud_0: jointLimits('tail', false, { rx: [-0.18, 0.44], ry: [-0.26, 0.26], rz: [-0.20, 0.20] }),
+  shroud_1: jointLimits('tail', false, { rx: [-0.22, 0.50], ry: [-0.30, 0.30], rz: [-0.22, 0.22] }),
+  neck_0: jointLimits('neck', false, { rx: [-0.40, 0.42], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
+  head: jointLimits('head', false, { rx: [-0.38, 0.40], ry: [-0.50, 0.50], rz: [-0.26, 0.26] }),
+  ear_L: jointLimits('ear', false, { rx: [-0.12, 0.12], ry: [-0.14, 0.14], rz: [-0.14, 0.12] }),
+  ear_R: jointLimits('ear', false, { rx: [-0.12, 0.12], ry: [-0.14, 0.14], rz: [-0.12, 0.14] }),
+  arm_L_upper: jointLimits('shoulder', false, { rx: [-1.25, 0.92], ry: [-0.48, 0.48], rz: [-0.68, 0.30] }),
+  arm_R_upper: jointLimits('shoulder', false, { rx: [-1.25, 0.92], ry: [-0.48, 0.48], rz: [-0.30, 0.68] }),
+  arm_L_lower: jointLimits('elbow', false, { rx: [-1.30, 0.18], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
+  arm_R_lower: jointLimits('elbow', false, { rx: [-1.30, 0.18], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
+  leg_L_upper: jointLimits('hip', false, { rx: [-0.88, 0.82], ry: [-0.22, 0.22], rz: [-0.22, 0.16] }),
+  leg_R_upper: jointLimits('hip', false, { rx: [-0.88, 0.82], ry: [-0.22, 0.22], rz: [-0.16, 0.22] }),
+  leg_L_lower: jointLimits('knee', false, { rx: [-0.22, 1.12], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_R_lower: jointLimits('knee', false, { rx: [-0.22, 1.12], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_L_foot: jointLimits('ankle', false, { rx: [-0.46, 0.46], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_R_foot: jointLimits('ankle', false, { rx: [-0.46, 0.46], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
 });
 
 // Paint shaders (ALWAYS evaluated immediately via fn(x, y, z) to return pure hex integers)
@@ -261,7 +261,7 @@ function resolveLook(rawLook) {
   };
 }
 
-function fillBox(draw, x0, y0, z0, x1, y1, z1, colFn) {
+function fillBox(draw, x0, y0, z0, x1, y1, z1, colFn, matKey) {
   const ix0 = Math.round(Math.min(x0, x1));
   const ix1 = Math.round(Math.max(x0, x1));
   const iy0 = Math.round(Math.min(y0, y1));
@@ -272,7 +272,10 @@ function fillBox(draw, x0, y0, z0, x1, y1, z1, colFn) {
     for (let y = iy0; y <= iy1; y++) {
       for (let z = iz0; z <= iz1; z++) {
         const col = typeof colFn === 'function' ? colFn(x, y, z) : colFn;
-        if (col) draw.point(x, y, z, col);
+        if (col) {
+          if (matKey !== undefined) draw.point(x, y, z, col, matKey);
+          else draw.point(x, y, z, col);
+        }
       }
     }
   }
@@ -322,6 +325,19 @@ export function buildGhoulBaseRig(id = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(kernel);
+  const partMat = (name, parent, pivot, lo, hi, draw) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    kernel.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+      const rod = (nodes, color) =>
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+          { color, stepsPerSeg: 44 },
+        );
+      draw({ point, rod });
+    });
+  };
 
   // 1. PELVIS ([0, 44, -1]): Gaunt bony hips wrapped in tattered burial shroud rags
   part('pelvis', 'root', [0, 44, -1], [-10, 30, -9], [10, 52, 8], (draw) => {
@@ -425,7 +441,7 @@ export function buildGhoulBaseRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 5. HEAD ([0, 78, 8.5]): Gaunt skull-like head, hollow sockets, eerie white eyes & snarling jaws
-  part('head', 'neck_0', [0, 78, 8.5], [-7, 74, 2], [7, 92, 18], (draw) => {
+  partMat('head', 'neck_0', [0, 78, 8.5], [-7, 74, 2], [7, 92, 18], (draw) => {
     draw.rod(
       [
         [0, 79.0, 8.5, 4.4],
@@ -444,9 +460,10 @@ export function buildGhoulBaseRig(id = ASSET_ID, ctx = {}) {
     // Deep-set hollow eye sockets with eerie glowing pale-white eyes (L = -X, R = +X)
     for (const s of [-1, 1]) {
       const ex = s * 3;
-      fillBox(draw, ex - 1, 83, 14, ex + 1, 84, 14, PAL.socketDark);
-      draw.point(ex, 84, 15, PAL.eyeGhost);
-      draw.point(ex - s, 84, 15, PAL.eyeCore);
+      fillBox(draw, ex - 1, 83, 14, ex + 1, 84, 14, PAL.socketDark, 'eyelid_skin');
+      fillBox(draw, ex - 1, 85, 14, ex + 1, 85, 14, boneGrime, 'eyelid_skin');
+      draw.point(ex, 84, 15, PAL.eyeGhost, 'eye_cornea');
+      draw.point(ex - s, 84, 15, PAL.eyeCore, 'eye_cornea');
     }
 
     // Directly voxel-sculpted wide snarling carrion maw with jagged stained teeth
@@ -478,77 +495,118 @@ export function buildGhoulBaseRig(id = ASSET_ID, ctx = {}) {
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const sx = s * 10.5;
+    const shIn = s * 7.0;
     const elbowX = s * 12.2;
 
-    part(`arm_${side}_upper`, 'torso', [sx, 70, 4.0], [Math.min(sx, elbowX) - 4, 48, -1], [Math.max(sx, elbowX) + 4, 74, 10], (draw) => {
-      draw.rod(
-        [
-          [sx, 70.5, 4.0, 2.7],
-          [elbowX, 60.5, 4.5, 2.2],
-          [elbowX, 51.5, 5.5, 2.0],
-        ],
-        (x, y, z) => (y >= 58 && y <= 62 ? shroudTatter(x, y, z) : hideColor(x, y, z)),
-      );
-    });
-
-    part(`arm_${side}_lower`, `arm_${side}_upper`, [elbowX, 51.5, 5.5], [elbowX - 4, 28, 2], [elbowX + 4, 54, 15], (draw) => {
-      draw.rod(
-        [
-          [elbowX, 51.5, 5.5, 2.0],
-          [elbowX, 43.0, 7.5, 1.9],
-          [elbowX, 36.5, 9.5, 1.8],
-        ],
-        (x, y, z) => (y >= 40 && y <= 43 ? shroudCloth(x, y, z) : hideColor(x, y, z)),
-      );
-      // Bony hand with elongated paralytic-green venom-coated claws
-      const hx = Math.round(elbowX);
-      fillBox(draw, hx - 1, 33, 9, hx + 1, 36, 11, hideColor);
-      const clawBottom = isFrenzy ? 29 : 31;
-      for (const dx of [-1, 0, 1]) {
-        fillBox(draw, hx + dx, clawBottom + 2, 11, hx + dx, 34, 12, PAL.clawHorn);
-        fillBox(draw, hx + dx, clawBottom, 12, hx + dx, clawBottom + 1, 13, (x, y) =>
-          (y === clawBottom ? PAL.venomBright : PAL.venomDeep),
+    part(
+      `arm_${side}_upper`,
+      'torso',
+      [sx, 70, 4.0],
+      [Math.floor(Math.min(shIn, sx, elbowX) - 4), 46, -1],
+      [Math.ceil(Math.max(shIn, sx, elbowX) + 4), 75, 10],
+      (draw) => {
+        draw.rod(
+          [
+            [shIn, 70.5, 4.0, 2.9],
+            [sx, 70.5, 4.0, 2.9],
+            [elbowX, 60.5, 4.5, 2.3],
+            [elbowX, 49.5, 5.5, 2.3],
+          ],
+          (x, y, z) => (y >= 58 && y <= 62 ? shroudTatter(x, y, z) : hideColor(x, y, z)),
         );
-      }
-    });
+      },
+    );
+
+    part(
+      `arm_${side}_lower`,
+      `arm_${side}_upper`,
+      [elbowX, 51.5, 5.5],
+      [Math.floor(elbowX - 4), 28, 2],
+      [Math.ceil(elbowX + 4), 57, 15],
+      (draw) => {
+        draw.rod(
+          [
+            [elbowX, 54.0, 5.5, 2.3],
+            [elbowX, 51.5, 5.5, 2.2],
+            [elbowX, 43.0, 7.5, 2.0],
+            [elbowX, 36.5, 9.5, 1.8],
+          ],
+          (x, y, z) => (y >= 40 && y <= 43 ? shroudCloth(x, y, z) : hideColor(x, y, z)),
+        );
+        // Bony hand with elongated paralytic-green venom-coated claws
+        const hx = Math.round(elbowX);
+        fillBox(draw, hx - 1, 33, 9, hx + 1, 36, 11, hideColor);
+        const clawBottom = isFrenzy ? 29 : 31;
+        for (const dx of [-1, 0, 1]) {
+          fillBox(draw, hx + dx, clawBottom + 2, 11, hx + dx, 34, 12, PAL.clawHorn);
+          fillBox(draw, hx + dx, clawBottom, 12, hx + dx, clawBottom + 1, 13, (x, y) =>
+            (y === clawBottom ? PAL.venomBright : PAL.venomDeep),
+          );
+        }
+      },
+    );
   }
 
   // 8. GAUNT BENT LEGS & CLAWED UNDEAD FEET FLUSH AT y = 0 (`L = -X, R = +X`)
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const hx = s * 4.8;
+    const hipIn = s * 2.8;
 
-    part(`leg_${side}_upper`, 'pelvis', [hx, 42, -1.0], [hx - 4, 21, -4], [hx + 4, 45, 7], (draw) => {
-      draw.rod(
-        [
-          [hx, 42.5, -1.0, 3.1],
-          [hx, 33.0, 1.0, 2.6],
-          [hx, 23.5, 2.5, 2.3],
-        ],
-        hideColor,
-      );
-    });
+    part(
+      `leg_${side}_upper`,
+      'pelvis',
+      [hx, 42, -1.0],
+      [Math.floor(Math.min(hipIn, hx) - 4), 19, -5],
+      [Math.ceil(Math.max(hipIn, hx) + 4), 49, 7],
+      (draw) => {
+        draw.rod(
+          [
+            [hipIn, 45.5, -0.5, 3.3],
+            [hx, 42.5, -1.0, 3.2],
+            [hx, 33.0, 1.0, 2.6],
+            [hx, 21.5, 2.5, 2.5],
+          ],
+          hideColor,
+        );
+      },
+    );
 
-    part(`leg_${side}_lower`, `leg_${side}_upper`, [hx, 23.5, 2.5], [hx - 4, 4, -4], [hx + 4, 26, 6], (draw) => {
-      draw.rod(
-        [
-          [hx, 23.5, 2.5, 2.2],
-          [hx, 14.0, 0.5, 2.0],
-          [hx, 5.5, 0.0, 1.9],
-        ],
-        (x, y, z) => (y >= 10 && y <= 13 ? shroudTatter(x, y, z) : hideColor(x, y, z)),
-      );
-    });
+    part(
+      `leg_${side}_lower`,
+      `leg_${side}_upper`,
+      [hx, 23.5, 2.5],
+      [Math.floor(hx - 4), 2, -4],
+      [Math.ceil(hx + 4), 28, 6],
+      (draw) => {
+        draw.rod(
+          [
+            [hx, 25.5, 2.5, 2.5],
+            [hx, 23.5, 2.5, 2.3],
+            [hx, 14.0, 0.5, 2.1],
+            [hx, 3.5, 0.0, 2.1],
+          ],
+          (x, y, z) => (y >= 10 && y <= 13 ? shroudTatter(x, y, z) : hideColor(x, y, z)),
+        );
+      },
+    );
 
     // Clawed gaunt foot grounded flat at y = 0 (2-vox thick sole for LOD1 stability)
-    part(`leg_${side}_foot`, `leg_${side}_lower`, [hx, 5.5, 0.0], [hx - 4, 0, -4], [hx + 4, 7, 10], (draw) => {
-      const fx = Math.round(hx);
-      fillBox(draw, fx - 2, 2, -2, fx + 2, 5, 4, hideColor);
-      fillBox(draw, fx - 2, 0, -2, fx + 2, 1, 7, shadowHide);
-      for (const dx of [-2, 0, 2]) {
-        fillBox(draw, fx + dx, 0, 7, fx + dx, 1, 9, PAL.clawHorn);
-      }
-    });
+    part(
+      `leg_${side}_foot`,
+      `leg_${side}_lower`,
+      [hx, 5.5, 0.0],
+      [Math.floor(hx - 4), 0, -4],
+      [Math.ceil(hx + 4), 9, 10],
+      (draw) => {
+        const fx = Math.round(hx);
+        fillBox(draw, fx - 2, 2, -2, fx + 2, 7, 4, hideColor);
+        fillBox(draw, fx - 2, 0, -2, fx + 2, 1, 7, shadowHide);
+        for (const dx of [-2, 0, 2]) {
+          fillBox(draw, fx + dx, 0, 7, fx + dx, 1, 9, PAL.clawHorn);
+        }
+      },
+    );
   }
 
   const handle = kernel.complete();
@@ -713,12 +771,28 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: Object.freeze({
+    pupilShape: 'GlowingCore',
+    nocturnalDilate: 0.2,
+    nightGlow: 0.65,
+    moodTint: 'sickly_jade',
+  }),
+  intelligenceTier: 'Instinct',
+  emergentPrimitives: Object.freeze(['doze', 'sleep', 'flee_panic']),
   creatureMeta: Object.freeze({
     rigCategory: 'biped',
     sizeTier: 'medium',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'ghoul',
+    eyeProfile: Object.freeze({
+      pupilShape: 'GlowingCore',
+      nocturnalDilate: 0.2,
+      nightGlow: 0.65,
+      moodTint: 'sickly_jade',
+    }),
+    intelligenceTier: 'Instinct',
+    emergentPrimitives: Object.freeze(['doze', 'sleep', 'flee_panic']),
     sockets: SOCKETS,
     colliders: COLLIDERS,
     animateStates: AVAILABLE_ACTIONS,

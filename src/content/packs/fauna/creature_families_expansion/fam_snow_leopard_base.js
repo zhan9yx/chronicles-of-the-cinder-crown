@@ -221,9 +221,9 @@ export const VARIANT_MATRIX = Object.freeze({
 });
 
 const ORAL_META = Object.freeze({
-  back: 2,
-  tip: 10,
-  lipY: 36,
+  back: 31,
+  tip: 38,
+  lipY: 35,
   throat: 0x7a323c,
   palate: 0xa6505c,
   tongue: 0xc96b76,
@@ -410,9 +410,19 @@ export function buildSnowLeopardBaseRig(id = ASSET_ID, ctx = {}) {
   });
 
   const bone = sculptor(kernel);
+  const partMat = (name, parent, pivot, lo, hi, draw) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    kernel.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, matKey = 1) => {
+        if (color != null && color !== 0) g.set(x - a, y - b, z - c, color, matKey);
+      };
+      draw({ point });
+    });
+  };
 
-  // Helper to paint an axis-aligned box inside a bone using sculptor's point(x,y,z,col)
-  const paintBox = (point, x0, y0, z0, x1, y1, z1, colFn) => {
+  // Helper to paint an axis-aligned box inside a bone using point(x,y,z,col,matKey)
+  const paintBox = (point, x0, y0, z0, x1, y1, z1, colFn, matKey) => {
     const ix0 = Math.round(Math.min(x0, x1));
     const ix1 = Math.round(Math.max(x0, x1));
     const iy0 = Math.round(Math.min(y0, y1));
@@ -423,7 +433,10 @@ export function buildSnowLeopardBaseRig(id = ASSET_ID, ctx = {}) {
       for (let y = iy0; y <= iy1; y += 1) {
         for (let z = iz0; z <= iz1; z += 1) {
           const col = typeof colFn === 'function' ? colFn(x, y, z) : colFn;
-          if (col != null && col !== 0) point(x, y, z, col);
+          if (col != null && col !== 0) {
+            if (matKey !== undefined) point(x, y, z, col, matKey);
+            else point(x, y, z, col);
+          }
         }
       }
     }
@@ -473,11 +486,16 @@ export function buildSnowLeopardBaseRig(id = ASSET_ID, ctx = {}) {
     });
   });
 
-  // 4. Head: broad domed snow-leopard cranium, short sturdy muzzle, rounded dark-backed ears, cheek ruffs
-  bone('head', 'neck_0', [0, 38, 25], [-10, 31, 21], [10, 50, 39], ({ point }) => {
+  // 4. Head: broad domed snow-leopard cranium, vaulted palate, sealed throat wall, short muzzle & rounded ears
+  partMat('head', 'neck_0', [0, 38, 25], [-10, 31, 21], [10, 50, 39], ({ point }) => {
     const cheekExtra = hasRuff ? 1.4 : 0;
-    // Broad domed skull & cheek ruff
-    paintBox(point, -9, 33, 22, 9, 45, 34, (x, y, z) => {
+    // Broad domed skull & cheek ruff (hollow under vaulted palate for z >= 32)
+    paintBox(point, -9, 32, 22, 9, 45, 34, (x, y, z) => {
+      if (z >= 32 && Math.abs(x) <= 2) {
+        const vaultY = Math.abs(x) === 0 ? 38 : (Math.abs(x) === 1 ? 37 : 35);
+        if (y < vaultY) return null;
+        if (y === vaultY) return Math.abs(x) === 2 ? ORAL_META.gum : ORAL_META.palate;
+      }
       const t = (z - 22) / 12;
       const cy = 39.2 - t * 0.6;
       const rx = 6.4 + Math.sin(t * Math.PI) * 1.4 + (y < 38 ? cheekExtra : 0);
@@ -494,33 +512,48 @@ export function buildSnowLeopardBaseRig(id = ASSET_ID, ctx = {}) {
       return sampleCoat(x, y, z, 35.0, false);
     });
 
-    // Short broad snow-leopard upper muzzle & whisker pads
-    paintBox(point, -5, 34, 32, 5, 40, 38, (x, y, z) => {
+    // Sealed back throat wall closing the open-jaw aperture (z = 30..31, y = 31..37)
+    paintBox(point, -3, 31, 30, 3, 37, 31, ORAL_META.throat);
+
+    // Short broad snow-leopard upper muzzle & whisker pads with vaulted palate underside
+    paintBox(point, -5, 35, 32, 5, 40, 38, (x, y, z) => {
+      if (Math.abs(x) <= 2 && z <= 37) {
+        const vaultY = Math.abs(x) === 0 ? 38 : (Math.abs(x) === 1 ? 37 : 35);
+        if (y < vaultY) return null;
+        if (y === vaultY) return Math.abs(x) === 2 ? ORAL_META.gum : ORAL_META.palate;
+      }
       const t = (z - 32) / 6;
       const rx = 4.6 - t * 1.1;
       const ry = 3.2 - t * 0.6;
-      const d = Math.hypot(x / rx, (y - 36.8) / ry);
+      const d = Math.hypot(x / rx, (y - 37.2) / ry);
       if (d > 1.0) return null;
       // Nose leather tip
-      if (z >= 37 && y >= 36 && y <= 38 && Math.abs(x) <= 1.5) return furNoseLeather(x, y, z);
+      if (z >= 37 && y >= 37 && y <= 39 && Math.abs(x) <= 1.5) return furNoseLeather(x, y, z);
       // White whisker pads
-      if (y <= 36.5 && Math.abs(x) >= 1.2) return coatBelly(x, y, z);
+      if (y <= 36.8 && Math.abs(x) >= 1.2) return coatBelly(x, y, z);
       return coatMain(x, y, z);
     });
 
     // Upper ivory fangs directly sculpted in voxels (zero condyle)
     for (const sx of [-2, 2]) {
-      paintBox(point, sx, 33, 35, sx, 34, 36, PAL.ivoryClaw);
+      paintBox(point, sx, 34, 36, sx, 35, 37, ORAL_META.teeth);
     }
 
-    // Piercing snow-leopard eyes (L = -X, R = +X)
+    // Piercing snow-leopard eyes with semantic eye_cornea & eyelid_skin separation (L = -X, R = +X)
     for (const side of [-1, 1]) {
-      paintBox(point, side * 3, 39, 32, side * 5, 41, 34, (x, y, z) => {
-        if (z < 33) return null;
-        if (Math.abs(x) === 4 && y === 40) return PAL.pupilDark;
-        if (Math.abs(x) >= 3 && Math.abs(x) <= 5 && y === 40) return eyeHex;
-        return ringDark(x, y, z);
-      });
+      for (let ax = 3; ax <= 5; ax += 1) {
+        const x = side * ax;
+        for (let y = 39; y <= 41; y += 1) {
+          for (let z = 33; z <= 34; z += 1) {
+            if (y === 40) {
+              const col = ax === 4 ? PAL.pupilDark : eyeHex;
+              point(x, y, z, col, 'eye_cornea');
+            } else {
+              point(x, y, z, ringDark(x, y, z), 'eyelid_skin');
+            }
+          }
+        }
+      }
     }
 
     // Small rounded snow-leopard ears with charcoal back & pale central spot
@@ -538,17 +571,22 @@ export function buildSnowLeopardBaseRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 5. Jaw: articulated lower chin, pale beard tuft, and lower fangs
-  bone('jaw', 'head', [0, 34, 30], [-5, 31, 29], [5, 36, 38], ({ point }) => {
-    paintBox(point, -4, 32, 30, 4, 35, 37, (x, y, z) => {
-      const t = (z - 30) / 7;
+  // 5. Jaw: articulated lower chin, contoured tongue trough, gum rim, and lower fangs
+  bone('jaw', 'head', [0, 34, 30], [-5, 31, 30], [5, 36, 38], ({ point }) => {
+    paintBox(point, -4, 31, 30, 4, 35, 38, (x, y, z) => {
+      const t = (z - 30) / 8;
       const rx = 3.8 - t * 1.0;
       if (Math.abs(x) > rx) return null;
-      if (y === 35 && Math.abs(x) <= 2.2 && z <= 35) return PAL.mouthDark;
+      if (z >= 32 && z <= 37 && Math.abs(x) <= 2) {
+        const topY = Math.abs(x) === 2 ? 35 : (Math.abs(x) === 0 ? 33 : 32);
+        if (y > topY) return null;
+        if (y === topY) return Math.abs(x) === 2 ? ORAL_META.gum : ORAL_META.tongue;
+      }
+      if (y === 35 && Math.abs(x) <= 1) return null;
       return coatBelly(x, y, z);
     });
     for (const sx of [-2, 2]) {
-      paintBox(point, sx, 35, 35, sx, 36, 36, PAL.ivoryClaw);
+      paintBox(point, sx, 35, 36, sx, 36, 37, ORAL_META.teeth);
     }
   });
 
@@ -686,10 +724,13 @@ export function buildSnowLeopardBaseRig(id = ASSET_ID, ctx = {}) {
 }
 
 export function build(id = ASSET_ID, ctx = {}) {
-  const handle = buildSnowLeopardBaseRig(id, ctx);
-  if (ctx.scope && typeof ctx.scope.onDispose === 'function' && !ctx.scope.disposed) {
+  const isCtx = id && typeof id === 'object';
+  const resolvedId = isCtx ? ASSET_ID : (id || ASSET_ID);
+  const resolvedCtx = isCtx ? id : ctx;
+  const handle = buildSnowLeopardBaseRig(resolvedId, resolvedCtx);
+  if (resolvedCtx.scope && typeof resolvedCtx.scope.onDispose === 'function' && !resolvedCtx.scope.disposed) {
     const rawDispose = handle.dispose.bind(handle);
-    const cancel = ctx.scope.onDispose(rawDispose);
+    const cancel = resolvedCtx.scope.onDispose(rawDispose);
     handle.dispose = () => {
       cancel?.();
       rawDispose();
@@ -834,12 +875,28 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: Object.freeze({
+    pupilShape: 'VerticalSlit',
+    nocturnalDilate: 0.88,
+    nightGlow: 0.48,
+    moodTint: 'glacial_green',
+  }),
+  intelligenceTier: 'Low',
+  emergentPrimitives: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
   creatureMeta: Object.freeze({
     rigCategory: 'quadruped',
     sizeTier: 'medium',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'snow_leopard',
+    eyeProfile: Object.freeze({
+      pupilShape: 'VerticalSlit',
+      nocturnalDilate: 0.88,
+      nightGlow: 0.48,
+      moodTint: 'glacial_green',
+    }),
+    intelligenceTier: 'Low',
+    emergentPrimitives: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
     sockets: SOCKETS,
     colliders: COLLIDERS,
     animateStates: AVAILABLE_ACTIONS,

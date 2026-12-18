@@ -1,0 +1,60 @@
+{
+  "wave": "E4-W5",
+  "baselineSha": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "packId": "pack_fauna_creature_families_expansion",
+  "assignedIds": [
+    "cfam_troll_base",
+    "cfam_troll_elite",
+    "cfam_vampire_base",
+    "cfam_vampire_elite",
+    "cfam_werewolf_base",
+    "cfam_werewolf_elite"
+  ],
+  "manifestIds": [
+    "cfam_troll_base",
+    "cfam_troll_elite",
+    "cfam_vampire_base",
+    "cfam_vampire_elite",
+    "cfam_werewolf_base",
+    "cfam_werewolf_elite"
+  ],
+  "antiDriftPass": true,
+  "entries": [
+    {
+      "id": "cfam_troll_base",
+      "familyId": "troll",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_troll_base.js"
+    },
+    {
+      "id": "cfam_troll_elite",
+      "familyId": "troll",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_troll_elite.js"
+    },
+    {
+      "id": "cfam_vampire_base",
+      "familyId": "vampire",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_vampire_base.js"
+    },
+    {
+      "id": "cfam_vampire_elite",
+      "familyId": "vampire",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_vampire_elite.js"
+    },
+    {
+      "id": "cfam_werewolf_base",
+      "familyId": "werewolf",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_werewolf_base.js"
+    },
+    {
+      "id": "cfam_werewolf_elite",
+      "familyId": "werewolf",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_werewolf_elite.js"
+    }
+  ]
+}

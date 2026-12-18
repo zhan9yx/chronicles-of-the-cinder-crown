@@ -1,0 +1,188 @@
+{
+  "wave": "MC-W4",
+  "assignedIds": [
+    "MC-13",
+    "MC-14",
+    "MC-15",
+    "MC-16"
+  ],
+  "checkedIds": [
+    "MC-13",
+    "MC-14",
+    "MC-15",
+    "MC-16"
+  ],
+  "antiDriftParity": true,
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "results": [
+    {
+      "kitId": "MC-13",
+      "entryId": "mc13_colossal_blind_arcade_retaining_wall",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc13_module.js",
+      "pass": true,
+      "errors": [],
+      "warnings": [],
+      "metrics": {
+        "buildMs": 2149,
+        "voxelSizeMeters": 0.0625,
+        "partsCount": 2,
+        "totalVerts": 196620,
+        "totalTris": 98310,
+        "uniqueColors": 3457,
+        "materialKeys": [
+          "ashlar",
+          "stone",
+          "iron",
+          "brass",
+          "emissive_rune"
+        ],
+        "nominalSizeM": [
+          16,
+          6,
+          24
+        ],
+        "actualSizeM": [
+          16,
+          6,
+          24
+        ],
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "fluidContainersCount": 1,
+        "kineticPartsCount": 0
+      }
+    },
+    {
+      "kitId": "MC-14",
+      "entryId": "mc14_inner_rampart_check_gatehouse",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc14_module.js",
+      "pass": true,
+      "errors": [],
+      "warnings": [],
+      "metrics": {
+        "buildMs": 5719,
+        "voxelSizeMeters": 0.0625,
+        "partsCount": 5,
+        "totalVerts": 1030012,
+        "totalTris": 515006,
+        "uniqueColors": 7509,
+        "materialKeys": [
+          "ashlar",
+          "stone",
+          "iron",
+          "timber",
+          "tile",
+          "plaster",
+          "brass",
+          "emissive_rune",
+          "forged_metal"
+        ],
+        "nominalSizeM": [
+          24,
+          16,
+          22
+        ],
+        "actualSizeM": [
+          24,
+          16,
+          22
+        ],
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "fluidContainersCount": 1,
+        "kineticPartsCount": 1
+      }
+    },
+    {
+      "kitId": "MC-15",
+      "entryId": "mc15_acropolis_colonnade_plaza",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc15_module.js",
+      "pass": true,
+      "errors": [],
+      "warnings": [],
+      "metrics": {
+        "buildMs": 2670,
+        "voxelSizeMeters": 0.0625,
+        "partsCount": 15,
+        "totalVerts": 3783184,
+        "totalTris": 1891592,
+        "uniqueColors": 4680,
+        "materialKeys": [
+          "tile",
+          "ashlar",
+          "timber",
+          "iron",
+          "brass",
+          "emissive_rune",
+          "stone"
+        ],
+        "nominalSizeM": [
+          64,
+          48,
+          12
+        ],
+        "actualSizeM": [
+          64,
+          48,
+          12
+        ],
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "fluidContainersCount": 2,
+        "kineticPartsCount": 0
+      }
+    },
+    {
+      "kitId": "MC-16",
+      "entryId": "mc16_colonnaded_domed_civic_hall",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc16_module.js",
+      "pass": true,
+      "errors": [],
+      "warnings": [],
+      "metrics": {
+        "buildMs": 3722,
+        "voxelSizeMeters": 0.0625,
+        "partsCount": 14,
+        "totalVerts": 3540912,
+        "totalTris": 1770456,
+        "uniqueColors": 9836,
+        "materialKeys": [
+          "glass",
+          "ashlar",
+          "emissive_rune",
+          "brass",
+          "tile",
+          "stone"
+        ],
+        "nominalSizeM": [
+          40,
+          32,
+          36
+        ],
+        "actualSizeM": [
+          40,
+          32,
+          36
+        ],
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "fluidContainersCount": 0,
+        "kineticPartsCount": 0
+      }
+    }
+  ]
+}

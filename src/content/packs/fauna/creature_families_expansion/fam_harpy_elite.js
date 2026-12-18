@@ -190,23 +190,23 @@ export const JOINT_LIMITS = Object.freeze({
   torso: jointLimits('torso', false, { rx: [-0.28, 0.32], ry: [-0.36, 0.36], rz: [-0.2, 0.2] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.34, 0.42], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
   head: jointLimits('head', false, { rx: [-0.36, 0.42], ry: [-0.52, 0.52], rz: [-0.24, 0.24] }),
-  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.48], ry: [-0.04, 0.04], rz: [-0.04, 0.04] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.62], ry: [0, 0], rz: [0, 0] }),
   arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.42, 0.88], ry: [-0.44, 0.44], rz: [-0.54, 0.28] }),
   arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.22, 0.22], ry: [-0.28, 0.28], rz: [-0.2, 0.2] }),
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.42, 0.88], ry: [-0.44, 0.44], rz: [-0.28, 0.54] }),
   arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.22, 0.22], ry: [-0.28, 0.28], rz: [-0.2, 0.2] }),
   wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.22, 0.28], ry: [-0.24, 0.24], rz: [-0.16, 0.16] }),
   wing_L_outer: jointLimits('wing_L_outer', false, { rx: [-0.2, 0.24], ry: [-0.22, 0.22], rz: [-0.14, 0.14] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.18, 0.22], ry: [-0.2, 0.2], rz: [-0.14, 0.14] }),
   wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.22, 0.28], ry: [-0.24, 0.24], rz: [-0.16, 0.16] }),
   wing_R_outer: jointLimits('wing_R_outer', false, { rx: [-0.2, 0.24], ry: [-0.22, 0.22], rz: [-0.14, 0.14] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.18, 0.22], ry: [-0.2, 0.2], rz: [-0.14, 0.14] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.28, 0.34], ry: [-0.32, 0.32], rz: [-0.22, 0.22] }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.32, 0.38], ry: [-0.36, 0.36], rz: [-0.24, 0.24] }),
   leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.76, 0.68], ry: [-0.2, 0.2], rz: [-0.16, 0.16] }),
   leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.18, 0.88], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_L_foot: jointLimits('leg_L_foot', false, { rx: [-0.42, 0.42], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
   leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.76, 0.68], ry: [-0.2, 0.2], rz: [-0.16, 0.16] }),
   leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.18, 0.88], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_R_foot: jointLimits('leg_R_foot', false, { rx: [-0.42, 0.42], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
 });
 
 // Bipedal raptor foot contacts flush at y = 0
@@ -216,15 +216,15 @@ export const MOTION_FIT = Object.freeze({
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
-      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'leg_L_foot']),
-      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower']),
+      at: Object.freeze([0, -20 * VOXEL_SIZE, 2.5 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'R',
-      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'leg_R_foot']),
-      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower']),
+      at: Object.freeze([0, -20 * VOXEL_SIZE, 2.5 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
@@ -242,11 +242,11 @@ const TORSO_PROFILE = axialProfile([
 
 // Fierce crowned harpy queen head profile along z (-5..+14) for oralSculpt
 const HEAD_PROFILE = axialProfile([
-  [-5, 73.5, 5.2, 5.6],
-  [0, 74.0, 6.8, 7.0],
-  [5, 73.8, 6.2, 6.4],
-  [10, 73.2, 4.8, 5.0],
-  [14, 72.6, 3.2, 3.4],
+  [-5, 73.8, 5.4, 6.0],
+  [0, 74.0, 7.0, 7.8],
+  [6, 73.4, 6.8, 7.6],
+  [12, 72.4, 5.6, 6.4],
+  [18, 71.6, 3.8, 4.4],
 ]);
 
 // Material-aware bone sculptor: ALWAYS evaluates paint() functions to concrete non-zero hex ints
@@ -295,9 +295,12 @@ function createMaterialPart(rigHandle) {
 
 function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
   const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
-  for (let z = z0; z <= z1; z++) {
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
+  const [xa, xb] = x0 <= x1 ? [x0, x1] : [x1, x0];
+  const [ya, yb] = y0 <= y1 ? [y0, y1] : [y1, y0];
+  const [za, zb] = z0 <= z1 ? [z0, z1] : [z1, z0];
+  for (let z = za; z <= zb; z++) {
+    for (let y = ya; y <= yb; y++) {
+      for (let x = xa; x <= xb; x++) {
         const res = fn(x, y, z);
         if (res == null) continue;
         if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
@@ -355,27 +358,27 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
   const isCrestBoost = look.form === 'storm_crest' || look.rank === 'lord';
 
   const shadeStormPlume = (x, y, z, goldBias = 0) => {
-    const n = hash3(x >> 1, y >> 1, z >> 1) + goldBias;
+    const n = hash3(x >> 2, y >> 2, z >> 2) + goldBias;
     if (n > 0.82) return isCanyon ? paintFeatherAmber(x, y, z) : paintFeatherGold(x, y, z);
     if (n > 0.45) return paintFeatherSlate(x, y, z);
     return paintFeatherObsidian(x, y, z);
   };
 
   const shadeGildedBronze = (x, y, z) => {
-    const n = hash3(x >> 1, y >> 1, z >> 1);
+    const n = hash3(x >> 2, y >> 2, z >> 2);
     return n > 0.52 ? paintGoldTrim(x, y, z) : paintBronze(x, y, z);
   };
 
   const shadeSteel = (x, y, z) => {
-    const n = hash3(x >> 1, y >> 1, z >> 1);
+    const n = hash3(x >> 2, y >> 2, z >> 2);
     return n > 0.62 ? paintSteelBright(x, y, z) : paintSteelDark(x, y, z);
   };
 
   // Siren-raptor mouth wired via oralSculpt (strictly NO oralSculpt.condyle call)
   const mouth = oralSculpt(HEAD_PROFILE, {
-    hinge: [0, 71.2, 6],
-    lip: () => 72.0,
-    tip: 13,
+    hinge: [0, 72, 0],
+    lip: () => 72,
+    tip: 17.5,
     baleen: false,
     skin: (x, y, z) => paintSkinDusk(x, y, z),
     gum: PAL.gum,
@@ -420,9 +423,9 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
     fillBox(point, -12, 40, -9, 12, 44, 9, (x, y, z) => {
       const r = Math.hypot(x / 11.2, z / 8.6);
       if (r < 0.84 || r > 1.06) return null;
-      return [shadeGildedBronze(x, y, z), 'metallic_forged'];
+      return [shadeGildedBronze(x, y, z), 1];
     });
-    fillSphere(point, 0, 42, 9, 1.8, PAL.gemSapphire, 'emissive_rune');
+    fillSphere(point, 0, 42, 9, 1.8, PAL.gemSapphire, 1);
   });
 
   // 2. TAIL_0 & TAIL_1: Long sweeping black-and-gold storm raptor tail plumes along -Z
@@ -471,7 +474,7 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
       if (z >= 4 && y >= 50 && y <= 63 && Math.abs(x) <= 8) {
         // Gilded bronze pectoral corset & gorget (`metallic_forged`)
         if (y >= 54 && y <= 61) {
-          return [shadeGildedBronze(x, y, z), 'metallic_forged'];
+          return [shadeGildedBronze(x, y, z), 1];
         }
         return [Math.abs(u) > 0.65 ? paintSkinShadow(x, y, z) : paintSkinDusk(x, y, z), 1];
       }
@@ -489,9 +492,9 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
     for (const j of jewelRow) {
       fillBox(point, j.x - 1, j.y, j.z - 1, j.x + 1, j.y + 1, j.z, (x, y, z) => [
         paintGoldTrim(x, y, z),
-        'metallic_forged',
+        1,
       ]);
-      point(j.x, j.y, j.z + 1, j.gem, 'emissive_rune');
+      point(j.x, j.y, j.z + 1, j.gem, 1);
     }
 
     // Layered black-and-gold raptor shoulder mantles with bronze clasps (`L = -X, R = +X`)
@@ -499,7 +502,7 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
       fillBox(point, sx * 8, 59, -8, sx * 15, 66, 7, (x, y, z) => {
         const d = Math.hypot((Math.abs(x) - 11.5) / 4.2, (y - 62.5) / 3.8, z / 7.4);
         if (d > 1.02) return null;
-        if (y >= 64) return [shadeGildedBronze(x, y, z), 'metallic_forged'];
+        if (y >= 64) return [shadeGildedBronze(x, y, z), 1];
         return [shadeStormPlume(x, y, z, 0.28), 1];
       });
     }
@@ -552,31 +555,69 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
         // Forged bronze wing-elbow guard clasp (`metallic_forged`)
         fillSphere(point, sx * 13, 66, -15, 2.4, (x, y, z) => [
           shadeGildedBronze(x, y, z),
-          'metallic_forged',
+          1,
         ]);
       }
     );
 
-    // Outer folded primary pinions: thick layered flight feathers tucked cleanly back along -Z
+    // Outer folded primary wrist/mid pinions: thick layered flight feathers tucked cleanly back along -Z
+    const primaries = [
+      { yEnd: 52, zEnd: -37, xOff: 0, gold: true },
+      { yEnd: 44, zEnd: -36, xOff: -1, gold: false },
+      { yEnd: 36, zEnd: -34, xOff: -1, gold: true },
+      { yEnd: 29, zEnd: -31, xOff: -2, gold: false },
+    ];
     partMat(
       `wing_${side}_outer`,
       `wing_${side}_inner`,
       [sx * 15, 62, -22],
-      [sx < 0 ? -21 : 9, 26, -39],
+      [sx < 0 ? -21 : 9, 34, -32],
       [sx < 0 ? -9 : 21, 66, -20],
       ({ point, rod }) => {
-        // 4 thick solid primary storm-feather shafts sweeping back & down along -Z
-        const primaries = [
-          { yEnd: 52, zEnd: -37, xOff: 0, gold: true },
-          { yEnd: 44, zEnd: -36, xOff: -1, gold: false },
-          { yEnd: 36, zEnd: -34, xOff: -1, gold: true },
-          { yEnd: 29, zEnd: -31, xOff: -2, gold: false },
-        ];
         for (const p of primaries) {
           rod(
             [
               [sx * 15, 61, -22, 2.4],
-              [sx * (16 + p.xOff * 0.5), (61 + p.yEnd) * 0.5, (p.zEnd - 22) * 0.5, 2.2],
+              [sx * (15.5 + p.xOff * 0.5), (61 + p.yEnd) * 0.5, (p.zEnd - 22) * 0.5, 2.2],
+            ],
+            (x, y, z) => (p.gold ? shadeStormPlume(x, y, z, 0.25) : shadeStormPlume(x, y, z, 0)),
+            1
+          );
+        }
+        // Solid 3-voxel-thick folded feather vane webbing across mid wing (z = -30..-22)
+        for (let z = -30; z <= -22; z++) {
+          const t = (-22 - z) / 12;
+          const topY = Math.round(61 - t * 9);
+          const botY = Math.round(35 + t * 5);
+          const xCenter = Math.round(sx * 15);
+          for (let y = botY; y <= topY; y++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              point(
+                xCenter + dx,
+                y,
+                z,
+                y <= botY + 2 ? paintFeatherGold(xCenter + dx, y, z) : shadeStormPlume(xCenter + dx, y, z, 0.05),
+                1
+              );
+            }
+          }
+        }
+      }
+    );
+
+    // Distal folded primary flight-feather tips (completes 3-fold articulated wing chain)
+    partMat(
+      `wing_${side}_tip`,
+      `wing_${side}_outer`,
+      [sx * 15, 48, -28],
+      [sx < 0 ? -21 : 9, 26, -39],
+      [sx < 0 ? -9 : 21, 58, -25],
+      ({ point, rod }) => {
+        for (const p of primaries) {
+          rod(
+            [
+              [sx * 15, 48, -28, 2.3],
+              [sx * (15.5 + p.xOff * 0.5), (61 + p.yEnd) * 0.5, (p.zEnd - 22) * 0.5, 2.1],
               [sx * (16 + p.xOff), p.yEnd, p.zEnd, 1.8],
             ],
             (x, y, z) => {
@@ -586,8 +627,8 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
             1
           );
         }
-        // Solid 3-voxel-thick folded feather vane webbing bridging the primaries
-        for (let z = -34; z <= -22; z++) {
+        // Overlapping 3-voxel-thick distal feather vane webbing (z = -34..-26)
+        for (let z = -34; z <= -26; z++) {
           const t = (-22 - z) / 12;
           const topY = Math.round(61 - t * 9);
           const botY = Math.round(33 + t * 5);
@@ -628,26 +669,38 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
 
   // 6. HEAD: Regal fierce harpy queen visage, glowing storm-gold eyes, tall ornate bronze
   //    feather-crown (`metallic_forged`) & sweeping thunder-plume headdress
-  partMat('head', 'neck_0', [0, 73, 2], [-13, 68, -11], [13, 95, 16], ({ point, loft, rod }) => {
+  partMat('head', 'neck_0', [0, 73, 2], [-13, 66, -11], [13, 95, 19], ({ point, loft, rod }) => {
+    // Transverse cheek/jowl housing rod BEFORE head plug & oralSculpt loft to seal rear throat cavity
+    rod([[-5.4, 72.0, 0.0, 4.6], [5.4, 72.0, 0.0, 4.6]], (x, y, z) => paintSkinDusk(x, y, z));
     plugHead.draw(loft, (x, y, z) => paintSkinDusk(x, y, z));
 
-    loft(HEAD_PROFILE, -5, 14, (x, y, z, v, u, depth) => {
-      if (z >= 6) {
+    loft(HEAD_PROFILE, -5, 18, (x, y, z, v, u, depth) => {
+      if (z >= 0) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return [oral, 1];
+        if (oral === mouth.meta.throat || oral === PAL.palate || oral === PAL.gum) return [oral, 1];
       }
-      if (z < 1 || v > 0.56) {
+      if (z < 1 || (v > 0.72 && z <= 12)) {
         return [PAL.hairNight, 1];
       }
       return [Math.abs(u) > 0.65 ? paintSkinShadow(x, y, z) : paintSkinDusk(x, y, z), 1];
     });
 
-    // Fierce glowing storm-gold predator eyes (`emissive_rune`) — L = -X, R = +X
+    // Fierce glowing storm-gold predator eyes ('eye_cornea') framed by 'eyelid_skin' orbital rim — L = -X, R = +X
     for (const sx of [-1, 1]) {
-      fillBox(point, sx * 2, 75, 10, sx * 4, 76, 12, (x, y, z) => [
-        z === 12 && Math.abs(x) === 3 ? PAL.eyeBright : PAL.eyeGold,
-        'emissive_rune',
+      for (let x = 2; x <= 4; x++) {
+        for (let z = 12; z <= 15; z++) {
+          point(sx * x, 77, z, PAL.hairNight, 'eyelid_skin');
+          point(sx * x, 74, z, paintSkinShadow(sx * x, 74, z), 'eyelid_skin');
+        }
+      }
+      for (const y of [75, 76]) {
+        point(sx * 2, y, 15, paintSkinShadow(sx * 2, y, 15), 'eyelid_skin');
+        point(sx * 5, y, 14, PAL.hairNight, 'eyelid_skin');
+      }
+      fillBox(point, sx * 3, 75, 12, sx * 4, 76, 15, (x, y, z) => [
+        z === 15 && Math.abs(x) === 3 && y === 76 ? PAL.eyeBright : PAL.eyeGold,
+        'eye_cornea',
       ]);
     }
 
@@ -668,15 +721,15 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
     fillBox(point, -7, crownY, -4, 7, crownY + 2, 10, (x, y, z) => {
       const r = Math.hypot(x / 6.8, (z - 2.5) / 6.8);
       if (r < 0.78 || r > 1.06) return null;
-      return [shadeGildedBronze(x, y, z), 'metallic_forged'];
+      return [shadeGildedBronze(x, y, z), 1];
     });
     // Central towering bronze sunburst crest spire + glowing storm-sapphire jewel
     fillBox(point, -2, crownY + 2, 8, 2, crownY + 9, 10, (x, y, z) => {
       if (Math.abs(x) === 2 && y >= crownY + 6) return null;
       if (Math.abs(x) >= 1 && y >= crownY + 8) return null;
-      return [shadeGildedBronze(x, y, z), 'metallic_forged'];
+      return [shadeGildedBronze(x, y, z), 1];
     });
-    fillSphere(point, 0, crownY + 4, 10, 1.6, PAL.gemSapphire, 'emissive_rune');
+    fillSphere(point, 0, crownY + 4, 10, 1.6, PAL.gemSapphire, 1);
 
     // Tall sweeping golden-obsidian thunder-plume headdress arches (`L = -X, R = +X`)
     const plumeH = isCrestBoost ? 14 : 12;
@@ -703,8 +756,8 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 7. JAW: Fierce harpy lower jaw wired cleanly (NO oralSculpt.condyle)
-  partMat('jaw', 'head', [0, 71.2, 6], [-5, 67, 5], [5, 74, 14], ({ loft }) => {
-    loft(HEAD_PROFILE, 6, 13, mouth.lower);
+  partMat('jaw', 'head', [0, 72, 0], [-7, 63, -1], [7, 76, 19], ({ loft }) => {
+    loft(HEAD_PROFILE, 0, 18, mouth.lower);
   });
 
   // 8. ARMS: Sleek raptor-clawed forearms with bronze bracers & feathered elbows (`L = -X, R = +X`)
@@ -725,7 +778,7 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
       fillBox(point, shX - 2, 53, -3, shX + 3, 55, 4, (x, y, z) => {
         const d = Math.hypot((x - (shX + sx * 0.5)) / 2.6, (z - 0.5) / 2.6);
         if (d < 0.72 || d > 1.08) return null;
-        return [shadeGildedBronze(x, y, z), 'metallic_forged'];
+        return [shadeGildedBronze(x, y, z), 1];
       });
     });
 
@@ -743,7 +796,7 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
       fillBox(point, elX - 2, 35, 2, elX + 3, 41, 7, (x, y, z) => {
         const d = Math.hypot((x - (elX + sx * 0.5)) / 2.6, (z - 4.5) / 2.6);
         if (d < 0.72 || d > 1.08) return null;
-        return [shadeGildedBronze(x, y, z), 'metallic_forged'];
+        return [shadeGildedBronze(x, y, z), 1];
       });
       // Trailing forearm storm feathers along -Z
       fillBox(point, elX - 1, 35, -4, elX + 1, 45, 1, (x, y, z) => shadeStormPlume(x, y, z, 0.24));
@@ -756,7 +809,7 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
             [elX + sx * 1 + fx, 27, 11, 0.7],
           ],
           () => PAL.talonSteel,
-          'metallic_forged'
+          1
         );
       }
     });
@@ -780,12 +833,13 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
     });
 
     const kneeX = hipX + sx * 1;
-    partMat(`leg_${side}_lower`, `leg_${side}_upper`, [kneeX, 20, -1], [kneeX - 5, 4, -6], [kneeX + 5, 22, 6], ({ point, rod }) => {
+    partMat(`leg_${side}_lower`, `leg_${side}_upper`, [kneeX, 20, -1], [kneeX - 6, 0, -7], [kneeX + 6, 22, 10], ({ point, rod }) => {
       rod(
         [
           [kneeX, 20, -1, 3.0],
           [kneeX, 12, -2, 2.6],
           [kneeX, 5, 0, 2.5],
+          [kneeX, 2.5, 1, 2.9],
         ],
         (x, y, z) => paintScaleLeg(x, y, z)
       );
@@ -793,33 +847,22 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
       fillBox(point, kneeX - 3, 7, -4, kneeX + 3, 20, 4, (x, y, z) => {
         const d = Math.hypot((x - kneeX) / 3.0, (z + 0.5) / 3.2);
         if (d < 0.72 || d > 1.06) return null;
-        if (y >= 18) return [shadeGildedBronze(x, y, z), 'metallic_forged'];
-        return [shadeSteel(x, y, z), 'metallic_forged'];
+        if (y >= 18) return [shadeGildedBronze(x, y, z), 1];
+        return [shadeSteel(x, y, z), 1];
       });
-    });
-
-    // Steel-taloned raptor foot strictly flush at y = 0..2 (survives LOD1 step = 2)
-    partMat(`leg_${side}_foot`, `leg_${side}_lower`, [kneeX, 5, 0], [kneeX - 6, 0, -7], [kneeX + 6, 6, 10], ({ point, rod }) => {
-      rod(
-        [
-          [kneeX, 5, 0, 2.8],
-          [kneeX, 2.5, 1, 2.9],
-        ],
-        (x, y, z) => paintScaleLeg(x, y, z)
-      );
-      // Solid grounded ankle-pad base at y = 0..2
+      // Solid grounded ankle-pad base at y = 0..2 (survives LOD1 step = 2)
       fillBox(point, kneeX - 3, 0, -3, kneeX + 3, 2, 4, (x, y, z) => paintScaleLeg(x, y, z));
       // 3 front steel-sheathed raptor talons flush at y = 0..2
       for (const tx of [-3, 0, 3]) {
         fillBox(point, kneeX + tx - 1, 0, 3, kneeX + tx + 1, 2, 9, (x, y, z) => {
           if (Math.abs(x - (kneeX + tx)) === 1 && z === 9) return null;
-          return z >= 6 ? [shadeSteel(x, y, z), 'metallic_forged'] : [paintScaleLeg(x, y, z), 1];
+          return z >= 6 ? [shadeSteel(x, y, z), 1] : [paintScaleLeg(x, y, z), 1];
         });
       }
       // 1 rear hallux steel spur talon flush at y = 0..2
       fillBox(point, kneeX - 1, 0, -6, kneeX + 1, 2, -2, (x, y, z) => [
         z <= -4 ? shadeSteel(x, y, z) : paintScaleLeg(x, y, z),
-        z <= -4 ? 'metallic_forged' : 1,
+        1,
       ]);
     });
   }
@@ -930,12 +973,18 @@ export const ASSET_ENTRY = Object.freeze({
   bounds: DEFAULT_BOUNDS,
   colliders: COLLIDERS,
   tags: Object.freeze(['creature', 'fauna', 'harpy', 'elite', 'avian_winged', 'cliff', 'coast', 'canyon']),
+  eyeProfile: Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.38, nightGlow: 0.15, moodTint: 'amber_raptor' }),
+  intelligenceTier: 'Medium',
+  emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']),
   creatureMeta: Object.freeze({
     rigCategory: 'avian_winged',
     sizeTier: 'medium',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'harpy',
+    eyeProfile: Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.38, nightGlow: 0.15, moodTint: 'amber_raptor' }),
+    intelligenceTier: 'Medium',
+    emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']),
     sockets: CREATURE_SOCKETS,
     colliders: COLLIDERS,
     animateStates: Object.freeze(['idle', 'walk', 'run', 'fly_flap', 'attack', 'roar']),

@@ -38,6 +38,50 @@ const ASSET_LORE_ZH =
 
 const VOXEL_SIZE_METERS = 0.016;
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.56,
+  moodTint: Object.freeze([0.92, 0.28, 0.20]),
+});
+
+export const intelligenceTier = 'Low';
+
+export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
+      at: Object.freeze([0, -0.08, 0.032]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
+      at: Object.freeze([0, -0.08, 0.032]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, 0.0192, 0.384]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
 /* ==========================================================================
  * DIRECTIONAL MICRO-VOXEL SURFACE PALETTES & ORAL TISSUE CONSTANTS
  * ========================================================================== */
@@ -673,6 +717,7 @@ export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
     oral: mouth.meta,
     lodStep: 2,
     motionProfile: MOTION_PROFILE,
+    motionFit: ctx.motionFit ?? motionFit,
     availableActions: AVAILABLE_ACTIONS,
   });
 
@@ -744,7 +789,7 @@ export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
 
   // Head: chiropteran skull + vaulted oral palate + echolocation leaf-nose + fangs + eyes
   const headPivotY = Math.round(sections(30)[0]);
-  part('head', 'neck_0', [0, headPivotY, 30], [-14, 34 + yOff, 22], [14, 66 + yOff, tipZ + 4], ({ loft, rod, point }) => {
+  sculptBoneWithMat(r, 'head', 'neck_0', [0, headPivotY, 30], [-14, 34 + yOff, 22], [14, 66 + yOff, tipZ + 4], ({ loft, rod, point }) => {
     loftSocketPlug(sections, 30, -1, 0.46, 3).draw(loft, (x, y, z) => pal.dorsalFur(x, y, z));
     rod(
       [
@@ -792,10 +837,10 @@ export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
     const ex = Math.max(5, Math.round(eyeRx) - 1);
     const ey = Math.round(eyeCy) + 3;
     for (const s of [-1, 1]) {
-      point(s * ex, ey, eyeZ, pal.eyeAmber);
-      point(s * ex, ey, eyeZ + 1, pal.eyePupil);
-      point(s * (ex - 1), ey + 2, eyeZ, pal.dorsalFur(s * (ex - 1), ey + 2, eyeZ));
-      point(s * ex, ey + 2, eyeZ, pal.dorsalFur(s * ex, ey + 2, eyeZ));
+      point(s * ex, ey, eyeZ, pal.eyeAmber, 'eye_cornea');
+      point(s * ex, ey, eyeZ + 1, pal.eyePupil, 'eye_cornea');
+      point(s * (ex - 1), ey + 2, eyeZ, pal.dorsalFur(s * (ex - 1), ey + 2, eyeZ), 'eyelid_skin');
+      point(s * ex, ey + 2, eyeZ, pal.dorsalFur(s * ex, ey + 2, eyeZ), 'eyelid_skin');
     }
   });
 
@@ -832,6 +877,31 @@ export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
 /* ==========================================================================
  * FROZEN ASSET ENTRY DESCRIPTOR & EXPORTS
  * ========================================================================== */
+
+function sculptBoneWithMat(model, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+    const rod = (nodes, color, matKey = 1) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44, matKey },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, rod, loft });
+  });
+}
 
 const DEFAULT_BOUNDS = Object.freeze({
   min: Object.freeze({ x: -1.048, y: 0, z: -0.72 }),
@@ -938,8 +1008,15 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   creatureFamily: CREATURE_FAMILY,
   motionProfile: MOTION_PROFILE,
+  motionFit,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   creatureMeta: Object.freeze({
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
     rigCategory: 'avian',
     sizeTier: 'medium',
     voxelSizeMeters: VOXEL_SIZE_METERS,

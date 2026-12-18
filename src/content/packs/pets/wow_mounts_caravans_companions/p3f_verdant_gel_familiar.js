@@ -33,6 +33,17 @@ export const ASSET_ID = 'c6_mnt_verdant_gel_familiar';
 export const PACK_ID = 'pack_c6_wow_mounts_caravans_companions';
 export const VOXEL_SIZE = 0.011;
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: false,
+  nightGlow: 0.72,
+  moodTint: Object.freeze([0.35, 0.92, 0.48]),
+});
+
+export const intelligenceTier = 'Instinct';
+
+export const emergentActions = Object.freeze(['doze', 'sleep', 'flee_panic']);
+
 export const motionProfile = Object.freeze({
   archetype: 'floating_ethereal',
   idle: 'coil',
@@ -249,6 +260,7 @@ function sculptDewBeads(draw) {
 function applyMaterialChannel(node, channelKey) {
   if (!node || !Array.isArray(node.buffers)) return;
   for (const buf of node.buffers) {
+    if (buf.materialKey === 'eye_cornea' || buf.materialKey === 'eyelid_skin') continue;
     buf.materialKey = channelKey;
   }
 }
@@ -258,7 +270,6 @@ export function buildVisual(ctx = {}) {
   const rigCtx = { ...ctx, lodLevel };
 
   const kernel = rig(ASSET_ID, VOXEL_SIZE, 'slime_elemental', rigCtx, {
-    jointLimits: GEL_JOINT_LIMITS,
     limits: GEL_JOINT_LIMITS,
     motionProfile,
     motionFit: ctx.motionFit ?? motionFit,
@@ -293,7 +304,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // 3. INCLUSIONS: Suspended alchemy herb leaves, expressive emerald eyes & orbiting dew bubbles
-  part('inclusions', 'torso', [0, 22, 0], [-14, 14, -12], [14, 33, 18], (draw) => {
+  sculptBoneWithMat(kernel, 'inclusions', 'torso', [0, 22, 0], [-14, 14, -12], [14, 33, 18], (draw) => {
     draw.rod([[0, 21.2, 0, 1.8], [0, 22.8, 0, 1.8]], PALETTE.leafVein);
     // Suspended alchemy herb leaf curling on left-back side of nucleus
     draw.rod(
@@ -325,8 +336,10 @@ export function buildVisual(ctx = {}) {
           [s * 5.2, 23.4, 15.2, 1.3],
         ],
         PALETTE.eyeDark,
+        'eye_cornea',
       );
-      draw.point(Math.round(s * 5.6), 24, 16, PALETTE.bubble);
+      draw.point(Math.round(s * 5.6), 24, 16, PALETTE.bubble, 'eye_cornea');
+      draw.point(Math.round(s * 5.2), 25, 15, PALETTE.leafMain, 'eyelid_skin');
     }
 
     // Orbiting translucent dew bubbles suspended inside the gel dome
@@ -489,6 +502,31 @@ export function createArchetypeMeta() {
   });
 }
 
+function sculptBoneWithMat(model, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+    const rod = (nodes, color, matKey = 1) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44, matKey },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, rod, loft });
+  });
+}
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
@@ -522,7 +560,13 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile,
   motionFit,
   availableActions,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   creatureMeta: Object.freeze({
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
     rigCategory: 'floating',
     sizeTier: 'small_companion',
     bodySizeM: 0.52,

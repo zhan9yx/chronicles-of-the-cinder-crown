@@ -54,6 +54,15 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.25,
+  nightGlow: 0.3,
+  moodTint: 'moss_amber',
+});
+export const INTELLIGENCE_TIER = 'Medium';
+export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   idle: 'guard',
@@ -154,6 +163,7 @@ function makePalette() {
     amberSap: paint('glaze', 0xf2b038),
     rootEarth: paint('ashlar', 0x362a20),
     oralGumHex: 0x4a3424,
+    oralThroatHex: 0x1e140e,
     oralPalateHex: 0x2c1f16,
     oralTongueHex: 0x5ed86e,
   };
@@ -279,16 +289,26 @@ function buildTreantRig(id, ctx = {}) {
     return pal.barkMid(x, y, z);
   };
 
-  const jawHinge = [0, 69, 6];
+  const jawHinge = [0, 69, 5];
   const mouth = oralSculpt(headProfile, {
     hinge: jawHinge,
-    lip: z => 70.4 - (z - 6) * 0.08,
+    lip: z => 70.4 - (z - 5) * 0.08,
     tip: 12,
     baleen: false,
     skin: barkShader,
+    throat: pal.oralThroatHex,
     gum: pal.oralGumHex,
     palate: pal.oralPalateHex,
     tongue: pal.oralTongueHex,
+  });
+  const oralMeta = Object.freeze({
+    ...mouth.meta,
+    back: 7,
+    tip: 12,
+    throat: pal.oralThroatHex,
+    palate: pal.oralPalateHex,
+    tongue: pal.oralTongueHex,
+    gum: pal.oralGumHex,
   });
 
   const limits = makeLimits();
@@ -301,7 +321,7 @@ function buildTreantRig(id, ctx = {}) {
     { ...ctx, lodLevel },
     {
       lodStep: 2,
-      oral: mouth.meta,
+      oral: oralMeta,
       limits,
       motionFit,
       motionProfile: MOTION_PROFILE,
@@ -311,6 +331,37 @@ function buildTreantRig(id, ctx = {}) {
   );
 
   const part = sculptor({ bone: r.bone });
+  const partMat = (name, parent, pivot, lo, hi, draw) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => {
+        const hex = typeof color === 'function' ? color(x, y, z) : color;
+        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, mat);
+      };
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => {
+        const fn = typeof color === 'function' ? (lx, ly, lz) => color(lx + a, ly + b, lz + c) : null;
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, rad]) => ({ x: x - a, y: y - b, z: z - c, r: rad })),
+          { color: typeof color === 'number' ? color : 0x523d2c, colorFn: fn, matKey: mat, stepsPerSeg: 36 },
+        );
+      };
+      const loft = (profile, start, end, shade) => {
+        for (let z = start; z <= end; z += 1) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const col = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (col != null && col !== 0) point(x, y, z, col, 1);
+            }
+          }
+        }
+      };
+      draw({ point, clear, rod, loft });
+    });
+  };
 
   // 1. PELVIS ([0, 34, 0]) - Gnarled lower tree trunk & flaring buttress root skirt
   part('pelvis', 'root', [0, 34, 0], [-14, 24, -11], [14, 42, 11], ({ point, rod }) => {
@@ -394,19 +445,53 @@ function buildTreantRig(id, ctx = {}) {
     rod([[0, 65, 1, 5.4], [0, 71, 2, 5.0]], barkShader);
   });
 
-  // 5. HEAD ([0, 71, 2]) - Carved Bark Visage, Glowing Sap Eyes & Branching Tree-Crown Antlers
-  part('head', 'neck', [0, 71, 2], [-14, 67, -8], [14, 92, 15], ({ point, rod, loft }) => {
-    loft(headProfile, -6, 12, mouth.upper);
+  // 5. HEAD ([0, 71, 2]) - Carved Bark Visage, Vaulted Oral Palate, Turn 24 Eyes & Tree-Crown Antlers
+  partMat('head', 'neck', [0, 71, 2], [-14, 66, -8], [14, 92, 15], ({ point, clear, rod, loft }) => {
+    loft(headProfile, -6, 12, barkShader);
+
+    // Sealed dark bark throat backing wall behind oral cavity (z = 5..7, y = 66..72)
+    for (let z = 5; z <= 7; z += 1) {
+      for (let y = 66; y <= 72; y += 1) {
+        for (let x = -4; x <= 4; x += 1) {
+          point(x, y, z, pal.oralThroatHex, 1);
+        }
+      }
+    }
+    // Carve vaulted bark palate roof in front of throat (z = 8..12) so maw is genuinely open & sculpted
+    for (let z = 8; z <= 12; z += 1) {
+      for (let x = -3; x <= 3; x += 1) {
+        const ax = Math.abs(x);
+        const roofY = 73 - (ax >= 3 ? 4 : ax === 2 ? 3 : ax === 1 ? 1 : 0) - (z === 12 ? 1 : 0);
+        for (let y = 66; y < roofY; y += 1) clear(x, y, z);
+        point(x, roofY, z, ax <= 2 ? pal.oralPalateHex : pal.oralGumHex, 1);
+        point(x, roofY + 1, z, barkShader(x, roofY + 1, z), 1);
+      }
+    }
 
     // Knotted overhanging mossy bark brow & carved wooden nose ridge
     box(point, -6, 76, 7, 6, 79, 12, pal.barkDeep);
     box(point, -5, 79, 5, 5, 80, 11, pal.mossDeep);
-    rod([[0, 76, 10, 1.8], [0, 73, 13, 1.6]], pal.barkHighlight);
+    rod([[0, 76, 10, 1.8], [0, 73, 13, 1.5]], pal.barkHighlight);
 
-    // Deep-set bioluminescent emerald tree-sap eyes (L = -X, R = +X)
+    // Turn 24 semantic ocular separation: bark orbital rim ('eyelid_skin') & glowing moss-amber eyes ('eye_cornea')
     for (const s of [-1, 1]) {
-      box(point, s * 3, 74, 9, s * 5, 75, 11, pal.sapGlow);
-      point(s * 4, 75, 11, pal.sapBright(s * 4, 75, 11));
+      const ex = s * 4;
+      for (let dx = -1; dx <= 1; dx += 1) {
+        point(ex + dx, 73, 10, pal.barkDeep(ex + dx, 73, 10), 'eyelid_skin');
+        point(ex + dx, 73, 11, pal.barkDeep(ex + dx, 73, 11), 'eyelid_skin');
+        point(ex + dx, 76, 10, pal.barkDeep(ex + dx, 76, 10), 'eyelid_skin');
+        point(ex + dx, 76, 11, pal.barkDeep(ex + dx, 76, 11), 'eyelid_skin');
+      }
+      point(ex + s * 2, 74, 10, pal.barkDeep(ex + s * 2, 74, 10), 'eyelid_skin');
+      point(ex + s * 2, 75, 10, pal.barkDeep(ex + s * 2, 75, 10), 'eyelid_skin');
+      for (let x = Math.min(s * 3, s * 5); x <= Math.max(s * 3, s * 5); x += 1) {
+        for (let y = 74; y <= 75; y += 1) {
+          for (let z = 9; z <= 11; z += 1) {
+            const col = (x === ex && y === 75 && z === 11) ? pal.sapBright(x, y, z) : pal.sapGlow(x, y, z);
+            point(x, y, z, col, 'eye_cornea');
+          }
+        }
+      }
     }
 
     // Branching twin crown boughs & leafy canopy crest atop head
@@ -429,12 +514,29 @@ function buildTreantRig(id, ctx = {}) {
     });
   });
 
-  // 6. ARTICULATED SPLINTERED BARK LOWER JAW & MOSS BEARD (jaw)
-  part('jaw', 'head', jawHinge, [-6, 63, 4], [6, 71, 13], ({ point, loft }) => {
-    // Solid gnarled bark jaw & hanging moss beard (guarantees robust LOD1)
-    box(point, -4, 67, 6, 4, 70, 11, pal.barkDeep);
-    loft(headProfile, 6, 12, mouth.lower);
-    box(point, -3, 64, 8, 3, 67, 11, (x, y, z) => (y === 64 ? pal.mossBright(x, y, z) : pal.mossDeep(x, y, z)));
+  // 6. ARTICULATED SPLINTERED BARK LOWER JAW, CONTOURED TONGUE TROUGH & MOSS BEARD (jaw)
+  part('jaw', 'head', jawHinge, [-5, 63, 5], [5, 70, 13], ({ point }) => {
+    // Contoured lower bark mandible & sculpted tongue trough (zero voxels behind hinge z=5)
+    for (let z = 5; z <= 12; z += 1) {
+      for (let x = -4; x <= 4; x += 1) {
+        const ax = Math.abs(x);
+        if (ax === 4 && z >= 11) continue;
+        // Outer bark rim walls (y=66..69)
+        if (ax >= 3 || z === 12) {
+          for (let y = 66; y <= 69; y += 1) {
+            point(x, y, z, y === 69 ? pal.oralGumHex : pal.barkDeep(x, y, z));
+          }
+        } else {
+          // Sculpted interior trough: central glowing-sap tongue ridge (y=68) flanked by depressed trough (y=66)
+          const topY = (ax === 0 && z >= 6 && z <= 10) ? 69 : (ax === 1 && z >= 7 && z <= 9) ? 67 : 65;
+          for (let y = (z <= 5 ? 66 : 65); y <= Math.max(z <= 5 ? 66 : 65, topY); y += 1) {
+            point(x, y, z, y === topY ? pal.oralTongueHex : pal.barkDeep(x, y, z));
+          }
+        }
+      }
+    }
+    // Hanging moss beard under chin
+    box(point, -3, 64, 8, 3, 65, 11, (x, y, z) => (y === 64 ? pal.mossBright(x, y, z) : pal.mossDeep(x, y, z)));
   });
 
   // 7. GNARLED BRANCH ARMS & MULTI-TWIG HANDS (L = -X, R = +X)
@@ -663,6 +765,9 @@ export const ASSET_ENTRY = Object.freeze({
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   specialMaterialChannels: SPECIAL_MATERIAL_CHANNELS,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({
     rigCategory: 'biped',
     sizeTier: 'large',
@@ -684,6 +789,9 @@ export const ASSET_ENTRY = Object.freeze({
     sockets: SOCKETS,
     colliders: COLLIDERS,
     animateStates: Object.freeze(['idle', 'walk', 'run', 'attack', 'attack_stomp', 'roar', 'sleep']),
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentPrimitives: EMERGENT_PRIMITIVES,
   }),
   combatStats: Object.freeze({
     level: 5,

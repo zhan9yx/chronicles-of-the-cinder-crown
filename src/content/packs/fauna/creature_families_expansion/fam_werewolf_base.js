@@ -157,12 +157,12 @@ function makeHeadProfile() {
   // Strictly ascending Z tuples: [z, centreY, rx, ry]
   // Predatory canine skull tapering forward into a long snarling wolf snout
   return axialProfile([
-    [-2, 79.0, 4.8, 4.8],
-    [3, 80.2, 6.8, 6.4],
-    [8, 79.6, 6.2, 5.8],
-    [13, 77.8, 4.5, 4.4],
-    [18, 76.8, 3.2, 3.2],
-    [22, 76.4, 2.3, 2.4],
+    [-2, 79.0, 5.0, 5.2],
+    [3, 80.0, 7.0, 6.8],
+    [8, 79.2, 6.8, 6.8],
+    [13, 77.8, 5.6, 5.8],
+    [18, 76.8, 4.2, 4.4],
+    [22, 76.2, 3.2, 3.4],
   ]);
 }
 
@@ -277,11 +277,11 @@ function buildWerewolfRig(id, ctx = {}) {
     return primaryPelt(x, y, z);
   };
 
-  const jawHinge = [0, 75, 10];
+  const jawHinge = [0, 76, 5];
   const mouth = oralSculpt(headProfile, {
     hinge: jawHinge,
-    lip: z => 76.2 - (z - 10) * 0.08,
-    tip: 22,
+    lip: () => 76,
+    tip: 22.5,
     baleen: false,
     skin: headSkin,
     gum: pal.oralGumHex,
@@ -309,6 +309,30 @@ function buildWerewolfRig(id, ctx = {}) {
   );
 
   const part = sculptor({ bone: r.bone });
+  const partMat = (name, parent, pivot, lo, hi, drawFn) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+      const rod = (nodes, color) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      drawFn({ point, rod, loft });
+    });
+  };
 
   // 1. PELVIS ([0, 40, 0]) - Muscular lupine hips, tattered hunter hide loin-wrap & rope belt
   part('pelvis', 'root', [0, 40, 0], [-14, 28, -11], [14, 48, 12], ({ point, rod }) => {
@@ -390,17 +414,38 @@ function buildWerewolfRig(id, ctx = {}) {
   });
 
   // 5. HEAD ([0, 77, 7]) - Snarling Wolf Skull, Long Muzzle, Piercing Amber Eyes & Upper Fangs
-  part('head', 'neck', [0, 77, 7], [-11, 72, -3], [11, 88, 24], ({ point, rod, loft }) => {
+  partMat('head', 'neck', [0, 77, 7], [-11, 71, -3], [11, 88, 24], ({ point, rod, loft }) => {
+    // Transverse cheek/jowl housing rod BEFORE oralSculpt loft to seal rear throat cavity
+    rod([[-5.4, 76.5, 5.0, 4.4], [5.4, 76.5, 5.0, 4.4]], headSkin);
     loft(headProfile, -2, 22, mouth.upper);
 
     // Wet black canine nose tip at end of elongated wolf muzzle
     box(point, -2, 76, 21, 2, 79, 23, pal.noseBlack);
 
-    // Furrowed dark lupine brow & piercing golden-amber eyes (L = -X, R = +X)
-    box(point, -6, 80, 10, 6, 83, 14, pal.peltDark);
+    // Furrowed dark lupine brow & piercing golden-amber eyes ('eye_cornea' + 'eyelid_skin', L = -X, R = +X)
+    box(point, -6, 82, 10, 6, 84, 14, pal.peltDark);
     for (const s of [-1, 1]) {
-      box(point, s * 4, 79, 12, s * 5, 80, 14, pal.eyeAmber);
-      point(s * 4, 79, 14, pal.noseBlack(s * 4, 79, 14));
+      // Eyelid / orbital rim
+      for (let x = 3; x <= 6; x += 1) {
+        for (let z = 12; z <= 15; z += 1) {
+          point(s * x, 82, z, pal.peltDark(s * x, 82, z), 'eyelid_skin');
+          point(s * x, 79, z, pal.peltDark(s * x, 79, z), 'eyelid_skin');
+        }
+      }
+      for (const y of [80, 81]) {
+        point(s * 3, y, 15, pal.peltDark(s * 3, y, 15), 'eyelid_skin');
+        point(s * 6, y, 13, pal.peltDark(s * 6, y, 13), 'eyelid_skin');
+      }
+      // Eye cornea + dark vertical slit pupil
+      for (let x = 4; x <= 5; x += 1) {
+        for (let y = 80; y <= 81; y += 1) {
+          for (let z = 12; z <= 15; z += 1) {
+            point(s * x, y, z, pal.eyeAmber(s * x, y, z), 'eye_cornea');
+          }
+        }
+      }
+      point(s * 4, 80, 15, pal.noseBlack(s * 4, 80, 15), 'eye_cornea');
+      point(s * 4, 81, 15, pal.noseBlack(s * 4, 81, 15), 'eye_cornea');
       // Shaggy cheek ruff flares
       rod([[s * 6, 77, 6, 2.4], [s * 9, 76, 4, 1.8]], maneTone);
       // Prominent upper canine wolf fangs
@@ -425,14 +470,11 @@ function buildWerewolfRig(id, ctx = {}) {
   }
 
   // 7. ARTICULATED SNAPPING LUPINE LOWER JAW & FANGS (jaw)
-  part('jaw', 'head', jawHinge, [-5, 70, 9], [5, 78, 22], ({ point, loft }) => {
-    // Solid dark-furred wolf lower mandible (guarantees robust LOD1)
-    box(point, -3, 72, 11, 3, 75, 20, pal.peltDark);
-    box(point, -2, 72, 16, 2, 73, 20, pal.peltBelly);
-    loft(headProfile, 10, 22, mouth.lower);
+  part('jaw', 'head', jawHinge, [-7, 69, 4], [7, 79, 23], ({ point, loft }) => {
+    loft(headProfile, 5, 22, mouth.lower);
     // Lower canine fangs
     for (const s of [-1, 1]) {
-      box(point, s * 2, 75, 17, s * 2, 77, 18, pal.fangIvory);
+      box(point, s * 3, 75, 18, s * 3, 77, 19, pal.fangIvory);
     }
   });
 
@@ -666,8 +708,14 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.9, nightGlow: 0.52, moodTint: 'lunar_gold' }),
+  intelligenceTier: 'Medium',
+  emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']),
   creatureMeta: Object.freeze({
     rigCategory: 'biped',
+    eyeProfile: Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.9, nightGlow: 0.52, moodTint: 'lunar_gold' }),
+    intelligenceTier: 'Medium',
+    emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']),
     sizeTier: 'medium',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,

@@ -128,6 +128,23 @@ export const MOTION_FIT = Object.freeze({
   ]),
 });
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.25,
+  nightGlow: 0.0,
+  moodTint: 'amber',
+});
+
+export const INTELLIGENCE_TIER = 'Medium';
+
+export const EMERGENT_PRIMITIVES = Object.freeze([
+  'doze',
+  'sleep',
+  'dance',
+  'tantrum',
+  'flee_panic',
+]);
+
 export const CREATURE_FAMILY = Object.freeze({
   version: 1,
   id: 'antfolk',
@@ -211,25 +228,25 @@ const ORAL_META = Object.freeze({
 
 const ANTFOLK_JOINT_LIMITS = Object.freeze({
   pelvis: jointLimits('pelvis', true),
-  torso: jointLimits('torso', true, { rx: [-0.24, 0.28], ry: [-0.30, 0.30], rz: [-0.20, 0.20] }),
-  neck_0: jointLimits('neck', true, { rx: [-0.38, 0.44], ry: [-0.46, 0.46], rz: [-0.24, 0.24] }),
-  head: jointLimits('head', true, { rx: [-0.36, 0.42], ry: [-0.48, 0.48], rz: [-0.26, 0.26] }),
-  mandible_L: jointLimits('jaw', true, { rx: [-0.12, 0.12], ry: [-0.42, 0.26], rz: [-0.10, 0.10] }),
-  mandible_R: jointLimits('jaw', true, { rx: [-0.12, 0.12], ry: [-0.26, 0.42], rz: [-0.10, 0.10] }),
-  antenna_L: jointLimits('ear', true, { rx: [-0.36, 0.36], ry: [-0.30, 0.30], rz: [-0.30, 0.20] }),
-  antenna_R: jointLimits('ear', true, { rx: [-0.36, 0.36], ry: [-0.30, 0.30], rz: [-0.20, 0.30] }),
-  abdomen_0: jointLimits('tail', true, { rx: [-0.28, 0.32], ry: [-0.34, 0.34], rz: [-0.20, 0.20] }),
-  abdomen_1: jointLimits('tail', true, { rx: [-0.26, 0.30], ry: [-0.36, 0.36], rz: [-0.20, 0.20] }),
-  arm_L_upper: jointLimits('shoulder', true, { rx: [-1.05, 0.88], ry: [-0.42, 0.42], rz: [-0.60, 0.28] }),
-  arm_R_upper: jointLimits('shoulder', true, { rx: [-1.05, 0.88], ry: [-0.42, 0.42], rz: [-0.28, 0.60] }),
-  arm_L_lower: jointLimits('elbow', true, { rx: [-1.20, 0.18], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
-  arm_R_lower: jointLimits('elbow', true, { rx: [-1.20, 0.18], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
-  leg_L_upper: jointLimits('hip', true, { rx: [-0.80, 0.78], ry: [-0.22, 0.22], rz: [-0.24, 0.18] }),
-  leg_R_upper: jointLimits('hip', true, { rx: [-0.80, 0.78], ry: [-0.22, 0.22], rz: [-0.18, 0.24] }),
-  leg_L_lower: jointLimits('knee', true, { rx: [-0.26, 1.00], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  leg_R_lower: jointLimits('knee', true, { rx: [-0.26, 1.00], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  leg_L_foot: jointLimits('ankle', true, { rx: [-0.44, 0.44], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
-  leg_R_foot: jointLimits('ankle', true, { rx: [-0.44, 0.44], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  torso: jointLimits('torso', false, { rx: [-0.24, 0.28], ry: [-0.30, 0.30], rz: [-0.20, 0.20] }),
+  neck_0: jointLimits('neck', false, { rx: [-0.38, 0.44], ry: [-0.46, 0.46], rz: [-0.24, 0.24] }),
+  head: jointLimits('head', false, { rx: [-0.36, 0.42], ry: [-0.48, 0.48], rz: [-0.26, 0.26] }),
+  mandible_L: jointLimits('jaw', false, { rx: [-0.12, 0.12], ry: [-0.42, 0.26], rz: [-0.10, 0.10] }),
+  mandible_R: jointLimits('jaw', false, { rx: [-0.12, 0.12], ry: [-0.26, 0.42], rz: [-0.10, 0.10] }),
+  antenna_L: jointLimits('ear', false, { rx: [-0.36, 0.36], ry: [-0.30, 0.30], rz: [-0.30, 0.20] }),
+  antenna_R: jointLimits('ear', false, { rx: [-0.36, 0.36], ry: [-0.30, 0.30], rz: [-0.20, 0.30] }),
+  abdomen_0: jointLimits('tail', false, { rx: [-0.28, 0.32], ry: [-0.34, 0.34], rz: [-0.20, 0.20] }),
+  abdomen_1: jointLimits('tail', false, { rx: [-0.26, 0.30], ry: [-0.36, 0.36], rz: [-0.20, 0.20] }),
+  arm_L_upper: jointLimits('shoulder', false, { rx: [-1.05, 0.88], ry: [-0.42, 0.42], rz: [-0.60, 0.28] }),
+  arm_R_upper: jointLimits('shoulder', false, { rx: [-1.05, 0.88], ry: [-0.42, 0.42], rz: [-0.28, 0.60] }),
+  arm_L_lower: jointLimits('elbow', false, { rx: [-1.20, 0.18], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
+  arm_R_lower: jointLimits('elbow', false, { rx: [-1.20, 0.18], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
+  leg_L_upper: jointLimits('hip', false, { rx: [-0.80, 0.78], ry: [-0.22, 0.22], rz: [-0.24, 0.18] }),
+  leg_R_upper: jointLimits('hip', false, { rx: [-0.80, 0.78], ry: [-0.22, 0.22], rz: [-0.18, 0.24] }),
+  leg_L_lower: jointLimits('knee', false, { rx: [-0.26, 1.00], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_R_lower: jointLimits('knee', false, { rx: [-0.26, 1.00], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_L_foot: jointLimits('ankle', false, { rx: [-0.44, 0.44], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_R_foot: jointLimits('ankle', false, { rx: [-0.44, 0.44], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
 });
 
 // Paint shaders (ALWAYS evaluated via fn(x, y, z) to return pure non-zero hex integers)
@@ -263,7 +280,7 @@ function resolveLook(rawLook) {
   };
 }
 
-function fillBox(draw, x0, y0, z0, x1, y1, z1, colFn) {
+function fillBox(draw, x0, y0, z0, x1, y1, z1, colFn, matKey) {
   const ix0 = Math.round(Math.min(x0, x1));
   const ix1 = Math.round(Math.max(x0, x1));
   const iy0 = Math.round(Math.min(y0, y1));
@@ -274,7 +291,10 @@ function fillBox(draw, x0, y0, z0, x1, y1, z1, colFn) {
     for (let y = iy0; y <= iy1; y++) {
       for (let z = iz0; z <= iz1; z++) {
         const col = typeof colFn === 'function' ? colFn(x, y, z) : colFn;
-        if (col) draw.point(x, y, z, col);
+        if (col) {
+          if (matKey !== undefined) draw.point(x, y, z, col, matKey);
+          else draw.point(x, y, z, col);
+        }
       }
     }
   }
@@ -331,17 +351,40 @@ export function buildAntfolkBaseRig(id = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(kernel);
+  const partMat = (name, parent, pivot, lo, hi, draw) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    kernel.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+      const rod = (nodes, color) =>
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+          { color, stepsPerSeg: 44 },
+        );
+      draw({ point, rod });
+    });
+  };
 
   // 1. PELVIS ([0, 42, 0]): Narrow insectoid waist petiole node & hip chitin ring
-  part('pelvis', 'root', [0, 42, 0], [-11, 35, -10], [11, 50, 10], (draw) => {
+  part('pelvis', 'root', [0, 42, 0], [-12, 35, -10], [12, 50, 10], (draw) => {
     draw.rod(
       [
-        [0, 38, 0, 7.2],
-        [0, 43, 0, 7.8],
-        [0, 48, 0, 6.0],
+        [0, 38, 0, 7.6],
+        [0, 43, 0, 8.0],
+        [0, 48, 0, 6.2],
       ],
       (x, y, z) => (y >= 46 ? jointOchre(x, y, z) : chitinDark(x, y, z)),
     );
+    // Lateral hip socket bosses overlapping leg_L_upper & leg_R_upper pivots
+    for (const s of [-1, 1]) {
+      draw.rod(
+        [
+          [s * 4.5, 40.5, 0, 3.8],
+          [s * 8.2, 40.0, 0, 3.4],
+        ],
+        (x, y, z) => chitinDark(x, y, z),
+      );
+    }
     // Worker leather utility belt & bronze pin
     fillBox(draw, -9, 43, -7, 9, 45, 7, (x, y, z) => {
       if (Math.abs(x) < 7 && Math.abs(z) < 6) return null;
@@ -419,7 +462,7 @@ export function buildAntfolkBaseRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 5. HEAD ([0, 78, 4]): Triangular glossy ant head, faceted amber compound eyes & oral recess
-  part('head', 'neck_0', [0, 78, 4], [-11, 71, -4], [11, 90, 15], (draw) => {
+  partMat('head', 'neck_0', [0, 78, 4], [-11, 71, -4], [11, 90, 15], (draw) => {
     draw.rod(
       [
         [0, 81, 2.0, 7.6],
@@ -432,13 +475,24 @@ export function buildAntfolkBaseRig(id = ASSET_ID, ctx = {}) {
     // Dark oral recess between mandible roots
     fillBox(draw, -3, 73, 12, 3, 76, 14, PAL.mouthInner);
 
-    // Large faceted amber-gold compound eyes (strictly mirrored L = -X, R = +X)
+    // Large faceted amber-gold compound eyes with eyelid_skin orbital rims & eye_cornea facets
     for (const s of [-1, 1]) {
       const ex = s * 7;
+      // Orbital rim / eyelid collar around compound eye ('eyelid_skin')
+      for (let y = 78; y <= 85; y++) {
+        for (let z = 4; z <= 11; z++) {
+          const isRim = y === 78 || y === 85 || z === 4 || z === 11;
+          if (isRim) {
+            draw.point(ex, y, z, chitinDark(ex, y, z), 'eyelid_skin');
+            draw.point(ex - s, y, z, chitinBlack(ex - s, y, z), 'eyelid_skin');
+          }
+        }
+      }
+      // Faceted amber compound eye cornea ('eye_cornea')
       fillBox(draw, ex - 1, 79, 5, ex + 1, 84, 10, (x, y, z) => {
         if (y === 83 && z === 8) return PAL.eyeGlint;
         return ((y + z) & 1) === 0 ? PAL.amberEye : (y >= 82 ? PAL.amberBright : PAL.amberFacet);
-      });
+      }, 'eye_cornea');
     }
 
     // Glossy cephalic crest ridge on crown
@@ -492,23 +546,28 @@ export function buildAntfolkBaseRig(id = ASSET_ID, ctx = {}) {
     const side = s < 0 ? 'L' : 'R';
     const sx = s * 13.0;
     const elbowX = s * 15.5;
+    const plugX = s * 9.5;
+    const armXLo = Math.floor(Math.min(plugX, sx, elbowX)) - 4;
+    const armXHi = Math.ceil(Math.max(plugX, sx, elbowX)) + 4;
 
-    part(`arm_${side}_upper`, 'torso', [sx, 66, 0.5], [Math.min(sx, elbowX) - 4, 48, -5], [Math.max(sx, elbowX) + 4, 71, 6], (draw) => {
+    part(`arm_${side}_upper`, 'torso', [sx, 66, 0.5], [armXLo, 46, -5], [armXHi, 72, 6], (draw) => {
       draw.rod(
         [
-          [sx, 66.0, 0.5, 3.4],
-          [elbowX, 58.0, 0.0, 2.7],
-          [elbowX, 50.5, 0.5, 2.4],
+          [plugX, 66.5, 0.5, 3.2],
+          [sx, 66.0, 0.5, 3.6],
+          [elbowX, 58.0, 0.0, 2.8],
+          [elbowX, 49.0, 0.5, 2.6],
         ],
         (x, y, z) => (y <= 53 ? jointOchre(x, y, z) : primaryChitin(x, y, z)),
       );
     });
 
-    part(`arm_${side}_lower`, `arm_${side}_upper`, [elbowX, 50.5, 0.5], [elbowX - 5, 33, -4], [elbowX + 5, 53, 9], (draw) => {
+    part(`arm_${side}_lower`, `arm_${side}_upper`, [elbowX, 50.5, 0.5], [Math.floor(elbowX) - 5, 33, -4], [Math.ceil(elbowX) + 5, 56, 9], (draw) => {
       draw.rod(
         [
-          [elbowX, 50.5, 0.5, 2.4],
-          [elbowX, 43.0, 2.5, 2.2],
+          [elbowX, 53.0, 0.5, 2.6],
+          [elbowX, 50.5, 0.5, 2.6],
+          [elbowX, 43.0, 2.5, 2.3],
           [elbowX, 37.0, 4.5, 2.0],
         ],
         (x, y, z) => (Math.round(y) % 4 === 0 ? chitinBlack(x, y, z) : chitinDark(x, y, z)),
@@ -526,33 +585,39 @@ export function buildAntfolkBaseRig(id = ASSET_ID, ctx = {}) {
     const side = s < 0 ? 'L' : 'R';
     const hx = s * 7.2;
     const kneeX = s * 9.0;
+    const hipPlugX = s * 4.5;
+    const legXLo = Math.floor(Math.min(hipPlugX, hx, kneeX)) - 5;
+    const legXHi = Math.ceil(Math.max(hipPlugX, hx, kneeX)) + 5;
 
-    part(`leg_${side}_upper`, 'pelvis', [hx, 40, 0], [Math.min(hx, kneeX) - 5, 20, -6], [Math.max(hx, kneeX) + 5, 44, 8], (draw) => {
+    part(`leg_${side}_upper`, 'pelvis', [hx, 40, 0], [legXLo, 18, -6], [legXHi, 46, 8], (draw) => {
       draw.rod(
         [
-          [hx, 40.5, 0.0, 4.0],
-          [kneeX, 31.0, 2.0, 3.2],
-          [kneeX, 22.0, 3.0, 2.6],
+          [hipPlugX, 42.0, 0.0, 3.6],
+          [hx, 40.5, 0.0, 4.2],
+          [kneeX, 31.0, 2.0, 3.3],
+          [kneeX, 20.5, 3.0, 2.8],
         ],
         (x, y, z) => (y <= 24 ? jointOchre(x, y, z) : primaryChitin(x, y, z)),
       );
     });
 
-    part(`leg_${side}_lower`, `leg_${side}_upper`, [kneeX, 22.0, 3.0], [kneeX - 5, 4, -6], [kneeX + 5, 25, 6], (draw) => {
+    part(`leg_${side}_lower`, `leg_${side}_upper`, [kneeX, 22.0, 3.0], [Math.floor(Math.min(hx, kneeX)) - 5, 2, -6], [Math.ceil(Math.max(hx, kneeX)) + 5, 27, 7], (draw) => {
       draw.rod(
         [
-          [kneeX, 22.0, 3.0, 2.5],
-          [kneeX, 13.5, -2.5, 2.1],
-          [hx, 5.0, 0.0, 2.0],
+          [kneeX, 24.5, 3.0, 2.7],
+          [kneeX, 22.0, 3.0, 2.7],
+          [kneeX, 13.5, -2.5, 2.2],
+          [hx, 5.0, 0.0, 2.3],
+          [hx, 3.0, 0.0, 2.2],
         ],
         (x, y, z) => (Math.round(y) % 4 === 0 ? jointOchre(x, y, z) : chitinDark(x, y, z)),
       );
     });
 
-    // Splayed 3-prong arthropod tarsal foot resting solidly flat at y = 0 (2-vox thick sole for LOD1 stability)
-    part(`leg_${side}_foot`, `leg_${side}_lower`, [hx, 5.0, 0.0], [hx - 5, 0, -5], [hx + 5, 7, 10], (draw) => {
+    // Splayed 3-prong arthropod tarsal foot resting solidly flat at y = 0 (2-vox thick sole + deep ankle socket plug)
+    part(`leg_${side}_foot`, `leg_${side}_lower`, [hx, 5.0, 0.0], [Math.floor(hx) - 5, 0, -5], [Math.ceil(hx) + 5, 9, 10], (draw) => {
       const fx = Math.round(hx);
-      fillBox(draw, fx - 2, 2, -2, fx + 2, 4, 3, chitinDark);
+      fillBox(draw, fx - 2, 2, -2, fx + 2, 7, 3, chitinDark);
       fillBox(draw, fx - 2, 0, -2, fx + 2, 1, 4, chitinBlack);
       for (const dx of [-3, 0, 3]) {
         fillBox(draw, fx + dx, 0, 4, fx + dx, 1, 7, chitinBlack);
@@ -725,12 +790,18 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({
     rigCategory: 'biped',
     sizeTier: 'medium',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'antfolk',
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentPrimitives: EMERGENT_PRIMITIVES,
     sockets: SOCKETS,
     colliders: COLLIDERS,
     animateStates: AVAILABLE_ACTIONS,

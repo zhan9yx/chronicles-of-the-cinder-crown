@@ -1,0 +1,147 @@
+{
+  "baselineSha": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "module": "212b_weather_cells_plant_cycle_vegetation",
+  "source": "native_212b_contract",
+  "version": 1,
+  "status": "verified",
+  "cases": [
+    {
+      "caseId": "weather_indoors_zero_snow_and_rain",
+      "input": {
+        "regionId": "frost_ridge",
+        "worldSeed": "seed_212b",
+        "season": "winter",
+        "baseTempC": -6.0,
+        "elevationM": 650.0,
+        "humidity01": 0.95,
+        "precipitationBias01": 0.9,
+        "initialSnowM": 0.35,
+        "tick": 12000,
+        "outdoorRoofCover01": 0.0,
+        "indoorRoofCovers01": [0.99, 1.0]
+      },
+      "expected": {
+        "outdoorIsIndoors": false,
+        "outdoorSnowFluxPositive": true,
+        "outdoorSnowAccumPositive": true,
+        "indoorIsIndoors": true,
+        "indoorRainFluxMmH": 0.0,
+        "indoorSnowFluxMmH": 0.0,
+        "indoorSnowAccumulationM": 0.0,
+        "indoorMeltwaterFluxMgS": 0
+      },
+      "observation": "Hard invariant: roof_cover_01 >= 0.99 strictly yields 0.0 m snow, 0.0 rain/snow flux, and 0 mg/s meltwater"
+    },
+    {
+      "caseId": "weather_opposite_wind_vectors",
+      "input": {
+        "regionId": "ridge_wind",
+        "worldSeed": "seed_wind_212b",
+        "season": "spring",
+        "baseTempC": 10.0,
+        "baseWindSpeedMps": 8.0,
+        "eastWindDir": [1.0, 0.0, 0.0],
+        "westWindDir": [-1.0, 0.0, 0.0],
+        "reversalPeriodTicks": 1000,
+        "tickBeforeFlip": 500,
+        "tickAfterFlip": 1500
+      },
+      "expected": {
+        "eastWindXPositive": true,
+        "westWindXNegative": true,
+        "oppositeDotProductNegative": true,
+        "oppositeSumZeroTolerance": 0.0001,
+        "reversalFlipsSign": true
+      },
+      "observation": "Opposite base wind vectors and periodic wind reversals produce deterministic opposing wind_vector outputs"
+    },
+    {
+      "caseId": "plant_drought_growth_stall",
+      "input": {
+        "plotId": "plot_wheat_01",
+        "speciesId": "ember_wheat",
+        "worldSeed": "seed_212b",
+        "regionId": "cinder_valley",
+        "minMoisture01": 0.3,
+        "droughtMoisture01": 0.12,
+        "wateredMoisture01": 0.8,
+        "degreeDays": 25.0,
+        "droughtDayBoundary": 1,
+        "wateredDayBoundary": 2
+      },
+      "expected": {
+        "droughtStalled": true,
+        "droughtStageDelta": 0,
+        "droughtStage": "seed",
+        "droughtAccumulatedDegreeDays": 0.0,
+        "wateredStage": "sprout",
+        "wateredStageAdvanced": true
+      },
+      "observation": "Drought moisture below min_moisture_01 halts growth cleanly with 0 stage advance, then resumes when watered"
+    },
+    {
+      "caseId": "plant_reload_day_boundary_idempotency",
+      "input": {
+        "plotId": "plot_herb_02",
+        "speciesId": "ash_sage",
+        "worldSeed": "seed_212b",
+        "regionId": "cinder_valley",
+        "degreeDays": 22.0,
+        "moisture01": 0.75,
+        "dayBoundary": 10,
+        "olderDayBoundary": 9
+      },
+      "expected": {
+        "initialStage": "sprout",
+        "replayIdempotent": true,
+        "replayStage": "sprout",
+        "replayStageDelta": 0,
+        "replayAppliedDegreeDays": 0.0,
+        "olderReplayIdempotent": true
+      },
+      "observation": "Replaying the same or earlier day_boundary after reload yields identical stage and zero double-advance"
+    },
+    {
+      "caseId": "plant_atomic_harvest_lease_conflict",
+      "input": {
+        "plotId": "plot_berry_07",
+        "speciesId": "cinder_berry",
+        "baseYieldUnits": 4,
+        "firstActorId": "actor_a",
+        "firstLeaseId": "lease_001",
+        "secondActorId": "actor_b",
+        "secondLeaseId": "lease_002"
+      },
+      "expected": {
+        "earlyHarvestRejectCode": "unavailable",
+        "firstHarvestOk": true,
+        "firstHarvestMinYield": 4,
+        "firstHarvestNextStage": "dormant",
+        "secondActorRejectCode": "payload_conflict",
+        "secondActorYield": 0,
+        "duplicateFirstActorRejectCode": "payload_conflict",
+        "duplicateFirstActorYield": 0
+      },
+      "observation": "Single-claim atomic harvest lease rejects second actor or duplicate claim on same cycle with payload_conflict and 0 yield"
+    },
+    {
+      "caseId": "vegetation_trample_field_over_16_sources",
+      "input": {
+        "fieldResolution": 64,
+        "fieldWorldSize": 32.0,
+        "actorCountPrimary": 24,
+        "actorCountExpanded": 32,
+        "ringRadiusM": 9.5,
+        "actorRadiusM": 1.4
+      },
+      "expected": {
+        "activeSourceCountPrimary": 24,
+        "activeSourceCountExpanded": 32,
+        "evictedSourceCount": 0,
+        "minBendIntensityAtEveryActor": 0.15,
+        "maxPopDeltaFirst16OnExpand": 0.25
+      },
+      "observation": "64x64 RGBAF world-space trample/bend field handles 24-32 (>16) simultaneous actors with 0 evictions and zero popping"
+    }
+  ]
+}

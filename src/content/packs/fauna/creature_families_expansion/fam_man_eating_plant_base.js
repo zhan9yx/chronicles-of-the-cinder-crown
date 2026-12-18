@@ -70,7 +70,7 @@ export const MOTION_PROFILE = Object.freeze({
   idle: 'coil',
   strideHz: 1.46,
   sway: 0.082,
-  lateral: 0.038,
+  lateral: 0,
   counter: 0.070,
   crestLag: 0.34,
   tailLag: 0.44,
@@ -81,6 +81,16 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.16,
   recovery: 0.44,
 });
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  eyeless: true,
+  nocturnalDilate: 0.0,
+  nightGlow: 0.0,
+  moodTint: 'none',
+});
+export const INTELLIGENCE_TIER = 'Instinct';
+export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'flee_panic']);
 
 export const CREATURE_FAMILY = Object.freeze({
   version: 1,
@@ -265,10 +275,11 @@ function buildManEatingPlantRig(id, ctx = {}) {
   const r = rig(
     id,
     VOXEL_SIZE,
-    'serpentine_aquatic',
+    'serpentine',
     { ...ctx, lodLevel },
     {
       lodStep: 2,
+      rooted: true,
       oral: ORAL_META,
       limits,
       motionFit,
@@ -322,13 +333,13 @@ function buildManEatingPlantRig(id, ctx = {}) {
   });
 
   // 2. TORSO ([0, 14, 0]) - Thick S-Curved Thorny Green Stalk & Elevated Marsh Fronds
-  part('torso', 'pelvis', [0, 14, 0], [-14, 12, -12], [14, 41, 12], ({ point, rod }) => {
+  part('torso', 'pelvis', [0, 14, 0], [-14, 10, -12], [14, 42, 12], ({ point, rod }) => {
     rod(
       [
-        [0, 13, 0, 5.8],
-        [0, 22, -2.5, 5.2],
-        [0, 31, -3.5, 4.8],
-        [0, 39, -2.0, 4.5],
+        [0, 10, 0, 6.2],
+        [0, 22, -2.5, 5.4],
+        [0, 31, -3.5, 5.0],
+        [0, 40, -2.0, 4.8],
       ],
       (x, y, z) => (z < -4 ? pal.stemDark(x, y, z) : pal.stemGreen(x, y, z)),
     );
@@ -345,12 +356,12 @@ function buildManEatingPlantRig(id, ctx = {}) {
   for (const side of ['L', 'R']) {
     const s = side === 'L' ? -1 : 1;
 
-    part(`vine_${side}_upper`, 'torso', [s * 5, 27, 0], [s * 5 - 16, 20, -8], [s * 5 + 16, 42, 14], ({ point, rod }) => {
+    part(`vine_${side}_upper`, 'torso', [s * 4, 27, -2], [s * 4 - 16, 20, -8], [s * 4 + 16, 42, 14], ({ point, rod }) => {
       rod(
         [
-          [s * 5.0, 27.0, 0.0, 2.8],
-          [s * 12.0, 31.0, 4.0, 2.4],
-          [s * 18.0, 36.0, 8.0, 2.0],
+          [s * 1.5, 27.0, -2.5, 3.2],
+          [s * 11.0, 31.0, 3.5, 2.6],
+          [s * 18.0, 36.0, 8.0, 2.3],
         ],
         pal.stemGreen,
       );
@@ -364,10 +375,11 @@ function buildManEatingPlantRig(id, ctx = {}) {
     part(`vine_${side}_lower`, `vine_${side}_upper`, [s * 18, 36, 8], [s * 18 - 14, 24, 2], [s * 18 + 14, 50, 22], ({ point, rod }) => {
       rod(
         [
-          [s * 18.0, 36.0, 8.0, 2.0],
-          [s * 24.0, 41.0, 14.0, 1.7],
-          [s * 21.0, 46.0, 18.0, 1.4],
-          [s * 17.0, 43.0, 17.0, 1.1],
+          [s * 15.5, 34.5, 6.5, 2.4],
+          [s * 18.0, 36.0, 8.0, 2.2],
+          [s * 24.0, 41.0, 14.0, 1.8],
+          [s * 21.0, 46.0, 18.0, 1.5],
+          [s * 17.0, 43.0, 17.0, 1.2],
         ],
         (x, y, z) => (z > 15 ? pal.leafEdge(x, y, z) : pal.stemGreen(x, y, z)),
       );
@@ -377,12 +389,12 @@ function buildManEatingPlantRig(id, ctx = {}) {
   }
 
   // 4. NECK ([0, 38, -2]) - Sinuous Upper Stalk & Flared Green Sepal Calyx Collar
-  part('neck', 'torso', [0, 38, -2], [-12, 36, -10], [12, 60, 12], ({ point, rod }) => {
+  part('neck', 'torso', [0, 38, -2], [-12, 34, -10], [12, 62, 12], ({ point, rod }) => {
     rod(
       [
-        [0, 38, -2.0, 4.5],
-        [0, 47, 1.0, 4.2],
-        [0, 56, 5.5, 4.8],
+        [0, 35, -2.5, 5.0],
+        [0, 47, 1.0, 4.4],
+        [0, 58, 5.5, 5.0],
       ],
       pal.stemGreen,
     );
@@ -401,7 +413,13 @@ function buildManEatingPlantRig(id, ctx = {}) {
   });
 
   // 5. HEAD ([0, 56, 6]) - Giant Open Scarlet-Spotted Flytrap Upper Jaw & Jagged White Fangs (Direct Voxels)
-  part('head', 'neck', [0, 56, 6], [-15, 55, -5], [15, 80, 26], ({ point }) => {
+  part('head', 'neck', [0, 56, 6], [-15, 51, -5], [15, 80, 26], ({ point }) => {
+    // Calyx base socket & rear jaw-hinge enclosure (prevents neck split & jaw_hinge_throat_tear)
+    box(point, -6, 52, 0, 6, 63, 5, (x, y, z) => {
+      if (z >= 2 && Math.abs(x) <= 5 && y >= 54) return ORAL_META.throat;
+      return pal.stemDark(x, y, z);
+    });
+
     // Vaulted scarlet-crimson spotted upper flytrap dome (open underside forming cavernous mouth!)
     for (let z = -3; z <= 24; z += 1) {
       const u = (z + 3) / 27;
@@ -416,8 +434,10 @@ function buildManEatingPlantRig(id, ctx = {}) {
           const isShell = dy >= domeH - 3 || Math.abs(x) >= rx - 2 || z <= 3 || z >= 22;
           if (isShell) {
             point(x, y, z, petalShader(x, y, z));
-          } else if (dy === domeH - 4 || z === 4) {
-            point(x, y, z, pal.mawThroat(x, y, z));
+          } else if (z === 4) {
+            point(x, y, z, ORAL_META.throat);
+          } else if (dy === domeH - 4 || (dy === domeH - 5 && (z % 3 === 0 || Math.abs(x) <= 1))) {
+            point(x, y, z, z % 3 === 0 ? ORAL_META.gum : ORAL_META.palate);
           }
         }
       }
@@ -441,10 +461,10 @@ function buildManEatingPlantRig(id, ctx = {}) {
   });
 
   // 6. JAW ([0, 58, 4]) - Articulated Giant Scarlet Flytrap Lower Jaw, Lure Tongue & Upward Fangs
-  part('jaw', 'head', [0, 58, 4], [-14, 46, 2], [14, 64, 26], ({ point, rod }) => {
-    // Solid curved lower crimson spotted bowl (guarantees robust LOD1!)
-    for (let z = 3; z <= 24; z += 1) {
-      const u = (z - 3) / 21;
+  part('jaw', 'head', [0, 58, 4], [-14, 46, 3], [14, 64, 26], ({ point, rod }) => {
+    // Solid curved lower crimson spotted bowl (starts at z = 4 inside head hinge socket)
+    for (let z = 4; z <= 24; z += 1) {
+      const u = (z - 4) / 20;
       const rx = Math.round(5.0 + Math.sin(u * Math.PI) * 7.2);
       const depth = Math.round(3.5 + Math.sin(u * Math.PI) * 5.0);
       const topY = 58 - Math.round(u * 3);
@@ -457,14 +477,14 @@ function buildManEatingPlantRig(id, ctx = {}) {
           if (isRim) {
             point(x, y, z, petalShader(x, y, z));
           } else if (dy === bowlD - 3) {
-            point(x, y, z, pal.mawThroat(x, y, z));
+            point(x, y, z, Math.abs(x) <= 3 ? ORAL_META.throat : ORAL_META.gum);
           }
         }
       }
     }
 
     // Glistening acidic chartreuse lure-tongue curling out of the lower maw
-    rod([[0, 55, 7, 2.4], [0, 56, 15, 2.0], [0, 54, 22, 1.4]], pal.nectarGlow);
+    rod([[0, 55, 7, 2.4], [0, 56, 15, 2.0], [0, 54, 22, 1.4]], ORAL_META.tongue);
 
     // Upward-pointing jagged white serrated fangs lining lower jaw rim
     for (let z = 9; z <= 22; z += 4) {
@@ -484,7 +504,7 @@ function buildManEatingPlantRig(id, ctx = {}) {
   const baseBindMotion = handle.bindMotion.bind(handle);
 
   function applySwimOverlay(joints, t, clip) {
-    if (String(clip || '').toLowerCase() !== 'swim' || !joints) return;
+    if (String(clip || '').toLowerCase() !== 'special' || !joints) return;
     const byName = Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
     const wave = Math.sin(t * 4.2);
     const waveLag = Math.sin(t * 4.2 - 0.75);
@@ -673,6 +693,9 @@ export const ASSET_ENTRY = Object.freeze({
     safePaddingRatio: 0.08,
     tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
   }),
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureFamily: CREATURE_FAMILY,
   motionProfile: MOTION_PROFILE,
   motionFit: makeMotionFit(),
@@ -683,6 +706,9 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'man_eating_plant',
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentPrimitives: EMERGENT_PRIMITIVES,
     bodyProfile: Object.freeze({
       raceId: ASSET_ID,
       stature: 1.760,

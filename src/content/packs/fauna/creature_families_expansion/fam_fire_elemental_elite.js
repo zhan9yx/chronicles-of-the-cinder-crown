@@ -112,6 +112,15 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: 0.0,
+  nightGlow: 0.95,
+  moodTint: 'solar_flame',
+});
+export const INTELLIGENCE_TIER = 'Instinct';
+export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'floating_ethereal',
   idle: 'perch',
@@ -301,25 +310,14 @@ function buildFireElementalEliteRig(id = ASSET_ID, ctx = {}) {
   const isAsh = look.regional === 'ash_caldera';
   const grandCorona = look.form === 'solar_corona' || look.rank === 'solar_lord';
 
-  const shadeObsidian = (x, y, z) => {
-    const n = hash3(x, y, z);
-    if (isAsh) return n > 0.5 ? basaltAshPaint(x, y, z) : obsidianDarkPaint(x, y, z);
-    return n > 0.6 ? obsidianEdgePaint(x, y, z) : obsidianDarkPaint(x, y, z);
-  };
+  const shadeObsidian = (x, y, z) => (isAsh ? basaltAshPaint(x, y, z) : obsidianDarkPaint(x, y, z));
 
   const shadeMagma = (x, y, z) => {
-    const n = hash3(x, y, z);
-    if (isPlasma) return n > 0.5 ? PAL.plasmaCore : PAL.plasmaBright;
-    if (n > 0.64) return PAL.magmaWhite;
-    if (n > 0.28) return PAL.magmaSolar;
-    return PAL.magmaGold;
+    if (isPlasma) return (y & 3) === 0 ? PAL.plasmaCore : PAL.plasmaBright;
+    return (y & 3) === 0 ? PAL.magmaSolar : PAL.magmaGold;
   };
 
-  const shadeFlameCrystal = (x, y, z) => {
-    const n = hash3(x, y, z);
-    if (isPlasma) return plasmaBluePaint(x, y, z);
-    return n > 0.5 ? flameOrangePaint(x, y, z) : emberCrimsonPaint(x, y, z);
-  };
+  const shadeFlameCrystal = (x, y, z) => (isPlasma ? plasmaBluePaint(x, y, z) : flameOrangePaint(x, y, z));
 
   const neck0Plug = loftSocketPlug(NECK_PROFILE, 0, -1, 0.34, 3);
 
@@ -447,13 +445,21 @@ function buildFireElementalEliteRig(id = ASSET_ID, ctx = {}) {
           const d = (x * x) / (rx * rx) + (dz * dz) / (rz * rz);
           if (d > 1.0) continue;
 
-          // Roaring jagged molten furnace mouth slit & blazing elemental eyes
+          // Roaring jagged molten furnace mouth slit & blazing elemental eyes (Turn 24 eye_cornea / eyelid_skin)
           const isMaw = z >= 8 && y >= 83 && y <= 87 && Math.abs(x) <= 4;
           const isEye = z >= 8 && y >= 90 && y <= 92 && Math.abs(x) >= 2 && Math.abs(x) <= 4;
+          const isEyelid = z >= 7 && (
+            ((y === 89 || y === 93) && Math.abs(x) >= 1 && Math.abs(x) <= 5)
+            || (y >= 90 && y <= 92 && (Math.abs(x) === 1 || Math.abs(x) === 5))
+          );
           const isBrowCrack = z >= 7 && y === 94 && Math.abs(x) <= 1;
 
-          if (isMaw || isEye || isBrowCrack || d < 0.6) {
-            point(x, y, z, isEye ? PAL.magmaWhite : shadeMagma(x, y, z), 'emissive_rune');
+          if (isEye) {
+            point(x, y, z, PAL.magmaWhite, 'eye_cornea');
+          } else if (isEyelid) {
+            point(x, y, z, shadeObsidian(x, y, z), 'eyelid_skin');
+          } else if (isMaw || isBrowCrack || d < 0.6) {
+            point(x, y, z, shadeMagma(x, y, z), 'emissive_rune');
           } else {
             point(x, y, z, shadeObsidian(x, y, z), 'metallic_forged');
           }
@@ -542,7 +548,7 @@ function buildFireElementalEliteRig(id = ASSET_ID, ctx = {}) {
                 py,
                 pz,
                 isCore ? PAL.magmaWhite : PAL.shardCrimson,
-                isCore ? 'emissive_rune' : 'translucent_crystal'
+                'translucent_crystal'
               );
             }
           }
@@ -768,6 +774,22 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
+  creatureMeta: Object.freeze({
+    rigCategory: 'floating_ethereal',
+    sizeTier: 'large',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'fire_elemental',
+    sockets: CREATURE_SOCKETS,
+    colliders: COLLIDERS,
+    animateStates: AVAILABLE_ACTIONS,
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentPrimitives: EMERGENT_PRIMITIVES,
+  }),
   creatureFamily: CREATURE_FAMILY,
   variantMatrix: VARIANT_MATRIX,
   archetype: FIRE_ELEMENTAL_ELITE_ARCHETYPE,

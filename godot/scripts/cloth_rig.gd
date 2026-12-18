@@ -1,0 +1,862 @@
+class_name ClothRig
+extends Node3D
+
+## Near-field XPBD cloth and far-field bone/wind fallback rig controller (M2 Wave 214A).
+## Integrates with Turn 24 outfit soft zones (cape, cloak, skirt, ribbon, scarf),
+## GPU compute constraint projection (cloth_constraints.glsl), and RdLifetime zero-leak unequip.
+
+const LOD_NEAR_XPBD: int = 0
+const LOD_FAR_BONE_WIND: int = 1
+
+const GPU_MODE_CONSTRAINTS: int = 0
+const GPU_MODE_COLLIDERS: int = 1
+const GPU_MODE_PIN_LOCK: int = 2
+
+const CLOTH_SHADER_PATH: String = "res://shaders/cloth_constraints.glsl"
+const PARAMS_UBO_BYTES: int = 32
+const MAX_ALLOWED_STRETCH_RATIO: float = 1.12
+const MAX_VERTEX_SPEED_MPS: float = 25.0
+const GRAVITY: Vector3 = Vector3(0.0, -9.81, 0.0)
+
+const SOFT_ZONES: Array[String] = ["cape", "cloak", "skirt", "ribbon", "scarf"]
+
+var soft_zone: String = "cape"
+var socket_id: String = "cape.root"
+var thickness_m: float = 0.015
+var wet_mass_factor: float = 2.5
+var frozen_stiffness_factor: float = 18.0
+
+var _lod_mode: int = LOD_NEAR_XPBD
+var _wetness_01: float = 0.0
+var _frozen_01: float = 0.0
+var _sim_time_s: float = 0.0
+var _last_pose: Transform3D = Transform3D.IDENTITY
+
+var _rest_positions: PackedVector3Array = PackedVector3Array()
+var _positions: PackedVector3Array = PackedVector3Array()
+var _prev_positions: PackedVector3Array = PackedVector3Array()
+var _velocities: PackedVector3Array = PackedVector3Array()
+var _inv_masses: PackedFloat32Array = PackedFloat32Array()
+
+# Array of { "vertex_index": int, "local_offset": Vector3 }
+var _pins: Array[Dictionary] = []
+# Array of { "a": int, "b": int, "rest_length": float, "compliance": float }
+var _stretch_constraints: Array[Dictionary] = []
+var _bend_constraints: Array[Dictionary] = []
+var _triangles: PackedInt32Array = PackedInt32Array()
+
+# Optional visual mesh owned by this rig
+var _mesh_instance: MeshInstance3D = null
+var _array_mesh: ArrayMesh = null
+
+# Optional RenderingDevice compute resources tracked in RdLifetime
+var _gpu_gen: int = -1
+var _shader_rid: RID = RID()
+var _pipeline_rid: RID = RID()
+var _uniform_set_rid: RID = RID()
+var _params_ubo_rid: RID = RID()
+var _pos_ssbo_rid: RID = RID()
+var _pins_ssbo_rid: RID = RID()
+var _constraints_ssbo_rid: RID = RID()
+var _colliders_ssbo_rid: RID = RID()
+var _gpu_collider_capacity: int = 16
+var _gpu_collider_count: int = 0
+
+
+func setup_cape_benchmark(pose: Transform3D = Transform3D.IDENTITY) -> void:
+	setup_grid_cloth(
+		"cape",
+		"cape.root",
+		7,
+		9,
+		0.52,
+		0.94,
+		1.38,
+		-0.19,
+		pose
+	)
+
+
+func setup_grid_cloth(
+	zone_name: String,
+	anchor_socket: String,
+	cols: int,
+	rows: int,
+	width_m: float,
+	height_m: float,
+	top_y: float,
+	back_z: float,
+	initial_pose: Transform3D = Transform3D.IDENTITY
+) -> void:
+	var norm_zone: String = zone_name.strip_edges().to_lower()
+	soft_zone = norm_zone if SOFT_ZONES.has(norm_zone) else "cape"
+	socket_id = anchor_socket if not anchor_socket.strip_edges().is_empty() else "cape.root"
+
+	var c_count: int = maxi(cols, 2)
+	var r_count: int = maxi(rows, 2)
+	var total: int = c_count * r_count
+
+	_rest_positions = PackedVector3Array()
+	_rest_positions.resize(total)
+	_positions = PackedVector3Array()
+	_positions.resize(total)
+	_prev_positions = PackedVector3Array()
+	_prev_positions.resize(total)
+	_velocities = PackedVector3Array()
+	_velocities.resize(total)
+	_inv_masses = PackedFloat32Array()
+	_inv_masses.resize(total)
+
+	_pins.clear()
+	_stretch_constraints.clear()
+	_bend_constraints.clear()
+	_triangles = PackedInt32Array()
+
+	for r: int in range(r_count):
+		var v: float = float(r) / float(r_count - 1)
+		var y: float = top_y - v * height_m
+		var z: float = back_z - v * 0.04
+		for c: int in range(c_count):
+			var u: float = float(c) / float(c_count - 1)
+			var x: float = (u - 0.5) * width_m
+			var idx: int = r * c_count + c
+			var local_p := Vector3(x, y, z)
+			var world_p: Vector3 = initial_pose * local_p
+			_rest_positions[idx] = local_p
+			_positions[idx] = world_p
+			_prev_positions[idx] = world_p
+			_velocities[idx] = Vector3.ZERO
+			if r == 0:
+				_inv_masses[idx] = 0.0
+				_pins.append({
+					"vertex_index": idx,
+					"local_offset": local_p,
+				})
+			else:
+				_inv_masses[idx] = 1.0
+
+	for r: int in range(r_count):
+		for c: int in range(c_count):
+			var idx: int = r * c_count + c
+			if c + 1 < c_count:
+				var right: int = r * c_count + (c + 1)
+				_stretch_constraints.append({
+					"a": idx,
+					"b": right,
+					"rest_length": _rest_positions[idx].distance_to(_rest_positions[right]),
+					"compliance": 0.00015,
+				})
+			if r + 1 < r_count:
+				var down: int = (r + 1) * c_count + c
+				_stretch_constraints.append({
+					"a": idx,
+					"b": down,
+					"rest_length": _rest_positions[idx].distance_to(_rest_positions[down]),
+					"compliance": 0.00015,
+				})
+			if c + 1 < c_count and r + 1 < r_count:
+				var right: int = r * c_count + (c + 1)
+				var down: int = (r + 1) * c_count + c
+				var diag: int = (r + 1) * c_count + (c + 1)
+				_stretch_constraints.append({
+					"a": idx,
+					"b": diag,
+					"rest_length": _rest_positions[idx].distance_to(_rest_positions[diag]),
+					"compliance": 0.0003,
+				})
+				_stretch_constraints.append({
+					"a": right,
+					"b": down,
+					"rest_length": _rest_positions[right].distance_to(_rest_positions[down]),
+					"compliance": 0.0003,
+				})
+				_triangles.append(idx)
+				_triangles.append(down)
+				_triangles.append(diag)
+				_triangles.append(idx)
+				_triangles.append(diag)
+				_triangles.append(right)
+			if c + 2 < c_count:
+				var right2: int = r * c_count + (c + 2)
+				_bend_constraints.append({
+					"a": idx,
+					"b": right2,
+					"rest_length": _rest_positions[idx].distance_to(_rest_positions[right2]),
+					"compliance": 0.0045,
+				})
+			if r + 2 < r_count:
+				var down2: int = (r + 2) * c_count + c
+				_bend_constraints.append({
+					"a": idx,
+					"b": down2,
+					"rest_length": _rest_positions[idx].distance_to(_rest_positions[down2]),
+					"compliance": 0.0045,
+				})
+
+	_last_pose = initial_pose
+	_sim_time_s = 0.0
+	_rebuild_visual_mesh()
+
+
+func set_lod_mode(mode: int, pose: Transform3D = Transform3D.IDENTITY) -> void:
+	_lod_mode = LOD_FAR_BONE_WIND if mode == LOD_FAR_BONE_WIND else LOD_NEAR_XPBD
+	var active_pose: Transform3D = pose if pose != Transform3D.IDENTITY else _last_pose
+	_enforce_exact_pins(active_pose)
+	for i: int in range(_positions.size()):
+		_prev_positions[i] = _positions[i]
+		if _inv_masses[i] <= 0.0:
+			_velocities[i] = Vector3.ZERO
+		else:
+			_velocities[i] = _velocities[i] * 0.25
+	_last_pose = active_pose
+
+
+func get_lod_mode() -> int:
+	return _lod_mode
+
+
+func set_wetness_frozen(wetness_01: float, frozen_01: float) -> void:
+	_wetness_01 = clampf(wetness_01, 0.0, 1.0)
+	_frozen_01 = clampf(frozen_01, 0.0, 1.0)
+
+
+func teleport_reset(new_pose: Transform3D) -> void:
+	var n: int = _rest_positions.size()
+	for i: int in range(n):
+		var p: Vector3 = new_pose * _rest_positions[i]
+		_positions[i] = p
+		_prev_positions[i] = p
+		_velocities[i] = Vector3.ZERO
+	_enforce_exact_pins(new_pose)
+	for pin: Dictionary in _pins:
+		var idx: int = int(pin["vertex_index"])
+		if idx >= 0 and idx < n:
+			_prev_positions[idx] = _positions[idx]
+			_velocities[idx] = Vector3.ZERO
+	_last_pose = new_pose
+	_rebuild_visual_mesh()
+
+
+func advance(
+	pose: Transform3D,
+	wind: Vector3,
+	colliders: Array,
+	dt: float
+) -> Dictionary:
+	var clamped_dt: float = clampf(dt, 0.0, 0.05)
+	var eff_mass: float = 1.0 + _wetness_01 * (maxf(wet_mass_factor, 1.0) - 1.0)
+	var eff_stiff: float = 1.0 + _frozen_01 * (maxf(frozen_stiffness_factor, 1.0) - 1.0)
+
+	if clamped_dt <= 0.0 or _positions.is_empty():
+		_enforce_exact_pins(pose)
+		_last_pose = pose
+		return _compute_diagnostics(pose, colliders, eff_mass, eff_stiff)
+
+	_sim_time_s += clamped_dt
+
+	if _lod_mode == LOD_FAR_BONE_WIND:
+		_step_far_bone_wind(pose, wind, colliders, eff_mass, eff_stiff, clamped_dt)
+	else:
+		_step_near_xpbd(pose, wind, colliders, eff_mass, eff_stiff, clamped_dt)
+
+	for _guard: int in range(2):
+		_project_colliders(colliders)
+		_enforce_strain_limit(MAX_ALLOWED_STRETCH_RATIO)
+		_enforce_exact_pins(pose)
+
+	_last_pose = pose
+	_rebuild_visual_mesh()
+	return _compute_diagnostics(pose, colliders, eff_mass, eff_stiff)
+
+
+func get_vertex_count() -> int:
+	return _positions.size()
+
+
+func get_positions() -> PackedVector3Array:
+	return _positions.duplicate()
+
+
+func get_pin_indices() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for pin: Dictionary in _pins:
+		out.append(int(pin["vertex_index"]))
+	return out
+
+
+func set_vertex_position_for_test(idx: int, world_pos: Vector3) -> void:
+	if idx >= 0 and idx < _positions.size():
+		_positions[idx] = world_pos
+
+
+func init_gpu_resources(
+	rd: RenderingDevice,
+	lifetime: RdLifetime,
+	shader_path: String = CLOTH_SHADER_PATH
+) -> bool:
+	if rd == null or lifetime == null or _positions.is_empty():
+		return false
+
+	if _gpu_gen >= 0:
+		unequip_and_release(rd, lifetime)
+
+	var shader_res: Resource = load(shader_path)
+	if shader_res == null or not (shader_res is RDShaderFile):
+		return false
+	var spirv: RDShaderSPIRV = (shader_res as RDShaderFile).get_spirv()
+	if spirv == null or not spirv.compile_error_compute.is_empty():
+		return false
+
+	_gpu_gen = lifetime.acquire_epoch()
+
+	_shader_rid = rd.shader_create_from_spirv(spirv)
+	if not _shader_rid.is_valid():
+		_release_gpu_only(rd, lifetime)
+		return false
+	lifetime.track_rid(RdLifetime.CATEGORY_SHADER, _shader_rid, _gpu_gen)
+
+	_pipeline_rid = rd.compute_pipeline_create(_shader_rid)
+	if not _pipeline_rid.is_valid():
+		_release_gpu_only(rd, lifetime)
+		return false
+	lifetime.track_rid(RdLifetime.CATEGORY_PIPELINE, _pipeline_rid, _gpu_gen)
+
+	var ubo_init: PackedByteArray = _pack_params_ubo(GPU_MODE_PIN_LOCK, 0.016)
+	_params_ubo_rid = rd.uniform_buffer_create(ubo_init.size(), ubo_init)
+	lifetime.track_rid(RdLifetime.CATEGORY_BUFFER, _params_ubo_rid, _gpu_gen)
+
+	var pos_bytes: PackedByteArray = _pack_positions_ssbo()
+	_pos_ssbo_rid = rd.storage_buffer_create(pos_bytes.size(), pos_bytes)
+	lifetime.track_rid(RdLifetime.CATEGORY_BUFFER, _pos_ssbo_rid, _gpu_gen)
+
+	var pin_bytes: PackedByteArray = _pack_pins_ssbo(_last_pose)
+	_pins_ssbo_rid = rd.storage_buffer_create(pin_bytes.size(), pin_bytes)
+	lifetime.track_rid(RdLifetime.CATEGORY_BUFFER, _pins_ssbo_rid, _gpu_gen)
+
+	var con_bytes: PackedByteArray = _pack_constraints_ssbo()
+	_constraints_ssbo_rid = rd.storage_buffer_create(con_bytes.size(), con_bytes)
+	lifetime.track_rid(RdLifetime.CATEGORY_BUFFER, _constraints_ssbo_rid, _gpu_gen)
+
+	var col_bytes: PackedByteArray = _pack_colliders_ssbo([])
+	_colliders_ssbo_rid = rd.storage_buffer_create(col_bytes.size(), col_bytes)
+	lifetime.track_rid(RdLifetime.CATEGORY_BUFFER, _colliders_ssbo_rid, _gpu_gen)
+
+	var uniforms: Array[RDUniform] = [
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 0, _params_ubo_rid),
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 1, _pos_ssbo_rid),
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 2, _pins_ssbo_rid),
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 3, _constraints_ssbo_rid),
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 4, _colliders_ssbo_rid),
+	]
+	_uniform_set_rid = rd.uniform_set_create(uniforms, _shader_rid, 0)
+	if not _uniform_set_rid.is_valid():
+		_release_gpu_only(rd, lifetime)
+		return false
+	lifetime.track_rid(RdLifetime.CATEGORY_UNIFORM_SET, _uniform_set_rid, _gpu_gen)
+
+	return true
+
+
+func sync_gpu_buffers(rd: RenderingDevice, pose: Transform3D, colliders: Array) -> bool:
+	if rd == null or not _pos_ssbo_rid.is_valid():
+		return false
+	var pos_bytes: PackedByteArray = _pack_positions_ssbo()
+	rd.buffer_update(_pos_ssbo_rid, 0, pos_bytes.size(), pos_bytes)
+
+	var pin_bytes: PackedByteArray = _pack_pins_ssbo(pose)
+	rd.buffer_update(_pins_ssbo_rid, 0, pin_bytes.size(), pin_bytes)
+
+	var col_bytes: PackedByteArray = _pack_colliders_ssbo(colliders)
+	rd.buffer_update(_colliders_ssbo_rid, 0, col_bytes.size(), col_bytes)
+	return true
+
+
+func dispatch_gpu_pass(rd: RenderingDevice, mode: int, dt: float) -> bool:
+	if rd == null or not _pipeline_rid.is_valid() or not _uniform_set_rid.is_valid():
+		return false
+
+	var ubo_bytes: PackedByteArray = _pack_params_ubo(mode, dt)
+	rd.buffer_update(_params_ubo_rid, 0, ubo_bytes.size(), ubo_bytes)
+
+	var count: int = _stretch_constraints.size() if mode == GPU_MODE_CONSTRAINTS else _positions.size()
+	var groups: int = maxi(1, (count + 63) / 64)
+
+	var cl: int = rd.compute_list_begin()
+	rd.compute_list_bind_compute_pipeline(cl, _pipeline_rid)
+	rd.compute_list_bind_uniform_set(cl, _uniform_set_rid, 0)
+	rd.compute_list_dispatch(cl, groups, 1, 1)
+	rd.compute_list_end()
+	rd.submit()
+	rd.sync()
+	return true
+
+
+func readback_gpu_positions(rd: RenderingDevice) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	if rd == null or not _pos_ssbo_rid.is_valid():
+		return out
+	var raw: PackedByteArray = rd.buffer_get_data(_pos_ssbo_rid)
+	var n: int = _positions.size()
+	out.resize(n)
+	for i: int in range(n):
+		var off: int = i * 16
+		if off + 16 <= raw.size():
+			out[i] = Vector3(
+				raw.decode_float(off + 0),
+				raw.decode_float(off + 4),
+				raw.decode_float(off + 8)
+			)
+	return out
+
+
+func unequip_and_release(rd: RenderingDevice, lifetime: RdLifetime) -> Dictionary:
+	var gpu_report: Dictionary = _release_gpu_only(rd, lifetime)
+
+	if _mesh_instance != null and is_instance_valid(_mesh_instance):
+		if _mesh_instance.get_parent() != null:
+			_mesh_instance.get_parent().remove_child(_mesh_instance)
+		_mesh_instance.free()
+	_mesh_instance = null
+	_array_mesh = null
+
+	_rest_positions = PackedVector3Array()
+	_positions = PackedVector3Array()
+	_prev_positions = PackedVector3Array()
+	_velocities = PackedVector3Array()
+	_inv_masses = PackedFloat32Array()
+	_pins.clear()
+	_stretch_constraints.clear()
+	_bend_constraints.clear()
+	_triangles = PackedInt32Array()
+
+	var remaining_active: int = 0
+	if lifetime != null:
+		remaining_active = int(lifetime.get_active_counts().get("total", 0))
+
+	return {
+		"freed_rids": int(gpu_report.get("freed_total", 0)),
+		"remaining_active_rids": remaining_active,
+		"mesh_released": true,
+	}
+
+
+func _release_gpu_only(rd: RenderingDevice, lifetime: RdLifetime) -> Dictionary:
+	var report: Dictionary = {"freed_total": 0}
+	if lifetime != null and _gpu_gen >= 0:
+		report = lifetime.retire(rd, _gpu_gen)
+	_gpu_gen = -1
+	_shader_rid = RID()
+	_pipeline_rid = RID()
+	_uniform_set_rid = RID()
+	_params_ubo_rid = RID()
+	_pos_ssbo_rid = RID()
+	_pins_ssbo_rid = RID()
+	_constraints_ssbo_rid = RID()
+	_colliders_ssbo_rid = RID()
+	_gpu_collider_count = 0
+	return report
+
+
+func _step_near_xpbd(
+	pose: Transform3D,
+	wind: Vector3,
+	colliders: Array,
+	eff_mass: float,
+	eff_stiff: float,
+	dt: float
+) -> void:
+	var n: int = _positions.size()
+	var substeps: int = 4
+	var sub_dt: float = dt / float(substeps)
+	var inv_sub_dt: float = 1.0 / sub_dt
+	var inv_sub_dt2: float = inv_sub_dt * inv_sub_dt
+	var inv_mass_scale: float = 1.0 / eff_mass
+	var wind_gain: float = (0.42 / eff_mass) * (1.0 - 0.55 * _frozen_01)
+	var damp: float = clampf(1.0 - (1.6 + 2.4 * _wetness_01 + 4.5 * _frozen_01) * sub_dt, 0.25, 1.0)
+
+	for _sub: int in range(substeps):
+		for i: int in range(n):
+			_prev_positions[i] = _positions[i]
+			if _inv_masses[i] <= 0.0:
+				_velocities[i] = Vector3.ZERO
+				continue
+			var accel: Vector3 = GRAVITY + (wind - _velocities[i]) * wind_gain
+			var vel: Vector3 = (_velocities[i] + accel * sub_dt) * damp
+			if vel.length() > MAX_VERTEX_SPEED_MPS:
+				vel = vel.normalized() * MAX_VERTEX_SPEED_MPS
+			_positions[i] = _positions[i] + vel * sub_dt
+
+		_enforce_exact_pins(pose)
+
+		for _iter: int in range(6):
+			for c: Dictionary in _stretch_constraints:
+				_project_distance(c, inv_mass_scale, eff_stiff, inv_sub_dt2)
+			for c: Dictionary in _bend_constraints:
+				_project_distance(c, inv_mass_scale, eff_stiff, inv_sub_dt2)
+			_enforce_strain_limit(MAX_ALLOWED_STRETCH_RATIO)
+			_project_colliders(colliders)
+			_enforce_exact_pins(pose)
+
+		for i: int in range(n):
+			if _inv_masses[i] <= 0.0:
+				_velocities[i] = Vector3.ZERO
+			else:
+				var v: Vector3 = (_positions[i] - _prev_positions[i]) * inv_sub_dt
+				if v.length() > MAX_VERTEX_SPEED_MPS:
+					v = v.normalized() * MAX_VERTEX_SPEED_MPS
+				_velocities[i] = v
+
+
+func _step_far_bone_wind(
+	pose: Transform3D,
+	wind: Vector3,
+	colliders: Array,
+	eff_mass: float,
+	eff_stiff: float,
+	dt: float
+) -> void:
+	var n: int = _positions.size()
+	var inv_dt: float = 1.0 / maxf(dt, 1e-5)
+	var scale_factor: float = 1.0 / (eff_mass * sqrt(eff_stiff))
+	var anchor_ref: Vector3 = _pins[0]["local_offset"] as Vector3 if not _pins.is_empty() else Vector3.ZERO
+
+	for i: int in range(n):
+		_prev_positions[i] = _positions[i]
+		if _inv_masses[i] <= 0.0:
+			continue
+		var rest_local: Vector3 = _rest_positions[i]
+		var weight: float = clampf(rest_local.distance_to(anchor_ref) * 0.45, 0.0, 0.85) * scale_factor
+		var phase: float = _sim_time_s * 3.2 + rest_local.x * 4.0 + rest_local.y * 3.0
+		var flutter: float = sin(phase) * 0.025 * weight
+		var offset := Vector3(
+			clampf(wind.x * 0.045 * weight, -0.35, 0.35),
+			clampf(wind.y * 0.025 * weight, -0.20, 0.20),
+			clampf(wind.z * 0.045 * weight + flutter, -0.35, 0.35)
+		)
+		_positions[i] = (pose * rest_local) + offset
+
+	for _iter: int in range(3):
+		_enforce_strain_limit(MAX_ALLOWED_STRETCH_RATIO)
+		_project_colliders(colliders)
+		_enforce_exact_pins(pose)
+
+	for i: int in range(n):
+		if _inv_masses[i] <= 0.0:
+			_velocities[i] = Vector3.ZERO
+		else:
+			var v: Vector3 = (_positions[i] - _prev_positions[i]) * inv_dt
+			if v.length() > MAX_VERTEX_SPEED_MPS:
+				v = v.normalized() * MAX_VERTEX_SPEED_MPS
+			_velocities[i] = v
+
+
+func _project_distance(c: Dictionary, inv_mass_scale: float, eff_stiff: float, inv_sub_dt2: float) -> void:
+	var a: int = int(c["a"])
+	var b: int = int(c["b"])
+	var rest_len: float = float(c["rest_length"])
+	var compliance: float = float(c["compliance"])
+	var w1: float = _inv_masses[a] * inv_mass_scale
+	var w2: float = _inv_masses[b] * inv_mass_scale
+	var w_sum: float = w1 + w2
+	if w_sum <= 0.0 or rest_len <= 1e-6:
+		return
+	var delta: Vector3 = _positions[b] - _positions[a]
+	var dist: float = delta.length()
+	if dist <= 1e-6:
+		return
+	var alpha: float = (compliance / maxf(eff_stiff, 1.0)) * inv_sub_dt2
+	var corr: float = (dist - rest_len) / (w_sum + alpha)
+	var dir: Vector3 = delta / dist
+	if w1 > 0.0:
+		_positions[a] = _positions[a] + dir * (corr * w1)
+	if w2 > 0.0:
+		_positions[b] = _positions[b] - dir * (corr * w2)
+
+
+func _enforce_strain_limit(max_ratio: float) -> void:
+	for c: Dictionary in _stretch_constraints:
+		var a: int = int(c["a"])
+		var b: int = int(c["b"])
+		var rest_len: float = float(c["rest_length"])
+		var w1: float = _inv_masses[a]
+		var w2: float = _inv_masses[b]
+		var w_sum: float = w1 + w2
+		if w_sum <= 0.0 or rest_len <= 1e-6:
+			continue
+		var delta: Vector3 = _positions[b] - _positions[a]
+		var dist: float = delta.length()
+		var max_len: float = rest_len * max_ratio
+		if dist > max_len and dist > 1e-6:
+			var excess: float = dist - max_len
+			var dir: Vector3 = delta / dist
+			if w1 > 0.0:
+				_positions[a] = _positions[a] + dir * (excess * (w1 / w_sum))
+			if w2 > 0.0:
+				_positions[b] = _positions[b] - dir * (excess * (w2 / w_sum))
+
+
+func _project_colliders(colliders: Array) -> void:
+	var n: int = _positions.size()
+	var thick: float = maxf(thickness_m, 0.002)
+	for i: int in range(n):
+		if _inv_masses[i] <= 0.0:
+			continue
+		var p: Vector3 = _positions[i]
+		for col_raw: Variant in colliders:
+			if not (col_raw is Dictionary):
+				continue
+			var col: Dictionary = col_raw as Dictionary
+			p = _project_point_collider(p, col, thick)
+		_positions[i] = p
+
+
+func _project_point_collider(p: Vector3, col: Dictionary, thick: float) -> Vector3:
+	var kind: String = str(col.get("kind", "capsule")).to_lower()
+	if kind == "capsule":
+		var a: Vector3 = col.get("a", Vector3.ZERO) as Vector3
+		var b: Vector3 = col.get("b", Vector3.UP) as Vector3
+		var r: float = float(col.get("radius", 0.2))
+		var closest: Vector3 = _closest_point_on_segment(p, a, b)
+		var diff: Vector3 = p - closest
+		var dist: float = diff.length()
+		var min_d: float = maxf(r, 0.0) + thick
+		if dist < min_d:
+			var n: Vector3 = (diff / dist) if dist > 1e-6 else Vector3(0.0, 0.0, -1.0)
+			return closest + n * min_d
+		return p
+	elif kind == "sphere" or kind == "neck_keepout":
+		var center: Vector3 = col.get("center", Vector3.ZERO) as Vector3
+		var r: float = float(col.get("radius", 0.12))
+		var diff: Vector3 = p - center
+		var dist: float = diff.length()
+		var min_d: float = maxf(r, 0.0) + thick
+		if dist < min_d:
+			var n: Vector3 = (diff / dist) if dist > 1e-6 else Vector3(0.0, 0.0, -1.0)
+			return center + n * min_d
+		return p
+	elif kind == "box" or kind == "equipment_sdf_box":
+		var center: Vector3 = col.get("center", Vector3.ZERO) as Vector3
+		var half_ext: Vector3 = (col.get("half_extents", Vector3(0.1, 0.1, 0.1)) as Vector3) + Vector3(thick, thick, thick)
+		var rel: Vector3 = p - center
+		if absf(rel.x) < half_ext.x and absf(rel.y) < half_ext.y and absf(rel.z) < half_ext.z:
+			var px: float = half_ext.x - absf(rel.x)
+			var py: float = half_ext.y - absf(rel.y)
+			var pz: float = half_ext.z - absf(rel.z)
+			var out: Vector3 = p
+			if px <= py and px <= pz:
+				out.x = center.x + (half_ext.x if rel.x >= 0.0 else -half_ext.x)
+			elif py <= px and py <= pz:
+				out.y = center.y + (half_ext.y if rel.y >= 0.0 else -half_ext.y)
+			else:
+				out.z = center.z + (half_ext.z if rel.z >= 0.0 else -half_ext.z)
+			return out
+	return p
+
+
+func _enforce_exact_pins(pose: Transform3D) -> void:
+	var n: int = _positions.size()
+	for pin: Dictionary in _pins:
+		var idx: int = int(pin["vertex_index"])
+		if idx >= 0 and idx < n:
+			var local_off: Vector3 = pin["local_offset"] as Vector3
+			_positions[idx] = pose * local_off
+			_velocities[idx] = Vector3.ZERO
+
+
+func _compute_diagnostics(
+	pose: Transform3D,
+	colliders: Array,
+	eff_mass: float,
+	eff_stiff: float
+) -> Dictionary:
+	var pin_drift: float = 0.0
+	for pin: Dictionary in _pins:
+		var idx: int = int(pin["vertex_index"])
+		if idx >= 0 and idx < _positions.size():
+			var expected: Vector3 = pose * (pin["local_offset"] as Vector3)
+			pin_drift = maxf(pin_drift, _positions[idx].distance_to(expected))
+
+	var max_stretch: float = 1.0
+	for c: Dictionary in _stretch_constraints:
+		var a: int = int(c["a"])
+		var b: int = int(c["b"])
+		var rest_len: float = float(c["rest_length"])
+		if rest_len > 1e-6:
+			max_stretch = maxf(max_stretch, _positions[a].distance_to(_positions[b]) / rest_len)
+
+	var wall_pens: int = 0
+	var neck_pens: int = 0
+	for i: int in range(_positions.size()):
+		var p: Vector3 = _positions[i]
+		for col_raw: Variant in colliders:
+			if not (col_raw is Dictionary):
+				continue
+			var col: Dictionary = col_raw as Dictionary
+			var kind: String = str(col.get("kind", "capsule")).to_lower()
+			if kind == "neck_keepout":
+				var c_pos: Vector3 = col.get("center", Vector3.ZERO) as Vector3
+				var r: float = float(col.get("radius", 0.12))
+				if p.distance_to(c_pos) < r - 1e-4:
+					neck_pens += 1
+			elif _inv_masses[i] > 0.0:
+				if kind == "capsule":
+					var a_pos: Vector3 = col.get("a", Vector3.ZERO) as Vector3
+					var b_pos: Vector3 = col.get("b", Vector3.UP) as Vector3
+					var r: float = float(col.get("radius", 0.2))
+					if p.distance_to(_closest_point_on_segment(p, a_pos, b_pos)) < r - 1e-4:
+						wall_pens += 1
+				elif kind == "sphere":
+					var c_pos: Vector3 = col.get("center", Vector3.ZERO) as Vector3
+					var r: float = float(col.get("radius", 0.12))
+					if p.distance_to(c_pos) < r - 1e-4:
+						wall_pens += 1
+
+	return {
+		"pin_drift_m": pin_drift,
+		"max_stretch_ratio": max_stretch,
+		"wall_penetrations": wall_pens,
+		"neck_penetrations": neck_pens,
+		"lod_mode": _lod_mode,
+		"wetness_01": _wetness_01,
+		"frozen_01": _frozen_01,
+		"effective_mass_factor": eff_mass,
+		"effective_stiffness_factor": eff_stiff,
+	}
+
+
+func _rebuild_visual_mesh() -> void:
+	if _positions.is_empty() or _triangles.is_empty():
+		return
+	if _mesh_instance == null:
+		_mesh_instance = MeshInstance3D.new()
+		_mesh_instance.name = "ClothMesh_%s" % soft_zone
+		add_child(_mesh_instance)
+	if _array_mesh == null:
+		_array_mesh = ArrayMesh.new()
+		_mesh_instance.mesh = _array_mesh
+	_array_mesh.clear_surfaces()
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = _positions
+	arrays[Mesh.ARRAY_INDEX] = _triangles
+	_array_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+
+func _pack_params_ubo(mode: int, dt: float) -> PackedByteArray:
+	var eff_stiff: float = 1.0 + _frozen_01 * (maxf(frozen_stiffness_factor, 1.0) - 1.0)
+	var bytes := PackedByteArray()
+	bytes.resize(PARAMS_UBO_BYTES)
+	bytes.encode_u32(0, _positions.size())
+	bytes.encode_u32(4, _stretch_constraints.size())
+	bytes.encode_u32(8, _gpu_collider_count)
+	bytes.encode_u32(12, mode)
+	bytes.encode_float(16, maxf(dt, 1e-5))
+	bytes.encode_float(20, maxf(thickness_m, 0.002))
+	bytes.encode_float(24, eff_stiff)
+	bytes.encode_float(28, MAX_ALLOWED_STRETCH_RATIO)
+	return bytes
+
+
+func _pack_positions_ssbo() -> PackedByteArray:
+	var n: int = _positions.size()
+	var bytes := PackedByteArray()
+	bytes.resize(maxi(n, 1) * 16)
+	for i: int in range(n):
+		var off: int = i * 16
+		var p: Vector3 = _positions[i]
+		bytes.encode_float(off + 0, p.x)
+		bytes.encode_float(off + 4, p.y)
+		bytes.encode_float(off + 8, p.z)
+		bytes.encode_float(off + 12, _inv_masses[i])
+	return bytes
+
+
+func _pack_pins_ssbo(pose: Transform3D) -> PackedByteArray:
+	var n: int = _positions.size()
+	var bytes := PackedByteArray()
+	bytes.resize(maxi(n, 1) * 16)
+	for pin: Dictionary in _pins:
+		var idx: int = int(pin["vertex_index"])
+		if idx >= 0 and idx < n:
+			var target: Vector3 = pose * (pin["local_offset"] as Vector3)
+			var off: int = idx * 16
+			bytes.encode_float(off + 0, target.x)
+			bytes.encode_float(off + 4, target.y)
+			bytes.encode_float(off + 8, target.z)
+			bytes.encode_float(off + 12, 1.0)
+	return bytes
+
+
+func _pack_constraints_ssbo() -> PackedByteArray:
+	var n: int = _stretch_constraints.size()
+	var bytes := PackedByteArray()
+	bytes.resize(maxi(n, 1) * 16)
+	for i: int in range(n):
+		var c: Dictionary = _stretch_constraints[i]
+		var off: int = i * 16
+		bytes.encode_u32(off + 0, int(c["a"]))
+		bytes.encode_u32(off + 4, int(c["b"]))
+		bytes.encode_float(off + 8, float(c["rest_length"]))
+		bytes.encode_float(off + 12, float(c["compliance"]))
+	return bytes
+
+
+func _pack_colliders_ssbo(colliders: Array) -> PackedByteArray:
+	var count: int = mini(colliders.size(), _gpu_collider_capacity)
+	_gpu_collider_count = count
+	var bytes := PackedByteArray()
+	bytes.resize(_gpu_collider_capacity * 32)
+	for i: int in range(count):
+		var col_raw: Variant = colliders[i]
+		if not (col_raw is Dictionary):
+			continue
+		var col: Dictionary = col_raw as Dictionary
+		var kind_str: String = str(col.get("kind", "capsule")).to_lower()
+		var kind_id: float = 0.0
+		var p0: Vector3 = Vector3.ZERO
+		var p1: Vector3 = Vector3.ZERO
+		var radius: float = 0.0
+		if kind_str == "capsule":
+			kind_id = 0.0
+			p0 = col.get("a", Vector3.ZERO) as Vector3
+			p1 = col.get("b", Vector3.UP) as Vector3
+			radius = float(col.get("radius", 0.2))
+		elif kind_str == "sphere":
+			kind_id = 1.0
+			p0 = col.get("center", Vector3.ZERO) as Vector3
+			radius = float(col.get("radius", 0.2))
+		elif kind_str == "box" or kind_str == "equipment_sdf_box":
+			kind_id = 2.0
+			p0 = col.get("center", Vector3.ZERO) as Vector3
+			p1 = col.get("half_extents", Vector3(0.1, 0.1, 0.1)) as Vector3
+		elif kind_str == "neck_keepout":
+			kind_id = 3.0
+			p0 = col.get("center", Vector3.ZERO) as Vector3
+			radius = float(col.get("radius", 0.12))
+		var off: int = i * 32
+		bytes.encode_float(off + 0, p0.x)
+		bytes.encode_float(off + 4, p0.y)
+		bytes.encode_float(off + 8, p0.z)
+		bytes.encode_float(off + 12, radius)
+		bytes.encode_float(off + 16, p1.x)
+		bytes.encode_float(off + 20, p1.y)
+		bytes.encode_float(off + 24, p1.z)
+		bytes.encode_float(off + 28, kind_id)
+	return bytes
+
+
+func _make_uniform(u_type: RenderingDevice.UniformType, binding: int, rid: RID) -> RDUniform:
+	var u := RDUniform.new()
+	u.uniform_type = u_type
+	u.binding = binding
+	u.add_id(rid)
+	return u
+
+
+func _closest_point_on_segment(p: Vector3, a: Vector3, b: Vector3) -> Vector3:
+	var ab: Vector3 = b - a
+	var denom: float = ab.length_squared()
+	if denom <= 1e-12:
+		return a
+	var t: float = clampf((p - a).dot(ab) / denom, 0.0, 1.0)
+	return a + ab * t

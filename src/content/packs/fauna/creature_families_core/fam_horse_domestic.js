@@ -39,6 +39,129 @@ const MOTION_PROFILE = Object.freeze({
   recovery: 0.52,
 });
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: 0.14,
+  moodTint: Object.freeze([0.30, 0.20, 0.12]),
+});
+export const intelligenceTier = 'Low';
+export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
+const HORSE_FIT_FRAME = Object.freeze({
+  up: Object.freeze([0, 1, 0]),
+  forward: Object.freeze([0, 0, 1]),
+});
+
+export const HORSE_MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'ungulate',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']),
+      at: Object.freeze([0, -9 * VOXEL_SIZE_M, 2 * VOXEL_SIZE_M]),
+      ...HORSE_FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']),
+      at: Object.freeze([0, -9 * VOXEL_SIZE_M, 2 * VOXEL_SIZE_M]),
+      ...HORSE_FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']),
+      at: Object.freeze([0, -9 * VOXEL_SIZE_M, 2 * VOXEL_SIZE_M]),
+      ...HORSE_FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']),
+      at: Object.freeze([0, -9 * VOXEL_SIZE_M, 2 * VOXEL_SIZE_M]),
+      ...HORSE_FIT_FRAME,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, -1 * VOXEL_SIZE_M, 24 * VOXEL_SIZE_M]),
+      ...HORSE_FIT_FRAME,
+    }),
+  ]),
+});
+
+function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
+  const [a, b, c] = lo;
+  const dims = [hi[0] - a + 1, hi[1] - b + 1, hi[2] - c + 1];
+  const origin = [pivot[0] - a, pivot[1] - b, pivot[2] - c];
+  model.bone(name, parent, pivot, dims, origin, (g) => {
+    const setMat = (x, y, z, color, matKey) => {
+      if (color == null) return;
+      if (matKey != null) g.set(x - a, y - b, z - c, color, matKey);
+      else g.set(x - a, y - b, z - c, color);
+    };
+    const point = (x, y, z, color, matKey) => setMat(x, y, z, color, matKey);
+    const rod = (pts, colorOrFn, matKey) => {
+      const col = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [x0, y0, z0, r0] = pts[i];
+        const [x1, y1, z1, r1] = pts[i + 1];
+        const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 2));
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps;
+          const cx = x0 + (x1 - x0) * t;
+          const cy = y0 + (y1 - y0) * t;
+          const cz = z0 + (z1 - z0) * t;
+          const r = r0 + (r1 - r0) * t;
+          const ri = Math.ceil(r);
+          const xStart = Math.round(cx) - ri;
+          const xEnd = Math.round(cx) + ri;
+          const yStart = Math.round(cy) - ri;
+          const yEnd = Math.round(cy) + ri;
+          const zStart = Math.round(cz) - ri;
+          const zEnd = Math.round(cz) + ri;
+          for (let z = zStart; z <= zEnd; z++) {
+            for (let y = yStart; y <= yEnd; y++) {
+              for (let x = xStart; x <= xEnd; x++) {
+                if ((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 <= r * r + 0.25) {
+                  setMat(x, y, z, col(x, y, z), matKey);
+                }
+              }
+            }
+          }
+        }
+      }
+    };
+    const loft = (sections, zFrom, zTo, shadeFn, matKey) => {
+      const z0 = Math.round(Math.min(zFrom, zTo));
+      const z1 = Math.round(Math.max(zFrom, zTo));
+      for (let z = z0; z <= z1; z++) {
+        const [cy, rx, ry] = sections(z);
+        if (rx <= 0 || ry <= 0) continue;
+        const x0 = Math.floor(-rx);
+        const x1 = Math.ceil(rx);
+        const y0 = Math.floor(cy - ry);
+        const y1 = Math.ceil(cy + ry);
+        for (let y = y0; y <= y1; y++) {
+          const v = (y - cy) / ry;
+          for (let x = x0; x <= x1; x++) {
+            const u = x / rx;
+            const d2 = u * u + v * v;
+            if (d2 <= 1) {
+              const depth = 1 - Math.sqrt(d2);
+              const col = typeof shadeFn === 'function' ? shadeFn(x, y, z, v, u, depth) : shadeFn;
+              setMat(x, y, z, col, matKey);
+            }
+          }
+        }
+      }
+    };
+    drawFn({ point, rod, loft });
+  });
+}
+
 const AVAILABLE_ACTIONS = Object.freeze([
   'idle',
   'walk',
@@ -374,6 +497,7 @@ export function buildDomesticHorseVisual(ctx = {}) {
   const r = rig(ASSET_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
     lodStep: 2,
     oral: mouth.meta,
+    motionFit: ctx.motionFit ?? HORSE_MOTION_FIT,
     motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
   });
@@ -503,7 +627,8 @@ export function buildDomesticHorseVisual(ctx = {}) {
   // Head bone: long noble equine skull, rounded masseter cheek jowls, vaulted ridged hard palate,
   // sealed dark throat, flared nostrils, dark lateral equine eyes, and horsehair forelock
   const headPlug = loftSocketPlug(sections, 41, -1, 0.46, 2);
-  part(
+  sculptBoneWithMat(
+    r,
     'head',
     'neck_0',
     [0, Math.round(sections(41)[0]), 41],
@@ -548,11 +673,11 @@ export function buildDomesticHorseVisual(ctx = {}) {
 
       for (const s of [-1, 1]) {
         // Equine supraorbital brow arch and large expressive dark lateral eyes
-        rod([[s * 6, 88, 48, 1.9], [s * 6, 87, 51, 1.7]], coatMahogany);
-        point(s * 7, 86, 49, eyeLiquidBrown);
-        point(s * 7, 86, 50, eyePupilDark);
-        point(s * 7, 87, 49, eyeCatchlight);
-        point(s * 7, 85, 50, eyeLiquidBrown);
+        rod([[s * 6, 88, 48, 1.9], [s * 6, 87, 51, 1.7]], coatMahogany, 'eyelid_skin');
+        point(s * 7, 86, 49, eyeLiquidBrown, 'eye_cornea');
+        point(s * 7, 86, 50, eyePupilDark, 'eye_cornea');
+        point(s * 7, 87, 49, eyeCatchlight, 'eye_cornea');
+        point(s * 7, 85, 50, eyeLiquidBrown, 'eye_cornea');
 
         // Flared comma-shaped equine nostrils strictly at y >= 83 (above lip line y = 82)
         point(s * 3, 84, 64, muzzleVelvet(s * 3, 84, 64));
@@ -901,8 +1026,12 @@ export const ASSET_ENTRY = Object.freeze({
     tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
   }),
   creatureFamily: CREATURE_FAMILY,
+  motionFit: HORSE_MOTION_FIT,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   creatureMeta: Object.freeze({
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
@@ -915,6 +1044,9 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VOXEL_SIZE_M,
     plainNamingVerified: true,
     sockets: DETACHABLE_SOCKETS,
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
   }),
   companionSpecialtyMeta: Object.freeze({
     utilitySkillTag: 'caravan_road_mount_and_draught',

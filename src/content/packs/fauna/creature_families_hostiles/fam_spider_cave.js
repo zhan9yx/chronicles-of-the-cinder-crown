@@ -18,6 +18,64 @@ import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 const VOXEL_SIZE_METERS = 0.015;
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.62,
+  moodTint: Object.freeze([0.92, 0.18, 0.18]),
+});
+
+export const intelligenceTier = 'Instinct';
+
+export const emergentActions = Object.freeze(['doze', 'sleep', 'flee_panic']);
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'plantigrade',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_L_1_upper', 'leg_L_1_lower']),
+      at: Object.freeze([-0.248, -0.54, 0.204]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_R_1_upper', 'leg_R_1_lower']),
+      at: Object.freeze([0.259, -0.54, 0.203]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_L_4_upper', 'leg_L_4_lower']),
+      at: Object.freeze([-0.221, -0.57, -0.218]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_R_4_upper', 'leg_R_4_lower']),
+      at: Object.freeze([0.229, -0.57, -0.218]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, 0, 0.165]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
 /* ==========================================================================
  * DIRECTIONAL MICRO-VOXEL SURFACE PALETTES & ORAL / OCULAR CONSTANTS
  * ========================================================================== */
@@ -177,13 +235,13 @@ function makeWorldBone(boneFn) {
     const anchor = [origin[0] - x0, origin[1] - y0, origin[2] - z0];
     boneFn(name, parent, origin, dims, anchor, (g) => {
       const wg = {
-        set(x, y, z, col) {
+        set(x, y, z, col, mat = 1) {
           const lx = Math.round(x) - x0;
           const ly = Math.round(y) - y0;
           const lz = Math.round(z) - z0;
           if (lx < 0 || ly < 0 || lz < 0 || lx >= dims[0] || ly >= dims[1] || lz >= dims[2]) return;
           const c = typeof col === 'function' ? col(Math.round(x), Math.round(y), Math.round(z)) : col;
-          if (c !== null && c !== undefined) g.set(lx, ly, lz, c);
+          if (c !== null && c !== undefined) g.set(lx, ly, lz, c, mat);
         },
         clear(x, y, z) {
           const lx = Math.round(x) - x0;
@@ -192,7 +250,7 @@ function makeWorldBone(boneFn) {
           if (lx < 0 || ly < 0 || lz < 0 || lx >= dims[0] || ly >= dims[1] || lz >= dims[2]) return;
           g.cells[ly * g._strideY + lz * g.dimX + lx] = 0;
         },
-        box(bx0, by0, bz0, bx1, by1, bz1, col) {
+        box(bx0, by0, bz0, bx1, by1, bz1, col, mat = 1) {
           const ix0 = Math.max(x0, Math.floor(bx0));
           const ix1 = Math.min(x1, Math.ceil(bx1));
           const iy0 = Math.max(y0, Math.floor(by0));
@@ -203,7 +261,7 @@ function makeWorldBone(boneFn) {
             for (let z = iz0; z <= iz1; z++) {
               for (let x = ix0; x <= ix1; x++) {
                 const c = typeof col === 'function' ? col(x, y, z) : col;
-                if (c !== null && c !== undefined) g.set(x - x0, y - y0, z - z0, c);
+                if (c !== null && c !== undefined) g.set(x - x0, y - y0, z - z0, c, mat);
               }
             }
           }
@@ -362,6 +420,7 @@ export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
 
   const { bone, complete } = rig(id, VOXEL_SIZE_METERS, 'arachnid', ctx, {
     motionProfile: MOTION_PROFILE,
+    motionFit: ctx.motionFit ?? motionFit,
     availableActions: AVAILABLE_ACTIONS,
     oral: oralMeta,
     limits: {
@@ -685,13 +744,13 @@ export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
         const iy = Math.round(ey);
         const iz = Math.round(ez);
         if (large) {
-          wg.box(ix - 1, iy - 1, iz - 1, ix + 1, iy + 1, iz, pal.eyeRim);
-          wg.set(ix, iy, iz + 1, pal.eyeGloss);
-          wg.set(ix + (ex < 0 ? 1 : -1), iy, iz + 1, pal.eyeGloss);
-          wg.set(ix, iy + 1, iz + 1, pal.eyeGlint);
+          wg.box(ix - 1, iy - 1, iz - 1, ix + 1, iy + 1, iz, pal.eyeRim, 'eyelid_skin');
+          wg.set(ix, iy, iz + 1, pal.eyeGloss, 'eye_cornea');
+          wg.set(ix + (ex < 0 ? 1 : -1), iy, iz + 1, pal.eyeGloss, 'eye_cornea');
+          wg.set(ix, iy + 1, iz + 1, pal.eyeGlint, 'eye_cornea');
         } else {
-          wg.set(ix, iy, iz, pal.eyeRim);
-          wg.set(ix, iy, iz + 1, pal.eyeGloss);
+          wg.set(ix, iy, iz, pal.eyeRim, 'eyelid_skin');
+          wg.set(ix, iy, iz + 1, pal.eyeGloss, 'eye_cornea');
         }
       }
     }
@@ -954,8 +1013,15 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   creatureFamily: CREATURE_FAMILY,
   motionProfile: MOTION_PROFILE,
+  motionFit,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   creatureMeta: Object.freeze({
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
     rigCategory: 'arachnid',
     sizeTier: 'medium',
     voxelSizeMeters: VOXEL_SIZE_METERS,

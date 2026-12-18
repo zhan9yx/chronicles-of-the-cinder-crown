@@ -44,8 +44,9 @@ import { VirtualAssetList } from './showcase/VirtualAssetList.js';
 import {
   CreaturePoseCrossfader,
   ExtendedCreatureCueDriver,
+  ShowcaseAnatomicalStabilizer,
   attachLivingEyeController,
-  getEligibleExtendedActions,
+  getCladeShowcaseActions,
 } from './showcase/Turn24ShowcaseExtensions.js';
 
 export const DOMAIN_LABELS_ZH = Object.freeze({
@@ -1289,6 +1290,8 @@ export class AssetMuseumViewer {
     this._previewGaugeButton = null;
     this._creatureCrossfader = null;
     this._creatureCueDriver = null;
+    this._anatomicalStabilizer = null;
+    this._curatedClipOverrides = null;
     this._livingEyeController = null;
     this._activeClipIsExtended = false;
     this._eyeLightingButton = null;
@@ -3024,12 +3027,16 @@ export class AssetMuseumViewer {
       this.activeConverted._turn24ActiveEyes = null;
     }
     eyes?.dispose?.();
+    const stabilizer = this._anatomicalStabilizer;
+    this._anatomicalStabilizer = null;
+    stabilizer?.dispose?.();
     const driver = this._creatureCueDriver;
     this._creatureCueDriver = null;
     driver?.dispose?.();
     const cf = this._creatureCrossfader;
     this._creatureCrossfader = null;
     cf?.dispose?.();
+    this._curatedClipOverrides = null;
     this._activeClipIsExtended = false;
     this._eyeLightingButton = null;
     this._eyeMoodButton = null;
@@ -3046,6 +3053,8 @@ export class AssetMuseumViewer {
     this._previewGaugeButton = null;
     this._creatureCrossfader = null;
     this._creatureCueDriver = null;
+    this._anatomicalStabilizer = null;
+    this._curatedClipOverrides = null;
     this._livingEyeController = null;
     this._activeClipIsExtended = false;
     this._eyeLightingButton = null;
@@ -4054,7 +4063,12 @@ export class AssetMuseumViewer {
         const creatureSubject = { entry: this.currentItem?.entry, handle };
         if (creatureGroup) {
           this._creatureCrossfader = new CreaturePoseCrossfader(creatureGroup);
-          this._creatureCueDriver = new ExtendedCreatureCueDriver(creatureGroup, this._creatureCrossfader);
+          this._anatomicalStabilizer = new ShowcaseAnatomicalStabilizer(creatureGroup, creatureSubject);
+          this._creatureCueDriver = new ExtendedCreatureCueDriver(
+            creatureGroup,
+            this._creatureCrossfader,
+            creatureSubject
+          );
           this._livingEyeController = attachLivingEyeController(creatureGroup, creatureSubject);
           const presetId = STUDIO_LIGHT_PRESETS[this.lightPresetIdx ?? 0]?.id || 'daylight_workshop';
           this._livingEyeController.setLightPresetId(presetId);
@@ -4126,10 +4140,11 @@ export class AssetMuseumViewer {
           decorateChoiceButton(btn, choice);
         }
 
-        // Turn-24 intelligence-gated extended emergent creature cues appended after native clips
+        // Turn-24 17-clade species-authentic life, social, and combat cues + curated overrides
         const existingClipKeys = stageItems.map((it) => it.clipKey).filter(Boolean);
-        const extendedChoices = getEligibleExtendedActions(creatureSubject, existingClipKeys);
-        for (const ext of extendedChoices) {
+        const cladePack = getCladeShowcaseActions(creatureSubject, existingClipKeys);
+        this._curatedClipOverrides = cladePack.overrides;
+        for (const ext of cladePack.actions) {
           const btn = addSelectable(
             ext.label,
             () => {
@@ -4152,6 +4167,7 @@ export class AssetMuseumViewer {
           if (btn.dataset) {
             btn.dataset.clipKey = ext.key;
             btn.dataset.turn24Extended = 'true';
+            btn.dataset.clade = cladePack.clade;
           }
         }
 
@@ -4332,8 +4348,10 @@ export class AssetMuseumViewer {
     }
     if (!this.paused && typeof handle?.animate === 'function' && !handle.disposed) {
       this.clipTime = (this.clipTime ?? 0) + dt;
-      if (this._activeClipIsExtended && this._creatureCueDriver && !handle.avatar) {
-        this._creatureCueDriver.apply(this.activeClip, this.clipTime);
+      const curatedCueKey = !handle.avatar ? this._curatedClipOverrides?.get(this.activeClip) : null;
+      const effectiveClipKey = curatedCueKey || this.activeClip;
+      if ((this._activeClipIsExtended || curatedCueKey) && this._creatureCueDriver && !handle.avatar) {
+        this._creatureCueDriver.apply(effectiveClipKey, this.clipTime);
       } else {
         if (!handle.nativePreview && handle.craftTier === 'v2_sculpted') handle.animate(this.activeClip, this.clipTime);
         else if (handle.nativePreview) {
@@ -4355,9 +4373,12 @@ export class AssetMuseumViewer {
         }
         if (!handle.rigSchema) converted?.syncPose?.();
       }
+      if (!handle.avatar) {
+        this._anatomicalStabilizer?.stabilize(effectiveClipKey, dt, this.clipTime);
+      }
       this._creatureCrossfader?.applyBlend(dt);
       this._livingEyeController?.update(dt, {
-        primitive: this.activeClip,
+        primitive: effectiveClipKey,
         lightPresetId: STUDIO_LIGHT_PRESETS[this.lightPresetIdx ?? 0]?.id,
         paused: false,
       });

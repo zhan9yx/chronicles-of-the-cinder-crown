@@ -20,6 +20,50 @@ import { MASTER, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraf
 const ASSET_ID = 'cfam_kobold_warren_hierarchy';
 const VOXEL_SIZE_METERS = 0.014;
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.46,
+  moodTint: Object.freeze([0.98, 0.62, 0.16]),
+});
+
+export const intelligenceTier = 'High';
+
+export const emergentActions = Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']);
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -0.084, 0.07]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -0.084, 0.07]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, 0.07, 0.224]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
 const RANKS = Object.freeze(['specialist', 'chief']);
 const FORMS = Object.freeze(['base', 'split_ear']);
 const SPECIALTIES = Object.freeze(['archer', 'heavy']);
@@ -292,6 +336,7 @@ function buildKoboldEliteRig(id, ctx = {}) {
     lodStep: 2,
     oral: ORAL_META,
     motionProfile: MOTION_PROFILE,
+    motionFit: ctx.motionFit ?? motionFit,
     availableActions: AVAILABLE_ACTIONS,
     solve(n, t, clip) {
       if (clip === 'roar') {
@@ -569,7 +614,9 @@ function buildKoboldEliteRig(id, ctx = {}) {
         ],
         koboldRidgeScale
       );
-      box(s * 3, 73, 12, s * 5, 74, 13, EYE_GLOW_HEX, 'emissive_eye');
+      box(s * 3, 73, 12, s * 5, 74, 13, EYE_GLOW_HEX, 'eye_cornea');
+      box(s * 3, 75, 12, s * 5, 75, 13, koboldRidgeScale, 'eyelid_skin');
+      box(s * 3, 72, 12, s * 5, 72, 13, koboldShadowScale, 'eyelid_skin');
     }
 
     // Sealed dark pharynx wall at z = 6..10 covering all 5x5 oral rays
@@ -1149,8 +1196,15 @@ export const ASSET_ENTRY = Object.freeze({
     looks: Object.freeze(EXPLICIT_LOOKS),
   }),
   motionProfile: MOTION_PROFILE,
+  motionFit,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   creatureMeta: Object.freeze({
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
     rigCategory: 'biped',
     sizeTier: 'small',
     speciesId: 'kobold',

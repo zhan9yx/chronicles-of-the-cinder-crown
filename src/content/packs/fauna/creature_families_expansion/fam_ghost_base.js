@@ -173,7 +173,7 @@ function makeHeadProfile() {
     [-1, 71.0, 5.6, 6.0],
     [3, 70.8, 5.4, 5.8],
     [7, 70.2, 4.6, 5.0],
-    [10, 69.8, 3.4, 3.8],
+    [11, 69.8, 3.4, 3.8],
   ]);
 }
 
@@ -212,6 +212,8 @@ function makeLimits() {
     arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.36, 0.26], ry: [-0.34, 0.34], rz: [-0.24, 0.24] }),
     arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.46, 0.92], ry: [-0.52, 0.52], rz: [-0.36, 0.62] }),
     arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.36, 0.26], ry: [-0.34, 0.34], rz: [-0.24, 0.24] }),
+    wisp_L: jointLimits('wisp_L', false, { rx: [-0.4, 0.4], ry: [-0.6, 0.6], rz: [-0.4, 0.4] }),
+    wisp_R: jointLimits('wisp_R', false, { rx: [-0.4, 0.4], ry: [-0.6, 0.6], rz: [-0.4, 0.4] }),
   };
 }
 
@@ -235,6 +237,15 @@ function makeMotionFit() {
 
 export const MOTION_FIT = Object.freeze(makeMotionFit());
 
+const EYE_PROFILE = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: 0.0,
+  nightGlow: 0.88,
+  moodTint: 'spectral_cyan',
+});
+const INTELLIGENCE_TIER = 'Instinct';
+const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'flee_panic']);
+
 function applyGhostMotion(n, t, clip) {
   const a = String(clip || 'idle').toLowerCase();
 
@@ -249,12 +260,20 @@ function applyGhostMotion(n, t, clip) {
     n.rotation.x += 0.14 * Math.cos(t * 2.0 - 0.6) * drift;
   }
 
+  if (n.name === 'wisp_L' || n.name === 'wisp_R') {
+    const sign = n.name === 'wisp_L' ? -1 : 1;
+    n.rotation.y += sign * 0.35 * Math.sin(t * 3.1) * drift;
+    n.rotation.z += sign * 0.22 * Math.cos(t * 2.5) * drift;
+  }
+
   if (a === 'roar' || a === 'special') {
-    // Haunting banshee wail: head tilts back, spectral jaw drops wide, clawed arms reach forward
+    // Haunting banshee wail & anti-phase spectral wisp charge/release
     const wail = 0.5 + 0.5 * Math.sin(t * 4.6);
     if (n.name === 'head') n.rotation.x -= 0.22 * wail;
     if (n.name === 'jaw') n.rotation.x += 0.58 * wail;
     if (n.name === 'arm_L_upper' || n.name === 'arm_R_upper') n.rotation.x -= 0.78 * wail;
+    if (n.name === 'wisp_L') n.rotation.y -= 0.52 * Math.sin(t * 6.0);
+    if (n.name === 'wisp_R') n.rotation.y += 0.52 * Math.sin(t * 6.0);
   } else if (a === 'attack' || a === 'attack_charge') {
     const lunge = Math.max(0, Math.sin(t * 5.8));
     if (n.name === 'torso') n.rotation.x += 0.22 * lunge;
@@ -303,7 +322,10 @@ function makeMaterialSculptor(boneFn) {
           }
         }
       }
-      draw({ g, point, rod, loft });
+      const clearPt = (x, y, z) => {
+        g.clear(x - a, y - b, z - c);
+      };
+      draw({ g, point, clearPt, rod, loft });
     });
   };
 }
@@ -333,13 +355,14 @@ function buildGhostRig(id, ctx = {}) {
     return primaryShroud(x, y, z);
   };
 
-  const jawHinge = [0, 65, 3];
+  const jawHinge = [0, 65, 1];
   const mouth = oralSculpt(headProfile, {
     hinge: jawHinge,
-    lip: z => 66.8 - (z - 3) * 0.08,
-    tip: 10,
+    lip: z => 66.4 - (z - 1) * 0.05,
+    tip: 11,
     baleen: false,
     skin: ectoShader,
+    throat: 0x162238,
     gum: pal.oralGumHex,
     palate: pal.oralPalateHex,
     tongue: pal.oralTongueHex,
@@ -351,7 +374,7 @@ function buildGhostRig(id, ctx = {}) {
   const r = rig(
     id,
     VOXEL_SIZE,
-    'biped',
+    'floating_ethereal',
     { ...ctx, lodLevel },
     {
       lodStep: 2,
@@ -401,10 +424,10 @@ function buildGhostRig(id, ctx = {}) {
     );
     // Floating outer ragged mist-shroud ribbons
     for (const s of [-1, 1]) {
-      rod([[s * 7.5, 29, -1, 1.5], [s * 8.2, 20, -2, 1.3], [s * 6.5, 13, -3, 1.0]], pal.shroudEdge, 'opaque_voxel');
+      rod([[s * 7.5, 29, -1, 1.5], [s * 8.2, 20, -2, 1.3], [s * 6.5, 13, -3, 1.0]], pal.shroudEdge, 'translucent_crystal');
     }
-    // Faint glowing soul-wisp filament winding inside mist tail (`emissive_rune`)
-    box(point, -1, 16, 2, 1, 27, 4, pal.soulTeal, 'emissive_rune');
+    // Faint glowing soul-wisp filament winding inside mist tail
+    box(point, -1, 16, 2, 1, 27, 4, pal.soulTeal, 'translucent_crystal');
   });
 
   // 3. TAIL_1 ([0, 14, -2]) - Wispy Spectral Mist-Veil Tendrils Trailing Flush to Y = 0
@@ -423,7 +446,7 @@ function buildGhostRig(id, ctx = {}) {
     box(point, -6, 0, -8, 6, 3, 2, (x, y, z) => {
       const d = Math.hypot(x * 0.85, (z + 3) * 0.85);
       if (d > 5.6) return null;
-      if (d < 2.2 && y <= 1) return [pal.soulCore(x, y, z), 'emissive_rune'];
+      if (d < 2.2 && y <= 1) return [pal.soulCore(x, y, z), 'translucent_crystal'];
       return [y === 0 ? pal.ectoDeep(x, y, z) : primaryEcto(x, y, z), 'translucent_crystal'];
     }, 'translucent_crystal');
   });
@@ -470,23 +493,39 @@ function buildGhostRig(id, ctx = {}) {
     rod([[0, 61, 1, 4.4], [0, 67, 2, 4.0]], ectoShader, 'translucent_crystal');
   });
 
-  // 6. HEAD ([0, 67, 2]) - Pointed Burial Cowl, Translucent Spectral Skull & Glowing Soul-Fire Eyes
-  part('head', 'neck', [0, 67, 2], [-11, 63, -10], [11, 86, 13], ({ point, rod, loft }) => {
+  // 6. HEAD ([0, 67, 2]) - Pointed Burial Cowl, Vaulted Spectral Maw & Semantic Glowing Soul-Fire Eyes
+  part('head', 'neck', [0, 67, 2], [-11, 62, -10], [11, 86, 13], ({ point, clearPt, rod, loft }) => {
     // Gaunt spectral skull lofted via AnatomyLoft + OralSculpt (`translucent_crystal`)
-    loft(headProfile, -5, 10, mouth.upper, 'translucent_crystal');
+    loft(headProfile, -5, 11, mouth.upper, 'translucent_crystal');
 
     // Shadowed inner cowl face void framing the glowing eyes (`opaque_voxel`)
-    box(point, -5, 68, 6, 5, 75, 10, (x, y, z) => {
+    box(point, -5, 70, 6, 5, 75, 10, (x, y, z) => {
       if (z < 8 && Math.abs(x) < 4) return null;
       return pal.voidShadow(x, y, z);
     }, 'opaque_voxel');
 
-    // Twin hollow piercing glowing soul-fire eyes (`emissive_rune`)
+    // True recessed domed spectral palate roof (z = 5..9) + solid sealed back throat wall (z = 1..4)
+    for (let z = 5; z <= 9; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const archRise = Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 2 : 0;
+        const roofY = 66 + archRise;
+        for (let y = 62; y < roofY; y += 1) clearPt(x, y, z);
+        point(x, roofY, z, Math.abs(x) <= 2 ? mouth.meta.palate : mouth.meta.gum, 'translucent_crystal');
+      }
+    }
+
+    // Twin hollow piercing glowing soul-fire eyes (`eye_cornea`) framed by cowl shadow rims (`eyelid_skin`)
     for (const s of [-1, 1]) {
+      box(point, s * 2 - 1, 70, 9, s * 4 + 1, 74, 11, (x, y, z) => {
+        const inEye = x >= Math.min(s * 2, s * 4) && x <= Math.max(s * 2, s * 4) && y >= 71 && y <= 73 && z >= 9 && z <= 11;
+        if (inEye) return null;
+        if (z < 10 && y < 73) return null;
+        return pal.voidShadow(x, y, z);
+      }, 'eyelid_skin');
       box(point, s * 2, 71, 9, s * 4, 73, 11, (x, y, z) => {
-        if (x === s * 3 && y === 72 && z === 11) return [pal.soulBright(x, y, z), 'emissive_rune'];
-        return [pal.soulCore(x, y, z), 'emissive_rune'];
-      }, 'emissive_rune');
+        if (x === s * 3 && y === 72 && z === 11) return [pal.soulBright(x, y, z), 'eye_cornea'];
+        return [pal.soulCore(x, y, z), 'eye_cornea'];
+      }, 'eye_cornea');
     }
 
     // Tall tattered pointed burial cowl hood draping over skull & tapering back (`opaque_voxel`)
@@ -505,16 +544,29 @@ function buildGhostRig(id, ctx = {}) {
     for (const s of [-1, 1]) {
       box(point, s * 6, 65, 1, s * 8, 76, 9, shroudShader, 'opaque_voxel');
     }
+    // Re-stamp solid sealed back throat wall after burial cowl so zero see-through rays leak
+    box(point, -3, 62, 1, 3, 69, 4, mouth.meta.throat, 'translucent_crystal');
   });
 
   // 7. ARTICULATED WAILING SPECTRAL LOWER JAW (jaw)
-  part('jaw', 'head', jawHinge, [-5, 61, 2], [5, 68, 12], ({ point, loft }) => {
-    // Solid translucent spectral jaw & glowing wailing soul-fire inner core (guarantees robust LOD1)
-    box(point, -3, 63, 4, 3, 66, 10, (x, y, z) => {
-      if (Math.abs(x) <= 1 && y === 65 && z >= 8) return [pal.soulCore(x, y, z), 'emissive_rune'];
-      return [primaryEcto(x, y, z), 'translucent_crystal'];
+  part('jaw', 'head', jawHinge, [-5, 60, 0], [5, 68, 12], ({ point, clearPt, loft }) => {
+    box(point, -3, 61, 2, 3, 62, 10, primaryEcto, 'translucent_crystal');
+    loft(headProfile, 1, 11, (x, y, z, v, u, depth) => {
+      if (z >= 5 && z <= 9 && Math.abs(x) <= 2) {
+        const tongueTop = Math.abs(x) === 0 ? 65 : Math.abs(x) === 1 ? 64 : 62;
+        if (y > tongueTop) return null;
+      }
+      return mouth.lower(x, y, z, v, u, depth);
     }, 'translucent_crystal');
-    loft(headProfile, 3, 10, mouth.lower, 'translucent_crystal');
+    // Sculpted central spectral tongue ridge & deeper lateral floor troughs
+    for (let z = 5; z <= 9; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const tongueTop = Math.abs(x) === 0 ? 65 : Math.abs(x) === 1 ? 64 : 62;
+        for (let y = tongueTop + 1; y <= 67; y += 1) clearPt(x, y, z);
+        const col = Math.abs(x) <= 1 ? mouth.meta.tongue : mouth.meta.gum;
+        for (let y = 62; y <= tongueTop; y += 1) point(x, y, z, col, 'translucent_crystal');
+      }
+    }
   });
 
   // 8. TATTERED SHROUD SLEEVES & TRANSLUCENT CLAWED PHANTOM HANDS (L = -X, R = +X)
@@ -542,17 +594,44 @@ function buildGhostRig(id, ctx = {}) {
         ectoShader,
         'translucent_crystal',
       );
-      // Ragged hanging sleeve drape beneath forearm (`opaque_voxel`)
-      box(point, s * 15 - 2, 31, 0, s * 15 + 2, 42, 3, shroudShader, 'opaque_voxel');
+      // Ragged hanging sleeve drape beneath forearm
+      box(point, s * 15 - 2, 31, 0, s * 15 + 2, 42, 3, shroudShader, 'translucent_crystal');
       // Optional rusted dungeon wrist shackle
       if (isShackled) {
-        box(point, s * 15 - 3, 32, 3, s * 15 + 3, 34, 7, pal.ironChain, 'opaque_voxel');
+        box(point, s * 15 - 3, 32, 3, s * 15 + 3, 34, 7, pal.ironChain, 'translucent_crystal');
       }
       // Three slender reaching spectral claw fingers tipped with glowing soul-fire (`emissive_rune`)
       for (const dx of [-2, 0, 2]) {
         rod([[s * 15 + dx, 29, 6, 0.9], [s * 15 + dx, 26, 9, 0.7]], primaryEcto, 'translucent_crystal');
         point(s * 15 + dx, 26, 9, pal.soulBright(s * 15 + dx, 26, 9), 'emissive_rune');
       }
+    });
+  }
+
+  // 9. ORBITING SPECTRAL SOUL-FIRE WISPS (wisp_L / wisp_R - tethered floating_ethereal secondary nodes)
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? -1 : 1;
+    const wx = s * 17;
+    const wy = 58;
+    const wz = 5;
+    const loX = Math.min(s * 7, wx - 3);
+    const hiX = Math.max(s * 7, wx + 3);
+    part(`wisp_${side}`, 'torso', [s * 9, 57, 2], [loX, 54, -1], [hiX, 62, wz + 3], ({ point, rod }) => {
+      rod(
+        [
+          [s * 8, 57, 2, 2.2],
+          [s * 13, 57.5, 3.5, 1.5],
+          [wx, wy, wz, 1.2],
+        ],
+        pal.soulTeal,
+        'emissive_rune',
+      );
+      box(point, wx - 2, wy - 2, wz - 2, wx + 2, wy + 2, wz + 2, (x, y, z) => {
+        const d = Math.hypot(x - wx, y - wy, z - wz);
+        if (d > 2.2) return null;
+        return d <= 1.1 ? pal.soulBright(x, y, z) : pal.soulCore(x, y, z);
+      }, 'emissive_rune');
+      box(point, wx - 1, wy + 2, wz - 1, wx + 1, wy + 3, wz + 1, pal.soulTeal, 'emissive_rune');
     });
   }
 
@@ -715,12 +794,18 @@ export const ASSET_ENTRY = Object.freeze({
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   specialMaterialChannels: SPECIAL_MATERIAL_CHANNELS,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({
     rigCategory: 'floating_ethereal',
     sizeTier: 'medium',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'ghost',
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentPrimitives: EMERGENT_PRIMITIVES,
     bodyProfile: Object.freeze({
       raceId: ASSET_ID,
       stature: 1.634,

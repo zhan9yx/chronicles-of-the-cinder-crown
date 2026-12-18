@@ -1,0 +1,188 @@
+{
+  "wave": "MC-W3",
+  "assignedIds": [
+    "MC-09",
+    "MC-10",
+    "MC-11",
+    "MC-12"
+  ],
+  "checkedIds": [
+    "MC-09",
+    "MC-10",
+    "MC-11",
+    "MC-12"
+  ],
+  "antiDriftParity": true,
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "results": [
+    {
+      "kitId": "MC-09",
+      "entryId": "mc09_grand_processional_stair_spine",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc09_module.js",
+      "pass": true,
+      "errors": [],
+      "warnings": [],
+      "metrics": {
+        "buildMs": 2875,
+        "voxelSizeMeters": 0.0625,
+        "partsCount": 1,
+        "totalVerts": 101928,
+        "totalTris": 50964,
+        "uniqueColors": 3918,
+        "materialKeys": [
+          "iron",
+          "brass",
+          "ashlar",
+          "emissive_rune",
+          "stone"
+        ],
+        "nominalSizeM": [
+          14,
+          16,
+          4
+        ],
+        "actualSizeM": [
+          14,
+          16,
+          4
+        ],
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "fluidContainersCount": 1,
+        "kineticPartsCount": 0
+      }
+    },
+    {
+      "kitId": "MC-10",
+      "entryId": "mc10_switchback_overlook_platform",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc10_module.js",
+      "pass": true,
+      "errors": [],
+      "warnings": [],
+      "metrics": {
+        "buildMs": 2443,
+        "voxelSizeMeters": 0.0625,
+        "partsCount": 6,
+        "totalVerts": 243940,
+        "totalTris": 121970,
+        "uniqueColors": 3633,
+        "materialKeys": [
+          "iron",
+          "ashlar",
+          "brass",
+          "emissive_rune",
+          "timber",
+          "stone"
+        ],
+        "nominalSizeM": [
+          16,
+          16,
+          8
+        ],
+        "actualSizeM": [
+          16,
+          16,
+          8
+        ],
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "fluidContainersCount": 2,
+        "kineticPartsCount": 0
+      }
+    },
+    {
+      "kitId": "MC-11",
+      "entryId": "mc11_lower_town_arcaded_shophouse",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc11_module.js",
+      "pass": true,
+      "errors": [],
+      "warnings": [],
+      "metrics": {
+        "buildMs": 1980,
+        "voxelSizeMeters": 0.0625,
+        "partsCount": 1,
+        "totalVerts": 196556,
+        "totalTris": 98278,
+        "uniqueColors": 4105,
+        "materialKeys": [
+          "timber",
+          "brass",
+          "plaster",
+          "tile",
+          "ashlar",
+          "iron",
+          "emissive_rune",
+          "stone"
+        ],
+        "nominalSizeM": [
+          12,
+          10,
+          12
+        ],
+        "actualSizeM": [
+          12,
+          10,
+          12
+        ],
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "fluidContainersCount": 0,
+        "kineticPartsCount": 0
+      }
+    },
+    {
+      "kitId": "MC-12",
+      "entryId": "mc12_corner_inn_and_guildhouse",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc12_module.js",
+      "pass": true,
+      "errors": [],
+      "warnings": [],
+      "metrics": {
+        "buildMs": 2925,
+        "voxelSizeMeters": 0.0625,
+        "partsCount": 1,
+        "totalVerts": 502296,
+        "totalTris": 251148,
+        "uniqueColors": 5228,
+        "materialKeys": [
+          "tile",
+          "timber",
+          "emissive_rune",
+          "ashlar",
+          "plaster",
+          "brass",
+          "iron",
+          "stone"
+        ],
+        "nominalSizeM": [
+          16,
+          16,
+          16
+        ],
+        "actualSizeM": [
+          16,
+          16,
+          16
+        ],
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "fluidContainersCount": 1,
+        "kineticPartsCount": 0
+      }
+    }
+  ]
+}

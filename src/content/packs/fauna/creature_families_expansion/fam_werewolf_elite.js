@@ -242,10 +242,10 @@ const TORSO_PROFILE = axialProfile([
 const HEAD_PROFILE = axialProfile([
   [-5, 79.5, 5.8, 5.8],
   [-1, 80.5, 8.0, 7.6],
-  [5, 80.2, 7.4, 7.0],
-  [11, 78.6, 5.8, 5.4],
-  [17, 77.2, 4.4, 4.0],
-  [22, 76.4, 3.4, 3.0],
+  [6, 79.8, 7.4, 7.2],
+  [11, 78.4, 6.2, 6.2],
+  [17, 77.0, 4.8, 4.8],
+  [22, 76.2, 3.6, 3.6],
 ]);
 
 // Material-aware bone sculptor: ALWAYS evaluates paint() functions to concrete non-zero hex ints
@@ -367,9 +367,9 @@ function buildWerewolfEliteRig(id = ASSET_ID, ctx = {}) {
   };
 
   const mouth = oralSculpt(HEAD_PROFILE, {
-    hinge: [0, 75.2, 9],
-    lip: () => 76.2,
-    tip: 21,
+    hinge: [0, 76, 5],
+    lip: () => 76,
+    tip: 22,
     baleen: false,
     skin: (x, y, z) => shadeWolfFur(x, y, z, 0),
     gum: PAL.gum,
@@ -406,7 +406,7 @@ function buildWerewolfEliteRig(id = ASSET_ID, ctx = {}) {
     fillBox(point, -13, 43, -10, 13, 47, 10, (x, y, z) => {
       const r = Math.hypot(x / 12.6, z / 9.6);
       if (r < 0.85 || r > 1.06) return null;
-      if (z >= 9 && Math.abs(x) <= 2) return [paintSilverShackle(x, y, z), 'metallic_forged'];
+      if (z >= 9 && Math.abs(x) <= 2) return [paintSilverShackle(x, y, z), 1];
       return paintLeatherWrap(x, y, z);
     });
   });
@@ -457,13 +457,15 @@ function buildWerewolfEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD: Ferocious wolf alpha skull, blazing amber-gold moon eyes, wet black nose & upper fangs
-  partMat('head', 'neck_0', [0, 80, 3], [-12, 71, -6], [12, 93, 24], ({ point, loft }) => {
+  partMat('head', 'neck_0', [0, 80, 3], [-12, 71, -6], [12, 93, 24], ({ point, loft, rod }) => {
+    // Transverse cheek/jowl housing rod BEFORE oralSculpt loft to seal rear throat cavity
+    rod([[-5.6, 76.5, 5.0, 4.6], [5.6, 76.5, 5.0, 4.6]], (x, y, z) => shadeWolfFur(x, y, z, 0));
     plugHead.draw(loft, (x, y, z) => shadeWolfFur(x, y, z, 0));
     loft(HEAD_PROFILE, -5, 22, (x, y, z, v, u, depth) => {
-      if (z >= 9) {
+      if (z >= 5) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+        if (oral === mouth.meta.throat || oral === PAL.palate || oral === PAL.gum) return oral;
       }
       // Broad black wet wolf nose tip
       if (z >= 21 && Math.abs(x) <= 2 && y >= 76 && y <= 78) return PAL.noseWet;
@@ -475,27 +477,33 @@ function buildWerewolfEliteRig(id = ASSET_ID, ctx = {}) {
     // Upper carnivore fangs via oralSculpt
     mouth.dentition({ point }, true);
     for (const s of [-1, 1]) {
-      point(s * 2, 75, 19, PAL.fangIvory);
-      point(s * 2, 74, 19, PAL.fangIvory);
-      point(s * 3, 75, 16, PAL.fangIvory);
+      point(s * 3, 75, 19, PAL.fangIvory);
+      point(s * 3, 74, 19, PAL.fangIvory);
+      point(s * 4, 75, 16, PAL.fangIvory);
     }
 
-    // Blazing amber-gold full-moon wolf eyes (`emissive_rune`)
+    // Blazing amber-gold full-moon wolf eyes ('eye_cornea') framed by 'eyelid_skin' orbital rim
     for (const s of [-1, 1]) {
-      fillBox(point, s * 5 - 1, 81, 10, s * 5 + 1, 83, 12, (x, y, z) => {
-        if (z === 12 && x === s * 5 && y === 82) return [PAL.eyeMoonBright, 'emissive_rune'];
-        return [PAL.eyeMoonGold, 'emissive_rune'];
+      fillBox(point, s * 5 - 1, 84, 10, s * 5 + 1, 84, 13, (x, y, z) => [paintFurCharcoal(x, y, z), 'eyelid_skin']);
+      fillBox(point, s * 5 - 1, 80, 10, s * 5 + 1, 80, 13, (x, y, z) => [paintFurDarkSlate(x, y, z), 'eyelid_skin']);
+      for (const y of [81, 82, 83]) {
+        point(s * 3, y, 13, paintFurDarkSlate(s * 3, y, 13), 'eyelid_skin');
+        point(s * 7, y, 11, paintFurCharcoal(s * 7, y, 11), 'eyelid_skin');
+      }
+      fillBox(point, s * 5 - 1, 81, 10, s * 5 + 1, 83, 13, (x, y, z) => {
+        if (z === 13 && x === s * 5 && y === 82) return [PAL.eyeMoonBright, 'eye_cornea'];
+        return [PAL.eyeMoonGold, 'eye_cornea'];
       });
     }
   });
 
   // 5. JAW: Articulated fanged wolf lower jaw via oralSculpt
-  part('jaw', 'head', [0, 75.2, 9], [-5, 70, 8], [5, 78, 22], ({ point, rod, loft }) => {
-    loft(HEAD_PROFILE, 9, 21, mouth.lower);
+  part('jaw', 'head', [0, 76, 5], [-7, 69, 4], [7, 79, 23], ({ point, loft }) => {
+    loft(HEAD_PROFILE, 5, 22, mouth.lower);
     mouth.dentition({ point }, false);
     for (const s of [-1, 1]) {
-      point(s * 2, 75, 18, PAL.fangIvory);
-      point(s * 2, 76, 18, PAL.fangIvory);
+      point(s * 3, 75, 18, PAL.fangIvory);
+      point(s * 3, 76, 18, PAL.fangIvory);
     }
   });
 
@@ -788,8 +796,14 @@ export const ASSET_ENTRY = Object.freeze({
   bounds: DEFAULT_BOUNDS,
   colliders: COLLIDERS,
   tags: Object.freeze(['creature', 'fauna', 'werewolf', 'elite', 'biped', 'deep_forest', 'hills', 'snow_pass', 'grove']),
+  eyeProfile: Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.9, nightGlow: 0.52, moodTint: 'lunar_gold' }),
+  intelligenceTier: 'Medium',
+  emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']),
   creatureMeta: Object.freeze({
     rigCategory: 'biped',
+    eyeProfile: Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.9, nightGlow: 0.52, moodTint: 'lunar_gold' }),
+    intelligenceTier: 'Medium',
+    emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']),
     sizeTier: 'large',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,

@@ -156,13 +156,13 @@ function makePalette() {
 
 function makeHeadProfile() {
   // Strictly ascending Z tuples: [z, centreY, rx, ry]
-  // Sharp angular feminine harpy face framed by swept-back wild feather-hair
+  // Sharp angular feminine harpy face with sculpted vaulted oral cavity
   return axialProfile([
-    [-4, 78.0, 4.4, 4.8],
-    [0, 78.6, 5.4, 5.8],
-    [4, 78.4, 5.0, 5.4],
-    [8, 77.6, 3.8, 4.4],
-    [10, 77.2, 2.6, 3.2],
+    [-4, 78.5, 5.2, 5.8],
+    [0, 78.8, 6.8, 7.4],
+    [6, 78.2, 6.4, 7.2],
+    [12, 77.4, 5.4, 6.0],
+    [18, 76.6, 3.6, 4.2],
   ]);
 }
 
@@ -190,14 +190,16 @@ function makeLimits() {
     torso: jointLimits('torso', false, { rx: [-0.28, 0.34], ry: [-0.42, 0.42], rz: [-0.24, 0.24], bend: 0.42 }),
     neck: jointLimits('neck', false, { rx: [-0.36, 0.42], ry: [-0.52, 0.52], rz: [-0.24, 0.24], bend: 0.48 }),
     head: jointLimits('head', false, { rx: [-0.38, 0.44], ry: [-0.58, 0.58], rz: [-0.26, 0.26], bend: 0.54 }),
-    jaw: jointLimits('jaw', false, { rx: [-0.04, 0.58], ry: [0, 0], rz: [0, 0] }),
+    jaw: jointLimits('jaw', false, { rx: [0, 0.62], ry: [0, 0], rz: [0, 0] }),
     ear_L: jointLimits('ear_L', false, { rx: [-0.30, 0.30], ry: [-0.34, 0.34], rz: [-0.36, 0.36] }),
     ear_R: jointLimits('ear_R', false, { rx: [-0.30, 0.30], ry: [-0.34, 0.34], rz: [-0.36, 0.36] }),
     // Strict rz <= 0.18 on all folded -Z wing joints
     wing_L_upper: jointLimits('wing_L_upper', false, { rx: [-0.52, 0.44], ry: [-0.34, 0.34], rz: [-0.18, 0.18] }),
     wing_L_lower: jointLimits('wing_L_lower', false, { rx: [-0.48, 0.36], ry: [-0.28, 0.28], rz: [-0.18, 0.18] }),
+    wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.32, 0.28], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
     wing_R_upper: jointLimits('wing_R_upper', false, { rx: [-0.52, 0.44], ry: [-0.34, 0.34], rz: [-0.18, 0.18] }),
     wing_R_lower: jointLimits('wing_R_lower', false, { rx: [-0.48, 0.36], ry: [-0.28, 0.28], rz: [-0.18, 0.18] }),
+    wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.32, 0.28], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
     leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.90, 0.80], ry: [-0.26, 0.26], rz: [-0.20, 0.20] }),
     leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.22, 1.02], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
     leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.90, 0.80], ry: [-0.26, 0.26], rz: [-0.20, 0.20] }),
@@ -240,10 +242,12 @@ function applyHarpyMotion(n, t, clip) {
     if (n.name === 'head') n.rotation.x -= 0.28 * shriek;
     if (n.name === 'jaw') n.rotation.x += 0.52 * shriek;
     if (n.name === 'wing_L_upper' || n.name === 'wing_R_upper') n.rotation.x -= 0.36 * shriek;
+    if (n.name === 'wing_L_tip' || n.name === 'wing_R_tip') n.rotation.x -= 0.16 * shriek;
   } else if (a === 'attack' || a === 'attack_charge') {
     const swoop = Math.max(0, Math.sin(t * 6.4));
     if (n.name === 'torso') n.rotation.x += 0.24 * swoop;
     if (n.name === 'wing_R_upper' || n.name === 'wing_L_upper') n.rotation.x -= 0.42 * swoop;
+    if (n.name === 'wing_R_tip' || n.name === 'wing_L_tip') n.rotation.x -= 0.18 * swoop;
     if (n.name === 'jaw') n.rotation.x += 0.36 * swoop;
   }
 }
@@ -273,11 +277,11 @@ function buildHarpyRig(id, ctx = {}) {
 
   const copperShader = (x, y, z) => (((x + y + z) % 5 === 0) ? pal.verdigris(x, y, z) : pal.copperLoot(x, y, z));
 
-  const jawHinge = [0, 73, 3];
+  const jawHinge = [0, 77, 0];
   const mouth = oralSculpt(headProfile, {
     hinge: jawHinge,
-    lip: z => 74.6 - (z - 3) * 0.08,
-    tip: 10,
+    lip: () => 77,
+    tip: 17.5,
     baleen: false,
     skin: skinShader,
     gum: pal.oralGumHex,
@@ -291,7 +295,7 @@ function buildHarpyRig(id, ctx = {}) {
   const r = rig(
     id,
     VOXEL_SIZE,
-    'biped',
+    'avian',
     { ...ctx, lodLevel },
     {
       lodStep: 2,
@@ -305,6 +309,30 @@ function buildHarpyRig(id, ctx = {}) {
   );
 
   const part = sculptor({ bone: r.bone });
+  const partMat = (name, parent, pivot, lo, hi, drawFn) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+      const rod = (nodes, color) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      drawFn({ point, rod, loft });
+    });
+  };
 
   // 1. PELVIS ([0, 38, 0]) - Feathered avian hip skirt & scavenged coastal copper waist-chain
   part('pelvis', 'root', [0, 38, 0], [-12, 28, -10], [12, 46, 10], ({ point, rod }) => {
@@ -380,24 +408,42 @@ function buildHarpyRig(id, ctx = {}) {
   });
 
   // 5. HEAD ([0, 75, 2]) - Fierce Feminine Face, Golden Raptor Eyes & Wild Swept Feather-Hair
-  part('head', 'neck', [0, 75, 2], [-10, 71, -13], [10, 91, 13], ({ point, rod, loft }) => {
-    loft(headProfile, -4, 10, mouth.upper);
+  partMat('head', 'neck', [0, 75, 2], [-10, 70, -13], [10, 92, 19], ({ point, rod, loft }) => {
+    // Transverse cheek/jowl housing rod BEFORE oralSculpt loft to seal rear throat cavity
+    rod([[-5.2, 77.0, 0.0, 4.4], [5.2, 77.0, 0.0, 4.4]], skinShader);
+    loft(headProfile, -4, 18, mouth.upper);
 
-    // Sharp golden raptor eyes under dark feathered brows (L = -X, R = +X)
+    // Sharp golden raptor eyes ('eye_cornea') framed by 'eyelid_skin' orbital rim (L = -X, R = +X)
     for (const s of [-1, 1]) {
-      box(point, s * 2, 78, 7, s * 4, 79, 9, pal.eyeGold);
-      point(s * 3, 78, 9, pal.pupilDark(s * 3, 78, 9));
-      box(point, s * 2, 80, 7, s * 4, 80, 9, pal.plumageDark);
+      // Orbital rim / eyelid skin
+      for (let x = 2; x <= 5; x += 1) {
+        for (let z = 11; z <= 14; z += 1) {
+          point(s * x, 82, z, pal.plumageDark(s * x, 82, z), 'eyelid_skin');
+          point(s * x, 79, z, pal.skinShadow(s * x, 79, z), 'eyelid_skin');
+        }
+      }
+      for (const y of [80, 81]) {
+        point(s * 2, y, 14, pal.skinShadow(s * 2, y, 14), 'eyelid_skin');
+        point(s * 5, y, 13, pal.plumageDark(s * 5, y, 13), 'eyelid_skin');
+      }
+      // Eye cornea + dark pupil protruding cleanly on the front face
+      for (let x = 3; x <= 4; x += 1) {
+        for (let y = 80; y <= 81; y += 1) {
+          for (let z = 11; z <= 14; z += 1) {
+            point(s * x, y, z, pal.eyeGold(s * x, y, z), 'eye_cornea');
+          }
+        }
+      }
+      point(s * 3, 80, 14, pal.pupilDark(s * 3, 80, 14), 'eye_cornea');
     }
-    // Sharp nose bridge & fierce lips
-    box(point, -1, 76, 9, 1, 78, 11, pal.skinBronze);
-    box(point, -2, 74, 9, 2, 75, 10, pal.lipTint);
+    // Sharp nose bridge
+    box(point, -1, 79, 14, 1, 80, 16, pal.skinBronze);
 
     // Wild layered windswept feather-hair mane sweeping back & down behind skull
     const crestLift = isCrested ? 89 : 86;
     rod(
       [
-        [0, 82, 4, 5.2],
+        [0, 85, 3, 4.6],
         [0, crestLift - 1, -2, 5.4],
         [0, crestLift - 5, -8, 4.4],
         [0, 75, -11, 3.2],
@@ -416,7 +462,7 @@ function buildHarpyRig(id, ctx = {}) {
     part(`ear_${side}`, 'head', [s * 5, 79, 2], [s * 5 - 10, 75, -8], [s * 5 + 10, 86, 5], ({ rod }) => {
       rod(
         [
-          [s * 5.0, 79.0, 2.0, 1.8],
+          [s * 4.0, 79.0, 2.0, 2.0],
           [s * 8.2, 81.2, -1.5, 1.6],
           [s * earLen, 83.2, -5.0, 1.0],
         ],
@@ -426,10 +472,8 @@ function buildHarpyRig(id, ctx = {}) {
   }
 
   // 7. ARTICULATED SCREECHING HARPY LOWER JAW (jaw)
-  part('jaw', 'head', jawHinge, [-5, 70, 2], [5, 76, 11], ({ point, loft }) => {
-    // Solid feminine chin backing (guarantees robust LOD1)
-    box(point, -3, 72, 3, 3, 74, 9, pal.skinBronze);
-    loft(headProfile, 3, 10, mouth.lower);
+  part('jaw', 'head', jawHinge, [-7, 68, -1], [7, 80, 19], ({ loft }) => {
+    loft(headProfile, 0, 18, mouth.lower);
   });
 
   // 8. SOLID 2-3 VOXEL THICK -Z FOLDED RAPTOR WINGS (L = -X, R = +X, rz <= 0.18)
@@ -456,13 +500,24 @@ function buildHarpyRig(id, ctx = {}) {
       box(point, s * 13 - 2, 56, -7, s * 13 + 2, 58, -4, copperShader);
     });
 
-    // Lower folded primary wing blade sweeping downward & backward along -Z (solid 3 voxels thick in X!)
-    part(`wing_${side}_lower`, `wing_${side}_upper`, [s * 13, 52, -10], [s * 13 - 5, 24, -22], [s * 13 + 5, 55, 2], ({ point, rod }) => {
+    // Lower folded primary wing wrist/mid blade sweeping downward & backward along -Z (solid 3 voxels thick in X!)
+    part(`wing_${side}_lower`, `wing_${side}_upper`, [s * 13, 52, -10], [s * 13 - 5, 35, -19], [s * 13 + 5, 55, 2], ({ point, rod }) => {
       // Forward wrist-bend raptor thumb-claw & open grip hub (for hand.L / hand.R sockets)
       rod([[s * 13.2, 52.0, -10.0, 2.8], [s * 13.5, 45.0, -3.5, 2.4]], primaryPlume);
       rod([[s * 13.5, 44.0, -2.5, 1.3], [s * 13.5, 40.5, 0.5, 0.9]], pal.talonBlack);
-      // Solid 3-voxel-thick tucked primary flight-feather blade sweeping down & back along -Z
-      for (let y = 26; y <= 52; y += 1) {
+      // Solid 3-voxel-thick mid covert & secondary flight-feather blade sweeping down & back along -Z
+      for (let y = 37; y <= 52; y += 1) {
+        const t = (52 - y) / 26;
+        const zFront = Math.round(-6 - t * 6);
+        const zBack = Math.round(-12 - t * 8);
+        const col = y % 4 === 0 ? pal.plumageCream : primaryPlume;
+        box(point, s * 13 - 1, y, zBack, s * 13 + 1, y, zFront, col);
+      }
+    });
+
+    // Distal primary flight-feather tip (completes 3-fold articulated wing chain)
+    part(`wing_${side}_tip`, `wing_${side}_lower`, [s * 13, 38, -12], [s * 13 - 5, 24, -22], [s * 13 + 5, 43, -7], ({ point }) => {
+      for (let y = 26; y <= 41; y += 1) {
         const t = (52 - y) / 26;
         const zFront = Math.round(-6 - t * 6);
         const zBack = Math.round(-12 - t * 8);
@@ -671,12 +726,18 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.38, nightGlow: 0.15, moodTint: 'amber_raptor' }),
+  intelligenceTier: 'Medium',
+  emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']),
   creatureMeta: Object.freeze({
     rigCategory: 'avian_winged',
     sizeTier: 'medium',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'harpy',
+    eyeProfile: Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.38, nightGlow: 0.15, moodTint: 'amber_raptor' }),
+    intelligenceTier: 'Medium',
+    emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']),
     bodyProfile: Object.freeze({
       raceId: ASSET_ID,
       stature: 1.547,

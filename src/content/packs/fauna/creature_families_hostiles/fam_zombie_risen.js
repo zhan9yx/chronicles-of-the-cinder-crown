@@ -104,6 +104,76 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: false,
+  nightGlow: 0.72,
+  moodTint: Object.freeze([0.72, 0.88, 0.34]),
+});
+
+export const INTELLIGENCE_TIER = 'Instinct';
+
+export const EMERGENT_ACTIONS = Object.freeze([
+  'doze',
+  'sleep',
+  'flee_panic',
+]);
+
+const UP_AXIS = Object.freeze([0, 1, 0]);
+const FWD_AXIS = Object.freeze([0, 0, 1]);
+const BACK_AXIS = Object.freeze([0, 0, -1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, Number((-5 * VOXEL_SIZE_METERS).toFixed(5)), Number((3 * VOXEL_SIZE_METERS).toFixed(5))]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, Number((-5 * VOXEL_SIZE_METERS).toFixed(5)), Number((3 * VOXEL_SIZE_METERS).toFixed(5))]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'hand_l',
+      bone: 'arm_L_lower',
+      at: Object.freeze([0, -0.224, 0.112]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'hand_r',
+      bone: 'arm_R_lower',
+      at: Object.freeze([0, -0.208, 0.112]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'back_high',
+      bone: 'torso',
+      at: Object.freeze([0, 0.336, -0.144]),
+      up: UP_AXIS,
+      forward: BACK_AXIS,
+    }),
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, Number((2 * VOXEL_SIZE_METERS).toFixed(5)), Number((12 * VOXEL_SIZE_METERS).toFixed(5))]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+});
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   idle: 'guard',
@@ -284,14 +354,14 @@ function makeBoneSculptor(boneFn) {
     ];
     boneFn(name, parent, pivot, dims, anchor, (g) => {
       const [ox, oy, oz] = padLo;
-      const set = (x, y, z, col) => {
+      const set = (x, y, z, col, matKey = 1) => {
         const ix = Math.round(x);
         const iy = Math.round(y);
         const iz = Math.round(z);
         const c = typeof col === 'function' ? col(ix, iy, iz) : col;
-        if (c != null) g.set(ix - ox, iy - oy, iz - oz, c);
+        if (c != null) g.set(ix - ox, iy - oy, iz - oz, c, matKey);
       };
-      const box = (x0, y0, z0, x1, y1, z1, col) => {
+      const box = (x0, y0, z0, x1, y1, z1, col, matKey = 1) => {
         const ax0 = Math.round(Math.min(x0, x1));
         const ax1 = Math.round(Math.max(x0, x1));
         const ay0 = Math.round(Math.min(y0, y1));
@@ -303,12 +373,12 @@ function makeBoneSculptor(boneFn) {
             for (let z = az0; z <= az1; z += 1) {
               for (let x = ax0; x <= ax1; x += 1) {
                 const c = col(x, y, z);
-                if (c != null) g.set(x - ox, y - oy, z - oz, c);
+                if (c != null) g.set(x - ox, y - oy, z - oz, c, matKey);
               }
             }
           }
         } else {
-          g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, col);
+          g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, col, matKey);
         }
       };
       const clear = (x0, y0, z0, x1, y1, z1) => {
@@ -484,6 +554,7 @@ function buildZombieCryptShamblerRig(id, ctx = {}) {
     lodStep: 2,
     oral: ORAL_META,
     motionProfile: MOTION_PROFILE,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
     availableActions: AVAILABLE_ACTIONS,
     solve: solveZombiePose,
   });
@@ -698,7 +769,10 @@ function buildZombieCryptShamblerRig(id, ctx = {}) {
       const x1 = s < 0 ? -2 : 5;
       clear(x0, 98, 11, x1, 99, 14);
       box(x0, 98, 10, x1, 99, 10, EYE_HOLLOW_HEX);
-      set(s * 3, 98, 11, EYE_CLOUD_HEX);
+      set(s * 3, 98, 11, EYE_CLOUD_HEX, 'eye_cornea');
+      set(s * 3, 99, 11, EYE_CLOUD_HEX, 'eye_cornea');
+      box(x0, 100, 11, x1, 100, 12, fleshNecrotic, 'eyelid_skin');
+      box(x0, 97, 11, x1, 97, 12, fleshNecrotic, 'eyelid_skin');
     }
 
     // Decayed nasal bridge & exposed dark piriform cavity
@@ -1168,7 +1242,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['opaque_voxel']),
+    sharedMaterialKeys: Object.freeze(['opaque_voxel', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,
@@ -1190,7 +1264,11 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   creatureFamily: CREATURE_FAMILY,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentActions: EMERGENT_ACTIONS,
   creatureMeta: Object.freeze({
     rigCategory: 'biped',
     sizeTier: 'medium_humanoid',
@@ -1211,6 +1289,10 @@ export const ASSET_ENTRY = Object.freeze({
     sockets: SOCKETS,
     colliders: COLLIDERS,
     animateStates: AVAILABLE_ACTIONS,
+    motionFit: MOTION_FIT,
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentActions: EMERGENT_ACTIONS,
   }),
   combatStats: Object.freeze({
     level: 3,

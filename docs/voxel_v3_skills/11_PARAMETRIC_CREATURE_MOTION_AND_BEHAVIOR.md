@@ -610,3 +610,89 @@ const motionFit = {
 3. **统一有神眼部材质与程序驱动（新增第 15 通道 `eye` + 语义材质 ID `30`/`31`）**：
    - 生物建模不再把眼睛混在普通哑光体素中：眼球/瞳孔表面统一赋语义材质 **`eye_cornea`（ID `30`）**，眼睑赋 **`eyelid_skin`（ID `31`）**（见 [`semantic_material_table.json`](../../docs/architecture_research/semantic_material_table.json)）。
    - `voxel_atlas.gdshader` 自动为 ID `30` 施加低粗糙度湿润角膜（`ROUGHNESS=0.05`）、视角高光眼神光（catchlight）、由 `eye_pupil_dilation` 控制的夜间瞳孔扩张（猫科/夜行捕食者显著放大）、由 `eye_tint_color` / `eye_night_glow` 驱动的夜间反光层或狂暴/气急败坏红瞳，以及由 `eye_blink_closed` 驱动的平滑眨眼/打盹/闭眼睡眠，无需为 337+35 个生物逐个手写眼睛动画。
+
+## Turn 25 动作物理稳定性、解剖极性、17 大类专属动作与云端建模-动作职责边界
+
+基于全目录 371+ 生物与角色骨架的 30 Hz 实测取证审计（完整数据与核心外科补丁清单见 [13_creature_motion_forensic_audit.md](../architecture_research/13_creature_motion_forensic_audit.md)），本节确立面向原生 Rust (`action_vocab.rs`) + Godot 4.7 (`creature_animator.gd`) + 展馆与云端资产工厂的统一动作质量红线与 17 大类规范。
+
+### 1. 四条不可违反的动作物理与解剖铁律
+
+1. **接地待机零抖动铁律（Zero Idle Leg Jitter）**：
+   - 任何带承重腿的接地生物在 `idle` 期间，**承重骨盆 `pelvis` / `main` 垂直与横向必须保持绝对静止**（`idle_root_float_sink <= 3.0 mm`），严禁将呼吸位移或 `strideHz` 摆动写入承重骨盆而迫使腿部 IK 在伸直奇异点高频抽搐。
+   - 所有承重腿骨（`leg_*`）在接地 `idle` 下必须满足：`idle_leg_jitter_range <= 4.0°`、`idle_leg_jitter_velocity <= 25.0°/s`、`idle_knee_sign_flip == 0`（原生 Godot 驱动目标为 `<= 2.0°`）。
+   - 缓慢的体格自适应呼吸（`breathHz` 限定在 `0.28–0.55 Hz`，随体格增大而变慢）**只能施加在未承重上躯与附属骨**（`torso`/`chest`、`neck`/`neck_0..N`、`head`、`tail_0..N`、`ear_L/R`、静息翼）。
+2. **解剖极性与弯向守恒铁律（Anatomical Polarity & Zero Inversion）**：
+   - 驱动绑定骨架时必须依据绑定姿态 Rest 向量与原型元数据自动推断每条腿的屈曲极性 `bendSign`：
+     - **`bendSign = +1`**：人形膝（`humanoid`）、跖行兽与四足前肢腕节（小腿向后折、膝盖向前凸）。
+     - **`bendSign = -1`**：鸟类/飞龙踝膝（`avian` / `avian_winged` / `winged_drake`）、趾行双足（`digitigrade_biped`，如狼人/羊蹄人/豺狼人/狗头人）及四足后肢飞节（`BL`/`BR`）。
+   - 支撑相与摆动相必须保持同一弯向符号，严禁跨帧或跨相翻号（`knee_whiplash_inversion == 0`）。
+   - **肘关节绝不反折**：所有前臂 `arm_L_lower` / `arm_R_lower` 仅允许向前负向屈曲（`rx <= 0`），正向反折红线为 `elbow_backward_bend <= +3.0°`。
+   - **严禁鸟类误用 `preset: 'humanoid'`**：一切鸟类与翼足生物必须使用 `preset: 'avian'` 或 `'digitigrade_biped'`，不得套用人类前屈膝预设。
+3. **体格归一化与形态专属战斗铁律（Height-Normalized Offsets & Mass-Scaled Tempo）**：
+   - 禁止在动作曲线中写死米制根部偏移（如 `-0.11 m` 下蹲、`+0.52 m` 前冲）。所有垂直落幅与前冲位移必须按实测 `bodyHeightM` 与 `bodyLengthM` 归一化：攻击蓄力/扑击期间垂直最低点必须满足 `dy >= -0.20 * H`（原生引擎收紧至 `-0.14 * H`），水平突进满足 `|dz| <= 1.25 * L`，彻底杜绝 0.12 m 树蛙/0.21 m 麻雀攻击钻地。
+   - 质量节奏缩放系数统一为 `massScale = clamp((bodyHeightM * bodyLengthM)^0.28, 0.5, 2.2)`，驱动攻击前摇/出招/回收与步频（例如食人魔前摇时长必须 `>= 1.45×` 哥布林，彻底消灭跨体型同速模板坍缩；跨大类攻击轨迹余弦相似度 `< 0.90`）。
+   - **`attack_charge` 必须驱动真实奔跑腿部**（腿部摆幅 `>= 15°`），严禁复用 `idle` 基底导致僵直腿悬空滑行。
+   - **禁止有角/有蹄食草动物误配 `preset: 'heavy'`**：`HeavyStrike`（人立熊掌拍击）仅限熊科/重型掌击怪，牛/羊/鹿/犀牛/野猪必须使用 `ungulate` + `HornButt` / `AntlerGore` / `TuskGore`。
+   - **真实鸟类梳羽 `preen` 独立于 `fan` 与 `idle`**：`preen` 必须执行单侧抬翼微展、颈头下俯并回转探向翼面、喙部细碎开合与羽毛微颤（`wingDiff >= 10° && headNeckDiff >= 15°`），严禁与对称威慑展翼 `fan` 或待机 `idle` 混同。
+4. **翼绑定契约与云端建模-动作职责边界（Model-vs-Motion Separation）**：
+   - **翼绑定声明 `wingBind: 'folded' | 'spread'`**：
+     - 雕塑态已收拢贴身的鸟类/禽类必须声明 `wingBind: 'folded'`，驱动层待机只施微幅呼吸与轻颤，**严禁再对已折翼叠 `-2.48 rad`（`-142°`）导致腕骨穿插胸腔**（`idle wrist |rz| <= 45°`）；振翅 `fly_flap` 时展开全幅翼弧（`range >= 25°`）。
+     - 雕塑态展开双翼的猛禽/飞龙声明 `wingBind: 'spread'`，落地时平滑折回安全角。
+   - **模型作者只交几何与纯数据元数据，严禁手写主运动循环**：
+     - 资产条目声明 `motionProfile`（含 `archetype`、`wingBind`、`attackStyle`、`idle`）、`motionFit`（含正确 `preset: 'avian' | 'digitigrade_biped' | 'ungulate' | 'canid' | 'plantigrade' | 'heavy' | 'humanoid' | 'gel'` 与可选 `bendSign`）、标准语义骨链与局部轴限位。
+     - **严禁在素材文件的 `solve()` 回调中手写 `walk`/`run`/`attack`/`idle` 腿部或骨盆主循环**；`solve()` 仅允许极少数无承重附属件次级摆动（耳穗、垂髯、冠羽等 `signatureOverrides`），并接受单次 `commitJoint` 限位裁决。
+   - **云端打包前强制门禁**：每个生物资产波次在云端离线渲染多角度图 + 识图审查的同时，**必须运行自动化动作门禁**：
+     - 单件/波次实测：`node scripts/engineering/check-motion-quality.mjs --entry <id>`
+     - 基准 12 物种回归：`node scripts/engineering/check-motion-quality.mjs --sample --json`
+     - 跨引擎 127 活动 / 45 原语一致性：`node scripts/engineering/check-motion-quality.mjs --parity-only`
+
+```js
+// Turn 25 生物描述符推荐声明样例（鸟类 + 正确 avian 预设 + folded 翼绑定）
+const motionProfile = {
+  archetype: 'avian_winged',
+  wingBind: 'folded',
+  attackStyle: 'beak_peck_spur',
+  idle: 'preen',
+};
+const motionFit = {
+  version: 1,
+  preset: 'avian',
+  bendSign: -1,
+  contacts: [
+    { id: 'L', chain: ['leg_L_upper', 'leg_L_lower', 'foot_L'], at: [0, -0.02, 0], up: [0, 1, 0], forward: [0, 0, 1] },
+    { id: 'R', chain: ['leg_R_upper', 'leg_R_lower', 'foot_R'], at: [0, -0.02, 0], up: [0, 1, 0], forward: [0, 0, 1] },
+  ],
+  anchors: [
+    { id: 'muzzle', bone: 'head', at: [0, -0.01, 0.09], up: [0, 1, 0], forward: [0, 0, 1] },
+  ],
+};
+```
+
+### 2. 17 大类（Clades）生活/社交与形态战斗总矩阵
+
+以下 17 大类与 `rust/seed_core/src/action_vocab.rs`（`CreatureClade` / `AttackStyle` / `CLADE_LIFE_CUES`）及 `godot/scripts/creature_animator.gd` 保持 1:1 精确同步；`family_intelligence_tier()` 与 `FamilyBindings.js` / 展馆一致（明确排除 `dragonfly -> Instinct`，纠正 `bandit -> High`、`troll`/`catfolk`/`goatman`/`minotaur`/`satyr -> Medium`、`chicken`/`duck`/`sparrow`/`sheep`/`pig`/`cattle`/`frog -> Low`）。
+
+| # | 大类 (`CreatureClade`) | 代表物种/族群 | 默认智力档 | 腿极性 `bendSign` | 主形态攻击 (`AttackStyle`) | 专属生活/社交原语（含通用睡眠/恐慌门控） |
+|---:|---|---|---|---:|---|---|
+| 1 | `Canid` | 灰狼、狐狸、猎犬、座狼 | `Low` | `+1`前 / `-1`后 | `CanidLungeBite` | `pack_howl`, `play_bow`, `paw_lick_groom`, `tail_swish` |
+| 2 | `Feline` | 家猫、雪豹、虎、狮、猞猁 | `Low` | `+1`前 / `-1`后 | `FelinePounceRake` | `hiss_arch_back`, `paw_lick_groom`, `sun_bask`, `tail_swish` |
+| 3 | `Ursine` | 棕熊、苔背熊、枭熊 | `Low` | `+1` | `BearMaul` | `bipedal_stand_roar`, `paw_lick_groom` |
+| 4 | `Cervid` | 梅花鹿、林鹿、麋鹿 | `Low` | `+1`前 / `-1`后 | `AntlerGore` | `antler_display`, `ruminate_cud`, `hoof_paw_ground`, `tail_swish` |
+| 5 | `Equine` | 战马、斑马、毛驴、骡、骆驼 | `Low` | `+1`前 / `-1`后 | `HoofKick` | `hoof_paw_ground`, `dust_bathe`, `tail_swish` |
+| 6 | `BovidCaprine` | 耕牛、水牛、绵羊、山羊、犀牛 | `Low` | `+1`前 / `-1`后 | `HornButt` | `ruminate_cud`, `hoof_paw_ground`, `tail_swish` |
+| 7 | `Suine` | 野猪、家猪、幼猪 | `Low` | `+1`前 / `-1`后 | `TuskGore` | `snout_root_soil`, `dust_bathe`, `hoof_paw_ground` |
+| 8 | `SmallMammal` | 野兔、巨鼠、松鼠、刺猬、浣熊 | `Low` | `+1`前 / `-1`后 | `NimbleStab` | `paw_lick_groom`, `dust_bathe`, `sun_bask` |
+| 9 | `AvianGround` | 麻雀、家鸡、野鸭、灰鹤、渡鸦 | `Low` | `-1` | `BeakPeckSpur` | `preen`, `rooster_crow`, `dust_bathe` |
+| 10 | `AvianRaptor` | 鹰隼、枭、狮鹫、鹰身女妖、飞龙、巨蝠 | `Low`/`Medium` | `-1` | `RaptorTalonDive` | `preen`, `cackle_taunt`（鹰身女妖）/ `sun_bask` |
+| 11 | `ReptileAquatic` | 真龙、蛇、蜥蜴、龟、溪鱼、鲸、食人花 | `Instinct`/`Low`/`High` | `+1`/轴波 | `TailWhip` | `sun_bask`, `tail_swish` |
+| 12 | `Amphibian` | 青蛙、树蛙、蟾蜍、蝾螈 | `Low` | `+1` | `TongueSnap` | `throat_sac_croak`, `sun_bask` |
+| 13 | `ArachnidArthropod` | 洞穴蜘蛛、沙蟹、蝎、甲虫、蜻蜓 | `Instinct` | 节肢外展 | `SpiderFangStab` | `web_weave`（蜘蛛） |
+| 14 | `SlimeEthereal` | 史莱姆、幽灵、火/冰元素、水母 | `Instinct` | 无腿浮核 | `SlimeBodySlam` | `doze`, `sleep`, `flee_panic`（拒 `dance`/`tantrum`） |
+| 15 | `Undead` | 骷髅、僵尸、食尸鬼、活动板甲、宝箱怪 | `Instinct` | `+1` | `ShieldBash` / `ClubOverhead` | `bone_rattle_idle`（拒 `dance`/`tantrum`） |
+| 16 | `TribalHumanoid` | 哥布林、狗头人、猫人、蜥蜴人、羊角人、狼人、盗匪、人/精/矮/吸血鬼 | `Medium`/`High` | `+1`（趾行 `-1`） | `NimbleStab` / `ShieldBash` | `bicker_quarrel`, `cackle_taunt`, `dance`, `tantrum` |
+| 17 | `BruteColossus` | 食人魔、巨魔、兽人、猪头人、牛头人、树人、魔像 | `Medium`（魔像 `Instinct`） | `+1` | `ClubOverhead` | `chest_beat_roar`, `bicker_quarrel`, `dance`, `tantrum` |
+
+### 3. 跨引擎 127 活动 / 45 原语一致性门槛
+
+- `ActivityMatrix.js` 全部 49 族、**127** 种生态活动在 `rust/seed_core/src/action_vocab.rs` 中必须实现 **127/127** 确定性映射且 **0 项漏入通用 `ActionChannel::Additive`**。
+- `ActivityMatrix.js` 全部 **45** 种基础/条件原语（含此前缺失的 `check`、`chew`、`hang`、`ruminate`、`scratch`、`unload`、`wake`、`weave`、`yield`）、**25** 种大类生活/情绪原语与 **16** 种形态攻击曲线在 `godot/scripts/creature_animator.gd` 中必须实现 **100% 显式分支、0 通用回退泄漏**，由 `node scripts/engineering/check-motion-quality.mjs --parity-only` 与 `godot --headless --path godot --script res://tests/wp_eye_action_outfit_check.gd` 双门禁永久锁定。

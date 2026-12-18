@@ -1,8 +1,10 @@
-//! 49-family emergent creature action vocabulary mapping 43+ emergent primitives,
-//! extended life/emotion primitives (`doze`, `sleep`, `dance`, `tantrum`, `flee_panic`),
-//! intelligence-tier gating, AI action transition chaining, and procedural eye/pupil/blink
-//! state onto 15 orthogonal anatomical/behavioral action channels without collapsing
-//! back to generic `idle` or `walk` placeholders.
+//! 49-family emergent creature action vocabulary mapping all 43 base emergent primitives,
+//! all 127 `ActivityMatrix` ecological activities (0 generic `Additive` leaks), extended
+//! life/emotion primitives (`doze`, `sleep`, `dance`, `tantrum`, `flee_panic`), full
+//! 17-clade life/social & morphological combat repertoire (16 `AttackStyle` variants with
+//! mass-scaled tempo and height-normalized offsets), intelligence-tier & anatomy gating,
+//! AI action transition chaining, and procedural eye/pupil/blink state onto 15 orthogonal
+//! anatomical/behavioral action channels without collapsing back to generic `idle` or `walk`.
 
 use crate::combat_tactics::IntelligenceTier;
 use serde::{Deserialize, Serialize};
@@ -47,6 +49,218 @@ impl ActionChannel {
             Self::Environment => "environment",
             Self::Eye => "eye",
         }
+    }
+}
+
+/// Seventeen biological & morphological creature clades governing life cues,
+/// anatomical polarity, and combat attack style separation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum CreatureClade {
+    Canid,
+    Feline,
+    Ursine,
+    Cervid,
+    Equine,
+    BovidCaprine,
+    Suine,
+    SmallMammal,
+    AvianGround,
+    AvianRaptor,
+    ReptileAquatic,
+    Amphibian,
+    ArachnidArthropod,
+    SlimeEthereal,
+    Undead,
+    TribalHumanoid,
+    BruteColossus,
+}
+
+impl CreatureClade {
+    /// All 17 clades in canonical order.
+    pub const ALL: [Self; 17] = [
+        Self::Canid,
+        Self::Feline,
+        Self::Ursine,
+        Self::Cervid,
+        Self::Equine,
+        Self::BovidCaprine,
+        Self::Suine,
+        Self::SmallMammal,
+        Self::AvianGround,
+        Self::AvianRaptor,
+        Self::ReptileAquatic,
+        Self::Amphibian,
+        Self::ArachnidArthropod,
+        Self::SlimeEthereal,
+        Self::Undead,
+        Self::TribalHumanoid,
+        Self::BruteColossus,
+    ];
+
+    /// Canonical snake_case clade identifier.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Canid => "canid",
+            Self::Feline => "feline",
+            Self::Ursine => "ursine",
+            Self::Cervid => "cervid",
+            Self::Equine => "equine",
+            Self::BovidCaprine => "bovid_caprine",
+            Self::Suine => "suine",
+            Self::SmallMammal => "small_mammal",
+            Self::AvianGround => "avian_ground",
+            Self::AvianRaptor => "avian_raptor",
+            Self::ReptileAquatic => "reptile_aquatic",
+            Self::Amphibian => "amphibian",
+            Self::ArachnidArthropod => "arachnid_arthropod",
+            Self::SlimeEthereal => "slime_ethereal",
+            Self::Undead => "undead",
+            Self::TribalHumanoid => "tribal_humanoid",
+            Self::BruteColossus => "brute_colossus",
+        }
+    }
+}
+
+/// Sixteen morphologically distinct combat attack styles preventing cross-clade template collapse
+/// (e.g., horned cattle use `HornButt` instead of `BearMaul`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AttackStyle {
+    AntlerGore,
+    HornButt,
+    HoofKick,
+    BearMaul,
+    CanidLungeBite,
+    FelinePounceRake,
+    TuskGore,
+    BeakPeckSpur,
+    RaptorTalonDive,
+    SpiderFangStab,
+    TongueSnap,
+    SlimeBodySlam,
+    TailWhip,
+    ClubOverhead,
+    NimbleStab,
+    ShieldBash,
+}
+
+impl AttackStyle {
+    /// All 16 morphological attack styles.
+    pub const ALL: [Self; 16] = [
+        Self::AntlerGore,
+        Self::HornButt,
+        Self::HoofKick,
+        Self::BearMaul,
+        Self::CanidLungeBite,
+        Self::FelinePounceRake,
+        Self::TuskGore,
+        Self::BeakPeckSpur,
+        Self::RaptorTalonDive,
+        Self::SpiderFangStab,
+        Self::TongueSnap,
+        Self::SlimeBodySlam,
+        Self::TailWhip,
+        Self::ClubOverhead,
+        Self::NimbleStab,
+        Self::ShieldBash,
+    ];
+
+    /// Canonical snake_case identifier for Godot/JS bridge dispatch.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::AntlerGore => "antler_gore",
+            Self::HornButt => "horn_butt",
+            Self::HoofKick => "hoof_kick",
+            Self::BearMaul => "bear_maul",
+            Self::CanidLungeBite => "canid_lunge_bite",
+            Self::FelinePounceRake => "feline_pounce_rake",
+            Self::TuskGore => "tusk_gore",
+            Self::BeakPeckSpur => "beak_peck_spur",
+            Self::RaptorTalonDive => "raptor_talon_dive",
+            Self::SpiderFangStab => "spider_fang_stab",
+            Self::TongueSnap => "tongue_snap",
+            Self::SlimeBodySlam => "slime_body_slam",
+            Self::TailWhip => "tail_whip",
+            Self::ClubOverhead => "club_overhead",
+            Self::NimbleStab => "nimble_stab",
+            Self::ShieldBash => "shield_bash",
+        }
+    }
+
+    /// Canonical primitive key emitted when resolving a clade primary attack.
+    pub fn attack_primitive(self) -> &'static str {
+        match self {
+            Self::AntlerGore => "attack_antler_gore",
+            Self::HornButt => "attack_horn_butt",
+            Self::HoofKick => "attack_hoof_kick",
+            Self::BearMaul => "attack_bear_maul",
+            Self::CanidLungeBite => "attack_canid_lunge_bite",
+            Self::FelinePounceRake => "attack_feline_pounce_rake",
+            Self::TuskGore => "attack_tusk_gore",
+            Self::BeakPeckSpur => "attack_beak_peck_spur",
+            Self::RaptorTalonDive => "attack_raptor_talon_dive",
+            Self::SpiderFangStab => "attack_spider_fang_stab",
+            Self::TongueSnap => "attack_tongue_snap",
+            Self::SlimeBodySlam => "attack_slime_body_slam",
+            Self::TailWhip => "attack_tail_whip",
+            Self::ClubOverhead => "attack_club_overhead",
+            Self::NimbleStab => "attack_nimble_stab",
+            Self::ShieldBash => "attack_shield_bash",
+        }
+    }
+
+    /// Unscaled base `(windup_sec, strike_sec, recovery_sec, lunge_frac, drop_frac)`.
+    /// Multiplied by `mass_scale` (for timing) and `body_length_m`/`body_height_m` (for offsets).
+    pub fn base_kinematics(self) -> (f32, f32, f32, f32, f32) {
+        match self {
+            Self::AntlerGore => (0.42, 0.22, 0.44, 0.34, 0.08),
+            Self::HornButt => (0.46, 0.20, 0.48, 0.30, 0.09),
+            Self::HoofKick => (0.34, 0.16, 0.40, 0.16, 0.06),
+            Self::BearMaul => (0.52, 0.24, 0.56, 0.28, 0.05),
+            Self::CanidLungeBite => (0.30, 0.16, 0.36, 0.42, 0.10),
+            Self::FelinePounceRake => (0.32, 0.18, 0.34, 0.48, 0.12),
+            Self::TuskGore => (0.36, 0.18, 0.40, 0.36, 0.10),
+            Self::BeakPeckSpur => (0.24, 0.12, 0.28, 0.26, 0.06),
+            Self::RaptorTalonDive => (0.34, 0.18, 0.38, 0.46, 0.05),
+            Self::SpiderFangStab => (0.26, 0.14, 0.30, 0.28, 0.08),
+            Self::TongueSnap => (0.22, 0.11, 0.26, 0.22, 0.08),
+            Self::SlimeBodySlam => (0.44, 0.22, 0.46, 0.30, 0.10),
+            Self::TailWhip => (0.38, 0.20, 0.42, 0.18, 0.06),
+            Self::ClubOverhead => (0.56, 0.24, 0.58, 0.24, 0.08),
+            Self::NimbleStab => (0.26, 0.13, 0.28, 0.32, 0.07),
+            Self::ShieldBash => (0.36, 0.18, 0.38, 0.26, 0.06),
+        }
+    }
+}
+
+/// Complete morphological, dimensional, combat, and life-cue profile for a creature family.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CladeProfile {
+    pub clade: CreatureClade,
+    pub attack_style: AttackStyle,
+    pub intelligence_tier: IntelligenceTier,
+    pub body_height_m: f32,
+    pub body_length_m: f32,
+    pub mass_scale: f32,
+    pub windup_sec: f32,
+    pub strike_sec: f32,
+    pub recovery_sec: f32,
+    pub lunge_fraction: f32,
+    pub lunge_m: f32,
+    pub max_windup_drop_frac: f32,
+    pub max_windup_drop_m: f32,
+    pub breath_hz: f32,
+    /// `+1` for human knee / plantigrade / quadruped foreleg; `-1` for avian intertarsal / digitigrade hock.
+    pub leg_bend_sign: i8,
+    pub has_wings: bool,
+    pub has_tail: bool,
+    pub has_horns_or_antlers: bool,
+    pub life_cues: Vec<String>,
+}
+
+impl CladeProfile {
+    /// Returns `true` if `cue` is part of this clade's permitted life/social repertoire.
+    pub fn has_life_cue(&self, cue: &str) -> bool {
+        self.life_cues.iter().any(|item| item == cue)
     }
 }
 
@@ -129,8 +343,168 @@ pub const EXTENDED_EMERGENT_PRIMITIVES: [&str; 5] = [
     "flee_panic",
 ];
 
+/// Full 25 clade-specific life, social, grooming, display, and emotion cues across all 17 clades.
+pub const CLADE_LIFE_CUES: [&str; 25] = [
+    "preen",
+    "play_bow",
+    "hiss_arch_back",
+    "rooster_crow",
+    "pack_howl",
+    "ruminate_cud",
+    "snout_root_soil",
+    "dust_bathe",
+    "bipedal_stand_roar",
+    "antler_display",
+    "throat_sac_croak",
+    "web_weave",
+    "bone_rattle_idle",
+    "bicker_quarrel",
+    "cackle_taunt",
+    "chest_beat_roar",
+    "tail_swish",
+    "sun_bask",
+    "paw_lick_groom",
+    "hoof_paw_ground",
+    "doze",
+    "sleep",
+    "dance",
+    "tantrum",
+    "flee_panic",
+];
+
+/// All 127 unique activities declared across all 49 families in `src/ai/ecology/families/ActivityMatrix.js`.
+pub const ACTIVITY_MATRIX_ACTIVITIES: [&str; 127] = [
+    "adhere",
+    "alert",
+    "ambush",
+    "approach",
+    "avoid",
+    "avoid_heat",
+    "avoid_light",
+    "bask",
+    "bite",
+    "blocked",
+    "bow_draw",
+    "brace",
+    "browse",
+    "burrow",
+    "care",
+    "carry",
+    "charge",
+    "chat",
+    "climb",
+    "command",
+    "compete",
+    "confront",
+    "contest_food",
+    "counter",
+    "crowd",
+    "dabble",
+    "detour",
+    "dig",
+    "disguise_check",
+    "dispatch",
+    "dispute",
+    "dive",
+    "dormant",
+    "drift",
+    "drink",
+    "drive_off",
+    "emerge",
+    "evade",
+    "feed",
+    "flank",
+    "flock",
+    "flush",
+    "follow",
+    "follow_sound",
+    "forage",
+    "gather",
+    "glide",
+    "graze",
+    "greet",
+    "groom",
+    "guard",
+    "guard_cub",
+    "guard_food",
+    "guard_nest",
+    "guard_retreat",
+    "hang",
+    "haul",
+    "hide",
+    "hold",
+    "horn",
+    "huddle",
+    "hunt",
+    "inspect_bright",
+    "investigate",
+    "investigate_sound",
+    "investigate_track",
+    "jump",
+    "land",
+    "lay",
+    "listen",
+    "lost",
+    "lurk",
+    "maintain_bell",
+    "molt",
+    "mouse",
+    "muster",
+    "offer_share",
+    "parley",
+    "parley_tell",
+    "patrol",
+    "peck",
+    "plow",
+    "preen",
+    "protect",
+    "rebound",
+    "recall",
+    "refuse",
+    "regroup",
+    "rest",
+    "retreat",
+    "return",
+    "ridden",
+    "roost",
+    "root",
+    "ruminate",
+    "scatter",
+    "scavenge",
+    "scratch",
+    "search",
+    "share_food",
+    "shelter",
+    "shield_guard",
+    "sift",
+    "sleep",
+    "sniff",
+    "soothe",
+    "sound_alert",
+    "stalk",
+    "startle",
+    "swim",
+    "threat_display",
+    "track",
+    "trot",
+    "unload",
+    "upstream",
+    "veer",
+    "wade",
+    "wait",
+    "wake",
+    "walk",
+    "wallow",
+    "wander",
+    "warn",
+    "weave",
+    "web_vibration",
+    "yield",
+    "yield_food",
+];
+
 /// Explicit capability rejection reason when an organism cannot legally perform
-/// a requested emergent primitive (e.g., mindless beast asked to dance).
+/// a requested emergent primitive (e.g., mindless beast asked to dance or wolf asked to preen).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ActionRejectReason {
     IneligibleIntelligence {
@@ -194,7 +568,7 @@ pub struct EyeState {
     pub night_glow: f32,
 }
 
-/// Stateless resolver for emergent creature primitives and ecological activities.
+/// Stateless resolver for emergent creature primitives, 17-clade profiles, and ecological activities.
 pub struct ActionVocabulary;
 
 impl ActionVocabulary {
@@ -216,57 +590,414 @@ impl ActionVocabulary {
         all
     }
 
-    /// Derives the default intelligence tier of a creature family for action gating.
+    /// Returns all 25 clade-specific life, social, display, and emotion cues.
+    pub fn clade_life_cues() -> &'static [&'static str] {
+        &CLADE_LIFE_CUES
+    }
+
+    /// Returns all 127 unique activities from `ActivityMatrix.js`.
+    pub fn activity_matrix_activities() -> &'static [&'static str] {
+        &ACTIVITY_MATRIX_ACTIVITIES
+    }
+
+    /// Computes normalized mass scale `(height_m * length_m).powf(0.28)` clamped to `[0.5, 2.2]`.
+    pub fn compute_mass_scale(body_height_m: f32, body_length_m: f32) -> f32 {
+        let h = if body_height_m.is_finite() { body_height_m.max(0.05) } else { 1.0 };
+        let l = if body_length_m.is_finite() { body_length_m.max(0.05) } else { 1.0 };
+        let raw = (h * l).powf(0.28);
+        round3(raw.clamp(0.5, 2.2))
+    }
+
+    /// Derives the default intelligence tier of a creature family for action gating,
+    /// aligned 1:1 with `FamilyBindings.js` and `Turn24ShowcaseExtensions.js`.
     pub fn family_intelligence_tier(family_id: &str) -> IntelligenceTier {
         let f = normalize_token(family_id);
-        if f.contains("human")
-            || f.contains("elf")
-            || f.contains("dwarf")
-            || f.contains("vampire")
-            || f.contains("dryad")
-            || f.contains("dragonkin")
-            || f.contains("dragon")
+        if f.is_empty() {
+            return IntelligenceTier::Instinct;
+        }
+
+        // 1. Explicit instinct overrides (undead, oozes, constructs, spiders, dragonflies)
+        if contains_any(
+            &f,
+            &[
+                "dragonfly",
+                "slime",
+                "ooze",
+                "skeleton",
+                "zombie",
+                "ghoul",
+                "wraith",
+                "specter",
+                "ghost",
+                "spider",
+                "elemental",
+                "golem",
+                "construct",
+                "living_plate",
+                "plate_armor",
+                "colossus",
+                "mimic",
+                "mandrake",
+            ],
+        ) {
+            return IntelligenceTier::Instinct;
+        }
+
+        // 2. High-intelligence sapient humanoids, bandits, vampires, dryads, dragonkin, true dragons
+        if contains_any(
+            &f,
+            &[
+                "humanoid",
+                "human",
+                "elf",
+                "dwarf",
+                "vampire",
+                "dryad",
+                "dragonkin",
+                "dragonborn",
+                "bandit",
+                "halfling",
+                "gnome",
+                "tiefling",
+                "goliath",
+                "aasimar",
+                "knight",
+                "mage",
+                "scholar",
+                "villager",
+                "merchant",
+                "pirate",
+                "monk",
+                "assassin",
+                "cleric",
+                "paladin",
+                "archer",
+                "raider_human",
+            ],
+        ) || (f.contains("dragon")
+            && !f.contains("drake")
+            && !f.contains("wyvern")
+            && !f.contains("dragonfly"))
         {
-            IntelligenceTier::High
-        } else if f.contains("goblin")
-            || f.contains("kobold")
-            || f.contains("orc")
-            || f.contains("boarfolk")
-            || f.contains("lizardfolk")
-            || f.contains("werewolf")
-            || f.contains("antfolk")
-            || f.contains("gnoll")
-            || f.contains("ogre")
-            || f.contains("harpy")
-            || f.contains("treant")
+            return IntelligenceTier::High;
+        }
+
+        // 3. Medium-intelligence tribal/camp sapient creatures (excluding giant wild beasts)
+        let is_giant_beast = contains_any(
+            &f,
+            &[
+                "giant_bat",
+                "giant_rat",
+                "giant_crab",
+                "giant_beetle",
+                "giant_frog",
+                "giant_toad",
+                "giant_snail",
+                "giant_wasp",
+                "giant_ant",
+                "giant_bee",
+                "giant_moth",
+                "giant_snake",
+                "giant_serpent",
+                "giant_boar",
+                "giant_wolf",
+                "giant_bear",
+                "giant_eagle",
+                "giant_owl",
+                "giant_fish",
+                "giant_turtle",
+            ],
+        );
+        if contains_any(
+            &f,
+            &[
+                "goblin",
+                "kobold",
+                "orc",
+                "boarfolk",
+                "lizardfolk",
+                "catfolk",
+                "werewolf",
+                "antfolk",
+                "gnoll",
+                "ogre",
+                "harpy",
+                "treant",
+                "goatman",
+                "troll",
+                "minotaur",
+                "centaur",
+                "satyr",
+                "myconid",
+                "gargoyle",
+                "cyclops",
+                "imp",
+                "triton",
+                "mermaid",
+            ],
+        ) || (!is_giant_beast && has_word_token(&f, "giant"))
         {
-            IntelligenceTier::Medium
-        } else if f.contains("wolf")
-            || f.contains("warg")
-            || f.contains("fox")
-            || f.contains("cat")
-            || f.contains("hound")
-            || f.contains("dog")
-            || f.contains("bear")
-            || f.contains("horse")
-            || f.contains("donkey")
-            || f.contains("deer")
-            || f.contains("boar")
-            || f.contains("goat")
-            || f.contains("wyvern")
-            || f.contains("griffin")
-            || f.contains("drake")
-            || f.contains("raven")
-            || f.contains("crow")
+            return IntelligenceTier::Medium;
+        }
+
+        // 4. Instinct critters (insects, crustaceans, fish, plants, mollusks)
+        if contains_any(
+            &f,
+            &[
+                "arachnid",
+                "crab",
+                "scorpion",
+                "beetle",
+                "mantis",
+                "wasp",
+                "trout",
+                "carp",
+                "salmon",
+                "mackerel",
+                "shark",
+                "koi",
+                "fish",
+                "jellyfish",
+                "medusa",
+                "snail",
+                "worm",
+                "leech",
+                "spore",
+                "fungus",
+                "plant",
+                "vine",
+                "insect",
+                "moth",
+                "butterfly",
+                "firefly",
+            ],
+        ) || has_word_token(&f, "bee")
+            || has_word_token(&f, "ant")
         {
-            IntelligenceTier::Low
-        } else {
-            IntelligenceTier::Instinct
+            return IntelligenceTier::Instinct;
+        }
+
+        // 5. Low-intelligence warm-blooded/avian/amphibian/reptilian beasts & livestock
+        if contains_any(
+            &f,
+            &[
+                "wolf",
+                "warg",
+                "fox",
+                "cat",
+                "leopard",
+                "tiger",
+                "lion",
+                "lynx",
+                "panther",
+                "hound",
+                "dog",
+                "husky",
+                "retriever",
+                "shepherd",
+                "bear",
+                "horse",
+                "stallion",
+                "mare",
+                "pony",
+                "donkey",
+                "burro",
+                "camel",
+                "mule",
+                "deer",
+                "stag",
+                "elk",
+                "moose",
+                "boar",
+                "pig",
+                "goat",
+                "sheep",
+                "ram",
+                "ox",
+                "cow",
+                "cattle",
+                "bull",
+                "buffalo",
+                "bison",
+                "mammoth",
+                "elephant",
+                "rhino",
+                "wyvern",
+                "griffin",
+                "drake",
+                "cockatrice",
+                "roc",
+                "raven",
+                "crow",
+                "hawk",
+                "falcon",
+                "eagle",
+                "owl",
+                "pigeon",
+                "dove",
+                "parakeet",
+                "duck",
+                "goose",
+                "hen",
+                "rooster",
+                "chicken",
+                "crane",
+                "sparrow",
+                "songbird",
+                "swan",
+                "bird",
+                "avian",
+                "bat",
+                "rat",
+                "mouse",
+                "hare",
+                "rabbit",
+                "squirrel",
+                "chipmunk",
+                "badger",
+                "otter",
+                "ferret",
+                "hedgehog",
+                "raccoon",
+                "turtle",
+                "terrapin",
+                "tortoise",
+                "frog",
+                "toad",
+                "lizard",
+                "salamander",
+                "croc",
+                "snake",
+                "serpent",
+                "whale",
+                "dolphin",
+                "seal",
+                "chimera",
+                "behemoth",
+                "hydra",
+                "strider",
+                "featherbeast",
+                "mount",
+                "beast",
+            ],
+        ) {
+            return IntelligenceTier::Low;
+        }
+
+        IntelligenceTier::Instinct
+    }
+
+    /// Resolves the biological clade, default morphological dimensions, mass scale,
+    /// attack style, anatomical bend polarity, and allowed life/social cues for a family.
+    pub fn clade_profile(family_id: &str) -> CladeProfile {
+        let f = normalize_token(family_id);
+        let tier = Self::family_intelligence_tier(&f);
+        let clade = classify_clade(&f);
+        let attack_style = resolve_attack_style(&f, clade);
+        let (body_height_m, body_length_m) = default_family_dimensions(&f, clade);
+        Self::build_clade_profile_with_dimensions(&f, clade, attack_style, tier, body_height_m, body_length_m)
+    }
+
+    /// Builds a [`CladeProfile`] using measured skeleton `body_height_m` and `body_length_m`.
+    pub fn clade_profile_with_dimensions(
+        family_id: &str,
+        body_height_m: f32,
+        body_length_m: f32,
+    ) -> CladeProfile {
+        let f = normalize_token(family_id);
+        let tier = Self::family_intelligence_tier(&f);
+        let clade = classify_clade(&f);
+        let attack_style = resolve_attack_style(&f, clade);
+        Self::build_clade_profile_with_dimensions(&f, clade, attack_style, tier, body_height_m, body_length_m)
+    }
+
+    fn build_clade_profile_with_dimensions(
+        norm_family: &str,
+        clade: CreatureClade,
+        attack_style: AttackStyle,
+        intelligence_tier: IntelligenceTier,
+        raw_height_m: f32,
+        raw_length_m: f32,
+    ) -> CladeProfile {
+        let body_height_m = if raw_height_m.is_finite() { raw_height_m.max(0.08) } else { 1.0 };
+        let body_length_m = if raw_length_m.is_finite() { raw_length_m.max(0.08) } else { 1.0 };
+        let mass_scale = Self::compute_mass_scale(body_height_m, body_length_m);
+        let (base_w, base_s, base_r, lunge_frac, drop_frac) = attack_style.base_kinematics();
+
+        let windup_sec = round3((base_w * mass_scale).clamp(0.14, 1.85));
+        let strike_sec = round3((base_s * mass_scale.powf(0.65)).clamp(0.09, 0.70));
+        let recovery_sec = round3((base_r * mass_scale).clamp(0.18, 1.80));
+        let clamped_drop_frac = drop_frac.clamp(0.02, 0.16);
+        let lunge_m = round3((lunge_frac * body_length_m).clamp(0.02, 2.40));
+        let max_windup_drop_m = round3(clamped_drop_frac * body_height_m);
+        let breath_hz = round3((0.46 / mass_scale.powf(0.45)).clamp(0.28, 0.55));
+
+        let has_wings = matches!(clade, CreatureClade::AvianGround | CreatureClade::AvianRaptor)
+            || contains_any(norm_family, &["wyvern", "dragon", "drake", "griffin", "harpy", "bat", "dragonfly", "moth", "wasp", "butterfly", "bee", "gargoyle"])
+            && !norm_family.contains("dragonkin");
+        let has_tail = !matches!(clade, CreatureClade::Amphibian | CreatureClade::SlimeEthereal | CreatureClade::Undead | CreatureClade::ArachnidArthropod)
+            && !contains_any(norm_family, &["human", "elf", "dwarf", "bandit", "goblin", "orc", "ogre", "troll", "vampire", "dryad", "treant", "bear", "frog", "toad", "crab", "spider"]);
+        let has_horns_or_antlers = matches!(clade, CreatureClade::Cervid | CreatureClade::BovidCaprine)
+            || contains_any(norm_family, &["goatman", "minotaur", "satyr", "dragon", "dragonkin", "ram", "rhino"]);
+        let leg_bend_sign: i8 = match clade {
+            CreatureClade::AvianGround | CreatureClade::AvianRaptor => -1,
+            _ if contains_any(norm_family, &["werewolf", "satyr", "goatman", "gnoll", "kobold"]) => -1,
+            _ => 1,
+        };
+
+        let cues_static = clade_life_cues_for(norm_family, clade, intelligence_tier, has_wings, has_tail);
+        let life_cues = cues_static.into_iter().map(str::to_string).collect();
+
+        CladeProfile {
+            clade,
+            attack_style,
+            intelligence_tier,
+            body_height_m: round3(body_height_m),
+            body_length_m: round3(body_length_m),
+            mass_scale,
+            windup_sec,
+            strike_sec,
+            recovery_sec,
+            lunge_fraction: round3(lunge_frac),
+            lunge_m,
+            max_windup_drop_frac: round3(clamped_drop_frac),
+            max_windup_drop_m,
+            breath_hz,
+            leg_bend_sign,
+            has_wings,
+            has_tail,
+            has_horns_or_antlers,
+            life_cues,
         }
     }
 
-    /// Resolves an activity with strict intelligence-tier gating and explicit fallback,
-    /// mirroring Astra's capability-proof action architecture.
+    /// Resolves the family's canonical morphological combat attack cue (e.g., `HornButt` for
+    /// cattle, `CanidLungeBite` for wolf, `BeakPeckSpur` for sparrow, `ClubOverhead` for ogre).
+    pub fn resolve_clade_attack(family_id: &str, seed: u64) -> ActionCue {
+        let profile = Self::clade_profile(family_id);
+        Self::resolve_activity(family_id, profile.attack_style.attack_primitive(), seed)
+    }
+
+    /// Checks whether a given [`AttackStyle`] is anatomically valid for `family_id`.
+    /// Prevents species mismatches such as assigning `BearMaul` (`HeavyStrike`) to horned cattle.
+    pub fn is_attack_style_valid_for_family(family_id: &str, style: AttackStyle) -> bool {
+        let profile = Self::clade_profile(family_id);
+        if profile.attack_style == style {
+            return true;
+        }
+        match profile.clade {
+            CreatureClade::TribalHumanoid => matches!(style, AttackStyle::NimbleStab | AttackStyle::ShieldBash),
+            CreatureClade::BruteColossus => matches!(style, AttackStyle::ClubOverhead | AttackStyle::ShieldBash),
+            CreatureClade::BovidCaprine => matches!(style, AttackStyle::HornButt | AttackStyle::HoofKick),
+            CreatureClade::Cervid => matches!(style, AttackStyle::AntlerGore | AttackStyle::HoofKick),
+            CreatureClade::AvianRaptor => matches!(style, AttackStyle::RaptorTalonDive | AttackStyle::BeakPeckSpur),
+            CreatureClade::ReptileAquatic => matches!(style, AttackStyle::TailWhip | AttackStyle::CanidLungeBite),
+            _ => false,
+        }
+    }
+
+    /// Resolves an activity with strict intelligence-tier and clade/anatomy gating plus
+    /// deterministic fallback, mirroring Astra's capability-proof action architecture.
     pub fn resolve_activity_checked(
         family_id: &str,
         activity: &str,
@@ -276,24 +1007,28 @@ impl ActionVocabulary {
     ) -> CheckedActionResolution {
         let norm_family = normalize_token(family_id);
         let norm_activity = normalize_token(activity);
-        let tier = intelligence_override.unwrap_or_else(|| Self::family_intelligence_tier(&norm_family));
+        let profile = Self::clade_profile(&norm_family);
+        let tier = intelligence_override.unwrap_or(profile.intelligence_tier);
 
+        // 1. Intelligence-tier gates
         let required_tier = match norm_activity.as_str() {
-            "dance" | "celebrate_dance" => Some(IntelligenceTier::Medium),
+            "dance" | "celebrate_dance" | "bicker_quarrel" | "cackle_taunt" => Some(IntelligenceTier::Medium),
             "tantrum" | "frustrated_stomp" => Some(IntelligenceTier::Low),
             _ => None,
         };
 
         if let Some(required) = required_tier {
             if tier < required {
-                let fallback_act = if norm_activity == "dance" || norm_activity == "celebrate_dance" {
-                    if norm_family.contains("slime") || norm_family.contains("snake") || norm_family.contains("serpent") {
-                        "coil"
-                    } else {
-                        "huddle"
+                let fallback_act = match norm_activity.as_str() {
+                    "dance" | "celebrate_dance" => {
+                        if norm_family.contains("slime") || norm_family.contains("snake") || norm_family.contains("serpent") {
+                            "coil"
+                        } else {
+                            "huddle"
+                        }
                     }
-                } else {
-                    "startle"
+                    "bicker_quarrel" | "cackle_taunt" => "claim",
+                    _ => "startle",
                 };
                 return CheckedActionResolution {
                     cue: Self::resolve_activity_with_target(&norm_family, fallback_act, seed, target_pos),
@@ -305,6 +1040,18 @@ impl ActionVocabulary {
                     fallback_applied: true,
                 };
             }
+        }
+
+        // 2. Clade & anatomy gates for specialized life cues and attack styles
+        if let Some((missing_part, fallback_act)) = check_clade_anatomy_gate(&norm_family, &norm_activity, &profile) {
+            return CheckedActionResolution {
+                cue: Self::resolve_activity_with_target(&norm_family, fallback_act, seed, target_pos),
+                accepted: false,
+                reject_reason: Some(ActionRejectReason::UnsupportedAnatomy {
+                    missing_part: missing_part.to_string(),
+                }),
+                fallback_applied: true,
+            };
         }
 
         CheckedActionResolution {
@@ -328,7 +1075,7 @@ impl ActionVocabulary {
             };
         }
         match (from.as_str(), to.as_str()) {
-            ("sit" | "settle" | "bask" | "relax", "doze") => ActionTransitionSpec {
+            ("sit" | "settle" | "bask" | "sun_bask" | "relax", "doze") => ActionTransitionSpec {
                 blend_sec: 0.38,
                 bridge_primitive: None,
                 interruptible: true,
@@ -338,7 +1085,7 @@ impl ActionVocabulary {
                 bridge_primitive: None,
                 interruptible: true,
             },
-            ("idle" | "chew" | "sip" | "root" | "forage" | "scan", "sleep") => ActionTransitionSpec {
+            ("idle" | "chew" | "ruminate" | "ruminate_cud" | "sip" | "root" | "forage" | "scan", "sleep") => ActionTransitionSpec {
                 blend_sec: 0.45,
                 bridge_primitive: Some("doze"),
                 interruptible: true,
@@ -348,22 +1095,22 @@ impl ActionVocabulary {
                 bridge_primitive: Some("wake"),
                 interruptible: false,
             },
-            ("sleep" | "doze" | "lie_down", "walk" | "trot" | "scan" | "patrol" | "dance") => ActionTransitionSpec {
+            ("sleep" | "doze" | "lie_down", "walk" | "trot" | "scan" | "patrol" | "dance" | "preen") => ActionTransitionSpec {
                 blend_sec: 0.40,
                 bridge_primitive: Some("wake"),
                 interruptible: true,
             },
-            ("scan" | "look" | "forage" | "root" | "huddle" | "dance", "flee_panic") => ActionTransitionSpec {
+            ("scan" | "look" | "forage" | "root" | "huddle" | "dance" | "preen" | "ruminate_cud", "flee_panic") => ActionTransitionSpec {
                 blend_sec: 0.16,
                 bridge_primitive: Some("startle"),
                 interruptible: false,
             },
-            ("quarrel" | "refuse" | "claim", "tantrum") => ActionTransitionSpec {
+            ("quarrel" | "bicker_quarrel" | "refuse" | "claim", "tantrum") => ActionTransitionSpec {
                 blend_sec: 0.20,
                 bridge_primitive: None,
                 interruptible: true,
             },
-            ("tantrum", "flee_panic") => ActionTransitionSpec {
+            ("tantrum" | "hiss_arch_back" | "chest_beat_roar", "flee_panic") => ActionTransitionSpec {
                 blend_sec: 0.15,
                 bridge_primitive: None,
                 interruptible: false,
@@ -392,43 +1139,84 @@ impl ActionVocabulary {
         let alert = if alertness_01.is_finite() { alertness_01.clamp(0.0, 1.0) } else { 0.2 };
         let t = if time_sec.is_finite() && time_sec >= 0.0 { time_sec } else { 0.0 };
 
-        let pupil_shape = if f.contains("cat")
-            || f.contains("leopard")
-            || f.contains("fox")
-            || f.contains("lizard")
-            || f.contains("dragon")
-            || f.contains("wyvern")
-            || f.contains("drake")
-            || f.contains("snake")
-            || f.contains("serpent")
-            || f.contains("vampire")
-        {
-            PupilShape::VerticalSlit
-        } else if f.contains("goat")
-            || f.contains("sheep")
-            || f.contains("deer")
-            || f.contains("horse")
-            || f.contains("donkey")
-            || f.contains("cow")
-            || f.contains("cattle")
+        let pupil_shape = if contains_any(
+            &f,
+            &[
+                "slime",
+                "ooze",
+                "skeleton",
+                "zombie",
+                "ghoul",
+                "wraith",
+                "specter",
+                "golem",
+                "living_plate",
+                "plate_armor",
+                "elemental",
+            ],
+        ) {
+            PupilShape::GlowingCore
+        } else if contains_any(
+            &f,
+            &[
+                "goat",
+                "sheep",
+                "cattle",
+                "deer",
+                "stag",
+                "moose",
+                "horse",
+                "pony",
+                "donkey",
+                "burro",
+                "camel",
+                "cow",
+                "bull",
+                "buffalo",
+                "bison",
+            ],
+        ) || has_any_word(&f, &["ram", "ox", "elk"])
         {
             PupilShape::HorizontalRect
-        } else if f.contains("slime") || f.contains("skeleton") || f.contains("zombie") || f.contains("golem") {
-            PupilShape::GlowingCore
+        } else if contains_any(
+            &f,
+            &[
+                "leopard",
+                "tiger",
+                "lynx",
+                "panther",
+                "lizard",
+                "wyvern",
+                "drake",
+                "snake",
+                "serpent",
+                "vampire",
+                "cockatrice",
+                "salamander",
+                "croc",
+            ],
+        ) || has_any_word(&f, &["cat", "fox"])
+            || (f.contains("dragon") && !f.contains("dragonfly"))
+        {
+            PupilShape::VerticalSlit
         } else {
             PupilShape::Round
         };
 
-        let is_nocturnal_species = f.contains("cat")
-            || f.contains("leopard")
-            || f.contains("wolf")
-            || f.contains("warg")
-            || f.contains("werewolf")
-            || f.contains("fox")
-            || f.contains("vampire")
-            || f.contains("bat")
-            || f.contains("owl")
-            || f.contains("spider");
+        let is_nocturnal_species = contains_any(
+            &f,
+            &[
+                "leopard",
+                "lynx",
+                "panther",
+                "wolf",
+                "warg",
+                "werewolf",
+                "vampire",
+                "giantbat",
+                "spider",
+            ],
+        ) || has_any_word(&f, &["cat", "fox", "bat", "owl"]);
 
         // Deterministic per-individual blink cycle (~3.4s to 5.2s period, 0.14s blink pulse).
         let period = 3.4 + ((seed % 19) as f32) * 0.1;
@@ -444,11 +1232,15 @@ impl ActionVocabulary {
             0.0
         };
 
-        let is_sleep = p == "sleep";
-        let is_doze = p == "doze";
+        let is_sleep = p == "sleep" || p == "deep_sleep";
+        let is_doze = p == "doze" || p == "nod_off";
         let is_hostile = p == "tantrum"
             || p == "roar"
             || p == "quarrel"
+            || p == "bicker_quarrel"
+            || p == "hiss_arch_back"
+            || p == "bipedal_stand_roar"
+            || p == "chest_beat_roar"
             || p == "claim"
             || p.starts_with("attack")
             || p == "charge"
@@ -505,16 +1297,17 @@ impl ActionVocabulary {
         EyeState {
             pupil_shape,
             mood,
-            blink_closed: (blink_closed * 1000.0).round() / 1000.0,
-            pupil_dilation: (pupil_dilation * 1000.0).round() / 1000.0,
+            blink_closed: round3(blink_closed),
+            pupil_dilation: round3(pupil_dilation),
             iris_tint_rgb,
-            catchlight_gain: ((0.92 * open_factor) * 1000.0).round() / 1000.0,
-            night_glow: ((base_night_glow * open_factor) * 1000.0).round() / 1000.0,
+            catchlight_gain: round3(0.92 * open_factor),
+            night_glow: round3(base_night_glow * open_factor),
         }
     }
 
     /// Resolves a `(family_id, activity, seed)` tuple into a deterministic [`ActionCue`].
-    /// Never collapses emergent primitives or ecological activities back to `idle` or `walk`.
+    /// Never collapses emergent primitives or ecological activities back to `idle` or `walk`,
+    /// and resolves 100% (127/127) of `ActivityMatrix` activities without leaking to `Additive`.
     pub fn resolve_activity(family_id: &str, activity: &str, seed: u64) -> ActionCue {
         Self::resolve_activity_with_target(family_id, activity, seed, None)
     }
@@ -530,7 +1323,7 @@ impl ActionVocabulary {
         let norm_activity = normalize_token(activity);
         let variant_seed = mix_seed(seed, &norm_family, &norm_activity);
 
-        if let Some(spec) = lookup_primitive(&norm_activity) {
+        if let Some(spec) = lookup_primitive(&norm_activity, &norm_family) {
             let channel = apply_family_channel_override(&norm_family, spec.primitive, spec.channel);
             let intensity = modulate_intensity(spec.intensity, variant_seed);
             return ActionCue {
@@ -562,7 +1355,521 @@ impl ActionVocabulary {
     }
 }
 
-fn lookup_primitive(key: &str) -> Option<PrimitiveSpec> {
+fn classify_clade(f: &str) -> CreatureClade {
+    if contains_any(
+        f,
+        &[
+            "dragonfly",
+            "spider",
+            "arachnid",
+            "crab",
+            "scorpion",
+            "beetle",
+            "mantis",
+            "wasp",
+            "insect",
+            "moth",
+            "butterfly",
+            "firefly",
+        ],
+    ) || has_any_word(f, &["bee", "ant"])
+    {
+        CreatureClade::ArachnidArthropod
+    } else if contains_any(
+        f,
+        &["slime", "ooze", "ghost", "wraith", "specter", "elemental", "jellyfish", "medusa"],
+    ) {
+        CreatureClade::SlimeEthereal
+    } else if contains_any(
+        f,
+        &["skeleton", "zombie", "ghoul", "living_plate", "plate_armor", "mimic"],
+    ) {
+        CreatureClade::Undead
+    } else if contains_any(
+        f,
+        &[
+            "ogre",
+            "troll",
+            "boarfolk",
+            "minotaur",
+            "cyclops",
+            "treant",
+            "golem",
+            "colossus",
+            "behemoth",
+        ],
+    ) || has_word_token(f, "orc")
+        || (has_word_token(f, "giant")
+            && !contains_any(
+                f,
+                &[
+                    "giant_bat",
+                    "giant_rat",
+                    "giant_spider",
+                    "giant_crab",
+                    "giant_frog",
+                    "giant_toad",
+                ],
+            ))
+    {
+        CreatureClade::BruteColossus
+    } else if contains_any(
+        f,
+        &[
+            "goblin",
+            "kobold",
+            "antfolk",
+            "gnoll",
+            "catfolk",
+            "lizardfolk",
+            "goatman",
+            "satyr",
+            "werewolf",
+            "myconid",
+            "gargoyle",
+            "bandit",
+            "humanoid",
+            "human",
+            "elf",
+            "dwarf",
+            "vampire",
+            "dryad",
+            "dragonkin",
+            "dragonborn",
+            "halfling",
+            "gnome",
+            "tiefling",
+            "goliath",
+            "aasimar",
+            "knight",
+            "mage",
+            "scholar",
+            "villager",
+            "merchant",
+            "pirate",
+            "monk",
+            "assassin",
+            "cleric",
+            "paladin",
+            "archer",
+            "triton",
+            "mermaid",
+            "mandrake",
+        ],
+    ) || has_word_token(f, "imp")
+    {
+        CreatureClade::TribalHumanoid
+    } else if contains_any(f, &["frog", "toad", "salamander"]) {
+        CreatureClade::Amphibian
+    } else if contains_any(
+        f,
+        &[
+            "eagle",
+            "hawk",
+            "falcon",
+            "griffin",
+            "harpy",
+            "wyvern",
+            "drake",
+            "cockatrice",
+            "giantbat",
+        ],
+    ) || has_any_word(f, &["owl", "roc", "bat"])
+    {
+        CreatureClade::AvianRaptor
+    } else if contains_any(
+        f,
+        &[
+            "sparrow",
+            "chicken",
+            "rooster",
+            "duck",
+            "goose",
+            "pigeon",
+            "dove",
+            "parakeet",
+            "swan",
+            "crane",
+            "crow",
+            "raven",
+            "songbird",
+            "bird",
+            "avian",
+            "strider",
+            "featherbeast",
+        ],
+    ) || has_word_token(f, "hen")
+    {
+        CreatureClade::AvianGround
+    } else if contains_any(f, &["bear", "strigibear"]) {
+        CreatureClade::Ursine
+    } else if contains_any(
+        f,
+        &["wolf", "warg", "hound", "husky", "retriever", "shepherd", "coyote", "jackal"],
+    ) || has_any_word(f, &["fox", "dog"])
+    {
+        CreatureClade::Canid
+    } else if contains_any(
+        f,
+        &["cattle", "buffalo", "bison", "sheep", "goat", "mammoth", "elephant", "rhino"],
+    ) || has_any_word(f, &["cow", "ox", "bull", "ram"])
+    {
+        CreatureClade::BovidCaprine
+    } else if contains_any(f, &["leopard", "tiger", "lion", "lynx", "panther"])
+        || has_word_token(f, "cat")
+    {
+        CreatureClade::Feline
+    } else if contains_any(f, &["deer", "stag", "moose"]) || has_word_token(f, "elk") {
+        CreatureClade::Cervid
+    } else if contains_any(
+        f,
+        &["horse", "stallion", "mare", "pony", "donkey", "burro", "mule", "camel", "centaur"],
+    ) {
+        CreatureClade::Equine
+    } else if contains_any(f, &["boar", "piglet"]) || has_word_token(f, "pig") {
+        CreatureClade::Suine
+    } else if contains_any(
+        f,
+        &[
+            "hare",
+            "rabbit",
+            "mouse",
+            "squirrel",
+            "chipmunk",
+            "badger",
+            "otter",
+            "ferret",
+            "hedgehog",
+            "raccoon",
+        ],
+    ) || has_word_token(f, "rat")
+    {
+        CreatureClade::SmallMammal
+    } else if contains_any(
+        f,
+        &[
+            "dragon",
+            "snake",
+            "serpent",
+            "lizard",
+            "croc",
+            "turtle",
+            "terrapin",
+            "tortoise",
+            "fish",
+            "trout",
+            "carp",
+            "salmon",
+            "shark",
+            "koi",
+            "mackerel",
+            "whale",
+            "dolphin",
+            "seal",
+            "hydra",
+            "chimera",
+            "plant",
+            "vine",
+        ],
+    ) {
+        CreatureClade::ReptileAquatic
+    } else {
+        CreatureClade::SmallMammal
+    }
+}
+
+fn resolve_attack_style(f: &str, clade: CreatureClade) -> AttackStyle {
+    match clade {
+        CreatureClade::Canid => AttackStyle::CanidLungeBite,
+        CreatureClade::Feline => AttackStyle::FelinePounceRake,
+        CreatureClade::Ursine => AttackStyle::BearMaul,
+        CreatureClade::Cervid => AttackStyle::AntlerGore,
+        CreatureClade::Equine => AttackStyle::HoofKick,
+        CreatureClade::BovidCaprine => AttackStyle::HornButt,
+        CreatureClade::Suine => AttackStyle::TuskGore,
+        CreatureClade::SmallMammal => AttackStyle::NimbleStab,
+        CreatureClade::AvianGround => AttackStyle::BeakPeckSpur,
+        CreatureClade::AvianRaptor => AttackStyle::RaptorTalonDive,
+        CreatureClade::ReptileAquatic => AttackStyle::TailWhip,
+        CreatureClade::Amphibian => AttackStyle::TongueSnap,
+        CreatureClade::ArachnidArthropod => AttackStyle::SpiderFangStab,
+        CreatureClade::SlimeEthereal => AttackStyle::SlimeBodySlam,
+        CreatureClade::Undead => {
+            if f.contains("zombie") || f.contains("ghoul") {
+                AttackStyle::ClubOverhead
+            } else {
+                AttackStyle::ShieldBash
+            }
+        }
+        CreatureClade::TribalHumanoid => {
+            if contains_any(
+                f,
+                &[
+                    "human",
+                    "elf",
+                    "dwarf",
+                    "bandit",
+                    "vampire",
+                    "dryad",
+                    "dragonkin",
+                    "knight",
+                    "paladin",
+                    "cleric",
+                ],
+            ) {
+                AttackStyle::ShieldBash
+            } else {
+                AttackStyle::NimbleStab
+            }
+        }
+        CreatureClade::BruteColossus => AttackStyle::ClubOverhead,
+    }
+}
+
+fn default_family_dimensions(f: &str, clade: CreatureClade) -> (f32, f32) {
+    if f.contains("frog") || f.contains("toad") {
+        return (0.12, 0.16);
+    }
+    if f.contains("sparrow") || f.contains("songbird") || f.contains("parakeet") {
+        return (0.21, 0.28);
+    }
+    if f.contains("chicken") || f.contains("hen") || f.contains("rooster") || f.contains("duck") {
+        return (0.44, 0.62);
+    }
+    if f.contains("crane") || f.contains("swan") || f.contains("goose") {
+        return (1.28, 0.90);
+    }
+    if f.contains("goblin") || f.contains("kobold") || f.contains("imp") {
+        return (1.05, 0.55);
+    }
+    if f.contains("ogre") || f.contains("troll") || f.contains("cyclops") || f.contains("colossus") {
+        return (3.20, 1.75);
+    }
+    if f.contains("orc") || f.contains("boarfolk") || f.contains("minotaur") || f.contains("treant") || f.contains("golem") {
+        return (2.25, 1.15);
+    }
+    if f.contains("dragon") && !f.contains("dragonkin") && !f.contains("dragonfly") {
+        return (4.20, 7.50);
+    }
+    if f.contains("whale") {
+        return (4.50, 16.0);
+    }
+    match clade {
+        CreatureClade::Canid => (0.92, 1.65),
+        CreatureClade::Feline => (0.42, 0.78),
+        CreatureClade::Ursine => (1.55, 2.35),
+        CreatureClade::Cervid => (1.62, 1.55),
+        CreatureClade::Equine => (1.72, 2.30),
+        CreatureClade::BovidCaprine => (1.38, 2.20),
+        CreatureClade::Suine => (0.88, 1.50),
+        CreatureClade::SmallMammal => (0.32, 0.48),
+        CreatureClade::AvianGround => (0.42, 0.58),
+        CreatureClade::AvianRaptor => (1.35, 1.85),
+        CreatureClade::ReptileAquatic => (0.75, 1.80),
+        CreatureClade::Amphibian => (0.14, 0.18),
+        CreatureClade::ArachnidArthropod => (0.62, 1.15),
+        CreatureClade::SlimeEthereal => (0.78, 0.85),
+        CreatureClade::Undead => (1.76, 0.65),
+        CreatureClade::TribalHumanoid => (1.72, 0.65),
+        CreatureClade::BruteColossus => (2.85, 1.55),
+    }
+}
+
+fn clade_life_cues_for(
+    f: &str,
+    clade: CreatureClade,
+    tier: IntelligenceTier,
+    has_wings: bool,
+    has_tail: bool,
+) -> Vec<&'static str> {
+    let mut cues: Vec<&'static str> = Vec::with_capacity(8);
+    match clade {
+        CreatureClade::Canid => {
+            cues.extend_from_slice(&["pack_howl", "play_bow", "paw_lick_groom", "tail_swish"]);
+        }
+        CreatureClade::Feline => {
+            cues.extend_from_slice(&["hiss_arch_back", "paw_lick_groom", "sun_bask", "tail_swish"]);
+        }
+        CreatureClade::Ursine => {
+            cues.extend_from_slice(&["bipedal_stand_roar", "paw_lick_groom"]);
+        }
+        CreatureClade::Cervid => {
+            cues.extend_from_slice(&["antler_display", "ruminate_cud", "hoof_paw_ground", "tail_swish"]);
+        }
+        CreatureClade::Equine => {
+            cues.extend_from_slice(&["hoof_paw_ground", "dust_bathe", "tail_swish"]);
+        }
+        CreatureClade::BovidCaprine => {
+            cues.extend_from_slice(&["ruminate_cud", "hoof_paw_ground", "tail_swish"]);
+        }
+        CreatureClade::Suine => {
+            cues.extend_from_slice(&["snout_root_soil", "dust_bathe", "hoof_paw_ground"]);
+        }
+        CreatureClade::SmallMammal => {
+            cues.extend_from_slice(&["paw_lick_groom", "dust_bathe", "sun_bask"]);
+        }
+        CreatureClade::AvianGround => {
+            cues.extend_from_slice(&["preen", "rooster_crow", "dust_bathe"]);
+        }
+        CreatureClade::AvianRaptor => {
+            cues.push("preen");
+            if f.contains("harpy") {
+                cues.push("cackle_taunt");
+            } else {
+                cues.push("sun_bask");
+            }
+        }
+        CreatureClade::ReptileAquatic => {
+            cues.extend_from_slice(&["sun_bask", "tail_swish"]);
+        }
+        CreatureClade::Amphibian => {
+            cues.extend_from_slice(&["throat_sac_croak", "sun_bask"]);
+        }
+        CreatureClade::ArachnidArthropod => {
+            if f.contains("spider") || f.contains("arachnid") {
+                cues.push("web_weave");
+            }
+        }
+        CreatureClade::SlimeEthereal => {}
+        CreatureClade::Undead => {
+            cues.push("bone_rattle_idle");
+        }
+        CreatureClade::TribalHumanoid => {
+            cues.extend_from_slice(&["bicker_quarrel", "cackle_taunt"]);
+            if f.contains("werewolf") {
+                cues.push("pack_howl");
+            }
+            if f.contains("lizardfolk") || f.contains("dragonkin") {
+                cues.push("sun_bask");
+            }
+        }
+        CreatureClade::BruteColossus => {
+            cues.extend_from_slice(&["chest_beat_roar", "bicker_quarrel"]);
+        }
+    }
+
+    if has_wings && !cues.contains(&"preen") {
+        cues.push("preen");
+    }
+    if has_tail && !cues.contains(&"tail_swish") {
+        cues.push("tail_swish");
+    }
+
+    cues.push("doze");
+    cues.push("sleep");
+    cues.push("flee_panic");
+    if tier >= IntelligenceTier::Low {
+        cues.push("tantrum");
+    }
+    if tier >= IntelligenceTier::Medium {
+        cues.push("dance");
+    }
+    cues
+}
+
+fn check_clade_anatomy_gate(
+    norm_family: &str,
+    norm_activity: &str,
+    profile: &CladeProfile,
+) -> Option<(&'static str, &'static str)> {
+    match norm_activity {
+        "preen" if !profile.has_wings => Some(("wings", "groom")),
+        "rooster_crow" if profile.clade != CreatureClade::AvianGround => Some(("avian_syrinx", "horn")),
+        "play_bow" if profile.clade != CreatureClade::Canid => Some(("canid_stance", "nod")),
+        "pack_howl" if profile.clade != CreatureClade::Canid && !norm_family.contains("werewolf") => {
+            Some(("canid_howl_muzzle", "horn"))
+        }
+        "hiss_arch_back" if profile.clade != CreatureClade::Feline => Some(("feline_spine", "brace")),
+        "ruminate_cud"
+            if !matches!(profile.clade, CreatureClade::BovidCaprine | CreatureClade::Cervid) =>
+        {
+            Some(("ruminant_jaw", "chew"))
+        }
+        "snout_root_soil" if profile.clade != CreatureClade::Suine => Some(("rooting_snout", "sniff")),
+        "dust_bathe"
+            if !matches!(
+                profile.clade,
+                CreatureClade::AvianGround
+                    | CreatureClade::Suine
+                    | CreatureClade::Equine
+                    | CreatureClade::SmallMammal
+            ) =>
+        {
+            Some(("dust_bath_hide", "settle"))
+        }
+        "bipedal_stand_roar" if profile.clade != CreatureClade::Ursine => {
+            Some(("ursine_bipedal_stance", "brace"))
+        }
+        "antler_display" if profile.clade != CreatureClade::Cervid => Some(("antlers", "claim")),
+        "throat_sac_croak" if profile.clade != CreatureClade::Amphibian => {
+            Some(("vocal_throat_sac", "speak"))
+        }
+        "web_weave"
+            if profile.clade != CreatureClade::ArachnidArthropod
+                || (!norm_family.contains("spider") && !norm_family.contains("arachnid")) =>
+        {
+            Some(("spinnerets", "check"))
+        }
+        "bone_rattle_idle" if profile.clade != CreatureClade::Undead => {
+            Some(("skeletal_frame", "scan"))
+        }
+        "chest_beat_roar" if profile.clade != CreatureClade::BruteColossus => {
+            Some(("colossal_thorax", "claim"))
+        }
+        "tail_swish" if !profile.has_tail => Some(("tail", "relax")),
+        "paw_lick_groom"
+            if !matches!(
+                profile.clade,
+                CreatureClade::Feline
+                    | CreatureClade::Canid
+                    | CreatureClade::Ursine
+                    | CreatureClade::SmallMammal
+            ) =>
+        {
+            Some(("grooming_paws", "groom"))
+        }
+        "hoof_paw_ground"
+            if !matches!(
+                profile.clade,
+                CreatureClade::Cervid
+                    | CreatureClade::Equine
+                    | CreatureClade::BovidCaprine
+                    | CreatureClade::Suine
+            ) =>
+        {
+            Some(("hooves", "brace"))
+        }
+        "attack_bear_maul" if profile.clade != CreatureClade::Ursine => {
+            Some(("ursine_maul_paws", profile.attack_style.attack_primitive()))
+        }
+        "attack_antler_gore" if profile.clade != CreatureClade::Cervid => {
+            Some(("antlers", profile.attack_style.attack_primitive()))
+        }
+        "attack_horn_butt" if !profile.has_horns_or_antlers => {
+            Some(("horns", profile.attack_style.attack_primitive()))
+        }
+        "attack_hoof_kick"
+            if !matches!(
+                profile.clade,
+                CreatureClade::Equine | CreatureClade::Cervid | CreatureClade::BovidCaprine
+            ) =>
+        {
+            Some(("hooves", profile.attack_style.attack_primitive()))
+        }
+        "attack_tusk_gore" if profile.clade != CreatureClade::Suine && !norm_family.contains("boar") => {
+            Some(("tusks", profile.attack_style.attack_primitive()))
+        }
+        "attack_raptor_talon_dive" if !profile.has_wings => {
+            Some(("wings_and_talons", profile.attack_style.attack_primitive()))
+        }
+        "attack_tongue_snap" if profile.clade != CreatureClade::Amphibian => {
+            Some(("projectile_tongue", profile.attack_style.attack_primitive()))
+        }
+        _ => None,
+    }
+}
+
+fn lookup_primitive(key: &str, family_id: &str) -> Option<PrimitiveSpec> {
     let spec = match key {
         // 14 social / perception / watch primitives
         "look" => PrimitiveSpec { primitive: "look", channel: ActionChannel::HeadLook, intensity: 0.65, loop_mode: "hold" },
@@ -580,7 +1887,7 @@ fn lookup_primitive(key: &str) -> Option<PrimitiveSpec> {
         "parley" => PrimitiveSpec { primitive: "parley", channel: ActionChannel::Social, intensity: 0.75, loop_mode: "hold" },
         "glance" => PrimitiveSpec { primitive: "glance", channel: ActionChannel::HeadLook, intensity: 0.55, loop_mode: "once" },
 
-        // 27 habit / forage / rest / group / special primitives
+        // 27 habit / forage / rest / group / special primitives (0 leaking to generic Additive)
         "sip" => PrimitiveSpec { primitive: "sip", channel: ActionChannel::Forage, intensity: 0.65, loop_mode: "loop" },
         "chew" => PrimitiveSpec { primitive: "chew", channel: ActionChannel::Jaw, intensity: 0.68, loop_mode: "loop" },
         "ruminate" => PrimitiveSpec { primitive: "ruminate", channel: ActionChannel::Jaw, intensity: 0.50, loop_mode: "loop" },
@@ -589,8 +1896,8 @@ fn lookup_primitive(key: &str) -> Option<PrimitiveSpec> {
         "wake" => PrimitiveSpec { primitive: "wake", channel: ActionChannel::Posture, intensity: 0.70, loop_mode: "once" },
         "settle" => PrimitiveSpec { primitive: "settle", channel: ActionChannel::Posture, intensity: 0.55, loop_mode: "hold" },
         "bask" => PrimitiveSpec { primitive: "bask", channel: ActionChannel::Environment, intensity: 0.50, loop_mode: "loop" },
-        "groom" => PrimitiveSpec { primitive: "groom", channel: ActionChannel::Additive, intensity: 0.64, loop_mode: "loop" },
-        "scratch" => PrimitiveSpec { primitive: "scratch", channel: ActionChannel::Additive, intensity: 0.72, loop_mode: "once" },
+        "groom" => PrimitiveSpec { primitive: "groom", channel: ActionChannel::Posture, intensity: 0.64, loop_mode: "loop" },
+        "scratch" => PrimitiveSpec { primitive: "scratch", channel: ActionChannel::UpperBody, intensity: 0.72, loop_mode: "once" },
         "startle" => PrimitiveSpec { primitive: "startle", channel: ActionChannel::FullBody, intensity: 0.95, loop_mode: "once" },
         "relax" => PrimitiveSpec { primitive: "relax", channel: ActionChannel::Posture, intensity: 0.45, loop_mode: "hold" },
         "brace" => PrimitiveSpec { primitive: "brace", channel: ActionChannel::Combat, intensity: 0.88, loop_mode: "hold" },
@@ -610,8 +1917,8 @@ fn lookup_primitive(key: &str) -> Option<PrimitiveSpec> {
         "turn" => PrimitiveSpec { primitive: "turn", channel: ActionChannel::Locomotion, intensity: 0.66, loop_mode: "once" },
 
         // 2 equipment primitives
-        "draw_bow" => PrimitiveSpec { primitive: "draw_bow", channel: ActionChannel::Combat, intensity: 0.90, loop_mode: "hold" },
-        "guard_shield" => PrimitiveSpec { primitive: "guard_shield", channel: ActionChannel::Combat, intensity: 0.88, loop_mode: "hold" },
+        "draw_bow" | "bow_draw" => PrimitiveSpec { primitive: "draw_bow", channel: ActionChannel::Combat, intensity: 0.90, loop_mode: "hold" },
+        "guard_shield" | "shield_guard" => PrimitiveSpec { primitive: "guard_shield", channel: ActionChannel::Combat, intensity: 0.88, loop_mode: "hold" },
 
         // 6 conditional posture/locomotion primitives
         "trot" => PrimitiveSpec { primitive: "trot", channel: ActionChannel::Locomotion, intensity: 0.70, loop_mode: "loop" },
@@ -619,7 +1926,7 @@ fn lookup_primitive(key: &str) -> Option<PrimitiveSpec> {
         "crouch" => PrimitiveSpec { primitive: "crouch", channel: ActionChannel::Posture, intensity: 0.68, loop_mode: "hold" },
         "sit" => PrimitiveSpec { primitive: "sit", channel: ActionChannel::Posture, intensity: 0.45, loop_mode: "hold" },
         "lie_down" => PrimitiveSpec { primitive: "lie_down", channel: ActionChannel::Posture, intensity: 0.40, loop_mode: "hold" },
-        "preen" => PrimitiveSpec { primitive: "preen", channel: ActionChannel::Wing, intensity: 0.62, loop_mode: "loop" },
+        "preen" => PrimitiveSpec { primitive: "preen", channel: ActionChannel::Wing, intensity: 0.66, loop_mode: "loop" },
 
         // 5 extended emergent life / emotion / culture primitives
         "doze" | "nod_off" => PrimitiveSpec { primitive: "doze", channel: ActionChannel::Posture, intensity: 0.36, loop_mode: "loop" },
@@ -628,24 +1935,148 @@ fn lookup_primitive(key: &str) -> Option<PrimitiveSpec> {
         "tantrum" | "frustrated_stomp" => PrimitiveSpec { primitive: "tantrum", channel: ActionChannel::Social, intensity: 0.94, loop_mode: "once" },
         "flee_panic" | "rout" => PrimitiveSpec { primitive: "flee_panic", channel: ActionChannel::Locomotion, intensity: 0.98, loop_mode: "loop" },
 
-        // EcologyIntent activity aliases mapped directly to emergent primitives
-        "forage" => PrimitiveSpec { primitive: "root", channel: ActionChannel::Forage, intensity: 0.76, loop_mode: "loop" },
+        // 20 additional 17-clade life & social cues
+        "play_bow" => PrimitiveSpec { primitive: "play_bow", channel: ActionChannel::Social, intensity: 0.78, loop_mode: "loop" },
+        "hiss_arch_back" => PrimitiveSpec { primitive: "hiss_arch_back", channel: ActionChannel::Posture, intensity: 0.88, loop_mode: "hold" },
+        "rooster_crow" => PrimitiveSpec { primitive: "rooster_crow", channel: ActionChannel::Jaw, intensity: 0.90, loop_mode: "once" },
+        "pack_howl" => PrimitiveSpec { primitive: "pack_howl", channel: ActionChannel::Jaw, intensity: 0.92, loop_mode: "once" },
+        "ruminate_cud" => PrimitiveSpec { primitive: "ruminate_cud", channel: ActionChannel::Jaw, intensity: 0.52, loop_mode: "loop" },
+        "snout_root_soil" => PrimitiveSpec { primitive: "snout_root_soil", channel: ActionChannel::Forage, intensity: 0.80, loop_mode: "loop" },
+        "dust_bathe" => PrimitiveSpec { primitive: "dust_bathe", channel: ActionChannel::Environment, intensity: 0.74, loop_mode: "loop" },
+        "bipedal_stand_roar" => PrimitiveSpec { primitive: "bipedal_stand_roar", channel: ActionChannel::FullBody, intensity: 0.95, loop_mode: "once" },
+        "antler_display" => PrimitiveSpec { primitive: "antler_display", channel: ActionChannel::Social, intensity: 0.82, loop_mode: "hold" },
+        "throat_sac_croak" => PrimitiveSpec { primitive: "throat_sac_croak", channel: ActionChannel::Jaw, intensity: 0.72, loop_mode: "loop" },
+        "web_weave" => PrimitiveSpec { primitive: "web_weave", channel: ActionChannel::Environment, intensity: 0.76, loop_mode: "loop" },
+        "bone_rattle_idle" => PrimitiveSpec { primitive: "bone_rattle_idle", channel: ActionChannel::UpperBody, intensity: 0.58, loop_mode: "loop" },
+        "bicker_quarrel" => PrimitiveSpec { primitive: "bicker_quarrel", channel: ActionChannel::Social, intensity: 0.84, loop_mode: "loop" },
+        "cackle_taunt" => PrimitiveSpec { primitive: "cackle_taunt", channel: ActionChannel::Social, intensity: 0.86, loop_mode: "once" },
+        "chest_beat_roar" => PrimitiveSpec { primitive: "chest_beat_roar", channel: ActionChannel::UpperBody, intensity: 0.96, loop_mode: "once" },
+        "tail_swish" => PrimitiveSpec { primitive: "tail_swish", channel: ActionChannel::Tail, intensity: 0.62, loop_mode: "loop" },
+        "sun_bask" => PrimitiveSpec { primitive: "sun_bask", channel: ActionChannel::Environment, intensity: 0.48, loop_mode: "loop" },
+        "paw_lick_groom" => PrimitiveSpec { primitive: "paw_lick_groom", channel: ActionChannel::Posture, intensity: 0.64, loop_mode: "loop" },
+        "hoof_paw_ground" => PrimitiveSpec { primitive: "hoof_paw_ground", channel: ActionChannel::Posture, intensity: 0.80, loop_mode: "once" },
+
+        // 16 morphological combat attack styles + base combat actions
+        "attack" => PrimitiveSpec { primitive: "attack", channel: ActionChannel::Combat, intensity: 0.90, loop_mode: "once" },
+        "attack_antler_gore" => PrimitiveSpec { primitive: "attack_antler_gore", channel: ActionChannel::Combat, intensity: 0.92, loop_mode: "once" },
+        "attack_horn_butt" => PrimitiveSpec { primitive: "attack_horn_butt", channel: ActionChannel::Combat, intensity: 0.94, loop_mode: "once" },
+        "attack_hoof_kick" => PrimitiveSpec { primitive: "attack_hoof_kick", channel: ActionChannel::Combat, intensity: 0.90, loop_mode: "once" },
+        "attack_bear_maul" => PrimitiveSpec { primitive: "attack_bear_maul", channel: ActionChannel::Combat, intensity: 0.96, loop_mode: "once" },
+        "attack_canid_lunge_bite" => PrimitiveSpec { primitive: "attack_canid_lunge_bite", channel: ActionChannel::Combat, intensity: 0.92, loop_mode: "once" },
+        "attack_feline_pounce_rake" => PrimitiveSpec { primitive: "attack_feline_pounce_rake", channel: ActionChannel::Combat, intensity: 0.94, loop_mode: "once" },
+        "attack_tusk_gore" => PrimitiveSpec { primitive: "attack_tusk_gore", channel: ActionChannel::Combat, intensity: 0.92, loop_mode: "once" },
+        "attack_beak_peck_spur" => PrimitiveSpec { primitive: "attack_beak_peck_spur", channel: ActionChannel::Combat, intensity: 0.84, loop_mode: "once" },
+        "attack_raptor_talon_dive" => PrimitiveSpec { primitive: "attack_raptor_talon_dive", channel: ActionChannel::Combat, intensity: 0.95, loop_mode: "once" },
+        "attack_spider_fang_stab" => PrimitiveSpec { primitive: "attack_spider_fang_stab", channel: ActionChannel::Combat, intensity: 0.88, loop_mode: "once" },
+        "attack_tongue_snap" => PrimitiveSpec { primitive: "attack_tongue_snap", channel: ActionChannel::Combat, intensity: 0.86, loop_mode: "once" },
+        "attack_slime_body_slam" => PrimitiveSpec { primitive: "attack_slime_body_slam", channel: ActionChannel::Combat, intensity: 0.88, loop_mode: "once" },
+        "attack_tail_whip" => PrimitiveSpec { primitive: "attack_tail_whip", channel: ActionChannel::Combat, intensity: 0.90, loop_mode: "once" },
+        "attack_club_overhead" => PrimitiveSpec { primitive: "attack_club_overhead", channel: ActionChannel::Combat, intensity: 0.98, loop_mode: "once" },
+        "attack_nimble_stab" => PrimitiveSpec { primitive: "attack_nimble_stab", channel: ActionChannel::Combat, intensity: 0.86, loop_mode: "once" },
+        "attack_shield_bash" => PrimitiveSpec { primitive: "attack_shield_bash", channel: ActionChannel::Combat, intensity: 0.90, loop_mode: "once" },
+        "attack_bite" | "bite" => PrimitiveSpec { primitive: "attack_bite", channel: ActionChannel::Combat, intensity: 0.90, loop_mode: "once" },
+        "attack_charge" | "charge" | "counter" => PrimitiveSpec { primitive: "attack_charge", channel: ActionChannel::Combat, intensity: 0.95, loop_mode: "once" },
+        "attack_pounce" => PrimitiveSpec { primitive: "attack_pounce", channel: ActionChannel::Combat, intensity: 0.94, loop_mode: "once" },
+        "attack_stomp" => PrimitiveSpec { primitive: "attack_stomp", channel: ActionChannel::Combat, intensity: 0.92, loop_mode: "once" },
+        "attack_claw_l" => PrimitiveSpec { primitive: "attack_claw_l", channel: ActionChannel::Combat, intensity: 0.90, loop_mode: "once" },
+        "attack_claw_r" => PrimitiveSpec { primitive: "attack_claw_r", channel: ActionChannel::Combat, intensity: 0.90, loop_mode: "once" },
+        "attack_tail_sweep" => PrimitiveSpec { primitive: "attack_tail_sweep", channel: ActionChannel::Combat, intensity: 0.90, loop_mode: "once" },
+        "attack_wing_gust" => PrimitiveSpec { primitive: "attack_wing_gust", channel: ActionChannel::Wing, intensity: 0.92, loop_mode: "once" },
+        "attack_breath" => PrimitiveSpec { primitive: "attack_breath", channel: ActionChannel::Jaw, intensity: 0.96, loop_mode: "once" },
+        "attack_breach_slam" => PrimitiveSpec { primitive: "attack_breach_slam", channel: ActionChannel::FullBody, intensity: 0.98, loop_mode: "once" },
+
+        // Base locomotion / flight / aquatic primitives from ActivityMatrix
+        "swim" => PrimitiveSpec { primitive: "swim", channel: ActionChannel::Locomotion, intensity: 0.72, loop_mode: "loop" },
+        "dive" => PrimitiveSpec { primitive: "dive", channel: ActionChannel::Locomotion, intensity: 0.84, loop_mode: "once" },
+        "fly_flap" => PrimitiveSpec { primitive: "fly_flap", channel: ActionChannel::Wing, intensity: 0.86, loop_mode: "loop" },
+        "fly_glide" | "glide" => PrimitiveSpec { primitive: "fly_glide", channel: ActionChannel::Wing, intensity: 0.62, loop_mode: "loop" },
+        "takeoff" => PrimitiveSpec { primitive: "takeoff", channel: ActionChannel::Wing, intensity: 0.90, loop_mode: "once" },
+        "land" => PrimitiveSpec { primitive: "land", channel: ActionChannel::Wing, intensity: 0.78, loop_mode: "once" },
+        "roar" => PrimitiveSpec { primitive: "roar", channel: ActionChannel::Jaw, intensity: 0.94, loop_mode: "once" },
+
+        // Complete 127/127 ActivityMatrix activity mappings (exact primary primitives & semantic channels)
+        "adhere" => PrimitiveSpec { primitive: "claim", channel: ActionChannel::Forage, intensity: 0.74, loop_mode: "hold" },
+        "alert" => PrimitiveSpec { primitive: "signal", channel: ActionChannel::Social, intensity: 0.88, loop_mode: "once" },
+        "ambush" => {
+            if family_id.contains("plant") || family_id.contains("snake") || family_id.contains("serpent") {
+                PrimitiveSpec { primitive: "coil", channel: ActionChannel::Tail, intensity: 0.76, loop_mode: "hold" }
+            } else {
+                PrimitiveSpec { primitive: "settle", channel: ActionChannel::Posture, intensity: 0.70, loop_mode: "hold" }
+            }
+        }
+        "approach" => PrimitiveSpec { primitive: "relax", channel: ActionChannel::Posture, intensity: 0.56, loop_mode: "loop" },
+        "avoid" => PrimitiveSpec { primitive: "startle", channel: ActionChannel::FullBody, intensity: 0.84, loop_mode: "once" },
+        "avoid_heat" => PrimitiveSpec { primitive: "turn", channel: ActionChannel::Environment, intensity: 0.76, loop_mode: "once" },
+        "avoid_light" => PrimitiveSpec { primitive: "turn", channel: ActionChannel::Environment, intensity: 0.80, loop_mode: "once" },
+        "blocked" => PrimitiveSpec { primitive: "scan", channel: ActionChannel::HeadLook, intensity: 0.64, loop_mode: "loop" },
+        "browse" => PrimitiveSpec { primitive: "chew", channel: ActionChannel::Forage, intensity: 0.66, loop_mode: "loop" },
+        "burrow" => PrimitiveSpec { primitive: "dig", channel: ActionChannel::Forage, intensity: 0.86, loop_mode: "loop" },
+        "care" => PrimitiveSpec { primitive: "relax", channel: ActionChannel::Social, intensity: 0.58, loop_mode: "loop" },
+        "carry" | "haul" | "haul_cargo" | "plow" => PrimitiveSpec { primitive: "pull", channel: ActionChannel::FullBody, intensity: 0.85, loop_mode: "loop" },
+        "chat" => PrimitiveSpec { primitive: "speak", channel: ActionChannel::Social, intensity: 0.70, loop_mode: "loop" },
+        "climb" => PrimitiveSpec { primitive: "pull", channel: ActionChannel::Locomotion, intensity: 0.82, loop_mode: "loop" },
+        "command" | "dispatch" | "muster" => PrimitiveSpec { primitive: "signal", channel: ActionChannel::Social, intensity: 0.84, loop_mode: "once" },
+        "compete" | "yield_food" => PrimitiveSpec { primitive: "yield", channel: ActionChannel::Social, intensity: 0.70, loop_mode: "once" },
+        "confront" | "dispute" | "drive_off" | "guard_cub" | "protect" | "rebound" | "ridden" | "warn" => {
+            PrimitiveSpec { primitive: "brace", channel: ActionChannel::Combat, intensity: 0.88, loop_mode: "hold" }
+        }
+        "contest_food" | "guard_food" => PrimitiveSpec { primitive: "claim", channel: ActionChannel::Social, intensity: 0.88, loop_mode: "once" },
+        "crowd" | "disguise_check" | "hold" | "inspect_bright" => {
+            PrimitiveSpec { primitive: "look", channel: ActionChannel::HeadLook, intensity: 0.66, loop_mode: "hold" }
+        }
+        "dabble" => PrimitiveSpec { primitive: "peck", channel: ActionChannel::Forage, intensity: 0.74, loop_mode: "loop" },
+        "detour" | "follow_sound" | "upstream" | "veer" | "web_vibration" => {
+            PrimitiveSpec { primitive: "turn", channel: ActionChannel::Locomotion, intensity: 0.72, loop_mode: "once" }
+        }
+        "dormant" => PrimitiveSpec { primitive: "sleep", channel: ActionChannel::Posture, intensity: 0.30, loop_mode: "hold" },
         "drink" => PrimitiveSpec { primitive: "sip", channel: ActionChannel::Forage, intensity: 0.65, loop_mode: "loop" },
-        "contest_food" => PrimitiveSpec { primitive: "claim", channel: ActionChannel::Social, intensity: 0.88, loop_mode: "once" },
-        "gather_by_fire" => PrimitiveSpec { primitive: "huddle", channel: ActionChannel::Environment, intensity: 0.68, loop_mode: "loop" },
-        "warm_self" => PrimitiveSpec { primitive: "bask", channel: ActionChannel::Environment, intensity: 0.58, loop_mode: "loop" },
-        "sunbathe" => PrimitiveSpec { primitive: "bask", channel: ActionChannel::Environment, intensity: 0.50, loop_mode: "loop" },
-        "patrol" => PrimitiveSpec { primitive: "scan", channel: ActionChannel::HeadLook, intensity: 0.72, loop_mode: "loop" },
-        "greet_ally" => PrimitiveSpec { primitive: "nod", channel: ActionChannel::Social, intensity: 0.68, loop_mode: "once" },
+        "emerge" | "flush" | "threat_display" => PrimitiveSpec { primitive: "fan", channel: ActionChannel::Wing, intensity: 0.86, loop_mode: "once" },
+        "evade" | "flee" => PrimitiveSpec { primitive: "startle", channel: ActionChannel::FullBody, intensity: 0.96, loop_mode: "once" },
+        "feed" => {
+            if is_winged_family(family_id) || family_id.contains("frog") || family_id.contains("fish") {
+                PrimitiveSpec { primitive: "peck", channel: ActionChannel::Forage, intensity: 0.76, loop_mode: "loop" }
+            } else {
+                PrimitiveSpec { primitive: "chew", channel: ActionChannel::Forage, intensity: 0.72, loop_mode: "loop" }
+            }
+        }
+        "flank" | "guard_retreat" | "investigate_sound" | "parley_tell" => {
+            PrimitiveSpec { primitive: "glance", channel: ActionChannel::HeadLook, intensity: 0.68, loop_mode: "once" }
+        }
+        "flock" | "gather_by_fire" | "seek_shelter_rain" | "shelter" => {
+            PrimitiveSpec { primitive: "huddle", channel: ActionChannel::Environment, intensity: 0.72, loop_mode: "loop" }
+        }
+        "follow" | "return" | "walk" => PrimitiveSpec { primitive: "trot", channel: ActionChannel::Locomotion, intensity: 0.66, loop_mode: "loop" },
+        "forage" => PrimitiveSpec { primitive: "root", channel: ActionChannel::Forage, intensity: 0.76, loop_mode: "loop" },
+        "gather" | "maintain_bell" | "scavenge" => PrimitiveSpec { primitive: "check", channel: ActionChannel::UpperBody, intensity: 0.68, loop_mode: "loop" },
+        "graze" => PrimitiveSpec { primitive: "chew", channel: ActionChannel::Forage, intensity: 0.64, loop_mode: "loop" },
+        "greet" | "greet_ally" => PrimitiveSpec { primitive: "nod", channel: ActionChannel::Social, intensity: 0.68, loop_mode: "once" },
+        "guard" | "investigate" | "lost" | "patrol" | "search" | "wander" => {
+            PrimitiveSpec { primitive: "scan", channel: ActionChannel::HeadLook, intensity: 0.72, loop_mode: "loop" }
+        }
+        "guard_nest" | "lay" => PrimitiveSpec { primitive: "nest", channel: ActionChannel::Posture, intensity: 0.64, loop_mode: "hold" },
+        "hide" | "lurk" | "rest" | "roost" | "sleep_rest" | "wait" | "wallow" => {
+            PrimitiveSpec { primitive: "settle", channel: ActionChannel::Posture, intensity: 0.50, loop_mode: "hold" }
+        }
+        "hunt" | "investigate_track" | "mouse" | "sniff_loot" | "stalk" | "track" => {
+            PrimitiveSpec { primitive: "sniff", channel: ActionChannel::HeadLook, intensity: 0.76, loop_mode: "loop" }
+        }
+        "jump" => PrimitiveSpec { primitive: "hop", channel: ActionChannel::Locomotion, intensity: 0.84, loop_mode: "once" },
+        "molt" => PrimitiveSpec { primitive: "shed", channel: ActionChannel::FullBody, intensity: 0.80, loop_mode: "once" },
+        "offer_share" | "share_food" => PrimitiveSpec { primitive: "offer", channel: ActionChannel::Social, intensity: 0.72, loop_mode: "once" },
+        "recall" => PrimitiveSpec { primitive: "gallop", channel: ActionChannel::Locomotion, intensity: 0.88, loop_mode: "loop" },
+        "regroup" => PrimitiveSpec { primitive: "brace", channel: ActionChannel::Locomotion, intensity: 0.82, loop_mode: "loop" },
+        "retreat" | "scatter" => PrimitiveSpec { primitive: "flee_panic", channel: ActionChannel::Locomotion, intensity: 0.92, loop_mode: "loop" },
+        "sift" => PrimitiveSpec { primitive: "dig", channel: ActionChannel::Forage, intensity: 0.74, loop_mode: "loop" },
+        "soothe" => PrimitiveSpec { primitive: "relax", channel: ActionChannel::Social, intensity: 0.50, loop_mode: "hold" },
+        "sound_alert" => PrimitiveSpec { primitive: "signal", channel: ActionChannel::HeadLook, intensity: 0.84, loop_mode: "once" },
+        "wade" => PrimitiveSpec { primitive: "drift", channel: ActionChannel::Locomotion, intensity: 0.60, loop_mode: "loop" },
+
+        // EcologyIntent activity aliases
+        "warm_self" | "sunbathe" => PrimitiveSpec { primitive: "bask", channel: ActionChannel::Environment, intensity: 0.54, loop_mode: "loop" },
         "quarrel" => PrimitiveSpec { primitive: "refuse", channel: ActionChannel::Social, intensity: 0.84, loop_mode: "once" },
-        "groom_shake_water" => PrimitiveSpec { primitive: "groom", channel: ActionChannel::Additive, intensity: 0.78, loop_mode: "once" },
-        "sniff_loot" => PrimitiveSpec { primitive: "sniff", channel: ActionChannel::HeadLook, intensity: 0.74, loop_mode: "once" },
-        "haul_cargo" => PrimitiveSpec { primitive: "pull", channel: ActionChannel::FullBody, intensity: 0.85, loop_mode: "loop" },
-        "flee" => PrimitiveSpec { primitive: "startle", channel: ActionChannel::FullBody, intensity: 0.96, loop_mode: "once" },
+        "groom_shake_water" => PrimitiveSpec { primitive: "groom", channel: ActionChannel::Posture, intensity: 0.78, loop_mode: "once" },
         "sound_alarm_howl" => PrimitiveSpec { primitive: "horn", channel: ActionChannel::Jaw, intensity: 0.95, loop_mode: "once" },
-        "seek_shelter_rain" => PrimitiveSpec { primitive: "huddle", channel: ActionChannel::Environment, intensity: 0.76, loop_mode: "hold" },
         "infight_or_cooperate" => PrimitiveSpec { primitive: "parley", channel: ActionChannel::Social, intensity: 0.80, loop_mode: "hold" },
-        "sleep_rest" => PrimitiveSpec { primitive: "settle", channel: ActionChannel::Posture, intensity: 0.42, loop_mode: "hold" },
         _ => return None,
     };
     Some(spec)
@@ -669,31 +2100,62 @@ fn apply_family_channel_override(
 }
 
 fn is_winged_family(family_id: &str) -> bool {
-    family_id.contains("avian")
-        || family_id.contains("bird")
-        || family_id.contains("harpy")
-        || family_id.contains("griffin")
-        || family_id.contains("wyvern")
-        || family_id.contains("drake")
-        || family_id.contains("bat")
+    contains_any(
+        family_id,
+        &[
+            "avian",
+            "bird",
+            "sparrow",
+            "chicken",
+            "rooster",
+            "duck",
+            "goose",
+            "crane",
+            "eagle",
+            "hawk",
+            "falcon",
+            "crow",
+            "raven",
+            "pigeon",
+            "swan",
+            "harpy",
+            "griffin",
+            "wyvern",
+            "drake",
+            "giantbat",
+            "cockatrice",
+        ],
+    ) || has_any_word(family_id, &["hen", "owl", "bat", "roc"])
 }
 
 fn is_tailed_family(family_id: &str) -> bool {
-    family_id.contains("wolf")
-        || family_id.contains("warg")
-        || family_id.contains("fox")
-        || family_id.contains("lizard")
-        || family_id.contains("cat")
-        || family_id.contains("leopard")
-        || family_id.contains("dragon")
+    (contains_any(
+        family_id,
+        &[
+            "wolf",
+            "warg",
+            "lizard",
+            "leopard",
+            "dragon",
+        ],
+    ) || has_any_word(family_id, &["cat", "fox"]))
+        && !family_id.contains("dragonfly")
 }
 
 fn is_keen_ear_family(family_id: &str) -> bool {
-    family_id.contains("deer")
-        || family_id.contains("hare")
-        || family_id.contains("wolf")
-        || family_id.contains("fox")
-        || family_id.contains("cat")
+    contains_any(family_id, &["deer", "hare", "wolf"]) || has_any_word(family_id, &["fox", "cat"])
+}
+
+fn contains_any(haystack: &str, needles: &[&str]) -> bool {
+    needles.iter().any(|n| haystack.contains(n))
+}
+
+fn has_word_token(haystack: &str, word: &str) -> bool {
+    haystack.split('_').any(|part| part == word)
+}
+
+fn has_any_word(haystack: &str, words: &[&str]) -> bool {
+    haystack.split('_').any(|part| words.contains(&part))
 }
 
 fn normalize_token(raw: &str) -> String {
@@ -732,5 +2194,9 @@ fn mix_seed(seed: u64, family: &str, activity: &str) -> u64 {
 fn modulate_intensity(base: f32, variant_seed: u64) -> f32 {
     let jitter = ((variant_seed & 0xff) as f32 / 255.0 - 0.5) * 0.08;
     let v = (base + jitter).clamp(0.1, 1.0);
+    round3(v)
+}
+
+fn round3(v: f32) -> f32 {
     (v * 1000.0).round() / 1000.0
 }

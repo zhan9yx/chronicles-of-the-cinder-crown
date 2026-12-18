@@ -1,0 +1,1303 @@
+#!/usr/bin/env node
+/**
+ * @file scripts/engineering/check-motion-quality.mjs
+ * Automated Creature Motion Quality CI / Intake Gate (Turn 25).
+ *
+ * Measures real articulated creatures at 30 Hz over 2.0-3.0s across 8 defect families:
+ *   1. Idle stability: idle_leg_jitter_range (<= 4.0 deg), idle_leg_jitter_velocity (<= 25 deg/s),
+ *      idle_knee_sign_flip (0), idle_root_float_sink (<= 3.0 mm)
+ *   2. Anatomical polarity: knee_whiplash_inversion, avian_humanoid_preset_misuse,
+ *      elbow_backward_bend (<= +3.0 deg)
+ *   3. Preen authenticity: preen_dead_wings_or_identical_idle (wingDiff >= 10 deg && headNeckDiff >= 15 deg)
+ *   4. Wing articulation: wing_overfold_clip (idle wrist |rz| <= 45 deg, fly_flap range >= 25 deg)
+ *   5. Attack scale & charge legs: attack_scale_overflow (normalized lunge <= 1.25*L,
+ *      zero underground sink >= -0.20*H, attack_charge leg motion >= 15 deg)
+ *   6. Cross-clade attack differentiation: attack_template_collapse (pairwise cosine < 0.90 across
+ *      clades, ogre windup >= 1.45x goblin)
+ *   7. Species-preset consistency: heavy_preset_species_mismatch (no HeavyStrike on horned ungulates)
+ *   8. Cross-engine parity: godot_rust_activity_parity (100% of ActivityMatrix 127 activities in
+ *      action_vocab.rs with 0 Additive leaks, and 100% of 45 primitives + 25 clade cues + 16 attack
+ *      styles in creature_animator.gd)
+ *
+ * Modes:
+ *   node scripts/engineering/check-motion-quality.mjs --self-check
+ *   node scripts/engineering/check-motion-quality.mjs --parity-only [--json]
+ *   node scripts/engineering/check-motion-quality.mjs --sample [--json]
+ *   node scripts/engineering/check-motion-quality.mjs --entry <id> [--entry <id2>] [--json]
+ *   node scripts/engineering/check-motion-quality.mjs --all [--json]
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+
+import { activityMatrix } from '../../src/ai/ecology/families/ActivityMatrix.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const REPO_ROOT = path.resolve(__dirname, '../..');
+
+const RAD2DEG = 180 / Math.PI;
+const SAMPLE_HZ = 30;
+const SAMPLE_DT = 1 / SAMPLE_HZ;
+
+export const THRESHOLDS = Object.freeze({
+  idleLegJitterRangeDeg: 4.0,
+  idleLegJitterVelocityDps: 25.0,
+  idleKneeSignFlipMax: 0,
+  idleRootFloatSinkMm: 3.0,
+  elbowBackwardBendDeg: 3.0,
+  preenMinWingDiffDeg: 10.0,
+  preenMinHeadNeckDiffDeg: 15.0,
+  wingIdleWristMaxAbsDeg: 45.0,
+  flyFlapMinRangeDeg: 25.0,
+  attackMaxLungeLengthFrac: 1.25,
+  attackMinSinkHeightFrac: -0.20,
+  attackChargeMinLegRangeDeg: 15.0,
+  attackTemplateMaxCosine: 0.90,
+  ogreToGoblinMinWindupRatio: 1.45,
+});
+
+export const BENCHMARK_SAMPLE_IDS = Object.freeze([
+  'c2_fauna_northern_grey_wolf',
+  'c2_fauna_mountain_brown_bear',
+  'c5_fau_forest_spotted_deer',
+  'c4_wildlife_cattle',
+  'c2_fauna_bramble_wild_boar',
+  'c4_wildlife_duck',
+  'c5_fau_wetland_grey_crane',
+  'c2_fauna_tree_sparrow',
+  'c2_fauna_pond_green_frog',
+  'cfam_goblin_camp_scavenger',
+  'cfam_ogre_crag_brute',
+  'cfam_spider_cave_weaver',
+]);
+
+const CREATURE_BASE_CLASSES = new Set([
+  'NaturalFaunaSizeTierArchetypeBase',
+  'IsekaiMonsterEcologyArchetypeBase',
+  'TameablePetArchetypeBase',
+  'ArticulatedCreatureSculptBase',
+  'RaceAndSubraceBase',
+  'ClassAndSubclassBase',
+  'HiredNpcStaffContractBase',
+]);
+
+const HORNED_UNGULATE_RE = /(?:cattle|buffalo|bison|deer|stag|moose|goat|sheep|boar|piglet|rhino|antelope)|(?:^|_)(?:ox|cow|bull|ram|elk|pig)(?:_|$)/i;
+const AVIAN_SPECIES_RE = /(?:bird|sparrow|chicken|rooster|duck|goose|crane|eagle|hawk|falcon|crow|raven|pigeon|dove|swan|parakeet|harpy|cockatrice)|(?:^|_)(?:hen|owl|roc)(?:_|$)/i;
+
+const USAGE = [
+  'Usage: node scripts/engineering/check-motion-quality.mjs [options]',
+  '  --self-check         Run synthetic pass + fail fixtures and parity verification',
+  '  --parity-only        Verify 100% ActivityMatrix (127 activities / 45 primitives) Rust + Godot parity',
+  '  --sample             Audit 12 representative benchmark species at 30 Hz',
+  '  --entry <id>         Audit one or more exact catalog entry IDs (repeatable)',
+  '  --all                Audit all enabled articulated creatures across the catalog',
+  '  --lod <0|1>          LOD level for catalog builds (default: 1)',
+  '  --json               Emit machine-readable JSON to stdout',
+  '  --help               Print usage and exit 0',
+].join('\n');
+
+function round2(v) {
+  return Number.isFinite(v) ? Math.round(v * 100) / 100 : 0;
+}
+
+function round3(v) {
+  return Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0;
+}
+
+function inferCladeBucket(id, archetype) {
+  const s = String(id || '').toLowerCase();
+  if (/(?:wolf|fox|hound|dog|warg)/.test(s)) return 'canid';
+  if (/(?:bear|strigibear)/.test(s)) return 'ursine';
+  if (/(?:deer|stag|elk|moose)/.test(s)) return 'cervid';
+  if (/(?:boar|piglet)/.test(s) || /(?:^|_)pig(?:_|$)/.test(s)) return 'suine';
+  if (/(?:cattle|buffalo|bison|sheep|goat|rhino)/.test(s) || /(?:^|_)(?:cow|ox|bull|ram)(?:_|$)/.test(s)) return 'bovid_caprine';
+  if (/(?:horse|donkey|pony|mule)/.test(s)) return 'equine';
+  if (/(?:duck|crane|sparrow|chicken|goose|owl|eagle|hawk|falcon|bird|harpy|wyvern)/.test(s) || /(?:^|_)hen(?:_|$)/.test(s) || archetype === 'avian' || archetype === 'avian_winged') return 'avian';
+  if (/(?:frog|toad)/.test(s)) return 'amphibian';
+  if (/(?:spider|crab|scorpion|mantis|beetle)/.test(s) || archetype === 'arachnid' || archetype === 'crustacean_arachnid') return 'arachnid';
+  if (/(?:ogre|troll|cyclops|colossus|giant)/.test(s)) return 'brute_colossus';
+  if (/(?:goblin|kobold|orc|boarfolk|bandit|human|elf|dwarf|skeleton)/.test(s) || archetype === 'biped') return 'humanoid';
+  if (/(?:slime|ghost|elemental)/.test(s) || archetype === 'floating_ethereal' || archetype === 'slime_elemental') return 'slime_ethereal';
+  return archetype || 'other';
+}
+
+function normalizeJointArray(joints) {
+  if (!joints) return [];
+  if (Array.isArray(joints)) return joints;
+  return Object.values(joints).filter((j) => j && typeof j === 'object' && typeof j.name === 'string');
+}
+
+function cosineSimilarity(a, b) {
+  const n = Math.min(a.length, b.length);
+  let dot = 0;
+  let na = 0;
+  let nb = 0;
+  for (let i = 0; i < n; i += 1) {
+    dot += a[i] * b[i];
+    na += a[i] * a[i];
+    nb += b[i] * b[i];
+  }
+  if (na <= 1e-12 || nb <= 1e-12) return 0;
+  return dot / Math.sqrt(na * nb);
+}
+
+/**
+ * Evaluates all 7 dynamic motion quality rule families on a single built creature handle
+ * at 30 Hz over 2.0-3.0s without mutating repo state.
+ */
+export function evaluateCreatureHandle(entryId, handle, opts = {}) {
+  const joints = normalizeJointArray(handle.joints);
+  const archetype = String(handle.archetype || handle.motionProfile?.archetype || '');
+  const preset = handle.motionFit?.preset ?? null;
+  const heightM = Math.max(0.05, Number(handle.bounds?.max?.y ?? 1.0) - Number(handle.bounds?.min?.y ?? 0.0));
+  const lengthM = Math.max(0.05, Number(handle.bounds?.max?.z ?? 1.0) - Number(handle.bounds?.min?.z ?? 0.0));
+  const windupSec = Number(handle.motionProfile?.windup ?? 0.40);
+  const available = new Set(Array.isArray(handle.availableActions) ? handle.availableActions : []);
+  const clade = inferCladeBucket(entryId, archetype);
+
+  const mainJoint =
+    joints.find((j) => j.main) ||
+    joints.find((j) => /^(pelvis|torso|body|spine_0|core)$/.test(j.name)) ||
+    null;
+  const legJoints = joints.filter((j) => /^leg_/.test(j.name));
+  const legLowers = legJoints.filter((j) => j.name.endsWith('_lower'));
+  const armLowers = joints.filter((j) => /^arm_[LR]_lower$/.test(j.name));
+  const wingAll = joints.filter((j) => /^wing_/.test(j.name));
+  const wingWrists = joints.filter((j) => /^wing_[LR]_(?:wrist|outer)$/.test(j.name));
+  const headNeck = joints.filter((j) => /^(?:head|neck)/.test(j.name));
+  const torsoJoints = joints.filter((j) => /^(?:torso|chest|pelvis|body)$/.test(j.name));
+  const jawJoint = joints.find((j) => j.name === 'jaw' || j.name === 'beak_lower') || null;
+  const tailJoints = joints.filter((j) => /^tail_/.test(j.name));
+
+  const issues = [];
+  const pushIssue = (rule, detail, value, limit) => {
+    issues.push({
+      entryId,
+      rule,
+      severity: 'error',
+      detail,
+      value,
+      limit,
+    });
+  };
+
+  // Rule 2b: avian_humanoid_preset_misuse
+  const isAvian = archetype === 'avian' || archetype === 'avian_winged' || AVIAN_SPECIES_RE.test(entryId);
+  if (isAvian && preset === 'humanoid') {
+    pushIssue(
+      'avian_humanoid_preset_misuse',
+      'Avian/winged biped must not use humanoid motionFit preset (causes forward human knee inversion)',
+      preset,
+      'avian|digitigrade_biped'
+    );
+  }
+
+  // Rule 7: heavy_preset_species_mismatch
+  if (preset === 'heavy' && HORNED_UNGULATE_RE.test(entryId)) {
+    pushIssue(
+      'heavy_preset_species_mismatch',
+      'Horned or tusked ungulate must not use HeavyStrike (preset: heavy) bear paw-swipe solver',
+      preset,
+      'ungulate'
+    );
+  }
+
+  // Rule 1 & Rule 4a: Sample idle at 30 Hz for 2.5s (76 frames)
+  const idleFrames = opts.idleFrames ?? 76;
+  const idleMin = new Map();
+  const idleMax = new Map();
+  const idlePrev = new Map();
+  const idleVelMax = new Map();
+  const idleKneeSigns = new Map();
+  let idleMainYPeakMm = 0;
+  let idleWingWristMaxAbsDeg = 0;
+  const idleWingMean = new Map();
+  const idleHeadMean = new Map();
+
+  for (let f = 0; f < idleFrames; f += 1) {
+    const t = f * SAMPLE_DT;
+    handle.animate(t, 'idle', { distance: 5 });
+    if (mainJoint && legJoints.length > 0 && archetype !== 'floating_ethereal' && archetype !== 'slime_elemental') {
+      const dyMm = Math.abs((mainJoint.position.y - mainJoint.pivotLocal.y) * 1000);
+      if (dyMm > idleMainYPeakMm) idleMainYPeakMm = dyMm;
+    }
+    for (const j of legJoints) {
+      const deg = j.rotation.x * RAD2DEG;
+      idleMin.set(j.name, Math.min(idleMin.get(j.name) ?? Infinity, deg));
+      idleMax.set(j.name, Math.max(idleMax.get(j.name) ?? -Infinity, deg));
+      if (idlePrev.has(j.name)) {
+        const vel = Math.abs(deg - idlePrev.get(j.name)) / SAMPLE_DT;
+        idleVelMax.set(j.name, Math.max(idleVelMax.get(j.name) ?? 0, vel));
+      }
+      idlePrev.set(j.name, deg);
+      if (j.name.endsWith('_lower') && Math.abs(deg) > 1.0) {
+        if (!idleKneeSigns.has(j.name)) idleKneeSigns.set(j.name, new Set());
+        idleKneeSigns.get(j.name).add(Math.sign(deg));
+      }
+    }
+    for (const w of wingWrists) {
+      idleWingWristMaxAbsDeg = Math.max(idleWingWristMaxAbsDeg, Math.abs(w.rotation.z * RAD2DEG));
+    }
+    for (const w of wingAll) {
+      idleWingMean.set(w.name, (idleWingMean.get(w.name) ?? 0) + (w.rotation.z * RAD2DEG) / idleFrames);
+    }
+    for (const hn of headNeck) {
+      const cur = idleHeadMean.get(hn.name) ?? [0, 0, 0];
+      cur[0] += (hn.rotation.x * RAD2DEG) / idleFrames;
+      cur[1] += (hn.rotation.y * RAD2DEG) / idleFrames;
+      cur[2] += (hn.rotation.z * RAD2DEG) / idleFrames;
+      idleHeadMean.set(hn.name, cur);
+    }
+  }
+
+  let maxIdleLegRangeDeg = 0;
+  let maxIdleLegVelDps = 0;
+  let idleKneeSignFlipCount = 0;
+  for (const j of legJoints) {
+    const r = (idleMax.get(j.name) ?? 0) - (idleMin.get(j.name) ?? 0);
+    if (r > maxIdleLegRangeDeg) maxIdleLegRangeDeg = r;
+    const v = idleVelMax.get(j.name) ?? 0;
+    if (v > maxIdleLegVelDps) maxIdleLegVelDps = v;
+    if ((idleKneeSigns.get(j.name)?.size ?? 0) > 1) idleKneeSignFlipCount += 1;
+  }
+
+  if (maxIdleLegRangeDeg > THRESHOLDS.idleLegJitterRangeDeg) {
+    pushIssue(
+      'idle_leg_jitter_range',
+      `Grounded idle leg oscillation ${round2(maxIdleLegRangeDeg)} deg exceeds ${THRESHOLDS.idleLegJitterRangeDeg} deg`,
+      round2(maxIdleLegRangeDeg),
+      THRESHOLDS.idleLegJitterRangeDeg
+    );
+  }
+  if (maxIdleLegVelDps > THRESHOLDS.idleLegJitterVelocityDps) {
+    pushIssue(
+      'idle_leg_jitter_velocity',
+      `Grounded idle leg angular velocity ${round2(maxIdleLegVelDps)} deg/s exceeds ${THRESHOLDS.idleLegJitterVelocityDps} deg/s`,
+      round2(maxIdleLegVelDps),
+      THRESHOLDS.idleLegJitterVelocityDps
+    );
+  }
+  if (idleKneeSignFlipCount > THRESHOLDS.idleKneeSignFlipMax) {
+    pushIssue(
+      'idle_knee_sign_flip',
+      `Idle knee flipped sign on ${idleKneeSignFlipCount} lower-leg joint(s)`,
+      idleKneeSignFlipCount,
+      THRESHOLDS.idleKneeSignFlipMax
+    );
+  }
+  if (idleMainYPeakMm > THRESHOLDS.idleRootFloatSinkMm) {
+    pushIssue(
+      'idle_root_float_sink',
+      `Grounded idle pelvis/main vertical bob ${round2(idleMainYPeakMm)} mm exceeds ${THRESHOLDS.idleRootFloatSinkMm} mm`,
+      round2(idleMainYPeakMm),
+      THRESHOLDS.idleRootFloatSinkMm
+    );
+  }
+
+  // Rule 2a & 2c: Walk / Run knee whiplash inversion + elbow backward bend
+  const walkFrames = opts.walkFrames ?? 61;
+  const walkKneeSigns = new Map();
+  let maxElbowBackwardDeg = -Infinity;
+  for (const clip of ['walk', 'run']) {
+    for (let f = 0; f < walkFrames; f += 1) {
+      handle.animate(f * SAMPLE_DT, clip, { distance: 5 });
+      for (const a of armLowers) {
+        maxElbowBackwardDeg = Math.max(maxElbowBackwardDeg, a.rotation.x * RAD2DEG);
+      }
+      if (clip === 'walk') {
+        for (const l of legLowers) {
+          const deg = l.rotation.x * RAD2DEG;
+          if (Math.abs(deg) > 2.5) {
+            if (!walkKneeSigns.has(l.name)) walkKneeSigns.set(l.name, new Set());
+            walkKneeSigns.get(l.name).add(Math.sign(deg));
+          }
+        }
+      }
+    }
+  }
+  const kneeInversionCount = [...walkKneeSigns.values()].filter((s) => s.size > 1).length;
+  if (kneeInversionCount > 0) {
+    pushIssue(
+      'knee_whiplash_inversion',
+      `Walk cycle inverted knee bend polarity on ${kneeInversionCount} lower-leg joint(s)`,
+      kneeInversionCount,
+      0
+    );
+  }
+  if (armLowers.length > 0 && maxElbowBackwardDeg > THRESHOLDS.elbowBackwardBendDeg) {
+    pushIssue(
+      'elbow_backward_bend',
+      `Forearm elbow bent backward to +${round2(maxElbowBackwardDeg)} deg (limit <= +${THRESHOLDS.elbowBackwardBendDeg} deg)`,
+      round2(maxElbowBackwardDeg),
+      THRESHOLDS.elbowBackwardBendDeg
+    );
+  }
+
+  // Rule 3 & Rule 4: Preen authenticity + Wing overfold clip / fly_flap range
+  let preenWingDiffDeg = null;
+  let preenHeadNeckDiffDeg = null;
+  let flyFlapRangeDeg = null;
+  if (wingAll.length > 0) {
+    if (wingWrists.length > 0 && idleWingWristMaxAbsDeg > THRESHOLDS.wingIdleWristMaxAbsDeg) {
+      pushIssue(
+        'wing_overfold_clip',
+        `Idle wing wrist fold |rz|=${round2(idleWingWristMaxAbsDeg)} deg exceeds ${THRESHOLDS.wingIdleWristMaxAbsDeg} deg`,
+        round2(idleWingWristMaxAbsDeg),
+        THRESHOLDS.wingIdleWristMaxAbsDeg
+      );
+    }
+
+    let maxW = 0;
+    let maxH = 0;
+    for (let f = 0; f < 61; f += 1) {
+      handle.animate(f * SAMPLE_DT, 'preen', { distance: 5 });
+      for (const w of wingAll) {
+        maxW = Math.max(maxW, Math.abs(w.rotation.z * RAD2DEG - (idleWingMean.get(w.name) ?? 0)));
+      }
+      for (const hn of headNeck) {
+        const base = idleHeadMean.get(hn.name) ?? [0, 0, 0];
+        const d = Math.hypot(
+          hn.rotation.x * RAD2DEG - base[0],
+          hn.rotation.y * RAD2DEG - base[1],
+          hn.rotation.z * RAD2DEG - base[2]
+        );
+        if (d > maxH) maxH = d;
+      }
+    }
+    preenWingDiffDeg = round2(maxW);
+    preenHeadNeckDiffDeg = round2(maxH);
+    if (maxW < THRESHOLDS.preenMinWingDiffDeg || maxH < THRESHOLDS.preenMinHeadNeckDiffDeg) {
+      pushIssue(
+        'preen_dead_wings_or_identical_idle',
+        `Preen motion too close to idle (wingDiff=${preenWingDiffDeg} deg, headNeckDiff=${preenHeadNeckDiffDeg} deg)`,
+        { wingDiffDeg: preenWingDiffDeg, headNeckDiffDeg: preenHeadNeckDiffDeg },
+        { wingDiffDeg: THRESHOLDS.preenMinWingDiffDeg, headNeckDiffDeg: THRESHOLDS.preenMinHeadNeckDiffDeg }
+      );
+    }
+
+    if (available.has('fly_flap')) {
+      let wMin = Infinity;
+      let wMax = -Infinity;
+      for (let f = 0; f < 61; f += 1) {
+        handle.animate(f * SAMPLE_DT, 'fly_flap', { distance: 5 });
+        for (const w of wingAll) {
+          const deg = w.rotation.z * RAD2DEG;
+          if (deg < wMin) wMin = deg;
+          if (deg > wMax) wMax = deg;
+        }
+      }
+      flyFlapRangeDeg = Number.isFinite(wMin) ? round2(wMax - wMin) : 0;
+      if (flyFlapRangeDeg < THRESHOLDS.flyFlapMinRangeDeg) {
+        pushIssue(
+          'wing_overfold_clip',
+          `fly_flap wing angular range ${flyFlapRangeDeg} deg below ${THRESHOLDS.flyFlapMinRangeDeg} deg`,
+          flyFlapRangeDeg,
+          THRESHOLDS.flyFlapMinRangeDeg
+        );
+      }
+    }
+  }
+
+  // Rule 5 & Attack Signature Extraction (Rule 6)
+  const attackClips = ['attack'];
+  if (available.has('attack_pounce')) attackClips.push('attack_pounce');
+  if (available.has('attack_charge')) attackClips.push('attack_charge');
+  if (available.has('attack_bite')) attackClips.push('attack_bite');
+
+  let minAttackDropFrac = 0;
+  let maxAttackLungeFrac = 0;
+  let attackChargeLegRangeDeg = null;
+  const attackSignature = [];
+
+  for (const clip of attackClips) {
+    let chgMin = Infinity;
+    let chgMax = -Infinity;
+    const frames = 61;
+    for (let f = 0; f < frames; f += 1) {
+      const t = f * SAMPLE_DT;
+      handle.animate(t, clip, { distance: 5, actionElapsed: t });
+      if (mainJoint) {
+        const dy = mainJoint.position.y - mainJoint.pivotLocal.y;
+        const dz = mainJoint.position.z - mainJoint.pivotLocal.z;
+        minAttackDropFrac = Math.min(minAttackDropFrac, dy / heightM);
+        maxAttackLungeFrac = Math.max(maxAttackLungeFrac, Math.abs(dz) / lengthM);
+      }
+      if (clip === 'attack_charge') {
+        for (const l of legJoints) {
+          const deg = l.rotation.x * RAD2DEG;
+          if (deg < chgMin) chgMin = deg;
+          if (deg > chgMax) chgMax = deg;
+        }
+      }
+      // Sample compact 12-frame kinematic attack signature for cross-clade template collapse check
+      if (clip === 'attack' && f % 5 === 0 && attackSignature.length < 12 * 9) {
+        const dyNorm = mainJoint ? (mainJoint.position.y - mainJoint.pivotLocal.y) / heightM : 0;
+        const dzNorm = mainJoint ? (mainJoint.position.z - mainJoint.pivotLocal.z) / lengthM : 0;
+        const tRx = torsoJoints.reduce((s, j) => s + j.rotation.x, 0);
+        const tRy = torsoJoints.reduce((s, j) => s + j.rotation.y, 0);
+        const hRx = headNeck.reduce((s, j) => s + j.rotation.x, 0);
+        const hRy = headNeck.reduce((s, j) => s + j.rotation.y, 0);
+        const jRx = jawJoint ? jawJoint.rotation.x : 0;
+        const legRx = legJoints.length ? legJoints[0].rotation.x : 0;
+        const tailRy = tailJoints.length ? tailJoints[0].rotation.y : 0;
+        attackSignature.push(dyNorm, dzNorm, tRx, tRy, hRx, hRy, jRx, legRx, tailRy);
+      }
+    }
+    if (clip === 'attack_charge' && legJoints.length > 0) {
+      attackChargeLegRangeDeg = Number.isFinite(chgMin) ? round2(chgMax - chgMin) : 0;
+      if (attackChargeLegRangeDeg < THRESHOLDS.attackChargeMinLegRangeDeg) {
+        pushIssue(
+          'attack_scale_overflow',
+          `attack_charge has frozen legs (${attackChargeLegRangeDeg} deg < ${THRESHOLDS.attackChargeMinLegRangeDeg} deg)`,
+          attackChargeLegRangeDeg,
+          THRESHOLDS.attackChargeMinLegRangeDeg
+        );
+      }
+    }
+  }
+
+  if (minAttackDropFrac < THRESHOLDS.attackMinSinkHeightFrac) {
+    pushIssue(
+      'attack_scale_overflow',
+      `Attack vertical drop ${round2(minAttackDropFrac * 100)}% of body height sinks below ${THRESHOLDS.attackMinSinkHeightFrac * 100}% H`,
+      round3(minAttackDropFrac),
+      THRESHOLDS.attackMinSinkHeightFrac
+    );
+  }
+  if (maxAttackLungeFrac > THRESHOLDS.attackMaxLungeLengthFrac) {
+    pushIssue(
+      'attack_scale_overflow',
+      `Attack horizontal lunge ${round2(maxAttackLungeFrac * 100)}% of body length exceeds ${THRESHOLDS.attackMaxLungeLengthFrac * 100}% L`,
+      round3(maxAttackLungeFrac),
+      THRESHOLDS.attackMaxLungeLengthFrac
+    );
+  }
+
+  return {
+    entryId,
+    clade,
+    archetype,
+    preset,
+    heightM: round3(heightM),
+    lengthM: round3(lengthM),
+    windupSec: round3(windupSec),
+    metrics: {
+      idleLegJitterRangeDeg: round2(maxIdleLegRangeDeg),
+      idleLegJitterVelocityDps: round2(maxIdleLegVelDps),
+      idleKneeSignFlipCount,
+      idleRootFloatSinkMm: round2(idleMainYPeakMm),
+      kneeInversionCount,
+      elbowBackwardBendDeg: armLowers.length ? round2(maxElbowBackwardDeg) : null,
+      preenWingDiffDeg,
+      preenHeadNeckDiffDeg,
+      idleWingWristMaxAbsDeg: wingWrists.length ? round2(idleWingWristMaxAbsDeg) : null,
+      flyFlapRangeDeg,
+      minAttackDropFrac: round3(minAttackDropFrac),
+      maxAttackLungeFrac: round3(maxAttackLungeFrac),
+      attackChargeLegRangeDeg,
+    },
+    attackSignature,
+    issues,
+  };
+}
+
+/**
+ * Evaluates cross-species Rule 6 (`attack_template_collapse`):
+ *  - Pairwise cosine similarity across distinct clades must be < 0.90
+ *  - Ogre windup duration must be >= 1.45x goblin windup duration
+ */
+export function evaluateCohortChecks(results) {
+  const issues = [];
+  const collapsedPairs = [];
+
+  for (let i = 0; i < results.length; i += 1) {
+    for (let j = i + 1; j < results.length; j += 1) {
+      const a = results[i];
+      const b = results[j];
+      if (!a.attackSignature?.length || !b.attackSignature?.length) continue;
+      if (a.clade === b.clade) continue;
+      const sim = cosineSimilarity(a.attackSignature, b.attackSignature);
+      if (sim >= THRESHOLDS.attackTemplateMaxCosine) {
+        collapsedPairs.push({
+          a: a.entryId,
+          cladeA: a.clade,
+          b: b.entryId,
+          cladeB: b.clade,
+          cosine: round3(sim),
+        });
+      }
+    }
+  }
+
+  if (collapsedPairs.length > 0) {
+    issues.push({
+      entryId: 'cohort',
+      rule: 'attack_template_collapse',
+      severity: 'error',
+      detail: `${collapsedPairs.length} cross-clade pair(s) share near-identical attack kinematics (cosine >= ${THRESHOLDS.attackTemplateMaxCosine})`,
+      value: collapsedPairs.slice(0, 6),
+      limit: THRESHOLDS.attackTemplateMaxCosine,
+    });
+  }
+
+  const ogre = results.find((r) => /ogre/.test(r.entryId));
+  const goblin = results.find((r) => /goblin/.test(r.entryId));
+  let ogreGoblinWindupRatio = null;
+  if (ogre && goblin && goblin.windupSec > 0) {
+    ogreGoblinWindupRatio = round3(ogre.windupSec / goblin.windupSec);
+    if (ogreGoblinWindupRatio < THRESHOLDS.ogreToGoblinMinWindupRatio) {
+      issues.push({
+        entryId: `${ogre.entryId}_vs_${goblin.entryId}`,
+        rule: 'attack_template_collapse',
+        severity: 'error',
+        detail: `Ogre/goblin attack windup ratio ${ogreGoblinWindupRatio}x (${ogre.windupSec}s / ${goblin.windupSec}s) is below ${THRESHOLDS.ogreToGoblinMinWindupRatio}x`,
+        value: ogreGoblinWindupRatio,
+        limit: THRESHOLDS.ogreToGoblinMinWindupRatio,
+      });
+    }
+  }
+
+  return {
+    collapsedPairCount: collapsedPairs.length,
+    collapsedPairs: collapsedPairs.slice(0, 12),
+    ogreGoblinWindupRatio,
+    issues,
+  };
+}
+
+/**
+ * Rule 8 (`godot_rust_activity_parity`): Static parser verification that:
+ *   - 100% of ActivityMatrix's 127 activities resolve in rust/seed_core/src/action_vocab.rs
+ *     with ZERO mapping to generic ActionChannel::Additive
+ *   - 100% of ActivityMatrix's 45 primitives (+ 25 clade cues + 16 attack styles) exist in
+ *     godot/scripts/creature_animator.gd
+ */
+export function checkGodotRustActivityParity(repoRoot = REPO_ROOT) {
+  const rows = Array.isArray(activityMatrix) ? activityMatrix : Object.values(activityMatrix);
+  const matrixActivities = new Set();
+  const matrixPrimitives = new Set();
+  for (const row of rows) {
+    for (const item of [...(row.routines || []), ...(row.reactions || [])]) {
+      if (item.activity) matrixActivities.add(item.activity);
+      if (item.primitive) matrixPrimitives.add(item.primitive);
+    }
+  }
+
+  const rustPath = path.join(repoRoot, 'rust/seed_core/src/action_vocab.rs');
+  const godotPath = path.join(repoRoot, 'godot/scripts/creature_animator.gd');
+  const rustSrc = fs.readFileSync(rustPath, 'utf8');
+  const godotSrc = fs.readFileSync(godotPath, 'utf8');
+
+  // Parse lookup_primitive() match arms in rust/seed_core/src/action_vocab.rs
+  const lookupStart = rustSrc.indexOf('fn lookup_primitive(');
+  const lookupEnd = rustSrc.indexOf('fn apply_family_channel_override(');
+  const lookupBody =
+    lookupStart >= 0 && lookupEnd > lookupStart ? rustSrc.slice(lookupStart, lookupEnd) : rustSrc;
+
+  const rustMatchedKeys = new Map();
+  const armRe = /((?:"[a-z0-9_]+"(?:\s*\|\s*"[a-z0-9_]+")*))\s*=>\s*([\s\S]*?)(?=\n\s*(?:"|_ =>))/g;
+  let match;
+  while ((match = armRe.exec(lookupBody)) !== null) {
+    const keysStr = match[1];
+    const bodyStr = match[2];
+    const isAdditive = /ActionChannel::Additive\b/.test(bodyStr);
+    for (const km of keysStr.matchAll(/"([a-z0-9_]+)"/g)) {
+      rustMatchedKeys.set(km[1], { isAdditive });
+    }
+  }
+
+  const missingInRust = [];
+  const additiveLeaksInRust = [];
+  for (const act of [...matrixActivities].sort()) {
+    const info = rustMatchedKeys.get(act);
+    if (!info) {
+      missingInRust.push(act);
+    } else if (info.isAdditive) {
+      additiveLeaksInRust.push(act);
+    }
+  }
+
+  // Parse explicit match arms in godot/scripts/creature_animator.gd
+  const evalStart = godotSrc.indexOf('func _evaluate_pose(');
+  const evalEnd = godotSrc.indexOf('func _apply_pose_to_target(');
+  const godotEvalBody =
+    evalStart >= 0 && evalEnd > evalStart ? godotSrc.slice(evalStart, evalEnd) : godotSrc;
+
+  const godotMatchedKeys = new Set();
+  for (const line of godotEvalBody.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (/^"[a-z0-9_]+"(?:\s*,\s*"[a-z0-9_]+")*\s*:$/.test(trimmed)) {
+      for (const km of trimmed.matchAll(/"([a-z0-9_]+)"/g)) {
+        godotMatchedKeys.add(km[1]);
+      }
+    }
+  }
+
+  const missingInGodot = [];
+  for (const prim of [...matrixPrimitives].sort()) {
+    if (!godotMatchedKeys.has(prim)) {
+      missingInGodot.push(prim);
+    }
+  }
+
+  const expectedCladeCues = [
+    'preen', 'play_bow', 'hiss_arch_back', 'rooster_crow', 'pack_howl',
+    'ruminate_cud', 'snout_root_soil', 'dust_bathe', 'bipedal_stand_roar',
+    'antler_display', 'throat_sac_croak', 'web_weave', 'bone_rattle_idle',
+    'bicker_quarrel', 'cackle_taunt', 'chest_beat_roar', 'tail_swish',
+    'sun_bask', 'paw_lick_groom', 'hoof_paw_ground', 'doze', 'sleep',
+    'dance', 'tantrum', 'flee_panic',
+  ];
+  const expectedAttackStyles = [
+    'antler_gore', 'horn_butt', 'hoof_kick', 'bear_maul', 'canid_lunge_bite',
+    'feline_pounce_rake', 'tusk_gore', 'beak_peck_spur', 'raptor_talon_dive',
+    'spider_fang_stab', 'tongue_snap', 'slime_body_slam', 'tail_whip',
+    'club_overhead', 'nimble_stab', 'shield_bash',
+  ];
+
+  const missingCladeCuesInRust = expectedCladeCues.filter((k) => !rustMatchedKeys.has(k));
+  const missingCladeCuesInGodot = expectedCladeCues.filter((k) => !godotMatchedKeys.has(k));
+  const missingAttackStylesInRust = expectedAttackStyles.filter((k) => !rustMatchedKeys.has(`attack_${k}`));
+  const missingAttackStylesInGodot = expectedAttackStyles.filter((k) => !godotMatchedKeys.has(k));
+
+  const issues = [];
+  if (missingInRust.length > 0) {
+    issues.push({
+      entryId: 'rust/seed_core/src/action_vocab.rs',
+      rule: 'godot_rust_activity_parity',
+      severity: 'error',
+      detail: `${missingInRust.length}/${matrixActivities.size} ActivityMatrix activities missing from action_vocab.rs`,
+      value: missingInRust,
+      limit: 0,
+    });
+  }
+  if (additiveLeaksInRust.length > 0) {
+    issues.push({
+      entryId: 'rust/seed_core/src/action_vocab.rs',
+      rule: 'godot_rust_activity_parity',
+      severity: 'error',
+      detail: `${additiveLeaksInRust.length} ActivityMatrix activities leak to generic ActionChannel::Additive`,
+      value: additiveLeaksInRust,
+      limit: 0,
+    });
+  }
+  if (missingInGodot.length > 0) {
+    issues.push({
+      entryId: 'godot/scripts/creature_animator.gd',
+      rule: 'godot_rust_activity_parity',
+      severity: 'error',
+      detail: `${missingInGodot.length}/${matrixPrimitives.size} ActivityMatrix primitives missing from creature_animator.gd`,
+      value: missingInGodot,
+      limit: 0,
+    });
+  }
+  if (missingCladeCuesInRust.length > 0 || missingCladeCuesInGodot.length > 0) {
+    issues.push({
+      entryId: 'clade_life_cues',
+      rule: 'godot_rust_activity_parity',
+      severity: 'error',
+      detail: `Missing clade cues (rust=${missingCladeCuesInRust.length}, godot=${missingCladeCuesInGodot.length})`,
+      value: { rust: missingCladeCuesInRust, godot: missingCladeCuesInGodot },
+      limit: 0,
+    });
+  }
+  if (missingAttackStylesInRust.length > 0 || missingAttackStylesInGodot.length > 0) {
+    issues.push({
+      entryId: 'attack_styles',
+      rule: 'godot_rust_activity_parity',
+      severity: 'error',
+      detail: `Missing AttackStyle curves (rust=${missingAttackStylesInRust.length}, godot=${missingAttackStylesInGodot.length})`,
+      value: { rust: missingAttackStylesInRust, godot: missingAttackStylesInGodot },
+      limit: 0,
+    });
+  }
+
+  return {
+    ok: issues.length === 0,
+    familyCount: rows.length,
+    activityCount: matrixActivities.size,
+    rustActivityResolvedCount: matrixActivities.size - missingInRust.length,
+    rustAdditiveLeakCount: additiveLeaksInRust.length,
+    primitiveCount: matrixPrimitives.size,
+    godotPrimitiveResolvedCount: matrixPrimitives.size - missingInGodot.length,
+    cladeCueCount: expectedCladeCues.length,
+    attackStyleCount: expectedAttackStyles.length,
+    issues,
+  };
+}
+
+function makeSyntheticJoint(name, main = false, pivotY = 0) {
+  return {
+    name,
+    main,
+    pivotLocal: { x: 0, y: pivotY, z: 0 },
+    position: { x: 0, y: pivotY, z: 0 },
+    rotation: { x: 0, y: 0, z: 0 },
+  };
+}
+
+function makeSyntheticCreature({
+  id,
+  archetype,
+  preset = null,
+  heightM = 1.6,
+  lengthM = 1.0,
+  windup = 0.4,
+  availableActions = ['idle', 'walk', 'run', 'attack', 'attack_charge', 'fly_flap'],
+  hasWings = false,
+  hasArms = true,
+  animateFn,
+}) {
+  const joints = [
+    makeSyntheticJoint('pelvis', true, heightM * 0.5),
+    makeSyntheticJoint('torso', false, heightM * 0.2),
+    makeSyntheticJoint('neck_0', false, heightM * 0.15),
+    makeSyntheticJoint('head', false, heightM * 0.12),
+    makeSyntheticJoint('jaw', false, -0.04),
+    makeSyntheticJoint('leg_L_upper', false, -0.05),
+    makeSyntheticJoint('leg_L_lower', false, -heightM * 0.22),
+    makeSyntheticJoint('leg_R_upper', false, -0.05),
+    makeSyntheticJoint('leg_R_lower', false, -heightM * 0.22),
+    makeSyntheticJoint('tail_0', false, 0.0),
+  ];
+  if (hasArms) {
+    joints.push(
+      makeSyntheticJoint('arm_L_upper', false, 0.05),
+      makeSyntheticJoint('arm_L_lower', false, -0.25),
+      makeSyntheticJoint('arm_R_upper', false, 0.05),
+      makeSyntheticJoint('arm_R_lower', false, -0.25)
+    );
+  }
+  if (hasWings) {
+    joints.push(
+      makeSyntheticJoint('wing_L_shoulder', false, 0.05),
+      makeSyntheticJoint('wing_L_wrist', false, 0.0),
+      makeSyntheticJoint('wing_R_shoulder', false, 0.05),
+      makeSyntheticJoint('wing_R_wrist', false, 0.0)
+    );
+  }
+  const byName = Object.fromEntries(joints.map((j) => [j.name, j]));
+  return {
+    assetId: id,
+    archetype,
+    motionFit: preset ? { preset } : null,
+    motionProfile: { archetype, windup },
+    bounds: { min: { x: -0.3, y: 0, z: -lengthM / 2 }, max: { x: 0.3, y: heightM, z: lengthM / 2 } },
+    availableActions,
+    joints: byName,
+    animate(t, clip, params) {
+      for (const j of joints) {
+        j.position.x = j.pivotLocal.x;
+        j.position.y = j.pivotLocal.y;
+        j.position.z = j.pivotLocal.z;
+        j.rotation.x = 0;
+        j.rotation.y = 0;
+        j.rotation.z = 0;
+      }
+      animateFn(byName, t, clip, params);
+    },
+    dispose() {},
+  };
+}
+
+/**
+ * Deterministic in-memory self-check exercising BOTH clean pass fixtures AND bad fail fixtures
+ * for every single one of the 8 rule families (zero catalog build required).
+ */
+export function runSelfCheck() {
+  const checks = [];
+
+  // 1. Clean passing avian fixture (zero idle jitter, -X avian knee, real preen, clean wings, safe attack)
+  const cleanBird = makeSyntheticCreature({
+    id: 'fixture_clean_sparrow',
+    archetype: 'avian_winged',
+    preset: 'avian',
+    heightM: 0.25,
+    lengthM: 0.32,
+    windup: 0.22,
+    hasWings: true,
+    hasArms: false,
+    availableActions: ['idle', 'walk', 'run', 'attack', 'attack_charge', 'fly_flap', 'preen'],
+    animateFn(j, t, clip) {
+      const s = Math.sin(t * 6.0);
+      if (clip === 'idle') {
+        j.torso.rotation.x = 0.03 * Math.sin(t * 2.5);
+        j.wing_L_wrist.rotation.z = -0.25;
+        j.wing_R_wrist.rotation.z = 0.25;
+      } else if (clip === 'walk' || clip === 'run') {
+        j.leg_L_upper.rotation.x = 0.45 * s;
+        j.leg_L_lower.rotation.x = -0.55 * Math.max(0, -s);
+        j.leg_R_upper.rotation.x = -0.45 * s;
+        j.leg_R_lower.rotation.x = -0.55 * Math.max(0, s);
+      } else if (clip === 'preen') {
+        j.wing_L_shoulder.rotation.z = -0.62;
+        j.wing_L_wrist.rotation.z = -0.45;
+        j.neck_0.rotation.y = -0.45;
+        j.head.rotation.x = 0.42;
+        j.head.rotation.y = -0.38;
+        j.jaw.rotation.x = 0.22 * Math.abs(Math.sin(t * 14.0));
+      } else if (clip === 'fly_flap') {
+        j.wing_L_shoulder.rotation.z = -0.75 * Math.sin(t * 9.0);
+        j.wing_R_shoulder.rotation.z = 0.75 * Math.sin(t * 9.0);
+      } else if (clip === 'attack') {
+        j.pelvis.position.y += 0.02 * Math.sin(t * 7.0);
+        j.pelvis.position.z += 0.07 * Math.max(0, Math.sin(t * 7.0));
+        j.head.rotation.x = 0.65 * Math.sin(t * 7.0);
+      } else if (clip === 'attack_charge') {
+        j.leg_L_upper.rotation.x = 0.65 * s;
+        j.leg_R_upper.rotation.x = -0.65 * s;
+        j.pelvis.position.z += 0.08 * Math.max(0, s);
+      }
+    },
+  });
+
+  // 2. Clean passing goblin & ogre pair (distinct attack curves + ogre windup >= 1.45x goblin)
+  const cleanGoblin = makeSyntheticCreature({
+    id: 'fixture_clean_goblin',
+    archetype: 'biped',
+    preset: 'humanoid',
+    heightM: 1.05,
+    lengthM: 0.55,
+    windup: 0.26,
+    hasWings: false,
+    hasArms: true,
+    animateFn(j, t, clip) {
+      const s = Math.sin(t * 6.5);
+      if (clip === 'idle') {
+        j.torso.rotation.x = 0.025 * Math.sin(t * 2.4);
+        j.arm_L_lower.rotation.x = -0.20;
+        j.arm_R_lower.rotation.x = -0.20;
+      } else if (clip === 'walk' || clip === 'run') {
+        j.leg_L_upper.rotation.x = 0.48 * s;
+        j.leg_L_lower.rotation.x = 0.62 * Math.max(0, -s);
+        j.leg_R_upper.rotation.x = -0.48 * s;
+        j.leg_R_lower.rotation.x = 0.62 * Math.max(0, s);
+        j.arm_L_lower.rotation.x = -0.42;
+        j.arm_R_lower.rotation.x = -0.42;
+      } else if (clip === 'attack') {
+        j.torso.rotation.y = 0.55 * Math.sin(t * 6.0);
+        j.pelvis.position.z += 0.16 * Math.max(0, Math.sin(t * 6.0));
+        j.arm_R_lower.rotation.x = -0.85;
+      } else if (clip === 'attack_charge') {
+        j.leg_L_upper.rotation.x = 0.70 * s;
+        j.leg_R_upper.rotation.x = -0.70 * s;
+      }
+    },
+  });
+
+  const cleanOgre = makeSyntheticCreature({
+    id: 'fixture_clean_ogre',
+    archetype: 'biped',
+    preset: 'humanoid',
+    heightM: 3.20,
+    lengthM: 1.75,
+    windup: 0.92,
+    hasWings: false,
+    hasArms: true,
+    animateFn(j, t, clip) {
+      const s = Math.sin(t * 3.8);
+      if (clip === 'idle') {
+        j.torso.rotation.x = 0.02 * Math.sin(t * 1.9);
+        j.arm_L_lower.rotation.x = -0.25;
+        j.arm_R_lower.rotation.x = -0.25;
+      } else if (clip === 'walk' || clip === 'run') {
+        j.leg_L_upper.rotation.x = 0.42 * s;
+        j.leg_L_lower.rotation.x = 0.52 * Math.max(0, -s);
+        j.leg_R_upper.rotation.x = -0.42 * s;
+        j.leg_R_lower.rotation.x = 0.52 * Math.max(0, s);
+        j.arm_L_lower.rotation.x = -0.35;
+        j.arm_R_lower.rotation.x = -0.35;
+      } else if (clip === 'attack') {
+        j.torso.rotation.x = -0.45 * Math.cos(t * 3.0);
+        j.jaw.rotation.x = 0.55 * Math.abs(Math.sin(t * 3.0));
+        j.arm_L_lower.rotation.x = -0.60;
+        j.arm_R_lower.rotation.x = -0.60;
+      } else if (clip === 'attack_charge') {
+        j.leg_L_upper.rotation.x = 0.58 * s;
+        j.leg_R_upper.rotation.x = -0.58 * s;
+      }
+    },
+  });
+
+  const passBirdRes = evaluateCreatureHandle(cleanBird.assetId, cleanBird);
+  const passGobRes = evaluateCreatureHandle(cleanGoblin.assetId, cleanGoblin);
+  const passOgreRes = evaluateCreatureHandle(cleanOgre.assetId, cleanOgre);
+  const passCohort = evaluateCohortChecks([passBirdRes, passGobRes, passOgreRes]);
+  checks.push({
+    name: 'synthetic_pass_fixtures',
+    ok:
+      passBirdRes.issues.length === 0 &&
+      passGobRes.issues.length === 0 &&
+      passOgreRes.issues.length === 0 &&
+      passCohort.issues.length === 0,
+    detail: {
+      birdIssues: passBirdRes.issues.length,
+      goblinIssues: passGobRes.issues.length,
+      ogreIssues: passOgreRes.issues.length,
+      cohortIssues: passCohort.issues.length,
+      ogreGoblinWindupRatio: passCohort.ogreGoblinWindupRatio,
+    },
+  });
+
+  // 3. Synthetic FAIL fixture triggering Rules 1, 2, 3, 4, 5 simultaneously
+  const badAvian = makeSyntheticCreature({
+    id: 'fixture_bad_duck_cattle',
+    archetype: 'avian',
+    preset: 'humanoid',
+    heightM: 0.14,
+    lengthM: 0.20,
+    windup: 0.40,
+    hasWings: true,
+    hasArms: true,
+    availableActions: ['idle', 'walk', 'run', 'attack', 'attack_charge', 'fly_flap', 'preen'],
+    animateFn(j, t, clip) {
+      if (clip === 'idle' || clip === 'preen') {
+        // Jittering pelvis + flipping knee + overfolded wrist + dead preen identical to idle
+        j.pelvis.position.y += 0.015 * Math.sin(t * 14.0);
+        j.leg_L_lower.rotation.x = 0.35 * Math.sin(t * 14.0);
+        j.wing_L_wrist.rotation.z = -2.48;
+      } else if (clip === 'walk' || clip === 'run') {
+        j.leg_L_lower.rotation.x = 0.5 * Math.sin(t * 8.0);
+        j.arm_R_lower.rotation.x = 0.35; // backward elbow bend!
+      } else if (clip === 'fly_flap') {
+        j.wing_L_shoulder.rotation.z = 0.05 * Math.sin(t * 5.0);
+      } else if (clip === 'attack') {
+        j.pelvis.position.y -= 0.11; // underground sink (-78% H)!
+        j.pelvis.position.z += 0.50; // lunge overflow (250% L)!
+      } else if (clip === 'attack_charge') {
+        // Frozen 0 deg legs!
+        j.pelvis.position.z += 0.40;
+      }
+    },
+  });
+
+  const badCattle = makeSyntheticCreature({
+    id: 'fixture_bad_cattle',
+    archetype: 'quadruped',
+    preset: 'heavy',
+    heightM: 1.4,
+    lengthM: 2.2,
+    windup: 0.40,
+    hasWings: false,
+    hasArms: false,
+    animateFn(j, t, clip) {
+      if (clip === 'attack') {
+        j.torso.rotation.x = -0.30 * Math.sin(t * 5.0);
+        j.pelvis.position.z += 0.30 * Math.max(0, Math.sin(t * 5.0));
+      } else if (clip === 'attack_charge') {
+        j.leg_L_upper.rotation.x = 0.5 * Math.sin(t * 6.0);
+      }
+    },
+  });
+
+  const badGoblin = makeSyntheticCreature({
+    id: 'fixture_bad_goblin',
+    archetype: 'biped',
+    preset: 'humanoid',
+    heightM: 1.0,
+    lengthM: 0.5,
+    windup: 0.40,
+    animateFn(j, t, clip) {
+      if (clip === 'attack') {
+        j.torso.rotation.x = -0.30 * Math.sin(t * 5.0);
+        j.pelvis.position.z += 0.07 * Math.max(0, Math.sin(t * 5.0));
+      } else if (clip === 'attack_charge') {
+        j.leg_L_upper.rotation.x = 0.5 * Math.sin(t * 6.0);
+      }
+    },
+  });
+  const badOgre = makeSyntheticCreature({
+    id: 'fixture_bad_ogre',
+    archetype: 'biped',
+    preset: 'humanoid',
+    heightM: 3.1,
+    lengthM: 1.7,
+    windup: 0.42, // Ratio 1.05x < 1.45x!
+    animateFn(j, t, clip) {
+      if (clip === 'attack') {
+        j.torso.rotation.x = -0.30 * Math.sin(t * 5.0);
+        j.pelvis.position.z += 0.24 * Math.max(0, Math.sin(t * 5.0));
+      } else if (clip === 'attack_charge') {
+        j.leg_L_upper.rotation.x = 0.5 * Math.sin(t * 6.0);
+      }
+    },
+  });
+
+  const failAvianRes = evaluateCreatureHandle(badAvian.assetId, badAvian);
+  const failCattleRes = evaluateCreatureHandle(badCattle.assetId, badCattle);
+  const failGobRes = evaluateCreatureHandle(badGoblin.assetId, badGoblin);
+  const failOgreRes = evaluateCreatureHandle(badOgre.assetId, badOgre);
+  const failCohort = evaluateCohortChecks([failCattleRes, failGobRes, failOgreRes]);
+
+  const caughtRules = new Set([
+    ...failAvianRes.issues.map((i) => i.rule),
+    ...failCattleRes.issues.map((i) => i.rule),
+    ...failCohort.issues.map((i) => i.rule),
+  ]);
+  const expectedFailRules = [
+    'idle_leg_jitter_range',
+    'idle_leg_jitter_velocity',
+    'idle_knee_sign_flip',
+    'idle_root_float_sink',
+    'knee_whiplash_inversion',
+    'avian_humanoid_preset_misuse',
+    'elbow_backward_bend',
+    'preen_dead_wings_or_identical_idle',
+    'wing_overfold_clip',
+    'attack_scale_overflow',
+    'attack_template_collapse',
+    'heavy_preset_species_mismatch',
+  ];
+  const missedRules = expectedFailRules.filter((r) => !caughtRules.has(r));
+  checks.push({
+    name: 'synthetic_fail_fixtures_catch_all_rules',
+    ok: missedRules.length === 0,
+    detail: {
+      caughtRuleCount: caughtRules.size,
+      expectedCount: expectedFailRules.length,
+      missedRules,
+    },
+  });
+
+  // 4. Rule 8: Real Rust + Godot + ActivityMatrix parity check
+  const parity = checkGodotRustActivityParity();
+  checks.push({
+    name: 'godot_rust_activity_parity',
+    ok: parity.ok,
+    detail: parity,
+  });
+
+  const allOk = checks.every((c) => c.ok);
+  return {
+    mode: 'self-check',
+    ok: allOk,
+    passed: checks.filter((c) => c.ok).length,
+    total: checks.length,
+    checks,
+  };
+}
+
+async function loadEnabledCatalogMap() {
+  const { packSources, readDescriptor } = await import('../../src/core/asset_runtime/PackSources.js');
+  const { compileAssetRoutes } = await import('../../src/core/asset_runtime/AssetRoutes.js');
+  const descriptors = [];
+  for (const record of packSources()) {
+    if (record.enabled === false) continue;
+    descriptors.push(await readDescriptor(record));
+  }
+  const routes = compileAssetRoutes(descriptors);
+  const refs = new Map(routes.select('world').map((row) => [row.assetId, row.packId]));
+  const byId = new Map();
+  for (const desc of descriptors) {
+    for (const entry of desc.entries || []) {
+      if (refs.get(entry.id) === desc.packId) {
+        byId.set(entry.id, { ...entry, packId: desc.packId, domain: desc.domain });
+      }
+    }
+  }
+  return byId;
+}
+
+async function auditCatalogEntries(entryIds, lodLevel, includeParity = true) {
+  const byId = await loadEnabledCatalogMap();
+  const targetEntries = [];
+  const missingIds = [];
+
+  if (entryIds === 'ALL') {
+    for (const entry of byId.values()) {
+      if (CREATURE_BASE_CLASSES.has(entry.baseClass) && typeof entry.buildVisual === 'function') {
+        targetEntries.push(entry);
+      }
+    }
+    targetEntries.sort((a, b) => a.id.localeCompare(b.id));
+  } else {
+    for (const id of entryIds) {
+      const found = byId.get(id);
+      if (!found) missingIds.push(id);
+      else targetEntries.push(found);
+    }
+  }
+
+  const results = [];
+  const buildErrors = [];
+  for (const entry of targetEntries) {
+    let handle = null;
+    try {
+      handle = entry.buildVisual({ lodLevel, instanceId: `motion_gate_${entry.id}` });
+      if (!handle || !handle.joints || typeof handle.animate !== 'function' || handle.archetype === 'wagon') {
+        continue;
+      }
+      results.push(evaluateCreatureHandle(entry.id, handle));
+    } catch (err) {
+      buildErrors.push({
+        entryId: entry.id,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      handle?.dispose?.();
+    }
+  }
+
+  const cohort = evaluateCohortChecks(results);
+  const parity = includeParity ? checkGodotRustActivityParity() : null;
+
+  const byRule = {};
+  const allIssues = [];
+  for (const r of results) {
+    for (const issue of r.issues) {
+      byRule[issue.rule] = (byRule[issue.rule] || 0) + 1;
+      allIssues.push(issue);
+    }
+  }
+  for (const issue of cohort.issues) {
+    byRule[issue.rule] = (byRule[issue.rule] || 0) + 1;
+    allIssues.push(issue);
+  }
+  if (parity) {
+    for (const issue of parity.issues) {
+      byRule[issue.rule] = (byRule[issue.rule] || 0) + 1;
+      allIssues.push(issue);
+    }
+  }
+
+  const cleanCount = results.filter((r) => r.issues.length === 0).length;
+  const failingCount = results.length - cleanCount;
+  const ok =
+    missingIds.length === 0 &&
+    buildErrors.length === 0 &&
+    allIssues.length === 0;
+
+  return {
+    ok,
+    lodLevel,
+    evaluatedCount: results.length,
+    cleanCount,
+    failingCount,
+    missingIds,
+    buildErrors,
+    issueCount: allIssues.length,
+    byRule,
+    cohort: {
+      collapsedPairCount: cohort.collapsedPairCount,
+      collapsedPairs: cohort.collapsedPairs,
+      ogreGoblinWindupRatio: cohort.ogreGoblinWindupRatio,
+    },
+    parity,
+    entries: results.map(({ attackSignature, ...rest }) => rest),
+  };
+}
+
+function formatTextReport(report) {
+  if (report.mode === 'self-check') {
+    const lines = [
+      `[check-motion-quality] self-check ok=${report.ok} (${report.passed}/${report.total})`,
+    ];
+    for (const c of report.checks) {
+      lines.push(`  - ${c.ok ? 'PASS' : 'FAIL'} ${c.name}`);
+    }
+    return lines.join('\n');
+  }
+  if (report.mode === 'parity-only') {
+    const p = report.parity;
+    return [
+      `[check-motion-quality] parity-only ok=${p.ok}`,
+      `  - families: ${p.familyCount}`,
+      `  - Rust ActivityMatrix parity: ${p.rustActivityResolvedCount}/${p.activityCount} (Additive leaks: ${p.rustAdditiveLeakCount})`,
+      `  - Godot primitive parity: ${p.godotPrimitiveResolvedCount}/${p.primitiveCount}`,
+      `  - Clade life cues: ${p.cladeCueCount}, Attack styles: ${p.attackStyleCount}`,
+      ...(p.issues.length ? p.issues.map((i) => `  - ERROR [${i.rule}] ${i.detail}`) : []),
+    ].join('\n');
+  }
+  const lines = [
+    `[check-motion-quality] ok=${report.ok} evaluated=${report.evaluatedCount} clean=${report.cleanCount} failing=${report.failingCount} issues=${report.issueCount}`,
+  ];
+  if (report.cohort?.ogreGoblinWindupRatio != null) {
+    lines.push(
+      `  - cohort: ogre/goblin windup ratio=${report.cohort.ogreGoblinWindupRatio}x, collapsedCrossCladePairs=${report.cohort.collapsedPairCount}`
+    );
+  }
+  if (report.parity) {
+    lines.push(
+      `  - parity: ok=${report.parity.ok} (rust=${report.parity.rustActivityResolvedCount}/${report.parity.activityCount}, additiveLeaks=${report.parity.rustAdditiveLeakCount}, godot=${report.parity.godotPrimitiveResolvedCount}/${report.parity.primitiveCount})`
+    );
+  }
+  for (const [rule, count] of Object.entries(report.byRule || {}).sort((a, b) => b[1] - a[1])) {
+    lines.push(`  - ${rule}: ${count}`);
+  }
+  return lines.join('\n');
+}
+
+async function main() {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: process.argv.slice(2),
+      options: {
+        'self-check': { type: 'boolean', default: false },
+        'parity-only': { type: 'boolean', default: false },
+        sample: { type: 'boolean', default: false },
+        all: { type: 'boolean', default: false },
+        entry: { type: 'string', multiple: true, default: [] },
+        lod: { type: 'string', default: '1' },
+        json: { type: 'boolean', default: false },
+        help: { type: 'boolean', default: false },
+      },
+      allowPositionals: false,
+    });
+  } catch (err) {
+    process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n${USAGE}\n`);
+    process.exitCode = 2;
+    return;
+  }
+
+  const opts = parsed.values;
+  if (opts.help) {
+    process.stdout.write(`${USAGE}\n`);
+    return;
+  }
+
+  const activeModes = [
+    opts['self-check'] ? 'self-check' : null,
+    opts['parity-only'] ? 'parity-only' : null,
+    opts.sample ? 'sample' : null,
+    opts.all ? 'all' : null,
+    opts.entry.length > 0 ? 'entry' : null,
+  ].filter(Boolean);
+
+  if (activeModes.length !== 1) {
+    process.stderr.write(`Select exactly one mode flag.\n${USAGE}\n`);
+    process.exitCode = 2;
+    return;
+  }
+
+  const mode = activeModes[0];
+  let report;
+  if (mode === 'self-check') {
+    report = runSelfCheck();
+  } else if (mode === 'parity-only') {
+    const parity = checkGodotRustActivityParity();
+    report = { mode: 'parity-only', ok: parity.ok, parity };
+  } else {
+    const lodLevel = opts.lod === '0' ? 0 : 1;
+    const ids = mode === 'all' ? 'ALL' : mode === 'sample' ? [...BENCHMARK_SAMPLE_IDS] : opts.entry;
+    report = { mode, ...(await auditCatalogEntries(ids, lodLevel, true)) };
+  }
+
+  if (opts.json) {
+    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  } else {
+    process.stdout.write(`${formatTextReport(report)}\n`);
+  }
+
+  if (!report.ok) {
+    process.exitCode = 1;
+  }
+}
+
+const isCli = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+if (isCli) {
+  main();
+}

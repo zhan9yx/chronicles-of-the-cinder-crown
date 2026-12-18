@@ -1,0 +1,48 @@
+{
+  "seat": "213A",
+  "title": "Volumetric Atmosphere, Weather Volumes & RTX 30 Quality Tiers",
+  "baselineCommit": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "status": "cloud_verified_pending_host_rust_godot",
+  "fileCount": 6,
+  "files": [
+    {
+      "path": "godot/scripts/atmosphere_controller.gd",
+      "bytes": 28216,
+      "sha256": "29c3964bdc3b3bbf0118f5fe41340ba972d2ec1fc1345f646c0dd5321dabefa5"
+    },
+    {
+      "path": "godot/scripts/weather_volume.gd",
+      "bytes": 17989,
+      "sha256": "daf25235a036c1131a4a2bbc1fee7e1221035571d18fefdf683acce229ab8dd9"
+    },
+    {
+      "path": "godot/shaders/seed_clouds.gdshader",
+      "bytes": 4841,
+      "sha256": "8ad25d32f46b61985fb6d102bf3e90e5a0b0eec5f6c2344822da14b566b5d43d"
+    },
+    {
+      "path": "godot/shaders/seed_mist.gdshader",
+      "bytes": 4374,
+      "sha256": "e7fdb003411c775e04d8f2998542082e01648d5cf0afdcd2d60fc4c214822254"
+    },
+    {
+      "path": "godot/tests/live_213a.gd",
+      "bytes": 6209,
+      "sha256": "7f79c922906e2a307ec847bad6bcbd7544c46c1e953ff277058c213c0dcca17b"
+    },
+    {
+      "path": "godot/tests/wp_213a.gd",
+      "bytes": 16751,
+      "sha256": "75ffc8b1fd4d2186adb1c1064e38c32c1c5af4ee58143fe05f694f193398b423"
+    }
+  ],
+  "cloudVerifiedChecks": [
+    "static_gdscript_shader_audit",
+    "cross_review_pass"
+  ],
+  "hostVerificationCommands": [
+    "godot --headless --path godot --script res://tests/wp_213a.gd",
+    "godot --path godot --script res://tests/live_213a.gd -- --case 213a"
+  ],
+  "crossReviewResult": "PASS (0 defects)"
+}

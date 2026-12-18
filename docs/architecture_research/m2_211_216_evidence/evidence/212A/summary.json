@@ -1,0 +1,55 @@
+{
+  "seat": "212A",
+  "title": "Deterministic Chemistry Reactions, Fire Front & 32-Material Registry",
+  "baselineCommit": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "status": "cloud_verified_pending_host_rust_godot",
+  "fileCount": 7,
+  "files": [
+    {
+      "path": "rust/seed_core/fixtures/native/212a.json",
+      "bytes": 3121,
+      "sha256": "c91c6447b7a906445a011f5a166de0b789d9c3fd9c9eb5b2b2cec3cc7b1f297f"
+    },
+    {
+      "path": "rust/seed_core/src/chemistry.rs",
+      "bytes": 30196,
+      "sha256": "72c26dd1106586e89401f5b6fd768d84b60ca922ce30bb9b623d7473449c5836"
+    },
+    {
+      "path": "rust/seed_core/src/fire_front.rs",
+      "bytes": 8446,
+      "sha256": "0e3dd5211e635d3bd99aea478a089a8338ada0a53ff35f16c6aceb0a4e7e979e"
+    },
+    {
+      "path": "rust/seed_core/src/material.rs",
+      "bytes": 22980,
+      "sha256": "ae36e30fc41ff234c8141ca57701dee117f795dd4d0c071e1e40bb36b7ada0a3"
+    },
+    {
+      "path": "rust/seed_core/src/surface_state.rs",
+      "bytes": 7800,
+      "sha256": "130ef5556eb5b54f7fa182851017af0b2905b7fd0b30333f6a2db1a721562a29"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_212a.rs",
+      "bytes": 13106,
+      "sha256": "ecf2ca65fd5aaa96ca7eb95a32fcfa18f7d9df1930aa33479033196b324d4d7b"
+    },
+    {
+      "path": "tests/seed-212a.test.js",
+      "bytes": 25410,
+      "sha256": "089f786163eff796a73b7d61004460d82b49d3854b15c8ac9b832fb221ec4c37"
+    }
+  ],
+  "cloudVerifiedChecks": [
+    "node_test_3_of_3_pass",
+    "static_rust_audit",
+    "m0_m1_compat_audit",
+    "cross_review_pass"
+  ],
+  "hostVerificationCommands": [
+    "node --test tests/seed-212a.test.js",
+    "cargo test --manifest-path rust/Cargo.toml -p seed_core --test wp_212a --test core_physics_test --test combat_and_party_test"
+  ],
+  "crossReviewResult": "PASS (0 defects)"
+}

@@ -100,6 +100,17 @@ const HIND_SOLE_Z_M = Number((6 * VOXEL_SIZE).toFixed(5));
 const UP_AXIS = Object.freeze([0, 1, 0]);
 const FWD_AXIS = Object.freeze([0, 0, 1]);
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.20,
+  moodTint: Object.freeze([0.85, 0.72, 0.18]),
+});
+
+export const intelligenceTier = 'Low';
+
+export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'plantigrade',
@@ -178,7 +189,34 @@ function shadeFrogSkin(x, y, z, v, u) {
  * 4. Sculpt Helpers (Amphibian Limbs & Webbed Frog Feet)
  * ========================================================================== */
 
-function fillTaperedLimb(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn) {
+function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey) => (
+      matKey === undefined ? g.set(x - a, y - b, z - c, color) : g.set(x - a, y - b, z - c, color, matKey)
+    );
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, rod, loft, grid: g });
+  });
+}
+
+function fillTaperedLimb(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn, matFn = null) {
   const steps = Math.max(8, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 1.6));
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps;
@@ -195,7 +233,11 @@ function fillTaperedLimb(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn) {
             const py = Math.round(cy + dy);
             const pz = Math.round(cz + dz);
             const col = shadeFn(px, py, pz, t);
-            if (col != null) point(px, py, pz, col);
+            if (col != null) {
+              const mk = typeof matFn === 'function' ? matFn(px, py, pz, t) : matFn;
+              if (mk != null) point(px, py, pz, col, mk);
+              else point(px, py, pz, col);
+            }
           }
         }
       }
@@ -302,7 +344,7 @@ export function build(ctx = {}) {
   });
 
   // 2. Head: Broad Amphibian Snout, Bulging Golden Dorsal Eyes & Tympanum Discs
-  add('head', 'torso', [0, 12, 12], [-12, 6, 6], [12, 24, 25], ({ point, loft }) => {
+  sculptMatBone(builder, 'head', 'torso', [0, 12, 12], [-12, 6, 6], [12, 24, 25], ({ point, loft }) => {
     loft(BODY_PROFILE, 12, 24, mouth.upper);
     mouth.dentition({ point }, true);
     headToTorsoPlug.draw(loft, SKIN_MOSS);
@@ -311,15 +353,23 @@ export function build(ctx = {}) {
     for (const sx of [-1, 1]) {
       const ex = sx * 6;
       // Eye dome perched atop cranium (y = 17..23, z = 14..19)
-      fillTaperedLimb(point, ex, 18, 16, ex, 21, 17, 2.7, 2.3, (x, y, z) => {
-        if (y >= 19 && Math.abs(x - ex) >= 1 && z >= 16) return EYE_GOLD;
-        return SKIN_EMERALD(x, y, z);
-      });
+      fillTaperedLimb(
+        point,
+        ex, 18, 16, ex, 21, 17, 2.7, 2.3,
+        (x, y, z) => {
+          if (y >= 19 && Math.abs(x - ex) >= 1 && z >= 16) return EYE_GOLD;
+          return SKIN_EMERALD(x, y, z);
+        },
+        (x, y, z) => {
+          if (y >= 19 && Math.abs(x - ex) >= 1 && z >= 16) return 'eye_cornea';
+          return y >= 19 ? 'eyelid_skin' : null;
+        },
+      );
       // Horizontal amphibian pupil slit
-      point(ex + sx * 2, 20, 17, EYE_PUPIL);
-      point(ex + sx * 2, 20, 18, EYE_PUPIL);
-      point(ex + sx * 2, 21, 17, EYE_GOLD);
-      point(ex + sx * 2, 19, 17, EYE_GOLD);
+      point(ex + sx * 2, 20, 17, EYE_PUPIL, 'eye_cornea');
+      point(ex + sx * 2, 20, 18, EYE_PUPIL, 'eye_cornea');
+      point(ex + sx * 2, 21, 17, EYE_GOLD, 'eye_cornea');
+      point(ex + sx * 2, 19, 17, EYE_GOLD, 'eye_cornea');
 
       // Bronze tympanum disc behind each eye
       for (let dy = -1; dy <= 1; dy += 1) {
@@ -601,6 +651,9 @@ const CREATURE_META = Object.freeze({
   sockets: CREATURE_SOCKETS,
   colliders: COLLIDERS,
   animateStates: AVAILABLE_ACTIONS,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
 });
 
 export function buildVisual(ctx = {}) {
@@ -686,6 +739,9 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   createInstance,
   buildVisual,
 });

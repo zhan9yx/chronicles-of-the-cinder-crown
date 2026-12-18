@@ -66,6 +66,22 @@ export const availableActions = Object.freeze([
   'death',
 ]);
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.28,
+  moodTint: Object.freeze([0.58, 0.36, 0.16]),
+});
+
+export const intelligenceTier = 'Low';
+
+export const emergentActions = Object.freeze([
+  'doze',
+  'sleep',
+  'tantrum',
+  'flee_panic',
+]);
+
 const UP_VEC = Object.freeze([0, 1, 0]);
 const FWD_VEC = Object.freeze([0, 0, 1]);
 
@@ -269,6 +285,33 @@ function sculptHoundPaw(draw, cx, cz) {
   }
 }
 
+function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey) => (
+      matKey === undefined ? g.set(x - a, y - b, z - c, color) : g.set(x - a, y - b, z - c, color, matKey)
+    );
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, rod, loft, grid: g });
+  });
+}
+
 export function buildVisual(ctx = {}) {
   const mouth = oralSculpt(headProfile, {
     hinge: [0, 47, 36],
@@ -295,7 +338,7 @@ export function buildVisual(ctx = {}) {
 
   const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
     oral: mouth.meta,
-    jointLimits: HOUND_JOINT_LIMITS,
+    limits: HOUND_JOINT_LIMITS,
     motionProfile,
     motionFit,
     availableActions,
@@ -386,19 +429,25 @@ export function buildVisual(ctx = {}) {
 
   // 6. Head: sturdy hound skull, dark-shaded muzzle, warm brown eyes, tucked oral cavity
   const headPlug = loftSocketPlug(headProfile, 32, -1, 0.42, 2);
-  part('head', 'neck_1', [0, 51, 32], [-10, 43, 24], [10, 62, 51], (draw) => {
+  sculptMatBone(model, 'head', 'neck_1', [0, 51, 32], [-10, 43, 24], [10, 62, 51], (draw) => {
     // Cheek/jowl housing rod BEFORE headPlug & draw.loft
     draw.rod([[-5.6, 48.8, 34.0, 4.2], [5.6, 48.8, 34.0, 4.2]], PALETTE.ochreMain);
     headPlug.draw(draw.loft, PALETTE.ochreMain);
     draw.loft(headProfile, 26, 49, shadeUpperHead);
 
-    // Loyal warm dark-brown eyes with bright catchlight
+    // Loyal warm dark-brown eyes (eye_cornea) with sculpted orbital rims (eyelid_skin)
     for (const s of [-1, 1]) {
-      draw.point(s * 6, 52, 36, PALETTE.eyeBrown);
-      draw.point(s * 6, 52, 37, PALETTE.eyeDark);
-      draw.point(s * 6, 53, 36, PALETTE.sclera);
-      draw.point(s * 6, 53, 37, PALETTE.eyeBrown);
-      draw.point(s * 5, 52, 38, PALETTE.eyeDark);
+      draw.point(s * 6, 54, 36, PALETTE.ochreDeep, 'eyelid_skin');
+      draw.point(s * 6, 54, 37, PALETTE.ochreDeep, 'eyelid_skin');
+      draw.point(s * 5, 53, 38, PALETTE.ochreDeep, 'eyelid_skin');
+      draw.point(s * 6, 51, 36, PALETTE.ochreMain, 'eyelid_skin');
+      draw.point(s * 6, 51, 37, PALETTE.ochreMain, 'eyelid_skin');
+      draw.point(s * 5, 51, 38, PALETTE.ochreMain, 'eyelid_skin');
+      draw.point(s * 6, 52, 36, PALETTE.eyeBrown, 'eye_cornea');
+      draw.point(s * 6, 52, 37, PALETTE.eyeDark, 'eye_cornea');
+      draw.point(s * 6, 53, 36, PALETTE.sclera, 'eye_cornea');
+      draw.point(s * 6, 53, 37, PALETTE.eyeBrown, 'eye_cornea');
+      draw.point(s * 5, 52, 38, PALETTE.eyeDark, 'eye_cornea');
     }
     // Glossy black canine nose pad
     for (let dx = -1; dx <= 1; dx++) {
@@ -603,6 +652,9 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile,
   motionFit,
   availableActions,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   creatureMeta: Object.freeze({
     rigCategory: 'quadruped',
     sizeTier: 'medium_herd_predator',
@@ -614,6 +666,9 @@ export const ASSET_ENTRY = Object.freeze({
     dietType: 'omnivore',
     plainNamingVerified: true,
     animateStates: availableActions,
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
   }),
   createInstance,
   createArchetypeMeta,

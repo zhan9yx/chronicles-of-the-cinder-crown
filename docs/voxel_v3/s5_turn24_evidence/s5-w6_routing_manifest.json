@@ -1,0 +1,28 @@
+{
+  "wave": "S5-W6",
+  "baselineHead": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "assignedCount": 4,
+  "antiDriftOk": true,
+  "items": [
+    {
+      "id": "hero_head_standard",
+      "packId": "pack_fauna_hero_avatar_exemplars",
+      "relPath": "src/content/packs/fauna/hero_avatar_exemplars/hero_head_standard.js"
+    },
+    {
+      "id": "hero_body_petite_088",
+      "packId": "pack_fauna_hero_avatar_exemplars",
+      "relPath": "src/content/packs/fauna/hero_avatar_exemplars/hero_body_petite_088.js"
+    },
+    {
+      "id": "hero_body_standard_100",
+      "packId": "pack_fauna_hero_avatar_exemplars",
+      "relPath": "src/content/packs/fauna/hero_avatar_exemplars/hero_body_standard_100.js"
+    },
+    {
+      "id": "hero_body_stout_114",
+      "packId": "pack_fauna_hero_avatar_exemplars",
+      "relPath": "src/content/packs/fauna/hero_avatar_exemplars/hero_body_stout_114.js"
+    }
+  ]
+}

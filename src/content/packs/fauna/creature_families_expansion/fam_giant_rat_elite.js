@@ -326,6 +326,30 @@ function buildGiantRatEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(model);
+  const partMat = (name, parent, pivot, lo, hi, drawFn) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+      const rod = (nodes, color) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      drawFn({ point, rod, loft });
+    });
+  };
 
   // 1. PELVIS (heavy hunched hindquarters with battle scars & lower dorsal bone spikes, z = -34..-10)
   part('pelvis', 'root', [0, 30, -22], [-17, 15, -38], [17, 56, -8], (draw) => {
@@ -443,7 +467,7 @@ function buildGiantRatEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD (scarred rodent skull, tapered snout, direct-voxel venom-coated long incisors & glowing plague-green eyes)
-  part('head', 'neck_0', [0, 36, 24], [-11, 24, 20], [11, 48, 46], (draw) => {
+  partMat('head', 'neck_0', [0, 36, 24], [-11, 24, 20], [11, 48, 46], (draw) => {
     // Broad scarred rodent cranium (z = 22..34, y = 29..44)
     for (let z = 22; z <= 34; z++) {
       const tz = (z - 22) / 12;
@@ -494,11 +518,25 @@ function buildGiantRatEliteRig(id = ASSET_ID, ctx = {}) {
       // Smaller sharp lower incisors tucked behind
       draw.point(s * 1, 29, 38, PAL.incisorIvory);
       draw.point(s * 1, 30, 38, PAL.incisorIvory);
-      // Glowing plague-green wrathful eyes beneath dark brow ridges
-      draw.point(s * 6, 39, 33, furSootPaint(s * 6, 39, 33));
-      draw.point(s * 6, 38, 33, PAL.plagueBright);
-      draw.point(s * 6, 38, 34, PAL.plagueCore);
-      draw.point(s * 5, 38, 34, PAL.plagueAcid);
+      // Glowing plague-green wrathful eyes ('eye_cornea') framed by 'eyelid_skin' orbital rim
+      const ex = s * 6;
+      const exOut = s * 7;
+      for (const ez of [32, 33, 34, 35, 36]) {
+        draw.point(ex, 40, ez, furSootPaint(ex, 40, ez), 'eyelid_skin');
+        draw.point(ex, 37, ez, furSootPaint(ex, 37, ez), 'eyelid_skin');
+        draw.point(exOut, 40, ez, furSootPaint(exOut, 40, ez), 'eyelid_skin');
+        draw.point(exOut, 37, ez, furSootPaint(exOut, 37, ez), 'eyelid_skin');
+      }
+      for (const ey of [38, 39]) {
+        draw.point(exOut, ey, 32, furSootPaint(exOut, ey, 32), 'eyelid_skin');
+        draw.point(exOut, ey, 36, furSootPaint(exOut, ey, 36), 'eyelid_skin');
+        draw.point(ex, ey, 33, PAL.plagueBright, 'eye_cornea');
+        draw.point(ex, ey, 34, PAL.plagueCore, 'eye_cornea');
+        draw.point(ex, ey, 35, PAL.plagueAcid, 'eye_cornea');
+        draw.point(exOut, ey, 33, PAL.plagueBright, 'eye_cornea');
+        draw.point(exOut, ey, 34, ey === 38 ? PAL.furSoot : PAL.plagueCore, 'eye_cornea');
+        draw.point(exOut, ey, 35, PAL.plagueAcid, 'eye_cornea');
+      }
       // Swept-back whisker bristle tips
       draw.point(s * 5, 34, 41, boneAgedPaint(s * 5, 34, 41));
       draw.point(s * 7, 33, 40, boneAgedPaint(s * 7, 33, 40));
@@ -826,6 +864,22 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.78, nightGlow: 0.38, moodTint: 'crimson_bead' }),
+  intelligenceTier: 'Low',
+  emergentPrimitives: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
+  creatureMeta: Object.freeze({
+    rigCategory: 'quadruped',
+    sizeTier: 'medium',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'giant_rat',
+    eyeProfile: Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.78, nightGlow: 0.38, moodTint: 'crimson_bead' }),
+    intelligenceTier: 'Low',
+    emergentPrimitives: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
+    sockets: CREATURE_SOCKETS,
+    colliders: COLLIDERS,
+    animateStates: AVAILABLE_ACTIONS,
+  }),
   creatureFamily: CREATURE_FAMILY,
   variantMatrix: VARIANT_MATRIX,
   archetype: GIANT_RAT_ELITE_ARCHETYPE,

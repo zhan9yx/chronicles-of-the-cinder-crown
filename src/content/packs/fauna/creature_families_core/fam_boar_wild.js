@@ -79,6 +79,71 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: 0.18,
+  moodTint: Object.freeze([0.58, 0.28, 0.16]),
+});
+
+export const INTELLIGENCE_TIER = 'Low';
+
+export const EMERGENT_ACTIONS = Object.freeze([
+  'doze',
+  'sleep',
+  'tantrum',
+  'flee_panic',
+]);
+
+const UP_AXIS = Object.freeze([0, 1, 0]);
+const FWD_AXIS = Object.freeze([0, 0, 1]);
+const BOAR_SOLE_Y_M = Number((-5 * VOXEL_SIZE_METERS).toFixed(5));
+const BOAR_SOLE_Z_M = Number((1 * VOXEL_SIZE_METERS).toFixed(5));
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'ungulate',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']),
+      at: Object.freeze([0, BOAR_SOLE_Y_M, BOAR_SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']),
+      at: Object.freeze([0, BOAR_SOLE_Y_M, BOAR_SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']),
+      at: Object.freeze([0, BOAR_SOLE_Y_M, BOAR_SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']),
+      at: Object.freeze([0, BOAR_SOLE_Y_M, BOAR_SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, 0, Number((24 * VOXEL_SIZE_METERS).toFixed(5))]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+});
+
 export const DEFAULT_LOOK = Object.freeze({
   familyId: 'wild_boar',
   rank: 'adult',
@@ -381,6 +446,32 @@ function sculptClovenLimb(part, s, side, front, morph, sections) {
   );
 }
 
+function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  if (dims.some((n) => n < 2 || n > 256)) throw RangeError('Split oversized bone ' + name);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+    const rod = (nodes, color, matKey = 1) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, matKey, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, rod, loft });
+  });
+}
+
 export function buildBrambleWildBoarVisual(ctx = {}) {
   const morph = resolveBoarMorph(ctx);
   const { young, wideSnout, pal } = morph;
@@ -403,6 +494,7 @@ export function buildBrambleWildBoarVisual(ctx = {}) {
     lodStep: 2,
     oral: mouth.meta,
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
   });
   const part = sculptor(r);
@@ -559,7 +651,8 @@ export function buildBrambleWildBoarVisual(ctx = {}) {
   // Sculpt long wedge boar skull, flat rooting-disc snout plate, cheek flanges, and curved ivory tusks
   const [headPivotCy] = sections(38);
   const headPlug = loftSocketPlug(sections, 38, -1, 0.56, 2);
-  part(
+  sculptMatBone(
+    r,
     'head',
     'neck_0',
     [0, Math.round(headPivotCy), 38],
@@ -641,11 +734,12 @@ export function buildBrambleWildBoarVisual(ctx = {}) {
           pal.bristleBlack
         );
         const eyeX = s * (wideSnout ? 8 : 7);
-        point(eyeX, 40, 47, pal.eyeRim);
-        point(eyeX, 41, 46, pal.eyeRim);
-        point(eyeX, 40, 46, pal.eyeAmber);
-        point(eyeX, 41, 47, pal.eyeAmber);
-        point(eyeX + s, 40, 46, pal.eyePupil);
+        point(eyeX, 40, 47, pal.eyeRim, 'eyelid_skin');
+        point(eyeX, 41, 46, pal.eyeRim, 'eyelid_skin');
+        point(eyeX, 42, 47, pal.eyeRim, 'eyelid_skin');
+        point(eyeX, 40, 46, pal.eyeAmber, 'eye_cornea');
+        point(eyeX, 41, 47, pal.eyeAmber, 'eye_cornea');
+        point(eyeX + s, 40, 46, pal.eyePupil, 'eye_cornea');
       }
 
       // Flat oblique cartilaginous rooting-disc snout plate at z = 61..62 (strictly y >= 35)
@@ -881,6 +975,10 @@ const CREATURE_META = Object.freeze({
   colliders: COLLIDERS,
   plainNamingVerified: true,
   animateStates: AVAILABLE_ACTIONS,
+  motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentActions: EMERGENT_ACTIONS,
 });
 
 export const ASSET_ENTRY = Object.freeze({
@@ -914,7 +1012,11 @@ export const ASSET_ENTRY = Object.freeze({
   creatureMeta: CREATURE_META,
   creatureFamily: CREATURE_FAMILY,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentActions: EMERGENT_ACTIONS,
 
   createInstance() {
     return new NaturalFaunaSizeTierArchetypeBase({

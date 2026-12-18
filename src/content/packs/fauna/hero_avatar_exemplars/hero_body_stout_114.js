@@ -1,0 +1,1319 @@
+/**
+ * @file src/content/packs/fauna/hero_avatar_exemplars/hero_body_stout_114.js
+ * Session 5 Turn 24 (S5-W6): Stout (1.14) Humanoid Hero Body + Segmented Bone-Mounted
+ * Vanguard Armor & War-Pants Exemplar (`hero_body_stout_114`).
+ *
+ * Continuous anatomical voxel sculpt at 0.018 m precision (total height ~2.016 m,
+ * heightScale = 1.14, girthScale = 1.16) with 24 canonical humanoid + facial bones,
+ * semantic material separation (`skin_living`, `eye_cornea`, `eyelid_skin`),
+ * standard `limits`, calibrated `motionFit` (`preset: 'humanoid'`), and same-protocol
+ * segmented heavy armor + war-pants mounted directly onto the corresponding 11 human
+ * bones with +2 voxel (~36 mm) clearance and zero independent garment bones while
+ * preserving `HEAD`, `NECK`, `HAND_L`, `HAND_R` 100% uncovered.
+ */
+
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { MASTER, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+
+export const ASSET_ID = 'hero_body_stout_114';
+export const PACK_ID = 'pack_fauna_hero_avatar_exemplars';
+export const VOXEL_SIZE = 0.018;
+export const BODY_ARCHETYPE = 'Stout';
+export const HEIGHT_SCALE = 1.14;
+export const GIRTH_SCALE = 1.16;
+
+export const eyeProfile = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.08,
+  moodTint: Object.freeze([0.28, 0.34, 0.42]),
+});
+
+export const intelligenceTier = 'High';
+
+export const emergentActions = Object.freeze([
+  'doze',
+  'sleep',
+  'dance',
+  'tantrum',
+  'flee_panic',
+]);
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'sleep',
+  'backstep',
+  'hit_flinch',
+  'stagger',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'biped',
+  idle: 'guard',
+  strideHz: 1.52,
+  sway: 0.032,
+  lateral: 0.018,
+  counter: 0.048,
+  breathHz: 0.32,
+  breath: 0.006,
+  curiosity: 0.18,
+  windup: 0.32,
+  strike: 0.16,
+  recovery: 0.36,
+});
+
+export const JOINT_LIMITS = Object.freeze({
+  spine: jointLimits('spine', false, { rx: [-0.28, 0.38], ry: [-0.32, 0.32], rz: [-0.20, 0.20], bend: 0.36 }),
+  chest: jointLimits('chest', false, { rx: [-0.24, 0.32], ry: [-0.36, 0.36], rz: [-0.18, 0.18], bend: 0.34 }),
+  neck: jointLimits('neck', false, { rx: [-0.36, 0.44], ry: [-0.52, 0.52], rz: [-0.24, 0.24], bend: 0.44 }),
+  head: jointLimits('head', false, { rx: [-0.40, 0.42], ry: [-0.58, 0.58], rz: [-0.28, 0.28], bend: 0.48 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.44], ry: [0, 0], rz: [0, 0] }),
+  eyelid_L: jointLimits('eyelid_L', false, { rx: [-0.12, 0.62], ry: [0, 0], rz: [0, 0] }),
+  eyelid_R: jointLimits('eyelid_R', false, { rx: [-0.12, 0.62], ry: [0, 0], rz: [0, 0] }),
+  brow_L: jointLimits('brow_L', false, { rx: [-0.22, 0.22], ry: [0, 0], rz: [-0.28, 0.28] }),
+  brow_R: jointLimits('brow_R', false, { rx: [-0.22, 0.22], ry: [0, 0], rz: [-0.28, 0.28] }),
+  shoulder_L: jointLimits('shoulder_L', false, { rx: [-0.30, 0.30], ry: [-0.26, 0.26], rz: [-0.24, 0.32] }),
+  shoulder_R: jointLimits('shoulder_R', false, { rx: [-0.30, 0.30], ry: [-0.26, 0.26], rz: [-0.32, 0.24] }),
+  upper_arm_L: jointLimits('upper_arm_L', false, { rx: [-2.05, 1.05], ry: [-0.85, 0.85], rz: [-0.20, 1.75] }),
+  upper_arm_R: jointLimits('upper_arm_R', false, { rx: [-2.05, 1.05], ry: [-0.85, 0.85], rz: [-1.75, 0.20] }),
+  forearm_L: jointLimits('forearm_L', false, { rx: [-2.15, 0.08], ry: [-0.42, 0.42], rz: [-0.15, 0.15] }),
+  forearm_R: jointLimits('forearm_R', false, { rx: [-2.15, 0.08], ry: [-0.42, 0.42], rz: [-0.15, 0.15] }),
+  hand_L: jointLimits('hand_L', false, { rx: [-0.62, 0.62], ry: [-0.32, 0.32], rz: [-0.42, 0.42] }),
+  hand_R: jointLimits('hand_R', false, { rx: [-0.62, 0.62], ry: [-0.32, 0.32], rz: [-0.42, 0.42] }),
+  thigh_L: jointLimits('thigh_L', false, { rx: [-1.38, 0.68], ry: [-0.40, 0.40], rz: [-0.20, 0.50] }),
+  thigh_R: jointLimits('thigh_R', false, { rx: [-1.38, 0.68], ry: [-0.40, 0.40], rz: [-0.50, 0.20] }),
+  shin_L: jointLimits('shin_L', false, { rx: [-0.05, 1.98], ry: [-0.12, 0.12], rz: [-0.08, 0.08] }),
+  shin_R: jointLimits('shin_R', false, { rx: [-0.05, 1.98], ry: [-0.12, 0.12], rz: [-0.08, 0.08] }),
+  foot_L: jointLimits('foot_L', false, { rx: [-0.52, 0.60], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+  foot_R: jointLimits('foot_R', false, { rx: [-0.52, 0.60], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+});
+
+const FIT_FRAME = Object.freeze({
+  up: Object.freeze([0, 1, 0]),
+  forward: Object.freeze([0, 0, 1]),
+});
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['thigh_L', 'shin_L', 'foot_L']),
+      at: Object.freeze([0, -5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      ...FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['thigh_R', 'shin_R', 'foot_R']),
+      at: Object.freeze([0, -5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      ...FIT_FRAME,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'seat',
+      bone: 'pelvis',
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 0]),
+      ...FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'back',
+      bone: 'chest',
+      at: Object.freeze([0, 8 * VOXEL_SIZE, -6.5 * VOXEL_SIZE]),
+      ...FIT_FRAME,
+    }),
+  ]),
+});
+
+export const GARMENT_BONES = Object.freeze([
+  'chest',
+  'spine',
+  'pelvis',
+  'upper_arm_L',
+  'upper_arm_R',
+  'forearm_L',
+  'forearm_R',
+  'thigh_L',
+  'thigh_R',
+  'shin_L',
+  'shin_R',
+]);
+
+export const GARMENT_META = Object.freeze({
+  id: 'vanguard_armor_pants_stout',
+  name: '先锋铁甲与重装战裤',
+  nameEn: 'Stout Vanguard Plate Armor and War-Pants',
+  slot: 'full_body_armor',
+  rigSchema: 'voxel_v3_wearable',
+  bodyArchetype: BODY_ARCHETYPE,
+  clearanceVoxels: Object.freeze([2, 2]),
+  clearanceMeters: Number((2 * VOXEL_SIZE).toFixed(4)),
+  independentBones: 0,
+  requiredBones: GARMENT_BONES,
+  coverageMask: Object.freeze([
+    'CHEST',
+    'SPINE',
+    'PELVIS',
+    'UPPER_ARM_L',
+    'UPPER_ARM_R',
+    'FOREARM_L',
+    'FOREARM_R',
+    'THIGH_L',
+    'THIGH_R',
+    'SHIN_L',
+    'SHIN_R',
+  ]),
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
+});
+
+export const garmentMeta = GARMENT_META;
+
+// Rugged weathered living-skin, cropped hair, steel-grey eye, under-tunic, and forged armor palette
+const PAL = Object.freeze({
+  skinLight: 0xe3b996,
+  skinBase: 0xd6a782,
+  skinWarm: 0xc6936e,
+  skinShadow: 0xb17d5a,
+  skinCheek: 0xcf967c,
+  lipTint: 0xb47266,
+  eyelidTone: 0xc89675,
+  eyelidCrease: 0xa47256,
+  sclera: 0xf2efe8,
+  irisSteel: 0x4b5f70,
+  pupilDark: 0x151418,
+  eyeCatch: 0xfbfaf6,
+  hairDark: 0x2c221d,
+  hairMid: 0x41322a,
+  hairHighlight: 0x59453a,
+  stubble: 0x4c3b31,
+  browDark: 0x2b201b,
+  tunicBase: 0x766c60,
+  tunicShadow: 0x5c544a,
+  underShorts: 0x353942,
+  bootDark: 0x362419,
+  bootMid: 0x4e3525,
+  bootSole: 0x201610,
+  steelBase: 0x545d68,
+  steelDark: 0x383f48,
+  steelBright: 0x7b8592,
+  brassTrim: 0xb89046,
+  brassRivet: 0xd4ae62,
+  leatherStrap: 0x5a3a24,
+  leatherDark: 0x3e2718,
+  warPantsCloth: 0x3c434e,
+  warPantsTrim: 0x62503c,
+});
+
+const paintSteel = paint('metal', PAL.steelBase);
+const paintDarkSteel = paint('metal', PAL.steelDark);
+const paintBrass = paint('metal', PAL.brassTrim);
+const paintWarCloth = paint('silk', PAL.warPantsCloth);
+const paintLeather = paint('fur', PAL.leatherStrap);
+
+function hash3(x, y, z) {
+  let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 2147483647)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function shadeSkin(x, y, z) {
+  const n = hash3(x, y, z);
+  if (n > 0.78) return PAL.skinLight;
+  if (n < 0.24) return PAL.skinWarm;
+  return PAL.skinBase;
+}
+
+function shadeHair(x, y, z) {
+  const n = hash3(x, y, z);
+  if (y >= 109 && n > 0.50) return PAL.hairHighlight;
+  return n > 0.44 ? PAL.hairMid : PAL.hairDark;
+}
+
+function shadeStubble(x, y, z) {
+  return hash3(x, y, z) > 0.42 ? PAL.stubble : PAL.skinShadow;
+}
+
+function shadeTunic(x, y, z) {
+  return hash3(x, y, z) > 0.46 ? PAL.tunicBase : PAL.tunicShadow;
+}
+
+function shadeBoot(x, y, z) {
+  if (y === 0) return PAL.bootSole;
+  return hash3(x, y, z) > 0.55 ? PAL.bootMid : PAL.bootDark;
+}
+
+function sealBoneConnected(g, ax, ay, az, coreColor, coreMat = 1) {
+  const cx = Math.max(0, Math.min(g.dimX - 1, Math.round(ax)));
+  const cy = Math.max(0, Math.min(g.dimY - 1, Math.round(ay)));
+  const cz = Math.max(0, Math.min(g.dimZ - 1, Math.round(az)));
+  if (!g.get(cx, cy, cz)) {
+    g.set(cx, cy, cz, coreColor, coreMat);
+  }
+  const { cells, dimX: X, dimY: Y, dimZ: Z } = g;
+  const S = X * Z;
+  const startIdx = cy * S + cz * X + cx;
+  const start = cells[startIdx] ? startIdx : cells.findIndex((v) => v !== 0);
+  if (start < 0) return;
+
+  const vis = new Uint8Array(cells.length);
+  const queue = new Uint32Array(cells.length);
+  let head = 0;
+  let tail = 0;
+  vis[start] = 1;
+  queue[tail++] = start;
+
+  while (head < tail) {
+    const cur = queue[head++];
+    const x = cur % X;
+    const z = Math.floor(cur / X) % Z;
+    const y = Math.floor(cur / S);
+    if (x > 0 && cells[cur - 1] && !vis[cur - 1]) {
+      vis[cur - 1] = 1;
+      queue[tail++] = cur - 1;
+    }
+    if (x + 1 < X && cells[cur + 1] && !vis[cur + 1]) {
+      vis[cur + 1] = 1;
+      queue[tail++] = cur + 1;
+    }
+    if (z > 0 && cells[cur - X] && !vis[cur - X]) {
+      vis[cur - X] = 1;
+      queue[tail++] = cur - X;
+    }
+    if (z + 1 < Z && cells[cur + X] && !vis[cur + X]) {
+      vis[cur + X] = 1;
+      queue[tail++] = cur + X;
+    }
+    if (y > 0 && cells[cur - S] && !vis[cur - S]) {
+      vis[cur - S] = 1;
+      queue[tail++] = cur - S;
+    }
+    if (y + 1 < Y && cells[cur + S] && !vis[cur + S]) {
+      vis[cur + S] = 1;
+      queue[tail++] = cur + S;
+    }
+  }
+  for (let i = 0; i < cells.length; i += 1) {
+    if (cells[i] && !vis[i]) cells[i] = 0;
+  }
+}
+
+function keepLargestConnected(g) {
+  const { cells, dimX: X, dimY: Y, dimZ: Z } = g;
+  const S = X * Z;
+  const vis = new Uint8Array(cells.length);
+  const queue = new Uint32Array(cells.length);
+  let bestCount = 0;
+  let bestLabel = 0;
+  const labels = new Uint16Array(cells.length);
+  let label = 0;
+
+  for (let i = 0; i < cells.length; i += 1) {
+    if (!cells[i] || vis[i]) continue;
+    label += 1;
+    let head = 0;
+    let tail = 0;
+    vis[i] = 1;
+    labels[i] = label;
+    queue[tail++] = i;
+    while (head < tail) {
+      const cur = queue[head++];
+      const x = cur % X;
+      const z = Math.floor(cur / X) % Z;
+      const y = Math.floor(cur / S);
+      if (x > 0 && cells[cur - 1] && !vis[cur - 1]) {
+        vis[cur - 1] = 1;
+        labels[cur - 1] = label;
+        queue[tail++] = cur - 1;
+      }
+      if (x + 1 < X && cells[cur + 1] && !vis[cur + 1]) {
+        vis[cur + 1] = 1;
+        labels[cur + 1] = label;
+        queue[tail++] = cur + 1;
+      }
+      if (z > 0 && cells[cur - X] && !vis[cur - X]) {
+        vis[cur - X] = 1;
+        labels[cur - X] = label;
+        queue[tail++] = cur - X;
+      }
+      if (z + 1 < Z && cells[cur + X] && !vis[cur + X]) {
+        vis[cur + X] = 1;
+        labels[cur + X] = label;
+        queue[tail++] = cur + X;
+      }
+      if (y > 0 && cells[cur - S] && !vis[cur - S]) {
+        vis[cur - S] = 1;
+        labels[cur - S] = label;
+        queue[tail++] = cur - S;
+      }
+      if (y + 1 < Y && cells[cur + S] && !vis[cur + S]) {
+        vis[cur + S] = 1;
+        labels[cur + S] = label;
+        queue[tail++] = cur + S;
+      }
+    }
+    if (tail > bestCount) {
+      bestCount = tail;
+      bestLabel = label;
+    }
+  }
+  if (bestLabel > 0) {
+    for (let i = 0; i < cells.length; i += 1) {
+      if (cells[i] && labels[i] !== bestLabel) cells[i] = 0;
+    }
+  }
+}
+
+function makeSculptApi(g, ox, oy, oz) {
+  return {
+    set(x, y, z, col, mat = 1) {
+      const c = typeof col === 'function' ? col(x, y, z) : col;
+      if (c != null) g.set(Math.round(x - ox), Math.round(y - oy), Math.round(z - oz), c, mat);
+    },
+    clear(x, y, z) {
+      g.clear(Math.round(x - ox), Math.round(y - oy), Math.round(z - oz));
+    },
+    box(x0, y0, z0, x1, y1, z1, col, mat = 1) {
+      const ax0 = Math.min(x0, x1);
+      const ax1 = Math.max(x0, x1);
+      const ay0 = Math.min(y0, y1);
+      const ay1 = Math.max(y0, y1);
+      const az0 = Math.min(z0, z1);
+      const az1 = Math.max(z0, z1);
+      const fn = typeof col === 'function' ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz) : col;
+      g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, fn, mat);
+    },
+    lobe(cx, cy, cz, rx, ry, rz, col, mat = 1) {
+      const fn = typeof col === 'function' ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz) : col;
+      g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, fn, mat);
+    },
+    spine(nodes, col, mat = 1, stepsPerSeg = 22) {
+      const fn = typeof col === 'function' ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz) : null;
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, rx, ry = rx, rz = rx]) => ({
+          x: x - ox,
+          y: y - oy,
+          z: z - oz,
+          rx,
+          ry,
+          rz,
+        })),
+        {
+          matKey: mat,
+          stepsPerSeg,
+          color: typeof col === 'number' ? col : PAL.skinBase,
+          colorFn: fn,
+        }
+      );
+    },
+    line(pts, col, r = 0, mat = 1) {
+      const localPts = pts.map(([x, y, z]) => [x - ox, y - oy, z - oz]);
+      const fn = typeof col === 'function' ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz) : col;
+      strand(g, localPts, fn, r, mat);
+    },
+    // Hollow contoured armor/garment shell: fills voxels strictly between inner and outer radial envelopes
+    shellTube(y0, y1, cxFn, czFn, rxInFn, rzInFn, rxOutFn, rzOutFn, colFn, mat = 1) {
+      const ay0 = Math.round(Math.min(y0, y1));
+      const ay1 = Math.round(Math.max(y0, y1));
+      for (let y = ay0; y <= ay1; y += 1) {
+        const u = ay1 === ay0 ? 0 : (y - ay0) / (ay1 - ay0);
+        const cx = cxFn(u, y);
+        const cz = czFn(u, y);
+        const rxIn = rxInFn(u, y);
+        const rzIn = rzInFn(u, y);
+        const rxOut = rxOutFn(u, y);
+        const rzOut = rzOutFn(u, y);
+        const xMin = Math.floor(cx - rxOut - 1);
+        const xMax = Math.ceil(cx + rxOut + 1);
+        const zMin = Math.floor(cz - rzOut - 1);
+        const zMax = Math.ceil(cz + rzOut + 1);
+        for (let x = xMin; x <= xMax; x += 1) {
+          for (let z = zMin; z <= zMax; z += 1) {
+            const dx = x - cx;
+            const dz = z - cz;
+            const dOut = (dx * dx) / (rxOut * rxOut) + (dz * dz) / (rzOut * rzOut);
+            const dIn = (dx * dx) / (rxIn * rxIn) + (dz * dz) / (rzIn * rzIn);
+            if (dOut <= 1.0 && dIn >= 0.92) {
+              const c = typeof colFn === 'function' ? colFn(x, y, z, u, dx, dz) : colFn;
+              if (c != null) g.set(Math.round(x - ox), Math.round(y - oy), Math.round(z - oz), c, mat);
+            }
+          }
+        }
+      }
+    },
+  };
+}
+
+function createBodyPartBuilder(rigHandle) {
+  rigHandle.bone('root', null, [0, 0, 0]);
+  return function buildBone(name, parent, pivot, lo, hi, drawFn, coreColor = PAL.skinBase, coreMat = 'skin_living') {
+    const dims = [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1];
+    const anchor = [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]];
+    rigHandle.bone(name, parent, pivot, dims, anchor, (g) => {
+      const api = makeSculptApi(g, lo[0], lo[1], lo[2]);
+      drawFn(api);
+      sealBoneConnected(g, anchor[0], anchor[1], anchor[2], coreColor, coreMat);
+    });
+  };
+}
+
+// Same-protocol bone-local mesher matching VoxelV3RigKernel pivot-alignment math
+function meshWearableBone(boneName, pivot, lo, hi, drawFn, step, vs) {
+  const dims = [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1];
+  const anchor = [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]];
+  const g = grid(dims[0], dims[1], dims[2], vs);
+  const api = makeSculptApi(g, lo[0], lo[1], lo[2]);
+  drawFn(api);
+  keepLargestConnected(g);
+
+  const meshGrid = step === 1 ? g : g.downsample(step);
+  const mesh = meshGrid.meshWithBakedAO();
+  const minCell = [Infinity, Infinity, Infinity];
+  for (let i = 0; i < meshGrid.cells.length; i += 1) {
+    if (!meshGrid.cells[i]) continue;
+    minCell[0] = Math.min(minCell[0], i % meshGrid.dimX);
+    minCell[1] = Math.min(minCell[1], Math.floor(i / meshGrid._strideY));
+    minCell[2] = Math.min(minCell[2], Math.floor(i / meshGrid.dimX) % meshGrid.dimZ);
+  }
+  const axes = ['x', 'y', 'z'];
+  for (let i = 0; i < 3; i += 1) {
+    const k = axes[i];
+    const delta = (minCell[i] * step - anchor[i]) * vs - mesh.bounds.min[k];
+    for (const buf of mesh.buffers) {
+      for (let j = i; j < buf.positions.length; j += 3) {
+        buf.positions[j] += delta;
+      }
+    }
+  }
+  const taggedBuffers = mesh.buffers.map((buf) => ({
+    ...buf,
+    boneName,
+    wearableId: GARMENT_META.id,
+    wearableSlot: GARMENT_META.slot,
+    isWearable: true,
+  }));
+  return {
+    boneName,
+    voxelSizeMeters: meshGrid.voxelSizeMeters,
+    clearanceVoxels: 2,
+    buffers: taggedBuffers,
+    stats: mesh.stats,
+  };
+}
+
+/**
+ * Builds the segmented bone-mounted Vanguard Armor and Heavy War-Pants buffers
+ * directly in each host human bone's pivot-local space (zero independent garment bones).
+ */
+export function buildWearableParts(ctx = {}) {
+  const lodLevel = Number(ctx.lodLevel ?? 0);
+  const step = lodLevel >= 1 ? 2 : 1;
+  const vs = Number(ctx.voxelSizeMeters ?? VOXEL_SIZE);
+  const parts = {};
+
+  // 1. CHEST: Heavy forged Vanguard breastplate + backplate cuirass (+2 voxel clearance)
+  // Neckline stops at y = 89 so NECK and HEAD remain 100% uncovered.
+  parts.chest = meshWearableBone(
+    'chest',
+    [0, 75, 0],
+    [-14, 73, -10],
+    [14, 92, 10],
+    (b) => {
+      b.shellTube(
+        75,
+        89,
+        () => 0,
+        (u) => 0.3 * Math.sin(u * Math.PI),
+        (u) => 9.3 + 1.3 * Math.sin(u * Math.PI * 0.85),
+        (u) => 6.0 + 1.0 * Math.sin(u * Math.PI * 0.85),
+        (u) => 11.4 + 1.3 * Math.sin(u * Math.PI * 0.85),
+        (u) => 8.1 + 1.0 * Math.sin(u * Math.PI * 0.85),
+        (x, y, z, u) => {
+          if (y === 89 || y === 75) return paintBrass(x, y, z);
+          if (Math.abs(x) <= 1 && z > 5 && y >= 78 && y <= 87) return PAL.steelBright;
+          if ((y === 81 || y === 85) && (Math.abs(x) === 7 || Math.abs(x) === 4) && z > 4) return PAL.brassRivet;
+          if (z < -5 && Math.abs(x) <= 2 && y >= 77 && y <= 88) return paintDarkSteel(x, y, z);
+          return u > 0.72 ? paintSteel(x, y, z) : paintDarkSteel(x, y, z);
+        }
+      );
+      // Heavy beveled chest ridge & shoulder strap buckles
+      b.box(-2, 78, 8, 2, 86, 9, paintSteel);
+      b.box(-1, 80, 9, 1, 84, 9, paintBrass);
+      for (const s of [-1, 1]) {
+        b.box(s * 6, 88, -4, s * 9, 90, 4, paintLeather);
+        b.set(s * 7, 89, 5, PAL.brassRivet);
+      }
+    },
+    step,
+    vs
+  );
+
+  // 2. SPINE: Articulated lumbar steel fauld lamellae + boiled-leather kidney belt (+2 clearance)
+  parts.spine = meshWearableBone(
+    'spine',
+    [0, 65, 0],
+    [-13, 62, -10],
+    [13, 76, 10],
+    (b) => {
+      b.shellTube(
+        64,
+        75,
+        () => 0,
+        () => 0,
+        (u) => 8.5 + 0.8 * u,
+        (u) => 5.7 + 0.4 * u,
+        (u) => 10.6 + 0.8 * u,
+        (u) => 7.8 + 0.4 * u,
+        (x, y, z) => {
+          if (y === 68 || y === 72) return paintDarkSteel(x, y, z);
+          if (y === 65 || y === 66) return paintLeather(x, y, z);
+          if (y === 66 && Math.abs(x) % 4 === 0 && z > 5) return PAL.brassRivet;
+          return paintSteel(x, y, z);
+        }
+      );
+    },
+    step,
+    vs
+  );
+
+  // 3. PELVIS: Heavy war-belt, brass front buckle, iron-rimmed hip tassets & war-pants waistband (+2 clearance)
+  parts.pelvis = meshWearableBone(
+    'pelvis',
+    [0, 57, 0],
+    [-14, 50, -10],
+    [14, 65, 10],
+    (b) => {
+      b.shellTube(
+        53,
+        64,
+        () => 0,
+        () => 0,
+        (u) => 9.0 + 0.4 * Math.sin(u * Math.PI),
+        (u) => 6.0 + 0.3 * Math.sin(u * Math.PI),
+        (u) => 11.2 + 0.4 * Math.sin(u * Math.PI),
+        (u) => 8.2 + 0.3 * Math.sin(u * Math.PI),
+        (x, y, z) => {
+          if (y >= 61) return paintLeather(x, y, z);
+          if (y === 53) return paintBrass(x, y, z);
+          if (Math.abs(x) >= 8 && y <= 60) return paintSteel(x, y, z);
+          return paintWarCloth(x, y, z);
+        }
+      );
+      // Heavy forged war-belt buckle at center front
+      b.box(-2, 60, 8, 2, 64, 9, paintBrass);
+      b.box(-1, 61, 9, 1, 63, 9, PAL.steelDark);
+      // Side tasset plates overhanging upper hips
+      for (const s of [-1, 1]) {
+        b.box(s * 10, 51, -4, s * 12, 60, 4, paintSteel);
+        b.box(s * 11, 51, -3, s * 12, 52, 3, paintBrass);
+      }
+    },
+    step,
+    vs
+  );
+
+  // 4-7. ARMS: Heavy Pauldrons / Rerebraces (`upper_arm_L/R`) and Steel Vambraces (`forearm_L/R`)
+  // Vambrace ends at y = 60 so wrist & HAND_L/R (y = 51..58) remain 100% uncovered!
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const armX = s * 12;
+    const elX = s * 13;
+
+    parts[`upper_arm_${side}`] = meshWearableBone(
+      `upper_arm_${side}`,
+      [armX, 87, 0],
+      [s < 0 ? -19 : 6, 71, -7],
+      [s < 0 ? -6 : 19, 92, 7],
+      (b) => {
+        b.shellTube(
+          74,
+          89,
+          (u) => elX + (armX - elX) * u,
+          () => 0,
+          (u) => 3.0 + 0.6 * u,
+          (u) => 3.0 + 0.6 * u,
+          (u) => 5.1 + 0.7 * u,
+          (u) => 5.1 + 0.7 * u,
+          (x, y, z) => {
+            if (y >= 87 || y === 74) return paintBrass(x, y, z);
+            if (y === 80 || y === 84) return paintDarkSteel(x, y, z);
+            if (y === 82 && Math.abs(x - armX) >= 3) return PAL.brassRivet;
+            return paintSteel(x, y, z);
+          }
+        );
+        // Outer shoulder pauldron ridge cap
+        b.lobe(armX + s * 1.4, 88.2, 0, 4.4, 3.2, 4.8, paintSteel);
+        b.lobe(armX + s * 1.8, 89.2, 0, 2.2, 1.4, 4.6, paintBrass);
+      },
+      step,
+      vs
+    );
+
+    parts[`forearm_${side}`] = meshWearableBone(
+      `forearm_${side}`,
+      [elX, 72, 0],
+      [s < 0 ? -19 : 7, 59, -6],
+      [s < 0 ? -7 : 19, 74, 7],
+      (b) => {
+        b.shellTube(
+          60,
+          72,
+          () => elX,
+          (u) => 0.8 * (1 - u),
+          (u) => 2.5 + 0.5 * u,
+          (u) => 2.5 + 0.5 * u,
+          (u) => 4.5 + 0.6 * u,
+          (u) => 4.5 + 0.6 * u,
+          (x, y, z) => {
+            if (y === 60 || y === 72) return paintBrass(x, y, z);
+            if (y === 64 || y === 68) return paintLeather(x, y, z);
+            if (y === 66 && Math.abs(x - elX) >= 3) return PAL.brassRivet;
+            return paintSteel(x, y, z);
+          }
+        );
+      },
+      step,
+      vs
+    );
+  }
+
+  // 8-11. LEGS: Heavy War-Pants Cuisses (`thigh_L/R`) and Fluted Steel Greaves (`shin_L/R`)
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const hipX = s * 6;
+
+    parts[`thigh_${side}`] = meshWearableBone(
+      `thigh_${side}`,
+      [hipX, 56, 0],
+      [s < 0 ? -13 : -1, 29, -8],
+      [s < 0 ? 1 : 13, 58, 8],
+      (b) => {
+        b.shellTube(
+          31,
+          55,
+          () => hipX,
+          (u) => 0.2 * Math.sin(u * Math.PI),
+          (u) => 3.5 + 1.0 * u,
+          (u) => 3.6 + 1.0 * u,
+          (u) => 5.6 + 1.1 * u,
+          (u) => 5.7 + 1.1 * u,
+          (x, y, z) => {
+            // Front thigh cuisse armor plate + heavy quilted war-pants rear/sides
+            if (y <= 34) return paintSteel(x, y, z);
+            if (z >= 3 && y >= 35 && y <= 50) return paintSteel(x, y, z);
+            if ((y === 41 || y === 48) && Math.abs(x - hipX) >= 4) return paintLeather(x, y, z);
+            if (y === 34 && z >= 4) return paintBrass(x, y, z);
+            return paintWarCloth(x, y, z);
+          }
+        );
+        // Sculpted bronze-trimmed knee-cop (poleyn) guarding knee joint
+        b.lobe(hipX, 31.5, 4.6, 3.4, 2.4, 2.0, paintSteel);
+        b.box(hipX - 2, 31, 6, hipX + 2, 32, 6, paintBrass);
+      },
+      step,
+      vs
+    );
+
+    parts[`shin_${side}`] = meshWearableBone(
+      `shin_${side}`,
+      [hipX, 30, 0],
+      [s < 0 ? -12 : 0, 6, -7],
+      [s < 0 ? 0 : 12, 31, 8],
+      (b) => {
+        b.shellTube(
+          8,
+          29,
+          () => hipX,
+          (u) => -0.3 * Math.sin(u * Math.PI),
+          (u) => 2.6 + 0.9 * u,
+          (u) => 2.7 + 0.9 * u,
+          (u) => 4.7 + 0.9 * u,
+          (u) => 4.8 + 0.9 * u,
+          (x, y, z) => {
+            if (y === 8 || y === 29) return paintBrass(x, y, z);
+            if (y === 14 || y === 22) return paintLeather(x, y, z);
+            if (Math.abs(x - hipX) <= 1 && z > 3) return PAL.steelBright;
+            return z >= -1 ? paintSteel(x, y, z) : paintDarkSteel(x, y, z);
+          }
+        );
+      },
+      step,
+      vs
+    );
+  }
+
+  return parts;
+}
+
+function solveStoutHeroPose(node, t, clip) {
+  const r = node.rotation;
+  const k = node.name;
+  const isWalk = clip === 'walk';
+  const isRun = clip === 'run';
+  const isAttack = clip === 'attack';
+  const isSleep = clip === 'sleep';
+  const freq = isRun ? 6.8 : 3.9;
+  const breath = Math.sin(t * 2.0);
+
+  // Periodic natural blink (~every 4.1s, 0.16s pulse) and full lid closure during sleep
+  const blinkPhase = t % 4.1;
+  const blink = blinkPhase < 0.16 ? Math.sin((blinkPhase / 0.16) * Math.PI) : 0;
+
+  if (k === 'eyelid_L' || k === 'eyelid_R') {
+    r.x = isSleep ? 0.58 : blink * 0.54;
+    return;
+  }
+  if (k === 'brow_L' || k === 'brow_R') {
+    const s = k === 'brow_L' ? -1 : 1;
+    if (isAttack) {
+      r.z = -s * 0.22;
+      r.x = 0.08;
+    } else if (isSleep) {
+      r.z = 0;
+      r.x = -0.04;
+    } else {
+      r.z = s * 0.025 * Math.sin(t * 0.8);
+      r.x = 0.02;
+    }
+    return;
+  }
+  if (k === 'jaw') {
+    r.x = isSleep ? 0.07 + 0.025 * breath : isAttack ? 0.18 * Math.max(0, Math.sin(t * 5.8)) : 0.012 * Math.max(0, breath);
+    return;
+  }
+  if (k === 'spine') {
+    r.x = isRun ? 0.14 : isWalk ? 0.05 : isSleep ? 0.04 : 0.018 * breath;
+    r.y = isWalk || isRun ? 0.07 * Math.sin(t * freq) : isAttack ? -0.24 * Math.sin(t * 5.8) : 0;
+    return;
+  }
+  if (k === 'chest') {
+    r.x = isRun ? 0.11 : isSleep ? 0.03 * breath : 0.024 * breath;
+    r.y = isWalk || isRun ? 0.09 * Math.sin(t * freq) : isAttack ? -0.30 * Math.sin(t * 5.8) : 0;
+    return;
+  }
+  if (k === 'neck' || k === 'head') {
+    r.x = isSleep ? 0.15 : isRun ? -0.07 : 0.02 * Math.sin(t * 1.2);
+    r.y = isSleep ? 0.06 : 0.04 * Math.sin(t * 0.65);
+    return;
+  }
+
+  if (k === 'thigh_L' || k === 'thigh_R') {
+    const phase = k === 'thigh_L' ? 0 : Math.PI;
+    if (isWalk || isRun) {
+      const amp = isRun ? 0.62 : 0.34;
+      r.x = amp * Math.sin(t * freq + phase);
+    } else if (isAttack) {
+      r.x = k === 'thigh_L' ? -0.22 : 0.16;
+    } else {
+      r.x = 0;
+    }
+    return;
+  }
+  if (k === 'shin_L' || k === 'shin_R') {
+    const phase = k === 'shin_L' ? 0 : Math.PI;
+    if (isWalk || isRun) {
+      const lift = Math.max(0, -Math.sin(t * freq + phase + 0.45));
+      r.x = (isRun ? 0.96 : 0.48) * lift;
+    } else if (isAttack) {
+      r.x = 0.20;
+    } else {
+      r.x = 0.03;
+    }
+    return;
+  }
+  if (k === 'foot_L' || k === 'foot_R') {
+    const phase = k === 'foot_L' ? 0 : Math.PI;
+    r.x = isWalk || isRun ? -0.14 * Math.sin(t * freq + phase) : 0;
+    return;
+  }
+
+  if (k === 'shoulder_L' || k === 'shoulder_R') {
+    const s = k === 'shoulder_L' ? -1 : 1;
+    r.z = s * (0.05 + 0.016 * breath);
+    if (isAttack && s > 0) r.x = -0.26 * Math.sin(t * 5.8);
+    return;
+  }
+  if (k === 'upper_arm_L' || k === 'upper_arm_R') {
+    const s = k === 'upper_arm_L' ? -1 : 1;
+    const phase = s < 0 ? Math.PI : 0;
+    if (isWalk || isRun) {
+      const amp = isRun ? 0.58 : 0.30;
+      r.x = amp * Math.sin(t * freq + phase);
+      r.z = s * 0.12;
+    } else if (isAttack) {
+      const sw = Math.sin(t * 5.8);
+      r.x = s > 0 ? -1.02 - 0.58 * sw : -0.42 + 0.16 * sw;
+      r.z = s * 0.24;
+    } else if (isSleep) {
+      r.x = -0.06;
+      r.z = s * 0.14;
+    } else {
+      r.x = 0.025 * Math.sin(t * 1.6 + s);
+      r.z = s * (0.10 + 0.015 * breath);
+    }
+    return;
+  }
+  if (k === 'forearm_L' || k === 'forearm_R') {
+    const s = k === 'forearm_L' ? -1 : 1;
+    if (isRun) {
+      r.x = -1.02;
+    } else if (isWalk) {
+      r.x = -0.28 - 0.12 * Math.max(0, Math.sin(t * freq + (s < 0 ? Math.PI : 0)));
+    } else if (isAttack) {
+      r.x = s > 0 ? -0.62 : -0.78;
+    } else {
+      r.x = -0.18;
+    }
+    return;
+  }
+  if (k === 'hand_L' || k === 'hand_R') {
+    r.x = isAttack ? -0.22 : 0.04 * breath;
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const rigHandle = rig(ASSET_ID, VOXEL_SIZE, 'biped', ctx, {
+    lodStep: 2,
+    limits: JOINT_LIMITS,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
+    solve: solveStoutHeroPose,
+  });
+
+  const part = createBodyPartBuilder(rigHandle);
+
+  // 1. PELVIS ([0, 57, 0]) - Broad stout iliac basin & fitted dark under-shorts
+  part('pelvis', 'root', [0, 57, 0], [-11, 51, -8], [11, 66, 8], (b) => {
+    b.spine(
+      [
+        [0, 53, 0, 7.6, 3.4, 5.0],
+        [0, 57, 0, 8.8, 3.8, 5.8],
+        [0, 63, 0, 8.2, 3.6, 5.5],
+      ],
+      PAL.underShorts
+    );
+    for (const s of [-1, 1]) {
+      b.lobe(s * 6, 55, 0, 3.8, 3.8, 3.8, PAL.underShorts);
+    }
+  }, PAL.underShorts, 1);
+
+  // 2. SPINE ([0, 65, 0]) - Thick stout lumbar core in rugged under-tunic
+  part('spine', 'pelvis', [0, 65, 0], [-10, 63, -7], [10, 77, 7], (b) => {
+    b.spine(
+      [
+        [0, 64, 0, 8.1, 3.2, 5.4],
+        [0, 69, 0, 8.2, 3.4, 5.5],
+        [0, 75, 0, 8.9, 3.6, 5.8],
+      ],
+      shadeTunic
+    );
+  }, PAL.tunicBase, 1);
+
+  // 3. CHEST ([0, 75, 0]) - Broad barrel ribcage, heavy pectorals & trapezius sloping into neck
+  part('chest', 'spine', [0, 75, 0], [-12, 73, -8], [12, 92, 8], (b) => {
+    b.spine(
+      [
+        [0, 75, 0, 8.9, 3.4, 5.8],
+        [0, 81, 0.5, 9.8, 4.0, 6.4],
+        [0, 87, 0.3, 10.2, 3.4, 6.0],
+        [0, 90, 0, 6.4, 2.2, 4.4],
+      ],
+      shadeTunic
+    );
+    // Broad sculpted pectoral contour & living-skin upper collarbone/trapezius
+    b.lobe(0, 83, 3.4, 7.2, 3.2, 3.0, shadeTunic);
+    b.lobe(0, 90, 0.6, 4.4, 2.0, 3.2, shadeSkin, 'skin_living');
+    for (const s of [-1, 1]) {
+      b.line([[s * 1, 89, 3], [s * 7, 89, 1]], shadeSkin, 1.1, 'skin_living');
+      b.lobe(s * 9, 88, 0, 3.4, 3.2, 3.4, shadeTunic);
+    }
+  }, PAL.tunicBase, 1);
+
+  // 4. NECK ([0, 90, 0]) - Thick sturdy living-skin cervical column (100% uncovered)
+  part('neck', 'chest', [0, 90, 0], [-5, 89, -5], [5, 98, 5], (b) => {
+    b.spine(
+      [
+        [0, 90, 0, 3.6, 2.6, 3.4],
+        [0, 93, 0.2, 3.2, 2.4, 3.1],
+        [0, 97, 0.4, 3.2, 2.4, 3.1],
+      ],
+      shadeSkin,
+      'skin_living'
+    );
+  }, PAL.skinBase, 'skin_living');
+
+  // 5. HEAD ([0, 96, 0]) - Sculpted Stout hero head (crown at y = 111 -> 2.016 m, 100% uncovered)
+  part('head', 'neck', [0, 96, 0], [-8, 95, -8], [8, 112, 8], (b) => {
+    // Cranial vault + strong broad facial structure (living skin)
+    b.lobe(0, 103.5, -0.4, 5.4, 6.2, 5.8, shadeSkin, 'skin_living');
+    b.lobe(0, 100.4, 1.6, 4.8, 3.8, 4.4, shadeSkin, 'skin_living');
+    // Broad sculpted cheekbones, rugged stubble cheeks & outer ears
+    for (const s of [-1, 1]) {
+      b.lobe(s * 3.8, 101.2, 3.2, 1.6, 1.4, 1.7, PAL.skinCheek, 'skin_living');
+      b.lobe(s * 3.6, 98.8, 2.6, 1.5, 1.5, 1.8, shadeStubble, 'skin_living');
+      b.lobe(s * 5.6, 102.6, -0.2, 1.0, 1.9, 1.3, shadeSkin, 'skin_living');
+    }
+    // Straight prominent nose bridge & nostrils
+    b.line([[0, 103.8, 5.2], [0, 101.4, 6.5], [0, 100.6, 5.9]], shadeSkin, 0.9, 'skin_living');
+    // Firm upper lip & trimmed moustache
+    b.box(-2, 99, 5, 2, 99, 5, shadeStubble, 'skin_living');
+    b.box(-1, 98, 5, 1, 98, 5, PAL.lipTint, 'skin_living');
+
+    // Deep-set 3D eye sockets + glossy cornea/iris/pupil (`eye_cornea`) + lower orbital rim (`eyelid_skin`)
+    for (const s of [-1, 1]) {
+      b.clear(s * 2, 102, 6);
+      b.clear(s * 3, 102, 6);
+      b.clear(s * 2, 103, 6);
+      b.clear(s * 3, 103, 6);
+
+      // Lower eyelid / orbital crease (`eyelid_skin`)
+      b.set(s * 2, 101, 5, PAL.eyelidTone, 'eyelid_skin');
+      b.set(s * 3, 101, 5, PAL.eyelidTone, 'eyelid_skin');
+      b.set(s * 4, 102, 5, PAL.eyelidCrease, 'eyelid_skin');
+
+      // Living glossy eyeball (`eye_cornea`)
+      b.set(s * 3, 102, 5, PAL.sclera, 'eye_cornea');
+      b.set(s * 2, 102, 5, PAL.irisSteel, 'eye_cornea');
+      b.set(s * 2, 103, 5, PAL.pupilDark, 'eye_cornea');
+      b.set(s * 3, 103, 5, PAL.eyeCatch, 'eye_cornea');
+    }
+
+    // Rugged cropped warrior hairstyle reaching y = 111
+    b.lobe(0, 107.6, -0.8, 5.8, 4.1, 6.0, shadeHair);
+    b.lobe(0, 103.6, -3.6, 5.4, 4.8, 3.0, shadeHair);
+    b.line([[-4.2, 106.8, 4.2], [-1.5, 107.5, 4.9], [1.5, 107.5, 4.9], [4.2, 106.8, 4.2]], shadeHair, 1.15);
+    for (const s of [-1, 1]) {
+      b.box(s * 5, 101, -2, s * 5, 106, 2, shadeHair);
+    }
+  }, PAL.skinBase, 'skin_living');
+
+  // 6-10. ARTICULATED FACIAL BONES: eyelid_L/R, brow_L/R, jaw (children of head)
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    part(
+      `eyelid_${side}`,
+      'head',
+      [s * 2.5, 103.5, 5.5],
+      [s < 0 ? -5 : 2, 103, 5],
+      [s < 0 ? -2 : 5, 106, 8],
+      (b) => {
+        b.box(s * 2, 103, 5, s * 3, 104, 6, PAL.eyelidTone, 'eyelid_skin');
+        b.set(s * 2, 104, 6, PAL.eyelidCrease, 'eyelid_skin');
+        b.set(s * 3, 104, 6, PAL.eyelidCrease, 'eyelid_skin');
+      },
+      PAL.eyelidTone,
+      'eyelid_skin'
+    );
+
+    part(
+      `brow_${side}`,
+      'head',
+      [s * 2.5, 105.0, 5.6],
+      [s < 0 ? -4 : 1, 105, 5],
+      [s < 0 ? -1 : 4, 108, 8],
+      (b) => {
+        b.box(s * 1, 105, 5, s * 4, 106, 6, PAL.browDark);
+      },
+      PAL.browDark,
+      1
+    );
+  }
+
+  part('jaw', 'head', [0, 98, 1], [-5, 95, 0], [5, 100, 7], (b) => {
+    b.lobe(0, 97.6, 2.8, 3.6, 1.8, 2.8, shadeSkin, 'skin_living');
+    b.box(-2, 96, 4, 2, 97, 5, shadeStubble, 'skin_living');
+    b.box(-1, 98, 5, 1, 98, 5, PAL.lipTint, 'skin_living');
+  }, PAL.skinBase, 'skin_living');
+
+  // 11-18. PAIRED ARMS: shoulder_L/R -> upper_arm_L/R -> forearm_L/R -> hand_L/R
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const shX = s * 10;
+    const armX = s * 12;
+    const elX = s * 13;
+
+    part(
+      `shoulder_${side}`,
+      'chest',
+      [shX, 88, 0],
+      [s < 0 ? -16 : 6, 83, -5],
+      [s < 0 ? -6 : 16, 92, 5],
+      (b) => {
+        b.spine(
+          [
+            [shX, 88, 0, 3.4, 3.2, 3.4],
+            [armX, 87, 0, 3.2, 3.1, 3.2],
+          ],
+          shadeSkin,
+          'skin_living'
+        );
+        b.lobe(shX + s * 0.5, 88.5, 0, 3.4, 2.4, 3.5, shadeTunic);
+      },
+      PAL.skinBase,
+      'skin_living'
+    );
+
+    part(
+      `upper_arm_${side}`,
+      `shoulder_${side}`,
+      [armX, 87, 0],
+      [s < 0 ? -17 : 8, 70, -5],
+      [s < 0 ? -8 : 17, 90, 5],
+      (b) => {
+        b.spine(
+          [
+            [armX, 87, 0, 3.2, 3.2, 3.2],
+            [armX + s * 0.5, 80, 0, 3.0, 3.0, 3.0],
+            [elX, 72, 0, 2.7, 2.7, 2.7],
+          ],
+          shadeSkin,
+          'skin_living'
+        );
+      },
+      PAL.skinBase,
+      'skin_living'
+    );
+
+    part(
+      `forearm_${side}`,
+      `upper_arm_${side}`,
+      [elX, 72, 0],
+      [s < 0 ? -17 : 9, 56, -4],
+      [s < 0 ? -9 : 17, 74, 5],
+      (b) => {
+        b.spine(
+          [
+            [elX, 72, 0, 2.7, 2.7, 2.7],
+            [elX, 65, 0.5, 2.5, 2.5, 2.5],
+            [elX, 58, 1.0, 2.1, 2.1, 2.2],
+          ],
+          shadeSkin,
+          'skin_living'
+        );
+      },
+      PAL.skinBase,
+      'skin_living'
+    );
+
+    // Uncovered living-skin broad warrior hands (100% preserved)
+    part(
+      `hand_${side}`,
+      `forearm_${side}`,
+      [elX, 58, 1],
+      [s < 0 ? -17 : 9, 51, -3],
+      [s < 0 ? -9 : 17, 60, 6],
+      (b) => {
+        b.lobe(elX, 56.0, 1.3, 1.9, 2.3, 2.1, shadeSkin, 'skin_living');
+        // Sturdy thumb and curled knuckles
+        b.box(elX - s * 2, 54, 2, elX - s, 55, 3, shadeSkin, 'skin_living');
+        for (const fz of [0, 1, 2, 3]) {
+          b.set(elX, 53, fz, shadeSkin, 'skin_living');
+          b.set(elX, 52, fz, PAL.skinWarm, 'skin_living');
+        }
+      },
+      PAL.skinBase,
+      'skin_living'
+    );
+  }
+
+  // 19-24. PAIRED LEGS: thigh_L/R -> shin_L/R -> foot_L/R (grounded flush at exact y = 0)
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const hipX = s * 6;
+
+    part(
+      `thigh_${side}`,
+      'pelvis',
+      [hipX, 56, 0],
+      [s < 0 ? -11 : 1, 28, -6],
+      [s < 0 ? -1 : 11, 59, 6],
+      (b) => {
+        b.spine(
+          [
+            [hipX, 56, 0, 4.3, 4.3, 4.4],
+            [hipX, 43, 0.2, 3.9, 3.9, 4.0],
+            [hipX, 30, 0, 3.3, 3.3, 3.4],
+          ],
+          (x, y, z) => (y >= 49 ? PAL.underShorts : shadeSkin(x, y, z)),
+          'skin_living'
+        );
+      },
+      PAL.skinBase,
+      'skin_living'
+    );
+
+    part(
+      `shin_${side}`,
+      `thigh_${side}`,
+      [hipX, 30, 0],
+      [s < 0 ? -11 : 1, 4, -6],
+      [s < 0 ? -1 : 11, 32, 6],
+      (b) => {
+        b.spine(
+          [
+            [hipX, 30, 0, 3.3, 3.3, 3.4],
+            [hipX, 22, -0.5, 3.4, 3.4, 3.5],
+            [hipX, 13, -0.3, 2.7, 2.7, 2.8],
+            [hipX, 5, 0, 2.5, 2.5, 2.6],
+          ],
+          (x, y, z) => (y <= 10 ? shadeBoot(x, y, z) : shadeSkin(x, y, z)),
+          'skin_living'
+        );
+      },
+      PAL.skinBase,
+      'skin_living'
+    );
+
+    part(
+      `foot_${side}`,
+      `shin_${side}`,
+      [hipX, 5, 0],
+      [s < 0 ? -11 : 1, 0, -5],
+      [s < 0 ? -1 : 11, 7, 8],
+      (b) => {
+        b.lobe(hipX, 4.4, 0, 2.6, 2.4, 2.8, shadeBoot);
+        // Sturdy grounded heavy boot sole resting flush at y = 0
+        b.box(hipX - 3, 0, -4, hipX + 3, 1, 6, shadeBoot);
+        b.box(hipX - 2, 0, 7, hipX + 2, 1, 7, shadeBoot);
+        b.box(hipX - 2, 2, -3, hipX + 2, 4, 5, PAL.bootMid);
+        b.box(hipX - 2, 2, 5, hipX + 2, 3, 6, PAL.steelDark);
+      },
+      PAL.bootDark,
+      1
+    );
+  }
+
+  const handle = rigHandle.complete();
+  const wearableParts = buildWearableParts(ctx);
+  const equipArmor = ctx.equipArmor !== false;
+
+  if (equipArmor) {
+    for (const boneName of GARMENT_BONES) {
+      const joint = handle.joints?.[boneName];
+      const partData = wearableParts[boneName];
+      if (!joint || !partData) continue;
+      joint.buffers = [...(joint.buffers ?? []), ...partData.buffers];
+      if (handle.stats && partData.stats) {
+        for (const key of ['vertexCount', 'triangleCount', 'drawCalls', 'solidVoxels']) {
+          handle.stats[key] = (handle.stats[key] ?? 0) + (partData.stats[key] ?? 0);
+        }
+      }
+    }
+  }
+
+  const baseAnimate = typeof handle.animate === 'function' ? handle.animate.bind(handle) : null;
+  handle.animate = (t = 0, state = 'idle', extra) => {
+    const res = baseAnimate ? baseAnimate(t, state, extra) : undefined;
+    const facialBones = ['eyelid_L', 'eyelid_R', 'brow_L', 'brow_R', 'jaw'];
+    for (const fb of facialBones) {
+      const node = handle.joints?.[fb];
+      if (node) solveStoutHeroPose(node, t, state);
+    }
+    return res;
+  };
+
+  handle.wearableParts = wearableParts;
+  handle.garmentMeta = GARMENT_META;
+  return handle;
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function createInstance(ctx = {}) {
+  return new ArticulatedCreatureSculptBase({
+    id: ASSET_ID,
+    name: '敦实壮硕人形与重装铁甲样板',
+    nameEn: 'Stout 1.14 Hero Avatar and Vanguard Armor Exemplar',
+    lore: '高大壮硕体型（Stout，heightScale=1.14，girthScale=1.16，身高约 2.01 m）的高精度 0.018 m 人形英雄样板，具备 24 根标准人形与面部骨骼、活眼活肤语义材质分离及同协议零独立骨骼分骨挂载重甲与战裤。',
+    icon: `icon_${ASSET_ID}`,
+    tags: ['fauna', 'humanoid', 'hero_avatar', 'exemplar', 'stout', 'wearable_armor'],
+    rigCategory: 'biped',
+    voxelSize: VOXEL_SIZE,
+    buildRigFn(materials, voxelSize = VOXEL_SIZE) {
+      return buildVisual({
+        lodLevel: 0,
+        voxelSizeMeters: voxelSize,
+        materials,
+        ...ctx,
+      });
+    },
+    animateRigFn(handle, animState = 'idle', elapsed = 0) {
+      if (handle && typeof handle.animate === 'function') {
+        handle.animate(elapsed, animState);
+      }
+    },
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '敦实壮硕人形与重装铁甲样板',
+  nameEn: 'Stout 1.14 Hero Avatar and Vanguard Armor Exemplar',
+  lore: '高大壮硕体型（Stout，heightScale=1.14，girthScale=1.16，身高约 2.01 m）的高精度 0.018 m 人形英雄样板，具备 24 根标准人形与面部骨骼、活眼活肤语义材质分离及同协议零独立骨骼分骨挂载重甲与战裤。',
+  category: 'fauna',
+  subCategory: 'hero_avatar_exemplar',
+  domain: 'fauna',
+  baseClass: 'ArticulatedCreatureSculptBase',
+  rigCategory: 'biped',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  voxelSizeMeters: VOXEL_SIZE,
+  bodyArchetype: BODY_ARCHETYPE,
+  heightScale: HEIGHT_SCALE,
+  girthScale: GIRTH_SCALE,
+  tags: Object.freeze(['fauna', 'humanoid', 'hero_avatar', 'exemplar', 'stout', 'wearable_armor']),
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
+  garmentMeta: GARMENT_META,
+  wearableParts: buildWearableParts,
+  creatureMeta: Object.freeze({
+    rigCategory: 'biped',
+    voxelSizeMeters: VOXEL_SIZE,
+    bodyArchetype: BODY_ARCHETYPE,
+    heightScale: HEIGHT_SCALE,
+    girthScale: GIRTH_SCALE,
+    plainNamingVerified: true,
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
+    garmentMeta: GARMENT_META,
+  }),
+  createInstance,
+  buildVisual(ctx = {}) {
+    const handle = buildVisual(ctx);
+    if (ctx.scope?.onDispose) {
+      const dispose = handle.dispose.bind(handle);
+      const cancel = ctx.scope.onDispose(dispose);
+      handle.dispose = () => {
+        cancel?.();
+        dispose();
+      };
+    }
+    return handle;
+  },
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

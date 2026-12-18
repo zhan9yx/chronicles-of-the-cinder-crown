@@ -1,0 +1,45 @@
+{
+  "seat": "216A",
+  "title": "Playable Physics Yard Scene, Unified Command Path & Signed Residual HUD",
+  "baselineCommit": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "status": "cloud_verified_pending_host_rust_godot",
+  "fileCount": 5,
+  "files": [
+    {
+      "path": "godot/scenes/physics_yard.tscn",
+      "bytes": 3923,
+      "sha256": "9b4d809792e9d0731a13c81be945855d2deb9e575ea76023225f98e78976eca6"
+    },
+    {
+      "path": "godot/scripts/physics_hud.gd",
+      "bytes": 5738,
+      "sha256": "606fcafb2082008b8bc41ecb612be847943b099a7da7ffa4f1e753c227b319b3"
+    },
+    {
+      "path": "godot/scripts/physics_yard.gd",
+      "bytes": 31550,
+      "sha256": "f6bfbac63c0a4f8477972cfd995ca0d7751394cb6e5849457eb8b34b0c9f8ba8"
+    },
+    {
+      "path": "godot/tests/live_216a.gd",
+      "bytes": 6319,
+      "sha256": "eceeb7106bf1e8e0a97f9a70669bb285dfe93e35bebb7f098df33296e165539d"
+    },
+    {
+      "path": "godot/tests/wp_216a.gd",
+      "bytes": 13093,
+      "sha256": "ec9ad04ffa1be5357be7fe155e6066995fc1772b8ef9a939353bd10b55523ed0"
+    }
+  ],
+  "cloudVerifiedChecks": [
+    "static_tscn_gdscript_audit",
+    "cross_module_signature_audit",
+    "zero_fake_physics_audit",
+    "cross_review_pass"
+  ],
+  "hostVerificationCommands": [
+    "godot --headless --path godot --script res://tests/wp_216a.gd",
+    "godot --path godot --script res://tests/live_216a.gd -- --case 216a"
+  ],
+  "crossReviewResult": "PASS (0 defects)"
+}

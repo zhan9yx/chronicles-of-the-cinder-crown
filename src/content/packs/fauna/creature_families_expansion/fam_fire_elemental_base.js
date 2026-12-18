@@ -63,6 +63,15 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: 0.0,
+  nightGlow: 0.95,
+  moodTint: 'solar_flame',
+});
+export const INTELLIGENCE_TIER = 'Instinct';
+export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'floating_ethereal',
   idle: 'perch',
@@ -203,15 +212,17 @@ const ORAL_META = Object.freeze({
 
 const ELEMENTAL_JOINT_LIMITS = Object.freeze({
   pelvis: jointLimits('pelvis', true, { rx: [-0.22, 0.24], ry: [-0.30, 0.30], rz: [-0.20, 0.20] }),
-  tail_0: jointLimits('tail', true, { rx: [-0.24, 0.24], ry: [-0.36, 0.36], rz: [-0.24, 0.24] }),
-  tail_1: jointLimits('tail', true, { rx: [-0.26, 0.26], ry: [-0.40, 0.40], rz: [-0.26, 0.26] }),
-  torso: jointLimits('torso', true, { rx: [-0.24, 0.28], ry: [-0.32, 0.32], rz: [-0.20, 0.20] }),
-  neck_0: jointLimits('neck', true, { rx: [-0.34, 0.38], ry: [-0.44, 0.44], rz: [-0.22, 0.22] }),
-  head: jointLimits('head', true, { rx: [-0.34, 0.38], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
-  arm_L_upper: jointLimits('shoulder', true, { rx: [-1.20, 0.92], ry: [-0.48, 0.48], rz: [-0.68, 0.32] }),
-  arm_R_upper: jointLimits('shoulder', true, { rx: [-1.20, 0.92], ry: [-0.48, 0.48], rz: [-0.32, 0.68] }),
-  arm_L_lower: jointLimits('elbow', true, { rx: [-1.25, 0.20], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
-  arm_R_lower: jointLimits('elbow', true, { rx: [-1.25, 0.20], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
+  tail_0: jointLimits('tail', false, { rx: [-0.24, 0.24], ry: [-0.36, 0.36], rz: [-0.24, 0.24] }),
+  tail_1: jointLimits('tail', false, { rx: [-0.26, 0.26], ry: [-0.40, 0.40], rz: [-0.26, 0.26] }),
+  torso: jointLimits('torso', false, { rx: [-0.24, 0.28], ry: [-0.32, 0.32], rz: [-0.20, 0.20] }),
+  neck_0: jointLimits('neck', false, { rx: [-0.34, 0.38], ry: [-0.44, 0.44], rz: [-0.22, 0.22] }),
+  head: jointLimits('head', false, { rx: [-0.34, 0.38], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
+  arm_L_upper: jointLimits('shoulder', false, { rx: [-1.20, 0.92], ry: [-0.48, 0.48], rz: [-0.68, 0.32] }),
+  arm_R_upper: jointLimits('shoulder', false, { rx: [-1.20, 0.92], ry: [-0.48, 0.48], rz: [-0.32, 0.68] }),
+  arm_L_lower: jointLimits('elbow', false, { rx: [-1.25, 0.20], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
+  arm_R_lower: jointLimits('elbow', false, { rx: [-1.25, 0.20], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
+  orb_L: jointLimits('orb_L', false, { rx: [-0.42, 0.42], ry: [-0.52, 0.52], rz: [-0.42, 0.42] }),
+  orb_R: jointLimits('orb_R', false, { rx: [-0.42, 0.42], ry: [-0.52, 0.52], rz: [-0.42, 0.42] }),
 });
 
 // Paint shaders (ALWAYS evaluated immediately via fn(x, y, z) to return pure hex integers)
@@ -309,7 +320,7 @@ export function buildFireElementalBaseRig(id = ASSET_ID, ctx = {}) {
 
   const rigCtx = { ...ctx, lodLevel };
 
-  const kernel = rig(id, vs, 'biped', rigCtx, {
+  const kernel = rig(id, vs, 'floating_ethereal', rigCtx, {
     oral: ORAL_META,
     limits: ELEMENTAL_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
@@ -333,6 +344,10 @@ export function buildFireElementalBaseRig(id = ASSET_ID, ctx = {}) {
           n.rotation.z += (n.name === 'arm_L_upper' ? -0.34 : 0.34) * surge;
         } else if (n.name === 'head') {
           n.rotation.x -= 0.20 * surge;
+        } else if (n.name === 'orb_L' || n.name === 'orb_R') {
+          const sign = n.name === 'orb_L' ? -1 : 1;
+          n.rotation.y += sign * 0.45 * Math.sin(t * 5.2);
+          n.rotation.z += sign * 0.28 * Math.cos(t * 5.2);
         }
       } else if (a === 'attack_claw_l' && (n.name === 'arm_L_upper' || n.name === 'arm_L_lower')) {
         n.rotation.x -= 0.82 * Math.abs(Math.sin(t * 6.0));
@@ -383,8 +398,8 @@ export function buildFireElementalBaseRig(id = ASSET_ID, ctx = {}) {
       if (r < maxR - 1.6 || r > maxR + 0.6) return null;
       const spiral = Math.sin(Math.atan2(z, x) * 2 + y * 0.55);
       if (spiral < 0.20) return null;
-      return [flameOuter(x, y, z), 'translucent_crystal'];
-    }, 'translucent_crystal');
+      return [flameOuter(x, y, z), 'emissive_rune'];
+    }, 'emissive_rune');
   });
 
   // Ground-contacting ember vortex pedestal at y = 0 (2-vox thick solid ring for LOD0/LOD1 stability)
@@ -403,7 +418,7 @@ export function buildFireElementalBaseRig(id = ASSET_ID, ctx = {}) {
       const r = Math.hypot(x, z);
       if (r > 8.6) return null;
       if (r <= 4.5) return [y === 0 ? flameCore(x, y, z) : flameBright(x, y, z), 'emissive_rune'];
-      if (r <= 6.8) return [flameOuter(x, y, z), 'translucent_crystal'];
+      if (r <= 6.8) return [flameOuter(x, y, z), 'emissive_rune'];
       return [(x + z) % 2 === 0 ? basaltChar(x, y, z) : basaltEdge(x, y, z), 'matte_voxel'];
     }, 'matte_voxel');
   });
@@ -493,12 +508,14 @@ export function buildFireElementalBaseRig(id = ASSET_ID, ctx = {}) {
       return [y >= 82 ? basaltEdge(x, y, z) : basaltChar(x, y, z), 'matte_voxel'];
     }, 'matte_voxel');
 
-    // Blazing white-hot incandescent eyes (`emissive_rune`, L = -X, R = +X)
+    // Blazing white-hot incandescent eyes with Turn 24 eye_cornea / eyelid_skin separation (L = -X, R = +X)
     for (const s of [-1, 1]) {
       const ex = s * 3;
-      point(ex, 80, 7, hotPeak, 'emissive_rune');
-      point(ex - s, 80, 7, flameBright(ex - s, 80, 7), 'emissive_rune');
-      point(ex, 81, 6, hotPeak, 'emissive_rune');
+      box(ex - 1, 79, 6, ex + 1, 79, 7, basaltEdge, 'eyelid_skin');
+      box(ex - 1, 81, 6, ex + 1, 81, 7, basaltEdge, 'eyelid_skin');
+      point(ex + s, 80, 6, basaltChar, 'eyelid_skin');
+      box(ex, 80, 6, ex, 80, 7, hotPeak, 'eye_cornea');
+      box(ex - s, 80, 6, ex - s, 80, 7, flameBright, 'eye_cornea');
     }
 
     // Towering flickering flame crown (`emissive_rune` inner spikes + `translucent_crystal` outer tongues)
@@ -514,22 +531,48 @@ export function buildFireElementalBaseRig(id = ASSET_ID, ctx = {}) {
         (x, y, z) => (y >= topY - 2 ? hotPeak : flameBright(x, y, z)),
         'emissive_rune',
       );
-      point(Math.round(cx), topY + 1, Math.round(cz - 1), flameOuter(cx, topY, cz), 'translucent_crystal');
+      point(Math.round(cx), topY + 1, Math.round(cz - 1), flameOuter(cx, topY, cz), 'emissive_rune');
     }
   });
+
+  // 5b. ORBITING EMBER SHARDS (`orb_L`, `orb_R`) tethered by blazing flame arcs to torso for floating_ethereal motion
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const xLo = s < 0 ? -21 : 6;
+    const xHi = s < 0 ? -6 : 21;
+    part(`orb_${side}`, 'torso', [s * 11, 58, -4], [xLo, 50, -13], [xHi, 67, 2], ({ rod, box }) => {
+      // Thick flame tether anchored solidly inside torso shoulder wall (single translucent_crystal channel)
+      rod(
+        [
+          [s * 7.5, 57.5, -2.5, 2.0],
+          [s * 11.8, 58.6, -5.0, 1.7],
+          [s * 15.5, 60.0, -7.5, 1.4],
+        ],
+        flameOuter,
+        'translucent_crystal',
+      );
+      const cx = s * 16;
+      box(cx - 2, 56, -10, cx + 2, 64, -5, (x, y, z) => {
+        if (Math.abs(x - cx) + Math.abs(z + 7.5) + Math.abs(y - 60) * 0.6 > 3.6) return null;
+        return Math.abs(y - 60) <= 1 ? [hotPeak, 'translucent_crystal'] : [flameOuter(x, y, z), 'translucent_crystal'];
+      }, 'translucent_crystal');
+    });
+  }
 
   // 6. BLAZING FLAME ARMS WITH FLOATING BASALT RINGS (`L = -X, R = +X`)
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const sx = s * 13.0;
+    const sxIn = s * 9.5;
     const elbowX = s * 15.0;
 
-    part(`arm_${side}_upper`, 'torso', [sx, 62, 0.5], [Math.min(sx, elbowX) - 5, 42, -5], [Math.max(sx, elbowX) + 5, 67, 6], ({ rod, box }) => {
+    part(`arm_${side}_upper`, 'torso', [sx, 62, 0.5], [Math.floor(Math.min(sxIn, elbowX)) - 5, 41, -5], [Math.ceil(Math.max(sxIn, elbowX)) + 5, 67, 6], ({ rod, box }) => {
       rod(
         [
+          [sxIn, 62.5, 0.5, 3.8],
           [sx, 62.5, 0.5, 3.6],
           [elbowX, 53.0, 0.5, 3.1],
-          [elbowX, 44.5, 1.0, 2.8],
+          [elbowX, 43.0, 1.0, 2.9],
         ],
         flameGradient,
         'emissive_rune',
@@ -559,8 +602,8 @@ export function buildFireElementalBaseRig(id = ASSET_ID, ctx = {}) {
         const d = Math.hypot(x - hx, z - 4.5);
         if (d < 3.0 || d > 4.4) return null;
         if (((x + y + z) & 3) > 1) return null;
-        return [flameOuter(x, y, z), 'translucent_crystal'];
-      }, 'translucent_crystal');
+        return [flameOuter(x, y, z), 'emissive_rune'];
+      }, 'emissive_rune');
 
       // Basalt wrist cuff shard (`matte_voxel`)
       box(hx - 4, 38, 0, hx + 4, 41, 5, (x, y, z) => {
@@ -738,6 +781,9 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({
     rigCategory: 'floating_ethereal',
     sizeTier: 'medium',
@@ -747,6 +793,9 @@ export const ASSET_ENTRY = Object.freeze({
     sockets: SOCKETS,
     colliders: COLLIDERS,
     animateStates: AVAILABLE_ACTIONS,
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentPrimitives: EMERGENT_PRIMITIVES,
   }),
   combatStats: Object.freeze({
     level: 6,

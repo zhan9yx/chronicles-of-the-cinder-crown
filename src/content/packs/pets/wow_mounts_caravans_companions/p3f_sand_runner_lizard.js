@@ -34,6 +34,17 @@ export const ASSET_ID = 'c6_mnt_sand_runner_lizard';
 export const PACK_ID = 'pack_c6_wow_mounts_caravans_companions';
 export const VOXEL_SIZE = 0.02;
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.32,
+  moodTint: Object.freeze([0.88, 0.65, 0.18]),
+});
+
+export const intelligenceTier = 'Low';
+
+export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
   idle: 'graze',
@@ -317,7 +328,7 @@ export function buildVisual(ctx = {}) {
 
   const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
     oral: mouth.meta,
-    jointLimits: LIZARD_JOINT_LIMITS,
+    limits: LIZARD_JOINT_LIMITS,
     motionProfile,
     motionFit,
     availableActions,
@@ -466,7 +477,7 @@ export function buildVisual(ctx = {}) {
 
   // 9. Head (wedge reptilian cranium, frilled crest horns, golden eyes, bridle, upper oral cavity)
   const headPlug = loftSocketPlug(headProfile, 34, -1, 0.44, 2);
-  part('head', 'neck_1', [0, 42, 34], [-11, 30, 27], [11, 53, 62], (draw) => {
+  sculptBoneWithMat(model, 'head', 'neck_1', [0, 42, 34], [-11, 30, 27], [11, 53, 62], (draw) => {
     // Full reptilian cheek/jaw-muscle housing behind hinge (drawn BEFORE oralSculpt)
     draw.rod([[-6.2, 40.5, 36.0, 4.4], [6.2, 40.5, 36.0, 4.4]], PALETTE.scaleMain);
     headPlug.draw(draw.loft, PALETTE.scaleMain);
@@ -492,12 +503,12 @@ export function buildVisual(ctx = {}) {
         PALETTE.dewlap,
       );
       // Golden reptilian eye with vertical dark pupil under heavy brow ridge
-      draw.point(s * 6, 43, 40, PALETTE.eyeGlow);
-      draw.point(s * 6, 43, 41, PALETTE.eye);
-      draw.point(s * 6, 43, 42, PALETTE.eyeGlow);
-      draw.point(s * 6, 44, 40, PALETTE.scaleDark);
-      draw.point(s * 6, 44, 41, PALETTE.scaleDark);
-      draw.point(s * 6, 44, 42, PALETTE.scaleDark);
+      draw.point(s * 6, 43, 40, PALETTE.eyeGlow, 'eye_cornea');
+      draw.point(s * 6, 43, 41, PALETTE.eye, 'eye_cornea');
+      draw.point(s * 6, 43, 42, PALETTE.eyeGlow, 'eye_cornea');
+      draw.point(s * 6, 44, 40, PALETTE.scaleDark, 'eyelid_skin');
+      draw.point(s * 6, 44, 41, PALETTE.scaleDark, 'eyelid_skin');
+      draw.point(s * 6, 44, 42, PALETTE.scaleDark, 'eyelid_skin');
 
       // Leather desert bridle strap and brass cheek ring
       draw.rod(
@@ -660,6 +671,31 @@ export function createArchetypeMeta() {
   });
 }
 
+function sculptBoneWithMat(model, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+    const rod = (nodes, color, matKey = 1) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44, matKey },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, rod, loft });
+  });
+}
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
@@ -693,7 +729,13 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile,
   motionFit,
   availableActions,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   creatureMeta: Object.freeze({
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
     bodySizeM: 2.10,

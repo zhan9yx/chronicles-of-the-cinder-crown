@@ -210,23 +210,23 @@ export const VARIANT_MATRIX = Object.freeze({
 
 const DRAGONKIN_JOINT_LIMITS = Object.freeze({
   pelvis: jointLimits('pelvis', true, { rx: [-0.22, 0.24], ry: [-0.28, 0.28], rz: [-0.18, 0.18] }),
-  torso: jointLimits('torso', true, { rx: [-0.24, 0.28], ry: [-0.32, 0.32], rz: [-0.20, 0.20] }),
-  neck_0: jointLimits('neck', true, { rx: [-0.40, 0.46], ry: [-0.46, 0.46], rz: [-0.24, 0.24] }),
-  head: jointLimits('head', true, { rx: [-0.36, 0.42], ry: [-0.50, 0.50], rz: [-0.26, 0.26] }),
-  jaw: jointLimits('jaw', true, { rx: [-0.04, 0.52], ry: [-0.04, 0.04], rz: [-0.04, 0.04] }),
-  tail_0: jointLimits('tail', true, { rx: [-0.38, 0.42], ry: [-0.52, 0.52], rz: [-0.26, 0.26] }),
-  tail_1: jointLimits('tail', true, { rx: [-0.36, 0.40], ry: [-0.56, 0.56], rz: [-0.26, 0.26] }),
-  tail_2: jointLimits('tail', true, { rx: [-0.36, 0.40], ry: [-0.60, 0.60], rz: [-0.26, 0.26] }),
-  arm_L_upper: jointLimits('shoulder', true, { rx: [-1.10, 0.90], ry: [-0.45, 0.45], rz: [-0.65, 0.30] }),
-  arm_R_upper: jointLimits('shoulder', true, { rx: [-1.10, 0.90], ry: [-0.45, 0.45], rz: [-0.30, 0.65] }),
-  arm_L_lower: jointLimits('elbow', true, { rx: [-1.25, 0.16], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
-  arm_R_lower: jointLimits('elbow', true, { rx: [-1.25, 0.16], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
-  leg_L_upper: jointLimits('hip', true, { rx: [-0.82, 0.78], ry: [-0.22, 0.22], rz: [-0.24, 0.18] }),
-  leg_R_upper: jointLimits('hip', true, { rx: [-0.82, 0.78], ry: [-0.22, 0.22], rz: [-0.18, 0.24] }),
-  leg_L_lower: jointLimits('knee', true, { rx: [-0.24, 1.05], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  leg_R_lower: jointLimits('knee', true, { rx: [-0.24, 1.05], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  leg_L_foot: jointLimits('ankle', true, { rx: [-0.48, 0.48], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
-  leg_R_foot: jointLimits('ankle', true, { rx: [-0.48, 0.48], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  torso: jointLimits('torso', false, { rx: [-0.24, 0.28], ry: [-0.32, 0.32], rz: [-0.20, 0.20] }),
+  neck_0: jointLimits('neck', false, { rx: [-0.40, 0.46], ry: [-0.46, 0.46], rz: [-0.24, 0.24] }),
+  head: jointLimits('head', false, { rx: [-0.36, 0.42], ry: [-0.50, 0.50], rz: [-0.26, 0.26] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.64], ry: [0, 0], rz: [0, 0] }),
+  tail_0: jointLimits('tail', false, { rx: [-0.32, 0.36], ry: [-0.46, 0.46], rz: [-0.22, 0.22] }),
+  tail_1: jointLimits('tail', false, { rx: [-0.30, 0.34], ry: [-0.50, 0.50], rz: [-0.22, 0.22] }),
+  tail_2: jointLimits('tail', false, { rx: [-0.30, 0.34], ry: [-0.54, 0.54], rz: [-0.22, 0.22] }),
+  arm_L_upper: jointLimits('shoulder', false, { rx: [-0.68, 0.68], ry: [-0.32, 0.32], rz: [-0.30, 0.24] }),
+  arm_R_upper: jointLimits('shoulder', false, { rx: [-0.68, 0.68], ry: [-0.32, 0.32], rz: [-0.24, 0.30] }),
+  arm_L_lower: jointLimits('elbow', false, { rx: [-0.72, 0.22], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
+  arm_R_lower: jointLimits('elbow', false, { rx: [-0.72, 0.22], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
+  leg_L_upper: jointLimits('hip', false, { rx: [-0.58, 0.62], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_R_upper: jointLimits('hip', false, { rx: [-0.58, 0.62], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_L_lower: jointLimits('knee', false, { rx: [-0.18, 0.72], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_R_lower: jointLimits('knee', false, { rx: [-0.18, 0.72], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_L_foot: jointLimits('ankle', false, { rx: [-0.48, 0.48], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_R_foot: jointLimits('ankle', false, { rx: [-0.48, 0.48], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
 });
 
 // Paint shaders (ALWAYS evaluated via fn(x, y, z) before passing to voxel draws)
@@ -267,14 +267,16 @@ function resolveLook(rawLook) {
 
 // Sculpted continuous anatomical profiles (VOXEL_SIZE = 0.019m; upright ~1.98m dragonkin)
 const HEAD_PROFILE = axialProfile([
-  [-3, 86, 5.2, 5.0],
-  [2, 87, 6.4, 6.2],
-  [8, 86, 5.4, 5.2],
-  [14, 84.5, 4.2, 4.0],
-  [20, 83.5, 3.0, 2.8],
+  [-3, 89.0, 5.4, 5.4],
+  [2, 89.5, 6.4, 6.6],
+  [7, 88.8, 6.8, 7.0],
+  [12, 87.2, 6.2, 6.4],
+  [17, 85.2, 5.2, 5.2],
+  [21, 83.4, 4.0, 3.8],
+  [24, 82.2, 2.8, 2.4],
 ]);
 
-const HEAD_PLUG = loftSocketPlug(HEAD_PROFILE, 0, 1, 0.36, 2);
+const HEAD_PLUG = loftSocketPlug(HEAD_PROFILE, 2, -1, 0.36, 2);
 
 function makeDragonSkin(isAsh) {
   const primary = isAsh ? scaleAsh : scaleRusset;
@@ -338,9 +340,9 @@ export function buildDragonkinBaseRig(id = ASSET_ID, ctx = {}) {
   const primaryScale = isAsh ? scaleAsh : scaleRusset;
 
   const mouth = oralSculpt(HEAD_PROFILE, {
-    hinge: [0, 83.2, 6],
-    lip: (z) => 83.8 - (z - 6) * 0.08,
-    tip: 19.8,
+    hinge: [0, 85.0, 6],
+    lip: (z) => Math.round(86.0 - Math.max(0, z - 6) * 0.14),
+    tip: 22.5,
     skin: headShade,
     gum: PAL.gum,
     palate: PAL.palate,
@@ -374,6 +376,30 @@ export function buildDragonkinBaseRig(id = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(kernel);
+  const partWithMat = (name, parent, pivot, lo, hi, drawFn) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    kernel.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+      const rod = (nodes, color) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      drawFn({ point, rod, loft });
+    });
+  };
 
   // 1. PELVIS ([0, 44, 0]): Muscular draconic hip girdle, dark war-belt & bronze clasp
   part('pelvis', 'root', [0, 44, 0], [-14, 34, -12], [14, 54, 12], (draw) => {
@@ -416,8 +442,8 @@ export function buildDragonkinBaseRig(id = ASSET_ID, ctx = {}) {
     for (const s of [-1, 1]) {
       draw.rod(
         [
-          [s * 10, 71, 0, 5.4],
-          [s * 14.5, 72, 0, 4.8],
+          [s * 9.5, 71, 0.5, 5.8],
+          [s * 15.0, 71.5, 0.5, 5.2],
         ],
         (x, y, z) => (isVeteran && y >= 74 ? bronzeClasp(x, y, z) : scaleObsidian(x, y, z)),
       );
@@ -461,53 +487,65 @@ export function buildDragonkinBaseRig(id = ASSET_ID, ctx = {}) {
     fillBox(draw, -1, 78, -4, 1, 86, -2, PAL.obsidianRidge);
   });
 
-  // 4. HEAD ([0, 85, 2]): Regal elongated dragon snout, amber slit eyes, swept-back twin dragon horns & upper jaw
-  part('head', 'neck_0', [0, 85, 2], [-12, 81, -13], [12, 103, 22], (draw) => {
-    HEAD_PLUG.draw(draw.loft, scaleShadow(0, 85, 2));
-    draw.loft(HEAD_PROFILE, -3, 20, mouth.upper);
+  // 4. HEAD ([0, 86, 2]): Regal elongated dragon snout, amber slit eyes, swept-back twin dragon horns & upper jaw
+  partWithMat('head', 'neck_0', [0, 86, 2], [-12, 79, -13], [12, 105, 26], (draw) => {
+    // Transverse cheek/jowl housing rod BEFORE head plug & oralSculpt loft to seal rear throat cavity
+    draw.rod([[-5.2, 86.5, 5.0, 4.0], [5.2, 86.5, 5.0, 4.0]], () => scaleShadow(0, 86, 5));
+    HEAD_PLUG.draw(draw.loft, () => scaleShadow(0, 86, 2));
+    draw.loft(HEAD_PROFILE, -3, 24, mouth.upper);
     mouth.dentition(draw, true);
 
-    // Glowing amber-gold vertical-slit reptilian eyes under heavy brow scales (L = -X, R = +X)
+    // Glowing amber-gold vertical-slit reptilian eyes ('eye_cornea') framed by 'eyelid_skin' orbital rim
     for (const s of [-1, 1]) {
-      const ex = s * 5;
-      draw.point(ex, 88, 9, PAL.eyeAmber);
-      draw.point(ex, 88, 10, PAL.pupilDark);
-      draw.point(ex, 89, 9, PAL.eyeBright);
-      draw.point(ex, 89, 10, PAL.eyeGlint);
+      const ex = s * 6;
+      // Orbital rim / eyelid skin surrounding eye socket
+      for (const ez of [8, 9, 10, 11]) {
+        draw.point(ex, 92, ez, scaleObsidian(ex, 92, ez), 'eyelid_skin');
+        draw.point(ex, 89, ez, scaleShadow(ex, 89, ez), 'eyelid_skin');
+      }
+      for (const ey of [90, 91]) {
+        draw.point(ex, ey, 8, scaleObsidian(ex, ey, 8), 'eyelid_skin');
+        draw.point(ex, ey, 11, scaleObsidian(ex, ey, 11), 'eyelid_skin');
+      }
+      // Cornea + vertical slit pupil
+      draw.point(ex, 90, 9, PAL.eyeAmber, 'eye_cornea');
+      draw.point(ex, 90, 10, PAL.pupilDark, 'eye_cornea');
+      draw.point(ex, 91, 9, PAL.eyeBright, 'eye_cornea');
+      draw.point(ex, 91, 10, PAL.eyeGlint, 'eye_cornea');
       // Heavy brow ridge scale over eye
-      fillBox(draw, ex - s, 90, 7, ex + s, 91, 11, scaleObsidian);
+      fillBox(draw, ex - s, 93, 7, ex + s, 94, 11, scaleObsidian);
       // Flared dragon nostrils near snout tip
-      draw.point(s * 2, 85, 19, PAL.obsidianRidge);
+      draw.point(s * 2, 84, 21, PAL.obsidianRidge);
     }
 
     // Nasal hornlet crest on snout bridge
-    fillBox(draw, 0, 88, 15, 0, 90, 17, hornDark);
+    fillBox(draw, 0, 89, 16, 0, 91, 18, hornDark);
 
     // Swept-back curved twin dragon horns (strictly mirrored L = -X, R = +X)
     for (const s of [-1, 1]) {
       draw.rod(
         [
-          [s * 4.0, 90.0, 1.0, 2.1],
-          [s * 6.5, 93.5, -4.0, 1.8],
-          [s * 8.2, 97.0, -9.0, 1.3],
-          [s * 9.0, 99.5, -12.0, 0.9],
+          [s * 4.0, 92.0, 1.0, 2.1],
+          [s * 6.5, 95.5, -4.0, 1.8],
+          [s * 8.2, 99.0, -9.0, 1.3],
+          [s * 9.0, 101.5, -12.0, 0.9],
         ],
         (x, y, z) => (z <= -8 ? hornIvory(x, y, z) : hornDark(x, y, z)),
       );
       // Secondary lower cheek-horns (expanded on `crested_horns` form)
       draw.rod(
         [
-          [s * 5.2, 86.0, 0.0, 1.4],
-          [s * (isCrested ? 9.5 : 7.5), isCrested ? 89.0 : 87.5, isCrested ? -7.0 : -4.5, 1.0],
+          [s * 5.2, 88.0, 0.0, 1.4],
+          [s * (isCrested ? 9.5 : 7.5), isCrested ? 91.0 : 89.5, isCrested ? -7.0 : -4.5, 1.0],
         ],
         (x, y, z) => hornIvory(x, y, z),
       );
     }
   });
 
-  // 5. JAW ([0, 83.2, 6]): Articulated fanged draconic lower jaw carved by oralSculpt
-  part('jaw', 'head', [0, 83.2, 6], [-6, 78, 4], [6, 85, 20], (draw) => {
-    draw.loft(HEAD_PROFILE, 5, 19, mouth.lower);
+  // 5. JAW ([0, 86.2, 6]): Articulated fanged draconic lower jaw carved by oralSculpt
+  part('jaw', 'head', [0, 85, 6], [-7, 78, 4], [7, 90, 24], (draw) => {
+    draw.loft(HEAD_PROFILE, 5, 23, mouth.lower);
   });
 
   // 6. POWERFUL 3-SEGMENT SPINED DRAGON TAIL (`tail_0`, `tail_1`, `tail_2`)
@@ -554,25 +592,29 @@ export function buildDragonkinBaseRig(id = ASSET_ID, ctx = {}) {
   // 7. MUSCULAR SCALED ARMS WITH CLAWED GRIPPING HANDS (strictly mirrored L = -X, R = +X)
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const sx = s * 15.5;
-    const elbowX = s * 17.5;
+    const sx = s * 15;
+    const elbowX = s * 17;
 
-    part(`arm_${side}_upper`, 'torso', [sx, 71, 0.5], [Math.min(sx, elbowX) - 5, 51, -6], [Math.max(sx, elbowX) + 5, 76, 7], (draw) => {
+    const armLoX = s < 0 ? -23 : 6;
+    const armHiX = s < 0 ? -6 : 23;
+    part(`arm_${side}_upper`, 'torso', [sx, 71, 1], [armLoX, 49, -7], [armHiX, 79, 8], (draw) => {
       draw.rod(
         [
-          [sx, 71.0, 0.5, 4.4],
-          [elbowX, 62.0, 0.0, 3.8],
-          [elbowX, 53.5, 0.5, 3.3],
+          [s * 10.5, 71.0, 1.0, 5.4],
+          [sx, 71.0, 1.0, 4.9],
+          [elbowX, 62.0, 0.5, 4.0],
+          [elbowX, 53.0, 1.0, 3.6],
         ],
         (x, y, z) => (Math.abs(x) >= 18 ? scaleObsidian(x, y, z) : primaryScale(x, y, z)),
       );
     });
 
-    part(`arm_${side}_lower`, `arm_${side}_upper`, [elbowX, 53.5, 0.5], [elbowX - 5, 35, -5], [elbowX + 5, 56, 10], (draw) => {
+    part(`arm_${side}_lower`, `arm_${side}_upper`, [elbowX, 53, 1], [elbowX - 6, 35, -6], [elbowX + 6, 59, 10], (draw) => {
       draw.rod(
         [
-          [elbowX, 53.5, 0.5, 3.3],
-          [elbowX, 45.5, 2.5, 2.9],
+          [elbowX, 55.5, 1.0, 3.6],
+          [elbowX, 53.0, 1.0, 3.5],
+          [elbowX, 45.5, 2.5, 3.0],
           [elbowX, 39.0, 4.5, 2.6],
         ],
         (x, y, z) => (y >= 44 && y <= 48 ? bronzeClasp(x, y, z) : primaryScale(x, y, z)),
@@ -590,33 +632,37 @@ export function buildDragonkinBaseRig(id = ASSET_ID, ctx = {}) {
   // 8. DIGITIGRADE DRAGON LEGS WITH CLAWED FEET FLUSH AT y = 0 (strictly mirrored L = -X, R = +X)
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const hx = s * 7.8;
+    const hx = s * 8;
 
-    part(`leg_${side}_upper`, 'pelvis', [hx, 41, 0], [hx - 6, 19, -7], [hx + 6, 45, 9], (draw) => {
+    const legLoX = s < 0 ? -15 : 1;
+    const legHiX = s < 0 ? -1 : 15;
+    part(`leg_${side}_upper`, 'pelvis', [hx, 41, 0], [legLoX, 18, -8], [legHiX, 52, 9], (draw) => {
       draw.rod(
         [
-          [hx, 41.5, 0.0, 5.4],
-          [hx, 31.0, 2.5, 4.6],
-          [hx, 22.0, 3.5, 3.8],
+          [s * 5.0, 47.0, 0.0, 5.8],
+          [hx, 41.5, 0.0, 5.6],
+          [hx, 31.0, 2.5, 4.7],
+          [hx, 22.0, 3.5, 4.0],
         ],
         (x, y, z) => (z >= 4 ? bellyBronze(x, y, z) : primaryScale(x, y, z)),
       );
     });
 
     // Reverse-angled digitigrade dragon shin sweeping back to hock then forward to ankle
-    part(`leg_${side}_lower`, `leg_${side}_upper`, [hx, 22.0, 3.5], [hx - 5, 4, -7], [hx + 5, 25, 7], (draw) => {
+    part(`leg_${side}_lower`, `leg_${side}_upper`, [hx, 22, 3], [hx - 6, 4, -8], [hx + 6, 27, 9], (draw) => {
       draw.rod(
         [
-          [hx, 22.0, 3.5, 3.6],
-          [hx, 14.0, -3.5, 3.1],
-          [hx, 5.5, 0.0, 2.8],
+          [hx, 24.5, 3.0, 3.9],
+          [hx, 22.0, 3.0, 3.8],
+          [hx, 14.0, -3.5, 3.2],
+          [hx, 5.5, 0.0, 2.9],
         ],
         (x, y, z) => (z <= -3 ? scaleObsidian(x, y, z) : primaryScale(x, y, z)),
       );
     });
 
     // Broad 3-toed clawed dragon foot + rear dewclaw resting solidly flat at y = 0 (2-vox thick sole for LOD1 stability!)
-    part(`leg_${side}_foot`, `leg_${side}_lower`, [hx, 5.5, 0.0], [hx - 6, 0, -6], [hx + 6, 8, 12], (draw) => {
+    part(`leg_${side}_foot`, `leg_${side}_lower`, [hx, 6, 0], [hx - 6, 0, -6], [hx + 6, 9, 12], (draw) => {
       const fx = Math.round(hx);
       // Solid 2-vox thick plantar arch at y = 0..4 (guarantees y = 0 on both LOD0 and LOD1)
       fillBox(draw, fx - 3, 2, -2, fx + 3, 5, 4, primaryScale);
@@ -793,12 +839,18 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.8, nightGlow: 0.45, moodTint: 'molten_gold' }),
+  intelligenceTier: 'High',
+  emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']),
   creatureMeta: Object.freeze({
     rigCategory: 'biped',
     sizeTier: 'medium',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'dragonkin',
+    eyeProfile: Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.8, nightGlow: 0.45, moodTint: 'molten_gold' }),
+    intelligenceTier: 'High',
+    emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']),
     sockets: SOCKETS,
     colliders: COLLIDERS,
     animateStates: AVAILABLE_ACTIONS,

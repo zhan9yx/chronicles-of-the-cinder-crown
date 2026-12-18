@@ -1,0 +1,110 @@
+{
+  "wave": "S5-W1",
+  "passed": 8,
+  "total": 8,
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c2_pet_orange_tabby_hearth_cat",
+      "packId": "pack_c2_pets_companions",
+      "relPath": "src/content/packs/pets/p3f_orange_tabby_hearth_cat.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "c5_pet_courtyard_yellow_hound",
+      "packId": "pack_c2_pets_companions",
+      "relPath": "src/content/packs/pets/p3f_courtyard_yellow_hound.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "c6_mnt_antlered_stag_mount",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "relPath": "src/content/packs/pets/wow_mounts_caravans_companions/p3f_antlered_stag_mount.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "c6_mnt_ironhorn_battle_ram",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "relPath": "src/content/packs/pets/wow_mounts_caravans_companions/p3f_ironhorn_battle_ram.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "c6_mnt_sand_runner_lizard",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "relPath": "src/content/packs/pets/wow_mounts_caravans_companions/p3f_sand_runner_lizard.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [
+        "info:missing_independent_ears",
+        "info:missing_independent_ears"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c6_mnt_verdant_gel_familiar",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "relPath": "src/content/packs/pets/wow_mounts_caravans_companions/p3f_verdant_gel_familiar.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [
+        "info:missing_independent_ears",
+        "info:missing_independent_ears"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c8_rnch_gentle_fleece_alpaca",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "relPath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_gentle_fleece_alpaca.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "c8_rnch_holstein_dairy_cow",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "relPath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_holstein_dairy_cow.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    }
+  ]
+}

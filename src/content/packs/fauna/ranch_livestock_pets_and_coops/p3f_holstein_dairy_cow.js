@@ -70,6 +70,17 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 
 // Cloven hoof pivot sits at y = 6 voxels (0.114m); sole rests flush at y = 0.
 // Head pivot sits at [0, 58, 42]; pink muzzle tip sits at [0, 48, 66] -> local [0, -10, 24] vox.
+export const eyeProfile = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: 0.12,
+  moodTint: Object.freeze([0.24, 0.18, 0.14]),
+});
+
+export const intelligenceTier = 'Low';
+
+export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
 export const motionFit = Object.freeze({
   version: 1,
   preset: 'ungulate',
@@ -297,7 +308,7 @@ export function buildVisual(ctx = {}) {
 
   const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
     oral: mouth.meta,
-    jointLimits: COW_JOINT_LIMITS,
+    limits: COW_JOINT_LIMITS,
     motionProfile,
     motionFit,
     availableActions,
@@ -460,7 +471,7 @@ export function buildVisual(ctx = {}) {
 
   // 6. Head: cheek housing before loft (OralSculpt zero-leak rule), short curved ivory horns, eyes
   const headPlug = loftSocketPlug(headProfile, 42, -1, 0.44, 2);
-  part('head', 'neck_1', [0, 58, 42], [-14, 44, 35], [14, 74, 70], (draw) => {
+  sculptMatBone(model, 'head', 'neck_1', [0, 58, 42], [-14, 44, 35], [14, 74, 70], (draw) => {
     // Cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
     draw.rod([[-6.6, 56.5, 44.0, 4.4], [6.6, 56.5, 44.0, 4.4]], PALETTE.patchBlack);
     headPlug.draw(draw.loft, PALETTE.patchBlack);
@@ -485,12 +496,12 @@ export function buildVisual(ctx = {}) {
       );
 
       // Glossy dark bovine eyes with sclera highlight
-      draw.point(s * 7, 59, 48, PALETTE.eyeDark);
-      draw.point(s * 7, 59, 49, PALETTE.eyeDark);
-      draw.point(s * 7, 60, 48, PALETTE.sclera);
-      draw.point(s * 7, 60, 49, PALETTE.eyeDark);
-      draw.point(s * 7, 61, 48, PALETTE.eyeRim);
-      draw.point(s * 7, 61, 49, PALETTE.eyeRim);
+      draw.point(s * 7, 59, 48, PALETTE.eyeDark, 'eye_cornea');
+      draw.point(s * 7, 59, 49, PALETTE.eyeDark, 'eye_cornea');
+      draw.point(s * 7, 60, 48, PALETTE.sclera, 'eye_cornea');
+      draw.point(s * 7, 60, 49, PALETTE.eyeDark, 'eye_cornea');
+      draw.point(s * 7, 61, 48, PALETTE.eyeRim, 'eyelid_skin');
+      draw.point(s * 7, 61, 49, PALETTE.eyeRim, 'eyelid_skin');
     }
   });
 
@@ -624,6 +635,33 @@ export function createInstance(ctx = {}) {
   return buildVisual(ctx);
 }
 
+function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey) => (
+      matKey === undefined ? g.set(x - a, y - b, z - c, color) : g.set(x - a, y - b, z - c, color, matKey)
+    );
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, rod, loft, grid: g });
+  });
+}
+
 export function build(ctx = {}) {
   return buildVisual(ctx);
 }
@@ -690,7 +728,13 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile,
   motionFit,
   availableActions,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   creatureMeta: Object.freeze({
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
     bodySizeM: 2.15,

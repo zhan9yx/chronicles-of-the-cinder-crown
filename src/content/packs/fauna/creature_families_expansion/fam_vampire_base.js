@@ -79,6 +79,15 @@ export const MOTION_PROFILE = Object.freeze({
   recovery: 0.32,
 });
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.85,
+  nightGlow: 0.55,
+  moodTint: 'blood_crimson',
+});
+export const INTELLIGENCE_TIER = 'High';
+export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']);
+
 const UP_VEC = Object.freeze([0, 1, 0]);
 const FWD_VEC = Object.freeze([0, 0, 1]);
 
@@ -209,23 +218,23 @@ const ORAL_META = Object.freeze({
 
 const VAMPIRE_JOINT_LIMITS = Object.freeze({
   pelvis: jointLimits('pelvis', true, { rx: [-0.20, 0.22], ry: [-0.26, 0.26], rz: [-0.16, 0.16] }),
-  torso: jointLimits('torso', true, { rx: [-0.22, 0.26], ry: [-0.30, 0.30], rz: [-0.18, 0.18] }),
-  neck_0: jointLimits('neck', true, { rx: [-0.36, 0.40], ry: [-0.46, 0.46], rz: [-0.22, 0.22] }),
-  head: jointLimits('head', true, { rx: [-0.34, 0.38], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
-  ear_L: jointLimits('ear', true, { rx: [-0.14, 0.14], ry: [-0.16, 0.16], rz: [-0.16, 0.12] }),
-  ear_R: jointLimits('ear', true, { rx: [-0.14, 0.14], ry: [-0.16, 0.16], rz: [-0.12, 0.16] }),
-  cloak_0: jointLimits('tail', true, { rx: [-0.18, 0.46], ry: [-0.28, 0.28], rz: [-0.20, 0.20] }),
-  cloak_1: jointLimits('tail', true, { rx: [-0.22, 0.52], ry: [-0.32, 0.32], rz: [-0.22, 0.22] }),
-  arm_L_upper: jointLimits('shoulder', true, { rx: [-1.15, 0.90], ry: [-0.45, 0.45], rz: [-0.65, 0.30] }),
-  arm_R_upper: jointLimits('shoulder', true, { rx: [-1.15, 0.90], ry: [-0.45, 0.45], rz: [-0.30, 0.65] }),
-  arm_L_lower: jointLimits('elbow', true, { rx: [-1.25, 0.16], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
-  arm_R_lower: jointLimits('elbow', true, { rx: [-1.25, 0.16], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
-  leg_L_upper: jointLimits('hip', true, { rx: [-0.84, 0.80], ry: [-0.20, 0.20], rz: [-0.22, 0.16] }),
-  leg_R_upper: jointLimits('hip', true, { rx: [-0.84, 0.80], ry: [-0.20, 0.20], rz: [-0.16, 0.22] }),
-  leg_L_lower: jointLimits('knee', true, { rx: [-0.20, 1.05], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_R_lower: jointLimits('knee', true, { rx: [-0.20, 1.05], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_L_foot: jointLimits('ankle', true, { rx: [-0.44, 0.44], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  leg_R_foot: jointLimits('ankle', true, { rx: [-0.44, 0.44], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  torso: jointLimits('torso', false, { rx: [-0.22, 0.26], ry: [-0.30, 0.30], rz: [-0.18, 0.18] }),
+  neck_0: jointLimits('neck', false, { rx: [-0.36, 0.40], ry: [-0.46, 0.46], rz: [-0.22, 0.22] }),
+  head: jointLimits('head', false, { rx: [-0.34, 0.38], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
+  ear_L: jointLimits('ear', false, { rx: [-0.14, 0.14], ry: [-0.16, 0.16], rz: [-0.16, 0.12] }),
+  ear_R: jointLimits('ear', false, { rx: [-0.14, 0.14], ry: [-0.16, 0.16], rz: [-0.12, 0.16] }),
+  cloak_0: jointLimits('tail', false, { rx: [-0.18, 0.46], ry: [-0.28, 0.28], rz: [-0.20, 0.20] }),
+  cloak_1: jointLimits('tail', false, { rx: [-0.22, 0.52], ry: [-0.32, 0.32], rz: [-0.22, 0.22] }),
+  arm_L_upper: jointLimits('shoulder', false, { rx: [-1.15, 0.90], ry: [-0.45, 0.45], rz: [-0.65, 0.30] }),
+  arm_R_upper: jointLimits('shoulder', false, { rx: [-1.15, 0.90], ry: [-0.45, 0.45], rz: [-0.30, 0.65] }),
+  arm_L_lower: jointLimits('elbow', false, { rx: [-1.25, 0.16], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
+  arm_R_lower: jointLimits('elbow', false, { rx: [-1.25, 0.16], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
+  leg_L_upper: jointLimits('hip', false, { rx: [-0.84, 0.80], ry: [-0.20, 0.20], rz: [-0.22, 0.16] }),
+  leg_R_upper: jointLimits('hip', false, { rx: [-0.84, 0.80], ry: [-0.20, 0.20], rz: [-0.16, 0.22] }),
+  leg_L_lower: jointLimits('knee', false, { rx: [-0.20, 1.05], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_R_lower: jointLimits('knee', false, { rx: [-0.20, 1.05], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_L_foot: jointLimits('ankle', false, { rx: [-0.44, 0.44], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_R_foot: jointLimits('ankle', false, { rx: [-0.44, 0.44], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
 });
 
 // Paint shaders (ALWAYS evaluated immediately via fn(x, y, z) to return pure hex integers)
@@ -327,9 +336,9 @@ export function buildVampireBaseRig(id = ASSET_ID, ctx = {}) {
   part('pelvis', 'root', [0, 48, 0], [-11, 32, -9], [11, 56, 9], (draw) => {
     draw.rod(
       [
-        [0, 44, 0, 7.6],
-        [0, 49, 0, 7.8],
-        [0, 54, 0, 7.0],
+        [0, 41, 0, 8.2],
+        [0, 49, 0, 8.2],
+        [0, 54, 0, 7.2],
       ],
       cloakMidnight,
     );
@@ -423,8 +432,47 @@ export function buildVampireBaseRig(id = ASSET_ID, ctx = {}) {
     );
   });
 
-  // 5. HEAD ([0, 85, 1]): Pale aristocratic face, crimson eyes, swept raven hair & voxel-sculpted fanged mouth
-  part('head', 'neck_0', [0, 85, 1], [-8, 82, -7], [8, 100, 10], (draw) => {
+  // 5. HEAD ([0, 85, 1]): Pale aristocratic face, crimson eyes (eye_cornea / eyelid_skin), swept raven hair & fangs
+  const headMat = (name, parent, pivot, lo, hi, fn) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    const [a, b, c] = lo;
+    kernel.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const point = (x, y, z, col, mat = 1) => {
+        const ix = Math.round(x) - a;
+        const iy = Math.round(y) - b;
+        const iz = Math.round(z) - c;
+        const color = typeof col === 'function' ? col(Math.round(x), Math.round(y), Math.round(z)) : col;
+        if (color) g.set(ix, iy, iz, color, mat);
+      };
+      const rod = (pts, colFn, mat = 1) => {
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [x0, y0, z0, r0] = pts[i];
+          const [x1, y1, z1, r1] = pts[i + 1];
+          const steps = Math.max(4, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 2));
+          for (let k = 0; k <= steps; k++) {
+            const t = k / steps;
+            const cx = x0 + (x1 - x0) * t;
+            const cy = y0 + (y1 - y0) * t;
+            const cz = z0 + (z1 - z0) * t;
+            const r = r0 + (r1 - r0) * t;
+            const ri = Math.ceil(r);
+            for (let dx = -ri; dx <= ri; dx++) {
+              for (let dy = -ri; dy <= ri; dy++) {
+                for (let dz = -ri; dz <= ri; dz++) {
+                  if (dx * dx + dy * dy + dz * dz <= r * r + 0.25) {
+                    point(cx + dx, cy + dy, cz + dz, colFn, mat);
+                  }
+                }
+              }
+            }
+          }
+        }
+      };
+      fn({ point, rod });
+    });
+  };
+
+  headMat('head', 'neck_0', [0, 85, 1], [-8, 82, -7], [8, 100, 10], (draw) => {
     draw.rod(
       [
         [0, 86, 1.0, 4.8],
@@ -441,13 +489,22 @@ export function buildVampireBaseRig(id = ASSET_ID, ctx = {}) {
       },
     );
 
-    // Glowing crimson eyes with sharp dark brows & white glint (L = -X, R = +X)
+    // Glowing crimson eyes ('eye_cornea') framed by orbital eyelid rims ('eyelid_skin') (L = -X, R = +X)
     for (const s of [-1, 1]) {
       const ex = s * 3;
-      draw.point(ex, 91, 7, PAL.crimsonEye);
-      draw.point(ex - s, 91, 7, PAL.crimsonBright);
-      draw.point(ex, 92, 7, PAL.eyeGlint);
-      fillBox(draw, ex - 1, 93, 7, ex + 1, 93, 7, hairRaven);
+      // Orbital eyelid rim ('eyelid_skin')
+      for (let dx = -1; dx <= 1; dx++) {
+        draw.point(ex + dx, 93, 7, hairRaven(ex + dx, 93, 7), 'eyelid_skin');
+        draw.point(ex + dx, 90, 7, skinShadow(ex + dx, 90, 7), 'eyelid_skin');
+      }
+      draw.point(ex + s, 91, 7, skinShadow(ex + s, 91, 7), 'eyelid_skin');
+      draw.point(ex + s, 92, 7, skinShadow(ex + s, 92, 7), 'eyelid_skin');
+      draw.point(ex - s, 92, 7, skinShadow(ex - s, 92, 7), 'eyelid_skin');
+      // Glowing crimson cornea ('eye_cornea')
+      draw.point(ex, 91, 7, PAL.crimsonEye, 'eye_cornea');
+      draw.point(ex - s, 91, 7, PAL.crimsonBright, 'eye_cornea');
+      draw.point(ex, 92, 7, PAL.eyeGlint, 'eye_cornea');
+      draw.point(ex, 91, 6, PAL.crimsonEye, 'eye_cornea');
     }
 
     // Directly voxel-sculpted snarling mouth with twin ivory vampire fangs
@@ -478,23 +535,26 @@ export function buildVampireBaseRig(id = ASSET_ID, ctx = {}) {
     const side = s < 0 ? 'L' : 'R';
     const sx = s * 11.5;
     const elbowX = s * 13.0;
+    const shoulderPlugX = s * 8.0;
 
-    part(`arm_${side}_upper`, 'torso', [sx, 74, 0.5], [Math.min(sx, elbowX) - 4, 54, -4], [Math.max(sx, elbowX) + 4, 78, 5], (draw) => {
+    part(`arm_${side}_upper`, 'torso', [sx, 74, 0.5], [Math.min(shoulderPlugX, elbowX) - 4, 52, -5], [Math.max(shoulderPlugX, elbowX) + 4, 80, 5], (draw) => {
       draw.rod(
         [
-          [sx, 74.5, 0.5, 3.2],
-          [elbowX, 65.0, 0.0, 2.7],
-          [elbowX, 56.5, 0.5, 2.4],
+          [shoulderPlugX, 74.5, 0.5, 3.6],
+          [sx, 74.5, 0.5, 3.4],
+          [elbowX, 65.0, 0.0, 2.9],
+          [elbowX, 55.0, 0.5, 2.8],
         ],
         primaryCoat,
       );
     });
 
-    part(`arm_${side}_lower`, `arm_${side}_upper`, [elbowX, 56.5, 0.5], [elbowX - 4, 37, -4], [elbowX + 4, 59, 8], (draw) => {
+    part(`arm_${side}_lower`, `arm_${side}_upper`, [elbowX, 56.5, 0.5], [elbowX - 4, 37, -4], [elbowX + 4, 61, 8], (draw) => {
       draw.rod(
         [
-          [elbowX, 56.5, 0.5, 2.4],
-          [elbowX, 49.0, 2.0, 2.2],
+          [elbowX, 58.5, 0.5, 2.8],
+          [elbowX, 56.5, 0.5, 2.6],
+          [elbowX, 49.0, 2.0, 2.3],
           [elbowX, 43.0, 3.5, 2.1],
         ],
         (x, y, z) => (y <= 45 ? cravatLace(x, y, z) : primaryCoat(x, y, z)),
@@ -512,22 +572,24 @@ export function buildVampireBaseRig(id = ASSET_ID, ctx = {}) {
   // 8. LONG SLENDER LEGS & SILVER-BUCKLED DARK LEATHER BOOTS FLUSH AT y = 0 (`L = -X, R = +X`)
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const hx = s * 4.8;
+    const hx = s * 5;
 
-    part(`leg_${side}_upper`, 'pelvis', [hx, 45, 0], [hx - 4, 23, -5], [hx + 4, 48, 5], (draw) => {
+    part(`leg_${side}_upper`, 'pelvis', [hx, 45, 0], [hx - 5, 22, -6], [hx + 5, 52, 6], (draw) => {
       draw.rod(
         [
-          [hx, 45.5, 0.0, 3.6],
-          [hx, 35.0, 0.5, 3.1],
-          [hx, 25.0, 0.5, 2.7],
+          [hx, 49.5, 0.0, 3.8],
+          [hx, 45.5, 0.0, 3.7],
+          [hx, 35.0, 0.5, 3.2],
+          [hx, 24.0, 0.5, 2.9],
         ],
         cloakMidnight,
       );
     });
 
-    part(`leg_${side}_lower`, `leg_${side}_upper`, [hx, 25.0, 0.5], [hx - 4, 4, -5], [hx + 4, 27, 5], (draw) => {
+    part(`leg_${side}_lower`, `leg_${side}_upper`, [hx, 25.0, 0.5], [hx - 4, 4, -5], [hx + 4, 29, 5], (draw) => {
       draw.rod(
         [
+          [hx, 27.0, 0.5, 2.8],
           [hx, 25.0, 0.5, 2.6],
           [hx, 15.0, 0.0, 2.4],
           [hx, 5.5, 0.0, 2.3],
@@ -703,6 +765,9 @@ export const ASSET_ENTRY = Object.freeze({
     safePaddingRatio: 0.08,
     tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
   }),
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureFamily: CREATURE_FAMILY,
   variantMatrix: VARIANT_MATRIX,
   motionProfile: MOTION_PROFILE,
@@ -714,6 +779,9 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'vampire',
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentPrimitives: EMERGENT_PRIMITIVES,
     sockets: SOCKETS,
     colliders: COLLIDERS,
     animateStates: AVAILABLE_ACTIONS,

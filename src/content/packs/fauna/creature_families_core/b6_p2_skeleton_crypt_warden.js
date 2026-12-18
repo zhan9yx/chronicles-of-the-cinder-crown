@@ -113,6 +113,54 @@ export const SKELETON_MOTION_PROFILE = Object.freeze({
 });
 
 // Valid action keys verified against CreatureActions.js
+export const eyeProfile = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: false,
+  nightGlow: 0.88,
+  moodTint: Object.freeze([0.34, 0.86, 0.96]),
+});
+export const intelligenceTier = 'Instinct';
+export const emergentActions = Object.freeze(['doze', 'sleep', 'flee_panic']);
+
+function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
+  const [a, b, c] = lo;
+  const dims = [hi[0] - a + 1, hi[1] - b + 1, hi[2] - c + 1];
+  const origin = [pivot[0] - a, pivot[1] - b, pivot[2] - c];
+  model.bone(name, parent, pivot, dims, origin, (g) => {
+    const setMat = (x, y, z, color, matKey) => {
+      if (color == null) return;
+      if (matKey != null) g.set(x - a, y - b, z - c, color, matKey);
+      else g.set(x - a, y - b, z - c, color);
+    };
+    const point = (x, y, z, color, matKey) => setMat(x, y, z, color, matKey);
+    const loft = (sections, zFrom, zTo, shadeFn, matKey) => {
+      const z0 = Math.round(Math.min(zFrom, zTo));
+      const z1 = Math.round(Math.max(zFrom, zTo));
+      for (let z = z0; z <= z1; z++) {
+        const [cy, rx, ry] = sections(z);
+        if (rx <= 0 || ry <= 0) continue;
+        const x0 = Math.floor(-rx);
+        const x1 = Math.ceil(rx);
+        const y0 = Math.floor(cy - ry);
+        const y1 = Math.ceil(cy + ry);
+        for (let y = y0; y <= y1; y++) {
+          const v = (y - cy) / ry;
+          for (let x = x0; x <= x1; x++) {
+            const u = x / rx;
+            const d2 = u * u + v * v;
+            if (d2 <= 1) {
+              const depth = 1 - Math.sqrt(d2);
+              const col = typeof shadeFn === 'function' ? shadeFn(x, y, z, v, u, depth) : shadeFn;
+              setMat(x, y, z, col, matKey);
+            }
+          }
+        }
+      }
+    };
+    drawFn({ point, loft });
+  });
+}
+
 export const SKELETON_AVAILABLE_ACTIONS = Object.freeze([
   'idle',
   'walk',
@@ -211,13 +259,13 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
   }
 }
 
-function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn) {
+function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, matKey) {
   const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
   for (let z = z0; z <= z1; z++) {
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
         const c = fn(x, y, z);
-        if (c != null) point(x, y, z, c);
+        if (c != null) point(x, y, z, c, matKey);
       }
     }
   }
@@ -420,7 +468,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Compact rounded humanoid crypt skull with sunken soul-fire sockets & bronze brow circlet
-  part('head', 'neck_0', [0, 92, 0], [evenLo(-11), evenLo(88), evenLo(-11)], [11, 113, 12], ({ point, loft }) => {
+  sculptBoneWithMat(rigHandle, 'head', 'neck_0', [0, 92, 0], [evenLo(-11), evenLo(88), evenLo(-11)], [11, 113, 12], ({ point, loft }) => {
     skullPlug.draw(loft, PAL.boneShadow);
 
     // Compact interior cranial core strictly inside skull (zero purple protrusion)
@@ -464,14 +512,14 @@ export function buildVisual(ctx = {}) {
 
     // Spectral cyan soul-fire pinpoint glints inside the deep eye sockets
     for (const s of [-1, 1]) {
-      point(s * 3, 102, 6, PAL.soulCyan);
-      point(s * 4, 102, 6, PAL.soulGlow);
+      point(s * 3, 102, 6, PAL.soulCyan, 'eye_cornea');
+      point(s * 4, 102, 6, PAL.soulGlow, 'eye_cornea');
     }
 
     // Prominent brow ridge & zygomatic cheekbones framing the eye sockets
-    fillBox(point, -6, 104, 6, 6, 105, 8, PAL.boneLight);
+    fillBox(point, -6, 104, 6, 6, 105, 8, PAL.boneLight, 'eyelid_skin');
     for (const s of [-1, 1]) {
-      fillBox(point, s * 5, 98, 4, s * 7, 100, 7, PAL.boneLight);
+      fillBox(point, s * 5, 98, 4, s * 7, 100, 7, PAL.boneLight, 'eyelid_skin');
     }
   });
 
@@ -695,6 +743,16 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: SKELETON_MOTION_PROFILE,
   motionFit: SKELETON_MOTION_FIT,
   availableActions: SKELETON_AVAILABLE_ACTIONS,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
+  creatureMeta: Object.freeze({
+    rigCategory: 'biped',
+    voxelSizeMeters: VOXEL_SIZE_M,
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
+  }),
   createInstance,
   buildVisual(ctx = {}) {
     const handle = buildVisual(ctx);

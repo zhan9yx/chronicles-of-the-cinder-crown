@@ -324,6 +324,19 @@ function buildGhoulEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(model);
+  const partMat = (name, parent, pivot, lo, hi, draw) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+      const rod = (nodes, color) =>
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+          { color, stepsPerSeg: 44 },
+        );
+      draw({ point, rod });
+    });
+  };
 
   // 1. PELVIS (gaunt hip girdle with rusted tomb-iron chain belt & tattered dark-purple shroud strips, y = 26..54)
   part('pelvis', 'root', [0, 45, 0], [-14, 25, -12], [14, 56, 12], (draw) => {
@@ -440,7 +453,7 @@ function buildGhoulEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD (gaunt skull-ridged ghoul head, protruding fanged underbite jaw, bone brow spikes & eerie green eyes)
-  part('head', 'neck_0', [0, 88, 5], [-13, 84, -4], [13, 114, 19], (draw) => {
+  partMat('head', 'neck_0', [0, 88, 5], [-13, 84, -4], [13, 114, 19], (draw) => {
     // Cranium & gaunt sunken cheeks (y = 89..106, z = -1..13)
     for (let y = 89; y <= 106; y++) {
       const ty = (y - 89) / 17;
@@ -503,10 +516,14 @@ function buildGhoulEliteRig(id = ASSET_ID, ctx = {}) {
       draw.point(s * 2, 94, 15, PAL.fangTip);
       draw.point(s * 2, 93, 15, PAL.fangTip);
       // Deep sunken eye sockets with glowing eerie spectral-green wrathful pupils
-      draw.point(s * 3, 99, 12, PAL.eyeSocket);
-      draw.point(s * 3, 98, 12, PAL.eyeGlow);
-      draw.point(s * 3, 98, 13, PAL.eyeCenter);
-      draw.point(s * 2, 98, 12, PAL.blightAcid);
+      draw.point(s * 3, 99, 12, PAL.eyeSocket, 'eyelid_skin');
+      draw.point(s * 2, 99, 12, PAL.eyeSocket, 'eyelid_skin');
+      draw.point(s * 4, 98, 12, PAL.eyeSocket, 'eyelid_skin');
+      draw.point(s * 3, 97, 12, PAL.eyeSocket, 'eyelid_skin');
+      draw.point(s * 2, 97, 12, PAL.eyeSocket, 'eyelid_skin');
+      draw.point(s * 3, 98, 12, PAL.eyeGlow, 'eye_cornea');
+      draw.point(s * 3, 98, 13, PAL.eyeCenter, 'eye_cornea');
+      draw.point(s * 2, 98, 12, PAL.blightAcid, 'eye_cornea');
       // Jagged bone brow horns swept back from the temples
       draw.rod(
         [
@@ -848,6 +865,32 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: Object.freeze({
+    pupilShape: 'GlowingCore',
+    nocturnalDilate: 0.2,
+    nightGlow: 0.65,
+    moodTint: 'sickly_jade',
+  }),
+  intelligenceTier: 'Instinct',
+  emergentPrimitives: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  creatureMeta: Object.freeze({
+    rigCategory: 'biped',
+    sizeTier: 'large',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'ghoul',
+    eyeProfile: Object.freeze({
+      pupilShape: 'GlowingCore',
+      nocturnalDilate: 0.2,
+      nightGlow: 0.65,
+      moodTint: 'sickly_jade',
+    }),
+    intelligenceTier: 'Instinct',
+    emergentPrimitives: Object.freeze(['doze', 'sleep', 'flee_panic']),
+    sockets: CREATURE_SOCKETS,
+    colliders: COLLIDERS,
+    animateStates: AVAILABLE_ACTIONS,
+  }),
   creatureFamily: CREATURE_FAMILY,
   variantMatrix: VARIANT_MATRIX,
   archetype: GHOUL_ELITE_ARCHETYPE,

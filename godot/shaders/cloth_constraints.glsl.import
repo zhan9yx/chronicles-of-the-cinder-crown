@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dlb8gr4wc2yuo"
+path="res://.godot/imported/cloth_constraints.glsl-8fdc0dcc9e1ac9f456def77dcbd00012.res"
+
+[deps]
+
+source_file="res://shaders/cloth_constraints.glsl"
+dest_files=["res://.godot/imported/cloth_constraints.glsl-8fdc0dcc9e1ac9f456def77dcbd00012.res"]
+
+[params]
+

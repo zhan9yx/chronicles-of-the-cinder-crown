@@ -67,6 +67,23 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.42,
+  moodTint: Object.freeze([0.96, 0.56, 0.12]),
+});
+
+export const intelligenceTier = 'High';
+
+export const emergentActions = Object.freeze([
+  'doze',
+  'sleep',
+  'dance',
+  'tantrum',
+  'flee_panic',
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   idle: 'guard',
@@ -251,7 +268,7 @@ function buildProfiles(look) {
   return { spine, head, scaleW };
 }
 
-function fillBox({ point }, x0, y0, z0, x1, y1, z1, shadeFn) {
+function fillBox({ point }, x0, y0, z0, x1, y1, z1, shadeFn, matKey) {
   const ix0 = Math.floor(Math.min(x0, x1));
   const ix1 = Math.ceil(Math.max(x0, x1));
   const iy0 = Math.floor(Math.min(y0, y1));
@@ -262,7 +279,7 @@ function fillBox({ point }, x0, y0, z0, x1, y1, z1, shadeFn) {
     for (let y = iy0; y <= iy1; y++) {
       for (let x = ix0; x <= ix1; x++) {
         const c = typeof shadeFn === 'function' ? shadeFn(x, y, z) : shadeFn;
-        if (c != null) point(x, y, z, c);
+        if (c != null) point(x, y, z, c, matKey);
       }
     }
   }
@@ -369,6 +386,33 @@ function wrapGoblinHandle(handle, hasShield, handAction) {
     return driver;
   };
   return handle;
+}
+
+function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey) => (
+      matKey === undefined ? g.set(x - a, y - b, z - c, color) : g.set(x - a, y - b, z - c, color, matKey)
+    );
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, rod, loft, grid: g });
+  });
 }
 
 function buildGoblinEliteRig(id = ASSET_ID, ctx = {}) {
@@ -538,7 +582,7 @@ function buildGoblinEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD (continuous loft with oralSculpt upper cavity, hooked nose, glowing eyes, helm/crown)
-  part('head', 'neck', [0, 61, 10], [-13, 52, 2], [13, 80, 28], (draw) => {
+  sculptMatBone(kernel, 'head', 'neck', [0, 61, 10], [-13, 52, 2], [13, 80, 28], (draw) => {
     plugNeckHead.draw(draw.loft, pal.skinDark);
     draw.loft(head, 6, 25, (x, y, z, ny, nx, localY) => {
       let c = mouth.upper(x, y, z, ny, nx, localY);
@@ -568,12 +612,16 @@ function buildGoblinEliteRig(id = ASSET_ID, ctx = {}) {
     );
     fillBox(draw, -7, 64, 16, 7, 66, 20, (x, y, z) => (Math.abs(x) <= 1 && y === 64 ? pal.skinDark : pal.skinBase));
 
-    // Deep-set glowing eyes under heavy brow
+    // Deep-set glowing eyes (eye_cornea) with sculpted orbital rims (eyelid_skin) under heavy brow
     for (const side of [-1, 1]) {
-      fillBox(draw, side * 4 - 1, 61, 17, side * 4 + 1, 63, 20, (x, y, z) => {
-        if (z >= 19 && y === 62 && Math.abs(x - side * 4) <= 1) return pal.eyeGlow;
-        return pal.eyeRim;
-      });
+      for (let z = 17; z <= 20; z++) {
+        for (let y = 61; y <= 63; y++) {
+          for (let x = side * 4 - 1; x <= side * 4 + 1; x++) {
+            const isCornea = z >= 19 && y === 62 && Math.abs(x - side * 4) <= 1;
+            draw.point(x, y, z, isCornea ? pal.eyeGlow : pal.eyeRim, isCornea ? 'eye_cornea' : 'eyelid_skin');
+          }
+        }
+      }
     }
 
     // Rank & specialty headgear
@@ -954,7 +1002,7 @@ export const ASSET_ENTRY = Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 128,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'forged_metal', 'emissive_eye']),
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'forged_metal', 'emissive_eye', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
@@ -977,6 +1025,9 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'goblin_scavenger',
     sockets: CREATURE_SOCKETS,
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
   }),
   creatureFamily: Object.freeze({
     version: 1,
@@ -990,6 +1041,9 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   polymorphicInstance: CREATURE_ARCHETYPE_INSTANCE,
   buildVisual,
   createInstance,

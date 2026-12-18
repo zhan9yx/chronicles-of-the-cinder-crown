@@ -33,6 +33,21 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.10,
+  moodTint: Object.freeze([0.87, 0.71, 0.24]),
+});
+
+export const intelligenceTier = 'Instinct';
+
+export const emergentActions = Object.freeze([
+  'doze',
+  'sleep',
+  'flee_panic',
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
   idle: 'coil',
@@ -142,7 +157,7 @@ function troutShade(x, y, z, ny = 0, nx = 0) {
   return n > 0.5 ? PAL.flankSilver : PAL.flankJade;
 }
 
-function fillBox({ point }, x0, y0, z0, x1, y1, z1, shadeFn) {
+function fillBox({ point }, x0, y0, z0, x1, y1, z1, shadeFn, matKey) {
   const ix0 = Math.floor(Math.min(x0, x1));
   const ix1 = Math.ceil(Math.max(x0, x1));
   const iy0 = Math.floor(Math.min(y0, y1));
@@ -153,7 +168,7 @@ function fillBox({ point }, x0, y0, z0, x1, y1, z1, shadeFn) {
     for (let y = iy0; y <= iy1; y++) {
       for (let x = ix0; x <= ix1; x++) {
         const c = typeof shadeFn === 'function' ? shadeFn(x, y, z) : shadeFn;
-        if (c != null) point(x, y, z, c);
+        if (c != null) point(x, y, z, c, matKey);
       }
     }
   }
@@ -183,6 +198,33 @@ function resolveLook(ctx = {}) {
   const rank = RANKS.includes(raw?.rank) ? raw.rank : 'adult';
   const form = FORMS.includes(raw?.form) ? raw.form : 'base';
   return { rank, form };
+}
+
+function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey) => (
+      matKey === undefined ? g.set(x - a, y - b, z - c, color) : g.set(x - a, y - b, z - c, color, matKey)
+    );
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, rod, loft, grid: g });
+  });
 }
 
 function buildBrookFishRig(id = ASSET_ID, ctx = {}) {
@@ -235,19 +277,23 @@ function buildBrookFishRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 2. HEAD (operculum gill covers + golden eyes + oralSculpt upper snout, z = 16..37)
-  part('head', 'spine_0', [0, 14, 16], [-8, 5, 9], [8, 24, 39], (draw) => {
+  sculptMatBone(kernel, 'head', 'spine_0', [0, 14, 16], [-8, 5, 9], [8, 24, 39], (draw) => {
     plugHead.draw(draw.loft, PAL.backDeep);
     draw.loft(profile, 16, 37, mouth.upper);
     mouth.dentition(draw, true);
 
-    // Golden trout eyes with black pupil & white glint
+    // Golden trout eyes (eye_cornea) with orbital skin rim (eyelid_skin)
     for (const side of [-1, 1]) {
       const ex = side * (isYoung ? 4 : 5);
+      for (let z = 26; z <= 28; z++) {
+        draw.point(ex, 17, z, PAL.backMid, 'eyelid_skin');
+        draw.point(ex, 13, z, PAL.flankSilver, 'eyelid_skin');
+      }
       fillBox(draw, ex - 1, 14, 26, ex + 1, 16, 28, (x, y, z) => {
         if (y === 15 && z === 27) return PAL.eyePupil;
         if (y === 16 && z === 27) return PAL.eyeGlint;
         return PAL.eyeGold;
-      });
+      }, 'eye_cornea');
     }
   });
 
@@ -454,7 +500,7 @@ export const ASSET_ENTRY = Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 96,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'wet_scale', 'translucent_fin']),
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'wet_scale', 'translucent_fin', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
@@ -464,6 +510,9 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'brook_fish',
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
   }),
   creatureFamily: Object.freeze({
     version: 1,
@@ -474,6 +523,9 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   polymorphicInstance: FISH_ARCHETYPE_INSTANCE,
   buildVisual,
   createInstance,

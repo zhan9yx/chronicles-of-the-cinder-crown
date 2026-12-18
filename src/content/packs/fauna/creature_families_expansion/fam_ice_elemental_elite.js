@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/fauna/creature_families_expansion/fam_ice_elemental_elite.js
- * Session 5 Phase 4 - Wave P4F09 - Seat neon02
+ * Session 5 Phase 4 - Wave P4F09 / E4-W4 - Seat 3B
  *
  * Asset: `cfam_ice_elemental_elite`
  * Pack: `pack_fauna_creature_families_expansion`
@@ -11,17 +11,12 @@
  *   wide swirling glacial ice-vortex crystal pedestal anchored solidly flush at `y = 0` on
  *   both LOD0 and LOD1, faceted translucent frost-crystal chest framing a blazing ice-rune
  *   core (`translucent_crystal` + `emissive_rune`), towering icicle-spire pauldrons bound by
- *   forged frost-iron rune collars (`metallic_forged`), floating dorsal frost-rune halo ring,
- *   regal jagged glacier-crystal crown, and colossal frost-armored gauntlets (ice-blade right
- *   arm and frost-scepter left arm).
- * - Directly binds Skill 13 `translucent_crystal`, `emissive_rune`, and `metallic_forged`
- *   material channels onto compiled mesh buffers alongside `matte_voxel` glacial stone.
- * - Pure voxel-sculpted crystalline frost visage with glowing ice eyes and articulated lower
- *   frost-mandible (strictly without calling `oralSculpt.condyle`).
- * - Strict `L = -X, R = +X` symmetry, pre-wired equipment sockets (`hand.R`, `hand.L`,
- *   `back.high`, `head`), `floating_ethereal` motion profile (`strideHz = 1.46`,
- *   `idle = 'perch'`), `JointConstraints.jointLimits`, and full `VARIANT_MATRIX` /
- *   `CREATURE_FAMILY` coverage.
+ *   forged frost-iron rune collars (`metallic_forged`), tethered dorsal frost-rune halo ring,
+ *   tethered orbiting frost-crystal prism satellites (`shard_L`, `shard_R`), regal jagged
+ *   glacier-crystal crown, and colossal frost-armored gauntlets (ice-blade right arm and
+ *   frost-scepter left arm).
+ * - Turn 24 semantic ocular separation (`eye_cornea`, `eyelid_skin`) on `head` and
+ *   `Instinct` intelligence metadata (`eyeProfile`, `intelligenceTier`, `emergentPrimitives`).
  */
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
@@ -115,9 +110,17 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'hit_flinch',
   'stagger',
   'roar',
-  'sleep',
   'death',
 ]);
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: 0.0,
+  nightGlow: 0.92,
+  moodTint: 'glacial_cyan',
+});
+export const INTELLIGENCE_TIER = 'Instinct';
+export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'flee_panic']);
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'floating_ethereal',
@@ -177,15 +180,13 @@ export const MOTION_FIT = Object.freeze({
   ]),
 });
 
-// Evaluated surface painters (always invoked with (x, y, z) to return concrete non-zero hex)
-const paintIceDeep = paint('plaster', 0x1e4e7a);
-const paintIceMid = paint('plaster', 0x3b82b8);
-const paintIceBright = paint('plaster', 0x7dd3fc);
-const paintIceFrost = paint('plaster', 0xcbeeff);
-const paintAbyssBlue = paint('plaster', 0x2a3b8f);
-const paintAbyssMist = paint('plaster', 0x6376d9);
-const paintGlacierRock = paint('scale', 0x2c3b4d);
-const paintGlacierDark = paint('scale', 0x1c2633);
+// Evaluated surface painters (deterministic, clean greedy-meshing facets)
+const paintIceDeep = paint('glaze', 0x1e4e7a);
+const paintIceMid = paint('glaze', 0x3b82b8);
+const paintIceBright = paint('glaze', 0x7dd3fc);
+const paintIceFrost = paint('glaze', 0xcbeeff);
+const paintAbyssBlue = paint('glaze', 0x2a3b8f);
+const paintAbyssMist = paint('glaze', 0x6376d9);
 const paintRuneIron = paint('metal', 0x4b5c73);
 const paintRuneSilver = paint('metal', 0x94a8bf);
 
@@ -197,13 +198,8 @@ const PAL = Object.freeze({
   eyeCore: 0x7dd3fc,
   eyeWhite: 0xffffff,
   mawIce: 0x0f2540,
+  browIce: 0x1f3a5c,
 });
-
-function hash3(x, y, z) {
-  let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
 
 function normalizeLook(raw) {
   if (!raw || typeof raw !== 'object') return DEFAULT_LOOK;
@@ -220,7 +216,6 @@ export const JOINT_LIMITS = Object.freeze({
   halo_back: jointLimits('halo_back', false, { rx: [-0.2, 0.2], ry: [-0.45, 0.45], rz: [-0.35, 0.35] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.28, 0.34], ry: [-0.44, 0.44], rz: [-0.22, 0.22] }),
   head: jointLimits('head', false, { rx: [-0.3, 0.36], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
-  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.46], ry: [-0.04, 0.04], rz: [-0.04, 0.04] }),
   arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.45, 0.92], ry: [-0.44, 0.44], rz: [-0.58, 0.3] }),
   arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.24, 0.22], ry: [-0.28, 0.28], rz: [-0.2, 0.2] }),
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.45, 0.92], ry: [-0.44, 0.44], rz: [-0.3, 0.58] }),
@@ -230,16 +225,16 @@ export const JOINT_LIMITS = Object.freeze({
   tail_0: jointLimits('tail_0', false, { rx: [-0.26, 0.28], ry: [-0.36, 0.36], rz: [-0.24, 0.24] }),
 });
 
-// Broad armored crystalline glacial torso profile along z (-11..+11)
+// Broad armored crystalline glacial torso profile along z (-11..+11), extending down to overlap pelvis
 const TORSO_PROFILE = axialProfile([
-  [-11, 53.0, 9.6, 10.6],
-  [-5, 53.5, 15.6, 14.4],
-  [0, 54.0, 17.0, 15.2],
-  [5, 53.5, 15.0, 13.8],
-  [11, 53.0, 8.8, 9.2],
+  [-11, 52.0, 9.6, 11.2],
+  [-5, 52.5, 15.6, 15.2],
+  [0, 53.0, 17.0, 16.4],
+  [5, 52.5, 15.0, 14.8],
+  [11, 52.0, 8.8, 10.2],
 ]);
 
-// Material-aware bone sculptor: binds Skill 13 materials directly into compiled mesh buffers
+// Material-aware bone sculptor: binds Skill 13 + Turn 24 materials directly into compiled mesh buffers
 function createMaterialPart(rigHandle) {
   return (name, parent, pivot, lo, hi, draw) => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
@@ -250,7 +245,7 @@ function createMaterialPart(rigHandle) {
         const hex = evalCol(color, x, y, z);
         if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, mat);
       };
-      const rod = (nodes, color, mat = 1) => {
+      const rod = (nodes, color, mat = 'translucent_crystal') => {
         const fn = typeof color === 'function'
           ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
           : null;
@@ -259,8 +254,8 @@ function createMaterialPart(rigHandle) {
           {
             color: typeof color === 'number' && color !== 0 ? color : 0x3b82b8,
             colorFn: fn,
-            material: mat,
-            stepsPerSeg: 42,
+            matKey: mat,
+            stepsPerSeg: 32,
           }
         );
       };
@@ -273,7 +268,7 @@ function createMaterialPart(rigHandle) {
               const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
               if (res == null) continue;
               if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-              else point(x, y, z, res, 1);
+              else point(x, y, z, res, 'translucent_crystal');
             }
           }
         }
@@ -283,11 +278,17 @@ function createMaterialPart(rigHandle) {
   };
 }
 
-function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
+function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'translucent_crystal') {
   const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
-  for (let z = z0; z <= z1; z++) {
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
+  const ax = Math.round(Math.min(x0, x1));
+  const bx = Math.round(Math.max(x0, x1));
+  const ay = Math.round(Math.min(y0, y1));
+  const by = Math.round(Math.max(y0, y1));
+  const az = Math.round(Math.min(z0, z1));
+  const bz = Math.round(Math.max(z0, z1));
+  for (let z = az; z <= bz; z++) {
+    for (let y = ay; y <= by; y++) {
+      for (let x = ax; x <= bx; x++) {
         const res = fn(x, y, z);
         if (res == null) continue;
         if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
@@ -297,7 +298,7 @@ function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
   }
 }
 
-function fillSphere(point, cx, cy, cz, radius, colorOrFn, mat = 1) {
+function fillSphere(point, cx, cy, cz, radius, colorOrFn, mat = 'translucent_crystal') {
   const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
   const r = Math.ceil(radius);
   const r2 = radius * radius;
@@ -318,7 +319,7 @@ function fillSphere(point, cx, cy, cz, radius, colorOrFn, mat = 1) {
   }
 }
 
-function drawCrystalSpire(point, x0, y0, z0, dx, dy, dz, len, rBase, shadeCrystal, shadeCore) {
+function drawCrystalSpire(point, x0, y0, z0, dx, dy, dz, len, rBase, shadeCrystal, tipColor = null, mat = 'translucent_crystal') {
   for (let i = 0; i <= len; i++) {
     const t = i / Math.max(1, len);
     const rad = Math.max(0.85, (1 - t * 0.78) * rBase);
@@ -328,10 +329,8 @@ function drawCrystalSpire(point, x0, y0, z0, dx, dy, dz, len, rBase, shadeCrysta
       y0 + dy * i,
       z0 + dz * i,
       rad,
-      (x, y, z) => {
-        if (t > 0.78) return [shadeCore(x, y, z), 'emissive_rune'];
-        return [shadeCrystal(x, y, z, t * 0.35), 'translucent_crystal'];
-      }
+      (x, y, z) => (t > 0.78 && tipColor ? [tipColor, mat] : [shadeCrystal(x, y, z, t * 0.35), mat]),
+      mat,
     );
   }
 }
@@ -355,6 +354,42 @@ const CREATURE_SOCKETS = Object.freeze([
   makeRigidSocket('head', 'head', 0, 0.42, 0.04),
 ]);
 
+function applyEliteIceMotion(n, t, clip) {
+  const a = String(clip || 'idle').toLowerCase();
+  const hover = a === 'death' ? 0 : 1.0;
+
+  if (n.name === 'halo_back') {
+    n.rotation.z += 0.14 * Math.sin(t * 2.2) * hover;
+  } else if (n.name === 'shard_L' || n.name === 'shard_R') {
+    const sign = n.name === 'shard_L' ? -1 : 1;
+    n.rotation.y += sign * 0.18 * Math.sin(t * 2.5) * hover;
+    n.rotation.z += sign * 0.10 * Math.cos(t * 2.1) * hover;
+  }
+
+  if (a === 'special' || a === 'roar') {
+    const pulse = 0.5 + 0.5 * Math.sin(t * Math.PI * 2.0);
+    if (n.name === 'torso') n.rotation.x -= 0.14 * pulse;
+    if (n.name === 'head') n.rotation.x -= 0.18 * pulse;
+    if (n.name === 'arm_L_upper') {
+      n.rotation.x -= 0.52 * pulse;
+      n.rotation.z -= 0.36 * pulse;
+    } else if (n.name === 'arm_R_upper') {
+      n.rotation.x -= 0.52 * pulse;
+      n.rotation.z += 0.36 * pulse;
+    } else if (n.name === 'shard_L' || n.name === 'shard_R') {
+      const sign = n.name === 'shard_L' ? -1 : 1;
+      n.rotation.y += sign * 0.48 * Math.sin(t * 4.8);
+      n.rotation.z += sign * 0.28 * Math.cos(t * 4.8);
+    } else if (n.name === 'halo_back') {
+      n.rotation.z += 0.30 * Math.sin(t * 4.8);
+    }
+  } else if (a === 'attack_claw_l' && (n.name === 'arm_L_upper' || n.name === 'arm_L_lower')) {
+    n.rotation.x -= 0.72 * Math.max(0, Math.sin(t * Math.PI * 2));
+  } else if (a === 'attack_claw_r' && (n.name === 'arm_R_upper' || n.name === 'arm_R_lower')) {
+    n.rotation.x -= 0.72 * Math.max(0, Math.sin(t * Math.PI * 2));
+  }
+}
+
 function buildIceElementalEliteRig(id = ASSET_ID, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const normalizedCtx = { ...ctx, lodLevel };
@@ -362,33 +397,25 @@ function buildIceElementalEliteRig(id = ASSET_ID, ctx = {}) {
   const isAbyss = look.regional === 'abyssal_glacier';
   const isSpireBoost = look.form === 'glacier_spire' || look.rank === 'lord';
 
+  // Smooth band-based crystal & metal painters (avoids per-voxel noise fragmentation)
   const shadeCrystal = (x, y, z, brightBias = 0) => {
-    const n = hash3(x >> 1, y >> 1, z >> 1) + brightBias;
     if (isAbyss) {
-      return n > 0.56 ? paintAbyssMist(x, y, z) : paintAbyssBlue(x, y, z);
+      return brightBias > 0.22 ? paintAbyssMist(x, y, z) : paintAbyssBlue(x, y, z);
     }
-    if (n > 0.78) return paintIceFrost(x, y, z);
-    if (n > 0.45) return paintIceBright(x, y, z);
-    if (n > 0.18) return paintIceMid(x, y, z);
+    if (brightBias > 0.30) return paintIceFrost(x, y, z);
+    if (brightBias > 0.14) return paintIceBright(x, y, z);
+    if (brightBias > -0.10) return paintIceMid(x, y, z);
     return paintIceDeep(x, y, z);
   };
 
   const shadeRuneGlow = (x, y, z) => {
-    const n = hash3(x, y, z);
-    if (n > 0.68) return PAL.runeWhite;
-    if (n > 0.34) return PAL.runeBright;
+    const band = Math.abs(x) + Math.abs(z);
+    if (band <= 2) return PAL.runeWhite;
+    if (band <= 4) return PAL.runeBright;
     return isAbyss ? PAL.runeCobalt : PAL.runeCyan;
   };
 
-  const shadeRuneIron = (x, y, z) => {
-    const n = hash3(x >> 1, y >> 1, z >> 1);
-    return n > 0.58 ? paintRuneSilver(x, y, z) : paintRuneIron(x, y, z);
-  };
-
-  const shadeGlacierStone = (x, y, z) => {
-    const n = hash3(x >> 1, y >> 1, z >> 1);
-    return n > 0.44 ? paintGlacierRock(x, y, z) : paintGlacierDark(x, y, z);
-  };
+  const shadeRuneIron = (x, y, z) => (y % 4 === 0 ? paintRuneSilver(x, y, z) : paintRuneIron(x, y, z));
 
   const rigHandle = rig(id, VOXEL_SIZE, 'floating_ethereal', normalizedCtx, {
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -396,35 +423,28 @@ function buildIceElementalEliteRig(id = ASSET_ID, ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     lodStep: 2,
+    solve: applyEliteIceMotion,
   });
 
   sculptor(rigHandle);
   const partMat = createMaterialPart(rigHandle);
 
   // 1. PELVIS: Large swirling glacial ice-vortex crystal pedestal anchored solidly flush at y = 0..2
-  partMat('pelvis', 'root', [0, 26, 0], [-20, 0, -20], [20, 40, 20], ({ point }) => {
-    // Broad solid faceted ice-vortex base flush at y = 0..3 (survives LOD1 step = 2)
-    for (let y = 0; y <= 37; y++) {
-      const t = y / 37;
-      // Flared base at y = 0..6, tapered vortex waist at y = 14..26, widening toward torso
-      const baseFlare = y <= 8 ? (8 - y) * 1.15 : 0;
-      const rad = 7.2 + baseFlare + Math.abs(t - 0.55) * 7.8;
-      const twist = y * 0.24;
-      for (let z = -Math.ceil(rad + 2); z <= Math.ceil(rad + 2); z++) {
-        for (let x = -Math.ceil(rad + 2); x <= Math.ceil(rad + 2); x++) {
+  //    Extends up to y = 42 to overlap torso solidly and close rig:gap:torso!
+  partMat('pelvis', 'root', [0, 26, 0], [-19, 0, -19], [19, 43, 19], ({ point }) => {
+    for (let y = 0; y <= 42; y++) {
+      const t = y / 42;
+      const baseFlare = y <= 8 ? (8 - y) * 1.1 : 0;
+      const rad = 7.4 + baseFlare + Math.abs(t - 0.52) * 7.2;
+      const twist = y * 0.22;
+      for (let z = -Math.ceil(rad + 1); z <= Math.ceil(rad + 1); z++) {
+        for (let x = -Math.ceil(rad + 1); x <= Math.ceil(rad + 1); x++) {
           const ang = Math.atan2(z, x);
-          const facet = 1 + 0.14 * Math.cos(6 * ang + twist);
+          const facet = 1 + 0.12 * Math.cos(6 * ang + twist);
           const d = Math.hypot(x, z) / (rad * facet);
           if (d > 1.0) continue;
-          // Swirling glowing frost-rune spiral inlaid on outer vortex shell
-          const spiral = Math.abs(Math.sin(3 * ang + y * 0.28));
-          if (d > 0.78 && spiral > 0.94 && y >= 3 && y <= 34) {
-            point(x, y, z, shadeRuneGlow(x, y, z), 'emissive_rune');
-          } else if (d > 0.56 || y <= 3) {
-            point(x, y, z, shadeCrystal(x, y, z, (1 - t) * 0.2), 'translucent_crystal');
-          } else {
-            point(x, y, z, shadeGlacierStone(x, y, z), 1);
-          }
+          const bias = y <= 3 ? 0.34 : (d > 0.78 ? 0.22 : -0.15);
+          point(x, y, z, shadeCrystal(x, y, z, bias), 'translucent_crystal');
         }
       }
     }
@@ -434,251 +454,238 @@ function buildIceElementalEliteRig(id = ASSET_ID, ctx = {}) {
       const ang = (i * Math.PI) / 3;
       const cos = Math.cos(ang);
       const sin = Math.sin(ang);
-      drawCrystalSpire(
-        point,
-        cos * 14,
-        2,
-        sin * 14,
-        cos * 0.35,
-        0.92,
-        sin * 0.35,
-        10,
-        2.6,
-        shadeCrystal,
-        shadeRuneGlow
-      );
+      drawCrystalSpire(point, cos * 13.5, 2, sin * 13.5, cos * 0.32, 0.92, sin * 0.32, 9, 2.4, shadeCrystal, PAL.runeBright, 'translucent_crystal');
     }
 
-    // Forged frost-iron rune waist collar (`metallic_forged`) with glowing front seal
+    // Forged frost-iron rune waist collar (`metallic_forged`)
     fillBox(point, -12, 33, -11, 12, 38, 11, (x, y, z) => {
       const r = Math.hypot(x / 11.4, z / 10.4);
       if (r < 0.84 || r > 1.06) return null;
       return [shadeRuneIron(x, y, z), 'metallic_forged'];
-    });
-    fillSphere(point, 0, 36, 11, 2.2, shadeRuneGlow, 'emissive_rune');
+    }, 'metallic_forged');
   });
 
-  // 2. TAIL_0: Sweeping rear crystalline ice-wake shards hovering just above y = 0
-  partMat('tail_0', 'pelvis', [0, 12, -13], [-10, 0, -24], [10, 22, -11], ({ point }) => {
-    drawCrystalSpire(point, 0, 2, -14, 0, 0.65, -0.75, 9, 2.8, shadeCrystal, shadeRuneGlow);
-    drawCrystalSpire(point, -6, 2, -13, -0.35, 0.72, -0.6, 8, 2.2, shadeCrystal, shadeRuneGlow);
-    drawCrystalSpire(point, 6, 2, -13, 0.35, 0.72, -0.6, 8, 2.2, shadeCrystal, shadeRuneGlow);
+  // 2. TAIL_0: Sweeping rear crystalline ice-wake shards anchored solidly into pelvis
+  partMat('tail_0', 'pelvis', [0, 12, -12], [-10, 0, -23], [10, 22, -8], ({ point, rod }) => {
+    rod([[0, 12, -9, 3.6], [0, 8, -14, 3.0]], (x, y, z) => shadeCrystal(x, y, z, 0.1), 'translucent_crystal');
+    drawCrystalSpire(point, 0, 2, -13, 0, 0.65, -0.75, 9, 2.6, shadeCrystal, PAL.runeBright, 'translucent_crystal');
+    drawCrystalSpire(point, -6, 2, -12, -0.35, 0.72, -0.6, 7, 2.1, shadeCrystal, PAL.runeBright, 'translucent_crystal');
+    drawCrystalSpire(point, 6, 2, -12, 0.35, 0.72, -0.6, 7, 2.1, shadeCrystal, PAL.runeBright, 'translucent_crystal');
   });
 
   // 3. TORSO: Translucent frost-crystal chest framing a blazing ice-rune heart,
   //    forged frost-iron rune bands, and towering shoulder icicle-spire pauldrons
-  partMat('torso', 'pelvis', [0, 40, 0], [-26, 38, -14], [26, 82, 15], ({ point, loft }) => {
+  partMat('torso', 'pelvis', [0, 40, 0], [-25, 36, -14], [25, 82, 14], ({ point, loft }) => {
     loft(TORSO_PROFILE, -11, 11, (x, y, z, v, u) => {
       const distHeart = Math.hypot(x / 5.4, (y - 54) / 6.2, (z - 7) / 5.6);
       if (z >= 3 && distHeart <= 1.0) {
         if (distHeart <= 0.65) return [shadeRuneGlow(x, y, z), 'emissive_rune'];
-        return [shadeCrystal(x, y, z, 0.4), 'translucent_crystal'];
+        return [shadeCrystal(x, y, z, 0.35), 'translucent_crystal'];
       }
-      // Faceted crystalline outer carapace over dark glacier-stone inner core
-      if (Math.abs(u) > 0.56 || v > 0.42 || z >= 6) {
-        return [shadeCrystal(x, y, z, v * 0.2), 'translucent_crystal'];
-      }
-      return [shadeGlacierStone(x, y, z), 1];
+      const bias = (Math.abs(u) > 0.56 || v > 0.42 || z >= 6) ? 0.2 : -0.15;
+      return [shadeCrystal(x, y, z, bias), 'translucent_crystal'];
     });
 
     // Blazing ice-rune core crystal inlaid at sternum (`emissive_rune`)
-    fillSphere(point, 0, 54, 8, 3.5, shadeRuneGlow, 'emissive_rune');
+    fillSphere(point, 0, 54, 8, 3.4, shadeRuneGlow, 'emissive_rune');
 
     // Forged frost-iron rune gorget & chest harness (`metallic_forged`)
     for (const sx of [-1, 1]) {
-      for (let i = 0; i <= 12; i++) {
-        const t = i / 12;
+      for (let i = 0; i <= 10; i++) {
+        const t = i / 10;
         const cx = Math.round(sx * (14 * (1 - t) + 3 * t));
         const cy = Math.round(64 * (1 - t) + 46 * t);
-        const cz = Math.round(8 + Math.sin(t * Math.PI) * 3.0);
-        fillSphere(point, cx, cy, cz, 1.5, shadeRuneIron, 'metallic_forged');
+        const cz = Math.round(8 + Math.sin(t * Math.PI) * 2.8);
+        fillSphere(point, cx, cy, cz, 1.4, shadeRuneIron, 'metallic_forged');
       }
     }
 
-    // TOWERING SHOULDER ICICLE-SPIRE PAULDRONS (`translucent_crystal` + `metallic_forged` collars)
-    const spireLen = isSpireBoost ? 16 : 13;
+    // Towering shoulder icicle-spire pauldrons (`translucent_crystal` + `metallic_forged` collars)
+    const spireLen = isSpireBoost ? 15 : 12;
     for (const sx of [-1, 1]) {
-      // Forged frost-iron pauldron rim collar
       fillBox(point, sx * 12, 60, -9, sx * 22, 66, 9, (x, y, z) => {
         const d = Math.hypot((Math.abs(x) - 16.5) / 5.4, (y - 63) / 3.4, z / 8.2);
-        if (d > 1.02 || d < 0.62) return null;
+        if (d > 1.02 || d < 0.64) return null;
         return [shadeRuneIron(x, y, z), 'metallic_forged'];
-      });
-      // Triple rising glacier crystal towers on each shoulder
-      drawCrystalSpire(point, sx * 16, 65, 0, sx * 0.24, 0.96, 0, spireLen, 3.6, shadeCrystal, shadeRuneGlow);
-      drawCrystalSpire(point, sx * 19, 64, -4, sx * 0.44, 0.85, -0.25, spireLen - 3, 2.8, shadeCrystal, shadeRuneGlow);
-      drawCrystalSpire(point, sx * 18, 64, 4, sx * 0.42, 0.86, 0.25, spireLen - 4, 2.6, shadeCrystal, shadeRuneGlow);
+      }, 'metallic_forged');
+      drawCrystalSpire(point, sx * 16, 65, 0, sx * 0.24, 0.96, 0, spireLen, 3.4, shadeCrystal, PAL.runeBright, 'translucent_crystal');
+      drawCrystalSpire(point, sx * 19, 64, -4, sx * 0.42, 0.86, -0.25, spireLen - 3, 2.6, shadeCrystal, PAL.runeBright, 'translucent_crystal');
+      drawCrystalSpire(point, sx * 18, 64, 4, sx * 0.40, 0.86, 0.25, spireLen - 4, 2.4, shadeCrystal, PAL.runeBright, 'translucent_crystal');
     }
   });
 
-  // 4. HALO_BACK: Floating dorsal frost-rune ring (`emissive_rune` + `translucent_crystal` + `metallic_forged`)
-  partMat('halo_back', 'torso', [0, 68, -11], [-22, 48, -16], [22, 92, -9], ({ point }) => {
+  // 4. HALO_BACK: Dorsal frost-rune ring tethered solidly to upper torso at pivot
+  partMat('halo_back', 'torso', [0, 60, -8], [-21, 49, -15], [21, 91, -4], ({ point, rod }) => {
+    // Deep pivot-centered crystalline dorsal anchor + twin struts into torso (zero posed split)
+    rod([[0, 60, -5, 3.4], [0, 60, -9, 3.0], [0, 62, -12, 2.2]], (x, y, z) => shadeCrystal(x, y, z, 0.2), 'translucent_crystal');
+    rod([[0, 60, -8, 2.4], [-10, 63, -12, 1.6]], (x, y, z) => shadeCrystal(x, y, z, 0.2), 'translucent_crystal');
+    rod([[0, 60, -8, 2.4], [10, 63, -12, 1.6]], (x, y, z) => shadeCrystal(x, y, z, 0.2), 'translucent_crystal');
     const cx = 0;
     const cy = 70;
     const cz = -12;
-    for (let deg = 0; deg < 360; deg += 4) {
+    for (let deg = 0; deg < 360; deg += 6) {
       const rad = (deg * Math.PI) / 180;
-      const rx = Math.round(cx + Math.cos(rad) * 18);
-      const ry = Math.round(cy + Math.sin(rad) * 18);
+      const rx = Math.round(cx + Math.cos(rad) * 17);
+      const ry = Math.round(cy + Math.sin(rad) * 17);
       const isNode = deg % 45 === 0;
       if (isNode) {
-        fillSphere(point, rx, ry, cz, 2.2, shadeRuneGlow, 'emissive_rune');
-        // Outer radiating ice shard at each cardinal/ordinal rune node
-        const sx = Math.round(cx + Math.cos(rad) * 21);
-        const sy = Math.round(cy + Math.sin(rad) * 21);
-        fillSphere(point, sx, sy, cz, 1.4, (x, y, z) => [shadeCrystal(x, y, z, 0.35), 'translucent_crystal']);
-      } else if (deg % 12 === 0) {
-        fillSphere(point, rx, ry, cz, 1.3, shadeRuneIron, 'metallic_forged');
+        fillSphere(point, rx, ry, cz, 2.0, shadeRuneGlow, 'emissive_rune');
+        const sx = Math.round(cx + Math.cos(rad) * 20);
+        const sy = Math.round(cy + Math.sin(rad) * 20);
+        fillSphere(point, sx, sy, cz, 1.3, (x, y, z) => shadeCrystal(x, y, z, 0.35), 'translucent_crystal');
       } else {
-        fillSphere(point, rx, ry, cz, 1.25, (x, y, z) => [shadeCrystal(x, y, z, 0.28), 'translucent_crystal']);
+        fillSphere(point, rx, ry, cz, 1.25, (x, y, z) => shadeCrystal(x, y, z, 0.28), 'translucent_crystal');
       }
     }
   });
 
-  // 5. SHARD_L & SHARD_R: Orbiting floating frost-crystal prism satellites
+  // 5. SHARD_L & SHARD_R: Orbiting frost-crystal prism satellites tethered by frost arcs to torso (closes rig:gap)
   for (const side of ['L', 'R']) {
     const sx = side === 'L' ? -1 : 1;
-    const ox = sx * 25;
-    const oy = 56;
-    const oz = 6;
-    partMat(`shard_${side}`, 'torso', [ox, oy, oz], [ox - 5, oy - 9, oz - 5], [ox + 5, oy + 9, oz + 5], ({ point }) => {
-      // Double-pointed diamond frost crystal prism
-      drawCrystalSpire(point, ox, oy, oz, 0, 1, 0, 7, 2.4, shadeCrystal, shadeRuneGlow);
-      drawCrystalSpire(point, ox, oy, oz, 0, -1, 0, 7, 2.4, shadeCrystal, shadeRuneGlow);
-      fillSphere(point, ox, oy, oz, 1.8, shadeRuneGlow, 'emissive_rune');
+    const ox = sx * 23;
+    const oy = 57;
+    const oz = 5;
+    const xLo = side === 'L' ? ox - 5 : 10;
+    const xHi = side === 'L' ? -10 : ox + 5;
+    partMat(`shard_${side}`, 'torso', [sx * 14, 56, 3], [xLo, oy - 8, -2], [xHi, oy + 8, oz + 5], ({ point, rod }) => {
+      // Translucent frost-energy arc connecting torso flank to orbiting crystal prism
+      rod(
+        [
+          [sx * 12, 56, 2, 2.0],
+          [sx * 17, 56.5, 3.5, 1.5],
+          [ox, oy, oz, 1.3],
+        ],
+        (x, y, z) => shadeCrystal(x, y, z, 0.3),
+        'translucent_crystal',
+      );
+      drawCrystalSpire(point, ox, oy, oz, 0, 1, 0, 6, 2.3, shadeCrystal, PAL.runeWhite, 'translucent_crystal');
+      drawCrystalSpire(point, ox, oy, oz, 0, -1, 0, 6, 2.3, shadeCrystal, PAL.runeWhite, 'translucent_crystal');
     });
   }
 
-  // 6. NECK_0: Crystalline frost pillar neck
-  partMat('neck_0', 'torso', [0, 66, 1], [-7, 64, -6], [7, 73, 7], ({ rod }) => {
+  // 6. NECK_0: Crystalline frost pillar neck (deep overlap with torso & head)
+  partMat('neck_0', 'torso', [0, 66, 1], [-7, 62, -6], [7, 74, 7], ({ rod }) => {
     rod(
       [
-        [0, 65, 0, 4.8],
-        [0, 72, 1, 4.4],
+        [0, 63, 0, 5.2],
+        [0, 68, 0.5, 4.8],
+        [0, 73, 1, 4.6],
       ],
       (x, y, z) => shadeCrystal(x, y, z, 0.15),
       'translucent_crystal'
     );
   });
 
-  // 7. HEAD: Faceted glacial sovereign visage, piercing ice-glow eyes (`emissive_rune`),
-  //    and towering jagged frost-crystal crown (`translucent_crystal` + `metallic_forged`)
-  partMat('head', 'neck_0', [0, 72, 1], [-12, 68, -10], [12, 95, 14], ({ point }) => {
-    // Faceted glacier-crystal helm cranium
+  // 7. HEAD: Faceted glacial sovereign visage, Turn 24 semantic eyes (`eye_cornea` + `eyelid_skin`),
+  //    integrated crystalline lower mandible, forged crown circlet & crystal crown spires
+  partMat('head', 'neck_0', [0, 72, 1], [-12, 68, -10], [12, 95, 13], ({ point }) => {
     for (let z = -7; z <= 11; z++) {
-      for (let y = 70; y <= 84; y++) {
+      for (let y = 69; y <= 84; y++) {
         for (let x = -8; x <= 8; x++) {
-          const d = Math.hypot(x / 7.6, (y - 77) / 6.8, (z - 1) / 8.2);
+          const d = Math.hypot(x / 7.6, (y - 76.5) / 7.2, (z - 1) / 8.2);
           if (d > 1.0) continue;
-          // Recessed glowing frost-visor face aperture
           if (z >= 7 && Math.abs(x) <= 5 && y >= 74 && y <= 79) {
-            point(x, y, z, PAL.mawIce, 1);
-          } else if (d > 0.72) {
-            point(x, y, z, shadeCrystal(x, y, z, 0.25), 'translucent_crystal');
+            point(x, y, z, PAL.mawIce, 'eyelid_skin');
           } else {
-            point(x, y, z, shadeGlacierStone(x, y, z), 1);
+            point(x, y, z, shadeCrystal(x, y, z, d > 0.72 ? 0.25 : -0.15), 'translucent_crystal');
           }
         }
       }
     }
 
-    // Piercing ice-white emissive sovereign eyes (`emissive_rune`) — L = -X, R = +X
+    // Turn 24 semantic ocular separation: brow/orbital rim (`eyelid_skin`) & glowing frost eyes (`eye_cornea`)
     for (const sx of [-1, 1]) {
+      const ex = sx * 3;
+      fillBox(point, ex - 1, 75, 8, ex + 2, 75, 11, PAL.browIce, 'eyelid_skin');
+      fillBox(point, ex - 1, 79, 8, ex + 2, 79, 11, PAL.browIce, 'eyelid_skin');
       fillBox(point, sx * 2, 76, 8, sx * 5, 78, 11, (x, y, z) => [
         z >= 10 && Math.abs(x) === 3 ? PAL.eyeWhite : PAL.eyeCore,
-        'emissive_rune',
-      ]);
+        'eye_cornea',
+      ], 'eye_cornea');
     }
+
+    // Sculpted crystalline chin/mandible guard integrated into sovereign helm
+    fillBox(point, -4, 69, 6, 4, 72, 11, (x, y, z) => {
+      if (Math.abs(x) === 4 && z >= 10) return null;
+      return [shadeCrystal(x, y, z, 0.22), 'translucent_crystal'];
+    }, 'translucent_crystal');
 
     // Forged frost-iron crown circlet (`metallic_forged`)
     fillBox(point, -9, 81, -7, 9, 83, 10, (x, y, z) => {
       const r = Math.hypot(x / 8.4, (z - 1) / 8.4);
       if (r < 0.78 || r > 1.06) return null;
       return [shadeRuneIron(x, y, z), 'metallic_forged'];
-    });
+    }, 'metallic_forged');
 
-    // Towering glacial crystal crown spires (`translucent_crystal` + `emissive_rune` tips)
+    // Towering glacial crystal crown spires (`translucent_crystal`)
     const crownH = isSpireBoost ? 11 : 9;
-    drawCrystalSpire(point, 0, 83, 8, 0, 0.98, 0.12, crownH, 2.2, shadeCrystal, shadeRuneGlow);
+    drawCrystalSpire(point, 0, 83, 8, 0, 0.98, 0.12, crownH, 2.2, shadeCrystal, PAL.runeWhite, 'translucent_crystal');
     for (const sx of [-1, 1]) {
-      drawCrystalSpire(point, sx * 5, 83, 6, sx * 0.28, 0.94, 0.1, crownH - 2, 1.9, shadeCrystal, shadeRuneGlow);
-      drawCrystalSpire(point, sx * 7, 83, 0, sx * 0.36, 0.92, -0.1, crownH - 3, 1.8, shadeCrystal, shadeRuneGlow);
-      drawCrystalSpire(point, sx * 4, 83, -5, sx * 0.24, 0.94, -0.22, crownH - 4, 1.6, shadeCrystal, shadeRuneGlow);
+      drawCrystalSpire(point, sx * 5, 83, 6, sx * 0.28, 0.94, 0.1, crownH - 2, 1.9, shadeCrystal, PAL.runeWhite, 'translucent_crystal');
+      drawCrystalSpire(point, sx * 7, 83, 0, sx * 0.36, 0.92, -0.1, crownH - 3, 1.8, shadeCrystal, PAL.runeWhite, 'translucent_crystal');
+      drawCrystalSpire(point, sx * 4, 83, -5, sx * 0.24, 0.94, -0.22, crownH - 4, 1.6, shadeCrystal, PAL.runeWhite, 'translucent_crystal');
     }
   });
 
-  // 8. JAW: Crystalline lower frost-mandible (pure voxel sculpt, NO oralSculpt.condyle)
-  partMat('jaw', 'head', [0, 71, 4], [-5, 67, 4], [5, 73, 12], ({ point }) => {
-    fillBox(point, -4, 68, 5, 4, 72, 11, (x, y, z) => {
-      if (Math.abs(x) === 4 && z >= 10) return null;
-      if (y === 72 && Math.abs(x) <= 2 && z <= 9) return [shadeRuneGlow(x, y, z), 'emissive_rune'];
-      return [shadeCrystal(x, y, z, 0.2), 'translucent_crystal'];
-    });
-  });
-
-  // 9. HEAVY ARMS: Glacial crystal-armored arms (`L = -X, R = +X`),
-  //    Right arm forging a colossal glacial ice-blade, Left arm wielding a frost-rune scepter mace
+  // 8. HEAVY ARMS: Glacial crystal-armored arms (`L = -X, R = +X`) with deep shoulder/elbow overlap
   for (const side of ['L', 'R']) {
     const sx = side === 'L' ? -1 : 1;
+    const shIn = sx * 11;
     const shX = sx * 16;
+    const elX = shX + sx * 3;
+    const uLoX = Math.min(shIn, elX) - 5;
+    const uHiX = Math.max(shIn, elX) + 5;
 
-    partMat(`arm_${side}_upper`, 'torso', [shX, 58, 0], [shX - 7, 40, -7], [shX + 7, 62, 7], ({ point, rod }) => {
+    partMat(`arm_${side}_upper`, 'torso', [shX, 58, 0], [uLoX, 39, -7], [uHiX, 63, 7], ({ point, rod }) => {
       rod(
         [
+          [shIn, 58, 0, 4.6],
           [shX, 58, 0, 4.4],
           [shX + sx * 2, 50, 1, 4.0],
-          [shX + sx * 3, 43, 2, 3.6],
+          [elX, 42, 2, 3.8],
         ],
         (x, y, z) => shadeCrystal(x, y, z, 0.12),
         'translucent_crystal'
       );
-      // Forged frost-iron bicep band (`metallic_forged`)
       fillBox(point, shX - 3, 49, -4, shX + 5, 52, 5, (x, y, z) => {
         const d = Math.hypot((x - (shX + sx * 1.5)) / 4.2, (z - 0.5) / 4.2);
         if (d < 0.72 || d > 1.08) return null;
         return [shadeRuneIron(x, y, z), 'metallic_forged'];
-      });
+      }, 'metallic_forged');
     });
 
-    const elX = shX + sx * 3;
     partMat(
       `arm_${side}_lower`,
       `arm_${side}_upper`,
       [elX, 43, 2],
-      [elX - 9, 14, -8],
-      [elX + 9, 46, 24],
+      [elX - 8, 16, -6],
+      [elX + 8, 46, 23],
       ({ point, rod }) => {
         rod(
           [
-            [elX, 43, 2, 3.8],
+            [elX, 44, 2, 4.0],
             [elX + sx * 1, 35, 5, 4.2],
             [elX + sx * 1, 28, 8, 4.4],
           ],
           (x, y, z) => shadeCrystal(x, y, z, 0.2),
           'translucent_crystal'
         );
-        // Forged frost-iron heavy gauntlet cuff (`metallic_forged`)
-        fillBox(point, elX - 4, 34, 1, elX + 5, 39, 9, (x, y, z) => {
-          const d = Math.hypot((x - (elX + sx * 0.5)) / 4.4, (z - 5) / 4.2);
-          if (d < 0.72 || d > 1.08) return null;
-          return [shadeRuneIron(x, y, z), 'metallic_forged'];
-        });
 
         if (side === 'R') {
           // Colossal translucent glacial ice-blade extending forward from right gauntlet
-          for (let i = 0; i <= 14; i++) {
-            const t = i / 14;
+          for (let i = 0; i <= 13; i++) {
+            const t = i / 13;
             const bz = 9 + i;
-            const by = Math.round(28 - t * 6);
-            const halfH = Math.max(1, Math.round(3.6 * (1 - t * 0.72)));
+            const by = Math.round(28 - t * 5);
+            const halfH = Math.max(1, Math.round(3.4 * (1 - t * 0.72)));
             for (let dy = -halfH; dy <= halfH; dy++) {
               for (let dx = -1; dx <= 1; dx++) {
-                const isEdge = Math.abs(dy) === halfH || i >= 12;
+                const isEdge = Math.abs(dy) === halfH || i >= 11;
                 point(
                   elX + 1 + dx,
                   by + dy,
                   bz,
-                  isEdge ? shadeRuneGlow(elX + 1 + dx, by + dy, bz) : shadeCrystal(elX + 1 + dx, by + dy, bz, 0.35),
+                  isEdge ? shadeRuneGlow(elX + 1 + dx, by + dy, bz) : shadeCrystal(elX + 1 + dx, by + dy, bz, 0.32),
                   isEdge ? 'emissive_rune' : 'translucent_crystal'
                 );
               }
@@ -690,14 +697,13 @@ function buildIceElementalEliteRig(id = ASSET_ID, ctx = {}) {
             [
               [elX - 1, 20, 9, 1.5],
               [elX - 1, 34, 11, 1.6],
-              [elX - 1, 43, 13, 1.7],
+              [elX - 1, 42, 13, 1.7],
             ],
-            (x, y, z) => shadeRuneIron(x, y, z),
-            'metallic_forged'
+            (x, y, z) => shadeCrystal(x, y, z, -0.15),
+            'translucent_crystal'
           );
-          // Blazing frost-crystal scepter finial orb (`emissive_rune` core + `translucent_crystal` cage)
-          fillSphere(point, elX - 1, 44, 13, 2.8, shadeRuneGlow, 'emissive_rune');
-          drawCrystalSpire(point, elX - 1, 45, 13, 0, 1, 0.1, 6, 2.2, shadeCrystal, shadeRuneGlow);
+          fillSphere(point, elX - 1, 43, 13, 2.6, shadeRuneGlow, 'emissive_rune');
+          drawCrystalSpire(point, elX - 1, 44, 13, 0, 1, 0.1, 5, 2.0, shadeCrystal, PAL.runeWhite, 'translucent_crystal');
         }
       }
     );
@@ -809,6 +815,9 @@ export const ASSET_ENTRY = Object.freeze({
   bounds: DEFAULT_BOUNDS,
   colliders: COLLIDERS,
   tags: Object.freeze(['creature', 'fauna', 'ice_elemental', 'elite', 'floating_ethereal', 'icefield', 'snow_pass', 'dungeon']),
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({
     rigCategory: 'floating_ethereal',
     sizeTier: 'large',
@@ -818,6 +827,9 @@ export const ASSET_ENTRY = Object.freeze({
     sockets: CREATURE_SOCKETS,
     colliders: COLLIDERS,
     animateStates: Object.freeze(['idle', 'walk', 'run', 'attack', 'special', 'roar']),
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentPrimitives: EMERGENT_PRIMITIVES,
   }),
   creatureFamily: CREATURE_FAMILY,
   variantMatrix: VARIANT_MATRIX,

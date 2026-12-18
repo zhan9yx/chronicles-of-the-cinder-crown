@@ -11,6 +11,17 @@ export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_fauna_creature_families_wildlife';
 export const VOXEL_SIZE = 0.02;
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: 0.12,
+  moodTint: Object.freeze([0.28, 0.20, 0.15]),
+});
+
+export const intelligenceTier = 'Low';
+
+export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
 export const RANKS = Object.freeze(['adult']);
 export const FORMS = Object.freeze(['base', 'long_ears']);
 
@@ -279,7 +290,7 @@ function buildDonkeyRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. HEAD (oralSculpt pale muzzle + pale eye-rings + gentle dark eyes + bristled forelock)
-  part('head', 'neck_0', [0, 56, 30], [-9, 48, 22], [9, 67, 53], (draw) => {
+  sculptBoneWithMat(kernel, 'head', 'neck_0', [0, 56, 30], [-9, 48, 22], [9, 67, 53], (draw) => {
     plugNeckHead.draw(draw.loft, PAL.coatDark);
     draw.loft(head, 27, 51, mouth.upper);
     mouth.dentition(draw, true);
@@ -289,12 +300,16 @@ function buildDonkeyRig(id = ASSET_ID, ctx = {}) {
 
     // Gentle dark eyes encircled by pale cream donkey eye-rings
     for (const side of [-1, 1]) {
-      fillBox(draw, side * 6 - 1, 56, 34, side * 6 + 1, 59, 38, (x, y, z) => {
-        if (y === 57 && z === 36) return PAL.eyeDark;
-        if (y === 58 && z === 36) return PAL.eyeGlint;
-        if (y >= 57 && y <= 58 && z >= 35 && z <= 37) return PAL.eyeIris;
-        return PAL.muzzlePale;
-      });
+      for (let z = 34; z <= 38; z++) {
+        for (let y = 56; y <= 59; y++) {
+          for (let x = side * 6 - 1; x <= side * 6 + 1; x++) {
+            if (y === 57 && z === 36) draw.point(x, y, z, PAL.eyeDark, 'eye_cornea');
+            else if (y === 58 && z === 36) draw.point(x, y, z, PAL.eyeGlint, 'eye_cornea');
+            else if (y >= 57 && y <= 58 && z >= 35 && z <= 37) draw.point(x, y, z, PAL.eyeIris, 'eye_cornea');
+            else draw.point(x, y, z, PAL.muzzlePale, 'eyelid_skin');
+          }
+        }
+      }
     }
 
     // Small bristled forelock tuft between ears
@@ -486,6 +501,31 @@ const DONKEY_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
   },
 });
 
+function sculptBoneWithMat(model, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+    const rod = (nodes, color, matKey = 1) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44, matKey },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, rod, loft });
+  });
+}
+
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
   itemId: ASSET_ID,
@@ -513,11 +553,17 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
   }),
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   creatureMeta: Object.freeze({
     rigCategory: 'quadruped',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'donkey',
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
   }),
   creatureFamily: Object.freeze({
     version: 1,

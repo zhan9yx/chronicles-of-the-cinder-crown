@@ -1,0 +1,190 @@
+{
+  "wave": "MC-W5",
+  "assignedIds": [
+    "MC-17",
+    "MC-18",
+    "MC-19",
+    "MC-20"
+  ],
+  "checkedIds": [
+    "MC-17",
+    "MC-18",
+    "MC-19",
+    "MC-20"
+  ],
+  "antiDriftParity": true,
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "results": [
+    {
+      "kitId": "MC-17",
+      "entryId": "mc17_twin_belfry_observatory_spire",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc17_module.js",
+      "pass": true,
+      "errors": [],
+      "warnings": [],
+      "metrics": {
+        "buildMs": 4922,
+        "voxelSizeMeters": 0.0625,
+        "partsCount": 5,
+        "totalVerts": 2138608,
+        "totalTris": 1069304,
+        "uniqueColors": 12771,
+        "materialKeys": [
+          "emissive_rune",
+          "brass",
+          "glass",
+          "ashlar",
+          "stone",
+          "iron",
+          "tile"
+        ],
+        "nominalSizeM": [
+          16,
+          16,
+          44
+        ],
+        "actualSizeM": [
+          16,
+          16,
+          44
+        ],
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "fluidContainersCount": 1,
+        "kineticPartsCount": 2
+      }
+    },
+    {
+      "kitId": "MC-18",
+      "entryId": "mc18_eastern_cliffside_keep_citadel",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc18_module.js",
+      "pass": true,
+      "errors": [],
+      "warnings": [],
+      "metrics": {
+        "buildMs": 3606,
+        "voxelSizeMeters": 0.0625,
+        "partsCount": 30,
+        "totalVerts": 1831412,
+        "totalTris": 915706,
+        "uniqueColors": 8436,
+        "materialKeys": [
+          "ashlar",
+          "forged_metal",
+          "iron",
+          "emissive_rune",
+          "stone",
+          "brass",
+          "tile"
+        ],
+        "nominalSizeM": [
+          48,
+          40,
+          32
+        ],
+        "actualSizeM": [
+          48,
+          40,
+          32
+        ],
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "fluidContainersCount": 1,
+        "kineticPartsCount": 1
+      }
+    },
+    {
+      "kitId": "MC-19",
+      "entryId": "mc19_high_acropolis_reservoir_sluice",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc19_module.js",
+      "pass": true,
+      "errors": [],
+      "warnings": [],
+      "metrics": {
+        "buildMs": 1225,
+        "voxelSizeMeters": 0.0625,
+        "partsCount": 6,
+        "totalVerts": 396816,
+        "totalTris": 198408,
+        "uniqueColors": 4150,
+        "materialKeys": [
+          "ashlar",
+          "brass",
+          "emissive_rune",
+          "iron",
+          "stone",
+          "timber",
+          "tile"
+        ],
+        "nominalSizeM": [
+          20,
+          20,
+          8
+        ],
+        "actualSizeM": [
+          20,
+          20,
+          8
+        ],
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "fluidContainersCount": 1,
+        "kineticPartsCount": 2
+      }
+    },
+    {
+      "kitId": "MC-20",
+      "entryId": "mc20_outer_ridge_wall_and_farmstead_shell",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc20_module.js",
+      "pass": true,
+      "errors": [],
+      "warnings": [],
+      "metrics": {
+        "buildMs": 1377,
+        "voxelSizeMeters": 0.0625,
+        "partsCount": 2,
+        "totalVerts": 587080,
+        "totalTris": 293540,
+        "uniqueColors": 6935,
+        "materialKeys": [
+          "ashlar",
+          "stone",
+          "iron",
+          "emissive_rune",
+          "brass",
+          "timber",
+          "tile",
+          "plaster"
+        ],
+        "nominalSizeM": [
+          32,
+          6,
+          14
+        ],
+        "actualSizeM": [
+          32,
+          6,
+          14
+        ],
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "fluidContainersCount": 0,
+        "kineticPartsCount": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,433 @@
+{
+  "baselineSha": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "module": "physics_reference_216b",
+  "status": "recorded",
+  "version": 1,
+  "units": {
+    "hydrostatic_tank": {
+      "depth_m": "m",
+      "pressure_pa": "Pa",
+      "mass_mg": "mg"
+    },
+    "rectangular_weir": {
+      "head_m": "m",
+      "discharge_m3_s": "m^3/s",
+      "reservoir_mass_mg": "mg",
+      "downstream_mass_mg": "mg",
+      "total_mass_mg": "mg"
+    },
+    "swe_wave_speed": {
+      "depth_m": "m",
+      "wave_celerity_m_s": "m/s"
+    },
+    "waterwheel_torque_work": {
+      "mass_flow_kg_s": "kg/s",
+      "drive_torque_nm": "N*m",
+      "omega_rad_s": "rad/s",
+      "work_j": "J",
+      "cumulative_work_j": "J"
+    },
+    "buoyancy_equilibrium": {
+      "rho_obj_kg_m3": "kg/m^3",
+      "equilibrium_draft_m": "m",
+      "submerged_volume_m3": "m^3",
+      "buoyancy_force_n": "N",
+      "weight_force_n": "N"
+    },
+    "cloth_damping": {
+      "time_s": "s",
+      "total_energy_j": "J",
+      "external_wind_m_s": "m/s",
+      "pin_drift_m": "m"
+    }
+  },
+  "benchmarks": {
+    "hydrostatic_tank": {
+      "name": "hydrostatic_tank",
+      "formula": "P(h) = rho * g * h",
+      "parameters": {
+        "rho_kg_m3": 1000,
+        "g_m_s2": 9.81,
+        "tank_area_m2": 2,
+        "column_height_m": 2,
+        "initial_mass_mg": 4000000000
+      },
+      "units": {
+        "depth_m": "m",
+        "pressure_pa": "Pa",
+        "mass_mg": "mg"
+      },
+      "tolerances": {
+        "relTol": 0.005,
+        "absTol": 0.0001
+      },
+      "massConservation": {
+        "field": "mass_mg",
+        "expectedTotalMg": 4000000000,
+        "maxRelError": 0.005
+      },
+      "samples": [
+        {
+          "tick": 0,
+          "depth_m": 0,
+          "pressure_pa": 0,
+          "mass_mg": 4000000000
+        },
+        {
+          "tick": 1,
+          "depth_m": 0.5,
+          "pressure_pa": 4905,
+          "mass_mg": 4000000000
+        },
+        {
+          "tick": 2,
+          "depth_m": 1,
+          "pressure_pa": 9810,
+          "mass_mg": 4000000000
+        },
+        {
+          "tick": 3,
+          "depth_m": 1.5,
+          "pressure_pa": 14715,
+          "mass_mg": 4000000000
+        },
+        {
+          "tick": 4,
+          "depth_m": 2,
+          "pressure_pa": 19620,
+          "mass_mg": 4000000000
+        }
+      ]
+    },
+    "rectangular_weir": {
+      "name": "rectangular_weir",
+      "formula": "Q = (2/3) * Cd * b * sqrt(2 * g) * H^(3/2)",
+      "parameters": {
+        "cd": 0.62,
+        "crest_width_m": 1.2,
+        "g_m_s2": 9.81,
+        "rho_kg_m3": 1000,
+        "dt_s": 0.5,
+        "total_mass_mg": 10000000000
+      },
+      "units": {
+        "head_m": "m",
+        "discharge_m3_s": "m^3/s",
+        "reservoir_mass_mg": "mg",
+        "downstream_mass_mg": "mg",
+        "total_mass_mg": "mg"
+      },
+      "tolerances": {
+        "relTol": 0.005,
+        "absTol": 0.00001
+      },
+      "massConservation": {
+        "field": "total_mass_mg",
+        "sumFields": [
+          "reservoir_mass_mg",
+          "downstream_mass_mg"
+        ],
+        "expectedTotalMg": 10000000000,
+        "maxRelError": 0.005
+      },
+      "samples": [
+        {
+          "tick": 0,
+          "head_m": 0.4,
+          "discharge_m3_s": 0.555803,
+          "reservoir_mass_mg": 9722098322,
+          "downstream_mass_mg": 277901678,
+          "total_mass_mg": 10000000000
+        },
+        {
+          "tick": 1,
+          "head_m": 0.35,
+          "discharge_m3_s": 0.454918,
+          "reservoir_mass_mg": 9494639257,
+          "downstream_mass_mg": 505360743,
+          "total_mass_mg": 10000000000
+        },
+        {
+          "tick": 2,
+          "head_m": 0.3,
+          "discharge_m3_s": 0.361005,
+          "reservoir_mass_mg": 9314136822,
+          "downstream_mass_mg": 685863178,
+          "total_mass_mg": 10000000000
+        },
+        {
+          "tick": 3,
+          "head_m": 0.25,
+          "discharge_m3_s": 0.274626,
+          "reservoir_mass_mg": 9176823968,
+          "downstream_mass_mg": 823176032,
+          "total_mass_mg": 10000000000
+        },
+        {
+          "tick": 4,
+          "head_m": 0.2,
+          "discharge_m3_s": 0.196506,
+          "reservoir_mass_mg": 9078570887,
+          "downstream_mass_mg": 921429113,
+          "total_mass_mg": 10000000000
+        }
+      ]
+    },
+    "swe_wave_speed": {
+      "name": "swe_wave_speed",
+      "formula": "c = sqrt(g * h)",
+      "parameters": {
+        "g_m_s2": 9.81,
+        "depths_m": [
+          0.25,
+          0.5,
+          1,
+          2
+        ]
+      },
+      "units": {
+        "depth_m": "m",
+        "wave_celerity_m_s": "m/s"
+      },
+      "tolerances": {
+        "relTol": 0.005,
+        "absTol": 0.00001
+      },
+      "samples": [
+        {
+          "tick": 0,
+          "depth_m": 0.25,
+          "wave_celerity_m_s": 1.566046
+        },
+        {
+          "tick": 1,
+          "depth_m": 0.5,
+          "wave_celerity_m_s": 2.214723
+        },
+        {
+          "tick": 2,
+          "depth_m": 1,
+          "wave_celerity_m_s": 3.132092
+        },
+        {
+          "tick": 3,
+          "depth_m": 2,
+          "wave_celerity_m_s": 4.429447
+        }
+      ]
+    },
+    "waterwheel_torque_work": {
+      "name": "waterwheel_torque_work",
+      "formula": "tau = r * m_dot * (v_j - omega * r); W = integral(tau * omega dt)",
+      "parameters": {
+        "radius_m": 1.5,
+        "jet_velocity_m_s": 4,
+        "inertia_kg_m2": 12,
+        "dt_s": 0.25,
+        "dry_ticks": [
+          0,
+          1
+        ],
+        "wet_ticks": [
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "units": {
+        "mass_flow_kg_s": "kg/s",
+        "drive_torque_nm": "N*m",
+        "omega_rad_s": "rad/s",
+        "work_j": "J",
+        "cumulative_work_j": "J"
+      },
+      "tolerances": {
+        "relTol": 0.005,
+        "absTol": 0.00001
+      },
+      "samples": [
+        {
+          "tick": 0,
+          "phase": "dry",
+          "mass_flow_kg_s": 0,
+          "drive_torque_nm": 0,
+          "omega_rad_s": 0,
+          "work_j": 0,
+          "cumulative_work_j": 0
+        },
+        {
+          "tick": 1,
+          "phase": "dry",
+          "mass_flow_kg_s": 0,
+          "drive_torque_nm": 0,
+          "omega_rad_s": 0,
+          "work_j": 0,
+          "cumulative_work_j": 0
+        },
+        {
+          "tick": 2,
+          "phase": "wet",
+          "mass_flow_kg_s": 25,
+          "drive_torque_nm": 150,
+          "omega_rad_s": 3.125,
+          "work_j": 58.59375,
+          "cumulative_work_j": 58.59375
+        },
+        {
+          "tick": 3,
+          "phase": "wet",
+          "mass_flow_kg_s": 25,
+          "drive_torque_nm": -25.78125,
+          "omega_rad_s": 2.587891,
+          "work_j": -18.410683,
+          "cumulative_work_j": 40.183067
+        },
+        {
+          "tick": 4,
+          "phase": "wet",
+          "mass_flow_kg_s": 25,
+          "drive_torque_nm": 4.431152,
+          "omega_rad_s": 2.680206,
+          "work_j": 2.917968,
+          "cumulative_work_j": 43.101035
+        },
+        {
+          "tick": 5,
+          "phase": "wet",
+          "mass_flow_kg_s": 25,
+          "drive_torque_nm": -0.761604,
+          "omega_rad_s": 2.66434,
+          "work_j": -0.508804,
+          "cumulative_work_j": 42.592231
+        }
+      ]
+    },
+    "buoyancy_equilibrium": {
+      "name": "buoyancy_equilibrium",
+      "formula": "F_b = rho_w * V_sub * g; d = (rho_obj / rho_w) * H",
+      "parameters": {
+        "rho_water_kg_m3": 1000,
+        "g_m_s2": 9.81,
+        "footprint_area_m2": 1,
+        "height_m": 1,
+        "object_densities_kg_m3": [
+          250,
+          500,
+          750,
+          900
+        ]
+      },
+      "units": {
+        "rho_obj_kg_m3": "kg/m^3",
+        "equilibrium_draft_m": "m",
+        "submerged_volume_m3": "m^3",
+        "buoyancy_force_n": "N",
+        "weight_force_n": "N"
+      },
+      "tolerances": {
+        "relTol": 0.005,
+        "absTol": 0.0001
+      },
+      "samples": [
+        {
+          "tick": 0,
+          "rho_obj_kg_m3": 250,
+          "equilibrium_draft_m": 0.25,
+          "submerged_volume_m3": 0.25,
+          "buoyancy_force_n": 2452.5,
+          "weight_force_n": 2452.5
+        },
+        {
+          "tick": 1,
+          "rho_obj_kg_m3": 500,
+          "equilibrium_draft_m": 0.5,
+          "submerged_volume_m3": 0.5,
+          "buoyancy_force_n": 4905,
+          "weight_force_n": 4905
+        },
+        {
+          "tick": 2,
+          "rho_obj_kg_m3": 750,
+          "equilibrium_draft_m": 0.75,
+          "submerged_volume_m3": 0.75,
+          "buoyancy_force_n": 7357.5,
+          "weight_force_n": 7357.5
+        },
+        {
+          "tick": 3,
+          "rho_obj_kg_m3": 900,
+          "equilibrium_draft_m": 0.9,
+          "submerged_volume_m3": 0.9,
+          "buoyancy_force_n": 8829,
+          "weight_force_n": 8829
+        }
+      ]
+    },
+    "cloth_damping": {
+      "name": "cloth_damping",
+      "formula": "E(t) = E_0 * exp(-gamma * t), dE/dt <= 0 without wind, pin_drift_m == 0",
+      "parameters": {
+        "initial_energy_j": 12,
+        "damping_rate_per_s": 0.65,
+        "dt_s": 0.2,
+        "external_wind_m_s": 0
+      },
+      "units": {
+        "time_s": "s",
+        "total_energy_j": "J",
+        "external_wind_m_s": "m/s",
+        "pin_drift_m": "m"
+      },
+      "tolerances": {
+        "relTol": 0.005,
+        "absTol": 0.000001
+      },
+      "samples": [
+        {
+          "tick": 0,
+          "time_s": 0,
+          "total_energy_j": 12,
+          "external_wind_m_s": 0,
+          "pin_drift_m": 0
+        },
+        {
+          "tick": 1,
+          "time_s": 0.2,
+          "total_energy_j": 10.537145,
+          "external_wind_m_s": 0,
+          "pin_drift_m": 0
+        },
+        {
+          "tick": 2,
+          "time_s": 0.4,
+          "total_energy_j": 9.252619,
+          "external_wind_m_s": 0,
+          "pin_drift_m": 0
+        },
+        {
+          "tick": 3,
+          "time_s": 0.6,
+          "total_energy_j": 8.124682,
+          "external_wind_m_s": 0,
+          "pin_drift_m": 0
+        },
+        {
+          "tick": 4,
+          "time_s": 0.8,
+          "total_energy_j": 7.134247,
+          "external_wind_m_s": 0,
+          "pin_drift_m": 0
+        },
+        {
+          "tick": 5,
+          "time_s": 1,
+          "total_energy_j": 6.264549,
+          "external_wind_m_s": 0,
+          "pin_drift_m": 0
+        }
+      ]
+    }
+  },
+  "sha256": "120d4cd462829b09bd859130347f688f163815ea9daad1d6dcc7118321a8931b"
+}

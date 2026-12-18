@@ -367,15 +367,16 @@ function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
     return n > 0.62 ? paintHideFrost(x, y, z) : n > 0.24 ? paintHideMoss(x, y, z) : paintHideDeep(x, y, z);
   };
 
-  const mouth = oralSculpt(HEAD_PROFILE, {
-    hinge: [0, 68.5, 8],
-    lip: () => 69.6,
+  const oralMeta = Object.freeze({
+    back: 9,
     tip: 18,
-    baleen: false,
-    skin: (x, y, z) => shadeTrollHide(x, y, z, 0),
-    gum: PAL.gum,
+    lipY: 69,
+    throat: PAL.throat,
     palate: PAL.palate,
     tongue: PAL.tongue,
+    gum: PAL.gum,
+    teeth: PAL.tuskIvory,
+    baleen: false,
   });
 
   const rigHandle = rig(id, VOXEL_SIZE, 'biped', normalizedCtx, {
@@ -383,7 +384,7 @@ function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: oralMeta,
     lodStep: 2,
   });
 
@@ -499,17 +500,21 @@ function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
     );
   });
 
-  // 4. HEAD: Low-browed brutal troll head, long hooked nose, glowing amber eyes & upper tusks
-  partMat('head', 'neck_0', [0, 73, 5], [-14, 65, -5], [14, 82, 23], ({ point, loft }) => {
+  // 4. HEAD: Low-browed brutal troll head, vaulted palate, sealed throat, hooked nose & semantic amber eyes
+  partMat('head', 'neck_0', [0, 73, 5], [-14, 64, -5], [14, 82, 23], ({ point, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeTrollHide(x, y, z, 0));
-    loft(HEAD_PROFILE, -4, 19, (x, y, z, v, u, depth) => {
-      if (z >= 8) {
-        const oral = mouth.upper(x, y, z, v, u, depth);
-        if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+    loft(HEAD_PROFILE, -4, 19, (x, y, z, v) => {
+      if (z >= 10 && Math.abs(x) <= 2) {
+        const vaultY = Math.abs(x) === 0 ? 72 : (Math.abs(x) === 1 ? 71 : 69);
+        if (y < vaultY) return null;
+        if (y === vaultY) return [Math.abs(x) === 2 ? PAL.gum : PAL.palate, 1];
       }
       return shadeTrollHide(x, y, z, v);
     });
+
+    // Rear jaw-hinge cheek backing + solid sealed back throat wall (z = 8..9, y = 65..72)
+    fillBox(point, -5, 64, 6, 5, 71, 7, (x, y, z) => shadeTrollHide(x, y, z, -0.2), 1);
+    fillBox(point, -3, 65, 8, 3, 72, 9, PAL.throat, 1);
 
     // Iconic bulbous hooked troll nose projecting forward & down
     fillBox(point, -2, 70, 18, 2, 74, 22, (x, y, z) => {
@@ -517,23 +522,34 @@ function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
       return shadeTrollHide(x, y, z, 0.1);
     });
 
-    // Glowing amber-yellow troll predator eyes tucked beneath heavy brow ridge (`emissive_rune`)
+    // Glowing amber-yellow troll predator eyes with semantic eye_cornea & eyelid_skin separation
     for (const s of [-1, 1]) {
-      fillBox(point, s * 4 - 1, 74, 12, s * 4 + 1, 75, 14, (x, y, z) => {
-        if (z === 14 && x === s * 4) return [PAL.eyeBright, 'emissive_rune'];
-        return [PAL.eyeAmber, 'emissive_rune'];
+      fillBox(point, s * 4 - 1, 76, 13, s * 4 + 1, 76, 17, (x, y, z) => [paintHideDeep(x, y, z), 'eyelid_skin']);
+      fillBox(point, s * 4 - 1, 73, 13, s * 4 + 1, 73, 16, (x, y, z) => [paintHideDeep(x, y, z), 'eyelid_skin']);
+      fillBox(point, s * 4 - 1, 74, 13, s * 4 + 1, 75, 16, (x, y, z) => {
+        if (z === 16 && x === s * 4) return [PAL.eyeBright, 'eye_cornea'];
+        return [PAL.eyeAmber, 'eye_cornea'];
       });
     }
 
     // Small forehead bone-stud ridge
     drawBoneSpike(point, 0, 78, 8, 0, 0.85, -0.5, 4, 1.5);
-    mouth.dentition({ point }, true);
   });
 
-  // 5. JAW: Massive underbite troll lower jaw with long upward-jutting tusks via oralSculpt
-  part('jaw', 'head', [0, 68.5, 8], [-7, 63, 7], [7, 74, 21], ({ point, rod, loft }) => {
-    loft(HEAD_PROFILE, 8, 18, mouth.lower);
-    mouth.dentition({ point }, false);
+  // 5. JAW: Massive underbite troll lower jaw with contoured tongue trough & long upward-jutting tusks
+  part('jaw', 'head', [0, 68.5, 8], [-7, 63, 8], [7, 74, 21], ({ point }) => {
+    fillBox(point, -5, 64, 8, 5, 69, 18, (x, y, z) => {
+      const t = (z - 8) / 10;
+      const rx = 5.0 - t * 1.1;
+      if (Math.abs(x) > rx) return null;
+      if (z >= 10 && z <= 17 && Math.abs(x) <= 2) {
+        const topY = Math.abs(x) === 2 ? 69 : (Math.abs(x) === 0 ? 67 : 66);
+        if (y > topY) return null;
+        if (y === topY) return Math.abs(x) === 2 ? PAL.gum : PAL.tongue;
+      }
+      if (y === 69 && Math.abs(x) <= 1) return null;
+      return shadeTrollHide(x, y, z, -0.2);
+    });
     for (const s of [-1, 1]) {
       point(s * 4, 70, 17, PAL.tuskIvory);
       point(s * 4, 71, 18, PAL.tuskIvory);
@@ -605,7 +621,7 @@ function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
         fillBox(point, elX + s * 1 - 6, 28, 1, elX + s * 1 + 6, 33, 12, (x, y, z) => {
           const r = Math.hypot((x - (elX + s * 1)) / 5.6, (z - 6.5) / 5.6);
           if (r < 0.84 || r > 1.08) return null;
-          return [y % 2 === 0 ? paintRustIron(x, y, z) : paintIronDark(x, y, z), 'metallic_forged'];
+          return [y % 2 === 0 ? paintRustIron(x, y, z) : paintIronDark(x, y, z), 1];
         });
         // Glowing green regen vein pulsing along forearm
         fillBox(point, elX + s * 5, 34, 5, elX + s * 6, 40, 7, [PAL.regenGlow, 'emissive_rune']);
@@ -785,12 +801,28 @@ export const ASSET_ENTRY = Object.freeze({
   bounds: DEFAULT_BOUNDS,
   colliders: COLLIDERS,
   tags: Object.freeze(['creature', 'fauna', 'troll', 'elite', 'biped', 'marsh', 'cavern', 'snow_pass']),
+  eyeProfile: Object.freeze({
+    pupilShape: 'Round',
+    nocturnalDilate: 0.35,
+    nightGlow: 0.12,
+    moodTint: 'sallow_amber',
+  }),
+  intelligenceTier: 'Medium',
+  emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']),
   creatureMeta: Object.freeze({
     rigCategory: 'biped',
     sizeTier: 'large',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'troll',
+    eyeProfile: Object.freeze({
+      pupilShape: 'Round',
+      nocturnalDilate: 0.35,
+      nightGlow: 0.12,
+      moodTint: 'sallow_amber',
+    }),
+    intelligenceTier: 'Medium',
+    emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']),
     sockets: CREATURE_SOCKETS,
     colliders: COLLIDERS,
     animateStates: Object.freeze(['idle', 'walk', 'run', 'attack', 'attack_stomp', 'roar']),

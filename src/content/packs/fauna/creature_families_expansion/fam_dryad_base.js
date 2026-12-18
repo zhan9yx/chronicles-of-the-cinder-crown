@@ -125,6 +125,23 @@ export const MOTION_FIT = Object.freeze({
   ]),
 });
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.25,
+  moodTint: 'emerald_dew',
+});
+
+export const INTELLIGENCE_TIER = 'High';
+
+export const EMERGENT_PRIMITIVES = Object.freeze([
+  'doze',
+  'sleep',
+  'dance',
+  'tantrum',
+  'flee_panic',
+]);
+
 export const CREATURE_FAMILY = Object.freeze({
   version: 1,
   id: 'dryad',
@@ -208,23 +225,23 @@ const ORAL_META = Object.freeze({
 
 const DRYAD_JOINT_LIMITS = Object.freeze({
   pelvis: jointLimits('pelvis', true, { rx: [-0.20, 0.22], ry: [-0.26, 0.26], rz: [-0.16, 0.16] }),
-  torso: jointLimits('torso', true, { rx: [-0.22, 0.26], ry: [-0.30, 0.30], rz: [-0.18, 0.18] }),
-  neck_0: jointLimits('neck', true, { rx: [-0.36, 0.40], ry: [-0.46, 0.46], rz: [-0.22, 0.22] }),
-  head: jointLimits('head', true, { rx: [-0.34, 0.38], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
-  ear_L: jointLimits('ear', true, { rx: [-0.14, 0.14], ry: [-0.16, 0.16], rz: [-0.16, 0.12] }),
-  ear_R: jointLimits('ear', true, { rx: [-0.14, 0.14], ry: [-0.16, 0.16], rz: [-0.12, 0.16] }),
-  hair_0: jointLimits('tail', true, { rx: [-0.18, 0.46], ry: [-0.28, 0.28], rz: [-0.22, 0.22] }),
-  hair_1: jointLimits('tail', true, { rx: [-0.22, 0.52], ry: [-0.32, 0.32], rz: [-0.24, 0.24] }),
-  arm_L_upper: jointLimits('shoulder', true, { rx: [-1.15, 0.90], ry: [-0.45, 0.45], rz: [-0.65, 0.30] }),
-  arm_R_upper: jointLimits('shoulder', true, { rx: [-1.15, 0.90], ry: [-0.45, 0.45], rz: [-0.30, 0.65] }),
-  arm_L_lower: jointLimits('elbow', true, { rx: [-1.25, 0.16], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
-  arm_R_lower: jointLimits('elbow', true, { rx: [-1.25, 0.16], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
-  leg_L_upper: jointLimits('hip', true, { rx: [-0.84, 0.80], ry: [-0.20, 0.20], rz: [-0.22, 0.16] }),
-  leg_R_upper: jointLimits('hip', true, { rx: [-0.84, 0.80], ry: [-0.20, 0.20], rz: [-0.16, 0.22] }),
-  leg_L_lower: jointLimits('knee', true, { rx: [-0.20, 1.05], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_R_lower: jointLimits('knee', true, { rx: [-0.20, 1.05], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_L_foot: jointLimits('ankle', true, { rx: [-0.44, 0.44], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  leg_R_foot: jointLimits('ankle', true, { rx: [-0.44, 0.44], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  torso: jointLimits('torso', false, { rx: [-0.22, 0.26], ry: [-0.30, 0.30], rz: [-0.18, 0.18] }),
+  neck_0: jointLimits('neck', false, { rx: [-0.36, 0.40], ry: [-0.46, 0.46], rz: [-0.22, 0.22] }),
+  head: jointLimits('head', false, { rx: [-0.34, 0.38], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
+  ear_L: jointLimits('ear', false, { rx: [-0.14, 0.14], ry: [-0.16, 0.16], rz: [-0.16, 0.12] }),
+  ear_R: jointLimits('ear', false, { rx: [-0.14, 0.14], ry: [-0.16, 0.16], rz: [-0.12, 0.16] }),
+  hair_0: jointLimits('tail', false, { rx: [-0.18, 0.46], ry: [-0.28, 0.28], rz: [-0.22, 0.22] }),
+  hair_1: jointLimits('tail', false, { rx: [-0.22, 0.52], ry: [-0.32, 0.32], rz: [-0.24, 0.24] }),
+  arm_L_upper: jointLimits('shoulder', false, { rx: [-1.15, 0.90], ry: [-0.45, 0.45], rz: [-0.65, 0.30] }),
+  arm_R_upper: jointLimits('shoulder', false, { rx: [-1.15, 0.90], ry: [-0.45, 0.45], rz: [-0.30, 0.65] }),
+  arm_L_lower: jointLimits('elbow', false, { rx: [-1.25, 0.16], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
+  arm_R_lower: jointLimits('elbow', false, { rx: [-1.25, 0.16], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
+  leg_L_upper: jointLimits('hip', false, { rx: [-0.84, 0.80], ry: [-0.20, 0.20], rz: [-0.22, 0.16] }),
+  leg_R_upper: jointLimits('hip', false, { rx: [-0.84, 0.80], ry: [-0.20, 0.20], rz: [-0.16, 0.22] }),
+  leg_L_lower: jointLimits('knee', false, { rx: [-0.20, 1.05], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_R_lower: jointLimits('knee', false, { rx: [-0.20, 1.05], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_L_foot: jointLimits('ankle', false, { rx: [-0.44, 0.44], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_R_foot: jointLimits('ankle', false, { rx: [-0.44, 0.44], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
 });
 
 // Paint shaders (ALWAYS evaluated immediately via fn(x, y, z) to return pure hex integers)
@@ -260,7 +277,7 @@ function resolveLook(rawLook) {
   };
 }
 
-function fillBox(draw, x0, y0, z0, x1, y1, z1, colFn) {
+function fillBox(draw, x0, y0, z0, x1, y1, z1, colFn, matKey) {
   const ix0 = Math.round(Math.min(x0, x1));
   const ix1 = Math.round(Math.max(x0, x1));
   const iy0 = Math.round(Math.min(y0, y1));
@@ -271,7 +288,10 @@ function fillBox(draw, x0, y0, z0, x1, y1, z1, colFn) {
     for (let y = iy0; y <= iy1; y++) {
       for (let z = iz0; z <= iz1; z++) {
         const col = typeof colFn === 'function' ? colFn(x, y, z) : colFn;
-        if (col) draw.point(x, y, z, col);
+        if (col) {
+          if (matKey !== undefined) draw.point(x, y, z, col, matKey);
+          else draw.point(x, y, z, col);
+        }
       }
     }
   }
@@ -321,6 +341,19 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(kernel);
+  const partMat = (name, parent, pivot, lo, hi, draw) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    kernel.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+      const rod = (nodes, color) =>
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+          { color, stepsPerSeg: 44 },
+        );
+      draw({ point, rod });
+    });
+  };
 
   // 1. PELVIS ([0, 48, 0]): Slender birch waist wrapped in vine sash & layered petal-and-leaf skirt
   part('pelvis', 'root', [0, 48, 0], [-12, 27, -11], [12, 56, 11], (draw) => {
@@ -416,7 +449,7 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 5. HEAD ([0, 85, 1]): Serene birch-sapwood face, emerald eyes, vine hair cap & twig flower crown
-  part('head', 'neck_0', [0, 85, 1], [-9, 82, -7], [9, 105, 10], (draw) => {
+  partMat('head', 'neck_0', [0, 85, 1], [-9, 82, -7], [9, 105, 10], (draw) => {
     draw.rod(
       [
         [0, 86, 1.0, 4.6],
@@ -432,13 +465,17 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
       },
     );
 
-    // Luminous emerald woodland eyes with delicate leafy brows (L = -X, R = +X)
+    // Luminous emerald woodland eyes ('eye_cornea') with eyelid/brow orbital rims ('eyelid_skin')
     for (const s of [-1, 1]) {
       const ex = s * 3;
-      draw.point(ex, 91, 7, PAL.emeraldEye);
-      draw.point(ex - s, 91, 7, PAL.emeraldBright);
-      draw.point(ex, 92, 7, PAL.eyeGlint);
-      fillBox(draw, ex - 1, 93, 7, ex + 1, 93, 7, vineStem);
+      fillBox(draw, ex - 1, 93, 7, ex + 1, 93, 7, vineStem, 'eyelid_skin');
+      fillBox(draw, ex - 1, 90, 7, ex + 1, 90, 7, skinBirchGrain, 'eyelid_skin');
+      draw.point(ex + s, 91, 7, skinBirchGrain(ex + s, 91, 7), 'eyelid_skin');
+      draw.point(ex + s, 92, 7, skinBirchGrain(ex + s, 92, 7), 'eyelid_skin');
+      draw.point(ex, 91, 7, PAL.emeraldEye, 'eye_cornea');
+      draw.point(ex - s, 91, 7, PAL.emeraldBright, 'eye_cornea');
+      draw.point(ex, 92, 7, PAL.eyeGlint, 'eye_cornea');
+      draw.point(ex - s, 92, 7, PAL.emeraldEye, 'eye_cornea');
     }
 
     // Gentle voxel-sculpted serene mouth
@@ -473,7 +510,9 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. CASCADING 2-SEGMENT LEAFY VINE HAIR (`hair_0`, `hair_1`)
-  part('hair_0', 'head', [0, 88, -5], [-10, 56, -13], [10, 96, -3], (draw) => {
+  part('hair_0', 'head', [0, 88, -5], [-10, 56, -13], [10, 96, 0], (draw) => {
+    // Solid crown-root anchor overlapping the rear of head across LOD0 & LOD1
+    fillBox(draw, -4, 86, -6, 4, 94, -1, (x, yy, z) => ((x + yy) % 3 === 0 ? accentLeaf(x, yy, z) : primaryLeaf(x, yy, z)));
     for (let y = 58; y <= 94; y++) {
       const t = (94 - y) / 36;
       const halfW = Math.round(5.5 + t * 3.2);
@@ -522,23 +561,28 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
     const side = s < 0 ? 'L' : 'R';
     const sx = s * 10.5;
     const elbowX = s * 12.2;
+    const plugX = s * 7.2;
+    const armXLo = Math.floor(Math.min(plugX, sx, elbowX)) - 4;
+    const armXHi = Math.ceil(Math.max(plugX, sx, elbowX)) + 4;
 
-    part(`arm_${side}_upper`, 'torso', [sx, 74, 0.5], [Math.min(sx, elbowX) - 4, 54, -4], [Math.max(sx, elbowX) + 4, 78, 5], (draw) => {
+    part(`arm_${side}_upper`, 'torso', [sx, 74, 0.5], [armXLo, 52, -4], [armXHi, 79, 5], (draw) => {
       draw.rod(
         [
-          [sx, 74.5, 0.5, 2.8],
-          [elbowX, 65.0, 0.0, 2.4],
-          [elbowX, 56.5, 0.5, 2.2],
+          [plugX, 74.5, 0.5, 2.8],
+          [sx, 74.5, 0.5, 3.0],
+          [elbowX, 65.0, 0.0, 2.5],
+          [elbowX, 54.5, 0.5, 2.4],
         ],
         (x, y, z) => (y >= 70 ? primaryLeaf(x, y, z) : skinBirch(x, y, z)),
       );
     });
 
-    part(`arm_${side}_lower`, `arm_${side}_upper`, [elbowX, 56.5, 0.5], [elbowX - 4, 37, -4], [elbowX + 4, 59, 8], (draw) => {
+    part(`arm_${side}_lower`, `arm_${side}_upper`, [elbowX, 56.5, 0.5], [Math.floor(elbowX) - 4, 37, -4], [Math.ceil(elbowX) + 4, 62, 8], (draw) => {
       draw.rod(
         [
-          [elbowX, 56.5, 0.5, 2.2],
-          [elbowX, 49.0, 2.0, 2.0],
+          [elbowX, 59.0, 0.5, 2.4],
+          [elbowX, 56.5, 0.5, 2.4],
+          [elbowX, 49.0, 2.0, 2.1],
           [elbowX, 43.0, 3.5, 1.9],
         ],
         (x, y, z) => {
@@ -563,24 +607,30 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const hx = s * 4.6;
+    const hipPlugX = s * 3.0;
+    const legXLo = Math.floor(Math.min(hipPlugX, hx)) - 4;
+    const legXHi = Math.ceil(Math.max(hipPlugX, hx)) + 4;
 
-    part(`leg_${side}_upper`, 'pelvis', [hx, 45, 0], [hx - 4, 23, -5], [hx + 4, 48, 5], (draw) => {
+    part(`leg_${side}_upper`, 'pelvis', [hx, 45, 0], [legXLo, 21, -5], [legXHi, 52, 5], (draw) => {
       draw.rod(
         [
-          [hx, 45.5, 0.0, 3.3],
+          [hipPlugX, 49.0, 0.0, 3.3],
+          [hx, 45.5, 0.0, 3.4],
           [hx, 35.0, 0.5, 2.9],
-          [hx, 25.0, 0.5, 2.5],
+          [hx, 23.0, 0.5, 2.6],
         ],
         skinBirch,
       );
     });
 
-    part(`leg_${side}_lower`, `leg_${side}_upper`, [hx, 25.0, 0.5], [hx - 4, 4, -5], [hx + 4, 27, 5], (draw) => {
+    part(`leg_${side}_lower`, `leg_${side}_upper`, [hx, 25.0, 0.5], [Math.floor(hx) - 4, 3, -5], [Math.ceil(hx) + 4, 29, 5], (draw) => {
       draw.rod(
         [
-          [hx, 25.0, 0.5, 2.4],
+          [hx, 27.0, 0.5, 2.6],
+          [hx, 25.0, 0.5, 2.5],
           [hx, 15.0, 0.0, 2.2],
-          [hx, 5.5, 0.0, 2.1],
+          [hx, 5.5, 0.0, 2.2],
+          [hx, 3.5, 0.0, 2.1],
         ],
         (x, y, z) => {
           // Twining ankle & calf root-vines climbing up from the feet
@@ -591,10 +641,10 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
       );
     });
 
-    // Root-laced woodland foot grounded flat at y = 0 (2-vox thick sole for LOD1 stability)
-    part(`leg_${side}_foot`, `leg_${side}_lower`, [hx, 5.5, 0.0], [hx - 4, 0, -4], [hx + 4, 7, 9], (draw) => {
+    // Root-laced woodland foot grounded flat at y = 0 (2-vox thick sole + ankle socket plug for LOD1 stability)
+    part(`leg_${side}_foot`, `leg_${side}_lower`, [hx, 5.5, 0.0], [Math.floor(hx) - 4, 0, -4], [Math.ceil(hx) + 4, 9, 9], (draw) => {
       const fx = Math.round(hx);
-      fillBox(draw, fx - 2, 2, -2, fx + 2, 5, 4, (x, y, z) =>
+      fillBox(draw, fx - 2, 2, -2, fx + 2, 7, 4, (x, y, z) =>
         (y === 3 ? vineStem(x, y, z) : skinBirch(x, y, z)),
       );
       fillBox(draw, fx - 2, 0, -2, fx + 2, 1, 7, rootBark);
@@ -764,12 +814,18 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({
     rigCategory: 'biped',
     sizeTier: 'medium',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'dryad',
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentPrimitives: EMERGENT_PRIMITIVES,
     sockets: SOCKETS,
     colliders: COLLIDERS,
     animateStates: AVAILABLE_ACTIONS,

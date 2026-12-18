@@ -1,0 +1,49 @@
+{
+  "seat": "213B",
+  "title": "Depth-Soft GPU Particle VFX Pool (0 RID Leak) & Effect Routes",
+  "baselineCommit": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "status": "cloud_verified_pending_host_rust_godot",
+  "fileCount": 6,
+  "files": [
+    {
+      "path": "godot/scripts/effect_routes.gd",
+      "bytes": 9072,
+      "sha256": "6c874962cb12ca5298280d66e48dc765944e7ff54628078c958f7d1fe474a785"
+    },
+    {
+      "path": "godot/scripts/vfx_pool.gd",
+      "bytes": 28553,
+      "sha256": "22daa5ac9e9ee8c653ffdd118ffbba7026d9911bf1df28da19e86c5170880661"
+    },
+    {
+      "path": "godot/shaders/seed_particles.gdshader",
+      "bytes": 5040,
+      "sha256": "f0b7b1a624b2b7b1e505b17afae84a133c4bf78d2c725ef30b95241104725f52"
+    },
+    {
+      "path": "godot/shaders/seed_soft_particle.gdshader",
+      "bytes": 4975,
+      "sha256": "ea65b5c76b36c7e51d5a881a0d46d575203eccc0d7b8b0a4ca1e4ca8a9fdd969"
+    },
+    {
+      "path": "godot/tests/live_213b.gd",
+      "bytes": 6036,
+      "sha256": "47556c129a9e2d682baef9f6cb68f0e5a00304f96b7f19b45870387975eb3689"
+    },
+    {
+      "path": "godot/tests/wp_213b.gd",
+      "bytes": 12436,
+      "sha256": "0a50db0ffee2bade65ef789533819361a69d0961a1ac819037f86f9036d35849"
+    }
+  ],
+  "cloudVerifiedChecks": [
+    "static_gdscript_shader_audit",
+    "zero_particle_process_material_check",
+    "cross_review_pass"
+  ],
+  "hostVerificationCommands": [
+    "godot --headless --path godot --script res://tests/wp_213b.gd",
+    "godot --path godot --script res://tests/live_213b.gd -- --case 213b"
+  ],
+  "crossReviewResult": "PASS (0 defects)"
+}

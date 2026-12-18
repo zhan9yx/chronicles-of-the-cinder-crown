@@ -1,0 +1,56 @@
+{
+  "wave": "S5-W6",
+  "passed": 4,
+  "total": 4,
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "hero_head_standard",
+      "packId": "pack_fauna_hero_avatar_exemplars",
+      "relPath": "src/content/packs/fauna/hero_avatar_exemplars/hero_head_standard.js",
+      "ok": true,
+      "voxelSizeMeters": 0.018,
+      "lod0Bones": 8,
+      "lod1Bones": 8,
+      "matKeys": [],
+      "hasGarmentValid": true,
+      "errors": []
+    },
+    {
+      "id": "hero_body_petite_088",
+      "packId": "pack_fauna_hero_avatar_exemplars",
+      "relPath": "src/content/packs/fauna/hero_avatar_exemplars/hero_body_petite_088.js",
+      "ok": true,
+      "voxelSizeMeters": 0.018,
+      "lod0Bones": 25,
+      "lod1Bones": 25,
+      "matKeys": [],
+      "hasGarmentValid": true,
+      "errors": []
+    },
+    {
+      "id": "hero_body_standard_100",
+      "packId": "pack_fauna_hero_avatar_exemplars",
+      "relPath": "src/content/packs/fauna/hero_avatar_exemplars/hero_body_standard_100.js",
+      "ok": true,
+      "voxelSizeMeters": 0.018,
+      "lod0Bones": 25,
+      "lod1Bones": 25,
+      "matKeys": [],
+      "hasGarmentValid": true,
+      "errors": []
+    },
+    {
+      "id": "hero_body_stout_114",
+      "packId": "pack_fauna_hero_avatar_exemplars",
+      "relPath": "src/content/packs/fauna/hero_avatar_exemplars/hero_body_stout_114.js",
+      "ok": true,
+      "voxelSizeMeters": 0.018,
+      "lod0Bones": 25,
+      "lod1Bones": 25,
+      "matKeys": [],
+      "hasGarmentValid": true,
+      "errors": []
+    }
+  ]
+}

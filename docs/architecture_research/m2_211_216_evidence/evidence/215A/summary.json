@@ -1,0 +1,50 @@
+{
+  "seat": "215A",
+  "title": "Async Terrain Chunk Job Scheduler & Safe Epoch/Neighbor Commit",
+  "baselineCommit": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "status": "cloud_verified_pending_host_rust_godot",
+  "fileCount": 6,
+  "files": [
+    {
+      "path": "godot/scripts/terrain_streamer.gd",
+      "bytes": 37024,
+      "sha256": "687ed837e127e948be761904e536be19c3aee5c481275a504eb20763bde2d21c"
+    },
+    {
+      "path": "godot/tests/live_215a.gd",
+      "bytes": 6417,
+      "sha256": "14fcb7521be2c322d2862996a811a6e62dc478e94cba7afe605666312aa3d55c"
+    },
+    {
+      "path": "godot/tests/wp_215a.gd",
+      "bytes": 10982,
+      "sha256": "f25f88cc5afe22fd7a6fb314cf73ecee6da00f4120e265be2715b842bbffde88"
+    },
+    {
+      "path": "rust/seed_core/src/terrain_jobs.rs",
+      "bytes": 22280,
+      "sha256": "b3d97eb658934e454a322e3d244203568f4add5b40162e92241efea734131880"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_215a.rs",
+      "bytes": 14160,
+      "sha256": "2c4e7c8ec37c1e21f59bcac7c17bfc84e07dfcebd485ff5a57cc92a439872572"
+    },
+    {
+      "path": "rust/seed_gdext/src/chunk_jobs_node.rs",
+      "bytes": 10675,
+      "sha256": "71e7599fe26340666f10491437ce32256c3145a0eb9a815bdaca61a3476e0401"
+    }
+  ],
+  "cloudVerifiedChecks": [
+    "static_rust_gdext_audit",
+    "static_gdscript_audit",
+    "cross_review_pass"
+  ],
+  "hostVerificationCommands": [
+    "cargo test --manifest-path rust/Cargo.toml -p seed_core --test wp_215a",
+    "godot --headless --path godot --script res://tests/wp_215a.gd",
+    "godot --path godot --script res://tests/live_215a.gd -- --case 215a"
+  ],
+  "crossReviewResult": "PASS (0 defects)"
+}

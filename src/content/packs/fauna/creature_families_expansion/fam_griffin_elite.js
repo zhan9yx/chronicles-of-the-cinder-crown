@@ -326,6 +326,19 @@ function buildGriffinEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(model);
+  const partMat = (name, parent, pivot, lo, hi, draw) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+      const rod = (nodes, color) =>
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+          { color, stepsPerSeg: 44 },
+        );
+      draw({ point, rod });
+    });
+  };
 
   // 1. PELVIS (muscular golden lion hindquarters with royal crimson & gilded bronze croup barding, z = -36..-12)
   part('pelvis', 'root', [0, 44, -22], [-15, 30, -39], [15, 60, -10], (draw) => {
@@ -425,7 +438,7 @@ function buildGriffinEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD (noble platinum-crested eagle head, direct-voxel hooked golden beak, gilded brow circlet & amber eyes)
-  part('head', 'neck_0', [0, 74, 28], [-11, 68, 12], [11, 98, 49], (draw) => {
+  partMat('head', 'neck_0', [0, 74, 28], [-11, 68, 12], [11, 98, 49], (draw) => {
     // Broad eagle cranium in platinum-white plumage (y = 71..86, z = 22..38)
     for (let y = 71; y <= 86; y++) {
       const ty = (y - 71) / 15;
@@ -463,9 +476,14 @@ function buildGriffinEliteRig(id = ASSET_ID, ctx = {}) {
 
     // Piercing fierce amber-gold royal eagle eyes with brow ridge
     for (const s of [-1, 1]) {
-      draw.point(s * 6, 80, 34, PAL.eyeRim);
-      draw.point(s * 6, 79, 35, PAL.eyeAmber);
-      draw.point(s * 6, 79, 36, PAL.eyeCore);
+      draw.point(s * 6, 80, 34, PAL.eyeRim, 'eyelid_skin');
+      draw.point(s * 6, 80, 35, PAL.eyeRim, 'eyelid_skin');
+      draw.point(s * 6, 80, 36, PAL.eyeRim, 'eyelid_skin');
+      draw.point(s * 6, 78, 35, PAL.eyeRim, 'eyelid_skin');
+      draw.point(s * 6, 78, 36, PAL.eyeRim, 'eyelid_skin');
+      draw.point(s * 6, 79, 34, PAL.eyeRim, 'eyelid_skin');
+      draw.point(s * 6, 79, 35, PAL.eyeAmber, 'eye_cornea');
+      draw.point(s * 6, 79, 36, PAL.eyeCore, 'eye_cornea');
       draw.point(s * 5, 81, 35, gildedGoldPaint(s * 5, 81, 35));
       // Towering swept-back platinum-gold ear-tuft crown plumes (y = 82..96, z = 14..32)
       draw.rod(
@@ -862,6 +880,32 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: Object.freeze({
+    pupilShape: 'Round',
+    nocturnalDilate: 0.42,
+    nightGlow: 0.2,
+    moodTint: 'raptor_gold',
+  }),
+  intelligenceTier: 'Low',
+  emergentPrimitives: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
+  creatureMeta: Object.freeze({
+    rigCategory: 'quadruped',
+    sizeTier: 'large',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'griffin',
+    eyeProfile: Object.freeze({
+      pupilShape: 'Round',
+      nocturnalDilate: 0.42,
+      nightGlow: 0.2,
+      moodTint: 'raptor_gold',
+    }),
+    intelligenceTier: 'Low',
+    emergentPrimitives: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
+    sockets: CREATURE_SOCKETS,
+    colliders: COLLIDERS,
+    animateStates: AVAILABLE_ACTIONS,
+  }),
   creatureFamily: CREATURE_FAMILY,
   variantMatrix: VARIANT_MATRIX,
   archetype: GRIFFIN_ELITE_ARCHETYPE,

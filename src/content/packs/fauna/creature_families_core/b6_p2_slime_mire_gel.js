@@ -29,6 +29,17 @@ export const ITEM_ID = 'cfam_slime_mire_gel';
 export const PACK_ID = 'pack_fauna_creature_families_core';
 export const VOXEL_SIZE_M = 0.015;
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: false,
+  nightGlow: 0.78,
+  moodTint: Object.freeze([0.40, 0.94, 0.42]),
+});
+
+export const intelligenceTier = 'Instinct';
+
+export const emergentActions = Object.freeze(['doze', 'sleep', 'flee_panic']);
+
 export const creatureFamily = Object.freeze({
   version: 1,
   id: 'slime',
@@ -252,8 +263,10 @@ function sculptSurfaceDetails(draw, pal) {
   }
   // Subtle bioluminescent eyespots on the front membrane (+Z)
   for (const s of [-1, 1]) {
-    draw.rod([[s * 6.5, 19.5, 18.8, 1.6], [s * 6.5, 19.5, 19.8, 1.1]], pal.eyeDark);
-    draw.point(s * 6, 20, 20, pal.eyeGlow);
+    draw.rod([[s * 6.5, 19.5, 18.8, 1.6], [s * 6.5, 19.5, 19.8, 1.1]], pal.eyeDark, 'eye_cornea');
+    draw.point(s * 6, 20, 20, pal.eyeGlow, 'eye_cornea');
+    draw.point(s * 6, 21, 19, pal.gelRim, 'eyelid_skin');
+    draw.point(s * 7, 21, 19, pal.gelRim, 'eyelid_skin');
   }
 }
 
@@ -298,7 +311,7 @@ export function buildVisual(ctx = {}) {
   const part = sculptor(model);
 
   // 1. Main Gel Membrane (`torso`, pivot at exact ground y = 0 for gel squash/stretch)
-  part('torso', 'root', [0, 0, 0], [-25, 0, -24], [25, 36, 24], (draw) => {
+  sculptBoneWithMat(model, 'torso', 'root', [0, 0, 0], [-25, 0, -24], [25, 36, 24], (draw) => {
     sculptBasalSkirt(draw, pal);
     draw.loft(domeProfile, -21, 21, shadeDome(pal));
     sculptSurfaceDetails(draw, pal);
@@ -350,6 +363,31 @@ export function buildVisual(ctx = {}) {
     };
   }
   return handle;
+}
+
+function sculptBoneWithMat(model, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+    const rod = (nodes, color, matKey = 1) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44, matKey },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, rod, loft });
+  });
 }
 
 export function build(ctx = {}) {
@@ -420,7 +458,13 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile,
   motionFit,
   availableActions,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   creatureMeta: Object.freeze({
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
     rigCategory: 'slime_elemental',
     sizeTier: 'small_colony_ooze',
     voxelSizeMeters: VOXEL_SIZE_M,

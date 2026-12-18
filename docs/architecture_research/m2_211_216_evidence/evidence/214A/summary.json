@@ -1,0 +1,43 @@
+{
+  "seat": "214A",
+  "title": "XPBD True Cloth Physics, GPU Constraint Compute & Outfit Soft-Zone Synergy",
+  "baselineCommit": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "status": "cloud_verified_pending_host_rust_godot",
+  "fileCount": 5,
+  "files": [
+    {
+      "path": "godot/scripts/cloth_rig.gd",
+      "bytes": 28352,
+      "sha256": "eabf45bfa6681b9c6f1701978271adf58ba0a3c806cd37938cf27fff2c3ac5e2"
+    },
+    {
+      "path": "godot/shaders/cloth_constraints.glsl",
+      "bytes": 6099,
+      "sha256": "aea877c6b7c12cd3ef5725f1595c10d7b8eda0f5c02831fac9834f695aee7674"
+    },
+    {
+      "path": "godot/tests/live_214a.gd",
+      "bytes": 6753,
+      "sha256": "637ea4ce3ede3705d978f00018bae03949e36643e02b33a339d7ead49334f690"
+    },
+    {
+      "path": "rust/seed_core/src/cloth.rs",
+      "bytes": 43408,
+      "sha256": "76dfeace42f850760b0aff063c519239621696ce70995cdf4a35a473c86b70bb"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_214a.rs",
+      "bytes": 10425,
+      "sha256": "7abc8935203a882493820eed573dde156486891ec1e54f77826ffe61db18dfe9"
+    }
+  ],
+  "cloudVerifiedChecks": [
+    "static_rust_glsl_audit",
+    "cross_review_pass"
+  ],
+  "hostVerificationCommands": [
+    "cargo test --manifest-path rust/Cargo.toml -p seed_core --test wp_214a",
+    "godot --path godot --script res://tests/live_214a.gd -- --case 214a"
+  ],
+  "crossReviewResult": "PASS (0 defects)"
+}

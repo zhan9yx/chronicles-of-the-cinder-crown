@@ -1,0 +1,76 @@
+{
+  "wave": "E4-W1",
+  "baselineSha": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "packId": "pack_fauna_creature_families_expansion",
+  "assignedIds": [
+    "cfam_antfolk_base",
+    "cfam_antfolk_elite",
+    "cfam_bandit_base",
+    "cfam_bandit_elite",
+    "cfam_boarfolk_base",
+    "cfam_boarfolk_elite",
+    "cfam_dragonkin_base",
+    "cfam_dragonkin_elite"
+  ],
+  "manifestIds": [
+    "cfam_antfolk_base",
+    "cfam_antfolk_elite",
+    "cfam_bandit_base",
+    "cfam_bandit_elite",
+    "cfam_boarfolk_base",
+    "cfam_boarfolk_elite",
+    "cfam_dragonkin_base",
+    "cfam_dragonkin_elite"
+  ],
+  "antiDriftPass": true,
+  "entries": [
+    {
+      "id": "cfam_antfolk_base",
+      "familyId": "antfolk",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_antfolk_base.js"
+    },
+    {
+      "id": "cfam_antfolk_elite",
+      "familyId": "antfolk",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_antfolk_elite.js"
+    },
+    {
+      "id": "cfam_bandit_base",
+      "familyId": "bandit",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_bandit_base.js"
+    },
+    {
+      "id": "cfam_bandit_elite",
+      "familyId": "bandit",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_bandit_elite.js"
+    },
+    {
+      "id": "cfam_boarfolk_base",
+      "familyId": "boarfolk",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_boarfolk_base.js"
+    },
+    {
+      "id": "cfam_boarfolk_elite",
+      "familyId": "boarfolk",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_boarfolk_elite.js"
+    },
+    {
+      "id": "cfam_dragonkin_base",
+      "familyId": "dragonkin",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_dragonkin_base.js"
+    },
+    {
+      "id": "cfam_dragonkin_elite",
+      "familyId": "dragonkin",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_dragonkin_elite.js"
+    }
+  ]
+}

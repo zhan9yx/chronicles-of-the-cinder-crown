@@ -121,7 +121,7 @@ export const MOTION_PROFILE = Object.freeze({
   idle: 'coil',
   strideHz: 1.43,
   sway: 0.16,
-  lateral: 0.046,
+  lateral: 0,
   counter: 0.08,
   tailLag: 0.52,
   crestLag: 0.28,
@@ -133,6 +133,16 @@ export const MOTION_PROFILE = Object.freeze({
   recovery: 0.44,
   availableActions: AVAILABLE_ACTIONS,
 });
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  eyeless: true,
+  nocturnalDilate: 0.0,
+  nightGlow: 0.0,
+  moodTint: 'none',
+});
+export const INTELLIGENCE_TIER = 'Instinct';
+export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'flee_panic']);
 
 const UP_VEC = Object.freeze([0, 1, 0]);
 const FWD_VEC = Object.freeze([0, 0, 1]);
@@ -391,12 +401,13 @@ function buildManEatingPlantEliteRig(id = ASSET_ID, ctx = {}) {
     return n > 0.5 ? PAL.pollenGlow : PAL.pollenGold;
   };
 
-  const rigHandle = rig(id, VOXEL_SIZE, 'serpentine_aquatic', normalizedCtx, {
+  const rigHandle = rig(id, VOXEL_SIZE, 'serpentine', normalizedCtx, {
     motionFit: ctx.motionFit ?? MOTION_FIT,
     motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     lodStep: 2,
+    rooted: true,
   });
 
   sculptor(rigHandle);
@@ -537,8 +548,8 @@ function buildManEatingPlantEliteRig(id = ASSET_ID, ctx = {}) {
   partMat('head', 'neck_0', [0, 62, 1], [-24, 54, -16], [24, 88, 25], ({ point, loft, rod }) => {
     // Bulbous upper calyx dome sculpted via CALYX_PROFILE
     loft(CALYX_PROFILE, -8, 12, (x, y, z, v, u) => {
-      // Carve deep gaping predatory maw cavity on lower-front hemisphere
-      if (z >= 2 && y <= 65 && Math.hypot(x / 10.2, (y - 61) / 7.5) < 1.0) {
+      // Carve deep gaping predatory maw cavity on lower-front hemisphere (keep back throat sealed at z <= 8)
+      if (z >= 9 && y <= 65 && Math.hypot(x / 10.2, (y - 61) / 7.5) < 1.0) {
         return null;
       }
       if (z >= 0 && y <= 66 && Math.hypot(x / 10.6, (y - 61) / 8.0) < 1.0) {
@@ -575,8 +586,11 @@ function buildManEatingPlantEliteRig(id = ASSET_ID, ctx = {}) {
       drawThorn(point, tx, 66, tz, 0, -0.92, 0.25, len, 1.3);
     }
 
+    // Solid dark gullet back-wall sealing behind jaw hinge (z = 4..8)
+    fillBox(point, -7, 55, 4, 7, 65, 8, PAL.mawDeep);
+
     // Glowing acid-lure throat core deep inside the upper maw (`emissive_rune`)
-    fillSphere(point, 0, 64, 5, 3.4, shadeVenomGlow, 'emissive_rune');
+    fillSphere(point, 0, 64, 8, 3.2, shadeVenomGlow, 'emissive_rune');
 
     // DOUBLE-TIERED FLARED TOXIC COROLLA PETALS (8 outer dark-violet + 8 inner crimson-glow petals)
     const outerRadius = isBloomBoost ? 22 : 20;
@@ -848,12 +862,18 @@ export const ASSET_ENTRY = Object.freeze({
   bounds: DEFAULT_BOUNDS,
   colliders: COLLIDERS,
   tags: Object.freeze(['creature', 'fauna', 'man_eating_plant', 'elite', 'serpentine', 'marsh', 'deep_forest']),
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({
     rigCategory: 'serpentine',
     sizeTier: 'large',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'man_eating_plant',
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentPrimitives: EMERGENT_PRIMITIVES,
     sockets: CREATURE_SOCKETS,
     colliders: COLLIDERS,
     animateStates: Object.freeze(['idle', 'walk', 'run', 'attack_bite', 'attack_tail_sweep', 'roar']),

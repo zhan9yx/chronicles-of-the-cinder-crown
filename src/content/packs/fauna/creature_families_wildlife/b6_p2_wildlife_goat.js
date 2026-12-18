@@ -157,6 +157,17 @@ const FIT_FRAME = Object.freeze({
   forward: Object.freeze([0, 0, 1]),
 });
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: 0.14,
+  moodTint: Object.freeze([0.84, 0.68, 0.20]),
+});
+
+export const intelligenceTier = 'Low';
+
+export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
 export const GOAT_MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'ungulate',
@@ -211,6 +222,33 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
       }
     }
   }
+}
+
+function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey) => (
+      matKey === undefined ? g.set(x - a, y - b, z - c, color) : g.set(x - a, y - b, z - c, color, matKey)
+    );
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, rod, loft, grid: g });
+  });
 }
 
 export function buildVisual(ctx = {}) {
@@ -321,7 +359,8 @@ export function buildVisual(ctx = {}) {
 
   // 2. HEAD: Rugged mountain goat skull, golden eyes with horizontal pupils, upper muzzle (`oralSculpt.upper`)
   const headPlug = loftSocketPlug(GOAT_SECTIONS, 22, -1, 0.36, 2);
-  part(
+  sculptMatBone(
+    rigHandle,
     'head',
     'neck_0',
     [0, 51, 22],
@@ -329,24 +368,41 @@ export function buildVisual(ctx = {}) {
     [11, 61, 42],
     ({ point, loft }) => {
       headPlug.draw(loft, PAL.coatTaupe);
-      // Solid cranial throat housing behind jaw hinge (zero throat tear)
-      fillEllipsoid(point, 0, 51, 21, 9.0, 7.8, 6.6, (x, y, z) => (z <= jawHinge[2] ? PAL.throat : null));
+      // Compact cranial throat housing strictly clipped inside skull/neck envelope (zero protrusion)
+      fillEllipsoid(point, 0, 50.5, 21, 5.6, 5.2, 5.0, (x, y, z) => {
+        if (z > jawHinge[2]) return null;
+        const [scy, srx, sry] = GOAT_SECTIONS(z);
+        const nx = x / Math.max(1, srx - 0.5);
+        const ny = (y - scy) / Math.max(1, sry - 0.5);
+        if (nx * nx + ny * ny > 1) return null;
+        return Math.abs(x) <= 3 && z >= 19 && y >= 47 && y <= 53 ? PAL.throat : PAL.coatTaupe;
+      });
 
       loft(GOAT_SECTIONS, 22, 40, (x, y, z, v, u, depth) => {
         if (z >= jawHinge[2] && z <= 39) {
-          return mouth.upper(x, y, z, v, u, depth);
+          const c = mouth.upper(x, y, z, v, u, depth);
+          if (c === PAL.gum) {
+            const [, srx] = GOAT_SECTIONS(z);
+            if (Math.abs(x) >= srx - 1.2) return shadeGoatHead(x, y, z);
+          }
+          return c;
         }
         return shadeGoatHead(x, y, z);
       });
 
       mouth.dentition({ point }, true);
 
-      // Characteristic golden goat eyes with horizontal dark pupil bar
+      // Characteristic golden goat eyes with front-visible gold iris, horizontal dark pupil bar, and orbital lid rim
       for (const s of [-1, 1]) {
-        point(s * 6, 54, 28, PAL.eyeGold);
-        point(s * 6, 54, 29, PAL.eyePupil);
-        point(s * 6, 54, 30, PAL.eyePupil);
-        point(s * 6, 55, 29, PAL.eyeGlint);
+        point(s * 6, 54, 28, PAL.eyeGold, 'eye_cornea');
+        point(s * 6, 53, 29, PAL.eyeGold, 'eye_cornea');
+        point(s * 6, 53, 30, PAL.eyeGold, 'eye_cornea');
+        point(s * 5, 54, 30, PAL.eyeGold, 'eye_cornea');
+        point(s * 6, 54, 29, PAL.eyePupil, 'eye_cornea');
+        point(s * 6, 54, 30, PAL.eyePupil, 'eye_cornea');
+        point(s * 6, 55, 29, PAL.eyeGlint, 'eye_cornea');
+        point(s * 6, 55, 28, PAL.coatDark, 'eyelid_skin');
+        point(s * 6, 55, 30, PAL.coatDark, 'eyelid_skin');
       }
     }
   );
@@ -360,9 +416,14 @@ export function buildVisual(ctx = {}) {
     [9, 55, 41],
     ({ point, loft, rod }) => {
       mouth.condyle({ rod });
-      loft(GOAT_SECTIONS, jawHinge[2], 39, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
-      );
+      loft(GOAT_SECTIONS, jawHinge[2], 39, (x, y, z, v, u, depth) => {
+        const c = mouth.lower(x, y, z, v, u, depth);
+        if (c === PAL.gum) {
+          const [, srx] = GOAT_SECTIONS(z);
+          if (Math.abs(x) >= srx - 1.2) return shadeGoatHead(x, y, z);
+        }
+        return c;
+      });
       mouth.dentition({ point }, false);
 
       // Signature shaggy mountain goat chin beard hanging under the lower jaw
@@ -564,7 +625,20 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   tags: Object.freeze(['fauna', 'wildlife', 'goat', 'ungulate', 'mountain', 'crag']),
   motionProfile: GOAT_MOTION_PROFILE,
+  motionFit: GOAT_MOTION_FIT,
   availableActions: GOAT_AVAILABLE_ACTIONS,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
+  creatureMeta: Object.freeze({
+    rigCategory: 'quadruped',
+    sizeTier: 'medium_fauna',
+    voxelSizeMeters: VOXEL_SIZE_M,
+    animateStates: GOAT_AVAILABLE_ACTIONS,
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
+  }),
   createInstance,
   buildVisual(ctx = {}) {
     const handle = buildVisual(ctx);

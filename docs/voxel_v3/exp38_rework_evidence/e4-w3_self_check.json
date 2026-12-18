@@ -1,0 +1,344 @@
+{
+  "wave": "E4-W3",
+  "baselineSha": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "packId": "pack_fauna_creature_families_expansion",
+  "total": 8,
+  "passed": 8,
+  "failed": 0,
+  "antiDriftPass": true,
+  "results": [
+    {
+      "id": "cfam_giant_rat_base",
+      "familyId": "giant_rat",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_giant_rat_base.js",
+      "ok": true,
+      "boneCount": 22,
+      "drawCalls": 23,
+      "solidVoxels": 17091,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "VerticalSlit",
+        "nocturnalDilate": 0.78,
+        "nightGlow": 0.38,
+        "moodTint": "crimson_bead"
+      },
+      "intelligenceTier": "Low",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 23,
+        "solidVoxels": 17091
+      },
+      "errors": [],
+      "warnings": [
+        "mount:LOD0:conflicting_joint_limits:head",
+        "mount:LOD0:conflicting_joint_limits:neck_0",
+        "mount:LOD0:conflicting_joint_limits:tail_0",
+        "mount:LOD0:conflicting_joint_limits:tail_1",
+        "mount:LOD0:conflicting_joint_limits:tail_2",
+        "mount:LOD0:conflicting_joint_limits:torso",
+        "mount:LOD1:conflicting_joint_limits:head",
+        "mount:LOD1:conflicting_joint_limits:neck_0",
+        "mount:LOD1:conflicting_joint_limits:tail_0",
+        "mount:LOD1:conflicting_joint_limits:tail_1",
+        "mount:LOD1:conflicting_joint_limits:tail_2",
+        "mount:LOD1:conflicting_joint_limits:torso"
+      ]
+    },
+    {
+      "id": "cfam_giant_rat_elite",
+      "familyId": "giant_rat",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_giant_rat_elite.js",
+      "ok": true,
+      "boneCount": 22,
+      "drawCalls": 23,
+      "solidVoxels": 57769,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "VerticalSlit",
+        "nocturnalDilate": 0.78,
+        "nightGlow": 0.38,
+        "moodTint": "crimson_bead"
+      },
+      "intelligenceTier": "Low",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 23,
+        "solidVoxels": 57769
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cfam_goatman_base",
+      "familyId": "goatman",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_goatman_base.js",
+      "ok": true,
+      "boneCount": 17,
+      "drawCalls": 18,
+      "solidVoxels": 27733,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "HorizontalRect",
+        "nocturnalDilate": 0.45,
+        "nightGlow": 0.18,
+        "moodTint": "ochre_gold"
+      },
+      "intelligenceTier": "Medium",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "dance",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 18,
+        "solidVoxels": 27733
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cfam_goatman_elite",
+      "familyId": "goatman",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_goatman_elite.js",
+      "ok": true,
+      "boneCount": 19,
+      "drawCalls": 24,
+      "solidVoxels": 38641,
+      "materialKeys": [
+        "emissive_rune",
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel",
+        "metallic_forged"
+      ],
+      "eyeProfile": {
+        "pupilShape": "HorizontalRect",
+        "nocturnalDilate": 0.45,
+        "nightGlow": 0.18,
+        "moodTint": "ochre_gold"
+      },
+      "intelligenceTier": "Medium",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "dance",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 24,
+        "solidVoxels": 38641
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cfam_griffin_base",
+      "familyId": "griffin",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_griffin_base.js",
+      "ok": true,
+      "boneCount": 22,
+      "drawCalls": 23,
+      "solidVoxels": 22559,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "Round",
+        "nocturnalDilate": 0.42,
+        "nightGlow": 0.2,
+        "moodTint": "raptor_gold"
+      },
+      "intelligenceTier": "Low",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 1,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 23,
+        "solidVoxels": 22559
+      },
+      "errors": [],
+      "warnings": [
+        "mount:LOD0:conflicting_joint_limits:head",
+        "mount:LOD0:conflicting_joint_limits:neck_0",
+        "mount:LOD0:conflicting_joint_limits:tail_0",
+        "mount:LOD0:conflicting_joint_limits:tail_1",
+        "mount:LOD0:conflicting_joint_limits:tail_2",
+        "mount:LOD0:conflicting_joint_limits:torso",
+        "mount:LOD1:conflicting_joint_limits:head",
+        "mount:LOD1:conflicting_joint_limits:neck_0",
+        "mount:LOD1:conflicting_joint_limits:tail_0",
+        "mount:LOD1:conflicting_joint_limits:tail_1",
+        "mount:LOD1:conflicting_joint_limits:tail_2",
+        "mount:LOD1:conflicting_joint_limits:torso",
+        "measure:P1_MUST_FIX:stiff_two_fold_wing"
+      ]
+    },
+    {
+      "id": "cfam_griffin_elite",
+      "familyId": "griffin",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_griffin_elite.js",
+      "ok": true,
+      "boneCount": 22,
+      "drawCalls": 23,
+      "solidVoxels": 61312,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "Round",
+        "nocturnalDilate": 0.42,
+        "nightGlow": 0.2,
+        "moodTint": "raptor_gold"
+      },
+      "intelligenceTier": "Low",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 23,
+        "solidVoxels": 61312
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cfam_harpy_base",
+      "familyId": "harpy",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_harpy_base.js",
+      "ok": true,
+      "boneCount": 17,
+      "drawCalls": 18,
+      "solidVoxels": 23377,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "Round",
+        "nocturnalDilate": 0.38,
+        "nightGlow": 0.15,
+        "moodTint": "amber_raptor"
+      },
+      "intelligenceTier": "Medium",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "dance",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 1,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 18,
+        "solidVoxels": 23377
+      },
+      "errors": [],
+      "warnings": [
+        "measure:P1_MUST_FIX:stiff_two_fold_wing"
+      ]
+    },
+    {
+      "id": "cfam_harpy_elite",
+      "familyId": "harpy",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_harpy_elite.js",
+      "ok": true,
+      "boneCount": 22,
+      "drawCalls": 23,
+      "solidVoxels": 28661,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "Round",
+        "nocturnalDilate": 0.38,
+        "nightGlow": 0.15,
+        "moodTint": "amber_raptor"
+      },
+      "intelligenceTier": "Medium",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "dance",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 1,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 23,
+        "solidVoxels": 28661
+      },
+      "errors": [],
+      "warnings": [
+        "measure:P1_MUST_FIX:stiff_two_fold_wing"
+      ]
+    }
+  ]
+}

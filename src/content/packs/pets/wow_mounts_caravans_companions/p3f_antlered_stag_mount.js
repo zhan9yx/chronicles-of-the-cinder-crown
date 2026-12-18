@@ -72,6 +72,16 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 // Hoof pivot sits at y = 6 voxels (0.120m); cloven sole rests flush at global y = 0.
 // Head pivot sits at [0, 79, 53]; muzzle tip sits at [0, 66, 77] -> local [0, -13, 24] vox.
 // Torso pivot sits at [0, 56, -2]; leather saddle seat sits at [0, 71, 2] -> local [0, 15, 4] vox.
+
+export const eyeProfile = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: true,
+  nightGlow: 0.22,
+  moodTint: Object.freeze([0.36, 0.24, 0.14]),
+});
+export const intelligenceTier = 'Low';
+export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
 export const motionFit = Object.freeze({
   version: 1,
   preset: 'ungulate',
@@ -417,6 +427,29 @@ function sculptAntlerRack(draw) {
   }
 }
 
+function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey) => g.set(x - a, y - b, z - c, color, matKey);
+    const rod = (nodes, color) =>
+      g.sculptTaperedSpine(nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })), { color, stepsPerSeg: 44 });
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z += 1) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x += 1) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    drawFn({ point, rod, loft });
+  });
+}
+
 export function buildVisual(ctx = {}) {
   const mouth = oralSculpt(headProfile, {
     hinge: [0, 75, 57],
@@ -430,7 +463,7 @@ export function buildVisual(ctx = {}) {
 
   const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
     oral: mouth.meta,
-    jointLimits: STAG_JOINT_LIMITS,
+    limits: STAG_JOINT_LIMITS,
     motionProfile,
     motionFit,
     availableActions,
@@ -549,7 +582,7 @@ export function buildVisual(ctx = {}) {
 
   // 6. Head (refined cervid cranium, dark velvet muzzle, bridle, eyes, branching antlers, upper oral cavity)
   const headPlug = loftSocketPlug(headProfile, 53, -1, 0.44, 2);
-  part('head', 'neck_1', [0, 79, 53], [-26, 62, 44], [26, 124, 80], (draw) => {
+  sculptBoneWithMat(model, 'head', 'neck_1', [0, 79, 53], [-26, 62, 44], [26, 124, 80], (draw) => {
     // Full cervid cheek and jowl housing enclosing the jaw condyle behind the hinge
     draw.rod([[-5.6, 75.5, 54.8, 4.2], [5.6, 75.5, 54.8, 4.2]], PALETTE.coatMain);
     headPlug.draw(draw.loft, PALETTE.coatMain);
@@ -560,11 +593,11 @@ export function buildVisual(ctx = {}) {
 
     for (const s of [-1, 1]) {
       // Expressive woodland stag eyes with sclera corner and dark brow rim
-      draw.point(s * 6, 78, 59, PALETTE.eye);
-      draw.point(s * 6, 78, 60, PALETTE.eye);
-      draw.point(s * 6, 78, 58, PALETTE.sclera);
-      draw.point(s * 6, 79, 59, PALETTE.eyeRim);
-      draw.point(s * 6, 79, 60, PALETTE.eyeRim);
+      draw.point(s * 6, 78, 59, PALETTE.eye, 'eye_cornea');
+      draw.point(s * 6, 78, 60, PALETTE.eye, 'eye_cornea');
+      draw.point(s * 6, 78, 58, PALETTE.sclera, 'eye_cornea');
+      draw.point(s * 6, 79, 59, PALETTE.eyeRim, 'eyelid_skin');
+      draw.point(s * 6, 79, 60, PALETTE.eyeRim, 'eyelid_skin');
 
       // Leather bridle cheek strap and brass bit ring
       draw.rod(
@@ -791,6 +824,9 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile,
   motionFit,
   availableActions,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   creatureMeta: Object.freeze({
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
@@ -802,6 +838,9 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     sockets: MOUNT_SOCKETS,
     animateStates: availableActions,
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
   }),
   createInstance,
   createArchetypeMeta,

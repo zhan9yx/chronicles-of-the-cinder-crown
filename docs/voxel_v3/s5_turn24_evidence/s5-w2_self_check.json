@@ -1,0 +1,134 @@
+{
+  "wave": "S5-W2",
+  "passed": 9,
+  "total": 9,
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c4_wildlife_brook_fish",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_brook_fish.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [
+        "info:missing_independent_ears",
+        "info:missing_independent_ears"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c4_wildlife_cattle",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_cattle.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "c4_wildlife_chicken",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_chicken.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [
+        "info:missing_independent_ears",
+        "info:missing_independent_ears"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c4_wildlife_deer",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_deer.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "c4_wildlife_donkey",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_donkey.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [
+        "warning:oral_condyle_rejected",
+        "warning:oral_condyle_rejected"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c4_wildlife_duck",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_duck.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [
+        "info:missing_independent_ears",
+        "info:missing_independent_ears"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c4_wildlife_frog",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_frog.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [
+        "info:missing_independent_ears",
+        "info:missing_independent_ears"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c4_wildlife_goat",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_goat.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "c4_wildlife_hare",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_hare.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [
+        "warning:oral_condyle_rejected",
+        "warning:oral_condyle_rejected"
+      ],
+      "errors": []
+    }
+  ]
+}

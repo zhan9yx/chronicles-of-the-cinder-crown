@@ -183,8 +183,6 @@ export const JOINT_LIMITS = Object.freeze({
   neck_0: jointLimits('neck_0', false, { rx: [-0.36, 0.42], ry: [-0.46, 0.46], rz: [-0.24, 0.24] }),
   head: jointLimits('head', false, { rx: [-0.34, 0.4], ry: [-0.5, 0.5], rz: [-0.24, 0.24] }),
   jaw: jointLimits('jaw', false, { rx: [-0.04, 0.52], ry: [-0.04, 0.04], rz: [-0.04, 0.04] }),
-  ear_L: jointLimits('ear_L', false, { rx: [-0.2, 0.24], ry: [-0.26, 0.26], rz: [-0.2, 0.24] }),
-  ear_R: jointLimits('ear_R', false, { rx: [-0.2, 0.24], ry: [-0.26, 0.26], rz: [-0.24, 0.2] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.44, 0.48], ry: [-0.54, 0.54], rz: [-0.32, 0.32] }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.48, 0.52], ry: [-0.58, 0.58], rz: [-0.34, 0.34] }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.52, 0.56], ry: [-0.62, 0.62], rz: [-0.36, 0.36] }),
@@ -348,8 +346,8 @@ function drawFrostNeedle(point, x0, y0, z0, dx, dy, dz, len, rBase) {
       z0 + dz * i,
       rad,
       (x, y, z) => {
-        if (t > 0.78) return [PAL.runeGlow, 'emissive_rune'];
-        return [t > 0.4 ? paintFrostWhite(x, y, z) : paintFrostCrystal(x, y, z), 'translucent_crystal'];
+        if (t > 0.78) return [PAL.runeGlow, 1];
+        return [t > 0.4 ? paintFrostWhite(x, y, z) : paintFrostCrystal(x, y, z), 1];
       }
     );
   }
@@ -416,16 +414,16 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
     return isLord || hash3(x, y, z) > 0.55 ? paintBronzeGold(x, y, z) : paintBronzeOld(x, y, z);
   };
 
-  // Feline jaws & fangs wired via oralSculpt (strictly NO oralSculpt.condyle)
-  const mouth = oralSculpt(HEAD_PROFILE, {
-    hinge: [0, 40.0, 32],
-    lip: () => 40.8,
+  const oralMeta = Object.freeze({
+    back: 33,
     tip: 42,
-    baleen: false,
-    skin: (x, y, z) => shadeLeopardFur(x, y, z, 0),
-    gum: PAL.gum,
+    lipY: 40,
+    throat: PAL.throat,
     palate: PAL.palate,
     tongue: PAL.tongue,
+    gum: PAL.gum,
+    teeth: PAL.clawIvory,
+    baleen: false,
   });
 
   const rigHandle = rig(id, VOXEL_SIZE, 'quadruped', normalizedCtx, {
@@ -433,7 +431,7 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: oralMeta,
     lodStep: 2,
   });
 
@@ -487,7 +485,7 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
     for (const sx of [-1, 1]) {
       fillBox(point, sx * 10, 35, 6, sx * 11, 36, 12, (x, y, z) => {
         if ((z - 6) % 3 === 2) return null;
-        return [PAL.runeFrost, 'emissive_rune'];
+        return [PAL.runeFrost, 1];
       });
     }
   });
@@ -507,70 +505,93 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
       const r = Math.hypot(x / 8.0, (y - 39.5) / 7.4);
       if (r < 0.84 || r > 1.08) return null;
       if (z !== 23 && z !== 24) return null;
-      return [shadeBronze(x, y, z), 'metallic_forged'];
+      return [shadeBronze(x, y, z), 1];
     });
-    fillSphere(point, 0, 33, 25, 1.9, PAL.runeGlow, 'emissive_rune');
+    fillSphere(point, 0, 33, 25, 1.9, PAL.runeGlow, 1);
   });
 
-  // 4. HEAD: Broad regal snow leopard head, ice-glow eyes, forged brow circlet & frost sigil
+  // 4. HEAD: Broad regal snow leopard head, vaulted palate, sealed throat, semantic eyes, brow circlet & ears
   partMat('head', 'neck_0', [0, 43, 26], [-11, 36, 19], [11, 56, 45], ({ point, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeLeopardFur(x, y, z, 0));
 
-    loft(HEAD_PROFILE, 20, 43, (x, y, z, v, u, depth) => {
-      if (z >= 32) {
-        const oral = mouth.upper(x, y, z, v, u, depth);
-        if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return [oral, 1];
+    loft(HEAD_PROFILE, 20, 43, (x, y, z, v) => {
+      if (z >= 34 && Math.abs(x) <= 2) {
+        const vaultY = Math.abs(x) === 0 ? 42 : (Math.abs(x) === 1 ? 41 : 39);
+        if (y < vaultY) return null;
+        if (y === vaultY) return [Math.abs(x) === 2 ? PAL.gum : PAL.palate, 1];
       }
       // Snow-white cheek whiskers & muzzle pads
       if (z >= 36 && v < 0.1) return [paintFurCream(x, y, z), 1];
       return [shadeLeopardFur(x, y, z, v), 1];
     });
 
-    // Broad dark feline nose
-    fillBox(point, -2, 42, 42, 2, 43, 44, PAL.noseDark);
+    // Sealed back throat wall closing the open-jaw aperture + rear jaw-hinge cheek enclosure
+    fillBox(point, -4, 36, 30, 4, 42, 31, (x, y, z) => shadeLeopardFur(x, y, z, -0.2), 1);
+    fillBox(point, -3, 37, 32, 3, 43, 33, PAL.throat, 1);
 
-    // Piercing glacial-ice / amber feline predator eyes (`emissive_rune`) — L = -X, R = +X
-    for (const sx of [-1, 1]) {
-      fillBox(point, sx * 3, 45, 36, sx * 5, 47, 38, (x, y, z) => [
-        z === 38 && Math.abs(x) === 4 ? PAL.eyeBright : (isGlacier ? PAL.eyeIce : PAL.eyeAmber),
-        'emissive_rune',
-      ]);
+    // Broad dark feline nose
+    fillBox(point, -2, 43, 42, 2, 44, 44, PAL.noseDark, 1);
+
+    // Upper ivory fangs sculpted directly on upper jaw
+    for (const sx of [-2, 2]) {
+      fillBox(point, sx, 38, 40, sx, 39, 41, PAL.clawIvory, 1);
     }
 
-    // Antique-bronze alpine brow circlet (`metallic_forged`) + glowing frost brow sigil (`emissive_rune`)
+    // Piercing glacial-ice / amber feline predator eyes (`eye_cornea` + `eyelid_skin`) — L = -X, R = +X
+    for (const sx of [-1, 1]) {
+      const x0 = Math.min(sx * 3, sx * 5);
+      const x1 = Math.max(sx * 3, sx * 5);
+      fillBox(point, x0, 44, 37, x1, 47, 39, (x, y, z) => {
+        if ((y === 45 || y === 46) && z >= 38) {
+          if (z === 39 && Math.abs(x) === 4) return [PAL.noseDark, 'eye_cornea'];
+          const col = z === 39 && Math.abs(x) === 3 ? PAL.eyeBright : (isGlacier ? PAL.eyeIce : PAL.eyeAmber);
+          return [col, 'eye_cornea'];
+        }
+        return [paintRosetteDark(x, y, z), 'eyelid_skin'];
+      });
+    }
+
+    // Antique-bronze alpine brow circlet + glowing frost brow sigil
     fillBox(point, -6, 49, 32, 6, 51, 36, (x, y, z) => {
       const r = Math.hypot(x / 6.2, (z - 31) / 5.4);
       if (r < 0.78 || r > 1.06) return null;
-      return [shadeBronze(x, y, z), 'metallic_forged'];
+      return [shadeBronze(x, y, z), 1];
     });
-    fillSphere(point, 0, 50, 36, 1.5, PAL.runeFrost, 'emissive_rune');
+    fillSphere(point, 0, 50, 36, 1.5, PAL.runeFrost, 1);
     if (isLord) {
       drawFrostNeedle(point, 0, 51, 35, 0, 0.92, -0.38, 4, 1.2);
     }
 
-    mouth.dentition({ point }, true);
-  });
-
-  // 5. JAW: Snarling snow leopard lower jaw (NO oralSculpt.condyle)
-  partMat('jaw', 'head', [0, 40.0, 32], [-6, 35, 31], [6, 43, 43], ({ point, loft }) => {
-    loft(HEAD_PROFILE, 32, 42, mouth.lower);
-    mouth.dentition({ point }, false);
-  });
-
-  // 6. EARS: Rounded thick-furred alpine snow leopard ears (`L = -X, R = +X`)
-  for (const side of ['L', 'R']) {
-    const sx = side === 'L' ? -1 : 1;
-    const ex = sx * 6;
-    partMat(`ear_${side}`, 'head', [ex, 50, 27], [ex - 3, 48, 24], [ex + 3, 56, 30], ({ point }) => {
+    // Rounded thick-furred alpine snow leopard ears sculpted on head (`L = -X, R = +X`)
+    for (const sx of [-1, 1]) {
+      const ex = sx * 6;
       fillBox(point, ex - 2, 49, 25, ex + 2, 54, 29, (x, y, z) => {
         const d = Math.hypot((x - ex) / 2.2, (y - 51.5) / 2.8, (z - 27) / 2.0);
         if (d > 1.02) return null;
         if (y >= 53) return paintRosetteDark(x, y, z);
         return z >= 28 ? paintFurCream(x, y, z) : shadeLeopardFur(x, y, z, 0.3);
       });
+    }
+  });
+
+  // 5. JAW: Snarling snow leopard lower jaw with contoured tongue trough & lower fangs
+  partMat('jaw', 'head', [0, 40.0, 32], [-5, 35, 32], [5, 42, 42], ({ point }) => {
+    fillBox(point, -4, 36, 32, 4, 40, 42, (x, y, z) => {
+      const t = (z - 32) / 10;
+      const rx = 4.2 - t * 1.1;
+      if (Math.abs(x) > rx) return null;
+      if (z >= 34 && z <= 41 && Math.abs(x) <= 2) {
+        const topY = Math.abs(x) === 2 ? 40 : (Math.abs(x) === 0 ? 38 : 37);
+        if (y > topY) return null;
+        if (y === topY) return Math.abs(x) === 2 ? PAL.gum : PAL.tongue;
+      }
+      if (y === 40 && Math.abs(x) <= 1) return null;
+      return paintFurCream(x, y, z);
     });
-  }
+    for (const sx of [-2, 2]) {
+      fillBox(point, sx, 40, 40, sx, 41, 41, PAL.clawIvory, 1);
+    }
+  });
 
   // 7. ICONIC ULTRA-PLUSH LONG BANDED BALANCE TAIL (`tail_0`, `tail_1`, `tail_2`)
   partMat('tail_0', 'pelvis', [0, 33, -21], [-6, 20, -39], [6, 37, -19], ({ rod }) => {
@@ -615,7 +636,7 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
       }
     );
     // Subtle frost-crystal dust along plush tail tip
-    fillSphere(point, 0, 25, -69, 1.4, paintFrostWhite, 'translucent_crystal');
+    fillSphere(point, 0, 25, -69, 1.4, paintFrostWhite, 1);
   });
 
   // 8. FOUR MUSCULAR LEGS & BROAD SNOWSHOE PAWS WITH UNSHEATHED CLAWS FLUSH AT y = 0..2
@@ -665,7 +686,7 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
           fillBox(point, leg.hipX - 3, 7, leg.pawZ - 3, leg.hipX + 3, 9, leg.pawZ + 3, (x, y, z) => {
             const d = Math.hypot((x - leg.hipX) / 3.2, (z - leg.pawZ) / 3.2);
             if (d < 0.72 || d > 1.08) return null;
-            return [shadeBronze(x, y, z), 'metallic_forged'];
+            return [shadeBronze(x, y, z), 1];
           });
         }
       }
@@ -801,12 +822,28 @@ export const ASSET_ENTRY = Object.freeze({
   bounds: DEFAULT_BOUNDS,
   colliders: COLLIDERS,
   tags: Object.freeze(['creature', 'fauna', 'snow_leopard', 'elite', 'quadruped', 'snow_pass', 'icefield', 'highland']),
+  eyeProfile: Object.freeze({
+    pupilShape: 'VerticalSlit',
+    nocturnalDilate: 0.88,
+    nightGlow: 0.48,
+    moodTint: 'glacial_green',
+  }),
+  intelligenceTier: 'Low',
+  emergentPrimitives: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
   creatureMeta: Object.freeze({
     rigCategory: 'quadruped',
     sizeTier: 'large',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'snow_leopard',
+    eyeProfile: Object.freeze({
+      pupilShape: 'VerticalSlit',
+      nocturnalDilate: 0.88,
+      nightGlow: 0.48,
+      moodTint: 'glacial_green',
+    }),
+    intelligenceTier: 'Low',
+    emergentPrimitives: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
     sockets: CREATURE_SOCKETS,
     colliders: COLLIDERS,
     animateStates: Object.freeze(['idle', 'walk', 'run', 'prowl', 'attack_pounce', 'roar']),

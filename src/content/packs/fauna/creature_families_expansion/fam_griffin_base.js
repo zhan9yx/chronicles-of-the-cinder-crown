@@ -91,29 +91,29 @@ export const MOTION_FIT = Object.freeze({
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
-      chain: Object.freeze(['front_L_upper', 'front_L_lower', 'front_L_foot']),
-      at: Object.freeze([0, -5.0 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      chain: Object.freeze(['front_L_upper', 'front_L_lower']),
+      at: Object.freeze([0, -18.0 * VOXEL_SIZE, 3.0 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'FR',
-      chain: Object.freeze(['front_R_upper', 'front_R_lower', 'front_R_foot']),
-      at: Object.freeze([0, -5.0 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      chain: Object.freeze(['front_R_upper', 'front_R_lower']),
+      at: Object.freeze([0, -18.0 * VOXEL_SIZE, 3.0 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'BL',
-      chain: Object.freeze(['hind_L_upper', 'hind_L_lower', 'hind_L_foot']),
-      at: Object.freeze([0, -5.0 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      chain: Object.freeze(['hind_L_upper', 'hind_L_lower']),
+      at: Object.freeze([0, -18.0 * VOXEL_SIZE, 2.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'BR',
-      chain: Object.freeze(['hind_R_upper', 'hind_R_lower', 'hind_R_foot']),
-      at: Object.freeze([0, -5.0 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      chain: Object.freeze(['hind_R_upper', 'hind_R_lower']),
+      at: Object.freeze([0, -18.0 * VOXEL_SIZE, 2.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -219,28 +219,26 @@ const ORAL_META = Object.freeze({
 
 const GRIFFIN_JOINT_LIMITS = Object.freeze({
   pelvis: jointLimits('pelvis', true, { rx: [-0.20, 0.22], ry: [-0.24, 0.24], rz: [-0.16, 0.16] }),
-  torso: jointLimits('torso', true, { rx: [-0.22, 0.24], ry: [-0.26, 0.26], rz: [-0.16, 0.16] }),
-  wing_L_folded: jointLimits('wing', true, { rx: [-0.20, 0.22], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
-  wing_R_folded: jointLimits('wing', true, { rx: [-0.20, 0.22], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
-  neck_0: jointLimits('neck', true, { rx: [-0.36, 0.42], ry: [-0.46, 0.46], rz: [-0.22, 0.22] }),
-  head: jointLimits('head', true, { rx: [-0.34, 0.38], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
-  ear_L: jointLimits('ear', true, { rx: [-0.14, 0.14], ry: [-0.16, 0.16], rz: [-0.14, 0.12] }),
-  ear_R: jointLimits('ear', true, { rx: [-0.14, 0.14], ry: [-0.16, 0.16], rz: [-0.12, 0.14] }),
-  tail_0: jointLimits('tail', true, { rx: [-0.28, 0.34], ry: [-0.42, 0.42], rz: [-0.20, 0.20] }),
-  tail_1: jointLimits('tail', true, { rx: [-0.30, 0.36], ry: [-0.48, 0.48], rz: [-0.22, 0.22] }),
-  tail_2: jointLimits('tail', true, { rx: [-0.34, 0.40], ry: [-0.52, 0.52], rz: [-0.24, 0.24] }),
-  front_L_upper: jointLimits('shoulder', true, { rx: [-0.88, 0.84], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
-  front_R_upper: jointLimits('shoulder', true, { rx: [-0.88, 0.84], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
-  front_L_lower: jointLimits('elbow', true, { rx: [-0.95, 0.30], ry: [-0.12, 0.12], rz: [-0.10, 0.10] }),
-  front_R_lower: jointLimits('elbow', true, { rx: [-0.95, 0.30], ry: [-0.12, 0.12], rz: [-0.10, 0.10] }),
-  front_L_foot: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.10, 0.10] }),
-  front_R_foot: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.10, 0.10] }),
-  hind_L_upper: jointLimits('hip', true, { rx: [-0.86, 0.80], ry: [-0.22, 0.22], rz: [-0.18, 0.18] }),
-  hind_R_upper: jointLimits('hip', true, { rx: [-0.86, 0.80], ry: [-0.22, 0.22], rz: [-0.18, 0.18] }),
-  hind_L_lower: jointLimits('knee', true, { rx: [-0.24, 1.05], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  hind_R_lower: jointLimits('knee', true, { rx: [-0.24, 1.05], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  hind_L_foot: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  hind_R_foot: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  torso: jointLimits('torso', false, { rx: [-0.22, 0.24], ry: [-0.26, 0.26], rz: [-0.16, 0.16] }),
+  wing_L_shoulder: jointLimits('wing', false, { rx: [-0.20, 0.22], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
+  wing_L_mid: jointLimits('wing', false, { rx: [-0.18, 0.20], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  wing_L_tip: jointLimits('wing', false, { rx: [-0.18, 0.20], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  wing_R_shoulder: jointLimits('wing', false, { rx: [-0.20, 0.22], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
+  wing_R_mid: jointLimits('wing', false, { rx: [-0.18, 0.20], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  wing_R_tip: jointLimits('wing', false, { rx: [-0.18, 0.20], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  neck_0: jointLimits('neck', false, { rx: [-0.36, 0.42], ry: [-0.46, 0.46], rz: [-0.22, 0.22] }),
+  head: jointLimits('head', false, { rx: [-0.34, 0.38], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
+  tail_0: jointLimits('tail', false, { rx: [-0.28, 0.34], ry: [-0.42, 0.42], rz: [-0.20, 0.20] }),
+  tail_1: jointLimits('tail', false, { rx: [-0.30, 0.36], ry: [-0.48, 0.48], rz: [-0.22, 0.22] }),
+  tail_2: jointLimits('tail', false, { rx: [-0.34, 0.40], ry: [-0.52, 0.52], rz: [-0.24, 0.24] }),
+  front_L_upper: jointLimits('shoulder', false, { rx: [-0.88, 0.84], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
+  front_R_upper: jointLimits('shoulder', false, { rx: [-0.88, 0.84], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
+  front_L_lower: jointLimits('elbow', false, { rx: [-0.95, 0.30], ry: [-0.12, 0.12], rz: [-0.10, 0.10] }),
+  front_R_lower: jointLimits('elbow', false, { rx: [-0.95, 0.30], ry: [-0.12, 0.12], rz: [-0.10, 0.10] }),
+  hind_L_upper: jointLimits('hip', false, { rx: [-0.86, 0.80], ry: [-0.22, 0.22], rz: [-0.18, 0.18] }),
+  hind_R_upper: jointLimits('hip', false, { rx: [-0.86, 0.80], ry: [-0.22, 0.22], rz: [-0.18, 0.18] }),
+  hind_L_lower: jointLimits('knee', false, { rx: [-0.24, 1.05], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hind_R_lower: jointLimits('knee', false, { rx: [-0.24, 1.05], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
 });
 
 // Paint shaders (ALWAYS evaluated immediately via fn(x, y, z) to return pure hex integers)
@@ -278,7 +276,7 @@ function resolveLook(rawLook) {
   };
 }
 
-function fillBox(draw, x0, y0, z0, x1, y1, z1, colFn) {
+function fillBox(draw, x0, y0, z0, x1, y1, z1, colFn, matKey) {
   const ix0 = Math.round(Math.min(x0, x1));
   const ix1 = Math.round(Math.max(x0, x1));
   const iy0 = Math.round(Math.min(y0, y1));
@@ -289,7 +287,10 @@ function fillBox(draw, x0, y0, z0, x1, y1, z1, colFn) {
     for (let y = iy0; y <= iy1; y++) {
       for (let z = iz0; z <= iz1; z++) {
         const col = typeof colFn === 'function' ? colFn(x, y, z) : colFn;
-        if (col) draw.point(x, y, z, col);
+        if (col) {
+          if (matKey !== undefined) draw.point(x, y, z, col, matKey);
+          else draw.point(x, y, z, col);
+        }
       }
     }
   }
@@ -322,19 +323,24 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
     solve(n, t, clip) {
       if (clip === 'roar' || clip === 'special') {
-        if (n.name === 'wing_L_folded') {
+        if (n.name === 'wing_L_shoulder') {
           n.rotation.x = 0.16;
           n.rotation.z = -0.14;
-        } else if (n.name === 'wing_R_folded') {
+        } else if (n.name === 'wing_R_shoulder') {
           n.rotation.x = 0.16;
           n.rotation.z = 0.14;
+        } else if (n.name === 'wing_L_mid' || n.name === 'wing_R_mid') {
+          n.rotation.x = 0.10;
+        } else if (n.name === 'wing_L_tip' || n.name === 'wing_R_tip') {
+          n.rotation.x = 0.08;
         } else if (n.name === 'neck_0') {
           n.rotation.x -= 0.22;
         }
       } else if (clip === 'run' || clip === 'attack_charge' || clip === 'attack_pounce') {
         const pulse = 0.08 * Math.sin(t * 7.0);
-        if (n.name === 'wing_L_folded') n.rotation.x = 0.08 + pulse;
-        else if (n.name === 'wing_R_folded') n.rotation.x = 0.08 + pulse;
+        if (n.name === 'wing_L_shoulder' || n.name === 'wing_R_shoulder') n.rotation.x = 0.08 + pulse;
+        else if (n.name === 'wing_L_mid' || n.name === 'wing_R_mid') n.rotation.x = 0.04 + pulse * 0.6;
+        else if (n.name === 'wing_L_tip' || n.name === 'wing_R_tip') n.rotation.x = 0.02 + pulse * 0.4;
       } else if (clip === 'attack_claw_l' && (n.name === 'front_L_upper' || n.name === 'front_L_lower')) {
         n.rotation.x -= 0.78 * Math.abs(Math.sin(t * 6.0));
       } else if (clip === 'attack_claw_r' && (n.name === 'front_R_upper' || n.name === 'front_R_lower')) {
@@ -344,6 +350,19 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(kernel);
+  const partMat = (name, parent, pivot, lo, hi, draw) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    kernel.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+      const rod = (nodes, color) =>
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+          { color, stepsPerSeg: 44 },
+        );
+      draw({ point, rod });
+    });
+  };
 
   const bodySections = axialProfile([
     [-22, 34.5, 6.2, 6.0],
@@ -386,14 +405,13 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 3. SOLID 3-VOXEL-THICK FOLDED DORSAL WINGS TUCKED ALONG -Z (`wing_L_folded`, `wing_R_folded`)
+  // 3. SOLID 3-VOXEL-THICK 3-FOLD DORSAL WINGS TUCKED ALONG -Z (`wing_{L,R}_{shoulder,mid,tip}`)
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const xInner = s < 0 ? -12 : 9;
     const xOuter = s < 0 ? -9 : 12;
-    part(`wing_${side}_folded`, 'torso', [s * 9.5, 42, 8], [s < 0 ? -14 : 8, 35, -26], [s < 0 ? -8 : 14, 52, 12], (draw) => {
-      // Solid 3-vox thick folded wing volume running strictly along -Z (no +/-X spread!)
-      for (let z = -23; z <= 9; z++) {
+    const paintWingSlice = (draw, zStart, zEnd) => {
+      for (let z = zStart; z <= zEnd; z++) {
         const t = (9 - z) / 32; // 0 at shoulder, 1 at rear primary tip
         const yBot = Math.round(37 + t * 5);
         const yTop = Math.round(48 + Math.sin(t * Math.PI) * 3 - t * 4);
@@ -408,6 +426,15 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
           return wingMid(x, y, zz);
         });
       }
+    };
+    part(`wing_${side}_shoulder`, 'torso', [s * 10, 42, 8], [s < 0 ? -14 : 8, 35, -4], [s < 0 ? -8 : 14, 52, 12], (draw) => {
+      paintWingSlice(draw, -2, 9);
+    });
+    part(`wing_${side}_mid`, `wing_${side}_shoulder`, [s * 10, 44, -1], [s < 0 ? -14 : 7, 36, -15], [s < 0 ? -7 : 14, 52, 3], (draw) => {
+      paintWingSlice(draw, -13, 2);
+    });
+    part(`wing_${side}_tip`, `wing_${side}_mid`, [s * 9, 44, -11], [s < 0 ? -13 : 6, 38, -26], [s < 0 ? -6 : 13, 51, -7], (draw) => {
+      paintWingSlice(draw, -23, -8);
     });
   }
 
@@ -423,8 +450,8 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
     );
   });
 
-  // 5. HEAD ([0, 52, 23]): Fierce eagle head, amber eyes, swept plumage & directly sculpted hooked golden beak
-  part('head', 'neck_0', [0, 52, 23], [-7, 48, 17], [7, 63, 38], (draw) => {
+  // 5. HEAD ([0, 52, 23]): Fierce eagle head, amber eyes, swept plumage, feathered ear-tufts & hooked golden beak
+  partMat('head', 'neck_0', [0, 52, 23], [-11, 48, 16], [11, 63, 38], (draw) => {
     draw.rod(
       [
         [0, 52.5, 23.0, 4.8],
@@ -440,13 +467,29 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
       (y >= 60 ? headPlume(x, y, z) : wingMid(x, y, z)),
     );
 
+    // Feathered raptor ear-tufts sculpted directly on head (strictly mirrored L = -X, R = +X)
+    const tuftLen = (isCrested || isVeteran) ? 9.5 : 8.0;
+    for (const s of [-1, 1]) {
+      draw.rod(
+        [
+          [s * 4.5, 56.5, 23.0, 1.3],
+          [s * 6.5, 58.2, 20.5, 1.0],
+          [s * tuftLen, 59.8, 18.0, 0.8],
+        ],
+        (x, y, z) => (z <= 19 ? wingTip(x, y, z) : wingMid(x, y, z)),
+      );
+    }
+
     // Fierce golden-amber raptor eyes under pronounced feathered brow ridge (L = -X, R = +X)
     for (const s of [-1, 1]) {
       const ex = s * 4;
-      draw.point(ex, 55, 27, PAL.eyeAmber);
-      draw.point(ex, 55, 28, PAL.eyePupil);
-      draw.point(ex, 56, 27, PAL.eyeGlint);
-      fillBox(draw, ex - (s > 0 ? 1 : 0), 57, 26, ex + (s < 0 ? 1 : 0), 57, 29, wingMid);
+      fillBox(draw, ex - (s > 0 ? 1 : 0), 57, 26, ex + (s < 0 ? 1 : 0), 57, 29, wingMid, 'eyelid_skin');
+      draw.point(ex, 54, 27, wingMid(ex, 54, 27), 'eyelid_skin');
+      draw.point(ex, 54, 28, wingMid(ex, 54, 28), 'eyelid_skin');
+      draw.point(ex, 55, 26, wingMid(ex, 55, 26), 'eyelid_skin');
+      draw.point(ex, 55, 27, PAL.eyeAmber, 'eye_cornea');
+      draw.point(ex, 55, 28, PAL.eyePupil, 'eye_cornea');
+      draw.point(ex, 56, 27, PAL.eyeGlint, 'eye_cornea');
     }
 
     // Directly voxel-sculpted curved golden hooked eagle beak (upper hook + lower mandible)
@@ -460,22 +503,6 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
     // Lower mandible tucked cleanly under upper beak
     fillBox(draw, -1, 51, 29, 1, 52, 33, beakShade);
   });
-
-  // 6. FEATHERED RAPTOR EAR-TUFTS (`ear_L`, `ear_R`, strictly mirrored L = -X, R = +X)
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const tuftLen = (isCrested || isVeteran) ? 9.5 : 8.0;
-    part(`ear_${side}`, 'head', [s * 4.5, 56.5, 23.0], [s < 0 ? -11 : 4, 55, 16], [s < 0 ? -4 : 11, 63, 25], (draw) => {
-      draw.rod(
-        [
-          [s * 4.5, 56.5, 23.0, 1.3],
-          [s * 6.5, 58.2, 20.5, 1.0],
-          [s * tuftLen, 59.8, 18.0, 0.8],
-        ],
-        (x, y, z) => (z <= 19 ? wingTip(x, y, z) : wingMid(x, y, z)),
-      );
-    });
-  }
 
   // 7. ARTICULATED 3-SEGMENT LION TAIL WITH DARK TUFTED BRUSH (`tail_0..tail_2`)
   part('tail_0', 'pelvis', [0, 35, -22], [-4, 29, -34], [4, 39, -20], (draw) => {
@@ -515,81 +542,107 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const fx = s * 7.8;
+    const shIn = s * 5.8;
 
-    part(`front_${side}_upper`, 'torso', [fx, 32, 13], [fx - 5, 16, 8], [fx + 5, 36, 18], (draw) => {
-      draw.rod(
-        [
-          [fx, 32.5, 13.0, 4.2],
-          [fx, 25.0, 13.5, 3.4],
-          [fx, 18.0, 13.0, 2.8],
-        ],
-        (x, y, z) => (y >= 22 ? wingMid(x, y, z) : headPlume(x, y, z)),
-      );
-    });
+    part(
+      `front_${side}_upper`,
+      'torso',
+      [fx, 32, 13],
+      [Math.floor(Math.min(shIn, fx) - 5), 15, 8],
+      [Math.ceil(Math.max(shIn, fx) + 5), 39, 18],
+      (draw) => {
+        draw.rod(
+          [
+            [shIn, 34.0, 13.0, 3.6],
+            [fx, 32.5, 13.0, 3.9],
+            [fx, 25.0, 13.5, 3.2],
+            [fx, 16.5, 13.0, 2.7],
+          ],
+          (x, y, z) => (y >= 22 ? wingMid(x, y, z) : headPlume(x, y, z)),
+        );
+      },
+    );
 
-    part(`front_${side}_lower`, `front_${side}_upper`, [fx, 18, 13], [fx - 4, 4, 9], [fx + 4, 20, 17], (draw) => {
-      draw.rod(
-        [
-          [fx, 18.0, 13.0, 2.4],
-          [fx, 11.5, 13.5, 2.1],
-          [fx, 5.0, 14.0, 2.0],
-        ],
-        beakGold,
-      );
-    });
-
-    // Splayed golden-scaled eagle talons grounded flat at y = 0 (2-vox thick sole for LOD1)
-    part(`front_${side}_foot`, `front_${side}_lower`, [fx, 5.0, 14.0], [fx - 5, 0, 9], [fx + 5, 7, 23], (draw) => {
-      const ix = Math.round(fx);
-      fillBox(draw, ix - 2, 0, 12, ix + 2, 4, 16, beakGold);
-      // 3 splayed forward eagle toes + curved obsidian talons
-      for (const dx of [-2, 0, 2]) {
-        fillBox(draw, ix + dx, 0, 16, ix + dx, 1, 20, beakGold);
-        fillBox(draw, ix + dx, 0, 20, ix + dx, 1, 22, talonDark);
-      }
-      // Rear hallux talon
-      fillBox(draw, ix, 0, 10, ix, 1, 12, talonDark);
-    });
+    part(
+      `front_${side}_lower`,
+      `front_${side}_upper`,
+      [fx, 18, 13],
+      [Math.floor(fx - 5), 0, 9],
+      [Math.ceil(fx + 5), 23, 23],
+      (draw) => {
+        draw.rod(
+          [
+            [fx, 20.5, 13.0, 2.6],
+            [fx, 18.0, 13.0, 2.4],
+            [fx, 11.5, 13.5, 2.1],
+            [fx, 4.0, 14.0, 2.0],
+          ],
+          beakGold,
+        );
+        // Splayed golden-scaled eagle talons grounded flat at y = 0 (2-vox thick sole for LOD1)
+        const ix = Math.round(fx);
+        fillBox(draw, ix - 2, 0, 12, ix + 2, 6, 16, beakGold);
+        for (const dx of [-2, 0, 2]) {
+          fillBox(draw, ix + dx, 0, 16, ix + dx, 1, 20, beakGold);
+          fillBox(draw, ix + dx, 0, 20, ix + dx, 1, 22, talonDark);
+        }
+        fillBox(draw, ix, 0, 10, ix, 1, 12, talonDark);
+      },
+    );
   }
 
   // 9. HIND LION LEGS & PADDED FELINE PAWS FLUSH AT y = 0 (`L = -X, R = +X`)
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const hx = s * 7.6;
+    const hipIn = s * 5.6;
 
-    part(`hind_${side}_upper`, 'pelvis', [hx, 32, -14], [hx - 5, 16, -20], [hx + 5, 36, -8], (draw) => {
-      draw.rod(
-        [
-          [hx, 32.5, -14.0, 4.6],
-          [hx, 25.0, -13.0, 3.6],
-          [hx, 18.0, -15.5, 2.9],
-        ],
-        bodyFur,
-      );
-    });
+    part(
+      `hind_${side}_upper`,
+      'pelvis',
+      [hx, 32, -14],
+      [Math.floor(Math.min(hipIn, hx) - 5), 15, -20],
+      [Math.ceil(Math.max(hipIn, hx) + 5), 39, -8],
+      (draw) => {
+        draw.rod(
+          [
+            [hipIn, 34.0, -14.0, 3.8],
+            [hx, 32.5, -14.0, 4.2],
+            [hx, 25.0, -13.0, 3.4],
+            [hx, 16.5, -15.5, 2.8],
+          ],
+          bodyFur,
+        );
+      },
+    );
 
-    part(`hind_${side}_lower`, `hind_${side}_upper`, [hx, 18, -15.5], [hx - 4, 4, -20], [hx + 4, 20, -11], (draw) => {
-      draw.rod(
-        [
-          [hx, 18.0, -15.5, 2.7],
-          [hx, 11.5, -16.5, 2.3],
-          [hx, 5.0, -15.0, 2.2],
-        ],
-        bodyFur,
-      );
-    });
-
-    // Padded lion hind paw grounded flat at y = 0 (2-vox thick sole for LOD1 stability)
-    part(`hind_${side}_foot`, `hind_${side}_lower`, [hx, 5.0, -15.0], [hx - 4, 0, -19], [hx + 4, 7, -8], (draw) => {
-      const ix = Math.round(hx);
-      fillBox(draw, ix - 2, 2, -17, ix + 2, 5, -12, bodyFur);
-      fillBox(draw, ix - 2, 0, -17, ix + 2, 1, -10, (x, y, z) =>
-        (y === 0 ? PAL.pawPad : bodyShade(x, y, z)),
-      );
-      for (const dx of [-2, 0, 2]) {
-        draw.point(ix + dx, 0, -9, talonDark(ix + dx, 0, -9));
-      }
-    });
+    part(
+      `hind_${side}_lower`,
+      `hind_${side}_upper`,
+      [hx, 18, -15.5],
+      [Math.floor(hx - 4), 0, -20],
+      [Math.ceil(hx + 4), 23, -8],
+      (draw) => {
+        draw.rod(
+          [
+            [hx, 20.5, -15.5, 2.8],
+            [hx, 18.0, -15.5, 2.7],
+            [hx, 11.5, -16.5, 2.3],
+            [hx, 4.0, -15.0, 2.2],
+          ],
+          bodyFur,
+        );
+        // Padded lion hind paw grounded flat at y = 0 (2-vox thick sole for LOD1 stability)
+        const ix = Math.round(hx);
+        fillBox(draw, ix - 2, 2, -17, ix + 2, 6, -12, bodyFur);
+        fillBox(draw, ix - 2, 0, -17, ix + 2, 1, -10, (x, y, z) =>
+          (y === 0 ? PAL.pawPad : bodyShade(x, y, z)),
+        );
+        for (const dx of [-2, 0, 2]) {
+          draw.point(ix + dx, 0, -9, talonDark(ix + dx, 0, -9));
+        }
+      },
+    );
   }
 
   const handle = kernel.complete();
@@ -753,12 +806,28 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: Object.freeze({
+    pupilShape: 'Round',
+    nocturnalDilate: 0.42,
+    nightGlow: 0.2,
+    moodTint: 'raptor_gold',
+  }),
+  intelligenceTier: 'Low',
+  emergentPrimitives: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
   creatureMeta: Object.freeze({
     rigCategory: 'quadruped',
     sizeTier: 'large',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'griffin',
+    eyeProfile: Object.freeze({
+      pupilShape: 'Round',
+      nocturnalDilate: 0.42,
+      nightGlow: 0.2,
+      moodTint: 'raptor_gold',
+    }),
+    intelligenceTier: 'Low',
+    emergentPrimitives: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
     sockets: SOCKETS,
     colliders: COLLIDERS,
     animateStates: AVAILABLE_ACTIONS,

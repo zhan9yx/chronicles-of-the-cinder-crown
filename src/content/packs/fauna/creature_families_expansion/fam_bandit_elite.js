@@ -112,6 +112,15 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.2,
+  nightGlow: 0.0,
+  moodTint: 'hazel',
+});
+export const INTELLIGENCE_TIER = 'High';
+export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   idle: 'guard',
@@ -206,22 +215,14 @@ function makeBanditShaders(look) {
   const isNight = look.regional === 'night_cloak';
 
   const shadeCloak = (x, y, z) => {
-    const n = hash3(x, y, z);
-    if (isDust) return n > 0.5 ? cloakDustPaint(x, y, z) : leatherMidPaint(x, y, z);
-    if (isNight) return n > 0.5 ? cloakNightPaint(x, y, z) : cloakCharcoalPaint(x, y, z);
-    return n > 0.5 ? cloakCharcoalPaint(x, y, z) : leatherDarkPaint(x, y, z);
+    if (isDust) return cloakDustPaint(x, y, z);
+    if (isNight) return cloakNightPaint(x, y, z);
+    return cloakCharcoalPaint(x, y, z);
   };
 
-  const shadeLeather = (x, y, z) => {
-    const n = hash3(x, y, z);
-    return n > 0.45 ? leatherMidPaint(x, y, z) : leatherDarkPaint(x, y, z);
-  };
+  const shadeLeather = (x, y, z) => leatherMidPaint(x, y, z);
 
-  const shadeIron = (x, y, z, isRivet = false) => {
-    if (isRivet) return brassRivetPaint(x, y, z);
-    const n = hash3(x, y, z);
-    return n > 0.72 ? steelBladePaint(x, y, z) : ironPlatePaint(x, y, z);
-  };
+  const shadeIron = (x, y, z, isRivet = false) => (isRivet ? brassRivetPaint(x, y, z) : ironPlatePaint(x, y, z));
 
   return { shadeCloak, shadeLeather, shadeIron };
 }
@@ -439,7 +440,7 @@ function buildBanditEliteRig(id = ASSET_ID, ctx = {}) {
 
           // Forged iron browband/half-visor across forehead (y = 99..101)
           if (y >= 99 && y <= 101 && z >= 2) {
-            point(x, y, z, shadeIron(x, y, z, Math.abs(x) === 4 || x === 0), 'metallic_forged');
+            point(x, y, z, shadeIron(x, y, z, Math.abs(x) === 4 || x === 0), 1);
           } else if (y <= 95 && z >= 2) {
             // Crimson outlaw face mask covering nose and chin
             point(x, y, z, scarfCrimsonPaint(x, y, z), 1);
@@ -449,10 +450,16 @@ function buildBanditEliteRig(id = ASSET_ID, ctx = {}) {
         }
       }
     }
-    // Sharp eyes peering between crimson mask & forged iron browband
+    // Sharp eyes peering between crimson mask & forged iron browband (Turn 24 eye_cornea / eyelid_skin)
     for (const s of [-1, 1]) {
-      point(s * 3, 97, 10, PAL.eyeWhite, 1);
-      point(s * 3, 97, 11, PAL.eyePupil, 1);
+      for (let dx = -1; dx <= 1; dx++) {
+        point(s * 3 + dx, 96, 10, skinWeatheredPaint, 'eyelid_skin');
+        point(s * 3 + dx, 98, 10, skinWeatheredPaint, 'eyelid_skin');
+      }
+      point(s * 4, 97, 10, skinWeatheredPaint, 'eyelid_skin');
+      point(s * 3, 97, 10, PAL.eyeWhite, 'eye_cornea');
+      point(s * 3, 97, 11, PAL.eyePupil, 'eye_cornea');
+      point(s * 2, 97, 10, PAL.eyeWhite, 'eye_cornea');
     }
 
     // Wide cocked highwayman tricorne captain hat (y = 102..111, x = -13..+13, z = -10..14)
@@ -466,7 +473,7 @@ function buildBanditEliteRig(id = ASSET_ID, ctx = {}) {
           const r = Math.hypot(x, dz);
           if (r <= rMax && (y === 102 || r >= rMax - 2.2)) {
             const isRim = r >= rMax - 1.3;
-            point(x, y, z, isRim ? brassRivetPaint(x, y, z) : leatherDarkPaint(x, y, z), isRim ? 'metallic_forged' : 1);
+            point(x, y, z, isRim ? brassRivetPaint(x, y, z) : leatherDarkPaint(x, y, z), 1);
           }
         }
       }
@@ -771,6 +778,22 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
+  creatureMeta: Object.freeze({
+    rigCategory: 'biped',
+    sizeTier: 'medium',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'bandit',
+    sockets: CREATURE_SOCKETS,
+    colliders: COLLIDERS,
+    animateStates: AVAILABLE_ACTIONS,
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentPrimitives: EMERGENT_PRIMITIVES,
+  }),
   creatureFamily: CREATURE_FAMILY,
   variantMatrix: VARIANT_MATRIX,
   archetype: BANDIT_ELITE_ARCHETYPE,

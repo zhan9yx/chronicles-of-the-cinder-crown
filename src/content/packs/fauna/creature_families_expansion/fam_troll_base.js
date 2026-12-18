@@ -165,7 +165,7 @@ function makeHeadProfile() {
   ]);
 }
 
-function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
+function box(point, x0, y0, z0, x1, y1, z1, colorFn, matKey) {
   const sx = Math.floor(Math.min(x0, x1));
   const ex = Math.ceil(Math.max(x0, x1));
   const sy = Math.floor(Math.min(y0, y1));
@@ -176,7 +176,10 @@ function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
     for (let y = sy; y <= ey; y += 1) {
       for (let z = sz; z <= ez; z += 1) {
         const col = typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn;
-        if (col != null && col !== 0) point(x, y, z, col);
+        if (col != null && col !== 0) {
+          if (matKey !== undefined) point(x, y, z, col, matKey);
+          else point(x, y, z, col);
+        }
       }
     }
   }
@@ -274,15 +277,16 @@ function buildTrollRig(id, ctx = {}) {
   };
 
   const jawHinge = [0, 68, 13];
-  const mouth = oralSculpt(headProfile, {
-    hinge: jawHinge,
-    lip: z => 69.8 - (z - 13) * 0.06,
-    tip: 21,
-    baleen: false,
-    skin: headSkin,
-    gum: pal.oralGumHex,
+  const oralMeta = Object.freeze({
+    back: 14,
+    tip: 22,
+    lipY: 69,
+    throat: 0x3b1822,
     palate: pal.oralPalateHex,
     tongue: pal.oralTongueHex,
+    gum: pal.oralGumHex,
+    teeth: 0xe2d2a0,
+    baleen: false,
   });
 
   const limits = makeLimits();
@@ -295,7 +299,7 @@ function buildTrollRig(id, ctx = {}) {
     { ...ctx, lodLevel },
     {
       lodStep: 2,
-      oral: mouth.meta,
+      oral: oralMeta,
       limits,
       motionFit,
       motionProfile: MOTION_PROFILE,
@@ -305,6 +309,33 @@ function buildTrollRig(id, ctx = {}) {
   );
 
   const part = sculptor({ bone: r.bone });
+  const partMat = (name, parent, pivot, lo, hi, draw) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, matKey = 1) => {
+        if (color != null && color !== 0) g.set(x - a, y - b, z - c, color, matKey);
+      };
+      const rod = (nodes, color) =>
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+          { color, stepsPerSeg: 44 },
+        );
+      const loft = (profile, start, end, shade) => {
+        for (let z = start; z <= end; z += 1) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const col = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (col != null && col !== 0) point(x, y, z, col, 1);
+            }
+          }
+        }
+      };
+      draw({ point, rod, loft });
+    });
+  };
 
   // 1. PELVIS ([0, 34, 0]) - Low-slung heavy hips, tattered marsh-beast hide loincloth & bone trophy
   part('pelvis', 'root', [0, 34, 0], [-15, 22, -12], [15, 43, 13], ({ point, rod }) => {
@@ -360,9 +391,21 @@ function buildTrollRig(id, ctx = {}) {
     rod([[0, 67, 5, 6.2], [0, 70, 8.5, 5.8], [0, 72, 11.0, 5.4]], trollSkin);
   });
 
-  // 4. HEAD ([0, 71, 11]) - Low-Browed Troll Skull, Drooping Hooked Nose & Sunken Amber Eyes
-  part('head', 'neck', [0, 71, 11], [-12, 66, 2], [12, 83, 27], ({ point, rod, loft }) => {
-    loft(headProfile, 3, 21, mouth.upper);
+  // 4. HEAD ([0, 71, 11]) - Low-Browed Troll Skull, Vaulted Palate, Sealed Throat, Hooked Nose & Semantic Amber Eyes
+  partMat('head', 'neck', [0, 71, 11], [-12, 64, 2], [12, 83, 27], ({ point, rod, loft }) => {
+    loft(headProfile, 3, 21, (x, y, z, v) => {
+      if (z >= 15 && Math.abs(x) <= 2) {
+        const vaultY = Math.abs(x) === 0 ? 72 : (Math.abs(x) === 1 ? 71 : 69);
+        if (y < vaultY) return null;
+        if (y === vaultY) return Math.abs(x) === 2 ? pal.oralGumHex : pal.oralPalateHex;
+      }
+      return headSkin(x, y, z, v);
+    });
+
+    // Rear jaw-hinge cheek/throat backing so opening the mandible never exposes a gap
+    box(point, -5, 64, 10, 5, 71, 12, headSkin);
+    // Solid sealed back throat wall closing the open-jaw aperture (z = 13..14, y = 65..72)
+    box(point, -3, 65, 13, 3, 72, 14, oralMeta.throat);
 
     // Prominent drooping hooked troll nose overhanging upper lip (z = 19..25)
     rod(
@@ -374,11 +417,14 @@ function buildTrollRig(id, ctx = {}) {
       (x, y, z) => (y < 71.5 ? pal.hideWart(x, y, z) : primaryHide(x, y, z)),
     );
 
-    // Heavy warty overhanging brow & sunken fierce amber eyes (L = -X, R = +X)
-    box(point, -7, 76, 15, 7, 79, 20, pal.hideDark);
+    // Heavy warty overhanging brow & fierce amber eyes with clear eye_cornea / eyelid_skin separation (L = -X, R = +X)
+    box(point, -7, 77, 15, 7, 79, 20, pal.hideDark);
     for (const s of [-1, 1]) {
-      box(point, s * 4, 74, 17, s * 5, 75, 19, pal.eyeAmber);
-      point(s * 4, 74, 19, pal.pupilDark(s * 4, 74, 19));
+      box(point, s * 3, 76, 18, s * 6, 76, 21, pal.hideDark, 'eyelid_skin');
+      box(point, s * 3, 73, 18, s * 6, 73, 21, pal.hideDark, 'eyelid_skin');
+      box(point, s * 3, 74, 18, s * 5, 75, 21, pal.eyeAmber, 'eye_cornea');
+      point(s * 4, 74, 21, pal.pupilDark(s * 4, 74, 21), 'eye_cornea');
+      point(s * 4, 75, 21, pal.pupilDark(s * 4, 75, 21), 'eye_cornea');
     }
 
     // Damp marsh-moss tufts sprouting on crown
@@ -400,12 +446,22 @@ function buildTrollRig(id, ctx = {}) {
     });
   }
 
-  // 6. HEAVY UNDERBITE LOWER JAW & UPTURNED YELLOWED TUSKS (jaw)
-  part('jaw', 'head', jawHinge, [-10, 62, 11], [10, 76, 25], ({ point, rod, loft }) => {
-    // Solid jutting warty lower mandible (guarantees robust LOD1)
-    box(point, -5, 64, 13, 5, 68, 22, pal.hideDark);
-    box(point, -4, 65, 21, 4, 68, 24, pal.hideWart);
-    loft(headProfile, 13, 21, mouth.lower);
+  // 6. HEAVY UNDERBITE LOWER JAW, CONTOURED TONGUE TROUGH & UPTURNED YELLOWED TUSKS (jaw)
+  part('jaw', 'head', jawHinge, [-10, 62, 13], [10, 76, 25], ({ point, rod }) => {
+    // Solid jutting warty lower mandible with carved tongue trough & gum ridge
+    box(point, -5, 64, 13, 5, 69, 22, (x, y, z) => {
+      const t = (z - 13) / 9;
+      const rx = 5.0 - t * 1.1;
+      if (Math.abs(x) > rx) return null;
+      if (z >= 15 && z <= 21 && Math.abs(x) <= 2) {
+        const topY = Math.abs(x) === 2 ? 69 : (Math.abs(x) === 0 ? 67 : 66);
+        if (y > topY) return null;
+        if (y === topY) return Math.abs(x) === 2 ? pal.oralGumHex : pal.oralTongueHex;
+      }
+      if (y === 69 && Math.abs(x) <= 1) return null;
+      return pal.hideDark(x, y, z);
+    });
+    box(point, -4, 65, 22, 4, 68, 24, pal.hideWart);
 
     // Pair of thick yellowed upturned lower troll tusks flaring upward (L = -X, R = +X)
     const tipY = isBrute ? 74.8 : 73.2;
@@ -640,12 +696,28 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: Object.freeze({
+    pupilShape: 'Round',
+    nocturnalDilate: 0.35,
+    nightGlow: 0.12,
+    moodTint: 'sallow_amber',
+  }),
+  intelligenceTier: 'Medium',
+  emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']),
   creatureMeta: Object.freeze({
     rigCategory: 'biped',
     sizeTier: 'large',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'troll',
+    eyeProfile: Object.freeze({
+      pupilShape: 'Round',
+      nocturnalDilate: 0.35,
+      nightGlow: 0.12,
+      moodTint: 'sallow_amber',
+    }),
+    intelligenceTier: 'Medium',
+    emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']),
     bodyProfile: Object.freeze({
       raceId: ASSET_ID,
       stature: 2.075,

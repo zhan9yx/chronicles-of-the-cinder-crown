@@ -1,0 +1,39 @@
+{
+  "seat": "216B",
+  "title": "Analytical Physics Reference Exporter & Quantitative Measurement Gate",
+  "baselineCommit": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "status": "cloud_verified_pending_host_rust_godot",
+  "fileCount": 4,
+  "files": [
+    {
+      "path": "rust/seed_core/fixtures/native/216b.json",
+      "bytes": 10566,
+      "sha256": "82fbf3d61b4f330b1b3aafc344bd1402caaa7905abc2d1e6746fa4697c9b5318"
+    },
+    {
+      "path": "scripts/engineering/measure-seed-physics.mjs",
+      "bytes": 12527,
+      "sha256": "f8527e019aa1451078e976177a3b8707434a2edceff417babc7d902dcfa685ba"
+    },
+    {
+      "path": "scripts/export/physics-reference.mjs",
+      "bytes": 10556,
+      "sha256": "1a6907390adf49519ffd4adfb777b64c4261f1a2499bb0159325fb8673ed0860"
+    },
+    {
+      "path": "tests/seed-216b.test.js",
+      "bytes": 8006,
+      "sha256": "51f203fcedabdc80dc1db7815beeeb20deab0a2ef49598a75ab790e8756b39da"
+    }
+  ],
+  "cloudVerifiedChecks": [
+    "node_test_8_of_8_pass",
+    "cli_exit_code_check",
+    "cross_review_pass"
+  ],
+  "hostVerificationCommands": [
+    "node scripts/export/physics-reference.mjs",
+    "node --test tests/seed-216b.test.js"
+  ],
+  "crossReviewResult": "PASS (0 defects)"
+}

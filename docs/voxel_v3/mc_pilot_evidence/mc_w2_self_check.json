@@ -1,0 +1,187 @@
+{
+  "wave": "MC-W2",
+  "assignedIds": [
+    "MC-05",
+    "MC-06",
+    "MC-07",
+    "MC-08"
+  ],
+  "checkedIds": [
+    "MC-05",
+    "MC-06",
+    "MC-07",
+    "MC-08"
+  ],
+  "antiDriftParity": true,
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "results": [
+    {
+      "kitId": "MC-05",
+      "entryId": "mc05_three_arch_stone_bridge",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc05_module.js",
+      "pass": true,
+      "errors": [],
+      "warnings": [],
+      "metrics": {
+        "buildMs": 2368,
+        "voxelSizeMeters": 0.0625,
+        "partsCount": 1,
+        "totalVerts": 218900,
+        "totalTris": 109450,
+        "uniqueColors": 3476,
+        "materialKeys": [
+          "ashlar",
+          "stone",
+          "iron",
+          "brass",
+          "emissive_rune"
+        ],
+        "nominalSizeM": [
+          16,
+          12,
+          12
+        ],
+        "actualSizeM": [
+          16,
+          12,
+          12
+        ],
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "fluidContainersCount": 1,
+        "kineticPartsCount": 0
+      }
+    },
+    {
+      "kitId": "MC-06",
+      "entryId": "mc06_double_tier_aqueduct_span",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc06_module.js",
+      "pass": true,
+      "errors": [],
+      "warnings": [],
+      "metrics": {
+        "buildMs": 3226,
+        "voxelSizeMeters": 0.0625,
+        "partsCount": 3,
+        "totalVerts": 347212,
+        "totalTris": 173606,
+        "uniqueColors": 3953,
+        "materialKeys": [
+          "ashlar",
+          "stone",
+          "iron",
+          "timber",
+          "brass"
+        ],
+        "nominalSizeM": [
+          16,
+          6,
+          24
+        ],
+        "actualSizeM": [
+          16,
+          6,
+          24
+        ],
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "fluidContainersCount": 1,
+        "kineticPartsCount": 1
+      }
+    },
+    {
+      "kitId": "MC-07",
+      "entryId": "mc07_terraced_waterwheel_millhouse",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc07_module.js",
+      "pass": true,
+      "errors": [],
+      "warnings": [],
+      "metrics": {
+        "buildMs": 2502,
+        "voxelSizeMeters": 0.0625,
+        "partsCount": 3,
+        "totalVerts": 626904,
+        "totalTris": 313452,
+        "uniqueColors": 6233,
+        "materialKeys": [
+          "stone",
+          "ashlar",
+          "timber",
+          "iron",
+          "brass",
+          "plaster",
+          "tile",
+          "emissive_rune"
+        ],
+        "nominalSizeM": [
+          16,
+          16,
+          14
+        ],
+        "actualSizeM": [
+          16,
+          16,
+          14
+        ],
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "fluidContainersCount": 2,
+        "kineticPartsCount": 2
+      }
+    },
+    {
+      "kitId": "MC-08",
+      "entryId": "mc08_customs_colonnade_hall",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc08_module.js",
+      "pass": true,
+      "errors": [],
+      "warnings": [],
+      "metrics": {
+        "buildMs": 2431,
+        "voxelSizeMeters": 0.0625,
+        "partsCount": 2,
+        "totalVerts": 639732,
+        "totalTris": 319866,
+        "uniqueColors": 4994,
+        "materialKeys": [
+          "ashlar",
+          "plaster",
+          "tile",
+          "timber",
+          "emissive_rune",
+          "brass",
+          "iron",
+          "stone"
+        ],
+        "nominalSizeM": [
+          24,
+          16,
+          14
+        ],
+        "actualSizeM": [
+          24,
+          16,
+          14
+        ],
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "fluidContainersCount": 1,
+        "kineticPartsCount": 0
+      }
+    }
+  ]
+}

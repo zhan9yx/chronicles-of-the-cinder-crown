@@ -1,0 +1,122 @@
+{
+  "wave": "S5-W3",
+  "passed": 9,
+  "total": 9,
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c4_wildlife_pig",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_pig.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "c4_wildlife_red_fox",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_red_fox.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "c4_wildlife_sand_crab",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_sand_crab.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [
+        "info:missing_independent_ears",
+        "info:missing_independent_ears"
+      ],
+      "errors": []
+    },
+    {
+      "id": "c4_wildlife_sheep",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_sheep.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "c4_wildlife_sparrow",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/index.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [
+        "info:missing_independent_ears",
+        "info:missing_independent_ears"
+      ],
+      "errors": []
+    },
+    {
+      "id": "cfam_bat_echo_giant",
+      "packId": "pack_fauna_creature_families_hostiles",
+      "relPath": "src/content/packs/fauna/creature_families_hostiles/fam_bat_giant.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "cfam_bear_mossback_wild",
+      "packId": "pack_fauna_creature_families_core",
+      "relPath": "src/content/packs/fauna/creature_families_core/fam_bear_wild.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "cfam_boar_bramble_wild",
+      "packId": "pack_fauna_creature_families_core",
+      "relPath": "src/content/packs/fauna/creature_families_core/fam_boar_wild.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    },
+    {
+      "id": "cfam_cat_mouser_domestic",
+      "packId": "pack_fauna_creature_families_core",
+      "relPath": "src/content/packs/fauna/creature_families_core/fam_cat_domestic.js",
+      "ok": true,
+      "probeOk": true,
+      "hasMotionFit": true,
+      "eyeProfileOk": true,
+      "emergentOk": true,
+      "probeFindings": [],
+      "errors": []
+    }
+  ]
+}

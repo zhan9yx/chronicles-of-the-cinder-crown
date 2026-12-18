@@ -1,0 +1,429 @@
+{
+  "schemaVersion": 1,
+  "suiteId": "pilot_port_hydro_megacity_stage1_mc01_mc20",
+  "baseCommit": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "generatedAt": "2026-12-18T06:05:39.427Z",
+  "moduleCount": 20,
+  "modules": [
+    {
+      "kitId": "MC-01",
+      "entryId": "mc01_twin_arch_sea_gate",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc01_module.js",
+      "nominalSizeM": [
+        32,
+        16,
+        24
+      ],
+      "actualSizeM": [
+        32,
+        16,
+        24
+      ],
+      "partsCount": 6,
+      "voxelSizeMeters": 0.0625,
+      "totalVerts": 851976,
+      "uniqueColors": 3050,
+      "fluidContainersCount": 0,
+      "kineticPartsCount": 2
+    },
+    {
+      "kitId": "MC-02",
+      "entryId": "mc02_outer_harbor_seawall_segment",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc02_module.js",
+      "nominalSizeM": [
+        16,
+        6,
+        12
+      ],
+      "actualSizeM": [
+        16,
+        6,
+        12
+      ],
+      "partsCount": 1,
+      "voxelSizeMeters": 0.0625,
+      "totalVerts": 169316,
+      "uniqueColors": 3229,
+      "fluidContainersCount": 0,
+      "kineticPartsCount": 0
+    },
+    {
+      "kitId": "MC-03",
+      "entryId": "mc03_single_stage_ship_lock",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc03_module.js",
+      "nominalSizeM": [
+        24,
+        12,
+        10
+      ],
+      "actualSizeM": [
+        24,
+        12,
+        10
+      ],
+      "partsCount": 6,
+      "voxelSizeMeters": 0.0625,
+      "totalVerts": 214644,
+      "uniqueColors": 4862,
+      "fluidContainersCount": 1,
+      "kineticPartsCount": 4
+    },
+    {
+      "kitId": "MC-04",
+      "entryId": "mc04_harbor_crane_and_drydock_berth",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc04_module.js",
+      "nominalSizeM": [
+        16,
+        12,
+        14
+      ],
+      "actualSizeM": [
+        16,
+        12,
+        14
+      ],
+      "partsCount": 2,
+      "voxelSizeMeters": 0.0625,
+      "totalVerts": 209408,
+      "uniqueColors": 4341,
+      "fluidContainersCount": 1,
+      "kineticPartsCount": 1
+    },
+    {
+      "kitId": "MC-05",
+      "entryId": "mc05_three_arch_stone_bridge",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc05_module.js",
+      "nominalSizeM": [
+        16,
+        12,
+        12
+      ],
+      "actualSizeM": [
+        16,
+        12,
+        12
+      ],
+      "partsCount": 1,
+      "voxelSizeMeters": 0.0625,
+      "totalVerts": 218900,
+      "uniqueColors": 3476,
+      "fluidContainersCount": 1,
+      "kineticPartsCount": 0
+    },
+    {
+      "kitId": "MC-06",
+      "entryId": "mc06_double_tier_aqueduct_span",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc06_module.js",
+      "nominalSizeM": [
+        16,
+        6,
+        24
+      ],
+      "actualSizeM": [
+        16,
+        6,
+        24
+      ],
+      "partsCount": 3,
+      "voxelSizeMeters": 0.0625,
+      "totalVerts": 347212,
+      "uniqueColors": 3953,
+      "fluidContainersCount": 1,
+      "kineticPartsCount": 1
+    },
+    {
+      "kitId": "MC-07",
+      "entryId": "mc07_terraced_waterwheel_millhouse",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc07_module.js",
+      "nominalSizeM": [
+        16,
+        16,
+        14
+      ],
+      "actualSizeM": [
+        16,
+        16,
+        14
+      ],
+      "partsCount": 3,
+      "voxelSizeMeters": 0.0625,
+      "totalVerts": 313452,
+      "uniqueColors": 6233,
+      "fluidContainersCount": 2,
+      "kineticPartsCount": 2
+    },
+    {
+      "kitId": "MC-08",
+      "entryId": "mc08_customs_colonnade_hall",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc08_module.js",
+      "nominalSizeM": [
+        24,
+        16,
+        14
+      ],
+      "actualSizeM": [
+        24,
+        16,
+        14
+      ],
+      "partsCount": 2,
+      "voxelSizeMeters": 0.0625,
+      "totalVerts": 639732,
+      "uniqueColors": 4994,
+      "fluidContainersCount": 1,
+      "kineticPartsCount": 0
+    },
+    {
+      "kitId": "MC-09",
+      "entryId": "mc09_grand_processional_stair_spine",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc09_module.js",
+      "nominalSizeM": [
+        14,
+        16,
+        4
+      ],
+      "actualSizeM": [
+        14,
+        16,
+        4
+      ],
+      "partsCount": 1,
+      "voxelSizeMeters": 0.0625,
+      "totalVerts": 101928,
+      "uniqueColors": 3918,
+      "fluidContainersCount": 1,
+      "kineticPartsCount": 0
+    },
+    {
+      "kitId": "MC-10",
+      "entryId": "mc10_switchback_overlook_platform",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc10_module.js",
+      "nominalSizeM": [
+        16,
+        16,
+        8
+      ],
+      "actualSizeM": [
+        16,
+        16,
+        8
+      ],
+      "partsCount": 1,
+      "voxelSizeMeters": 0.0625,
+      "totalVerts": 243940,
+      "uniqueColors": 3633,
+      "fluidContainersCount": 2,
+      "kineticPartsCount": 0
+    },
+    {
+      "kitId": "MC-11",
+      "entryId": "mc11_lower_town_arcaded_shophouse",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc11_module.js",
+      "nominalSizeM": [
+        12,
+        10,
+        12
+      ],
+      "actualSizeM": [
+        12,
+        10,
+        12
+      ],
+      "partsCount": 1,
+      "voxelSizeMeters": 0.0625,
+      "totalVerts": 196556,
+      "uniqueColors": 4105,
+      "fluidContainersCount": 0,
+      "kineticPartsCount": 0
+    },
+    {
+      "kitId": "MC-12",
+      "entryId": "mc12_corner_inn_and_guildhouse",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc12_module.js",
+      "nominalSizeM": [
+        16,
+        16,
+        16
+      ],
+      "actualSizeM": [
+        16,
+        16,
+        16
+      ],
+      "partsCount": 1,
+      "voxelSizeMeters": 0.0625,
+      "totalVerts": 502296,
+      "uniqueColors": 5228,
+      "fluidContainersCount": 1,
+      "kineticPartsCount": 0
+    },
+    {
+      "kitId": "MC-13",
+      "entryId": "mc13_colossal_blind_arcade_retaining_wall",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc13_module.js",
+      "nominalSizeM": [
+        16,
+        6,
+        24
+      ],
+      "actualSizeM": [
+        16,
+        6,
+        24
+      ],
+      "partsCount": 2,
+      "voxelSizeMeters": 0.0625,
+      "totalVerts": 196620,
+      "uniqueColors": 3457,
+      "fluidContainersCount": 1,
+      "kineticPartsCount": 0
+    },
+    {
+      "kitId": "MC-14",
+      "entryId": "mc14_inner_rampart_check_gatehouse",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc14_module.js",
+      "nominalSizeM": [
+        24,
+        16,
+        22
+      ],
+      "actualSizeM": [
+        24,
+        16,
+        22
+      ],
+      "partsCount": 5,
+      "voxelSizeMeters": 0.0625,
+      "totalVerts": 1030012,
+      "uniqueColors": 7509,
+      "fluidContainersCount": 1,
+      "kineticPartsCount": 1
+    },
+    {
+      "kitId": "MC-15",
+      "entryId": "mc15_acropolis_colonnade_plaza",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc15_module.js",
+      "nominalSizeM": [
+        64,
+        48,
+        12
+      ],
+      "actualSizeM": [
+        64,
+        48,
+        12
+      ],
+      "partsCount": 15,
+      "voxelSizeMeters": 0.0625,
+      "totalVerts": 1891592,
+      "uniqueColors": 4680,
+      "fluidContainersCount": 2,
+      "kineticPartsCount": 0
+    },
+    {
+      "kitId": "MC-16",
+      "entryId": "mc16_colonnaded_domed_civic_hall",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc16_module.js",
+      "nominalSizeM": [
+        40,
+        32,
+        36
+      ],
+      "actualSizeM": [
+        40,
+        32,
+        36
+      ],
+      "partsCount": 14,
+      "voxelSizeMeters": 0.0625,
+      "totalVerts": 3540912,
+      "uniqueColors": 9836,
+      "fluidContainersCount": 0,
+      "kineticPartsCount": 0
+    },
+    {
+      "kitId": "MC-17",
+      "entryId": "mc17_twin_belfry_observatory_spire",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc17_module.js",
+      "nominalSizeM": [
+        16,
+        16,
+        44
+      ],
+      "actualSizeM": [
+        16,
+        16,
+        44
+      ],
+      "partsCount": 5,
+      "voxelSizeMeters": 0.0625,
+      "totalVerts": 1069304,
+      "uniqueColors": 12771,
+      "fluidContainersCount": 1,
+      "kineticPartsCount": 2
+    },
+    {
+      "kitId": "MC-18",
+      "entryId": "mc18_eastern_cliffside_keep_citadel",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc18_module.js",
+      "nominalSizeM": [
+        48,
+        40,
+        32
+      ],
+      "actualSizeM": [
+        48,
+        40,
+        32
+      ],
+      "partsCount": 30,
+      "voxelSizeMeters": 0.0625,
+      "totalVerts": 1831412,
+      "uniqueColors": 8436,
+      "fluidContainersCount": 1,
+      "kineticPartsCount": 1
+    },
+    {
+      "kitId": "MC-19",
+      "entryId": "mc19_high_acropolis_reservoir_sluice",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc19_module.js",
+      "nominalSizeM": [
+        20,
+        20,
+        8
+      ],
+      "actualSizeM": [
+        20,
+        20,
+        8
+      ],
+      "partsCount": 6,
+      "voxelSizeMeters": 0.0625,
+      "totalVerts": 198408,
+      "uniqueColors": 4150,
+      "fluidContainersCount": 1,
+      "kineticPartsCount": 2
+    },
+    {
+      "kitId": "MC-20",
+      "entryId": "mc20_outer_ridge_wall_and_farmstead_shell",
+      "relPath": "src/content/packs/buildings_civic/megacity_pilot_kit/mc20_module.js",
+      "nominalSizeM": [
+        32,
+        6,
+        14
+      ],
+      "actualSizeM": [
+        32,
+        6,
+        14
+      ],
+      "partsCount": 2,
+      "voxelSizeMeters": 0.0625,
+      "totalVerts": 293540,
+      "uniqueColors": 6935,
+      "fluidContainersCount": 0,
+      "kineticPartsCount": 0
+    }
+  ]
+}

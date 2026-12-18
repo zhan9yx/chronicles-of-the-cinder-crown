@@ -1,0 +1,46 @@
+{
+  "seat": "211B",
+  "title": "Atomic Collision Swap & Destruction Scene",
+  "baselineCommit": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "status": "cloud_verified_pending_host_rust_godot",
+  "fileCount": 5,
+  "files": [
+    {
+      "path": "godot/scripts/collision_swap.gd",
+      "bytes": 24071,
+      "sha256": "0b93d12d116cb7ccb148e36a711c8ec82177bd9f7e332bc0a1fe922542f25f26"
+    },
+    {
+      "path": "godot/scripts/destruction_scene.gd",
+      "bytes": 10972,
+      "sha256": "8a4549866e2cc0ff38d9cb9d711e9e4d6b60c259fbbde6c4a0e5abdd6ef0297a"
+    },
+    {
+      "path": "godot/tests/live_211b.gd",
+      "bytes": 5924,
+      "sha256": "ed6c1fc0bff4316e993ec0e4831a37931364acd04461db89ec4d5c752e07975e"
+    },
+    {
+      "path": "godot/tests/wp_211b.gd",
+      "bytes": 15042,
+      "sha256": "af97e6a92a2f65d4ea3c5bd1f5bcc144513e8f2e68342821039f763013ddb0f1"
+    },
+    {
+      "path": "rust/seed_gdext/src/terrain_edits_node.rs",
+      "bytes": 14940,
+      "sha256": "cdda661b88b1ee2489dac83748f37622e5d5fc24eb59b8e3761cb0705cc5d673"
+    }
+  ],
+  "cloudVerifiedChecks": [
+    "static_rust_gdext_audit",
+    "static_gdscript_audit",
+    "write_lock",
+    "cross_review_pass"
+  ],
+  "hostVerificationCommands": [
+    "cargo build --manifest-path rust/Cargo.toml -p seed_gdext",
+    "godot --headless --path godot --script res://tests/wp_211b.gd",
+    "godot --path godot --script res://tests/live_211b.gd -- --case 211b"
+  ],
+  "crossReviewResult": "PASS (0 defects)"
+}

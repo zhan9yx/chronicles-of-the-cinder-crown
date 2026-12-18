@@ -1,0 +1,336 @@
+{
+  "wave": "E4-W2",
+  "baselineSha": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "packId": "pack_fauna_creature_families_expansion",
+  "total": 8,
+  "passed": 8,
+  "failed": 0,
+  "antiDriftPass": true,
+  "results": [
+    {
+      "id": "cfam_dryad_base",
+      "familyId": "dryad",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_dryad_base.js",
+      "ok": true,
+      "boneCount": 19,
+      "drawCalls": 20,
+      "solidVoxels": 20004,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "Round",
+        "nocturnalDilate": 0.3,
+        "nightGlow": 0.25,
+        "moodTint": "emerald_dew"
+      },
+      "intelligenceTier": "High",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "dance",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 20,
+        "solidVoxels": 20004
+      },
+      "errors": [],
+      "warnings": [
+        "mount:LOD0:conflicting_joint_limits:head",
+        "mount:LOD0:conflicting_joint_limits:neck_0",
+        "mount:LOD0:conflicting_joint_limits:torso",
+        "mount:LOD1:conflicting_joint_limits:head",
+        "mount:LOD1:conflicting_joint_limits:neck_0",
+        "mount:LOD1:conflicting_joint_limits:torso"
+      ]
+    },
+    {
+      "id": "cfam_dryad_elite",
+      "familyId": "dryad",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_dryad_elite.js",
+      "ok": true,
+      "boneCount": 20,
+      "drawCalls": 21,
+      "solidVoxels": 35883,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "Round",
+        "nocturnalDilate": 0.3,
+        "nightGlow": 0.25,
+        "moodTint": "emerald_dew"
+      },
+      "intelligenceTier": "High",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "dance",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 21,
+        "solidVoxels": 35883
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cfam_fire_elemental_base",
+      "familyId": "fire_elemental",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_fire_elemental_base.js",
+      "ok": true,
+      "boneCount": 13,
+      "drawCalls": 23,
+      "solidVoxels": 23646,
+      "materialKeys": [
+        "emissive_rune",
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel",
+        "translucent_crystal"
+      ],
+      "eyeProfile": {
+        "pupilShape": "GlowingCore",
+        "nocturnalDilate": 0,
+        "nightGlow": 0.95,
+        "moodTint": "solar_flame"
+      },
+      "intelligenceTier": "Instinct",
+      "emergentPrimitives": [
+        "doze",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 23,
+        "solidVoxels": 23646
+      },
+      "errors": [],
+      "warnings": [
+        "mount:LOD0:conflicting_joint_limits:head",
+        "mount:LOD0:conflicting_joint_limits:neck_0",
+        "mount:LOD0:conflicting_joint_limits:tail_0",
+        "mount:LOD0:conflicting_joint_limits:tail_1",
+        "mount:LOD0:conflicting_joint_limits:torso",
+        "mount:LOD1:conflicting_joint_limits:head",
+        "mount:LOD1:conflicting_joint_limits:neck_0",
+        "mount:LOD1:conflicting_joint_limits:tail_0",
+        "mount:LOD1:conflicting_joint_limits:tail_1",
+        "mount:LOD1:conflicting_joint_limits:torso"
+      ]
+    },
+    {
+      "id": "cfam_fire_elemental_elite",
+      "familyId": "fire_elemental",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_fire_elemental_elite.js",
+      "ok": true,
+      "boneCount": 12,
+      "drawCalls": 23,
+      "solidVoxels": 53834,
+      "materialKeys": [
+        "emissive_rune",
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel",
+        "metallic_forged",
+        "translucent_crystal"
+      ],
+      "eyeProfile": {
+        "pupilShape": "GlowingCore",
+        "nocturnalDilate": 0,
+        "nightGlow": 0.95,
+        "moodTint": "solar_flame"
+      },
+      "intelligenceTier": "Instinct",
+      "emergentPrimitives": [
+        "doze",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 23,
+        "solidVoxels": 53834
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cfam_ghost_base",
+      "familyId": "ghost",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_ghost_base.js",
+      "ok": true,
+      "boneCount": 14,
+      "drawCalls": 23,
+      "solidVoxels": 27422,
+      "materialKeys": [
+        "emissive_rune",
+        "eye_cornea",
+        "eyelid_skin",
+        "opaque_voxel",
+        "translucent_crystal"
+      ],
+      "eyeProfile": {
+        "pupilShape": "GlowingCore",
+        "nocturnalDilate": 0,
+        "nightGlow": 0.88,
+        "moodTint": "spectral_cyan"
+      },
+      "intelligenceTier": "Instinct",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 23,
+        "solidVoxels": 27422
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cfam_ghost_elite",
+      "familyId": "ghost",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_ghost_elite.js",
+      "ok": true,
+      "boneCount": 15,
+      "drawCalls": 19,
+      "solidVoxels": 47946,
+      "materialKeys": [
+        "emissive_rune",
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel",
+        "metallic_forged",
+        "translucent_crystal"
+      ],
+      "eyeProfile": {
+        "pupilShape": "GlowingCore",
+        "nocturnalDilate": 0,
+        "nightGlow": 0.88,
+        "moodTint": "spectral_cyan"
+      },
+      "intelligenceTier": "Instinct",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 19,
+        "solidVoxels": 47946
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cfam_ghoul_base",
+      "familyId": "ghoul",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_ghoul_base.js",
+      "ok": true,
+      "boneCount": 19,
+      "drawCalls": 20,
+      "solidVoxels": 13979,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "GlowingCore",
+        "nocturnalDilate": 0.2,
+        "nightGlow": 0.65,
+        "moodTint": "sickly_jade"
+      },
+      "intelligenceTier": "Instinct",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 20,
+        "solidVoxels": 13979
+      },
+      "errors": [],
+      "warnings": [
+        "mount:LOD0:conflicting_joint_limits:head",
+        "mount:LOD0:conflicting_joint_limits:neck_0",
+        "mount:LOD0:conflicting_joint_limits:torso",
+        "mount:LOD1:conflicting_joint_limits:head",
+        "mount:LOD1:conflicting_joint_limits:neck_0",
+        "mount:LOD1:conflicting_joint_limits:torso"
+      ]
+    },
+    {
+      "id": "cfam_ghoul_elite",
+      "familyId": "ghoul",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_ghoul_elite.js",
+      "ok": true,
+      "boneCount": 20,
+      "drawCalls": 21,
+      "solidVoxels": 36575,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "GlowingCore",
+        "nocturnalDilate": 0.2,
+        "nightGlow": 0.65,
+        "moodTint": "sickly_jade"
+      },
+      "intelligenceTier": "Instinct",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 21,
+        "solidVoxels": 36575
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

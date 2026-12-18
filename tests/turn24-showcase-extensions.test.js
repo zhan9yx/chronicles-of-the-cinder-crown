@@ -20,13 +20,20 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 
 import {
+  CLADE_ACTION_CATALOG,
+  CREATURE_CLADES,
+  CUE_SPEC_REGISTRY,
   CreaturePoseCrossfader,
   EXTENDED_EMERGENT_ACTIONS,
   ExtendedCreatureCueDriver,
   INTELLIGENCE_TIERS,
   PUPIL_SHAPES,
+  ShowcaseAnatomicalStabilizer,
   attachLivingEyeController,
+  getCladeShowcaseActions,
+  getCueTiming,
   getEligibleExtendedActions,
+  resolveCreatureClade,
   resolveCreaturePupilShape,
   resolveFamilyIntelligenceTier,
   sampleCreatureEyeState,
@@ -39,6 +46,7 @@ import {
 } from '../src/dev/showcase/SculptedHeroStageRig.js';
 import { buildExpressionPreview } from '../src/dev/showcase/ExpressionPreview.js';
 import { AssetMuseumViewer, convertHandleToThreeGroup } from '../src/dev/assetViewerApp.js';
+import { previewTiming } from '../src/dev/MotionPreview.js';
 import { StageActionBarController } from '../src/dev/showcase/StageActionBar.js';
 import { packSources, readDescriptor } from '../src/core/asset_runtime/PackSources.js';
 import { pack as REAL_FACE_PACK } from '../src/content/packs/races_classes/race_facial_expressions/index.js';
@@ -370,13 +378,15 @@ test('AssetMuseumViewer integrates Turn-24 extended actions, eye chips, light-pr
   viewer._configurePreview(goblinHandle, false);
   const clipKeys = stageBar.state.items.map((it) => it.clipKey);
   const labels = stageBar.state.items.map((it) => it.label);
-  // All 5 extended emergent keys are present (native `sleep` preserved without duplication, plus 4 appended Turn-24 cues)
-  for (const key of ['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']) {
+  // All 5 extended emergent keys plus goblin clade life/social/combat keys are present without duplication
+  for (const key of ['doze', 'sleep', 'dance', 'tantrum', 'flee_panic', 'loot_rummage', 'cackle_taunt', 'bicker_quarrel', 'cower_beg', 'nimble_stab']) {
     assert.ok(clipKeys.includes(key), `Goblin StageActionBar must include clipKey ${key}`);
   }
-  for (const expected of ['瞌睡', '跳舞', '气急败坏', '落荒而逃']) {
+  for (const expected of ['翻找战利品', '怪笑挑衅', '推搡争吵', '畏缩求饶', '刁钻低刺', '瞌睡', '篝火蹦跳', '气急败坏', '落荒而逃']) {
     assert.ok(labels.includes(expected), `Goblin StageActionBar must include ${expected}`);
   }
+  assert.ok(viewer._anatomicalStabilizer instanceof ShowcaseAnatomicalStabilizer);
+  assert.equal(viewer._curatedClipOverrides.get('attack'), 'nimble_stab');
   const lightToggle = stageBar.state.extraToggles.find((x) => x.id === 't24_eye_lighting');
   const moodToggle = stageBar.state.extraToggles.find((x) => x.id === 't24_eye_mood');
   assert.ok(lightToggle && moodToggle, 'LivingEyeController toggles must appear on StageActionBar');
@@ -403,10 +413,289 @@ test('AssetMuseumViewer integrates Turn-24 extended actions, eye chips, light-pr
   viewer.setLightPreset('moonlight');
   assert.equal(viewer._livingEyeController.getAmbientMode(), 'night');
 
-  // Clearing visual disposes eyes cleanly
+  // Clearing visual disposes eyes and stabilizer cleanly
   viewer._clearActiveVisual();
   assert.equal(viewer._livingEyeController, null);
+  assert.equal(viewer._anatomicalStabilizer, null);
   assert.equal(goblinCv.group.getObjectByName('Turn24LivingEye_L'), undefined);
+});
+
+async function loadCreatureEntriesById(ids) {
+  const want = new Set(ids);
+  const found = new Map();
+  for (const rec of packSources()) {
+    if (found.size === want.size) break;
+    const pack = await readDescriptor(rec);
+    for (const entry of pack.entries || []) {
+      if (want.has(entry.id)) {
+        found.set(entry.id, { entry, packId: rec.packId });
+      }
+    }
+  }
+  return found;
+}
+
+test('All 17 clades + humanoid resolve distinct clade-specific life, social, and combat cues with intelligence gating', () => {
+  assert.equal(CREATURE_CLADES.length, 18);
+
+  const sampleSubjects = [
+    ['cfam_goblin_camp_scavenger', 'goblin', 'loot_rummage', 'nimble_stab'],
+    ['cfam_skeleton_crypt_warden', 'skeleton', 'bone_rattle_idle', 'rigid_hack'],
+    ['cfam_boar_bramble_wild', 'boarfolk_pig', 'snout_root_soil', 'tusk_gore'],
+    ['cfam_wolf_grey_pack', 'wolf', 'pack_howl', 'canid_lunge_bite'],
+    ['cfam_hound_domestic_companion', 'dog', 'play_bow', 'canid_lunge_bite'],
+    ['cfam_cat_mouser_domestic', 'cat', 'paw_lick_groom', 'feline_pounce_rake'],
+    ['c4_wildlife_chicken', 'poultry_waterfowl', 'rooster_crow', 'beak_peck_spur'],
+    ['c4_wildlife_sheep', 'sheep_goat', 'ruminate_cud', 'horn_headbutt'],
+    ['c4_wildlife_sparrow', 'bird_raptor', 'wing_fan_display', 'raptor_talon_dive'],
+    ['cfam_bear_mossback_wild', 'bear', 'bipedal_stand_roar', 'bear_maul'],
+    ['c4_wildlife_deer', 'deer', 'freeze_alert', 'antler_gore'],
+    ['cfam_slime_mire_gel', 'slime', 'gel_breathe_pulse', 'gel_wobble_slam'],
+    ['cfam_spider_cave_weaver', 'spider', 'web_weave', 'venom_fang_strike'],
+    ['c4_wildlife_frog', 'frog', 'throat_sac_croak', 'tongue_snap_lunge'],
+    ['cfam_lizardfolk_marsh_stalker', 'lizardfolk', 'sun_bask_flat', 'tail_whip_sweep'],
+    ['c4_wildlife_cattle', 'horse_cattle', 'standing_doze', 'horn_sweep_charge'],
+    ['cfam_ogre_crag_brute', 'ogre_troll', 'chest_beat_roar', 'colossal_overhead_smash'],
+    ['c2_rc_race_morningstar_human', 'humanoid', 'guard_stand', 'heroic_slash'],
+  ];
+
+  const distinctActionSignatures = new Set();
+  const distinctAttackKeys = new Set();
+
+  for (const [id, expectedClade, expectedLifeKey, expectedCombatKey] of sampleSubjects) {
+    assert.equal(resolveCreatureClade(id), expectedClade, `${id} clade mismatch`);
+    const pack = getCladeShowcaseActions(id, []);
+    assert.equal(pack.clade, expectedClade);
+    const keys = pack.actions.map((a) => a.key);
+    assert.ok(keys.includes(expectedLifeKey), `${expectedClade} missing life/social cue ${expectedLifeKey}`);
+    assert.ok(keys.includes(expectedCombatKey), `${expectedClade} missing combat cue ${expectedCombatKey}`);
+    assert.equal(pack.overrides.get('attack'), expectedCombatKey, `${expectedClade} curated attack mismatch`);
+    assert.ok(keys.length >= 5, `${expectedClade} should expose rich actions (got ${keys.length})`);
+    distinctActionSignatures.add(keys.join(','));
+    distinctAttackKeys.add(expectedCombatKey);
+    for (const k of keys) {
+      assert.ok(CUE_SPEC_REGISTRY[k], `Cue ${k} must exist in CUE_SPEC_REGISTRY`);
+    }
+  }
+
+  // Far beyond the original 5 actions: >= 16 unique clade rosters and >= 15 unique clade attacks
+  assert.ok(distinctActionSignatures.size >= 16, `Expected rich distinct clade rosters, got ${distinctActionSignatures.size}`);
+  assert.ok(distinctAttackKeys.size >= 15, `Expected distinct clade attacks, got ${distinctAttackKeys.size}`);
+
+  // Skeleton strictly forbids dance/tantrum/flee_panic/biting
+  const skelPack = getCladeShowcaseActions('cfam_skeleton_crypt_warden', []);
+  const skelKeys = skelPack.actions.map((a) => a.key);
+  assert.equal(skelKeys.includes('dance'), false);
+  assert.equal(skelKeys.includes('tantrum'), false);
+  assert.equal(skelKeys.includes('flee_panic'), false);
+  assert.equal(skelKeys.some((k) => k.includes('bite')), false);
+
+  // Boarfolk (Medium intelligence) unlocks war_dance whereas wild pig (Low) omits war_dance
+  assert.equal(getCladeShowcaseActions('cfam_boarfolk_raider', []).actions.some((a) => a.key === 'war_dance'), true);
+  assert.equal(getCladeShowcaseActions('c4_wildlife_pig', []).actions.some((a) => a.key === 'war_dance'), false);
+
+  // Cattle must never match cat!
+  assert.equal(resolveCreatureClade('c4_wildlife_cattle'), 'horse_cattle');
+  assert.ok(CLADE_ACTION_CATALOG.horse_cattle.actions.includes('horn_sweep_charge'));
+  assert.ok(CLADE_ACTION_CATALOG.horse_cattle.actions.includes('rear_double_kick'));
+});
+
+test('ShowcaseAnatomicalStabilizer & ExtendedCreatureCueDriver fix idle jitter, joint polarity, bird preen, frog sink, and attack cadence on 9 real built creatures', async () => {
+  const realIds = [
+    'cfam_wolf_grey_pack',
+    'cfam_goblin_camp_scavenger',
+    'c4_wildlife_chicken',
+    'c4_wildlife_sparrow',
+    'c4_wildlife_cattle',
+    'c4_wildlife_frog',
+    'cfam_ogre_crag_brute',
+    'cfam_skeleton_crypt_warden',
+    'cfam_slime_mire_gel',
+  ];
+  const entries = await loadCreatureEntriesById(realIds);
+  assert.equal(entries.size, realIds.length, 'All 9 real benchmark creatures must load');
+
+  const rad2deg = 180 / Math.PI;
+  const measuredWindup = {};
+
+  for (const id of realIds) {
+    const { entry } = entries.get(id);
+    const handle = entry.buildVisual({ lodLevel: 1 });
+    const cv = convertHandleToThreeGroup(handle, false, 1, entry);
+    const subject = { entry, handle };
+    const cf = new CreaturePoseCrossfader(cv.group, 0.22);
+    const stab = new ShowcaseAnatomicalStabilizer(cv.group, subject);
+    const driver = new ExtendedCreatureCueDriver(cv.group, cf, subject);
+    const cladePack = getCladeShowcaseActions(subject, []);
+
+    try {
+      // 1. IDLE leg jitter <= 3 deg and 0 mid-idle knee sign flips across all 9 real creatures
+      const legStats = new Map();
+      for (let i = 0; i <= 60; i += 1) {
+        const t = i * 0.05;
+        handle.animate(t, 'idle', previewTiming(handle, 'idle', t));
+        if (!handle.rigSchema) cv.syncPose?.();
+        stab.stabilize('idle', 0.05, t);
+        cv.group.traverse((n) => {
+          if (n === cv.group || n.isMesh || !n.name || !/^leg_/.test(n.name)) return;
+          let st = legStats.get(n.name);
+          if (!st) {
+            st = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity, flips: 0, last: 0 };
+            legStats.set(n.name, st);
+          }
+          const rx = n.rotation.x * rad2deg;
+          const rz = n.rotation.z * rad2deg;
+          st.minX = Math.min(st.minX, rx);
+          st.maxX = Math.max(st.maxX, rx);
+          st.minZ = Math.min(st.minZ, rz);
+          st.maxZ = Math.max(st.maxZ, rz);
+          const sgn = rx > 0.5 ? 1 : rx < -0.5 ? -1 : 0;
+          if (sgn !== 0) {
+            if (st.last !== 0 && st.last !== sgn) st.flips += 1;
+            st.last = sgn;
+          }
+        });
+      }
+      for (const [boneName, st] of legStats.entries()) {
+        const span = Math.max(st.maxX - st.minX, st.maxZ - st.minZ);
+        assert.ok(span <= 3.0, `${id} idle ${boneName} angular range must be <= 3 deg (got ${span.toFixed(2)})`);
+        assert.equal(st.flips, 0, `${id} idle ${boneName} must have 0 mid-idle sign flips`);
+      }
+
+      // 2. Dynamic walk/run anatomical polarity & grounded wing-wrist clamp
+      for (const clip of ['walk', 'run']) {
+        cf.restoreRestPose();
+        for (let i = 0; i <= 50; i += 1) {
+          const t = i * 0.05;
+          handle.animate(t, clip, previewTiming(handle, clip, t));
+          if (!handle.rigSchema) cv.syncPose?.();
+          stab.stabilize(clip, 0.05, t);
+
+          const armLL = cv.group.getObjectByName('arm_L_lower');
+          const armRL = cv.group.getObjectByName('arm_R_lower');
+          if (armLL) assert.ok(armLL.rotation.x <= 0.05, `${id} ${clip} arm_L_lower must not bend backward (got ${armLL.rotation.x})`);
+          if (armRL) assert.ok(armRL.rotation.x <= 0.05, `${id} ${clip} arm_R_lower must not bend backward (got ${armRL.rotation.x})`);
+
+          if (id === 'c4_wildlife_chicken') {
+            const lLo = cv.group.getObjectByName('leg_L_lower');
+            const rLo = cv.group.getObjectByName('leg_R_lower');
+            if (lLo) assert.ok(lLo.rotation.x <= 0.05, `chicken ${clip} leg_L_lower must bend backward (got ${lLo.rotation.x})`);
+            if (rLo) assert.ok(rLo.rotation.x <= 0.05, `chicken ${clip} leg_R_lower must bend backward (got ${rLo.rotation.x})`);
+          }
+
+          if (handle.archetype === 'quadruped') {
+            for (const hindName of ['leg_BL_lower', 'leg_BR_lower']) {
+              const b = cv.group.getObjectByName(hindName);
+              if (b) assert.ok(b.rotation.x <= 0.08, `${id} ${clip} ${hindName} must not whiplash forward (got ${b.rotation.x})`);
+            }
+            for (const frontName of ['leg_FL_lower', 'leg_FR_lower']) {
+              const b = cv.group.getObjectByName(frontName);
+              if (b) assert.ok(b.rotation.x >= -0.05, `${id} ${clip} ${frontName} must not buckle backward (got ${b.rotation.x})`);
+            }
+          }
+
+          if (handle.archetype === 'avian') {
+            for (const wName of ['wing_L_wrist', 'wing_R_wrist']) {
+              const w = cv.group.getObjectByName(wName);
+              if (w) assert.ok(Math.abs(w.rotation.z) <= 0.95, `${id} ${clip} ${wName} over-folded (got ${w.rotation.z})`);
+            }
+          }
+        }
+      }
+
+      // 3. Bird preen moves wing >= 12 deg, head/neck >= 18 deg, jaw >= 6 deg (when jaw present)
+      if (id === 'c4_wildlife_chicken' || id === 'c4_wildlife_sparrow') {
+        assert.equal(cladePack.overrides.get('preen'), 'preen');
+        cf.restoreRestPose();
+        const wingNode = cv.group.getObjectByName('wing_L_shoulder');
+        const headNode = cv.group.getObjectByName('head');
+        const neckNode = cv.group.getObjectByName('neck') || cv.group.getObjectByName('neck_0');
+        const jawNode = cv.group.getObjectByName('jaw');
+        const restWingQ = wingNode.quaternion.clone();
+        const restHeadQ = headNode.quaternion.clone();
+        const restNeckQ = neckNode.quaternion.clone();
+        let maxWingDeg = 0;
+        let maxHeadNeckDeg = 0;
+        let maxJawDeg = 0;
+        for (let i = 0; i <= 70; i += 1) {
+          const t = i * 0.05;
+          driver.apply('preen', t);
+          stab.stabilize('preen', 0.05, t);
+          maxWingDeg = Math.max(maxWingDeg, wingNode.quaternion.angleTo(restWingQ) * rad2deg);
+          const hn = (headNode.quaternion.angleTo(restHeadQ) + neckNode.quaternion.angleTo(restNeckQ)) * rad2deg;
+          maxHeadNeckDeg = Math.max(maxHeadNeckDeg, hn);
+          if (jawNode) maxJawDeg = Math.max(maxJawDeg, Math.abs(jawNode.rotation.x) * rad2deg);
+        }
+        assert.ok(maxWingDeg >= 12, `${id} preen must lift/unfold wing >= 12 deg (got ${maxWingDeg.toFixed(1)})`);
+        assert.ok(maxHeadNeckDeg >= 18, `${id} preen must bend head/neck >= 18 deg (got ${maxHeadNeckDeg.toFixed(1)})`);
+        if (jawNode) {
+          assert.ok(maxJawDeg >= 6, `${id} preen must nibble beak >= 6 deg (got ${maxJawDeg.toFixed(1)})`);
+        }
+      }
+
+      // 4. Tiny frog (0.12 m) NEVER sinks below -0.20 * H on attack, doze, sleep, or legacy sleep
+      if (id === 'c4_wildlife_frog') {
+        assert.ok(stab.bodyHeightM <= 0.16, `Expected tiny frog height ~0.12m (got ${stab.bodyHeightM})`);
+        cf.restoreRestPose();
+        const base = cv.group.getObjectByName('torso');
+        const restY = base.position.y;
+        const floorLimit = -0.20 * stab.bodyHeightM;
+        for (const cue of ['tongue_snap_lunge', 'doze', 'sleep', 'throat_sac_croak']) {
+          cf.restoreRestPose();
+          for (let i = 0; i <= 40; i += 1) {
+            const t = i * 0.05;
+            driver.apply(cue, t);
+            stab.stabilize(cue, 0.05, t);
+            const dy = base.position.y - restY;
+            assert.ok(dy >= floorLimit, `frog ${cue} sank underground: dy=${dy.toFixed(4)} < ${floorLimit.toFixed(4)}`);
+          }
+        }
+        // Even legacy sleep (which raw-dropped -0.097m = -81% H!) is guarded safely above -0.20 * H
+        cf.restoreRestPose();
+        for (let i = 0; i <= 30; i += 1) {
+          const t = i * 0.05;
+          handle.animate(t, 'sleep', previewTiming(handle, 'sleep', t));
+          stab.stabilize('sleep', 0.05, t);
+          const dy = base.position.y - restY;
+          assert.ok(dy >= floorLimit, `frog legacy sleep sank underground: dy=${dy.toFixed(4)} < ${floorLimit.toFixed(4)}`);
+        }
+      }
+
+      // 5. Cattle horn_sweep_charge keeps jaw closed (never bites or rears backward like a bear)
+      if (id === 'c4_wildlife_cattle') {
+        const jaw = cv.group.getObjectByName('jaw');
+        const pelvis = cv.group.getObjectByName('pelvis');
+        cf.restoreRestPose();
+        for (let i = 0; i <= 40; i += 1) {
+          const t = i * 0.04;
+          driver.apply('horn_sweep_charge', t);
+          stab.stabilize('horn_sweep_charge', 0.04, t);
+          assert.ok(Math.abs(jaw.rotation.x) <= 0.02, `cattle horn_sweep_charge jaw must stay closed (got ${jaw.rotation.x})`);
+          assert.ok(pelvis.rotation.x >= -0.05, `cattle must not rear backward like a bear (got ${pelvis.rotation.x})`);
+        }
+      }
+
+      // 6. Measure curated attack windup cadence for goblin vs ogre comparison
+      const atkKey = cladePack.overrides.get('attack');
+      assert.ok(atkKey && CUE_SPEC_REGISTRY[atkKey], `${id} must have curated attack cue`);
+      measuredWindup[id] = driver.getCueTiming(atkKey).windupSec;
+    } finally {
+      driver.dispose();
+      stab.dispose();
+      cf.dispose();
+      cv.dispose();
+      handle.dispose?.();
+    }
+  }
+
+  // Ogre heavy overhead smash windup must be visibly slower than goblin nimble stab (>= 1.45x)
+  const ratio = measuredWindup.cfam_ogre_crag_brute / measuredWindup.cfam_goblin_camp_scavenger;
+  assert.ok(
+    ratio >= 1.45,
+    `Ogre attack windup (${measuredWindup.cfam_ogre_crag_brute}s) must be >= 1.45x slower than goblin (${measuredWindup.cfam_goblin_camp_scavenger}s), got ${ratio.toFixed(2)}x`
+  );
+  // Also confirm standalone getCueTiming preserves >= 1.45x weight separation
+  assert.ok(getCueTiming('colossal_overhead_smash', 1.4).windupSec / getCueTiming('nimble_stab', 0.9).windupSec >= 1.45);
 });
 
 test('SculptedHeroStageRig & ExpressionPreview: non-cube <=0.018m hero head, 3 archetypes, bone-segmented clothing, zero leaks', async () => {

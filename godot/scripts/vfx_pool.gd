@@ -1,6 +1,19 @@
 class_name VfxPool
 extends Node3D
 
+## Seat 213B: Forward+ Depth-Soft VFX Particle Pool (Godot 4.7)
+## - Backward-compatible with M1 VfxPool (vertical_slice_main.gd).
+## - Fixes the known 1-RID leak (DummyShaderE / ParticlesShaderRD) on exit by
+##   eliminating ParticleProcessMaterial, using custom ShaderMaterial pipelines
+##   (seed_particles.gdshader + seed_soft_particle.gdshader), and executing an
+##   idempotent teardown on shutdown(), _exit_tree(), and NOTIFICATION_PREDELETE.
+## - Supports priority preemption when full, zero stale trail on slot reuse,
+##   and RTX 30-series quality tiers (low/medium/high/ultra).
+
+const SOFT_PARTICLE_SHADER_PATH: String = "res://shaders/seed_soft_particle.gdshader"
+const PROCESS_PARTICLE_SHADER_PATH: String = "res://shaders/seed_particles.gdshader"
+
+# M1 backward-compatible legacy effect kinds
 const EFFECT_KINDS: Array = [
 	"hit_spark",
 	"fire_burst",
@@ -10,13 +23,49 @@ const EFFECT_KINDS: Array = [
 	"heal_mote",
 ]
 
+# M2 Wave 213 dedicated effect routes
+const ROUTE_KINDS: Array = [
+	"splash",
+	"wave_break",
+	"mist_spray",
+	"steam",
+	"foam",
+	"sparks",
+	"flame",
+	"ice_shards",
+	"dust",
+	"rain_snow",
+	"spell",
+	"hit_impact",
+]
+
+# RTX 30-series quality tiers -> particle density multiplier
+const QUALITY_DENSITY_MULTIPLIERS: Dictionary = {
+	"low": 0.35,
+	"medium": 0.65,
+	"high": 1.0,
+	"ultra": 1.4,
+}
+
 @export var pool_size_per_kind: int = 6
+@export var max_total_slots: int = 48
+@export var quality_tier: String = "high"
 
 var _pools: Dictionary = {}
 var _cursors: Dictionary = {}
+var _slot_records: Dictionary = {}
 var _shared_meshes: Dictionary = {}
-var _shared_materials: Dictionary = {}
+var _shared_process_materials: Dictionary = {}
+var _shared_draw_materials: Dictionary = {}
+var _soft_shader: Shader = null
+var _process_shader: Shader = null
+
 var _initialized: bool = false
+var _is_shut_down: bool = false
+var _next_slot_id: int = 1
+var _spawn_seq: int = 0
+var _eviction_count: int = 0
+var _reuse_count: int = 0
 
 
 func _ready() -> void:
@@ -24,71 +73,316 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	cleanup()
+	shutdown()
 
 
-func spawn_effect(kind: String, world_pos: Vector3, scale_factor: float = 1.0) -> bool:
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		shutdown()
+
+
+func is_supported_kind(kind: String) -> bool:
+	return EFFECT_KINDS.has(kind) or ROUTE_KINDS.has(kind)
+
+
+func set_quality_tier(tier: String) -> String:
+	var normalized: String = tier.strip_edges().to_lower()
+	if not QUALITY_DENSITY_MULTIPLIERS.has(normalized):
+		normalized = "high"
+	quality_tier = normalized
+	_rescale_allocated_slots()
+	return quality_tier
+
+
+func get_quality_tier() -> String:
+	return quality_tier
+
+
+func get_density_multiplier(tier: String = "") -> float:
+	var key: String = quality_tier if tier.is_empty() else tier.strip_edges().to_lower()
+	return float(QUALITY_DENSITY_MULTIPLIERS.get(key, 1.0))
+
+
+func get_effective_particle_amount(kind: String, energy: float = 1.0) -> int:
+	var spec: Dictionary = _get_effect_spec(kind)
+	var base_amount: int = int(spec["amount"])
+	var energy_scale: float = clampf(0.65 + maxf(energy, 0.0) * 0.35, 0.5, 2.2)
+	var density_mult: float = get_density_multiplier()
+	return maxi(1, int(round(float(base_amount) * energy_scale * density_mult)))
+
+
+func prewarm_kind(kind: String, slot_count: int = -1) -> int:
 	_ensure_initialized()
-	if not _pools.has(kind):
+	if not is_supported_kind(kind):
+		return 0
+	var target: int = maxi(pool_size_per_kind, 1) if slot_count <= 0 else slot_count
+	var allocated: int = 0
+	var list: Array = _get_or_create_kind_list(kind)
+	while list.size() < target and _get_total_allocated_slots() < maxi(max_total_slots, 1):
+		var slot_id: int = _allocate_slot(kind)
+		if slot_id <= 0:
+			break
+		allocated += 1
+	return allocated
+
+
+## M1 backward-compatible API used by vertical_slice_main.gd and legacy callers.
+func spawn_effect(kind: String, world_pos: Vector3, scale_factor: float = 1.0) -> bool:
+	if not is_supported_kind(kind):
 		return false
+	var res: Dictionary = spawn_routed_effect(
+		kind,
+		world_pos,
+		Vector3.UP,
+		Vector3.ZERO,
+		clampf(scale_factor, 0.2, 4.0),
+		50,
+		-1,
+		0.0
+	)
+	return bool(res.get("ok", false))
 
-	var pool_list: Array = _pools[kind] as Array
-	if pool_list.is_empty():
-		return false
 
-	var chosen: GPUParticles3D = null
-	var count: int = pool_list.size()
-	var start_cursor: int = int(_cursors.get(kind, 0)) % count
+## M2 routed spawn with priority preemption, zero stale trail on reuse, and
+## RTX 30-series density scaling.
+func spawn_routed_effect(
+	kind: String,
+	world_pos: Vector3,
+	normal: Vector3,
+	velocity: Vector3,
+	energy: float,
+	priority: int,
+	event_id: int,
+	age: float = 0.0
+) -> Dictionary:
+	_ensure_initialized()
+	if not is_supported_kind(kind):
+		return {"ok": false, "reason": "unsupported_kind", "kind": kind}
 
-	for offset in range(count):
-		var idx: int = (start_cursor + offset) % count
-		var candidate_val: Variant = pool_list[idx]
-		if candidate_val is GPUParticles3D and is_instance_valid(candidate_val):
-			var candidate: GPUParticles3D = candidate_val as GPUParticles3D
-			if not candidate.emitting:
-				chosen = candidate
+	var chosen_slot_id: int = -1
+	var reused: bool = false
+	var evicted: bool = false
+	var evicted_route: String = ""
+
+	# 1. Prefer an idle slot already belonging to this kind
+	var list: Array = _get_or_create_kind_list(kind)
+	if not list.is_empty():
+		var count: int = list.size()
+		var start_cursor: int = int(_cursors.get(kind, 0)) % count
+		for offset in range(count):
+			var idx: int = (start_cursor + offset) % count
+			var sid: int = int(list[idx])
+			if _is_slot_idle(sid):
+				chosen_slot_id = sid
+				reused = true
 				_cursors[kind] = (idx + 1) % count
 				break
 
-	if chosen == null:
-		var fallback_val: Variant = pool_list[start_cursor]
-		if fallback_val is GPUParticles3D and is_instance_valid(fallback_val):
-			chosen = fallback_val as GPUParticles3D
-			_cursors[kind] = (start_cursor + 1) % count
-		else:
-			return false
+	# 2. Otherwise allocate a fresh slot if under per-kind and global caps
+	var kind_cap: int = maxi(pool_size_per_kind, 1)
+	var global_cap: int = maxi(max_total_slots, 1)
+	if chosen_slot_id < 0 and list.size() < kind_cap and _get_total_allocated_slots() < global_cap:
+		chosen_slot_id = _allocate_slot(kind)
 
-	var clamped_scale: float = maxf(scale_factor, 0.05)
-	if chosen.is_inside_tree():
-		chosen.global_position = world_pos
+	# 3. Pool is full: try priority preemption across all pools
+	if chosen_slot_id < 0:
+		var victim: Dictionary = _find_eviction_victim(kind, priority)
+		if victim.is_empty():
+			return {
+				"ok": false,
+				"reason": "pool_full_lower_priority",
+				"kind": kind,
+				"priority": priority,
+				"evicted": false,
+			}
+		chosen_slot_id = int(victim["slot_id"])
+		evicted_route = str(victim["kind"])
+		evicted = true
+		reused = true
+		_eviction_count += 1
+		if evicted_route != kind:
+			_reassign_slot_kind(chosen_slot_id, evicted_route, kind)
+
+	if chosen_slot_id < 0 or not _slot_records.has(chosen_slot_id):
+		return {"ok": false, "reason": "slot_allocation_failed", "kind": kind}
+
+	var rec: Dictionary = _slot_records[chosen_slot_id] as Dictionary
+	var p_val: Variant = rec.get("node", null)
+	if not (p_val is GPUParticles3D) or not is_instance_valid(p_val):
+		return {"ok": false, "reason": "invalid_particle_node", "kind": kind}
+
+	var p: GPUParticles3D = p_val as GPUParticles3D
+	var particle_amount: int = get_effective_particle_amount(kind, energy)
+	var clamped_scale: float = clampf(0.75 + maxf(energy, 0.0) * 0.25, 0.25, 3.0)
+	var safe_normal: Vector3 = normal.normalized() if normal.length_squared() > 1e-6 else Vector3.UP
+
+	# Zero stale trail reset: halt emission, wipe transform/scale, update uniforms, restart()
+	p.emitting = false
+	p.transform = Transform3D.IDENTITY
+	p.scale = Vector3(clamped_scale, clamped_scale, clamped_scale)
+	if p.is_inside_tree():
+		p.global_position = world_pos
 	else:
-		chosen.position = world_pos
-	chosen.scale = Vector3(clamped_scale, clamped_scale, clamped_scale)
-	chosen.restart()
-	chosen.emitting = true
+		p.position = world_pos
+	p.amount = particle_amount
+	_apply_event_uniforms(kind, safe_normal, velocity, energy, age)
+	p.restart()
+	p.emitting = true
+
+	_spawn_seq += 1
+	if reused:
+		_reuse_count += 1
+
+	rec["kind"] = kind
+	rec["active"] = true
+	rec["priority"] = priority
+	rec["event_id"] = event_id
+	rec["spawn_seq"] = _spawn_seq
+	rec["position"] = world_pos
+	rec["normal"] = safe_normal
+	rec["velocity"] = velocity
+	rec["energy"] = energy
+	rec["age"] = maxf(age, 0.0)
+	rec["particle_amount"] = particle_amount
+	rec["stale_trail_cleared"] = true
+	rec["reuse_count"] = int(rec.get("reuse_count", 0)) + (1 if reused else 0)
+	_slot_records[chosen_slot_id] = rec
+
+	return {
+		"ok": true,
+		"slot_id": chosen_slot_id,
+		"kind": kind,
+		"particle_amount": particle_amount,
+		"quality_tier": quality_tier,
+		"density_multiplier": get_density_multiplier(),
+		"reused": reused,
+		"evicted": evicted,
+		"evicted_route": evicted_route,
+		"stale_trail_cleared": true,
+		"slot_position": world_pos,
+		"slot_velocity": velocity,
+		"slot_normal": safe_normal,
+	}
+
+
+func mark_slot_idle(slot_id: int) -> bool:
+	if not _slot_records.has(slot_id):
+		return false
+	var rec: Dictionary = _slot_records[slot_id] as Dictionary
+	var p_val: Variant = rec.get("node", null)
+	if p_val is GPUParticles3D and is_instance_valid(p_val):
+		var p: GPUParticles3D = p_val as GPUParticles3D
+		p.emitting = false
+		p.restart()
+	rec["active"] = false
+	_slot_records[slot_id] = rec
 	return true
 
 
+func mark_all_idle() -> void:
+	for sid in _slot_records.keys():
+		mark_slot_idle(int(sid))
+
+
+func get_slot_record(slot_id: int) -> Dictionary:
+	if not _slot_records.has(slot_id):
+		return {}
+	var rec: Dictionary = _slot_records[slot_id] as Dictionary
+	var copy_rec: Dictionary = rec.duplicate()
+	copy_rec.erase("node")
+	return copy_rec
+
+
+func get_slot_node(slot_id: int) -> GPUParticles3D:
+	if not _slot_records.has(slot_id):
+		return null
+	var rec: Dictionary = _slot_records[slot_id] as Dictionary
+	var p_val: Variant = rec.get("node", null)
+	if p_val is GPUParticles3D and is_instance_valid(p_val):
+		return p_val as GPUParticles3D
+	return null
+
+
+func get_active_rid_holder_count() -> int:
+	var count: int = 0
+	for sid in _slot_records.keys():
+		var rec: Dictionary = _slot_records[sid] as Dictionary
+		var p_val: Variant = rec.get("node", null)
+		if p_val is GPUParticles3D and is_instance_valid(p_val):
+			count += 1
+	count += _shared_meshes.size()
+	count += _shared_process_materials.size()
+	count += _shared_draw_materials.size()
+	if _soft_shader != null:
+		count += 1
+	if _process_shader != null:
+		count += 1
+	return count
+
+
+## Backward-compatible M1 alias for shutdown().
 func cleanup() -> void:
-	var keys: Array = _pools.keys()
-	for raw_kind in keys:
-		var pool_val: Variant = _pools[raw_kind]
-		if pool_val is Array:
-			var pool_list: Array = pool_val as Array
-			for item in pool_list:
-				if item is GPUParticles3D and is_instance_valid(item):
-					var p: GPUParticles3D = item as GPUParticles3D
-					p.emitting = false
-					p.process_material = null
-					p.draw_pass_1 = null
-					if p.get_parent() != null:
-						p.get_parent().remove_child(p)
-					p.free()
+	shutdown()
+
+
+## Mandatory 1-RID leak fix: idempotently stops and frees every GPUParticles3D
+## node, clears process_material / material_override / draw_pass_1, detaches
+## ShaderMaterial shaders and PrimitiveMesh materials, and drops all references
+## so 0 ParticleProcessMaterial / ParticlesShaderRD / DummyShaderE RIDs leak.
+func shutdown() -> Dictionary:
+	if _is_shut_down and _slot_records.is_empty() and _shared_meshes.is_empty() and _shared_process_materials.is_empty() and _shared_draw_materials.is_empty() and _soft_shader == null and _process_shader == null:
+		return {
+			"active_rid_holders": 0,
+			"total_slots": 0,
+			"total_active": 0,
+		}
+
+	for sid in _slot_records.keys():
+		var rec: Dictionary = _slot_records[sid] as Dictionary
+		var p_val: Variant = rec.get("node", null)
+		if p_val is GPUParticles3D and is_instance_valid(p_val):
+			var p: GPUParticles3D = p_val as GPUParticles3D
+			p.emitting = false
+			p.restart()
+			p.process_material = null
+			p.material_override = null
+			p.material_overlay = null
+			p.draw_pass_1 = null
+			if p.get_parent() != null:
+				p.get_parent().remove_child(p)
+			p.free()
+	_slot_records.clear()
+
+	for raw_kind in _shared_process_materials.keys():
+		var mat_val: Variant = _shared_process_materials[raw_kind]
+		if mat_val is ShaderMaterial:
+			(mat_val as ShaderMaterial).shader = null
+	_shared_process_materials.clear()
+
+	for raw_kind in _shared_draw_materials.keys():
+		var dmat_val: Variant = _shared_draw_materials[raw_kind]
+		if dmat_val is ShaderMaterial:
+			(dmat_val as ShaderMaterial).shader = null
+	_shared_draw_materials.clear()
+
+	for raw_kind in _shared_meshes.keys():
+		var mesh_val: Variant = _shared_meshes[raw_kind]
+		if mesh_val is PrimitiveMesh:
+			(mesh_val as PrimitiveMesh).material = null
+	_shared_meshes.clear()
+
 	_pools.clear()
 	_cursors.clear()
-	_shared_meshes.clear()
-	_shared_materials.clear()
+	_soft_shader = null
+	_process_shader = null
 	_initialized = false
+	_is_shut_down = true
+
+	return {
+		"active_rid_holders": get_active_rid_holder_count(),
+		"total_slots": 0,
+		"total_active": 0,
+	}
 
 
 func get_pool_stats() -> Dictionary:
@@ -96,18 +390,16 @@ func get_pool_stats() -> Dictionary:
 	var total_slots: int = 0
 	var total_active: int = 0
 
-	var keys: Array = _pools.keys()
-	for raw_kind in keys:
+	for raw_kind in _pools.keys():
 		var kind_str: String = str(raw_kind)
 		var pool_list: Array = _pools[raw_kind] as Array
 		var active_count: int = 0
-		for item in pool_list:
+		for sid_val in pool_list:
+			var sid: int = int(sid_val)
 			total_slots += 1
-			if item is GPUParticles3D and is_instance_valid(item):
-				var p: GPUParticles3D = item as GPUParticles3D
-				if p.emitting:
-					active_count += 1
-					total_active += 1
+			if not _is_slot_idle(sid):
+				active_count += 1
+				total_active += 1
 		active_by_kind[kind_str] = active_count
 
 	return {
@@ -116,181 +408,531 @@ func get_pool_stats() -> Dictionary:
 		"total_active": total_active,
 		"active_by_kind": active_by_kind,
 		"registered_kinds": EFFECT_KINDS,
+		"route_kinds": ROUTE_KINDS,
+		"quality_tier": quality_tier,
+		"density_multiplier": get_density_multiplier(),
+		"active_rid_holders": get_active_rid_holder_count(),
+		"eviction_count": _eviction_count,
+		"reuse_count": _reuse_count,
 	}
 
 
 func _ensure_initialized() -> void:
 	if _initialized:
 		return
-	var slots: int = maxi(pool_size_per_kind, 1)
-	for kind in EFFECT_KINDS:
-		var spec: Dictionary = _get_effect_spec(kind)
-		var draw_mesh: BoxMesh = _create_particle_mesh(spec)
-		var proc_mat: ParticleProcessMaterial = _create_process_material(spec)
-		_shared_meshes[kind] = draw_mesh
-		_shared_materials[kind] = proc_mat
-
-		var list: Array = []
-		for i in range(slots):
-			var p: GPUParticles3D = GPUParticles3D.new()
-			p.name = "Vfx_%s_%d" % [kind, i]
-			p.one_shot = true
-			p.emitting = false
-			p.explosiveness = float(spec["explosiveness"])
-			p.amount = int(spec["amount"])
-			p.lifetime = float(spec["lifetime"])
-			p.process_material = proc_mat
-			p.draw_pass_1 = draw_mesh
-			p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(p)
-			list.append(p)
-
-		_pools[kind] = list
-		_cursors[kind] = 0
-
+	_is_shut_down = false
 	_initialized = true
 
 
-func _create_particle_mesh(spec: Dictionary) -> BoxMesh:
-	var cube_size: float = float(spec["cube_size"])
-	var mesh: BoxMesh = BoxMesh.new()
-	mesh.size = Vector3(cube_size, cube_size, cube_size)
+func _ensure_shaders_loaded() -> void:
+	if _soft_shader == null and ResourceLoader.exists(SOFT_PARTICLE_SHADER_PATH):
+		var res_soft: Resource = load(SOFT_PARTICLE_SHADER_PATH)
+		if res_soft is Shader:
+			_soft_shader = res_soft as Shader
+	if _process_shader == null and ResourceLoader.exists(PROCESS_PARTICLE_SHADER_PATH):
+		var res_proc: Resource = load(PROCESS_PARTICLE_SHADER_PATH)
+		if res_proc is Shader:
+			_process_shader = res_proc as Shader
 
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	var base_color: Color = spec["color"] as Color
-	mat.albedo_color = base_color
-	mat.roughness = 0.65
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if bool(spec["emissive"]) else BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	if bool(spec["emissive"]):
-		mat.emission_enabled = true
-		mat.emission = base_color
-		mat.emission_energy_multiplier = float(spec["emission_energy"])
-	mesh.material = mat
+
+func _get_or_create_kind_list(kind: String) -> Array:
+	if not _pools.has(kind):
+		_pools[kind] = []
+		_cursors[kind] = 0
+	return _pools[kind] as Array
+
+
+func _get_total_allocated_slots() -> int:
+	return _slot_records.size()
+
+
+func _is_slot_idle(slot_id: int) -> bool:
+	if not _slot_records.has(slot_id):
+		return true
+	var rec: Dictionary = _slot_records[slot_id] as Dictionary
+	if not bool(rec.get("active", false)):
+		return true
+	var p_val: Variant = rec.get("node", null)
+	if p_val is GPUParticles3D and is_instance_valid(p_val):
+		return not (p_val as GPUParticles3D).emitting
+	return true
+
+
+func _ensure_kind_resources(kind: String) -> void:
+	_ensure_shaders_loaded()
+	var spec: Dictionary = _get_effect_spec(kind)
+	if not _shared_draw_materials.has(kind):
+		_shared_draw_materials[kind] = _create_draw_material(spec)
+	if not _shared_meshes.has(kind):
+		_shared_meshes[kind] = _create_particle_mesh(spec, _shared_draw_materials[kind] as Material)
+	if not _shared_process_materials.has(kind):
+		_shared_process_materials[kind] = _create_process_material(spec)
+
+
+func _allocate_slot(kind: String) -> int:
+	_ensure_kind_resources(kind)
+	var spec: Dictionary = _get_effect_spec(kind)
+	var slot_id: int = _next_slot_id
+	_next_slot_id += 1
+
+	var p: GPUParticles3D = GPUParticles3D.new()
+	p.name = "Vfx_%s_%d" % [kind, slot_id]
+	p.one_shot = true
+	p.emitting = false
+	p.explosiveness = float(spec["explosiveness"])
+	p.amount = get_effective_particle_amount(kind, 1.0)
+	p.lifetime = float(spec["lifetime"])
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.process_material = _shared_process_materials[kind] as Material
+	p.draw_pass_1 = _shared_meshes[kind] as Mesh
+	p.draw_passes = 1
+	add_child(p)
+
+	var list: Array = _get_or_create_kind_list(kind)
+	list.append(slot_id)
+	_pools[kind] = list
+
+	_slot_records[slot_id] = {
+		"slot_id": slot_id,
+		"kind": kind,
+		"node": p,
+		"active": false,
+		"priority": 0,
+		"event_id": -1,
+		"spawn_seq": 0,
+		"position": Vector3.ZERO,
+		"normal": Vector3.UP,
+		"velocity": Vector3.ZERO,
+		"energy": 0.0,
+		"age": 0.0,
+		"particle_amount": p.amount,
+		"stale_trail_cleared": true,
+		"reuse_count": 0,
+	}
+	return slot_id
+
+
+func _find_eviction_victim(incoming_kind: String, incoming_priority: int) -> Dictionary:
+	var best_slot_id: int = -1
+	var best_kind: String = ""
+	var best_priority: int = 1 << 30
+	var best_seq: int = 1 << 30
+
+	# First look for any strictly lower-priority slot across all pools
+	for sid in _slot_records.keys():
+		var rec: Dictionary = _slot_records[sid] as Dictionary
+		var p_prio: int = int(rec.get("priority", 0))
+		var p_seq: int = int(rec.get("spawn_seq", 0))
+		if p_prio < incoming_priority:
+			if p_prio < best_priority or (p_prio == best_priority and p_seq < best_seq):
+				best_priority = p_prio
+				best_seq = p_seq
+				best_slot_id = int(sid)
+				best_kind = str(rec.get("kind", ""))
+
+	if best_slot_id >= 0:
+		return {"slot_id": best_slot_id, "kind": best_kind, "priority": best_priority}
+
+	# If no lower-priority slot exists, allow oldest same-kind slot reuse
+	var same_list: Array = _get_or_create_kind_list(incoming_kind)
+	if not same_list.is_empty():
+		var oldest_sid: int = -1
+		var oldest_seq: int = 1 << 30
+		for sid_val in same_list:
+			var sid: int = int(sid_val)
+			if not _slot_records.has(sid):
+				continue
+			var rec: Dictionary = _slot_records[sid] as Dictionary
+			var p_prio: int = int(rec.get("priority", 0))
+			var p_seq: int = int(rec.get("spawn_seq", 0))
+			if p_prio <= incoming_priority and p_seq < oldest_seq:
+				oldest_seq = p_seq
+				oldest_sid = sid
+		if oldest_sid >= 0:
+			return {"slot_id": oldest_sid, "kind": incoming_kind, "priority": incoming_priority}
+
+	return {}
+
+
+func _reassign_slot_kind(slot_id: int, old_kind: String, new_kind: String) -> void:
+	if _pools.has(old_kind):
+		var old_list: Array = _pools[old_kind] as Array
+		old_list.erase(slot_id)
+		_pools[old_kind] = old_list
+
+	var new_list: Array = _get_or_create_kind_list(new_kind)
+	if not new_list.has(slot_id):
+		new_list.append(slot_id)
+		_pools[new_kind] = new_list
+
+	_ensure_kind_resources(new_kind)
+	var spec: Dictionary = _get_effect_spec(new_kind)
+	var rec: Dictionary = _slot_records[slot_id] as Dictionary
+	var p_val: Variant = rec.get("node", null)
+	if p_val is GPUParticles3D and is_instance_valid(p_val):
+		var p: GPUParticles3D = p_val as GPUParticles3D
+		p.emitting = false
+		p.restart()
+		p.process_material = null
+		p.draw_pass_1 = null
+		p.name = "Vfx_%s_%d" % [new_kind, slot_id]
+		p.explosiveness = float(spec["explosiveness"])
+		p.lifetime = float(spec["lifetime"])
+		p.process_material = _shared_process_materials[new_kind] as Material
+		p.draw_pass_1 = _shared_meshes[new_kind] as Mesh
+		p.draw_passes = 1
+	rec["kind"] = new_kind
+	_slot_records[slot_id] = rec
+
+
+func _rescale_allocated_slots() -> void:
+	for sid in _slot_records.keys():
+		var rec: Dictionary = _slot_records[sid] as Dictionary
+		var kind: String = str(rec.get("kind", "dust"))
+		var energy: float = maxf(float(rec.get("energy", 1.0)), 0.1)
+		var new_amount: int = get_effective_particle_amount(kind, energy)
+		var p_val: Variant = rec.get("node", null)
+		if p_val is GPUParticles3D and is_instance_valid(p_val):
+			(p_val as GPUParticles3D).amount = new_amount
+		rec["particle_amount"] = new_amount
+		_slot_records[sid] = rec
+
+
+func _apply_event_uniforms(kind: String, normal: Vector3, velocity: Vector3, energy: float, age: float) -> void:
+	if not _shared_process_materials.has(kind):
+		return
+	var mat_val: Variant = _shared_process_materials[kind]
+	if not (mat_val is ShaderMaterial):
+		return
+	var smat: ShaderMaterial = mat_val as ShaderMaterial
+	var spec: Dictionary = _get_effect_spec(kind)
+	var speed_boost: float = clampf(velocity.length() * 0.35 + maxf(energy, 0.0) * 0.4, 0.0, 8.0)
+	var emit_dir: Vector3 = normal
+	if velocity.length_squared() > 0.04:
+		emit_dir = (normal * 0.65 + velocity.normalized() * 0.35).normalized()
+	smat.set_shader_parameter("emit_direction", emit_dir)
+	smat.set_shader_parameter("initial_velocity_min", float(spec["vel_min"]) + speed_boost * 0.4)
+	smat.set_shader_parameter("initial_velocity_max", float(spec["vel_max"]) + speed_boost)
+	var decay_rate: float = float(spec.get("foam_decay_rate", 1.4)) + clampf(age * 0.5, 0.0, 2.0)
+	smat.set_shader_parameter("foam_decay_rate", decay_rate)
+
+
+func _create_draw_material(spec: Dictionary) -> Material:
+	if _soft_shader != null:
+		var smat: ShaderMaterial = ShaderMaterial.new()
+		smat.shader = _soft_shader
+		var base_color: Color = spec["color"] as Color
+		var end_color: Color = Color(base_color.r * 0.55, base_color.g * 0.55, base_color.b * 0.55, 0.0)
+		smat.set_shader_parameter("soft_fade_distance", float(spec.get("soft_fade_distance", 0.45)))
+		smat.set_shader_parameter("velocity_stretch", float(spec.get("velocity_stretch", 0.25)))
+		smat.set_shader_parameter("max_stretch", float(spec.get("max_stretch", 3.2)))
+		smat.set_shader_parameter("color_start", base_color)
+		smat.set_shader_parameter("color_end", end_color)
+		smat.set_shader_parameter("emission_energy", float(spec.get("emission_energy", 0.0)))
+		smat.set_shader_parameter("foam_flow_decay", float(spec.get("foam_flow_decay", 0.0)))
+		return smat
+
+	var fallback: StandardMaterial3D = StandardMaterial3D.new()
+	var c: Color = spec["color"] as Color
+	fallback.albedo_color = c
+	fallback.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fallback.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return fallback
+
+
+func _create_particle_mesh(spec: Dictionary, draw_mat: Material) -> QuadMesh:
+	var quad_size: float = float(spec["quad_size"])
+	var mesh: QuadMesh = QuadMesh.new()
+	mesh.size = Vector2(quad_size, quad_size)
+	mesh.material = draw_mat
 	return mesh
 
 
-func _create_process_material(spec: Dictionary) -> ParticleProcessMaterial:
-	var mat: ParticleProcessMaterial = ParticleProcessMaterial.new()
-	mat.direction = spec["direction"] as Vector3
-	mat.spread = float(spec["spread"])
-	mat.initial_velocity_min = float(spec["vel_min"])
-	mat.initial_velocity_max = float(spec["vel_max"])
-	mat.gravity = spec["gravity"] as Vector3
-	mat.scale_min = float(spec["scale_min"])
-	mat.scale_max = float(spec["scale_max"])
-	mat.damping_min = float(spec["damping"])
-	mat.damping_max = float(spec["damping"]) * 1.4
-	return mat
+func _create_process_material(spec: Dictionary) -> Material:
+	if _process_shader != null:
+		var smat: ShaderMaterial = ShaderMaterial.new()
+		smat.shader = _process_shader
+		smat.set_shader_parameter("emit_direction", spec["direction"] as Vector3)
+		smat.set_shader_parameter("spread_rad", deg_to_rad(float(spec["spread"])))
+		smat.set_shader_parameter("initial_velocity_min", float(spec["vel_min"]))
+		smat.set_shader_parameter("initial_velocity_max", float(spec["vel_max"]))
+		smat.set_shader_parameter("gravity", spec["gravity"] as Vector3)
+		smat.set_shader_parameter("scale_min", float(spec["scale_min"]))
+		smat.set_shader_parameter("scale_max", float(spec["scale_max"]))
+		smat.set_shader_parameter("drag", float(spec["damping"]))
+		smat.set_shader_parameter("ground_height", float(spec.get("ground_height", 0.0)))
+		smat.set_shader_parameter("collision_bounce", float(spec.get("collision_bounce", 0.3)))
+		smat.set_shader_parameter("collision_friction", float(spec.get("collision_friction", 0.25)))
+		smat.set_shader_parameter("foam_decay_rate", float(spec.get("foam_decay_rate", 1.4)))
+		smat.set_shader_parameter("base_color", spec["color"] as Color)
+		return smat
+	return null
 
 
 func _get_effect_spec(kind: String) -> Dictionary:
 	match kind:
-		"hit_spark":
+		"splash", "water_splash":
 			return {
-				"amount": 18,
-				"lifetime": 0.28,
-				"explosiveness": 0.95,
-				"cube_size": 0.08,
-				"color": Color(1.0, 0.86, 0.35, 1.0),
-				"emissive": true,
-				"emission_energy": 2.4,
-				"direction": Vector3(0.0, 1.0, 0.0),
-				"spread": 180.0,
-				"vel_min": 3.0,
-				"vel_max": 6.5,
-				"gravity": Vector3(0.0, -9.8, 0.0),
-				"scale_min": 0.5,
-				"scale_max": 1.1,
-				"damping": 2.5,
-			}
-		"fire_burst":
-			return {
-				"amount": 24,
+				"amount": 26,
 				"lifetime": 0.55,
-				"explosiveness": 0.88,
-				"cube_size": 0.14,
-				"color": Color(1.0, 0.38, 0.08, 1.0),
-				"emissive": true,
-				"emission_energy": 2.8,
-				"direction": Vector3(0.0, 1.0, 0.0),
-				"spread": 65.0,
-				"vel_min": 1.8,
-				"vel_max": 4.4,
-				"gravity": Vector3(0.0, 1.6, 0.0),
-				"scale_min": 0.7,
-				"scale_max": 1.4,
-				"damping": 1.4,
-			}
-		"water_splash":
-			return {
-				"amount": 22,
-				"lifetime": 0.52,
 				"explosiveness": 0.92,
-				"cube_size": 0.10,
-				"color": Color(0.45, 0.82, 1.0, 1.0),
-				"emissive": false,
-				"emission_energy": 0.0,
+				"quad_size": 0.22,
+				"color": Color(0.56, 0.86, 1.0, 0.88),
+				"emission_energy": 0.15,
+				"soft_fade_distance": 0.40,
+				"velocity_stretch": 0.35,
+				"foam_flow_decay": 1.2,
+				"foam_decay_rate": 1.5,
 				"direction": Vector3(0.0, 1.0, 0.0),
 				"spread": 58.0,
-				"vel_min": 2.5,
-				"vel_max": 5.2,
-				"gravity": Vector3(0.0, -12.0, 0.0),
-				"scale_min": 0.6,
-				"scale_max": 1.2,
-				"damping": 0.6,
+				"vel_min": 2.4,
+				"vel_max": 5.4,
+				"gravity": Vector3(0.0, -11.5, 0.0),
+				"scale_min": 0.55,
+				"scale_max": 1.25,
+				"damping": 0.65,
+				"collision_bounce": 0.25,
 			}
-		"lightning_arc":
+		"wave_break":
+			return {
+				"amount": 30,
+				"lifetime": 0.72,
+				"explosiveness": 0.84,
+				"quad_size": 0.32,
+				"color": Color(0.78, 0.94, 1.0, 0.85),
+				"emission_energy": 0.12,
+				"soft_fade_distance": 0.65,
+				"velocity_stretch": 0.22,
+				"foam_flow_decay": 1.6,
+				"foam_decay_rate": 1.8,
+				"direction": Vector3(0.0, 0.85, 0.52),
+				"spread": 68.0,
+				"vel_min": 1.6,
+				"vel_max": 4.2,
+				"gravity": Vector3(0.0, -8.8, 0.0),
+				"scale_min": 0.7,
+				"scale_max": 1.5,
+				"damping": 1.1,
+				"collision_bounce": 0.18,
+			}
+		"mist_spray":
 			return {
 				"amount": 20,
-				"lifetime": 0.22,
-				"explosiveness": 0.98,
-				"cube_size": 0.07,
-				"color": Color(0.58, 0.85, 1.0, 1.0),
-				"emissive": true,
-				"emission_energy": 3.2,
-				"direction": Vector3(0.0, 1.0, 0.0),
-				"spread": 180.0,
-				"vel_min": 4.5,
-				"vel_max": 8.5,
-				"gravity": Vector3(0.0, -1.0, 0.0),
-				"scale_min": 0.5,
-				"scale_max": 1.0,
-				"damping": 4.0,
-			}
-		"dust_step":
-			return {
-				"amount": 12,
-				"lifetime": 0.45,
-				"explosiveness": 0.85,
-				"cube_size": 0.13,
-				"color": Color(0.72, 0.66, 0.54, 1.0),
-				"emissive": false,
-				"emission_energy": 0.0,
-				"direction": Vector3(0.0, 0.6, 0.0),
-				"spread": 85.0,
+				"lifetime": 0.95,
+				"explosiveness": 0.65,
+				"quad_size": 0.42,
+				"color": Color(0.84, 0.93, 0.98, 0.48),
+				"emission_energy": 0.05,
+				"soft_fade_distance": 0.85,
+				"velocity_stretch": 0.10,
+				"foam_flow_decay": 1.0,
+				"foam_decay_rate": 1.2,
+				"direction": Vector3(0.0, 0.75, 0.0),
+				"spread": 95.0,
 				"vel_min": 0.6,
-				"vel_max": 1.8,
-				"gravity": Vector3(0.0, 0.35, 0.0),
+				"vel_max": 2.0,
+				"gravity": Vector3(0.0, -1.2, 0.0),
+				"scale_min": 0.85,
+				"scale_max": 1.8,
+				"damping": 2.2,
+				"collision_bounce": 0.05,
+			}
+		"steam":
+			return {
+				"amount": 22,
+				"lifetime": 1.15,
+				"explosiveness": 0.50,
+				"quad_size": 0.46,
+				"color": Color(0.92, 0.94, 0.96, 0.52),
+				"emission_energy": 0.08,
+				"soft_fade_distance": 0.90,
+				"velocity_stretch": 0.08,
+				"foam_flow_decay": 0.9,
+				"foam_decay_rate": 1.1,
+				"direction": Vector3(0.0, 1.0, 0.0),
+				"spread": 42.0,
+				"vel_min": 0.8,
+				"vel_max": 2.1,
+				"gravity": Vector3(0.0, 1.4, 0.0),
+				"scale_min": 0.9,
+				"scale_max": 1.9,
+				"damping": 1.5,
+				"collision_bounce": 0.0,
+			}
+		"foam":
+			return {
+				"amount": 18,
+				"lifetime": 1.30,
+				"explosiveness": 0.72,
+				"quad_size": 0.36,
+				"color": Color(0.90, 0.96, 1.0, 0.68),
+				"emission_energy": 0.06,
+				"soft_fade_distance": 0.55,
+				"velocity_stretch": 0.12,
+				"foam_flow_decay": 2.1,
+				"foam_decay_rate": 2.0,
+				"direction": Vector3(0.0, 0.25, 0.0),
+				"spread": 115.0,
+				"vel_min": 0.3,
+				"vel_max": 1.2,
+				"gravity": Vector3(0.0, -2.5, 0.0),
+				"scale_min": 0.75,
+				"scale_max": 1.45,
+				"damping": 2.6,
+				"collision_bounce": 0.05,
+			}
+		"sparks", "hit_spark":
+			return {
+				"amount": 22,
+				"lifetime": 0.32,
+				"explosiveness": 0.96,
+				"quad_size": 0.14,
+				"color": Color(1.0, 0.86, 0.38, 1.0),
+				"emission_energy": 2.6,
+				"soft_fade_distance": 0.25,
+				"velocity_stretch": 0.65,
+				"foam_flow_decay": 0.0,
+				"foam_decay_rate": 0.5,
+				"direction": Vector3(0.0, 1.0, 0.0),
+				"spread": 145.0,
+				"vel_min": 3.2,
+				"vel_max": 7.0,
+				"gravity": Vector3(0.0, -9.8, 0.0),
+				"scale_min": 0.45,
+				"scale_max": 1.05,
+				"damping": 2.2,
+				"collision_bounce": 0.55,
+			}
+		"flame", "fire_burst":
+			return {
+				"amount": 28,
+				"lifetime": 0.58,
+				"explosiveness": 0.86,
+				"quad_size": 0.28,
+				"color": Color(1.0, 0.42, 0.10, 0.95),
+				"emission_energy": 2.9,
+				"soft_fade_distance": 0.55,
+				"velocity_stretch": 0.28,
+				"foam_flow_decay": 0.0,
+				"foam_decay_rate": 0.8,
+				"direction": Vector3(0.0, 1.0, 0.0),
+				"spread": 62.0,
+				"vel_min": 1.8,
+				"vel_max": 4.5,
+				"gravity": Vector3(0.0, 1.8, 0.0),
 				"scale_min": 0.7,
-				"scale_max": 1.3,
-				"damping": 1.8,
+				"scale_max": 1.45,
+				"damping": 1.4,
+				"collision_bounce": 0.1,
+			}
+		"ice_shards":
+			return {
+				"amount": 24,
+				"lifetime": 0.48,
+				"explosiveness": 0.94,
+				"quad_size": 0.18,
+				"color": Color(0.68, 0.92, 1.0, 0.94),
+				"emission_energy": 1.4,
+				"soft_fade_distance": 0.30,
+				"velocity_stretch": 0.45,
+				"foam_flow_decay": 0.0,
+				"foam_decay_rate": 0.7,
+				"direction": Vector3(0.0, 1.0, 0.0),
+				"spread": 120.0,
+				"vel_min": 2.6,
+				"vel_max": 6.2,
+				"gravity": Vector3(0.0, -11.0, 0.0),
+				"scale_min": 0.5,
+				"scale_max": 1.15,
+				"damping": 0.9,
+				"collision_bounce": 0.48,
+			}
+		"rain_snow":
+			return {
+				"amount": 32,
+				"lifetime": 0.90,
+				"explosiveness": 0.25,
+				"quad_size": 0.16,
+				"color": Color(0.82, 0.90, 0.98, 0.62),
+				"emission_energy": 0.05,
+				"soft_fade_distance": 0.35,
+				"velocity_stretch": 0.55,
+				"foam_flow_decay": 0.0,
+				"foam_decay_rate": 0.6,
+				"direction": Vector3(0.0, -1.0, 0.0),
+				"spread": 18.0,
+				"vel_min": 3.5,
+				"vel_max": 6.5,
+				"gravity": Vector3(0.0, -6.5, 0.0),
+				"scale_min": 0.45,
+				"scale_max": 0.95,
+				"damping": 0.4,
+				"collision_bounce": 0.05,
+			}
+		"spell", "lightning_arc", "heal_mote":
+			return {
+				"amount": 26,
+				"lifetime": 0.65,
+				"explosiveness": 0.88,
+				"quad_size": 0.22,
+				"color": Color(0.48, 0.84, 1.0, 0.96),
+				"emission_energy": 3.1,
+				"soft_fade_distance": 0.45,
+				"velocity_stretch": 0.42,
+				"foam_flow_decay": 0.0,
+				"foam_decay_rate": 0.7,
+				"direction": Vector3(0.0, 1.0, 0.0),
+				"spread": 135.0,
+				"vel_min": 2.2,
+				"vel_max": 5.8,
+				"gravity": Vector3(0.0, 0.6, 0.0),
+				"scale_min": 0.55,
+				"scale_max": 1.25,
+				"damping": 1.6,
+				"collision_bounce": 0.25,
+			}
+		"hit_impact":
+			return {
+				"amount": 28,
+				"lifetime": 0.30,
+				"explosiveness": 0.98,
+				"quad_size": 0.20,
+				"color": Color(1.0, 0.74, 0.26, 1.0),
+				"emission_energy": 3.2,
+				"soft_fade_distance": 0.32,
+				"velocity_stretch": 0.70,
+				"foam_flow_decay": 0.0,
+				"foam_decay_rate": 0.6,
+				"direction": Vector3(0.0, 1.0, 0.0),
+				"spread": 155.0,
+				"vel_min": 3.8,
+				"vel_max": 8.0,
+				"gravity": Vector3(0.0, -8.5, 0.0),
+				"scale_min": 0.55,
+				"scale_max": 1.2,
+				"damping": 2.8,
+				"collision_bounce": 0.45,
 			}
 		_:
-			# heal_mote
+			# dust / dust_step
 			return {
 				"amount": 16,
-				"lifetime": 0.85,
-				"explosiveness": 0.55,
-				"cube_size": 0.09,
-				"color": Color(0.36, 0.96, 0.58, 1.0),
-				"emissive": true,
-				"emission_energy": 2.2,
-				"direction": Vector3(0.0, 1.0, 0.0),
-				"spread": 35.0,
-				"vel_min": 1.0,
-				"vel_max": 2.4,
-				"gravity": Vector3(0.0, 0.9, 0.0),
-				"scale_min": 0.6,
-				"scale_max": 1.15,
-				"damping": 0.8,
+				"lifetime": 0.58,
+				"explosiveness": 0.82,
+				"quad_size": 0.34,
+				"color": Color(0.72, 0.66, 0.54, 0.62),
+				"emission_energy": 0.0,
+				"soft_fade_distance": 0.70,
+				"velocity_stretch": 0.08,
+				"foam_flow_decay": 0.0,
+				"foam_decay_rate": 1.0,
+				"direction": Vector3(0.0, 0.65, 0.0),
+				"spread": 88.0,
+				"vel_min": 0.6,
+				"vel_max": 1.9,
+				"gravity": Vector3(0.0, 0.25, 0.0),
+				"scale_min": 0.75,
+				"scale_max": 1.45,
+				"damping": 1.9,
+				"collision_bounce": 0.05,
 			}

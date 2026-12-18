@@ -1,0 +1,53 @@
+{
+  "wave": "S5-W3",
+  "baselineHead": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "assignedCount": 9,
+  "antiDriftOk": true,
+  "items": [
+    {
+      "id": "c4_wildlife_pig",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_pig.js"
+    },
+    {
+      "id": "c4_wildlife_red_fox",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_red_fox.js"
+    },
+    {
+      "id": "c4_wildlife_sand_crab",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_sand_crab.js"
+    },
+    {
+      "id": "c4_wildlife_sheep",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_sheep.js"
+    },
+    {
+      "id": "c4_wildlife_sparrow",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "relPath": "src/content/packs/fauna/creature_families_wildlife/index.js"
+    },
+    {
+      "id": "cfam_bat_echo_giant",
+      "packId": "pack_fauna_creature_families_hostiles",
+      "relPath": "src/content/packs/fauna/creature_families_hostiles/fam_bat_giant.js"
+    },
+    {
+      "id": "cfam_bear_mossback_wild",
+      "packId": "pack_fauna_creature_families_core",
+      "relPath": "src/content/packs/fauna/creature_families_core/fam_bear_wild.js"
+    },
+    {
+      "id": "cfam_boar_bramble_wild",
+      "packId": "pack_fauna_creature_families_core",
+      "relPath": "src/content/packs/fauna/creature_families_core/fam_boar_wild.js"
+    },
+    {
+      "id": "cfam_cat_mouser_domestic",
+      "packId": "pack_fauna_creature_families_core",
+      "relPath": "src/content/packs/fauna/creature_families_core/fam_cat_domestic.js"
+    }
+  ]
+}

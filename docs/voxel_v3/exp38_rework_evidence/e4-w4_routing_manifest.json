@@ -1,0 +1,76 @@
+{
+  "wave": "E4-W4",
+  "baselineSha": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "packId": "pack_fauna_creature_families_expansion",
+  "assignedIds": [
+    "cfam_ice_elemental_base",
+    "cfam_ice_elemental_elite",
+    "cfam_man_eating_plant_base",
+    "cfam_man_eating_plant_elite",
+    "cfam_snow_leopard_base",
+    "cfam_snow_leopard_elite",
+    "cfam_treant_base",
+    "cfam_treant_elite"
+  ],
+  "manifestIds": [
+    "cfam_ice_elemental_base",
+    "cfam_ice_elemental_elite",
+    "cfam_man_eating_plant_base",
+    "cfam_man_eating_plant_elite",
+    "cfam_snow_leopard_base",
+    "cfam_snow_leopard_elite",
+    "cfam_treant_base",
+    "cfam_treant_elite"
+  ],
+  "antiDriftPass": true,
+  "entries": [
+    {
+      "id": "cfam_ice_elemental_base",
+      "familyId": "ice_elemental",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_ice_elemental_base.js"
+    },
+    {
+      "id": "cfam_ice_elemental_elite",
+      "familyId": "ice_elemental",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_ice_elemental_elite.js"
+    },
+    {
+      "id": "cfam_man_eating_plant_base",
+      "familyId": "man_eating_plant",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_man_eating_plant_base.js"
+    },
+    {
+      "id": "cfam_man_eating_plant_elite",
+      "familyId": "man_eating_plant",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_man_eating_plant_elite.js"
+    },
+    {
+      "id": "cfam_snow_leopard_base",
+      "familyId": "snow_leopard",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_snow_leopard_base.js"
+    },
+    {
+      "id": "cfam_snow_leopard_elite",
+      "familyId": "snow_leopard",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_snow_leopard_elite.js"
+    },
+    {
+      "id": "cfam_treant_base",
+      "familyId": "treant",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_treant_base.js"
+    },
+    {
+      "id": "cfam_treant_elite",
+      "familyId": "treant",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_treant_elite.js"
+    }
+  ]
+}

@@ -73,6 +73,53 @@ export const VARIANT_MATRIX = Object.freeze({
   looks: Object.freeze(ALL_COVERED_LOOKS),
 });
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.40,
+  moodTint: Object.freeze([0.96, 0.28, 0.14]),
+});
+export const intelligenceTier = 'High';
+export const emergentActions = Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']);
+
+const ORC_FIT_FRAME = Object.freeze({
+  up: Object.freeze([0, 1, 0]),
+  forward: Object.freeze([0, 0, 1]),
+});
+
+export const ORC_MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -6 * VOXEL_SIZE_METERS, 3 * VOXEL_SIZE_METERS]),
+      ...ORC_FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -6 * VOXEL_SIZE_METERS, 3 * VOXEL_SIZE_METERS]),
+      ...ORC_FIT_FRAME,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'seat',
+      bone: 'pelvis',
+      at: Object.freeze([0, -6 * VOXEL_SIZE_METERS, 0]),
+      ...ORC_FIT_FRAME,
+    }),
+    Object.freeze({
+      id: 'back',
+      bone: 'torso',
+      at: Object.freeze([0, 14 * VOXEL_SIZE_METERS, -10 * VOXEL_SIZE_METERS]),
+      ...ORC_FIT_FRAME,
+    }),
+  ]),
+});
+
 export const AVAILABLE_ACTIONS = Object.freeze([
   'idle',
   'walk',
@@ -367,6 +414,7 @@ function buildOrcEliteRig(id, ctx = {}) {
   const r = rig(id, VOXEL_SIZE_METERS, 'biped', ctx, {
     lodStep: 2,
     oral: ORAL_META,
+    motionFit: ctx.motionFit ?? ORC_MOTION_FIT,
     motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
     solve: solveOrcElitePose,
@@ -661,7 +709,7 @@ function buildOrcEliteRig(id, ctx = {}) {
       b.box(s * 4, 87, 17, s * 4, 88, 18, TEETH_HEX);
     }
 
-    // Supraorbital brow & glowing amber warrior eyes
+    // Supraorbital brow & glowing amber warrior eyes (carve orbital recess matching fam_orc_base)
     for (const s of [-1, 1]) {
       b.spine(
         [
@@ -669,9 +717,14 @@ function buildOrcEliteRig(id, ctx = {}) {
           [s * 5, 96, 13, 3.2, 2.4, 3.0],
           [s * 9, 95, 9, 2.6, 2.2, 2.6],
         ],
-        orcSkinDark
+        orcSkinDark,
+        'eyelid_skin'
       );
-      b.box(s * 4, 92, 12, s * 6, 93, 13, EYE_EMISSIVE_HEX, 'emissive_eye');
+      b.clearBox(s * 3, 91, 14, s * 7, 94, 17);
+      b.box(s * 3, 91, 13, s * 7, 91, 14, orcSkinDark, 'eyelid_skin');
+      b.box(s * 3, 94, 13, s * 7, 94, 14, orcSkinDark, 'eyelid_skin');
+      b.box(s * 4, 92, 13, s * 6, 93, 14, EYE_EMISSIVE_HEX, 'eye_cornea');
+      b.box(s * 5, 92, 14, s * 5, 93, 14, 0x1a120d, 'eye_cornea');
     }
 
     // Regional high-plateau ridged_brow bony supraorbital shelf & steppe war-scar crest
@@ -1320,10 +1373,17 @@ export const ASSET_ENTRY = Object.freeze({
     sockets: CREATURE_SOCKETS,
     colliders: COLLIDERS,
     animateStates: Object.freeze(['idle', 'walk', 'run', 'attack', 'roar']),
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
   }),
   creatureFamily: CREATURE_FAMILY,
+  motionFit: ORC_MOTION_FIT,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   polymorphicInstance: CREATURE_ARCHETYPE_INSTANCE,
   createInstance() {
     return CREATURE_ARCHETYPE_INSTANCE;

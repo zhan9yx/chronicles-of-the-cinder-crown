@@ -62,6 +62,22 @@ export const availableActions = Object.freeze([
   'death',
 ]);
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: 0.10,
+  moodTint: Object.freeze([0.32, 0.22, 0.18]),
+});
+
+export const intelligenceTier = 'Low';
+
+export const emergentActions = Object.freeze([
+  'doze',
+  'sleep',
+  'tantrum',
+  'flee_panic',
+]);
+
 const UP_VEC = Object.freeze([0, 1, 0]);
 const FWD_VEC = Object.freeze([0, 0, 1]);
 
@@ -225,6 +241,33 @@ function sculptClovenTrotter(draw, cx, cz) {
   }
 }
 
+function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey) => (
+      matKey === undefined ? g.set(x - a, y - b, z - c, color) : g.set(x - a, y - b, z - c, color, matKey)
+    );
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, rod, loft, grid: g });
+  });
+}
+
 export function buildVisual(ctx = {}) {
   const broadSnout = ctx.form === 'broad_snout';
   const headProfile = makeHeadProfile(broadSnout);
@@ -304,7 +347,7 @@ export function buildVisual(ctx = {}) {
 
   // 5. Broad Pig Head with Flat Disc Snout, Twin Nostrils, and Dark Eyes
   const headPlug = loftSocketPlug(headProfile, 26, -1, 0.42, 2);
-  part('head', 'neck_0', [0, 29, 26], [-12, 19, 19], [12, 41, 49], (draw) => {
+  sculptMatBone(model, 'head', 'neck_0', [0, 29, 26], [-12, 19, 19], [12, 41, 49], (draw) => {
     draw.loft(headProfile, 23, 46, mouth.upper);
     headPlug.draw(draw.loft, PALETTE.skinWarm);
     mouth.dentition({ point: draw.point }, true);
@@ -323,10 +366,15 @@ export function buildVisual(ctx = {}) {
       // Twin dark nostrils on the flat snout disc
       draw.point(s * 2, 26, 47, PALETTE.nostrilDark);
       draw.point(s * 2, 27, 47, PALETTE.nostrilDark);
-      // Small glossy eyes tucked under the brow
-      draw.point(s * 8, 31, 33, PALETTE.eyeDark);
-      draw.point(s * 8, 31, 34, PALETTE.eyeDark);
-      draw.point(s * 8, 32, 33, PALETTE.eyeGlint);
+      // Small glossy eyes (eye_cornea) tucked under sculpted orbital rims (eyelid_skin)
+      draw.point(s * 8, 33, 33, PALETTE.skinShade, 'eyelid_skin');
+      draw.point(s * 8, 33, 34, PALETTE.skinShade, 'eyelid_skin');
+      draw.point(s * 8, 32, 34, PALETTE.skinShade, 'eyelid_skin');
+      draw.point(s * 8, 30, 33, PALETTE.skinWarm, 'eyelid_skin');
+      draw.point(s * 8, 30, 34, PALETTE.skinWarm, 'eyelid_skin');
+      draw.point(s * 8, 31, 33, PALETTE.eyeDark, 'eye_cornea');
+      draw.point(s * 8, 31, 34, PALETTE.eyeDark, 'eye_cornea');
+      draw.point(s * 8, 32, 33, PALETTE.eyeGlint, 'eye_cornea');
     }
   });
 
@@ -522,6 +570,9 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile,
   motionFit,
   availableActions,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   creatureMeta: Object.freeze({
     rigCategory: 'quadruped',
     sizeTier: 'medium_herd_predator',
@@ -531,6 +582,9 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VOXEL_SIZE_M,
     plainNamingVerified: true,
     animateStates: availableActions,
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
   }),
   createInstance,
   buildVisual,

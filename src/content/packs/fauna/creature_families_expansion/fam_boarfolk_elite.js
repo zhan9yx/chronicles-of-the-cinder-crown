@@ -204,6 +204,15 @@ export const JOINT_LIMITS = Object.freeze({
 });
 
 // Humanoid bipedal motionFit: 2 grounded studded war-boot chains strictly flush at y = 0
+const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: 0.35,
+  nightGlow: 0.1,
+  moodTint: 'blood_amber',
+});
+const INTELLIGENCE_TIER = 'Medium';
+const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']);
+
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'humanoid',
@@ -256,6 +265,9 @@ function createMaterialPart(rigHandle) {
         const hex = evalCol(color, x, y, z);
         if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, mat);
       };
+      const clearPt = (x, y, z) => {
+        g.clear(x - a, y - b, z - c);
+      };
       const rod = (nodes, color, mat = 1) => {
         const fn = typeof color === 'function'
           ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
@@ -284,7 +296,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, clearPt, rod, loft });
     });
   };
 }
@@ -366,6 +378,7 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
     tip: 20,
     baleen: false,
     skin: (x, y, z) => (z >= 17 ? PAL.snoutShade : shadePigskin(x, y, z, 0)),
+    throat: PAL.throat,
     gum: PAL.gum,
     palate: PAL.palate,
     tongue: PAL.tongue,
@@ -506,28 +519,39 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
     fillBox(point, -2, 74, -6, 2, 83, -2, (x, y, z) => paintBristleDark(x, y, z));
   });
 
-  // 4. HEAD: Broad boarfolk skull, flat snout disc, copper nose ring, bristle mohawk crest & upper tusks
-  partMat('head', 'neck_0', [0, 80, 3], [-16, 72, -6], [16, 97, 24], ({ point, loft }) => {
+  // 4. HEAD: Broad boarfolk skull, vaulted oral palate, sealed throat, flat snout disc, copper nose ring & semantic eyes
+  partMat('head', 'neck_0', [0, 80, 3], [-16, 72, -6], [16, 97, 24], ({ point, clearPt, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadePigskin(x, y, z, 0));
     loft(HEAD_PROFILE, -4, 21, (x, y, z, v, u, depth) => {
       if (z >= 9) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+        if (oral === mouth.meta.throat || oral === mouth.meta.palate || oral === mouth.meta.gum) return oral;
       }
-      // Flat pinkish-clay porcine snout disc & vertical dark nostrils at z = 19..21
-      if (z >= 19) {
-        if (z === 21 && Math.abs(x) === 2 && (y === 77 || y === 78 || y === 79)) return PAL.nostrilDark;
+      // Flat pinkish-clay porcine snout disc & vertical dark nostrils at z = 19..21 (above oral lip)
+      if (z >= 19 && y >= 77) {
+        if (z === 21 && Math.abs(x) === 2 && (y === 78 || y === 79)) return PAL.nostrilDark;
         return z === 21 ? PAL.snoutPink : PAL.snoutShade;
       }
       if (z >= 16 && v > -0.2) return PAL.snoutShade;
       return shadePigskin(x, y, z, v);
     });
 
+    // True recessed domed oral palate roof (z = 13..18) + solid sealed back throat wall (z = 9..12)
+    for (let z = 13; z <= 18; z += 1) {
+      for (let x = -3; x <= 3; x += 1) {
+        const archRise = Math.abs(x) === 0 ? 4 : Math.abs(x) === 1 ? 3 : Math.abs(x) === 2 ? 1 : 0;
+        const roofY = 77 + archRise;
+        for (let y = 72; y < roofY; y += 1) clearPt(x, y, z);
+        point(x, roofY, z, Math.abs(x) <= 2 ? mouth.meta.palate : mouth.meta.gum);
+      }
+    }
+    fillBox(point, -3, 73, 9, 3, 80, 12, mouth.meta.throat);
+
     // Forged copper nose ring piercing the boar snout septum (z = 21..23)
-    fillBox(point, -2, 73, 20, 2, 76, 23, (x, y, z) => {
-      if (Math.abs(x) <= 1 && y >= 74 && y <= 75 && z >= 21 && z <= 22) return null;
-      if (Math.abs(x) === 2 && (y === 73 || y === 76)) return null;
+    fillBox(point, -2, 74, 21, 2, 77, 23, (x, y, z) => {
+      if (Math.abs(x) <= 1 && y >= 75 && y <= 76 && z >= 21 && z <= 22) return null;
+      if (Math.abs(x) === 2 && (y === 74 || y === 77)) return null;
       return [paintCopperRing(x, y, z), 'metallic_forged'];
     });
 
@@ -553,19 +577,34 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
       }
     }
 
-    // Fierce deep-set amber boar eyes beneath heavy bristled brow ridges
+    // Fierce deep-set amber boar eyes ('eye_cornea') framed by bristled orbital eyelid rims ('eyelid_skin')
     for (const s of [-1, 1]) {
+      fillBox(point, s * 6 - 2, 81, 10, s * 6 + 2, 85, 12, (x, y, z) => {
+        const inEye = x >= s * 6 - 1 && x <= s * 6 + 1 && y >= 82 && y <= 84 && z >= 10 && z <= 12;
+        if (inEye) return null;
+        if (z < 11 && y < 84) return null;
+        return shadePigskin(x, y, z, 0.15);
+      }, 'eyelid_skin');
       fillBox(point, s * 6 - 1, 82, 10, s * 6 + 1, 84, 12, (x, y, z) => {
         if (y === 84 && z === 12 && x === s * 6) return PAL.eyeGlint;
         if (y === 83 && z === 12 && Math.abs(x) === 6) return PAL.eyePupil;
         return PAL.eyeAmber;
-      });
+      }, 'eye_cornea');
     }
   });
 
-  // 5. JAW: Heavy articulated boar jaw with massive double-tier outward-arching primary ivory tusks!
-  partMat('jaw', 'head', [0, 76.2, 9], [-15, 70, 8], [15, 86, 23], ({ point, rod, loft }) => {
+  // 5. JAW: Heavy articulated boar jaw with contoured tongue trough & massive double-tier ivory tusks
+  partMat('jaw', 'head', [0, 76.2, 9], [-15, 70, 8], [15, 86, 23], ({ point, clearPt, rod, loft }) => {
     loft(HEAD_PROFILE, 9, 20, mouth.lower);
+    // Contoured central tongue ridge & deeper lateral floor troughs (guarantees trough sigma >= 1.0)
+    for (let z = 13; z <= 18; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const tongueTop = Math.abs(x) === 0 ? 76 : Math.abs(x) === 1 ? 75 : 73;
+        for (let y = tongueTop + 1; y <= 77; y += 1) clearPt(x, y, z);
+        const col = Math.abs(x) <= 1 ? mouth.meta.tongue : mouth.meta.gum;
+        for (let y = 73; y <= tongueTop; y += 1) point(x, y, z, col);
+      }
+    }
     mouth.dentition({ point }, false);
 
     // Massive primary curved outward-arching ivory tusks sweeping up past cheeks
@@ -648,7 +687,7 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
         fillBox(point, shX + s * 2 - 5, 59, -4, shX + s * 2 + 5, 62, 6, (x, y, z) => {
           const r = Math.hypot((x - (shX + s * 2)) / 5.2, (z - 1) / 5.2);
           if (r < 0.85 || r > 1.08) return null;
-          if (y === 60 && Math.abs(x - (shX + s * 2)) >= 4) return [paintIronBright(x, y, z), 'metallic_forged'];
+          if (y === 60 && Math.abs(x - (shX + s * 2)) >= 4) return paintIronBright(x, y, z);
           return paintLeatherDark(x, y, z);
         });
       }
@@ -675,8 +714,8 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
         );
         // Iron-riveted forearm bracer plate
         for (const ry of [40, 44, 48]) {
-          point(elX + s * 5, ry, 4, paintIronBright(elX + s * 5, ry, 4), 'metallic_forged');
-          point(elX + s * 4, ry, 7, paintIronPlate(elX + s * 4, ry, 7), 'metallic_forged');
+          point(elX + s * 5, ry, 4, paintIronBright(elX + s * 5, ry, 4));
+          point(elX + s * 4, ry, 7, paintIronPlate(elX + s * 4, ry, 7));
         }
         // Broad clenched boarfolk fist ready for separable hand.L / hand.R weapons
         fillSphere(point, elX + s * 1, 34, 6.5, 4.0, (x, y, z) => shadePigskin(x, y, z, -0.2));
@@ -712,10 +751,10 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
       // Forged iron knee-cop & boot-cuff studs
       fillBox(point, hipX - 3, 18, 4, hipX + 3, 22, 7, (x, y, z) => {
         if (Math.abs(x - hipX) === 3 && (y === 18 || y === 22)) return null;
-        return [paintIronPlate(x, y, z), 'metallic_forged'];
+        return paintIronPlate(x, y, z);
       });
       for (const sy of [8, 12, 16]) {
-        point(hipX + s * 4, sy, 2, paintIronBright(hipX + s * 4, sy, 2), 'metallic_forged');
+        point(hipX + s * 4, sy, 2, paintIronBright(hipX + s * 4, sy, 2));
       }
     });
 
@@ -732,13 +771,13 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
       fillBox(point, hipX - 4, 0, -4, hipX + 4, 3, 8, (x, y, z) => {
         if (Math.abs(x - hipX) === 4 && (z === -4 || z === 8)) return null;
         if (y === 0) return PAL.bootSole;
-        if (z >= 6 && y >= 1 && y <= 2) return [paintIronPlate(x, y, z), 'metallic_forged'];
-        if (z === 8 && y === 1 && Math.abs(x - hipX) <= 2) return [paintIronBright(x, y, z), 'metallic_forged'];
+        if (z >= 6 && y >= 1 && y <= 2) return paintIronPlate(x, y, z);
+        if (z === 8 && y === 1 && Math.abs(x - hipX) <= 2) return paintIronBright(x, y, z);
         return paintLeatherDark(x, y, z);
       });
       // Toe spikes protruding cleanly at y = 1..2 (above sole)
       for (const tx of [-2, 2]) {
-        point(hipX + tx, 1, 9, paintIronBright(hipX + tx, 1, 9), 'metallic_forged');
+        point(hipX + tx, 1, 9, paintIronBright(hipX + tx, 1, 9));
       }
     });
   }
@@ -849,12 +888,18 @@ export const ASSET_ENTRY = Object.freeze({
   bounds: DEFAULT_BOUNDS,
   colliders: COLLIDERS,
   tags: Object.freeze(['creature', 'fauna', 'boarfolk', 'elite', 'biped', 'tuskguard']),
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({
     rigCategory: 'biped',
     sizeTier: 'medium',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'boarfolk',
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentPrimitives: EMERGENT_PRIMITIVES,
     sockets: CREATURE_SOCKETS,
     colliders: COLLIDERS,
     animateStates: Object.freeze(['idle', 'walk', 'run', 'attack', 'attack_charge', 'roar']),

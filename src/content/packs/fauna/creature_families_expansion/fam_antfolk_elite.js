@@ -162,6 +162,23 @@ export const motionFit = Object.freeze({
   ]),
 });
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.25,
+  nightGlow: 0.0,
+  moodTint: 'amber',
+});
+
+export const INTELLIGENCE_TIER = 'Medium';
+
+export const EMERGENT_PRIMITIVES = Object.freeze([
+  'doze',
+  'sleep',
+  'dance',
+  'tantrum',
+  'flee_panic',
+]);
+
 // Paint shaders (ALWAYS invoked immediately with (x, y, z) to produce integer hex colors)
 const chitinObsidianPaint = paint('scale', 0x1d191e);
 const chitinDeepPaint = paint('scale', 0x2c2224);
@@ -337,6 +354,19 @@ function buildAntfolkEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(model);
+  const partMat = (name, parent, pivot, lo, hi, draw) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+      const rod = (nodes, color) =>
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+          { color, stepsPerSeg: 44 },
+        );
+      draw({ point, rod });
+    });
+  };
 
   // 1. PELVIS (armored petiole waist & heavy copper-rimmed chitin hip plates, y = 37..54)
   part('pelvis', 'root', [0, 45, 0], [-16, 36, -13], [16, 56, 13], (draw) => {
@@ -413,7 +443,7 @@ function buildAntfolkEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD (broad crested soldier-ant armored head, multifaceted amber eyes & direct voxel upper mandibles)
-  part('head', 'neck_0', [0, 92, 6], [-16, 80, -8], [16, 114, 31], (draw) => {
+  partMat('head', 'neck_0', [0, 92, 6], [-16, 80, -8], [16, 114, 31], (draw) => {
     // Broad triangular armored soldier-ant head capsule (y = 85..103, z = -4..17)
     for (let y = 85; y <= 103; y++) {
       const ty = (y - 85) / 18;
@@ -449,13 +479,14 @@ function buildAntfolkEliteRig(id = ASSET_ID, ctx = {}) {
     // Multifaceted glowing amber compound eyes & heavy direct-voxel upper soldier-ant mandibles
     for (const s of [-1, 1]) {
       // Compound eye dome on outer brow (x = s * 8..10, y = 93..98, z = 9..14)
+      // Orbital rim written with 'eyelid_skin', compound eye cornea written with 'eye_cornea'
       for (let y = 93; y <= 98; y++) {
         for (let z = 9; z <= 14; z++) {
           const isRim = y === 93 || y === 98 || z === 9 || z === 14;
           const isGlint = (y === 96 && z === 12) || (y === 95 && z === 11);
           const col = isRim ? PAL.eyeFacetDark : isGlint ? PAL.amberCore : PAL.amberGlow;
-          draw.point(s * 9, y, z, col);
-          if (!isRim) draw.point(s * 10, y, z, PAL.amberDeep);
+          draw.point(s * 9, y, z, col, isRim ? 'eyelid_skin' : 'eye_cornea');
+          if (!isRim) draw.point(s * 10, y, z, PAL.amberDeep, 'eye_cornea');
         }
       }
 
@@ -832,12 +863,18 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   }),
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({
     rigCategory: 'biped',
     sizeTier: 'large',
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'antfolk',
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentPrimitives: EMERGENT_PRIMITIVES,
     sockets: CREATURE_SOCKETS,
     colliders: COLLIDERS,
     animateStates: Object.freeze(['idle', 'walk', 'run', 'attack', 'roar']),

@@ -118,6 +118,15 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: 0.45,
+  nightGlow: 0.18,
+  moodTint: 'ochre_gold',
+});
+export const INTELLIGENCE_TIER = 'Medium';
+export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   idle: 'guard',
@@ -260,6 +269,7 @@ function createMaterialPart(rigHandle) {
         const hex = evalCol(color, x, y, z);
         if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, mat);
       };
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
       const rod = (nodes, color, mat = 1) => {
         const fn = typeof color === 'function'
           ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
@@ -288,7 +298,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, clear, rod, loft });
     });
   };
 }
@@ -355,10 +365,8 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
   const isQuadBoost = look.form === 'quad_horns' || look.rank === 'lord';
 
   const shadeGoatFur = (x, y, z, v = 0) => {
-    const n = hash3(x >> 1, y >> 1, z >> 1);
     if (z >= 5 && Math.abs(x) <= 6 && v < 0.25) return paintFurBelly(x, y, z);
-    if (isAshCoat) return n > 0.45 ? paintFurAsh(x, y, z) : paintFurDark(x, y, z);
-    return n > 0.45 ? paintFurHeather(x, y, z) : paintFurDark(x, y, z);
+    return isAshCoat ? paintFurAsh(x, y, z) : paintFurHeather(x, y, z);
   };
 
   const mouth = oralSculpt(HEAD_PROFILE, {
@@ -423,7 +431,7 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
         // Forged bronze ritual bell dangling at front hip
         fillBox(point, sx - 1, 35, bz - 1, sx + 1, 38, bz + 1, (x, y, z) => {
           if (y === 38 && Math.abs(x - sx) === 1) return null;
-          return [paintBronzeBell(x, y, z), 'metallic_forged'];
+          return paintBronzeBell(x, y, z);
         });
       }
     }
@@ -482,7 +490,7 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
         fillSphere(point, bx, by, bz, Math.max(0.95, (1 - t * 0.55) * 1.9), (x, y, z) => paintBoneLight(x, y, z));
       }
       // Hanging bronze bell charm on shoulder bone rim
-      fillBox(point, s * 20, 66, 2, s * 21, 69, 3, (x, y, z) => [paintBronzeBell(x, y, z), 'metallic_forged']);
+      fillBox(point, s * 20, 66, 2, s * 21, 69, 3, (x, y, z) => paintBronzeBell(x, y, z));
     }
 
     // DORSAL BONE TOTEM RACK rising behind the shoulders
@@ -505,35 +513,57 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
     );
   });
 
-  // 4. HEAD: Elongated caprine skull, amber horizontal-pupil eyes & GRAND DOUBLE-TIER SPIRAL HORNS!
-  partMat('head', 'neck_0', [0, 80, 2], [-22, 72, -16], [22, 102, 21], ({ point, loft }) => {
+  // 4. HEAD: Elongated caprine skull, sculpted oral cavity, amber horizontal-pupil eyes & GRAND DOUBLE-TIER SPIRAL HORNS!
+  partMat('head', 'neck_0', [0, 80, 2], [-22, 71, -16], [22, 102, 21], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeGoatFur(x, y, z, 0));
     loft(HEAD_PROFILE, -6, 19, (x, y, z, v, u, depth) => {
       if (z >= 8) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+        if (oral === mouth.meta.throat || oral === PAL.palate || oral === PAL.gum) return oral;
       }
       if (z >= 16) return PAL.muzzleDark;
       return shadeGoatFur(x, y, z, v);
     });
 
+    // Sealed back throat wall behind mouth.meta.back so open maw has zero see-through leaks
+    for (let z = 8; z <= mouth.meta.back; z += 1) {
+      for (let y = 72; y <= 79; y += 1) {
+        for (let x = -3; x <= 3; x += 1) {
+          point(x, y, z, mouth.meta.throat, 1);
+        }
+      }
+    }
+    // Sculpted vaulted palate arch & open upper oral cavity (z = back + 1 .. tip - 1)
+    for (let z = mouth.meta.back + 1; z <= mouth.meta.tip + 1; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const arch = Math.abs(x) === 0 ? 3 : (Math.abs(x) === 1 ? 2 : 0);
+        const roofY = 77 + arch;
+        for (let y = 72; y < roofY; y += 1) clear(x, y, z);
+        point(x, roofY, z, arch > 0 ? PAL.palate : PAL.gum, 1);
+        point(x, roofY + 1, z, z >= 16 ? PAL.muzzleDark : shadeGoatFur(x, roofY + 1, z, 0.2), 1);
+      }
+    }
+
     // Upper herbivore dentition via oralSculpt
     mouth.dentition({ point }, true);
-    point(-1, 76, 17, PAL.toothIvory);
-    point(1, 76, 17, PAL.toothIvory);
 
-    // Glowing shaman jade brow-sigil
-    point(0, 84, 10, PAL.hexJadeBright, 'emissive_rune');
-    point(0, 83, 11, PAL.hexJadeGlow, 'emissive_rune');
+    // Shaman jade brow-sigil
+    point(0, 84, 10, PAL.hexJadeBright, 1);
+    point(0, 83, 11, PAL.hexJadeGlow, 1);
 
-    // Fierce amber horizontal-pupil goat eyes
+    // Fierce amber horizontal-pupil goat eyes (`eye_cornea`) & orbital rim (`eyelid_skin`)
     for (const s of [-1, 1]) {
-      fillBox(point, s * 5 - 1, 81, 7, s * 5 + 1, 83, 9, (x, y, z) => {
-        if (y === 83 && z === 9 && x === s * 5) return PAL.eyeGlint;
-        if (y === 82 && Math.abs(x) >= 5) return PAL.eyePupil;
+      const ex0 = Math.min(s * 4, s * 6);
+      const ex1 = Math.max(s * 4, s * 6);
+      fillBox(point, ex0, 80, 8, ex1, 80, 11, (x, y, z) => paintFurDark(x, y, z), 'eyelid_skin');
+      fillBox(point, ex0, 84, 8, ex1, 84, 11, (x, y, z) => paintFurDark(x, y, z), 'eyelid_skin');
+      fillBox(point, ex0, 81, 7, ex1, 83, 7, (x, y, z) => paintFurDark(x, y, z), 'eyelid_skin');
+      fillBox(point, ex0, 81, 8, ex1, 83, 11, (x, y, z) => {
+        if (y === 83 && z === 11 && x === s * 5) return PAL.eyeGlint;
+        if (y === 82 && z >= 10 && Math.abs(x) >= 4 && Math.abs(x) <= 6) return PAL.eyePupil;
         return PAL.eyeAmber;
-      });
+      }, 'eye_cornea');
     }
 
     // GRAND DOUBLE-TIER SPIRAL RAM HORNS (Primary massive ribbed spiral + Secondary inner crown horns!)
@@ -552,7 +582,7 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
         const isBronzeBand = i === 10 || i === 11;
         const rad = Math.max(1.0, (1 - t * 0.65) * 3.0) + (isRing ? 0.3 : 0);
         const col = isBronzeBand
-          ? [paintBronzeBell(Math.round(hx), Math.round(hy), Math.round(hz)), 'metallic_forged']
+          ? paintBronzeBell(Math.round(hx), Math.round(hy), Math.round(hz))
           : t > 0.85
             ? PAL.hornTip
             : isRing
@@ -578,14 +608,23 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 5. JAW: Articulated caprine lower jaw with braided shaman goatee beard via oralSculpt
-  partMat('jaw', 'head', [0, 75.6, 8], [-5, 65, 7], [5, 78, 19], ({ point, rod, loft }) => {
+  // 5. JAW: Articulated caprine lower jaw with sculpted tongue trough & braided shaman goatee beard
+  partMat('jaw', 'head', [0, 75.6, 8], [-5, 65, 7], [5, 78, 19], ({ point, clear, rod, loft }) => {
     loft(HEAD_PROFILE, 8, 18, mouth.lower);
+    for (let z = 10; z <= 19; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const topY = ax === 2 ? 76 : (ax === 1 ? 74 : (z <= 13 ? 73 : 72));
+        for (let y = topY + 1; y <= 78; y += 1) clear(x, y, z);
+        fillBox(point, x, 71, z, x, topY - 1, z, (xx, yy, zz) => paintFurDark(xx, yy, zz));
+        point(x, topY, z, ax === 2 ? PAL.gum : PAL.tongue, 1);
+      }
+    }
     mouth.dentition({ point }, false);
     // Long braided shaman goatee beard with bronze bead ring
-    fillBox(point, -2, 66, 13, 2, 74, 16, (x, y, z) => {
+    fillBox(point, -2, 66, 13, 2, 71, 16, (x, y, z) => {
       if (Math.abs(x) === 2 && y <= 69) return null;
-      if (y === 69) return [paintBronzeBell(x, y, z), 'metallic_forged'];
+      if (y === 69) return paintBronzeBell(x, y, z);
       return paintFurDark(x, y, z);
     });
   });
@@ -593,12 +632,12 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
   // 6 & 7. EAR_L / EAR_R: Long alert goat ears angling outward (strictly L = -X, R = +X)
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const loX = s < 0 ? -15 : 5;
-    const hiX = s < 0 ? -5 : 15;
+    const loX = s < 0 ? -15 : 3;
+    const hiX = s < 0 ? -3 : 15;
     partMat(`ear_${side}`, 'head', [s * 6, 83, 1], [loX, 80, -3], [hiX, 87, 4], ({ point }) => {
-      for (let i = 0; i <= 7; i++) {
-        const t = i / 7;
-        const cx = s * (6 + t * 7.5);
+      for (let i = 0; i <= 8; i++) {
+        const t = i / 8;
+        const cx = s * (4.0 + t * 9.5);
         const cy = 83 - t * 1.2;
         const cz = 1 - t * 2.2;
         for (let dy = -1; dy <= 1; dy++) {
@@ -613,11 +652,12 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
     });
   }
 
-  // 8. TAIL_0: Short tufted upturned goat tail
-  partMat('tail_0', 'pelvis', [0, 41, -10], [-3, 38, -16], [3, 47, -9], ({ rod }) => {
+  // 8. TAIL_0: Short tufted upturned goat tail (socket-plugged into pelvis)
+  partMat('tail_0', 'pelvis', [0, 41, -10], [-4, 38, -16], [4, 47, -5], ({ rod }) => {
     rod(
       [
-        [0, 41, -10, 1.8],
+        [0, 41, -6.5, 2.4],
+        [0, 41, -10, 2.0],
         [0, 43, -13, 1.6],
         [0, 45, -15, 1.2],
       ],
@@ -634,14 +674,15 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
       `arm_${side}_upper`,
       'torso',
       [shX, 70, 0],
-      [Math.min(shX - 6, shX + s * 4), 48, -7],
-      [Math.max(shX + 6, shX + s * 4), 75, 7],
+      [Math.min(shX - 8, shX + s * 4), 47, -7],
+      [Math.max(shX + 8, shX + s * 4), 76, 7],
       ({ rod }) => {
         rod(
           [
-            [shX, 70, 0, 4.4],
+            [s * 11.5, 70, 0, 4.8],
+            [shX, 70, 0, 4.5],
             [shX + s * 1.5, 61, 1, 3.8],
-            [shX + s * 2, 52, 1.5, 3.4],
+            [shX + s * 2, 50.5, 1.5, 3.5],
           ],
           (x, y, z) => shadeGoatFur(x, y, z, 0.1)
         );
@@ -654,10 +695,11 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
       `arm_${side}_upper`,
       [elX, 52, 1.5],
       [elX - 6, 30, -5],
-      [elX + 6, 55, 10],
+      [elX + 6, 57, 10],
       ({ point, rod }) => {
         rod(
           [
+            [elX, 55, 1.5, 3.6],
             [elX, 52, 1.5, 3.5],
             [elX + s * 1, 43, 3.5, 3.4],
             [elX + s * 1, 35, 5.5, 3.2],
@@ -669,8 +711,8 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
         );
         // Forged bronze shaman bracer cuff & glowing jade stud
         fillBox(point, elX + s * 3, 40, 3, elX + s * 4, 44, 5, (x, y, z) => {
-          if (y === 42 && z === 4) return [PAL.hexJadeGlow, 'emissive_rune'];
-          return [paintBronzeBell(x, y, z), 'metallic_forged'];
+          if (y === 42 && z === 4) return PAL.hexJadeGlow;
+          return paintBronzeBell(x, y, z);
         });
         // Agile clawed goatman hand ready for separable hand.L / hand.R weapons/staves
         fillSphere(point, elX + s * 1, 33.5, 6.0, 3.2, (x, y, z) => paintFurDark(x, y, z));
@@ -683,25 +725,27 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
     const side = s < 0 ? 'L' : 'R';
     const hipX = s * 8;
 
-    // Furred muscular caprine thigh angling forward-then-back into hock
-    partMat(`leg_${side}_upper`, 'pelvis', [hipX, 38, 0], [hipX - 6, 19, -8], [hipX + 6, 43, 9], ({ rod }) => {
+    // Furred muscular caprine thigh angling forward-then-back into hock (socket-plugged into pelvis)
+    partMat(`leg_${side}_upper`, 'pelvis', [hipX, 38, 0], [hipX - 6, 18, -8], [hipX + 6, 46, 9], ({ rod }) => {
       rod(
         [
+          [hipX, 42.5, 0, 5.2],
           [hipX, 38, 0, 5.0],
           [hipX, 30, 3, 4.4],
-          [hipX, 22, -2, 3.6],
+          [hipX, 20.5, -2, 3.7],
         ],
         (x, y, z) => shadeGoatFur(x, y, z, 0)
       );
     });
 
     // Reverse-angled lower hock shin armored in riveted iron greaves (`metallic_forged`)
-    partMat(`leg_${side}_lower`, `leg_${side}_upper`, [hipX, 22, -2], [hipX - 6, 4, -8], [hipX + 6, 25, 7], ({ point, rod }) => {
+    partMat(`leg_${side}_lower`, `leg_${side}_upper`, [hipX, 22, -2], [hipX - 6, 3, -8], [hipX + 6, 27, 7], ({ point, rod }) => {
       rod(
         [
+          [hipX, 25, -2, 3.7],
           [hipX, 22, -2, 3.6],
           [hipX, 13, -3, 3.2],
-          [hipX, 5, 1, 3.1],
+          [hipX, 4, 1, 3.2],
         ],
         (x, y, z) => (y >= 7 && y <= 18 ? paintIronGreave(x, y, z) : paintFurDark(x, y, z))
       );
@@ -713,10 +757,11 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
     });
 
     // Iron-shod cloven goat hooves strictly flush at y = 0..2 (survives LOD1 step=2)
-    partMat(`leg_${side}_foot`, `leg_${side}_lower`, [hipX, 5, 1], [hipX - 5, 0, -4], [hipX + 5, 7, 8], ({ point, rod }) => {
+    partMat(`leg_${side}_foot`, `leg_${side}_lower`, [hipX, 5, 1], [hipX - 5, 0, -4], [hipX + 5, 10, 8], ({ point, rod }) => {
       rod(
         [
-          [hipX, 5, 1, 3.0],
+          [hipX, 7.5, 1, 3.1],
+          [hipX, 5, 1, 3.1],
           [hipX, 3.0, 2.0, 3.1],
         ],
         (x, y, z) => paintFurDark(x, y, z)
@@ -725,7 +770,7 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
       fillBox(point, hipX - 3, 0, -2, hipX + 3, 2, 6, (x, y, z) => {
         if (Math.abs(x - hipX) === 3 && (z === -2 || z === 6)) return null;
         if (x === hipX && z >= 5 && y === 0) return null; // cloven front cleft
-        if (y === 0) return [PAL.hoofIron, 'metallic_forged'];
+        if (y === 0) return PAL.hoofIron;
         return PAL.hoofDark;
       });
     });
@@ -837,7 +882,13 @@ export const ASSET_ENTRY = Object.freeze({
   bounds: DEFAULT_BOUNDS,
   colliders: COLLIDERS,
   tags: Object.freeze(['creature', 'fauna', 'goatman', 'elite', 'biped', 'hills', 'highland', 'deep_forest', 'ruin']),
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentPrimitives: EMERGENT_PRIMITIVES,
     rigCategory: 'biped',
     sizeTier: 'medium',
     voxelSizeMeters: VOXEL_SIZE,

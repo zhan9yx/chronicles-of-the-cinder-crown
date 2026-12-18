@@ -56,6 +56,15 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: 0.45,
+  nightGlow: 0.18,
+  moodTint: 'ochre_gold',
+});
+export const INTELLIGENCE_TIER = 'Medium';
+export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   idle: 'forage',
@@ -166,7 +175,7 @@ function makeHeadProfile() {
   ]);
 }
 
-function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
+function box(point, x0, y0, z0, x1, y1, z1, colorFn, matKey = 1) {
   const sx = Math.floor(Math.min(x0, x1));
   const ex = Math.ceil(Math.max(x0, x1));
   const sy = Math.floor(Math.min(y0, y1));
@@ -177,7 +186,7 @@ function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
     for (let y = sy; y <= ey; y += 1) {
       for (let z = sz; z <= ez; z += 1) {
         const col = typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn;
-        if (col != null && col !== 0) point(x, y, z, col);
+        if (col != null && col !== 0) point(x, y, z, col, matKey);
       }
     }
   }
@@ -382,35 +391,89 @@ function buildGoatmanRig(id, ctx = {}) {
     rod([[0, 71, 1.5, 4.8], [0, 76, 3.5, 4.4], [0, 79, 5.0, 4.2]], goatSkin);
   });
 
-  // 5. HEAD ([0, 78, 5]) - Elongated Caprine Muzzle, Golden Goat Eyes & Sweeping Spiral Horns
-  part('head', 'neck', [0, 78, 5], [-19, 73, -14], [19, 99, 22], ({ point, rod, loft }) => {
-    loft(headProfile, -4, 20, mouth.upper);
+  // 5. HEAD ([0, 78, 5]) - Elongated Caprine Muzzle, Sculpted Palate/Throat, Eye Separation & Sweeping Spiral Horns
+  {
+    const lo = [-19, 72, -14];
+    const hi = [19, 99, 22];
+    const pivot = [0, 78, 5];
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone('head', 'neck', pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, matKey = 1) => {
+        const col = typeof color === 'function' ? color(x, y, z) : color;
+        if (col != null && col !== 0) g.set(x - a, y - b, z - c, col, matKey);
+      };
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, matKey = 1) => {
+        const colorFn = typeof color === 'function' ? (lx, ly, lz) => color(lx + a, ly + b, lz + c) : null;
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, rad]) => ({ x: x - a, y: y - b, z: z - c, r: rad })),
+          { color: typeof color === 'number' ? color : 0x7b6550, colorFn, matKey, stepsPerSeg: 40 },
+        );
+      };
+      const loft = (profile, start, end, shade) => {
+        for (let z = start; z <= end; z += 1) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const col = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (col != null && col !== 0) point(x, y, z, col, 1);
+            }
+          }
+        }
+      };
 
-    // Split dark caprine nose tip at front of elongated muzzle
-    box(point, -2, 76, 19, 2, 79, 21, (x, y, z) => (z === 21 && y <= 78 ? pal.pupilDark(x, y, z) : pal.coatDark(x, y, z)));
+      loft(headProfile, -4, 20, mouth.upper);
 
-    // Signature golden goat eyes with horizontal dark pupil bar (L = -X, R = +X)
-    for (const s of [-1, 1]) {
-      box(point, s * 4, 80, 10, s * 5, 82, 13, pal.eyeGold);
-      box(point, s * 5, 81, 11, s * 5, 81, 13, pal.pupilDark);
-    }
+      // Solid sealed back throat wall behind mouth.meta.back so open maw has zero see-through leaks
+      for (let z = jawHinge[2]; z <= mouth.meta.back; z += 1) {
+        for (let y = jawHinge[1] - 3; y <= jawHinge[1] + 4; y += 1) {
+          for (let x = -3; x <= 3; x += 1) {
+            point(x, y, z, mouth.meta.throat, 1);
+          }
+        }
+      }
+      // Split dark caprine nose tip above upper lip at front of elongated muzzle
+      box(point, -2, 78, 19, 2, 80, 21, (x, y, z) => (z === 21 && y <= 79 ? pal.pupilDark(x, y, z) : pal.coatDark(x, y, z)));
 
-    // Sweeping corrugated spiral ram/goat horns (L = -X, R = +X)
-    const wide = isGreatHorns ? 16.5 : 13.0;
-    const peakY = isGreatHorns ? 96.0 : 93.0;
-    for (const s of [-1, 1]) {
-      rod(
-        [
-          [s * 3.0, 84.5, 4.0, 2.5],
-          [s * 7.2, peakY - 2.0, -1.5, 2.2],
-          [s * (wide - 1.5), peakY, -7.5, 1.8],
-          [s * wide, 86.0, -9.5, 1.5],
-          [s * (wide - 2.5), 81.5, -4.5, 1.2],
-        ],
-        (x, y, z) => (((x + y + z) & 2) === 0 ? pal.hornTip(x, y, z) : pal.hornRidge(x, y, z)),
-      );
-    }
-  });
+      // Sculpted vaulted palate roof & open upper oral arch through z = tip
+      for (let z = mouth.meta.back + 1; z <= mouth.meta.tip; z += 1) {
+        for (let x = -2; x <= 2; x += 1) {
+          const arch = Math.abs(x) === 0 ? 3 : (Math.abs(x) === 1 ? 2 : 0);
+          const roofY = Math.round(77 + arch);
+          for (let y = 72; y < roofY; y += 1) clear(x, y, z);
+          point(x, roofY, z, arch > 0 ? mouth.meta.palate : mouth.meta.gum, 1);
+          point(x, roofY + 1, z, headSkin(x, roofY + 1, z, 0.2), 1);
+        }
+      }
+
+      // Signature golden goat eyes with horizontal dark pupil bar (`eye_cornea`) & orbital rim (`eyelid_skin`)
+      for (const s of [-1, 1]) {
+        box(point, s * 4, 79, 9, s * 5, 79, 13, pal.coatDark, 'eyelid_skin');
+        box(point, s * 4, 83, 9, s * 5, 83, 13, pal.coatDark, 'eyelid_skin');
+        box(point, s * 4, 80, 9, s * 5, 82, 9, pal.coatDark, 'eyelid_skin');
+        box(point, s * 4, 80, 10, s * 5, 82, 13, pal.eyeGold, 'eye_cornea');
+        box(point, s * 5, 81, 11, s * 5, 81, 13, pal.pupilDark, 'eye_cornea');
+      }
+
+      // Sweeping corrugated spiral ram/goat horns (L = -X, R = +X)
+      const wide = isGreatHorns ? 16.5 : 13.0;
+      const peakY = isGreatHorns ? 96.0 : 93.0;
+      for (const s of [-1, 1]) {
+        rod(
+          [
+            [s * 3.0, 84.5, 4.0, 2.5],
+            [s * 7.2, peakY - 2.0, -1.5, 2.2],
+            [s * (wide - 1.5), peakY, -7.5, 1.8],
+            [s * wide, 86.0, -9.5, 1.5],
+            [s * (wide - 2.5), 81.5, -4.5, 1.2],
+          ],
+          (x, y, z) => (((x + y + z) & 2) === 0 ? pal.hornTip(x, y, z) : pal.hornRidge(x, y, z)),
+        );
+      }
+    });
+  }
 
   // 6. SLIM FLARED GOAT EARS (ear_L at -X, ear_R at +X)
   for (const side of ['L', 'R']) {
@@ -428,13 +491,48 @@ function buildGoatmanRig(id, ctx = {}) {
   }
 
   // 7. ARTICULATED GOAT JAW & SHAGGY CHIN BEARD (jaw)
-  part('jaw', 'head', jawHinge, [-5, 65, 6], [5, 78, 21], ({ point, rod, loft }) => {
-    // Solid narrow caprine lower mandible (guarantees robust LOD1)
-    box(point, -3, 73, 10, 3, 76, 19, pal.coatDark);
-    loft(headProfile, 8, 20, mouth.lower);
-    // Iconic shaggy cream-white goat chin goatee beard hanging below jaw
-    rod([[0, 74, 15, 2.4], [0, 70, 16, 2.0], [0, 66.5, 15.5, 1.3]], pal.coatCream);
-  });
+  {
+    const lo = [-5, 65, 6];
+    const hi = [5, 78, 21];
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone('jaw', 'head', jawHinge, dims, jawHinge.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, matKey = 1) => {
+        const col = typeof color === 'function' ? color(x, y, z) : color;
+        if (col != null && col !== 0) g.set(x - a, y - b, z - c, col, matKey);
+      };
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color) => {
+        const colorFn = typeof color === 'function' ? (lx, ly, lz) => color(lx + a, ly + b, lz + c) : null;
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, rad]) => ({ x: x - a, y: y - b, z: z - c, r: rad })),
+          { color: typeof color === 'number' ? color : 0xb8a389, colorFn, matKey: 1, stepsPerSeg: 36 },
+        );
+      };
+      for (let z = 8; z <= 20; z += 1) {
+        const [cy, rx, ry] = headProfile(z);
+        for (let x = -Math.floor(rx); x <= rx; x += 1) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+            const col = mouth.lower(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (col != null && col !== 0) point(x, y, z, col, 1);
+          }
+        }
+      }
+      // Contoured lower mandible trough: raised outer gum walls + deeply sculpted inner tongue bed
+      for (let z = 10; z <= 20; z += 1) {
+        for (let x = -2; x <= 2; x += 1) {
+          const ax = Math.abs(x);
+          const topY = ax === 2 ? 76 : (ax === 1 ? 74 : (z <= 14 ? 73 : 72));
+          for (let y = topY + 1; y <= 78; y += 1) clear(x, y, z);
+          box(point, x, 71, z, x, topY - 1, z, pal.coatDark);
+          point(x, topY, z, ax === 2 ? mouth.meta.gum : mouth.meta.tongue);
+        }
+      }
+      // Iconic shaggy cream-white goat chin goatee beard hanging below jaw
+      rod([[0, 72, 15, 2.2], [0, 69.0, 16, 1.9], [0, 66.5, 15.5, 1.3]], pal.coatCream);
+    });
+  }
 
   // 8. SINEWY ARMS WITH HEMP CORD & BONE BANGLES (L = -X, R = +X)
   for (const side of ['L', 'R']) {
@@ -664,7 +762,13 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentPrimitives: EMERGENT_PRIMITIVES,
     rigCategory: 'biped',
     sizeTier: 'medium',
     voxelSizeMeters: VOXEL_SIZE,

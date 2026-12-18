@@ -1,0 +1,49 @@
+{
+  "seat": "215B",
+  "title": "Pooled Surface Material Library (32 Semantic IDs) & Real Kinetic Binding",
+  "baselineCommit": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "status": "cloud_verified_pending_host_rust_godot",
+  "fileCount": 6,
+  "files": [
+    {
+      "path": "godot/scripts/kinetic_binding.gd",
+      "bytes": 10496,
+      "sha256": "7a81790d9694de05c9392435093a135cfe7b900902cbaf9a58995a34098f5467"
+    },
+    {
+      "path": "godot/scripts/surface_library.gd",
+      "bytes": 20694,
+      "sha256": "8c22afb8cb39ea8c72a1aea5f52493a05b9705495b8bcb9e338c7d8841c7eda2"
+    },
+    {
+      "path": "godot/shaders/seed_glass.gdshader",
+      "bytes": 3909,
+      "sha256": "df6e6a78fec0ec9682e67fa131fd34733970dc2cbeaf2cc430baa9be1253aa3a"
+    },
+    {
+      "path": "godot/shaders/seed_surface.gdshader",
+      "bytes": 10177,
+      "sha256": "1cc3484ac7d7a4c9b34d680c417baadf37393f0e57dfbfd3d55362d5bb728ca1"
+    },
+    {
+      "path": "godot/tests/live_215b.gd",
+      "bytes": 7331,
+      "sha256": "f62ab9c1d988ecd8b07e5f9d6ca7da601e8a9d9c8623e1edc890ce2e0829394e"
+    },
+    {
+      "path": "godot/tests/wp_215b.gd",
+      "bytes": 13624,
+      "sha256": "c06939e326561215faeb88b225b27843a8ae94b2d0eacb6d8e1a7a15a3e40b46"
+    }
+  ],
+  "cloudVerifiedChecks": [
+    "static_gdscript_shader_audit",
+    "zero_fake_physics_audit",
+    "cross_review_pass"
+  ],
+  "hostVerificationCommands": [
+    "godot --headless --path godot --script res://tests/wp_215b.gd",
+    "godot --path godot --script res://tests/live_215b.gd -- --case 215b"
+  ],
+  "crossReviewResult": "PASS (0 defects)"
+}

@@ -1,0 +1,376 @@
+{
+  "bundle": "session0-godot-m2-211-216.zip",
+  "project": "Chronicles of the Cinder Crown",
+  "milestone": "Session 0 Godot 4.7 M2 Final Waves 211A-216B",
+  "baselineCommit": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "hardwareBaseline": "NVIDIA RTX 30-series desktop Forward+ (Vulkan/D3D12) + Apple Metal 4.0; runtime Low/Medium/High/Ultra quality tiers with physics invariance",
+  "multiplayerScope": "TBD (deferred per Turn 24 ruling)",
+  "seatCount": 12,
+  "sourceFileCount": 68,
+  "evidenceFileCount": 12,
+  "totalZipEntries": 81,
+  "cloudTests": {
+    "nodeTests": {
+      "command": "node --test tests/seed-212a.test.js tests/seed-212b.test.js tests/seed-216b.test.js",
+      "passed": 16,
+      "failed": 0
+    },
+    "packThreeGuard": {
+      "command": "node scripts/engineering/check-no-new-pack-three.mjs --json",
+      "ok": true,
+      "violationCount": 0,
+      "scannedFiles": 2917
+    },
+    "independentCrossReview": {
+      "reviewer1_B_seats": "PASS (211B, 212B, 213B, 214B, 215B, 216B)",
+      "reviewer2_A_seats": "PASS (211A, 212A, 213A, 214A, 215A, 216A)",
+      "zeroFakePhysicsAudit": "PASS"
+    },
+    "notRunInCloud": [
+      "cargo test / rustc",
+      "godot headless / live Metal & Vulkan"
+    ]
+  },
+  "files": [
+    {
+      "path": "godot/scenes/physics_yard.tscn",
+      "bytes": 3923,
+      "sha256": "9b4d809792e9d0731a13c81be945855d2deb9e575ea76023225f98e78976eca6"
+    },
+    {
+      "path": "godot/scripts/acoustic_portals.gd",
+      "bytes": 15923,
+      "sha256": "fba687a210e934dcf6ebf42a3d012d3f44ea7a754c5ccafd6dae5e623d847cc5"
+    },
+    {
+      "path": "godot/scripts/atmosphere_controller.gd",
+      "bytes": 28216,
+      "sha256": "29c3964bdc3b3bbf0118f5fe41340ba972d2ec1fc1345f646c0dd5321dabefa5"
+    },
+    {
+      "path": "godot/scripts/cloth_rig.gd",
+      "bytes": 28352,
+      "sha256": "eabf45bfa6681b9c6f1701978271adf58ba0a3c806cd37938cf27fff2c3ac5e2"
+    },
+    {
+      "path": "godot/scripts/collision_swap.gd",
+      "bytes": 24071,
+      "sha256": "0b93d12d116cb7ccb148e36a711c8ec82177bd9f7e332bc0a1fe922542f25f26"
+    },
+    {
+      "path": "godot/scripts/destruction_scene.gd",
+      "bytes": 10972,
+      "sha256": "8a4549866e2cc0ff38d9cb9d711e9e4d6b60c259fbbde6c4a0e5abdd6ef0297a"
+    },
+    {
+      "path": "godot/scripts/effect_routes.gd",
+      "bytes": 9072,
+      "sha256": "6c874962cb12ca5298280d66e48dc765944e7ff54628078c958f7d1fe474a785"
+    },
+    {
+      "path": "godot/scripts/kinetic_binding.gd",
+      "bytes": 10496,
+      "sha256": "7a81790d9694de05c9392435093a135cfe7b900902cbaf9a58995a34098f5467"
+    },
+    {
+      "path": "godot/scripts/physics_hud.gd",
+      "bytes": 5738,
+      "sha256": "606fcafb2082008b8bc41ecb612be847943b099a7da7ffa4f1e753c227b319b3"
+    },
+    {
+      "path": "godot/scripts/physics_yard.gd",
+      "bytes": 31550,
+      "sha256": "f6bfbac63c0a4f8477972cfd995ca0d7751394cb6e5849457eb8b34b0c9f8ba8"
+    },
+    {
+      "path": "godot/scripts/spatial_audio.gd",
+      "bytes": 9320,
+      "sha256": "04cb0a9d397ea3d5da1df7264771715f913ee732c09d6c057a98cd7258f86917"
+    },
+    {
+      "path": "godot/scripts/surface_library.gd",
+      "bytes": 20694,
+      "sha256": "8c22afb8cb39ea8c72a1aea5f52493a05b9705495b8bcb9e338c7d8841c7eda2"
+    },
+    {
+      "path": "godot/scripts/terrain_streamer.gd",
+      "bytes": 37024,
+      "sha256": "687ed837e127e948be761904e536be19c3aee5c481275a504eb20763bde2d21c"
+    },
+    {
+      "path": "godot/scripts/vegetation_instancer.gd",
+      "bytes": 23076,
+      "sha256": "50f7cd5ae8858f34e940d29f23031ab81ca55d010ca4b1d1e8347e1e7778a1d1"
+    },
+    {
+      "path": "godot/scripts/vfx_pool.gd",
+      "bytes": 28553,
+      "sha256": "22daa5ac9e9ee8c653ffdd118ffbba7026d9911bf1df28da19e86c5170880661"
+    },
+    {
+      "path": "godot/scripts/weather_volume.gd",
+      "bytes": 17989,
+      "sha256": "daf25235a036c1131a4a2bbc1fee7e1221035571d18fefdf683acce229ab8dd9"
+    },
+    {
+      "path": "godot/shaders/cloth_constraints.glsl",
+      "bytes": 6099,
+      "sha256": "aea877c6b7c12cd3ef5725f1595c10d7b8eda0f5c02831fac9834f695aee7674"
+    },
+    {
+      "path": "godot/shaders/seed_clouds.gdshader",
+      "bytes": 4841,
+      "sha256": "8ad25d32f46b61985fb6d102bf3e90e5a0b0eec5f6c2344822da14b566b5d43d"
+    },
+    {
+      "path": "godot/shaders/seed_glass.gdshader",
+      "bytes": 3909,
+      "sha256": "df6e6a78fec0ec9682e67fa131fd34733970dc2cbeaf2cc430baa9be1253aa3a"
+    },
+    {
+      "path": "godot/shaders/seed_mist.gdshader",
+      "bytes": 4374,
+      "sha256": "e7fdb003411c775e04d8f2998542082e01648d5cf0afdcd2d60fc4c214822254"
+    },
+    {
+      "path": "godot/shaders/seed_particles.gdshader",
+      "bytes": 5040,
+      "sha256": "f0b7b1a624b2b7b1e505b17afae84a133c4bf78d2c725ef30b95241104725f52"
+    },
+    {
+      "path": "godot/shaders/seed_soft_particle.gdshader",
+      "bytes": 4975,
+      "sha256": "ea65b5c76b36c7e51d5a881a0d46d575203eccc0d7b8b0a4ca1e4ca8a9fdd969"
+    },
+    {
+      "path": "godot/shaders/seed_surface.gdshader",
+      "bytes": 10177,
+      "sha256": "1cc3484ac7d7a4c9b34d680c417baadf37393f0e57dfbfd3d55362d5bb728ca1"
+    },
+    {
+      "path": "godot/shaders/vegetation_wind.gdshader",
+      "bytes": 4386,
+      "sha256": "52224be74acc1968ceabdb797231b2a0d5a0160ddd85224a217cda01cf805c90"
+    },
+    {
+      "path": "godot/tests/live_211b.gd",
+      "bytes": 5924,
+      "sha256": "ed6c1fc0bff4316e993ec0e4831a37931364acd04461db89ec4d5c752e07975e"
+    },
+    {
+      "path": "godot/tests/live_212b.gd",
+      "bytes": 6416,
+      "sha256": "6f8822c7eb28fc6bc2039c70c8d2c5d76b0fcd7e24c661cc3865dc93543d283f"
+    },
+    {
+      "path": "godot/tests/live_213a.gd",
+      "bytes": 6209,
+      "sha256": "7f79c922906e2a307ec847bad6bcbd7544c46c1e953ff277058c213c0dcca17b"
+    },
+    {
+      "path": "godot/tests/live_213b.gd",
+      "bytes": 6036,
+      "sha256": "47556c129a9e2d682baef9f6cb68f0e5a00304f96b7f19b45870387975eb3689"
+    },
+    {
+      "path": "godot/tests/live_214a.gd",
+      "bytes": 6753,
+      "sha256": "637ea4ce3ede3705d978f00018bae03949e36643e02b33a339d7ead49334f690"
+    },
+    {
+      "path": "godot/tests/live_214b.gd",
+      "bytes": 9109,
+      "sha256": "93ef6007eae3cfce865ca7a57093ca723d00deb761f143f7c16cef704921d426"
+    },
+    {
+      "path": "godot/tests/live_215a.gd",
+      "bytes": 6417,
+      "sha256": "14fcb7521be2c322d2862996a811a6e62dc478e94cba7afe605666312aa3d55c"
+    },
+    {
+      "path": "godot/tests/live_215b.gd",
+      "bytes": 7331,
+      "sha256": "f62ab9c1d988ecd8b07e5f9d6ca7da601e8a9d9c8623e1edc890ce2e0829394e"
+    },
+    {
+      "path": "godot/tests/live_216a.gd",
+      "bytes": 6319,
+      "sha256": "eceeb7106bf1e8e0a97f9a70669bb285dfe93e35bebb7f098df33296e165539d"
+    },
+    {
+      "path": "godot/tests/wp_211b.gd",
+      "bytes": 15042,
+      "sha256": "af97e6a92a2f65d4ea3c5bd1f5bcc144513e8f2e68342821039f763013ddb0f1"
+    },
+    {
+      "path": "godot/tests/wp_213a.gd",
+      "bytes": 16751,
+      "sha256": "75ffc8b1fd4d2186adb1c1064e38c32c1c5af4ee58143fe05f694f193398b423"
+    },
+    {
+      "path": "godot/tests/wp_213b.gd",
+      "bytes": 12436,
+      "sha256": "0a50db0ffee2bade65ef789533819361a69d0961a1ac819037f86f9036d35849"
+    },
+    {
+      "path": "godot/tests/wp_214b.gd",
+      "bytes": 12266,
+      "sha256": "6f18d722a25127a5a9b50c43ab4826800f0334b37b433e584969d89195daf638"
+    },
+    {
+      "path": "godot/tests/wp_215a.gd",
+      "bytes": 10982,
+      "sha256": "f25f88cc5afe22fd7a6fb314cf73ecee6da00f4120e265be2715b842bbffde88"
+    },
+    {
+      "path": "godot/tests/wp_215b.gd",
+      "bytes": 13624,
+      "sha256": "c06939e326561215faeb88b225b27843a8ae94b2d0eacb6d8e1a7a15a3e40b46"
+    },
+    {
+      "path": "godot/tests/wp_216a.gd",
+      "bytes": 13093,
+      "sha256": "ec9ad04ffa1be5357be7fe155e6066995fc1772b8ef9a939353bd10b55523ed0"
+    },
+    {
+      "path": "rust/seed_core/fixtures/native/212a.json",
+      "bytes": 3121,
+      "sha256": "c91c6447b7a906445a011f5a166de0b789d9c3fd9c9eb5b2b2cec3cc7b1f297f"
+    },
+    {
+      "path": "rust/seed_core/fixtures/native/212b.json",
+      "bytes": 4903,
+      "sha256": "77c9a7beed1d1dbd2b2b3528510e4b1132226be0a39192476aa7f533d35fde15"
+    },
+    {
+      "path": "rust/seed_core/fixtures/native/216b.json",
+      "bytes": 10566,
+      "sha256": "82fbf3d61b4f330b1b3aafc344bd1402caaa7905abc2d1e6746fa4697c9b5318"
+    },
+    {
+      "path": "rust/seed_core/src/acoustics.rs",
+      "bytes": 22992,
+      "sha256": "d8a125e3a6a6c88ef9c6bd4ad0d70adf187b8c6a65348aa5aa4b557d5239775c"
+    },
+    {
+      "path": "rust/seed_core/src/chemistry.rs",
+      "bytes": 30196,
+      "sha256": "72c26dd1106586e89401f5b6fd768d84b60ca922ce30bb9b623d7473449c5836"
+    },
+    {
+      "path": "rust/seed_core/src/cloth.rs",
+      "bytes": 43408,
+      "sha256": "76dfeace42f850760b0aff063c519239621696ce70995cdf4a35a473c86b70bb"
+    },
+    {
+      "path": "rust/seed_core/src/fire_front.rs",
+      "bytes": 8446,
+      "sha256": "0e3dd5211e635d3bd99aea478a089a8338ada0a53ff35f16c6aceb0a4e7e979e"
+    },
+    {
+      "path": "rust/seed_core/src/fracture.rs",
+      "bytes": 18140,
+      "sha256": "b10ed76af87add7b869d0c42685a01a535a7a72aed26a355953bed70a01ddda6"
+    },
+    {
+      "path": "rust/seed_core/src/material.rs",
+      "bytes": 22980,
+      "sha256": "ae36e30fc41ff234c8141ca57701dee117f795dd4d0c071e1e40bb36b7ada0a3"
+    },
+    {
+      "path": "rust/seed_core/src/plant_cycle.rs",
+      "bytes": 14521,
+      "sha256": "ebf0bd098171f28f47ebd0b312a8c4ffdd0393c423c3900d59b13aafda7be05b"
+    },
+    {
+      "path": "rust/seed_core/src/structure.rs",
+      "bytes": 33248,
+      "sha256": "f3ee1cc7de7653236d32316616fc2f82063539137e6e11795753c02c676e1f3d"
+    },
+    {
+      "path": "rust/seed_core/src/surface_state.rs",
+      "bytes": 7800,
+      "sha256": "130ef5556eb5b54f7fa182851017af0b2905b7fd0b30333f6a2db1a721562a29"
+    },
+    {
+      "path": "rust/seed_core/src/terrain_jobs.rs",
+      "bytes": 22280,
+      "sha256": "b3d97eb658934e454a322e3d244203568f4add5b40162e92241efea734131880"
+    },
+    {
+      "path": "rust/seed_core/src/voxel_edits.rs",
+      "bytes": 28058,
+      "sha256": "f72bfc7e0c2c44454190c0d9a8b24e6aa251d6af1f71a437cbc3257a391caaca"
+    },
+    {
+      "path": "rust/seed_core/src/weather_cells.rs",
+      "bytes": 13733,
+      "sha256": "96427e20ae7274fcd633309a1f45b9f5f635c0a259e75e96b621926a8143e23d"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_211a.rs",
+      "bytes": 18081,
+      "sha256": "46de861cf3bc15438b8cc0ec6e67fd270dc944a7702f74498cb9912a845fd16f"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_212a.rs",
+      "bytes": 13106,
+      "sha256": "ecf2ca65fd5aaa96ca7eb95a32fcfa18f7d9df1930aa33479033196b324d4d7b"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_212b.rs",
+      "bytes": 10763,
+      "sha256": "4d8f20d54803e20cbdbaaaab5f54e8f9381f3551efbf3899feaa8a093f369ecd"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_214a.rs",
+      "bytes": 10425,
+      "sha256": "7abc8935203a882493820eed573dde156486891ec1e54f77826ffe61db18dfe9"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_214b.rs",
+      "bytes": 10623,
+      "sha256": "69a0280a247514ad70062d5f79151c995bdf11575be3c327331aaf895822747c"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_215a.rs",
+      "bytes": 14160,
+      "sha256": "2c4e7c8ec37c1e21f59bcac7c17bfc84e07dfcebd485ff5a57cc92a439872572"
+    },
+    {
+      "path": "rust/seed_gdext/src/chunk_jobs_node.rs",
+      "bytes": 10675,
+      "sha256": "71e7599fe26340666f10491437ce32256c3145a0eb9a815bdaca61a3476e0401"
+    },
+    {
+      "path": "rust/seed_gdext/src/terrain_edits_node.rs",
+      "bytes": 14940,
+      "sha256": "cdda661b88b1ee2489dac83748f37622e5d5fc24eb59b8e3761cb0705cc5d673"
+    },
+    {
+      "path": "scripts/engineering/measure-seed-physics.mjs",
+      "bytes": 12527,
+      "sha256": "f8527e019aa1451078e976177a3b8707434a2edceff417babc7d902dcfa685ba"
+    },
+    {
+      "path": "scripts/export/physics-reference.mjs",
+      "bytes": 10556,
+      "sha256": "1a6907390adf49519ffd4adfb777b64c4261f1a2499bb0159325fb8673ed0860"
+    },
+    {
+      "path": "tests/seed-212a.test.js",
+      "bytes": 25410,
+      "sha256": "089f786163eff796a73b7d61004460d82b49d3854b15c8ac9b832fb221ec4c37"
+    },
+    {
+      "path": "tests/seed-212b.test.js",
+      "bytes": 22630,
+      "sha256": "0e4ed39689fb82838435d8426aa36ce148b4199c9b497457fb7d6aaa635d06c3"
+    },
+    {
+      "path": "tests/seed-216b.test.js",
+      "bytes": 8006,
+      "sha256": "51f203fcedabdc80dc1db7815beeeb20deab0a2ef49598a75ab790e8756b39da"
+    }
+  ]
+}

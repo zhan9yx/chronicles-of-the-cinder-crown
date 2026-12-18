@@ -116,6 +116,85 @@ export const CRAB_MOTION_PROFILE = Object.freeze({
   recovery: 0.28,
 });
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.08,
+  moodTint: Object.freeze([0.16, 0.14, 0.14]),
+});
+export const intelligenceTier = 'Instinct';
+export const emergentActions = Object.freeze(['doze', 'sleep', 'flee_panic']);
+
+function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
+  const [a, b, c] = lo;
+  const dims = [hi[0] - a + 1, hi[1] - b + 1, hi[2] - c + 1];
+  const origin = [pivot[0] - a, pivot[1] - b, pivot[2] - c];
+  model.bone(name, parent, pivot, dims, origin, (g) => {
+    const setMat = (x, y, z, color, matKey) => {
+      if (color == null) return;
+      if (matKey != null) g.set(x - a, y - b, z - c, color, matKey);
+      else g.set(x - a, y - b, z - c, color);
+    };
+    const point = (x, y, z, color, matKey) => setMat(x, y, z, color, matKey);
+    const rod = (pts, colorOrFn, matKey) => {
+      const col = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [x0, y0, z0, r0] = pts[i];
+        const [x1, y1, z1, r1] = pts[i + 1];
+        const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 2));
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps;
+          const cx = x0 + (x1 - x0) * t;
+          const cy = y0 + (y1 - y0) * t;
+          const cz = z0 + (z1 - z0) * t;
+          const r = r0 + (r1 - r0) * t;
+          const ri = Math.ceil(r);
+          const xStart = Math.round(cx) - ri;
+          const xEnd = Math.round(cx) + ri;
+          const yStart = Math.round(cy) - ri;
+          const yEnd = Math.round(cy) + ri;
+          const zStart = Math.round(cz) - ri;
+          const zEnd = Math.round(cz) + ri;
+          for (let z = zStart; z <= zEnd; z++) {
+            for (let y = yStart; y <= yEnd; y++) {
+              for (let x = xStart; x <= xEnd; x++) {
+                if ((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 <= r * r + 0.25) {
+                  setMat(x, y, z, col(x, y, z), matKey);
+                }
+              }
+            }
+          }
+        }
+      }
+    };
+    const loft = (sections, zFrom, zTo, shadeFn, matKey) => {
+      const z0 = Math.round(Math.min(zFrom, zTo));
+      const z1 = Math.round(Math.max(zFrom, zTo));
+      for (let z = z0; z <= z1; z++) {
+        const [cy, rx, ry] = sections(z);
+        if (rx <= 0 || ry <= 0) continue;
+        const x0 = Math.floor(-rx);
+        const x1 = Math.ceil(rx);
+        const y0 = Math.floor(cy - ry);
+        const y1 = Math.ceil(cy + ry);
+        for (let y = y0; y <= y1; y++) {
+          const v = (y - cy) / ry;
+          for (let x = x0; x <= x1; x++) {
+            const u = x / rx;
+            const d2 = u * u + v * v;
+            if (d2 <= 1) {
+              const depth = 1 - Math.sqrt(d2);
+              const col = typeof shadeFn === 'function' ? shadeFn(x, y, z, v, u, depth) : shadeFn;
+              setMat(x, y, z, col, matKey);
+            }
+          }
+        }
+      }
+    };
+    drawFn({ point, rod, loft });
+  });
+}
+
 export const CRAB_AVAILABLE_ACTIONS = Object.freeze([
   'idle',
   'walk',
@@ -351,7 +430,8 @@ export function buildVisual(ctx = {}) {
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const ex = s * 6;
-    part(
+    sculptBoneWithMat(
+      rigHandle,
       `eyestalk_${side}`,
       'head',
       [ex, 16, 10],
@@ -365,15 +445,19 @@ export function buildVisual(ctx = {}) {
           ],
           PAL.stalkTan
         );
-        // Glossy dark compound eye bulb atop stalk
+        // Glossy dark compound eye bulb atop stalk + eyelid rim collar
         const bx = Math.round(ex + s * 1.2);
+        for (let dx = -1; dx <= 1; dx++) {
+          point(bx + dx, 19, 11, PAL.stalkTan, 'eyelid_skin');
+          point(bx + dx, 20, 10, PAL.stalkTan, 'eyelid_skin');
+        }
         for (let dy = 0; dy <= 1; dy++) {
           for (let dx = -1; dx <= 1; dx++) {
-            point(bx + dx, 20 + dy, 11, PAL.eyeDark);
-            point(bx + dx, 20 + dy, 12, PAL.eyeDark);
+            point(bx + dx, 20 + dy, 11, PAL.eyeDark, 'eye_cornea');
+            point(bx + dx, 20 + dy, 12, PAL.eyeDark, 'eye_cornea');
           }
         }
-        point(bx, 21, 12, PAL.eyeGlint);
+        point(bx, 21, 12, PAL.eyeGlint, 'eye_cornea');
       }
     );
   }
@@ -532,6 +616,7 @@ export function createInstance() {
     buildRigFn() {
       return buildVisual({
         lodLevel: 0,
+        motionFit: CRAB_MOTION_FIT,
         motionProfile: CRAB_MOTION_PROFILE,
         availableActions: CRAB_AVAILABLE_ACTIONS,
       });
@@ -558,8 +643,19 @@ export const ASSET_ENTRY = Object.freeze({
     forms: Object.freeze(['base', 'broad_carapace']),
   }),
   tags: Object.freeze(['fauna', 'wildlife', 'crab', 'crustacean', 'coastal', 'beach']),
+  motionFit: CRAB_MOTION_FIT,
   motionProfile: CRAB_MOTION_PROFILE,
   availableActions: CRAB_AVAILABLE_ACTIONS,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
+  creatureMeta: Object.freeze({
+    rigCategory: 'arachnid',
+    voxelSizeMeters: VOXEL_SIZE_M,
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
+  }),
   createInstance,
   buildVisual(ctx = {}) {
     const handle = buildVisual(ctx);

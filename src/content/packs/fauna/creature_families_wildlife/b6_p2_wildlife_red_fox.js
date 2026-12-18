@@ -97,6 +97,22 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.48,
+  moodTint: Object.freeze([0.92, 0.64, 0.16]),
+});
+
+export const intelligenceTier = 'Low';
+
+export const emergentActions = Object.freeze([
+  'doze',
+  'sleep',
+  'tantrum',
+  'flee_panic',
+]);
+
 // All four canid paw pivots sit at y = 4 voxels, soles strictly at y = 0 (-4 * 0.011 = -0.044m)
 const SOLE_Y_M = Number((-4 * VOXEL_SIZE).toFixed(5));
 const SOLE_Z_M = Number((2 * VOXEL_SIZE).toFixed(5));
@@ -219,6 +235,33 @@ function fillTaperedLimb(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn) {
  * 5. Articulated Red Fox Rig Builder (Lazy)
  * ========================================================================== */
 
+function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey) => (
+      matKey === undefined ? g.set(x - a, y - b, z - c, color) : g.set(x - a, y - b, z - c, color, matKey)
+    );
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, rod, loft, grid: g });
+  });
+}
+
 export function build(ctx = {}) {
   const mouth = oralSculpt(BODY_PROFILE, {
     hinge: [0, 32.4, 26],
@@ -275,18 +318,23 @@ export function build(ctx = {}) {
   });
 
   // 3. Head: Triangular White-Cheeked Fox Skull, Golden Eyes & Sharp Upper Muzzle
-  add('head', 'neck', [0, 35, 22], [-8, 30, 17], [8, 43, 39], ({ point, loft }) => {
+  sculptMatBone(builder, 'head', 'neck', [0, 35, 22], [-8, 30, 17], [8, 43, 39], ({ point, loft }) => {
     loft(BODY_PROFILE, 22, 37, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, FUR_RUSSET);
 
-    // Sharp amber fox eyes with vertical slit pupils
+    // Sharp amber fox eyes (eye_cornea) with vertical slit pupils & orbital rims (eyelid_skin)
     for (const sx of [-1, 1]) {
       const ex = sx * 4;
-      point(ex, 37, 27, EYE_AMBER);
-      point(ex + sx, 37, 27, EYE_AMBER);
-      point(ex, 37, 28, EYE_PUPIL);
-      point(ex, 36, 28, EYE_PUPIL);
+      point(ex, 38, 27, FUR_SIENNA(ex, 38, 27), 'eyelid_skin');
+      point(ex, 38, 28, FUR_SIENNA(ex, 38, 28), 'eyelid_skin');
+      point(ex + sx, 38, 27, FUR_SIENNA(ex + sx, 38, 27), 'eyelid_skin');
+      point(ex, 35, 28, FUR_WHITE(ex, 35, 28), 'eyelid_skin');
+      point(ex + sx, 36, 27, FUR_WHITE(ex + sx, 36, 27), 'eyelid_skin');
+      point(ex, 37, 27, EYE_AMBER, 'eye_cornea');
+      point(ex + sx, 37, 27, EYE_AMBER, 'eye_cornea');
+      point(ex, 37, 28, EYE_PUPIL, 'eye_cornea');
+      point(ex, 36, 28, EYE_PUPIL, 'eye_cornea');
     }
 
     // Glossy black pointed fox nose & slender upper canines
@@ -504,6 +552,9 @@ const CREATURE_META = Object.freeze({
   sockets: CREATURE_SOCKETS,
   colliders: COLLIDERS,
   animateStates: AVAILABLE_ACTIONS,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
 });
 
 export function buildVisual(ctx = {}) {
@@ -589,6 +640,9 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   createInstance,
   buildVisual,
 });

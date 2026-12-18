@@ -59,6 +59,71 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.48,
+  moodTint: Object.freeze([0.46, 0.86, 0.34]),
+});
+
+export const INTELLIGENCE_TIER = 'Low';
+
+export const EMERGENT_ACTIONS = Object.freeze([
+  'doze',
+  'sleep',
+  'tantrum',
+  'flee_panic',
+]);
+
+const UP_AXIS = Object.freeze([0, 1, 0]);
+const FWD_AXIS = Object.freeze([0, 0, 1]);
+const CAT_SOLE_Y_M = Number((-5 * VOXEL_SIZE_M).toFixed(5));
+const CAT_SOLE_Z_M = Number((1 * VOXEL_SIZE_M).toFixed(5));
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'plantigrade',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
+      at: Object.freeze([0, CAT_SOLE_Y_M, CAT_SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
+      at: Object.freeze([0, CAT_SOLE_Y_M, CAT_SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
+      at: Object.freeze([0, CAT_SOLE_Y_M, CAT_SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
+      at: Object.freeze([0, CAT_SOLE_Y_M, CAT_SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, Number((2 * VOXEL_SIZE_M).toFixed(5)), Number((22 * VOXEL_SIZE_M).toFixed(5))]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+});
+
 const CREATURE_FAMILY = Object.freeze({
   version: 1,
   id: 'cat',
@@ -295,6 +360,32 @@ function sculptFelineLimb(part, s, side, front, look) {
   );
 }
 
+function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  if (dims.some((n) => n < 2 || n > 256)) throw RangeError('Split oversized bone ' + name);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+    const rod = (nodes, color, matKey = 1) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, matKey, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, rod, loft });
+  });
+}
+
 export function buildDomesticCatVisual(ctx = {}) {
   const look = resolveLook(ctx.look);
   const isTufted = look.form === 'tufted_ears';
@@ -319,6 +410,7 @@ export function buildDomesticCatVisual(ctx = {}) {
     lodStep: 2,
     oral: mouth.meta,
     motionProfile: MOTION_PROFILE,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
     availableActions: AVAILABLE_ACTIONS,
   });
 
@@ -437,7 +529,8 @@ export function buildDomesticCatVisual(ctx = {}) {
   // Rounded feline head with vaulted oral palate, sealed dark throat, pink nose pad,
   // plump whisker pads, luminous slit-pupil emerald/amber eyes, and optional cheek whisker-ruffs
   const headPlug = loftSocketPlug(CAT_SECTIONS, 18, -1, 0.56, 2);
-  part(
+  sculptMatBone(
+    r,
     'head',
     'neck_0',
     [0, Math.round(CAT_SECTIONS(18)[0]), 18],
@@ -471,12 +564,17 @@ export function buildDomesticCatVisual(ctx = {}) {
 
         // Large forward-facing luminous feline eyes with dark vertical slit pupil & catchlight
         for (const dy of [-1, 0, 1]) {
-          point(s * 4, 36 + dy, 34, eyeSlitDark);
-          point(s * 3, 36 + dy, 35, eyeColor);
-          point(s * 5, 36 + dy, 33, eyeColor);
+          point(s * 4, 36 + dy, 36, eyeSlitDark, 'eye_cornea');
+          point(s * 3, 36 + dy, 36, eyeColor, 'eye_cornea');
+          point(s * 5, 36 + dy, 35, eyeColor, 'eye_cornea');
         }
-        point(s * 4, 37, 34, eyeCatchlight);
-        point(s * 5, 37, 34, eyeColor);
+        point(s * 4, 37, 36, eyeCatchlight, 'eye_cornea');
+        point(s * 5, 37, 35, eyeColor, 'eye_cornea');
+        const lidRim = isTufted ? furSlate : furCalicoDark;
+        point(s * 4, 38, 35, lidRim(s * 4, 38, 35), 'eyelid_skin');
+        point(s * 3, 38, 35, lidRim(s * 3, 38, 35), 'eyelid_skin');
+        point(s * 5, 38, 34, lidRim(s * 5, 38, 34), 'eyelid_skin');
+        point(s * 4, 35, 36, furCream(s * 4, 35, 36), 'eyelid_skin');
 
         // Ear root cushion on upper cranium
         rod([[s * 6, 41, 25, 2.8], [s * 7, 40, 25, 2.5]], isTufted ? furSlate : furCalicoDark);
@@ -776,7 +874,11 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   creatureFamily: CREATURE_FAMILY,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentActions: EMERGENT_ACTIONS,
   creatureMeta: Object.freeze({
     rigCategory: 'quadruped',
     sizeTier: 'small_fauna',
@@ -786,6 +888,10 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VOXEL_SIZE_M,
     plainNamingVerified: true,
     sockets: DETACHABLE_SOCKETS,
+    motionFit: MOTION_FIT,
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentActions: EMERGENT_ACTIONS,
   }),
   companionSpecialtyMeta: Object.freeze({
     utilitySkillTag: 'granary_rodent_ambush_and_prowl',

@@ -22,6 +22,85 @@ export const RANKS = Object.freeze(['adult']);
 export const FORMS = Object.freeze(['base', 'curled_fleece']);
 export const REGIONALS = Object.freeze([null, 'deep_fleece']);
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: 0.12,
+  moodTint: Object.freeze([0.74, 0.62, 0.28]),
+});
+export const intelligenceTier = 'Low';
+export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
+function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
+  const [a, b, c] = lo;
+  const dims = [hi[0] - a + 1, hi[1] - b + 1, hi[2] - c + 1];
+  const origin = [pivot[0] - a, pivot[1] - b, pivot[2] - c];
+  model.bone(name, parent, pivot, dims, origin, (g) => {
+    const setMat = (x, y, z, color, matKey) => {
+      if (color == null) return;
+      if (matKey != null) g.set(x - a, y - b, z - c, color, matKey);
+      else g.set(x - a, y - b, z - c, color);
+    };
+    const point = (x, y, z, color, matKey) => setMat(x, y, z, color, matKey);
+    const rod = (pts, colorOrFn, matKey) => {
+      const col = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [x0, y0, z0, r0] = pts[i];
+        const [x1, y1, z1, r1] = pts[i + 1];
+        const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 2));
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps;
+          const cx = x0 + (x1 - x0) * t;
+          const cy = y0 + (y1 - y0) * t;
+          const cz = z0 + (z1 - z0) * t;
+          const r = r0 + (r1 - r0) * t;
+          const ri = Math.ceil(r);
+          const xStart = Math.round(cx) - ri;
+          const xEnd = Math.round(cx) + ri;
+          const yStart = Math.round(cy) - ri;
+          const yEnd = Math.round(cy) + ri;
+          const zStart = Math.round(cz) - ri;
+          const zEnd = Math.round(cz) + ri;
+          for (let z = zStart; z <= zEnd; z++) {
+            for (let y = yStart; y <= yEnd; y++) {
+              for (let x = xStart; x <= xEnd; x++) {
+                if ((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 <= r * r + 0.25) {
+                  setMat(x, y, z, col(x, y, z), matKey);
+                }
+              }
+            }
+          }
+        }
+      }
+    };
+    const loft = (sections, zFrom, zTo, shadeFn, matKey) => {
+      const z0 = Math.round(Math.min(zFrom, zTo));
+      const z1 = Math.round(Math.max(zFrom, zTo));
+      for (let z = z0; z <= z1; z++) {
+        const [cy, rx, ry] = sections(z);
+        if (rx <= 0 || ry <= 0) continue;
+        const x0 = Math.floor(-rx);
+        const x1 = Math.ceil(rx);
+        const y0 = Math.floor(cy - ry);
+        const y1 = Math.ceil(cy + ry);
+        for (let y = y0; y <= y1; y++) {
+          const v = (y - cy) / ry;
+          for (let x = x0; x <= x1; x++) {
+            const u = x / rx;
+            const d2 = u * u + v * v;
+            if (d2 <= 1) {
+              const depth = 1 - Math.sqrt(d2);
+              const col = typeof shadeFn === 'function' ? shadeFn(x, y, z, v, u, depth) : shadeFn;
+              setMat(x, y, z, col, matKey);
+            }
+          }
+        }
+      }
+    };
+    drawFn({ point, rod, loft });
+  });
+}
+
 export const AVAILABLE_ACTIONS = Object.freeze([
   'idle',
   'walk',
@@ -345,7 +424,7 @@ function buildSheepRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD (dark velvety sheep face, cream wool crown tuft, warm amber eyes, upper palate)
-  part('head', 'neck_0', [0, 39, 18], [-9, 31, plugHeadNeck.from], [9, 51, snoutTip + 2], (draw) => {
+  sculptBoneWithMat(kernel, 'head', 'neck_0', [0, 39, 18], [-9, 31, plugHeadNeck.from], [9, 51, snoutTip + 2], (draw) => {
     plugHeadNeck.draw(draw.loft, (x, y, z) => (z >= 18 ? pal.faceDark : sleeveShade(x, y, z)));
     draw.loft(body, 18, snoutTip, (x, y, z, ny, nx, depth) => {
       // Recessed orbital eye sockets
@@ -383,11 +462,13 @@ function buildSheepRig(id = ASSET_ID, ctx = {}) {
 
     // Warm amber sheep eyes with horizontal grazing pupil
     for (const s of [-1, 1]) {
-      draw.rod([[s * 3.8, 42, 23, 1.2], [s * 4.5, 42, 23, 1.0]], pal.eyeIris);
-      draw.point(s * 5, 42, 23, pal.eyePupil);
-      draw.point(s * 5, 42, 24, pal.eyePupil);
-      draw.point(s * 4, 43, 24, pal.eyeGlint);
-      draw.point(s * 4, 43, 23, pal.faceNose);
+      draw.rod([[s * 3.8, 42, 23, 1.2], [s * 4.5, 42, 23, 1.0]], pal.eyeIris, 'eye_cornea');
+      draw.point(s * 5, 42, 23, pal.eyePupil, 'eye_cornea');
+      draw.point(s * 5, 42, 24, pal.eyePupil, 'eye_cornea');
+      draw.point(s * 4, 43, 24, pal.eyeGlint, 'eye_cornea');
+      draw.point(s * 4, 43, 23, pal.faceNose, 'eyelid_skin');
+      draw.point(s * 4, 43, 22, pal.faceDark, 'eyelid_skin');
+      draw.point(s * 4, 41, 23, pal.faceDark, 'eyelid_skin');
     }
 
     // Sculpted dark sheep muzzle nostrils and philtrum cleft
@@ -626,10 +707,16 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'sheep',
+    eyeProfile,
+    intelligenceTier,
+    emergentActions,
   }),
   creatureFamily: CREATURE_FAMILY,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile,
+  intelligenceTier,
+  emergentActions,
   motionFit: MOTION_FIT,
   polymorphicInstance: SHEEP_ARCHETYPE_INSTANCE,
   buildVisual,

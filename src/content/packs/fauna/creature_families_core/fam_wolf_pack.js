@@ -79,6 +79,71 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.54,
+  moodTint: Object.freeze([0.94, 0.76, 0.22]),
+});
+
+export const INTELLIGENCE_TIER = 'Low';
+
+export const EMERGENT_ACTIONS = Object.freeze([
+  'doze',
+  'sleep',
+  'tantrum',
+  'flee_panic',
+]);
+
+const UP_AXIS = Object.freeze([0, 1, 0]);
+const FWD_AXIS = Object.freeze([0, 0, 1]);
+const WOLF_SOLE_Y_M = Number((-6 * VOXEL_SIZE_METERS).toFixed(5));
+const WOLF_SOLE_Z_M = Number((2 * VOXEL_SIZE_METERS).toFixed(5));
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'plantigrade',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
+      at: Object.freeze([0, WOLF_SOLE_Y_M, WOLF_SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
+      at: Object.freeze([0, WOLF_SOLE_Y_M, WOLF_SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
+      at: Object.freeze([0, WOLF_SOLE_Y_M, WOLF_SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
+      at: Object.freeze([0, WOLF_SOLE_Y_M, WOLF_SOLE_Z_M]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, Number((2 * VOXEL_SIZE_METERS).toFixed(5)), Number((25 * VOXEL_SIZE_METERS).toFixed(5))]),
+      up: UP_AXIS,
+      forward: FWD_AXIS,
+    }),
+  ]),
+});
+
 export const DEFAULT_LOOK = Object.freeze({
   familyId: 'wolf',
   rank: 'adult',
@@ -410,6 +475,32 @@ function sculptDigitigradeLimb(part, s, side, front, morph, sections) {
   );
 }
 
+function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  if (dims.some((n) => n < 2 || n > 256)) throw RangeError('Split oversized bone ' + name);
+  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+    const rod = (nodes, color, matKey = 1) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, matKey, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, rod, loft });
+  });
+}
+
 export function buildTimberlandGreyWolfVisual(ctx = {}) {
   const morph = resolveWolfMorph(ctx);
   const { young, highRuff, winter, pal } = morph;
@@ -432,6 +523,7 @@ export function buildTimberlandGreyWolfVisual(ctx = {}) {
     lodStep: 2,
     oral: mouth.meta,
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
   });
   const part = sculptor(r);
@@ -626,7 +718,8 @@ export function buildTimberlandGreyWolfVisual(ctx = {}) {
   // Sculpt lupine skull, vaulted palate, sealed pharynx, cheek ruffs, amber eyes, and rhinarium
   const [headPivotCy] = sections(40);
   const headPlug = loftSocketPlug(sections, 40, -1, 0.58, 2);
-  part(
+  sculptMatBone(
+    r,
     'head',
     'neck_0',
     [0, Math.round(headPivotCy), 40],
@@ -673,11 +766,12 @@ export function buildTimberlandGreyWolfVisual(ctx = {}) {
           pal.agoutiFlank
         );
         // Amber wolf eye with dark orbital eyeliner and pupil
-        point(s * 6, 46, 52, pal.eyeRim);
-        point(s * 6, 47, 51, pal.eyeRim);
-        point(s * 6, 47, 52, pal.eyeAmber);
-        point(s * 6, 46, 51, pal.eyeAmber);
-        point(s * 7, 47, 51, pal.eyePupil);
+        point(s * 6, 46, 52, pal.eyeRim, 'eyelid_skin');
+        point(s * 6, 47, 51, pal.eyeRim, 'eyelid_skin');
+        point(s * 6, 48, 52, pal.eyeRim, 'eyelid_skin');
+        point(s * 6, 47, 52, pal.eyeAmber, 'eye_cornea');
+        point(s * 6, 46, 51, pal.eyeAmber, 'eye_cornea');
+        point(s * 7, 47, 51, pal.eyePupil, 'eye_cornea');
       }
 
       // Squared dark lupine rhinarium (strictly y >= 43 to preserve oral cavity aperture)
@@ -885,6 +979,10 @@ const CREATURE_META = Object.freeze({
   colliders: COLLIDERS,
   plainNamingVerified: true,
   animateStates: AVAILABLE_ACTIONS,
+  motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentActions: EMERGENT_ACTIONS,
 });
 
 export const ASSET_ENTRY = Object.freeze({
@@ -918,7 +1016,11 @@ export const ASSET_ENTRY = Object.freeze({
   creatureMeta: CREATURE_META,
   creatureFamily: CREATURE_FAMILY,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentActions: EMERGENT_ACTIONS,
 
   createInstance() {
     return new NaturalFaunaSizeTierArchetypeBase({

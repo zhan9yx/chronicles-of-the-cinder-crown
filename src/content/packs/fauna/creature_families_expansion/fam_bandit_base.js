@@ -65,6 +65,15 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.2,
+  nightGlow: 0.0,
+  moodTint: 'hazel',
+});
+export const INTELLIGENCE_TIER = 'High';
+export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   idle: 'prowl',
@@ -212,20 +221,20 @@ const ORAL_META = Object.freeze({
 
 const BANDIT_JOINT_LIMITS = Object.freeze({
   pelvis: jointLimits('pelvis', true),
-  torso: jointLimits('torso', true, { rx: [-0.22, 0.26], ry: [-0.30, 0.30], rz: [-0.18, 0.18] }),
-  cloak_0: jointLimits('tail', true, { rx: [-0.16, 0.42], ry: [-0.26, 0.26], rz: [-0.18, 0.18] }),
-  neck_0: jointLimits('neck', true, { rx: [-0.36, 0.40], ry: [-0.46, 0.46], rz: [-0.22, 0.22] }),
-  head: jointLimits('head', true, { rx: [-0.34, 0.38], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
-  arm_L_upper: jointLimits('shoulder', true, { rx: [-1.18, 0.90], ry: [-0.45, 0.45], rz: [-0.65, 0.30] }),
-  arm_R_upper: jointLimits('shoulder', true, { rx: [-1.18, 0.90], ry: [-0.45, 0.45], rz: [-0.30, 0.65] }),
-  arm_L_lower: jointLimits('elbow', true, { rx: [-1.25, 0.16], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
-  arm_R_lower: jointLimits('elbow', true, { rx: [-1.25, 0.16], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
-  leg_L_upper: jointLimits('hip', true, { rx: [-0.84, 0.80], ry: [-0.20, 0.20], rz: [-0.22, 0.16] }),
-  leg_R_upper: jointLimits('hip', true, { rx: [-0.84, 0.80], ry: [-0.20, 0.20], rz: [-0.16, 0.22] }),
-  leg_L_lower: jointLimits('knee', true, { rx: [-0.20, 1.05], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_R_lower: jointLimits('knee', true, { rx: [-0.20, 1.05], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_L_foot: jointLimits('ankle', true, { rx: [-0.44, 0.44], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  leg_R_foot: jointLimits('ankle', true, { rx: [-0.44, 0.44], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  torso: jointLimits('torso', false, { rx: [-0.22, 0.26], ry: [-0.30, 0.30], rz: [-0.18, 0.18] }),
+  cloak_0: jointLimits('tail', false, { rx: [-0.16, 0.42], ry: [-0.26, 0.26], rz: [-0.18, 0.18] }),
+  neck_0: jointLimits('neck', false, { rx: [-0.36, 0.40], ry: [-0.46, 0.46], rz: [-0.22, 0.22] }),
+  head: jointLimits('head', false, { rx: [-0.34, 0.38], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
+  arm_L_upper: jointLimits('shoulder', false, { rx: [-1.18, 0.90], ry: [-0.45, 0.45], rz: [-0.65, 0.30] }),
+  arm_R_upper: jointLimits('shoulder', false, { rx: [-1.18, 0.90], ry: [-0.45, 0.45], rz: [-0.30, 0.65] }),
+  arm_L_lower: jointLimits('elbow', false, { rx: [-1.25, 0.16], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
+  arm_R_lower: jointLimits('elbow', false, { rx: [-1.25, 0.16], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
+  leg_L_upper: jointLimits('hip', false, { rx: [-0.84, 0.80], ry: [-0.20, 0.20], rz: [-0.22, 0.16] }),
+  leg_R_upper: jointLimits('hip', false, { rx: [-0.84, 0.80], ry: [-0.20, 0.20], rz: [-0.16, 0.22] }),
+  leg_L_lower: jointLimits('knee', false, { rx: [-0.20, 1.05], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_R_lower: jointLimits('knee', false, { rx: [-0.20, 1.05], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_L_foot: jointLimits('ankle', false, { rx: [-0.44, 0.44], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_R_foot: jointLimits('ankle', false, { rx: [-0.44, 0.44], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
 });
 
 // Paint shaders (ALWAYS evaluated immediately via fn(x, y, z) to return pure hex integers)
@@ -465,11 +474,14 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
       'matte_voxel',
     );
 
-    // Sharp alert eyes (L = -X, R = +X)
+    // Sharp alert eyes (L = -X, R = +X) with Turn 24 eye_cornea / eyelid_skin separation
     for (const s of [-1, 1]) {
       const ex = s * 3;
-      point(ex, 90, 7, PAL.eyeDark, 'matte_voxel');
-      point(ex - s, 90, 7, PAL.eyeWhite, 'matte_voxel');
+      box(ex - 1, 89, 6, ex + 1, 89, 7, skinShade, 'eyelid_skin');
+      box(ex - 1, 91, 6, ex + 1, 91, 7, skinShade, 'eyelid_skin');
+      point(ex + s, 90, 6, skinShade, 'eyelid_skin');
+      box(ex, 90, 6, ex, 90, 7, PAL.eyeDark, 'eye_cornea');
+      box(ex - s, 90, 6, ex - s, 90, 7, PAL.eyeWhite, 'eye_cornea');
       box(ex - 1, 92, 7, ex + 1, 92, 7, PAL.hairDark, 'matte_voxel');
     }
 
@@ -495,22 +507,27 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
     const sx = s * 11.5;
     const elbowX = s * 13.0;
 
-    part(`arm_${side}_upper`, 'torso', [sx, 73, 0.5], [Math.min(sx, elbowX) - 4, 53, -4], [Math.max(sx, elbowX) + 4, 77, 5], ({ rod }) => {
+    const sxIn = s * 8.5;
+    const xArmLo = Math.floor(Math.min(sxIn, elbowX)) - 4;
+    const xArmHi = Math.ceil(Math.max(sxIn, elbowX)) + 4;
+    part(`arm_${side}_upper`, 'torso', [sx, 73, 0.5], [xArmLo, 51, -5], [xArmHi, 78, 6], ({ rod }) => {
       rod(
         [
-          [sx, 73.5, 0.5, 3.3],
-          [elbowX, 64.0, 0.0, 2.8],
-          [elbowX, 55.5, 0.5, 2.5],
+          [sxIn, 73.5, 0.5, 3.8],
+          [sx, 73.5, 0.5, 3.5],
+          [elbowX, 64.0, 0.0, 2.9],
+          [elbowX, 54.0, 0.5, 2.7],
         ],
         hoodCloth,
         'matte_voxel',
       );
     });
 
-    part(`arm_${side}_lower`, `arm_${side}_upper`, [elbowX, 55.5, 0.5], [elbowX - 8, 35, -4], [elbowX + 8, 58, 22], ({ rod, box }) => {
+    part(`arm_${side}_lower`, `arm_${side}_upper`, [elbowX, 55.5, 0.5], [Math.floor(elbowX) - 8, 35, -5], [Math.ceil(elbowX) + 8, 61, 22], ({ rod, box }) => {
       rod(
         [
-          [elbowX, 55.5, 0.5, 2.5],
+          [elbowX, 58.0, 0.5, 2.7],
+          [elbowX, 55.5, 0.5, 2.6],
           [elbowX, 48.0, 2.2, 2.3],
           [elbowX, 42.0, 4.0, 2.2],
         ],
@@ -556,22 +573,26 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
     const side = s < 0 ? 'L' : 'R';
     const hx = s * 4.8;
 
-    part(`leg_${side}_upper`, 'pelvis', [hx, 44, 0], [hx - 4, 22, -5], [hx + 4, 47, 5], ({ rod }) => {
+    const xLegLo = Math.floor(hx) - 5;
+    const xLegHi = Math.ceil(hx) + 5;
+    part(`leg_${side}_upper`, 'pelvis', [hx, 44, 0], [xLegLo, 20, -6], [xLegHi, 51, 6], ({ rod }) => {
       rod(
         [
-          [hx, 44.5, 0.0, 3.7],
-          [hx, 34.0, 0.5, 3.2],
-          [hx, 24.5, 0.5, 2.8],
+          [hx, 48.0, 0.0, 4.2],
+          [hx, 44.5, 0.0, 3.9],
+          [hx, 34.0, 0.5, 3.3],
+          [hx, 23.0, 0.5, 2.9],
         ],
         trousersSlate,
         'matte_voxel',
       );
     });
 
-    part(`leg_${side}_lower`, `leg_${side}_upper`, [hx, 24.5, 0.5], [hx - 4, 4, -5], [hx + 4, 26, 5], ({ rod }) => {
+    part(`leg_${side}_lower`, `leg_${side}_upper`, [hx, 24.5, 0.5], [xLegLo, 4, -6], [xLegHi, 30, 6], ({ rod }) => {
       rod(
         [
-          [hx, 24.5, 0.5, 2.7],
+          [hx, 27.0, 0.5, 2.9],
+          [hx, 24.5, 0.5, 2.8],
           [hx, 15.0, 0.0, 2.5],
           [hx, 5.5, 0.0, 2.4],
         ],
@@ -585,9 +606,9 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
     });
 
     // Sturdy strapped leather road boot grounded flat at y = 0 (2-vox thick sole for LOD1 stability)
-    part(`leg_${side}_foot`, `leg_${side}_lower`, [hx, 5.5, 0.0], [hx - 4, 0, -4], [hx + 4, 7, 9], ({ box, point }) => {
+    part(`leg_${side}_foot`, `leg_${side}_lower`, [hx, 5.5, 0.0], [xLegLo, 0, -5], [xLegHi, 9, 9], ({ box, point }) => {
       const fx = Math.round(hx);
-      box(fx - 2, 2, -2, fx + 2, 5, 4, leatherWorn, 'matte_voxel');
+      box(fx - 2, 2, -2, fx + 2, 7, 4, leatherWorn, 'matte_voxel');
       box(fx - 2, 0, -2, fx + 2, 1, 7, leatherDark, 'matte_voxel');
       point(fx, 4, 4, brassBuckle(fx, 4, 4), 'metallic_forged');
     });
@@ -601,11 +622,14 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
   return handle;
 }
 
-export function build(id = ASSET_ID, ctx = {}) {
-  const handle = buildBanditBaseRig(id, ctx);
-  if (ctx.scope && typeof ctx.scope.onDispose === 'function' && !ctx.scope.disposed) {
+export function build(idOrCtx = ASSET_ID, ctx = {}) {
+  const isObj = idOrCtx && typeof idOrCtx === 'object';
+  const resolvedId = isObj ? ASSET_ID : (idOrCtx || ASSET_ID);
+  const resolvedCtx = isObj ? idOrCtx : (ctx || {});
+  const handle = buildBanditBaseRig(resolvedId, resolvedCtx);
+  if (resolvedCtx.scope && typeof resolvedCtx.scope.onDispose === 'function' && !resolvedCtx.scope.disposed) {
     const rawDispose = handle.dispose.bind(handle);
-    const cancel = ctx.scope.onDispose(rawDispose);
+    const cancel = resolvedCtx.scope.onDispose(rawDispose);
     handle.dispose = () => {
       cancel?.();
       rawDispose();
@@ -753,6 +777,9 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({
     rigCategory: 'biped',
     sizeTier: 'medium',
@@ -762,6 +789,9 @@ export const ASSET_ENTRY = Object.freeze({
     sockets: SOCKETS,
     colliders: COLLIDERS,
     animateStates: AVAILABLE_ACTIONS,
+    eyeProfile: EYE_PROFILE,
+    intelligenceTier: INTELLIGENCE_TIER,
+    emergentPrimitives: EMERGENT_PRIMITIVES,
   }),
   combatStats: Object.freeze({
     level: 3,

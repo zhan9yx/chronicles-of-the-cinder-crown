@@ -1,0 +1,60 @@
+{
+  "seat": "212B",
+  "title": "Regional Weather Cells, Plant Cycle & Multi-Actor Vegetation Trample Field",
+  "baselineCommit": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "status": "cloud_verified_pending_host_rust_godot",
+  "fileCount": 8,
+  "files": [
+    {
+      "path": "godot/scripts/vegetation_instancer.gd",
+      "bytes": 23076,
+      "sha256": "50f7cd5ae8858f34e940d29f23031ab81ca55d010ca4b1d1e8347e1e7778a1d1"
+    },
+    {
+      "path": "godot/shaders/vegetation_wind.gdshader",
+      "bytes": 4386,
+      "sha256": "52224be74acc1968ceabdb797231b2a0d5a0160ddd85224a217cda01cf805c90"
+    },
+    {
+      "path": "godot/tests/live_212b.gd",
+      "bytes": 6416,
+      "sha256": "6f8822c7eb28fc6bc2039c70c8d2c5d76b0fcd7e24c661cc3865dc93543d283f"
+    },
+    {
+      "path": "rust/seed_core/fixtures/native/212b.json",
+      "bytes": 4903,
+      "sha256": "77c9a7beed1d1dbd2b2b3528510e4b1132226be0a39192476aa7f533d35fde15"
+    },
+    {
+      "path": "rust/seed_core/src/plant_cycle.rs",
+      "bytes": 14521,
+      "sha256": "ebf0bd098171f28f47ebd0b312a8c4ffdd0393c423c3900d59b13aafda7be05b"
+    },
+    {
+      "path": "rust/seed_core/src/weather_cells.rs",
+      "bytes": 13733,
+      "sha256": "96427e20ae7274fcd633309a1f45b9f5f635c0a259e75e96b621926a8143e23d"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_212b.rs",
+      "bytes": 10763,
+      "sha256": "4d8f20d54803e20cbdbaaaab5f54e8f9381f3551efbf3899feaa8a093f369ecd"
+    },
+    {
+      "path": "tests/seed-212b.test.js",
+      "bytes": 22630,
+      "sha256": "0e4ed39689fb82838435d8426aa36ce148b4199c9b497457fb7d6aaa635d06c3"
+    }
+  ],
+  "cloudVerifiedChecks": [
+    "node_test_5_of_5_pass",
+    "static_rust_shader_audit",
+    "cross_review_pass"
+  ],
+  "hostVerificationCommands": [
+    "node --test tests/seed-212b.test.js",
+    "cargo test --manifest-path rust/Cargo.toml -p seed_core --test wp_212b",
+    "godot --path godot --script res://tests/live_212b.gd -- --case 212b"
+  ],
+  "crossReviewResult": "PASS (0 defects)"
+}

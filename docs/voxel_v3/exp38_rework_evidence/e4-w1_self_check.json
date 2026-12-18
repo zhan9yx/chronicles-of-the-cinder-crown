@@ -1,0 +1,345 @@
+{
+  "wave": "E4-W1",
+  "baselineSha": "00598647ed3eebe462f87f26beb1d1d8dc729245",
+  "packId": "pack_fauna_creature_families_expansion",
+  "total": 8,
+  "passed": 8,
+  "failed": 0,
+  "antiDriftPass": true,
+  "results": [
+    {
+      "id": "cfam_antfolk_base",
+      "familyId": "antfolk",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_antfolk_base.js",
+      "ok": true,
+      "boneCount": 21,
+      "drawCalls": 22,
+      "solidVoxels": 28274,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "Round",
+        "nocturnalDilate": 0.25,
+        "nightGlow": 0,
+        "moodTint": "amber"
+      },
+      "intelligenceTier": "Medium",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "dance",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 22,
+        "solidVoxels": 28274
+      },
+      "errors": [],
+      "warnings": [
+        "mount:LOD0:conflicting_joint_limits:head",
+        "mount:LOD0:conflicting_joint_limits:neck_0",
+        "mount:LOD0:conflicting_joint_limits:torso",
+        "mount:LOD1:conflicting_joint_limits:head",
+        "mount:LOD1:conflicting_joint_limits:neck_0",
+        "mount:LOD1:conflicting_joint_limits:torso"
+      ]
+    },
+    {
+      "id": "cfam_antfolk_elite",
+      "familyId": "antfolk",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_antfolk_elite.js",
+      "ok": true,
+      "boneCount": 22,
+      "drawCalls": 23,
+      "solidVoxels": 63683,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "Round",
+        "nocturnalDilate": 0.25,
+        "nightGlow": 0,
+        "moodTint": "amber"
+      },
+      "intelligenceTier": "Medium",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "dance",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 23,
+        "solidVoxels": 63683
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cfam_bandit_base",
+      "familyId": "bandit",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_bandit_base.js",
+      "ok": true,
+      "boneCount": 16,
+      "drawCalls": 22,
+      "solidVoxels": 21883,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel",
+        "metallic_forged"
+      ],
+      "eyeProfile": {
+        "pupilShape": "Round",
+        "nocturnalDilate": 0.2,
+        "nightGlow": 0,
+        "moodTint": "hazel"
+      },
+      "intelligenceTier": "High",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "dance",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 22,
+        "solidVoxels": 21883
+      },
+      "errors": [],
+      "warnings": [
+        "mount:LOD0:conflicting_joint_limits:head",
+        "mount:LOD0:conflicting_joint_limits:neck_0",
+        "mount:LOD0:conflicting_joint_limits:torso",
+        "mount:LOD1:conflicting_joint_limits:head",
+        "mount:LOD1:conflicting_joint_limits:neck_0",
+        "mount:LOD1:conflicting_joint_limits:torso"
+      ]
+    },
+    {
+      "id": "cfam_bandit_elite",
+      "familyId": "bandit",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_bandit_elite.js",
+      "ok": true,
+      "boneCount": 18,
+      "drawCalls": 24,
+      "solidVoxels": 44952,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel",
+        "metallic_forged"
+      ],
+      "eyeProfile": {
+        "pupilShape": "Round",
+        "nocturnalDilate": 0.2,
+        "nightGlow": 0,
+        "moodTint": "hazel"
+      },
+      "intelligenceTier": "High",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "dance",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 24,
+        "solidVoxels": 44952
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cfam_boarfolk_base",
+      "familyId": "boarfolk",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_boarfolk_base.js",
+      "ok": true,
+      "boneCount": 17,
+      "drawCalls": 18,
+      "solidVoxels": 45137,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "HorizontalRect",
+        "nocturnalDilate": 0.35,
+        "nightGlow": 0.1,
+        "moodTint": "blood_amber"
+      },
+      "intelligenceTier": "Medium",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "dance",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 18,
+        "solidVoxels": 45137
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cfam_boarfolk_elite",
+      "familyId": "boarfolk",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_boarfolk_elite.js",
+      "ok": true,
+      "boneCount": 19,
+      "drawCalls": 23,
+      "solidVoxels": 55255,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel",
+        "metallic_forged"
+      ],
+      "eyeProfile": {
+        "pupilShape": "HorizontalRect",
+        "nocturnalDilate": 0.35,
+        "nightGlow": 0.1,
+        "moodTint": "blood_amber"
+      },
+      "intelligenceTier": "Medium",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "dance",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 23,
+        "solidVoxels": 55255
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cfam_dragonkin_base",
+      "familyId": "dragonkin",
+      "tier": "base",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_dragonkin_base.js",
+      "ok": true,
+      "boneCount": 19,
+      "drawCalls": 20,
+      "solidVoxels": 41721,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "VerticalSlit",
+        "nocturnalDilate": 0.8,
+        "nightGlow": 0.45,
+        "moodTint": "molten_gold"
+      },
+      "intelligenceTier": "High",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "dance",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 20,
+        "solidVoxels": 41721
+      },
+      "errors": [],
+      "warnings": [
+        "mount:LOD0:conflicting_joint_limits:head",
+        "mount:LOD0:conflicting_joint_limits:neck_0",
+        "mount:LOD0:conflicting_joint_limits:tail_0",
+        "mount:LOD0:conflicting_joint_limits:tail_1",
+        "mount:LOD0:conflicting_joint_limits:tail_2",
+        "mount:LOD0:conflicting_joint_limits:torso",
+        "mount:LOD1:conflicting_joint_limits:head",
+        "mount:LOD1:conflicting_joint_limits:neck_0",
+        "mount:LOD1:conflicting_joint_limits:tail_0",
+        "mount:LOD1:conflicting_joint_limits:tail_1",
+        "mount:LOD1:conflicting_joint_limits:tail_2",
+        "mount:LOD1:conflicting_joint_limits:torso"
+      ]
+    },
+    {
+      "id": "cfam_dragonkin_elite",
+      "familyId": "dragonkin",
+      "tier": "elite",
+      "file": "src/content/packs/fauna/creature_families_expansion/fam_dragonkin_elite.js",
+      "ok": true,
+      "boneCount": 21,
+      "drawCalls": 22,
+      "solidVoxels": 63204,
+      "materialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "matte_voxel"
+      ],
+      "eyeProfile": {
+        "pupilShape": "VerticalSlit",
+        "nocturnalDilate": 0.8,
+        "nightGlow": 0.45,
+        "moodTint": "molten_gold"
+      },
+      "intelligenceTier": "High",
+      "emergentPrimitives": [
+        "doze",
+        "sleep",
+        "dance",
+        "tantrum",
+        "flee_panic"
+      ],
+      "measure": {
+        "defects": 0,
+        "rigErrors": 0,
+        "oralIssues": 0,
+        "drawCalls": 22,
+        "solidVoxels": 63204
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}
